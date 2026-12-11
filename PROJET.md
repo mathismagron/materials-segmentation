@@ -109,6 +109,15 @@ Suivis dans `TRACKER.md`.
   - Écarté : un réseau supervisé qui sortirait directement des classes, mal adapté à P1 et P4.
 - **P7. Support de la sortie** : d'abord les pixels d'une vue sous toutes ses LED, puis des étiquettes par point du
   maillage.
+- **P8. Indépendance au dispositif** (exigence du 2026-12-11) : la méthode doit fonctionner sur n'importe quel jeu
+  multi-vues et multi-éclairages calibré, quelle que soit la disposition des lumières. MARTINE n'est que le jeu de
+  développement. Conséquences :
+  - rien dans la méthode ne dépend du nombre ou de la position des LED. Les mesures sont exprimées en angles par
+    rapport à la surface, les lumières lointaines sont un cas particulier
+  - une part apprise s'entraîne sur des dispositifs tirés au hasard, pas sur le seul dôme de MARTINE
+  - les seuils qui dépendent du dispositif (points identifiables) se recalculent pour chaque jeu
+  - à démontrer sur un second jeu au dispositif différent (OpenIllumination, DiLiGenT-MV ou LUCES-MV)
+  - limites connues : il faut des lumières calibrées, et le relief fin demande plusieurs lumières par vue
 
 ### Ce qui rend le problème difficile
 

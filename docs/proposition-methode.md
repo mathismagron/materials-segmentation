@@ -157,8 +157,11 @@ Q14 confirme que deux métaux de couleurs différentes font un seul matériau.
   le sont, couleur mise à part. L'écart minimal entre matériaux garde ainsi la même unité que dans l'ajustement
   physique.
 - **Entraînement, uniquement sur simulation, sans Blender** :
-  - la vraie géométrie : poses de `sfm.json`, LED calibrées, points et normales pris sur de vrais maillages de
-    MARTINE, ombres par lancer de rayon. Les configurations d'angles sont donc celles du réel
+  - des dispositifs tirés au hasard à chaque exemple : nombre et position des lumières, proches ou lointaines,
+    nombre de vues, distance de la caméra. Le dôme de MARTINE n'est qu'un tirage parmi d'autres. L'encodeur ne
+    doit dépendre d'aucune disposition (P8). Correction du 2026-12-11 : une première rédaction l'entraînait sur
+    la seule géométrie de MARTINE
+  - des points et des normales pris sur de vrais maillages, avec ombres par lancer de rayon
   - plusieurs familles de BRDF : GGX avec diffus de Lambert, GGX avec diffus rugueux, couche de vernis, et BRDF
     mesurées (MERL) si leur téléchargement est accepté
   - échange de la couleur diffuse entre deux tirages d'un même matériau, avec les extrêmes (noir, blanc, couleurs
