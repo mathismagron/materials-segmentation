@@ -114,10 +114,10 @@ def resume(residu, correlation, selection=None):
     }
 
 
-def contre_epreuves(objet, tier, n_points=5000, poses=range(0, 84, 7), graine=1):
+def contre_epreuves(objet, tier, n_points=5000, poses=range(0, 84, 7), graine=1, rayon_normale=0.25):
     """La même mesure d'accord avec une convention fausse à la fois. La bonne doit gagner."""
     base = charger_scene(objet, tier)
-    points, normales, n_geo = echantillonner_points(base, n_points, graine)
+    points, normales, n_geo = echantillonner_points(base, n_points, graine, rayon_normale)
     variantes = {
         "reference": ({}, {}),
         "sans retournement W": ({"retournement_w": False}, {}),
@@ -170,11 +170,11 @@ def rendu_mat(scene, k, leds, rayon_normale=0.25):
     return paires
 
 
-def planche(scene, poses, leds, chemin):
+def planche(scene, poses, leds, chemin, rayon_normale=0.25):
     fig, axes = plt.subplots(len(poses), 2 * len(leds), figsize=(3.2 * 2 * len(leds), 3.2 * len(poses)), squeeze=False)
     ecarts = {}
     for ligne, k in enumerate(poses):
-        for j, (reel, predit, ecart) in enumerate(rendu_mat(scene, k, leds)):
+        for j, (reel, predit, ecart) in enumerate(rendu_mat(scene, k, leds, rayon_normale)):
             gain = np.percentile(reel[reel.sum(-1) > 0], 99.5)
             ecarts[f"pose {k} LED {leds[j]}"] = round(ecart, 4)
             titres = (f"pose {k}, LED {leds[j]} : réelle", f"prédite (mat), écart {ecart:.2f}")
@@ -231,7 +231,8 @@ if __name__ == "__main__":
     bilan["rapport_au_modele_mat"] = rapport_au_modele_mat(t)
     print(bilan["erreur_normale_quantiles_deg"], bilan["rapport_au_modele_mat"], flush=True)
 
-    bilan["contre_epreuves"] = contre_epreuves(a.objet, a.tier)
-    bilan["planche"] = planche(charger_scene(a.objet, a.tier), [5, 33, 60], [2, 14, 27], a.sortie / "planche_mat.png")
+    rayon = t["meta"]["rayon_normale_mm"]
+    bilan["contre_epreuves"] = contre_epreuves(a.objet, a.tier, rayon_normale=rayon)
+    bilan["planche"] = planche(charger_scene(a.objet, a.tier), [5, 33, 60], [2, 14, 27], a.sortie / "planche_mat.png", rayon)
     (a.sortie / "verification.json").write_text(json.dumps(bilan, indent=1, ensure_ascii=False), encoding="utf-8")
     print(a.sortie / "verification.json")

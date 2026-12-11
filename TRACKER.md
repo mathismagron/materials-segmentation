@@ -341,6 +341,7 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E006 | 2026-12-08 | Une scène sous 16 LED donne-t-elle des images et une vérité terrain justes ? | oui, étiquettes projetées justes à 100 %, 25 s par pose, bruit par LED 4,6 % à 1 024 échantillons |
 | E007 | 2026-12-11 | La chaîne des mesures par point est-elle juste, et quelle part de la surface de `lego` a une mesure près du reflet ? | chaîne validée contre 5 conventions fausses. À moins de 10° du reflet : 7 % des points d'une vue, 86 % de la surface en 84 vues |
 | E008 | 2026-12-12 | D'où vient l'écart au modèle mat, et un meilleur modèle le réduit-il ? | sur `rock`, l'écart médian passe de 0,136 à 0,071 avec un diffus rugueux et une normale affinée par point. Plancher à 0,060 |
+| E009 | 2026-12-12 | Les chiffres de l'étape A tiennent-ils de d8 à d4 sur `lego`, et que valent-ils sur `sneakers` ? | en cours |
 
 Gabarit d'une fiche :
 
@@ -518,6 +519,15 @@ Gabarit d'une fiche :
   - Pour l'ajustement physique (étape B) : prévoir un diffus rugueux par matériau et une normale par point. Une
     normale libre peut aussi absorber un reflet décalé : elle est calculée hors reflet, et c'est à surveiller.
   - Pas de correction des gains des LED : ce qui reste est faible et peu commun aux deux objets.
+
+### E009. Étape A selon la résolution et l'objet : `lego` en d8 et d4, `sneakers` en d4
+
+- Question ou hypothèse : les chiffres de l'étape A (E007, `lego` en d8) tiennent-ils quand on passe en d4, là où
+  le pixel fait 0,25 mm au lieu de 0,5 mm ? Que valent-ils sur `sneakers`, objet à formes courbes et à plusieurs
+  matières, qui n'existe qu'en d4 ? Hypothèse : la géométrie change peu avec la résolution, et un objet courbe a
+  une couverture du reflet plus régulière d'une vue à l'autre qu'un objet à faces planes.
+- Auteur et branche : xelema, avec un agent. `feat/mesures-par-point`.
+- Résultats : en cours.
 
 ## Bibliographie
 

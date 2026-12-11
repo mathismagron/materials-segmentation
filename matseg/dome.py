@@ -163,7 +163,32 @@ def analyser(t, tirages=200, graine=0):
         "alpha_du_seuil": {str(s): round(float(alpha_de_demi_largeur(s)), 3) for s in SEUILS},
     }
     figures = {"angles": angles, "courbes": courbes, "theta_h": theta_h[valide], "theta_d": theta_d[valide], "par_point": par_point}
-    return resultats, figures
+    detail = {
+        "points": np.asarray(t["points"]),
+        "normales": np.asarray(t["normales"]),
+        "vu": vu,
+        "theta_min": mini.min(1),
+        "identifiable": identifiables,
+    }
+    return resultats, figures, detail
+
+
+def comparer(ici, autre):
+    """Écart point par point avec une autre analyse des mêmes points, par exemple à une autre résolution."""
+    assert np.allclose(ici["points"], autre["points"])
+    angle = np.degrees(np.arccos(np.clip((ici["normales"] * autre["normales"]).sum(1), -1, 1)))
+    deux = np.isfinite(ici["theta_min"]) & np.isfinite(autre["theta_min"])
+    ecart = np.abs(ici["theta_min"] - autre["theta_min"])[deux]
+    return {
+        "angle_entre_normales_quantiles_50_90_99": np.percentile(angle, [50, 90, 99]).round(2).tolist(),
+        "couples_point_pose_vus_ici": int(ici["vu"].sum()),
+        "couples_vus_ici_seulement": float((ici["vu"] & ~autre["vu"]).sum() / ici["vu"].sum()),
+        "couples_vus_ailleurs_seulement": float((~ici["vu"] & autre["vu"]).sum() / ici["vu"].sum()),
+        "ecart_de_theta_min_quantiles_50_90_99": np.percentile(ecart, [50, 90, 99]).round(2).tolist(),
+        "identifiables_meme_reponse": float((ici["identifiable"] == autre["identifiable"]).mean()),
+        "identifiables_ici_seulement": float((ici["identifiable"] & ~autre["identifiable"]).mean()),
+        "identifiables_ailleurs_seulement": float((~ici["identifiable"] & autre["identifiable"]).mean()),
+    }
 
 
 def epurer(ax):
@@ -185,7 +210,7 @@ def etiqueter(ax, x, ys, textes, ecart=5.5):
         ax.annotate(textes[i], (x, y), xytext=(6, 0), textcoords="offset points", va="center", fontsize=9, color=ENCRE)
 
 
-def tracer(resultats, f, sortie):
+def tracer(resultats, f, sortie, legende):
     fig, (g, d) = plt.subplots(1, 2, figsize=(12, 4.6))
     for couleur, courbe in zip(BLEUS, f["courbes"].values()):
         g.plot(f["angles"], 100 * courbe, color=couleur, linewidth=2)
@@ -216,7 +241,7 @@ def tracer(resultats, f, sortie):
     d.set_xlabel("nombre de vues (tirées au hasard, sauf 84)", color=ENCRE_2)
     d.set_title("Même part, selon le nombre de vues", loc="left", fontsize=11, color=ENCRE)
     epurer(d)
-    fig.text(0.01, 0.005, "lego, d8, 50 000 points, 84 poses × 30 LED. Géométrie seule, mesures valides.", fontsize=8, color=ENCRE_2)
+    fig.text(0.01, 0.005, f"{legende}. Géométrie seule, mesures valides.", fontsize=8, color=ENCRE_2)
     fig.tight_layout()
     fig.savefig(sortie / "dome_couverture.png", dpi=140)
     plt.close(fig)
@@ -244,11 +269,16 @@ if __name__ == "__main__":
     ap.add_argument("--tier", default="d8")
     ap.add_argument("--points", type=int, default=50000, help="taille de la table déjà construite")
     ap.add_argument("--sortie", type=Path, default=Path("runs/E007_dome"))
+    ap.add_argument("--comparer", type=Path, help="dossier de sortie d'une autre analyse des mêmes points")
     a = ap.parse_args()
     a.sortie.mkdir(parents=True, exist_ok=True)
     table = charger_table(dossier_table(a.objet, a.tier, a.points))
-    resultats, figures = analyser(table)
+    resultats, figures, detail = analyser(table)
+    np.savez(a.sortie / "par_point.npz", **detail)
+    if a.comparer:
+        resultats["comparaison"] = comparer(detail, np.load(a.comparer / "par_point.npz"))
     resultats["bruit"] = bruit(charger_scene(a.objet, a.tier), table)
-    tracer(resultats, figures, a.sortie)
+    meta = table["meta"]
+    tracer(resultats, figures, a.sortie, f"{a.objet}, {a.tier}, {meta['n_points']} points, {meta['n_poses']} poses × 30 LED")
     (a.sortie / "dome.json").write_text(json.dumps(resultats, indent=1, ensure_ascii=False), encoding="utf-8")
     print(json.dumps(resultats, indent=1, ensure_ascii=False))
