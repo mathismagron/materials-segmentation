@@ -227,7 +227,8 @@ réels annotés à la main. Sur le reste de MARTINE, on vérifie à l'œil que l
   autre version, Cycles change d'une version à l'autre.
 - Python 3.13 et `uv`. Les scripts Blender tournent dans le Python de Blender, séparés de l'environnement `uv`.
 - Les données restent hors dépôt (voir `AGENTS.md`). Sur le PC de développement actuel, elles sont dans
-  `D:/materials-seg-data/` : MARTINE (`lego`), 3DCoMPaT++, ABO, DTC, matériaux ambientCG.
+  `D:/materials-seg-data/` : MARTINE (`lego` en d4 et d8, `sneakers` en d4, calibration des LED et mire de couleur),
+  3DCoMPaT++, ABO, DTC, matériaux ambientCG.
 
 ## Dépôt
 

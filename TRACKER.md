@@ -98,8 +98,10 @@ Le détail est dans `PROJET.md`, section « Choix qui délimitent le problème �
   l'encodeur n'a jamais vues. Remplace la comparaison avec un tronc DINOv3 gelé, abandonnée avec la version 1.
 - [ ] S12. Les matériaux réels suivent-ils le modèle de l'ajustement (reflet GGX, diffus de Lambert à rugueux) ?
   Regarder le résidu sur les sphères de calibration de MARTINE, puis sur `lego`.
-- [ ] S13. L'exposition est-elle la même à toutes les poses et pour toutes les LED d'un objet de MARTINE ? Sinon, la
-  force du reflet n'est pas comparable d'une mesure à l'autre.
+- [x] S13. L'exposition est-elle la même à toutes les poses et pour toutes les LED d'un objet de MARTINE ? Oui pour
+  `lego` et `sneakers`, vérifié le 2026-12-11 : ouverture, sensibilité (100 ISO) et temps de pose identiques sur
+  les 2 520 images de chacun, et entre les deux objets (lu dans `sfm.json`). Les intensités des LED sont relatives,
+  à une échelle commune près.
 
 Le second rapport et `docs/proposition-methode.md` donnent une réponse provisoire à S1 à S8. Elle reste à confirmer
 par les étapes A à H de la proposition.
@@ -231,6 +233,14 @@ par les étapes A à H de la proposition.
 - Erreurs de fait corrigées dans la proposition : DINOv3 n'est pas en tête pour le matériau (RADIOv3 et PE Spatial
   font mieux sur le banc de Φeat), le résidu d'alignement de 1,22 pixel vaut 0,15 pixel en d8, et le diffus du
   Principled BSDF de Blender 4.2 est lambertien (rugosité du diffus ajoutée en 4.3, vérifié).
+- Données ajoutées sur le PC de développement : `lego` en d4, `sneakers` en d4 avec sa vérité terrain, la calibration
+  des LED (`calibration/lights/`) et la mire de couleur. Manquent encore les sphères de calibration (étape C) et
+  `mvps_led_exclusions.json`, qu'on peut recalculer à partir des images noires.
+- Premières mesures sur la calibration des LED (S10, à compléter à l'étape A) : trois anneaux de 10 LED à environ
+  18°, 32° et 44° de l'axe de visée pour un objet à 700 mm. Dans une vue, un reflet net n'est visible que près de
+  l'une des 30 bissectrices, à 9°, 16° ou 22° de la direction de vue, soit au plus 15 % des pixels d'une sphère.
+- Écart relevé dans la documentation de MARTINE : les LED 24 et 25 sont noires à 30 poses selon le README de la
+  calibration, à 40 poses selon `DATA_FORMAT.md`. À trancher sur les images noires.
 - Reste à faire : valider la proposition, puis lancer ses étapes A, B et C, qui ne demandent ni rendu massif ni
   entraînement. La calibration des LED de MARTINE (`calibration/lights/`) n'est pas encore téléchargée.
 

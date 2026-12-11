@@ -47,11 +47,14 @@ Les sources et le détail sont dans le rapport.
    points de normales différentes fait passer de 150 images à 5
    ([Zickler et al. 2006](https://cseweb.ucsd.edu/~ravir/papers/refshare/ReflectanceSharing_tpami2006.pdf)).
 2. **Le dôme de MARTINE est fixé à la caméra** ([article](https://arxiv.org/html/2611.11602v2)). Les LED restent
-   groupées autour de l'axe de visée. Estimations à mesurer (étape A) :
-   - dans une vue, un reflet net n'est visible que si la normale est à moins de 20° environ de la direction de vue,
-     soit de l'ordre de 10 % des pixels d'une sphère. Les 84 poses comptent donc plus que les 30 LED
-   - l'angle entre la lumière et la vue reste petit. Les effets en incidence rasante ne sont jamais mesurés : l'indice
-     de réfraction, les vernis et l'anisotropie seront mal identifiés
+   groupées autour de l'axe de visée. Mesuré le 2026-12-11 sur la calibration des LED, pour un objet à 700 mm (la
+   caméra de `lego` est à 695 mm en médiane) :
+   - trois anneaux de 10 LED, à environ 18°, 32° et 44° de l'axe de visée. Aucune LED n'est à moins de 17°
+   - dans une vue, un reflet net n'est donc visible que si la normale est proche de l'une des 30 bissectrices, à 9°,
+     16° ou 22° de la direction de vue. Au plus 15 % des pixels d'une sphère sont dans ce cas, et une surface qui
+     fait face à la caméra n'en fait pas partie. Les 84 poses comptent donc plus que les 30 LED
+   - l'angle entre la lumière et la vue ne dépasse pas 45°. Les effets en incidence rasante ne sont jamais mesurés :
+     l'indice de réfraction, les vernis et l'anisotropie seront mal identifiés
    - bonne nouvelle : avec un éclairage presque dans l'axe, les ombres portées sont surtout cachées à la caméra
 3. **L'indépendance à la couleur a une limite physique.** Le lobe d'un diélectrique ne dépend pas de sa couleur, mais
    sa visibilité, si. Pour un plastique rugueux (GGX, α = 0,5), le reflet au pic vaut environ 5 % du diffus d'une
@@ -61,9 +64,10 @@ Les sources et le détail sont dans le rapport.
    - deux matériaux mats ne se séparent pas sans la couleur. Par P1, c'est donc un seul matériau
    - diviser le profil d'un pixel par son intensité moyenne ne retire pas la couleur
 4. **Ce qui se mesure sans échelle absolue** : la forme du lobe (la rugosité) et la couleur du reflet. Un reflet de
-   la couleur de la LED signale un diélectrique, un reflet de la couleur de la surface signale un métal. La force du
-   reflet n'est comparable qu'entre points d'un même objet, si l'exposition est la même à toutes les poses (à
-   vérifier dans les métadonnées de MARTINE).
+   la couleur de la LED signale un diélectrique, un reflet de la couleur de la surface signale un métal. Les
+   intensités des LED sont calibrées à une échelle commune arbitraire près (README de la calibration). L'exposition
+   est la même pour les 2 520 images de `lego` et pour celles de `sneakers` (ouverture, sensibilité et temps de pose
+   lus dans `sfm.json` le 2026-12-11). La force du reflet est donc comparable entre points d'un même objet.
 5. **Les méthodes à matériaux de base existent, sans jamais être mesurées en segmentation.** Lensch 2003 regroupe
    des mesures par point avec un nombre de matériaux donné par l'utilisateur. Nam 2018 et Chung 2025 initialisent
    par la couleur. Schmitt 2020 choisit au plus 3 bases. Aucune ne publie de chiffre de segmentation (premier
@@ -289,8 +293,9 @@ Le nombre de L40S utilisables en même temps n'est pas connu (Q17). Un jour-GPU 
 - **Les matériaux réels ne suivent pas le modèle.** Un GGX et un diffus paramétré ne décrivent pas tout. L'ajustement
   peut alors trop découper. Parades : diffus flexible, étude du résidu sur les sphères de calibration (étape C),
   écart minimal explicite, et l'encodeur appris sur plusieurs familles.
-- **L'échelle des mesures.** Si l'exposition change d'une pose à l'autre sans être connue, la force du reflet n'est
-  plus comparable. Il resterait la forme du lobe et la couleur du reflet. À vérifier tôt dans les métadonnées.
+- **L'échelle des mesures.** L'exposition est constante sur `lego` et `sneakers` (vérifié). Il n'y a pas d'échelle
+  absolue : la force du reflet se compare au sein d'un objet, pas à une valeur physique. Le repère de la calibration
+  diffère de celui de chaque objet d'environ 1° (README de la calibration), ce qui déplace un peu les reflets nets.
 - **Transparents et translucides.** Le plastique de `lego` diffuse sous la surface, 11 % de ses points sont marqués
   « transparent » par MARTINE (lu le 2026-12-11), et 4 objets du jeu sont transparents. La méthode les signale
   « hors modèle », elle ne les segmente pas.
