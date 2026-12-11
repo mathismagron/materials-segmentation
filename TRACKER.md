@@ -25,8 +25,9 @@ Le détail est dans `PROJET.md`, section « Choix qui délimitent le problème �
 - [x] P5. Matériaux hors périmètre. Tranché le 2026-12-11 avec l'encadrant : aucun au départ. Transparents et
   translucides inclus mais à risque, exclus si c'est trop compliqué.
 - [ ] P6. Nature de la méthode. Orientation hybride (signature de matériau apprise sur synthétique, puis regroupement
-  non supervisé par objet), à confirmer après l'analyse approfondie de l'état de l'art. SAMa est une source
-  d'inspiration possible. Le réseau peut être gros (cluster).
+  non supervisé par objet). L'analyse approfondie de l'état de l'art est faite le 2026-12-11
+  (`docs/etat-de-l-art/choix-de-la-methode.md`). Une proposition détaillée attend la validation du groupe et des
+  encadrants : `docs/proposition-methode.md`. Elle part d'un gros modèle pré-entraîné (DINOv3), pas de SAMa.
 - [x] P7. Support de la sortie. Tranché le 2026-12-11 : une vue d'abord, puis le maillage.
 
 ### Pour les encadrants
@@ -42,6 +43,15 @@ Le détail est dans `PROJET.md`, section « Choix qui délimitent le problème �
 - [x] Q7. Dispositif. Répondu le 2026-12-11 : celui des encadrants a 126 poses et 16 LED, mais le projet part sur les
   données de MARTINE (30 LED).
 - [x] Q9. Étiquettes de matériau de MARTINE. Répondu le 2026-12-11 : l'encadrant n'en a pas (voir Q11).
+- [ ] Q13. Un tronc pré-entraîné (DINOv3, ou LINO-UniPS qui a appris à prédire des normales et des cartes de
+  matériau) est-il compatible avec « pas de cartes de réflectance estimées au préalable » ? Les poids serviraient
+  d'initialisation, aucune carte externe n'entrerait dans la méthode.
+- [ ] Q14. Deux métaux de couleurs différentes et de même rugosité (or et acier polis) font-ils un seul matériau ?
+  P1 dit oui, à confirmer.
+- [ ] Q15. À partir de quel écart de brillance deux zones sont-elles deux matériaux ? Et un matériau dont la rugosité
+  varie dans l'espace (veines du bois, rouille partielle) fait-il un ou plusieurs matériaux ?
+- [ ] Q16. Sur une seule vue, un point qui ne montre aucun reflet peut rester indécidable. Une sortie avec des zones
+  « incertaines » est-elle acceptable pour le premier palier ?
 
 ### Pour le groupe
 
@@ -76,6 +86,13 @@ Le détail est dans `PROJET.md`, section « Choix qui délimitent le problème �
 - [ ] S8. Que garder de SAMa et des méthodes de sélection de matériaux apprises, sachant qu'elles utilisent la couleur
   et une seule lumière par vue ?
 - [ ] S9. La forme des objets du jeu de synthèse importe-t-elle ? Si oui, passer à des objets réalistes (Objaverse).
+- [ ] S10. Quelle part de la surface montre un reflet dans une vue, et dans N vues, avec le dôme de MARTINE ? Deux
+  rugosités de même couleur sont-elles séparables selon le nombre de LED et de vues ? Aucune courbe publiée trouvée.
+- [ ] S11. Le pré-entraînement aide-t-il pour le matériau ? Comparer un tronc DINOv3 gelé, les poids de LINO-UniPS et
+  des poids aléatoires.
+
+Le second rapport et `docs/proposition-methode.md` donnent une réponse provisoire à S1 à S8. Elle reste à confirmer
+par les étapes A à I de la proposition.
 
 ## Décisions
 
@@ -157,6 +174,34 @@ Le détail est dans `PROJET.md`, section « Choix qui délimitent le problème �
   des sources d'objets 3D et leurs pièges sont passés dans `docs/generation-blender.md`.
 - L'article confidentiel de DyNSR, un temps présent dans le dépôt public, en a été retiré le 2026-12-11, historique
   compris (vérifié sur `origin/main`).
+
+### 2026-12-11 État de l'art approfondi et proposition de méthode
+
+- Auteur : xelema, avec un agent. Branche : `docs/etat-de-l-art-methode`.
+- Second rapport d'état de l'art : `docs/etat-de-l-art/choix-de-la-methode.md`. Six recherches en ligne (encodeurs
+  multi-éclairages, similarité de matériaux, modèles de fondation, signature par point, regroupement et passage en
+  3D, travaux les plus proches), relues en partie. Vérifié à la main le 2026-12-11 : licence et contenu du dépôt de
+  LINO-UniPS, licence de DINOv3, existence du dépôt de SAMa, description du dôme dans l'article de MARTINE.
+- Conclusions qui pèsent sur la méthode :
+  - aucun travail équivalent trouvé. La nouveauté tient dans la combinaison et dans l'évaluation, chaque brique a un
+    précédent
+  - une signature par pixel sur une seule vue ne suffit pas : sans reflet visible, mat et brillant se confondent. Il
+    faut partager l'information entre pixels et entre vues, et sortir une confiance
+  - diviser par l'intensité du pixel ne retire pas la couleur. L'indépendance à l'albédo doit être apprise, par
+    échange de la couleur diffuse entre rendus d'une même scène
+  - l'attention sur l'axe lumière existe (LINO-UniPS, GeoUniPS), mais seulement pour estimer des normales
+  - les modèles de similarité de matériaux (Materialistic, SAMa, DuMaS, Φeat, MatSeg) lisent une image et comptent
+    la couleur comme partie du matériau
+- Deux travaux proches manqués par le premier rapport : Khawaja et al. 2024 (regroupement sans étiquettes de profils
+  sous dôme, en patrimoine) et Lee et al. 2021 (réseau supervisé sur les 25 éclairages de Murmann, 8 classes).
+- Corrections du premier rapport :
+  - le code, les poids et les données de SAMa sont publics depuis mars 2026, sous licence de recherche non commerciale
+  - le mode automatique de SAMa ne sème ses clics sur les couleurs que dans la première version de l'article
+  - les chiffres de Φeat ont changé entre versions : 72,0 contre 59,7 pour DINOv3 dans la version 2, qui fait foi
+- Proposition de méthode rédigée, à valider : `docs/proposition-methode.md`. Elle ne change pas l'état de référence
+  tant qu'elle n'est pas validée. Nouvelles questions pour les encadrants : Q13 à Q16.
+- Reste à faire : valider la proposition, puis lancer ses étapes A, B et C, qui ne demandent ni rendu massif ni
+  entraînement. La calibration des LED de MARTINE (`calibration/lights/`) n'est pas encore téléchargée.
 
 ## Expériences
 
@@ -250,10 +295,38 @@ Données de synthèse :
 - [ ] Vecchio et Deschaintre, *MatSynth*, CVPR 2024. Matériaux PBR libres.
 - [ ] Ma et al., *OpenSVBRDF*, SIGGRAPH Asia 2023. Matériaux mesurés sous LED proches.
 
+Ajouts du second rapport (2026-12-11), liens et contexte dans `docs/etat-de-l-art/choix-de-la-methode.md` :
+
+- [ ] Li, Chen et al., *Light of Normals: unified feature representation for universal photometric stereo*
+  (LINO-UniPS), ICLR 2026. Attention dans l'image puis entre lumières, tête par pixels échantillonnés. Code
+  d'entraînement et poids sous licence MIT. Point de départ du code.
+- [ ] Tam, Ikehata et al., *GeoUniPS* et jeu PS-Perp, AAAI 2026. Attention sur l'axe lumière greffée sur un modèle
+  de fondation gelé. Mesure l'effet d'un modèle de caméra mal reproduit à l'entraînement.
+- [ ] Siméoni et al., *DINOv3*, 2025. Tronc proposé.
+- [ ] Φeat, *Physically-grounded feature representation*, ECCV 2026. DINOv3 ré-entraîné par contraste entre
+  matériaux. Recette à reprendre, poids non publiés.
+- [ ] Ma et al., *OpenSVBRDF*, SIGGRAPH Asia 2023 (déjà cité plus bas pour ses données). À lire pour l'échange
+  d'albédo qui sépare un code de couleur et un code de forme.
+- [ ] Kang et al., *Learning efficient photometric feature transform for multi-view stereo*, ICCV 2021. Signature
+  contrastive par point à partir de mesures sous éclairage, pour la stéréo. Ancêtre le plus proche de notre tête.
+- [ ] Khawaja et al., regroupement non supervisé de profils RTI, CVCS 2024. Travail le plus proche en patrimoine.
+- [ ] Lee et al., segmentation de matériaux multi-éclairage supervisée, IEEE Access 2021.
+- [ ] Zickler et al., *Reflectance sharing*, PAMI 2006. Partager la réflectance entre points de normales différentes.
+- [ ] Nielsen et al., *On optimal, minimal BRDF sampling for reflectance acquisition*, SIGGRAPH Asia 2015.
+- [ ] Lichy et al., *Fast light-weight near-field photometric stereo*, CVPR 2022. Seule mesure du gain des cartes
+  d'éclairage par pixel en champ proche.
+- [ ] Bailoni et al., *GASP*, CVPR 2022. Partition de graphes signés, nombre de segments non fixé.
+- [ ] Bieron et Peers, *An adaptive BRDF fitting metric*, CGF 2020. Distance entre BRDF pour définir « même matériau ».
+- [ ] Eppel et al., *MatSeg*, 2024. Seule référence publique qui sort une signature dense à regrouper.
+- [ ] Cao et Taketomi, *Neural multi-view self-calibrated photometric stereo without photometric stereo cues*
+  (MVSCPS), ICCV 2025. Latent de réflectance par point en multi-vues multi-éclairages, référence à battre.
+
 ## Prochaines étapes
 
-1. Analyser en profondeur l'état de l'art des méthodes existantes (SAMa en premier, puis Materialistic, DuMaS, BRDF de
-   base, stéréophotométrie multi-vues) et lire les huit articles prioritaires, avant de confirmer la méthode (P6).
-2. Vérifier que MARTINE a assez d'objets à plusieurs matériaux (Q12).
-3. Regarder MARTINE de près (`lego` est déjà téléchargé) pour fixer ce que le jeu de synthèse doit reproduire
-   (dispositif, exposition, bruit, matériaux), puis construire ce jeu, puis la méthode.
+1. Valider la proposition de méthode (`docs/proposition-methode.md`) en groupe, puis avec les encadrants, avec les
+   questions Q13 à Q16. Reporter la décision dans `PROJET.md` (P6).
+2. Télécharger la calibration des LED de MARTINE et les sphères de calibration. Étape A : ce que le dôme permet de
+   distinguer (S10).
+3. Étape B : méthodes simples sur une scène piège de synthèse. Étape C : sphères de calibration et objets à plusieurs
+   matériaux de MARTINE (Q12).
+4. Construire le jeu de synthèse factoriel (étape D), mesurer le temps de rendu sur L40S (Q5), puis le modèle.

@@ -83,7 +83,10 @@ Suivis dans `TRACKER.md`.
 - **P5. Matériaux hors périmètre** : aucun au départ. Les transparents et les translucides sont inclus, mais à risque :
   l'encadrant prévient qu'ils seront sûrement difficiles. On les exclut si c'est trop compliqué. MARTINE contient des
   objets transparents (`glass`, `jam_pot`, `lego`, `paw_pad`).
-- **P6. Nature de la méthode** : **orientation hybride, à confirmer** après l'analyse approfondie de l'état de l'art.
+- **P6. Nature de la méthode** : **orientation hybride, à confirmer**. L'analyse approfondie de l'état de l'art est
+  faite (`docs/etat-de-l-art/choix-de-la-methode.md`) et une proposition détaillée attend la validation du groupe et
+  des encadrants : `docs/proposition-methode.md` (tronc DINOv3 gelé, attention sur l'axe lumière, décodeur par point
+  dans le repère local, indépendance à la couleur apprise par habillages de couleur, fusion sur le maillage).
   - Idée de départ : un réseau, entraîné sur le jeu de synthèse, transforme les mesures d'un point (ses intensités sous
     les LED, avec sa géométrie et la position des LED) en une signature de matériau. L'entraînement rapproche les
     signatures de deux points du même matériau et éloigne celles de matériaux différents, quelles que soient leur
@@ -112,8 +115,9 @@ exactement cela, ni ne mesure la séparation de deux matériaux de même couleur
 ## Démarche
 
 1. Délimiter la problématique : fait le 2026-12-11 (P1 à P7), sauf la géométrie (Q10).
-2. État de l'art : un premier rapport est fait. Reste l'analyse approfondie des méthodes existantes (SAMa, sélection de
-   matériaux apprise, BRDF de base, stéréophotométrie multi-vues), avant de choisir la méthode.
+2. État de l'art : deux rapports sont faits (`docs/etat-de-l-art/`). Le second, du 2026-12-11, analyse en profondeur
+   les méthodes sur lesquelles fonder la nôtre. Reste à valider la proposition de méthode
+   (`docs/proposition-methode.md`).
 3. Construire un jeu de synthèse Blender calibré sur MARTINE, pour entraîner et mesurer avec une vérité terrain exacte.
 4. Méthode : orientation hybride (P6), d'abord par vue, puis sur le maillage.
 5. Appliquer la méthode à MARTINE, vérifier à l'œil que la segmentation est cohérente, et chiffrer sur quelques objets
@@ -149,6 +153,12 @@ arXiv:2611.11602. Données CC BY 4.0, code MIT.
   anisotrope) dans le repère de la caméra, en mm. Une image par pose et par LED, plus une image toutes LED éteintes par
   pose. Les LED 24 et 25 sont inutilisables aux 40 poses basses, et 128 autres images sont noires sur 19 objets
   (`docs/mvps_led_exclusions.json` du dépôt de MARTINE).
+- Le dôme, de 85 cm de diamètre, est fixé à la caméra : les LED gardent la même position par rapport à elle à toutes
+  les poses (article, section sur l'éclairage). Les directions d'éclairage restent donc groupées autour de l'axe de
+  visée, ce qui limite les reflets visibles dans une seule vue (`docs/proposition-methode.md`).
+- Deux sphères de calibration, une mate (60,5 mm) et une brillante (60,2 mm), sont fournies avec 20 vues × 30 LED et
+  leur géométrie. Ce sont deux objets réels à matériau connu, utiles pour un premier test.
+- Les méthodes multi-éclairages évaluées par MARTINE partent des normales de Uni MS-PS, sans la calibration des LED.
 - Images EXR 16 bits linéaires, sans distorsion, avec masques. Pour la MVPS : 31 Go en d8 (1 196 × 797) pour les
   28 objets, soit environ 1,1 Go par objet, et 113 Go en d4.
 - Caméras AliceVision (`sfm.json`). Maillage de vérité terrain scanné à 0,05 mm (Artec Spider) ou par scanner CT,
