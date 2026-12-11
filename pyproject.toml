@@ -1,0 +1,22 @@
+[project]
+name = "materials-segmentation"
+version = "0.1.0"
+description = "Segmentation d'un objet par matériau sous éclairages multiples (BE PBI 3D)"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "embreex>=4.4.0.post1",
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.5",
+    "openexr>=3.5.5",
+    "scipy>=1.18.1",
+    "trimesh>=5.2.4",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
