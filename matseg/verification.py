@@ -152,7 +152,10 @@ def rendu_mat(scene, k, leds, rayon_normale=0.25):
     directions = normer(np.stack([(xs - scene.cx) / scene.f, (ys - scene.cy) / scene.f, np.ones(len(xs))], 1) @ scene.R[k].T)
     points, _, faces = scene.rayons.intersects_location(np.tile(scene.C[k], (len(xs), 1)), directions, multiple_hits=False)
     n_geo = np.asarray(scene.maillage.face_normals[faces])
-    _, m = mesures_pose(scene, k, points, lisser_normales(scene, points, n_geo, rayon_normale), n_geo)
+    normales = lisser_normales(scene, points, n_geo, rayon_normale)
+    tranches = [np.s_[i : i + 100_000] for i in range(0, len(points), 100_000)]
+    blocs = [mesures_pose(scene, k, points[t], normales[t], n_geo[t])[1] for t in tranches]
+    m = {nom: np.concatenate([bloc[nom] for bloc in blocs]) for nom in ("obs_pixel", "E", "nl", "rvb", "drapeaux")}
     x, y = np.rint(m["obs_pixel"]).astype(int).T
     cadre = np.s_[y.min() : y.max() + 1, x.min() : x.max() + 1]
     eclaire = m["E"] * np.clip(m["nl"], 0, None) * ((m["drapeaux"] & OMBRE) == 0)
