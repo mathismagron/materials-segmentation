@@ -53,8 +53,9 @@ Les sources et le détail sont dans le rapport.
    - dans une vue, un reflet net n'est donc visible que si la normale est proche de l'une des 30 bissectrices, à 9°,
      16° ou 22° de la direction de vue. Au plus 15 % des pixels d'une sphère sont dans ce cas, et une surface qui
      fait face à la caméra n'en fait pas partie. Les 84 poses comptent donc plus que les 30 LED
-   - l'angle entre la lumière et la vue ne dépasse pas 45°. Les effets en incidence rasante ne sont jamais mesurés :
-     l'indice de réfraction, les vernis et l'anisotropie seront mal identifiés
+   - l'angle entre la lumière et la vue ne dépasse pas 52° (mesuré sur `lego`, E007 : 48° au centile 95, et 45° pour
+     un point au centre). Les effets en incidence rasante ne sont jamais mesurés : l'indice de réfraction, les
+     vernis et l'anisotropie seront mal identifiés
    - bonne nouvelle : avec un éclairage presque dans l'axe, les ombres portées sont surtout cachées à la caméra
 3. **L'indépendance à la couleur a une limite physique.** Le lobe d'un diélectrique ne dépend pas de sa couleur, mais
    sa visibilité, si. Pour un plastique rugueux (GGX, α = 0,5), le reflet au pic vaut environ 5 % du diffus d'une

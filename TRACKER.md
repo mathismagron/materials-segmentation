@@ -69,6 +69,10 @@ Le détail est dans `PROJET.md`, section « Choix qui délimitent le problème �
   vérification à l'œil.
 - [ ] Q12. MARTINE a-t-il assez d'objets à plusieurs matériaux ? Sinon, tester aussi sur OpenIllumination ou un autre
   jeu.
+- [ ] Q18. Définition des points « identifiables », proposée par E007 et à figer avec les critères de réussite avant
+  l'étape B. Toutes vues : au moins 2 mesures valides à moins de 10° du reflet et au moins 30 à plus de 20° (71 % de
+  la surface de `lego`). Une vue : au moins 1 mesure valide à moins de 10° (7 % des points d'une vue en moyenne).
+  Le seuil de 10° convient-il, ou faut-il le lier à la rugosité visée ?
 
 ### Scientifiques, à trancher par l'expérience
 
@@ -93,6 +97,9 @@ Le détail est dans `PROJET.md`, section « Choix qui délimitent le problème �
 - [ ] S9. La forme des objets du jeu de synthèse importe-t-elle ? Si oui, passer à des objets réalistes (Objaverse).
 - [ ] S10. Quelle part de la surface montre un reflet dans une vue, et dans N vues, avec le dôme de MARTINE ? Deux
   rugosités de même couleur sont-elles séparables selon le nombre de LED et de vues ? Aucune courbe publiée trouvée.
+  Première moitié mesurée sur `lego` le 2026-12-11 (E007) : une mesure à moins de 10° du reflet pour 7 % des points
+  d'une vue en moyenne, et pour 86 % de la surface avec les 84 vues. Reste la séparabilité de deux rugosités, à
+  l'étape B.
 - [ ] S11. L'apprentissage apporte-t-il quelque chose de plus qu'un ajustement physique ? Comparer l'encodeur appris
   par point et l'ajustement physique par objet, sur une vue, sur toutes les vues, et sur des familles de BRDF que
   l'encodeur n'a jamais vues. Remplace la comparaison avec un tronc DINOv3 gelé, abandonnée avec la version 1.
@@ -250,6 +257,30 @@ par les étapes A à H de la proposition.
 - Reste à faire : valider la proposition, puis lancer ses étapes A, B et C, qui ne demandent ni rendu massif ni
   entraînement. La calibration des LED de MARTINE (`calibration/lights/`) n'est pas encore téléchargée.
 
+### 2026-12-11 Mesures par point et étape A (E007)
+
+- Auteur : xelema, avec un agent. Branche : `feat/mesures-par-point`, partie de `docs/etat-de-l-art-methode`.
+- Premier code du dépôt : `matseg/` (mesures par point, vérification, étape A), `tests/`, `pyproject.toml` géré
+  par `uv`, `.gitignore`. Description et format de la table dans `docs/mesures-par-point.md`.
+- Table des mesures de `lego` construite en d8 : 50 000 points, 84 poses, 30 LED, 1 932 908 observations, 3,3 Go
+  hors dépôt, en 1 min 46 s sur processeur.
+- Chaîne vérifiée (E007) : la bonne convention gagne nettement contre l'absence du retournement `W` et contre un
+  décalage des LED d'un cran. Le modèle isotrope et l'image noire ne se départagent pas sur `lego`, ce qui
+  s'explique (objet au centre du dôme, image noire à 0,7 % du signal).
+- Étape A faite sur `lego` (E007) : couverture du reflet selon le nombre de vues, lien avec la rugosité GGX,
+  bruit des images noires, définition proposée des points identifiables (Q18).
+- Écarts relevés avec la doc :
+  - `docs/proposition-methode.md` disait que l'angle entre la lumière et la vue ne dépasse pas 45°. Mesuré sur
+    `lego` : jusqu'à 52°, 48° au centile 95. Phrase corrigée.
+  - Le README de la calibration place les LED à environ 0,75 m des objets. Mesuré sur `lego` : 628 mm en médiane.
+    Précisé dans `docs/martine.md`.
+  - `docs/martine.md` complété : structure de `sfm.json`, lecture des EXR, saturation, zones de `lego` hors masques.
+  - La proposition annonce environ 1 200 mesures par point. Mesuré : 1 160 au total, dont 903 valides en médiane.
+    Elle juge les ombres portées surtout cachées à la caméra. Mesuré : 8,6 % des mesures des points visibles sont
+    dans une ombre portée, et 15,0 % ont `n·l ≤ 0`. Ces deux phrases ne sont pas modifiées.
+- Reste à faire : valider Q18, étape B (ajustement physique en simulation), puis étape C. La table n'existe que
+  pour `lego` en d8.
+
 ## Expériences
 
 Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont appris sur Blender est dans
@@ -263,6 +294,7 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E004 | 2026-12-05 | Le générateur V2 tient-il sur les vraies données ? | oui, mais générateur abandonné ensuite |
 | E005 | 2026-12-08 | Un objet DTC rendu dans Blender ressemble-t-il à sa vraie photo ? | oui, écart moyen 0,05 en sRGB, rendu un peu plus doux que la photo |
 | E006 | 2026-12-08 | Une scène sous 16 LED donne-t-elle des images et une vérité terrain justes ? | oui, étiquettes projetées justes à 100 %, 25 s par pose, bruit par LED 4,6 % à 1 024 échantillons |
+| E007 | 2026-12-11 | La chaîne des mesures par point est-elle juste, et quelle part de la surface de `lego` a une mesure près du reflet ? | chaîne validée contre 5 conventions fausses. À moins de 10° du reflet : 7 % des points d'une vue, 86 % de la surface en 84 vues |
 
 Gabarit d'une fiche :
 
@@ -277,6 +309,111 @@ Gabarit d'une fiche :
 - Résultats :
 - Conclusion et suite :
 ```
+
+### E007. Mesures par point sur `lego` et ce que le dôme permet de distinguer (étape A)
+
+- Question ou hypothèse : la chaîne des mesures par point est-elle juste (repères, ordre des LED, éclairement) ?
+  Puis, avec la géométrie seule, quelle part de la surface a une mesure près du reflet, dans une vue et dans N vues
+  (S10) ?
+- Auteur et branche : xelema, avec un agent. `feat/mesures-par-point`.
+- Données : MARTINE, `lego/mvps/d8` (84 poses × 30 LED, 1 196 × 797), `lego/gt` (`gt.ply`, `gt_pcd.npy`, masques
+  `specular` et `transparent`, compte de visibilité), `calibration/lights/anisotropic.json` et `isotropic.json`,
+  `docs/mvps_led_exclusions.json`.
+- Méthode et paramètres : commit `5781eb0`, variable `MATERIALS_SEG_DATA` définie, processeur seul, 4 minutes en
+  tout.
+
+  ```
+  uv run python -m matseg.mesures --objet lego --tier d8 --points 50000
+  uv run python -m matseg.verification
+  uv run python -m matseg.dome
+  uv run pytest
+  ```
+
+  50 000 points tirés uniformément en aire sur `gt.ply` (graine 0), normales lissées sur 0,25 mm de rayon. Une
+  mesure est valide si le point est visible, hors ombre portée, avec `n·l > 0`, sous une LED non écartée. Détail de
+  la chaîne et format de la table : `docs/mesures-par-point.md`.
+- Métriques : résidu relatif et corrélation d'un ajustement mat par point, erreur de normale par stéréophotométrie
+  mate, et les mêmes chiffres avec une convention fausse à la fois. Puis part des points ayant au moins une mesure
+  valide dont la bissectrice lumière-vue est à moins de θ de la normale.
+- Sorties : `runs/E007_dome/` (`verification.json`, `planche_mat.png`, `dome.json`, `dome_couverture.png`,
+  `dome_distributions.png`). Table des mesures : `MATERIALS_SEG_DATA/derived/mesures/lego_d8_50000/`, 3,3 Go.
+- Résultats, tous mesurés sauf mention contraire :
+  - **La chaîne est validée.** 1 932 908 observations (point, pose), 39 vues par point en médiane, comme le compte
+    de MARTINE. Contre-épreuves sur 5 000 points et 12 poses :
+
+    | Convention | Résidu mat médian | Erreur de normale médiane |
+    |---|---|---|
+    | Référence | 0,210 | 8,5° |
+    | Sans le retournement `W` | 0,653 | 31,6° |
+    | LED décalées de +1 ou de −1 dans leur anneau | 0,403 et 0,404 | 31,9° et 31,4° |
+    | Modèle de LED isotrope | 0,210 | 8,5° |
+    | Sans soustraire l'image noire | 0,209 | 8,4° |
+
+    Le retournement `W` et l'ordre des LED gagnent nettement. Le modèle isotrope et l'image noire ne se départagent
+    pas sur `lego` : l'objet est au centre du dôme, les deux éclairements ne diffèrent que de 1,4 % (dispersion), et
+    l'image noire vaut 0,7 % du signal médian. Sur les briques opaques lisses (zone `specular`, 45,6 % des points),
+    le résidu mat médian est de 0,165 et l'erreur de normale de 4,1°. Sur la zone `transparent`, 0,674 et 33,3°.
+    Les ombres portées prédites sont justes : la mesure y vaut 5 % de la prédiction mate en médiane. Tableau complet
+    dans `docs/mesures-par-point.md`.
+  - **Mesures.** 74,4 % des mesures des points visibles sont valides, 15,0 % ont `n·l ≤ 0`, 8,6 % sont dans une
+    ombre portée, 3,2 % viennent d'une LED à écarter. Un point a 903 mesures valides en médiane (318 à 1 350 entre
+    les centiles 5 et 95). Les LED sont à 628 mm des points en médiane (557 à 690).
+  - **Part de la surface ayant au moins une mesure valide à moins de θ du reflet.** Sous-ensembles de vues tirés
+    au hasard, 200 tirages, rapportés à toute la surface.
+
+    | Vues | θ = 2° | 5° | 10° | 15° | 20° |
+    |---|---|---|---|---|---|
+    | 1 vue, parmi les points de la vue (moyenne des 84 vues) | 0,3 % | 2,1 % | 7,1 % | 13,7 % | 22,3 % |
+    | 1 | 0,1 % | 0,9 % | 3,2 % | 6,5 % | 10,1 % |
+    | 2 | 0,3 % | 1,8 % | 6,0 % | 11,7 % | 19,1 % |
+    | 4 | 0,5 % | 3,1 % | 10,3 % | 20,5 % | 33,8 % |
+    | 8 | 1,1 % | 6,8 % | 22,7 % | 39,5 % | 56,0 % |
+    | 16 | 2,1 % | 12,3 % | 37,9 % | 58,6 % | 76,2 % |
+    | 84 | 7,8 % | 37,2 % | 86,1 % | 93,1 % | 95,3 % |
+
+    D'une vue à l'autre, la part à moins de 10° va de 0,7 % à 51 %. Avec les 84 vues, 71,2 % des points ont au
+    moins 2 mesures à moins de 10°, et 57,6 % au moins 3. À moins de 5°, 15,8 % en ont au moins 2.
+  - **Lien avec la rugosité.** Le lobe GGX tombe à la moitié de son pic quand l'angle entre la normale et la
+    bissectrice vaut `θ½`, avec `tan θ½ = α √((√2 − 1) / (1 − √2 α²))`, soit environ 36,9° × α pour α petit.
+    Formule dérivée de `D(θ) = α² / (π (cos²θ (α² − 1) + 1)²)` et vérifiée numériquement à 0,001° près (test
+    automatique). `θ½` vaut 3,7° pour α = 0,1, 7,5° pour 0,2, 11,7° pour 0,3 et 21,8° pour 0,5. Dans l'autre
+    sens, les seuils de 2°, 5°, 10°, 15° et 20° correspondent à α = 0,054, 0,134, 0,26, 0,37 et 0,47 (rugosité de
+    Blender 0,23, 0,37, 0,51, 0,61 et 0,68).
+  - **Distributions.** Seules 0,54 % des mesures valides sont à moins de 10° du reflet, et 3,4 % à moins de 20°
+    (médiane 53°). L'angle entre la lumière et la bissectrice se groupe autour de 9°, 16° et 22°, un paquet par
+    anneau, avec un maximum de 26,0°. L'angle entre la lumière et la vue atteint donc 52°, et 48° au centile 95.
+  - **Bruit.** Dans le masque, en d8, l'image noire vaut 1,8e-4, 3,5e-5 et 9,2e-5 en R, V et B, soit 0,7 % du
+    signal valide médian (0,014). Son bruit, estimé sur les différences entre pixels voisins, vaut 2,7e-5 en
+    niveau de gris. Le signal valide vaut 34, 525 et 2 280 fois ce bruit aux centiles 5, 50 et 95. Le bruit au
+    niveau du signal n'est pas mesurable avec une seule prise par LED. Borne haute très large, par les différences
+    entre pixels voisins d'images éclairées : 3,9 %, texture et ombrage compris.
+  - **Force du reflet, par le calcul** (supposition : plastique à F0 = 0,04, lumière à 32° de la vue). Le pic du
+    reflet GGX vaut 5,4 % du diffus d'un blanc d'albédo 0,8 et 1,07 fois celui d'un noir d'albédo 0,04 pour
+    α = 0,5. Pour α = 0,1, il vaut 1,35 fois le diffus du blanc. Le calcul simple de la proposition est confirmé.
+    Un reflet à 5 % du diffus d'un point clair vaut encore une centaine de fois le bruit de l'image noire.
+  - **Définition proposée des points identifiables** (Q18). Toutes vues : au moins 2 mesures valides à moins de
+    10° du reflet, et au moins 30 à plus de 20° pour fixer la couleur. Cela fait 71,2 % de la surface de `lego`,
+    79,4 % de la zone `specular` et 55,7 % de la zone `transparent`. La seconde condition est remplie par 99,1 %
+    des points. Une vue : au moins 1 mesure valide à moins de 10° parmi les 30 LED, soit 7,1 % des points de la vue
+    en moyenne. À 10°, un lobe GGX est encore à plus de la moitié de son pic pour α ≥ 0,26, et à plus du dixième
+    pour α ≥ 0,12.
+- Conclusion et suite :
+  - Le socle des mesures par point est prêt pour les étapes B et C. Un test automatique garde la chaîne.
+  - Les vues comptent bien plus que les LED, ce que la proposition annonçait. Sur une vue, 93 % des points n'ont
+    aucune mesure à moins de 10° du reflet. La mise en commun par régions y est indispensable, et la part
+    identifiable dépend beaucoup de la vue.
+  - Avec les 84 vues, un matériau assez rugueux (α ≥ 0,26) est vu dans son lobe sur 86 % de la surface. Un matériau
+    très brillant (α < 0,1) ne l'est que sur 8 % à 37 % des points : son lobe ne peut s'estimer qu'en partageant
+    les mesures entre points, ce que fait l'ajustement à lobes partagés.
+  - Le bruit du capteur n'est pas le facteur limitant. L'écart au modèle mat l'est : résidu de 0,17 sur les briques
+    opaques. L'étape B doit donc simuler un écart de modèle (diffus non lambertien, erreur de normale de quelques
+    degrés), pas seulement un bruit additif.
+  - Non vérifié : le modèle anisotrope des LED sur un objet excentré, le niveau de saturation (la résolution d1
+    n'est pas téléchargée), le bruit au niveau du signal, l'écart de 1° entre le repère de la calibration et celui
+    de l'objet, la nature des 43 % de points de `lego` hors des deux masques (résidu mat de 0,30). Un seul objet,
+    en d8.
+  - Suite : figer la définition des points identifiables (Q18), puis étape B sur la table existante, en remplaçant
+    les valeurs mesurées par des valeurs simulées aux mêmes angles.
 
 ## Bibliographie
 
@@ -382,9 +519,9 @@ haut, deviennent les précédents directs de la méthode principale et sont à l
    les questions Q13 à Q17. Figer les critères de réussite. Reporter la décision dans `PROJET.md` (P6).
 2. Fait le 2026-12-11 : calibration des LED et sphères de calibration téléchargées, exposition vérifiée (S13),
    données décrites dans `docs/martine.md`.
-3. Écrire le rassemblement des mesures par point sur `lego` : projection, visibilité, correction de l'éclairement.
-   Tout le reste en dépend.
-4. Étapes A, B et C, sur processeur, deux à trois jours de travail : ce que le dôme permet de distinguer (S10),
-   ajustement physique sur des matériaux pièges simulés, puis sur les vraies images de `lego` et les sphères (S12,
-   Q12).
-5. Selon leur résultat : encodeur appris sur simulation (étape D, un jour-GPU), après accord sur le calcul (Q17).
+3. Fait le 2026-12-11 (E007) : rassemblement des mesures par point sur `lego`, vérifié, et étape A (ce que le dôme
+   permet de distinguer, S10). Code dans `matseg/`, description dans `docs/mesures-par-point.md`.
+4. Figer la définition des points identifiables (Q18) avec les critères de réussite.
+5. Étapes B et C, sur processeur : ajustement physique sur des matériaux pièges simulés, à partir de la table des
+   mesures de `lego`, puis sur les vraies images de `lego` et les sphères (S12, Q12).
+6. Selon leur résultat : encodeur appris sur simulation (étape D, un jour-GPU), après accord sur le calcul (Q17).

@@ -237,4 +237,6 @@ réels annotés à la main. Sur le reste de MARTINE, on vérifie à l'œil que l
 - `main` : la documentation et le code validés. Le travail se fait en branches (règles dans `AGENTS.md`).
 - Un ancien générateur de données de synthèse (V1 puis V2, abandonné le 2026-12-08) existe sur une branche locale non
   poussée, `feat/generateur-synthetique`. Son savoir-faire est résumé dans `docs/generation-blender.md`.
+- Premier code, du 2026-12-11 : `matseg/` rassemble les mesures par point d'un objet de MARTINE, vérifie la chaîne
+  et fait l'étape A de la proposition (E007). Description et format de la table : `docs/mesures-par-point.md`.
 - Le code sera réorganisé quand la méthode sera choisie.
