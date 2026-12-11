@@ -165,6 +165,7 @@ arXiv:2611.11602. Données CC BY 4.0, code MIT.
   visée, ce qui limite les reflets visibles dans une seule vue (`docs/proposition-methode.md`).
 - Deux sphères de calibration, une mate (60,5 mm) et une brillante (60,2 mm), sont fournies avec 20 vues × 30 LED et
   leur géométrie. Ce sont deux objets réels à matériau connu, utiles pour un premier test.
+- Conventions de repères, modèle des LED, images à écarter et pièges relevés sur les données : `docs/martine.md`.
 - Les méthodes multi-éclairages évaluées par MARTINE partent des normales de Uni MS-PS, sans la calibration des LED.
 - Images EXR 16 bits linéaires, sans distorsion, avec masques. Pour la MVPS : 31 Go en d8 (1 196 × 797) pour les
   28 objets, soit environ 1,1 Go par objet, et 113 Go en d4.
@@ -227,8 +228,9 @@ réels annotés à la main. Sur le reste de MARTINE, on vérifie à l'œil que l
   autre version, Cycles change d'une version à l'autre.
 - Python 3.13 et `uv`. Les scripts Blender tournent dans le Python de Blender, séparés de l'environnement `uv`.
 - Les données restent hors dépôt (voir `AGENTS.md`). Sur le PC de développement actuel, elles sont dans
-  `D:/materials-seg-data/` : MARTINE (`lego` en d4 et d8, `sneakers` en d4, calibration des LED et mire de couleur),
-  3DCoMPaT++, ABO, DTC, matériaux ambientCG.
+  `D:/materials-seg-data/` : MARTINE (`lego` en d4 et d8, `sneakers` en d4, calibration des LED, sphères de
+  calibration et mire de couleur, 21,5 Go), 3DCoMPaT++, ABO, DTC, matériaux ambientCG. Le détail de ce qui est
+  téléchargé, les conventions et les pièges de MARTINE sont dans `docs/martine.md`.
 
 ## Dépôt
 

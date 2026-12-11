@@ -322,5 +322,5 @@ Le nombre de L40S utilisables en même temps n'est pas connu (Q17). Un jour-GPU 
 6. Le calcul autorisé : ce plan demande environ 5 jours-GPU. (Q17)
 7. SAM 2 pour proposer des régions est-il compatible avec « pas de cartes de réflectance estimées au préalable » ?
    Il ne produit que des contours. (Q13)
-8. Téléchargements à accepter : calibration des LED et sphères de calibration de MARTINE, maillages d'autres objets,
-   BRDF mesurées MERL.
+8. Téléchargements à accepter : maillages d'autres objets de MARTINE et BRDF mesurées MERL. La calibration des LED
+   et les sphères de calibration sont déjà là (`docs/martine.md`).

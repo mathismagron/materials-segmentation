@@ -234,13 +234,19 @@ par les étapes A à H de la proposition.
   font mieux sur le banc de Φeat), le résidu d'alignement de 1,22 pixel vaut 0,15 pixel en d8, et le diffus du
   Principled BSDF de Blender 4.2 est lambertien (rugosité du diffus ajoutée en 4.3, vérifié).
 - Données ajoutées sur le PC de développement : `lego` en d4, `sneakers` en d4 avec sa vérité terrain, la calibration
-  des LED (`calibration/lights/`) et la mire de couleur. Manquent encore les sphères de calibration (étape C) et
-  `mvps_led_exclusions.json`, qu'on peut recalculer à partir des images noires.
+  des LED, les deux sphères de calibration, la mire de couleur et `mvps_led_exclusions.json`. 21,5 Go en tout. Tout
+  ce qu'il faut pour les étapes A, B et C de la proposition est là. Fiche écrite : `docs/martine.md` (contenu,
+  conventions de repères, modèle des LED, pièges, usage de chaque élément).
+- Relevé sur ces données : un point est vu dans 39 vues sur 84 en médiane, sur `lego` comme sur `sneakers`. Les
+  masques de propriétés diffèrent d'un objet à l'autre (`specular` et `transparent` pour `lego`, `lambertian` et
+  `excluded` pour `sneakers`). La mire de couleur ne peut pas servir de référence pour la couleur des LED. Les
+  sphères n'existent qu'en pleine résolution et leur repère n'est pas en mm.
 - Premières mesures sur la calibration des LED (S10, à compléter à l'étape A) : trois anneaux de 10 LED à environ
   18°, 32° et 44° de l'axe de visée pour un objet à 700 mm. Dans une vue, un reflet net n'est visible que près de
   l'une des 30 bissectrices, à 9°, 16° ou 22° de la direction de vue, soit au plus 15 % des pixels d'une sphère.
-- Écart relevé dans la documentation de MARTINE : les LED 24 et 25 sont noires à 30 poses selon le README de la
-  calibration, à 40 poses selon `DATA_FORMAT.md`. À trancher sur les images noires.
+- Écart apparent dans la documentation de MARTINE, levé : les LED 24 et 25 sont noires à 30 poses environ selon le
+  README de la calibration, et à écarter à 40 poses selon `DATA_FORMAT.md`, qui compte aussi une zone de transition
+  où elles sont faiblement allumées. On suit la liste de 40 poses de `mvps_led_exclusions.json`.
 - Reste à faire : valider la proposition, puis lancer ses étapes A, B et C, qui ne demandent ni rendu massif ni
   entraînement. La calibration des LED de MARTINE (`calibration/lights/`) n'est pas encore téléchargée.
 
@@ -374,8 +380,8 @@ haut, deviennent les précédents directs de la méthode principale et sont à l
 
 1. Valider la version 2 de la proposition (`docs/proposition-methode.md`) en groupe, puis avec les encadrants, avec
    les questions Q13 à Q17. Figer les critères de réussite. Reporter la décision dans `PROJET.md` (P6).
-2. Télécharger la calibration des LED de MARTINE et les sphères de calibration. Vérifier l'exposition dans les
-   métadonnées (S13).
+2. Fait le 2026-12-11 : calibration des LED et sphères de calibration téléchargées, exposition vérifiée (S13),
+   données décrites dans `docs/martine.md`.
 3. Écrire le rassemblement des mesures par point sur `lego` : projection, visibilité, correction de l'éclairement.
    Tout le reste en dépend.
 4. Étapes A, B et C, sur processeur, deux à trois jours de travail : ce que le dôme permet de distinguer (S10),
