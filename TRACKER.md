@@ -208,6 +208,17 @@ par les étapes A à I de la proposition.
   jugés beaucoup trop. Le socle tient maintenant en 8 jours-GPU, rendu compris : tronc DINOv3 gelé du début à la
   fin, décodeur par point pré-entraîné sur des mesures simulées sans rendu, jeu de synthèse d'environ 1 000 objets,
   quatre ablations au plus. Sortent du socle : l'affinage du tronc, la reprise de LINO-UniPS, la fusion apprise.
+- Relecture critique de la proposition par un agent indépendant, le même jour. Elle la remet en cause, et l'auteur
+  partage ses conclusions. Résumé en tête de `docs/proposition-methode.md`. Points principaux : le tronc DINOv3 et
+  les blocs sur l'axe lumière n'apportent presque rien (sur `lego`, l'objet ne couvre que 4,9 % de l'image en d8,
+  mesuré), les vues doivent être mises en commun au niveau des mesures brutes, l'indépendance à la couleur a une
+  limite physique, et il manque un ajustement physique par objet, qui serait la référence la plus forte.
+  Conception recommandée : ajustement physique par objet, encodeur appris par point sans tronc d'image, régions
+  pour le palier à une vue, pour 4 à 6 jours-GPU. **Décision à prendre par le groupe : réécrire la proposition ou
+  non.**
+- Erreurs de fait corrigées dans la proposition : DINOv3 n'est pas en tête pour le matériau (RADIOv3 et PE Spatial
+  font mieux sur le banc de Φeat), le résidu d'alignement de 1,22 pixel vaut 0,15 pixel en d8, et le diffus du
+  Principled BSDF de Blender 4.2 est lambertien (rugosité du diffus ajoutée en 4.3, vérifié).
 - Reste à faire : valider la proposition, puis lancer ses étapes A, B et C, qui ne demandent ni rendu massif ni
   entraînement. La calibration des LED de MARTINE (`calibration/lights/`) n'est pas encore téléchargée.
 

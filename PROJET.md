@@ -86,7 +86,9 @@ Suivis dans `TRACKER.md`.
 - **P6. Nature de la méthode** : **orientation hybride, à confirmer**. L'analyse approfondie de l'état de l'art est
   faite (`docs/etat-de-l-art/choix-de-la-methode.md`) et une proposition détaillée attend la validation du groupe et
   des encadrants : `docs/proposition-methode.md` (tronc DINOv3 gelé, attention sur l'axe lumière, décodeur par point
-  dans le repère local, indépendance à la couleur apprise par habillages de couleur, fusion sur le maillage).
+  dans le repère local, indépendance à la couleur apprise par habillages de couleur, fusion sur le maillage). Une
+  relecture critique du même jour la remet en cause et recommande un ajustement physique par objet, complété par un
+  encodeur appris par point sans tronc d'image. Le choix entre les deux n'est pas fait.
   - Idée de départ : un réseau, entraîné sur le jeu de synthèse, transforme les mesures d'un point (ses intensités sous
     les LED, avec sa géométrie et la position des LED) en une signature de matériau. L'entraînement rapproche les
     signatures de deux points du même matériau et éloigne celles de matériaux différents, quelles que soient leur

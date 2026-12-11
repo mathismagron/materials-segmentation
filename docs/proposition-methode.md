@@ -24,6 +24,40 @@
 - Avant tout entraînement lourd, deux garde-fous : des méthodes simples sur la scène piège, et une étude de ce que le
   dôme permet de distinguer.
 
+## Relecture critique du 2026-12-11 : conception remise en cause
+
+Un agent relecteur indépendant a critiqué cette proposition le 2026-12-11. Son avis rejoint les doutes de l'auteur.
+**La conception ci-dessous n'est donc pas à valider telle quelle.** La décision de la réécrire revient au groupe.
+
+- **Le tronc DINOv3 et les blocs sur l'axe lumière n'apportent presque rien.** Sous un dôme fixé à la caméra, les
+  30 images d'une vue ont le même contenu. Sur `lego`, l'objet ne couvre que 4,9 % de l'image en d8, soit environ
+  180 jetons (mesuré). Les reflets sont plus fins qu'un jeton, et ces features portent la couleur.
+- **Les vues sont fusionnées trop tard.** Moyenner des signatures par vue perd de l'information. Il faut mettre en
+  commun les mesures brutes d'un point sur toutes ses vues, soit 900 à 1 500 mesures, avant de décider.
+- **L'indépendance à la couleur a une limite physique.** Pour un plastique rugueux, le reflet vaut environ 5 % du
+  diffus d'une surface blanche, au niveau du bruit, et autant que le diffus d'une surface noire. La signature doit
+  porter une incertitude. Deux matériaux mats ne se séparent pas sans la couleur : par P1, c'est un seul matériau.
+- **Le générateur ne sait pas faire les vrais mats.** Dans Blender 4.2, le diffus du Principled BSDF est lambertien.
+  Le réglage de rugosité du diffus n'arrive qu'en 4.3
+  ([notes de version](https://developer.blender.org/docs/release_notes/4.3/cycles/), vérifié).
+- **Il manque la référence la plus forte** : un ajustement physique par objet sur le maillage. Quelques lobes
+  spéculaires partagés, une couleur diffuse libre par point qui ne sert jamais à décider, un nombre de matériaux
+  choisi par un test statistique contre le bruit mesuré. Aucun entraînement, aucun écart entre synthèse et réel.
+
+Conception recommandée par la relecture, pour 4 à 6 jours-GPU :
+
+1. L'ajustement physique par objet comme méthode principale.
+2. Un encodeur appris par point, sans tronc d'image, nourri de toutes les mesures du point, entraîné uniquement sur
+   des mesures simulées avec la géométrie réelle du dôme et plusieurs familles de BRDF. Il initialise l'ajustement
+   et lui est comparé. C'est la part apprise et nouvelle.
+3. Sur une seule vue, mise en commun par régions. C'est là qu'un modèle pré-entraîné (SAM 2) a un rôle défendable.
+
+Chances de bons résultats estimées par le relecteur (jugement, pas mesure) : 0,45 sur une vue de synthèse, 0,6 en
+multi-vues de synthèse et 0,15 à 0,2 sur MARTINE pour la conception ci-dessous. 0,5, 0,8 et 0,4 pour la conception
+recommandée. Première expérience conseillée, sans GPU : simuler des matériaux pièges sur le vrai maillage de `lego`
+avec les vraies poses et les vraies LED, y comparer l'ajustement physique et le décodeur, puis lancer l'ajustement
+sur les vraies images.
+
 ## Ce que l'état de l'art impose
 
 Les sources et le détail sont dans le rapport. Six constats pèsent sur la conception.
@@ -58,9 +92,11 @@ Les sources et le détail sont dans le rapport. Six constats pèsent sur la conc
    ([arXiv 2511.13015](https://arxiv.org/abs/2511.13015)) alternent attention dans l'image et attention entre
    lumières. Personne ne s'en sert pour des signatures de matériau. Les références de MARTINE n'utilisent pas la
    calibration des LED (elles partent des normales de Uni MS-PS).
-6. **DINOv3 est la base générale qui contient le plus d'information de matériau mesurée** parmi les modèles
-   disponibles : 59,7 de mIoU en sélection de matériaux, contre 56,5 pour DINOv2 et 72,0 pour Φeat, qui est un DINOv3
-   ré-entraîné dont les poids ne sont pas publiés ([Φeat, version 2](https://arxiv.org/html/2511.11270)). Sa licence
+6. **DINOv3 est une base dense bien documentée, pas la meilleure pour le matériau** : 59,7 de mIoU en sélection de
+   matériaux, contre 63,5 pour RADIOv3, 61,4 pour PE Spatial, 56,5 pour DINOv2 et 72,0 pour Φeat, qui est un DINOv3
+   ré-entraîné dont les poids ne sont pas publiés ([Φeat, version 2](https://arxiv.org/html/2511.11270)). Ce banc
+   compte la couleur comme partie du matériau. Une première version de ce constat disait à tort que DINOv3 arrivait
+   en tête. Sa licence
    autorise l'usage et la modification pour la recherche
    ([licence](https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md), vérifiée le 2026-12-11).
 
@@ -119,8 +155,9 @@ requêtes faites, ce n'est pas une preuve d'absence).
   30 jetons d'un même endroit de l'image). Pas d'attention globale sur toutes les images à la fois, trop coûteuse :
   une image de 1 196 × 797 fait 3 750 jetons, donc 112 500 pour 30 LED.
 - **Injection des cartes** : les cartes de la section 1 entrent à l'entrée des blocs neufs, par un petit encodeur
-  convolutif initialisé à zéro et sommé aux jetons (recette de
-  [MapAnything](https://arxiv.org/html/2509.13414)). Le tronc gelé tourne alors sans gradient, et ses sorties
+  convolutif sommé aux jetons (recette de [MapAnything](https://arxiv.org/html/2509.13414)), initialisé près de
+  zéro pour ne pas perturber le tronc (recette de MAESTRO, citée dans le rapport). Le tronc gelé tourne alors sans
+  gradient, et ses sorties
   peuvent être calculées une fois pour toutes.
 - **Entraînement sur des sous-ensembles** : 8 à 12 LED tirées au hasard et des recadrages de 384 pixels. Le modèle
   devient insensible au nombre de LED, ce qui règle aussi les LED 24 et 25 et les images noires de MARTINE.
@@ -179,8 +216,10 @@ L'échange de couleur diffuse et la perte contrastive s'y appliquent tels quels.
 inter-réflexions et le contexte spatial n'y sont pas : c'est le rôle du jeu rendu.
 
 **Jeu de synthèse factoriel, de taille modeste.** La scène piège de l'encadrant devient la règle de tout le jeu.
-Cible : environ 1 000 objets, 6 vues et 2 habillages, soit 12 000 rendus de 30 images en 512 pixels. SAMa
-s'entraîne sur 500 vidéos de 30 images avec un encodeur gelé, ce qui rend cette taille plausible, sans la garantir.
+Cible : environ 1 000 objets, 6 vues et 2 habillages, soit 12 000 rendus de 30 images en 512 pixels. Rien ne
+garantit que cette taille suffise : SAMa s'entraîne sur 500 vidéos, mais il adapte un segmenteur d'images
+ordinaires, alors qu'il s'agit ici d'apprendre une entrée nouvelle. Le diffus du Principled BSDF de Blender 4.2 est
+lambertien : pour des mats réalistes, passer par le nœud Diffuse BSDF et sa rugosité.
 
 - Chaque objet reçoit deux découpages indépendants de sa surface : un en matériaux (1 à 8 comportements) et un en
   couleurs. Chaque matériau porte donc plusieurs couleurs, et chaque couleur couvre plusieurs matériaux.
@@ -195,8 +234,9 @@ s'entraîne sur 500 vidéos de 30 images avec un encodeur gelé, ce qui rend cet
   sur les directions que le dôme peut produire (inspirée de
   [Bieron et Peers 2020](https://www.cs.wm.edu/~ppeers/publications/Bieron2020ABF/Bieron_CGF2020.pdf)).
 - Dispositif de MARTINE reproduit : les 30 LED calibrées, la caméra, le bruit, 6 vues par objet. Un réseau de
-  stéréophotométrie entraîné avec le mauvais modèle de caméra passe de 7,18° à 22,18° d'erreur à courte focale
-  ([PS-Perp, AAAI 2026](https://doi.org/10.1609/aaai.v40i11.37887)) : la fidélité au dispositif compte.
+  stéréophotométrie entraîné avec le mauvais modèle de caméra passe de 7,18° à 22,18° d'erreur à 15 mm de focale
+  ([PS-Perp, AAAI 2026](https://doi.org/10.1609/aaai.v40i11.37887)). MARTINE est à environ 42 mm, où l'écart est
+  plus faible, et la méthode calcule la géométrie par pixel : l'argument vaut comme principe, pas comme chiffre.
 - Perturbations : erreurs de calibration des LED, bruit multiplicatif, normales du maillage bruitées (lien avec Q10).
 
 **Pertes.**
@@ -301,7 +341,9 @@ Le nombre de L40S utilisables en même temps n'est pas connu (Q17). Un jour-GPU 
 
 - **Rendu** : c'est le premier poste. Les *light groups* de Cycles donnent les 30 images d'une pose en un seul rendu
   (`docs/generation-blender.md`). Le budget laisse 18 s par rendu. E006 mesurait 25 s sur le processeur du PC, en
-  512 pixels, 1 024 échantillons et 16 LED, avec 4,6 % de bruit par LED. Materialistic rend 50 000 images en
+  512 pixels, 1 024 échantillons et 16 LED, avec 4,6 % de bruit par LED. Avec 30 LED qui se partagent les
+  échantillons, le bruit par LED monte vers 6 %, alors que les images réelles sont plus propres. Materialistic rend
+  50 000 images en
   8 jours de A10G, soit 14 s par image sur une carte plus lente. Si la L40S dépasse 18 s, on baisse la résolution
   à 384 pixels ou le nombre d'objets, pas le nombre d'habillages.
 - **Entraînement** : seuls les blocs neufs et le décodeur s'entraînent, soit quelques dizaines de millions de
@@ -333,7 +375,8 @@ justifie :
 - **Plafond du palier à une vue.** Sans reflet visible, deux matériaux de même couleur peuvent être
   indistinguables dans une vue. La confiance le dira, la 3D le résoudra. L'étape A le chiffre.
 - **Géométrie imparfaite.** L'alignement des images de MARTINE sur le maillage a un résidu moyen de 1,22 pixel en
-  pleine résolution (source MARTINE). Les normales bruitées déplacent les coordonnées de BRDF.
+  pleine résolution (source MARTINE), soit environ 0,15 pixel en d8 : ce n'est pas le risque principal à cette
+  résolution. Les normales bruitées, elles, déplacent les coordonnées de BRDF.
 - **Transparents et translucides.** Hors du modèle de surface, comme prévu par P5.
 - **Concurrence.** Les auteurs de Φeat citent la séparation de l'albédo comme suite de leur travail.
 - **Jeu de synthèse trop petit.** 1 000 objets, c'est peu face aux 50 000 à 800 000 images des travaux publiés. Le
