@@ -51,14 +51,20 @@ chaque objet :
 
 Un matériau n'est pas défini par sa couleur : deux matériaux de même couleur doivent être séparés. Définition retenue
 (P1) : **deux points sont du même matériau s'ils réagissent de la même façon à l'éclairage** (reflets, rugosité,
-caractère métallique), **quelle que soit leur couleur**. Un même matériau en deux couleurs fait un seul matériau,
-confirmé par l'encadrant.
+caractère métallique, relief fin de la surface), **quelle que soit leur couleur**. Un même matériau en deux couleurs
+fait un seul matériau, confirmé par l'encadrant.
+
+Précision du 2026-12-11, choix du groupe à confirmer avec les encadrants (Q15) : **le relief fin compte**. Un tissu
+et un caoutchouc de même couleur sont deux matériaux, même si aucun des deux ne brille. La trame d'un tissu réagit à
+l'éclairage : ses petits ombrages changent quand la LED change. Un motif imprimé, lui, ne change pas avec la LED :
+c'est de la couleur, il ne compte pas. Cas réel : `sneakers`, faite de plusieurs matières toutes blanches.
 
 Conséquences pour la méthode :
 
 - **l'albédo (la couleur propre de la surface) ne doit jouer aucun rôle** dans la décision « même matériau ou non »
-- s'appuyer sur des caractéristiques physiques : spécularité, rugosité, caractère métallique. Elles sont estimées ou
-  encodées par la méthode elle-même à partir des images, jamais tirées de cartes externes
+- s'appuyer sur des caractéristiques physiques : spécularité, rugosité, caractère métallique, relief fin. Elles sont
+  estimées ou encodées par la méthode elle-même à partir des images, jamais tirées de cartes externes
+- une décision point par point ne suffit donc pas : le relief fin se lit sur un petit voisinage
 - ni classement par étiquettes (bois, verre, métal), ni simple regroupement de zones visuellement semblables
 
 Définitions écartées :
@@ -73,6 +79,7 @@ Définitions écartées :
 Suivis dans `TRACKER.md`.
 
 - **P1. Définition d'un matériau** : même comportement sous l'éclairage, couleur libre. L'albédo ne joue aucun rôle.
+  Le relief fin de la surface fait partie du comportement (précision du 2026-12-11).
 - **P2. Géométrie** : un modèle 3D de l'objet est donné. En pratique, il serait approximatif, comme celui qu'une
   reconstruction multi-vues multi-éclairages fournirait. **Pas encore tranché** : comment l'obtenir (maillage scanné,
   reconstruction par stéréophotométrie multi-vues, maillage dégradé) et à quoi il sert dans la méthode (normales,

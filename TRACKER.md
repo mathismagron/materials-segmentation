@@ -51,8 +51,10 @@ Le détail est dans `PROJET.md`, section « Choix qui délimitent le problème �
   P1 dit oui, à confirmer.
 - [ ] Q15. À partir de quel écart de brillance deux zones sont-elles deux matériaux ? Et un matériau dont la rugosité
   varie dans l'espace (veines du bois, rouille partielle) fait-il un ou plusieurs matériaux ? La version 2 de la
-  proposition en fait un réglage explicite, l'écart minimal entre deux matériaux. Conséquence de P1 à confirmer :
-  deux matériaux mats de couleurs différentes font un seul matériau, puisque seule la couleur les distingue.
+  proposition en fait un réglage explicite, l'écart minimal entre deux matériaux. Tranché en partie par le groupe le
+  2026-12-11, à confirmer avec les encadrants : un tissu et un caoutchouc de même couleur sont deux matériaux, le
+  relief fin compte. Restent un seul matériau : deux surfaces lisses et mates de couleurs différentes, que seule la
+  couleur distingue.
 - [ ] Q16. Sur une seule vue, un point qui ne montre aucun reflet peut rester indécidable. Une sortie avec des zones
   « incertaines » est-elle acceptable pour le premier palier ?
 - [ ] Q17. Combien de L40S en même temps, et pendant combien de jours, peut-on utiliser sur le quota de l'encadrant ?
@@ -71,9 +73,9 @@ Le détail est dans `PROJET.md`, section « Choix qui délimitent le problème �
   jeu. Observé sur les images par un membre du groupe le 2026-12-11 : `lego` est fait presque d'un seul plastique, en
   de nombreuses couleurs, avec quelques briques transparentes. `sneakers` a beaucoup de matières différentes, toutes
   blanches. Chacun des deux pièges a donc un objet réel : « un matériau, plusieurs couleurs » pour `lego`, « même
-  couleur, matériaux différents » pour `sneakers`. Limite à garder en tête : des matières mates qui ne diffèrent
-  que par leur texture (tissu, caoutchouc) ont la même réaction à l'éclairage. Par P1, la méthode les réunit, alors
-  qu'une personne les séparerait (voir Q15). Les 26 autres objets restent à regarder.
+  couleur, matériaux différents » pour `sneakers`. Des matières mates qui ne diffèrent que par leur relief fin
+  (tissu, caoutchouc) doivent être séparées : décision du 2026-12-11, voir Q15. Les 26 autres objets restent à
+  regarder.
 
 ### Scientifiques, à trancher par l'expérience
 
@@ -103,6 +105,9 @@ Le détail est dans `PROJET.md`, section « Choix qui délimitent le problème �
   l'encodeur n'a jamais vues. Remplace la comparaison avec un tronc DINOv3 gelé, abandonnée avec la version 1.
 - [ ] S12. Les matériaux réels suivent-ils le modèle de l'ajustement (reflet GGX, diffus de Lambert à rugueux) ?
   Regarder le résidu sur les sphères de calibration de MARTINE, puis sur `lego`.
+- [ ] S14. Le relief fin sépare-t-il les matières mates ? Sur `sneakers`, le tissu et le caoutchouc ont-ils des
+  reliefs distincts à l'échelle d'un pixel en d4 ? Le maillage scanné contient-il déjà ce relief ? Étape A bis de
+  la proposition.
 - [x] S13. L'exposition est-elle la même à toutes les poses et pour toutes les LED d'un objet de MARTINE ? Oui pour
   `lego` et `sneakers`, vérifié le 2026-12-11 : ouverture, sensibilité (100 ISO) et temps de pose identiques sur
   les 2 520 images de chacun, et entre les deux objets (lu dans `sfm.json`). Les intensités des LED sont relatives,
@@ -134,6 +139,7 @@ par les étapes A à H de la proposition.
 | 2026-12-11 | Travail en branches, commits réguliers, revue avant fusion dans `main`, mise à jour de la doc dans la même branche que le travail (règles dans `AGENTS.md`) | Travail à plusieurs, humains et agents, sans perte d'information |
 | 2026-12-11 | L'article de DyNSR (copie de relecture confidentielle) ne doit pas être dans le dépôt, qui est public | Confidentialité de la relecture |
 | 2026-12-11 | Calcul sobre : environ 5 jours d'utilisation du cluster, nombre de L40S en parallèle à demander (Q17). Pas de ré-entraînement d'un gros modèle. Remplace « le réseau peut être gros, entraîné sur le cluster » du même jour | Le calcul est pris sur le quota de l'encadrant, à ne pas épuiser |
+| 2026-12-11 | Le relief fin de la surface fait partie du matériau : un tissu et un caoutchouc de même couleur sont deux matériaux, même mats tous les deux. Un motif imprimé reste de la couleur et ne compte pas. Précise P1, à confirmer avec les encadrants (Q15) | Choix du groupe, à partir de `sneakers`, faite de plusieurs matières toutes blanches. Une définition limitée aux reflets les aurait réunies |
 | 2026-12-11 | Proposition de méthode réécrite (version 2) : ajustement physique par objet comme méthode principale, encodeur appris par point comme part apprise, sans gros modèle d'image au cœur. La version 1 (tronc DINOv3 gelé, attention sur l'axe lumière) est abandonnée. La version 2 reste à valider par le groupe et les encadrants, P6 n'est pas tranché | Relecture critique : sous un dôme fixé à la caméra, le signal est dans les mesures d'un point sur toutes ses vues, pas dans les images. Chances de bons résultats jugées meilleures, pour moins de calcul |
 
 ## Journal
@@ -252,6 +258,14 @@ par les étapes A à H de la proposition.
 - Écart apparent dans la documentation de MARTINE, levé : les LED 24 et 25 sont noires à 30 poses environ selon le
   README de la calibration, et à écarter à 40 poses selon `DATA_FORMAT.md`, qui compte aussi une zone de transition
   où elles sont faiblement allumées. On suit la liste de 40 poses de `mvps_led_exclusions.json`.
+- Précision de P1 par le groupe, à partir des objets réels : `lego` est fait presque d'un seul plastique en de
+  nombreuses couleurs, `sneakers` de plusieurs matières toutes blanches. Un tissu et un caoutchouc de même couleur
+  doivent être deux matériaux : le relief fin fait partie du matériau, un motif imprimé non (voir les décisions).
+  Conséquence pour la proposition : une section « Relief fin » est ajoutée. Une normale par pixel, par
+  stéréophotométrie sur les 30 LED, comparée à la normale lisse du maillage, puis décrite sur un petit voisinage.
+  Nouvelle étape A bis et nouvelle question S14. Ce n'est qu'une conception, rien n'est mesuré.
+- Session de code lancée sur la branche `feat/mesures-par-point`, partie de cette branche, dans un worktree à part
+  (`materials-segmentation-mesures`) : mesures par point sur `lego`, vérification de la chaîne, étape A.
 - Reste à faire : valider la proposition, puis lancer ses étapes A, B et C, qui ne demandent ni rendu massif ni
   entraînement. La calibration des LED de MARTINE (`calibration/lights/`) n'est pas encore téléchargée.
 
@@ -392,4 +406,6 @@ haut, deviennent les précédents directs de la méthode principale et sont à l
 4. Étapes A, B et C, sur processeur, deux à trois jours de travail : ce que le dôme permet de distinguer (S10),
    ajustement physique sur des matériaux pièges simulés, puis sur les vraies images de `lego` et les sphères (S12,
    Q12).
-5. Selon leur résultat : encodeur appris sur simulation (étape D, un jour-GPU), après accord sur le calcul (Q17).
+5. Étape A bis, sur processeur : cartes de relief fin sur `sneakers` et `lego` (S14). Elle dit si la précision de P1
+   sur le tissu et le caoutchouc est tenable avec ces images.
+6. Selon leur résultat : encodeur appris sur simulation (étape D, un jour-GPU), après accord sur le calcul (Q17).

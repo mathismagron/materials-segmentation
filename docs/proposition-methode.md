@@ -14,6 +14,9 @@
 - **Méthode principale : un ajustement physique par objet.** Quelques lobes de reflet partagés par tout l'objet, et
   une couleur diffuse libre par point, éliminée par le calcul : elle ne sert jamais à choisir le matériau. Aucun
   entraînement, donc aucun écart entre synthèse et réel.
+- **Le relief fin en plus des reflets.** Un tissu et un caoutchouc de même couleur sont deux matériaux (précision
+  de P1 du 2026-12-11), et aucun des deux ne brille. On ajoute donc à chaque point une description de son relief
+  fin, lue sur un petit voisinage, elle aussi indépendante de la couleur.
 - **Part apprise : un encodeur par point**, sans modèle d'image. Il lit l'ensemble des mesures d'un point et propose
   son matériau avec une incertitude. Il est entraîné uniquement sur des mesures simulées avec la vraie géométrie du
   dôme, sans rendu Blender. Il initialise l'ajustement physique et lui est comparé.
@@ -61,7 +64,8 @@ Les sources et le détail sont dans le rapport.
    surface blanche et autant que le diffus d'une surface noire. À α = 0,1, il dépasse le diffus blanc (calcul
    simple, à confirmer à l'étape A). Conséquences :
    - toute décision doit porter une incertitude
-   - deux matériaux mats ne se séparent pas sans la couleur. Par P1, c'est donc un seul matériau
+   - deux matériaux mats ne se séparent pas par leurs reflets. Il reste la forme de leur diffus et leur relief fin
+     (section 4). Deux surfaces lisses et mates que seule la couleur distingue font un seul matériau, par P1
    - diviser le profil d'un pixel par son intensité moyenne ne retire pas la couleur
 4. **Ce qui se mesure sans échelle absolue** : la forme du lobe (la rugosité) et la couleur du reflet. Un reflet de
    la couleur de la LED signale un diélectrique, un reflet de la couleur de la surface signale un métal. Les
@@ -167,7 +171,37 @@ Q14 confirme que deux métaux de couleurs différentes font un seul matériau.
     points du même matériau même quand ce matériau n'est pas un GGX. C'est le test qui dira si l'apprentissage
     apporte quelque chose : entraîner sur certaines familles, tester sur d'autres
 
-### 4. Palier à une vue : mise en commun par régions
+### 4. Relief fin
+
+Ajout du 2026-12-11, après la précision de P1 : un tissu et un caoutchouc de même couleur sont deux matériaux. Les
+sections 2 et 3 décident point par point, avec une normale lissée. Elles ne voient pas la trame d'un tissu.
+
+- **Principe.** Un relief fin fait de petits ombrages qui changent quand la LED change. Un motif imprimé ne change
+  pas : c'est de la couleur. Les 30 LED permettent de séparer les deux.
+- **Mesure, par vue, en d4** (un pixel couvre environ 0,25 mm) : une normale par pixel, par stéréophotométrie
+  calibrée sur les 30 LED, en écartant les mesures à l'ombre, saturées ou dans un reflet. La couleur part dans
+  l'albédo estimé, le relief part dans la normale.
+- **Relief fin** = écart entre cette normale et la normale lisse du maillage. Les formes plus grosses, comme les
+  picots de `lego`, sont déjà dans le maillage et disparaissent dans la différence.
+- **Description par point** : sur un voisinage de quelques millimètres, l'amplitude de cet écart, sa direction
+  privilégiée (trame tissée, métal brossé) et sa finesse, à deux ou trois échelles. Moyenne sur les vues.
+- **Usage.** La signature d'un point réunit ses paramètres de reflet et cette description. L'ajustement physique,
+  l'encodeur appris et le test de fusion et de scission utilisent les deux. Deux mats de même reflet et de reliefs
+  différents sont séparés.
+- **Coût.** Des moindres carrés par pixel, sur processeur. La chaîne de mesure est celle de la section 1.
+
+Limites, à garder en tête :
+
+- un relief plus fin qu'un pixel est invisible ici. Il ne se voit plus que par la forme du diffus
+- deux matières lisses de même finition, par exemple un plastique mat et un caoutchouc mat, restent inséparables.
+  Rien dans les images ne les distingue
+- la frontière entre deux reliefs est moins nette qu'entre deux reflets, puisqu'on regarde un voisinage
+- les coutures, les bords et les plis créent du relief qui n'est pas de la matière
+
+Précédents à lire et à citer, de mémoire et à vérifier : les textons 3D de Leung et Malik (IJCV 2001) et la
+classification de textures par stéréophotométrie de McGunnigle et Chantler.
+
+### 5. Palier à une vue : mise en commun par régions
 
 Avec une seule vue, un pixel n'a que 30 mesures, rarement dans le reflet. On regroupe donc les pixels en régions,
 dont les normales variées couvrent mieux le lobe, puis on applique le même ajustement, région par région.
@@ -178,7 +212,7 @@ dont les normales variées couvrent mieux le lobe, puis on applique le même aju
 - Les chiffres seront donnés à part pour les pixels « identifiables » (au moins une mesure dans le reflet), définis
   à l'étape A.
 
-### 5. Ce qui serait nouveau
+### 6. Ce qui serait nouveau
 
 Formulation prudente. Chaque brique a un précédent, à citer.
 
@@ -190,6 +224,9 @@ Formulation prudente. Chaque brique a un précédent, à citer.
   [Kang et al. 2021](https://svbrdf.github.io/publications/ptmvs/project.html),
   [OpenSVBRDF](https://svbrdf.github.io/publications/OpenSVBRDF/database.pdf).
 - **L'hybride** : l'encodeur propose, l'ajustement physique vérifie sur l'objet réel.
+- **Reflet et relief fin réunis dans une même signature**, tous deux sans la couleur. Le relief seul n'est pas
+  nouveau (textons 3D, textures par stéréophotométrie). Sa combinaison avec des lobes partagés n'a pas été trouvée,
+  et n'a pas encore été cherchée de façon ciblée.
 - **Le protocole d'évaluation**, sans doute la contribution la plus solide : deux vérités terrain (avec et sans
   couleur), chiffres séparés pour les points identifiables, erreur sur le nombre de matériaux en fonction de l'écart
   minimal, et l'indépendance à la couleur montrée sur un objet réel.
@@ -207,6 +244,9 @@ Le groupe voulait partir d'un gros modèle bien entraîné. L'analyse conclut qu
 - **Comme référence à battre** : les cartes de matériau prédites par LINO-UniPS, regroupées.
 - **Plus tard, si l'encodeur appris fait ses preuves** : lui donner un contexte spatial, sur l'image somme des LED
   plutôt que sur 30 images presque identiques.
+- **Piste ouverte par le relief fin** : un modèle d'image pré-entraîné décrit bien les textures. Appliqué à la carte
+  de relief plutôt qu'à la photo, il ne verrait pas la couleur. À comparer à la description écrite à la main de la
+  section 4, si le calcul le permet. Rien ne dit qu'un modèle entraîné sur des photos lise bien une telle carte.
 
 ## Options écartées
 
@@ -228,7 +268,7 @@ encourageant.
 |---|---|---|
 | Synthèse piège, une vue | Sur les pixels identifiables : ARI d'au moins 0,7, nombre de matériaux juste à 1 près dans 70 % des scènes. Le k-means sur la couleur doit rester sous 0,2, sinon la scène n'est pas un piège | ARI sous 0,5 dès que le diffus n'est plus lambertien |
 | Synthèse, toutes les vues, sur le maillage | mIoU pondéré par l'aire d'au moins 0,85, ARI d'au moins 0,8, nombre de matériaux exact dans 60 % des objets, sur des familles de BRDF absentes de l'entraînement | L'encodeur appris fait moins bien que l'ajustement physique partout |
-| MARTINE | Sur 5 objets annotés par deux personnes : mIoU d'au moins 0,65. Sur `lego` : au moins 85 % de l'aire opaque dans un seul groupe, toutes couleurs confondues. Sur les objets qui ont les deux masques : aucun groupe ne mélange les zones « lambertien » et « spéculaire » de MARTINE (pureté d'au moins 0,9) | Le groupe dominant de `lego` suit les couleurs |
+| MARTINE | Sur 5 objets annotés par deux personnes : mIoU d'au moins 0,65. Sur `lego` : au moins 85 % de l'aire opaque dans un seul groupe, toutes couleurs confondues. Sur `sneakers` : le tissu et le caoutchouc, blancs tous les deux, dans deux groupes. Sur les objets qui ont les deux masques : aucun groupe ne mélange les zones « lambertien » et « spéculaire » de MARTINE (pureté d'au moins 0,9) | Le groupe dominant de `lego` suit les couleurs |
 
 ## Plan d'expériences
 
@@ -238,6 +278,7 @@ tournent sur processeur et demandent deux à trois jours de travail. Elles disen
 | Étape | Question | Critère pour continuer |
 |---|---|---|
 | A. Ce que le dôme permet de distinguer | Avec la calibration des LED et le maillage de `lego` : quelle part de la surface a une mesure dans le reflet, en 1 vue et en N vues ? Deux rugosités sont-elles séparables, selon la couleur et avec le bruit mesuré ? | Définit les points identifiables et donne un ordre de grandeur à l'écart minimal (S10) |
+| A bis. Relief fin | Cartes de relief sur `sneakers` et `lego`, en d4. Le tissu et le caoutchouc de `sneakers` ont-ils des reliefs distincts ? Un motif de couleur reste-t-il hors de la carte ? Le maillage scanné contient-il déjà ce relief ? | Les matières mates de `sneakers` se distinguent sur la carte. Sinon, P1 demande plus que ce que les images donnent, et il faut le dire aux encadrants |
 | B. Ajustement physique en simulation | Sur le vrai maillage de `lego`, avec les vraies poses et les vraies LED, on plante des matériaux pièges : même couleur et deux rugosités, noir brillant contre métal gris, même plastique en blanc et en noir. Deux modèles de génération, dont un diffus rugueux | ARI d'au moins 0,9 et bon nombre de matériaux en multi-vues |
 | C. Ajustement physique sur le réel | Vraies images de `lego` : les briques opaques de toutes couleurs tombent-elles dans un groupe, les pièces transparentes se détachent-elles ? Sphères de calibration mate et brillante : sont-elles séparées, et que reste-t-il du résidu sur la sphère mate ? Combien d'objets ont plusieurs matériaux (Q12) ? | Si B réussit et C échoue, le problème est le modèle de réflectance réel ou l'échelle des mesures. Le comprendre sur les sphères avant tout apprentissage |
 | D. Encodeur appris sur simulation | Fait-il mieux que l'ajustement de B, sur une vue, sur toutes les vues, et sur des familles de BRDF jamais vues ? | Il reste une contribution s'il gagne sur la vue seule ou sous désaccord de modèle. Sinon il ne sert que d'initialisation |
@@ -301,7 +342,11 @@ Le nombre de L40S utilisables en même temps n'est pas connu (Q17). Un jour-GPU 
   « hors modèle », elle ne les segmente pas.
 - **Peu d'objets à plusieurs matériaux dans MARTINE** (Q12). Sinon, tester sur un autre jeu.
 - **Inter-réflexions dans les creux et matériaux anisotropes** (métal brossé) : hors du modèle.
-- **Plafond du palier à une vue.** Sans reflet visible, rien ne sépare deux matériaux de même couleur.
+- **Plafond du palier à une vue.** Sans reflet visible ni relief distinct, rien ne sépare deux matériaux de même
+  couleur.
+- **Le relief fin peut ne pas suffire.** Si le tissu et le caoutchouc de `sneakers` ont le même relief à l'échelle
+  d'un pixel, la méthode ne les séparera pas. L'étape A bis le dit tôt, sur processeur. La résolution d2 de MARTINE
+  n'est pas téléchargée.
 - **L'encodeur appris peut ne rien apporter** de plus que l'ajustement physique. Ce serait un résultat négatif
   honnête. Il coûte un jour-GPU à savoir, et la méthode principale n'en dépend pas.
 - **Nouveauté modeste de l'ajustement seul.** Elle repose alors sur l'encodeur, l'hybride et le protocole.
@@ -313,8 +358,10 @@ Le nombre de L40S utilisables en même temps n'est pas connu (Q17). Un jour-GPU 
 
 1. Le principe d'ensemble : ajustement physique par objet comme méthode principale, encodeur appris par point comme
    contribution apprise, sans gros modèle d'image au cœur.
-2. P1 rendu opérationnel : « même surface (rugosité, métal ou non, vernis), quelle que soit la couleur ». Deux mats
-   de couleurs différentes font alors un seul matériau. Est-ce bien l'intention ?
+2. P1 rendu opérationnel : « même surface (reflet, métal ou non, vernis, relief fin), quelle que soit la couleur ».
+   Le groupe a tranché le 2026-12-11 que le relief fin compte : tissu et caoutchouc de même couleur font deux
+   matériaux. À confirmer avec les encadrants. Deux surfaces lisses et mates que seule la couleur distingue restent
+   un seul matériau.
 3. Deux métaux de couleurs différentes et de même rugosité (or et acier polis) : un seul matériau ? (Q14)
 4. L'écart minimal entre deux matériaux, et le cas d'une rugosité qui varie dans l'espace (veines du bois, rouille
    partielle). (Q15)
