@@ -51,14 +51,20 @@ chaque objet :
 
 Un matériau n'est pas défini par sa couleur : deux matériaux de même couleur doivent être séparés. Définition retenue
 (P1) : **deux points sont du même matériau s'ils réagissent de la même façon à l'éclairage** (reflets, rugosité,
-caractère métallique), **quelle que soit leur couleur**. Un même matériau en deux couleurs fait un seul matériau,
-confirmé par l'encadrant.
+caractère métallique, relief fin de la surface), **quelle que soit leur couleur**. Un même matériau en deux couleurs
+fait un seul matériau, confirmé par l'encadrant.
+
+Précision du 2026-12-11, choix du groupe à confirmer avec les encadrants (Q15) : **le relief fin compte**. Un tissu
+et un caoutchouc de même couleur sont deux matériaux, même si aucun des deux ne brille. La trame d'un tissu réagit à
+l'éclairage : ses petits ombrages changent quand la LED change. Un motif imprimé, lui, ne change pas avec la LED :
+c'est de la couleur, il ne compte pas. Cas réel : `sneakers`, faite de plusieurs matières toutes blanches.
 
 Conséquences pour la méthode :
 
 - **l'albédo (la couleur propre de la surface) ne doit jouer aucun rôle** dans la décision « même matériau ou non »
-- s'appuyer sur des caractéristiques physiques : spécularité, rugosité, caractère métallique. Elles sont estimées ou
-  encodées par la méthode elle-même à partir des images, jamais tirées de cartes externes
+- s'appuyer sur des caractéristiques physiques : spécularité, rugosité, caractère métallique, relief fin. Elles sont
+  estimées ou encodées par la méthode elle-même à partir des images, jamais tirées de cartes externes
+- une décision point par point ne suffit donc pas : le relief fin se lit sur un petit voisinage
 - ni classement par étiquettes (bois, verre, métal), ni simple regroupement de zones visuellement semblables
 
 Définitions écartées :
@@ -73,6 +79,7 @@ Définitions écartées :
 Suivis dans `TRACKER.md`.
 
 - **P1. Définition d'un matériau** : même comportement sous l'éclairage, couleur libre. L'albédo ne joue aucun rôle.
+  Le relief fin de la surface fait partie du comportement (précision du 2026-12-11).
 - **P2. Géométrie** : un modèle 3D de l'objet est donné. En pratique, il serait approximatif, comme celui qu'une
   reconstruction multi-vues multi-éclairages fournirait. **Pas encore tranché** : comment l'obtenir (maillage scanné,
   reconstruction par stéréophotométrie multi-vues, maillage dégradé) et à quoi il sert dans la méthode (normales,
@@ -83,18 +90,34 @@ Suivis dans `TRACKER.md`.
 - **P5. Matériaux hors périmètre** : aucun au départ. Les transparents et les translucides sont inclus, mais à risque :
   l'encadrant prévient qu'ils seront sûrement difficiles. On les exclut si c'est trop compliqué. MARTINE contient des
   objets transparents (`glass`, `jam_pot`, `lego`, `paw_pad`).
-- **P6. Nature de la méthode** : **orientation hybride, à confirmer** après l'analyse approfondie de l'état de l'art.
-  - Idée de départ : un réseau, entraîné sur le jeu de synthèse, transforme les mesures d'un point (ses intensités sous
-    les LED, avec sa géométrie et la position des LED) en une signature de matériau. L'entraînement rapproche les
-    signatures de deux points du même matériau et éloigne celles de matériaux différents, quelles que soient leur
-    couleur et leur orientation. Pour chaque objet, les signatures sont ensuite regroupées sans supervision, avec un
-    nombre de groupes estimé (P4), puis lissées dans l'espace.
-  - La taille du réseau n'est pas un frein : on peut entraîner un gros réseau sur le cluster.
-  - SAMa (3DV 2026) est une source d'inspiration possible (similarité de matériau apprise, remontée en 3D), à condition
-    d'en retirer le rôle de la couleur (P1).
+- **P6. Nature de la méthode** : **orientation hybride, à confirmer**. L'analyse approfondie de l'état de l'art est
+  faite (`docs/etat-de-l-art/choix-de-la-methode.md`). Une proposition détaillée, en version 2 depuis le 2026-12-11,
+  attend la validation du groupe et des encadrants : `docs/proposition-methode.md`.
+  - Méthode principale proposée : un ajustement physique par objet sur le maillage. Quelques lobes de reflet
+    partagés, une couleur diffuse libre par point, éliminée par le calcul et jamais utilisée pour décider. Le nombre
+    de matériaux sort d'un test contre le bruit mesuré, avec un écart minimal entre matériaux réglé explicitement.
+  - Part apprise proposée : un encodeur par point, sans modèle d'image, qui lit toutes les mesures d'un point sur
+    toutes ses vues. Il est entraîné sur des mesures simulées avec la vraie géométrie du dôme, sans rendu. Il
+    initialise l'ajustement physique et lui est comparé. C'est la suite de l'idée de départ (une signature de
+    matériau apprise, indépendante de la couleur et de l'orientation).
+  - Pas de gros modèle pré-entraîné au cœur de la méthode. La version 1 de la proposition (tronc DINOv3 gelé,
+    attention sur l'axe lumière) a été abandonnée le 2026-12-11 après une relecture critique : sous un dôme fixé à la
+    caméra, le signal est dans les mesures par point, pas dans les images. SAM 2 garde un rôle d'appoint au palier à
+    une vue. Remplace « la taille du réseau n'est pas un frein ».
+  - SAMa (3DV 2026) reste une référence à battre, plus une source d'inspiration : il lit une image et compte la
+    couleur.
   - Écarté : un réseau supervisé qui sortirait directement des classes, mal adapté à P1 et P4.
 - **P7. Support de la sortie** : d'abord les pixels d'une vue sous toutes ses LED, puis des étiquettes par point du
   maillage.
+- **P8. Indépendance au dispositif** (exigence du 2026-12-11) : la méthode doit fonctionner sur n'importe quel jeu
+  multi-vues et multi-éclairages calibré, quelle que soit la disposition des lumières. MARTINE n'est que le jeu de
+  développement. Conséquences :
+  - rien dans la méthode ne dépend du nombre ou de la position des LED. Les mesures sont exprimées en angles par
+    rapport à la surface, les lumières lointaines sont un cas particulier
+  - une part apprise s'entraîne sur des dispositifs tirés au hasard, pas sur le seul dôme de MARTINE
+  - les seuils qui dépendent du dispositif (points identifiables) se recalculent pour chaque jeu
+  - à démontrer sur un second jeu au dispositif différent (OpenIllumination, DiLiGenT-MV ou LUCES-MV)
+  - limites connues : il faut des lumières calibrées, et le relief fin demande plusieurs lumières par vue
 
 ### Ce qui rend le problème difficile
 
@@ -112,10 +135,14 @@ exactement cela, ni ne mesure la séparation de deux matériaux de même couleur
 ## Démarche
 
 1. Délimiter la problématique : fait le 2026-12-11 (P1 à P7), sauf la géométrie (Q10).
-2. État de l'art : un premier rapport est fait. Reste l'analyse approfondie des méthodes existantes (SAMa, sélection de
-   matériaux apprise, BRDF de base, stéréophotométrie multi-vues), avant de choisir la méthode.
-3. Construire un jeu de synthèse Blender calibré sur MARTINE, pour entraîner et mesurer avec une vérité terrain exacte.
-4. Méthode : orientation hybride (P6), d'abord par vue, puis sur le maillage.
+2. État de l'art : deux rapports sont faits (`docs/etat-de-l-art/`). Le second, du 2026-12-11, analyse en profondeur
+   les méthodes sur lesquelles fonder la nôtre. Reste à valider la proposition de méthode
+   (`docs/proposition-methode.md`).
+3. Construire un jeu de synthèse Blender calibré sur MARTINE, pour mesurer avec une vérité terrain exacte. Dans la
+   version 2 de la proposition, l'entraînement se fait sur des mesures simulées par formule, et Blender ne sert plus
+   qu'à valider.
+4. Méthode : orientation hybride (P6). La proposition part des mesures par point sur toutes les vues, le palier à une
+   vue en est un cas réduit.
 5. Appliquer la méthode à MARTINE, vérifier à l'œil que la segmentation est cohérente, et chiffrer sur quelques objets
    annotés à la main.
 
@@ -149,6 +176,13 @@ arXiv:2611.11602. Données CC BY 4.0, code MIT.
   anisotrope) dans le repère de la caméra, en mm. Une image par pose et par LED, plus une image toutes LED éteintes par
   pose. Les LED 24 et 25 sont inutilisables aux 40 poses basses, et 128 autres images sont noires sur 19 objets
   (`docs/mvps_led_exclusions.json` du dépôt de MARTINE).
+- Le dôme, de 85 cm de diamètre, est fixé à la caméra : les LED gardent la même position par rapport à elle à toutes
+  les poses (article, section sur l'éclairage). Les directions d'éclairage restent donc groupées autour de l'axe de
+  visée, ce qui limite les reflets visibles dans une seule vue (`docs/proposition-methode.md`).
+- Deux sphères de calibration, une mate (60,5 mm) et une brillante (60,2 mm), sont fournies avec 20 vues × 30 LED et
+  leur géométrie. Ce sont deux objets réels à matériau connu, utiles pour un premier test.
+- Conventions de repères, modèle des LED, images à écarter et pièges relevés sur les données : `docs/martine.md`.
+- Les méthodes multi-éclairages évaluées par MARTINE partent des normales de Uni MS-PS, sans la calibration des LED.
 - Images EXR 16 bits linéaires, sans distorsion, avec masques. Pour la MVPS : 31 Go en d8 (1 196 × 797) pour les
   28 objets, soit environ 1,1 Go par objet, et 113 Go en d4.
 - Caméras AliceVision (`sfm.json`). Maillage de vérité terrain scanné à 0,05 mm (Artec Spider) ou par scanner CT,
@@ -187,6 +221,9 @@ réels annotés à la main. Sur le reste de MARTINE, on vérifie à l'œil que l
 - En 3D : les mêmes mesures sur des points de la surface pondérés par l'aire.
 - Cohérence multi-vues (accord des étiquettes d'un même point vu depuis plusieurs vues) : utile, et mesurable sans
   étiquettes, mais jamais seule, car un masque faux et stable obtient un bon score.
+- Objets réels de test, dans cet ordre (décision du 2026-12-12) : `rock` comme référence mate d'une seule matière,
+  les deux sphères de calibration, `moka_pot`, `plate`, `sneakers`, et `lego` en dernier. « Un seul groupe » sur
+  `lego` ne prouve rien seul : une méthode qui ne sépare rien l'obtient aussi.
 - Références à battre : la même chaîne appliquée à la couleur seule (image toutes LED ou couleur moyenne), une
   signature écrite à la main, SAMa, et les autres méthodes de l'état de l'art qu'on saura reproduire.
 
@@ -202,15 +239,27 @@ réels annotés à la main. Sur le reste de MARTINE, on vérifie à l'œil que l
 
 - Un PC Windows sans CUDA pour prototyper sur processeur, et le cluster Vulcan (Alliance, GPU L40S) pour les rendus et
   les entraînements : `docs/cluster.md`.
+- **Calcul sobre** (contrainte du 2026-12-11) : environ 5 jours d'utilisation du cluster, sur le quota de
+  l'encadrant, sans en abuser. Le nombre de L40S utilisables en même temps reste à demander (Q17). La proposition de
+  méthode (version 2) est dimensionnée pour environ 5 jours-GPU, rendu compris. Cela exclut de ré-entraîner un gros
+  modèle.
 - Blender 4.2.8 (version portable sur PC, module `blender/4.2.8` sur le cluster, même commit). Ne pas utiliser une
   autre version, Cycles change d'une version à l'autre.
 - Python 3.13 et `uv`. Les scripts Blender tournent dans le Python de Blender, séparés de l'environnement `uv`.
 - Les données restent hors dépôt (voir `AGENTS.md`). Sur le PC de développement actuel, elles sont dans
-  `D:/materials-seg-data/` : MARTINE (`lego`), 3DCoMPaT++, ABO, DTC, matériaux ambientCG.
+  `D:/materials-seg-data/` : MARTINE (`lego` en d4 et d8, `sneakers` en d4, `rock` et `moka_pot` en d8, calibration des
+  LED, sphères de calibration et mire de couleur, 26 Go), 3DCoMPaT++, ABO, DTC, matériaux ambientCG. Le détail de ce qui est
+  téléchargé, les conventions et les pièges de MARTINE sont dans `docs/martine.md`.
 
 ## Dépôt
 
 - `main` : la documentation et le code validés. Le travail se fait en branches (règles dans `AGENTS.md`).
+- Tant que les branches `docs/etat-de-l-art-methode` et `feat/mesures-par-point` ne sont pas fusionnées dans `main`,
+  seuls `PROJET.md` et `TRACKER.md` y sont à jour. Les documents détaillés qu'ils citent
+  (`docs/proposition-methode.md`, `docs/martine.md`, `docs/mesures-par-point.md`,
+  `docs/etat-de-l-art/choix-de-la-methode.md`) et le code `matseg/` arriveront par demande de fusion.
 - Un ancien générateur de données de synthèse (V1 puis V2, abandonné le 2026-12-08) existe sur une branche locale non
   poussée, `feat/generateur-synthetique`. Son savoir-faire est résumé dans `docs/generation-blender.md`.
+- Premier code, du 2026-12-11 : `matseg/` rassemble les mesures par point d'un objet de MARTINE, vérifie la chaîne
+  et fait l'étape A de la proposition (E007). `matseg/diffus.py` affine le modèle mat (E008). Description et format de la table : `docs/mesures-par-point.md`.
 - Le code sera réorganisé quand la méthode sera choisie.
