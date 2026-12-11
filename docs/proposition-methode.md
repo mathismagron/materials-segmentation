@@ -171,6 +171,23 @@ Q14 confirme que deux métaux de couleurs différentes font un seul matériau.
     points du même matériau même quand ce matériau n'est pas un GGX. C'est le test qui dira si l'apprentissage
     apporte quelque chose : entraîner sur certaines familles, tester sur d'autres
 
+**Test préalable, avant tout entraînement : deux vraies matières sont-elles séparables sous ce dôme ?**
+
+Un réseau ne trouve que ce qui est dans les mesures. Avant de l'entraîner, on vérifie que l'information existe.
+
+- La base MERL contient 100 BRDF mesurées sur de vraies matières, dont 5 caoutchoucs et latex, une quinzaine de
+  plastiques et 13 tissus ([Zenodo](https://zenodo.org/records/8101681), licence CC BY-SA 4.0, 1,3 Go, vérifié le
+  2026-12-11).
+- On simule les mesures de chacune sous la géométrie exacte du dôme (vraies poses, vraies LED, vraies normales),
+  avec le bruit mesuré, puis on élimine la couleur comme le fait la méthode.
+- On regarde si les mesures de deux matières se recouvrent : un caoutchouc contre un plastique mat, deux
+  plastiques entre eux, un tissu contre un caoutchouc.
+- Si elles se recouvrent, aucun réseau ne les séparera avec ces images, et il faut le dire. Si elles se séparent,
+  on sait quels couples l'encodeur peut viser et avec quelle marge.
+- Sous le dôme, la lumière est entre 17° et 45° de la vue : loin des incidences rasantes, où les mesures de MERL
+  sont réputées peu fiables (de mémoire, à vérifier avant de s'y fier).
+- Limite : MERL décrit des surfaces lisses, sans relief fin. Ce test ne dit rien de la section 4.
+
 ### 4. Relief fin
 
 Ajout du 2026-12-11, après la précision de P1 : un tissu et un caoutchouc de même couleur sont deux matériaux. Les
@@ -281,6 +298,7 @@ tournent sur processeur et demandent deux à trois jours de travail. Elles disen
 | A bis. Relief fin | Cartes de relief sur `sneakers` et `lego`, en d4. Le tissu et le caoutchouc de `sneakers` ont-ils des reliefs distincts ? Un motif de couleur reste-t-il hors de la carte ? Le maillage scanné contient-il déjà ce relief ? | Les matières mates de `sneakers` se distinguent sur la carte. Sinon, P1 demande plus que ce que les images donnent, et il faut le dire aux encadrants |
 | B. Ajustement physique en simulation | Sur le vrai maillage de `lego`, avec les vraies poses et les vraies LED, on plante des matériaux pièges : même couleur et deux rugosités, noir brillant contre métal gris, même plastique en blanc et en noir. Deux modèles de génération, dont un diffus rugueux | ARI d'au moins 0,9 et bon nombre de matériaux en multi-vues |
 | C. Ajustement physique sur le réel | Vraies images de `lego` : les briques opaques de toutes couleurs tombent-elles dans un groupe, les pièces transparentes se détachent-elles ? Sphères de calibration mate et brillante : sont-elles séparées, et que reste-t-il du résidu sur la sphère mate ? Combien d'objets ont plusieurs matériaux (Q12) ? | Si B réussit et C échoue, le problème est le modèle de réflectance réel ou l'échelle des mesures. Le comprendre sur les sphères avant tout apprentissage |
+| C bis. Séparabilité de vraies matières | Avec les BRDF mesurées de MERL sous la géométrie du dôme et le bruit réel : un caoutchouc et un plastique mats se distinguent-ils, une fois la couleur éliminée ? Sur processeur | Dit quels couples de matières l'encodeur peut viser. Si rien ne se sépare au-delà de ce que l'ajustement physique voit déjà, l'étape D perd son intérêt |
 | D. Encodeur appris sur simulation | Fait-il mieux que l'ajustement de B, sur une vue, sur toutes les vues, et sur des familles de BRDF jamais vues ? | Il reste une contribution s'il gagne sur la vue seule ou sous désaccord de modèle. Sinon il ne sert que d'initialisation |
 | E. Hybride et ablations | Encodeur puis ajustement physique. Sans échange de couleur. Avec moins de familles de BRDF. Selon le nombre de vues | L'hybride fait au moins aussi bien que chaque partie seule |
 | F. Palier à une vue | Régions par sur-segmentation contre régions de SAM 2 | Critère du palier à une vue |
@@ -312,7 +330,7 @@ Le nombre de L40S utilisables en même temps n'est pas connu (Q17). Un jour-GPU 
 
 | Poste | Jours-GPU (L40S) |
 |---|---|
-| Étapes A, B, C | 0 (processeur) |
+| Étapes A, A bis, B, C, C bis | 0 (processeur) |
 | Entraînement de l'encodeur (D) | 1 |
 | Ablations de l'encodeur (E) | 1 |
 | Ajustement physique sur tous les objets, synthèse et MARTINE | 0,5 |
@@ -369,5 +387,5 @@ Le nombre de L40S utilisables en même temps n'est pas connu (Q17). Un jour-GPU 
 6. Le calcul autorisé : ce plan demande environ 5 jours-GPU. (Q17)
 7. SAM 2 pour proposer des régions est-il compatible avec « pas de cartes de réflectance estimées au préalable » ?
    Il ne produit que des contours. (Q13)
-8. Téléchargements à accepter : maillages d'autres objets de MARTINE et BRDF mesurées MERL. La calibration des LED
-   et les sphères de calibration sont déjà là (`docs/martine.md`).
+8. Téléchargements à accepter : maillages d'autres objets de MARTINE, et BRDF mesurées MERL (1,3 Go sur Zenodo,
+   licence CC BY-SA 4.0). La calibration des LED et les sphères de calibration sont déjà là (`docs/martine.md`).

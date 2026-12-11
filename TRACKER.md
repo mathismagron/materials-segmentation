@@ -105,6 +105,10 @@ Le détail est dans `PROJET.md`, section « Choix qui délimitent le problème �
   l'encodeur n'a jamais vues. Remplace la comparaison avec un tronc DINOv3 gelé, abandonnée avec la version 1.
 - [ ] S12. Les matériaux réels suivent-ils le modèle de l'ajustement (reflet GGX, diffus de Lambert à rugueux) ?
   Regarder le résidu sur les sphères de calibration de MARTINE, puis sur `lego`.
+- [ ] S15. Deux vraies matières lisses et mates, par exemple un plastique et un caoutchouc, donnent-elles des
+  mesures distinctes sous ce dôme, une fois la couleur éliminée ? À tester sur les BRDF mesurées de MERL avant
+  d'entraîner quoi que ce soit (étape C bis de la proposition). Un réseau ne peut pas séparer ce que les mesures
+  confondent.
 - [ ] S14. Le relief fin sépare-t-il les matières mates ? Sur `sneakers`, le tissu et le caoutchouc ont-ils des
   reliefs distincts à l'échelle d'un pixel en d4 ? Le maillage scanné contient-il déjà ce relief ? Étape A bis de
   la proposition.
@@ -264,6 +268,9 @@ par les étapes A à H de la proposition.
   Conséquence pour la proposition : une section « Relief fin » est ajoutée. Une normale par pixel, par
   stéréophotométrie sur les 30 LED, comparée à la normale lisse du maillage, puis décrite sur un petit voisinage.
   Nouvelle étape A bis et nouvelle question S14. Ce n'est qu'une conception, rien n'est mesuré.
+- Question du groupe : un réseau bien entraîné pourrait-il séparer un plastique mat et un caoutchouc mat lisses ?
+  Réponse retenue : seulement si leurs mesures diffèrent au-delà du bruit, et seulement s'il a appris sur de vraies
+  matières. Test préalable ajouté à la proposition (étape C bis, S15), sur les BRDF mesurées de MERL.
 - Session de code lancée sur la branche `feat/mesures-par-point`, partie de cette branche, dans un worktree à part
   (`materials-segmentation-mesures`) : mesures par point sur `lego`, vérification de la chaîne, étape A.
 - Reste à faire : valider la proposition, puis lancer ses étapes A, B et C, qui ne demandent ni rendu massif ni
@@ -390,8 +397,10 @@ Ajouts du second rapport (2026-12-11), liens et contexte dans `docs/etat-de-l-ar
 Ajouts de la version 2 de la proposition (2026-12-11). Lensch 2003, Schmitt 2020 et Chung 2025, déjà listés plus
 haut, deviennent les précédents directs de la méthode principale et sont à lire en premier.
 
-- [ ] Matusik et al., *A data-driven reflectance model* (MERL), SIGGRAPH 2003. Cent BRDF isotropes mesurées, pour
-  entraîner et tester l'encodeur hors du modèle GGX. Téléchargement à accepter.
+- [ ] Matusik et al., *A data-driven reflectance model* (MERL), SIGGRAPH 2003. Cent BRDF isotropes mesurées, dont
+  des caoutchoucs, des plastiques et des tissus, pour entraîner et tester l'encodeur hors du modèle GGX, et pour le
+  test de séparabilité (S15). Données sur Zenodo (https://zenodo.org/records/8101681), licence CC BY-SA 4.0,
+  1,3 Go, vérifié le 2026-12-11. Téléchargement à accepter.
 - [ ] Oren et Nayar, *Generalization of Lambert's reflectance model*, SIGGRAPH 1994. Diffus rugueux, plus proche
   des vrais mats que Lambert quand la lumière est près de la vue.
 
@@ -408,4 +417,5 @@ haut, deviennent les précédents directs de la méthode principale et sont à l
    Q12).
 5. Étape A bis, sur processeur : cartes de relief fin sur `sneakers` et `lego` (S14). Elle dit si la précision de P1
    sur le tissu et le caoutchouc est tenable avec ces images.
-6. Selon leur résultat : encodeur appris sur simulation (étape D, un jour-GPU), après accord sur le calcul (Q17).
+6. Étape C bis, sur processeur, après téléchargement de MERL : séparabilité de vraies matières sous le dôme (S15).
+7. Selon leur résultat : encodeur appris sur simulation (étape D, un jour-GPU), après accord sur le calcul (Q17).
