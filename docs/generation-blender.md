@@ -9,7 +9,8 @@ Depuis le recadrage du 2026-12-11, le jeu de synthèse sert à développer la m�
 terrain exacte et des cas pièges fabriqués à volonté. Il doit être calibré sur MARTINE (dôme de 30 LED, caméra,
 physique des matériaux) pour être au plus près des entrées réelles.
 
-Les sources d'objets et de matériaux sont dans `docs/recherches.md`.
+Les sources d'objets 3D sont résumées plus bas. Celles de matériaux sont dans
+`docs/etat-de-l-art/jeux-de-materiaux-pbr.md`.
 
 ## Ce qu'un rendu doit produire
 
@@ -171,7 +172,7 @@ On a rendu un objet DTC avec la caméra, la pose et l'éclairage d'une photo ref
 - `bmesh.ops.subdivide_edges` suivi d'une triangulation ne converge pas sur certains maillages (9 modèles ABO
   sur 20) : le nombre de faces double à chaque passe. Reconstruire le maillage fait aussi perdre les normales
   personnalisées importées, d'où un ombrage plat sur les modèles grossiers.
-- La métallicité des textures 3DCoMPaT++ vaut 1 pour beaucoup de non-métaux. Voir `docs/recherches.md`.
+- La métallicité des textures 3DCoMPaT++ vaut 1 pour beaucoup de non-métaux. Voir la section « Sources d'objets 3D ».
 
 ## Temps de rendu mesurés (PC local, processeur)
 
@@ -182,6 +183,30 @@ On a rendu un objet DTC avec la caméra, la pose et l'éclairage d'une photo ref
 | Une pose seule, scène complète | 512 px, 128 échantillons | 11 à 13 s |
 | Objet 3DCoMPaT++, 32 poses | 384 px, 64 échantillons | environ 25 s par scène |
 | Objet ABO, 32 poses | 384 px, 64 échantillons | environ 40 s par scène |
+
+## Sources d'objets 3D (si la forme importe)
+
+En principe, la forme des objets importe peu et le jeu de synthèse utilise des formes aléatoires. Si elle s'avère
+importer, voici les collections examinées en décembre 2026 (vérifiées en ligne le 2026-12-05) :
+
+| Collection | Contenu | Étiquettes de matériau | Licence |
+|---|---|---|---|
+| ABO (Amazon Berkeley Objects) | 7 953 modèles de produits réels (mobilier, décoration), glTF, textures 4K couleur, rugosité, métallicité, relief, 154 Go | non : presque tous les modèles n'ont qu'un matériau glTF, peint dans une seule texture | CC BY 4.0, citer « Amazon.com » |
+| 3DCoMPaT++ | 8 753 formes CAO (42 catégories), parties annotées, 293 matériaux en 13 catégories, jusqu'à 1 000 styles par forme | oui : un matériau précis et sa catégorie par partie | non commerciale, accès par formulaire |
+| DTC (Digital Twin Catalog, Meta) | 2 400+ objets réels scannés au millimètre, textures complètes, photos reflex de 50 objets sous 2 éclairages | non | CC BY-SA, inscription par e-mail |
+| Quixel Megascans (Fab) | 8 000+ objets et 11 000 matériaux scannés | non | gratuit, entraînement d'IA autorisé |
+| Objaverse, sous-ensembles PBR | environ 30 000 modèles avec rugosité et métallicité valides, qualité inégale | peu fiables | variable |
+
+Ce qu'on en a appris (essais E002, E003 et E005) :
+
+- ABO donne les objets les plus crédibles, mais pas d'étiquettes : il faudrait les construire à partir des cartes de
+  textures.
+- 3DCoMPaT++ est la seule source avec des étiquettes exactes par partie. Piège : dans sa carte `metallic-roughness`,
+  le canal B (métallicité) vaut 1 pour beaucoup de bois, cuirs et plastiques. Il faut imposer une métallicité nulle hors
+  de la catégorie `metal`. Ses maillages CAO sont grossiers et ses styles parfois peu naturels.
+- DTC est le plus proche d'une photo, sans étiquettes. Ses photos reflex ont permis de valider un rendu (E005).
+- Les boutiques payantes (TurboSquid, CGTrader) n'apportent rien de plus et leurs licences limitent souvent
+  l'apprentissage.
 
 ## Ce qui existe déjà
 

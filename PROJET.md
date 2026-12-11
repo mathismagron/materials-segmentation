@@ -135,7 +135,7 @@ exactement cela, ni ne mesure la séparation de deux matériaux de même couleur
   - le dispositif : dôme de 30 LED calibrées, 84 poses, caméra, résolution, exposition, bruit
   - la physique des matériaux : plages réalistes de réflectance, matériaux courants des objets réels
 - Savoir-faire Blender (réglages de Cycles, une image par LED en un seul rendu, vérité terrain, conventions de caméra,
-  pièges) : `docs/generation-blender.md`. Sources d'objets et de matériaux : `docs/recherches.md` et le rapport
+  pièges) et sources d'objets 3D : `docs/generation-blender.md`. Sources de matériaux : le rapport
   `docs/etat-de-l-art/jeux-de-materiaux-pbr.md`.
 
 ### MARTINE : données réelles

@@ -153,6 +153,8 @@ Le détail est dans `PROJET.md`, section « Choix qui délimitent le problème �
     a des étiquettes de matériau denses (vue unique), et le code de SAMa semble publié depuis mars 2026 (à vérifier)
 - Documentation rendue commune : versionnée dans le dépôt, règles de travail dans `AGENTS.md`, poussée sur la branche
   `docs/documentation-commune` avec une demande de fusion. Le `README.md` renvoie vers elle.
+- `docs/recherches.md` retiré de la doc commune : c'était surtout l'historique de l'approche abandonnée. Le tableau
+  des sources d'objets 3D et leurs pièges sont passés dans `docs/generation-blender.md`.
 - L'article confidentiel de DyNSR, un temps présent dans le dépôt public, en a été retiré le 2026-12-11, historique
   compris (vérifié sur `origin/main`).
 
