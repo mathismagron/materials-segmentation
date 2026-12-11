@@ -1,0 +1,146 @@
+# Mesures par point : code, format et vérification
+
+Premier code du dépôt, écrit le 2026-12-11. Il rassemble, pour chaque point de la surface d'un objet de MARTINE,
+toutes ses mesures sur toutes les vues et toutes les LED. C'est le socle de la proposition de méthode
+(`docs/proposition-methode.md`, section « 1. Mesures par point »). Les chiffres de cette page sont mesurés sur `lego`
+en d8, dans l'expérience E007 (`TRACKER.md`).
+
+## Lancer
+
+```
+uv sync
+$env:MATERIALS_SEG_DATA = "D:/materials-seg-data"     # racine des données, propre à chaque PC
+uv run python -m matseg.mesures --objet lego --tier d8 --points 50000   # la table, 1 min 46 s
+uv run python -m matseg.verification                                    # contrôle de la chaîne, 1 min 30 s
+uv run python -m matseg.dome                                            # étape A (E007), 20 s
+uv run pytest                                                           # garde-fou, 20 s
+```
+
+Tout tourne sur processeur. Durées mesurées sur un PC à 16 cœurs, pour 50 000 points en d8.
+
+| Fichier | Rôle |
+|---|---|
+| `matseg/mesures.py` | Lecture de MARTINE (caméras, LED, images, exclusions), points, visibilité, mesures, table |
+| `matseg/verification.py` | Accord avec le modèle mat, contre-épreuves, planche image réelle contre image prédite |
+| `matseg/dome.py` | Étape A : couverture du reflet, lobe GGX, bruit, points identifiables |
+| `tests/test_chaine.py` | Échoue si une convention de repère ou l'ordre des LED casse |
+
+Dépendances : numpy, scipy (arbre k-d), trimesh et embreex (lancer de rayons), OpenEXR, matplotlib. Toutes ont une
+roue pour Python 3.13 sous Windows. La roue d'OpenCV 5.1 ne lit pas les EXR (vérifié), d'où le paquet `OpenEXR`.
+
+## Ce que fait la chaîne
+
+- **Points.** Tirés uniformément en aire sur `gt.ply` (graine fixée). Chaque point pèse donc la même aire. La normale
+  est la moyenne, pondérée par l'aire, des normales des faces à moins de 0,25 mm du point, soit un disque de 0,5 mm,
+  l'empreinte d'un pixel en d8. Les faces tournées à l'opposé sont écartées.
+- **Visibilité à une pose.** Le point est devant la caméra, de face (normale de la face et normale lissée), ses
+  4 pixels voisins sont dans le masque, et le rayon du point vers la caméra ne touche pas le maillage. La règle des
+  4 pixels écarte le bord de la silhouette, où un pixel mélange l'objet et le fond.
+- **Par LED.** La LED passe du repère de la caméra à celui du maillage par `X_gt = W (C + R · S_cam)`. Direction `l`
+  et distance `d` du point vers la LED, éclairement `E = I0 · max(0, a·(−l))^mu / d²`, ombre portée par un rayon du
+  point vers la LED, cosinus `n·l`, `n·v`, `n·h` avec `h` la bissectrice de `l` et `v`, angle entre `l` et `h`.
+- **Mesure.** Valeur RVB interpolée (bilinéaire) dans `lighting_LL.exr`, moins la même lecture dans l'image noire de
+  la pose. La valeur est gardée brute et divisée par `E`.
+- **Rayons.** Ils partent 0,05 mm au-dessus de la surface, le long de la normale de la face.
+
+## Format de la table
+
+Un dossier `MATERIALS_SEG_DATA/derived/mesures/<objet>_<tier>_<points>/`, un fichier `.npy` par colonne, plus
+`meta.json` (paramètres, sens des drapeaux). `matseg.mesures.charger_table(dossier)` ouvre les colonnes sans les
+charger en mémoire. Pour `lego` en d8 avec 50 000 points : 1 932 908 observations, 3,3 Go.
+
+Une **observation** est un couple (point, pose) où le point est visible. Les observations sont triées par point,
+puis par pose. Notations : `P` points, `N` observations, 30 LED.
+
+| Colonne | Forme | Contenu |
+|---|---|---|
+| `points`, `normales` | `[P, 3]` | position (mm) et normale lissée, repère du maillage |
+| `masque_<nom>` | `[P]` | masque de propriété de MARTINE (`specular`, `transparent`...), repris du point le plus proche de `gt_pcd.npy` |
+| `debut` | `[P + 1]` | les observations du point `i` sont les lignes `debut[i]` à `debut[i + 1]` |
+| `obs_point`, `obs_pose` | `[N]` | indice du point et numéro de la pose |
+| `obs_pixel` | `[N, 2]` | position (x, y) dans l'image, centre du premier pixel en (0, 0) |
+| `nv` | `[N]` | cosinus `n·v` |
+| `l`, `d` | `[N, 30, 3]`, `[N, 30]` | direction du point vers la LED (repère du maillage) et distance (mm) |
+| `E` | `[N, 30]` | éclairement de la LED au point, à l'échelle arbitraire de la calibration |
+| `nl`, `nh` | `[N, 30]` | cosinus `n·l` et `n·h` |
+| `angle_lh` | `[N, 30]` | angle entre `l` et `h`, en degrés (la moitié de l'angle entre la lumière et la vue) |
+| `rvb` | `[N, 30, 3]` | image moins image noire |
+| `rvb_E` | `[N, 30, 3]` | `rvb / E` |
+| `drapeaux` | `[N, 30]` | bits : 1 ombre portée, 2 `n·l ≤ 0`, 4 saturation, 8 LED à écarter |
+
+Une mesure est valide quand `drapeaux == 0`. Sur `lego` (mesuré) : 74,4 % des mesures des points visibles sont
+valides, 15,0 % ont `n·l ≤ 0`, 8,6 % sont dans une ombre portée, 3,2 % viennent d'une LED à écarter. Un point a
+903 mesures valides en médiane.
+
+## Vérification de la chaîne (E007)
+
+Une erreur de repère ou d'ordre des LED ne fait pas planter le code. Trois contrôles chiffrés la détectent, sur les
+mesures valides.
+
+- **Résidu mat.** Par point, on ajuste `rvb_E = couleur × n·l`, une couleur par canal. Le résidu relatif est la part
+  des mesures que cet ajustement n'explique pas. Il est calculé hors reflet (bissectrice à plus de 20° de la normale).
+- **Erreur de normale.** Par observation, la stéréophotométrie mate sur les LED valides donne une normale, comparée
+  à celle du maillage.
+- **Contre-épreuves.** Les mêmes chiffres avec une convention fausse à la fois, sur 5 000 points et 12 poses.
+
+| Convention | Résidu mat médian | Corrélation médiane avec `n·l` | Erreur de normale médiane |
+|---|---|---|---|
+| Référence | 0,210 | 0,89 | 8,5° |
+| Sans le retournement `W` | 0,653 | 0,25 | 31,6° |
+| LED décalées de +1 dans leur anneau | 0,403 | 0,63 | 31,9° |
+| LED décalées de −1 dans leur anneau | 0,404 | 0,61 | 31,4° |
+| Modèle de LED isotrope | 0,210 | 0,89 | 8,5° |
+| Sans soustraire l'image noire | 0,209 | 0,89 | 8,4° |
+
+- Le retournement `W` et l'ordre des LED sont confirmés nettement.
+- Le modèle isotrope et l'image noire ne se départagent pas sur `lego`, et c'est attendu. L'objet est au centre du
+  dôme : les deux éclairements ne diffèrent que d'un facteur global (0,968) et d'une dispersion de 1,4 %. L'image
+  noire vaut 0,7 % du signal médian. Ces deux écarts sont très en dessous du résidu du modèle mat sur ce plastique
+  brillant. On garde le modèle anisotrope sur la foi de la calibration de MARTINE (0,63° contre 1,82° d'erreur de
+  normale sur la sphère brillante, README de la calibration).
+- L'image noire est bien appariée à sa pose : sous une LED à écarter, la valeur médiane tombe de 1,1 % à 0,4 % du
+  signal médian quand on la soustrait.
+
+Sur la table entière, par zone de `lego` :
+
+| Zone | Part des points | Résidu mat médian | Erreur de normale médiane |
+|---|---|---|---|
+| `specular` (briques opaques lisses) | 45,6 % | 0,165 | 4,1° |
+| `transparent` | 11,5 % | 0,674 | 33,3° |
+| Hors de ces deux zones | 43,0 % | 0,295 | 13,9° |
+| Tous les points | 100 % | 0,222 | 9,0° |
+
+Autres contrôles (mesurés) :
+
+- Nombre de vues par point : 39 en médiane, comme le compte fourni par MARTINE (corrélation de 0,96 entre les deux
+  comptes). 0,36 % des points ne sont vus dans aucune vue.
+- Ombres portées : dans l'ombre prédite, la mesure vaut 5 % de la prédiction mate en médiane. Hors de l'ombre, elle
+  en vaut 100 %.
+- 97,9 % des points visibles géométriquement tombent dans le masque. Le reste est le bord de la silhouette.
+- Planche `runs/E007_dome/planche_mat.png` : 3 poses × 3 LED, image réelle contre image prédite par le modèle mat,
+  la couleur de chaque pixel étant ajustée sur les 29 autres LED. Écart relatif de 0,13 à 0,28.
+
+Limites connues :
+
+- **Saturation.** Le seuil est 0,9 sur les 4 pixels voisins. En d8, un pixel est la moyenne de 64 pixels d'origine :
+  une saturation partielle ne se voit pas. Aucune image lue n'atteint 1 (maximum 0,57 en d8 et 0,97 en d4, sur un
+  échantillon de 40 images). Que la saturation du capteur vaille 1 est une supposition.
+- **Rayon de lissage des normales.** L'erreur de normale baisse lentement quand le rayon augmente : 10,0° à 0,05 mm,
+  8,1° à 0,25 mm, 7,3° à 1 mm (3 000 points, 6 poses). Il n'y a pas d'optimum net. On garde l'empreinte du pixel.
+- **Inter-réflexions, plastique translucide, support de l'objet** : hors de la chaîne. Le support n'est pas dans le
+  maillage, il ne projette donc aucune ombre prédite.
+- La vérification porte sur un seul objet, placé au centre du dôme.
+
+## Modèle mat amélioré (E008)
+
+`matseg/diffus.py` reprend le contrôle du résidu mat avec deux ajouts : un diffus rugueux d'Oren-Nayar, de rugosité
+commune à l'objet, et une normale par point recalculée par stéréophotométrie sur toutes ses vues, hors reflet. Il
+donne aussi le plancher du résidu (une échelle libre par vue) et le gain mesure sur prédiction de chaque LED.
+
+```
+uv run python -m matseg.diffus --objet rock      # 6 minutes, 10 000 points tirés dans la table
+```
+
+Sur `rock`, galet mat d'une seule matière, le résidu médian passe de 0,136 à 0,071, pour un plancher de 0,060. Sur
+`lego`, de 0,223 à 0,187. Détail et lecture dans la fiche E008 de `TRACKER.md`. La vérification porte maintenant sur
+deux objets.

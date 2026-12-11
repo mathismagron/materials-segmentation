@@ -221,6 +221,9 @@ réels annotés à la main. Sur le reste de MARTINE, on vérifie à l'œil que l
 - En 3D : les mêmes mesures sur des points de la surface pondérés par l'aire.
 - Cohérence multi-vues (accord des étiquettes d'un même point vu depuis plusieurs vues) : utile, et mesurable sans
   étiquettes, mais jamais seule, car un masque faux et stable obtient un bon score.
+- Objets réels de test, dans cet ordre (décision du 2026-12-12) : `rock` comme référence mate d'une seule matière,
+  les deux sphères de calibration, `moka_pot`, `plate`, `sneakers`, et `lego` en dernier. « Un seul groupe » sur
+  `lego` ne prouve rien seul : une méthode qui ne sépare rien l'obtient aussi.
 - Références à battre : la même chaîne appliquée à la couleur seule (image toutes LED ou couleur moyenne), une
   signature écrite à la main, SAMa, et les autres méthodes de l'état de l'art qu'on saura reproduire.
 
@@ -244,13 +247,19 @@ réels annotés à la main. Sur le reste de MARTINE, on vérifie à l'œil que l
   autre version, Cycles change d'une version à l'autre.
 - Python 3.13 et `uv`. Les scripts Blender tournent dans le Python de Blender, séparés de l'environnement `uv`.
 - Les données restent hors dépôt (voir `AGENTS.md`). Sur le PC de développement actuel, elles sont dans
-  `D:/materials-seg-data/` : MARTINE (`lego` en d4 et d8, `sneakers` en d4, calibration des LED, sphères de
-  calibration et mire de couleur, 21,5 Go), 3DCoMPaT++, ABO, DTC, matériaux ambientCG. Le détail de ce qui est
+  `D:/materials-seg-data/` : MARTINE (`lego` en d4 et d8, `sneakers` en d4, `rock` et `moka_pot` en d8, calibration des
+  LED, sphères de calibration et mire de couleur, 26 Go), 3DCoMPaT++, ABO, DTC, matériaux ambientCG. Le détail de ce qui est
   téléchargé, les conventions et les pièges de MARTINE sont dans `docs/martine.md`.
 
 ## Dépôt
 
 - `main` : la documentation et le code validés. Le travail se fait en branches (règles dans `AGENTS.md`).
+- Tant que les branches `docs/etat-de-l-art-methode` et `feat/mesures-par-point` ne sont pas fusionnées dans `main`,
+  seuls `PROJET.md` et `TRACKER.md` y sont à jour. Les documents détaillés qu'ils citent
+  (`docs/proposition-methode.md`, `docs/martine.md`, `docs/mesures-par-point.md`,
+  `docs/etat-de-l-art/choix-de-la-methode.md`) et le code `matseg/` arriveront par demande de fusion.
 - Un ancien générateur de données de synthèse (V1 puis V2, abandonné le 2026-12-08) existe sur une branche locale non
   poussée, `feat/generateur-synthetique`. Son savoir-faire est résumé dans `docs/generation-blender.md`.
+- Premier code, du 2026-12-11 : `matseg/` rassemble les mesures par point d'un objet de MARTINE, vérifie la chaîne
+  et fait l'étape A de la proposition (E007). `matseg/diffus.py` affine le modèle mat (E008). Description et format de la table : `docs/mesures-par-point.md`.
 - Le code sera réorganisé quand la méthode sera choisie.

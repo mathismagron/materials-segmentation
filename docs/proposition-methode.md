@@ -56,9 +56,11 @@ Les sources et le détail sont dans le rapport.
    - dans une vue, un reflet net n'est donc visible que si la normale est proche de l'une des 30 bissectrices, à 9°,
      16° ou 22° de la direction de vue. Au plus 15 % des pixels d'une sphère sont dans ce cas, et une surface qui
      fait face à la caméra n'en fait pas partie. Les 84 poses comptent donc plus que les 30 LED
-   - l'angle entre la lumière et la vue ne dépasse pas 45°. Les effets en incidence rasante ne sont jamais mesurés :
-     l'indice de réfraction, les vernis et l'anisotropie seront mal identifiés
-   - bonne nouvelle : avec un éclairage presque dans l'axe, les ombres portées sont surtout cachées à la caméra
+   - l'angle entre la lumière et la vue ne dépasse pas 52° (mesuré sur `lego`, E007 : 48° au centile 95, et 45° pour
+     un point au centre). Les effets en incidence rasante ne sont jamais mesurés : l'indice de réfraction, les
+     vernis et l'anisotropie seront mal identifiés
+   - les ombres portées ne sont pas négligeables : 8,6 % des mesures sur `lego` et 3,8 % sur `rock` (E007, E008).
+     Le maillage les prédit bien. Une première rédaction les disait surtout cachées à la caméra, à tort
 3. **L'indépendance à la couleur a une limite physique.** Le lobe d'un diélectrique ne dépend pas de sa couleur, mais
    sa visibilité, si. Pour un plastique rugueux (GGX, α = 0,5), le reflet au pic vaut environ 5 % du diffus d'une
    surface blanche et autant que le diffus d'une surface noire. À α = 0,1, il dépasse le diffus blanc (calcul
@@ -117,6 +119,12 @@ on rassemble ses mesures dans toutes les vues où il est visible. Pour une vue e
 
 La normale est moyennée sur l'empreinte du pixel, pour les arêtes vives et les petits reliefs. Le bruit est mesuré
 sur les images noires de chaque pose. C'est le socle commun de tout le reste, et le premier code à écrire.
+
+Mesuré depuis (E007, E008) : ce socle existe dans `matseg/`, et sa chaîne est vérifiée sur `lego` et sur `rock`. Sur
+`rock`, galet mat d'une seule matière, le modèle de Lambert avec la normale du maillage laisse un écart médian de
+0,136. Un diffus rugueux et une normale recalculée par point à partir des images, hors reflet, le ramènent à 0,071,
+pour un plancher de 0,060. L'ajustement de la section 2 doit donc prévoir un diffus rugueux par matériau et une
+normale par point. Une normale libre peut aussi absorber un reflet décalé : à surveiller.
 
 ### 2. Ajustement physique par objet
 
@@ -187,7 +195,7 @@ Un réseau ne trouve que ce qui est dans les mesures. Avant de l'entraîner, on 
   plastiques entre eux, un tissu contre un caoutchouc.
 - Si elles se recouvrent, aucun réseau ne les séparera avec ces images, et il faut le dire. Si elles se séparent,
   on sait quels couples l'encodeur peut viser et avec quelle marge.
-- Sous le dôme, la lumière est entre 17° et 45° de la vue : loin des incidences rasantes, où les mesures de MERL
+- Sous le dôme, la lumière est entre 17° et 52° de la vue : loin des incidences rasantes, où les mesures de MERL
   sont réputées peu fiables (de mémoire, à vérifier avant de s'y fier).
 - Limite : MERL décrit des surfaces lisses, sans relief fin. Ce test ne dit rien de la section 4.
 
@@ -288,7 +296,7 @@ encourageant.
 |---|---|---|
 | Synthèse piège, une vue | Sur les pixels identifiables : ARI d'au moins 0,7, nombre de matériaux juste à 1 près dans 70 % des scènes. Le k-means sur la couleur doit rester sous 0,2, sinon la scène n'est pas un piège | ARI sous 0,5 dès que le diffus n'est plus lambertien |
 | Synthèse, toutes les vues, sur le maillage | mIoU pondéré par l'aire d'au moins 0,85, ARI d'au moins 0,8, nombre de matériaux exact dans 60 % des objets, sur des familles de BRDF absentes de l'entraînement | L'encodeur appris fait moins bien que l'ajustement physique partout |
-| MARTINE | Sur 5 objets annotés par deux personnes : mIoU d'au moins 0,65. Sur `lego` : au moins 85 % de l'aire opaque dans un seul groupe, toutes couleurs confondues. Sur `sneakers` : le tissu et le caoutchouc, blancs tous les deux, dans deux groupes. Sur les objets qui ont les deux masques : aucun groupe ne mélange les zones « lambertien » et « spéculaire » de MARTINE (pureté d'au moins 0,9) | Le groupe dominant de `lego` suit les couleurs |
+| MARTINE | Sur 5 objets annotés par deux personnes : mIoU d'au moins 0,65. Sur `rock`, d'une seule matière : un seul groupe. Sur `moka_pot` : le métal du corps et le plastique de la poignée dans deux groupes. Sur `lego` : au moins 85 % de l'aire opaque dans un seul groupe, toutes couleurs confondues. Ce test ne prouve rien seul, une méthode qui ne sépare rien le réussit aussi. Sur `sneakers` : le tissu et le caoutchouc, blancs tous les deux, dans deux groupes. Sur les objets qui ont les deux masques : aucun groupe ne mélange les zones « lambertien » et « spéculaire » de MARTINE (pureté d'au moins 0,9) | Le groupe dominant de `lego` suit les couleurs |
 
 ## Plan d'expériences
 
@@ -300,7 +308,7 @@ tournent sur processeur et demandent deux à trois jours de travail. Elles disen
 | A. Ce que le dôme permet de distinguer | Avec la calibration des LED et le maillage de `lego` : quelle part de la surface a une mesure dans le reflet, en 1 vue et en N vues ? Deux rugosités sont-elles séparables, selon la couleur et avec le bruit mesuré ? | Définit les points identifiables et donne un ordre de grandeur à l'écart minimal (S10) |
 | A bis. Relief fin | Cartes de relief sur `sneakers` et `lego`, en d4. Le tissu et le caoutchouc de `sneakers` ont-ils des reliefs distincts ? Un motif de couleur reste-t-il hors de la carte ? Le maillage scanné contient-il déjà ce relief ? | Les matières mates de `sneakers` se distinguent sur la carte. Sinon, P1 demande plus que ce que les images donnent, et il faut le dire aux encadrants |
 | B. Ajustement physique en simulation | Sur le vrai maillage de `lego`, avec les vraies poses et les vraies LED, on plante des matériaux pièges : même couleur et deux rugosités, noir brillant contre métal gris, même plastique en blanc et en noir. Deux modèles de génération, dont un diffus rugueux | ARI d'au moins 0,9 et bon nombre de matériaux en multi-vues |
-| C. Ajustement physique sur le réel | Vraies images de `lego` : les briques opaques de toutes couleurs tombent-elles dans un groupe, les pièces transparentes se détachent-elles ? Sphères de calibration mate et brillante : sont-elles séparées, et que reste-t-il du résidu sur la sphère mate ? Combien d'objets ont plusieurs matériaux (Q12) ? | Si B réussit et C échoue, le problème est le modèle de réflectance réel ou l'échelle des mesures. Le comprendre sur les sphères avant tout apprentissage |
+| C. Ajustement physique sur le réel | Dans l'ordre décidé le 2026-12-12. Sphères de calibration mate et brillante : sont-elles séparées, et que reste-t-il du résidu sur la sphère mate ? `moka_pot` : le corps en métal et la poignée en plastique noir sont-ils séparés ? Puis `plate` et `sneakers`. `lego` en dernier, comme cas difficile : ses briques opaques de toutes couleurs tombent-elles dans un groupe, ses pièces transparentes se détachent-elles ? Combien d'objets ont plusieurs matériaux (Q12) ? | Si B réussit et C échoue, le problème est le modèle de réflectance réel ou l'échelle des mesures. Le comprendre sur les sphères avant tout apprentissage |
 | C bis. Séparabilité de vraies matières | Avec les BRDF mesurées de MERL sous la géométrie du dôme et le bruit réel : un caoutchouc et un plastique mats se distinguent-ils, une fois la couleur éliminée ? Sur processeur | Dit quels couples de matières l'encodeur peut viser. Si rien ne se sépare au-delà de ce que l'ajustement physique voit déjà, l'étape D perd son intérêt |
 | D. Encodeur appris sur simulation | Fait-il mieux que l'ajustement de B, sur une vue, sur toutes les vues, et sur des familles de BRDF jamais vues ? | Il reste une contribution s'il gagne sur la vue seule ou sous désaccord de modèle. Sinon il ne sert que d'initialisation |
 | E. Hybride et ablations | Encodeur puis ajustement physique. Sans échange de couleur. Avec moins de familles de BRDF. Selon le nombre de vues | L'hybride fait au moins aussi bien que chaque partie seule |
