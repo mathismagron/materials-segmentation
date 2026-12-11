@@ -26,8 +26,9 @@ Le détail est dans `PROJET.md`, section « Choix qui délimitent le problème �
   translucides inclus mais à risque, exclus si c'est trop compliqué.
 - [ ] P6. Nature de la méthode. Orientation hybride (signature de matériau apprise sur synthétique, puis regroupement
   non supervisé par objet). L'analyse approfondie de l'état de l'art est faite le 2026-12-11
-  (`docs/etat-de-l-art/choix-de-la-methode.md`). Une proposition détaillée attend la validation du groupe et des
-  encadrants : `docs/proposition-methode.md`. Elle part d'un gros modèle pré-entraîné (DINOv3), pas de SAMa.
+  (`docs/etat-de-l-art/choix-de-la-methode.md`). Une proposition détaillée, en version 2, attend la validation du
+  groupe et des encadrants : `docs/proposition-methode.md`. Ajustement physique par objet comme méthode principale,
+  encodeur appris par point comme part apprise, sans gros modèle d'image au cœur.
 - [x] P7. Support de la sortie. Tranché le 2026-12-11 : une vue d'abord, puis le maillage.
 
 ### Pour les encadrants
@@ -43,18 +44,19 @@ Le détail est dans `PROJET.md`, section « Choix qui délimitent le problème �
 - [x] Q7. Dispositif. Répondu le 2026-12-11 : celui des encadrants a 126 poses et 16 LED, mais le projet part sur les
   données de MARTINE (30 LED).
 - [x] Q9. Étiquettes de matériau de MARTINE. Répondu le 2026-12-11 : l'encadrant n'en a pas (voir Q11).
-- [ ] Q13. Un tronc pré-entraîné (DINOv3, ou LINO-UniPS qui a appris à prédire des normales et des cartes de
-  matériau) est-il compatible avec « pas de cartes de réflectance estimées au préalable » ? Les poids serviraient
-  d'initialisation, aucune carte externe n'entrerait dans la méthode.
+- [ ] Q13. Un modèle pré-entraîné est-il compatible avec « pas de cartes de réflectance estimées au préalable » ?
+  Dans la version 2 de la proposition, il ne reste que SAM 2, pour proposer des régions au palier à une vue. Il ne
+  produit que des contours, aucune carte de réflectance.
 - [ ] Q14. Deux métaux de couleurs différentes et de même rugosité (or et acier polis) font-ils un seul matériau ?
   P1 dit oui, à confirmer.
 - [ ] Q15. À partir de quel écart de brillance deux zones sont-elles deux matériaux ? Et un matériau dont la rugosité
-  varie dans l'espace (veines du bois, rouille partielle) fait-il un ou plusieurs matériaux ?
+  varie dans l'espace (veines du bois, rouille partielle) fait-il un ou plusieurs matériaux ? La version 2 de la
+  proposition en fait un réglage explicite, l'écart minimal entre deux matériaux. Conséquence de P1 à confirmer :
+  deux matériaux mats de couleurs différentes font un seul matériau, puisque seule la couleur les distingue.
 - [ ] Q16. Sur une seule vue, un point qui ne montre aucun reflet peut rester indécidable. Une sortie avec des zones
   « incertaines » est-elle acceptable pour le premier palier ?
 - [ ] Q17. Combien de L40S en même temps, et pendant combien de jours, peut-on utiliser sur le quota de l'encadrant ?
-  La proposition de méthode demande 8 jours-GPU, rendu compris (2 cartes pendant 4 jours, ou un nœud pendant
-  2 jours). Elle liste ce qu'on ajouterait avec plus.
+  La version 2 de la proposition demande environ 5 jours-GPU, rendu compris. Une ou deux cartes suffisent.
 
 ### Pour le groupe
 
@@ -91,11 +93,16 @@ Le détail est dans `PROJET.md`, section « Choix qui délimitent le problème �
 - [ ] S9. La forme des objets du jeu de synthèse importe-t-elle ? Si oui, passer à des objets réalistes (Objaverse).
 - [ ] S10. Quelle part de la surface montre un reflet dans une vue, et dans N vues, avec le dôme de MARTINE ? Deux
   rugosités de même couleur sont-elles séparables selon le nombre de LED et de vues ? Aucune courbe publiée trouvée.
-- [ ] S11. Le gros modèle pré-entraîné aide-t-il pour le matériau ? Comparer le décodeur par point seul et le même
-  décodeur avec le tronc DINOv3 gelé. La comparaison avec les poids de LINO-UniPS sort du budget de calcul.
+- [ ] S11. L'apprentissage apporte-t-il quelque chose de plus qu'un ajustement physique ? Comparer l'encodeur appris
+  par point et l'ajustement physique par objet, sur une vue, sur toutes les vues, et sur des familles de BRDF que
+  l'encodeur n'a jamais vues. Remplace la comparaison avec un tronc DINOv3 gelé, abandonnée avec la version 1.
+- [ ] S12. Les matériaux réels suivent-ils le modèle de l'ajustement (reflet GGX, diffus de Lambert à rugueux) ?
+  Regarder le résidu sur les sphères de calibration de MARTINE, puis sur `lego`.
+- [ ] S13. L'exposition est-elle la même à toutes les poses et pour toutes les LED d'un objet de MARTINE ? Sinon, la
+  force du reflet n'est pas comparable d'une mesure à l'autre.
 
 Le second rapport et `docs/proposition-methode.md` donnent une réponse provisoire à S1 à S8. Elle reste à confirmer
-par les étapes A à I de la proposition.
+par les étapes A à H de la proposition.
 
 ## Décisions
 
@@ -119,7 +126,8 @@ par les étapes A à I de la proposition.
 | 2026-12-11 | La documentation (`PROJET.md`, `TRACKER.md`, `AGENTS.md`, `CLAUDE.md`, `docs/`) est versionnée dans le dépôt et fait foi. Remplace la décision du 2026-12-04 qui la gardait locale | Coordination du groupe : tout le monde a les mêmes informations |
 | 2026-12-11 | Travail en branches, commits réguliers, revue avant fusion dans `main`, mise à jour de la doc dans la même branche que le travail (règles dans `AGENTS.md`) | Travail à plusieurs, humains et agents, sans perte d'information |
 | 2026-12-11 | L'article de DyNSR (copie de relecture confidentielle) ne doit pas être dans le dépôt, qui est public | Confidentialité de la relecture |
-| 2026-12-11 | Calcul sobre : environ 5 jours d'utilisation du cluster, nombre de L40S en parallèle à demander (Q17). Pas de ré-entraînement d'un gros modèle, il sert d'extracteur gelé. Remplace « le réseau peut être gros, entraîné sur le cluster » du même jour | Le calcul est pris sur le quota de l'encadrant, à ne pas épuiser |
+| 2026-12-11 | Calcul sobre : environ 5 jours d'utilisation du cluster, nombre de L40S en parallèle à demander (Q17). Pas de ré-entraînement d'un gros modèle. Remplace « le réseau peut être gros, entraîné sur le cluster » du même jour | Le calcul est pris sur le quota de l'encadrant, à ne pas épuiser |
+| 2026-12-11 | Proposition de méthode réécrite (version 2) : ajustement physique par objet comme méthode principale, encodeur appris par point comme part apprise, sans gros modèle d'image au cœur. La version 1 (tronc DINOv3 gelé, attention sur l'axe lumière) est abandonnée. La version 2 reste à valider par le groupe et les encadrants, P6 n'est pas tranché | Relecture critique : sous un dôme fixé à la caméra, le signal est dans les mesures d'un point sur toutes ses vues, pas dans les images. Chances de bons résultats jugées meilleures, pour moins de calcul |
 
 ## Journal
 
@@ -214,8 +222,12 @@ par les étapes A à I de la proposition.
   mesuré), les vues doivent être mises en commun au niveau des mesures brutes, l'indépendance à la couleur a une
   limite physique, et il manque un ajustement physique par objet, qui serait la référence la plus forte.
   Conception recommandée : ajustement physique par objet, encodeur appris par point sans tronc d'image, régions
-  pour le palier à une vue, pour 4 à 6 jours-GPU. **Décision à prendre par le groupe : réécrire la proposition ou
-  non.**
+  pour le palier à une vue, pour 4 à 6 jours-GPU.
+- Décision de réécrire la proposition, prise le même jour (voir les décisions). La version 2 est dans
+  `docs/proposition-methode.md` : ajustement physique par objet où la couleur de chaque point est éliminée par le
+  calcul, encodeur appris par point entraîné sur des mesures simulées avec la vraie géométrie du dôme, mise en
+  commun par régions au palier à une vue, sorties « incertain » et « hors modèle », environ 5 jours-GPU. Elle
+  propose aussi des critères de réussite chiffrés, à figer avant de lancer. Elle reste à valider.
 - Erreurs de fait corrigées dans la proposition : DINOv3 n'est pas en tête pour le matériau (RADIOv3 et PE Spatial
   font mieux sur le banc de Φeat), le résidu d'alignement de 1,22 pixel vaut 0,15 pixel en d8, et le diffus du
   Principled BSDF de Blender 4.2 est lambertien (rugosité du diffus ajoutée en 4.3, vérifié).
@@ -340,15 +352,23 @@ Ajouts du second rapport (2026-12-11), liens et contexte dans `docs/etat-de-l-ar
 - [ ] Cao et Taketomi, *Neural multi-view self-calibrated photometric stereo without photometric stereo cues*
   (MVSCPS), ICCV 2025. Latent de réflectance par point en multi-vues multi-éclairages, référence à battre.
 
+Ajouts de la version 2 de la proposition (2026-12-11). Lensch 2003, Schmitt 2020 et Chung 2025, déjà listés plus
+haut, deviennent les précédents directs de la méthode principale et sont à lire en premier.
+
+- [ ] Matusik et al., *A data-driven reflectance model* (MERL), SIGGRAPH 2003. Cent BRDF isotropes mesurées, pour
+  entraîner et tester l'encodeur hors du modèle GGX. Téléchargement à accepter.
+- [ ] Oren et Nayar, *Generalization of Lambert's reflectance model*, SIGGRAPH 1994. Diffus rugueux, plus proche
+  des vrais mats que Lambert quand la lumière est près de la vue.
+
 ## Prochaines étapes
 
-1. Valider la proposition de méthode (`docs/proposition-methode.md`) en groupe, puis avec les encadrants, avec les
-   questions Q13 à Q16. Reporter la décision dans `PROJET.md` (P6).
-2. Télécharger la calibration des LED de MARTINE et les sphères de calibration. Étape A : ce que le dôme permet de
-   distinguer (S10).
-3. Étape B : méthodes simples sur une scène piège de synthèse. Étape C : sphères de calibration et objets à plusieurs
-   matériaux de MARTINE (Q12).
-4. Demander à l'encadrant le calcul autorisé (Q17). Mesurer le temps d'un rendu sur L40S (Q5) avant de lancer le jeu
-   de synthèse factoriel (étape D).
-5. Étape E : pré-entraîner le décodeur par point sur des mesures simulées, sans rendu. Elle dit tôt, pour une
-   demi-journée de GPU, si l'idée centrale tient. Puis le modèle complet (étape F).
+1. Valider la version 2 de la proposition (`docs/proposition-methode.md`) en groupe, puis avec les encadrants, avec
+   les questions Q13 à Q17. Figer les critères de réussite. Reporter la décision dans `PROJET.md` (P6).
+2. Télécharger la calibration des LED de MARTINE et les sphères de calibration. Vérifier l'exposition dans les
+   métadonnées (S13).
+3. Écrire le rassemblement des mesures par point sur `lego` : projection, visibilité, correction de l'éclairement.
+   Tout le reste en dépend.
+4. Étapes A, B et C, sur processeur, deux à trois jours de travail : ce que le dôme permet de distinguer (S10),
+   ajustement physique sur des matériaux pièges simulés, puis sur les vraies images de `lego` et les sphères (S12,
+   Q12).
+5. Selon leur résultat : encodeur appris sur simulation (étape D, un jour-GPU), après accord sur le calcul (Q17).

@@ -84,20 +84,21 @@ Suivis dans `TRACKER.md`.
   l'encadrant prévient qu'ils seront sûrement difficiles. On les exclut si c'est trop compliqué. MARTINE contient des
   objets transparents (`glass`, `jam_pot`, `lego`, `paw_pad`).
 - **P6. Nature de la méthode** : **orientation hybride, à confirmer**. L'analyse approfondie de l'état de l'art est
-  faite (`docs/etat-de-l-art/choix-de-la-methode.md`) et une proposition détaillée attend la validation du groupe et
-  des encadrants : `docs/proposition-methode.md` (tronc DINOv3 gelé, attention sur l'axe lumière, décodeur par point
-  dans le repère local, indépendance à la couleur apprise par habillages de couleur, fusion sur le maillage). Une
-  relecture critique du même jour la remet en cause et recommande un ajustement physique par objet, complété par un
-  encodeur appris par point sans tronc d'image. Le choix entre les deux n'est pas fait.
-  - Idée de départ : un réseau, entraîné sur le jeu de synthèse, transforme les mesures d'un point (ses intensités sous
-    les LED, avec sa géométrie et la position des LED) en une signature de matériau. L'entraînement rapproche les
-    signatures de deux points du même matériau et éloigne celles de matériaux différents, quelles que soient leur
-    couleur et leur orientation. Pour chaque objet, les signatures sont ensuite regroupées sans supervision, avec un
-    nombre de groupes estimé (P4), puis lissées dans l'espace.
-  - On peut s'appuyer sur un gros réseau pré-entraîné, mais pas le ré-entraîner : le calcul est compté (voir
-    « Contraintes et outils »). Il sert d'extracteur gelé. Remplace « la taille du réseau n'est pas un frein ».
-  - SAMa (3DV 2026) est une source d'inspiration possible (similarité de matériau apprise, remontée en 3D), à condition
-    d'en retirer le rôle de la couleur (P1).
+  faite (`docs/etat-de-l-art/choix-de-la-methode.md`). Une proposition détaillée, en version 2 depuis le 2026-12-11,
+  attend la validation du groupe et des encadrants : `docs/proposition-methode.md`.
+  - Méthode principale proposée : un ajustement physique par objet sur le maillage. Quelques lobes de reflet
+    partagés, une couleur diffuse libre par point, éliminée par le calcul et jamais utilisée pour décider. Le nombre
+    de matériaux sort d'un test contre le bruit mesuré, avec un écart minimal entre matériaux réglé explicitement.
+  - Part apprise proposée : un encodeur par point, sans modèle d'image, qui lit toutes les mesures d'un point sur
+    toutes ses vues. Il est entraîné sur des mesures simulées avec la vraie géométrie du dôme, sans rendu. Il
+    initialise l'ajustement physique et lui est comparé. C'est la suite de l'idée de départ (une signature de
+    matériau apprise, indépendante de la couleur et de l'orientation).
+  - Pas de gros modèle pré-entraîné au cœur de la méthode. La version 1 de la proposition (tronc DINOv3 gelé,
+    attention sur l'axe lumière) a été abandonnée le 2026-12-11 après une relecture critique : sous un dôme fixé à la
+    caméra, le signal est dans les mesures par point, pas dans les images. SAM 2 garde un rôle d'appoint au palier à
+    une vue. Remplace « la taille du réseau n'est pas un frein ».
+  - SAMa (3DV 2026) reste une référence à battre, plus une source d'inspiration : il lit une image et compte la
+    couleur.
   - Écarté : un réseau supervisé qui sortirait directement des classes, mal adapté à P1 et P4.
 - **P7. Support de la sortie** : d'abord les pixels d'une vue sous toutes ses LED, puis des étiquettes par point du
   maillage.
@@ -121,8 +122,11 @@ exactement cela, ni ne mesure la séparation de deux matériaux de même couleur
 2. État de l'art : deux rapports sont faits (`docs/etat-de-l-art/`). Le second, du 2026-12-11, analyse en profondeur
    les méthodes sur lesquelles fonder la nôtre. Reste à valider la proposition de méthode
    (`docs/proposition-methode.md`).
-3. Construire un jeu de synthèse Blender calibré sur MARTINE, pour entraîner et mesurer avec une vérité terrain exacte.
-4. Méthode : orientation hybride (P6), d'abord par vue, puis sur le maillage.
+3. Construire un jeu de synthèse Blender calibré sur MARTINE, pour mesurer avec une vérité terrain exacte. Dans la
+   version 2 de la proposition, l'entraînement se fait sur des mesures simulées par formule, et Blender ne sert plus
+   qu'à valider.
+4. Méthode : orientation hybride (P6). La proposition part des mesures par point sur toutes les vues, le palier à une
+   vue en est un cas réduit.
 5. Appliquer la méthode à MARTINE, vérifier à l'œil que la segmentation est cohérente, et chiffrer sur quelques objets
    annotés à la main.
 
@@ -217,7 +221,8 @@ réels annotés à la main. Sur le reste de MARTINE, on vérifie à l'œil que l
   les entraînements : `docs/cluster.md`.
 - **Calcul sobre** (contrainte du 2026-12-11) : environ 5 jours d'utilisation du cluster, sur le quota de
   l'encadrant, sans en abuser. Le nombre de L40S utilisables en même temps reste à demander (Q17). La proposition de
-  méthode est dimensionnée pour 8 jours-GPU, rendu compris. Cela exclut de ré-entraîner un gros modèle.
+  méthode (version 2) est dimensionnée pour environ 5 jours-GPU, rendu compris. Cela exclut de ré-entraîner un gros
+  modèle.
 - Blender 4.2.8 (version portable sur PC, module `blender/4.2.8` sur le cluster, même commit). Ne pas utiliser une
   autre version, Cycles change d'une version à l'autre.
 - Python 3.13 et `uv`. Les scripts Blender tournent dans le Python de Blender, séparés de l'environnement `uv`.
