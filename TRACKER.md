@@ -68,7 +68,12 @@ Le détail est dans `PROJET.md`, section « Choix qui délimitent le problème �
   ce n'est pas le gros du travail. Les chiffres viennent surtout du jeu de synthèse, et le reste de MARTINE sert à une
   vérification à l'œil.
 - [ ] Q12. MARTINE a-t-il assez d'objets à plusieurs matériaux ? Sinon, tester aussi sur OpenIllumination ou un autre
-  jeu.
+  jeu. Observé sur les images par un membre du groupe le 2026-12-11 : `lego` est fait presque d'un seul plastique, en
+  de nombreuses couleurs, avec quelques briques transparentes. `sneakers` a beaucoup de matières différentes, toutes
+  blanches. Chacun des deux pièges a donc un objet réel : « un matériau, plusieurs couleurs » pour `lego`, « même
+  couleur, matériaux différents » pour `sneakers`. Limite à garder en tête : des matières mates qui ne diffèrent
+  que par leur texture (tissu, caoutchouc) ont la même réaction à l'éclairage. Par P1, la méthode les réunit, alors
+  qu'une personne les séparerait (voir Q15). Les 26 autres objets restent à regarder.
 
 ### Scientifiques, à trancher par l'expérience
 
