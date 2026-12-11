@@ -39,3 +39,13 @@ if __name__ == "__main__":
     test_demi_largeur_ggx()
     test_la_bonne_convention_gagne()
     print("ok")
+
+
+def test_diffus_rugueux_se_reduit_a_lambert():
+    import numpy as np
+
+    from matseg.diffus import oren_nayar
+
+    nl, nv, lv = np.array([0.2, 0.9]), np.array([0.5, 0.8]), np.array([0.7, 0.95])
+    assert np.allclose(oren_nayar(nl, nv, lv, 0.0), 1.0)
+    assert (oren_nayar(nl, nv, lv, 0.5) < 1.0 + 0.45).all() and (oren_nayar(nl, nv, lv, 0.5) > 0.5).all()
