@@ -51,8 +51,10 @@ Le détail est dans `PROJET.md`, section « Choix qui délimitent le problème �
   P1 dit oui, à confirmer.
 - [ ] Q15. À partir de quel écart de brillance deux zones sont-elles deux matériaux ? Et un matériau dont la rugosité
   varie dans l'espace (veines du bois, rouille partielle) fait-il un ou plusieurs matériaux ? La version 2 de la
-  proposition en fait un réglage explicite, l'écart minimal entre deux matériaux. Conséquence de P1 à confirmer :
-  deux matériaux mats de couleurs différentes font un seul matériau, puisque seule la couleur les distingue.
+  proposition en fait un réglage explicite, l'écart minimal entre deux matériaux. Tranché en partie par le groupe le
+  2026-12-11, à confirmer avec les encadrants : un tissu et un caoutchouc de même couleur sont deux matériaux, le
+  relief fin compte. Restent un seul matériau : deux surfaces lisses et mates de couleurs différentes, que seule la
+  couleur distingue.
 - [ ] Q16. Sur une seule vue, un point qui ne montre aucun reflet peut rester indécidable. Une sortie avec des zones
   « incertaines » est-elle acceptable pour le premier palier ?
 - [ ] Q17. Combien de L40S en même temps, et pendant combien de jours, peut-on utiliser sur le quota de l'encadrant ?
@@ -68,7 +70,14 @@ Le détail est dans `PROJET.md`, section « Choix qui délimitent le problème �
   ce n'est pas le gros du travail. Les chiffres viennent surtout du jeu de synthèse, et le reste de MARTINE sert à une
   vérification à l'œil.
 - [ ] Q12. MARTINE a-t-il assez d'objets à plusieurs matériaux ? Sinon, tester aussi sur OpenIllumination ou un autre
-  jeu.
+  jeu. Observé sur les images par un membre du groupe le 2026-12-11 : `lego` est fait presque d'un seul plastique, en
+  de nombreuses couleurs, avec quelques briques transparentes. `sneakers` a beaucoup de matières différentes, toutes
+  blanches. Chacun des deux pièges a donc un objet réel : « un matériau, plusieurs couleurs » pour `lego`, « même
+  couleur, matériaux différents » pour `sneakers`. Des matières mates qui ne diffèrent que par leur relief fin
+  (tissu, caoutchouc) doivent être séparées : décision du 2026-12-11, voir Q15. Objets retenus le 2026-12-12 d'après
+  les vignettes du site, à confirmer sur les images : `moka_pot` (métal et plastique noir, téléchargé), `plate`
+  (céramique émaillée multicolore) et `straw_hat` (paille et ruban de tissu), non téléchargés. Les autres objets
+  restent à regarder.
 - [ ] Q18. Définition des points « identifiables », proposée par E007 et à figer avec les critères de réussite avant
   l'étape B. Toutes vues : au moins 2 mesures valides à moins de 10° du reflet et au moins 30 à plus de 20° (71 % de
   la surface de `lego`). Une vue : au moins 1 mesure valide à moins de 10° (7 % des points d'une vue en moyenne).
@@ -105,6 +114,13 @@ Le détail est dans `PROJET.md`, section « Choix qui délimitent le problème �
   l'encodeur n'a jamais vues. Remplace la comparaison avec un tronc DINOv3 gelé, abandonnée avec la version 1.
 - [ ] S12. Les matériaux réels suivent-ils le modèle de l'ajustement (reflet GGX, diffus de Lambert à rugueux) ?
   Regarder le résidu sur les sphères de calibration de MARTINE, puis sur `lego`.
+- [ ] S15. Deux vraies matières lisses et mates, par exemple un plastique et un caoutchouc, donnent-elles des
+  mesures distinctes sous ce dôme, une fois la couleur éliminée ? À tester sur les BRDF mesurées de MERL avant
+  d'entraîner quoi que ce soit (étape C bis de la proposition). Un réseau ne peut pas séparer ce que les mesures
+  confondent.
+- [ ] S14. Le relief fin sépare-t-il les matières mates ? Sur `sneakers`, le tissu et le caoutchouc ont-ils des
+  reliefs distincts à l'échelle d'un pixel en d4 ? Le maillage scanné contient-il déjà ce relief ? Étape A bis de
+  la proposition.
 - [x] S13. L'exposition est-elle la même à toutes les poses et pour toutes les LED d'un objet de MARTINE ? Oui pour
   `lego` et `sneakers`, vérifié le 2026-12-11 : ouverture, sensibilité (100 ISO) et temps de pose identiques sur
   les 2 520 images de chacun, et entre les deux objets (lu dans `sfm.json`). Les intensités des LED sont relatives,
@@ -136,7 +152,10 @@ par les étapes A à H de la proposition.
 | 2026-12-11 | Travail en branches, commits réguliers, revue avant fusion dans `main`, mise à jour de la doc dans la même branche que le travail (règles dans `AGENTS.md`) | Travail à plusieurs, humains et agents, sans perte d'information |
 | 2026-12-11 | L'article de DyNSR (copie de relecture confidentielle) ne doit pas être dans le dépôt, qui est public | Confidentialité de la relecture |
 | 2026-12-11 | Calcul sobre : environ 5 jours d'utilisation du cluster, nombre de L40S en parallèle à demander (Q17). Pas de ré-entraînement d'un gros modèle. Remplace « le réseau peut être gros, entraîné sur le cluster » du même jour | Le calcul est pris sur le quota de l'encadrant, à ne pas épuiser |
+| 2026-12-11 | Le relief fin de la surface fait partie du matériau : un tissu et un caoutchouc de même couleur sont deux matériaux, même mats tous les deux. Un motif imprimé reste de la couleur et ne compte pas. Précise P1, à confirmer avec les encadrants (Q15) | Choix du groupe, à partir de `sneakers`, faite de plusieurs matières toutes blanches. Une définition limitée aux reflets les aurait réunies |
+| 2026-12-11 | Indépendance au dispositif (P8) : la méthode doit fonctionner sur n'importe quel jeu multi-vues et multi-éclairages calibré, quelle que soit la disposition des lumières. L'encodeur appris s'entraîne sur des dispositifs tirés au hasard. À démontrer sur un second jeu | Exigence du groupe. MARTINE n'est que le jeu de développement |
 | 2026-12-11 | Proposition de méthode réécrite (version 2) : ajustement physique par objet comme méthode principale, encodeur appris par point comme part apprise, sans gros modèle d'image au cœur. La version 1 (tronc DINOv3 gelé, attention sur l'axe lumière) est abandonnée. La version 2 reste à valider par le groupe et les encadrants, P6 n'est pas tranché | Relecture critique : sous un dôme fixé à la caméra, le signal est dans les mesures d'un point sur toutes ses vues, pas dans les images. Chances de bons résultats jugées meilleures, pour moins de calcul |
+| 2026-12-12 | Objets réels de test, dans cet ordre : `rock` (référence mate d'une seule matière), les deux sphères de calibration, `moka_pot`, `plate`, `sneakers`, puis `lego` en dernier, comme cas difficile. Remplace `lego` comme premier objet | Sur `lego`, le bon résultat est « un seul groupe », qu'une méthode qui ne sépare rien obtient aussi, et son plastique translucide sort du modèle |
 
 ## Journal
 
@@ -254,6 +273,17 @@ par les étapes A à H de la proposition.
 - Écart apparent dans la documentation de MARTINE, levé : les LED 24 et 25 sont noires à 30 poses environ selon le
   README de la calibration, et à écarter à 40 poses selon `DATA_FORMAT.md`, qui compte aussi une zone de transition
   où elles sont faiblement allumées. On suit la liste de 40 poses de `mvps_led_exclusions.json`.
+- Précision de P1 par le groupe, à partir des objets réels : `lego` est fait presque d'un seul plastique en de
+  nombreuses couleurs, `sneakers` de plusieurs matières toutes blanches. Un tissu et un caoutchouc de même couleur
+  doivent être deux matériaux : le relief fin fait partie du matériau, un motif imprimé non (voir les décisions).
+  Conséquence pour la proposition : une section « Relief fin » est ajoutée. Une normale par pixel, par
+  stéréophotométrie sur les 30 LED, comparée à la normale lisse du maillage, puis décrite sur un petit voisinage.
+  Nouvelle étape A bis et nouvelle question S14. Ce n'est qu'une conception, rien n'est mesuré.
+- Question du groupe : un réseau bien entraîné pourrait-il séparer un plastique mat et un caoutchouc mat lisses ?
+  Réponse retenue : seulement si leurs mesures diffèrent au-delà du bruit, et seulement s'il a appris sur de vraies
+  matières. Test préalable ajouté à la proposition (étape C bis, S15), sur les BRDF mesurées de MERL.
+- Session de code lancée sur la branche `feat/mesures-par-point`, partie de cette branche, dans un worktree à part
+  (`materials-segmentation-mesures`) : mesures par point sur `lego`, vérification de la chaîne, étape A.
 - Reste à faire : valider la proposition, puis lancer ses étapes A, B et C, qui ne demandent ni rendu massif ni
   entraînement. La calibration des LED de MARTINE (`calibration/lights/`) n'est pas encore téléchargée.
 
@@ -290,6 +320,11 @@ par les étapes A à H de la proposition.
   obtient aussi, et son plastique sort du modèle. Il passe en dernier, comme cas difficile.
 - Nouveau module `matseg/diffus.py` : diffus rugueux et normale affinée par point. Fiche E008.
 - Reste à faire : même contrôle sur les zones mates de `sneakers` et sur la sphère mate, puis étape B.
+- Branche `docs/etat-de-l-art-methode` fusionnée dans cette branche. Les deux conflits de ce tracker sont résolus
+  en gardant les deux versions. Doc complétée : ordre des objets de test, `rock` et `moka_pot` dans
+  `docs/martine.md`, phrase fausse sur les ombres portées corrigée dans la proposition.
+- `PROJET.md` et `TRACKER.md` publiés sur `main` à la demande d'un membre du groupe, sans demande de fusion. Le reste
+  (documents détaillés, code) attend sur les branches.
 
 ## Expériences
 
@@ -577,8 +612,10 @@ Ajouts du second rapport (2026-12-11), liens et contexte dans `docs/etat-de-l-ar
 Ajouts de la version 2 de la proposition (2026-12-11). Lensch 2003, Schmitt 2020 et Chung 2025, déjà listés plus
 haut, deviennent les précédents directs de la méthode principale et sont à lire en premier.
 
-- [ ] Matusik et al., *A data-driven reflectance model* (MERL), SIGGRAPH 2003. Cent BRDF isotropes mesurées, pour
-  entraîner et tester l'encodeur hors du modèle GGX. Téléchargement à accepter.
+- [ ] Matusik et al., *A data-driven reflectance model* (MERL), SIGGRAPH 2003. Cent BRDF isotropes mesurées, dont
+  des caoutchoucs, des plastiques et des tissus, pour entraîner et tester l'encodeur hors du modèle GGX, et pour le
+  test de séparabilité (S15). Données sur Zenodo (https://zenodo.org/records/8101681), licence CC BY-SA 4.0,
+  1,3 Go, vérifié le 2026-12-11. Téléchargement à accepter.
 - [ ] Oren et Nayar, *Generalization of Lambert's reflectance model*, SIGGRAPH 1994. Diffus rugueux, plus proche
   des vrais mats que Lambert quand la lumière est près de la vue.
 
@@ -588,9 +625,16 @@ haut, deviennent les précédents directs de la méthode principale et sont à l
    les questions Q13 à Q17. Figer les critères de réussite. Reporter la décision dans `PROJET.md` (P6).
 2. Fait le 2026-12-11 : calibration des LED et sphères de calibration téléchargées, exposition vérifiée (S13),
    données décrites dans `docs/martine.md`.
-3. Fait le 2026-12-11 (E007) : rassemblement des mesures par point sur `lego`, vérifié, et étape A (ce que le dôme
-   permet de distinguer, S10). Code dans `matseg/`, description dans `docs/mesures-par-point.md`.
+3. Fait (E007 et E008) : mesures par point sur `lego` et sur `rock`, chaîne vérifiée sur les deux, étape A sur
+   `lego` (ce que le dôme permet de distinguer, S10), modèle mat amélioré. Code dans `matseg/`, description dans
+   `docs/mesures-par-point.md`.
 4. Figer la définition des points identifiables (Q18) avec les critères de réussite.
-5. Étapes B et C, sur processeur : ajustement physique sur des matériaux pièges simulés, à partir de la table des
-   mesures de `lego`, puis sur les vraies images de `lego` et les sphères (S12, Q12).
-6. Selon leur résultat : encodeur appris sur simulation (étape D, un jour-GPU), après accord sur le calcul (Q17).
+5. Étape B, sur processeur : ajustement physique sur des matériaux pièges simulés, à partir d'une table de mesures
+   existante, avec un diffus rugueux par matériau et une normale par point (E008).
+6. Étape C, sur le réel, dans l'ordre décidé le 2026-12-12 : les deux sphères de calibration, `moka_pot`, puis
+   `plate`, `sneakers`, et `lego` en dernier (S12, Q12).
+7. Étape A bis, sur processeur : cartes de relief fin sur `sneakers` (S14). Elle dit si la précision de P1 sur le
+   tissu et le caoutchouc est tenable avec ces images.
+8. Étape C bis, sur processeur, après téléchargement de MERL : séparabilité de vraies matières sous le dôme (S15).
+9. Selon leur résultat : encodeur appris sur simulation (étape D, un jour-GPU), entraîné sur des dispositifs tirés
+   au hasard (P8), après accord sur le calcul (Q17).

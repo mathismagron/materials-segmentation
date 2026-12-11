@@ -5,7 +5,7 @@ Relevé du 2026-12-11 sur le PC de développement, dans `MATERIALS_SEG_DATA/mart
 Ce qui a été mesuré par le groupe est signalé. Le format complet du jeu est décrit dans `docs/DATA_FORMAT.md`,
 copié à côté des données. La présentation générale de MARTINE est dans `PROJET.md`.
 
-## Ce qui est téléchargé : 21,5 Go
+## Ce qui est téléchargé : 26 Go
 
 | Élément | Contenu | Taille |
 |---|---|---|
@@ -16,22 +16,24 @@ copié à côté des données. La présentation générale de MARTINE est dans `
 | `sneakers/mvps/d4` | 84 poses × 30 LED, 2 520 images EXR en 2 392 × 1 594, 84 images noires | 7,3 Go |
 | `sneakers/mvs/d4` | 84 vues sous une seule lumière | 220 Mo |
 | `sneakers/gt` | maillage scanné, 15,9 millions de points de référence, attributs, masques | 2,0 Go |
+| `rock/mvps/d8` et `rock/gt` | 84 poses × 30 LED en 1 196 × 797, images noires, vérité terrain de 9,8 millions de points. Galet gris, mat, d'une seule matière | 2,0 Go |
+| `moka_pot/mvps/d8` et `moka_pot/gt` | même contenu, 10,1 millions de points. Cafetière : corps en métal et poignée en plastique noir, d'après les vignettes du site, à confirmer sur les images | 2,2 Go |
 | `calibration/lights` | `anisotropic.json` (recommandé), `isotropic.json`, README, schéma des LED | 168 Ko |
 | `calibration/spheres/lambertian` | sphère mate, 20 vues × 30 LED en pleine résolution, images noires, masques, `sphere.json` | 3,5 Go |
 | `calibration/spheres/specular` | sphère brillante, même contenu | 3,5 Go |
 | `calibration/color_checker` | mire de couleur, deux images développées | 16 Mo |
 | `docs/` | `DATA_FORMAT.md`, `mvps_led_exclusions.json` | 16 Ko |
 
-Non téléchargé : les 26 autres objets, et les résolutions d1 et d2 des objets.
+Non téléchargé : les 24 autres objets, et les résolutions d1 et d2 des objets.
 
 ### Ce que disent les vérités terrain (mesuré)
 
-| | `lego` | `sneakers` |
-|---|---|---|
-| Vues qui voient un point, en médiane | 39 sur 84 | 39 sur 84 |
-| Points jamais vus | aucun | aucun |
-| Masques de propriétés fournis | `specular` 45,8 %, `transparent` 11,4 % | `lambertian` 44,1 %, `excluded` 5,5 % |
-| Images noires propres à l'objet | LED 23 à la pose 69, LED 26 aux poses 34 et 72 | aucune |
+| | `lego` | `sneakers` | `rock` | `moka_pot` |
+|---|---|---|---|---|
+| Vues qui voient un point, en médiane | 39 sur 84 | 39 sur 84 | 56 sur 84 | 37 sur 84 |
+| Points jamais vus | aucun | aucun | non relevé | non relevé |
+| Masques de propriétés fournis | `specular` 45,8 %, `transparent` 11,4 % | `lambertian` 44,1 %, `excluded` 5,5 % | `lambertian` 100 % | `specular` 13,6 % |
+| Images noires propres à l'objet | LED 23 à la pose 69, LED 26 aux poses 34 et 72 | aucune | LED 23 à la pose 69, LED 26 aux poses 34, 43, 72 et 77 | aucune |
 
 Les masques ne sont pas les mêmes d'un objet à l'autre : `lego` n'a pas de masque « lambertien », `sneakers` n'a ni
 « spéculaire » ni « transparent ». Un test de pureté contre ces masques ne vaut donc que là où ils existent.
@@ -105,9 +107,11 @@ Les masques ne sont pas les mêmes d'un objet à l'autre : `lego` n'a pas de mas
 | Élément | Usage (étapes de `docs/proposition-methode.md`) |
 |---|---|
 | Calibration des LED, maillage et caméras de `lego` | Mesures par point (`docs/mesures-par-point.md`). Étape A, faite (E007), et étape B (matériaux pièges simulés) |
-| Images de `lego`, d8 pour prototyper, d4 ensuite | Étape C : ajustement physique sur le réel. Les briques opaques de toutes couleurs doivent former un groupe, les pièces transparentes sortir « hors modèle » (masque `transparent` pour le vérifier) |
+| Images de `lego`, d8 pour prototyper, d4 ensuite | Étape C, en dernier, comme cas difficile (décision du 2026-12-12) : ajustement physique sur le réel. Les briques opaques de toutes couleurs doivent former un groupe, les pièces transparentes sortir « hors modèle » (masque `transparent` pour le vérifier) |
 | Sphères mate et brillante | Étape C : deux objets réels à forme et matériau connus. Séparer mat et brillant, et regarder ce que le modèle n'explique pas sur la sphère mate (S12) |
-| `sneakers` | Second objet, à plusieurs matériaux, candidat à l'annotation à la main (Q11, Q12) |
+| `sneakers` | Objet à plusieurs matières, toutes blanches. Test du relief fin (étape A bis), candidat à l'annotation à la main (Q11, Q12) |
+| `rock` | Référence mate d'une seule matière : vérification de la chaîne et du modèle mat (E008) |
+| `moka_pot` | Étape C : premier vrai test de séparation, métal contre plastique noir. Risque : un métal trop proche d'un miroir |
 | `mvps_led_exclusions.json` | Mesures à écarter |
 
 Supposition à vérifier : la couleur des LED, utile pour distinguer un métal d'un diélectrique, pourrait se mesurer
