@@ -281,6 +281,16 @@ par les étapes A à H de la proposition.
 - Reste à faire : valider Q18, étape B (ajustement physique en simulation), puis étape C. La table n'existe que
   pour `lego` en d8.
 
+### 2026-12-12 Modèle mat amélioré (E008)
+
+- Auteur : xelema, avec un agent. Branche : `feat/mesures-par-point`.
+- `rock` et `moka_pot` téléchargés en d8 avec leur vérité terrain (4,4 Go). `rock` sert de référence mate,
+  `moka_pot` servira à l'étape C (deux matières opaques de teintes proches).
+- `lego` jugé mauvais premier objet : son bon résultat est « un seul groupe », qu'une méthode qui ne sépare rien
+  obtient aussi, et son plastique sort du modèle. Il passe en dernier, comme cas difficile.
+- Nouveau module `matseg/diffus.py` : diffus rugueux et normale affinée par point. Fiche E008.
+- Reste à faire : même contrôle sur les zones mates de `sneakers` et sur la sphère mate, puis étape B.
+
 ## Expériences
 
 Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont appris sur Blender est dans
@@ -295,6 +305,7 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E005 | 2026-12-08 | Un objet DTC rendu dans Blender ressemble-t-il à sa vraie photo ? | oui, écart moyen 0,05 en sRGB, rendu un peu plus doux que la photo |
 | E006 | 2026-12-08 | Une scène sous 16 LED donne-t-elle des images et une vérité terrain justes ? | oui, étiquettes projetées justes à 100 %, 25 s par pose, bruit par LED 4,6 % à 1 024 échantillons |
 | E007 | 2026-12-11 | La chaîne des mesures par point est-elle juste, et quelle part de la surface de `lego` a une mesure près du reflet ? | chaîne validée contre 5 conventions fausses. À moins de 10° du reflet : 7 % des points d'une vue, 86 % de la surface en 84 vues |
+| E008 | 2026-12-12 | D'où vient l'écart au modèle mat, et un meilleur modèle le réduit-il ? | sur `rock`, l'écart médian passe de 0,136 à 0,071 avec un diffus rugueux et une normale affinée par point. Plancher à 0,060 |
 
 Gabarit d'une fiche :
 
@@ -414,6 +425,64 @@ Gabarit d'une fiche :
     en d8.
   - Suite : figer la définition des points identifiables (Q18), puis étape B sur la table existante, en remplaçant
     les valeurs mesurées par des valeurs simulées aux mêmes angles.
+
+### E008. Modèle mat amélioré : diffus rugueux et normale affinée, sur `rock` et `lego`
+
+- Question ou hypothèse : E007 laissait un écart au modèle mat de 0,165 sur les briques lisses de `lego`. Vient-il
+  de l'objet ou de la chaîne ? Un meilleur modèle du mat le réduit-il ?
+- Auteur et branche : xelema, avec un agent. `feat/mesures-par-point`.
+- Données : MARTINE, `rock/mvps/d8` et `rock/gt` (téléchargés le 2026-12-11 avec `moka_pot`, 4,4 Go), `lego/mvps/d8`.
+  `rock` est un galet gris, mat, d'une seule matière, entièrement dans le masque `lambertian`.
+- Méthode et paramètres : code de `matseg/diffus.py`, commit `7e690e9`. Processeur seul, environ 6 minutes par objet.
+
+  ```
+  uv run python -m matseg.mesures --objet rock --tier d8 --points 50000
+  uv run python -m matseg.verification --objet rock --tier d8 --points 50000 --sortie runs/E008_rock
+  uv run python -m matseg.diffus --objet rock
+  uv run python -m matseg.diffus --objet lego
+  ```
+
+  10 000 points tirés dans la table. Deux ajouts au modèle de Lambert : un diffus rugueux d'Oren-Nayar, de rugosité
+  `sigma` commune à l'objet et choisie parmi 6 valeurs, et une normale par point, recalculée par stéréophotométrie
+  sur toutes les vues du point, hors reflet.
+- Métriques : résidu relatif par point (comme E007), écart entre normale affinée et normale du maillage, écart
+  entre les normales affinées sur deux moitiés de vues indépendantes, gain mesure sur prédiction par LED.
+- Sorties : `runs/E008_rock/verification.json`, `runs/E008_diffus/diffus_rock.json` et `diffus_lego.json`.
+- Résultats, tous mesurés :
+  - **La chaîne est confirmée sur un second objet.** Sur `rock`, l'erreur de normale médiane est de 5,9° avec la
+    bonne convention, 60° sans le retournement `W`, 32,6° avec les LED décalées d'un cran.
+  - **Résidu médian, hors reflet.**
+
+    | Modèle | `rock` | `lego` |
+    |---|---|---|
+    | Lambert, normale du maillage (E007) | 0,136 | 0,223 |
+    | Diffus rugueux, normale du maillage | 0,108 | 0,223 |
+    | Lambert, normale affinée | 0,092 | 0,187 |
+    | Diffus rugueux, normale affinée | 0,071 | 0,187 |
+    | Idem, avec une échelle libre par vue (plancher) | 0,060 | 0,162 |
+
+  - **Le diffus de `rock` est rugueux, celui de `lego` ne l'est pas.** Meilleur `sigma` : 0,2 pour `rock`, 0 pour
+    `lego`. Avec un diffus de Lambert, `rock` paraît 16 % trop clair en vue rasante et 5 % trop sombre de face.
+  - **La normale du maillage est trop lisse.** La normale affinée s'en écarte de 5,5° en médiane sur `rock` et de
+    6,3° sur `lego`. Elle est reproductible : deux moitiés de vues indépendantes donnent la même à 0,6° près sur
+    `rock`, à 1,9° sur `lego`.
+  - **Gain par LED.** Avec Lambert et la normale du maillage, il varie de 6 % d'une LED à l'autre, avec le même
+    motif sur les deux objets (corrélation 0,93). Avec le modèle amélioré, il ne varie plus que de 2,8 % sur `rock`
+    et le motif commun disparaît presque (corrélation 0,36 au sein des anneaux). L'anneau extérieur reste 3 % trop
+    sombre sur `rock`, 6 % sur `lego`.
+  - **Ombres portées sur `rock`.** 3,8 % des mesures. 92 % d'entre elles ont `n·l` inférieur à 0,2 : ce sont des
+    lumières rasantes. Le rapport de 1,09 relevé d'abord portait sur les rares autres, il n'indique pas un défaut.
+- Conclusion et suite :
+  - L'écart de E007 venait du modèle, pas d'un défaut de la chaîne. Sur un vrai mat, le modèle amélioré explique
+    les mesures à 7 % près, pour un plancher de 6 %.
+  - Supposition, non vérifiée : le motif commun aux deux objets vient d'une petite inclinaison systématique, comme
+    le décalage d'environ 1° du repère de la calibration, ou la lumière renvoyée par le plateau. La normale
+    affinée l'absorbe.
+  - Le résidu de `lego` reste élevé (0,187). Il mélange des briques opaques, des zones transparentes et des
+    creux entre picots. Ce n'est pas un objet pour valider un modèle mat.
+  - Pour l'ajustement physique (étape B) : prévoir un diffus rugueux par matériau et une normale par point. Une
+    normale libre peut aussi absorber un reflet décalé : elle est calculée hors reflet, et c'est à surveiller.
+  - Pas de correction des gains des LED : ce qui reste est faible et peu commun aux deux objets.
 
 ## Bibliographie
 

@@ -130,3 +130,17 @@ Limites connues :
 - **Inter-réflexions, plastique translucide, support de l'objet** : hors de la chaîne. Le support n'est pas dans le
   maillage, il ne projette donc aucune ombre prédite.
 - La vérification porte sur un seul objet, placé au centre du dôme.
+
+## Modèle mat amélioré (E008)
+
+`matseg/diffus.py` reprend le contrôle du résidu mat avec deux ajouts : un diffus rugueux d'Oren-Nayar, de rugosité
+commune à l'objet, et une normale par point recalculée par stéréophotométrie sur toutes ses vues, hors reflet. Il
+donne aussi le plancher du résidu (une échelle libre par vue) et le gain mesure sur prédiction de chaque LED.
+
+```
+uv run python -m matseg.diffus --objet rock      # 6 minutes, 10 000 points tirés dans la table
+```
+
+Sur `rock`, galet mat d'une seule matière, le résidu médian passe de 0,136 à 0,071, pour un plancher de 0,060. Sur
+`lego`, de 0,223 à 0,187. Détail et lecture dans la fiche E008 de `TRACKER.md`. La vérification porte maintenant sur
+deux objets.
