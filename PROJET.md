@@ -92,7 +92,8 @@ Suivis dans `TRACKER.md`.
     signatures de deux points du même matériau et éloigne celles de matériaux différents, quelles que soient leur
     couleur et leur orientation. Pour chaque objet, les signatures sont ensuite regroupées sans supervision, avec un
     nombre de groupes estimé (P4), puis lissées dans l'espace.
-  - La taille du réseau n'est pas un frein : on peut entraîner un gros réseau sur le cluster.
+  - On peut s'appuyer sur un gros réseau pré-entraîné, mais pas le ré-entraîner : le calcul est compté (voir
+    « Contraintes et outils »). Il sert d'extracteur gelé. Remplace « la taille du réseau n'est pas un frein ».
   - SAMa (3DV 2026) est une source d'inspiration possible (similarité de matériau apprise, remontée en 3D), à condition
     d'en retirer le rôle de la couleur (P1).
   - Écarté : un réseau supervisé qui sortirait directement des classes, mal adapté à P1 et P4.
@@ -212,6 +213,9 @@ réels annotés à la main. Sur le reste de MARTINE, on vérifie à l'œil que l
 
 - Un PC Windows sans CUDA pour prototyper sur processeur, et le cluster Vulcan (Alliance, GPU L40S) pour les rendus et
   les entraînements : `docs/cluster.md`.
+- **Calcul sobre** (contrainte du 2026-12-11) : environ 5 jours d'utilisation du cluster, sur le quota de
+  l'encadrant, sans en abuser. Le nombre de L40S utilisables en même temps reste à demander (Q17). La proposition de
+  méthode est dimensionnée pour 8 jours-GPU, rendu compris. Cela exclut de ré-entraîner un gros modèle.
 - Blender 4.2.8 (version portable sur PC, module `blender/4.2.8` sur le cluster, même commit). Ne pas utiliser une
   autre version, Cycles change d'une version à l'autre.
 - Python 3.13 et `uv`. Les scripts Blender tournent dans le Python de Blender, séparés de l'environnement `uv`.

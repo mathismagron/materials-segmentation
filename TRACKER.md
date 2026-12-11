@@ -52,6 +52,9 @@ Le détail est dans `PROJET.md`, section « Choix qui délimitent le problème �
   varie dans l'espace (veines du bois, rouille partielle) fait-il un ou plusieurs matériaux ?
 - [ ] Q16. Sur une seule vue, un point qui ne montre aucun reflet peut rester indécidable. Une sortie avec des zones
   « incertaines » est-elle acceptable pour le premier palier ?
+- [ ] Q17. Combien de L40S en même temps, et pendant combien de jours, peut-on utiliser sur le quota de l'encadrant ?
+  La proposition de méthode demande 8 jours-GPU, rendu compris (2 cartes pendant 4 jours, ou un nœud pendant
+  2 jours). Elle liste ce qu'on ajouterait avec plus.
 
 ### Pour le groupe
 
@@ -88,8 +91,8 @@ Le détail est dans `PROJET.md`, section « Choix qui délimitent le problème �
 - [ ] S9. La forme des objets du jeu de synthèse importe-t-elle ? Si oui, passer à des objets réalistes (Objaverse).
 - [ ] S10. Quelle part de la surface montre un reflet dans une vue, et dans N vues, avec le dôme de MARTINE ? Deux
   rugosités de même couleur sont-elles séparables selon le nombre de LED et de vues ? Aucune courbe publiée trouvée.
-- [ ] S11. Le pré-entraînement aide-t-il pour le matériau ? Comparer un tronc DINOv3 gelé, les poids de LINO-UniPS et
-  des poids aléatoires.
+- [ ] S11. Le gros modèle pré-entraîné aide-t-il pour le matériau ? Comparer le décodeur par point seul et le même
+  décodeur avec le tronc DINOv3 gelé. La comparaison avec les poids de LINO-UniPS sort du budget de calcul.
 
 Le second rapport et `docs/proposition-methode.md` donnent une réponse provisoire à S1 à S8. Elle reste à confirmer
 par les étapes A à I de la proposition.
@@ -116,6 +119,7 @@ par les étapes A à I de la proposition.
 | 2026-12-11 | La documentation (`PROJET.md`, `TRACKER.md`, `AGENTS.md`, `CLAUDE.md`, `docs/`) est versionnée dans le dépôt et fait foi. Remplace la décision du 2026-12-04 qui la gardait locale | Coordination du groupe : tout le monde a les mêmes informations |
 | 2026-12-11 | Travail en branches, commits réguliers, revue avant fusion dans `main`, mise à jour de la doc dans la même branche que le travail (règles dans `AGENTS.md`) | Travail à plusieurs, humains et agents, sans perte d'information |
 | 2026-12-11 | L'article de DyNSR (copie de relecture confidentielle) ne doit pas être dans le dépôt, qui est public | Confidentialité de la relecture |
+| 2026-12-11 | Calcul sobre : environ 5 jours d'utilisation du cluster, nombre de L40S en parallèle à demander (Q17). Pas de ré-entraînement d'un gros modèle, il sert d'extracteur gelé. Remplace « le réseau peut être gros, entraîné sur le cluster » du même jour | Le calcul est pris sur le quota de l'encadrant, à ne pas épuiser |
 
 ## Journal
 
@@ -199,7 +203,11 @@ par les étapes A à I de la proposition.
   - le mode automatique de SAMa ne sème ses clics sur les couleurs que dans la première version de l'article
   - les chiffres de Φeat ont changé entre versions : 72,0 contre 59,7 pour DINOv3 dans la version 2, qui fait foi
 - Proposition de méthode rédigée, à valider : `docs/proposition-methode.md`. Elle ne change pas l'état de référence
-  tant qu'elle n'est pas validée. Nouvelles questions pour les encadrants : Q13 à Q16.
+  tant qu'elle n'est pas validée. Nouvelles questions pour les encadrants : Q13 à Q17.
+- Proposition redimensionnée le même jour pour un calcul sobre. Une première version comptait 50 à 300 jours-GPU,
+  jugés beaucoup trop. Le socle tient maintenant en 8 jours-GPU, rendu compris : tronc DINOv3 gelé du début à la
+  fin, décodeur par point pré-entraîné sur des mesures simulées sans rendu, jeu de synthèse d'environ 1 000 objets,
+  quatre ablations au plus. Sortent du socle : l'affinage du tronc, la reprise de LINO-UniPS, la fusion apprise.
 - Reste à faire : valider la proposition, puis lancer ses étapes A, B et C, qui ne demandent ni rendu massif ni
   entraînement. La calibration des LED de MARTINE (`calibration/lights/`) n'est pas encore téléchargée.
 
@@ -329,4 +337,7 @@ Ajouts du second rapport (2026-12-11), liens et contexte dans `docs/etat-de-l-ar
    distinguer (S10).
 3. Étape B : méthodes simples sur une scène piège de synthèse. Étape C : sphères de calibration et objets à plusieurs
    matériaux de MARTINE (Q12).
-4. Construire le jeu de synthèse factoriel (étape D), mesurer le temps de rendu sur L40S (Q5), puis le modèle.
+4. Demander à l'encadrant le calcul autorisé (Q17). Mesurer le temps d'un rendu sur L40S (Q5) avant de lancer le jeu
+   de synthèse factoriel (étape D).
+5. Étape E : pré-entraîner le décodeur par point sur des mesures simulées, sans rendu. Elle dit tôt, pour une
+   demi-journée de GPU, si l'idée centrale tient. Puis le modèle complet (étape F).

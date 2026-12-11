@@ -7,7 +7,11 @@
 
 ## En bref
 
-- Un **gros modèle pré-entraîné** (DINOv3) lit chaque image prise sous une LED. Il reste gelé au départ.
+- **Calcul sobre** : environ 5 jours d'utilisation du cluster, sur le quota de l'encadrant, avec un nombre de L40S
+  en parallèle encore inconnu (contrainte du 2026-12-11). Le socle de la proposition tient en **8 jours-GPU**, soit
+  2 cartes pendant 4 jours. Le gros modèle n'est donc jamais ré-entraîné : il sert d'extracteur gelé, et seules de
+  petites têtes s'entraînent.
+- Un **gros modèle pré-entraîné** (DINOv3) lit chaque image prise sous une LED. Il reste gelé du début à la fin.
 - Des blocs neufs croisent les 30 images d'une vue par une **attention sur l'axe lumière**. Ils reçoivent des cartes
   calculées depuis le maillage et la calibration, qui disent, pour chaque pixel et chaque LED, quel endroit de la
   BRDF est mesuré.
@@ -107,21 +111,23 @@ requêtes faites, ce n'est pas une preuve d'absence).
 ### 2. Encodeur de contexte par vue : le gros modèle pré-entraîné
 
 - **Tronc** : DINOv3 ViT-L/16 (ViT-B/16 pour prototyper), appliqué à chaque image sous une LED, ramenée dans une
-  plage proche de ses images d'entraînement (exposition commune à la pile, courbe de tons). Il est gelé au départ.
-  Il apporte le contexte spatial, la texture fine (tissu, bois, métal brossé) et la robustesse aux images réelles.
-- **Blocs neufs** : 4 à 6 blocs qui alternent une attention dans l'image et une attention sur l'axe lumière (les 30
-  jetons d'un même endroit de l'image). Pas d'attention globale sur toutes les images à la fois, trop coûteuse :
+  plage proche de ses images d'entraînement (exposition commune à la pile, courbe de tons). Il reste gelé, budget
+  oblige : il ne coûte qu'une passe avant, faite en ligne ou une fois pour toutes. Il apporte le contexte spatial,
+  la texture fine (tissu, bois, métal brossé) et la robustesse aux images réelles. Materialistic, DuMaS et SAMa
+  gardent eux aussi leur encodeur gelé et passent au réel avec peu de données.
+- **Blocs neufs** : 4 blocs légers qui alternent une attention dans l'image et une attention sur l'axe lumière (les
+  30 jetons d'un même endroit de l'image). Pas d'attention globale sur toutes les images à la fois, trop coûteuse :
   une image de 1 196 × 797 fait 3 750 jetons, donc 112 500 pour 30 LED.
 - **Injection des cartes** : les cartes de la section 1 entrent à l'entrée des blocs neufs, par un petit encodeur
   convolutif initialisé à zéro et sommé aux jetons (recette de
   [MapAnything](https://arxiv.org/html/2509.13414)). Le tronc gelé tourne alors sans gradient, et ses sorties
   peuvent être calculées une fois pour toutes.
-- **Entraînement sur des sous-ensembles** : 8 à 16 LED tirées au hasard et des recadrages de 512 pixels. Le modèle
+- **Entraînement sur des sous-ensembles** : 8 à 12 LED tirées au hasard et des recadrages de 384 pixels. Le modèle
   devient insensible au nombre de LED, ce qui règle aussi les LED 24 et 25 et les images noires de MARTINE.
 
 Le code de LINO-UniPS (licence MIT, code d'entraînement publié, vérifié le 2026-12-11 sur son
-[dépôt](https://github.com/houyuanchen111/LINO_UniPS)) sert de point de départ pour ces blocs et pour la tête de la
-section 3.
+[dépôt](https://github.com/houyuanchen111/LINO_UniPS)) sert de modèle pour écrire ces blocs et la tête de la
+section 3. Ses poids ne sont pas repris : ré-entraîner ce réseau coûte environ 6 jours de H100 à lui seul.
 
 ### 3. Décodeur par point
 
@@ -143,9 +149,9 @@ de la vue. La confiance sert à dire « ce pixel n'a pas vu de reflet, je ne sai
 - Fusion de départ : moyenne des signatures pondérée par la confiance, la visibilité et l'angle de vue, puis
   renormalisation. Les sources indirectes favorisent la fusion de signatures plutôt que le vote d'étiquettes
   (rapport, section sur le passage en 3D).
-- La perte d'entraînement s'applique à la signature fusionnée sur un nombre de vues tiré au hasard (de 1 à 8). La
+- La perte d'entraînement s'applique à la signature fusionnée sur un nombre de vues tiré au hasard (de 1 à 6). La
   confiance s'apprend ainsi toute seule : une vue sans reflet apprend à peser peu. Le cas à une vue est le palier 1.
-- Amélioration possible ensuite : remplacer la moyenne par un petit transformeur sur les jetons des vues.
+- Une fusion apprise (petit transformeur sur les jetons des vues) est hors budget. Elle reste une suite possible.
 - Points peu ou pas vus : diffusion des signatures sur le maillage, pondérée par la confiance.
 
 ### 5. Regroupement et nombre de matériaux
@@ -163,18 +169,32 @@ de la vue. La confiance sert à dire « ce pixel n'a pas vu de reflet, je ne sai
 
 ### 6. Entraînement : données et pertes
 
-**Jeu de synthèse factoriel.** La scène piège de l'encadrant devient la règle de tout le jeu.
+**Pré-entraînement du décodeur sans aucun rendu.** Le décodeur par point ne voit que des mesures par LED et leurs
+coordonnées. On peut donc le pré-entraîner sur des mesures simulées par formule : un modèle de microfacettes évalué
+sur la géométrie réelle du dôme, avec des normales, des positions et des albédos tirés au hasard, du bruit et des
+mesures masquées. Aucun rendu Blender n'est nécessaire, et un GPU en produit des millions par minute. C'est la
+recette des auto-encodeurs de mesures par point, entraînés sur 200 millions d'échantillons simulés avec la
+calibration de leur dispositif ([OpenSVBRDF](https://svbrdf.github.io/publications/OpenSVBRDF/database.pdf)).
+L'échange de couleur diffuse et la perte contrastive s'y appliquent tels quels. Les ombres portées, les
+inter-réflexions et le contexte spatial n'y sont pas : c'est le rôle du jeu rendu.
+
+**Jeu de synthèse factoriel, de taille modeste.** La scène piège de l'encadrant devient la règle de tout le jeu.
+Cible : environ 1 000 objets, 6 vues et 2 habillages, soit 12 000 rendus de 30 images en 512 pixels. SAMa
+s'entraîne sur 500 vidéos de 30 images avec un encodeur gelé, ce qui rend cette taille plausible, sans la garantir.
 
 - Chaque objet reçoit deux découpages indépendants de sa surface : un en matériaux (1 à 8 comportements) et un en
   couleurs. Chaque matériau porte donc plusieurs couleurs, et chaque couleur couvre plusieurs matériaux.
 - Un comportement est tout ce qui n'est pas la couleur diffuse : rugosité, caractère métallique, force du reflet,
   relief fin. Il vient des cartes non colorées de MatSynth ou d'ambientCG, ou de paramètres tirés au hasard.
 - La couleur est une couche à part : aplats, textures, motifs.
-- Chaque scène est rendue sous 2 ou 3 **habillages de couleur** différents, tout le reste étant identique.
+- Chaque scène est rendue sous 2 **habillages de couleur** différents, tout le reste étant identique. Si
+  l'indépendance à la couleur demande plus de variété, une piste sans surcoût est à valider : rendre une fois la
+  scène en gris et une fois sans diffus, puis recomposer autant d'habillages qu'on veut. Elle est exacte pour
+  l'éclairage direct et approchée pour les inter-réflexions colorées.
 - Deux comportements d'un même objet sont tirés assez éloignés, selon une distance entre BRDF calculée à albédo gris
   sur les directions que le dôme peut produire (inspirée de
   [Bieron et Peers 2020](https://www.cs.wm.edu/~ppeers/publications/Bieron2020ABF/Bieron_CGF2020.pdf)).
-- Dispositif de MARTINE reproduit : les 30 LED calibrées, la caméra, le bruit, 4 à 8 vues par objet. Un réseau de
+- Dispositif de MARTINE reproduit : les 30 LED calibrées, la caméra, le bruit, 6 vues par objet. Un réseau de
   stéréophotométrie entraîné avec le mauvais modèle de caméra passe de 7,18° à 22,18° d'erreur à courte focale
   ([PS-Perp, AAAI 2026](https://doi.org/10.1609/aaai.v40i11.37887)) : la fidélité au dispositif compte.
 - Perturbations : erreurs de calibration des LED, bruit multiplicatif, normales du maillage bruitées (lien avec Q10).
@@ -213,7 +233,10 @@ Travaux les plus proches à citer : [Khawaja et al. 2024](https://ceur-ws.org/Vo
 | Affiner SAM 2 comme SAMa | Segmenteur à clic, licence de recherche non commerciale et révocable. Sa mémoire vidéo sert à relier les vues, ce que le maillage fait déjà exactement. Gardé comme référence à battre |
 | Tête à requêtes (EoMT) qui sort directement les masques | Les identités ne sont pas stables d'une vue à l'autre. Gardée comme variante à comparer par vue |
 | Petit réseau par point seul, sans modèle pré-entraîné | Pas de contexte spatial ni de texture, plus fragile sur le réel. Il devient une ablation : le décodeur seul |
-| Partir des poids de LINO-UniPS plutôt que de DINOv3 | Pré-entraîné pour des normales insensibles au matériau, avec 3 à 6 images. Gardé comme initialisation à comparer |
+| Partir des poids de LINO-UniPS plutôt que de DINOv3 | Pré-entraîné pour des normales insensibles au matériau, avec 3 à 6 images. L'adapter demande de le ré-entraîner, hors budget. Gardé comme référence, par ses cartes de matériau prédites |
+| Affiner tout le tronc DINOv3 | Hors de portée : Φeat y consacre environ 67 jours de A100. Affiner les derniers blocs reste possible si le quota le permet |
+| Jeu de synthèse de 20 000 objets | Trop de rendu pour le socle. On vise 1 000 objets et on mesure si cela suffit |
+| Fusion apprise entre les vues | Hors socle. La moyenne pondérée par la confiance d'abord |
 | Cartes de rugosité d'un modèle externe en entrée | Exclu par le cadrage du 2026-12-11. Gardé comme référence à battre |
 | HDBSCAN pour le regroupement | Sensible à ses réglages d'après plusieurs travaux de remontée en 3D. Gardé comme variante |
 
@@ -227,11 +250,11 @@ massif ni entraînement.
 | A. Ce que le dôme permet de distinguer | Avec la géométrie exacte et la calibration de MARTINE, quelle part de la surface voit un reflet, en 1 vue et en N vues ? Deux rugosités de même couleur sont-elles séparables selon le nombre de LED et de vues ? Simulation analytique, sur processeur | Donne le plafond du palier à une vue et le seuil de distance entre matériaux |
 | B. Méthodes simples sur la scène piège | k-means en CIELAB, profil normalisé et mélange gaussien avec BIC, harmoniques d'ordre 2 dans le repère local, résidu après ajustement diffus. Par vue et en multi-vues | Fixe la barre. Si une méthode simple suffit partout, le réseau ne se justifie que sur les cas durs (albédo texturé, inter-réflexions, peu de vues, maillage approché) |
 | C. Premier contact avec le réel | Les sphères de calibration de MARTINE, une mate et une brillante, à géométrie connue : les signatures simples les séparent-elles ? Combien d'objets de MARTINE ont plusieurs matériaux (Q12) ? | Valide la chaîne géométrie, calibration, correction sur de vraies images |
-| D. Jeu de synthèse factoriel, première version | Environ 2 000 objets. Temps de rendu sur L40S (Q5), taille sur disque | Jeu rendu et vérifié sur la scène piège |
-| E. Tenue en mémoire | Combien de LED et quelle résolution tiennent sur une L40S, à l'entraînement et à l'inférence ? | Fixe la taille du tronc et des recadrages |
-| F. Modèle par vue et ablations | Tronc gelé, affiné ou absent. DINOv3, LINO-UniPS ou poids aléatoires. Avec ou sans cartes de BRDF. Avec ou sans habillages de couleur. Nombre de LED | Bat les méthodes de B et les modèles publiés sur les deux cas pièges |
-| G. Regroupement | Seuil appris contre HDBSCAN, silhouette et tête à requêtes. Erreur sur le nombre de matériaux | Nombre de matériaux juste à 1 près sur la validation |
-| H. Fusion sur le maillage | Moyenne pondérée contre fusion apprise. Gain selon le nombre de vues | Le multi-vues bat nettement la vue seule sur les zones sans reflet |
+| D. Jeu de synthèse factoriel | D'abord le temps d'un rendu et la mémoire sur L40S (Q5), en quelques minutes. Puis environ 1 000 objets, 6 vues, 2 habillages | Jeu rendu dans son budget et vérifié sur la scène piège |
+| E. Décodeur seul, sur mesures simulées | Pré-entraîné sans rendu, sépare-t-il les deux cas pièges, en simulation puis sur les rendus de D ? Avec et sans échange de couleur | Bat les méthodes de B. Dit déjà si l'idée centrale tient, pour une demi-journée de GPU |
+| F. Modèle par vue et ablations | Décodeur seul contre décodeur avec tronc gelé. Avec ou sans cartes de BRDF. Avec ou sans habillages de couleur. Nombre de LED. Quatre ablations au plus, à échelle réduite | Bat les méthodes de B et les modèles publiés sur les deux cas pièges |
+| G. Regroupement | Seuil appris contre HDBSCAN et silhouette. Erreur sur le nombre de matériaux. Sans entraînement | Nombre de matériaux juste à 1 près sur la validation |
+| H. Fusion sur le maillage | Moyenne pondérée par la confiance. Gain selon le nombre de vues. Sans entraînement | Le multi-vues bat nettement la vue seule sur les zones sans reflet |
 | I. MARTINE | Cartes sur tous les objets, chiffres sur quelques objets annotés à la main, écart synthèse-réel | Segmentation cohérente à l'œil, chiffres au-dessus des références |
 
 ## Références à battre
@@ -248,21 +271,59 @@ sans albédo, et matériau avec la couleur) pour séparer l'effet de la définit
 | Rendu inverse par scène | MVSCPS, bases de BRDF (Chung 2025), VQ-NeRF, si reproductibles | toutes les vues |
 | Ablation interne | auto-encodeur de profils sans perte contrastive | pile corrigée |
 
-## Coûts estimés
+## Budget de calcul : un socle de 8 jours-GPU
 
-Tout est à mesurer (étapes D et E).
+Contrainte du 2026-12-11 : environ 5 jours d'utilisation du cluster, sur le quota de l'encadrant, sans en abuser.
+Le nombre de L40S utilisables en même temps n'est pas connu (Q17). Un jour-GPU est une carte pendant 24 heures.
 
-- **Rendu** : les *light groups* de Cycles donnent les 30 images d'une pose en un seul rendu
-  (`docs/generation-blender.md`). E006 mesurait 25 s par pose sur le PC, en 512 pixels, 1 024 échantillons et
-  16 LED, avec 4,6 % de bruit par LED. Avec 30 LED, il faut plus d'échantillons pour le même bruit. En supposant
-  50 s par pose sur une L40S, 2 000 objets × 6 vues × 2 habillages font environ 330 heures de GPU, soit une nuit sur
-  50 L40S, et dix fois plus pour 20 000 objets. Le rapport, qui compte par image et non par pose, craint un rendu
-  plus coûteux que l'entraînement. La mesure sur L40S tranchera (Q5).
-- **Stockage** : c'est la vraie limite. Une pose de 30 images en 512 pixels pèse de l'ordre de 25 Mo compressée.
-  80 000 poses font environ 2 To, sur les 5 Tio du scratch. Le jeu complet ne sera pas rendu en 1 196 × 797.
-- **Entraînement**, d'après des travaux comparables : environ 6 jours de H100 pour LINO-UniPS, environ 67 jours de
-  A100 pour Φeat. Ordre de grandeur pour tout le plan : 50 à 300 jours de L40S, ablations comprises. Le cluster le
-  permet.
+- Ce que `docs/cluster.md` dit du quota : l'allocation est partagée par tous les comptes de l'encadrant, aucune
+  limite dure n'est affichée, et la priorité de l'allocation baisse à mesure qu'on consomme. En abuser, c'est
+  donc faire attendre les autres utilisateurs de l'allocation. `sshare -U -A aip-hervete` montre la consommation.
+- Le socle ci-dessous coûte 8 jours-GPU, rendu compris. Il tient dans la contrainte même avec peu de cartes :
+  2 cartes pendant 4 jours, ou un nœud de 4 cartes pendant 2 jours.
+- Les rendus sont des tâches courtes et indépendantes : ils se répartissent sur les cartes disponibles sans rien
+  changer au total. L'entraînement principal tient sur une seule carte.
+- Les chiffres sont des suppositions tant que l'étape D ne les a pas mesurés. Chaque fiche d'expérience notera ses
+  heures de GPU, pour suivre le compteur.
+
+| Poste | Jours-GPU (L40S) |
+|---|---|
+| Étapes A, B, C | 0 (processeur) |
+| Mesure du temps de rendu et de la mémoire (D) | 0,1 |
+| Rendu du jeu factoriel, 12 000 rendus (D) | 2,5 |
+| Pré-entraînement du décodeur sur mesures simulées, avec ses variantes (E) | 0,5 |
+| Entraînement principal des têtes (F) | 1 |
+| Quatre ablations à échelle réduite (F) | 1,5 |
+| Regroupement et fusion (G, H) | 0,2 |
+| Références publiées et MARTINE, en inférence (I) | 0,5 |
+| Réserve | 1,7 |
+| **Total** | **8** |
+
+- **Rendu** : c'est le premier poste. Les *light groups* de Cycles donnent les 30 images d'une pose en un seul rendu
+  (`docs/generation-blender.md`). Le budget laisse 18 s par rendu. E006 mesurait 25 s sur le processeur du PC, en
+  512 pixels, 1 024 échantillons et 16 LED, avec 4,6 % de bruit par LED. Materialistic rend 50 000 images en
+  8 jours de A10G, soit 14 s par image sur une carte plus lente. Si la L40S dépasse 18 s, on baisse la résolution
+  à 384 pixels ou le nombre d'objets, pas le nombre d'habillages.
+- **Entraînement** : seuls les blocs neufs et le décodeur s'entraînent, soit quelques dizaines de millions de
+  paramètres. Les travaux à encodeur gelé tiennent dans ce genre de budget : 2 V100 pour Materialistic, une
+  RTX 3090 pour MatSeg, 4 RTX 3090 pendant 40 h pour OpenSVBRDF. Passer le tronc gelé sur les 360 000 images du jeu
+  prend de l'ordre d'une heure (supposition).
+- **Stockage** : un rendu de 30 images en 512 pixels pèse de l'ordre de 25 Mo compressé, soit environ 300 Go pour
+  le jeu, loin des 5 Tio du scratch.
+- **Ce que le socle retire** : l'affinage du tronc, la reprise de LINO-UniPS, la fusion apprise et le grand jeu de
+  synthèse. Conséquence à accepter : si le tronc gelé n'apporte rien sur des images à une LED, le socle n'a pas de
+  seconde chance du côté du gros modèle. Le décodeur par point, entraîné presque sans coût, devient alors la
+  méthode, et l'étape E dit tôt s'il tient.
+
+**Si l'encadrant autorise plus de cartes**, dans cet ordre, chaque palier n'étant lancé que si le précédent le
+justifie :
+
+| Cartes pendant 5 jours | Jours-GPU | Ce qu'on ajoute au socle |
+|---|---|---|
+| 2 | 10 | Rien : le socle et sa réserve |
+| 4 (un nœud) | 20 | Jeu de synthèse triplé (3 000 objets) et ablations à pleine échelle |
+| 8 (deux nœuds) | 40 | En plus : affinage des derniers blocs du tronc, ou adaptation légère (LoRA) |
+| 16 | 80 | En plus : fusion apprise entre vues et comparaison avec les poids de LINO-UniPS |
 
 ## Risques
 
@@ -275,16 +336,18 @@ Tout est à mesurer (étapes D et E).
   pleine résolution (source MARTINE). Les normales bruitées déplacent les coordonnées de BRDF.
 - **Transparents et translucides.** Hors du modèle de surface, comme prévu par P5.
 - **Concurrence.** Les auteurs de Φeat citent la séparation de l'albédo comme suite de leur travail.
-- **Dérive du périmètre.** La fusion apprise et l'affinage complet du tronc sont des options, pas le socle.
+- **Jeu de synthèse trop petit.** 1 000 objets, c'est peu face aux 50 000 à 800 000 images des travaux publiés. Le
+  tronc gelé et le pré-entraînement sans rendu sont là pour compenser. La réserve sert d'abord à rendre plus.
+- **Dépassement du budget.** Une ablation de trop ou un rendu plus lent que prévu suffit. Mesurer avant de lancer.
 
 ## À trancher avant de valider
 
 1. L'architecture d'ensemble : tronc DINOv3 gelé, blocs sur l'axe lumière, décodeur par point, habillages de couleur.
-2. Un tronc pré-entraîné est-il compatible avec « pas de cartes de réflectance estimées au préalable » ? Les poids
-   servent d'initialisation, aucune carte externe n'entre dans la méthode. La question se pose surtout pour
-   LINO-UniPS, entraîné à prédire des normales et des cartes de matériau.
+2. Un tronc pré-entraîné est-il compatible avec « pas de cartes de réflectance estimées au préalable » ? DINOv3 est
+   un extracteur généraliste, aucune carte externe n'entre dans la méthode.
 3. Deux métaux de couleurs différentes et de même rugosité (or et acier polis) : un seul matériau ? P1 dit oui.
 4. À partir de quel écart de brillance deux zones sont-elles deux matériaux ? La méthode a besoin d'un seuil.
 5. Un même matériau dont la rugosité varie dans l'espace (veines du bois, rouille partielle) : un ou plusieurs ?
 6. Le palier à une vue aura des zones « je ne sais pas ». Est-ce acceptable comme sortie ?
-7. Échéance (Q6) : elle fixe si l'on s'arrête à la fusion par moyenne ou si l'on va jusqu'à la fusion apprise.
+7. Combien de L40S en même temps, et pendant combien de jours, l'encadrant accepte-t-il sur son quota (Q17) ? Le
+   socle demande 8 jours-GPU, rendu compris.
