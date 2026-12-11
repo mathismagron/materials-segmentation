@@ -1,0 +1,116 @@
+# Le cluster Vulcan
+
+Relevé le 2026-12-08 depuis un compte du groupe, complété par la documentation publique de Vulcan
+(https://ualberta-rcg.github.io/ragflow-wiki-data/base/clusters/vulcan/) et celle des clusters PAICE. Le dépôt est
+public : aucun identifiant de compte n'est noté ici.
+
+## En bref
+
+- Vulcan est un cluster de l'Alliance de recherche numérique du Canada, du réseau PAICE, géré par l'Université de
+  l'Alberta et Amii. Il est réservé à la recherche en IA.
+- Connexion : `ssh <compte>@vulcan.alliancecan.ca`. Le nœud de connexion vu est `vulcan3`. L'Alliance impose une
+  authentification multifacteur pour SSH (à confirmer).
+- Allocation SLURM : `aip-hervete`, à passer dans `--account`.
+- Système : Ubuntu 24.04.5. Logiciels de l'Alliance sous `/cvmfs/soft.computecanada.ca`, chargés avec `module`.
+- Portails : Open OnDemand et métriques sur https://metrix.vulcan.alliancecan.ca.
+
+## Matériel
+
+- Environ 250 nœuds GPU. Chacun a 4 NVIDIA L40S de 48 Go, 64 cœurs (2 Intel Xeon Gold 6448Y) et 512 Go de mémoire.
+- Une vingtaine de nœuds acceptent le partage d'un GPU entre plusieurs tâches (`shard:l40s:16`).
+- 2 nœuds sans GPU (64 cœurs, 128 Go) pour les partitions CPU, et 2 autres dans la partition interactive.
+- Réseau Ethernet 100 Gb/s avec RoCE.
+
+## Partitions et durées
+
+On ne choisit pas la partition. SLURM la déduit de la durée demandée (`--time`) et des GPU demandés, et une tâche en
+attente apparaît dans plusieurs partitions à la fois.
+
+| Durée maximale | Partitions GPU (`bygpu` par GPU, `bynode` par nœud entier) | Nœuds GPU | Partitions CPU |
+|---|---|---|---|
+| 3 h | `gpubase_bygpu_b1` (par défaut), `gpubase_bynode_b1` | 230 | `cpubase_bycore_b1`, `cpubase_bynode_b1` |
+| 12 h | `gpubase_*_b2` | 215 | `cpubase_*_b2` |
+| 1 jour | `gpubase_*_b3` | 147 | `cpubase_*_b3` |
+| 3 jours | `gpubase_*_b4` | 147 | `cpubase_*_b4` |
+| 7 jours | `gpubase_*_b5` | 30 | `cpubase_*_b5` |
+| 8 h, interactif | `gpubase_interac` | 244 | `cpubase_interac` (3 h) |
+
+- Plus une tâche est courte, plus elle a de nœuds possibles. Mais la file des tâches courtes est aussi la plus chargée.
+  Relevé du 2026-12-08 : environ 490 tâches en attente et 310 en cours sur `gpubase_bygpu_b1`, 12 en attente et 31 en
+  cours sur `gpubase_bygpu_b5`.
+- Pour nos rendus, des tâches de moins de 3 h, une scène par tâche, sont le meilleur choix.
+
+## Limites de l'allocation
+
+- QOS `normal` et `interac`. QOS `normal` : aucune limite affichée. QOS `interac` : 4 tâches en même temps par
+  utilisateur.
+- Tableaux de tâches : jusqu'à 1 001 éléments (`MaxArraySize = 1001`), donc indices 0 à 1000.
+- `DefMemPerNode = UNLIMITED` : toujours préciser `--mem` (ou `--mem-per-cpu`) dans les tâches.
+- La priorité dépend du partage équitable entre utilisateurs de l'allocation (`sshare -U -A aip-hervete`). Elle baisse
+  à mesure qu'on consomme.
+- Une session interactive d'une L40S a été accordée sans attente notable le 2026-12-08.
+
+## Stockage
+
+| Espace | Chemin | Taille | Usage |
+|---|---|---|---|
+| Home | `/home/$USER` | 50 Gio | code, scripts, petits environnements. Sauvegardé |
+| Scratch | `$SCRATCH` = `/scratch/$USER` | 5 Tio par utilisateur | rendus, données de travail. Pas de sauvegarde, fichiers inactifs purgés |
+| Project | `/project/aip-hervete/`, lien `~/projects/aip-hervete` | 5 Tio partagés par toute l'allocation | données à garder. Sauvegardé |
+| Disque local | `$SLURM_TMPDIR` | disque NVMe du nœud, partagé entre les tâches du nœud | copie des textures et du modèle pendant une tâche. Effacé en fin de tâche |
+
+- Les fichiers non lus depuis deux semaines passent sur disque lent. Le premier accès suivant est plus lent.
+- Quotas : `diskusage_report`. La commande `quota` n'existe pas sous ce nom.
+- Place largement suffisante : MatSynth complet (433 Go) et des centaines d'objets rendus (0,6 à 0,85 Go chacun)
+  tiennent dans le scratch. Les données à garder iront dans `/project`, qui est partagé avec l'allocation.
+
+## Logiciels
+
+- Blender : modules `blender/4.0.2` et `blender/4.2.8` (version du projet).
+- CUDA 12.2, 12.6, 12.9 et 13.2. gcc 12.3, 13.3 et 14.3.
+- Python 3.10 à 3.14 en modules. `python3` du système : 3.11.4.
+- Pas de conda en module. L'Alliance recommande un `virtualenv` et les roues de son dépôt
+  (`pip install --no-index ...`). PyTorch 2.14.1 y est disponible pour Python 3.12, 3.13 et 3.14 (`avail_wheels torch`).
+
+## Réseau et transferts
+
+- Le nœud de connexion a accès à Internet (Hugging Face répond).
+- Les nœuds de calcul n'y ont pas accès, sauf quelques domaines autorisés par un proxy. Il faut donc télécharger
+  MatSynth, MARTINE ou DTC depuis le nœud de connexion vers `$SCRATCH`, jamais depuis une tâche.
+- Transferts avec un PC : `scp` ou `rsync` vers `vulcan.alliancecan.ca`, ou Globus (collection « Vulcan Globus v5 »)
+  pour les gros volumes.
+
+## DyNSR
+
+- Absent de l'espace du cluster au 2026-12-08. Le code est fourni par l'encadrant, hors dépôt, et DyNSR est mis de côté
+  pour l'instant. Il demande un GPU CUDA.
+
+## Test GPU de Blender (fait le 2026-12-08)
+
+```bash
+salloc --account=aip-hervete --gres=gpu:l40s:1 --cpus-per-task=8 --mem=32G --time=0:30:00
+nvidia-smi
+module load blender/4.2.8
+blender -b --factory-startup --python-expr "import bpy; p=bpy.context.preferences.addons['cycles'].preferences; [print(t, [(d.name, d.type) for d in (setattr(p, 'compute_device_type', t), p.get_devices(), p.devices)[2]]) for t in ('CUDA', 'OPTIX')]"
+exit
+```
+
+Si `module load blender/4.2.8` échoue, `module spider blender/4.2.8` indique les modules à charger avant.
+
+Résultat du 2026-12-08 :
+
+- `nvidia-smi` : une NVIDIA L40S, pilote 595.112.07 (CUDA 13.2 au plus), 46 068 Mio de mémoire utilisable.
+- Blender : `Blender 4.2.8 LTS (hash 7685fdbb99ae)`, le même commit que la version portable du PC. Les rendus du PC et
+  du cluster sortent donc de la même version de Cycles.
+- Périphériques vus par Cycles : la L40S en CUDA et en OptiX, et le processeur Xeon Gold 6448Y.
+- Conclusion : on peut rendre en OptiX, le mode le plus rapide sur cette carte.
+
+Taper les commandes une par une, après que l'invite a changé pour le nom du nœud de calcul. Collées d'un bloc avec
+`salloc`, les lignes suivantes peuvent être perdues au moment où `salloc` ouvre le terminal du nœud.
+Pour vérifier qu'aucune réservation ne reste ouverte : `squeue -u $USER`, puis `scancel <numéro>` si besoin.
+
+## À régler
+
+- Les comptes de l'Alliance sont personnels : chacun travaille avec son propre compte, rattaché à l'allocation. Ne
+  jamais partager ses identifiants.
+- Encore à relever : temps d'un rendu de synthèse et d'un entraînement sur une L40S, authentification multifacteur.

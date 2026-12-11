@@ -1,0 +1,216 @@
+# Segmentation des matériaux sous éclairages multiples
+
+BE de Problèmes inverses pour le 3D (PBI 3D), 3SN Image et Multimédia, INP-ENSEEIHT, 2026-2027.
+
+Document de référence du groupe, versionné dans le dépôt. **Il fait foi** : en cas de désaccord avec un autre document,
+une note ou un échange, c'est lui qui compte, et toute nouvelle décision y est reportée. Le suivi au jour le jour
+(questions, décisions datées, journal, expériences, lectures) est dans `TRACKER.md`. Les règles de travail du groupe et
+des agents sont dans `AGENTS.md`.
+
+Dépôt partagé : https://github.com/mathismagron/materials-segmentation.
+
+## Problématique (délimitée le 2026-12-11)
+
+Peut-on segmenter un objet par matériau à partir de ses seules images sous plusieurs éclairages, d'abord sur une vue,
+puis sur plusieurs vues, là où une segmentation par la couleur échoue ?
+
+C'est un sujet de recherche : il n'existe pas de segmentation de référence des objets réels, et l'objectif est de faire
+mieux que les solutions existantes (segmentation par la couleur, méthodes de l'état de l'art).
+
+Cadre fixé avec les encadrants le 2026-12-11 :
+
+- Entrée : uniquement les photos multi-vues et multi-éclairages et un modèle 3D de l'objet.
+- Pas de cartes de réflectance estimées au préalable (albédo, rugosité, métallicité de DyNSR ou d'une autre méthode).
+- Premier palier : segmenter une seule vue à partir de ses images sous les différentes LED. Palier visé : une
+  segmentation spatiale en 3D, cohérente entre les vues.
+- À terme, si une méthode fonctionne à peu près, l'intégrer dans DyNSR pour améliorer ses sorties.
+
+Le sujet initial du BE (`Segmentation.pdf`, fourni par l'encadrant) partait des paramètres de réflectance estimés par
+DyNSR. Le recadrage garde le but, séparer les matériaux là où la couleur échoue, mais part des images elles-mêmes.
+
+### Entrées
+
+Les données réelles du projet sont celles de MARTINE (Q7). Le nombre de poses et d'éclairages est à notre choix : on
+reprend les réglages de MARTINE, 84 poses et 30 LED, pour les données réelles comme pour le jeu de synthèse. Pour
+chaque objet :
+
+- Par pose de caméra, une image linéaire (HDR) par LED allumée seule, 30 LED, plus une image toutes LED éteintes.
+- Les caméras calibrées et le masque de l'objet, fournis avec les photos.
+- Les LED calibrées (position, intensité, anisotropie) dans le repère de la caméra, fournies avec les photos (P3).
+- Un modèle 3D de l'objet (P2). La façon de l'obtenir et de s'en servir n'est pas encore tranchée (Q10). Pour
+  l'instant : le maillage scanné de MARTINE et le maillage exact du jeu de synthèse.
+
+### Sortie
+
+- Une carte de segmentation abstraite : « matériau 1, matériau 2... », une étiquette par pixel de la vue traitée, puis
+  par point de la surface.
+- Pas de nom de matériau (bois, verre, métal), et pas de propriétés physiques à associer à chaque zone pour l'instant.
+  Une carte abstraite suffit (réponse de l'encadrant).
+
+### Ce qu'est un matériau
+
+Un matériau n'est pas défini par sa couleur : deux matériaux de même couleur doivent être séparés. Définition retenue
+(P1) : **deux points sont du même matériau s'ils réagissent de la même façon à l'éclairage** (reflets, rugosité,
+caractère métallique), **quelle que soit leur couleur**. Un même matériau en deux couleurs fait un seul matériau,
+confirmé par l'encadrant.
+
+Conséquences pour la méthode :
+
+- **l'albédo (la couleur propre de la surface) ne doit jouer aucun rôle** dans la décision « même matériau ou non »
+- s'appuyer sur des caractéristiques physiques : spécularité, rugosité, caractère métallique. Elles sont estimées ou
+  encodées par la méthode elle-même à partir des images, jamais tirées de cartes externes
+- ni classement par étiquettes (bois, verre, métal), ni simple regroupement de zones visuellement semblables
+
+Définitions écartées :
+
+- l'identité visuelle (même réflectance, même couleur, même texture), celle de Materialistic (SIGGRAPH 2023) et de SAMa
+  (3DV 2026) : un plastique en deux couleurs y ferait deux matériaux. C'est aussi celle que proposait le document de
+  Mathis du 2026-12-11, remplacée par la nôtre
+- la catégorie (métal, plastique, bois), trop grossière
+
+### Choix qui délimitent le problème
+
+Suivis dans `TRACKER.md`.
+
+- **P1. Définition d'un matériau** : même comportement sous l'éclairage, couleur libre. L'albédo ne joue aucun rôle.
+- **P2. Géométrie** : un modèle 3D de l'objet est donné. En pratique, il serait approximatif, comme celui qu'une
+  reconstruction multi-vues multi-éclairages fournirait. **Pas encore tranché** : comment l'obtenir (maillage scanné,
+  reconstruction par stéréophotométrie multi-vues, maillage dégradé) et à quoi il sert dans la méthode (normales,
+  visibilité, distances aux LED, report des étiquettes en 3D). Pour l'instant, maillage scanné de MARTINE et maillage
+  exact du synthétique (Q10).
+- **P3. Éclairage** : les LED sont calibrées et connues (position, intensité, anisotropie), comme dans MARTINE.
+- **P4. Nombre de matériaux** : toujours estimé par la méthode, jamais donné.
+- **P5. Matériaux hors périmètre** : aucun au départ. Les transparents et les translucides sont inclus, mais à risque :
+  l'encadrant prévient qu'ils seront sûrement difficiles. On les exclut si c'est trop compliqué. MARTINE contient des
+  objets transparents (`glass`, `jam_pot`, `lego`, `paw_pad`).
+- **P6. Nature de la méthode** : **orientation hybride, à confirmer** après l'analyse approfondie de l'état de l'art.
+  - Idée de départ : un réseau, entraîné sur le jeu de synthèse, transforme les mesures d'un point (ses intensités sous
+    les LED, avec sa géométrie et la position des LED) en une signature de matériau. L'entraînement rapproche les
+    signatures de deux points du même matériau et éloigne celles de matériaux différents, quelles que soient leur
+    couleur et leur orientation. Pour chaque objet, les signatures sont ensuite regroupées sans supervision, avec un
+    nombre de groupes estimé (P4), puis lissées dans l'espace.
+  - La taille du réseau n'est pas un frein : on peut entraîner un gros réseau sur le cluster.
+  - SAMa (3DV 2026) est une source d'inspiration possible (similarité de matériau apprise, remontée en 3D), à condition
+    d'en retirer le rôle de la couleur (P1).
+  - Écarté : un réseau supervisé qui sortirait directement des classes, mal adapté à P1 et P4.
+- **P7. Support de la sortie** : d'abord les pixels d'une vue sous toutes ses LED, puis des étiquettes par point du
+  maillage.
+
+### Ce qui rend le problème difficile
+
+Sous une LED, l'intensité d'un pixel dépend du matériau, mais aussi :
+
+- de l'orientation de la surface par rapport à la LED et à la caméra
+- des ombres propres, des ombres portées et des inter-réflexions
+- de la distance à la LED, qui est proche : atténuation en 1/d², direction d'éclairage qui varie sur l'objet
+- des reflets, qui n'apparaissent que pour certaines LED et certaines vues
+
+Une méthode doit séparer ce qui vient du matériau de ce qui vient de la géométrie et de l'éclairage. Le premier rapport
+d'état de l'art (`docs/etat-de-l-art/segmentation-materiaux-multi-eclairage.md`) montre qu'aucune méthode publiée ne fait
+exactement cela, ni ne mesure la séparation de deux matériaux de même couleur.
+
+## Démarche
+
+1. Délimiter la problématique : fait le 2026-12-11 (P1 à P7), sauf la géométrie (Q10).
+2. État de l'art : un premier rapport est fait. Reste l'analyse approfondie des méthodes existantes (SAMa, sélection de
+   matériaux apprise, BRDF de base, stéréophotométrie multi-vues), avant de choisir la méthode.
+3. Construire un jeu de synthèse Blender calibré sur MARTINE, pour entraîner et mesurer avec une vérité terrain exacte.
+4. Méthode : orientation hybride (P6), d'abord par vue, puis sur le maillage.
+5. Appliquer la méthode à MARTINE, vérifier à l'œil que la segmentation est cohérente, et chiffrer sur quelques objets
+   annotés à la main.
+
+## Données et leur rôle
+
+### Synthèse Blender : développement
+
+- Les méthodes se développent sur des données de synthèse : vérité terrain exacte, et cas pièges fabriqués à volonté
+  (même couleur et matériaux différents, même matériau en plusieurs couleurs).
+- Les images doivent ressembler énormément à MARTINE pour les matériaux, sur des formes aléatoires : la forme de
+  l'objet importe peu, en principe. Si elle s'avère importer, on utilisera des objets réalistes (Objaverse ou
+  équivalent).
+- Scène piège proposée par l'encadrant : un objet découpé en 3 zones de couleur et en 3 zones de matériau, les deux
+  découpages se croisant de sorte que chaque matériau s'étende sur 2 couleurs. Une segmentation par la couleur et une
+  segmentation par le matériau y donnent des cartes différentes, ce qui mesure directement si la méthode ignore l'albédo.
+- Le jeu de synthèse doit être calibré sur MARTINE pour être au plus près des entrées réelles :
+  - le dispositif : dôme de 30 LED calibrées, 84 poses, caméra, résolution, exposition, bruit
+  - la physique des matériaux : plages réalistes de réflectance, matériaux courants des objets réels
+- Savoir-faire Blender (réglages de Cycles, une image par LED en un seul rendu, vérité terrain, conventions de caméra,
+  pièges) : `docs/generation-blender.md`. Sources d'objets et de matériaux : `docs/recherches.md` et le rapport
+  `docs/etat-de-l-art/jeux-de-materiaux-pbr.md`.
+
+### MARTINE : données réelles
+
+https://github.com/martine-benchmark/martine-dataset (NeurIPS 2026, Datasets and Benchmarks), article
+arXiv:2611.11602. Données CC BY 4.0, code MIT.
+
+- 28 objets choisis pour leurs difficultés : transparence, reflets, absence de texture, structures fines.
+- 84 poses sur une calotte sphérique (20° à 70° d'élévation), avec un bras robot et un plateau tournant.
+- Stéréophotométrie multi-vues (MVPS) : un dôme de 30 LED, calibrées (position, axe, intensité, modèles isotrope et
+  anisotrope) dans le repère de la caméra, en mm. Une image par pose et par LED, plus une image toutes LED éteintes par
+  pose. Les LED 24 et 25 sont inutilisables aux 40 poses basses, et 128 autres images sont noires sur 19 objets
+  (`docs/mvps_led_exclusions.json` du dépôt de MARTINE).
+- Images EXR 16 bits linéaires, sans distorsion, avec masques. Pour la MVPS : 31 Go en d8 (1 196 × 797) pour les
+  28 objets, soit environ 1,1 Go par objet, et 113 Go en d4.
+- Caméras AliceVision (`sfm.json`). Maillage de vérité terrain scanné à 0,05 mm (Artec Spider) ou par scanner CT,
+  dans le repère des caméras à `diag(1, -1, -1)` près.
+- Pas d'étiquettes de matériau. Le jeu donne seulement des masques de propriétés peints sur les points de vérité
+  terrain (lambertien, spéculaire, transparent, sans texture, structure fine). On pourra annoter à la main quelques
+  objets, mais ce n'est pas le gros du travail (Q11).
+- Rôles :
+  - calibrer le jeu de synthèse (LED, caméra, apparence réelle des matériaux)
+  - à la fin, appliquer la méthode, vérifier à l'œil que la segmentation est cohérente, et chiffrer sur les quelques
+    objets annotés
+- Si MARTINE n'a pas assez d'objets à plusieurs matériaux, on testera aussi sur d'autres jeux, comme OpenIllumination
+  (64 objets, 70 vues, éclairages calibrés, masques d'objet seulement).
+
+### Dispositif des encadrants (non utilisé)
+
+126 poses × 16 LED. Le projet part sur les données de MARTINE (30 LED) à la place (Q7). Il n'existe pas de
+segmentation de référence de leurs objets (Q3).
+
+### Autres jeux
+
+DiLiGenT et DiLiGenT-MV (lumières lointaines), LUCES et LUCES-MV (LED proches), OpenIllumination, et le jeu
+multi-éclairages de Murmann et al. 2019 (le seul avec des étiquettes de matériau denses, mais sur une vue, en scènes
+d'intérieur et en classes sémantiques). Détails dans le premier rapport d'état de l'art.
+
+## Évaluation (proposition)
+
+Les chiffres se mesurent surtout sur le jeu de synthèse, qui a une vérité terrain exacte, et sur les quelques objets
+réels annotés à la main. Sur le reste de MARTINE, on vérifie à l'œil que la segmentation est cohérente.
+
+- Les étiquettes d'une méthode non supervisée sont arbitraires : appariement hongrois entre groupes et matériaux,
+  puis mIoU.
+- ARI et NMI, insensibles à la permutation des étiquettes, pour juger la sur-segmentation et la sous-segmentation.
+- F-score sur les frontières entre matériaux.
+- Écart entre le nombre de matériaux estimé et le vrai.
+- En 3D : les mêmes mesures sur des points de la surface pondérés par l'aire.
+- Cohérence multi-vues (accord des étiquettes d'un même point vu depuis plusieurs vues) : utile, et mesurable sans
+  étiquettes, mais jamais seule, car un masque faux et stable obtient un bon score.
+- Références à battre : la même chaîne appliquée à la couleur seule (image toutes LED ou couleur moyenne), une
+  signature écrite à la main, SAMa, et les autres méthodes de l'état de l'art qu'on saura reproduire.
+
+## DyNSR (pour plus tard)
+
+- Code et article fournis par l'encadrant, **hors dépôt**. L'article est une copie de relecture confidentielle : il ne
+  doit pas être déposé dans le dépôt, qui est public, ni diffusé, ni copié dans des requêtes en ligne.
+- Rendu inverse à partir d'une seule image par vue, chacune sous son propre éclairage, auto-calibré (directionnel ou
+  ponctuel proche). SDF neuronale, BRDF Disney ou Cook-Torrance (albédo, rugosité, métallicité), ombres portées.
+- Lien avec le projet : une segmentation par matériau pourrait contraindre les paramètres de DyNSR par zone.
+
+## Contraintes et outils
+
+- Un PC Windows sans CUDA pour prototyper sur processeur, et le cluster Vulcan (Alliance, GPU L40S) pour les rendus et
+  les entraînements : `docs/cluster.md`.
+- Blender 4.2.8 (version portable sur PC, module `blender/4.2.8` sur le cluster, même commit). Ne pas utiliser une
+  autre version, Cycles change d'une version à l'autre.
+- Python 3.13 et `uv`. Les scripts Blender tournent dans le Python de Blender, séparés de l'environnement `uv`.
+- Les données restent hors dépôt (voir `AGENTS.md`). Sur le PC de développement actuel, elles sont dans
+  `D:/materials-seg-data/` : MARTINE (`lego`), 3DCoMPaT++, ABO, DTC, matériaux ambientCG.
+
+## Dépôt
+
+- `main` : la documentation et le code validés. Le travail se fait en branches (règles dans `AGENTS.md`).
+- Un ancien générateur de données de synthèse (V1 puis V2, abandonné le 2026-12-08) existe sur une branche locale non
+  poussée, `feat/generateur-synthetique`. Son savoir-faire est résumé dans `docs/generation-blender.md`.
+- Le code sera réorganisé quand la méthode sera choisie.
