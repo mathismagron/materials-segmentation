@@ -61,6 +61,8 @@ Le détail est dans `PROJET.md`, section « Choix qui délimitent le problème �
   « incertaines » est-elle acceptable pour le premier palier ?
 - [ ] Q17. Combien de L40S en même temps, et pendant combien de jours, peut-on utiliser sur le quota de l'encadrant ?
   La version 2 de la proposition demande environ 5 jours-GPU, rendu compris. Une ou deux cartes suffisent.
+  Élément du 2026-12-12 : l'ajustement physique tourne sur processeur, environ 40 minutes par objet à un point par
+  pixel (extrapolé de mesures à 5 000 et 20 000 points, `docs/mesures-par-point.md`). Il ne demande donc pas de GPU.
 
 ### Pour le groupe
 
@@ -364,6 +366,9 @@ par les étapes A à H de la proposition.
 - Questions mises à jour : S10, Q15 et Q18.
 - Reste à faire : étape C sur le réel, coupe de graphe et sortie « incertain » pour les points non identifiables,
   métal, et le conflit entre diffus libre et relief fin (fiche E010).
+- Temps chronométrés : 32 s pour 5 000 points, 2 min 5 s pour 20 000, sur processeur. Reste à faire pour la pleine
+  densité : ajustement par blocs de points et table allégée. Reste à faire plus tard : portage sur PyTorch et mesure
+  du gain sur GPU. Détail dans `docs/mesures-par-point.md`. Branche `exp/E010-etape-b` poussée le même jour.
 
 ## Expériences
 
@@ -896,3 +901,7 @@ haut, deviennent les précédents directs de la méthode principale et sont à l
 8. Étape C bis, sur processeur, après téléchargement de MERL : séparabilité de vraies matières sous le dôme (S15).
 9. Selon leur résultat : encodeur appris sur simulation (étape D, un jour-GPU), entraîné sur des dispositifs tirés
    au hasard (P8), après accord sur le calcul (Q17).
+10. Pleine densité, nécessaire avant de traiter tous les objets à un point par pixel : ajustement par blocs de
+    points et table des mesures allégée (`docs/mesures-par-point.md`).
+11. Plus tard, pour le confort : porter l'ajustement sur PyTorch et mesurer le gain de vitesse sur GPU. Le même
+    code tournera sur processeur, NVIDIA et AMD. Non nécessaire : la méthode tient sur processeur.

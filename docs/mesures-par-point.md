@@ -182,3 +182,39 @@ uv run python -m matseg.etape_b --objet rock --points 5000 --sortie runs/E010_et
 - Les forces de reflet candidates sont à l'échelle de la simulation. Sur des images réelles, dont l'échelle est
   arbitraire, il faut les rapporter à l'échelle des mesures.
 - Chiffres, réserves et lecture dans la fiche E010 de `TRACKER.md`.
+
+## Temps de calcul, pleine densité et GPU
+
+Chronométrage du 2026-12-12 sur le PC de développement (16 cœurs, sans GPU), sur les mesures réelles de `rock` en
+d8, avec les réglages retenus à l'étape B. C'est une mesure ponctuelle, faite hors des scripts du dépôt.
+
+| Points | Chargement | Normales et diffus | Coûts | Regroupement | Total |
+|---|---|---|---|---|---|
+| 5 000 | 3 s | 16 s | 13 s | moins de 1 s | 32 s |
+| 20 000 | 9 s | 79 s | 38 s | moins de 1 s | 2 min 5 s |
+
+- Le temps est proportionnel au nombre de points : environ 6 ms par point.
+- La table des mesures se construit une fois par objet : 1 min 46 s pour 50 000 points en d8 (`lego`), 2 min 56 s
+  en d4 (`lego`), 3 min 44 s en d4 (`sneakers`).
+- Extrapolé, non mesuré : 5 minutes de segmentation pour 50 000 points, 31 minutes pour 300 000, soit un point par
+  pixel en d8. Avec la table (7 minutes), environ 40 minutes par objet sur processeur.
+
+Reste à faire pour tourner à pleine densité. C'est nécessaire, et le GPU n'y change rien :
+
+- **Ajustement par blocs de points.** À 300 000 points, la seule colonne des directions de lumière pèse environ
+  6 Go en mémoire. Chaque point se décide seul, le découpage est donc simple. Seul le regroupement final voit tous
+  les points, et sa matrice de coûts reste petite (300 000 × 209).
+- **Table allégée.** Elle fait 3,3 Go pour 50 000 points, donc environ 20 Go pour 300 000. Elle garde des colonnes
+  redondantes : `rvb_E` se déduit de `rvb` et de `E`.
+
+Reste à faire pour le GPU. C'est un confort, pas une nécessité :
+
+- **Portage sur PyTorch** de `matseg/ajustement.py` et de l'affinage des normales de `matseg/diffus.py`. Ce ne
+  sont que des opérations sur des tableaux. Le même code tourne alors sur processeur, sur NVIDIA et sur AMD : seul
+  l'appareil visé change, et la version de PyTorch à installer.
+- **Mesurer le gain de vitesse.** Aucune mesure sur GPU n'existe. Le faire sur une L40S du cluster, dont le temps
+  compte dans le quota (Q17).
+- Le lancer de rayons de la table reste sur processeur.
+- Sous Windows, PyTorch pour AMD ne couvre qu'une liste de cartes et demande Python 3.12
+  ([documentation d'AMD](https://rocm.docs.amd.com/projects/radeon-ryzen/en/latest/), lue le 2026-12-12). La puce
+  graphique intégrée du PC de développement n'y figure pas. Le projet est en Python 3.13.
