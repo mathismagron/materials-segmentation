@@ -16,13 +16,13 @@ Le dépôt sépare le socle du projet et les méthodes.
   - `AGENTS.md` : règles de travail communes, pour les membres du groupe et les agents (branches, commits, mise à
     jour de la doc).
   - `docs/` : documentation commune (données MARTINE, Blender, cluster, état de l'art du problème).
-- **Les méthodes**, chacune sur sa branche `methode-<nom>` et dans son dossier du même nom, avec son suivi
+- **Les méthodes**, chacune sur sa branche `methode/<nom>` et dans son dossier `methode-<nom>/`, avec son suivi
   (`TRACKER.md`), ses documents et son code. Une méthode rejoint `main` par une demande de fusion qui n'apporte que
   son dossier.
 
-| Méthode | Branche et dossier | État |
-|---|---|---|
-| Ajustement physique | `methode-ajustement-physique` | En cours, non validée par les encadrants |
+| Méthode | Branche | Dossier | État |
+|---|---|---|---|
+| Ajustement physique | `methode/ajustement-physique` | `methode-ajustement-physique/` | En cours, non validée par les encadrants |
 
 Tant qu'une méthode n'est pas fusionnée dans `main`, son dossier ne se trouve que sur sa branche.
 

@@ -10,7 +10,7 @@ Le dépôt sépare deux choses.
 
 - **Le socle** : ce qui est acté et commun à toutes les méthodes. Il vit sur `main`, à la racine du dépôt. Il change
   rarement.
-- **Les méthodes** : chaque réponse complète au problème a sa branche `methode-<nom>` et son dossier du même nom.
+- **Les méthodes** : chaque réponse complète au problème a sa branche `methode/<nom>` et son dossier `methode-<nom>/`.
   Elle y range tout ce qui lui est propre : son suivi, ses documents, son code.
 
 | Fichier | Contenu | Où |
@@ -73,7 +73,7 @@ Trois niveaux de branches.
 - **`main`** : le socle, et les méthodes déjà fusionnées, chacune dans son dossier. **Pas de commit direct sur
   `main`.** On y fusionne rarement, et toujours par une demande de fusion (pull request) relue par un autre membre du
   groupe.
-- **`methode-<nom>`** : la branche d'une méthode, qui dure autant qu'elle. Elle porte le dossier `methode-<nom>/`.
+- **`methode/<nom>`** : la branche d'une méthode, qui dure autant qu'elle. Elle porte le dossier `methode-<nom>/`.
   **Pas de commit direct non plus** : elle reçoit les branches de tâche.
 - **Branches de tâche** : une par tâche, partie de la branche de sa méthode à jour, et fusionnée dans cette branche
   par une demande de fusion. Nommées par type :
@@ -85,13 +85,14 @@ Trois niveaux de branches.
 
 Qui touche quoi :
 
+- La branche s'écrit avec une barre et le dossier avec un tiret, pour que git ne confonde pas les deux noms.
 - Une branche de méthode, et ses branches de tâche, ne modifient que le dossier de leur méthode. Rien à la racine,
   rien dans `docs/`, rien dans le dossier d'une autre méthode.
 - Le socle et la doc commune se modifient sur une branche `docs/...` partie de `main`, fusionnée dans `main` par une
   demande de fusion. Chaque branche de méthode fusionne ensuite `main` pour recevoir le socle à jour.
-- Une méthode rejoint `main` à un jalon (une étape validée, un rendu), par une demande de fusion de `methode-<nom>`
+- Une méthode rejoint `main` à un jalon (une étape validée, un rendu), par une demande de fusion de `methode/<nom>`
   vers `main`. Elle n'y apporte que son dossier. Avant, elle fusionne `main` et résout les conflits.
-- Une nouvelle méthode : créer la branche `methode-<nom>` depuis `main`, y créer le dossier `methode-<nom>/` avec un
+- Une nouvelle méthode : créer la branche `methode/<nom>` depuis `main`, y créer le dossier `methode-<nom>/` avec un
   `README.md` et un `TRACKER.md`, puis l'ajouter au tableau « Méthodes » de `PROJET.md` par une modification du socle.
 
 Commits et fusions :

@@ -127,9 +127,9 @@ Une méthode est une réponse complète au problème, de la lecture des images �
 branche et dans son dossier, avec son suivi, ses documents et son code. Elle rejoint `main` par une demande de fusion
 qui n'apporte que son dossier. Tant qu'une méthode n'est pas fusionnée, son dossier ne se trouve que sur sa branche.
 
-| Dossier et branche | Principe | État au 2026-12-12 |
-|---|---|---|
-| `methode-ajustement-physique` | Mesures de chaque point de surface sur toutes ses vues. Ajustement physique par objet : quelques lobes de reflet partagés, couleur de chaque point éliminée par le calcul. Un encodeur appris par point est prévu en complément | En cours, non validée par les encadrants. Chaîne de mesures vérifiée sur trois objets, séparation montrée en simulation seulement |
+| Dossier | Branche | Principe | État au 2026-12-12 |
+|---|---|---|---|
+| `methode-ajustement-physique/` | `methode/ajustement-physique` | Mesures de chaque point de surface sur toutes ses vues. Ajustement physique par objet : quelques lobes de reflet partagés, couleur de chaque point éliminée par le calcul. Un encodeur appris par point est prévu en complément | En cours, non validée par les encadrants. Chaîne de mesures vérifiée sur trois objets, séparation montrée en simulation seulement |
 
 Le détail, les résultats et les réserves de chaque méthode sont dans son dossier, jamais ici.
 
@@ -247,7 +247,7 @@ Les règles complètes sont dans `AGENTS.md`.
 
 - `main` contient le socle : ce document, `AGENTS.md`, `README.md` et `docs/`, la documentation commune à toutes
   les méthodes (données, outils, état de l'art du problème). On y fusionne rarement.
-- Chaque méthode a une branche `methode-<nom>` et un dossier du même nom. Tout ce qui lui est propre y vit : son
+- Chaque méthode a une branche `methode/<nom>` et un dossier `methode-<nom>/`. Tout ce qui lui est propre y vit : son
   `TRACKER.md`, ses documents, son code. Le travail courant se fait sur des branches de tâche, fusionnées dans la
   branche de la méthode.
 - Une méthode rejoint `main` par une demande de fusion qui n'apporte que son dossier. `main` peut ainsi porter
@@ -255,7 +255,7 @@ Les règles complètes sont dans `AGENTS.md`.
 - Une branche de méthode ne modifie pas le socle. Un changement du socle passe par sa propre demande de fusion vers
   `main`.
 - Les anciennes branches `docs/etat-de-l-art-methode`, `feat/mesures-par-point` et `exp/E010-etape-b` sont reprises
-  en entier dans `methode-ajustement-physique`.
+  en entier dans la branche `methode/ajustement-physique`.
 - Un ancien générateur de données de synthèse (V1 puis V2, abandonné le 2026-12-08) existe sur une branche locale non
   poussée, `feat/generateur-synthetique`. Son savoir-faire est résumé dans `docs/generation-blender.md`.
 
@@ -287,7 +287,7 @@ ancienne décision. Les décisions propres à une méthode sont dans son `TRACKE
 | 2026-12-11 | Le relief fin de la surface fait partie du matériau : un tissu et un caoutchouc de même couleur sont deux matériaux, même mats tous les deux. Un motif imprimé reste de la couleur et ne compte pas. Précise P1, **à confirmer avec les encadrants** (Q15) | Choix du groupe, à partir de `sneakers`, faite de plusieurs matières toutes blanches. Une définition limitée aux reflets les aurait réunies |
 | 2026-12-11 | Indépendance au dispositif (P8) : une méthode doit fonctionner sur n'importe quel jeu multi-vues et multi-éclairages calibré, quelle que soit la disposition des lumières. À démontrer sur un second jeu | Exigence du groupe. MARTINE n'est que le jeu de développement |
 | 2026-12-12 | Objets réels de test, dans cet ordre : `rock` (référence mate d'une seule matière), les deux sphères de calibration, `moka_pot`, `plate`, `sneakers`, puis `lego` en dernier, comme cas difficile. Remplace `lego` comme premier objet | Sur `lego`, le bon résultat est « un seul groupe », qu'une méthode qui ne sépare rien obtient aussi, et son plastique translucide sort du modèle |
-| 2026-12-12 | Le dépôt sépare le socle et les méthodes. `main` porte le socle, chaque méthode a sa branche et son dossier `methode-<nom>` avec son propre `TRACKER.md`. Le choix d'une méthode (P6) sort du socle. Précise la décision du 2026-12-11 sur le travail en branches | Demande d'un membre du groupe : `main` doit rester une référence sûre et stable, et le projet peut porter plusieurs méthodes |
+| 2026-12-12 | Le dépôt sépare le socle et les méthodes. `main` porte le socle, chaque méthode a sa branche `methode/<nom>` et son dossier `methode-<nom>/`, avec son propre `TRACKER.md`. Le choix d'une méthode (P6) sort du socle. Précise la décision du 2026-12-11 sur le travail en branches | Demande d'un membre du groupe : `main` doit rester une référence sûre et stable, et le projet peut porter plusieurs méthodes |
 
 ## Points du socle encore ouverts
 
