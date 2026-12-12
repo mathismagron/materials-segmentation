@@ -53,6 +53,9 @@ chaque objet :
   par point de la surface.
 - Pas de nom de matériau (bois, verre, métal), et pas de propriétés physiques à associer à chaque zone pour l'instant.
   Une carte abstraite suffit (réponse de l'encadrant).
+- Tout point reçoit un matériau, même quand la méthode hésite. Pas de zone « incertaine » ni « hors modèle » laissée
+  sans étiquette (réponse des encadrants du 2026-12-12, Q16). Une méthode peut fournir en plus une carte de confiance,
+  mais elle ne remplace pas l'étiquette.
 
 ### Ce qu'est un matériau
 
@@ -75,17 +78,28 @@ Définitions écartées :
   Mathis du 2026-12-11, remplacée par la nôtre
 - la catégorie (métal, plastique, bois), trop grossière
 
-Choix du groupe du 2026-12-11, **pas encore confirmé par les encadrants** (Q15, point ouvert) : le relief fin de la
-surface compte aussi. Un tissu et un caoutchouc de même couleur seraient deux matériaux, même si aucun des deux ne
-brille. La trame d'un tissu réagit à l'éclairage : ses petits ombrages changent quand la LED change. Un motif imprimé,
-lui, ne change pas avec la LED : c'est de la couleur, il ne compte pas. Cas réel : `sneakers`, faite de plusieurs
-matières toutes blanches. Si ce choix est confirmé, une décision point par point ne suffit pas : le relief fin se lit
-sur un petit voisinage.
+Le relief fin de la surface compte aussi (choix du groupe du 2026-12-11, confirmé par les encadrants le 2026-12-12).
+Un tissu et un caoutchouc de même couleur sont deux matériaux, même si aucun des deux ne brille. La trame d'un tissu
+réagit à l'éclairage : ses petits ombrages changent quand la LED change. Un motif imprimé, lui, ne change pas avec la
+LED : c'est de la couleur, il ne compte pas. Cas réel : `sneakers`, faite de plusieurs matières toutes blanches. Une
+décision point par point ne suffit donc pas : le relief fin se lit sur un petit voisinage.
+
+Précisions des encadrants du 2026-12-12 :
+
+- **Deux métaux de couleurs différentes sont deux matériaux**, même à rugosité égale : l'or poli et l'acier poli ne
+  font pas un seul matériau (Q14). Un métal n'a pas de couleur diffuse, sa couleur est celle de son reflet. Pour un
+  métal, la couleur du reflet fait donc partie du matériau. Ce qui ne compte pas reste la couleur diffuse (l'albédo).
+- **Une rugosité qui varie dans l'espace ne fait pas plusieurs matériaux.** Les veines du bois, par exemple, restent
+  un seul matériau (Q15). Une méthode doit savoir regrouper ces variations. Aucune solution n'est encore proposée.
+- **L'écart minimal entre deux matériaux** (de combien deux brillances doivent différer pour faire deux matériaux)
+  n'est pas fixé. Il est à mesurer : on cherche le plus petit écart que les données permettent de séparer
+  correctement (Q15, point ouvert).
 
 ### Choix qui délimitent le problème
 
-- **P1. Définition d'un matériau** : même comportement sous l'éclairage, couleur libre. L'albédo ne joue aucun rôle.
-  Le relief fin est un choix du groupe à confirmer (Q15).
+- **P1. Définition d'un matériau** : même comportement sous l'éclairage, couleur diffuse libre. L'albédo ne joue aucun
+  rôle. Le relief fin compte, la couleur du reflet d'un métal aussi, une rugosité qui varie dans l'espace reste un
+  seul matériau (confirmé par les encadrants le 2026-12-12).
 - **P2. Géométrie** : un modèle 3D de l'objet est donné. En pratique, il serait approximatif, comme celui qu'une
   reconstruction multi-vues multi-éclairages fournirait. **Point ouvert** (Q10) : comment l'obtenir et à quoi il
   sert. En attendant, maillage scanné de MARTINE et maillage exact du synthétique.
@@ -95,7 +109,8 @@ sur un petit voisinage.
   l'encadrant prévient qu'ils seront sûrement difficiles. On les exclut si c'est trop compliqué. MARTINE contient des
   objets transparents (`glass`, `jam_pot`, `lego`, `paw_pad`).
 - **P6. Nature de la méthode** : hors du socle. Le projet peut porter plusieurs méthodes, chacune dans son dossier
-  (voir « Méthodes »). Aucune n'est encore validée par les encadrants.
+  (voir « Méthodes »). Aucune n'est validée. Le 2026-12-12, les encadrants ont choisi de garder l'ajustement physique
+  comme une piste, sur sa branche, sans la valider sur `main` pour l'instant.
 - **P7. Support de la sortie** : d'abord les pixels d'une vue sous toutes ses LED, puis des étiquettes par point du
   maillage.
 - **P8. Indépendance au dispositif** (exigence du groupe du 2026-12-11) : une méthode doit fonctionner sur n'importe
@@ -129,7 +144,7 @@ qui n'apporte que son dossier. Tant qu'une méthode n'est pas fusionnée, son do
 
 | Dossier | Branche | Principe | État au 2026-12-12 |
 |---|---|---|---|
-| `methode-ajustement-physique/` | `methode/ajustement-physique` | Mesures de chaque point de surface sur toutes ses vues. Ajustement physique par objet : quelques lobes de reflet partagés, couleur de chaque point éliminée par le calcul. Un encodeur appris par point est prévu en complément | En cours, non validée par les encadrants. Chaîne de mesures vérifiée sur trois objets, séparation montrée en simulation seulement |
+| `methode-ajustement-physique/` | `methode/ajustement-physique` | Mesures de chaque point de surface sur toutes ses vues. Ajustement physique par objet : quelques lobes de reflet partagés, couleur de chaque point éliminée par le calcul. Un encodeur appris par point est prévu en complément | Piste en cours, non validée (choix des encadrants du 2026-12-12). Chaîne de mesures vérifiée sur trois objets, séparation montrée en simulation seulement |
 
 Le détail, les résultats et les réserves de chaque méthode sont dans son dossier, jamais ici.
 
@@ -231,8 +246,9 @@ Métriques proposées par le groupe, pas encore validées par les encadrants (po
 - Un PC Windows sans CUDA pour prototyper sur processeur, et le cluster Vulcan (Alliance, GPU L40S) pour les rendus et
   les entraînements : `docs/cluster.md`.
 - **Calcul sobre** (contrainte du 2026-12-11) : environ 5 jours d'utilisation du cluster, sur le quota de
-  l'encadrant, sans en abuser. Le nombre de L40S utilisables en même temps reste à demander (Q17). Cela exclut de
-  ré-entraîner un gros modèle.
+  l'encadrant, sans en abuser. Cela exclut de ré-entraîner un gros modèle. Vulcan n'impose pas de quota fixe : la
+  priorité de nos tâches suit le partage équitable de l'allocation, et ce qu'on consomme fait baisser la priorité de
+  tout le groupe de l'encadrant (`docs/cluster.md`, Q17).
 - Blender 4.2.8 (version portable sur PC, module `blender/4.2.8` sur le cluster, même commit). Ne pas utiliser une
   autre version, Cycles change d'une version à l'autre.
 - Python 3.13 et `uv`. Les scripts Blender tournent dans le Python de Blender, séparés de l'environnement `uv`.
@@ -240,6 +256,8 @@ Métriques proposées par le groupe, pas encore validées par les encadrants (po
   `D:/materials-seg-data/` : MARTINE (`lego` en d4 et d8, `sneakers` en d4, `rock` et `moka_pot` en d8, calibration des
   LED, sphères de calibration et mire de couleur, 26 Go), 3DCoMPaT++, ABO, DTC, matériaux ambientCG. Le détail de ce
   qui est téléchargé, les conventions et les pièges de MARTINE sont dans `docs/martine.md`.
+- Téléchargements acceptés par les encadrants le 2026-12-12 : les maillages des autres objets de MARTINE et les BRDF
+  mesurées MERL (1,3 Go). Faute de place, on ne les télécharge qu'au moment où une méthode en a besoin.
 
 ## Organisation du dépôt
 
@@ -288,6 +306,12 @@ ancienne décision. Les décisions propres à une méthode sont dans son `TRACKE
 | 2026-12-11 | Indépendance au dispositif (P8) : une méthode doit fonctionner sur n'importe quel jeu multi-vues et multi-éclairages calibré, quelle que soit la disposition des lumières. À démontrer sur un second jeu | Exigence du groupe. MARTINE n'est que le jeu de développement |
 | 2026-12-12 | Objets réels de test, dans cet ordre : `rock` (référence mate d'une seule matière), les deux sphères de calibration, `moka_pot`, `plate`, `sneakers`, puis `lego` en dernier, comme cas difficile. Remplace `lego` comme premier objet | Sur `lego`, le bon résultat est « un seul groupe », qu'une méthode qui ne sépare rien obtient aussi, et son plastique translucide sort du modèle |
 | 2026-12-12 | Le dépôt sépare le socle et les méthodes. `main` porte le socle, chaque méthode a sa branche `methode/<nom>` et son dossier `methode-<nom>/`, avec son propre `TRACKER.md`. Le choix d'une méthode (P6) sort du socle. Précise la décision du 2026-12-11 sur le travail en branches | Demande d'un membre du groupe : `main` doit rester une référence sûre et stable, et le projet peut porter plusieurs méthodes |
+| 2026-12-12 | Le relief fin fait partie du matériau : un tissu et un caoutchouc de même couleur sont deux matériaux. Confirme la décision du groupe du 2026-12-11 (Q15) | Réponse des encadrants |
+| 2026-12-12 | Deux métaux de couleurs différentes et de même rugosité (or et acier polis) sont deux matériaux. Pour un métal, la couleur du reflet fait partie du matériau. Précise P1, qui disait « quelle que soit la couleur » (Q14) | Réponse des encadrants |
+| 2026-12-12 | Une rugosité qui varie dans l'espace (veines du bois) reste un seul matériau. L'écart minimal entre deux matériaux n'est pas fixé, il est à mesurer (Q15) | Réponse des encadrants |
+| 2026-12-12 | Tout point reçoit un matériau. Pas de zone « incertaine » ni « hors modèle » sans étiquette (Q16) | Réponse des encadrants |
+| 2026-12-12 | L'ajustement physique reste une piste sur sa branche. `main` ne valide aucune méthode pour l'instant (P6) | Choix des encadrants |
+| 2026-12-12 | Maillages des autres objets de MARTINE et BRDF MERL acceptés, téléchargés seulement au moment voulu | Réponse des encadrants. Place disque limitée |
 
 ## Points du socle encore ouverts
 
@@ -306,19 +330,20 @@ Rien de ce qui suit n'est acté. Un point tranché passe dans le texte du socle 
   blanches. Chacun des deux pièges a donc un objet réel. Objets retenus le 2026-12-12 d'après les vignettes du site,
   à confirmer sur les images : `moka_pot` (métal et plastique noir, téléchargé), `plate` (céramique émaillée
   multicolore) et `straw_hat` (paille et ruban de tissu), non téléchargés. Les autres objets restent à regarder.
-- **Q13. Un modèle pré-entraîné est-il compatible avec « pas de cartes de réflectance estimées au préalable » ?** Cas
-  concret : un segmenteur d'images qui ne produit que des contours, comme SAM 2. Pour les encadrants.
-- **Q14. Deux métaux de couleurs différentes et de même rugosité** (or et acier polis) font-ils un seul matériau ?
-  P1 dit oui, à confirmer. Pour les encadrants.
-- **Q15. Relief fin et écart minimal.** Le choix du groupe sur le relief fin (tissu contre caoutchouc) est à
-  confirmer. À partir de quel écart de brillance deux zones sont-elles deux matériaux ? Un matériau dont la rugosité
-  varie dans l'espace (veines du bois, rouille partielle) fait-il un ou plusieurs matériaux ? Restent un seul
-  matériau, selon le groupe : deux surfaces lisses et mates de couleurs différentes, que seule la couleur distingue.
-  Pour les encadrants.
-- **Q16. Zones incertaines.** Sur une seule vue, un point qui ne montre aucun reflet peut rester indécidable. Une
-  sortie avec des zones « incertaines » est-elle acceptable pour le premier palier ? Pour les encadrants.
-- **Q17. Quota de calcul.** Combien de L40S en même temps, et pendant combien de jours, peut-on utiliser sur le quota
-  de l'encadrant ? Pour les encadrants.
+- **Q13. Peut-on utiliser un segmenteur d'images pré-entraîné pour découper une photo en régions ?** Question
+  reformulée le 2026-12-12, la première version n'était pas claire. Le cadre interdit de partir de cartes de
+  réflectance estimées au préalable (albédo, rugosité, métallicité). Un segmenteur d'images comme SAM 2 (Meta) n'en
+  produit aucune : il découpe une photo en régions, sans savoir de quel matériau elles sont. Une méthode s'en
+  servirait seulement pour regrouper les pixels avant de décider leur matériau, par exemple sur une seule vue, où
+  chaque pixel voit trop peu de reflets pour être décidé seul. Risque : SAM 2 regarde la photo, donc la couleur, et
+  ses régions risquent de suivre les frontières de couleur plutôt que celles des matériaux. L'autre choix est un
+  découpage simple en petites régions (superpixels), sans modèle appris. Est-ce autorisé ? Pour les encadrants.
+- **Q15. Écart minimal entre deux matériaux.** Le relief fin et le cas du bois sont tranchés (décisions du
+  2026-12-12). Reste à mesurer à partir de quel écart de brillance ou de relief deux zones se séparent correctement,
+  et comment regrouper un matériau dont la rugosité varie dans l'espace. Pour les méthodes.
+- **Q17. Calcul.** Les encadrants ne connaissent pas de quota chiffré. D'après la documentation de Vulcan, il n'y en
+  a pas : la priorité suit le partage équitable (`docs/cluster.md`). Reste à relever sur le cluster la part de
+  l'allocation et ses éventuelles limites, avec les commandes données dans `docs/cluster.md`. Pour le groupe.
 - **Métriques d'évaluation.** La liste de la section « Évaluation » est une proposition du groupe, à valider.
 
 Ce que chaque méthode apporte à ces questions (mesures, ordres de grandeur) est noté dans son `TRACKER.md`.
@@ -335,3 +360,7 @@ Ce que chaque méthode apporte à ces questions (mesures, ordres de grandeur) es
 - **Q11. Annotation.** Tranché le 2026-12-11 : on pourra annoter à la main quelques objets, mais ce n'est pas le gros
   du travail. Les chiffres viennent surtout du jeu de synthèse, et le reste de MARTINE sert à une vérification à
   l'œil.
+- **Q14. Deux métaux de couleurs différentes.** Répondu le 2026-12-12 par les encadrants : l'or et l'acier polis, de
+  même rugosité, sont deux matériaux. Pour un métal, la couleur du reflet fait partie du matériau.
+- **Q16. Zones incertaines.** Répondu le 2026-12-12 par les encadrants : non. Tout point reçoit un matériau, même
+  quand la méthode hésite.

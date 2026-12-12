@@ -50,6 +50,43 @@ attente apparaît dans plusieurs partitions à la fois.
   à mesure qu'on consomme.
 - Une session interactive d'une L40S a été accordée sans attente notable le 2026-12-08.
 
+## Quota de calcul (Q17)
+
+Recherché le 2026-12-12 dans la documentation, après la réponse des encadrants, qui ne connaissent pas de quota chiffré.
+
+Ce que disent les sources :
+
+- Les clusters PAICE (Vulcan, Killarney, tamIA) ne passent pas par le concours d'allocation de l'Alliance. Chaque
+  projet `aip-*` appartient à l'un de quatre niveaux, qui reçoivent 45 %, 40 %, 10 % et 5 % des parts du cluster.
+  La part d'un niveau est divisée à égalité entre ses projets
+  (https://ualberta-rcg.github.io/ragflow-wiki-data/base/general/accessing_the_paice_clusters/).
+- Une allocation de calcul n'est pas un plafond. C'est un usage moyen visé. Le planificateur donne la priorité aux
+  groupes qui ont peu consommé récemment. Un groupe qui dépasse sa part peut continuer à lancer des tâches, mais elles
+  passent après celles des autres pendant un temps. Le passé compte de moins en moins, avec une demi-vie
+  (https://ualberta-rcg.github.io/ragflow-wiki-data/base/running-jobs/allocations_and_compute_scheduling/ et
+  https://ualberta-rcg.github.io/ragflow-wiki-data/base/policies/rac_faq/).
+- Durée maximale d'une tâche sur Vulcan : 7 jours
+  (https://ualberta-rcg.github.io/ragflow-wiki-data/base/clusters/vulcan/).
+
+Conséquences pour nous :
+
+- Il n'y a pas de nombre fixe de L40S ni de jours-GPU à ne pas dépasser. La vraie limite est la priorité du groupe de
+  l'encadrant : nos tâches consomment sur l'allocation `aip-hervete`, et chaque heure de GPU fait passer après les
+  tâches de tout ce groupe. D'où la contrainte de calcul sobre de `PROJET.md`.
+- Le niveau de l'allocation `aip-hervete` et sa part ne sont pas connus. Le relevé du 2026-12-08 n'a vu aucune limite
+  sur la QOS `normal`, mais l'association de l'allocation peut en avoir.
+
+À relever sur le cluster (non fait, commandes standard de SLURM, non vérifiées sur Vulcan) :
+
+```bash
+sshare -l -A aip-hervete
+sacctmgr show assoc account=aip-hervete format=account,user,fairshare,grptres,maxtres,maxjobs
+sacctmgr show qos normal format=name,maxtrespu,maxjobspu,maxsubmitpu
+```
+
+La première donne la part de l'allocation et sa consommation récente. Les deux autres donnent les limites
+éventuelles de GPU et de tâches en même temps.
+
 ## Stockage
 
 | Espace | Chemin | Taille | Usage |
