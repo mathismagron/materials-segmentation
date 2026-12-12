@@ -1076,6 +1076,21 @@ Gabarit d'une fiche :
     `moka_pot` : ARI d'au moins 0,5 contre une annotation géométrique approximative (poignée et bouton en plastique
     contre le reste en métal), et au moins un matériau reconnu comme métal.
   - Non visé : cuivre contre or. Rapporté quand même.
+- Seconde règle de décision, **ajoutée le 2026-12-12 en cours d'expérience**. Scènes vues à ce moment : les
+  13 scènes d'E011, `e012 | un_seul_alu` (lobe dans le modèle) et `hf | rock | bandes`. Les autres scènes d'E012, les
+  autres scènes hors famille et le réel n'avaient pas été regardés.
+  - Constat qui la motive : avec la règle figée (coût de retrait moyenné sur tous les points, seuil 0,047), le
+    matériau minoritaire reste rejeté (coûts de 0,045 et 0,020), alors que la coupe le délimite bien : à 2 matériaux,
+    150 points sur 150 et un ARI de 0,99 et 0,97. Un matériau de 3 % ne peut pas peser 5 % d'une moyenne sur tout
+    l'objet.
+  - Règle B : le coût de retrait est rapporté aux seuls points que le matériau étiquette. Un matériau est gardé s'il
+    baisse le log du résidu de ses propres points d'au moins `SEUIL_MATERIAU` en moyenne, quelle que soit sa surface.
+  - Seuil : même règle que la première, sur la même scène de réglage et sur elle seule. Faux matériaux à 0,037 et
+    0,170, vrais à 0,833 et 1,010. Milieu géométrique de la plage : 0,376.
+  - Ce que la règle B a déjà vu, donc ce qui ne la contrôle plus : les deux scènes minoritaires d'E011 (0,635 et
+    1,495) et l'aluminium seul (faux matériaux à 0,227 au plus). Contrôles restants, sans retouche : les 10 autres
+    scènes d'E012, les 10 autres scènes hors famille dont une minoritaire, et le réel.
+  - Les résultats des deux règles sont rapportés. Les critères de réussite ne changent pas.
 
 ## Bibliographie
 

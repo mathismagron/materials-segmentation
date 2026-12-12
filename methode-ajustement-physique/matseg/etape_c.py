@@ -17,7 +17,7 @@ import numpy as np
 
 from matseg import chaine
 from matseg.diffus import charger
-from matseg.echelle import ECHELLE
+from matseg.echelle import ECHELLE, ECHELLE_RVB
 from matseg.mesures import charger_table, dossier_table, lire_exr, racine
 from matseg.spheres import _vue, dossier_table_sphere
 from matseg.tous_les_points import tirage
@@ -62,6 +62,29 @@ def segmenter(d, tous, vus, echelle, metaux=True):
     etiquettes = r.pop("par_lam")[chaine.LAM]
     r.pop("brut")
     r.pop("normales_valeurs")
+    r["points"], r["part_vus"] = int(len(tous)), round(float(vus.mean()), 4)
+    r["effectifs"] = np.bincount(etiquettes, minlength=r["k"]).tolist()
+    return etiquettes, r
+
+
+MOKA_AXE, MOKA_CENTRE = np.array([-0.114, 0.863, 0.492]), np.array([6.726, -6.317, -7.341])
+
+
+def annoter_moka(points):
+    """Annotation géométrique approximative de `moka_pot` : 1 pour le plastique noir, 0 pour le métal, -1 sans avis.
+
+    Faite par un agent le 2026-12-12 d'après la forme (E016), pas relue par le groupe. Plastique : la poignée (x sous
+    -36 mm) et le bouton du couvercle (plus de 77 mm le long de l'axe du pot). Les jonctions sont laissées sans avis.
+    """
+    h, x = (points - MOKA_CENTRE) @ MOKA_AXE, points[:, 0]
+    doute = ((x >= -36) & (x < -28) & (h > 45)) | ((h > 73) & (h <= 77))
+    return np.where(doute, -1, ((x < -36) | (h > 77)).astype(int))
+
+
+def segmenter_revisee(d, tous, vus, metaux=True, device=None, normales_tous=None):
+    """La chaîne révisée d'E016, avec l'échelle par canal (reflet d'un diélectrique gris)."""
+    r = chaine.segmenter_revisee(d, (d["m"] * ECHELLE_RVB).astype(np.float32), tous, vus, metaux, device, normales_tous)
+    etiquettes = r.pop("etiquettes")
     r["points"], r["part_vus"] = int(len(tous)), round(float(vus.mean()), 4)
     r["effectifs"] = np.bincount(etiquettes, minlength=r["k"]).tolist()
     return etiquettes, r
@@ -113,14 +136,24 @@ if __name__ == "__main__":
     ap.add_argument("--points", type=int, default=20000)
     ap.add_argument("--echelle", type=float, default=ECHELLE, help="réflectance absolue par unité de rvb/E")
     ap.add_argument("--sans-metaux", action="store_true")
+    ap.add_argument("--chaine", default="origine", choices=["origine", "revisee"], help="origine : E013. revisee : E016")
     ap.add_argument("--sortie", type=Path, default=Path("runs/E013_etape_c"))
     a = ap.parse_args()
     a.sortie.mkdir(parents=True, exist_ok=True)
     d, tous, vus, poses = charger_noms(a.noms, a.points)
-    etiquettes, r = segmenter(d, tous, vus, a.echelle, not a.sans_metaux)
+    if a.chaine == "origine":
+        etiquettes, r = segmenter(d, tous, vus, a.echelle, not a.sans_metaux)
+    else:
+        etiquettes, r = segmenter_revisee(d, tous, vus, not a.sans_metaux)
     bornes = np.cumsum([0] + [len(p[1]) for p in poses])
     decoupes = [etiquettes[bornes[j] : bornes[j + 1]] for j in range(len(a.noms))]
     r["par_objet"] = {nom: np.bincount(e, minlength=r["k"]).tolist() for nom, e in zip(a.noms, decoupes)}
+    if a.noms == ["moka_pot_d8"]:
+        from matseg import ajustement as aj
+
+        note = annoter_moka(tous)
+        r["ari_annotation_plastique_metal"] = round(aj.ari(etiquettes[note >= 0], note[note >= 0]), 4)
+        r["par_annotation"] = {nom: np.bincount(etiquettes[note == v], minlength=r["k"]).tolist() for v, nom in ((0, "metal"), (1, "plastique"))}
     cle = "+".join(a.noms) + ("_sans_metaux" if a.sans_metaux else "")
     (a.sortie / f"{cle}.json").write_text(json.dumps(r, indent=1, ensure_ascii=False), encoding="utf-8")
     np.save(a.sortie / f"{cle}_etiquettes.npy", etiquettes)

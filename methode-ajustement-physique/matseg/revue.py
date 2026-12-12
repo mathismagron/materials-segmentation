@@ -115,24 +115,139 @@ def essai_graphe(objet, tier, n_points=5000, voisins=chaine.VOISINS):
     return sortie
 
 
+def essai_pics(cas, n_points=20000):
+    """Sur une sphère de calibration, normales exactes : mesure sur diffus de Lambert selon l'angle au reflet."""
+    from matseg.diffus import charger, prediction
+    from matseg.echelle import ECHELLE_RVB
+    from matseg.mesures import charger_table
+    from matseg.spheres import dossier_table_sphere
+
+    d = charger(charger_table(dossier_table_sphere(cas, n_points)), n_points)
+    n0 = d["n0"]
+    h = normer(d["l"] + d["v"][:, None])
+    theta = np.degrees(np.arccos(np.clip(np.einsum("nki,ni->nk", h, n0[d["i"]]), -1, 1)))
+    p, gris = prediction(d, n0, 0.0), d["m"].mean(-1)
+    point = np.broadcast_to(d["i"][:, None], p.shape)
+    loin = (d["drapeaux"] == 0) & (theta > 20) & (p > 0.1)
+    a = np.bincount(point[loin], (gris * p)[loin], len(n0)) / np.maximum(np.bincount(point[loin], (p * p)[loin], len(n0)), 1e-30)
+    rapport = gris / np.maximum(a[d["i"]][:, None] * p, 1e-30)
+    sature = (d["drapeaux"] & 4) > 0
+    valable = ((d["drapeaux"] & ~np.uint8(4)) == 0) & (p > 0.2) & (a[d["i"]][:, None] > 0)
+    bornes, sortie = [0, 0.5, 1, 1.5, 2, 3, 5, 10, 20, 40], {"mesures_saturees": int(sature.sum())}
+    for bas, haut in zip(bornes[:-1], bornes[1:]):
+        z = valable & (theta >= bas) & (theta < haut)
+        sortie[f"{bas} a {haut} deg"] = {
+            "mesures": int(z.sum()),
+            "points": int(len(np.unique(point[z]))),
+            "rapport_median": round(float(np.median(rapport[z])), 3),
+            "rapport_max": round(float(rapport[z].max()), 2),
+            "part_saturee": round(float(sature[z].mean()), 3),
+        }
+    m = d["m"] * ECHELLE_RVB
+    n, _ = normales(d, m, chaine.choisir_sigma(d, m))
+    e = ecart_deg(n, n0)
+    sortie["ecart_normale_chaine_exacte_deg"] = {"median": round(float(np.median(e)), 2), "p90": round(float(np.percentile(e, 90)), 2)}
+    return sortie
+
+
+def essai_ecarts(objet, tier, n_points=8000):
+    """Sur un objet réel : écart au diffus selon l'angle, et part des mesures valides très en dessous de la prédiction."""
+    from matseg.diffus import charger, prediction
+    from matseg.mesures import charger_table, dossier_table
+    from matseg.spheres import dossier_table_sphere
+
+    if objet.startswith("sphere_"):
+        d = charger(charger_table(dossier_table_sphere(objet.split("_")[1], 20000)), 20000)
+        n, sigma = d["n0"], 0.0
+    else:
+        d = charger(charger_table(dossier_table(objet, tier, 50000)), n_points)
+        sigma = chaine.choisir_sigma(d, d["m"])
+        n = affiner_normales(d, sigma)
+    nl, nv, nh = aj.angles(d, n)
+    theta = np.degrees(np.arccos(np.clip(nh, -1, 1)))
+    p, gris = prediction(d, n, sigma), d["m"].mean(-1)
+    point = np.broadcast_to(d["i"][:, None], p.shape)
+    base = (d["drapeaux"] == 0) & (theta > 20) & (nl > 0.2) & (nv > 0.2)
+    a = np.bincount(point[base], (gris * p)[base], len(n)) / np.maximum(np.bincount(point[base], (p * p)[base], len(n)), 1e-30)
+    r = gris / np.maximum(a[d["i"]][:, None] * p, 1e-30)
+    bon = base & (a[d["i"]][:, None] > np.percentile(a[a > 0], 20))
+    nvb = np.broadcast_to(nv, nl.shape)
+    x = r[bon]
+    return {
+        "sigma": sigma,
+        "rapport_median_selon_nl": {f"{b:.1f}": round(float(np.median(r[bon & (nvb > 0.6) & (nl >= b) & (nl < b + 0.1)])), 3) for b in np.arange(0.2, 1.0, 0.1)},
+        "rapport_median_selon_nv": {f"{b:.1f}": round(float(np.median(r[bon & (nl > 0.6) & (nvb >= b) & (nvb < b + 0.1)])), 3) for b in np.arange(0.2, 1.0, 0.1)},
+        "part_sous_0,3": round(float((x < 0.3).mean()), 4),
+        "part_sous_0,5": round(float((x < 0.5).mean()), 4),
+        "part_au_dessus_de_2": round(float((x > 2).mean()), 4),
+        "ecart_type_robuste": round(float(1.4826 * np.median(np.abs(x - np.median(x)))), 3),
+    }
+
+
+ABLATIONS = {
+    "tout dans la famille": {"ombres_manquees": 0.0, "part_lisse": 0.0, "beckmann": False, "fresnel": False, "chute_rasante": 0.0},
+    "famille + normales correlees": {"ombres_manquees": 0.0, "beckmann": False, "fresnel": False, "chute_rasante": 0.0},
+    "famille + lobe de beckmann": {"ombres_manquees": 0.0, "part_lisse": 0.0, "fresnel": False, "chute_rasante": 0.0},
+    "famille + fresnel": {"ombres_manquees": 0.0, "part_lisse": 0.0, "beckmann": False, "chute_rasante": 0.0},
+    "famille + diffus cale sur la boule": {"ombres_manquees": 0.0, "part_lisse": 0.0, "beckmann": False, "fresnel": False},
+    "famille + diffus d'ashikhmin et shirley": {"ombres_manquees": 0.0, "part_lisse": 0.0, "beckmann": False, "fresnel": False, "diffus_as": True},
+    "famille + 1 % d'ombres manquees": {"part_lisse": 0.0, "beckmann": False, "fresnel": False, "chute_rasante": 0.0},
+    "controle complet": {},
+}
+
+
+def essai_ablation(nom, revisee=False):
+    """Un seul défaut du contrôle hors famille à la fois, sur la scène à 3 bandes de `rock`."""
+    from matseg import hors_famille
+    from matseg.etape_b import planter
+
+    d, tous, vus = banc.base("rock", "d8", 5000)
+    materiau, couleur = planter(tous, 3)
+    defauts = {**hors_famille.DEFAUTS, **ABLATIONS[nom]}
+    m = hors_famille.simuler(d, tous[vus], banc.SCENES_HF["bandes"], materiau[vus], couleur[vus], np.random.default_rng(20), defauts)
+    s = {"vrai": materiau, "couleur": couleur, "vus": vus}
+    if revisee:
+        r = chaine.segmenter_revisee(d, m, tous, vus)
+        return {**banc.mesurer(r["etiquettes"], s), "retraits": r["retraits"]}
+    r = chaine.segmenter(d, m, tous, vus, True)
+    return {**banc.mesurer(r["par_lam"][chaine.LAM], s), "gains": r["gains"][:3]}
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("essais", nargs="*", default=["graphe", "banc", "sigma", "pics", "ecarts", "ablation"])
     ap.add_argument("--sortie", type=Path, default=Path("runs/E015_revue"))
     a = ap.parse_args()
     a.sortie.mkdir(parents=True, exist_ok=True)
-    resultats = {"sigma_et_normales": {}, "nombre": {}, "unaire": {}, "lam_et_elagage": {}, "graphe": {}}
+    chemin = a.sortie / "revue.json"
+    resultats = json.loads(chemin.read_text(encoding="utf-8")) if chemin.exists() else {}
 
     def noter(bloc, cle, valeur):
-        resultats[bloc][cle] = valeur
+        resultats.setdefault(bloc, {})[cle] = valeur
         print(bloc, cle, json.dumps(valeur, ensure_ascii=False), flush=True)
-        (a.sortie / "revue.json").write_text(json.dumps(resultats, indent=1, ensure_ascii=False), encoding="utf-8")
+        chemin.write_text(json.dumps(resultats, indent=1, ensure_ascii=False), encoding="utf-8")
 
-    for objet, tier in (("rock", "d8"), ("moka_pot", "d8"), ("lego", "d8"), ("sneakers", "d4")):
-        noter("graphe", f"{objet} {tier}", essai_graphe(objet, tier))
-    for cle, (famille, _) in banc.plan().items():
-        s = banc.charger_prep(banc.preparer(cle))
-        noter("nombre", cle, essai_nombre(s))
-        noter("unaire", cle, essai_unaire(s))
-        noter("lam_et_elagage", cle, essai_lam_et_elagage(s))
-    for cle in [c for c, (f, _) in banc.plan().items() if f == "hf"]:
-        noter("sigma_et_normales", cle, essai_sigma(cle))
+    if "graphe" in a.essais:
+        for objet, tier in (("rock", "d8"), ("moka_pot", "d8"), ("lego", "d8"), ("sneakers", "d4")):
+            noter("graphe", f"{objet} {tier}", essai_graphe(objet, tier))
+    if "banc" in a.essais:
+        for cle in banc.plan():
+            s = banc.charger_prep(banc.preparer(cle))
+            noter("nombre", cle, essai_nombre(s))
+            noter("unaire", cle, essai_unaire(s))
+            noter("lam_et_elagage", cle, essai_lam_et_elagage(s))
+    if "sigma" in a.essais:
+        for cle in [c for c, (f, _) in banc.plan().items() if f == "hf"]:
+            noter("sigma_et_normales", cle, essai_sigma(cle))
+    if "pics" in a.essais:
+        for cas in ("lambertian", "specular"):
+            noter("pics", f"sphere {cas}", essai_pics(cas))
+    if "ecarts" in a.essais:
+        for objet, tier in (("sphere_lambertian", ""), ("sphere_specular", ""), ("rock", "d8"), ("lego", "d8"), ("moka_pot", "d8")):
+            noter("ecarts", f"{objet} {tier}".strip(), essai_ecarts(objet, tier))
+    if "ablation" in a.essais:
+        for nom in ABLATIONS:
+            noter("ablation", nom, essai_ablation(nom))
+    if "ablation_revisee" in a.essais:
+        for nom in ABLATIONS:
+            noter("ablation_revisee", nom, essai_ablation(nom, revisee=True))

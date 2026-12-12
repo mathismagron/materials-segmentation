@@ -231,13 +231,20 @@ def vraisemblance(cout, n_mesures):
     return np.where(np.isfinite(u), u, 0.0)
 
 
-def graphe_voisins(points, voisins):
-    """Graphe symétrique des plus proches voisins, poids 1."""
+def graphe_voisins(points, voisins, normales=None):
+    """Graphe symétrique des plus proches voisins, poids 1.
+
+    Avec `normales`, une arête entre deux points de normales opposées est retirée : ils sont proches dans l'espace
+    mais sur deux faces d'une paroi mince, donc loin sur la surface (E015).
+    """
     from scipy.sparse import coo_matrix
 
-    j = cKDTree(points).query(points, voisins + 1)[1][:, 1:]
+    j = cKDTree(points).query(points, voisins + 1)[1][:, 1:].ravel()
     i = np.repeat(np.arange(len(points)), voisins)
-    w = coo_matrix((np.ones(i.size), (i, j.ravel())), shape=(len(points),) * 2).tocsr()
+    if normales is not None:
+        garde = (normales[i] * normales[j]).sum(1) > 0
+        i, j = i[garde], j[garde]
+    w = coo_matrix((np.ones(i.size), (i, j)), shape=(len(points),) * 2).tocsr()
     return ((w + w.T) > 0).astype(np.float64)
 
 

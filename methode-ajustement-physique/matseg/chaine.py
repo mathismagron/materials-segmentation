@@ -99,3 +99,41 @@ def chemin_d_elagage(u, graphe, lam):
         e, actifs, f = min(essais, key=lambda x: x[0])
         chemin.append((list(actifs), f, e))
     return chemin
+
+
+SEUIL_MATERIAU = 0.047  # milieu géométrique de la plage juste sur la scène de réglage (E016), sans unité
+
+
+def etiqueter_par_energie(prep, tous, vus, lam=LAM, seuil=SEUIL_MATERIAU, normales_tous=None):
+    """Étapes 5 et 6 révisées (E016) : une seule énergie décide du nombre de matériaux et des étiquettes.
+
+    L'énergie est celle de la coupe de graphe : coût en nats de chaque point pour son matériau, plus `lam` par arête
+    entre deux matériaux. On part des matériaux candidats de `calcul.preparer_robuste` et on en retire un tant que
+    ce retrait coûte moins de `seuil` par point. Le coût d'un retrait est rapporté à la moitié du nombre médian de
+    mesures par point : c'est alors la baisse moyenne du log du résidu que le matériau apportait, sans unité, qui ne
+    dépend ni du nombre de vues ni du nombre de LED.
+    """
+    C, nm = np.maximum(prep["cout_materiaux"], 1e-300), prep["n_mesures"]
+    u = np.zeros((len(tous), C.shape[1]))
+    u[vus] = 0.5 * nm[:, None] * np.log(C / C.min(1, keepdims=True))
+    graphe = aj.graphe_voisins(tous, VOISINS, normales_tous)
+    chemin = chemin_d_elagage(u, graphe, lam)
+    retraits = np.diff([c[2] for c in chemin]) / (0.5 * np.median(nm))
+    trop_chers = np.flatnonzero(retraits >= seuil)
+    gardes, etiquettes, _ = chemin[int(trop_chers[0]) if len(trop_chers) else len(chemin) - 1]
+    return {
+        "etiquettes": etiquettes,
+        "k": len(gardes),
+        "materiaux": [[round(float(x), 3) for x in prep["materiaux"][j]] for j in gardes],
+        "retraits": np.round(retraits, 4).tolist(),
+        "sigma": prep["sigma"],
+        "normales": {c: round(v, 4) for c, v in prep["info_normales"].items()},
+        "ecart_normale_median_deg": [round(float(np.median(prep["ecart_normale"][:, j])), 2) for j in gardes],
+    }
+
+
+def segmenter_revisee(d, m, tous, vus, metaux=True, device=None, normales_tous=None):
+    """La chaîne révisée d'E016, de bout en bout. `segmenter` reste la chaîne d'origine, pour rejouer E011 à E014."""
+    from matseg import calcul
+
+    return etiqueter_par_energie(calcul.preparer_robuste(d, m, metaux, device), tous, vus, normales_tous=normales_tous)
