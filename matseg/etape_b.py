@@ -8,6 +8,10 @@ import argparse
 import json
 from pathlib import Path
 
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
 import numpy as np
 from scipy.cluster.vq import kmeans2
 
@@ -98,7 +102,8 @@ def evaluer(d, points, m, materiau, couleur, ok, modele, mesures_mini=MESURES_MI
     etiquettes, choisis, _ = etapes[len(set(materiau)) - 1]
     lisses = aj.lisser(points[vus], cout, choisis)
     par_couleur = kmeans2(np.log(teinte[vus] + 1e-3), len(COULEURS), minit="++", seed=0)[1]
-    return {
+    detail = {"vus": vus, "identifiable": ident, "etiquettes": etiquettes, "lisses": lisses, "par_couleur": par_couleur}
+    return detail, {
         "points": int(vus.sum()),
         "part_identifiable": round(float(ident.mean()), 4),
         "ari": round(aj.ari(etiquettes, vrai), 4),
@@ -112,6 +117,43 @@ def evaluer(d, points, m, materiau, couleur, ok, modele, mesures_mini=MESURES_MI
         "ari_kmeans_couleur_contre_materiau": round(aj.ari(par_couleur, vrai), 4),
         "ari_kmeans_couleur_contre_couleur": round(aj.ari(par_couleur, couleur[vus]), 4),
     }
+
+
+def tracer(points, materiau, couleur, detail, r, chemin):
+    """Vue de l'objet le long de ses deux axes principaux : ce qui est planté, puis ce que chaque méthode retrouve."""
+    centres = points - points.mean(0)
+    x, y = (centres @ np.linalg.svd(centres, full_matrices=False)[2][:2].T)[detail["vus"]].T
+    vrai, serie = materiau[detail["vus"]], np.array(["#257de0", "#f47230", "#00b894"])
+
+    def aligner(e):
+        return np.array([np.bincount(vrai[e == j], minlength=len(serie)).argmax() if (e == j).any() else 0 for j in range(e.max() + 1)])[e]
+
+    trouve = aligner(detail["etiquettes"])
+    faux = trouve != vrai
+    hors = faux & ~detail["identifiable"]
+    panneaux = [
+        ("Couleur plantée", COULEURS[couleur[detail["vus"]]] ** (1 / 2.2)),
+        ("Matériau planté", serie[vrai]),
+        (f"K-means sur la couleur, ARI {r['ari_kmeans_couleur_contre_materiau']:.2f}", serie[aligner(detail["par_couleur"])]),
+        (f"Ajustement à couleur éliminée, ARI {r['ari']:.2f}", serie[trouve]),
+        (f"Erreurs : {faux.mean():.0%} des points, dont {hors.sum() / max(faux.sum(), 1):.0%} non identifiables", np.where(faux, "#dc3c3d", "#dcdcdc")),
+    ]
+    fig, axes = plt.subplots(1, len(panneaux), figsize=(3.6 * len(panneaux), 3.4))
+    for ax, (titre, teintes) in zip(axes, panneaux):
+        ax.scatter(x, y, c=teintes, s=3, linewidths=0)
+        ax.set_title(titre, loc="left", fontsize=9, color="#191919")
+        ax.set_aspect("equal")
+        ax.set_facecolor("#f9f9f9")
+        ax.set_xticks([])
+        ax.set_yticks([])
+        for bord in ax.spines.values():
+            bord.set_color("#c2c2c2")
+    poignees = [plt.Line2D([], [], marker="o", linestyle="", color=c, label=f"matériau {j + 1}") for j, c in enumerate(serie)]
+    poignees.append(plt.Line2D([], [], marker="o", linestyle="", color="#dc3c3d", label="point mal classé"))
+    fig.legend(handles=poignees, loc="lower center", ncol=len(poignees), frameon=False, fontsize=9, labelcolor="#666666")
+    fig.tight_layout(rect=(0, 0.08, 1, 1))
+    fig.savefig(chemin, dpi=140)
+    plt.close(fig)
 
 
 if __name__ == "__main__":
@@ -141,15 +183,18 @@ if __name__ == "__main__":
         for niveau, defauts in DEFAUTS.items():
             m = simuler(d, alphas, materiau, couleur, defauts, rng)
             for nom_modele, modele in modeles_mats(d, m).items():
-                r = evaluer(d, points, m, materiau, couleur, ok, modele)
+                detail, r = evaluer(d, points, m, materiau, couleur, ok, modele)
                 noter("scenes", f"{nom} | {niveau} | {nom_modele}", {"sigma": modele[1], **r})
+                if (nom, niveau, nom_modele) == ("piege", "realiste", RETENU):
+                    np.savez(a.sortie / f"piege_realiste_{a.objet}.npz", points=points, materiau=materiau, couleur=couleur, **detail)
+                    tracer(points, materiau, couleur, detail, r, a.sortie / f"piege_realiste_{a.objet}.png")
 
     materiau, couleur = planter(points, len(SCENES["piege"]))
     for defaut in ("normale_deg", "gain", "sigma", "bruit"):
         m = simuler(d, SCENES["piege"], materiau, couleur, {**PROPRE, defaut: REALISTE[defaut]}, rng)
         modeles = modeles_mats(d, m)
         for nom_modele in ("rugueux par objet, affinee, absolu", RETENU):
-            r = evaluer(d, points, m, materiau, couleur, ok, modeles[nom_modele])
+            r = evaluer(d, points, m, materiau, couleur, ok, modeles[nom_modele])[1]
             noter("un_defaut_a_la_fois", f"{defaut} | {nom_modele}", {c: r[c] for c in ("ari_identifiables", "ari")})
 
     m = simuler(d, SCENES["piege"], materiau, couleur, REALISTE, rng)
@@ -159,7 +204,7 @@ if __name__ == "__main__":
         for _ in range(5):
             vues = rng.choice(int(d["obs_pose"].max()) + 1, n_vues, replace=False)
             dans = ok & np.isin(d["obs_pose"], vues)[:, None]
-            essais.append(evaluer(d, points, m, materiau, couleur, dans, modele, mesures_mini=10))
+            essais.append(evaluer(d, points, m, materiau, couleur, dans, modele, mesures_mini=10)[1])
         cles = ("points", "part_identifiable", "ari", "ari_identifiables", "ari_lisse", "ari_lisse_identifiables")
         moyennes = {c: [e[c] for e in essais if e[c] is not None] for c in cles}
         noter("vues", str(n_vues), {c: round(float(np.mean(v)), 4) if v else None for c, v in moyennes.items()})
@@ -167,4 +212,4 @@ if __name__ == "__main__":
     for paire in PAIRES:
         materiau, couleur = planter(points, 2)
         m = simuler(d, paire, materiau, couleur, REALISTE, rng)
-        noter("paires", f"{paire[0]} contre {paire[1]}", evaluer(d, points, m, materiau, couleur, ok, modeles_mats(d, m)[RETENU]))
+        noter("paires", f"{paire[0]} contre {paire[1]}", evaluer(d, points, m, materiau, couleur, ok, modeles_mats(d, m)[RETENU])[1])
