@@ -69,9 +69,12 @@ def simuler(d, alphas, materiau, couleur, defauts, rng):
     return m.astype(np.float32)
 
 
-def modeles_mats(d, m):
-    """Modèles comparés : normale (maillage ou affinée, E008), rugosité du diffus, diffus libre, plancher, seuil rasant."""
-    dd = {**d, "m": m}
+def modeles_mats(d, m, dans=None):
+    """Modèles comparés : normale (maillage ou affinée, E008), rugosité du diffus, diffus libre, plancher, seuil rasant.
+
+    `dans` limite les observations qui servent à affiner les normales, pour l'essai à nombre de vues réduit.
+    """
+    dd = {**d, "m": m} if dans is None else {**d, "m": m, "ok": d["ok"] & dans[:, None]}
     essais = {s: affiner_normales(dd, s) for s in SIGMAS[:4]}
     sigma = min(essais, key=lambda s: float(np.nanmedian(residu(dd, prediction(dd, essais[s], s)))))
     return {
@@ -134,11 +137,11 @@ def tracer(points, materiau, couleur, detail, r, chemin):
     panneaux = [
         ("Couleur plantée", COULEURS[couleur[detail["vus"]]] ** (1 / 2.2)),
         ("Matériau planté", serie[vrai]),
-        (f"K-means sur la couleur, ARI {r['ari_kmeans_couleur_contre_materiau']:.2f}", serie[aligner(detail["par_couleur"])]),
-        (f"Ajustement à couleur éliminée, ARI {r['ari']:.2f}", serie[trouve]),
-        (f"Erreurs : {faux.mean():.0%} des points, dont {hors.sum() / max(faux.sum(), 1):.0%} non identifiables", np.where(faux, "#dc3c3d", "#dcdcdc")),
+        (f"K-means sur la couleur\nARI {r['ari_kmeans_couleur_contre_materiau']:.2f}", serie[aligner(detail["par_couleur"])]),
+        (f"Ajustement à couleur éliminée\nARI {r['ari']:.2f} (points identifiables : {r['ari_identifiables']:.2f})", serie[trouve]),
+        (f"Mal classés : {faux.mean():.0%} des points\n({hors.sum() / max(faux.sum(), 1):.0%} d'entre eux non identifiables)", np.where(faux, "#dc3c3d", "#dcdcdc")),
     ]
-    fig, axes = plt.subplots(1, len(panneaux), figsize=(3.6 * len(panneaux), 3.4))
+    fig, axes = plt.subplots(1, len(panneaux), figsize=(3.6 * len(panneaux), 3.9))
     for ax, (titre, teintes) in zip(axes, panneaux):
         ax.scatter(x, y, c=teintes, s=3, linewidths=0)
         ax.set_title(titre, loc="left", fontsize=9, color="#191919")
@@ -151,7 +154,7 @@ def tracer(points, materiau, couleur, detail, r, chemin):
     poignees = [plt.Line2D([], [], marker="o", linestyle="", color=c, label=f"matériau {j + 1}") for j, c in enumerate(serie)]
     poignees.append(plt.Line2D([], [], marker="o", linestyle="", color="#dc3c3d", label="point mal classé"))
     fig.legend(handles=poignees, loc="lower center", ncol=len(poignees), frameon=False, fontsize=9, labelcolor="#666666")
-    fig.tight_layout(rect=(0, 0.08, 1, 1))
+    fig.tight_layout(rect=(0, 0.07, 1, 0.98))
     fig.savefig(chemin, dpi=140)
     plt.close(fig)
 
@@ -171,7 +174,7 @@ if __name__ == "__main__":
     points = np.asarray(t["points"])[np.unique(d["obs_point"])].astype(float)
     ok = d["drapeaux"] == 0
     rng = np.random.default_rng(0)
-    resultats = {"scenes": {}, "un_defaut_a_la_fois": {}, "vues": {}, "paires": {}}
+    resultats = {"scenes": {}, "un_defaut_a_la_fois": {}, "autres_tirages": {}, "vues": {}, "paires": {}}
 
     def noter(bloc, cle, valeur):
         resultats[bloc][cle] = valeur
@@ -197,14 +200,18 @@ if __name__ == "__main__":
             r = evaluer(d, points, m, materiau, couleur, ok, modeles[nom_modele])[1]
             noter("un_defaut_a_la_fois", f"{defaut} | {nom_modele}", {c: r[c] for c in ("ari_identifiables", "ari")})
 
+    for graine in (1, 2, 3):
+        m = simuler(d, SCENES["piege"], materiau, couleur, REALISTE, np.random.default_rng(100 + graine))
+        r = evaluer(d, points, m, materiau, couleur, ok, modeles_mats(d, m)[RETENU])[1]
+        noter("autres_tirages", str(graine), {c: r[c] for c in ("ari_identifiables", "ari", "k_estime_selon_le_gain_mini", "materiaux_trouves")})
+
     m = simuler(d, SCENES["piege"], materiau, couleur, REALISTE, rng)
-    modele = modeles_mats(d, m)[RETENU]
     for n_vues in NOMBRES_DE_VUES:
         essais = []
         for _ in range(5):
-            vues = rng.choice(int(d["obs_pose"].max()) + 1, n_vues, replace=False)
-            dans = ok & np.isin(d["obs_pose"], vues)[:, None]
-            essais.append(evaluer(d, points, m, materiau, couleur, dans, modele, mesures_mini=10)[1])
+            dans = np.isin(d["obs_pose"], rng.choice(int(d["obs_pose"].max()) + 1, n_vues, replace=False))
+            modele = modeles_mats(d, m, dans)[RETENU]
+            essais.append(evaluer(d, points, m, materiau, couleur, ok & dans[:, None], modele, mesures_mini=10)[1])
         cles = ("points", "part_identifiable", "ari", "ari_identifiables", "ari_lisse", "ari_lisse_identifiables")
         moyennes = {c: [e[c] for e in essais if e[c] is not None] for c in cles}
         noter("vues", str(n_vues), {c: round(float(np.mean(v)), 4) if v else None for c, v in moyennes.items()})
