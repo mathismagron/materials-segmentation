@@ -23,6 +23,7 @@ Tout tourne sur processeur. Durées mesurées sur un PC à 16 cœurs, pour 50 00
 | `matseg/mesures.py` | Lecture de MARTINE (caméras, LED, images, exclusions), points, visibilité, mesures, table |
 | `matseg/verification.py` | Accord avec le modèle mat, contre-épreuves, planche image réelle contre image prédite |
 | `matseg/dome.py` | Étape A : couverture du reflet, lobe GGX, bruit, points identifiables |
+| `matseg/albedo.py` | Image de couleur propre d'une pose sous l'hypothèse d'une surface mate, pour l'affichage (`runs/albedo/`). Aucune étape de la chaîne ne s'en sert |
 | `tests/test_chaine.py` | Échoue si une convention de repère ou l'ordre des LED casse |
 
 Dépendances : numpy, scipy (arbre k-d), trimesh et embreex (lancer de rayons), OpenEXR, matplotlib. Toutes ont une
@@ -188,8 +189,8 @@ uv run python -m matseg.etape_b --objet rock --points 5000 --sortie runs/E010_et
 ```
 uv run python -m matseg.spheres                                     # sphères au format des objets, 15 minutes
 uv run python -m matseg.echelle                                     # échelle absolue et couleur des LED
-uv run python -m matseg.etape_c moka_pot_d8 --points 20000          # segmentation et planche, 5 minutes
-uv run python -m matseg.etape_c sphere_lambertian sphere_specular   # plusieurs objets segmentés ensemble
+uv run python -m matseg.etape_c moka_pot_d8 --points 20000 --chaine origine          # segmentation et planche, 5 minutes
+uv run python -m matseg.etape_c sphere_lambertian sphere_specular --chaine origine   # plusieurs objets segmentés ensemble
 uv run python -m matseg.tous_les_points                             # E011, 25 minutes
 uv run python -m matseg.metaux                                      # E012, 25 minutes
 uv run python -m matseg.nombre_de_materiaux                         # E014, 10 minutes
@@ -211,38 +212,72 @@ uv run python -m matseg.nombre_de_materiaux                         # E014, 10 m
 - Nommer un objet réel `<objet>_<tier>` dans `etape_c`, par exemple `moka_pot_d8`. Sa table de 50 000 points doit
   exister (`matseg.mesures`).
 
-## Temps de calcul, pleine densité et GPU
+## Revue, banc et chaîne révisée (E015 et E016)
 
-Chronométrage du 2026-12-12 sur le PC de développement (16 cœurs, sans GPU), sur les mesures réelles de `rock` en
-d8, avec les réglages retenus à l'étape B. C'est une mesure ponctuelle, faite hors des scripts du dépôt.
+```
+uv run python -m matseg.banc --nom reference                          # chaîne d'origine sur les 35 scènes, 15 minutes
+uv run python -m matseg.banc --version robuste --procs 2 --nom robuste   # chaîne révisée, une heure sans GPU
+uv run python -m matseg.revue                                         # essais de la revue, maillon par maillon
+uv run python -m matseg.etape_c moka_pot_d8                           # un objet réel, chaîne révisée, 6 minutes
+uv run python -m matseg.bilan                                         # bilan.json et figures dans runs/E015_bilan/
+```
 
-| Points | Chargement | Normales et diffus | Coûts | Regroupement | Total |
+| Fichier | Rôle |
+|---|---|
+| `matseg/banc.py` | Les 35 scènes de contrôle (E011, E012, hors famille), préparées une fois et mises en cache dans `runs/E015_cache/` |
+| `matseg/hors_famille.py` | Simulateur de contrôle hors de la famille du modèle ajusté, calé sur des mesures réelles |
+| `matseg/revue.py` | Essais de la revue critique : rugosité du diffus, nombre de matériaux, coût en nats, `lam`, graphe, pics des sphères, écarts réels, ablation |
+| `matseg/calcul.py` | Les parties lourdes en PyTorch, pour processeur et GPU : `preparer` (chaîne d'origine, mêmes résultats) et `preparer_robuste` (chaîne révisée) |
+| `matseg/chaine.py` | `segmenter` (chaîne d'origine) et `segmenter_revisee`, `etiqueter_par_energie`, `chemin_d_elagage` |
+| `matseg/vitesse.py` | Extraits de mesures, chronométrage par étape, comparaison des sorties entre machines |
+| `matseg/bilan.py` | Bilan de la revue : `bilan.json`, figure avant et après, figure des temps, planches des objets réels |
+| `modal_vitesse.py` | Lanceur d'une commande de `matseg` sur un GPU de Modal |
+| `tests/test_revisee.py` | 6 tests sans données : portage identique, lots, ombres manquées, saturation, graphe, élagage |
+
+- La chaîne révisée est la chaîne par défaut depuis le 2026-12-12. `etape_c` la lance sans option et écrit dans
+  `runs/E016_reel/`. `--chaine origine` rejoue E013 tel quel, dans `runs/E013_etape_c/`.
+- La chaîne révisée met les mesures en réflectance absolue avec `ECHELLE_RVB` (canaux égalisés). La chaîne d'origine
+  de `etape_c` applique l'échelle scalaire `ECHELLE`.
+- Une scène du banc se nomme par sa clé, par exemple `e012 | rock d8 | quatre | queue 0.0 | graine 0`.
+  `banc.plan()` les liste toutes.
+- `annoter_moka` (`matseg/etape_c.py`) donne une annotation géométrique approximative de `moka_pot` : poignée et
+  bouton en plastique contre le reste en métal. Elle n'a pas été relue par le groupe.
+
+## Temps de calcul, pleine densité et GPU (E017)
+
+```
+uv run python -m matseg.vitesse extraire rock_d8                                   # extrait des mesures d'une table
+uv run python -m matseg.vitesse mesurer rock_d8 --moteur numpy                     # code d'origine, par étape
+uv run python -m matseg.vitesse mesurer rock_d8 --moteur torch --device cpu        # code porté, sur ce PC
+GPU=L40S modal run modal_vitesse.py python -m matseg.vitesse mesurer rock_d8 --moteur torch --suffixe _gpu_l40s
+uv run python -m matseg.vitesse comparer rock_d8                                   # mêmes sorties ?
+```
+
+Mesuré le 2026-12-12 sur les mesures réelles de `rock` en d8, préparation seule (rugosité du diffus, normales,
+coûts), en secondes. Le détail, `moka_pot` et les conditions sont dans la fiche E017 de `TRACKER.md`.
+
+| Points | PC, code d'origine (numpy) | PC, code porté (PyTorch) | GPU T4 | GPU L40S | GPU A100 |
 |---|---|---|---|---|---|
-| 5 000 | 3 s | 16 s | 13 s | moins de 1 s | 32 s |
-| 20 000 | 9 s | 79 s | 38 s | moins de 1 s | 2 min 5 s |
+| 5 000 | 32,9 | 5,6 | 5,3 | 0,48 | 0,30 |
+| 20 000 | 160,9 | 26,5 | 20,7 | 2,01 | 1,02 |
+| 50 000 | 485,6 | 66,5 | 52,2 | 5,00 | 2,50 |
 
-- Le temps est proportionnel au nombre de points : environ 6 ms par point.
-- La table des mesures se construit une fois par objet : 1 min 46 s pour 50 000 points en d8 (`lego`), 2 min 56 s
-  en d4 (`lego`), 3 min 44 s en d4 (`sneakers`).
-- Extrapolé, non mesuré : 5 minutes de segmentation pour 50 000 points, 31 minutes pour 300 000, soit un point par
-  pixel en d8. Avec la table (7 minutes), environ 40 minutes par objet sur processeur.
+- Le code porté (`matseg/calcul.py`) donne les mêmes étiquettes que le code d'origine, sur processeur comme sur GPU.
+- Le temps est proportionnel au nombre de points. Extrapolé à 300 000 points, soit un point par pixel en d8, non
+  mesuré : 49 minutes avec le code d'origine, 7 minutes porté sur ce PC, 30 s sur L40S.
+- La T4 n'apporte rien : le calcul est en double précision, qu'elle traite mal. Prendre une L40S ou une A100.
+- Les points sont traités par lots de 300 000 observations (`calcul.LOT`) : 1,7 Go de mémoire de GPU quelle que
+  soit la densité.
+- Le lanceur `modal_vitesse.py` n'envoie que le dossier `matseg/`. Les données passent par un Volume, sous forme
+  d'extraits (`matseg.vitesse extraire`). Sous Git Bash, exporter `MSYS_NO_PATHCONV=1` avant `modal volume put`,
+  sinon le chemin distant est converti en chemin Windows.
+- La table des mesures se construit une fois par objet, sur processeur : 1 min 46 s pour 50 000 points en d8
+  (`lego`), 2 min 56 s en d4 (`lego`), 3 min 44 s en d4 (`sneakers`).
 
-Reste à faire pour tourner à pleine densité. C'est nécessaire, et le GPU n'y change rien :
+Reste à faire pour tourner à pleine densité :
 
-- **Ajustement par blocs de points.** À 300 000 points, la seule colonne des directions de lumière pèse environ
-  6 Go en mémoire. Chaque point se décide seul, le découpage est donc simple. Seul le regroupement final voit tous
-  les points, et sa matrice de coûts reste petite (300 000 × 209).
 - **Table allégée.** Elle fait 3,3 Go pour 50 000 points, donc environ 20 Go pour 300 000. Elle garde des colonnes
-  redondantes : `rvb_E` se déduit de `rvb` et de `E`.
-
-Reste à faire pour le GPU. C'est un confort, pas une nécessité :
-
-- **Portage sur PyTorch** de `matseg/ajustement.py` et de l'affinage des normales de `matseg/diffus.py`. Ce ne
-  sont que des opérations sur des tableaux. Le même code tourne alors sur processeur, sur NVIDIA et sur AMD : seul
-  l'appareil visé change, et la version de PyTorch à installer.
-- **Mesurer le gain de vitesse.** Aucune mesure sur GPU n'existe. Le faire sur une L40S du cluster, dont le temps
-  compte dans le quota (Q17).
-- Le lancer de rayons de la table reste sur processeur.
-- Sous Windows, PyTorch pour AMD ne couvre qu'une liste de cartes et demande Python 3.12
-  ([documentation d'AMD](https://rocm.docs.amd.com/projects/radeon-ryzen/en/latest/), lue le 2026-12-12). La puce
-  graphique intégrée du PC de développement n'y figure pas. Le projet est en Python 3.13.
+  redondantes : `rvb_E` se déduit de `rvb` et de `E`. Le lancer de rayons reste sur processeur.
+- **Regroupement et étiquetage.** Ils restent en numpy et scipy sur processeur : 12 s à 50 000 points pour la
+  chaîne d'origine, 23 à 92 s pour l'étiquetage par énergie de la chaîne révisée.
+- **Simple précision.** Elle rendrait la T4 utile, mais demande de vérifier les lobes les plus étroits.
