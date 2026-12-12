@@ -25,24 +25,35 @@ identifiant. Jusqu'au 2026-12-12, ils étaient suivis ici : le journal en garde 
 
 - [ ] P6. Validation de cette méthode. Orientation hybride (signature de matériau apprise sur synthétique, puis regroupement
   non supervisé par objet). L'analyse approfondie de l'état de l'art est faite le 2026-12-11
-  (`choix-de-la-methode.md`). Une proposition détaillée, en version 2, attend la validation du
-  groupe et des encadrants : `proposition-methode.md`. Ajustement physique par objet comme méthode principale,
-  encodeur appris par point comme part apprise, sans gros modèle d'image au cœur.
+  (`choix-de-la-methode.md`). Proposition détaillée, en version 2 : `proposition-methode.md`. Ajustement physique
+  par objet comme méthode principale, encodeur appris par point comme part apprise, sans gros modèle d'image au cœur.
+  Réponse des encadrants du 2026-12-12 : la méthode reste une piste sur cette branche, `main` ne la valide pas pour
+  l'instant (décision du 2026-12-12 ci-dessous).
 
 Ce que cette méthode apporte aux points ouverts du socle :
 
 - Q10 (modèle 3D). Cette méthode se sert du maillage pour la visibilité, les ombres portées, les distances aux LED
   et une première normale, qu'elle affine ensuite par point à partir des images (E008).
-- Q13 (modèle pré-entraîné). Dans la version 2 de la proposition, il ne reste que SAM 2, pour proposer des régions au
-  palier à une vue. Il ne produit que des contours, aucune carte de réflectance.
-- Q15 (écart minimal entre deux matériaux). La version 2 de la proposition en fait un réglage explicite. Ordre de
-  grandeur de l'écart séparable, en simulation (E010) : un rapport de rugosité de 1,5 à partir de α = 0,2, de 2 à 3
-  pour α = 0,1. Le nombre de matériaux se règle par un gain minimal de résidu, bon entre 0,05 et 0,1 sur les scènes
-  testées.
-- Q17 (quota de calcul). La version 2 de la proposition demande environ 5 jours-GPU, rendu compris. Une ou deux
-  cartes suffisent. Élément du 2026-12-12 : l'ajustement physique tourne sur processeur, environ 40 minutes par objet
-  à un point par pixel (extrapolé de mesures à 5 000 et 20 000 points, `mesures-par-point.md`). Il ne demande donc
-  pas de GPU.
+- Q13 (segmenteur d'images pré-entraîné). Dans la version 2 de la proposition, il ne reste que SAM 2, pour proposer
+  des régions au palier à une vue. Il ne produit que des contours, aucune carte de réflectance. Question reformulée
+  dans le socle le 2026-12-12, les encadrants n'avaient pas compris la première version. En attendant leur réponse,
+  le palier à une vue doit marcher aussi avec de simples superpixels.
+- Q14 (métaux colorés, tranché le 2026-12-12 : deux matériaux). L'ajustement actuel ne le permet pas : la force du
+  reflet `s` est la même sur les trois canaux (`matseg/ajustement.py`, fonction `couts`), donc tout reflet ajusté est
+  gris. Un or et un acier de même rugosité tombent sur le même candidat. Voir S16.
+- Q15 (écart minimal entre deux matériaux, à mesurer selon les encadrants). La version 2 de la proposition en fait un
+  réglage explicite. Ordre de grandeur de l'écart séparable, en simulation (E010) : un rapport de rugosité de 1,5 à
+  partir de α = 0,2, de 2 à 3 pour α = 0,1. Le nombre de matériaux se règle par un gain minimal de résidu, bon entre
+  0,05 et 0,1 sur les scènes testées. Le bois, dont la rugosité varie, doit rester un seul matériau, alors que
+  l'ajustement donne un seul lobe de reflet par matériau. Voir S17.
+- Q16 (zones incertaines, tranché le 2026-12-12 : refusées). Tout point doit recevoir un matériau. La sortie
+  « incertain » prévue par la proposition est abandonnée. Les points non identifiables (Q18) doivent être étiquetés
+  quand même, par leurs voisins sur le maillage (coupe de graphe ou propagation). Le chiffre qui compte devient l'ARI
+  sur tous les points, 0,835 dans E010, et plus seulement celui des points identifiables.
+- Q17 (calcul, pas de quota fixe d'après `docs/cluster.md`). La version 2 de la proposition demande environ 5
+  jours-GPU, rendu compris. Une ou deux cartes suffisent. Élément du 2026-12-12 : l'ajustement physique tourne sur
+  processeur, environ 40 minutes par objet à un point par pixel (extrapolé de mesures à 5 000 et 20 000 points,
+  `mesures-par-point.md`). Il ne demande donc pas de GPU.
 
 ### Propres à la méthode
 
@@ -99,6 +110,14 @@ Ce que cette méthode apporte aux points ouverts du socle :
 - [ ] S14. Le relief fin sépare-t-il les matières mates ? Sur `sneakers`, le tissu et le caoutchouc ont-ils des
   reliefs distincts à l'échelle d'un pixel en d4 ? Le maillage scanné contient-il déjà ce relief ? Étape A bis de
   la proposition.
+- [ ] S16. Comment séparer deux métaux de couleurs différentes (Q14) sans laisser la couleur diffuse peser ? Piste : une
+  force de reflet par canal et par matériau. Elle se calcule par moindres carrés dans chaque groupe, comme la couleur
+  diffuse d'un point. Un point ne garde aucune couleur propre de reflet, seul le matériau en a une. À tester en
+  simulation, avec un or et un acier de même rugosité, et avec la scène piège de E010, qui ne doit pas se dégrader.
+- [ ] S17. Comment garder un seul matériau quand la rugosité varie dans l'espace, comme les veines du bois (Q15) ?
+  Avec un seul lobe par matériau, l'ajustement découpera le bois en plusieurs groupes. Pistes : un matériau décrit par
+  une plage de rugosités plutôt qu'une valeur, ou une fusion des groupes voisins dont les rugosités se suivent sans
+  frontière nette. À tester sur une scène simulée à rugosité qui varie doucement.
 - [x] S13. L'exposition est-elle la même à toutes les poses et pour toutes les LED d'un objet de MARTINE ? Oui pour
   `lego` et `sneakers`, vérifié le 2026-12-11 : ouverture, sensibilité (100 ISO) et temps de pose identiques sur
   les 2 520 images de chacun, et entre les deux objets (lu dans `sfm.json`). Les intensités des LED sont relatives,
@@ -117,6 +136,7 @@ qui sont propres à cette méthode.
 | 2026-12-11 | Méthode (P6) : orientation hybride à confirmer après l'analyse de l'état de l'art. SAMa peut inspirer la méthode et sert de référence à battre. Le réseau peut être gros, entraîné sur le cluster | Choix du groupe. Remplace la décision « petit réseau » prise plus tôt le même jour |
 | 2026-12-11 | Proposition de méthode réécrite (version 2) : ajustement physique par objet comme méthode principale, encodeur appris par point comme part apprise, sans gros modèle d'image au cœur. La version 1 (tronc DINOv3 gelé, attention sur l'axe lumière) est abandonnée. La version 2 reste à valider par le groupe et les encadrants, P6 n'est pas tranché | Relecture critique : sous un dôme fixé à la caméra, le signal est dans les mesures d'un point sur toutes ses vues, pas dans les images. Chances de bons résultats jugées meilleures, pour moins de calcul |
 | 2026-12-12 | Cette méthode a sa branche, `methode/ajustement-physique`, et son dossier, `methode-ajustement-physique/`, avec ce tracker. Les questions et les décisions communes passent dans le socle (`PROJET.md`). Les branches `docs/etat-de-l-art-methode`, `feat/mesures-par-point` et `exp/E010-etape-b` y sont reprises | Demande d'un membre du groupe : séparer le socle, qui change rarement, des méthodes, qui peuvent être plusieurs |
+| 2026-12-12 | La méthode reste une piste sur sa branche, non validée sur `main` (P6). Plus de sortie « incertain » : tout point reçoit un matériau (Q16). Le métal coloré (S16) et la rugosité variable (S17) entrent dans le plan | Réponses des encadrants du 2026-12-12, reportées dans le socle (`PROJET.md`) |
 
 ## Journal
 
@@ -337,6 +357,19 @@ qui sont propres à cette méthode.
   jour, avec la branche du socle une fois fusionnée. Le dépôt distant ne garde que `main` et
   `methode/ajustement-physique`.
 - Reste à faire : reprendre l'étape C.
+
+### 2026-12-12 Réponses des encadrants
+
+- Auteur : xelema, avec un agent. Branche : `docs/reponses-encadrants-methode`, partie de
+  `methode/ajustement-physique`. Le socle est modifié à part, sur `docs/reponses-encadrants`, partie de `main`.
+- Réponses des encadrants aux questions de la proposition, reportées dans le socle : la méthode reste une piste (P6),
+  relief fin confirmé et bois d'un seul matériau (Q15), or et acier distincts (Q14), pas de zone « incertaine »
+  (Q16), téléchargements de MARTINE et MERL acceptés mais différés. Q13 n'a pas été comprise et a été reformulée.
+  Pas de quota chiffré (Q17) : la documentation de Vulcan dit qu'il n'y en a pas (`docs/cluster.md`).
+- Conséquences pour la méthode : sortie « incertain » abandonnée, nouvelles questions S16 (métal coloré) et S17
+  (rugosité variable). Constat sur le code : la force du reflet est la même sur les trois canaux, l'ajustement ne
+  sait donc pas séparer deux métaux de couleurs différentes.
+- Reste à faire : S16 et S17 en simulation, étiqueter les points non identifiables, figer Q18, étape C.
 
 ## Expériences
 
@@ -852,9 +885,8 @@ haut, deviennent les précédents directs de la méthode principale et sont à l
 
 ## Prochaines étapes
 
-1. Valider la version 2 de la proposition (`proposition-methode.md`) en groupe, puis avec les encadrants, avec
-   les questions Q13 à Q17. Figer les critères de réussite. Reporter la décision ici (P6) et dans le tableau
-   « Méthodes » de `PROJET.md`, par une modification du socle.
+1. Fait le 2026-12-12 : questions Q13 à Q17 posées aux encadrants. La méthode reste une piste (P6). Reste Q13,
+   reformulée, à leur reposer.
 2. Fait le 2026-12-11 : calibration des LED et sphères de calibration téléchargées, exposition vérifiée (S13),
    données décrites dans `docs/martine.md`.
 3. Fait (E007 et E008) : mesures par point sur `lego` et sur `rock`, chaîne vérifiée sur les deux, étape A sur
@@ -862,12 +894,15 @@ haut, deviennent les précédents directs de la méthode principale et sont à l
    `mesures-par-point.md`.
 4. Figer la définition des points identifiables (Q18) avec les critères de réussite.
 5. Fait le 2026-12-12 (E010) : étape B, ajustement physique sur des matériaux pièges simulés sur `rock`. Critères
-   atteints en simulation. Restent la coupe de graphe, les sorties « incertain » et « hors modèle », et le métal.
+   atteints en simulation. Restent la coupe de graphe et le métal. Les sorties « incertain » et « hors modèle »
+   sont abandonnées (Q16, 2026-12-12) : il faut étiqueter tous les points, y compris les non identifiables.
+   - À faire en simulation, avant l'étape C : séparer deux métaux de couleurs différentes (S16), garder un seul matériau
+     quand la rugosité varie (S17), et étiqueter les points non identifiables par leurs voisins.
 6. Étape C, sur le réel, dans l'ordre décidé le 2026-12-12 : les deux sphères de calibration, `moka_pot`, puis
    `plate`, `sneakers`, et `lego` en dernier (S12, Q12).
 7. Étape A bis, sur processeur : cartes de relief fin sur `sneakers` (S14). Elle dit si la précision de P1 sur le
    tissu et le caoutchouc est tenable avec ces images.
-8. Étape C bis, sur processeur, après téléchargement de MERL : séparabilité de vraies matières sous le dôme (S15).
+8. Étape C bis, sur processeur, après téléchargement de MERL (accepté, différé faute de place) : séparabilité de vraies matières sous le dôme (S15).
 9. Selon leur résultat : encodeur appris sur simulation (étape D, un jour-GPU), entraîné sur des dispositifs tirés
    au hasard (P8), après accord sur le calcul (Q17).
 10. Pleine densité, nécessaire avant de traiter tous les objets à un point par pixel : ajustement par blocs de
