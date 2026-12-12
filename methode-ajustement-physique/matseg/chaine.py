@@ -1,7 +1,7 @@
 """La chaîne de segmentation complète, la même pour la simulation et pour le réel.
 
 1. Rugosité du diffus de l'objet : celle qui laisse le plus petit résidu mat (E008).
-2. Normale de chaque point : par le diffus s'il l'explique, sinon par le centre de son reflet (E012).
+2. Normale de chaque point : par un pic net, par le diffus, par le centre du reflet ou par le maillage (E012, E013).
 3. Coût de chaque matériau candidat pour chaque point, couleur diffuse éliminée (E010). Diélectriques et métaux.
 4. Matériaux ajoutés un à un, nombre de matériaux par le gain minimal de résidu (E010).
 5. Coupe de graphe sur tous les points, vus ou non : chaque point reçoit un matériau (E011).
@@ -56,7 +56,7 @@ def segmenter(d, m, tous, vus, metaux=True, lams=(LAM,), k=None):
     graphe = aj.graphe_voisins(tous, VOISINS)
     totaux = np.array([e[2] for e in etapes])
     coupes = {lam: couper_et_elaguer(u, graphe, lam, choisis) for lam in lams}
-    gardes = coupes[lams[0]][1]
+    gardes = coupes.get(LAM, coupes[lams[0]])[1]
     return {
         "par_lam": {lam: c[0] for lam, c in coupes.items()},
         "brut": u.argmin(1),
