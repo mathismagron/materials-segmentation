@@ -312,6 +312,7 @@ ancienne décision. Les décisions propres à une méthode sont dans son `TRACKE
 | 2026-12-12 | Tout point reçoit un matériau. Pas de zone « incertaine » ni « hors modèle » sans étiquette (Q16) | Réponse des encadrants |
 | 2026-12-12 | L'ajustement physique reste une piste sur sa branche. `main` ne valide aucune méthode pour l'instant (P6) | Choix des encadrants |
 | 2026-12-12 | Maillages des autres objets de MARTINE et BRDF MERL acceptés, téléchargés seulement au moment voulu | Réponse des encadrants. Place disque limitée |
+| 2026-12-13 | Une branche de tâche se fusionne dans la branche de sa méthode sans demande de fusion. La demande de fusion relue ne reste obligatoire que vers `main`. Précise la décision du 2026-12-11 sur le travail en branches | Demande d'un membre du groupe |
 
 ## Points du socle encore ouverts
 
