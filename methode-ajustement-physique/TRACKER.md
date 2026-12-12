@@ -333,8 +333,9 @@ qui sont propres à cette méthode.
   par un second membre.
 - Les branches `docs/etat-de-l-art-methode`, `feat/mesures-par-point` et `exp/E010-etape-b` sont reprises en entier
   dans celle-ci. Les deux dernières l'étaient déjà. Pour la première, vérifié ligne à ligne : ses deux derniers
-  commits n'apportaient aucun contenu absent d'ici ou du socle. Elles existent encore sur le dépôt distant, où
-  elles ne servent plus et peuvent être supprimées.
+  commits n'apportaient aucun contenu absent d'ici ou du socle. Elles ont été supprimées du dépôt distant le même
+  jour, avec la branche du socle une fois fusionnée. Le dépôt distant ne garde que `main` et
+  `methode/ajustement-physique`.
 - Reste à faire : reprendre l'étape C.
 
 ## Expériences
