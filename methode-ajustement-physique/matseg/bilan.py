@@ -221,7 +221,8 @@ def tracer_avant_apres(lignes, chemin):
 
 def vitesse():
     """Temps par étape, objet et taille : code d'origine et code porté sur ce PC, code porté sur chaque GPU."""
-    local = {(r["objet"], r["points"], r["moteur"]): r for r in map(lire, Path("runs/E015_vitesse").glob("*_*_*.json")) if "essai" not in str(r)}
+    fichiers = [f for f in Path("runs/E015_vitesse").glob("*_*_*.json") if "essai" not in f.name]
+    local = {(r["objet"], r["points"], r["moteur"]): r for r in map(lire, fichiers)}
     gpu = {}
     for f in list((GPU / "E015_vitesse").glob("*gpu*.json")):
         r = lire(f)
