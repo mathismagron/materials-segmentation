@@ -39,13 +39,25 @@ def couper_et_elaguer(u, graphe, lam, choisis):
         u, choisis = u[:, ~petits], [c for c, p in zip(choisis, petits) if not p]
 
 
-def segmenter(d, m, tous, vus, metaux=True, lams=(LAM,), k=None):
-    """Étiquettes de tous les points `tous` (dont `vus` sont ceux de `d`, dans l'ordre), pour chaque `lam`."""
+def preparer(d, m, metaux=True):
+    """La partie lente, étapes 1 à 3 : rugosité du diffus, normales, coût de chaque candidat pour chaque point vu."""
     ok = d["drapeaux"] == 0
     sigma = choisir_sigma(d, m)
     n, info = normales(d, m, sigma)
     cout, candidats, _ = aj.couts(d, m, n, ok, sigma, True, PLANCHER, RASANT, metaux=metaux)
     n_mesures = aj.nombre_de_mesures(d, n, ok, RASANT)
+    return {"cout": cout, "candidats": candidats, "n_mesures": n_mesures, "sigma": sigma, "info_normales": info, "normales": n}
+
+
+def segmenter(d, m, tous, vus, metaux=True, lams=(LAM,), k=None):
+    """Étiquettes de tous les points `tous` (dont `vus` sont ceux de `d`, dans l'ordre), pour chaque `lam`."""
+    return etiqueter(preparer(d, m, metaux), tous, vus, lams, k)
+
+
+def etiqueter(prep, tous, vus, lams=(LAM,), k=None):
+    """Étapes 4 à 6, à partir des coûts de `preparer` : matériaux, nombre, coupe de graphe, élagage."""
+    cout, candidats, n_mesures, sigma = prep["cout"], prep["candidats"], prep["n_mesures"], prep["sigma"]
+    info, n = prep["info_normales"], prep["normales"]
     assez = n_mesures >= MESURES_MINI
     etapes = aj.regrouper(cout[assez], K_MAX)
     k = k or aj.nombre_de_materiaux(etapes, GAIN_MINI)
