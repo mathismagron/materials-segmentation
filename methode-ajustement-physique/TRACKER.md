@@ -1,7 +1,11 @@
-# Tracker de recherche
+# Tracker de la méthode « ajustement physique »
 
-Versionné dans le dépôt. Questions ouvertes, décisions datées, journal, expériences, lectures. L'état de référence du
-projet est dans `PROJET.md`, les règles de travail dans `AGENTS.md`.
+Suivi de cette méthode : questions ouvertes, décisions datées, journal, expériences, lectures, prochaines étapes. Le
+socle du projet (problème, définition d'un matériau, données, décisions communes) est dans `PROJET.md`, à la racine du
+dépôt, et ce tracker ne le recopie pas. Les règles de travail sont dans `AGENTS.md`.
+
+Les chemins de ce fichier partent du dossier de la méthode. Font exception `PROJET.md`, `AGENTS.md` et les chemins qui
+commencent par `docs/`, qui partent de la racine du dépôt.
 
 Règles :
 
@@ -13,75 +17,35 @@ Règles :
 
 ## Questions ouvertes
 
-### Délimitation de la problématique
+### Socle
 
-Le détail est dans `PROJET.md`, section « Choix qui délimitent le problème ».
+Les choix P1 à P8 et les questions Q2 à Q17 appartiennent au socle. Ils sont dans `PROJET.md`, sections « Choix qui
+délimitent le problème », « Points du socle encore ouverts » et « Questions closes ». Ce tracker y renvoie par leur
+identifiant. Jusqu'au 2026-12-12, ils étaient suivis ici : le journal en garde la trace.
 
-- [x] P1. Définition d'un matériau. Tranché le 2026-12-11 : même comportement sous l'éclairage, couleur libre.
-  L'albédo ne joue aucun rôle.
-- [ ] P2. Géométrie. Un modèle 3D est donné, mais la façon de l'obtenir et de s'en servir n'est pas tranchée (Q10).
-- [x] P3. Éclairage. Tranché le 2026-12-11 : LED calibrées et connues.
-- [x] P4. Nombre de matériaux. Tranché le 2026-12-11 : toujours estimé.
-- [x] P5. Matériaux hors périmètre. Tranché le 2026-12-11 avec l'encadrant : aucun au départ. Transparents et
-  translucides inclus mais à risque, exclus si c'est trop compliqué.
-- [ ] P6. Nature de la méthode. Orientation hybride (signature de matériau apprise sur synthétique, puis regroupement
+- [ ] P6. Validation de cette méthode. Orientation hybride (signature de matériau apprise sur synthétique, puis regroupement
   non supervisé par objet). L'analyse approfondie de l'état de l'art est faite le 2026-12-11
-  (`docs/etat-de-l-art/choix-de-la-methode.md`). Une proposition détaillée, en version 2, attend la validation du
-  groupe et des encadrants : `docs/proposition-methode.md`. Ajustement physique par objet comme méthode principale,
+  (`choix-de-la-methode.md`). Une proposition détaillée, en version 2, attend la validation du
+  groupe et des encadrants : `proposition-methode.md`. Ajustement physique par objet comme méthode principale,
   encodeur appris par point comme part apprise, sans gros modèle d'image au cœur.
-- [x] P7. Support de la sortie. Tranché le 2026-12-11 : une vue d'abord, puis le maillage.
 
-### Pour les encadrants
+Ce que cette méthode apporte aux points ouverts du socle :
 
-- [x] Q2. Entrées de la méthode. Répondu le 2026-12-11 : uniquement les photos et le modèle 3D. Les caméras et la
-  calibration des LED accompagnent les photos de MARTINE (P3).
-- [x] Q3. Segmentation de référence des objets réels. Répondu le 2026-12-11 : il n'y en a pas. C'est un sujet de
-  recherche, l'objectif est de faire mieux que les solutions existantes.
-- [ ] Q5. Calcul. Cluster Vulcan relevé le 2026-12-08 (`docs/cluster.md`) : environ 250 nœuds de 4 L40S 48 Go,
-  home 50 Gio, scratch 5 Tio, Internet sur le nœud de connexion seulement, PyTorch 2.14.1 en roue. `blender/4.2.8` y
-  voit la L40S en CUDA et en OptiX. Reste à mesurer le temps d'un rendu sur L40S.
-- [ ] Q6. Échéance, livrables (rapport, soutenance, code) et composition du groupe.
-- [x] Q7. Dispositif. Répondu le 2026-12-11 : celui des encadrants a 126 poses et 16 LED, mais le projet part sur les
-  données de MARTINE (30 LED).
-- [x] Q9. Étiquettes de matériau de MARTINE. Répondu le 2026-12-11 : l'encadrant n'en a pas (voir Q11).
-- [ ] Q13. Un modèle pré-entraîné est-il compatible avec « pas de cartes de réflectance estimées au préalable » ?
-  Dans la version 2 de la proposition, il ne reste que SAM 2, pour proposer des régions au palier à une vue. Il ne
-  produit que des contours, aucune carte de réflectance.
-- [ ] Q14. Deux métaux de couleurs différentes et de même rugosité (or et acier polis) font-ils un seul matériau ?
-  P1 dit oui, à confirmer.
-- [ ] Q15. À partir de quel écart de brillance deux zones sont-elles deux matériaux ? Et un matériau dont la rugosité
-  varie dans l'espace (veines du bois, rouille partielle) fait-il un ou plusieurs matériaux ? La version 2 de la
-  proposition en fait un réglage explicite, l'écart minimal entre deux matériaux. Tranché en partie par le groupe le
-  2026-12-11, à confirmer avec les encadrants : un tissu et un caoutchouc de même couleur sont deux matériaux, le
-  relief fin compte. Restent un seul matériau : deux surfaces lisses et mates de couleurs différentes, que seule la
-  couleur distingue. Ordre de grandeur de l'écart séparable, en simulation (E010) : un rapport de rugosité de 1,5
-  à partir de α = 0,2, de 2 à 3 pour α = 0,1. Le nombre de matériaux se règle par un gain minimal de résidu, bon
-  entre 0,05 et 0,1 sur les scènes testées.
-- [ ] Q16. Sur une seule vue, un point qui ne montre aucun reflet peut rester indécidable. Une sortie avec des zones
-  « incertaines » est-elle acceptable pour le premier palier ?
-- [ ] Q17. Combien de L40S en même temps, et pendant combien de jours, peut-on utiliser sur le quota de l'encadrant ?
-  La version 2 de la proposition demande environ 5 jours-GPU, rendu compris. Une ou deux cartes suffisent.
-  Élément du 2026-12-12 : l'ajustement physique tourne sur processeur, environ 40 minutes par objet à un point par
-  pixel (extrapolé de mesures à 5 000 et 20 000 points, `docs/mesures-par-point.md`). Il ne demande donc pas de GPU.
+- Q10 (modèle 3D). Cette méthode se sert du maillage pour la visibilité, les ombres portées, les distances aux LED
+  et une première normale, qu'elle affine ensuite par point à partir des images (E008).
+- Q13 (modèle pré-entraîné). Dans la version 2 de la proposition, il ne reste que SAM 2, pour proposer des régions au
+  palier à une vue. Il ne produit que des contours, aucune carte de réflectance.
+- Q15 (écart minimal entre deux matériaux). La version 2 de la proposition en fait un réglage explicite. Ordre de
+  grandeur de l'écart séparable, en simulation (E010) : un rapport de rugosité de 1,5 à partir de α = 0,2, de 2 à 3
+  pour α = 0,1. Le nombre de matériaux se règle par un gain minimal de résidu, bon entre 0,05 et 0,1 sur les scènes
+  testées.
+- Q17 (quota de calcul). La version 2 de la proposition demande environ 5 jours-GPU, rendu compris. Une ou deux
+  cartes suffisent. Élément du 2026-12-12 : l'ajustement physique tourne sur processeur, environ 40 minutes par objet
+  à un point par pixel (extrapolé de mesures à 5 000 et 20 000 points, `mesures-par-point.md`). Il ne demande donc
+  pas de GPU.
 
-### Pour le groupe
+### Propres à la méthode
 
-- [ ] Q10. Modèle 3D. Comment l'obtenir et à quoi il sert dans la méthode ? Pour l'instant, maillage scanné de MARTINE
-  et maillage exact du synthétique. Options : garder le maillage scanné, reconstruire par stéréophotométrie
-  multi-vues (Li 2020, RNb-NeuS2, SuperNormal, que les convertisseurs de MARTINE prennent en charge, ou DyNSR), ou
-  dégrader le maillage (bruit, lissage, décimation). À trancher quand l'usage du maillage dans la méthode sera connu.
-- [x] Q11. Étiquettes de matériau de MARTINE. Tranché le 2026-12-11 : on pourra annoter à la main quelques objets, mais
-  ce n'est pas le gros du travail. Les chiffres viennent surtout du jeu de synthèse, et le reste de MARTINE sert à une
-  vérification à l'œil.
-- [ ] Q12. MARTINE a-t-il assez d'objets à plusieurs matériaux ? Sinon, tester aussi sur OpenIllumination ou un autre
-  jeu. Observé sur les images par un membre du groupe le 2026-12-11 : `lego` est fait presque d'un seul plastique, en
-  de nombreuses couleurs, avec quelques briques transparentes. `sneakers` a beaucoup de matières différentes, toutes
-  blanches. Chacun des deux pièges a donc un objet réel : « un matériau, plusieurs couleurs » pour `lego`, « même
-  couleur, matériaux différents » pour `sneakers`. Des matières mates qui ne diffèrent que par leur relief fin
-  (tissu, caoutchouc) doivent être séparées : décision du 2026-12-11, voir Q15. Objets retenus le 2026-12-12 d'après
-  les vignettes du site, à confirmer sur les images : `moka_pot` (métal et plastique noir, téléchargé), `plate`
-  (céramique émaillée multicolore) et `straw_hat` (paille et ruban de tissu), non téléchargés. Les autres objets
-  restent à regarder.
 - [ ] Q18. Définition des points « identifiables », proposée par E007 et à figer avec les critères de réussite avant
   l'étape B. Toutes vues : au moins 2 mesures valides à moins de 10° du reflet et au moins 30 à plus de 20° (71 % de
   la surface de `lego`). Une vue : au moins 1 mesure valide à moins de 10° (7 % des points d'une vue en moyenne).
@@ -140,36 +104,19 @@ Le détail est dans `PROJET.md`, section « Choix qui délimitent le problème �
   les 2 520 images de chacun, et entre les deux objets (lu dans `sfm.json`). Les intensités des LED sont relatives,
   à une échelle commune près.
 
-Le second rapport et `docs/proposition-methode.md` donnent une réponse provisoire à S1 à S8. Elle reste à confirmer
+Le second rapport et `proposition-methode.md` donnent une réponse provisoire à S1 à S8. Elle reste à confirmer
 par les étapes A à H de la proposition.
 
 ## Décisions
 
+Les décisions du socle sont dans `PROJET.md`, section « Décisions actées du socle ». Ce tableau ne garde que celles
+qui sont propres à cette méthode.
+
 | Date | Décision | Raison |
 |---|---|---|
-| 2026-12-04 | Données de synthèse avec Blender 4.2.8 (module du cluster, même version en portable sur le PC), Cycles, Principled BSDF en GGX simple, EXR linéaire, sans débruitage, sans échantillonnage adaptatif, sans écrêtage, graine par vue | Rendus reproductibles et photométrie non faussée |
-| 2026-12-11 | Objectif recadré avec les encadrants : segmenter par matériau à partir des images multi-vues et multi-éclairages, et d'un modèle 3D, sans cartes de réflectance estimées au préalable. Remplace tous les caps précédents | Demande des encadrants |
-| 2026-12-11 | Avant toute implémentation, délimiter la problématique (P1 à P7) et analyser l'état de l'art | Demande des encadrants et du groupe |
-| 2026-12-11 | Développement sur un jeu de synthèse Blender qui ressemble au plus près à MARTINE pour les matériaux et le dispositif, sur des formes aléatoires | Vérité terrain exacte, cas pièges à volonté, entrées au plus près du réel. La forme importe peu en principe |
-| 2026-12-11 | DyNSR mis de côté. À terme, une méthode qui fonctionne pourra y être intégrée | Demande des encadrants |
-| 2026-12-11 | Délimitation : un matériau est défini par son comportement sous l'éclairage, couleur libre (P1). LED calibrées (P3). Nombre de matériaux toujours estimé (P4). Sortie sur une vue, puis sur le maillage (P7). Aucun matériau exclu au départ, transparents et translucides inclus mais à risque (P5) | Choix du groupe, avec l'encadrant pour P5 |
-| 2026-12-11 | Données réelles : MARTINE (30 LED), pas le dispositif des encadrants (126 poses, 16 LED). Entrées de la méthode : uniquement les photos (avec caméras et LED calibrées) et un modèle 3D | Réponses de l'encadrant (Q2, Q7) |
-| 2026-12-11 | Un même matériau en deux couleurs reste un seul matériau. Sortie : une carte abstraite (« matériau 1, matériau 2... »), sans noms ni propriétés. Réglages : 84 poses et 30 LED, comme MARTINE | Réponses de l'encadrant |
-| 2026-12-11 | Scène piège du jeu de synthèse : 3 zones de couleur et 3 zones de matériau qui se croisent, chaque matériau sur 2 couleurs | Idée de l'encadrant : mesure directement si la méthode ignore l'albédo |
-| 2026-12-11 | Tous les rendus Blender, leurs sorties et les scripts de rendu non commités supprimés. Restent les données sources et le savoir-faire écrit dans `docs/` | Repartir proprement sur la nouvelle problématique |
-| 2026-12-11 | Alignement avec le document de Mathis (« Segmentation d'objets par matériaux : état de l'art et pipeline proposé »). On garde notre définition du matériau : l'albédo ne doit jouer aucun rôle, l'identité visuelle de SAMa et Materialistic est écartée | Choix du groupe |
 | 2026-12-11 | Méthode (P6) : orientation hybride à confirmer après l'analyse de l'état de l'art. SAMa peut inspirer la méthode et sert de référence à battre. Le réseau peut être gros, entraîné sur le cluster | Choix du groupe. Remplace la décision « petit réseau » prise plus tôt le même jour |
-| 2026-12-11 | Données : MARTINE et le jeu de synthèse Blender. OpenIllumination ou un autre jeu si MARTINE manque d'objets à plusieurs matériaux. Objaverse si la forme s'avère importer | Choix du groupe |
-| 2026-12-11 | Annotation : quelques objets réels pourront être annotés à la main, sans que ce soit le gros du travail. Les chiffres viennent surtout du synthétique. Remplace « pas d'étiquettes pour MARTINE » | Choix du groupe |
-| 2026-12-11 | Géométrie (P2, Q10) : pas encore tranchée. Provisoirement, maillage scanné de MARTINE et maillage exact du synthétique | Choix du groupe |
-| 2026-12-11 | La documentation (`PROJET.md`, `TRACKER.md`, `AGENTS.md`, `CLAUDE.md`, `docs/`) est versionnée dans le dépôt et fait foi. Remplace la décision du 2026-12-04 qui la gardait locale | Coordination du groupe : tout le monde a les mêmes informations |
-| 2026-12-11 | Travail en branches, commits réguliers, revue avant fusion dans `main`, mise à jour de la doc dans la même branche que le travail (règles dans `AGENTS.md`) | Travail à plusieurs, humains et agents, sans perte d'information |
-| 2026-12-11 | L'article de DyNSR (copie de relecture confidentielle) ne doit pas être dans le dépôt, qui est public | Confidentialité de la relecture |
-| 2026-12-11 | Calcul sobre : environ 5 jours d'utilisation du cluster, nombre de L40S en parallèle à demander (Q17). Pas de ré-entraînement d'un gros modèle. Remplace « le réseau peut être gros, entraîné sur le cluster » du même jour | Le calcul est pris sur le quota de l'encadrant, à ne pas épuiser |
-| 2026-12-11 | Le relief fin de la surface fait partie du matériau : un tissu et un caoutchouc de même couleur sont deux matériaux, même mats tous les deux. Un motif imprimé reste de la couleur et ne compte pas. Précise P1, à confirmer avec les encadrants (Q15) | Choix du groupe, à partir de `sneakers`, faite de plusieurs matières toutes blanches. Une définition limitée aux reflets les aurait réunies |
-| 2026-12-11 | Indépendance au dispositif (P8) : la méthode doit fonctionner sur n'importe quel jeu multi-vues et multi-éclairages calibré, quelle que soit la disposition des lumières. L'encodeur appris s'entraîne sur des dispositifs tirés au hasard. À démontrer sur un second jeu | Exigence du groupe. MARTINE n'est que le jeu de développement |
 | 2026-12-11 | Proposition de méthode réécrite (version 2) : ajustement physique par objet comme méthode principale, encodeur appris par point comme part apprise, sans gros modèle d'image au cœur. La version 1 (tronc DINOv3 gelé, attention sur l'axe lumière) est abandonnée. La version 2 reste à valider par le groupe et les encadrants, P6 n'est pas tranché | Relecture critique : sous un dôme fixé à la caméra, le signal est dans les mesures d'un point sur toutes ses vues, pas dans les images. Chances de bons résultats jugées meilleures, pour moins de calcul |
-| 2026-12-12 | Objets réels de test, dans cet ordre : `rock` (référence mate d'une seule matière), les deux sphères de calibration, `moka_pot`, `plate`, `sneakers`, puis `lego` en dernier, comme cas difficile. Remplace `lego` comme premier objet | Sur `lego`, le bon résultat est « un seul groupe », qu'une méthode qui ne sépare rien obtient aussi, et son plastique translucide sort du modèle |
+| 2026-12-12 | Cette méthode a sa branche et son dossier, `methode-ajustement-physique`, avec ce tracker. Les questions et les décisions communes passent dans le socle (`PROJET.md`). Les branches `docs/etat-de-l-art-methode`, `feat/mesures-par-point` et `exp/E010-etape-b` y sont reprises | Demande d'un membre du groupe : séparer le socle, qui change rarement, des méthodes, qui peuvent être plusieurs |
 
 ## Journal
 
@@ -232,7 +179,7 @@ par les étapes A à H de la proposition.
 ### 2026-12-11 État de l'art approfondi et proposition de méthode
 
 - Auteur : xelema, avec un agent. Branche : `docs/etat-de-l-art-methode`.
-- Second rapport d'état de l'art : `docs/etat-de-l-art/choix-de-la-methode.md`. Six recherches en ligne (encodeurs
+- Second rapport d'état de l'art : `choix-de-la-methode.md`. Six recherches en ligne (encodeurs
   multi-éclairages, similarité de matériaux, modèles de fondation, signature par point, regroupement et passage en
   3D, travaux les plus proches), relues en partie. Vérifié à la main le 2026-12-11 : licence et contenu du dépôt de
   LINO-UniPS, licence de DINOv3, existence du dépôt de SAMa, description du dôme dans l'article de MARTINE.
@@ -252,21 +199,21 @@ par les étapes A à H de la proposition.
   - le code, les poids et les données de SAMa sont publics depuis mars 2026, sous licence de recherche non commerciale
   - le mode automatique de SAMa ne sème ses clics sur les couleurs que dans la première version de l'article
   - les chiffres de Φeat ont changé entre versions : 72,0 contre 59,7 pour DINOv3 dans la version 2, qui fait foi
-- Proposition de méthode rédigée, à valider : `docs/proposition-methode.md`. Elle ne change pas l'état de référence
+- Proposition de méthode rédigée, à valider : `proposition-methode.md`. Elle ne change pas l'état de référence
   tant qu'elle n'est pas validée. Nouvelles questions pour les encadrants : Q13 à Q17.
 - Proposition redimensionnée le même jour pour un calcul sobre. Une première version comptait 50 à 300 jours-GPU,
   jugés beaucoup trop. Le socle tient maintenant en 8 jours-GPU, rendu compris : tronc DINOv3 gelé du début à la
   fin, décodeur par point pré-entraîné sur des mesures simulées sans rendu, jeu de synthèse d'environ 1 000 objets,
   quatre ablations au plus. Sortent du socle : l'affinage du tronc, la reprise de LINO-UniPS, la fusion apprise.
 - Relecture critique de la proposition par un agent indépendant, le même jour. Elle la remet en cause, et l'auteur
-  partage ses conclusions. Résumé en tête de `docs/proposition-methode.md`. Points principaux : le tronc DINOv3 et
+  partage ses conclusions. Résumé en tête de `proposition-methode.md`. Points principaux : le tronc DINOv3 et
   les blocs sur l'axe lumière n'apportent presque rien (sur `lego`, l'objet ne couvre que 4,9 % de l'image en d8,
   mesuré), les vues doivent être mises en commun au niveau des mesures brutes, l'indépendance à la couleur a une
   limite physique, et il manque un ajustement physique par objet, qui serait la référence la plus forte.
   Conception recommandée : ajustement physique par objet, encodeur appris par point sans tronc d'image, régions
   pour le palier à une vue, pour 4 à 6 jours-GPU.
 - Décision de réécrire la proposition, prise le même jour (voir les décisions). La version 2 est dans
-  `docs/proposition-methode.md` : ajustement physique par objet où la couleur de chaque point est éliminée par le
+  `proposition-methode.md` : ajustement physique par objet où la couleur de chaque point est éliminée par le
   calcul, encodeur appris par point entraîné sur des mesures simulées avec la vraie géométrie du dôme, mise en
   commun par régions au palier à une vue, sorties « incertain » et « hors modèle », environ 5 jours-GPU. Elle
   propose aussi des critères de réussite chiffrés, à figer avant de lancer. Elle reste à valider.
@@ -305,7 +252,7 @@ par les étapes A à H de la proposition.
 
 - Auteur : xelema, avec un agent. Branche : `feat/mesures-par-point`, partie de `docs/etat-de-l-art-methode`.
 - Premier code du dépôt : `matseg/` (mesures par point, vérification, étape A), `tests/`, `pyproject.toml` géré
-  par `uv`, `.gitignore`. Description et format de la table dans `docs/mesures-par-point.md`.
+  par `uv`, `.gitignore`. Description et format de la table dans `mesures-par-point.md`.
 - Table des mesures de `lego` construite en d8 : 50 000 points, 84 poses, 30 LED, 1 932 908 observations, 3,3 Go
   hors dépôt, en 1 min 46 s sur processeur.
 - Chaîne vérifiée (E007) : la bonne convention gagne nettement contre l'absence du retournement `W` et contre un
@@ -314,7 +261,7 @@ par les étapes A à H de la proposition.
 - Étape A faite sur `lego` (E007) : couverture du reflet selon le nombre de vues, lien avec la rugosité GGX,
   bruit des images noires, définition proposée des points identifiables (Q18).
 - Écarts relevés avec la doc :
-  - `docs/proposition-methode.md` disait que l'angle entre la lumière et la vue ne dépasse pas 45°. Mesuré sur
+  - `proposition-methode.md` disait que l'angle entre la lumière et la vue ne dépasse pas 45°. Mesuré sur
     `lego` : jusqu'à 52°, 48° au centile 95. Phrase corrigée.
   - Le README de la calibration place les LED à environ 0,75 m des objets. Mesuré sur `lego` : 628 mm en médiane.
     Précisé dans `docs/martine.md`.
@@ -368,7 +315,21 @@ par les étapes A à H de la proposition.
   métal, et le conflit entre diffus libre et relief fin (fiche E010).
 - Temps chronométrés : 32 s pour 5 000 points, 2 min 5 s pour 20 000, sur processeur. Reste à faire pour la pleine
   densité : ajustement par blocs de points et table allégée. Reste à faire plus tard : portage sur PyTorch et mesure
-  du gain sur GPU. Détail dans `docs/mesures-par-point.md`. Branche `exp/E010-etape-b` poussée le même jour.
+  du gain sur GPU. Détail dans `mesures-par-point.md`. Branche `exp/E010-etape-b` poussée le même jour.
+
+### 2026-12-12 Séparation du socle et des méthodes
+
+- Auteur : xelema, avec un agent. Branche : `methode-ajustement-physique`, créée ce jour depuis
+  `feat/mesures-par-point`.
+- Nouvelle organisation du dépôt, à la demande d'un membre du groupe : `main` porte le socle, chaque méthode a sa
+  branche et son dossier. Règles dans `AGENTS.md`.
+- Tout ce qui est propre à cette méthode est rangé dans `methode-ajustement-physique/` : ce tracker, la proposition,
+  le rapport de choix de méthode, la doc des mesures, le code `matseg/`, les tests, l'environnement `uv`.
+- Sorties de ce tracker, passées dans `PROJET.md` : le suivi de P1 à P8, les questions Q2 à Q17 sauf leurs éléments
+  propres à la méthode, et 21 des 23 décisions. Restent ici les deux décisions sur la méthode, les questions
+  scientifiques S1 à S15 et Q18.
+- Les commandes se lancent maintenant depuis le dossier de la méthode. Les sorties vont dans son dossier `runs/`.
+- Reste à faire : fusionner la demande qui met `main` à jour avec le socle, puis reprendre l'étape C.
 
 ## Expériences
 
@@ -423,7 +384,7 @@ Gabarit d'une fiche :
 
   50 000 points tirés uniformément en aire sur `gt.ply` (graine 0), normales lissées sur 0,25 mm de rayon. Une
   mesure est valide si le point est visible, hors ombre portée, avec `n·l > 0`, sous une LED non écartée. Détail de
-  la chaîne et format de la table : `docs/mesures-par-point.md`.
+  la chaîne et format de la table : `mesures-par-point.md`.
 - Métriques : résidu relatif et corrélation d'un ajustement mat par point, erreur de normale par stéréophotométrie
   mate, et les mêmes chiffres avec une convention fausse à la fois. Puis part des points ayant au moins une mesure
   valide dont la bissectrice lumière-vue est à moins de θ de la normale.
@@ -446,7 +407,7 @@ Gabarit d'une fiche :
     l'image noire vaut 0,7 % du signal médian. Sur les briques opaques lisses (zone `specular`, 45,6 % des points),
     le résidu mat médian est de 0,165 et l'erreur de normale de 4,1°. Sur la zone `transparent`, 0,674 et 33,3°.
     Les ombres portées prédites sont justes : la mesure y vaut 5 % de la prédiction mate en médiane. Tableau complet
-    dans `docs/mesures-par-point.md`.
+    dans `mesures-par-point.md`.
   - **Mesures.** 74,4 % des mesures des points visibles sont valides, 15,0 % ont `n·l ≤ 0`, 8,6 % sont dans une
     ombre portée, 3,2 % viennent d'une LED à écarter. Un point a 903 mesures valides en médiane (318 à 1 350 entre
     les centiles 5 et 95). Les LED sont à 628 mm des points en médiane (557 à 690).
@@ -846,7 +807,7 @@ Données de synthèse :
 - [ ] Vecchio et Deschaintre, *MatSynth*, CVPR 2024. Matériaux PBR libres.
 - [ ] Ma et al., *OpenSVBRDF*, SIGGRAPH Asia 2023. Matériaux mesurés sous LED proches.
 
-Ajouts du second rapport (2026-12-11), liens et contexte dans `docs/etat-de-l-art/choix-de-la-methode.md` :
+Ajouts du second rapport (2026-12-11), liens et contexte dans `choix-de-la-methode.md` :
 
 - [ ] Li, Chen et al., *Light of Normals: unified feature representation for universal photometric stereo*
   (LINO-UniPS), ICLR 2026. Attention dans l'image puis entre lumières, tête par pixels échantillonnés. Code
@@ -884,13 +845,14 @@ haut, deviennent les précédents directs de la méthode principale et sont à l
 
 ## Prochaines étapes
 
-1. Valider la version 2 de la proposition (`docs/proposition-methode.md`) en groupe, puis avec les encadrants, avec
-   les questions Q13 à Q17. Figer les critères de réussite. Reporter la décision dans `PROJET.md` (P6).
+1. Valider la version 2 de la proposition (`proposition-methode.md`) en groupe, puis avec les encadrants, avec
+   les questions Q13 à Q17. Figer les critères de réussite. Reporter la décision ici (P6) et dans le tableau
+   « Méthodes » de `PROJET.md`, par une modification du socle.
 2. Fait le 2026-12-11 : calibration des LED et sphères de calibration téléchargées, exposition vérifiée (S13),
    données décrites dans `docs/martine.md`.
 3. Fait (E007 et E008) : mesures par point sur `lego` et sur `rock`, chaîne vérifiée sur les deux, étape A sur
    `lego` (ce que le dôme permet de distinguer, S10), modèle mat amélioré. Code dans `matseg/`, description dans
-   `docs/mesures-par-point.md`.
+   `mesures-par-point.md`.
 4. Figer la définition des points identifiables (Q18) avec les critères de réussite.
 5. Fait le 2026-12-12 (E010) : étape B, ajustement physique sur des matériaux pièges simulés sur `rock`. Critères
    atteints en simulation. Restent la coupe de graphe, les sorties « incertain » et « hors modèle », et le métal.
@@ -902,6 +864,6 @@ haut, deviennent les précédents directs de la méthode principale et sont à l
 9. Selon leur résultat : encodeur appris sur simulation (étape D, un jour-GPU), entraîné sur des dispositifs tirés
    au hasard (P8), après accord sur le calcul (Q17).
 10. Pleine densité, nécessaire avant de traiter tous les objets à un point par pixel : ajustement par blocs de
-    points et table des mesures allégée (`docs/mesures-par-point.md`).
+    points et table des mesures allégée (`mesures-par-point.md`).
 11. Plus tard, pour le confort : porter l'ajustement sur PyTorch et mesurer le gain de vitesse sur GPU. Le même
     code tournera sur processeur, NVIDIA et AMD. Non nécessaire : la méthode tient sur processeur.

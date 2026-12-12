@@ -6,7 +6,7 @@ Au 2026-12-11, aucune publication trouvée n'entraîne un réseau qui transforme
 
 ## Portée, sources et conventions de lecture
 
-Ce rapport prolonge [le premier rapport](segmentation-materiaux-multi-eclairage.md) à partir de six fichiers de notes rédigés le 2026-12-11 avec l'outil Exa, gardés hors dépôt. Une affirmation suivie d'un lien a été lue dans la source. Une phrase marquée « (inféré) » est un raisonnement de conception. Les points non vérifiés sont regroupés à la fin. Une absence de résultat signifie « non trouvé avec ces requêtes », jamais « n'existe pas ». Le rapport ne choisit pas la méthode : pour chaque décision, il dit ce qui est établi, ce qui reste ouvert et quelles options ont quelles preuves.
+Ce rapport prolonge [le premier rapport](../docs/etat-de-l-art/segmentation-materiaux-multi-eclairage.md) à partir de six fichiers de notes rédigés le 2026-12-11 avec l'outil Exa, gardés hors dépôt. Une affirmation suivie d'un lien a été lue dans la source. Une phrase marquée « (inféré) » est un raisonnement de conception. Les points non vérifiés sont regroupés à la fin. Une absence de résultat signifie « non trouvé avec ces requêtes », jamais « n'existe pas ». Le rapport ne choisit pas la méthode : pour chaque décision, il dit ce qui est établi, ce qui reste ouvert et quelles options ont quelles preuves.
 
 ## Décision 1 : DINOv3 mène comme base, sans preuve sur des images à une LED
 

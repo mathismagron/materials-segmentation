@@ -2,8 +2,8 @@
 
 > Version 2 du 2026-12-11, **à valider** par le groupe et les encadrants. Elle remplace la version 1 du même jour
 > (tronc DINOv3 gelé et attention sur l'axe lumière), abandonnée après une relecture critique. Elle s'appuie sur le
-> rapport `docs/etat-de-l-art/choix-de-la-methode.md`. Tant qu'elle n'est pas validée, `PROJET.md` garde P6
-> « à confirmer ». Rien n'a encore été mesuré par le groupe, sauf mention contraire : les chiffres viennent de
+> rapport `choix-de-la-methode.md`. Tant qu'elle n'est pas validée, le tableau « Méthodes » de `PROJET.md` la
+> donne comme non validée. Rien n'a encore été mesuré par le groupe, sauf mention contraire : les chiffres viennent de
 > sources citées, et les choix de conception sont des suppositions à tester.
 
 ## En bref

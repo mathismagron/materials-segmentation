@@ -2,7 +2,7 @@
 
 Premier code du dépôt, écrit le 2026-12-11. Il rassemble, pour chaque point de la surface d'un objet de MARTINE,
 toutes ses mesures sur toutes les vues et toutes les LED. C'est le socle de la proposition de méthode
-(`docs/proposition-methode.md`, section « 1. Mesures par point »). Les chiffres de cette page sont mesurés sur `lego`
+(`proposition-methode.md`, section « 1. Mesures par point »). Les chiffres de cette page sont mesurés sur `lego`
 en d8, dans l'expérience E007 (`TRACKER.md`).
 
 ## Lancer
