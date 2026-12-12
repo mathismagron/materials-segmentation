@@ -144,3 +144,21 @@ uv run python -m matseg.diffus --objet rock      # 6 minutes, 10 000 points tir�
 Sur `rock`, galet mat d'une seule matière, le résidu médian passe de 0,136 à 0,071, pour un plancher de 0,060. Sur
 `lego`, de 0,223 à 0,187. Détail et lecture dans la fiche E008 de `TRACKER.md`. La vérification porte maintenant sur
 deux objets.
+
+## Autres résolutions et autres objets (E009)
+
+```
+uv run python -m matseg.mesures --objet sneakers --tier d4 --points 50000 --rayon-normale 0.125
+uv run python -m matseg.verification --objet sneakers --tier d4 --sortie runs/E009_dome/sneakers_d4
+uv run python -m matseg.dome --objet lego --tier d4 --sortie runs/E009_dome/lego_d4 --comparer runs/E009_dome/lego_d8
+```
+
+- En d4, le pixel fait 0,25 mm : passer `--rayon-normale 0.125`. Le rayon n'est pas dans le nom du dossier de la
+  table. Deux tables du même objet à la même résolution s'écrasent.
+- `--comparer` donne l'écart point par point avec une autre analyse des mêmes points (même objet, même nombre de
+  points, même graine).
+- Tables existantes : `lego` en d8 et d4, `rock` en d8, `sneakers` en d4. Environ 3 Go chacune.
+- Le maillage de `sneakers` a 27,9 millions de faces. Avec 11 Go de mémoire libre, la chaîne passe, la planche
+  étant calculée par blocs de pixels. Le besoin exact n'a pas été mesuré.
+- La chaîne est vérifiée sur trois objets (`lego`, `rock`, `sneakers`) et deux résolutions (d8, d4). Chiffres et
+  lecture dans la fiche E009 de `TRACKER.md`.

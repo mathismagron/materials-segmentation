@@ -81,7 +81,10 @@ Le détail est dans `PROJET.md`, section « Choix qui délimitent le problème �
 - [ ] Q18. Définition des points « identifiables », proposée par E007 et à figer avec les critères de réussite avant
   l'étape B. Toutes vues : au moins 2 mesures valides à moins de 10° du reflet et au moins 30 à plus de 20° (71 % de
   la surface de `lego`). Une vue : au moins 1 mesure valide à moins de 10° (7 % des points d'une vue en moyenne).
-  Le seuil de 10° convient-il, ou faut-il le lier à la rugosité visée ?
+  Le seuil de 10° convient-il, ou faut-il le lier à la rugosité visée ? Éléments de E009 : la part identifiable vaut
+  82 % sur `rock` et 68 % sur `sneakers`. Sur `lego`, 10 % des points changent de réponse entre d8 et d4, surtout
+  parce que le lissage des normales change. La définition doit donc fixer aussi ce lissage, ou être donnée avec une
+  marge.
 
 ### Scientifiques, à trancher par l'expérience
 
@@ -104,10 +107,14 @@ Le détail est dans `PROJET.md`, section « Choix qui délimitent le problème �
 - [ ] S8. Que garder de SAMa et des méthodes de sélection de matériaux apprises, sachant qu'elles utilisent la couleur
   et une seule lumière par vue ?
 - [ ] S9. La forme des objets du jeu de synthèse importe-t-elle ? Si oui, passer à des objets réalistes (Objaverse).
+  Premier élément (E009) : elle pèse sur la couverture du reflet. Un objet à faces planes comme `lego` a une
+  couverture en marches, très inégale d'une vue à l'autre. Les objets courbes `rock` et `sneakers` ont une
+  couverture régulière.
 - [ ] S10. Quelle part de la surface montre un reflet dans une vue, et dans N vues, avec le dôme de MARTINE ? Deux
   rugosités de même couleur sont-elles séparables selon le nombre de LED et de vues ? Aucune courbe publiée trouvée.
   Première moitié mesurée sur `lego` le 2026-12-11 (E007) : une mesure à moins de 10° du reflet pour 7 % des points
-  d'une vue en moyenne, et pour 86 % de la surface avec les 84 vues. Reste la séparabilité de deux rugosités, à
+  d'une vue en moyenne, et pour 86 % de la surface avec les 84 vues. Sur `rock` et `sneakers` (E009) : 17 % et 20 %
+  des points d'une vue, 84 % et 73 % de la surface avec les 84 vues. Reste la séparabilité de deux rugosités, à
   l'étape B.
 - [ ] S11. L'apprentissage apporte-t-il quelque chose de plus qu'un ajustement physique ? Comparer l'encodeur appris
   par point et l'ajustement physique par objet, sur une vue, sur toutes les vues, et sur des familles de BRDF que
@@ -326,6 +333,18 @@ par les étapes A à H de la proposition.
 - `PROJET.md` et `TRACKER.md` publiés sur `main` à la demande d'un membre du groupe, sans demande de fusion. Le reste
   (documents détaillés, code) attend sur les branches.
 
+### 2026-12-12 Étape A selon la résolution et l'objet (E009)
+
+- Auteur : xelema, avec un agent. Branche : `feat/mesures-par-point`.
+- Tables des mesures construites pour `lego` en d4 et `sneakers` en d4, 50 000 points chacune, 3 et 4 minutes sur
+  processeur. Chaîne vérifiée sur les deux. Elle l'est maintenant sur trois objets et deux résolutions.
+- Étape A refaite sur `lego` d8 et d4, `rock` d8 et `sneakers` d4 (E009). `matseg.dome` sait comparer deux
+  analyses des mêmes points (`--comparer`).
+- Correction : la planche image réelle contre image prédite manquait de mémoire en d4 sur `sneakers` (maillage de
+  27,9 millions de faces). Elle se calcule maintenant par blocs de pixels.
+- Questions mises à jour : S9, S10 et Q18.
+- Reste à faire : valider Q18 en tenant compte de E009, étape B sur un objet courbe, étape A bis sur `sneakers`.
+
 ## Expériences
 
 Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont appris sur Blender est dans
@@ -341,7 +360,7 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E006 | 2026-12-08 | Une scène sous 16 LED donne-t-elle des images et une vérité terrain justes ? | oui, étiquettes projetées justes à 100 %, 25 s par pose, bruit par LED 4,6 % à 1 024 échantillons |
 | E007 | 2026-12-11 | La chaîne des mesures par point est-elle juste, et quelle part de la surface de `lego` a une mesure près du reflet ? | chaîne validée contre 5 conventions fausses. À moins de 10° du reflet : 7 % des points d'une vue, 86 % de la surface en 84 vues |
 | E008 | 2026-12-12 | D'où vient l'écart au modèle mat, et un meilleur modèle le réduit-il ? | sur `rock`, l'écart médian passe de 0,136 à 0,071 avec un diffus rugueux et une normale affinée par point. Plancher à 0,060 |
-| E009 | 2026-12-12 | Les chiffres de l'étape A tiennent-ils de d8 à d4 sur `lego`, et que valent-ils sur `sneakers` ? | en cours |
+| E009 | 2026-12-12 | Les chiffres de l'étape A tiennent-ils de d8 à d4 sur `lego`, et que valent-ils sur `sneakers` ? | stables à 2 points près de d8 à d4, mais 10 % des points changent de réponse. À moins de 10° du reflet sur `sneakers` : 20 % des points d'une vue, 73 % de la surface en 84 vues |
 
 Gabarit d'une fiche :
 
@@ -527,7 +546,99 @@ Gabarit d'une fiche :
   matières, qui n'existe qu'en d4 ? Hypothèse : la géométrie change peu avec la résolution, et un objet courbe a
   une couverture du reflet plus régulière d'une vue à l'autre qu'un objet à faces planes.
 - Auteur et branche : xelema, avec un agent. `feat/mesures-par-point`.
-- Résultats : en cours.
+- Données : MARTINE, `lego/mvps/d8` et `d4`, `sneakers/mvps/d4`, `rock/mvps/d8`, leurs vérités terrain, la
+  calibration des LED et les exclusions. `rock` est ajouté parce que sa table existait déjà (E008) : cela donne un
+  second objet courbe, en d8.
+- Méthode et paramètres : commits `94ccae9` à `c5bb95a`, qui ne diffèrent que par le calcul de la planche par blocs
+  et par trois chiffres de comparaison. Processeur seul, environ 15 minutes en tout. Mêmes 50 000 points que E007
+  pour `lego` (même graine). Rayon de lissage des normales de 0,125 mm en d4, où le pixel fait 0,25 mm.
+
+  ```
+  uv run python -m matseg.mesures --objet lego --tier d4 --points 50000 --rayon-normale 0.125
+  uv run python -m matseg.mesures --objet sneakers --tier d4 --points 50000 --rayon-normale 0.125
+  uv run python -m matseg.dome --objet lego --tier d8 --sortie runs/E009_dome/lego_d8
+  uv run python -m matseg.dome --objet lego --tier d4 --sortie runs/E009_dome/lego_d4 --comparer runs/E009_dome/lego_d8
+  uv run python -m matseg.dome --objet rock --tier d8 --sortie runs/E009_dome/rock_d8
+  uv run python -m matseg.dome --objet sneakers --tier d4 --sortie runs/E009_dome/sneakers_d4
+  uv run python -m matseg.verification --objet lego --tier d4 --sortie runs/E009_dome/lego_d4
+  uv run python -m matseg.verification --objet sneakers --tier d4 --sortie runs/E009_dome/sneakers_d4
+  ```
+
+- Métriques : celles de E007. En plus, pour `lego`, l'écart point par point entre d8 et d4 (normales, visibilité,
+  angle minimal au reflet, réponse « identifiable »).
+- Sorties : `runs/E009_dome/<objet>_<résolution>/` (`dome.json`, `verification.json`, figures, `par_point.npz`).
+  Tables : `MATERIALS_SEG_DATA/derived/mesures/lego_d4_50000/` (3,1 Go) et `sneakers_d4_50000/` (2,8 Go).
+- Résultats, tous mesurés sauf mention contraire :
+  - **La chaîne est validée en d4 et sur un troisième objet.**
+
+    | Convention | `lego` d4, résidu mat et erreur de normale | `sneakers` d4 |
+    |---|---|---|
+    | Référence | 0,214 et 8,8° | 0,232 et 13,8° |
+    | Sans le retournement `W` | 0,660 et 31,3° | 0,678 et 72,2° |
+    | LED décalées de +1 dans leur anneau | 0,409 et 32,0° | 0,410 et 32,8° |
+
+    Sur `sneakers`, un point est vu dans 37 poses en médiane (39 pour le compte de MARTINE, corrélation 0,97). Zone
+    `lambertian` (44,4 % des points) : résidu mat 0,164, erreur de normale 8,1°. Hors des masques (53,8 %) : 0,314
+    et 18,9°. Dans l'ombre portée prédite, la mesure vaut 4 % de la prédiction mate en médiane.
+  - **Part de la surface ayant au moins une mesure valide à moins de θ du reflet.**
+
+    | | `lego` d8 | `lego` d4 | `rock` d8 | `sneakers` d4 |
+    |---|---|---|---|---|
+    | 1 vue, parmi ses points, à 5° | 2,1 % | 2,2 % | 10,2 % | 11,4 % |
+    | 1 vue, à 10° | 7,1 % | 7,0 % | 17,2 % | 19,6 % |
+    | 1 vue, à 10°, de la pire à la meilleure vue | 0,7 à 51,2 % | 0,7 à 47,9 % | 7,9 à 29,9 % | 10,2 à 36,2 % |
+    | 4 vues, à 10° | 10,3 % | 10,3 % | 34,7 % | 26,3 % |
+    | 16 vues, à 10° | 37,9 % | 37,5 % | 72,0 % | 57,2 % |
+    | 84 vues, à 2° | 7,8 % | 9,1 % | 55,1 % | 42,1 % |
+    | 84 vues, à 5° | 37,2 % | 39,2 % | 78,5 % | 65,8 % |
+    | 84 vues, à 10° | 86,1 % | 83,8 % | 83,6 % | 73,0 % |
+    | 84 vues, à 15° | 93,1 % | 92,4 % | 86,4 % | 78,1 % |
+    | 84 vues, à 20° | 95,3 % | 94,9 % | 88,8 % | 82,4 % |
+    | Au moins 2 mesures à moins de 5° | 15,8 % | 18,2 % | 73,9 % | 59,8 % |
+    | Points identifiables (Q18) | 71,2 % | 69,0 % | 82,1 % | 68,1 % |
+
+  - **De d8 à d4 sur `lego`, les parts bougent de 2 points au plus, mais pas les mêmes points.** 89,5 % des points
+    gardent la même réponse « identifiable », 4,2 % ne le sont qu'en d4 et 6,3 % qu'en d8. Les normales diffèrent
+    de 1,9° en médiane et de 5,6° au centile 90, à cause du rayon de lissage. L'accord monte à 95,6 % quand elles
+    diffèrent de moins de 1° et tombe à 83,6 % au-delà de 5°. La visibilité change peu : 1,4 % des couples
+    (point, pose) ne sont vus qu'en d4, 0,3 % qu'en d8. L'angle minimal au reflet d'un point bouge de 1,0° en
+    médiane et de 3,0° au centile 90.
+  - **Le reste change peu avec la résolution.** Résidu mat sur la zone `specular` : 0,165 en d8, 0,167 en d4.
+    Erreur de normale : 4,1° et 4,7°. Bruit de l'image noire en gris : 2,7e-5 et 3,9e-5, soit 1,45 fois plus en
+    d4, moins que le double attendu pour un bruit indépendant d'un pixel à l'autre. Le signal médian vaut 525 puis
+    354 fois ce bruit. Mesures saturées au seuil de 0,9 : 0,0005 % puis 0,001 %.
+  - **D'un objet à l'autre.**
+
+    | | `lego` d8 | `rock` d8 | `sneakers` d4 |
+    |---|---|---|---|
+    | Mesures valides par point, médiane | 903 | 1 352 | 823 |
+    | Idem, centile 5 | 318 | 261 | 33 |
+    | Mesures dans une ombre portée | 8,6 % | 3,9 % | 11,8 % |
+    | Mesures avec `n·l ≤ 0` | 15,0 % | 13,4 % | 13,6 % |
+    | Angle maximal entre la lumière et la vue | 52° | 52° | 59° |
+    | Signal valide médian sur bruit de l'image noire | 525 | 666 | 1 097 |
+
+    Sur `sneakers`, 5,5 % des points ont moins de 30 mesures hors reflet et 0,9 % ne sont jamais vus. La part
+    identifiable vaut 76,0 % dans la zone `lambertian` et 40,9 % dans la zone `excluded`.
+- Conclusion et suite :
+  - L'hypothèse tient. Sur un objet courbe, une vue montre un reflet à 10° près sur 17 à 20 % de ses points, contre
+    7 % sur `lego`, et l'écart entre vues est bien plus faible.
+  - La couverture n'a pas la même forme. Sur `rock` et `sneakers`, elle monte très vite puis plafonne : 78 % et
+    66 % de la surface à 5°, 89 % et 82 % à 20°. Sur `lego`, elle avance par marches, de 37 % à 5° à 86 % à 10°.
+    Supposition, non vérifiée : les 2 520 bissectrices couvrent une calotte de directions. Un point dont la normale
+    est dans la calotte a toujours une mesure tout près du reflet, un point hors calotte ou dans un creux n'en a
+    jamais. Les faces planes de `lego` n'ont que quelques normales, d'où les marches.
+  - La conclusion de E007 sur les matières très brillantes ne valait que pour `lego`. Avec les 84 vues, un lobe
+    étroit (α < 0,1) est vu par au moins 2 mesures à moins de 5° sur 74 % de `rock` et 60 % de `sneakers`, contre
+    16 % de `lego`.
+  - La résolution ne change pas les conclusions de l'étape A. Elle change la réponse de 10 % des points, surtout
+    par le lissage des normales. La définition des points identifiables (Q18) doit fixer ce lissage, ou être
+    donnée avec une marge.
+  - Non vérifié : l'explication par la calotte, les 54 % de points de `sneakers` hors des masques (résidu mat de
+    0,31), l'effet du seul rayon de lissage à résolution égale. `sneakers` n'existe qu'en d4 et `rock` qu'en d8 :
+    la comparaison entre objets mêle un peu la résolution, dont l'effet mesuré sur `lego` est faible.
+  - Suite : pour l'étape B, simuler sur un objet courbe (`rock`) plutôt que sur `lego`, dont la couverture en
+    marches n'est pas représentative. Pour l'étape A bis sur `sneakers` (S14), la table en d4 est prête.
 
 ## Bibliographie
 

@@ -96,6 +96,8 @@ Les masques ne sont pas les mêmes d'un objet à l'autre : `lego` n'a pas de mas
   pas. Pour étudier les reflets nets, préférer d4 ou plus fin.
 - **Image noire.** Dans le masque de `lego`, en d8, elle vaut 1,8e-4, 3,5e-5 et 9,2e-5 en R, V et B, soit 0,7 % du
   signal médian (E007).
+  En d4, son bruit est 1,45 fois plus fort qu'en d8 (E009). Sur `sneakers`, plus claire, elle ne vaut que 0,2 % du
+  signal médian.
 - **Masques de `lego`.** 43 % de la surface n'est ni dans `specular` ni dans `transparent`. Le modèle mat y colle
   moins bien que sur la zone `specular` (E007). La nature de ces zones n'a pas été vérifiée.
 - **Maillage et points de référence.** `gt_pcd.npy` vient d'un maillage nettoyé un peu différent de `gt.ply`
