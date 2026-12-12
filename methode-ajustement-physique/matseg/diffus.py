@@ -149,3 +149,57 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+RESIDU_DIFFUS_MAX = 0.3  # au-delà, le diffus n'explique pas le point (métal, noir brillant) : sa normale n'en vient pas
+
+
+def normales_reflet(d, m, cone_deg=25.0, part_du_pic=0.25, mesures_mini=8):
+    """Normale au centre du reflet de chaque point, pour les points que le diffus n'explique pas.
+
+    Autour du pic, log(intensité) est ajusté par une parabole de révolution dans le plan tangent, en coordonnées de la
+    bissectrice h. Son sommet donne la normale. L'ajustement ne dépend pas de la répartition des LED, contrairement
+    à une moyenne des h pondérée par l'intensité. Renvoie les normales et un masque des points où l'ajustement tient.
+    """
+    n0 = d["n0"]
+    axe = np.where(np.abs(n0[:, :1]) < 0.9, [[1.0, 0.0, 0.0]], [[0.0, 1.0, 0.0]])
+    t1 = normer(np.cross(n0, axe))
+    t2 = np.cross(n0, t1)
+    h = normer(d["l"] + d["v"][:, None])
+    i = d["i"]
+    u, w, c = (np.einsum("nki,ni->nk", h, b[i]) for b in (t1, t2, n0))
+    gris = d["m"].mean(-1) if m is None else m.mean(-1)
+    dedans = (d["drapeaux"] == 0) & (c > np.cos(np.radians(cone_deg))) & (gris > 0)
+    pic = np.zeros(len(n0))
+    np.maximum.at(pic, np.broadcast_to(i[:, None], gris.shape)[dedans], gris[dedans])
+    garde = dedans & (gris > part_du_pic * pic[i][:, None])
+    point = np.broadcast_to(i[:, None], gris.shape)[garde]
+    poids = (gris / np.maximum(pic[i][:, None], 1e-30))[garde]
+    phi = [np.ones(garde.sum()), u[garde], w[garde], -(u[garde] ** 2 + w[garde] ** 2)]
+    y = np.log(gris[garde])
+    A = np.zeros((len(n0), 4, 4))
+    b = np.zeros((len(n0), 4))
+    for p in range(4):
+        b[:, p] = np.bincount(point, poids * phi[p] * y, len(n0))
+        for q in range(p, 4):
+            A[:, p, q] = A[:, q, p] = np.bincount(point, poids * phi[p] * phi[q], len(n0))
+    compte = np.bincount(point, minlength=len(n0))
+    A += 1e-9 * np.eye(4)
+    x = np.linalg.solve(A, b[..., None])[..., 0]
+    e = x[:, 3]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        u0, w0 = x[:, 1] / (2 * e), x[:, 2] / (2 * e)
+    valide = (compte >= mesures_mini) & (e > 0) & (np.hypot(u0, w0) < np.sin(np.radians(20)))
+    n = normer(n0 + np.where(valide, u0, 0)[:, None] * t1 + np.where(valide, w0, 0)[:, None] * t2)
+    return n, valide
+
+
+def normales(d, m, sigma):
+    """Normale de chaque point : par le diffus s'il l'explique, sinon par le centre du reflet, sinon celle du maillage."""
+    dd = {**d, "m": m}
+    n_diffus = affiner_normales(dd, sigma)
+    r = residu(dd, prediction(dd, n_diffus, sigma))
+    n_reflet, valide = normales_reflet(d, m)
+    explique = np.nan_to_num(r, nan=1.0) < RESIDU_DIFFUS_MAX
+    n = np.where(explique[:, None], n_diffus, np.where(valide[:, None], n_reflet, d["n0"]))
+    return n, {"par_le_diffus": float(explique.mean()), "par_le_reflet": float((~explique & valide).mean())}
