@@ -179,13 +179,17 @@ def comparer(ici, autre):
     angle = np.degrees(np.arccos(np.clip((ici["normales"] * autre["normales"]).sum(1), -1, 1)))
     deux = np.isfinite(ici["theta_min"]) & np.isfinite(autre["theta_min"])
     ecart = np.abs(ici["theta_min"] - autre["theta_min"])[deux]
+    meme = ici["identifiable"] == autre["identifiable"]
     return {
+        "identifiables_meme_reponse_si_normales_a_moins_de_1_deg": float(meme[angle < 1].mean()),
+        "identifiables_meme_reponse_si_normales_a_plus_de_5_deg": float(meme[angle > 5].mean()),
+        "part_des_points_a_normales_a_moins_de_1_deg": float((angle < 1).mean()),
         "angle_entre_normales_quantiles_50_90_99": np.percentile(angle, [50, 90, 99]).round(2).tolist(),
         "couples_point_pose_vus_ici": int(ici["vu"].sum()),
         "couples_vus_ici_seulement": float((ici["vu"] & ~autre["vu"]).sum() / ici["vu"].sum()),
         "couples_vus_ailleurs_seulement": float((~ici["vu"] & autre["vu"]).sum() / ici["vu"].sum()),
         "ecart_de_theta_min_quantiles_50_90_99": np.percentile(ecart, [50, 90, 99]).round(2).tolist(),
-        "identifiables_meme_reponse": float((ici["identifiable"] == autre["identifiable"]).mean()),
+        "identifiables_meme_reponse": float(meme.mean()),
         "identifiables_ici_seulement": float((ici["identifiable"] & ~autre["identifiable"]).mean()),
         "identifiables_ailleurs_seulement": float((~ici["identifiable"] & autre["identifiable"]).mean()),
     }
