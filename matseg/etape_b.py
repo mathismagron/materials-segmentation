@@ -14,11 +14,14 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 from scipy.cluster.vq import kmeans2
+from scipy.optimize import linear_sum_assignment
+from scipy.spatial import cKDTree
 
 from matseg import ajustement as aj
 from matseg.diffus import SIGMAS, affiner_normales, charger, prediction, residu
 from matseg.dome import IDENTIFIABLE
-from matseg.mesures import N_LED, charger_table, dossier_table, normer
+from matseg.mesures import N_LED, OMBRE, charger_scene, charger_table, dossier_table, mesures_pose, normer
+from matseg.verification import points_des_pixels
 
 COULEURS = np.array([[0.8, 0.8, 0.8], [0.6, 0.08, 0.08], [0.04, 0.04, 0.04]])
 F0 = 0.04  # force du reflet d'un plastique, la même pour tous les matériaux plantés
@@ -38,15 +41,16 @@ GAINS = [0.02, 0.05, 0.1, 0.2, 0.5]
 MESURES_MINI = 30
 
 
-def bandes(x, n):
-    return np.searchsorted(np.quantile(x, np.arange(1, n) / n), x)
+def planter(points, n_materiaux, n_couleurs=len(COULEURS), ou=None):
+    """Bandes d'effectifs égaux le long des deux premiers axes principaux : matériau sur l'un, couleur sur l'autre.
 
-
-def planter(points, n_materiaux, n_couleurs=len(COULEURS)):
-    """Bandes d'effectifs égaux le long des deux premiers axes principaux : matériau sur l'un, couleur sur l'autre."""
-    centres = points - points.mean(0)
-    t = centres @ np.linalg.svd(centres, full_matrices=False)[2][:2].T
-    return bandes(t[:, 0], n_materiaux), bandes(t[:, 1], n_couleurs)
+    Les bandes sont définies sur `points`. Avec `ou`, on renvoie les bandes d'autres positions de la même surface.
+    """
+    centre = points.mean(0)
+    axes = np.linalg.svd(points - centre, full_matrices=False)[2][:2]
+    t = (points - centre) @ axes.T
+    u = t if ou is None else (ou - centre) @ axes.T
+    return [np.searchsorted(np.quantile(t[:, a], np.arange(1, n) / n), u[:, a]) for a, n in ((0, n_materiaux), (1, n_couleurs))]
 
 
 def simuler(d, alphas, materiau, couleur, defauts, rng):
@@ -122,23 +126,33 @@ def evaluer(d, points, m, materiau, couleur, ok, modele, mesures_mini=MESURES_MI
     }
 
 
+def aligner(groupes, vrai, n):
+    """Renomme les groupes pour que chacun porte le numéro du matériau qu'il recouvre le mieux (appariement hongrois)."""
+    table = np.zeros((max(int(groupes.max()) + 1, n), n))
+    np.add.at(table, (groupes, vrai), 1)
+    lignes, colonnes = linear_sum_assignment(-table)
+    nom = np.zeros(len(table), int)
+    nom[lignes] = colonnes
+    return nom
+
+
+def virgule(x):
+    return f"{x:.2f}".replace(".", ",")
+
+
 def tracer(points, materiau, couleur, detail, r, chemin):
     """Vue de l'objet le long de ses deux axes principaux : ce qui est planté, puis ce que chaque méthode retrouve."""
     centres = points - points.mean(0)
     x, y = (centres @ np.linalg.svd(centres, full_matrices=False)[2][:2].T)[detail["vus"]].T
     vrai, serie = materiau[detail["vus"]], np.array(["#257de0", "#f47230", "#00b894"])
-
-    def aligner(e):
-        return np.array([np.bincount(vrai[e == j], minlength=len(serie)).argmax() if (e == j).any() else 0 for j in range(e.max() + 1)])[e]
-
-    trouve = aligner(detail["etiquettes"])
+    trouve = aligner(detail["etiquettes"], vrai, len(serie))[detail["etiquettes"]]
     faux = trouve != vrai
     hors = faux & ~detail["identifiable"]
     panneaux = [
         ("Couleur plantée", COULEURS[couleur[detail["vus"]]] ** (1 / 2.2)),
         ("Matériau planté", serie[vrai]),
-        (f"K-means sur la couleur\nARI {r['ari_kmeans_couleur_contre_materiau']:.2f}", serie[aligner(detail["par_couleur"])]),
-        (f"Ajustement à couleur éliminée\nARI {r['ari']:.2f} (points identifiables : {r['ari_identifiables']:.2f})", serie[trouve]),
+        (f"K-means sur la couleur\nARI {virgule(r['ari_kmeans_couleur_contre_materiau'])}", serie[aligner(detail["par_couleur"], vrai, len(serie))[detail["par_couleur"]]]),
+        (f"Ajustement à couleur éliminée\nARI {virgule(r['ari'])} (points identifiables : {virgule(r['ari_identifiables'])})", serie[trouve]),
         (f"Mal classés : {faux.mean():.0%} des points\n({hors.sum() / max(faux.sum(), 1):.0%} d'entre eux non identifiables)", np.where(faux, "#dc3c3d", "#dcdcdc")),
     ]
     fig, axes = plt.subplots(1, len(panneaux), figsize=(3.6 * len(panneaux), 3.9))
@@ -159,6 +173,66 @@ def tracer(points, materiau, couleur, detail, r, chemin):
     plt.close(fig)
 
 
+def vue(objet, tier, table, sortie, led=2):
+    """Une vraie pose : la photo réelle, la scène piège telle que la caméra la verrait, puis ce que chacun retrouve.
+
+    Les images simulées sont une illustration, sans les défauts : normales du maillage, diffus rugueux, reflet GGX.
+    Les étiquettes sont celles du point de mesure le plus proche de chaque pixel.
+    """
+    z = np.load(sortie / f"piege_realiste_{objet}.npz")
+    r = json.loads((sortie / f"etape_b_{objet}.json").read_text(encoding="utf-8"))["scenes"][f"piege | realiste | {RETENU}"]
+    t = charger_table(dossier_table(objet, tier, table))
+    alphas, serie = np.array(SCENES["piege"]), np.array([[0x25, 0x7D, 0xE0], [0xF4, 0x72, 0x30], [0x00, 0xB8, 0x94]]) / 255
+    par_pose = np.zeros((t["meta"]["n_poses"], len(alphas)))
+    partout = planter(z["points"], len(alphas), ou=np.asarray(t["points"], float))[0]
+    np.add.at(par_pose, (np.asarray(t["obs_pose"]), partout[np.asarray(t["obs_point"])]), 1)
+    k = int(par_pose.min(1).argmax())
+
+    scene = charger_scene(objet, tier)
+    points, normales, n_geo = points_des_pixels(scene, k, t["meta"]["rayon_normale_mm"])
+    i, m = mesures_pose(scene, k, points, normales, n_geo)
+    materiau, couleur = planter(z["points"], len(alphas), ou=points[i])
+    nv, lv = m["nv"][:, None], np.cos(np.radians(2 * m["angle_lh"]))
+    eclaire = m["E"] * ((m["drapeaux"] & OMBRE) == 0)
+    reflet = F0 * aj.ggx(m["nl"], nv, m["nh"], alphas[materiau][:, None]) * eclaire
+    simule = COULEURS[couleur][:, None, :] * (aj.diffus(m["nl"], nv, lv, REALISTE["sigma"]) * eclaire)[..., None] + reflet[..., None]
+
+    vrai = z["materiau"][z["vus"]]
+    proche = cKDTree(z["points"][z["vus"]]).query(points[i])[1]
+    trouve = serie[aligner(z["etiquettes"], vrai, len(serie))[z["etiquettes"]][proche]]
+    par_couleur = serie[aligner(z["par_couleur"], vrai, len(serie))[z["par_couleur"]][proche]]
+    trouve = np.where(z["identifiable"][proche][:, None], trouve, 0.45 * trouve + 0.55)
+    x, y = np.rint(m["obs_pixel"]).astype(int).T
+    cadre = np.s_[y.min() - 8 : y.max() + 9, x.min() - 8 : x.max() + 9]
+
+    def image(valeurs, gain=None):
+        toile = np.zeros((scene.hauteur, scene.largeur, 3))
+        toile[y, x] = valeurs if gain is None else np.clip(valeurs / gain, 0, 1) ** (1 / 2.2)
+        return toile[cadre]
+
+    gain = np.percentile(simule[:, led], 99)
+    panneaux = [
+        (f"Photo réelle du galet (pose {k}, LED {led})", image(m["rvb"][:, led], np.percentile(m["rvb"][:, led], 99.5))),
+        ("Scène piège simulée, même pose, même LED\n3 couleurs croisées avec 3 brillances", image(simule[:, led], gain)),
+        ("Le reflet seul, au plus fort des 30 LED\n(connu ici parce que la scène est simulée)", image(np.repeat(reflet.max(1)[:, None], 3, 1), np.percentile(reflet.max(1), 99))),
+        ("Vérité : les 3 matériaux plantés", image(serie[materiau])),
+        (f"Segmentation par la couleur (k-means)\nARI {virgule(r['ari_kmeans_couleur_contre_materiau'])}", image(par_couleur)),
+        (f"Ajustement à couleur éliminée\nARI {virgule(r['ari'])}, et {virgule(r['ari_identifiables'])} sur les points identifiables", image(trouve)),
+    ]
+    fig, axes = plt.subplots(2, 3, figsize=(13.5, 8.2))
+    for ax, (titre, pixels) in zip(axes.ravel(), panneaux):
+        ax.imshow(pixels)
+        ax.set_title(titre, loc="left", fontsize=10, color="#191919")
+        ax.axis("off")
+    poignees = [plt.Line2D([], [], marker="s", linestyle="", color=c, label=f"matériau {j + 1} (rugosité {str(a).replace('.', ',')})") for j, (c, a) in enumerate(zip(serie, alphas))]
+    poignees.append(plt.Line2D([], [], marker="s", linestyle="", color=0.45 * serie[0] + 0.55, label="teinte claire : point non identifiable"))
+    fig.legend(handles=poignees, loc="lower center", ncol=len(poignees), frameon=False, fontsize=9, labelcolor="#666666")
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    fig.savefig(sortie / f"vue_piege_{objet}.png", dpi=130)
+    plt.close(fig)
+    return sortie / f"vue_piege_{objet}.png"
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--objet", default="rock")
@@ -166,8 +240,14 @@ if __name__ == "__main__":
     ap.add_argument("--table", type=int, default=50000, help="taille de la table déjà construite")
     ap.add_argument("--points", type=int, default=5000, help="points tirés dans la table")
     ap.add_argument("--sortie", type=Path, default=Path("runs/E010_etape_b"))
+    ap.add_argument("--vue", action="store_true", help="trace seulement la vue image, à partir des sorties déjà calculées")
     a = ap.parse_args()
     a.sortie.mkdir(parents=True, exist_ok=True)
+    if a.vue:
+        z = np.load(a.sortie / f"piege_realiste_{a.objet}.npz")
+        r = json.loads((a.sortie / f"etape_b_{a.objet}.json").read_text(encoding="utf-8"))["scenes"][f"piege | realiste | {RETENU}"]
+        tracer(z["points"], z["materiau"], z["couleur"], z, r, a.sortie / f"piege_realiste_{a.objet}.png")
+        raise SystemExit(print(vue(a.objet, a.tier, a.table, a.sortie)))
 
     t = charger_table(dossier_table(a.objet, a.tier, a.table))
     d = charger(t, a.points)
