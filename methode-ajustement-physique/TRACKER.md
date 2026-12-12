@@ -1048,6 +1048,35 @@ Gabarit d'une fiche :
     faisaient tomber l'ARI des points noirs de `lego` simulé de 0,96 à 0,64 (contrôle du 2026-12-12, scène bandes,
     graine 7). Les chiffres de ce tableau sur les métaux en dépendent un peu (2 à 17 % des points normés par le pic).
 
+### E016. Chaîne révisée : coûts robustes, normale affinée par matériau, énergie unique
+
+- Question ou hypothèse : les trois défauts relevés par la revue (E015) expliquent-ils les échecs connus ? Hypothèse :
+  un poids symétrique qui écarte les ombres manquées, les mesures saturées prises comme bornes basses, une normale
+  affinée pour chaque matériau retenu, et un nombre de matériaux décidé par la même énergie que l'étiquetage
+  retirent les matériaux en trop des métaux, tiennent hors de la famille du modèle et voient les reflets nets.
+- Critères, **figés le 2026-12-12 avant de lancer le banc complet** (commit de cette fiche). Trois scènes avaient déjà
+  été vues avec les nouveaux coûts : la scène de réglage, `hf | rock | bandes` (3 matériaux, ARI 0,77) et
+  `e012 | un_seul_alu` (retrait du 2e matériau à 7,5 nats par point).
+  - Réglage : une seule scène, `e011 | rock d8 | bandes | realiste | graine 0`, et un seul réglage, le seuil de
+    retrait d'un matériau. Règle fixée d'avance : le milieu géométrique de la plage qui donne 3 matériaux sur cette
+    scène, soit 0,047 (plage de 0,008 à 0,276, en baisse moyenne du log du résidu). Les autres constantes ne sont
+    pas réglées sur une scène : 3 écarts-types robustes pour écarter une mesure sombre (convention), 2° d'écart-type
+    a priori sur la normale (entre 1,4° et 2,8° mesurés sur les deux sphères), grille de normales à 2,5° et 5°
+    (erreur du maillage simulée), lobe « net » sous 0,06 de rugosité, pic cherché à moins de 6° de la normale.
+  - Sans régression, sinon le changement n'est pas gardé : sur les 11 scènes à 3 matériaux d'E011, 3 matériaux et un
+    ARI sur tous les points au moins égal à la référence moins 0,02, et le plus faible ARI par couleur au moins
+    égal à la référence moins 0,03. Sur les scènes d'E012 déjà justes (piège, 4 matériaux, or contre acier avec lobe
+    hors modèle, plastique noir contre acier) : même règle. `rock` réel : 1 matériau.
+  - Réussite sur les échecs connus : aluminium seul (2 scènes) en 1 matériau. Or contre acier en 2 matériaux, ARI
+    d'au moins 0,95. Matériau minoritaire (2 scènes d'E011, 1 hors famille) : 2 matériaux et ARI d'au moins 0,5.
+  - Réussite hors famille (scènes jamais utilisées pour régler) : bon nombre de matériaux partout, ARI d'au moins
+    0,8 sur les scènes à plusieurs matériaux.
+  - Fuite de la couleur : ARI des étiquettes contre les bandes de couleur sous 0,05 partout.
+  - Réel : les deux sphères ensemble en 2 matériaux, au moins 90 % des points de chaque sphère dans son matériau.
+    `moka_pot` : ARI d'au moins 0,5 contre une annotation géométrique approximative (poignée et bouton en plastique
+    contre le reste en métal), et au moins un matériau reconnu comme métal.
+  - Non visé : cuivre contre or. Rapporté quand même.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art

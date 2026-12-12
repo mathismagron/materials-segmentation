@@ -80,3 +80,22 @@ def etiqueter(prep, tous, vus, lams=(LAM,), k=None):
         "normales": {c: round(v, 4) for c, v in info.items()},
         "normales_valeurs": n,
     }
+
+
+def chemin_d_elagage(u, graphe, lam):
+    """Retire les matériaux un à un, chaque fois celui dont le retrait coûte le moins d'énergie après une nouvelle coupe.
+
+    Renvoie, de tous les matériaux à un seul : (matériaux gardés, étiquettes, énergie par point).
+    """
+    actifs = list(range(u.shape[1]))
+    f = aj.couper(u, graphe, lam)
+    chemin = [(list(actifs), f, aj.energie(u, graphe, lam, f) / len(u))]
+    while len(actifs) > 1:
+        essais = []
+        for j in actifs:
+            reste = [a for a in actifs if a != j]
+            g = aj.couper(u[:, reste], graphe, lam) if len(reste) > 1 else np.zeros(len(u), int)
+            essais.append((aj.energie(u[:, reste], graphe, lam, g) / len(u), reste, g))
+        e, actifs, f = min(essais, key=lambda x: x[0])
+        chemin.append((list(actifs), f, e))
+    return chemin
