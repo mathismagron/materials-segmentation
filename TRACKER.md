@@ -361,6 +361,7 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E007 | 2026-12-11 | La chaîne des mesures par point est-elle juste, et quelle part de la surface de `lego` a une mesure près du reflet ? | chaîne validée contre 5 conventions fausses. À moins de 10° du reflet : 7 % des points d'une vue, 86 % de la surface en 84 vues |
 | E008 | 2026-12-12 | D'où vient l'écart au modèle mat, et un meilleur modèle le réduit-il ? | sur `rock`, l'écart médian passe de 0,136 à 0,071 avec un diffus rugueux et une normale affinée par point. Plancher à 0,060 |
 | E009 | 2026-12-12 | Les chiffres de l'étape A tiennent-ils de d8 à d4 sur `lego`, et que valent-ils sur `sneakers` ? | stables à 2 points près de d8 à d4, mais 10 % des points changent de réponse. À moins de 10° du reflet sur `sneakers` : 20 % des points d'une vue, 73 % de la surface en 84 vues |
+| E010 | 2026-12-12 | L'ajustement à couleur éliminée sépare-t-il des matériaux pièges simulés sur `rock` (étape B) ? | en cours |
 
 Gabarit d'une fiche :
 
@@ -639,6 +640,21 @@ Gabarit d'une fiche :
     la comparaison entre objets mêle un peu la résolution, dont l'effet mesuré sur `lego` est faible.
   - Suite : pour l'étape B, simuler sur un objet courbe (`rock`) plutôt que sur `lego`, dont la couverture en
     marches n'est pas représentative. Pour l'étape A bis sur `sneakers` (S14), la table en d4 est prête.
+
+### E010. Étape B : ajustement à couleur éliminée sur des matériaux pièges simulés, sur `rock`
+
+- Question ou hypothèse : sur le vrai maillage de `rock`, avec les vraies poses et les vraies LED, un ajustement à
+  lobes de reflet partagés, où la couleur de chaque point est éliminée par le calcul, retrouve-t-il des matériaux
+  plantés qui ne diffèrent que par leur reflet ? Seconde moitié de S10 : deux rugosités de même couleur sont-elles
+  séparables, selon leur écart et le nombre de vues ?
+- Critères, figés le 2026-12-12 avant le lancement (ceux de la proposition, étape B) :
+  - Réussite : avec les 84 vues et des défauts réalistes (normales fausses de 5°, gains des LED faux de 3 %,
+    diffus rugueux, bruit), ARI d'au moins 0,9 sur les points identifiables (définition de Q18) et bon nombre de
+    matériaux. Une scène d'un seul matériau en trois couleurs doit donner un seul groupe.
+  - Contrôle : un k-means sur la couleur doit rester sous 0,2 d'ARI, sinon la scène n'est pas un piège.
+  - Échec : ARI sous 0,5 dès que le diffus simulé n'est plus lambertien.
+- Auteur et branche : xelema, avec un agent. `feat/mesures-par-point`.
+- Résultats : en cours.
 
 ## Bibliographie
 
