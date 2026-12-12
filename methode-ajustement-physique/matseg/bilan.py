@@ -29,6 +29,8 @@ GPU = Path("runs/gpu")
 SERIE = np.array(["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"])  # palette validée (skill dataviz)
 ENCRE, ENCRE_2, GRILLE, NEUTRE = "#191919", "#666666", "#e7e7e7", "#9c9c9c"
 PRIX_HEURE = {"Tesla T4": 0.54, "NVIDIA L40S": 1.99, "NVIDIA A100-SXM4-80GB": 2.19}  # tarifs Modal du GPU seul, dollars
+# secondes de conteneur de chaque lancement de la séance du 2026-12-12 (lignes « temps dans le conteneur » des journaux)
+LANCEMENTS_GPU = [("Tesla T4", "essai", 51.7), ("Tesla T4", "mesures", 200.7), ("NVIDIA L40S", "mesures", 59.8), ("NVIDIA A100-SXM4-80GB", "mesures", 61.3), ("NVIDIA L40S", "banc robuste, 35 scènes", 209.8), ("NVIDIA L40S", "objets réels, chaîne révisée", 89.8)]
 REELS = {"rock_d8": ["rock_d8"], "moka_pot_d8": ["moka_pot_d8"], "sphere_lambertian+sphere_specular": ["sphere_lambertian", "sphere_specular"]}
 
 REVUE = [
@@ -195,6 +197,7 @@ def tracer_avant_apres(lignes, chemin):
         graduations.append((-y, " | ".join(l["nom"].split(" | ")[1:])))
         y += 1
     ax.set_yticks([g[0] for g in graduations], [g[1] for g in graduations], fontsize=8, color=ENCRE_2)
+    ax.set_xticks(np.arange(0, 1.01, 0.2), [virgule(x, 1) for x in np.arange(0, 1.01, 0.2)], fontsize=8, color=ENCRE_2)
     ax.set_xlim(-0.03, 1.02)
     ax.set_ylim(-y, 0.2)
     ax.set_xlabel("ARI sur tous les points (1 = segmentation exacte)", fontsize=9, color=ENCRE_2)
@@ -253,10 +256,10 @@ def vitesse():
                 "cout_usd": round(PRIX_HEURE[appareil] * d["conteneur_s"] / 3600, 3) if d else None,
             })
         lignes.append({
-            "etape": "étiquetage : regroupement, graphe, coupe (processeur dans tous les cas)",
+            "etape": "étiquetage d'origine : regroupement, graphe, coupe (même code et processeur dans tous les cas)",
             "objet": objet,
             "points": points,
-            "cpu_origine_s": origine["etiquetage_s"] if origine else None,
+            "cpu_origine_s": r["etiquetage_s"],
             "cpu_porte_s": r["etiquetage_s"],
             "gpu_s": None,
             "gpu_type": None,
@@ -278,6 +281,7 @@ def tracer_vitesse(lignes, chemin, pleine_densite=300_000):
                 series["ce PC, code d'origine (numpy)"][l["points"]] = l["cpu_origine_s"]
             series["ce PC, code porté (PyTorch)"][l["points"]] = l["cpu_porte_s"]
             series.setdefault("GPU " + l["gpu_type"].replace("NVIDIA ", "").replace("Tesla ", "").replace("-SXM4-80GB", ""), {})[l["points"]] = l["gpu_s"]
+        fins = []
         for couleur, (nom, valeurs) in zip(SERIE, series.items()):
             x = np.array(sorted(valeurs))
             y = np.array([valeurs[p] for p in x])
@@ -285,11 +289,17 @@ def tracer_vitesse(lignes, chemin, pleine_densite=300_000):
             extrapole = y[-1] * pleine_densite / x[-1]
             ax.plot([x[-1], pleine_densite], [y[-1], extrapole], color=couleur, lw=2, ls=(0, (2, 2)))
             ax.scatter([pleine_densite], [extrapole], s=36, facecolors="white", edgecolors=couleur, linewidths=2, zorder=3)
-            ax.text(pleine_densite * 1.12, extrapole, f"{nom}\n{virgule(extrapole, 0)} s", fontsize=8, color=ENCRE_2, va="center")
+            fins.append((extrapole, nom))
+        hauteur = 0.0
+        for extrapole, nom in sorted(fins):
+            hauteur = max(extrapole, hauteur * 1.9)
+            duree = f"{extrapole / 60:.0f} min" if extrapole >= 120 else f"{virgule(extrapole, 0)} s"
+            ax.text(pleine_densite * 1.15, hauteur, f"{nom.split(' (')[0]} : {duree}", fontsize=8, color=ENCRE_2, va="center")
         ax.set_xscale("log")
         ax.set_yscale("log")
         ax.set_xticks([5000, 20000, 50000, pleine_densite], ["5 000", "20 000", "50 000", "300 000\n(extrapolé)"], fontsize=8, color=ENCRE_2)
-        ax.set_xlim(4000, pleine_densite * 9)
+        ax.set_xlim(4000, pleine_densite * 12)
+        ax.set_yticks([0.1, 1, 10, 100, 1000], ["0,1", "1", "10", "100", "1 000"])
         ax.set_title(objet.replace("_d8", " (d8)"), loc="left", fontsize=10, color=ENCRE)
         ax.set_xlabel("points de surface", fontsize=9, color=ENCRE_2)
         ax.grid(True, which="major", color=GRILLE, lw=0.8)
@@ -319,7 +329,14 @@ if __name__ == "__main__":
         "avant_apres": reels + scenes,
         "vitesse": lignes,
         "reel": details,
-        "gpu": {"demarrage_et_calcul_par_lancement": demarrage, "tarifs_usd_par_heure": PRIX_HEURE},
+        "gpu": {
+            "demarrage_et_calcul_par_lancement": demarrage,
+            "tarifs_usd_par_heure": PRIX_HEURE,
+            "lancements": [{"gpu_type": g, "objet": o, "conteneur_s": t} for g, o, t in LANCEMENTS_GPU],
+            "temps_consomme_s": round(sum(t for _, _, t in LANCEMENTS_GPU), 1),
+            "cout_gpu_usd": round(sum(PRIX_HEURE[g] * t / 3600 for g, _, t in LANCEMENTS_GPU), 3),
+            "transfert_des_extraits_s": {"moka_pot_d8, 1,6 Go": 37, "rock_d8, 2,4 Go": 52},
+        },
     }
     (SORTIE / "bilan.json").write_text(json.dumps(bilan, indent=1, ensure_ascii=False), encoding="utf-8")
     print(SORTIE / "bilan.json")
