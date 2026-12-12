@@ -385,6 +385,9 @@ Le nombre de L40S utilisables en même temps n'est pas connu (Q17). Un jour-GPU 
 
 ## À trancher avant de valider
 
+Réponses des encadrants du 2026-12-12 : dans le socle (`PROJET.md`, décisions du 2026-12-12), et leurs conséquences
+pour cette méthode dans `TRACKER.md`. Seul le point 7 (Q13) reste ouvert, reformulé.
+
 1. Le principe d'ensemble : ajustement physique par objet comme méthode principale, encodeur appris par point comme
    contribution apprise, sans gros modèle d'image au cœur.
 2. P1 rendu opérationnel : « même surface (reflet, métal ou non, vernis, relief fin), quelle que soit la couleur ».
