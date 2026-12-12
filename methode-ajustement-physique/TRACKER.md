@@ -116,7 +116,7 @@ qui sont propres à cette méthode.
 |---|---|---|
 | 2026-12-11 | Méthode (P6) : orientation hybride à confirmer après l'analyse de l'état de l'art. SAMa peut inspirer la méthode et sert de référence à battre. Le réseau peut être gros, entraîné sur le cluster | Choix du groupe. Remplace la décision « petit réseau » prise plus tôt le même jour |
 | 2026-12-11 | Proposition de méthode réécrite (version 2) : ajustement physique par objet comme méthode principale, encodeur appris par point comme part apprise, sans gros modèle d'image au cœur. La version 1 (tronc DINOv3 gelé, attention sur l'axe lumière) est abandonnée. La version 2 reste à valider par le groupe et les encadrants, P6 n'est pas tranché | Relecture critique : sous un dôme fixé à la caméra, le signal est dans les mesures d'un point sur toutes ses vues, pas dans les images. Chances de bons résultats jugées meilleures, pour moins de calcul |
-| 2026-12-12 | Cette méthode a sa branche et son dossier, `methode-ajustement-physique`, avec ce tracker. Les questions et les décisions communes passent dans le socle (`PROJET.md`). Les branches `docs/etat-de-l-art-methode`, `feat/mesures-par-point` et `exp/E010-etape-b` y sont reprises | Demande d'un membre du groupe : séparer le socle, qui change rarement, des méthodes, qui peuvent être plusieurs |
+| 2026-12-12 | Cette méthode a sa branche, `methode/ajustement-physique`, et son dossier, `methode-ajustement-physique/`, avec ce tracker. Les questions et les décisions communes passent dans le socle (`PROJET.md`). Les branches `docs/etat-de-l-art-methode`, `feat/mesures-par-point` et `exp/E010-etape-b` y sont reprises | Demande d'un membre du groupe : séparer le socle, qui change rarement, des méthodes, qui peuvent être plusieurs |
 
 ## Journal
 
@@ -319,7 +319,7 @@ qui sont propres à cette méthode.
 
 ### 2026-12-12 Séparation du socle et des méthodes
 
-- Auteur : xelema, avec un agent. Branche : `methode-ajustement-physique`, créée ce jour depuis
+- Auteur : xelema, avec un agent. Branche : `methode/ajustement-physique`, créée ce jour depuis
   `feat/mesures-par-point`.
 - Nouvelle organisation du dépôt, à la demande d'un membre du groupe : `main` porte le socle, chaque méthode a sa
   branche et son dossier. Règles dans `AGENTS.md`.

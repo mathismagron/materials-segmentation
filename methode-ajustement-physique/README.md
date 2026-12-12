@@ -1,6 +1,6 @@
 # Méthode « ajustement physique »
 
-Une des méthodes du projet. Le problème, les entrées, la sortie et la définition d'un matériau sont dans le socle,
+Une des méthodes du projet, sur la branche `methode/ajustement-physique`. Le problème, les entrées, la sortie et la définition d'un matériau sont dans le socle,
 `PROJET.md`, à la racine du dépôt. Ce dossier contient tout ce qui est propre à cette méthode.
 
 ## Principe
