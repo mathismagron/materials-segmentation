@@ -262,4 +262,6 @@ réels annotés à la main. Sur le reste de MARTINE, on vérifie à l'œil que l
   poussée, `feat/generateur-synthetique`. Son savoir-faire est résumé dans `docs/generation-blender.md`.
 - Premier code, du 2026-12-11 : `matseg/` rassemble les mesures par point d'un objet de MARTINE, vérifie la chaîne
   et fait l'étape A de la proposition (E007). `matseg/diffus.py` affine le modèle mat (E008). Description et format de la table : `docs/mesures-par-point.md`.
+- Depuis le 2026-12-12 : `matseg/ajustement.py` et `matseg/etape_b.py`, l'ajustement à couleur éliminée de la
+  proposition, essayé en simulation sur `rock` (E010). P6 reste à confirmer.
 - Le code sera réorganisé quand la méthode sera choisie.

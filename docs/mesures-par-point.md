@@ -162,3 +162,23 @@ uv run python -m matseg.dome --objet lego --tier d4 --sortie runs/E009_dome/lego
   étant calculée par blocs de pixels. Le besoin exact n'a pas été mesuré.
 - La chaîne est vérifiée sur trois objets (`lego`, `rock`, `sneakers`) et deux résolutions (d8, d4). Chiffres et
   lecture dans la fiche E009 de `TRACKER.md`.
+
+## Ajustement à couleur éliminée (E010)
+
+```
+uv run python -m matseg.etape_b --objet rock --points 5000 --sortie runs/E010_etape_b    # 20 minutes
+```
+
+| Fichier | Rôle |
+|---|---|
+| `matseg/ajustement.py` | Coût de chaque matériau candidat pour chaque point, regroupement, nombre de matériaux, ARI |
+| `matseg/etape_b.py` | Étape B : matériaux pièges plantés sur un objet, mesures simulées aux angles de sa table |
+
+- Un candidat est un couple (rugosité GGX, force du reflet). Pour un point, sa couleur diffuse se calcule par
+  moindres carrés, et le coût du candidat est le résidu qui reste. La couleur ne pèse donc jamais sur le choix.
+- `couts(d, m, normales, ok, sigma, diffus_libre, plancher, rasant)` prend les mesures chargées par
+  `matseg.diffus.charger`. Réglages retenus à l'étape B : `diffus_libre=True`, `plancher=0.02`, `rasant=0.2`,
+  avec les normales affinées de `matseg.diffus.affiner_normales`.
+- Les forces de reflet candidates sont à l'échelle de la simulation. Sur des images réelles, dont l'échelle est
+  arbitraire, il faut les rapporter à l'échelle des mesures.
+- Chiffres, réserves et lecture dans la fiche E010 de `TRACKER.md`.

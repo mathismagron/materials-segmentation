@@ -54,7 +54,9 @@ Le détail est dans `PROJET.md`, section « Choix qui délimitent le problème �
   proposition en fait un réglage explicite, l'écart minimal entre deux matériaux. Tranché en partie par le groupe le
   2026-12-11, à confirmer avec les encadrants : un tissu et un caoutchouc de même couleur sont deux matériaux, le
   relief fin compte. Restent un seul matériau : deux surfaces lisses et mates de couleurs différentes, que seule la
-  couleur distingue.
+  couleur distingue. Ordre de grandeur de l'écart séparable, en simulation (E010) : un rapport de rugosité de 1,5
+  à partir de α = 0,2, de 2 à 3 pour α = 0,1. Le nombre de matériaux se règle par un gain minimal de résidu, bon
+  entre 0,05 et 0,1 sur les scènes testées.
 - [ ] Q16. Sur une seule vue, un point qui ne montre aucun reflet peut rester indécidable. Une sortie avec des zones
   « incertaines » est-elle acceptable pour le premier palier ?
 - [ ] Q17. Combien de L40S en même temps, et pendant combien de jours, peut-on utiliser sur le quota de l'encadrant ?
@@ -84,7 +86,8 @@ Le détail est dans `PROJET.md`, section « Choix qui délimitent le problème �
   Le seuil de 10° convient-il, ou faut-il le lier à la rugosité visée ? Éléments de E009 : la part identifiable vaut
   82 % sur `rock` et 68 % sur `sneakers`. Sur `lego`, 10 % des points changent de réponse entre d8 et d4, surtout
   parce que le lissage des normales change. La définition doit donc fixer aussi ce lissage, ou être donnée avec une
-  marge.
+  marge. Dans la simulation de E010, elle prédit bien les erreurs : 94 % des points mal classés sont des points
+  non identifiables.
 
 ### Scientifiques, à trancher par l'expérience
 
@@ -114,8 +117,10 @@ Le détail est dans `PROJET.md`, section « Choix qui délimitent le problème �
   rugosités de même couleur sont-elles séparables selon le nombre de LED et de vues ? Aucune courbe publiée trouvée.
   Première moitié mesurée sur `lego` le 2026-12-11 (E007) : une mesure à moins de 10° du reflet pour 7 % des points
   d'une vue en moyenne, et pour 86 % de la surface avec les 84 vues. Sur `rock` et `sneakers` (E009) : 17 % et 20 %
-  des points d'une vue, 84 % et 73 % de la surface avec les 84 vues. Reste la séparabilité de deux rugosités, à
-  l'étape B.
+  des points d'une vue, 84 % et 73 % de la surface avec les 84 vues. Seconde moitié, en simulation sur `rock`
+  (E010) : deux rugosités de même force de reflet se séparent sur les points identifiables si leur rapport est
+  d'au moins 1,5 à partir de α = 0,2, et de 2 à 3 pour α = 0,1. Avec 1, 4, 16 et 84 vues, l'ARI sur tous les
+  points vaut 0,02, 0,24, 0,61 et 0,84. À confirmer sur le réel (étape C).
 - [ ] S11. L'apprentissage apporte-t-il quelque chose de plus qu'un ajustement physique ? Comparer l'encodeur appris
   par point et l'ajustement physique par objet, sur une vue, sur toutes les vues, et sur des familles de BRDF que
   l'encodeur n'a jamais vues. Remplace la comparaison avec un tronc DINOv3 gelé, abandonnée avec la version 1.
@@ -345,6 +350,21 @@ par les étapes A à H de la proposition.
 - Questions mises à jour : S9, S10 et Q18.
 - Reste à faire : valider Q18 en tenant compte de E009, étape B sur un objet courbe, étape A bis sur `sneakers`.
 
+### 2026-12-12 Étape B : ajustement à couleur éliminée en simulation (E010)
+
+- Auteur : xelema, avec un agent. Branche : `feat/mesures-par-point`.
+- Critères de réussite de l'étape B figés dans la fiche E010 avant le lancement, à la demande d'un membre du
+  groupe : ceux de la proposition.
+- Nouveau code : `matseg/ajustement.py` (coûts par point à couleur éliminée, regroupement, nombre de matériaux) et
+  `matseg/etape_b.py` (scène piège plantée sur `rock`, mesures simulées aux angles réels, évaluation). Un test
+  sans données dans `tests/test_chaine.py`.
+- Résultat : critères atteints en simulation avec le modèle retenu (fiche E010). La première version, en erreur
+  absolue, échouait sous les défauts réalistes. Trois changements l'ont corrigée : erreur relative, mesures
+  rasantes écartées, diffus libre par point.
+- Questions mises à jour : S10, Q15 et Q18.
+- Reste à faire : étape C sur le réel, coupe de graphe et sortie « incertain » pour les points non identifiables,
+  métal, et le conflit entre diffus libre et relief fin (fiche E010).
+
 ## Expériences
 
 Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont appris sur Blender est dans
@@ -361,7 +381,7 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E007 | 2026-12-11 | La chaîne des mesures par point est-elle juste, et quelle part de la surface de `lego` a une mesure près du reflet ? | chaîne validée contre 5 conventions fausses. À moins de 10° du reflet : 7 % des points d'une vue, 86 % de la surface en 84 vues |
 | E008 | 2026-12-12 | D'où vient l'écart au modèle mat, et un meilleur modèle le réduit-il ? | sur `rock`, l'écart médian passe de 0,136 à 0,071 avec un diffus rugueux et une normale affinée par point. Plancher à 0,060 |
 | E009 | 2026-12-12 | Les chiffres de l'étape A tiennent-ils de d8 à d4 sur `lego`, et que valent-ils sur `sneakers` ? | stables à 2 points près de d8 à d4, mais 10 % des points changent de réponse. À moins de 10° du reflet sur `sneakers` : 20 % des points d'une vue, 73 % de la surface en 84 vues |
-| E010 | 2026-12-12 | L'ajustement à couleur éliminée sépare-t-il des matériaux pièges simulés sur `rock` (étape B) ? | en cours |
+| E010 | 2026-12-12 | L'ajustement à couleur éliminée sépare-t-il des matériaux pièges simulés sur `rock` (étape B) ? | oui en simulation : ARI de 0,99 sur les points identifiables avec 84 vues et des défauts réalistes, 3 matériaux sur 3, k-means couleur à 0,01. Lambert seul tombe à 0,18. Réglages choisis sur la scène de test |
 
 Gabarit d'une fiche :
 
@@ -654,7 +674,103 @@ Gabarit d'une fiche :
   - Contrôle : un k-means sur la couleur doit rester sous 0,2 d'ARI, sinon la scène n'est pas un piège.
   - Échec : ARI sous 0,5 dès que le diffus simulé n'est plus lambertien.
 - Auteur et branche : xelema, avec un agent. `feat/mesures-par-point`.
-- Résultats : en cours.
+- Données : table `rock_d8_50000` (E008), 5 000 points tirés dedans, 84 poses, 30 LED. Aucune image n'est lue :
+  les valeurs sont simulées aux angles réels de la table (directions de lumière et de vue, mesures valides).
+- Méthode et paramètres : commit `c627220`, processeur seul, environ 20 minutes.
+
+  ```
+  uv run python -m matseg.etape_b --objet rock --points 5000 --sortie runs/E010_etape_b
+  uv run pytest
+  ```
+
+  - Scène piège : 3 bandes de matériau le long du premier axe principal de l'objet, 3 bandes de couleur (blanc,
+    rouge, noir) le long du second. Les matériaux ne diffèrent que par la rugosité de leur reflet GGX (0,1, 0,3
+    et 0,6), avec la même force de reflet (F0 = 0,04). Écart avec la scène de l'encadrant : chaque matériau s'étend
+    sur les 3 couleurs, pas sur 2. Le croisement est complet.
+  - Défauts « réalistes » : vraie normale à 5° de celle du maillage en médiane, gain de chaque LED faux de 3 %,
+    diffus d'Oren-Nayar de rugosité 0,3, bruit de 2 % plus le bruit de l'image noire. Défauts « hors famille » : les
+    mêmes, avec un diffus de Burley que le modèle ajusté ne contient pas.
+  - Ajustement (`matseg/ajustement.py`) : 209 matériaux candidats (13 rugosités, 16 forces de reflet, et le mat).
+    Le coût d'un candidat pour un point est le résidu qui reste une fois sa couleur calculée par moindres carrés.
+    Les matériaux sont ajoutés un à un, puis affinés par alternance : chaque point va au candidat le moins coûteux,
+    chaque groupe reprend son meilleur candidat. On s'arrête quand un matériau de plus réduit le résidu de moins de
+    `gain_mini` fois le résidu plancher (celui à 6 matériaux).
+  - Modèle retenu : normale affinée par point (E008), diffus libre par point, erreur relative, mesures rasantes
+    écartées (`n·l` ou `n·v` sous 0,2). Le diffus d'Oren-Nayar est linéaire en deux fonctions, `n·l` et `n·l × t`.
+    Avec un coefficient libre sur chacune, la rugosité du diffus d'un point est éliminée comme sa couleur.
+- Métriques : ARI entre groupes et matériaux plantés, sur tous les points et sur les points identifiables (Q18,
+  83 % des points ici), nombre de matériaux trouvé, ARI d'un k-means sur la couleur.
+- Sorties : `runs/E010_etape_b/` (`etape_b_rock.json`, `piege_realiste_rock.png`, `piege_realiste_rock.npz`).
+- Résultats, tous mesurés en simulation :
+  - **Critères atteints avec le modèle retenu.** ARI sur les points identifiables, avec les 84 vues :
+
+    | Modèle | Sans défaut | Réaliste | Hors famille |
+    |---|---|---|---|
+    | Lambert, normale du maillage, erreur absolue | 1,000 | 0,176 | 0,242 |
+    | Diffus rugueux par objet, normale affinée, erreur absolue | 1,000 | 0,824 | 0,805 |
+    | Idem, erreur relative, sans mesures rasantes | 1,000 | 0,599 | 0,782 |
+    | Diffus libre par point, normale affinée, erreur relative, sans rasant (retenu) | 1,000 | 0,987 | 0,972 |
+
+    Trois autres tirages de la scène réaliste avec le modèle retenu : 0,955, 0,999 et 0,987. Rugosités retrouvées :
+    0,10, 0,32 et 0,64, les valeurs de la grille les plus proches. Par couleur : 0,973 sur le blanc, 1,000 sur le
+    rouge, 0,985 sur le noir.
+  - **La scène est bien un piège.** Le k-means sur la couleur obtient 0,011 contre les matériaux et 0,998 contre
+    les couleurs.
+  - **Nombre de matériaux.** Gains successifs sur la scène piège : 0,876, 0,237, puis 0,004. Sur la scène d'un
+    seul matériau en trois couleurs : 0,022, et 0,045 hors famille. Avec `gain_mini` à 0,05 ou 0,1, on trouve
+    3 matériaux sur les 4 tirages de la scène piège et hors famille, et 1 seul sur la scène d'un seul matériau. À
+    0,02 on découpe trop, à 0,2 on fusionne à tort sur un tirage.
+  - **Sur tous les points, l'ARI n'est que de 0,835** (0,68 à 0,90 selon le tirage). 6 % des points sont mal
+    classés, et 94 % d'entre eux sont non identifiables. La mise en commun des coûts avec les 20 plus proches
+    voisins n'apporte presque rien : 0,848.
+  - **Un défaut à la fois**, modèle retenu : normales 0,994, gains 1,000, diffus 0,996, bruit 1,000. Avec le
+    diffus rugueux par objet et l'erreur absolue : 0,999, 1,000, 0,946 et 1,000. C'est le diffus qui coûte.
+  - **Selon le nombre de vues**, scène réaliste, modèle retenu, 5 tirages de vues, normales affinées avec les
+    seules vues gardées :
+
+    | Vues | Points identifiables | ARI, tous les points | ARI, points identifiables |
+    |---|---|---|---|
+    | 1 | 11 % | 0,02 | 0,42 |
+    | 4 | 25 % | 0,24 | 0,75 |
+    | 16 | 64 % | 0,61 | 0,92 |
+    | 84 | 83 % | 0,84 | 0,99 |
+
+  - **Écart minimal entre deux rugosités**, scènes à 2 matériaux, défauts réalistes, `gain_mini` à 0,1 :
+
+    | Rugosités | ARI, points identifiables | Matériaux trouvés |
+    |---|---|---|
+    | 0,1 contre 0,15 | 0,07 | 1 |
+    | 0,1 contre 0,2 | 0,87 | 2 |
+    | 0,1 contre 0,3 | 0,99 | 2 |
+    | 0,2 contre 0,3 | 0,97 | 2 |
+    | 0,2 contre 0,4 | 1,00 | 2 |
+    | 0,3 contre 0,45 | 0,99 | 2 |
+    | 0,3 contre 0,6 | 1,00 | 2 |
+    | 0,4 contre 0,8 | 0,99 | 2 |
+
+- Conclusion et suite :
+  - En simulation, l'ajustement à couleur éliminée sépare des matériaux que la couleur ne distingue pas, et ne
+    découpe pas un matériau qui change de couleur. Les trois critères figés sont atteints.
+  - Réserve principale : l'erreur relative, le seuil des mesures rasantes et le diffus libre ont été choisis en
+    regardant cette scène, sur des essais à 3 000 points. Les autres tirages, le diffus hors famille, les paires et
+    les sous-ensembles de vues servent de contrôle. Ce n'est pas une validation indépendante.
+  - Le modèle du diffus est le point dur. Avec Lambert et la normale du maillage, l'ARI tombe à 0,18 : le critère
+    d'échec aurait été atteint sans le travail de E008. Une erreur de 0,1 sur la rugosité du diffus suffit à faire
+    passer un diffus mal modélisé pour un reflet large.
+  - L'erreur absolue échoue parce que les reflets les plus nets dominent le coût : le regroupement dépense ses
+    groupes à découper le matériau le plus brillant. L'erreur relative règle cela.
+  - Une vue ne suffit pas à une décision point par point : 0,02 d'ARI. Le palier à une vue demande la mise en
+    commun par régions prévue par la proposition.
+  - Limites de la simulation : le reflet simulé et le reflet ajusté sont de la même famille (GGX), la force du
+    reflet est la même partout, pas de métal, pas d'inter-réflexions, pas d'erreur sur les ombres, erreurs de
+    normales indépendantes d'un point à l'autre, pixel de d8 non simulé.
+  - Conflit à signaler avec la précision de P1 sur le relief fin : le diffus libre par point élimine la rugosité
+    du diffus. Deux mats qui ne diffèrent que par leur relief ne seront donc pas séparés par ce coût. Les deux
+    coefficients de diffus de chaque point restent disponibles comme signature pour l'étape A bis.
+  - Non fait : la coupe de graphe sur le maillage, la sortie « incertain », la sortie « hors modèle », le métal,
+    le test de vraisemblance contre le bruit (remplacé ici par un gain minimal réglé à la main).
+  - Suite : étape C sur les sphères de calibration puis `moka_pot`. Avant, rapporter les forces de reflet
+    candidates à l'échelle des images réelles, qui est arbitraire.
 
 ## Bibliographie
 
@@ -766,8 +882,8 @@ haut, deviennent les précédents directs de la méthode principale et sont à l
    `lego` (ce que le dôme permet de distinguer, S10), modèle mat amélioré. Code dans `matseg/`, description dans
    `docs/mesures-par-point.md`.
 4. Figer la définition des points identifiables (Q18) avec les critères de réussite.
-5. Étape B, sur processeur : ajustement physique sur des matériaux pièges simulés, à partir d'une table de mesures
-   existante, avec un diffus rugueux par matériau et une normale par point (E008).
+5. Fait le 2026-12-12 (E010) : étape B, ajustement physique sur des matériaux pièges simulés sur `rock`. Critères
+   atteints en simulation. Restent la coupe de graphe, les sorties « incertain » et « hors modèle », et le métal.
 6. Étape C, sur le réel, dans l'ordre décidé le 2026-12-12 : les deux sphères de calibration, `moka_pot`, puis
    `plate`, `sneakers`, et `lego` en dernier (S12, Q12).
 7. Étape A bis, sur processeur : cartes de relief fin sur `sneakers` (S14). Elle dit si la précision de P1 sur le
