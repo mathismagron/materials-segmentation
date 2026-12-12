@@ -329,7 +329,13 @@ qui sont propres à cette méthode.
   propres à la méthode, et 21 des 23 décisions. Restent ici les deux décisions sur la méthode, les questions
   scientifiques S1 à S15 et Q18.
 - Les commandes se lancent maintenant depuis le dossier de la méthode. Les sorties vont dans son dossier `runs/`.
-- Reste à faire : fusionner la demande qui met `main` à jour avec le socle, puis reprendre l'étape C.
+- Socle fusionné dans `main` le même jour (demande de fusion 2), à la demande d'un membre du groupe, sans relecture
+  par un second membre.
+- Les branches `docs/etat-de-l-art-methode`, `feat/mesures-par-point` et `exp/E010-etape-b` sont reprises en entier
+  dans celle-ci. Les deux dernières l'étaient déjà. Pour la première, vérifié ligne à ligne : ses deux derniers
+  commits n'apportaient aucun contenu absent d'ici ou du socle. Elles existent encore sur le dépôt distant, où
+  elles ne servent plus et peuvent être supprimées.
+- Reste à faire : reprendre l'étape C.
 
 ## Expériences
 
