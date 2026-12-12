@@ -352,7 +352,7 @@ par les étapes A à H de la proposition.
 
 ### 2026-12-12 Étape B : ajustement à couleur éliminée en simulation (E010)
 
-- Auteur : xelema, avec un agent. Branche : `feat/mesures-par-point`.
+- Auteur : xelema, avec un agent. Branche : `feat/mesures-par-point`, poussée sous le nom `exp/E010-etape-b`.
 - Critères de réussite de l'étape B figés dans la fiche E010 avant le lancement, à la demande d'un membre du
   groupe : ceux de la proposition.
 - Nouveau code : `matseg/ajustement.py` (coûts par point à couleur éliminée, regroupement, nombre de matériaux) et
@@ -673,7 +673,8 @@ Gabarit d'une fiche :
     matériaux. Une scène d'un seul matériau en trois couleurs doit donner un seul groupe.
   - Contrôle : un k-means sur la couleur doit rester sous 0,2 d'ARI, sinon la scène n'est pas un piège.
   - Échec : ARI sous 0,5 dès que le diffus simulé n'est plus lambertien.
-- Auteur et branche : xelema, avec un agent. `feat/mesures-par-point`.
+- Auteur et branche : xelema, avec un agent. Développé sur `feat/mesures-par-point`, poussé sur
+  `exp/E010-etape-b`, qui part de cette branche et contient aussi E009.
 - Données : table `rock_d8_50000` (E008), 5 000 points tirés dedans, 84 poses, 30 LED. Aucune image n'est lue :
   les valeurs sont simulées aux angles réels de la table (directions de lumière et de vue, mesures valides).
 - Méthode et paramètres : commit `c627220`, processeur seul, environ 20 minutes.
