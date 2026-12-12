@@ -1,17 +1,34 @@
 # materials-segmentation
-Le but est de réaliser une segmentation des matériaux d'un objet, avec en entrée des images multi-vues et multi-éclairages, l'objetcif final est d'utiliser cette segmentation en amont de DyNSR pour améliorer les résultats de cette méthode. 
+
+Le but est de réaliser une segmentation des matériaux d'un objet, avec en entrée des images multi-vues et
+multi-éclairages. L'objectif final est d'utiliser cette segmentation en amont de DyNSR pour améliorer les résultats
+de cette méthode.
 
 notes doc https://docs.google.com/document/d/1vOA9jRHQ_TxMgqlBoD63_tzVADYqYC_gAWGBmmT2CGY/edit?usp=sharing
 
-## Documentation
+## Organisation du dépôt
 
-La documentation du dépôt fait foi pour tout le groupe :
+Le dépôt sépare le socle du projet et les méthodes.
 
-- `PROJET.md` : état de référence du projet (problématique, choix, données, évaluation)
-- `TRACKER.md` : questions, décisions datées, journal, expériences, bibliographie, prochaines étapes
-- `AGENTS.md` : règles de travail communes, pour les membres du groupe et les agents (branches, commits, mise à jour
-  de la doc)
-- `docs/` : savoir-faire technique et rapports d'état de l'art
+- **Le socle**, sur `main`, à la racine. C'est ce qui est acté et commun à toutes les méthodes. Il change rarement.
+  - `PROJET.md` : problématique, entrées, sortie, définition d'un matériau, données, évaluation, décisions actées,
+    points encore ouverts. Il fait foi.
+  - `AGENTS.md` : règles de travail communes, pour les membres du groupe et les agents (branches, commits, mise à
+    jour de la doc).
+  - `docs/` : documentation commune (données MARTINE, Blender, cluster, état de l'art du problème).
+- **Les méthodes**, chacune sur sa branche `methode-<nom>` et dans son dossier du même nom, avec son suivi
+  (`TRACKER.md`), ses documents et son code. Une méthode rejoint `main` par une demande de fusion qui n'apporte que
+  son dossier.
 
-Avant de travailler, lire `PROJET.md` et `TRACKER.md`. Après avoir travaillé, mettre la doc à jour dans la même
-branche.
+| Méthode | Branche et dossier | État |
+|---|---|---|
+| Ajustement physique | `methode-ajustement-physique` | En cours, non validée par les encadrants |
+
+Tant qu'une méthode n'est pas fusionnée dans `main`, son dossier ne se trouve que sur sa branche.
+
+## Pour commencer
+
+1. Lire `PROJET.md`.
+2. Passer sur la branche de sa méthode, lire son `README.md` puis son `TRACKER.md`.
+3. Travailler sur une branche de tâche partie de la branche de la méthode, et mettre la doc de la méthode à jour dans
+   la même branche.
