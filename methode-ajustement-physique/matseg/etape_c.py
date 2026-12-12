@@ -2,7 +2,7 @@
 
 Chaîne : mesures par point, normales affinées, coûts à couleur éliminée (diélectriques et métaux), nombre de
 matériaux, puis coupe de graphe sur tous les points (E011). Les mesures sont mises en réflectance absolue par
-l'échelle `ECHELLE`, mesurée sur la boule de billard vernie (`matseg.echelle`).
+l'échelle `ECHELLE`, mesurée sur la sphère mate (`matseg.echelle`, E013).
 """
 
 import argparse
@@ -15,12 +15,12 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from matseg import ajustement as aj
+from matseg import chaine
 from matseg.diffus import charger
-from matseg.etape_b import K_MAX, MESURES_MINI, RETENU, modeles_mats
+from matseg.echelle import ECHELLE
 from matseg.mesures import charger_table, dossier_table, lire_exr, racine
 from matseg.spheres import _vue, dossier_table_sphere
-from matseg.tous_les_points import GAIN_MINI, LAM, VOISINS, tirage
+from matseg.tous_les_points import tirage
 
 SERIE = np.array(["#257de0", "#f47230", "#00b894", "#c94fd6", "#e8b100", "#6b6b6b"])
 
@@ -57,33 +57,14 @@ def charger_noms(noms, n_points):
     return fusionner(ds), np.concatenate(tous), np.concatenate(vus), poses
 
 
-def segmenter(d, tous, vus, echelle, metaux=True, lam=LAM):
-    m = d["m"] * echelle
-    ok = d["drapeaux"] == 0
-    n, sigma, libre, plancher, rasant = modeles_mats(d, m)[RETENU]
-    cout, candidats, teinte = aj.couts(d, m, n, ok, sigma, libre, plancher, rasant, metaux=metaux)
-    n_mesures = aj.nombre_de_mesures(d, n, ok, rasant)
-    assez = n_mesures >= MESURES_MINI
-    etapes = aj.regrouper(cout[assez], K_MAX)
-    k = aj.nombre_de_materiaux(etapes, GAIN_MINI)
-    choisis = etapes[k - 1][1]
-    matrice = cout.matrice(choisis) if isinstance(cout, aj.Couts) else cout[:, choisis]
-    u = np.zeros((len(tous), k))
-    u[vus] = aj.vraisemblance(matrice, n_mesures)
-    etiquettes = aj.couper(u, aj.graphe_voisins(tous, VOISINS), lam)
-    totaux = np.array([e[2] for e in etapes])
-    seul = matrice.min(1)[assez]
-    gris = cout.gris if isinstance(cout, aj.Couts) else cout
-    return etiquettes, {
-        "points": int(len(tous)),
-        "part_vus": round(float(vus.mean()), 4),
-        "sigma_diffus": sigma,
-        "k_estime": k,
-        "gains": np.round((totaux[:-1] - totaux[1:]) / totaux[-1], 4).tolist(),
-        "materiaux": [[round(x, 3) for x in aj.decrire(c, candidats)] for c in choisis],
-        "effectifs": np.bincount(etiquettes, minlength=k).tolist(),
-        "residu_relatif_median": round(float(np.median(np.sqrt(seul / np.maximum(gris[assez, 0], 1e-30)))), 4),
-    }
+def segmenter(d, tous, vus, echelle, metaux=True):
+    r = chaine.segmenter(d, d["m"] * echelle, tous, vus, metaux)
+    etiquettes = r.pop("par_lam")[chaine.LAM]
+    r.pop("brut")
+    r.pop("normales_valeurs")
+    r["points"], r["part_vus"] = int(len(tous)), round(float(vus.mean()), 4)
+    r["effectifs"] = np.bincount(etiquettes, minlength=r["k"]).tolist()
+    return etiquettes, r
 
 
 def image_pose(nom, t, k, led=None):
@@ -104,7 +85,8 @@ def tracer(noms, poses, etiquettes, decoupes, chemin, n_vues=3):
         obs_pose, obs_point = np.asarray(t["obs_pose"]), np.asarray(t["obs_point"])
         dans = np.isin(obs_point, tires)
         comptes = np.bincount(obs_pose[dans], minlength=int(obs_pose.max()) + 1)
-        for c, k in enumerate(np.argsort(comptes)[::-1][: n_vues * 7 : 7]):
+        bonnes = np.flatnonzero(comptes >= 0.5 * comptes.max())
+        for c, k in enumerate(bonnes[np.linspace(0, len(bonnes) - 1, n_vues).astype(int)]):
             lignes = np.flatnonzero(dans & (obs_pose == k))
             xy = np.asarray(t["obs_pixel"])[lignes]
             image, origine = image_pose(nom, t, int(k))
@@ -129,7 +111,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("noms", nargs="+", help="sphere_lambertian, sphere_specular, rock_d8, moka_pot_d8... segmentés ensemble")
     ap.add_argument("--points", type=int, default=20000)
-    ap.add_argument("--echelle", type=float, required=True, help="réflectance absolue par unité de rvb/E")
+    ap.add_argument("--echelle", type=float, default=ECHELLE, help="réflectance absolue par unité de rvb/E")
     ap.add_argument("--sans-metaux", action="store_true")
     ap.add_argument("--sortie", type=Path, default=Path("runs/E013_etape_c"))
     a = ap.parse_args()
@@ -138,7 +120,7 @@ if __name__ == "__main__":
     etiquettes, r = segmenter(d, tous, vus, a.echelle, not a.sans_metaux)
     bornes = np.cumsum([0] + [len(p[1]) for p in poses])
     decoupes = [etiquettes[bornes[j] : bornes[j + 1]] for j in range(len(a.noms))]
-    r["par_objet"] = {nom: np.bincount(e, minlength=r["k_estime"]).tolist() for nom, e in zip(a.noms, decoupes)}
+    r["par_objet"] = {nom: np.bincount(e, minlength=r["k"]).tolist() for nom, e in zip(a.noms, decoupes)}
     cle = "+".join(a.noms) + ("_sans_metaux" if a.sans_metaux else "")
     (a.sortie / f"{cle}.json").write_text(json.dumps(r, indent=1, ensure_ascii=False), encoding="utf-8")
     np.save(a.sortie / f"{cle}_etiquettes.npy", etiquettes)

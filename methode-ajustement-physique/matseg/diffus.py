@@ -194,12 +194,49 @@ def normales_reflet(d, m, cone_deg=25.0, part_du_pic=0.25, mesures_mini=8):
     return n, valide
 
 
+PIC_MINI = 3.0  # un pic net : une mesure au moins 3 fois au-dessus du diffus prédit
+
+
+def pics(d, m, n, sigma):
+    """Pour chaque point, la mesure la plus au-dessus du diffus prédit : rapport excès / diffus et sa bissectrice."""
+    dd = {**d, "m": m}
+    p = prediction(dd, n, sigma)
+    gris = m.mean(-1)
+    ok = d["ok"] & (p > 0.05)
+    point = np.broadcast_to(d["i"][:, None], ok.shape)[ok]
+    pp = np.bincount(point, (p * p)[ok], len(n))
+    albedo = np.bincount(point, (gris * p)[ok], len(n)) / np.maximum(pp, 1e-30)
+    valide = (d["drapeaux"] == 0) & (p > 0.05)
+    rapport = np.where(valide, (gris - albedo[d["i"]][:, None] * p) / np.maximum(albedo[d["i"]][:, None] * p, 1e-12), -np.inf)
+    meilleur = np.full(len(n), -np.inf)
+    ligne, led = np.unravel_index(np.arange(rapport.size), rapport.shape)
+    ordre = np.argsort(rapport.ravel())
+    proprietaire = d["i"][ligne[ordre]]
+    meilleur[proprietaire] = rapport.ravel()[ordre]
+    h = np.zeros_like(n)
+    h[proprietaire] = normer(d["l"][ligne[ordre], led[ordre]] + d["v"][ligne[ordre]])
+    return meilleur, h
+
+
 def normales(d, m, sigma):
-    """Normale de chaque point : par le diffus s'il l'explique, sinon par le centre du reflet, sinon celle du maillage."""
+    """Normale de chaque point, de la source la plus sûre à la moins sûre.
+
+    Un point qui montre un pic net prend la normale du centre de son reflet, ou à défaut la bissectrice de son pic :
+    un reflet étroit ne s'ajuste que si la normale est juste à mieux que sa largeur, ce que le diffus ne donne pas
+    (1,4° sur la sphère mate, E013). Sinon, la normale vient du diffus s'il explique le point, du reflet sinon, et
+    du maillage en dernier recours.
+    """
     dd = {**d, "m": m}
     n_diffus = affiner_normales(dd, sigma)
     r = residu(dd, prediction(dd, n_diffus, sigma))
     n_reflet, valide = normales_reflet(d, m)
+    rapport, h_pic = pics(d, m, n_diffus, sigma)
+    pic = rapport >= PIC_MINI
     explique = np.nan_to_num(r, nan=1.0) < RESIDU_DIFFUS_MAX
     n = np.where(explique[:, None], n_diffus, np.where(valide[:, None], n_reflet, d["n0"]))
-    return n, {"par_le_diffus": float(explique.mean()), "par_le_reflet": float((~explique & valide).mean())}
+    n = np.where((pic & valide)[:, None], n_reflet, np.where((pic & ~valide)[:, None], h_pic, n))
+    return n, {
+        "par_le_diffus": float((explique & ~pic).mean()),
+        "par_le_reflet": float((valide & (pic | ~explique)).mean()),
+        "par_le_pic": float((pic & ~valide).mean()),
+    }

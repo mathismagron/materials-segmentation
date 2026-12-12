@@ -5,6 +5,7 @@
 3. Coût de chaque matériau candidat pour chaque point, couleur diffuse éliminée (E010). Diélectriques et métaux.
 4. Matériaux ajoutés un à un, nombre de matériaux par le gain minimal de résidu (E010).
 5. Coupe de graphe sur tous les points, vus ou non : chaque point reçoit un matériau (E011).
+6. Un matériau qui garde moins de `PART_MINI` des points après la coupe est retiré, et la coupe refaite (E014).
 """
 
 import numpy as np
@@ -19,12 +20,23 @@ MESURES_MINI = 30
 GAIN_MINI = 0.05
 VOISINS = 10
 LAM = 3.0  # choisi sur une seule scène simulée (E011), au milieu du plateau de 1 à 30
+PART_MINI = 0.01  # ponytail: seuil fixe, un vrai petit matériau (vis, étiquette) sous 1 % disparaît
 
 
 def choisir_sigma(d, m):
     dd = {**d, "m": m}
     essais = {s: affiner_normales(dd, s) for s in SIGMAS[:4]}
     return min(essais, key=lambda s: float(np.nanmedian(residu(dd, prediction(dd, essais[s], s)))))
+
+
+def couper_et_elaguer(u, graphe, lam, choisis):
+    """Coupe de graphe, puis retrait des matériaux qui ne gardent presque aucun point, jusqu'à stabilité."""
+    while True:
+        etiquettes = aj.couper(u, graphe, lam)
+        petits = np.bincount(etiquettes, minlength=u.shape[1]) < PART_MINI * len(u)
+        if not petits.any() or petits.all():
+            return etiquettes, choisis
+        u, choisis = u[:, ~petits], [c for c, p in zip(choisis, petits) if not p]
 
 
 def segmenter(d, m, tous, vus, metaux=True, lams=(LAM,), k=None):
@@ -43,11 +55,14 @@ def segmenter(d, m, tous, vus, metaux=True, lams=(LAM,), k=None):
     u[vus] = aj.vraisemblance(matrice, n_mesures)
     graphe = aj.graphe_voisins(tous, VOISINS)
     totaux = np.array([e[2] for e in etapes])
+    coupes = {lam: couper_et_elaguer(u, graphe, lam, choisis) for lam in lams}
+    gardes = coupes[lams[0]][1]
     return {
-        "par_lam": {lam: aj.couper(u, graphe, lam) for lam in lams},
+        "par_lam": {lam: c[0] for lam, c in coupes.items()},
         "brut": u.argmin(1),
-        "k": k,
-        "materiaux": [[round(x, 3) for x in aj.decrire(c, candidats)] for c in choisis],
+        "k_avant_elagage": k,
+        "k": len(gardes),
+        "materiaux": [[round(x, 3) for x in aj.decrire(c, candidats)] for c in gardes],
         "gains": np.round((totaux[:-1] - totaux[1:]) / totaux[-1], 4).tolist(),
         "sigma": sigma,
         "normales": {c: round(v, 4) for c, v in info.items()},

@@ -15,7 +15,7 @@ from scipy.spatial import cKDTree
 from matseg.diffus import oren_nayar
 from matseg.mesures import normer
 
-ALPHAS = np.geomspace(0.05, 0.8, 13)
+ALPHAS = np.geomspace(0.01, 0.8, 19)  # jusqu'aux reflets nets d'un vernis (E013), pas de 1,275
 FORCES = np.geomspace(0.005, 1.0, 16)  # ponytail: échelle de la simulation, à rapporter à l'échelle des images sur le réel
 # Avec les métaux, les mesures doivent être en réflectance absolue. Un diélectrique a un reflet gris de F0 0,02 à 0,1
 # environ, un métal un reflet coloré de F0 0,5 à 1 (or, cuivre, acier, aluminium). Les bornes laissent une marge.
@@ -71,7 +71,7 @@ def couts(d, m, n, ok, sigma=0.0, diffus_libre=False, plancher=None, rasant=0.0,
     nl, nv, nh = angles(d, n)
     ok = ok & (nl > rasant) & (nv > rasant)
     point, n_points = np.broadcast_to(d["i"][:, None], ok.shape)[ok], len(n)
-    poids = 1.0 if plancher is None else (1.0 / (m.mean(-1) + plancher) ** 2)[ok]
+    poids = 1.0 if plancher is None else (1.0 / (np.maximum(m.mean(-1), 0) + plancher) ** 2)[ok]
 
     def somme(x):
         return np.bincount(point, x[ok].astype(np.float64) * poids, n_points)
@@ -132,17 +132,24 @@ class Couts:
     def matrice(self, choisis):
         return np.stack([self.colonne(c) for c in choisis], 1)
 
-    def meilleur(self, sel):
-        """Le matériau qui sert le mieux les points `sel` : colonne grise ou métal coloré, forces choisies par canal."""
-        totaux = self.gris[sel].sum(0)
+    def meilleur(self, sel, ref=None):
+        """Le matériau qui sert le mieux les points `sel` : colonne grise ou métal coloré, forces choisies par canal.
+
+        Avec `ref`, on minimise la somme des log(coût / ref) : chaque point pèse autant, quel que soit son résidu.
+        Les forces d'un métal restent choisies par moindres carrés, canal par canal.
+        """
+        mesure = (lambda c, r: c.sum(0)) if ref is None else (lambda c, r: np.log(np.maximum(c, 1e-300) / r).sum(0))
+        r = None if ref is None else ref[sel][:, None]
+        totaux = mesure(self.gris[sel], r)
         gris = int(totaux.argmin())
         if self.metal is None:
             return gris
         par_canal = self.metal[sel].sum(0, dtype=np.float64)
         j = par_canal.argmin(1)
-        total = np.take_along_axis(par_canal, j[:, None], 1)[:, 0].sum(1)
+        metaux = [(a, *map(int, j[a])) for a in range(len(j))]
+        total = np.array([mesure(self[sel].colonne(c)[:, None], r)[0] for c in metaux])
         a = int(total.argmin())
-        return gris if totaux[gris] <= total[a] else (a, *map(int, j[a]))
+        return gris if totaux[gris] <= total[a] else metaux[a]
 
 
 def decrire(materiau, candidats):
@@ -154,27 +161,39 @@ def decrire(materiau, candidats):
     return (float(alpha), float(s), float(s), float(s), int(metal))
 
 
-def regrouper(cout, k_max):
+def regrouper(cout, k_max, log=False):
     """Matériaux ajoutés un à un parmi les candidats, puis affinés par alternance.
 
     Chaque point va au candidat retenu le moins coûteux, chaque groupe reprend le candidat qui le sert le mieux.
-    Renvoie, pour k = 1 à k_max : les étiquettes, les candidats retenus et le résidu total.
+    Avec `log`, le coût d'un point est log(résidu / son meilleur résidu gris) : chaque point pèse autant, et un
+    matériau présent sur peu de points n'est plus noyé sous les points mal expliqués par tous les candidats (E013).
+    Renvoie, pour k = 1 à k_max : les étiquettes, les candidats retenus et le coût total.
     """
     cout = cout if isinstance(cout, Couts) else Couts(cout)
+    ref = np.maximum(cout.gris.min(1), 1e-300) if log else None
+    f = (lambda c: c) if ref is None else (lambda c: np.log(np.maximum(c, 1e-300) / ref[:, None]))
+    gris = f(cout.gris)
     choisis, etapes = [], []
     for _ in range(k_max):
-        actuel = cout.matrice(choisis).min(1) if choisis else np.full(len(cout), np.inf)
-        choisis = choisis + [int(np.minimum(cout.gris, actuel[:, None]).sum(0).argmin())]
+        actuel = f(cout.matrice(choisis)).min(1) if choisis else np.full(len(cout), np.inf)
+        choisis = choisis + [int(np.minimum(gris, actuel[:, None]).sum(0).argmin())]
         for _ in range(50):
-            etiquettes = cout.matrice(choisis).argmin(1)
-            nouveaux = [cout.meilleur(etiquettes == j) if (etiquettes == j).any() else c for j, c in enumerate(choisis)]
+            etiquettes = f(cout.matrice(choisis)).argmin(1)
+            nouveaux = [cout.meilleur(etiquettes == j, ref) if (etiquettes == j).any() else c for j, c in enumerate(choisis)]
             if nouveaux == choisis:
                 break
             choisis = nouveaux
-        m = cout.matrice(choisis)
+        m = f(cout.matrice(choisis))
         etiquettes = m.argmin(1)
         etapes.append((etiquettes, list(choisis), float(m.min(1).sum())))
     return etapes
+
+
+def supports(cout, etapes, facteur=1.5):
+    """Pour chaque ajout d'un matériau, nombre de points dont le résidu baisse d'au moins `facteur`."""
+    cout = cout if isinstance(cout, Couts) else Couts(cout)
+    meilleurs = [cout.matrice(e[1]).min(1) for e in etapes]
+    return [int((a > facteur * b).sum()) for a, b in zip(meilleurs[:-1], meilleurs[1:])]
 
 
 def nombre_de_materiaux(etapes, gain_mini):

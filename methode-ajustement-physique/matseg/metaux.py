@@ -74,7 +74,8 @@ def scene(objet, tier, nom, defauts, graine, queue=0.0, n_points=5000):
         r = chaine.segmenter(d, m, tous, vus, metaux)
         etiquettes, brut = r["par_lam"][chaine.LAM], r["brut"]
         sortie["avec_metaux" if metaux else "sans_metaux"] = {
-            "k_estime": r["k"],
+            "k_estime": r["k_avant_elagage"],
+            "k_apres_elagage": r["k"],
             "materiaux_trouves": r["materiaux"],
             "gains": r["gains"],
             "normales": r["normales"],

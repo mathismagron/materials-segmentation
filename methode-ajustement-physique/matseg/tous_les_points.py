@@ -35,8 +35,16 @@ def taches(points, n_materiaux, n_taches, rng):
     return materiau_cellule[cellule]
 
 
-def mesurer(sorties, vrai, ident, vus):
-    groupes = {"tous": np.ones(len(vrai), bool), "identifiables": ident, "non_identifiables": vus & ~ident, "jamais_vus": ~vus}
+def minorite(points, part, rng):
+    """Une tache d'un second matériau sur `part` de la surface, autour d'un point tiré au hasard."""
+    centre = points[rng.integers(len(points))]
+    distance = np.linalg.norm(points - centre, axis=1)
+    return (distance <= np.quantile(distance, part)).astype(int)
+
+
+def mesurer(sorties, vrai, ident, vus, couleur):
+    groupes = {"tous": np.ones(len(vrai), bool), "vus": vus, "identifiables": ident, "non_identifiables": vus & ~ident, "jamais_vus": ~vus}
+    groupes.update({f"couleur_{c}": couleur == c for c in range(3)})
     return {
         nom: {g: (round(aj.ari(e[sel], vrai[sel]), 4) if sel.sum() > 1 else None) for g, sel in groupes.items()}
         for nom, e in sorties.items()
@@ -50,12 +58,15 @@ def scene(objet, tier, table, n_points, decoupage, defauts, graine, lams):
     tous = np.asarray(t["points"])[tires].astype(float)
     vus = np.isin(tires, np.unique(d["obs_point"]))
     rng = np.random.default_rng(graine)
+    alphas = ALPHAS
     if decoupage == "bandes":
         materiau, couleur = planter(tous, len(ALPHAS))
-    else:
+    elif decoupage == "taches":
         materiau, couleur = taches(tous, len(ALPHAS), 24, rng), planter(tous, len(ALPHAS))[1]
+    else:
+        materiau, couleur, alphas = minorite(tous, 0.03, rng), planter(tous, len(ALPHAS))[1], [0.15, 0.45]
     ok = d["drapeaux"] == 0
-    m = simuler(d, ALPHAS, materiau[vus], couleur[vus], DEFAUTS[defauts], rng)
+    m = simuler(d, alphas, materiau[vus], couleur[vus], DEFAUTS[defauts], rng)
     r = chaine.segmenter(d, m, tous, vus, metaux=False, lams=lams)
     sorties = {"brut": r["brut"], **{f"coupe_lam_{lam}": e for lam, e in r["par_lam"].items()}}
     ident = np.zeros(len(tous), bool)
@@ -64,10 +75,12 @@ def scene(objet, tier, table, n_points, decoupage, defauts, graine, lams):
         "points": int(len(tous)),
         "part_vus": round(float(vus.mean()), 4),
         "part_identifiables": round(float(ident.mean()), 4),
-        "k_estime": r["k"],
+        "k_estime": r["k_avant_elagage"],
+        "k_apres_elagage": r["k"],
         "materiaux_trouves": r["materiaux"],
         "normales": r["normales"],
-        "ari": mesurer(sorties, materiau, ident, vus),
+        "part_du_plus_petit_materiau": round(float(np.bincount(materiau).min() / len(materiau)), 4),
+        "ari": mesurer(sorties, materiau, ident, vus, couleur),
     }
 
 
@@ -82,6 +95,7 @@ if __name__ == "__main__":
     plan += [("controle", "rock", "d8", "bandes", "hors_famille", 4)]
     plan += [("controle", "rock", "d8", "taches", "realiste", g) for g in (5, 6)]
     plan += [("controle", o, ti, dec, "realiste", 7) for o, ti in (("sneakers", "d4"), ("lego", "d8")) for dec in ("bandes", "taches")]
+    plan += [("controle", "rock", "d8", "minorite", "realiste", g) for g in (8, 9)]
     resultats = {}
     for role, objet, tier, decoupage, defauts, graine in plan:
         cle = f"{role} | {objet} {tier} | {decoupage} | {defauts} | graine {graine}"

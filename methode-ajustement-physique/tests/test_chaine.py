@@ -69,7 +69,8 @@ def test_ajustement_retrouve_deux_rugosites():
     cout, candidats, _ = aj.couts(d, m, d["n0"], np.ones(l.shape[:2], bool))
     etiquettes, choisis, _ = aj.regrouper(cout, 2)[1]
     assert aj.ari(etiquettes, materiau) == 1.0
-    assert sorted(np.round(candidats[choisis][:, 0], 2)) == [0.1, 0.4]
+    trouves = sorted(candidats[choisis][:, 0])
+    assert abs(np.log(trouves[0] / 0.1)) < 0.25 and abs(np.log(trouves[1] / 0.4)) < 0.25
 
 
 def test_coupe_de_graphe_optimale_par_mouvement():
