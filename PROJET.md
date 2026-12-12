@@ -125,7 +125,7 @@ publiée ne fait exactement cela, ni ne mesure la séparation de deux matériaux
 
 Une méthode est une réponse complète au problème, de la lecture des images à la carte de matériaux. Chacune vit sur sa
 branche et dans son dossier, avec son suivi, ses documents et son code. Elle rejoint `main` par une demande de fusion
-qui n'apporte que son dossier.
+qui n'apporte que son dossier. Tant qu'une méthode n'est pas fusionnée, son dossier ne se trouve que sur sa branche.
 
 | Dossier et branche | Principe | État au 2026-12-12 |
 |---|---|---|

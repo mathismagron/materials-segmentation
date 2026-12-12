@@ -6,7 +6,8 @@ Ce qui a été mesuré par le groupe est signalé. Le format complet du jeu est 
 copié à côté des données. La présentation générale de MARTINE est dans `PROJET.md`.
 
 Les renvois E007, E008 et E009 désignent des expériences de la méthode « ajustement physique ». Leurs fiches sont dans
-`methode-ajustement-physique/TRACKER.md`.
+`methode-ajustement-physique/TRACKER.md`, sur la branche du même nom tant que cette méthode n'est pas fusionnée dans
+`main`.
 
 ## Ce qui est téléchargé : 26 Go
 

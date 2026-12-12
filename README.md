@@ -24,6 +24,8 @@ Le dépôt sépare le socle du projet et les méthodes.
 |---|---|---|
 | Ajustement physique | `methode-ajustement-physique` | En cours, non validée par les encadrants |
 
+Tant qu'une méthode n'est pas fusionnée dans `main`, son dossier ne se trouve que sur sa branche.
+
 ## Pour commencer
 
 1. Lire `PROJET.md`.
