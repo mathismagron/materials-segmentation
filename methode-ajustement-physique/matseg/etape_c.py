@@ -28,7 +28,7 @@ SERIE = np.array(["#257de0", "#f47230", "#00b894", "#c94fd6", "#e8b100", "#6b6b6
 def table(nom):
     if nom.startswith("sphere_"):
         return dossier_table_sphere(nom.split("_")[1], 20000)
-    objet, tier = nom.split("_")
+    objet, tier = nom.rsplit("_", 1)
     return dossier_table(objet, tier, 50000)
 
 
@@ -73,7 +73,7 @@ def image_pose(nom, t, k, led=None):
     if nom.startswith("sphere_"):
         z = _vue(nom.split("_")[1], k)
         return sum(z["images"][l].astype(np.float32) for l in leds), z["origine"]
-    objet, tier = nom.split("_")
+    objet, tier = nom.rsplit("_", 1)
     dossier = racine() / "martine" / objet / "mvps" / tier / "images" / f"pose_{k:02d}"
     return sum(lire_exr(dossier / f"lighting_{l:02d}.exr") for l in leds), np.zeros(2, int)
 
