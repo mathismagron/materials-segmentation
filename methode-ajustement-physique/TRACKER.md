@@ -1341,6 +1341,22 @@ Gabarit d'une fiche :
       Les deux sphères : 1 matériau (coût de retrait de 0,024 au plus). `moka_pot` : 2 diélectriques, ARI de 0,08
       contre l'annotation (−0,04 avant), aucun métal reconnu.
     - Non visé : cuivre contre or passe de 0,020 à 1,000.
+  - **Un seul défaut à la fois**, scène à 3 bandes de `rock`, comme en E015 (`uv run python -m matseg.revue ablation
+    ablation_revisee`) :
+
+    | Défaut ajouté à une simulation dans la famille | Chaîne d'origine : matériaux, ARI | Chaîne révisée : matériaux, ARI |
+    |---|---|---|
+    | aucun | 3, 0,96 | 3, 0,97 |
+    | normales corrélées dans l'espace | 3, 0,96 | 3, 0,97 |
+    | lobe de Beckmann | 3, 0,95 | 3, 0,95 |
+    | Fresnel de Schlick | 3, 0,96 | 3, 0,97 |
+    | diffus calé sur la boule réelle | 3, 0,90 | 3, 0,94 |
+    | diffus d'Ashikhmin et Shirley | 2, 0,05 | 3, 0,18 |
+    | 1 % d'ombres manquées | 1, 0,00 | 3, 0,97 |
+    | tous les défauts du contrôle retenu | 1, 0,00 | 3, 0,78 |
+
+    Les ombres manquées ne coûtent plus rien. Le diffus sévère reste hors de portée, et les étiquettes y suivent
+    encore la couleur (ARI de 0,31 contre les bandes de couleur).
   - **Règle B.** Elle trouve le matériau minoritaire des deux scènes d'E011 (ARI 0,993 et 0,968) et garde or contre
     acier à lobe hors modèle (1,000). Mais elle perd le troisième matériau de `lego` (0,45), garde 2 matériaux sur
     l'aluminium seul et rate la scène minoritaire hors famille. Elle n'est pas retenue par défaut.
