@@ -216,6 +216,18 @@ Ce que cette méthode apporte aux points ouverts du socle :
 - [ ] S21. Comment régler un seuil de décision qui vaille sur le réel ? En simulation, deux matériaux changent le
   résidu d'un facteur 2. Sur les deux sphères réelles, de 4 à 10 % seulement, parce que l'erreur de modèle domine
   le résidu (E016). Un seuil calé en simulation ne s'y transpose pas.
+- [ ] S22. Décider par région plutôt que par point aide-t-il quand la preuve est rare, comme un reflet net (S18) ?
+  - Idée du 2026-12-13, venue de l'annotation de `moka_pot`, qui découpe l'objet par pièces.
+  - Principe : découper la surface en régions par la géométrie seule (arêtes vives, courbure), sans couleur ni
+    modèle appris. Mettre en commun les mesures des points d'une région, puis décider son matériau. Deux régions de
+    même matière fusionnent.
+  - Limite posée par xelema : ce ne peut être qu'un appui. Une frontière de matière sans arête (vernis partiel,
+    étiquette collée) doit rester trouvable par les mesures seules. Une méthode qui reposerait entièrement sur les
+    régions ne la trouverait pas.
+  - Élément existant (E016) : 4 % des points de la boule ont un reflet net vu, aucun de la sphère mate. Une
+    statistique par région les sépare peut-être là où le résidu moyen échoue. Rien n'est mesuré.
+  - Premier test : les deux sphères, une région chacune.
+  - Lien avec Q13 : une découpe par la géométrie ne demande pas de segmenteur d'images.
 
 `choix-de-la-methode.md` et `proposition-methode.md` donnent une réponse provisoire à S1 et S8. Les fiches E007 à
 E016 répondent en partie à S2, S3, S5 et S6 (voir chaque question).
@@ -609,6 +621,48 @@ qui sont propres à cette méthode.
   - `main` dans `methode/ajustement-physique`, pour que les renvois au socle (Q13 à Q17, `docs/cluster.md`)
     pointent sur le texte à jour
 - Non fait : rien n'est poussé au moment de cette entrée. La bibliographie n'a aucune case cochée.
+- Reste à faire : voir « Prochaines étapes ».
+
+### 2026-12-13 Relecture de l'étape C avec xelema, piste des régions
+
+- Auteur : xelema, avec un agent. Branche : `docs/piste-regions`, partie de `methode/ajustement-physique`.
+- Lecture du tracker, du code et des sorties de `runs/`. Seul calcul : la relance d'`etape_c` sur les trois objets
+  réels, sur ce PC, pour expliquer un écart (plus bas).
+- Test des deux sphères vérifié dans les sorties, à la demande de xelema, qui le trouvait louche :
+  - les deux sphères sont bien traitées ensemble : 40 000 points, 20 000 par sphère, tous dans le même matériau,
+    dans `runs/E013_etape_c/`, `runs/E016_reel/` et `runs/E015_bilan/`
+  - le code n'a aucune notion d'objet. La seconde sphère est décalée de 10 000 unités (`etape_c.charger_noms`), donc
+    aucune arête du graphe ne relie les deux sphères
+  - avec 3 matériaux imposés (`runs/E015_bilan/`, clé `trois`), le matériau le plus fréquent de la boule prend 71 %
+    de ses points et 23 % de ceux de la sphère mate
+- Constat à retenir : sur le réel, la chaîne n'a encore jamais trouvé 2 matériaux de façon juste. Aucun cas réel ne
+  montre qu'elle sait répondre autre chose que 1.
+- Écart relevé entre deux sorties, puis expliqué : les fichiers de `runs/E016_reel/` étaient périmés.
+
+  | Objet | Fiche E016 (GPU, 50 000 points, 40 000 pour les sphères) | Anciens fichiers de `runs/E016_reel/` | Relance du 2026-12-13 (ce PC, 20 000 points par objet) |
+  |---|---|---|---|
+  | `rock`, coût du dernier retrait | 0,006 | 0,045 | 0,006 |
+  | Deux sphères, coût du dernier retrait | 0,024 | 0,040 | 0,024 |
+  | `moka_pot` | 2 matériaux, ARI de 0,08 | 1 matériau, ARI de 0,00 | 2 matériaux, ARI de 0,10 |
+
+  - Cause : les anciens fichiers dataient du 2026-12-12, de 21 h 11 à 21 h 20, avant le commit `ab267ce` de
+    21 h 50. Ils venaient d'un état intermédiaire du code, jamais commité.
+  - Ni le nombre de points ni l'appareil ne jouent : la relance sur processeur redonne les chiffres du GPU, à
+    l'identique sur les sphères (mêmes 40 000 points).
+  - Commandes de la relance, au commit `0624d50`, celles de la fiche E013 sans `--chaine origine` :
+    `uv run python -m matseg.etape_c sphere_lambertian sphere_specular --points 20000`, puis `rock_d8` et
+    `moka_pot_d8`.
+  - Les anciens fichiers sont dans `runs/E016_reel/perime_2026-12-12/`. Les nouveaux les remplacent.
+  - Les chiffres de la fiche E016 tiennent donc. Ordre des coûts : `rock` 0,006, sphères 0,024, seuil 0,047,
+    `moka_pot` 0,076.
+- Baisser le seuil ne suffirait pas pour les sphères (`runs/gpu/E016_gpu/`, fichier du chemin d'élagage) : avec 2
+  matériaux imposés, le même matériau prend 62 % de la sphère mate et 83 % de la boule. Avec 4 matériaux, un
+  matériau prend 69 % de la boule et aucun point de la sphère mate.
+- Annotation de `moka_pot` (`etape_c.annoter_moka`) : deux seuils de coordonnées écrits à la main par un agent, à
+  partir de ce qu'on sait d'une cafetière. Ce n'est pas une mesure. Elle reste à relire par un membre du groupe.
+- Nouvelle question : S22, décision par région.
+- Pistes évoquées, non décidées : un diffus plus riche pour réduire l'erreur de fond (S12), l'encodeur appris pour
+  lire les pics rares (étape D).
 - Reste à faire : voir « Prochaines étapes ».
 
 ## Expériences
@@ -1767,6 +1821,7 @@ Ce qui est fait est résumé dans « État au 2026-12-12 », en tête, et détai
 
 1. Le plus urgent, parce que le réel en dépend : une preuve du reflet net qui ne soit pas relative au résidu total
    (S18, S21). Le reflet de la boule est maintenant vu sur 4 % de ses points, il reste à en faire une décision.
+   Piste liée : décider par région (S22), en appui seulement.
 2. Un modèle de reflet plus riche par matériau, deux lobes ou une plage de rugosités : il vise à la fois les
    matériaux en trop quand le lobe sort du modèle (S20) et la rugosité variable (S17), pas commencée.
 3. Matériaux minoritaires (S19) : la coupe les délimite, la décision du nombre les rejette.
