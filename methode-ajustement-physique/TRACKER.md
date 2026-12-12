@@ -180,7 +180,7 @@ qui sont propres à cette méthode.
 | 2026-12-12 | Tout résultat de simulation se rapporte aussi sur le contrôle hors famille (`matseg/hors_famille.py`, scènes `hf` du banc), qui ne sert à aucun réglage | E015 : la chaîne d'origine y tombe à 1 matériau, alors qu'elle donne 0,92 à 0,99 d'ARI dans la famille du modèle |
 | 2026-12-12 | Une chaîne révisée est proposée à côté de la chaîne d'origine, sans la remplacer : `chaine.segmenter_revisee` (coûts robustes, saturation en borne basse, normale affinée par matériau, nombre de matériaux par l'énergie, règle A). `chaine.segmenter` reste la chaîne d'E011 à E014. **Le choix entre les deux revient au groupe** | E016 : gains nets sur les métaux et hors famille, mais critères figés non tous tenus (deux scènes à lobe hors modèle reculent, le réel n'est pas réglé) |
 | 2026-12-12 | Dans la chaîne révisée, le nombre de matériaux se décide par l'énergie de l'étiquetage, coût moyenné sur tous les points (règle A, seuil 0,047). La règle B (coût par point pris) et le graphe sans arêtes entre faces opposées restent en option, éteints | E016 : la règle B perd un matériau sur `lego`, le filtre du graphe n'apporte rien de mesurable sur ce banc |
-| 2026-12-12 | Les parties lourdes sont portées sur PyTorch (`matseg/calcul.py`). Le même code tourne sur processeur et sur GPU. Les calculs lourds de la séance ont tourné sur des GPU loués chez Modal, à la demande d'un membre du groupe | E017 : mêmes étiquettes que le code d'origine, 6 fois plus rapide sur ce PC, 70 à 110 fois sur GPU. À signaler au socle, qui ne prévoit que le cluster Vulcan |
+| 2026-12-12 | Les parties lourdes sont portées sur PyTorch (`matseg/calcul.py`). Le même code tourne sur processeur et sur GPU. Les calculs lourds de la séance ont tourné sur des GPU loués chez Modal, à la demande d'un membre du groupe | E017 : mêmes étiquettes que le code d'origine, 6 à 8 fois plus rapide sur ce PC, 70 à 100 fois sur une L40S. À signaler au socle, qui ne prévoit que le cluster Vulcan |
 
 ## Journal
 
@@ -500,7 +500,7 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E014 | 2026-12-12 | Quel critère donne le bon nombre de matériaux ? | aucun des trois essayés ne convient partout |
 | E015 | 2026-12-12 | Les fiches se reproduisent-elles, chaque maillon est-il le bon choix, les chiffres tiennent-ils hors famille ? | rejeux identiques. Hors famille, la chaîne tombe à 1 matériau : 1 % d'ombres manquées suffit. Normales, poids des mesures et nombre de matériaux à revoir |
 | E016 | 2026-12-12 | Des coûts robustes, une normale par matériau et une énergie unique règlent-ils les échecs connus ? | en partie : ARI moyen de 0,70 à 0,87 sur les métaux et de 0,19 à 0,56 hors famille. Critères figés non tous tenus, réel non réglé |
-| E017 | 2026-12-12 | Que gagne-t-on à porter les parties lourdes sur PyTorch et sur GPU ? | mêmes étiquettes. Voir la fiche pour les temps |
+| E017 | 2026-12-12 | Que gagne-t-on à porter les parties lourdes sur PyTorch et sur GPU ? | mêmes étiquettes. Préparation de 50 000 points de `rock` : 486 s avec le code d'origine, 67 s porté sur ce PC, 5 s sur L40S. La T4 n'apporte rien |
 
 Gabarit d'une fiche :
 
@@ -1127,7 +1127,7 @@ Gabarit d'une fiche :
   agent, à qui on a donné le code et les questions sans nos conclusions, a rejoint les constats 1, 2, 5 et 6.
 - Données : tables `rock_d8_50000`, `lego_d8_50000`, `sneakers_d4_50000`, `moka_pot_d8_50000` et les deux sphères.
   5 000 points par scène simulée.
-- Méthode et paramètres : commit `7accb1d` pour le banc et le contrôle, commit de fin de séance pour `matseg.revue`.
+- Méthode et paramètres : commit `7accb1d` pour le banc et le contrôle, commit `0bce735` pour `matseg.revue`.
 
   ```
   uv run python -m matseg.tous_les_points --sortie runs/E015_rejeu/E011     # rejeu d'E011
@@ -1154,14 +1154,17 @@ Gabarit d'une fiche :
     | normales corrélées dans l'espace | 3 | 0,96 |
     | lobe de Beckmann | 3 | 0,95 |
     | Fresnel de Schlick | 3 | 0,96 |
+    | diffus calé sur la boule réelle (18 % de moins à n·l = 0,2) | 3 | 0,90 |
+    | diffus d'Ashikhmin et Shirley (59 % de moins à n·l = 0,2) | 2 | 0,05 |
     | 1 % d'ombres manquées (mesure à 0,2 fois sa valeur) | 1 | 0,00 |
-    | diffus d'Ashikhmin et Shirley | 2 | 0,05 |
+    | tous les défauts du contrôle retenu | 1 | 0,00 |
 
     Ces deux défauts sont-ils réalistes ? Mesuré sur le réel : 0,15 % (`rock`) à 1,8 % (`lego`) des mesures dites
     valides tombent sous 0,3 fois la prédiction mate, donc 1 % d'ombres manquées est réaliste. Le diffus
     d'Ashikhmin et Shirley perd 59 % à n·l = 0,2, alors que la boule vernie réelle perd 18 % et `rock` 13 % : il
-    est trop sévère. Le contrôle retenu utilise donc un diffus calé sur la boule (18 % à 0,2, 9 % à 0,3), et la
-    version d'Ashikhmin et Shirley reste comme variante sévère (`hfs`).
+    est trop sévère, et sous lui les étiquettes suivent la couleur (ARI de 0,32 contre les bandes de couleur). Le
+    contrôle retenu utilise donc un diffus calé sur la boule (18 % à 0,2, 9 % à 0,3), et la version d'Ashikhmin et
+    Shirley reste comme variante sévère (`hfs`). Ce sont les ombres manquées qui font tomber la chaîne.
   - **Maillon par maillon :**
 
     | Maillon | Verdict | Preuve |
@@ -1243,7 +1246,7 @@ Gabarit d'une fiche :
 - Données : les 35 scènes du banc (5 000 points), et les tables réelles entières de `rock` et `moka_pot` (50 000
   points) et des deux sphères (40 000 points).
 - Méthode et paramètres : coûts au commit `d1aaeb4` (`matseg/calcul.py`), calculés sur un GPU L40S de Modal (E017).
-  Étiquetage sur ce PC, au commit de fin de séance.
+  Étiquetage sur ce PC, au commit `0bce735`.
 
   ```
   uv run python -m matseg.banc --extraire      # extraits des tirages du banc, puis envoi : voir modal_vitesse.py
@@ -1367,6 +1370,78 @@ Gabarit d'une fiche :
     est un modèle de reflet plus riche par matériau (deux lobes), qui rejoint S17.
   - Les reflets nets du réel restent un échec. Ils demandent une preuve qui ne soit pas relative au résidu total.
   - Non fait : la rugosité variable (S17).
+
+### E017. Portage sur PyTorch et mesures sur GPU
+
+- Question ou hypothèse : les parties lourdes de la chaîne peuvent-elles tourner sur processeur et sur GPU avec le
+  même code, sans changer les résultats ? Que gagne-t-on, à quel coût, et où est le temps à pleine densité ?
+- Critères, fixés avant : mêmes étiquettes que le code d'origine sur les mêmes entrées (ARI de 1), coûts égaux à 1 %
+  près. Temps de calcul séparé du démarrage et du transfert. Moins de 2 heures de GPU au total.
+- Auteur et branche : xelema, avec un agent, `exp/E015-revue-et-gpu`.
+- Données : extraits des tables réelles `rock_d8_50000` et `moka_pot_d8_50000`, mesures en réflectance absolue. Les
+  essais à 5 000 et 20 000 points sont des sous-ensembles tirés avec une graine fixe : le PC et les GPU traitent les
+  mêmes entrées. Seuls ces extraits (mesures de MARTINE, CC BY 4.0) et le dossier `matseg/` sont envoyés.
+- Méthode et paramètres : commit `d1aaeb4` pour `matseg/calcul.py`, commit `0bce735` pour le reste. PC :
+  16 cœurs, sans GPU. GPU : loués à la seconde chez Modal (https://modal.com), conteneur de 8 cœurs et 32 Go.
+
+  ```
+  uv run python -m matseg.vitesse extraire rock_d8 moka_pot_d8
+  uv run python -m matseg.vitesse mesurer rock_d8 moka_pot_d8 --moteur numpy       # code d'origine, ce PC
+  uv run python -m matseg.vitesse mesurer rock_d8 moka_pot_d8 --moteur torch --device cpu   # code porté, ce PC
+  modal volume put matseg-extraits $MATERIALS_SEG_DATA/derived/extraits/rock_d8.npz rock_d8.npz    # idem moka_pot_d8
+  GPU=L40S modal run modal_vitesse.py python -m matseg.vitesse mesurer rock_d8 moka_pot_d8 --moteur torch --suffixe _gpu_l40s
+  modal volume get matseg-sorties E015_vitesse runs/gpu          # idem avec GPU=T4 et GPU=A100-40GB
+  uv run python -m matseg.vitesse comparer rock_d8 moka_pot_d8   # sorties du code porté contre le code d'origine
+  ```
+
+  - `matseg/calcul.py` reprend en PyTorch le choix de la rugosité du diffus, les normales et les coûts, avec les
+    mêmes précisions que le code d'origine (angles en simple précision, lobes et sommes en double). Les points sont
+    traités par lots de 300 000 observations, ce qui borne la mémoire à 1,7 Go de GPU quelle que soit la densité.
+  - Le regroupement et la coupe de graphe restent en numpy et scipy, sur processeur.
+- Résultats :
+  - **Profil du code d'origine** sur ce PC, `rock`, 20 000 points : rugosité du diffus 73 s (46 %), coûts 66 s (41 %),
+    normales 20 s (12 %), nombre de mesures 2 s. Regroupement 5 s, graphe et coupe moins de 0,1 s.
+  - **Mêmes résultats.** Étiquettes identiques au code d'origine dans les 24 comparaisons (2 objets, 3 tailles, ce
+    PC et 3 GPU). Coûts : écart relatif médian de 2e-7 au plus, 0,3 % au 999e millième, 1,1 % au maximum, sur de
+    rares points dont le système de la normale est mal conditionné. Le nombre de mesures par point est identique
+    dans 21 comparaisons, à quelques mesures près au seuil rasant dans les 3 autres.
+  - **Temps de la préparation** (rugosité du diffus, normales, coûts), en secondes :
+
+  | Objet | Points | Observations | PC, code d'origine | PC, code porté | GPU T4 | GPU L40S | GPU A100 | Étiquetage d'origine, PC |
+  |---|---|---|---|---|---|---|---|---|
+  | `rock` | 5 000 | 0,27 M | 32,9 | 5,6 | 5,3 | 0,48 | 0,30 | 1,1 |
+  | `rock` | 20 000 | 1,08 M | 160,9 | 26,5 | 20,7 | 2,01 | 1,02 | 4,7 |
+  | `rock` | 50 000 | 2,69 M | 485,6 | 66,5 | 52,2 | 5,00 | 2,50 | 11,8 |
+  | `moka_pot` | 5 000 | 0,18 M | 28,7 | 4,4 | 3,5 | 0,31 | 0,19 | 1,0 |
+  | `moka_pot` | 20 000 | 0,74 M | 116,7 | 19,8 | 14,2 | 1,35 | 0,73 | 4,2 |
+  | `moka_pot` | 50 000 | 1,85 M | 317,6 | 41,3 | 35,7 | 3,40 | 1,72 | 8,6 |
+  - Le code porté va 6 à 8 fois plus vite que le code d'origine sur le même PC. La L40S va 12 à 15 fois plus vite
+    que le PC avec le même code, soit 70 à 100 fois plus vite que le code d'origine. L'A100 double encore. Les
+    deux mesures du code d'origine à 50 000 points ont tourné pendant qu'un autre calcul occupait un cœur.
+  - **La T4 n'apporte rien** : 1,1 à 1,4 fois le PC. Elle traite mal la double précision.
+  - **Démarrage et transfert**, à part du calcul :
+    - envoi des extraits, une fois : 37 s pour 1,6 Go et 52 s pour 2,4 Go
+    - image du conteneur, une fois : environ 35 s
+    - chaque lancement : 5 à 7 s pour obtenir le conteneur, 1 à 5 s de lecture d'un extrait, 0,5 s d'échauffement
+      du GPU. Un lancement de 6 mesures sur L40S dure 65 s vu du PC, dont 37 s de calcul
+  - **Chaîne révisée** (E016), sur L40S : préparation de 27 s pour `rock` et 21 s pour `moka_pot` à 50 000 points,
+    10 s pour les deux sphères (40 000 points). Sur ce PC, 40 à 110 s pour 5 000 points. Le banc de 35 scènes a pris
+    3 min 30 sur L40S, simulation comprise, contre plus d'une heure sur ce PC. L'étiquetage par énergie, sur
+    processeur, prend 23 à 92 s à 50 000 points.
+  - **Temps de GPU consommé** : 11 minutes en tout (T4 4 min, L40S 6 min, A100 1 min), pour environ 0,30 $ de GPU,
+    auxquels s'ajoutent quelques centimes de processeur et de mémoire. Budget de 2 heures tenu.
+  - **Pleine densité**, extrapolée en proportion du nombre de points, non mesurée : à 300 000 points (un point par
+    pixel en d8), la préparation de `rock` prendrait 49 minutes avec le code d'origine sur ce PC, 7 minutes avec le code porté, 5 minutes sur T4, 30 s sur L40S et 15 s sur A100. L'étiquetage d'origine prendrait environ
+    70 s sur processeur, celui de la chaîne révisée plusieurs minutes.
+- Conclusion et suite :
+  - Mêmes étiquettes partout. Coûts à 0,3 % près pour 999 valeurs sur 1 000. Le critère de 1 % est dépassé de peu
+    au maximum (1,1 %).
+  - Sur GPU, la préparation n'est plus le goulot. À pleine densité, il reste trois postes sur processeur : la table
+    des mesures (lancer de rayons et lecture des images, environ 3 minutes pour 50 000 points), le regroupement et
+    l'étiquetage par énergie.
+  - Pour ce code, prendre une L40S ou une A100, pas une T4. La L40S est aussi le GPU du cluster Vulcan.
+  - Non fait : la simple précision, qui rendrait la T4 utile mais demande de vérifier les lobes les plus étroits.
+    Le regroupement sur PyTorch. La table des mesures à 300 000 points.
 
 ## Bibliographie
 
