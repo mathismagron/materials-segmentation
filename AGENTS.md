@@ -76,7 +76,7 @@ Trois niveaux de branches.
 - **`methode/<nom>`** : la branche d'une méthode, qui dure autant qu'elle. Elle porte le dossier `methode-<nom>/`.
   **Pas de commit direct non plus** : elle reçoit les branches de tâche.
 - **Branches de tâche** : une par tâche, partie de la branche de sa méthode à jour, et fusionnée dans cette branche
-  par une demande de fusion. Nommées par type :
+  directement, **sans demande de fusion**. La demande de fusion relue ne vaut que pour `main`. Nommées par type :
   - `feat/...` pour une fonctionnalité
   - `fix/...` pour une correction
   - `exp/E011-...` pour une expérience
