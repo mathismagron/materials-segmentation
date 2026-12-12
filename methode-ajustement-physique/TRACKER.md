@@ -181,6 +181,7 @@ qui sont propres à cette méthode.
 | 2026-12-12 | Une chaîne révisée est proposée à côté de la chaîne d'origine, sans la remplacer : `chaine.segmenter_revisee` (coûts robustes, saturation en borne basse, normale affinée par matériau, nombre de matériaux par l'énergie, règle A). `chaine.segmenter` reste la chaîne d'E011 à E014. **Le choix entre les deux revient au groupe** | E016 : gains nets sur les métaux et hors famille, mais critères figés non tous tenus (deux scènes à lobe hors modèle reculent, le réel n'est pas réglé) |
 | 2026-12-12 | Dans la chaîne révisée, le nombre de matériaux se décide par l'énergie de l'étiquetage, coût moyenné sur tous les points (règle A, seuil 0,047). La règle B (coût par point pris) et le graphe sans arêtes entre faces opposées restent en option, éteints | E016 : la règle B perd un matériau sur `lego`, le filtre du graphe n'apporte rien de mesurable sur ce banc |
 | 2026-12-12 | Les parties lourdes sont portées sur PyTorch (`matseg/calcul.py`). Le même code tourne sur processeur et sur GPU. Les calculs lourds de la séance ont tourné sur des GPU loués chez Modal, à la demande d'un membre du groupe | E017 : mêmes étiquettes que le code d'origine, 6 à 8 fois plus rapide sur ce PC, 70 à 100 fois sur une L40S. À signaler au socle, qui ne prévoit que le cluster Vulcan |
+| 2026-12-12 | La chaîne révisée (`chaine.segmenter_revisee`) devient la chaîne par défaut de la méthode : `etape_c` la lance sans option. `chaine.segmenter` est gardée pour rejouer E011 à E014 (`--chaine origine`). Par défaut ne veut pas dire validée : les critères figés d'E016 ne sont pas tous tenus. Remplace la décision du même jour qui laissait ce choix ouvert | Choix de xelema, membre du groupe, à relire par le groupe à la fusion. E016 : avec 1 % d'ombres manquées, la chaîne d'origine tombe à 1 matériau (ARI 0,00) et la révisée tient à 0,97. La révisée fait au moins aussi bien sur les 8 défauts testés un par un, et l'ARI moyen des 35 scènes passe de 0,59 à 0,74. Un mélange des deux chaînes n'apporte rien de mesuré (journal du 2026-12-12) |
 
 ## Journal
 
@@ -475,6 +476,33 @@ qui sont propres à cette méthode.
 - Incohérences relevées entre la doc et le code, à ne pas trancher seul :
   - la fiche E013 dit les canaux égalisés, `etape_c.py` appliquait l'échelle scalaire. La chaîne révisée égalise
   - le socle ne prévoit que le cluster Vulcan pour le calcul. Les GPU de cette séance sont ceux de Modal
+- Reste à faire : voir « Prochaines étapes ».
+
+### 2026-12-12 Chaîne révisée par défaut
+
+- Auteur : xelema, avec un agent. Branche : `exp/E015-revue-et-gpu`. Rien n'est poussé.
+- Contrôle du bilan d'E015 à E017 par un second agent : 13 tests passent, les moyennes par famille se recalculent à
+  l'identique depuis `runs/E015_bilan/bilan.json`. Non revérifié : les temps sur GPU et le rejeu d'E011 à E013.
+- Décision : la chaîne révisée devient la chaîne par défaut (voir « Décisions »). `etape_c` la lance sans option et
+  écrit alors dans `runs/E016_reel/`. `--chaine origine` rejoue E013 dans `runs/E013_etape_c/`.
+- Question posée : peut-on mélanger les deux chaînes ? Réponse, à partir des chiffres d'E016, sans nouvelle mesure :
+  - les coûts robustes et la normale affinée par matériau n'ont que des gains mesurés. Il n'y a rien à reprendre à
+    la chaîne d'origine de ce côté
+  - tous les reculs viennent du nombre de matériaux. Avec le bon nombre imposé, la révisée donne 0,93 à 1,00 d'ARI
+    sur les 22 scènes à plusieurs matériaux de la famille
+  - la règle d'origine (gain minimal sur tout l'objet, puis élagage à 1 %) est du même type que la règle A, et son
+    élagage retire les petits matériaux par construction. La greffer sur les coûts robustes n'a pas été mesuré
+  - combiner les règles A et B ne sépare pas les vrais matériaux des faux. Lecture du tableau d'E016, pas une mesure
+    d'une règle combinée :
+
+    | Cas | Nature | Règle A | Règle B |
+    |---|---|---|---|
+    | 3e matériau de `lego` | vrai | gardé | retiré |
+    | Matériau minoritaire (3 %) | vrai | retiré | gardé |
+    | Matériau en trop, aluminium seul | faux | retiré | gardé |
+    | Matériau en trop, or contre acier à lobe hors modèle | faux | gardé | retiré |
+
+  - conclusion : le blocage est le modèle à un seul lobe par matériau, pas la règle de décision (S20)
 - Reste à faire : voir « Prochaines étapes ».
 
 ## Expériences
@@ -1023,6 +1051,9 @@ Gabarit d'une fiche :
   uv run python -m matseg.etape_c sphere_lambertian sphere_specular --points 20000
   ```
 
+  Après le commit de la décision du 2026-12-12 sur la chaîne par défaut, ajouter `--chaine origine` aux trois
+  commandes `etape_c` pour rejouer cette fiche.
+
 - Vérifications de la chaîne sur les sphères, dont la forme est exacte :
   - le centre de la sphère projeté retombe sur celui de `sphere.json` à moins de 0,001 pixel dans les 40 vues
   - normale par stéréophotométrie de Lambert contre normale exacte, sphère mate : 1,4° en médiane. La calibration
@@ -1136,6 +1167,9 @@ Gabarit d'une fiche :
   uv run python -m matseg.banc --nom reference       # chaîne d'origine sur les 35 scènes du banc
   uv run python -m matseg.revue                      # essais par maillon
   ```
+
+  Après le commit de la décision du 2026-12-12 sur la chaîne par défaut, ajouter `--chaine origine` à la commande
+  `etape_c` pour rejouer E013.
 
   - `matseg/banc.py` : toutes les scènes de contrôle au même endroit. Chaque scène est préparée une fois (coûts des
     candidats), mise en cache, puis les variantes d'étiquetage se comparent en quelques secondes.
@@ -1381,6 +1415,7 @@ Gabarit d'une fiche :
     réglés.
   - **Les critères figés ne sont pas tous tenus.** La chaîne révisée n'est donc pas imposée : `chaine.segmenter`
     reste la chaîne d'origine, `chaine.segmenter_revisee` est proposée à côté. Le choix revient au groupe.
+    Suite, le 2026-12-12 : la chaîne révisée devient la chaîne par défaut, sans être validée (voir « Décisions »).
   - Le nombre de matériaux reste le point dur. Un lobe hors du modèle ajusté crée des matériaux que rien ne
     distingue d'un vrai matériau faiblement séparé, ni en coût moyen, ni en coût par point pris. La suite logique
     est un modèle de reflet plus riche par matériau (deux lobes), qui rejoint S17.
@@ -1567,9 +1602,9 @@ haut, deviennent les précédents directs de la méthode principale et sont à l
 3. Fait le 2026-12-12 (E011 à E014) : tous les points étiquetés par coupe de graphe, métaux colorés en simulation,
    sphères de calibration, échelle absolue, premier passage sur le réel. Le réel ne marche que sur `rock`.
 4. Fait le 2026-12-12 (E015 à E017) : revue critique, contrôle hors famille, chaîne révisée, portage PyTorch et
-   mesures sur GPU. La chaîne révisée est proposée, pas imposée.
-5. À décider en groupe : garder la chaîne d'origine ou passer à la chaîne révisée (E016), et où faire tourner les
-   calculs lourds (cluster Vulcan ou GPU loués, à porter au socle).
+   mesures sur GPU. La chaîne révisée est devenue la chaîne par défaut le même jour (voir « Décisions »).
+5. À décider en groupe : où faire tourner les calculs lourds (cluster Vulcan ou GPU loués, à porter au socle). Le
+   choix de la chaîne révisée par défaut est à relire par le groupe à la fusion.
 6. Le plus urgent, parce que le réel en dépend : une preuve du reflet net qui ne soit pas relative au résidu total
    (S18, S21). Le reflet de la boule est maintenant vu sur 4 % de ses points, il reste à en faire une décision.
 7. Un modèle de reflet plus riche par matériau, deux lobes ou une plage de rugosités : il vise à la fois les

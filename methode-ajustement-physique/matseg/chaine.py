@@ -147,7 +147,10 @@ def etiqueter_par_energie(prep, tous, vus, lam=LAM, par_point_pris=False, seuil=
 
 
 def segmenter_revisee(d, m, tous, vus, metaux=True, device=None, normales_tous=None):
-    """La chaîne révisée d'E016, de bout en bout. `segmenter` reste la chaîne d'origine, pour rejouer E011 à E014."""
+    """La chaîne révisée d'E016, de bout en bout, chaîne par défaut de la méthode depuis le 2026-12-12.
+
+    `segmenter` reste la chaîne d'origine, pour rejouer E011 à E014.
+    """
     from matseg import calcul
 
     return etiqueter_par_energie(calcul.preparer_robuste(d, m, metaux, device), tous, vus, normales_tous=normales_tous)

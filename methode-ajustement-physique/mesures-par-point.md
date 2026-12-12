@@ -188,8 +188,8 @@ uv run python -m matseg.etape_b --objet rock --points 5000 --sortie runs/E010_et
 ```
 uv run python -m matseg.spheres                                     # sphères au format des objets, 15 minutes
 uv run python -m matseg.echelle                                     # échelle absolue et couleur des LED
-uv run python -m matseg.etape_c moka_pot_d8 --points 20000          # segmentation et planche, 5 minutes
-uv run python -m matseg.etape_c sphere_lambertian sphere_specular   # plusieurs objets segmentés ensemble
+uv run python -m matseg.etape_c moka_pot_d8 --points 20000 --chaine origine          # segmentation et planche, 5 minutes
+uv run python -m matseg.etape_c sphere_lambertian sphere_specular --chaine origine   # plusieurs objets segmentés ensemble
 uv run python -m matseg.tous_les_points                             # E011, 25 minutes
 uv run python -m matseg.metaux                                      # E012, 25 minutes
 uv run python -m matseg.nombre_de_materiaux                         # E014, 10 minutes
@@ -217,7 +217,7 @@ uv run python -m matseg.nombre_de_materiaux                         # E014, 10 m
 uv run python -m matseg.banc --nom reference                          # chaîne d'origine sur les 35 scènes, 15 minutes
 uv run python -m matseg.banc --version robuste --procs 2 --nom robuste   # chaîne révisée, une heure sans GPU
 uv run python -m matseg.revue                                         # essais de la revue, maillon par maillon
-uv run python -m matseg.etape_c moka_pot_d8 --chaine revisee --sortie runs/E016_reel   # un objet réel, 6 minutes
+uv run python -m matseg.etape_c moka_pot_d8                           # un objet réel, chaîne révisée, 6 minutes
 uv run python -m matseg.bilan                                         # bilan.json et figures dans runs/E015_bilan/
 ```
 
@@ -233,8 +233,8 @@ uv run python -m matseg.bilan                                         # bilan.js
 | `modal_vitesse.py` | Lanceur d'une commande de `matseg` sur un GPU de Modal |
 | `tests/test_revisee.py` | 6 tests sans données : portage identique, lots, ombres manquées, saturation, graphe, élagage |
 
-- La chaîne révisée ne remplace pas la chaîne d'origine. `etape_c` prend `--chaine origine` par défaut, pour
-  rejouer E013 tel quel, et `--chaine revisee` pour E016.
+- La chaîne révisée est la chaîne par défaut depuis le 2026-12-12. `etape_c` la lance sans option et écrit dans
+  `runs/E016_reel/`. `--chaine origine` rejoue E013 tel quel, dans `runs/E013_etape_c/`.
 - La chaîne révisée met les mesures en réflectance absolue avec `ECHELLE_RVB` (canaux égalisés). La chaîne d'origine
   de `etape_c` applique l'échelle scalaire `ECHELLE`.
 - Une scène du banc se nomme par sa clé, par exemple `e012 | rock d8 | quatre | queue 0.0 | graine 0`.

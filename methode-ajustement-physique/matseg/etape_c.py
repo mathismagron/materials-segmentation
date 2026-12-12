@@ -1,8 +1,8 @@
 """Étape C : la segmentation complète sur de vraies images de MARTINE.
 
-Chaîne : mesures par point, normales affinées, coûts à couleur éliminée (diélectriques et métaux), nombre de
-matériaux, puis coupe de graphe sur tous les points (E011). Les mesures sont mises en réflectance absolue par
-l'échelle `ECHELLE`, mesurée sur la sphère mate (`matseg.echelle`, E013).
+Par défaut, la chaîne révisée d'E016 (`chaine.segmenter_revisee`) : coûts robustes à couleur éliminée, normale affinée
+par matériau, nombre de matériaux et étiquettes par une seule énergie. Les mesures sont mises en réflectance absolue
+par `ECHELLE_RVB` (`matseg.echelle`, E013). `--chaine origine` rejoue la chaîne d'E011 à E014, avec `--echelle`.
 """
 
 import argparse
@@ -134,11 +134,12 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("noms", nargs="+", help="sphere_lambertian, sphere_specular, rock_d8, moka_pot_d8... segmentés ensemble")
     ap.add_argument("--points", type=int, default=20000)
-    ap.add_argument("--echelle", type=float, default=ECHELLE, help="réflectance absolue par unité de rvb/E")
+    ap.add_argument("--echelle", type=float, default=ECHELLE, help="chaîne d'origine seulement : réflectance absolue par unité de rvb/E")
     ap.add_argument("--sans-metaux", action="store_true")
-    ap.add_argument("--chaine", default="origine", choices=["origine", "revisee"], help="origine : E013. revisee : E016")
-    ap.add_argument("--sortie", type=Path, default=Path("runs/E013_etape_c"))
+    ap.add_argument("--chaine", default="revisee", choices=["revisee", "origine"], help="revisee : E016, par défaut. origine : E013")
+    ap.add_argument("--sortie", type=Path, help="par défaut runs/E016_reel, ou runs/E013_etape_c avec --chaine origine")
     a = ap.parse_args()
+    a.sortie = a.sortie or Path("runs/E016_reel" if a.chaine == "revisee" else "runs/E013_etape_c")
     a.sortie.mkdir(parents=True, exist_ok=True)
     d, tous, vus, poses = charger_noms(a.noms, a.points)
     if a.chaine == "origine":
