@@ -19,7 +19,7 @@ La proposition complète est dans `proposition-methode.md`. Elle n'est pas valid
 | Mesures par point | Faites et vérifiées sur `lego`, `rock`, `sneakers`, `moka_pot` et les deux sphères de calibration (E007 à E009, E013) |
 | A. Ce que le dôme permet de distinguer | Faite (E007, E009) |
 | B. Ajustement physique en simulation | Faite (E010), complétée par la coupe de graphe sur tous les points (E011) et les métaux colorés (E012) |
-| C. Ajustement physique sur le réel | Commencée (E013, E016). Juste sur `rock`. Échoue sur les deux sphères et sur `moka_pot` : le reflet net est mieux mesuré depuis E016, mais pas encore décidé |
+| C. Ajustement physique sur le réel | Commencée (E013, E016). `rock` sort en 1 matériau, ce qui seul ne prouve rien (E015). Échoue sur les deux sphères et sur `moka_pot` : le reflet net est mieux mesuré depuis E016, mais pas encore décidé |
 | Revue critique et chaîne révisée | Faites (E015, E016). La chaîne d'origine tombe à 1 matériau sur un contrôle hors de la famille du modèle. La chaîne révisée est la chaîne par défaut depuis le 2026-12-12, sans être validée |
 | Portage sur PyTorch et GPU | Fait pour les parties lourdes (E017). Mêmes étiquettes que le code d'origine |
 | D à H. Encodeur appris, hybride, palier à une vue, validation, références | À faire |

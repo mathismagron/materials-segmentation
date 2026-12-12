@@ -23,6 +23,7 @@ Tout tourne sur processeur. Durées mesurées sur un PC à 16 cœurs, pour 50 00
 | `matseg/mesures.py` | Lecture de MARTINE (caméras, LED, images, exclusions), points, visibilité, mesures, table |
 | `matseg/verification.py` | Accord avec le modèle mat, contre-épreuves, planche image réelle contre image prédite |
 | `matseg/dome.py` | Étape A : couverture du reflet, lobe GGX, bruit, points identifiables |
+| `matseg/albedo.py` | Image de couleur propre d'une pose sous l'hypothèse d'une surface mate, pour l'affichage (`runs/albedo/`). Aucune étape de la chaîne ne s'en sert |
 | `tests/test_chaine.py` | Échoue si une convention de repère ou l'ordre des LED casse |
 
 Dépendances : numpy, scipy (arbre k-d), trimesh et embreex (lancer de rayons), OpenEXR, matplotlib. Toutes ont une
