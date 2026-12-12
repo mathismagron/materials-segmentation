@@ -16,13 +16,14 @@ La proposition complète est dans `proposition-methode.md`. Elle n'est pas valid
 
 | Étape de la proposition | État |
 |---|---|
-| Mesures par point | Faites et vérifiées sur `lego`, `rock` et `sneakers` (E007 à E009) |
+| Mesures par point | Faites et vérifiées sur `lego`, `rock`, `sneakers`, `moka_pot` et les deux sphères de calibration (E007 à E009, E013) |
 | A. Ce que le dôme permet de distinguer | Faite (E007, E009) |
-| B. Ajustement physique en simulation | Faite sur `rock` (E010). Critères atteints, avec des réglages choisis sur la scène de test |
-| C. Ajustement physique sur le réel | À faire |
+| B. Ajustement physique en simulation | Faite (E010), complétée par la coupe de graphe sur tous les points (E011) et les métaux colorés (E012) |
+| C. Ajustement physique sur le réel | Commencée (E013). Juste sur `rock`. Échoue sur les deux sphères et sur `moka_pot` : les reflets nets et les métaux polis échappent à la mesure par point |
 | D à H. Encodeur appris, hybride, palier à une vue, validation, références | À faire |
 
-Rien n'est encore montré sur de vraies images. Les chiffres, les réserves et ce qui reste à faire sont dans
+En simulation, la chaîne marche sur des régions étendues, métaux compris, mais pas sur un matériau qui couvre peu de
+surface. Sur le réel, elle ne sépare encore aucun objet à plusieurs matériaux. Chiffres, réserves et suite dans
 `TRACKER.md`.
 
 ## Contenu du dossier
@@ -32,7 +33,7 @@ Rien n'est encore montré sur de vraies images. Les chiffres, les réserves et c
 | `TRACKER.md` | Suivi de la méthode : questions, décisions, journal, expériences E001 à E010, bibliographie, prochaines étapes |
 | `proposition-methode.md` | La méthode proposée, son plan d'expériences, ses critères de réussite |
 | `choix-de-la-methode.md` | Le rapport d'état de l'art qui fonde ce choix de méthode |
-| `mesures-par-point.md` | Le code : comment le lancer, format de la table des mesures, vérifications, temps de calcul |
+| `mesures-par-point.md` | Le code : comment le lancer, format de la table des mesures, vérifications, temps de calcul, chaîne de segmentation |
 | `matseg/` | Le code Python |
 | `tests/` | Les tests |
 | `pyproject.toml`, `uv.lock` | L'environnement Python de la méthode, géré par `uv` |

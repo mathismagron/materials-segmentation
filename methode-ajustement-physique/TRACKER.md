@@ -49,7 +49,8 @@ Ce que cette méthode apporte aux points ouverts du socle :
 - Q16 (zones incertaines, tranché le 2026-12-12 : refusées). Tout point doit recevoir un matériau. La sortie
   « incertain » prévue par la proposition est abandonnée. Les points non identifiables (Q18) doivent être étiquetés
   quand même, par leurs voisins sur le maillage (coupe de graphe ou propagation). Le chiffre qui compte devient l'ARI
-  sur tous les points, 0,835 dans E010, et plus seulement celui des points identifiables.
+  sur tous les points, 0,835 dans E010, et plus seulement celui des points identifiables. Fait par E011 : coupe de
+  graphe sur tous les points, ARI de tous les points de 0,92 à 0,99 en simulation, sauf un matériau de 3 %.
 - Q17 (calcul, pas de quota fixe d'après `docs/cluster.md`). La version 2 de la proposition demande environ 5
   jours-GPU, rendu compris. Une ou deux cartes suffisent. Élément du 2026-12-12 : l'ajustement physique tourne sur
   processeur, environ 40 minutes par objet à un point par pixel (extrapolé de mesures à 5 000 et 20 000 points,
@@ -64,7 +65,9 @@ Ce que cette méthode apporte aux points ouverts du socle :
   82 % sur `rock` et 68 % sur `sneakers`. Sur `lego`, 10 % des points changent de réponse entre d8 et d4, surtout
   parce que le lissage des normales change. La définition doit donc fixer aussi ce lissage, ou être donnée avec une
   marge. Dans la simulation de E010, elle prédit bien les erreurs : 94 % des points mal classés sont des points
-  non identifiables.
+  non identifiables. Depuis E011, tout point reçoit un matériau par la coupe de graphe : la définition ne sert plus
+  qu'à rapporter les chiffres par sous-ensemble. Proposition, à valider en groupe : la figer telle qu'E007 la
+  donne, avec le lissage des normales à l'empreinte d'un pixel.
 
 ### Scientifiques, à trancher par l'expérience
 
@@ -110,14 +113,24 @@ Ce que cette méthode apporte aux points ouverts du socle :
 - [ ] S14. Le relief fin sépare-t-il les matières mates ? Sur `sneakers`, le tissu et le caoutchouc ont-ils des
   reliefs distincts à l'échelle d'un pixel en d4 ? Le maillage scanné contient-il déjà ce relief ? Étape A bis de
   la proposition.
-- [ ] S16. Comment séparer deux métaux de couleurs différentes (Q14) sans laisser la couleur diffuse peser ? Piste : une
-  force de reflet par canal et par matériau. Elle se calcule par moindres carrés dans chaque groupe, comme la couleur
-  diffuse d'un point. Un point ne garde aucune couleur propre de reflet, seul le matériau en a une. À tester en
-  simulation, avec un or et un acier de même rugosité, et avec la scène piège de E010, qui ne doit pas se dégrader.
+- [ ] S16. Comment séparer deux métaux de couleurs différentes (Q14) sans laisser la couleur diffuse peser ? En partie
+  répondu en simulation (E012) : force de reflet par canal et par matériau, sans diffus pour un métal, normales par
+  le centre du reflet. Or contre acier et la scène à 4 matériaux marchent, la scène piège ne bouge pas. Échouent :
+  cuivre contre or, et un objet tout en aluminium, découpé en 3. Sur le réel, le métal poli de `moka_pot` n'est pas
+  reconnu (E013).
 - [ ] S17. Comment garder un seul matériau quand la rugosité varie dans l'espace, comme les veines du bois (Q15) ?
   Avec un seul lobe par matériau, l'ajustement découpera le bois en plusieurs groupes. Pistes : un matériau décrit par
   une plage de rugosités plutôt qu'une valeur, ou une fusion des groupes voisins dont les rugosités se suivent sans
-  frontière nette. À tester sur une scène simulée à rugosité qui varie doucement.
+  frontière nette. À tester sur une scène simulée à rugosité qui varie doucement. Pas commencée le 2026-12-12.
+- [ ] S18. Comment mesurer un reflet net (vernis, céramique émaillée, métal poli) ? Sur la boule de billard, le
+  reflet fait 1 à 2° de large, moins que la précision des normales (1,4°). Il est plus petit qu'un pixel en d8 et
+  saturé en pleine résolution (E013). L'ajustement par point ne l'explique pas, et ni une grille de rugosité plus
+  fine ni la normale au pic n'ont suffi. Pistes : d4 ou d2 sur les zones brillantes, saturation lue en pleine
+  résolution, une statistique de pics par point qui ne dépend pas de la normale, un diffus qui modélise la
+  rétrodiffusion (7 % d'écart à Lambert près du reflet sur la sphère mate).
+- [ ] S19. Comment trouver un matériau qui couvre peu de surface (vis, étiquette) ? Échec sur une tache de 3 % en
+  simulation (E011) : le gain minimal, relatif au résidu total, ne la voit pas. Aucun des critères essayés en E014
+  ne règle ce cas sans ajouter de faux matériaux sur les métaux.
 - [x] S13. L'exposition est-elle la même à toutes les poses et pour toutes les LED d'un objet de MARTINE ? Oui pour
   `lego` et `sneakers`, vérifié le 2026-12-11 : ouverture, sensibilité (100 ISO) et temps de pose identiques sur
   les 2 520 images de chacun, et entre les deux objets (lu dans `sfm.json`). Les intensités des LED sont relatives,
@@ -137,6 +150,12 @@ qui sont propres à cette méthode.
 | 2026-12-11 | Proposition de méthode réécrite (version 2) : ajustement physique par objet comme méthode principale, encodeur appris par point comme part apprise, sans gros modèle d'image au cœur. La version 1 (tronc DINOv3 gelé, attention sur l'axe lumière) est abandonnée. La version 2 reste à valider par le groupe et les encadrants, P6 n'est pas tranché | Relecture critique : sous un dôme fixé à la caméra, le signal est dans les mesures d'un point sur toutes ses vues, pas dans les images. Chances de bons résultats jugées meilleures, pour moins de calcul |
 | 2026-12-12 | Cette méthode a sa branche, `methode/ajustement-physique`, et son dossier, `methode-ajustement-physique/`, avec ce tracker. Les questions et les décisions communes passent dans le socle (`PROJET.md`). Les branches `docs/etat-de-l-art-methode`, `feat/mesures-par-point` et `exp/E010-etape-b` y sont reprises | Demande d'un membre du groupe : séparer le socle, qui change rarement, des méthodes, qui peuvent être plusieurs |
 | 2026-12-12 | La méthode reste une piste sur sa branche, non validée sur `main` (P6). Plus de sortie « incertain » : tout point reçoit un matériau (Q16). Le métal coloré (S16) et la rugosité variable (S17) entrent dans le plan | Réponses des encadrants du 2026-12-12, reportées dans le socle (`PROJET.md`) |
+| 2026-12-12 | Tout point reçoit son matériau par une coupe de graphe (α-expansion, modèle de Potts sur les 10 plus proches voisins, `lam` = 3 nats), suivie du retrait des matériaux de moins de 1 % des points. Le champ moyen est écarté | E011 : ARI de tous les points de 0,92 à 0,99, contre 0,85 avec le champ moyen sur la scène de réglage |
+| 2026-12-12 | Candidats métal (aucun diffus, reflet coloré par canal, F0 de 0,25 à 1,25) à côté des diélectriques (reflet gris, F0 d'au plus 0,25, diffus libre). Les mesures sont mises en réflectance absolue | E012. La séparation métal et diélectrique demande une échelle absolue, qu'une précision de 50 % suffit à fixer |
+| 2026-12-12 | Normale par le centre du reflet pour les points que le diffus n'explique pas. La normale par le pic le plus fort est écartée | E012 et E014 : 14° d'erreur sur les métaux sans cela, 0,2° avec. Le pic dégradait les plastiques noirs |
+| 2026-12-12 | Échelle absolue par l'albédo supposé de la sphère mate (0,75 sur le rouge), canaux égalisés par la couleur des LED mesurée sur la boule. L'énergie du reflet de la boule est écartée | E013 : ses reflets saturent en pleine résolution |
+| 2026-12-12 | Nombre de matériaux : on garde le gain brut d'E010 (0,05). Le coût en log par point et le support sont écartés | E014 : aucun ne fait mieux, le log fait pire sur les métaux |
+| 2026-12-12 | Grille de rugosité étendue à 0,01 à 0,8 en 19 valeurs | Couvrir les reflets nets d'un vernis, et mettre les rugosités simulées hors de la grille (relecture critique) |
 
 ## Journal
 
@@ -370,6 +389,32 @@ qui sont propres à cette méthode.
   (rugosité variable). Constat sur le code : la force du reflet est la même sur les trois canaux, l'ajustement ne
   sait donc pas séparer deux métaux de couleurs différentes.
 - Reste à faire : S16 et S17 en simulation, étiqueter les points non identifiables, figer Q18, étape C.
+
+### 2026-12-12 Chaîne complète : tous les points, métaux, premier passage sur le réel (E011 à E014)
+
+- Auteur : xelema, avec un agent. Branche : `exp/E011-E013-chaine-complete`, partie de
+  `docs/reponses-encadrants-methode`.
+- Demande : choisir et implémenter les étapes nécessaires, vérifier chaque étape, être critique sur les résultats.
+- Fait :
+  - coupe de graphe par α-expansion sur tous les points, vus ou non (Q16, E011)
+  - candidats métal à reflet coloré, échelle absolue, normales par le centre du reflet (S16, E012)
+  - sphères de calibration au format des objets, échelle absolue et couleur des LED (E013)
+  - premier passage sur le réel : `rock`, les deux sphères, `moka_pot` (E013)
+  - comparaison de critères pour le nombre de matériaux (E014)
+  - chaîne commune à la simulation et au réel (`matseg/chaine.py`), 4 tests sans données de plus
+- Relecture critique indépendante du code par un second agent. Aucun bogue d'algorithme trouvé. Points retenus :
+  simulation de la même famille que le modèle ajusté (les rugosités simulées sont maintenant hors de la grille),
+  échelle d'un seul canal (corrigée par la couleur des LED), dilution du critère du nombre de matériaux (E014),
+  ARI à rapporter sur les points vus et par couleur (fait dans E011), fuite possible de la couleur par la qualité
+  des normales (constatée puis corrigée, voir E014).
+- Erreurs faites et corrigées en cours de séance : masque des sphères réduit sur l'image entière au lieu du cadre
+  (vu avant toute mesure), facteur π dans l'échelle, nom d'objet `moka_pot` mal découpé, normale par le pic qui
+  dégradait les plastiques noirs (retirée).
+- Bilan honnête : en simulation, la chaîne marche sur des régions étendues (ARI 0,92 à 0,99 sur tous les points),
+  y compris avec des métaux de couleurs nettement différentes. Elle échoue sur un matériau de 3 % de la surface, sur
+  deux métaux de couleurs proches, et découpe un objet tout en aluminium. Sur le réel, `rock` est juste, mais les
+  deux sphères et `moka_pot` échouent : les reflets nets et les métaux polis échappent à la mesure par point.
+- Reste à faire : voir « Prochaines étapes ».
 
 ## Expériences
 
@@ -783,6 +828,226 @@ Gabarit d'une fiche :
   - Suite : étape C sur les sphères de calibration puis `moka_pot`. Avant, rapporter les forces de reflet
     candidates à l'échelle des images réelles, qui est arbitraire.
 
+### E011. Donner un matériau à tous les points : coupe de graphe sur les voisins (Q16)
+
+- Question ou hypothèse : les points non identifiables (sans reflet assez proche) et les points jamais vus peuvent-ils
+  recevoir le bon matériau de leurs voisins ? Les encadrants refusent les zones « incertaines » (Q16).
+- Critères, fixés avant le réglage : `lam` choisi sur une seule scène (`rock`, bandes, défauts réalistes, graine 0),
+  puis vérifié sans retouche sur 12 autres scènes : autres tirages, diffus hors famille, découpage en taches de
+  Voronoï, `sneakers` en d4, `lego` en d8, et un matériau minoritaire de 3 % de la surface.
+- Auteur et branche : xelema, avec un agent, `exp/E011-E013-chaine-complete`.
+- Données : tables `rock_d8_50000`, `sneakers_d4_50000`, `lego_d8_50000`, 5 000 points tirés dans chacune, valeurs
+  simulées aux angles réels (même simulateur que E010). Rugosités plantées 0,1, 0,3 et 0,6, hors de la grille des
+  candidats depuis son élargissement (0,01 à 0,8 en 19 valeurs).
+- Méthode et paramètres : commit `ddd7b4a`, processeur seul, environ 25 minutes.
+
+  ```
+  uv run python -m matseg.tous_les_points
+  ```
+
+  - Coût de chaque matériau pour chaque point en nats : log-vraisemblance profilée d'un bruit gaussien d'écart
+    inconnu, n/2 log(résidu / meilleur résidu) (`ajustement.vraisemblance`). Un point qui ne départage rien pèse peu.
+  - Modèle de Potts sur le graphe des 10 plus proches voisins : chaque arête entre deux matériaux coûte `lam` nats.
+  - Minimisation par α-expansion (Boykov, Veksler et Zabih, 2001), coupes exactes avec le flot de scipy
+    (`ajustement.couper`). Vérifiée par force brute sur de petits graphes (`tests/test_chaine.py`).
+  - Après la coupe, un matériau qui garde moins de 1 % des points est retiré et la coupe refaite (E014).
+- Essai écarté : un champ moyen (optimisation point par point). Il ne montait l'ARI de tous les points que de 0,80 à
+  0,86 sur la scène de réglage. Diagnostic : les erreurs forment une seule grande région sans reflet (254 points
+  reliés, 2 % de voisins identifiables) qui penche faiblement mais toujours vers le même mauvais matériau. Un
+  algorithme local ne la retourne pas. L'α-expansion la retourne en bloc.
+- Résultats, ARI sur tous les points (vus ou non), `lam` = 3 :
+
+  | Scène | Sans coupe | Avec coupe | Points vus | Non identifiables | Couleur noire |
+  |---|---|---|---|---|---|
+  | `rock`, bandes, graine 0 (réglage) | 0,80 | 0,99 | 0,99 | 0,95 | 1,00 |
+  | `rock`, bandes, graines 1 à 3 | 0,75 à 0,90 | 0,97 à 0,99 | 0,97 à 0,99 | 0,94 à 0,95 | 0,92 à 1,00 |
+  | `rock`, bandes, diffus hors famille | 0,87 | 0,96 | 0,96 | 0,78 | 0,98 |
+  | `rock`, taches, graines 5 et 6 | 0,78 et 0,81 | 0,93 et 0,96 | 0,93 et 0,96 | 0,67 et 0,81 | 0,99 et 0,97 |
+  | `sneakers` d4, bandes et taches | 0,63 et 0,64 | 0,97 et 0,92 | 0,97 et 0,92 | 0,93 et 0,77 | 0,95 et 0,86 |
+  | `lego` d8, bandes et taches | 0,85 et 0,71 | 0,98 et 0,97 | 0,98 et 0,97 | 0,96 et 0,95 | 0,96 et 0,98 |
+  | `rock`, matériau minoritaire de 3 %, graines 8 et 9 | 0,22 et 0,00 | 0,27 et 0,00 | 0,26 et 0,00 | | |
+
+  - Le nombre de matériaux est juste dans les 11 scènes à 3 matériaux.
+  - `lam` : plateau de 1 à 10 sur presque toutes les scènes. À 30, `sneakers` et les taches perdent jusqu'à 0,09.
+- Conclusion et suite :
+  - La coupe de graphe règle Q16 sur les régions étendues : tout point reçoit un matériau, et l'ARI de tous les
+    points passe de 0,63 à 0,90 à 0,92 à 0,99.
+  - **Échec sur un matériau minoritaire de 3 % de la surface.** Sur un tirage, il n'est pas trouvé (un seul
+    matériau). Sur l'autre, il est trouvé mais mal placé (ARI 0,27). Un petit élément (vis, étiquette, joint)
+    n'est donc pas segmenté de façon fiable. Cause probable : le gain minimal de 5 % est relatif au résidu total,
+    qu'une petite zone ne fait presque pas bouger (même dilution qu'en E013 et E014).
+  - Les taches petites dans une zone sans reflet restent difficiles (non identifiables : 0,67 à 0,81).
+  - Le graphe relie des points proches dans l'espace, pas sur la surface : il peut traverser un espace mince entre
+    deux parties d'un objet. Un graphe sur le maillage serait plus juste.
+  - Le simulateur reste celui d'E010 (même famille GGX que le modèle ajusté). Les chiffres sont donc optimistes.
+
+### E012. Métaux colorés en simulation : or contre acier, métal contre plastique noir brillant (Q14, S16)
+
+- Question ou hypothèse : avec des candidats métal (aucun diffus, reflet coloré par canal) et des diélectriques
+  (reflet gris d'au plus F0 = 0,25, diffus libre), la chaîne sépare-t-elle deux métaux de même rugosité et de
+  couleurs différentes, sans que la couleur diffuse des plastiques pèse ?
+- Critères, fixés avant : la scène piège diélectrique d'E010 ne doit pas se dégrader. Or contre acier, et métal
+  contre plastique noir brillant, doivent être séparés. Un objet tout en aluminium doit rester d'un seul matériau.
+- Auteur et branche : xelema, avec un agent, `exp/E011-E013-chaine-complete`.
+- Données : tables `rock_d8_50000` et `sneakers_d4_50000`, 5 000 points, valeurs simulées en réflectance absolue.
+  Diélectriques : diffus coloré (3 bandes croisées) et reflet gris de F0 0,04. Métaux : pas de diffus, F0 de la
+  littérature (or 1,0, 0,78, 0,34, cuivre 0,95, 0,64, 0,54, acier 0,56, 0,57, 0,58, aluminium 0,91, 0,92, 0,92).
+  Défauts réalistes d'E010. Variante « queue » : 30 % du lobe remplacé par un lobe deux fois plus large, hors du
+  modèle ajusté.
+- Méthode et paramètres : commit `ddd7b4a`, chaîne complète (`matseg/chaine.py`), environ 25 minutes.
+
+  ```
+  uv run python -m matseg.metaux
+  ```
+
+  - Normales : pour un point que le diffus n'explique pas (résidu mat au-dessus de 0,3, cas d'un métal), la normale
+    vient du centre de son reflet. Log(intensité) est ajusté par une parabole de révolution autour du pic, en
+    coordonnées de la bissectrice (`diffus.normales_reflet`). Sans cela, les normales des métaux, affinées sur un
+    diffus qui n'existe pas, s'écartaient de 14° en médiane et or contre acier donnait un ARI de 0. Avec, l'écart
+    tombe à 0,2° (contre 5° pour le maillage), sur les métaux comme sur les diélectriques.
+- Résultats, ARI sur tous les points après la coupe de graphe :
+
+  | Scène | Vrai | Sans métaux | Avec métaux | Matériaux trouvés avec métaux |
+  |---|---|---|---|---|
+  | piège diélectrique (E010) | 3 | 0,990 | 0,990 | les 3 rugosités, F0 0,042 |
+  | or contre acier | 2 | 0,525 | 0,839 (3 trouvés) | or (1,08, 0,81, 0,39), acier (0,60), un diélectrique en trop |
+  | or contre acier, lobe hors modèle | 2 | 0,910 | 0,997 | or (1,08, 0,81, 0,34), acier (0,60) |
+  | cuivre contre or | 2 | 0,000 | 0,020 | un métal entre les deux et un diélectrique |
+  | plastique noir brillant contre acier | 2 | 0,993 | 0,915 | plastique (0,042), acier (0,60, métal) |
+  | 4 matériaux (or, acier, 2 plastiques) | 4 | 0,895 | 0,987 | les 4, métaux reconnus |
+  | 4 matériaux, lobe hors modèle | 4 | 0,498 | 0,959 | les 4 |
+  | 4 matériaux sur `sneakers` | 4 | 0,542 | 0,957 | les 4 |
+  | piège diélectrique sur `sneakers` | 3 | 0,978 | 0,978 | les 3 |
+  | aluminium seul, avec et sans lobe hors modèle | 1 | 3 trouvés | 3 trouvés | aluminium (0,93) et 2 matériaux en trop |
+
+- Conclusion et suite :
+  - Les métaux colorés marchent quand leurs couleurs sont nettement différentes (or contre acier, 4 matériaux),
+    et la couleur diffuse ne fuit pas : la scène piège ne bouge pas.
+  - **Échecs** : cuivre contre or (couleurs trop proches à cette précision de normale), aluminium seul découpé en
+    3, un matériau de trop sur or contre acier. Les matériaux en trop sont des diélectriques ou des métaux
+    gris de F0 plus faible. Ils couvrent des zones étendues et survivent à l'élagage de 1 % après la coupe. Cause
+    probable : les points dont la normale par le reflet échoue (15 % environ sur les métaux) sont mal expliqués
+    par le vrai matériau, et un second matériau les absorbe.
+  - Le métal fait un peu reculer la scène plastique noir contre acier (0,993 à 0,915).
+  - Rappel : simulation de la même famille que le modèle (relecture du 2026-12-12). Et sur le réel, le métal poli de
+    `moka_pot` n'est pas reconnu (E013).
+  - Suite : affiner la normale de chaque point avec le matériau retenu, puis refaire les coûts (une alternance
+    matériau et normale). Elle devrait retirer une partie des matériaux en trop.
+
+### E013. Étape C, premier passage sur le réel : sphères de calibration, `rock`, `moka_pot`
+
+- Question ou hypothèse : sur de vraies images, la chaîne donne-t-elle le bon nombre de matériaux pour des objets
+  de réponse connue ? Critères de la proposition et de `docs/martine.md`, antérieurs à l'essai : `rock` d'un seul
+  matériau, sphère mate et boule de billard vernie séparées, métal et plastique noir de `moka_pot` séparés.
+- Auteur et branche : xelema, avec un agent, `exp/E011-E013-chaine-complete`.
+- Données :
+  - sphères : 20 vues × 30 LED en pleine résolution, découpées autour du masque et réduites d'un facteur 4 par nos
+    soins (`matseg/spheres.py`), sphère ajustée de `sphere.json`, normales exactes, 20 000 points par sphère
+  - `rock` : table `rock_d8_50000`. `moka_pot` : table `moka_pot_d8_50000`, construite ce jour (2 min 50 s).
+    20 000 points tirés dans chacune.
+- Méthode et paramètres : commit `ddd7b4a`, chaîne complète (`matseg/chaine.py`), avec les métaux.
+
+  ```
+  uv run python -m matseg.spheres                       # images réduites et tables des sphères, 15 minutes
+  uv run python -m matseg.echelle                       # échelle absolue et couleur des LED
+  uv run python -m matseg.etape_c rock_d8 --points 20000
+  uv run python -m matseg.etape_c moka_pot_d8 --points 20000
+  uv run python -m matseg.etape_c sphere_lambertian sphere_specular --points 20000
+  ```
+
+- Vérifications de la chaîne sur les sphères, dont la forme est exacte :
+  - le centre de la sphère projeté retombe sur celui de `sphere.json` à moins de 0,001 pixel dans les 40 vues
+  - normale par stéréophotométrie de Lambert contre normale exacte, sphère mate : 1,4° en médiane. La calibration
+    de MARTINE annonce 1,04°. Avec un diffus d'Oren-Nayar de rugosité 0,3 imposé, l'écart monte à 6°, d'où
+    l'importance de choisir cette rugosité par le résidu, comme le fait la chaîne (elle prend 0 ici)
+  - gain mesure sur prédiction de chaque LED, normales exactes : 1,00 ± 0,01, sauf la LED 24 (0,96)
+- Échelle absolue (`matseg/echelle.py`) :
+  - Essai écarté : comparer l'énergie du reflet de la boule à celle d'un vernis de F0 connu. Les reflets de la
+    boule saturent en pleine résolution, de 30 à 212 pixels à 1,0 dans les 5 cas regardés. L'énergie mesurée est
+    tronquée, et le F0 apparent varie de 0,04 à 0,37 d'une LED à l'autre.
+  - Retenu : albédo de la sphère mate, 4,29 en unités de rvb/E sur le rouge, supposé valoir 0,75 (non mesuré,
+    plage plausible 0,6 à 0,9). Échelle : 0,175. Contrôle : le diffus de la boule sort à (0,78, 0,59, 0,20), une
+    boule jaune.
+  - Couleur de la lumière des LED, mesurée sur les pics de la boule où le reflet vaut au moins 3 fois le diffus
+    (568 mesures) : (1,125, 1,025, 0,85). La couleur se resserre quand le seuil monte : la LED est un peu chaude
+    après la balance des blancs de la caméra. Les canaux sont égalisés pour que le reflet d'un diélectrique soit
+    gris (`ECHELLE_RVB`), sans quoi un plastique passerait pour un métal coloré.
+- Résultats :
+
+  | Objet | Attendu | Trouvé | Matériaux trouvés (rugosité, F0, métal) |
+  |---|---|---|---|
+  | `rock` | 1 | 1 | mat, sans reflet. Gain d'un 2e matériau : 0,008 |
+  | Sphère mate + boule vernie | 2 | 1 | (0,39, 0,042, diélectrique). Gain d'un 2e : 0,016 |
+  | `moka_pot` | 2 (aluminium, plastique noir) | 2, mais faux | (0,39, 0,042) et (0,30, 0,084), deux diélectriques |
+
+  - `moka_pot` : la coupure ne passe pas entre la poignée et le corps. La poignée tombe avec le bas du corps, le
+    haut du corps forme l'autre groupe. Les deux zones suivent l'orientation des facettes, pas la matière.
+    L'aluminium n'est pas reconnu comme métal. Planche : `runs/E013_etape_c/moka_pot_d8.png`.
+  - Sphères : l'information existe dans les mesures. Avec les normales exactes, les mesures à moins de 2° du reflet
+    valent en moyenne 2,2 fois le diffus sur la boule, contre 0,07 sur la sphère mate, et 465 points de la boule ont
+    au moins une mesure à plus de 3 fois le diffus, contre aucun sur la sphère mate.
+- Conclusion et suite :
+  - **Ce qui marche sur le réel** : un objet mat d'une seule matière reste d'un seul matériau. La chaîne de mesure
+    est juste à 1,4° sur une forme exacte.
+  - **Ce qui ne marche pas : les reflets nets.** Le reflet de la boule fait 1 à 2° de large, moins que la précision
+    des normales (1,4°). Il est aussi plus petit qu'un pixel, et saturé en pleine résolution. Le lobe prédit tombe
+    donc à côté du pic, et l'ajustement n'explique rien. Le métal poli de `moka_pot` est dans le même cas. Son
+    énergie de reflet échappe à la mesure par point, et il sort en diélectrique de F0 0,04 à 0,08 au lieu de 0,9.
+  - Une grille de rugosité étendue jusqu'à 0,01 ne suffit pas. Prendre la normale au pic le plus fort n'a pas aidé
+    non plus, et a dégradé les plastiques noirs simulés (E014).
+  - L'écart de 7 % entre le diffus mesuré et celui de Lambert près de la direction du reflet, sur la sphère mate,
+    a la couleur de son albédo. C'est donc du diffus, pas un reflet : sous ce dôme, la direction du reflet est
+    aussi celle de la rétrodiffusion. Cet écart domine le résidu, et les pics rares de la boule n'y pèsent pas
+    plus qu'une mesure ordinaire.
+  - Suite : ces objets demandent d'autres mesures du reflet net plutôt qu'un réglage. Pistes : images en d4 ou d2
+    pour les zones brillantes, saturation détectée en pleine résolution, une statistique de pics par point qui ne
+    dépend pas de la normale, un diffus qui modélise la rétrodiffusion.
+
+### E014. Nombre de matériaux : quel critère, en simulation et sur des objets réels de réponse connue
+
+- Question ou hypothèse : le gain minimal de résidu d'E010 donne-t-il le bon nombre de matériaux sur les scènes
+  métal et sur le réel ? Deux autres critères sont comparés : un coût en log par point (chaque point pèse autant)
+  et un support (nombre de points dont le résidu baisse d'au moins 1,5 fois quand on ajoute le matériau).
+- Auteur et branche : xelema, avec un agent, `exp/E011-E013-chaine-complete`.
+- Données : 6 scènes simulées sur `rock` (5 000 points), `rock` réel, les deux sphères seules et ensemble
+  (10 000 points par objet).
+- Méthode et paramètres : commit `139b582`, avec une version des normales qui prenait la bissectrice du pic le plus
+  fort pour les points à pic net (retirée ensuite, voir la conclusion).
+
+  ```
+  uv run python -m matseg.nombre_de_materiaux
+  ```
+
+- Résultats (gains bruts, comme en E010, et supports) :
+
+  | Scène | Vrai | Gains bruts des ajouts 1 à 4 | Supports |
+  |---|---|---|---|
+  | piège à 3 rugosités | 3 | 1,02, 0,29, 0,005, 0,004 | 1 583, 902, 4, 18 |
+  | un seul matériau | 1 | 0,005, 0,002 | 0, 0 |
+  | 4 matériaux dont or et acier | 4 | 21, 4,3, 0,33, 0,055 | 3 697, 2 379, 654, 37 |
+  | aluminium seul | 1 | 41, 0,47, 0,07, 0,07 | 4 397, 305, 123, 90 |
+  | or contre acier | 2 | 24, 5,6, 0,12, 0,03 | 4 345, 4 393, 168, 49 |
+  | plastique noir brillant contre acier | 2 | 18, 0,52, 0,07, 0,01 | 3 053, 891, 110, 19 |
+  | `rock` réel | 1 | 0,008, 0,001 | 0, 0 |
+  | sphère mate, puis boule seule | 1 et 1 | 0,023 et 0,016 | 0 et 3 |
+  | les deux sphères ensemble | 2 | 0,012, 0,011 | 5, 0 |
+
+  Le premier ajout passe d'un seul matériau à deux. Le gain du premier ajout est relatif au résidu à 6 matériaux.
+- Conclusion et suite :
+  - Avec le gain brut et le seuil de 0,05, les scènes à diélectriques et les objets réels d'un seul matériau sont
+    justes. Les scènes métal comptent un ou deux matériaux de trop, qui couvrent 2 à 6 % des points.
+  - Le support ne fait pas mieux. Aucun seuil ne sépare à la fois les vrais ajouts (654 points dans la scène à 4
+    matériaux) et les faux (305 sur l'aluminium seul).
+  - Le coût en log par point est écarté : sur or contre acier, il sépare d'abord le métal d'un faux diélectrique
+    large au lieu de séparer l'or de l'acier.
+  - Décision : garder le gain brut d'E010, et retirer après la coupe de graphe tout matériau qui garde moins de 1 %
+    des points (E011). Cet élagage ne suffit pas : sur les métaux simulés, les matériaux en trop couvrent des zones
+    étendues et restent (E012). Le nombre de matériaux sur les métaux reste un problème ouvert.
+  - Aucun critère ne trouve les deux sphères. Ce n'est pas un problème de seuil (E013).
+  - Les normales par le pic le plus fort, utilisées dans cette expérience, ont ensuite été retirées : elles
+    faisaient tomber l'ARI des points noirs de `lego` simulé de 0,96 à 0,64 (contrôle du 2026-12-12, scène bandes,
+    graine 7). Les chiffres de ce tableau sur les métaux en dépendent un peu (2 à 17 % des points normés par le pic).
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
@@ -887,25 +1152,19 @@ haut, deviennent les précédents directs de la méthode principale et sont à l
 
 1. Fait le 2026-12-12 : questions Q13 à Q17 posées aux encadrants. La méthode reste une piste (P6). Reste Q13,
    reformulée, à leur reposer.
-2. Fait le 2026-12-11 : calibration des LED et sphères de calibration téléchargées, exposition vérifiée (S13),
-   données décrites dans `docs/martine.md`.
-3. Fait (E007 et E008) : mesures par point sur `lego` et sur `rock`, chaîne vérifiée sur les deux, étape A sur
-   `lego` (ce que le dôme permet de distinguer, S10), modèle mat amélioré. Code dans `matseg/`, description dans
-   `mesures-par-point.md`.
-4. Figer la définition des points identifiables (Q18) avec les critères de réussite.
-5. Fait le 2026-12-12 (E010) : étape B, ajustement physique sur des matériaux pièges simulés sur `rock`. Critères
-   atteints en simulation. Restent la coupe de graphe et le métal. Les sorties « incertain » et « hors modèle »
-   sont abandonnées (Q16, 2026-12-12) : il faut étiqueter tous les points, y compris les non identifiables.
-   - À faire en simulation, avant l'étape C : séparer deux métaux de couleurs différentes (S16), garder un seul matériau
-     quand la rugosité varie (S17), et étiqueter les points non identifiables par leurs voisins.
-6. Étape C, sur le réel, dans l'ordre décidé le 2026-12-12 : les deux sphères de calibration, `moka_pot`, puis
-   `plate`, `sneakers`, et `lego` en dernier (S12, Q12).
-7. Étape A bis, sur processeur : cartes de relief fin sur `sneakers` (S14). Elle dit si la précision de P1 sur le
-   tissu et le caoutchouc est tenable avec ces images.
-8. Étape C bis, sur processeur, après téléchargement de MERL (accepté, différé faute de place) : séparabilité de vraies matières sous le dôme (S15).
-9. Selon leur résultat : encodeur appris sur simulation (étape D, un jour-GPU), entraîné sur des dispositifs tirés
-   au hasard (P8), après accord sur le calcul (Q17).
-10. Pleine densité, nécessaire avant de traiter tous les objets à un point par pixel : ajustement par blocs de
-    points et table des mesures allégée (`mesures-par-point.md`).
-11. Plus tard, pour le confort : porter l'ajustement sur PyTorch et mesurer le gain de vitesse sur GPU. Le même
-    code tournera sur processeur, NVIDIA et AMD. Non nécessaire : la méthode tient sur processeur.
+2. Fait (E007 à E010) : mesures par point, étape A, modèle mat amélioré, étape B en simulation.
+3. Fait le 2026-12-12 (E011 à E014) : tous les points étiquetés par coupe de graphe, métaux colorés en simulation,
+   sphères de calibration, échelle absolue, premier passage sur le réel. Le réel ne marche que sur `rock`.
+4. Le plus urgent, parce que le réel en dépend : mesurer les reflets nets (S18). Commencer par reconstruire les
+   tables des sphères et de `moka_pot` en d4 ou d2, et lire la saturation en pleine résolution.
+5. Alterner matériau et normale : affiner la normale de chaque point avec le matériau retenu, puis refaire les
+   coûts. Cible : les matériaux en trop sur les métaux (E012).
+6. Un graphe sur le maillage plutôt que sur les plus proches voisins dans l'espace (E011).
+7. Matériaux minoritaires (S19) et rugosité variable (S17).
+8. Une simulation hors famille, rendue par Blender (Cycles, Principled BSDF) sur le cluster, avec des rugosités hors
+   grille, un vernis sur diffus, des inter-réflexions et des reflets saturés. Elle seule dira si les chiffres de
+   simulation tiennent hors du modèle ajusté (relecture critique du 2026-12-12).
+9. Étape C sur `plate`, `sneakers` et `lego` (S12, Q12), une fois S18 avancé.
+10. Figer Q18 en groupe.
+11. Étape A bis (relief fin, S14) et étape C bis (MERL, S15), sur processeur.
+12. Selon leurs résultats : encodeur appris (étape D), pleine densité, portage sur PyTorch.
