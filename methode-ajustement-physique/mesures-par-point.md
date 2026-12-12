@@ -211,6 +211,37 @@ uv run python -m matseg.nombre_de_materiaux                         # E014, 10 m
 - Nommer un objet réel `<objet>_<tier>` dans `etape_c`, par exemple `moka_pot_d8`. Sa table de 50 000 points doit
   exister (`matseg.mesures`).
 
+## Revue, banc et chaîne révisée (E015 et E016)
+
+```
+uv run python -m matseg.banc --nom reference                          # chaîne d'origine sur les 35 scènes, 15 minutes
+uv run python -m matseg.banc --version robuste --procs 2 --nom robuste   # chaîne révisée, une heure sans GPU
+uv run python -m matseg.revue                                         # essais de la revue, maillon par maillon
+uv run python -m matseg.etape_c moka_pot_d8 --chaine revisee --sortie runs/E016_reel   # un objet réel, 6 minutes
+uv run python -m matseg.bilan                                         # bilan.json et figures dans runs/E015_bilan/
+```
+
+| Fichier | Rôle |
+|---|---|
+| `matseg/banc.py` | Les 35 scènes de contrôle (E011, E012, hors famille), préparées une fois et mises en cache dans `runs/E015_cache/` |
+| `matseg/hors_famille.py` | Simulateur de contrôle hors de la famille du modèle ajusté, calé sur des mesures réelles |
+| `matseg/revue.py` | Essais de la revue critique : rugosité du diffus, nombre de matériaux, coût en nats, `lam`, graphe, pics des sphères, écarts réels, ablation |
+| `matseg/calcul.py` | Les parties lourdes en PyTorch, pour processeur et GPU : `preparer` (chaîne d'origine, mêmes résultats) et `preparer_robuste` (chaîne révisée) |
+| `matseg/chaine.py` | `segmenter` (chaîne d'origine) et `segmenter_revisee`, `etiqueter_par_energie`, `chemin_d_elagage` |
+| `matseg/vitesse.py` | Extraits de mesures, chronométrage par étape, comparaison des sorties entre machines |
+| `matseg/bilan.py` | Bilan de la revue : `bilan.json`, figure avant et après, figure des temps, planches des objets réels |
+| `modal_vitesse.py` | Lanceur d'une commande de `matseg` sur un GPU de Modal |
+| `tests/test_revisee.py` | 6 tests sans données : portage identique, lots, ombres manquées, saturation, graphe, élagage |
+
+- La chaîne révisée ne remplace pas la chaîne d'origine. `etape_c` prend `--chaine origine` par défaut, pour
+  rejouer E013 tel quel, et `--chaine revisee` pour E016.
+- La chaîne révisée met les mesures en réflectance absolue avec `ECHELLE_RVB` (canaux égalisés). La chaîne d'origine
+  de `etape_c` applique l'échelle scalaire `ECHELLE`.
+- Une scène du banc se nomme par sa clé, par exemple `e012 | rock d8 | quatre | queue 0.0 | graine 0`.
+  `banc.plan()` les liste toutes.
+- `annoter_moka` (`matseg/etape_c.py`) donne une annotation géométrique approximative de `moka_pot` : poignée et
+  bouton en plastique contre le reste en métal. Elle n'a pas été relue par le groupe.
+
 ## Temps de calcul, pleine densité et GPU
 
 Chronométrage du 2026-12-12 sur le PC de développement (16 cœurs, sans GPU), sur les mesures réelles de `rock` en

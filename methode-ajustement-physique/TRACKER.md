@@ -105,7 +105,11 @@ Ce que cette méthode apporte aux points ouverts du socle :
   par point et l'ajustement physique par objet, sur une vue, sur toutes les vues, et sur des familles de BRDF que
   l'encodeur n'a jamais vues. Remplace la comparaison avec un tronc DINOv3 gelé, abandonnée avec la version 1.
 - [ ] S12. Les matériaux réels suivent-ils le modèle de l'ajustement (reflet GGX, diffus de Lambert à rugueux) ?
-  Regarder le résidu sur les sphères de calibration de MARTINE, puis sur `lego`.
+  Regarder le résidu sur les sphères de calibration de MARTINE, puis sur `lego`. Premières mesures (E015) : le
+  diffus réel baisse aux angles rasants, ce que ni Lambert ni Oren-Nayar ne font. À n·l = 0,2, la boule vernie perd
+  18 %, `lego` 17 %, `rock` 13 %, la sphère mate 2 %. Et 0,15 % (`rock`) à 1,8 % (`lego`) des mesures dites valides
+  tombent sous 0,3 fois la prédiction mate : des ombres manquées. Ces deux écarts suffisaient à ramener la chaîne
+  d'origine à 1 matériau.
 - [ ] S15. Deux vraies matières lisses et mates, par exemple un plastique et un caoutchouc, donnent-elles des
   mesures distinctes sous ce dôme, une fois la couleur éliminée ? À tester sur les BRDF mesurées de MERL avant
   d'entraîner quoi que ce soit (étape C bis de la proposition). Un réseau ne peut pas séparer ce que les mesures
@@ -117,7 +121,9 @@ Ce que cette méthode apporte aux points ouverts du socle :
   répondu en simulation (E012) : force de reflet par canal et par matériau, sans diffus pour un métal, normales par
   le centre du reflet. Or contre acier et la scène à 4 matériaux marchent, la scène piège ne bouge pas. Échouent :
   cuivre contre or, et un objet tout en aluminium, découpé en 3. Sur le réel, le métal poli de `moka_pot` n'est pas
-  reconnu (E013).
+  reconnu (E013). Avec la normale affinée par matériau (E016) : cuivre contre or passe de 0,02 à 1,00 d'ARI, or
+  contre acier de 0,84 à 1,00, l'aluminium seul revient à 1 matériau. Restent faux : les métaux dont le lobe sort du
+  modèle (un matériau en trop), les métaux du contrôle hors famille (ARI de 0,32 à 0,54), et `moka_pot`.
 - [ ] S17. Comment garder un seul matériau quand la rugosité varie dans l'espace, comme les veines du bois (Q15) ?
   Avec un seul lobe par matériau, l'ajustement découpera le bois en plusieurs groupes. Pistes : un matériau décrit par
   une plage de rugosités plutôt qu'une valeur, ou une fusion des groupes voisins dont les rugosités se suivent sans
@@ -127,10 +133,25 @@ Ce que cette méthode apporte aux points ouverts du socle :
   saturé en pleine résolution (E013). L'ajustement par point ne l'explique pas, et ni une grille de rugosité plus
   fine ni la normale au pic n'ont suffi. Pistes : d4 ou d2 sur les zones brillantes, saturation lue en pleine
   résolution, une statistique de pics par point qui ne dépend pas de la normale, un diffus qui modélise la
-  rétrodiffusion (7 % d'écart à Lambert près du reflet sur la sphère mate).
+  rétrodiffusion (7 % d'écart à Lambert près du reflet sur la sphère mate). Précisé en E015 et E016 : avec les
+  normales exactes, le reflet de la boule est net dans les mesures (12,7 fois le diffus à moins de 0,5°, 3,5 fois
+  entre 1 et 1,5°), mais 93 % des mesures à moins de 0,5° étaient jetées comme saturées, et la normale estimée
+  s'écarte de 2,8°. Saturation en borne basse et normale au pic font voir le reflet (4 % des points de la boule,
+  aucun de la sphère mate), mais la preuve reste sous le seuil de décision : les deux sphères sortent encore en 1
+  matériau. Piste : une preuve qui ne soit pas relative au résidu total, par exemple le nombre de pics par région.
 - [ ] S19. Comment trouver un matériau qui couvre peu de surface (vis, étiquette) ? Échec sur une tache de 3 % en
   simulation (E011) : le gain minimal, relatif au résidu total, ne la voit pas. Aucun des critères essayés en E014
-  ne règle ce cas sans ajouter de faux matériaux sur les métaux.
+  ne règle ce cas sans ajouter de faux matériaux sur les métaux. E016 : la coupe de graphe délimite bien la tache
+  (150 points sur 150, ARI de 0,97 à 0,99 avec 2 matériaux), c'est la décision du nombre qui la rejette. Une règle
+  rapportée aux seuls points du matériau (règle B) la garde, mais perd le troisième matériau de `lego` et garde des
+  matériaux en trop sur l'aluminium. Toujours ouvert.
+- [ ] S20. Comment décider du nombre de matériaux quand le reflet réel sort du modèle ajusté ? Un lobe à queue plus
+  large que GGX fait naître un matériau en trop que rien ne distingue d'un vrai matériau faiblement séparé, ni en
+  coût moyen, ni en coût par point pris (E016). Pistes : deux lobes par matériau, ce qui rejoint S17, ou une
+  validation sur des mesures mises de côté.
+- [ ] S21. Comment régler un seuil de décision qui vaille sur le réel ? En simulation, deux matériaux changent le
+  résidu d'un facteur 2. Sur les deux sphères réelles, de 4 à 10 % seulement, parce que l'erreur de modèle domine
+  le résidu (E016). Un seuil calé en simulation ne s'y transpose pas.
 - [x] S13. L'exposition est-elle la même à toutes les poses et pour toutes les LED d'un objet de MARTINE ? Oui pour
   `lego` et `sneakers`, vérifié le 2026-12-11 : ouverture, sensibilité (100 ISO) et temps de pose identiques sur
   les 2 520 images de chacun, et entre les deux objets (lu dans `sfm.json`). Les intensités des LED sont relatives,
@@ -156,6 +177,10 @@ qui sont propres à cette méthode.
 | 2026-12-12 | Échelle absolue par l'albédo supposé de la sphère mate (0,75 sur le rouge), canaux égalisés par la couleur des LED mesurée sur la boule. L'énergie du reflet de la boule est écartée | E013 : ses reflets saturent en pleine résolution |
 | 2026-12-12 | Nombre de matériaux : on garde le gain brut d'E010 (0,05). Le coût en log par point et le support sont écartés | E014 : aucun ne fait mieux, le log fait pire sur les métaux |
 | 2026-12-12 | Grille de rugosité étendue à 0,01 à 0,8 en 19 valeurs | Couvrir les reflets nets d'un vernis, et mettre les rugosités simulées hors de la grille (relecture critique) |
+| 2026-12-12 | Tout résultat de simulation se rapporte aussi sur le contrôle hors famille (`matseg/hors_famille.py`, scènes `hf` du banc), qui ne sert à aucun réglage | E015 : la chaîne d'origine y tombe à 1 matériau, alors qu'elle donne 0,92 à 0,99 d'ARI dans la famille du modèle |
+| 2026-12-12 | Une chaîne révisée est proposée à côté de la chaîne d'origine, sans la remplacer : `chaine.segmenter_revisee` (coûts robustes, saturation en borne basse, normale affinée par matériau, nombre de matériaux par l'énergie, règle A). `chaine.segmenter` reste la chaîne d'E011 à E014. **Le choix entre les deux revient au groupe** | E016 : gains nets sur les métaux et hors famille, mais critères figés non tous tenus (deux scènes à lobe hors modèle reculent, le réel n'est pas réglé) |
+| 2026-12-12 | Dans la chaîne révisée, le nombre de matériaux se décide par l'énergie de l'étiquetage, coût moyenné sur tous les points (règle A, seuil 0,047). La règle B (coût par point pris) et le graphe sans arêtes entre faces opposées restent en option, éteints | E016 : la règle B perd un matériau sur `lego`, le filtre du graphe n'apporte rien de mesurable sur ce banc |
+| 2026-12-12 | Les parties lourdes sont portées sur PyTorch (`matseg/calcul.py`). Le même code tourne sur processeur et sur GPU. Les calculs lourds de la séance ont tourné sur des GPU loués chez Modal, à la demande d'un membre du groupe | E017 : mêmes étiquettes que le code d'origine, 6 fois plus rapide sur ce PC, 70 à 110 fois sur GPU. À signaler au socle, qui ne prévoit que le cluster Vulcan |
 
 ## Journal
 
@@ -416,6 +441,42 @@ qui sont propres à cette méthode.
   deux sphères et `moka_pot` échouent : les reflets nets et les métaux polis échappent à la mesure par point.
 - Reste à faire : voir « Prochaines étapes ».
 
+### 2026-12-12 Revue critique, chaîne révisée et GPU (E015 à E017)
+
+- Auteur : xelema, avec un agent. Branche : `exp/E015-revue-et-gpu`, partie de `exp/E011-E013-chaine-complete`. Rien
+  n'est poussé.
+- Demande : reprendre la méthode avec un regard critique. Revue de chaque maillon preuve à l'appui, améliorations là
+  où un gain se mesure, portage sur GPU avec des temps mesurés.
+- Fait :
+  - rejeu d'E011, E012 et E013 : identiques aux fiches
+  - banc commun de 35 scènes (`matseg/banc.py`) et contrôle hors famille calé sur des mesures réelles
+    (`matseg/hors_famille.py`). La chaîne d'origine y tombe à 1 matériau (E015)
+  - revue maillon par maillon, et relecture indépendante par un second agent, qui n'avait que le code et les
+    questions (E015)
+  - chaîne révisée : poids robustes, saturation en borne basse, normale affinée par matériau, nombre de matériaux
+    par l'énergie de l'étiquetage (E016)
+  - portage PyTorch des parties lourdes, chronométrage sur ce PC et sur trois GPU de Modal (E017)
+  - annotation géométrique approximative de `moka_pot` (plastique contre métal), pour chiffrer l'étape C
+  - 6 tests sans données de plus (`tests/test_revisee.py`)
+- Erreurs faites et corrigées en cours de séance :
+  - premier contrôle hors famille trop sévère (diffus d'Ashikhmin et Shirley), recalé sur la boule réelle
+  - critère de fuite de la couleur mal posé : sur les scènes en taches, la vérité est corrélée à la couleur
+  - premier envoi vers Modal au mauvais chemin (conversion des chemins par Git Bash), vu et refait
+  - banc robuste lancé à 3 processus sur ce PC : mémoire épuisée, repris sur GPU
+  - premier chemin d'élagage trop lent à 50 000 points, allégé sans changer un seul résultat du banc
+- Bilan honnête :
+  - en simulation, la chaîne révisée règle cuivre contre or, or contre acier et l'aluminium seul, et passe de 0,19 à
+    0,56 d'ARI moyen hors famille
+  - elle ne tient pas tous les critères figés : deux scènes de métaux à lobe hors modèle reculent, le matériau
+    minoritaire reste rejeté par la règle retenue, quatre scènes hors famille sur neuf seulement ont le bon nombre
+  - sur le réel, rien de nouveau ne marche : `rock` juste, les deux sphères et `moka_pot` toujours faux. Le reflet
+    net est mieux mesuré, pas encore décidé
+  - la rugosité variable (S17) n'est pas commencée
+- Incohérences relevées entre la doc et le code, à ne pas trancher seul :
+  - la fiche E013 dit les canaux égalisés, `etape_c.py` appliquait l'échelle scalaire. La chaîne révisée égalise
+  - le socle ne prévoit que le cluster Vulcan pour le calcul. Les GPU de cette séance sont ceux de Modal
+- Reste à faire : voir « Prochaines étapes ».
+
 ## Expériences
 
 Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont appris sur Blender est dans
@@ -433,6 +494,13 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E008 | 2026-12-12 | D'où vient l'écart au modèle mat, et un meilleur modèle le réduit-il ? | sur `rock`, l'écart médian passe de 0,136 à 0,071 avec un diffus rugueux et une normale affinée par point. Plancher à 0,060 |
 | E009 | 2026-12-12 | Les chiffres de l'étape A tiennent-ils de d8 à d4 sur `lego`, et que valent-ils sur `sneakers` ? | stables à 2 points près de d8 à d4, mais 10 % des points changent de réponse. À moins de 10° du reflet sur `sneakers` : 20 % des points d'une vue, 73 % de la surface en 84 vues |
 | E010 | 2026-12-12 | L'ajustement à couleur éliminée sépare-t-il des matériaux pièges simulés sur `rock` (étape B) ? | oui en simulation : ARI de 0,99 sur les points identifiables avec 84 vues et des défauts réalistes, 3 matériaux sur 3, k-means couleur à 0,01. Lambert seul tombe à 0,18. Réglages choisis sur la scène de test |
+| E011 | 2026-12-12 | Tous les points peuvent-ils recevoir un matériau par leurs voisins (Q16) ? | oui sur des régions étendues : ARI de 0,92 à 0,99 sur tous les points après une coupe de graphe. Échec sur un matériau de 3 % de la surface |
+| E012 | 2026-12-12 | La chaîne sépare-t-elle des métaux de couleurs différentes (S16) ? | or contre acier et 4 matériaux oui (0,84 à 0,99), cuivre contre or non (0,02), aluminium seul découpé en 3 |
+| E013 | 2026-12-12 | Sur le réel, le bon nombre de matériaux sort-il pour des objets de réponse connue ? | `rock` juste. Les deux sphères et `moka_pot` faux : les reflets nets échappent à la mesure par point |
+| E014 | 2026-12-12 | Quel critère donne le bon nombre de matériaux ? | aucun des trois essayés ne convient partout |
+| E015 | 2026-12-12 | Les fiches se reproduisent-elles, chaque maillon est-il le bon choix, les chiffres tiennent-ils hors famille ? | rejeux identiques. Hors famille, la chaîne tombe à 1 matériau : 1 % d'ombres manquées suffit. Normales, poids des mesures et nombre de matériaux à revoir |
+| E016 | 2026-12-12 | Des coûts robustes, une normale par matériau et une énergie unique règlent-ils les échecs connus ? | en partie : ARI moyen de 0,70 à 0,87 sur les métaux et de 0,19 à 0,56 hors famille. Critères figés non tous tenus, réel non réglé |
+| E017 | 2026-12-12 | Que gagne-t-on à porter les parties lourdes sur PyTorch et sur GPU ? | mêmes étiquettes. Voir la fiche pour les temps |
 
 Gabarit d'une fiche :
 
@@ -1048,6 +1116,86 @@ Gabarit d'une fiche :
     faisaient tomber l'ARI des points noirs de `lego` simulé de 0,96 à 0,64 (contrôle du 2026-12-12, scène bandes,
     graine 7). Les chiffres de ce tableau sur les métaux en dépendent un peu (2 à 17 % des points normés par le pic).
 
+### E015. Revue critique de la chaîne : rejeu, essais par maillon, contrôle hors famille
+
+- Question ou hypothèse : les chiffres d'E011 à E013 se reproduisent-ils ? Chaque maillon de `chaine.py` est-il le
+  meilleur choix raisonnable ? Les résultats de simulation tiennent-ils hors de la famille du modèle ajusté ?
+- Critères, fixés avant : un rejeu doit redonner les sorties des fiches. Un maillon est « à revoir » dès qu'un
+  contre-exemple est mesuré. Le contrôle hors famille est construit avant tout changement de la chaîne, ses défauts
+  sont calés sur des mesures réelles, et il ne sert à aucun réglage.
+- Auteur et branche : xelema, avec un agent, `exp/E015-revue-et-gpu`. Une relecture indépendante du code par un second
+  agent, à qui on a donné le code et les questions sans nos conclusions, a rejoint les constats 1, 2, 5 et 6.
+- Données : tables `rock_d8_50000`, `lego_d8_50000`, `sneakers_d4_50000`, `moka_pot_d8_50000` et les deux sphères.
+  5 000 points par scène simulée.
+- Méthode et paramètres : commit `7accb1d` pour le banc et le contrôle, commit de fin de séance pour `matseg.revue`.
+
+  ```
+  uv run python -m matseg.tous_les_points --sortie runs/E015_rejeu/E011     # rejeu d'E011
+  uv run python -m matseg.metaux --sortie runs/E015_rejeu/E012              # rejeu d'E012
+  uv run python -m matseg.etape_c rock_d8 --points 20000 --sortie runs/E015_rejeu/E013   # idem moka_pot_d8, sphères
+  uv run python -m matseg.banc --nom reference       # chaîne d'origine sur les 35 scènes du banc
+  uv run python -m matseg.revue                      # essais par maillon
+  ```
+
+  - `matseg/banc.py` : toutes les scènes de contrôle au même endroit. Chaque scène est préparée une fois (coûts des
+    candidats), mise en cache, puis les variantes d'étiquetage se comparent en quelques secondes.
+  - `matseg/hors_famille.py` : simulateur de contrôle. Lobe de Beckmann, masquage en V, Fresnel de Schlick, erreurs
+    de normales corrélées dans l'espace, diffus qui baisse aux angles rasants, 1 % d'ombres manquées. Rugosités et
+    forces de reflet hors de la grille des candidats.
+- Résultats :
+  - **Les fiches se reproduisent.** Rejeux d'E011 (13 scènes), d'E012 (11 scènes) et d'E013 (3 objets) identiques
+    aux sorties d'origine, étiquettes comprises.
+  - **Le contrôle hors famille fait tomber la chaîne.** Sur 3 bandes de rugosité, elle trouve 1 matériau (ARI 0).
+    Un seul défaut à la fois, même scène :
+
+    | Défaut ajouté à une simulation dans la famille | Matériaux trouvés | ARI |
+    |---|---|---|
+    | aucun | 3 | 0,96 |
+    | normales corrélées dans l'espace | 3 | 0,96 |
+    | lobe de Beckmann | 3 | 0,95 |
+    | Fresnel de Schlick | 3 | 0,96 |
+    | 1 % d'ombres manquées (mesure à 0,2 fois sa valeur) | 1 | 0,00 |
+    | diffus d'Ashikhmin et Shirley | 2 | 0,05 |
+
+    Ces deux défauts sont-ils réalistes ? Mesuré sur le réel : 0,15 % (`rock`) à 1,8 % (`lego`) des mesures dites
+    valides tombent sous 0,3 fois la prédiction mate, donc 1 % d'ombres manquées est réaliste. Le diffus
+    d'Ashikhmin et Shirley perd 59 % à n·l = 0,2, alors que la boule vernie réelle perd 18 % et `rock` 13 % : il
+    est trop sévère. Le contrôle retenu utilise donc un diffus calé sur la boule (18 % à 0,2, 9 % à 0,3), et la
+    version d'Ashikhmin et Shirley reste comme variante sévère (`hfs`).
+  - **Maillon par maillon :**
+
+    | Maillon | Verdict | Preuve |
+    |---|---|---|
+    | 1. Rugosité du diffus | Bon choix | Sur le contrôle, la rugosité retenue par le résidu est celle qui donne les meilleures normales : 2,6° d'erreur médiane, contre 5,3° à 10,5° pour les trois autres |
+    | 2. Normales | À revoir | Fixées avant de connaître le matériau. 15 % des points des métaux gardent la normale du maillage, fausse de 5°. Sur la boule, géométrie exacte, la chaîne s'écarte de 2,8° en médiane, plus que la largeur du reflet |
+    | 3. Coût des candidats | À revoir | Poids 1 / (mesure + 0,02)² : un pic prédit sur une mesure sombre coûte jusqu'à 2 500 fois plus qu'un pic mesuré et manqué. 1 % d'ombres manquées suffit à tout fausser. Mesures saturées jetées : sur la boule, 93 % des mesures à moins de 0,5° du reflet, qui valent 12,7 fois le diffus |
+    | 3 bis. Couleur éliminée | Bon choix | ARI des étiquettes contre les bandes de couleur : 0,00 à 0,02 sur les bandes. Jusqu'à 0,14 sur les taches, où couleur et matériau sont corrélés par construction |
+    | 4. Regroupement glouton | Bon choix avec réserve | Retrouve les matériaux plantés dans la famille. Réserve : il minimise la somme brute des résidus, pas le coût en nats de l'étiquetage |
+    | 5. Nombre de matériaux | À revoir | Aucun seuil de gain ne convient partout : les diélectriques demandent moins de 0,055, les métaux plus de 0,14 à 2,8, le contrôle moins de 0,03. Le choix de `K_MAX` (4, 6 ou 8) ne change rien |
+    | 6. Coût en nats | À revoir | Bien ordonné dans la famille : les points faux avant la coupe ont 0,2 à 1,7 nat de marge, les justes 60 à 390. Sur-confiant dès que le modèle est faux : 230 à 1 400 nats de marge sur des points faux (cuivre contre or, contrôle). Compte les mesures et non les canaux |
+    | 7. Coupe de graphe | Bon choix | Vérifiée par force brute. Plateau de `lam` de 1 à 10 confirmé sur 24 scènes |
+    | 7 bis. Graphe de voisins | À revoir | Arêtes entre deux points de normales opposées, donc sur deux faces d'une paroi : 0 % sur `rock`, 2,7 % sur `moka_pot`, 5,9 % sur `sneakers`, 11,2 % sur `lego`, à 5 000 points |
+    | 8. Élagage à 1 % | À revoir | Rejette par construction tout matériau sous 1 %, et ne retire pas les matériaux en trop des métaux, qui couvrent 2 à 12 % |
+
+  - **Autres constats.**
+    - `rock` réel en 1 matériau ne prouve rien : avec des ombres manquées, la chaîne répond 1 matériau à tout.
+    - `etape_c.py` applique l'échelle scalaire `ECHELLE`. La fiche E013 dit que les canaux sont égalisés
+      (`ECHELLE_RVB`), ce qui n'est vrai que dans `nombre_de_materiaux.py`.
+    - Les rugosités simulées 0,3 et 0,6 sont à 0,7 % et 4 % d'une valeur de la grille (0,302 et 0,627), et F0 = 0,04
+      à 4 % (0,0416). La fiche E011 les dit « hors de la grille ».
+    - E010 mesure l'ARI avec le vrai nombre de matériaux (`etape_b.py`, `evaluer`). La chaîne complète l'estime.
+    - Un coût nul donne un log infini, remplacé par 0 (`ajustement.vraisemblance`) : le point le mieux expliqué
+      devient neutre. Rare.
+    - Aucune fuite de la vérité terrain vers la méthode n'a été trouvée : `d` et `m` ne contiennent que des mesures.
+    - Le masque `specular` de MARTINE sur `moka_pot` ne couvre que le couvercle poli. Ce n'est pas une étiquette de
+      matériau.
+- Conclusion et suite :
+  - Les chiffres d'E011 et d'E012 sont justes mais ne valent que dans la famille du modèle. Deux défauts réalistes,
+    des ombres manquées et un diffus qui baisse aux angles rasants, suffisent à ramener la chaîne à 1 matériau.
+  - Trois maillons portent les échecs connus : le poids des mesures (3), les normales (2) et la décision du nombre
+    de matériaux (5, 6, 8). Suite : E016.
+  - Le contrôle hors famille reste une simulation par point. Il ne remplace pas un rendu Blender.
+
 ### E016. Chaîne révisée : coûts robustes, normale affinée par matériau, énergie unique
 
 - Question ou hypothèse : les trois défauts relevés par la revue (E015) expliquent-ils les échecs connus ? Hypothèse :
@@ -1091,6 +1239,134 @@ Gabarit d'une fiche :
     1,495) et l'aluminium seul (faux matériaux à 0,227 au plus). Contrôles restants, sans retouche : les 10 autres
     scènes d'E012, les 10 autres scènes hors famille dont une minoritaire, et le réel.
   - Les résultats des deux règles sont rapportés. Les critères de réussite ne changent pas.
+- Auteur et branche : xelema, avec un agent, `exp/E015-revue-et-gpu`.
+- Données : les 35 scènes du banc (5 000 points), et les tables réelles entières de `rock` et `moka_pot` (50 000
+  points) et des deux sphères (40 000 points).
+- Méthode et paramètres : coûts au commit `d1aaeb4` (`matseg/calcul.py`), calculés sur un GPU L40S de Modal (E017).
+  Étiquetage sur ce PC, au commit de fin de séance.
+
+  ```
+  uv run python -m matseg.banc --extraire      # extraits des tirages du banc, puis envoi : voir modal_vitesse.py
+  GPU=L40S modal run modal_vitesse.py python -m matseg.banc --version robuste --device cuda --procs 1 --nom robuste
+  modal volume get matseg-sorties E015_cache runs/gpu       # puis copier les *_robuste.pkl dans runs/E015_cache/
+  uv run python -m matseg.banc --version robuste --procs 1 --nom robuste        # étiquetage, 1 minute
+  GPU=L40S modal run modal_vitesse.py python -m matseg.vitesse revisee rock_d8 moka_pot_d8 sphere_lambertian+sphere_specular --device cuda --sortie runs/E016_gpu
+  uv run python -m matseg.bilan                # étiquetage du réel, figures, bilan.json
+  uv run pytest
+  ```
+
+  Sans GPU : `uv run python -m matseg.banc --version robuste --procs 2`, environ une heure sur ce PC.
+
+  - Coûts (`calcul.preparer_robuste`) : un premier ajustement avec les poids d'origine donne le meilleur candidat de
+    chaque point. Le poids de chaque mesure devient 1 / (max(mesure, prédiction) + 0,02)², et une mesure en dessous
+    de la prédiction est écartée progressivement au-delà de 3 écarts-types robustes du résidu de l'objet. Une
+    mesure saturée ne coûte que si la prédiction passe sous sa valeur. Les lobes de rugosité inférieure à 0,06 sont
+    aussi essayés à la normale du pic le plus fort. Le regroupement glouton d'E010 propose 6 matériaux. Pour chacun,
+    la normale de chaque point est affinée sur 22 directions (la base, 6 à 2,5°, 12 à 5°, 3 pics) avec un a priori
+    d'écart de 2°, à poids et mesures fixés.
+  - Étiquetage (`chaine.etiqueter_par_energie`) : coût en nats, coupe de graphe d'E011, puis retrait un à un du
+    matériau dont le retrait coûte le moins d'énergie, tant que ce coût reste sous le seuil. Plus de gain minimal ni
+    d'élagage à 1 %.
+- Sorties : `runs/E015_banc/reference.json` et `robuste.json`, `runs/gpu/E016_gpu/`, `runs/E015_bilan/` (`bilan.json`,
+  `avant_apres.png`, une planche par objet réel).
+- Résultats, ARI sur tous les points :
+
+    | Scène | Vrai | Avant : matériaux | Avant : ARI | Règle A : matériaux | Règle A : ARI | Règle B : matériaux | Règle B : ARI |
+    |---|---|---|---|---|---|---|---|
+    | E011, rock d8, bandes, graine 0 | 3 | 3 | 0,990 | 3 | 0,993 | 3 | 0,993 |
+    | E011, rock d8, bandes, graine 1 | 3 | 3 | 0,990 | 3 | 0,968 | 3 | 0,968 |
+    | E011, rock d8, bandes, graine 2 | 3 | 3 | 0,990 | 3 | 0,992 | 3 | 0,990 |
+    | E011, rock d8, bandes, graine 3 | 3 | 3 | 0,966 | 3 | 0,992 | 3 | 0,992 |
+    | E011, rock d8, bandes, hors famille, graine 4 | 3 | 3 | 0,962 | 3 | 0,953 | 3 | 0,953 |
+    | E011, rock d8, taches, graine 5 | 3 | 3 | 0,928 | 3 | 0,930 | 3 | 0,930 |
+    | E011, rock d8, taches, graine 6 | 3 | 3 | 0,960 | 3 | 0,969 | 3 | 0,969 |
+    | E011, sneakers d4, bandes, graine 7 | 3 | 3 | 0,966 | 3 | 0,978 | 3 | 0,982 |
+    | E011, sneakers d4, taches, graine 7 | 3 | 3 | 0,919 | 3 | 0,963 | 3 | 0,961 |
+    | E011, lego d8, bandes, graine 7 | 3 | 3 | 0,977 | 3 | 0,992 | 2 | 0,451 |
+    | E011, lego d8, taches, graine 7 | 3 | 3 | 0,975 | 3 | 0,993 | 2 | 0,453 |
+    | E011, rock d8, minorite, graine 8 | 2 | 2 | 0,265 | 1 | 0,000 | 2 | 0,993 |
+    | E011, rock d8, minorite, graine 9 | 2 | 1 | 0,000 | 1 | 0,000 | 2 | 0,968 |
+    | E012, rock d8, piege dielectrique, graine 0 | 3 | 3 | 0,990 | 3 | 0,993 | 3 | 0,993 |
+    | E012, rock d8, or contre acier, graine 0 | 2 | 3 | 0,839 | 2 | 1,000 | 2 | 1,000 |
+    | E012, rock d8, cuivre contre or, graine 0 | 2 | 2 | 0,020 | 2 | 1,000 | 2 | 1,000 |
+    | E012, rock d8, noir brillant contre acier, graine 0 | 2 | 2 | 0,915 | 2 | 0,953 | 2 | 0,953 |
+    | E012, rock d8, quatre, graine 0 | 4 | 4 | 0,987 | 4 | 0,998 | 4 | 0,998 |
+    | E012, rock d8, un seul alu, graine 0 | 1 | 3 | 0,000 | 1 | 1,000 | 2 | 0,000 |
+    | E012, rock d8, or contre acier, lobe hors modèle, graine 1 | 2 | 2 | 0,997 | 3 | 0,755 | 2 | 1,000 |
+    | E012, rock d8, quatre, lobe hors modèle, graine 1 | 4 | 4 | 0,959 | 5 | 0,863 | 5 | 0,863 |
+    | E012, rock d8, un seul alu, lobe hors modèle, graine 1 | 1 | 3 | 0,000 | 2 | 0,000 | 2 | 0,000 |
+    | E012, sneakers d4, quatre, graine 2 | 4 | 4 | 0,957 | 4 | 0,978 | 4 | 0,978 |
+    | E012, sneakers d4, piege dielectrique, graine 2 | 3 | 3 | 0,978 | 3 | 0,983 | 3 | 0,982 |
+    | hors famille, rock d8, bandes, graine 20 | 3 | 1 | 0,000 | 3 | 0,775 | 3 | 0,775 |
+    | hors famille, rock d8, taches, graine 21 | 3 | 1 | 0,000 | 3 | 0,955 | 3 | 0,955 |
+    | hors famille, rock d8, un seul, graine 22 | 1 | 1 | 1,000 | 1 | 1,000 | 1 | 1,000 |
+    | hors famille, rock d8, or contre acier, graine 23 | 2 | 2 | 0,060 | 4 | 0,316 | 1 | 0,000 |
+    | hors famille, rock d8, un seul alu, graine 24 | 1 | 2 | 0,000 | 2 | 0,000 | 2 | 0,000 |
+    | hors famille, rock d8, quatre, graine 25 | 4 | 2 | 0,385 | 3 | 0,536 | 2 | 0,182 |
+    | hors famille, rock d8, minorite, graine 26 | 2 | 1 | 0,000 | 1 | 0,000 | 1 | 0,000 |
+    | hors famille, lego d8, bandes, graine 30 | 3 | 1 | 0,000 | 3 | 0,990 | 2 | 0,283 |
+    | hors famille, sneakers d4, quatre, graine 31 | 4 | 2 | 0,248 | 3 | 0,498 | 3 | 0,480 |
+    | sévère, rock d8, bandes, graine 40 | 3 | 1 | 0,000 | 4 | 0,172 | 2 | 0,030 |
+    | sévère, rock d8, quatre, graine 41 | 4 | 2 | 0,477 | 3 | 0,406 | 2 | 0,437 |
+
+  - **Par famille.**
+
+    | Famille | Scènes | ARI moyen avant | Règle A | Règle B | Bon nombre de matériaux avant | Règle A | Règle B |
+    |---|---|---|---|---|---|---|---|
+    | Diélectriques simulés (E011) | 13 | 0,837 | 0,825 | 0,892 | 12 | 11 | 11 |
+    | dont les 11 scènes à 3 matériaux | 11 | 0,966 | 0,975 | 0,877 | 11 | 11 | 9 |
+    | Métaux simulés (E012) | 11 | 0,695 | 0,866 | 0,797 | 8 | 8 | 8 |
+    | Contrôle hors famille | 9 | 0,188 | 0,563 | 0,408 | 2 | 4 | 3 |
+    | Contrôle sévère | 2 | 0,238 | 0,289 | 0,234 | 0 | 0 | 0 |
+
+  - **Critères figés, un par un, avec la règle A.**
+    - Sans régression : **non tenu sur 3 scènes**. Sur E011, 3 matériaux dans les 11 scènes, mais la graine 1
+      recule de 0,990 à 0,968 (0,022 pour 0,02 toléré, et 0,974 à 0,90 sur sa couleur la plus faible). La
+      référence elle-même varie de 0,966 à 0,990 d'une graine à l'autre sur cette scène. Sur E012, les deux scènes
+      à lobe hors modèle reculent nettement : or contre acier de 0,997 à 0,755 (3 matériaux), 4 matériaux de 0,959 à
+      0,863 (5 matériaux). `rock` réel reste à 1 matériau.
+    - Échecs connus : aluminium seul juste (3 matériaux avant, 1 après), sauf avec un lobe hors modèle (2 après).
+      Or contre acier juste, ARI de 0,839 à 1,000. Matériau minoritaire : toujours rejeté.
+    - Hors famille : bon nombre de matériaux sur 4 scènes sur 9 (2 avant), ARI d'au moins 0,8 sur 2 des 7 scènes à
+      plusieurs matériaux (0,955 et 0,990), 0,775 sur une troisième. **Non tenu**, mais l'ARI moyen passe de 0,19 à
+      0,56.
+    - Fuite de la couleur : le critère était mal posé. Sur les scènes en taches, la vérité elle-même est corrélée à
+      la couleur (ARI jusqu'à 0,14). L'écart entre l'ARI des étiquettes contre la couleur et celui de la vérité
+      contre la couleur est d'au plus 0,013 dans la famille et 0,025 hors famille. Il monte à 0,34 sur la scène
+      sévère en bandes : sous un diffus très loin du modèle, les étiquettes suivent la couleur.
+    - Réel : **non tenu**. `rock` : 1 matériau, avec une marge (coût de retrait de 0,006 pour un seuil de 0,047).
+      Les deux sphères : 1 matériau (coût de retrait de 0,024 au plus). `moka_pot` : 2 diélectriques, ARI de 0,08
+      contre l'annotation (−0,04 avant), aucun métal reconnu.
+    - Non visé : cuivre contre or passe de 0,020 à 1,000.
+  - **Règle B.** Elle trouve le matériau minoritaire des deux scènes d'E011 (ARI 0,993 et 0,968) et garde or contre
+    acier à lobe hors modèle (1,000). Mais elle perd le troisième matériau de `lego` (0,45), garde 2 matériaux sur
+    l'aluminium seul et rate la scène minoritaire hors famille. Elle n'est pas retenue par défaut.
+  - **Avec le bon nombre de matériaux**, les étiquettes du chemin d'élagage donnent 0,93 à 1,00 d'ARI sur les 22
+    scènes à plusieurs matériaux de la famille, minoritaires compris. Dans la famille, c'est donc la décision du
+    nombre qui limite. Hors famille, 0,42 à 0,99 : les coûts limitent aussi.
+  - **Sphères, diagnostic.** Le reflet net est maintenant vu : 4 % des points de la boule ont un candidat à reflet
+    net qui baisse leur résidu d'au moins 20 %, aucun sur la sphère mate. Avec 3 matériaux, un matériau à reflet
+    net (rugosité 0,016) prend 70 % des points de la boule et 24 % de la sphère mate. Mais en médiane, le meilleur
+    matériau d'une sphère ne baisse le résidu de l'autre que de 4 à 10 %. Sur le réel, l'erreur de modèle domine le
+    résidu, et un seuil calé en simulation, où deux matériaux diffèrent d'un facteur 2, ne s'y transpose pas.
+  - **Essais écartés.**
+    - Graphe sans les arêtes entre faces opposées (`ajustement.graphe_voisins`, option `normales`) : ARI moyen
+      −0,002 sur 35 scènes, −0,032 au pire (`sneakers`). La vérité simulée est plantée dans l'espace, pas sur la
+      surface, donc ce banc ne peut pas montrer de gain. Option gardée, éteinte par défaut.
+    - Règle B par défaut : voir ci-dessus.
+    - Recouper le graphe pour chaque retrait possible : mêmes résultats sur les 70 cas que de recouper les 2 moins
+      chers, pour 2 fois plus de temps.
+- Conclusion et suite :
+  - Les trois défauts de la revue expliquent une bonne part des échecs en simulation : ombres manquées, normales
+    des métaux, élagage. Cuivre contre or, or contre acier, l'aluminium seul et trois scènes hors famille sont
+    réglés.
+  - **Les critères figés ne sont pas tous tenus.** La chaîne révisée n'est donc pas imposée : `chaine.segmenter`
+    reste la chaîne d'origine, `chaine.segmenter_revisee` est proposée à côté. Le choix revient au groupe.
+  - Le nombre de matériaux reste le point dur. Un lobe hors du modèle ajusté crée des matériaux que rien ne
+    distingue d'un vrai matériau faiblement séparé, ni en coût moyen, ni en coût par point pris. La suite logique
+    est un modèle de reflet plus riche par matériau (deux lobes), qui rejoint S17.
+  - Les reflets nets du réel restent un échec. Ils demandent une preuve qui ne soit pas relative au résidu total.
+  - Non fait : la rugosité variable (S17).
 
 ## Bibliographie
 
@@ -1199,16 +1475,21 @@ haut, deviennent les précédents directs de la méthode principale et sont à l
 2. Fait (E007 à E010) : mesures par point, étape A, modèle mat amélioré, étape B en simulation.
 3. Fait le 2026-12-12 (E011 à E014) : tous les points étiquetés par coupe de graphe, métaux colorés en simulation,
    sphères de calibration, échelle absolue, premier passage sur le réel. Le réel ne marche que sur `rock`.
-4. Le plus urgent, parce que le réel en dépend : mesurer les reflets nets (S18). Commencer par reconstruire les
-   tables des sphères et de `moka_pot` en d4 ou d2, et lire la saturation en pleine résolution.
-5. Alterner matériau et normale : affiner la normale de chaque point avec le matériau retenu, puis refaire les
-   coûts. Cible : les matériaux en trop sur les métaux (E012).
-6. Un graphe sur le maillage plutôt que sur les plus proches voisins dans l'espace (E011).
-7. Matériaux minoritaires (S19) et rugosité variable (S17).
-8. Une simulation hors famille, rendue par Blender (Cycles, Principled BSDF) sur le cluster, avec des rugosités hors
-   grille, un vernis sur diffus, des inter-réflexions et des reflets saturés. Elle seule dira si les chiffres de
-   simulation tiennent hors du modèle ajusté (relecture critique du 2026-12-12).
-9. Étape C sur `plate`, `sneakers` et `lego` (S12, Q12), une fois S18 avancé.
-10. Figer Q18 en groupe.
-11. Étape A bis (relief fin, S14) et étape C bis (MERL, S15), sur processeur.
-12. Selon leurs résultats : encodeur appris (étape D), pleine densité, portage sur PyTorch.
+4. Fait le 2026-12-12 (E015 à E017) : revue critique, contrôle hors famille, chaîne révisée, portage PyTorch et
+   mesures sur GPU. La chaîne révisée est proposée, pas imposée.
+5. À décider en groupe : garder la chaîne d'origine ou passer à la chaîne révisée (E016), et où faire tourner les
+   calculs lourds (cluster Vulcan ou GPU loués, à porter au socle).
+6. Le plus urgent, parce que le réel en dépend : une preuve du reflet net qui ne soit pas relative au résidu total
+   (S18, S21). Le reflet de la boule est maintenant vu sur 4 % de ses points, il reste à en faire une décision.
+7. Un modèle de reflet plus riche par matériau, deux lobes ou une plage de rugosités : il vise à la fois les
+   matériaux en trop quand le lobe sort du modèle (S20) et la rugosité variable (S17), pas commencée.
+8. Matériaux minoritaires (S19) : la coupe les délimite, la décision du nombre les rejette.
+9. Juger le graphe sans arêtes entre faces opposées sur un objet réel annoté à parois minces. Le banc simulé ne peut
+   pas le faire, sa vérité est plantée dans l'espace.
+10. Une simulation hors famille rendue par Blender (Cycles, Principled BSDF), avec inter-réflexions, pixels et
+    saturation. Le contrôle `hf` d'E015 reste une simulation par point.
+11. Faire relire l'annotation de `moka_pot` par le groupe, et annoter `plate`, `sneakers` et `lego` (S12, Q12).
+12. Figer Q18 en groupe.
+13. Étape A bis (relief fin, S14) et étape C bis (MERL, S15), sur processeur.
+14. Pleine densité (300 000 points) : la table des mesures et l'étiquetage par énergie restent à porter (E017).
+15. Selon leurs résultats : encodeur appris (étape D).

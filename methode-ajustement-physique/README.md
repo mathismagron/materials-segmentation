@@ -19,24 +19,35 @@ La proposition complète est dans `proposition-methode.md`. Elle n'est pas valid
 | Mesures par point | Faites et vérifiées sur `lego`, `rock`, `sneakers`, `moka_pot` et les deux sphères de calibration (E007 à E009, E013) |
 | A. Ce que le dôme permet de distinguer | Faite (E007, E009) |
 | B. Ajustement physique en simulation | Faite (E010), complétée par la coupe de graphe sur tous les points (E011) et les métaux colorés (E012) |
-| C. Ajustement physique sur le réel | Commencée (E013). Juste sur `rock`. Échoue sur les deux sphères et sur `moka_pot` : les reflets nets et les métaux polis échappent à la mesure par point |
+| C. Ajustement physique sur le réel | Commencée (E013, E016). Juste sur `rock`. Échoue sur les deux sphères et sur `moka_pot` : le reflet net est mieux mesuré depuis E016, mais pas encore décidé |
+| Revue critique et chaîne révisée | Faites (E015, E016). La chaîne d'origine tombe à 1 matériau sur un contrôle hors de la famille du modèle. Une chaîne révisée est proposée à côté, sans la remplacer |
+| Portage sur PyTorch et GPU | Fait pour les parties lourdes (E017). Mêmes étiquettes que le code d'origine |
 | D à H. Encodeur appris, hybride, palier à une vue, validation, références | À faire |
 
-En simulation, la chaîne marche sur des régions étendues, métaux compris, mais pas sur un matériau qui couvre peu de
-surface. Sur le réel, elle ne sépare encore aucun objet à plusieurs matériaux. Chiffres, réserves et suite dans
-`TRACKER.md`.
+Deux chaînes existent dans `matseg/chaine.py` :
+
+- `segmenter`, la chaîne d'origine (E011 à E014). En simulation dans la famille du modèle, elle marche sur des
+  régions étendues. Elle échoue hors famille, sur les matériaux en trop des métaux et sur un matériau minoritaire.
+- `segmenter_revisee` (E016) : coûts robustes, mesures saturées en bornes basses, normale affinée par matériau,
+  nombre de matériaux décidé par l'énergie de l'étiquetage. Elle règle cuivre contre or, or contre acier et
+  l'aluminium seul, et tient mieux hors famille (ARI moyen de 0,19 à 0,56). Elle ne tient pas tous ses critères
+  figés : deux scènes à lobe hors modèle reculent, le matériau minoritaire reste rejeté.
+
+Sur le réel, aucune des deux ne sépare encore un objet à plusieurs matériaux. Le choix entre les deux chaînes revient
+au groupe. Chiffres, réserves et suite dans `TRACKER.md`.
 
 ## Contenu du dossier
 
 | Fichier | Contenu |
 |---|---|
-| `TRACKER.md` | Suivi de la méthode : questions, décisions, journal, expériences E001 à E010, bibliographie, prochaines étapes |
+| `TRACKER.md` | Suivi de la méthode : questions, décisions, journal, expériences E001 à E017, bibliographie, prochaines étapes |
 | `proposition-methode.md` | La méthode proposée, son plan d'expériences, ses critères de réussite |
 | `choix-de-la-methode.md` | Le rapport d'état de l'art qui fonde ce choix de méthode |
 | `mesures-par-point.md` | Le code : comment le lancer, format de la table des mesures, vérifications, temps de calcul, chaîne de segmentation |
 | `matseg/` | Le code Python |
 | `tests/` | Les tests |
-| `pyproject.toml`, `uv.lock` | L'environnement Python de la méthode, géré par `uv` |
+| `modal_vitesse.py` | Lanceur d'une commande de `matseg` sur un GPU loué chez Modal. N'envoie que `matseg/` |
+| `pyproject.toml`, `uv.lock` | L'environnement Python de la méthode, géré par `uv`. PyTorch en fait partie depuis E017 |
 
 ## Lancer
 
@@ -48,7 +59,8 @@ uv run pytest
 ```
 
 Les commandes de chaque étape sont dans `mesures-par-point.md`. Les sorties vont dans `runs/`, qui n'est pas
-versionné.
+versionné. Le bilan de la revue (E015 à E017) se régénère avec `uv run python -m matseg.bilan`, dans
+`runs/E015_bilan/`.
 
 ## Conventions de ce dossier
 
