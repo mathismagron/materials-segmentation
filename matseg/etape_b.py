@@ -1,0 +1,170 @@
+"""E010, étape B : matériaux pièges plantés sur un vrai objet, mesures simulées aux angles réels de sa table.
+
+Le matériau change par bandes le long d'un axe de l'objet, la couleur le long d'un autre : les deux découpages se
+croisent, la couleur ne dit donc rien du matériau. Les matériaux ne diffèrent que par la rugosité de leur reflet.
+"""
+
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+from scipy.cluster.vq import kmeans2
+
+from matseg import ajustement as aj
+from matseg.diffus import SIGMAS, affiner_normales, charger, prediction, residu
+from matseg.dome import IDENTIFIABLE
+from matseg.mesures import N_LED, charger_table, dossier_table, normer
+
+COULEURS = np.array([[0.8, 0.8, 0.8], [0.6, 0.08, 0.08], [0.04, 0.04, 0.04]])
+F0 = 0.04  # force du reflet d'un plastique, la même pour tous les matériaux plantés
+BRUIT_NOIR = 4e-4  # bruit de l'image noire rapporté à l'éclairement médian (E007)
+PROPRE = {"normale_deg": 0.0, "gain": 0.0, "sigma": 0.0, "bruit": 0.0, "burley": 0.0}
+REALISTE = {"normale_deg": 5.0, "gain": 0.03, "sigma": 0.3, "bruit": 0.02, "burley": 0.0}
+# hors famille : le diffus simulé est celui de Burley, que le modèle ajusté ne contient pas
+DEFAUTS = {"propre": PROPRE, "realiste": REALISTE, "hors_famille": {**REALISTE, "sigma": 0.0, "burley": 0.5}}
+SCENES = {"piege": [0.1, 0.3, 0.6], "un_seul": [0.2]}
+PAIRES = [(0.1, 0.15), (0.1, 0.2), (0.1, 0.3), (0.2, 0.3), (0.2, 0.4), (0.3, 0.45), (0.3, 0.6), (0.4, 0.8)]
+NOMBRES_DE_VUES = [1, 4, 16]
+RETENU = "diffus libre, affinee, relatif"
+PLANCHER = 0.02  # valeur où le bruit additif égale le bruit proportionnel : BRUIT_NOIR / 2 %
+RASANT = 0.2
+K_MAX = 6
+GAINS = [0.02, 0.05, 0.1, 0.2, 0.5]
+MESURES_MINI = 30
+
+
+def bandes(x, n):
+    return np.searchsorted(np.quantile(x, np.arange(1, n) / n), x)
+
+
+def planter(points, n_materiaux, n_couleurs=len(COULEURS)):
+    """Bandes d'effectifs égaux le long des deux premiers axes principaux : matériau sur l'un, couleur sur l'autre."""
+    centres = points - points.mean(0)
+    t = centres @ np.linalg.svd(centres, full_matrices=False)[2][:2].T
+    return bandes(t[:, 0], n_materiaux), bandes(t[:, 1], n_couleurs)
+
+
+def simuler(d, alphas, materiau, couleur, defauts, rng):
+    """Valeurs divisées par l'éclairement, aux angles réels. La vraie normale s'écarte de celle du maillage."""
+    n = d["n0"]
+    if defauts["normale_deg"]:
+        n = normer(n + np.tan(np.radians(defauts["normale_deg"])) / 1.177 * rng.standard_normal(n.shape))
+    nl, nv, nh = aj.angles(d, n)
+    alpha = np.asarray(alphas)[materiau][d["i"]][:, None]
+    mat = aj.diffus(nl, nv, d["lv"], defauts["sigma"])
+    if defauts["burley"]:
+        f90 = 0.5 + defauts["burley"] * (1 + d["lv"])
+        mat = mat * (1 + (f90 - 1) * (1 - np.clip(nl, 0, 1)) ** 5) * (1 + (f90 - 1) * (1 - nv) ** 5)
+    m = COULEURS[couleur][d["i"]][:, None, :] * mat[..., None]
+    m = m + (F0 * aj.ggx(nl, nv, nh, alpha))[..., None]
+    m = m * (1 + defauts["gain"] * rng.standard_normal(N_LED))[None, :, None]
+    if defauts["bruit"]:
+        m = m * (1 + defauts["bruit"] * rng.standard_normal(m.shape, dtype=np.float32))
+        m = m + BRUIT_NOIR * rng.standard_normal(m.shape, dtype=np.float32)
+    return m.astype(np.float32)
+
+
+def modeles_mats(d, m):
+    """Modèles comparés : normale (maillage ou affinée, E008), rugosité du diffus, diffus libre, plancher, seuil rasant."""
+    dd = {**d, "m": m}
+    essais = {s: affiner_normales(dd, s) for s in SIGMAS[:4]}
+    sigma = min(essais, key=lambda s: float(np.nanmedian(residu(dd, prediction(dd, essais[s], s)))))
+    return {
+        "lambert, maillage, absolu": (d["n0"], 0.0, False, None, 0.0),
+        "rugueux par objet, affinee, absolu": (essais[sigma], sigma, False, None, 0.0),
+        "rugueux par objet, affinee, relatif": (essais[sigma], sigma, False, PLANCHER, RASANT),
+        RETENU: (essais[sigma], sigma, True, PLANCHER, RASANT),
+    }
+
+
+def identifiables(d, ok, mesures_mini):
+    """Définition de Q18, avec les normales du maillage."""
+    theta = np.degrees(np.arccos(np.clip(aj.angles(d, d["n0"])[2], -1, 1)))
+
+    def compter(x):
+        return np.bincount(d["i"], (ok & x).sum(1), len(d["n0"]))
+
+    pres = compter(theta < IDENTIFIABLE["seuil_deg"]) >= IDENTIFIABLE["mesures_dans_le_reflet"]
+    return pres & (compter(theta >= IDENTIFIABLE["seuil_hors_reflet_deg"]) >= mesures_mini)
+
+
+def evaluer(d, points, m, materiau, couleur, ok, modele, mesures_mini=MESURES_MINI):
+    cout, candidats, teinte = aj.couts(d, m, modele[0], ok, *modele[1:])
+    vus = np.bincount(d["i"], ok.sum(1), len(points)) >= mesures_mini
+    ident = identifiables(d, ok, mesures_mini)[vus]
+    cout, vrai, teinte_vue = cout[vus], materiau[vus], couleur[vus]
+    etapes = aj.regrouper(cout, K_MAX)
+    etiquettes, choisis, _ = etapes[len(set(materiau)) - 1]
+    lisses = aj.lisser(points[vus], cout, choisis)
+    par_couleur = kmeans2(np.log(teinte[vus] + 1e-3), len(COULEURS), minit="++", seed=0)[1]
+    return {
+        "points": int(vus.sum()),
+        "part_identifiable": round(float(ident.mean()), 4),
+        "ari": round(aj.ari(etiquettes, vrai), 4),
+        "ari_identifiables": aj.ari(etiquettes[ident], vrai[ident]),
+        "ari_lisse": round(aj.ari(lisses, vrai), 4),
+        "ari_lisse_identifiables": aj.ari(lisses[ident], vrai[ident]),
+        "ari_identifiables_par_couleur": [aj.ari(etiquettes[ident & (teinte_vue == c)], vrai[ident & (teinte_vue == c)]) for c in range(len(COULEURS))],
+        "materiaux_trouves": [[round(float(x), 4) for x in candidats[c]] for c in choisis],
+        "residu_par_k": [e[2] for e in etapes],
+        "k_estime_selon_le_gain_mini": {str(g): aj.nombre_de_materiaux(etapes, g) for g in GAINS},
+        "ari_kmeans_couleur_contre_materiau": round(aj.ari(par_couleur, vrai), 4),
+        "ari_kmeans_couleur_contre_couleur": round(aj.ari(par_couleur, couleur[vus]), 4),
+    }
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--objet", default="rock")
+    ap.add_argument("--tier", default="d8")
+    ap.add_argument("--table", type=int, default=50000, help="taille de la table déjà construite")
+    ap.add_argument("--points", type=int, default=5000, help="points tirés dans la table")
+    ap.add_argument("--sortie", type=Path, default=Path("runs/E010_etape_b"))
+    a = ap.parse_args()
+    a.sortie.mkdir(parents=True, exist_ok=True)
+
+    t = charger_table(dossier_table(a.objet, a.tier, a.table))
+    d = charger(t, a.points)
+    points = np.asarray(t["points"])[np.unique(d["obs_point"])].astype(float)
+    ok = d["drapeaux"] == 0
+    rng = np.random.default_rng(0)
+    resultats = {"scenes": {}, "un_defaut_a_la_fois": {}, "vues": {}, "paires": {}}
+
+    def noter(bloc, cle, valeur):
+        resultats[bloc][cle] = valeur
+        print(bloc, cle, json.dumps(valeur, ensure_ascii=False), flush=True)
+        (a.sortie / f"etape_b_{a.objet}.json").write_text(json.dumps(resultats, indent=1, ensure_ascii=False), encoding="utf-8")
+
+    for nom, alphas in SCENES.items():
+        materiau, couleur = planter(points, len(alphas))
+        for niveau, defauts in DEFAUTS.items():
+            m = simuler(d, alphas, materiau, couleur, defauts, rng)
+            for nom_modele, modele in modeles_mats(d, m).items():
+                r = evaluer(d, points, m, materiau, couleur, ok, modele)
+                noter("scenes", f"{nom} | {niveau} | {nom_modele}", {"sigma": modele[1], **r})
+
+    materiau, couleur = planter(points, len(SCENES["piege"]))
+    for defaut in ("normale_deg", "gain", "sigma", "bruit"):
+        m = simuler(d, SCENES["piege"], materiau, couleur, {**PROPRE, defaut: REALISTE[defaut]}, rng)
+        modeles = modeles_mats(d, m)
+        for nom_modele in ("rugueux par objet, affinee, absolu", RETENU):
+            r = evaluer(d, points, m, materiau, couleur, ok, modeles[nom_modele])
+            noter("un_defaut_a_la_fois", f"{defaut} | {nom_modele}", {c: r[c] for c in ("ari_identifiables", "ari")})
+
+    m = simuler(d, SCENES["piege"], materiau, couleur, REALISTE, rng)
+    modele = modeles_mats(d, m)[RETENU]
+    for n_vues in NOMBRES_DE_VUES:
+        essais = []
+        for _ in range(5):
+            vues = rng.choice(int(d["obs_pose"].max()) + 1, n_vues, replace=False)
+            dans = ok & np.isin(d["obs_pose"], vues)[:, None]
+            essais.append(evaluer(d, points, m, materiau, couleur, dans, modele, mesures_mini=10))
+        cles = ("points", "part_identifiable", "ari", "ari_identifiables", "ari_lisse", "ari_lisse_identifiables")
+        moyennes = {c: [e[c] for e in essais if e[c] is not None] for c in cles}
+        noter("vues", str(n_vues), {c: round(float(np.mean(v)), 4) if v else None for c, v in moyennes.items()})
+
+    for paire in PAIRES:
+        materiau, couleur = planter(points, 2)
+        m = simuler(d, paire, materiau, couleur, REALISTE, rng)
+        noter("paires", f"{paire[0]} contre {paire[1]}", evaluer(d, points, m, materiau, couleur, ok, modeles_mats(d, m)[RETENU]))

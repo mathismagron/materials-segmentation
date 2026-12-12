@@ -49,3 +49,24 @@ def test_diffus_rugueux_se_reduit_a_lambert():
     nl, nv, lv = np.array([0.2, 0.9]), np.array([0.5, 0.8]), np.array([0.7, 0.95])
     assert np.allclose(oren_nayar(nl, nv, lv, 0.0), 1.0)
     assert (oren_nayar(nl, nv, lv, 0.5) < 1.0 + 0.45).all() and (oren_nayar(nl, nv, lv, 0.5) > 0.5).all()
+
+
+def test_ajustement_retrouve_deux_rugosites():
+    import numpy as np
+
+    from matseg import ajustement as aj
+    from matseg.etape_b import COULEURS, PROPRE, simuler
+    from matseg.mesures import normer
+
+    rng = np.random.default_rng(0)
+    n_points, n_vues = 120, 40
+    i = np.repeat(np.arange(n_points), n_vues)
+    v = normer(np.array([0.0, 0.0, 1.0]) + 0.5 * rng.standard_normal((len(i), 3)))
+    l = normer(v[:, None] + 0.35 * rng.standard_normal((len(i), 30, 3))).astype(np.float32)
+    d = {"i": i, "v": v, "l": l, "lv": np.einsum("nki,ni->nk", l, v), "n0": np.tile([0.0, 0.0, 1.0], (n_points, 1))}
+    materiau, couleur = np.arange(n_points) % 2, rng.integers(0, len(COULEURS), n_points)
+    m = simuler(d, [0.1, 0.4], materiau, couleur, PROPRE, rng)
+    cout, candidats, _ = aj.couts(d, m, d["n0"], np.ones(l.shape[:2], bool))
+    etiquettes, choisis, _ = aj.regrouper(cout, 2)[1]
+    assert aj.ari(etiquettes, materiau) == 1.0
+    assert sorted(np.round(candidats[choisis][:, 0], 2)) == [0.1, 0.4]
