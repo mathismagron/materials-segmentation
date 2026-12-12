@@ -1,0 +1,128 @@
+"""Étape C : la segmentation complète sur de vraies images de MARTINE.
+
+Chaîne : mesures par point, normales affinées, coûts à couleur éliminée (diélectriques et métaux), nombre de
+matériaux, puis coupe de graphe sur tous les points (E011). Les mesures sont mises en réflectance absolue par
+l'échelle `ECHELLE`, mesurée sur la sphère mate (`matseg.echelle`, E013).
+"""
+
+import argparse
+import json
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+
+from matseg import chaine
+from matseg.diffus import charger
+from matseg.echelle import ECHELLE
+from matseg.mesures import charger_table, dossier_table, lire_exr, racine
+from matseg.spheres import _vue, dossier_table_sphere
+from matseg.tous_les_points import tirage
+
+SERIE = np.array(["#257de0", "#f47230", "#00b894", "#c94fd6", "#e8b100", "#6b6b6b"])
+
+
+def table(nom):
+    if nom.startswith("sphere_"):
+        return dossier_table_sphere(nom.split("_")[1], 20000)
+    objet, tier = nom.rsplit("_", 1)
+    return dossier_table(objet, tier, 50000)
+
+
+def fusionner(ds):
+    """Plusieurs tables chargées en une seule scène : les indices de points se suivent."""
+    sortie, decalage = {}, 0
+    for d in ds:
+        d = {**d, "i": d["i"] + decalage}
+        decalage += len(d["n0"])
+        for c, v in d.items():
+            sortie.setdefault(c, []).append(v)
+    return {c: np.concatenate(v) for c, v in sortie.items()}
+
+
+def charger_noms(noms, n_points):
+    ds, tous, vus, poses = [], [], [], []
+    for j, nom in enumerate(noms):
+        t = charger_table(table(nom))
+        d = charger(t, n_points)
+        tires = tirage(t, n_points)
+        d["obs_point"] = d["obs_point"] + j * 10**7
+        ds.append(d)
+        tous.append(np.asarray(t["points"])[tires].astype(float) + j * 1e4)
+        vus.append(np.isin(tires, np.unique(np.asarray(d["obs_point"]) - j * 10**7)))
+        poses.append((t, tires))
+    return fusionner(ds), np.concatenate(tous), np.concatenate(vus), poses
+
+
+def segmenter(d, tous, vus, echelle, metaux=True):
+    r = chaine.segmenter(d, d["m"] * echelle, tous, vus, metaux)
+    etiquettes = r.pop("par_lam")[chaine.LAM]
+    r.pop("brut")
+    r.pop("normales_valeurs")
+    r["points"], r["part_vus"] = int(len(tous)), round(float(vus.mean()), 4)
+    r["effectifs"] = np.bincount(etiquettes, minlength=r["k"]).tolist()
+    return etiquettes, r
+
+
+def image_pose(nom, t, k, led=None):
+    """Somme des 30 images de la pose (ou une LED), pour l'affichage."""
+    leds = range(30) if led is None else [led]
+    if nom.startswith("sphere_"):
+        z = _vue(nom.split("_")[1], k)
+        return sum(z["images"][l].astype(np.float32) for l in leds), z["origine"]
+    objet, tier = nom.rsplit("_", 1)
+    dossier = racine() / "martine" / objet / "mvps" / tier / "images" / f"pose_{k:02d}"
+    return sum(lire_exr(dossier / f"lighting_{l:02d}.exr") for l in leds), np.zeros(2, int)
+
+
+def tracer(noms, poses, etiquettes, decoupes, chemin, n_vues=3):
+    """Pour chaque objet, quelques poses : la photo, puis les matériaux trouvés posés sur les points visibles."""
+    fig, axes = plt.subplots(len(noms), 2 * n_vues, figsize=(4 * n_vues * 2, 4 * len(noms)), squeeze=False)
+    for r, (nom, (t, tires), lab) in enumerate(zip(noms, poses, decoupes)):
+        obs_pose, obs_point = np.asarray(t["obs_pose"]), np.asarray(t["obs_point"])
+        dans = np.isin(obs_point, tires)
+        comptes = np.bincount(obs_pose[dans], minlength=int(obs_pose.max()) + 1)
+        bonnes = np.flatnonzero(comptes >= 0.5 * comptes.max())
+        for c, k in enumerate(bonnes[np.linspace(0, len(bonnes) - 1, n_vues).astype(int)]):
+            lignes = np.flatnonzero(dans & (obs_pose == k))
+            xy = np.asarray(t["obs_pixel"])[lignes]
+            image, origine = image_pose(nom, t, int(k))
+            xy_local = xy - origine
+            x0, y0 = np.maximum(xy_local.min(0).astype(int) - 10, 0)
+            x1, y1 = xy_local.max(0).astype(int) + 10
+            photo = image[y0:y1, x0:x1]
+            photo = np.clip(photo / np.percentile(photo, 99.5), 0, 1) ** (1 / 2.2)
+            etiq = lab[np.searchsorted(tires, obs_point[lignes])]
+            for a, avec in zip(axes[r, 2 * c : 2 * c + 2], (False, True)):
+                a.imshow(photo)
+                if avec:
+                    a.scatter(xy_local[:, 0] - x0, xy_local[:, 1] - y0, c=SERIE[etiq % len(SERIE)], s=2, linewidths=0)
+                a.set_title(f"{nom}, pose {k}" + (", matériaux" if avec else ""), loc="left", fontsize=9)
+                a.axis("off")
+    fig.tight_layout()
+    fig.savefig(chemin, dpi=110)
+    plt.close(fig)
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("noms", nargs="+", help="sphere_lambertian, sphere_specular, rock_d8, moka_pot_d8... segmentés ensemble")
+    ap.add_argument("--points", type=int, default=20000)
+    ap.add_argument("--echelle", type=float, default=ECHELLE, help="réflectance absolue par unité de rvb/E")
+    ap.add_argument("--sans-metaux", action="store_true")
+    ap.add_argument("--sortie", type=Path, default=Path("runs/E013_etape_c"))
+    a = ap.parse_args()
+    a.sortie.mkdir(parents=True, exist_ok=True)
+    d, tous, vus, poses = charger_noms(a.noms, a.points)
+    etiquettes, r = segmenter(d, tous, vus, a.echelle, not a.sans_metaux)
+    bornes = np.cumsum([0] + [len(p[1]) for p in poses])
+    decoupes = [etiquettes[bornes[j] : bornes[j + 1]] for j in range(len(a.noms))]
+    r["par_objet"] = {nom: np.bincount(e, minlength=r["k"]).tolist() for nom, e in zip(a.noms, decoupes)}
+    cle = "+".join(a.noms) + ("_sans_metaux" if a.sans_metaux else "")
+    (a.sortie / f"{cle}.json").write_text(json.dumps(r, indent=1, ensure_ascii=False), encoding="utf-8")
+    np.save(a.sortie / f"{cle}_etiquettes.npy", etiquettes)
+    tracer(a.noms, poses, etiquettes, decoupes, a.sortie / f"{cle}.png")
+    print(json.dumps(r, ensure_ascii=False))

@@ -183,6 +183,34 @@ uv run python -m matseg.etape_b --objet rock --points 5000 --sortie runs/E010_et
   arbitraire, il faut les rapporter à l'échelle des mesures.
 - Chiffres, réserves et lecture dans la fiche E010 de `TRACKER.md`.
 
+## Chaîne de segmentation complète (E011 à E014)
+
+```
+uv run python -m matseg.spheres                                     # sphères au format des objets, 15 minutes
+uv run python -m matseg.echelle                                     # échelle absolue et couleur des LED
+uv run python -m matseg.etape_c moka_pot_d8 --points 20000          # segmentation et planche, 5 minutes
+uv run python -m matseg.etape_c sphere_lambertian sphere_specular   # plusieurs objets segmentés ensemble
+uv run python -m matseg.tous_les_points                             # E011, 25 minutes
+uv run python -m matseg.metaux                                      # E012, 25 minutes
+uv run python -m matseg.nombre_de_materiaux                         # E014, 10 minutes
+```
+
+| Fichier | Rôle |
+|---|---|
+| `matseg/chaine.py` | La chaîne, commune à la simulation et au réel : rugosité du diffus, normales, coûts, nombre de matériaux, coupe de graphe |
+| `matseg/ajustement.py` | Coûts des candidats (diélectriques et métaux), regroupement, coupe de graphe par α-expansion |
+| `matseg/diffus.py` | Normales par le diffus et par le centre du reflet |
+| `matseg/spheres.py` | Sphères de calibration : images réduites en d4, scène, table au format des objets |
+| `matseg/echelle.py` | Échelle absolue (réflectance par unité de rvb/E) et couleur des LED |
+| `matseg/etape_c.py` | Étape C : segmentation d'objets réels, planche des matériaux posés sur les photos |
+| `matseg/tous_les_points.py`, `matseg/metaux.py`, `matseg/nombre_de_materiaux.py` | Expériences E011, E012, E014 |
+
+- Avec les métaux, les mesures doivent être en réflectance absolue : `d["m"] * ECHELLE_RVB`.
+- Les sphères vont dans `MATERIALS_SEG_DATA/derived/spheres/` (images réduites, 0,5 Go) et
+  `derived/mesures/sphere_<cas>_d4_20000/` (tables).
+- Nommer un objet réel `<objet>_<tier>` dans `etape_c`, par exemple `moka_pot_d8`. Sa table de 50 000 points doit
+  exister (`matseg.mesures`).
+
 ## Temps de calcul, pleine densité et GPU
 
 Chronométrage du 2026-12-12 sur le PC de développement (16 cœurs, sans GPU), sur les mesures réelles de `rock` en
