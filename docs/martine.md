@@ -5,6 +5,9 @@ Relevé du 2026-12-11 sur le PC de développement, dans `MATERIALS_SEG_DATA/mart
 Ce qui a été mesuré par le groupe est signalé. Le format complet du jeu est décrit dans `docs/DATA_FORMAT.md`,
 copié à côté des données. La présentation générale de MARTINE est dans `PROJET.md`.
 
+Les renvois E007, E008 et E009 désignent des expériences de la méthode « ajustement physique ». Leurs fiches sont dans
+`methode-ajustement-physique/TRACKER.md`.
+
 ## Ce qui est téléchargé : 26 Go
 
 | Élément | Contenu | Taille |
@@ -104,11 +107,11 @@ Les masques ne sont pas les mêmes d'un objet à l'autre : `lego` n'a pas de mas
   (10 630 418 faces selon `gt_pcd_provenance.json`, 10 638 422 dans `gt.ply`). Sur un tirage uniforme de `gt.ply`,
   0,36 % des points ne sont vus dans aucune pose (E007).
 
-## À quoi sert chaque élément dans la proposition de méthode
+## À quoi sert chaque élément dans la méthode « ajustement physique »
 
-| Élément | Usage (étapes de `docs/proposition-methode.md`) |
+| Élément | Usage (étapes de `methode-ajustement-physique/proposition-methode.md`) |
 |---|---|
-| Calibration des LED, maillage et caméras de `lego` | Mesures par point (`docs/mesures-par-point.md`). Étape A, faite (E007), et étape B (matériaux pièges simulés) |
+| Calibration des LED, maillage et caméras de `lego` | Mesures par point (`methode-ajustement-physique/mesures-par-point.md`). Étape A, faite (E007), et étape B (matériaux pièges simulés) |
 | Images de `lego`, d8 pour prototyper, d4 ensuite | Étape C, en dernier, comme cas difficile (décision du 2026-12-12) : ajustement physique sur le réel. Les briques opaques de toutes couleurs doivent former un groupe, les pièces transparentes sortir « hors modèle » (masque `transparent` pour le vérifier) |
 | Sphères mate et brillante | Étape C : deux objets réels à forme et matériau connus. Séparer mat et brillant, et regarder ce que le modèle n'explique pas sur la sphère mate (S12) |
 | `sneakers` | Objet à plusieurs matières, toutes blanches. Test du relief fin (étape A bis), candidat à l'annotation à la main (Q11, Q12) |
