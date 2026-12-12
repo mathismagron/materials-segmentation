@@ -680,6 +680,7 @@ Gabarit d'une fiche :
 
   ```
   uv run python -m matseg.etape_b --objet rock --points 5000 --sortie runs/E010_etape_b
+  uv run python -m matseg.etape_b --vue
   uv run pytest
   ```
 
@@ -701,6 +702,9 @@ Gabarit d'une fiche :
 - Métriques : ARI entre groupes et matériaux plantés, sur tous les points et sur les points identifiables (Q18,
   83 % des points ici), nombre de matériaux trouvé, ARI d'un k-means sur la couleur.
 - Sorties : `runs/E010_etape_b/` (`etape_b_rock.json`, `piege_realiste_rock.png`, `piege_realiste_rock.npz`).
+  `vue_piege_rock.png`, tracée par `--vue` (commit `b4a06cd`), montre la scène depuis une vraie pose : la photo
+  réelle du galet, la scène piège telle que la caméra la verrait, le reflet seul, puis les matériaux plantés, la
+  segmentation par la couleur et celle de l'ajustement. Ses images simulées sont une illustration sans défauts.
 - Résultats, tous mesurés en simulation :
   - **Critères atteints avec le modèle retenu.** ARI sur les points identifiables, avec les 84 vues :
 
