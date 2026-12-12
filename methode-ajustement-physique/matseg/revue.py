@@ -213,6 +213,22 @@ def essai_ablation(nom, revisee=False):
     return {**banc.mesurer(r["par_lam"][chaine.LAM], s), "gains": r["gains"][:3]}
 
 
+def essai_graphe_filtre(cle):
+    """La chaîne révisée avec et sans les arêtes entre faces opposées, sur une scène du banc déjà préparée."""
+    from matseg.mesures import charger_table, dossier_table
+    from matseg.tous_les_points import tirage
+
+    s = banc.charger_prep(banc.preparer(cle, version="robuste"))
+    objet, tier = banc.plan()[cle][1][:2]
+    t = charger_table(dossier_table(objet, tier, 50000))
+    normales_tous = normer(np.asarray(t["normales"])[tirage(t, len(s["tous"]))].astype(float))
+    sortie = {}
+    for nom, n in (("sans_filtre", None), ("avec_filtre", normales_tous)):
+        r = chaine.etiqueter_par_energie(s, s["tous"], s["vus"], normales_tous=n)
+        sortie[nom] = {"k": r["k"], "ari": round(aj.ari(r["etiquettes"], s["vrai"]), 4)}
+    return sortie
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("essais", nargs="*", default=["graphe", "banc", "sigma", "pics", "ecarts", "ablation"])
@@ -248,6 +264,9 @@ if __name__ == "__main__":
     if "ablation" in a.essais:
         for nom in ABLATIONS:
             noter("ablation", nom, essai_ablation(nom))
+    if "graphe_filtre" in a.essais:
+        for cle in banc.plan():
+            noter("graphe_filtre", cle, essai_graphe_filtre(cle))
     if "ablation_revisee" in a.essais:
         for nom in ABLATIONS:
             noter("ablation_revisee", nom, essai_ablation(nom, revisee=True))

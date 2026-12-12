@@ -70,6 +70,12 @@ def plan():
 
 
 def base(objet, tier, n_points):
+    """Mesures, points et points vus d'un tirage dans une table. Lu dans un extrait s'il existe (GPU distant)."""
+    from matseg import vitesse
+
+    extrait = vitesse.dossier_extraits() / f"banc_{objet}_{tier}_{n_points}.npz"
+    if extrait.exists():
+        return vitesse.lire_extrait(extrait)
     t = charger_table(dossier_table(objet, tier, 50000))
     d = charger(t, n_points)
     tires = tirage(t, n_points)
@@ -114,33 +120,38 @@ def construire(famille, params, n_points=5000):
     return d, m, {"tous": tous, "vus": vus, "vrai": materiau, "couleur": couleur, "ident": ident, "metaux": metaux, **detail}
 
 
-def preparer(cle, n_points=5000, refaire=False, **options):
-    """Prépare une scène du plan et la met en cache. Renvoie le chemin du cache."""
-    suffixe = "".join(f"_{c}-{v}" for c, v in sorted(options.items()))
+def extraire_bases(n_points=5000):
+    """Écrit les extraits des tirages du banc, pour le rejouer sur un GPU distant sans les tables."""
+    from matseg import vitesse
+
+    for objet, tier in sorted({p[1][:2] for p in plan().values()}):
+        chemin = vitesse.dossier_extraits() / f"banc_{objet}_{tier}_{n_points}.npz"
+        if not chemin.exists():
+            vitesse.ecrire_extrait(chemin, *base(objet, tier, n_points))
+        print(chemin, flush=True)
+
+
+def preparer(cle, n_points=5000, refaire=False, version="origine", device=None):
+    """Prépare une scène du plan et la met en cache. Renvoie le chemin du cache.
+
+    `version` : "origine" pour la chaîne d'E011 à E014, "robuste" pour celle d'E016 (sans la grille des candidats,
+    trop lourde à garder).
+    """
+    suffixe = "" if version == "origine" else f"_{version}"
     chemin = CACHE / (cle.replace(" | ", "__").replace(" ", "_") + f"_{n_points}{suffixe}.pkl")
     if chemin.exists() and not refaire:
         return chemin
     famille, params = plan()[cle]
     d, m, scene = construire(famille, params, n_points)
-    prep = chaine.preparer(d, m, scene["metaux"], **options)
+    if version == "origine":
+        prep = chaine.preparer(d, m, scene["metaux"])
+    else:
+        from matseg import calcul
+
+        prep = calcul.preparer_robuste(d, m, scene["metaux"], device)
+        prep.pop("cout")
     CACHE.mkdir(parents=True, exist_ok=True)
     chemin.write_bytes(pickle.dumps({"cle": cle, **scene, **prep}))
-    return chemin
-
-
-def preparer_reel(noms, n_points, refaire=False, **options):
-    from matseg.etape_c import charger_noms
-
-    suffixe = "".join(f"_{c}-{v}" for c, v in sorted(options.items()))
-    chemin = CACHE / ("reel__" + "+".join(noms) + f"_{n_points}{suffixe}.pkl")
-    if chemin.exists() and not refaire:
-        return chemin
-    d, tous, vus, poses = charger_noms(noms, n_points)
-    objet = np.concatenate([np.full(len(p[1]), j) for j, p in enumerate(poses)])
-    prep = chaine.preparer(d, d["m"] * ECHELLE_RVB, True, **options)
-    CACHE.mkdir(parents=True, exist_ok=True)
-    scene = {"cle": "reel | " + "+".join(noms), "tous": tous, "vus": vus, "objet": objet, "metaux": True}
-    chemin.write_bytes(pickle.dumps({**scene, **prep}))
     return chemin
 
 
@@ -163,13 +174,14 @@ def mesurer(etiquettes, s):
 
 
 def _un(args):
-    cle, n_points, options = args
-    return str(preparer(cle, n_points, **options))
+    return str(preparer(*args))
 
 
-def tout_preparer(cles, n_points=5000, procs=4, **options):
+def tout_preparer(cles, n_points=5000, procs=4, version="origine", device=None):
+    if procs <= 1:
+        return [str(preparer(c, n_points, False, version, device)) for c in cles]
     with ProcessPoolExecutor(procs) as pool:
-        return list(pool.map(_un, [(c, n_points, options) for c in cles]))
+        return list(pool.map(_un, [(c, n_points, False, version, device) for c in cles]))
 
 
 if __name__ == "__main__":
@@ -177,15 +189,26 @@ if __name__ == "__main__":
     ap.add_argument("--familles", nargs="+", default=["e011", "e012", "hf", "hfs"])
     ap.add_argument("--points", type=int, default=5000)
     ap.add_argument("--procs", type=int, default=4)
+    ap.add_argument("--version", default="origine", choices=["origine", "robuste"])
+    ap.add_argument("--device", default=None)
+    ap.add_argument("--extraire", action="store_true", help="écrit seulement les extraits des tirages du banc")
     ap.add_argument("--sortie", type=Path, default=Path("runs/E015_banc"))
     ap.add_argument("--nom", default="reference")
     a = ap.parse_args()
+    if a.extraire:
+        raise SystemExit(extraire_bases(a.points))
     a.sortie.mkdir(parents=True, exist_ok=True)
     cles = [c for c, (f, _) in plan().items() if f in a.familles]
     resultats = {}
-    for cle, chemin in zip(cles, tout_preparer(cles, a.points, a.procs)):
+    for cle, chemin in zip(cles, tout_preparer(cles, a.points, a.procs, a.version, a.device)):
         s = charger_prep(chemin)
-        r = chaine.etiqueter(s, s["tous"], s["vus"])
-        resultats[cle] = {**mesurer(r["par_lam"][chaine.LAM], s), "k_avant_elagage": r["k_avant_elagage"], "materiaux": r["materiaux"]}
+        if a.version == "origine":
+            r = chaine.etiqueter(s, s["tous"], s["vus"])
+            resultats[cle] = {**mesurer(r["par_lam"][chaine.LAM], s), "k_avant_elagage": r["k_avant_elagage"], "materiaux": r["materiaux"]}
+        else:
+            resultats[cle] = {}
+            for regle, par_point_pris in (("regle_a", False), ("regle_b", True)):
+                r = chaine.etiqueter_par_energie(s, s["tous"], s["vus"], par_point_pris=par_point_pris)
+                resultats[cle][regle] = {**mesurer(r.pop("etiquettes"), s), **r}
         print(cle, json.dumps(resultats[cle], ensure_ascii=False), flush=True)
-    (a.sortie / f"{a.nom}.json").write_text(json.dumps(resultats, indent=1, ensure_ascii=False), encoding="utf-8")
+        (a.sortie / f"{a.nom}.json").write_text(json.dumps(resultats, indent=1, ensure_ascii=False), encoding="utf-8")

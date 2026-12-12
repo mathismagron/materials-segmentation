@@ -20,7 +20,7 @@ import numpy as np
 from matseg import ajustement as aj
 from matseg import chaine
 
-COLONNES = ("i", "l", "m", "lv", "v", "n0")
+COLONNES = ("i", "l", "m", "lv", "v", "n0", "drapeaux")
 DOSSIER = Path("runs/E015_vitesse")
 
 
@@ -28,28 +28,33 @@ def dossier_extraits():
     return Path(os.environ.get("MATSEG_EXTRAITS", "") or Path(os.environ["MATERIALS_SEG_DATA"]) / "derived" / "extraits")
 
 
+def ecrire_extrait(chemin, d, tous, vus):
+    Path(chemin).parent.mkdir(parents=True, exist_ok=True)
+    np.savez(chemin, tous=tous, vus=vus, ok=np.packbits(d["ok"]), **{c: d[c] for c in COLONNES})
+
+
+def lire_extrait(chemin):
+    z = np.load(chemin)
+    d = {c: z[c] for c in COLONNES}
+    d["ok"] = np.unpackbits(z["ok"], count=d["lv"].size).reshape(d["lv"].shape).astype(bool)
+    return d, z["tous"], z["vus"]
+
+
 def extraire(nom):
-    """Écrit l'extrait de tous les points de la table d'un objet. Renvoie son chemin."""
+    """Écrit l'extrait de tous les points d'un objet, ou de plusieurs réunis par un +. Renvoie son chemin."""
     from matseg.echelle import ECHELLE_RVB
     from matseg.etape_c import charger_noms
 
-    d, tous, vus, _ = charger_noms([nom], 50000)
+    d, tous, vus, _ = charger_noms(nom.split("+"), 50000)
     d["m"] = (d["m"] * ECHELLE_RVB).astype(np.float32)
     chemin = dossier_extraits() / f"{nom}.npz"
-    chemin.parent.mkdir(parents=True, exist_ok=True)
-    bits = {c: np.packbits(x) for c, x in (("ok", d["ok"]), ("valide", d["drapeaux"] == 0))}
-    np.savez(chemin, tous=tous, vus=vus, **{c: d[c] for c in COLONNES}, **bits)
+    ecrire_extrait(chemin, d, tous, vus)
     return chemin
 
 
 def charger_extrait(nom, n_points=None, graine=0):
     """Mesures d'un extrait, ou d'un sous-ensemble de `n_points` de ses points (vus ou non), tirés avec `graine`."""
-    z = np.load(dossier_extraits() / f"{nom}.npz")
-    d = {c: z[c] for c in COLONNES}
-    forme = d["lv"].shape
-    d["ok"] = np.unpackbits(z["ok"], count=forme[0] * forme[1]).reshape(forme).astype(bool)
-    d["drapeaux"] = (~np.unpackbits(z["valide"], count=forme[0] * forme[1]).reshape(forme).astype(bool)).astype(np.uint8)
-    tous, vus = z["tous"], z["vus"]
+    d, tous, vus = lire_extrait(dossier_extraits() / f"{nom}.npz")
     if n_points is None or n_points >= len(tous):
         return d, tous, vus
     garde = np.zeros(len(tous), bool)
@@ -138,9 +143,37 @@ def mesurer(nom, n_points, moteur, device=None):
     }, etiquettes, prep
 
 
+def comparer(noms, points, dossier_gpu=Path("runs/gpu/E015_vitesse")):
+    """Les sorties du code porté (ce PC, puis chaque GPU) contre celles du code d'origine, sur les mêmes entrées."""
+    sortie = {}
+    for nom in noms:
+        for n in points:
+            reference = DOSSIER / f"{nom}_{n}_numpy.npz"
+            autres = [DOSSIER / f"{nom}_{n}_torch.npz", *sorted(dossier_gpu.glob(f"{nom}_{n}_torch_gpu_*.npz"))]
+            if not reference.exists():
+                reference, autres = autres[0], autres[1:]
+            if not reference.exists():
+                continue
+            r = np.load(reference)
+            for chemin in autres:
+                if not chemin.exists():
+                    continue
+                z = np.load(chemin)
+                ecart = np.abs(z["gris"] - r["gris"]) / np.maximum(np.abs(r["gris"]), 1e-12)
+                sortie[f"{chemin.stem} contre {reference.stem}"] = {
+                    "couts_ecart_relatif_median": float(np.median(ecart)),
+                    "couts_ecart_relatif_p999": float(np.percentile(ecart, 99.9)),
+                    "couts_ecart_relatif_max": float(ecart.max()),
+                    "n_mesures_identiques": bool((z["n_mesures"] == r["n_mesures"]).all()),
+                    "etiquettes_identiques": bool((z["etiquettes"] == r["etiquettes"]).all()),
+                    "ari": aj.ari(z["etiquettes"], r["etiquettes"]),
+                }
+    return sortie
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("action", choices=["extraire", "mesurer"])
+    ap.add_argument("action", choices=["extraire", "mesurer", "revisee", "comparer"])
     ap.add_argument("noms", nargs="+")
     ap.add_argument("--moteur", default="torch", choices=["numpy", "torch"])
     ap.add_argument("--device", default=None)
@@ -149,9 +182,26 @@ if __name__ == "__main__":
     ap.add_argument("--suffixe", default="")
     a = ap.parse_args()
     a.sortie.mkdir(parents=True, exist_ok=True)
+    if a.action == "comparer":
+        r = comparer(a.noms, a.points)
+        (a.sortie / "comparaison.json").write_text(json.dumps(r, indent=1), encoding="utf-8")
+        raise SystemExit(print(json.dumps(r, indent=1)))
     for nom in a.noms:
         if a.action == "extraire":
             print(extraire(nom), flush=True)
+            continue
+        if a.action == "revisee":
+            import pickle
+
+            from matseg import calcul
+
+            d, tous, vus = charger_extrait(nom, a.points[0] if len(a.points) == 1 else None)
+            t0 = time.perf_counter()
+            prep = calcul.preparer_robuste(d, d["m"], True, a.device)
+            prep.pop("cout")
+            r = {"objet": nom, "points": int(len(tous)), "observations": int(len(d["i"])), "preparer_robuste_s": round(time.perf_counter() - t0, 2)}
+            (a.sortie / f"{nom}_revisee{a.suffixe}.pkl").write_bytes(pickle.dumps({**prep, "tous": tous, "vus": vus, **r}))
+            print(json.dumps(r), flush=True)
             continue
         for n_points in a.points:
             r, etiquettes, prep = mesurer(nom, n_points, a.moteur, a.device)

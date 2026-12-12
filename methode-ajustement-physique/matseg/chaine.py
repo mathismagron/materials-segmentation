@@ -82,45 +82,59 @@ def etiqueter(prep, tous, vus, lams=(LAM,), k=None):
     }
 
 
-def chemin_d_elagage(u, graphe, lam):
-    """Retire les matériaux un à un, chaque fois celui dont le retrait coûte le moins d'énergie après une nouvelle coupe.
+def chemin_d_elagage(u, graphe, lam, unite=1.0, par_point_pris=False, essais_coupes=2):
+    """Retire les matériaux un à un, chaque fois celui dont le retrait coûte le moins après une nouvelle coupe.
 
-    Renvoie, de tous les matériaux à un seul : (matériaux gardés, étiquettes, énergie par point).
+    Le coût d'un retrait est la hausse d'énergie par point, divisée par `unite`. Avec `par_point_pris`, il est rapporté
+    aux seuls points que le matériau étiquetait. Renvoie, de tous les matériaux à un seul : les matériaux gardés, les
+    étiquettes, et le coût du retrait qui a mené là (0 au départ).
     """
+    # ponytail: seuls les `essais_coupes` retraits les moins chers avant coupe sont recoupés, tous si un doute apparaît
     actifs = list(range(u.shape[1]))
     f = aj.couper(u, graphe, lam)
-    chemin = [(list(actifs), f, aj.energie(u, graphe, lam, f) / len(u))]
+    e = aj.energie(u, graphe, lam, f)
+    chemin = [(list(actifs), f, 0.0)]
     while len(actifs) > 1:
         essais = []
-        for j in actifs:
+        for rang, j in enumerate(actifs):
             reste = [a for a in actifs if a != j]
-            g = aj.couper(u[:, reste], graphe, lam) if len(reste) > 1 else np.zeros(len(u), int)
-            essais.append((aj.energie(u[:, reste], graphe, lam, g) / len(u), reste, g))
-        e, actifs, f = min(essais, key=lambda x: x[0])
-        chemin.append((list(actifs), f, e))
+            depart = np.where(f == rang, u[:, reste].argmin(1), f - (f > rang))
+            part = max((f == rang).mean(), 1 / len(u)) if par_point_pris else 1.0
+            essais.append([(aj.energie(u[:, reste], graphe, lam, depart) - e) / part, reste, depart, part])
+        resultats = []
+        for borne, reste, depart, part in sorted(essais, key=lambda x: x[0])[:essais_coupes]:
+            g = aj.couper(u[:, reste], graphe, lam, depart) if len(reste) > 1 else depart
+            e_reste = aj.energie(u[:, reste], graphe, lam, g)
+            resultats.append(((e_reste - e) / len(u) / unite / part, reste, g, e_reste))
+        cout, actifs, f, e = min(resultats, key=lambda x: x[0])
+        chemin.append((list(actifs), f, float(cout)))
     return chemin
 
 
-SEUIL_MATERIAU = 0.047  # milieu géométrique de la plage juste sur la scène de réglage (E016), sans unité
+SEUIL_MATERIAU = 0.047  # règle A : milieu géométrique de la plage juste sur la scène de réglage (E016), sans unité
+SEUIL_PAR_POINT_PRIS = 0.376  # règle B, même règle de réglage, coût rapporté aux seuls points du matériau
 
 
-def etiqueter_par_energie(prep, tous, vus, lam=LAM, seuil=SEUIL_MATERIAU, normales_tous=None):
+def etiqueter_par_energie(prep, tous, vus, lam=LAM, par_point_pris=False, seuil=None, normales_tous=None):
     """Étapes 5 et 6 révisées (E016) : une seule énergie décide du nombre de matériaux et des étiquettes.
 
     L'énergie est celle de la coupe de graphe : coût en nats de chaque point pour son matériau, plus `lam` par arête
-    entre deux matériaux. On part des matériaux candidats de `calcul.preparer_robuste` et on en retire un tant que
-    ce retrait coûte moins de `seuil` par point. Le coût d'un retrait est rapporté à la moitié du nombre médian de
-    mesures par point : c'est alors la baisse moyenne du log du résidu que le matériau apportait, sans unité, qui ne
-    dépend ni du nombre de vues ni du nombre de LED.
+    entre deux matériaux. On part des matériaux candidats de `calcul.preparer_robuste` et on retire le moins utile
+    tant que son retrait coûte moins que le seuil. Le coût d'un retrait est rapporté à la moitié du nombre médian de
+    mesures par point : c'est la baisse moyenne du log du résidu que le matériau apportait, sans unité, qui ne dépend
+    ni du nombre de vues ni du nombre de LED. Règle A, par défaut : la moyenne porte sur tous les points. Règle B
+    (`par_point_pris`) : sur les seuls points du matériau. Elle trouve un matériau qui couvre 3 % de la surface,
+    mais elle perd le troisième matériau de `lego` et garde des matériaux en trop sur l'aluminium (E016).
     """
+    seuil = (SEUIL_PAR_POINT_PRIS if par_point_pris else SEUIL_MATERIAU) if seuil is None else seuil
     C, nm = np.maximum(prep["cout_materiaux"], 1e-300), prep["n_mesures"]
     u = np.zeros((len(tous), C.shape[1]))
     u[vus] = 0.5 * nm[:, None] * np.log(C / C.min(1, keepdims=True))
     graphe = aj.graphe_voisins(tous, VOISINS, normales_tous)
-    chemin = chemin_d_elagage(u, graphe, lam)
-    retraits = np.diff([c[2] for c in chemin]) / (0.5 * np.median(nm))
-    trop_chers = np.flatnonzero(retraits >= seuil)
-    gardes, etiquettes, _ = chemin[int(trop_chers[0]) if len(trop_chers) else len(chemin) - 1]
+    chemin = chemin_d_elagage(u, graphe, lam, 0.5 * np.median(nm), par_point_pris)
+    retraits = [c[2] for c in chemin[1:]]
+    trop_chers = [j for j, x in enumerate(retraits) if x >= seuil]
+    gardes, etiquettes, _ = chemin[trop_chers[0] if trop_chers else len(chemin) - 1]
     return {
         "etiquettes": etiquettes,
         "k": len(gardes),
