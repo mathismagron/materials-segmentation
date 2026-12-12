@@ -663,6 +663,10 @@ qui sont propres à cette méthode.
 - Nouvelle question : S22, décision par région.
 - Pistes évoquées, non décidées : un diffus plus riche pour réduire l'erreur de fond (S12), l'encodeur appris pour
   lire les pics rares (étape D).
+- Règle de travail changée dans le socle le 2026-12-13, à la demande de xelema : une branche de tâche se fusionne
+  dans la branche de sa méthode sans demande de fusion (`AGENTS.md`, section 4). Cette branche est donc fusionnée
+  directement dans `methode/ajustement-physique`, puis supprimée. Le changement du socle a été poussé sur `main`
+  sans demande de fusion, à sa demande : c'est un écart à la règle, qui en demande toujours une pour `main`.
 - Reste à faire : voir « Prochaines étapes ».
 
 ## Expériences
