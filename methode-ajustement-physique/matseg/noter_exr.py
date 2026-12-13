@@ -1,5 +1,6 @@
 """Évaluation après les prédictions. Seul module E019 qui consulte les étiquettes."""
 import argparse
+import csv
 import io
 import json
 import tarfile
@@ -8,7 +9,7 @@ import numpy as np
 from scipy.optimize import linear_sum_assignment
 
 from matseg.ajustement import ari
-from matseg.banc_exr import DOSSIER, CORRIGE, PERTURBE, NOMS, racine
+from matseg.banc_exr import DOSSIER, CORRIGE, PERTURBE, NOMS, racine, charger
 
 
 def verite(nom):
@@ -41,12 +42,26 @@ def noter(nom, methodes, plateau=True, bruit=False):
     dossier = (PERTURBE if bruit else CORRIGE if plateau else DOSSIER) / nom
     labels = {m: np.load(dossier / (m + ".npy")) for m in methodes}
     y = verite(nom)
-    with np.load(DOSSIER / nom / "mesures.npz") as f:
-        vus = f["vus"]
+    # Couverture de référence commune, avec les normales originales même pour E021.
+    d = charger(nom, plateau)
+    vus = d["vus"]
+    n = d["n"][d["point"]]
+    h = d["l"] + d["v"][:, None]
+    nh = np.einsum("nik,nk->ni", h, n) / np.linalg.norm(h, axis=-1)
+    proche = (nh > np.cos(np.radians(6))) & (d["drapeaux"] == 0)
+    couvert = np.bincount(d["point"], proche.sum(1), minlength=len(y)) > 0
+    lignes = []
     for m, z in labels.items():
-        stats, _ = scores(y, z, vus)
+        stats, aligned = scores(y, z, vus)
+        stats["couverture"] = {}
+        for cle, sel in (("proche", couvert), ("loin", vus & ~couvert), ("non_vu", ~vus)):
+            stats["couverture"][cle] = [int(sel.sum()), int((aligned[sel] != y[sel]).sum())]
         (dossier / (m + "_scores.json")).write_text(json.dumps(stats, indent=2), encoding="utf-8")
         print(nom, m, stats)
+        for j, mat in enumerate(stats["par_matiere"]):
+            lignes.append([nom, m, stats["k"], stats["ari"], stats["miou"], stats["ari_vus"],
+                           j, int((y == j).sum()), mat["iou"], mat["precision"], mat["rappel"]])
+    return lignes
 
 
 if __name__ == "__main__":
@@ -57,5 +72,11 @@ if __name__ == "__main__":
     options.add_argument("--sans-plateau", action="store_true")
     options.add_argument("--bruit", action="store_true")
     args = ap.parse_args()
+    lignes = []
     for nom in args.scenes:
-        noter(nom, args.methodes, not args.sans_plateau, args.bruit)
+        lignes.extend(noter(nom, args.methodes, not args.sans_plateau, args.bruit))
+    sortie = PERTURBE if args.bruit else DOSSIER if args.sans_plateau else CORRIGE
+    with (sortie / "comparaison.csv").open("w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["scene", "methode", "k", "ari", "miou", "ari_vus", "matiere", "points", "iou", "precision", "rappel"])
+        w.writerows(lignes)
