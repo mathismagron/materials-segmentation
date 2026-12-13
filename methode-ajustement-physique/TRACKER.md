@@ -3681,6 +3681,16 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   Les deux multiplicateurs sont un test de contrainte, pas des erreurs mesurées. Aucun de ces objets
   n'est inédit pour le projet. Un groupe sur un objet réputé homogène ne prouve pas l'invariance à la couleur.
 
+### E041. La stabilité d'E037 et du seuil absolu se retrouve-t-elle sur les géométries de MARTINE ?
+
+- Fiche avant calcul. Même séance et même branche qu'E040, un agent à la demande de Mathis. Le contrôle
+  réutilise les directions et les drapeaux des tables de `lego_d8` et `rock_d8` mais remplace leurs intensités.
+  Le succès sur le galet mat en E040 est déjà connu. Ce test complémentaire ne se substitue pas aux photos.
+- Protocole et critères d'E036 inchangés à 6 000 points. E018, E020 F, E037 et le seuil absolu brut d'E039,
+  témoin par position. Mesurer la stabilité et la justesse séparément sur les deux plans. Exiger les six
+  réussites. Vérifier si l'ARI annoncé pour E018 sur le premier plan dans E032 se reproduit sans lumière
+  en imposant deux morceaux. Aucune mise au point sur ces objets.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
