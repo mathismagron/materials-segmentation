@@ -50,6 +50,10 @@ def cadres(cam, sommets):
     return sortie
 
 
+ECHANTILLONS_DEFAUT = 4096
+ECHANTILLONS = {"s07_bol": 65536}
+
+
 def preparer(nom, echantillons, graine):
     r = reglages()
     base, haut = base_et_haut(r)
@@ -74,7 +78,8 @@ def preparer(nom, echantillons, graine):
         "notes": scene.notes,
         "version_code": version_code(),
         "graine": graine,
-        "echantillons": echantillons,
+        "echantillons": echantillons or ECHANTILLONS.get(nom, ECHANTILLONS_DEFAUT),
+        "caustiques": 0,
         "objet_modele": OBJET_MODELE,
         "tier": TIER,
         "camera": {
@@ -102,7 +107,7 @@ def preparer(nom, echantillons, graine):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("scene", choices=sorted(SCENES))
-    ap.add_argument("--echantillons", type=int, default=4096)
+    ap.add_argument("--echantillons", type=int, default=0, help="par défaut 4096, 65536 pour le bol")
     ap.add_argument("--graine", type=int, default=1)
     a = ap.parse_args()
     print(preparer(a.scene, a.echantillons, a.graine))

@@ -151,7 +151,7 @@ def normales(v, f):
     return np.asarray(trimesh.Trimesh(v, f, process=False).vertex_normals)
 
 
-def bruit_3d(p, graine, longueurs=(4.0, 9.0, 20.0), ondes=8):
+def bruit_3d(p, graine, longueurs=(4.0, 9.0, 20.0), ondes=64):
     """Bruit lisse à moyenne nulle et écart type 1, somme d'ondes planes à plusieurs échelles (mm)."""
     hasard = np.random.default_rng(graine)
     total = np.zeros(len(p))
@@ -262,22 +262,29 @@ def s04_facettes(base, haut, n_points=26):
     )
 
 
-def s05_rock(base, haut, chemin_rock=None):
+def rock_nettoye(chemin_rock=None):
+    """Maillage de rock décimé, sans faces dégénérées ni doublons : les sommets de s05_rock."""
     from banc.commun import sources
     rock = trimesh.load(chemin_rock or sources() / "rock_decime.ply", process=True)
     rock.update_faces(rock.nondegenerate_faces())
     rock.update_faces(rock.unique_faces())
     rock.remove_unreferenced_vertices()
-    v, f = np.asarray(rock.vertices), np.asarray(rock.faces)
-    variation = np.clip(1 + 0.2 * bruit_3d(v, 5), 0.5, 1.5)
-    albedo = np.array([0.34, 0.31, 0.25])[None] * variation[:, None]
+    return np.asarray(rock.vertices), np.asarray(rock.faces)
+
+
+def s05_rock(base, haut, chemin_rock=None):
+    from banc.commun import sources
+    v, f = rock_nettoye(chemin_rock)
+    albedo = np.load(sources() / "rock_albedo.npy")
+    if len(albedo) != len(v):
+        raise ValueError("rock_albedo.npy ne correspond pas au maillage : relancer banc.albedo_rock")
     return Scene(
         nom="s05_rock", piege="5 : objet mat d'une seule matière (rock)", sommets=v, faces=f,
         materiau_face=np.zeros(len(f), int), couleur_face=albedo[f].mean(1),
         materiaux=[Materiau("pierre", rugosite=0.85)], normales_sommets=normales(v, f),
         couleur_coin=albedo[f],
         notes=[f"vrai maillage de martine/rock décimé, {len(f)} faces après retrait des faces dégénérées, à sa place réelle",
-               "albédo moyen de rock mesuré sur MARTINE, modulé de 20 % par un bruit lisse (échelles 4, 9, 20 mm)",
+               "albédo de chaque sommet mesuré sur les vraies images de rock (banc.albedo_rock), rock supposé mat",
                "bonne réponse : un seul matériau"],
     )
 
