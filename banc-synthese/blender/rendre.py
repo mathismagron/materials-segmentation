@@ -86,7 +86,7 @@ def regler_cycles(scene, desc, args):
     scene.render.threads_mode = "FIXED" if args.fils else "AUTO"
     if args.fils:
         scene.render.threads = args.fils
-    scene.render.use_persistent_data = True
+    scene.render.use_persistent_data = False
     scene.render.film_transparent = True
     scene.world = None
     scene.view_settings.view_transform = "Standard"
@@ -370,29 +370,35 @@ def principal():
     images, verite_noeud = compositeur(scene, n)
     poses = args.poses if args.poses else list(range(len(desc["poses"])))
     graine = desc["graine"] if args.graine is None else args.graine
+    moities = desc.get("moities", 0)
+    total = scene.cycles.samples
+    passes = [("", 0)] if not moities else [("", 0), ("b", 500)]
+    if moities:
+        scene.cycles.samples = total // 2
     for k in poses:
-        dossier = brut / f"pose_{k:02d}"
-        if (dossier / "fait").exists():
-            continue
-        dossier.mkdir(parents=True, exist_ok=True)
         placer(desc, k, cam, objets_leds)
         cadre(scene, desc, k)
-        scene.cycles.seed = graine * 1000 + k
-        images.base_path = str(dossier) + os.sep
-        verite_noeud.base_path = str(dossier / "verite_")
-        debut = time.time()
-        bpy.ops.render.render(write_still=False)
-        duree = time.time() - debut
-        for f in dossier.glob("*_0001.exr"):
-            f.replace(dossier / (f.name[: -len("_0001.exr")] + ".exr"))
-        attendus = [dossier / f"led_{j:02d}.exr" for j in range(n)] + [dossier / "toutes.exr", dossier / "verite.exr"]
-        manquants = [p.name for p in attendus if not p.exists()]
-        if manquants:
-            raise RuntimeError(f"pose {k:02d} : fichiers manquants {manquants}")
-        (dossier / "fait").write_text(json.dumps({"duree_s": duree, "echantillons": scene.cycles.samples,
-                                                  "graine": scene.cycles.seed,
-                                                  "appareil": scene.cycles.device}), encoding="utf-8")
-        print(f"pose {k:02d} : {duree:.1f} s", flush=True)
+        for sous, decalage in passes:
+            dossier = brut / f"pose_{k:02d}" / sous
+            if (dossier / "fait").exists():
+                continue
+            dossier.mkdir(parents=True, exist_ok=True)
+            scene.cycles.seed = graine * 1000 + k + decalage
+            images.base_path = str(dossier) + os.sep
+            verite_noeud.base_path = str(dossier / "verite_")
+            debut = time.time()
+            bpy.ops.render.render(write_still=False)
+            duree = time.time() - debut
+            for f in dossier.glob("*_0001.exr"):
+                f.replace(dossier / (f.name[: -len("_0001.exr")] + ".exr"))
+            attendus = [dossier / f"led_{j:02d}.exr" for j in range(n)] + [dossier / "toutes.exr", dossier / "verite.exr"]
+            manquants = [p.name for p in attendus if not p.exists()]
+            if manquants:
+                raise RuntimeError(f"pose {k:02d} : fichiers manquants {manquants}")
+            (dossier / "fait").write_text(json.dumps({"duree_s": duree, "echantillons": scene.cycles.samples,
+                                                      "graine": scene.cycles.seed,
+                                                      "appareil": scene.cycles.device}), encoding="utf-8")
+            print(f"pose {k:02d}{' ' + sous if sous else ''} : {duree:.1f} s", flush=True)
     bpy.ops.wm.save_as_mainfile(filepath=str(brut / "scene.blend"))
 
 

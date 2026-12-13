@@ -11,7 +11,7 @@ from concurrent.futures import ProcessPoolExecutor
 import matplotlib.image as mpimg
 import numpy as np
 import trimesh
-from scipy.ndimage import distance_transform_edt
+from scipy.ndimage import uniform_filter, distance_transform_edt
 
 from banc.commun import MARGE_FOND_PX, N_LED, OBJET_MODELE, TIER, ecrire_exr, lire_exr, martine, synthetique
 from banc.verifier import verite_pose
@@ -59,6 +59,25 @@ def images_noires(images, noire, masque):
     return np.flatnonzero(p99 < 0.02 * np.median(p99))
 
 
+FENETRE_VARIANCE = 5
+
+
+def image_rendue(d, moitie_b, j):
+    """Image propre d'une LED et variance du bruit de rendu par pixel. Avec deux moitiés rendues à deux graines,
+    l'image est leur moyenne et ((A - B) / 2)², moyenné sur 5 × 5 pixels, estime la variance de cette moyenne."""
+    A = np.maximum(lire_exr(d / f"led_{j:02d}.exr").astype(np.float64), 0)
+    if moitie_b is None:
+        return A, np.zeros_like(A)
+    B = np.maximum(lire_exr(moitie_b / f"led_{j:02d}.exr").astype(np.float64), 0)
+    variance = uniform_filter(((A - B) / 2) ** 2, (FENETRE_VARIANCE, FENETRE_VARIANCE, 1))
+    return (A + B) / 2, variance
+
+
+def variance_ajoutee(propre, variance_rendu, a, b):
+    """Bruit de capteur à ajouter pour que le bruit total (rendu et capteur) vaille celui de MARTINE, a + b I."""
+    return np.maximum(a + b * propre - variance_rendu, 0)
+
+
 def finaliser_pose(nom, k):
     """Une pose : images bruitées, image noire, masque et vérité. Renvoie les LED dont l'image est noire."""
     dossier = synthetique() / nom
@@ -80,9 +99,10 @@ def finaliser_pose(nom, k):
     noire = np.clip(noire, 0, 1).astype(np.float32)
     ecrire_exr(mvps / "dark" / f"pose_{k:02d}.exr", noire)
     images = []
+    moitie_b = d / "b" if (d / "b" / "fait").exists() else None
     for j in range(N_LED):
-        propre = np.maximum(lire_exr(d / f"led_{j:02d}.exr").astype(np.float64), 0)
-        bruit = hasard.normal(size=propre.shape) * np.sqrt(a + b * propre)
+        propre, variance_rendu = image_rendue(d, moitie_b, j)
+        bruit = hasard.normal(size=propre.shape) * np.sqrt(variance_ajoutee(propre, variance_rendu, a, b))
         image = np.where(zone[..., None], np.clip(propre + o + bruit, 0, 1), 0.0).astype(np.float32)
         ecrire_exr(mvps / "images" / f"pose_{k:02d}" / f"lighting_{j:02d}.exr", image)
         images.append(image)

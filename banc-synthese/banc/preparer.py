@@ -80,6 +80,7 @@ def preparer(nom, echantillons, graine):
         "graine": graine,
         "echantillons": echantillons or ECHANTILLONS.get(nom, ECHANTILLONS_DEFAUT),
         "caustiques": 0,
+        "moities": 1,
         "objet_modele": OBJET_MODELE,
         "tier": TIER,
         "camera": {
