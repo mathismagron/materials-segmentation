@@ -778,6 +778,7 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E017 | 2026-12-12 | Que gagne-t-on à porter les parties lourdes sur PyTorch et sur GPU ? | mêmes étiquettes. Préparation de 50 000 points de `rock` : 486 s avec le code d'origine, 67 s porté sur ce PC, 5 s sur L40S. La T4 n'apporte rien |
 | E018 | 2026-12-13 | Une preuve par pics de reflet net, mise en commun par morceaux de surface, donne-t-elle le bon nombre de matériaux sur le réel ? | critères figés tenus : deux sphères en 2 matériaux (100 % de chaque sphère), chaque sphère seule et `rock` en 1. `moka_pot` en 2, ARI indicatif de 0,64, instable selon le découpage. Pas une validation : trois objets, sphères non testées à l'aveugle |
 | E019 | 2026-12-13 | Les pics d'E018, lus point par point, placent-ils une frontière de matière sans arête ? | non : critères figés non tenus. La coupe de graphe lisse tout sur une sphère chimère (1 matériau sur 8 scènes). Une fenêtre glissante place la frontière (89 à 93 % côté mat), mais le regroupement par morceaux d'E018 se trompe de nombre de groupes quand les morceaux chevauchent la frontière |
+| E020 | 2026-12-13 | Peut-on estimer les groupes sans morceaux fixes, et tenir une frontière sans arête ? | en cours, méthode et critères figés avant le calcul |
 
 Gabarit d'une fiche :
 
@@ -2095,6 +2096,74 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   - Suite possible, à décider avec xelema : estimer les groupes à partir des fenêtres plutôt que de morceaux
     fixes (le taux de la fenêtre de chaque point, puis le regroupement de ces taux, ou une alternance entre
     descente et taux des groupes). Il faudra d'autres frontières que celles d'E019 pour le juger.
+
+### E020. Groupes estimés sans morceaux fixes : modes des fenêtres glissantes, mélange sur les points
+
+- Question ou hypothèse : E019 a montré que les morceaux fixes d'E018 se trompent de nombre de groupes quand ils
+  chevauchent une frontière, et qu'une fenêtre glissante place la frontière si les taux des groupes sont connus.
+  Peut-on estimer ces groupes sans morceaux fixes, et tenir alors une frontière sans arête ?
+- Auteur et branche : xelema, avec un agent, `exp/E020-groupes-par-fenetres`, partie de
+  `exp/E019-descente-au-point`.
+- Origine : choix de xelema du 2026-12-13, après le compte rendu d'E019 (« lancer cet essai »).
+- Données : comme E019. Les sphères chimères d'E019 ont été vues, elles sont rejouées sans compter comme
+  contrôle. Contrôles nouveaux, jamais regardés, dans le même repère (axe, e1, e2) :
+  - `moitie_45` : la boule du côté positif de e1 + e2
+  - `quartier` : la boule là où e1 et e2 sont tous deux positifs, la frontière fait un coin
+  - `bande_boule` : la boule à moins de 25° du grand cercle perpendiculaire à e2, soit une bande de 26 mm de
+    large, la sphère mate des deux côtés
+  - `tache_boule_10` : la boule à moins de 37° d'un centre placé à 50° de l'axe vers e2, soit 10 % de la
+    surface. `tache_mate_10` : l'inverse
+  - `tache_boule_3b` : la boule à moins de 20° d'un centre placé à 45° de l'axe vers −e1, soit 3 % de la
+    surface, ailleurs que la tache d'E019. `tache_mate_3b` : l'inverse
+- Ce qui a déjà été vu avant de figer la fiche : les résultats d'E018 et d'E019, dont les 4 chimères d'E019 et
+  `moka_pot`. Les deux sphères servent encore : seules les frontières sont nouvelles. Rien de ce qui suit n'a été
+  calculé, sur aucun objet. La dispersion des pics par point n'a pas été regardée.
+- Méthode, **figée le 2026-12-13 avant tout calcul** (commit de cette fiche). Pics, bandes et plancher d'E018.
+  Fenêtre de chaque point comme en E019 : ses plus proches voisins jusqu'à 2 000 mesures, au plus 2 500 points.
+  Deux façons d'estimer les groupes, puis la même descente.
+  - **Variante F, modes des fenêtres** (celle retenue avec xelema). Taux de la fenêtre de chaque point qui
+    atteint 2 000 mesures, relevé au plancher. Histogramme de ces taux en cases de largeur √3 en rapport, à
+    partir du plancher : deux cases d'écart font le facteur 3 d'E018. Un groupe est un maximum local de
+    l'histogramme. Deux maxima sont deux groupes s'ils sont à 2 cases ou plus l'un de l'autre et si la case la
+    moins remplie entre eux contient moins du tiers des points du plus petit des deux. Les maxima sont
+    acceptés du plus rempli au moins rempli. Le taux d'un groupe est le nombre de pics des points de sa case,
+    divisé par leur nombre de mesures. Raison : une zone d'une seule matière donne un mode, une frontière donne
+    une traînée peu peuplée entre deux modes.
+  - **Variante P, mélange sur les points**. Un point est d'une seule matière : il n'y a pas de traînée. Mélange
+    de lois binomiales sur les couples (pics, mesures) des points qui ont au moins une mesure, par
+    espérance-maximisation, de 1 à 4 composantes, départ sur des taux en progression géométrique de 0,1 % à 30 %.
+    Nombre de composantes par le critère BIC. Les composantes dont les taux, relevés au plancher, diffèrent de
+    moins d'un facteur 3 sont réunies (règle d'E018).
+  - Descente, la même pour les deux : chaque point prend le groupe le plus vraisemblable pour les pics et les
+    mesures de sa fenêtre. Un point dont la fenêtre n'atteint pas 2 000 mesures prend le groupe du point avec
+    avis le plus proche. Le nombre de matériaux est le nombre de groupes qui gardent au moins un point.
+  - Aucune constante nouvelle n'est réglée : 2 000 mesures, 2 500 points, facteur 3 et plancher viennent
+    d'E018. Le tiers et les cases de √3 reprennent ce facteur 3. Les 4 composantes au plus sont un choix.
+- Prévisions écrites avant le calcul :
+  - F devrait trouver 2 groupes sur les grandes frontières. La frontière resterait déplacée vers le côté mat :
+    92 à 95 % côté mat sur les moitiés d'E019 à taux imposés. Sur `quartier` et `bande_boule`, où la frontière
+    est plus longue devant la surface, le seuil de 90 % peut être manqué.
+  - F devrait échouer sur les taches de 3 % : une fenêtre fait 6 mm de rayon, la tache 10,5 mm. Son cœur pur
+    est plus petit que sa couronne de fenêtres mélangées, donc pas de maximum local. C'est la limite de
+    résolution d'un regroupement par fenêtres.
+  - P n'a pas cette limite, mais le nombre de pics d'un point n'est sans doute pas binomial : un pic tombe
+    quand une mesure passe à moins de 2° du reflet, ce qui tient à la géométrie. Le BIC peut alors couper une
+    seule matière en plusieurs composantes. Issue incertaine.
+- Critères, figés avec la méthode, jugés pour chaque variante, sur les points à mesures comme en E019 :
+  - C1, non-régression : deux sphères séparées en 2 matériaux, au moins 90 % des points de chaque sphère dans
+    le sien. Chaque sphère seule et `rock` en 1 matériau. Ce n'est plus acquis par construction
+  - C2, grandes frontières nouvelles (`moitie_45`, `quartier`, `bande_boule`, `tache_boule_10`,
+    `tache_mate_10`), 20 000 points par sphère : 2 matériaux, au moins 90 % des points de chaque côté dans son
+    matériau
+  - C3, petites taches nouvelles (`tache_boule_3b`, `tache_mate_3b`) : 2 matériaux, ARI d'au moins 0,5
+  - C4, densité : C2 et C3 tenus aussi à 10 000 points par sphère
+  - une variante réussit si C1 à C4 sont tenus
+  - rapportés sans juger : les 4 chimères d'E019 (déjà vues), `moka_pot` à 20 000 et 50 000 points
+- Méthode et paramètres (commande exacte, commit) : à remplir après le lancement.
+- Métriques : nombre de matériaux, part des points de chaque côté dans son matériau, ARI.
+- Sorties : `runs/E020_groupes/`
+- Résultats : à remplir.
+- Conclusion et suite : à remplir.
 
 ## Bibliographie
 
