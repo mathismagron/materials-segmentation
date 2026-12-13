@@ -945,6 +945,17 @@ qui sont propres à cette méthode.
   et pistes (`catalogue-des-methodes.md`). E028 corrigée sur la robustesse d'E027.
 - Reste à faire : voir « Prochaines étapes » et les pistes du catalogue.
 
+### 2026-12-13 Fusion dans la branche de la méthode
+
+- Auteur : xelema avec un agent. À la demande de xelema, `exp/E026-comparaison-banc` est fusionnée dans
+  `methode/ajustement-physique`. Elle contient toutes les branches de tâche du jour : `exp/E018-pics-par-region`,
+  `exp/E019-descente-au-point`, `exp/E020-groupes-par-fenetres`, `exp/E021-pics-sur-lego` (locales), et
+  `docs/revue-critique-banc`, `exp/E018-controle-pics`, `exp/E019-pics-locaux` (Mathis). Les mentions « non
+  fusionnée, en attente de l'accord de xelema » des entrées précédentes sont donc dépassées.
+- `feat/banc-synthese` n'est pas fusionnée ici : c'est une branche du socle, à porter dans `main` par une demande de
+  fusion relue (`AGENTS.md`).
+- Les branches de tâche fusionnées restent à supprimer, après accord, celles de Mathis comprises.
+
 ## Expériences
 
 Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont appris sur Blender est dans
