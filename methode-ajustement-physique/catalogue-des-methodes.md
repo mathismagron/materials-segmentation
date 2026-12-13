@@ -220,8 +220,10 @@ Pour un humain ou un agent. Le but n'est pas de monter le score du banc, mais de
 
 Chaque piste dit d'où elle vient. Aucune n'est essayée, sauf mention.
 
-0. **Fuite d'albédo des lobes larges** (E031, 2026-12-13) : imposer une amplitude grise aux lobes larges, garder
-   la couleur par canal pour les lobes étroits (métaux). À faire avant tout autre réglage d'E031.
+0. **Contrôle par changement de couleur obligatoire** (E032, 2026-12-13) : `uv run python -m matseg.controle_couleur
+   lego_d8 rock_d8 --methodes <nom>` puis `--bilan`. Aucune méthode de la branche ne le tient. La fuite par la forme
+   du diffus est fermée par `invariant.FORMES_E034` (diffus de Lambert à normale libre par vue, lobe gris). Reste
+   la coupe d'une seule matière par la géométrie, qui rend la sortie sensible au bruit, donc à la couleur.
 
 1. **Décider du nombre de matériaux avec deux preuves.** Les taux de pics (E018, E020) séparent deux objets entiers
    sans se tromper en vrai. Le lobe d'E027 sépare les frontières internes et les métaux, mais invente des matériaux

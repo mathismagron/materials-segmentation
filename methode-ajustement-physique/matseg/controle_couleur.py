@@ -16,7 +16,8 @@ Ce qu'on mesure, pour chaque méthode : le nombre de matériaux sous chaque colo
 deux colorations (1 si la couleur ne change rien), et l'ARI contre la matière. Une partition constante est stable
 même quand elle est fausse : l'ARI contre la matière se lit à côté.
 
-    uv run python -m matseg.controle_couleur lego_d8 rock_d8 --methodes e027_lobes e031_regions e033_lobes e033_regions
+    uv run python -m matseg.controle_couleur lego_d8 rock_d8 --methodes couleur e027_lobes e031_regions e035_lobes e035_regions
+    uv run python -m matseg.controle_couleur lego_d8 rock_d8 --bilan
 """
 
 import argparse
@@ -60,57 +61,68 @@ def matiere(points, scene):
     return ((points - centre) @ axe > 0).astype(int)
 
 
-def lancer(objet, methodes, scenes=tuple(PLASTIQUES)):
-    d, tous, normales, vus, bornes = reel.donnees((objet,), 6000)
-    points_vus = tous[vus]
-    sortie = {"objet": objet, "scenes": {}}
-    for scene in scenes:
-        y = matiere(tous, scene)
-        res = {"etiquettes": {}, "k": {}}
-        for nom in ("A", "B", "gris"):
-            c, palette = coloration(tous, nom)
-            ancienne = hors_famille.COULEURS
-            hors_famille.COULEURS = palette
-            try:
-                m = hors_famille.simuler(d, points_vus, PLASTIQUES[scene], y[vus], c[vus], np.random.default_rng(GRAINE_BRUIT))
-            finally:
-                hors_famille.COULEURS = ancienne
-            dd = dict(d, m=(m / ECHELLE_RVB).astype(np.float32))
-            for methode in methodes:
-                debut = perf_counter()
-                z, _ = bc.predire(methode, dd, tous, normales, vus, int(y.max()) + 1)
-                z = np.unique(z, return_inverse=True)[1].ravel()
-                res["etiquettes"].setdefault(methode, {})[nom] = z
-                res["k"].setdefault(methode, {})[nom] = int(z.max() + 1)
-                print(objet, scene, nom, methode, "k", int(z.max() + 1), "ari matiere", round(aj.ari(y, z), 3),
-                      f"{perf_counter() - debut:.1f} s", flush=True)
-        bilan = {}
+def etiquettes(objet, scene, nom, methode, d, tous, normales, vus):
+    """Étiquettes d'une méthode pour une coloration, gardées dans `runs/E032/<objet>/<scène>/`."""
+    chemin = SORTIE / objet / scene / f"{nom}_{methode}.npy"
+    if chemin.exists():
+        return np.load(chemin)
+    y = matiere(tous, scene)
+    c, palette = coloration(tous, nom)
+    ancienne = hors_famille.COULEURS
+    hors_famille.COULEURS = palette
+    try:
+        m = hors_famille.simuler(d, tous[vus], PLASTIQUES[scene], y[vus], c[vus], np.random.default_rng(GRAINE_BRUIT))
+    finally:
+        hors_famille.COULEURS = ancienne
+    dd = dict(d, m=(m / ECHELLE_RVB).astype(np.float32))
+    debut = perf_counter()
+    z, _ = bc.predire(methode, dd, tous, normales, vus, int(y.max()) + 1)
+    z = np.unique(z, return_inverse=True)[1].ravel()
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    np.save(chemin, z)
+    print(objet, scene, nom, methode, "k", int(z.max() + 1), "ari matiere", round(aj.ari(y, z), 3),
+          "ari couleur", round(aj.ari(c, z), 3), f"{perf_counter() - debut:.1f} s", flush=True)
+    return z
+
+
+def bilan(objet):
+    """Nombre de matériaux, ARI entre colorations et contre la matière, critère tenu ou non, à partir du cache."""
+    sortie = {}
+    for dossier in sorted((SORTIE / objet).glob("*")):
+        scene = dossier.name
+        pts = np.load(SORTIE / objet / "points.npy")
+        y = matiere(pts, scene)
+        methodes = sorted({f.stem.split("_", 1)[1] for f in dossier.glob("*.npy")})
+        sortie[scene] = {}
         for methode in methodes:
-            e = res["etiquettes"][methode]
-            bilan[methode] = {"k": res["k"][methode],
-                              "ari_A_B": round(aj.ari(e["A"], e["B"]), 4), "ari_A_gris": round(aj.ari(e["A"], e["gris"]), 4),
-                              "ari_matiere": {n: round(aj.ari(y, e[n]), 4) for n in e}}
-            if scene == "une_matiere":
-                bilan[methode]["tenu"] = all(k == 1 for k in res["k"][methode].values())
-            else:
-                bilan[methode]["tenu"] = bool(len(set(res["k"][methode].values())) == 1 and bilan[methode]["ari_A_B"] >= 0.9
-                                              and bilan[methode]["ari_A_gris"] >= 0.9)
-        sortie["scenes"][scene] = bilan
+            e = {n: np.load(dossier / f"{n}_{methode}.npy") for n in ("A", "B", "gris") if (dossier / f"{n}_{methode}.npy").exists()}
+            b = {"k": {n: int(z.max() + 1) for n, z in e.items()},
+                 "ari_matiere": {n: round(aj.ari(y, z), 4) for n, z in e.items()},
+                 "ari_couleur": {n: round(aj.ari(coloration(pts, n)[0], z), 4) for n, z in e.items() if n != "gris"}}
+            if len(e) == 3:
+                b["ari_A_B"], b["ari_A_gris"] = round(aj.ari(e["A"], e["B"]), 4), round(aj.ari(e["A"], e["gris"]), 4)
+                b["invariance"] = bool(len(set(b["k"].values())) == 1 and b["ari_A_B"] >= 0.9 and b["ari_A_gris"] >= 0.9)
+                b["tenu"] = b["invariance"] and (scene != "une_matiere" or all(k == 1 for k in b["k"].values()))
+            sortie[scene][methode] = b
+    (SORTIE / f"{objet}.json").write_text(json.dumps(sortie, indent=1, ensure_ascii=False), encoding="utf-8")
     return sortie
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("objets", nargs="+", help="géométrie réelle prêtée : lego_d8, rock_d8, moka_pot_d8")
-    ap.add_argument("--methodes", nargs="+", default=["e027_lobes", "e031_regions", "e033_lobes", "e033_regions"])
+    ap.add_argument("--methodes", nargs="+", default=["e027_lobes", "e031_regions", "e035_lobes", "e035_regions"])
     ap.add_argument("--scenes", nargs="+", default=list(PLASTIQUES))
+    ap.add_argument("--colorations", nargs="+", default=["A", "B", "gris"])
+    ap.add_argument("--bilan", action="store_true")
     a = ap.parse_args()
-    SORTIE.mkdir(parents=True, exist_ok=True)
     for objet in a.objets:
-        r = lancer(objet, a.methodes, a.scenes)
-        chemin = SORTIE / f"{objet}.json"
-        ancien = json.loads(chemin.read_text(encoding="utf-8")) if chemin.exists() else {"objet": objet, "scenes": {}}
-        for scene, b in r["scenes"].items():
-            ancien["scenes"].setdefault(scene, {}).update(b)
-        chemin.write_text(json.dumps(ancien, indent=1, ensure_ascii=False), encoding="utf-8")
-        print(json.dumps(r["scenes"], ensure_ascii=False))
+        if not a.bilan:
+            d, tous, normales, vus, bornes = reel.donnees((objet,), 6000)
+            (SORTIE / objet).mkdir(parents=True, exist_ok=True)
+            np.save(SORTIE / objet / "points.npy", tous)
+            for scene in a.scenes:
+                for nom in a.colorations:
+                    for methode in a.methodes:
+                        etiquettes(objet, scene, nom, methode, d, tous, normales, vus)
+        print(json.dumps(bilan(objet), ensure_ascii=False))

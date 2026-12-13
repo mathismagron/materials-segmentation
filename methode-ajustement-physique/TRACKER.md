@@ -62,6 +62,9 @@ Règles :
   contre des coupes placebo de l'objet règle la sur-segmentation d'E027 sur les surfaces brillantes réelles, et E031
   (fusion de petites régions) sépare les deux sphères (mIoU 0,98) et `moka_pot` (0,64). Mais E031 coupe `lego` par
   la couleur (fuite d'albédo par les lobes larges colorés) et perd des cas fins du banc. Non validées.
+- Contrôle par changement de couleur (E032, 2026-12-13) : aucune méthode de la branche ne le tient. La couleur ne
+  dirige pas les séparations, mais elle change le bruit, et les méthodes, qui coupent déjà une matière par la
+  géométrie, basculent. La fuite par la forme du diffus est fermée par construction (E034).
 - La suite est dans « Prochaines étapes », en fin de document.
 
 ## Glossaire
@@ -978,6 +981,19 @@ qui sont propres à cette méthode.
   différents.
 - Tests : `tests/test_placebo.py`. Toute la suite passe dans la VM, sauf `tests/test_revisee.py`, qui demande PyTorch.
 - Reste à faire : la fuite d'albédo des lobes larges (fiche E031, suite 1), relecture par le groupe.
+
+### 2026-12-13 Contrôle par changement de couleur (E032 à E035)
+
+- Auteur : un agent, à la demande de xelema, qui rappelle que la couleur ne doit jamais influer. Branche :
+  `exp/E030-decision-placebo`.
+- E032 : contrôle sans rendu, sur la géométrie réelle de `lego` et `rock`, mesures simulées hors famille, trois
+  colorations au même bruit. E033 à E035 : diffus retiré sans couleur par construction (formes à coefficient libre
+  par canal, diffus de Lambert à normale libre par vue, lobe gris, gains des LED estimés sur l'objet). Fiches figées
+  avant chaque calcul. E034 et E035 conçues après l'échec de la précédente sur le contrôle.
+- Résultat principal : aucune méthode ne tient le contrôle, mais aucune ne suit la couleur. Elles coupent une seule
+  matière par la géométrie et basculent avec le bruit. Détail dans les fiches.
+- Cache des étiquettes et bilans dans `runs/E032/`. Tests ajoutés dans `tests/test_invariant.py`.
+- Reste à faire : voir « Prochaines étapes », point 000.
 
 ## Expériences
 
@@ -3272,7 +3288,38 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
 - Méthodes : E027, E031, et les variantes d'E033. Prévision : E027 et E031 échouent sur `lego_d8`, au moins sur
   `une_matiere`.
 - Commande : `uv run python -m matseg.controle_couleur lego_d8 rock_d8 --methodes couleur e027_lobes e031_regions e033_lobes e033_regions`
-- Résultats : à venir.
+- Résultats, au commit du code de `controle_couleur.py` (cache des étiquettes dans `runs/E032/<objet>/<scène>/`,
+  bilan dans `runs/E032/<objet>.json`). Nombre de matériaux sous `A`, `B` et `gris`, puis ARI entre `A` et `B` :
+
+  | Méthode | `lego`, une matière | `lego`, deux matières | `rock`, une matière |
+  |---|---|---|---|
+  | couleur* (témoin, reçoit le vrai nombre) | 1, 1, 1 | 2, 2, 2. ARI A-B 0,04, contre la couleur 0,2 à 0,3 | non lancé |
+  | E027 | 2, 2, 1. ARI A-B 0,04 | 4, 5, 5. ARI A-B 0,60 | 2, 1, 1 |
+  | E031 | 3, 3, 2 | 3, 1, 2 | 2, 1, 1 |
+  | E035, sur E027 | 2, 3, 2 | 5, 4, 5. ARI A-B 0,55 | 2, 2, 2 |
+  | E035, sur E031 | 2, 2, 3. ARI A-B 0,73 | 2, 3, 3 | non lancé (temps) |
+
+  - **Aucune méthode ne tient le contrôle.** Le témoin par la couleur l'échoue bien, comme prévu : le contrôle voit la
+    couleur.
+  - **Les séparations ne suivent pas la couleur** : ARI contre la carte de couleur de −0,01 à 0,09 pour toutes les
+    méthodes de la branche, contre 0,2 à 0,3 pour le témoin. Ce que la couleur change, c'est le bruit : il est
+    proportionnel au signal dans la simulation (2 %), comme le bruit de photons sur le réel. Un point blanc cache un
+    reflet faible que le même point noir montre. Les méthodes, qui coupent déjà le plastique par la géométrie (lobe
+    de Beckmann et Fresnel hors modèle, normales fausses corrélées, faces planes), basculent alors d'une partition
+    à l'autre.
+  - Plusieurs « matériaux » n'ont que 1 à 7 points, des restes de la propagation (par exemple `gris` d'E035 sur
+    `lego` : 1 et 5 999 points). Une règle de taille minimale les retirerait, sans régler les coupes géométriques,
+    qui font des centaines à des milliers de points.
+  - Deux matières (rugosités 0,04 et 0,3) : aucune méthode ne les retrouve sur `lego` (ARI contre la matière de 0,48
+    au mieux).
+- Conclusion : la couleur entre dans E027 et E031 par deux chemins. Le premier, le diffus hors Lambert sous une
+  normale fausse, est fermé par construction (E034, testé). Le second ne se ferme pas par construction : la couleur
+  change le rapport signal sur bruit, donc ce qui est observable. Il faut une décision qui reste stable quand la
+  preuve est faible, c'est-à-dire qui ne coupe pas une matière par la géométrie. Ce défaut est antérieur à la
+  couleur : il est déjà vu sur le réel (sur-segmentation d'E027, E028).
+- Suite : le contrôle devient obligatoire pour toute méthode, à côté du tableau de bord. Ajouter un tirage de bruit
+  différent sans changer la couleur, pour séparer l'effet du bruit de celui de la couleur.
+
 
 ### E033. Diffus retiré sans couleur par construction, lobe gris
 
@@ -3335,7 +3382,14 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   ajustée. La correction des gains vaut aussi pour le réel, où les LED basses sont fausses de 8 à 16 % (`rock`).
 - Code : `invariant.nettoyer`, méthodes `e035_lobes` et `e035_regions`.
 - Critères figés : ceux d'E033.
-- Résultats : à venir.
+- Résultats : voir le tableau d'E032. E035 ne tient pas le contrôle. Les gains estimés sur `lego` simulé restent à
+  ±5 % (3 % simulés), et 31 000 mesures sur 5,2 millions sont écartées comme trop sombres (1 % d'ombres manquées
+  simulées). Sur `rock` en gris, E035 sur E027 coupe 180 à 846 points que E027 laissait d'une pièce : les trois
+  degrés de liberté de plus par vue rendent la décision plus fragile.
+- Conclusion : la fuite de la couleur par la forme du diffus est fermée (test unitaire). La coupe géométrique d'une
+  seule matière, qui rend la sortie sensible au bruit et donc à la couleur, ne l'est pas. E033 à E035 n'entrent pas
+  dans la chaîne. Elles ne sont pas lancées sur les trois jeux, leur premier critère n'étant pas tenu.
+
 
 
 
@@ -3485,9 +3539,14 @@ ou des extraits, sauf mention :
 
 Ce qui est fait est résumé dans « État au 2026-12-13 », en tête, et détaillé dans le journal.
 
-000. Après E030 et E031 (2026-12-13) : corriger la fuite d'albédo des lobes larges à amplitude colorée (fiche E031,
-     suite 1), puis rejouer E031 sur les trois jeux. Annoter `sneakers` ou `plate` pour avoir un objet réel que ni
-     E030 ni E031 n'ont vu.
+000. Après E030 à E035 (2026-12-13) :
+     - le contrôle par changement de couleur (E032) est obligatoire pour toute méthode. Lui ajouter un second tirage
+       de bruit sans changer la couleur
+     - la fuite par la forme du diffus est fermée (E034). Reste la coupe d'une seule matière par la géométrie, qui
+       rend la sortie instable. C'est le défaut à traiter en premier, avant tout réglage sur le banc
+     - pour un encodeur appris : le simulateur par point (`hors_famille.simuler` sur une géométrie réelle) produit
+       des mesures en quelques secondes, sans Blender. Voir la réponse du 2026-12-13 dans le journal
+     - annoter `sneakers` ou `plate` pour avoir un objet réel que ni E030 ni E031 n'ont vu
 
 00. Point d'entrée pour toute nouvelle piste : le [catalogue des méthodes](catalogue-des-methodes.md) (protocole,
     pistes relevées) et le [tableau de bord](tableau-de-bord.md), à régénérer après chaque essai.
