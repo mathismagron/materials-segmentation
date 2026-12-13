@@ -15,7 +15,7 @@ Règles :
 - chaque décision est datée, avec sa raison. Une décision qui en remplace une autre le dit
 - une question tranchée est cochée et renvoie à la décision ou à l'expérience qui la tranche
 
-## État au 2026-12-13
+## État au 2026-12-14
 
 Bilan d'ensemble, leçons et perspectives : [etat-et-perspectives.md](etat-et-perspectives.md).
 
@@ -69,6 +69,9 @@ Bilan d'ensemble, leçons et perspectives : [etat-et-perspectives.md](etat-et-pe
   tiennent pas. La couleur ne dirige pas
   leurs séparations, mais elle change le bruit, et ces méthodes, qui coupent déjà une matière par la géométrie,
   basculent. La fuite par la forme du diffus est fermée par construction (E034).
+- E036 à E038. En simulation sur deux autres formes, le contrôle d'E032 peut être tenu en gardant un
+  seul groupe ou grâce à la position seule. E037 retrouve le nombre mais manque de précision. La propagation
+  d'E016 aux points invisibles amplifie parfois un petit changement sur les points vus. Aucun changement de chaîne.
 - La suite est dans « Prochaines étapes », en fin de document.
 
 ## Glossaire
@@ -321,7 +324,8 @@ E016 répondent en partie à S2, S3, S5 et S6 (voir chaque question).
 - [x] S4. Régularisation spatiale : coupe de graphe sur les pixels ou sur le maillage, superpixels. Une frontière de
   matériau suit souvent une arête ou un changement de normale. Tranché le 2026-12-12 (décision
   du jour, E011) : coupe de graphe par α-expansion sur les 10 plus proches voisins de chaque point de surface.
-  Reste à juger : le graphe sans arêtes entre faces opposées (E016, « Prochaines étapes »).
+  Reste à juger : le graphe sans arêtes entre faces opposées (E016, « Prochaines étapes »). E038 montre
+  qu'à étiquettes observées identiques, changer la propagation modifie fortement le résultat sur `s04`.
 - [x] S7. LED proches : atténuation en 1/d², anisotropie d'émission, direction qui varie sur l'objet. Faut-il compenser
   avec la calibration avant tout regroupement ? Oui : chaque mesure est divisée par
   l'éclairement calculé avec la calibration des LED (position, intensité, anisotropie), dès la table des mesures
@@ -359,6 +363,7 @@ qui sont propres à cette méthode.
 | 2026-12-13 | E027 est figée au commit `ef8fea4` et n'entre pas dans la chaîne par défaut, qui reste E016. Les scènes du banc du cluster sont des données de développement pour E027, plus des données de test | E028 : la méthode sur-segmente le réel. Remarque de xelema contre le sur-apprentissage. À relire par le groupe |
 | 2026-12-13 | E030 et E031 restent hors de la chaîne par défaut, qui reste E016. Toute constante de décision nouvelle doit être physique ou tirée de l'objet traité, pas réglée sur le banc | E030 et E031 : critères figés non tenus. La statistique placebo est informative (diagnostic d'E030), mais E031 coupe `lego` par la couleur. Proposition de l'agent, à relire par le groupe |
 | 2026-12-13 | Dans E036, rapporter séparément stabilité et justesse. Conserver E032 pour la comparaison historique | Une sortie constante est stable. À 6 000 points, E018 ne peut proposer qu'une seule frontière, entièrement déterminée par les positions. Sa justesse doit se comparer au découpage sans photométrie |
+| 2026-12-14 | Garder E037 et les deux prolongements d'E038 hors chaîne | Les critères annoncés ne sont pas atteints sur les facettes. Deux géométries simulées ne suffisent pas à juger le transfert |
 
 ## Journal
 
@@ -1030,6 +1035,17 @@ qui sont propres à cette méthode.
 - E036 ajoute un témoin géométrique et un second tirage de bruit au contrôle. Les archives brutes du banc sont
   présentes sur ce poste, les tables MARTINE ne le sont pas. Reste à reprendre le protocole sur les tables réelles.
 
+### 2026-12-14 Résultats des contrôles et limites de la propagation
+
+- Même séance, un agent à la demande de Mathis, `exp/E036-controle-geometrie-bruit`. E036, E037 et E038 ont
+  chacune leur protocole commité avant leur calcul. Les deux dernières sont exploratoires. Les commandes,
+  résultats et réserves sont dans les fiches. Le tableau de bord des trois jeux ne contient pas ces contrôles.
+- Données. Les archives EXR ont servi à obtenir les observations utilisables. Les intensités de ce contrôle
+  sont simulées, y compris pour `s05_rock`. Les tests sur le vrai `rock_d8` et sur `lego_d8` restent à faire.
+- Vérification sur Windows dans l'environnement du projet. Avec la racine du banc seule, le test sur les photos
+  de `lego` échoue faute de `sfm.json`. Sans `MATERIALS_SEG_DATA`, `.venv\Scripts\python.exe -m pytest -q -rs`
+  donne 49 tests réussis, celui sur les photos ignoré.
+
 ## Expériences
 
 Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont appris sur Blender est dans
@@ -1066,6 +1082,15 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E027 | 2026-12-13 | Un lobe par point à amplitude libre, avec le nombre de matériaux par les ancres, tient-il les cas qu'aucune méthode ne tient seule ? | sur le banc, en développement : mIoU de 0,849, 12 nombres justes sur 13, bande, bol, croisement et métaux colorés trouvés. Échec sur deux sphères isolées. Réglée en regardant le banc |
 | E028 | 2026-12-13 | E027 figée tient-elle sur des données non vues ? | géométrie dégradée : meilleure mIoU (0,668 contre 0,520 au mieux), mais la plus grande perte face au maillage exact (0,19). Réel : non, elle sur-segmente la sphère brillante (3), `moka_pot` (5) et `lego` (3). La décision du nombre ne se transpose pas |
 | E029 | 2026-12-13 | Sur le réel, avec le lanceur du banc, quelle méthode sépare le mieux sans inventer ? Et un tableau de bord par capacité | E020 F la meilleure sur le réel (deux sphères, `moka_pot` à 0,78, `lego` d'une pièce). E024 la plus sobre. E027 la dernière. Tableau de bord et catalogue des méthodes |
+| E030 | 2026-12-13 | Peut-on fusionner les groupes d'E027 contre des frontières placebo ? | La sur-segmentation diminue mais le nombre reste fragile |
+| E031 | 2026-12-13 | Et en partant de petites régions ? | Les deux sphères sont séparées, mais la couleur coupe `lego` |
+| E032 | 2026-12-13 | La couleur change-t-elle les partitions ? | E018 tient le contrôle initial sur les deux objets, voir la réserve d'E036 |
+| E033 | 2026-12-13 | Retirer plus de formes diffuses suffit-il ? | Échec sur le plastique unique |
+| E034 | 2026-12-13 | Une normale libre par vue aide-t-elle ? | Test unitaire tenu, contrôle de couleur échoué |
+| E035 | 2026-12-13 | Corriger les gains des LED et les ombres suffit-il ? | Le contrôle reste en échec |
+| E036 | 2026-12-14 | Que disent la position seule, le bruit seul et une autre coupe ? | En tournant le plan, E018 passe à un seul groupe sur les deux formes |
+| E037 | 2026-12-14 | Corriger les pics par angle aide-t-il ? | Nombre juste 24 fois sur 24, frontières insuffisamment précises |
+| E038 | 2026-12-14 | Quel rôle jouent les points jamais vus ? | Sur une coupe de `s04`, ils concentrent 710 des 764 changements entre A et B |
 
 Gabarit d'une fiche :
 
@@ -3346,17 +3371,18 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
 
   - **Aucune méthode à lobe ne tient le contrôle.** Le témoin par la couleur l'échoue bien, comme prévu : le
     contrôle voit la couleur.
-  - **Les séparations ne suivent pas la couleur** : ARI contre la carte de couleur de −0,01 à 0,09 pour toutes les
-    méthodes de la branche, contre 0,2 à 0,3 pour le témoin. Ce que la couleur change, c'est le bruit : il est
-    proportionnel au signal dans la simulation (2 %), comme le bruit de photons sur le réel. Un point blanc cache un
+  - **Pour les méthodes à lobe de ce premier essai** (périmètre précisé le 2026-12-14, avant l'ajout des
+    méthodes à pics), ARI contre la carte de couleur de −0,01 à 0,09, contre 0,2 à 0,3 pour le témoin.
+    Une hypothèse est l'effet du bruit, dont une composante est proportionnelle au signal dans la simulation
+    (2 %). Ce contrôle seul ne démontre pas la cause et ne simule pas un comptage de photons. Un point blanc cache un
     reflet faible que le même point noir montre. Les méthodes, qui coupent déjà le plastique par la géométrie (lobe
     de Beckmann et Fresnel hors modèle, normales fausses corrélées, faces planes), basculent alors d'une partition
     à l'autre.
   - Plusieurs « matériaux » n'ont que 1 à 7 points, des restes de la propagation (par exemple `gris` d'E035 sur
     `lego` : 1 et 5 999 points). Une règle de taille minimale les retirerait, sans régler les coupes géométriques,
     qui font des centaines à des milliers de points.
-  - Deux matières (rugosités 0,04 et 0,3) : aucune méthode ne les retrouve sur `lego` (ARI contre la matière de 0,48
-    au mieux).
+  - Deux matières (rugosités 0,04 et 0,3). Pour ces mêmes méthodes à lobe sur `lego`, ARI contre la matière
+    de 0,48 au mieux. Le chiffre de 0,98 d'E018 ajouté ensuite est à lire avec la réserve d'E036.
 - Conclusion : la couleur entre dans E027 et E031 par deux chemins. Le premier, le diffus hors Lambert sous une
   normale fausse, est fermé par construction (E034, testé). Le second ne se ferme pas par construction : la couleur
   change le rapport signal sur bruit, donc ce qui est observable. Il faut une décision qui reste stable quand la
@@ -3461,7 +3487,8 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
 - Protocole `26f2a9c`, code `01e9991`. Python 3.13 de l'environnement de la méthode. Depuis ce dossier,
   `MATERIALS_SEG_DATA` désigne la racine contenant `cluster/banc.tar` et `synthetic/cluster/*.tar`.
   Les deux premières tables ont été produites par `banc_exr.construire` de `26f2a9c`, maintenant accessible
-  par la première commande. La deuxième reprend le cache, y compris si on lance à part la troisième.
+  par la première commande. Les deux premières commandes suffisent. Une partie de `s05` a aussi tourné
+  en parallèle, avec la troisième commande. Les prédictions communes ont donné les mêmes ARI publiés.
 
   ```powershell
   $env:OPENBLAS_NUM_THREADS = '1'
@@ -3475,6 +3502,30 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   `stable_bruit` compare A et A2, `tenu_etendu` exige les deux et `reussi` ajoute la justesse. Une comparaison
   incomplète ne donne pas de verdict. `--etendu --bilan` relit les étiquettes sans refaire les calculs.
   Comme pour E032, utiliser un nouveau nom de méthode ou archiver son cache si le code de prédiction change.
+- Résultats. Les deux méthodes donnent un seul groupe sur le plastique unique, pour les huit essais.
+  Sur les coupes, le plan 1 a pour normale le premier axe principal, le plan 2 le deuxième. ARI contre
+  la vérité sur les 6 000 points. E016 donne deux groupes dans les 16 essais. Les trois dernières colonnes
+  comparent les partitions d'E016 à celle sous A.
+
+  | Objet et plan | Position seule | E018, K et ARI | E016, ARI min à max | A et B | A et gris | A et A2 |
+  |---|---:|---|---:|---:|---:|---:|
+  | Facettes, 1 | 0,9493 | 2 et 0,9493 | 0,4923 à 0,8705 | 0,5553 | 0,9966 | 0,9960 |
+  | Facettes, 2 | 0,0003 | 1 et 0 | 0,4820 à 0,4984 | 0,9713 | 0,9960 | 0,9980 |
+  | Rocher, 1 | 0,7615 | 2 et 0,7615 | 0,9448 à 0,9821 | 0,9344 | 0,9847 | 0,9980 |
+  | Rocher, 2 | 0,0132 | 1 et 0 | 0,7732 à 0,7903 | 0,9728 | 0,9454 | 0,9973 |
+
+- Le témoin couleur reçoit K et échoue au contrôle sur les quatre coupes, ARI A-B de −0,025 à 0,038.
+  Dans les huit essais où E018 sépare, l'ARI entre E018 et les morceaux bruts est exactement 1. E018
+  reste stable sur les six cas, mais ne réussit que trois cas (les deux plastiques uniques et le plan 1
+  des facettes). E016 en réussit trois aussi, dont le plan 1 du rocher. Le contrôle par bruit seul est tenu
+  partout par les deux méthodes. Deux tirages ne suffisent pas à estimer une variance.
+- Interprétation. À 6 000 points, E018 peut décider de fusionner deux morceaux, mais elle ne peut pas
+  déplacer leur frontière. Cette propriété du code explique pourquoi son ARI d'E032 lorsqu'elle trouve deux
+  groupes est accessible sans lumière si on impose deux groupes. La tenue de la couleur et le choix de K
+  restent des informations utiles. Les chiffres de MARTINE n'ont pas été rejoués, et cette démonstration
+  à deux morceaux ne s'étend pas telle quelle à 20 000 points. Pour E016, voir E038.
+- Figure après E037, code `cd35397`. `.venv\Scripts\python.exe -m matseg.planche_controle` génère
+  `runs/E036/comparaison.png`. Les points superposés dans la projection peuvent être sur deux faces opposées.
 
 ### E037. Les pics corrigés par les angles observés permettent-ils de déplacer la frontière ?
 
@@ -3497,6 +3548,26 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
 - Limites attendues. Un taux global par angle mélange les matières. Un biais corrélé des normales n'est
   pas corrigé, et l'excès absolu suppose l'échelle photométrique connue. Un reflet faible peut rester invisible.
   La comparaison de la variante complète ne mesure pas l'effet individuel de chaque changement.
+- Protocole `126d7d3`, code `fd47330`. Même environnement et mêmes tables qu'E036.
+  `.venv\Scripts\python.exe -u -m matseg.controle_couleur s04_facettes s05_rock --etendu --sortie runs/E037 --methodes e020_modes e037_angles`.
+  Les deux bilans sont dans `runs/E037/<objet>.json`.
+- Sur une seule matière, E020 F donne 2, 2, 1, 2 groupes (A, B, gris, A2) sur chaque objet. ARI A-B
+  de 0,025 et 0,246 contre 0,967 et 0,964 entre A et A2. Pour ces deux tirages, la recoloration change
+  bien plus la partition qu'un autre bruit à couleur fixe. E037 donne toujours un groupe.
+- Sur deux matières, les deux variantes donnent toujours deux groupes. Minimum de l'ARI matière sur les
+  quatre essais de chaque plan, puis minimum des trois ARI de stabilité pour E037.
+
+  | Objet et plan | E020 F | E037 | Stabilité E037 |
+  |---|---:|---:|---:|
+  | Facettes, 1 | 0,8064 | 0,7992 | 0,9993 |
+  | Facettes, 2 | 0,8674 | 0,8830 | 0,9973 |
+  | Rocher, 1 | 0,8544 | 0,8384 | 0,9993 |
+  | Rocher, 2 | 0,8311 | 0,8470 | 0,9987 |
+
+- Bilan. E037 est stable sur les six cas et trouve le nombre 24 fois sur 24 contre 18 pour E020 F.
+  La justesse recule sur les deux premiers plans et progresse sur les deux seconds. Seuls les deux cas
+  à une matière réussissent, contre aucun pour E020 F. Critère non tenu. Pas de passage sur les trois jeux.
+  Comparer le seuil seul et la correction angulaire seule avant d'attribuer le gain à l'une des deux.
 
 ### E038. Que coûte la propagation d'E016 sur les points jamais vus ?
 
@@ -3517,6 +3588,30 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   pas dégrader le pire ARI de plus de 0,01. Rapporter séparément les réussites au sens d'E036.
 - Il s'agit d'une ablation après prédiction. La décision du nombre et la coupe aux points vus dépendent
   encore du graphe complet. Une zone invisible n'acquiert aucune information photométrique par ce procédé.
+- Protocole `9727f82`, code `e507da8`. Après E036, `.venv\Scripts\python.exe -m matseg.prolongement s04_facettes s05_rock`.
+  Bilans dans `runs/E038/<objet>.json`. Aucune inférence photométrique supplémentaire.
+- Résultats. ARI matière minimum sur les quatre tirages. La première colonne porte sur les seuls points
+  vus, commune aux trois calculs. Les trois suivantes comptent tous les points. Les trois dernières donnent
+  le nombre de points jamais vus dont l'étiquette change entre A et B, après appariement sur les vus.
+
+  | Objet et plan | Vus | E016 | Voisin | Harmonique | Changés E016 | Voisin | Harmonique |
+  |---|---:|---:|---:|---:|---:|---:|---:|
+  | Facettes, 1 | 0,9502 | 0,4923 | 0,8238 | 0,8329 | 710 | 186 | 186 |
+  | Facettes, 2 | 0,9425 | 0,4820 | 0,7465 | 0,6680 | 16 | 85 | 89 |
+  | Rocher, 1 | 0,9446 | 0,9448 | 0,9448 | 0,9448 | 0 | 0 | 0 |
+  | Rocher, 2 | 0,7742 | 0,7732 | 0,7732 | 0,7732 | 0 | 0 | 0 |
+
+- Facettes, plan 1. Sous E016, 54 des 4 048 points vus et 710 des 1 952 points jamais vus changent.
+  Les deux prolongements ramènent l'écart sur les points jamais vus à 186. L'ARI A-B monte de 0,5553 à
+  0,8464, sous 0,9. Sur le plan 2, 27 points vus changent. La justesse progresse avec les deux variantes
+  mais la stabilité baisse. L'ARI A-B passe de 0,9713 à 0,9267 pour le voisin et à 0,9241 en harmonique.
+- Rocher. Seuls 21 points sur 6 000 sont invisibles. Leurs étiquettes ne suffisent pas à expliquer les
+  erreurs du plan 2. Entre A et B, 100 points vus changent sur le premier plan et 41 sur le deuxième.
+  La couverture du reflet parmi les points vus reste à étudier.
+- Conclusion. Trois réussites sur six pour chaque variante, comme E016. Le critère de non-régression
+  sur le pire ARI matière des autres coupes tient, celui sur A-B échoue. Le voisin est une référence
+  simple à garder, l'harmonique n'a pas d'avantage systématique. Ne pas confondre l'amélioration de
+  la propagation sur une grande partie invisible et celle de la mesure de la matière.
 
 ## Bibliographie
 
@@ -3662,11 +3757,16 @@ ou des extraits, sauf mention :
 
 ## Prochaines étapes
 
-Ce qui est fait est résumé dans « État au 2026-12-13 », en tête, et détaillé dans le journal.
+Ce qui est fait est résumé dans « État au 2026-12-14 », en tête, et détaillé dans le journal.
+
+Priorité proposée après E036 à E038. Rejouer le contrôle étendu sur `lego_d8` et `rock_d8` de MARTINE.
+Faire varier le nombre de points et tester une frontière courbe indépendante des axes de l'objet. Garder les
+scores sur tous les points et isoler aussi ceux sans mesure. Pour E037, séparer l'effet du seuil de celui
+des angles. Pour E038, tester en masquant des zones **observées** dont on connaît l'étiquette.
 
 000. Après E030 à E035 (2026-12-13) :
-     - le contrôle par changement de couleur (E032) est obligatoire pour toute méthode. Lui ajouter un second tirage
-       de bruit sans changer la couleur
+     - le contrôle par changement de couleur (E032) est obligatoire pour toute méthode. Le second tirage
+       de bruit sans changer la couleur est disponible depuis E036 avec `--etendu`
      - la fuite par la forme du diffus est fermée (E034). Reste la coupe d'une seule matière par la géométrie, qui
        rend la sortie instable. C'est le défaut à traiter en premier, avant tout réglage sur le banc
      - pour un encodeur appris : le simulateur par point (`hors_famille.simuler` sur une géométrie réelle) produit

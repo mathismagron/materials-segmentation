@@ -17,7 +17,12 @@ La proposition complète est dans `proposition-methode.md`. Elle n'est pas valid
 [etat-et-perspectives.md](etat-et-perspectives.md)** (bilan du 2026-12-13 : méthodes, leçons, problèmes ouverts,
 perspectives, calendrier jusqu'au 2027-01-26).
 
-## État au 2026-12-13 (soir)
+## État au 2026-12-14
+
+**Derniers contrôles, E036 à E038.** À 6 000 points, E018 décide si les deux morceaux doivent fusionner.
+Leur frontière est imposée par la géométrie. Pour tester sa localisation, on tourne la séparation entre deux
+plastiques simulés et on distingue stabilité et justesse. Les résultats sur deux formes du banc restent
+expérimentaux. E016 reste la chaîne par défaut. Voir les [fiches et commandes](TRACKER.md#expériences).
 
 | Étape de la proposition | État |
 |---|---|
@@ -35,6 +40,9 @@ perspectives, calendrier jusqu'au 2027-01-26).
 | Nombre de matériaux décidé contre des placebos de l'objet | E030 (fusion des groupes d'E027) puis E031 (fusion de petites régions), `matseg/placebo.py`. Règlent la sur-segmentation des surfaces brillantes réelles. E031 sépare les deux sphères (0,98) et `moka_pot` (0,64), mais coupe `lego` par la couleur. Non validées, hors chaîne. Note : `piste-decision-auto-calibree.md` |
 | Contrôle par changement de couleur | E032 (`matseg/controle_couleur.py`), obligatoire pour toute méthode. Seule E018 le tient sur les deux géométries. E020 suit la couleur. Les méthodes à lobe coupent une matière par la géométrie et basculent avec le bruit |
 | Diffus sans couleur par construction | E033 à E035 (`matseg/invariant.py`). Ferme la fuite par la forme du diffus (test unitaire), pas l'effet du bruit. Ne tiennent pas le contrôle |
+| Frontière et bruit de mesure | E036. Les deux plastiques peuvent aboutir à un seul groupe stable. Le témoin sans image mesure la contribution du découpage par position |
+| Pics corrigés par angle | E037 (`matseg/pics_angles.py`). Bon nombre de groupes sur 24 simulations, ARI insuffisant pour les deux coupes sur chaque forme. Hors chaîne |
+| Points jamais vus | E038 (`matseg/prolongement.py`). Sur les facettes, changer uniquement la propagation d'E016 améliore la justesse mais ne tient pas le critère de stabilité fixé. Hors chaîne |
 | D à H. Encodeur appris, hybride, palier à une vue, validation, références | À faire |
 
 Deux chaînes existent dans `matseg/chaine.py` :

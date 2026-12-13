@@ -10,6 +10,13 @@ Ce qui suit distingue trois choses : ce qui est **mesuré** (avec la fiche qui l
 
 ## 1. En bref
 
+**Complément du 2026-12-14.** Depuis ce bilan, E036 a identifié un biais du contrôle d'E032 à 6 000 points.
+Pour E018, les intensités décident seulement si les deux morceaux restent distincts. Sur les deux formes
+supplémentaires du banc, une rotation du plan de coupe suffit à perdre la séparation. E037 corrige les occasions
+de voir les pics et retrouve le nombre, sans localiser assez précisément. E038 isole l'effet des points jamais
+vus dans la propagation d'E016. Voir les trois fiches du [suivi](TRACKER.md). Le tableau ci-dessous reste
+celui du 2026-12-13 et le choix d'une méthode reste ouvert.
+
 - **Ce qu'on sait faire.** Pour chaque point du maillage, la table des mesures réunit toutes ses observations : vues,
   LED, directions, ombres, saturation, environ 1 200 mesures par point sur `lego`. C'est la base de toutes les
   méthodes, et elle est fiable (E007 à E009, E013).
@@ -20,7 +27,7 @@ Ce qui suit distingue trois choses : ce qui est **mesuré** (avec la fiche qui l
     le vérifie
   - par le bruit : un point clair cache un reflet faible qu'un point foncé montre. Cette voie ne se ferme pas par
     construction. Une méthode qui coupe déjà une matière par la géométrie bascule alors avec la couleur
-- **La méthode la plus sûre aujourd'hui est E018** (taux de pics de reflet net par morceaux de surface). C'est la
+- **E018 était privilégiée après E032** (taux de pics de reflet net par morceaux de surface). C'est la
   seule qui tient le contrôle de couleur sur les deux géométries, sépare les deux sphères réelles, laisse `rock`
   d'une pièce et sépare `moka_pot` (mIoU 0,74). Ses limites sont connues : elle ne voit ni les frontières fines, ni
   les métaux autrement que comme « brillants », et elle coupe `lego` en deux avec son découpage figé (E021, E029).
