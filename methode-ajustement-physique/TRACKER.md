@@ -2042,8 +2042,8 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
     critère est acquis par construction.
   - **Variante A, coupe de graphe : C2, C3 et C4 non tenus.** 1 seul matériau sur les 8 chimères, comme prévu
     par le calcul. Même avec les taux imposés. Diagnostic à `lam` fixe : avec 3 et 10, 1 matériau partout. Avec
-    1, 2 matériaux sur 3 chimères sur 6 (parts de 80,6 à 91,3 % côté mat, ARI de 0,90 sur `tache_boule` à
-    20 000 points), 1 matériau sur les autres. Or `lam` = 1 échoue sur `moka_pot` (ARI de 0,33). Aucun `lam` ne
+    1, 2 matériaux sur 4 des 6 chimères à plusieurs groupes (parts de 77,0 à 91,3 % côté mat sur les moitiés,
+    ARI de 0,90 sur `tache_boule` à 20 000 points), 1 matériau sur les 2 autres. Or `lam` = 1 échoue sur `moka_pot` (ARI de 0,33). Aucun `lam` ne
     convient aux deux : le coût d'une frontière n'est pas à l'échelle de la preuve, qui va de 0,034 nat par
     mesure sans pic sur la boule à 0,46 sur le métal.
   - **Variante B, fenêtre glissante : C2 tenu sur une moitié sur deux, C3 non tenu, C4 non tenu.**
