@@ -48,6 +48,12 @@ Règles :
 - Calcul : les parties lourdes tournent avec le même code sur processeur et sur GPU (E017).
 - Rendus Blender : la variante E024 localise les deux finitions sur la sphère et la tache de 3 % sans
   connaître K. Elle recule face à E016 sur le croisement de trois matériaux. Voir E023 à E025.
+- Banc rendu au cluster, toutes méthodes sur les mêmes mesures (E026) : aucune ne gagne partout. E024 est la
+  meilleure existante (mIoU moyenne de 0,764). E027, réglée sur ce banc, atteint 0,849 et trouve la bande, le bol et
+  les cinq reflets, mais échoue sur deux sphères isolées que les taux de pics (E018, E020) tiennent.
+- E027 figée, données non vues (E028) : la plus robuste à une géométrie dégradée (0,668 contre 0,520 au mieux),
+  mais elle sur-segmente le réel (sphère brillante en 3, `moka_pot` en 5, `lego` en 3). Ses mesures par point se
+  transposent, sa décision du nombre de matériaux non.
 - La suite est dans « Prochaines étapes », en fin de document.
 
 ## Glossaire
@@ -332,6 +338,9 @@ qui sont propres à cette méthode.
 | 2026-12-12 | Dans la chaîne révisée, le nombre de matériaux se décide par l'énergie de l'étiquetage, coût moyenné sur tous les points (règle A, seuil 0,047). La règle B (coût par point pris) et le graphe sans arêtes entre faces opposées restent en option, éteints | E016 : la règle B perd un matériau sur `lego`, le filtre du graphe n'apporte rien de mesurable sur ce banc |
 | 2026-12-12 | Les parties lourdes sont portées sur PyTorch (`matseg/calcul.py`). Le même code tourne sur processeur et sur GPU. Les calculs lourds de la séance ont tourné sur des GPU loués chez Modal, à la demande d'un membre du groupe | E017 : mêmes étiquettes que le code d'origine, 6 à 8 fois plus rapide sur ce PC, 70 à 100 fois sur une L40S. À signaler au socle, qui ne prévoit que le cluster Vulcan |
 | 2026-12-12 | La chaîne révisée (`chaine.segmenter_revisee`) devient la chaîne par défaut : `etape_c` la lance sans option. `chaine.segmenter` est gardée pour rejouer E011 à E014 (`--chaine origine`). Par défaut ne veut pas dire validée : les critères figés d'E016 ne sont pas tous tenus. Avec elle, l'élagage à 1 % et le gain minimal de 0,05 ne s'appliquent plus. Remplace la décision du même jour qui laissait ce choix ouvert | Choix de xelema, membre du groupe, à relire par le groupe. E016 : avec 1 % d'ombres manquées, la chaîne d'origine tombe à 1 matériau (ARI 0,00) et la révisée tient à 0,97. La révisée fait au moins aussi bien sur les 6 défauts testés un par un et sur leur somme. L'ARI moyen des 35 scènes passe de 0,59 à 0,74. Un mélange des deux chaînes n'apporte rien de mesuré (journal du 2026-12-12) |
+| 2026-12-13 | Les essais de Mathis, numérotés E018 à E021 sur leurs branches, deviennent E022 à E025 dans ce suivi. Les essais locaux de xelema gardent E018 à E021 | Ordre chronologique : les essais locaux ont été faits le matin, ceux de Mathis l'après-midi. Les noms des branches distantes ne changent pas |
+| 2026-12-13 | Sur le banc, les ombres du plateau sont ajoutées aux mesures à partir de sa géométrie, lue dans `verite/scene.json`, pour toutes les méthodes (E024, E026) | Le plateau occulte les LED basses et n'est pas dans le maillage donné. C'est le dispositif, pas la matière. Sur MARTINE, il faudra le déduire des poses |
+| 2026-12-13 | E027 est figée au commit `ef8fea4` et n'entre pas dans la chaîne par défaut, qui reste E016. Les scènes du banc du cluster sont des données de développement pour E027, plus des données de test | E028 : la méthode sur-segmente le réel. Remarque de xelema contre le sur-apprentissage. À relire par le groupe |
 
 ## Journal
 
@@ -900,6 +909,28 @@ qui sont propres à cette méthode.
   sur `s03` et à tester la méthode sur des photos. Les deux questions relatives à une seule vue et
   à la recoloration restent ouvertes.
 
+### 2026-12-13 Fusion des deux lignes d'essais, comparaison sur le banc, E026 à E028
+
+- Auteur : xelema avec un agent. Branche : `exp/E026-comparaison-banc`, partie de `methode/ajustement-physique`.
+- Fusion de deux lignes d'essais faites le même jour sans se connaître : les essais locaux de xelema (E018 à E021,
+  entre 1 h et 3 h, jamais poussés) et ceux de Mathis avec Codex (`docs/revue-critique-banc`,
+  `exp/E018-controle-pics`, `exp/E019-pics-locaux`, entre 15 h 30 et 16 h 15). Les deux reprenaient les numéros
+  E018 à E021. Ceux de Mathis deviennent E022 à E025 (décision du jour). Les branches distantes gardent leur nom.
+  Aucun fichier de code n'était commun. Les conflits dans `TRACKER.md` et `README.md` gardent les deux textes.
+- E026 : toutes les méthodes sur le banc du cluster (`synthetic-cluster`), lu comme MARTINE, mêmes mesures et même
+  notation. Le lecteur de MARTINE prend désormais un paramètre `jeu` (`mesures.charger_scene`).
+- E027 : une méthode qui réunit les pistes (coûts d'E024 à amplitude libre, coupe et énergie d'E016, propagation
+  d'E023, ancres pour le nombre de matériaux). Construite en regardant le banc, figée au commit `ef8fea4` sur
+  remarque de xelema : « il ne faut pas sur-apprendre ».
+- E028 : E027 figée jugée sur la géométrie dégradée du banc rendu en local et sur le réel. Robuste à la géométrie,
+  mais elle sur-segmente toute surface brillante réelle.
+- Remarque de xelema, à garder pour la suite : l'objectif n'est pas que ça marche parfaitement sur le banc. Il faut
+  penser la chaîne globale et à quoi servent ces mesures. On ajoutera sûrement des mesures, des méthodes et un
+  réseau appris. Voir la note sur la chaîne dans « Prochaines étapes ».
+- À signaler au socle, sans le modifier ici : le banc ne simule pas l'écrêtage en pleine résolution, cause probable
+  de l'écart d'E028. Le code du banc (`feat/banc-synthese`) n'est pas encore sur `main`.
+- Reste à faire : voir « Prochaines étapes ».
+
 ## Expériences
 
 Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont appris sur Blender est dans
@@ -932,6 +963,9 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E023 | 2026-12-13 | Les pics locaux suffisent-ils ? | Trop de faux positifs et des groupes intermédiaires |
 | E024 | 2026-12-13 | Vérifier les profils sur les points aide-t-il ? | ARI 0,902 sur la sphère, 0,974 sur la tache de 3 %, recul sur les trois matières |
 | E025 | 2026-12-13 | Que coûtent 2° d'erreur sur les normales ? | L'IoU de la petite tache baisse de 0,954 à 0,829 |
+| E026 | 2026-12-13 | Sur le banc rendu au cluster, avec les mêmes mesures, comment se classent toutes les méthodes de la branche ? | aucune ne gagne partout. Meilleure existante : E024, mIoU moyenne de 0,764, 10 nombres justes sur 13. Personne ne trouve la bande de 3 mm ni le bol. E018 et E020 seules séparent parfaitement deux sphères isolées |
+| E027 | 2026-12-13 | Un lobe par point à amplitude libre, avec le nombre de matériaux par les ancres, tient-il les cas qu'aucune méthode ne tient seule ? | sur le banc, en développement : mIoU de 0,849, 12 nombres justes sur 13, bande, bol, croisement et métaux colorés trouvés. Échec sur deux sphères isolées. Réglée en regardant le banc |
+| E028 | 2026-12-13 | E027 figée tient-elle sur des données non vues ? | géométrie dégradée : oui, la plus robuste (0,668 contre 0,520 au mieux). Réel : non, elle sur-segmente la sphère brillante (3), `moka_pot` (5) et `lego` (3). La décision du nombre ne se transpose pas |
 
 Gabarit d'une fiche :
 
@@ -2754,6 +2788,230 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   3 faux positifs. IoU de 0,829, contre 0,954 sans perturbation. Les petites régions sont sensibles
   aux erreurs de normales même quand le nombre de matériaux reste juste.
 
+### E026. Toutes les méthodes de la branche sur les mêmes mesures du banc rendu au cluster
+
+- Question : avec les mêmes mesures, les mêmes points et la même notation, comment se classent les méthodes de la
+  branche sur le banc de synthèse rendu au cluster ? Lesquelles tiennent quelles scènes, et pourquoi ?
+- Auteur et branche : xelema avec un agent, `exp/E026-comparaison-banc`, partie de `methode/ajustement-physique`
+  après la fusion des essais locaux (E018 à E021) et de ceux de Mathis (E022 à E025).
+- Données : `MATERIALS_SEG_DATA/synthetic-cluster/`, les 12 scènes du banc (`docs/banc-synthese.md` sur la branche
+  `feat/banc-synthese`), rendues sur le cluster, au format de MARTINE (`mvps/d8`, une image par LED, bruit de capteur,
+  écrêtage à 1). Plus `s00_ensemble` : les deux sphères `s00` traitées ensemble, décalées de 10 m.
+- Lecture : `charger_scene(..., jeu="synthetic-cluster")`, sans autre changement que la racine. 20 000 points tirés
+  uniformément en aire (graine 0), table des mesures de MARTINE (`mesures.rassembler`), mise en cache sous
+  `derived/mesures/synthetic-cluster/` (0,7 Go par scène). Les ombres du plateau tournant sont ajoutées, comme en
+  E024 : le plateau n'est pas dans le maillage donné. Sa géométrie (centre, axe, rayon) est lue dans
+  `verite/scene.json`. C'est le dispositif et non la matière. Sur MARTINE, elle se déduirait des poses et du point
+  le plus bas du maillage, ce qui n'est pas fait.
+- Échelle : celle de MARTINE (`ECHELLE_RVB`, E013), pas l'exposition du banc. D'après les réglages du banc
+  (exposition 3,729, couleur des LED), la vraie échelle est 1,2 à 1,6 fois plus grande selon le canal (calculé,
+  non mesuré). Les méthodes à amplitude fixe (E024, F0 de 4 %) reçoivent donc un reflet sous-estimé, comme sur le
+  réel si l'albédo supposé en E013 est faux.
+- Méthodes, toutes sans le nombre de matériaux sauf la référence par la couleur :
+  - `couleur` : k-moyennes sur l'albédo de Lambert RVB par point, **avec le vrai nombre de matériaux**. Référence à
+    battre (`PROJET.md`), pas une méthode
+  - `e016` : la chaîne révisée, à 6 000 et 20 000 points
+  - `e018`, `e020_modes`, `e020_melange` : taux de pics par morceaux, puis par fenêtres, à 20 000 points
+  - `e023_pics_locaux`, `e024_pics_verifies` : les variantes de Mathis, à 6 000 points (leur densité d'origine) et
+    à 20 000. Les mesures leur sont passées au format de `banc_exr` par `banc_cluster.vers_e019`
+  - `e027_lobes` : la méthode d'E027, à 6 000 points
+- Métriques : nombre de matériaux, ARI, mIoU après appariement hongrois (une matière sans groupe compte 0), ARI
+  contre la couleur de base quand elle a au plus 10 valeurs. La mIoU sert de score commun : l'ARI vaut 0 dès qu'une
+  scène à une seule matière est coupée.
+- Commandes, depuis le dossier de la méthode, au commit `ef8fea4` :
+
+  ```
+  $env:MATERIALS_SEG_DATA = "D:/materials-seg-data"
+  uv run python -m matseg.banc_cluster s01_sphere_coupee s02a_tache_3 ...   # les 13 scènes, toutes les méthodes
+  uv run python -m matseg.banc_cluster --bilan                               # comparaison.csv, .md et .png
+  ```
+
+  La première passe (toutes les méthodes sauf E027) a tourné avant ce commit, avec le même code de lecture. Une
+  passe ne recalcule que les méthodes demandées (`--methodes e027_lobes_6000`) et garde les autres résultats.
+  Environ 7 minutes par scène sur processeur, dont 3 pour E016 à 20 000 points.
+- Sorties : `runs/E026/<scène>/` (étiquettes, `scores.json`), `runs/E026/comparaison.csv`, `.md` et `.png`.
+- Résultats, mIoU et nombre trouvé sur nombre vrai :
+
+  | Scène | couleur* | E016 6k | E016 20k | E018 | E020 P | E020 F | E023 6k | E023 20k | E024 6k | E024 20k | E027 |
+  |---|---|---|---|---|---|---|---|---|---|---|---|
+  | `s00_sphere_mate` | 1,00 (1/1) | 1,00 (1/1) | 1,00 (1/1) | 1,00 (1/1) | 1,00 (1/1) | 1,00 (1/1) | 1,00 (1/1) | 1,00 (1/1) | 1,00 (1/1) | 1,00 (1/1) | 1,00 (1/1) |
+  | `s00_sphere_brillante` | 1,00 (1/1) | 0,58 (2/1) | 0,59 (2/1) | 1,00 (1/1) | 1,00 (1/1) | 1,00 (1/1) | 1,00 (1/1) | 1,00 (1/1) | 1,00 (1/1) | 1,00 (1/1) | 0,97 (2/1) |
+  | `s00_ensemble` | 0,97 (2/2) | 0,85 (2/2) | 0,85 (2/2) | 1,00 (2/2) | 1,00 (2/2) | 1,00 (2/2) | 0,70 (2/2) | 0,63 (2/2) | 0,58 (2/2) | 0,54 (2/2) | 0,27 (2/2) |
+  | `s01_sphere_coupee` | 0,31 (2/2) | 0,38 (3/2) | 0,39 (3/2) | 0,25 (1/2) | 0,62 (2/2) | 0,62 (2/2) | 0,79 (3/2) | 0,79 (3/2) | 0,94 (2/2) | 0,92 (2/2) | 0,89 (2/2) |
+  | `s02a_tache_3` | 0,39 (2/2) | 0,48 (1/2) | 0,49 (1/2) | 0,44 (2/2) | 0,80 (2/2) | 0,80 (2/2) | 0,82 (3/2) | 0,91 (2/2) | 0,97 (2/2) | 0,88 (2/2) | 0,96 (2/2) |
+  | `s02b_tache_10` | 0,44 (2/2) | 0,39 (2/2) | 0,38 (2/2) | 0,52 (3/2) | 0,82 (2/2) | 0,82 (2/2) | 0,88 (3/2) | 0,87 (3/2) | 0,99 (2/2) | 0,95 (2/2) | 0,97 (2/2) |
+  | `s02c_bande` | 0,38 (2/2) | 0,49 (1/2) | 0,49 (1/2) | 0,49 (1/2) | 0,55 (2/2) | 0,51 (2/2) | 0,49 (1/2) | 0,49 (1/2) | 0,49 (1/2) | 0,49 (1/2) | 0,70 (2/2) |
+  | `s03_croisement` | 0,35 (3/3) | 0,66 (3/3) | 0,65 (3/3) | 0,28 (2/3) | 0,44 (2/3) | 0,42 (2/3) | 0,33 (2/3) | 0,51 (3/3) | 0,58 (3/3) | 0,54 (3/3) | 0,94 (3/3) |
+  | `s04_facettes` | 1,00 (1/1) | 1,00 (1/1) | 1,00 (1/1) | 1,00 (1/1) | 1,00 (1/1) | 1,00 (1/1) | 1,00 (1/1) | 1,00 (1/1) | 1,00 (1/1) | 1,00 (1/1) | 1,00 (1/1) |
+  | `s05_rock` | 1,00 (1/1) | 1,00 (1/1) | 1,00 (1/1) | 1,00 (1/1) | 1,00 (1/1) | 1,00 (1/1) | 1,00 (1/1) | 1,00 (1/1) | 1,00 (1/1) | 1,00 (1/1) | 1,00 (1/1) |
+  | `s06a_reflets` | 0,22 (5/5) | 0,35 (4/5) | 0,33 (4/5) | 0,24 (3/5) | 0,34 (4/5) | 0,34 (3/5) | 0,42 (5/5) | 0,26 (5/5) | 0,12 (2/5) | 0,11 (2/5) | 0,53 (5/5) |
+  | `s06b_rugosite_variable` | 1,00 (1/1) | 0,74 (2/1) | 0,75 (2/1) | 1,00 (1/1) | 0,66 (3/1) | 1,00 (1/1) | 1,00 (1/1) | 1,00 (1/1) | 1,00 (1/1) | 1,00 (1/1) | 1,00 (1/1) |
+  | `s07_bol` | 0,83 (2/2) | 0,28 (1/2) | 0,28 (1/2) | 0,28 (1/2) | 0,28 (1/2) | 0,28 (1/2) | 0,28 (1/2) | 0,28 (1/2) | 0,28 (1/2) | 0,28 (1/2) | 0,82 (2/2) |
+  | moyenne mIoU | 0,684 | 0,631 | 0,630 | 0,653 | 0,731 | 0,753 | 0,747 | 0,748 | 0,764 | 0,747 | 0,849 |
+  | K juste | 13/13 | 6/13 | 6/13 | 7/13 | 9/13 | 10/13 | 7/13 | 9/13 | 10/13 | 10/13 | 12/13 |
+
+  `couleur*` reçoit le vrai nombre de matériaux. 6k et 20k : 6 000 et 20 000 points.
+
+- Lecture :
+  - La couleur seule échoue là où elle doit échouer (`s01`, `s02`, `s03`) même avec le vrai nombre. Elle réussit
+    sur `s07_bol` (0,83) pour une raison géométrique : l'intérieur du bol reçoit plus de lumière réfléchie, ce qui
+    éclaircit son albédo apparent.
+  - E024 (Mathis) est la meilleure méthode existante : 0,764 de mIoU moyenne, 10 nombres justes sur 13. Elle
+    se transpose bien des rendus de Mathis à ceux-ci (`s01` : ARI de 0,87 ici, 0,90 dans E024).
+  - E016 sépare mieux le croisement `s03` que les variantes à pics (0,66), mais rate les taches et la bande, et
+    coupe la sphère brillante et la rugosité variable en deux.
+  - E018 et E020 sont les seules à séparer parfaitement les deux sphères isolées (`s00_ensemble`, 1,00). Leur taux
+    de pics est une preuve robuste quand un objet entier n'a aucun pic. Elles échouent dès que la frontière est à
+    l'intérieur d'un objet.
+  - Aucune méthode existante ne trouve la bande de 3 mm (`s02c`) ni l'intérieur émaillé du bol (`s07`).
+  - E027 a la meilleure moyenne (0,849, 12 nombres justes sur 13), mais **ses chiffres sur ce banc sont des
+    chiffres de développement** : elle a été réglée en regardant ces scènes (voir E027). Elle échoue sur
+    `s00_ensemble` (0,27), que les méthodes à taux de pics tiennent.
+- Limites : un seul tirage de points, un seul rendu par scène, un seul dispositif. E023 et E024 avaient été
+  développées sur `s01` et `s02a` d'un autre rendu du même banc. La référence par la couleur reçoit le vrai nombre.
+- Conclusion : aucune méthode ne gagne partout. Les preuves se complètent : taux de pics (un objet sans aucun
+  pic), largeur et amplitude du lobe (frontières internes, métaux, croisement), coût robuste d'E016. La suite est
+  de juger E027 sur des données qu'elle n'a pas vues (E028).
+
+### E027. Lobe de reflet par point à amplitude libre, nombre de matériaux par les ancres
+
+- Question : en réunissant les pistes de la branche, peut-on tenir sur le banc les cas qu'aucune méthode ne tient
+  seule (bande étroite, bol, métaux colorés, croisement) sans casser les contrôles à une seule matière ?
+- Auteur et branche : xelema avec un agent, `exp/E026-comparaison-banc`. Code : `matseg/lobes.py`,
+  `tests/test_lobes.py`. Commit figé : `ef8fea4`.
+- **Ce n'est pas un essai à critères figés.** La méthode a été construite en regardant les scores du banc, scène
+  par scène. Ses chiffres sur le banc mesurent ce qu'elle sait faire sur des cas qu'on lui a montrés. Le jugement
+  sur des données non vues est E028.
+- Principe, de bout en bout, sans nombre de matériaux fourni ni carte de réflectance :
+  1. **Mesures** : réflectance apparente q = π I / (E n·l) de chaque point sous chaque LED, comme E024. Mesures
+     valides avec n·l et n·v au-dessus de 0,35, au moins 5 LED par vue. Le centre des pics est gardé.
+  2. **Diffus retiré vue par vue** : par point, par pose et par canal, on retire une constante (la couleur diffuse,
+     libre) et une forme (1 − n·l)⁵ (le diffus sous un vernis baisse en incidence rasante). L'albédo ne pèse donc
+     jamais sur la décision (P1).
+  3. **Lobe par point** : pour 48 largeurs GGX (α de 0,0015 à 0,95), l'amplitude par canal qui explique le mieux le
+     reste, par moindres carrés, positive. Trois sommes par point suffisent ensuite à évaluer exactement le coût
+     de n'importe quel lobe. L'amplitude libre par canal voit un métal (F0 de 0,5 à 1) et la couleur de son reflet
+     (Q14). E024 imposait un F0 de 4 %.
+  4. **Candidats** : les points où le lobe explique au moins la moitié de la variance entre LED, avec au moins deux
+     mesures à moins de 6° du reflet. Regroupement hiérarchique en largeur, amplitude et teinte (facteur 3). Sous
+     une largeur de 0,03, deux lobes de même A α² sont réunis. Un candidat reste s'il est soutenu par au moins 20
+     points. Plus un candidat « sans lobe ».
+  5. **Coûts** : 0,5 n log(C / C_min) par point et par candidat, comme E016, chaque candidat étant une famille
+     (largeur et amplitude à un facteur √6 près : pixels, normales, rugosité variable).
+  6. **Nombre de matériaux** : on retire un à un le candidat qui a le moins d'**ancres**, tant qu'il en a moins de
+     15. Une ancre est un point qui préfère un candidat d'au moins 0,1 en log du rapport des coûts. La règle d'E016
+     moyennait le coût d'un retrait sur tous les points, ce qui rejette toute matière de quelques pour cent (S19).
+  7. **Étiquettes** : coupe de graphe d'E016 (10 voisins, `lam` de 3), puis chaque point qui n'est pas une ancre
+     prend le matériau de l'ancre la plus proche le long de la surface (Dijkstra, comme E023).
+- Étapes de construction, chacune motivée par une scène, dans l'ordre :
+
+  | Étape | Motivée par | Effet mesuré |
+  |---|---|---|
+  | Coûts d'E024 à amplitude libre, élagage d'E016 | `s01` | 4 matériaux, ARI 0,12. Les deux vrais lobes sont retrouvés (α de 0,478 et 0,023 pour 0,49 et 0,0225) |
+  | Famille à un facteur 3 près | `s01` | 2 matériaux, ARI 0,54. Les 801 erreurs sont des points brillants jamais vus près du reflet |
+  | Forme rasante retirée, ancres et propagation, famille à un facteur 6 | `s01` | ARI 0,78. 3 ancres fausses sur 2 863. Les erreurs restantes sont dans la zone jamais vue près du reflet |
+  | Nombre de matériaux par les ancres | `s02c` | bande trouvée, mais des doubles du reflet net sur `s01` et `s02b` |
+  | Lobes étroits réunis à A α² égal | `s01`, `s02b` | doubles retirés |
+  | Regroupement plus fin (3) que la famille (6) | `s03` | `s03` de 0,40 à 0,88 |
+  | Soutien compté sur toute la famille | `s02c` | bande retrouvée |
+  | Centre des pics gardé | `s07`, `s06a` | bol trouvé (0,82), 5 matériaux sur `s06a`. Recul sur les deux sphères |
+  | Essai rejeté : lobes étroits non réunis | `s00_ensemble` | sphères séparées (0,87), mais trop de matériaux sur 5 autres scènes |
+
+  Arrêt à la dernière ligne : chaque correction ciblée en défaisait une autre, signe de réglage sur le banc.
+- Scènes regardées en détail pour régler : `s01`, `s02b`, `s02c`, `s03`, `s06a`, `s07`, `s00_sphere_brillante`,
+  `s00_ensemble`. Les autres n'ont servi qu'au score de chaque passe.
+- Résultats sur le banc, développement : voir le tableau d'E026, colonne `e027_lobes_6000`. 0,849 de mIoU moyenne,
+  12 nombres justes sur 13. Les 6 contrôles à une seule matière restent en 1, sauf la sphère brillante (2, avec
+  97 % des points dans le grand groupe). Échec sur `s00_ensemble` : la sphère mate et l'aile très étroite du vernis
+  ne se départagent pas, le candidat « sans lobe » perd ses ancres.
+- Temps : 20 s par scène à 6 000 points sur processeur, dont 15 pour les sommes par point.
+- Limites connues :
+  - le diffus est retiré vue par vue : un matériau qui ne se distingue que par son diffus (relief fin, S14,
+    rétrodiffusion) est invisible
+  - la zone jamais vue près du reflet est étiquetée par proximité, pas par la mesure. C'est la cause des erreurs
+    restantes sur `s01`
+  - un reflet plus étroit que le pixel donne une amplitude qui dépend des pixels touchés : regroupement fragile
+  - constantes choisies à la main (0,5, 2, 20, 3, 6, 0,03, 0,1, 15). Aucune n'est issue d'une optimisation, mais
+    toutes ont été vues sur le banc
+
+### E028. E027 figée, jugée sur des données qu'elle n'a pas vues
+
+- Question : E027, figée au commit `ef8fea4` après son réglage sur le banc du cluster, tient-elle sur des données
+  qui n'ont servi à aucun réglage ? Comparée à E016, E023 et E024 dans les mêmes conditions.
+- Auteur et branche : xelema avec un agent, `exp/E026-comparaison-banc`, le 2026-12-13. Aucune constante changée
+  après le commit `ef8fea4`.
+- Deux jeux :
+  - **géométrie dégradée** (`MATERIALS_SEG_DATA/synthetic/`, le banc rendu en local, version `e5903e0` du code du
+    banc, avant l'abaissement du plateau). `s01` et `s03` avec le maillage exact, puis les variantes `s08` : maillage
+    bruité (5° d'erreur de normale en médiane) ou décimé à 3 % puis lissé. Les images sont celles de la source. La
+    vérité de `s08` passe par le nuage de points (`materiau_pcd.npy`), les faces du maillage donné n'étant pas
+    celles de la vérité. Ce rendu n'a servi à aucun réglage d'E027. Les scènes `s01` et `s03` ont été vues sous
+    un autre rendu
+  - **réel** : les deux sphères de calibration (d4, 20 000 points tirés comme en E018), `rock_d8`, `moka_pot_d8` et
+    `lego_d8`, 6 000 points. Vérité : l'objet d'origine pour la paire de sphères, l'annotation approximative de
+    `moka_pot` (`etape_c.annoter_moka`). `lego` et chaque sphère seule doivent donner 1 matériau, à part les
+    briques transparentes de `lego` (P5)
+- Commandes, au commit `ef8fea4`, qui contient aussi les deux lanceurs :
+
+  ```
+  uv run python -m matseg.banc_cluster --jeu synthetic s01_sphere_coupee s08_s01_bruite s08_s01_lisse s03_croisement s08_s03_bruite s08_s03_lisse --methodes e016_6000 e024_pics_verifies_6000 e023_pics_locaux_6000 e027_lobes_6000 couleur_20000 --bilan
+  uv run python -m matseg.lobes sphere_lambertian sphere_specular --methode e027    # de même : chaque sphère, rock_d8, moka_pot_d8, lego_d8, et --methode e024
+  ```
+
+- Sorties : `runs/E028_synthetic/` (`comparaison.md`, `.csv`, `.png`), `runs/E028_reel/` (un JSON, les étiquettes et
+  une planche par lancement), journal brut dans `runs/E026/journal_reel.txt`.
+- Résultats, géométrie dégradée, mIoU et nombre trouvé sur nombre vrai :
+
+  | Scène | couleur* | E016 | E023 | E024 | E027 |
+  |---|---|---|---|---|---|
+  | `s01`, maillage exact | 0,39 (2/2) | 0,43 (2/2) | 0,73 (4/2) | 0,38 (2/2) | 0,75 (2/2) |
+  | `s08_s01_bruite` | 0,40 (2/2) | 0,44 (2/2) | 0,25 (1/2) | 0,25 (1/2) | 0,66 (3/2) |
+  | `s08_s01_lisse` | 0,38 (2/2) | 0,43 (2/2) | 0,73 (2/2) | 0,52 (2/2) | 0,62 (3/2) |
+  | `s03`, maillage exact | 0,36 (3/3) | 0,63 (3/3) | 0,43 (3/3) | 0,57 (3/3) | 0,83 (3/3) |
+  | `s08_s03_bruite` | 0,35 (3/3) | 0,60 (3/3) | 0,32 (2/3) | 0,34 (2/3) | 0,53 (3/3) |
+  | `s08_s03_lisse` | 0,35 (3/3) | 0,59 (3/3) | 0,48 (4/3) | 0,32 (3/3) | 0,60 (3/3) |
+  | moyenne | 0,373 | 0,520 | 0,490 | 0,397 | **0,668** |
+
+  - E024 tombe de 0,94 (rendu du cluster) à 0,38 sur `s01` exact de ce rendu : les pics vérifiés dépendent du
+    rendu, avant même de dégrader la géométrie. Cause non cherchée.
+  - E027 garde la meilleure moyenne et le bon nombre de matériaux sur `s03` sous les trois géométries. Elle ajoute un
+    matériau sur les deux variantes de `s01`. 5° d'erreur de normale coûtent 0,09 à 0,30 de mIoU.
+  - E016 est la plus stable d'une géométrie à l'autre (0,43 à 0,63), mais elle part de bas sur `s01`.
+- Résultats, réel :
+
+  | Objet | Attendu | E027 | E024 |
+  |---|---|---|---|
+  | Sphère mate seule | 1 | 1 | 1 |
+  | Sphère brillante seule | 1 | **3** (2 487, 704, 2 809 points) | 1 |
+  | Les deux sphères | 2, une par sphère | 3. Sphère mate entière dans un groupe, brillante répartie sur trois. ARI 0,54 | 2. Sphère mate entière, brillante coupée en deux moitiés. ARI 0,25 |
+  | `rock` | 1 | 1 | 1 |
+  | `moka_pot` | 2 ou 3 (métal, plastique, soupape) | **5**, ARI −0,04 contre l'annotation | 2, ARI 0,33 |
+  | `lego` | 1, ou 2 avec le transparent | **3** | 1 |
+
+  Pour mémoire, sur les mêmes objets réels : E016 donne 1 matériau sur la paire de sphères et un ARI de 0,08 sur
+  `moka_pot`. E018 donne 2 matériaux justes sur la paire et un ARI de 0,64 sur `moka_pot` (avec la réserve de la
+  relecture sur son annotation).
+- Lecture :
+  - **E027 ne se transpose pas au réel.** Elle sur-segmente toute surface brillante réelle : la sphère brillante,
+    le métal de `moka_pot`, le plastique de `lego`. Les candidats en trop ont des largeurs proches (α de 0,03 à 0,07
+    sur la sphère brillante) mais des amplitudes différentes, et chacun garde des centaines d'ancres. Le seuil de 15
+    ancres et la tolérance d'un facteur 6 sont tenus sur le banc, pas sur le réel.
+  - Cause probable, non vérifiée : sur MARTINE, un reflet saturé en pleine résolution puis moyenné en d8 est
+    écrêté sans être marqué. Son amplitude apparente dépend alors de la part saturée du pixel. Le banc rend
+    directement en d8 et ne simule pas cet écrêtage (`docs/banc-synthese.md`, « Ce qui sépare le banc de
+    MARTINE »). S'y ajoutent les écarts de calibration des LED (8 à 16 % sur les LED basses) et les normales du
+    maillage scanné.
+  - E024 est prudente sur le réel (jamais trop de matériaux) mais ne sépare pas les deux sphères proprement.
+  - Ce qui transfère d'E027 : les mesures, pas la décision. Les lobes trouvés sont physiquement plausibles (la
+    sphère mate est entière d'un côté, `rock` reste d'une pièce), et la robustesse à la géométrie dégradée est la
+    meilleure mesurée. Ce qui ne transfère pas : la règle qui décide du nombre de matériaux.
+- Conclusion :
+  - aucune méthode de la branche n'est validée. E027 n'entre pas dans la chaîne par défaut
+  - E027 est la meilleure sur le banc et sur la géométrie dégradée, mais le banc est trop propre pour régler la
+    décision du nombre de matériaux. Le régler davantage sur le banc serait du sur-apprentissage
+  - avant tout nouveau réglage : ajouter au banc l'écrêtage en pleine résolution et les erreurs de calibration des
+    LED, puis vérifier que le banc reproduit la sur-segmentation de la sphère brillante réelle
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
@@ -2881,9 +3139,23 @@ en font partie.
 
 Ce qui est fait est résumé dans « État au 2026-12-13 », en tête, et détaillé dans le journal.
 
-0. Avant tout nouvel essai de méthode (échange du 2026-12-13 avec xelema) : un banc de synthèse rendu par
-   Blender, dans le socle, qui contienne les pièges relevés d'E015 à E021 (liste dans le journal). Il reprend le
-   point 5 ci-dessous. Les essais sur le taux de pics sont arrêtés en attendant.
+0. Après E026 à E028 (2026-12-13) : rapprocher le banc du réel avant de régler quoi que ce soit dessus.
+   - ajouter au banc l'écrêtage en pleine résolution puis la réduction en d8, et des erreurs de calibration des LED
+     de l'ordre mesuré sur `rock` (8 à 16 % sur les LED basses). Vérifier que le banc reproduit alors la
+     sur-segmentation d'E027 sur la sphère brillante réelle. Sinon, chercher la vraie cause sur la sphère
+   - séparer le banc en scènes de réglage et scènes de test, figées avant tout nouvel essai
+   - faire relire `moka_pot` et annoter `lego` et `sneakers`, pour avoir un test réel qui ne soit pas seulement
+     « 1 matériau »
+   - la chaîne globale vue depuis ces essais. Mesures par point (la table), puis descripteurs physiques par point :
+     largeur et amplitude du lobe et leur confiance (E027), taux de pics près du reflet (E018). Puis proposition de
+     matériaux, décision du nombre, étiquetage. Les descripteurs sont la partie qui se transpose (E028). La
+     décision du nombre est la partie fragile. Un encodeur appris (étape D) remplacerait ou compléterait les
+     descripteurs. Il s'entraînerait sur un corpus du banc tiré au hasard (dispositifs, matériaux, MERL, écrêtage,
+     normales bruitées), jamais sur les 12 scènes, qui restent pour la validation
+   - combiner les preuves plutôt que choisir : les taux de pics tiennent un objet entier sans pic, le lobe tient
+     les frontières internes et les métaux. Une décision du nombre qui exige l'accord des deux est une piste
+0 bis. Le banc de synthèse rendu par Blender est fait (branche `feat/banc-synthese`, à porter dans le socle). Les
+   pièges relevés d'E015 à E021 y sont, sauf l'écrêtage en pleine résolution.
 1. Le plus urgent, parce que le réel en dépend : une preuve du reflet net qui ne soit pas relative au résidu total
    (S18, S21). Premier essai tenu sur les sphères et `rock` (E018, taux de pics par morceau de surface), non
    validé. Dans l'ordre, à décider avec xelema :
