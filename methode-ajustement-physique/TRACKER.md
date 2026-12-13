@@ -1785,6 +1785,20 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   rapport au voisinage diffère du seuil 3 par rapport au diffus d'E013. La statistique régionale et
   l'estimation du nombre de matériaux restent à tester sans les étiquettes.
 
+### E019. Les pics locaux permettent-ils une partition à nombre libre ?
+
+- Codex, `exp/E019-pics-locaux`, 2026-12-13. Comparer à E016 sans frontière ni nombre fournis.
+- Protocole avant lancement. Sur les rendus Blender de `s01`, puis de `s02a`, tirer uniformément en aire
+  6 000 points (graine 19), conserver les points non vus dans la note, utiliser les deux demi-rendus
+  moyennés des 84 poses et la calibration de synthèse. Contrôles sur les deux sphères homogènes `s00`.
+  Les deux méthodes reçoivent les mêmes mesures. Aucune carte de réflectance en entrée. Réserver les
+  indices de faces et les étiquettes à une évaluation séparée. E018 a déjà servi à explorer les pics
+  sur 12 poses de `s01`, ce n'est donc pas un test sur un objet inédit.
+- Comparer K libre, ARI sur tous les points, mIoU après appariement avec zéro pour les groupes sans
+  correspondant, précision, rappel et IoU par matière. Distinguer les points vus des points propagés.
+  Garder les mêmes réglages pour tous les objets. Succès recherché : localiser les deux séparations
+  mieux qu'E016 en ARI et mIoU sans scinder les témoins. Rapporter aussi les échecs.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
