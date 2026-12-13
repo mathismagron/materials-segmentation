@@ -1017,7 +1017,9 @@ qui sont propres à cette méthode.
 - Scripts de copie fiable des tables ajoutés dans `outils/`.
 - À signaler au socle, sans le modifier depuis cette branche : rendre le contrôle de couleur obligatoire dans la
   section « Évaluation », porter l'échéance du 2027-01-26 dans Q6.
-- Branche poussée, non fusionnée dans `methode/ajustement-physique`.
+- Branche poussée le 2026-12-13 par xelema (le push est bloqué depuis la VM), puis fusionnée dans
+  `methode/ajustement-physique` à sa demande, sans demande de fusion (`AGENTS.md`, section 4). La branche de tâche
+  reste à supprimer, sur le dépôt distant aussi, une fois la fusion poussée.
 
 ## Expériences
 
