@@ -1,0 +1,381 @@
+"""Rendu d'une scène du banc dans Blender 4.2.8 (Cycles, processeur ou GPU).
+
+Lancer : blender -b --factory-startup --python-exit-code 1 -P blender/rendre.py -- <dossier verite> [options]
+Lit `scene.json` et `geometrie.npz`, écrit `brut/pose_KK/led_LL.exr` (30 LED), `toutes.exr` et `verite.exr`.
+Une pose déjà rendue (fichier `fait`) est sautée.
+"""
+
+import argparse
+import json
+import math
+import os
+import sys
+import time
+from pathlib import Path
+
+import bpy
+import numpy as np
+from mathutils import Matrix, Vector
+
+AOV = [("albedo", "COLOR"), ("rugosite", "VALUE"), ("metal", "VALUE"), ("objet", "VALUE")]
+OPENCV_VERS_BLENDER = np.diag([1.0, -1.0, -1.0])
+
+
+def arguments():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("verite")
+    ap.add_argument("--poses", type=int, nargs="*")
+    ap.add_argument("--echantillons", type=int)
+    ap.add_argument("--graine", type=int, help="remplace la graine de la scène, pour mesurer le bruit")
+    ap.add_argument("--sortie", help="dossier brut, par défaut <verite>/brut")
+    ap.add_argument("--gpu", action="store_true")
+    ap.add_argument("--fils", type=int, default=0)
+    ap.add_argument("--sans-plateau", action="store_true")
+    return ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
+
+
+def vider():
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o)
+    for coll in (bpy.data.meshes, bpy.data.materials, bpy.data.lights, bpy.data.cameras):
+        for d in list(coll):
+            coll.remove(d)
+
+
+def regler_cycles(scene, desc, args):
+    scene.render.engine = "CYCLES"
+    c = scene.cycles
+    c.device = "GPU" if args.gpu else "CPU"
+    if args.gpu:
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+        for t in ("OPTIX", "CUDA", "HIP"):
+            try:
+                prefs.compute_device_type = t
+                prefs.get_devices()
+                if any(d.type == t for d in prefs.devices):
+                    break
+            except TypeError:
+                continue
+        for d in prefs.devices:
+            d.use = d.type != "CPU"
+    c.samples = args.echantillons or desc["echantillons"]
+    c.use_adaptive_sampling = False
+    c.use_denoising = False
+    c.sample_clamp_direct = 0.0
+    c.sample_clamp_indirect = 0.0
+    c.blur_glossy = 0.0
+    c.max_bounces = 8
+    c.diffuse_bounces = 4
+    c.glossy_bounces = 4
+    c.transmission_bounces = 0
+    c.volume_bounces = 0
+    c.transparent_max_bounces = 8
+    c.caustics_reflective = True
+    c.caustics_refractive = False
+    c.pixel_filter_type = "BOX"
+    c.filter_width = 1.0
+    c.use_light_tree = True
+    scene.render.threads_mode = "FIXED" if args.fils else "AUTO"
+    if args.fils:
+        scene.render.threads = args.fils
+    scene.render.use_persistent_data = True
+    scene.render.film_transparent = True
+    scene.world = None
+    scene.view_settings.view_transform = "Standard"
+    scene.render.resolution_x = desc["camera"]["largeur"]
+    scene.render.resolution_y = desc["camera"]["hauteur"]
+    scene.render.resolution_percentage = 100
+    scene.render.use_border = True
+    scene.render.use_crop_to_border = False
+    scene.frame_set(1)
+
+
+def noeud_principled(nt, m, attribut):
+    p = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    p.distribution = "GGX"
+    p.inputs["Metallic"].default_value = m["metal"]
+    p.inputs["IOR"].default_value = m["ior"]
+    p.inputs["Specular IOR Level"].default_value = m["niveau_speculaire"]
+    for nom in ("Coat Weight", "Sheen Weight", "Transmission Weight", "Subsurface Weight", "Emission Strength"):
+        p.inputs[nom].default_value = 0.0
+    p.inputs["Roughness"].default_value = m["rugosite"]
+    if m["metal"] > 0:
+        p.inputs["Base Color"].default_value = (*m["couleur_metal"], 1.0)
+        couleur = p.inputs["Base Color"]
+    else:
+        nt.links.new(attribut.outputs["Color"], p.inputs["Base Color"])
+        couleur = None
+    return p, couleur
+
+
+def materiau(m, indice, objet=True):
+    mat = bpy.data.materials.new(m["nom"])
+    mat.use_nodes = True
+    mat.pass_index = indice
+    nt = mat.node_tree
+    nt.nodes.clear()
+    sortie = nt.nodes.new("ShaderNodeOutputMaterial")
+    sortie.target = "CYCLES"
+    attribut = nt.nodes.new("ShaderNodeAttribute")
+    attribut.attribute_type = "GEOMETRY"
+    attribut.attribute_name = "albedo"
+    if m["modele"] == "lambert":
+        bsdf = nt.nodes.new("ShaderNodeBsdfDiffuse")
+        bsdf.inputs["Roughness"].default_value = 0.0
+        if "couleur" in m:
+            bsdf.inputs["Color"].default_value = (*m["couleur"], 1.0)
+            source_couleur = None
+        else:
+            nt.links.new(attribut.outputs["Color"], bsdf.inputs["Color"])
+            source_couleur = attribut.outputs["Color"]
+        rugosite, metal = 1.0, 0.0
+    else:
+        bsdf, entree = noeud_principled(nt, m, attribut)
+        source_couleur = None if entree is not None else attribut.outputs["Color"]
+        rugosite, metal = m["rugosite"], m["metal"]
+    nt.links.new(bsdf.outputs[0], sortie.inputs["Surface"])
+    for nom, genre in AOV:
+        aov = nt.nodes.new("ShaderNodeOutputAOV")
+        aov.aov_name = nom
+        if nom == "albedo":
+            if source_couleur is not None:
+                nt.links.new(source_couleur, aov.inputs["Color"])
+            elif m["modele"] == "lambert":
+                aov.inputs["Color"].default_value = (*m["couleur"], 1.0)
+            else:
+                aov.inputs["Color"].default_value = (*m["couleur_metal"], 1.0)
+        elif nom == "rugosite":
+            aov.inputs["Value"].default_value = rugosite
+        elif nom == "metal":
+            aov.inputs["Value"].default_value = metal
+        else:
+            aov.inputs["Value"].default_value = 1.0 if objet else 0.0
+    return mat
+
+
+def objet_scene(verite, desc):
+    g = np.load(verite / "geometrie.npz")
+    v, f = g["sommets"], g["faces"]
+    me = bpy.data.meshes.new("objet")
+    me.vertices.add(len(v))
+    me.vertices.foreach_set("co", v.astype(np.float32).ravel())
+    me.loops.add(f.size)
+    me.loops.foreach_set("vertex_index", f.astype(np.int32).ravel())
+    me.polygons.add(len(f))
+    me.polygons.foreach_set("loop_start", np.arange(0, f.size, 3, dtype=np.int32))
+    me.polygons.foreach_set("loop_total", np.full(len(f), 3, np.int32))
+    me.update()
+    me.validate()
+    assert len(me.polygons) == len(f) and len(me.vertices) == len(v)
+    me.polygons.foreach_set("material_index", g["materiau_face"].astype(np.int32))
+    lisse = bool(g["lisse"])
+    me.polygons.foreach_set("use_smooth", np.full(len(f), lisse))
+    if lisse and len(g["normales_sommets"]):
+        me.normals_split_custom_set_from_vertices(g["normales_sommets"].tolist())
+    couleur = me.color_attributes.new("albedo", "FLOAT_COLOR", "CORNER")
+    rgba = np.concatenate([g["couleur_coin"].reshape(-1, 3), np.ones((f.size, 1), np.float32)], 1)
+    couleur.data.foreach_set("color", rgba.ravel())
+    ob = bpy.data.objects.new("objet", me)
+    bpy.context.scene.collection.objects.link(ob)
+    for i, m in enumerate(desc["materiaux"]):
+        me.materials.append(materiau(m, i + 1))
+    return ob
+
+
+def plateau(desc):
+    p = desc["plateau"]
+    n = 128
+    t = np.linspace(0, 2 * np.pi, n, endpoint=False)
+    haut = np.array(p["axe"])
+    e1 = np.cross(haut, [1.0, 0.0, 0.0])
+    e1 /= np.linalg.norm(e1)
+    e2 = np.cross(haut, e1)
+    bord = np.array(p["centre"]) + p["rayon"] * (np.cos(t)[:, None] * e1 + np.sin(t)[:, None] * e2)
+    sommets = np.vstack([p["centre"], bord])
+    faces = [(0, 1 + i, 1 + (i + 1) % n) for i in range(n)]
+    if np.dot(np.cross(sommets[faces[0][1]] - sommets[0], sommets[faces[0][2]] - sommets[0]), haut) < 0:
+        faces = [(a, c, b) for a, b, c in faces]
+    me = bpy.data.meshes.new("plateau")
+    me.from_pydata(sommets.tolist(), [], faces)
+    me.update()
+    ob = bpy.data.objects.new("plateau", me)
+    bpy.context.scene.collection.objects.link(ob)
+    me.materials.append(materiau({"nom": "plateau", "modele": "lambert", "couleur": p["albedo"]}, 0, objet=False))
+    return ob
+
+
+def camera(desc):
+    c = desc["camera"]
+    cam = bpy.data.cameras.new("camera")
+    cam.sensor_fit = "HORIZONTAL"
+    cam.sensor_width = c["capteur_mm"]
+    cam.lens = c["focale_mm"]
+    cam.shift_x = c["shift_x"]
+    cam.shift_y = c["shift_y"]
+    cam.clip_start = 50.0
+    cam.clip_end = 5000.0
+    ob = bpy.data.objects.new("camera", cam)
+    bpy.context.scene.collection.objects.link(ob)
+    bpy.context.scene.camera = ob
+    return ob
+
+
+def leds(desc):
+    L = desc["leds"]
+    objets, axes = [], []
+    for j in range(len(L["puissance"])):
+        lum = bpy.data.lights.new(f"led{j:02d}", "POINT")
+        lum.energy = L["puissance"][j]
+        lum.color = L["couleur"]
+        lum.shadow_soft_size = L["rayon"]
+        lum.use_soft_falloff = False
+        lum.use_nodes = True
+        nt = lum.node_tree
+        nt.nodes.clear()
+        sortie = nt.nodes.new("ShaderNodeOutputLight")
+        emission = nt.nodes.new("ShaderNodeEmission")
+        coord = nt.nodes.new("ShaderNodeTexCoord")
+        sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+        nt.links.new(coord.outputs["Normal"], sep.inputs[0])
+        moins = nt.nodes.new("ShaderNodeMath")
+        moins.operation = "MULTIPLY"
+        moins.inputs[1].default_value = -1.0
+        nt.links.new(sep.outputs["Z"], moins.inputs[0])
+        pos = nt.nodes.new("ShaderNodeMath")
+        pos.operation = "MAXIMUM"
+        pos.inputs[1].default_value = 0.0
+        nt.links.new(moins.outputs[0], pos.inputs[0])
+        puis = nt.nodes.new("ShaderNodeMath")
+        puis.operation = "POWER"
+        puis.inputs[1].default_value = L["mu"][j]
+        nt.links.new(pos.outputs[0], puis.inputs[0])
+        nt.links.new(puis.outputs[0], emission.inputs["Strength"])
+        emission.inputs["Color"].default_value = (1.0, 1.0, 1.0, 1.0)
+        nt.links.new(emission.outputs[0], sortie.inputs["Surface"])
+        ob = bpy.data.objects.new(f"led{j:02d}", lum)
+        ob.visible_camera = False
+        bpy.context.scene.collection.objects.link(ob)
+        ob.lightgroup = f"led{j:02d}"
+        objets.append(ob)
+    return objets
+
+
+def couche(scene, n_leds):
+    vl = scene.view_layers[0]
+    vl.use_pass_combined = True
+    vl.use_pass_z = True
+    vl.use_pass_normal = True
+    vl.use_pass_material_index = True
+    for nom, genre in AOV:
+        a = vl.aovs.add()
+        a.name, a.type = nom, genre
+    for j in range(n_leds):
+        vl.lightgroups.add(name=f"led{j:02d}")
+    return vl
+
+
+def compositeur(scene, n_leds):
+    scene.use_nodes = True
+    scene.render.use_compositing = True
+    nt = scene.node_tree
+    nt.nodes.clear()
+    rl = nt.nodes.new("CompositorNodeRLayers")
+    images = nt.nodes.new("CompositorNodeOutputFile")
+    images.format.file_format = "OPEN_EXR"
+    images.format.color_depth = "16"
+    images.format.color_mode = "RGB"
+    images.format.exr_codec = "ZIP"
+    images.file_slots.clear()
+    for j in range(n_leds):
+        images.file_slots.new(f"led_{j:02d}_")
+        nt.links.new(rl.outputs[f"Combined_led{j:02d}"], images.inputs[j])
+    images.file_slots.new("toutes_")
+    nt.links.new(rl.outputs["Image"], images.inputs[n_leds])
+    verite = nt.nodes.new("CompositorNodeOutputFile")
+    verite.format.file_format = "OPEN_EXR_MULTILAYER"
+    verite.format.color_depth = "32"
+    verite.format.exr_codec = "ZIP"
+    verite.file_slots.clear()
+    passes = [("materiau", "IndexMA"), ("normale", "Normal"), ("profondeur", "Depth")] + [(n, n) for n, _ in AOV]
+    for i, (nom, sortie) in enumerate(passes):
+        verite.layer_slots.new(nom)
+        nt.links.new(rl.outputs[sortie], verite.inputs[i])
+    return images, verite
+
+
+def placer(desc, k, cam, objets_leds):
+    pose = desc["poses"][k]
+    R, C = np.array(pose["R"]), np.array(pose["C"])
+    M = np.eye(4)
+    M[:3, :3] = R @ OPENCV_VERS_BLENDER
+    M[:3, 3] = C
+    cam.matrix_world = Matrix(M.tolist())
+    L = desc["leds"]
+    for j, ob in enumerate(objets_leds):
+        position = C + R @ np.array(L["position_cam"][j])
+        axe = R @ np.array(L["axe_cam"][j])
+        z = -axe / np.linalg.norm(axe)
+        x = np.cross([0.0, 0.0, 1.0] if abs(z[2]) < 0.9 else [1.0, 0.0, 0.0], z)
+        x /= np.linalg.norm(x)
+        y = np.cross(z, x)
+        T = np.eye(4)
+        T[:3, :3] = np.stack([x, y, z], 1)
+        T[:3, 3] = position
+        ob.matrix_world = Matrix(T.tolist())
+
+
+def cadre(scene, desc, k):
+    c = desc["cadres"][k]
+    W, H = desc["camera"]["largeur"], desc["camera"]["hauteur"]
+    scene.render.border_min_x = c["x0"] / W
+    scene.render.border_max_x = c["x1"] / W
+    scene.render.border_min_y = 1 - c["y1"] / H
+    scene.render.border_max_y = 1 - c["y0"] / H
+
+
+def principal():
+    args = arguments()
+    verite = Path(args.verite).resolve()
+    desc = json.loads((verite / "scene.json").read_text(encoding="utf-8"))
+    brut = Path(args.sortie).resolve() if args.sortie else verite / "brut"
+    scene = bpy.context.scene
+    vider()
+    regler_cycles(scene, desc, args)
+    objet_scene(verite, desc)
+    if not args.sans_plateau:
+        plateau(desc)
+    cam = camera(desc)
+    objets_leds = leds(desc)
+    n = len(objets_leds)
+    couche(scene, n)
+    images, verite_noeud = compositeur(scene, n)
+    poses = args.poses if args.poses else list(range(len(desc["poses"])))
+    graine = desc["graine"] if args.graine is None else args.graine
+    for k in poses:
+        dossier = brut / f"pose_{k:02d}"
+        if (dossier / "fait").exists():
+            continue
+        dossier.mkdir(parents=True, exist_ok=True)
+        placer(desc, k, cam, objets_leds)
+        cadre(scene, desc, k)
+        scene.cycles.seed = graine * 1000 + k
+        images.base_path = str(dossier) + os.sep
+        verite_noeud.base_path = str(dossier / "verite_")
+        debut = time.time()
+        bpy.ops.render.render(write_still=False)
+        duree = time.time() - debut
+        for f in dossier.glob("*_0001.exr"):
+            f.replace(dossier / (f.name[: -len("_0001.exr")] + ".exr"))
+        attendus = [dossier / f"led_{j:02d}.exr" for j in range(n)] + [dossier / "toutes.exr", dossier / "verite.exr"]
+        manquants = [p.name for p in attendus if not p.exists()]
+        if manquants:
+            raise RuntimeError(f"pose {k:02d} : fichiers manquants {manquants}")
+        (dossier / "fait").write_text(json.dumps({"duree_s": duree, "echantillons": scene.cycles.samples,
+                                                  "graine": scene.cycles.seed,
+                                                  "appareil": scene.cycles.device}), encoding="utf-8")
+        print(f"pose {k:02d} : {duree:.1f} s", flush=True)
+    bpy.ops.wm.save_as_mainfile(filepath=str(brut / "scene.blend"))
+
+
+if __name__ == "__main__":
+    principal()
