@@ -24,6 +24,7 @@ La proposition complète est dans `proposition-methode.md`. Elle n'est pas valid
 | Revue critique et chaîne révisée | Faites (E015, E016). La chaîne d'origine tombe à 1 matériau sur un contrôle hors de la famille du modèle. La chaîne révisée est la chaîne par défaut depuis le 2026-12-12, sans être validée |
 | Portage sur PyTorch et GPU | Fait pour les parties lourdes (E017). Mêmes étiquettes que le code d'origine |
 | Contrôle des pics sur les rendus Blender | E018. Pics reproductibles près des positions miroir sur trois sphères synthétiques. Couverture partielle, aucune partition déduite |
+| Segmentation des rendus sans frontière ni nombre de matériaux fournis | E019 à E021. La vérification des pics par point retrouve les deux finitions sur la sphère coupée et la tache de 3 %. Elle recule face à E016 sur le croisement de trois matériaux |
 | D à H. Encodeur appris, hybride, palier à une vue, validation, références | À faire |
 
 Deux chaînes existent dans `matseg/chaine.py` :
@@ -40,12 +41,19 @@ Deux chaînes existent dans `matseg/chaine.py` :
 Sur le réel, aucune des deux ne sépare encore un objet à plusieurs matériaux. La chaîne révisée est choisie par
 défaut, pas validée. Chiffres, réserves et suite dans `TRACKER.md`.
 
+La variante expérimentale E020 propose des matériaux à partir des pics locaux, puis vérifie la largeur
+du reflet GGX sur les mesures de chaque point. Elle suppose des diélectriques isotropes de même F0.
+Sur la tache de 3 %, son IoU passe de 0,954 à 0,829 avec une perturbation de 2° des normales.
+Les deux scènes cibles ont servi au développement. Le transfert aux photos reste à tester.
+
 ## Contenu du dossier
 
 | Fichier | Contenu |
 |---|---|
-| `TRACKER.md` | Suivi de la méthode : questions, décisions, journal, expériences E001 à E018, bibliographie, prochaines étapes |
+| `TRACKER.md` | Questions, décisions, journal, expériences E001 à E021, bibliographie, prochaines étapes |
 | `controle_pics.py`, `figure_pics.py` | Diagnostic autonome E018. NumPy et OpenCV avec EXR pour le calcul, Matplotlib pour la carte. Voir la fiche pour les commandes et fichiers |
+| `matseg/pics_locaux.py`, `matseg/pics_verifies.py` | Découverte locale des profils et variante avec vérification physique par point |
+| `matseg/banc_exr.py`, `comparer_exr.py`, `noter_exr.py`, `planche_exr.py` | Préparation des données, prédiction, évaluation séparée et comparaison visuelle dans le module `matseg` |
 | [Revue du banc](revue-critique-banc.md) | Analyse du 2026-12-13, contrôles des scènes et proposition pour distinguer les pics rares à une vue puis en 3D |
 | `proposition-methode.md` | La méthode proposée, son plan d'expériences, ses critères de réussite |
 | `choix-de-la-methode.md` | Le rapport d'état de l'art qui fonde ce choix de méthode |
@@ -67,6 +75,10 @@ uv run pytest
 Les commandes de chaque étape sont dans `mesures-par-point.md`. Les sorties vont dans `runs/`, qui n'est pas
 versionné. Le bilan de la revue (E015 à E017) se régénère avec `uv run python -m matseg.bilan`, dans
 `runs/E015_bilan/`.
+
+Pour le banc Blender, suivre les commandes PowerShell des fiches E020 et E021 du [suivi](TRACKER.md).
+E020 produit `runs/E020/comparaison.csv` et `runs/E020/comparaison.png`. E021 mesure l'effet du bruit
+sur les normales dans `runs/E021/comparaison.csv`.
 
 ## Conventions de ce dossier
 

@@ -22,7 +22,7 @@ Règles :
 - Ce qui marche, en simulation seulement : des régions étendues de même couleur sont séparées par leur reflet,
   métaux colorés compris. ARI de 0,93 à 1,00 sur les 18 scènes à plusieurs matériaux qui n'ont ni matériau
   minoritaire ni lobe hors modèle (E016).
-- Ce qui échoue en simulation :
+- Ce qui échoue en simulation avec E016 :
   - le nombre de matériaux quand le reflet sort du modèle ajusté : un matériau en trop, ARI de 0,76 et 0,86 (S20)
   - un matériau qui couvre 3 % de la surface : rejeté (S19)
   - le contrôle hors famille : ARI moyen de 0,56, bon nombre de matériaux sur 4 scènes sur 9 (E016)
@@ -32,8 +32,8 @@ Règles :
   - `moka_pot` n'est pas séparé entre métal et plastique : ARI de 0,08 contre une annotation approximative (E016)
 - Pas commencé : rugosité variable (S17), relief fin (S14), BRDF mesurées MERL (S15), encodeur appris (étape D).
 - Calcul : les parties lourdes tournent avec le même code sur processeur et sur GPU (E017).
-- Rendus Blender : E018 confirme que des pics sont détectables sur les sphères synthétiques à géométrie
-  exacte. La couverture est inégale. La localisation d'une frontière reste à démontrer.
+- Rendus Blender : la variante E020 localise les deux finitions sur la sphère et la tache de 3 % sans
+  connaître K. Elle recule face à E016 sur le croisement de trois matériaux. Voir E019 à E021.
 - La suite est dans « Prochaines étapes », en fin de document.
 
 ## Glossaire
@@ -695,6 +695,17 @@ qui sont propres à cette méthode.
   donnent des réponses distinctes aux positions testées. À faire : localiser la séparation à l'aveugle et
   mesurer la robustesse à la saturation, au maillage et au bruit des photos.
 
+### 2026-12-13 Segmentation sans frontière ni nombre imposés
+
+- Codex sur `exp/E019-pics-locaux` depuis `155cd9a`. Lecture commune des EXR, deux variantes,
+  correction des ombres du support pour tous les concurrents, comparaison à E016, essais de sensibilité.
+  Aucun changement de la chaîne par défaut ni du socle.
+- Tests locaux sous Python 3.13 avec `MATERIALS_SEG_DATA` désactivée pour pytest uniquement.
+  18 tests réussis, un test d'intégration ignoré faute de données MARTINE pour `lego` à la résolution `d8`.
+- S18, S19 et S22 progressent sur les rendus (E020). Reste à expliquer le défaut loin du reflet
+  sur `s03` et à tester la méthode sur des photos. Les deux questions relatives à une seule vue et
+  à la recoloration restent ouvertes.
+
 ## Expériences
 
 Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont appris sur Blender est dans
@@ -720,6 +731,9 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E016 | 2026-12-12 | Des coûts robustes, une normale par matériau et une énergie unique règlent-ils les échecs connus ? | en partie : ARI moyen de 0,70 à 0,87 sur les métaux et de 0,19 à 0,56 hors famille. Critères figés non tous tenus, réel non réglé |
 | E017 | 2026-12-12 | Que gagne-t-on à porter les parties lourdes sur PyTorch et sur GPU ? | mêmes étiquettes. Préparation de 50 000 points de `rock` : 486 s avec le code d'origine, 67 s porté sur ce PC, 5 s sur L40S. La T4 n'apporte rien |
 | E018 | 2026-12-13 | Le reflet prévu est-il visible dans les deux demi-rendus ? | Sur la sphère coupée, hors bande de 6 mm de part et d'autre de la coupe, 253 pics sur 253 côté brillant, 0 sur 48 côté mat. Diagnostic ponctuel |
+| E019 | 2026-12-13 | Les pics locaux suffisent-ils ? | Trop de faux positifs et des groupes intermédiaires |
+| E020 | 2026-12-13 | Vérifier les profils sur les points aide-t-il ? | ARI 0,902 sur la sphère, 0,974 sur la tache de 3 %, recul sur les trois matières |
+| E021 | 2026-12-13 | Que coûtent 2° d'erreur sur les normales ? | L'IoU de la petite tache baisse de 0,954 à 0,829 |
 
 Gabarit d'une fiche :
 
@@ -1834,6 +1848,69 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   sous 0,1 de réflectance apparente et 21 274 des 21 277 de `s02a`. Le premier chargeur ne traçait
   que les ombres de l'objet. Rejouer les trois méthodes avec l'intersection du disque de support fournie
   par la scène, sans modifier la segmentation ni employer de seuil d'intensité pour cette correction.
+- Données et commandes. Les quatre tables d'E019 sont complétées par les deux autres scènes au commit
+  `b5f3560`. Prédictions corrigées à `b6b52b9`, notation et figure à `d15ce97`. Commandes PowerShell
+  depuis le dossier de la méthode. La première commande Python régénère les six tables depuis les archives,
+  inutile si elles existent déjà. Les commandes ci-dessous rejouent aussi l'analyse avec le code final.
+
+  ```powershell
+  $env:OMP_NUM_THREADS = '6'
+  $env:OPENBLAS_NUM_THREADS = '1'
+  $scenes = 's01_sphere_coupee','s02a_tache_3','s00_sphere_mate','s00_sphere_brillante','s02b_tache_10','s03_croisement'
+  uv sync --frozen
+  .venv/Scripts/python -m matseg.banc_exr @scenes
+  .venv/Scripts/python -m matseg.comparer_exr e016 @scenes
+  .venv/Scripts/python -m matseg.comparer_exr verifies @scenes
+  .venv/Scripts/python -m matseg.comparer_exr pics @scenes
+  .venv/Scripts/python -m matseg.noter_exr @scenes
+  .venv/Scripts/python -m matseg.planche_exr
+  ```
+
+- Sorties dans `runs/E020/`. Le CSV regroupe les scores. La planche montre les poses 81 et 26, choisies
+  après calcul pour montrer les deux zones. Le fond de référence est évalué sur les mêmes points que les
+  prédictions. L'affichage par plus proche point n'entre pas dans les scores. Le dossier de chaque scène
+  contient les étiquettes, les diagnostics et les scores. Pour rejouer les essais initiaux, ajouter
+  `--sans-plateau` aux commandes de prédiction et de notation. Les sorties initiales vont dans `runs/E019/`.
+- Entrées communes. Les EXR linéaires sont moyennés sur les deux graines par pose et LED puis corrigés de
+  la couleur de la LED, de son anisotropie, de la distance et de la puissance (division par 4π pour la
+  source ponctuelle). Vérification sur la sphère mate à albédo 0,5 de `s00`. Les valeurs HDR dépassant
+  0,9 restent utilisables. Il n'y a pas d'écrêtage du capteur dans ces rendus. Les normales interpolées du
+  modèle et les positions sont connues. Le code de segmentation ne lit ni `materiau_face`, ni attribut
+  de couleur, ni rugosité, ni passe de vérité. Les indices de faces servent uniquement à la notation.
+  Les deux chaînes disposent des mêmes observations, y compris les mêmes masques. La correction retire
+  42 804 mesures sur `s01` et 32 943 sur `s02a`, toutes incidences confondues.
+- `e016` appelle directement `chaine.segmenter_revisee` sans modifier ses paramètres. `pics` est la
+  variante locale d'E019. `verifies` reprend ses scissions, ajuste la largeur sur les points centraux bien
+  observés puis fusionne les candidats de largeurs proches. Grille GGX de 40 valeurs de 0,0025 à 0,95,
+  F0 fixé à 0,04, rapport minimal de largeurs de 1,6. Le diffuseur est ajusté par point et pose sur les LED
+  valides. Une coupe de graphe utilise le log des coûts avec un poids de frontière de 0,12. Aucun seuil
+  de surface fourni. Les réglages sont exploratoires. Les profils locaux et le modèle vérifié restent
+  des variantes de recherche.
+- **Résultats corrigés** sur les 6 000 points de chaque scène. Dans chaque colonne figurent K, ARI et mIoU.
+
+  | Scène | E016 | Pics locaux | Pics vérifiés |
+  |---|---|---|---|
+  | Sphère coupée | 3 / 0,078 / 0,233 | 3 / 0,425 / 0,442 | 2 / 0,902 / 0,951 |
+  | Tache 3 % | 1 / 0,000 / 0,483 | 2 / 0,289 / 0,555 | 2 / 0,974 / 0,976 |
+  | Sphères homogènes prises séparément | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 |
+  | Tache 10 %, contrôle | 2 / 0,033 / 0,371 | 3 / 0,388 / 0,470 | 2 / 0,911 / 0,931 |
+  | Croisement, contrôle | 3 / 0,417 / 0,624 | 2 / 0,365 / 0,399 | 3 / 0,368 / 0,608 |
+
+- Sur la sphère, 150 erreurs dont 148 sur des points vus mais jamais à moins de 6° du reflet.
+  Sur la petite tache, les 208 points positifs du tirage sont retrouvés, avec 10 faux positifs.
+  L'IoU vaut 208/218 = 0,954. Le tirage en aire donne 3,47 % des points pour une tache d'aire 3,00 %.
+  Les 667 points non vus de la sphère et les 1 275 de la seconde scène sont tous mats et bien propagés.
+  L'ARI sur les seuls points vus vaut respectivement 0,891 et 0,973.
+- Le critère est atteint sur les deux scènes de développement. Sur la tache de 10 %, 633 vrais positifs
+  et 87 faux positifs, IoU 0,879. Sur le croisement, E016 reste meilleur. La variante vérifiée classe
+  correctement les 2 904 points ayant au moins une mesure valide à moins de 6° du reflet, mais se trompe
+  sur 959 des 2 225 autres points vus et 546 des 871 non vus. Elle affecte à la finition mate 816 points
+  brillants et 679 satinés. La couverture à 6° sert ici au diagnostic, elle ne remplace pas Q18.
+- Limites : les contrôles reprennent le même dispositif et le même moteur de rendu. Le contrôle à 10 %
+  est de la même famille que la petite tache. Le modèle suppose des diélectriques isotropes à F0 commun.
+  Une même couleur diffuse à l'intérieur des deux scènes cibles ne prouve pas l'invariance à l'albédo.
+  Les normales de rendu sont privilégiées par rapport à une géométrie reconstruite. Un seul tirage de
+  points et un seul partage des poses. Aucune conclusion de transfert à MARTINE.
 
 ### E021. Sensibilité aux normales
 
@@ -1842,6 +1919,18 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   graine 21. Les vues, positions, visibilités et ombres restent inchangées. Recalculer le masque angulaire
   du diffus d'E016. Mêmes métriques qu'E019. Test de sensibilité isolé, sans prétendre reproduire une
   reconstruction réelle.
+- Commandes à `483492d`, notation finale à `d15ce97`, sorties dans `runs/E021/`.
+
+  ```powershell
+  .venv/Scripts/python -m matseg.comparer_exr verifies s01_sphere_coupee s02a_tache_3 --bruit
+  .venv/Scripts/python -m matseg.comparer_exr e016 s01_sphere_coupee s02a_tache_3 --bruit
+  .venv/Scripts/python -m matseg.noter_exr s01_sphere_coupee s02a_tache_3 --bruit --methodes e016 verifies
+  ```
+
+- E016 donne 3 et 1 groupes, ARI de 0,077 et 0,000. La variante vérifiée conserve 2 groupes par objet,
+  ARI de 0,882 puis 0,898, mIoU de 0,941 puis 0,912. Sur la tache, 175 points retrouvés, 33 manqués,
+  3 faux positifs. IoU de 0,829, contre 0,954 sans perturbation. Les petites régions sont sensibles
+  aux erreurs de normales même quand le nombre de matériaux reste juste.
 
 ## Bibliographie
 
@@ -1968,7 +2057,7 @@ en font partie.
 
 ## Prochaines étapes
 
-Ce qui est fait est résumé dans « État au 2026-12-12 », en tête, et détaillé dans le journal.
+Ce qui est fait est résumé dans « État au 2026-12-13 », en tête, et détaillé dans le journal.
 
 1. Le plus urgent, parce que le réel en dépend : une preuve du reflet net qui ne soit pas relative au résidu total
    (S18, S21). Le reflet de la boule est maintenant vu sur 4 % de ses points, il reste à en faire une décision.
@@ -1979,8 +2068,8 @@ Ce qui est fait est résumé dans « État au 2026-12-12 », en tête, et détai
 3. Matériaux minoritaires (S19) : la coupe les délimite, la décision du nombre les rejette.
 4. Juger le graphe sans arêtes entre faces opposées sur un objet réel annoté à parois minces. Le banc simulé ne peut
    pas le faire, sa vérité est plantée dans l'espace.
-5. Utiliser les rendus Blender (premier contrôle E018) pour évaluer la segmentation, avec inter-réflexions,
-   pixels et une simulation explicite de la saturation. Le contrôle `hf` d'E015 reste une simulation par point.
+5. Après E020, mesurer le biais vers le mat sur les zones peu observées de `s03`. Comparer plusieurs
+   tirages, déplacer uniquement les couleurs, tester le bruit du capteur et la saturation avant le réel.
 6. Faire relire l'annotation de `moka_pot` par le groupe, et annoter `plate`, `sneakers` et `lego` (étape C, Q11,
    Q12).
 7. Étape A bis (relief fin, S14) et étape C bis (MERL, S15), sur processeur.
