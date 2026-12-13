@@ -1835,6 +1835,14 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   que les ombres de l'objet. Rejouer les trois méthodes avec l'intersection du disque de support fournie
   par la scène, sans modifier la segmentation ni employer de seuil d'intensité pour cette correction.
 
+### E021. Sensibilité aux normales
+
+- Codex, 2026-12-13, `exp/E019-pics-locaux`. À réglages inchangés, sur `s01` et `s02a`, comparer E016
+  et E020 à une rotation de 2° de chaque normale dans une direction tangente aléatoire indépendante,
+  graine 21. Les vues, positions, visibilités et ombres restent inchangées. Recalculer le masque angulaire
+  du diffus d'E016. Mêmes métriques qu'E019. Test de sensibilité isolé, sans prétendre reproduire une
+  reconstruction réelle.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art

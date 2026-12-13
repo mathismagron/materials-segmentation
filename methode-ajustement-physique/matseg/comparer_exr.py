@@ -5,13 +5,15 @@ from time import perf_counter
 
 import numpy as np
 
-from matseg.banc_exr import DOSSIER, CORRIGE, NOMS, charger
+from matseg.banc_exr import DOSSIER, CORRIGE, PERTURBE, NOMS, charger, perturber
 
 
-def predire(nom, methode, plateau=True):
-    dossier = (CORRIGE if plateau else DOSSIER) / nom
+def predire(nom, methode, plateau=True, bruit=False):
+    dossier = (PERTURBE if bruit else CORRIGE if plateau else DOSSIER) / nom
     dossier.mkdir(parents=True, exist_ok=True)
     d = charger(nom, plateau)
+    if bruit:
+        perturber(d)
     if methode == "e016":
         from matseg.chaine import segmenter_revisee
         debut = perf_counter()
@@ -40,7 +42,9 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("methode", choices=["e016", "pics", "verifies"])
     ap.add_argument("scenes", nargs="+", choices=NOMS)
-    ap.add_argument("--sans-plateau", action="store_true", help="rejouer la préparation initiale E019")
+    options = ap.add_mutually_exclusive_group()
+    options.add_argument("--sans-plateau", action="store_true", help="rejouer la préparation initiale E019")
+    options.add_argument("--bruit", action="store_true", help="E021, 2 degrés sur chaque normale")
     args = ap.parse_args()
     for nom in args.scenes:
-        predire(nom, args.methode, not args.sans_plateau)
+        predire(nom, args.methode, not args.sans_plateau, args.bruit)

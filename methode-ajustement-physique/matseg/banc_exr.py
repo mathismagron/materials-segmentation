@@ -16,6 +16,7 @@ from matseg.verification import HORS_REFLET
 
 DOSSIER = Path("runs/E019")
 CORRIGE = Path("runs/E020")
+PERTURBE = Path("runs/E021")
 NOMS = ("s01_sphere_coupee", "s02a_tache_3", "s00_sphere_mate", "s00_sphere_brillante",
         "s02b_tache_10", "s03_croisement")
 
@@ -32,6 +33,17 @@ def ombres_plateau(p, l, sources, plateau):
     intersection = relatif[i] + t[:, None] * l[i, j]
     ombre[i, j] = np.linalg.norm(intersection, axis=1) <= plateau["rayon"]
     return ombre
+
+
+def perturber(d):
+    n = d["n"]
+    t = normer(np.cross(n, np.random.default_rng(21).standard_normal(n.shape)))
+    angle = np.radians(2.)
+    d["n"] = np.cos(angle)*n + np.sin(angle)*t
+    d["n0"] = d["n"][d["vus"]]
+    h = normer(d["l"] + d["v"][:, None])
+    nh = np.einsum("njk,nk->nj", h, d["n"][d["point"]])
+    d["ok"] = (d["drapeaux"] == 0) & (nh < np.cos(np.radians(HORS_REFLET)))
 
 
 def charger(nom, plateau=True):

@@ -8,7 +8,7 @@ import numpy as np
 from scipy.optimize import linear_sum_assignment
 
 from matseg.ajustement import ari
-from matseg.banc_exr import DOSSIER, CORRIGE, NOMS, racine
+from matseg.banc_exr import DOSSIER, CORRIGE, PERTURBE, NOMS, racine
 
 
 def verite(nom):
@@ -37,8 +37,8 @@ def scores(y, z, vus):
     return stats, aligned
 
 
-def noter(nom, methodes, plateau=True):
-    dossier = (CORRIGE if plateau else DOSSIER) / nom
+def noter(nom, methodes, plateau=True, bruit=False):
+    dossier = (PERTURBE if bruit else CORRIGE if plateau else DOSSIER) / nom
     labels = {m: np.load(dossier / (m + ".npy")) for m in methodes}
     y = verite(nom)
     with np.load(DOSSIER / nom / "mesures.npz") as f:
@@ -53,7 +53,9 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("scenes", choices=NOMS, nargs="+")
     ap.add_argument("--methodes", nargs="+", choices=["e016", "pics", "verifies"], default=["e016", "pics", "verifies"])
-    ap.add_argument("--sans-plateau", action="store_true")
+    options = ap.add_mutually_exclusive_group()
+    options.add_argument("--sans-plateau", action="store_true")
+    options.add_argument("--bruit", action="store_true")
     args = ap.parse_args()
     for nom in args.scenes:
-        noter(nom, args.methodes, not args.sans_plateau)
+        noter(nom, args.methodes, not args.sans_plateau, args.bruit)
