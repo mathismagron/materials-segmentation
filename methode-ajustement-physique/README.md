@@ -6,8 +6,9 @@ Une des méthodes du projet, sur la branche `methode/ajustement-physique`. Le pr
 ## Principe
 
 - On rassemble, pour chaque point de la surface, toutes ses mesures sur toutes les vues et toutes les LED.
-- Un ajustement physique par objet cherche quelques lobes de reflet partagés. La couleur diffuse de chaque point est
-  éliminée par le calcul : elle ne pèse jamais sur le choix du matériau.
+- Un ajustement physique par objet cherche quelques lobes de reflet partagés. Chaque point a sa propre couleur
+  diffuse, ajustée pour chaque hypothèse de matériau. L'invariance à la couleur reste à vérifier hors modèle
+  (E016).
 - Un encodeur appris par point est prévu en complément. Il n'est pas commencé.
 
 La proposition complète est dans `proposition-methode.md`. Elle n'est pas validée par les encadrants.
@@ -43,6 +44,7 @@ défaut, pas validée. Chiffres, réserves et suite dans `TRACKER.md`.
 | Fichier | Contenu |
 |---|---|
 | `TRACKER.md` | Suivi de la méthode : questions, décisions, journal, expériences E001 à E017, bibliographie, prochaines étapes |
+| [Revue du banc](revue-critique-banc.md) | Analyse du 2026-12-13, contrôles des scènes et proposition pour distinguer les pics rares à une vue puis en 3D |
 | `proposition-methode.md` | La méthode proposée, son plan d'expériences, ses critères de réussite |
 | `choix-de-la-methode.md` | Le rapport d'état de l'art qui fonde ce choix de méthode |
 | `mesures-par-point.md` | Le code : comment le lancer, format de la table des mesures, vérifications, temps de calcul, chaîne de segmentation |

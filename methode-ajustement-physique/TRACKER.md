@@ -228,6 +228,13 @@ Ce que cette méthode apporte aux points ouverts du socle :
     statistique par région les sépare peut-être là où le résidu moyen échoue. Rien n'est mesuré.
   - Premier test : les deux sphères, une région chacune.
   - Lien avec Q13 : une découpe par la géométrie ne demande pas de segmenteur d'images.
+  - Complément proposé le 2026-12-13 dans [la revue du banc](revue-critique-banc.md). Comparer les pics par
+    occasion de les voir, à plusieurs échelles. Les deux sphères seules ne testent pas la localisation d'une
+    frontière. Contrôler aussi une surface lisse coupée en deux et un objet à facettes d'une seule matière.
+- [ ] Une vue et P8. Comment proposer des candidats quand aucune observation ne conserve 30 LED valides ?
+  Distinguer une zone sans information d'une zone mate. Voir la revue du banc.
+- [ ] Invariance à l'albédo. À géométrie et matériaux fixés, la partition tient-elle si on déplace uniquement les
+  frontières de couleur diffuse ? Voir le contrôle du maillage de `s03` dans la revue du banc.
 
 `choix-de-la-methode.md` et `proposition-methode.md` donnent une réponse provisoire à S1 et S8. Les fiches E007 à
 E016 répondent en partie à S2, S3, S5 et S6 (voir chaque question).
@@ -668,6 +675,14 @@ qui sont propres à cette méthode.
   directement dans `methode/ajustement-physique`, puis supprimée. Le changement du socle a été poussé sur `main`
   sans demande de fusion, à sa demande : c'est un écart à la règle, qui en demande toujours une pour `main`.
 - Reste à faire : voir « Prochaines étapes ».
+
+### 2026-12-13 Revue du banc et du passage à une vue
+
+- Auteur : Codex. Branche : `docs/revue-critique-banc`, depuis `0ca12c4`.
+- Lecture du socle, des propositions, des fiches et du code. Inspection des entrées du banc Blender hors dépôt.
+  Voir [la revue du banc](revue-critique-banc.md) pour les vérifications reproductibles et les pistes à discuter.
+- Aucune décision de méthode. Aucune nouvelle expérience de segmentation. Restent à tester la sélection des
+  candidats à une vue, la détection locale des pics et la stabilité quand seule la couleur diffuse change.
 
 ## Expériences
 
@@ -1727,7 +1742,8 @@ Références à vérifier avant usage. Cocher une fois lue, avec une ligne de r�
 Sélection de matériaux apprise et segmentation 3D :
 
 - [ ] Fischer et al., *SAMa: material-aware 3D selection and segmentation*, 3DV 2026. Similarité de matériau par SAM2
-  affiné, remontée en 3D. Source d'inspiration et référence à battre.
+  affiné, remontée en 3D. [Page des auteurs](https://mfischer-ucl.github.io/sama/) avec code et modèle consultée
+  le 2026-12-13. Reste à lire en entier et à reproduire.
 - [ ] Sharma et al., *Materialistic: selecting similar materials in images*, SIGGRAPH 2023.
 - [ ] Guerrero-Viu et al., *Fine-grained spatially varying material selection in images* (DuMaS), SIGGRAPH Asia 2025.
   Deux niveaux, texture et sous-texture.
@@ -1741,6 +1757,9 @@ Segmentation et regroupement par la réflectance sous éclairage variable :
 - [ ] Nam et al., *Practical SVBRDF acquisition of 3D objects with unstructured flash photography*, SIGGRAPH Asia 2018.
   Initialisation par k-means sur la couleur, exactement ce qu'on veut éviter.
 - [ ] Chung et al., *Differentiable inverse rendering with interpretable basis BRDFs*, CVPR 2025. Nombre de bases adaptatif.
+- [ ] Wiersma et al., [*Uncertainty for SVBRDF Acquisition using Frequency Analysis*](https://svbrdf-uncertainty.github.io/),
+  SIGGRAPH 2025. Page des auteurs consultée le 2026-12-13. Mesurer l'incertitude d'acquisition selon les vues et
+  les lumières. À lire en entier pour Q18.
 
 Reconnaissance de matériaux par classes (écartée, pour mémoire) :
 
@@ -1825,7 +1844,8 @@ Ce qui est fait est résumé dans « État au 2026-12-12 », en tête, et détai
 
 1. Le plus urgent, parce que le réel en dépend : une preuve du reflet net qui ne soit pas relative au résidu total
    (S18, S21). Le reflet de la boule est maintenant vu sur 4 % de ses points, il reste à en faire une décision.
-   Piste liée : décider par région (S22), en appui seulement.
+   Piste liée : décider par région (S22), en appui seulement. [Contrôles proposés](revue-critique-banc.md) pour
+   isoler l'effet des régions, du nombre de matériaux et de la couleur, y compris à une vue.
 2. Un modèle de reflet plus riche par matériau, deux lobes ou une plage de rugosités : il vise à la fois les
    matériaux en trop quand le lobe sort du modèle (S20) et la rugosité variable (S17), pas commencée.
 3. Matériaux minoritaires (S19) : la coupe les délimite, la décision du nombre les rejette.
