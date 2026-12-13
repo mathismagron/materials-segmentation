@@ -12,9 +12,10 @@ Ce qui suit distingue trois choses : ce qui est **mesuré** (avec la fiche qui l
 
 **Complément du 2026-12-14.** Depuis ce bilan, E036 a identifié un biais du contrôle d'E032 à 6 000 points.
 Pour E018, les intensités décident seulement si les deux morceaux restent distincts. Sur les deux formes
-supplémentaires du banc, une rotation du plan de coupe suffit à perdre la séparation. E037 corrige les occasions
+supplémentaires du banc, une rotation du plan de coupe suffit à perdre la séparation. E037 pondère les occasions
 de voir les pics et retrouve le nombre, sans localiser assez précisément. E038 isole l'effet des points jamais
-vus dans la propagation d'E016. Voir les trois fiches du [suivi](TRACKER.md). Le tableau ci-dessous reste
+vus dans la propagation d'E016. E039 attribue le gain sur le plastique unique au retrait du doublement du
+diffus. Voir les quatre fiches du [suivi](TRACKER.md). Le tableau ci-dessous reste
 celui du 2026-12-13 et le choix d'une méthode reste ouvert.
 
 - **Ce qu'on sait faire.** Pour chaque point du maillage, la table des mesures réunit toutes ses observations : vues,

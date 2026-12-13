@@ -13,7 +13,7 @@ matière ni de vérité. Aucune ne reçoit le nombre de matériaux, sauf la réf
 
 ## Réponse courte au 2026-12-14
 
-Le [suivi](TRACKER.md) ajoute E036 à E038. À la densité d'E032, la frontière d'E018 quand elle sépare
+Le [suivi](TRACKER.md) ajoute E036 à E039. À la densité d'E032, la frontière d'E018 quand elle sépare
 est celle de deux groupes de positions. Elle mérite donc de servir de référence pour décider de fusionner
 deux morceaux, avec une réserve forte sur la localisation. Sur les deux formes du banc testées en simulation,
 E037 tient mieux la couleur qu'E020 F et suit les deux orientations, avec une précision insuffisante.
@@ -110,7 +110,8 @@ n'est pas au tableau de bord.
   puis un coût de Poisson affecte chaque fenêtre. Propagation par proximité pour les fenêtres sans avis.
 - **Limite**. Le profil de l'objet mélange les matières. Le nombre juste et une bonne stabilité sur les
   deux formes d'E036 ne suffisent pas, les frontières restent décalées. Pas d'essai sur les photos réelles.
-  Commande et comparaison à E020 F dans E037. Le tableau de bord des trois jeux reste inchangé.
+  Commande et comparaison à E020 F dans E037. E039 montre que le seuil absolu seul évite les fausses
+  séparations sur le plastique unique de ces deux formes. Le tableau de bord des trois jeux reste inchangé.
 
 ### E023, profils de pics locaux (Mathis)
 

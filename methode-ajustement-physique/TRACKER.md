@@ -69,9 +69,10 @@ Bilan d'ensemble, leçons et perspectives : [etat-et-perspectives.md](etat-et-pe
   tiennent pas. La couleur ne dirige pas
   leurs séparations, mais elle change le bruit, et ces méthodes, qui coupent déjà une matière par la géométrie,
   basculent. La fuite par la forme du diffus est fermée par construction (E034).
-- E036 à E038. En simulation sur deux autres formes, le contrôle d'E032 peut être tenu en gardant un
+- E036 à E039. En simulation sur deux autres formes, le contrôle d'E032 peut être tenu en gardant un
   seul groupe ou grâce à la position seule. E037 retrouve le nombre mais manque de précision. La propagation
   d'E016 aux points invisibles amplifie parfois un petit changement sur les points vus. Aucun changement de chaîne.
+  Dans les huit essais à une matière, retirer le seuil relatif au diffus suffit à éviter les fausses séparations.
 - La suite est dans « Prochaines étapes », en fin de document.
 
 ## Glossaire
@@ -1044,7 +1045,11 @@ qui sont propres à cette méthode.
   sont simulées, y compris pour `s05_rock`. Les tests sur le vrai `rock_d8` et sur `lego_d8` restent à faire.
 - Vérification sur Windows dans l'environnement du projet. Avec la racine du banc seule, le test sur les photos
   de `lego` échoue faute de `sfm.json`. Sans `MATERIALS_SEG_DATA`, `.venv\Scripts\python.exe -m pytest -q -rs`
-  donne 49 tests réussis, celui sur les photos ignoré.
+  donne 50 tests réussis, celui sur les photos ignoré. Les bilans relus depuis les étiquettes d'E036 et E037
+  sont identiques aux originaux. Sur une scène jouet à 64 points, 8 vues et 30 LED, les six simulations d'E032
+  avec le code modifié redonnent les mêmes intensités bit à bit qu'au commit `6d2c249`.
+- E039 isole les changements d'E037. Le gain sur le plastique unique vient du retrait du doublement du
+  diffus. Reste à le vérifier sur le réel, où le seuil absolu dépend de la calibration.
 
 ## Expériences
 
@@ -1091,6 +1096,7 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E036 | 2026-12-14 | Que disent la position seule, le bruit seul et une autre coupe ? | En tournant le plan, E018 passe à un seul groupe sur les deux formes |
 | E037 | 2026-12-14 | Corriger les pics par angle aide-t-il ? | Nombre juste 24 fois sur 24, frontières insuffisamment précises |
 | E038 | 2026-12-14 | Quel rôle jouent les points jamais vus ? | Sur une coupe de `s04`, ils concentrent 710 des 764 changements entre A et B |
+| E039 | 2026-12-14 | Est-ce le seuil ou la correction angulaire qui évite les fausses séparations ? | Avec ou sans correction, retirer le doublement du diffus fait passer les fausses séparations de 6 sur 8 à 0 |
 
 Gabarit d'une fiche :
 
@@ -3567,7 +3573,7 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
 - Bilan. E037 est stable sur les six cas et trouve le nombre 24 fois sur 24 contre 18 pour E020 F.
   La justesse recule sur les deux premiers plans et progresse sur les deux seconds. Seuls les deux cas
   à une matière réussissent, contre aucun pour E020 F. Critère non tenu. Pas de passage sur les trois jeux.
-  Comparer le seuil seul et la correction angulaire seule avant d'attribuer le gain à l'une des deux.
+  La comparaison du seuil seul et de la correction angulaire seule suit en E039.
 
 ### E038. Que coûte la propagation d'E016 sur les points jamais vus ?
 
@@ -3626,6 +3632,35 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   simulations d'une matière et les réussites complètes d'E036. Rapporter le pire ARI matière par coupe.
   Ne retenir un avantage systématique des angles sur les frontières que si ce minimum progresse ou reste
   égal sur chaque coupe à seuil fixé, avec au moins une amélioration stricte. Ne pas extrapoler aux photos.
+- Protocole `8dfc35f`, code `dd9c691`. Même environnement et mêmes tables qu'E036. Les trois variantes
+  sont accessibles dans le contrôle uniquement. Sorties dans `runs/E039/<objet>.json` et dans les sous-dossiers
+  par scène. La quatrième colonne de résultats ci-dessous vient du cache d'E037.
+
+  ```powershell
+  .venv\Scripts\python.exe -u -m matseg.controle_couleur s04_facettes --etendu --sortie runs/E039 --methodes e039_double_brut e039_double_angles e039_absolu_brut
+  .venv\Scripts\python.exe -u -m matseg.controle_couleur s05_rock --etendu --sortie runs/E039 --methodes e039_double_brut e039_double_angles e039_absolu_brut
+  ```
+
+- Résultats. « Double » exige un excès supérieur ou égal au maximum entre 0,1 et la prédiction diffuse.
+  « Absolu » ne conserve que 0,1. « Brut » compte les occasions sans pondération angulaire. Les quatre
+  dernières lignes donnent le minimum de l'ARI matière sur les quatre essais.
+
+  | Mesure | Double, brut | Double, angles | Absolu, brut | Absolu, angles (E037) |
+  |---|---:|---:|---:|---:|
+  | Fausses séparations sur 8 | 6 | 6 | 0 | 0 |
+  | Cas réussis sur 6 | 0 | 0 | 2 | 2 |
+  | Facettes, 1 | 0,7992 | 0,7968 | 0,8016 | 0,7992 |
+  | Facettes, 2 | 0,8612 | 0,8686 | 0,8748 | 0,8830 |
+  | Rocher, 1 | 0,8464 | 0,8415 | 0,8403 | 0,8384 |
+  | Rocher, 2 | 0,8269 | 0,8244 | 0,8538 | 0,8470 |
+
+- Conclusion. À décision identique, supprimer le doublement suffit à prévenir les six fausses séparations
+  des essais colorés. Les deux essais gris passaient déjà. La correction angulaire améliore le pire ARI sur
+  une seule coupe sur quatre à chacun des deux seuils. Son avantage systématique n'est donc pas établi.
+  Les quatre combinaisons trouvent deux groupes sur les seize essais à deux matières, mais aucune ne localise
+  suffisamment bien les frontières. Les essais réutilisent les mêmes deux formes et les mêmes tirages.
+  Pour un prochain test indépendant, garder le seuil absolu sans pondération comme référence simple.
+  Son intérêt sur des réflectances réelles mal calibrées reste à établir.
 
 ## Bibliographie
 
@@ -3773,10 +3808,10 @@ ou des extraits, sauf mention :
 
 Ce qui est fait est résumé dans « État au 2026-12-14 », en tête, et détaillé dans le journal.
 
-Priorité proposée après E036 à E038. Rejouer le contrôle étendu sur `lego_d8` et `rock_d8` de MARTINE.
+Priorité proposée après E036 à E039. Rejouer le contrôle étendu sur `lego_d8` et `rock_d8` de MARTINE.
 Faire varier le nombre de points et tester une frontière courbe indépendante des axes de l'objet. Garder les
-scores sur tous les points et isoler aussi ceux sans mesure. Pour E037, séparer l'effet du seuil de celui
-des angles. Pour E038, tester en masquant des zones **observées** dont on connaît l'étiquette.
+scores sur tous les points et isoler aussi ceux sans mesure. Tester la sensibilité du seuil absolu à une
+erreur d'échelle. Pour E038, tester en masquant des zones **observées** dont on connaît l'étiquette.
 
 000. Après E030 à E035 (2026-12-13) :
      - le contrôle par changement de couleur (E032) est obligatoire pour toute méthode. Le second tirage

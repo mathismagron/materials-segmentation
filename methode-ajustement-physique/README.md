@@ -19,7 +19,7 @@ perspectives, calendrier jusqu'au 2027-01-26).
 
 ## État au 2026-12-14
 
-**Derniers contrôles, E036 à E038.** À 6 000 points, E018 décide si les deux morceaux doivent fusionner.
+**Derniers contrôles, E036 à E039.** À 6 000 points, E018 décide si les deux morceaux doivent fusionner.
 Leur frontière est imposée par la géométrie. Pour tester sa localisation, on tourne la séparation entre deux
 plastiques simulés et on distingue stabilité et justesse. Les résultats sur deux formes du banc restent
 expérimentaux. E016 reste la chaîne par défaut. Voir les [fiches et commandes](TRACKER.md#expériences).
@@ -43,6 +43,7 @@ expérimentaux. E016 reste la chaîne par défaut. Voir les [fiches et commandes
 | Frontière et bruit de mesure | E036. Les deux plastiques peuvent aboutir à un seul groupe stable. Le témoin sans image mesure la contribution du découpage par position |
 | Pics corrigés par angle | E037 (`matseg/pics_angles.py`). Bon nombre de groupes sur 24 simulations, ARI insuffisant pour les deux coupes sur chaque forme. Hors chaîne |
 | Points jamais vus | E038 (`matseg/prolongement.py`). Sur les facettes, changer uniquement la propagation d'E016 améliore la justesse mais ne tient pas le critère de stabilité fixé. Hors chaîne |
+| Effet du seuil des pics | E039. Retirer le doublement du diffus évite les six fausses séparations sur huit essais à une matière, même sans correction angulaire. Calibration absolue à vérifier sur le réel |
 | D à H. Encodeur appris, hybride, palier à une vue, validation, références | À faire |
 
 Deux chaînes existent dans `matseg/chaine.py` :
