@@ -3498,6 +3498,26 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   pas corrigé, et l'excès absolu suppose l'échelle photométrique connue. Un reflet faible peut rester invisible.
   La comparaison de la variante complète ne mesure pas l'effet individuel de chaque changement.
 
+### E038. Que coûte la propagation d'E016 sur les points jamais vus ?
+
+- Question posée pendant E036, après lecture de la première coupe de `s04`. Sur les points vus seulement,
+  l'ARI matière d'E016 y dépasse 0,95 pour A et B. Tous points confondus il vaut 0,49 et 0,87. Le changement de
+  couleur fait-il surtout basculer une grande zone sans mesure, par la coupe de graphe ?
+- Auteur et branche. Un agent à la demande de Mathis, même branche qu'E036. Ce diagnostic est conçu sur le
+  premier plan de `s04`. Les autres partitions à deux matières d'E016 n'ont pas encore été examinées.
+- Essai sur les étiquettes en cache d'E036. Figer les étiquettes de tous les points vus d'E016. Remplacer
+  uniquement les points jamais vus par le plus proche point vu en distance euclidienne, ou par un prolongement
+  harmonique sur le graphe non pondéré d'E016 (10 voisins symétrisés). Résoudre une fonction par classe,
+  valant 0 ou 1 sur les points vus et la moyenne des voisins ailleurs. Prendre le maximum. Composante
+  sans point vu, repli sur le plus proche point vu. Aucune étiquette de vérité ne guide la propagation.
+- Rapporter les six cas d'E036 sur tous les points et l'ARI sur les points vus. Mesurer aussi combien
+  d'étiquettes changent entre A et B sur chaque zone après permutation optimale sur les points vus.
+  Critères de cette analyse exploratoire, sans retoucher E016. Sur la première coupe de `s04`, ARI A-B
+  d'au moins 0,9 et amélioration du pire ARI matière des quatre essais. Sur les trois autres coupes, ne
+  pas dégrader le pire ARI de plus de 0,01. Rapporter séparément les réussites au sens d'E036.
+- Il s'agit d'une ablation après prédiction. La décision du nombre et la coupe aux points vus dépendent
+  encore du graphe complet. Une zone invisible n'acquiert aucune information photométrique par ce procédé.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
