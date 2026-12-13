@@ -168,7 +168,7 @@ def lancer_rayons(sfm_cam, k, maillage, rayons, sous=2, cadre=None):
                      np.ones(gx.size)] @ sfm_cam.R[k].T)
     o = np.broadcast_to(sfm_cam.C[k], d.shape)
     face = np.full(gx.size, -1)
-    i_rayon, i_face = rayons.intersects_id(o, d, multiple_hits=False)[:2]
+    i_face, i_rayon = rayons.intersects_id(o, d, multiple_hits=False)[:2]
     face[i_rayon] = i_face
     return face.reshape(gy.shape)
 
@@ -245,7 +245,41 @@ def lecteur(scene, brut, poses, chemin_lecteur=None):
     return resultat
 
 
-CONTROLES = {"radiometrie": radiometrie, "somme": somme, "bruit_mc": bruit_mc, "cameras_et_verite": cameras_et_verite,
+def contre_martine(scene, brut, poses):
+    """s05_rock contre les vraies images de rock (moins l'image noire), aux mêmes poses et LED.
+    Si caméras, LED et plateau sont justes, le rapport réel / rendu ne dépend pas de la LED."""
+    from banc.commun import martine
+    import matplotlib.image as mpimg
+    reel = martine() / "rock" / "mvps" / "d8"
+    exclues = json.loads((martine() / "docs" / "mvps_led_exclusions.json").read_text(encoding="utf-8"))
+    rapports, correlations = [], []
+    for k in poses:
+        objet = binary_erosion(verite_pose(brut, k)["objet"] > 0.999, iterations=3)
+        masque = mpimg.imread(reel / "masks" / f"pose_{k:02d}.png")
+        masque = (masque[..., 0] if masque.ndim == 3 else masque) > 0.5
+        zone = objet & binary_erosion(masque, iterations=3)
+        noire = lire_exr(reel / "dark" / f"pose_{k:02d}.exr")
+        par_led = []
+        for j in range(N_LED):
+            if k in exclues["all_objects"]["leds"].get(str(j), []):
+                continue
+            r = (lire_exr(reel / "images" / f"pose_{k:02d}" / f"lighting_{j:02d}.exr") - noire)[zone].mean(1)
+            s = lire_exr(brut / f"pose_{k:02d}" / f"led_{j:02d}.exr")[zone].mean(1)
+            bon = s > 0.1 * np.median(s[s > 0])
+            par_led.append(np.median(r[bon] / s[bon]))
+            correlations.append(np.corrcoef(np.log(np.maximum(r[bon], 1e-5)), np.log(s[bon]))[0, 1])
+        par_led = np.array(par_led)
+        rapports.append(par_led / np.median(par_led))
+    rapports = np.concatenate(rapports)
+    resultat = {"poses": poses, "rapport_reel_sur_rendu_par_led_ecart_relatif_q05_q95":
+                np.percentile(rapports, [5, 95]).tolist(),
+                "rapport_ecart_type_relatif": float(rapports.std()),
+                "correlation_log_pixels_mediane": float(np.median(correlations))}
+    resultat["ok"] = bool(resultat["rapport_ecart_type_relatif"] < 0.05)
+    return resultat
+
+
+CONTROLES = {"contre_martine": contre_martine, "radiometrie": radiometrie, "somme": somme, "bruit_mc": bruit_mc, "cameras_et_verite": cameras_et_verite,
              "lecteur": lecteur}
 
 

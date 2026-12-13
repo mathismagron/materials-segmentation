@@ -6,6 +6,7 @@ Lit `verite/brut/` (sortie de `blender/rendre.py`) et écrit `mvps/d8/`, `gt/` e
 import argparse
 import json
 import shutil
+from concurrent.futures import ProcessPoolExecutor
 
 import matplotlib.image as mpimg
 import numpy as np
@@ -58,7 +59,8 @@ def images_noires(images, noire, masque):
     return np.flatnonzero(p99 < 0.02 * np.median(p99))
 
 
-def finaliser(nom, supprimer_brut=False):
+def finaliser_pose(nom, k):
+    """Une pose : images bruitées, image noire, masque et vérité. Renvoie les LED dont l'image est noire."""
     dossier = synthetique() / nom
     verite = dossier / "verite"
     brut = verite / "brut"
@@ -67,41 +69,51 @@ def finaliser(nom, supprimer_brut=False):
     a, b = np.array(reglages["bruit"]["a"]), np.array(reglages["bruit"]["b"])
     o = np.array(reglages["bruit"]["decalage_noir"])
     mvps = dossier / "mvps" / TIER
+    d = brut / f"pose_{k:02d}"
+    if not (d / "fait").exists():
+        raise FileNotFoundError(f"pose {k:02d} non rendue : {d}")
+    v = verite_pose(brut, k)
+    masque = v["objet"] > 0.5
+    zone = distance_transform_edt(~masque) <= MARGE_FOND_PX
+    hasard = np.random.default_rng([desc["graine"], k])
+    noire = np.where(zone[..., None], o + hasard.normal(size=zone.shape + (3,)) * np.sqrt(a), 0.0)
+    noire = np.clip(noire, 0, 1).astype(np.float32)
+    ecrire_exr(mvps / "dark" / f"pose_{k:02d}.exr", noire)
+    images = []
+    for j in range(N_LED):
+        propre = np.maximum(lire_exr(d / f"led_{j:02d}.exr").astype(np.float64), 0)
+        bruit = hasard.normal(size=propre.shape) * np.sqrt(a + b * propre)
+        image = np.where(zone[..., None], np.clip(propre + o + bruit, 0, 1), 0.0).astype(np.float32)
+        ecrire_exr(mvps / "images" / f"pose_{k:02d}" / f"lighting_{j:02d}.exr", image)
+        images.append(image)
+    ecrire_png_gris(mvps / "masks" / f"pose_{k:02d}.png", masque * 255)
+
+    p = verite / f"pose_{k:02d}"
+    identifiant = np.rint(v["materiau"]).astype(np.uint8)
+    ecrire_png_gris(p / "materiau.png", identifiant)
+    voisins = [np.roll(np.roll(identifiant, dy, 0), dx, 1) for dy in (-1, 0, 1) for dx in (-1, 0, 1)]
+    pur = np.all([x == identifiant for x in voisins], 0) & (identifiant > 0)
+    ecrire_png_gris(p / "purete.png", pur * 255)
+    ecrire_exr(p / "albedo.exr", v["albedo"][..., :3])
+    ecrire_exr(p / "normale.exr", v["normale"], demi=False)
+    profondeur = np.where(v["profondeur"] < 1e9, v["profondeur"], 0)
+    ecrire_exr(p / "profondeur.exr", profondeur, demi=False)
+    return k, [int(j) for j in images_noires(images, noire, masque)]
+
+
+def finaliser(nom, supprimer_brut=False, processus=8):
+    dossier = synthetique() / nom
+    verite = dossier / "verite"
+    brut = verite / "brut"
+    desc = json.loads((verite / "scene.json").read_text(encoding="utf-8"))
+    mvps = dossier / "mvps" / TIER
     n_poses = len(desc["poses"])
     noires_scene = {}
-    for k in range(n_poses):
-        d = brut / f"pose_{k:02d}"
-        if not (d / "fait").exists():
-            raise FileNotFoundError(f"pose {k:02d} non rendue : {d}")
-        v = verite_pose(brut, k)
-        masque = v["objet"] > 0.5
-        zone = distance_transform_edt(~masque) <= MARGE_FOND_PX
-        hasard = np.random.default_rng([desc["graine"], k])
-        noire = np.where(zone[..., None], o + hasard.normal(size=zone.shape + (3,)) * np.sqrt(a), 0.0)
-        noire = np.clip(noire, 0, 1).astype(np.float32)
-        ecrire_exr(mvps / "dark" / f"pose_{k:02d}.exr", noire)
-        images = []
-        for j in range(N_LED):
-            propre = np.maximum(lire_exr(d / f"led_{j:02d}.exr").astype(np.float64), 0)
-            bruit = hasard.normal(size=propre.shape) * np.sqrt(a + b * propre)
-            image = np.where(zone[..., None], np.clip(propre + o + bruit, 0, 1), 0.0).astype(np.float32)
-            ecrire_exr(mvps / "images" / f"pose_{k:02d}" / f"lighting_{j:02d}.exr", image)
-            images.append(image)
-        ecrire_png_gris(mvps / "masks" / f"pose_{k:02d}.png", masque * 255)
-        for j in images_noires(images, noire, masque):
-            noires_scene.setdefault(str(int(j)), []).append(k)
-
-        p = verite / f"pose_{k:02d}"
-        identifiant = np.rint(v["materiau"]).astype(np.uint8)
-        ecrire_png_gris(p / "materiau.png", identifiant)
-        voisins = [np.roll(np.roll(identifiant, dy, 0), dx, 1) for dy in (-1, 0, 1) for dx in (-1, 0, 1)]
-        pur = np.all([x == identifiant for x in voisins], 0) & (identifiant > 0)
-        ecrire_png_gris(p / "purete.png", pur * 255)
-        ecrire_exr(p / "albedo.exr", v["albedo"][..., :3])
-        ecrire_exr(p / "normale.exr", v["normale"], demi=False)
-        profondeur = np.where(v["profondeur"] < 1e9, v["profondeur"], 0)
-        ecrire_exr(p / "profondeur.exr", profondeur, demi=False)
-        print(f"pose {k:02d} finalisée", flush=True)
+    with ProcessPoolExecutor(processus) as groupe:
+        for k, noires in groupe.map(finaliser_pose, [nom] * n_poses, range(n_poses)):
+            for j in noires:
+                noires_scene.setdefault(str(j), []).append(k)
+    print(f"{n_poses} poses finalisées", flush=True)
 
     shutil.copyfile((synthetique() / "sources" / "reglages_martine.json"), verite / "reglages_martine.json")
     sfm = sfm_synthetique(n_poses)

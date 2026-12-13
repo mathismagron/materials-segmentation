@@ -121,9 +121,51 @@ Chaque scène de contrôle passe ces contrôles avant le rendu des suivantes (`b
 5. **Vérité terrain** : identifiant par pixel contre identifiant des faces projetées.
 6. **Bruit** : bruit de Monte-Carlo par LED (deux graines) devant le bruit de capteur de MARTINE.
 
+## Régénérer le banc
+
+Depuis `banc-synthese/`, avec `uv` et la variable `MATERIALS_SEG_DATA` posée (sur le PC de développement,
+`$env:MATERIALS_SEG_DATA = "D:/materials-seg-data"`). Blender 4.2.8 seulement : le portable sur le PC, le module
+`blender/4.2.8` sur le cluster, l'archive officielle pour Linux sur Modal (vérifiée par sa somme SHA-256).
+
+```
+uv sync
+uv run python -m banc.mesurer_martine                       # rock décimé, plateau, exposition, bruit (1 min)
+uv run python -m banc.preparer s01_sphere_coupee            # scene.json et geometrie.npz d'une scène
+modal run modal_rendre.py --scene s01_sphere_coupee         # rendu sur un seul GPU L40S, rapatrie verite/brut
+uv run python -m banc.finaliser s01_sphere_coupee           # format MARTINE, bruit, vérité par pose
+uv run python -m banc.verifier s01_sphere_coupee --poses 0 20 40 60 83 --controles somme cameras_et_verite
+uv run python -m banc.degrader s01_sphere_coupee bruite     # piège 8, sans nouveau rendu
+uv run pytest
+```
+
+Sans Modal, le même rendu tourne sur le processeur :
+`blender -b --factory-startup --python-exit-code 1 -P blender/rendre.py -- <MATERIALS_SEG_DATA>/synthetic/<scene>/verite`.
+Le contrôle `lecteur` demande le `mesures.py` de la méthode « ajustement physique », extrait par
+`git show methode/ajustement-physique:methode-ajustement-physique/matseg/mesures.py > <fichier>` et passé par
+`--lecteur <fichier>`.
+
 ## Réglages tirés de MARTINE
 
-À remplir par `banc-synthese/banc/mesurer_martine.py`.
+Mesurés le 2026-12-13 par `banc-synthese/banc/mesurer_martine.py` sur `rock` en d8 (12 poses, 30 LED), écrits dans
+`synthetic/sources/reglages_martine.json`.
+
+| Réglage | Valeur | Comment |
+|---|---|---|
+| Maillage de `rock` | 16 406 212 faces décimées en 300 000 (`fast-simplification`) | mesuré |
+| Axe du plateau tournant | ajusté sur l'élévation de chaque pose donnée par MARTINE, résidu médian 0,030°, maximum 0,082° | mesuré |
+| Hauteur du plateau | point le plus bas de `rock` le long de l'axe | supposé : `rock` touche le plateau |
+| Rayon du plateau | 350 mm | ajusté : avec ce disque, 98,8 % des images de `rock` sont noires ou éclairées comme dans MARTINE. Les écarts (8 images noires en trop, 23 manquantes) sont dans la zone de transition des LED 24 et 25 |
+| `k ρ / π` de `rock` (R, V, B) | 0,508, 0,379, 0,212 (quartiles 0,44 à 0,58 en R) | mesuré, points non ombrés, `n·l > 0,4`, `rock` supposé mat |
+| `k ρ / π` du plateau | 0,031, 0,025, 0,018 | mesuré sur la marge de fond, à 4 à 14 px du masque |
+| Couleur des LED | 1,255, 1,023, 0,723 (moyenne 1) | supposé : le plateau est gris neutre, sa teinte est celle des LED et de la caméra |
+| Exposition `k` | 3,729 | choisi pour que l'albédo moyen de `rock` vaille 0,3 (supposé). Albédo de `rock` alors 0,34, 0,31, 0,25, celui du plateau 0,021 |
+| Décalage de l'image noire | 1,8e-4, 3,3e-5, 9,0e-5 | mesuré, médiane dans la marge |
+| Bruit `a` (image noire) | 5,3e-9, 1,8e-10, 1,3e-9 | mesuré sur les images noires, écart à la moyenne 3 × 3 |
+| Bruit `b` (bruit de photons) | 2,4e-5, 7,6e-6, 1,1e-5 | mesuré par variogramme aux pas 1 et 2 sur la différence de deux LED voisines, ce qui efface la couleur de la surface. Le résidu brut donne 10 % de plus, borne haute |
+
+Au signal médian de `rock` par LED (0,029, 0,022, 0,012), le bruit de capteur vaut 2,9 %, 1,9 % et 3,1 % du signal,
+et l'image noire 0,25 %, 0,06 % et 0,29 %. Le relief de `rock` à l'échelle de 2 px compte comme du bruit dans cette
+mesure : `b` peut être un peu surestimé.
 
 ## Résultats des contrôles et coût
 
