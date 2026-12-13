@@ -21,7 +21,8 @@ from matseg.mesures import normer
 
 LAM_REF = 3.0  # `chaine.LAM`, choisi en E011 sur `rock` à 5 000 points
 ESPACEMENT_REF = 1.63  # mm, espacement médian entre points voisins de cette scène de réglage
-CHIMERES = ("moitie_0", "moitie_90", "tache_boule", "tache_mate")
+CHIMERES = ("moitie_0", "moitie_90", "tache_boule", "tache_mate")  # E019
+CHIMERES_E020 = ("moitie_45", "quartier", "bande_boule", "tache_boule_10", "tache_mate_10", "tache_boule_3b", "tache_mate_3b")
 TAUX_BOULE = 2913 / 84160  # E018, pour le diagnostic à taux imposés
 
 
@@ -58,18 +59,28 @@ def par_coupe(tous, vus, c, taux, lam=None):
     return aj.couper(u, aj.graphe_voisins(tous, chaine.VOISINS), lam)
 
 
-def par_fenetre(tous, vus, c, taux, lot=2000):
-    """Variante B : chaque point décide sur ses plus proches voisins, réunis jusqu'à `pics.MESURES_MINI` mesures."""
+def fenetres(tous, vus, c, lot=2000):
+    """Fenêtre de chaque point : ses plus proches voisins, réunis jusqu'à `pics.MESURES_MINI` mesures.
+
+    Renvoie par point les mesures et les pics de sa fenêtre (R, K), et `avis` : la fenêtre atteint-elle ce nombre.
+    """
     R, K = np.zeros(len(tous)), np.zeros(len(tous))
     R[vus], K[vus] = c["R"], c["K"]
     arbre, kmax = aj.cKDTree(tous), min(len(tous), pics.POINTS_PAR_MORCEAU)
-    etiquette, avis = np.zeros(len(tous), int), np.zeros(len(tous), bool)
+    f = {"R": np.zeros(len(tous)), "K": np.zeros(len(tous)), "avis": np.zeros(len(tous), bool)}
     for a in range(0, len(tous), lot):
         idx = arbre.query(tous[a : a + lot], kmax)[1].reshape(-1, kmax)
         cr, ck = np.cumsum(R[idx], 1), np.cumsum(K[idx], 1)
         fin, lignes = np.argmax(cr >= pics.MESURES_MINI, 1), np.arange(len(idx))
-        avis[a : a + lot] = cr[:, -1] >= pics.MESURES_MINI
-        etiquette[a : a + lot] = cout(cr[lignes, fin], ck[lignes, fin], taux).argmin(1)
+        f["avis"][a : a + lot] = cr[:, -1] >= pics.MESURES_MINI
+        f["R"][a : a + lot], f["K"][a : a + lot] = cr[lignes, fin], ck[lignes, fin]
+    return f
+
+
+def par_fenetre(tous, vus, c, taux, f=None):
+    """Variante B : chaque point prend le groupe le plus vraisemblable pour les pics et les mesures de sa fenêtre."""
+    f = fenetres(tous, vus, c) if f is None else f
+    etiquette, avis = cout(f["R"], f["K"], taux).argmin(1), f["avis"]
     if not avis.any():
         return np.zeros(len(tous), int)
     if not avis.all():
@@ -91,11 +102,23 @@ def chimere(forme, tous, vus, c):
     axe = normer(sum(normer((u[z] * R[z][:, None]).sum(0)) for z in (slice(0, m), slice(m, None))))
     e1 = normer(np.cross(axe, [1.0, 0.0, 0.0] if abs(axe[0]) < 0.9 else [0.0, 1.0, 0.0]))
     e2 = np.cross(axe, e1)
-    if forme.startswith("moitie"):
-        boule = u @ (e1 if forme == "moitie_0" else e2) > 0
-    else:
-        dans = u @ ((axe + e1) / math.sqrt(2)) > math.cos(math.radians(20))
-        boule = dans if forme == "tache_boule" else ~dans
+    def calotte(vers, ecart, rayon):
+        centre = math.cos(math.radians(ecart)) * axe + math.sin(math.radians(ecart)) * vers
+        return u @ centre > math.cos(math.radians(rayon))
+
+    boule = {
+        "moitie_0": lambda: u @ e1 > 0,
+        "moitie_90": lambda: u @ e2 > 0,
+        "tache_boule": lambda: calotte(e1, 45, 20),
+        "tache_mate": lambda: ~calotte(e1, 45, 20),
+        "moitie_45": lambda: u @ (e1 + e2) > 0,
+        "quartier": lambda: (u @ e1 > 0) & (u @ e2 > 0),
+        "bande_boule": lambda: np.abs(u @ e2) < math.sin(math.radians(25)),
+        "tache_boule_10": lambda: calotte(e2, 50, 37),
+        "tache_mate_10": lambda: ~calotte(e2, 50, 37),
+        "tache_boule_3b": lambda: calotte(-e1, 45, 20),
+        "tache_mate_3b": lambda: ~calotte(-e1, 45, 20),
+    }[forme]()
     garde = boule == (np.arange(len(tous)) >= m)
     return positions[garde], garde, boule[garde].astype(int), (axe, e1, e2)
 
@@ -138,9 +161,36 @@ def tracer_chimere(positions, repere, cartes, chemin):
     plt.close(fig)
 
 
-if __name__ == "__main__":
+def charger_scene(noms, forme, n_points):
+    """Une scène d'objets réels, ou une sphère chimère : points, comptes par point vu, vérité si elle existe."""
     from matseg import etape_c
     from matseg.echelle import ECHELLE_RVB
+
+    noms = ["sphere_lambertian", "sphere_specular"] if forme else noms
+    d, tous, vus, poses = etape_c.charger_noms(noms, n_points)
+    c = compter(pics.mesurer(d, (d["m"] * ECHELLE_RVB).astype(np.float32)), len(d["n0"]))
+    bornes = np.cumsum([0] + [len(p[1]) for p in poses])
+    verite, repere = None, None
+    if forme:
+        tous, garde, verite, repere = chimere(forme, tous, vus, c)
+        c, vus = {nom: x[garde[vus]] for nom, x in c.items()}, vus[garde]
+    elif len(noms) > 1:
+        verite = np.repeat(np.arange(len(noms)), np.diff(bornes))
+    elif noms == ["moka_pot_d8"]:
+        verite = etape_c.annoter_moka(tous)
+    a_mesures = np.zeros(len(tous), bool)
+    a_mesures[vus] = c["R"] > 0
+    return {"noms": noms, "tous": tous, "vus": vus, "c": c, "verite": verite, "repere": repere, "poses": poses, "bornes": bornes, "a_mesures": a_mesures}
+
+
+def zones_moka(tous, verite):
+    from matseg import etape_c
+
+    return {"metal": verite == 0, "poignee": (verite == 1) & (tous[:, 0] < -36), "bouton": (verite == 1) & (tous[:, 0] >= -36)}
+
+
+if __name__ == "__main__":
+    from matseg import etape_c
 
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("noms", nargs="*", help="sphere_lambertian, sphere_specular, rock_d8, moka_pot_d8... traités ensemble")
@@ -149,20 +199,8 @@ if __name__ == "__main__":
     ap.add_argument("--sortie", type=Path, default=Path("runs/E019_descente"))
     a = ap.parse_args()
     a.sortie.mkdir(parents=True, exist_ok=True)
-    noms = ["sphere_lambertian", "sphere_specular"] if a.chimere else a.noms
-    d, tous, vus, poses = etape_c.charger_noms(noms, a.points)
-    c = compter(pics.mesurer(d, (d["m"] * ECHELLE_RVB).astype(np.float32)), len(d["n0"]))
-    bornes = np.cumsum([0] + [len(p[1]) for p in poses])
-    verite, repere = None, None
-    if a.chimere:
-        tous, garde, verite, repere = chimere(a.chimere, tous, vus, c)
-        c, vus = {nom: x[garde[vus]] for nom, x in c.items()}, vus[garde]
-    elif len(noms) > 1:
-        verite = np.repeat(np.arange(len(noms)), np.diff(bornes))
-    elif noms == ["moka_pot_d8"]:
-        verite = etape_c.annoter_moka(tous)
-    a_mesures = np.zeros(len(tous), bool)
-    a_mesures[vus] = c["R"] > 0
+    s = charger_scene(a.noms, a.chimere, a.points)
+    noms, tous, vus, c, verite, repere, poses, bornes, a_mesures = (s[x] for x in ("noms", "tous", "vus", "c", "verite", "repere", "poses", "bornes", "a_mesures"))
     depart, taux = morceaux(tous, vus, c)
     lam = LAM_REF * ESPACEMENT_REF / espacement(tous)
     r = {"scene": a.chimere or "+".join(noms), "points": int(len(tous)), "points_a_mesures": int(a_mesures.sum()), "espacement_mm": round(espacement(tous), 4), "lam": round(lam, 2), "taux_des_groupes": np.round(taux, 5).tolist()}
@@ -179,8 +217,7 @@ if __name__ == "__main__":
         etiquetages["fenetre_taux_imposes"] = par_fenetre(tous, vus, c, imposes)
     r["etiquetages"] = {nom: juger(e, verite, a_mesures) for nom, e in etiquetages.items()}
     if noms == ["moka_pot_d8"] and len(taux) > 1:
-        x, h = tous[:, 0], (tous - etape_c.MOKA_CENTRE) @ etape_c.MOKA_AXE
-        zones = {"metal": verite == 0, "poignee": (verite == 1) & (x < -36), "bouton": (verite == 1) & (x >= -36)}
+        zones = zones_moka(tous, verite)
         r["part_dans_le_groupe_sans_reflet"] = {nom: {z: round(float((e[m] == taux.argmin()).mean()), 4) for z, m in zones.items()} for nom, e in etiquetages.items()}
     cle = f"{r['scene']}_{a.points}"
     (a.sortie / f"{cle}.json").write_text(json.dumps(r, indent=1, ensure_ascii=False), encoding="utf-8")
