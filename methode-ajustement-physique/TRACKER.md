@@ -3097,6 +3097,49 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
 - Suite : voir les pistes du [catalogue](catalogue-des-methodes.md). La première est de combiner la décision des
   taux de pics (E020) et les descripteurs de lobe (E027).
 
+### E030. E027, nombre de matériaux décidé contre des frontières placebo de l'objet
+
+- Question : si la décision du nombre de matériaux se calibre sur l'objet lui-même, et non sur le banc, E027 cesse-t-elle
+  de couper les surfaces brillantes réelles, sans perdre ce qu'elle trouve sur le banc ?
+- Auteur et branche : un agent, à la demande de xelema, `exp/E030-decision-placebo`, partie de
+  `methode/ajustement-physique` (`2d1299a`). Fondement et état de l'art : `piste-decision-auto-calibree.md`.
+- Fiche écrite avant tout calcul de la variante. Seul calcul fait avant : E027 inchangée relancée sur `s01` dans la VM
+  du PC, pour vérifier l'environnement (mIoU de 0,89, 2/2, identique à E026).
+- Variante (`matseg/placebo.py`) : mesures, candidats, ancres, coupe et propagation d'E027 sans changement. Puis
+  fusion :
+  1. poses coupées en paires et impaires, sommes d'E027 sur chaque moitié
+  2. gain d'une séparation : gain relatif de deux lobes contre un, ajustés sur une moitié, jugés sur l'autre, moyenné
+     sur les deux sens
+  3. deux matériaux voisins : bandes de 3 espacements de points de part et d'autre de la frontière. Placebos :
+     frontières parallèles à 1, 2 et 3 largeurs de bande à l'intérieur de chaque matériau
+  4. deux matériaux sans frontière commune : zones entières. Placebos : 10 coupes par un plan aléatoire de chacune
+  5. séparation gardée si son gain dépasse 2 fois le plus fort placebo. Sinon la paire la moins séparée est fusionnée
+     (le candidat qui a le moins de points est retiré), l'étiquetage d'E027 est refait, et on recommence
+- Ce qui n'est pas fait, et pourquoi : le plancher de largeur par point (section 4.1 de la note) n'est pas introduit,
+  la constante de 0,03 d'E027 tombant déjà dans la plage calculée pour le réel (0,020 à 0,036). La censure de
+  l'amplitude (section 4.2) n'est pas introduite : elle demande une borne sur la perte due à l'écrêtage, donc une
+  constante de plus, et les placebos absorbent en principe l'écrêtage, qui varie avec la géométrie.
+- Constantes figées avant calcul : rapport 2, bandes de 3 espacements, décalages 1, 2 et 3, 10 plans, 20 points par
+  côté, graine 0. Aucune n'est réglée ensuite. Si un critère échoue, on le rapporte, on ne retouche rien.
+- Critères figés :
+  - réel (E029) : `rock`, chaque sphère seule et `lego` en 1 matériau. Les deux sphères ensemble en 2, ARI d'au moins
+    0,9. `moka_pot` en 2 ou 3, mIoU d'au moins 0,59 (E024)
+  - banc du cluster (E026) : mIoU moyenne d'au moins 0,80 (E027 : 0,849) et nombre juste sur au moins 11 scènes sur 13
+  - géométrie dégradée (E028) : mIoU moyenne d'au moins 0,60 (E027 : 0,668)
+- Prévisions écrites avant calcul : la sphère brillante revient à 1. `lego` revient à 1 ou 2. Sur le banc, risque de
+  fusion de la bande `s02c` (2,4 % de l'aire, bandes étroites) et de deux métaux de `s06a`. Les deux sphères
+  ensemble restent à 3 si E027 y voit 3 candidats dont deux sur la boule : on attend 2.
+- Commandes (VM Linux du PC, Python 3.13, sans PyTorch, tables copiées sur le disque local de la VM) :
+
+  ```
+  uv run python -m matseg.banc_cluster <13 scènes> --methodes e030_placebo_6000 --bilan
+  uv run python -m matseg.banc_cluster --jeu synthetic <6 scènes> --methodes e030_placebo_6000 --bilan
+  uv run python -m matseg.reel --methodes e030_placebo_6000
+  uv run python -m matseg.tableau_de_bord
+  ```
+
+- Résultats : à venir.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art

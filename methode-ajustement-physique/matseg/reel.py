@@ -29,7 +29,7 @@ CAS = {
     "lego_d8": ("lego_d8",),
 }
 METHODES = (("e016", 6000), ("e018", 20000), ("e020_modes", 20000), ("e020_melange", 20000),
-            ("e023_pics_locaux", 6000), ("e024_pics_verifies", 6000), ("e027_lobes", 6000))
+            ("e023_pics_locaux", 6000), ("e024_pics_verifies", 6000), ("e027_lobes", 6000), ("e030_placebo", 6000))
 
 
 def donnees(noms, n_points):
