@@ -1,7 +1,7 @@
 """Rendu d'une scène du banc sur un GPU Modal, avec le Blender 4.2.8 officiel pour Linux.
 
 Lancer depuis `banc-synthese/`, après `banc.preparer` :
-    modal run modal_rendre.py --scene s01_sphere_coupee [--poses 0,40] [--echantillons 1024] [--gpu L40S]
+    modal run modal_rendre.py --scene s01_sphere_coupee [--poses 0,40] [--echantillons 1024] [--graine 2]
 Envoie `verite/scene.json` et `verite/geometrie.npz`, rend sur un seul GPU, puis rapatrie `verite/brut/` en une archive.
 """
 
@@ -35,12 +35,13 @@ volume = modal.Volume.from_name("banc-synthese", create_if_missing=True)
 
 
 @app.function(gpu=GPU, timeout=6 * 3600, volumes={"/vol": volume}, cpu=8)
-def rendre(nom: str, fichiers: dict, poses: list, echantillons: int) -> str:
+def rendre(nom: str, fichiers: dict, poses: list, echantillons: int, graine: int = 0, cle: str = "") -> str:
     verite = Path("/tmp") / nom / "verite"
     verite.mkdir(parents=True, exist_ok=True)
     for f, contenu in fichiers.items():
         (verite / f).write_bytes(contenu)
-    sortie = Path("/vol") / nom / "brut"
+    cle = cle or nom
+    sortie = Path("/vol") / cle / "brut"
     sortie.mkdir(parents=True, exist_ok=True)
     commande = [f"/opt/{ARCHIVE}/blender", "-b", "--factory-startup", "--python-exit-code", "1",
                 "-P", "/root/rendre.py", "--", str(verite), "--gpu", "--sortie", str(sortie)]
@@ -48,6 +49,8 @@ def rendre(nom: str, fichiers: dict, poses: list, echantillons: int) -> str:
         commande += ["--poses", *map(str, poses)]
     if echantillons:
         commande += ["--echantillons", str(echantillons)]
+    if graine:
+        commande += ["--graine", str(graine)]
     debut = time.time()
     with subprocess.Popen(commande, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as p:
         for ligne in p.stdout:
@@ -57,26 +60,29 @@ def rendre(nom: str, fichiers: dict, poses: list, echantillons: int) -> str:
         volume.commit()
         raise RuntimeError(f"blender a échoué, code {p.returncode}")
     duree = time.time() - debut
-    with tarfile.open(Path("/vol") / nom / "brut.tar", "w") as archive:
+    with tarfile.open(Path("/vol") / cle / "brut.tar", "w") as archive:
         archive.add(sortie, arcname="brut")
     volume.commit()
     return f"{nom} : rendu en {duree:.0f} s sur {GPU}"
 
 
 @app.local_entrypoint()
-def main(scene: str, poses: str = "", echantillons: int = 0, garder_distant: bool = False):
+def main(scene: str, poses: str = "", echantillons: int = 0, graine: int = 0, garder_distant: bool = False):
     verite = Path(os.environ["MATERIALS_SEG_DATA"]) / "synthetic" / scene / "verite"
     fichiers = {f: (verite / f).read_bytes() for f in ("scene.json", "geometrie.npz")}
     liste = [int(x) for x in poses.split(",")] if poses else []
-    print(rendre.remote(scene, fichiers, liste, echantillons))
+    cle = f"{scene}_graine{graine}" if graine else scene
+    destination = verite.parents[1] / "essais" / cle if graine else verite
+    destination.mkdir(parents=True, exist_ok=True)
+    print(rendre.remote(scene, fichiers, liste, echantillons, graine, cle))
     debut = time.time()
-    archive = verite / "brut.tar"
+    archive = destination / "brut.tar"
     with open(archive, "wb") as f:
-        for morceau in volume.read_file(f"/{scene}/brut.tar"):
+        for morceau in volume.read_file(f"/{cle}/brut.tar"):
             f.write(morceau)
     with tarfile.open(archive) as t:
-        t.extractall(verite, filter="data")
+        t.extractall(destination, filter="data")
     archive.unlink()
-    print(f"brut rapatrié dans {verite / 'brut'} en {time.time() - debut:.0f} s")
+    print(f"brut rapatrié dans {destination / 'brut'} en {time.time() - debut:.0f} s")
     if not garder_distant:
-        volume.remove_file(f"/{scene}", recursive=True)
+        volume.remove_file(f"/{cle}", recursive=True)

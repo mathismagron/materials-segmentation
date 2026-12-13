@@ -102,7 +102,7 @@ def preparer(nom, echantillons, graine):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("scene", choices=sorted(SCENES))
-    ap.add_argument("--echantillons", type=int, default=1024)
+    ap.add_argument("--echantillons", type=int, default=4096)
     ap.add_argument("--graine", type=int, default=1)
     a = ap.parse_args()
     print(preparer(a.scene, a.echantillons, a.graine))

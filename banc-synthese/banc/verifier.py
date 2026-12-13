@@ -268,14 +268,19 @@ def contre_martine(scene, brut, poses):
             bon = s > 0.1 * np.median(s[s > 0])
             par_led.append(np.median(r[bon] / s[bon]))
             correlations.append(np.corrcoef(np.log(np.maximum(r[bon], 1e-5)), np.log(s[bon]))[0, 1])
-        par_led = np.array(par_led)
-        rapports.append(par_led / np.median(par_led))
-    rapports = np.concatenate(rapports)
-    resultat = {"poses": poses, "rapport_reel_sur_rendu_par_led_ecart_relatif_q05_q95":
-                np.percentile(rapports, [5, 95]).tolist(),
-                "rapport_ecart_type_relatif": float(rapports.std()),
-                "correlation_log_pixels_mediane": float(np.median(correlations))}
-    resultat["ok"] = bool(resultat["rapport_ecart_type_relatif"] < 0.05)
+        ligne = np.full(N_LED, np.nan)
+        ligne[[j for j in range(N_LED) if k not in exclues["all_objects"]["leds"].get(str(j), [])]] = par_led
+        rapports.append(ligne / np.nanmedian(ligne))
+    rapports = np.array(rapports)
+    entre_poses = np.nanstd(rapports, 0)
+    resultat = {"poses": poses,
+                "rapport_reel_sur_rendu_par_led": np.round(np.nanmean(rapports, 0), 3).tolist(),
+                "ecart_type_entre_poses_par_led_median": float(np.nanmedian(entre_poses)),
+                "ecart_type_entre_poses_par_led_max": float(np.nanmax(entre_poses)),
+                "correlation_log_pixels_mediane": float(np.median(correlations)),
+                "lecture": "un écart qui suit la LED et pas la pose vient de l'intensité réelle de la LED, pas de la "
+                           "géométrie : il est propre à MARTINE et le banc ne le reproduit pas"}
+    resultat["ok"] = bool(resultat["ecart_type_entre_poses_par_led_median"] < 0.03)
     return resultat
 
 
