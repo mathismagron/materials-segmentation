@@ -41,7 +41,8 @@ def mesurer(d, m):
     assez = np.bincount(point[base], minlength=n) >= MESURES_LOIN_MINI
     mat = np.clip(a, 0, None)[i][:, None] * p
     retenue = ((d["drapeaux"] & ~np.uint8(SATURE)) == 0) & (p > 0.2) & assez[i][:, None]
-    return {"pic": gris - mat >= np.maximum(mat, EXCES_MINI), "reflet": retenue & (theta <= CONE), "temoin": retenue & (theta > LOIN), "point": point}
+    pic = gris - mat >= np.maximum(mat, EXCES_MINI)
+    return {"pic": pic, "reflet": retenue & (theta <= CONE), "temoin": retenue & (theta > LOIN), "point": point, "theta": theta, "sature": d["drapeaux"] == SATURE}
 
 
 def decouper(tous, graine=0, points_par_morceau=POINTS_PAR_MORCEAU):
@@ -163,8 +164,13 @@ if __name__ == "__main__":
             }
             for j in range(k_morceaux)
         ],
+        "pics_par_groupe": [],
         "sensibilite": [],
     }
+    for g in range(r["k"]):
+        z = s["reflet"] & s["pic"] & (etiquettes[vus][s["point"]] == g)
+        angles = s["theta"][z]
+        r["pics_par_groupe"].append({"groupe": g, "pics": int(z.sum()), "angle_au_reflet_deg": np.round(np.percentile(angles, [50, 90, 99]), 2).tolist() if z.any() else None, "part_saturee": round(float(s["sature"][z].mean()), 3) if z.any() else None})
     for graine, taille in SENSIBILITE:
         e, _ = etiqueter(s, tous, vus, graine, taille)
         r["sensibilite"].append({"graine": graine, "points_par_morceau": taille, "k": int(e.max()) + 1, "par_objet": par_objet(e, bornes, a.noms)})
