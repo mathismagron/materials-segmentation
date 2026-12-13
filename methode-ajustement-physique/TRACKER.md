@@ -33,6 +33,11 @@ Règles :
 - Essai hors chaîne, non validé (E018, 2026-12-13) : un taux de pics de reflet par morceau de surface donne 2
   matériaux sur les deux sphères, 1 sur chaque sphère seule et 1 sur `rock`. Critères figés tenus, sur trois objets
   seulement. À relire avant toute intégration.
+- Limite mesurée le même jour (E019) : sur une sphère chimère, faite des deux sphères réelles réunies avec une
+  frontière sans arête, ce regroupement par morceaux se trompe de nombre de groupes. La descente au point par
+  coupe de graphe lisse tout. Une fenêtre glissante place la frontière si les taux des groupes sont connus.
+- `moka_pot` a 3 matériaux et non 2 : sa soupape dorée est un autre métal (Q14). Elle est « sans avis » dans
+  l'annotation depuis le 2026-12-13.
 - Pas commencé : rugosité variable (S17), relief fin (S14), BRDF mesurées MERL (S15), encodeur appris (étape D).
 - Calcul : les parties lourdes tournent avec le même code sur processeur et sur GPU (E017).
 - La suite est dans « Prochaines étapes », en fin de document.
@@ -217,6 +222,11 @@ Ce que cette méthode apporte aux points ouverts du socle :
   (150 points sur 150, ARI de 0,97 à 0,99 avec 2 matériaux), c'est la décision du nombre qui la rejette. Une règle
   rapportée aux seuls points du matériau (règle B) la garde, mais perd le troisième matériau de `lego` et garde des
   matériaux en trop sur l'aluminium. Toujours ouvert.
+  - Cas réel relevé le 2026-12-13 : la soupape dorée de `moka_pot`, quelques millimètres, un autre métal que le
+    corps. La preuve par pics d'E018 ne regarde pas la couleur du reflet, elle ne peut pas la voir.
+  - Élément d'E019 : une tache de boule de 3 % de la surface, sur la sphère chimère, est retrouvée avec un ARI
+    de 0,47 par la fenêtre glissante (0,58 si les taux des groupes sont connus). La tache inverse est perdue dès
+    le regroupement par morceaux.
 - [ ] S20. Comment décider du nombre de matériaux quand le reflet réel sort du modèle ajusté ? Un lobe à queue plus
   large que GGX fait naître un matériau en trop que rien ne distingue d'un vrai matériau faiblement séparé, ni en
   coût moyen, ni en coût par point pris (E016). Pistes : deux lobes par matériau, ce qui rejoint S17, ou une
@@ -227,6 +237,8 @@ Ce que cette méthode apporte aux points ouverts du socle :
   - Élément d'E018 : un seuil posé sur un taux de pics, et non sur le résidu, laisse une marge d'un facteur 9 sur
     les sphères, avec des constantes choisies par raisonnement avant le calcul. Mais ces constantes n'ont vu que
     trois objets, et le test des sphères n'était pas à l'aveugle. La question reste ouverte.
+  - Élément d'E019 : le `lam` de la coupe de graphe ne se transpose pas non plus d'une preuve à l'autre. Avec la
+    preuve par pics, il faudrait moins de 1,3 sur la boule et au moins 3 à 10 sur `moka_pot`.
 - [ ] S22. Décider par région plutôt que par point aide-t-il quand la preuve est rare, comme un reflet net (S18) ?
   - Idée du 2026-12-13, venue de l'annotation de `moka_pot`, qui découpe l'objet par pièces.
   - Principe : découper la surface en régions par la géométrie seule (arêtes vives, courbure), sans couleur ni
@@ -246,6 +258,11 @@ Ce que cette méthode apporte aux points ouverts du socle :
   - Ce qu'E018 ne règle pas : la limite ci-dessus. Un morceau à cheval sur deux matières reçoit une seule
     étiquette, et aucune frontière sans arête n'a été testée. Le découpage par courbure ou par arêtes vives n'a
     pas été essayé.
+  - Mesure de cette limite (E019) : sur la sphère chimère, les deux sphères réelles réunies avec une frontière
+    sans arête, les morceaux à cheval donnent 3, 2 ou 1 groupes au lieu de 2, avec des taux dilués. Critères
+    figés non tenus. Descendre au point par la coupe de graphe ne marche pas (1 matériau partout). Une fenêtre
+    glissante de 2 000 mesures place la frontière à quelques millimètres près si les taux des groupes sont
+    connus. Piste : estimer les groupes à partir des fenêtres plutôt que de morceaux fixes.
   - Lien avec Q13 : une découpe par la géométrie ne demande pas de segmenteur d'images.
 
 `choix-de-la-methode.md` et `proposition-methode.md` donnent une réponse provisoire à S1 et S8. Les fiches E007 à
@@ -706,6 +723,35 @@ qui sont propres à cette méthode.
 - Branche non fusionnée et non poussée : en attente de l'accord de xelema.
 - Reste à faire : relecture critique indépendante d'E018, puis voir « Prochaines étapes ».
 
+### 2026-12-13 Descente au point (E019) et soupape de `moka_pot`
+
+- Auteur : xelema, avec un agent. Branche : `exp/E019-descente-au-point`, partie de `exp/E018-pics-par-region`.
+- Demande de xelema, venue d'une conversation annexe où un essai exploratoire avait été fait hors dépôt : lancer
+  E019, la descente au point à partir des pics d'E018, avec des critères figés.
+- Fiche figée avant tout calcul (`40ee0d8`), avec deux prévisions écrites. Code : `matseg/descente.py` et
+  `tests/test_descente.py`.
+- Choix de l'agent, écrits dans la fiche avant le calcul :
+  - un contrôle nouveau, la sphère chimère (les deux sphères réelles réunies, frontière sans arête), parce que
+    `moka_pot` avait déjà été vu et que les sphères séparées et `rock` ne montrent que l'absence de régression
+  - une seconde variante, la fenêtre glissante, à côté de la coupe de graphe demandée, parce que le calcul
+    annonçait l'échec de la coupe sur la boule
+  - `lam` selon la densité : 3 × 1,63 mm / espacement médian des points
+- Résultat : critères figés non tenus par les deux variantes. Détail dans la fiche E019.
+- Annotation de `moka_pot` corrigée à la demande de xelema (`f72a5a0`). Il a repéré sur la pose 41 une petite
+  pièce dorée sur le flanc de la base : la soupape de sécurité, sans doute en laiton (déduit de la couleur, non
+  mesuré). D'après Q14, deux métaux de couleurs différentes sont deux matériaux : `moka_pot` a donc 3 matériaux,
+  dont un minoritaire que les méthodes actuelles ne visent pas (S19).
+  - Repérage par l'agent : couleur moyenne de chaque point sur ses mesures valides, 20 000 points. Rapport rouge
+    sur bleu au-dessus de 2 pour 79 points groupés (médiane du métal : 1,04), à 8,9 mm au plus du centre
+    (−23,0, −49,0, −15,1) mm. Vérifié sur les poses 0 et 41. Seuls 2 autres points de l'objet passent ce seuil.
+  - `etape_c.annoter_moka` met « sans avis » les points à moins de 12 mm de ce centre : 161 points sur 20 000.
+  - Les ARI rapportés avant ce commit (E016, E018, journal) ont été calculés avec l'ancienne annotation. Effet
+    mesuré : 0,002 au plus. E018 passe de 0,636 à 0,635. L'annotation reste approximative et non relue.
+  - À signaler au socle : `PROJET.md` (Q12) décrit `moka_pot` comme « métal et plastique noir ».
+- Branches `exp/E018-pics-par-region` et `exp/E019-descente-au-point` non fusionnées et non poussées : en attente
+  de l'accord de xelema.
+- Reste à faire : voir « Prochaines étapes ».
+
 ## Expériences
 
 Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont appris sur Blender est dans
@@ -731,7 +777,7 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E016 | 2026-12-12 | Des coûts robustes, une normale par matériau et une énergie unique règlent-ils les échecs connus ? | en partie : ARI moyen de 0,70 à 0,87 sur les métaux et de 0,19 à 0,56 hors famille. Critères figés non tous tenus, réel non réglé |
 | E017 | 2026-12-12 | Que gagne-t-on à porter les parties lourdes sur PyTorch et sur GPU ? | mêmes étiquettes. Préparation de 50 000 points de `rock` : 486 s avec le code d'origine, 67 s porté sur ce PC, 5 s sur L40S. La T4 n'apporte rien |
 | E018 | 2026-12-13 | Une preuve par pics de reflet net, mise en commun par morceaux de surface, donne-t-elle le bon nombre de matériaux sur le réel ? | critères figés tenus : deux sphères en 2 matériaux (100 % de chaque sphère), chaque sphère seule et `rock` en 1. `moka_pot` en 2, ARI indicatif de 0,64, instable selon le découpage. Pas une validation : trois objets, sphères non testées à l'aveugle |
-| E019 | 2026-12-13 | Les pics d'E018, lus point par point, placent-ils une frontière de matière sans arête ? | en cours, méthode et critères figés avant le calcul |
+| E019 | 2026-12-13 | Les pics d'E018, lus point par point, placent-ils une frontière de matière sans arête ? | non : critères figés non tenus. La coupe de graphe lisse tout sur une sphère chimère (1 matériau sur 8 scènes). Une fenêtre glissante place la frontière (89 à 93 % côté mat), mais le regroupement par morceaux d'E018 se trompe de nombre de groupes quand les morceaux chevauchent la frontière |
 
 Gabarit d'une fiche :
 
@@ -1856,6 +1902,8 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
     - les pics du métal ne sont pas un reflet net. Ils couvrent toute la bande : 5,4° du reflet en médiane, 9,8°
       au 99e centile. Sur un métal, sans diffus, la statistique mesure un reflet fort devant la prédiction mate,
       pas un reflet étroit. Le taux de la bande témoin y monte à 0,13 %
+    - ajout du 2026-12-13, après la fiche : l'annotation a changé (soupape dorée passée en « sans avis », journal
+      du 2026-12-13). Relancé au commit `f72a5a0` : mêmes groupes, ARI de 0,635 au lieu de 0,636
   - Figures : `runs/E018_pics_regions/sphere_lambertian+sphere_specular_taux.png` (taux par morceau des deux
     sphères) et `moka_pot_d8.png` (groupes sur les photos).
 - Conclusion et suite :
@@ -1952,11 +2000,101 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   - diagnostics rapportés sans juger : la variante A avec `lam` fixe de 1, 3 et 10. Les deux variantes avec les
     taux imposés à ceux des sphères séparées (plancher et taux de la boule d'E018), pour séparer l'erreur du
     regroupement de celle de la descente
-- Méthode et paramètres (commande exacte, commit) : à remplir après le lancement.
+- Méthode et paramètres : fiche figée au commit `40ee0d8`, code au commit `928e477` (`matseg/descente.py`). Sur
+  processeur, 9 à 58 s par lancement sur ce PC, lancés l'un après l'autre.
+
+  ```
+  uv run python -m matseg.descente --chimere moitie_0                  # puis moitie_90, tache_boule, tache_mate
+  uv run python -m matseg.descente --chimere moitie_0 --points 10000   # de même pour les quatre formes
+  uv run python -m matseg.descente sphere_lambertian sphere_specular
+  uv run python -m matseg.descente sphere_lambertian
+  uv run python -m matseg.descente sphere_specular
+  uv run python -m matseg.descente rock_d8
+  uv run python -m matseg.descente moka_pot_d8
+  uv run python -m matseg.descente moka_pot_d8 --points 50000
+  uv run pytest
+  ```
+
+  Les deux lancements de `moka_pot` ont été refaits au commit `f72a5a0`, qui passe la soupape en « sans avis »
+  dans l'annotation (journal du 2026-12-13). Les étiquettes sont les mêmes, seuls les ARI bougent, de 0,002 au
+  plus. Les sorties d'avant sont gardées sous le nom `*_annotation_du_2026-12-12.json`.
 - Métriques : nombre de matériaux, part des points de chaque côté dans son matériau, ARI.
-- Sorties : `runs/E019_descente/`
-- Résultats : à remplir.
-- Conclusion et suite : à remplir.
+- Sorties : `runs/E019_descente/`. Par lancement : un fichier `.json`, les étiquetages (`.npz`), et une figure. Pour
+  une chimère, la face couverte vue le long de l'axe : vérité, morceaux, coupe, fenêtre.
+- Résultats :
+  - **Aucune des deux variantes ne tient les critères figés.**
+  - Chimères, sur les points à mesures. « Parts » : part des points du côté mat, puis du côté de la boule, dans
+    leur groupe.
+
+    | Chimère | Points par sphère | Groupes par morceaux (taux en %) | A, coupe | B, fenêtre | Diagnostic : B à taux imposés |
+    |---|---|---|---|---|---|
+    | `moitie_0` | 20 000 | 3 (0,10, 0,83, 2,94) | 1 matériau | 3 matériaux, parts 90,6 % et 97,4 % | 2, parts 94,7 % et 99,8 % |
+    | `moitie_90` | 20 000 | 2 (0,10, 2,32) | 1 | 2, parts 93,0 % et 100 % | 2, parts 95,2 % et 100 % |
+    | `tache_boule` | 20 000 | 2 (0,10, 0,82) | 1 | 2, ARI 0,47 | 2, ARI 0,58 |
+    | `tache_mate` | 20 000 | 1 (3,18) | 1 | 1 | 2, ARI 0,71 |
+    | `moitie_0` | 10 000 | 2 (0,10, 1,85) | 1 | 2, parts 90,0 % et 100 % | 2, parts 92,6 % et 99,0 % |
+    | `moitie_90` | 10 000 | 2 (0,10, 2,41) | 1 | 2, parts 89,0 % et 100 % | 2, parts 92,3 % et 100 % |
+    | `tache_boule` | 10 000 | 2 (0,10, 0,55) | 1 | 2, ARI 0,33 | 2, ARI 0,50 |
+    | `tache_mate` | 10 000 | 1 (3,15) | 1 | 1 | 2, ARI 0,61 |
+
+  - **C1, non-régression : tenu par les deux.** Deux sphères séparées : 100 % et 100 % avec la coupe, 100 % et
+    99,97 % avec la fenêtre. Sphères seules et `rock` : 1 groupe dès les morceaux, donc rien à descendre. Ce
+    critère est acquis par construction.
+  - **Variante A, coupe de graphe : C2, C3 et C4 non tenus.** 1 seul matériau sur les 8 chimères, comme prévu
+    par le calcul. Même avec les taux imposés. Diagnostic à `lam` fixe : avec 3 et 10, 1 matériau partout. Avec
+    1, 2 matériaux sur 3 chimères sur 6 (parts de 80,6 à 91,3 % côté mat, ARI de 0,90 sur `tache_boule` à
+    20 000 points), 1 matériau sur les autres. Or `lam` = 1 échoue sur `moka_pot` (ARI de 0,33). Aucun `lam` ne
+    convient aux deux : le coût d'une frontière n'est pas à l'échelle de la preuve, qui va de 0,034 nat par
+    mesure sans pic sur la boule à 0,46 sur le métal.
+  - **Variante B, fenêtre glissante : C2 tenu sur une moitié sur deux, C3 non tenu, C4 non tenu.**
+    - Elle place la frontière. Sur les moitiés, 89,0 à 93,0 % des points du côté mat et 97,4 à 100 % du côté de
+      la boule sont dans leur groupe. La frontière est déplacée vers le côté mat, comme prévu.
+    - Ce qui la fait échouer vient d'avant elle. Sur `moitie_0`, les morceaux à cheval donnent 3 groupes, et le
+      troisième devient une bande le long de la frontière. Sur `tache_mate`, la tache est diluée dans des
+      morceaux de boule : 1 seul groupe. Sur `tache_boule`, le taux du groupe brillant est dilué (0,82 % au lieu
+      de 3,4 %), et la tache trouvée déborde (ARI de 0,47, puis 0,33 à 10 000 points).
+    - À 10 000 points, `moitie_90` passe sous le seuil de peu (89,0 %).
+  - Diagnostic à taux imposés (plancher et taux de la boule d'E018, donc tirés de la vérité : ce n'est pas un
+    résultat de la méthode). La fenêtre tiendrait alors C2, C3 et C4 sur les 8 chimères : parts de 92,3 à 95,2 %
+    côté mat, ARI de 0,50 à 0,71 sur les taches. La coupe reste à 1 matériau. Le maillon faible est donc le
+    regroupement par morceaux d'E018, pas la descente par fenêtre.
+  - ARI sur tous les points, moitiés, variante B : 0,64 à 0,68. Les points sans mesure, sous la sphère, prennent
+    le groupe du voisin le plus proche. La frontière n'y est pas observable.
+  - **`moka_pot`, indicatif, déjà vu pour la variante A.** ARI contre l'annotation corrigée, sur tous les
+    points :
+
+    | Points | Morceaux (E018) | A, coupe, `lam` selon la densité | A, `lam` fixe de 3 | B, fenêtre |
+    |---|---|---|---|---|
+    | 20 000 | 0,64 | 0,89 (`lam` 5,9) | 0,89 | 0,70 |
+    | 50 000 | 0,68 | 0,89 (`lam` 9,3) | 0,54 | 0,66 |
+
+    - La règle de densité fait ce qu'elle devait : la coupe donne 0,89 aux deux densités, là où `lam` fixe tombe à
+      0,54. Mais c'est sur l'objet qui a servi à l'essai exploratoire.
+    - Avec la coupe, le bouton du couvercle sort du métal : 94 % de ses points dans le groupe sans reflet à
+      20 000 points, 81 % à 50 000. La poignée : 85 et 89 %. Le métal : 0,2 et 0,4 %.
+    - La fenêtre fait moins bien : bouton 56 et 78 %, poignée 74 et 85 %, métal 1,9 et 5,2 %. Explication
+      probable, non vérifiée : le groupe sans reflet a pour taux le plancher (0,14 %), alors que la poignée
+      montre 6 % de pics d'après l'essai exploratoire. Une fenêtre bascule vers le métal dès 7,6 % de pics.
+  - Figures : `runs/E019_descente/moitie_0_20000.png` (les 3 groupes des morceaux, la coupe qui lisse tout, la
+    fenêtre et sa bande) et `moka_pot_d8_20000_coupe.png`.
+- Conclusion et suite :
+  - Échec au sens des critères, pour les deux variantes. Les deux prévisions écrites avant le calcul se
+    vérifient : la coupe lisse tout dès que le matériau brillant a un taux faible, et la règle des morceaux se
+    trompe sur le nombre de groupes quand les morceaux chevauchent la frontière.
+  - La limite posée par xelema (S22) est mesurée pour la première fois sur des mesures réelles, avec une vérité
+    exacte : le regroupement par morceaux d'E018 ne tient pas une frontière sans arête. Il donne 3, 1 ou 2
+    groupes selon la scène, avec des taux dilués.
+  - La coupe de graphe n'est pas la bonne descente pour cette preuve, quel que soit `lam`. Elle reste bonne sur
+    `moka_pot`, où le taux du métal est fort, mais ce cas n'est plus indépendant.
+  - La fenêtre glissante place la frontière à quelques millimètres près, à condition de connaître les taux des
+    groupes. C'est une piste, pas un résultat : les taux imposés viennent de la vérité.
+  - Réserves sur la chimère. Ce sont de vraies mesures, mais un objet artificiel : deux sphères de rayons 30,25
+    et 30,1 mm, recentrées, avec une frontière parfaitement nette et des zones couvertes décalées de 26°. Les
+    chimères ont maintenant été vues : elles ne seront plus un contrôle indépendant pour un essai suivant.
+  - Rien n'entre dans la chaîne.
+  - Suite possible, à décider avec xelema : estimer les groupes à partir des fenêtres plutôt que de morceaux
+    fixes (le taux de la fenêtre de chaque point, puis le regroupement de ces taux, ou une alternance entre
+    descente et taux des groupes). Il faudra d'autres frontières que celles d'E019 pour le juger.
 
 ## Bibliographie
 
@@ -2089,6 +2227,9 @@ Ce qui est fait est résumé dans « État au 2026-12-13 », en tête, et détai
      couleurs, vérité à juger par un membre du groupe), et une scène simulée avec une frontière de matière sans
      arête et un matériau minoritaire
    - si cela tient, combiner cette preuve avec l'énergie de la chaîne, en appui seulement (S22)
+   - E019 a mesuré la limite des morceaux fixes : ils ne tiennent pas une frontière sans arête. Piste à
+     décider : estimer les groupes à partir de fenêtres glissantes, avec d'autres frontières de contrôle que
+     celles d'E019, déjà vues
 2. Un modèle de reflet plus riche par matériau, deux lobes ou une plage de rugosités : il vise à la fois les
    matériaux en trop quand le lobe sort du modèle (S20) et la rugosité variable (S17), pas commencée.
 3. Matériaux minoritaires (S19) : la coupe les délimite, la décision du nombre les rejette.
@@ -2096,7 +2237,7 @@ Ce qui est fait est résumé dans « État au 2026-12-13 », en tête, et détai
    pas le faire, sa vérité est plantée dans l'espace.
 5. Une simulation hors famille rendue par Blender (Cycles, Principled BSDF), avec inter-réflexions, pixels et
    saturation. Le contrôle `hf` d'E015 reste une simulation par point.
-6. Faire relire l'annotation de `moka_pot` par le groupe, et annoter `plate`, `sneakers` et `lego` (étape C, Q11,
+6. Faire relire l'annotation de `moka_pot` par le groupe (3 matériaux depuis le 2026-12-13, soupape « sans avis »), et annoter `plate`, `sneakers` et `lego` (étape C, Q11,
    Q12).
 7. Étape A bis (relief fin, S14) et étape C bis (MERL, S15), sur processeur.
 8. Pleine densité (300 000 points) : la table des mesures et l'étiquetage par énergie restent à porter (E017).

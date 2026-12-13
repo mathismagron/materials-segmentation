@@ -255,6 +255,19 @@ uv run python -m matseg.pics rock_d8                             # un objet rée
   morceau (`*_taux.png`) et les groupes posés sur les photos.
 - La statistique, la règle et leurs constantes sont décrites dans la fiche E018 de `TRACKER.md`.
 
+## Descente au point (E019)
+
+```
+uv run python -m matseg.descente moka_pot_d8                     # un objet réel, 25 secondes
+uv run python -m matseg.descente --chimere moitie_0              # les deux sphères réunies en un objet, 35 secondes
+```
+
+- Essai hors chaîne, critères non tenus. Part des groupes d'E018 et donne une étiquette par point, par la coupe de
+  graphe et par une fenêtre glissante.
+- `--chimere` prend `moitie_0`, `moitie_90`, `tache_boule` ou `tache_mate` : la frontière entre la boule et la
+  sphère mate. Écrit dans `runs/E019_descente/`.
+- `annoter_moka` met la soupape dorée de `moka_pot` « sans avis » depuis le 2026-12-13.
+
 ## Temps de calcul, pleine densité et GPU (E017)
 
 ```
