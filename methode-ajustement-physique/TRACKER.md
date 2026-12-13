@@ -51,9 +51,13 @@ Règles :
 - Banc rendu au cluster, toutes méthodes sur les mêmes mesures (E026) : aucune ne gagne partout. E024 est la
   meilleure existante (mIoU moyenne de 0,764). E027, réglée sur ce banc, atteint 0,849 et trouve la bande, le bol et
   les cinq reflets, mais échoue sur deux sphères isolées que les taux de pics (E018, E020) tiennent.
-- E027 figée, données non vues (E028) : la plus robuste à une géométrie dégradée (0,668 contre 0,520 au mieux),
+- E027 figée, données non vues (E028) : la meilleure mIoU sous géométrie dégradée (0,668 contre 0,520 au mieux),
+  mais la plus grande perte par rapport au maillage exact (0,19, corrigé par E029),
   mais elle sur-segmente le réel (sphère brillante en 3, `moka_pot` en 5, `lego` en 3). Ses mesures par point se
   transposent, sa décision du nombre de matériaux non.
+- Toutes les méthodes sur le réel (E029) : E020 F est la meilleure (deux sphères séparées, `moka_pot` à 0,78 de mIoU,
+  `lego` d'une pièce). Notes par capacité et par jeu dans le [tableau de bord](tableau-de-bord.md), chaque méthode
+  décrite dans le [catalogue](catalogue-des-methodes.md).
 - La suite est dans « Prochaines étapes », en fin de document.
 
 ## Glossaire
@@ -931,6 +935,16 @@ qui sont propres à cette méthode.
   de l'écart d'E028. Le code du banc (`feat/banc-synthese`) n'est pas encore sur `main`.
 - Reste à faire : voir « Prochaines étapes ».
 
+### 2026-12-13 Tableau de bord et catalogue des méthodes (E029)
+
+- Auteur : xelema avec un agent. Branche : `exp/E026-comparaison-banc`.
+- Demande de xelema : des métriques précises pour savoir quelle méthode marche et laquelle est prometteuse, et une
+  documentation par méthode, pour qu'un autre agent y cherche des pistes d'amélioration.
+- Fait : toutes les méthodes sur le réel avec le lanceur du banc (`matseg/reel.py`), tableau de bord par capacité
+  (`matseg/tableau_de_bord.py`, `tableau-de-bord.md`, `tableau-de-bord.json`), catalogue des méthodes avec protocole
+  et pistes (`catalogue-des-methodes.md`). E028 corrigée sur la robustesse d'E027.
+- Reste à faire : voir « Prochaines étapes » et les pistes du catalogue.
+
 ## Expériences
 
 Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont appris sur Blender est dans
@@ -965,7 +979,8 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E025 | 2026-12-13 | Que coûtent 2° d'erreur sur les normales ? | L'IoU de la petite tache baisse de 0,954 à 0,829 |
 | E026 | 2026-12-13 | Sur le banc rendu au cluster, avec les mêmes mesures, comment se classent toutes les méthodes de la branche ? | aucune ne gagne partout. Meilleure existante : E024, mIoU moyenne de 0,764, 10 nombres justes sur 13. Personne ne trouve la bande de 3 mm ni le bol. E018 et E020 seules séparent parfaitement deux sphères isolées |
 | E027 | 2026-12-13 | Un lobe par point à amplitude libre, avec le nombre de matériaux par les ancres, tient-il les cas qu'aucune méthode ne tient seule ? | sur le banc, en développement : mIoU de 0,849, 12 nombres justes sur 13, bande, bol, croisement et métaux colorés trouvés. Échec sur deux sphères isolées. Réglée en regardant le banc |
-| E028 | 2026-12-13 | E027 figée tient-elle sur des données non vues ? | géométrie dégradée : oui, la plus robuste (0,668 contre 0,520 au mieux). Réel : non, elle sur-segmente la sphère brillante (3), `moka_pot` (5) et `lego` (3). La décision du nombre ne se transpose pas |
+| E028 | 2026-12-13 | E027 figée tient-elle sur des données non vues ? | géométrie dégradée : meilleure mIoU (0,668 contre 0,520 au mieux), mais la plus grande perte face au maillage exact (0,19). Réel : non, elle sur-segmente la sphère brillante (3), `moka_pot` (5) et `lego` (3). La décision du nombre ne se transpose pas |
+| E029 | 2026-12-13 | Sur le réel, avec le lanceur du banc, quelle méthode sépare le mieux sans inventer ? Et un tableau de bord par capacité | E020 F la meilleure sur le réel (deux sphères, `moka_pot` à 0,78, `lego` d'une pièce). E024 la plus sobre. E027 la dernière. Tableau de bord et catalogue des méthodes |
 
 Gabarit d'une fiche :
 
@@ -3005,12 +3020,71 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   - Ce qui transfère d'E027 : les mesures, pas la décision. Les lobes trouvés sont physiquement plausibles (la
     sphère mate est entière d'un côté, `rock` reste d'une pièce), et la robustesse à la géométrie dégradée est la
     meilleure mesurée. Ce qui ne transfère pas : la règle qui décide du nombre de matériaux.
+    Corrigé par E029 : sous géométrie dégradée, E027 a la meilleure mIoU mais la plus grande perte face au
+    maillage exact (0,19). E016, E018 et E020 ne perdent presque rien.
 - Conclusion :
   - aucune méthode de la branche n'est validée. E027 n'entre pas dans la chaîne par défaut
   - E027 est la meilleure sur le banc et sur la géométrie dégradée, mais le banc est trop propre pour régler la
     décision du nombre de matériaux. Le régler davantage sur le banc serait du sur-apprentissage
   - avant tout nouveau réglage : ajouter au banc l'écrêtage en pleine résolution et les erreurs de calibration des
     LED, puis vérifier que le banc reproduit la sur-segmentation de la sphère brillante réelle
+
+### E029. Toutes les méthodes sur le réel avec un seul lanceur, et tableau de bord par capacité
+
+- Question : sur les objets réels de MARTINE, avec le lanceur et la notation du banc (E026), quelle méthode sépare
+  le mieux sans inventer de matériau ? Et comment résumer les trois jeux (banc, géométrie dégradée, réel) sans qu'une
+  méthode qui ne sépare rien paraisse bonne ?
+- Auteur et branche : xelema avec un agent, `exp/E026-comparaison-banc`, le 2026-12-13. Demande de xelema : des
+  métriques précises pour comprendre quelle méthode marche, et une documentation qu'un autre agent pourra utiliser
+  pour chercher des pistes.
+- Données : la paire de sphères de calibration (d4), chaque sphère seule, `rock_d8`, `moka_pot_d8`, `lego_d8`. Tables
+  existantes sous `derived/mesures/` (11 Go). Vérité : l'objet d'origine pour la paire, l'annotation approximative de
+  `moka_pot` (notée sur les points qui ont un avis), un seul matériau pour les autres (les briques transparentes de
+  `lego` ne sont pas annotées).
+- Méthodes et densités : celles du banc. E016, E023, E024 et E027 à 6 000 points par objet, E018 et E020 à 20 000.
+  Pas de référence par la couleur (elle demande le vrai nombre).
+- Calcul sur processeur, environ 20 min. Pas sur Modal : envoyer les 11 Go de tables prendrait plus longtemps que le
+  calcul.
+- Commandes, au commit de cette fiche :
+
+  ```
+  uv run python -m matseg.reel                  # les 6 cas, toutes les méthodes, runs/E029_reel/
+  uv run python -m matseg.tableau_de_bord        # tableau-de-bord.md et tableau-de-bord.json
+  ```
+
+  Pendant le calcul, `verite_6000.npz` de chaque cas a été écrit à part (même tirage), le lanceur l'écrit depuis.
+- Notes du tableau de bord (définitions dans `catalogue-des-methodes.md`) : sobriété, séparation normalisée par
+  « tout en un groupe », nombre juste, trop, trop peu, suivi de la matière plutôt que de la couleur, perte en
+  géométrie dégradée, temps. Plus un score de lecture rapide, moyenne de la séparation, de la sobriété et du nombre
+  juste.
+- Résultats sur le réel, mIoU et nombre trouvé sur nombre vrai :
+
+  | Cas | Tout en un groupe | E016 | E018 | E020 F | E020 P | E023 | E024 | E027 |
+  |---|---|---|---|---|---|---|---|---|
+  | Deux sphères | 0,25 | 0,25 (1/2) | 1,00 (2/2) | 1,00 (2/2) | 0,99 (2/2) | 0,65 (2/2) | 0,58 (2/2) | 0,74 (3/2) |
+  | `moka_pot` | 0,44 | 0,50 (2/2) | 0,74 (2/2) | 0,78 (2/2) | 0,78 (2/2) | 0,42 (3/2) | 0,59 (2/2) | 0,25 (5/2) |
+  | Sphère mate | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
+  | Sphère brillante | 1 | 1 | 1 | 2 groupes, 1,00 | 1 | 1 | 1 | 3 groupes, 0,47 |
+  | `rock` | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
+  | `lego` | 1 | 1 | 2 groupes, 0,91 | 1 | 2 groupes, 0,59 | 1 | 1 | 3 groupes, 0,42 |
+
+- Score de lecture rapide par jeu, voir le tableau de bord. Réel : E020 F 0,80, E018 0,79, E020 P 0,79, E024 0,78,
+  E023 0,70, E016 0,63, E027 0,33, « tout en un groupe » 0,56.
+- Lecture :
+  - **Sur le réel, E020 F est la meilleure** : seule à tenir la paire de sphères, `moka_pot` (0,78, meilleur
+    résultat de la branche) et `lego` à la fois. E018 coupe `lego`, E020 P aussi.
+  - E024 est la plus sobre (nombre juste partout), mais sépare peu.
+  - E016 met les deux sphères dans un seul matériau, comme en E016.
+  - E027 est la dernière sur le réel (voir E028).
+  - Correction d'E028 : E027 a la meilleure mIoU sous géométrie dégradée, mais c'est elle qui perd le plus face au
+    maillage exact (0,19). E016, E018 et E020 ne perdent presque rien. « La plus robuste » était faux.
+  - Les mêmes classements diffèrent d'un jeu à l'autre : E027 en tête sur le banc, E020 F en tête sur le réel. Le
+    banc récompense ce qu'il contient (frontières fines, métaux, bol), le réel récompense la prudence.
+- Limites : le réel n'a que deux cas à plusieurs matières, dont deux objets séparés. Un seul tirage de points.
+  L'annotation de `moka_pot` est approximative. Les densités diffèrent d'une méthode à l'autre (leur densité
+  d'origine).
+- Suite : voir les pistes du [catalogue](catalogue-des-methodes.md). La première est de combiner la décision des
+  taux de pics (E020) et les descripteurs de lobe (E027).
 
 ## Bibliographie
 
@@ -3139,6 +3213,8 @@ en font partie.
 
 Ce qui est fait est résumé dans « État au 2026-12-13 », en tête, et détaillé dans le journal.
 
+00. Point d'entrée pour toute nouvelle piste : le [catalogue des méthodes](catalogue-des-methodes.md) (protocole,
+    pistes relevées) et le [tableau de bord](tableau-de-bord.md), à régénérer après chaque essai.
 0. Après E026 à E028 (2026-12-13) : rapprocher le banc du réel avant de régler quoi que ce soit dessus.
    - ajouter au banc l'écrêtage en pleine résolution puis la réduction en d8, et des erreurs de calibration des LED
      de l'ordre mesuré sur `rock` (8 à 16 % sur les LED basses). Vérifier que le banc reproduit alors la
