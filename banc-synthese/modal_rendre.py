@@ -2,11 +2,12 @@
 
 Lancer depuis `banc-synthese/`, après `banc.preparer` :
     modal run modal_rendre.py --scene s01_sphere_coupee [--poses 0,40] [--echantillons 1024] [--gpu L40S]
-Envoie `verite/scene.json` et `verite/geometrie.npz`, rend sur un seul GPU, puis rapatrie `verite/brut/`.
+Envoie `verite/scene.json` et `verite/geometrie.npz`, rend sur un seul GPU, puis rapatrie `verite/brut/` en une archive.
 """
 
 import os
 import subprocess
+import tarfile
 import time
 from pathlib import Path
 
@@ -52,10 +53,14 @@ def rendre(nom: str, fichiers: dict, poses: list, echantillons: int) -> str:
         for ligne in p.stdout:
             if ligne.startswith(("pose", "GPU", "Error", "Traceback", "RuntimeError")) or "rror" in ligne:
                 print(ligne.rstrip(), flush=True)
-    volume.commit()
     if p.returncode:
+        volume.commit()
         raise RuntimeError(f"blender a échoué, code {p.returncode}")
-    return f"{nom} : {time.time() - debut:.0f} s sur {GPU}"
+    duree = time.time() - debut
+    with tarfile.open(Path("/vol") / nom / "brut.tar", "w") as archive:
+        archive.add(sortie, arcname="brut")
+    volume.commit()
+    return f"{nom} : rendu en {duree:.0f} s sur {GPU}"
 
 
 @app.local_entrypoint()
@@ -64,17 +69,14 @@ def main(scene: str, poses: str = "", echantillons: int = 0, garder_distant: boo
     fichiers = {f: (verite / f).read_bytes() for f in ("scene.json", "geometrie.npz")}
     liste = [int(x) for x in poses.split(",")] if poses else []
     print(rendre.remote(scene, fichiers, liste, echantillons))
-    local = verite / "brut"
-    n = 0
-    for entree in volume.listdir(f"/{scene}/brut", recursive=True):
-        if entree.type != modal.volume.FileEntryType.FILE:
-            continue
-        cible = local / Path(entree.path).relative_to(f"{scene}/brut")
-        cible.parent.mkdir(parents=True, exist_ok=True)
-        with open(cible, "wb") as f:
-            for morceau in volume.read_file(entree.path):
-                f.write(morceau)
-        n += 1
-    print(f"{n} fichiers rapatriés dans {local}")
+    debut = time.time()
+    archive = verite / "brut.tar"
+    with open(archive, "wb") as f:
+        for morceau in volume.read_file(f"/{scene}/brut.tar"):
+            f.write(morceau)
+    with tarfile.open(archive) as t:
+        t.extractall(verite, filter="data")
+    archive.unlink()
+    print(f"brut rapatrié dans {verite / 'brut'} en {time.time() - debut:.0f} s")
     if not garder_distant:
         volume.remove_file(f"/{scene}", recursive=True)

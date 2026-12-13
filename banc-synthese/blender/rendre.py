@@ -103,6 +103,11 @@ def noeud_principled(nt, m, attribut):
     for nom in ("Coat Weight", "Sheen Weight", "Transmission Weight", "Subsurface Weight", "Emission Strength"):
         p.inputs[nom].default_value = 0.0
     p.inputs["Roughness"].default_value = m["rugosite"]
+    if m.get("rugosite_variable"):
+        attribut_rugosite = nt.nodes.new("ShaderNodeAttribute")
+        attribut_rugosite.attribute_type = "GEOMETRY"
+        attribut_rugosite.attribute_name = "rugosite"
+        nt.links.new(attribut_rugosite.outputs["Fac"], p.inputs["Roughness"])
     if m["metal"] > 0:
         p.inputs["Base Color"].default_value = (*m["couleur_metal"], 1.0)
         couleur = p.inputs["Base Color"]
@@ -149,7 +154,10 @@ def materiau(m, indice, objet=True):
             else:
                 aov.inputs["Color"].default_value = (*m["couleur_metal"], 1.0)
         elif nom == "rugosite":
-            aov.inputs["Value"].default_value = rugosite
+            if m.get("rugosite_variable"):
+                nt.links.new(bsdf.inputs["Roughness"].links[0].from_socket, aov.inputs["Value"])
+            else:
+                aov.inputs["Value"].default_value = rugosite
         elif nom == "metal":
             aov.inputs["Value"].default_value = metal
         else:
@@ -179,6 +187,9 @@ def objet_scene(verite, desc):
     couleur = me.color_attributes.new("albedo", "FLOAT_COLOR", "CORNER")
     rgba = np.concatenate([g["couleur_coin"].reshape(-1, 3), np.ones((f.size, 1), np.float32)], 1)
     couleur.data.foreach_set("color", rgba.ravel())
+    if "rugosite_coin" in g and g["rugosite_coin"].size:
+        rug = me.attributes.new("rugosite", "FLOAT", "CORNER")
+        rug.data.foreach_set("value", g["rugosite_coin"].astype(np.float32).ravel())
     ob = bpy.data.objects.new("objet", me)
     bpy.context.scene.collection.objects.link(ob)
     for i, m in enumerate(desc["materiaux"]):

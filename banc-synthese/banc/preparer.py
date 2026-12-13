@@ -59,9 +59,12 @@ def preparer(nom, echantillons, graine):
     dossier = synthetique() / scene.nom / "verite"
     dossier.mkdir(parents=True, exist_ok=True)
 
-    coins = np.repeat(scene.couleur_face, 3, axis=0).reshape(-1, 3, 3)
+    coins = (scene.couleur_coin if scene.couleur_coin is not None
+             else np.repeat(scene.couleur_face, 3, axis=0).reshape(-1, 3, 3))
+    rugosite = scene.rugosite_coin if scene.rugosite_coin is not None else np.zeros((0, 3))
     np.savez(dossier / "geometrie.npz", sommets=scene.sommets, faces=scene.faces.astype(np.int32),
              materiau_face=scene.materiau_face.astype(np.int32), couleur_coin=coins.astype(np.float32),
+             rugosite_coin=rugosite.astype(np.float32),
              normales_sommets=(scene.normales_sommets if scene.normales_sommets is not None
                                else np.zeros((0, 3))), lisse=scene.lisse)
     k = r["k"]
