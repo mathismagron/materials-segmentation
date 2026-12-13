@@ -684,6 +684,11 @@ qui sont propres à cette méthode.
 - Aucune décision de méthode. Aucune nouvelle expérience de segmentation. Restent à tester la sélection des
   candidats à une vue, la détection locale des pics et la stabilité quand seule la couleur diffuse change.
 
+### 2026-12-13 Contrôle des pics des rendus de sphères
+
+- Auteur : Codex. Branche : `exp/E018-controle-pics`. Contrôle local des rendus disponibles, voir E018.
+- Objectif limité à la visibilité du signal sur les sphères synthétiques, sans modifier la chaîne.
+
 ## Expériences
 
 Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont appris sur Blender est dans
@@ -1714,6 +1719,24 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   - Pour ce code, prendre une L40S ou une A100, pas une T4. La L40S est aussi le GPU du cluster Vulcan.
   - Non fait : la simple précision, qui rendrait la T4 utile mais demande de vérifier les lobes les plus étroits.
     Le regroupement sur PyTorch. La table des mesures à 300 000 points.
+
+### E018. Les pics des sphères synthétiques sont-ils reproductibles à l'échelle du pixel ?
+
+- Question : dans les deux demi-rendus de chaque pose et LED, le même pixel près du reflet prédit
+  dépasse-t-il le voisinage ? Comparer les contrôles mat et brillant de `s00`, puis les deux régions de
+  `s01` si l'archive est disponible. Unité de comptage : un couple pose et LED.
+- Auteur et branche : Codex, `exp/E018-controle-pics`. Contrôle de S18 et S22. Aucune segmentation calculée.
+- Données hors dépôt sous `MATERIALS_SEG_DATA` : `cluster/banc.tar` et les archives de `synthetic/cluster/`.
+- Protocole avant lecture des intensités : prendre les poses de 0 à 83 par pas de 7 et toutes les LED.
+  Projeter la position miroir calculée avec la sphère et les positions de la caméra et de la LED.
+  Par demi-rendu, diviser le niveau de gris linéaire par sa médiane entre 5 et 8 pixels du centre prédit.
+  Retenir dans le disque de rayon 2 pixels le maximum du minimum des deux rapports au même pixel.
+  Compter un pic à partir d'un facteur 3, seuil exploratoire issu du diagnostic d'E013. Exclure les
+  couples à fond nul et en donner le nombre. Mesurer aussi l'aire en pixels à mi-hauteur au-dessus du
+  fond dans le disque de rayon 4 sur la moyenne des deux profils normalisés. Sur `s01`, écarter les
+  centres à moins de 6 mm de la coupe et utiliser les étiquettes uniquement pour le bilan.
+- Limites : géométrie exacte, reflets attendus, deux graines de rendu. La répétition ne constitue ni une
+  seconde direction ni une validation sur des photos. Les poses et LED ne sont pas indépendantes.
 
 ## Bibliographie
 
