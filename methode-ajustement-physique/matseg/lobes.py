@@ -29,6 +29,11 @@ OCCASIONS_MINI = 2
 SUPPORT_MINI = 20
 TOLERANCE = 6.0  # facteur sur α et sur l'amplitude à l'intérieur d'un matériau : pixel d8, normales, rugosité variable
 NUISANCE = True  # retire aussi, par vue, une forme (1 - n·l)^5 : le diffus sous un vernis baisse en incidence rasante
+# E033 : formes de diffus retirées par vue, chacune avec un coefficient libre par point, par vue et par canal. Un
+# coefficient libre par canal absorbe toute couleur : ce qui est retiré ne peut pas porter l'albédo dans la décision.
+# None garde le comportement d'E027 (seule la forme rasante, selon NUISANCE).
+FORMES_DIFFUS = None  # par exemple ("rasant", "retro", "nl")
+GRIS = False  # E033 : amplitude du lobe commune aux trois canaux (le reflet d'un diélectrique est gris)
 MARGE = 0.1  # log du rapport des coûts entre les deux meilleurs matériaux pour qu'un point serve d'ancre
 PROPAGER = True
 TOLERANCE_REGROUPEMENT = 3.0  # facteur qui sépare deux candidats au regroupement, plus fin que la famille
@@ -66,7 +71,11 @@ def statistiques(d, alphas=ALPHAS, angle_centre=None, lot=12000):
         poids = np.maximum(w.sum(1, keepdims=True), 1)
         q = np.pi * d["m"][s].astype(np.float64) / np.maximum(nl, 0.01)[..., None]
         qc = (q - (w[..., None] * q).sum(1, keepdims=True) / poids[..., None]) * bon[..., None]
-        if NUISANCE:
+        if FORMES_DIFFUS:
+            G = formes_diffus(nl, nv, d["lv"][s], w, poids, bon, l)
+            Ginv = np.linalg.pinv(np.einsum("rlk,rlm->rkm", G, G), rcond=1e-8, hermitian=True)
+            qc = qc - np.einsum("rlk,rkm,rmc->rlc", G, Ginv, np.einsum("rlk,rlc->rkc", G, qc))
+        elif NUISANCE:
             g = (1 - nl.clip(0, 1)) ** 5
             gc = (g - (w * g).sum(1, keepdims=True) / poids) * bon
             gg = np.maximum((gc * gc).sum(1, keepdims=True), 1e-12)
@@ -79,12 +88,43 @@ def statistiques(d, alphas=ALPHAS, angle_centre=None, lot=12000):
         for j, a in enumerate(alphas):
             f = lobe(nlc, nvc, nh, vh, a)
             fc = (f - (w * f).sum(1, keepdims=True) / poids) * bon
-            if NUISANCE:
+            if FORMES_DIFFUS:
+                fc = fc - np.einsum("rlk,rkm,rm->rl", G, Ginv, np.einsum("rlk,rl->rk", G, fc))
+            elif NUISANCE:
                 fc = fc - ((fc * gc).sum(1, keepdims=True) / gg) * gc
             S["ss"][:, j] += np.bincount(i, (fc * fc).sum(1), n_pts)
             for c in range(3):
                 S["qs"][:, j, c] += np.bincount(i, (qc[..., c] * fc).sum(1), n_pts)
+    if GRIS:
+        # Amplitude commune aux trois canaux : avec Sqs remplacé par sa moyenne sur les canaux, l'amplitude libre par
+        # canal devient la même pour les trois, et le coût d'une amplitude grise reste exact.
+        S["qs"] = np.repeat(S["qs"].mean(2, keepdims=True), 3, axis=2)
     return S
+
+
+def formes_diffus(nl, nv, lv, w, poids, bon, l=None):
+    """Formes de diffus centrées par vue (lignes, LED, k), nulles hors des mesures gardées.
+
+    - rasant : (1 - n·l)^5, le diffus sous un vernis baisse en incidence rasante (E027)
+    - retro : l·v, la rétrodiffusion d'un diffus rugueux (Oren-Nayar) monte quand la lumière rejoint la vue
+    - nl : n·l, un diffus qui ne suit pas exactement Lambert
+    - lambert_libre : l_x / n·l, l_y / n·l, l_z / n·l. Avec un coefficient libre par canal, c'est un diffus de Lambert
+      dont la normale et l'albédo sont libres dans chaque vue : il absorbe l'effet d'une normale fausse sur le diffus,
+      qui vaut albédo × (n_vraie·l) / (n·l) et porte donc la couleur (E033). La constante est dans son étendue
+
+    Une forme qui ne dépend que de n·v est constante dans une vue : le centrage la retire déjà.
+    """
+    nlc = nl.clip(0, 1)
+    table = {"rasant": (1 - nlc) ** 5, "retro": np.broadcast_to(lv, nl.shape).astype(np.float64), "nl": nlc}
+    colonnes = []
+    for nom in FORMES_DIFFUS:
+        if nom == "lambert_libre":
+            colonnes += [l[..., k] / np.maximum(nl, 0.01) for k in range(3)]
+        else:
+            colonnes.append(table[nom])
+    G = np.stack(colonnes, -1)
+    G = (G - (w[..., None] * G).sum(1, keepdims=True) / poids[..., None]) * bon[..., None]
+    return G
 
 
 def cout(S, j, A):

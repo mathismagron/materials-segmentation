@@ -13,6 +13,16 @@ matière ni de vérité. Aucune ne reçoit le nombre de matériaux, sauf la réf
 
 ## Réponse courte au 2026-12-13
 
+Mise à jour du soir (E030 à E035, bilan complet dans [etat-et-perspectives.md](etat-et-perspectives.md)) :
+
+- **Le contrôle par changement de couleur (E032) est obligatoire.** Seule **E018** le tient sur les deux
+  géométries (`lego`, `rock`). E020 F et P coupent un plastique coloré, E020 P suit même la couleur. E023 et E024
+  le tiennent mais ne séparent presque pas deux plastiques. E027, E031 et E033 à E035 ne le tiennent pas.
+- La méthode la plus sûre est donc E018, la plus prometteuse reste un encodeur appris par point, entraîné sur le
+  simulateur par point sans rendu.
+
+Avant la mise à jour du soir :
+
 - **Sur le réel, la meilleure est E020 F** (taux de pics par fenêtres, groupes par modes) : la seule avec E018 et
   E020 P à séparer les deux sphères de calibration, la meilleure sur `moka_pot`, et `lego` laissé d'une pièce. Mais
   le réel n'a que deux cas à plusieurs matières.
@@ -132,6 +142,24 @@ n'est pas au tableau de bord.
   `moka_pot`, plastique de `lego`). Sur le banc, ne sépare pas deux sphères isolées : la sphère mate ne contredit pas
   un lobe très étroit. Réglée sur le banc : ses chiffres sur le banc ne comptent pas comme un test.
 
+### E030 et E031, nombre de matériaux contre des placebos de l'objet (agent, 2026-12-13)
+
+- **Mesure** : celle d'E027 (sommes par point), calculée aussi sur les poses paires et sur les impaires.
+- **Statistique** : gain relatif de deux lobes contre un pour deux zones, ajustés sur une moitié des poses, jugés
+  sur l'autre. Loi nulle tirée de l'objet : le même gain pour des coupes placebo (frontières parallèles ou plans
+  aléatoires) à l'intérieur de chaque zone. Une séparation est gardée si elle fait au moins 2 fois le plus fort
+  placebo. Fondement : `piste-decision-auto-calibree.md`.
+- **E030** fusionne les matériaux d'E027. **E031** fusionne de petites régions découpées par la position seule
+  (60 points), puis étiquette comme E027 avec un lobe par groupe.
+- **Code et commande** : `matseg/placebo.py`, lancés par `banc_cluster` ou `reel` (`e030_placebo`, `e031_regions`).
+- **Tient** : la sphère brillante, réelle comme du banc, reste d'une pièce. E031 sépare les deux sphères réelles
+  (mIoU 0,98) et `moka_pot` (0,64), le meilleur résultat d'une méthode à lobe. La statistique, appliquée à la vraie
+  partition, sépare nettement (diagnostic de la fiche E030).
+- **Casse** : E030 fusionne des matières qu'E027 avait mal regroupées (deux sphères en 1). E031 coupe `lego` par la
+  couleur : un lobe très large à amplitude libre par canal se comporte comme un diffus coloré (fuite d'albédo,
+  contraire à P1). Les deux perdent la bande, le bol et des métaux de `s06a`, et reculent sous géométrie dégradée.
+  Les chiffres réels d'E031 ne sont pas à l'aveugle (fiche E031).
+
 ### couleur*, la référence par la couleur
 
 - k-moyennes sur l'albédo de Lambert RVB de chaque point (mesures à plus de 20° du reflet), **avec le vrai nombre
@@ -200,7 +228,12 @@ Pour un humain ou un agent. Le but n'est pas de monter le score du banc, mais de
 
 ## Pistes d'amélioration relevées
 
-Chaque piste dit d'où elle vient. Aucune n'est essayée.
+Chaque piste dit d'où elle vient. Aucune n'est essayée, sauf mention.
+
+0. **Contrôle par changement de couleur obligatoire** (E032, 2026-12-13) : `uv run python -m matseg.controle_couleur
+   lego_d8 rock_d8 --methodes <nom>` puis `--bilan`. Aucune méthode de la branche ne le tient. La fuite par la forme
+   du diffus est fermée par `invariant.FORMES_E034` (diffus de Lambert à normale libre par vue, lobe gris). Reste
+   la coupe d'une seule matière par la géométrie, qui rend la sortie sensible au bruit, donc à la couleur.
 
 1. **Décider du nombre de matériaux avec deux preuves.** Les taux de pics (E018, E020) séparent deux objets entiers
    sans se tromper en vrai. Le lobe d'E027 sépare les frontières internes et les métaux, mais invente des matériaux

@@ -17,6 +17,8 @@ Règles :
 
 ## État au 2026-12-13
 
+Bilan d'ensemble, leçons et perspectives : [etat-et-perspectives.md](etat-et-perspectives.md).
+
 - Chaîne par défaut : `chaine.segmenter_revisee` (E016), choisie le 2026-12-12 sans être validée. `chaine.segmenter`
   (E011 à E014) sert à rejouer les anciennes fiches.
 - Ce qui marche, en simulation seulement : des régions étendues de même couleur sont séparées par leur reflet,
@@ -58,6 +60,15 @@ Règles :
 - Toutes les méthodes sur le réel (E029) : E020 F est la meilleure (deux sphères séparées, `moka_pot` à 0,78 de mIoU,
   `lego` d'une pièce). Notes par capacité et par jeu dans le [tableau de bord](tableau-de-bord.md), chaque méthode
   décrite dans le [catalogue](catalogue-des-methodes.md).
+- Décision du nombre de matériaux contre l'objet lui-même (E030, E031, 2026-12-13) : un test sur poses réservées
+  contre des coupes placebo de l'objet règle la sur-segmentation d'E027 sur les surfaces brillantes réelles, et E031
+  (fusion de petites régions) sépare les deux sphères (mIoU 0,98) et `moka_pot` (0,64). Mais E031 coupe `lego` par
+  la couleur (fuite d'albédo par les lobes larges colorés) et perd des cas fins du banc. Non validées.
+- Contrôle par changement de couleur (E032, 2026-12-13) : seule E018 le tient sur les deux géométries. E020 F et
+  P coupent un plastique coloré. E023 et E024 le tiennent sans séparer deux plastiques. Les méthodes à lobe ne le
+  tiennent pas. La couleur ne dirige pas
+  leurs séparations, mais elle change le bruit, et ces méthodes, qui coupent déjà une matière par la géométrie,
+  basculent. La fuite par la forme du diffus est fermée par construction (E034).
 - La suite est dans « Prochaines étapes », en fin de document.
 
 ## Glossaire
@@ -345,6 +356,7 @@ qui sont propres à cette méthode.
 | 2026-12-13 | Les essais de Mathis, numérotés E018 à E021 sur leurs branches, deviennent E022 à E025 dans ce suivi. Les essais locaux de xelema gardent E018 à E021 | Ordre chronologique : les essais locaux ont été faits le matin, ceux de Mathis l'après-midi. Les noms des branches distantes ne changent pas |
 | 2026-12-13 | Sur le banc, les ombres du plateau sont ajoutées aux mesures à partir de sa géométrie, lue dans `verite/scene.json`, pour toutes les méthodes (E024, E026) | Le plateau occulte les LED basses et n'est pas dans le maillage donné. C'est le dispositif, pas la matière. Sur MARTINE, il faudra le déduire des poses |
 | 2026-12-13 | E027 est figée au commit `ef8fea4` et n'entre pas dans la chaîne par défaut, qui reste E016. Les scènes du banc du cluster sont des données de développement pour E027, plus des données de test | E028 : la méthode sur-segmente le réel. Remarque de xelema contre le sur-apprentissage. À relire par le groupe |
+| 2026-12-13 | E030 et E031 restent hors de la chaîne par défaut, qui reste E016. Toute constante de décision nouvelle doit être physique ou tirée de l'objet traité, pas réglée sur le banc | E030 et E031 : critères figés non tenus. La statistique placebo est informative (diagnostic d'E030), mais E031 coupe `lego` par la couleur. Proposition de l'agent, à relire par le groupe |
 
 ## Journal
 
@@ -955,6 +967,59 @@ qui sont propres à cette méthode.
 - `feat/banc-synthese` n'est pas fusionnée ici : c'est une branche du socle, à porter dans `main` par une demande de
   fusion relue (`AGENTS.md`).
 - Les branches de tâche fusionnées restent à supprimer, après accord, celles de Mathis comprises.
+
+### 2026-12-13 Décision du nombre de matériaux par placebos (E030, E031)
+
+- Auteur : un agent, à la demande de xelema. Branche : `exp/E030-decision-placebo`, partie de
+  `methode/ajustement-physique` (`2d1299a`).
+- Recherche dans l'état de l'art et note `piste-decision-auto-calibree.md` : un mélange mal spécifié invente des
+  composantes (Cai et al. 2021, Miller et Dunson 2019). Proposition : décider le nombre contre l'objet lui-même.
+- E030 puis E031, fiches figées et commitées avant chaque calcul. Résultats et réserves dans les fiches. E031 a été
+  conçue après un diagnostic d'E030 qui regardait le réel : ses chiffres réels ne sont pas un test à l'aveugle.
+- Calcul : dans la VM Linux du PC (Python 3.13, sans PyTorch), sur des copies locales des tables. Le montage du
+  dossier de données renvoie parfois des lectures courtes sans erreur : `cp` tronque sans le dire. Les tables ont été
+  copiées par un script qui vérifie chaque taille, ou réduites aux 6 000 points tirés (même tirage, mêmes mesures :
+  E027 redonne à l'identique ses chiffres d'E029 sur `moka_pot` et les sphères). Ces scripts sont hors dépôt.
+- `runs/E026`, `runs/E028_synthetic` et `runs/E029_reel` ont reçu les clés `e030_placebo_6000` et `e031_regions_6000`.
+  Le tableau de bord est régénéré. E027 a été relancée sur les sphères et `moka_pot` : mêmes chiffres, temps
+  différents.
+- Tests : `tests/test_placebo.py`. Toute la suite passe dans la VM, sauf `tests/test_revisee.py`, qui demande PyTorch.
+- Reste à faire : la fuite d'albédo des lobes larges (fiche E031, suite 1), relecture par le groupe.
+
+### 2026-12-13 Contrôle par changement de couleur (E032 à E035)
+
+- Auteur : un agent, à la demande de xelema, qui rappelle que la couleur ne doit jamais influer. Branche :
+  `exp/E030-decision-placebo`.
+- E032 : contrôle sans rendu, sur la géométrie réelle de `lego` et `rock`, mesures simulées hors famille, trois
+  colorations au même bruit. E033 à E035 : diffus retiré sans couleur par construction (formes à coefficient libre
+  par canal, diffus de Lambert à normale libre par vue, lobe gris, gains des LED estimés sur l'objet). Fiches figées
+  avant chaque calcul. E034 et E035 conçues après l'échec de la précédente sur le contrôle.
+- Résultat principal : aucune méthode ne tient le contrôle, mais aucune ne suit la couleur. Elles coupent une seule
+  matière par la géométrie et basculent avec le bruit. Détail dans les fiches.
+- Cache des étiquettes et bilans dans `runs/E032/`. Tests ajoutés dans `tests/test_invariant.py`.
+- Question de xelema sur l'entrée d'un encodeur appris, sans rendu Blender : oui. La table des mesures donne, pour
+  chaque point, chaque vue et chaque LED, les directions l et v, la normale et les drapeaux (ombre, saturation). Le
+  simulateur par point (`hors_famille.simuler`, `etape_b.simuler`) remplace les intensités par une BRDF choisie sur
+  cette géométrie réelle, en quelques secondes, comme E032 le fait. On peut ainsi tirer des millions de points
+  étiquetés (matières, couleurs, BRDF MERL, bruit, erreurs de LED et de normales) sans aucun rendu. Ce que cette
+  simulation ne contient pas : inter-réflexions, intégration sur le pixel, écrêtage en pleine résolution. Ils sont à
+  ajouter à la main (normales perturbées dans l'empreinte, saturation simulée avant réduction), ou à garder pour
+  quelques rendus Blender de validation.
+- Reste à faire : voir « Prochaines étapes », point 000.
+
+### 2026-12-13 Bilan et perspectives
+
+- Auteur : un agent, à la demande de xelema. Branche : `exp/E030-decision-placebo`.
+- Méthodes à pics (E018, E020, E023, E024) passées au contrôle de couleur : E018 le tient seule (fiche E032).
+- Bilan écrit dans `etat-et-perspectives.md` : état des méthodes, leçons, usage du modèle 3D, problèmes ouverts,
+  perspectives (court terme, encodeur appris, long terme), calendrier proposé jusqu'au 2027-01-26, décisions à
+  prendre, reproduction des calculs. README, catalogue et en-tête du suivi y renvoient.
+- Scripts de copie fiable des tables ajoutés dans `outils/`.
+- À signaler au socle, sans le modifier depuis cette branche : rendre le contrôle de couleur obligatoire dans la
+  section « Évaluation », porter l'échéance du 2027-01-26 dans Q6.
+- Branche poussée le 2026-12-13 par xelema (le push est bloqué depuis la VM), puis fusionnée dans
+  `methode/ajustement-physique` à sa demande, sans demande de fusion (`AGENTS.md`, section 4). La branche de tâche
+  reste à supprimer, sur le dépôt distant aussi, une fois la fusion poussée.
 
 ## Expériences
 
@@ -3097,6 +3162,273 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
 - Suite : voir les pistes du [catalogue](catalogue-des-methodes.md). La première est de combiner la décision des
   taux de pics (E020) et les descripteurs de lobe (E027).
 
+### E030. E027, nombre de matériaux décidé contre des frontières placebo de l'objet
+
+- Question : si la décision du nombre de matériaux se calibre sur l'objet lui-même, et non sur le banc, E027 cesse-t-elle
+  de couper les surfaces brillantes réelles, sans perdre ce qu'elle trouve sur le banc ?
+- Auteur et branche : un agent, à la demande de xelema, `exp/E030-decision-placebo`, partie de
+  `methode/ajustement-physique` (`2d1299a`). Fondement et état de l'art : `piste-decision-auto-calibree.md`.
+- Fiche écrite avant tout calcul de la variante. Seul calcul fait avant : E027 inchangée relancée sur `s01` dans la VM
+  du PC, pour vérifier l'environnement (mIoU de 0,89, 2/2, identique à E026).
+- Variante (`matseg/placebo.py`) : mesures, candidats, ancres, coupe et propagation d'E027 sans changement. Puis
+  fusion :
+  1. poses coupées en paires et impaires, sommes d'E027 sur chaque moitié
+  2. gain d'une séparation : gain relatif de deux lobes contre un, ajustés sur une moitié, jugés sur l'autre, moyenné
+     sur les deux sens
+  3. deux matériaux voisins : bandes de 3 espacements de points de part et d'autre de la frontière. Placebos :
+     frontières parallèles à 1, 2 et 3 largeurs de bande à l'intérieur de chaque matériau
+  4. deux matériaux sans frontière commune : zones entières. Placebos : 10 coupes par un plan aléatoire de chacune
+  5. séparation gardée si son gain dépasse 2 fois le plus fort placebo. Sinon la paire la moins séparée est fusionnée
+     (le candidat qui a le moins de points est retiré), l'étiquetage d'E027 est refait, et on recommence
+- Ce qui n'est pas fait, et pourquoi : le plancher de largeur par point (section 4.1 de la note) n'est pas introduit,
+  la constante de 0,03 d'E027 tombant déjà dans la plage calculée pour le réel (0,020 à 0,036). La censure de
+  l'amplitude (section 4.2) n'est pas introduite : elle demande une borne sur la perte due à l'écrêtage, donc une
+  constante de plus, et les placebos absorbent en principe l'écrêtage, qui varie avec la géométrie.
+- Constantes figées avant calcul : rapport 2, bandes de 3 espacements, décalages 1, 2 et 3, 10 plans, 20 points par
+  côté, graine 0. Aucune n'est réglée ensuite. Si un critère échoue, on le rapporte, on ne retouche rien.
+- Critères figés :
+  - réel (E029) : `rock`, chaque sphère seule et `lego` en 1 matériau. Les deux sphères ensemble en 2, ARI d'au moins
+    0,9. `moka_pot` en 2 ou 3, mIoU d'au moins 0,59 (E024)
+  - banc du cluster (E026) : mIoU moyenne d'au moins 0,80 (E027 : 0,849) et nombre juste sur au moins 11 scènes sur 13
+  - géométrie dégradée (E028) : mIoU moyenne d'au moins 0,60 (E027 : 0,668)
+- Prévisions écrites avant calcul : la sphère brillante revient à 1. `lego` revient à 1 ou 2. Sur le banc, risque de
+  fusion de la bande `s02c` (2,4 % de l'aire, bandes étroites) et de deux métaux de `s06a`. Les deux sphères
+  ensemble restent à 3 si E027 y voit 3 candidats dont deux sur la boule : on attend 2.
+- Commandes (VM Linux du PC, Python 3.13, sans PyTorch, tables copiées sur le disque local de la VM) :
+
+  ```
+  uv run python -m matseg.banc_cluster <13 scènes> --methodes e030_placebo_6000 --bilan
+  uv run python -m matseg.banc_cluster --jeu synthetic <6 scènes> --methodes e030_placebo_6000 --bilan
+  uv run python -m matseg.reel --methodes e030_placebo_6000
+  uv run python -m matseg.tableau_de_bord
+  ```
+
+- Résultats, au commit `1cc289a` (code) :
+
+  | Jeu | E027 | E030 | Critère |
+  |---|---|---|---|
+  | Réel : sphère mate, `rock` | 1, 1 | 1, 1 | tenu |
+  | Réel : sphère brillante seule | 3 | **1** | tenu |
+  | Réel : `lego` | 3 | **1** | tenu |
+  | Réel : deux sphères ensemble | 3 (ARI 0,54) | **1** (ARI 0) | non tenu |
+  | Réel : `moka_pot` | 5, mIoU 0,25 | 2, mIoU 0,39 | non tenu (0,59 visé) |
+  | Banc du cluster, mIoU moyenne et nombre juste | 0,849, 12/13 | 0,792, 10/13 | non tenu (0,80 et 11/13) |
+  | Géométrie dégradée, mIoU moyenne | 0,668 | 0,505 | non tenu (0,60) |
+
+  - Sur le banc, E030 ne change que deux scènes : `s06a` passe de 5 à 3 matériaux, `s07` (le bol) de 2 à 1. Sur la
+    géométrie dégradée, `s03` bruité et lissé tombent à 1 matériau.
+  - Les fusions de chaque cas sont dans `scores.json`, clé `info.fusions` (`runs/E026`, `runs/E028_synthetic`,
+    `runs/E029_reel`). Sur les deux sphères, le groupe d'E027 qui contient toute la sphère mate contient aussi
+    1 251 points de la boule. La frontière testée est donc sur la boule. Son gain est négatif, la fusion se fait, et
+    la sphère mate et la boule finissent dans le même matériau. Sur `moka_pot`, le candidat du métal net (α de
+    0,031, amplitude de 0,9) est retiré parce qu'il a le moins de points.
+- Diagnostic (avec la vérité, pour comprendre seulement, `diag.py` hors dépôt) : la statistique, appliquée à la
+  vraie partition, sépare bien. Deux sphères : gain de 1,15 contre 0,04 au plus pour 20 coupes placebo. `moka_pot`
+  (métal contre plastique annotés) : 0,061 contre 0,015. **La statistique marche, la recherche échoue** : fusionner
+  les groupes d'E027, qui chevauchent déjà les matières, ne peut pas retrouver une séparation qu'E027 a mal placée.
+- Conclusion : E030 corrige la sur-segmentation des surfaces brillantes d'une seule matière (sphère brillante,
+  `lego`), mais perd des séparations vraies. Critères non tenus. E030 n'entre pas dans la chaîne. Suite : E031.
+
+### E031. Fusion de petites régions par la statistique placebo d'E030
+
+- Question : la statistique d'E030 (gain sur poses réservées contre coupes placebo de l'objet), appliquée à une
+  fusion de régions partie de petites régions découpées par la position seule, décide-t-elle le nombre de matériaux
+  mieux qu'E027 et qu'E030, sur les trois jeux ?
+- Auteur et branche : un agent, à la demande de xelema, `exp/E030-decision-placebo`. Code : `placebo.segmenter_regions`.
+- **Réserve à lire avant les chiffres** : le choix d'une fusion de régions vient du diagnostic d'E030, qui a regardé
+  le réel (les deux sphères et `moka_pot`). Le réel n'est donc plus tout à fait un jeu de test pour E031. Le principe
+  était écrit avant E030 dans `piste-decision-auto-calibree.md` (sections 3.2 et 6, fusion de régions de Nock et
+  Nielsen 2004), mais son application ici suit un échec vu sur le réel.
+- Principe :
+  1. régions : k-moyennes sur la position seule, environ 60 points par région (100 régions à 6 000 points), sans
+     lire les mesures
+  2. sommes d'E027 sur les poses paires et impaires, réunies par région
+  3. fusion des régions voisines, la paire la plus semblable d'abord. Une fusion est refusée si le gain de la
+     séparation dépasse 2 fois le plus fort de 10 placebos (coupes par un plan aléatoire) de chacun des deux groupes.
+     Les placebos d'un groupe sont recalculés quand il grandit
+  4. puis même test sur toutes les paires restantes, voisines ou non
+  5. un lobe partagé par groupe (ajusté sur toutes les poses), puis coupe de graphe et propagation d'E027
+- Constantes figées avant calcul : celles d'E030 (rapport 2, 10 plans, 20 points par côté, graine 0), plus 60 points
+  par région. Aucune réglée ensuite.
+- Critères figés : ceux d'E030.
+- Prévisions écrites avant calcul : les deux sphères ensemble en 2. `moka_pot` en 2 ou 3, mieux qu'E030. Sur le
+  banc, la bande `s02c` (3 mm, plus étroite qu'une région de 60 points) risque d'être perdue, et la tache de 3 %
+  aussi (environ 180 points, trois régions).
+- Commandes : celles d'E030 avec `--methodes e031_regions_6000`.
+- Résultats, au commit `82fc912` (code) :
+
+  | Jeu | E027 | E030 | E031 | Critère |
+  |---|---|---|---|---|
+  | Réel : sphère mate, sphère brillante, `rock` | 1, 3, 1 | 1, 1, 1 | **1, 1, 1** | tenu |
+  | Réel : `lego` | 3 | 1 | **3** | non tenu |
+  | Réel : deux sphères ensemble | 3, mIoU 0,74 | 1, mIoU 0,25 | **3, mIoU 0,98, ARI 0,96** | non tenu (3 groupes, ARI de 0,96 au-dessus de 0,9) |
+  | Réel : `moka_pot` | 5, mIoU 0,25 | 2, mIoU 0,39 | **2, mIoU 0,64** | tenu (0,59 visé) |
+  | Banc du cluster, mIoU moyenne et nombre juste | 0,849, 12/13 | 0,792, 10/13 | 0,764, 9/13 | non tenu |
+  | Géométrie dégradée, mIoU moyenne | 0,668 | 0,505 | 0,494 | non tenu |
+
+  - Score de lecture rapide du tableau de bord (réel) : E031 0,69, E030 0,60, E027 0,33, E020 F 0,80.
+  - Sur les deux sphères, la sphère mate est coupée en deux groupes, sans aucun point de la boule (IoU de 1,0 et
+    0,96 après appariement). La séparation entre les deux objets est donc juste. Le groupe en trop est sur la mate.
+  - **Défaut nouveau, contraire à P1 : `lego` est coupé par la couleur.** Les trois groupes ont des lobes très larges
+    (α de 0,95) aux amplitudes colorées et différentes ([0,51 ; 0,34 ; 0,46] contre [2,15 ; 0,89 ; 1,39]). La sphère
+    mate a aussi des lobes larges colorés, sans bleu (α de 0,63 et 0,72). Un lobe aussi large ressemble à un diffus.
+    Avec une amplitude libre par canal, il absorbe l'écart du vrai diffus à la forme retirée, et cet écart est
+    proportionnel à l'albédo. E027 avait le même défaut en germe, masqué par ses ancres.
+  - Banc : la bande `s02c` est perdue (prévue), la tache de 3 % est gardée, `s06a` passe à 2 matériaux, le bol à 1,
+    `s03` recule de 0,94 à 0,61. La sphère brillante seule redevient d'une pièce (E027 et E030 : 2).
+  - Temps : 5 à 25 s par cas à 6 000 points dans la VM du PC.
+- Conclusion :
+  - le test placebo règle la sur-segmentation des surfaces brillantes d'une seule matière (sphère brillante réelle et
+    du banc). Il sépare les deux sphères réelles et `moka_pot` mieux qu'E027 et E030. Aucune méthode de la branche
+    n'avait séparé `moka_pot` à ce niveau avec un lobe (E020 F, par les pics, reste devant à 0,78)
+  - il perd des séparations fines du banc (bande, bol, métaux de `s06a`) et résiste mal à la géométrie dégradée
+  - il révèle une fuite d'albédo par les lobes larges à amplitude colorée, à corriger avant toute autre chose
+  - E031 n'est pas validée et n'entre pas dans la chaîne. Le réel ayant servi au diagnostic d'E030, ses chiffres réels
+    sont à confirmer sur un objet non vu (`sneakers`, `plate`) une fois annotés
+- Suite proposée, non lancée :
+  1. **fuite d'albédo** : imposer une amplitude grise aux lobes larges (au-dessus d'une largeur à fixer par la
+     physique, par exemple là où le lobe GGX ne se distingue plus d'un diffus sous le dôme), et garder la couleur
+     par canal seulement pour les lobes étroits, ceux des métaux (Q14). Contrôle : `lego` et la recoloration de `s03`
+  2. **régions** plus petites près des frontières (bande, bol) : redécouper une région dont les deux moitiés
+     donnent un gain au-dessus des placebos
+  3. combiner la statistique placebo et les taux de pics (piste 1 du catalogue) sur la même fusion de régions
+
+### E032. Contrôle par changement de couleur : la couleur ne doit jamais changer la segmentation
+
+- Question : à géométrie, poses, LED, matières et bruit identiques, les étiquettes d'une méthode changent-elles quand
+  seule la couleur diffuse change ? Exigence rappelée par xelema le 2026-12-13 : la couleur ne doit jamais influer
+  (P1). Contrôle proposé dans la revue du banc, jamais fait jusqu'ici.
+- Auteur et branche : un agent, à la demande de xelema, `exp/E030-decision-placebo`. Code : `matseg/controle_couleur.py`.
+- Principe : géométrie, poses, LED, ombres et drapeaux d'un objet réel (`lego_d8`, aux faces planes, et `rock_d8`,
+  courbe), 6 000 points. Mesures remplacées par la simulation hors famille d'E015 (`hors_famille.simuler` : lobe de
+  Beckmann, Fresnel, diffus qui baisse aux angles rasants, normales fausses de 5°, bruit, ombres manquées). Trois
+  colorations avec le même tirage de bruit : `A` et `B`, deux cartes de 12 cellules de Voronoï indépendantes des
+  matières, palette de 8 couleurs du noir (0,04) au blanc (0,85) en passant par des couleurs saturées, et `gris`
+  (0,4 partout). Deux scènes : `une_matiere` (un plastique, rugosité de Beckmann 0,15, F0 de 4 %) et
+  `deux_matieres` (rugosités 0,04 et 0,3, même F0, de part et d'autre d'un plan). Aucun rendu Blender.
+- Critères figés, pour chaque méthode et chaque géométrie : `une_matiere` en 1 matériau sous les trois colorations.
+  `deux_matieres` : même nombre de matériaux sous les trois, ARI entre `A` et `B` d'au moins 0,9, et entre `A` et
+  `gris` d'au moins 0,9. Une méthode qui ne tient pas ce contrôle viole P1, quels que soient ses autres chiffres.
+- Témoin positif : la référence par la couleur (`couleur`, qui reçoit le vrai nombre) doit échouer sur
+  `deux_matieres`. Si elle passait, le contrôle ne verrait pas la couleur.
+- Méthodes : E027, E031, et les variantes d'E033. Prévision : E027 et E031 échouent sur `lego_d8`, au moins sur
+  `une_matiere`.
+- Commande : `uv run python -m matseg.controle_couleur lego_d8 rock_d8 --methodes couleur e027_lobes e031_regions e033_lobes e033_regions`
+- Résultats, au commit du code de `controle_couleur.py` (cache des étiquettes dans `runs/E032/<objet>/<scène>/`,
+  bilan dans `runs/E032/<objet>.json`). Nombre de matériaux sous `A`, `B` et `gris`, puis ARI entre `A` et `B` :
+
+  | Méthode | `lego`, une matière | `lego`, deux matières | `rock`, une matière |
+  |---|---|---|---|
+  | couleur* (témoin, reçoit le vrai nombre) | 1, 1, 1 | 2, 2, 2. ARI A-B 0,04, contre la couleur 0,2 à 0,3 | non lancé |
+  | E027 | 2, 2, 1. ARI A-B 0,04 | 4, 5, 5. ARI A-B 0,60 | 2, 1, 1 |
+  | E031 | 3, 3, 2 | 3, 1, 2 | 2, 1, 1 |
+  | E035, sur E027 | 2, 3, 2 | 5, 4, 5. ARI A-B 0,55 | 2, 2, 2 |
+  | E035, sur E031 | 2, 2, 3. ARI A-B 0,73 | 2, 3, 3 | non lancé (temps) |
+  | E018 (6 000 points) | **1, 1, 1** | **2, 2, 2. ARI A-B 1,0, contre la matière 0,98** | **1, 1, 1** (deux matières : 2, 2, 2, ARI 0,93) |
+  | E020 F (6 000 points) | 2, 1, 1 | 2, 2, 2. ARI A-B 0,85 | 2, 2, 1 |
+  | E020 P (6 000 points) | 3, 3, 1. ARI contre la couleur 0,28 | 2, 2, 2. ARI A-B 0,93 | 3, 3, 2 |
+  | E023 | 1, 1, 1 | 1, 1, 1 (ne sépare pas) | 1, 1, 1 (deux matières : 2, 2, 2, ARI 0,43) |
+  | E024 | 1, 1, 1 | 1, 1, 1 (ne sépare pas) | 1, 1, 1 (deux matières : 1, 2, 1) |
+
+  - Ajout du soir : les méthodes à pics ont été passées au contrôle, à 6 000 points (E018 et E020 sont faites pour
+    20 000). **E018 est la seule méthode de la branche qui tient tout le contrôle.** E020 coupe un plastique dès
+    qu'il est coloré, et E020 P suit la couleur, comme le prévoyait le défaut D2 de la relecture (seuil d'un pic
+    relatif au diffus). E023 et E024 sont stables mais trop prudentes.
+
+  - **Aucune méthode à lobe ne tient le contrôle.** Le témoin par la couleur l'échoue bien, comme prévu : le
+    contrôle voit la couleur.
+  - **Les séparations ne suivent pas la couleur** : ARI contre la carte de couleur de −0,01 à 0,09 pour toutes les
+    méthodes de la branche, contre 0,2 à 0,3 pour le témoin. Ce que la couleur change, c'est le bruit : il est
+    proportionnel au signal dans la simulation (2 %), comme le bruit de photons sur le réel. Un point blanc cache un
+    reflet faible que le même point noir montre. Les méthodes, qui coupent déjà le plastique par la géométrie (lobe
+    de Beckmann et Fresnel hors modèle, normales fausses corrélées, faces planes), basculent alors d'une partition
+    à l'autre.
+  - Plusieurs « matériaux » n'ont que 1 à 7 points, des restes de la propagation (par exemple `gris` d'E035 sur
+    `lego` : 1 et 5 999 points). Une règle de taille minimale les retirerait, sans régler les coupes géométriques,
+    qui font des centaines à des milliers de points.
+  - Deux matières (rugosités 0,04 et 0,3) : aucune méthode ne les retrouve sur `lego` (ARI contre la matière de 0,48
+    au mieux).
+- Conclusion : la couleur entre dans E027 et E031 par deux chemins. Le premier, le diffus hors Lambert sous une
+  normale fausse, est fermé par construction (E034, testé). Le second ne se ferme pas par construction : la couleur
+  change le rapport signal sur bruit, donc ce qui est observable. Il faut une décision qui reste stable quand la
+  preuve est faible, c'est-à-dire qui ne coupe pas une matière par la géométrie. Ce défaut est antérieur à la
+  couleur : il est déjà vu sur le réel (sur-segmentation d'E027, E028).
+- Suite : le contrôle devient obligatoire pour toute méthode, à côté du tableau de bord. Ajouter un tirage de bruit
+  différent sans changer la couleur, pour séparer l'effet du bruit de celui de la couleur.
+
+
+### E033. Diffus retiré sans couleur par construction, lobe gris
+
+- Question : en retirant plus de formes de diffus, chacune avec un coefficient libre par canal, et en imposant un
+  lobe gris, E027 et E031 passent-elles le contrôle d'E032 sans perdre ce qu'elles savent faire ?
+- Code : `matseg/invariant.py`, réglages `lobes.FORMES_DIFFUS` et `lobes.GRIS` (par défaut, E027 est inchangée).
+  Méthodes `e033_lobes` (E027 ainsi modifiée) et `e033_regions` (E031 ainsi modifiée).
+- Changements, rien d'autre :
+  1. formes retirées par vue, coefficient libre par point, par vue et par canal : (1 − n·l)⁵ (déjà dans E027),
+     l·v (rétrodiffusion d'un diffus rugueux) et n·l (écart à Lambert). Une forme qui ne dépend que de n·v est
+     constante dans une vue, donc déjà retirée par le centrage
+  2. amplitude du lobe commune aux trois canaux. Le reflet d'un diélectrique est gris
+- Garantie par construction, testée (`tests/test_invariant.py`) : un diffus coloré qui s'écarte de Lambert selon ces
+  formes ne laisse aucune trace dans les sommes par point, quelle que soit sa couleur. Un écart d'une autre forme
+  peut encore passer, d'où le contrôle d'E032.
+- Coût connu, accepté avant calcul : la couleur du reflet d'un métal n'est plus vue. Or contre acier (Q14, `s06a`)
+  sera perdu. Elle devra revenir par une hypothèse « métal » séparée.
+- Critères figés : passer E032 sur les deux géométries (prioritaire). Puis ceux d'E030 sur les trois jeux, rapportés
+  même s'ils échouent.
+- Commandes : celles d'E030 avec `--methodes e033_lobes_6000 e033_regions_6000`, et celle d'E032.
+- Résultats (E032, géométrie `lego_d8`, scène `une_matiere`, au commit `a788d16`) : E033 échoue au contrôle.
+
+  | Méthode | `A` | `B` | `gris` |
+  |---|---|---|---|
+  | E027 | 2 | 2 | 1 |
+  | E031 | 3 | 3 | non lancé (temps) |
+  | E033, sur E027 | 2 | 2 | non lancé |
+  | E033, sur E031 | 3 | 3 | non lancé |
+
+  - Le contrôle voit la fuite : E027 donne 1 matériau en gris et 2 dès qu'on colore le même plastique.
+  - Cause probable, par le calcul : la simulation a des normales fausses de 5°, comme le réel. Le diffus apparent
+    vaut alors albédo × (n_vraie·l) / (n·l), une forme que les trois formes retirées ne contiennent pas. Elle porte
+    la couleur. Le lobe gris ne suffit pas.
+- Conclusion : E033 ne tient pas son premier critère. Elle n'est pas lancée sur les trois jeux. Suite : E034.
+
+### E034. Diffus de Lambert à normale libre par vue
+
+- Question : retirer par vue un diffus de Lambert dont la normale et l'albédo sont libres (trois coefficients libres
+  par canal, en l_x / n·l, l_y / n·l, l_z / n·l), avec la forme rasante, la rétrodiffusion et le lobe gris, fait-il
+  passer le contrôle d'E032 ?
+- Réserve : E034 est conçue après avoir vu E033 échouer sur le contrôle. Le contrôle sert ici de test de propriété,
+  pas de jeu de réglage : aucune constante n'est ajustée, la forme ajoutée découle du calcul d'E033.
+- Garantie par construction, testée (`tests/test_invariant.py`) : un diffus coloré sous une normale fausse de 5° ne
+  laisse aucune trace dans les sommes par point.
+- Coût attendu : trois degrés de liberté de plus par vue. Un lobe large, qui varie lentement avec l, sera en partie
+  absorbé comme un diffus. Le reflet net reste visible.
+- Critères figés : ceux d'E033 (passer E032 sur les deux géométries, puis ceux d'E030 sur les trois jeux).
+- Méthodes : `e034_lobes`, `e034_regions`.
+- Résultats (E032, `lego_d8`, `une_matiere`, E027 modifiée) : 1 matériau sous `A` et sous `gris`, 2 sous `B`.
+  Critère non tenu. Nuisances encore proportionnelles à l'albédo dans la simulation : l'erreur d'intensité de chaque
+  LED (3 %) et les ombres manquées (1 % des mesures, à 20 % de leur valeur). Suite : E035.
+
+### E035. Gains des LED estimés sur l'objet, mesures trop sombres écartées
+
+- Question : E034 plus deux corrections faites par des rapports, donc sans lire la couleur, passe-t-elle E032 ?
+  1. gain de chaque LED : médiane, sur les mesures loin du reflet (plus de 20°), du rapport entre la mesure et un
+     diffus de Lambert à normale et albédo libres ajusté dans la vue. Deux tours. Le gain médian est ramené à 1
+  2. une mesure sous 0,3 fois ce diffus est marquée comme ombre (comme E015 et E016)
+- Réserve : conçue après l'échec d'E034 sur le contrôle. Constantes reprises d'E015 et E016 (0,3, 20°), aucune
+  ajustée. La correction des gains vaut aussi pour le réel, où les LED basses sont fausses de 8 à 16 % (`rock`).
+- Code : `invariant.nettoyer`, méthodes `e035_lobes` et `e035_regions`.
+- Critères figés : ceux d'E033.
+- Résultats : voir le tableau d'E032. E035 ne tient pas le contrôle. Les gains estimés sur `lego` simulé restent à
+  ±5 % (3 % simulés), et 31 000 mesures sur 5,2 millions sont écartées comme trop sombres (1 % d'ombres manquées
+  simulées). Sur `rock` en gris, E035 sur E027 coupe 180 à 846 points que E027 laissait d'une pièce : les trois
+  degrés de liberté de plus par vue rendent la décision plus fragile.
+- Conclusion : la fuite de la couleur par la forme du diffus est fermée (test unitaire). La coupe géométrique d'une
+  seule matière, qui rend la sortie sensible au bruit et donc à la couleur, ne l'est pas. E033 à E035 n'entrent pas
+  dans la chaîne. Elles ne sont pas lancées sur les trois jeux, leur premier critère n'étant pas tenu.
+
+
+
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
@@ -3220,9 +3552,37 @@ en font partie.
 - [ ] Hubert et Arabie, *Comparing partitions*, Journal of Classification, 1985
   (https://doi.org/10.1007/BF01908075). Indice de Rand ajusté (ARI).
 
+Décision du nombre de matériaux, ajouts du 2026-12-13 (note `piste-decision-auto-calibree.md`). Lus par le résumé
+ou des extraits, sauf mention :
+
+- [ ] Cai, Campbell, Broderick, *Finite mixture models do not reliably learn the number of components*, ICML 2021
+  (https://doi.org/10.48550/arXiv.2007.04470). Sous composantes mal spécifiées, le nombre estimé ne converge pas.
+- [ ] Miller et Dunson, *Robust Bayesian inference via coarsening*, JASA 2019
+  (https://doi.org/10.1080/01621459.2018.1469995). Vraisemblance tempérée, nombre de composantes stable. Lu en
+  partie (sections 5 à 7 manquantes).
+- [ ] Tibshirani et Walther, *Cluster validation by prediction strength*, JCGS 2005
+  (https://doi.org/10.1198/106186005X59243). Nombre de groupes par la prédiction sur données réservées.
+- [ ] Nock et Nielsen, *Statistical region merging*, PAMI 2004 (https://doi.org/10.1109/tpami.2004.110). Fusion de
+  régions par un test statistique. Principe d'E031.
+- [x] Kaplanyan, Hill, Patney, Lefohn, *Filtering distributions of normals for shading antialiasing*, HPG 2016
+  (https://doi.org/10.2312/hpg.20161201). Méthode lue par un résumé du texte : rugosité filtrée α' ≈ √(α² + Δh²).
+- [ ] Romeiro, Vasilyev, Zickler, *Passive reflectometry*, ECCV 2008 (https://doi.org/10.1007/978-3-540-88693-8_63).
+  BRDF isotrope à deux angles.
+- [ ] Hui et Sankaranarayanan, *Shape and spatially-varying reflectance estimation from virtual exemplars*, PAMI 2017
+  (https://doi.org/10.1109/TPAMI.2016.2623613). BRDF de chaque pixel dans un dictionnaire.
+
 ## Prochaines étapes
 
 Ce qui est fait est résumé dans « État au 2026-12-13 », en tête, et détaillé dans le journal.
+
+000. Après E030 à E035 (2026-12-13) :
+     - le contrôle par changement de couleur (E032) est obligatoire pour toute méthode. Lui ajouter un second tirage
+       de bruit sans changer la couleur
+     - la fuite par la forme du diffus est fermée (E034). Reste la coupe d'une seule matière par la géométrie, qui
+       rend la sortie instable. C'est le défaut à traiter en premier, avant tout réglage sur le banc
+     - pour un encodeur appris : le simulateur par point (`hors_famille.simuler` sur une géométrie réelle) produit
+       des mesures en quelques secondes, sans Blender. Voir le journal du 2026-12-13, contrôle par changement de couleur
+     - annoter `sneakers` ou `plate` pour avoir un objet réel que ni E030 ni E031 n'ont vu
 
 00. Point d'entrée pour toute nouvelle piste : le [catalogue des méthodes](catalogue-des-methodes.md) (protocole,
     pistes relevées) et le [tableau de bord](tableau-de-bord.md), à régénérer après chaque essai.
