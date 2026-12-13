@@ -3613,6 +3613,20 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   simple à garder, l'harmonique n'a pas d'avantage systématique. Ne pas confondre l'amélioration de
   la propagation sur une grande partie invisible et celle de la mesure de la matière.
 
+### E039. Quel changement d'E037 évite les fausses séparations ?
+
+- Question. La correction angulaire améliore-t-elle les résultats d'E037 à seuil fixé ? Le retrait du
+  doublement du diffus suffit-il pour garder une seule matière ? Essai exploratoire conçu après lecture
+  d'E037, par un agent à la demande de Mathis, sur `exp/E036-controle-geometrie-bruit`.
+- Plan factoriel. Garder les fenêtres, le calcul du taux des modes sur ces fenêtres et le coût de Poisson
+  d'E037. Croiser seuil absolu seul ou avec doublement du diffus, et exposition brute ou corrigée par angle.
+  La combinaison seuil seul et correction est E037, déjà calculée. Le doublement avec exposition brute
+  diffère encore d'E020 F par l'estimation des modes et le coût. Aucun réglage.
+- Données et critères fixés. Mêmes 24 essais qu'E036 et E037. Compter les fausses séparations sur les huit
+  simulations d'une matière et les réussites complètes d'E036. Rapporter le pire ARI matière par coupe.
+  Ne retenir un avantage systématique des angles sur les frontières que si ce minimum progresse ou reste
+  égal sur chaque coupe à seuil fixé, avec au moins une amélioration stricte. Ne pas extrapoler aux photos.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
