@@ -60,7 +60,7 @@ Les deux scènes cibles ont servi au développement. Le transfert aux photos res
 
 | Fichier | Contenu |
 |---|---|
-| `TRACKER.md` | Suivi de la méthode : questions, décisions, journal, expériences E001 à E029, bibliographie, prochaines étapes |
+| `TRACKER.md` | Suivi de la méthode, questions, décisions, journal, expériences, bibliographie, prochaines étapes |
 | `controle_pics.py`, `figure_pics.py` | Diagnostic autonome E022. NumPy et OpenCV avec EXR pour le calcul, Matplotlib pour la carte. Voir la fiche pour les commandes et fichiers |
 | `matseg/pics_locaux.py`, `matseg/pics_verifies.py` | Découverte locale des profils et variante avec vérification physique par point |
 | `matseg/banc_exr.py`, `comparer_exr.py`, `noter_exr.py`, `planche_exr.py` | Préparation des données, prédiction, évaluation séparée et comparaison visuelle dans le module `matseg` |
@@ -69,7 +69,7 @@ Les deux scènes cibles ont servi au développement. Le transfert aux photos res
 | `matseg/reel.py` | E029 : toutes les méthodes sur les objets réels de MARTINE, même lanceur et même notation que le banc |
 | `matseg/banc_cluster.py` | E026 et E028 : lecture du banc au format de MARTINE, toutes les méthodes sur les mêmes mesures, notation et bilan |
 | [État et perspectives](etat-et-perspectives.md) | Bilan du 2026-12-13 : où on en est, ce qu'on a appris, perspectives |
-| `matseg/controle_couleur.py` | E032 : contrôle par changement de couleur, sans rendu, sur une géométrie réelle |
+| `matseg/controle_couleur.py` | E032, contrôle par changement de couleur. Option `--etendu` d'E036 pour varier le bruit seul et tourner la frontière. Géométries MARTINE ou tables du banc EXR |
 | `matseg/invariant.py` | E033 à E035 : diffus retiré sans couleur, lobe gris, gains des LED estimés sur l'objet |
 | `outils/` | Copie fiable des tables depuis le montage de la VM (lectures courtes sans erreur) |
 | `matseg/placebo.py` | E030 et E031 : nombre de matériaux décidé par un gain sur poses réservées contre des coupes placebo de l'objet |

@@ -311,6 +311,7 @@ Ce que cette méthode apporte aux points ouverts du socle :
   Distinguer une zone sans information d'une zone mate. Voir la revue du banc.
 - [ ] Invariance à l'albédo. À géométrie et matériaux fixés, la partition tient-elle si on déplace uniquement les
   frontières de couleur diffuse ? Voir le contrôle du maillage de `s03` dans la revue du banc.
+  E032 teste les couleurs. E036 ajoute un tirage du seul bruit de mesure et une autre frontière de matière.
 
 `choix-de-la-methode.md` et `proposition-methode.md` donnent une réponse provisoire à S1 et S8. Les fiches E007 à
 E016 répondent en partie à S2, S3, S5 et S6 (voir chaque question).
@@ -357,6 +358,7 @@ qui sont propres à cette méthode.
 | 2026-12-13 | Sur le banc, les ombres du plateau sont ajoutées aux mesures à partir de sa géométrie, lue dans `verite/scene.json`, pour toutes les méthodes (E024, E026) | Le plateau occulte les LED basses et n'est pas dans le maillage donné. C'est le dispositif, pas la matière. Sur MARTINE, il faudra le déduire des poses |
 | 2026-12-13 | E027 est figée au commit `ef8fea4` et n'entre pas dans la chaîne par défaut, qui reste E016. Les scènes du banc du cluster sont des données de développement pour E027, plus des données de test | E028 : la méthode sur-segmente le réel. Remarque de xelema contre le sur-apprentissage. À relire par le groupe |
 | 2026-12-13 | E030 et E031 restent hors de la chaîne par défaut, qui reste E016. Toute constante de décision nouvelle doit être physique ou tirée de l'objet traité, pas réglée sur le banc | E030 et E031 : critères figés non tenus. La statistique placebo est informative (diagnostic d'E030), mais E031 coupe `lego` par la couleur. Proposition de l'agent, à relire par le groupe |
+| 2026-12-13 | Dans E036, rapporter séparément stabilité et justesse. Conserver E032 pour la comparaison historique | Une sortie constante est stable. À 6 000 points, E018 ne peut proposer qu'une seule frontière, entièrement déterminée par les positions. Sa justesse doit se comparer au découpage sans photométrie |
 
 ## Journal
 
@@ -1020,6 +1022,13 @@ qui sont propres à cette méthode.
 - Branche poussée le 2026-12-13 par xelema (le push est bloqué depuis la VM), puis fusionnée dans
   `methode/ajustement-physique` à sa demande, sans demande de fusion (`AGENTS.md`, section 4). La branche de tâche
   reste à supprimer, sur le dépôt distant aussi, une fois la fusion poussée.
+
+### 2026-12-13 Contrôle du bruit et de la géométrie
+
+- Un agent à la demande de Mathis, branche `exp/E036-controle-geometrie-bruit`. Reprise depuis la branche
+  de méthode à jour, qui contient les essais de Mathis renumérotés E022 à E025 et les travaux jusqu'à E035.
+- E036 ajoute un témoin géométrique et un second tirage de bruit au contrôle. Les archives brutes du banc sont
+  présentes sur ce poste, les tables MARTINE ne le sont pas. Reste à reprendre le protocole sur les tables réelles.
 
 ## Expériences
 
@@ -3449,6 +3458,23 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   stabilité de la réussite sur le fond, qui demande en plus K juste et ARI matière ≥ 0,9 sur les quatre essais
   de chaque coupe. Juger sur tous les points. Une solution constante échoue donc à séparer. L'ARI du témoin
   géométrique doit être identique à celui d'E018 à chaque fois qu'E018 donne deux groupes.
+- Protocole `26f2a9c`, code `01e9991`. Python 3.13 de l'environnement de la méthode. Depuis ce dossier,
+  `MATERIALS_SEG_DATA` désigne la racine contenant `cluster/banc.tar` et `synthetic/cluster/*.tar`.
+  Les deux premières tables ont été produites par `banc_exr.construire` de `26f2a9c`, maintenant accessible
+  par la première commande. La deuxième reprend le cache, y compris si on lance à part la troisième.
+
+  ```powershell
+  $env:OPENBLAS_NUM_THREADS = '1'
+  $env:OMP_NUM_THREADS = '4'
+  .venv\Scripts\python.exe -m matseg.banc_exr s04_facettes s05_rock
+  .venv\Scripts\python.exe -u -m matseg.controle_couleur s04_facettes s05_rock --etendu --methodes couleur e018 e016
+  .venv\Scripts\python.exe -u -m matseg.controle_couleur s05_rock --etendu --methodes couleur e018 e016 --scenes une_matiere deux_matieres
+  ```
+
+- Sorties dans `runs/E036/<objet>.json` et `runs/E036/<objet>/<scène>/`. `tenu` garde le test de couleur,
+  `stable_bruit` compare A et A2, `tenu_etendu` exige les deux et `reussi` ajoute la justesse. Une comparaison
+  incomplète ne donne pas de verdict. `--etendu --bilan` relit les étiquettes sans refaire les calculs.
+  Comme pour E032, utiliser un nouveau nom de méthode ou archiver son cache si le code de prédiction change.
 
 ## Bibliographie
 
