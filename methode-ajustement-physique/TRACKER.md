@@ -731,6 +731,7 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E016 | 2026-12-12 | Des coûts robustes, une normale par matériau et une énergie unique règlent-ils les échecs connus ? | en partie : ARI moyen de 0,70 à 0,87 sur les métaux et de 0,19 à 0,56 hors famille. Critères figés non tous tenus, réel non réglé |
 | E017 | 2026-12-12 | Que gagne-t-on à porter les parties lourdes sur PyTorch et sur GPU ? | mêmes étiquettes. Préparation de 50 000 points de `rock` : 486 s avec le code d'origine, 67 s porté sur ce PC, 5 s sur L40S. La T4 n'apporte rien |
 | E018 | 2026-12-13 | Une preuve par pics de reflet net, mise en commun par morceaux de surface, donne-t-elle le bon nombre de matériaux sur le réel ? | critères figés tenus : deux sphères en 2 matériaux (100 % de chaque sphère), chaque sphère seule et `rock` en 1. `moka_pot` en 2, ARI indicatif de 0,64, instable selon le découpage. Pas une validation : trois objets, sphères non testées à l'aveugle |
+| E019 | 2026-12-13 | Les pics d'E018, lus point par point, placent-ils une frontière de matière sans arête ? | en cours, méthode et critères figés avant le calcul |
 
 Gabarit d'une fiche :
 
@@ -1876,6 +1877,86 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   - La preuve n'entre pas dans la chaîne par défaut. Suite proposée, à décider avec xelema : d'abord une
     relecture critique par un agent indépendant. Ensuite, s'il le souhaite, des contrôles plus durs (`lego`, banc
     simulé avec une frontière sans arête), puis la façon de combiner cette preuve avec l'énergie de la chaîne.
+
+### E019. Descente au point : des pics d'E018 à une étiquette par point
+
+- Question ou hypothèse : les pics d'E018, lus point par point, placent-ils une frontière de matière qui ne suit
+  aucune arête, là où un morceau à cheval ne reçoit qu'une étiquette (S22) ? Deux façons de descendre sont
+  comparées : la coupe de graphe de la chaîne, et une fenêtre glissante sans réglage de lissage.
+- Auteur et branche : xelema, avec un agent, `exp/E019-descente-au-point`, partie de `exp/E018-pics-par-region`
+  (E018 n'est pas encore fusionnée dans la branche de la méthode).
+- Origine : demande de xelema du 2026-12-13, après un essai exploratoire mené dans une conversation annexe, hors
+  dépôt. Ses chiffres sont repris plus bas comme « déjà vus ».
+- Données : les deux sphères de calibration, `rock_d8`, `moka_pot_d8`, comme en E018. Plus un contrôle nouveau, la
+  **sphère chimère** : les deux sphères réelles réunies en un seul objet. Chaque sphère est recentrée sur la
+  moyenne de ses points, puis on garde les points de la boule d'un côté d'une frontière et ceux de la sphère mate
+  de l'autre. Les mesures ne sont pas touchées. La vérité est exacte, la frontière ne suit aucune arête, et les
+  morceaux d'E018 la chevauchent. Aucune mesure n'a jamais été regardée sur ces scènes.
+  - Repère : axe moyen des zones couvertes des deux sphères (somme des deux axes, chacun étant la moyenne des
+    directions des points pondérée par leur nombre de mesures dans la bande du reflet). Deux directions
+    perpendiculaires, e1 et e2.
+  - `moitie_0` et `moitie_90` : la boule du côté positif de e1, puis de e2. La frontière est un grand cercle.
+  - `tache_boule` : la boule à moins de 20° d'un centre placé à 45° de l'axe vers e1, soit 3 % de la surface (la
+    taille du matériau minoritaire d'E011). La sphère mate partout ailleurs. `tache_mate` : l'inverse.
+- Ce qui a déjà été vu avant de figer la fiche :
+  - les résultats d'E018
+  - l'essai exploratoire sur `moka_pot`, avec la coupe de graphe et un `lam` choisi en regardant l'annotation. À
+    20 000 points, ARI de 0,34, 0,89 et 0,86 pour `lam` de 1, 3 et 10. À 50 000 points, 0,54 pour 3 et 0,89 pour
+    10. Taux de pics par zone à 50 000 points : métal 39,1 %, poignée 6,0 %, bouton 1,8 %. Deux sphères séparées :
+    inchangées pour `lam` de 1, 3 et 10. Des fenêtres de voisins à taille fixe ont aussi été essayées sur
+    `moka_pot`, leurs chiffres ne sont pas connus de l'agent. **`moka_pot` n'est donc plus un contrôle**
+  - la géométrie seule, sans intensité : espacement médian entre points voisins de 1,63 mm pour `rock` à 5 000
+    points, 0,81 mm à 20 000, 0,83 et 0,53 mm pour `moka_pot` à 20 000 et 50 000, 0,35 et 0,50 mm pour une sphère
+    à 20 000 et 10 000. Les axes des zones couvertes des deux sphères diffèrent de 26°. 37 % des points d'une
+    sphère ont au moins une mesure dans la bande du reflet, surtout entre 20° et 75° de l'axe. Un grand cercle
+    coupe 1 144 arêtes du graphe des 10 plus proches voisins à 20 000 points, soit 2,1 par espacement
+- Méthode, **figée le 2026-12-13 avant tout calcul** (commit de cette fiche) :
+  - Départ commun, E018 sans changement : pics, morceaux, groupes. Le taux d'un groupe est le nombre de pics de
+    ses points divisé par leur nombre de mesures dans la bande du reflet, relevé au plancher d'E018. Avec 1 seul
+    groupe, il n'y a rien à descendre.
+  - Coût d'un point pour un groupe de taux t : −(K log t + (R − K) log(1 − t)), avec R ses mesures de la bande du
+    reflet et K ses pics. Nul pour un point sans mesure.
+  - **Variante A, coupe de graphe** (celle de l'essai exploratoire) : `ajustement.couper` sur les 10 plus proches
+    voisins. `lam` rendu indépendant de la densité par raisonnement. La preuve croît comme le nombre de points
+    par unité de surface, le coût d'une frontière comme le nombre de points par unité de longueur. À `lam` fixe,
+    la plus petite zone gardée se compte donc en points et non en millimètres. Pour la tenir fixe en millimètres,
+    `lam` = 3 × 1,63 mm / espacement médian de la scène : 3 et 1,63 mm sont le `lam` et l'espacement de la scène
+    de réglage d'E011 (`rock` à 5 000 points), sans rien tirer de `moka_pot`. Soit 13,9 pour les sphères à 20 000
+    points, 9,8 à 10 000, 5,9 et 9,3 pour `moka_pot` à 20 000 et 50 000.
+  - **Variante B, fenêtre glissante** : chaque point réunit ses plus proches voisins, par distance croissante,
+    jusqu'à 2 000 mesures dans la bande du reflet, et au plus 2 500 points. Ce sont les constantes d'un morceau
+    d'E018 : un morceau glissant, centré sur le point. Il prend le groupe le plus vraisemblable pour les pics et
+    les mesures de sa fenêtre. S'il n'atteint pas 2 000 mesures, il prend le groupe du point avec avis le plus
+    proche. Pas de `lam`.
+  - Le nombre de matériaux d'une variante est le nombre de groupes qui gardent au moins un point.
+- Prévisions écrites avant le calcul, à partir des chiffres d'E018 :
+  - La variante A devrait échouer sur les chimères. Sur une moitié de sphère, étiqueter la moitié mate comme la
+    boule coûte environ 1 400 nats (42 000 mesures sans pic à 0,034 nat). Tracer la frontière coûte 1 144 arêtes
+    × 13,9, soit 15 900 nats. Tout devrait passer dans un seul groupe, pour tout `lam` au-dessus de 1,3 environ.
+    Sur `moka_pot`, le taux du métal (39 %) donne une preuve dix fois plus forte par mesure.
+  - La variante B devrait tenir les moitiés, avec une frontière déplacée d'environ 2 mm vers le côté mat (une
+    fenêtre de 6 mm de rayon bascule dès que 28 % de ses mesures viennent de la boule). Le critère des 90 %
+    serait alors tenu de peu. Les taches de 10,5 mm de rayon sont à la limite de cette résolution.
+  - Sur les chimères, les morceaux à cheval ont des taux intermédiaires. La règle d'E018 peut donc donner 1, 3
+    ou 4 groupes au lieu de 2, avant toute descente. C'est la limite connue d'E018.
+- Critères, figés avec la méthode, jugés pour chaque variante :
+  - C1, non-régression : deux sphères séparées en 2 matériaux, au moins 90 % des points de chaque sphère dans
+    le sien. Chaque sphère seule et `rock` en 1 matériau
+  - C2, `moitie_0` et `moitie_90`, 20 000 points par sphère : 2 matériaux, et au moins 90 % des points à mesures
+    de chaque côté dans son matériau (points avec au moins une mesure dans la bande du reflet)
+  - C3, `tache_boule` et `tache_mate` : 2 matériaux, ARI d'au moins 0,5 sur les points à mesures (critère du
+    matériau minoritaire d'E016)
+  - C4, densité : C2 et C3 tenus aussi à 10 000 points par sphère
+  - une variante réussit si C1 à C4 sont tenus. Les ARI sur tous les points sont rapportés à côté
+  - `moka_pot`, à 20 000 et 50 000 points : rapporté, indicatif, déjà vu pour la variante A
+  - diagnostics rapportés sans juger : la variante A avec `lam` fixe de 1, 3 et 10. Les deux variantes avec les
+    taux imposés à ceux des sphères séparées (plancher et taux de la boule d'E018), pour séparer l'erreur du
+    regroupement de celle de la descente
+- Méthode et paramètres (commande exacte, commit) : à remplir après le lancement.
+- Métriques : nombre de matériaux, part des points de chaque côté dans son matériau, ARI.
+- Sorties : `runs/E019_descente/`
+- Résultats : à remplir.
+- Conclusion et suite : à remplir.
 
 ## Bibliographie
 
