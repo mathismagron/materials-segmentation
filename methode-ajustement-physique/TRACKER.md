@@ -15,7 +15,7 @@ Règles :
 - chaque décision est datée, avec sa raison. Une décision qui en remplace une autre le dit
 - une question tranchée est cochée et renvoie à la décision ou à l'expérience qui la tranche
 
-## État au 2026-12-12
+## État au 2026-12-13
 
 - Chaîne par défaut : `chaine.segmenter_revisee` (E016), choisie le 2026-12-12 sans être validée. `chaine.segmenter`
   (E011 à E014) sert à rejouer les anciennes fiches.
@@ -30,6 +30,9 @@ Règles :
   - `rock` sort en 1 matériau, ce qui seul ne prouve rien (E015)
   - les deux sphères de calibration sortent en 1 matériau au lieu de 2 (E013, E016)
   - `moka_pot` n'est pas séparé entre métal et plastique : ARI de 0,08 contre une annotation approximative (E016)
+- Essai hors chaîne, non validé (E018, 2026-12-13) : un taux de pics de reflet par morceau de surface donne 2
+  matériaux sur les deux sphères, 1 sur chaque sphère seule et 1 sur `rock`. Critères figés tenus, sur trois objets
+  seulement. À relire avant toute intégration.
 - Pas commencé : rugosité variable (S17), relief fin (S14), BRDF mesurées MERL (S15), encodeur appris (étape D).
 - Calcul : les parties lourdes tournent avec le même code sur processeur et sur GPU (E017).
 - La suite est dans « Prochaines étapes », en fin de document.
@@ -199,8 +202,13 @@ Ce que cette méthode apporte aux points ouverts du socle :
   - Progrès (E016) : la saturation prise en borne basse et la normale au pic font voir le reflet sur 4 % des points
     de la boule, et sur aucun de la sphère mate. La preuve reste sous le seuil de décision : les deux sphères
     sortent encore en 1 matériau.
+  - Essai (E018) : un pic est une mesure à moins de 10° du reflet, sur la normale du maillage, qui double la
+    prédiction mate du point. Sur la boule, 3,4 % des mesures de cette bande sont des pics, à 1,3° du reflet en
+    médiane. Aucun pic sur la sphère mate ni sur `rock`, sur 83 000 et 521 000 mesures. La statistique ne passe ni
+    par le résidu ni par une normale estimée. Sur le métal de `moka_pot`, elle répond aussi (29 à 43 %), mais à un
+    reflet large : elle mesure un reflet fort devant le diffus, pas seulement un reflet étroit. Non validé.
   - Pistes : une preuve qui ne soit pas relative au résidu total, par exemple le nombre de pics par région ou une
-    statistique de pics par point qui ne dépend pas de la normale. d4 ou d2 sur les zones brillantes. Saturation
+    statistique de pics par point qui ne dépend pas de la normale (essayé en E018). d4 ou d2 sur les zones brillantes. Saturation
     lue en pleine résolution. Un diffus qui modélise la rétrodiffusion (7 % d'écart à Lambert près du reflet sur la
     sphère mate).
 - [ ] S19. Comment trouver un matériau qui couvre peu de surface (vis, étiquette) ? Échec sur une tache de 3 % en
@@ -216,6 +224,9 @@ Ce que cette méthode apporte aux points ouverts du socle :
 - [ ] S21. Comment régler un seuil de décision qui vaille sur le réel ? En simulation, deux matériaux changent le
   résidu d'un facteur 2. Sur les deux sphères réelles, de 4 à 10 % seulement, parce que l'erreur de modèle domine
   le résidu (E016). Un seuil calé en simulation ne s'y transpose pas.
+  - Élément d'E018 : un seuil posé sur un taux de pics, et non sur le résidu, laisse une marge d'un facteur 9 sur
+    les sphères, avec des constantes choisies par raisonnement avant le calcul. Mais ces constantes n'ont vu que
+    trois objets, et le test des sphères n'était pas à l'aveugle. La question reste ouverte.
 - [ ] S22. Décider par région plutôt que par point aide-t-il quand la preuve est rare, comme un reflet net (S18) ?
   - Idée du 2026-12-13, venue de l'annotation de `moka_pot`, qui découpe l'objet par pièces.
   - Principe : découper la surface en régions par la géométrie seule (arêtes vives, courbure), sans couleur ni
@@ -226,7 +237,15 @@ Ce que cette méthode apporte aux points ouverts du socle :
     régions ne la trouverait pas.
   - Élément existant (E016) : 4 % des points de la boule ont un reflet net vu, aucun de la sphère mate. Une
     statistique par région les sépare peut-être là où le résidu moyen échoue. Rien n'est mesuré.
-  - Premier test : les deux sphères, une région chacune.
+  - Premier test : les deux sphères, une région chacune. Remplacé en E018 par plusieurs morceaux par sphère : une
+    région par sphère aurait donné la réponse d'avance.
+  - Réponse partielle (E018) : oui sur les cas testés. Des morceaux découpés par la position seule (k-moyennes, un
+    morceau pour 2 500 points) et un taux de pics par morceau donnent 2 matériaux sur les deux sphères, 1 sur
+    chaque sphère seule et 1 sur `rock`. Sur `moka_pot`, 2 groupes (poignée contre le reste, ARI indicatif de
+    0,64), mais 3 découpages sur 6 n'en donnent qu'un : le résultat tient à ce qu'un morceau isole la poignée.
+  - Ce qu'E018 ne règle pas : la limite ci-dessus. Un morceau à cheval sur deux matières reçoit une seule
+    étiquette, et aucune frontière sans arête n'a été testée. Le découpage par courbure ou par arêtes vives n'a
+    pas été essayé.
   - Lien avec Q13 : une découpe par la géométrie ne demande pas de segmenteur d'images.
 
 `choix-de-la-methode.md` et `proposition-methode.md` donnent une réponse provisoire à S1 et S8. Les fiches E007 à
@@ -669,6 +688,24 @@ qui sont propres à cette méthode.
   sans demande de fusion, à sa demande : c'est un écart à la règle, qui en demande toujours une pour `main`.
 - Reste à faire : voir « Prochaines étapes ».
 
+### 2026-12-13 Preuve par pics de reflet, par morceaux de surface (E018)
+
+- Auteur : xelema, avec un agent. Branche : `exp/E018-pics-par-region`, partie de `methode/ajustement-physique`.
+- Fiche E018 écrite et commitée avant tout calcul sur les intensités (`9ce37eb`) : statistique, règle, constantes
+  et critères. Seule chose regardée avant : la couverture géométrique des sphères, sans intensité.
+- Code : `matseg/pics.py`, avec `tests/test_pics.py` (scène jouet, sans données). Pas de GPU, quelques secondes par
+  objet.
+- Résultat : les trois critères figés sont tenus. Deux sphères ensemble en 2 matériaux, 100 % de chaque sphère
+  dans le sien. Chaque sphère seule et `rock` en 1 matériau. `moka_pot`, sans réglage : 2 groupes, ARI indicatif
+  de 0,64, instable selon le découpage. Détail et réserves dans la fiche.
+- Écart à la demande d'origine, décidé par l'agent avant le calcul : la statistique d'un morceau est une part de
+  mesures, pas une part de points, parce que la couverture varie d'un facteur 7 entre morceaux. La part de points
+  est rapportée à côté.
+- Ce qui n'est pas acquis : trois objets seulement, sphères non testées à l'aveugle, aucune frontière de matière
+  à l'intérieur d'un objet hors `moka_pot`. La preuve n'est pas branchée sur la chaîne.
+- Branche non fusionnée et non poussée : en attente de l'accord de xelema.
+- Reste à faire : relecture critique indépendante d'E018, puis voir « Prochaines étapes ».
+
 ## Expériences
 
 Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont appris sur Blender est dans
@@ -693,7 +730,7 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E015 | 2026-12-12 | Les fiches se reproduisent-elles, chaque maillon est-il le bon choix, les chiffres tiennent-ils hors famille ? | rejeux identiques. Hors famille, la chaîne tombe à 1 matériau : 1 % d'ombres manquées suffit. Normales, poids des mesures et nombre de matériaux à revoir |
 | E016 | 2026-12-12 | Des coûts robustes, une normale par matériau et une énergie unique règlent-ils les échecs connus ? | en partie : ARI moyen de 0,70 à 0,87 sur les métaux et de 0,19 à 0,56 hors famille. Critères figés non tous tenus, réel non réglé |
 | E017 | 2026-12-12 | Que gagne-t-on à porter les parties lourdes sur PyTorch et sur GPU ? | mêmes étiquettes. Préparation de 50 000 points de `rock` : 486 s avec le code d'origine, 67 s porté sur ce PC, 5 s sur L40S. La T4 n'apporte rien |
-| E018 | 2026-12-13 | Une preuve par pics de reflet net, mise en commun par morceaux de surface, donne-t-elle le bon nombre de matériaux sur le réel ? | en cours, critères figés avant le calcul |
+| E018 | 2026-12-13 | Une preuve par pics de reflet net, mise en commun par morceaux de surface, donne-t-elle le bon nombre de matériaux sur le réel ? | critères figés tenus : deux sphères en 2 matériaux (100 % de chaque sphère), chaque sphère seule et `rock` en 1. `moka_pot` en 2, ARI indicatif de 0,64, instable selon le découpage. Pas une validation : trois objets, sphères non testées à l'aveugle |
 
 Gabarit d'une fiche :
 
@@ -1763,11 +1800,82 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
     l'inverse, est un échec
   - sensibilité, rapportée sans rien choisir dessus : graines 1 à 4 des k-moyennes, et un morceau pour 1 250 et
     pour 5 000 points
-- Méthode et paramètres (commande exacte, commit) : à remplir après le lancement.
+- Méthode et paramètres : fiche figée au commit `9ce37eb`, code au commit `c8ffe00` (`matseg/pics.py`). Sur
+  processeur, 6 à 20 s par lancement sur ce PC. Aucun ajustement, aucune coupe de graphe, aucune sortie d'E016
+  réutilisée : la statistique se calcule sur la table des mesures.
+
+  ```
+  uv run python -m matseg.pics sphere_lambertian sphere_specular
+  uv run python -m matseg.pics sphere_lambertian
+  uv run python -m matseg.pics sphere_specular
+  uv run python -m matseg.pics rock_d8
+  uv run python -m matseg.pics moka_pot_d8
+  uv run pytest
+  ```
+
+  Un premier lancement a eu lieu au commit `0c5f7b4`. Le commit `c8ffe00` n'ajoute que deux chiffres au fichier de
+  sortie (angle au reflet et part saturée des pics). La statistique et la règle n'ont pas changé, et les cinq
+  relances redonnent les mêmes groupes et les mêmes taux.
 - Métriques : nombre de matériaux, part des points de chaque sphère dans son matériau, taux de pics par morceau.
-- Sorties : `runs/E018_pics_regions/`
-- Résultats : à remplir.
-- Conclusion et suite : à remplir.
+- Sorties : `runs/E018_pics_regions/`. Par lancement : un fichier `.json` (détail par morceau, sensibilité), les
+  étiquettes, `*_taux.png` (taux de pics par morceau) et une planche des groupes posés sur les photos.
+- Résultats :
+
+    | Scène | Attendu | Matériaux trouvés | Morceaux avec avis | Mesures dans la bande du reflet | Pics | Taux des morceaux avec avis |
+    |---|---|---|---|---|---|---|
+    | Deux sphères ensemble | 2 | 2 | 9 sur 16 | 167 563 | 2 913 | sphère mate : 0 dans ses 5 morceaux. Boule : 3,42 à 3,53 % dans ses 4 morceaux |
+    | Sphère mate seule | 1 | 1 | 5 sur 8 | 83 403 | 0 | 0 partout |
+    | Boule vernie seule | 1 | 1 | 5 sur 8 | 84 160 | 2 913 | 2,80 à 3,84 % |
+    | `rock_d8` | 1 | 1 | 8 sur 8 | 521 334 | 0 | 0 partout |
+    | `moka_pot_d8` | 2 d'après l'annotation | 2 | 8 sur 8 | 118 906 | 39 492 | un morceau à 0, sept de 29 à 43 % |
+
+  - **Les trois critères figés sont tenus.** Deux sphères ensemble : 2 matériaux, 100 % des points de chaque sphère
+    dans le sien. Chaque sphère seule : 1 matériau. `rock` : 1 matériau.
+  - Marges. Le seuil de coupure vaut 0,3 % (plancher de 0,1 %, facteur 3). Le plus faible morceau de la boule est
+    à 2,80 %, 9 fois au-dessus. La sphère mate et `rock` n'ont aucun pic, sur 83 403 et 521 334 mesures. La bande
+    témoin n'a aucun pic sur les sphères ni sur `rock`.
+  - Les pics de la boule sont bien son reflet : à 1,3° du reflet en médiane, 2,0° au 9e décile, 3,0° au 99e
+    centile, avec les normales exactes de la sphère. 24 % sont des mesures saturées, qu'une chaîne qui les jette
+    aurait perdues.
+  - Sensibilité, deux sphères, sphères seules et `rock` : même nombre de matériaux dans les 6 variantes (graines 1
+    à 4, morceaux de 1 250 et de 5 000 points).
+  - Ce que le critère des 90 % ne mesure pas ici. Sur les deux sphères, 7 morceaux sur 16 n'ont pas assez de
+    mesures (le bas des sphères, peu ou jamais vu). Ils prennent le groupe du morceau le plus proche, qui est
+    forcément sur la même sphère. Ce qui est mesuré, c'est que les 9 morceaux avec avis, soit 11 093 points de la
+    sphère mate et 11 220 de la boule, sont tous bien classés. Le reste est acquis par construction.
+  - Part de points à pic, rapportée sans décider : 25 à 39 % des points testables dans les morceaux de la boule
+    avec avis, 14 % dans un morceau mal couvert, 0 sur la sphère mate et sur `rock`. Elle suit la couverture,
+    comme prévu. D'après ces chiffres, la même règle aurait donné les mêmes groupes ici. Ce n'est pas recalculé.
+  - **`moka_pot`, sans réglage, indicatif.** 2 groupes : le morceau de la poignée (1 293 points, aucun pic sur
+    11 220 mesures) contre le reste. ARI de 0,64 contre l'annotation approximative (0,08 pour la chaîne révisée,
+    E016). Le bouton du couvercle, annoté plastique, tombe dans un morceau de métal : 1 066 points annotés
+    plastique sont dans le groupe du métal. Deux réserves :
+    - le résultat dépend du découpage. 3 variantes sur 6 donnent 1 seul groupe (graines 3 et 4, morceaux de 5 000
+      points) : quand aucun morceau n'isole la poignée, les taux se suivent sans saut d'un facteur 3
+    - les pics du métal ne sont pas un reflet net. Ils couvrent toute la bande : 5,4° du reflet en médiane, 9,8°
+      au 99e centile. Sur un métal, sans diffus, la statistique mesure un reflet fort devant la prédiction mate,
+      pas un reflet étroit. Le taux de la bande témoin y monte à 0,13 %
+  - Figures : `runs/E018_pics_regions/sphere_lambertian+sphere_specular_taux.png` (taux par morceau des deux
+    sphères) et `moka_pot_d8.png` (groupes sur les photos).
+- Conclusion et suite :
+  - Pour la première fois, une mesure donne 2 matériaux de façon juste sur un cas réel, et 1 sur les trois cas à
+    1 matériau. Elle ne passe ni par le résidu ni par une normale estimée, et les saturations y servent.
+  - Ce qui est mesuré : les chiffres ci-dessus, sur 4 objets et 20 000 points par objet. Ce qui est supposé :
+    que les constantes (doublement, 0,1, 10°, 20°, 0,1 %, facteur 3) valent ailleurs. Le plancher de 0,1 dépend de
+    l'échelle absolue, elle-même tirée d'un albédo supposé (E013).
+  - **Ce n'est pas une validation.** Il n'y a que trois objets réels de réponse connue. Les constantes ont été
+    figées avant le calcul, mais en connaissant les chiffres d'E013, E015 et E016 sur les sphères : le test des
+    sphères n'est pas à l'aveugle. Le seul contrôle indépendant est `rock`, dont rien n'était connu pour cette
+    statistique. Il montre l'absence de fausse alarme sur un objet mat. Il ne montre pas que la règle garde 1
+    matériau sur un objet brillant de forme quelconque : seule la boule le teste, avec une géométrie exacte.
+  - Cas le plus facile : deux objets séparés, qui ne partagent aucun morceau. Une frontière de matière à
+    l'intérieur d'un objet n'est testée que sur `moka_pot`, où le résultat tient au découpage. La limite posée
+    par xelema reste entière : un morceau à cheval reçoit une seule étiquette.
+  - Non testé : un objet brillant d'une seule matière en plusieurs couleurs (`lego`), un matériau minoritaire
+    (S19), un reflet large, le banc simulé, un autre dispositif (P8).
+  - La preuve n'entre pas dans la chaîne par défaut. Suite proposée, à décider avec xelema : d'abord une
+    relecture critique par un agent indépendant. Ensuite, s'il le souhaite, des contrôles plus durs (`lego`, banc
+    simulé avec une frontière sans arête), puis la façon de combiner cette preuve avec l'énergie de la chaîne.
 
 ## Bibliographie
 
@@ -1890,11 +1998,16 @@ en font partie.
 
 ## Prochaines étapes
 
-Ce qui est fait est résumé dans « État au 2026-12-12 », en tête, et détaillé dans le journal.
+Ce qui est fait est résumé dans « État au 2026-12-13 », en tête, et détaillé dans le journal.
 
 1. Le plus urgent, parce que le réel en dépend : une preuve du reflet net qui ne soit pas relative au résidu total
-   (S18, S21). Le reflet de la boule est maintenant vu sur 4 % de ses points, il reste à en faire une décision.
-   Piste liée : décider par région (S22), en appui seulement.
+   (S18, S21). Premier essai tenu sur les sphères et `rock` (E018, taux de pics par morceau de surface), non
+   validé. Dans l'ordre, à décider avec xelema :
+   - faire relire E018 par un agent indépendant, avant toute intégration
+   - des contrôles plus durs, qui demandent son accord : `lego` (une seule matière brillante en plusieurs
+     couleurs, vérité à juger par un membre du groupe), et une scène simulée avec une frontière de matière sans
+     arête et un matériau minoritaire
+   - si cela tient, combiner cette preuve avec l'énergie de la chaîne, en appui seulement (S22)
 2. Un modèle de reflet plus riche par matériau, deux lobes ou une plage de rugosités : il vise à la fois les
    matériaux en trop quand le lobe sort du modèle (S20) et la rugosité variable (S17), pas commencée.
 3. Matériaux minoritaires (S19) : la coupe les délimite, la décision du nombre les rejette.

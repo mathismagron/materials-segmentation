@@ -243,6 +243,18 @@ uv run python -m matseg.bilan                                         # bilan.js
 - `annoter_moka` (`matseg/etape_c.py`) donne une annotation géométrique approximative de `moka_pot` : poignée et
   bouton en plastique contre le reste en métal. Elle n'a pas été relue par le groupe.
 
+## Preuve par pics de reflet, par morceaux de surface (E018)
+
+```
+uv run python -m matseg.pics sphere_lambertian sphere_specular   # plusieurs objets traités ensemble, 10 secondes
+uv run python -m matseg.pics rock_d8                             # un objet réel, 20 secondes
+```
+
+- Essai hors chaîne, non validé. `matseg/pics.py` lit la table des mesures, sans ajustement ni coupe de graphe.
+- Écrit dans `runs/E018_pics_regions/` : le détail par morceau (`.json`), les étiquettes, le taux de pics par
+  morceau (`*_taux.png`) et les groupes posés sur les photos.
+- La statistique, la règle et leurs constantes sont décrites dans la fiche E018 de `TRACKER.md`.
+
 ## Temps de calcul, pleine densité et GPU (E017)
 
 ```
