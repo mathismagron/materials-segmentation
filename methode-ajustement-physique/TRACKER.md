@@ -3138,6 +3138,58 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   uv run python -m matseg.tableau_de_bord
   ```
 
+- Résultats, au commit `1cc289a` (code) :
+
+  | Jeu | E027 | E030 | Critère |
+  |---|---|---|---|
+  | Réel : sphère mate, `rock` | 1, 1 | 1, 1 | tenu |
+  | Réel : sphère brillante seule | 3 | **1** | tenu |
+  | Réel : `lego` | 3 | **1** | tenu |
+  | Réel : deux sphères ensemble | 3 (ARI 0,54) | **1** (ARI 0) | non tenu |
+  | Réel : `moka_pot` | 5, mIoU 0,25 | 2, mIoU 0,39 | non tenu (0,59 visé) |
+  | Banc du cluster, mIoU moyenne et nombre juste | 0,849, 12/13 | 0,792, 10/13 | non tenu (0,80 et 11/13) |
+  | Géométrie dégradée, mIoU moyenne | 0,668 | 0,505 | non tenu (0,60) |
+
+  - Sur le banc, E030 ne change que deux scènes : `s06a` passe de 5 à 3 matériaux, `s07` (le bol) de 2 à 1. Sur la
+    géométrie dégradée, `s03` bruité et lissé tombent à 1 matériau.
+  - Les fusions de chaque cas sont dans `scores.json`, clé `info.fusions` (`runs/E026`, `runs/E028_synthetic`,
+    `runs/E029_reel`). Sur les deux sphères, le groupe d'E027 qui contient toute la sphère mate contient aussi
+    1 251 points de la boule. La frontière testée est donc sur la boule. Son gain est négatif, la fusion se fait, et
+    la sphère mate et la boule finissent dans le même matériau. Sur `moka_pot`, le candidat du métal net (α de
+    0,031, amplitude de 0,9) est retiré parce qu'il a le moins de points.
+- Diagnostic (avec la vérité, pour comprendre seulement, `diag.py` hors dépôt) : la statistique, appliquée à la
+  vraie partition, sépare bien. Deux sphères : gain de 1,15 contre 0,04 au plus pour 20 coupes placebo. `moka_pot`
+  (métal contre plastique annotés) : 0,061 contre 0,015. **La statistique marche, la recherche échoue** : fusionner
+  les groupes d'E027, qui chevauchent déjà les matières, ne peut pas retrouver une séparation qu'E027 a mal placée.
+- Conclusion : E030 corrige la sur-segmentation des surfaces brillantes d'une seule matière (sphère brillante,
+  `lego`), mais perd des séparations vraies. Critères non tenus. E030 n'entre pas dans la chaîne. Suite : E031.
+
+### E031. Fusion de petites régions par la statistique placebo d'E030
+
+- Question : la statistique d'E030 (gain sur poses réservées contre coupes placebo de l'objet), appliquée à une
+  fusion de régions partie de petites régions découpées par la position seule, décide-t-elle le nombre de matériaux
+  mieux qu'E027 et qu'E030, sur les trois jeux ?
+- Auteur et branche : un agent, à la demande de xelema, `exp/E030-decision-placebo`. Code : `placebo.segmenter_regions`.
+- **Réserve à lire avant les chiffres** : le choix d'une fusion de régions vient du diagnostic d'E030, qui a regardé
+  le réel (les deux sphères et `moka_pot`). Le réel n'est donc plus tout à fait un jeu de test pour E031. Le principe
+  était écrit avant E030 dans `piste-decision-auto-calibree.md` (sections 3.2 et 6, fusion de régions de Nock et
+  Nielsen 2004), mais son application ici suit un échec vu sur le réel.
+- Principe :
+  1. régions : k-moyennes sur la position seule, environ 60 points par région (100 régions à 6 000 points), sans
+     lire les mesures
+  2. sommes d'E027 sur les poses paires et impaires, réunies par région
+  3. fusion des régions voisines, la paire la plus semblable d'abord. Une fusion est refusée si le gain de la
+     séparation dépasse 2 fois le plus fort de 10 placebos (coupes par un plan aléatoire) de chacun des deux groupes.
+     Les placebos d'un groupe sont recalculés quand il grandit
+  4. puis même test sur toutes les paires restantes, voisines ou non
+  5. un lobe partagé par groupe (ajusté sur toutes les poses), puis coupe de graphe et propagation d'E027
+- Constantes figées avant calcul : celles d'E030 (rapport 2, 10 plans, 20 points par côté, graine 0), plus 60 points
+  par région. Aucune réglée ensuite.
+- Critères figés : ceux d'E030.
+- Prévisions écrites avant calcul : les deux sphères ensemble en 2. `moka_pot` en 2 ou 3, mieux qu'E030. Sur le
+  banc, la bande `s02c` (3 mm, plus étroite qu'une région de 60 points) risque d'être perdue, et la tache de 3 %
+  aussi (environ 180 points, trois régions).
+- Commandes : celles d'E030 avec `--methodes e031_regions_6000`.
 - Résultats : à venir.
 
 ## Bibliographie

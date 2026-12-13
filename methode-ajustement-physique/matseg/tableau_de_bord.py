@@ -29,10 +29,11 @@ METHODES = {
     "e024_pics_verifies": ("E024", "profils locaux vérifiés par un lobe GGX à F0 de 4 % (Mathis)"),
     "e027_lobes": ("E027", "lobe GGX par point à amplitude libre, nombre par les ancres, propagation"),
     "e030_placebo": ("E030", "E027 dont le nombre de matériaux est décidé contre des frontières placebo de l'objet"),
+    "e031_regions": ("E031", "fusion de petites régions par la statistique placebo d'E030, puis étiquetage d'E027"),
     "couleur": ("couleur*", "référence : k-moyennes sur l'albédo, reçoit le vrai nombre de matériaux"),
 }
 DENSITE = {"e016": 6000, "e018": 20000, "e020_modes": 20000, "e020_melange": 20000, "e023_pics_locaux": 6000,
-           "e024_pics_verifies": 6000, "e027_lobes": 6000, "e030_placebo": 6000, "couleur": 20000}
+           "e024_pics_verifies": 6000, "e027_lobes": 6000, "e030_placebo": 6000, "e031_regions": 6000, "couleur": 20000}
 GEOMETRIE_DEGRADEE = {"s01_sphere_coupee": ("s08_s01_bruite", "s08_s01_lisse"),
                       "s03_croisement": ("s08_s03_bruite", "s08_s03_lisse")}
 

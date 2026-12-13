@@ -66,6 +66,19 @@ def cout(s, lobe):
     return float(qq.sum() - (2 * A * qs[j] - A * A * ss[j]).sum())
 
 
+def gain_sommes(a1, b1, a2, b2):
+    """Comme `gain`, à partir des sommes déjà réunies : a pour la moitié A, b pour la moitié B, 1 et 2 les zones."""
+    gains = []
+    for s1, s2, t1, t2 in ((a1, a2, b1, b2), (b1, b2, a1, a2)):
+        u = tuple(x + y for x, y in zip(s1, s2))
+        tu = tuple(x + y for x, y in zip(t1, t2))
+        separe = cout(t1, ajuster(s1)) + cout(t2, ajuster(s2))
+        if separe <= 0:
+            return np.nan
+        gains.append((cout(tu, ajuster(u)) - separe) / separe)
+    return float(np.mean(gains))
+
+
 def gain(SA, SB, i1, i2):
     """Gain relatif de deux lobes contre un, jugé sur la moitié réservée, moyenné sur les deux sens.
 
@@ -178,3 +191,130 @@ def segmenter(d, lam=lobes.LAM, alphas=lobes.ALPHAS):
                   "amplitude": np.round(liste[g][1], 4).tolist()} for g in gardes]
     return {"etiquettes": e, "k": len(gardes), "materiaux": materiaux, "k_e027": k_e027, "fusions": fusions,
             "largeur_bande_mm": round(w, 3), **info}
+
+
+# E031 : la même statistique, appliquée à une fusion de régions (Nock et Nielsen 2004), et non aux groupes d'E027.
+#
+# Diagnostic d'E030 (fiche E030) : sur la vraie partition, le gain dépasse largement les placebos (deux sphères :
+# 1,15 contre 0,04, `moka_pot` : 0,061 contre 0,015). L'échec vient de la recherche : les groupes d'E027 chevauchent
+# déjà les deux sphères, et retirer un candidat refait un étiquetage qui perd la vraie séparation. Ici, on part de
+# petites régions découpées par la position seule, sans regarder les mesures. On fusionne d'abord les voisines les
+# plus semblables. Une fusion est refusée si le gain de la séparation dépasse `RAPPORT` fois le plus fort placebo des
+# deux groupes. Les placebos d'un groupe grandissent avec lui : une variation lente d'aspect sur un même matériau est
+# absorbée au fil de la croissance, un saut de matière ne l'est pas.
+
+POINTS_PAR_REGION = 60  # environ 100 régions à 6 000 points
+
+
+def regions(p, n_par_region=POINTS_PAR_REGION, graine=GRAINE):
+    """Petites régions par k-moyennes sur la position seule, et leurs voisinages (régions qui se touchent)."""
+    from scipy.cluster.vq import kmeans2
+
+    k = max(2, len(p) // n_par_region)
+    _, r = kmeans2(p, k, minit="++", seed=graine)
+    r = np.unique(r, return_inverse=True)[1]
+    voisins = cKDTree(p).query(p, chaine.VOISINS + 1)[1][:, 1:]
+    a, b = np.repeat(r, chaine.VOISINS), r[voisins.ravel()]
+    bord = a != b
+    paires = {(int(min(x, y)), int(max(x, y))) for x, y in zip(a[bord], b[bord])}
+    return r, paires
+
+
+def placebo_max(SA, SB, p, idx, rng, plans=PLANS):
+    g = []
+    for _ in range(plans):
+        normale = rng.normal(size=3)
+        cote = (p[idx] - p[idx].mean(0)) @ normale > 0
+        g.append(gain(SA, SB, idx[cote], idx[~cote]))
+    g = np.asarray(g, float)
+    return max(float(np.nanmax(g)), 0.0) if np.isfinite(g).any() else 0.0
+
+
+def segmenter_regions(d, lam=lobes.LAM, alphas=lobes.ALPHAS):
+    """E031 : fusion de régions par la statistique d'E030, puis étiquetage d'E027 avec un lobe par groupe."""
+    S = lobes.statistiques(d, alphas)
+    poses = np.unique(d["pose"])
+    paires_poses = np.zeros(poses.max() + 1, bool)
+    paires_poses[poses[::2]] = True
+    SA = lobes.statistiques(moitie(d, paires_poses), alphas)
+    SB = lobes.statistiques(moitie(d, ~paires_poses), alphas)
+    p = d["p"]
+    rng = np.random.default_rng(GRAINE)
+    r, voisines = regions(p)
+    membres = {g: np.flatnonzero(r == g) for g in np.unique(r)}
+    ref, cumuls = {}, {}
+
+    def cumul(g):
+        if g not in cumuls:
+            cumuls[g] = (sommes(SA, membres[g]), sommes(SB, membres[g]))
+        return cumuls[g]
+
+    def reference(g):
+        if g not in ref:
+            ref[g] = placebo_max(SA, SB, p, membres[g], rng)
+        return ref[g]
+
+    def marge(a, b):
+        if len(membres[a]) < POINTS_MINI or len(membres[b]) < POINTS_MINI:
+            v = np.nan
+        else:
+            (a1, b1), (a2, b2) = cumul(a), cumul(b)
+            v = gain_sommes(a1, b1, a2, b2)
+        if not np.isfinite(v) or v <= 0:
+            return 0.0, v
+        m = max(reference(a), reference(b))
+        return (v / m if m > 0 else np.inf), v
+
+    journal = {"regions": len(membres), "fusions_voisines": 0, "fusions_lointaines": 0}
+    suivant = max(membres) + 1
+    # 1. Voisines, la plus semblable d'abord, tant que la marge reste sous RAPPORT.
+    while True:
+        meilleure = None
+        for a, b in voisines:
+            m, _ = marge(a, b)
+            if m < RAPPORT and (meilleure is None or m < meilleure[0]):
+                meilleure = (m, a, b)
+        if meilleure is None:
+            break
+        _, a, b = meilleure
+        membres[suivant] = np.concatenate([membres.pop(a), membres.pop(b)])
+        voisines = {(min(x if x not in (a, b) else suivant, y if y not in (a, b) else suivant),
+                     max(x if x not in (a, b) else suivant, y if y not in (a, b) else suivant))
+                    for x, y in voisines if {x, y} != {a, b}}
+        voisines = {q for q in voisines if q[0] != q[1]}
+        journal["fusions_voisines"] += 1
+        suivant += 1
+    # 2. Toutes les paires restantes, voisines ou non (deux plages du même plastique séparées par du métal).
+    while len(membres) > 1:
+        cles = sorted(membres)
+        meilleure = None
+        for i, a in enumerate(cles):
+            for b in cles[i + 1:]:
+                m, _ = marge(a, b)
+                if m < RAPPORT and (meilleure is None or m < meilleure[0]):
+                    meilleure = (m, a, b)
+        if meilleure is None:
+            break
+        _, a, b = meilleure
+        membres[suivant] = np.concatenate([membres.pop(a), membres.pop(b)])
+        journal["fusions_lointaines"] += 1
+        suivant += 1
+    # 3. Un lobe partagé par groupe, puis coupe de graphe et propagation d'E027 sur tous les points.
+    groupes = sorted(membres, key=lambda g: -len(membres[g]))
+    liste = []
+    for g in groupes:
+        j, A = ajuster(sommes(S, membres[g]))
+        liste.append((None, np.zeros(3)) if not (A > 0).any() else (j, A))
+    journal["tailles"] = [int(len(membres[g])) for g in groupes]
+    if len(liste) == 1:
+        e = np.zeros(len(p), int)
+    else:
+        graphe = aj.graphe_voisins(p, chaine.VOISINS, d["n"])
+        u = lobes.unaires(S, liste)
+        e = aj.couper(u, graphe, lam)
+        if lobes.PROPAGER:
+            e, _ = lobes.propager(p, d["n"], u, S["n"], e)
+    e = np.unique(e, return_inverse=True)[1]
+    materiaux = [{"alpha": None if j is None else round(float(alphas[j]), 4), "amplitude": np.round(A, 4).tolist()}
+                 for j, A in liste]
+    return {"etiquettes": e, "k": int(e.max() + 1), "materiaux": materiaux, **journal}
