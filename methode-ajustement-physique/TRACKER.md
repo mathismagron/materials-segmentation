@@ -1798,6 +1798,12 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   correspondant, précision, rappel et IoU par matière. Distinguer les points vus des points propagés.
   Garder les mêmes réglages pour tous les objets. Succès recherché : localiser les deux séparations
   mieux qu'E016 en ARI et mIoU sans scinder les témoins. Rapporter aussi les échecs.
+- Variante figée avant le premier calcul des scores : contraste angulaire par point centré sur la médiane
+  entre 16 et 28 degrés, échelle 0,10, regroupement des occasions sur 24 puis 64 voisins. Propositions
+  récursives sur quatre bandes sous 9 degrés, vérification sur 42 autres poses, réestimation sur toutes
+  les poses. Propagation des ancrages par distance sur le graphe. Les seuils de `matseg/pics_locaux.py`
+  sont exploratoires. Même configuration pour les quatre scènes. Les seuils ne proviennent pas d'une
+  optimisation sur les segmentations. Les effectifs d'E016 étaient déjà connus.
 
 ## Bibliographie
 

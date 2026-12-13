@@ -25,8 +25,11 @@ def predire(nom, methode):
     if len(labels) != len(d["p"]) or np.min(labels) < 0:
         raise ValueError("Étiquetage incomplet")
     resultat["effectifs"] = np.bincount(labels).tolist()
+    for materiau in resultat.get("materiaux", []):
+        if np.isnan(materiau[0]):
+            materiau[0] = None  # candidat purement diffus d'E016
     np.save(dossier / (methode + ".npy"), labels)
-    (dossier / (methode + ".json")).write_text(json.dumps(resultat, indent=2), encoding="utf-8")
+    (dossier / (methode + ".json")).write_text(json.dumps(resultat, indent=2, allow_nan=False), encoding="utf-8")
     print(nom, methode, resultat, flush=True)
 
 
