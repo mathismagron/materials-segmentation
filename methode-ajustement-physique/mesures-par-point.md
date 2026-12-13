@@ -243,6 +243,53 @@ uv run python -m matseg.bilan                                         # bilan.js
 - `annoter_moka` (`matseg/etape_c.py`) donne une annotation géométrique approximative de `moka_pot` : poignée et
   bouton en plastique contre le reste en métal. Elle n'a pas été relue par le groupe.
 
+## Preuve par pics de reflet, par morceaux de surface (E018)
+
+```
+uv run python -m matseg.pics sphere_lambertian sphere_specular   # plusieurs objets traités ensemble, 10 secondes
+uv run python -m matseg.pics rock_d8                             # un objet réel, 20 secondes
+```
+
+- Essai hors chaîne, non validé. `matseg/pics.py` lit la table des mesures, sans ajustement ni coupe de graphe.
+- Écrit dans `runs/E018_pics_regions/` : le détail par morceau (`.json`), les étiquettes, le taux de pics par
+  morceau (`*_taux.png`) et les groupes posés sur les photos.
+- La statistique, la règle et leurs constantes sont décrites dans la fiche E018 de `TRACKER.md`.
+
+## Descente au point (E019)
+
+```
+uv run python -m matseg.descente moka_pot_d8                     # un objet réel, 25 secondes
+uv run python -m matseg.descente --chimere moitie_0              # les deux sphères réunies en un objet, 35 secondes
+```
+
+- Essai hors chaîne, critères non tenus. Part des groupes d'E018 et donne une étiquette par point, par la coupe de
+  graphe et par une fenêtre glissante.
+- `--chimere` prend `moitie_0`, `moitie_90`, `tache_boule` ou `tache_mate` : la frontière entre la boule et la
+  sphère mate. Écrit dans `runs/E019_descente/`.
+- `annoter_moka` met la soupape dorée de `moka_pot` « sans avis » depuis le 2026-12-13.
+
+## Groupes sans morceaux fixes (E020)
+
+```
+uv run python -m matseg.groupes moka_pot_d8                      # un objet réel, 30 secondes
+uv run python -m matseg.groupes --chimere quartier               # une sphère chimère, 30 secondes
+```
+
+- Essai hors chaîne, critères non tenus. Estime les groupes par les modes des taux de fenêtre et par un mélange
+  sur les points, puis descend au point par fenêtre. Écrit dans `runs/E020_groupes/`.
+- `--chimere` prend les frontières d'E019 et celles d'E020 : `moitie_45`, `quartier`, `bande_boule`,
+  `tache_boule_10`, `tache_mate_10`, `tache_boule_3b`, `tache_mate_3b`.
+
+## Profils du taux de pics (E021)
+
+```
+uv run python -m matseg.profil lego_d8                           # 25 secondes
+```
+
+- Ne décide rien. Recompte les pics d'E018 par classe d'angle au reflet, par classe de diffus du point, par
+  masque de propriétés de MARTINE quand la table en porte, et par morceau. Écrit
+  `runs/E021_pics_lego/<scène>_profil.json`.
+
 ## Temps de calcul, pleine densité et GPU (E017)
 
 ```

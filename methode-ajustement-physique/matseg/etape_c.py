@@ -68,6 +68,7 @@ def segmenter(d, tous, vus, echelle, metaux=True):
 
 
 MOKA_AXE, MOKA_CENTRE = np.array([-0.114, 0.863, 0.492]), np.array([6.726, -6.317, -7.341])
+MOKA_SOUPAPE, MOKA_RAYON_SOUPAPE = np.array([-23.0, -49.0, -15.1]), 12.0  # mm
 
 
 def annoter_moka(points):
@@ -75,9 +76,12 @@ def annoter_moka(points):
 
     Faite par un agent le 2026-12-12 d'après la forme (E016), pas relue par le groupe. Plastique : la poignée (x sous
     -36 mm) et le bouton du couvercle (plus de 77 mm le long de l'axe du pot). Les jonctions sont laissées sans avis.
+    La soupape de sécurité, dorée, sur le flanc de la base, est un troisième matériau (un autre métal, Q14) : elle
+    est sans avis depuis le 2026-12-13, à la demande de xelema. Repérée par la couleur des points (E019) : points
+    dorés jusqu'à 8,9 mm de son centre, 12 mm avec la marge.
     """
     h, x = (points - MOKA_CENTRE) @ MOKA_AXE, points[:, 0]
-    doute = ((x >= -36) & (x < -28) & (h > 45)) | ((h > 73) & (h <= 77))
+    doute = ((x >= -36) & (x < -28) & (h > 45)) | ((h > 73) & (h <= 77)) | (np.linalg.norm(points - MOKA_SOUPAPE, axis=1) < MOKA_RAYON_SOUPAPE)
     return np.where(doute, -1, ((x < -36) | (h > 77)).astype(int))
 
 

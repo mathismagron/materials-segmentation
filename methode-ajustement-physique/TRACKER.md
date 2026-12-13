@@ -15,7 +15,7 @@ Règles :
 - chaque décision est datée, avec sa raison. Une décision qui en remplace une autre le dit
 - une question tranchée est cochée et renvoie à la décision ou à l'expérience qui la tranche
 
-## État au 2026-12-12
+## État au 2026-12-13
 
 - Chaîne par défaut : `chaine.segmenter_revisee` (E016), choisie le 2026-12-12 sans être validée. `chaine.segmenter`
   (E011 à E014) sert à rejouer les anciennes fiches.
@@ -30,6 +30,20 @@ Règles :
   - `rock` sort en 1 matériau, ce qui seul ne prouve rien (E015)
   - les deux sphères de calibration sortent en 1 matériau au lieu de 2 (E013, E016)
   - `moka_pot` n'est pas séparé entre métal et plastique : ARI de 0,08 contre une annotation approximative (E016)
+- Essai hors chaîne, non validé (E018, 2026-12-13) : un taux de pics de reflet par morceau de surface donne 2
+  matériaux sur les deux sphères, 1 sur chaque sphère seule et 1 sur `rock`. Critères figés tenus, sur trois objets
+  seulement. À relire avant toute intégration.
+- Limite mesurée le même jour (E019) : sur une sphère chimère, faite des deux sphères réelles réunies avec une
+  frontière sans arête, ce regroupement par morceaux se trompe de nombre de groupes. La descente au point par
+  coupe de graphe lisse tout. Une fenêtre glissante place la frontière si les taux des groupes sont connus.
+- Suite du même jour (E020) : estimer les groupes sans morceaux fixes donne le bon nombre de matériaux sur 11
+  à 12 des 14 chimères nouvelles, et tient une grande frontière dans 7 scènes sur 10. Critères figés
+  non tenus : les petites zones et les bandes étroites échappent. Rien n'entre dans la chaîne.
+- Relecture indépendante d'E018 à E020 puis contrôle sur `lego` (E021), le même jour : la preuve par pics voit
+  le plastique de `lego` comme brillant et ne le coupe pas par couleur, mais son taux dépend de la géométrie.
+  Un flanc presque sans mesure proche du reflet est pris pour une autre matière avec le découpage figé.
+- `moka_pot` a 3 matériaux et non 2 : sa soupape dorée est un autre métal (Q14). Elle est « sans avis » dans
+  l'annotation depuis le 2026-12-13.
 - Pas commencé : rugosité variable (S17), relief fin (S14), BRDF mesurées MERL (S15), encodeur appris (étape D).
 - Calcul : les parties lourdes tournent avec le même code sur processeur et sur GPU (E017).
 - La suite est dans « Prochaines étapes », en fin de document.
@@ -199,8 +213,13 @@ Ce que cette méthode apporte aux points ouverts du socle :
   - Progrès (E016) : la saturation prise en borne basse et la normale au pic font voir le reflet sur 4 % des points
     de la boule, et sur aucun de la sphère mate. La preuve reste sous le seuil de décision : les deux sphères
     sortent encore en 1 matériau.
+  - Essai (E018) : un pic est une mesure à moins de 10° du reflet, sur la normale du maillage, qui double la
+    prédiction mate du point. Sur la boule, 3,4 % des mesures de cette bande sont des pics, à 1,3° du reflet en
+    médiane. Aucun pic sur la sphère mate ni sur `rock`, sur 83 000 et 521 000 mesures. La statistique ne passe ni
+    par le résidu ni par une normale estimée. Sur le métal de `moka_pot`, elle répond aussi (29 à 43 %), mais à un
+    reflet large : elle mesure un reflet fort devant le diffus, pas seulement un reflet étroit. Non validé.
   - Pistes : une preuve qui ne soit pas relative au résidu total, par exemple le nombre de pics par région ou une
-    statistique de pics par point qui ne dépend pas de la normale. d4 ou d2 sur les zones brillantes. Saturation
+    statistique de pics par point qui ne dépend pas de la normale (essayé en E018). d4 ou d2 sur les zones brillantes. Saturation
     lue en pleine résolution. Un diffus qui modélise la rétrodiffusion (7 % d'écart à Lambert près du reflet sur la
     sphère mate).
 - [ ] S19. Comment trouver un matériau qui couvre peu de surface (vis, étiquette) ? Échec sur une tache de 3 % en
@@ -209,6 +228,14 @@ Ce que cette méthode apporte aux points ouverts du socle :
   (150 points sur 150, ARI de 0,97 à 0,99 avec 2 matériaux), c'est la décision du nombre qui la rejette. Une règle
   rapportée aux seuls points du matériau (règle B) la garde, mais perd le troisième matériau de `lego` et garde des
   matériaux en trop sur l'aluminium. Toujours ouvert.
+  - Cas réel relevé le 2026-12-13 : la soupape dorée de `moka_pot`, quelques millimètres, un autre métal que le
+    corps. La preuve par pics d'E018 ne regarde pas la couleur du reflet, elle ne peut pas la voir.
+  - Élément d'E019 : une tache de boule de 3 % de la surface, sur la sphère chimère, est retrouvée avec un ARI
+    de 0,47 par la fenêtre glissante (0,58 si les taux des groupes sont connus). La tache inverse est perdue dès
+    le regroupement par morceaux.
+  - Élément d'E020 : sur une tache de 3 % ailleurs sur la chimère, un mélange de binomiales sur les points
+    retrouve la tache de boule (ARI de 0,73 et 0,67) mais pas la tache mate, et les modes des fenêtres font
+    l'inverse à 20 000 points (ARI de 0,80). Un pic est une preuve forte, son absence une preuve faible.
 - [ ] S20. Comment décider du nombre de matériaux quand le reflet réel sort du modèle ajusté ? Un lobe à queue plus
   large que GGX fait naître un matériau en trop que rien ne distingue d'un vrai matériau faiblement séparé, ni en
   coût moyen, ni en coût par point pris (E016). Pistes : deux lobes par matériau, ce qui rejoint S17, ou une
@@ -216,6 +243,11 @@ Ce que cette méthode apporte aux points ouverts du socle :
 - [ ] S21. Comment régler un seuil de décision qui vaille sur le réel ? En simulation, deux matériaux changent le
   résidu d'un facteur 2. Sur les deux sphères réelles, de 4 à 10 % seulement, parce que l'erreur de modèle domine
   le résidu (E016). Un seuil calé en simulation ne s'y transpose pas.
+  - Élément d'E018 : un seuil posé sur un taux de pics, et non sur le résidu, laisse une marge d'un facteur 9 sur
+    les sphères, avec des constantes choisies par raisonnement avant le calcul. Mais ces constantes n'ont vu que
+    trois objets, et le test des sphères n'était pas à l'aveugle. La question reste ouverte.
+  - Élément d'E019 : le `lam` de la coupe de graphe ne se transpose pas non plus d'une preuve à l'autre. Avec la
+    preuve par pics, il faudrait moins de 1,3 sur la boule et au moins 3 à 10 sur `moka_pot`.
 - [ ] S22. Décider par région plutôt que par point aide-t-il quand la preuve est rare, comme un reflet net (S18) ?
   - Idée du 2026-12-13, venue de l'annotation de `moka_pot`, qui découpe l'objet par pièces.
   - Principe : découper la surface en régions par la géométrie seule (arêtes vives, courbure), sans couleur ni
@@ -226,7 +258,26 @@ Ce que cette méthode apporte aux points ouverts du socle :
     régions ne la trouverait pas.
   - Élément existant (E016) : 4 % des points de la boule ont un reflet net vu, aucun de la sphère mate. Une
     statistique par région les sépare peut-être là où le résidu moyen échoue. Rien n'est mesuré.
-  - Premier test : les deux sphères, une région chacune.
+  - Premier test : les deux sphères, une région chacune. Remplacé en E018 par plusieurs morceaux par sphère : une
+    région par sphère aurait donné la réponse d'avance.
+  - Réponse partielle (E018) : oui sur les cas testés. Des morceaux découpés par la position seule (k-moyennes, un
+    morceau pour 2 500 points) et un taux de pics par morceau donnent 2 matériaux sur les deux sphères, 1 sur
+    chaque sphère seule et 1 sur `rock`. Sur `moka_pot`, 2 groupes (poignée contre le reste, ARI indicatif de
+    0,64), mais 3 découpages sur 6 n'en donnent qu'un : le résultat tient à ce qu'un morceau isole la poignée.
+  - Ce qu'E018 ne règle pas : la limite ci-dessus. Un morceau à cheval sur deux matières reçoit une seule
+    étiquette, et aucune frontière sans arête n'a été testée. Le découpage par courbure ou par arêtes vives n'a
+    pas été essayé.
+  - Mesure de cette limite (E019) : sur la sphère chimère, les deux sphères réelles réunies avec une frontière
+    sans arête, les morceaux à cheval donnent 3, 2 ou 1 groupes au lieu de 2, avec des taux dilués. Critères
+    figés non tenus. Descendre au point par la coupe de graphe ne marche pas (1 matériau partout). Une fenêtre
+    glissante de 2 000 mesures place la frontière à quelques millimètres près si les taux des groupes sont
+    connus. Piste : estimer les groupes à partir des fenêtres plutôt que de morceaux fixes.
+  - Essai de cette piste (E020) : deux estimateurs sans morceaux fixes, les modes de l'histogramme des taux de
+    fenêtre et un mélange de binomiales sur les points. Sur 14 chimères nouvelles, le nombre de matériaux est
+    juste 11 et 12 fois, et les grandes frontières sont tenues, à 90 % au moins de chaque côté, dans 7 scènes
+    sur 10. Critères figés
+    non tenus : une bande de 26 mm, une tache de 3 % et une minorité mate échappent, chacune à l'un des deux.
+    Sur `moka_pot`, la descente par fenêtre reste en dessous de la coupe de graphe (0,69 contre 0,89).
   - Lien avec Q13 : une découpe par la géométrie ne demande pas de segmenteur d'images.
 
 `choix-de-la-methode.md` et `proposition-methode.md` donnent une réponse provisoire à S1 et S8. Les fiches E007 à
@@ -669,6 +720,149 @@ qui sont propres à cette méthode.
   sans demande de fusion, à sa demande : c'est un écart à la règle, qui en demande toujours une pour `main`.
 - Reste à faire : voir « Prochaines étapes ».
 
+### 2026-12-13 Preuve par pics de reflet, par morceaux de surface (E018)
+
+- Auteur : xelema, avec un agent. Branche : `exp/E018-pics-par-region`, partie de `methode/ajustement-physique`.
+- Fiche E018 écrite et commitée avant tout calcul sur les intensités (`9ce37eb`) : statistique, règle, constantes
+  et critères. Seule chose regardée avant : la couverture géométrique des sphères, sans intensité.
+- Code : `matseg/pics.py`, avec `tests/test_pics.py` (scène jouet, sans données). Pas de GPU, quelques secondes par
+  objet.
+- Résultat : les trois critères figés sont tenus. Deux sphères ensemble en 2 matériaux, 100 % de chaque sphère
+  dans le sien. Chaque sphère seule et `rock` en 1 matériau. `moka_pot`, sans réglage : 2 groupes, ARI indicatif
+  de 0,64, instable selon le découpage. Détail et réserves dans la fiche.
+- Écart à la demande d'origine, décidé par l'agent avant le calcul : la statistique d'un morceau est une part de
+  mesures, pas une part de points, parce que la couverture varie d'un facteur 7 entre morceaux. La part de points
+  est rapportée à côté.
+- Ce qui n'est pas acquis : trois objets seulement, sphères non testées à l'aveugle, aucune frontière de matière
+  à l'intérieur d'un objet hors `moka_pot`. La preuve n'est pas branchée sur la chaîne.
+- Branche non fusionnée et non poussée : en attente de l'accord de xelema.
+- Reste à faire : relecture critique indépendante d'E018, puis voir « Prochaines étapes ».
+
+### 2026-12-13 Descente au point (E019) et soupape de `moka_pot`
+
+- Auteur : xelema, avec un agent. Branche : `exp/E019-descente-au-point`, partie de `exp/E018-pics-par-region`.
+- Demande de xelema, venue d'une conversation annexe où un essai exploratoire avait été fait hors dépôt : lancer
+  E019, la descente au point à partir des pics d'E018, avec des critères figés.
+- Fiche figée avant tout calcul (`40ee0d8`), avec deux prévisions écrites. Code : `matseg/descente.py` et
+  `tests/test_descente.py`.
+- Choix de l'agent, écrits dans la fiche avant le calcul :
+  - un contrôle nouveau, la sphère chimère (les deux sphères réelles réunies, frontière sans arête), parce que
+    `moka_pot` avait déjà été vu et que les sphères séparées et `rock` ne montrent que l'absence de régression
+  - une seconde variante, la fenêtre glissante, à côté de la coupe de graphe demandée, parce que le calcul
+    annonçait l'échec de la coupe sur la boule
+  - `lam` selon la densité : 3 × 1,63 mm / espacement médian des points
+- Résultat : critères figés non tenus par les deux variantes. Détail dans la fiche E019.
+- Annotation de `moka_pot` corrigée à la demande de xelema (`f72a5a0`). Il a repéré sur la pose 41 une petite
+  pièce dorée sur le flanc de la base : la soupape de sécurité, sans doute en laiton (déduit de la couleur, non
+  mesuré). D'après Q14, deux métaux de couleurs différentes sont deux matériaux : `moka_pot` a donc 3 matériaux,
+  dont un minoritaire que les méthodes actuelles ne visent pas (S19).
+  - Repérage par l'agent : couleur moyenne de chaque point sur ses mesures valides, 20 000 points. Rapport rouge
+    sur bleu au-dessus de 2 pour 79 points groupés (médiane du métal : 1,04), à 8,9 mm au plus du centre
+    (−23,0, −49,0, −15,1) mm. Vérifié sur les poses 0 et 41. Seuls 2 autres points de l'objet passent ce seuil.
+  - `etape_c.annoter_moka` met « sans avis » les points à moins de 12 mm de ce centre : 161 points sur 20 000.
+  - Les ARI rapportés avant ce commit (E016, E018, journal) ont été calculés avec l'ancienne annotation. Effet
+    mesuré : 0,002 au plus. E018 passe de 0,636 à 0,635. L'annotation reste approximative et non relue.
+  - À signaler au socle : `PROJET.md` (Q12) décrit `moka_pot` comme « métal et plastique noir ».
+- Branches `exp/E018-pics-par-region` et `exp/E019-descente-au-point` non fusionnées et non poussées : en attente
+  de l'accord de xelema.
+- Reste à faire : voir « Prochaines étapes ».
+
+### 2026-12-13 Groupes sans morceaux fixes (E020)
+
+- Auteur : xelema, avec un agent. Branche : `exp/E020-groupes-par-fenetres`, partie de
+  `exp/E019-descente-au-point`.
+- Choix de xelema après le compte rendu d'E019 : lancer l'essai où les groupes sont estimés à partir des
+  fenêtres glissantes.
+- Fiche figée avant tout calcul (`c0201ba`), avec ses prévisions. Code : `matseg/groupes.py`,
+  `tests/test_groupes.py`. Les fenêtres et le chargement des scènes sont sortis de `matseg/descente.py` en
+  fonctions, sans changer les sorties d'E019 (vérifié sur deux scènes).
+- Choix de l'agent, écrits dans la fiche avant le calcul : 7 frontières nouvelles sur la sphère chimère, celles
+  d'E019 ayant été vues. Une seconde variante, le mélange sur les points, à côté des modes des fenêtres.
+- Résultat : critères figés non tenus par les deux variantes, avec un progrès net sur E019. Détail dans la fiche.
+- Les trois branches `exp/E018-pics-par-region`, `exp/E019-descente-au-point` et
+  `exp/E020-groupes-par-fenetres` s'empilent. Aucune n'est fusionnée ni poussée : en attente de l'accord de
+  xelema.
+- Reste à faire : voir « Prochaines étapes ». Aucun nouvel essai n'est lancé d'office.
+
+### 2026-12-13 Relecture indépendante d'E018 à E020
+
+- Auteur : un second agent, à la demande de xelema, qui n'avait que le dépôt et les sorties. Branche lue :
+  `exp/E020-groupes-par-fenetres`. Il n'a rien modifié. Sa note et ses scripts sont hors dépôt, donc ses chiffres
+  non revérifiés ci-dessous ne sont pas reproductibles depuis le dépôt.
+- Verdict : code conforme aux fiches, aucun bogue derrière les chiffres clés, pas de fuite de l'objet d'origine,
+  ordre fiche, code, résultats respecté. Constantes sans réglage caché : les critères d'E018 tiennent sur des
+  plages larges de chacune. Mais le cas d'E018 est facile, et trois défauts graves sont relevés.
+- **D1, la statistique.** Le taux se calcule sur toute la bande de 10°, alors que la boule n'a de pics que tout
+  près du reflet. Revérifié sur les deux sphères à 20 000 points :
+
+  | Angle au reflet | Boule, pics sur mesures | Sphère mate |
+  |---|---|---|
+  | moins de 1° | 834 sur 834 | 0 sur 840 |
+  | 1 à 1,5° | 1 021 sur 1 061 | 0 sur 1 069 |
+  | 1,5 à 2° | 725 sur 1 440 | 0 sur 1 507 |
+  | 2 à 3° | 304 sur 4 161 | 0 sur 4 174 |
+  | 3 à 4° | 28 sur 5 893 | 0 sur 5 776 |
+  | 4 à 6° | 1 sur 16 985 | 0 sur 16 658 |
+  | 6 à 10° | 0 sur 53 786 | 0 sur 53 379 |
+
+  - 84 % des mesures de la bande sont à plus de 4° du reflet et ne disent rien. Elles comptent pourtant comme
+    « mesure sans pic » dans le coût d'E019 et d'E020.
+  - Le 3,4 % de la boule est donc surtout géométrique : il dépend du cône et de la répartition des angles.
+  - Sous 1,5° du reflet, l'absence de pic est une preuve aussi forte qu'un pic. La phrase d'E020 « l'absence de
+    pic est une preuve faible » ne vaut que pour la bande de 10°. La sur-dispersion du mélange P vient de là.
+- **D2, l'albédo.** Un pic demande un excès au moins égal au diffus du point. À vernis égal, un support clair
+  demande donc un reflet plus fort, ce qui va contre P1. Simulé par le relecteur sur les mesures de la boule
+  (diffus multiplié, excès gardé) : taux de 5,6 % sur un support noir, 2,1 % sur un support blanc, soit un
+  facteur 2,6, juste sous le facteur 3 de la règle. Non revérifié.
+- **D3, l'annotation de `moka_pot`.** Revérifié à 20 000 points, taux de pics par zone de l'annotation :
+  - poignée à plus de 20 mm du métal annoté : 1 518 points, 0,11 %
+  - poignée entre 5 et 20 mm du métal : 449 points, 31 %, proche du métal (39 %). Hypothèse du relecteur, non
+    vérifiée sur les photos : la pièce de fixation de la poignée, en métal, annotée plastique
+  - bouton : 279 points, 1,7 %, un plastique brillant annoté avec la poignée mate
+  - conséquence : les ARI de `moka_pot` d'E018 à E020 se lisent avec cette réserve, et l'écart entre la coupe
+    (0,89) et la fenêtre (0,70) d'E019 ne classe pas les deux méthodes.
+- Autres points : résultat d'E018 sur `moka_pot` minoritaire selon la graine (revérifié, noté dans la fiche), cause
+  des 5 points d'E020 (notée dans la fiche), pour un métal la décision dépend du plancher absolu donc de l'échelle
+  supposée, angle entre les zones couvertes des sphères de 28,3° et non 26°.
+- Recommandation du relecteur : creuser la preuve, mais en la décidant selon l'angle au reflet (mesures à moins
+  de 1,5 à 2°, ou un profil de pics par classe d'angle), et lancer d'abord `matseg.pics` tel quel sur `lego_d8`,
+  le contrôle le plus dur et le moins cher. Rien de cela n'est lancé.
+- À juger par xelema : l'annotation de `moka_pot` (pièce de fixation, bouton), et la suite.
+
+### 2026-12-13 Contrôle de la preuve par pics sur `lego` (E021)
+
+- Auteur : xelema, avec un agent. Branche : `exp/E021-pics-sur-lego`, partie de `exp/E020-groupes-par-fenetres`.
+- Choix de xelema après la relecture indépendante : lancer `matseg.pics` tel quel sur `lego_d8`.
+- Fiche figée avant tout calcul (`b0fc487`), avec ses prévisions. Code : `matseg/profil.py`,
+  `tests/test_profil.py`. Il recompte les pics d'E018 par angle, par diffus et par masque, sans rien décider.
+- Résultat : critères non tenus. 2 groupes avec la graine figée, 1 avec les 6 autres découpages. La cause est la
+  géométrie d'un flanc, pas la couleur. Et le profil des pics de `lego` selon l'angle est bien plus plat que
+  celui de la boule. Détail dans la fiche.
+- Les quatre branches `exp/E018` à `exp/E021` s'empilent. Aucune n'est fusionnée ni poussée : en attente de
+  l'accord de xelema.
+- Reste à faire : voir « Prochaines étapes ». Aucun nouvel essai n'est lancé d'office.
+
+### 2026-12-13 Échange avec xelema sur la suite, après E021
+
+- Auteur : xelema, avec un agent. Branche : `exp/E021-pics-sur-lego`. Aucun calcul.
+- Constat partagé : la preuve par pics ne tient proprement que sur les cas faciles (objets d'une seule matière,
+  deux sphères séparées). Sur aucun objet réel à plusieurs matières, le résultat n'est stable et vérifiable.
+- Avis de l'agent, non contredit par xelema : arrêter le taux de pics comme règle de décision, garder le signal
+  près du reflet comme mesure.
+- Dit par xelema :
+  - le banc de synthèse est la priorité, et il aurait dû être fait plus tôt. E015 à E021 donnent la liste des
+    pièges à y mettre
+  - le code du banc va dans le socle (`main`), puisqu'il sert toutes les méthodes
+  - objectif : une méthode qui marche avant tout, avec une étude honnête, et peut-être un article
+  - échéance du BE : 2027-01-26. Cela répond en partie à Q6 du socle, à y porter par une modification du socle
+  - palier : une vue ou la surface en 3D, celui qui marche le mieux
+  - budget de calcul : inconnu, des encadrants aussi (Q17 du socle). À mesurer plutôt qu'à demander
+- Pièges que le banc doit contenir, tirés des expériences : frontière de matière sans arête (E019), matière
+  minoritaire de 3 % et de 10 %, bande étroite (E020), faces planes aux angles mal répartis (E021), une matière
+  en plusieurs couleurs croisée avec plusieurs matières (scène piège de l'encadrant), reflet net, reflet large et
+  mat, normales imparfaites, lissage du d8, saturation, inter-réflexions et ombres (E015, E021).
+- Reste à faire : le banc, sur une branche partie de `main`. Aucun nouvel essai sur la preuve par pics.
+
 ## Expériences
 
 Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont appris sur Blender est dans
@@ -693,6 +887,10 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E015 | 2026-12-12 | Les fiches se reproduisent-elles, chaque maillon est-il le bon choix, les chiffres tiennent-ils hors famille ? | rejeux identiques. Hors famille, la chaîne tombe à 1 matériau : 1 % d'ombres manquées suffit. Normales, poids des mesures et nombre de matériaux à revoir |
 | E016 | 2026-12-12 | Des coûts robustes, une normale par matériau et une énergie unique règlent-ils les échecs connus ? | en partie : ARI moyen de 0,70 à 0,87 sur les métaux et de 0,19 à 0,56 hors famille. Critères figés non tous tenus, réel non réglé |
 | E017 | 2026-12-12 | Que gagne-t-on à porter les parties lourdes sur PyTorch et sur GPU ? | mêmes étiquettes. Préparation de 50 000 points de `rock` : 486 s avec le code d'origine, 67 s porté sur ce PC, 5 s sur L40S. La T4 n'apporte rien |
+| E018 | 2026-12-13 | Une preuve par pics de reflet net, mise en commun par morceaux de surface, donne-t-elle le bon nombre de matériaux sur le réel ? | critères figés tenus : deux sphères en 2 matériaux (100 % de chaque sphère), chaque sphère seule et `rock` en 1. `moka_pot` en 2, ARI indicatif de 0,64, instable selon le découpage. Pas une validation : trois objets, sphères non testées à l'aveugle |
+| E019 | 2026-12-13 | Les pics d'E018, lus point par point, placent-ils une frontière de matière sans arête ? | non : critères figés non tenus. La coupe de graphe lisse tout sur une sphère chimère (1 matériau sur 8 scènes). Une fenêtre glissante place la frontière (89 à 93 % côté mat), mais le regroupement par morceaux d'E018 se trompe de nombre de groupes quand les morceaux chevauchent la frontière |
+| E020 | 2026-12-13 | Peut-on estimer les groupes sans morceaux fixes, et tenir une frontière sans arête ? | non : critères figés non tenus, mais mieux que les morceaux fixes. Nombre de matériaux juste sur 11 (modes des fenêtres) et 12 (mélange sur les points) des 14 chimères nouvelles. Les modes perdent une tache de boule de 3 %, le mélange perd une minorité mate |
+| E021 | 2026-12-13 | Sur `lego`, la preuve par pics d'E018, inchangée, donne-t-elle un seul plastique, et dépend-elle de la couleur ? | non : 2 groupes avec la graine figée, 1 groupe avec les 6 autres découpages. La coupure vient de la géométrie d'un flanc, pas de la couleur (facteur 1,7 entre briques sombres et claires). Près du reflet, `lego` ne donne un pic que 17 à 19 fois sur 100, contre 100 pour la boule |
 
 Gabarit d'une fiche :
 
@@ -1700,6 +1898,619 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   - Non fait : la simple précision, qui rendrait la T4 utile mais demande de vérifier les lobes les plus étroits.
     Le regroupement sur PyTorch. La table des mesures à 300 000 points.
 
+### E018. Preuve par pics de reflet net, mise en commun par morceaux de surface
+
+- Question ou hypothèse : une preuve par pics de reflet, qui ne passe pas par le résidu total, et mise en commun
+  par morceaux de surface, décide-t-elle correctement du nombre de matériaux sur les objets réels de réponse
+  connue (S18, S21, S22) ? Hypothèse : la part des mesures proches du reflet qui dépassent nettement la prédiction
+  mate sépare la boule vernie de la sphère mate, et reste homogène sur `rock`.
+- Auteur et branche : xelema, avec un agent, `exp/E018-pics-par-region`.
+- Données : tables réelles des deux sphères de calibration (20 000 points chacune), de `rock_d8` et de `moka_pot_d8`
+  (tirage de 20 000 points, celui d'`etape_c`). Mesures en réflectance absolue (`ECHELLE_RVB`, E013).
+- Ce qui a déjà été vu avant de figer la fiche :
+  - les chiffres d'E013, E015 et E016 sur les sphères, obtenus avec d'autres statistiques : 4 % des points de la
+    boule ont un candidat à reflet net qui baisse leur résidu d'au moins 20 %, aucun de la sphère mate. Avec les
+    normales exactes, le reflet de la boule vaut 12,7 fois le diffus à moins de 0,5° et 3,5 fois entre 1 et 1,5°.
+    Ces chiffres ont motivé l'essai. Le test des sphères n'est donc pas à l'aveugle
+  - la couverture géométrique des deux sphères, sans lire aucune intensité : 42 % des points vus ont au moins 2
+    mesures à moins de 10° du reflet et 30 au-delà de 20°. Le nombre moyen de mesures proches du reflet par point
+    varie de 2 à 15 d'un morceau à l'autre
+  - rien de la statistique ci-dessous n'a été calculé, sur aucun objet
+- Statistique et règle, **figées le 2026-12-13 avant tout calcul sur les intensités** (commit de cette fiche). Les
+  constantes sont choisies par raisonnement, pas réglées sur un objet. Rien ne dépend de l'objet d'origine d'un
+  point, ni du résidu d'un ajustement, ni d'une normale estimée : seule la normale du maillage sert, dans un cône
+  large.
+  - Diffus de chaque point : amplitude d'un diffus de Lambert sur la normale du maillage, par moindres carrés sur
+    ses mesures valides à plus de 20° du reflet (angle entre la normale et la bissectrice de la lumière et de la
+    vue), avec n·l > 0,1. C'est le calcul de `revue.essai_pics` (E015). Un point compte s'il a au moins 30 de ces
+    mesures.
+  - Mesures retenues : ni ombre, ni LED exclue, n·l > 0,2. Les mesures saturées sont gardées, leur valeur est une
+    borne basse.
+  - Pic : une mesure dont l'excès sur la prédiction mate vaut au moins cette prédiction (la mesure la double), et au
+    moins 0,1 en réflectance absolue. Le doublement met le pic hors de portée de l'erreur du diffus (7 à 18 %,
+    E015). Le plancher de 0,1, un tiers du diffus d'une surface blanche de face, évite qu'une surface sombre donne
+    des pics pour un reflet faible.
+  - Bande du reflet : mesures à moins de 10° du reflet, le seuil de Q18. Bande témoin : mesures à plus de 20°, où
+    un reflet net ne peut pas tomber. Elle donne le taux de fausses alarmes de la scène (bruit, erreurs de
+    recalage, inter-réflexions).
+  - Morceaux : k-moyennes sur la position des points de toute la scène, graine 0, un morceau pour 2 500 points.
+    Soit 16 pour les deux sphères ensemble et 8 pour un objet seul. Ni couleur, ni mesure, ni nom d'objet. La
+    seconde sphère est décalée de 10 000 unités, comme dans `etape_c` : aucun morceau ne peut chevaucher les deux.
+  - Statistique d'un morceau : nombre de pics dans la bande du reflet, divisé par le nombre de mesures de cette
+    bande. Écart assumé à la demande d'origine, qui parlait d'une part de points : la couverture varie d'un
+    facteur 7 entre morceaux, et une part de points la suivrait. La part de points à pic parmi les points à au
+    moins 2 mesures dans la bande est rapportée à côté, sans décider.
+  - Règle : un morceau donne un avis s'il a au moins 2 000 mesures dans la bande du reflet. Son taux est relevé au
+    plancher, le plus grand de 0,1 % et du taux de la bande témoin de la scène. Les morceaux sont triés par taux.
+    Deux morceaux voisins dans ce tri sont de matériaux différents si leurs taux diffèrent d'un facteur 3 ou plus.
+    Le nombre de matériaux est le nombre de groupes obtenus. Un morceau sans avis prend le groupe du morceau avec
+    avis dont le centre est le plus proche. Tous les points d'un morceau prennent son groupe.
+  - Limites connues d'avance. La règle ne distingue que des taux de pics : deux matériaux sans reflet net restent
+    confondus. Un morceau à cheval sur deux matières reçoit une seule étiquette : cette preuve vise le nombre de
+    matériaux, en appui, pas le tracé d'une frontière (limite posée par xelema, S22). Entre un reflet net et un
+    reflet large (rugosité de 0,1 à 0,2), le critère dépend encore de la couleur diffuse.
+- Critères, figés avec la statistique :
+  - les deux sphères ensemble : 2 matériaux, un par sphère, au moins 90 % des points de chaque sphère dans son
+    matériau (critère réel d'E016)
+  - chaque sphère seule : 1 matériau
+  - contrôle négatif, `rock_d8` : 1 matériau
+  - `moka_pot_d8` : rapporté sans rien régler. Son annotation (`etape_c.annoter_moka`) est approximative et non
+    relue, son ARI n'est qu'indicatif
+  - l'essai réussit si les trois premiers critères sont tenus ensemble. Séparer les sphères en cassant `rock`, ou
+    l'inverse, est un échec
+  - sensibilité, rapportée sans rien choisir dessus : graines 1 à 4 des k-moyennes, et un morceau pour 1 250 et
+    pour 5 000 points
+- Méthode et paramètres : fiche figée au commit `9ce37eb`, code au commit `c8ffe00` (`matseg/pics.py`). Sur
+  processeur, 6 à 20 s par lancement sur ce PC. Aucun ajustement, aucune coupe de graphe, aucune sortie d'E016
+  réutilisée : la statistique se calcule sur la table des mesures.
+
+  ```
+  uv run python -m matseg.pics sphere_lambertian sphere_specular
+  uv run python -m matseg.pics sphere_lambertian
+  uv run python -m matseg.pics sphere_specular
+  uv run python -m matseg.pics rock_d8
+  uv run python -m matseg.pics moka_pot_d8
+  uv run pytest
+  ```
+
+  Un premier lancement a eu lieu au commit `0c5f7b4`. Le commit `c8ffe00` n'ajoute que deux chiffres au fichier de
+  sortie (angle au reflet et part saturée des pics). La statistique et la règle n'ont pas changé, et les cinq
+  relances redonnent les mêmes groupes et les mêmes taux.
+- Métriques : nombre de matériaux, part des points de chaque sphère dans son matériau, taux de pics par morceau.
+- Sorties : `runs/E018_pics_regions/`. Par lancement : un fichier `.json` (détail par morceau, sensibilité), les
+  étiquettes, `*_taux.png` (taux de pics par morceau) et une planche des groupes posés sur les photos.
+- Résultats :
+
+    | Scène | Attendu | Matériaux trouvés | Morceaux avec avis | Mesures dans la bande du reflet | Pics | Taux des morceaux avec avis |
+    |---|---|---|---|---|---|---|
+    | Deux sphères ensemble | 2 | 2 | 9 sur 16 | 167 563 | 2 913 | sphère mate : 0 dans ses 5 morceaux. Boule : 3,42 à 3,53 % dans ses 4 morceaux |
+    | Sphère mate seule | 1 | 1 | 5 sur 8 | 83 403 | 0 | 0 partout |
+    | Boule vernie seule | 1 | 1 | 5 sur 8 | 84 160 | 2 913 | 2,80 à 3,84 % |
+    | `rock_d8` | 1 | 1 | 8 sur 8 | 521 334 | 0 | 0 partout |
+    | `moka_pot_d8` | 2 d'après l'annotation | 2 | 8 sur 8 | 118 906 | 39 492 | un morceau à 0, sept de 29 à 43 % |
+
+  - **Les trois critères figés sont tenus.** Deux sphères ensemble : 2 matériaux, 100 % des points de chaque sphère
+    dans le sien. Chaque sphère seule : 1 matériau. `rock` : 1 matériau.
+  - Marges. Le seuil de coupure vaut 0,3 % (plancher de 0,1 %, facteur 3). Le plus faible morceau de la boule est
+    à 2,80 %, 9 fois au-dessus. La sphère mate et `rock` n'ont aucun pic, sur 83 403 et 521 334 mesures. La bande
+    témoin n'a aucun pic sur les sphères ni sur `rock`.
+  - Les pics de la boule sont bien son reflet : à 1,3° du reflet en médiane, 2,0° au 9e décile, 3,0° au 99e
+    centile, avec les normales exactes de la sphère. 24 % sont des mesures saturées, qu'une chaîne qui les jette
+    aurait perdues.
+  - Sensibilité, deux sphères, sphères seules et `rock` : même nombre de matériaux dans les 6 variantes (graines 1
+    à 4, morceaux de 1 250 et de 5 000 points).
+  - Ce que le critère des 90 % ne mesure pas ici. Sur les deux sphères, 7 morceaux sur 16 n'ont pas assez de
+    mesures (le bas des sphères, peu ou jamais vu). Ils prennent le groupe du morceau le plus proche, qui est
+    forcément sur la même sphère. Ce qui est mesuré, c'est que les 9 morceaux avec avis, soit 11 093 points de la
+    sphère mate et 11 220 de la boule, sont tous bien classés. Le reste est acquis par construction.
+  - Part de points à pic, rapportée sans décider : 25 à 39 % des points testables dans les morceaux de la boule
+    avec avis, 14 % dans un morceau mal couvert, 0 sur la sphère mate et sur `rock`. Elle suit la couverture,
+    comme prévu. D'après ces chiffres, la même règle aurait donné les mêmes groupes ici. Ce n'est pas recalculé.
+  - **`moka_pot`, sans réglage, indicatif.** 2 groupes : le morceau de la poignée (1 293 points, aucun pic sur
+    11 220 mesures) contre le reste. ARI de 0,64 contre l'annotation approximative (0,08 pour la chaîne révisée,
+    E016). Le bouton du couvercle, annoté plastique, tombe dans un morceau de métal : 1 066 points annotés
+    plastique sont dans le groupe du métal. Deux réserves :
+    - le résultat dépend du découpage. 3 variantes sur 6 donnent 1 seul groupe (graines 3 et 4, morceaux de 5 000
+      points) : quand aucun morceau n'isole la poignée, les taux se suivent sans saut d'un facteur 3
+    - complément de la relecture du 2026-12-13, revérifié : sur les graines 0 à 9 à la taille figée, seules les
+      graines 0, 1 et 2 donnent 2 groupes. Le résultat annoncé avec la graine 0 est l'issue minoritaire
+    - les pics du métal ne sont pas un reflet net. Ils couvrent toute la bande : 5,4° du reflet en médiane, 9,8°
+      au 99e centile. Sur un métal, sans diffus, la statistique mesure un reflet fort devant la prédiction mate,
+      pas un reflet étroit. Le taux de la bande témoin y monte à 0,13 %
+    - ajout du 2026-12-13, après la fiche : l'annotation a changé (soupape dorée passée en « sans avis », journal
+      du 2026-12-13). Relancé au commit `f72a5a0` : mêmes groupes, ARI de 0,635 au lieu de 0,636
+  - Figures : `runs/E018_pics_regions/sphere_lambertian+sphere_specular_taux.png` (taux par morceau des deux
+    sphères) et `moka_pot_d8.png` (groupes sur les photos).
+- Conclusion et suite :
+  - Pour la première fois, une mesure donne 2 matériaux de façon juste sur un cas réel, et 1 sur les trois cas à
+    1 matériau. Elle ne passe ni par le résidu ni par une normale estimée, et les saturations y servent.
+  - Ce qui est mesuré : les chiffres ci-dessus, sur 4 objets et 20 000 points par objet. Ce qui est supposé :
+    que les constantes (doublement, 0,1, 10°, 20°, 0,1 %, facteur 3) valent ailleurs. Le plancher de 0,1 dépend de
+    l'échelle absolue, elle-même tirée d'un albédo supposé (E013).
+  - **Ce n'est pas une validation.** Il n'y a que trois objets réels de réponse connue. Les constantes ont été
+    figées avant le calcul, mais en connaissant les chiffres d'E013, E015 et E016 sur les sphères : le test des
+    sphères n'est pas à l'aveugle. Le seul contrôle indépendant est `rock`, dont rien n'était connu pour cette
+    statistique. Il montre l'absence de fausse alarme sur un objet mat. Il ne montre pas que la règle garde 1
+    matériau sur un objet brillant de forme quelconque : seule la boule le teste, avec une géométrie exacte.
+  - Cas le plus facile : deux objets séparés, qui ne partagent aucun morceau. Une frontière de matière à
+    l'intérieur d'un objet n'est testée que sur `moka_pot`, où le résultat tient au découpage. La limite posée
+    par xelema reste entière : un morceau à cheval reçoit une seule étiquette.
+  - Non testé : un objet brillant d'une seule matière en plusieurs couleurs (`lego`), un matériau minoritaire
+    (S19), un reflet large, le banc simulé, un autre dispositif (P8).
+  - La preuve n'entre pas dans la chaîne par défaut. Suite proposée, à décider avec xelema : d'abord une
+    relecture critique par un agent indépendant. Ensuite, s'il le souhaite, des contrôles plus durs (`lego`, banc
+    simulé avec une frontière sans arête), puis la façon de combiner cette preuve avec l'énergie de la chaîne.
+
+### E019. Descente au point : des pics d'E018 à une étiquette par point
+
+- Question ou hypothèse : les pics d'E018, lus point par point, placent-ils une frontière de matière qui ne suit
+  aucune arête, là où un morceau à cheval ne reçoit qu'une étiquette (S22) ? Deux façons de descendre sont
+  comparées : la coupe de graphe de la chaîne, et une fenêtre glissante sans réglage de lissage.
+- Auteur et branche : xelema, avec un agent, `exp/E019-descente-au-point`, partie de `exp/E018-pics-par-region`
+  (E018 n'est pas encore fusionnée dans la branche de la méthode).
+- Origine : demande de xelema du 2026-12-13, après un essai exploratoire mené dans une conversation annexe, hors
+  dépôt. Ses chiffres sont repris plus bas comme « déjà vus ».
+- Données : les deux sphères de calibration, `rock_d8`, `moka_pot_d8`, comme en E018. Plus un contrôle nouveau, la
+  **sphère chimère** : les deux sphères réelles réunies en un seul objet. Chaque sphère est recentrée sur la
+  moyenne de ses points, puis on garde les points de la boule d'un côté d'une frontière et ceux de la sphère mate
+  de l'autre. Les mesures ne sont pas touchées. La vérité est exacte, la frontière ne suit aucune arête, et les
+  morceaux d'E018 la chevauchent. Aucune mesure n'a jamais été regardée sur ces scènes.
+  - Repère : axe moyen des zones couvertes des deux sphères (somme des deux axes, chacun étant la moyenne des
+    directions des points pondérée par leur nombre de mesures dans la bande du reflet). Deux directions
+    perpendiculaires, e1 et e2.
+  - `moitie_0` et `moitie_90` : la boule du côté positif de e1, puis de e2. La frontière est un grand cercle.
+  - `tache_boule` : la boule à moins de 20° d'un centre placé à 45° de l'axe vers e1, soit 3 % de la surface (la
+    taille du matériau minoritaire d'E011). La sphère mate partout ailleurs. `tache_mate` : l'inverse.
+- Ce qui a déjà été vu avant de figer la fiche :
+  - les résultats d'E018
+  - l'essai exploratoire sur `moka_pot`, avec la coupe de graphe et un `lam` choisi en regardant l'annotation. À
+    20 000 points, ARI de 0,34, 0,89 et 0,86 pour `lam` de 1, 3 et 10. À 50 000 points, 0,54 pour 3 et 0,89 pour
+    10. Taux de pics par zone à 50 000 points : métal 39,1 %, poignée 6,0 %, bouton 1,8 %. Deux sphères séparées :
+    inchangées pour `lam` de 1, 3 et 10. Des fenêtres de voisins à taille fixe ont aussi été essayées sur
+    `moka_pot`, leurs chiffres ne sont pas connus de l'agent. **`moka_pot` n'est donc plus un contrôle**
+  - la géométrie seule, sans intensité : espacement médian entre points voisins de 1,63 mm pour `rock` à 5 000
+    points, 0,81 mm à 20 000, 0,83 et 0,53 mm pour `moka_pot` à 20 000 et 50 000, 0,35 et 0,50 mm pour une sphère
+    à 20 000 et 10 000. Les axes des zones couvertes des deux sphères diffèrent de 26°. 37 % des points d'une
+    sphère ont au moins une mesure dans la bande du reflet, surtout entre 20° et 75° de l'axe. Un grand cercle
+    coupe 1 144 arêtes du graphe des 10 plus proches voisins à 20 000 points, soit 2,1 par espacement
+- Méthode, **figée le 2026-12-13 avant tout calcul** (commit de cette fiche) :
+  - Départ commun, E018 sans changement : pics, morceaux, groupes. Le taux d'un groupe est le nombre de pics de
+    ses points divisé par leur nombre de mesures dans la bande du reflet, relevé au plancher d'E018. Avec 1 seul
+    groupe, il n'y a rien à descendre.
+  - Coût d'un point pour un groupe de taux t : −(K log t + (R − K) log(1 − t)), avec R ses mesures de la bande du
+    reflet et K ses pics. Nul pour un point sans mesure.
+  - **Variante A, coupe de graphe** (celle de l'essai exploratoire) : `ajustement.couper` sur les 10 plus proches
+    voisins. `lam` rendu indépendant de la densité par raisonnement. La preuve croît comme le nombre de points
+    par unité de surface, le coût d'une frontière comme le nombre de points par unité de longueur. À `lam` fixe,
+    la plus petite zone gardée se compte donc en points et non en millimètres. Pour la tenir fixe en millimètres,
+    `lam` = 3 × 1,63 mm / espacement médian de la scène : 3 et 1,63 mm sont le `lam` et l'espacement de la scène
+    de réglage d'E011 (`rock` à 5 000 points), sans rien tirer de `moka_pot`. Soit 13,9 pour les sphères à 20 000
+    points, 9,8 à 10 000, 5,9 et 9,3 pour `moka_pot` à 20 000 et 50 000.
+  - **Variante B, fenêtre glissante** : chaque point réunit ses plus proches voisins, par distance croissante,
+    jusqu'à 2 000 mesures dans la bande du reflet, et au plus 2 500 points. Ce sont les constantes d'un morceau
+    d'E018 : un morceau glissant, centré sur le point. Il prend le groupe le plus vraisemblable pour les pics et
+    les mesures de sa fenêtre. S'il n'atteint pas 2 000 mesures, il prend le groupe du point avec avis le plus
+    proche. Pas de `lam`.
+  - Le nombre de matériaux d'une variante est le nombre de groupes qui gardent au moins un point.
+- Prévisions écrites avant le calcul, à partir des chiffres d'E018 :
+  - La variante A devrait échouer sur les chimères. Sur une moitié de sphère, étiqueter la moitié mate comme la
+    boule coûte environ 1 400 nats (42 000 mesures sans pic à 0,034 nat). Tracer la frontière coûte 1 144 arêtes
+    × 13,9, soit 15 900 nats. Tout devrait passer dans un seul groupe, pour tout `lam` au-dessus de 1,3 environ.
+    Sur `moka_pot`, le taux du métal (39 %) donne une preuve dix fois plus forte par mesure.
+  - La variante B devrait tenir les moitiés, avec une frontière déplacée d'environ 2 mm vers le côté mat (une
+    fenêtre de 6 mm de rayon bascule dès que 28 % de ses mesures viennent de la boule). Le critère des 90 %
+    serait alors tenu de peu. Les taches de 10,5 mm de rayon sont à la limite de cette résolution.
+  - Sur les chimères, les morceaux à cheval ont des taux intermédiaires. La règle d'E018 peut donc donner 1, 3
+    ou 4 groupes au lieu de 2, avant toute descente. C'est la limite connue d'E018.
+- Critères, figés avec la méthode, jugés pour chaque variante :
+  - C1, non-régression : deux sphères séparées en 2 matériaux, au moins 90 % des points de chaque sphère dans
+    le sien. Chaque sphère seule et `rock` en 1 matériau
+  - C2, `moitie_0` et `moitie_90`, 20 000 points par sphère : 2 matériaux, et au moins 90 % des points à mesures
+    de chaque côté dans son matériau (points avec au moins une mesure dans la bande du reflet)
+  - C3, `tache_boule` et `tache_mate` : 2 matériaux, ARI d'au moins 0,5 sur les points à mesures (critère du
+    matériau minoritaire d'E016)
+  - C4, densité : C2 et C3 tenus aussi à 10 000 points par sphère
+  - une variante réussit si C1 à C4 sont tenus. Les ARI sur tous les points sont rapportés à côté
+  - `moka_pot`, à 20 000 et 50 000 points : rapporté, indicatif, déjà vu pour la variante A
+  - diagnostics rapportés sans juger : la variante A avec `lam` fixe de 1, 3 et 10. Les deux variantes avec les
+    taux imposés à ceux des sphères séparées (plancher et taux de la boule d'E018), pour séparer l'erreur du
+    regroupement de celle de la descente
+- Méthode et paramètres : fiche figée au commit `40ee0d8`, code au commit `928e477` (`matseg/descente.py`). Sur
+  processeur, 9 à 58 s par lancement sur ce PC, lancés l'un après l'autre.
+
+  ```
+  uv run python -m matseg.descente --chimere moitie_0                  # puis moitie_90, tache_boule, tache_mate
+  uv run python -m matseg.descente --chimere moitie_0 --points 10000   # de même pour les quatre formes
+  uv run python -m matseg.descente sphere_lambertian sphere_specular
+  uv run python -m matseg.descente sphere_lambertian
+  uv run python -m matseg.descente sphere_specular
+  uv run python -m matseg.descente rock_d8
+  uv run python -m matseg.descente moka_pot_d8
+  uv run python -m matseg.descente moka_pot_d8 --points 50000
+  uv run pytest
+  ```
+
+  Les deux lancements de `moka_pot` ont été refaits au commit `f72a5a0`, qui passe la soupape en « sans avis »
+  dans l'annotation (journal du 2026-12-13). Les étiquettes sont les mêmes, seuls les ARI bougent, de 0,002 au
+  plus. Les sorties d'avant sont gardées sous le nom `*_annotation_du_2026-12-12.json`.
+- Métriques : nombre de matériaux, part des points de chaque côté dans son matériau, ARI.
+- Sorties : `runs/E019_descente/`. Par lancement : un fichier `.json`, les étiquetages (`.npz`), et une figure. Pour
+  une chimère, la face couverte vue le long de l'axe : vérité, morceaux, coupe, fenêtre.
+- Résultats :
+  - **Aucune des deux variantes ne tient les critères figés.**
+  - Chimères, sur les points à mesures. « Parts » : part des points du côté mat, puis du côté de la boule, dans
+    leur groupe.
+
+    | Chimère | Points par sphère | Groupes par morceaux (taux en %) | A, coupe | B, fenêtre | Diagnostic : B à taux imposés |
+    |---|---|---|---|---|---|
+    | `moitie_0` | 20 000 | 3 (0,10, 0,83, 2,94) | 1 matériau | 3 matériaux, parts 90,6 % et 97,4 % | 2, parts 94,7 % et 99,8 % |
+    | `moitie_90` | 20 000 | 2 (0,10, 2,32) | 1 | 2, parts 93,0 % et 100 % | 2, parts 95,2 % et 100 % |
+    | `tache_boule` | 20 000 | 2 (0,10, 0,82) | 1 | 2, ARI 0,47 | 2, ARI 0,58 |
+    | `tache_mate` | 20 000 | 1 (3,18) | 1 | 1 | 2, ARI 0,71 |
+    | `moitie_0` | 10 000 | 2 (0,10, 1,85) | 1 | 2, parts 90,0 % et 100 % | 2, parts 92,6 % et 99,0 % |
+    | `moitie_90` | 10 000 | 2 (0,10, 2,41) | 1 | 2, parts 89,0 % et 100 % | 2, parts 92,3 % et 100 % |
+    | `tache_boule` | 10 000 | 2 (0,10, 0,55) | 1 | 2, ARI 0,33 | 2, ARI 0,50 |
+    | `tache_mate` | 10 000 | 1 (3,15) | 1 | 1 | 2, ARI 0,61 |
+
+  - **C1, non-régression : tenu par les deux.** Deux sphères séparées : 100 % et 100 % avec la coupe, 100 % et
+    99,97 % avec la fenêtre. Sphères seules et `rock` : 1 groupe dès les morceaux, donc rien à descendre. Ce
+    critère est acquis par construction.
+  - **Variante A, coupe de graphe : C2, C3 et C4 non tenus.** 1 seul matériau sur les 8 chimères, comme prévu
+    par le calcul. Même avec les taux imposés. Diagnostic à `lam` fixe : avec 3 et 10, 1 matériau partout. Avec
+    1, 2 matériaux sur 4 des 6 chimères à plusieurs groupes (parts de 77,0 à 91,3 % côté mat sur les moitiés,
+    ARI de 0,90 sur `tache_boule` à 20 000 points), 1 matériau sur les 2 autres. Or `lam` = 1 échoue sur `moka_pot` (ARI de 0,33). Aucun `lam` ne
+    convient aux deux : le coût d'une frontière n'est pas à l'échelle de la preuve, qui va de 0,034 nat par
+    mesure sans pic sur la boule à 0,46 sur le métal.
+  - **Variante B, fenêtre glissante : C2 tenu sur une moitié sur deux, C3 non tenu, C4 non tenu.**
+    - Elle place la frontière. Sur les moitiés, 89,0 à 93,0 % des points du côté mat et 97,4 à 100 % du côté de
+      la boule sont dans leur groupe. La frontière est déplacée vers le côté mat, comme prévu.
+    - Ce qui la fait échouer vient d'avant elle. Sur `moitie_0`, les morceaux à cheval donnent 3 groupes, et le
+      troisième devient une bande le long de la frontière. Sur `tache_mate`, la tache est diluée dans des
+      morceaux de boule : 1 seul groupe. Sur `tache_boule`, le taux du groupe brillant est dilué (0,82 % au lieu
+      de 3,4 %), et la tache trouvée déborde (ARI de 0,47, puis 0,33 à 10 000 points).
+    - À 10 000 points, `moitie_90` passe sous le seuil de peu (89,0 %).
+  - Diagnostic à taux imposés (plancher et taux de la boule d'E018, donc tirés de la vérité : ce n'est pas un
+    résultat de la méthode). La fenêtre tiendrait alors C2, C3 et C4 sur les 8 chimères : parts de 92,3 à 95,2 %
+    côté mat, ARI de 0,50 à 0,71 sur les taches. La coupe reste à 1 matériau. Le maillon faible est donc le
+    regroupement par morceaux d'E018, pas la descente par fenêtre.
+  - ARI sur tous les points, moitiés, variante B : 0,64 à 0,68. Les points sans mesure, sous la sphère, prennent
+    le groupe du voisin le plus proche. La frontière n'y est pas observable.
+  - **`moka_pot`, indicatif, déjà vu pour la variante A.** ARI contre l'annotation corrigée, sur tous les
+    points :
+
+    | Points | Morceaux (E018) | A, coupe, `lam` selon la densité | A, `lam` fixe de 3 | B, fenêtre |
+    |---|---|---|---|---|
+    | 20 000 | 0,64 | 0,89 (`lam` 5,9) | 0,89 | 0,70 |
+    | 50 000 | 0,68 | 0,89 (`lam` 9,3) | 0,54 | 0,66 |
+
+    - La règle de densité fait ce qu'elle devait : la coupe donne 0,89 aux deux densités, là où `lam` fixe tombe à
+      0,54. Mais c'est sur l'objet qui a servi à l'essai exploratoire.
+    - Avec la coupe, le bouton du couvercle sort du métal : 94 % de ses points dans le groupe sans reflet à
+      20 000 points, 81 % à 50 000. La poignée : 85 et 89 %. Le métal : 0,2 et 0,4 %.
+    - La fenêtre fait moins bien : bouton 56 et 78 %, poignée 74 et 85 %, métal 1,9 et 5,2 %. Explication
+      probable, non vérifiée : le groupe sans reflet a pour taux le plancher (0,14 %), alors que la poignée
+      montre 6 % de pics d'après l'essai exploratoire. Une fenêtre bascule vers le métal dès 7,6 % de pics.
+    - Corrigé par la relecture du 2026-12-13 (voir le journal) : ce 6 % est la moyenne d'une zone à 0,11 % et
+      d'une zone à 31 %, annotée plastique. L'explication ci-dessus ne tient pas, et l'ARI contre cette annotation
+      ne classe pas la coupe devant la fenêtre.
+  - Figures : `runs/E019_descente/moitie_0_20000.png` (les 3 groupes des morceaux, la coupe qui lisse tout, la
+    fenêtre et sa bande) et `moka_pot_d8_20000_coupe.png`.
+- Conclusion et suite :
+  - Échec au sens des critères, pour les deux variantes. Les deux prévisions écrites avant le calcul se
+    vérifient : la coupe lisse tout dès que le matériau brillant a un taux faible, et la règle des morceaux se
+    trompe sur le nombre de groupes quand les morceaux chevauchent la frontière.
+  - La limite posée par xelema (S22) est mesurée pour la première fois sur des mesures réelles, avec une vérité
+    exacte : le regroupement par morceaux d'E018 ne tient pas une frontière sans arête. Il donne 3, 1 ou 2
+    groupes selon la scène, avec des taux dilués.
+  - La coupe de graphe n'est pas la bonne descente pour cette preuve, quel que soit `lam`. Elle reste bonne sur
+    `moka_pot`, où le taux du métal est fort, mais ce cas n'est plus indépendant.
+  - La fenêtre glissante place la frontière à quelques millimètres près, à condition de connaître les taux des
+    groupes. C'est une piste, pas un résultat : les taux imposés viennent de la vérité.
+  - Réserves sur la chimère. Ce sont de vraies mesures, mais un objet artificiel : deux sphères de rayons 30,25
+    et 30,1 mm, recentrées, avec une frontière parfaitement nette et des zones couvertes décalées de 26°. Les
+    chimères ont maintenant été vues : elles ne seront plus un contrôle indépendant pour un essai suivant.
+  - Rien n'entre dans la chaîne.
+  - Suite possible, à décider avec xelema : estimer les groupes à partir des fenêtres plutôt que de morceaux
+    fixes (le taux de la fenêtre de chaque point, puis le regroupement de ces taux, ou une alternance entre
+    descente et taux des groupes). Il faudra d'autres frontières que celles d'E019 pour le juger.
+
+### E020. Groupes estimés sans morceaux fixes : modes des fenêtres glissantes, mélange sur les points
+
+- Question ou hypothèse : E019 a montré que les morceaux fixes d'E018 se trompent de nombre de groupes quand ils
+  chevauchent une frontière, et qu'une fenêtre glissante place la frontière si les taux des groupes sont connus.
+  Peut-on estimer ces groupes sans morceaux fixes, et tenir alors une frontière sans arête ?
+- Auteur et branche : xelema, avec un agent, `exp/E020-groupes-par-fenetres`, partie de
+  `exp/E019-descente-au-point`.
+- Origine : choix de xelema du 2026-12-13, après le compte rendu d'E019 (« lancer cet essai »).
+- Données : comme E019. Les sphères chimères d'E019 ont été vues, elles sont rejouées sans compter comme
+  contrôle. Contrôles nouveaux, jamais regardés, dans le même repère (axe, e1, e2) :
+  - `moitie_45` : la boule du côté positif de e1 + e2
+  - `quartier` : la boule là où e1 et e2 sont tous deux positifs, la frontière fait un coin
+  - `bande_boule` : la boule à moins de 25° du grand cercle perpendiculaire à e2, soit une bande de 26 mm de
+    large, la sphère mate des deux côtés
+  - `tache_boule_10` : la boule à moins de 37° d'un centre placé à 50° de l'axe vers e2, soit 10 % de la
+    surface. `tache_mate_10` : l'inverse
+  - `tache_boule_3b` : la boule à moins de 20° d'un centre placé à 45° de l'axe vers −e1, soit 3 % de la
+    surface, ailleurs que la tache d'E019. `tache_mate_3b` : l'inverse
+- Ce qui a déjà été vu avant de figer la fiche : les résultats d'E018 et d'E019, dont les 4 chimères d'E019 et
+  `moka_pot`. Les deux sphères servent encore : seules les frontières sont nouvelles. Rien de ce qui suit n'a été
+  calculé, sur aucun objet. La dispersion des pics par point n'a pas été regardée.
+- Méthode, **figée le 2026-12-13 avant tout calcul** (commit de cette fiche). Pics, bandes et plancher d'E018.
+  Fenêtre de chaque point comme en E019 : ses plus proches voisins jusqu'à 2 000 mesures, au plus 2 500 points.
+  Deux façons d'estimer les groupes, puis la même descente.
+  - **Variante F, modes des fenêtres** (celle retenue avec xelema). Taux de la fenêtre de chaque point qui
+    atteint 2 000 mesures, relevé au plancher. Histogramme de ces taux en cases de largeur √3 en rapport, à
+    partir du plancher : deux cases d'écart font le facteur 3 d'E018. Un groupe est un maximum local de
+    l'histogramme. Deux maxima sont deux groupes s'ils sont à 2 cases ou plus l'un de l'autre et si la case la
+    moins remplie entre eux contient moins du tiers des points du plus petit des deux. Les maxima sont
+    acceptés du plus rempli au moins rempli. Le taux d'un groupe est le nombre de pics des points de sa case,
+    divisé par leur nombre de mesures. Raison : une zone d'une seule matière donne un mode, une frontière donne
+    une traînée peu peuplée entre deux modes.
+  - **Variante P, mélange sur les points**. Un point est d'une seule matière : il n'y a pas de traînée. Mélange
+    de lois binomiales sur les couples (pics, mesures) des points qui ont au moins une mesure, par
+    espérance-maximisation, de 1 à 4 composantes, départ sur des taux en progression géométrique de 0,1 % à 30 %.
+    Nombre de composantes par le critère BIC. Les composantes dont les taux, relevés au plancher, diffèrent de
+    moins d'un facteur 3 sont réunies (règle d'E018).
+  - Descente, la même pour les deux : chaque point prend le groupe le plus vraisemblable pour les pics et les
+    mesures de sa fenêtre. Un point dont la fenêtre n'atteint pas 2 000 mesures prend le groupe du point avec
+    avis le plus proche. Le nombre de matériaux est le nombre de groupes qui gardent au moins un point.
+  - Aucune constante nouvelle n'est réglée : 2 000 mesures, 2 500 points, facteur 3 et plancher viennent
+    d'E018. Le tiers et les cases de √3 reprennent ce facteur 3. Les 4 composantes au plus sont un choix.
+- Prévisions écrites avant le calcul :
+  - F devrait trouver 2 groupes sur les grandes frontières. La frontière resterait déplacée vers le côté mat :
+    92 à 95 % côté mat sur les moitiés d'E019 à taux imposés. Sur `quartier` et `bande_boule`, où la frontière
+    est plus longue devant la surface, le seuil de 90 % peut être manqué.
+  - F devrait échouer sur les taches de 3 % : une fenêtre fait 6 mm de rayon, la tache 10,5 mm. Son cœur pur
+    est plus petit que sa couronne de fenêtres mélangées, donc pas de maximum local. C'est la limite de
+    résolution d'un regroupement par fenêtres.
+  - P n'a pas cette limite, mais le nombre de pics d'un point n'est sans doute pas binomial : un pic tombe
+    quand une mesure passe à moins de 2° du reflet, ce qui tient à la géométrie. Le BIC peut alors couper une
+    seule matière en plusieurs composantes. Issue incertaine.
+- Critères, figés avec la méthode, jugés pour chaque variante, sur les points à mesures comme en E019 :
+  - C1, non-régression : deux sphères séparées en 2 matériaux, au moins 90 % des points de chaque sphère dans
+    le sien. Chaque sphère seule et `rock` en 1 matériau. Ce n'est plus acquis par construction
+  - C2, grandes frontières nouvelles (`moitie_45`, `quartier`, `bande_boule`, `tache_boule_10`,
+    `tache_mate_10`), 20 000 points par sphère : 2 matériaux, au moins 90 % des points de chaque côté dans son
+    matériau
+  - C3, petites taches nouvelles (`tache_boule_3b`, `tache_mate_3b`) : 2 matériaux, ARI d'au moins 0,5
+  - C4, densité : C2 et C3 tenus aussi à 10 000 points par sphère
+  - une variante réussit si C1 à C4 sont tenus
+  - rapportés sans juger : les 4 chimères d'E019 (déjà vues), `moka_pot` à 20 000 et 50 000 points
+- Méthode et paramètres : fiche figée au commit `c0201ba`, code au commit `625c32c` (`matseg/groupes.py`, et
+  `matseg/descente.py` pour les fenêtres et les frontières nouvelles). Ce commit réorganise le code d'E019 sans
+  changer ses sorties : `moitie_90` et `moka_pot` rejoués redonnent les mêmes étiquettes. Sur processeur, 28
+  lancements l'un après l'autre, 10 à 60 s chacun.
+
+  ```
+  uv run python -m matseg.groupes --chimere moitie_45                  # puis les 6 autres frontières nouvelles
+  uv run python -m matseg.groupes --chimere moitie_0                   # puis les 3 autres frontières d'E019
+  uv run python -m matseg.groupes --chimere moitie_45 --points 10000   # de même pour les 11 frontières
+  uv run python -m matseg.groupes sphere_lambertian sphere_specular
+  uv run python -m matseg.groupes sphere_lambertian
+  uv run python -m matseg.groupes sphere_specular
+  uv run python -m matseg.groupes rock_d8
+  uv run python -m matseg.groupes moka_pot_d8
+  uv run python -m matseg.groupes moka_pot_d8 --points 50000
+  uv run pytest
+  ```
+- Métriques : nombre de matériaux, part des points de chaque côté dans son matériau, ARI.
+- Sorties : `runs/E020_groupes/`. Par lancement : un fichier `.json`, les étiquetages (`.npz`) et une figure.
+- Résultats :
+  - **Aucune des deux variantes ne tient les critères figés.** Les deux font nettement mieux que les morceaux
+    fixes d'E019, et elles échouent sur des cas opposés.
+  - Frontières nouvelles, sur les points à mesures. « Parts » : côté mat, puis côté de la boule.
+
+    | Chimère | Points par sphère | F, modes des fenêtres | P, mélange sur les points |
+    |---|---|---|---|
+    | `moitie_45` | 20 000 | 2 matériaux, parts 95,4 % et 98,1 % | 2, parts 98,1 % et 95,6 % |
+    | `quartier` | 20 000 | 2, parts 96,7 % et 99,6 % | 2, parts 97,0 % et 98,8 % |
+    | `bande_boule` | 20 000 | 2, parts **87,4 %** et 98,1 % | 2, parts 97,4 % et **89,8 %** |
+    | `tache_boule_10` | 20 000 | 2, parts 93,3 % et 97,6 % | 2, parts 93,5 % et 97,3 % |
+    | `tache_mate_10` | 20 000 | 2, parts 93,2 % et 98,2 % | 2, parts 99,7 % et **61,1 %** |
+    | `tache_boule_3b` | 20 000 | **1 matériau** | 2, ARI 0,73 |
+    | `tache_mate_3b` | 20 000 | 2, ARI 0,80 | **1 matériau** |
+    | `moitie_45` | 10 000 | 2, parts 93,1 % et 97,7 % | 2, parts 97,1 % et 95,4 % |
+    | `quartier` | 10 000 | 2, parts 95,0 % et 97,6 % | 2, parts 95,0 % et 97,2 % |
+    | `bande_boule` | 10 000 | 2, parts **80,5 %** et 98,5 % | 2, parts 94,9 % et 91,3 % |
+    | `tache_boule_10` | 10 000 | 2, parts 90,2 % et 98,7 % | 2, parts 92,0 % et 97,9 % |
+    | `tache_mate_10` | 10 000 | 2, parts **87,0 %** et 98,0 % | 2, parts 99,6 % et **63,6 %** |
+    | `tache_boule_3b` | 10 000 | **1 matériau** | 2, ARI 0,67 |
+    | `tache_mate_3b` | 10 000 | **1 matériau** | **1 matériau** |
+
+  - **C1.** F : non tenu, de 5 points. Deux sphères séparées en 2 matériaux (100 % et 99,98 %), sphère mate et
+    `rock` en 1. Mais la boule seule sort en 2 matériaux : 5 points sur 20 000 passent dans un groupe au
+    plancher. P : tenu (deux sphères à 100 % et 99,4 %, les trois objets seuls en 1 matériau).
+  - **C2, grandes frontières à 20 000 points.** F : 4 sur 5, `bande_boule` manque le seuil côté mat (87,4 %). P :
+    3 sur 5, `bande_boule` manque le seuil de 0,2 point et `tache_mate_10` est fausse.
+  - **C3, taches de 3 %.** F : la tache mate est trouvée (ARI 0,80), la tache de boule est perdue, comme prévu. P :
+    l'inverse, tache de boule trouvée (ARI 0,73), tache mate perdue.
+  - **C4, 10 000 points.** F : 3 des 7 scènes tenues. P : 5 sur 7.
+  - Nombre de matériaux juste sur les 14 scènes nouvelles : 11 pour F, 12 pour P. Dont deux scènes de P où le
+    nombre est juste et le découpage faux (`tache_mate_10`, aux deux densités). Avec les morceaux fixes, E019 se trompait de nombre
+    sur 3 de ses 8 chimères.
+  - Les deux échecs sont symétriques et s'expliquent :
+    - F regroupe par fenêtres de 6 mm de rayon environ. Elle perd ce qui est plus petit qu'une fenêtre, et sa
+      frontière reste déplacée vers le côté mat. Sur une bande, deux frontières pour peu de surface, le côté mat
+      perd 13 à 20 % de ses points.
+    - P regroupe par points. Un pic est une preuve forte, l'absence de pic une preuve faible : 61 à 75 % des
+      points de la boule n'ont aucun pic. Une minorité mate dans la boule est donc invisible point par point.
+      Sur `tache_mate_10`, le mélange coupe la boule en deux taux (1,5 % et 5,2 %) au lieu de voir la matière
+      mate. C'est la sur-dispersion crainte dans la fiche.
+  - Défaut relevé dans F : sur `tache_boule` d'E019 à 10 000 points, deux modes reçoivent le même taux, le
+    plancher, et tout retombe en 1 matériau. Le taux d'un mode est calculé sur les pics des points de sa case.
+    Quand ce mode est fait de fenêtres mélangées, ces points sont mats et leur taux est nul.
+  - Les 5 points de la boule seule : cause non cherchée. Hypothèse : des fenêtres au bord de la zone couverte,
+    où les mesures de la bande restent loin du reflet. E019 en montrait déjà 6 sur les deux sphères.
+    Corrigé par la relecture du 2026-12-13 : l'hypothèse est fausse sur le lieu. Ce sont des points sans mesure
+    au centre de l'anneau couvert, dont la fenêtre s'étire jusqu'au bord intérieur de l'anneau (mesuré par le
+    relecteur, non revérifié).
+  - « L'absence de pic est une preuve faible » : vrai du taux sur la bande de 10° seulement, voir la relecture
+    du 2026-12-13 dans le journal.
+  - Chimères d'E019, déjà vues, rapportées sans juger. F : `moitie_0` 94,5 % et 99,8 %, `moitie_90` 95,2 % et
+    100 %, `tache_boule` ARI 0,52, `tache_mate` ARI 0,70. À 10 000 points : 92,6 % et 99,0 %, 91,8 % et 100 %,
+    1 matériau, ARI 0,61. P : parts de 96,8 à 98,8 % et de 94,0 à 97,3 % sur les moitiés, `tache_boule` ARI 0,58
+    et 0,43, `tache_mate` en 1 matériau.
+  - ARI sur tous les points, grandes frontières : 0,29 à 0,69 pour F, −0,04 à 0,69 pour P. Les points sans mesure prennent le groupe du
+    voisin le plus proche, et la frontière n'y est pas observable.
+  - **`moka_pot`, indicatif.** ARI de 0,69 (20 000 points) et 0,62 (50 000) pour F, 0,69 et 0,65 pour P. Les
+    deux trouvent 2 groupes, aux taux de 0,14 % et de 41 à 46 %. C'est le niveau de la fenêtre d'E019 (0,70 et
+    0,66), loin de la coupe de graphe d'E019 (0,89). Sur cet objet, la limite vient de la descente par fenêtre,
+    pas des groupes.
+  - Figure : `runs/E020_groupes/bande_boule_20000.png` (vérité, F, P).
+- Conclusion et suite :
+  - Échec au sens des critères, pour les deux variantes. Réponse à la question : les groupes s'estiment mieux
+    sans morceaux fixes, mais pas assez bien pour tenir les critères. Une grande frontière sans arête est tenue,
+    à 90 % au moins de chaque côté, dans 7 scènes sur 10 par chaque variante.
+  - Les prévisions se vérifient : F perd la tache de boule de 3 %, et manque le seuil sur la bande. Pour P,
+    l'issue était incertaine : la sur-dispersion ne casse pas la boule seule, mais elle casse `tache_mate_10`.
+  - Ce qui est mesuré : ces chiffres, sur deux matières seulement (la boule et la sphère mate), avec des
+    frontières artificielles et nettes. Ce qui est supposé : que cela vaille pour d'autres matières. `moka_pot`
+    suggère l'inverse pour la descente par fenêtre.
+  - F et P se complètent (présence de pics contre absence de pics). Les réunir est une idée, pas un résultat :
+    rien ne dit comment, et toutes les frontières d'E019 et d'E020 ont maintenant été vues.
+  - Après trois essais, le constat tient en trois lignes. La preuve par pics sépare deux matières réelles
+    (E018). Elle place une grande frontière à quelques millimètres près (E019, E020). Elle ne règle ni les
+    petites zones, ni le choix de la descente, qui diffère entre les sphères et `moka_pot`.
+  - Rien n'entre dans la chaîne. Suite à décider avec xelema, sans nouvel essai lancé d'office : la relecture
+    indépendante d'E018 à E020, puis le choix entre creuser cette preuve ou revenir aux autres pistes (diffus
+    plus riche, encodeur appris).
+
+### E021. `lego` : la preuve par pics, inchangée, face à un plastique de plusieurs couleurs
+
+- Question ou hypothèse : la relecture du 2026-12-13 relève que le seuil d'un pic dépend de l'albédo du point
+  (D2) et que le taux sur la bande de 10° dépend de la géométrie (D1). `lego` est un plastique brillant en
+  beaucoup de couleurs, sur des faces planes. La preuve d'E018, sans rien changer, y donne-t-elle un seul
+  matériau pour les briques opaques, et son taux de pics dépend-il de la couleur ?
+- Auteur et branche : xelema, avec un agent, `exp/E021-pics-sur-lego`, partie de
+  `exp/E020-groupes-par-fenetres`.
+- Origine : contrôle proposé par la relecture indépendante, choisi par xelema le 2026-12-13 (« lancer sur lego »).
+- Données : `lego_d8`, table des mesures de 50 000 points, 20 000 points tirés comme pour les autres objets.
+  Masques de propriétés de MARTINE portés par la table : `transparent` (11,4 % de la surface) et `specular`
+  (45,8 %). 43 % de la surface n'est dans aucun des deux, et sa nature n'a pas été vérifiée (`docs/martine.md`).
+  Pas d'annotation par matériau.
+- Ce qui a déjà été vu avant de figer la fiche : la couverture du reflet sur `lego` (E007, E009), le résidu mat
+  (E015), et les sorties de l'ancienne chaîne sur `lego`. Aucun taux de pics de `lego` au sens d'E018 n'a été
+  calculé ni regardé, ni par l'agent, ni par le relecteur.
+- Méthode, **figée le 2026-12-13 avant tout calcul** (commit de cette fiche) :
+  - **Verdict.** `matseg.pics lego_d8`, code et constantes d'E018 sans changement : graine 0, 2 500 points par
+    morceau, 6 variantes de découpage.
+  - **Profils, rapportés avec le même calcul de pics** (code nouveau, `matseg/profil.py`, qui ne décide rien) :
+    - par classe d'angle au reflet (0 à 1°, 1 à 1,5°, 1,5 à 2°, 2 à 3°, 3 à 4°, 4 à 6°, 6 à 10°) : mesures et
+      pics, pour chaque zone des masques (`transparent`, `specular`, aucun des deux)
+    - par classe de diffus : les points hors du masque `transparent`, ayant au moins une mesure dans la bande,
+      rangés en 5 classes de même effectif selon leur diffus ajusté. Par classe : albédo gris médian, mesures
+      et pics dans la bande de 10°, mesures et pics à moins de 2° du reflet
+    - par morceau : part des mesures de la bande à moins de 2° du reflet, et taux de pics parmi elles.
+- Critères, **figés avant le calcul** :
+  - C1, nombre de matériaux : 1 groupe. 2 groupes sont acceptés si le masque `transparent` pèse au moins 2 fois
+    plus dans le plus petit groupe que dans l'objet. 3 groupes ou plus : non tenu.
+  - C2, stabilité : les 6 variantes de découpage donnent le même nombre que la graine 0.
+  - C3, couleur : entre la classe de diffus la plus sombre et la plus claire, le taux de pics sur la bande de
+    10° varie de moins d'un facteur 3, le facteur de la règle de coupure. Au-delà, la règle peut couper un même
+    plastique selon sa couleur, ce que P1 interdit.
+  - Réussite si C1, C2 et C3. Un C1 tenu avec des taux au plancher partout sera dit tel : le « 1 » serait alors
+    celui d'un objet mat, comme `rock`, et ne prouverait rien.
+  - Le taux à moins de 2° par classe de diffus est rapporté pour séparer l'effet de l'albédo de celui de la
+    géométrie. Il ne juge pas : les couleurs ne sont pas réparties au hasard sur les faces.
+- Prévisions, écrites avant le calcul :
+  - les taux ne sont pas au plancher : le plastique brille. Mais plus bas que la boule (3,4 %), car la table en
+    d8 lisse les reflets nets et les faces planes concentrent les angles
+  - C1 et C2 incertains : des faces planes donnent des morceaux aux répartitions d'angle très différentes, donc
+    des taux qui peuvent différer d'un facteur 3 sans changement de matière
+  - C3 : le taux baisse quand le diffus monte. La simulation du relecteur donne un facteur 2,6 entre un support
+    noir et un support blanc pour un vernis net. Pour un reflet moins net, l'écart attendu est plus grand, et
+    le facteur 3 peut être franchi
+  - zone `transparent` : taux différent de celui des briques opaques, sens inconnu.
+- Méthode et paramètres : fiche figée au commit `b0fc487`, code au commit `4325b28` (`matseg/profil.py`, et
+  `matseg/pics.py` qui renvoie en plus le diffus de chaque point, sans autre changement). Sur processeur, 25 s
+  par commande.
+
+  ```
+  uv run python -m matseg.pics lego_d8 --sortie runs/E021_pics_lego
+  uv run python -m matseg.profil lego_d8
+  uv run pytest
+  ```
+- Métriques : nombre de groupes, taux de pics par morceau, par classe d'angle, par classe de diffus, par zone.
+- Sorties : `runs/E021_pics_lego/` (`lego_d8.json`, `lego_d8_profil.json`, étiquettes, deux figures).
+- Résultats :
+  - **Critères figés non tenus : C1 et C2 échouent, C3 tient.**
+  - **C1, non tenu.** 2 groupes : 18 247 points et 1 753 points. Le petit groupe est un seul morceau, sans
+    rapport avec les briques transparentes : le masque `transparent` y pèse 2,2 %, contre 11,4 % dans l'objet.
+    Il est à 97 % dans le masque `specular`. Lu sur la figure : un flanc vertical du modèle.
+  - **C2, non tenu.** Les 6 variantes de découpage donnent 1 groupe. La graine 0 est la seule à en donner 2.
+  - **C3, tenu.** Taux sur la bande de 10° par classe de diffus, de la plus sombre à la plus claire :
+
+    | Albédo gris médian | Mesures | Taux sur la bande | Taux à moins de 2° |
+    |---|---|---|---|
+    | 0,07 | 24 114 | 2,48 % | 15,5 % (115 sur 741) |
+    | 0,17 | 15 381 | 3,01 % | 30,7 % (132 sur 430) |
+    | 0,28 | 14 968 | 1,85 % | 15,5 % (43 sur 278) |
+    | 0,38 | 19 879 | 1,12 % | 15,6 % (86 sur 550) |
+    | 0,54 | 14 497 | 1,46 % | 16,9 % (46 sur 272) |
+
+    Facteur 1,7 entre la plus sombre et la plus claire, 2,7 entre les deux extrêmes du tableau. Le taux baisse
+    bien quand le diffus monte, comme prévu, sans franchir le facteur 3. À moins de 2° du reflet, l'effet
+    disparaît (15 à 17 %, sauf une classe à 31 %). La couleur joue donc sur les ailes du reflet, pas sur son
+    centre.
+  - Les taux ne sont pas au plancher : 2,12 % sur l'objet, 0,67 à 4,08 % pour les 7 morceaux du grand groupe.
+    Le plastique est vu comme brillant. Prévision juste, sauf que deux morceaux dépassent la boule (3,4 %).
+  - **Cause de la coupure fausse : la géométrie (D1 de la relecture).** Par morceau, trié :
+
+    | Morceau | Mesures de la bande | Part à moins de 2° | Taux à moins de 2° | Taux sur la bande | Groupe |
+    |---|---|---|---|---|---|
+    | 3 | 5 775 | 0,36 % | 0 % (0 sur 21) | 0,10 % | petit |
+    | 2 | 6 150 | 0,81 % | 8,0 % | 0,67 % | grand |
+    | 7 | 10 619 | 1,81 % | 9,9 % | 1,02 % | grand |
+    | 1 | 14 801 | 2,20 % | 5,8 % | 1,72 % | grand |
+    | 4 | 13 487 | 2,97 % | 20,5 % | 1,74 % | grand |
+    | 6 | 22 685 | 3,40 % | 20,5 % | 2,53 % | grand |
+    | 5 | 8 122 | 2,50 % | 27,1 % | 3,48 % | grand |
+    | 0 | 11 933 | 2,69 % | 28,0 % | 4,08 % | grand |
+
+    - la part des mesures proches du reflet varie d'un facteur 9 entre morceaux (0,36 à 3,4 %). Sur la boule,
+      elle va de 3,7 à 4,1 %. Le taux sur la bande suit cette part (corrélation de rang de 0,81)
+    - le morceau 3 n'a que 21 mesures à moins de 2° du reflet. Son taux retombe au plancher (0,13 %), 5 fois
+      sous le morceau suivant, et la règle coupe. Rien ne dit que sa matière diffère : la bande ne l'a
+      presque pas regardé là où un reflet se voit
+    - réserve : 0 pic sur 21 mesures proches reste peu probable si ce flanc brillait comme les morceaux à 20 %
+      et plus (1 % de chances), et banal au niveau du morceau 1 (28 %). Non tranché.
+  - **Près du reflet, `lego` ne répond pas comme la boule.** Taux de pics par classe d'angle, tout l'objet :
+
+    | Angle au reflet | Mesures | Pics | Taux | Boule (relecture) |
+    |---|---|---|---|---|
+    | moins de 1° | 556 | 94 | 16,9 % | 100 % |
+    | 1 à 1,5° | 671 | 127 | 18,9 % | 96 % |
+    | 1,5 à 2° | 1 057 | 206 | 19,5 % | 50 % |
+    | 2 à 3° | 3 262 | 489 | 15,0 % | 7 % |
+    | 3 à 4° | 4 964 | 429 | 8,6 % | 0,5 % |
+    | 4 à 6° | 16 479 | 390 | 2,4 % | 0,01 % |
+    | 6 à 10° | 66 583 | 252 | 0,4 % | 0 |
+
+    - le profil est plat jusqu'à 3°, puis s'étale : un pic de `lego` est à 3,1° du reflet en médiane, 6,4° au
+      9e décile. 1,6 % des pics sont saturés
+    - à moins de 2° du reflet, 81 % des mesures ne sont pas des pics. L'absence de pic près du reflet n'est donc
+      pas une preuve forte sur cet objet, contrairement à la boule. Causes possibles, non départagées : normales
+      du maillage scanné moins justes que celles d'une sphère exacte, reflets lissés en d8, tenons et arêtes,
+      reflet réellement plus large
+  - Par zone des masques, taux sur la bande et à moins de 2° : `specular` 2,32 % et 33 %, aucun masque 1,79 % et
+    14 %, `transparent` 4,52 % et 38 % (13 mesures proches seulement). Aucun écart d'un facteur 3 sur la bande.
+    Les briques transparentes ne se détachent pas par cette preuve.
+  - Taux témoin de l'objet : 0,13 %, jusqu'à 0,32 % sur un morceau. C'est plus que sur `rock` (0) : il y a des
+    pics loin du reflet, non expliqués (inter-réflexions entre briques, tenons).
+- Conclusion et suite :
+  - Échec au sens des critères. La preuve d'E018, inchangée, voit bien un plastique brillant et ne le coupe pas
+    par couleur. Mais elle le coupe une fois sur sept selon le découpage, pour une raison de géométrie.
+  - Le défaut D1 de la relecture est confirmé sur un objet réel : le taux sur la bande de 10° mesure autant la
+    répartition des angles d'un morceau que sa matière.
+  - Le défaut D2 (albédo) est réel mais ne suffit pas à couper ici : facteur 1,7 à 2,7, sous le facteur 3.
+  - Le remède proposé par la relecture, décider sur les mesures à moins de 1,5 à 2° du reflet, ne se transpose
+    pas tel quel : sur `lego`, ces mesures ne sont des pics que 17 à 19 fois sur 100, et elles sont rares
+    (2,4 % de la bande, 0,4 % sur un flanc). Un profil de pics selon l'angle, estimé par groupe, reste une
+    idée à essayer, rien de plus.
+  - Mesuré : tous les chiffres ci-dessus, sur un seul objet, en d8, à 20 000 points. Supposé : que le flanc du
+    petit groupe soit du même plastique que le reste (aucune annotation), et les causes du profil plat.
+  - Rien n'entre dans la chaîne. Aucun nouvel essai n'est lancé d'office.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
@@ -1821,11 +2632,31 @@ en font partie.
 
 ## Prochaines étapes
 
-Ce qui est fait est résumé dans « État au 2026-12-12 », en tête, et détaillé dans le journal.
+Ce qui est fait est résumé dans « État au 2026-12-13 », en tête, et détaillé dans le journal.
 
+0. Avant tout nouvel essai de méthode (échange du 2026-12-13 avec xelema) : un banc de synthèse rendu par
+   Blender, dans le socle, qui contienne les pièges relevés d'E015 à E021 (liste dans le journal). Il reprend le
+   point 5 ci-dessous. Les essais sur le taux de pics sont arrêtés en attendant.
 1. Le plus urgent, parce que le réel en dépend : une preuve du reflet net qui ne soit pas relative au résidu total
-   (S18, S21). Le reflet de la boule est maintenant vu sur 4 % de ses points, il reste à en faire une décision.
-   Piste liée : décider par région (S22), en appui seulement.
+   (S18, S21). Premier essai tenu sur les sphères et `rock` (E018, taux de pics par morceau de surface), non
+   validé. Dans l'ordre, à décider avec xelema :
+   - faire relire E018 par un agent indépendant, avant toute intégration
+   - des contrôles plus durs, qui demandent son accord : `lego` (une seule matière brillante en plusieurs
+     couleurs, vérité à juger par un membre du groupe), et une scène simulée avec une frontière de matière sans
+     arête et un matériau minoritaire
+   - si cela tient, combiner cette preuve avec l'énergie de la chaîne, en appui seulement (S22)
+   - E019 a mesuré la limite des morceaux fixes : ils ne tiennent pas une frontière sans arête. E020 a essayé
+     deux estimateurs sans morceaux fixes : mieux, mais critères non tenus
+   - relecture indépendante d'E018 à E020 faite le 2026-12-13 (journal). Elle propose, à décider par xelema :
+     - lancer `matseg.pics` sans rien changer sur `lego_d8` : fait (E021), critères non tenus. La géométrie
+       d'un flanc coupe le plastique en 2 pour un découpage sur 7. La couleur ne coupe pas
+     - décider selon l'angle au reflet plutôt que sur toute la bande de 10°, et retirer l'albédo du seuil.
+       E021 nuance : près du reflet, `lego` ne donne un pic que 17 à 19 fois sur 100. Avant d'essayer, il
+       faut savoir pourquoi (normales du maillage, lissage du d8, reflet plus large) : comparer d4 et d8, ou
+       regarder les normales estimées, sont deux contrôles peu chers
+     - revoir l'annotation de `moka_pot` sur les photos (pièce de fixation de la poignée, bouton brillant)
+   - les frontières d'E019 et d'E020 ont été vues : un essai de plus demandera d'autres contrôles, et deux
+     sphères ne font que deux matières
 2. Un modèle de reflet plus riche par matériau, deux lobes ou une plage de rugosités : il vise à la fois les
    matériaux en trop quand le lobe sort du modèle (S20) et la rugosité variable (S17), pas commencée.
 3. Matériaux minoritaires (S19) : la coupe les délimite, la décision du nombre les rejette.
@@ -1833,7 +2664,7 @@ Ce qui est fait est résumé dans « État au 2026-12-12 », en tête, et détai
    pas le faire, sa vérité est plantée dans l'espace.
 5. Une simulation hors famille rendue par Blender (Cycles, Principled BSDF), avec inter-réflexions, pixels et
    saturation. Le contrôle `hf` d'E015 reste une simulation par point.
-6. Faire relire l'annotation de `moka_pot` par le groupe, et annoter `plate`, `sneakers` et `lego` (étape C, Q11,
+6. Faire relire l'annotation de `moka_pot` par le groupe (3 matériaux depuis le 2026-12-13, soupape « sans avis »), et annoter `plate`, `sneakers` et `lego` (étape C, Q11,
    Q12).
 7. Étape A bis (relief fin, S14) et étape C bis (MERL, S15), sur processeur.
 8. Pleine densité (300 000 points) : la table des mesures et l'étiquetage par énergie restent à porter (E017).
