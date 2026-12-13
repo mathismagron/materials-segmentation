@@ -42,7 +42,7 @@ def mesurer(d, m):
     mat = np.clip(a, 0, None)[i][:, None] * p
     retenue = ((d["drapeaux"] & ~np.uint8(SATURE)) == 0) & (p > 0.2) & assez[i][:, None]
     pic = gris - mat >= np.maximum(mat, EXCES_MINI)
-    return {"pic": pic, "reflet": retenue & (theta <= CONE), "temoin": retenue & (theta > LOIN), "point": point, "theta": theta, "sature": d["drapeaux"] == SATURE}
+    return {"pic": pic, "reflet": retenue & (theta <= CONE), "temoin": retenue & (theta > LOIN), "point": point, "theta": theta, "sature": d["drapeaux"] == SATURE, "diffus": np.clip(a, 0, None)}
 
 
 def decouper(tous, graine=0, points_par_morceau=POINTS_PAR_MORCEAU):
