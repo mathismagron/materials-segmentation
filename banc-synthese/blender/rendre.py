@@ -31,6 +31,9 @@ def arguments():
     ap.add_argument("--gpu", action="store_true")
     ap.add_argument("--fils", type=int, default=0)
     ap.add_argument("--sans-plateau", action="store_true")
+    ap.add_argument("--caustiques", type=int, choices=[0, 1], help="remplace le réglage de la scène")
+    ap.add_argument("--ecretage-indirect", type=float, help="sample clamp indirect de Cycles, 0 sans écrêtage")
+    ap.add_argument("--flou-brillant", type=float, help="filter glossy de Cycles, remplace le réglage de la scène")
     return ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
 
 
@@ -66,15 +69,16 @@ def regler_cycles(scene, desc, args):
     c.use_adaptive_sampling = False
     c.use_denoising = False
     c.sample_clamp_direct = 0.0
-    c.sample_clamp_indirect = 0.0
-    c.blur_glossy = 0.0
+    c.sample_clamp_indirect = (args.ecretage_indirect if args.ecretage_indirect is not None
+                               else desc.get("ecretage_indirect", 0.0))
+    c.blur_glossy = args.flou_brillant if args.flou_brillant is not None else desc.get("flou_brillant", 0.0)
     c.max_bounces = 8
     c.diffuse_bounces = 4
     c.glossy_bounces = 4
     c.transmission_bounces = 0
     c.volume_bounces = 0
     c.transparent_max_bounces = 8
-    c.caustics_reflective = True
+    c.caustics_reflective = bool(args.caustiques if args.caustiques is not None else desc.get("caustiques", 1))
     c.caustics_refractive = False
     c.pixel_filter_type = "BOX"
     c.filter_width = 1.0

@@ -2,6 +2,7 @@
 
 Lancer depuis `banc-synthese/`, après `banc.preparer` :
     modal run modal_rendre.py --scene s01_sphere_coupee [--poses 0,40] [--echantillons 1024] [--graine 2]
+        [--options "--caustiques 0" --essai sans_caustiques]
 Envoie `verite/scene.json` et `verite/geometrie.npz`, rend sur un seul GPU, puis rapatrie `verite/brut/` en une archive.
 """
 
@@ -35,7 +36,8 @@ volume = modal.Volume.from_name("banc-synthese", create_if_missing=True)
 
 
 @app.function(gpu=GPU, timeout=6 * 3600, volumes={"/vol": volume}, cpu=8)
-def rendre(nom: str, fichiers: dict, poses: list, echantillons: int, graine: int = 0, cle: str = "") -> str:
+def rendre(nom: str, fichiers: dict, poses: list, echantillons: int, graine: int = 0, cle: str = "",
+           options: list = ()) -> str:
     verite = Path("/tmp") / nom / "verite"
     verite.mkdir(parents=True, exist_ok=True)
     for f, contenu in fichiers.items():
@@ -51,6 +53,7 @@ def rendre(nom: str, fichiers: dict, poses: list, echantillons: int, graine: int
         commande += ["--echantillons", str(echantillons)]
     if graine:
         commande += ["--graine", str(graine)]
+    commande += list(options)
     debut = time.time()
     with subprocess.Popen(commande, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as p:
         for ligne in p.stdout:
@@ -67,14 +70,15 @@ def rendre(nom: str, fichiers: dict, poses: list, echantillons: int, graine: int
 
 
 @app.local_entrypoint()
-def main(scene: str, poses: str = "", echantillons: int = 0, graine: int = 0, garder_distant: bool = False):
+def main(scene: str, poses: str = "", echantillons: int = 0, graine: int = 0, options: str = "", essai: str = "",
+         garder_distant: bool = False):
     verite = Path(os.environ["MATERIALS_SEG_DATA"]) / "synthetic" / scene / "verite"
     fichiers = {f: (verite / f).read_bytes() for f in ("scene.json", "geometrie.npz")}
     liste = [int(x) for x in poses.split(",")] if poses else []
-    cle = f"{scene}_graine{graine}" if graine else scene
-    destination = verite.parents[1] / "essais" / cle if graine else verite
+    cle = f"{scene}_{essai}" if essai else f"{scene}_graine{graine}" if graine else scene
+    destination = verite.parents[1] / "essais" / cle if cle != scene else verite
     destination.mkdir(parents=True, exist_ok=True)
-    print(rendre.remote(scene, fichiers, liste, echantillons, graine, cle))
+    print(rendre.remote(scene, fichiers, liste, echantillons, graine, cle, options.split()))
     debut = time.time()
     archive = destination / "brut.tar"
     with open(archive, "wb") as f:
