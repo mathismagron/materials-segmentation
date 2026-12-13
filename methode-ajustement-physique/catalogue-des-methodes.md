@@ -1,0 +1,225 @@
+# Catalogue des méthodes de segmentation de la branche
+
+Écrit le 2026-12-13 (fiches E026 à E029 du [suivi](TRACKER.md)). Une fiche par méthode : ce qu'elle mesure, comment
+elle décide, où est le code, comment la lancer, ce qu'elle tient, ce qui la casse. Les chiffres sont dans le
+[tableau de bord](tableau-de-bord.md), qui se régénère. Ce document les commente sans les recopier, sauf quelques
+valeurs repères. Il sert aussi de point d'entrée à un agent qui cherche des pistes d'amélioration : voir les deux
+dernières sections.
+
+Toutes les méthodes reçoivent la même chose : la table des mesures d'un objet (`matseg/mesures.py`), c'est-à-dire,
+pour des points tirés sur le maillage, l'intensité RVB sous chaque LED dans chaque vue, divisée par l'éclairement
+prédit de la LED, avec les drapeaux (ombre, saturation, LED exclue). Aucune ne lit de carte de réflectance, de nom de
+matière ni de vérité. Aucune ne reçoit le nombre de matériaux, sauf la référence par la couleur.
+
+## Réponse courte au 2026-12-13
+
+- **Sur le réel, la meilleure est E020 F** (taux de pics par fenêtres, groupes par modes) : la seule avec E018 et
+  E020 P à séparer les deux sphères de calibration, la meilleure sur `moka_pot`, et `lego` laissé d'une pièce. Mais
+  le réel n'a que deux cas à plusieurs matières.
+- **La plus sobre en vrai est E024** : bon nombre de matériaux partout, aucune coupe en trop, mais elle sépare peu.
+- **La plus puissante sur le banc est E027** (réglée dessus) : seule à trouver la bande, le bol, les métaux colorés et
+  le croisement. Elle invente des matériaux sur toute surface brillante réelle.
+- **E016 ne perd presque rien** quand la géométrie se dégrade, mais sépare peu, en vrai comme sur le banc.
+- **Le plus prometteur** : la décision prudente des taux de pics (E020) combinée aux descripteurs de lobe d'E027,
+  qui voient ce que les pics ne voient pas (frontières fines, métaux). Piste 1 en fin de document.
+- Aucune méthode n'est validée. Score de « tout en un groupe », pour comparer : 0,46 sur le banc, 0 sur la géométrie
+  dégradée, 0,56 sur le réel.
+
+## Vue d'ensemble
+
+| Méthode | Preuve d'un matériau | Décision du nombre | Étiquetage | Code |
+|---|---|---|---|---|
+| E016 | résidu d'un ajustement physique (diffus d'Oren-Nayar, lobes GGX, métaux) | énergie de la coupe, retrait tant qu'il coûte moins de 0,047 par point | coupe de graphe | `chaine.segmenter_revisee` |
+| E018 | taux de pics de reflet net par morceau de surface | saut d'un facteur 3 entre taux triés | un morceau, une étiquette | `pics.py` |
+| E020 F et P | taux de pics par fenêtre glissante | modes de l'histogramme (F) ou mélange de binomiales (P) | groupe le plus vraisemblable pour la fenêtre | `groupes.py`, `descente.py` |
+| E023 | profil de contraste par bande d'angle au reflet, par voisinage | scissions récursives confirmées sur des poses réservées | ancres puis propagation géodésique | `pics_locaux.py` |
+| E024 | E023, puis largeur GGX vérifiée par point, F0 de 4 % | candidats de largeurs à un facteur 1,6 | coupe de graphe sur log des coûts | `pics_verifies.py` |
+| E027 | lobe GGX par point, amplitude libre par canal | ancres : au moins 15 points qui préfèrent nettement le candidat | coupe, puis propagation géodésique hors ancres | `lobes.py` |
+| couleur* | albédo de Lambert RVB | **reçoit le vrai nombre** | k-moyennes | `banc_cluster.predire` |
+
+E019 (descente au point par coupe de graphe ou par fenêtre à partir des groupes d'E018) est remplacée par E020 et
+n'est pas au tableau de bord.
+
+## Les méthodes une par une
+
+### E016, la chaîne révisée (chaîne par défaut, non validée)
+
+- **Mesure** : ajuste à chaque point un diffus (Oren-Nayar, σ choisi par objet) et un lobe de reflet GGX pris dans
+  une grille (19 largeurs, 16 forces, plus des métaux colorés). Coûts robustes : une mesure saturée compte comme une
+  borne basse, les valeurs aberrantes sombres (ombres manquées) sont écartées. Normale affinée par matériau.
+- **Décide** : part de candidats, retire le matériau le moins utile tant que son retrait coûte moins de 0,047 en log
+  du résidu moyen par point (règle A). Coupe de graphe à 10 voisins, `lam` de 3.
+- **Code et commande** : `matseg/chaine.py`, `calcul.py` (PyTorch, processeur ou GPU), `ajustement.py`, `diffus.py`.
+  Sur un objet réel : `uv run python -m matseg.etape_c moka_pot_d8`.
+- **Tient** : le croisement de trois matières `s03` mieux que les méthodes à pics. La plus stable quand la géométrie
+  se dégrade. Ne coupe jamais un objet mat.
+- **Casse** : rejette toute matière de quelques pour cent (la règle moyenne sur tous les points, S19). Coupe la
+  sphère brillante et la rugosité variable en deux (lobe hors modèle, S20). Sur le réel, met les deux sphères de
+  calibration dans un seul matériau. 54 s par scène à 6 000 points sur processeur.
+
+### E018, taux de pics par morceaux (xelema)
+
+- **Mesure** : un pic est une mesure à moins de 10° du reflet miroir qui double au moins la prédiction mate du point
+  (Lambert ajusté sur les mesures à plus de 20° du reflet) et dépasse 0,1 en réflectance absolue. Les saturées
+  comptent. Taux d'un morceau : pics sur mesures dans la bande de 10°.
+- **Décide** : morceaux par k-moyennes sur la position (2 500 points chacun). Un morceau donne un avis s'il a 2 000
+  mesures dans la bande. Taux triés, coupure à chaque saut d'un facteur 3.
+- **Code et commande** : `matseg/pics.py`. `uv run python -m matseg.pics sphere_lambertian sphere_specular`.
+- **Tient** : deux objets séparés, l'un brillant, l'autre mat, en vrai comme sur le banc. Aucun pic sur un objet mat
+  (`rock`), donc aucune fausse alarme. Sur `moka_pot`, deuxième derrière E020 F (annotation approximative).
+- **Casse** : un morceau à cheval sur deux matières reçoit une seule étiquette (frontière interne). Le taux dépend
+  de la géométrie : un flanc peu vu près du reflet passe pour une autre matière (`lego`, E021). Le seuil d'un pic
+  dépend de l'albédo (relecture du 2026-12-13, D2). Ne voit pas les métaux autrement que comme « brillant ».
+
+### E020 F et P, taux de pics par fenêtres (xelema)
+
+- **Mesure** : les pics d'E018. Chaque point réunit ses plus proches voisins jusqu'à 2 000 mesures dans la bande.
+- **Décide** : F, les modes de l'histogramme des taux de fenêtre, séparés par un creux. P, un mélange de lois
+  binomiales sur les comptes par point, nombre par le BIC, composantes réunies à moins d'un facteur 3.
+- **Étiquette** : chaque point prend le groupe le plus vraisemblable pour sa fenêtre.
+- **Code et commande** : `matseg/groupes.py`, `matseg/descente.py`. `uv run python -m matseg.groupes moka_pot_d8`.
+- **Tient** : **la meilleure méthode sur le réel** (E029) : deux sphères parfaitement séparées, `moka_pot` le mieux
+  séparé de toutes les méthodes, `lego` et `rock` d'une pièce. Les grandes frontières internes, que E018 ne tient
+  pas. Ne perd rien quand la géométrie se dégrade. Sur le banc, F ne coupe aucun objet d'une matière.
+- **Casse** : la résolution d'une fenêtre (6 mm environ). F perd une tache brillante de 3 %, P une minorité mate.
+  Ne trouve ni la bande, ni le bol, ni les métaux (un métal n'est que « brillant »). Même dépendance à la géométrie et
+  à l'albédo qu'E018. Sur la sphère brillante réelle, F laisse un petit second groupe.
+
+### E023, profils de pics locaux (Mathis)
+
+- **Mesure** : pour chaque point, un profil de contraste dans 11 bandes d'angle au reflet (1,5° à 37°), contraste
+  rapporté à la médiane du point entre 16° et 28°, comprimé par `arcsinh`. Profils moyennés sur 24 puis 64 voisins.
+- **Décide** : deux moyennes récursives sur les quatre bandes proches, chaque scission confirmée sur une moitié des
+  poses réservée.
+- **Étiquette** : ancres photométriques nettes, puis propagation par la plus courte distance sur le graphe.
+- **Code et commande** : `matseg/pics_locaux.py`, lancé par `banc_cluster` ou `reel` (`e023_pics_locaux`).
+- **Tient** : rapide (1,5 s), sobre sur le banc, bonnes taches de 3 et 10 %.
+- **Casse** : crée des groupes intermédiaires aux frontières (trop de matériaux sur 3 scènes du banc). Très sensible au
+  rendu et à la géométrie.
+
+### E024, pics vérifiés (Mathis)
+
+- **Mesure** : propositions d'E023, puis pour chaque point un coût par largeur GGX (40 largeurs), avec un diffus libre
+  par point et par pose et un F0 imposé de 4 %. Le centre des pics (moins de 1,5°) est écarté.
+- **Décide** : une largeur médiane par proposition, deux propositions distinctes si leurs largeurs diffèrent d'un
+  facteur 1,6.
+- **Étiquette** : coupe de graphe sur le log des coûts, borné à 4, poids de frontière de 0,12.
+- **Code et commande** : `matseg/pics_verifies.py` (`e024_pics_verifies`).
+- **Tient** : la meilleure méthode existante sur le banc du cluster, et la plus prudente en vrai : elle ne coupe aucun
+  objet réel d'une seule matière et trouve toujours le bon nombre.
+- **Casse** : le F0 imposé l'empêche de voir les métaux (`s06a`). Ne trouve ni la bande ni le bol. Chute de 0,94 à
+  0,38 de mIoU sur `s01` d'un autre rendu du même banc, cause non cherchée. Sépare mal les deux sphères réelles.
+
+### E027, lobe par point à amplitude libre (xelema avec un agent)
+
+- **Mesure** : réflectance apparente q = π I / (E n·l). Par point, par pose et par canal, on retire une constante
+  (couleur diffuse libre) et une forme (1 − n·l)⁵ (diffus sous vernis). Sur ce qui reste, pour 48 largeurs GGX,
+  l'amplitude par canal la meilleure (positive). Trois sommes par point (Sqq, Sqs, Sss) donnent le coût exact de
+  tout lobe. Le centre des pics est gardé.
+- **Propose** : les points dont le lobe explique au moins la moitié de la variance entre LED, regroupés en largeur,
+  amplitude et teinte. Un lobe plus étroit que 0,03 est ramené à A α² constant. Un candidat « sans lobe » en plus.
+- **Décide** : coût 0,5 n log(C / C_min) par point et par candidat, chaque candidat étant une famille (largeur et
+  amplitude à √6 près). On retire le candidat qui a le moins d'ancres tant qu'il en a moins de 15. Une ancre préfère
+  son candidat d'au moins 0,1 en log du rapport des coûts.
+- **Étiquette** : coupe de graphe d'E016, puis tout point qui n'est pas une ancre prend le matériau de l'ancre la
+  plus proche le long de la surface.
+- **Code et commande** : `matseg/lobes.py`. `uv run python -m matseg.lobes moka_pot_d8`.
+- **Tient** : la seule à trouver sur le banc la bande de 3 mm, l'intérieur du bol, les cinq reflets dont l'acier et
+  l'or, et le croisement. Meilleure mIoU sous géométrie dégradée, mais c'est elle qui perd le plus face au maillage
+  exact (E016 et E020 ne perdent presque rien). Les lobes retrouvés sont justes (α de 0,478
+  et 0,023 pour 0,49 et 0,0225 sur `s01`).
+- **Casse** : sur le réel, coupe toute surface brillante en plusieurs matériaux (sphère brillante, métal de
+  `moka_pot`, plastique de `lego`). Sur le banc, ne sépare pas deux sphères isolées : la sphère mate ne contredit pas
+  un lobe très étroit. Réglée sur le banc : ses chiffres sur le banc ne comptent pas comme un test.
+
+### couleur*, la référence par la couleur
+
+- k-moyennes sur l'albédo de Lambert RVB de chaque point (mesures à plus de 20° du reflet), **avec le vrai nombre
+  de matériaux**. Elle montre ce que donnerait une segmentation par la couleur, à battre (`PROJET.md`). Son « nombre
+  juste » ne veut rien dire. Elle réussit sur le bol pour une raison géométrique : l'intérieur reçoit plus de lumière
+  réfléchie.
+
+## Lire le tableau de bord
+
+Trois jeux, à ne jamais moyenner sans les regarder un par un :
+
+- **banc du cluster** (E026) : 12 scènes et la paire de sphères, vérité exacte. Données de développement pour E027,
+  et pour E023 et E024 sur deux scènes (`s01`, `s02a`, d'un autre rendu)
+- **géométrie dégradée** (E028) : `s01` et `s03` du banc rendu en local, maillage exact puis bruité (5° d'erreur de
+  normale) ou décimé et lissé. Aucune méthode n'y a été réglée
+- **réel** (E029) : les deux sphères de calibration ensemble et seules, `rock`, `moka_pot`, `lego`. Vérité faible
+
+Notes, par jeu :
+
+- **Sobriété** : part des objets d'une seule matière laissés en un seul groupe. 1 est le but. « Tout en un groupe »
+  l'obtient aussi, d'où les autres notes
+- **Séparation (gain)** : sur les objets à plusieurs matières, (mIoU − mIoU de « tout en un groupe ») / (1 − mIoU
+  de « tout en un groupe »). 0 : pas mieux que ne rien séparer. 1 : parfait. La mIoU apparie groupes et matières
+  par la méthode hongroise, une matière sans groupe compte 0
+- **mIoU multi, ARI multi** : les mêmes scènes, sans normalisation
+- **Nombre juste, trop, trop peu** : sur toutes les scènes du jeu
+- **Matière moins couleur** : ARI contre la matière moins ARI contre la couleur, sur les scènes où les deux
+  diffèrent et où la couleur a au plus 10 valeurs (`s03`). Positif : la méthode suit la matière plus que la couleur
+- **Perte en géométrie dégradée** : mIoU sur le maillage exact moins mIoU sur les deux variantes dégradées
+- **Score** : moyenne de la séparation (gain), de la sobriété et du nombre juste. Convention de lecture rapide. Une
+  méthode qui ne sépare rien a un score d'un tiers à deux tiers selon la part de scènes d'une matière
+
+Ce que le tableau ne mesure pas : le relief fin (S14), les matériaux transparents, la cohérence entre vues, une
+autre disposition des LED (P8). Le réel n'a que deux cas à plusieurs matières, dont l'un est deux objets séparés.
+
+## Protocole pour proposer une amélioration
+
+Pour un humain ou un agent. Le but n'est pas de monter le score du banc, mais de faire mieux en vrai.
+
+1. Lire `PROJET.md` (P1 : l'albédo ne doit jouer aucun rôle), ce catalogue et le tableau de bord.
+2. Écrire la fiche de l'expérience avant le calcul (numéro suivant du suivi) : la question, la variante, les
+   critères, et les scènes qui serviront au réglage.
+3. Ne régler que sur le banc du cluster. Juger sur la géométrie dégradée et le réel, sans y toucher aux constantes.
+   Une variante qui ne gagne que sur le banc ne compte pas.
+4. Une méthode ne lit jamais `verite/` ni les étiquettes. Seule la notation les lit (`banc_cluster.verite`,
+   `reel.verite`). La géométrie du plateau, lue dans `verite/scene.json`, est la seule exception, faite pour toutes
+   les méthodes.
+5. Brancher la méthode dans `banc_cluster.predire` et `banc_cluster.METHODES`, dans `reel.METHODES`, et dans
+   `tableau_de_bord.METHODES` et `DENSITE`. Puis :
+
+   ```
+   $env:MATERIALS_SEG_DATA = "D:/materials-seg-data"
+   uv run python -m matseg.banc_cluster s00_sphere_mate s00_sphere_brillante s00_ensemble s01_sphere_coupee s02a_tache_3 s02b_tache_10 s02c_bande s03_croisement s04_facettes s05_rock s06a_reflets s06b_rugosite_variable s07_bol --methodes <nom>_<densité> --bilan
+   uv run python -m matseg.banc_cluster --jeu synthetic s01_sphere_coupee s08_s01_bruite s08_s01_lisse s03_croisement s08_s03_bruite s08_s03_lisse --methodes <nom>_<densité> --bilan
+   uv run python -m matseg.reel --methodes <nom>_<densité>
+   uv run python -m matseg.tableau_de_bord
+   uv run pytest
+   ```
+
+6. Les tables sont en cache : banc du cluster sous `derived/mesures/synthetic-cluster/` (8 Go), banc local sous
+   `derived/mesures/synthetic/` (4 Go), réel sous `derived/mesures/` (11 Go). Une méthode à 6 000 points tourne en
+   quelques dizaines de secondes par scène sur processeur. Un calcul de plusieurs heures (réseau, grille de
+   réglages) passe sur Modal ou le cluster. Il faut alors envoyer les tables une fois sur un volume, car les
+   envoyer prend plus de temps que le calcul.
+7. Rapporter les trois jeux, même quand ils déçoivent, et mettre à jour ce catalogue.
+
+## Pistes d'amélioration relevées
+
+Chaque piste dit d'où elle vient. Aucune n'est essayée.
+
+1. **Décider du nombre de matériaux avec deux preuves.** Les taux de pics (E018, E020) séparent deux objets entiers
+   sans se tromper en vrai. Le lobe d'E027 sépare les frontières internes et les métaux, mais invente des matériaux
+   en vrai. Garder un candidat d'E027 seulement si sa zone a aussi un taux de pics différent, ou l'inverse.
+2. **Rapprocher le banc du réel avant de régler.** Simuler l'écrêtage en pleine résolution puis la réduction en d8,
+   et des erreurs de calibration des LED (8 à 16 % sur les LED basses, mesurées sur `rock`). Vérifier que le banc
+   reproduit la sur-segmentation d'E027 sur la sphère brillante réelle. C'est la cause supposée de l'échec d'E028.
+3. **Repérer les pixels partiellement saturés** sur MARTINE : comparer d4 et d8 (`lego` existe aux deux), ou marquer
+   une mesure dont l'intensité plafonne quand le reflet prédit monte.
+4. **Remplacer les descripteurs par un encodeur appris** (étape D). Entrée : le profil de chaque point en angles
+   (angle au reflet, n·l, n·v), ou les sommes d'E027. Sortie : un vecteur par point, appris par contraste (même
+   matière ou non) sur un corpus du banc tiré au hasard : dispositifs, matériaux, BRDF MERL, écrêtage, normales
+   bruitées. Les 12 scènes du banc et le réel restent pour l'évaluation. Calcul sur Modal ou le cluster.
+5. **Zone jamais vue près du reflet.** Sur `s01`, toutes les erreurs d'E027 y sont : elle est étiquetée par
+   proximité. Pistes : un a priori géométrique (arêtes, courbure, Q13), ou une carte de confiance à côté de
+   l'étiquette (Q16 l'autorise).
+6. **Comprendre la chute d'E024** d'un rendu du banc à l'autre (0,94 à 0,38 sur `s01`). Les deux rendus diffèrent
+   par la hauteur du plateau et le bruit. Une méthode aussi sensible ne passera pas au réel.
+7. **Ce que le centrage par vue efface.** E027 retire tout ce qui est constant dans une vue : une matière qui ne
+   diffère que par son diffus (relief fin, S14, rétrodiffusion) est invisible. Il faut une autre mesure.
+8. **Plus de vérité réelle.** Relire `moka_pot` (pièce de fixation de la poignée, bouton brillant, soupape), annoter
+   `lego` (briques transparentes) et `sneakers` (matières blanches). Sans cela, le réel ne départage pas les méthodes.

@@ -1,0 +1,88 @@
+"""E029 : toutes les méthodes de la branche sur les objets réels de MARTINE, avec le lanceur et la notation d'E026.
+
+Même prédiction que sur le banc (`banc_cluster.predire`), mêmes densités, mêmes scores. Vérité disponible :
+- plusieurs objets traités ensemble : l'objet d'origine de chaque point (les deux sphères de calibration)
+- `moka_pot_d8` : l'annotation approximative d'`etape_c.annoter_moka`, notée sur les points qui ont un avis
+- un objet d'une seule matière : tout le point est dans le matériau 0 (`rock`, chaque sphère seule, `lego` hors
+  briques transparentes, qui ne sont pas annotées)
+
+    uv run python -m matseg.reel                    # les 6 cas, toutes les méthodes, sorties dans runs/E029_reel/
+"""
+
+import argparse
+import json
+from pathlib import Path
+from time import perf_counter
+
+import numpy as np
+
+from matseg import banc_cluster as bc
+from matseg import etape_c
+
+SORTIE = Path("runs/E029_reel")
+CAS = {
+    "spheres_ensemble": ("sphere_lambertian", "sphere_specular"),
+    "sphere_lambertian": ("sphere_lambertian",),
+    "sphere_specular": ("sphere_specular",),
+    "rock_d8": ("rock_d8",),
+    "moka_pot_d8": ("moka_pot_d8",),
+    "lego_d8": ("lego_d8",),
+}
+METHODES = (("e016", 6000), ("e018", 20000), ("e020_modes", 20000), ("e020_melange", 20000),
+            ("e023_pics_locaux", 6000), ("e024_pics_verifies", 6000), ("e027_lobes", 6000))
+
+
+def donnees(noms, n_points):
+    """Comme `banc_cluster.donnees`, à partir des tables de MARTINE : mesures, points, normales, points vus."""
+    d, tous, vus, poses = etape_c.charger_noms(noms, n_points)
+    d["local"] = np.flatnonzero(vus)[d["i"]]
+    normales = np.concatenate([np.asarray(t["normales"])[tires] for t, tires in poses]).astype(np.float64)
+    bornes = np.cumsum([0] + [len(p[1]) for p in poses])
+    return d, tous, normales, vus, bornes
+
+
+def verite(cas, tous, bornes):
+    """Matière de chaque point, -1 sans avis."""
+    if len(CAS[cas]) > 1:
+        return np.repeat(np.arange(len(CAS[cas])), np.diff(bornes))
+    if cas == "moka_pot_d8":
+        return etape_c.annoter_moka(tous)
+    return np.zeros(len(tous), int)
+
+
+def lancer(cas, methodes=METHODES):
+    dossier = SORTIE / cas
+    dossier.mkdir(parents=True, exist_ok=True)
+    chemin = dossier / "scores.json"
+    resultats = json.loads(chemin.read_text(encoding="utf-8"))["resultats"] if chemin.exists() else {}
+    for n_points in sorted({n for _, n in methodes}):
+        d, tous, normales, vus, bornes = donnees(CAS[cas], n_points)
+        y = verite(cas, tous, bornes)
+        avis = y >= 0
+        np.savez(dossier / f"verite_{n_points}.npz", y=y, vus=vus, tous=tous)
+        for methode, n in methodes:
+            if n != n_points:
+                continue
+            debut = perf_counter()
+            z, info = bc.predire(methode, d, tous, normales, vus, int(y.max()) + 1)
+            secondes = round(perf_counter() - debut, 1)
+            z = np.unique(z, return_inverse=True)[1].ravel()
+            cle = f"{methode}_{n_points}"
+            np.save(dossier / f"{cle}.npy", z)
+            r = bc.scores(y[avis], np.unique(z[avis], return_inverse=True)[1].ravel(), vus[avis], np.zeros(int(avis.sum()), int))
+            r.update(k=int(len(np.unique(z))), secondes=secondes, points=int(len(tous)), points_notes=int(avis.sum()),
+                     part_vus=round(float(vus.mean()), 4), info=info)
+            resultats[cle] = r
+            print(cas, cle, {c: v for c, v in r.items() if c != "info"}, flush=True)
+            chemin.write_text(json.dumps({"cas": cas, "objets": list(CAS[cas]), "resultats": resultats}, indent=1,
+                                         ensure_ascii=False, default=float), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("cas", nargs="*", choices=list(CAS), help="les 6 cas par défaut")
+    ap.add_argument("--methodes", nargs="+", help="noms_densité, par exemple e027_lobes_6000 ; toutes par défaut")
+    a = ap.parse_args()
+    choix = METHODES if not a.methodes else tuple(m for m in METHODES if f"{m[0]}_{m[1]}" in a.methodes)
+    for cas in a.cas or list(CAS):
+        lancer(cas, choix)

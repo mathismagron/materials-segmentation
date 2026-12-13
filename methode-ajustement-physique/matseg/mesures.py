@@ -63,9 +63,12 @@ class Scene:
         return lire_exr(self.dossier / "dark" / f"pose_{k:02d}.exr")
 
 
-def charger_scene(objet, tier="d8", retournement_w=True, modele_led="anisotropic", decalage_led=0, base=None):
-    """Caméras et LED d'un objet. Les trois options servent aux contre-épreuves, `base` évite de recharger le maillage."""
-    martine = racine() / "martine"
+def charger_scene(objet, tier="d8", retournement_w=True, modele_led="anisotropic", decalage_led=0, base=None, jeu="martine"):
+    """Caméras et LED d'un objet. Les trois options servent aux contre-épreuves, `base` évite de recharger le maillage.
+
+    `jeu` : sous-dossier de `MATERIALS_SEG_DATA` au format de MARTINE, par exemple `synthetic-cluster` pour le banc.
+    """
+    martine = racine() / jeu
     dossier = martine / objet / "mvps" / tier
     sfm = json.loads((dossier / "sfm.json").read_text())
     transformations = {p["poseId"]: p["pose"]["transform"] for p in sfm["poses"]}

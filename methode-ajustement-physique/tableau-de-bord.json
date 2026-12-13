@@ -1,0 +1,1681 @@
+{
+ "jeux": {
+  "banc": "Banc du cluster (E026)",
+  "geometrie": "Géométrie dégradée, rendu local (E028)",
+  "reel": "Réel MARTINE (E029)"
+ },
+ "methodes": {
+  "e016": {
+   "nom": "E016",
+   "principe": "chaîne révisée : ajustement physique, coûts robustes, nombre par l'énergie"
+  },
+  "e018": {
+   "nom": "E018",
+   "principe": "taux de pics de reflet par morceaux de surface"
+  },
+  "e020_modes": {
+   "nom": "E020 F",
+   "principe": "taux de pics par fenêtres glissantes, groupes par modes"
+  },
+  "e020_melange": {
+   "nom": "E020 P",
+   "principe": "taux de pics par fenêtres glissantes, groupes par mélange de binomiales"
+  },
+  "e023_pics_locaux": {
+   "nom": "E023",
+   "principe": "profils de pics locaux, scissions validées sur des poses réservées (Mathis)"
+  },
+  "e024_pics_verifies": {
+   "nom": "E024",
+   "principe": "profils locaux vérifiés par un lobe GGX à F0 de 4 % (Mathis)"
+  },
+  "e027_lobes": {
+   "nom": "E027",
+   "principe": "lobe GGX par point à amplitude libre, nombre par les ancres, propagation"
+  },
+  "couleur": {
+   "nom": "couleur*",
+   "principe": "référence : k-moyennes sur l'albédo, reçoit le vrai nombre de matériaux"
+  }
+ },
+ "notes": {
+  "banc": {
+   "jeu": "banc",
+   "scenes": {
+    "s00_ensemble": {
+     "k_vrai": 2,
+     "trivial_miou": 0.25
+    },
+    "s00_sphere_brillante": {
+     "k_vrai": 1,
+     "trivial_miou": 1.0
+    },
+    "s00_sphere_mate": {
+     "k_vrai": 1,
+     "trivial_miou": 1.0
+    },
+    "s01_sphere_coupee": {
+     "k_vrai": 2,
+     "trivial_miou": 0.2510833333333333
+    },
+    "s02a_tache_3": {
+     "k_vrai": 2,
+     "trivial_miou": 0.4845833333333333
+    },
+    "s02b_tache_10": {
+     "k_vrai": 2,
+     "trivial_miou": 0.448
+    },
+    "s02c_bande": {
+     "k_vrai": 2,
+     "trivial_miou": 0.48791666666666667
+    },
+    "s03_croisement": {
+     "k_vrai": 3,
+     "trivial_miou": 0.11722222222222223
+    },
+    "s04_facettes": {
+     "k_vrai": 1,
+     "trivial_miou": 1.0
+    },
+    "s05_rock": {
+     "k_vrai": 1,
+     "trivial_miou": 1.0
+    },
+    "s06a_reflets": {
+     "k_vrai": 5,
+     "trivial_miou": 0.04136666666666667
+    },
+    "s06b_rugosite_variable": {
+     "k_vrai": 1,
+     "trivial_miou": 1.0
+    },
+    "s07_bol": {
+     "k_vrai": 2,
+     "trivial_miou": 0.27725
+    }
+   },
+   "methodes": {
+    "e016": {
+     "sobriete": 0.6,
+     "sobriete_part_plus_grand_groupe": 0.86406,
+     "separation_miou": 0.4848625,
+     "separation_ari": 0.1858,
+     "separation_gain": 0.22515764360873367,
+     "nombre_juste": 0.46153846153846156,
+     "nombre_trop": 3,
+     "nombre_trop_peu": 4,
+     "nombre_ecart_moyen": 0.5384615384615384,
+     "couleur_ari_matiere_moins_couleur": 0.11979999999999999,
+     "secondes_median": 54.0,
+     "score": 0.42889870171573174,
+     "par_scene": {
+      "s00_ensemble": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.8532,
+       "ari": 0.7098
+      },
+      "s00_sphere_brillante": {
+       "k": 2,
+       "k_vrai": 1,
+       "miou": 0.5765,
+       "ari": 0.0
+      },
+      "s00_sphere_mate": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s01_sphere_coupee": {
+       "k": 3,
+       "k_vrai": 2,
+       "miou": 0.3764,
+       "ari": 0.1087
+      },
+      "s02a_tache_3": {
+       "k": 1,
+       "k_vrai": 2,
+       "miou": 0.4846,
+       "ari": 0.0
+      },
+      "s02b_tache_10": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.3875,
+       "ari": 0.0517
+      },
+      "s02c_bande": {
+       "k": 1,
+       "k_vrai": 2,
+       "miou": 0.4879,
+       "ari": 0.0
+      },
+      "s03_croisement": {
+       "k": 3,
+       "k_vrai": 3,
+       "miou": 0.6638,
+       "ari": 0.4538
+      },
+      "s04_facettes": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s05_rock": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s06a_reflets": {
+       "k": 4,
+       "k_vrai": 5,
+       "miou": 0.3483,
+       "ari": 0.1624
+      },
+      "s06b_rugosite_variable": {
+       "k": 2,
+       "k_vrai": 1,
+       "miou": 0.7438,
+       "ari": 0.0
+      },
+      "s07_bol": {
+       "k": 1,
+       "k_vrai": 2,
+       "miou": 0.2772,
+       "ari": 0.0
+      }
+     }
+    },
+    "e018": {
+     "sobriete": 1.0,
+     "sobriete_part_plus_grand_groupe": 1.0,
+     "separation_miou": 0.4367,
+     "separation_ari": 0.21125,
+     "separation_gain": 0.17930437546291378,
+     "nombre_juste": 0.5384615384615384,
+     "nombre_trop": 1,
+     "nombre_trop_peu": 5,
+     "nombre_ecart_moyen": 0.5384615384615384,
+     "couleur_ari_matiere_moins_couleur": 0.04085,
+     "secondes_median": 3.4,
+     "score": 0.5725886379748174,
+     "par_scene": {
+      "s00_ensemble": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s00_sphere_brillante": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s00_sphere_mate": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s01_sphere_coupee": {
+       "k": 1,
+       "k_vrai": 2,
+       "miou": 0.2517,
+       "ari": 0.0
+      },
+      "s02a_tache_3": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.4396,
+       "ari": 0.1104
+      },
+      "s02b_tache_10": {
+       "k": 3,
+       "k_vrai": 2,
+       "miou": 0.5226,
+       "ari": 0.2166
+      },
+      "s02c_bande": {
+       "k": 1,
+       "k_vrai": 2,
+       "miou": 0.4884,
+       "ari": 0.0
+      },
+      "s03_croisement": {
+       "k": 2,
+       "k_vrai": 3,
+       "miou": 0.2808,
+       "ari": 0.107
+      },
+      "s04_facettes": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s05_rock": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s06a_reflets": {
+       "k": 3,
+       "k_vrai": 5,
+       "miou": 0.2352,
+       "ari": 0.256
+      },
+      "s06b_rugosite_variable": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s07_bol": {
+       "k": 1,
+       "k_vrai": 2,
+       "miou": 0.2753,
+       "ari": 0.0
+      }
+     }
+    },
+    "e020_modes": {
+     "sobriete": 1.0,
+     "sobriete_part_plus_grand_groupe": 1.0,
+     "separation_miou": 0.59875,
+     "separation_ari": 0.4749,
+     "separation_gain": 0.4344665953066059,
+     "nombre_juste": 0.7692307692307693,
+     "nombre_trop": 0,
+     "nombre_trop_peu": 3,
+     "nombre_ecart_moyen": 0.3076923076923077,
+     "couleur_ari_matiere_moins_couleur": 0.13535,
+     "secondes_median": 13.3,
+     "score": 0.734565788179125,
+     "par_scene": {
+      "s00_ensemble": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 1.0,
+       "ari": 0.9999
+      },
+      "s00_sphere_brillante": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s00_sphere_mate": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s01_sphere_coupee": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.621,
+       "ari": 0.303
+      },
+      "s02a_tache_3": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.8035,
+       "ari": 0.7463
+      },
+      "s02b_tache_10": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.8153,
+       "ari": 0.7384
+      },
+      "s02c_bande": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.507,
+       "ari": 0.1759
+      },
+      "s03_croisement": {
+       "k": 2,
+       "k_vrai": 3,
+       "miou": 0.4237,
+       "ari": 0.3535
+      },
+      "s04_facettes": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s05_rock": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s06a_reflets": {
+       "k": 3,
+       "k_vrai": 5,
+       "miou": 0.3442,
+       "ari": 0.4822
+      },
+      "s06b_rugosite_variable": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s07_bol": {
+       "k": 1,
+       "k_vrai": 2,
+       "miou": 0.2753,
+       "ari": 0.0
+      }
+     }
+    },
+    "e020_melange": {
+     "sobriete": 0.8,
+     "sobriete_part_plus_grand_groupe": 0.93208,
+     "separation_miou": 0.6046125,
+     "separation_ari": 0.4781375,
+     "separation_gain": 0.44524086763001713,
+     "nombre_juste": 0.6923076923076923,
+     "nombre_trop": 1,
+     "nombre_trop_peu": 3,
+     "nombre_ecart_moyen": 0.38461538461538464,
+     "couleur_ari_matiere_moins_couleur": 0.14745,
+     "secondes_median": 16.1,
+     "score": 0.6458495199792365,
+     "par_scene": {
+      "s00_ensemble": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s00_sphere_brillante": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s00_sphere_mate": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s01_sphere_coupee": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.6207,
+       "ari": 0.3026
+      },
+      "s02a_tache_3": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.8039,
+       "ari": 0.7468
+      },
+      "s02b_tache_10": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.8156,
+       "ari": 0.7388
+      },
+      "s02c_bande": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.5461,
+       "ari": 0.2009
+      },
+      "s03_croisement": {
+       "k": 2,
+       "k_vrai": 3,
+       "miou": 0.4371,
+       "ari": 0.384
+      },
+      "s04_facettes": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s05_rock": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s06a_reflets": {
+       "k": 4,
+       "k_vrai": 5,
+       "miou": 0.3382,
+       "ari": 0.452
+      },
+      "s06b_rugosite_variable": {
+       "k": 3,
+       "k_vrai": 1,
+       "miou": 0.6604,
+       "ari": 0.0
+      },
+      "s07_bol": {
+       "k": 1,
+       "k_vrai": 2,
+       "miou": 0.2753,
+       "ari": 0.0
+      }
+     }
+    },
+    "e023_pics_locaux": {
+     "sobriete": 1.0,
+     "sobriete_part_plus_grand_groupe": 1.0,
+     "separation_miou": 0.5887,
+     "separation_ari": 0.2871,
+     "separation_gain": 0.4249650066786205,
+     "nombre_juste": 0.5384615384615384,
+     "nombre_trop": 3,
+     "nombre_trop_peu": 3,
+     "nombre_ecart_moyen": 0.46153846153846156,
+     "couleur_ari_matiere_moins_couleur": 0.06475,
+     "secondes_median": 1.5,
+     "score": 0.6544755150467196,
+     "par_scene": {
+      "s00_ensemble": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.6986,
+       "ari": 0.4279
+      },
+      "s00_sphere_brillante": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s00_sphere_mate": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s01_sphere_coupee": {
+       "k": 3,
+       "k_vrai": 2,
+       "miou": 0.7906,
+       "ari": 0.5885
+      },
+      "s02a_tache_3": {
+       "k": 3,
+       "k_vrai": 2,
+       "miou": 0.8242,
+       "ari": 0.2113
+      },
+      "s02b_tache_10": {
+       "k": 3,
+       "k_vrai": 2,
+       "miou": 0.8838,
+       "ari": 0.4967
+      },
+      "s02c_bande": {
+       "k": 1,
+       "k_vrai": 2,
+       "miou": 0.4879,
+       "ari": 0.0
+      },
+      "s03_croisement": {
+       "k": 2,
+       "k_vrai": 3,
+       "miou": 0.3266,
+       "ari": 0.1642
+      },
+      "s04_facettes": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s05_rock": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s06a_reflets": {
+       "k": 5,
+       "k_vrai": 5,
+       "miou": 0.4207,
+       "ari": 0.4082
+      },
+      "s06b_rugosite_variable": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s07_bol": {
+       "k": 1,
+       "k_vrai": 2,
+       "miou": 0.2772,
+       "ari": 0.0
+      }
+     }
+    },
+    "e024_pics_verifies": {
+     "sobriete": 1.0,
+     "sobriete_part_plus_grand_groupe": 1.0,
+     "separation_miou": 0.616475,
+     "separation_ari": 0.43453749999999997,
+     "separation_gain": 0.48445219679139334,
+     "nombre_juste": 0.7692307692307693,
+     "nombre_trop": 0,
+     "nombre_trop_peu": 3,
+     "nombre_ecart_moyen": 0.38461538461538464,
+     "couleur_ari_matiere_moins_couleur": 0.055999999999999994,
+     "secondes_median": 2.1,
+     "score": 0.7512276553407209,
+     "par_scene": {
+      "s00_ensemble": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.5752,
+       "ari": 0.2387
+      },
+      "s00_sphere_brillante": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s00_sphere_mate": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s01_sphere_coupee": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.9361,
+       "ari": 0.8723
+      },
+      "s02a_tache_3": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.9727,
+       "ari": 0.9702
+      },
+      "s02b_tache_10": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.9902,
+       "ari": 0.9879
+      },
+      "s02c_bande": {
+       "k": 1,
+       "k_vrai": 2,
+       "miou": 0.4879,
+       "ari": 0.0
+      },
+      "s03_croisement": {
+       "k": 3,
+       "k_vrai": 3,
+       "miou": 0.577,
+       "ari": 0.3218
+      },
+      "s04_facettes": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s05_rock": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s06a_reflets": {
+       "k": 2,
+       "k_vrai": 5,
+       "miou": 0.1155,
+       "ari": 0.0854
+      },
+      "s06b_rugosite_variable": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s07_bol": {
+       "k": 1,
+       "k_vrai": 2,
+       "miou": 0.2772,
+       "ari": 0.0
+      }
+     }
+    },
+    "e027_lobes": {
+     "sobriete": 0.8,
+     "sobriete_part_plus_grand_groupe": 0.9934000000000001,
+     "separation_miou": 0.75945,
+     "separation_ari": 0.6578375000000001,
+     "separation_gain": 0.6688819134539781,
+     "nombre_juste": 0.9230769230769231,
+     "nombre_trop": 1,
+     "nombre_trop_peu": 0,
+     "nombre_ecart_moyen": 0.07692307692307693,
+     "couleur_ari_matiere_moins_couleur": 0.33325000000000005,
+     "secondes_median": 19.2,
+     "score": 0.7973196121769671,
+     "par_scene": {
+      "s00_ensemble": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.2707,
+       "ari": 0.0011
+      },
+      "s00_sphere_brillante": {
+       "k": 2,
+       "k_vrai": 1,
+       "miou": 0.967,
+       "ari": 0.0
+      },
+      "s00_sphere_mate": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s01_sphere_coupee": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.8883,
+       "ari": 0.7779
+      },
+      "s02a_tache_3": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.9634,
+       "ari": 0.9598
+      },
+      "s02b_tache_10": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.9728,
+       "ari": 0.966
+      },
+      "s02c_bande": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.6978,
+       "ari": 0.5668
+      },
+      "s03_croisement": {
+       "k": 3,
+       "k_vrai": 3,
+       "miou": 0.9368,
+       "ari": 0.905
+      },
+      "s04_facettes": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s05_rock": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s06a_reflets": {
+       "k": 5,
+       "k_vrai": 5,
+       "miou": 0.5307,
+       "ari": 0.4442
+      },
+      "s06b_rugosite_variable": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s07_bol": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.8151,
+       "ari": 0.6419
+      }
+     }
+    },
+    "couleur": {
+     "sobriete": 1.0,
+     "sobriete_part_plus_grand_groupe": 1.0,
+     "separation_miou": 0.48625,
+     "separation_ari": 0.30057500000000004,
+     "separation_gain": 0.23044075796288646,
+     "nombre_juste": 1.0,
+     "nombre_trop": 0,
+     "nombre_trop_peu": 0,
+     "nombre_ecart_moyen": 0.0,
+     "couleur_ari_matiere_moins_couleur": -0.33320000000000005,
+     "secondes_median": 3.3,
+     "score": null,
+     "par_scene": {
+      "s00_ensemble": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.9687,
+       "ari": 0.9375
+      },
+      "s00_sphere_brillante": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s00_sphere_mate": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s01_sphere_coupee": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.3087,
+       "ari": 0.0003
+      },
+      "s02a_tache_3": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.3861,
+       "ari": 0.0594
+      },
+      "s02b_tache_10": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.4447,
+       "ari": 0.1195
+      },
+      "s02c_bande": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.3803,
+       "ari": 0.0366
+      },
+      "s03_croisement": {
+       "k": 3,
+       "k_vrai": 3,
+       "miou": 0.3527,
+       "ari": 0.2364
+      },
+      "s04_facettes": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s05_rock": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s06a_reflets": {
+       "k": 5,
+       "k_vrai": 5,
+       "miou": 0.222,
+       "ari": 0.3582
+      },
+      "s06b_rugosite_variable": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "s07_bol": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.8268,
+       "ari": 0.6567
+      }
+     }
+    }
+   }
+  },
+  "geometrie": {
+   "jeu": "geometrie",
+   "scenes": {
+    "s01_sphere_coupee": {
+     "k_vrai": 2,
+     "trivial_miou": 0.2510833333333333
+    },
+    "s03_croisement": {
+     "k_vrai": 3,
+     "trivial_miou": 0.11722222222222223
+    },
+    "s08_s01_bruite": {
+     "k_vrai": 2,
+     "trivial_miou": 0.2510833333333333
+    },
+    "s08_s01_lisse": {
+     "k_vrai": 2,
+     "trivial_miou": 0.25025
+    },
+    "s08_s03_bruite": {
+     "k_vrai": 3,
+     "trivial_miou": 0.11722222222222223
+    },
+    "s08_s03_lisse": {
+     "k_vrai": 3,
+     "trivial_miou": 0.11794444444444445
+    }
+   },
+   "methodes": {
+    "e016": {
+     "separation_miou": 0.5197333333333333,
+     "separation_ari": 0.22346666666666667,
+     "separation_gain": 0.3986596857579076,
+     "nombre_juste": 1.0,
+     "nombre_trop": 0,
+     "nombre_trop_peu": 0,
+     "nombre_ecart_moyen": 0.0,
+     "couleur_ari_matiere_moins_couleur": 0.19113333333333335,
+     "robustesse_perte_miou": 0.011199999999999974,
+     "secondes_median": 36.400000000000006,
+     "score": 0.6993298428789538,
+     "par_scene": {
+      "s01_sphere_coupee": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.4281,
+       "ari": 0.0478
+      },
+      "s03_croisement": {
+       "k": 3,
+       "k_vrai": 3,
+       "miou": 0.6263,
+       "ari": 0.4085
+      },
+      "s08_s01_bruite": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.4395,
+       "ari": 0.0592
+      },
+      "s08_s01_lisse": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.4321,
+       "ari": 0.052
+      },
+      "s08_s03_bruite": {
+       "k": 3,
+       "k_vrai": 3,
+       "miou": 0.5981,
+       "ari": 0.3829
+      },
+      "s08_s03_lisse": {
+       "k": 3,
+       "k_vrai": 3,
+       "miou": 0.5943,
+       "ari": 0.3904
+      }
+     }
+    },
+    "e018": {
+     "separation_miou": 0.31511666666666666,
+     "separation_ari": 0.0876,
+     "separation_gain": 0.1595776989984337,
+     "nombre_juste": 0.16666666666666666,
+     "nombre_trop": 0,
+     "nombre_trop_peu": 5,
+     "nombre_ecart_moyen": 0.8333333333333334,
+     "couleur_ari_matiere_moins_couleur": 0.07113333333333334,
+     "robustesse_perte_miou": -0.0733,
+     "secondes_median": 2.8,
+     "score": 0.16312218283255017,
+     "par_scene": {
+      "s01_sphere_coupee": {
+       "k": 1,
+       "k_vrai": 2,
+       "miou": 0.2517,
+       "ari": 0.0
+      },
+      "s03_croisement": {
+       "k": 2,
+       "k_vrai": 3,
+       "miou": 0.2808,
+       "ari": 0.107
+      },
+      "s08_s01_bruite": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.5805,
+       "ari": 0.245
+      },
+      "s08_s01_lisse": {
+       "k": 1,
+       "k_vrai": 2,
+       "miou": 0.2515,
+       "ari": 0.0
+      },
+      "s08_s03_bruite": {
+       "k": 2,
+       "k_vrai": 3,
+       "miou": 0.2573,
+       "ari": 0.0805
+      },
+      "s08_s03_lisse": {
+       "k": 2,
+       "k_vrai": 3,
+       "miou": 0.2689,
+       "ari": 0.0931
+      }
+     }
+    },
+    "e020_modes": {
+     "separation_miou": 0.5400666666666666,
+     "separation_ari": 0.3596833333333333,
+     "separation_gain": 0.44344489869183357,
+     "nombre_juste": 0.5,
+     "nombre_trop": 0,
+     "nombre_trop_peu": 3,
+     "nombre_ecart_moyen": 0.5,
+     "couleur_ari_matiere_moins_couleur": 0.2843,
+     "robustesse_perte_miou": -0.004449999999999968,
+     "secondes_median": 10.85,
+     "score": 0.4717224493459168,
+     "par_scene": {
+      "s01_sphere_coupee": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.646,
+       "ari": 0.3414
+      },
+      "s03_croisement": {
+       "k": 2,
+       "k_vrai": 3,
+       "miou": 0.4282,
+       "ari": 0.3647
+      },
+      "s08_s01_bruite": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.6613,
+       "ari": 0.3658
+      },
+      "s08_s01_lisse": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.6393,
+       "ari": 0.3311
+      },
+      "s08_s03_bruite": {
+       "k": 2,
+       "k_vrai": 3,
+       "miou": 0.4458,
+       "ari": 0.4078
+      },
+      "s08_s03_lisse": {
+       "k": 2,
+       "k_vrai": 3,
+       "miou": 0.4198,
+       "ari": 0.3473
+      }
+     }
+    },
+    "e020_melange": {
+     "separation_miou": 0.5426166666666667,
+     "separation_ari": 0.36578333333333335,
+     "separation_gain": 0.4462370057696789,
+     "nombre_juste": 0.5,
+     "nombre_trop": 0,
+     "nombre_trop_peu": 3,
+     "nombre_ecart_moyen": 0.5,
+     "couleur_ari_matiere_moins_couleur": 0.29519999999999996,
+     "robustesse_perte_miou": 0.0031999999999999806,
+     "secondes_median": 12.5,
+     "score": 0.4731185028848395,
+     "par_scene": {
+      "s01_sphere_coupee": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.645,
+       "ari": 0.3397
+      },
+      "s03_croisement": {
+       "k": 2,
+       "k_vrai": 3,
+       "miou": 0.4445,
+       "ari": 0.4026
+      },
+      "s08_s01_bruite": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.6609,
+       "ari": 0.365
+      },
+      "s08_s01_lisse": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.6378,
+       "ari": 0.3288
+      },
+      "s08_s03_bruite": {
+       "k": 2,
+       "k_vrai": 3,
+       "miou": 0.4413,
+       "ari": 0.397
+      },
+      "s08_s03_lisse": {
+       "k": 2,
+       "k_vrai": 3,
+       "miou": 0.4262,
+       "ari": 0.3616
+      }
+     }
+    },
+    "e023_pics_locaux": {
+     "separation_miou": 0.49021666666666674,
+     "separation_ari": 0.27290000000000003,
+     "separation_gain": 0.3790156959459628,
+     "nombre_juste": 0.3333333333333333,
+     "nombre_trop": 2,
+     "nombre_trop_peu": 2,
+     "nombre_ecart_moyen": 0.8333333333333334,
+     "couleur_ari_matiere_moins_couleur": 0.052233333333333326,
+     "robustesse_perte_miou": 0.135575,
+     "secondes_median": 1.1,
+     "score": 0.35617451463964805,
+     "par_scene": {
+      "s01_sphere_coupee": {
+       "k": 4,
+       "k_vrai": 2,
+       "miou": 0.7322,
+       "ari": 0.4979
+      },
+      "s03_croisement": {
+       "k": 3,
+       "k_vrai": 3,
+       "miou": 0.429,
+       "ari": 0.199
+      },
+      "s08_s01_bruite": {
+       "k": 1,
+       "k_vrai": 2,
+       "miou": 0.2511,
+       "ari": 0.0
+      },
+      "s08_s01_lisse": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.7278,
+       "ari": 0.4779
+      },
+      "s08_s03_bruite": {
+       "k": 2,
+       "k_vrai": 3,
+       "miou": 0.3214,
+       "ari": 0.1544
+      },
+      "s08_s03_lisse": {
+       "k": 4,
+       "k_vrai": 3,
+       "miou": 0.4798,
+       "ari": 0.3082
+      }
+     }
+    },
+    "e024_pics_verifies": {
+     "separation_miou": 0.3966166666666667,
+     "separation_ari": 0.13675,
+     "separation_gain": 0.2539273033125755,
+     "nombre_juste": 0.6666666666666666,
+     "nombre_trop": 0,
+     "nombre_trop_peu": 2,
+     "nombre_ecart_moyen": 0.3333333333333333,
+     "couleur_ari_matiere_moins_couleur": 0.05556666666666666,
+     "robustesse_perte_miou": 0.11862500000000001,
+     "secondes_median": 11.0,
+     "score": 0.46029698498962107,
+     "par_scene": {
+      "s01_sphere_coupee": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.3771,
+       "ari": 0.0398
+      },
+      "s03_croisement": {
+       "k": 3,
+       "k_vrai": 3,
+       "miou": 0.5743,
+       "ari": 0.3188
+      },
+      "s08_s01_bruite": {
+       "k": 1,
+       "k_vrai": 2,
+       "miou": 0.2511,
+       "ari": 0.0
+      },
+      "s08_s01_lisse": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.5173,
+       "ari": 0.1368
+      },
+      "s08_s03_bruite": {
+       "k": 2,
+       "k_vrai": 3,
+       "miou": 0.3415,
+       "ari": 0.1815
+      },
+      "s08_s03_lisse": {
+       "k": 3,
+       "k_vrai": 3,
+       "miou": 0.3184,
+       "ari": 0.1436
+      }
+     }
+    },
+    "e027_lobes": {
+     "separation_miou": 0.6675833333333333,
+     "separation_ari": 0.46455,
+     "separation_gain": 0.591007617742723,
+     "nombre_juste": 0.6666666666666666,
+     "nombre_trop": 2,
+     "nombre_trop_peu": 0,
+     "nombre_ecart_moyen": 0.3333333333333333,
+     "couleur_ari_matiere_moins_couleur": 0.34013333333333334,
+     "robustesse_perte_miou": 0.18669999999999998,
+     "secondes_median": 18.0,
+     "score": 0.6288371422046948,
+     "par_scene": {
+      "s01_sphere_coupee": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.7531,
+       "ari": 0.5169
+      },
+      "s03_croisement": {
+       "k": 3,
+       "k_vrai": 3,
+       "miou": 0.831,
+       "ari": 0.762
+      },
+      "s08_s01_bruite": {
+       "k": 3,
+       "k_vrai": 2,
+       "miou": 0.6618,
+       "ari": 0.3929
+      },
+      "s08_s01_lisse": {
+       "k": 3,
+       "k_vrai": 2,
+       "miou": 0.623,
+       "ari": 0.3453
+      },
+      "s08_s03_bruite": {
+       "k": 3,
+       "k_vrai": 3,
+       "miou": 0.5333,
+       "ari": 0.381
+      },
+      "s08_s03_lisse": {
+       "k": 3,
+       "k_vrai": 3,
+       "miou": 0.6033,
+       "ari": 0.3892
+      }
+     }
+    },
+    "couleur": {
+     "separation_miou": 0.37263333333333337,
+     "separation_ari": 0.13241666666666665,
+     "separation_gain": 0.2279235745727314,
+     "nombre_juste": 1.0,
+     "nombre_trop": 0,
+     "nombre_trop_peu": 0,
+     "nombre_ecart_moyen": 0.0,
+     "couleur_ari_matiere_moins_couleur": -0.6680333333333334,
+     "robustesse_perte_miou": 0.003625000000000031,
+     "secondes_median": 2.1,
+     "score": null,
+     "par_scene": {
+      "s01_sphere_coupee": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.3934,
+       "ari": 0.0309
+      },
+      "s03_croisement": {
+       "k": 3,
+       "k_vrai": 3,
+       "miou": 0.3567,
+       "ari": 0.2358
+      },
+      "s08_s01_bruite": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.4012,
+       "ari": 0.0267
+      },
+      "s08_s01_lisse": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.3843,
+       "ari": 0.0263
+      },
+      "s08_s03_bruite": {
+       "k": 3,
+       "k_vrai": 3,
+       "miou": 0.354,
+       "ari": 0.2366
+      },
+      "s08_s03_lisse": {
+       "k": 3,
+       "k_vrai": 3,
+       "miou": 0.3462,
+       "ari": 0.2382
+      }
+     }
+    }
+   }
+  },
+  "reel": {
+   "jeu": "reel",
+   "scenes": {
+    "lego_d8": {
+     "k_vrai": 1,
+     "trivial_miou": 1.0
+    },
+    "moka_pot_d8": {
+     "k_vrai": 2,
+     "trivial_miou": 0.43934426229508194
+    },
+    "rock_d8": {
+     "k_vrai": 1,
+     "trivial_miou": 1.0
+    },
+    "sphere_lambertian": {
+     "k_vrai": 1,
+     "trivial_miou": 1.0
+    },
+    "sphere_specular": {
+     "k_vrai": 1,
+     "trivial_miou": 1.0
+    },
+    "spheres_ensemble": {
+     "k_vrai": 2,
+     "trivial_miou": 0.25
+    }
+   },
+   "methodes": {
+    "e016": {
+     "sobriete": 1.0,
+     "sobriete_part_plus_grand_groupe": 1.0,
+     "separation_miou": 0.3757,
+     "separation_ari": 0.0959,
+     "separation_gain": 0.05534210526315787,
+     "nombre_juste": 0.8333333333333334,
+     "nombre_trop": 0,
+     "nombre_trop_peu": 1,
+     "nombre_ecart_moyen": 0.16666666666666666,
+     "secondes_median": 40.1,
+     "score": 0.6295584795321637,
+     "par_scene": {
+      "lego_d8": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "moka_pot_d8": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.5014,
+       "ari": 0.1918
+      },
+      "rock_d8": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "sphere_lambertian": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "sphere_specular": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "spheres_ensemble": {
+       "k": 1,
+       "k_vrai": 2,
+       "miou": 0.25,
+       "ari": 0.0
+      }
+     }
+    },
+    "e018": {
+     "sobriete": 0.75,
+     "sobriete_part_plus_grand_groupe": 0.978075,
+     "separation_miou": 0.87225,
+     "separation_ari": 0.8175,
+     "separation_gain": 0.7721418128654971,
+     "nombre_juste": 0.8333333333333334,
+     "nombre_trop": 1,
+     "nombre_trop_peu": 0,
+     "nombre_ecart_moyen": 0.16666666666666666,
+     "secondes_median": 2.85,
+     "score": 0.7851583820662769,
+     "par_scene": {
+      "lego_d8": {
+       "k": 2,
+       "k_vrai": 1,
+       "miou": 0.9123,
+       "ari": 0.0
+      },
+      "moka_pot_d8": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.7445,
+       "ari": 0.635
+      },
+      "rock_d8": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "sphere_lambertian": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "sphere_specular": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "spheres_ensemble": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 1.0,
+       "ari": 1.0
+      }
+     }
+    },
+    "e020_modes": {
+     "sobriete": 0.75,
+     "sobriete_part_plus_grand_groupe": 0.99995,
+     "separation_miou": 0.89195,
+     "separation_ari": 0.8447,
+     "separation_gain": 0.807324269005848,
+     "nombre_juste": 0.8333333333333334,
+     "nombre_trop": 1,
+     "nombre_trop_peu": 0,
+     "nombre_ecart_moyen": 0.16666666666666666,
+     "secondes_median": 14.9,
+     "score": 0.7968858674463938,
+     "par_scene": {
+      "lego_d8": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "moka_pot_d8": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.7841,
+       "ari": 0.6899
+      },
+      "rock_d8": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "sphere_lambertian": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "sphere_specular": {
+       "k": 2,
+       "k_vrai": 1,
+       "miou": 0.9998,
+       "ari": 0.0
+      },
+      "spheres_ensemble": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.9998,
+       "ari": 0.9995
+      }
+     }
+    },
+    "e020_melange": {
+     "sobriete": 0.75,
+     "sobriete_part_plus_grand_groupe": 0.8970750000000001,
+     "separation_miou": 0.8879,
+     "separation_ari": 0.8374999999999999,
+     "separation_gain": 0.8014739766081872,
+     "nombre_juste": 0.8333333333333334,
+     "nombre_trop": 1,
+     "nombre_trop_peu": 0,
+     "nombre_ecart_moyen": 0.16666666666666666,
+     "secondes_median": 18.5,
+     "score": 0.794935769980507,
+     "par_scene": {
+      "lego_d8": {
+       "k": 2,
+       "k_vrai": 1,
+       "miou": 0.5883,
+       "ari": 0.0
+      },
+      "moka_pot_d8": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.7821,
+       "ari": 0.6877
+      },
+      "rock_d8": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "sphere_lambertian": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "sphere_specular": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "spheres_ensemble": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.9937,
+       "ari": 0.9873
+      }
+     }
+    },
+    "e023_pics_locaux": {
+     "sobriete": 1.0,
+     "sobriete_part_plus_grand_groupe": 1.0,
+     "separation_miou": 0.53625,
+     "separation_ari": 0.21095,
+     "separation_gain": 0.25184736842105265,
+     "nombre_juste": 0.8333333333333334,
+     "nombre_trop": 1,
+     "nombre_trop_peu": 0,
+     "nombre_ecart_moyen": 0.16666666666666666,
+     "secondes_median": 1.1,
+     "score": 0.6950602339181287,
+     "par_scene": {
+      "lego_d8": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "moka_pot_d8": {
+       "k": 3,
+       "k_vrai": 2,
+       "miou": 0.4234,
+       "ari": 0.0803
+      },
+      "rock_d8": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "sphere_lambertian": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "sphere_specular": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "spheres_ensemble": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.6491,
+       "ari": 0.3416
+      }
+     }
+    },
+    "e024_pics_verifies": {
+     "sobriete": 1.0,
+     "sobriete_part_plus_grand_groupe": 1.0,
+     "separation_miou": 0.58355,
+     "separation_ari": 0.2883,
+     "separation_gain": 0.35154532163742686,
+     "nombre_juste": 1.0,
+     "nombre_trop": 0,
+     "nombre_trop_peu": 0,
+     "nombre_ecart_moyen": 0.0,
+     "secondes_median": 1.4,
+     "score": 0.7838484405458089,
+     "par_scene": {
+      "lego_d8": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "moka_pot_d8": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.5861,
+       "ari": 0.3298
+      },
+      "rock_d8": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "sphere_lambertian": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "sphere_specular": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "spheres_ensemble": {
+       "k": 2,
+       "k_vrai": 2,
+       "miou": 0.581,
+       "ari": 0.2468
+      }
+     }
+    },
+    "e027_lobes": {
+     "sobriete": 0.5,
+     "sobriete_part_plus_grand_groupe": 0.7225499999999999,
+     "separation_miou": 0.4972,
+     "separation_ari": 0.24764999999999998,
+     "separation_gain": 0.1608979532163743,
+     "nombre_juste": 0.3333333333333333,
+     "nombre_trop": 4,
+     "nombre_trop_peu": 0,
+     "nombre_ecart_moyen": 1.3333333333333333,
+     "secondes_median": 17.15,
+     "score": 0.3314104288499025,
+     "par_scene": {
+      "lego_d8": {
+       "k": 3,
+       "k_vrai": 1,
+       "miou": 0.422,
+       "ari": 0.0
+      },
+      "moka_pot_d8": {
+       "k": 5,
+       "k_vrai": 2,
+       "miou": 0.2507,
+       "ari": -0.0443
+      },
+      "rock_d8": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "sphere_lambertian": {
+       "k": 1,
+       "k_vrai": 1,
+       "miou": 1.0,
+       "ari": 1.0
+      },
+      "sphere_specular": {
+       "k": 3,
+       "k_vrai": 1,
+       "miou": 0.4682,
+       "ari": 0.0
+      },
+      "spheres_ensemble": {
+       "k": 3,
+       "k_vrai": 2,
+       "miou": 0.7437,
+       "ari": 0.5396
+      }
+     }
+    }
+   }
+  }
+ }
+}

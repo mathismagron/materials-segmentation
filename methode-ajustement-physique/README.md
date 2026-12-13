@@ -6,13 +6,14 @@ Une des méthodes du projet, sur la branche `methode/ajustement-physique`. Le pr
 ## Principe
 
 - On rassemble, pour chaque point de la surface, toutes ses mesures sur toutes les vues et toutes les LED.
-- Un ajustement physique par objet cherche quelques lobes de reflet partagés. La couleur diffuse de chaque point est
-  éliminée par le calcul : elle ne pèse jamais sur le choix du matériau.
+- Un ajustement physique par objet cherche quelques lobes de reflet partagés. Chaque point a sa propre couleur
+  diffuse, ajustée pour chaque hypothèse de matériau. L'invariance à la couleur reste à vérifier hors modèle
+  (E016).
 - Un encodeur appris par point est prévu en complément. Il n'est pas commencé.
 
 La proposition complète est dans `proposition-methode.md`. Elle n'est pas validée par les encadrants.
 
-## État au 2026-12-12
+## État au 2026-12-13
 
 | Étape de la proposition | État |
 |---|---|
@@ -22,6 +23,11 @@ La proposition complète est dans `proposition-methode.md`. Elle n'est pas valid
 | C. Ajustement physique sur le réel | Commencée (E013, E016). `rock` sort en 1 matériau, ce qui seul ne prouve rien (E015). Échoue sur les deux sphères et sur `moka_pot` : le reflet net est mieux mesuré depuis E016, mais pas encore décidé |
 | Revue critique et chaîne révisée | Faites (E015, E016). La chaîne d'origine tombe à 1 matériau sur un contrôle hors de la famille du modèle. La chaîne révisée est la chaîne par défaut depuis le 2026-12-12, sans être validée |
 | Portage sur PyTorch et GPU | Fait pour les parties lourdes (E017). Mêmes étiquettes que le code d'origine |
+| Preuve par pics de reflet, par morceaux de surface | Essai hors chaîne (E018, `matseg/pics.py`). Critères figés tenus sur les deux sphères et sur `rock`. Trois objets seulement, non validé, pas branché sur la chaîne. Ne tient pas une frontière sans arête (E019, `matseg/descente.py`, critères non tenus). Groupes sans morceaux fixes : mieux, critères non tenus (E020, `matseg/groupes.py`). Sur `lego`, le taux dépend de la géométrie et coupe un flanc à tort (E021, `matseg/profil.py`) |
+| Contrôle des pics sur les rendus Blender | E022. Pics reproductibles près des positions miroir sur trois sphères synthétiques. Couverture partielle, aucune partition déduite |
+| Segmentation des rendus sans frontière ni nombre de matériaux fournis | E023 à E025. La vérification des pics par point retrouve les deux finitions sur la sphère coupée et la tache de 3 %. Elle recule face à E016 sur le croisement de trois matériaux |
+| Comparaison de toutes les méthodes sur le banc du cluster | E026. Aucune ne gagne partout. Meilleure existante : E024 (mIoU moyenne de 0,764) |
+| Lobe par point à amplitude libre, nombre par les ancres | E027 (`matseg/lobes.py`), réglée sur le banc : 0,849. Données non vues (E028, E029) : meilleure mIoU sous géométrie dégradée, mais sur-segmente le réel. Hors chaîne |
 | D à H. Encodeur appris, hybride, palier à une vue, validation, références | À faire |
 
 Deux chaînes existent dans `matseg/chaine.py` :
@@ -38,11 +44,25 @@ Deux chaînes existent dans `matseg/chaine.py` :
 Sur le réel, aucune des deux ne sépare encore un objet à plusieurs matériaux. La chaîne révisée est choisie par
 défaut, pas validée. Chiffres, réserves et suite dans `TRACKER.md`.
 
+La variante expérimentale E024 propose des matériaux à partir des pics locaux, puis vérifie la largeur
+du reflet GGX sur les mesures de chaque point. Elle suppose des diélectriques isotropes de même F0.
+Sur la tache de 3 %, son IoU passe de 0,954 à 0,829 avec une perturbation de 2° des normales.
+Les deux scènes cibles ont servi au développement. Le transfert aux photos reste à tester.
+
 ## Contenu du dossier
 
 | Fichier | Contenu |
 |---|---|
-| `TRACKER.md` | Suivi de la méthode : questions, décisions, journal, expériences E001 à E017, bibliographie, prochaines étapes |
+| `TRACKER.md` | Suivi de la méthode : questions, décisions, journal, expériences E001 à E029, bibliographie, prochaines étapes |
+| `controle_pics.py`, `figure_pics.py` | Diagnostic autonome E022. NumPy et OpenCV avec EXR pour le calcul, Matplotlib pour la carte. Voir la fiche pour les commandes et fichiers |
+| `matseg/pics_locaux.py`, `matseg/pics_verifies.py` | Découverte locale des profils et variante avec vérification physique par point |
+| `matseg/banc_exr.py`, `comparer_exr.py`, `noter_exr.py`, `planche_exr.py` | Préparation des données, prédiction, évaluation séparée et comparaison visuelle dans le module `matseg` |
+| [Catalogue des méthodes](catalogue-des-methodes.md) | Chaque méthode de la branche : mesure, décision, code, forces, défauts. Lecture du tableau de bord, protocole pour proposer une amélioration, pistes relevées |
+| [Tableau de bord](tableau-de-bord.md), `tableau-de-bord.json` | Notes par capacité et par jeu (banc, géométrie dégradée, réel), à côté de « tout en un groupe ». Généré par `matseg/tableau_de_bord.py` |
+| `matseg/reel.py` | E029 : toutes les méthodes sur les objets réels de MARTINE, même lanceur et même notation que le banc |
+| `matseg/banc_cluster.py` | E026 et E028 : lecture du banc au format de MARTINE, toutes les méthodes sur les mêmes mesures, notation et bilan |
+| `matseg/lobes.py` | E027 : lobe de reflet par point à amplitude libre, candidats, ancres, propagation. Lanceur sur le réel (E028) |
+| [Revue du banc](revue-critique-banc.md) | Analyse du 2026-12-13, contrôles des scènes et proposition pour distinguer les pics rares à une vue puis en 3D |
 | `proposition-methode.md` | La méthode proposée, son plan d'expériences, ses critères de réussite |
 | `choix-de-la-methode.md` | Le rapport d'état de l'art qui fonde ce choix de méthode |
 | `mesures-par-point.md` | Le code : comment le lancer, format de la table des mesures, vérifications, temps de calcul, chaîne de segmentation |
@@ -63,6 +83,16 @@ uv run pytest
 Les commandes de chaque étape sont dans `mesures-par-point.md`. Les sorties vont dans `runs/`, qui n'est pas
 versionné. Le bilan de la revue (E015 à E017) se régénère avec `uv run python -m matseg.bilan`, dans
 `runs/E015_bilan/`.
+
+Pour savoir quelle méthode fait quoi, lire d'abord le [catalogue](catalogue-des-methodes.md) et le
+[tableau de bord](tableau-de-bord.md). Pour comparer toutes les méthodes sur le banc rendu au cluster (E026), la racine des données posée :
+`uv run python -m matseg.banc_cluster <scènes>` puis `uv run python -m matseg.banc_cluster --bilan`. Les tables du
+banc sont gardées sous `derived/mesures/synthetic-cluster/` (0,7 Go par scène). E027 sur un objet réel :
+`uv run python -m matseg.lobes moka_pot_d8`. Détails dans les fiches E026 à E028.
+
+Pour le banc Blender, suivre les commandes PowerShell des fiches E024 et E025 du [suivi](TRACKER.md).
+E024 produit `runs/E024/comparaison.csv` et `runs/E024/comparaison.png`. E025 mesure l'effet du bruit
+sur les normales dans `runs/E025/comparaison.csv`.
 
 ## Conventions de ce dossier
 
