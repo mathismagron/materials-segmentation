@@ -22,7 +22,7 @@ Règles :
 - Ce qui marche, en simulation seulement : des régions étendues de même couleur sont séparées par leur reflet,
   métaux colorés compris. ARI de 0,93 à 1,00 sur les 18 scènes à plusieurs matériaux qui n'ont ni matériau
   minoritaire ni lobe hors modèle (E016).
-- Ce qui échoue en simulation :
+- Ce qui échoue en simulation avec E016 :
   - le nombre de matériaux quand le reflet sort du modèle ajusté : un matériau en trop, ARI de 0,76 et 0,86 (S20)
   - un matériau qui couvre 3 % de la surface : rejeté (S19)
   - le contrôle hors famille : ARI moyen de 0,56, bon nombre de matériaux sur 4 scènes sur 9 (E016)
@@ -46,6 +46,8 @@ Règles :
   l'annotation depuis le 2026-12-13.
 - Pas commencé : rugosité variable (S17), relief fin (S14), BRDF mesurées MERL (S15), encodeur appris (étape D).
 - Calcul : les parties lourdes tournent avec le même code sur processeur et sur GPU (E017).
+- Rendus Blender : la variante E024 localise les deux finitions sur la sphère et la tache de 3 % sans
+  connaître K. Elle recule face à E016 sur le croisement de trois matériaux. Voir E023 à E025.
 - La suite est dans « Prochaines étapes », en fin de document.
 
 ## Glossaire
@@ -278,7 +280,16 @@ Ce que cette méthode apporte aux points ouverts du socle :
     sur 10. Critères figés
     non tenus : une bande de 26 mm, une tache de 3 % et une minorité mate échappent, chacune à l'un des deux.
     Sur `moka_pot`, la descente par fenêtre reste en dessous de la coupe de graphe (0,69 contre 0,89).
+  - Contrôle sur les rendus du banc (E022) : les pics sont présents aux positions miroir des sphères
+    synthétiques, sans encore en déduire une partition.
   - Lien avec Q13 : une découpe par la géométrie ne demande pas de segmenteur d'images.
+  - Complément proposé le 2026-12-13 dans [la revue du banc](revue-critique-banc.md). Comparer les pics par
+    occasion de les voir, à plusieurs échelles. Les deux sphères seules ne testent pas la localisation d'une
+    frontière. Contrôler aussi une surface lisse coupée en deux et un objet à facettes d'une seule matière.
+- [ ] Une vue et P8. Comment proposer des candidats quand aucune observation ne conserve 30 LED valides ?
+  Distinguer une zone sans information d'une zone mate. Voir la revue du banc.
+- [ ] Invariance à l'albédo. À géométrie et matériaux fixés, la partition tient-elle si on déplace uniquement les
+  frontières de couleur diffuse ? Voir le contrôle du maillage de `s03` dans la revue du banc.
 
 `choix-de-la-methode.md` et `proposition-methode.md` donnent une réponse provisoire à S1 et S8. Les fiches E007 à
 E016 répondent en partie à S2, S3, S5 et S6 (voir chaque question).
@@ -862,6 +873,32 @@ qui sont propres à cette méthode.
   en plusieurs couleurs croisée avec plusieurs matières (scène piège de l'encadrant), reflet net, reflet large et
   mat, normales imparfaites, lissage du d8, saturation, inter-réflexions et ombres (E015, E021).
 - Reste à faire : le banc, sur une branche partie de `main`. Aucun nouvel essai sur la preuve par pics.
+### 2026-12-13 Revue du banc et du passage à une vue
+
+- Auteur : Codex. Branche : `docs/revue-critique-banc`, depuis `0ca12c4`.
+- Lecture du socle, des propositions, des fiches et du code. Inspection des entrées du banc Blender hors dépôt.
+  Voir [la revue du banc](revue-critique-banc.md) pour les vérifications reproductibles et les pistes à discuter.
+- Aucune décision de méthode. Aucune nouvelle expérience de segmentation. Restent à tester la sélection des
+  candidats à une vue, la détection locale des pics et la stabilité quand seule la couleur diffuse change.
+
+### 2026-12-13 Contrôle des pics des rendus de sphères
+
+- Auteur : Codex. Branche : `exp/E018-controle-pics`. Contrôle local des rendus disponibles, voir E022.
+- Objectif limité à la visibilité du signal sur les sphères synthétiques, sans modifier la chaîne.
+- Les trois contrôles de sphères ont été effectués sur 12 poses. Les deux finitions de la sphère coupée
+  donnent des réponses distinctes aux positions testées. À faire : localiser la séparation à l'aveugle et
+  mesurer la robustesse à la saturation, au maillage et au bruit des photos.
+
+### 2026-12-13 Segmentation sans frontière ni nombre imposés
+
+- Codex sur `exp/E019-pics-locaux` depuis `155cd9a`. Lecture commune des EXR, deux variantes,
+  correction des ombres du support pour tous les concurrents, comparaison à E016, essais de sensibilité.
+  Aucun changement de la chaîne par défaut ni du socle.
+- Tests locaux sous Python 3.13 avec `MATERIALS_SEG_DATA` désactivée pour pytest uniquement.
+  18 tests réussis, un test d'intégration ignoré faute de données MARTINE pour `lego` à la résolution `d8`.
+- S18, S19 et S22 progressent sur les rendus (E024). Reste à expliquer le défaut loin du reflet
+  sur `s03` et à tester la méthode sur des photos. Les deux questions relatives à une seule vue et
+  à la recoloration restent ouvertes.
 
 ## Expériences
 
@@ -891,6 +928,10 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E019 | 2026-12-13 | Les pics d'E018, lus point par point, placent-ils une frontière de matière sans arête ? | non : critères figés non tenus. La coupe de graphe lisse tout sur une sphère chimère (1 matériau sur 8 scènes). Une fenêtre glissante place la frontière (89 à 93 % côté mat), mais le regroupement par morceaux d'E018 se trompe de nombre de groupes quand les morceaux chevauchent la frontière |
 | E020 | 2026-12-13 | Peut-on estimer les groupes sans morceaux fixes, et tenir une frontière sans arête ? | non : critères figés non tenus, mais mieux que les morceaux fixes. Nombre de matériaux juste sur 11 (modes des fenêtres) et 12 (mélange sur les points) des 14 chimères nouvelles. Les modes perdent une tache de boule de 3 %, le mélange perd une minorité mate |
 | E021 | 2026-12-13 | Sur `lego`, la preuve par pics d'E018, inchangée, donne-t-elle un seul plastique, et dépend-elle de la couleur ? | non : 2 groupes avec la graine figée, 1 groupe avec les 6 autres découpages. La coupure vient de la géométrie d'un flanc, pas de la couleur (facteur 1,7 entre briques sombres et claires). Près du reflet, `lego` ne donne un pic que 17 à 19 fois sur 100, contre 100 pour la boule |
+| E022 | 2026-12-13 | Le reflet prévu est-il visible dans les deux demi-rendus ? | Sur la sphère coupée, hors bande de 6 mm de part et d'autre de la coupe, 253 pics sur 253 côté brillant, 0 sur 48 côté mat. Diagnostic ponctuel |
+| E023 | 2026-12-13 | Les pics locaux suffisent-ils ? | Trop de faux positifs et des groupes intermédiaires |
+| E024 | 2026-12-13 | Vérifier les profils sur les points aide-t-il ? | ARI 0,902 sur la sphère, 0,974 sur la tache de 3 %, recul sur les trois matières |
+| E025 | 2026-12-13 | Que coûtent 2° d'erreur sur les normales ? | L'IoU de la petite tache baisse de 0,954 à 0,829 |
 
 Gabarit d'une fiche :
 
@@ -2510,6 +2551,208 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   - Mesuré : tous les chiffres ci-dessus, sur un seul objet, en d8, à 20 000 points. Supposé : que le flanc du
     petit groupe soit du même plastique que le reste (aucune annotation), et les causes du profil plat.
   - Rien n'entre dans la chaîne. Aucun nouvel essai n'est lancé d'office.
+### E022. Les pics des sphères synthétiques sont-ils reproductibles à l'échelle du pixel ?
+
+- Numéro d'origine : E018, sur la branche `exp/E018-controle-pics` de Mathis. Renuméroté E022 le 2026-12-13 à la fusion avec
+  les essais locaux E018 à E021, faits plus tôt le même jour (voir le journal).
+
+- Question : dans les deux demi-rendus de chaque pose et LED, le même pixel près du reflet prédit
+  dépasse-t-il le voisinage ? Comparer les contrôles mat et brillant de `s00`, puis les deux régions de
+  `s01` si l'archive est disponible. Unité de comptage : un couple pose et LED.
+- Auteur et branche : Codex, `exp/E018-controle-pics`. Contrôle de S18 et S22. Aucune segmentation calculée.
+- Données hors dépôt sous `MATERIALS_SEG_DATA` : `cluster/banc.tar` et les archives de `synthetic/cluster/`.
+- Protocole avant lecture des intensités : prendre les poses de 0 à 83 par pas de 7 et toutes les LED.
+  Projeter la position miroir calculée avec la sphère et les positions de la caméra et de la LED.
+  Par demi-rendu, diviser le niveau de gris linéaire par sa médiane entre 5 et 8 pixels du centre prédit.
+  Retenir dans le disque de rayon 2 pixels le maximum du minimum des deux rapports au même pixel.
+  Compter un pic à partir d'un facteur 3, seuil exploratoire issu du diagnostic d'E013. Exclure les
+  couples à fond nul et en donner le nombre. Mesurer aussi l'aire en pixels à mi-hauteur au-dessus du
+  fond dans le disque de rayon 4 sur la moyenne des deux profils normalisés. Sur `s01`, écarter les
+  centres à moins de 6 mm de la coupe et utiliser les étiquettes uniquement pour le bilan.
+- Limites : géométrie exacte, reflets attendus, deux graines de rendu. La répétition ne constitue ni une
+  seconde direction ni une validation sur des photos. Les poses et LED ne sont pas indépendantes.
+- Protocole et calcul au commit `5ee9d40`. Exécution autonome sur processeur avec Python 3.14, NumPy 2.4.0 et
+  OpenCV 4.13.0 avec EXR, hors de l'environnement Python 3.13 de la chaîne. Le calcul décode les EXR en
+  mémoire et n'utilise aucun modèle appris. Aucun rendu supplémentaire. Commandes dans le dossier de la
+  méthode, avec `MATERIALS_SEG_DATA` défini comme ci-dessus.
+
+  ```
+  python controle_pics.py s00_sphere_brillante s00_sphere_mate
+  python controle_pics.py s01_sphere_coupee
+  python figure_pics.py
+  ```
+
+  La dernière commande, ajoutée avec les résultats, trace la couverture avec Matplotlib à partir des JSON.
+  Sorties dans `runs/E022_controle_pics/`, un JSON par scène et `couverture.png`. La pose 70 a été choisie
+  après le calcul pour illustrer le cas où les deux côtés sont échantillonnés.
+- Les archives de rendus contiennent 168 marqueurs de fin chacune. SHA-256 des fichiers `.tar` utilisés.
+
+  | Scène | SHA-256 |
+  |---|---|
+  | `s00_sphere_mate` | `ba74f527d6bb5200fb730b3c1cb772dbe0964514c63b24b5f76358f564b984b3` |
+  | `s00_sphere_brillante` | `9d0ad9bc395350237380edb158cbdadeb812d45d3566ec2374940fd7fc1536c8` |
+  | `s01_sphere_coupee` | `b203b5df3c0e2f490925001706157293724bea8f24053a3ec99daefc80846720` |
+
+- Résultats. Sur chacune des trois scènes, 360 couples et 11 fonds nuls aux mêmes positions. Sur `s01`,
+  le plan calculé à partir de la coupe classe correctement tous les centres des faces. Les étiquettes
+  servent uniquement à répartir les mesures dans le tableau. La bande écartée est donnée à part.
+
+  | Zone | Pics / couples valides | Rapport médian | Aire médiane des pics à mi-hauteur (pixels) |
+  |---|---:|---:|---:|
+  | Sphère mate | 0 / 349 | 1,012 | sans pic |
+  | Sphère brillante | 349 / 349 | 624,617 | 1 |
+  | Sphère coupée, côté mat | 0 / 48 | 1,014 | sans pic |
+  | Sphère coupée, côté brillant | 253 / 253 | 37,121 | 7 |
+  | Sphère coupée, bande écartée | 32 / 48 | 36,242 | 7 |
+
+- Conclusion. Le signal est net aux positions prédites, avec une couverture très inégale. Hors bande, seules
+  les poses 0, 7, 63 et 70 sur les douze fournissent au moins une occasion exploitable de chaque côté.
+  L'aire médiane d'un pixel sur la sphère brillante correspond à 252 cas sur 349 à un seul pixel.
+  Le rapport sur ces EXR bruts ne se transpose pas directement à un capteur saturé. Le seuil 3 par
+  rapport au voisinage diffère du seuil 3 par rapport au diffus d'E013. La statistique régionale et
+  l'estimation du nombre de matériaux restent à tester sans les étiquettes.
+
+### E023. Les pics locaux permettent-ils une partition à nombre libre ?
+
+- Numéro d'origine : E019, sur la branche `exp/E019-pics-locaux` de Mathis. Renuméroté E023 le 2026-12-13 à la fusion avec
+  les essais locaux E018 à E021, faits plus tôt le même jour (voir le journal).
+
+- Codex, `exp/E019-pics-locaux`, 2026-12-13. Comparer à E016 sans frontière ni nombre fournis.
+- Protocole avant lancement. Sur les rendus Blender de `s01`, puis de `s02a`, tirer uniformément en aire
+  6 000 points (graine 19), conserver les points non vus dans la note, utiliser les deux demi-rendus
+  moyennés des 84 poses et la calibration de synthèse. Contrôles sur les deux sphères homogènes `s00`.
+  Les deux méthodes reçoivent les mêmes mesures. Aucune carte de réflectance en entrée. Réserver les
+  indices de faces et les étiquettes à une évaluation séparée. E022 a déjà servi à explorer les pics
+  sur 12 poses de `s01`, ce n'est donc pas un test sur un objet inédit.
+- Comparer K libre, ARI sur tous les points, mIoU après appariement avec zéro pour les groupes sans
+  correspondant, précision, rappel et IoU par matière. Distinguer les points vus des points propagés.
+  Garder les mêmes réglages pour tous les objets. Succès recherché : localiser les deux séparations
+  mieux qu'E016 en ARI et mIoU sans scinder les témoins. Rapporter aussi les échecs.
+- Variante figée avant le premier calcul des scores : contraste angulaire par point centré sur la médiane
+  entre 16 et 28 degrés, échelle 0,10, regroupement des occasions sur 24 puis 64 voisins. Propositions
+  récursives sur quatre bandes sous 9 degrés, vérification sur 42 autres poses, réestimation sur toutes
+  les poses. Propagation des ancrages par distance sur le graphe. Les seuils de `matseg/pics_locaux.py`
+  sont exploratoires. Même configuration pour les quatre scènes. Les seuils ne proviennent pas d'une
+  optimisation sur les segmentations. Les effectifs d'E016 étaient déjà connus.
+
+- Commandes depuis le dossier de la méthode avec Python 3.13 (`uv sync --frozen`), processeur, 6 fils
+  OpenMP. Racine dans `MATERIALS_SEG_DATA` comme en E022. Dans les commandes, `SCENES` désigne la liste
+  `s01_sphere_coupee s02a_tache_3 s00_sphere_mate s00_sphere_brillante`, dans cet ordre.
+  - `python -m matseg.banc_exr SCENES` au commit `f357a06`
+  - `python -m matseg.comparer_exr e016 SCENES` à `d3597a1` (sortie JSON du candidat purement diffus
+    corrigée à `546ecc4`, sans changement de prédiction)
+  - `python -m matseg.comparer_exr pics SCENES` à `546ecc4`
+  - `python -m matseg.noter_exr SCENES` à `9810b49`, résultats dans `runs/E023/<scène>/`.
+- Sur `s01`, E016 trouve 2 groupes, ARI 0,004, mIoU 0,345. E023 en trouve 3, ARI 0,199, mIoU 0,356.
+  Sur `s02a`, E016 donne 1 groupe, ARI 0 et mIoU 0,483. E023 en trouve 3, ARI 0,075, mIoU 0,275.
+  La tache couvre 208 des 6 000 points. E023 en retrouve 200 mais ajoute 1 151 faux positifs.
+  Les deux méthodes conservent 1 groupe sur chacun des deux témoins.
+- Échec du critère de réussite. Les voisinages près des limites peuvent produire un profil intermédiaire
+  reproductible. Les angles loin du pic se transfèrent mal d'un point à un autre. À tester en E024.
+
+### E024. Vérifier les profils sur les points individuels
+
+- Numéro d'origine : E020, sur la branche `exp/E019-pics-locaux` de Mathis. Renuméroté E024 le 2026-12-13 à la fusion avec
+  les essais locaux E018 à E021, faits plus tôt le même jour (voir le journal).
+
+- Codex, 2026-12-13. Après examen des erreurs d'E023, tester une vérification par modèle de reflet
+  GGX avec une couleur diffuse ajustée par point et pose, puis régulariser sur le graphe. Aucun K fourni.
+  Les deux scènes demandées passent en développement. Figer la variante avant de noter également
+  `s02b_tache_10` et `s03_croisement`, jusque-là non notées. Garder les mêmes métriques et témoins.
+  Le succès reste une amélioration simultanée d'ARI et de mIoU face à E016 sur les cibles sans faux
+  découpage des témoins. Rapporter séparément les résultats sur les nouvelles scènes.
+- Avant correction des ombres, au commit `fc21eda`, la vérification par point donne une IoU de 0,958
+  sur la tache mais seulement 0,038 d'ARI sur `s01`. Diagnostic sur les mesures considérées valides avec
+  n·l et n·v au-dessus de 0,35 : un rayon bloqué par le plateau explique les 28 293 mesures de `s01`
+  sous 0,1 de réflectance apparente et 21 274 des 21 277 de `s02a`. Le premier chargeur ne traçait
+  que les ombres de l'objet. Rejouer les trois méthodes avec l'intersection du disque de support fournie
+  par la scène, sans modifier la segmentation ni employer de seuil d'intensité pour cette correction.
+- Données et commandes. Les quatre tables d'E023 sont complétées par les deux autres scènes au commit
+  `b5f3560`. Prédictions corrigées à `b6b52b9`, notation et figure à `d15ce97`. Commandes PowerShell
+  depuis le dossier de la méthode. La première commande Python régénère les six tables depuis les archives,
+  inutile si elles existent déjà. Les commandes ci-dessous rejouent aussi l'analyse avec le code final.
+
+  ```powershell
+  $env:OMP_NUM_THREADS = '6'
+  $env:OPENBLAS_NUM_THREADS = '1'
+  $scenes = 's01_sphere_coupee','s02a_tache_3','s00_sphere_mate','s00_sphere_brillante','s02b_tache_10','s03_croisement'
+  uv sync --frozen
+  .venv/Scripts/python -m matseg.banc_exr @scenes
+  .venv/Scripts/python -m matseg.comparer_exr e016 @scenes
+  .venv/Scripts/python -m matseg.comparer_exr verifies @scenes
+  .venv/Scripts/python -m matseg.comparer_exr pics @scenes
+  .venv/Scripts/python -m matseg.noter_exr @scenes
+  .venv/Scripts/python -m matseg.planche_exr
+  ```
+
+- Sorties dans `runs/E024/`. Le CSV regroupe les scores. La planche montre les poses 81 et 26, choisies
+  après calcul pour montrer les deux zones. Le fond de référence est évalué sur les mêmes points que les
+  prédictions. L'affichage par plus proche point n'entre pas dans les scores. Le dossier de chaque scène
+  contient les étiquettes, les diagnostics et les scores. Pour rejouer les essais initiaux, ajouter
+  `--sans-plateau` aux commandes de prédiction et de notation. Les sorties initiales vont dans `runs/E023/`.
+- Entrées communes. Les EXR linéaires sont moyennés sur les deux graines par pose et LED puis corrigés de
+  la couleur de la LED, de son anisotropie, de la distance et de la puissance (division par 4π pour la
+  source ponctuelle). Vérification sur la sphère mate à albédo 0,5 de `s00`. Les valeurs HDR dépassant
+  0,9 restent utilisables. Il n'y a pas d'écrêtage du capteur dans ces rendus. Les normales interpolées du
+  modèle et les positions sont connues. Le code de segmentation ne lit ni `materiau_face`, ni attribut
+  de couleur, ni rugosité, ni passe de vérité. Les indices de faces servent uniquement à la notation.
+  Les deux chaînes disposent des mêmes observations, y compris les mêmes masques. La correction retire
+  42 804 mesures sur `s01` et 32 943 sur `s02a`, toutes incidences confondues.
+- `e016` appelle directement `chaine.segmenter_revisee` sans modifier ses paramètres. `pics` est la
+  variante locale d'E023. `verifies` reprend ses scissions, ajuste la largeur sur les points centraux bien
+  observés puis fusionne les candidats de largeurs proches. Grille GGX de 40 valeurs de 0,0025 à 0,95,
+  F0 fixé à 0,04, rapport minimal de largeurs de 1,6. Le diffuseur est ajusté par point et pose sur les LED
+  valides. Une coupe de graphe utilise le log des coûts avec un poids de frontière de 0,12. Aucun seuil
+  de surface fourni. Les réglages sont exploratoires. Les profils locaux et le modèle vérifié restent
+  des variantes de recherche.
+- **Résultats corrigés** sur les 6 000 points de chaque scène. Dans chaque colonne figurent K, ARI et mIoU.
+
+  | Scène | E016 | Pics locaux | Pics vérifiés |
+  |---|---|---|---|
+  | Sphère coupée | 3 / 0,078 / 0,233 | 3 / 0,425 / 0,442 | 2 / 0,902 / 0,951 |
+  | Tache 3 % | 1 / 0,000 / 0,483 | 2 / 0,289 / 0,555 | 2 / 0,974 / 0,976 |
+  | Sphères homogènes prises séparément | 1 / 1 / 1 | 1 / 1 / 1 | 1 / 1 / 1 |
+  | Tache 10 %, contrôle | 2 / 0,033 / 0,371 | 3 / 0,388 / 0,470 | 2 / 0,911 / 0,931 |
+  | Croisement, contrôle | 3 / 0,417 / 0,624 | 2 / 0,365 / 0,399 | 3 / 0,368 / 0,608 |
+
+- Sur la sphère, 150 erreurs dont 148 sur des points vus mais jamais à moins de 6° du reflet.
+  Sur la petite tache, les 208 points positifs du tirage sont retrouvés, avec 10 faux positifs.
+  L'IoU vaut 208/218 = 0,954. Le tirage en aire donne 3,47 % des points pour une tache d'aire 3,00 %.
+  Les 667 points non vus de la sphère et les 1 275 de la seconde scène sont tous mats et bien propagés.
+  L'ARI sur les seuls points vus vaut respectivement 0,891 et 0,973.
+- Le critère est atteint sur les deux scènes de développement. Sur la tache de 10 %, 633 vrais positifs
+  et 87 faux positifs, IoU 0,879. Sur le croisement, E016 reste meilleur. La variante vérifiée classe
+  correctement les 2 904 points ayant au moins une mesure valide à moins de 6° du reflet, mais se trompe
+  sur 959 des 2 225 autres points vus et 546 des 871 non vus. Elle affecte à la finition mate 816 points
+  brillants et 679 satinés. La couverture à 6° sert ici au diagnostic, elle ne remplace pas Q18.
+- Limites : les contrôles reprennent le même dispositif et le même moteur de rendu. Le contrôle à 10 %
+  est de la même famille que la petite tache. Le modèle suppose des diélectriques isotropes à F0 commun.
+  Une même couleur diffuse à l'intérieur des deux scènes cibles ne prouve pas l'invariance à l'albédo.
+  Les normales de rendu sont privilégiées par rapport à une géométrie reconstruite. Un seul tirage de
+  points et un seul partage des poses. Aucune conclusion de transfert à MARTINE.
+
+### E025. Sensibilité aux normales
+
+- Numéro d'origine : E021, sur la branche `exp/E019-pics-locaux` de Mathis. Renuméroté E025 le 2026-12-13 à la fusion avec
+  les essais locaux E018 à E021, faits plus tôt le même jour (voir le journal).
+
+- Codex, 2026-12-13, `exp/E019-pics-locaux`. À réglages inchangés, sur `s01` et `s02a`, comparer E016
+  et E024 à une rotation de 2° de chaque normale dans une direction tangente aléatoire indépendante,
+  graine 21. Les vues, positions, visibilités et ombres restent inchangées. Recalculer le masque angulaire
+  du diffus d'E016. Mêmes métriques qu'E023. Test de sensibilité isolé, sans prétendre reproduire une
+  reconstruction réelle.
+- Commandes à `483492d`, notation finale à `d15ce97`, sorties dans `runs/E025/`.
+
+  ```powershell
+  .venv/Scripts/python -m matseg.comparer_exr verifies s01_sphere_coupee s02a_tache_3 --bruit
+  .venv/Scripts/python -m matseg.comparer_exr e016 s01_sphere_coupee s02a_tache_3 --bruit
+  .venv/Scripts/python -m matseg.noter_exr s01_sphere_coupee s02a_tache_3 --bruit --methodes e016 verifies
+  ```
+
+- E016 donne 3 et 1 groupes, ARI de 0,077 et 0,000. La variante vérifiée conserve 2 groupes par objet,
+  ARI de 0,882 puis 0,898, mIoU de 0,941 puis 0,912. Sur la tache, 175 points retrouvés, 33 manqués,
+  3 faux positifs. IoU de 0,829, contre 0,954 sans perturbation. Les petites régions sont sensibles
+  aux erreurs de normales même quand le nombre de matériaux reste juste.
 
 ## Bibliographie
 
@@ -2538,7 +2781,8 @@ Références à vérifier avant usage. Cocher une fois lue, avec une ligne de r�
 Sélection de matériaux apprise et segmentation 3D :
 
 - [ ] Fischer et al., *SAMa: material-aware 3D selection and segmentation*, 3DV 2026. Similarité de matériau par SAM2
-  affiné, remontée en 3D. Source d'inspiration et référence à battre.
+  affiné, remontée en 3D. [Page des auteurs](https://mfischer-ucl.github.io/sama/) avec code et modèle consultée
+  le 2026-12-13. Reste à lire en entier et à reproduire.
 - [ ] Sharma et al., *Materialistic: selecting similar materials in images*, SIGGRAPH 2023.
 - [ ] Guerrero-Viu et al., *Fine-grained spatially varying material selection in images* (DuMaS), SIGGRAPH Asia 2025.
   Deux niveaux, texture et sous-texture.
@@ -2552,6 +2796,9 @@ Segmentation et regroupement par la réflectance sous éclairage variable :
 - [ ] Nam et al., *Practical SVBRDF acquisition of 3D objects with unstructured flash photography*, SIGGRAPH Asia 2018.
   Initialisation par k-means sur la couleur, exactement ce qu'on veut éviter.
 - [ ] Chung et al., *Differentiable inverse rendering with interpretable basis BRDFs*, CVPR 2025. Nombre de bases adaptatif.
+- [ ] Wiersma et al., [*Uncertainty for SVBRDF Acquisition using Frequency Analysis*](https://svbrdf-uncertainty.github.io/),
+  SIGGRAPH 2025. Page des auteurs consultée le 2026-12-13. Mesurer l'incertitude d'acquisition selon les vues et
+  les lumières. À lire en entier pour Q18.
 
 Reconnaissance de matériaux par classes (écartée, pour mémoire) :
 
@@ -2657,13 +2904,15 @@ Ce qui est fait est résumé dans « État au 2026-12-13 », en tête, et détai
      - revoir l'annotation de `moka_pot` sur les photos (pièce de fixation de la poignée, bouton brillant)
    - les frontières d'E019 et d'E020 ont été vues : un essai de plus demandera d'autres contrôles, et deux
      sphères ne font que deux matières
+   - [contrôles proposés](revue-critique-banc.md) dans la revue du banc, pour isoler l'effet des régions,
+     du nombre de matériaux et de la couleur, y compris à une vue
 2. Un modèle de reflet plus riche par matériau, deux lobes ou une plage de rugosités : il vise à la fois les
    matériaux en trop quand le lobe sort du modèle (S20) et la rugosité variable (S17), pas commencée.
 3. Matériaux minoritaires (S19) : la coupe les délimite, la décision du nombre les rejette.
 4. Juger le graphe sans arêtes entre faces opposées sur un objet réel annoté à parois minces. Le banc simulé ne peut
    pas le faire, sa vérité est plantée dans l'espace.
-5. Une simulation hors famille rendue par Blender (Cycles, Principled BSDF), avec inter-réflexions, pixels et
-   saturation. Le contrôle `hf` d'E015 reste une simulation par point.
+5. Après E024, mesurer le biais vers le mat sur les zones peu observées de `s03`. Comparer plusieurs
+   tirages, déplacer uniquement les couleurs, tester le bruit du capteur et la saturation avant le réel.
 6. Faire relire l'annotation de `moka_pot` par le groupe (3 matériaux depuis le 2026-12-13, soupape « sans avis »), et annoter `plate`, `sneakers` et `lego` (étape C, Q11,
    Q12).
 7. Étape A bis (relief fin, S14) et étape C bis (MERL, S15), sur processeur.
