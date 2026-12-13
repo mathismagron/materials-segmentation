@@ -72,8 +72,8 @@ def statistiques(d, alphas=ALPHAS, angle_centre=None, lot=12000):
         q = np.pi * d["m"][s].astype(np.float64) / np.maximum(nl, 0.01)[..., None]
         qc = (q - (w[..., None] * q).sum(1, keepdims=True) / poids[..., None]) * bon[..., None]
         if FORMES_DIFFUS:
-            G = formes_diffus(nl, nv, d["lv"][s], w, poids, bon)
-            Ginv = np.linalg.inv(np.einsum("rlk,rlm->rkm", G, G) + 1e-9 * np.eye(G.shape[2]))
+            G = formes_diffus(nl, nv, d["lv"][s], w, poids, bon, l)
+            Ginv = np.linalg.pinv(np.einsum("rlk,rlm->rkm", G, G), rcond=1e-8, hermitian=True)
             qc = qc - np.einsum("rlk,rkm,rmc->rlc", G, Ginv, np.einsum("rlk,rlc->rkc", G, qc))
         elif NUISANCE:
             g = (1 - nl.clip(0, 1)) ** 5
@@ -102,18 +102,27 @@ def statistiques(d, alphas=ALPHAS, angle_centre=None, lot=12000):
     return S
 
 
-def formes_diffus(nl, nv, lv, w, poids, bon):
+def formes_diffus(nl, nv, lv, w, poids, bon, l=None):
     """Formes de diffus centrées par vue (lignes, LED, k), nulles hors des mesures gardées.
 
     - rasant : (1 - n·l)^5, le diffus sous un vernis baisse en incidence rasante (E027)
     - retro : l·v, la rétrodiffusion d'un diffus rugueux (Oren-Nayar) monte quand la lumière rejoint la vue
     - nl : n·l, un diffus qui ne suit pas exactement Lambert
+    - lambert_libre : l_x / n·l, l_y / n·l, l_z / n·l. Avec un coefficient libre par canal, c'est un diffus de Lambert
+      dont la normale et l'albédo sont libres dans chaque vue : il absorbe l'effet d'une normale fausse sur le diffus,
+      qui vaut albédo × (n_vraie·l) / (n·l) et porte donc la couleur (E033). La constante est dans son étendue
 
     Une forme qui ne dépend que de n·v est constante dans une vue : le centrage la retire déjà.
     """
     nlc = nl.clip(0, 1)
     table = {"rasant": (1 - nlc) ** 5, "retro": np.broadcast_to(lv, nl.shape).astype(np.float64), "nl": nlc}
-    G = np.stack([table[nom] for nom in FORMES_DIFFUS], -1)
+    colonnes = []
+    for nom in FORMES_DIFFUS:
+        if nom == "lambert_libre":
+            colonnes += [l[..., k] / np.maximum(nl, 0.01) for k in range(3)]
+        else:
+            colonnes.append(table[nom])
+    G = np.stack(colonnes, -1)
     G = (G - (w[..., None] * G).sum(1, keepdims=True) / poids[..., None]) * bon[..., None]
     return G
 

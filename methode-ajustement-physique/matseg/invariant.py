@@ -19,12 +19,14 @@ from contextlib import contextmanager
 from matseg import lobes, placebo
 
 FORMES = ("rasant", "retro", "nl")
+# E034 : diffus de Lambert à normale libre par vue (E033 laissait passer l'effet coloré d'une normale fausse)
+FORMES_E034 = ("lambert_libre", "rasant", "retro")
 
 
 @contextmanager
-def diffus_invariant():
+def diffus_invariant(formes=FORMES):
     avant = lobes.FORMES_DIFFUS, lobes.GRIS
-    lobes.FORMES_DIFFUS, lobes.GRIS = FORMES, True
+    lobes.FORMES_DIFFUS, lobes.GRIS = formes, True
     try:
         yield
     finally:
@@ -38,4 +40,14 @@ def segmenter_lobes(d):
 
 def segmenter_regions(d):
     with diffus_invariant():
+        return placebo.segmenter_regions(d)
+
+
+def segmenter_lobes_e034(d):
+    with diffus_invariant(FORMES_E034):
+        return lobes.segmenter(d)
+
+
+def segmenter_regions_e034(d):
+    with diffus_invariant(FORMES_E034):
         return placebo.segmenter_regions(d)

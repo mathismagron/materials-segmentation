@@ -3293,7 +3293,36 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
 - Critères figés : passer E032 sur les deux géométries (prioritaire). Puis ceux d'E030 sur les trois jeux, rapportés
   même s'ils échouent.
 - Commandes : celles d'E030 avec `--methodes e033_lobes_6000 e033_regions_6000`, et celle d'E032.
+- Résultats (E032, géométrie `lego_d8`, scène `une_matiere`, au commit `a788d16`) : E033 échoue au contrôle.
+
+  | Méthode | `A` | `B` | `gris` |
+  |---|---|---|---|
+  | E027 | 2 | 2 | 1 |
+  | E031 | 3 | 3 | non lancé (temps) |
+  | E033, sur E027 | 2 | 2 | non lancé |
+  | E033, sur E031 | 3 | 3 | non lancé |
+
+  - Le contrôle voit la fuite : E027 donne 1 matériau en gris et 2 dès qu'on colore le même plastique.
+  - Cause probable, par le calcul : la simulation a des normales fausses de 5°, comme le réel. Le diffus apparent
+    vaut alors albédo × (n_vraie·l) / (n·l), une forme que les trois formes retirées ne contiennent pas. Elle porte
+    la couleur. Le lobe gris ne suffit pas.
+- Conclusion : E033 ne tient pas son premier critère. Elle n'est pas lancée sur les trois jeux. Suite : E034.
+
+### E034. Diffus de Lambert à normale libre par vue
+
+- Question : retirer par vue un diffus de Lambert dont la normale et l'albédo sont libres (trois coefficients libres
+  par canal, en l_x / n·l, l_y / n·l, l_z / n·l), avec la forme rasante, la rétrodiffusion et le lobe gris, fait-il
+  passer le contrôle d'E032 ?
+- Réserve : E034 est conçue après avoir vu E033 échouer sur le contrôle. Le contrôle sert ici de test de propriété,
+  pas de jeu de réglage : aucune constante n'est ajustée, la forme ajoutée découle du calcul d'E033.
+- Garantie par construction, testée (`tests/test_invariant.py`) : un diffus coloré sous une normale fausse de 5° ne
+  laisse aucune trace dans les sommes par point.
+- Coût attendu : trois degrés de liberté de plus par vue. Un lobe large, qui varie lentement avec l, sera en partie
+  absorbé comme un diffus. Le reflet net reste visible.
+- Critères figés : ceux d'E033 (passer E032 sur les deux géométries, puis ceux d'E030 sur les trois jeux).
+- Méthodes : `e034_lobes`, `e034_regions`.
 - Résultats : à venir.
+
 
 ## Bibliographie
 
