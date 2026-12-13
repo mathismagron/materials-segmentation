@@ -29,6 +29,7 @@ dans `docs/martine.md`.
 | Bruit de capteur ajouté sur le modèle de MARTINE, et décalage de l'image noire | Entrées au plus près du réel |
 | La matière minoritaire (piège 2) en trois scènes : tache de 3 %, tache de 10 %, bande étroite | Choix de l'utilisateur : un piège par scène |
 | Stockage sur `D:` tant que la place suffit, puis Google Drive, une archive par scène | 37 Go libres après suppression de 3DCoMPaT++, DTC, ABO et des zips ambientCG (2026-12-13) |
+| Rendus sur un seul GPU L40S loué chez Modal, avec le Blender 4.2.8 officiel pour Linux | Choix de l'utilisateur. Le processeur du PC reste possible, environ 20 fois plus lent |
 
 ## Dispositif simulé
 
@@ -43,18 +44,22 @@ dans `docs/martine.md`.
   multipliée par `max(0, a · u)^mu`, `u` étant la direction de la LED vers le point, lue par le nœud
   `Texture Coordinate > Normal` dans le repère de la lumière. Avec un rayon non nul, ce nœud donne la normale de la
   sphère lumineuse et non la direction du point : le cône est alors faussé d'un facteur 2/3 en moyenne (mesuré le
-  2026-12-13, rapport de 0,669 au lieu de 1). La calibration fournie avec le banc est donc exacte. Lumière blanche pour les 30 LED (supposition : la
-  couleur des vraies LED n'est pas connue).
-- **Exposition** : la puissance de la LED `j` vaut `c · I0_j`. `c` est choisi pour qu'une surface mate d'albédo 0,3
-  donne le même niveau que `rock` (voir « Réglages tirés de MARTINE »).
-- **Plateau** : disque mat sous l'objet, perpendiculaire à l'axe du plateau tournant, à la hauteur du point le plus
-  bas de `rock`. Sa couleur est mesurée sur la marge de fond des images de `rock`.
+  2026-12-13, rapport de 0,669 au lieu de 1). La calibration fournie avec le banc est donc exacte. Les 30 LED ont la
+  même couleur, la teinte du plateau mesurée sur MARTINE (supposition : le plateau est gris neutre).
+- **Exposition** : la puissance Blender de la LED `j` vaut `4π k I0_j` (Cycles donne une intensité `P / 4π` à une
+  lumière ponctuelle, vérifié à 1e-5 près), si bien qu'un pixel vaut `k · couleur · albédo/π · I0 · max(0, a·u)^mu ·
+  n·l / d²`, `d` en mm. `k` est choisi pour qu'une surface mate d'albédo 0,3 donne le même niveau que `rock` (voir
+  « Réglages tirés de MARTINE »).
+- **Plateau** : disque mat de 350 mm de rayon sous l'objet, perpendiculaire à l'axe du plateau tournant, à la hauteur
+  du point le plus bas de `rock`. Sa couleur est mesurée sur la marge de fond des images de `rock`. Il n'apparaît pas
+  dans `materiau.png` ni dans le masque.
 - **Une image par LED** : un rendu par pose, une passe par LED (light groups), écrite par le nœud File Output du
   compositeur.
 - **Réglages de Cycles** : ceux de la décision du 2026-12-04 (GGX simple, IOR 1,5, Specular IOR Level 0,5, pas de
   débruitage, pas d'échantillonnage adaptatif, pas d'écrêtage, graine par pose), plus un filtre de pixel « box » de
   1 px, qui imite le sous-échantillonnage `INTER_AREA` de MARTINE. Seul le cadre de l'objet plus une marge est rendu
-  (« border »), le reste vaut 0, comme le fond noirci de MARTINE.
+  (« border »), le reste vaut 0, comme le fond noirci de MARTINE. 4 096 échantillons par pixel, arbre de lumières
+  activé, rebonds : 8 au total, dont 4 diffus et 4 brillants, caustiques par réflexion gardées, « filter glossy » à 0.
 - **Bruit** : par canal, `I_bruitée = I + o + N(0, a + b · I)`, avec `o` le décalage de l'image noire, puis tout ce qui
   est à plus de 18 px du masque est mis à 0. L'image noire vaut `o + N(0, a)` dans la même zone. Écrêtage à 1.
 
@@ -93,21 +98,28 @@ synthetic/
 Les paramètres exacts de chaque scène sont dans `banc-synthese/banc/scenes.py`. La rugosité est celle de Blender
 (`alpha = rugosité²`).
 
-| Scène | Piège | Contenu | Matériaux |
-|---|---|---|---|
-| `s00_sphere_mate` | contrôle | sphère de 100 mm, mate (Lambert pur) | 1 |
-| `s00_sphere_brillante` | contrôle | même sphère, vernis brillant | 1 |
-| `s01_sphere_coupee` | 1 | sphère coupée par un plan oblique, même couleur des deux côtés : plastique brillant contre plastique mat | 2 |
-| `s02a_tache_3` | 2 | forme bosselée, tache de 3 % d'une autre matière | 2 |
-| `s02b_tache_10` | 2 | même forme, tache de 10 % | 2 |
-| `s02c_bande` | 2 | même forme, bande de 3 mm entre deux frontières | 2 |
-| `s03_croisement` | 3 | 6 zones : 3 couleurs et 3 matériaux, chaque matériau sur 2 couleurs | 3 |
-| `s04_facettes` | 4 | polyèdre à faces planes, un plastique brillant en 5 couleurs (analogue de `lego`) | 1 |
-| `s05_rock` | 5 | vrai maillage de `rock`, mat, couleur bruitée | 1 |
-| `s06a_reflets` | 6 | reflet net, reflet large, mat, acier et or à même rugosité | 5 |
-| `s06b_rugosite_variable` | 6 | une seule matière, rugosité de 0,25 à 0,45 qui varie dans l'espace (Q15) | 1 |
-| `s07_bol` | 7 | bol concave clair, intérieur et extérieur de deux matières | 2 |
-| `s08_*` | 8 | `s01` et `s03` avec un `gt.ply` bruité, lissé ou décimé, sans nouveau rendu | comme l'original |
+| Scène | Piège | Contenu | Matériaux (rugosité Blender) | Bonne réponse |
+|---|---|---|---|---|
+| `s00_sphere_mate` | contrôle | sphère de 100 mm, albédo 0,5 | Lambert pur | 1 |
+| `s00_sphere_brillante` | contrôle | même sphère, gris 0,3 | vernis 0,05 | 1 |
+| `s01_sphere_coupee` | 1 | sphère de 100 mm coupée par un plan incliné de 40° passant par son centre, même couleur des deux côtés | plastique mat 0,7, plastique brillant 0,15 | 2 |
+| `s02a_tache_3` | 2 | forme bosselée de 140 × 110 × 96 mm, tache découpée par un plan, 3,00 % de l'aire | mat 0,6, tache brillante 0,12 | 2 |
+| `s02b_tache_10` | 2 | même forme, tache de 10,00 % | mat 0,6, tache brillante 0,12 | 2 |
+| `s02c_bande` | 2 | même forme, bande de 3 mm (6 px environ) entre deux plans, 2,4 % de l'aire | mat 0,6, bande brillante 0,12 | 2 |
+| `s03_croisement` | 3 | forme bosselée de 150 mm, 3 secteurs de matériau autour de l'axe, couleur = (secteur + moitié haute) modulo 3, rouge, vert, bleu | brillant 0,12, satiné 0,35, mat 0,8 | 3 |
+| `s04_facettes` | 4 | enveloppe convexe de 66 faces planes, base plane, 5 couleurs tirées par face, ombrage plat | plastique brillant 0,15 | 1 |
+| `s05_rock` | 5 | vrai maillage de `rock` décimé, à sa place, albédo moyen de `rock` modulé de 20 % par un bruit lisse | pierre 0,85 | 1 |
+| `s06a_reflets` | 6 | forme bosselée allongée de 180 mm, 5 bandes de même aire le long du grand axe | reflet net 0,05, reflet large 0,4, mat 0,9, acier 0,2, or 0,2 | 5 |
+| `s06b_rugosite_variable` | 6 | forme bosselée, rugosité par sommet 0,35 ± 0,10, bruit lisse aux échelles 12 et 25 mm | une matière, rugosité variable | 1 (Q15) |
+| `s07_bol` | 7 | bol de révolution de 150 mm de diamètre, 60 mm de haut, paroi de 5 mm, clair (0,75) | extérieur et bord mats 0,6, intérieur émaillé 0,08 | 2 |
+| `s08_s01_bruite`, `s08_s03_bruite` | 8 | images de `s01` ou `s03`, `gt.ply` déplacé par un bruit lisse de 0,085 mm : 5° d'erreur de normale en médiane | comme la source | comme la source |
+| `s08_s01_lisse`, `s08_s03_lisse` | 8 | images de `s01` ou `s03`, `gt.ply` décimé à 3 % des faces puis lissé (Taubin) | comme la source | comme la source |
+
+Les diélectriques ont un IOR de 1,5 (F0 = 0,04). Les métaux ont pour couleur de base leur F0 : acier (0,56, 0,57,
+0,58), or (1,00, 0,71, 0,29), valeurs linéaires usuelles de la table de Real-Time Rendering reprise par Hoffman
+(cours SIGGRAPH 2013), non revérifiées en ligne. Une forme bosselée est un ellipsoïde déformé par 8 ondes lentes sur la
+sphère (amplitude 5 %), maillé en 81 920 triangles avant découpe. Les frontières de matériau sont des coupes exactes
+par des plans : aucune face n'est à cheval sur deux matériaux.
 
 ## Vérifications
 
