@@ -993,6 +993,14 @@ qui sont propres à cette méthode.
 - Résultat principal : aucune méthode ne tient le contrôle, mais aucune ne suit la couleur. Elles coupent une seule
   matière par la géométrie et basculent avec le bruit. Détail dans les fiches.
 - Cache des étiquettes et bilans dans `runs/E032/`. Tests ajoutés dans `tests/test_invariant.py`.
+- Question de xelema sur l'entrée d'un encodeur appris, sans rendu Blender : oui. La table des mesures donne, pour
+  chaque point, chaque vue et chaque LED, les directions l et v, la normale et les drapeaux (ombre, saturation). Le
+  simulateur par point (`hors_famille.simuler`, `etape_b.simuler`) remplace les intensités par une BRDF choisie sur
+  cette géométrie réelle, en quelques secondes, comme E032 le fait. On peut ainsi tirer des millions de points
+  étiquetés (matières, couleurs, BRDF MERL, bruit, erreurs de LED et de normales) sans aucun rendu. Ce que cette
+  simulation ne contient pas : inter-réflexions, intégration sur le pixel, écrêtage en pleine résolution. Ils sont à
+  ajouter à la main (normales perturbées dans l'empreinte, saturation simulée avant réduction), ou à garder pour
+  quelques rendus Blender de validation.
 - Reste à faire : voir « Prochaines étapes », point 000.
 
 ## Expériences
@@ -3545,7 +3553,7 @@ Ce qui est fait est résumé dans « État au 2026-12-13 », en tête, et détai
      - la fuite par la forme du diffus est fermée (E034). Reste la coupe d'une seule matière par la géométrie, qui
        rend la sortie instable. C'est le défaut à traiter en premier, avant tout réglage sur le banc
      - pour un encodeur appris : le simulateur par point (`hors_famille.simuler` sur une géométrie réelle) produit
-       des mesures en quelques secondes, sans Blender. Voir la réponse du 2026-12-13 dans le journal
+       des mesures en quelques secondes, sans Blender. Voir le journal du 2026-12-13, contrôle par changement de couleur
      - annoter `sneakers` ou `plate` pour avoir un objet réel que ni E030 ni E031 n'ont vu
 
 00. Point d'entrée pour toute nouvelle piste : le [catalogue des méthodes](catalogue-des-methodes.md) (protocole,
