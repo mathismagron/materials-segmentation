@@ -3662,6 +3662,25 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   Pour un prochain test indépendant, garder le seuil absolu sans pondération comme référence simple.
   Son intérêt sur des réflectances réelles mal calibrées reste à établir.
 
+### E040. Le seuil absolu se transpose-t-il aux photos de MARTINE ?
+
+- Fiche avant calcul. Un agent à la demande de Mathis, suite des contrôles d'E036 à E039 sur
+  `exp/E036-controle-geometrie-bruit`. Repartir du code publié `18e5878`. Aucune constante à régler.
+- Données. [MARTINE v4.0, Harvard Dataverse](https://doi.org/10.7910/DVN/2BEPEH), archives de calibration
+  des LED, maillages et MVPS d8 de `rock`, `lego`, `moka_pot`. Liste des
+  [exclusions](https://github.com/martine-benchmark/martine-dataset/blob/main/docs/mvps_led_exclusions.json)
+  du dépôt officiel. Construire les tables usuelles de 50 000 points, graine 0. Mesures réelles, 84 poses.
+- Test. Comparer à 6 000 points identiques E018, E020 F, E037 et les trois variantes d'E039. E018 ne peut
+  proposer que deux morceaux. Refaire la comparaison à 20 000 points, densité d'E018 et E020 sur le réel,
+  pour distinguer l'effet du nombre de morceaux et des fenêtres. Pas de vérité fournie à la prédiction.
+- Critères. Exiger un groupe sur `rock`, puis sur les points de `lego` hors masque transparent. Rapporter
+  aussi tous les points de `lego`, et la part du groupe majoritaire. Sur `moka_pot`, exiger au moins deux
+  groupes et une mIoU au moins égale à E020 F à même densité contre l'annotation indicative d'E029.
+  Exiger ces trois critères aux deux densités. Rapporter la sensibilité de la variante à seuil absolu brut
+  si l'échelle de réflectance est multipliée par 0,5 ou 1,5, sans modifier la calibration géométrique.
+  Les deux multiplicateurs sont un test de contrainte, pas des erreurs mesurées. Aucun de ces objets
+  n'est inédit pour le projet. Un groupe sur un objet réputé homogène ne prouve pas l'invariance à la couleur.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
