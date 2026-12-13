@@ -693,6 +693,7 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E015 | 2026-12-12 | Les fiches se reproduisent-elles, chaque maillon est-il le bon choix, les chiffres tiennent-ils hors famille ? | rejeux identiques. Hors famille, la chaîne tombe à 1 matériau : 1 % d'ombres manquées suffit. Normales, poids des mesures et nombre de matériaux à revoir |
 | E016 | 2026-12-12 | Des coûts robustes, une normale par matériau et une énergie unique règlent-ils les échecs connus ? | en partie : ARI moyen de 0,70 à 0,87 sur les métaux et de 0,19 à 0,56 hors famille. Critères figés non tous tenus, réel non réglé |
 | E017 | 2026-12-12 | Que gagne-t-on à porter les parties lourdes sur PyTorch et sur GPU ? | mêmes étiquettes. Préparation de 50 000 points de `rock` : 486 s avec le code d'origine, 67 s porté sur ce PC, 5 s sur L40S. La T4 n'apporte rien |
+| E018 | 2026-12-13 | Une preuve par pics de reflet net, mise en commun par morceaux de surface, donne-t-elle le bon nombre de matériaux sur le réel ? | en cours, critères figés avant le calcul |
 
 Gabarit d'une fiche :
 
@@ -1699,6 +1700,74 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   - Pour ce code, prendre une L40S ou une A100, pas une T4. La L40S est aussi le GPU du cluster Vulcan.
   - Non fait : la simple précision, qui rendrait la T4 utile mais demande de vérifier les lobes les plus étroits.
     Le regroupement sur PyTorch. La table des mesures à 300 000 points.
+
+### E018. Preuve par pics de reflet net, mise en commun par morceaux de surface
+
+- Question ou hypothèse : une preuve par pics de reflet, qui ne passe pas par le résidu total, et mise en commun
+  par morceaux de surface, décide-t-elle correctement du nombre de matériaux sur les objets réels de réponse
+  connue (S18, S21, S22) ? Hypothèse : la part des mesures proches du reflet qui dépassent nettement la prédiction
+  mate sépare la boule vernie de la sphère mate, et reste homogène sur `rock`.
+- Auteur et branche : xelema, avec un agent, `exp/E018-pics-par-region`.
+- Données : tables réelles des deux sphères de calibration (20 000 points chacune), de `rock_d8` et de `moka_pot_d8`
+  (tirage de 20 000 points, celui d'`etape_c`). Mesures en réflectance absolue (`ECHELLE_RVB`, E013).
+- Ce qui a déjà été vu avant de figer la fiche :
+  - les chiffres d'E013, E015 et E016 sur les sphères, obtenus avec d'autres statistiques : 4 % des points de la
+    boule ont un candidat à reflet net qui baisse leur résidu d'au moins 20 %, aucun de la sphère mate. Avec les
+    normales exactes, le reflet de la boule vaut 12,7 fois le diffus à moins de 0,5° et 3,5 fois entre 1 et 1,5°.
+    Ces chiffres ont motivé l'essai. Le test des sphères n'est donc pas à l'aveugle
+  - la couverture géométrique des deux sphères, sans lire aucune intensité : 42 % des points vus ont au moins 2
+    mesures à moins de 10° du reflet et 30 au-delà de 20°. Le nombre moyen de mesures proches du reflet par point
+    varie de 2 à 15 d'un morceau à l'autre
+  - rien de la statistique ci-dessous n'a été calculé, sur aucun objet
+- Statistique et règle, **figées le 2026-12-13 avant tout calcul sur les intensités** (commit de cette fiche). Les
+  constantes sont choisies par raisonnement, pas réglées sur un objet. Rien ne dépend de l'objet d'origine d'un
+  point, ni du résidu d'un ajustement, ni d'une normale estimée : seule la normale du maillage sert, dans un cône
+  large.
+  - Diffus de chaque point : amplitude d'un diffus de Lambert sur la normale du maillage, par moindres carrés sur
+    ses mesures valides à plus de 20° du reflet (angle entre la normale et la bissectrice de la lumière et de la
+    vue), avec n·l > 0,1. C'est le calcul de `revue.essai_pics` (E015). Un point compte s'il a au moins 30 de ces
+    mesures.
+  - Mesures retenues : ni ombre, ni LED exclue, n·l > 0,2. Les mesures saturées sont gardées, leur valeur est une
+    borne basse.
+  - Pic : une mesure dont l'excès sur la prédiction mate vaut au moins cette prédiction (la mesure la double), et au
+    moins 0,1 en réflectance absolue. Le doublement met le pic hors de portée de l'erreur du diffus (7 à 18 %,
+    E015). Le plancher de 0,1, un tiers du diffus d'une surface blanche de face, évite qu'une surface sombre donne
+    des pics pour un reflet faible.
+  - Bande du reflet : mesures à moins de 10° du reflet, le seuil de Q18. Bande témoin : mesures à plus de 20°, où
+    un reflet net ne peut pas tomber. Elle donne le taux de fausses alarmes de la scène (bruit, erreurs de
+    recalage, inter-réflexions).
+  - Morceaux : k-moyennes sur la position des points de toute la scène, graine 0, un morceau pour 2 500 points.
+    Soit 16 pour les deux sphères ensemble et 8 pour un objet seul. Ni couleur, ni mesure, ni nom d'objet. La
+    seconde sphère est décalée de 10 000 unités, comme dans `etape_c` : aucun morceau ne peut chevaucher les deux.
+  - Statistique d'un morceau : nombre de pics dans la bande du reflet, divisé par le nombre de mesures de cette
+    bande. Écart assumé à la demande d'origine, qui parlait d'une part de points : la couverture varie d'un
+    facteur 7 entre morceaux, et une part de points la suivrait. La part de points à pic parmi les points à au
+    moins 2 mesures dans la bande est rapportée à côté, sans décider.
+  - Règle : un morceau donne un avis s'il a au moins 2 000 mesures dans la bande du reflet. Son taux est relevé au
+    plancher, le plus grand de 0,1 % et du taux de la bande témoin de la scène. Les morceaux sont triés par taux.
+    Deux morceaux voisins dans ce tri sont de matériaux différents si leurs taux diffèrent d'un facteur 3 ou plus.
+    Le nombre de matériaux est le nombre de groupes obtenus. Un morceau sans avis prend le groupe du morceau avec
+    avis dont le centre est le plus proche. Tous les points d'un morceau prennent son groupe.
+  - Limites connues d'avance. La règle ne distingue que des taux de pics : deux matériaux sans reflet net restent
+    confondus. Un morceau à cheval sur deux matières reçoit une seule étiquette : cette preuve vise le nombre de
+    matériaux, en appui, pas le tracé d'une frontière (limite posée par xelema, S22). Entre un reflet net et un
+    reflet large (rugosité de 0,1 à 0,2), le critère dépend encore de la couleur diffuse.
+- Critères, figés avec la statistique :
+  - les deux sphères ensemble : 2 matériaux, un par sphère, au moins 90 % des points de chaque sphère dans son
+    matériau (critère réel d'E016)
+  - chaque sphère seule : 1 matériau
+  - contrôle négatif, `rock_d8` : 1 matériau
+  - `moka_pot_d8` : rapporté sans rien régler. Son annotation (`etape_c.annoter_moka`) est approximative et non
+    relue, son ARI n'est qu'indicatif
+  - l'essai réussit si les trois premiers critères sont tenus ensemble. Séparer les sphères en cassant `rock`, ou
+    l'inverse, est un échec
+  - sensibilité, rapportée sans rien choisir dessus : graines 1 à 4 des k-moyennes, et un morceau pour 1 250 et
+    pour 5 000 points
+- Méthode et paramètres (commande exacte, commit) : à remplir après le lancement.
+- Métriques : nombre de matériaux, part des points de chaque sphère dans son matériau, taux de pics par morceau.
+- Sorties : `runs/E018_pics_regions/`
+- Résultats : à remplir.
+- Conclusion et suite : à remplir.
 
 ## Bibliographie
 
