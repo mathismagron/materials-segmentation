@@ -1805,6 +1805,30 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   sont exploratoires. Même configuration pour les quatre scènes. Les seuils ne proviennent pas d'une
   optimisation sur les segmentations. Les effectifs d'E016 étaient déjà connus.
 
+- Commandes depuis le dossier de la méthode avec Python 3.13 (`uv sync --frozen`), processeur, 6 fils
+  OpenMP. Racine dans `MATERIALS_SEG_DATA` comme en E018. Dans les commandes, `SCENES` désigne la liste
+  `s01_sphere_coupee s02a_tache_3 s00_sphere_mate s00_sphere_brillante`, dans cet ordre.
+  - `python -m matseg.banc_exr SCENES` au commit `f357a06`
+  - `python -m matseg.comparer_exr e016 SCENES` à `d3597a1` (sortie JSON du candidat purement diffus
+    corrigée à `546ecc4`, sans changement de prédiction)
+  - `python -m matseg.comparer_exr pics SCENES` à `546ecc4`
+  - `python -m matseg.noter_exr SCENES` à `9810b49`, résultats dans `runs/E019/<scène>/`.
+- Sur `s01`, E016 trouve 2 groupes, ARI 0,004, mIoU 0,345. E019 en trouve 3, ARI 0,199, mIoU 0,356.
+  Sur `s02a`, E016 donne 1 groupe, ARI 0 et mIoU 0,483. E019 en trouve 3, ARI 0,075, mIoU 0,275.
+  La tache couvre 208 des 6 000 points. E019 en retrouve 200 mais ajoute 1 151 faux positifs.
+  Les deux méthodes conservent 1 groupe sur chacun des deux témoins.
+- Échec du critère de réussite. Les voisinages près des limites peuvent produire un profil intermédiaire
+  reproductible. Les angles loin du pic se transfèrent mal d'un point à un autre. À tester en E020.
+
+### E020. Vérifier les profils sur les points individuels
+
+- Codex, 2026-12-13. Après examen des erreurs d'E019, tester une vérification par modèle de reflet
+  GGX avec une couleur diffuse ajustée par point et pose, puis régulariser sur le graphe. Aucun K fourni.
+  Les deux scènes demandées passent en développement. Figer la variante avant de noter également
+  `s02b_tache_10` et `s03_croisement`, jusque-là non notées. Garder les mêmes métriques et témoins.
+  Le succès reste une amélioration simultanée d'ARI et de mIoU face à E016 sur les cibles sans faux
+  découpage des témoins. Rapporter séparément les résultats sur les nouvelles scènes.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art

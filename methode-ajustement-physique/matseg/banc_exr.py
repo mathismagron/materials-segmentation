@@ -15,7 +15,8 @@ from matseg.mesures import bilineaire, normer, racine, DECALAGE_RAYON, OMBRE, LE
 from matseg.verification import HORS_REFLET
 
 DOSSIER = Path("runs/E019")
-NOMS = ("s01_sphere_coupee", "s02a_tache_3", "s00_sphere_mate", "s00_sphere_brillante")
+NOMS = ("s01_sphere_coupee", "s02a_tache_3", "s00_sphere_mate", "s00_sphere_brillante",
+        "s02b_tache_10", "s03_croisement")
 
 
 def entrees(nom):
