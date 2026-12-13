@@ -21,6 +21,11 @@ def test_exposition_compense_des_couvertures_differentes():
     assert not pics_angles.exposition(s, 3)[0].any()
 
 
+def test_les_ablations_couvrent_les_trois_autres_combinaisons():
+    options = list(pics_angles.ABLATIONS.values())
+    assert {(o["doublement"], o["corriger"]) for o in options} == {(True, False), (True, True), (False, False)}
+
+
 def test_absence_de_mesures_ne_cree_pas_un_materiau():
     d, m = scene()
     d["drapeaux"][:] = 1

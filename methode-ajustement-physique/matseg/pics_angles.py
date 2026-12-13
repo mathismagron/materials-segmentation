@@ -10,6 +10,13 @@ from scipy.spatial import cKDTree
 
 from matseg import descente, groupes, pics, profil
 
+# Diagnostics d'E039 uniquement. La quatrième combinaison est E037, sans option.
+ABLATIONS = {
+    "e039_double_brut": dict(doublement=True, corriger=False),
+    "e039_double_angles": dict(doublement=True, corriger=True),
+    "e039_absolu_brut": dict(doublement=False, corriger=False),
+}
+
 
 def exposition(s, n):
     """Exposition par point vu et profil global. La somme des expositions conserve le nombre d'occasions."""
@@ -38,12 +45,14 @@ def etiqueter(tous, f, taux):
     return np.unique(z, return_inverse=True)[1].ravel()
 
 
-def segmenter(d, m, tous, vus):
-    s = pics.mesurer(d, m, doublement=False)
+def segmenter(d, m, tous, vus, *, doublement=False, corriger=True):
+    s = pics.mesurer(d, m, doublement=doublement)
     n = len(d["n0"])
     c = descente.compter(s, n)
-    c["R"], profil_objet = exposition(s, n)
-    info = {"taux_par_angle": profil_objet.tolist()}
+    info = {}
+    if corriger:
+        c["R"], profil_objet = exposition(s, n)
+        info["taux_par_angle"] = profil_objet.tolist()
     if c["R"].sum() < pics.MESURES_MINI:
         return np.zeros(len(tous), int), dict(info, fenetres_avec_avis=0)
     plancher = max(pics.TAUX_PLANCHER, float(c["Kt"].sum() / max(c["Rt"].sum(), 1)))

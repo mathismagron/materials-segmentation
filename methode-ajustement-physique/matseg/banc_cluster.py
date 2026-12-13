@@ -25,7 +25,7 @@ from scipy.optimize import linear_sum_assignment
 from scipy.spatial import cKDTree
 
 from matseg import ajustement as aj
-from matseg import descente, groupes, pics
+from matseg import descente, groupes, pics, pics_angles
 from matseg.diffus import charger
 from matseg.echelle import ECHELLE_RVB
 from matseg.mesures import OMBRE, charger_scene, lisser_normales, racine, rassembler
@@ -174,9 +174,8 @@ def predire(methode, d, tous, normales, vus, k_vrai):
         from matseg import pics_locaux, pics_verifies
         r = (pics_locaux if methode[3] == "3" else pics_verifies).segmenter(vers_e019(d, tous, normales, vus))
         return r.pop("etiquettes"), {c: v for c, v in r.items() if c != "k"}
-    if methode == "e037_angles":
-        from matseg import pics_angles
-        return pics_angles.segmenter(d, m, tous, vus)
+    if methode == "e037_angles" or methode in pics_angles.ABLATIONS:
+        return pics_angles.segmenter(d, m, tous, vus, **pics_angles.ABLATIONS.get(methode, {}))
     s = pics.mesurer(d, m)
     if methode == "e018":
         e, detail = pics.etiqueter(s, tous, vus)

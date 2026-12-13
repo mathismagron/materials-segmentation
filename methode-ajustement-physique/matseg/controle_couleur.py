@@ -35,7 +35,7 @@ from scipy.spatial import cKDTree
 
 from matseg import ajustement as aj
 from matseg import banc_cluster as bc
-from matseg import banc_exr, hors_famille, pics, reel
+from matseg import banc_exr, hors_famille, pics, pics_angles, reel
 from matseg.echelle import ECHELLE_RVB
 
 SORTIE = Path("runs/E032")
@@ -164,7 +164,7 @@ def bilan(objet, racine=SORTIE, etendu=False):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("objets", nargs="+", help="table MARTINE ou géométrie préparée par banc_exr")
-    ap.add_argument("--methodes", nargs="+", choices=sorted({m for m, _ in bc.METHODES}),
+    ap.add_argument("--methodes", nargs="+", choices=sorted({m for m, _ in bc.METHODES}.union(pics_angles.ABLATIONS)),
                     default=["e027_lobes", "e031_regions", "e035_lobes", "e035_regions"])
     ap.add_argument("--etendu", action="store_true", help="E036, deuxième coupe et A2 dans runs/E036")
     ap.add_argument("--sortie", type=Path, help="dossier séparé pour le cache et le bilan d'un nouvel essai")
