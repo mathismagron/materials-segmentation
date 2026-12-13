@@ -81,14 +81,15 @@ synthetic/
         ├── scene.json        (description complète, graines, réglages, version du code)
         ├── materiaux.json    (paramètres de chaque matériau)
         ├── maillage_exact.ply, materiau_faces.npy, materiau_pcd.npy
-        ├── brut/pose_KK/     (rendu sans bruit, gardé seulement pour les scènes de contrôle)
-        └── pose_KK/materiau.png, purete.png, albedo.exr, normale.exr, profondeur.exr
+        ├── brut/pose_KK/     (rendu sans bruit, avec les passes de vérité, supprimable)
+        └── pose_KK/materiau.png, purete.png, albedo.exr, rugosite.exr, normale.exr, profondeur.exr
 ```
 
 - `materiau.png` : 0 pour le fond et le plateau, `k` pour le matériau `k` (à partir de 1), au centre du pixel.
 - `purete.png` : 1 si les 3 × 3 pixels voisins ont le même matériau. Les images sont filtrées, l'identifiant ne l'est
   pas : on ne compare une méthode qu'aux pixels purs, ou on le dit.
-- `albedo.exr` : couleur de base (pour un métal, la couleur du reflet). `normale.exr` : normale du monde.
+- `albedo.exr` : couleur de base (pour un métal, la couleur du reflet). `rugosite.exr` : rugosité Blender, utile pour
+  `s06b`. `normale.exr` : normale du monde.
   `profondeur.exr` : distance selon l'axe de la caméra.
 - `gt/gt.ply` est le maillage exact, sauf dans les variantes à géométrie dégradée (piège 8), où `verite/` garde
   l'exact.
@@ -146,7 +147,9 @@ uv run python -m banc.preparer s01_sphere_coupee            # scene.json et geom
 modal run modal_rendre.py --scene s01_sphere_coupee         # rendu sur un seul GPU L40S, rapatrie verite/brut
 uv run python -m banc.finaliser s01_sphere_coupee           # format MARTINE, bruit, vérité par pose
 uv run python -m banc.verifier s01_sphere_coupee --poses 0 20 40 60 83 --controles somme cameras_et_verite
-uv run python -m banc.degrader s01_sphere_coupee bruite     # piège 8, sans nouveau rendu
+uv run python -m banc.degrader s01_sphere_coupee bruite     # piège 8, sans nouveau rendu (bruite ou lisse)
+modal run modal_rendre.py --scene s01_sphere_coupee --poses 20,40,60 --graine 2   # seconde graine, dans essais/
+uv run python -m banc.verifier s01_sphere_coupee --poses 20 40 60 --controles bruit_mc --brut2 <essais>/brut
 uv run pytest
 ```
 
@@ -181,4 +184,91 @@ mesure : `b` peut être un peu surestimé.
 
 ## Résultats des contrôles et coût
 
-À remplir.
+Mesurés le 2026-12-13 sur les rendus finaux (4 096 échantillons, L40S), sauf mention contraire. Chaque scène a un
+`verite/controles.json` qui garde les chiffres.
+
+| Contrôle | Scènes | Résultat |
+|---|---|---|
+| Radiométrie | `s00_sphere_mate`, poses 0, 17, 40, 52, 69, 83 | rapport rendu sur formule 1,0017 en moyenne, de 1,0005 à 1,0021 selon la LED |
+| Somme des 30 LED | les 12 scènes, poses 0, 20, 40, 60, 83 | écart relatif médian 1,7e-4, 99e centile 4,6e-4 (arrondi des EXR en demi-flottant) |
+| Caméras et vérité | les 12 scènes, mêmes poses | IoU de la silhouette ≥ 0,998, centre décalé de 0,004 px au plus, matériau par pixel juste à 100 % sur les pixels purs et à 99,8 % sur tous les pixels |
+| Lecteur de la méthode | `s00_sphere_mate` bruitée, poses 5, 40, 70 | `charger_scene` de la méthode « ajustement physique » relit le banc. Image sur éclairement prédit : 1,001 en moyenne, 90 % des 482 548 mesures à ±3,5 % (bruit compris) |
+| Bruit de rendu | `s01`, `s06a`, poses 20, 40, 60, seconde graine | bruit de Monte-Carlo par LED sur bruit de capteur, en médiane : 0,28, 0,37, 0,21 (`s01`) et 0,32, 0,51, 0,33 (`s06a`). 90e centile : 0,54, 0,71, 0,39 et 0,58, 0,92, 0,62. Bruit relatif 0,7 % et 1,0 % |
+| Contre MARTINE | `s05_rock` contre `rock`, poses 2, 12, 22, 40, 50, 60, 83 | rapport réel sur rendu stable d'une pose à l'autre pour une LED (écart type médian 0,9 %), mais de 0,84 à 1,06 d'une LED à l'autre (voir plus bas). Corrélation médiane des pixels, en log, 0,90 |
+| Images noires | les 12 scènes | règle de MARTINE (p99 dans le masque < 2 % de la médiane des 30 LED). On retrouve les LED 24 et 25 aux poses basses, et quelques images des LED 14, 15, 23 et 26 selon la forme |
+
+Le bruit de rendu a été mesuré à 1 024 échantillons d'abord : 0,63, 0,84, 0,47 fois le bruit de capteur sur `s01`,
+trop pour le seuil de 0,5 que l'agent s'était fixé. Tout a été rendu à nouveau à 4 096. Sur `s06a`, la plus
+brillante, le canal vert reste à 0,51 en médiane. À 256 échantillons, la plupart des valeurs par LED valent 0, ce qui
+fausse une mesure par médiane : la première estimation, faite à 256, était donc trop optimiste.
+
+Piège 8, écart du maillage donné au maillage exact (distance des sommets exacts à la surface donnée) :
+
+| Variante | Faces données | Distance médiane, 99e centile | Erreur de normale médiane, 90e centile |
+|---|---|---|---|
+| `s08_s01_bruite` | 83 452 | 0,05 mm, 0,19 mm | 5,1°, 9,1° |
+| `s08_s01_lisse` | 2 502 | 0,05 mm, 0,16 mm | 2,2°, 3,6° |
+| `s08_s03_bruite` | 88 102 | 0,05 mm, 0,18 mm | 4,7°, 8,4° |
+| `s08_s03_lisse` | 2 642 | 0,10 mm, 0,36 mm | 2,8°, 5,7° |
+
+Les variantes partagent les images de leur source par liens physiques : elles ne prennent pas de place en plus.
+
+Temps et coût :
+
+| | Processeur du PC (16 fils) | L40S sur Modal (OptiX) |
+|---|---|---|
+| Une pose de sphère, 1 024 échantillons | 23 s | 1 s |
+| Une pose, 4 096 échantillons | non mesuré | 2 à 3,5 s selon la scène |
+| Une scène de 84 poses, 4 096 échantillons | environ 2 h, estimé | 166 à 305 s, plus 15 à 30 s de rapatriement |
+| Les 12 scènes, 4 096 échantillons | | 64 min de GPU |
+
+Crédits Modal du mois à la fin du banc : 5,94 $ sur 30 $, dont environ 4,40 $ pour le banc (essais, rendus à 1 024
+puis à 4 096). Une scène coûte environ 0,20 $ à 4 096 échantillons. La mise au format prend 2 min par scène sur le
+PC (8 processus).
+
+Place sur `D:` : environ 0,5 à 0,7 Go d'images MARTINE (`mvps/`) par scène, 0,07 à 0,1 Go de vérité, et autant que
+les images pour le rendu brut (`verite/brut/`). Les bruts sont tous gardés pour l'instant : ils permettent de refaire
+le bruit ou d'ajouter un contrôle sans nouveau rendu. On peut les supprimer, un rendu les refait.
+
+## Ce qui sépare le banc de MARTINE
+
+Mesuré ou supposé le 2026-12-13. Une méthode qui réussit sur le banc peut échouer sur MARTINE pour ces raisons.
+
+- **Calibration des LED exacte.** Le banc rend avec le modèle de LED de MARTINE tel quel. Sur `rock`, les vraies images
+  s'en écartent : rapport réel sur rendu de 0,84 à 1,06 selon la LED (moyenne de 7 poses), stable d'une pose à l'autre
+  (écart type 0,8 %). Les LED du bas du dôme (13 à 16, 22 à 27) donnent 8 à 16 % de moins que leur calibration.
+  Cet écart peut venir de la calibration ou du fait que `rock` n'est pas tout à fait mat : il n'est pas tranché.
+- **Pas d'écrêtage au niveau du capteur.** Le rendu est fait directement en d8. Un reflet saturé en pleine résolution
+  puis moyenné en d8 n'est pas reproduit : seul l'écrêtage à 1 en d8 l'est.
+- **Bruit de rendu en plus du bruit de capteur.** 0,2 à 0,5 fois le bruit de capteur en médiane, jusqu'à 0,9 au 90e
+  centile sur les reflets (voir les résultats). Il augmente le bruit total de 2 à 12 %.
+- **Couleur des LED** : la même pour les 30, celle du plateau supposé gris. La LED 24, plus jaune dans MARTINE, ne
+  l'est pas ici.
+- **Bruit de capteur** : gaussien, indépendant d'un pixel à l'autre, `σ² = a + b I`. `b` peut être un peu surestimé
+  (relief de `rock` à 2 px).
+- **Plateau** : disque mat et gris de 350 mm, ajusté sur les images noires de `rock`. Le vrai plateau n'a pas été
+  regardé de près.
+
+## Décisions qui attendent le groupe
+
+- Reproduire l'écart des LED du bas (un gain par LED mesuré sur `rock`, appliqué au rendu mais pas à la calibration
+  fournie), ou garder une calibration exacte.
+- Valider le seuil du bruit de rendu (0,5 fois le bruit de capteur), fixé par l'agent. `s06a` le dépasse à peine en
+  vert (0,51).
+- Archiver le banc sur Google Drive (une archive par scène) et supprimer les bruts, si la place manque sur `D:`.
+- Fusionner `feat/banc-synthese` dans `main`, par une demande de fusion relue.
+- Corpus d'entraînement (formes, matériaux et dispositifs tirés au hasard) : hors du banc, à décider à part.
+
+## Ce qui devrait changer dans le socle
+
+À faire par une demande de fusion vers `main`, avec l'accord du groupe. `PROJET.md` n'est pas modifié dans cette
+branche.
+
+- `AGENTS.md` et `PROJET.md` (« Organisation du dépôt ») : `main` porte aussi du code commun, `banc-synthese/`, avec son
+  propre `pyproject.toml`. Aujourd'hui, seul le code des méthodes est prévu.
+- `PROJET.md` (« Données et leur rôle ») : renvoyer à `docs/banc-synthese.md`, et retirer le renvoi à la branche
+  `feat/generateur-synthetique`, qui n'existe plus.
+- `PROJET.md`, Q6 : l'échéance du BE est le 2027-01-26 (décision de l'utilisateur du 2026-12-13).
+- `PROJET.md`, Q5 : temps de rendu mesuré sur une L40S (Modal), à reporter.
+- `PROJET.md`, « Contraintes et outils » : Modal comme moyen de calcul, en plus du cluster Vulcan, et le budget qui va
+  avec.

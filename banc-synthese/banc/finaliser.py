@@ -95,6 +95,7 @@ def finaliser_pose(nom, k):
     pur = np.all([x == identifiant for x in voisins], 0) & (identifiant > 0)
     ecrire_png_gris(p / "purete.png", pur * 255)
     ecrire_exr(p / "albedo.exr", v["albedo"][..., :3])
+    ecrire_exr(p / "rugosite.exr", v["rugosite"])
     ecrire_exr(p / "normale.exr", v["normale"], demi=False)
     profondeur = np.where(v["profondeur"] < 1e9, v["profondeur"], 0)
     ecrire_exr(p / "profondeur.exr", profondeur, demi=False)
