@@ -17,6 +17,8 @@ Règles :
 
 ## État au 2026-12-13
 
+Bilan d'ensemble, leçons et perspectives : [etat-et-perspectives.md](etat-et-perspectives.md).
+
 - Chaîne par défaut : `chaine.segmenter_revisee` (E016), choisie le 2026-12-12 sans être validée. `chaine.segmenter`
   (E011 à E014) sert à rejouer les anciennes fiches.
 - Ce qui marche, en simulation seulement : des régions étendues de même couleur sont séparées par leur reflet,
@@ -62,9 +64,11 @@ Règles :
   contre des coupes placebo de l'objet règle la sur-segmentation d'E027 sur les surfaces brillantes réelles, et E031
   (fusion de petites régions) sépare les deux sphères (mIoU 0,98) et `moka_pot` (0,64). Mais E031 coupe `lego` par
   la couleur (fuite d'albédo par les lobes larges colorés) et perd des cas fins du banc. Non validées.
-- Contrôle par changement de couleur (E032, 2026-12-13) : aucune méthode de la branche ne le tient. La couleur ne
-  dirige pas les séparations, mais elle change le bruit, et les méthodes, qui coupent déjà une matière par la
-  géométrie, basculent. La fuite par la forme du diffus est fermée par construction (E034).
+- Contrôle par changement de couleur (E032, 2026-12-13) : seule E018 le tient sur les deux géométries. E020 F et
+  P coupent un plastique coloré. E023 et E024 le tiennent sans séparer deux plastiques. Les méthodes à lobe ne le
+  tiennent pas. La couleur ne dirige pas
+  leurs séparations, mais elle change le bruit, et ces méthodes, qui coupent déjà une matière par la géométrie,
+  basculent. La fuite par la forme du diffus est fermée par construction (E034).
 - La suite est dans « Prochaines étapes », en fin de document.
 
 ## Glossaire
@@ -1002,6 +1006,18 @@ qui sont propres à cette méthode.
   ajouter à la main (normales perturbées dans l'empreinte, saturation simulée avant réduction), ou à garder pour
   quelques rendus Blender de validation.
 - Reste à faire : voir « Prochaines étapes », point 000.
+
+### 2026-12-13 Bilan et perspectives
+
+- Auteur : un agent, à la demande de xelema. Branche : `exp/E030-decision-placebo`.
+- Méthodes à pics (E018, E020, E023, E024) passées au contrôle de couleur : E018 le tient seule (fiche E032).
+- Bilan écrit dans `etat-et-perspectives.md` : état des méthodes, leçons, usage du modèle 3D, problèmes ouverts,
+  perspectives (court terme, encodeur appris, long terme), calendrier proposé jusqu'au 2027-01-26, décisions à
+  prendre, reproduction des calculs. README, catalogue et en-tête du suivi y renvoient.
+- Scripts de copie fiable des tables ajoutés dans `outils/`.
+- À signaler au socle, sans le modifier depuis cette branche : rendre le contrôle de couleur obligatoire dans la
+  section « Évaluation », porter l'échéance du 2027-01-26 dans Q6.
+- Branche poussée, non fusionnée dans `methode/ajustement-physique`.
 
 ## Expériences
 
@@ -3306,9 +3322,19 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   | E031 | 3, 3, 2 | 3, 1, 2 | 2, 1, 1 |
   | E035, sur E027 | 2, 3, 2 | 5, 4, 5. ARI A-B 0,55 | 2, 2, 2 |
   | E035, sur E031 | 2, 2, 3. ARI A-B 0,73 | 2, 3, 3 | non lancé (temps) |
+  | E018 (6 000 points) | **1, 1, 1** | **2, 2, 2. ARI A-B 1,0, contre la matière 0,98** | **1, 1, 1** (deux matières : 2, 2, 2, ARI 0,93) |
+  | E020 F (6 000 points) | 2, 1, 1 | 2, 2, 2. ARI A-B 0,85 | 2, 2, 1 |
+  | E020 P (6 000 points) | 3, 3, 1. ARI contre la couleur 0,28 | 2, 2, 2. ARI A-B 0,93 | 3, 3, 2 |
+  | E023 | 1, 1, 1 | 1, 1, 1 (ne sépare pas) | 1, 1, 1 (deux matières : 2, 2, 2, ARI 0,43) |
+  | E024 | 1, 1, 1 | 1, 1, 1 (ne sépare pas) | 1, 1, 1 (deux matières : 1, 2, 1) |
 
-  - **Aucune méthode ne tient le contrôle.** Le témoin par la couleur l'échoue bien, comme prévu : le contrôle voit la
-    couleur.
+  - Ajout du soir : les méthodes à pics ont été passées au contrôle, à 6 000 points (E018 et E020 sont faites pour
+    20 000). **E018 est la seule méthode de la branche qui tient tout le contrôle.** E020 coupe un plastique dès
+    qu'il est coloré, et E020 P suit la couleur, comme le prévoyait le défaut D2 de la relecture (seuil d'un pic
+    relatif au diffus). E023 et E024 sont stables mais trop prudentes.
+
+  - **Aucune méthode à lobe ne tient le contrôle.** Le témoin par la couleur l'échoue bien, comme prévu : le
+    contrôle voit la couleur.
   - **Les séparations ne suivent pas la couleur** : ARI contre la carte de couleur de −0,01 à 0,09 pour toutes les
     méthodes de la branche, contre 0,2 à 0,3 pour le témoin. Ce que la couleur change, c'est le bruit : il est
     proportionnel au signal dans la simulation (2 %), comme le bruit de photons sur le réel. Un point blanc cache un

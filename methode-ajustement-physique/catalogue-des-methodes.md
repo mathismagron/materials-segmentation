@@ -13,6 +13,16 @@ matière ni de vérité. Aucune ne reçoit le nombre de matériaux, sauf la réf
 
 ## Réponse courte au 2026-12-13
 
+Mise à jour du soir (E030 à E035, bilan complet dans [etat-et-perspectives.md](etat-et-perspectives.md)) :
+
+- **Le contrôle par changement de couleur (E032) est obligatoire.** Seule **E018** le tient sur les deux
+  géométries (`lego`, `rock`). E020 F et P coupent un plastique coloré, E020 P suit même la couleur. E023 et E024
+  le tiennent mais ne séparent presque pas deux plastiques. E027, E031 et E033 à E035 ne le tiennent pas.
+- La méthode la plus sûre est donc E018, la plus prometteuse reste un encodeur appris par point, entraîné sur le
+  simulateur par point sans rendu.
+
+Avant la mise à jour du soir :
+
 - **Sur le réel, la meilleure est E020 F** (taux de pics par fenêtres, groupes par modes) : la seule avec E018 et
   E020 P à séparer les deux sphères de calibration, la meilleure sur `moka_pot`, et `lego` laissé d'une pièce. Mais
   le réel n'a que deux cas à plusieurs matières.

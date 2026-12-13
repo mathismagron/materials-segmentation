@@ -7,13 +7,17 @@ Une des méthodes du projet, sur la branche `methode/ajustement-physique`. Le pr
 
 - On rassemble, pour chaque point de la surface, toutes ses mesures sur toutes les vues et toutes les LED.
 - Un ajustement physique par objet cherche quelques lobes de reflet partagés. Chaque point a sa propre couleur
-  diffuse, ajustée pour chaque hypothèse de matériau. L'invariance à la couleur reste à vérifier hors modèle
-  (E016).
+  diffuse, ajustée pour chaque hypothèse de matériau. L'invariance à la couleur se vérifie par le contrôle d'E032,
+  obligatoire pour toute méthode.
 - Un encodeur appris par point est prévu en complément. Il n'est pas commencé.
 
 La proposition complète est dans `proposition-methode.md`. Elle n'est pas validée par les encadrants.
 
-## État au 2026-12-13
+**Pour savoir où en est la méthode et ce qu'on peut en attendre, lire d'abord
+[etat-et-perspectives.md](etat-et-perspectives.md)** (bilan du 2026-12-13 : méthodes, leçons, problèmes ouverts,
+perspectives, calendrier jusqu'au 2027-01-26).
+
+## État au 2026-12-13 (soir)
 
 | Étape de la proposition | État |
 |---|---|
@@ -29,6 +33,8 @@ La proposition complète est dans `proposition-methode.md`. Elle n'est pas valid
 | Comparaison de toutes les méthodes sur le banc du cluster | E026. Aucune ne gagne partout. Meilleure existante : E024 (mIoU moyenne de 0,764) |
 | Lobe par point à amplitude libre, nombre par les ancres | E027 (`matseg/lobes.py`), réglée sur le banc : 0,849. Données non vues (E028, E029) : meilleure mIoU sous géométrie dégradée, mais sur-segmente le réel. Hors chaîne |
 | Nombre de matériaux décidé contre des placebos de l'objet | E030 (fusion des groupes d'E027) puis E031 (fusion de petites régions), `matseg/placebo.py`. Règlent la sur-segmentation des surfaces brillantes réelles. E031 sépare les deux sphères (0,98) et `moka_pot` (0,64), mais coupe `lego` par la couleur. Non validées, hors chaîne. Note : `piste-decision-auto-calibree.md` |
+| Contrôle par changement de couleur | E032 (`matseg/controle_couleur.py`), obligatoire pour toute méthode. Seule E018 le tient sur les deux géométries. E020 suit la couleur. Les méthodes à lobe coupent une matière par la géométrie et basculent avec le bruit |
+| Diffus sans couleur par construction | E033 à E035 (`matseg/invariant.py`). Ferme la fuite par la forme du diffus (test unitaire), pas l'effet du bruit. Ne tiennent pas le contrôle |
 | D à H. Encodeur appris, hybride, palier à une vue, validation, références | À faire |
 
 Deux chaînes existent dans `matseg/chaine.py` :
@@ -62,6 +68,10 @@ Les deux scènes cibles ont servi au développement. Le transfert aux photos res
 | [Tableau de bord](tableau-de-bord.md), `tableau-de-bord.json` | Notes par capacité et par jeu (banc, géométrie dégradée, réel), à côté de « tout en un groupe ». Généré par `matseg/tableau_de_bord.py` |
 | `matseg/reel.py` | E029 : toutes les méthodes sur les objets réels de MARTINE, même lanceur et même notation que le banc |
 | `matseg/banc_cluster.py` | E026 et E028 : lecture du banc au format de MARTINE, toutes les méthodes sur les mêmes mesures, notation et bilan |
+| [État et perspectives](etat-et-perspectives.md) | Bilan du 2026-12-13 : où on en est, ce qu'on a appris, perspectives |
+| `matseg/controle_couleur.py` | E032 : contrôle par changement de couleur, sans rendu, sur une géométrie réelle |
+| `matseg/invariant.py` | E033 à E035 : diffus retiré sans couleur, lobe gris, gains des LED estimés sur l'objet |
+| `outils/` | Copie fiable des tables depuis le montage de la VM (lectures courtes sans erreur) |
 | `matseg/placebo.py` | E030 et E031 : nombre de matériaux décidé par un gain sur poses réservées contre des coupes placebo de l'objet |
 | [Piste de décision auto-calibrée](piste-decision-auto-calibree.md) | État de l'art sur le choix du nombre de matériaux sous modèle faux, et proposition à l'origine d'E030 et E031 |
 | `matseg/lobes.py` | E027 : lobe de reflet par point à amplitude libre, candidats, ancres, propagation. Lanceur sur le réel (E028) |
