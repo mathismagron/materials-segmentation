@@ -56,8 +56,12 @@ def regler_cycles(scene, desc, args):
                     break
             except TypeError:
                 continue
+        gpus = [d for d in prefs.devices if d.type == prefs.compute_device_type]
+        if not gpus:
+            raise RuntimeError("aucun GPU vu par Cycles")
         for d in prefs.devices:
-            d.use = d.type != "CPU"
+            d.use = d in gpus
+        print(f"GPU {prefs.compute_device_type} : {', '.join(d.name for d in gpus)}", flush=True)
     c.samples = args.echantillons or desc["echantillons"]
     c.use_adaptive_sampling = False
     c.use_denoising = False

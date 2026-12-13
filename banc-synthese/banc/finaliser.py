@@ -1,0 +1,150 @@
+"""Met une scène rendue au format de MARTINE : images bruitées, images noires, masques, caméras, maillage, vérité.
+
+Lit `verite/brut/` (sortie de `blender/rendre.py`) et écrit `mvps/d8/`, `gt/` et `verite/pose_KK/`.
+"""
+
+import argparse
+import json
+import shutil
+
+import matplotlib.image as mpimg
+import numpy as np
+import trimesh
+from scipy.ndimage import distance_transform_edt
+
+from banc.commun import MARGE_FOND_PX, N_LED, OBJET_MODELE, TIER, ecrire_exr, lire_exr, martine, synthetique
+from banc.verifier import verite_pose
+
+N_POINTS_GT = 1_000_000
+
+
+def ecrire_png(chemin, image):
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    mpimg.imsave(chemin, image, cmap="gray", vmin=0, vmax=255)
+
+
+def ecrire_png_gris(chemin, image):
+    from PIL import Image
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(image.astype(np.uint8), mode="L").save(chemin)
+
+
+def sfm_synthetique(n_poses):
+    """Le sfm.json de rock en d8, réduit à ce que lisent les méthodes : une vue par image, les poses, la caméra."""
+    sfm = json.loads((martine() / OBJET_MODELE / "mvps" / TIER / "sfm.json").read_text(encoding="utf-8"))
+    vues = {}
+    for v in sfm["views"]:
+        k = int(v["path"].split("pose_")[1][:2])
+        vues.setdefault(k, v)
+    intr = next(i for i in sfm["intrinsics"] if i["intrinsicId"] == vues[0]["intrinsicId"])
+    intr = {c: intr[c] for c in ("intrinsicId", "width", "height", "sensorWidth", "sensorHeight", "type",
+                                 "focalLength", "pixelRatio", "principalPoint", "distortionParams",
+                                 "distortionType", "undistortionType", "locked") if c in intr}
+    poses = {p["poseId"]: p for p in sfm["poses"]}
+    views = []
+    for k in range(n_poses):
+        for j in range(N_LED):
+            views.append({"viewId": str(100000 + k * 100 + j), "poseId": vues[k]["poseId"],
+                          "intrinsicId": intr["intrinsicId"], "path": f"images/pose_{k:02d}/lighting_{j:02d}.exr",
+                          "width": intr["width"], "height": intr["height"]})
+    return {"version": sfm["version"], "intrinsics": [intr], "views": views,
+            "poses": [poses[vues[k]["poseId"]] for k in range(n_poses)],
+            "note": "banc de synthèse : caméras de martine/rock/mvps/d8, maillage dans W = diag(1, -1, -1) fois ce repère"}
+
+
+def images_noires(images, noire, masque):
+    """Règle de MARTINE : p99 de (image − noire) dans le masque sous 2 % de la médiane des 30 LED de la pose."""
+    p99 = np.array([np.percentile((im - noire)[masque], 99) for im in images])
+    return np.flatnonzero(p99 < 0.02 * np.median(p99))
+
+
+def finaliser(nom, supprimer_brut=False):
+    dossier = synthetique() / nom
+    verite = dossier / "verite"
+    brut = verite / "brut"
+    desc = json.loads((verite / "scene.json").read_text(encoding="utf-8"))
+    reglages = json.loads((synthetique() / "sources" / "reglages_martine.json").read_text(encoding="utf-8"))
+    a, b = np.array(reglages["bruit"]["a"]), np.array(reglages["bruit"]["b"])
+    o = np.array(reglages["bruit"]["decalage_noir"])
+    mvps = dossier / "mvps" / TIER
+    n_poses = len(desc["poses"])
+    noires_scene = {}
+    for k in range(n_poses):
+        d = brut / f"pose_{k:02d}"
+        if not (d / "fait").exists():
+            raise FileNotFoundError(f"pose {k:02d} non rendue : {d}")
+        v = verite_pose(brut, k)
+        masque = v["objet"] > 0.5
+        zone = distance_transform_edt(~masque) <= MARGE_FOND_PX
+        hasard = np.random.default_rng([desc["graine"], k])
+        noire = np.where(zone[..., None], o + hasard.normal(size=zone.shape + (3,)) * np.sqrt(a), 0.0)
+        noire = np.clip(noire, 0, 1).astype(np.float32)
+        ecrire_exr(mvps / "dark" / f"pose_{k:02d}.exr", noire)
+        images = []
+        for j in range(N_LED):
+            propre = np.maximum(lire_exr(d / f"led_{j:02d}.exr").astype(np.float64), 0)
+            bruit = hasard.normal(size=propre.shape) * np.sqrt(a + b * propre)
+            image = np.where(zone[..., None], np.clip(propre + o + bruit, 0, 1), 0.0).astype(np.float32)
+            ecrire_exr(mvps / "images" / f"pose_{k:02d}" / f"lighting_{j:02d}.exr", image)
+            images.append(image)
+        ecrire_png_gris(mvps / "masks" / f"pose_{k:02d}.png", masque * 255)
+        for j in images_noires(images, noire, masque):
+            noires_scene.setdefault(str(int(j)), []).append(k)
+
+        p = verite / f"pose_{k:02d}"
+        identifiant = np.rint(v["materiau"]).astype(np.uint8)
+        ecrire_png_gris(p / "materiau.png", identifiant)
+        voisins = [np.roll(np.roll(identifiant, dy, 0), dx, 1) for dy in (-1, 0, 1) for dx in (-1, 0, 1)]
+        pur = np.all([x == identifiant for x in voisins], 0) & (identifiant > 0)
+        ecrire_png_gris(p / "purete.png", pur * 255)
+        ecrire_exr(p / "albedo.exr", v["albedo"][..., :3])
+        ecrire_exr(p / "normale.exr", v["normale"], demi=False)
+        profondeur = np.where(v["profondeur"] < 1e9, v["profondeur"], 0)
+        ecrire_exr(p / "profondeur.exr", profondeur, demi=False)
+        print(f"pose {k:02d} finalisée", flush=True)
+
+    shutil.copyfile((synthetique() / "sources" / "reglages_martine.json"), verite / "reglages_martine.json")
+    sfm = sfm_synthetique(n_poses)
+    (mvps / "sfm.json").write_text(json.dumps(sfm, indent=1, ensure_ascii=False), encoding="utf-8")
+
+    g = np.load(verite / "geometrie.npz")
+    maillage = trimesh.Trimesh(g["sommets"], g["faces"], process=False)
+    (dossier / "gt").mkdir(exist_ok=True)
+    maillage.export(verite / "maillage_exact.ply")
+    shutil.copyfile(verite / "maillage_exact.ply", dossier / "gt" / "gt.ply")
+    np.save(verite / "materiau_faces.npy", g["materiau_face"].astype(np.uint8) + 1)
+    points, faces = trimesh.sample.sample_surface(maillage, N_POINTS_GT, seed=desc["graine"])[:2]
+    np.save(dossier / "gt" / "gt_pcd.npy", np.asarray(points, np.float32))
+    np.save(verite / "materiau_pcd.npy", g["materiau_face"][faces].astype(np.uint8) + 1)
+    np.save(verite / "couleur_pcd.npy", g["couleur_coin"][faces, 0].astype(np.float16))
+    materiaux = {"identifiants": "0 = fond et plateau, k = desc['materiaux'][k - 1]",
+                 "materiaux": desc["materiaux"], "piege": desc["piege"], "notes": desc["notes"]}
+    (verite / "materiaux.json").write_text(json.dumps(materiaux, indent=1, ensure_ascii=False), encoding="utf-8")
+
+    calibration = synthetique() / "calibration" / "lights"
+    calibration.mkdir(parents=True, exist_ok=True)
+    for f in ("anisotropic.json", "isotropic.json", "README.md"):
+        shutil.copyfile(martine() / "calibration" / "lights" / f, calibration / f)
+    exclusions_martine = json.loads((martine() / "docs" / "mvps_led_exclusions.json").read_text(encoding="utf-8"))
+    chemin = synthetique() / "docs" / "mvps_led_exclusions.json"
+    chemin.parent.mkdir(exist_ok=True)
+    exclusions = json.loads(chemin.read_text(encoding="utf-8")) if chemin.exists() else {
+        "description": "Banc de synthèse : mêmes LED 24 et 25 que MARTINE (all_objects), images noires mesurées "
+                       "sur chaque scène avec la règle de MARTINE (per_object).",
+        "all_objects": exclusions_martine["all_objects"],
+        "per_object": {"rule": exclusions_martine["per_object"]["rule"], "objects": {}},
+        "camera_elevation_deg": exclusions_martine["camera_elevation_deg"],
+    }
+    exclusions["per_object"]["objects"][nom] = {j: sorted(p) for j, p in sorted(noires_scene.items())}
+    chemin.write_text(json.dumps(exclusions, indent=1, ensure_ascii=False), encoding="utf-8")
+    if supprimer_brut:
+        shutil.rmtree(brut)
+    print(f"{nom} : images noires {exclusions['per_object']['objects'][nom]}")
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("scene")
+    ap.add_argument("--supprimer-brut", action="store_true")
+    a = ap.parse_args()
+    finaliser(a.scene, a.supprimer_brut)

@@ -46,8 +46,13 @@ def rayons_pixels(cam, k, px, py):
 
 
 def verite_pose(brut, k):
-    parts = lire_exr(brut / f"pose_{k:02d}" / "verite.exr")
-    return {nom.split(".")[0]: v for nom, v in parts.items()}
+    canaux = lire_exr(brut / f"pose_{k:02d}" / "verite.exr")
+    sortie = {}
+    for nom in sorted(canaux):
+        couche, _, canal = nom.partition(".")
+        sortie.setdefault(couche, []).append((canal, canaux[nom]))
+    return {c: (v[0][1] if len(v) == 1 and v[0][1].ndim == 2 else
+                v[0][1] if len(v) == 1 else np.stack([x for _, x in sorted(v)], -1)) for c, v in sortie.items()}
 
 
 def cache_par_plateau(desc, cam, leds, k, P):
@@ -124,7 +129,124 @@ def somme(scene, brut, poses):
             "ok": bool(np.percentile(e, 99) < 0.01)}
 
 
-CONTROLES = {"radiometrie": radiometrie, "somme": somme}
+def bruit_mc(scene, brut, poses, brut2=None):
+    """Bruit de Monte-Carlo par LED (deux graines) rapporté au bruit de capteur de MARTINE au même niveau."""
+    reglages = json.loads((synthetique() / "sources" / "reglages_martine.json").read_text(encoding="utf-8"))
+    a, b = np.array(reglages["bruit"]["a"]), np.array(reglages["bruit"]["b"])
+    rapports, relatifs = [], []
+    for k in poses:
+        objet = binary_erosion(verite_pose(brut, k)["objet"] > 0.999, iterations=1)
+        for j in range(N_LED):
+            I1 = lire_exr(brut / f"pose_{k:02d}" / f"led_{j:02d}.exr")[objet].astype(np.float64)
+            I2 = lire_exr(brut2 / f"pose_{k:02d}" / f"led_{j:02d}.exr")[objet].astype(np.float64)
+            m = (I1 + I2) / 2
+            s = np.all(m > 0.002, 1)
+            if s.sum() < 100:
+                continue
+            ecart = np.abs(I1[s] - I2[s]) / np.sqrt(2)
+            capteur = np.sqrt(a + b * m[s])
+            rapports.append(1.4826 * np.median(ecart / capteur, 0))
+            relatifs.append(1.4826 * np.median(ecart / m[s], 0))
+    rapports, relatifs = np.array(rapports), np.array(relatifs)
+    return {
+        "mc_sur_capteur_median": np.median(rapports, 0).tolist(),
+        "mc_sur_capteur_q90": np.percentile(rapports, 90, 0).tolist(),
+        "mc_relatif_median": np.median(relatifs, 0).tolist(),
+        "n_images": len(rapports),
+        "ok": bool(np.median(rapports) < 0.5),
+    }
+
+
+def lancer_rayons(sfm_cam, k, maillage, rayons, sous=2, cadre=None):
+    """Rayons par les sous-pixels d'un cadre, avec les caméras du sfm.json écrit. Renvoie la face touchée ou -1."""
+    x0, x1, y0, y1 = cadre
+    decal = (np.arange(sous) + 0.5) / sous - 0.5
+    xs = (np.arange(x0, x1)[:, None] + decal).ravel()
+    ys = (np.arange(y0, y1)[:, None] + decal).ravel()
+    gx, gy = np.meshgrid(xs, ys)
+    d = normer(np.c_[(gx.ravel() - sfm_cam.cx) / sfm_cam.f, (gy.ravel() - sfm_cam.cy) / sfm_cam.f,
+                     np.ones(gx.size)] @ sfm_cam.R[k].T)
+    o = np.broadcast_to(sfm_cam.C[k], d.shape)
+    face = np.full(gx.size, -1)
+    i_rayon, i_face = rayons.intersects_id(o, d, multiple_hits=False)[:2]
+    face[i_rayon] = i_face
+    return face.reshape(gy.shape)
+
+
+def cameras_et_verite(scene, brut, poses):
+    """Silhouette et matériau du maillage exact, lancés avec le sfm.json écrit, contre le masque et materiau.png."""
+    import matplotlib.image as mpimg
+    verite, desc = charger(scene)
+    dossier = synthetique() / scene
+    sfm_cam = lire_sfm(dossier / "mvps" / "d8" / "sfm.json")
+    maillage = trimesh.load(verite / "maillage_exact.ply", process=False)
+    rayons = RayMeshIntersector(maillage)
+    materiau_face = np.load(verite / "materiau_faces.npy")
+    iou, decalages, accords, sous = [], [], [], 4
+    for k in poses:
+        c = desc["cadres"][k]
+        cadre = (c["x0"], c["x1"], c["y0"], c["y1"])
+        face = lancer_rayons(sfm_cam, k, maillage, rayons, sous, cadre)
+        h, w = c["y1"] - c["y0"], c["x1"] - c["x0"]
+        couverture = (face >= 0).reshape(h, sous, w, sous).mean((1, 3))
+        objet = verite_pose(brut, k)["objet"][c["y0"]:c["y1"], c["x0"]:c["x1"]]
+        masque = mpimg.imread(dossier / "mvps" / "d8" / "masks" / f"pose_{k:02d}.png")[c["y0"]:c["y1"], c["x0"]:c["x1"]] > 0.5
+        a, b = couverture > 0.5, masque
+        iou.append((a & b).sum() / (a | b).sum())
+        yy, xx = np.mgrid[:h, :w]
+        centre = lambda m: np.array([(xx * m).sum(), (yy * m).sum()]) / m.sum()
+        decalages.append(centre(objet) - centre(couverture))
+        centre_face = face[sous // 2::sous, sous // 2::sous]
+        attendu = np.where(centre_face >= 0, materiau_face[np.maximum(centre_face, 0)], 0)
+        lu = mpimg.imread(verite / f"pose_{k:02d}" / "materiau.png")
+        lu = np.rint(lu * 255).astype(int) if lu.dtype != np.uint8 else lu.astype(int)
+        pur = mpimg.imread(verite / f"pose_{k:02d}" / "purete.png")[c["y0"]:c["y1"], c["x0"]:c["x1"]] > 0.5
+        lu = lu[c["y0"]:c["y1"], c["x0"]:c["x1"]]
+        accords.append(((lu == attendu)[pur].mean(), (lu == attendu)[attendu > 0].mean()))
+    decalages, accords = np.array(decalages), np.array(accords)
+    resultat = {
+        "poses": poses,
+        "iou_silhouette_min": float(np.min(iou)),
+        "decalage_centre_px_moyen": decalages.mean(0).tolist(),
+        "decalage_centre_px_max": float(np.abs(decalages).max()),
+        "accord_materiau_pixels_purs_min": float(accords[:, 0].min()),
+        "accord_materiau_tous_pixels_min": float(accords[:, 1].min()),
+    }
+    resultat["ok"] = bool(resultat["iou_silhouette_min"] > 0.99 and resultat["decalage_centre_px_max"] < 0.1
+                          and resultat["accord_materiau_pixels_purs_min"] > 0.999)
+    return resultat
+
+
+def lecteur(scene, brut, poses, chemin_lecteur=None):
+    """Scène relue par le lecteur de la méthode « ajustement physique », racine déplacée sur synthetic/.
+    Sur une sphère de Lambert : rvb / (E n·l) doit valoir k couleur albédo / π."""
+    spec = importlib.util.spec_from_file_location("mesures_methode", chemin_lecteur)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    class Racine:
+        def __truediv__(self, nom):
+            return synthetique() if nom == "martine" else racine() / nom
+
+    module.racine = lambda: Racine()
+    _, desc = charger(scene)
+    s = module.charger_scene(scene, "d8")
+    points, normales, n_geo = module.echantillonner_points(s, 20000, 0, 0.25)
+    attendu = desc["exposition"]["k"] * np.array(desc["leds"]["couleur"]) * 0.5 / np.pi
+    rapports = []
+    for k in poses:
+        i, col = module.mesures_pose(s, k, points, normales, n_geo)
+        bon = (col["drapeaux"] == 0) & (col["nl"] > 0.3)
+        rapports.append(col["rvb_E"][bon] / col["nl"][bon][:, None] / attendu)
+    r = np.concatenate(rapports)
+    resultat = {"poses": poses, "n_mesures": len(r), "rapport_moyen": r.mean(0).tolist(),
+                "rapport_median": np.median(r, 0).tolist(), "rapport_q05_q95": np.percentile(r, [5, 95], 0).tolist()}
+    resultat["ok"] = bool(np.all(np.abs(r.mean(0) - 1) < 0.02))
+    return resultat
+
+
+CONTROLES = {"radiometrie": radiometrie, "somme": somme, "bruit_mc": bruit_mc, "cameras_et_verite": cameras_et_verite,
+             "lecteur": lecteur}
 
 
 def principal():
@@ -132,14 +254,19 @@ def principal():
     ap.add_argument("scene")
     ap.add_argument("--brut")
     ap.add_argument("--poses", type=int, nargs="*", default=[0])
-    ap.add_argument("--controles", nargs="*", default=list(CONTROLES))
+    ap.add_argument("--brut2", help="second rendu, autre graine, pour le bruit de Monte-Carlo")
+    ap.add_argument("--lecteur", help="mesures.py de la méthode « ajustement physique », pour le contrôle lecteur")
+    ap.add_argument("--controles", nargs="*", default=["radiometrie", "somme"])
     a = ap.parse_args()
     verite, _ = charger(a.scene)
     brut = Path(a.brut) if a.brut else verite / "brut"
     sortie = verite / "controles.json"
     resultats = json.loads(sortie.read_text(encoding="utf-8")) if sortie.exists() else {}
     for nom in a.controles:
-        resultats[nom] = CONTROLES[nom](a.scene, brut, a.poses)
+        options = {"brut2": Path(a.brut2)} if nom == "bruit_mc" else {}
+        if nom == "lecteur":
+            options = {"chemin_lecteur": a.lecteur}
+        resultats[nom] = CONTROLES[nom](a.scene, brut, a.poses, **options)
         print(nom, json.dumps(resultats[nom], ensure_ascii=False))
     sortie.write_text(json.dumps(resultats, indent=1, ensure_ascii=False), encoding="utf-8")
 
