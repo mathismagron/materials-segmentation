@@ -39,6 +39,9 @@ Règles :
 - Suite du même jour (E020) : estimer les groupes sans morceaux fixes donne le bon nombre de matériaux sur 11
   à 12 des 14 chimères nouvelles, et tient une grande frontière dans 7 scènes sur 10. Critères figés
   non tenus : les petites zones et les bandes étroites échappent. Rien n'entre dans la chaîne.
+- Relecture indépendante d'E018 à E020 puis contrôle sur `lego` (E021), le même jour : la preuve par pics voit
+  le plastique de `lego` comme brillant et ne le coupe pas par couleur, mais son taux dépend de la géométrie.
+  Un flanc presque sans mesure proche du reflet est pris pour une autre matière avec le découpage figé.
 - `moka_pot` a 3 matériaux et non 2 : sa soupape dorée est un autre métal (Q14). Elle est « sans avis » dans
   l'annotation depuis le 2026-12-13.
 - Pas commencé : rugosité variable (S17), relief fin (S14), BRDF mesurées MERL (S15), encodeur appris (étape D).
@@ -826,6 +829,19 @@ qui sont propres à cette méthode.
   le contrôle le plus dur et le moins cher. Rien de cela n'est lancé.
 - À juger par xelema : l'annotation de `moka_pot` (pièce de fixation, bouton), et la suite.
 
+### 2026-12-13 Contrôle de la preuve par pics sur `lego` (E021)
+
+- Auteur : xelema, avec un agent. Branche : `exp/E021-pics-sur-lego`, partie de `exp/E020-groupes-par-fenetres`.
+- Choix de xelema après la relecture indépendante : lancer `matseg.pics` tel quel sur `lego_d8`.
+- Fiche figée avant tout calcul (`b0fc487`), avec ses prévisions. Code : `matseg/profil.py`,
+  `tests/test_profil.py`. Il recompte les pics d'E018 par angle, par diffus et par masque, sans rien décider.
+- Résultat : critères non tenus. 2 groupes avec la graine figée, 1 avec les 6 autres découpages. La cause est la
+  géométrie d'un flanc, pas la couleur. Et le profil des pics de `lego` selon l'angle est bien plus plat que
+  celui de la boule. Détail dans la fiche.
+- Les quatre branches `exp/E018` à `exp/E021` s'empilent. Aucune n'est fusionnée ni poussée : en attente de
+  l'accord de xelema.
+- Reste à faire : voir « Prochaines étapes ». Aucun nouvel essai n'est lancé d'office.
+
 ## Expériences
 
 Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont appris sur Blender est dans
@@ -853,7 +869,7 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E018 | 2026-12-13 | Une preuve par pics de reflet net, mise en commun par morceaux de surface, donne-t-elle le bon nombre de matériaux sur le réel ? | critères figés tenus : deux sphères en 2 matériaux (100 % de chaque sphère), chaque sphère seule et `rock` en 1. `moka_pot` en 2, ARI indicatif de 0,64, instable selon le découpage. Pas une validation : trois objets, sphères non testées à l'aveugle |
 | E019 | 2026-12-13 | Les pics d'E018, lus point par point, placent-ils une frontière de matière sans arête ? | non : critères figés non tenus. La coupe de graphe lisse tout sur une sphère chimère (1 matériau sur 8 scènes). Une fenêtre glissante place la frontière (89 à 93 % côté mat), mais le regroupement par morceaux d'E018 se trompe de nombre de groupes quand les morceaux chevauchent la frontière |
 | E020 | 2026-12-13 | Peut-on estimer les groupes sans morceaux fixes, et tenir une frontière sans arête ? | non : critères figés non tenus, mais mieux que les morceaux fixes. Nombre de matériaux juste sur 11 (modes des fenêtres) et 12 (mélange sur les points) des 14 chimères nouvelles. Les modes perdent une tache de boule de 3 %, le mélange perd une minorité mate |
-| E021 | 2026-12-13 | Sur `lego`, la preuve par pics d'E018, inchangée, donne-t-elle un seul plastique, et dépend-elle de la couleur ? | en cours, méthode et critères figés avant le calcul |
+| E021 | 2026-12-13 | Sur `lego`, la preuve par pics d'E018, inchangée, donne-t-elle un seul plastique, et dépend-elle de la couleur ? | non : 2 groupes avec la graine figée, 1 groupe avec les 6 autres découpages. La coupure vient de la géométrie d'un flanc, pas de la couleur (facteur 1,7 entre briques sombres et claires). Près du reflet, `lego` ne donne un pic que 17 à 19 fois sur 100, contre 100 pour la boule |
 
 Gabarit d'une fiche :
 
@@ -2384,11 +2400,95 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
     noir et un support blanc pour un vernis net. Pour un reflet moins net, l'écart attendu est plus grand, et
     le facteur 3 peut être franchi
   - zone `transparent` : taux différent de celui des briques opaques, sens inconnu.
-- Méthode et paramètres (commande exacte, commit) : à remplir après le lancement.
+- Méthode et paramètres : fiche figée au commit `b0fc487`, code au commit `4325b28` (`matseg/profil.py`, et
+  `matseg/pics.py` qui renvoie en plus le diffus de chaque point, sans autre changement). Sur processeur, 25 s
+  par commande.
+
+  ```
+  uv run python -m matseg.pics lego_d8 --sortie runs/E021_pics_lego
+  uv run python -m matseg.profil lego_d8
+  uv run pytest
+  ```
 - Métriques : nombre de groupes, taux de pics par morceau, par classe d'angle, par classe de diffus, par zone.
-- Sorties : `runs/E021_pics_lego/`
-- Résultats : à remplir.
-- Conclusion et suite : à remplir.
+- Sorties : `runs/E021_pics_lego/` (`lego_d8.json`, `lego_d8_profil.json`, étiquettes, deux figures).
+- Résultats :
+  - **Critères figés non tenus : C1 et C2 échouent, C3 tient.**
+  - **C1, non tenu.** 2 groupes : 18 247 points et 1 753 points. Le petit groupe est un seul morceau, sans
+    rapport avec les briques transparentes : le masque `transparent` y pèse 2,2 %, contre 11,4 % dans l'objet.
+    Il est à 97 % dans le masque `specular`. Lu sur la figure : un flanc vertical du modèle.
+  - **C2, non tenu.** Les 6 variantes de découpage donnent 1 groupe. La graine 0 est la seule à en donner 2.
+  - **C3, tenu.** Taux sur la bande de 10° par classe de diffus, de la plus sombre à la plus claire :
+
+    | Albédo gris médian | Mesures | Taux sur la bande | Taux à moins de 2° |
+    |---|---|---|---|
+    | 0,07 | 24 114 | 2,48 % | 15,5 % (115 sur 741) |
+    | 0,17 | 15 381 | 3,01 % | 30,7 % (132 sur 430) |
+    | 0,28 | 14 968 | 1,85 % | 15,5 % (43 sur 278) |
+    | 0,38 | 19 879 | 1,12 % | 15,6 % (86 sur 550) |
+    | 0,54 | 14 497 | 1,46 % | 16,9 % (46 sur 272) |
+
+    Facteur 1,7 entre la plus sombre et la plus claire, 2,7 entre les deux extrêmes du tableau. Le taux baisse
+    bien quand le diffus monte, comme prévu, sans franchir le facteur 3. À moins de 2° du reflet, l'effet
+    disparaît (15 à 17 %, sauf une classe à 31 %). La couleur joue donc sur les ailes du reflet, pas sur son
+    centre.
+  - Les taux ne sont pas au plancher : 2,12 % sur l'objet, 0,67 à 4,08 % pour les 7 morceaux du grand groupe.
+    Le plastique est vu comme brillant. Prévision juste, sauf que deux morceaux dépassent la boule (3,4 %).
+  - **Cause de la coupure fausse : la géométrie (D1 de la relecture).** Par morceau, trié :
+
+    | Morceau | Mesures de la bande | Part à moins de 2° | Taux à moins de 2° | Taux sur la bande | Groupe |
+    |---|---|---|---|---|---|
+    | 3 | 5 775 | 0,36 % | 0 % (0 sur 21) | 0,10 % | petit |
+    | 2 | 6 150 | 0,81 % | 8,0 % | 0,67 % | grand |
+    | 7 | 10 619 | 1,81 % | 9,9 % | 1,02 % | grand |
+    | 1 | 14 801 | 2,20 % | 5,8 % | 1,72 % | grand |
+    | 4 | 13 487 | 2,97 % | 20,5 % | 1,74 % | grand |
+    | 6 | 22 685 | 3,40 % | 20,5 % | 2,53 % | grand |
+    | 5 | 8 122 | 2,50 % | 27,1 % | 3,48 % | grand |
+    | 0 | 11 933 | 2,69 % | 28,0 % | 4,08 % | grand |
+
+    - la part des mesures proches du reflet varie d'un facteur 9 entre morceaux (0,36 à 3,4 %). Sur la boule,
+      elle va de 3,7 à 4,1 %. Le taux sur la bande suit cette part (corrélation de rang de 0,81)
+    - le morceau 3 n'a que 21 mesures à moins de 2° du reflet. Son taux retombe au plancher (0,13 %), 5 fois
+      sous le morceau suivant, et la règle coupe. Rien ne dit que sa matière diffère : la bande ne l'a
+      presque pas regardé là où un reflet se voit
+    - réserve : 0 pic sur 21 mesures proches reste peu probable si ce flanc brillait comme les morceaux à 20 %
+      et plus (1 % de chances), et banal au niveau du morceau 1 (28 %). Non tranché.
+  - **Près du reflet, `lego` ne répond pas comme la boule.** Taux de pics par classe d'angle, tout l'objet :
+
+    | Angle au reflet | Mesures | Pics | Taux | Boule (relecture) |
+    |---|---|---|---|---|
+    | moins de 1° | 556 | 94 | 16,9 % | 100 % |
+    | 1 à 1,5° | 671 | 127 | 18,9 % | 96 % |
+    | 1,5 à 2° | 1 057 | 206 | 19,5 % | 50 % |
+    | 2 à 3° | 3 262 | 489 | 15,0 % | 7 % |
+    | 3 à 4° | 4 964 | 429 | 8,6 % | 0,5 % |
+    | 4 à 6° | 16 479 | 390 | 2,4 % | 0,01 % |
+    | 6 à 10° | 66 583 | 252 | 0,4 % | 0 |
+
+    - le profil est plat jusqu'à 3°, puis s'étale : un pic de `lego` est à 3,1° du reflet en médiane, 6,4° au
+      9e décile. 1,6 % des pics sont saturés
+    - à moins de 2° du reflet, 81 % des mesures ne sont pas des pics. L'absence de pic près du reflet n'est donc
+      pas une preuve forte sur cet objet, contrairement à la boule. Causes possibles, non départagées : normales
+      du maillage scanné moins justes que celles d'une sphère exacte, reflets lissés en d8, tenons et arêtes,
+      reflet réellement plus large
+  - Par zone des masques, taux sur la bande et à moins de 2° : `specular` 2,32 % et 33 %, aucun masque 1,79 % et
+    14 %, `transparent` 4,52 % et 38 % (13 mesures proches seulement). Aucun écart d'un facteur 3 sur la bande.
+    Les briques transparentes ne se détachent pas par cette preuve.
+  - Taux témoin de l'objet : 0,13 %, jusqu'à 0,32 % sur un morceau. C'est plus que sur `rock` (0) : il y a des
+    pics loin du reflet, non expliqués (inter-réflexions entre briques, tenons).
+- Conclusion et suite :
+  - Échec au sens des critères. La preuve d'E018, inchangée, voit bien un plastique brillant et ne le coupe pas
+    par couleur. Mais elle le coupe une fois sur sept selon le découpage, pour une raison de géométrie.
+  - Le défaut D1 de la relecture est confirmé sur un objet réel : le taux sur la bande de 10° mesure autant la
+    répartition des angles d'un morceau que sa matière.
+  - Le défaut D2 (albédo) est réel mais ne suffit pas à couper ici : facteur 1,7 à 2,7, sous le facteur 3.
+  - Le remède proposé par la relecture, décider sur les mesures à moins de 1,5 à 2° du reflet, ne se transpose
+    pas tel quel : sur `lego`, ces mesures ne sont des pics que 17 à 19 fois sur 100, et elles sont rares
+    (2,4 % de la bande, 0,4 % sur un flanc). Un profil de pics selon l'angle, estimé par groupe, reste une
+    idée à essayer, rien de plus.
+  - Mesuré : tous les chiffres ci-dessus, sur un seul objet, en d8, à 20 000 points. Supposé : que le flanc du
+    petit groupe soit du même plastique que le reste (aucune annotation), et les causes du profil plat.
+  - Rien n'entre dans la chaîne. Aucun nouvel essai n'est lancé d'office.
 
 ## Bibliographie
 
@@ -2524,9 +2624,12 @@ Ce qui est fait est résumé dans « État au 2026-12-13 », en tête, et détai
    - E019 a mesuré la limite des morceaux fixes : ils ne tiennent pas une frontière sans arête. E020 a essayé
      deux estimateurs sans morceaux fixes : mieux, mais critères non tenus
    - relecture indépendante d'E018 à E020 faite le 2026-12-13 (journal). Elle propose, à décider par xelema :
-     - lancer `matseg.pics` sans rien changer sur `lego_d8`, prévision écrite avant (briques opaques en 1
-       matériau). Il teste la dépendance à l'albédo et l'effet des faces planes
-     - décider selon l'angle au reflet plutôt que sur toute la bande de 10°, et retirer l'albédo du seuil
+     - lancer `matseg.pics` sans rien changer sur `lego_d8` : fait (E021), critères non tenus. La géométrie
+       d'un flanc coupe le plastique en 2 pour un découpage sur 7. La couleur ne coupe pas
+     - décider selon l'angle au reflet plutôt que sur toute la bande de 10°, et retirer l'albédo du seuil.
+       E021 nuance : près du reflet, `lego` ne donne un pic que 17 à 19 fois sur 100. Avant d'essayer, il
+       faut savoir pourquoi (normales du maillage, lissage du d8, reflet plus large) : comparer d4 et d8, ou
+       regarder les normales estimées, sont deux contrôles peu chers
      - revoir l'annotation de `moka_pot` sur les photos (pièce de fixation de la poignée, bouton brillant)
    - les frontières d'E019 et d'E020 ont été vues : un essai de plus demandera d'autres contrôles, et deux
      sphères ne font que deux matières

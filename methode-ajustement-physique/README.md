@@ -22,7 +22,7 @@ La proposition complète est dans `proposition-methode.md`. Elle n'est pas valid
 | C. Ajustement physique sur le réel | Commencée (E013, E016). `rock` sort en 1 matériau, ce qui seul ne prouve rien (E015). Échoue sur les deux sphères et sur `moka_pot` : le reflet net est mieux mesuré depuis E016, mais pas encore décidé |
 | Revue critique et chaîne révisée | Faites (E015, E016). La chaîne d'origine tombe à 1 matériau sur un contrôle hors de la famille du modèle. La chaîne révisée est la chaîne par défaut depuis le 2026-12-12, sans être validée |
 | Portage sur PyTorch et GPU | Fait pour les parties lourdes (E017). Mêmes étiquettes que le code d'origine |
-| Preuve par pics de reflet, par morceaux de surface | Essai hors chaîne (E018, `matseg/pics.py`). Critères figés tenus sur les deux sphères et sur `rock`. Trois objets seulement, non validé, pas branché sur la chaîne. Ne tient pas une frontière sans arête (E019, `matseg/descente.py`, critères non tenus). Groupes sans morceaux fixes : mieux, critères non tenus (E020, `matseg/groupes.py`) |
+| Preuve par pics de reflet, par morceaux de surface | Essai hors chaîne (E018, `matseg/pics.py`). Critères figés tenus sur les deux sphères et sur `rock`. Trois objets seulement, non validé, pas branché sur la chaîne. Ne tient pas une frontière sans arête (E019, `matseg/descente.py`, critères non tenus). Groupes sans morceaux fixes : mieux, critères non tenus (E020, `matseg/groupes.py`). Sur `lego`, le taux dépend de la géométrie et coupe un flanc à tort (E021, `matseg/profil.py`) |
 | D à H. Encodeur appris, hybride, palier à une vue, validation, références | À faire |
 
 Deux chaînes existent dans `matseg/chaine.py` :
@@ -43,7 +43,7 @@ défaut, pas validée. Chiffres, réserves et suite dans `TRACKER.md`.
 
 | Fichier | Contenu |
 |---|---|
-| `TRACKER.md` | Suivi de la méthode : questions, décisions, journal, expériences E001 à E020, bibliographie, prochaines étapes |
+| `TRACKER.md` | Suivi de la méthode : questions, décisions, journal, expériences E001 à E021, bibliographie, prochaines étapes |
 | `proposition-methode.md` | La méthode proposée, son plan d'expériences, ses critères de réussite |
 | `choix-de-la-methode.md` | Le rapport d'état de l'art qui fonde ce choix de méthode |
 | `mesures-par-point.md` | Le code : comment le lancer, format de la table des mesures, vérifications, temps de calcul, chaîne de segmentation |

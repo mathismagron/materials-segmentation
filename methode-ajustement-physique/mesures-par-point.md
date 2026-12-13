@@ -280,6 +280,16 @@ uv run python -m matseg.groupes --chimere quartier               # une sphère c
 - `--chimere` prend les frontières d'E019 et celles d'E020 : `moitie_45`, `quartier`, `bande_boule`,
   `tache_boule_10`, `tache_mate_10`, `tache_boule_3b`, `tache_mate_3b`.
 
+## Profils du taux de pics (E021)
+
+```
+uv run python -m matseg.profil lego_d8                           # 25 secondes
+```
+
+- Ne décide rien. Recompte les pics d'E018 par classe d'angle au reflet, par classe de diffus du point, par
+  masque de propriétés de MARTINE quand la table en porte, et par morceau. Écrit
+  `runs/E021_pics_lego/<scène>_profil.json`.
+
 ## Temps de calcul, pleine densité et GPU (E017)
 
 ```
