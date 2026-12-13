@@ -255,7 +255,15 @@ sont retenues.
   résolution de la section 3.3. Ce plancher donne une réponse chiffrée et physique à Q15, que les encadrants ont
   demandé de mesurer.
 
-## 8. Références
+## 8. Ce qui a été essayé ensuite
+
+- E030 (fiche du suivi) : la décision placebo de la section 4.3, appliquée aux matériaux d'E027. Sphère brillante et
+  `lego` en 1, mais les deux sphères fusionnées. La statistique est bonne, la recherche non.
+- E031 : la même statistique sur une fusion de petites régions (section 6 et Nock et Nielsen 2004). Deux sphères à
+  0,98 et `moka_pot` à 0,64, mais `lego` coupé par la couleur, par des lobes larges colorés.
+- Les sections 4.1 (plancher par point) et 4.2 (censure) n'ont pas été introduites. Raisons dans la fiche E030.
+
+## 9. Références
 
 Toutes les DOI ont été résolues le 2026-12-13. Aucune n'est marquée comme retirée dans Crossref.
 

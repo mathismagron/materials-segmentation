@@ -58,6 +58,10 @@ Règles :
 - Toutes les méthodes sur le réel (E029) : E020 F est la meilleure (deux sphères séparées, `moka_pot` à 0,78 de mIoU,
   `lego` d'une pièce). Notes par capacité et par jeu dans le [tableau de bord](tableau-de-bord.md), chaque méthode
   décrite dans le [catalogue](catalogue-des-methodes.md).
+- Décision du nombre de matériaux contre l'objet lui-même (E030, E031, 2026-12-13) : un test sur poses réservées
+  contre des coupes placebo de l'objet règle la sur-segmentation d'E027 sur les surfaces brillantes réelles, et E031
+  (fusion de petites régions) sépare les deux sphères (mIoU 0,98) et `moka_pot` (0,64). Mais E031 coupe `lego` par
+  la couleur (fuite d'albédo par les lobes larges colorés) et perd des cas fins du banc. Non validées.
 - La suite est dans « Prochaines étapes », en fin de document.
 
 ## Glossaire
@@ -345,6 +349,7 @@ qui sont propres à cette méthode.
 | 2026-12-13 | Les essais de Mathis, numérotés E018 à E021 sur leurs branches, deviennent E022 à E025 dans ce suivi. Les essais locaux de xelema gardent E018 à E021 | Ordre chronologique : les essais locaux ont été faits le matin, ceux de Mathis l'après-midi. Les noms des branches distantes ne changent pas |
 | 2026-12-13 | Sur le banc, les ombres du plateau sont ajoutées aux mesures à partir de sa géométrie, lue dans `verite/scene.json`, pour toutes les méthodes (E024, E026) | Le plateau occulte les LED basses et n'est pas dans le maillage donné. C'est le dispositif, pas la matière. Sur MARTINE, il faudra le déduire des poses |
 | 2026-12-13 | E027 est figée au commit `ef8fea4` et n'entre pas dans la chaîne par défaut, qui reste E016. Les scènes du banc du cluster sont des données de développement pour E027, plus des données de test | E028 : la méthode sur-segmente le réel. Remarque de xelema contre le sur-apprentissage. À relire par le groupe |
+| 2026-12-13 | E030 et E031 restent hors de la chaîne par défaut, qui reste E016. Toute constante de décision nouvelle doit être physique ou tirée de l'objet traité, pas réglée sur le banc | E030 et E031 : critères figés non tenus. La statistique placebo est informative (diagnostic d'E030), mais E031 coupe `lego` par la couleur. Proposition de l'agent, à relire par le groupe |
 
 ## Journal
 
@@ -955,6 +960,24 @@ qui sont propres à cette méthode.
 - `feat/banc-synthese` n'est pas fusionnée ici : c'est une branche du socle, à porter dans `main` par une demande de
   fusion relue (`AGENTS.md`).
 - Les branches de tâche fusionnées restent à supprimer, après accord, celles de Mathis comprises.
+
+### 2026-12-13 Décision du nombre de matériaux par placebos (E030, E031)
+
+- Auteur : un agent, à la demande de xelema. Branche : `exp/E030-decision-placebo`, partie de
+  `methode/ajustement-physique` (`2d1299a`).
+- Recherche dans l'état de l'art et note `piste-decision-auto-calibree.md` : un mélange mal spécifié invente des
+  composantes (Cai et al. 2021, Miller et Dunson 2019). Proposition : décider le nombre contre l'objet lui-même.
+- E030 puis E031, fiches figées et commitées avant chaque calcul. Résultats et réserves dans les fiches. E031 a été
+  conçue après un diagnostic d'E030 qui regardait le réel : ses chiffres réels ne sont pas un test à l'aveugle.
+- Calcul : dans la VM Linux du PC (Python 3.13, sans PyTorch), sur des copies locales des tables. Le montage du
+  dossier de données renvoie parfois des lectures courtes sans erreur : `cp` tronque sans le dire. Les tables ont été
+  copiées par un script qui vérifie chaque taille, ou réduites aux 6 000 points tirés (même tirage, mêmes mesures :
+  E027 redonne à l'identique ses chiffres d'E029 sur `moka_pot` et les sphères). Ces scripts sont hors dépôt.
+- `runs/E026`, `runs/E028_synthetic` et `runs/E029_reel` ont reçu les clés `e030_placebo_6000` et `e031_regions_6000`.
+  Le tableau de bord est régénéré. E027 a été relancée sur les sphères et `moka_pot` : mêmes chiffres, temps
+  différents.
+- Tests : `tests/test_placebo.py`. Toute la suite passe dans la VM, sauf `tests/test_revisee.py`, qui demande PyTorch.
+- Reste à faire : la fuite d'albédo des lobes larges (fiche E031, suite 1), relecture par le groupe.
 
 ## Expériences
 
@@ -3190,7 +3213,43 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   banc, la bande `s02c` (3 mm, plus étroite qu'une région de 60 points) risque d'être perdue, et la tache de 3 %
   aussi (environ 180 points, trois régions).
 - Commandes : celles d'E030 avec `--methodes e031_regions_6000`.
-- Résultats : à venir.
+- Résultats, au commit `82fc912` (code) :
+
+  | Jeu | E027 | E030 | E031 | Critère |
+  |---|---|---|---|---|
+  | Réel : sphère mate, sphère brillante, `rock` | 1, 3, 1 | 1, 1, 1 | **1, 1, 1** | tenu |
+  | Réel : `lego` | 3 | 1 | **3** | non tenu |
+  | Réel : deux sphères ensemble | 3, mIoU 0,74 | 1, mIoU 0,25 | **3, mIoU 0,98, ARI 0,96** | non tenu (3 groupes, ARI de 0,96 au-dessus de 0,9) |
+  | Réel : `moka_pot` | 5, mIoU 0,25 | 2, mIoU 0,39 | **2, mIoU 0,64** | tenu (0,59 visé) |
+  | Banc du cluster, mIoU moyenne et nombre juste | 0,849, 12/13 | 0,792, 10/13 | 0,764, 9/13 | non tenu |
+  | Géométrie dégradée, mIoU moyenne | 0,668 | 0,505 | 0,494 | non tenu |
+
+  - Score de lecture rapide du tableau de bord (réel) : E031 0,69, E030 0,60, E027 0,33, E020 F 0,80.
+  - Sur les deux sphères, la sphère mate est coupée en deux groupes, sans aucun point de la boule (IoU de 1,0 et
+    0,96 après appariement). La séparation entre les deux objets est donc juste. Le groupe en trop est sur la mate.
+  - **Défaut nouveau, contraire à P1 : `lego` est coupé par la couleur.** Les trois groupes ont des lobes très larges
+    (α de 0,95) aux amplitudes colorées et différentes ([0,51 ; 0,34 ; 0,46] contre [2,15 ; 0,89 ; 1,39]). La sphère
+    mate a aussi des lobes larges colorés, sans bleu (α de 0,63 et 0,72). Un lobe aussi large ressemble à un diffus.
+    Avec une amplitude libre par canal, il absorbe l'écart du vrai diffus à la forme retirée, et cet écart est
+    proportionnel à l'albédo. E027 avait le même défaut en germe, masqué par ses ancres.
+  - Banc : la bande `s02c` est perdue (prévue), la tache de 3 % est gardée, `s06a` passe à 2 matériaux, le bol à 1,
+    `s03` recule de 0,94 à 0,61. La sphère brillante seule redevient d'une pièce (E027 et E030 : 2).
+  - Temps : 5 à 25 s par cas à 6 000 points dans la VM du PC.
+- Conclusion :
+  - le test placebo règle la sur-segmentation des surfaces brillantes d'une seule matière (sphère brillante réelle et
+    du banc). Il sépare les deux sphères réelles et `moka_pot` mieux qu'E027 et E030. Aucune méthode de la branche
+    n'avait séparé `moka_pot` à ce niveau avec un lobe (E020 F, par les pics, reste devant à 0,78)
+  - il perd des séparations fines du banc (bande, bol, métaux de `s06a`) et résiste mal à la géométrie dégradée
+  - il révèle une fuite d'albédo par les lobes larges à amplitude colorée, à corriger avant toute autre chose
+  - E031 n'est pas validée et n'entre pas dans la chaîne. Le réel ayant servi au diagnostic d'E030, ses chiffres réels
+    sont à confirmer sur un objet non vu (`sneakers`, `plate`) une fois annotés
+- Suite proposée, non lancée :
+  1. **fuite d'albédo** : imposer une amplitude grise aux lobes larges (au-dessus d'une largeur à fixer par la
+     physique, par exemple là où le lobe GGX ne se distingue plus d'un diffus sous le dôme), et garder la couleur
+     par canal seulement pour les lobes étroits, ceux des métaux (Q14). Contrôle : `lego` et la recoloration de `s03`
+  2. **régions** plus petites près des frontières (bande, bol) : redécouper une région dont les deux moitiés
+     donnent un gain au-dessus des placebos
+  3. combiner la statistique placebo et les taux de pics (piste 1 du catalogue) sur la même fusion de régions
 
 ## Bibliographie
 
@@ -3315,9 +3374,32 @@ en font partie.
 - [ ] Hubert et Arabie, *Comparing partitions*, Journal of Classification, 1985
   (https://doi.org/10.1007/BF01908075). Indice de Rand ajusté (ARI).
 
+Décision du nombre de matériaux, ajouts du 2026-12-13 (note `piste-decision-auto-calibree.md`). Lus par le résumé
+ou des extraits, sauf mention :
+
+- [ ] Cai, Campbell, Broderick, *Finite mixture models do not reliably learn the number of components*, ICML 2021
+  (https://doi.org/10.48550/arXiv.2007.04470). Sous composantes mal spécifiées, le nombre estimé ne converge pas.
+- [ ] Miller et Dunson, *Robust Bayesian inference via coarsening*, JASA 2019
+  (https://doi.org/10.1080/01621459.2018.1469995). Vraisemblance tempérée, nombre de composantes stable. Lu en
+  partie (sections 5 à 7 manquantes).
+- [ ] Tibshirani et Walther, *Cluster validation by prediction strength*, JCGS 2005
+  (https://doi.org/10.1198/106186005X59243). Nombre de groupes par la prédiction sur données réservées.
+- [ ] Nock et Nielsen, *Statistical region merging*, PAMI 2004 (https://doi.org/10.1109/tpami.2004.110). Fusion de
+  régions par un test statistique. Principe d'E031.
+- [x] Kaplanyan, Hill, Patney, Lefohn, *Filtering distributions of normals for shading antialiasing*, HPG 2016
+  (https://doi.org/10.2312/hpg.20161201). Méthode lue par un résumé du texte : rugosité filtrée α' ≈ √(α² + Δh²).
+- [ ] Romeiro, Vasilyev, Zickler, *Passive reflectometry*, ECCV 2008 (https://doi.org/10.1007/978-3-540-88693-8_63).
+  BRDF isotrope à deux angles.
+- [ ] Hui et Sankaranarayanan, *Shape and spatially-varying reflectance estimation from virtual exemplars*, PAMI 2017
+  (https://doi.org/10.1109/TPAMI.2016.2623613). BRDF de chaque pixel dans un dictionnaire.
+
 ## Prochaines étapes
 
 Ce qui est fait est résumé dans « État au 2026-12-13 », en tête, et détaillé dans le journal.
+
+000. Après E030 et E031 (2026-12-13) : corriger la fuite d'albédo des lobes larges à amplitude colorée (fiche E031,
+     suite 1), puis rejouer E031 sur les trois jeux. Annoter `sneakers` ou `plate` pour avoir un objet réel que ni
+     E030 ni E031 n'ont vu.
 
 00. Point d'entrée pour toute nouvelle piste : le [catalogue des méthodes](catalogue-des-methodes.md) (protocole,
     pistes relevées) et le [tableau de bord](tableau-de-bord.md), à régénérer après chaque essai.

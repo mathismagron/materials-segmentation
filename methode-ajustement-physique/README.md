@@ -28,6 +28,7 @@ La proposition complète est dans `proposition-methode.md`. Elle n'est pas valid
 | Segmentation des rendus sans frontière ni nombre de matériaux fournis | E023 à E025. La vérification des pics par point retrouve les deux finitions sur la sphère coupée et la tache de 3 %. Elle recule face à E016 sur le croisement de trois matériaux |
 | Comparaison de toutes les méthodes sur le banc du cluster | E026. Aucune ne gagne partout. Meilleure existante : E024 (mIoU moyenne de 0,764) |
 | Lobe par point à amplitude libre, nombre par les ancres | E027 (`matseg/lobes.py`), réglée sur le banc : 0,849. Données non vues (E028, E029) : meilleure mIoU sous géométrie dégradée, mais sur-segmente le réel. Hors chaîne |
+| Nombre de matériaux décidé contre des placebos de l'objet | E030 (fusion des groupes d'E027) puis E031 (fusion de petites régions), `matseg/placebo.py`. Règlent la sur-segmentation des surfaces brillantes réelles. E031 sépare les deux sphères (0,98) et `moka_pot` (0,64), mais coupe `lego` par la couleur. Non validées, hors chaîne. Note : `piste-decision-auto-calibree.md` |
 | D à H. Encodeur appris, hybride, palier à une vue, validation, références | À faire |
 
 Deux chaînes existent dans `matseg/chaine.py` :
@@ -61,6 +62,8 @@ Les deux scènes cibles ont servi au développement. Le transfert aux photos res
 | [Tableau de bord](tableau-de-bord.md), `tableau-de-bord.json` | Notes par capacité et par jeu (banc, géométrie dégradée, réel), à côté de « tout en un groupe ». Généré par `matseg/tableau_de_bord.py` |
 | `matseg/reel.py` | E029 : toutes les méthodes sur les objets réels de MARTINE, même lanceur et même notation que le banc |
 | `matseg/banc_cluster.py` | E026 et E028 : lecture du banc au format de MARTINE, toutes les méthodes sur les mêmes mesures, notation et bilan |
+| `matseg/placebo.py` | E030 et E031 : nombre de matériaux décidé par un gain sur poses réservées contre des coupes placebo de l'objet |
+| [Piste de décision auto-calibrée](piste-decision-auto-calibree.md) | État de l'art sur le choix du nombre de matériaux sous modèle faux, et proposition à l'origine d'E030 et E031 |
 | `matseg/lobes.py` | E027 : lobe de reflet par point à amplitude libre, candidats, ancres, propagation. Lanceur sur le réel (E028) |
 | [Revue du banc](revue-critique-banc.md) | Analyse du 2026-12-13, contrôles des scènes et proposition pour distinguer les pics rares à une vue puis en 3D |
 | `proposition-methode.md` | La méthode proposée, son plan d'expériences, ses critères de réussite |

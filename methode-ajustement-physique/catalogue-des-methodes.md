@@ -132,6 +132,24 @@ n'est pas au tableau de bord.
   `moka_pot`, plastique de `lego`). Sur le banc, ne sépare pas deux sphères isolées : la sphère mate ne contredit pas
   un lobe très étroit. Réglée sur le banc : ses chiffres sur le banc ne comptent pas comme un test.
 
+### E030 et E031, nombre de matériaux contre des placebos de l'objet (agent, 2026-12-13)
+
+- **Mesure** : celle d'E027 (sommes par point), calculée aussi sur les poses paires et sur les impaires.
+- **Statistique** : gain relatif de deux lobes contre un pour deux zones, ajustés sur une moitié des poses, jugés
+  sur l'autre. Loi nulle tirée de l'objet : le même gain pour des coupes placebo (frontières parallèles ou plans
+  aléatoires) à l'intérieur de chaque zone. Une séparation est gardée si elle fait au moins 2 fois le plus fort
+  placebo. Fondement : `piste-decision-auto-calibree.md`.
+- **E030** fusionne les matériaux d'E027. **E031** fusionne de petites régions découpées par la position seule
+  (60 points), puis étiquette comme E027 avec un lobe par groupe.
+- **Code et commande** : `matseg/placebo.py`, lancés par `banc_cluster` ou `reel` (`e030_placebo`, `e031_regions`).
+- **Tient** : la sphère brillante, réelle comme du banc, reste d'une pièce. E031 sépare les deux sphères réelles
+  (mIoU 0,98) et `moka_pot` (0,64), le meilleur résultat d'une méthode à lobe. La statistique, appliquée à la vraie
+  partition, sépare nettement (diagnostic de la fiche E030).
+- **Casse** : E030 fusionne des matières qu'E027 avait mal regroupées (deux sphères en 1). E031 coupe `lego` par la
+  couleur : un lobe très large à amplitude libre par canal se comporte comme un diffus coloré (fuite d'albédo,
+  contraire à P1). Les deux perdent la bande, le bol et des métaux de `s06a`, et reculent sous géométrie dégradée.
+  Les chiffres réels d'E031 ne sont pas à l'aveugle (fiche E031).
+
 ### couleur*, la référence par la couleur
 
 - k-moyennes sur l'albédo de Lambert RVB de chaque point (mesures à plus de 20° du reflet), **avec le vrai nombre
@@ -200,7 +218,10 @@ Pour un humain ou un agent. Le but n'est pas de monter le score du banc, mais de
 
 ## Pistes d'amélioration relevées
 
-Chaque piste dit d'où elle vient. Aucune n'est essayée.
+Chaque piste dit d'où elle vient. Aucune n'est essayée, sauf mention.
+
+0. **Fuite d'albédo des lobes larges** (E031, 2026-12-13) : imposer une amplitude grise aux lobes larges, garder
+   la couleur par canal pour les lobes étroits (métaux). À faire avant tout autre réglage d'E031.
 
 1. **Décider du nombre de matériaux avec deux preuves.** Les taux de pics (E018, E020) séparent deux objets entiers
    sans se tromper en vrai. Le lobe d'E027 sépare les frontières internes et les métaux, mais invente des matériaux
