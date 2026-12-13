@@ -268,6 +268,18 @@ uv run python -m matseg.descente --chimere moitie_0              # les deux sph�
   sphère mate. Écrit dans `runs/E019_descente/`.
 - `annoter_moka` met la soupape dorée de `moka_pot` « sans avis » depuis le 2026-12-13.
 
+## Groupes sans morceaux fixes (E020)
+
+```
+uv run python -m matseg.groupes moka_pot_d8                      # un objet réel, 30 secondes
+uv run python -m matseg.groupes --chimere quartier               # une sphère chimère, 30 secondes
+```
+
+- Essai hors chaîne, critères non tenus. Estime les groupes par les modes des taux de fenêtre et par un mélange
+  sur les points, puis descend au point par fenêtre. Écrit dans `runs/E020_groupes/`.
+- `--chimere` prend les frontières d'E019 et celles d'E020 : `moitie_45`, `quartier`, `bande_boule`,
+  `tache_boule_10`, `tache_mate_10`, `tache_boule_3b`, `tache_mate_3b`.
+
 ## Temps de calcul, pleine densité et GPU (E017)
 
 ```

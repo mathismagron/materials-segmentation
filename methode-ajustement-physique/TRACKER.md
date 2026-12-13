@@ -36,6 +36,9 @@ Règles :
 - Limite mesurée le même jour (E019) : sur une sphère chimère, faite des deux sphères réelles réunies avec une
   frontière sans arête, ce regroupement par morceaux se trompe de nombre de groupes. La descente au point par
   coupe de graphe lisse tout. Une fenêtre glissante place la frontière si les taux des groupes sont connus.
+- Suite du même jour (E020) : estimer les groupes sans morceaux fixes donne le bon nombre de matériaux sur 11
+  à 12 des 14 chimères nouvelles, et tient une grande frontière dans 7 scènes sur 10. Critères figés
+  non tenus : les petites zones et les bandes étroites échappent. Rien n'entre dans la chaîne.
 - `moka_pot` a 3 matériaux et non 2 : sa soupape dorée est un autre métal (Q14). Elle est « sans avis » dans
   l'annotation depuis le 2026-12-13.
 - Pas commencé : rugosité variable (S17), relief fin (S14), BRDF mesurées MERL (S15), encodeur appris (étape D).
@@ -227,6 +230,9 @@ Ce que cette méthode apporte aux points ouverts du socle :
   - Élément d'E019 : une tache de boule de 3 % de la surface, sur la sphère chimère, est retrouvée avec un ARI
     de 0,47 par la fenêtre glissante (0,58 si les taux des groupes sont connus). La tache inverse est perdue dès
     le regroupement par morceaux.
+  - Élément d'E020 : sur une tache de 3 % ailleurs sur la chimère, un mélange de binomiales sur les points
+    retrouve la tache de boule (ARI de 0,73 et 0,67) mais pas la tache mate, et les modes des fenêtres font
+    l'inverse à 20 000 points (ARI de 0,80). Un pic est une preuve forte, son absence une preuve faible.
 - [ ] S20. Comment décider du nombre de matériaux quand le reflet réel sort du modèle ajusté ? Un lobe à queue plus
   large que GGX fait naître un matériau en trop que rien ne distingue d'un vrai matériau faiblement séparé, ni en
   coût moyen, ni en coût par point pris (E016). Pistes : deux lobes par matériau, ce qui rejoint S17, ou une
@@ -263,6 +269,12 @@ Ce que cette méthode apporte aux points ouverts du socle :
     figés non tenus. Descendre au point par la coupe de graphe ne marche pas (1 matériau partout). Une fenêtre
     glissante de 2 000 mesures place la frontière à quelques millimètres près si les taux des groupes sont
     connus. Piste : estimer les groupes à partir des fenêtres plutôt que de morceaux fixes.
+  - Essai de cette piste (E020) : deux estimateurs sans morceaux fixes, les modes de l'histogramme des taux de
+    fenêtre et un mélange de binomiales sur les points. Sur 14 chimères nouvelles, le nombre de matériaux est
+    juste 11 et 12 fois, et les grandes frontières sont tenues, à 90 % au moins de chaque côté, dans 7 scènes
+    sur 10. Critères figés
+    non tenus : une bande de 26 mm, une tache de 3 % et une minorité mate échappent, chacune à l'un des deux.
+    Sur `moka_pot`, la descente par fenêtre reste en dessous de la coupe de graphe (0,69 contre 0,89).
   - Lien avec Q13 : une découpe par la géométrie ne demande pas de segmenteur d'images.
 
 `choix-de-la-methode.md` et `proposition-methode.md` donnent une réponse provisoire à S1 et S8. Les fiches E007 à
@@ -752,6 +764,23 @@ qui sont propres à cette méthode.
   de l'accord de xelema.
 - Reste à faire : voir « Prochaines étapes ».
 
+### 2026-12-13 Groupes sans morceaux fixes (E020)
+
+- Auteur : xelema, avec un agent. Branche : `exp/E020-groupes-par-fenetres`, partie de
+  `exp/E019-descente-au-point`.
+- Choix de xelema après le compte rendu d'E019 : lancer l'essai où les groupes sont estimés à partir des
+  fenêtres glissantes.
+- Fiche figée avant tout calcul (`c0201ba`), avec ses prévisions. Code : `matseg/groupes.py`,
+  `tests/test_groupes.py`. Les fenêtres et le chargement des scènes sont sortis de `matseg/descente.py` en
+  fonctions, sans changer les sorties d'E019 (vérifié sur deux scènes).
+- Choix de l'agent, écrits dans la fiche avant le calcul : 7 frontières nouvelles sur la sphère chimère, celles
+  d'E019 ayant été vues. Une seconde variante, le mélange sur les points, à côté des modes des fenêtres.
+- Résultat : critères figés non tenus par les deux variantes, avec un progrès net sur E019. Détail dans la fiche.
+- Les trois branches `exp/E018-pics-par-region`, `exp/E019-descente-au-point` et
+  `exp/E020-groupes-par-fenetres` s'empilent. Aucune n'est fusionnée ni poussée : en attente de l'accord de
+  xelema.
+- Reste à faire : voir « Prochaines étapes ». Aucun nouvel essai n'est lancé d'office.
+
 ## Expériences
 
 Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont appris sur Blender est dans
@@ -778,7 +807,7 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E017 | 2026-12-12 | Que gagne-t-on à porter les parties lourdes sur PyTorch et sur GPU ? | mêmes étiquettes. Préparation de 50 000 points de `rock` : 486 s avec le code d'origine, 67 s porté sur ce PC, 5 s sur L40S. La T4 n'apporte rien |
 | E018 | 2026-12-13 | Une preuve par pics de reflet net, mise en commun par morceaux de surface, donne-t-elle le bon nombre de matériaux sur le réel ? | critères figés tenus : deux sphères en 2 matériaux (100 % de chaque sphère), chaque sphère seule et `rock` en 1. `moka_pot` en 2, ARI indicatif de 0,64, instable selon le découpage. Pas une validation : trois objets, sphères non testées à l'aveugle |
 | E019 | 2026-12-13 | Les pics d'E018, lus point par point, placent-ils une frontière de matière sans arête ? | non : critères figés non tenus. La coupe de graphe lisse tout sur une sphère chimère (1 matériau sur 8 scènes). Une fenêtre glissante place la frontière (89 à 93 % côté mat), mais le regroupement par morceaux d'E018 se trompe de nombre de groupes quand les morceaux chevauchent la frontière |
-| E020 | 2026-12-13 | Peut-on estimer les groupes sans morceaux fixes, et tenir une frontière sans arête ? | en cours, méthode et critères figés avant le calcul |
+| E020 | 2026-12-13 | Peut-on estimer les groupes sans morceaux fixes, et tenir une frontière sans arête ? | non : critères figés non tenus, mais mieux que les morceaux fixes. Nombre de matériaux juste sur 11 (modes des fenêtres) et 12 (mélange sur les points) des 14 chimères nouvelles. Les modes perdent une tache de boule de 3 %, le mélange perd une minorité mate |
 
 Gabarit d'une fiche :
 
@@ -2159,11 +2188,99 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   - C4, densité : C2 et C3 tenus aussi à 10 000 points par sphère
   - une variante réussit si C1 à C4 sont tenus
   - rapportés sans juger : les 4 chimères d'E019 (déjà vues), `moka_pot` à 20 000 et 50 000 points
-- Méthode et paramètres (commande exacte, commit) : à remplir après le lancement.
+- Méthode et paramètres : fiche figée au commit `c0201ba`, code au commit `625c32c` (`matseg/groupes.py`, et
+  `matseg/descente.py` pour les fenêtres et les frontières nouvelles). Ce commit réorganise le code d'E019 sans
+  changer ses sorties : `moitie_90` et `moka_pot` rejoués redonnent les mêmes étiquettes. Sur processeur, 28
+  lancements l'un après l'autre, 10 à 60 s chacun.
+
+  ```
+  uv run python -m matseg.groupes --chimere moitie_45                  # puis les 6 autres frontières nouvelles
+  uv run python -m matseg.groupes --chimere moitie_0                   # puis les 3 autres frontières d'E019
+  uv run python -m matseg.groupes --chimere moitie_45 --points 10000   # de même pour les 11 frontières
+  uv run python -m matseg.groupes sphere_lambertian sphere_specular
+  uv run python -m matseg.groupes sphere_lambertian
+  uv run python -m matseg.groupes sphere_specular
+  uv run python -m matseg.groupes rock_d8
+  uv run python -m matseg.groupes moka_pot_d8
+  uv run python -m matseg.groupes moka_pot_d8 --points 50000
+  uv run pytest
+  ```
 - Métriques : nombre de matériaux, part des points de chaque côté dans son matériau, ARI.
-- Sorties : `runs/E020_groupes/`
-- Résultats : à remplir.
-- Conclusion et suite : à remplir.
+- Sorties : `runs/E020_groupes/`. Par lancement : un fichier `.json`, les étiquetages (`.npz`) et une figure.
+- Résultats :
+  - **Aucune des deux variantes ne tient les critères figés.** Les deux font nettement mieux que les morceaux
+    fixes d'E019, et elles échouent sur des cas opposés.
+  - Frontières nouvelles, sur les points à mesures. « Parts » : côté mat, puis côté de la boule.
+
+    | Chimère | Points par sphère | F, modes des fenêtres | P, mélange sur les points |
+    |---|---|---|---|
+    | `moitie_45` | 20 000 | 2 matériaux, parts 95,4 % et 98,1 % | 2, parts 98,1 % et 95,6 % |
+    | `quartier` | 20 000 | 2, parts 96,7 % et 99,6 % | 2, parts 97,0 % et 98,8 % |
+    | `bande_boule` | 20 000 | 2, parts **87,4 %** et 98,1 % | 2, parts 97,4 % et **89,8 %** |
+    | `tache_boule_10` | 20 000 | 2, parts 93,3 % et 97,6 % | 2, parts 93,5 % et 97,3 % |
+    | `tache_mate_10` | 20 000 | 2, parts 93,2 % et 98,2 % | 2, parts 99,7 % et **61,1 %** |
+    | `tache_boule_3b` | 20 000 | **1 matériau** | 2, ARI 0,73 |
+    | `tache_mate_3b` | 20 000 | 2, ARI 0,80 | **1 matériau** |
+    | `moitie_45` | 10 000 | 2, parts 93,1 % et 97,7 % | 2, parts 97,1 % et 95,4 % |
+    | `quartier` | 10 000 | 2, parts 95,0 % et 97,6 % | 2, parts 95,0 % et 97,2 % |
+    | `bande_boule` | 10 000 | 2, parts **80,5 %** et 98,5 % | 2, parts 94,9 % et 91,3 % |
+    | `tache_boule_10` | 10 000 | 2, parts 90,2 % et 98,7 % | 2, parts 92,0 % et 97,9 % |
+    | `tache_mate_10` | 10 000 | 2, parts **87,0 %** et 98,0 % | 2, parts 99,6 % et **63,6 %** |
+    | `tache_boule_3b` | 10 000 | **1 matériau** | 2, ARI 0,67 |
+    | `tache_mate_3b` | 10 000 | **1 matériau** | **1 matériau** |
+
+  - **C1.** F : non tenu, de 5 points. Deux sphères séparées en 2 matériaux (100 % et 99,98 %), sphère mate et
+    `rock` en 1. Mais la boule seule sort en 2 matériaux : 5 points sur 20 000 passent dans un groupe au
+    plancher. P : tenu (deux sphères à 100 % et 99,4 %, les trois objets seuls en 1 matériau).
+  - **C2, grandes frontières à 20 000 points.** F : 4 sur 5, `bande_boule` manque le seuil côté mat (87,4 %). P :
+    3 sur 5, `bande_boule` manque le seuil de 0,2 point et `tache_mate_10` est fausse.
+  - **C3, taches de 3 %.** F : la tache mate est trouvée (ARI 0,80), la tache de boule est perdue, comme prévu. P :
+    l'inverse, tache de boule trouvée (ARI 0,73), tache mate perdue.
+  - **C4, 10 000 points.** F : 3 des 7 scènes tenues. P : 5 sur 7.
+  - Nombre de matériaux juste sur les 14 scènes nouvelles : 11 pour F, 12 pour P. Dont deux scènes de P où le
+    nombre est juste et le découpage faux (`tache_mate_10`, aux deux densités). Avec les morceaux fixes, E019 se trompait de nombre
+    sur 3 de ses 8 chimères.
+  - Les deux échecs sont symétriques et s'expliquent :
+    - F regroupe par fenêtres de 6 mm de rayon environ. Elle perd ce qui est plus petit qu'une fenêtre, et sa
+      frontière reste déplacée vers le côté mat. Sur une bande, deux frontières pour peu de surface, le côté mat
+      perd 13 à 20 % de ses points.
+    - P regroupe par points. Un pic est une preuve forte, l'absence de pic une preuve faible : 61 à 75 % des
+      points de la boule n'ont aucun pic. Une minorité mate dans la boule est donc invisible point par point.
+      Sur `tache_mate_10`, le mélange coupe la boule en deux taux (1,5 % et 5,2 %) au lieu de voir la matière
+      mate. C'est la sur-dispersion crainte dans la fiche.
+  - Défaut relevé dans F : sur `tache_boule` d'E019 à 10 000 points, deux modes reçoivent le même taux, le
+    plancher, et tout retombe en 1 matériau. Le taux d'un mode est calculé sur les pics des points de sa case.
+    Quand ce mode est fait de fenêtres mélangées, ces points sont mats et leur taux est nul.
+  - Les 5 points de la boule seule : cause non cherchée. Hypothèse : des fenêtres au bord de la zone couverte,
+    où les mesures de la bande restent loin du reflet. E019 en montrait déjà 6 sur les deux sphères.
+  - Chimères d'E019, déjà vues, rapportées sans juger. F : `moitie_0` 94,5 % et 99,8 %, `moitie_90` 95,2 % et
+    100 %, `tache_boule` ARI 0,52, `tache_mate` ARI 0,70. À 10 000 points : 92,6 % et 99,0 %, 91,8 % et 100 %,
+    1 matériau, ARI 0,61. P : parts de 96,8 à 98,8 % et de 94,0 à 97,3 % sur les moitiés, `tache_boule` ARI 0,58
+    et 0,43, `tache_mate` en 1 matériau.
+  - ARI sur tous les points, grandes frontières : 0,29 à 0,69 pour F, −0,04 à 0,69 pour P. Les points sans mesure prennent le groupe du
+    voisin le plus proche, et la frontière n'y est pas observable.
+  - **`moka_pot`, indicatif.** ARI de 0,69 (20 000 points) et 0,62 (50 000) pour F, 0,69 et 0,65 pour P. Les
+    deux trouvent 2 groupes, aux taux de 0,14 % et de 41 à 46 %. C'est le niveau de la fenêtre d'E019 (0,70 et
+    0,66), loin de la coupe de graphe d'E019 (0,89). Sur cet objet, la limite vient de la descente par fenêtre,
+    pas des groupes.
+  - Figure : `runs/E020_groupes/bande_boule_20000.png` (vérité, F, P).
+- Conclusion et suite :
+  - Échec au sens des critères, pour les deux variantes. Réponse à la question : les groupes s'estiment mieux
+    sans morceaux fixes, mais pas assez bien pour tenir les critères. Une grande frontière sans arête est tenue,
+    à 90 % au moins de chaque côté, dans 7 scènes sur 10 par chaque variante.
+  - Les prévisions se vérifient : F perd la tache de boule de 3 %, et manque le seuil sur la bande. Pour P,
+    l'issue était incertaine : la sur-dispersion ne casse pas la boule seule, mais elle casse `tache_mate_10`.
+  - Ce qui est mesuré : ces chiffres, sur deux matières seulement (la boule et la sphère mate), avec des
+    frontières artificielles et nettes. Ce qui est supposé : que cela vaille pour d'autres matières. `moka_pot`
+    suggère l'inverse pour la descente par fenêtre.
+  - F et P se complètent (présence de pics contre absence de pics). Les réunir est une idée, pas un résultat :
+    rien ne dit comment, et toutes les frontières d'E019 et d'E020 ont maintenant été vues.
+  - Après trois essais, le constat tient en trois lignes. La preuve par pics sépare deux matières réelles
+    (E018). Elle place une grande frontière à quelques millimètres près (E019, E020). Elle ne règle ni les
+    petites zones, ni le choix de la descente, qui diffère entre les sphères et `moka_pot`.
+  - Rien n'entre dans la chaîne. Suite à décider avec xelema, sans nouvel essai lancé d'office : la relecture
+    indépendante d'E018 à E020, puis le choix entre creuser cette preuve ou revenir aux autres pistes (diffus
+    plus riche, encodeur appris).
 
 ## Bibliographie
 
@@ -2296,9 +2413,12 @@ Ce qui est fait est résumé dans « État au 2026-12-13 », en tête, et détai
      couleurs, vérité à juger par un membre du groupe), et une scène simulée avec une frontière de matière sans
      arête et un matériau minoritaire
    - si cela tient, combiner cette preuve avec l'énergie de la chaîne, en appui seulement (S22)
-   - E019 a mesuré la limite des morceaux fixes : ils ne tiennent pas une frontière sans arête. Piste à
-     décider : estimer les groupes à partir de fenêtres glissantes, avec d'autres frontières de contrôle que
-     celles d'E019, déjà vues
+   - E019 a mesuré la limite des morceaux fixes : ils ne tiennent pas une frontière sans arête. E020 a essayé
+     deux estimateurs sans morceaux fixes : mieux, mais critères non tenus
+   - à décider avant tout nouvel essai : faire relire E018 à E020, puis choisir entre creuser cette preuve
+     (réunir les deux estimateurs d'E020, revoir la descente pour `moka_pot`) et revenir aux autres pistes.
+     Les frontières d'E019 et d'E020 ont été vues : un essai de plus demandera d'autres contrôles, et deux
+     sphères ne font que deux matières
 2. Un modèle de reflet plus riche par matériau, deux lobes ou une plage de rugosités : il vise à la fois les
    matériaux en trop quand le lobe sort du modèle (S20) et la rugosité variable (S17), pas commencée.
 3. Matériaux minoritaires (S19) : la coupe les délimite, la décision du nombre les rejette.
