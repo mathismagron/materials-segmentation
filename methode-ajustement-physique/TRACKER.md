@@ -3321,7 +3321,22 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   absorbé comme un diffus. Le reflet net reste visible.
 - Critères figés : ceux d'E033 (passer E032 sur les deux géométries, puis ceux d'E030 sur les trois jeux).
 - Méthodes : `e034_lobes`, `e034_regions`.
+- Résultats (E032, `lego_d8`, `une_matiere`, E027 modifiée) : 1 matériau sous `A` et sous `gris`, 2 sous `B`.
+  Critère non tenu. Nuisances encore proportionnelles à l'albédo dans la simulation : l'erreur d'intensité de chaque
+  LED (3 %) et les ombres manquées (1 % des mesures, à 20 % de leur valeur). Suite : E035.
+
+### E035. Gains des LED estimés sur l'objet, mesures trop sombres écartées
+
+- Question : E034 plus deux corrections faites par des rapports, donc sans lire la couleur, passe-t-elle E032 ?
+  1. gain de chaque LED : médiane, sur les mesures loin du reflet (plus de 20°), du rapport entre la mesure et un
+     diffus de Lambert à normale et albédo libres ajusté dans la vue. Deux tours. Le gain médian est ramené à 1
+  2. une mesure sous 0,3 fois ce diffus est marquée comme ombre (comme E015 et E016)
+- Réserve : conçue après l'échec d'E034 sur le contrôle. Constantes reprises d'E015 et E016 (0,3, 20°), aucune
+  ajustée. La correction des gains vaut aussi pour le réel, où les LED basses sont fausses de 8 à 16 % (`rock`).
+- Code : `invariant.nettoyer`, méthodes `e035_lobes` et `e035_regions`.
+- Critères figés : ceux d'E033.
 - Résultats : à venir.
+
 
 
 ## Bibliographie
