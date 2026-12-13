@@ -853,6 +853,7 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E018 | 2026-12-13 | Une preuve par pics de reflet net, mise en commun par morceaux de surface, donne-t-elle le bon nombre de matériaux sur le réel ? | critères figés tenus : deux sphères en 2 matériaux (100 % de chaque sphère), chaque sphère seule et `rock` en 1. `moka_pot` en 2, ARI indicatif de 0,64, instable selon le découpage. Pas une validation : trois objets, sphères non testées à l'aveugle |
 | E019 | 2026-12-13 | Les pics d'E018, lus point par point, placent-ils une frontière de matière sans arête ? | non : critères figés non tenus. La coupe de graphe lisse tout sur une sphère chimère (1 matériau sur 8 scènes). Une fenêtre glissante place la frontière (89 à 93 % côté mat), mais le regroupement par morceaux d'E018 se trompe de nombre de groupes quand les morceaux chevauchent la frontière |
 | E020 | 2026-12-13 | Peut-on estimer les groupes sans morceaux fixes, et tenir une frontière sans arête ? | non : critères figés non tenus, mais mieux que les morceaux fixes. Nombre de matériaux juste sur 11 (modes des fenêtres) et 12 (mélange sur les points) des 14 chimères nouvelles. Les modes perdent une tache de boule de 3 %, le mélange perd une minorité mate |
+| E021 | 2026-12-13 | Sur `lego`, la preuve par pics d'E018, inchangée, donne-t-elle un seul plastique, et dépend-elle de la couleur ? | en cours, méthode et critères figés avant le calcul |
 
 Gabarit d'une fiche :
 
@@ -2336,6 +2337,58 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   - Rien n'entre dans la chaîne. Suite à décider avec xelema, sans nouvel essai lancé d'office : la relecture
     indépendante d'E018 à E020, puis le choix entre creuser cette preuve ou revenir aux autres pistes (diffus
     plus riche, encodeur appris).
+
+### E021. `lego` : la preuve par pics, inchangée, face à un plastique de plusieurs couleurs
+
+- Question ou hypothèse : la relecture du 2026-12-13 relève que le seuil d'un pic dépend de l'albédo du point
+  (D2) et que le taux sur la bande de 10° dépend de la géométrie (D1). `lego` est un plastique brillant en
+  beaucoup de couleurs, sur des faces planes. La preuve d'E018, sans rien changer, y donne-t-elle un seul
+  matériau pour les briques opaques, et son taux de pics dépend-il de la couleur ?
+- Auteur et branche : xelema, avec un agent, `exp/E021-pics-sur-lego`, partie de
+  `exp/E020-groupes-par-fenetres`.
+- Origine : contrôle proposé par la relecture indépendante, choisi par xelema le 2026-12-13 (« lancer sur lego »).
+- Données : `lego_d8`, table des mesures de 50 000 points, 20 000 points tirés comme pour les autres objets.
+  Masques de propriétés de MARTINE portés par la table : `transparent` (11,4 % de la surface) et `specular`
+  (45,8 %). 43 % de la surface n'est dans aucun des deux, et sa nature n'a pas été vérifiée (`docs/martine.md`).
+  Pas d'annotation par matériau.
+- Ce qui a déjà été vu avant de figer la fiche : la couverture du reflet sur `lego` (E007, E009), le résidu mat
+  (E015), et les sorties de l'ancienne chaîne sur `lego`. Aucun taux de pics de `lego` au sens d'E018 n'a été
+  calculé ni regardé, ni par l'agent, ni par le relecteur.
+- Méthode, **figée le 2026-12-13 avant tout calcul** (commit de cette fiche) :
+  - **Verdict.** `matseg.pics lego_d8`, code et constantes d'E018 sans changement : graine 0, 2 500 points par
+    morceau, 6 variantes de découpage.
+  - **Profils, rapportés avec le même calcul de pics** (code nouveau, `matseg/profil.py`, qui ne décide rien) :
+    - par classe d'angle au reflet (0 à 1°, 1 à 1,5°, 1,5 à 2°, 2 à 3°, 3 à 4°, 4 à 6°, 6 à 10°) : mesures et
+      pics, pour chaque zone des masques (`transparent`, `specular`, aucun des deux)
+    - par classe de diffus : les points hors du masque `transparent`, ayant au moins une mesure dans la bande,
+      rangés en 5 classes de même effectif selon leur diffus ajusté. Par classe : albédo gris médian, mesures
+      et pics dans la bande de 10°, mesures et pics à moins de 2° du reflet
+    - par morceau : part des mesures de la bande à moins de 2° du reflet, et taux de pics parmi elles.
+- Critères, **figés avant le calcul** :
+  - C1, nombre de matériaux : 1 groupe. 2 groupes sont acceptés si le masque `transparent` pèse au moins 2 fois
+    plus dans le plus petit groupe que dans l'objet. 3 groupes ou plus : non tenu.
+  - C2, stabilité : les 6 variantes de découpage donnent le même nombre que la graine 0.
+  - C3, couleur : entre la classe de diffus la plus sombre et la plus claire, le taux de pics sur la bande de
+    10° varie de moins d'un facteur 3, le facteur de la règle de coupure. Au-delà, la règle peut couper un même
+    plastique selon sa couleur, ce que P1 interdit.
+  - Réussite si C1, C2 et C3. Un C1 tenu avec des taux au plancher partout sera dit tel : le « 1 » serait alors
+    celui d'un objet mat, comme `rock`, et ne prouverait rien.
+  - Le taux à moins de 2° par classe de diffus est rapporté pour séparer l'effet de l'albédo de celui de la
+    géométrie. Il ne juge pas : les couleurs ne sont pas réparties au hasard sur les faces.
+- Prévisions, écrites avant le calcul :
+  - les taux ne sont pas au plancher : le plastique brille. Mais plus bas que la boule (3,4 %), car la table en
+    d8 lisse les reflets nets et les faces planes concentrent les angles
+  - C1 et C2 incertains : des faces planes donnent des morceaux aux répartitions d'angle très différentes, donc
+    des taux qui peuvent différer d'un facteur 3 sans changement de matière
+  - C3 : le taux baisse quand le diffus monte. La simulation du relecteur donne un facteur 2,6 entre un support
+    noir et un support blanc pour un vernis net. Pour un reflet moins net, l'écart attendu est plus grand, et
+    le facteur 3 peut être franchi
+  - zone `transparent` : taux différent de celui des briques opaques, sens inconnu.
+- Méthode et paramètres (commande exacte, commit) : à remplir après le lancement.
+- Métriques : nombre de groupes, taux de pics par morceau, par classe d'angle, par classe de diffus, par zone.
+- Sorties : `runs/E021_pics_lego/`
+- Résultats : à remplir.
+- Conclusion et suite : à remplir.
 
 ## Bibliographie
 
