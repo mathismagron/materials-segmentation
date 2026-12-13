@@ -3476,6 +3476,28 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   incomplète ne donne pas de verdict. `--etendu --bilan` relit les étiquettes sans refaire les calculs.
   Comme pour E032, utiliser un nouveau nom de méthode ou archiver son cache si le code de prédiction change.
 
+### E037. Les pics corrigés par les angles observés permettent-ils de déplacer la frontière ?
+
+- Question. Peut-on garder le contrôle sur une matière et mieux suivre les deux coupes d'E036 en supprimant
+  les morceaux fixes d'E018, le seuil qui dépend directement du diffus et le biais de couverture angulaire ?
+- Un agent à la demande de Mathis, même branche qu'E036. Hypothèse écrite pendant les calculs d'E036.
+  Les deux ARI de la position seule ont déjà été lus sur les deux objets. Aucun réglage sur ces scènes.
+- Variante hors chaîne. Partir d'E020 F pour localiser la frontière. Garder l'excès absolu d'E018 (0,1),
+  retirer la condition de doublement du diffus. Pour chaque classe angulaire d'E021, estimer le taux de pics
+  sur l'objet. Pondérer chaque occasion par ce taux divisé par le taux moyen. Si l'objet est homogène à angle
+  donné, le nombre de pics attendu est alors proportionnel à la somme des poids, même si les fenêtres
+  n'observent pas les mêmes angles. Une classe sans pic n'apporte aucune preuve négative.
+- Fenêtres et détection des modes d'E020 F, mêmes constantes. Estimer les taux des modes sur les fenêtres,
+  puis affecter par coût de Poisson avec cette exposition pondérée. Les taux corrigés ne sont pas bornés à 1.
+  Une fenêtre sans avis prend le groupe le plus proche. Un seul groupe si aucune ne peut conclure.
+- Données et critères figés. Comparer à E020 F sur les six cas et quatre tirages par cas d'E036, mêmes
+  6 000 points. Exiger les six réussites d'E036, puis seulement si ce premier filtre tient, évaluer sur
+  les trois jeux du catalogue avant toute proposition d'intégration. Rapporter les échecs. Aucune variante
+  ne remplace la chaîne par défaut.
+- Limites attendues. Un taux global par angle mélange les matières. Un biais corrélé des normales n'est
+  pas corrigé, et l'excès absolu suppose l'échelle photométrique connue. Un reflet faible peut rester invisible.
+  La comparaison de la variante complète ne mesure pas l'effet individuel de chaque changement.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
