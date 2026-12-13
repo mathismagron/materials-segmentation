@@ -50,6 +50,7 @@ def cadres(cam, sommets):
     return sortie
 
 
+ABAISSEMENT_PLATEAU_MM = 12.0
 ECHANTILLONS_DEFAUT = 4096
 ECHANTILLONS = {"s07_bol": 65536}
 
@@ -57,6 +58,7 @@ ECHANTILLONS = {"s07_bol": 65536}
 def preparer(nom, echantillons, graine):
     r = reglages()
     base, haut = base_et_haut(r)
+    base = base - ABAISSEMENT_PLATEAU_MM * haut
     scene = SCENES[nom](base, haut)
     cam = lire_sfm(martine() / OBJET_MODELE / "mvps" / TIER / "sfm.json")
     leds = lire_leds()

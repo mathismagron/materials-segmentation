@@ -159,6 +159,15 @@ Le contrôle `lecteur` demande le `mesures.py` de la méthode « ajustement phys
 `git show methode/ajustement-physique:methode-ajustement-physique/matseg/mesures.py > <fichier>` et passé par
 `--lecteur <fichier>`.
 
+### Sur le cluster Vulcan
+
+`uv run python -m banc.paquet` écrit `synthetic/cluster/banc.tar` : `rendre.py`, le script SLURM
+`cluster/rendre.sbatch` (une scène par tâche d'un tableau, une L40S chacune, compte `aip-hervete`), la liste des
+scènes et leurs `scene.json` et `geometrie.npz`. Sur le cluster, depuis le dossier extrait :
+`mkdir -p journaux && sbatch rendre.sbatch`. Chaque tâche laisse `<scene>.tar` (le dossier `brut/`) et un journal
+avec le nœud, le GPU et la durée. On rapatrie les archives dans `synthetic/cluster/`, on les extrait dans
+`<scene>/verite/`, puis `banc.finaliser` et `banc.verifier` sur le PC.
+
 ## Réglages tirés de MARTINE
 
 Mesurés le 2026-12-13 par `banc-synthese/banc/mesurer_martine.py` sur `rock` en d8 (12 poses, 30 LED), écrits dans
