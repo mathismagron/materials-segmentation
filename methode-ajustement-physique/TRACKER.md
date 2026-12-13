@@ -3251,6 +3251,50 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
      donnent un gain au-dessus des placebos
   3. combiner la statistique placebo et les taux de pics (piste 1 du catalogue) sur la même fusion de régions
 
+### E032. Contrôle par changement de couleur : la couleur ne doit jamais changer la segmentation
+
+- Question : à géométrie, poses, LED, matières et bruit identiques, les étiquettes d'une méthode changent-elles quand
+  seule la couleur diffuse change ? Exigence rappelée par xelema le 2026-12-13 : la couleur ne doit jamais influer
+  (P1). Contrôle proposé dans la revue du banc, jamais fait jusqu'ici.
+- Auteur et branche : un agent, à la demande de xelema, `exp/E030-decision-placebo`. Code : `matseg/controle_couleur.py`.
+- Principe : géométrie, poses, LED, ombres et drapeaux d'un objet réel (`lego_d8`, aux faces planes, et `rock_d8`,
+  courbe), 6 000 points. Mesures remplacées par la simulation hors famille d'E015 (`hors_famille.simuler` : lobe de
+  Beckmann, Fresnel, diffus qui baisse aux angles rasants, normales fausses de 5°, bruit, ombres manquées). Trois
+  colorations avec le même tirage de bruit : `A` et `B`, deux cartes de 12 cellules de Voronoï indépendantes des
+  matières, palette de 8 couleurs du noir (0,04) au blanc (0,85) en passant par des couleurs saturées, et `gris`
+  (0,4 partout). Deux scènes : `une_matiere` (un plastique, rugosité de Beckmann 0,15, F0 de 4 %) et
+  `deux_matieres` (rugosités 0,04 et 0,3, même F0, de part et d'autre d'un plan). Aucun rendu Blender.
+- Critères figés, pour chaque méthode et chaque géométrie : `une_matiere` en 1 matériau sous les trois colorations.
+  `deux_matieres` : même nombre de matériaux sous les trois, ARI entre `A` et `B` d'au moins 0,9, et entre `A` et
+  `gris` d'au moins 0,9. Une méthode qui ne tient pas ce contrôle viole P1, quels que soient ses autres chiffres.
+- Témoin positif : la référence par la couleur (`couleur`, qui reçoit le vrai nombre) doit échouer sur
+  `deux_matieres`. Si elle passait, le contrôle ne verrait pas la couleur.
+- Méthodes : E027, E031, et les variantes d'E033. Prévision : E027 et E031 échouent sur `lego_d8`, au moins sur
+  `une_matiere`.
+- Commande : `uv run python -m matseg.controle_couleur lego_d8 rock_d8 --methodes couleur e027_lobes e031_regions e033_lobes e033_regions`
+- Résultats : à venir.
+
+### E033. Diffus retiré sans couleur par construction, lobe gris
+
+- Question : en retirant plus de formes de diffus, chacune avec un coefficient libre par canal, et en imposant un
+  lobe gris, E027 et E031 passent-elles le contrôle d'E032 sans perdre ce qu'elles savent faire ?
+- Code : `matseg/invariant.py`, réglages `lobes.FORMES_DIFFUS` et `lobes.GRIS` (par défaut, E027 est inchangée).
+  Méthodes `e033_lobes` (E027 ainsi modifiée) et `e033_regions` (E031 ainsi modifiée).
+- Changements, rien d'autre :
+  1. formes retirées par vue, coefficient libre par point, par vue et par canal : (1 − n·l)⁵ (déjà dans E027),
+     l·v (rétrodiffusion d'un diffus rugueux) et n·l (écart à Lambert). Une forme qui ne dépend que de n·v est
+     constante dans une vue, donc déjà retirée par le centrage
+  2. amplitude du lobe commune aux trois canaux. Le reflet d'un diélectrique est gris
+- Garantie par construction, testée (`tests/test_invariant.py`) : un diffus coloré qui s'écarte de Lambert selon ces
+  formes ne laisse aucune trace dans les sommes par point, quelle que soit sa couleur. Un écart d'une autre forme
+  peut encore passer, d'où le contrôle d'E032.
+- Coût connu, accepté avant calcul : la couleur du reflet d'un métal n'est plus vue. Or contre acier (Q14, `s06a`)
+  sera perdu. Elle devra revenir par une hypothèse « métal » séparée.
+- Critères figés : passer E032 sur les deux géométries (prioritaire). Puis ceux d'E030 sur les trois jeux, rapportés
+  même s'ils échouent.
+- Commandes : celles d'E030 avec `--methodes e033_lobes_6000 e033_regions_6000`, et celle d'E032.
+- Résultats : à venir.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art

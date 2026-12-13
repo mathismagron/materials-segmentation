@@ -42,7 +42,7 @@ COLONNES = ("debut", "obs_point", "obs_pose", "l", "rvb_E", "drapeaux", "nh", "a
 # (nom, densité). Les variantes distantes et E016 tournent aussi à l'autre densité, pour séparer méthode et densité.
 METHODES = (("couleur", POINTS), ("e016", POINTS), ("e016", POINTS_E019), ("e018", POINTS), ("e020_modes", POINTS),
             ("e020_melange", POINTS), ("e023_pics_locaux", POINTS_E019), ("e024_pics_verifies", POINTS_E019),
-            ("e023_pics_locaux", POINTS), ("e024_pics_verifies", POINTS), ("e027_lobes", POINTS_E019), ("e030_placebo", POINTS_E019), ("e031_regions", POINTS_E019))
+            ("e023_pics_locaux", POINTS), ("e024_pics_verifies", POINTS), ("e027_lobes", POINTS_E019), ("e030_placebo", POINTS_E019), ("e031_regions", POINTS_E019), ("e033_lobes", POINTS_E019), ("e033_regions", POINTS_E019))
 
 
 def ombres_plateau(scene, t, points, plateau):
@@ -156,6 +156,11 @@ def predire(methode, d, tous, normales, vus, k_vrai):
     if methode == "e027_lobes":
         from matseg import lobes
         r = lobes.segmenter(vers_e019(d, tous, normales, vus))
+        return r.pop("etiquettes"), {c: v for c, v in r.items() if not c.startswith("_") and c != "k"}
+    if methode in ("e033_lobes", "e033_regions"):
+        from matseg import invariant
+        f = invariant.segmenter_lobes if methode == "e033_lobes" else invariant.segmenter_regions
+        r = f(vers_e019(d, tous, normales, vus))
         return r.pop("etiquettes"), {c: v for c, v in r.items() if not c.startswith("_") and c != "k"}
     if methode in ("e030_placebo", "e031_regions"):
         from matseg import placebo
