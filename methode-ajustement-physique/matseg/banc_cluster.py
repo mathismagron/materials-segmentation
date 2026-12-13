@@ -42,7 +42,8 @@ COLONNES = ("debut", "obs_point", "obs_pose", "l", "rvb_E", "drapeaux", "nh", "a
 # (nom, densité). Les variantes distantes et E016 tournent aussi à l'autre densité, pour séparer méthode et densité.
 METHODES = (("couleur", POINTS), ("e016", POINTS), ("e016", POINTS_E019), ("e018", POINTS), ("e020_modes", POINTS),
             ("e020_melange", POINTS), ("e023_pics_locaux", POINTS_E019), ("e024_pics_verifies", POINTS_E019),
-            ("e023_pics_locaux", POINTS), ("e024_pics_verifies", POINTS), ("e027_lobes", POINTS_E019), ("e030_placebo", POINTS_E019), ("e031_regions", POINTS_E019), ("e033_lobes", POINTS_E019), ("e033_regions", POINTS_E019), ("e034_lobes", POINTS_E019), ("e034_regions", POINTS_E019), ("e035_lobes", POINTS_E019), ("e035_regions", POINTS_E019))
+            ("e023_pics_locaux", POINTS), ("e024_pics_verifies", POINTS), ("e027_lobes", POINTS_E019), ("e030_placebo", POINTS_E019), ("e031_regions", POINTS_E019), ("e033_lobes", POINTS_E019), ("e033_regions", POINTS_E019), ("e034_lobes", POINTS_E019), ("e034_regions", POINTS_E019), ("e035_lobes", POINTS_E019), ("e035_regions", POINTS_E019),
+            ("e037_angles", POINTS_E019))
 
 
 def ombres_plateau(scene, t, points, plateau):
@@ -173,6 +174,9 @@ def predire(methode, d, tous, normales, vus, k_vrai):
         from matseg import pics_locaux, pics_verifies
         r = (pics_locaux if methode[3] == "3" else pics_verifies).segmenter(vers_e019(d, tous, normales, vus))
         return r.pop("etiquettes"), {c: v for c, v in r.items() if c != "k"}
+    if methode == "e037_angles":
+        from matseg import pics_angles
+        return pics_angles.segmenter(d, m, tous, vus)
     s = pics.mesurer(d, m)
     if methode == "e018":
         e, detail = pics.etiqueter(s, tous, vus)

@@ -167,13 +167,14 @@ if __name__ == "__main__":
     ap.add_argument("--methodes", nargs="+", choices=sorted({m for m, _ in bc.METHODES}),
                     default=["e027_lobes", "e031_regions", "e035_lobes", "e035_regions"])
     ap.add_argument("--etendu", action="store_true", help="E036, deuxième coupe et A2 dans runs/E036")
+    ap.add_argument("--sortie", type=Path, help="dossier séparé pour le cache et le bilan d'un nouvel essai")
     ap.add_argument("--scenes", nargs="+", choices=(*PLASTIQUES, TRANSVERSE))
     ap.add_argument("--colorations", nargs="+", choices=(*COLORATIONS, "A2"))
     ap.add_argument("--bilan", action="store_true")
     a = ap.parse_args()
     if not a.etendu and (TRANSVERSE in (a.scenes or []) or "A2" in (a.colorations or [])):
         ap.error("La coupe transverse et A2 demandent --etendu")
-    racine = SORTIE_ETENDUE if a.etendu else SORTIE
+    racine = a.sortie or (SORTIE_ETENDUE if a.etendu else SORTIE)
     scenes = a.scenes or ((*PLASTIQUES, TRANSVERSE) if a.etendu else tuple(PLASTIQUES))
     noms = a.colorations or ((*COLORATIONS, "A2") if a.etendu else COLORATIONS)
     for objet in a.objets:
