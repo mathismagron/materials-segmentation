@@ -10,6 +10,7 @@ dependencies = [
     "numpy>=2.5.5",
     "openexr>=3.5.5",
     "pillow>=11.0.0",
+    "rtree>=1.4.1",
     "scipy>=1.18.1",
     "shapely>=2.2.0",
     "trimesh>=5.2.4",

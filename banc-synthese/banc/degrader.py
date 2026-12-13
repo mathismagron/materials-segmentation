@@ -14,9 +14,13 @@ import numpy as np
 import trimesh
 
 from banc.commun import synthetique
+from banc.scenes import bruit_3d
+
+AMPLITUDE_BRUIT_MM = 0.085
 
 VARIANTES = {
-    "bruite": "sommets déplacés le long de la normale, bruit gaussien d'écart type 0,5 mm (1 px en d8)",
+    "bruite": "sommets déplacés le long de la normale par un bruit lisse (longueurs d'onde 3 et 6 mm) d'écart type "
+              "0,085 mm, soit environ 5 degrés d'erreur de normale",
     "lisse": "maillage décimé à 3 % des faces puis lissé (Taubin, 10 itérations), comme une reconstruction grossière",
 }
 
@@ -37,8 +41,8 @@ def lier(source, cible):
 
 def degrader(maillage, variante, graine):
     if variante == "bruite":
-        hasard = np.random.default_rng(graine)
-        v = maillage.vertices + maillage.vertex_normals * hasard.normal(0, 0.5, (len(maillage.vertices), 1))
+        hauteur = AMPLITUDE_BRUIT_MM * bruit_3d(np.asarray(maillage.vertices), graine, longueurs=(3.0, 6.0))
+        v = maillage.vertices + maillage.vertex_normals * hauteur[:, None]
         return trimesh.Trimesh(v, maillage.faces, process=False)
     v, f = fast_simplification.simplify(np.asarray(maillage.vertices, np.float32), np.asarray(maillage.faces),
                                         target_reduction=0.97)
