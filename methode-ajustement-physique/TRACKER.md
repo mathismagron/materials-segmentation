@@ -3429,6 +3429,27 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
 
 
 
+### E036. Le contrôle de couleur distingue-t-il une bonne frontière d'un découpage géométrique chanceux ?
+
+- Question posée avant calcul. À 6 000 points, E018 donne exactement deux morceaux par position
+  (`round(6000 / 2500)`). S'ils sont séparés, leur frontière est fixée avant la première mesure. La vérité
+  à deux matières d'E032 coupe selon le premier axe principal du même nuage. Comment change le résultat si
+  on tourne ce plan ? Quelle est la stabilité quand seul le bruit de mesure change ?
+- Auteur et branche. Un agent à la demande de Mathis, `exp/E036-controle-geometrie-bruit`, depuis `6d2c249`.
+- Données prévues. Les tables MARTINE d'E032 sont absentes de ce poste. Prendre les géométries du banc
+  `s04_facettes` et `s05_rock` (E023, 6 000 points, ombres du plateau d'E024). Remplacer les intensités par
+  la simulation hors famille d'E032. Aucune étiquette Blender ne sert. Garder la possibilité de rejouer sur
+  `lego_d8` et `rock_d8` avec leurs tables. Aucune scène ne sert au réglage.
+- Protocole figé. Une matière, deux selon le premier axe principal, puis deux selon le deuxième, mêmes
+  plastiques qu'E032. Pour chaque scène, A, B, gris à tirage commun (7), puis A avec un second tirage (8)
+  du seul bruit multiplicatif et du bruit de noir. Normales, erreurs de gain et ombres manquées restent fixes.
+  Comparer E016, E018 et le témoin couleur d'E032. Rapporter aussi l'ARI des deux morceaux bruts d'E018
+  contre chaque vérité, sans lire les intensités. Ce témoin impose deux groupes, il ne décide pas du nombre.
+- Critères. Garder les critères d'E032, ajouter K identique et ARI ≥ 0,9 entre les deux A. Distinguer la
+  stabilité de la réussite sur le fond, qui demande en plus K juste et ARI matière ≥ 0,9 sur les quatre essais
+  de chaque coupe. Juger sur tous les points. Une solution constante échoue donc à séparer. L'ARI du témoin
+  géométrique doit être identique à celui d'E018 à chaque fois qu'E018 donne deux groupes.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
