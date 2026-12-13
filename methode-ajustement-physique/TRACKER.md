@@ -73,6 +73,9 @@ Bilan d'ensemble, leçons et perspectives : [etat-et-perspectives.md](etat-et-pe
   seul groupe ou grâce à la position seule. E037 retrouve le nombre mais manque de précision. La propagation
   d'E016 aux points invisibles amplifie parfois un petit changement sur les points vus. Aucun changement de chaîne.
   Dans les huit essais à une matière, retirer le seuil relatif au diffus suffit à éviter les fausses séparations.
+- E040 sur trois objets réels. E037 atteint 0,839 de mIoU sur la cafetière à 20 000 points mais recule
+  face à E020 F à 6 000. E041 sur les géométries réelles avec intensités simulées reproduit le biais
+  d'E018. Les frontières d'E037 peuvent rester stables tout en étant fausses.
 - La suite est dans « Prochaines étapes », en fin de document.
 
 ## Glossaire
@@ -365,6 +368,7 @@ qui sont propres à cette méthode.
 | 2026-12-13 | E030 et E031 restent hors de la chaîne par défaut, qui reste E016. Toute constante de décision nouvelle doit être physique ou tirée de l'objet traité, pas réglée sur le banc | E030 et E031 : critères figés non tenus. La statistique placebo est informative (diagnostic d'E030), mais E031 coupe `lego` par la couleur. Proposition de l'agent, à relire par le groupe |
 | 2026-12-13 | Dans E036, rapporter séparément stabilité et justesse. Conserver E032 pour la comparaison historique | Une sortie constante est stable. À 6 000 points, E018 ne peut proposer qu'une seule frontière, entièrement déterminée par les positions. Sa justesse doit se comparer au découpage sans photométrie |
 | 2026-12-14 | Garder E037 et les deux prolongements d'E038 hors chaîne | Les critères annoncés ne sont pas atteints sur les facettes. Deux géométries simulées ne suffisent pas à juger le transfert |
+| 2026-12-14 | Maintenir cette décision après E040 et E041. Comparer à densité égale et publier les deux densités | Le classement sur la cafetière change avec le nombre de points. Le seuil absolu est sensible à l'échelle et le plan transverse de lego reste mal placé |
 
 ## Journal
 
@@ -1051,6 +1055,17 @@ qui sont propres à cette méthode.
 - E039 isole les changements d'E037. Le gain sur le plastique unique vient du retrait du doublement du
   diffus. Reste à le vérifier sur le réel, où le seuil absolu dépend de la calibration.
 
+### 2026-12-14 Transfert sur MARTINE
+
+- Un agent à la demande de Mathis, sur `exp/E036-controle-geometrie-bruit`. Reprise à `18e5878`.
+  Les sept archives utiles ont été téléchargées hors dépôt depuis Harvard Dataverse. Tailles et empreintes
+  MD5 conformes à l'API, 6 103 080 960 octets. Les trois tables sont construites. Les photos de `lego`
+  permettent désormais d'exécuter le test de calibration. Les 53 tests passent avec `MATERIALS_SEG_DATA` défini.
+- E040 évalue des prédictions sur les photos. E041 change les intensités sur la même géométrie.
+  Les résultats sont séparés du tableau de bord historique pour conserver le protocole d'E029.
+  Les 48 scores d'E040 recalculés depuis les prédictions correspondent aux fichiers enregistrés.
+  Reste à étudier les points mal couverts de `lego` et à faire relire l'annotation de la cafetière.
+
 ## Expériences
 
 Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont appris sur Blender est dans
@@ -1097,6 +1112,8 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E037 | 2026-12-14 | Corriger les pics par angle aide-t-il ? | Nombre juste 24 fois sur 24, frontières insuffisamment précises |
 | E038 | 2026-12-14 | Quel rôle jouent les points jamais vus ? | Sur une coupe de `s04`, ils concentrent 710 des 764 changements entre A et B |
 | E039 | 2026-12-14 | Est-ce le seuil ou la correction angulaire qui évite les fausses séparations ? | Avec ou sans correction, retirer le doublement du diffus fait passer les fausses séparations de 6 sur 8 à 0 |
+| E040 | 2026-12-14 | Les pics se transposent-ils aux photos ? | E037 améliore la cafetière à 20 000 points seulement. E018 coupe le plastique de lego à cette densité |
+| E041 | 2026-12-14 | La position explique-t-elle les scores d'E018 sur les géométries de MARTINE ? | Oui à deux morceaux, et tourner la frontière suffit à les faire fusionner |
 
 Gabarit d'une fiche :
 
@@ -3680,6 +3697,54 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   si l'échelle de réflectance est multipliée par 0,5 ou 1,5, sans modifier la calibration géométrique.
   Les deux multiplicateurs sont un test de contrainte, pas des erreurs mesurées. Aucun de ces objets
   n'est inédit pour le projet. Un groupe sur un objet réputé homogène ne prouve pas l'invariance à la couleur.
+- Protocole `135e442`, code `fa808a2`, figure `5c3f06f`. Archives Dataverse identifiées par leur numéro
+  de fichier, calibration 14385798, `rock` 14408242 et 14386273, `lego` 14479839 et 14386050, `moka_pot`
+  14408180 et 14386108 (GT puis MVPS d8). Extraire dans `$env:MATERIALS_SEG_DATA/martine`. Le fichier
+  `docs/mvps_led_exclusions.json` de MARTINE a pour objet Git `ff5ed753e14937094317be540cd36a8f84fa9084`.
+  Chaque objet donne 2 520 images de mesure, 84 images noires et 84 masques. Nombre de couples point et pose
+  dans les tables, dans cet ordre, 2 692 849, 1 932 908 et 1 848 300.
+
+  ```powershell
+  $env:OPENBLAS_NUM_THREADS = '1'
+  $env:OMP_NUM_THREADS = '4'
+  foreach ($objet in 'rock','lego','moka_pot') {
+      .venv\Scripts\python.exe -u -m matseg.mesures --objet $objet --tier d8 --points 50000
+      .venv\Scripts\python.exe -u -m matseg.transfert_pics "${objet}_d8"
+  }
+  .venv\Scripts\python.exe -m matseg.planche_transfert
+  .venv\Scripts\python.exe -m pytest -q -rs
+  ```
+
+- Sorties dans `runs/E040/<objet>/<densité>/`. `reference.npz` donne les points, le masque des vus et
+  l'annotation. Chaque prédiction est un fichier NPY. `scores.json` distingue K sur les points annotés
+  et `k_tous` sur tous les points. L'annotation et le masque transparent n'entrent jamais dans la décision.
+- `rock` et `lego`. Un groupe unique dans tous les cas sauf E018 sur `lego` à 20 000 points. E018 obtient
+  alors 1 753 et 18 247 points, dont 1 714 et 16 002 hors masque transparent. Le groupe majoritaire
+  contient donc 90,33 % des points notés. Le masque seul n'explique pas cette coupure. À 6 000 points,
+  5 298 points de `lego` sont notés. Les deux changements d'échelle du seuil absolu brut laissent les deux
+  objets en un groupe à chaque densité.
+- `moka_pot`. mIoU indicative après appariement hongrois, sur 5 795 et 19 296 points annotés. Deux
+  groupes à chaque essai sauf E018 à 6 000 points qui n'en donne qu'un. Échelle 1 sauf mention.
+
+  | Méthode | 6 000 | 20 000 |
+  |---|---:|---:|
+  | E018 | 0,4393 | 0,7445 |
+  | E020 F | 0,7125 | 0,7841 |
+  | E037 | 0,7062 | 0,8387 |
+  | E039 double, brut | 0,7054 | 0,7867 |
+  | E039 double, angles | 0,7062 | 0,8387 |
+  | E039 absolu, brut | 0,7062 | 0,7866 |
+  | E039 absolu, brut, échelle × 0,5 | 0,6950 | 0,7304 |
+  | E039 absolu, brut, échelle × 1,5 | 0,7085 | 0,8369 |
+
+- À 20 000 points, E037 améliore surtout l'IoU du plastique, de 0,6277 à 0,7159 contre E020 F.
+  Sur la pose 18 de `runs/E040/moka.png`, la zone orange sur le flanc métallique gauche disparaît.
+  Les partitions d'E037 et d'E039 double avec angles ont un ARI mutuel de 1 aux deux densités.
+  Retirer le doublement n'explique donc pas ce gain sur la cafetière. Le seuil absolu brut seul passe
+  de 0,7304 à 0,8369 en variant l'échelle. Choisir cette dernière valeur après lecture biaiserait le test.
+- Conclusion. Aucune variante nouvelle ne rejoint E020 F aux deux densités. L'avantage des angles à
+  20 000 points mérite un contrôle indépendant sur un autre objet. La soupape et les jonctions sans avis ne
+  sont pas notées. L'annotation grossière de la poignée ne certifie pas la nature de sa fixation.
 
 ### E041. La stabilité d'E037 et du seuil absolu se retrouve-t-elle sur les géométries de MARTINE ?
 
@@ -3866,10 +3931,11 @@ ou des extraits, sauf mention :
 
 Ce qui est fait est résumé dans « État au 2026-12-14 », en tête, et détaillé dans le journal.
 
-Priorité proposée après E036 à E039. Rejouer le contrôle étendu sur `lego_d8` et `rock_d8` de MARTINE.
+Après E040 et E041, le contrôle étendu sur `lego_d8` et `rock_d8` est fait pour les variantes retenues.
+Priorité proposée, mesurer les erreurs du second plan de `lego` selon la couverture du reflet.
 Faire varier le nombre de points et tester une frontière courbe indépendante des axes de l'objet. Garder les
-scores sur tous les points et isoler aussi ceux sans mesure. Tester la sensibilité du seuil absolu à une
-erreur d'échelle. Pour E038, tester en masquant des zones **observées** dont on connaît l'étiquette.
+scores sur tous les points et isoler aussi ceux sans mesure. Pour E038, tester en masquant des zones
+**observées** dont on connaît l'étiquette.
 
 000. Après E030 à E035 (2026-12-13) :
      - le contrôle par changement de couleur (E032) est obligatoire pour toute méthode. Le second tirage

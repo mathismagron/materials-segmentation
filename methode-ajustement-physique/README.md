@@ -19,7 +19,12 @@ perspectives, calendrier jusqu'au 2027-01-26).
 
 ## État au 2026-12-14
 
-**Derniers contrôles, E036 à E039.** À 6 000 points, E018 décide si les deux morceaux doivent fusionner.
+**Derniers contrôles, E040 et E041.** Sur les photos de MARTINE, E037 obtient 0,839 de mIoU sur
+`moka_pot` à 20 000 points contre 0,784 pour E020 F. Le classement s'inverse à 6 000 points et
+l'annotation est approximative. Sur la géométrie réelle de `lego` avec deux plastiques simulés,
+le plan transverse reste mal localisé. Voir les [fiches et commandes](TRACKER.md#expériences).
+
+**E036 à E039.** À 6 000 points, E018 décide si les deux morceaux doivent fusionner.
 Leur frontière est imposée par la géométrie. Pour tester sa localisation, on tourne la séparation entre deux
 plastiques simulés et on distingue stabilité et justesse. Les résultats sur deux formes du banc restent
 expérimentaux. E016 reste la chaîne par défaut. Voir les [fiches et commandes](TRACKER.md#expériences).
@@ -79,6 +84,7 @@ Les deux scènes cibles ont servi au développement. Le transfert aux photos res
 | `matseg/banc_cluster.py` | E026 et E028 : lecture du banc au format de MARTINE, toutes les méthodes sur les mêmes mesures, notation et bilan |
 | [État et perspectives](etat-et-perspectives.md) | Bilan du 2026-12-13 : où on en est, ce qu'on a appris, perspectives |
 | `matseg/controle_couleur.py` | E032, contrôle par changement de couleur. Option `--etendu` d'E036 pour varier le bruit seul et tourner la frontière. Géométries MARTINE ou tables du banc EXR |
+| `matseg/transfert_pics.py`, `matseg/planche_transfert.py` | E040, transfert sur les photos réelles, annotation séparée et comparaison sur la cafetière. E041 utilise le contrôle étendu sur les mêmes tables |
 | `matseg/invariant.py` | E033 à E035 : diffus retiré sans couleur, lobe gris, gains des LED estimés sur l'objet |
 | `outils/` | Copie fiable des tables depuis le montage de la VM (lectures courtes sans erreur) |
 | `matseg/placebo.py` | E030 et E031 : nombre de matériaux décidé par un gain sur poses réservées contre des coupes placebo de l'objet |

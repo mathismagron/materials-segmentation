@@ -109,7 +109,9 @@ n'est pas au tableau de bord.
 - **Décision**. Les fenêtres d'E020 F cumulent 2 000 occasions pondérées. Les modes donnent les groupes,
   puis un coût de Poisson affecte chaque fenêtre. Propagation par proximité pour les fenêtres sans avis.
 - **Limite**. Le profil de l'objet mélange les matières. Le nombre juste et une bonne stabilité sur les
-  deux formes d'E036 ne suffisent pas, les frontières restent décalées. Pas d'essai sur les photos réelles.
+  deux formes d'E036 ne suffisent pas, les frontières restent décalées. Sur les photos de la cafetière (E040), E037 dépasse E020 F
+  à 20 000 points et passe derrière à 6 000. E041 montre une coupe transverse stable mais très mal placée
+  sur la géométrie de `lego` avec des mesures simulées.
   Commande et comparaison à E020 F dans E037. E039 montre que le seuil absolu seul évite les fausses
   séparations sur le plastique unique de ces deux formes. Le tableau de bord des trois jeux reste inchangé.
 
