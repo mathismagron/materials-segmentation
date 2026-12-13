@@ -17,7 +17,10 @@ def predire(nom, methode):
         debut = perf_counter()
         resultat = segmenter_revisee(d, d["m"], d["p"], d["vus"], device="cpu")
     else:
-        from matseg.pics_locaux import segmenter
+        if methode == "verifies":
+            from matseg.pics_verifies import segmenter
+        else:
+            from matseg.pics_locaux import segmenter
         debut = perf_counter()
         resultat = segmenter(d)
     resultat["secondes"] = round(perf_counter() - debut, 2)
@@ -35,7 +38,7 @@ def predire(nom, methode):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("methode", choices=["e016", "pics"])
+    ap.add_argument("methode", choices=["e016", "pics", "verifies"])
     ap.add_argument("scenes", nargs="+", choices=NOMS)
     args = ap.parse_args()
     for nom in args.scenes:
