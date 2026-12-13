@@ -842,6 +842,27 @@ qui sont propres à cette méthode.
   l'accord de xelema.
 - Reste à faire : voir « Prochaines étapes ». Aucun nouvel essai n'est lancé d'office.
 
+### 2026-12-13 Échange avec xelema sur la suite, après E021
+
+- Auteur : xelema, avec un agent. Branche : `exp/E021-pics-sur-lego`. Aucun calcul.
+- Constat partagé : la preuve par pics ne tient proprement que sur les cas faciles (objets d'une seule matière,
+  deux sphères séparées). Sur aucun objet réel à plusieurs matières, le résultat n'est stable et vérifiable.
+- Avis de l'agent, non contredit par xelema : arrêter le taux de pics comme règle de décision, garder le signal
+  près du reflet comme mesure.
+- Dit par xelema :
+  - le banc de synthèse est la priorité, et il aurait dû être fait plus tôt. E015 à E021 donnent la liste des
+    pièges à y mettre
+  - le code du banc va dans le socle (`main`), puisqu'il sert toutes les méthodes
+  - objectif : une méthode qui marche avant tout, avec une étude honnête, et peut-être un article
+  - échéance du BE : 2027-01-26. Cela répond en partie à Q6 du socle, à y porter par une modification du socle
+  - palier : une vue ou la surface en 3D, celui qui marche le mieux
+  - budget de calcul : inconnu, des encadrants aussi (Q17 du socle). À mesurer plutôt qu'à demander
+- Pièges que le banc doit contenir, tirés des expériences : frontière de matière sans arête (E019), matière
+  minoritaire de 3 % et de 10 %, bande étroite (E020), faces planes aux angles mal répartis (E021), une matière
+  en plusieurs couleurs croisée avec plusieurs matières (scène piège de l'encadrant), reflet net, reflet large et
+  mat, normales imparfaites, lissage du d8, saturation, inter-réflexions et ombres (E015, E021).
+- Reste à faire : le banc, sur une branche partie de `main`. Aucun nouvel essai sur la preuve par pics.
+
 ## Expériences
 
 Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont appris sur Blender est dans
@@ -2613,6 +2634,9 @@ en font partie.
 
 Ce qui est fait est résumé dans « État au 2026-12-13 », en tête, et détaillé dans le journal.
 
+0. Avant tout nouvel essai de méthode (échange du 2026-12-13 avec xelema) : un banc de synthèse rendu par
+   Blender, dans le socle, qui contienne les pièges relevés d'E015 à E021 (liste dans le journal). Il reprend le
+   point 5 ci-dessous. Les essais sur le taux de pics sont arrêtés en attendant.
 1. Le plus urgent, parce que le réel en dépend : une preuve du reflet net qui ne soit pas relative au résidu total
    (S18, S21). Premier essai tenu sur les sphères et `rock` (E018, taux de pics par morceau de surface), non
    validé. Dans l'ordre, à décider avec xelema :
