@@ -13,7 +13,7 @@ Une des méthodes du projet, sur la branche `methode/ajustement-physique`. Le pr
 
 La proposition complète est dans `proposition-methode.md`. Elle n'est pas validée par les encadrants.
 
-## État au 2026-12-12
+## État au 2026-12-13
 
 | Étape de la proposition | État |
 |---|---|
@@ -23,6 +23,7 @@ La proposition complète est dans `proposition-methode.md`. Elle n'est pas valid
 | C. Ajustement physique sur le réel | Commencée (E013, E016). `rock` sort en 1 matériau, ce qui seul ne prouve rien (E015). Échoue sur les deux sphères et sur `moka_pot` : le reflet net est mieux mesuré depuis E016, mais pas encore décidé |
 | Revue critique et chaîne révisée | Faites (E015, E016). La chaîne d'origine tombe à 1 matériau sur un contrôle hors de la famille du modèle. La chaîne révisée est la chaîne par défaut depuis le 2026-12-12, sans être validée |
 | Portage sur PyTorch et GPU | Fait pour les parties lourdes (E017). Mêmes étiquettes que le code d'origine |
+| Contrôle des pics sur les rendus Blender | E018. Pics reproductibles près des positions miroir sur trois sphères synthétiques. Couverture partielle, aucune partition déduite |
 | D à H. Encodeur appris, hybride, palier à une vue, validation, références | À faire |
 
 Deux chaînes existent dans `matseg/chaine.py` :
@@ -43,7 +44,8 @@ défaut, pas validée. Chiffres, réserves et suite dans `TRACKER.md`.
 
 | Fichier | Contenu |
 |---|---|
-| `TRACKER.md` | Suivi de la méthode : questions, décisions, journal, expériences E001 à E017, bibliographie, prochaines étapes |
+| `TRACKER.md` | Suivi de la méthode : questions, décisions, journal, expériences E001 à E018, bibliographie, prochaines étapes |
+| `controle_pics.py`, `figure_pics.py` | Diagnostic autonome E018. NumPy et OpenCV avec EXR pour le calcul, Matplotlib pour la carte. Voir la fiche pour les commandes et fichiers |
 | [Revue du banc](revue-critique-banc.md) | Analyse du 2026-12-13, contrôles des scènes et proposition pour distinguer les pics rares à une vue puis en 3D |
 | `proposition-methode.md` | La méthode proposée, son plan d'expériences, ses critères de réussite |
 | `choix-de-la-methode.md` | Le rapport d'état de l'art qui fonde ce choix de méthode |

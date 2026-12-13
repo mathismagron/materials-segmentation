@@ -3,8 +3,8 @@
 **Revue du 2026-12-13.** Proposition à discuter. Code examiné au commit `0ca12c4` de
 `methode/ajustement-physique`. Les résultats de segmentation cités viennent du
 [suivi expérimental](TRACKER.md), en particulier d'E010, E013, E015, E016 et de la relecture du
-2026-12-13. Les contrôles de l'archive portent sur les entrées de Blender. Aucun rendu ni résultat de
-segmentation supplémentaire n'en est déduit.
+2026-12-13. Le contrôle E018 porte sur des rendus Blender. Il mesure la détection des reflets aux positions
+prévues, sans produire de segmentation.
 
 ## Recommandation
 
@@ -21,7 +21,32 @@ matériaux estimé. Une carte de confiance peut indiquer les points où le voisi
 **Le cas décisif est une frontière sans indice de couleur ni arête géométrique.** Séparer deux objets
 disjoints, même correctement, laisse encore ouverte la question de la localisation de cette frontière.
 
-## Ce que les résultats permettent d'affirmer
+## Nouveau contrôle sur les rendus Blender
+
+Sur `s01`, une sphère de couleur uniforme est divisée en deux moitiés de même aire, l'une mate, l'autre
+brillante. Pour chaque LED et chaque vue testée, on calcule où tomberait le reflet d'un miroir. On vérifie
+si le même pixel près de cette position dépasse trois fois le fond local dans les deux demi-rendus.
+Les étiquettes servent ensuite à compter les résultats par finition. Détails et commandes dans E018.
+
+| Zone de la sphère | Pics confirmés / positions testées | Rapport médian au fond local |
+|---|---:|---:|
+| Moitié brillante | 253 / 253 | 37,12 |
+| Moitié mate | 0 / 48 | 1,01 |
+
+Sur 360 couples vue et LED de douze poses, 11 fonds nuls et 48 positions valides dans la bande proche de
+la frontière sont écartés. **Seulement quatre des douze poses offrent des mesures des deux côtés hors de
+cette bande.** Les pics séparent les deux finitions là où on sait les chercher. Il reste à trouver le contour
+et à étiqueter les zones non couvertes sans le plan de coupe. Sur les témoins `s00`, on détecte un pic
+dans 349 cas sur 349 sur la sphère brillante, aucun sur 349 sur la mate. À mi-hauteur, 252 des 349 pics
+du vernis ne couvrent qu'un pixel. Les images sont des EXR bruts, la géométrie est connue et les deux
+demi-rendus ont des graines différentes. Le résultat ne mesure pas la performance sur MARTINE.
+
+![Positions miroir en une et douze vues, avec les deux finitions en fond](runs/E018_controle_pics/couverture.png)
+
+La carte est générée localement avec `python figure_pics.py` après les deux commandes de calcul d'E018.
+La pose 70 est une illustration choisie pour montrer les deux zones. Le fond représente la vérité terrain.
+
+## Ce que les résultats antérieurs permettent d'affirmer
 
 | Observation du suivi | Conséquence pour la suite |
 |---|---|
@@ -101,6 +126,11 @@ quand on dispose du masque de saturation. Vérifier sur la sphère mate que le t
 Le banc contient 84 poses et 30 LED par scène. Le script de rendu prévoit deux demi-rendus par pose
 avec des graines différentes. Les différences entre moitiés renseignent sur le bruit de rendu. Elles ne
 reproduisent ni le bruit du capteur ni une nouvelle direction d'éclairage.
+
+Pour Q5, les journaux fournis dans `synthetic/cluster/journaux/` indiquent 325 à 570 secondes de rendu par
+scène sur L40S pour les onze scènes terminées à 4 096 échantillons, soit 4 497 secondes cumulées hors
+attente et archivage. Le relevé du bol à 65 536 échantillons s'arrête après 40 poses. Sa durée finale
+reste inconnue dans cette copie. Ces temps ne couvrent ni l'entraînement ni l'évaluation de la méthode.
 
 | Scènes | Test à faire | Erreur à surveiller |
 |---|---|---|

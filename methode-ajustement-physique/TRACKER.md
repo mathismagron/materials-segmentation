@@ -15,7 +15,7 @@ Règles :
 - chaque décision est datée, avec sa raison. Une décision qui en remplace une autre le dit
 - une question tranchée est cochée et renvoie à la décision ou à l'expérience qui la tranche
 
-## État au 2026-12-12
+## État au 2026-12-13
 
 - Chaîne par défaut : `chaine.segmenter_revisee` (E016), choisie le 2026-12-12 sans être validée. `chaine.segmenter`
   (E011 à E014) sert à rejouer les anciennes fiches.
@@ -32,6 +32,8 @@ Règles :
   - `moka_pot` n'est pas séparé entre métal et plastique : ARI de 0,08 contre une annotation approximative (E016)
 - Pas commencé : rugosité variable (S17), relief fin (S14), BRDF mesurées MERL (S15), encodeur appris (étape D).
 - Calcul : les parties lourdes tournent avec le même code sur processeur et sur GPU (E017).
+- Rendus Blender : E018 confirme que des pics sont détectables sur les sphères synthétiques à géométrie
+  exacte. La couverture est inégale. La localisation d'une frontière reste à démontrer.
 - La suite est dans « Prochaines étapes », en fin de document.
 
 ## Glossaire
@@ -225,7 +227,8 @@ Ce que cette méthode apporte aux points ouverts du socle :
     étiquette collée) doit rester trouvable par les mesures seules. Une méthode qui reposerait entièrement sur les
     régions ne la trouverait pas.
   - Élément existant (E016) : 4 % des points de la boule ont un reflet net vu, aucun de la sphère mate. Une
-    statistique par région les sépare peut-être là où le résidu moyen échoue. Rien n'est mesuré.
+    statistique par région les sépare peut-être là où le résidu moyen échoue. E018 vérifie la présence de pics
+    sur des rendus de sphères, sans encore en déduire une partition.
   - Premier test : les deux sphères, une région chacune.
   - Lien avec Q13 : une découpe par la géométrie ne demande pas de segmenteur d'images.
   - Complément proposé le 2026-12-13 dans [la revue du banc](revue-critique-banc.md). Comparer les pics par
@@ -688,6 +691,9 @@ qui sont propres à cette méthode.
 
 - Auteur : Codex. Branche : `exp/E018-controle-pics`. Contrôle local des rendus disponibles, voir E018.
 - Objectif limité à la visibilité du signal sur les sphères synthétiques, sans modifier la chaîne.
+- Les trois contrôles de sphères ont été effectués sur 12 poses. Les deux finitions de la sphère coupée
+  donnent des réponses distinctes aux positions testées. À faire : localiser la séparation à l'aveugle et
+  mesurer la robustesse à la saturation, au maillage et au bruit des photos.
 
 ## Expériences
 
@@ -713,6 +719,7 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E015 | 2026-12-12 | Les fiches se reproduisent-elles, chaque maillon est-il le bon choix, les chiffres tiennent-ils hors famille ? | rejeux identiques. Hors famille, la chaîne tombe à 1 matériau : 1 % d'ombres manquées suffit. Normales, poids des mesures et nombre de matériaux à revoir |
 | E016 | 2026-12-12 | Des coûts robustes, une normale par matériau et une énergie unique règlent-ils les échecs connus ? | en partie : ARI moyen de 0,70 à 0,87 sur les métaux et de 0,19 à 0,56 hors famille. Critères figés non tous tenus, réel non réglé |
 | E017 | 2026-12-12 | Que gagne-t-on à porter les parties lourdes sur PyTorch et sur GPU ? | mêmes étiquettes. Préparation de 50 000 points de `rock` : 486 s avec le code d'origine, 67 s porté sur ce PC, 5 s sur L40S. La T4 n'apporte rien |
+| E018 | 2026-12-13 | Le reflet prévu est-il visible dans les deux demi-rendus ? | Sur la sphère coupée, hors bande de 6 mm de part et d'autre de la coupe, 253 pics sur 253 côté brillant, 0 sur 48 côté mat. Diagnostic ponctuel |
 
 Gabarit d'une fiche :
 
@@ -1737,6 +1744,46 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   centres à moins de 6 mm de la coupe et utiliser les étiquettes uniquement pour le bilan.
 - Limites : géométrie exacte, reflets attendus, deux graines de rendu. La répétition ne constitue ni une
   seconde direction ni une validation sur des photos. Les poses et LED ne sont pas indépendantes.
+- Protocole et calcul au commit `5ee9d40`. Exécution autonome sur processeur avec Python 3.14, NumPy 2.4.0 et
+  OpenCV 4.13.0 avec EXR, hors de l'environnement Python 3.13 de la chaîne. Le calcul décode les EXR en
+  mémoire et n'utilise aucun modèle appris. Aucun rendu supplémentaire. Commandes dans le dossier de la
+  méthode, avec `MATERIALS_SEG_DATA` défini comme ci-dessus.
+
+  ```
+  python controle_pics.py s00_sphere_brillante s00_sphere_mate
+  python controle_pics.py s01_sphere_coupee
+  python figure_pics.py
+  ```
+
+  La dernière commande, ajoutée avec les résultats, trace la couverture avec Matplotlib à partir des JSON.
+  Sorties dans `runs/E018_controle_pics/`, un JSON par scène et `couverture.png`. La pose 70 a été choisie
+  après le calcul pour illustrer le cas où les deux côtés sont échantillonnés.
+- Les archives de rendus contiennent 168 marqueurs de fin chacune. SHA-256 des fichiers `.tar` utilisés.
+
+  | Scène | SHA-256 |
+  |---|---|
+  | `s00_sphere_mate` | `ba74f527d6bb5200fb730b3c1cb772dbe0964514c63b24b5f76358f564b984b3` |
+  | `s00_sphere_brillante` | `9d0ad9bc395350237380edb158cbdadeb812d45d3566ec2374940fd7fc1536c8` |
+  | `s01_sphere_coupee` | `b203b5df3c0e2f490925001706157293724bea8f24053a3ec99daefc80846720` |
+
+- Résultats. Sur chacune des trois scènes, 360 couples et 11 fonds nuls aux mêmes positions. Sur `s01`,
+  le plan calculé à partir de la coupe classe correctement tous les centres des faces. Les étiquettes
+  servent uniquement à répartir les mesures dans le tableau. La bande écartée est donnée à part.
+
+  | Zone | Pics / couples valides | Rapport médian | Aire médiane des pics à mi-hauteur (pixels) |
+  |---|---:|---:|---:|
+  | Sphère mate | 0 / 349 | 1,012 | sans pic |
+  | Sphère brillante | 349 / 349 | 624,617 | 1 |
+  | Sphère coupée, côté mat | 0 / 48 | 1,014 | sans pic |
+  | Sphère coupée, côté brillant | 253 / 253 | 37,121 | 7 |
+  | Sphère coupée, bande écartée | 32 / 48 | 36,242 | 7 |
+
+- Conclusion. Le signal est net aux positions prédites, avec une couverture très inégale. Hors bande, seules
+  les poses 0, 7, 63 et 70 sur les douze fournissent au moins une occasion exploitable de chaque côté.
+  L'aire médiane d'un pixel sur la sphère brillante correspond à 252 cas sur 349 à un seul pixel.
+  Le rapport sur ces EXR bruts ne se transpose pas directement à un capteur saturé. Le seuil 3 par
+  rapport au voisinage diffère du seuil 3 par rapport au diffus d'E013. La statistique régionale et
+  l'estimation du nombre de matériaux restent à tester sans les étiquettes.
 
 ## Bibliographie
 
@@ -1874,8 +1921,8 @@ Ce qui est fait est résumé dans « État au 2026-12-12 », en tête, et détai
 3. Matériaux minoritaires (S19) : la coupe les délimite, la décision du nombre les rejette.
 4. Juger le graphe sans arêtes entre faces opposées sur un objet réel annoté à parois minces. Le banc simulé ne peut
    pas le faire, sa vérité est plantée dans l'espace.
-5. Une simulation hors famille rendue par Blender (Cycles, Principled BSDF), avec inter-réflexions, pixels et
-   saturation. Le contrôle `hf` d'E015 reste une simulation par point.
+5. Utiliser les rendus Blender (premier contrôle E018) pour évaluer la segmentation, avec inter-réflexions,
+   pixels et une simulation explicite de la saturation. Le contrôle `hf` d'E015 reste une simulation par point.
 6. Faire relire l'annotation de `moka_pot` par le groupe, et annoter `plate`, `sneakers` et `lego` (étape C, Q11,
    Q12).
 7. Étape A bis (relief fin, S14) et étape C bis (MERL, S15), sur processeur.
