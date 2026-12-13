@@ -1828,6 +1828,12 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   `s02b_tache_10` et `s03_croisement`, jusque-là non notées. Garder les mêmes métriques et témoins.
   Le succès reste une amélioration simultanée d'ARI et de mIoU face à E016 sur les cibles sans faux
   découpage des témoins. Rapporter séparément les résultats sur les nouvelles scènes.
+- Avant correction des ombres, au commit `fc21eda`, la vérification par point donne une IoU de 0,958
+  sur la tache mais seulement 0,038 d'ARI sur `s01`. Diagnostic sur les mesures considérées valides avec
+  n·l et n·v au-dessus de 0,35 : un rayon bloqué par le plateau explique les 28 293 mesures de `s01`
+  sous 0,1 de réflectance apparente et 21 274 des 21 277 de `s02a`. Le premier chargeur ne traçait
+  que les ombres de l'objet. Rejouer les trois méthodes avec l'intersection du disque de support fournie
+  par la scène, sans modifier la segmentation ni employer de seuil d'intensité pour cette correction.
 
 ## Bibliographie
 

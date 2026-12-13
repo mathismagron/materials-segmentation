@@ -15,8 +15,40 @@ from matseg.mesures import bilineaire, normer, racine, DECALAGE_RAYON, OMBRE, LE
 from matseg.verification import HORS_REFLET
 
 DOSSIER = Path("runs/E019")
+CORRIGE = Path("runs/E020")
 NOMS = ("s01_sphere_coupee", "s02a_tache_3", "s00_sphere_mate", "s00_sphere_brillante",
         "s02b_tache_10", "s03_croisement")
+
+
+def ombres_plateau(p, l, sources, plateau):
+    """Intersection du segment point-LED avec le disque du plateau, en mm."""
+    axe = np.asarray(plateau["axe"])
+    relatif = p - plateau["centre"]
+    h = relatif @ axe
+    fin = (sources - plateau["centre"]) @ axe
+    i, j = np.nonzero(h[:, None] * fin[None] < 0)
+    ombre = np.zeros(l.shape[:2], dtype=bool)
+    t = -h[i] / (l[i, j] @ axe)
+    intersection = relatif[i] + t[:, None] * l[i, j]
+    ombre[i, j] = np.linalg.norm(intersection, axis=1) <= plateau["rayon"]
+    return ombre
+
+
+def charger(nom, plateau=True):
+    with np.load(DOSSIER / nom / "mesures.npz") as f:
+        d = dict(f)
+    if plateau:
+        with tarfile.open(racine() / "cluster/banc.tar") as archive:
+            s = json.load(archive.extractfile(f"banc/{nom}/verite/scene.json"))
+        avant = int((d["drapeaux"] == 0).sum())
+        for k, pose in enumerate(s["poses"]):
+            i = np.flatnonzero(d["pose"] == k)
+            sources = pose["C"] + np.array(s["leds"]["position_cam"]) @ np.array(pose["R"]).T
+            occ = ombres_plateau(d["p"][d["point"][i]], d["l"][i], sources, s["plateau"])
+            d["drapeaux"][i] |= occ.astype(np.uint8)*OMBRE
+        d["ok"] &= d["drapeaux"] == 0
+        print(nom, "mesures écartées par le plateau", avant - int((d["drapeaux"] == 0).sum()))
+    return d
 
 
 def entrees(nom):

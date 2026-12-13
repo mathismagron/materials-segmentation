@@ -5,13 +5,13 @@ from time import perf_counter
 
 import numpy as np
 
-from matseg.banc_exr import DOSSIER, NOMS
+from matseg.banc_exr import DOSSIER, CORRIGE, NOMS, charger
 
 
-def predire(nom, methode):
-    dossier = DOSSIER / nom
-    with np.load(dossier / "mesures.npz") as f:
-        d = dict(f)
+def predire(nom, methode, plateau=True):
+    dossier = (CORRIGE if plateau else DOSSIER) / nom
+    dossier.mkdir(parents=True, exist_ok=True)
+    d = charger(nom, plateau)
     if methode == "e016":
         from matseg.chaine import segmenter_revisee
         debut = perf_counter()
@@ -40,6 +40,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("methode", choices=["e016", "pics", "verifies"])
     ap.add_argument("scenes", nargs="+", choices=NOMS)
+    ap.add_argument("--sans-plateau", action="store_true", help="rejouer la préparation initiale E019")
     args = ap.parse_args()
     for nom in args.scenes:
-        predire(nom, args.methode)
+        predire(nom, args.methode, not args.sans_plateau)
