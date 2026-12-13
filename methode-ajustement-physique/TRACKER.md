@@ -781,6 +781,51 @@ qui sont propres à cette méthode.
   xelema.
 - Reste à faire : voir « Prochaines étapes ». Aucun nouvel essai n'est lancé d'office.
 
+### 2026-12-13 Relecture indépendante d'E018 à E020
+
+- Auteur : un second agent, à la demande de xelema, qui n'avait que le dépôt et les sorties. Branche lue :
+  `exp/E020-groupes-par-fenetres`. Il n'a rien modifié. Sa note et ses scripts sont hors dépôt, donc ses chiffres
+  non revérifiés ci-dessous ne sont pas reproductibles depuis le dépôt.
+- Verdict : code conforme aux fiches, aucun bogue derrière les chiffres clés, pas de fuite de l'objet d'origine,
+  ordre fiche, code, résultats respecté. Constantes sans réglage caché : les critères d'E018 tiennent sur des
+  plages larges de chacune. Mais le cas d'E018 est facile, et trois défauts graves sont relevés.
+- **D1, la statistique.** Le taux se calcule sur toute la bande de 10°, alors que la boule n'a de pics que tout
+  près du reflet. Revérifié sur les deux sphères à 20 000 points :
+
+  | Angle au reflet | Boule, pics sur mesures | Sphère mate |
+  |---|---|---|
+  | moins de 1° | 834 sur 834 | 0 sur 840 |
+  | 1 à 1,5° | 1 021 sur 1 061 | 0 sur 1 069 |
+  | 1,5 à 2° | 725 sur 1 440 | 0 sur 1 507 |
+  | 2 à 3° | 304 sur 4 161 | 0 sur 4 174 |
+  | 3 à 4° | 28 sur 5 893 | 0 sur 5 776 |
+  | 4 à 6° | 1 sur 16 985 | 0 sur 16 658 |
+  | 6 à 10° | 0 sur 53 786 | 0 sur 53 379 |
+
+  - 84 % des mesures de la bande sont à plus de 4° du reflet et ne disent rien. Elles comptent pourtant comme
+    « mesure sans pic » dans le coût d'E019 et d'E020.
+  - Le 3,4 % de la boule est donc surtout géométrique : il dépend du cône et de la répartition des angles.
+  - Sous 1,5° du reflet, l'absence de pic est une preuve aussi forte qu'un pic. La phrase d'E020 « l'absence de
+    pic est une preuve faible » ne vaut que pour la bande de 10°. La sur-dispersion du mélange P vient de là.
+- **D2, l'albédo.** Un pic demande un excès au moins égal au diffus du point. À vernis égal, un support clair
+  demande donc un reflet plus fort, ce qui va contre P1. Simulé par le relecteur sur les mesures de la boule
+  (diffus multiplié, excès gardé) : taux de 5,6 % sur un support noir, 2,1 % sur un support blanc, soit un
+  facteur 2,6, juste sous le facteur 3 de la règle. Non revérifié.
+- **D3, l'annotation de `moka_pot`.** Revérifié à 20 000 points, taux de pics par zone de l'annotation :
+  - poignée à plus de 20 mm du métal annoté : 1 518 points, 0,11 %
+  - poignée entre 5 et 20 mm du métal : 449 points, 31 %, proche du métal (39 %). Hypothèse du relecteur, non
+    vérifiée sur les photos : la pièce de fixation de la poignée, en métal, annotée plastique
+  - bouton : 279 points, 1,7 %, un plastique brillant annoté avec la poignée mate
+  - conséquence : les ARI de `moka_pot` d'E018 à E020 se lisent avec cette réserve, et l'écart entre la coupe
+    (0,89) et la fenêtre (0,70) d'E019 ne classe pas les deux méthodes.
+- Autres points : résultat d'E018 sur `moka_pot` minoritaire selon la graine (revérifié, noté dans la fiche), cause
+  des 5 points d'E020 (notée dans la fiche), pour un métal la décision dépend du plancher absolu donc de l'échelle
+  supposée, angle entre les zones couvertes des sphères de 28,3° et non 26°.
+- Recommandation du relecteur : creuser la preuve, mais en la décidant selon l'angle au reflet (mesures à moins
+  de 1,5 à 2°, ou un profil de pics par classe d'angle), et lancer d'abord `matseg.pics` tel quel sur `lego_d8`,
+  le contrôle le plus dur et le moins cher. Rien de cela n'est lancé.
+- À juger par xelema : l'annotation de `moka_pot` (pièce de fixation, bouton), et la suite.
+
 ## Expériences
 
 Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont appris sur Blender est dans
@@ -1929,6 +1974,8 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
     plastique sont dans le groupe du métal. Deux réserves :
     - le résultat dépend du découpage. 3 variantes sur 6 donnent 1 seul groupe (graines 3 et 4, morceaux de 5 000
       points) : quand aucun morceau n'isole la poignée, les taux se suivent sans saut d'un facteur 3
+    - complément de la relecture du 2026-12-13, revérifié : sur les graines 0 à 9 à la taille figée, seules les
+      graines 0, 1 et 2 donnent 2 groupes. Le résultat annoncé avec la graine 0 est l'issue minoritaire
     - les pics du métal ne sont pas un reflet net. Ils couvrent toute la bande : 5,4° du reflet en médiane, 9,8°
       au 99e centile. Sur un métal, sans diffus, la statistique mesure un reflet fort devant la prédiction mate,
       pas un reflet étroit. Le taux de la bande témoin y monte à 0,13 %
@@ -2105,6 +2152,9 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
     - La fenêtre fait moins bien : bouton 56 et 78 %, poignée 74 et 85 %, métal 1,9 et 5,2 %. Explication
       probable, non vérifiée : le groupe sans reflet a pour taux le plancher (0,14 %), alors que la poignée
       montre 6 % de pics d'après l'essai exploratoire. Une fenêtre bascule vers le métal dès 7,6 % de pics.
+    - Corrigé par la relecture du 2026-12-13 (voir le journal) : ce 6 % est la moyenne d'une zone à 0,11 % et
+      d'une zone à 31 %, annotée plastique. L'explication ci-dessus ne tient pas, et l'ARI contre cette annotation
+      ne classe pas la coupe devant la fenêtre.
   - Figures : `runs/E019_descente/moitie_0_20000.png` (les 3 groupes des morceaux, la coupe qui lisse tout, la
     fenêtre et sa bande) et `moka_pot_d8_20000_coupe.png`.
 - Conclusion et suite :
@@ -2253,6 +2303,11 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
     Quand ce mode est fait de fenêtres mélangées, ces points sont mats et leur taux est nul.
   - Les 5 points de la boule seule : cause non cherchée. Hypothèse : des fenêtres au bord de la zone couverte,
     où les mesures de la bande restent loin du reflet. E019 en montrait déjà 6 sur les deux sphères.
+    Corrigé par la relecture du 2026-12-13 : l'hypothèse est fausse sur le lieu. Ce sont des points sans mesure
+    au centre de l'anneau couvert, dont la fenêtre s'étire jusqu'au bord intérieur de l'anneau (mesuré par le
+    relecteur, non revérifié).
+  - « L'absence de pic est une preuve faible » : vrai du taux sur la bande de 10° seulement, voir la relecture
+    du 2026-12-13 dans le journal.
   - Chimères d'E019, déjà vues, rapportées sans juger. F : `moitie_0` 94,5 % et 99,8 %, `moitie_90` 95,2 % et
     100 %, `tache_boule` ARI 0,52, `tache_mate` ARI 0,70. À 10 000 points : 92,6 % et 99,0 %, 91,8 % et 100 %,
     1 matériau, ARI 0,61. P : parts de 96,8 à 98,8 % et de 94,0 à 97,3 % sur les moitiés, `tache_boule` ARI 0,58
@@ -2415,9 +2470,12 @@ Ce qui est fait est résumé dans « État au 2026-12-13 », en tête, et détai
    - si cela tient, combiner cette preuve avec l'énergie de la chaîne, en appui seulement (S22)
    - E019 a mesuré la limite des morceaux fixes : ils ne tiennent pas une frontière sans arête. E020 a essayé
      deux estimateurs sans morceaux fixes : mieux, mais critères non tenus
-   - à décider avant tout nouvel essai : faire relire E018 à E020, puis choisir entre creuser cette preuve
-     (réunir les deux estimateurs d'E020, revoir la descente pour `moka_pot`) et revenir aux autres pistes.
-     Les frontières d'E019 et d'E020 ont été vues : un essai de plus demandera d'autres contrôles, et deux
+   - relecture indépendante d'E018 à E020 faite le 2026-12-13 (journal). Elle propose, à décider par xelema :
+     - lancer `matseg.pics` sans rien changer sur `lego_d8`, prévision écrite avant (briques opaques en 1
+       matériau). Il teste la dépendance à l'albédo et l'effet des faces planes
+     - décider selon l'angle au reflet plutôt que sur toute la bande de 10°, et retirer l'albédo du seuil
+     - revoir l'annotation de `moka_pot` sur les photos (pièce de fixation de la poignée, bouton brillant)
+   - les frontières d'E019 et d'E020 ont été vues : un essai de plus demandera d'autres contrôles, et deux
      sphères ne font que deux matières
 2. Un modèle de reflet plus riche par matériau, deux lobes ou une plage de rugosités : il vise à la fois les
    matériaux en trop quand le lobe sort du modèle (S20) et la rugosité variable (S17), pas commencée.
