@@ -3691,6 +3691,35 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   réussites. Vérifier si l'ARI annoncé pour E018 sur le premier plan dans E032 se reproduit sans lumière
   en imposant deux morceaux. Aucune mise au point sur ces objets.
 
+- Protocole et code `fe9ecc2`. Pour chaque objet, dans le même environnement qu'E040.
+
+  ```powershell
+  .venv\Scripts\python.exe -u -m matseg.controle_couleur rock_d8 --etendu --sortie runs/E041 --methodes e018 e020_modes e037_angles e039_absolu_brut
+  .venv\Scripts\python.exe -u -m matseg.controle_couleur lego_d8 --etendu --sortie runs/E041 --methodes e018 e020_modes e037_angles e039_absolu_brut
+  ```
+
+- Sorties dans `runs/E041/<objet>.json` et sous-dossiers par scène. Les points sont identiques à ceux
+  d'E040 à 6 000 points. Les bilans relus avec `--bilan` sont identiques. Minimum de l'ARI matière sur
+  A, B, gris et A2 pour les deux coupes. Le témoin impose deux groupes, sans lire les intensités.
+
+  | Géométrie et plan | Position | E018 | E020 F | E037 | E039 absolu brut |
+  |---|---:|---:|---:|---:|---:|
+  | lego, 1 | 0,9768 | 0,9768 | 0,6806 | 0,7067 | 0,7225 |
+  | lego, 2 | 0,0002 | 0 | 0,2638 | 0,2147 | 0,2447 |
+  | rock, 1 | 0,9293 | 0,9293 | 0,8618 | 0,8593 | 0,8599 |
+  | rock, 2 | 0,0026 | 0 | 0,8409 | 0,8464 | 0,8507 |
+
+- Le premier plan reproduit les ARI arrondis d'E032. Dans les huit essais où E018 donne deux groupes,
+  ce sont exactement les deux morceaux de position, à permutation près. Sur le second plan, E018 donne
+  un seul groupe dans les huit essais. E018 réussit quatre cas sur six et échoue au critère global.
+- Une seule matière. E020 F coupe à tort deux fois sur quatre sur `lego` (A et A2) et trois fois sur
+  quatre sur `rock` (A, B, A2). Les trois autres méthodes n'y font aucune coupe. E020 F ne réussit aucun
+  des six cas. E037 et E039 absolu brut réussissent les deux cas homogènes et échouent aux quatre coupes.
+  Le nombre est juste dans leurs 24 essais. Le minimum des ARI de stabilité est de 0,9920 et 0,9907
+  respectivement. La frontière transverse de `lego` est donc très stable et très fausse.
+- Suite. Mesurer où se concentrent les erreurs sur cette coupe, selon les occasions de voir un reflet.
+  Ne pas choisir une variante sur la seule stabilité ou sur l'ARI du premier plan.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
