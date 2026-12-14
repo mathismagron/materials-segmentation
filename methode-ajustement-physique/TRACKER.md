@@ -4498,6 +4498,14 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   Garder les mêmes critères et tirages, ajouter un témoin analytique avec la même projection
   et un passage du réseau sur les mesures non corrigées. Il s'agit d'une vérification sur les mêmes données.
 
+### E053. Pilote de calcul sur Vulcan, préparation sans soumission
+
+- 2026-12-14, Codex pour Mathis, branche de E051. Si E052 est confirmé, peut-on reproduire les deux
+  têtes sur GPU et mesurer le débit, la mémoire et l'effet d'un lot plus grand, à budget limité ?
+  Préparer une seule tâche, indépendante des données, avec contrôle de parité avant entraînement,
+  puis trois graines avec et sans pénalité. Aucun job soumis dans cette séance.
+  Comparer ensuite les six poids en local avec le même évaluateur, sur des poses encore réservées.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
