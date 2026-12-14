@@ -1,0 +1,62 @@
+"""Archives publiées sur le dépôt Hugging Face, et leur chemin dans le dépôt.
+
+Chaque archive a des chemins relatifs au dossier du jeu (`<scene>/mvps/d8/...`), pour s'extraire telle quelle dans
+`MATERIALS_SEG_DATA/<jeu>/`. Les rendus bruts du banc (`verite/brut/`) ne sont jamais publiés.
+"""
+
+import tarfile
+
+from . import commun
+
+EXCLUS = {"brut", "__pycache__", "controle"}
+
+
+def element_martine(jeu, objet):
+    return jeu == "martine" and objet is None
+
+
+def chemin_hub(jeu, objet, quoi):
+    """`quoi` : une résolution (`d8`), `verite` ou `commun`. Pour une copie de MARTINE (`objet` absent), `quoi` est un
+    élément de Dataverse (`rock/mvps/d8`, `rock/gt`, `calibration/lights`, `docs`), archivé tel quel."""
+    prefixe = "martine" if jeu == "martine" else "synthetic"
+    if element_martine(jeu, objet):
+        return f"martine/{quoi}.tar"
+    if quoi == "commun":
+        return f"{prefixe}/commun.tar"
+    return f"{prefixe}/{objet}/{quoi}.tar"
+
+
+def contenu(jeu, objet, quoi):
+    """Dossiers à mettre dans l'archive, relatifs à `MATERIALS_SEG_DATA/<jeu>/`."""
+    if element_martine(jeu, objet):
+        return [quoi]
+    if quoi == "commun":
+        return ["calibration", "docs", "sources"]
+    if quoi == "verite":
+        return [f"{objet}/verite"]
+    return [f"{objet}/mvps/{quoi}", f"{objet}/gt"]
+
+
+def fichiers(jeu, objet, quoi):
+    base = commun.racine() / jeu
+    exclus = EXCLUS | {"verite"} if element_martine(jeu, objet) else EXCLUS
+    liste = []
+    for dossier in contenu(jeu, objet, quoi):
+        for chemin in sorted((base / dossier).rglob("*")):
+            relatif = chemin.relative_to(base)
+            if chemin.is_file() and not exclus & set(relatif.parts):
+                liste.append(relatif)
+    return liste
+
+
+def empaqueter(jeu, objet, quoi, sortie):
+    """Écrit l'archive dans `sortie` et rend son chemin. Erreur si elle serait vide."""
+    liste = fichiers(jeu, objet, quoi)
+    if not liste:
+        raise FileNotFoundError(f"rien à empaqueter pour {jeu}/{objet}/{quoi}")
+    sortie.parent.mkdir(parents=True, exist_ok=True)
+    base = commun.racine() / jeu
+    with tarfile.open(sortie, "w", format=tarfile.PAX_FORMAT) as tar:
+        for relatif in liste:
+            tar.add(base / relatif, arcname=relatif.as_posix(), recursive=False)
+    return sortie
