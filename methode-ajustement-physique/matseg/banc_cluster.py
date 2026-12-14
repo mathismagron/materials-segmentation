@@ -174,6 +174,14 @@ def predire(methode, d, tous, normales, vus, k_vrai):
         from matseg import pics_locaux, pics_verifies
         r = (pics_locaux if methode[3] == "3" else pics_verifies).segmenter(vers_e019(d, tous, normales, vus))
         return r.pop("etiquettes"), {c: v for c, v in r.items() if c != "k"}
+    if methode.startswith("e044_"):
+        from matseg import contours
+        if methode not in contours.METHODES:
+            raise ValueError(f"Variante E044 inconnue : {methode}")
+        lumiere = contours.mesurer(d, m, tous, vus, normales)
+        for nom, z, statut in contours.variantes(lumiere, tous, normales):
+            if nom == methode:
+                return z, {"statut": statut, "points_surs": int(lumiere.sur.sum())}
     if methode in ("e042_ps", "e042_ps_brut"):
         from matseg import pics_adaptatifs
         return pics_adaptatifs.segmenter(d, m, tous, vus, normales, corriger=methode == "e042_ps")

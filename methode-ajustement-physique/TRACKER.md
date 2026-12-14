@@ -416,6 +416,7 @@ qui sont propres à cette méthode.
 | 2026-12-14 | Garder E042 et E043 hors chaîne. E016 reste la chaîne par défaut | E042 : 11 cas réussis sur 16 au contrôle étendu (C1) et recul sur `moka_pot` à 20 000 points (C4). E043 : `moka_pot` à 0,51 contre 0,71 pour E020 F (C4) |
 | 2026-12-14 | Essayer de placer les frontières par les contours (arêtes du maillage d'abord, couleur ensuite), seulement en cas de doute de la lumière et avec un poids qui suit ce doute. Le nombre de matériaux et les points sûrs restent décidés par la lumière seule | Choix de xelema après E042 et E043 : la lumière ne dit rien sur les points jamais exposés au reflet, où se concentrent les erreurs. Éviter qu'un matériau soit coupé par sa couleur (P1). Protocole E044, note `piste-frontiere-par-contours.md` |
 | 2026-12-14 | Sur le PC de xelema, calculer dans la VM sur des tables réduites copiées sur son disque local (`outils/reduire_table.py`) | Le montage du dossier de données renvoie des lectures courtes et des erreurs de bus sur les tables de plus d'un gigaoctet |
+| 2026-12-14 | E044, première étape limitée aux arêtes de la géométrie. Comparer les deux lectures du coût aux points douteux exposés | La note donne une formule avec le coût de lumière en 3.3 et indique aussi un coût nul en 3. P1 reste inchangé. La couleur alignée ne sert ici qu'à simuler les entrées |
 
 ## Journal
 
@@ -1179,7 +1180,8 @@ qui sont propres à cette méthode.
   (20 982 sur 180 000, écart maximal 1,19 × 10⁻⁷). Le calcul explicite de la norme de l + v par
   somme de carrés dans `calcul.angles` ramène cet écart à zéro ici. Le test des coûts garde ses
   tolérances. Vérification sur processeur sous Linux, sans vérification sur GPU.
-  Reste à implanter le contrôle géométrique et à le mesurer.
+- Coupe pondérée, variantes géométriques, scènes et lanceur de la fiche E044. Reste à mesurer les effets sur
+  les données disponibles. Aucun changement de chaîne par défaut.
 
 ## Expériences
 
@@ -4141,6 +4143,32 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
     carte de confiance sur `moka_pot`.
 - Limites attendues. Le nombre de matériaux reste celui d'E037. Une frontière sans contour dans une zone jamais
   exposée reste extrapolée. Le seuil ln 20 est une convention, non une mesure.
+
+#### Première étape, géométrie sur la base E042
+
+- Précisions avant calcul. Un agent à la demande de Mathis, branche `exp/E044-controle-aretes`.
+  Le protocole initial reste celui de `894853b`. La section 3 de la note attribue un coût nul aux points
+  douteux, la formule de 3.3 conserve un coût de lumière. Rapporter séparément les deux, sans choisir
+  après coup. Dans `e044_aretes` et `e044_sans_contour`, coûts de Poisson relatifs au meilleur groupe
+  sur les points exposés avec exposition corrigée positive, nuls ailleurs. Le suffixe `_cout_nul`
+  met aussi à zéro les coûts des points exposés douteux. Lambda vaut 1. Sensibilité à 0,5 et 2 pour
+  la première lecture. Avec des coûts nuls, lambda ne fait que multiplier toute l'énergie libre.
+- Même base et mêmes points sûrs pour toutes les coupes. Un seul groupe ne donne aucune marge mesurable.
+  On distingue l'exposition brute au reflet, au sens du diagnostic E042, de l'exposition corrigée pour le coût.
+  La force d'une arête est (1 − cos angle) divisé par (1 − cos de quatre fois l'angle médian), bornée à 1.
+  Si la médiane vaut zéro, seuls les angles non nuls ont une force de 1. Coûts arrondis à 0,0001 nat.
+- La coupe seule ne garantit pas G1. Si un groupe n'a aucun point sûr, on garde la base. On fige les
+  composantes sans point sûr. Si une région qui gagne des points ne contient aucun point sûr de ce groupe,
+  on garde aussi la base. Le motif est enregistré. G1 est contrôlé sur les étiquettes avant notation.
+- B1, mêmes quatre colorations pour G2. Pour G3, ajouter `couleur_alignee` aux trois coupes de chaque
+  géométrie. Dans une cellule de A à cheval sur la coupe, le côté 1 prend la couleur suivante de la palette.
+  Sur les facettes, ajouter aussi la coupe par k-moyennes des normales (graine 0, initialisation ++).
+  Compter les erreurs aux points douteux après appariement sur tous les points notés. Rapporter les
+  réductions relatives moyennées par cas et le pire ARI des coupes alignées par objet. Un sous-ensemble
+  de géométries ne permet pas de valider G3.
+- B3 reprend les points, le masque transparent de `lego` et l'annotation indicative d'E040. Les cartes de
+  sortie conservent les points, l'exposition, la marge, les points sûrs et chaque étiquetage.
+  Les mesures et annotations proviennent des mêmes sources qu'E040. Aucun réglage sur les photos.
 
 ## Bibliographie
 

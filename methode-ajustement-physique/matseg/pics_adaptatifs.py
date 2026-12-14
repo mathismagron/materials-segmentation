@@ -108,7 +108,12 @@ def affecter(theta, R, taux, tous):
 def taux_e037(d, m, tous, vus, corriger=True):
     """Comptes par point de tous les points, et taux des groupes d'E037, à l'identique (seuil absolu)."""
     s = pics.mesurer(d, m, doublement=False)
-    n = len(d["n0"])
+    return taux_depuis_pics(s, tous, vus, corriger)
+
+
+def taux_depuis_pics(s, tous, vus, corriger=True):
+    """Permet à E044 de relever les expositions brutes sans recalculer les pics."""
+    n = int(vus.sum())
     c = descente.compter(s, n)
     if corriger:
         c["R"], _ = pics_angles.exposition(s, n)

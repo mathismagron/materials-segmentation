@@ -26,8 +26,8 @@ séparation ([Polzehl et Spokoiny 2006](https://doi.org/10.1007/s00440-005-0464-
 `moka_pot`.
 Hors chaîne. Voir les [fiches](TRACKER.md#expériences).
 
-**Suite décidée le 2026-12-14 (E044, fiche figée, non calculée).** Placer la frontière par les arêtes du maillage,
-puis par la couleur, seulement là où la lumière doute : [note](piste-frontiere-par-contours.md).
+**E044 en cours.** Déplacer la frontière aux points douteux par une coupe avec ou sans arêtes géométriques.
+La couleur ne sert qu'à construire des scènes de contrôle. [Protocole](TRACKER.md#première-étape-géométrie-sur-la-base-e042).
 
 **Derniers contrôles, E040 et E041.** Sur les photos de MARTINE, E037 obtient 0,839 de mIoU sur
 `moka_pot` à 20 000 points contre 0,784 pour E020 F. Le classement s'inverse à 6 000 points et
@@ -98,6 +98,7 @@ Les deux scènes cibles ont servi au développement. Le transfert aux photos res
 | `matseg/transfert_pics.py`, `matseg/planche_transfert.py` | E040, transfert sur les photos réelles, annotation séparée et comparaison sur la cafetière. E041 utilise le contrôle étendu sur les mêmes tables |
 | [Piste : frontière par les contours](piste-frontiere-par-contours.md) | Proposition du 2026-12-14 (S24, E044) : arêtes puis couleur placent la frontière seulement là où la lumière doute. Rien n'est mesuré |
 | `matseg/pics_adaptatifs.py` | E042 et E043 : descente par propagation et séparation des comptes de pics, hybride et combinaison avec E016. Option `--courbe` du contrôle pour la frontière courbe |
+| `matseg/contours.py`, `matseg/bilan_contours.py` | E044, coupe pondérée, garde des points sûrs, comparaison sur simulations, rendus et photos. Lancer `uv run python -m matseg.bilan_contours --help` |
 | `outils/reduire_table.py` | Table réduite aux points tirés, lue en flux sur le montage de la VM. Toutes les colonnes depuis E042 |
 | `matseg/invariant.py` | E033 à E035 : diffus retiré sans couleur, lobe gris, gains des LED estimés sur l'objet |
 | `outils/` | Copie fiable des tables depuis le montage de la VM (lectures courtes sans erreur) |

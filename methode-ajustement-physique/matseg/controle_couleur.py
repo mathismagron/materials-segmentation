@@ -51,21 +51,42 @@ TRANSVERSE = "deux_matieres_transverse"
 COURBE = "deux_matieres_courbe"  # E042 : calotte autour d'un point tiré, frontière courbe sans lien avec les axes
 PART_COURBE = 0.35
 E042 = ("e042_ps", "e042_ps_brut", "e042_hybride", "e043_combine")
+ARETES = "deux_matieres_aretes"
+ALIGNEE = "couleur_alignee"
 COLORATIONS = ("A", "B", "gris")
 POINTS = 6000
 
 
-def coloration(points, nom):
-    """Indice de couleur de chaque point dans `PALETTE` (ou `GRIS`)."""
-    if nom == "gris":
-        return np.zeros(len(points), int), GRIS
+def cellules(points, nom):
+    """Cellules de Voronoï et indice de couleur de chaque cellule."""
     rng = np.random.default_rng({"A": 1, "B": 2}[nom])
     centres = points[rng.choice(len(points), CELLULES, replace=False)]
     cellule = cKDTree(centres).query(points)[1]
-    return rng.permutation(np.resize(np.arange(len(PALETTE)), CELLULES))[cellule], PALETTE
+    return cellule, rng.permutation(np.resize(np.arange(len(PALETTE)), CELLULES))
 
 
-def matiere(points, scene):
+def coloration(points, nom, y=None):
+    """Indice de couleur de chaque point dans `PALETTE` (ou `GRIS`)."""
+    if nom == "gris":
+        return np.zeros(len(points), int), GRIS
+    cellule, couleurs = cellules(points, "A" if nom == ALIGNEE else nom)
+    c = couleurs[cellule]
+    if nom == ALIGNEE:
+        # Seule la simulation connaît la vérité. Ne changer que les cellules effectivement coupées.
+        coupees = np.intersect1d(cellule[y == 0], cellule[y == 1])
+        change = (y == 1) & np.isin(cellule, coupees)
+        c[change] = (c[change] + 1) % len(PALETTE)
+    return c, PALETTE
+
+
+def matiere(points, scene, normales=None):
+    if scene == ARETES:
+        from scipy.cluster.vq import kmeans2
+
+        if normales is None or len(normales) != len(points):
+            raise ValueError("La scène par arêtes demande une normale par point")
+        _, y = kmeans2(normales, 2, minit="++", seed=0, missing="raise")
+        return y
     if scene == "une_matiere":
         return np.zeros(len(points), int)
     if scene == COURBE:
@@ -90,10 +111,10 @@ def donnees(objet):
     return reel.donnees((objet,), POINTS)[:4]
 
 
-def simuler(d, tous, vus, scene, nom):
-    y = matiere(tous, scene)
-    c, palette = coloration(tous, "A" if nom == "A2" else nom)
-    mats = PLASTIQUES["deux_matieres" if scene in (TRANSVERSE, COURBE) else scene]
+def simuler(d, tous, vus, scene, nom, normales=None):
+    y = matiere(tous, scene, normales)
+    c, palette = coloration(tous, "A" if nom == "A2" else nom, y)
+    mats = PLASTIQUES["deux_matieres" if scene in (TRANSVERSE, COURBE, ARETES) else scene]
     second = np.random.default_rng(8) if nom == "A2" else None
     m = hors_famille.simuler(d, tous[vus], mats, y[vus], c[vus], np.random.default_rng(GRAINE_BRUIT),
                              palette=palette, rng_bruit=second)
