@@ -81,7 +81,8 @@ déplacé vers une organisation Hugging Face du groupe, qui garde l'historique. 
 le dépôt de code. La fiche du jeu sur Hugging Face donne les licences et l'attribution de MARTINE.
 
 Contenu au 2026-12-14 : `README.md`, `synthetic/commun.tar` et, pour les 12 scènes du banc, `d8.tar` et
-`verite.tar`, soit 25 archives et 9,6 Go (vérifié sur le dépôt). Pas encore de labels de MARTINE.
+`verite.tar`, soit 25 archives et 9,6 Go (vérifié sur le dépôt). Labels de MARTINE : `martine/moka_pot/verite.tar`
+(d8, version 1), étiquette `labels-v1` (`docs/annotation.md`).
 
 Organisation proposée :
 

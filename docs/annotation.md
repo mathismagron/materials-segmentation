@@ -184,7 +184,14 @@ de quelques pixels :
 
 Résultat `xelema_revu` : 0,13 % de l'aire change. Accord avec la peinture : 99,91 %, 99,86 % et 99,71 % sur les poses
 1, 21 et 50. Contrôle sur les poses 29, 34 et 77, non peintes : cohérent. Une première application sans limite de
-distance laissait des stries de laiton à droite de la soupape, d'où `distance_max_mm`. Pas encore finalisé ni publié.
+distance laissait des stries de laiton à droite de la soupape, d'où `distance_max_mm`.
+
+Finalisé en d8 et publié le 2026-12-14 : `finaliser moka_pot xelema_revu --tiers d8 --relecteur claude`, puis
+`martine/moka_pot/verite.tar` sur le dépôt Hugging Face (206 fichiers, 106 Mo, avec la pré-annotation, la peinture et
+les décisions), étiquette `labels-v1`. Archive retéléchargée et comparée à la copie locale : identique. 0,03 % des
+pixels du masque ne sont pas couverts par le maillage. Doutes notés dans `materiaux.json` : le bouton du couvercle
+(rangé en plastique noir), la bague du milieu et la charnière (rangées en aluminium, peut-être de l'acier). Le
+relecteur est Claude, pas un second membre du groupe comme le prévoit la procédure.
 
 Essais du 2026-12-14 :
 

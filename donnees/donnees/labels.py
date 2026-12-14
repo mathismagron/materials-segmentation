@@ -91,5 +91,8 @@ def purete(carte):
 def reporter_points(maillage, faces_etiquettes, points):
     """Étiquette de chaque point de référence (`gt_pcd.npy`) : celle de la face dont le centre est le plus proche."""
     arbre = cKDTree(maillage.triangles_center)
-    _, indices = arbre.query(points, workers=-1)
-    return faces_etiquettes[indices]
+    sortie = np.empty(len(points), faces_etiquettes.dtype)
+    for debut in range(0, len(points), 1_000_000):
+        _, indices = arbre.query(points[debut:debut + 1_000_000], workers=-1)
+        sortie[debut:debut + 1_000_000] = faces_etiquettes[indices]
+    return sortie
