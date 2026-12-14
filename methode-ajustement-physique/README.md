@@ -19,6 +19,10 @@ calendrier jusqu'au 2027-01-26.
 
 ## État au 2026-12-14
 
+[Diagnostic avant entraînement](diagnostic-entrainement.md). E049 vérifie les données et le cas à une vue.
+E050 entraîne sur CPU une sonde à deux finitions connues, hors chaîne. Elle gagne près du reflet mais
+reste trop sensible à la clarté diffuse. Commandes dans [le suivi](TRACKER.md).
+
 **E042 et E043 (2026-12-14).** Les pics d'E037 gardent le nombre de matériaux, une descente par propagation et
 séparation ([Polzehl et Spokoiny 2006](https://doi.org/10.1007/s00440-005-0464-1)) place la frontière. Contrôle
 étendu : 11 cas réussis sur 16 contre 4. Banc Blender : mIoU de 0,733 contre 0,706. Mais `moka_pot` recule à
@@ -67,7 +71,7 @@ expérimentaux. E016 reste la chaîne par défaut. Voir les [fiches et commandes
 | Points jamais vus | E038 (`matseg/prolongement.py`). Sur les facettes, changer uniquement la propagation d'E016 améliore la justesse mais ne tient pas le critère de stabilité fixé. Hors chaîne |
 | Effet du seuil des pics | E039. Retirer le doublement du diffus évite les six fausses séparations sur huit essais à une matière, même sans correction angulaire. Calibration absolue à vérifier sur le réel |
 | Frontière adaptative et combinaison avec E016 | E042 et E043 (`matseg/pics_adaptatifs.py`). Le nombre vient des pics, la frontière d'une descente par propagation et séparation, ou d'E016 aux points exposés. Meilleures sur le contrôle et le banc, recul sur `moka_pot`. Hors chaîne |
-| D à H. Encodeur appris, hybride, palier à une vue, validation, références | À faire |
+| D à H. Encodeur appris, hybride, palier à une vue, validation, références | Sonde binaire E050 uniquement. Segmentation apprise et validation à faire |
 
 Deux chaînes existent dans `matseg/chaine.py` :
 
