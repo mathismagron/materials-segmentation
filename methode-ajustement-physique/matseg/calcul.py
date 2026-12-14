@@ -156,7 +156,9 @@ def angles(t, n):
     # Même somme de carrés qu'en NumPy. Un seul arrondi différent de la norme
     # en float32 suffit à décaler les coûts GGX près du miroir pour les lobes fins.
     h = t["l"] + v[:, None]
-    h = h / torch.sqrt((h * h).sum(-1, keepdim=True))
+    # Sur certains CPU, sqrt en simple précision diffère d'un cran de NumPy.
+    # Garder la somme en float32, puis arrondir la racine après le calcul en double.
+    h = h / torch.sqrt((h * h).sum(-1, keepdim=True).double()).to(h.dtype)
     nh = torch.einsum("nki,ni->nk", h, ni)
     return nl, nv, nh
 

@@ -46,7 +46,8 @@ Bilan d'ensemble, leçons et perspectives : [etat-et-perspectives.md](etat-et-pe
   Un flanc presque sans mesure proche du reflet est pris pour une autre matière avec le découpage figé.
 - `moka_pot` a 3 matériaux et non 2 : sa soupape dorée est un autre métal (Q14). Elle est « sans avis » dans
   l'annotation depuis le 2026-12-13.
-- Pas commencé : rugosité variable (S17), relief fin (S14), BRDF mesurées MERL (S15), encodeur appris (étape D).
+- Pas commencé : rugosité variable (S17), relief fin (S14), BRDF mesurées MERL (S15).
+  Première sonde supervisée à une vue (E049 et E050), hors chaîne. [Diagnostic](diagnostic-entrainement.md).
 - Calcul : les parties lourdes tournent avec le même code sur processeur et sur GPU (E017).
 - Rendus Blender : la variante E024 localise les deux finitions sur la sphère et la tache de 3 % sans
   connaître K. Elle recule face à E016 sur le croisement de trois matériaux. Voir E023 à E025.
@@ -202,6 +203,9 @@ Ce que cette méthode apporte aux points ouverts du socle :
   Éléments (E010, simulation) : avec 1, 4, 16 et 84 vues, l'ARI sur tous les points vaut 0,02, 0,24, 0,61 et 0,84.
 - [ ] S8. Que garder de SAMa et des méthodes de sélection de matériaux apprises, sachant qu'elles utilisent la couleur
   et une seule lumière par vue ?
+  Pistes et limites dans le [diagnostic](diagnostic-entrainement.md). Reste à comparer sur le banc.
+- [ ] Une représentation locale à une vue peut-elle gagner hors du cône sans augmenter la sensibilité à
+  l'albédo ? E050 ne le permet pas au point isolé.
 - [ ] S9. La forme des objets du jeu de synthèse importe-t-elle ? Si oui, passer à des objets réalistes (Objaverse).
   Premier élément (E009) : elle pèse sur la couverture du reflet. Un objet à faces planes comme `lego` a une
   couverture en marches, très inégale d'une vue à l'autre. Les objets courbes `rock` et `sneakers` ont une
@@ -433,6 +437,8 @@ qui sont propres à cette méthode.
 | 2026-12-14 | Sur le PC de xelema, calculer dans la VM sur des tables réduites copiées sur son disque local (`outils/reduire_table.py`) | Le montage du dossier de données renvoie des lectures courtes et des erreurs de bus sur les tables de plus d'un gigaoctet |
 | 2026-12-14 | E044, première étape limitée aux arêtes de la géométrie. Comparer les deux lectures du coût aux points douteux exposés | La note donne une formule avec le coût de lumière en 3.3 et indique aussi un coût nul en 3. P1 reste inchangé. La couleur alignée ne sert ici qu'à simuler les entrées |
 | 2026-12-14 | Garder les essais E044 à E047 hors chaîne et ne pas proposer de modification de P1 à ce stade | Aucun gain des arêtes sur les cas mesurés. Les erreurs déjà figées limitent le gain possible sur la cafetière. Le contrôle et le banc restent incomplets |
+
+| 2026-12-14 | E049 et E050 restent exploratoires sur CPU. Conserver les rendus pour l'évaluation | Un seul dispositif et une forte instabilité à la clarté diffuse. Aucun choix d'architecture de groupe |
 
 ## Journal
 
@@ -1244,6 +1250,21 @@ qui sont propres à cette méthode.
 
 - Reste à isoler l'effet du profil angulaire en S25. Le choix entre enrichir les mesures physiques
   et entraîner un encodeur reste ouvert. Aucune répartition du temps de calcul n'est actée.
+
+### 2026-12-14 Audit et sonde d'apprentissage
+
+- Codex pour Mathis, branche `exp/E049-couverture-entrainement` depuis la méthode à jour. Lu E048
+  (`ac575f9`) et la proposition de préannotations (`614c9a4`) séparément, sans fusion.
+  Inventaire local, couverture, essai supervisé et [avis sur les pistes](diagnostic-entrainement.md).
+  À suivre, test par voisinage avec recoloration et géométries réservées. S25 reste ouvert.
+- Avec Python 3.13 et PyTorch 2.15 CPU sous Windows, sur 75 tests, le test de parité de
+  `tests/test_revisee.py` échouait. Sur sa scène, 45 136 valeurs de n·h sur 180 000 différaient
+  de NumPy, écart maximal 1,19 × 10⁻⁷. Sommes de carrés identiques, racines différentes.
+  Remplacer en mémoire les trois cosinus par ceux de NumPy faisait passer le test. Dans
+  `matseg/calcul.py`, seule la racine de la somme est maintenant calculée en double avant retour
+  en simple précision. Tolérances inchangées. Avec les deux contrôles de la sonde,
+  `.venv/Scripts/python.exe -m pytest -q -rs` donne 77 réussites avec les données. GPU non testé.
+  La sonde utilise les angles de NumPy. Aucun score historique de segmentation recalculé.
 
 ## Expériences
 
@@ -4412,6 +4433,11 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   par vue et en réunissant les vues ? Que reste-t-il avec le minimum de 30 mesures lointaines ?
   On attend zéro point satisfaisant les deux critères à une vue avec 30 LED.
 - Diagnostic de disponibilité et de géométrie. Aucun apprentissage ni réglage de la chaîne.
+- Commit `9d5ec3f`. Avec `MATERIALS_SEG_DATA` défini, `.venv/Scripts/python.exe outils/audit_apprentissage.py`.
+  Sortie `runs/E049/bilan.json`. Dix scènes, 756 cartes de matière dont 413 avec au moins deux
+  matériaux. Sur les trois tables réelles, médianes de couverture par vue de 2,02 à 17,15 % avant
+  le filtre, zéro après. Les effectifs et les limites sont dans le [diagnostic](diagnostic-entrainement.md).
+  Il faut une référence physique spécifique à une vue.
 
 ### E050. Sonde supervisée à une vue avant de réserver un GPU
 
@@ -4423,6 +4449,11 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   de décision si on inverse la clarté diffuse à bruit fixé. Hypothèse avant calcul, la généralisation
   hors du cône et la stabilité à la couleur limiteront l'intérêt du réseau. Aucun réglage sur le banc.
   Deux hypothèses connues, aucune estimation de K, donc aucun score de segmentation.
+- Commit `ddea197`. Avec la même racine, `.venv/Scripts/python.exe -m matseg.sonde`.
+  Sorties `runs/E050/bilan.json` et `sonde_{0,1,2}.pt`. Chaque vecteur du JSON commence par
+  la référence analytique, puis les graines 0, 1, 2. Exactitude GGX de 65,07 % contre 66,67 %,
+  changements à la recoloration de 21,75 % contre 11,21 %. Hausse près du reflet sous Beckmann,
+  trop faible globalement pour justifier une montée en taille. [Détails et suite](diagnostic-entrainement.md).
 
 ## Bibliographie
 
@@ -4460,9 +4491,9 @@ Lu pour E042 (2026-12-14) :
 
 Sélection de matériaux apprise et segmentation 3D :
 
-- [ ] Fischer et al., *SAMa: material-aware 3D selection and segmentation*, 3DV 2026. Similarité de matériau par SAM2
-  affiné, remontée en 3D. [Page des auteurs](https://mfischer-ucl.github.io/sama/) avec code et modèle consultée
-  le 2026-12-13. Reste à lire en entier et à reproduire.
+- [x] Fischer et al., [SAMa](https://arxiv.org/abs/2411.19322), 3DV 2026. Sélection au clic par SAM2
+  adapté sur vidéos puis vote 3D. Lecture de la méthode et du supplément de la version fournie,
+  contrôle du mode automatique de la v2. Reste à reproduire.
 - [ ] Sharma et al., *Materialistic: selecting similar materials in images*, SIGGRAPH 2023.
 - [ ] Guerrero-Viu et al., *Fine-grained spatially varying material selection in images* (DuMaS), SIGGRAPH Asia 2025.
   Deux niveaux, texture et sous-texture.
@@ -4577,6 +4608,10 @@ ou des extraits, sauf mention :
   (https://doi.org/10.1109/TPAMI.2016.2623613). BRDF de chaque pixel dans un dictionnaire.
 
 ## Prochaines étapes
+
+Après E049 et E050, proposition à discuter dans le [diagnostic](diagnostic-entrainement.md).
+Comparer point et voisinage à budget égal avec changement de clarté et de bruit séparés.
+Figer de nouvelles scènes avant toute adaptation sur photos. Ne pas utiliser les dix scènes pour entraîner.
 
 Ce qui est fait est résumé dans « État au 2026-12-14 », en tête, et détaillé dans le journal.
 
