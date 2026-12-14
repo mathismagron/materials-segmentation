@@ -51,6 +51,8 @@ Avant la mise à jour du soir :
 | E024 | E023, puis largeur GGX vérifiée par point, F0 de 4 % | candidats de largeurs à un facteur 1,6 | coupe de graphe sur log des coûts | `pics_verifies.py` |
 | E027 | lobe GGX par point, amplitude libre par canal | ancres : au moins 15 points qui préfèrent nettement le candidat | coupe, puis propagation géodésique hors ancres | `lobes.py` |
 | E037 | pics au seuil absolu, exposition pondérée par classe d'angle | modes d'E020 F | coût de Poisson par fenêtre | `pics_angles.py` |
+| E042 | pics d'E037 | modes d'E020 F, comme E037 | propagation et séparation des comptes de Poisson, plus proche point exposé | `pics_adaptatifs.py` |
+| E043 | pics d'E037 pour le nombre, coûts d'E016 | modes d'E020 F, comme E037 | chemin de retraits d'E016 au nombre des pics, aux points exposés, plus proche point exposé ailleurs | `pics_adaptatifs.py` |
 | couleur* | albédo de Lambert RVB | **reçoit le vrai nombre** | k-moyennes | `banc_cluster.predire` |
 
 E019 (descente au point par coupe de graphe ou par fenêtre à partir des groupes d'E018) est remplacée par E020 et
@@ -114,6 +116,16 @@ n'est pas au tableau de bord.
   sur la géométrie de `lego` avec des mesures simulées.
   Commande et comparaison à E020 F dans E037. E039 montre que le seuil absolu seul évite les fausses
   séparations sur le plastique unique de ces deux formes. Le tableau de bord des trois jeux reste inchangé.
+
+### E042 et E043, la frontière après le nombre
+
+- **Mesure**. Celle d'E037. E043 ajoute les coûts des matériaux d'E016 aux points qui ont une mesure à moins de 10°
+  du reflet.
+- **Décision**. Le nombre et les taux d'E037. E042 remplace les fenêtres fixes par une descente adaptative qui
+  réunit les voisins tant que leurs taux restent compatibles, au sens de N KL / lambda (Polzehl et Spokoiny 2006).
+- **Limite**. Mieux qu'E037 au contrôle étendu (11 cas réussis sur 16 contre 4) et sur le banc Blender (0,733 et
+  0,781 de mIoU contre 0,706). E043 réussit 15 cas sur 16 au contrôle. E042 recule sur `moka_pot` à 20 000 points, E043 y échoue dès 6 000 (0,51). Les
+  points jamais exposés au reflet restent extrapolés. Les erreurs de nombre d'E037 restent.
 
 ### E023, profils de pics locaux (Mathis)
 

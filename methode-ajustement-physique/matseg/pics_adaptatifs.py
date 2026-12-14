@@ -36,6 +36,7 @@ CROISSANCE = 1.25
 LAMBDA = float(chi2.ppf(0.99, 1))
 TRONCATURE = 5.0
 LOT = 1000
+_PREPARATIONS = {}
 
 
 def kl(a, b):
@@ -47,8 +48,11 @@ def kl(a, b):
 def voisins(tous, normales, k_max):
     """Plus proches voisins de chaque point, lui-même en premier. Un voisin de normale opposée est retiré."""
     k_max = min(k_max, len(tous))
-    distance, indice = cKDTree(tous).query(tous, k_max)
-    distance, indice = distance.reshape(len(tous), -1).astype(np.float32), indice.reshape(len(tous), -1).astype(np.int32)
+    arbre = cKDTree(tous)
+    distance, indice = np.empty((len(tous), k_max), np.float32), np.empty((len(tous), k_max), np.int32)
+    for a in range(0, len(tous), LOT):  # par lots : à 20 000 points, la requête entière dépasse 0,8 Go
+        d, j = arbre.query(tous[a : a + LOT], k_max)
+        distance[a : a + LOT], indice[a : a + LOT] = d.reshape(-1, k_max), j.reshape(-1, k_max)
     if normales is not None:
         oppose = (normales[indice] * normales[:, None]).sum(2) <= 0
         distance[oppose] = np.inf
@@ -138,7 +142,12 @@ def segmenter_hybride(d, m, tous, vus, normales=None, device="cpu"):
     info = {"k_pics": k}
     if k < 2:
         return np.zeros(len(tous), int), info
-    prep = calcul.preparer_robuste(d, m, True, device)
+    cle = (id(d), m.shape, float(np.asarray(m).ravel()[::9973].sum()))
+    if cle not in _PREPARATIONS:
+        # `e042_hybride` puis `e043_combine` sur les mêmes mesures : une seule fois la partie lente d'E016.
+        _PREPARATIONS.clear()
+        _PREPARATIONS[cle] = calcul.preparer_robuste(d, m, True, device)
+    prep = _PREPARATIONS[cle]
     C, nm = np.maximum(prep["cout_materiaux"], 1e-300), prep["n_mesures"]
     u = np.zeros((len(tous), C.shape[1]))
     u[vus] = 0.5 * nm[:, None] * np.log(C / C.min(1, keepdims=True))

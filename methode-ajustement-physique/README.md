@@ -19,6 +19,13 @@ perspectives, calendrier jusqu'au 2027-01-26).
 
 ## État au 2026-12-14
 
+**E042 et E043 (2026-12-14).** Les pics d'E037 gardent le nombre de matériaux, une descente par propagation et
+séparation ([Polzehl et Spokoiny 2006](https://doi.org/10.1007/s00440-005-0464-1)) place la frontière. Contrôle
+étendu : 11 cas réussis sur 16 contre 4. Banc Blender : mIoU de 0,733 contre 0,706. Mais `moka_pot` recule à
+20 000 points. Garder E016 aux points exposés au reflet (E043) donne 15 cas réussis sur 16 et 0,781 sur le banc, mais échoue sur
+`moka_pot`.
+Hors chaîne. Voir les [fiches](TRACKER.md#expériences).
+
 **Derniers contrôles, E040 et E041.** Sur les photos de MARTINE, E037 obtient 0,839 de mIoU sur
 `moka_pot` à 20 000 points contre 0,784 pour E020 F. Le classement s'inverse à 6 000 points et
 l'annotation est approximative. Sur la géométrie réelle de `lego` avec deux plastiques simulés,
@@ -49,6 +56,7 @@ expérimentaux. E016 reste la chaîne par défaut. Voir les [fiches et commandes
 | Pics corrigés par angle | E037 (`matseg/pics_angles.py`). Bon nombre de groupes sur 24 simulations, ARI insuffisant pour les deux coupes sur chaque forme. Hors chaîne |
 | Points jamais vus | E038 (`matseg/prolongement.py`). Sur les facettes, changer uniquement la propagation d'E016 améliore la justesse mais ne tient pas le critère de stabilité fixé. Hors chaîne |
 | Effet du seuil des pics | E039. Retirer le doublement du diffus évite les six fausses séparations sur huit essais à une matière, même sans correction angulaire. Calibration absolue à vérifier sur le réel |
+| Frontière adaptative et combinaison avec E016 | E042 et E043 (`matseg/pics_adaptatifs.py`). Le nombre vient des pics, la frontière d'une descente par propagation et séparation, ou d'E016 aux points exposés. Meilleures sur le contrôle et le banc, recul sur `moka_pot`. Hors chaîne |
 | D à H. Encodeur appris, hybride, palier à une vue, validation, références | À faire |
 
 Deux chaînes existent dans `matseg/chaine.py` :
@@ -85,6 +93,8 @@ Les deux scènes cibles ont servi au développement. Le transfert aux photos res
 | [État et perspectives](etat-et-perspectives.md) | Bilan du 2026-12-13 : où on en est, ce qu'on a appris, perspectives |
 | `matseg/controle_couleur.py` | E032, contrôle par changement de couleur. Option `--etendu` d'E036 pour varier le bruit seul et tourner la frontière. Géométries MARTINE ou tables du banc EXR |
 | `matseg/transfert_pics.py`, `matseg/planche_transfert.py` | E040, transfert sur les photos réelles, annotation séparée et comparaison sur la cafetière. E041 utilise le contrôle étendu sur les mêmes tables |
+| `matseg/pics_adaptatifs.py` | E042 et E043 : descente par propagation et séparation des comptes de pics, hybride et combinaison avec E016. Option `--courbe` du contrôle pour la frontière courbe |
+| `outils/reduire_table.py` | Table réduite aux points tirés, lue en flux sur le montage de la VM. Toutes les colonnes depuis E042 |
 | `matseg/invariant.py` | E033 à E035 : diffus retiré sans couleur, lobe gris, gains des LED estimés sur l'objet |
 | `outils/` | Copie fiable des tables depuis le montage de la VM (lectures courtes sans erreur) |
 | `matseg/placebo.py` | E030 et E031 : nombre de matériaux décidé par un gain sur poses réservées contre des coupes placebo de l'objet |

@@ -76,6 +76,11 @@ Bilan d'ensemble, leçons et perspectives : [etat-et-perspectives.md](etat-et-pe
 - E040 sur trois objets réels. E037 atteint 0,839 de mIoU sur la cafetière à 20 000 points mais recule
   face à E020 F à 6 000. E041 sur les géométries réelles avec intensités simulées reproduit le biais
   d'E018. Les frontières d'E037 peuvent rester stables tout en étant fausses.
+- E042 et E043. Les pics gardent le nombre. Une descente par propagation et séparation place mieux la frontière :
+  11 cas réussis sur 16 au contrôle étendu contre 4, mIoU de 0,733 contre 0,706 sur le banc Blender, mais recul sur
+  `moka_pot` à 20 000 points. Garder E016 aux seuls points exposés au reflet (E043) donne 15 cas réussis sur 16 et 0,781
+  sur le banc, mais échoue sur `moka_pot`. Les points jamais exposés au reflet (jusqu'à 36 % de la surface) restent extrapolés. Aucun changement
+  de chaîne.
 - La suite est dans « Prochaines étapes », en fin de document.
 
 ## Glossaire
@@ -369,6 +374,8 @@ qui sont propres à cette méthode.
 | 2026-12-13 | Dans E036, rapporter séparément stabilité et justesse. Conserver E032 pour la comparaison historique | Une sortie constante est stable. À 6 000 points, E018 ne peut proposer qu'une seule frontière, entièrement déterminée par les positions. Sa justesse doit se comparer au découpage sans photométrie |
 | 2026-12-14 | Garder E037 et les deux prolongements d'E038 hors chaîne | Les critères annoncés ne sont pas atteints sur les facettes. Deux géométries simulées ne suffisent pas à juger le transfert |
 | 2026-12-14 | Maintenir cette décision après E040 et E041. Comparer à densité égale et publier les deux densités | Le classement sur la cafetière change avec le nombre de points. Le seuil absolu est sensible à l'échelle et le plan transverse de lego reste mal placé |
+| 2026-12-14 | Garder E042 et E043 hors chaîne. E016 reste la chaîne par défaut | E042 : 11 cas réussis sur 16 au contrôle étendu (C1) et recul sur `moka_pot` à 20 000 points (C4). E043 : `moka_pot` à 0,51 contre 0,71 pour E020 F (C4) |
+| 2026-12-14 | Sur le PC de xelema, calculer dans la VM sur des tables réduites copiées sur son disque local (`outils/reduire_table.py`) | Le montage du dossier de données renvoie des lectures courtes et des erreurs de bus sur les tables de plus d'un gigaoctet |
 
 ## Journal
 
@@ -1065,6 +1072,29 @@ qui sont propres à cette méthode.
   Les résultats sont séparés du tableau de bord historique pour conserver le protocole d'E029.
   Les 48 scores d'E040 recalculés depuis les prédictions correspondent aux fichiers enregistrés.
   Reste à étudier les points mal couverts de `lego` et à faire relire l'annotation de la cafetière.
+
+### 2026-12-14 Pics pour le nombre, frontière adaptative, combinaison avec E016
+
+- Un agent à la demande de xelema, branche `exp/E042-pics-et-frontieres`, partie de `exp/E036-controle-geometrie-bruit`
+  (`c591d7e`). E042 et E043, fiches figées et commitées avant leurs calculs (`ad66e36`, `0aeba41`). E043 a été conçue
+  après lecture de `s04` dans B1, puis testée sur le banc Blender et les photos, non vus.
+- Recherche : la propagation et séparation de [Polzehl et Spokoiny 2006](https://doi.org/10.1007/s00440-005-0464-1)
+  estime un paramètre constant par morceaux, cas de Poisson compris, avec un seuil qui suit la quantité de preuve.
+  C'est ce qui manquait à la coupe de graphe d'E019. Constantes de l'article, sans réglage. Ajouts propres : la
+  frontière courbe du contrôle (`deux_matieres_courbe`) et le diagnostic des erreurs aux points exposés ou non.
+- Résultats dans les fiches. La descente adaptative divise par 2 à 6 les erreurs aux points exposés et passe de 4 à
+  11 cas réussis sur 16 au contrôle étendu, sans fausse séparation. Elle recule sur `moka_pot` à 20 000 points. La
+  combinaison E043 est la meilleure sur le banc Blender (mIoU 0,781 contre 0,706) mais échoue sur `moka_pot`.
+  Rien n'entre dans la chaîne.
+- Calcul dans la VM Linux du PC de xelema (4 cœurs, 6 Go), PyTorch 2.15 pour processeur. Le montage du dossier de
+  données renvoie des lectures courtes et des erreurs de bus : tables réduites sur le disque local par
+  `outils/reduire_table.py`, généralisé à toutes les colonnes et à l'API publique de NumPy 2.5. E016 prend de 50 à
+  140 s par prédiction à 6 000 points. Le PC s'est mis deux fois en veille pendant les calculs.
+- Tests : `tests/test_pics_adaptatifs.py`. Toute la suite passe dans la VM sauf `tests/test_revisee.py` : écart
+  relatif de 3e-4 entre PyTorch et NumPy sur une colonne de `gris`, avec PyTorch 2.15 sous Linux. Non lié à E042,
+  à vérifier sur le PC Windows.
+- Reste : borner la descente par l'exposition réunie (densité), comprendre l'échec d'E016 sur `moka_pot`, le nombre de
+  matériaux sur `s03`, `s06a` et `s07`, et l'hybride sur `s00_ensemble` (mémoire).
 
 ## Expériences
 
@@ -3842,6 +3872,101 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   aux erreurs de nombre. Aucune preuve n'existe aux points sans mesure proche du reflet : leur étiquette reste une
   extrapolation. La propagation n'est vérifiée que sur les scènes à une matière.
 
+- Protocole `ad66e36`, code `ad66e36` puis `0aeba41` (lanceurs ouverts à un dossier de sortie, sans changer les
+  prédictions). Calcul en Linux dans la VM du PC de xelema. Le montage du dossier de données y renvoie des lectures
+  courtes et des erreurs de bus sur les grandes tables : les tables ont été réduites aux points tirés, sur le disque
+  local de la VM, par `outils/reduire_table.py` (généralisé ici à toutes les colonnes). Même tirage, donc mêmes
+  points et mêmes mesures. Contrôle : E020 F et E037 redonnent sur `moka_pot` à 6 000 et 20 000 points les mIoU
+  d'E040 au dix-millième (0,7125, 0,7062, 0,7841, 0,8387).
+
+  ```bash
+  # racine réduite : derived/mesures/<table>, plus des liens vers synthetic-cluster, synthetic et martine
+  python outils/reduire_table.py $DONNEES/derived/mesures/lego_d8_50000 $REDUITE/derived/mesures/lego_d8_50000 6000
+  MATERIALS_SEG_DATA=$REDUITE python -u -m matseg.controle_couleur lego_d8 --etendu --courbe --sortie runs/E042 \
+      --methodes couleur e018 e020_modes e037_angles e039_absolu_brut e042_ps e042_ps_brut e042_hybride
+  MATERIALS_SEG_DATA=$REDUITE python -u -m matseg.banc_cluster s01_sphere_coupee --sortie runs/E042/banc \
+      --methodes e020_modes_6000 e037_angles_6000 e039_absolu_brut_6000 e042_ps_6000 e042_ps_brut_6000 e042_hybride_6000 e043_combine_6000
+  python -m matseg.banc_cluster --sortie runs/E042/banc --bilan
+  MATERIALS_SEG_DATA=$REDUITE python -u -m matseg.transfert_pics moka_pot_d8 --points 6000 --sortie runs/E042/reel \
+      --methodes e020_modes e037_angles e042_ps e042_ps_brut e042_hybride e043_combine
+  ```
+
+  Les tables du banc sont réduites de 20 000 à 6 000 points, celles de MARTINE de 50 000 à 6 000 ou 20 000.
+  Sorties : `runs/E042/<géométrie>.json` et `runs/E042/bilan_b1.json` (B1), `runs/E042/banc/comparaison.md` (B2),
+  `runs/E042/reel/<objet>/<densité>/scores.json` (B3).
+- B1, pire ARI matière sur A, B, gris et A2. En gras, les cas réussis au sens d'E036. P1 et P2 : plans 1 et 2,
+  C : calotte. La dernière colonne compte les essais à plusieurs groupes sur les 16 essais à une matière.
+
+  | Méthode | s04 P1 | s04 P2 | s04 C | s05 P1 | s05 P2 | s05 C | rock P1 | rock P2 | rock C | lego P1 | lego P2 | lego C | Réussis | Fausses séparations |
+  |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+  | E018 | **0,978** | 0 | 0 | **0,935** | 0 | 0,546 | **0,929** | 0 | 0 | **0,977** | 0 | 0,156 | 8/16 | 0 |
+  | E020 F | 0,837 | 0,807 | 0,638 | 0,854 | 0,834 | 0,852 | 0,862 | 0,841 | 0,853 | 0,681 | 0,264 | 0,445 | 0/16 | 10 |
+  | E037 | 0,817 | 0,827 | 0,648 | 0,853 | 0,835 | 0,865 | 0,859 | 0,846 | 0,845 | 0,707 | 0,215 | 0,530 | 4/16 | 0 |
+  | E039 absolu brut | 0,823 | 0,821 | 0,647 | 0,854 | 0,842 | 0,867 | 0,860 | 0,851 | 0,848 | 0,723 | 0,245 | 0,534 | 4/16 | 0 |
+  | `e042_ps` | 0,877 | **0,934** | 0,710 | **0,927** | **0,929** | **0,942** | **0,949** | **0,934** | **0,946** | 0,845 | 0,670 | 0,712 | 11/16 | 0 |
+  | `e042_ps_brut` | 0,878 | **0,934** | 0,725 | **0,927** | **0,927** | **0,944** | **0,949** | **0,934** | **0,944** | 0,846 | 0,731 | 0,666 | 11/16 | 0 |
+  | `e042_hybride` | 0,798 | 0,770 | 0,636 | 0,636 | 0,817 | **0,963** | 0,645 | 0,836 | **0,984** | **0,981** | **0,988** | **0,971** | 9/16 | 0 |
+
+  Le témoin couleur échoue partout (ARI matière de -0,04 à 0,01). E018 ne réussit le plan 1 qu'avec les deux
+  morceaux de position (E036) et donne un seul groupe sur le plan 2 des quatre géométries.
+- C1 non tenu : 11 cas sur 16 pour `e042_ps`, contre 4 pour E037, et aucune fausse séparation. C2 tenu : sur les
+  12 coupes, le pire ARI de `e042_ps` dépasse celui d'E037, de 0,06 à 0,46 (`lego` P2 de 0,215 à 0,670). Exposition
+  brute ou corrigée par angle : même bilan, à 0,06 près cas par cas.
+- Diagnostic, points mal étiquetés sous A, après appariement sur tous les points, parmi les points exposés (une
+  mesure au moins à moins de 10° du reflet) puis parmi les autres. E037 puis `e042_ps`.
+
+  | Géométrie | Part exposée | P1 | P2 | C |
+  |---|---:|---|---|---|
+  | s04 | 64 % | 143 et 143, puis 53 et 133 | 132 et 140, puis 21 et 77 | 109 et 460, puis 94 et 372 |
+  | s05 | 81 % | 183 et 45, puis 63 et 48 | 214 et 42, puis 75 et 33 | 197 et 11, puis 67 et 17 |
+  | rock | 83 % | 189 et 28, puis 57 et 20 | 211 et 29, puis 83 et 18 | 221 et 16, puis 71 et 9 |
+  | lego | 87 % | 415 et 51, puis 217 et 25 | 1 417 et 179, puis 474 et 53 | 644 et 125, puis 376 et 86 |
+
+  La descente adaptative divise par 2 à 6 les erreurs aux points exposés. Ce qui reste sur `s04` et sur ses
+  calottes vient surtout des points qui ne voient jamais le reflet : leur étiquette est une extrapolation. Sur
+  `lego`, les erreurs restent aux points exposés : la preuve y est plus faible.
+- B2, banc Blender à 6 000 points, mIoU et nombre trouvé sur nombre vrai. Moyenne sur les 12 cas où toutes les
+  méthodes ont tourné, celle de `runs/E042/banc/comparaison.md`. `s00_ensemble` (12 000 points), relancé ensuite
+  pour les cinq méthodes à pics seulement : 1,00 et 2/2 pour chacune. La partie E016 de l'hybride y a manqué de
+  mémoire dans la VM.
+
+  | Scène | E020 F | E037 | E039 absolu brut | `e042_ps` | `e042_ps_brut` | `e042_hybride` | `e043_combine` |
+  |---|---:|---:|---:|---:|---:|---:|---:|
+  | `s00_sphere_mate`, `s00_sphere_brillante`, `s04_facettes`, `s05_rock`, `s06b_rugosite_variable` | 1,00 (1/1) | 1,00 | 1,00 | 1,00 | 1,00 | 1,00 | 1,00 |
+  | `s01_sphere_coupee` | 0,56 (2/2) | 0,56 | 0,55 | 0,61 | 0,61 | 0,48 | 0,80 |
+  | `s02a_tache_3` | 0,76 (2/2) | 0,74 | 0,74 | 0,76 | 0,76 | 0,34 | 0,95 |
+  | `s02b_tache_10` | 0,76 (2/2) | 0,75 | 0,75 | 0,83 | 0,82 | 0,39 | 0,92 |
+  | `s02c_bande` | 0,45 (2/2) | 0,44 | 0,44 | 0,49 | 0,48 | 0,34 | 0,65 |
+  | `s03_croisement` | 0,39 (2/3) | 0,38 | 0,39 | 0,46 | 0,46 | 0,35 | 0,50 |
+  | `s06a_reflets` | 0,33 (3/5) | 0,33 | 0,33 | 0,37 | 0,37 | 0,22 | 0,28 |
+  | `s07_bol` | 0,28 (1/2) | 0,28 | 0,28 | 0,28 | 0,28 | 0,28 | 0,28 |
+  | Moyenne | 0,710 | 0,706 | 0,707 | 0,733 | 0,732 | 0,615 | 0,781 |
+  | Nombre juste | 9/12 | 9/12 | 9/12 | 9/12 | 9/12 | 9/12 | 9/12 |
+
+  C3 tenu par `e042_ps` et `e042_ps_brut`. Le nombre de groupes vient d'E037 dans toutes les variantes : les trois
+  erreurs de nombre (`s03`, `s06a`, `s07`) restent.
+- B3, photos de MARTINE. `rock` et `lego` (hors masque transparent) donnent un groupe pour toutes les méthodes
+  aux deux densités. `moka_pot`, mIoU contre l'annotation indicative d'E029 :
+
+  | Méthode | 6 000 | 20 000 |
+  |---|---:|---:|
+  | E020 F | 0,7125 | 0,7841 |
+  | E037 | 0,7062 | 0,8387 |
+  | `e042_ps` | 0,7549 | 0,6489 |
+  | `e042_ps_brut` | 0,6507 | 0,5887 |
+  | `e042_hybride` | 0,5008 | non calculé |
+  | `e043_combine` | 0,5069 | non calculé |
+
+  C4 non tenu par `e042_ps` ni par `e042_ps_brut` (0,6507 et 0,5887). `e042_ps` est au-dessus d'E020 F à 6 000 points, en dessous à 20 000. Là, le groupe sans reflet
+  compte 4 242 points notés contre 1 730 pour E037, et l'IoU du métal tombe de 0,96 à 0,85. Explication probable,
+  non vérifiée : la borne de 2 500 voisins couvre une surface 3,3 fois plus petite à 20 000 points, et la descente
+  sépare alors des variations réelles du taux de pics à l'intérieur du métal (rugosité qui varie, Q15).
+- Conclusion. La descente adaptative place nettement mieux la frontière que les fenêtres d'E020 F, en simulation
+  et sur le banc Blender, sans fausse séparation. Elle ne tient ni C1 ni C4 : `e042_ps` reste hors chaîne. Elle
+  rend visible la vraie limite : les points jamais exposés au reflet, dont l'étiquette ne peut qu'être extrapolée.
+  Suite : borner la mise en commun par l'exposition réunie plutôt que par un nombre de points, pour ne plus
+  dépendre de la densité, puis rejouer `moka_pot` à 20 000 points sur une fiche nouvelle.
+
 ### E043. Combiner : les pics pour le nombre, E016 aux points exposés, le plus proche point exposé ailleurs
 
 - Question posée après lecture des résultats d'E042 sur `s04_facettes_d8` seulement, avant toute lecture des
@@ -3864,11 +3989,43 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   n'a été lu. B1 (C1 et C2) est rapporté, sauf `s04`, sans valeur de test pour le plan 1, le plan 2 et la calotte.
 - Limites attendues. Les points non exposés reçoivent une étiquette extrapolée, comme dans E042. Le coût est celui
   d'E016, environ une minute par objet à 6 000 points sur ce processeur. Le nombre reste celui d'E037.
+- Résultats, mêmes commandes et mêmes sorties qu'E042. Dans B1, `pics_adaptatifs.deriver_combine` sur le cache
+  d'`e042_hybride`.
+- B1, pire ARI matière, en gras les cas réussis. `s04` n'est pas un test.
+
+  | Géométrie | P1 | P2 | C | Une matière | Réussis |
+  |---|---:|---:|---:|---|---:|
+  | s04 (non test) | **0,951** | **0,951** | 0,748 | réussi | 3/4 |
+  | s05 | **0,938** | **0,936** | **0,961** | réussi | 4/4 |
+  | rock | **0,975** | **0,979** | **0,987** | réussi | 4/4 |
+  | lego | **0,989** | **0,986** | **0,977** | réussi | 4/4 |
+
+  C1 non tenu de peu : 15 cas réussis sur 16, 12 sur les 12 cas tirés de `s05`, `rock` et `lego`, sans fausse séparation. Seule la
+  calotte de `s04` échoue, par ses points non exposés. Erreurs aux points exposés sous A : de 4 à 61, contre 21
+  à 474 pour `e042_ps`. Sur `lego`, 11 à 16 contre 217 à 474. Aux points non exposés, l'extrapolation fait
+  comme `e042_ps`, à quelques dizaines de points près.
+- B2 (test) : mIoU moyenne de 0,781 contre 0,706 pour E037 et 0,733 pour `e042_ps`, nombre juste 9/12. C3 tenu.
+  Gains sur les frontières (`s01` 0,80, `s02a` 0,95, `s02b` 0,92, `s02c` 0,65), recul sur `s06a` (0,28 contre 0,33).
+- B3 (test) : un groupe sur `rock` et `lego`. `moka_pot` à 6 000 points : 0,507, contre 0,7125 pour E020 F. C4 non
+  tenu. L'hybride seul fait 0,501 : c'est la partie E016 qui ne se transpose pas, comme en E016 (ARI de 0,08).
+- Conclusion. La combinaison est la meilleure variante sur le contrôle et sur le banc Blender, mais elle échoue sur
+  le seul objet réel à deux matériaux. Hors chaîne. Avant de la reprendre, comprendre pourquoi l'ajustement d'E016
+  aux points exposés de `moka_pot` se trompe (forme du lobe réel, saturation, normales du maillage scanné).
 
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
 (`docs/etat-de-l-art/segmentation-materiaux-multi-eclairage.md`) donne les liens et le contexte de chacune.
+
+Lu pour E042 (2026-12-14) :
+
+- [x] Polzehl et Spokoiny, *Propagation-separation approach for local likelihood estimation*, Probab. Theory Relat.
+  Fields 2006, https://doi.org/10.1007/s00440-005-0464-1. Estimation locale d'un paramètre de famille exponentielle,
+  Poisson compris, avec des poids qui baissent avec la distance et avec N KL / lambda. Constantes par défaut : croissance
+  1,25, noyaux 1 - u et exp(-s) tronqué à 5, lambda quantile du chi-deux. Lu à travers un résumé de son texte complet.
+- [ ] Becker et Mathé, *A different perspective on the propagation-separation approach*, Electron. J. Statist.
+  2013, https://doi.org/10.1214/13-ejs860. Version simplifiée sans étape de mémoire, propagation et stabilité pour
+  un paramètre constant par morceaux. Seul le résumé a été lu.
 
 À lire en premier (choix du rapport du 2026-12-11) :
 
@@ -4010,6 +4167,21 @@ ou des extraits, sauf mention :
 ## Prochaines étapes
 
 Ce qui est fait est résumé dans « État au 2026-12-14 », en tête, et détaillé dans le journal.
+
+Après E042 et E043 (2026-12-14), dans l'ordre proposé :
+
+- borner la descente d'E042 par l'exposition réunie plutôt que par 2 500 points, pour qu'elle ne dépende plus de la
+  densité, puis rejouer `moka_pot` à 6 000 et 20 000 points sur une fiche nouvelle
+- donner aux pics une signature à plusieurs dimensions, toujours sans albédo : comptes par bande d'angle au reflet
+  (finesse du lobe) et couleur de l'excès au reflet (métal coloré contre diélectrique, Q14). La même descente
+  s'applique à un modèle multinomial. Vise les erreurs de nombre de `s03`, `s06a` et `s07`, et la soupape de `moka_pot`
+- comprendre pourquoi E016 se trompe aux points exposés de `moka_pot` alors qu'il y est presque parfait en
+  simulation (E043)
+- rendre une carte de confiance avec les étiquettes, qui marque les points jamais exposés au reflet (le socle
+  l'autorise, Q16)
+- annoter un objet réel neuf et faire relire l'annotation de `moka_pot`
+- calcul : E016 coûte 50 à 140 s par prédiction sur le processeur de la VM, contre 70 à 100 fois moins sur une L40S
+  (E017). Le réseau de la VM n'atteint pas Modal
 
 Après E040 et E041, le contrôle étendu sur `lego_d8` et `rock_d8` est fait pour les variantes retenues.
 Priorité proposée, mesurer les erreurs du second plan de `lego` selon la couverture du reflet.

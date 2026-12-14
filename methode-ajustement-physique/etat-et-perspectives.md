@@ -18,6 +18,14 @@ vus dans la propagation d'E016. E039 attribue le gain sur le plastique unique au
 diffus. Voir les quatre fiches du [suivi](TRACKER.md). Le tableau ci-dessous reste
 celui du 2026-12-13 et le choix d'une méthode reste ouvert.
 
+**Complément du 2026-12-14, E042 et E043.** Le placement de la frontière progresse : avec le nombre d'E037 et une
+descente adaptative, 11 cas réussis sur 16 au contrôle étendu contre 4, et 0,733 de mIoU sur le banc Blender
+contre 0,706. Garder E016 aux points exposés au reflet (E043) donne 15 cas réussis sur 16 et 0,781 sur le banc. Aucune des deux ne tient sur
+`moka_pot`, le seul objet réel à deux matériaux annoté. Deux limites apparaissent plus nettement : une partie de
+la surface ne voit jamais le reflet (jusqu'à 36 % sur `s04`), et un taux de pics seul ne distingue pas deux
+matières toutes deux brillantes ou toutes deux mates (`s03`, `s06a`, `s07`). La section 7.1, point 2, « repartir
+d'E018 », est dépassée depuis E036. Voir les fiches du [suivi](TRACKER.md).
+
 - **Ce qu'on sait faire.** Pour chaque point du maillage, la table des mesures réunit toutes ses observations : vues,
   LED, directions, ombres, saturation, environ 1 200 mesures par point sur `lego`. C'est la base de toutes les
   méthodes, et elle est fiable (E007 à E009, E013).
