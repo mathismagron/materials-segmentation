@@ -4454,6 +4454,23 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   changements à la recoloration de 21,75 % contre 11,21 %. Hausse près du reflet sous Beckmann,
   trop faible globalement pour justifier une montée en taille. [Détails et suite](diagnostic-entrainement.md).
 
+### E051. Un voisinage aide-t-il à une vue sans suivre la clarté diffuse ?
+
+- 2026-12-14, Codex pour Mathis, branche `exp/E051-encodeur-spatial` depuis `acd3ab9`.
+  Avant calcul, garder les deux plastiques de E050 et comparer sur les mêmes mesures la référence
+  physique de E050, une agrégation physique locale, une tête au point et une tête spatiale.
+  Entraîner sur des surfaces procédurales en GGX avec et sans pénalité de recoloration.
+  Trois graines. Aucune intensité de MARTINE ou du banc en apprentissage.
+- Contrôle sur les voisinages d'une seule pose des tables réelles de lego, moka_pot et rock avec
+  intensités simulées en GGX puis Beckmann. À chaque géométrie associer les deux classes au centre.
+  Mesurer aussi les frontières et les îlots. Rejouer à albédo RVB changé seul, puis à bruit seul changé.
+  Moyennes à poids égal par objet et graine. Garder les sorties séparées par famille.
+- Critère pour préparer un pilote GPU, fixé avant résultats. Pour les deux familles, la tête spatiale
+  avec pénalité doit dépasser la référence physique au point et la tête apprise au point, globalement
+  et hors du cône de 10°, avec au plus autant de bascules à la recoloration que la référence au point.
+  Rapporter aussi l'écart au témoin spatial simple, les effets de bord et le taux de bascule au bruit.
+  Un succès permet seulement un pilote, pas une validation de segmentation sur photos.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
