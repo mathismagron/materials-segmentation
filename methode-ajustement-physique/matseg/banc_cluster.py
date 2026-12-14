@@ -177,6 +177,9 @@ def predire(methode, d, tous, normales, vus, k_vrai):
     if methode in ("e042_ps", "e042_ps_brut"):
         from matseg import pics_adaptatifs
         return pics_adaptatifs.segmenter(d, m, tous, vus, normales, corriger=methode == "e042_ps")
+    if methode == "e043_combine":
+        from matseg import pics_adaptatifs
+        return pics_adaptatifs.segmenter_combine(d, m, tous, vus, normales)
     if methode == "e042_hybride":
         from matseg import pics_adaptatifs
         return pics_adaptatifs.segmenter_hybride(d, m, tous, vus, normales)
@@ -316,9 +319,11 @@ if __name__ == "__main__":
     ap.add_argument("--bilan", action="store_true")
     ap.add_argument("--jeu", default=JEU, help="synthetic pour les variantes à géométrie dégradée (s08), rendues en local")
     ap.add_argument("--methodes", nargs="+", help="noms_densité, par exemple e016_20000 ; toutes par défaut")
+    ap.add_argument("--sortie", type=Path, help="dossier d'un nouvel essai (E042), à la place de runs/E026")
     a = ap.parse_args()
     JEU, SORTIE = a.jeu, SORTIE if a.jeu == JEU else Path(f"runs/E028_{a.jeu}")
-    choix = METHODES if not a.methodes else tuple(m for m in METHODES if f"{m[0]}_{m[1]}" in a.methodes)
+    SORTIE = a.sortie or SORTIE
+    choix = METHODES if not a.methodes else tuple((m.rsplit("_", 1)[0], int(m.rsplit("_", 1)[1])) for m in a.methodes)
     for nom in a.scenes:
         lancer(nom, choix)
     if a.bilan:

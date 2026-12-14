@@ -3842,6 +3842,29 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   aux erreurs de nombre. Aucune preuve n'existe aux points sans mesure proche du reflet : leur étiquette reste une
   extrapolation. La propagation n'est vérifiée que sur les scènes à une matière.
 
+### E043. Combiner : les pics pour le nombre, E016 aux points exposés, le plus proche point exposé ailleurs
+
+- Question posée après lecture des résultats d'E042 sur `s04_facettes_d8` seulement, avant toute lecture des
+  trois autres géométries de B1, de B2 et de B3. Sur `s04`, `e042_hybride` est presque parfait aux points qui ont
+  une mesure à moins de 10° du reflet (ARI de 0,993 à 0,996 sous A) mais mauvais ailleurs (0,21 à 0,68), et sa
+  stabilité entre A et B tombe à 0,84. `e042_ps` fait mieux ailleurs. E016 ne voit la matière qu'au reflet :
+  ailleurs, son ajustement lit surtout le diffus. Garder E016 aux seuls points exposés, puis donner aux autres
+  l'étiquette du plus proche point exposé (E038), tient-il mieux que chacune des deux ?
+- Auteur et branche. Le même agent, à la demande de xelema, sur `exp/E042-pics-et-frontieres`.
+- Variante `e043_combine`, `pics_adaptatifs.segmenter_combine`. Nombre de matériaux d'E037, chemin de retraits
+  d'E016 arrêté à ce nombre comme `e042_hybride`. Un point est exposé s'il a au moins une mesure retenue dans la
+  bande du reflet de `pics.mesurer`, sans doublement. C'est la définition du diagnostic d'E042. Rien n'est réglé.
+- Lu avant de figer, sur `s04_facettes_d8` et les étiquettes en cache d'E042 : cette combinaison donne un pire ARI
+  matière de 0,951, 0,951 et 0,748 sur les plans 1, 2 et la calotte, contre 0,877, 0,934 et 0,710 pour `e042_ps`,
+  avec une stabilité A-B d'au moins 0,993. Ces trois chiffres ne sont donc pas un test.
+- Données. Dans B1, les étiquettes sont dérivées du cache d'`e042_hybride` par `pics_adaptatifs.deriver_combine`,
+  sans refaire E016, ce qui donne les mêmes étiquettes que `segmenter_combine`. Dans B2 et B3, `e043_combine`
+  tourne en entier, aux côtés des méthodes d'E042, à 6 000 points seulement.
+- Critères figés, ceux d'E042. B2 (C3) et B3 (C4 à 6 000 points) sont le test, puisqu'aucun de leurs résultats
+  n'a été lu. B1 (C1 et C2) est rapporté, sauf `s04`, sans valeur de test pour le plan 1, le plan 2 et la calotte.
+- Limites attendues. Les points non exposés reçoivent une étiquette extrapolée, comme dans E042. Le coût est celui
+  d'E016, environ une minute par objet à 6 000 points sur ce processeur. Le nombre reste celui d'E037.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art

@@ -65,3 +65,10 @@ def test_erreurs_par_partie_apres_appariement():
     z = np.array([5, 5, 2, 5, 2])
     assert cc.erreurs(y, z, np.array([True, True, True, False, False])) == 0
     assert cc.erreurs(y, z, np.array([False, False, False, True, True])) == 1
+
+
+def test_completer_garde_les_exposes():
+    p = np.arange(6, dtype=float)[:, None] * [1.0, 0, 0]
+    x = np.array([True, False, False, False, False, True])
+    z = pa.completer(np.array([3, 9, 9, 3, 3, 7]), x, p)
+    assert list(z) == [0, 0, 0, 1, 1, 1]

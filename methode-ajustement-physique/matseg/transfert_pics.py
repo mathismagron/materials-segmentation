@@ -45,14 +45,16 @@ def reference(objet, points, bornes):
     return y
 
 
-def lancer(objet, n):
+def lancer(objet, n, essais=None, sortie=None):
+    essais = essais or ESSAIS
     d, points, normales, vus, bornes = reel.donnees((objet,), n)
-    dossier = SORTIE / objet / str(n)
+    dossier = (sortie or SORTIE) / objet / str(n)
     dossier.mkdir(parents=True, exist_ok=True)
     y = reference(objet, points, bornes)
     np.savez(dossier / "reference.npz", y=y, vus=vus, points=points)
-    resultats = {}
-    for methode, facteur in ESSAIS:
+    chemin = dossier / "scores.json"
+    resultats = json.loads(chemin.read_text(encoding="utf-8")) if chemin.exists() else {}
+    for methode, facteur in essais:
         cle = methode if facteur == 1 else f"{methode}_x{facteur}"
         # Le facteur modélise une erreur d'échelle après acquisition, les saturations restent celles des images.
         donnees = d if facteur == 1 else dict(d, m=d["m"] * facteur)
@@ -61,14 +63,16 @@ def lancer(objet, n):
         np.save(dossier / f"{cle}.npy", z)
         resultats[cle] = r
         print(objet, n, cle, "K tous/notés", r["k_tous"], r["k"], "mIoU", r["miou"], flush=True)
-    (dossier / "scores.json").write_text(json.dumps(resultats, indent=1), encoding="utf-8")
+        chemin.write_text(json.dumps(resultats, indent=1, default=float), encoding="utf-8")
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("objets", nargs="+", choices=OBJETS)
     ap.add_argument("--points", type=int, nargs="+", default=[6000, 20000])
+    ap.add_argument("--methodes", nargs="+", help="E042 : méthodes à l'échelle 1, à la place des essais d'E040")
+    ap.add_argument("--sortie", type=Path, help="E042 : dossier d'un nouvel essai, à la place de runs/E040")
     a = ap.parse_args()
     for objet in a.objets:
         for n in a.points:
-            lancer(objet, n)
+            lancer(objet, n, [(m, 1.) for m in a.methodes] if a.methodes else None, a.sortie)

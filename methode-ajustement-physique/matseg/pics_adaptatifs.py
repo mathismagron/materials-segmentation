@@ -150,3 +150,47 @@ def segmenter_hybride(d, m, tous, vus, normales=None, device="cpu"):
         z[~vus] = z[vus][cKDTree(tous[vus]).query(tous[~vus])[1]]
     info.update(k_e016_candidats=len(chemin[0][0]), materiaux=[[round(float(x), 3) for x in prep["materiaux"][j]] for j in gardes])
     return np.unique(z, return_inverse=True)[1].ravel(), info
+
+
+def exposes(d, m, tous, vus):
+    """Points qui ont au moins une mesure à moins de `pics.CONE` du reflet (même définition que le contrôle)."""
+    s = pics.mesurer(d, m, doublement=False)
+    x = np.zeros(len(tous), bool)
+    x[np.flatnonzero(vus)[np.unique(s["point"][s["reflet"]])]] = True
+    return x
+
+
+def completer(z, x, tous):
+    """Garde les étiquettes des points exposés `x`, et donne aux autres celle du plus proche point exposé."""
+    z = np.asarray(z).copy()
+    if x.any() and not x.all():
+        z[~x] = z[x][cKDTree(tous[x]).query(tous[~x])[1]]
+    return np.unique(z, return_inverse=True)[1].ravel()
+
+
+def segmenter_combine(d, m, tous, vus, normales=None, device="cpu"):
+    """E043. Nombre des pics d'E037, étiquettes d'E016 à ce nombre sur les points exposés au reflet, plus proche
+    point exposé ailleurs. E016 n'a de preuve de matière qu'aux points qui voient un reflet."""
+    z, info = segmenter_hybride(d, m, tous, vus, normales, device)
+    if info["k_pics"] < 2:
+        return z, info
+    x = exposes(d, m, tous, vus)
+    info["points_exposes"] = int(x.sum())
+    return completer(z, x, tous), info
+
+
+def deriver_combine(dossier):
+    """E043 sur le contrôle, sans refaire E016 : `completer` appliqué aux étiquettes d'`e042_hybride` en cache.
+
+    Identique à `segmenter_combine`, qui appelle la même chaîne sur les mêmes mesures. Écrit `<coloration>_e043_combine.npy`.
+    """
+    from pathlib import Path
+
+    dossier = Path(dossier)
+    tous = np.load(dossier / "points.npy")
+    for scene in (p for p in dossier.iterdir() if p.is_dir()):
+        for f in scene.glob("*_e042_hybride.npy"):
+            nom = f.name.split("_", 1)[0]
+            x = scene / f"expose_{nom}.npy"
+            if x.exists():
+                np.save(scene / f"{nom}_e043_combine.npy", completer(np.load(f), np.load(x), tous))

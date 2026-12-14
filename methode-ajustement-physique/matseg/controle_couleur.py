@@ -50,7 +50,7 @@ GRAINE_BRUIT = 7
 TRANSVERSE = "deux_matieres_transverse"
 COURBE = "deux_matieres_courbe"  # E042 : calotte autour d'un point tiré, frontière courbe sans lien avec les axes
 PART_COURBE = 0.35
-E042 = ("e042_ps", "e042_ps_brut", "e042_hybride")
+E042 = ("e042_ps", "e042_ps_brut", "e042_hybride", "e043_combine")
 COLORATIONS = ("A", "B", "gris")
 POINTS = 6000
 
