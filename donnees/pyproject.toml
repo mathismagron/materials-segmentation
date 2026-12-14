@@ -1,0 +1,38 @@
+[project]
+name = "matseg-donnees"
+version = "0.1.0"
+description = "Données partagées du BE PBI 3D : téléchargement à la demande (MARTINE, Hugging Face) et publication"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "embreex>=4.4.0.post1",
+    "huggingface-hub>=1.2",
+    "numpy>=2.5.5",
+    "openexr>=3.5.5",
+    "pillow>=11.0.0",
+    "scipy>=1.18.1",
+    "trimesh>=5.2.4",
+]
+
+[project.optional-dependencies]
+peinture = [
+    "napari[pyqt6]",
+]
+
+[project.scripts]
+matseg-donnees = "donnees.__main__:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["donnees"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

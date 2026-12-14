@@ -1265,6 +1265,13 @@ qui sont propres à cette méthode.
 - Vérification dans E057 : aucune prédiction ne change, ni sur le banc lu depuis une racine vide, ni sur la
   cafetière. Seuls les scores de la cafetière dans `reel` changent, avec trois matières au lieu de deux.
 
+### 2026-12-14 Paquet des données reçu de main
+
+- Claude à la demande de xelema, branche `chore/donnees-locales`. La demande de fusion #3 (paquet `donnees`, doc
+  commune, décisions du socle du 2026-12-14) est fusionnée dans `main` sans relecture d'un autre membre du groupe,
+  à la demande de xelema. `main` est fusionnée ici, et `pyproject.toml` prend `donnees` dans `../donnees` au lieu du
+  commit `478720e`. Tests : 77 passent, seul `test_revisee` échoue, comme avant.
+
 ## Expériences
 
 Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont appris sur Blender est dans
@@ -4629,8 +4636,7 @@ Après E044 à E047, voir aussi la [mission S25 à transmettre](bilan-pics-et-su
 3. Faire relire l'annotation de la cafetière et tester un nouvel objet à plusieurs matières. Les labels relus
    de `moka_pot` et de `sneakers` (version 1) sont publiés : `matseg.reel` les lit déjà, les autres scripts qui
    notent la cafetière (`etape_c.annoter_moka`) restent à basculer, sur une fiche nouvelle. `sneakers` n'est pas
-   encore un cas de `reel`, sa table d4 existe sur le disque de xelema. Après la fusion de la demande #3 dans `main`, prendre `donnees`
-   par `../donnees` dans `pyproject.toml`.
+   encore un cas de `reel`, sa table d4 existe sur le disque de xelema.
    Voie apprise à discuter en groupe, voir le journal du 2026-12-14 (stratégie).
 
 Après E042 et E043 (2026-12-14), dans l'ordre proposé :

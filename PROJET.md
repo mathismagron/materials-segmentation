@@ -190,8 +190,9 @@ arXiv:2611.11602. Données CC BY 4.0, code MIT.
 - Caméras AliceVision (`sfm.json`). Maillage de vérité terrain scanné à 0,05 mm (Artec Spider) ou par scanner CT,
   dans le repère des caméras à `diag(1, -1, -1)` près.
 - Pas d'étiquettes de matériau. Le jeu donne seulement des masques de propriétés peints sur les points de vérité
-  terrain (lambertien, spéculaire, transparent, sans texture, structure fine). On pourra annoter à la main quelques
-  objets, mais ce n'est pas le gros du travail (Q11).
+  terrain (lambertien, spéculaire, transparent, sans texture, structure fine). Quelques objets sont annotés à la
+  main, une seule fois pour tout le groupe, sur le maillage scanné, puis publiés (Q11). Objets, règles et procédure :
+  `docs/annotation.md`.
 - Rôles :
   - calibrer le jeu de synthèse (LED, caméra, apparence réelle des matériaux)
   - à la fin, appliquer une méthode, vérifier à l'œil que la segmentation est cohérente, et chiffrer sur les quelques
@@ -209,6 +210,25 @@ segmentation de référence de leurs objets (Q3).
 DiLiGenT et DiLiGenT-MV (lumières lointaines), LUCES et LUCES-MV (LED proches), OpenIllumination, et le jeu
 multi-éclairages de Murmann et al. 2019 (le seul avec des étiquettes de matériau denses, mais sur une vue, en scènes
 d'intérieur et en classes sémantiques). Détails dans le rapport d'état de l'art sur le problème.
+
+### Stockage et partage des données
+
+Détail, chiffres et sources : `docs/donnees-partagees.md`.
+
+- MARTINE vient de sa version figée 4.0 sur Harvard Dataverse. Les objets et les résolutions qui servent au groupe sont
+  aussi copiés sur le dépôt Hugging Face, qui est la source par défaut. Dataverse reste la source de secours, et celle
+  des objets qui n'y sont pas.
+- Le paquet commun `donnees/` télécharge ce qui manque au moment où une méthode en a besoin, et publie sur le dépôt
+  Hugging Face.
+- Un dépôt de données public sur Hugging Face porte ce qui est à nous : le banc de synthèse, en une archive par scène
+  et par résolution, et les labels des objets réels. Ces labels sont des données dérivées de MARTINE, publiées sous sa
+  licence CC BY 4.0, avec attribution.
+- Chaque membre garde un cache local sous `MATERIALS_SEG_DATA`, rempli à la demande par le code et vidable sans
+  risque. Sur le cluster, le téléchargement se fait sur le nœud de connexion.
+- Résolutions : d8 et d4, d2 sur quelques objets et scènes, pas de d1.
+- Les labels des objets réels ont le format de la vérité du banc : une étiquette par face du maillage, une par point
+  de référence, et des cartes par vue calculées par projection. Ils sont versionnés, et une fiche d'expérience cite
+  la version utilisée.
 
 ## Évaluation
 
@@ -256,6 +276,8 @@ Métriques proposées par le groupe, pas encore validées par les encadrants (po
   `D:/materials-seg-data/` : MARTINE (`lego` en d4 et d8, `sneakers` en d4, `rock` et `moka_pot` en d8, calibration des
   LED, sphères de calibration et mire de couleur, 26 Go), 3DCoMPaT++, ABO, DTC, matériaux ambientCG. Le détail de ce
   qui est téléchargé, les conventions et les pièges de MARTINE sont dans `docs/martine.md`.
+- Partage des données entre les membres et avec le cluster : `docs/donnees-partagees.md` (voir « Stockage et
+  partage des données »).
 - Téléchargements acceptés par les encadrants le 2026-12-12 : les maillages des autres objets de MARTINE et les BRDF
   mesurées MERL (1,3 Go). Faute de place, on ne les télécharge qu'au moment où une méthode en a besoin.
 
@@ -313,6 +335,10 @@ ancienne décision. Les décisions propres à une méthode sont dans son `TRACKE
 | 2026-12-12 | L'ajustement physique reste une piste sur sa branche. `main` ne valide aucune méthode pour l'instant (P6) | Choix des encadrants |
 | 2026-12-12 | Maillages des autres objets de MARTINE et BRDF MERL acceptés, téléchargés seulement au moment voulu | Réponse des encadrants. Place disque limitée |
 | 2026-12-13 | Une branche de tâche se fusionne dans la branche de sa méthode sans demande de fusion. La demande de fusion relue ne reste obligatoire que vers `main`. Précise la décision du 2026-12-11 sur le travail en branches | Demande d'un membre du groupe |
+| 2026-12-14 | Données partagées : un dépôt de données public sur Hugging Face porte le banc de synthèse et les labels des objets réels. MARTINE se télécharge depuis Harvard Dataverse, version 4.0 figée, sans être recopié. Le paquet `donnees/` fait les téléchargements à la demande. Chaque membre garde un cache local rempli à la demande (`docs/donnees-partagees.md`). Remplace, pour le banc, l'archivage sur Google Drive prévu dans `docs/banc-synthese.md` (branche `feat/banc-synthese`) | Place disque insuffisante, données identiques pour tous, accès depuis le cluster. Google Drive limite les requêtes et demande un accès OAuth à chacun |
+| 2026-12-14 | Les éléments de MARTINE 4.0 utilisés par le groupe (images MVPS, maillages, calibration, docs) sont copiés sur le dépôt Hugging Face, source par défaut du paquet `donnees/`, avec Dataverse en secours. Remplace « sans être recopié » dans la décision précédente | Choix d'un membre du groupe : une seule source pour tout le groupe. Licence CC BY 4.0, attribution dans la fiche du jeu. Copies vérifiées contre les MD5 de Dataverse |
+| 2026-12-14 | Résolutions : d8 et d4, d2 sur quelques objets et scènes, pas de d1 | MARTINE n'a pas de d1 en MVPS. Un rendu en d1 coûte 64 fois le d8 |
+| 2026-12-14 | Annotation des objets réels : une seule fois, sur le maillage scanné, à partir de masques peints sur quelques vues. Les cartes par vue se calculent par projection. Format identique à la vérité du banc, publié et versionné (`docs/annotation.md`). Précise la décision du 2026-12-11 sur l'annotation (Q11) | Tout le groupe évalue sur la même vérité terrain. Une annotation 3D donne les 84 vues à toutes les résolutions |
 
 ## Points du socle encore ouverts
 
@@ -345,7 +371,14 @@ Rien de ce qui suit n'est acté. Un point tranché passe dans le texte du socle 
 - **Q17. Calcul.** Les encadrants ne connaissent pas de quota chiffré. D'après la documentation de Vulcan, il n'y en
   a pas : la priorité suit le partage équitable (`docs/cluster.md`). Reste à relever sur le cluster la part de
   l'allocation et ses éventuelles limites, avec les commandes données dans `docs/cluster.md`. Pour le groupe.
-- **Métriques d'évaluation.** La liste de la section « Évaluation » est une proposition du groupe, à valider.
+- **Métriques d'évaluation.** La liste de la section « Évaluation » est une proposition du groupe, à valider. Sur les
+  objets annotés, faut-il n'évaluer que les pixels purs (`purete.png`), comme sur le banc ?
+- **Code commun des données.** Où vivent le téléchargement automatique, l'outil d'annotation et la projection des
+  labels ? Proposition : un dossier `donnees/` à la racine de `main`, avec son propre `pyproject.toml`, comme
+  `banc-synthese/`. Aujourd'hui, le socle ne prévoit du code que dans les méthodes. Pour le groupe.
+- **Dépôt Hugging Face.** Créé le 2026-12-14 sur le compte d'un membre (`Xelema/materials-segmentation`). Reste à
+  décider quand le déplacer dans une organisation du groupe, pour que d'autres puissent publier, et à valider la
+  licence du banc (CC BY 4.0 proposée). Pour le groupe.
 
 Ce que chaque méthode apporte à ces questions (mesures, ordres de grandeur) est noté dans son `TRACKER.md`.
 

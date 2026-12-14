@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Atelier des matériaux</title>
+<style>
+  :root { --fond: #1e1f22; --panneau: #2b2d31; --bord: #3c3f45; --texte: #e3e3e3; --doux: #9aa0a6; --accent: #4c8dff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: grid; grid-template-rows: 44px 1fr 26px; grid-template-columns: 52px 1fr 270px;
+         grid-template-areas: "haut haut haut" "outils toile droite" "bas bas bas"; background: var(--fond); color: var(--texte);
+         font: 13px system-ui, sans-serif; user-select: none; }
+  header { grid-area: haut; display: flex; align-items: center; gap: 10px; padding: 0 10px; background: var(--panneau);
+           border-bottom: 1px solid var(--bord); }
+  header .titre { font-weight: 600; margin-right: 8px; }
+  .onglets { display: flex; gap: 4px; }
+  .onglet { padding: 5px 10px; border-radius: 4px; background: #34373c; cursor: pointer; position: relative; }
+  .onglet.actif { background: var(--accent); }
+  .onglet .point { position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 3px; }
+  .onglet .point.sale { background: #ffb02e; } .onglet .point.ok { background: #3ecf6e; }
+  select, input[type=text], button { background: #34373c; color: var(--texte); border: 1px solid var(--bord); border-radius: 4px; padding: 4px 8px; font: inherit; }
+  button { cursor: pointer; } button:hover { border-color: var(--accent); }
+  button.principal { background: var(--accent); border-color: var(--accent); }
+  #outils { grid-area: outils; background: var(--panneau); border-right: 1px solid var(--bord); display: flex; flex-direction: column;
+            align-items: center; padding-top: 8px; gap: 4px; }
+  .outil { width: 40px; height: 40px; border-radius: 6px; display: flex; align-items: center; justify-content: center; cursor: pointer;
+           font-size: 18px; color: var(--doux); position: relative; }
+  .outil:hover { background: #34373c; color: var(--texte); }
+  .outil.actif { background: var(--accent); color: white; }
+  .outil .cle { position: absolute; bottom: 1px; right: 3px; font-size: 9px; opacity: .7; }
+  #toile { grid-area: toile; position: relative; overflow: hidden; background: #111 repeating-conic-gradient(#161616 0 25%, #111 0 50%) 0 0 / 20px 20px; }
+  #scene { position: absolute; transform-origin: 0 0; }
+  #scene img, #scene canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
+  #droite { grid-area: droite; background: var(--panneau); border-left: 1px solid var(--bord); overflow-y: auto; padding: 10px; }
+  #droite h3 { margin: 14px 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--doux); }
+  .materiau { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 4px; cursor: pointer; }
+  .materiau:hover { background: #34373c; } .materiau.actif { background: #3a4a6b; outline: 1px solid var(--accent); }
+  .pastille { width: 16px; height: 16px; border-radius: 3px; border: 1px solid #0006; flex: none; }
+  .materiau .num { width: 18px; color: var(--doux); text-align: right; } .materiau .part { margin-left: auto; color: var(--doux); font-size: 11px; }
+  .ligne { display: flex; align-items: center; gap: 8px; margin: 6px 0; } .ligne label { flex: 1; color: var(--doux); }
+  input[type=range] { width: 120px; }
+  footer { grid-area: bas; display: flex; gap: 16px; align-items: center; padding: 0 10px; background: var(--panneau);
+           border-top: 1px solid var(--bord); color: var(--doux); font-size: 12px; }
+  #aide { position: absolute; right: 12px; top: 12px; background: #000c; padding: 12px 16px; border-radius: 8px; display: none; line-height: 1.6; z-index: 5; }
+  #aide kbd { background: #444; border-radius: 3px; padding: 0 5px; font: 11px monospace; }
+  .calque { background: #25272b; border: 1px solid var(--bord); border-radius: 6px; padding: 6px 8px; margin-bottom: 6px; }
+  .calque .tete { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
+  .calque .ligne { margin: 3px 0; } .calque input[type=range] { width: 110px; }
+  .oeil { width: 16px; height: 16px; accent-color: var(--accent); } .oeil.fixe { text-align: center; color: var(--doux); }
+  .note { color: var(--doux); font-size: 11px; } .num2 { width: 22px; color: var(--doux); text-align: right; }
+  #chargement { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 16px; color: var(--doux); }
+</style>
+</head>
+<body>
+<header>
+  <span class="titre" id="titre">Atelier</span>
+  <div class="onglets" id="onglets"></div>
+  <span style="flex:1"></span>
+  <button id="aideBouton">Aide (?)</button>
+  <button class="principal" id="enregistrer">Enregistrer (Ctrl+S)</button>
+</header>
+
+<nav id="outils">
+  <div class="outil" data-outil="pinceau" title="Pinceau (B)">🖌<span class="cle">B</span></div>
+  <div class="outil" data-outil="gomme" title="Gomme : retire l'avis (E)">⌫<span class="cle">E</span></div>
+  <div class="outil" data-outil="polygone" title="Lasso polygonal : clic par point, double-clic ou Entrée pour fermer (L)">⬠<span class="cle">L</span></div>
+  <div class="outil" data-outil="lasso" title="Lasso libre : tracer en restant appuyé (O)">➰<span class="cle">O</span></div>
+  <div class="outil" data-outil="seau" title="Pot de peinture : remplace une zone d'un seul tenant (G)">🪣<span class="cle">G</span></div>
+  <div class="outil" data-outil="pipette" title="Pipette : prend le matériau sous le curseur (I)">💧<span class="cle">I</span></div>
+  <div class="outil" data-outil="main" title="Main : déplacer (H, ou Espace maintenu)">✋<span class="cle">H</span></div>
+</nav>
+
+<main id="toile">
+  <div id="scene"><img id="fond" alt=""><img id="fond2" alt=""><canvas id="reference"></canvas><canvas id="calque"></canvas><canvas id="trace"></canvas></div>
+  <div id="chargement">Chargement…</div>
+  <div id="aide">
+    <b>Outils</b> : <kbd>B</kbd> pinceau, <kbd>E</kbd> gomme, <kbd>L</kbd> lasso polygonal, <kbd>O</kbd> lasso libre,
+    <kbd>G</kbd> pot de peinture, <kbd>I</kbd> pipette, <kbd>H</kbd> ou <kbd>Espace</kbd> main<br>
+    <b>Lasso polygonal</b> : un clic par sommet, <kbd>Entrée</kbd> ou double-clic pour fermer, <kbd>Retour arrière</kbd> retire
+    le dernier point, <kbd>Échap</kbd> annule<br>
+    <b>Matériau</b> : <kbd>1</kbd> à <kbd>9</kbd>, ou clic dans la liste. <kbd>Alt</kbd>+clic : pipette<br>
+    <b>Pinceau</b> : <kbd>[</kbd> et <kbd>]</kbd> taille<br>
+    <b>Vue</b> : molette zoom, <kbd>0</kbd> ajuster, <kbd>V</kbd> image suivante, <kbd>←</kbd> <kbd>→</kbd> LED,
+    <kbd>X</kbd> masquer les étiquettes, <kbd>R</kbd> pré-annotation d'origine, <kbd>C</kbd> contours seulement<br>
+    <b>Calques</b> (panneau de droite) : œil et opacité de chacun. Trait en cours à 0 % pour peindre sans voir le trait,
+    étiquettes à 0 % pour voir l'image seule, image 2 en mode « Différence » ou « Superposition claire » pour comparer
+    deux éclairages<br>
+    <b>Poses</b> : <kbd>Page suiv.</kbd> <kbd>Page préc.</kbd> (enregistre)<br>
+    <kbd>Ctrl+Z</kbd> annuler, <kbd>Ctrl+Y</kbd> rétablir, <kbd>Ctrl+S</kbd> enregistrer<br><br>
+    Ce que vous peignez ou gommez compte comme votre avis. Ce que vous laissez de la pré-annotation compte comme validé,
+    avec moins de poids. La gomme met « sans avis ».
+  </div>
+</main>
+
+<aside id="droite">
+  <h3>Matériaux</h3>
+  <div id="materiaux"></div>
+  <div class="ligne"><input type="text" id="nouveauNom" placeholder="nouveau matériau" style="flex:1"><button id="ajouter">+</button></div>
+  <h3>Pinceau</h3>
+  <div class="ligne"><label>Taille</label><input type="range" id="taille" min="1" max="80" value="8"><span id="tailleNum">8</span></div>
+  <div class="ligne"><label>Limiter au masque</label><input type="checkbox" id="limiter" checked></div>
+  <h3>Calques (du dessus vers le dessous)</h3>
+  <div class="calque">
+    <div class="tete"><span class="oeil fixe" title="Toujours actif">✎</span><b>Trait en cours</b></div>
+    <div class="ligne"><label>Opacité du trait</label><input type="range" id="opTrace" min="0" max="100" value="60"></div>
+    <div class="note">À 0 : on peint sans voir le trait, seul le contour du pinceau reste.</div>
+  </div>
+  <div class="calque">
+    <div class="tete"><input type="checkbox" class="oeil" id="voirEtiquettes" checked title="Afficher (X)"><b>Étiquettes</b> <span class="note">(la peinture)</span></div>
+    <div class="ligne"><label>Opacité</label><input type="range" id="opacite" min="0" max="100" value="45"></div>
+    <div class="ligne"><label>Contours seulement (C)</label><input type="checkbox" id="contours"></div>
+    <div class="ligne"><label>Pâlir ce que je n'ai pas touché</label><input type="checkbox" id="voirTouche"></div>
+  </div>
+  <div class="calque" id="calqueRef">
+    <div class="tete"><input type="checkbox" class="oeil" id="voirRef" title="Afficher (R)"><b>Pré-annotation d'origine</b> <span class="note">(lecture seule)</span></div>
+    <div class="ligne"><label>Opacité</label><input type="range" id="opRef" min="0" max="100" value="80"></div>
+    <div class="ligne"><label>Contours seulement</label><input type="checkbox" id="contoursRef" checked></div>
+  </div>
+  <div class="calque">
+    <div class="tete"><input type="checkbox" class="oeil" id="voirFond2" title="Afficher"><b>Image 2</b></div>
+    <div class="ligne"><select id="vue2" style="flex:1">
+      <option value="ecart">Écart (reflets)</option><option value="maximum">Maximum des LED</option>
+      <option value="minimum">Minimum des LED</option><option value="led">Une LED</option></select></div>
+    <div class="ligne"><label>LED</label><input type="range" id="led2" min="0" max="29" value="0" disabled><span id="led2Num" class="num2"></span></div>
+    <div class="ligne"><label>Opacité</label><input type="range" id="opFond2" min="0" max="100" value="50"></div>
+    <div class="ligne"><label>Fusion</label><select id="mode2">
+      <option value="normal">Normal</option><option value="screen">Superposition claire</option><option value="multiply">Produit</option>
+      <option value="difference">Différence</option><option value="overlay">Incrustation</option><option value="lighten">Éclaircir</option></select></div>
+  </div>
+  <div class="calque">
+    <div class="tete"><input type="checkbox" class="oeil" id="voirFond" checked title="Afficher"><b>Image de base</b></div>
+    <div class="ligne"><select id="vue" style="flex:1" title="V">
+      <option value="maximum">Maximum des LED</option><option value="minimum">Minimum des LED</option>
+      <option value="ecart">Écart (reflets)</option><option value="led">Une LED</option></select></div>
+    <div class="ligne"><label>LED (← →)</label><input type="range" id="led" min="0" max="29" value="0" disabled><span id="ledNum" class="num2"></span></div>
+    <div class="ligne"><label>Opacité</label><input type="range" id="opFond" min="0" max="100" value="100"></div>
+    <div class="ligne"><label>Luminosité</label><input type="range" id="lumi" min="20" max="400" value="100"></div>
+    <div class="ligne"><label>Contraste</label><input type="range" id="contraste" min="20" max="300" value="100"></div>
+  </div>
+  <h3>Pose</h3>
+  <div id="infoPose" style="color:var(--doux);line-height:1.6"></div>
+</aside>
+
+<footer><span id="etat">Prêt</span><span id="curseur"></span><span id="zoomNum"></span><span style="flex:1"></span><span id="message"></span></footer>
+
+<script>
+const PALETTE = ["#000000","#e6194b","#3cb44b","#ffe119","#4363d8","#f58231","#911eb4","#42d4f4","#f032e6","#bfef45",
+  "#fabed4","#469990","#dcbeff","#9a6324","#fffac8","#800000","#aaffc3","#808000","#ffd8b1","#000075","#a9a9a9"];
+const $ = id => document.getElementById(id);
+const S = { session: null, poses: [], index: 0, info: null, w: 0, h: 0, etiquettes: null, touche: null, masque: null,
+  historique: [], futur: [], sale: {}, enregistre: {}, outil: "pinceau", materiau: 1, taille: 8, zoom: 1, dx: 0, dy: 0,
+  polygone: [], trace: null, espace: false, vue: "maximum", led: 0, vue2: "ecart", led2: 0, reference: null };
+
+const fond = $("fond"), fond2 = $("fond2"), calque = $("calque"), trace = $("trace"), scene = $("scene"), toile = $("toile");
+const reference = $("reference");
+const cCalque = calque.getContext("2d"), cTrace = trace.getContext("2d"), cReference = reference.getContext("2d");
+const hors = document.createElement("canvas"), cHors = hors.getContext("2d", { willReadFrequently: true });
+
+function rgb(hex) { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
+const COULEURS = PALETTE.map(rgb);
+function couleur(i) { return i === 0 ? [0, 0, 0] : COULEURS[((i - 1) % (COULEURS.length - 1)) + 1]; }
+
+async function json(url, options) { const r = await fetch(url, options); if (!r.ok) throw new Error(await r.text()); return r.json(); }
+function message(t) { $("message").textContent = t; }
+
+async function demarrer() {
+  S.session = await json("/api/session");
+  S.poses = S.session.poses;
+  $("titre").textContent = `${S.session.objet} · ${S.session.annotateur} · ${S.session.tier}` + (S.session.depuis ? ` · depuis ${S.session.depuis}` : "");
+  if (!S.session.depuis) $("calqueRef").style.display = "none";
+  dessinerOnglets(); dessinerMateriaux(); choisirOutil("pinceau");
+  await allerA(0);
+}
+
+function dessinerOnglets() {
+  $("onglets").innerHTML = "";
+  S.poses.forEach((k, i) => {
+    const o = document.createElement("div");
+    o.className = "onglet" + (i === S.index ? " actif" : "");
+    o.innerHTML = `Pose ${k}<span class="point ${S.sale[k] ? "sale" : (S.enregistre[k] ? "ok" : "")}"></span>`;
+    o.onclick = () => allerA(i);
+    $("onglets").appendChild(o);
+  });
+}
+
+function dessinerMateriaux() {
+  const liste = $("materiaux"); liste.innerHTML = "";
+  const comptes = new Array(S.session.materiaux.length + 1).fill(0); let total = 0;
+  if (S.etiquettes) for (let i = 0; i < S.etiquettes.length; i++) if (S.masque[i]) { comptes[S.etiquettes[i]]++; total++; }
+  const lignes = [[0, "sans avis (gomme)"], ...S.session.materiaux.map((n, i) => [i + 1, n])];
+  for (const [id, nom] of lignes) {
+    const d = document.createElement("div");
+    d.className = "materiau" + (id === S.materiau ? " actif" : "");
+    const c = couleur(id);
+    d.innerHTML = `<span class="num">${id || ""}</span><span class="pastille" style="background:rgb(${c})${id ? "" : ";background:repeating-linear-gradient(45deg,#555 0 3px,#222 3px 6px)"}"></span>` +
+      `<span>${nom}</span><span class="part">${total ? Math.round(100 * comptes[id] / total) + " %" : ""}</span>`;
+    d.onclick = () => { if (id === 0) choisirOutil("gomme"); else { S.materiau = id; if (S.outil === "gomme" || S.outil === "pipette") choisirOutil("pinceau"); } dessinerMateriaux(); };
+    liste.appendChild(d);
+  }
+}
+
+async function allerA(i) {
+  if (S.etiquettes && S.sale[S.poses[S.index]]) await enregistrer();
+  S.index = i; const k = S.poses[i];
+  $("chargement").style.display = "flex"; $("chargement").textContent = `Chargement de la pose ${k}…`;
+  S.info = await json(`/api/pose/${k}/info`);
+  S.w = S.info.largeur; S.h = S.info.hauteur;
+  const [m, e, r] = await Promise.all(["masque", "etiquettes", "reference"].map(q => fetch(`/api/pose/${k}/${q}`).then(x => x.arrayBuffer())));
+  S.masque = new Uint8Array(m); const tout = new Uint8Array(e); S.reference = new Uint8Array(r);
+  S.etiquettes = tout.slice(0, S.w * S.h); S.touche = tout.slice(S.w * S.h);
+  S.historique = []; S.futur = []; S.polygone = [];
+  for (const c of [calque, trace, hors, reference]) { c.width = S.w; c.height = S.h; }
+  await Promise.all([changerVue(S.vue), changerVue2(S.vue2)]);
+  $("chargement").style.display = "none";
+  ajuster(); rendre(); rendreReference(); affichage(); dessinerOnglets(); dessinerMateriaux();
+  $("infoPose").innerHTML = `Pose ${k} (${i + 1} / ${S.poses.length})<br>${S.w} × ${S.h} pixels recadrés<br>origine (${S.info.u0}, ${S.info.v0})`;
+  $("etat").textContent = S.enregistre[k] ? "Enregistrée" : "Non modifiée";
+}
+
+function chargerImage(img, nom) {
+  return new Promise(ok => { img.onload = ok; img.onerror = ok; img.src = `/api/pose/${S.poses[S.index]}/vue/${nom}.png`; });
+}
+function changerVue(vue) {
+  S.vue = vue; $("vue").value = vue; $("led").disabled = vue !== "led";
+  $("ledNum").textContent = vue === "led" ? S.led : "";
+  return chargerImage(fond, vue === "led" ? "led" + S.led : vue);
+}
+function changerVue2(vue) {
+  S.vue2 = vue; $("vue2").value = vue; $("led2").disabled = vue !== "led";
+  $("led2Num").textContent = vue === "led" ? S.led2 : "";
+  return chargerImage(fond2, vue === "led" ? "led" + S.led2 : vue);
+}
+
+function affichage() {
+  fond.style.display = $("voirFond").checked ? "" : "none";
+  fond.style.opacity = $("opFond").value / 100;
+  fond.style.filter = `brightness(${$("lumi").value / 100}) contrast(${$("contraste").value / 100})`;
+  fond2.style.display = $("voirFond2").checked ? "" : "none";
+  fond2.style.opacity = $("opFond2").value / 100;
+  fond2.style.mixBlendMode = $("mode2").value;
+  fond2.style.filter = fond.style.filter;
+  reference.style.display = $("voirRef").checked ? "" : "none";
+  reference.style.opacity = $("opRef").value / 100;
+  calque.style.display = $("voirEtiquettes").checked ? "" : "none";
+  calque.style.opacity = $("opacite").value / 100;
+  dessinerTrace();
+}
+
+function dessinerEtiquettes(ctx, E, contours, pale) {
+  const img = ctx.createImageData(S.w, S.h), d = img.data, w = S.w;
+  for (let i = 0, p = 0; i < E.length; i++, p += 4) {
+    const e = E[i]; if (!e) continue;
+    if (contours) { const x = i % w; if (!((x > 0 && E[i - 1] !== e) || (x < w - 1 && E[i + 1] !== e) || (i >= w && E[i - w] !== e) || (i + w < E.length && E[i + w] !== e))) continue; }
+    const c = couleur(e); d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2];
+    d[p + 3] = pale && !pale[i] ? 70 : 255;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+function rendreReference() { if (S.reference) dessinerEtiquettes(cReference, S.reference, $("contoursRef").checked, null); }
+
+function ajuster() {
+  const r = toile.getBoundingClientRect();
+  S.zoom = Math.min(r.width / S.w, r.height / S.h) * 0.95;
+  S.dx = (r.width - S.w * S.zoom) / 2; S.dy = (r.height - S.h * S.zoom) / 2; transformer();
+}
+function transformer() {
+  scene.style.transform = `translate(${S.dx}px,${S.dy}px) scale(${S.zoom})`;
+  $("zoomNum").textContent = `zoom ${Math.round(S.zoom * 100)} %`;
+  dessinerTrace();
+}
+
+function rendre() { dessinerEtiquettes(cCalque, S.etiquettes, $("contours").checked, $("voirTouche").checked ? S.touche : null); }
+
+function memoriser() { S.historique.push([S.etiquettes.slice(), S.touche.slice()]); if (S.historique.length > 40) S.historique.shift(); S.futur = []; }
+function annuler() { if (!S.historique.length) return; S.futur.push([S.etiquettes, S.touche]); [S.etiquettes, S.touche] = S.historique.pop(); modifie(); }
+function retablir() { if (!S.futur.length) return; S.historique.push([S.etiquettes, S.touche]); [S.etiquettes, S.touche] = S.futur.pop(); modifie(); }
+function modifie() { S.sale[S.poses[S.index]] = true; $("etat").textContent = "Modifiée, non enregistrée"; rendre(); dessinerOnglets(); }
+
+function appliquerHors(valeur) {
+  const px = cHors.getImageData(0, 0, S.w, S.h).data, limiter = $("limiter").checked;
+  memoriser();
+  for (let i = 0, p = 3; i < S.etiquettes.length; i++, p += 4)
+    if (px[p] >= 128 && (!limiter || S.masque[i])) { S.etiquettes[i] = valeur; S.touche[i] = 1; }
+  cHors.clearRect(0, 0, S.w, S.h); modifie(); dessinerMateriaux();
+}
+function valeurOutil() { return S.outil === "gomme" ? 0 : S.materiau; }
+
+function point(ev) { const r = toile.getBoundingClientRect(); return [(ev.clientX - r.left - S.dx) / S.zoom, (ev.clientY - r.top - S.dy) / S.zoom]; }
+
+function seau(x, y) {
+  x = Math.floor(x); y = Math.floor(y); if (x < 0 || y < 0 || x >= S.w || y >= S.h) return;
+  const w = S.w, E = S.etiquettes, depart = E[y * w + x], v = S.materiau, limiter = $("limiter").checked;
+  if (depart === v) return; memoriser();
+  const pile = [y * w + x], vu = new Uint8Array(E.length); vu[y * w + x] = 1;
+  while (pile.length) {
+    const i = pile.pop(); E[i] = v; S.touche[i] = 1; const xi = i % w;
+    for (const j of [xi > 0 ? i - 1 : -1, xi < w - 1 ? i + 1 : -1, i - w, i + w])
+      if (j >= 0 && j < E.length && !vu[j] && E[j] === depart && (!limiter || S.masque[j])) { vu[j] = 1; pile.push(j); }
+  }
+  modifie(); dessinerMateriaux();
+}
+
+function pipette(x, y) {
+  x = Math.floor(x); y = Math.floor(y); if (x < 0 || y < 0 || x >= S.w || y >= S.h) return;
+  const e = S.etiquettes[y * S.w + x]; if (e) { S.materiau = e; dessinerMateriaux(); message(`Matériau ${e} : ${S.session.materiaux[e - 1] || ""}`); }
+}
+
+function dessinerTrace() {
+  cTrace.clearRect(0, 0, S.w, S.h);
+  const c = couleur(S.outil === "gomme" ? 0 : S.materiau);
+  if (S.trace) { cTrace.globalAlpha = $("opTrace").value / 100; cTrace.drawImage(hors, 0, 0); cTrace.globalAlpha = 1; }
+  if (S.polygone.length) {
+    cTrace.strokeStyle = `rgb(${c})`; cTrace.lineWidth = 1.5 / S.zoom; cTrace.setLineDash([4 / S.zoom, 3 / S.zoom]);
+    cTrace.beginPath(); S.polygone.forEach(([x, y], i) => i ? cTrace.lineTo(x, y) : cTrace.moveTo(x, y));
+    if (S.souris) cTrace.lineTo(...S.souris); cTrace.stroke(); cTrace.setLineDash([]);
+    cTrace.fillStyle = "white"; for (const [x, y] of S.polygone) cTrace.fillRect(x - 2 / S.zoom, y - 2 / S.zoom, 4 / S.zoom, 4 / S.zoom);
+  }
+  if (S.souris && (S.outil === "pinceau" || S.outil === "gomme")) {
+    cTrace.strokeStyle = "white"; cTrace.lineWidth = 1 / S.zoom; cTrace.beginPath();
+    cTrace.arc(S.souris[0], S.souris[1], S.taille / 2, 0, 2 * Math.PI); cTrace.stroke();
+  }
+}
+
+function fermerPolygone() {
+  if (S.polygone.length < 3) { S.polygone = []; dessinerTrace(); return; }
+  cHors.clearRect(0, 0, S.w, S.h); cHors.fillStyle = "black"; cHors.beginPath();
+  S.polygone.forEach(([x, y], i) => i ? cHors.lineTo(x, y) : cHors.moveTo(x, y)); cHors.closePath(); cHors.fill();
+  S.polygone = []; appliquerHors(valeurOutil()); dessinerTrace();
+}
+
+let glisse = null;
+toile.addEventListener("mousedown", ev => {
+  const [x, y] = point(ev);
+  if (ev.button === 1 || S.outil === "main" || S.espace) { glisse = { x: ev.clientX - S.dx, y: ev.clientY - S.dy, main: true }; return; }
+  if (ev.button !== 0) return;
+  if (ev.altKey || S.outil === "pipette") return pipette(x, y);
+  if (S.outil === "seau") return seau(x, y);
+  if (S.outil === "polygone") {
+    if (S.polygone.length > 2) { const [x0, y0] = S.polygone[0]; if (Math.hypot(x - x0, y - y0) * S.zoom < 8) return fermerPolygone(); }
+    S.polygone.push([x, y]); dessinerTrace(); return;
+  }
+  cHors.clearRect(0, 0, S.w, S.h);
+  if (S.outil === "lasso") { S.trace = "lasso"; S.chemin = [[x, y]]; return; }
+  S.trace = "pinceau"; cHors.strokeStyle = cHors.fillStyle = "black"; cHors.lineCap = cHors.lineJoin = "round"; cHors.lineWidth = S.taille;
+  cHors.beginPath(); cHors.arc(x, y, S.taille / 2, 0, 2 * Math.PI); cHors.fill(); S.dernier = [x, y]; dessinerTrace();
+});
+window.addEventListener("mousemove", ev => {
+  const [x, y] = point(ev); S.souris = [x, y];
+  $("curseur").textContent = `(${Math.floor(x) + (S.info ? S.info.u0 : 0)}, ${Math.floor(y) + (S.info ? S.info.v0 : 0)})`;
+  if (glisse) { S.dx = ev.clientX - glisse.x; S.dy = ev.clientY - glisse.y; transformer(); return; }
+  if (S.trace === "pinceau") { cHors.beginPath(); cHors.moveTo(...S.dernier); cHors.lineTo(x, y); cHors.stroke(); S.dernier = [x, y]; }
+  if (S.trace === "lasso") {
+    S.chemin.push([x, y]); cHors.clearRect(0, 0, S.w, S.h); cHors.fillStyle = "black"; cHors.beginPath();
+    S.chemin.forEach(([a, b], i) => i ? cHors.lineTo(a, b) : cHors.moveTo(a, b)); cHors.closePath(); cHors.fill();
+  }
+  dessinerTrace();
+});
+window.addEventListener("mouseup", () => {
+  if (glisse) { glisse = null; return; }
+  if (S.trace) { S.trace = null; appliquerHors(valeurOutil()); dessinerTrace(); }
+});
+toile.addEventListener("dblclick", () => { if (S.outil === "polygone") { S.polygone.pop(); fermerPolygone(); } });
+toile.addEventListener("wheel", ev => {
+  ev.preventDefault(); const r = toile.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top;
+  const f = Math.exp(-ev.deltaY * 0.0015), z = Math.min(Math.max(S.zoom * f, 0.2), 40);
+  S.dx = mx - (mx - S.dx) * z / S.zoom; S.dy = my - (my - S.dy) * z / S.zoom; S.zoom = z; transformer();
+}, { passive: false });
+toile.addEventListener("contextmenu", ev => ev.preventDefault());
+
+function choisirOutil(o) {
+  if (o !== "polygone") S.polygone = [];
+  S.outil = o; document.querySelectorAll(".outil").forEach(e => e.classList.toggle("actif", e.dataset.outil === o));
+  toile.style.cursor = o === "main" ? "grab" : (o === "pinceau" || o === "gomme" ? "none" : "crosshair"); dessinerTrace();
+}
+document.querySelectorAll(".outil").forEach(e => e.onclick = () => choisirOutil(e.dataset.outil));
+
+async function enregistrer() {
+  const k = S.poses[S.index], corps = new Uint8Array(2 * S.w * S.h);
+  corps.set(S.etiquettes, 0); corps.set(S.touche, S.w * S.h);
+  $("etat").textContent = "Enregistrement…";
+  try {
+    const r = await json(`/api/pose/${k}/enregistrer`, { method: "POST", body: corps });
+    S.sale[k] = false; S.enregistre[k] = true;
+    $("etat").textContent = `Enregistrée : ${r.peints} pixels étiquetés, dont ${r.touches} touchés`; dessinerOnglets();
+  } catch (e) { $("etat").textContent = "Erreur d'enregistrement"; message(String(e)); }
+}
+
+async function ajouterMateriau() {
+  const nom = $("nouveauNom").value.trim().replace(/\s+/g, "_"); if (!nom) return;
+  const r = await json("/api/materiaux", { method: "POST", body: JSON.stringify({ nom }) });
+  S.session.materiaux = r.materiaux; S.materiau = r.materiaux.indexOf(nom) + 1; $("nouveauNom").value = ""; dessinerMateriaux();
+}
+
+window.addEventListener("keydown", async ev => {
+  if (ev.target.tagName === "INPUT" && ev.target.type === "text") { if (ev.key === "Enter") ajouterMateriau(); return; }
+  const k = ev.key, ctrl = ev.ctrlKey || ev.metaKey;
+  if (ctrl && k.toLowerCase() === "s") { ev.preventDefault(); return enregistrer(); }
+  if (ctrl && k.toLowerCase() === "z") { ev.preventDefault(); return ev.shiftKey ? retablir() : annuler(); }
+  if (ctrl && k.toLowerCase() === "y") { ev.preventDefault(); return retablir(); }
+  if (ctrl) return;
+  if (k === " ") { S.espace = true; toile.style.cursor = "grab"; ev.preventDefault(); return; }
+  const outils = { b: "pinceau", e: "gomme", l: "polygone", o: "lasso", g: "seau", i: "pipette", h: "main" };
+  if (outils[k.toLowerCase()]) return choisirOutil(outils[k.toLowerCase()]);
+  if (/^[1-9]$/.test(k) && +k <= S.session.materiaux.length) { S.materiau = +k; if (S.outil === "gomme") choisirOutil("pinceau"); return dessinerMateriaux(); }
+  if (k === "Enter" && S.outil === "polygone") return fermerPolygone();
+  if (k === "Escape") { S.polygone = []; return dessinerTrace(); }
+  if (k === "Backspace" && S.polygone.length) { S.polygone.pop(); return dessinerTrace(); }
+  if (k === "[") { S.taille = Math.max(1, S.taille - (S.taille > 10 ? 3 : 1)); $("taille").value = S.taille; $("tailleNum").textContent = S.taille; return dessinerTrace(); }
+  if (k === "]") { S.taille = Math.min(80, S.taille + (S.taille >= 10 ? 3 : 1)); $("taille").value = S.taille; $("tailleNum").textContent = S.taille; return dessinerTrace(); }
+  if (k === "0") return ajuster();
+  if (k.toLowerCase() === "x") { $("voirEtiquettes").checked = !$("voirEtiquettes").checked; return affichage(); }
+  if (k.toLowerCase() === "r" && S.session.depuis) { $("voirRef").checked = !$("voirRef").checked; return affichage(); }
+  if (k.toLowerCase() === "c") { $("contours").checked = !$("contours").checked; return rendre(); }
+  if (k.toLowerCase() === "v") { const v = ["maximum", "minimum", "ecart", "led"]; return changerVue(v[(v.indexOf(S.vue) + 1) % 4]); }
+  if (k === "ArrowRight" || k === "ArrowLeft") { S.led = (S.led + (k === "ArrowRight" ? 1 : 29)) % 30; $("led").value = S.led; return changerVue("led"); }
+  if (k === "PageDown") return allerA((S.index + 1) % S.poses.length);
+  if (k === "PageUp") return allerA((S.index + S.poses.length - 1) % S.poses.length);
+  if (k === "?") return basculerAide();
+});
+window.addEventListener("keyup", ev => { if (ev.key === " ") { S.espace = false; choisirOutil(S.outil); } });
+window.addEventListener("beforeunload", ev => { if (Object.values(S.sale).some(Boolean)) { ev.preventDefault(); ev.returnValue = ""; } });
+
+function basculerAide() { $("aide").style.display = $("aide").style.display === "block" ? "none" : "block"; }
+$("aideBouton").onclick = basculerAide;
+$("enregistrer").onclick = enregistrer;
+$("ajouter").onclick = ajouterMateriau;
+$("vue").onchange = () => changerVue($("vue").value);
+$("led").oninput = () => { S.led = +$("led").value; changerVue("led"); };
+$("vue2").onchange = () => { $("voirFond2").checked = true; changerVue2($("vue2").value).then(affichage); };
+$("led2").oninput = () => { S.led2 = +$("led2").value; changerVue2("led"); };
+$("taille").oninput = () => { S.taille = +$("taille").value; $("tailleNum").textContent = S.taille; };
+for (const id of ["contours", "voirTouche"]) $(id).oninput = rendre;
+$("contoursRef").oninput = rendreReference;
+for (const id of ["opacite", "voirEtiquettes", "voirRef", "opRef", "voirFond", "opFond", "voirFond2", "opFond2", "mode2", "lumi", "contraste", "opTrace"])
+  $(id).oninput = affichage;
+window.addEventListener("resize", () => S.w && ajuster());
+demarrer().catch(e => { $("chargement").textContent = "Erreur : " + e.message; });
+</script>
+</body>
+</html>
