@@ -150,6 +150,26 @@ def test_martine_md5_faux(racine, tmp_path, monkeypatch):
     assert not (racine / "martine/rock/gt/gt.ply").exists()
 
 
+def test_copie_martine_sur_hub(racine, tmp_path, monkeypatch, faux_hub):
+    depot, appels = faux_hub
+    ecrire(racine / "martine/rock/mvps/d8/sfm.json", "{}")
+    ecrire(racine / "martine/rock/mvps/d8/images/pose_00/lighting_00.exr", "image")
+    ecrire(racine / "martine/rock/mvps/d8/verite/annotation/x.png", "a exclure")
+    assert paquets.chemin_hub("martine", None, "rock/mvps/d8") == "martine/rock/mvps/d8.tar"
+    acces.publier("martine", None, "rock/mvps/d8")
+    shutil.rmtree(racine / "martine")
+    faux_dataverse(tmp_path, monkeypatch, "rock/gt", [{"rock/gt/gt.ply": "m"}])
+    assert martine.assurer_element("rock/mvps/d8")
+    assert appels == ["martine/rock/mvps/d8.tar"]
+    assert (racine / "martine/rock/mvps/d8/images/pose_00/lighting_00.exr").read_text() == "image"
+    assert not (racine / "martine/rock/mvps/d8/verite").exists()
+    assert commun.marqueur("martine/rock/mvps/d8")["source"]["type"] == "huggingface"
+    assert martine.assurer_element("rock/gt")
+    assert commun.marqueur("martine/rock/gt")["source"]["type"] == "dataverse"
+    monkeypatch.setenv("MATSEG_MARTINE_SOURCE", "dataverse")
+    assert not martine.depuis_hub("rock/mvps/d8")
+
+
 def test_element_absent(racine, tmp_path, monkeypatch):
     faux_dataverse(tmp_path, monkeypatch, "rock/gt", [{"rock/gt/gt.ply": "m"}])
     assert not martine.assurer_element("coin/gt", obligatoire=False)

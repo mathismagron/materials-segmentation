@@ -7,6 +7,7 @@ viennent du dépôt GitHub de MARTINE, à un commit fixé.
 
 import hashlib
 import json
+import os
 import time
 import urllib.error
 import urllib.request
@@ -90,9 +91,44 @@ def telecharger(url, chemin, taille, empreinte):
     raise RuntimeError(f"{url} : taille ou MD5 faux après {ESSAIS} essais")
 
 
+def source():
+    """`auto` (défaut) : copie du dépôt Hugging Face du groupe si elle existe, sinon Dataverse. Ou `dataverse`,
+    `huggingface`. Variable d'environnement `MATSEG_MARTINE_SOURCE`."""
+    return os.environ.get("MATSEG_MARTINE_SOURCE", "auto")
+
+
+def depuis_hub(element):
+    """Prend l'élément sur le dépôt Hugging Face du groupe (`martine/<element>.tar`). Rend vrai si c'est fait."""
+    from . import hub
+
+    if source() == "dataverse" or not hub.configure():
+        return False
+    chemin = f"{JEU}/{element}.tar"
+    try:
+        trouve = hub.existe(chemin)
+    except Exception as erreur:
+        if source() == "huggingface":
+            raise
+        print(f"Hugging Face injoignable ({erreur}), repli sur Dataverse")
+        return False
+    if not trouve:
+        if source() == "huggingface":
+            raise FileNotFoundError(f"{chemin} absent du dépôt {hub.depot()}")
+        return False
+    print(f"Hugging Face : {chemin}")
+    local, commit = hub.telecharger(chemin)
+    commun.extraire(local, commun.racine() / JEU, f"{JEU}/{element}",
+                    {"type": "huggingface", "depot": hub.depot(), "chemin": chemin, "commit": commit,
+                     "copie_de": f"MARTINE {VERSION}, {DOI}"})
+    hub.nettoyer()
+    return True
+
+
 def assurer_element(element, obligatoire=True):
     """Télécharge et extrait toutes les archives d'un élément (`rock/mvps/d8`, `rock/gt`, `calibration/lights`)."""
     cle = f"{JEU}/{element}"
+    if depuis_hub(element):
+        return True
     liste = archives(element)
     if not liste:
         if obligatoire:
@@ -121,6 +157,8 @@ def assurer_element(element, obligatoire=True):
 def assurer_docs():
     cle = f"{JEU}/docs"
     if commun.present(cle, commun.racine() / JEU / DOCS[0]):
+        return
+    if depuis_hub("docs"):
         return
     destination = commun.racine() / JEU
     for nom in DOCS:

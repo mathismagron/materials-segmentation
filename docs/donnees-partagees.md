@@ -13,8 +13,9 @@ place. Les faits mesurés et les faits tirés d'une source sont signalés, le re
 
 ## Principe
 
-- **MARTINE** se télécharge depuis sa source officielle, objet par objet et résolution par résolution. On ne le
-  recopie pas tel quel.
+- **MARTINE** vient de sa version figée 4.0 sur Harvard Dataverse. Depuis le 2026-12-14, les éléments utilisés par le
+  groupe en sont aussi copiés sur le dépôt Hugging Face, source par défaut (section « Copie de MARTINE »). Dataverse
+  reste la source de secours.
 - **Un dépôt de données public sur Hugging Face** porte ce qui est à nous : le banc de synthèse et les labels des
   objets réels de MARTINE.
 - **Chaque membre garde un cache local** sous `MATERIALS_SEG_DATA`, avec la même arborescence qu'aujourd'hui. Le code
@@ -71,6 +72,30 @@ Licence : CC BY 4.0 pour les données. Elle permet de redistribuer et de modifie
 Nos labels des objets de MARTINE sont des données dérivées. Ils peuvent être publiés à ces conditions. On ne
 publie pas les images de MARTINE telles quelles, puisque leur script les télécharge. Si une version transformée sert
 à tout le groupe (recadrée, compressée), elle peut être publiée sur notre dépôt, avec la même attribution.
+
+## Copie de MARTINE sur le dépôt Hugging Face
+
+Décision du 2026-12-14 (`PROJET.md`) : les éléments de MARTINE 4.0 utilisés par le groupe sont copiés sur le dépôt, pour
+une seule source commune. Une archive par élément de Dataverse, au même nom : `martine/<élément>.tar`, par exemple
+`martine/rock/mvps/d8.tar`, `martine/rock/gt.tar`, `martine/calibration/lights.tar`, `martine/docs.tar`. Les chemins
+partent de la racine du jeu, comme sur Dataverse. Les images MVS (une seule lumière) ne sont pas copiées.
+
+- Envoi : `uv run python -m donnees copier-martine` copie tous les éléments présents en local et saute ceux déjà sur
+  le dépôt. Les dossiers `verite/` (labels, pré-annotations) n'entrent jamais dans ces copies : les labels ont leurs
+  propres archives.
+- Téléchargement : `assurer` cherche d'abord `martine/<élément>.tar` sur le dépôt, puis Dataverse si l'élément n'y
+  est pas ou si le dépôt ne répond pas. `MATSEG_MARTINE_SOURCE=dataverse` ou `huggingface` impose une source. Le
+  marqueur de chaque élément dit d'où il vient.
+- Vérification avant l'envoi, le 2026-12-14 : les éléments téléchargés à la main avant le paquet ont gardé les reçus
+  du script de MARTINE (`martine/.archives/*.done`), avec le MD5 de chaque archive et de chaque fichier. Les 23 archives
+  ont le MD5 du catalogue de la version 4.0, et les fichiers sur le disque ont tous leur MD5 d'origine. Les éléments
+  téléchargés par le paquet (`plate`, `straw_hat`) ont été vérifiés au téléchargement.
+- Sur le dépôt au 2026-12-14 : 16 archives, 24,8 Go. Les objets labellisés : `lego` (gt, d8, d4), `moka_pot`,
+  `plate`, `rock` et `straw_hat` (gt, d8). Plus `docs`, la calibration des LED, la mire et les deux sphères de
+  calibration. `sneakers` n'est pas copié tant que ses labels ne sont pas faits.
+- Essai du 2026-12-14 : `assurer martine rock --tiers d8` avec `MATSEG_MARTINE_SOURCE=huggingface`, dans une racine
+  vide. 2,2 Go en 38 s, extraction comprise (Dataverse : environ 40 Mo/s). Les 2 960 fichiers (docs, calibration, gt,
+  images d8, labels) sont identiques aux originaux.
 
 ## Le dépôt Hugging Face
 

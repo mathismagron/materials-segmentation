@@ -22,6 +22,10 @@ def main():
     p.add_argument("objets", nargs="*", help="scènes ou objets, tous par défaut pour le banc")
     p.add_argument("--quoi", nargs="+", default=["d8", "verite"], help="résolutions, verite, commun")
 
+    p = commandes.add_parser("copier-martine", help="copie sur le dépôt Hugging Face les éléments de MARTINE présents")
+    p.add_argument("elements", nargs="*", help="par défaut, tout ce qui est présent en local (images MVPS, gt, calibration)")
+    p.add_argument("--tous", action="store_true", help="renvoie aussi ce qui est déjà sur le dépôt")
+
     p = commandes.add_parser("vider", help="supprime ce qui a été téléchargé par ce module")
     p.add_argument("jeu", nargs="?")
     p.add_argument("objet", nargs="?")
@@ -99,6 +103,14 @@ def main():
                 acces.assurer(args.jeu, objet, tier, verite=not args.sans_verite)
     elif args.commande == "spheres":
         martine.assurer_spheres()
+    elif args.commande == "copier-martine":
+        elements = args.elements or acces.elements_martine_locaux()
+        deja = set() if args.tous else acces.deja_sur_hub(elements)
+        for element in elements:
+            if element in deja:
+                print(f"déjà sur le dépôt : {element}")
+                continue
+            print(acces.publier("martine", None, element, f"copie de MARTINE 4.0 : {element}"), flush=True)
     elif args.commande == "publier":
         objets = args.objets or scenes(args.jeu)
         if "commun" in args.quoi:

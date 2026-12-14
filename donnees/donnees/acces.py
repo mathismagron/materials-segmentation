@@ -52,6 +52,27 @@ def publier(jeu, objet, quoi, message=None):
         local.unlink()
 
 
+def elements_martine_locaux():
+    """Éléments de MARTINE présents en local, dans les noms de Dataverse. Les images MVS ne sont pas prises."""
+    base = commun.racine() / "martine"
+    elements = [e for e in ("docs", "calibration/lights", "calibration/color_checker", "calibration/spheres/lambertian",
+                            "calibration/spheres/specular") if (base / e).is_dir()]
+    for objet in sorted(p.name for p in base.iterdir() if p.is_dir() and (p / "mvps").is_dir()):
+        if (base / objet / "gt" / "gt.ply").exists():
+            elements.append(f"{objet}/gt")
+        for tier in sorted(t.name for t in (base / objet / "mvps").iterdir() if (t / "sfm.json").exists()):
+            elements.append(f"{objet}/mvps/{tier}")
+    return elements
+
+
+def deja_sur_hub(elements):
+    from huggingface_hub import HfApi
+
+    presents = {f.path for f in HfApi().list_repo_tree(hub.depot(), path_in_repo="martine", repo_type=hub.TYPE,
+                                                        recursive=True) if hasattr(f, "size")}
+    return {e for e in elements if paquets.chemin_hub("martine", None, e) in presents}
+
+
 def vider(jeu=None, objet=None):
     """Supprime ce que ce module a téléchargé (fichiers listés dans les marqueurs), pour un jeu ou un objet."""
     prefixe = "/".join(p for p in (jeu, objet) if p)
