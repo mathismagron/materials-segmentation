@@ -4562,6 +4562,14 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   deux résultats et indiquer la méthode qui a décidé. Ce sera un contrôle de développement, la
   cafetière a motivé le changement. Aucun nom d'objet ou score ne doit entrer dans la décision.
 
+### E056c. Objet inédit et contrôle de la cohérence des poses
+
+- Les cylindres E056 tirent les directions indépendamment en chaque point. Avant calcul, évaluer
+  les mêmes poids et seuils sans ajustement sur un ellipsoïde inédit, quatre finitions dont un
+  métal, couches disjointes et peinture transverse. Même jeu de caméras et de LED pour toute
+  la surface. Comparer à une recoloration, à poses fixées et bruit fixé. Écrire les prédictions
+  avant la notation. Conserver même les erreurs.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
