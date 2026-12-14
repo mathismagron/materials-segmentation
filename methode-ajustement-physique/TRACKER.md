@@ -84,6 +84,8 @@ Bilan d'ensemble, leçons et perspectives : [etat-et-perspectives.md](etat-et-pe
 - E044 et E045. Sur la cafetière, la coupe par arêtes revient à la base aux deux densités. Même une
   correction parfaite des points douteux plafonne à 0,6974 de mIoU à 20 000 points. Une partie du corps
   métallique est affectée au groupe de la poignée avec une grande marge. Voir la figure d'E045.
+- E046 et E047. Sur les mêmes points, les étiquettes changent avec la densité. Deux explications
+  insuffisantes sur la cafetière, la limite du nombre de voisins et les taux cibles des groupes.
 - La suite est dans « Prochaines étapes », en fin de document.
 
 ## Glossaire
@@ -331,6 +333,9 @@ Ce que cette méthode apporte aux points ouverts du socle :
     P1 dans le socle, à proposer par une branche `docs/...` selon les résultats.
   - E045 réfute l'espoir de rattraper E037 en gardant les points sûrs d'E042 sur la cafetière à
     20 000 points. La possibilité d'un gain ailleurs reste ouverte.
+- [ ] S25. À quels pas de la descente les décisions divergent-elles sur les points communs des deux
+  tirages de la cafetière ? Distinguer le profil angulaire propre au tirage, le voisinage géométrique
+  et l'effet des poids de séparation (E046 et E047).
 - [ ] Une vue et P8. Comment proposer des candidats quand aucune observation ne conserve 30 LED valides ?
   Distinguer une zone sans information d'une zone mate. Voir la revue du banc.
 - [ ] Invariance à l'albédo. À géométrie et matériaux fixés, la partition tient-elle si on déplace uniquement les
@@ -378,6 +383,7 @@ E016 répondent en partie à S2, S3, S5 et S6 (voir chaque question).
   E037 à 20 000 points sur `moka_pot` ? Non, même en leur donnant la vérité (E045).
 - [x] Une borne de voisinage proportionnelle à la densité suffit-elle à rattraper la perte d'E042 sur
   `moka_pot` ? Non aux deux fractions testées (E046).
+- [x] Le changement des taux cibles explique-t-il seul cette perte ? Non (E047).
 - [x] S4. Régularisation spatiale : coupe de graphe sur les pixels ou sur le maillage, superpixels. Une frontière de
   matériau suit souvent une arête ou un changement de normale. Tranché le 2026-12-12 (décision
   du jour, E011) : coupe de graphe par α-expansion sur les 10 plus proches voisins de chaque point de surface.
@@ -426,6 +432,7 @@ qui sont propres à cette méthode.
 | 2026-12-14 | Essayer de placer les frontières par les contours (arêtes du maillage d'abord, couleur ensuite), seulement en cas de doute de la lumière et avec un poids qui suit ce doute. Le nombre de matériaux et les points sûrs restent décidés par la lumière seule | Choix de xelema après E042 et E043 : la lumière ne dit rien sur les points jamais exposés au reflet, où se concentrent les erreurs. Éviter qu'un matériau soit coupé par sa couleur (P1). Protocole E044, note `piste-frontiere-par-contours.md` |
 | 2026-12-14 | Sur le PC de xelema, calculer dans la VM sur des tables réduites copiées sur son disque local (`outils/reduire_table.py`) | Le montage du dossier de données renvoie des lectures courtes et des erreurs de bus sur les tables de plus d'un gigaoctet |
 | 2026-12-14 | E044, première étape limitée aux arêtes de la géométrie. Comparer les deux lectures du coût aux points douteux exposés | La note donne une formule avec le coût de lumière en 3.3 et indique aussi un coût nul en 3. P1 reste inchangé. La couleur alignée ne sert ici qu'à simuler les entrées |
+| 2026-12-14 | Garder les essais E044 à E047 hors chaîne et ne pas proposer de modification de P1 à ce stade | Aucun gain des arêtes sur les cas mesurés. Les erreurs déjà figées limitent le gain possible sur la cafetière. Le contrôle et le banc restent incomplets |
 
 ## Journal
 
@@ -1206,6 +1213,9 @@ qui sont propres à cette méthode.
   corps de la cafetière. Le test suivant croise la densité et le plafond du nombre de voisins (E046).
 - Porter la borne de 2 500 à 8 333 voisins à 20 000 points ne change que trois étiquettes sur
   la cafetière. E047 isole le rôle des taux des groupes dans la décision finale.
+- Même constat en échangeant les taux. Le recul persiste sur les points communs. Vérification finale
+  avec les données MARTINE disponibles, `.venv/bin/python -m pytest -q -rs`, 75 tests réussis sous Linux.
+  Les sorties, les données et l'environnement Python restent hors du suivi Git. Suite proposée dans S25.
 
 ## Expériences
 
@@ -4358,7 +4368,8 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
 - Le changement des taux cibles ne suffit pas à expliquer le recul. La mIoU à 20 000 points reste
   très en dessous de 0,7549. Les trois étiquettes changées ici ne sont pas nécessairement les mêmes
   qu'en E046.
-- Vérification complémentaire après lecture des résultats, `.venv/bin/python -m matseg.densite_contours --communs`.
+- Vérification complémentaire après lecture des résultats, `5ffdfbe`,
+  `.venv/bin/python -m matseg.densite_contours --communs`.
   Les tirages sont emboîtés ici. Points, visibilité, annotation, exposition brute au reflet et nombres de
   pics identiques sur les 6 000 points communs. En évaluant les deux bases sur ces seuls points,
   419 étiquettes changent, dont 329 sur les 4 846 exposés. Sur les 5 795 points annotés communs,
@@ -4521,10 +4532,16 @@ ou des extraits, sauf mention :
 
 Ce qui est fait est résumé dans « État au 2026-12-14 », en tête, et détaillé dans le journal.
 
-Décidé le 2026-12-14 avec xelema : E044, placer les frontières par les contours seulement là où la lumière doute
-(arêtes du maillage d'abord, couleur ensuite). Fiche figée, calcul à faire. Puis, selon le résultat, proposer au
-socle la lecture de P1 de [la note](piste-frontiere-par-contours.md). Voie apprise à discuter en groupe : voir le
-journal du 2026-12-14 (stratégie).
+Après E044 à E047 (2026-12-14) :
+
+1. S25. Rejouer les premières étapes de la descente sur les points communs. Commencer par appliquer
+   le même profil angulaire aux deux tirages. Relever à chaque pas le taux, l'exposition réunie et
+   les changements d'étiquette sur le corps de la cafetière. Garder E037 comme référence aux deux densités.
+2. S24. Reprendre E044 sur les deux géométries et les rendus manquants dès que le banc est disponible.
+   Distinguer le rejet global d'une coupe de l'effet propre des arêtes. Les essais actuels ne justifient
+   pas le passage aux contours de couleur proposé dans [la note](piste-frontiere-par-contours.md).
+3. Faire relire l'annotation de la cafetière et tester un nouvel objet à plusieurs matières.
+   Voie apprise à discuter en groupe, voir le journal du 2026-12-14 (stratégie).
 
 Après E042 et E043 (2026-12-14), dans l'ordre proposé :
 
@@ -4535,8 +4552,8 @@ Après E042 et E043 (2026-12-14), dans l'ordre proposé :
   s'applique à un modèle multinomial. Vise les erreurs de nombre de `s03`, `s06a` et `s07`, et la soupape de `moka_pot`
 - comprendre pourquoi E016 se trompe aux points exposés de `moka_pot` alors qu'il y est presque parfait en
   simulation (E043)
-- rendre une carte de confiance avec les étiquettes, qui marque les points jamais exposés au reflet (le socle
-  l'autorise, Q16)
+- carte de confiance avec les étiquettes, qui marque les points jamais exposés au reflet (Q16).
+  Disponible pour E044. Sa marge se révèle peu discriminante sur la cafetière (E045)
 - annoter un objet réel neuf et faire relire l'annotation de `moka_pot`
 - calcul : E016 coûte 50 à 140 s par prédiction sur le processeur de la VM, contre 70 à 100 fois moins sur une L40S
   (E017). Le réseau de la VM n'atteint pas Modal

@@ -31,6 +31,11 @@ plafonnerait à 0,6974 de mIoU contre 0,8387 pour E037. L'annotation est approxi
 « sûrs » sont mal étiquetés sur le corps métallique. Les arêtes géométriques ne règlent pas ce problème.
 La couleur ne sert qu'à construire des scènes de contrôle. [Protocole et résultats](TRACKER.md#première-étape-géométrie-sur-la-base-e042).
 
+**E046 et E047.** Sur les mêmes 6 000 points de la cafetière, 419 étiquettes changent quand la descente
+utilise les 20 000 points. Ni augmenter la limite du nombre de voisins ni échanger les taux cibles ne
+rattrape le recul. La cause reste ouverte. Les essais E044 à E047 restent hors chaîne. Le banc Blender
+et deux des quatre géométries du contrôle restent à passer pour E044.
+
 **Derniers contrôles, E040 et E041.** Sur les photos de MARTINE, E037 obtient 0,839 de mIoU sur
 `moka_pot` à 20 000 points contre 0,784 pour E020 F. Le classement s'inverse à 6 000 points et
 l'annotation est approximative. Sur la géométrie réelle de `lego` avec deux plastiques simulés,
@@ -102,7 +107,7 @@ Les deux scènes cibles ont servi au développement. Le transfert aux photos res
 | `matseg/pics_adaptatifs.py` | E042 et E043 : descente par propagation et séparation des comptes de pics, hybride et combinaison avec E016. Option `--courbe` du contrôle pour la frontière courbe |
 | `matseg/contours.py`, `matseg/bilan_contours.py` | E044, coupe pondérée, garde des points sûrs, comparaison sur simulations, rendus et photos. Lancer `uv run python -m matseg.bilan_contours --help` |
 | `matseg/plafond_contours.py`, `matseg/planche_contours.py` | E045, plafond de mIoU à points sûrs figés et carte des erreurs sur une même pose de la cafetière |
-| `matseg/densite_contours.py` | E046, croisement de la densité et de la taille relative du voisinage |
+| `matseg/densite_contours.py` | E046, densité et voisinage. E047, échange des taux cibles et comparaison sur les points communs |
 | `outils/reduire_table.py` | Table réduite aux points tirés, lue en flux sur le montage de la VM. Toutes les colonnes depuis E042 |
 | `matseg/invariant.py` | E033 à E035 : diffus retiré sans couleur, lobe gris, gains des LED estimés sur l'objet |
 | `outils/` | Copie fiable des tables depuis le montage de la VM (lectures courtes sans erreur) |
