@@ -1304,6 +1304,12 @@ qui sont propres à cette méthode.
   état AdamW et meilleure marge après reprise au pas 1 sur 3, avec 8 paires par pas. 94 tests passent.
   Reste à soumettre sur Vulcan, relever le débit et valider sur les objets E056.
 
+- 2026-12-14, Codex pour Mathis, branche `exp/E054-E056-segmentation-ouverte`.
+  Vérification de l'entraînement E055 rapatrié et exécution des quatre contrôles E056e.
+  24 partitions vérifiées. Courbes, vues et CSV locaux dans `runs/E056/bilan-medium`.
+  Le lanceur PowerShell reprend les commandes exécutées. Plan de calcul et protection des
+  résultats existants vérifiés. Suite, vérifier la sensibilité à la couverture du reflet.
+
 ## Expériences
 
 Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont appris sur Blender est dans
@@ -4576,6 +4582,12 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   partenaire correct devant un autre tiré au hasard dans 93,75 % des cas GGX et 88,67 % des cas Beckmann.
   Reprise à l'identique sur CPU, essai de sept pas interrompu au troisième. Le calcul à 14,3 M
   ou 85,2 M de paramètres reste à lancer, voir le [guide](segmentation-ouverte.md).
+- 2026-12-14, Mathis sur Vulcan, `sbatch outils/entrainer_e055.slurm moyen`.
+  Les empreintes SHA-256 de `apprendre.py`, `metrique.py` et `materiaux_continus.py`
+  correspondent à `0cc29fb` en fins de lignes LF. Journal et checkpoints chargés dans
+  `runs/E055/moyen-g55`, 14 255 621 paramètres. 100 000 pas de 256 paires, graine 55,
+  BF16, 4 334 s, 5 907 paires/s. Meilleure marge de 0,6910 au pas 89 000.
+  [Analyse du transfert de ces poids](segmentation-ouverte.md#transformer-moyen-entraîné-sur-vulcan).
 
 ### E056. Combien de groupes sans lire la vérité ?
 
@@ -4624,6 +4636,27 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
 - `954493d`, `.venv/Scripts/python.exe -u -m matseg.partition_ouverte ../../derived/mesures/moka_pot_d8_50000 --points 20000 --controle-pics --sortie runs/E056/densite`
   puis `.venv/Scripts/python.exe -c "from matseg.noter_ouverte import noter,Path; noter(Path('runs/E056/densite'))"`.
   E037 à nouveau retenue, deux groupes, mIoU 0,839 et ARI 0,780 sur 19 296 points annotés.
+
+### E056e. Transfert du Transformer moyen
+
+- 2026-12-14, reprise des contrôles E056, E056b et E056d avec le meilleur checkpoint de Vulcan.
+  Après le constat d'un groupe unique sur la cafetière à 6 000 points, vérifier sur les signatures
+  déjà exportées si les points exposés du métal et du plastique présentent des similarités différentes.
+  Réserver les annotations à l'analyse après prédiction. Aucun ajustement des seuils sur cet objet.
+- Code `0cc29fb`, poids `runs/E055/moyen-g55/meilleur.pt`. Depuis le dossier de la méthode,
+  `.venv/Scripts/python.exe -u -m matseg.partition_ouverte <tables> --poids <poids> --points <n> --sortie <dossier>`
+  puis `.venv/Scripts/python.exe -u -m matseg.noter_ouverte --predictions <dossier> --poids <poids>`.
+  Répéter avec `--controle-pics` sur la prédiction, dans un autre dossier. Le [lanceur](outils/evaluer_e056.ps1)
+  reprend les arguments des quatre calculs et la sélection des dix tables Blender et de la cafetière.
+  Calcul de la similarité moyenne entre groupes sur les points annotés, produit scalaire des
+  signatures moyennes. Pour un groupe de n signatures unitaires, retirer les n termes diagonaux
+  du carré de la norme de la somme des signatures et diviser par n(n−1).
+  [Scores et diagnostic](segmentation-ouverte.md#transformer-moyen-entraîné-sur-vulcan).
+- À 6 000 points, le moyen retrouve K sur 9 scènes Blender sur 10, dont 6 sur 6
+  multimatériaux. mIoU moyenne de 0,856 sur dix scènes et 0,823 sur les six.
+  Sur la cafetière, le moyen seul donne un groupe aux deux densités. E037 retrouve les
+  deux groupes de la référence avec les mêmes étiquettes qu'en E056b et E056d.
+  La plus grande capacité n'a pas suffi pour le transfert aux photos.
 
 ## Bibliographie
 
@@ -4779,8 +4812,9 @@ ou des extraits, sauf mention :
 
 ## Prochaines étapes
 
-Après E056, tester le Transformer moyen sur Vulcan avec reprise, vérifier les résultats sur les mêmes
-tables et sur de nouvelles géométries, isoler la sur-segmentation des métaux et l'échec sur les photos.
+Après E056e, contrôler l'effet de la couverture angulaire sur une finition uniforme, puis isoler
+les erreurs de signature et de regroupement sur de nouvelles géométries et un autre objet réel annoté.
+La reprise GPU en cas d'interruption reste à vérifier.
 Garder JEPA pour une comparaison ultérieure à données identiques. Aucun gain du grand modèle démontré.
 Le [guide](segmentation-ouverte.md) donne les commandes.
 

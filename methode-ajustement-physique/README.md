@@ -22,8 +22,10 @@ calendrier jusqu'au 2027-01-26.
 
 [Segmentation sans K fourni, E054 à E056](segmentation-ouverte.md). Un encodeur métrique produit
 128 valeurs par point. Regroupement automatique, option de contrôle physique E037 et export PLY.
-Nombre juste sur 9 des 10 scènes Blender locales. Sur les photos de la cafetière, seul le contrôle E037
-sépare les matières. Le guide explique aussi l'entraînement avec checkpoints sur Vulcan. Hors chaîne.
+Le Transformer moyen entraîné sur Vulcan trouve le bon nombre sur les six scènes multimatériaux
+mais divise la sphère brillante uniforme. Sur l'ensemble du banc Blender local, 9 comptes exacts sur 10
+et 0,856 de mIoU contre 0,882 pour le petit modèle. Sur la cafetière, seul le contrôle E037 sépare
+les matières à 6 000 et 20 000 points. [Lanceur PowerShell](outils/evaluer_e056.ps1). Hors chaîne.
 
 [Encodeur spatial et pilote Vulcan](encodeur-spatial.md). La correction des gains et le retrait du
 diffus dominent le résultat. Apport modeste du voisinage, recul sur les îlots et sensibilité aux gris

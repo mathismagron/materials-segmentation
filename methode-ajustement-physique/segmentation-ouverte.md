@@ -1,8 +1,8 @@
 # Segmenter sans fournir le nombre de matériaux
 
 Résultats du 2026-12-14. E054 à E056 sur la branche `exp/E054-E056-segmentation-ouverte`.
-[Commandes et historique](TRACKER.md). Les mesures locales utilisent le modèle CPU.
-Les Transformers de Vulcan restent à entraîner. JEPA est réservé à une expérience ultérieure.
+[Commandes et historique](TRACKER.md). Le petit réseau sert de référence au Transformer
+moyen entraîné sur Vulcan. JEPA est réservé à une expérience ultérieure.
 
 ## Ce que l'on peut faire
 
@@ -57,7 +57,7 @@ Ils peuvent fusionner des matières proches, éliminer un petit îlot ou créer 
 Un objet sans mesure exploitable reçoit conventionnellement un groupe et une marge nulle.
 La marge enregistrée porte sur les signatures, même si la variante hybride retient le résultat de E037.
 
-## Résultats mesurés
+## Référence avec le petit réseau
 
 Dix scènes Blender utilisées antérieurement par le projet, jamais pour entraîner le réseau.
 6 000 points par scène, 84 poses disponibles. Le [module de notation](matseg/noter_ouverte.py)
@@ -96,7 +96,78 @@ sont notées. Le résultat ne démontre pas à lui seul la qualité du réseau. 
 est de nouveau retenue et atteint 0,839 sur les 19 296 points annotés. Ce contrôle a été proposé
 après lecture de l'échec sur cette même cafetière. Vérifier sur un nouvel objet réel annoté.
 
+## Transformer moyen entraîné sur Vulcan
+
+Le journal contient 200 bilans pour 100 000 pas, soit 4 334 s de calcul rapportées par
+le programme et 5 907 paires par seconde en moyenne. La validation GGX fixe retient le
+pas 89 000 avec une marge de 0,6910 contre 0,6892 au dernier pas. La similarité sous
+changement de couleur au pas retenu vaut 0,9764. Le choix du checkpoint précède E056.
+
+Sur le contrôle indépendant de 1 024 paires par famille, la bonne paire est mieux classée
+dans 96,88 % des cas en GGX et 92,09 % en Beckmann. Avec le petit modèle, les scores
+étaient de 93,75 % et 88,67 %. Ces comparaisons portent sur des points de surface simulés.
+
+Même tirage de points et mêmes seuils que pour le petit modèle, signatures sans contrôle E037.
+Les moyennes donnent le même poids à chaque scène.
+
+| Scène Blender | K trouvé / attendu | mIoU du petit réseau | mIoU du moyen | ARI du moyen |
+|---|---:|---:|---:|---:|
+| Sphère brillante | 2 / 1 | 1,000 | 0,622 | 0,000 |
+| Sphère mate, facettes et roche, chacune | 1 / 1 | 1,000 | 1,000 | 1,000 |
+| Sphère coupée | 2 / 2 | 0,719 | 0,716 | 0,457 |
+| Tache de 3 % | 2 / 2 | 0,914 | 0,910 | 0,896 |
+| Tache de 10 % | 2 / 2 | 0,894 | 0,896 | 0,861 |
+| Bande fine | 2 / 2 | 0,726 | 0,732 | 0,631 |
+| Croisement couleur et matière | 3 / 3 | 0,951 | 0,953 | 0,931 |
+| Cinq finitions | 5 / 5 | 0,617 | 0,729 | 0,666 |
+| Six scènes multimatériaux | 6 comptes exacts sur 6 | 0,803 | 0,823 | 0,740 |
+| Dix scènes | 9 comptes exacts sur 10 | 0,882 | 0,856 | 0,744 |
+
+Le contrôle E037 laisse les dix prédictions Blender identiques. Le gain sur les six scènes
+multimatériaux provient surtout des cinq finitions. Sur les cinq autres, la mIoU moyenne
+passe de 0,8407 à 0,8414. Sur la sphère
+brillante uniforme, le premier groupe contient 2 258 points exposés sur 2 271 et le second
+498 sur 3 729. Tester l'effet de la couverture angulaire sur les signatures et le regroupement
+avant d'attribuer cette séparation au modèle de réflectance. Capacité et budget d'apprentissage
+ont changé ensemble entre les deux réseaux.
+
+**Diagnostic après prédiction sur MARTINE.** À 6 000 points, les signatures seules produisent
+un groupe. Parmi les points annotés et exposés de la cafetière, on compte 2 738 points de métal
+et 331 de plastique. Les similarités cosinus moyennes des signatures brutes sont de 0,675 entre
+points de métal, 0,754 entre points de plastique et 0,523 entre matériaux. Sur tous les points
+annotés, ces trois chiffres passent à 0,640, 0,522 et 0,534. Les moyennes portent sur toutes les
+paires distinctes de chaque type. La couverture angulaire mérite un contrôle spécifique. Ces
+moyennes ne suffisent pas à établir qu'un seuil unique séparerait les deux matières.
+À 20 000 points, les signatures seules donnent encore un groupe, avec des similarités
+respectives de 0,670, 0,755 et 0,522 sur les points annotés exposés.
+
+| Cafetière MARTINE | Points notés | mIoU moyen seul | mIoU avec E037 | ARI avec E037 |
+|---|---:|---:|---:|---:|
+| 6 000 points | 5 795 | 0,439 | 0,706 | 0,571 |
+| 20 000 points | 19 296 | 0,439 | 0,839 | 0,780 |
+
+E037 remplace la prédiction homogène et retrouve exactement les étiquettes de la variante
+hybride précédente aux deux densités. Ce résultat mesure l'apport du contrôle physique sur
+un objet de développement. La référence géométrique approximative exclut la soupape.
+
 ## Utilisation locale dans le dossier de la méthode
+
+Sous Windows, le [lanceur E056](outils/evaluer_e056.ps1) réunit les quatre commandes de
+prédiction et leur notation. Utiliser l'environnement local `.venv`, définir `MATERIALS_SEG_DATA`
+et placer le checkpoint dans `runs/E055/moyen-g55/meilleur.pt`. Le premier appel vérifie les
+chemins et affiche les quatre sorties prévues. Le second lance le calcul.
+
+```powershell
+.\outils\evaluer_e056.ps1 -WhatIf
+.\outils\evaluer_e056.ps1
+```
+
+Le script sélectionne toutes les tables `derived/mesures/synthetic-cluster/*_d8_6000`
+et `derived/mesures/moka_pot_d8_50000` à 6 000 points, puis la cafetière seule à 20 000.
+Chaque contrôle est évalué sans puis avec E037. Les dossiers `runs/E056/medium`,
+`medium-hybride`, `medium-moka-20k` et `medium-moka-20k-hybride` contiennent les prédictions
+et les fichiers `scores.json`. Le script refuse de remplacer un dossier existant. Utiliser
+par exemple `-Prefixe runs/E056/autre-essai` pour une nouvelle série.
 
 Les tables issues de `matseg.mesures` contiennent les mesures calibrées et les coordonnées
 des points. Pour un objet au format MARTINE dans la racine `MATERIALS_SEG_DATA`,
@@ -120,20 +191,20 @@ par bande, étiquettes, exposition, marge et origine de la prédiction. Aucun ma
 À chaque pas, E054 tire 256 finitions pour le modèle moyen. Chaque finition donne deux mesures
 indépendantes d'un point, avec 3 à 10 vues et 16 à 36 LED par vue. Les 100 000 pas représentent
 25,6 millions de paires, soit 51,2 millions de profils de points générés à la volée.
-Les objets de `synthetic_cluster` et les photos MARTINE servent à évaluer E056 après entraînement.
+Les objets de `synthetic-cluster` et les photos MARTINE servent à évaluer E056 après entraînement.
 Ils ne sont lus ni pour apprendre ni pour choisir le meilleur checkpoint de E055.
 
 Le script [SLURM](outils/entrainer_e055.slurm) demande une L40S, 6 CPU et 48 Go de RAM.
 Le plafond de 48 heures est choisi pour cet essai. Le relevé du groupe dans [la documentation
-du cluster](../docs/cluster.md) mentionne des créneaux jusqu'à sept jours. La durée réelle
-et le solde de l'allocation n'ont pas été mesurés.
+du cluster](../docs/cluster.md) mentionne des créneaux jusqu'à sept jours. Le temps de calcul
+rapporté par Python exclut l'attente et la préparation de l'environnement.
 
 | Taille | Paramètres | Architecture | Lot de paires | Taux initial cible |
 |---|---:|---|---:|---:|
 | moyen | 14 255 621 | 8 blocs, largeur 384 | 256 | 0,00015 |
 | grand | 85 173 509 | 12 blocs, largeur 768 | 128 | 0,00008 |
 
-Commencer par moyen. Le grand devient utile si la généralisation sur les familles réservées
+Le grand devient utile si la généralisation sur les familles réservées
 et les images stagne par manque de capacité. Vérifier d'abord que les douze bandes contiennent
 assez d'information. Les tailles plus grandes ne résolvent pas le décalage entre le rendu et les photos.
 
@@ -241,5 +312,5 @@ et vu la ligne des paramètres, utiliser [le signal SLURM](https://slurm.schedmd
 - Sur CPU, un entraînement interrompu au pas 3 et repris jusqu'au pas 7 reproduit exactement
   poids et état AdamW. Même contrôle sur le moyen en FP32 avec 8 paires par pas, interruption
   après le premier pas sur trois. Les deux Transformers ont effectué un passage avant et arrière en BF16
-  sur CPU. Les performances GPU, la reprise sur Vulcan et les résultats des grands modèles
-  ne sont pas encore vérifiés.
+  sur CPU. La reprise sur Vulcan et les résultats du modèle de 85,2 M de paramètres
+  restent à vérifier.
