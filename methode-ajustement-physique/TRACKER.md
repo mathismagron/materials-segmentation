@@ -4491,6 +4491,13 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   sans correction. Les cas gris extrêmes, peinture, îlot et normales dégradées restent des diagnostics.
   Conserver séparément le verdict de E051.
 
+- Première exécution à `b4a3ce7` puis `de8305a`, sorties `runs/E052`. Critère tenu sur simulation
+  (86,79 % GGX et 76,45 % Beckmann). Le contrôle unitaire sans bruit ni défaut de géométrie
+  a ensuite révélé une sensibilité numérique sur les lobes d'énergie presque nulle.
+  Nouvelle exécution des deux essais avec projection en double et plancher au niveau du bruit noir.
+  Garder les mêmes critères et tirages, ajouter un témoin analytique avec la même projection
+  et un passage du réseau sur les mesures non corrigées. Il s'agit d'une vérification sur les mêmes données.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art

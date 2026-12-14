@@ -70,16 +70,18 @@ def comparer(modeles, zone, famille, mode, corrige=False):
     for centre in (False, True):
         m = rendre(zone, autres ^ initial[:, None] ^ centre, defauts, famille)
         if corrige:
-            brut = decrire(zone, m)[3]
+            f_brut, ok_brut, _, brut, _ = decrire(zone, m)
             m, _ = corriger(zone, m)
-        f, valide, pres, point, local = decrire(zone, m)
-        mesures = {"physique": point, "vote": local}
+        f, valide, pres, point, local, plan = decrire(zone, m, temoin_plan=True)
+        mesures = {"physique": point, "vote": local, "plan": plan}
         if corrige:
             mesures["brut"] = brut
         for nom, modele in modeles.items():
             seul, spatial = modele(zone, f, valide).sigmoid()
             mesures["point_"+nom] = seul
             mesures["spatial_"+nom] = spatial
+            if corrige:
+                mesures["sans_gain_"+nom] = modele(zone, f_brut, ok_brut)[1].sigmoid()
         preds.append(torch.stack(list(mesures.values())))
     proba = torch.stack(preds)  # classe x modèle x variante x centre
     decisions = proba > .5
@@ -115,7 +117,7 @@ def evaluer(modeles, zones, famille, mode, corrige=False):
 
 
 def moyenne(objets, groupe, methode):
-    noms = [methode] if methode in ("physique", "vote", "brut") else [f"{methode}_g{g}" for g in range(3)]
+    noms = [methode] if methode in ("physique", "vote", "brut", "plan") else [f"{methode}_g{g}" for g in range(3)]
     return np.mean([d[groupe]["scores"][nom] for d in objets.values() for nom in noms], axis=0)
 
 
@@ -126,9 +128,10 @@ def resumer(resultats):
         lignes = {}
         for groupe in ("tous", "loin", "pres", "uniforme", "bord", "ilot"):
             lignes[groupe] = {m: moyenne(objets, groupe, m).tolist() for m in
-                              ("physique", "vote", "point_p0", "spatial_p0", "point_p2", "spatial_p2")}
+                              ("physique", "vote", "plan", "point_p0", "spatial_p0", "point_p2", "spatial_p2")}
             if "brut" in next(iter(objets.values()))[groupe]["scores"]:
                 lignes[groupe]["brut"] = moyenne(objets, groupe, "brut").tolist()
+                lignes[groupe]["sans_gain_p2"] = moyenne(objets, groupe, "sans_gain_p2").tolist()
         resume[cas] = lignes
         if cas in ("ggx", "beckmann"):
             for g in ("tous", "loin"):

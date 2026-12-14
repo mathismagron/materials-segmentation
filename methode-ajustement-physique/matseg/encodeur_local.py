@@ -8,7 +8,7 @@ from torch.nn.functional import normalize
 from matseg.simulation_locale import ALPHAS, lobe, masques
 
 
-def decrire(zone, rvb):
+def decrire(zone, rvb, *, temoin_plan=False):
     """Le dernier axe de rvb est RGB. Ne pas employer tel quel pour les métaux."""
     ok = masques(zone)
     p = (zone.l * zone.n[:, :, None]).sum(-1)*ok
@@ -27,15 +27,17 @@ def decrire(zone, rvb):
 
     # Retirer toute composante linéaire en l, même si la normale fournie est fausse.
     # Les observations invalides ont des lignes nulles. Régularisation pour les poses dégénérées.
-    l = zone.l*ok[..., None]
+    l = (zone.l*ok[..., None]).double()
     lt = l.transpose(-1, -2)
-    gram = lt @ l + 1e-5*torch.eye(3, device=l.device, dtype=l.dtype)
-    mesures = x.movedim(0, -1)
+    gram = lt @ l + 1e-9*torch.eye(3, device=l.device, dtype=l.dtype)
+    mesures = x.movedim(0, -1).double()
     coef = torch.linalg.solve(gram, lt @ mesures)
-    res = (mesures - l @ coef).movedim(-1, 0)
+    res = (mesures - l @ coef).movedim(-1, 0).to(x.dtype)
     a, b = res[-2], res[-1]
     obs = res[:-2]
-    norme = lambda t: t.square().sum(-1).clamp_min(1e-12).sqrt()
+    def norme(t):
+        # Une corrélation divisée par une énergie quasi nulle amplifie l'arrondi du diffus.
+        return t.square().sum(-1).clamp_min(.0004**2).sqrt()
     energie = norme(obs)
     features = [(energie*100).log1p(), (obs.abs().amax(-1)*100).log1p(),
                 (nh.masked_fill(~ok, -1).amax(-1).clamp(0, 1)*-1 + 1).sqrt(),
@@ -45,6 +47,9 @@ def decrire(zone, rvb):
         features.extend([(100*s).log1p(), (modele*obs).sum(-1)/(s*energie),
                          ((norme(obs-modele)+.001)/(energie+.001)).log()])
     f = torch.stack(torch.broadcast_tensors(*features), dim=-1)
+    if temoin_plan:
+        plan = ((obs-b).square().sum(-1) < (obs-a).square().sum(-1)).float()
+        return f, valide, pres, vote[..., 0], local, plan[..., 0]
     return f, valide, pres, vote[..., 0], local
 
 
