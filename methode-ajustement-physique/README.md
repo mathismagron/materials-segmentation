@@ -19,6 +19,12 @@ calendrier jusqu'au 2027-01-26.
 
 ## État au 2026-12-14
 
+**E058 (2026-12-14).** Contre les labels relus de `moka_pot` (3 matières), les prédictions et l'ordre des
+méthodes d'E029 ne changent pas, E020 F reste en tête. Le laiton n'est séparé par aucune méthode. `sneakers`
+(16 matières toutes blanches) est un nouveau cas de `matseg.reel` : aucune méthode n'y sépare les matières.
+La vérité des autres scripts qui notent la cafetière reste à décider en groupe (Q19 du
+[tracker](TRACKER.md#propres-à-la-méthode)).
+
 **E042 et E043 (2026-12-14).** Les pics d'E037 gardent le nombre de matériaux, une descente par propagation et
 séparation ([Polzehl et Spokoiny 2006](https://doi.org/10.1007/s00440-005-0464-1)) place la frontière. Contrôle
 étendu : 11 cas réussis sur 16 contre 4. Banc Blender : mIoU de 0,733 contre 0,706. Mais `moka_pot` recule à
@@ -99,6 +105,7 @@ Les deux scènes cibles ont servi au développement. Le transfert aux photos res
 | [Catalogue des méthodes](catalogue-des-methodes.md) | Chaque méthode de la branche : mesure, décision, code, forces, défauts. Lecture du tableau de bord, protocole pour proposer une amélioration, pistes relevées |
 | [Tableau de bord](tableau-de-bord.md), `tableau-de-bord.json` | Notes par capacité et par jeu (banc, géométrie dégradée, réel), à côté de « tout en un groupe ». Généré par `matseg/tableau_de_bord.py` |
 | `matseg/reel.py` | E029 : toutes les méthodes sur les objets réels de MARTINE, même lanceur et même notation que le banc |
+| `matseg/verites_moka.py` | E058 : les prédictions de `reel` sur `moka_pot` notées contre l'annotation géométrique et les labels relus, en 2 et 3 matières |
 | `matseg/banc_cluster.py` | E026 et E028 : lecture du banc au format de MARTINE, toutes les méthodes sur les mêmes mesures, notation et bilan |
 | [État et perspectives](etat-et-perspectives.md) | Bilan du 2026-12-13 : où on en est, ce qu'on a appris, perspectives |
 | `matseg/controle_couleur.py` | E032, contrôle par changement de couleur. Option `--etendu` d'E036 pour varier le bruit seul et tourner la frontière. Géométries MARTINE ou tables du banc EXR |
@@ -140,7 +147,8 @@ est déjà sur le disque est gardé, sans accès au réseau.
 
 - Banc de synthèse : dossier `synthetic-cluster/`, la copie publiée sur le dépôt. Le dossier local `synthetic/` de
   certains disques contient un autre rendu (variantes s08, essais), qui n'est pas sur le dépôt.
-- MARTINE : `martine/<objet>/`. `matseg.reel` note avec les labels publiés en version 1 au moins (`moka_pot`). Les
+- MARTINE : `martine/<objet>/`. `matseg.reel` note avec les labels publiés en version 1 au moins (`moka_pot`,
+  `sneakers`). Les
   versions 0 (`lego`, `rock`...) sont des préannotations non relues et ne sont pas utilisées.
 - Version des données : `MATSEG_HF_REVISION=labels-v3` (une étiquette du dépôt) les fige pour une expérience. Le
   `scores.json` du banc et des objets réels note la révision demandée et la source de chaque élément (`donnees`).
