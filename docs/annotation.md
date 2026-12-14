@@ -193,6 +193,24 @@ pixels du masque ne sont pas couverts par le maillage. Doutes notés dans `mater
 (rangé en plastique noir), la bague du milieu et la charnière (rangées en aluminium, peut-être de l'acier). Le
 relecteur est Claude, pas un second membre du groupe comme le prévoit la procédure.
 
+Revue de `sneakers` (2026-12-14) : peinture de xelema sur les poses 8 et 26, en d4. La V4 (`donnees/SNEAKERS.md`)
+a été calculée à partir de ces deux poses, donc la comparaison ne vaut pas validation indépendante. xelema a choisi
+de garder la V4 telle quelle, sauf gros problème. `revue-preparer sneakers xelema --depuis preannotation_v4 --tier d4`
+donne un accord de 98,87 % en pose 8 et de 99,43 % en pose 26, sur 100 régions et 20 392 pixels. Les deux plus
+grandes régions (15 075 pixels) sont l'intérieur de la chaussure, peint en doublure, où le scan n'a pas de face.
+Les autres sont des liserés de 300 pixels au plus. Contrôle à l'œil des poses 0, 44, 56 et 68, non peintes : pas
+d'erreur visible, hors des trous du scan à l'intérieur. Aucune décision de revue n'a donc été appliquée.
+
+Gros problème trouvé, dans `finaliser` et pas dans la V4 : la projection ne tenait pas compte de `ignorer_dos`. Un
+rayon qui traverse un trou du scan touche le dos de la paroi opposée et en aurait pris la matière. Corrigé le
+2026-12-14 : `finaliser` lit `ignorer_dos` dans la légende de l'annotateur, et ces pixels restent à 255. Les objets
+déjà publiés n'ont pas ce réglage et ne changent pas. Les estimations 2D de la V4 dans ces trous restent sous
+`annotation/preannotation_v4/complements/`, hors de la vérité.
+
+Finalisé en d4 le 2026-12-14 : `finaliser sneakers preannotation_v4 --tiers d4 --relecteur claude`, en 3 min 20 s.
+84 cartes, 16 matières actives sur les faces et les points de vérité. 4,63 % des pixels du masque restent non
+couverts (255), surtout l'intérieur de la chaussure. Pas encore publié sur Hugging Face.
+
 Essais du 2026-12-14 :
 
 - Atelier, dans le navigateur intégré, sur `s03_croisement` : lasso polygonal, pinceau, annulation, enregistrement,

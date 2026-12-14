@@ -67,3 +67,8 @@ def test_relecture_sans_dos(tmp_path, monkeypatch):
     session = peinture.Session("martine", "test", "copie", "d4", [0], "v2")
     assert session.depart(0).tolist() == [[1, 0, 0, 0]]
     assert f.tolist() == [1, 2]
+    obj.n_poses = 1
+    monkeypatch.setattr(annotation.geometrie, "charger", lambda *args: obj)
+    annotation.finaliser("martine", "test", "v2", ["d4"])
+    carte = annotation.lire_carte(annotation.dossier_verite("martine", "test") / "d4" / "pose_00" / "materiau.png")
+    assert carte.tolist() == [[1, 255, 255, 0]]

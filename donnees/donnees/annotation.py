@@ -135,6 +135,7 @@ def faces_annotateur(jeu, objet, annotateur):
 def finaliser(jeu, objet, annotateur, tiers, relecteur=None, version=1):
     """Écrit la vérité publiable de l'objet à partir des étiquettes par face d'un annotateur."""
     faces = faces_annotateur(jeu, objet, annotateur)
+    ignorer_dos = materiaux(jeu, objet, annotateur).get("ignorer_dos", False)
     verite = dossier_verite(jeu, objet)
     np.save(verite / "materiau_faces.npy", faces)
     gt_pcd = commun.racine() / jeu / objet / "gt" / "gt_pcd.npy"
@@ -145,7 +146,7 @@ def finaliser(jeu, objet, annotateur, tiers, relecteur=None, version=1):
             np.save(verite / "materiau_pcd.npy", labels.reporter_points(obj.maillage, faces, np.load(gt_pcd)))
         non_couverts, masque_total = 0, 0
         for k in range(obj.n_poses):
-            carte = labels.projeter(obj, faces, k)
+            carte = labels.projeter(obj, faces, k, ignorer_dos=ignorer_dos)
             ecrire_carte(verite / tier / f"pose_{k:02d}" / "materiau.png", carte)
             ecrire_carte(verite / tier / f"pose_{k:02d}" / "purete.png", labels.purete(carte))
             non_couverts += int((carte == labels.NON_COUVERT).sum())
