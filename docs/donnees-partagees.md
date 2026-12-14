@@ -81,8 +81,19 @@ déplacé vers une organisation Hugging Face du groupe, qui garde l'historique. 
 le dépôt de code. La fiche du jeu sur Hugging Face donne les licences et l'attribution de MARTINE.
 
 Contenu au 2026-12-14 : `README.md`, `synthetic/commun.tar` et, pour les 12 scènes du banc, `d8.tar` et
-`verite.tar`, soit 25 archives et 9,6 Go (vérifié sur le dépôt). Labels de MARTINE : `martine/moka_pot/verite.tar`
-(d8, version 1), étiquette `labels-v1` (`docs/annotation.md`).
+`verite.tar`, soit 25 archives et 9,6 Go (vérifié sur le dépôt). Labels de MARTINE, étiquette `labels-v2`
+(`docs/annotation.md`) :
+
+| Objet | Résolutions | Version | Statut |
+|---|---|---|---|
+| `moka_pot` | d8 | 1 | peint sur 3 vues par un membre du groupe, désaccords revus |
+| `lego` | d8, d4 | 0 | préannotation automatique non relue |
+| `plate` | d8 | 0 | préannotation automatique non relue |
+| `rock` | d8 | 0 | préannotation automatique non relue |
+| `straw_hat` | d8 | 0 | préannotation automatique non relue |
+
+Une version 0 n'est pas une vérité terrain : à relire avant d'en tirer des chiffres. Chaque archive a été
+retéléchargée et comparée à la copie locale : identique.
 
 Organisation proposée :
 
