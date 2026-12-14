@@ -522,22 +522,22 @@ def generer(obj, source, adj=None):
     return f
 
 
-def enregistrer(obj, faces):
+def enregistrer(obj, faces, *, destination=CIBLE, methode=None):
     # La légende de l'atelier a des numéros stables, même pour les deux entrées désormais inactives.
     if len(faces) != len(obj.maillage.faces) or set(np.unique(faces)) != ACTIFS:
         raise ValueError("couverture ou légende incorrecte")
-    dossier = annotation.dossier(obj.jeu, obj.nom, CIBLE)
-    contenu = annotation.materiaux(obj.jeu, obj.nom, CIBLE)
+    dossier = annotation.dossier(obj.jeu, obj.nom, destination)
+    contenu = annotation.materiaux(obj.jeu, obj.nom, destination)
     contenu.update(materiaux=[{"nom": nom, "description": ""} for nom in NOMS],
                    doutes=DOUTES, statut="à relire", ignorer_dos=True, inactifs=[5, 11],
-                   methode="Pose 8 corrigée, profils 0 et 34, laçage 24, revers 63 et lettrage 20. Lissage par arête.")
+                   methode=methode or "Pose 8 corrigée, profils 0 et 34, laçage 24, revers 63 et lettrage 20. Lissage par arête.")
     dossier.mkdir(parents=True, exist_ok=True)
     (dossier / "materiaux.json").write_text(json.dumps(contenu, ensure_ascii=False, indent=1), encoding="utf-8")
     np.save(dossier / "materiau_faces.npy", faces)
     np.save(dossier / "faces_eloignees.npy", np.zeros(len(faces), bool))
 
 
-def exporter_vue(obj, k, brute, image):
+def exporter_vue(obj, k, brute, image, *, destination=CIBLE, relecture=RELECTURE, completer=None):
     """Deux cartes de départ identiques. La copie de travail n'est créée qu'une fois."""
     masque = obj.masque(k)
     x, y, x1, y1 = Image.fromarray(masque).getbbox()
@@ -545,16 +545,17 @@ def exporter_vue(obj, k, brute, image):
     initiale = brute[recadrage].copy()
     manque = brute == 255
     carte = brute.copy()
-    carte[recadrage] = nettoyer_vue(combler(initiale, image))
+    remplie = completer(initiale, image, k) if completer else combler(initiale, image)
+    carte[recadrage] = nettoyer_vue(remplie)
     if not np.array_equal(carte > 0, masque) or not set(np.unique(carte)).issubset(ACTIFS | {0}):
         raise ValueError(f"pose {k} incomplète")
-    dossier = annotation.dossier(obj.jeu, obj.nom, CIBLE)
+    dossier = annotation.dossier(obj.jeu, obj.nom, destination)
     nom = f"pose_{k:02d}.png"
     annotation.ecrire_carte(dossier / "complements" / obj.tier / nom, manque)
     annotation.ecrire_carte(dossier / obj.tier / nom, carte)
     vierge = np.zeros_like(carte)
     annotation.ecrire_carte(dossier / obj.tier / f"pose_{k:02d}_touche.png", vierge)
-    cible = annotation.chemin_carte(obj.jeu, obj.nom, RELECTURE, obj.tier, k)
+    cible = annotation.chemin_carte(obj.jeu, obj.nom, relecture, obj.tier, k)
     touche = cible.with_name(f"pose_{k:02d}_touche.png")
     if not cible.exists() and not touche.exists():
         annotation.ecrire_carte(cible, carte)

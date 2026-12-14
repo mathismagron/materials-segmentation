@@ -2,9 +2,44 @@
 
 Cette fiche complète [le guide de l’annotation](../docs/annotation.md) sur `feat/donnees-partagees`.
 
+## V4 du 2026-12-14, reprise du laçage sur les 84 poses
+
+La V4 remplace la V3 comme brouillon à relire. Le module `donnees/fusion_sneakers.py` part des
+faces de `preannotation_v3`, de la pose 8 et de la pose 26 corrigée sur cette V3. Les identifiants
+des 16 matières actives restent inchangés. Les deux annotations manuelles et la V3 restent séparées.
+
+Depuis `donnees/`, remplacer `alice` par le nom de la source locale contenant les deux cartes d4
+et leurs masques de retouches. La première commande recalcule la V4, la seconde ouvre un choix de
+vues dans l'atelier. La copie de travail est initialisée seulement pour les poses jamais enregistrées.
+
+```
+uv run python -m donnees.fusion_sneakers alice
+uv run python -m donnees peindre sneakers relecture_v4 --tier d4 --depuis preannotation_v4 --poses 26 8 24 25 34 44 65 68 72 76
+```
+
+- Les retouches votent depuis la première face visible. Les profils de contrôle 24 et 34 ont un
+  poids plus faible. La diffusion suit les arêtes proches des modifications pour séparer les lacets
+  des surfaces qu'ils cachent. Les étiquettes 14, 15, 16 et 18 sont restées identiques sur le scan.
+- Les 28 020 517 faces sont étiquetées. 409 517 ont changé depuis la V3. Les 90 composantes par
+  matière et par arête ont au moins 339 faces chacune. Les 84 cartes couvrent les silhouettes d4.
+  Sur les 623 940 pixels modifiés, 513 799 ont une face exploitable et 110 141 sont dans les lacunes.
+- Dans les poses 45 à 83, les 30 éclairages permettent de repérer les extrémités des lacets dans
+  les lacunes de l'ouverture. Ces estimations restent dans les cartes 2D et les masques de
+  `complements/d4/` indiquent tous les pixels sans face exploitable. Le panneau clair sous le
+  laçage intérieur a été assimilé à la doublure. Les passages sous la languette et les limites
+  entre la feutrine et les derniers œillets restent les zones à vérifier.
+- Contrôle après relecture des fichiers produits. L'accord sur les 53 221 pixels retouchés de la pose
+  26 passe de 39 919 à 51 991 pixels (97,69 %). Pour les 292 161 pixels retouchés de la pose 8,
+  il passe de 289 454 à 289 529 (99,10 %). L'intersection sur union des lacets sur toute la
+  silhouette passe de 89,21 % à 98,40 % en pose 26 et de 96,09 % à 96,80 % en pose 8.
+  Ces vues ont guidé le calcul. Les 82 autres n'ont pas de référence indépendante.
+- Les tests de `tests/test_fusion_sneakers.py` couvrent le voisinage, la fermeture des petits
+  intervalles, les marquages protégés, les compléments et la conservation des anciens fichiers.
+  Ils se lancent avec `uv run pytest`. Aucune vérité de référence n'a été publiée pour cet objet.
+
 ## V3 du 2026-12-14, reprise après correction manuelle de la pose 8
 
-Le brouillon courant est `preannotation_v3`. Sa copie de travail `relecture_v3` contient les 84
+Le brouillon de cette étape est `preannotation_v3`. Sa copie de travail `relecture_v3` contient les 84
 poses d4. Les cartes de retouches de cette copie commencent à zéro. Les anciens brouillons,
 les relectures et la peinture manuelle de départ sont conservés séparément. Rien n'est publié.
 
