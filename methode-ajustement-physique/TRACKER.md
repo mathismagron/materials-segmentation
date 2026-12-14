@@ -178,9 +178,9 @@ Ce que cette méthode apporte aux points ouverts du socle :
     chiffres par sous-ensemble.
   - Proposition, à valider en groupe : la figer telle qu'E007 la donne, avec le lissage des normales à l'empreinte
     d'un pixel.
-- [ ] Q19. Quelle vérité de la cafetière pour les scripts qui la notent encore avec `etape_c.annoter_moka` (`bilan`,
-  `descente`, `etape_c`, `lobes`, `pics`) ? Proposée le 2026-12-14 après E058, à décider avec un membre du groupe
-  avant de changer la référence. Rien n'est changé dans ces scripts en attendant.
+- [x] Q19. Quelle vérité de la cafetière pour les scripts qui la notent encore avec `etape_c.annoter_moka` (`bilan`,
+  `descente`, `etape_c`, `lobes`, `pics`) ? Proposée le 2026-12-14 après E058. **Tranchée le 2026-12-15 par
+  xelema : `labels_2` par défaut**, comme proposé ci-dessous (décision du 2026-12-15, journal du même jour).
   - Constat : `transfert_pics.reference` passe par `reel.verite`. Depuis `715232e`, elle rend donc déjà les labels
     relus en 3 matières. Les scripts d'E040 et d'E044 à E047 qui passent par elle (`bilan_contours`,
     `plafond_contours`, `densite_contours`) ne noteraient plus contre l'annotation géométrique s'ils étaient
@@ -457,6 +457,7 @@ qui sont propres à cette méthode.
 | 2026-12-14 | E044, première étape limitée aux arêtes de la géométrie. Comparer les deux lectures du coût aux points douteux exposés | La note donne une formule avec le coût de lumière en 3.3 et indique aussi un coût nul en 3. P1 reste inchangé. La couleur alignée ne sert ici qu'à simuler les entrées |
 | 2026-12-14 | Garder les essais E044 à E047 hors chaîne et ne pas proposer de modification de P1 à ce stade | Aucun gain des arêtes sur les cas mesurés. Les erreurs déjà figées limitent le gain possible sur la cafetière. Le contrôle et le banc restent incomplets |
 | 2026-12-14 | Lire les données par le paquet commun `donnees` (`matseg/sources.py`) : téléchargement depuis le dépôt Hugging Face du projet de ce qui manque, banc par défaut `synthetic-cluster`, provenance notée dans les `scores.json`. `matseg.reel` note `moka_pot` avec ses labels publiés (version 1) à la place d'`etape_c.annoter_moka`. Les labels en version 0 ne servent pas à noter | Demande de xelema : lancer le banc et les objets réels sans copier les données à la main, avec les mêmes données pour tout le groupe. Le dépôt a été publié depuis `synthetic-cluster`, qui garde les chiffres et les caches des fiches précédentes |
+| 2026-12-15 | Vérité de la cafetière pour la notation : les labels relus, laiton sans avis (`labels_2`), par `etape_c.verite_moka`, dans tous les scripts. `--verite geometrique` rejoue E015 à E047. `reel` garde les 3 matières comme score principal et ajoute `labels_2`. Remplace l'annotation géométrique d'`annoter_moka` comme vérité par défaut (Q19) | Décision de xelema après E058 : même convention métal ou plastique que l'annotation, accord de 97,8 %, ordre des méthodes inchangé. Aucune méthode ne sépare le laiton, qui tasserait les écarts en 3 matières |
 
 ## Journal
 
@@ -1306,6 +1307,22 @@ qui sont propres à cette méthode.
   `715232e`. Relancer `bilan_contours` sur la cafetière ne referait plus E044 à E047, et `plafond_contours`
   s'arrêterait. Proposition de bascule en Q19, à décider en groupe. Aucun de ces scripts n'est changé.
 - Reste : la décision de Q19, puis la bascule des scripts sur une fiche nouvelle.
+
+### 2026-12-15 Vérité de la cafetière basculée sur les labels relus (Q19)
+
+- Claude à la demande de xelema, branche `feat/verite-moka` partie de `methode/ajustement-physique`.
+- xelema retient `labels_2` (Q19). `etape_c.verite_moka(points, reference)` donne les trois vérités. `bilan`,
+  `descente`, `etape_c`, `lobes`, `pics` et `transfert_pics.reference` l'appellent à la place d'`annoter_moka`.
+  `etape_c`, `lobes`, `pics`, `descente`, `groupes`, `transfert_pics` et `bilan_contours` ont l'option
+  `--verite {labels_2,labels_3,geometrique}`. Les sorties d'`etape_c`, `lobes`, `pics` et `bilan` notent la vérité
+  utilisée (`verite_moka`). `annoter_moka` reste, sans changement, pour rejouer.
+- `reel` ajoute la clé `labels_2` aux scores de la cafetière. `verites_moka` passe par `verite_moka`.
+- Vérifié : `verites_moka` redonne `verites.json` à l'octet près. `reel moka_pot_d8 --methodes e016_6000` redonne
+  0,3314 en 3 matières et 0,4982 en `labels_2`, les chiffres d'E058. `transfert_pics.reference` rend bien les trois
+  vérités selon `--verite`. Nouveau test `tests/test_verite_moka.py`. Tests : 79 passent, seul `test_revisee`
+  échoue, comme avant.
+- Les cartes déjà écrites d'E040 et d'E044 à E047 gardent l'annotation géométrique. Pour les refaire à l'identique,
+  ajouter `--verite geometrique`.
 
 ## Expériences
 
@@ -4752,9 +4769,8 @@ Après E044 à E047, voir aussi la [mission S25 à transmettre](bilan-pics-et-su
 2. S24. Reprendre E044 sur les deux géométries et les rendus manquants dès que le banc est disponible.
    Distinguer le rejet global d'une coupe de l'effet propre des arêtes. Les essais actuels ne justifient
    pas le passage aux contours de couleur proposé dans [la note](piste-frontiere-par-contours.md).
-3. Décider avec un membre du groupe de la vérité des scripts qui notent encore la cafetière avec
-   `etape_c.annoter_moka` (Q19, proposition après E058), puis les basculer. `matseg.reel` note déjà `moka_pot` et
-   `sneakers` avec leurs labels relus (E058). Aucune méthode ne sépare `sneakers` : traiter le relief fin avant de
+3. Les scripts notent la cafetière avec les labels relus sans le laiton (`labels_2`, Q19, décision du
+   2026-12-15). Une fiche nouvelle sur la cafetière rappelle le chiffre géométrique pour la continuité. Aucune méthode ne sépare `sneakers` : traiter le relief fin avant de
    juger une méthode sur cet objet.
    Voie apprise à discuter en groupe, voir le journal du 2026-12-14 (stratégie).
 

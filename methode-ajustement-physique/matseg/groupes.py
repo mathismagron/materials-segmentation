@@ -78,7 +78,10 @@ if __name__ == "__main__":
     ap.add_argument("--chimere", choices=descente.CHIMERES + descente.CHIMERES_E020, help="les deux sphères réunies en un objet")
     ap.add_argument("--points", type=int, default=20000)
     ap.add_argument("--sortie", type=Path, default=Path("runs/E020_groupes"))
+    from matseg import etape_c
+    etape_c.option_verite(ap)
     a = ap.parse_args()
+    etape_c.choisir_verite(a)
     a.sortie.mkdir(parents=True, exist_ok=True)
     s = descente.charger_scene(a.noms, a.chimere, a.points)
     noms, tous, vus, c, verite = s["noms"], s["tous"], s["vus"], s["c"], s["verite"]

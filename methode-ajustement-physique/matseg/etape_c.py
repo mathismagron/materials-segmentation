@@ -85,6 +85,38 @@ def annoter_moka(points):
     return np.where(doute, -1, ((x < -36) | (h > 77)).astype(int))
 
 
+REFERENCES_MOKA = ("labels_2", "labels_3", "geometrique")
+VERITE_MOKA = "labels_2"
+
+
+def verite_moka(points, reference=None):
+    """Vérité de `moka_pot` pour la notation : 0 aluminium, 1 plastique noir, 2 laiton, -1 sans avis.
+
+    `labels_2`, par défaut depuis le 2026-12-14 (Q19, E058) : les labels relus, laiton sans avis, pour garder la
+    convention métal ou plastique. `labels_3` : les trois matières relues. `geometrique` : `annoter_moka`, pour rejouer
+    les fiches E015 à E047. Sans `reference`, `VERITE_MOKA`, que l'option `--verite` des scripts fixe.
+    """
+    reference = reference or VERITE_MOKA
+    if reference == "geometrique":
+        return annoter_moka(points)
+    from matseg.sources import labels_martine
+
+    y, fiche = labels_martine("moka_pot", "d8", points)
+    if y is None or [m["nom"] for m in fiche["materiaux"]] != ["aluminium", "plastique_noir", "laiton"]:
+        raise ValueError("Labels relus de moka_pot absents ou inattendus")
+    return np.where(y == 2, -1, y) if reference == "labels_2" else y
+
+
+def option_verite(ap):
+    ap.add_argument("--verite", choices=REFERENCES_MOKA, default=VERITE_MOKA,
+                    help="vérité de moka_pot : labels relus sans le laiton (défaut), en 3 matières, ou annotation d'E015 à E047")
+
+
+def choisir_verite(a):
+    global VERITE_MOKA
+    VERITE_MOKA = a.verite
+
+
 def segmenter_revisee(d, tous, vus, metaux=True, device=None, normales_tous=None):
     """La chaîne révisée d'E016, avec l'échelle par canal (reflet d'un diélectrique gris)."""
     r = chaine.segmenter_revisee(d, (d["m"] * ECHELLE_RVB).astype(np.float32), tous, vus, metaux, device, normales_tous)
@@ -142,7 +174,9 @@ if __name__ == "__main__":
     ap.add_argument("--sans-metaux", action="store_true")
     ap.add_argument("--chaine", default="revisee", choices=["revisee", "origine"], help="revisee : E016, par défaut. origine : E013")
     ap.add_argument("--sortie", type=Path, help="par défaut runs/E016_reel, ou runs/E013_etape_c avec --chaine origine")
+    option_verite(ap)
     a = ap.parse_args()
+    choisir_verite(a)
     a.sortie = a.sortie or Path("runs/E016_reel" if a.chaine == "revisee" else "runs/E013_etape_c")
     a.sortie.mkdir(parents=True, exist_ok=True)
     d, tous, vus, poses = charger_noms(a.noms, a.points)
@@ -156,7 +190,8 @@ if __name__ == "__main__":
     if a.noms == ["moka_pot_d8"]:
         from matseg import ajustement as aj
 
-        note = annoter_moka(tous)
+        note = verite_moka(tous)
+        r["verite_moka"] = VERITE_MOKA
         r["ari_annotation_plastique_metal"] = round(aj.ari(etiquettes[note >= 0], note[note >= 0]), 4)
         r["par_annotation"] = {nom: np.bincount(etiquettes[note == v], minlength=r["k"]).tolist() for v, nom in ((0, "metal"), (1, "plastique"))}
     cle = "+".join(a.noms) + ("_sans_metaux" if a.sans_metaux else "")
