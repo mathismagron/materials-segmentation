@@ -84,6 +84,9 @@ Bilan d'ensemble, leçons et perspectives : [etat-et-perspectives.md](etat-et-pe
 - E044 et E045. Sur la cafetière, la coupe par arêtes revient à la base aux deux densités. Même une
   correction parfaite des points douteux plafonne à 0,6974 de mIoU à 20 000 points. Une partie du corps
   métallique est affectée au groupe de la poignée avec une grande marge. Voir la figure d'E045.
+- E058. Contre les labels relus de la cafetière (aluminium, plastique noir, laiton), les prédictions et l'ordre
+  des méthodes d'E029 ne changent pas, E020 F reste en tête. Aucune méthode ne sépare le laiton. Sur `sneakers`
+  (16 matières blanches), aucune méthode ne sépare les matières : 1 à 3 groupes, mIoU de 0,049 au mieux.
 - E046 et E047. Sur les mêmes points, les étiquettes changent avec la densité. Deux explications
   insuffisantes sur la cafetière, la limite du nombre de voisins et les taux cibles des groupes.
 - La suite est dans « Prochaines étapes », en fin de document.
@@ -175,6 +178,26 @@ Ce que cette méthode apporte aux points ouverts du socle :
     chiffres par sous-ensemble.
   - Proposition, à valider en groupe : la figer telle qu'E007 la donne, avec le lissage des normales à l'empreinte
     d'un pixel.
+- [ ] Q19. Quelle vérité de la cafetière pour les scripts qui la notent encore avec `etape_c.annoter_moka` (`bilan`,
+  `descente`, `etape_c`, `lobes`, `pics`) ? Proposée le 2026-12-14 après E058, à décider avec un membre du groupe
+  avant de changer la référence. Rien n'est changé dans ces scripts en attendant.
+  - Constat : `transfert_pics.reference` passe par `reel.verite`. Depuis `715232e`, elle rend donc déjà les labels
+    relus en 3 matières. Les scripts d'E040 et d'E044 à E047 qui passent par elle (`bilan_contours`,
+    `plafond_contours`, `densite_contours`) ne noteraient plus contre l'annotation géométrique s'ils étaient
+    relancés, et `plafond_contours` s'arrête dès qu'il y a 3 matières. Les cartes déjà écrites ne changent pas.
+  - Proposition : une seule fonction `etape_c.verite_moka(points, reference)`, avec trois références.
+    `geometrique` est `annoter_moka`, gardée sans changement pour rejouer les fiches E015 à E047. `labels_2` prend
+    les labels relus avec le laiton sans avis, comme la soupape dans l'annotation géométrique depuis le
+    2026-12-13 (0 métal, 1 plastique). `labels_3` prend les trois matières.
+  - Les cinq scripts et `transfert_pics.reference` prendraient `labels_2` par défaut, avec une option
+    `--verite geometrique` pour rejouer. `reel` garde `labels_3` comme score principal et ajoute `labels_2`.
+  - Raisons, mesurées dans E058 : `labels_2` garde la convention binaire dont dépendent `par_annotation`,
+    `zones_moka` et le plafond binaire d'E045. Elle s'accorde avec l'annotation géométrique sur 97,8 % des points
+    communs. Elle déplace la mIoU d'au plus 0,034 et ne change pas l'ordre des six premières méthodes.
+    `labels_3` est la vraie référence, mais aucune méthode n'isole le laiton (IoU de 0,027 au mieux, 17 points sur
+    6 000). Elle plafonne toute méthode à 2 groupes à 2/3 de mIoU et tasse les écarts entre méthodes.
+  - Comparaisons d'E042 à E047 : leurs chiffres restent valables tels qu'écrits, « contre l'annotation
+    géométrique ». Une fiche nouvelle note contre `labels_2` et rappelle le chiffre géométrique pour la continuité.
 
 ### Scientifiques, à trancher par l'expérience
 
@@ -1272,6 +1295,18 @@ qui sont propres à cette méthode.
   à la demande de xelema. `main` est fusionnée ici, et `pyproject.toml` prend `donnees` dans `../donnees` au lieu du
   commit `478720e`. Tests : 77 passent, seul `test_revisee` échoue, comme avant.
 
+### 2026-12-14 Labels relus pour toutes les méthodes sur le réel (E058)
+
+- Claude à la demande de xelema, branche `exp/E058-labels-relus` partie de `methode/ajustement-physique`, qui a
+  reçu en cours de route la fusion du paquet `donnees` pris dans `../donnees`.
+- Toutes les méthodes d'E029 renotées sur `moka_pot` contre les labels relus (E058). Nouveau module
+  `matseg.verites_moka`, qui note les mêmes étiquettes contre trois vérités. `sneakers_d4` devient un cas de
+  `matseg.reel` (7 cas par défaut).
+- Constat signalé : `transfert_pics.reference` passe par `reel.verite`, donc par les labels en 3 matières depuis
+  `715232e`. Relancer `bilan_contours` sur la cafetière ne referait plus E044 à E047, et `plafond_contours`
+  s'arrêterait. Proposition de bascule en Q19, à décider en groupe. Aucun de ces scripts n'est changé.
+- Reste : la décision de Q19, puis la bascule des scripts sur une fiche nouvelle.
+
 ## Expériences
 
 Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont appris sur Blender est dans
@@ -1326,6 +1361,7 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E045 | 2026-12-14 | Les points douteux suffisent-ils pour égaler E037 sur la cafetière ? | Non à 20 000 points. Même avec la vérité, plafond de 0,6974 contre 0,8387 |
 | E046 | 2026-12-14 | Le plafond du nombre de voisins explique-t-il le recul à forte densité ? | Non. Passer à 8 333 voisins change 3 étiquettes sur 20 000 |
 | E047 | 2026-12-14 | Le recul vient-il du choix des taux des groupes ? | Non. L'échange des taux ne change que 3 étiquettes sur 20 000 |
+| E058 | 2026-12-14 | Les méthodes d'E029 contre les labels relus de `moka_pot`, et sur `sneakers` ? | Prédictions et ordre inchangés sur la cafetière, E020 F en tête, laiton jamais séparé. `sneakers` : 1 à 3 groupes, mIoU de 0,049 au mieux |
 
 Gabarit d'une fiche :
 
@@ -4469,6 +4505,89 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   ne sont plus comparables à ceux d'E029, à cause de la troisième matière. Les autres méthodes d'E029 restent à
   renoter sur la cafetière.
 
+### E058. Toutes les méthodes d'E029 renotées contre les labels relus, et `sneakers` comme cas réel
+
+- Questions avant calcul. Sur `moka_pot`, que deviennent les scores d'E029 contre les labels relus en 3 matières
+  (aluminium, plastique noir, laiton) ? L'ordre des méthodes change-t-il ? Sur `sneakers` (16 matières actives,
+  toutes blanches), une méthode de la branche sépare-t-elle quelque chose ?
+- Claude à la demande de xelema, branche `exp/E058-labels-relus` partie de `methode/ajustement-physique`
+  (`09f8ddf`), le 2026-12-14.
+- Données : tables d'E029 sur le disque de xelema (`moka_pot_d8_50000`, `sneakers_d4_50000`). Labels version 1
+  publiés sous l'étiquette `labels-v3` du dépôt Hugging Face (`MATSEG_HF_REVISION=labels-v3`), déjà sur le disque,
+  donc sans téléchargement : la provenance des `scores.json` est vide. Mêmes tirages et densités qu'E029.
+- Code. `matseg.verites_moka` (nouveau) renote les étiquettes déjà écrites par `reel` contre trois vérités, sur les
+  mêmes points : `geometrique` (`annoter_moka`, 2 matières), `labels_2` (labels relus, laiton sans avis, comme la
+  soupape dans l'annotation géométrique) et `labels_3`. `reel` reçoit le cas `sneakers_d4`.
+- Commandes, depuis ce dossier, avec `MATERIALS_SEG_DATA=D:/materials-seg-data MATSEG_HF_REVISION=labels-v3` :
+
+  ```
+  uv run python -m matseg.reel moka_pot_d8          # au commit 09f8ddf, toutes les méthodes
+  uv run python -m matseg.verites_moka              # au commit 8a718a9, runs/E029_reel/moka_pot_d8/verites.json
+  uv run python -m matseg.reel sneakers_d4          # au commit 8a718a9
+  ```
+
+  Journaux dans `runs/E058/`. Le code de `reel` qui touche `moka_pot` est le même aux deux commits.
+- Contrôle. Les étiquettes de la cafetière sont identiques point par point à celles d'E029 dans le dossier
+  principal pour les 9 méthodes qui y sont (E016 à E031). Contre l'annotation géométrique, les 16 méthodes redonnent
+  exactement leurs chiffres d'E029 et des fiches suivantes (E037 : 0,7062). Les prédictions ne changent pas.
+- Accord des vérités : l'annotation géométrique et `labels_2` s'accordent sur 97,8 % des points communs (5 795 à
+  6 000 points, 19 296 à 20 000). Le laiton compte 17 points sur 6 000 et 54 sur 20 000. Les labels donnent un avis
+  sur 6 000 points sur 6 000, contre 5 795 pour l'annotation géométrique.
+- Résultats sur `moka_pot`, mIoU (ARI) :
+
+  | Méthode | Points | Géométrique, 2 (E029) | `labels_2` | `labels_3` | Groupes | IoU du laiton |
+  |---|---:|---:|---:|---:|---:|---:|
+  | E020 F (`e020_modes`) | 20 000 | 0,7841 (0,690) | 0,8177 (0,745) | 0,5442 (0,733) | 2 | 0 |
+  | E020 P (`e020_melange`) | 20 000 | 0,7821 (0,688) | 0,8128 (0,738) | 0,5409 (0,726) | 2 | 0 |
+  | E018 | 20 000 | 0,7445 (0,635) | 0,7500 (0,645) | 0,4991 (0,633) | 2 | 0 |
+  | E037 | 6 000 | 0,7062 (0,571) | 0,7174 (0,592) | 0,4773 (0,580) | 2 | 0 |
+  | E031 | 6 000 | 0,6411 (0,429) | 0,6508 (0,449) | 0,4330 (0,443) | 2 | 0 |
+  | E024 | 6 000 | 0,5861 (0,330) | 0,5941 (0,347) | 0,3952 (0,342) | 2 | 0 |
+  | E016 | 6 000 | 0,5014 (0,192) | 0,4982 (0,190) | 0,3314 (0,187) | 2 | 0 |
+  | E023 | 6 000 | 0,4234 (0,080) | 0,4339 (0,089) | 0,2959 (0,091) | 3 | 0,021 |
+  | E033 régions | 6 000 | 0,4149 (0,096) | 0,4090 (0,090) | 0,2722 (0,089) | 3 | 0 |
+  | E035 régions | 6 000 | 0,4140 (0,093) | 0,4086 (0,087) | 0,2720 (0,086) | 4 | 0 |
+  | E030 | 6 000 | 0,3893 (0,046) | 0,3974 (0,056) | 0,2644 (0,056) | 2 | 0 |
+  | E034 régions | 6 000 | 0,3886 (0,075) | 0,3846 (0,070) | 0,2560 (0,070) | 3 | 0 |
+  | E035 lobes | 6 000 | 0,3687 (0,035) | 0,3821 (0,038) | 0,2637 (0,041) | 5 | 0,027 |
+  | E034 lobes | 6 000 | 0,3432 (0,032) | 0,3540 (0,034) | 0,2409 (0,035) | 5 | 0,015 |
+  | E033 lobes | 6 000 | 0,3376 (0,024) | 0,3411 (0,025) | 0,2348 (0,026) | 6 | 0,022 |
+  | E027 | 6 000 | 0,2507 (−0,044) | 0,2572 (−0,043) | 0,1748 (−0,044) | 5 | 0,011 |
+
+- Lecture sur `moka_pot` :
+  - les labels relus ne changent pas l'ordre des six premières méthodes, quelle que soit la vérité. E020 F reste
+    en tête. Contre `labels_2`, la mIoU bouge d'au plus 0,034 (E020 F), et l'ARI suit
+  - aucune méthode n'isole le laiton. Les plus fortes IoU du laiton (0,027 au mieux) viennent de méthodes qui
+    coupent la cafetière en 3 à 6 groupes, pas d'une vraie séparation. Contre `labels_3`, toute méthode à 2 groupes
+    est donc plafonnée à 2/3 de mIoU, et les écarts entre méthodes se tassent
+  - l'ARI change peu d'une vérité à l'autre : le laiton pèse 0,3 % des points
+- Résultats sur `sneakers_d4`, 16 matières actives sur 18 noms (les indices 5 et 11 sont inactifs, voir la fiche des
+  labels). « Tout en un groupe » vaut 0,0135 de mIoU, la plus grande matière (maille avant) faisant 22 % des points.
+
+  | Méthode | Points | Groupes | mIoU | ARI | Plus grand groupe |
+  |---|---:|---:|---:|---:|---:|
+  | E016 | 6 000 | 2 | 0,0486 | 0,060 | 76 % |
+  | E031 | 6 000 | 3 | 0,0481 | 0,080 | 48 % |
+  | E034 lobes | 6 000 | 2 | 0,0388 | 0,007 | 90 % |
+  | E035 lobes | 6 000 | 2 | 0,0383 | 0,005 | 91 % |
+  | E027 | 6 000 | 2 | 0,0296 | 0,024 | 89 % |
+  | E035 régions | 6 000 | 2 | 0,0260 | 0,064 | 56 % |
+  | E020 P | 20 000 | 2 | 0,0233 | 0,011 | 92 % |
+  | E018, E020 F, E023, E024, E030, E033 lobes et régions, E034 régions, E037 | 6 000 ou 20 000 | 1 | 0,0135 | 0 | 100 % |
+
+- Lecture sur `sneakers` :
+  - les méthodes par les pics (E018, E020 F, E023, E024, E037) trouvent un seul matériau. Les matières de la
+    chaussure sont mates, sans pic de reflet net, et les pics ne voient pas le relief fin
+  - le groupe à part d'E016 est surtout la doublure (871 de ses 1 460 points), à l'intérieur de la chaussure.
+    Explication probable, non vérifiée : l'éclairage y est faible et rasant, et c'est lui qui est séparé, pas la
+    matière. E031 isole aussi la doublure et coupe le reste en deux groupes mêlés
+  - aucune méthode de la branche ne sépare les matières de `sneakers`. Ce cas mesure le relief fin, qu'aucune
+    méthode actuelle ne cherche (`PROJET.md`, définition d'un matériau)
+- Conclusion. Les labels relus confirment E029 sur la cafetière : mêmes prédictions, même ordre, E020 F en tête.
+  Le laiton n'est séparé par aucune méthode. `sneakers` est un échec complet de toutes les méthodes, attendu
+  puisqu'aucune ne lit le relief fin. Suite : décider de la vérité des autres scripts de la cafetière (Q19), et
+  traiter le relief fin avant de juger une méthode sur `sneakers`.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
@@ -4633,10 +4752,10 @@ Après E044 à E047, voir aussi la [mission S25 à transmettre](bilan-pics-et-su
 2. S24. Reprendre E044 sur les deux géométries et les rendus manquants dès que le banc est disponible.
    Distinguer le rejet global d'une coupe de l'effet propre des arêtes. Les essais actuels ne justifient
    pas le passage aux contours de couleur proposé dans [la note](piste-frontiere-par-contours.md).
-3. Faire relire l'annotation de la cafetière et tester un nouvel objet à plusieurs matières. Les labels relus
-   de `moka_pot` et de `sneakers` (version 1) sont publiés : `matseg.reel` les lit déjà, les autres scripts qui
-   notent la cafetière (`etape_c.annoter_moka`) restent à basculer, sur une fiche nouvelle. `sneakers` n'est pas
-   encore un cas de `reel`, sa table d4 existe sur le disque de xelema.
+3. Décider avec un membre du groupe de la vérité des scripts qui notent encore la cafetière avec
+   `etape_c.annoter_moka` (Q19, proposition après E058), puis les basculer. `matseg.reel` note déjà `moka_pot` et
+   `sneakers` avec leurs labels relus (E058). Aucune méthode ne sépare `sneakers` : traiter le relief fin avant de
+   juger une méthode sur cet objet.
    Voie apprise à discuter en groupe, voir le journal du 2026-12-14 (stratégie).
 
 Après E042 et E043 (2026-12-14), dans l'ordre proposé :
