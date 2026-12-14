@@ -11,6 +11,7 @@ from donnees import acces, commun, hub, martine, paquets
 @pytest.fixture
 def racine(tmp_path, monkeypatch):
     monkeypatch.setenv("MATERIALS_SEG_DATA", str(tmp_path / "donnees"))
+    monkeypatch.setenv("MATSEG_MARTINE_SOURCE", "dataverse")
     (tmp_path / "donnees").mkdir()
     return tmp_path / "donnees"
 
@@ -152,6 +153,7 @@ def test_martine_md5_faux(racine, tmp_path, monkeypatch):
 
 def test_copie_martine_sur_hub(racine, tmp_path, monkeypatch, faux_hub):
     depot, appels = faux_hub
+    monkeypatch.setenv("MATSEG_MARTINE_SOURCE", "auto")
     ecrire(racine / "martine/rock/mvps/d8/sfm.json", "{}")
     ecrire(racine / "martine/rock/mvps/d8/images/pose_00/lighting_00.exr", "image")
     ecrire(racine / "martine/rock/mvps/d8/verite/annotation/x.png", "a exclure")
