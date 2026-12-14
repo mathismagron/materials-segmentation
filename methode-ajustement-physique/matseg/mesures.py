@@ -235,9 +235,19 @@ def mesures_pose(scene, k, points, normales, n_geo, visible=None, soustraire_noi
     }
 
 
+def _ordonner(colonne, ordre, tampon=2**30):
+    """Remettre une colonne en ordre par point. La copie temporaire porte au plus sur quelques LED à la fois."""
+    if colonne.ndim == 1 or colonne.nbytes <= tampon:
+        colonne[:] = colonne[ordre]
+        return
+    pas = max(1, tampon // (colonne.nbytes // colonne.shape[1]))
+    for j in range(0, colonne.shape[1], pas):
+        colonne[:, j : j + pas] = colonne[ordre, j : j + pas]
+
+
 def rassembler(scene, points, normales, n_geo, poses=None, dossier=None, journal=None, **options):
     """Table des mesures, triée par point puis par pose. En mémoire, ou en fichiers .npy si `dossier` est donné."""
-    poses = list(range(len(scene.C))) if poses is None else list(poses)
+    poses = list(range(len(scene.C))) if poses is None else list(dict.fromkeys(poses))
     vis = np.zeros((len(points), len(scene.C)), bool)
     for k in poses:
         vis[:, k] = visibles(scene, k, points, normales, n_geo)[0]
@@ -247,10 +257,19 @@ def rassembler(scene, points, normales, n_geo, poses=None, dossier=None, journal
         "obs_point": obs_point.astype(np.int32),
         "obs_pose": obs_pose.astype(np.uint8),
     }
+    # Sur disque, écrire chaque pose d'un seul tenant. Sinon chaque pose salit à nouveau
+    # presque toutes les pages de toutes les colonnes. Une seule permutation à la fin.
+    ordre = np.empty(len(obs_point), dtype=np.intp) if dossier is not None else None
+    debut = 0
     for k in poses:
         i, colonnes = mesures_pose(scene, k, points, normales, n_geo, visible=vis[:, k], **options)
         lignes = np.flatnonzero(obs_pose == k)
         assert np.array_equal(obs_point[lignes], i)
+        if ordre is not None:
+            fin = debut + len(i)
+            ordre[lignes] = np.arange(debut, fin)
+            lignes = slice(debut, fin)
+            debut = fin
         for nom, valeurs in colonnes.items():
             if nom not in table:
                 forme = (len(obs_point), *valeurs.shape[1:])
@@ -267,6 +286,7 @@ def rassembler(scene, points, normales, n_geo, poses=None, dossier=None, journal
             np.save(dossier / f"{nom}.npy", table[nom])
         for colonne in table.values():
             if isinstance(colonne, np.memmap):
+                _ordonner(colonne, ordre)
                 colonne.flush()
     return table
 

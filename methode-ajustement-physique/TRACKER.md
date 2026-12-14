@@ -1182,6 +1182,11 @@ qui sont propres à cette méthode.
   tolérances. Vérification sur processeur sous Linux, sans vérification sur GPU.
 - Coupe pondérée, variantes géométriques, scènes et lanceur de la fiche E044. Reste à mesurer les effets sur
   les données disponibles. Aucun changement de chaîne par défaut.
+- Préparation des tables du réel. Sur la cafetière, les écritures dispersées par pose dans toutes les
+  colonnes sur disque ralentissent la machine. Pour les tables suivantes, `mesures.rassembler` écrit
+  chaque pose à la suite et remet les mesures dans l'ordre des points une fois par colonne. Le format
+  ne change pas. Deux tests vérifient l'égalité avec le résultat en mémoire sur une scène jouet
+  et la permutation d'une colonne par tranches. Aucun gain de temps chiffré sur un même objet.
 
 ## Expériences
 
