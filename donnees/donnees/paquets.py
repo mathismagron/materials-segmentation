@@ -8,7 +8,7 @@ import tarfile
 
 from . import commun
 
-EXCLUS = {"brut", "__pycache__"}
+EXCLUS = {"brut", "__pycache__", "controle"}
 
 
 def chemin_hub(jeu, objet, quoi):

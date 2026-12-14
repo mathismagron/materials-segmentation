@@ -28,7 +28,40 @@ def main():
 
     commandes.add_parser("etat", help="liste ce qui a été téléchargé")
 
+    def objet_annotateur(nom, aide):
+        p = commandes.add_parser(nom, help=aide)
+        p.add_argument("objet")
+        p.add_argument("annotateur")
+        p.add_argument("--jeu", default="martine")
+        p.add_argument("--tier", default="d8")
+        return p
+
+    p = commandes.add_parser("vues", help="propose les poses à peindre, qui couvrent le plus de surface")
+    p.add_argument("objet")
+    p.add_argument("--jeu", default="martine")
+    p.add_argument("--tier", default="d8")
+    p.add_argument("-n", type=int, default=8)
+
+    p = objet_annotateur("annoter", "ouvre l'interface de peinture (napari)")
+    p.add_argument("--poses", nargs="+", type=int, required=True)
+    p.add_argument("--materiaux", nargs="+", help="noms des matériaux, ajoutés à la suite de ceux déjà connus")
+    p.add_argument("--depuis-3d", action="store_true", help="part des étiquettes relevées pour les poses non peintes")
+
+    objet_annotateur("relever", "passe des masques peints au maillage")
+    p = objet_annotateur("uniforme", "un seul matériau sur tout l'objet")
+    p.add_argument("nom")
+    p = objet_annotateur("controle", "superpositions pour relire à l'œil")
+    p.add_argument("--poses", nargs="+", type=int)
+    p = objet_annotateur("finaliser", "écrit la vérité publiable de l'objet")
+    p.add_argument("--tiers", nargs="+", default=["d8"])
+    p.add_argument("--relecteur")
+    p.add_argument("--version", type=int, default=1)
+    p = objet_annotateur("accord", "compare deux annotateurs, ou un annotateur à la vérité déjà écrite")
+    p.add_argument("--autre", help="second annotateur. Sans lui, comparaison à la vérité")
+
     args = parser.parse_args()
+    if args.commande in {"vues", "annoter", "relever", "uniforme", "controle", "finaliser", "accord"}:
+        return annoter(args)
     if args.commande == "assurer":
         for objet in args.objets:
             for tier in args.tiers:
@@ -47,6 +80,36 @@ def main():
     elif args.commande == "etat":
         for cle, source, origine, n, octets in acces.etat():
             print(f"{cle:45} {source:12} {origine:12} {n:6d} fichiers {octets / 1e9:7.2f} Go")
+
+
+def annoter(args):
+    import json
+
+    from . import annotation
+
+    if args.commande == "vues":
+        poses, part = annotation.choisir_vues(args.jeu, args.objet, args.tier, args.n)
+        print(f"poses {' '.join(map(str, poses))} : {part:.1%} de la surface vue")
+    elif args.commande == "annoter":
+        from . import peinture
+
+        annotation.materiaux(args.jeu, args.objet, args.annotateur, args.materiaux or [])
+        peinture.lancer(args.jeu, args.objet, args.annotateur, args.tier, args.poses, args.depuis_3d)
+    elif args.commande == "relever":
+        print(json.dumps(annotation.relever(args.jeu, args.objet, args.annotateur, args.tier), indent=1))
+    elif args.commande == "uniforme":
+        annotation.uniforme(args.jeu, args.objet, args.annotateur, args.nom)
+    elif args.commande == "controle":
+        print(annotation.controle(args.jeu, args.objet, args.annotateur, args.tier, args.poses))
+    elif args.commande == "finaliser":
+        print(annotation.finaliser(args.jeu, args.objet, args.annotateur, args.tiers, args.relecteur, args.version))
+    elif args.commande == "accord":
+        if args.autre:
+            resultat = annotation.accord(args.jeu, args.objet, args.annotateur, args.autre, args.tier)
+        else:
+            resultat = annotation.comparer(args.jeu, args.objet, args.tier,
+                                           annotation.faces_annotateur(args.jeu, args.objet, args.annotateur))
+        print(json.dumps(resultat, indent=1))
 
 
 def scenes(jeu):
