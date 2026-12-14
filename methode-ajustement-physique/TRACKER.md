@@ -50,6 +50,9 @@ Bilan d'ensemble, leçons et perspectives : [etat-et-perspectives.md](etat-et-pe
   Première sonde supervisée à une vue (E049 et E050), hors chaîne. [Diagnostic](diagnostic-entrainement.md).
   [Encodeur spatial](encodeur-spatial.md) E051 et E052. Critère du pilote tenu après correction des LED.
   Les petits îlots et les gris extrêmes restent fragiles. E053 préparé, sans soumission.
+  [E054 à E056](segmentation-ouverte.md), première partition 3D par signatures de 128 valeurs,
+  sans nombre fourni. Essai sur dix scènes locales et sur un nouvel ellipsoïde peint.
+  La séparation des photos de la cafetière provient de E037. Aucun entraînement GPU lancé.
 - Calcul : les parties lourdes tournent avec le même code sur processeur et sur GPU (E017).
 - Rendus Blender : la variante E024 localise les deux finitions sur la sphère et la tache de 3 % sans
   connaître K. Elle recule face à E016 sur le croisement de trois matériaux. Voir E023 à E025.
@@ -206,6 +209,8 @@ Ce que cette méthode apporte aux points ouverts du socle :
 - [ ] S8. Que garder de SAMa et des méthodes de sélection de matériaux apprises, sachant qu'elles utilisent la couleur
   et une seule lumière par vue ?
   Pistes et limites dans le [diagnostic](diagnostic-entrainement.md). Reste à comparer sur le banc.
+- [ ] Le réseau métrique sépare-t-il un nouvel objet réel au-delà du contrôle E037 ?
+  Échec sur moka_pot (E056). Réserver une seconde annotation avant de modifier la règle.
 - [ ] Une représentation locale à une vue peut-elle gagner hors du cône sans augmenter la sensibilité à
   l'albédo ? E050 ne le permet pas au point isolé.
   E052 le permet contre la référence initiale sur deux plastiques simulés. Reste à tester la
@@ -443,6 +448,7 @@ qui sont propres à cette méthode.
 | 2026-12-14 | Garder les essais E044 à E047 hors chaîne et ne pas proposer de modification de P1 à ce stade | Aucun gain des arêtes sur les cas mesurés. Les erreurs déjà figées limitent le gain possible sur la cafetière. Le contrôle et le banc restent incomplets |
 | 2026-12-14 | E049 et E050 restent exploratoires sur CPU. Conserver les rendus pour l'évaluation | Un seul dispositif et une forte instabilité à la clarté diffuse. Aucun choix d'architecture de groupe |
 | 2026-12-14 | E052 permet la préparation de E053 seulement. Maintenir les deux têtes et le témoin physique à projection identique | Le gain spatial est faible et les îlots reculent. Pas de validation sur photos |
+| 2026-12-14 | Priorité à E054, E055 et E056, JEPA gardé pour la suite. Préparer un calcul reprenable avec deux tailles de Transformer | Demande de Mathis. Le modèle binaire ne résout pas la découverte de matériaux. Les 30 min de E053 ne constituent pas la limite du cluster |
 
 ## Journal
 
@@ -1280,6 +1286,17 @@ qui sont propres à cette méthode.
   Sept tests sur le nouveau code, dont l'ordre des LED et des voisins, les masques, la correction
   des gains, le diffus idéal et la relecture des poids. Suite, vérifier les gains sur de vraies images,
   réduire le lissage des îlots et tester le chemin CUDA.
+
+### 2026-12-14 Segmentation d'un objet inconnu
+
+- Codex pour Mathis, branche `exp/E054-E056-segmentation-ouverte` depuis `f67a72e` pour poursuivre
+  les contrôles de E051. E054 à E056d, [rapport et guide](segmentation-ouverte.md).
+  Génération continue, apprentissage sur CPU, dix tables Blender construites, comparaison sur
+  trois tables MARTINE et objet inédit. Exports dans `runs/E056`. Le code ne change pas la chaîne E016.
+- Calcul du gradient en BF16 sur CPU pour les deux Transformers. À `d21d221`, avec
+  `MATERIALS_SEG_DATA` défini, `.venv/Scripts/python.exe -m pytest -q -rs` donne 93 réussites.
+  Contrôle de syntaxe par `bash -n outils/entrainer_e055.slurm`. Ni CUDA ni SLURM exécutés.
+  Suite, mesurer sur Vulcan, tester un objet réel neuf et vérifier les modes de s06a.
 
 ## Expériences
 
@@ -4538,12 +4555,21 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   Avant calcul. Peut-on produire des observations appariées avec rugosité continue, force et teinte
   spéculaire, albédo diffus et dispositif indépendants ? Contrôler les changements d'albédo à paramètres
   fixés et la distinction des métaux. Aucun rendu du banc pour entraîner.
+- `a99db83`, simulateur dans `matseg/materiaux_continus.py`. Contrôles dans `tests/test_ouverte.py`
+  à `d21d221`, `.venv/Scripts/python.exe -m pytest -q tests/test_ouverte.py`, 9 tests passés.
+  Les deux teintes métalliques se distinguent au rendu et la projection annule un changement du
+  diffus idéal sur les mesures communes. Reste à vérifier les matériaux hétérogènes.
 
 ### E055. Signature apprise sans classes fixes
 
 - Même séance. Apprendre une représentation de dimension 128. Comparer les distances intra et
   intermatériaux sur de nouveaux tirages, avec variation de couleur et d'éclairage. Préparer une
   variante de plus grande capacité sur Vulcan. Vérifier la reprise après interruption sur CPU.
+- `a99db83`, `.venv/Scripts/python.exe -u -m matseg.apprendre`, `runs/E055/local`, 30,3 s pour 1 800
+  pas, 172 800 paires générées. Pas 1 800 retenu. Test indépendant de 1 024 paires au cours de E056,
+  partenaire correct devant un autre tiré au hasard dans 93,75 % des cas GGX et 88,67 % des cas Beckmann.
+  Reprise à l'identique sur CPU, essai de sept pas interrompu au troisième. Le calcul à 14,3 M
+  ou 85,2 M de paramètres reste à lancer, voir le [guide](segmentation-ouverte.md).
 
 ### E056. Combien de groupes sans lire la vérité ?
 
@@ -4553,6 +4579,13 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   disponibles. Rapporter mIoU appariée, ARI, K et résultat du groupe unique. Le banc déjà connu
   du projet est un contrôle de développement. Tester aussi des matériaux et partitions inédits sur
   géométrie simulée, la recoloration et les régions disjointes.
+- `c879baa`, tables hors dépôt avec `.venv/Scripts/python.exe -c "from matseg import banc_cluster as b; [b.table(p.name,6000) for p in sorted((b.racine()/b.JEU).glob('s[0-9]*'))]"`.
+  Les paramètres du plateau servent au masque d'ombre. Puis `78d2aab`,
+  `.venv/Scripts/python.exe -u -m matseg.partition_ouverte --banc` et `18f1832`,
+  `.venv/Scripts/python.exe -m matseg.noter_ouverte`. Sorties `runs/E056/predictions`.
+  Dix scènes, mIoU 0,882, ARI 0,830, K exact 9/10. Sur les six multimatériaux, mIoU 0,803
+  et ARI 0,717. Les cinq cylindres contrôlés donnent les nombres 1 à 5 dans les deux colorations,
+  mais chaque point a sa propre géométrie de prise de vue. Cafetière en un seul groupe.
 
 ### E056b. Contrôle physique d'une proposition à un seul groupe
 
@@ -4561,6 +4594,11 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   poses, laisser E037 vérifier les pics et reprendre sa partition si elle sépare. Conserver les
   deux résultats et indiquer la méthode qui a décidé. Ce sera un contrôle de développement, la
   cafetière a motivé le changement. Aucun nom d'objet ou score ne doit entrer dans la décision.
+- `51097f2`, `.venv/Scripts/python.exe -u -m matseg.partition_ouverte --banc --controle-pics` puis
+  `.venv/Scripts/python.exe -m matseg.noter_ouverte --predictions runs/E056/hybride`.
+  Seule la cafetière change, deux groupes et mIoU 0,706 contre 0,439. Comparaison graphique
+  à `43dc4fd` après E056c, `.venv/Scripts/python.exe -m matseg.planche_ouverte`,
+  `runs/E056/comparaison.png`. L'apport sur le réel vient des pics.
 
 ### E056c. Objet inédit et contrôle de la cohérence des poses
 
@@ -4569,11 +4607,17 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   métal, couches disjointes et peinture transverse. Même jeu de caméras et de LED pour toute
   la surface. Comparer à une recoloration, à poses fixées et bruit fixé. Écrire les prédictions
   avant la notation. Conserver même les erreurs.
+- `8a9afbb`, `.venv/Scripts/python.exe -m matseg.objet_inedit`, `runs/E056/inedit`.
+  6 000 points, 48 vues, 20 LED. Quatre groupes retrouvés dans les deux cas, mIoU 0,989 et
+  0,988, ARI entre partitions 0,995. Cas favorable avec 5 597 points exposés.
 
 ### E056d. Contrôle de densité sur la cafetière
 
 - E056b reprend E037 à 6 000 points. Avant calcul, vérifier si le même choix se produit
   à 20 000, sans changer les seuils et en gardant la soupape hors des points notés.
+- `954493d`, `.venv/Scripts/python.exe -u -m matseg.partition_ouverte ../../derived/mesures/moka_pot_d8_50000 --points 20000 --controle-pics --sortie runs/E056/densite`
+  puis `.venv/Scripts/python.exe -c "from matseg.noter_ouverte import noter,Path; noter(Path('runs/E056/densite'))"`.
+  E037 à nouveau retenue, deux groupes, mIoU 0,839 et ARI 0,780 sur 19 296 points annotés.
 
 ## Bibliographie
 
@@ -4728,6 +4772,11 @@ ou des extraits, sauf mention :
   (https://doi.org/10.1109/TPAMI.2016.2623613). BRDF de chaque pixel dans un dictionnaire.
 
 ## Prochaines étapes
+
+Après E056, tester le Transformer moyen sur Vulcan avec reprise, vérifier les résultats sur les mêmes
+tables et sur de nouvelles géométries, isoler la sur-segmentation des métaux et l'échec sur les photos.
+Garder JEPA pour une comparaison ultérieure à données identiques. Aucun gain du grand modèle démontré.
+Le [guide](segmentation-ouverte.md) donne les commandes.
 
 Après E052, contrôler la stabilité des gains par pose sur les sphères, évaluer les petites régions à
 plusieurs densités et comparer E053 aux six modèles de E052 sur les poses réservées si le pilote est lancé.

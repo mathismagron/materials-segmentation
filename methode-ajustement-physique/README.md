@@ -20,6 +20,11 @@ calendrier jusqu'au 2027-01-26.
 
 ## État au 2026-12-14
 
+[Segmentation sans K fourni, E054 à E056](segmentation-ouverte.md). Un encodeur métrique produit
+128 valeurs par point. Regroupement automatique, option de contrôle physique E037 et export PLY.
+Nombre juste sur 9 des 10 scènes Blender locales. Sur les photos de la cafetière, seul le contrôle E037
+sépare les matières. Le guide explique aussi l'entraînement avec checkpoints sur Vulcan. Hors chaîne.
+
 [Encodeur spatial et pilote Vulcan](encodeur-spatial.md). La correction des gains et le retrait du
 diffus dominent le résultat. Apport modeste du voisinage, recul sur les îlots et sensibilité aux gris
 extrêmes. Le pilote E053 est prêt pour un essai limité, sans soumission.
@@ -76,7 +81,7 @@ expérimentaux. E016 reste la chaîne par défaut. Voir les [fiches et commandes
 | Points jamais vus | E038 (`matseg/prolongement.py`). Sur les facettes, changer uniquement la propagation d'E016 améliore la justesse mais ne tient pas le critère de stabilité fixé. Hors chaîne |
 | Effet du seuil des pics | E039. Retirer le doublement du diffus évite les six fausses séparations sur huit essais à une matière, même sans correction angulaire. Calibration absolue à vérifier sur le réel |
 | Frontière adaptative et combinaison avec E016 | E042 et E043 (`matseg/pics_adaptatifs.py`). Le nombre vient des pics, la frontière d'une descente par propagation et séparation, ou d'E016 aux points exposés. Meilleures sur le contrôle et le banc, recul sur `moka_pot`. Hors chaîne |
-| D à H. Encodeur appris, hybride, palier à une vue, validation, références | E050 à E052, classification binaire simulée. Segmentation apprise et validation à faire |
+| D à H. Encodeur appris, hybride, palier à une vue, validation, références | E050 à E052, classification binaire simulée. E054 à E056, segmentation multivue sans K fourni. Validation indépendante sur photos à faire |
 
 Deux chaînes existent dans `matseg/chaine.py` :
 
