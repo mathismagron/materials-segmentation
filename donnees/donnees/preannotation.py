@@ -34,16 +34,17 @@ def masque_martine(obj, propriete):
     return np.load(obj.racine_objet / "gt" / "challenges" / f"{propriete}.npy")
 
 
-def ecrire(obj, faces, noms, doutes, methode, eloignees=None):
+def ecrire(obj, faces, noms, doutes, methode, eloignees=None, *, annotateur=ANNOTATEUR, ignorer_dos=False):
     """Enregistre le brouillon. Une règle directe sur le maillage n'a pas de vue peinte de référence."""
     if faces.shape != (len(obj.maillage.faces),) or not np.array_equal(np.unique(faces), np.arange(1, len(noms) + 1)):
         raise ValueError("étiquettes incompatibles avec les faces ou la légende")
     if eloignees is None:
         eloignees = np.zeros(len(faces), bool)
-    base = annotation.dossier(obj.jeu, obj.nom, ANNOTATEUR)
-    contenu = annotation.materiaux(obj.jeu, obj.nom, ANNOTATEUR)
+    base = annotation.dossier(obj.jeu, obj.nom, annotateur)
+    contenu = annotation.materiaux(obj.jeu, obj.nom, annotateur)
     contenu.update(materiaux=[{"nom": nom, "description": ""} for nom in noms], doutes=doutes,
                    methode=methode, statut="à relire")
+    contenu["ignorer_dos"] = ignorer_dos
     base.mkdir(parents=True, exist_ok=True)
     (base / "materiaux.json").write_text(json.dumps(contenu, indent=1, ensure_ascii=False), encoding="utf-8")
     np.save(base / "materiau_faces.npy", faces.astype(np.uint8, copy=False))

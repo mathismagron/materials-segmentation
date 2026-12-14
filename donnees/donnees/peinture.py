@@ -71,6 +71,7 @@ class Session:
         if depuis_3d:
             source = annotateur if depuis_3d is True else depuis_3d
             self.faces = annotation.faces_annotateur(jeu, objet, source)
+            self.ignorer_dos = annotation.materiaux(jeu, objet, source).get("ignorer_dos", False)
         self.indice = 0
         self.pose = None
 
@@ -78,7 +79,10 @@ class Session:
         chemin = annotation.chemin_carte(self.jeu, self.objet, self.annotateur, self.tier, k)
         carte = annotation.lire_carte(chemin)
         if carte is None and self.faces is not None:
-            carte = labels.projeter(self.obj, self.faces, k)
+            if self.ignorer_dos:
+                carte = labels.projeter(self.obj, self.faces, k, ignorer_dos=True)
+            else:
+                carte = labels.projeter(self.obj, self.faces, k)
             carte[carte == labels.NON_COUVERT] = 0
         return carte
 

@@ -60,13 +60,26 @@ def relever(objet, cartes):
     return faces, eloignees
 
 
-def projeter(objet, faces_etiquettes, k):
+def projeter(objet, faces_etiquettes, k, *, ignorer_dos=False):
     """Carte de la pose `k` : étiquette de la face vue au centre de chaque pixel du masque."""
     masque = objet.masque(k)
     carte = np.zeros(masque.shape, np.uint8)
     v, u = np.nonzero(masque)
     faces = objet.lancer(k, v, u)
-    carte[v, u] = np.where(faces >= 0, faces_etiquettes[np.maximum(faces, 0)], NON_COUVERT)
+    valeurs = np.full(len(faces), NON_COUVERT, np.uint8)
+    vus = np.flatnonzero(faces >= 0)
+    if ignorer_dos:
+        # Un rayon peut traverser un trou du scan et atteindre le dos de la paroi opposée.
+        for debut in range(0, len(vus), 200_000):
+            ids = vus[debut:debut + 200_000]
+            triangles = np.asarray(objet.maillage.vertices)[objet.maillage.faces[faces[ids]]]
+            a, b, c = triangles.transpose(1, 0, 2)
+            normale = np.cross(b - a, c - a)
+            devant = np.einsum("ij,ij->i", normale, objet.C[k] - a) > 0
+            valeurs[ids[devant]] = faces_etiquettes[faces[ids[devant]]]
+    else:
+        valeurs[vus] = faces_etiquettes[faces[vus]]
+    carte[v, u] = valeurs
     return carte
 
 

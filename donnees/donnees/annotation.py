@@ -21,6 +21,7 @@ from . import commun, evaluation, geometrie, labels
 COULEURS = np.array([
     [0, 0, 0], [230, 25, 75], [60, 180, 75], [255, 225, 25], [0, 130, 200], [245, 130, 48], [145, 30, 180],
     [70, 240, 240], [240, 50, 230], [210, 245, 60], [250, 190, 212], [0, 128, 128], [220, 190, 255],
+    [255, 237, 204], [252, 45, 115], [21, 230, 177],
 ], np.uint8)
 
 
@@ -191,11 +192,12 @@ def controle(jeu, objet, annotateur, tier="d8", poses=None, n=20):
     """Superpositions image et étiquettes projetées, pour relire à l'œil. Rend le dossier écrit."""
     obj = geometrie.charger(jeu, objet, tier)
     faces = faces_annotateur(jeu, objet, annotateur)
+    ignorer_dos = materiaux(jeu, objet, annotateur).get("ignorer_dos", False)
     sortie = dossier(jeu, objet, annotateur) / "controle" / tier
     sortie.mkdir(parents=True, exist_ok=True)
     poses = poses if poses is not None else np.linspace(0, obj.n_poses - 1, n).round().astype(int).tolist()
     for k in poses:
-        carte = labels.projeter(obj, faces, k)
+        carte = labels.projeter(obj, faces, k, ignorer_dos=ignorer_dos)
         image = apercu(obj, k).astype(np.float32)
         couleur = COULEURS[np.where(carte == labels.NON_COUVERT, 0, carte % len(COULEURS))].astype(np.float32)
         teinte = carte > 0
