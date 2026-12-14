@@ -9,14 +9,15 @@ from scipy.spatial import cKDTree
 import torch
 
 from matseg.encodeur_local import Encodeur, decrire
+from matseg.gains_locaux import corriger
 from matseg.mesures import charger_scene, normer, racine
 from matseg.simulation_locale import TAILLE, Zone, nuisances, partition, rendre
 
 
-def voisinages(objet):
+def voisinages(objet, corrige=False):
     """Un centre par tirage, voisins parmi les points visibles de la même pose."""
     dossier = racine() / "derived/mesures" / (objet + "_d8_50000")
-    rng = np.random.default_rng(511)
+    rng = np.random.default_rng(521 if corrige else 511)
 
     def lire(nom):
         return np.load(dossier / (nom+".npy"), mmap_mode="r")
@@ -24,7 +25,7 @@ def voisinages(objet):
     camera = charger_scene(objet, base=SimpleNamespace(maillage=None, rayons=None))
     pose, point = lire("obs_pose"), lire("obs_point")
     xyz, normales, led, drapeaux = map(lire, ("points", "normales", "l", "drapeaux"))
-    for k in range(1, 84, 4):
+    for k in range(2 if corrige else 1, 84, 4):
         rows = np.flatnonzero(pose == k)
         p = xyz[point[rows]]
         centre = rng.choice(len(rows), 96, replace=False)
@@ -51,9 +52,13 @@ def charger(dossier):
 
 
 @torch.no_grad()
-def comparer(modeles, zone, famille, mode):
+def comparer(modeles, zone, famille, mode, corrige=False):
     autres, ilot = partition(zone)
     defauts = nuisances(zone, deg=5. if mode == "normales5" else 1.5)
+    initial = torch.zeros_like(ilot)
+    if corrige:
+        defauts = (*defauts[:2], defauts[2][:1], *defauts[3:])
+        initial = torch.rand_like(ilot, dtype=torch.float32) > .5
     if mode == "peinture":
         # Recoloration totalement indépendante par point, y compris les ruptures de peinture.
         a = defauts[4]
@@ -63,9 +68,14 @@ def comparer(modeles, zone, famille, mode):
         a[0], a[1], a[2] = .05, .85, .05
     preds = []
     for centre in (False, True):
-        m = rendre(zone, autres ^ centre, defauts, famille)
+        m = rendre(zone, autres ^ initial[:, None] ^ centre, defauts, famille)
+        if corrige:
+            brut = decrire(zone, m)[3]
+            m, _ = corriger(zone, m)
         f, valide, pres, point, local = decrire(zone, m)
         mesures = {"physique": point, "vote": local}
+        if corrige:
+            mesures["brut"] = brut
         for nom, modele in modeles.items():
             seul, spatial = modele(zone, f, valide).sigmoid()
             mesures["point_"+nom] = seul
@@ -73,7 +83,7 @@ def comparer(modeles, zone, famille, mode):
         preds.append(torch.stack(list(mesures.values())))
     proba = torch.stack(preds)  # classe x modèle x variante x centre
     decisions = proba > .5
-    y = torch.arange(2)[:, None, None].bool()
+    y = torch.arange(2)[:, None, None].bool() ^ initial
     ok = valide[:, 0]
     bord = autres.any(-1) & ~ilot
     groupes = {"tous": ok, "loin": ok & ~pres[:, 0], "pres": ok & pres[:, 0],
@@ -82,7 +92,7 @@ def comparer(modeles, zone, famille, mode):
     for nom, masque in groupes.items():
         a, b, c = decisions[..., masque].unbind(2)
         totaux[nom] = (int(masque.sum()), torch.stack([
-            (a == y).sum((0, 2)), (b == y).sum((0, 2)),
+            (a == y[..., masque]).sum((0, 2)), (b == y[..., masque]).sum((0, 2)),
             (a != b).sum((0, 2)), (a != c).sum((0, 2)),
             (proba[:, :, 0, masque]-proba[:, :, 1, masque]).abs().sum((0, 2)),
         ], -1).double())
@@ -92,11 +102,11 @@ def comparer(modeles, zone, famille, mode):
 METRIQUES = ("exactitude", "apres_couleur", "bascule_couleur", "bascule_bruit", "ecart_proba")
 
 
-def evaluer(modeles, zones, famille, mode):
-    torch.manual_seed(512)
+def evaluer(modeles, zones, famille, mode, corrige=False):
+    torch.manual_seed(522 if corrige else 512)
     bilan = {}
     for zone in zones:
-        noms, totaux = comparer(modeles, zone, famille, mode)
+        noms, totaux = comparer(modeles, zone, famille, mode, corrige)
         for groupe, (n, valeurs) in totaux.items():
             compte, somme = bilan.get(groupe, (0, 0))
             bilan[groupe] = (compte+n, somme+valeurs)
@@ -105,7 +115,7 @@ def evaluer(modeles, zones, famille, mode):
 
 
 def moyenne(objets, groupe, methode):
-    noms = [methode] if methode in ("physique", "vote") else [f"{methode}_g{g}" for g in range(3)]
+    noms = [methode] if methode in ("physique", "vote", "brut") else [f"{methode}_g{g}" for g in range(3)]
     return np.mean([d[groupe]["scores"][nom] for d in objets.values() for nom in noms], axis=0)
 
 
@@ -117,6 +127,8 @@ def resumer(resultats):
         for groupe in ("tous", "loin", "pres", "uniforme", "bord", "ilot"):
             lignes[groupe] = {m: moyenne(objets, groupe, m).tolist() for m in
                               ("physique", "vote", "point_p0", "spatial_p0", "point_p2", "spatial_p2")}
+            if "brut" in next(iter(objets.values()))[groupe]["scores"]:
+                lignes[groupe]["brut"] = moyenne(objets, groupe, "brut").tolist()
         resume[cas] = lignes
         if cas in ("ggx", "beckmann"):
             for g in ("tous", "loin"):
@@ -129,16 +141,19 @@ def resumer(resultats):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--dossier", type=Path, default=Path("runs/E051"))
+    ap.add_argument("--corrige", action="store_true")
+    ap.add_argument("--dossier", type=Path)
     args = ap.parse_args()
+    if args.dossier is None:
+        args.dossier = Path("runs/E052" if args.corrige else "runs/E051")
     torch.set_num_threads(2)
     modeles = charger(args.dossier)
     resultats = {}
     for objet in ("lego", "moka_pot", "rock"):
-        zones = list(voisinages(objet))
+        zones = list(voisinages(objet, args.corrige))
         for cas in ("ggx", "beckmann", "peinture", "gris", "normales5"):
             famille = "beckmann" if cas == "beckmann" else "ggx"
-            r = evaluer(modeles, zones, famille, cas)
+            r = evaluer(modeles, zones, famille, cas, args.corrige)
             resultats.setdefault(cas, {})[objet] = r
             print(objet, cas, r["tous"]["centres"], flush=True)
     bilan = resumer(resultats)
