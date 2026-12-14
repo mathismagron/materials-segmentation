@@ -110,22 +110,40 @@ def depuis_table(table, reseau, n_points=6000, poses=None):
     return ids, xyz, n, np.concatenate(sorties), np.concatenate(comptes)
 
 
-def exporter(dossier, ids, xyz, n, z, nb):
+def controle_pics(table, ids, xyz):
+    """E056b. Reprendre le test de pics de E037 sur le même tirage et toutes les poses."""
+    from matseg.diffus import charger as tirer
+    from matseg.echelle import ECHELLE_RVB
+    from matseg.pics_angles import segmenter
+
+    d = tirer(table, len(ids))
+    vus = np.isin(ids, d["obs_point"])
+    if not np.array_equal(table["points"][ids], xyz):
+        raise ValueError("Tirages non alignés")
+    return segmenter(d, (d["m"]*ECHELLE_RVB).astype(np.float32), xyz, vus)[0]
+
+
+def exporter(dossier, ids, xyz, n, z, nb, controle=None):
     import trimesh
 
     labels, marge, expose = partition(xyz, n, z, nb)
+    origine = "signatures"
+    if controle is not None and not labels.any() and nb.sum() > 0:
+        pics = controle_pics(controle, ids, xyz)
+        if pics.any():
+            labels, origine = pics, "pics"
     dossier.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(dossier/"partition.npz", ids=ids, points=xyz, normales=n, signatures=z,
-                        comptes=nb, labels=labels, marge=marge, expose=expose)
+                        comptes=nb, labels=labels, marge_signatures=marge, expose=expose, origine=origine)
     palette = np.array([colorsys.hsv_to_rgb((.54+.618*i) % 1, .77, .92)
                         for i in range(labels.max()+1)])
     couleurs = np.round(palette[labels]*255).astype(np.uint8)
     trimesh.PointCloud(xyz, colors=couleurs).export(str(dossier/"materiaux.ply"))
-    print(dossier, "effectifs", np.bincount(labels).tolist(), "exposés", int(expose.sum()), flush=True)
+    print(dossier, origine, "effectifs", np.bincount(labels).tolist(), "exposés", int(expose.sum()), flush=True)
 
 
 def ouvrir(dossier):
-    colonnes = ("debut", "points", "normales", "obs_pose", "drapeaux", "rvb_E", "l", "nh", "angle_lh")
+    colonnes = ("debut", "points", "normales", "obs_point", "obs_pose", "drapeaux", "rvb_E", "l", "nh", "angle_lh")
     return {k: np.load(dossier/(k+".npy"), mmap_mode="r") for k in colonnes}
 
 
@@ -137,10 +155,15 @@ def main():
     ap.add_argument("tables", type=Path, nargs="*")
     ap.add_argument("--banc", action="store_true", help="Tables déjà construites du banc et de MARTINE")
     ap.add_argument("--poses", type=int, nargs="+")
-    ap.add_argument("--sortie", type=Path, default=Path("runs/E056/predictions"))
+    ap.add_argument("--controle-pics", action="store_true")
+    ap.add_argument("--sortie", type=Path)
     ap.add_argument("--poids", type=Path, default=Path("runs/E055/local/meilleur.pt"))
     ap.add_argument("--points", type=int, default=6000)
     args = ap.parse_args()
+    if args.controle_pics and args.poses:
+        ap.error("Le contrôle E037 demande toutes les poses")
+    if args.sortie is None:
+        args.sortie = Path("runs/E056/hybride" if args.controle_pics else "runs/E056/predictions")
     if args.banc:
         base = racine()/"derived/mesures"
         args.tables.extend(sorted((base/"synthetic-cluster").glob("*_d8_6000")))
@@ -150,7 +173,9 @@ def main():
     torch.set_num_threads(2)
     net = charger(args.poids)
     for dossier in args.tables:
-        exporter(args.sortie/dossier.name, *depuis_table(ouvrir(dossier), net, args.points, args.poses))
+        table = ouvrir(dossier)
+        exporter(args.sortie/dossier.name, *depuis_table(table, net, args.points, args.poses),
+                 controle=table if args.controle_pics else None)
 
 
 if __name__ == "__main__":

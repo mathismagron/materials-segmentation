@@ -4554,6 +4554,14 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   du projet est un contrôle de développement. Tester aussi des matériaux et partitions inédits sur
   géométrie simulée, la recoloration et les régions disjointes.
 
+### E056b. Contrôle physique d'une proposition à un seul groupe
+
+- Après lecture de E056, le réseau donne une seule matière sur la cafetière. Avant calcul, tester
+  la même règle sur tous les objets. Si les signatures proposent un seul groupe avec toutes les
+  poses, laisser E037 vérifier les pics et reprendre sa partition si elle sépare. Conserver les
+  deux résultats et indiquer la méthode qui a décidé. Ce sera un contrôle de développement, la
+  cafetière a motivé le changement. Aucun nom d'objet ou score ne doit entrer dans la décision.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
