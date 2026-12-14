@@ -174,6 +174,12 @@ def predire(methode, d, tous, normales, vus, k_vrai):
         from matseg import pics_locaux, pics_verifies
         r = (pics_locaux if methode[3] == "3" else pics_verifies).segmenter(vers_e019(d, tous, normales, vus))
         return r.pop("etiquettes"), {c: v for c, v in r.items() if c != "k"}
+    if methode in ("e042_ps", "e042_ps_brut"):
+        from matseg import pics_adaptatifs
+        return pics_adaptatifs.segmenter(d, m, tous, vus, normales, corriger=methode == "e042_ps")
+    if methode == "e042_hybride":
+        from matseg import pics_adaptatifs
+        return pics_adaptatifs.segmenter_hybride(d, m, tous, vus, normales)
     if methode == "e037_angles" or methode in pics_angles.ABLATIONS:
         return pics_angles.segmenter(d, m, tous, vus, **pics_angles.ABLATIONS.get(methode, {}))
     s = pics.mesurer(d, m)

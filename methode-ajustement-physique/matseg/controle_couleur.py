@@ -48,7 +48,11 @@ PLASTIQUES = {"une_matiere": [(0.15, [0.04] * 3, False)],
               "deux_matieres": [(0.04, [0.04] * 3, False), (0.3, [0.04] * 3, False)]}
 GRAINE_BRUIT = 7
 TRANSVERSE = "deux_matieres_transverse"
+COURBE = "deux_matieres_courbe"  # E042 : calotte autour d'un point tiré, frontière courbe sans lien avec les axes
+PART_COURBE = 0.35
+E042 = ("e042_ps", "e042_ps_brut", "e042_hybride")
 COLORATIONS = ("A", "B", "gris")
+POINTS = 6000
 
 
 def coloration(points, nom):
@@ -64,6 +68,10 @@ def coloration(points, nom):
 def matiere(points, scene):
     if scene == "une_matiere":
         return np.zeros(len(points), int)
+    if scene == COURBE:
+        graine = points[np.random.default_rng(5).integers(len(points))]
+        distance = np.linalg.norm(points - graine, axis=1)
+        return (distance <= np.quantile(distance, PART_COURBE)).astype(int)
     centre = points.mean(0)
     axe = np.linalg.svd(points - centre, full_matrices=False)[2][1 if scene == TRANSVERSE else 0]
     return ((points - centre) @ axe > 0).astype(int)
@@ -75,17 +83,35 @@ def donnees(objet):
         d = banc_exr.charger(objet)
         d["local"], d["obs_pose"] = d["point"], d["pose"]
         return d, d["p"], d["n"], d["vus"]
-    return reel.donnees((objet,), 6000)[:4]
+    if objet.endswith("_d8") and objet[:-3] in bc.SCENES:
+        # E042 : tables du banc au format de MARTINE, quand les archives EXR brutes d'E036 manquent.
+        t, _ = bc.table(objet[:-3])
+        return bc.donnees([t], POINTS)[:4]
+    return reel.donnees((objet,), POINTS)[:4]
 
 
 def simuler(d, tous, vus, scene, nom):
     y = matiere(tous, scene)
     c, palette = coloration(tous, "A" if nom == "A2" else nom)
-    mats = PLASTIQUES["deux_matieres" if scene == TRANSVERSE else scene]
+    mats = PLASTIQUES["deux_matieres" if scene in (TRANSVERSE, COURBE) else scene]
     second = np.random.default_rng(8) if nom == "A2" else None
     m = hors_famille.simuler(d, tous[vus], mats, y[vus], c[vus], np.random.default_rng(GRAINE_BRUIT),
                              palette=palette, rng_bruit=second)
     return dict(d, m=(m / ECHELLE_RVB).astype(np.float32)), y, c
+
+
+def exposes(d, tous, vus):
+    """E042 : points qui ont au moins une mesure à moins de `pics.CONE` du reflet. Ne dépend d'aucune méthode."""
+    if not {"drapeaux", "l", "v", "n0", "i"} <= d.keys():
+        return None  # scènes jouets des tests
+    s = pics.mesurer(d, (d["m"] * ECHELLE_RVB).astype(np.float32), doublement=False)
+    e = np.zeros(len(tous), bool)
+    e[np.flatnonzero(vus)[np.unique(s["point"][s["reflet"]])]] = True
+    return e
+
+
+def table_complete(d):
+    return {"drapeaux", "l", "v", "n0", "i"} <= d.keys()
 
 
 def lancer(objet, scenes, colorations, methodes, sortie):
@@ -101,9 +127,13 @@ def lancer(objet, scenes, colorations, methodes, sortie):
         for nom in colorations:
             chemins = {m: dossier / scene / f"{nom}_{m}.npy" for m in methodes}
             manquants = [m for m, f in chemins.items() if not f.exists()]
-            if not manquants:
+            expose = dossier / scene / f"expose_{nom}.npy"
+            if not manquants and (expose.exists() or not table_complete(d)):
                 continue
             dd, y, c = simuler(d, tous, vus, scene, nom)
+            x = None if expose.exists() else exposes(dd, tous, vus)
+            if x is not None:
+                np.save(expose, x)
             for methode in manquants:
                 debut = perf_counter()
                 z, _ = bc.predire(methode, dd, tous, normales, vus, int(y.max()) + 1)
@@ -115,7 +145,7 @@ def lancer(objet, scenes, colorations, methodes, sortie):
                       "ari couleur", round(aj.ari(c, z), 3), f"{perf_counter() - debut:.1f} s", flush=True)
 
 
-def noter(pts, scene, e, etendu=False):
+def noter(pts, scene, e, etendu=False, expose=None):
     """Un cache partiel ne donne aucun verdict pour les comparaisons manquantes."""
     y = matiere(pts, scene)
     scores = {n: aj.ari(y, z) for n, z in e.items()}
@@ -128,6 +158,13 @@ def noter(pts, scene, e, etendu=False):
         k = {b["k"][n] for n in COLORATIONS}
         b["invariance"] = len(k) == 1 and min(ab, ag) >= 0.9
         b["tenu"] = b["invariance"] and (scene != "une_matiere" or k == {1})
+    if expose is not None and "A" in e and len(np.unique(y)) > 1:
+        x = expose
+        b["part_exposee_A"] = round(float(x.mean()), 4)
+        b["ari_matiere_A_exposes"] = round(aj.ari(y[x], e["A"][x]), 4) if x.any() else None
+        b["ari_matiere_A_non_exposes"] = round(aj.ari(y[~x], e["A"][~x]), 4) if (~x).any() else None
+        b["erreurs_A"] = {"exposes": erreurs(y, e["A"], x), "non_exposes": erreurs(y, e["A"], ~x),
+                          "points_exposes": int(x.sum()), "points_non_exposes": int((~x).sum())}
     if etendu and "A" in e and "A2" in e:
         bruit = aj.ari(e["A"], e["A2"])
         b["ari_A_A2"] = round(bruit, 4)
@@ -136,6 +173,18 @@ def noter(pts, scene, e, etendu=False):
             b["tenu_etendu"] = b["tenu"] and b["stable_bruit"]
             b["reussi"] = b["tenu_etendu"] and k == {len(np.unique(y))} and min(scores.values()) >= 0.9
     return b
+
+
+def erreurs(y, z, partie):
+    """Points mal étiquetés dans une partie, après appariement hongrois calculé sur tous les points."""
+    from scipy.optimize import linear_sum_assignment
+
+    t = np.zeros((y.max() + 1, z.max() + 1), int)
+    np.add.at(t, (y, z), 1)
+    lignes, colonnes = linear_sum_assignment(-t)
+    vers = np.full(z.max() + 1, -1)
+    vers[colonnes] = lignes
+    return int((vers[z[partie]] != y[partie]).sum())
 
 
 def bilan(objet, racine=SORTIE, etendu=False):
@@ -147,16 +196,17 @@ def bilan(objet, racine=SORTIE, etendu=False):
         morceaux, _ = pics.decouper(pts)
     for dossier in sorted((racine / objet).iterdir()):
         scene = dossier.name
-        if not dossier.is_dir() or scene not in (*PLASTIQUES, TRANSVERSE):
+        if not dossier.is_dir() or scene not in (*PLASTIQUES, TRANSVERSE, COURBE):
             continue
-        methodes = sorted({f.stem.split("_", 1)[1] for f in dossier.glob("*.npy")})
+        methodes = sorted({f.stem.split("_", 1)[1] for f in dossier.glob("*.npy") if not f.stem.startswith("expose_")})
         sortie[scene] = {}
         if etendu:
             sortie[scene]["position"] = {"k": int(len(np.unique(morceaux))),
                                          "ari_matiere": round(aj.ari(matiere(pts, scene), morceaux), 4)}
         for methode in methodes:
             e = {n: np.load(dossier / f"{n}_{methode}.npy") for n in noms if (dossier / f"{n}_{methode}.npy").exists()}
-            sortie[scene][methode] = noter(pts, scene, e, etendu)
+            expose = np.load(dossier / "expose_A.npy") if (dossier / "expose_A.npy").exists() else None
+            sortie[scene][methode] = noter(pts, scene, e, etendu, expose)
     (racine / f"{objet}.json").write_text(json.dumps(sortie, indent=1, ensure_ascii=False), encoding="utf-8")
     return sortie
 
@@ -164,18 +214,19 @@ def bilan(objet, racine=SORTIE, etendu=False):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("objets", nargs="+", help="table MARTINE ou géométrie préparée par banc_exr")
-    ap.add_argument("--methodes", nargs="+", choices=sorted({m for m, _ in bc.METHODES}.union(pics_angles.ABLATIONS)),
+    ap.add_argument("--methodes", nargs="+", choices=sorted({m for m, _ in bc.METHODES}.union(pics_angles.ABLATIONS, E042)),
                     default=["e027_lobes", "e031_regions", "e035_lobes", "e035_regions"])
     ap.add_argument("--etendu", action="store_true", help="E036, deuxième coupe et A2 dans runs/E036")
     ap.add_argument("--sortie", type=Path, help="dossier séparé pour le cache et le bilan d'un nouvel essai")
-    ap.add_argument("--scenes", nargs="+", choices=(*PLASTIQUES, TRANSVERSE))
+    ap.add_argument("--scenes", nargs="+", choices=(*PLASTIQUES, TRANSVERSE, COURBE))
+    ap.add_argument("--courbe", action="store_true", help="E042, ajoute la frontière courbe aux scènes de --etendu")
     ap.add_argument("--colorations", nargs="+", choices=(*COLORATIONS, "A2"))
     ap.add_argument("--bilan", action="store_true")
     a = ap.parse_args()
-    if not a.etendu and (TRANSVERSE in (a.scenes or []) or "A2" in (a.colorations or [])):
+    if not a.etendu and (a.courbe or {TRANSVERSE, COURBE} & set(a.scenes or []) or "A2" in (a.colorations or [])):
         ap.error("La coupe transverse et A2 demandent --etendu")
     racine = a.sortie or (SORTIE_ETENDUE if a.etendu else SORTIE)
-    scenes = a.scenes or ((*PLASTIQUES, TRANSVERSE) if a.etendu else tuple(PLASTIQUES))
+    scenes = a.scenes or ((*PLASTIQUES, TRANSVERSE) + ((COURBE,) if a.courbe else ()) if a.etendu else tuple(PLASTIQUES))
     noms = a.colorations or ((*COLORATIONS, "A2") if a.etendu else COLORATIONS)
     for objet in a.objets:
         if not a.bilan:

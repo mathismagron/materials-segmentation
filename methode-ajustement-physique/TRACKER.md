@@ -3785,6 +3785,63 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
 - Suite. Mesurer où se concentrent les erreurs sur cette coupe, selon les occasions de voir un reflet.
   Ne pas choisir une variante sur la seule stabilité ou sur l'ARI du premier plan.
 
+### E042. Les pics décident du nombre, une descente adaptative place la frontière
+
+- Question posée avant les calculs du banc. E037 trouve le bon nombre de groupes et tient la couleur, mais ses
+  frontières restent décalées (E036 à E041). Les fenêtres d'E020 F réunissent 2 000 mesures, soit une soixantaine
+  de points de part et d'autre d'une frontière. Une descente qui réunit les voisins tant que leurs taux de pics
+  restent compatibles place-t-elle mieux la frontière ? La chaîne d'E016, à qui on impose le nombre des pics,
+  fait-elle mieux ? C'est la combinaison proposée après la relecture d'E036 à E041 : les pics pour le nombre, une
+  preuve plus fine pour la frontière.
+- Auteur et branche. Un agent à la demande de xelema, `exp/E042-pics-et-frontieres`, partie de
+  `exp/E036-controle-geometrie-bruit` (`c591d7e`). Calculs dans une VM Linux du poste de xelema, Python 3.13,
+  PyTorch 2.15 pour processeur, données dans `D:/materials-seg-data`.
+- Source de la méthode. Propagation et séparation de [Polzehl et Spokoiny 2006](https://doi.org/10.1007/s00440-005-0464-1),
+  estimation locale par vraisemblance d'un paramètre constant par morceaux, cas de Poisson compris. Version sans
+  étape de mémoire, étudiée par [Becker et Mathé 2013](https://doi.org/10.1214/13-ejs860). Constantes de l'article :
+  croissance de 1,25 du nombre de voisins par pas en dimension 2, noyau de position 1 - u, noyau statistique exp(-s)
+  tronqué à 5, lambda égal au quantile à 0,99 de la loi du chi-deux à un degré de liberté (6,63). Aucune n'est
+  réglée ici.
+- Variantes, `matseg/pics_adaptatifs.py`. Le nombre de groupes et leurs taux sont ceux d'E037 à l'identique.
+  - `e042_ps` : descente par propagation et séparation des comptes de pics, avec l'exposition corrigée par angle
+    d'E037. Pénalité N_i KL(theta_i, theta_j) / lambda, où N_i est l'exposition déjà réunie autour du point. Au
+    plus `pics.POINTS_PAR_MORCEAU` voisins, aucun de normale opposée (convention d'E015). Un point avec exposition
+    prend le groupe de taux le plus proche au sens de KL. Les autres prennent le groupe du plus proche point avec
+    exposition (E038).
+  - `e042_ps_brut` : la même chose avec l'exposition brute, pour séparer l'effet de la correction angulaire (E039).
+  - `e042_hybride` : chemin de retraits d'E016, arrêté au nombre de matériaux d'E037. Les points jamais vus prennent
+    l'étiquette du plus proche point vu (E038).
+- Ce qui a été vu avant de figer ce protocole, sur la seule géométrie de développement `s07_bol_d8` (contrôle
+  simulé, coloration A). Une matière : un groupe pour E037 et `e042_ps`. Plan 1 : ARI de 0,795 pour E037, 0,893
+  pour `e042_ps`, 0,712 pour `e042_hybride` (50 s par prédiction). Calotte : 0,855 et 0,903. Sur le plan 1,
+  `e042_ps` fait 60 erreurs parmi les 2 860 points qui ont une exposition, et 105 parmi les 3 140 qui n'en ont
+  pas. Lu aussi : les comptes par point de `s04_facettes_d8` sous A (35 mesures en moyenne dans la bande du
+  reflet, taux de 0,15 et 0,0001 pour les deux plastiques). Rien n'a été changé après ces lectures.
+  `s07_bol_d8` n'entre pas dans B1.
+- B1, contrôle étendu d'E036 avec une frontière courbe. Géométries `s04_facettes_d8` et `s05_rock_d8` (tables du
+  banc au format de MARTINE, 6 000 points tirés dans celles de 20 000, donc un autre tirage qu'en E036, faute des
+  archives EXR brutes sur ce poste), `lego_d8` et `rock_d8` (mêmes points qu'E041). Scènes `une_matiere`,
+  `deux_matieres` (plan 1), `deux_matieres_transverse` (plan 2) et `deux_matieres_courbe`, nouvelle. Sa matière 1,
+  la rugosité 0,3, occupe les 35 % de points les plus proches d'un point tiré avec la graine 5. Colorations A, B,
+  gris, A2. Méthodes `couleur`, `e018`, `e020_modes`, `e037_angles`, `e039_absolu_brut` et les trois variantes.
+- B2, banc Blender (E026), les 13 cas à 6 000 points : `e020_modes`, `e037_angles`, `e039_absolu_brut` et les
+  trois variantes, dans `runs/E042/banc`.
+- B3, photos de MARTINE (E040) : `rock_d8`, `lego_d8`, `moka_pot_d8` à 6 000 et 20 000 points, `e020_modes`,
+  `e037_angles`, `e042_ps`, `e042_ps_brut`. `e042_hybride` à 6 000 points seulement, pour le temps de calcul.
+- Critères figés.
+  - C1, B1 : `reussi` au sens d'E036 sur les 16 cas, comme exigé depuis E036. Rapporter le nombre de cas réussis
+    et le comparer à E037. Aucune fausse séparation sur les 16 essais à une matière.
+  - C2, B1 : sur au moins 11 des 12 cas à deux matières, pire ARI matière d'une variante au moins égal à celui
+    d'E037 moins 0,01.
+  - C3, B2 : mIoU moyenne au moins égale à celle d'E037 à 6 000 points, et nombre juste au moins aussi souvent.
+  - C4, B3 : critères d'E040. Un groupe sur `rock` et sur `lego` hors masque transparent, au moins deux groupes
+    sur `moka_pot` et une mIoU au moins égale à E020 F à même densité, aux deux densités.
+  - Une variante qui tient C1 à C4 peut être proposée pour la chaîne. La décision revient au groupe.
+  - Rapporté sans critère : ARI des points avec et sans exposition dans la bande du reflet, et part de ces points.
+- Limites attendues. Le nombre de groupes des variantes est celui d'E037 par construction. Elles ne changent rien
+  aux erreurs de nombre. Aucune preuve n'existe aux points sans mesure proche du reflet : leur étiquette reste une
+  extrapolation. La propagation n'est vérifiée que sur les scènes à une matière.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
