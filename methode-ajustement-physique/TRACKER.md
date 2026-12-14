@@ -4570,6 +4570,11 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   la surface. Comparer à une recoloration, à poses fixées et bruit fixé. Écrire les prédictions
   avant la notation. Conserver même les erreurs.
 
+### E056d. Contrôle de densité sur la cafetière
+
+- E056b reprend E037 à 6 000 points. Avant calcul, vérifier si le même choix se produit
+  à 20 000, sans changer les seuils et en gardant la soupape hors des points notés.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
