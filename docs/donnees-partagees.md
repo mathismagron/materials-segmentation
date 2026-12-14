@@ -98,7 +98,8 @@ partent de la racine du jeu, comme sur Dataverse. Les images MVS (une seule lumi
   images d8, labels) sont identiques aux originaux.
 - Essai du même jour sur `sneakers` : envoi de 10,2 Go en 3 min 55 s. Le débit de l'envoi monte au fil du transfert,
   d'environ 11 Mo/s au début à 49 Mo/s mesurés sur la carte réseau. Retéléchargement dans une racine vide avec
-  `HF_XET_HIGH_PERFORMANCE=1` (plus de connexions en parallèle) : 9,5 Go en 2 min, extraction comprise. Les 3 911
+  `HF_XET_HIGH_PERFORMANCE=1` (plus de connexions en parallèle) : 9,5 Go en 2 min, extraction comprise. Le paquet
+  active ce réglage par défaut depuis. Les 3 911
   fichiers sont identiques aux originaux. Les dossiers `controle/` des pré-annotations ne sont pas dans les archives.
 
 ## Le dépôt Hugging Face
@@ -201,6 +202,7 @@ Variables d'environnement :
 | `MATSEG_HF_DEPOT` | autre dépôt Hugging Face (`organisation/nom`) que celui de `donnees/donnees/hub.py`, pour un essai |
 | `MATSEG_HF_REVISION` | branche, étiquette ou commit du dépôt à lire, `main` par défaut. Une étiquette (`labels-v1`) fige les données d'une expérience |
 | `HF_TOKEN` | jeton Hugging Face, ou `hf auth login` une fois. Obligatoire pour publier. Pour lire, il relève les limites de requêtes |
+| `HF_XET_HIGH_PERFORMANCE` | plus de connexions en parallèle pour les transferts. Mis à `1` par le paquet depuis le 2026-12-14, `0` pour le désactiver |
 
 Sur le cluster : lancer `assurer` sur le nœud de connexion, avec `MATERIALS_SEG_DATA` sur scratch, puis soumettre la
 tâche.

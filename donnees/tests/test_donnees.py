@@ -177,3 +177,16 @@ def test_element_absent(racine, tmp_path, monkeypatch):
     assert not martine.assurer_element("coin/gt", obligatoire=False)
     with pytest.raises(ValueError):
         martine.assurer_element("coin/mvps/d8")
+
+
+def test_transferts_xet_rapides_par_defaut():
+    import os
+    import subprocess
+    import sys
+    code = "import donnees, huggingface_hub.constants as c; print(c.HF_XET_HIGH_PERFORMANCE)"
+    env = {k: v for k, v in os.environ.items() if k != "HF_XET_HIGH_PERFORMANCE"}
+    sortie = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, check=True)
+    assert sortie.stdout.strip() == "True"
+    env["HF_XET_HIGH_PERFORMANCE"] = "0"
+    sortie = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, check=True)
+    assert sortie.stdout.strip() == "False"
