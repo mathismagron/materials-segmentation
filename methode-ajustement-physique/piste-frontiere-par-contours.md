@@ -1,7 +1,8 @@
 # Piste : placer la frontière par les contours, seulement là où la lumière doute
 
-Note du 2026-12-14, écrite par un agent à la demande de xelema, après E042 et E043. **Proposition. Rien n'y est
-mesuré.** Le protocole d'essai est la fiche E044 du [suivi](TRACKER.md). La question de fond est S24. Elle prolonge
+Note du 2026-12-14, écrite par un agent à la demande de xelema, après E042 et E043. **Proposition initiale.**
+Voir les [essais E044 et E045](TRACKER.md#première-étape-géométrie-sur-la-base-e042) pour les limites mesurées
+sur les points sûrs et les deux lectures du coût aux points douteux. La question de fond est S24. Elle prolonge
 S22 (régions par la géométrie) et en garde la limite posée par xelema : un contour ne peut être qu'un appui.
 
 ## 1. Le problème
@@ -30,15 +31,16 @@ contours sans retenue y échouerait, et ce serait mérité.
 
 ## 3. Le principe : un contour ne compte qu'en proportion du doute
 
-Trois garanties, tenues par construction et vérifiées par les tests :
+Trois garanties visées. La coupe seule ne les assure pas toutes, d'où les contrôles explicites d'E044.
 
 - **Le nombre de matériaux vient de la lumière seule.** Si elle en trouve un, rien ne change. Un objet d'une seule
   matière en plusieurs couleurs, comme `lego`, reste d'une pièce.
 - **Les points où la lumière est sûre gardent leur étiquette.** Le contour ne touche pas les points exposés dont la
   preuve est nette.
-- **Aucune région nouvelle.** Un point douteux n'a pas de coût propre. Une île de matière au milieu d'une zone douteuse
-  ne ferait qu'ajouter de la frontière, la coupe ne la crée donc jamais. Le contour ne peut que déplacer une
-  frontière entre des points sûrs d'étiquettes différentes.
+- **Aucune région nouvelle.** L'argument initial supposait qu'un point douteux n'avait pas de coût propre et
+  qu'une île ajouterait forcément un coût de frontière. Or certains liens peuvent avoir un poids nul.
+  Une région peut alors apparaître sans pénalité. E044 contrôle les régions qui gagnent des points et
+  conserve la base en cas d'échec.
 
 ### 3.1 Le doute d'un point, par la lumière
 

@@ -26,8 +26,10 @@ séparation ([Polzehl et Spokoiny 2006](https://doi.org/10.1007/s00440-005-0464-
 `moka_pot`.
 Hors chaîne. Voir les [fiches](TRACKER.md#expériences).
 
-**E044 en cours.** Déplacer la frontière aux points douteux par une coupe avec ou sans arêtes géométriques.
-La couleur ne sert qu'à construire des scènes de contrôle. [Protocole](TRACKER.md#première-étape-géométrie-sur-la-base-e042).
+**E044 et E045.** Sur la cafetière à 20 000 points, même une correction parfaite des seuls points douteux
+plafonnerait à 0,6974 de mIoU contre 0,8387 pour E037. L'annotation est approximative. Des points classés
+« sûrs » sont mal étiquetés sur le corps métallique. Les arêtes géométriques ne règlent pas ce problème.
+La couleur ne sert qu'à construire des scènes de contrôle. [Protocole et résultats](TRACKER.md#première-étape-géométrie-sur-la-base-e042).
 
 **Derniers contrôles, E040 et E041.** Sur les photos de MARTINE, E037 obtient 0,839 de mIoU sur
 `moka_pot` à 20 000 points contre 0,784 pour E020 F. Le classement s'inverse à 6 000 points et
@@ -96,9 +98,11 @@ Les deux scènes cibles ont servi au développement. Le transfert aux photos res
 | [État et perspectives](etat-et-perspectives.md) | Bilan du 2026-12-13 : où on en est, ce qu'on a appris, perspectives |
 | `matseg/controle_couleur.py` | E032, contrôle par changement de couleur. Option `--etendu` d'E036 pour varier le bruit seul et tourner la frontière. Géométries MARTINE ou tables du banc EXR |
 | `matseg/transfert_pics.py`, `matseg/planche_transfert.py` | E040, transfert sur les photos réelles, annotation séparée et comparaison sur la cafetière. E041 utilise le contrôle étendu sur les mêmes tables |
-| [Piste : frontière par les contours](piste-frontiere-par-contours.md) | Proposition du 2026-12-14 (S24, E044) : arêtes puis couleur placent la frontière seulement là où la lumière doute. Rien n'est mesuré |
+| [Piste : frontière par les contours](piste-frontiere-par-contours.md) | Proposition initiale (S24, E044). La deuxième étape par la couleur reste en attente |
 | `matseg/pics_adaptatifs.py` | E042 et E043 : descente par propagation et séparation des comptes de pics, hybride et combinaison avec E016. Option `--courbe` du contrôle pour la frontière courbe |
 | `matseg/contours.py`, `matseg/bilan_contours.py` | E044, coupe pondérée, garde des points sûrs, comparaison sur simulations, rendus et photos. Lancer `uv run python -m matseg.bilan_contours --help` |
+| `matseg/plafond_contours.py`, `matseg/planche_contours.py` | E045, plafond de mIoU à points sûrs figés et carte des erreurs sur une même pose de la cafetière |
+| `matseg/densite_contours.py` | E046, croisement de la densité et de la taille relative du voisinage |
 | `outils/reduire_table.py` | Table réduite aux points tirés, lue en flux sur le montage de la VM. Toutes les colonnes depuis E042 |
 | `matseg/invariant.py` | E033 à E035 : diffus retiré sans couleur, lobe gris, gains des LED estimés sur l'objet |
 | `outils/` | Copie fiable des tables depuis le montage de la VM (lectures courtes sans erreur) |

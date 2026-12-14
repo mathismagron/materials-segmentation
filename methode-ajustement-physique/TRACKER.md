@@ -81,6 +81,9 @@ Bilan d'ensemble, leçons et perspectives : [etat-et-perspectives.md](etat-et-pe
   `moka_pot` à 20 000 points. Garder E016 aux seuls points exposés au reflet (E043) donne 15 cas réussis sur 16 et 0,781
   sur le banc, mais échoue sur `moka_pot`. Les points jamais exposés au reflet (jusqu'à 36 % de la surface) restent extrapolés. Aucun changement
   de chaîne.
+- E044 et E045. Sur la cafetière, la coupe par arêtes revient à la base aux deux densités. Même une
+  correction parfaite des points douteux plafonne à 0,6974 de mIoU à 20 000 points. Une partie du corps
+  métallique est affectée au groupe de la poignée avec une grande marge. Voir la figure d'E045.
 - La suite est dans « Prochaines étapes », en fin de document.
 
 ## Glossaire
@@ -326,6 +329,10 @@ Ce que cette méthode apporte aux points ouverts du socle :
     matériaux et les points sûrs restent ceux de la lumière.
   - Note : [piste-frontiere-par-contours.md](piste-frontiere-par-contours.md). Essai : E044. Touche la lecture de
     P1 dans le socle, à proposer par une branche `docs/...` selon les résultats.
+  - E045 réfute l'espoir de rattraper E037 en gardant les points sûrs d'E042 sur la cafetière à
+    20 000 points. La possibilité d'un gain ailleurs reste ouverte.
+- [x] Avec l'annotation d'E040, les corrections des seuls points douteux d'E042 peuvent-elles atteindre
+  E037 à 20 000 points sur `moka_pot` ? Non, même en leur donnant la vérité (E045).
 - [ ] Une vue et P8. Comment proposer des candidats quand aucune observation ne conserve 30 LED valides ?
   Distinguer une zone sans information d'une zone mate. Voir la revue du banc.
 - [ ] Invariance à l'albédo. À géométrie et matériaux fixés, la partition tient-elle si on déplace uniquement les
@@ -1195,6 +1202,8 @@ qui sont propres à cette méthode.
   douteux permettent encore de corriger.
 - E045 montre que les erreurs se concentrent sur des points dits sûrs, dont une zone en plein
   corps de la cafetière. Le test suivant croise la densité et le plafond du nombre de voisins (E046).
+- Porter la borne de 2 500 à 8 333 voisins à 20 000 points ne change que trois étiquettes sur
+  la cafetière. E047 isole le rôle des taux des groupes dans la décision finale.
 
 ## Expériences
 
@@ -1248,7 +1257,8 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E043 | 2026-12-14 | Et en gardant E016 aux points exposés ? | 15 cas sur 16, mais échec sur la cafetière |
 | E044 | 2026-12-14 | Les contours aident-ils aux points douteux ? | Protocole fixé, voir la fiche |
 | E045 | 2026-12-14 | Les points douteux suffisent-ils pour égaler E037 sur la cafetière ? | Non à 20 000 points. Même avec la vérité, plafond de 0,6974 contre 0,8387 |
-| E046 | 2026-12-14 | Le plafond du nombre de voisins explique-t-il le recul à forte densité ? | Diagnostic croisé sur la cafetière |
+| E046 | 2026-12-14 | Le plafond du nombre de voisins explique-t-il le recul à forte densité ? | Non. Passer à 8 333 voisins change 3 étiquettes sur 20 000 |
+| E047 | 2026-12-14 | Le recul vient-il du choix des taux des groupes ? | Échange des taux entre les deux densités |
 
 Gabarit d'une fiche :
 
@@ -4188,6 +4198,24 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
 - Calcul `38d485a`, protocole géométrique et tests `b8c355f`, sur processeur sous Linux, Python 3.13.
   La table de la cafetière a été démarrée avant la réorganisation des écritures de `a9b57dd`.
   Les deux mIoU de la base reproduisent E042 au dix-millième.
+- Les sept fichiers de MARTINE cités en E040 ont les tailles et empreintes MD5 du catalogue.
+  Même fichier d'exclusions et mêmes nombres de couples point-pose qu'E040. Tables entières, sans
+  réduction préalable. Depuis le dossier de la méthode, `MATERIALS_SEG_DATA` défini, données extraites
+  dans son sous-dossier `martine/`, environnement Python de la méthode avec PyTorch 2.15.0 pour processeur.
+
+  ```bash
+  export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=4
+  for objet in moka_pot rock lego
+  do
+      .venv/bin/python -u -m matseg.mesures --objet "$objet" --tier d8 --points 50000
+      .venv/bin/python -u -m matseg.bilan_contours reel "${objet}_d8"
+  done
+  .venv/bin/python -u -m matseg.bilan_contours controle rock_d8
+  .venv/bin/python -u -m matseg.bilan_contours controle lego_d8
+  ```
+
+  Les commandes sont regroupées ici, les calculs ont été lancés dès que chaque table était disponible.
+  Cartes et scores sous `runs/E044/reel/` et `runs/E044/controle/`. La figure et le plafond sont dans E045.
 - Sur la cafetière, les deux interprétations du coût donnent les mêmes scores à lambda 1.
   La coupe uniforme passe de 0,7549 à 0,7593 à 6 000 points et de 0,6489 à 0,6521 à 20 000.
   La coupe pondérée produit une région qui gagne des points sans contenir de point sûr.
@@ -4229,6 +4257,9 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
 - Figure `runs/E045/confiance_moka.png` par `.venv/bin/python -m matseg.planche_contours`. Même pose
   aux deux densités, choisie pour le nombre de points visibles à 6 000. Sur le corps de la cafetière,
   une zone classée comme la poignée s'étend à 20 000 points, même loin des jonctions.
+  Script de figure au commit `a828a41`. Attention à la taille des groupes. Les points sûrs sont aussi
+  les plus nombreux. À 20 000 points, le taux d'erreur est de 13,0 % aux points sûrs et de 13,6 % aux
+  points jamais exposés. La marge ne distingue donc guère ces deux risques ici.
 
 ### E046. Croiser la densité et la taille relative du voisinage
 
@@ -4244,6 +4275,36 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   les erreurs figées et le plafond d'E045. La fraction n'impose ni un rayon géodésique ni une exposition
   identique. Un changement du nombre de voisins change aussi le nombre de pas de la descente.
   Sorties dans `runs/E046/`.
+
+- Protocole et code `a828a41`, commande `.venv/bin/python -u -m matseg.densite_contours`. Même environnement
+  qu'E044, lots de 250 points pour limiter la mémoire. Les lignes à 2 500 reprennent E044 et E045.
+
+  | Points | Voisins | mIoU | Erreurs sûres | Plafond |
+  |---:|---:|---:|---:|---:|
+  | 6 000 | 750 | 0,7348 | 352 | 0,7884 |
+  | 6 000 | 2 500 | 0,7549 | 319 | 0,8027 |
+  | 20 000 | 2 500 | 0,6489 | 2 029 | 0,6974 |
+  | 20 000 | 8 333 | 0,6488 | 2 032 | 0,6971 |
+
+- Hypothèse non tenue. La grande fraction aide à 6 000 points. À 20 000, elle ne change que
+  trois étiquettes, toutes dans le mauvais sens. L'écart entre densités reste de 0,1061 avec
+  la grande fraction. La borne finale de 2 500 voisins ne suffit donc pas à expliquer le recul.
+  Les premières étapes de la descente et l'exposition cumulée ne sont pas contrôlées ici.
+
+### E047. Les taux des groupes changent-ils la décision à forte densité ?
+
+- Question avant calcul. À chacune des deux densités de la cafetière, la descente d'E042 estime un taux
+  local par point indépendamment des deux taux des groupes. Si on échange seulement ces deux taux
+  globaux entre densités, les étiquettes changent-elles assez pour expliquer le recul de 0,1060 ?
+  Un agent à la demande de Mathis, branche `exp/E044-controle-aretes`. Même objet de développement.
+- Données, tirages et annotation d'E044. Recalculer les taux des groupes et la descente aux 2 500
+  voisins d'origine. Exiger les étiquettes d'E044 à l'identique avant échange. Le profil de correction
+  angulaire, le voisinage, les taux par point et les points non exposés restent ceux du tirage traité.
+  Seuls les taux cibles de l'affectation finale changent. La vérité sert à la notation seule.
+- Chiffrer les taux, leur seuil de décision (moyenne logarithmique des deux taux, par égalité des coûts
+  de Poisson), les changements et la mIoU. Pour que cet échange suffise à expliquer la baisse, les taux
+  issus de 6 000 points doivent au moins ramener le score à 20 000 points à 0,7549. Un échec ne dit
+  rien du profil angulaire ou de la descente. Sorties dans `runs/E047/`.
 
 ## Bibliographie
 

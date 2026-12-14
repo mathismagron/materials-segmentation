@@ -7,12 +7,20 @@ from scipy.sparse import csr_matrix, diags
 
 from matseg import ajustement as aj
 from matseg import bilan_contours as bilan
-from matseg import contours, controle_couleur as cc
+from matseg import contours, controle_couleur as cc, densite_contours
 from matseg import pics_adaptatifs as pa
 
 
 def ligne(n):
     return diags([1., 1.], [-1, 1], shape=(n, n), format="csr")
+
+
+def test_seuil_de_decision_des_deux_groupes():
+    taux = np.array([.003, .095])
+    limite = densite_contours.seuil(taux)
+    assert np.isclose(pa.kl(limite, taux[0]), pa.kl(limite, taux[1]))
+    theta = limite * np.array([.99, 1.01])
+    assert list(pa.affecter(theta, np.ones(2), taux, np.zeros((2, 3)))) == [0, 1]
 
 
 def test_poids_energie_et_coupe_par_enumeration():
