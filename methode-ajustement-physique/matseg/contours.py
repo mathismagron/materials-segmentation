@@ -69,7 +69,8 @@ def mesurer(d, m, tous, vus, normales):
 
 def ponderer(graphe, normales, marge):
     """Affaiblit les liens selon l'angle des normales et le plus petit doute des deux extrémités."""
-    w = graphe.copy()
+    w = graphe.astype(float, copy=True).tocsr()
+    w.eliminate_zeros()
     i, j = w.nonzero()
     if not len(i):
         return w
@@ -77,7 +78,10 @@ def ponderer(graphe, normales, marge):
     angle = 2 * np.arcsin(np.clip(np.linalg.norm(n[i] - n[j], axis=1) / 2, 0, 1))
     borne = min(4 * np.median(angle), np.pi)
     # 1 - cos(angle) = 2 sin²(angle / 2). Sur des faces planes la médiane peut être nulle.
-    force = (angle > 0).astype(float) if borne == 0 else np.minimum(1, (np.sin(angle / 2) / np.sin(borne / 2)) ** 2)
+    if borne == 0:
+        force = (angle > 0).astype(float)
+    else:
+        force = np.minimum(1, (np.sin(angle / 2) / np.sin(borne / 2)) ** 2)
     doute = np.exp(-marge)
     w.data *= 1 - force * np.minimum(doute[i], doute[j])
     w.eliminate_zeros()

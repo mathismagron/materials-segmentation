@@ -6,8 +6,10 @@ from pathlib import Path
 import numpy as np
 
 from matseg import bilan_contours as bilan
-from matseg import contours, pics, pics_adaptatifs as pa, plafond_contours, reel
+from matseg import contours, etape_c, pics, pics_adaptatifs as pa, plafond_contours, reel
 from matseg.echelle import ECHELLE_RVB
+from matseg.mesures import charger_table
+from matseg.tous_les_points import tirage
 from matseg.transfert_pics import noter
 
 SORTIE = Path("runs/E046")
@@ -68,10 +70,39 @@ def echanger(sortie=Path("runs/E047")):
         print(n, r, flush=True)
 
 
+def communs(sortie=Path("runs/E047")):
+    """Relecture des deux bases sur les mêmes points, sans supposer que les tirages sont emboîtés."""
+    table = charger_table(etape_c.table(OBJET))
+    _, i, j = np.intersect1d(tirage(table, 6000), tirage(table, 20000), return_indices=True)
+    if not len(i):
+        raise ValueError("Aucun point commun aux deux tirages")
+    mesures, bases = [], []
+    for n, idx in ((6000, i), (20000, j)):
+        with np.load(bilan.SORTIE / "reel" / OBJET / str(n) / "cartes.npz") as f, np.load(sortie / f"{n}.npz") as d:
+            if not np.array_equal(d["points"], f["points"]):
+                raise ValueError("Les cartes d'E044 et E047 ne correspondent pas")
+            mesures.append((f["points"][idx], f["y"][idx], f["vus"][idx], f["expose"][idx], d["K"][idx]))
+            bases.append(f[bilan.BASE][idx])
+    if not all(np.array_equal(a, b) for a, b in zip(*mesures)):
+        raise ValueError("Points, annotation, visibilité, exposition ou comptes de pics différents")
+    _, y, vus, expose, _ = mesures[0]
+    z, autre = bases
+    r = {"communs": len(i), "annotes": int((y >= 0).sum()), "exposes": int(expose.sum()),
+         "changements": int((z != autre).sum()), "changements_exposes": int(((z != autre) & expose).sum()),
+         "miou_6000": noter(y, z, vus)["miou"], "miou_20000": noter(y, autre, vus)["miou"]}
+    bilan.ecrire(sortie / "communs.json", r)
+    print(r)
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--echanger", action="store_true", help="E047, échanger les taux au lieu du voisinage")
-    if ap.parse_args().echanger:
+    choix = ap.add_mutually_exclusive_group()
+    choix.add_argument("--echanger", action="store_true", help="E047, échanger les taux au lieu du voisinage")
+    choix.add_argument("--communs", action="store_true", help="relire les cartes d'E047 sur les points communs")
+    args = ap.parse_args()
+    if args.communs:
+        communs()
+    elif args.echanger:
         echanger()
     else:
         SORTIE.mkdir(parents=True, exist_ok=True)

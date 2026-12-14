@@ -331,8 +331,6 @@ Ce que cette méthode apporte aux points ouverts du socle :
     P1 dans le socle, à proposer par une branche `docs/...` selon les résultats.
   - E045 réfute l'espoir de rattraper E037 en gardant les points sûrs d'E042 sur la cafetière à
     20 000 points. La possibilité d'un gain ailleurs reste ouverte.
-- [x] Avec l'annotation d'E040, les corrections des seuls points douteux d'E042 peuvent-elles atteindre
-  E037 à 20 000 points sur `moka_pot` ? Non, même en leur donnant la vérité (E045).
 - [ ] Une vue et P8. Comment proposer des candidats quand aucune observation ne conserve 30 LED valides ?
   Distinguer une zone sans information d'une zone mate. Voir la revue du banc.
 - [ ] Invariance à l'albédo. À géométrie et matériaux fixés, la partition tient-elle si on déplace uniquement les
@@ -376,6 +374,10 @@ E016 répondent en partie à S2, S3, S5 et S6 (voir chaque question).
 
 ### Questions tranchées
 
+- [x] Avec l'annotation d'E040, les corrections des seuls points douteux d'E042 peuvent-elles atteindre
+  E037 à 20 000 points sur `moka_pot` ? Non, même en leur donnant la vérité (E045).
+- [x] Une borne de voisinage proportionnelle à la densité suffit-elle à rattraper la perte d'E042 sur
+  `moka_pot` ? Non aux deux fractions testées (E046).
 - [x] S4. Régularisation spatiale : coupe de graphe sur les pixels ou sur le maillage, superpixels. Une frontière de
   matériau suit souvent une arête ou un changement de normale. Tranché le 2026-12-12 (décision
   du jour, E011) : coupe de graphe par α-expansion sur les 10 plus proches voisins de chaque point de surface.
@@ -1255,10 +1257,10 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E041 | 2026-12-14 | La position explique-t-elle les scores d'E018 sur les géométries de MARTINE ? | Oui à deux morceaux, et tourner la frontière suffit à les faire fusionner |
 | E042 | 2026-12-14 | La descente adaptative place-t-elle mieux la frontière ? | 11 cas sur 16 et recul sur la cafetière à 20 000 points |
 | E043 | 2026-12-14 | Et en gardant E016 aux points exposés ? | 15 cas sur 16, mais échec sur la cafetière |
-| E044 | 2026-12-14 | Les contours aident-ils aux points douteux ? | Protocole fixé, voir la fiche |
+| E044 | 2026-12-14 | Les contours aident-ils aux points douteux ? | Pas de gain des arêtes sur les deux géométries disponibles. Retour à la base sur la cafetière |
 | E045 | 2026-12-14 | Les points douteux suffisent-ils pour égaler E037 sur la cafetière ? | Non à 20 000 points. Même avec la vérité, plafond de 0,6974 contre 0,8387 |
 | E046 | 2026-12-14 | Le plafond du nombre de voisins explique-t-il le recul à forte densité ? | Non. Passer à 8 333 voisins change 3 étiquettes sur 20 000 |
-| E047 | 2026-12-14 | Le recul vient-il du choix des taux des groupes ? | Échange des taux entre les deux densités |
+| E047 | 2026-12-14 | Le recul vient-il du choix des taux des groupes ? | Non. L'échange des taux ne change que 3 étiquettes sur 20 000 |
 
 Gabarit d'une fiche :
 
@@ -4195,8 +4197,11 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   sortie conservent les points, l'exposition, la marge, les points sûrs et chaque étiquetage.
   Les mesures et annotations proviennent des mêmes sources qu'E040. Aucun réglage sur les photos.
 
-- Calcul `38d485a`, protocole géométrique et tests `b8c355f`, sur processeur sous Linux, Python 3.13.
-  La table de la cafetière a été démarrée avant la réorganisation des écritures de `a9b57dd`.
+- Protocole géométrique et tests `b8c355f`, sur processeur sous Linux, Python 3.13.
+  Tables de la cafetière, de `rock` et de `lego` respectivement à `1bc6c64`, `38d485a` et `a3cdf1a`.
+  La table de la cafetière précède la réorganisation des écritures de `a9b57dd`.
+  Prédictions dans le même ordre à `38d485a`, `a3cdf1a` et `a828a41`. Ce dernier sépare le calcul
+  des comptes et la descente pour E046. Aucun changement de paramètre.
   Les deux mIoU de la base reproduisent E042 au dix-millième.
 - Les sept fichiers de MARTINE cités en E040 ont les tailles et empreintes MD5 du catalogue.
   Même fichier d'exclusions et mêmes nombres de couples point-pose qu'E040. Tables entières, sans
@@ -4214,13 +4219,46 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   .venv/bin/python -u -m matseg.bilan_contours controle lego_d8
   ```
 
-  Les commandes sont regroupées ici, les calculs ont été lancés dès que chaque table était disponible.
+  Les commandes sont regroupées ici. Les calculs ont démarré dès que chaque table était disponible.
   Cartes et scores sous `runs/E044/reel/` et `runs/E044/controle/`. La figure et le plafond sont dans E045.
+- B1, deux géométries sur quatre, 6 000 points, intensités simulées. G2 sur ce sous-ensemble uniquement.
+  La base et les deux coupes réussissent les mêmes 5 cas sur 8. Un groupe aux huit essais à une matière.
+  Pour les deux plastiques, pire ARI matière des quatre colorations adverses dans l'ordre plan 1, plan 2, calotte.
+
+  | Géométrie | Base E042 | Sans contour | Arêtes |
+  |---|---|---|---|
+  | `rock` | 0,9487 / 0,9338 / 0,9462 | 0,9480 / 0,9190 / 0,9442 | 0,9480 / 0,9190 / 0,9442 |
+  | `lego` | 0,8445 / 0,6705 / 0,7117 | 0,8433 / 0,6677 / 0,7070 | 0,8445 / 0,6705 / 0,7117 |
+
+  Pour les deux plastiques de `lego`, le contrôle des régions sans appui rejette les 15 coupes par
+  arêtes, couleur alignée comprise. Sur `rock`, les scores de la coupe pondérée rejoignent ceux de la
+  coupe uniforme. Aucun gain du pire ARI sur ces six cas. La plus forte baisse vaut 0,0148.
+- G3, couleur alignée uniquement. Erreurs aux points douteux de `rock`, dans le même ordre, 20, 18 et 9
+  pour la base, 21, 41 et 13 avec ou sans arêtes. Sur `lego`, 25, 62 et 86 pour la base et la coupe par
+  arêtes, 28, 65 et 94 sans contour. Moyenne des six variations relatives, les erreurs augmentent de
+  29,5 % avec arêtes et de 33,9 % sans contour. Le petit dénominateur de `rock` pèse lourd.
+  Le pire ARI aligné passe de 0,9338 à 0,9190 sur `rock` et reste à 0,6793 sur `lego` avec arêtes.
+  À lambda 0,5 et 2, la hausse moyenne avec arêtes vaut 27,7 % et 29,5 %. Le coût nul donne la même
+  hausse à lambda 1. La partie déjà mesurée ne soutient pas l'hypothèse.
 - Sur la cafetière, les deux interprétations du coût donnent les mêmes scores à lambda 1.
   La coupe uniforme passe de 0,7549 à 0,7593 à 6 000 points et de 0,6489 à 0,6521 à 20 000.
   La coupe pondérée produit une région qui gagne des points sans contenir de point sûr.
   Le garde-fou rejette donc la coupe entière aux deux densités et aux trois valeurs de lambda.
   Le score identique à la base ne prouve aucun apport des arêtes. Voir aussi E045.
+- B3. G5 tenu aux deux densités par les deux coupes, avec la réserve du retour à la base pour
+  les arêtes. Un groupe sur `rock` et sur `lego` avec ou sans masque. Les 5 298 et 17 716 points de
+  `lego` hors transparence sont ceux d'E040. Sur la cafetière, lambda 0,5 donne 0,7597 et 0,6520
+  sans contour, lambda 2 redonne 0,7593 et 0,6521. À lambda 1, 36 et 139 points changent sans contour.
+  La marge dépasse ln 20 en 4 845 et 16 136 points sur l'objet entier. Sur les 1 155 et 3 864 points
+  restants, seuls 1 et 5 sont exposés. Les taux d'erreur sur la partie annotée sont dans E045.
+- Les fichiers de `synthetic-cluster` ne sont pas disponibles sur ce poste. Restent les deux contrôles
+  `.venv/bin/python -u -m matseg.bilan_contours controle s04_facettes_d8 s05_rock_d8` et les rendus
+  `.venv/bin/python -u -m matseg.bilan_contours banc`. Impossible de conclure sur G4, ni de valider
+  G2 et G3 sur les quatre géométries. Le témoin fondé sur E043 et l'étape par la couleur ne sont pas
+  implémentés. Les contrôles de couleur alignée ne font pas intervenir la couleur dans la coupe.
+- Vérification sur les 38 simulations et les 6 jeux de photos et densités. Les 396 étiquetages relus
+  depuis les cartes redonnent les scores enregistrés. G1 est tenu, y compris les points sans annotation.
+  Une égalité après rejet d'une coupe ne compte pas comme un progrès.
 
 ### E045. Jusqu'où peut aller une correction limitée aux points douteux ?
 
@@ -4260,6 +4298,9 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   Script de figure au commit `a828a41`. Attention à la taille des groupes. Les points sûrs sont aussi
   les plus nombreux. À 20 000 points, le taux d'erreur est de 13,0 % aux points sûrs et de 13,6 % aux
   points jamais exposés. La marge ne distingue donc guère ces deux risques ici.
+- Contrôle simulé sous A, plafond des deux plans puis de la calotte. Sur `rock`, 0,9812, 0,9727
+  et 0,9742. Sur `lego`, 0,9300, 0,8523 et 0,8689. Sur le deuxième plan de `lego`, 465 des 527
+  erreurs sont figées malgré la vérité disponible en simulation.
 
 ### E046. Croiser la densité et la taille relative du voisinage
 
@@ -4305,6 +4346,24 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   de Poisson), les changements et la mIoU. Pour que cet échange suffise à expliquer la baisse, les taux
   issus de 6 000 points doivent au moins ramener le score à 20 000 points à 0,7549. Un échec ne dit
   rien du profil angulaire ou de la descente. Sorties dans `runs/E047/`.
+
+- Protocole et calcul `c6cf8c3`, `.venv/bin/python -u -m matseg.densite_contours --echanger`.
+  Les deux prédictions de départ reproduisent point par point les cartes d'E044.
+
+  | Points | Taux du groupe bas / haut | Seuil initial | mIoU initiale | Après échange | Étiquettes changées |
+  |---:|---|---:|---:|---:|---:|
+  | 6 000 | 0,001350 / 0,398911 | 0,069886 | 0,7549 | 0,7545 | 1 |
+  | 20 000 | 0,001354 / 0,430305 | 0,074456 | 0,6489 | 0,6491 | 3 |
+
+- Le changement des taux cibles ne suffit pas à expliquer le recul. La mIoU à 20 000 points reste
+  très en dessous de 0,7549. Les trois étiquettes changées ici ne sont pas nécessairement les mêmes
+  qu'en E046.
+- Vérification complémentaire après lecture des résultats, `.venv/bin/python -m matseg.densite_contours --communs`.
+  Les tirages sont emboîtés ici. Points, visibilité, annotation, exposition brute au reflet et nombres de
+  pics identiques sur les 6 000 points communs. En évaluant les deux bases sur ces seuls points,
+  419 étiquettes changent, dont 329 sur les 4 846 exposés. Sur les 5 795 points annotés communs,
+  la mIoU passe de 0,7549 à 0,6462. Le recul ne tient donc pas simplement au changement des points
+  notés. Le profil de correction angulaire et les premières étapes de la propagation restent à isoler.
 
 ## Bibliographie
 

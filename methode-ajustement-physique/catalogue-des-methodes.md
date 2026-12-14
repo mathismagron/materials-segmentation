@@ -53,6 +53,7 @@ Avant la mise à jour du soir :
 | E037 | pics au seuil absolu, exposition pondérée par classe d'angle | modes d'E020 F | coût de Poisson par fenêtre | `pics_angles.py` |
 | E042 | pics d'E037 | modes d'E020 F, comme E037 | propagation et séparation des comptes de Poisson, plus proche point exposé | `pics_adaptatifs.py` |
 | E043 | pics d'E037 pour le nombre, coûts d'E016 | modes d'E020 F, comme E037 | chemin de retraits d'E016 au nombre des pics, aux points exposés, plus proche point exposé ailleurs | `pics_adaptatifs.py` |
+| E044, arêtes | coûts de Poisson d'E042 | groupes effectivement attribués par E042 | coupe pondérée par l'angle des normales et le doute des deux voisins | `contours.py` |
 | couleur* | albédo de Lambert RVB | **reçoit le vrai nombre** | k-moyennes | `banc_cluster.predire` |
 
 E019 (descente au point par coupe de graphe ou par fenêtre à partir des groupes d'E018) est remplacée par E020 et
@@ -126,6 +127,18 @@ n'est pas au tableau de bord.
 - **Limite**. Mieux qu'E037 au contrôle étendu (11 cas réussis sur 16 contre 4) et sur le banc Blender (0,733 et
   0,781 de mIoU contre 0,706). E043 réussit 15 cas sur 16 au contrôle. E042 recule sur `moka_pot` à 20 000 points, E043 y échoue dès 6 000 (0,51). Les
   points jamais exposés au reflet restent extrapolés. Les erreurs de nombre d'E037 restent.
+
+### E044, déplacer une frontière aux points douteux
+
+- **Mesure**. L'écart entre les deux meilleurs coûts de Poisson sert à figer les points sûrs. Les
+  points sans exposition ont une marge nulle. Le graphe à dix voisins écarte les normales opposées.
+- **Décision**. Les arêtes géométriques réduisent le coût de séparation quand les deux extrémités sont
+  douteuses. Comparaison avec la même coupe à poids uniformes. Les couleurs servent aux seuls contrôles.
+- **Limite**. Sur les photos de la cafetière, le contrôle des régions sans appui rejette la coupe par
+  arêtes. E045 montre surtout que corriger les seuls points douteux ne peut pas rattraper E037 à 20 000
+  points. E046 et E047 étudient cette dépendance à la densité. L'annotation reste indicative.
+- **Reproduction**. [Fiches et commandes](TRACKER.md#première-étape-géométrie-sur-la-base-e042).
+  Les contrôles partiels ne sont pas inclus dans le tableau de bord des trois jeux.
 
 ### E023, profils de pics locaux (Mathis)
 
