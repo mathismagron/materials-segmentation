@@ -35,7 +35,8 @@ uv run python -m donnees peindre sneakers relecture_v4 --tier d4 --depuis preann
   Ces vues ont guidé le calcul. Les 82 autres n'ont pas de référence indépendante.
 - Les tests de `tests/test_fusion_sneakers.py` couvrent le voisinage, la fermeture des petits
   intervalles, les marquages protégés, les compléments et la conservation des anciens fichiers.
-  Ils se lancent avec `uv run pytest`. Aucune vérité de référence n'a été publiée pour cet objet.
+  Ils se lancent avec `uv run pytest`. La V4 a été gardée et publiée le 2026-12-14
+  comme vérité en d4 (version 1, étiquette `labels-v3`, voir `docs/annotation.md`).
 
 ## V3 du 2026-12-14, reprise après correction manuelle de la pose 8
 

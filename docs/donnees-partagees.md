@@ -90,12 +90,16 @@ partent de la racine du jeu, comme sur Dataverse. Les images MVS (une seule lumi
   du script de MARTINE (`martine/.archives/*.done`), avec le MD5 de chaque archive et de chaque fichier. Les 23 archives
   ont le MD5 du catalogue de la version 4.0, et les fichiers sur le disque ont tous leur MD5 d'origine. Les éléments
   téléchargés par le paquet (`plate`, `straw_hat`) ont été vérifiés au téléchargement.
-- Sur le dépôt au 2026-12-14 : 16 archives, 24,8 Go. Les objets labellisés : `lego` (gt, d8, d4), `moka_pot`,
-  `plate`, `rock` et `straw_hat` (gt, d8). Plus `docs`, la calibration des LED, la mire et les deux sphères de
-  calibration. `sneakers` n'est pas copié tant que ses labels ne sont pas faits.
+- Sur le dépôt au 2026-12-14 : 18 archives, 34,7 Go. Les objets labellisés : `lego` (gt, d8, d4), `moka_pot`,
+  `plate`, `rock` et `straw_hat` (gt, d8), `sneakers` (gt, d4). Plus `docs`, la calibration des LED, la mire et les
+  deux sphères de calibration.
 - Essai du 2026-12-14 : `assurer martine rock --tiers d8` avec `MATSEG_MARTINE_SOURCE=huggingface`, dans une racine
   vide. 2,2 Go en 38 s, extraction comprise (Dataverse : environ 40 Mo/s). Les 2 960 fichiers (docs, calibration, gt,
   images d8, labels) sont identiques aux originaux.
+- Essai du même jour sur `sneakers` : envoi de 10,2 Go en 3 min 55 s. Le débit de l'envoi monte au fil du transfert,
+  d'environ 11 Mo/s au début à 49 Mo/s mesurés sur la carte réseau. Retéléchargement dans une racine vide avec
+  `HF_XET_HIGH_PERFORMANCE=1` (plus de connexions en parallèle) : 9,5 Go en 2 min, extraction comprise. Les 3 911
+  fichiers sont identiques aux originaux. Les dossiers `controle/` des pré-annotations ne sont pas dans les archives.
 
 ## Le dépôt Hugging Face
 
@@ -106,12 +110,13 @@ déplacé vers une organisation Hugging Face du groupe, qui garde l'historique. 
 le dépôt de code. La fiche du jeu sur Hugging Face donne les licences et l'attribution de MARTINE.
 
 Contenu au 2026-12-14 : `README.md`, `synthetic/commun.tar` et, pour les 12 scènes du banc, `d8.tar` et
-`verite.tar`, soit 25 archives et 9,6 Go (vérifié sur le dépôt). Labels de MARTINE, étiquette `labels-v2`
+`verite.tar`, soit 25 archives et 9,6 Go (vérifié sur le dépôt). Labels de MARTINE, étiquette `labels-v3`
 (`docs/annotation.md`) :
 
 | Objet | Résolutions | Version | Statut |
 |---|---|---|---|
 | `moka_pot` | d8 | 1 | peint sur 3 vues par un membre du groupe, désaccords revus |
+| `sneakers` | d4 | 1 | préannotation V4, reprise à partir de 2 vues peintes, revue sans correction |
 | `lego` | d8, d4 | 0 | préannotation automatique non relue |
 | `plate` | d8 | 0 | préannotation automatique non relue |
 | `rock` | d8 | 0 | préannotation automatique non relue |

@@ -209,7 +209,9 @@ déjà publiés n'ont pas ce réglage et ne changent pas. Les estimations 2D de 
 
 Finalisé en d4 le 2026-12-14 : `finaliser sneakers preannotation_v4 --tiers d4 --relecteur claude`, en 3 min 20 s.
 84 cartes, 16 matières actives sur les faces et les points de vérité. 4,63 % des pixels du masque restent non
-couverts (255), surtout l'intérieur de la chaussure. Pas encore publié sur Hugging Face.
+couverts (255), surtout l'intérieur de la chaussure. Publié le même jour : `martine/sneakers/verite.tar` (0,32 Go)
+et la copie de MARTINE en d4, étiquette `labels-v3`. Archives retéléchargées et comparées à la copie locale :
+identiques.
 
 Essais du 2026-12-14 :
 
