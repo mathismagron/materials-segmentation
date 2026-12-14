@@ -6,7 +6,8 @@
 2. Un relecteur regarde les planches (`vignette` agrandit une région, sous plusieurs éclairages) et écrit pour chaque
    région : `decision` (`peinture`, `preannotation` ou le nom d'un matériau), `portee` (`locale` : seulement les faces
    vues par les pixels de la région ; `zone` : toute la zone d'un seul tenant de la pré-annotation qui la contient,
-   jusqu'aux arêtes vives et aux changements d'apparence), et `raison`.
+   jusqu'aux arêtes vives et aux changements d'apparence), et `raison`. Facultatif : `distance_max_mm`, pour ne garder
+   que les faces proches d'une partie déjà de ce matériau (prolonger un bord sans créer d'îlot).
 3. `appliquer` part de la pré-annotation et n'y change que ce que les décisions demandent. Il refuse s'il reste une
    région sans décision.
 
@@ -280,6 +281,19 @@ def _faces_locales(obj, k, v, u, rayon):
     return candidates[np.sum(obj.maillage.face_normals[candidates] * vers_camera, axis=1) > 0]
 
 
+def _pres_de(obj, faces, cibles, distance):
+    """Garde les faces à moins de `distance` mm d'une face `cibles` : prolonge une pièce sans créer d'îlot plus loin."""
+    if not len(faces) or not len(cibles):
+        return faces[:0]
+    tc = obj.maillage.triangles_center
+    bas, haut = tc[faces].min(0) - distance, tc[faces].max(0) + distance
+    cibles = cibles[np.all((tc[cibles] >= bas) & (tc[cibles] <= haut), axis=1)]
+    if not len(cibles):
+        return faces[:0]
+    d, _ = cKDTree(tc[cibles]).query(tc[faces], distance_upper_bound=distance, workers=-1)
+    return faces[np.isfinite(d)]
+
+
 def appliquer(jeu, objet, annotateur, sortie=None):
     """Part de la pré-annotation et applique les décisions de `decisions.json`. Rend un bilan."""
     debut = time.time()
@@ -305,6 +319,8 @@ def appliquer(jeu, objet, annotateur, sortie=None):
         regions = np.load(base / tier / f"regions_{region['pose']:02d}.npy")
         v, u = np.nonzero(regions == int(region["id"].split("-")[1]))
         locales = _faces_locales(obj, region["pose"], v, u, rayon)
+        if region.get("distance_max_mm") is not None:
+            locales = _pres_de(obj, locales, np.nonzero(faces_pre == cible)[0], region["distance_max_mm"])
         if region["portee"] == "zone":
             if zone_face is None:
                 noeud, n, i, j = _graphe_zones(obj, faces_pre, taille_pixel(obj))

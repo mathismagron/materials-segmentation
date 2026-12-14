@@ -167,6 +167,24 @@ uv run python -m donnees revue-appliquer moka_pot alice
   contient, sans franchir d'arête vive, de changement d'apparence ni de surface que la peinture confirme) et `raison`.
 - `revue-appliquer` part de la pré-annotation, n'y change que ce que les décisions demandent, et écrit
   `alice_revu`. Il refuse tant qu'une région n'a pas de décision.
+- Champ facultatif `distance_max_mm` : ne garde que les faces proches d'une partie déjà de ce matériau. À mettre sur
+  les déplacements de frontière. Sans lui, les pixels d'une région qui débordent d'une petite pièce touchent la
+  surface derrière elle et y créent des îlots, visibles depuis d'autres poses (cas de la soupape de `moka_pot`).
+
+Revue de `moka_pot` (2026-12-14) : peinture de xelema sur les poses 1, 21 et 50, en partant de `preannotation`, revue
+par Claude. La peinture était d'accord avec la pré-annotation à 99,7 %. 7 régions de désaccord, toutes des frontières
+de quelques pixels :
+
+| Région | Peinture contre pré-annotation | Décision | Raison |
+|---|---|---|---|
+| 01-1, 21-1, 21-2 | aluminium contre plastique | peinture, 1 mm | bas de la charnière, brillant : du métal |
+| 01-2 | plastique contre aluminium | peinture, 1 mm | à droite de la charnière, texture sombre et rugueuse de la poignée |
+| 21-3, 50-2 | laiton contre aluminium | peinture, 1 mm | bord jaune de la soupape, que la pré-annotation décalait |
+| 50-1 | plastique contre aluminium | pré-annotation | la bande couvre le bord de la charnière, avec des reflets de métal poli |
+
+Résultat `xelema_revu` : 0,13 % de l'aire change. Accord avec la peinture : 99,91 %, 99,86 % et 99,71 % sur les poses
+1, 21 et 50. Contrôle sur les poses 29, 34 et 77, non peintes : cohérent. Une première application sans limite de
+distance laissait des stries de laiton à droite de la soupape, d'où `distance_max_mm`. Pas encore finalisé ni publié.
 
 Essais du 2026-12-14 :
 
