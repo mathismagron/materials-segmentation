@@ -1262,7 +1262,8 @@ qui sont propres à cette méthode.
 - Tests : 78 dont 2 échecs. `test_revisee::test_portage_pytorch_donne_les_memes_couts` échoue aussi sur
   `methode/ajustement-physique` sans ces changements (écart relatif de l'ordre de 1e-5 entre NumPy et PyTorch). Le second,
   `test_transfert_pics`, venait de ce changement et est corrigé.
-- Vérification dans E057.
+- Vérification dans E057 : aucune prédiction ne change, ni sur le banc lu depuis une racine vide, ni sur la
+  cafetière. Seuls les scores de la cafetière dans `reel` changent, avec trois matières au lieu de deux.
 
 ## Expériences
 
@@ -4434,6 +4435,32 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
 - Objet réel : `uv run python -m matseg.reel moka_pot_d8 --methodes e016_6000` sur la copie locale, tables d'E029.
   Critère : étiquettes identiques à `runs/E029_reel/moka_pot_d8/e016_6000.npy` du dossier principal, nouveaux
   scores contre les labels relus.
+
+- Calcul au commit `715232e`. Commandes, depuis ce dossier :
+
+  ```
+  MATERIALS_SEG_DATA=D:/materials-seg-e057 uv run python -m matseg.banc_cluster s03_croisement --methodes e016_6000 e037_angles_6000 --sortie runs/E057/banc_hf
+  MATERIALS_SEG_DATA=D:/materials-seg-data uv run python -m matseg.banc_cluster s03_croisement --methodes e016_6000 e037_angles_6000 --sortie runs/E057/banc_local
+  MATERIALS_SEG_DATA=D:/materials-seg-data uv run python -m matseg.reel moka_pot_d8 --methodes e016_6000
+  ```
+
+- Banc. La racine vide a reçu `synthetic/commun.tar`, `s03_croisement/d8.tar` et `verite.tar` du dépôt (commit
+  `36c5aa9`, noté dans `scores.json`), puis a construit la table en 91 s. Étiquettes, vérité et scores identiques
+  à ceux de la copie locale pour les deux méthodes. `e016_6000` donne aussi les étiquettes d'E026 point par point
+  (mIoU 0,6638, ARI 0,4538). `e037_angles_6000` : mIoU 0,3849, 2 groupes pour 3 matières.
+- Cafetière. Étiquettes identiques à E029. Les scores changent avec la vérité :
+
+  | Vérité | Matières | Points notés | ARI | mIoU | IoU par matière |
+  |---|---:|---:|---:|---:|---|
+  | Annotation géométrique (E029) | 2 | 5 795 | 0,1918 | 0,5014 | 0,71 / 0,29 |
+  | Labels relus, version 1 | 3 | 6 000 | 0,1872 | 0,3314 | 0,71 / 0,28 / 0 (laiton) |
+
+  Sur les 5 795 points où l'annotation géométrique a un avis, elle s'accorde avec les labels relus à 97,8 %. La
+  soupape en laiton compte 17 points sur 6 000. `e016` ne la sépare pas, d'où une IoU nulle qui tire la mIoU vers
+  le bas. La provenance de `moka_pot` est vide : ses données étaient sur le disque avant le paquet, sans marqueur.
+- Conclusion : lire les données depuis le dépôt ne change aucune prédiction. Les scores de la cafetière dans `reel`
+  ne sont plus comparables à ceux d'E029, à cause de la troisième matière. Les autres méthodes d'E029 restent à
+  renoter sur la cafetière.
 
 ## Bibliographie
 
