@@ -35,12 +35,12 @@ def directions(n, vues, leds, device):
     return l, v
 
 
-def simuler(mat, vues=6, leds=24, famille="ggx", defaut=1., albedo=None):
+def simuler(mat, vues=6, leds=24, famille="ggx", defaut=1., albedo=None, geometrie=None):
     """Rendu avec Fresnel, normales perturbées, échelle par LED, écran et bruit.
     Chaque ligne décrit un point indépendant. Les répétitions d'une matière ont des nuisances distinctes.
     """
     n = len(mat)
-    l, v = directions(n, vues, leds, mat.device)
+    l, v = directions(n, vues, leds, mat.device) if geometrie is None else geometrie
     h = normalize(l+v, dim=-1)
     erreur = torch.randn(n, 1, 1, 3, device=mat.device)*(.021*defaut)
     normale = normalize(erreur + mat.new_tensor([0., 0., 1.]), dim=-1)
