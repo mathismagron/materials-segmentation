@@ -2,14 +2,14 @@
 
 Même prédiction que sur le banc (`banc_cluster.predire`), mêmes densités, mêmes scores. Vérité disponible :
 - plusieurs objets traités ensemble : l'objet d'origine de chaque point (les deux sphères de calibration)
-- un objet dont les labels sont publiés en version 1 au moins sur le dépôt du projet (`moka_pot`, relu) : la matière
-  du point de vérité le plus proche (`matseg.sources.labels_martine`). Remplace l'annotation approximative
-  d'`etape_c.annoter_moka` depuis le 2026-12-14
+- un objet dont les labels sont publiés en version 1 au moins sur le dépôt du projet (`moka_pot` en 3 matières,
+  `sneakers` en 16, relus) : la matière du point de vérité le plus proche (`matseg.sources.labels_martine`).
+  Remplace l'annotation approximative d'`etape_c.annoter_moka` depuis le 2026-12-14
 - sinon, un objet d'une seule matière : tout le point est dans le matériau 0 (`rock`, chaque sphère seule, `lego`
   hors briques transparentes). Les labels en version 0 de `rock` et `lego` sont des préannotations non relues, pas
   utilisées ici
 
-    uv run python -m matseg.reel                    # les 6 cas, toutes les méthodes, sorties dans runs/E029_reel/
+    uv run python -m matseg.reel                    # les 7 cas, toutes les méthodes, sorties dans runs/E029_reel/
 """
 
 import argparse
@@ -31,6 +31,7 @@ CAS = {
     "rock_d8": ("rock_d8",),
     "moka_pot_d8": ("moka_pot_d8",),
     "lego_d8": ("lego_d8",),
+    "sneakers_d4": ("sneakers_d4",),
 }
 METHODES = (("e016", 6000), ("e018", 20000), ("e020_modes", 20000), ("e020_melange", 20000),
             ("e023_pics_locaux", 6000), ("e024_pics_verifies", 6000), ("e027_lobes", 6000), ("e030_placebo", 6000), ("e031_regions", 6000), ("e033_lobes", 6000), ("e033_regions", 6000), ("e034_lobes", 6000), ("e034_regions", 6000), ("e035_lobes", 6000), ("e035_regions", 6000),
@@ -99,7 +100,7 @@ def lancer(cas, methodes=METHODES):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("cas", nargs="*", choices=list(CAS), help="les 6 cas par défaut")
+    ap.add_argument("cas", nargs="*", choices=list(CAS), help="les 7 cas par défaut")
     ap.add_argument("--methodes", nargs="+", help="noms_densité, par exemple e027_lobes_6000 ; toutes par défaut")
     a = ap.parse_args()
     choix = METHODES if not a.methodes else tuple(m for m in METHODES if f"{m[0]}_{m[1]}" in a.methodes)
