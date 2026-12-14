@@ -33,6 +33,14 @@ site de MARTINE et d'un premier regard sur les images. Ils sont à confirmer pen
 | `lego` | un plastique de plusieurs couleurs, des pièces transparentes | oui (d4, d8) | Les pièces transparentes forment un matériau à part |
 | `straw_hat` | paille, ruban de tissu | non | Relief fin |
 
+## Pré-annotation locale
+
+2026-12-14, branche `feat/donnees-partagees`. Les brouillons de `rock`, `plate`, `lego` et `moka_pot` se
+recalculent depuis `donnees/` avec `uv run python -m donnees.preannotation_objets rock plate lego moka_pot`.
+Le dossier `verite/annotation/preannotation/` contient les étiquettes par face et les doutes. Les données restent
+hors dépôt. Aucune signature de relecture ni publication. Le premier essai sur la cafetière confond encore des
+reflets du plastique avec le métal. Il reste à reprendre la poignée et à traiter le chapeau et la chaussure.
+
 ## Règles d'annotation
 
 Elles appliquent P1. En cas de désaccord, `PROJET.md` gagne.
