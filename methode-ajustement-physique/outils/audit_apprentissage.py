@@ -3,9 +3,9 @@ import json
 import os
 from pathlib import Path
 
-os.environ.setdefault("OPENCV_IO_ENABLE_OPENEXR", "1")
-import cv2
 import numpy as np
+import OpenEXR
+from PIL import Image
 
 
 def inventaire(scene):
@@ -34,17 +34,19 @@ def inventaire(scene):
                 raise ValueError(str(fichier))
         if i in (0, 42, 83):
             for j in (0, 15, 29):
-                x = cv2.imread(str(images / f"lighting_{j:02d}.exr"), -1)
-                if x is None or x.shape != (*forme, 3) or not np.isfinite(x).all():
+                x = OpenEXR.File(str(images / f"lighting_{j:02d}.exr")).channels()["RGB"].pixels
+                if x.shape != (*forme, 3) or not np.isfinite(x).all():
                     raise ValueError(f"{images} LED {j}")
         cible = verite / pose / "materiau.png"
         if cible.exists():
-            y = cv2.imread(str(cible), -1)
-            if y is None or y.shape != forme or y.max() > k or not y.any():
+            with Image.open(cible) as png:
+                y = np.asarray(png)
+            if y.shape != forme or y.max() > k or not y.any():
                 raise ValueError(str(cible))
             vues.append(np.bincount(y.ravel(), minlength=k + 1)[1:])
-    return dict(**effectifs, cartes=len(vues), poses_multi=sum(int((v > 0).sum() > 1) for v in vues),
-                poses_multi_1pct=sum(int((v >= v.sum() * .01).sum() > 1) for v in vues))
+    return dict(**effectifs, cartes=len(vues),
+                poses_multi=sum(int((v > 0).sum() > 1) for v in vues) if vues else None,
+                poses_multi_1pct=sum(int((v >= v.sum() * .01).sum() > 1) for v in vues) if vues else None)
 
 
 def couverture(table):
@@ -84,6 +86,10 @@ if __name__ == "__main__":
     tables = {p.name: couverture(p) for p in sorted((base / "derived/mesures").glob("*_d8_50000"))}
     if not scenes or not tables:
         raise FileNotFoundError("Vérifier MATERIALS_SEG_DATA, synthetic-cluster et derived/mesures")
-    bilan = json.dumps(dict(scenes=scenes, tables=tables), indent=2)
+    descriptions = [json.loads((base / "synthetic-cluster" / nom / "verite/scene.json").read_text(encoding="utf-8"))
+                    for nom in scenes]
+    variantes = {cle: len({json.dumps(d[cle], sort_keys=True) for d in descriptions})
+                 for cle in ("camera", "poses", "leds", "graine", "materiaux")}
+    bilan = json.dumps(dict(scenes=scenes, variantes=variantes, tables=tables), indent=2)
     (sorties / "bilan.json").write_text(bilan, encoding="utf-8")
     print(bilan)
