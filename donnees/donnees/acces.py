@@ -28,7 +28,9 @@ def assurer(jeu, objet, tier="d8", verite=True):
     base = commun.racine() / jeu
     if jeu == "martine":
         martine.assurer(objet, tier)
-        if verite and not _assurer_hub(jeu, objet, "verite", base / objet / "verite/materiaux.json", obligatoire=False):
+        if verite and not hub.configure():
+            print("Hugging Face : MATSEG_HF_DEPOT non défini, labels non cherchés")
+        elif verite and not _assurer_hub(jeu, objet, "verite", base / objet / "verite/materiaux.json", obligatoire=False):
             print(f"Hugging Face : pas encore de labels pour {objet}")
         return base
     _assurer_hub(jeu, None, "commun", base / "calibration/lights/anisotropic.json")

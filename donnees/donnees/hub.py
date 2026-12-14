@@ -13,6 +13,10 @@ DEPOT_DEFAUT = ""
 TYPE = "dataset"
 
 
+def configure():
+    return bool(os.environ.get("MATSEG_HF_DEPOT", DEPOT_DEFAUT))
+
+
 def depot():
     nom = os.environ.get("MATSEG_HF_DEPOT", DEPOT_DEFAUT)
     if not nom:
