@@ -80,8 +80,8 @@ déplacé vers une organisation Hugging Face du groupe, qui garde l'historique. 
 `DEPOT_DEFAUT` dans `donnees/donnees/hub.py`. Chaque membre a son compte et son jeton (`HF_TOKEN`), jamais écrits dans
 le dépôt de code. La fiche du jeu sur Hugging Face donne les licences et l'attribution de MARTINE.
 
-Contenu au 2026-12-14 : `README.md`, `synthetic/commun.tar`, `synthetic/s07_bol/d8.tar` et
-`synthetic/s07_bol/verite.tar`, envoyés pour tester la chaîne. Les autres scènes restent à envoyer.
+Contenu au 2026-12-14 : `README.md`, `synthetic/commun.tar` et, pour les 12 scènes du banc, `d8.tar` et
+`verite.tar`, soit 25 archives et 9,6 Go (vérifié sur le dépôt). Pas encore de labels de MARTINE.
 
 Organisation proposée :
 
