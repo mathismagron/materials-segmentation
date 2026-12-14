@@ -52,10 +52,12 @@ def voisins(tous, normales, k_max):
     distance, indice = np.empty((len(tous), k_max), np.float32), np.empty((len(tous), k_max), np.int32)
     for a in range(0, len(tous), LOT):  # par lots : à 20 000 points, la requête entière dépasse 0,8 Go
         d, j = arbre.query(tous[a : a + LOT], k_max)
-        distance[a : a + LOT], indice[a : a + LOT] = d.reshape(-1, k_max), j.reshape(-1, k_max)
-    if normales is not None:
-        oppose = (normales[indice] * normales[:, None]).sum(2) <= 0
-        distance[oppose] = np.inf
+        d, j = d.reshape(-1, k_max), j.reshape(-1, k_max)
+        if normales is not None:
+            # À 20 000 points, normales[indice] hors de la boucle prendrait à lui seul 1,2 Go.
+            oppose = (normales[j] * normales[a : a + LOT, None]).sum(2) <= 0
+            d[oppose] = np.inf
+        distance[a : a + LOT], indice[a : a + LOT] = d, j
     return distance, indice
 
 

@@ -53,6 +53,16 @@ def test_normales_opposees_ne_se_melangent_pas():
     assert np.allclose(theta[y == 1], 0.15) and np.allclose(theta[y == 0], 0)
 
 
+def test_filtre_des_normales_independant_des_lots(monkeypatch):
+    p = grille(11)
+    n = np.random.default_rng(42).standard_normal(p.shape)
+    d, j = pa.voisins(p, None, 25)
+    d[(n[j] * n[:, None]).sum(2) <= 0] = np.inf
+    monkeypatch.setattr(pa, "LOT", 7)
+    df, jf = pa.voisins(p, n, 25)
+    assert np.array_equal(d, df) and np.array_equal(j, jf)
+
+
 def test_frontiere_courbe_du_controle():
     p = grille()
     y = cc.matiere(p, cc.COURBE)

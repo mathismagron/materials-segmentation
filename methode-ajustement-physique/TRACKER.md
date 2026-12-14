@@ -1187,6 +1187,9 @@ qui sont propres à cette méthode.
   chaque pose à la suite et remet les mesures dans l'ordre des points une fois par colonne. Le format
   ne change pas. Deux tests vérifient l'égalité avec le résultat en mémoire sur une scène jouet
   et la permutation d'une colonne par tranches. Aucun gain de temps chiffré sur un même objet.
+- Pour la descente E042 à 20 000 points, filtrer les normales opposées dans les mêmes lots que
+  les distances évite de matérialiser 50 millions de vecteurs en une seule fois. Test de comparaison
+  exacte des indices et distances avec le calcul global.
 
 ## Expériences
 
