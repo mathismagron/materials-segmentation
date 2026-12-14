@@ -215,8 +215,10 @@ d'intérieur et en classes sémantiques). Détails dans le rapport d'état de l'
 
 Détail, chiffres et sources : `docs/donnees-partagees.md`.
 
-- MARTINE se télécharge depuis Harvard Dataverse, objet par objet et résolution par résolution, avec le script du
-  dépôt de MARTINE. On ne le recopie pas.
+- MARTINE se télécharge depuis Harvard Dataverse, objet par objet et résolution par résolution, dans une version
+  figée (4.0). On ne le recopie pas.
+- Le paquet commun `donnees/` télécharge ce qui manque au moment où une méthode en a besoin, et publie sur le dépôt
+  Hugging Face.
 - Un dépôt de données public sur Hugging Face porte ce qui est à nous : le banc de synthèse, en une archive par scène
   et par résolution, et les labels des objets réels. Ces labels sont des données dérivées de MARTINE, publiées sous sa
   licence CC BY 4.0, avec attribution.
@@ -332,7 +334,7 @@ ancienne décision. Les décisions propres à une méthode sont dans son `TRACKE
 | 2026-12-12 | L'ajustement physique reste une piste sur sa branche. `main` ne valide aucune méthode pour l'instant (P6) | Choix des encadrants |
 | 2026-12-12 | Maillages des autres objets de MARTINE et BRDF MERL acceptés, téléchargés seulement au moment voulu | Réponse des encadrants. Place disque limitée |
 | 2026-12-13 | Une branche de tâche se fusionne dans la branche de sa méthode sans demande de fusion. La demande de fusion relue ne reste obligatoire que vers `main`. Précise la décision du 2026-12-11 sur le travail en branches | Demande d'un membre du groupe |
-| 2026-12-14 | Données partagées : un dépôt de données public sur Hugging Face porte le banc de synthèse et les labels des objets réels. MARTINE se télécharge depuis Harvard Dataverse avec le script de MARTINE, sans être recopié. Chaque membre garde un cache local rempli à la demande (`docs/donnees-partagees.md`). Remplace, pour le banc, l'archivage sur Google Drive prévu dans `docs/banc-synthese.md` (branche `feat/banc-synthese`) | Place disque insuffisante, données identiques pour tous, accès depuis le cluster. Google Drive limite les requêtes et demande un accès OAuth à chacun |
+| 2026-12-14 | Données partagées : un dépôt de données public sur Hugging Face porte le banc de synthèse et les labels des objets réels. MARTINE se télécharge depuis Harvard Dataverse, version 4.0 figée, sans être recopié. Le paquet `donnees/` fait les téléchargements à la demande. Chaque membre garde un cache local rempli à la demande (`docs/donnees-partagees.md`). Remplace, pour le banc, l'archivage sur Google Drive prévu dans `docs/banc-synthese.md` (branche `feat/banc-synthese`) | Place disque insuffisante, données identiques pour tous, accès depuis le cluster. Google Drive limite les requêtes et demande un accès OAuth à chacun |
 | 2026-12-14 | Résolutions : d8 et d4, d2 sur quelques objets et scènes, pas de d1 | MARTINE n'a pas de d1 en MVPS. Un rendu en d1 coûte 64 fois le d8 |
 | 2026-12-14 | Annotation des objets réels : une seule fois, sur le maillage scanné, à partir de masques peints sur quelques vues. Les cartes par vue se calculent par projection. Format identique à la vérité du banc, publié et versionné (`docs/annotation.md`). Précise la décision du 2026-12-11 sur l'annotation (Q11) | Tout le groupe évalue sur la même vérité terrain. Une annotation 3D donne les 84 vues à toutes les résolutions |
 

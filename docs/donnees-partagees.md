@@ -56,7 +56,10 @@ Source : README du dépôt https://github.com/martine-benchmark/martine-dataset,
   `python scripts/download_data.py --objects rock --mvps --groundtruth --tiers d4 --out <MATERIALS_SEG_DATA>/martine`.
 - Options utiles : `--dry-run` pour connaître la taille avant de télécharger, `--subset_poses` pour une partie des
   poses en d2, `--calibration` pour les LED et les sphères.
-- La vitesse de Dataverse n'a pas été mesurée.
+- Le paquet `donnees/` n'exécute pas ce script. Il lit le catalogue de la version 4.0 du jeu sur Dataverse
+  (508 fichiers, relevé le 2026-12-14) et télécharge les mêmes archives, nommées `<objet>_<modalité>_<tier>_partNNNN.tar`
+  et rangées par élément (`rock/mvps/d8`, `rock/gt`, `calibration/lights`). Leurs chemins partent de la racine du jeu.
+  Figer la version garde les mêmes données pour tout le groupe, même si MARTINE publie une version 5.
 
 Licence : CC BY 4.0 pour les données. Elle permet de redistribuer et de modifier les données, à condition de :
 
@@ -105,19 +108,57 @@ LICENSE.md, README.md     licences, attribution de MARTINE, version du banc et d
   code.
 - **Envoi** : `hf upload` ou `upload_folder`, qui découpe les gros envois en plusieurs commits.
 
-## Téléchargement automatique
+## Téléchargement automatique : le paquet `donnees/`
+
+Code commun à toutes les méthodes, dans `donnees/` à la racine, avec son propre environnement (`pyproject.toml`).
+Sa place dans le socle reste à valider (« Points à trancher »).
 
 Une fonction, `assurer(jeu, objet, tier)`, appelée par le code de chaque méthode avant de lire un objet :
 
-- pour `martine` : lance le script de MARTINE si les images ou la vérité terrain manquent, puis télécharge et
-  décompresse `martine/<objet>/verite.tar` depuis Hugging Face
-- pour `synthetic` : télécharge et décompresse `synthetic/<scene>/<tier>.tar` et `verite.tar`
-- ne fait rien si les fichiers sont déjà là
-- écrit sous `MATERIALS_SEG_DATA`, dans l'arborescence actuelle, si bien que le reste du code ne change pas
-- une commande à part vide le cache, objet par objet ou en entier
+- pour `martine` : télécharge depuis Dataverse les archives qui manquent (images MVPS de la résolution, vérité terrain,
+  calibration des LED), vérifie leur MD5, les extrait, puis prend les labels sur Hugging Face s'ils existent. Les deux
+  fichiers de `docs/` de MARTINE viennent de son dépôt GitHub, à un commit fixé
+- pour le banc (`jeu` = nom de son dossier, `synthetic` ou `synthetic-cluster`) : télécharge et extrait
+  `synthetic/commun.tar`, `synthetic/<scene>/<tier>.tar` et `synthetic/<scene>/verite.tar`
+- ne fait rien si les fichiers sont déjà là. Les données téléchargées avant ce paquet sont reconnues et gardées
+- écrit sous `MATERIALS_SEG_DATA/<jeu>/`, dans l'arborescence actuelle, si bien que le reste du code ne change pas
+- reprend une archive coupée, et refait une extraction interrompue
+- note dans `MATERIALS_SEG_DATA/.donnees/marqueurs/` la source de chaque élément (version de Dataverse ou commit du
+  dépôt Hugging Face) et la liste exacte des fichiers écrits
 
-Le téléchargement depuis Hugging Face passe par `huggingface_hub` (`hf_hub_download`), qui garde un cache, reprend un
-envoi coupé et attend tout seul en cas de dépassement des limites de requêtes.
+`vider` ne supprime que les fichiers listés dans ces marqueurs. Une donnée locale (rendu brut, fichier ajouté à la
+main, donnée téléchargée avant le paquet) n'est jamais supprimée.
+
+Mode d'emploi, depuis `donnees/` :
+
+```
+uv sync
+uv run python -m donnees assurer martine rock moka_pot --tiers d8 d4
+uv run python -m donnees assurer synthetic s07_bol --tiers d8
+uv run python -m donnees spheres
+uv run python -m donnees etat
+uv run python -m donnees vider martine rock
+uv run python -m donnees publier synthetic-cluster --quoi commun d8 verite
+uv run python -m donnees publier martine moka_pot --quoi verite
+```
+
+Depuis le code d'une méthode : ajouter le paquet à son environnement (`uv add --editable ../donnees` depuis le
+dossier de la méthode), puis `from donnees import assurer` et `assurer("martine", "rock", "d8")` avant de lire.
+
+Variables d'environnement :
+
+| Variable | Rôle |
+|---|---|
+| `MATERIALS_SEG_DATA` | racine des données, comme avant |
+| `MATSEG_HF_DEPOT` | dépôt Hugging Face (`organisation/nom`), tant qu'il n'est pas écrit dans `donnees/donnees/hub.py` |
+| `MATSEG_HF_REVISION` | branche, étiquette ou commit du dépôt à lire, `main` par défaut. Une étiquette (`labels-v1`) fige les données d'une expérience |
+| `HF_TOKEN` | jeton Hugging Face, ou `hf auth login` une fois. Obligatoire pour publier. Pour lire, il relève les limites de requêtes |
+
+Sur le cluster : lancer `assurer` sur le nœud de connexion, avec `MATERIALS_SEG_DATA` sur scratch, puis soumettre la
+tâche.
+
+Mesuré le 2026-12-14 sur `s07_bol` en d8 : l'archive des images et du maillage fait 0,71 Go (2 691 fichiers), celle de
+la vérité 0,10 Go (513 fichiers), contre 2,2 Go sur le disque avec les rendus bruts. Empaquetage en 4 s.
 
 ## Format des labels des objets réels
 
@@ -151,9 +192,9 @@ Comment produire ces labels : `docs/annotation.md`.
 
 ## Points à trancher
 
-- Où vit le code commun (`assurer`, outil d'annotation, projection des labels). Proposition : un dossier `donnees/` à
-  la racine de `main`, avec son propre `pyproject.toml`, comme `banc-synthese/`. Aujourd'hui, le socle ne prévoit du
-  code que dans les méthodes.
+- Où vit le code commun (`assurer`, outil d'annotation, projection des labels). Proposition, déjà suivie par cette
+  branche : un dossier `donnees/` à la racine de `main`, avec son propre `pyproject.toml`, comme `banc-synthese/`.
+  Aujourd'hui, le socle ne prévoit du code que dans les méthodes.
 - Le nom de l'organisation Hugging Face et la liste de ses membres.
 - La licence du banc de synthèse. Proposition : CC BY 4.0, comme MARTINE.
 - Les objets et les scènes à passer en d2.
