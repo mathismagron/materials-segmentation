@@ -66,8 +66,12 @@ class Scene:
 def charger_scene(objet, tier="d8", retournement_w=True, modele_led="anisotropic", decalage_led=0, base=None, jeu="martine"):
     """Caméras et LED d'un objet. Les trois options servent aux contre-épreuves, `base` évite de recharger le maillage.
 
-    `jeu` : sous-dossier de `MATERIALS_SEG_DATA` au format de MARTINE, par exemple `synthetic-cluster` pour le banc.
+    `jeu` : sous-dossier de `MATERIALS_SEG_DATA` au format de MARTINE, par exemple `synthetic` pour le banc. Ce qui
+    manque est téléchargé d'abord (`matseg.sources`).
     """
+    from matseg.sources import assurer
+
+    assurer(jeu, objet, tier)
     martine = racine() / jeu
     dossier = martine / objet / "mvps" / tier
     sfm = json.loads((dossier / "sfm.json").read_text())

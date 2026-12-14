@@ -6,12 +6,18 @@ requires-python = ">=3.13,<3.14"
 dependencies = [
     "embreex>=4.4.0.post1",
     "matplotlib>=3.11.2",
+    "matseg-donnees",
     "numpy>=2.5.5",
     "openexr>=3.5.5",
     "scipy>=1.18.1",
     "torch>=2.15.0",
     "trimesh>=5.2.4",
 ]
+
+# Paquet commun des données (docs/donnees-partagees.md), pris sur la branche qui le porte tant qu'il n'est pas sur
+# main. Une fois fusionné et reçu ici, remplacer par : matseg-donnees = { path = "../donnees", editable = true }
+[tool.uv.sources]
+matseg-donnees = { git = "https://github.com/mathismagron/materials-segmentation", subdirectory = "donnees", rev = "478720eec53a07bc6909ae4097f714bed83842a6" }
 
 [dependency-groups]
 dev = [

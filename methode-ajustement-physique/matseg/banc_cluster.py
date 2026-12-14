@@ -1,7 +1,8 @@
 """E026 : toutes les méthodes de la branche sur les mêmes mesures du banc de synthèse rendu sur le cluster.
 
 Le banc `synthetic-cluster` est au format de MARTINE (`mvps/d8`, `gt/`, calibration). On le lit avec `charger_scene`
-en changeant seulement la racine, comme une méthode lirait MARTINE. La table des mesures est construite en mémoire
+en changeant seulement la racine, comme une méthode lirait MARTINE. Ce qui manque est téléchargé depuis le dépôt
+Hugging Face du projet (`matseg.sources`), publié depuis cette même copie. La table des mesures est construite en mémoire
 (la place manque sur le disque), complétée par les ombres du plateau, puis chaque méthode reçoit les mêmes mesures.
 
 Seul `noter` lit `verite/` : les faces des points pour la matière, `couleur_pcd.npy` pour la couleur. La géométrie du
@@ -29,8 +30,9 @@ from matseg import descente, groupes, pics, pics_angles
 from matseg.diffus import charger
 from matseg.echelle import ECHELLE_RVB
 from matseg.mesures import OMBRE, charger_scene, lisser_normales, racine, rassembler
+from matseg.sources import BANC, assurer, provenance
 
-JEU = "synthetic-cluster"
+JEU = BANC
 SORTIE = Path("runs/E026")
 SCENES = ("s00_sphere_mate", "s00_sphere_brillante", "s00_ensemble", "s01_sphere_coupee", "s02a_tache_3",
           "s02b_tache_10", "s02c_bande", "s03_croisement", "s04_facettes", "s05_rock", "s06a_reflets",
@@ -83,6 +85,7 @@ def table(nom, n_points=POINTS, graine=0):
 def construire(nom, n_points=POINTS, graine=0):
     """Table des mesures d'une scène du banc, en mémoire, et faces des points tirés (pour la notation seule)."""
     scene = charger_scene(nom, "d8", jeu=JEU)
+    assurer(JEU, nom, "d8", verite=True)
     points, faces = trimesh.sample.sample_surface(scene.maillage, n_points, seed=graine)[:2]
     points = np.asarray(points)
     n_geo = np.asarray(scene.maillage.face_normals[faces])
@@ -211,6 +214,7 @@ def verite(noms, faces, tables):
     """Matière (0 à K-1, numérotée à la suite d'une scène à l'autre) et couleur de base de chaque point tiré."""
     y, couleur, decalage = [], [], 0
     for nom, f, t in zip(noms, faces, tables):
+        assurer(JEU, nom, "d8", verite=True)
         dossier = racine() / JEU / nom / "verite"
         nuage = np.load(racine() / JEU / nom / "gt" / "gt_pcd.npy")
         tires = np.sort(np.random.default_rng(0).choice(len(t["debut"]) - 1, len(f), replace=False))
@@ -272,7 +276,7 @@ def lancer(nom, methodes=METHODES):
             resultats[cle] = {**scores(y, z, vus, id_couleur), "secondes": secondes, "points": int(len(tous)),
                               "part_vus": round(float(vus.mean()), 4), "info": info}
             print(nom, cle, {c: v for c, v in resultats[cle].items() if c != "info"}, flush=True)
-    sortie = {"scene": nom, **preparation, "resultats": resultats}
+    sortie = {"scene": nom, **preparation, "donnees": provenance(JEU, noms), "resultats": resultats}
     (dossier / "scores.json").write_text(json.dumps(sortie, indent=1, ensure_ascii=False, default=float), encoding="utf-8")
 
 
@@ -325,7 +329,8 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("scenes", nargs="*")
     ap.add_argument("--bilan", action="store_true")
-    ap.add_argument("--jeu", default=JEU, help="synthetic pour les variantes à géométrie dégradée (s08), rendues en local")
+    ap.add_argument("--jeu", default=JEU, help="synthetic pour les variantes à géométrie dégradée (s08), rendues en "
+                    "local et absentes du dépôt")
     ap.add_argument("--methodes", nargs="+", help="noms_densité, par exemple e016_20000 ; toutes par défaut")
     ap.add_argument("--sortie", type=Path, help="dossier d'un nouvel essai (E042), à la place de runs/E026")
     a = ap.parse_args()

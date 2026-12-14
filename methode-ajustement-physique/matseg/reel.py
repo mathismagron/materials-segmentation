@@ -2,9 +2,12 @@
 
 Même prédiction que sur le banc (`banc_cluster.predire`), mêmes densités, mêmes scores. Vérité disponible :
 - plusieurs objets traités ensemble : l'objet d'origine de chaque point (les deux sphères de calibration)
-- `moka_pot_d8` : l'annotation approximative d'`etape_c.annoter_moka`, notée sur les points qui ont un avis
-- un objet d'une seule matière : tout le point est dans le matériau 0 (`rock`, chaque sphère seule, `lego` hors
-  briques transparentes, qui ne sont pas annotées)
+- un objet dont les labels sont publiés en version 1 au moins sur le dépôt du projet (`moka_pot`, relu) : la matière
+  du point de vérité le plus proche (`matseg.sources.labels_martine`). Remplace l'annotation approximative
+  d'`etape_c.annoter_moka` depuis le 2026-12-14
+- sinon, un objet d'une seule matière : tout le point est dans le matériau 0 (`rock`, chaque sphère seule, `lego`
+  hors briques transparentes). Les labels en version 0 de `rock` et `lego` sont des préannotations non relues, pas
+  utilisées ici
 
     uv run python -m matseg.reel                    # les 6 cas, toutes les méthodes, sorties dans runs/E029_reel/
 """
@@ -18,6 +21,7 @@ import numpy as np
 
 from matseg import banc_cluster as bc
 from matseg import etape_c
+from matseg.sources import labels_martine, provenance
 
 SORTIE = Path("runs/E029_reel")
 CAS = {
@@ -42,13 +46,25 @@ def donnees(noms, n_points):
     return d, tous, normales, vus, bornes
 
 
-def verite(cas, tous, bornes):
-    """Matière de chaque point, -1 sans avis."""
+def verite(cas, tous, bornes, detail=False):
+    """Matière de chaque point, -1 sans avis. Avec `detail`, aussi ce qui la fournit."""
+    y, origine = _verite(cas, tous, bornes)
+    return (y, origine) if detail else y
+
+
+def _verite(cas, tous, bornes):
     if len(CAS[cas]) > 1:
-        return np.repeat(np.arange(len(CAS[cas])), np.diff(bornes))
-    if cas == "moka_pot_d8":
-        return etape_c.annoter_moka(tous)
-    return np.zeros(len(tous), int)
+        return np.repeat(np.arange(len(CAS[cas])), np.diff(bornes)), {"source": "objet d'origine de chaque point"}
+    nom = CAS[cas][0]
+    if not nom.startswith("sphere_"):
+        objet, tier = nom.rsplit("_", 1)
+        y, fiche = labels_martine(objet, tier, tous)
+        if y is not None:
+            avis = y >= 0
+            y[avis] = np.unique(y[avis], return_inverse=True)[1].ravel()
+            return y, {"source": f"labels publiés de {objet}", "version": fiche["version"],
+                       "statut": fiche.get("statut", ""), "materiaux": [m["nom"] for m in fiche["materiaux"]]}
+    return np.zeros(len(tous), int), {"source": "une seule matière"}
 
 
 def lancer(cas, methodes=METHODES):
@@ -58,7 +74,7 @@ def lancer(cas, methodes=METHODES):
     resultats = json.loads(chemin.read_text(encoding="utf-8"))["resultats"] if chemin.exists() else {}
     for n_points in sorted({n for _, n in methodes}):
         d, tous, normales, vus, bornes = donnees(CAS[cas], n_points)
-        y = verite(cas, tous, bornes)
+        y, origine = verite(cas, tous, bornes, detail=True)
         avis = y >= 0
         np.savez(dossier / f"verite_{n_points}.npz", y=y, vus=vus, tous=tous)
         for methode, n in methodes:
@@ -75,7 +91,9 @@ def lancer(cas, methodes=METHODES):
                      part_vus=round(float(vus.mean()), 4), info=info)
             resultats[cle] = r
             print(cas, cle, {c: v for c, v in r.items() if c != "info"}, flush=True)
-            chemin.write_text(json.dumps({"cas": cas, "objets": list(CAS[cas]), "resultats": resultats}, indent=1,
+            objets = [o if o.startswith("sphere_") else o.rsplit("_", 1)[0] for o in CAS[cas]]
+            chemin.write_text(json.dumps({"cas": cas, "objets": list(CAS[cas]), "verite": origine,
+                                          "donnees": provenance("martine", objets), "resultats": resultats}, indent=1,
                                          ensure_ascii=False, default=float), encoding="utf-8")
 
 

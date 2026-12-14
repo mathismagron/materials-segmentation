@@ -132,6 +132,27 @@ uv sync
 uv run pytest
 ```
 
+Les données n'ont pas à être copiées à la main. Depuis le 2026-12-14, `matseg/sources.py` passe par le paquet
+commun `donnees` (`docs/donnees-partagees.md`, depuis la racine du dépôt) : avant de lire un objet ou une scène, ce
+qui manque sous `MATERIALS_SEG_DATA` est téléchargé depuis le dépôt Hugging Face du projet
+(https://huggingface.co/datasets/Xelema/materials-segmentation), ou depuis Dataverse pour MARTINE en secours. Ce qui
+est déjà sur le disque est gardé, sans accès au réseau.
+
+- Banc de synthèse : dossier `synthetic-cluster/`, la copie publiée sur le dépôt. Le dossier local `synthetic/` de
+  certains disques contient un autre rendu (variantes s08, essais), qui n'est pas sur le dépôt.
+- MARTINE : `martine/<objet>/`. `matseg.reel` note avec les labels publiés en version 1 au moins (`moka_pot`). Les
+  versions 0 (`lego`, `rock`...) sont des préannotations non relues et ne sont pas utilisées.
+- Version des données : `MATSEG_HF_REVISION=labels-v3` (une étiquette du dépôt) les fige pour une expérience. Le
+  `scores.json` du banc et des objets réels note la révision demandée et la source de chaque élément (`donnees`).
+- Vulcan : les nœuds de calcul n'ont pas Internet. Télécharger d'abord sur le nœud de connexion, avec
+  `MATERIALS_SEG_DATA` sur scratch, par exemple `uv run python -m donnees assurer martine moka_pot --tiers d8`
+  ou `uv run python -m donnees assurer synthetic-cluster s03_croisement`, puis soumettre le calcul.
+- Modal : `modal_vitesse.py` ne lit que des extraits dérivés (`derived/extraits/`), pas les données publiées. Rien
+  ne change pour lui.
+
+Le paquet `donnees` est pris, dans `pyproject.toml`, sur le commit de la branche qui le porte (`feat/donnees-partagees`,
+demande de fusion #3 vers `main`). Une fois fusionné dans `main` puis reçu ici, le remplacer par `../donnees`.
+
 Les commandes de chaque étape sont dans `mesures-par-point.md`. Les sorties vont dans `runs/`, qui n'est pas
 versionné. Le bilan de la revue (E015 à E017) se régénère avec `uv run python -m matseg.bilan`, dans
 `runs/E015_bilan/`.
