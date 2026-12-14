@@ -9,7 +9,8 @@ Une des méthodes du projet, sur la branche `methode/ajustement-physique`. Le pr
 - Un ajustement physique par objet cherche quelques lobes de reflet partagés. Chaque point a sa propre couleur
   diffuse, ajustée pour chaque hypothèse de matériau. L'invariance à la couleur se vérifie par le contrôle d'E032,
   obligatoire pour toute méthode.
-- Un encodeur appris par point est prévu en complément. Il n'est pas commencé.
+- Un encodeur expérimental à une vue compare le point seul à son voisinage (E051 et E052).
+  Il distingue deux finitions connues en simulation. Il reste hors de la chaîne.
 
 La proposition complète est dans `proposition-methode.md`. Elle n'est pas validée par les encadrants.
 
@@ -18,6 +19,10 @@ du 2026-12-14. Le [bilan du 2026-12-13](etat-et-perspectives.md) détaille les a
 calendrier jusqu'au 2027-01-26.
 
 ## État au 2026-12-14
+
+[Encodeur spatial et pilote Vulcan](encodeur-spatial.md). La correction des gains et le retrait du
+diffus dominent le résultat. Apport modeste du voisinage, recul sur les îlots et sensibilité aux gris
+extrêmes. Le pilote E053 est prêt pour un essai limité, sans soumission.
 
 [Diagnostic avant entraînement](diagnostic-entrainement.md). E049 vérifie les données et le cas à une vue.
 E050 entraîne sur CPU une sonde à deux finitions connues, hors chaîne. Elle gagne près du reflet mais
@@ -71,7 +76,7 @@ expérimentaux. E016 reste la chaîne par défaut. Voir les [fiches et commandes
 | Points jamais vus | E038 (`matseg/prolongement.py`). Sur les facettes, changer uniquement la propagation d'E016 améliore la justesse mais ne tient pas le critère de stabilité fixé. Hors chaîne |
 | Effet du seuil des pics | E039. Retirer le doublement du diffus évite les six fausses séparations sur huit essais à une matière, même sans correction angulaire. Calibration absolue à vérifier sur le réel |
 | Frontière adaptative et combinaison avec E016 | E042 et E043 (`matseg/pics_adaptatifs.py`). Le nombre vient des pics, la frontière d'une descente par propagation et séparation, ou d'E016 aux points exposés. Meilleures sur le contrôle et le banc, recul sur `moka_pot`. Hors chaîne |
-| D à H. Encodeur appris, hybride, palier à une vue, validation, références | Sonde binaire E050 uniquement. Segmentation apprise et validation à faire |
+| D à H. Encodeur appris, hybride, palier à une vue, validation, références | E050 à E052, classification binaire simulée. Segmentation apprise et validation à faire |
 
 Deux chaînes existent dans `matseg/chaine.py` :
 

@@ -167,4 +167,3 @@ if __name__ == "__main__":
     fichier = "bilan_reserve.json" if args.reserve else "bilan.json"
     (args.dossier / fichier).write_text(json.dumps(bilan, indent=2), encoding="utf-8")
     print("Critères du pilote tenus", bilan["passage"])
-

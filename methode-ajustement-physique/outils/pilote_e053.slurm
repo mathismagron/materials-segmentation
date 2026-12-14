@@ -18,4 +18,3 @@ export OMP_NUM_THREADS=2
 export PYTHONNOUSERSITE=1
 nvidia-smi
 "$python_env" -u -m matseg.pilote_local --sortie "runs/E053/${SLURM_JOB_ID:?}"
-

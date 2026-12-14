@@ -110,4 +110,3 @@ def rendre(zone, y, defauts, famille="ggx", variantes=3):
     spec = lobe(n, zone.v, zone.l, alpha, famille)
     m = (a[:variantes, ..., None, :]*(p[..., None]/math.pi) + spec[..., None])*gain[..., None]
     return torch.minimum((m + bruit[:variantes]).clamp_min(0), plafond[..., None])
-

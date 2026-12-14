@@ -72,4 +72,3 @@ class Encodeur(nn.Module):
             contexte.append((z*poids[..., None]).sum(-2))
         return torch.stack([self.seul(contexte[0]).squeeze(-1),
                             self.spatial(torch.cat(contexte, dim=-1)).squeeze(-1)])
-

@@ -48,6 +48,8 @@ Bilan d'ensemble, leçons et perspectives : [etat-et-perspectives.md](etat-et-pe
   l'annotation depuis le 2026-12-13.
 - Pas commencé : rugosité variable (S17), relief fin (S14), BRDF mesurées MERL (S15).
   Première sonde supervisée à une vue (E049 et E050), hors chaîne. [Diagnostic](diagnostic-entrainement.md).
+  [Encodeur spatial](encodeur-spatial.md) E051 et E052. Critère du pilote tenu après correction des LED.
+  Les petits îlots et les gris extrêmes restent fragiles. E053 préparé, sans soumission.
 - Calcul : les parties lourdes tournent avec le même code sur processeur et sur GPU (E017).
 - Rendus Blender : la variante E024 localise les deux finitions sur la sphère et la tache de 3 % sans
   connaître K. Elle recule face à E016 sur le croisement de trois matériaux. Voir E023 à E025.
@@ -206,6 +208,8 @@ Ce que cette méthode apporte aux points ouverts du socle :
   Pistes et limites dans le [diagnostic](diagnostic-entrainement.md). Reste à comparer sur le banc.
 - [ ] Une représentation locale à une vue peut-elle gagner hors du cône sans augmenter la sensibilité à
   l'albédo ? E050 ne le permet pas au point isolé.
+  E052 le permet contre la référence initiale sur deux plastiques simulés. Reste à tester la
+  généralisation aux peintures extrêmes et aux photos, face au témoin à projection identique.
 - [ ] S9. La forme des objets du jeu de synthèse importe-t-elle ? Si oui, passer à des objets réalistes (Objaverse).
   Premier élément (E009) : elle pèse sur la couverture du reflet. Un objet à faces planes comme `lego` a une
   couverture en marches, très inégale d'une vue à l'autre. Les objets courbes `rock` et `sneakers` ont une
@@ -438,6 +442,7 @@ qui sont propres à cette méthode.
 | 2026-12-14 | E044, première étape limitée aux arêtes de la géométrie. Comparer les deux lectures du coût aux points douteux exposés | La note donne une formule avec le coût de lumière en 3.3 et indique aussi un coût nul en 3. P1 reste inchangé. La couleur alignée ne sert ici qu'à simuler les entrées |
 | 2026-12-14 | Garder les essais E044 à E047 hors chaîne et ne pas proposer de modification de P1 à ce stade | Aucun gain des arêtes sur les cas mesurés. Les erreurs déjà figées limitent le gain possible sur la cafetière. Le contrôle et le banc restent incomplets |
 | 2026-12-14 | E049 et E050 restent exploratoires sur CPU. Conserver les rendus pour l'évaluation | Un seul dispositif et une forte instabilité à la clarté diffuse. Aucun choix d'architecture de groupe |
+| 2026-12-14 | E052 permet la préparation de E053 seulement. Maintenir les deux têtes et le témoin physique à projection identique | Le gain spatial est faible et les îlots reculent. Pas de validation sur photos |
 
 ## Journal
 
@@ -1264,6 +1269,17 @@ qui sont propres à cette méthode.
   en simple précision. Tolérances inchangées. Avec les deux contrôles de la sonde,
   `.venv/Scripts/python.exe -m pytest -q -rs` donne 77 réussites avec les données. GPU non testé.
   La sonde utilise les angles de NumPy. Aucun score historique de segmentation recalculé.
+
+### 2026-12-14 Encodeur avec contexte spatial
+
+- Codex pour Mathis, branche `exp/E051-encodeur-spatial` dérivée de la branche E049 à `acd3ab9`
+  pour conserver la sonde, les contrôles et la correction numérique. E051 puis E052 sur CPU.
+  Résultats, limites et reproduction dans [la note](encodeur-spatial.md). Préparation de E053.
+  La chaîne de segmentation par défaut n'est pas modifiée.
+- Sur Windows, `.venv/Scripts/python.exe -m pytest -q -rs` avec la racine des données donne 84 réussites.
+  Sept tests sur le nouveau code, dont l'ordre des LED et des voisins, les masques, la correction
+  des gains, le diffus idéal et la relecture des poids. Suite, vérifier les gains sur de vraies images,
+  réduire le lissage des îlots et tester le chemin CUDA.
 
 ## Expériences
 
@@ -4497,6 +4513,12 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   Nouvelle exécution des deux essais avec projection en double et plancher au niveau du bruit noir.
   Garder les mêmes critères et tirages, ajouter un témoin analytique avec la même projection
   et un passage du réseau sur les mesures non corrigées. Il s'agit d'une vérification sur les mêmes données.
+- Relecture finale à `60fbddb`, commandes de la section « Reproduction CPU » de
+  [la note](encodeur-spatial.md), avec `.venv/Scripts/python.exe`. E051 échoue encore
+  (GGX hors cône 62,53 %, bascules 9,34 %). E052 tient le critère sur 5 698 centres.
+  GGX et Beckmann, exactitude de 86,75 et 76,46 %, bascules de 6,13 et 6,68 %.
+  Le témoin à projection identique atteint 85,97 et 74,89 %. Le changement de gris extrême
+  fait basculer 19,07 % des prédictions spatiales. Conserver les deux têtes et les six poids.
 
 ### E053. Pilote de calcul sur Vulcan, préparation sans soumission
 
@@ -4505,6 +4527,10 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   Préparer une seule tâche, indépendante des données, avec contrôle de parité avant entraînement,
   puis trois graines avec et sans pénalité. Aucun job soumis dans cette séance.
   Comparer ensuite les six poids en local avec le même évaluateur, sur des poses encore réservées.
+- Code `e18df43`. `.venv/Scripts/python.exe -m matseg.pilote_local --essai-cpu --sortie runs/E053/verification`.
+  Les six modèles de trois pas ont été relus. Validation syntaxique de `outils/pilote_e053.slurm`
+  avec `bash -n`. Le pilote utilise uniquement PyTorch. Version CUDA, roues, ressources et
+  soumission à vérifier sur Vulcan. Protocole dans [la note](encodeur-spatial.md).
 
 ## Bibliographie
 
@@ -4659,6 +4685,9 @@ ou des extraits, sauf mention :
   (https://doi.org/10.1109/TPAMI.2016.2623613). BRDF de chaque pixel dans un dictionnaire.
 
 ## Prochaines étapes
+
+Après E052, contrôler la stabilité des gains par pose sur les sphères, évaluer les petites régions à
+plusieurs densités et comparer E053 aux six modèles de E052 sur les poses réservées si le pilote est lancé.
 
 Après E049 et E050, proposition à discuter dans le [diagnostic](diagnostic-entrainement.md).
 Comparer point et voisinage à budget égal avec changement de clarté et de bruit séparés.

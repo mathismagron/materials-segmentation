@@ -67,4 +67,3 @@ if __name__ == "__main__":
     for penalite in args.penalites:
         for graine in args.graines:
             entrainer(args.device, graine, args.pas, args.lot, penalite, args.sortie, args.corrige)
-
