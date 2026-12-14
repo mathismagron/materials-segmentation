@@ -27,8 +27,8 @@ RAPPORT = 3.0
 SENSIBILITE = [(g, POINTS_PAR_MORCEAU) for g in range(1, 5)] + [(0, 1250), (0, 5000)]
 
 
-def mesurer(d, m):
-    """Pour chaque mesure : est-elle un pic, est-elle dans la bande du reflet, dans la bande témoin."""
+def mesurer(d, m, *, doublement=True):
+    """Pics et bandes du reflet et du témoin. E037 retire le doublement et garde le seul seuil absolu."""
     n, i = len(d["n0"]), d["i"]
     n0 = d["n0"][i].astype(np.float32)
     h = normer(d["l"] + d["v"][:, None].astype(np.float32))
@@ -41,7 +41,7 @@ def mesurer(d, m):
     assez = np.bincount(point[base], minlength=n) >= MESURES_LOIN_MINI
     mat = np.clip(a, 0, None)[i][:, None] * p
     retenue = ((d["drapeaux"] & ~np.uint8(SATURE)) == 0) & (p > 0.2) & assez[i][:, None]
-    pic = gris - mat >= np.maximum(mat, EXCES_MINI)
+    pic = gris - mat >= (np.maximum(mat, EXCES_MINI) if doublement else EXCES_MINI)
     return {"pic": pic, "reflet": retenue & (theta <= CONE), "temoin": retenue & (theta > LOIN), "point": point, "theta": theta, "sature": d["drapeaux"] == SATURE, "diffus": np.clip(a, 0, None)}
 
 

@@ -20,7 +20,7 @@ import numpy as np
 
 from matseg import ajustement as aj
 from matseg.etape_b import BRUIT_NOIR, COULEURS
-from matseg.mesures import N_LED, normer
+from matseg.mesures import normer
 
 DEFAUTS = {
     "normale_deg": 5.0,
@@ -54,8 +54,12 @@ def beckmann(nl, nv, nh, vh, alpha):
     return np.where(nl > 0, D * G / (4 * nv), 0.0)
 
 
-def simuler(d, points, mats, materiau, couleur, rng, defauts=DEFAUTS, detail=None):
-    """Valeurs en réflectance absolue. `mats` : (rugosité de Beckmann, F0 par canal, métal). `points` : ceux de `d`."""
+def simuler(d, points, mats, materiau, couleur, rng, defauts=DEFAUTS, detail=None, *, palette=COULEURS, rng_bruit=None):
+    """Valeurs en réflectance absolue. `mats` : (rugosité de Beckmann, F0 par canal, métal). `points` : ceux de `d`.
+
+    Seuls le bruit proportionnel et le noir utilisent `rng_bruit`. Par défaut on poursuit le tirage de `rng`
+    pour reproduire E015 et E032 à l'identique.
+    """
     bruit_n = defauts["part_lisse"] * champ_lisse(points, rng) + np.sqrt(1 - defauts["part_lisse"] ** 2) * rng.standard_normal(points.shape)
     n = normer(d["n0"] + np.tan(np.radians(defauts["normale_deg"])) / 1.177 * bruit_n)
     if detail is not None:
@@ -77,9 +81,11 @@ def simuler(d, points, mats, materiau, couleur, rng, defauts=DEFAUTS, detail=Non
             diffus = c / np.pi * (1 - k * (1 - c) ** 5) * (1 - k * (1 - nv[z]) ** 5)
             if defauts["diffus_as"]:
                 diffus = 28 / (23 * np.pi) * c * (1 - (1 - c / 2) ** 5) * (1 - (1 - nv[z] / 2) ** 5) * (1 - f0.mean())
-            valeur = valeur + COULEURS[couleur[d["i"][z]]][:, None, :] * diffus[..., None]
+            valeur = valeur + palette[couleur[d["i"][z]]][:, None, :] * diffus[..., None]
         m[z] = valeur
-    m = m * (1 + defauts["gain"] * rng.standard_normal(N_LED))[None, :, None]
+    m = m * (1 + defauts["gain"] * rng.standard_normal(nl.shape[1]))[None, :, None]
     m = m * np.where(rng.random(nl.shape) < defauts["ombres_manquees"], 0.2, 1.0)[..., None]
-    m = m * (1 + defauts["bruit"] * rng.standard_normal(m.shape, dtype=np.float32))
-    return (m + BRUIT_NOIR * rng.standard_normal(m.shape, dtype=np.float32)).astype(np.float32)
+    if rng_bruit is None:
+        rng_bruit = rng
+    m = m * (1 + defauts["bruit"] * rng_bruit.standard_normal(m.shape, dtype=np.float32))
+    return (m + BRUIT_NOIR * rng_bruit.standard_normal(m.shape, dtype=np.float32)).astype(np.float32)

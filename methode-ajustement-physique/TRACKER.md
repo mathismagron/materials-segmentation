@@ -15,7 +15,7 @@ Règles :
 - chaque décision est datée, avec sa raison. Une décision qui en remplace une autre le dit
 - une question tranchée est cochée et renvoie à la décision ou à l'expérience qui la tranche
 
-## État au 2026-12-13
+## État au 2026-12-14
 
 Bilan d'ensemble, leçons et perspectives : [etat-et-perspectives.md](etat-et-perspectives.md).
 
@@ -69,6 +69,18 @@ Bilan d'ensemble, leçons et perspectives : [etat-et-perspectives.md](etat-et-pe
   tiennent pas. La couleur ne dirige pas
   leurs séparations, mais elle change le bruit, et ces méthodes, qui coupent déjà une matière par la géométrie,
   basculent. La fuite par la forme du diffus est fermée par construction (E034).
+- E036 à E039. En simulation sur deux autres formes, le contrôle d'E032 peut être tenu en gardant un
+  seul groupe ou grâce à la position seule. E037 retrouve le nombre mais manque de précision. La propagation
+  d'E016 aux points invisibles amplifie parfois un petit changement sur les points vus. Aucun changement de chaîne.
+  Dans les huit essais à une matière, retirer le seuil relatif au diffus suffit à éviter les fausses séparations.
+- E040 sur trois objets réels. E037 atteint 0,839 de mIoU sur la cafetière à 20 000 points mais recule
+  face à E020 F à 6 000. E041 sur les géométries réelles avec intensités simulées reproduit le biais
+  d'E018. Les frontières d'E037 peuvent rester stables tout en étant fausses.
+- E042 et E043. Les pics gardent le nombre. Une descente par propagation et séparation place mieux la frontière :
+  11 cas réussis sur 16 au contrôle étendu contre 4, mIoU de 0,733 contre 0,706 sur le banc Blender, mais recul sur
+  `moka_pot` à 20 000 points. Garder E016 aux seuls points exposés au reflet (E043) donne 15 cas réussis sur 16 et 0,781
+  sur le banc, mais échoue sur `moka_pot`. Les points jamais exposés au reflet (jusqu'à 36 % de la surface) restent extrapolés. Aucun changement
+  de chaîne.
 - La suite est dans « Prochaines étapes », en fin de document.
 
 ## Glossaire
@@ -307,10 +319,18 @@ Ce que cette méthode apporte aux points ouverts du socle :
   - Complément proposé le 2026-12-13 dans [la revue du banc](revue-critique-banc.md). Comparer les pics par
     occasion de les voir, à plusieurs échelles. Les deux sphères seules ne testent pas la localisation d'une
     frontière. Contrôler aussi une surface lisse coupée en deux et un objet à facettes d'une seule matière.
+- [ ] S24. Les contours (arêtes du maillage, puis couleur) peuvent-ils placer une frontière là où la lumière ne
+  tranche pas, sans jamais couper un matériau par sa couleur ?
+  - Ouverte le 2026-12-14 avec xelema, après E042 et E043 : les points jamais exposés au reflet portent l'essentiel
+    des erreurs restantes. Principe : un contour ne compte qu'en proportion du doute de la lumière, le nombre de
+    matériaux et les points sûrs restent ceux de la lumière.
+  - Note : [piste-frontiere-par-contours.md](piste-frontiere-par-contours.md). Essai : E044. Touche la lecture de
+    P1 dans le socle, à proposer par une branche `docs/...` selon les résultats.
 - [ ] Une vue et P8. Comment proposer des candidats quand aucune observation ne conserve 30 LED valides ?
   Distinguer une zone sans information d'une zone mate. Voir la revue du banc.
 - [ ] Invariance à l'albédo. À géométrie et matériaux fixés, la partition tient-elle si on déplace uniquement les
   frontières de couleur diffuse ? Voir le contrôle du maillage de `s03` dans la revue du banc.
+  E032 teste les couleurs. E036 ajoute un tirage du seul bruit de mesure et une autre frontière de matière.
 - [ ] S23. Que doit fournir la segmentation à DyNSR pour l'améliorer, et comment mesurer le gain ?
   - Contexte : à terme, une segmentation des matériaux doit contraindre les sorties de DyNSR (`PROJET.md`). Il ne
     s'agit pas de refaire DyNSR. Notes du 2026-12-14, tirées d'une lecture du code et de l'article (hors dépôt),
@@ -352,7 +372,8 @@ E016 répondent en partie à S2, S3, S5 et S6 (voir chaque question).
 - [x] S4. Régularisation spatiale : coupe de graphe sur les pixels ou sur le maillage, superpixels. Une frontière de
   matériau suit souvent une arête ou un changement de normale. Tranché le 2026-12-12 (décision
   du jour, E011) : coupe de graphe par α-expansion sur les 10 plus proches voisins de chaque point de surface.
-  Reste à juger : le graphe sans arêtes entre faces opposées (E016, « Prochaines étapes »).
+  Reste à juger : le graphe sans arêtes entre faces opposées (E016, « Prochaines étapes »). E038 montre
+  qu'à étiquettes observées identiques, changer la propagation modifie fortement le résultat sur `s04`.
 - [x] S7. LED proches : atténuation en 1/d², anisotropie d'émission, direction qui varie sur l'objet. Faut-il compenser
   avec la calibration avant tout regroupement ? Oui : chaque mesure est divisée par
   l'éclairement calculé avec la calibration des LED (position, intensité, anisotropie), dès la table des mesures
@@ -389,6 +410,12 @@ qui sont propres à cette méthode.
 | 2026-12-13 | Sur le banc, les ombres du plateau sont ajoutées aux mesures à partir de sa géométrie, lue dans `verite/scene.json`, pour toutes les méthodes (E024, E026) | Le plateau occulte les LED basses et n'est pas dans le maillage donné. C'est le dispositif, pas la matière. Sur MARTINE, il faudra le déduire des poses |
 | 2026-12-13 | E027 est figée au commit `ef8fea4` et n'entre pas dans la chaîne par défaut, qui reste E016. Les scènes du banc du cluster sont des données de développement pour E027, plus des données de test | E028 : la méthode sur-segmente le réel. Remarque de xelema contre le sur-apprentissage. À relire par le groupe |
 | 2026-12-13 | E030 et E031 restent hors de la chaîne par défaut, qui reste E016. Toute constante de décision nouvelle doit être physique ou tirée de l'objet traité, pas réglée sur le banc | E030 et E031 : critères figés non tenus. La statistique placebo est informative (diagnostic d'E030), mais E031 coupe `lego` par la couleur. Proposition de l'agent, à relire par le groupe |
+| 2026-12-13 | Dans E036, rapporter séparément stabilité et justesse. Conserver E032 pour la comparaison historique | Une sortie constante est stable. À 6 000 points, E018 ne peut proposer qu'une seule frontière, entièrement déterminée par les positions. Sa justesse doit se comparer au découpage sans photométrie |
+| 2026-12-14 | Garder E037 et les deux prolongements d'E038 hors chaîne | Les critères annoncés ne sont pas atteints sur les facettes. Deux géométries simulées ne suffisent pas à juger le transfert |
+| 2026-12-14 | Maintenir cette décision après E040 et E041. Comparer à densité égale et publier les deux densités | Le classement sur la cafetière change avec le nombre de points. Le seuil absolu est sensible à l'échelle et le plan transverse de lego reste mal placé |
+| 2026-12-14 | Garder E042 et E043 hors chaîne. E016 reste la chaîne par défaut | E042 : 11 cas réussis sur 16 au contrôle étendu (C1) et recul sur `moka_pot` à 20 000 points (C4). E043 : `moka_pot` à 0,51 contre 0,71 pour E020 F (C4) |
+| 2026-12-14 | Essayer de placer les frontières par les contours (arêtes du maillage d'abord, couleur ensuite), seulement en cas de doute de la lumière et avec un poids qui suit ce doute. Le nombre de matériaux et les points sûrs restent décidés par la lumière seule | Choix de xelema après E042 et E043 : la lumière ne dit rien sur les points jamais exposés au reflet, où se concentrent les erreurs. Éviter qu'un matériau soit coupé par sa couleur (P1). Protocole E044, note `piste-frontiere-par-contours.md` |
+| 2026-12-14 | Sur le PC de xelema, calculer dans la VM sur des tables réduites copiées sur son disque local (`outils/reduire_table.py`) | Le montage du dossier de données renvoie des lectures courtes et des erreurs de bus sur les tables de plus d'un gigaoctet |
 
 ## Journal
 
@@ -1053,6 +1080,81 @@ qui sont propres à cette méthode.
   `methode/ajustement-physique` à sa demande, sans demande de fusion (`AGENTS.md`, section 4). La branche de tâche
   reste à supprimer, sur le dépôt distant aussi, une fois la fusion poussée.
 
+### 2026-12-13 Contrôle du bruit et de la géométrie
+
+- Un agent à la demande de Mathis, branche `exp/E036-controle-geometrie-bruit`. Reprise depuis la branche
+  de méthode à jour, qui contient les essais de Mathis renumérotés E022 à E025 et les travaux jusqu'à E035.
+- E036 ajoute un témoin géométrique et un second tirage de bruit au contrôle. Les archives brutes du banc sont
+  présentes sur ce poste, les tables MARTINE ne le sont pas. Reste à reprendre le protocole sur les tables réelles.
+
+### 2026-12-14 Résultats des contrôles et limites de la propagation
+
+- Même séance, un agent à la demande de Mathis, `exp/E036-controle-geometrie-bruit`. E036, E037 et E038 ont
+  chacune leur protocole commité avant leur calcul. Les deux dernières sont exploratoires. Les commandes,
+  résultats et réserves sont dans les fiches. Le tableau de bord des trois jeux ne contient pas ces contrôles.
+- Données. Les archives EXR ont servi à obtenir les observations utilisables. Les intensités de ce contrôle
+  sont simulées, y compris pour `s05_rock`. Les tests sur le vrai `rock_d8` et sur `lego_d8` restent à faire.
+- Vérification sur Windows dans l'environnement du projet. Avec la racine du banc seule, le test sur les photos
+  de `lego` échoue faute de `sfm.json`. Sans `MATERIALS_SEG_DATA`, `.venv\Scripts\python.exe -m pytest -q -rs`
+  donne 50 tests réussis, celui sur les photos ignoré. Les bilans relus depuis les étiquettes d'E036 et E037
+  sont identiques aux originaux. Sur une scène jouet à 64 points, 8 vues et 30 LED, les six simulations d'E032
+  avec le code modifié redonnent les mêmes intensités bit à bit qu'au commit `6d2c249`.
+- E039 isole les changements d'E037. Le gain sur le plastique unique vient du retrait du doublement du
+  diffus. Reste à le vérifier sur le réel, où le seuil absolu dépend de la calibration.
+
+### 2026-12-14 Transfert sur MARTINE
+
+- Un agent à la demande de Mathis, sur `exp/E036-controle-geometrie-bruit`. Reprise à `18e5878`.
+  Les sept archives utiles ont été téléchargées hors dépôt depuis Harvard Dataverse. Tailles et empreintes
+  MD5 conformes à l'API, 6 103 080 960 octets. Les trois tables sont construites. Les photos de `lego`
+  permettent désormais d'exécuter le test de calibration. Les 53 tests passent avec `MATERIALS_SEG_DATA` défini.
+- E040 évalue des prédictions sur les photos. E041 change les intensités sur la même géométrie.
+  Les résultats sont séparés du tableau de bord historique pour conserver le protocole d'E029.
+  Les 48 scores d'E040 recalculés depuis les prédictions correspondent aux fichiers enregistrés.
+  Reste à étudier les points mal couverts de `lego` et à faire relire l'annotation de la cafetière.
+
+### 2026-12-14 Pics pour le nombre, frontière adaptative, combinaison avec E016
+
+- Un agent à la demande de xelema, branche `exp/E042-pics-et-frontieres`, partie de `exp/E036-controle-geometrie-bruit`
+  (`c591d7e`). E042 et E043, fiches figées et commitées avant leurs calculs (`ad66e36`, `0aeba41`). E043 a été conçue
+  après lecture de `s04` dans B1, puis testée sur le banc Blender et les photos, non vus.
+- Recherche : la propagation et séparation de [Polzehl et Spokoiny 2006](https://doi.org/10.1007/s00440-005-0464-1)
+  estime un paramètre constant par morceaux, cas de Poisson compris, avec un seuil qui suit la quantité de preuve.
+  C'est ce qui manquait à la coupe de graphe d'E019. Constantes de l'article, sans réglage. Ajouts propres : la
+  frontière courbe du contrôle (`deux_matieres_courbe`) et le diagnostic des erreurs aux points exposés ou non.
+- Résultats dans les fiches. La descente adaptative divise par 2 à 6 les erreurs aux points exposés et passe de 4 à
+  11 cas réussis sur 16 au contrôle étendu, sans fausse séparation. Elle recule sur `moka_pot` à 20 000 points. La
+  combinaison E043 est la meilleure sur le banc Blender (mIoU 0,781 contre 0,706) mais échoue sur `moka_pot`.
+  Rien n'entre dans la chaîne.
+- Calcul dans la VM Linux du PC de xelema (4 cœurs, 6 Go), PyTorch 2.15 pour processeur. Le montage du dossier de
+  données renvoie des lectures courtes et des erreurs de bus : tables réduites sur le disque local par
+  `outils/reduire_table.py`, généralisé à toutes les colonnes et à l'API publique de NumPy 2.5. E016 prend de 50 à
+  140 s par prédiction à 6 000 points. Le PC s'est mis deux fois en veille pendant les calculs.
+- Tests : `tests/test_pics_adaptatifs.py`. Toute la suite passe dans la VM sauf `tests/test_revisee.py` : écart
+  relatif de 3e-4 entre PyTorch et NumPy sur une colonne de `gris`, avec PyTorch 2.15 sous Linux. Non lié à E042,
+  à vérifier sur le PC Windows.
+- Reste : borner la descente par l'exposition réunie (densité), comprendre l'échec d'E016 sur `moka_pot`, le nombre de
+  matériaux sur `s03`, `s06a` et `s07`, et l'hybride sur `s00_ensemble` (mémoire).
+
+### 2026-12-14 Stratégie après E042 et E043, contours et modèle appris
+
+- Un agent à la demande de xelema, sur `exp/E044-frontiere-par-contours`. Échange sur la suite, résumé ici.
+- Limites mises en évidence : les points jamais exposés au reflet (jusqu'à 36 % de la surface), les couples de
+  matériaux que ce dôme ne sépare peut-être pas (S15, test MERL à faire), le nombre de matériaux sur `s03`, `s06a`
+  et `s07`, et un seul objet réel annoté.
+- Contours : xelema retient l'idée de trancher par la couleur ou l'arête, seulement en cas de vrai doute et avec un
+  poids qui suit ce doute (décision du jour, S24, note `piste-frontiere-par-contours.md`, fiche E044 avant calcul).
+- Modèle appris : ajouter des statistiques de pics ou de lobes faites à la main n'est plus prometteur. Ce qui sert
+  à un modèle appris : la table des mesures par point (son entrée), le simulateur par point sur géométrie réelle
+  (ses données), les contrôles (son juge), la descente d'E042 et la décision du nombre contre des placebos (E030)
+  pour regrouper ses signatures. Proposition, non décidée : un petit encodeur d'ensemble par point, entraîné de zéro
+  par contraste sur le simulateur rendu plus réaliste (BRDF MERL, métaux colorés, saturation, erreurs de normales,
+  dispositifs tirés au hasard), puis adapté au réel sans étiquette en demandant la même signature aux deux moitiés des
+  poses d'un point. Fine-tuner un gros modèle d'image (SAM, DINOv2) pour décider du matériau est déconseillé : pas de
+  données multi-éclairage annotées, et ces modèles apprennent la couleur. Ils pourraient servir plus tard à affiner
+  une frontière au pixel.
+- Reste : coder E044 et ses deux scènes, puis le calcul. Annoter un objet réel neuf.
+
 ### 2026-12-14 Lecture de DyNSR en vue de l'intégration
 
 - Auteur : un agent, à la demande de xelema. Branche : `docs/pistes-dynsr`, partie de `methode/ajustement-physique`.
@@ -1066,6 +1168,14 @@ qui sont propres à cette méthode.
   l'article, et le F0 appris par point reste actif par défaut alors que le commentaire du code conseille de le fixer.
   À signaler aux encadrants avant de partir de ce code.
 - Reste : tester une méthode de segmentation sur 1 LED par pose (prochaines étapes, point 10).
+
+### 2026-12-14 Reprise du protocole E044 sur la méthode à jour
+
+- Un agent à la demande de Mathis, branche `exp/E044-controle-aretes`, partie de `a506aa7`.
+  Intégration de la suite E036 à E044 jusqu'à `894853b`. Les deux branches avaient ouvert une question S23.
+  S23 reste celle de la méthode sur DyNSR. La question sur les contours devient S24.
+- Le test de concordance PyTorch et NumPy échoue aussi sous Linux sur ce poste avant modification.
+  Reste à isoler l'écart, à implanter le contrôle géométrique et à le mesurer.
 
 ## Expériences
 
@@ -1103,6 +1213,21 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E027 | 2026-12-13 | Un lobe par point à amplitude libre, avec le nombre de matériaux par les ancres, tient-il les cas qu'aucune méthode ne tient seule ? | sur le banc, en développement : mIoU de 0,849, 12 nombres justes sur 13, bande, bol, croisement et métaux colorés trouvés. Échec sur deux sphères isolées. Réglée en regardant le banc |
 | E028 | 2026-12-13 | E027 figée tient-elle sur des données non vues ? | géométrie dégradée : meilleure mIoU (0,668 contre 0,520 au mieux), mais la plus grande perte face au maillage exact (0,19). Réel : non, elle sur-segmente la sphère brillante (3), `moka_pot` (5) et `lego` (3). La décision du nombre ne se transpose pas |
 | E029 | 2026-12-13 | Sur le réel, avec le lanceur du banc, quelle méthode sépare le mieux sans inventer ? Et un tableau de bord par capacité | E020 F la meilleure sur le réel (deux sphères, `moka_pot` à 0,78, `lego` d'une pièce). E024 la plus sobre. E027 la dernière. Tableau de bord et catalogue des méthodes |
+| E030 | 2026-12-13 | Peut-on fusionner les groupes d'E027 contre des frontières placebo ? | La sur-segmentation diminue mais le nombre reste fragile |
+| E031 | 2026-12-13 | Et en partant de petites régions ? | Les deux sphères sont séparées, mais la couleur coupe `lego` |
+| E032 | 2026-12-13 | La couleur change-t-elle les partitions ? | E018 tient le contrôle initial sur les deux objets, voir la réserve d'E036 |
+| E033 | 2026-12-13 | Retirer plus de formes diffuses suffit-il ? | Échec sur le plastique unique |
+| E034 | 2026-12-13 | Une normale libre par vue aide-t-elle ? | Test unitaire tenu, contrôle de couleur échoué |
+| E035 | 2026-12-13 | Corriger les gains des LED et les ombres suffit-il ? | Le contrôle reste en échec |
+| E036 | 2026-12-14 | Que disent la position seule, le bruit seul et une autre coupe ? | En tournant le plan, E018 passe à un seul groupe sur les deux formes |
+| E037 | 2026-12-14 | Corriger les pics par angle aide-t-il ? | Nombre juste 24 fois sur 24, frontières insuffisamment précises |
+| E038 | 2026-12-14 | Quel rôle jouent les points jamais vus ? | Sur une coupe de `s04`, ils concentrent 710 des 764 changements entre A et B |
+| E039 | 2026-12-14 | Est-ce le seuil ou la correction angulaire qui évite les fausses séparations ? | Avec ou sans correction, retirer le doublement du diffus fait passer les fausses séparations de 6 sur 8 à 0 |
+| E040 | 2026-12-14 | Les pics se transposent-ils aux photos ? | E037 améliore la cafetière à 20 000 points seulement. E018 coupe le plastique de lego à cette densité |
+| E041 | 2026-12-14 | La position explique-t-elle les scores d'E018 sur les géométries de MARTINE ? | Oui à deux morceaux, et tourner la frontière suffit à les faire fusionner |
+| E042 | 2026-12-14 | La descente adaptative place-t-elle mieux la frontière ? | 11 cas sur 16 et recul sur la cafetière à 20 000 points |
+| E043 | 2026-12-14 | Et en gardant E016 aux points exposés ? | 15 cas sur 16, mais échec sur la cafetière |
+| E044 | 2026-12-14 | Les contours aident-ils aux points douteux ? | Protocole fixé, voir la fiche |
 
 Gabarit d'une fiche :
 
@@ -3383,17 +3508,18 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
 
   - **Aucune méthode à lobe ne tient le contrôle.** Le témoin par la couleur l'échoue bien, comme prévu : le
     contrôle voit la couleur.
-  - **Les séparations ne suivent pas la couleur** : ARI contre la carte de couleur de −0,01 à 0,09 pour toutes les
-    méthodes de la branche, contre 0,2 à 0,3 pour le témoin. Ce que la couleur change, c'est le bruit : il est
-    proportionnel au signal dans la simulation (2 %), comme le bruit de photons sur le réel. Un point blanc cache un
+  - **Pour les méthodes à lobe de ce premier essai** (périmètre précisé le 2026-12-14, avant l'ajout des
+    méthodes à pics), ARI contre la carte de couleur de −0,01 à 0,09, contre 0,2 à 0,3 pour le témoin.
+    Une hypothèse est l'effet du bruit, dont une composante est proportionnelle au signal dans la simulation
+    (2 %). Ce contrôle seul ne démontre pas la cause et ne simule pas un comptage de photons. Un point blanc cache un
     reflet faible que le même point noir montre. Les méthodes, qui coupent déjà le plastique par la géométrie (lobe
     de Beckmann et Fresnel hors modèle, normales fausses corrélées, faces planes), basculent alors d'une partition
     à l'autre.
   - Plusieurs « matériaux » n'ont que 1 à 7 points, des restes de la propagation (par exemple `gris` d'E035 sur
     `lego` : 1 et 5 999 points). Une règle de taille minimale les retirerait, sans régler les coupes géométriques,
     qui font des centaines à des milliers de points.
-  - Deux matières (rugosités 0,04 et 0,3) : aucune méthode ne les retrouve sur `lego` (ARI contre la matière de 0,48
-    au mieux).
+  - Deux matières (rugosités 0,04 et 0,3). Pour ces mêmes méthodes à lobe sur `lego`, ARI contre la matière
+    de 0,48 au mieux. Le chiffre de 0,98 d'E018 ajouté ensuite est à lire avec la réserve d'E036.
 - Conclusion : la couleur entre dans E027 et E031 par deux chemins. Le premier, le diffus hors Lambert sous une
   normale fausse, est fermé par construction (E034, testé). Le second ne se ferme pas par construction : la couleur
   change le rapport signal sur bruit, donc ce qui est observable. Il faut une décision qui reste stable quand la
@@ -3475,10 +3601,557 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
 
 
 
+### E036. Le contrôle de couleur distingue-t-il une bonne frontière d'un découpage géométrique chanceux ?
+
+- Question posée avant calcul. À 6 000 points, E018 donne exactement deux morceaux par position
+  (`round(6000 / 2500)`). S'ils sont séparés, leur frontière est fixée avant la première mesure. La vérité
+  à deux matières d'E032 coupe selon le premier axe principal du même nuage. Comment change le résultat si
+  on tourne ce plan ? Quelle est la stabilité quand seul le bruit de mesure change ?
+- Auteur et branche. Un agent à la demande de Mathis, `exp/E036-controle-geometrie-bruit`, depuis `6d2c249`.
+- Données prévues. Les tables MARTINE d'E032 sont absentes de ce poste. Prendre les géométries du banc
+  `s04_facettes` et `s05_rock` (E023, 6 000 points, ombres du plateau d'E024). Remplacer les intensités par
+  la simulation hors famille d'E032. Aucune étiquette Blender ne sert. Garder la possibilité de rejouer sur
+  `lego_d8` et `rock_d8` avec leurs tables. Aucune scène ne sert au réglage.
+- Protocole figé. Une matière, deux selon le premier axe principal, puis deux selon le deuxième, mêmes
+  plastiques qu'E032. Pour chaque scène, A, B, gris à tirage commun (7), puis A avec un second tirage (8)
+  du seul bruit multiplicatif et du bruit de noir. Normales, erreurs de gain et ombres manquées restent fixes.
+  Comparer E016, E018 et le témoin couleur d'E032. Rapporter aussi l'ARI des deux morceaux bruts d'E018
+  contre chaque vérité, sans lire les intensités. Ce témoin impose deux groupes, il ne décide pas du nombre.
+- Critères. Garder les critères d'E032, ajouter K identique et ARI ≥ 0,9 entre les deux A. Distinguer la
+  stabilité de la réussite sur le fond, qui demande en plus K juste et ARI matière ≥ 0,9 sur les quatre essais
+  de chaque coupe. Juger sur tous les points. Une solution constante échoue donc à séparer. L'ARI du témoin
+  géométrique doit être identique à celui d'E018 à chaque fois qu'E018 donne deux groupes.
+- Protocole `26f2a9c`, code `01e9991`. Python 3.13 de l'environnement de la méthode. Depuis ce dossier,
+  `MATERIALS_SEG_DATA` désigne la racine contenant `cluster/banc.tar` et `synthetic/cluster/*.tar`.
+  Les deux premières tables ont été produites par `banc_exr.construire` de `26f2a9c`, maintenant accessible
+  par la première commande. Les deux premières commandes suffisent. Une partie de `s05` a aussi tourné
+  en parallèle, avec la troisième commande. Les prédictions communes ont donné les mêmes ARI publiés.
+
+  ```powershell
+  $env:OPENBLAS_NUM_THREADS = '1'
+  $env:OMP_NUM_THREADS = '4'
+  .venv\Scripts\python.exe -m matseg.banc_exr s04_facettes s05_rock
+  .venv\Scripts\python.exe -u -m matseg.controle_couleur s04_facettes s05_rock --etendu --methodes couleur e018 e016
+  .venv\Scripts\python.exe -u -m matseg.controle_couleur s05_rock --etendu --methodes couleur e018 e016 --scenes une_matiere deux_matieres
+  ```
+
+- Sorties dans `runs/E036/<objet>.json` et `runs/E036/<objet>/<scène>/`. `tenu` garde le test de couleur,
+  `stable_bruit` compare A et A2, `tenu_etendu` exige les deux et `reussi` ajoute la justesse. Une comparaison
+  incomplète ne donne pas de verdict. `--etendu --bilan` relit les étiquettes sans refaire les calculs.
+  Comme pour E032, utiliser un nouveau nom de méthode ou archiver son cache si le code de prédiction change.
+- Résultats. Les deux méthodes donnent un seul groupe sur le plastique unique, pour les huit essais.
+  Sur les coupes, le plan 1 a pour normale le premier axe principal, le plan 2 le deuxième. ARI contre
+  la vérité sur les 6 000 points. E016 donne deux groupes dans les 16 essais. Les trois dernières colonnes
+  comparent les partitions d'E016 à celle sous A.
+
+  | Objet et plan | Position seule | E018, K et ARI | E016, ARI min à max | A et B | A et gris | A et A2 |
+  |---|---:|---|---:|---:|---:|---:|
+  | Facettes, 1 | 0,9493 | 2 et 0,9493 | 0,4923 à 0,8705 | 0,5553 | 0,9966 | 0,9960 |
+  | Facettes, 2 | 0,0003 | 1 et 0 | 0,4820 à 0,4984 | 0,9713 | 0,9960 | 0,9980 |
+  | Rocher, 1 | 0,7615 | 2 et 0,7615 | 0,9448 à 0,9821 | 0,9344 | 0,9847 | 0,9980 |
+  | Rocher, 2 | 0,0132 | 1 et 0 | 0,7732 à 0,7903 | 0,9728 | 0,9454 | 0,9973 |
+
+- Le témoin couleur reçoit K et échoue au contrôle sur les quatre coupes, ARI A-B de −0,025 à 0,038.
+  Dans les huit essais où E018 sépare, l'ARI entre E018 et les morceaux bruts est exactement 1. E018
+  reste stable sur les six cas, mais ne réussit que trois cas (les deux plastiques uniques et le plan 1
+  des facettes). E016 en réussit trois aussi, dont le plan 1 du rocher. Le contrôle par bruit seul est tenu
+  partout par les deux méthodes. Deux tirages ne suffisent pas à estimer une variance.
+- Interprétation. À 6 000 points, E018 peut décider de fusionner deux morceaux, mais elle ne peut pas
+  déplacer leur frontière. Cette propriété du code explique pourquoi son ARI d'E032 lorsqu'elle trouve deux
+  groupes est accessible sans lumière si on impose deux groupes. La tenue de la couleur et le choix de K
+  restent des informations utiles. Les chiffres de MARTINE n'ont pas été rejoués, et cette démonstration
+  à deux morceaux ne s'étend pas telle quelle à 20 000 points. Pour E016, voir E038.
+- Figure après E037, code `cd35397`. `.venv\Scripts\python.exe -m matseg.planche_controle` génère
+  `runs/E036/comparaison.png`. Les points superposés dans la projection peuvent être sur deux faces opposées.
+
+### E037. Les pics corrigés par les angles observés permettent-ils de déplacer la frontière ?
+
+- Question. Peut-on garder le contrôle sur une matière et mieux suivre les deux coupes d'E036 en supprimant
+  les morceaux fixes d'E018, le seuil qui dépend directement du diffus et le biais de couverture angulaire ?
+- Un agent à la demande de Mathis, même branche qu'E036. Hypothèse écrite pendant les calculs d'E036.
+  Les deux ARI de la position seule ont déjà été lus sur les deux objets. Aucun réglage sur ces scènes.
+- Variante hors chaîne. Partir d'E020 F pour localiser la frontière. Garder l'excès absolu d'E018 (0,1),
+  retirer la condition de doublement du diffus. Pour chaque classe angulaire d'E021, estimer le taux de pics
+  sur l'objet. Pondérer chaque occasion par ce taux divisé par le taux moyen. Si l'objet est homogène à angle
+  donné, le nombre de pics attendu est alors proportionnel à la somme des poids, même si les fenêtres
+  n'observent pas les mêmes angles. Une classe sans pic n'apporte aucune preuve négative.
+- Fenêtres et détection des modes d'E020 F, mêmes constantes. Estimer les taux des modes sur les fenêtres,
+  puis affecter par coût de Poisson avec cette exposition pondérée. Les taux corrigés ne sont pas bornés à 1.
+  Une fenêtre sans avis prend le groupe le plus proche. Un seul groupe si aucune ne peut conclure.
+- Données et critères figés. Comparer à E020 F sur les six cas et quatre tirages par cas d'E036, mêmes
+  6 000 points. Exiger les six réussites d'E036, puis seulement si ce premier filtre tient, évaluer sur
+  les trois jeux du catalogue avant toute proposition d'intégration. Rapporter les échecs. Aucune variante
+  ne remplace la chaîne par défaut.
+- Limites attendues. Un taux global par angle mélange les matières. Un biais corrélé des normales n'est
+  pas corrigé, et l'excès absolu suppose l'échelle photométrique connue. Un reflet faible peut rester invisible.
+  La comparaison de la variante complète ne mesure pas l'effet individuel de chaque changement.
+- Protocole `126d7d3`, code `fd47330`. Même environnement et mêmes tables qu'E036.
+  `.venv\Scripts\python.exe -u -m matseg.controle_couleur s04_facettes s05_rock --etendu --sortie runs/E037 --methodes e020_modes e037_angles`.
+  Les deux bilans sont dans `runs/E037/<objet>.json`.
+- Sur une seule matière, E020 F donne 2, 2, 1, 2 groupes (A, B, gris, A2) sur chaque objet. ARI A-B
+  de 0,025 et 0,246 contre 0,967 et 0,964 entre A et A2. Pour ces deux tirages, la recoloration change
+  bien plus la partition qu'un autre bruit à couleur fixe. E037 donne toujours un groupe.
+- Sur deux matières, les deux variantes donnent toujours deux groupes. Minimum de l'ARI matière sur les
+  quatre essais de chaque plan, puis minimum des trois ARI de stabilité pour E037.
+
+  | Objet et plan | E020 F | E037 | Stabilité E037 |
+  |---|---:|---:|---:|
+  | Facettes, 1 | 0,8064 | 0,7992 | 0,9993 |
+  | Facettes, 2 | 0,8674 | 0,8830 | 0,9973 |
+  | Rocher, 1 | 0,8544 | 0,8384 | 0,9993 |
+  | Rocher, 2 | 0,8311 | 0,8470 | 0,9987 |
+
+- Bilan. E037 est stable sur les six cas et trouve le nombre 24 fois sur 24 contre 18 pour E020 F.
+  La justesse recule sur les deux premiers plans et progresse sur les deux seconds. Seuls les deux cas
+  à une matière réussissent, contre aucun pour E020 F. Critère non tenu. Pas de passage sur les trois jeux.
+  La comparaison du seuil seul et de la correction angulaire seule suit en E039.
+
+### E038. Que coûte la propagation d'E016 sur les points jamais vus ?
+
+- Question posée pendant E036, après lecture de la première coupe de `s04`. Sur les points vus seulement,
+  l'ARI matière d'E016 y dépasse 0,95 pour A et B. Tous points confondus il vaut 0,49 et 0,87. Le changement de
+  couleur fait-il surtout basculer une grande zone sans mesure, par la coupe de graphe ?
+- Auteur et branche. Un agent à la demande de Mathis, même branche qu'E036. Ce diagnostic est conçu sur le
+  premier plan de `s04`. Les autres partitions à deux matières d'E016 n'ont pas encore été examinées.
+- Essai sur les étiquettes en cache d'E036. Figer les étiquettes de tous les points vus d'E016. Remplacer
+  uniquement les points jamais vus par le plus proche point vu en distance euclidienne, ou par un prolongement
+  harmonique sur le graphe non pondéré d'E016 (10 voisins symétrisés). Résoudre une fonction par classe,
+  valant 0 ou 1 sur les points vus et la moyenne des voisins ailleurs. Prendre le maximum. Composante
+  sans point vu, repli sur le plus proche point vu. Aucune étiquette de vérité ne guide la propagation.
+- Rapporter les six cas d'E036 sur tous les points et l'ARI sur les points vus. Mesurer aussi combien
+  d'étiquettes changent entre A et B sur chaque zone après permutation optimale sur les points vus.
+  Critères de cette analyse exploratoire, sans retoucher E016. Sur la première coupe de `s04`, ARI A-B
+  d'au moins 0,9 et amélioration du pire ARI matière des quatre essais. Sur les trois autres coupes, ne
+  pas dégrader le pire ARI de plus de 0,01. Rapporter séparément les réussites au sens d'E036.
+- Il s'agit d'une ablation après prédiction. La décision du nombre et la coupe aux points vus dépendent
+  encore du graphe complet. Une zone invisible n'acquiert aucune information photométrique par ce procédé.
+- Protocole `9727f82`, code `e507da8`. Après E036, `.venv\Scripts\python.exe -m matseg.prolongement s04_facettes s05_rock`.
+  Bilans dans `runs/E038/<objet>.json`. Aucune inférence photométrique supplémentaire.
+- Résultats. ARI matière minimum sur les quatre tirages. La première colonne porte sur les seuls points
+  vus, commune aux trois calculs. Les trois suivantes comptent tous les points. Les trois dernières donnent
+  le nombre de points jamais vus dont l'étiquette change entre A et B, après appariement sur les vus.
+
+  | Objet et plan | Vus | E016 | Voisin | Harmonique | Changés E016 | Voisin | Harmonique |
+  |---|---:|---:|---:|---:|---:|---:|---:|
+  | Facettes, 1 | 0,9502 | 0,4923 | 0,8238 | 0,8329 | 710 | 186 | 186 |
+  | Facettes, 2 | 0,9425 | 0,4820 | 0,7465 | 0,6680 | 16 | 85 | 89 |
+  | Rocher, 1 | 0,9446 | 0,9448 | 0,9448 | 0,9448 | 0 | 0 | 0 |
+  | Rocher, 2 | 0,7742 | 0,7732 | 0,7732 | 0,7732 | 0 | 0 | 0 |
+
+- Facettes, plan 1. Sous E016, 54 des 4 048 points vus et 710 des 1 952 points jamais vus changent.
+  Les deux prolongements ramènent l'écart sur les points jamais vus à 186. L'ARI A-B monte de 0,5553 à
+  0,8464, sous 0,9. Sur le plan 2, 27 points vus changent. La justesse progresse avec les deux variantes
+  mais la stabilité baisse. L'ARI A-B passe de 0,9713 à 0,9267 pour le voisin et à 0,9241 en harmonique.
+- Rocher. Seuls 21 points sur 6 000 sont invisibles. Leurs étiquettes ne suffisent pas à expliquer les
+  erreurs du plan 2. Entre A et B, 100 points vus changent sur le premier plan et 41 sur le deuxième.
+  La couverture du reflet parmi les points vus reste à étudier.
+- Conclusion. Trois réussites sur six pour chaque variante, comme E016. Le critère de non-régression
+  sur le pire ARI matière des autres coupes tient, celui sur A-B échoue. Le voisin est une référence
+  simple à garder, l'harmonique n'a pas d'avantage systématique. Ne pas confondre l'amélioration de
+  la propagation sur une grande partie invisible et celle de la mesure de la matière.
+
+### E039. Quel changement d'E037 évite les fausses séparations ?
+
+- Question. La correction angulaire améliore-t-elle les résultats d'E037 à seuil fixé ? Le retrait du
+  doublement du diffus suffit-il pour garder une seule matière ? Essai exploratoire conçu après lecture
+  d'E037, par un agent à la demande de Mathis, sur `exp/E036-controle-geometrie-bruit`.
+- Plan factoriel. Garder les fenêtres, le calcul du taux des modes sur ces fenêtres et le coût de Poisson
+  d'E037. Croiser seuil absolu seul ou avec doublement du diffus, et exposition brute ou corrigée par angle.
+  La combinaison seuil seul et correction est E037, déjà calculée. Le doublement avec exposition brute
+  diffère encore d'E020 F par l'estimation des modes et le coût. Aucun réglage.
+- Données et critères fixés. Mêmes 24 essais qu'E036 et E037. Compter les fausses séparations sur les huit
+  simulations d'une matière et les réussites complètes d'E036. Rapporter le pire ARI matière par coupe.
+  Ne retenir un avantage systématique des angles sur les frontières que si ce minimum progresse ou reste
+  égal sur chaque coupe à seuil fixé, avec au moins une amélioration stricte. Ne pas extrapoler aux photos.
+- Protocole `8dfc35f`, code `dd9c691`. Même environnement et mêmes tables qu'E036. Les trois variantes
+  sont accessibles dans le contrôle uniquement. Sorties dans `runs/E039/<objet>.json` et dans les sous-dossiers
+  par scène. La quatrième colonne de résultats ci-dessous vient du cache d'E037.
+
+  ```powershell
+  .venv\Scripts\python.exe -u -m matseg.controle_couleur s04_facettes --etendu --sortie runs/E039 --methodes e039_double_brut e039_double_angles e039_absolu_brut
+  .venv\Scripts\python.exe -u -m matseg.controle_couleur s05_rock --etendu --sortie runs/E039 --methodes e039_double_brut e039_double_angles e039_absolu_brut
+  ```
+
+- Résultats. « Double » exige un excès supérieur ou égal au maximum entre 0,1 et la prédiction diffuse.
+  « Absolu » ne conserve que 0,1. « Brut » compte les occasions sans pondération angulaire. Les quatre
+  dernières lignes donnent le minimum de l'ARI matière sur les quatre essais.
+
+  | Mesure | Double, brut | Double, angles | Absolu, brut | Absolu, angles (E037) |
+  |---|---:|---:|---:|---:|
+  | Fausses séparations sur 8 | 6 | 6 | 0 | 0 |
+  | Cas réussis sur 6 | 0 | 0 | 2 | 2 |
+  | Facettes, 1 | 0,7992 | 0,7968 | 0,8016 | 0,7992 |
+  | Facettes, 2 | 0,8612 | 0,8686 | 0,8748 | 0,8830 |
+  | Rocher, 1 | 0,8464 | 0,8415 | 0,8403 | 0,8384 |
+  | Rocher, 2 | 0,8269 | 0,8244 | 0,8538 | 0,8470 |
+
+- Conclusion. À décision identique, supprimer le doublement suffit à prévenir les six fausses séparations
+  des essais colorés. Les deux essais gris passaient déjà. La correction angulaire améliore le pire ARI sur
+  une seule coupe sur quatre à chacun des deux seuils. Son avantage systématique n'est donc pas établi.
+  Les quatre combinaisons trouvent deux groupes sur les seize essais à deux matières, mais aucune ne localise
+  suffisamment bien les frontières. Les essais réutilisent les mêmes deux formes et les mêmes tirages.
+  Pour un prochain test indépendant, garder le seuil absolu sans pondération comme référence simple.
+  Son intérêt sur des réflectances réelles mal calibrées reste à établir.
+
+### E040. Le seuil absolu se transpose-t-il aux photos de MARTINE ?
+
+- Fiche avant calcul. Un agent à la demande de Mathis, suite des contrôles d'E036 à E039 sur
+  `exp/E036-controle-geometrie-bruit`. Repartir du code publié `18e5878`. Aucune constante à régler.
+- Données. [MARTINE v4.0, Harvard Dataverse](https://doi.org/10.7910/DVN/2BEPEH), archives de calibration
+  des LED, maillages et MVPS d8 de `rock`, `lego`, `moka_pot`. Liste des
+  [exclusions](https://github.com/martine-benchmark/martine-dataset/blob/main/docs/mvps_led_exclusions.json)
+  du dépôt officiel. Construire les tables usuelles de 50 000 points, graine 0. Mesures réelles, 84 poses.
+- Test. Comparer à 6 000 points identiques E018, E020 F, E037 et les trois variantes d'E039. E018 ne peut
+  proposer que deux morceaux. Refaire la comparaison à 20 000 points, densité d'E018 et E020 sur le réel,
+  pour distinguer l'effet du nombre de morceaux et des fenêtres. Pas de vérité fournie à la prédiction.
+- Critères. Exiger un groupe sur `rock`, puis sur les points de `lego` hors masque transparent. Rapporter
+  aussi tous les points de `lego`, et la part du groupe majoritaire. Sur `moka_pot`, exiger au moins deux
+  groupes et une mIoU au moins égale à E020 F à même densité contre l'annotation indicative d'E029.
+  Exiger ces trois critères aux deux densités. Rapporter la sensibilité de la variante à seuil absolu brut
+  si l'échelle de réflectance est multipliée par 0,5 ou 1,5, sans modifier la calibration géométrique.
+  Les deux multiplicateurs sont un test de contrainte, pas des erreurs mesurées. Aucun de ces objets
+  n'est inédit pour le projet. Un groupe sur un objet réputé homogène ne prouve pas l'invariance à la couleur.
+- Protocole `135e442`, code `fa808a2`, figure `5c3f06f`. Archives Dataverse identifiées par leur numéro
+  de fichier, calibration 14385798, `rock` 14408242 et 14386273, `lego` 14479839 et 14386050, `moka_pot`
+  14408180 et 14386108 (GT puis MVPS d8). Extraire dans `$env:MATERIALS_SEG_DATA/martine`. Le fichier
+  `docs/mvps_led_exclusions.json` de MARTINE a pour objet Git `ff5ed753e14937094317be540cd36a8f84fa9084`.
+  Chaque objet donne 2 520 images de mesure, 84 images noires et 84 masques. Nombre de couples point et pose
+  dans les tables, dans cet ordre, 2 692 849, 1 932 908 et 1 848 300.
+
+  ```powershell
+  $env:OPENBLAS_NUM_THREADS = '1'
+  $env:OMP_NUM_THREADS = '4'
+  foreach ($objet in 'rock','lego','moka_pot') {
+      .venv\Scripts\python.exe -u -m matseg.mesures --objet $objet --tier d8 --points 50000
+      .venv\Scripts\python.exe -u -m matseg.transfert_pics "${objet}_d8"
+  }
+  .venv\Scripts\python.exe -m matseg.planche_transfert
+  .venv\Scripts\python.exe -m pytest -q -rs
+  ```
+
+- Sorties dans `runs/E040/<objet>/<densité>/`. `reference.npz` donne les points, le masque des vus et
+  l'annotation. Chaque prédiction est un fichier NPY. `scores.json` distingue K sur les points annotés
+  et `k_tous` sur tous les points. L'annotation et le masque transparent n'entrent jamais dans la décision.
+- `rock` et `lego`. Un groupe unique dans tous les cas sauf E018 sur `lego` à 20 000 points. E018 obtient
+  alors 1 753 et 18 247 points, dont 1 714 et 16 002 hors masque transparent. Le groupe majoritaire
+  contient donc 90,33 % des points notés. Le masque seul n'explique pas cette coupure. À 6 000 points,
+  5 298 points de `lego` sont notés. Les deux changements d'échelle du seuil absolu brut laissent les deux
+  objets en un groupe à chaque densité.
+- `moka_pot`. mIoU indicative après appariement hongrois, sur 5 795 et 19 296 points annotés. Deux
+  groupes à chaque essai sauf E018 à 6 000 points qui n'en donne qu'un. Échelle 1 sauf mention.
+
+  | Méthode | 6 000 | 20 000 |
+  |---|---:|---:|
+  | E018 | 0,4393 | 0,7445 |
+  | E020 F | 0,7125 | 0,7841 |
+  | E037 | 0,7062 | 0,8387 |
+  | E039 double, brut | 0,7054 | 0,7867 |
+  | E039 double, angles | 0,7062 | 0,8387 |
+  | E039 absolu, brut | 0,7062 | 0,7866 |
+  | E039 absolu, brut, échelle × 0,5 | 0,6950 | 0,7304 |
+  | E039 absolu, brut, échelle × 1,5 | 0,7085 | 0,8369 |
+
+- À 20 000 points, E037 améliore surtout l'IoU du plastique, de 0,6277 à 0,7159 contre E020 F.
+  Sur la pose 18 de `runs/E040/moka.png`, la zone orange sur le flanc métallique gauche disparaît.
+  Les partitions d'E037 et d'E039 double avec angles ont un ARI mutuel de 1 aux deux densités.
+  Retirer le doublement n'explique donc pas ce gain sur la cafetière. Le seuil absolu brut seul passe
+  de 0,7304 à 0,8369 en variant l'échelle. Choisir cette dernière valeur après lecture biaiserait le test.
+- Conclusion. Aucune variante nouvelle ne rejoint E020 F aux deux densités. L'avantage des angles à
+  20 000 points mérite un contrôle indépendant sur un autre objet. La soupape et les jonctions sans avis ne
+  sont pas notées. L'annotation grossière de la poignée ne certifie pas la nature de sa fixation.
+
+### E041. La stabilité d'E037 et du seuil absolu se retrouve-t-elle sur les géométries de MARTINE ?
+
+- Fiche avant calcul. Même séance et même branche qu'E040, un agent à la demande de Mathis. Le contrôle
+  réutilise les directions et les drapeaux des tables de `lego_d8` et `rock_d8` mais remplace leurs intensités.
+  Le succès sur le galet mat en E040 est déjà connu. Ce test complémentaire ne se substitue pas aux photos.
+- Protocole et critères d'E036 inchangés à 6 000 points. E018, E020 F, E037 et le seuil absolu brut d'E039,
+  témoin par position. Mesurer la stabilité et la justesse séparément sur les deux plans. Exiger les six
+  réussites. Vérifier si l'ARI annoncé pour E018 sur le premier plan dans E032 se reproduit sans lumière
+  en imposant deux morceaux. Aucune mise au point sur ces objets.
+
+- Protocole et code `fe9ecc2`. Pour chaque objet, dans le même environnement qu'E040.
+
+  ```powershell
+  .venv\Scripts\python.exe -u -m matseg.controle_couleur rock_d8 --etendu --sortie runs/E041 --methodes e018 e020_modes e037_angles e039_absolu_brut
+  .venv\Scripts\python.exe -u -m matseg.controle_couleur lego_d8 --etendu --sortie runs/E041 --methodes e018 e020_modes e037_angles e039_absolu_brut
+  ```
+
+- Sorties dans `runs/E041/<objet>.json` et sous-dossiers par scène. Les points sont identiques à ceux
+  d'E040 à 6 000 points. Les bilans relus avec `--bilan` sont identiques. Minimum de l'ARI matière sur
+  A, B, gris et A2 pour les deux coupes. Le témoin impose deux groupes, sans lire les intensités.
+
+  | Géométrie et plan | Position | E018 | E020 F | E037 | E039 absolu brut |
+  |---|---:|---:|---:|---:|---:|
+  | lego, 1 | 0,9768 | 0,9768 | 0,6806 | 0,7067 | 0,7225 |
+  | lego, 2 | 0,0002 | 0 | 0,2638 | 0,2147 | 0,2447 |
+  | rock, 1 | 0,9293 | 0,9293 | 0,8618 | 0,8593 | 0,8599 |
+  | rock, 2 | 0,0026 | 0 | 0,8409 | 0,8464 | 0,8507 |
+
+- Le premier plan reproduit les ARI arrondis d'E032. Dans les huit essais où E018 donne deux groupes,
+  ce sont exactement les deux morceaux de position, à permutation près. Sur le second plan, E018 donne
+  un seul groupe dans les huit essais. E018 réussit quatre cas sur six et échoue au critère global.
+- Une seule matière. E020 F coupe à tort deux fois sur quatre sur `lego` (A et A2) et trois fois sur
+  quatre sur `rock` (A, B, A2). Les trois autres méthodes n'y font aucune coupe. E020 F ne réussit aucun
+  des six cas. E037 et E039 absolu brut réussissent les deux cas homogènes et échouent aux quatre coupes.
+  Le nombre est juste dans leurs 24 essais. Le minimum des ARI de stabilité est de 0,9920 et 0,9907
+  respectivement. La frontière transverse de `lego` est donc très stable et très fausse.
+- Suite. Mesurer où se concentrent les erreurs sur cette coupe, selon les occasions de voir un reflet.
+  Ne pas choisir une variante sur la seule stabilité ou sur l'ARI du premier plan.
+
+### E042. Les pics décident du nombre, une descente adaptative place la frontière
+
+- Question posée avant les calculs du banc. E037 trouve le bon nombre de groupes et tient la couleur, mais ses
+  frontières restent décalées (E036 à E041). Les fenêtres d'E020 F réunissent 2 000 mesures, soit une soixantaine
+  de points de part et d'autre d'une frontière. Une descente qui réunit les voisins tant que leurs taux de pics
+  restent compatibles place-t-elle mieux la frontière ? La chaîne d'E016, à qui on impose le nombre des pics,
+  fait-elle mieux ? C'est la combinaison proposée après la relecture d'E036 à E041 : les pics pour le nombre, une
+  preuve plus fine pour la frontière.
+- Auteur et branche. Un agent à la demande de xelema, `exp/E042-pics-et-frontieres`, partie de
+  `exp/E036-controle-geometrie-bruit` (`c591d7e`). Calculs dans une VM Linux du poste de xelema, Python 3.13,
+  PyTorch 2.15 pour processeur, données dans `D:/materials-seg-data`.
+- Source de la méthode. Propagation et séparation de [Polzehl et Spokoiny 2006](https://doi.org/10.1007/s00440-005-0464-1),
+  estimation locale par vraisemblance d'un paramètre constant par morceaux, cas de Poisson compris. Version sans
+  étape de mémoire, étudiée par [Becker et Mathé 2013](https://doi.org/10.1214/13-ejs860). Constantes de l'article :
+  croissance de 1,25 du nombre de voisins par pas en dimension 2, noyau de position 1 - u, noyau statistique exp(-s)
+  tronqué à 5, lambda égal au quantile à 0,99 de la loi du chi-deux à un degré de liberté (6,63). Aucune n'est
+  réglée ici.
+- Variantes, `matseg/pics_adaptatifs.py`. Le nombre de groupes et leurs taux sont ceux d'E037 à l'identique.
+  - `e042_ps` : descente par propagation et séparation des comptes de pics, avec l'exposition corrigée par angle
+    d'E037. Pénalité N_i KL(theta_i, theta_j) / lambda, où N_i est l'exposition déjà réunie autour du point. Au
+    plus `pics.POINTS_PAR_MORCEAU` voisins, aucun de normale opposée (convention d'E015). Un point avec exposition
+    prend le groupe de taux le plus proche au sens de KL. Les autres prennent le groupe du plus proche point avec
+    exposition (E038).
+  - `e042_ps_brut` : la même chose avec l'exposition brute, pour séparer l'effet de la correction angulaire (E039).
+  - `e042_hybride` : chemin de retraits d'E016, arrêté au nombre de matériaux d'E037. Les points jamais vus prennent
+    l'étiquette du plus proche point vu (E038).
+- Ce qui a été vu avant de figer ce protocole, sur la seule géométrie de développement `s07_bol_d8` (contrôle
+  simulé, coloration A). Une matière : un groupe pour E037 et `e042_ps`. Plan 1 : ARI de 0,795 pour E037, 0,893
+  pour `e042_ps`, 0,712 pour `e042_hybride` (50 s par prédiction). Calotte : 0,855 et 0,903. Sur le plan 1,
+  `e042_ps` fait 60 erreurs parmi les 2 860 points qui ont une exposition, et 105 parmi les 3 140 qui n'en ont
+  pas. Lu aussi : les comptes par point de `s04_facettes_d8` sous A (35 mesures en moyenne dans la bande du
+  reflet, taux de 0,15 et 0,0001 pour les deux plastiques). Rien n'a été changé après ces lectures.
+  `s07_bol_d8` n'entre pas dans B1.
+- B1, contrôle étendu d'E036 avec une frontière courbe. Géométries `s04_facettes_d8` et `s05_rock_d8` (tables du
+  banc au format de MARTINE, 6 000 points tirés dans celles de 20 000, donc un autre tirage qu'en E036, faute des
+  archives EXR brutes sur ce poste), `lego_d8` et `rock_d8` (mêmes points qu'E041). Scènes `une_matiere`,
+  `deux_matieres` (plan 1), `deux_matieres_transverse` (plan 2) et `deux_matieres_courbe`, nouvelle. Sa matière 1,
+  la rugosité 0,3, occupe les 35 % de points les plus proches d'un point tiré avec la graine 5. Colorations A, B,
+  gris, A2. Méthodes `couleur`, `e018`, `e020_modes`, `e037_angles`, `e039_absolu_brut` et les trois variantes.
+- B2, banc Blender (E026), les 13 cas à 6 000 points : `e020_modes`, `e037_angles`, `e039_absolu_brut` et les
+  trois variantes, dans `runs/E042/banc`.
+- B3, photos de MARTINE (E040) : `rock_d8`, `lego_d8`, `moka_pot_d8` à 6 000 et 20 000 points, `e020_modes`,
+  `e037_angles`, `e042_ps`, `e042_ps_brut`. `e042_hybride` à 6 000 points seulement, pour le temps de calcul.
+- Critères figés.
+  - C1, B1 : `reussi` au sens d'E036 sur les 16 cas, comme exigé depuis E036. Rapporter le nombre de cas réussis
+    et le comparer à E037. Aucune fausse séparation sur les 16 essais à une matière.
+  - C2, B1 : sur au moins 11 des 12 cas à deux matières, pire ARI matière d'une variante au moins égal à celui
+    d'E037 moins 0,01.
+  - C3, B2 : mIoU moyenne au moins égale à celle d'E037 à 6 000 points, et nombre juste au moins aussi souvent.
+  - C4, B3 : critères d'E040. Un groupe sur `rock` et sur `lego` hors masque transparent, au moins deux groupes
+    sur `moka_pot` et une mIoU au moins égale à E020 F à même densité, aux deux densités.
+  - Une variante qui tient C1 à C4 peut être proposée pour la chaîne. La décision revient au groupe.
+  - Rapporté sans critère : ARI des points avec et sans exposition dans la bande du reflet, et part de ces points.
+- Limites attendues. Le nombre de groupes des variantes est celui d'E037 par construction. Elles ne changent rien
+  aux erreurs de nombre. Aucune preuve n'existe aux points sans mesure proche du reflet : leur étiquette reste une
+  extrapolation. La propagation n'est vérifiée que sur les scènes à une matière.
+
+- Protocole `ad66e36`, code `ad66e36` puis `0aeba41` (lanceurs ouverts à un dossier de sortie, sans changer les
+  prédictions). Calcul en Linux dans la VM du PC de xelema. Le montage du dossier de données y renvoie des lectures
+  courtes et des erreurs de bus sur les grandes tables : les tables ont été réduites aux points tirés, sur le disque
+  local de la VM, par `outils/reduire_table.py` (généralisé ici à toutes les colonnes). Même tirage, donc mêmes
+  points et mêmes mesures. Contrôle : E020 F et E037 redonnent sur `moka_pot` à 6 000 et 20 000 points les mIoU
+  d'E040 au dix-millième (0,7125, 0,7062, 0,7841, 0,8387).
+
+  ```bash
+  # racine réduite : derived/mesures/<table>, plus des liens vers synthetic-cluster, synthetic et martine
+  python outils/reduire_table.py $DONNEES/derived/mesures/lego_d8_50000 $REDUITE/derived/mesures/lego_d8_50000 6000
+  MATERIALS_SEG_DATA=$REDUITE python -u -m matseg.controle_couleur lego_d8 --etendu --courbe --sortie runs/E042 \
+      --methodes couleur e018 e020_modes e037_angles e039_absolu_brut e042_ps e042_ps_brut e042_hybride
+  MATERIALS_SEG_DATA=$REDUITE python -u -m matseg.banc_cluster s01_sphere_coupee --sortie runs/E042/banc \
+      --methodes e020_modes_6000 e037_angles_6000 e039_absolu_brut_6000 e042_ps_6000 e042_ps_brut_6000 e042_hybride_6000 e043_combine_6000
+  python -m matseg.banc_cluster --sortie runs/E042/banc --bilan
+  MATERIALS_SEG_DATA=$REDUITE python -u -m matseg.transfert_pics moka_pot_d8 --points 6000 --sortie runs/E042/reel \
+      --methodes e020_modes e037_angles e042_ps e042_ps_brut e042_hybride e043_combine
+  ```
+
+  Les tables du banc sont réduites de 20 000 à 6 000 points, celles de MARTINE de 50 000 à 6 000 ou 20 000.
+  Sorties : `runs/E042/<géométrie>.json` et `runs/E042/bilan_b1.json` (B1), `runs/E042/banc/comparaison.md` (B2),
+  `runs/E042/reel/<objet>/<densité>/scores.json` (B3).
+- B1, pire ARI matière sur A, B, gris et A2. En gras, les cas réussis au sens d'E036. P1 et P2 : plans 1 et 2,
+  C : calotte. La dernière colonne compte les essais à plusieurs groupes sur les 16 essais à une matière.
+
+  | Méthode | s04 P1 | s04 P2 | s04 C | s05 P1 | s05 P2 | s05 C | rock P1 | rock P2 | rock C | lego P1 | lego P2 | lego C | Réussis | Fausses séparations |
+  |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+  | E018 | **0,978** | 0 | 0 | **0,935** | 0 | 0,546 | **0,929** | 0 | 0 | **0,977** | 0 | 0,156 | 8/16 | 0 |
+  | E020 F | 0,837 | 0,807 | 0,638 | 0,854 | 0,834 | 0,852 | 0,862 | 0,841 | 0,853 | 0,681 | 0,264 | 0,445 | 0/16 | 10 |
+  | E037 | 0,817 | 0,827 | 0,648 | 0,853 | 0,835 | 0,865 | 0,859 | 0,846 | 0,845 | 0,707 | 0,215 | 0,530 | 4/16 | 0 |
+  | E039 absolu brut | 0,823 | 0,821 | 0,647 | 0,854 | 0,842 | 0,867 | 0,860 | 0,851 | 0,848 | 0,723 | 0,245 | 0,534 | 4/16 | 0 |
+  | `e042_ps` | 0,877 | **0,934** | 0,710 | **0,927** | **0,929** | **0,942** | **0,949** | **0,934** | **0,946** | 0,845 | 0,670 | 0,712 | 11/16 | 0 |
+  | `e042_ps_brut` | 0,878 | **0,934** | 0,725 | **0,927** | **0,927** | **0,944** | **0,949** | **0,934** | **0,944** | 0,846 | 0,731 | 0,666 | 11/16 | 0 |
+  | `e042_hybride` | 0,798 | 0,770 | 0,636 | 0,636 | 0,817 | **0,963** | 0,645 | 0,836 | **0,984** | **0,981** | **0,988** | **0,971** | 9/16 | 0 |
+
+  Le témoin couleur échoue partout (ARI matière de -0,04 à 0,01). E018 ne réussit le plan 1 qu'avec les deux
+  morceaux de position (E036) et donne un seul groupe sur le plan 2 des quatre géométries.
+- C1 non tenu : 11 cas sur 16 pour `e042_ps`, contre 4 pour E037, et aucune fausse séparation. C2 tenu : sur les
+  12 coupes, le pire ARI de `e042_ps` dépasse celui d'E037, de 0,06 à 0,46 (`lego` P2 de 0,215 à 0,670). Exposition
+  brute ou corrigée par angle : même bilan, à 0,06 près cas par cas.
+- Diagnostic, points mal étiquetés sous A, après appariement sur tous les points, parmi les points exposés (une
+  mesure au moins à moins de 10° du reflet) puis parmi les autres. E037 puis `e042_ps`.
+
+  | Géométrie | Part exposée | P1 | P2 | C |
+  |---|---:|---|---|---|
+  | s04 | 64 % | 143 et 143, puis 53 et 133 | 132 et 140, puis 21 et 77 | 109 et 460, puis 94 et 372 |
+  | s05 | 81 % | 183 et 45, puis 63 et 48 | 214 et 42, puis 75 et 33 | 197 et 11, puis 67 et 17 |
+  | rock | 83 % | 189 et 28, puis 57 et 20 | 211 et 29, puis 83 et 18 | 221 et 16, puis 71 et 9 |
+  | lego | 87 % | 415 et 51, puis 217 et 25 | 1 417 et 179, puis 474 et 53 | 644 et 125, puis 376 et 86 |
+
+  La descente adaptative divise par 2 à 6 les erreurs aux points exposés. Ce qui reste sur `s04` et sur ses
+  calottes vient surtout des points qui ne voient jamais le reflet : leur étiquette est une extrapolation. Sur
+  `lego`, les erreurs restent aux points exposés : la preuve y est plus faible.
+- B2, banc Blender à 6 000 points, mIoU et nombre trouvé sur nombre vrai. Moyenne sur les 12 cas où toutes les
+  méthodes ont tourné, celle de `runs/E042/banc/comparaison.md`. `s00_ensemble` (12 000 points), relancé ensuite
+  pour les cinq méthodes à pics seulement : 1,00 et 2/2 pour chacune. La partie E016 de l'hybride y a manqué de
+  mémoire dans la VM.
+
+  | Scène | E020 F | E037 | E039 absolu brut | `e042_ps` | `e042_ps_brut` | `e042_hybride` | `e043_combine` |
+  |---|---:|---:|---:|---:|---:|---:|---:|
+  | `s00_sphere_mate`, `s00_sphere_brillante`, `s04_facettes`, `s05_rock`, `s06b_rugosite_variable` | 1,00 (1/1) | 1,00 | 1,00 | 1,00 | 1,00 | 1,00 | 1,00 |
+  | `s01_sphere_coupee` | 0,56 (2/2) | 0,56 | 0,55 | 0,61 | 0,61 | 0,48 | 0,80 |
+  | `s02a_tache_3` | 0,76 (2/2) | 0,74 | 0,74 | 0,76 | 0,76 | 0,34 | 0,95 |
+  | `s02b_tache_10` | 0,76 (2/2) | 0,75 | 0,75 | 0,83 | 0,82 | 0,39 | 0,92 |
+  | `s02c_bande` | 0,45 (2/2) | 0,44 | 0,44 | 0,49 | 0,48 | 0,34 | 0,65 |
+  | `s03_croisement` | 0,39 (2/3) | 0,38 | 0,39 | 0,46 | 0,46 | 0,35 | 0,50 |
+  | `s06a_reflets` | 0,33 (3/5) | 0,33 | 0,33 | 0,37 | 0,37 | 0,22 | 0,28 |
+  | `s07_bol` | 0,28 (1/2) | 0,28 | 0,28 | 0,28 | 0,28 | 0,28 | 0,28 |
+  | Moyenne | 0,710 | 0,706 | 0,707 | 0,733 | 0,732 | 0,615 | 0,781 |
+  | Nombre juste | 9/12 | 9/12 | 9/12 | 9/12 | 9/12 | 9/12 | 9/12 |
+
+  C3 tenu par `e042_ps` et `e042_ps_brut`. Le nombre de groupes vient d'E037 dans toutes les variantes : les trois
+  erreurs de nombre (`s03`, `s06a`, `s07`) restent.
+- B3, photos de MARTINE. `rock` et `lego` (hors masque transparent) donnent un groupe pour toutes les méthodes
+  aux deux densités. `moka_pot`, mIoU contre l'annotation indicative d'E029 :
+
+  | Méthode | 6 000 | 20 000 |
+  |---|---:|---:|
+  | E020 F | 0,7125 | 0,7841 |
+  | E037 | 0,7062 | 0,8387 |
+  | `e042_ps` | 0,7549 | 0,6489 |
+  | `e042_ps_brut` | 0,6507 | 0,5887 |
+  | `e042_hybride` | 0,5008 | non calculé |
+  | `e043_combine` | 0,5069 | non calculé |
+
+  C4 non tenu par `e042_ps` ni par `e042_ps_brut` (0,6507 et 0,5887). `e042_ps` est au-dessus d'E020 F à 6 000 points, en dessous à 20 000. Là, le groupe sans reflet
+  compte 4 242 points notés contre 1 730 pour E037, et l'IoU du métal tombe de 0,96 à 0,85. Explication probable,
+  non vérifiée : la borne de 2 500 voisins couvre une surface 3,3 fois plus petite à 20 000 points, et la descente
+  sépare alors des variations réelles du taux de pics à l'intérieur du métal (rugosité qui varie, Q15).
+- Conclusion. La descente adaptative place nettement mieux la frontière que les fenêtres d'E020 F, en simulation
+  et sur le banc Blender, sans fausse séparation. Elle ne tient ni C1 ni C4 : `e042_ps` reste hors chaîne. Elle
+  rend visible la vraie limite : les points jamais exposés au reflet, dont l'étiquette ne peut qu'être extrapolée.
+  Suite : borner la mise en commun par l'exposition réunie plutôt que par un nombre de points, pour ne plus
+  dépendre de la densité, puis rejouer `moka_pot` à 20 000 points sur une fiche nouvelle.
+
+### E043. Combiner : les pics pour le nombre, E016 aux points exposés, le plus proche point exposé ailleurs
+
+- Question posée après lecture des résultats d'E042 sur `s04_facettes_d8` seulement, avant toute lecture des
+  trois autres géométries de B1, de B2 et de B3. Sur `s04`, `e042_hybride` est presque parfait aux points qui ont
+  une mesure à moins de 10° du reflet (ARI de 0,993 à 0,996 sous A) mais mauvais ailleurs (0,21 à 0,68), et sa
+  stabilité entre A et B tombe à 0,84. `e042_ps` fait mieux ailleurs. E016 ne voit la matière qu'au reflet :
+  ailleurs, son ajustement lit surtout le diffus. Garder E016 aux seuls points exposés, puis donner aux autres
+  l'étiquette du plus proche point exposé (E038), tient-il mieux que chacune des deux ?
+- Auteur et branche. Le même agent, à la demande de xelema, sur `exp/E042-pics-et-frontieres`.
+- Variante `e043_combine`, `pics_adaptatifs.segmenter_combine`. Nombre de matériaux d'E037, chemin de retraits
+  d'E016 arrêté à ce nombre comme `e042_hybride`. Un point est exposé s'il a au moins une mesure retenue dans la
+  bande du reflet de `pics.mesurer`, sans doublement. C'est la définition du diagnostic d'E042. Rien n'est réglé.
+- Lu avant de figer, sur `s04_facettes_d8` et les étiquettes en cache d'E042 : cette combinaison donne un pire ARI
+  matière de 0,951, 0,951 et 0,748 sur les plans 1, 2 et la calotte, contre 0,877, 0,934 et 0,710 pour `e042_ps`,
+  avec une stabilité A-B d'au moins 0,993. Ces trois chiffres ne sont donc pas un test.
+- Données. Dans B1, les étiquettes sont dérivées du cache d'`e042_hybride` par `pics_adaptatifs.deriver_combine`,
+  sans refaire E016, ce qui donne les mêmes étiquettes que `segmenter_combine`. Dans B2 et B3, `e043_combine`
+  tourne en entier, aux côtés des méthodes d'E042, à 6 000 points seulement.
+- Critères figés, ceux d'E042. B2 (C3) et B3 (C4 à 6 000 points) sont le test, puisqu'aucun de leurs résultats
+  n'a été lu. B1 (C1 et C2) est rapporté, sauf `s04`, sans valeur de test pour le plan 1, le plan 2 et la calotte.
+- Limites attendues. Les points non exposés reçoivent une étiquette extrapolée, comme dans E042. Le coût est celui
+  d'E016, environ une minute par objet à 6 000 points sur ce processeur. Le nombre reste celui d'E037.
+- Résultats, mêmes commandes et mêmes sorties qu'E042. Dans B1, `pics_adaptatifs.deriver_combine` sur le cache
+  d'`e042_hybride`.
+- B1, pire ARI matière, en gras les cas réussis. `s04` n'est pas un test.
+
+  | Géométrie | P1 | P2 | C | Une matière | Réussis |
+  |---|---:|---:|---:|---|---:|
+  | s04 (non test) | **0,951** | **0,951** | 0,748 | réussi | 3/4 |
+  | s05 | **0,938** | **0,936** | **0,961** | réussi | 4/4 |
+  | rock | **0,975** | **0,979** | **0,987** | réussi | 4/4 |
+  | lego | **0,989** | **0,986** | **0,977** | réussi | 4/4 |
+
+  C1 non tenu de peu : 15 cas réussis sur 16, 12 sur les 12 cas tirés de `s05`, `rock` et `lego`, sans fausse séparation. Seule la
+  calotte de `s04` échoue, par ses points non exposés. Erreurs aux points exposés sous A : de 4 à 61, contre 21
+  à 474 pour `e042_ps`. Sur `lego`, 11 à 16 contre 217 à 474. Aux points non exposés, l'extrapolation fait
+  comme `e042_ps`, à quelques dizaines de points près.
+- B2 (test) : mIoU moyenne de 0,781 contre 0,706 pour E037 et 0,733 pour `e042_ps`, nombre juste 9/12. C3 tenu.
+  Gains sur les frontières (`s01` 0,80, `s02a` 0,95, `s02b` 0,92, `s02c` 0,65), recul sur `s06a` (0,28 contre 0,33).
+- B3 (test) : un groupe sur `rock` et `lego`. `moka_pot` à 6 000 points : 0,507, contre 0,7125 pour E020 F. C4 non
+  tenu. L'hybride seul fait 0,501 : c'est la partie E016 qui ne se transpose pas, comme en E016 (ARI de 0,08).
+- Conclusion. La combinaison est la meilleure variante sur le contrôle et sur le banc Blender, mais elle échoue sur
+  le seul objet réel à deux matériaux. Hors chaîne. Avant de la reprendre, comprendre pourquoi l'ajustement d'E016
+  aux points exposés de `moka_pot` se trompe (forme du lobe réel, saturation, normales du maillage scanné).
+
+### E044. Placer la frontière par les contours, avec un poids qui suit le doute de la lumière
+
+- Question, posée avant tout calcul. Dans E042 et E043, les points sans mesure proche du reflet prennent l'étiquette
+  du plus proche point exposé. Sur `s04`, ils portent l'essentiel des erreurs restantes. Une coupe qui laisse les
+  arêtes du maillage, puis les contours de couleur, placer la frontière dans cette zone, et seulement là, fait-elle
+  mieux sans couper un matériau par sa couleur ? Principe, garanties et formules :
+  [piste-frontiere-par-contours.md](piste-frontiere-par-contours.md). Question de fond : S24.
+- Auteur et branche. Un agent à la demande de xelema, `exp/E044-frontiere-par-contours`, partie de
+  `exp/E042-pics-et-frontieres` (`2b3c3d0`). xelema a validé le principe le 2026-12-14 : trancher par la couleur ou
+  l'arête seulement en cas de vrai doute, avec un poids qui suit ce doute.
+- Variantes, à coder dans `matseg/contours.py`. Base : les coûts de lumière d'`e042_ps` (taux et exposition réunis,
+  taux des groupes d'E037). Marge et doute par point, seuil de point sûr à ln 20, force des contours et énergie
+  comme dans la note, graphe d'E016 sans arête entre faces opposées, lambda = 1.
+  - `e044_aretes` : contours géométriques seuls
+  - `e044_couleur` : contours de couleur seuls
+  - `e044_les_deux` : le maximum des deux forces
+  - `e044_sans_contour` : même coupe avec a_ij = 0, pour isoler l'effet de la coupe elle-même
+  - même chose sur la base d'`e043_combine`, en témoin seulement, puisqu'elle échoue sur `moka_pot`
+- Nouvelles scènes du contrôle, à coder avant le calcul. `couleur_alignee` : les cellules de couleur d'A, mais toute
+  cellule coupée par la frontière de matière prend deux couleurs, une de chaque côté. Les contours de couleur
+  contiennent donc la frontière et des contours intérieurs à chaque matériau. `deux_matieres_aretes` : sur
+  `s04_facettes_d8`, frontière de matière le long d'arêtes vives, par regroupement en deux des normales du maillage.
+  Aucune de ces scènes n'a été calculée ni regardée.
+- Données. Contrôle étendu d'E042 sur les quatre géométries (B1), avec ses scènes et la calotte, plus les deux
+  nouvelles. Banc Blender à 6 000 points (B2). Photos de MARTINE `rock`, `lego`, `moka_pot` à 6 000 et 20 000 points
+  (B3). Tables réduites comme en E042.
+- Critères figés.
+  - G1, par construction, à vérifier partout : nombre de groupes identique à la base, étiquettes des points sûrs
+    identiques à la base, aucun groupe nouveau.
+  - G2, couleur adverse (contrôle d'E042) : sur chaque cas, pire ARI matière au moins égal à celui de la base moins
+    0,02, et pas moins de cas réussis que la base.
+  - G3, couleur alignée et arêtes : erreurs aux points douteux réduites d'au moins 30 % en moyenne par rapport à la
+    base, et pire ARI en hausse sur au moins trois des quatre géométries.
+  - G4, banc Blender : mIoU moyenne au moins égale à la base.
+  - G5, réel : un groupe sur `rock` et `lego`, mIoU de `moka_pot` au moins égale à la base aux deux densités.
+  - Les arêtes géométriques sont jugées d'abord. Les contours de couleur ne sont proposés que si G1 à G5 tiennent
+    pour eux. Toute adoption reste à décider par le groupe.
+  - Rapporté sans critère : part des points sûrs, douteux et jamais exposés, sensibilité à lambda (0,5 et 2), et
+    carte de confiance sur `moka_pot`.
+- Limites attendues. Le nombre de matériaux reste celui d'E037. Une frontière sans contour dans une zone jamais
+  exposée reste extrapolée. Le seuil ln 20 est une convention, non une mesure.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
 (`docs/etat-de-l-art/segmentation-materiaux-multi-eclairage.md`) donne les liens et le contexte de chacune.
+
+Lu pour E042 (2026-12-14) :
+
+- [x] Polzehl et Spokoiny, *Propagation-separation approach for local likelihood estimation*, Probab. Theory Relat.
+  Fields 2006, https://doi.org/10.1007/s00440-005-0464-1. Estimation locale d'un paramètre de famille exponentielle,
+  Poisson compris, avec des poids qui baissent avec la distance et avec N KL / lambda. Constantes par défaut : croissance
+  1,25, noyaux 1 - u et exp(-s) tronqué à 5, lambda quantile du chi-deux. Lu à travers un résumé de son texte complet.
+- [ ] Becker et Mathé, *A different perspective on the propagation-separation approach*, Electron. J. Statist.
+  2013, https://doi.org/10.1214/13-ejs860. Version simplifiée sans étape de mémoire, propagation et stabilité pour
+  un paramètre constant par morceaux. Seul le résumé a été lu.
 
 À lire en premier (choix du rapport du 2026-12-11) :
 
@@ -3619,11 +4292,37 @@ ou des extraits, sauf mention :
 
 ## Prochaines étapes
 
-Ce qui est fait est résumé dans « État au 2026-12-13 », en tête, et détaillé dans le journal.
+Ce qui est fait est résumé dans « État au 2026-12-14 », en tête, et détaillé dans le journal.
+
+Décidé le 2026-12-14 avec xelema : E044, placer les frontières par les contours seulement là où la lumière doute
+(arêtes du maillage d'abord, couleur ensuite). Fiche figée, calcul à faire. Puis, selon le résultat, proposer au
+socle la lecture de P1 de [la note](piste-frontiere-par-contours.md). Voie apprise à discuter en groupe : voir le
+journal du 2026-12-14 (stratégie).
+
+Après E042 et E043 (2026-12-14), dans l'ordre proposé :
+
+- borner la descente d'E042 par l'exposition réunie plutôt que par 2 500 points, pour qu'elle ne dépende plus de la
+  densité, puis rejouer `moka_pot` à 6 000 et 20 000 points sur une fiche nouvelle
+- donner aux pics une signature à plusieurs dimensions, toujours sans albédo : comptes par bande d'angle au reflet
+  (finesse du lobe) et couleur de l'excès au reflet (métal coloré contre diélectrique, Q14). La même descente
+  s'applique à un modèle multinomial. Vise les erreurs de nombre de `s03`, `s06a` et `s07`, et la soupape de `moka_pot`
+- comprendre pourquoi E016 se trompe aux points exposés de `moka_pot` alors qu'il y est presque parfait en
+  simulation (E043)
+- rendre une carte de confiance avec les étiquettes, qui marque les points jamais exposés au reflet (le socle
+  l'autorise, Q16)
+- annoter un objet réel neuf et faire relire l'annotation de `moka_pot`
+- calcul : E016 coûte 50 à 140 s par prédiction sur le processeur de la VM, contre 70 à 100 fois moins sur une L40S
+  (E017). Le réseau de la VM n'atteint pas Modal
+
+Après E040 et E041, le contrôle étendu sur `lego_d8` et `rock_d8` est fait pour les variantes retenues.
+Priorité proposée, mesurer les erreurs du second plan de `lego` selon la couverture du reflet.
+Faire varier le nombre de points et tester une frontière courbe indépendante des axes de l'objet. Garder les
+scores sur tous les points et isoler aussi ceux sans mesure. Pour E038, tester en masquant des zones
+**observées** dont on connaît l'étiquette.
 
 000. Après E030 à E035 (2026-12-13) :
-     - le contrôle par changement de couleur (E032) est obligatoire pour toute méthode. Lui ajouter un second tirage
-       de bruit sans changer la couleur
+     - le contrôle par changement de couleur (E032) est obligatoire pour toute méthode. Le second tirage
+       de bruit sans changer la couleur est disponible depuis E036 avec `--etendu`
      - la fuite par la forme du diffus est fermée (E034). Reste la coupe d'une seule matière par la géométrie, qui
        rend la sortie instable. C'est le défaut à traiter en premier, avant tout réglage sur le banc
      - pour un encodeur appris : le simulateur par point (`hors_famille.simuler` sur une géométrie réelle) produit

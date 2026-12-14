@@ -25,7 +25,7 @@ from scipy.optimize import linear_sum_assignment
 from scipy.spatial import cKDTree
 
 from matseg import ajustement as aj
-from matseg import descente, groupes, pics
+from matseg import descente, groupes, pics, pics_angles
 from matseg.diffus import charger
 from matseg.echelle import ECHELLE_RVB
 from matseg.mesures import OMBRE, charger_scene, lisser_normales, racine, rassembler
@@ -42,7 +42,8 @@ COLONNES = ("debut", "obs_point", "obs_pose", "l", "rvb_E", "drapeaux", "nh", "a
 # (nom, densité). Les variantes distantes et E016 tournent aussi à l'autre densité, pour séparer méthode et densité.
 METHODES = (("couleur", POINTS), ("e016", POINTS), ("e016", POINTS_E019), ("e018", POINTS), ("e020_modes", POINTS),
             ("e020_melange", POINTS), ("e023_pics_locaux", POINTS_E019), ("e024_pics_verifies", POINTS_E019),
-            ("e023_pics_locaux", POINTS), ("e024_pics_verifies", POINTS), ("e027_lobes", POINTS_E019), ("e030_placebo", POINTS_E019), ("e031_regions", POINTS_E019), ("e033_lobes", POINTS_E019), ("e033_regions", POINTS_E019), ("e034_lobes", POINTS_E019), ("e034_regions", POINTS_E019), ("e035_lobes", POINTS_E019), ("e035_regions", POINTS_E019))
+            ("e023_pics_locaux", POINTS), ("e024_pics_verifies", POINTS), ("e027_lobes", POINTS_E019), ("e030_placebo", POINTS_E019), ("e031_regions", POINTS_E019), ("e033_lobes", POINTS_E019), ("e033_regions", POINTS_E019), ("e034_lobes", POINTS_E019), ("e034_regions", POINTS_E019), ("e035_lobes", POINTS_E019), ("e035_regions", POINTS_E019),
+            ("e037_angles", POINTS_E019))
 
 
 def ombres_plateau(scene, t, points, plateau):
@@ -173,6 +174,17 @@ def predire(methode, d, tous, normales, vus, k_vrai):
         from matseg import pics_locaux, pics_verifies
         r = (pics_locaux if methode[3] == "3" else pics_verifies).segmenter(vers_e019(d, tous, normales, vus))
         return r.pop("etiquettes"), {c: v for c, v in r.items() if c != "k"}
+    if methode in ("e042_ps", "e042_ps_brut"):
+        from matseg import pics_adaptatifs
+        return pics_adaptatifs.segmenter(d, m, tous, vus, normales, corriger=methode == "e042_ps")
+    if methode == "e043_combine":
+        from matseg import pics_adaptatifs
+        return pics_adaptatifs.segmenter_combine(d, m, tous, vus, normales)
+    if methode == "e042_hybride":
+        from matseg import pics_adaptatifs
+        return pics_adaptatifs.segmenter_hybride(d, m, tous, vus, normales)
+    if methode == "e037_angles" or methode in pics_angles.ABLATIONS:
+        return pics_angles.segmenter(d, m, tous, vus, **pics_angles.ABLATIONS.get(methode, {}))
     s = pics.mesurer(d, m)
     if methode == "e018":
         e, detail = pics.etiqueter(s, tous, vus)
@@ -307,9 +319,11 @@ if __name__ == "__main__":
     ap.add_argument("--bilan", action="store_true")
     ap.add_argument("--jeu", default=JEU, help="synthetic pour les variantes à géométrie dégradée (s08), rendues en local")
     ap.add_argument("--methodes", nargs="+", help="noms_densité, par exemple e016_20000 ; toutes par défaut")
+    ap.add_argument("--sortie", type=Path, help="dossier d'un nouvel essai (E042), à la place de runs/E026")
     a = ap.parse_args()
     JEU, SORTIE = a.jeu, SORTIE if a.jeu == JEU else Path(f"runs/E028_{a.jeu}")
-    choix = METHODES if not a.methodes else tuple(m for m in METHODES if f"{m[0]}_{m[1]}" in a.methodes)
+    SORTIE = a.sortie or SORTIE
+    choix = METHODES if not a.methodes else tuple((m.rsplit("_", 1)[0], int(m.rsplit("_", 1)[1])) for m in a.methodes)
     for nom in a.scenes:
         lancer(nom, choix)
     if a.bilan:

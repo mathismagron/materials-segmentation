@@ -1,6 +1,8 @@
 # usage : python reduire_table.py <table source> <table cible> <nombre de points>
 """Table réduite aux points tirés par `tirage(t, n)` (graine 0), lue en flux sur le montage, avec contrôle des tailles.
 
+Les tables du banc (`banc_cluster.donnees`) tirent leurs points de la même façon.
+
 Le tirage d'une table réduite à n points redonne tous ses points, dans le même ordre : les méthodes à n points voient
 exactement les mêmes mesures que sur la table complète. obs_point est renuméroté de 0 à n-1."""
 import json, os, sys, shutil, time
@@ -9,7 +11,8 @@ from numpy.lib import format as fmt
 
 def lire_entete(f):
     v = fmt.read_magic(f)
-    forme, fortran, dtype = fmt._read_array_header(f, v)
+    lire = {(1, 0): fmt.read_array_header_1_0, (2, 0): fmt.read_array_header_2_0}[v]  # API publique, NumPy 2.5
+    forme, fortran, dtype = lire(f)
     return forme, dtype, f.tell()
 
 def lire_lignes(chemin, lignes, bloc=1 << 22):
@@ -54,11 +57,24 @@ tires = np.sort(np.random.default_rng(0).choice(len(debut) - 1, min(n, len(debut
 lignes = np.concatenate([np.arange(debut[i], debut[i + 1]) for i in tires])
 nouveau_debut = np.concatenate([[0], np.cumsum(debut[tires + 1] - debut[tires])])
 np.save(os.path.join(dst, "debut.npy"), nouveau_debut.astype(debut.dtype))
-for c in ("points", "normales"):
-    np.save(os.path.join(dst, c + ".npy"), lire_lignes(os.path.join(src, c + ".npy"), tires))
-for c in ("obs_pose", "drapeaux", "nh", "angle_lh", "l", "rvb_E"):
-    np.save(os.path.join(dst, c + ".npy"), lire_lignes(os.path.join(src, c + ".npy"), lignes))
-op = lire_lignes(os.path.join(src, "obs_point.npy"), lignes)
-np.save(os.path.join(dst, "obs_point.npy"), np.searchsorted(tires, op).astype(op.dtype))
-shutil.copy(os.path.join(src, "meta.json"), os.path.join(dst, "meta.json"))
+# E042 : toutes les colonnes, classées par leur longueur (une par point ou une par ligne de mesure). Les tables
+# du banc (`info.json`, `faces.npy`) et le masque transparent de `lego` passent donc aussi.
+for nom in sorted(os.listdir(src)):
+    chemin = os.path.join(src, nom)
+    if nom.endswith(".json"):
+        shutil.copy(chemin, os.path.join(dst, nom))
+        continue
+    if not nom.endswith(".npy") or nom == "debut.npy":
+        continue
+    with open(chemin, "rb") as f:
+        forme = lire_entete(f)[0]
+    if nom == "obs_point.npy":
+        op = lire_lignes(chemin, lignes)
+        np.save(os.path.join(dst, nom), np.searchsorted(tires, op).astype(op.dtype))
+    elif forme[0] == len(debut) - 1:
+        np.save(os.path.join(dst, nom), lire_lignes(chemin, tires))
+    elif forme[0] == debut[-1]:
+        np.save(os.path.join(dst, nom), lire_lignes(chemin, lignes))
+    else:
+        print("colonne ignorée", nom, forme)
 print("table reduite", dst, len(tires), "points", len(lignes), "lignes")

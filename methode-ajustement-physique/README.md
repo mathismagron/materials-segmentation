@@ -17,7 +17,27 @@ La proposition complète est dans `proposition-methode.md`. Elle n'est pas valid
 [etat-et-perspectives.md](etat-et-perspectives.md)** (bilan du 2026-12-13 : méthodes, leçons, problèmes ouverts,
 perspectives, calendrier jusqu'au 2027-01-26).
 
-## État au 2026-12-13 (soir)
+## État au 2026-12-14
+
+**E042 et E043 (2026-12-14).** Les pics d'E037 gardent le nombre de matériaux, une descente par propagation et
+séparation ([Polzehl et Spokoiny 2006](https://doi.org/10.1007/s00440-005-0464-1)) place la frontière. Contrôle
+étendu : 11 cas réussis sur 16 contre 4. Banc Blender : mIoU de 0,733 contre 0,706. Mais `moka_pot` recule à
+20 000 points. Garder E016 aux points exposés au reflet (E043) donne 15 cas réussis sur 16 et 0,781 sur le banc, mais échoue sur
+`moka_pot`.
+Hors chaîne. Voir les [fiches](TRACKER.md#expériences).
+
+**Suite décidée le 2026-12-14 (E044, fiche figée, non calculée).** Placer la frontière par les arêtes du maillage,
+puis par la couleur, seulement là où la lumière doute : [note](piste-frontiere-par-contours.md).
+
+**Derniers contrôles, E040 et E041.** Sur les photos de MARTINE, E037 obtient 0,839 de mIoU sur
+`moka_pot` à 20 000 points contre 0,784 pour E020 F. Le classement s'inverse à 6 000 points et
+l'annotation est approximative. Sur la géométrie réelle de `lego` avec deux plastiques simulés,
+le plan transverse reste mal localisé. Voir les [fiches et commandes](TRACKER.md#expériences).
+
+**E036 à E039.** À 6 000 points, E018 décide si les deux morceaux doivent fusionner.
+Leur frontière est imposée par la géométrie. Pour tester sa localisation, on tourne la séparation entre deux
+plastiques simulés et on distingue stabilité et justesse. Les résultats sur deux formes du banc restent
+expérimentaux. E016 reste la chaîne par défaut. Voir les [fiches et commandes](TRACKER.md#expériences).
 
 | Étape de la proposition | État |
 |---|---|
@@ -35,6 +55,11 @@ perspectives, calendrier jusqu'au 2027-01-26).
 | Nombre de matériaux décidé contre des placebos de l'objet | E030 (fusion des groupes d'E027) puis E031 (fusion de petites régions), `matseg/placebo.py`. Règlent la sur-segmentation des surfaces brillantes réelles. E031 sépare les deux sphères (0,98) et `moka_pot` (0,64), mais coupe `lego` par la couleur. Non validées, hors chaîne. Note : `piste-decision-auto-calibree.md` |
 | Contrôle par changement de couleur | E032 (`matseg/controle_couleur.py`), obligatoire pour toute méthode. Seule E018 le tient sur les deux géométries. E020 suit la couleur. Les méthodes à lobe coupent une matière par la géométrie et basculent avec le bruit |
 | Diffus sans couleur par construction | E033 à E035 (`matseg/invariant.py`). Ferme la fuite par la forme du diffus (test unitaire), pas l'effet du bruit. Ne tiennent pas le contrôle |
+| Frontière et bruit de mesure | E036. Les deux plastiques peuvent aboutir à un seul groupe stable. Le témoin sans image mesure la contribution du découpage par position |
+| Pics corrigés par angle | E037 (`matseg/pics_angles.py`). Bon nombre de groupes sur 24 simulations, ARI insuffisant pour les deux coupes sur chaque forme. Hors chaîne |
+| Points jamais vus | E038 (`matseg/prolongement.py`). Sur les facettes, changer uniquement la propagation d'E016 améliore la justesse mais ne tient pas le critère de stabilité fixé. Hors chaîne |
+| Effet du seuil des pics | E039. Retirer le doublement du diffus évite les six fausses séparations sur huit essais à une matière, même sans correction angulaire. Calibration absolue à vérifier sur le réel |
+| Frontière adaptative et combinaison avec E016 | E042 et E043 (`matseg/pics_adaptatifs.py`). Le nombre vient des pics, la frontière d'une descente par propagation et séparation, ou d'E016 aux points exposés. Meilleures sur le contrôle et le banc, recul sur `moka_pot`. Hors chaîne |
 | D à H. Encodeur appris, hybride, palier à une vue, validation, références | À faire |
 
 Deux chaînes existent dans `matseg/chaine.py` :
@@ -60,7 +85,7 @@ Les deux scènes cibles ont servi au développement. Le transfert aux photos res
 
 | Fichier | Contenu |
 |---|---|
-| `TRACKER.md` | Suivi de la méthode : questions, décisions, journal, expériences E001 à E029, bibliographie, prochaines étapes |
+| `TRACKER.md` | Suivi de la méthode, questions, décisions, journal, expériences, bibliographie, prochaines étapes |
 | `controle_pics.py`, `figure_pics.py` | Diagnostic autonome E022. NumPy et OpenCV avec EXR pour le calcul, Matplotlib pour la carte. Voir la fiche pour les commandes et fichiers |
 | `matseg/pics_locaux.py`, `matseg/pics_verifies.py` | Découverte locale des profils et variante avec vérification physique par point |
 | `matseg/banc_exr.py`, `comparer_exr.py`, `noter_exr.py`, `planche_exr.py` | Préparation des données, prédiction, évaluation séparée et comparaison visuelle dans le module `matseg` |
@@ -69,7 +94,11 @@ Les deux scènes cibles ont servi au développement. Le transfert aux photos res
 | `matseg/reel.py` | E029 : toutes les méthodes sur les objets réels de MARTINE, même lanceur et même notation que le banc |
 | `matseg/banc_cluster.py` | E026 et E028 : lecture du banc au format de MARTINE, toutes les méthodes sur les mêmes mesures, notation et bilan |
 | [État et perspectives](etat-et-perspectives.md) | Bilan du 2026-12-13 : où on en est, ce qu'on a appris, perspectives |
-| `matseg/controle_couleur.py` | E032 : contrôle par changement de couleur, sans rendu, sur une géométrie réelle |
+| `matseg/controle_couleur.py` | E032, contrôle par changement de couleur. Option `--etendu` d'E036 pour varier le bruit seul et tourner la frontière. Géométries MARTINE ou tables du banc EXR |
+| `matseg/transfert_pics.py`, `matseg/planche_transfert.py` | E040, transfert sur les photos réelles, annotation séparée et comparaison sur la cafetière. E041 utilise le contrôle étendu sur les mêmes tables |
+| [Piste : frontière par les contours](piste-frontiere-par-contours.md) | Proposition du 2026-12-14 (S24, E044) : arêtes puis couleur placent la frontière seulement là où la lumière doute. Rien n'est mesuré |
+| `matseg/pics_adaptatifs.py` | E042 et E043 : descente par propagation et séparation des comptes de pics, hybride et combinaison avec E016. Option `--courbe` du contrôle pour la frontière courbe |
+| `outils/reduire_table.py` | Table réduite aux points tirés, lue en flux sur le montage de la VM. Toutes les colonnes depuis E042 |
 | `matseg/invariant.py` | E033 à E035 : diffus retiré sans couleur, lobe gris, gains des LED estimés sur l'objet |
 | `outils/` | Copie fiable des tables depuis le montage de la VM (lectures courtes sans erreur) |
 | `matseg/placebo.py` | E030 et E031 : nombre de matériaux décidé par un gain sur poses réservées contre des coupes placebo de l'objet |
