@@ -1190,6 +1190,9 @@ qui sont propres à cette méthode.
 - Pour la descente E042 à 20 000 points, filtrer les normales opposées dans les mêmes lots que
   les distances évite de matérialiser 50 millions de vecteurs en une seule fois. Test de comparaison
   exacte des indices et distances avec le calcul global.
+- E044 sur les photos de la cafetière. Les arêtes provoquent aux deux densités le retour à la base
+  prévu par le contrôle des régions sans appui. Fiche E045 ouverte pour mesurer ce que les points
+  douteux permettent encore de corriger.
 
 ## Expériences
 
@@ -1242,6 +1245,7 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E042 | 2026-12-14 | La descente adaptative place-t-elle mieux la frontière ? | 11 cas sur 16 et recul sur la cafetière à 20 000 points |
 | E043 | 2026-12-14 | Et en gardant E016 aux points exposés ? | 15 cas sur 16, mais échec sur la cafetière |
 | E044 | 2026-12-14 | Les contours aident-ils aux points douteux ? | Protocole fixé, voir la fiche |
+| E045 | 2026-12-14 | Les points douteux suffisent-ils pour égaler E037 sur la cafetière ? | Diagnostic prévu sur les cartes d'E044 |
 
 Gabarit d'une fiche :
 
@@ -4177,6 +4181,35 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
 - B3 reprend les points, le masque transparent de `lego` et l'annotation indicative d'E040. Les cartes de
   sortie conservent les points, l'exposition, la marge, les points sûrs et chaque étiquetage.
   Les mesures et annotations proviennent des mêmes sources qu'E040. Aucun réglage sur les photos.
+
+- Calcul `38d485a`, protocole géométrique et tests `b8c355f`, sur processeur sous Linux, Python 3.13.
+  La table de la cafetière a été démarrée avant la réorganisation des écritures de `a9b57dd`.
+  Les deux mIoU de la base reproduisent E042 au dix-millième.
+- Sur la cafetière, les deux interprétations du coût donnent les mêmes scores à lambda 1.
+  La coupe uniforme passe de 0,7549 à 0,7593 à 6 000 points et de 0,6489 à 0,6521 à 20 000.
+  La coupe pondérée produit une région qui gagne des points sans contenir de point sûr.
+  Le garde-fou rejette donc la coupe entière aux deux densités et aux trois valeurs de lambda.
+  Le score identique à la base ne prouve aucun apport des arêtes. Voir aussi E045.
+
+### E045. Jusqu'où peut aller une correction limitée aux points douteux ?
+
+- Question avant calcul. Sur la cafetière à 6 000 points, E044 n'a qu'un point exposé douteux et
+  1 154 points jamais exposés. En gardant fixes les points dits sûrs, même un placement idéal des
+  autres points pourrait-il rattraper E037 aux deux densités ? Ce diagnostic vise S24 et la limite
+  des cartes de confiance. Il ne propose aucune nouvelle segmentation.
+- Un agent à la demande de Mathis, branche `exp/E044-controle-aretes`. Cartes de la base E042
+  enregistrées par E044 sur les photos de `moka_pot_d8` à 6 000 et 20 000 points. Même annotation
+  indicative qu'E040. Les deux mIoU de référence d'E037 sont celles d'E040. Contrôle complémentaire
+  sur les simulations à deux matières des géométries disponibles de B1, coloration A.
+- Compter les erreurs aux points sûrs, exposés douteux et jamais exposés après un appariement global.
+  Calculer une borne supérieure de mIoU pour les partitions à deux groupes. Pour chacun des deux
+  appariements, conserver les étiquettes sûres et attribuer à tous les autres points leur vérité.
+  Prendre le maximum. Pour un appariement fixé, une correction augmente l'intersection de la bonne
+  classe et réduit l'union de la mauvaise, sans pénaliser l'autre terme. C'est donc bien le plafond,
+  sans aucune contrainte de voisinage. La vérité sert à la notation seule.
+- Critère de réfutation. Si cette borne reste sous E037 à une densité, placer la frontière aux seuls
+  points douteux ne peut pas suffire à cette densité. L'inverse ne prouve pas qu'on puisse l'atteindre.
+  Sorties dans `runs/E045/`.
 
 ## Bibliographie
 
