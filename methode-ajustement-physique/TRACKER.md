@@ -4404,6 +4404,15 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   la mIoU passe de 0,7549 à 0,6462. Le recul ne tient donc pas simplement au changement des points
   notés. Le profil de correction angulaire et les premières étapes de la propagation restent à isoler.
 
+### E049. Données disponibles et couverture avant entraînement
+
+- 2026-12-14, Codex pour Mathis, branche `exp/E049-couverture-entrainement` depuis `4257f12`.
+- Question avant mesure. Combien de poses comportent plusieurs matériaux visibles sur le banc local ?
+  Sur les tables réelles, quelle part des points a au moins une LED dans le cône de 10° de E018,
+  par vue et en réunissant les vues ? Que reste-t-il avec le minimum de 30 mesures lointaines ?
+  On attend zéro point satisfaisant les deux critères à une vue avec 30 LED.
+- Diagnostic de disponibilité et de géométrie. Aucun apprentissage ni réglage de la chaîne.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
