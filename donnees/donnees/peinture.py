@@ -50,13 +50,27 @@ def carte_complete(forme, zone, peinture):
     return carte
 
 
+def reprendre_legende(jeu, objet, annotateur, source):
+    """Les identifiants projetés doivent désigner les mêmes matières dans les deux dossiers."""
+    origine = annotation.materiaux(jeu, objet, source)
+    noms = [m["nom"] for m in origine["materiaux"]]
+    if not noms or not (annotation.dossier(jeu, objet, source) / "materiau_faces.npy").is_file():
+        raise ValueError(f"annotation 3D absente pour {source}")
+    cible = [m["nom"] for m in annotation.materiaux(jeu, objet, annotateur)["materiaux"]]
+    if cible and cible[:len(noms)] != noms:
+        raise ValueError("légende incompatible avec la source 3D, choisir un autre nom pour la relecture")
+    if not cible:
+        annotation.materiaux(jeu, objet, annotateur, noms)
+
+
 class Session:
     def __init__(self, jeu, objet, annotateur, tier, poses, depuis_3d=False):
         self.jeu, self.objet, self.annotateur, self.tier, self.poses = jeu, objet, annotateur, tier, list(poses)
         self.obj = geometrie.charger(jeu, objet, tier)
         self.faces = None
         if depuis_3d:
-            self.faces = annotation.faces_annotateur(jeu, objet, annotateur)
+            source = annotateur if depuis_3d is True else depuis_3d
+            self.faces = annotation.faces_annotateur(jeu, objet, source)
         self.indice = 0
         self.pose = None
 

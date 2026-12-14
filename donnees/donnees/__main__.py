@@ -45,7 +45,8 @@ def main():
     p = objet_annotateur("annoter", "ouvre l'interface de peinture (napari)")
     p.add_argument("--poses", nargs="+", type=int, required=True)
     p.add_argument("--materiaux", nargs="+", help="noms des matériaux, ajoutés à la suite de ceux déjà connus")
-    p.add_argument("--depuis-3d", action="store_true", help="part des étiquettes relevées pour les poses non peintes")
+    p.add_argument("--depuis-3d", nargs="?", const=True, default=False, metavar="SOURCE",
+                   help="projette les faces de SOURCE (par défaut, cet annotateur) sur les poses non peintes")
 
     objet_annotateur("relever", "passe des masques peints au maillage")
     p = objet_annotateur("uniforme", "un seul matériau sur tout l'objet")
@@ -93,6 +94,8 @@ def annoter(args):
     elif args.commande == "annoter":
         from . import peinture
 
+        if isinstance(args.depuis_3d, str):
+            peinture.reprendre_legende(args.jeu, args.objet, args.annotateur, args.depuis_3d)
         annotation.materiaux(args.jeu, args.objet, args.annotateur, args.materiaux or [])
         peinture.lancer(args.jeu, args.objet, args.annotateur, args.tier, args.poses, args.depuis_3d)
     elif args.commande == "relever":

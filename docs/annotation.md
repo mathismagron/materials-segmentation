@@ -18,28 +18,71 @@ sont décrits dans `docs/donnees-partagees.md`. La définition d'un matériau es
 - Mais on peint en 2D, sur les photos. Certaines frontières ne se voient que sous certaines LED : les matières
   blanches de `sneakers`, par exemple. Peindre directement le maillage dans Blender ferait rater ces frontières.
 
-## Objets, dans l'ordre
+## Brouillons locaux du 2026-12-14
 
-L'ordre suit celui des tests du socle (`PROJET.md`, « Évaluation »). Les matériaux attendus viennent des vignettes du
-site de MARTINE et d'un premier regard sur les images. Ils sont à confirmer pendant l'annotation.
+Branche `feat/donnees-partagees`, travail commun aux méthodes. Les six maillages retenus pour l'annotation
+ont une étiquette par face. Les deux sphères de calibration ont des masques par vue. Ces hypothèses restent
+à relire et ne constituent pas une référence validée. Les données restent hors dépôt.
 
-| Objet | Matériaux attendus | Téléchargé | Remarque |
-|---|---|---|---|
-| `rock` | un seul | oui (d8) | Tout le maillage reçoit l'étiquette 1 (commande `uniforme`). Fait en local le 2026-12-14, à relire avant publication |
-| Sphères mate et brillante | un seul par sphère | oui (pleine résolution) | Pas de `gt.ply`, la géométrie est dans `sphere.json`. Le support noir est-il dans le masque ? À vérifier |
-| `moka_pot` | métal du corps, plastique noir de la poignée | oui (d8) | Premier vrai cas. Une petite pièce jaune au pied de la poignée, sans doute une soupape en laiton, se voit à la pose 20 (relevé du 2026-12-14) : un troisième matériau possible |
-| `plate` | céramique émaillée, plusieurs couleurs | non | Test de l'invariance à la couleur : probablement un seul matériau |
-| `sneakers` | plusieurs matières, toutes blanches | oui (d4) | Le cas le plus difficile à annoter, et le plus utile. Double annotation |
-| `lego` | un plastique de plusieurs couleurs, des pièces transparentes | oui (d4, d8) | Les pièces transparentes forment un matériau à part |
-| `straw_hat` | paille, ruban de tissu | non | Relief fin |
+| Objet | Résolution du brouillon | Faces | Étiquettes proposées et points à contrôler |
+|---|---|---:|---|
+| `rock` | d8 | 16 406 212 | 1, galet mat |
+| Sphères `lambertian` et `specular` | d1 | sans maillage | 1 par sphère, vérifier le contact avec le support |
+| `moka_pot` | d8 | 16 470 244 | 3, corps métallique, poignée et bouton, soupape jaune. Contrôler la charnière et la bague |
+| `plate` | d8 | 65 893 342 | 1, émail commun à tous les motifs. Dessous à confirmer |
+| `sneakers` | d4 | 28 020 517 | 10 hypothèses de trames ou finitions. Vérifier les lacets, la languette, les renforts, le talon et les regroupements possibles |
+| `lego` | d8 | 10 638 422 | 2, plastique opaque et transparent. Contrôler les bords des pièces transparentes |
+| `straw_hat` | d8 | 31 601 679 | 2, tressage et ruban. Vérifier les liserés |
 
-## Pré-annotation locale
+Les photos d4 de `sneakers` montrent aussi des parties vertes, jaunes et noires. La mention « toutes blanches »
+du socle est à revoir. Les trames et les reflets restent les critères de séparation. Pour `lego`, le tableau
+suit la règle de cette proposition sur les transparents. Le groupe doit encore clarifier la mention « un seul
+groupe » du socle avant toute évaluation.
 
-2026-12-14, branche `feat/donnees-partagees`. Les brouillons de `rock`, `plate`, `lego` et `moka_pot` se
-recalculent depuis `donnees/` avec `uv run python -m donnees.preannotation_objets rock plate lego moka_pot`.
-Le dossier `verite/annotation/preannotation/` contient les étiquettes par face et les doutes. Les données restent
-hors dépôt. Aucune signature de relecture ni publication. Le premier essai sur la cafetière confond encore des
-reflets du plastique avec le métal. Il reste à reprendre la poignée et à traiter le chapeau et la chaussure.
+### Reproduire et corriger
+
+Depuis `donnees/`, avec les objets de [MARTINE 4.0](https://doi.org/10.7910/DVN/2BEPEH) déjà téléchargés
+et `MATERIALS_SEG_DATA` défini, choisir les noms à recalculer. La première commande réécrit les brouillons.
+Les deux suivantes permettent de contrôler puis de peindre une copie dans un dossier distinct.
+
+```
+uv run python -m donnees.preannotation_objets rock plate lego moka_pot straw_hat sneakers lambertian specular
+uv run python -m donnees controle sneakers preannotation --tier d4 --poses 0 8 20 24 44 56 64 68
+uv run --extra peinture python -m donnees annoter sneakers relecture --tier d4 --poses 0 8 20 24 44 56 64 68 --depuis-3d preannotation
+```
+
+- Sous `martine/<objet>/verite/annotation/preannotation/`, lire `materiaux.json` pour la légende et les doutes.
+  Les identifiants de `materiau_faces.npy` suivent cette légende. Sur les objets traités par vote,
+  `faces_eloignees.npy` indique les centres éloignés de plus de trois tailles de pixel des échantillons.
+  Pour les règles appliquées directement au maillage ou aux points de référence, ce tableau est faux partout.
+- `--depuis-3d preannotation` charge les faces de la source et reprend sa légende. Les poses déjà peintes
+  dans le dossier cible gardent la priorité. Pour corriger, utiliser un nom distinct comme `relecture`.
+  Sans nom après `--depuis-3d`, on reprend ses propres faces comme auparavant. Avant `relever`, enregistrer
+  assez de poses pour couvrir l'objet, car cette commande recalcule tout le maillage depuis la peinture.
+  Une correction guidée ne compte pas comme seconde annotation indépendante.
+- Les sphères sont à part sous `martine/calibration/spheres/<nom>/verite/annotation/preannotation/d1/view_XX.png`.
+  Les masques convertis donnent 0 pour le fond et 1 pour la sphère. Les 20 vues de chaque
+  sphère ont été comparées à `sphere.json`. Le débordement extérieur maximal estimé est de 3,57 pixels
+  pour la mate et 4,01 pour la brillante. Ce contrôle géométrique ne garantit pas la précision du bord.
+
+### Contrôles et limites
+
+Le premier essai sur la cafetière (commit `9e55b40`) confondait les reflets du plastique avec l'aluminium.
+La coupe du scan selon l'axe du fond et le profil de la poignée remplace ce classement. Les limites en mm
+sont propres à ce scan. Sur le chapeau, la trame du ruban diffère du tressage. Sa chromaticité aide à tracer
+ses limites sur 15 vues. Sur la chaussure, huit vues d4 sont tracées par polygones. Les dos de triangles et
+les incidences rasantes sont écartés du vote. Les paramètres et tracés sont dans `donnees/donnees/surfaces.py` depuis la racine.
+
+Contrôle visuel local sur 20 poses par objet, 21 pour le chapeau et la chaussure, avec les LED 2, 11, 20 et 27.
+La commande `controle` utilise le maximum sur les 30 LED. Les 169 030 416 faces portent toutes une étiquette
+de leur légende. Cela vérifie la couverture, sans mesurer la justesse des matériaux. Sur `sneakers`, 3,90 %
+des faces sont éloignées des échantillons. En pose 68, 10,76 % des pixels du masque n'ont aucune intersection.
+En pose 56, environ 8,77 % touchent un dos de triangle. La projection ordinaire montre alors la matière
+de la paroi opposée. Examiner ces zones avant d'utiliser cet objet pour mesurer les performances.
+
+Suite du 2026-12-14, à la charge du groupe. Relire les hypothèses, faire les annotations indépendantes prévues
+pour `moka_pot` et `sneakers`, puis décider des regroupements avant de finaliser et de publier.
+
 
 ## Règles d'annotation
 
