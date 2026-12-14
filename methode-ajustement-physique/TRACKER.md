@@ -4532,6 +4532,28 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   avec `bash -n`. Le pilote utilise uniquement PyTorch. Version CUDA, roues, ressources et
   soumission à vérifier sur Vulcan. Protocole dans [la note](encodeur-spatial.md).
 
+### E054. Matériaux continus et tirages indépendants
+
+- 2026-12-14, Codex pour Mathis, branche `exp/E054-E056-segmentation-ouverte` depuis `f67a72e`.
+  Avant calcul. Peut-on produire des observations appariées avec rugosité continue, force et teinte
+  spéculaire, albédo diffus et dispositif indépendants ? Contrôler les changements d'albédo à paramètres
+  fixés et la distinction des métaux. Aucun rendu du banc pour entraîner.
+
+### E055. Signature apprise sans classes fixes
+
+- Même séance. Apprendre une représentation de dimension 128. Comparer les distances intra et
+  intermatériaux sur de nouveaux tirages, avec variation de couleur et d'éclairage. Préparer une
+  variante de plus grande capacité sur Vulcan. Vérifier la reprise après interruption sur CPU.
+
+### E056. Combien de groupes sans lire la vérité ?
+
+- Même séance. Produire une partition complète en 3D sans K fourni, y compris si un seul matériau
+  est présent. Distinguer estimation du nombre, erreurs de frontières et couverture. Geler les sorties
+  avant la notation sur les dix scènes locales du banc Blender à 6 000 points et les tables réelles
+  disponibles. Rapporter mIoU appariée, ARI, K et résultat du groupe unique. Le banc déjà connu
+  du projet est un contrôle de développement. Tester aussi des matériaux et partitions inédits sur
+  géométrie simulée, la recoloration et les régions disjointes.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
