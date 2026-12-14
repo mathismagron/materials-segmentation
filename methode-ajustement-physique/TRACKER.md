@@ -319,6 +319,13 @@ Ce que cette méthode apporte aux points ouverts du socle :
   - Complément proposé le 2026-12-13 dans [la revue du banc](revue-critique-banc.md). Comparer les pics par
     occasion de les voir, à plusieurs échelles. Les deux sphères seules ne testent pas la localisation d'une
     frontière. Contrôler aussi une surface lisse coupée en deux et un objet à facettes d'une seule matière.
+- [ ] S23. Les contours (arêtes du maillage, puis couleur) peuvent-ils placer une frontière là où la lumière ne
+  tranche pas, sans jamais couper un matériau par sa couleur ?
+  - Ouverte le 2026-12-14 avec xelema, après E042 et E043 : les points jamais exposés au reflet portent l'essentiel
+    des erreurs restantes. Principe : un contour ne compte qu'en proportion du doute de la lumière, le nombre de
+    matériaux et les points sûrs restent ceux de la lumière.
+  - Note : [piste-frontiere-par-contours.md](piste-frontiere-par-contours.md). Essai : E044. Touche la lecture de
+    P1 dans le socle, à proposer par une branche `docs/...` selon les résultats.
 - [ ] Une vue et P8. Comment proposer des candidats quand aucune observation ne conserve 30 LED valides ?
   Distinguer une zone sans information d'une zone mate. Voir la revue du banc.
 - [ ] Invariance à l'albédo. À géométrie et matériaux fixés, la partition tient-elle si on déplace uniquement les
@@ -375,6 +382,7 @@ qui sont propres à cette méthode.
 | 2026-12-14 | Garder E037 et les deux prolongements d'E038 hors chaîne | Les critères annoncés ne sont pas atteints sur les facettes. Deux géométries simulées ne suffisent pas à juger le transfert |
 | 2026-12-14 | Maintenir cette décision après E040 et E041. Comparer à densité égale et publier les deux densités | Le classement sur la cafetière change avec le nombre de points. Le seuil absolu est sensible à l'échelle et le plan transverse de lego reste mal placé |
 | 2026-12-14 | Garder E042 et E043 hors chaîne. E016 reste la chaîne par défaut | E042 : 11 cas réussis sur 16 au contrôle étendu (C1) et recul sur `moka_pot` à 20 000 points (C4). E043 : `moka_pot` à 0,51 contre 0,71 pour E020 F (C4) |
+| 2026-12-14 | Essayer de placer les frontières par les contours (arêtes du maillage d'abord, couleur ensuite), seulement en cas de doute de la lumière et avec un poids qui suit ce doute. Le nombre de matériaux et les points sûrs restent décidés par la lumière seule | Choix de xelema après E042 et E043 : la lumière ne dit rien sur les points jamais exposés au reflet, où se concentrent les erreurs. Éviter qu'un matériau soit coupé par sa couleur (P1). Protocole E044, note `piste-frontiere-par-contours.md` |
 | 2026-12-14 | Sur le PC de xelema, calculer dans la VM sur des tables réduites copiées sur son disque local (`outils/reduire_table.py`) | Le montage du dossier de données renvoie des lectures courtes et des erreurs de bus sur les tables de plus d'un gigaoctet |
 
 ## Journal
@@ -1095,6 +1103,25 @@ qui sont propres à cette méthode.
   à vérifier sur le PC Windows.
 - Reste : borner la descente par l'exposition réunie (densité), comprendre l'échec d'E016 sur `moka_pot`, le nombre de
   matériaux sur `s03`, `s06a` et `s07`, et l'hybride sur `s00_ensemble` (mémoire).
+
+### 2026-12-14 Stratégie après E042 et E043, contours et modèle appris
+
+- Un agent à la demande de xelema, sur `exp/E044-frontiere-par-contours`. Échange sur la suite, résumé ici.
+- Limites mises en évidence : les points jamais exposés au reflet (jusqu'à 36 % de la surface), les couples de
+  matériaux que ce dôme ne sépare peut-être pas (S15, test MERL à faire), le nombre de matériaux sur `s03`, `s06a`
+  et `s07`, et un seul objet réel annoté.
+- Contours : xelema retient l'idée de trancher par la couleur ou l'arête, seulement en cas de vrai doute et avec un
+  poids qui suit ce doute (décision du jour, S23, note `piste-frontiere-par-contours.md`, fiche E044 avant calcul).
+- Modèle appris : ajouter des statistiques de pics ou de lobes faites à la main n'est plus prometteur. Ce qui sert
+  à un modèle appris : la table des mesures par point (son entrée), le simulateur par point sur géométrie réelle
+  (ses données), les contrôles (son juge), la descente d'E042 et la décision du nombre contre des placebos (E030)
+  pour regrouper ses signatures. Proposition, non décidée : un petit encodeur d'ensemble par point, entraîné de zéro
+  par contraste sur le simulateur rendu plus réaliste (BRDF MERL, métaux colorés, saturation, erreurs de normales,
+  dispositifs tirés au hasard), puis adapté au réel sans étiquette en demandant la même signature aux deux moitiés des
+  poses d'un point. Fine-tuner un gros modèle d'image (SAM, DINOv2) pour décider du matériau est déconseillé : pas de
+  données multi-éclairage annotées, et ces modèles apprennent la couleur. Ils pourraient servir plus tard à affiner
+  une frontière au pixel.
+- Reste : coder E044 et ses deux scènes, puis le calcul. Annoter un objet réel neuf.
 
 ## Expériences
 
@@ -4012,6 +4039,48 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   le seul objet réel à deux matériaux. Hors chaîne. Avant de la reprendre, comprendre pourquoi l'ajustement d'E016
   aux points exposés de `moka_pot` se trompe (forme du lobe réel, saturation, normales du maillage scanné).
 
+### E044. Placer la frontière par les contours, avec un poids qui suit le doute de la lumière
+
+- Question, posée avant tout calcul. Dans E042 et E043, les points sans mesure proche du reflet prennent l'étiquette
+  du plus proche point exposé. Sur `s04`, ils portent l'essentiel des erreurs restantes. Une coupe qui laisse les
+  arêtes du maillage, puis les contours de couleur, placer la frontière dans cette zone, et seulement là, fait-elle
+  mieux sans couper un matériau par sa couleur ? Principe, garanties et formules :
+  [piste-frontiere-par-contours.md](piste-frontiere-par-contours.md). Question de fond : S23.
+- Auteur et branche. Un agent à la demande de xelema, `exp/E044-frontiere-par-contours`, partie de
+  `exp/E042-pics-et-frontieres` (`2b3c3d0`). xelema a validé le principe le 2026-12-14 : trancher par la couleur ou
+  l'arête seulement en cas de vrai doute, avec un poids qui suit ce doute.
+- Variantes, à coder dans `matseg/contours.py`. Base : les coûts de lumière d'`e042_ps` (taux et exposition réunis,
+  taux des groupes d'E037). Marge et doute par point, seuil de point sûr à ln 20, force des contours et énergie
+  comme dans la note, graphe d'E016 sans arête entre faces opposées, lambda = 1.
+  - `e044_aretes` : contours géométriques seuls
+  - `e044_couleur` : contours de couleur seuls
+  - `e044_les_deux` : le maximum des deux forces
+  - `e044_sans_contour` : même coupe avec a_ij = 0, pour isoler l'effet de la coupe elle-même
+  - même chose sur la base d'`e043_combine`, en témoin seulement, puisqu'elle échoue sur `moka_pot`
+- Nouvelles scènes du contrôle, à coder avant le calcul. `couleur_alignee` : les cellules de couleur d'A, mais toute
+  cellule coupée par la frontière de matière prend deux couleurs, une de chaque côté. Les contours de couleur
+  contiennent donc la frontière et des contours intérieurs à chaque matériau. `deux_matieres_aretes` : sur
+  `s04_facettes_d8`, frontière de matière le long d'arêtes vives, par regroupement en deux des normales du maillage.
+  Aucune de ces scènes n'a été calculée ni regardée.
+- Données. Contrôle étendu d'E042 sur les quatre géométries (B1), avec ses scènes et la calotte, plus les deux
+  nouvelles. Banc Blender à 6 000 points (B2). Photos de MARTINE `rock`, `lego`, `moka_pot` à 6 000 et 20 000 points
+  (B3). Tables réduites comme en E042.
+- Critères figés.
+  - G1, par construction, à vérifier partout : nombre de groupes identique à la base, étiquettes des points sûrs
+    identiques à la base, aucun groupe nouveau.
+  - G2, couleur adverse (contrôle d'E042) : sur chaque cas, pire ARI matière au moins égal à celui de la base moins
+    0,02, et pas moins de cas réussis que la base.
+  - G3, couleur alignée et arêtes : erreurs aux points douteux réduites d'au moins 30 % en moyenne par rapport à la
+    base, et pire ARI en hausse sur au moins trois des quatre géométries.
+  - G4, banc Blender : mIoU moyenne au moins égale à la base.
+  - G5, réel : un groupe sur `rock` et `lego`, mIoU de `moka_pot` au moins égale à la base aux deux densités.
+  - Les arêtes géométriques sont jugées d'abord. Les contours de couleur ne sont proposés que si G1 à G5 tiennent
+    pour eux. Toute adoption reste à décider par le groupe.
+  - Rapporté sans critère : part des points sûrs, douteux et jamais exposés, sensibilité à lambda (0,5 et 2), et
+    carte de confiance sur `moka_pot`.
+- Limites attendues. Le nombre de matériaux reste celui d'E037. Une frontière sans contour dans une zone jamais
+  exposée reste extrapolée. Le seuil ln 20 est une convention, non une mesure.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
@@ -4167,6 +4236,11 @@ ou des extraits, sauf mention :
 ## Prochaines étapes
 
 Ce qui est fait est résumé dans « État au 2026-12-14 », en tête, et détaillé dans le journal.
+
+Décidé le 2026-12-14 avec xelema : E044, placer les frontières par les contours seulement là où la lumière doute
+(arêtes du maillage d'abord, couleur ensuite). Fiche figée, calcul à faire. Puis, selon le résultat, proposer au
+socle la lecture de P1 de [la note](piste-frontiere-par-contours.md). Voie apprise à discuter en groupe : voir le
+journal du 2026-12-14 (stratégie).
 
 Après E042 et E043 (2026-12-14), dans l'ordre proposé :
 

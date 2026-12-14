@@ -24,7 +24,9 @@ contre 0,706. Garder E016 aux points exposés au reflet (E043) donne 15 cas réu
 `moka_pot`, le seul objet réel à deux matériaux annoté. Deux limites apparaissent plus nettement : une partie de
 la surface ne voit jamais le reflet (jusqu'à 36 % sur `s04`), et un taux de pics seul ne distingue pas deux
 matières toutes deux brillantes ou toutes deux mates (`s03`, `s06a`, `s07`). La section 7.1, point 2, « repartir
-d'E018 », est dépassée depuis E036. Voir les fiches du [suivi](TRACKER.md).
+d'E018 », est dépassée depuis E036. Voir les fiches du [suivi](TRACKER.md). Suite décidée avec xelema : placer
+la frontière par les contours seulement là où la lumière doute ([note](piste-frontiere-par-contours.md), E044).
+La voie apprise de la section 7.2 garde sa place, précisée au journal du 2026-12-14.
 
 - **Ce qu'on sait faire.** Pour chaque point du maillage, la table des mesures réunit toutes ses observations : vues,
   LED, directions, ombres, saturation, environ 1 200 mesures par point sur `lego`. C'est la base de toutes les
