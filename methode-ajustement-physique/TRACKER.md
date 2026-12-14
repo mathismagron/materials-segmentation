@@ -433,6 +433,7 @@ qui sont propres à cette méthode.
 | 2026-12-14 | Sur le PC de xelema, calculer dans la VM sur des tables réduites copiées sur son disque local (`outils/reduire_table.py`) | Le montage du dossier de données renvoie des lectures courtes et des erreurs de bus sur les tables de plus d'un gigaoctet |
 | 2026-12-14 | E044, première étape limitée aux arêtes de la géométrie. Comparer les deux lectures du coût aux points douteux exposés | La note donne une formule avec le coût de lumière en 3.3 et indique aussi un coût nul en 3. P1 reste inchangé. La couleur alignée ne sert ici qu'à simuler les entrées |
 | 2026-12-14 | Garder les essais E044 à E047 hors chaîne et ne pas proposer de modification de P1 à ce stade | Aucun gain des arêtes sur les cas mesurés. Les erreurs déjà figées limitent le gain possible sur la cafetière. Le contrôle et le banc restent incomplets |
+| 2026-12-14 | Lire les données par le paquet commun `donnees` (`matseg/sources.py`) : téléchargement depuis le dépôt Hugging Face du projet de ce qui manque, banc par défaut `synthetic-cluster`, provenance notée dans les `scores.json`. `matseg.reel` note `moka_pot` avec ses labels publiés (version 1) à la place d'`etape_c.annoter_moka`. Les labels en version 0 ne servent pas à noter | Demande de xelema : lancer le banc et les objets réels sans copier les données à la main, avec les mêmes données pour tout le groupe. Le dépôt a été publié depuis `synthetic-cluster`, qui garde les chiffres et les caches des fiches précédentes |
 
 ## Journal
 
@@ -1244,6 +1245,24 @@ qui sont propres à cette méthode.
 
 - Reste à isoler l'effet du profil angulaire en S25. Le choix entre enrichir les mesures physiques
   et entraîner un encodeur reste ouvert. Aucune répartition du temps de calcul n'est actée.
+
+### 2026-12-14 Données partagées branchées sur la méthode
+
+- Claude à la demande de xelema, branche `feat/donnees-hf` partie de `methode/ajustement-physique`.
+- `matseg/sources.py` appelle le paquet commun `donnees` (pris sur le commit `478720e` de `feat/donnees-partagees`,
+  demande de fusion #3 vers `main`). `charger_scene`, le banc (`banc_cluster`), les sphères et `reel` téléchargent ce
+  qui manque. Les `scores.json` notent la révision demandée (`MATSEG_HF_REVISION`) et la source de chaque élément.
+- Constat avant de choisir le nom du banc : sur le disque de xelema, `synthetic/` et `synthetic-cluster/` sont deux
+  rendus différents (3 195 fichiers sur 3 203 diffèrent sur `s00_sphere_brillante`, contrôle arrêté après trois
+  scènes). Le dépôt a été publié depuis `synthetic-cluster/` (`docs/donnees-partagees.md`), qui reste donc le banc
+  par défaut. Le dossier `synthetic/` (variantes s08, rendus à 4096 échantillons) n'est pas sur le dépôt.
+- `matseg.reel` note `moka_pot` avec ses labels relus (3 matières : aluminium, plastique noir, laiton) au lieu de
+  l'annotation géométrique à 2 matières. Les autres scripts qui appellent `etape_c.annoter_moka` (`bilan`,
+  `descente`, `etape_c`, `lobes`, `pics`) ne changent pas, pour ne pas déplacer les comparaisons d'E042 à E047.
+- Tests : 78 dont 2 échecs. `test_revisee::test_portage_pytorch_donne_les_memes_couts` échoue aussi sur
+  `methode/ajustement-physique` sans ces changements (écart relatif de l'ordre de 1e-5 entre NumPy et PyTorch). Le second,
+  `test_transfert_pics`, venait de ce changement et est corrigé.
+- Vérification dans E057.
 
 ## Expériences
 
@@ -4404,6 +4423,18 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   la mIoU passe de 0,7549 à 0,6462. Le recul ne tient donc pas simplement au changement des points
   notés. Le profil de correction angulaire et les premières étapes de la propagation restent à isoler.
 
+### E057. Le banc et les objets réels lus depuis le dépôt Hugging Face donnent-ils les mêmes prédictions ?
+
+- Question avant calcul. Une fois les données lues par le paquet `donnees`, une racine vide doit se remplir depuis
+  le dépôt et donner exactement les prédictions d'une copie locale. Sur `moka_pot`, les prédictions ne doivent pas
+  changer, seuls les scores changent avec les labels relus. Claude à la demande de xelema, branche `feat/donnees-hf`.
+- Banc : `s03_croisement`, méthodes `e016_6000` et `e037_angles_6000`, une fois dans une racine vide
+  (`MATERIALS_SEG_DATA=D:/materials-seg-e057`), une fois sur la copie locale (`D:/materials-seg-data`). Critère :
+  étiquettes identiques point par point et mêmes scores. Sorties dans `runs/E057/`.
+- Objet réel : `uv run python -m matseg.reel moka_pot_d8 --methodes e016_6000` sur la copie locale, tables d'E029.
+  Critère : étiquettes identiques à `runs/E029_reel/moka_pot_d8/e016_6000.npy` du dossier principal, nouveaux
+  scores contre les labels relus.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
@@ -4568,7 +4599,11 @@ Après E044 à E047, voir aussi la [mission S25 à transmettre](bilan-pics-et-su
 2. S24. Reprendre E044 sur les deux géométries et les rendus manquants dès que le banc est disponible.
    Distinguer le rejet global d'une coupe de l'effet propre des arêtes. Les essais actuels ne justifient
    pas le passage aux contours de couleur proposé dans [la note](piste-frontiere-par-contours.md).
-3. Faire relire l'annotation de la cafetière et tester un nouvel objet à plusieurs matières.
+3. Faire relire l'annotation de la cafetière et tester un nouvel objet à plusieurs matières. Les labels relus
+   de `moka_pot` et de `sneakers` (version 1) sont publiés : `matseg.reel` les lit déjà, les autres scripts qui
+   notent la cafetière (`etape_c.annoter_moka`) restent à basculer, sur une fiche nouvelle. `sneakers` n'est pas
+   encore un cas de `reel`, sa table d4 existe sur le disque de xelema. Après la fusion de la demande #3 dans `main`, prendre `donnees`
+   par `../donnees` dans `pyproject.toml`.
    Voie apprise à discuter en groupe, voir le journal du 2026-12-14 (stratégie).
 
 Après E042 et E043 (2026-12-14), dans l'ordre proposé :

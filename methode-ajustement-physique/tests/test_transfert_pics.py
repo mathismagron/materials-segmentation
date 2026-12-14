@@ -23,6 +23,7 @@ def test_masque_lego_uniquement_pour_la_note(monkeypatch):
     t = {"points": p, "debut": np.arange(6), "masque_transparent": np.array([0, 0, 1, 0, 1])}
     monkeypatch.setattr(tp, "charger_table", lambda chemin: t)
     monkeypatch.setattr(tp.etape_c, "table", lambda nom: nom)
+    monkeypatch.setattr(tp.reel, "labels_martine", lambda *args: (None, None))
     assert tp.reference("lego_d8", p, None).tolist() == [0, 0, -1, 0, -1]
     with pytest.raises(ValueError):
         tp.reference("lego_d8", p[::-1], None)

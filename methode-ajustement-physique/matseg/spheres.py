@@ -25,6 +25,9 @@ RAYON_MM = {"lambertian": 60.5 / 2, "specular": 60.2 / 2}  # diamètres nominaux
 
 
 def source(cas):
+    from matseg.sources import assurer_spheres
+
+    assurer_spheres()
     return racine() / "martine" / "calibration" / "spheres" / cas / "d1"
 
 
