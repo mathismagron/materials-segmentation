@@ -4471,6 +4471,26 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   Rapporter aussi l'écart au témoin spatial simple, les effets de bord et le taux de bascule au bruit.
   Un succès permet seulement un pilote, pas une validation de segmentation sur photos.
 
+- Commandes CPU avec la racine des données définie, depuis le dossier de la méthode.
+  `.venv/Scripts/python.exe -m matseg.entrainer_local` à `45c3c8b` et
+  `.venv/Scripts/python.exe -m matseg.evaluer_local` à `7c512be`. Sorties dans `runs/E051`.
+  Trois graines à 600 pas de 48 zones, 16 à 36 LED. 96 centres par pose, poses 1, 5, …, 81.
+  Sur 6 048 centres, 5 652 avec au moins six mesures. Critère non tenu. GGX hors cône 62,31 %
+  contre 62,86 % en physique, bascules 8,98 % contre 7,15 %. Beckmann 8,26 % contre 5,52 %.
+  La pénalité réduit les bascules (14,88 % en GGX sans pénalité). Un gain par LED tiré par zone
+  reste confondu avec le diffus. Tester un gain partagé et réestimé à l'échelle de la vue.
+
+### E052. Correction des gains avec plusieurs voisinages d'une même vue
+
+- 2026-12-14, Codex pour Mathis, même branche. Hypothèse avant calcul, les écarts entre canaux
+  annulent le reflet blanc et permettent de corriger les gains des LED à l'échelle de la pose.
+  Tester sur les poses 2, 6, …, 82 avec de nouveaux tirages et un gain commun par LED par pose.
+  Affecter les matières indépendamment par zone avant de les inverser. Recalculer les gains
+  à chaque recoloration sans accès à la vérité. Entraîner sur des erreurs de gain résiduelles plus faibles.
+- Même critère que E051 sur mesures corrigées pour toutes les méthodes. Ajouter un témoin physique
+  sans correction. Les cas gris extrêmes, peinture, îlot et normales dégradées restent des diagnostics.
+  Conserver séparément le verdict de E051.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
