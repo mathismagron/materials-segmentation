@@ -41,21 +41,30 @@ def preuve(base, couts, expose):
     return Lumiere(z.ravel(), u[:, groupes], marge, expose)
 
 
-def mesurer(d, m, tous, vus, normales):
-    """Même descente et même numérotation des groupes qu'e042_ps, en gardant les coûts."""
+def comptes(d, m, tous, vus):
+    """Comptes d'E037 et exposition brute, avant correction par angle."""
     s = pics.mesurer(d, m, doublement=False)
     R, K, taux = pa.taux_depuis_pics(s, tous, vus)
     expose = np.zeros(len(tous), bool)
     expose[np.flatnonzero(vus)[s["point"][s["reflet"]]]] = True
-    del s
+    return R, K, taux, expose
+
+
+def descendre(comptes_pics, tous, normales, k_max=pics.POINTS_PAR_MORCEAU):
+    """Même descente et même numérotation des groupes qu'e042_ps, en gardant les coûts."""
+    R, K, taux, expose = comptes_pics
     if len(taux) < 2:
-        return preuve(np.zeros(len(tous), int), np.zeros((len(tous), 1)), expose)
-    theta, N, _ = pa.propager(R, K, tous, normales)
+        return preuve(np.zeros(len(tous), int), np.zeros((len(tous), 1)), expose), 0
+    theta, N, pas = pa.propager(R, K, tous, normales, k_max=k_max)
     base = pa.affecter(theta, R, taux, tous)
     couts = N[:, None] * pa.kl(theta[:, None], taux)
     # Une classe d'angle sans aucun pic sur l'objet peut aussi avoir un poids nul.
     couts[R == 0] = 0
-    return preuve(base, couts, expose)
+    return preuve(base, couts, expose), pas
+
+
+def mesurer(d, m, tous, vus, normales):
+    return descendre(comptes(d, m, tous, vus), tous, normales)[0]
 
 
 def ponderer(graphe, normales, marge):

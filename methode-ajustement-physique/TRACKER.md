@@ -1193,6 +1193,8 @@ qui sont propres à cette méthode.
 - E044 sur les photos de la cafetière. Les arêtes provoquent aux deux densités le retour à la base
   prévu par le contrôle des régions sans appui. Fiche E045 ouverte pour mesurer ce que les points
   douteux permettent encore de corriger.
+- E045 montre que les erreurs se concentrent sur des points dits sûrs, dont une zone en plein
+  corps de la cafetière. Le test suivant croise la densité et le plafond du nombre de voisins (E046).
 
 ## Expériences
 
@@ -1245,7 +1247,8 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E042 | 2026-12-14 | La descente adaptative place-t-elle mieux la frontière ? | 11 cas sur 16 et recul sur la cafetière à 20 000 points |
 | E043 | 2026-12-14 | Et en gardant E016 aux points exposés ? | 15 cas sur 16, mais échec sur la cafetière |
 | E044 | 2026-12-14 | Les contours aident-ils aux points douteux ? | Protocole fixé, voir la fiche |
-| E045 | 2026-12-14 | Les points douteux suffisent-ils pour égaler E037 sur la cafetière ? | Diagnostic prévu sur les cartes d'E044 |
+| E045 | 2026-12-14 | Les points douteux suffisent-ils pour égaler E037 sur la cafetière ? | Non à 20 000 points. Même avec la vérité, plafond de 0,6974 contre 0,8387 |
+| E046 | 2026-12-14 | Le plafond du nombre de voisins explique-t-il le recul à forte densité ? | Diagnostic croisé sur la cafetière |
 
 Gabarit d'une fiche :
 
@@ -4210,6 +4213,37 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
 - Critère de réfutation. Si cette borne reste sous E037 à une densité, placer la frontière aux seuls
   points douteux ne peut pas suffire à cette densité. L'inverse ne prouve pas qu'on puisse l'atteindre.
   Sorties dans `runs/E045/`.
+
+- Protocole et calcul `a3cdf1a`. Commande `.venv/bin/python -m matseg.plafond_contours`.
+  Sur les points annotés de la cafetière, les fractions sont les erreurs sur l'effectif de chaque catégorie.
+
+  | Points tirés | Sûrs | Exposés douteux | Jamais exposés | mIoU E042 | Plafond | E037 |
+  |---:|---:|---:|---:|---:|---:|---:|
+  | 6 000 | 319/4 673 | 0/1 | 100/1 121 | 0,7549 | 0,8027 | 0,7062 |
+  | 20 000 | 2 029/15 575 | 2/5 | 506/3 716 | 0,6489 | 0,6974 | 0,8387 |
+
+- À 20 000 points, la borne est inférieure de 0,1413 à E037. Même corriger toutes les étiquettes
+  modifiables ne suffit pas. À 6 000 points, la base dépasse déjà E037. Les erreurs figées font 76 %
+  et 80 % des erreurs. La marge de vraisemblance des mesures réunies est une confiance du modèle,
+  sans garantie de justesse. L'annotation de la cafetière reste approximative.
+- Figure `runs/E045/confiance_moka.png` par `.venv/bin/python -m matseg.planche_contours`. Même pose
+  aux deux densités, choisie pour le nombre de points visibles à 6 000. Sur le corps de la cafetière,
+  une zone classée comme la poignée s'étend à 20 000 points, même loin des jonctions.
+
+### E046. Croiser la densité et la taille relative du voisinage
+
+- Question avant calcul. E042 suppose que ses 2 500 voisins couvrent trop peu de surface à 20 000 points.
+  La limite mesurée par E045 vient-elle de là ? Un agent à la demande de Mathis, sur
+  `exp/E044-controle-aretes`. Diagnostic sur un objet déjà vu, pas une validation.
+- Photos et tirages de la cafetière d'E044. Garder les taux des groupes d'E037 à chaque densité, faire
+  varier seulement le nombre maximal de voisins de `pics_adaptatifs.propager`, sans coupe. Croiser les
+  deux fractions déjà utilisées, 2 500/20 000 et 2 500/6 000. Cela donne 750 et 2 500 voisins à 6 000
+  points, 2 500 et 8 333 à 20 000. Réutiliser les deux bases E042 des cartes d'E044.
+- Hypothèse. Si la fraction explique le recul, la grande fraction doit faire mieux que la petite aux deux
+  densités, et réduire l'écart de mIoU entre densités par rapport aux 0,1060 d'E042. Rapporter aussi
+  les erreurs figées et le plafond d'E045. La fraction n'impose ni un rayon géodésique ni une exposition
+  identique. Un changement du nombre de voisins change aussi le nombre de pas de la descente.
+  Sorties dans `runs/E046/`.
 
 ## Bibliographie
 
