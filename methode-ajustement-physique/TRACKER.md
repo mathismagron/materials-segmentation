@@ -311,6 +311,38 @@ Ce que cette méthode apporte aux points ouverts du socle :
   Distinguer une zone sans information d'une zone mate. Voir la revue du banc.
 - [ ] Invariance à l'albédo. À géométrie et matériaux fixés, la partition tient-elle si on déplace uniquement les
   frontières de couleur diffuse ? Voir le contrôle du maillage de `s03` dans la revue du banc.
+- [ ] S23. Que doit fournir la segmentation à DyNSR pour l'améliorer, et comment mesurer le gain ?
+  - Contexte : à terme, une segmentation des matériaux doit contraindre les sorties de DyNSR (`PROJET.md`). Il ne
+    s'agit pas de refaire DyNSR. Notes du 2026-12-14, tirées d'une lecture du code et de l'article (hors dépôt),
+    relues par un second agent. Rien n'est mesuré.
+  - Ce que la segmentation apporte : partager les paramètres du reflet (rugosité, métallicité, F0) dans tout un
+    matériau, l'albédo restant libre par point. C'est le modèle de cette méthode. Dans DyNSR, ces paramètres sont
+    prédits par point et peuvent se concurrencer sur les reflets. Le commentaire du code le dit pour un F0 libre.
+  - Forme proposée : un a priori hiérarchique, un jeu de paramètres par matériau et un écart par point pénalisé,
+    avec des probabilités par matériau plutôt que des étiquettes dures. Les frontières et une segmentation en
+    partie fausse ne bloquent alors pas les paramètres. La carte de confiance autorisée par le socle sert ici.
+  - Attention : les configurations fournies avec le code utilisent un BRDF neuronal sans paramètres lisibles
+    (`neural_brdf`). La variante à BRDF analytique (`disney_brdf`) doit être choisie explicitement, et seule
+    elle a des paramètres à partager. Le code a aussi `learn_f0` vrai par défaut.
+  - Support des étiquettes : la géométrie de DyNSR bouge pendant l'optimisation. Deux choix à comparer, des
+    cartes d'étiquettes par vue échantillonnées par rayon (natives ici, P7) ou des étiquettes sur notre maillage
+    reportées sur sa surface. Injecter la segmentation quand sa géométrie est figée, pour que l'erreur ne passe
+    pas dans la forme.
+  - Budget d'images, le point le plus important : DyNSR n'a qu'une image par vue, cette méthode en utilise 30.
+    Deux cadres. Borne haute : DyNSR sur 1 LED par pose, avec la segmentation vraie (synthétique) ou calculée sur
+    toutes les LED. Cadre réaliste : cette méthode sur le même sous-échantillon. Un point est vu dans 39 poses en
+    médiane (E007), donc environ 39 mesures par point au lieu d'environ 1 200. À tester ici avant toute
+    intégration.
+  - Mesurer le gain : sur le synthétique, erreur sur la rugosité et la métallicité contre la vérité, avec la
+    segmentation vraie, estimée, ou sans. Sur MARTINE, rééclairage sous des LED tenues à l'écart et Chamfer. Le
+    code fourni n'a pas de chargeur pour MARTINE, il est à écrire.
+  - Hors de portée : le modèle de DyNSR est opaque, à un rebond. Transparents et inter-réflexions n'y gagneront
+    rien.
+  - Supposition à tester : un reflet partagé par matériau pourrait aider à fixer le gain de chaque source, que
+    DyNSR estime sans calibration. Cela contraindrait le gain d'une vue, pas la distance de la source seule.
+  - Écartés après relecture : la perte L1 relative de DyNSR (elle réduit le poids des pixels brillants, donc des
+    reflets, qui portent ici le matériau), et un latent séparé couleur et matériau dans DyNSR (c'est une
+    modification de DyNSR, pas l'encodeur de l'étape D, qui part des mesures par point).
 
 `choix-de-la-methode.md` et `proposition-methode.md` donnent une réponse provisoire à S1 et S8. Les fiches E007 à
 E016 répondent en partie à S2, S3, S5 et S6 (voir chaque question).
@@ -1020,6 +1052,20 @@ qui sont propres à cette méthode.
 - Branche poussée le 2026-12-13 par xelema (le push est bloqué depuis la VM), puis fusionnée dans
   `methode/ajustement-physique` à sa demande, sans demande de fusion (`AGENTS.md`, section 4). La branche de tâche
   reste à supprimer, sur le dépôt distant aussi, une fois la fusion poussée.
+
+### 2026-12-14 Lecture de DyNSR en vue de l'intégration
+
+- Auteur : un agent, à la demande de xelema. Branche : `docs/pistes-dynsr`, partie de `methode/ajustement-physique`.
+- Lu le code de DyNSR et son article, tous deux hors dépôt (copie de relecture confidentielle, rien n'en est
+  recopié ici). Question : quelles idées en tirer pour qu'une segmentation des matériaux améliore DyNSR, sans
+  refaire DyNSR.
+- Six pistes proposées, relues par un second agent qui a vérifié chacune dans le code et l'article. Gardées et
+  reformulées dans S23 : paramètres du reflet partagés par matériau sous forme d'a priori hiérarchique, support des
+  étiquettes, budget d'une image par vue, mesure du gain. Deux pistes écartées (S23, dernier point).
+- Écarts relevés entre le code et l'article : les configurations fournies n'utilisent pas le BRDF analytique de
+  l'article, et le F0 appris par point reste actif par défaut alors que le commentaire du code conseille de le fixer.
+  À signaler aux encadrants avant de partir de ce code.
+- Reste : tester une méthode de segmentation sur 1 LED par pose (prochaines étapes, point 10).
 
 ## Expériences
 
@@ -3637,6 +3683,10 @@ Ce qui est fait est résumé dans « État au 2026-12-13 », en tête, et détai
 7. Étape A bis (relief fin, S14) et étape C bis (MERL, S15), sur processeur.
 8. Pleine densité (300 000 points) : la table des mesures et l'étiquetage par énergie restent à porter (E017).
 9. Selon leurs résultats : encodeur appris (étape D).
+10. Intégration dans DyNSR (S23). D'abord, faire tourner une méthode de segmentation sur 1 LED par pose (une LED
+    différente à chaque pose) et comparer avec les 30 LED. Le gain apporté à DyNSR en dépend. Pour l'hypothèse
+    « métal » séparée (Q14, E033) : la paramétrisation de Burley (F0 mélangé entre 0,04 et la couleur selon la
+    métallicité, diffus multiplié par 1 − métallicité), aussi celle de DyNSR, donnerait un même modèle aux deux.
 
 À voir en groupe ou avec les encadrants :
 
