@@ -13,7 +13,11 @@ from . import annotation, geometrie, labels
 MARGE = 20
 AIDE = ("Page suiv. / Page préc. : pose suivante / précédente (enregistre)\n"
         "Maj+S : enregistrer\n"
-        "Calque materiaux : P pinceau, F remplissage, E gomme, [ ] taille, chiffre = matériau")
+        "Calque materiaux :\n"
+        "  2 ou P : pinceau, 3 : polygone (Entrée ferme), 4 ou F : remplissage\n"
+        "  1 ou E : gomme, 6 ou Z : déplacer et zoomer\n"
+        "  - et = : matériau précédent / suivant (champ « label » à gauche)\n"
+        "  [ et ] : taille du pinceau, Ctrl+Z : annuler")
 
 
 def recadrage(masque):

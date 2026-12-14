@@ -89,9 +89,10 @@ uv run python -m donnees uniforme rock regle galet_mat
 
 - `annoter` ouvre une pose à la fois, recadrée sur le masque. Calques : `leds` (une LED par position du curseur),
   `maximum`, `minimum`, `ecart`, `masque` (contour de l'objet), `materiaux` (la peinture). Le numéro du matériau se
-  choisit dans le calque `materiaux`. La légende des numéros est dans le panneau de droite. Page suivante et Page
-  précédente changent de pose. Chaque coup de pinceau enregistre la pose. Le contraste se règle dans les réglages du
-  calque.
+  choisit avec `-` et `=`, ou dans le champ « label » des réglages du calque `materiaux`. Les chiffres changent d'outil
+  (napari 0.10) : 2 pinceau, 3 polygone, 4 remplissage, 1 gomme, 6 déplacement. La légende des numéros est dans le
+  panneau de droite. Page suivante et Page précédente changent de pose. Chaque coup de pinceau enregistre la pose. Le
+  contraste se règle dans les réglages du calque d'image.
 - `controle` écrit des superpositions dans `annotation/<annotateur>/controle/<tier>/` : matériaux en couleur,
   frontières en blanc, pixels du masque sans maillage en magenta. Ce dossier n'est pas publié.
 - `finaliser` écrit `materiaux.json` avec la part du masque non couverte par le maillage, pour chaque résolution.
