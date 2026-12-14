@@ -28,7 +28,8 @@ Les renvois E007, E008 et E009 désignent des expériences de la méthode « aju
 | `calibration/color_checker` | mire de couleur, deux images développées | 16 Mo |
 | `docs/` | `DATA_FORMAT.md`, `mvps_led_exclusions.json` | 16 Ko |
 
-Non téléchargé : les 24 autres objets, et les résolutions d1 et d2 des objets.
+Non téléchargé : les 24 autres objets, et les résolutions d1 et d2 des objets. Pour télécharger un objet et
+partager les données dans le groupe : `docs/donnees-partagees.md`.
 
 ### Ce que disent les vérités terrain (mesuré)
 

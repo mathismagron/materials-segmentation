@@ -14,10 +14,9 @@ dependencies = [
     "trimesh>=5.2.4",
 ]
 
-# Paquet commun des données (docs/donnees-partagees.md), pris sur la branche qui le porte tant qu'il n'est pas sur
-# main. Une fois fusionné et reçu ici, remplacer par : matseg-donnees = { path = "../donnees", editable = true }
+# Paquet commun des données (docs/donnees-partagees.md), à la racine du dépôt.
 [tool.uv.sources]
-matseg-donnees = { git = "https://github.com/mathismagron/materials-segmentation", subdirectory = "donnees", rev = "478720eec53a07bc6909ae4097f714bed83842a6" }
+matseg-donnees = { path = "../donnees", editable = true }
 
 [dependency-groups]
 dev = [
