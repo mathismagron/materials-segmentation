@@ -374,7 +374,9 @@ Rien de ce qui suit n'est acté. Un point tranché passe dans le texte du socle 
 - **Code commun des données.** Où vivent le téléchargement automatique, l'outil d'annotation et la projection des
   labels ? Proposition : un dossier `donnees/` à la racine de `main`, avec son propre `pyproject.toml`, comme
   `banc-synthese/`. Aujourd'hui, le socle ne prévoit du code que dans les méthodes. Pour le groupe.
-- **Dépôt Hugging Face.** Nom de l'organisation, membres, licence du banc (CC BY 4.0 proposée). Pour le groupe.
+- **Dépôt Hugging Face.** Créé le 2026-12-14 sur le compte d'un membre (`Xelema/materials-segmentation`). Reste à
+  décider quand le déplacer dans une organisation du groupe, pour que d'autres puissent publier, et à valider la
+  licence du banc (CC BY 4.0 proposée). Pour le groupe.
 
 Ce que chaque méthode apporte à ces questions (mesures, ordres de grandeur) est noté dans son `TRACKER.md`.
 

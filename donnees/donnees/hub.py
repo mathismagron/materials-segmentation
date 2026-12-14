@@ -9,7 +9,7 @@ import shutil
 
 from . import commun
 
-DEPOT_DEFAUT = ""
+DEPOT_DEFAUT = "Xelema/materials-segmentation"
 TYPE = "dataset"
 
 

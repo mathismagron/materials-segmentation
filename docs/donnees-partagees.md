@@ -74,8 +74,14 @@ publie pas les images de MARTINE telles quelles, puisque leur script les téléc
 
 ## Le dépôt Hugging Face
 
-Dépôt de données public, dans une organisation Hugging Face du groupe : `<organisation>/materials-segmentation`, à
-créer. Chaque membre a son compte et son jeton (`HF_TOKEN`), jamais écrits dans le dépôt de code.
+Dépôt de données public : https://huggingface.co/datasets/Xelema/materials-segmentation, créé le 2026-12-14 sur le
+compte d'un membre du groupe. Seul ce compte peut y publier. Quand d'autres membres devront publier (labels), il sera
+déplacé vers une organisation Hugging Face du groupe, qui garde l'historique. Il suffira alors de changer
+`DEPOT_DEFAUT` dans `donnees/donnees/hub.py`. Chaque membre a son compte et son jeton (`HF_TOKEN`), jamais écrits dans
+le dépôt de code. La fiche du jeu sur Hugging Face donne les licences et l'attribution de MARTINE.
+
+Contenu au 2026-12-14 : `README.md`, `synthetic/commun.tar`, `synthetic/s07_bol/d8.tar` et
+`synthetic/s07_bol/verite.tar`, envoyés pour tester la chaîne. Les autres scènes restent à envoyer.
 
 Organisation proposée :
 
@@ -150,7 +156,7 @@ Variables d'environnement :
 | Variable | Rôle |
 |---|---|
 | `MATERIALS_SEG_DATA` | racine des données, comme avant |
-| `MATSEG_HF_DEPOT` | dépôt Hugging Face (`organisation/nom`), tant qu'il n'est pas écrit dans `donnees/donnees/hub.py` |
+| `MATSEG_HF_DEPOT` | autre dépôt Hugging Face (`organisation/nom`) que celui de `donnees/donnees/hub.py`, pour un essai |
 | `MATSEG_HF_REVISION` | branche, étiquette ou commit du dépôt à lire, `main` par défaut. Une étiquette (`labels-v1`) fige les données d'une expérience |
 | `HF_TOKEN` | jeton Hugging Face, ou `hf auth login` une fois. Obligatoire pour publier. Pour lire, il relève les limites de requêtes |
 
@@ -159,6 +165,16 @@ tâche.
 
 Mesuré le 2026-12-14 sur `s07_bol` en d8 : l'archive des images et du maillage fait 0,71 Go (2 691 fichiers), celle de
 la vérité 0,10 Go (513 fichiers), contre 2,2 Go sur le disque avec les rendus bruts. Empaquetage en 4 s.
+
+Essais de bout en bout du 2026-12-14, sur le PC de développement :
+
+| Essai | Volume | Durée | Résultat |
+|---|---|---|---|
+| `assurer martine rock --tiers d8` depuis Dataverse, dans une racine vide | 2,1 Go | 1 min, environ 40 Mo/s | 2 786 fichiers identiques octet pour octet à la copie existante. `charger_scene("rock")` les lit |
+| `publier synthetic-cluster s07_bol --quoi commun d8 verite` | 0,82 Go | 1 min 30, environ 9 Mo/s en envoi | 3 commits sur le dépôt |
+| `assurer synthetic s07_bol --tiers d8` depuis Hugging Face, dans une racine vide | 0,82 Go | 30 s, extraction comprise | 3 212 fichiers identiques à l'original, rendus bruts exclus. `charger_scene("s07_bol", jeu="synthetic")` les lit |
+| Second appel de `assurer` | | immédiat | rien n'est retéléchargé |
+| `vider martine rock` | | | 2 780 fichiers supprimés, calibration et docs partagées gardées |
 
 ## Format des labels des objets réels
 
@@ -195,6 +211,6 @@ Comment produire ces labels : `docs/annotation.md`.
 - Où vit le code commun (`assurer`, outil d'annotation, projection des labels). Proposition, déjà suivie par cette
   branche : un dossier `donnees/` à la racine de `main`, avec son propre `pyproject.toml`, comme `banc-synthese/`.
   Aujourd'hui, le socle ne prévoit du code que dans les méthodes.
-- Le nom de l'organisation Hugging Face et la liste de ses membres.
+- Quand passer le dépôt dans une organisation Hugging Face du groupe, et qui en est membre.
 - La licence du banc de synthèse. Proposition : CC BY 4.0, comme MARTINE.
 - Les objets et les scènes à passer en d2.
