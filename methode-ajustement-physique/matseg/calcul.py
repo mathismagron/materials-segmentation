@@ -153,7 +153,11 @@ def angles(t, n):
     ni, v = n[t["i"]].float(), t["v"].float()
     nl = torch.einsum("nki,ni->nk", t["l"], ni)
     nv = torch.clamp((v * ni).sum(1), min=1e-3)[:, None]
-    nh = torch.einsum("nki,ni->nk", normer(t["l"] + v[:, None]), ni)
+    # Même somme de carrés qu'en NumPy. Un seul arrondi différent de la norme
+    # en float32 suffit à décaler les coûts GGX près du miroir pour les lobes fins.
+    h = t["l"] + v[:, None]
+    h = h / torch.sqrt((h * h).sum(-1, keepdim=True))
+    nh = torch.einsum("nki,ni->nk", h, ni)
     return nl, nv, nh
 
 

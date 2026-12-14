@@ -248,10 +248,22 @@ def graphe_voisins(points, voisins, normales=None):
     return ((w + w.T) > 0).astype(np.float64)
 
 
+def _aretes(graphe, lam):
+    """Une seule copie de chaque arête du graphe symétrique, avec son coût de séparation."""
+    from scipy.sparse import triu
+
+    haut = triu(graphe, k=1, format="coo")
+    return haut.row, haut.col, lam * haut.data
+
+
+def _energie(u, aretes, etiquettes):
+    i, j, poids = aretes
+    return float(u[np.arange(len(u)), etiquettes].sum() + poids[etiquettes[i] != etiquettes[j]].sum())
+
+
 def energie(u, graphe, lam, etiquettes):
-    """Énergie de Potts : coûts des points plus `lam` par arête entre deux matériaux différents."""
-    i, j = graphe.nonzero()
-    return float(u[np.arange(len(u)), etiquettes].sum() + lam * (etiquettes[i] != etiquettes[j]).sum() / 2)
+    """Énergie de Potts, avec une pénalité `lam * graphe[i, j]` par arête coupée."""
+    return _energie(u, _aretes(graphe, lam), etiquettes)
 
 
 def couper(u, graphe, lam, depart=None, echelle=100.0, tours=5):
@@ -268,16 +280,16 @@ def couper(u, graphe, lam, depart=None, echelle=100.0, tours=5):
     n, k = u.shape
     u = np.clip(u - u.min(1, keepdims=True), 0, 1e4)
     f = u.argmin(1) if depart is None else depart.copy()
-    a, b = graphe.nonzero()
-    a, b = a[a < b], b[a < b]
+    aretes = _aretes(graphe, lam)
+    a, b, poids = aretes
     source, puits = n, n + 1
-    meilleure = energie(u, graphe, lam, f)
+    meilleure = _energie(u, aretes, f)
     for _ in range(tours):
         progres = False
         for alpha in range(k):
             t0, t1 = u[np.arange(n), f].copy(), u[:, alpha].copy()
-            A = lam * (f[a] != f[b])
-            B, C = lam * (f[a] != alpha), lam * (alpha != f[b])
+            A = poids * (f[a] != f[b])
+            B, C = poids * (f[a] != alpha), poids * (alpha != f[b])
             np.add.at(t1, a, C - A)
             np.add.at(t1, b, -C)
             lien = B + C - A
@@ -296,7 +308,7 @@ def couper(u, graphe, lam, depart=None, echelle=100.0, tours=5):
             cote_source = np.zeros(n + 2, bool)
             cote_source[breadth_first_order(reste, source, return_predecessors=False)] = True
             essai = np.where(cote_source[:n], f, alpha)
-            e = energie(u, graphe, lam, essai)
+            e = _energie(u, aretes, essai)
             if e < meilleure - 1e-9:
                 f, meilleure, progres = essai, e, True
         if not progres:

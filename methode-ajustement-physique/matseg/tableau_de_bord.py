@@ -36,10 +36,12 @@ METHODES = {
     "e034_regions": ("E034 R", "E031 avec diffus de Lambert à normale libre par vue et lobe gris"),
     "e035_lobes": ("E035 L", "E034 L avec gains des LED estimés sur l'objet et mesures trop sombres écartées"),
     "e035_regions": ("E035 R", "E034 R avec gains des LED estimés sur l'objet et mesures trop sombres écartées"),
+    "e037_angles": ("E037", "pics par fenêtre avec exposition corrigée par classe d'angle"),
     "couleur": ("couleur*", "référence : k-moyennes sur l'albédo, reçoit le vrai nombre de matériaux"),
 }
 DENSITE = {"e016": 6000, "e018": 20000, "e020_modes": 20000, "e020_melange": 20000, "e023_pics_locaux": 6000,
-           "e024_pics_verifies": 6000, "e027_lobes": 6000, "e030_placebo": 6000, "e031_regions": 6000, "e033_lobes": 6000, "e033_regions": 6000, "e034_lobes": 6000, "e034_regions": 6000, "e035_lobes": 6000, "e035_regions": 6000, "couleur": 20000}
+           "e024_pics_verifies": 6000, "e027_lobes": 6000, "e030_placebo": 6000, "e031_regions": 6000, "e033_lobes": 6000, "e033_regions": 6000, "e034_lobes": 6000, "e034_regions": 6000, "e035_lobes": 6000, "e035_regions": 6000, "couleur": 20000,
+           "e037_angles": 6000}
 GEOMETRIE_DEGRADEE = {"s01_sphere_coupee": ("s08_s01_bruite", "s08_s01_lisse"),
                       "s03_croisement": ("s08_s03_bruite", "s08_s03_lisse")}
 

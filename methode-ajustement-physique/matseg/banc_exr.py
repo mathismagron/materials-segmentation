@@ -19,6 +19,7 @@ CORRIGE = Path("runs/E024")
 PERTURBE = Path("runs/E025")
 NOMS = ("s01_sphere_coupee", "s02a_tache_3", "s00_sphere_mate", "s00_sphere_brillante",
         "s02b_tache_10", "s03_croisement")
+GEOMETRIES_CONTROLE = ("s04_facettes", "s05_rock")
 
 
 def ombres_plateau(p, l, sources, plateau):
@@ -152,6 +153,6 @@ def construire(nom):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("scenes", choices=NOMS, nargs="+")
+    ap.add_argument("scenes", choices=NOMS + GEOMETRIES_CONTROLE, nargs="+")
     for nom in ap.parse_args().scenes:
         construire(nom)

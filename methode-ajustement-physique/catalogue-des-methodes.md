@@ -11,15 +11,20 @@ pour des points tirés sur le maillage, l'intensité RVB sous chaque LED dans ch
 prédit de la LED, avec les drapeaux (ombre, saturation, LED exclue). Aucune ne lit de carte de réflectance, de nom de
 matière ni de vérité. Aucune ne reçoit le nombre de matériaux, sauf la référence par la couleur.
 
-## Réponse courte au 2026-12-13
+## Réponse courte au 2026-12-14
+
+Le [suivi](TRACKER.md) ajoute E036 à E039. À la densité d'E032, la frontière d'E018 quand elle sépare
+est celle de deux groupes de positions. Elle mérite donc de servir de référence pour décider de fusionner
+deux morceaux, avec une réserve forte sur la localisation. Sur les deux formes du banc testées en simulation,
+E037 tient mieux la couleur qu'E020 F et suit les deux orientations, avec une précision insuffisante.
+Sur les facettes, E016 amplifie aux points invisibles une petite variation des étiquettes observées.
 
 Mise à jour du soir (E030 à E035, bilan complet dans [etat-et-perspectives.md](etat-et-perspectives.md)) :
 
 - **Le contrôle par changement de couleur (E032) est obligatoire.** Seule **E018** le tient sur les deux
   géométries (`lego`, `rock`). E020 F et P coupent un plastique coloré, E020 P suit même la couleur. E023 et E024
   le tiennent mais ne séparent presque pas deux plastiques. E027, E031 et E033 à E035 ne le tiennent pas.
-- La méthode la plus sûre est donc E018, la plus prometteuse reste un encodeur appris par point, entraîné sur le
-  simulateur par point sans rendu.
+- La préférence pour E018 à la suite d'E032 est à nuancer depuis E036. L'encodeur par point reste une piste.
 
 Avant la mise à jour du soir :
 
@@ -45,6 +50,10 @@ Avant la mise à jour du soir :
 | E023 | profil de contraste par bande d'angle au reflet, par voisinage | scissions récursives confirmées sur des poses réservées | ancres puis propagation géodésique | `pics_locaux.py` |
 | E024 | E023, puis largeur GGX vérifiée par point, F0 de 4 % | candidats de largeurs à un facteur 1,6 | coupe de graphe sur log des coûts | `pics_verifies.py` |
 | E027 | lobe GGX par point, amplitude libre par canal | ancres : au moins 15 points qui préfèrent nettement le candidat | coupe, puis propagation géodésique hors ancres | `lobes.py` |
+| E037 | pics au seuil absolu, exposition pondérée par classe d'angle | modes d'E020 F | coût de Poisson par fenêtre | `pics_angles.py` |
+| E042 | pics d'E037 | modes d'E020 F, comme E037 | propagation et séparation des comptes de Poisson, plus proche point exposé | `pics_adaptatifs.py` |
+| E043 | pics d'E037 pour le nombre, coûts d'E016 | modes d'E020 F, comme E037 | chemin de retraits d'E016 au nombre des pics, aux points exposés, plus proche point exposé ailleurs | `pics_adaptatifs.py` |
+| E044, arêtes | coûts de Poisson d'E042 | groupes effectivement attribués par E042 | coupe pondérée par l'angle des normales et le doute des deux voisins | `contours.py` |
 | couleur* | albédo de Lambert RVB | **reçoit le vrai nombre** | k-moyennes | `banc_cluster.predire` |
 
 E019 (descente au point par coupe de graphe ou par fenêtre à partir des groupes d'E018) est remplacée par E020 et
@@ -94,6 +103,42 @@ n'est pas au tableau de bord.
 - **Casse** : la résolution d'une fenêtre (6 mm environ). F perd une tache brillante de 3 %, P une minorité mate.
   Ne trouve ni la bande, ni le bol, ni les métaux (un métal n'est que « brillant »). Même dépendance à la géométrie et
   à l'albédo qu'E018. Sur la sphère brillante réelle, F laisse un petit second groupe.
+
+### E037, pics par fenêtre selon la couverture angulaire
+
+- **Mesure**. L'excès de réflectance doit dépasser 0,1. Chaque occasion de voir un pic est pondérée par
+  la fréquence relative des pics de sa classe angulaire sur l'objet. La fréquence vaut zéro si aucun pic
+  n'a été vu à ces angles.
+- **Décision**. Les fenêtres d'E020 F cumulent 2 000 occasions pondérées. Les modes donnent les groupes,
+  puis un coût de Poisson affecte chaque fenêtre. Propagation par proximité pour les fenêtres sans avis.
+- **Limite**. Le profil de l'objet mélange les matières. Le nombre juste et une bonne stabilité sur les
+  deux formes d'E036 ne suffisent pas, les frontières restent décalées. Sur les photos de la cafetière (E040), E037 dépasse E020 F
+  à 20 000 points et passe derrière à 6 000. E041 montre une coupe transverse stable mais très mal placée
+  sur la géométrie de `lego` avec des mesures simulées.
+  Commande et comparaison à E020 F dans E037. E039 montre que le seuil absolu seul évite les fausses
+  séparations sur le plastique unique de ces deux formes. Le tableau de bord des trois jeux reste inchangé.
+
+### E042 et E043, la frontière après le nombre
+
+- **Mesure**. Celle d'E037. E043 ajoute les coûts des matériaux d'E016 aux points qui ont une mesure à moins de 10°
+  du reflet.
+- **Décision**. Le nombre et les taux d'E037. E042 remplace les fenêtres fixes par une descente adaptative qui
+  réunit les voisins tant que leurs taux restent compatibles, au sens de N KL / lambda (Polzehl et Spokoiny 2006).
+- **Limite**. Mieux qu'E037 au contrôle étendu (11 cas réussis sur 16 contre 4) et sur le banc Blender (0,733 et
+  0,781 de mIoU contre 0,706). E043 réussit 15 cas sur 16 au contrôle. E042 recule sur `moka_pot` à 20 000 points, E043 y échoue dès 6 000 (0,51). Les
+  points jamais exposés au reflet restent extrapolés. Les erreurs de nombre d'E037 restent.
+
+### E044, déplacer une frontière aux points douteux
+
+- **Mesure**. L'écart entre les deux meilleurs coûts de Poisson sert à figer les points sûrs. Les
+  points sans exposition ont une marge nulle. Le graphe à dix voisins écarte les normales opposées.
+- **Décision**. Les arêtes géométriques réduisent le coût de séparation quand les deux extrémités sont
+  douteuses. Comparaison avec la même coupe à poids uniformes. Les couleurs servent aux seuls contrôles.
+- **Limite**. Sur les photos de la cafetière, le contrôle des régions sans appui rejette la coupe par
+  arêtes. E045 montre surtout que corriger les seuls points douteux ne peut pas rattraper E037 à 20 000
+  points. E046 et E047 étudient cette dépendance à la densité. L'annotation reste indicative.
+- **Reproduction**. [Fiches et commandes](TRACKER.md#première-étape-géométrie-sur-la-base-e042).
+  Les contrôles partiels ne sont pas inclus dans le tableau de bord des trois jeux.
 
 ### E023, profils de pics locaux (Mathis)
 
@@ -231,7 +276,9 @@ Pour un humain ou un agent. Le but n'est pas de monter le score du banc, mais de
 Chaque piste dit d'où elle vient. Aucune n'est essayée, sauf mention.
 
 0. **Contrôle par changement de couleur obligatoire** (E032, 2026-12-13) : `uv run python -m matseg.controle_couleur
-   lego_d8 rock_d8 --methodes <nom>` puis `--bilan`. Aucune méthode de la branche ne le tient. La fuite par la forme
+   lego_d8 rock_d8 --methodes <nom>` puis `--bilan`. E018 le tient sur ces deux géométries, avec la réserve
+   d'E036. Ajouter `--etendu` aux deux commandes pour le second tirage de bruit, le témoin par position et la
+   seconde coupe. Vérifier `reussi` en plus de `tenu`. La fuite par la forme
    du diffus est fermée par `invariant.FORMES_E034` (diffus de Lambert à normale libre par vue, lobe gris). Reste
    la coupe d'une seule matière par la géométrie, qui rend la sortie sensible au bruit, donc à la couleur.
 

@@ -10,6 +10,24 @@ Ce qui suit distingue trois choses : ce qui est **mesuré** (avec la fiche qui l
 
 ## 1. En bref
 
+**Complément du 2026-12-14.** Depuis ce bilan, E036 a identifié un biais du contrôle d'E032 à 6 000 points.
+Pour E018, les intensités décident seulement si les deux morceaux restent distincts. Sur les deux formes
+supplémentaires du banc, une rotation du plan de coupe suffit à perdre la séparation. E037 pondère les occasions
+de voir les pics et retrouve le nombre, sans localiser assez précisément. E038 isole l'effet des points jamais
+vus dans la propagation d'E016. E039 attribue le gain sur le plastique unique au retrait du doublement du
+diffus. Voir les quatre fiches du [suivi](TRACKER.md). Le tableau ci-dessous reste
+celui du 2026-12-13 et le choix d'une méthode reste ouvert.
+
+**Complément du 2026-12-14, E042 et E043.** Le placement de la frontière progresse : avec le nombre d'E037 et une
+descente adaptative, 11 cas réussis sur 16 au contrôle étendu contre 4, et 0,733 de mIoU sur le banc Blender
+contre 0,706. Garder E016 aux points exposés au reflet (E043) donne 15 cas réussis sur 16 et 0,781 sur le banc. Aucune des deux ne tient sur
+`moka_pot`, le seul objet réel à deux matériaux annoté. Deux limites apparaissent plus nettement : une partie de
+la surface ne voit jamais le reflet (jusqu'à 36 % sur `s04`), et un taux de pics seul ne distingue pas deux
+matières toutes deux brillantes ou toutes deux mates (`s03`, `s06a`, `s07`). La section 7.1, point 2, « repartir
+d'E018 », est dépassée depuis E036. Voir les fiches du [suivi](TRACKER.md). Suite décidée avec xelema : placer
+la frontière par les contours seulement là où la lumière doute ([note](piste-frontiere-par-contours.md), E044).
+La voie apprise de la section 7.2 garde sa place, précisée au journal du 2026-12-14.
+
 - **Ce qu'on sait faire.** Pour chaque point du maillage, la table des mesures réunit toutes ses observations : vues,
   LED, directions, ombres, saturation, environ 1 200 mesures par point sur `lego`. C'est la base de toutes les
   méthodes, et elle est fiable (E007 à E009, E013).
@@ -20,7 +38,7 @@ Ce qui suit distingue trois choses : ce qui est **mesuré** (avec la fiche qui l
     le vérifie
   - par le bruit : un point clair cache un reflet faible qu'un point foncé montre. Cette voie ne se ferme pas par
     construction. Une méthode qui coupe déjà une matière par la géométrie bascule alors avec la couleur
-- **La méthode la plus sûre aujourd'hui est E018** (taux de pics de reflet net par morceaux de surface). C'est la
+- **E018 était privilégiée après E032** (taux de pics de reflet net par morceaux de surface). C'est la
   seule qui tient le contrôle de couleur sur les deux géométries, sépare les deux sphères réelles, laisse `rock`
   d'une pièce et sépare `moka_pot` (mIoU 0,74). Ses limites sont connues : elle ne voit ni les frontières fines, ni
   les métaux autrement que comme « brillants », et elle coupe `lego` en deux avec son découpage figé (E021, E029).
