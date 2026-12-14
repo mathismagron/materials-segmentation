@@ -1,0 +1,159 @@
+# Données partagées : stockage, téléchargement, labels
+
+Proposition du 2026-12-14, à valider par la demande de fusion qui l'apporte. Rien de ce qui suit n'est encore en
+place. Les faits mesurés et les faits tirés d'une source sont signalés, le reste est une proposition ou une estimation.
+
+## Le problème
+
+- Les données ne tiennent plus sur un disque de PC. Sur le PC de développement, le 2026-12-14 : 26 Go de MARTINE,
+  28 Go de banc de synthèse en d8, et 50 Go libres sur 932 Go (mesuré).
+- Chaque membre du groupe refait les mêmes téléchargements et les mêmes rendus, sans garantie d'avoir les mêmes
+  fichiers.
+- Les objets réels n'ont pas de vérité terrain des matériaux. Les chiffres ne viennent que du banc de synthèse.
+
+## Principe
+
+- **MARTINE** se télécharge depuis sa source officielle, objet par objet et résolution par résolution. On ne le
+  recopie pas tel quel.
+- **Un dépôt de données public sur Hugging Face** porte ce qui est à nous : le banc de synthèse et les labels des
+  objets réels de MARTINE.
+- **Chaque membre garde un cache local** sous `MATERIALS_SEG_DATA`, avec la même arborescence qu'aujourd'hui. Le code
+  télécharge ce qui manque au moment où il en a besoin. Le cache se vide sans risque, tout se retélécharge.
+- **Sur le cluster Vulcan**, les nœuds de calcul n'ont pas Internet (`docs/cluster.md`). Le téléchargement se lance
+  sur le nœud de connexion, avec `MATERIALS_SEG_DATA` sur scratch, avant de soumettre la tâche.
+
+Pourquoi pas une lecture directe sur le réseau, sans cache : une méthode lit environ 2 600 images EXR par objet en d8.
+Sur le réseau, chaque fichier coûte une requête et un délai. Le cluster n'y aurait de toute façon pas accès.
+
+Pourquoi pas Google Drive : bon pour archiver, pas pour un jeu de travail partagé. Chaque fichier passe par l'API
+avec ses limites de requêtes, l'envoi est plafonné à 750 Go par jour, et chaque membre doit configurer un accès OAuth.
+
+## Résolutions retenues
+
+d8 et d4 pour tout ce qui sert, d2 sur quelques objets et quelques scènes. Pas de d1.
+
+| | d8 | d4 | d2 | d1 |
+|---|---|---|---|---|
+| MARTINE MVPS, par objet (moyenne) | 1,1 Go | 4 Go | 15 Go | n'existe pas |
+| MARTINE MVPS, 28 objets (README de MARTINE) | 31 Go | 113 Go | 427 Go | n'existe pas |
+| Banc de synthèse, 12 scènes, sans les rendus bruts (estimé) | 10 Go | 40 Go | 160 Go | 640 Go |
+
+- MARTINE n'a pas de d1 en MVPS. Le d1 n'existe que pour la MVS, sous une seule lumière (README de MARTINE).
+- Le banc rend directement à la résolution voulue. Chaque pas d8, d4, d2, d1 multiplie par 4 la place et le temps de
+  rendu. Le d1 coûterait 64 fois le d8, sans image réelle à laquelle le comparer.
+- Le d4 est utile pour les reflets nets : en d8, un reflet saturé est dilué dans 64 pixels d'origine
+  (`docs/martine.md`).
+- Estimation du banc : sur `s07_bol` en d8 (mesuré), 0,67 Go d'images `mvps/`, 1,5 Go de rendu brut
+  (`verite/brut/`) et environ 0,1 Go de vérité. Le reste du tableau multiplie par 4 à chaque pas.
+
+## MARTINE : téléchargement et licence
+
+Source : README du dépôt https://github.com/martine-benchmark/martine-dataset, lu le 2026-12-14.
+
+- Les données sont sur Harvard Dataverse (doi:10.7910/DVN/2BEPEH), en archives TAR.
+- Le script `scripts/download_data.py` du dépôt de MARTINE (bibliothèque standard de Python seulement) télécharge,
+  vérifie les MD5, décompresse et reprend un téléchargement coupé. Exemple :
+  `python scripts/download_data.py --objects rock --mvps --groundtruth --tiers d4 --out <MATERIALS_SEG_DATA>/martine`.
+- Options utiles : `--dry-run` pour connaître la taille avant de télécharger, `--subset_poses` pour une partie des
+  poses en d2, `--calibration` pour les LED et les sphères.
+- La vitesse de Dataverse n'a pas été mesurée.
+
+Licence : CC BY 4.0 pour les données. Elle permet de redistribuer et de modifier les données, à condition de :
+
+- citer les auteurs, l'article (arXiv:2611.11602) et le DOI des données
+- donner le lien vers la licence (https://creativecommons.org/licenses/by/4.0/)
+- dire ce qui a été modifié
+- ne pas laisser croire que les auteurs de MARTINE approuvent notre travail
+
+Nos labels des objets de MARTINE sont des données dérivées. Ils peuvent être publiés à ces conditions. On ne
+publie pas les images de MARTINE telles quelles, puisque leur script les télécharge. Si une version transformée sert
+à tout le groupe (recadrée, compressée), elle peut être publiée sur notre dépôt, avec la même attribution.
+
+## Le dépôt Hugging Face
+
+Dépôt de données public, dans une organisation Hugging Face du groupe : `<organisation>/materials-segmentation`, à
+créer. Chaque membre a son compte et son jeton (`HF_TOKEN`), jamais écrits dans le dépôt de code.
+
+Organisation proposée :
+
+```
+synthetic/
+├── calibration.tar, docs.tar, sources.tar
+└── <scene>/
+    ├── <tier>.tar        mvps/<tier>/ et gt/ de la scène
+    └── verite.tar        verite/ sans brut/, avec les cartes par vue de chaque résolution rendue
+martine/
+└── <objet>/
+    └── verite.tar        labels de l'objet (format plus bas)
+LICENSE.md, README.md     licences, attribution de MARTINE, version du banc et des labels
+```
+
+- **Une archive par scène et par résolution.** Le banc en d8 compte 105 002 fichiers, dont 99 792 EXR (mesuré).
+  Hugging Face recommande moins de 100 000 fichiers par dépôt et limite à 10 000 fichiers par dossier. Un compte
+  gratuit a droit à 5 000 téléchargements de fichiers par tranche de 5 minutes. Un seul objet de MARTINE en
+  fichiers séparés, environ 2 700 fichiers en d8, en prendrait plus de la moitié. Source : https://huggingface.co/docs/hub/storage-limits et
+  https://huggingface.co/docs/hub/rate-limits, lues le 2026-12-14.
+- **Les rendus bruts du banc (`verite/brut/`) ne sont pas publiés.** Ils font 70 % de la place et `docs/banc-synthese.md`
+  les dit supprimables, un rendu les refait.
+- **Stockage public** : sans plafond chiffré pour un compte gratuit (« best effort » d'après Hugging Face), avec la
+  demande d'en faire un usage utile à d'autres. Le volume estimé, de 50 à 200 Go, reste raisonnable. Le privé gratuit
+  est limité à 100 Go.
+- **Volume téléchargé** : Hugging Face annonce un quota par compte, dont le montant n'est pas publié pour un compte
+  gratuit (non vérifié). La consommation se lit sur https://huggingface.co/settings/downloads.
+- **Versions** : le dépôt est versionné comme du git. Chaque publication de labels reçoit une étiquette (`labels-v1`,
+  `labels-v2`...). Une fiche d'expérience cite la révision du dépôt de données utilisée, comme elle cite le commit du
+  code.
+- **Envoi** : `hf upload` ou `upload_folder`, qui découpe les gros envois en plusieurs commits.
+
+## Téléchargement automatique
+
+Une fonction, `assurer(jeu, objet, tier)`, appelée par le code de chaque méthode avant de lire un objet :
+
+- pour `martine` : lance le script de MARTINE si les images ou la vérité terrain manquent, puis télécharge et
+  décompresse `martine/<objet>/verite.tar` depuis Hugging Face
+- pour `synthetic` : télécharge et décompresse `synthetic/<scene>/<tier>.tar` et `verite.tar`
+- ne fait rien si les fichiers sont déjà là
+- écrit sous `MATERIALS_SEG_DATA`, dans l'arborescence actuelle, si bien que le reste du code ne change pas
+- une commande à part vide le cache, objet par objet ou en entier
+
+Le téléchargement depuis Hugging Face passe par `huggingface_hub` (`hf_hub_download`), qui garde un cache, reprend un
+envoi coupé et attend tout seul en cas de dépassement des limites de requêtes.
+
+## Format des labels des objets réels
+
+Le même que la vérité du banc de synthèse (`docs/banc-synthese.md`, sur la branche `feat/banc-synthese` tant qu'elle
+n'est pas fusionnée), pour qu'une évaluation lise les deux de la même façon. Après décompression :
+
+```
+martine/<objet>/verite/
+├── materiaux.json        liste des matériaux, annotateurs, relecteur, date, version, doutes
+├── materiau_faces.npy    uint8, une étiquette par face de gt/gt.ply
+├── materiau_pcd.npy      uint8, une étiquette par point de gt/gt_pcd.npy
+├── annotation/           masques 2D peints à la main, sources des étiquettes 3D
+└── <tier>/pose_KK/materiau.png, purete.png
+```
+
+- Étiquettes : 0 pour le fond et le plateau, `k` pour le matériau `k`, à partir de 1, comme dans le banc. 255 pour un
+  pixel du masque de l'objet que le maillage ne couvre pas : il est exclu de l'évaluation.
+- `materiau.png` et `purete.png` se calculent par projection du maillage étiqueté, au centre de chaque pixel, avec les
+  caméras de `sfm.json` et la convention `W = diag(1, −1, −1)` (`docs/martine.md`). Ils ne sont jamais peints à la
+  main. Une seule annotation 3D donne donc les cartes des 84 vues à toutes les résolutions.
+- `purete.png` : 1 si les 3 × 3 pixels voisins ont le même matériau, comme dans le banc.
+- `materiaux.json` ne donne pas de paramètres physiques, inconnus pour un objet réel. Chaque matériau a un nom
+  descriptif et une description de ce qui le distingue sous les LED.
+- Les étiquettes par point (`materiau_pcd.npy`) se reportent depuis les faces par la face la plus proche :
+  `gt_pcd.npy` vient d'un maillage un peu différent de `gt.ply` (`docs/martine.md`).
+- Différence avec le banc : les cartes par vue sont rangées par résolution (`<tier>/pose_KK/`), parce que MARTINE en a
+  plusieurs. Le banc range aujourd'hui les siennes dans `verite/pose_KK/`, en d8 seulement. Il devra passer au même
+  rangement quand il rendra en d4.
+
+Comment produire ces labels : `docs/annotation.md`.
+
+## Points à trancher
+
+- Où vit le code commun (`assurer`, outil d'annotation, projection des labels). Proposition : un dossier `donnees/` à
+  la racine de `main`, avec son propre `pyproject.toml`, comme `banc-synthese/`. Aujourd'hui, le socle ne prévoit du
+  code que dans les méthodes.
+- Le nom de l'organisation Hugging Face et la liste de ses membres.
+- La licence du banc de synthèse. Proposition : CC BY 4.0, comme MARTINE.
+- Les objets et les scènes à passer en d2.
