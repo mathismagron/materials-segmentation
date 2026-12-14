@@ -1175,7 +1175,11 @@ qui sont propres à cette méthode.
   Intégration de la suite E036 à E044 jusqu'à `894853b`. Les deux branches avaient ouvert une question S23.
   S23 reste celle de la méthode sur DyNSR. La question sur les contours devient S24.
 - Le test de concordance PyTorch et NumPy échoue aussi sous Linux sur ce poste avant modification.
-  Reste à isoler l'écart, à implanter le contrôle géométrique et à le mesurer.
+  Dans la scène de `test_portage_pytorch_donne_les_memes_couts`, seuls les produits n·h diffèrent
+  (20 982 sur 180 000, écart maximal 1,19 × 10⁻⁷). Le calcul explicite de la norme de l + v par
+  somme de carrés dans `calcul.angles` ramène cet écart à zéro ici. Le test des coûts garde ses
+  tolérances. Vérification sur processeur sous Linux, sans vérification sur GPU.
+  Reste à implanter le contrôle géométrique et à le mesurer.
 
 ## Expériences
 
