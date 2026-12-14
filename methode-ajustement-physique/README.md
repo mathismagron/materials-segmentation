@@ -13,9 +13,9 @@ Une des méthodes du projet, sur la branche `methode/ajustement-physique`. Le pr
 
 La proposition complète est dans `proposition-methode.md`. Elle n'est pas validée par les encadrants.
 
-**Pour savoir où en est la méthode et ce qu'on peut en attendre, lire d'abord
-[etat-et-perspectives.md](etat-et-perspectives.md)** (bilan du 2026-12-13 : méthodes, leçons, problèmes ouverts,
-perspectives, calendrier jusqu'au 2027-01-26).
+**Pour reprendre le travail en équipe, lire le [bilan des pics et la mission S25](bilan-pics-et-suite.md)**
+du 2026-12-14. Le [bilan du 2026-12-13](etat-et-perspectives.md) détaille les autres méthodes et le
+calendrier jusqu'au 2027-01-26.
 
 ## État au 2026-12-14
 

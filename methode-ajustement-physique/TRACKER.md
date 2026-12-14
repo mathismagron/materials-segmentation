@@ -1217,6 +1217,34 @@ qui sont propres à cette méthode.
   avec les données MARTINE disponibles, `.venv/bin/python -m pytest -q -rs`, 75 tests réussis sous Linux.
   Les sorties, les données et l'environnement Python restent hors du suivi Git. Suite proposée dans S25.
 
+### 2026-12-14 Relecture et transmission de la piste des pics
+
+- Un agent à la demande de Mathis, branche `docs/bilan-pics-et-suite`, sur les résultats de `e747087`.
+  [Note pour le groupe et ses agents](bilan-pics-et-suite.md). Comparaison des fiches E042 et E043,
+  relecture des 396 scores d'E044, des plafonds d'E045 et des cartes de la cafetière d'E046 et E047.
+  Le banc Blender n'a pas été relancé. Aucune modification de la chaîne.
+- Précision sur E047. L'identité du masque d'exposition brute ne garantit pas celle des expositions
+  corrigées. Les valeurs enregistrées de `R` diffèrent sur les 4 846 points exposés communs.
+  Comparaison exacte, sans seuil de taille d'effet. Voici la vérification sur les sorties existantes.
+
+  ```bash
+  .venv/bin/python - <<'PY'
+  import numpy as np
+  a, b = [np.load(f"runs/E047/{n}.npz") for n in (6000, 20000)]
+  positions = {tuple(p): j for j, p in enumerate(b["points"])}
+  i = [positions[tuple(p)] for p in a["points"]]
+  assert len(set(i)) == 6000 and np.array_equal(a["K"], b["K"][i])
+  with np.load("runs/E044/reel/moka_pot_d8/6000/cartes.npz") as f:
+      assert np.array_equal(f["points"], a["points"])
+      ecart = a["R"] != b["R"][i]
+      assert np.array_equal(ecart, f["expose"])
+      print(ecart.sum())
+  PY
+  ```
+
+- Reste à isoler l'effet du profil angulaire en S25. Le choix entre enrichir les mesures physiques
+  et entraîner un encodeur reste ouvert. Aucune répartition du temps de calcul n'est actée.
+
 ## Expériences
 
 Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont appris sur Blender est dans
@@ -4532,7 +4560,7 @@ ou des extraits, sauf mention :
 
 Ce qui est fait est résumé dans « État au 2026-12-14 », en tête, et détaillé dans le journal.
 
-Après E044 à E047 (2026-12-14) :
+Après E044 à E047, voir aussi la [mission S25 à transmettre](bilan-pics-et-suite.md) du 2026-12-14.
 
 1. S25. Rejouer les premières étapes de la descente sur les points communs. Commencer par appliquer
    le même profil angulaire aux deux tirages. Relever à chaque pas le taux, l'exposition réunie et
