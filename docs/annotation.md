@@ -120,7 +120,62 @@ Elles appliquent P1. En cas de désaccord, `PROJET.md` gagne.
 7. **Publier.** Projection sur toutes les poses et toutes les résolutions téléchargées, archive `verite.tar`, envoi sur
    le dépôt Hugging Face, nouvelle étiquette de version (`docs/donnees-partagees.md`).
 
-## Outil
+## Atelier de peinture et revue des désaccords (2026-12-14)
+
+Remplace napari pour peindre, jugé trop peu intuitif par le premier relecteur. L'atelier tourne dans le navigateur, sans
+dépendance de plus. La correction d'une pré-annotation se fait en deux temps, et le second n'est pas automatique.
+
+**1. Peindre quelques vues.** Depuis `donnees/`, avec `MATERIALS_SEG_DATA` défini :
+
+```
+uv run python -m donnees peindre moka_pot alice --depuis preannotation --poses 50 1 69 21
+```
+
+Sans `--poses`, l'atelier prend les 4 poses qui voient le plus de surface. Avec `--depuis`, chaque pose s'ouvre sur la
+projection de la pré-annotation, à corriger. Outils, comme dans un logiciel de retouche :
+
+- `B` pinceau, `E` gomme (« sans avis »), `L` lasso polygonal (un clic par sommet, `Entrée` ou double-clic ferme),
+  `O` lasso libre, `G` pot de peinture (remplace une zone d'un seul tenant), `I` pipette, `H` ou `Espace` main
+- `1` à `9` ou clic dans la liste : matériau. Un champ ajoute un matériau à la suite de la légende
+- molette : zoom, `0` : ajuster, `V` : maximum, minimum, écart (reflets) ou une LED, `←` `→` : LED suivante
+- `C` contours seulement, `X` masquer les étiquettes, réglages de luminosité et de contraste de l'image
+- `Ctrl+Z` et `Ctrl+Y`, `Ctrl+S`, `Page suiv.` et `Page préc.` (enregistrent la pose)
+
+Chaque pose donne `pose_KK.png` (étiquettes) et `pose_KK_touche.png` (pixels peints ou gommés par l'annotateur, par
+opposition aux pixels de la pré-annotation laissés tels quels).
+
+**2. Revue, par un relecteur.** La peinture n'est pas parfaite et la pré-annotation non plus. Personne ne les fusionne
+à l'aveugle : un relecteur (un membre du groupe, ou Claude à sa demande) regarde chaque désaccord et décide.
+
+```
+uv run python -m donnees revue-preparer moka_pot alice --depuis preannotation
+uv run python -m donnees revue-vignette moka_pot alice 50-3
+uv run python -m donnees revue-appliquer moka_pot alice
+```
+
+- `revue-preparer` découpe, dans chaque vue peinte, les pixels où peinture et pré-annotation diffèrent en régions
+  numérotées (`50-3` : région 3 de la pose 50). Il écrit sous `annotation/alice/revue/` une planche par pose (photo,
+  pré-annotation, peinture, régions détourées) et `decisions.json`, où chaque région attend une décision.
+- `revue-vignette` agrandit une région sous le maximum, le minimum et l'écart des LED.
+- Le relecteur remplit pour chaque région `decision` (`peinture`, `preannotation` ou le nom d'un matériau), `portee`
+  (`locale` : les faces vues par la région, `zone` : toute la zone d'un seul tenant de la pré-annotation qui la
+  contient, sans franchir d'arête vive, de changement d'apparence ni de surface que la peinture confirme) et `raison`.
+- `revue-appliquer` part de la pré-annotation, n'y change que ce que les décisions demandent, et écrit
+  `alice_revu`. Il refuse tant qu'une région n'a pas de décision.
+
+Essais du 2026-12-14 :
+
+- Atelier, dans le navigateur intégré, sur `s03_croisement` : lasso polygonal, pinceau, annulation, enregistrement,
+  changement d'image et de pose.
+- Revue sur `s03_croisement`, pré-annotation faussée exprès (une zone de 17 % de l'aire et 25 taches de 4 mm), 3 vues
+  corrigées : 45 régions. Décisions écrites à la main, `zone` pour les trois grandes régions et `locale` pour les
+  taches. mIoU 0,708 avant, 1,000 après, sur les pixels purs des 84 poses. Une première version de `zone`, qui
+  franchissait les surfaces confirmées par la peinture, donnait 0,512 : d'où la règle ci-dessus.
+- Revue sur `moka_pot` (16 millions de faces), une vue et une région simulée : préparation en 18 s, application en
+  25 s. La mesure de l'apparence sur les 84 poses prend environ 2 min la première fois, puis reste en cache sous
+  `MATERIALS_SEG_DATA/.donnees/cache/`.
+
+## Outil napari (première version)
 
 Paquet `donnees/` (`docs/donnees-partagees.md`), avec ses dépendances de peinture : `uv sync --extra peinture` depuis
 `donnees/`. Interface sur napari. Commandes, depuis `donnees/`, pour un annotateur `alice` :
@@ -179,8 +234,8 @@ uv run python -m donnees uniforme rock regle galet_mat
 
 ## Points à trancher
 
-- L'outil de peinture 2D. Proposition, déjà écrite : napari (section « Outil »). À valider après une première vraie
-  annotation.
+- L'outil de peinture 2D. napari a été jugé peu intuitif. L'atelier dans le navigateur le remplace, à valider après
+  une première vraie annotation.
 - La propagation aux faces qu'aucune vue peinte ne voit se fait au plus proche voisin dans l'espace. Elle peut
   traverser une paroi mince. Une propagation le long de la surface serait plus juste.
 - Le nombre de poses de contrôle (20 proposées) et le seuil d'accord entre annotateurs jugé suffisant.

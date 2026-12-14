@@ -48,6 +48,18 @@ def main():
     p.add_argument("--depuis-3d", nargs="?", const=True, default=False, metavar="SOURCE",
                    help="projette les faces de SOURCE (par défaut, cet annotateur) sur les poses non peintes")
 
+    p = objet_annotateur("peindre", "ouvre l'atelier de peinture dans le navigateur")
+    p.add_argument("--poses", nargs="+", type=int, help="par défaut, les 4 poses qui voient le plus de surface")
+    p.add_argument("--depuis", help="pré-annotation 3D projetée au départ des poses jamais enregistrées")
+    p.add_argument("--port", type=int, default=8765)
+
+    p = objet_annotateur("revue-preparer", "découpe les désaccords entre la peinture et la pré-annotation")
+    p.add_argument("--depuis", required=True, help="pré-annotation 3D à comparer")
+    p = objet_annotateur("revue-vignette", "agrandit une région de désaccord, sous plusieurs éclairages")
+    p.add_argument("region", help="identifiant de la région, par exemple 50-3")
+    p = objet_annotateur("revue-appliquer", "applique les décisions de revue/decisions.json à la pré-annotation")
+    p.add_argument("--sortie", help="annotateur où écrire le résultat, par défaut <annotateur>_revu")
+
     objet_annotateur("relever", "passe des masques peints au maillage")
     p = objet_annotateur("uniforme", "un seul matériau sur tout l'objet")
     p.add_argument("nom")
@@ -61,6 +73,24 @@ def main():
     p.add_argument("--autre", help="second annotateur. Sans lui, comparaison à la vérité")
 
     args = parser.parse_args()
+    if args.commande == "peindre":
+        from . import annotation, atelier
+
+        poses = args.poses or annotation.choisir_vues(args.jeu, args.objet, args.tier, 4)[0]
+        return atelier.lancer(args.jeu, args.objet, args.annotateur, args.tier, poses, args.depuis, args.port)
+    if args.commande.startswith("revue-"):
+        import json
+
+        from . import revue
+
+        if args.commande == "revue-preparer":
+            resultat = revue.preparer(args.jeu, args.objet, args.annotateur, args.depuis, args.tier)
+        elif args.commande == "revue-vignette":
+            resultat = str(revue.vignette(args.jeu, args.objet, args.annotateur, args.region))
+        else:
+            resultat = revue.appliquer(args.jeu, args.objet, args.annotateur, args.sortie)
+        print(json.dumps(resultat, indent=1, ensure_ascii=False))
+        return
     if args.commande in {"vues", "annoter", "relever", "uniforme", "controle", "finaliser", "accord"}:
         return annoter(args)
     if args.commande == "assurer":

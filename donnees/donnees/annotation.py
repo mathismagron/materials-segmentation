@@ -66,7 +66,7 @@ def ecrire_carte(chemin, carte):
 
 def cartes_peintes(jeu, objet, annotateur, tier):
     cartes = {}
-    for chemin in sorted((dossier(jeu, objet, annotateur) / tier).glob("pose_*.png")):
+    for chemin in sorted((dossier(jeu, objet, annotateur) / tier).glob("pose_[0-9][0-9].png")):
         carte = lire_carte(chemin)
         if carte.any():
             cartes[int(chemin.stem.split("_")[1])] = carte
