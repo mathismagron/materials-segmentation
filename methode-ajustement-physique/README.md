@@ -150,8 +150,8 @@ est déjà sur le disque est gardé, sans accès au réseau.
 - Modal : `modal_vitesse.py` ne lit que des extraits dérivés (`derived/extraits/`), pas les données publiées. Rien
   ne change pour lui.
 
-Le paquet `donnees` est pris, dans `pyproject.toml`, sur le commit de la branche qui le porte (`feat/donnees-partagees`,
-demande de fusion #3 vers `main`). Une fois fusionné dans `main` puis reçu ici, le remplacer par `../donnees`.
+Le paquet `donnees` est pris dans `../donnees`, à la racine du dépôt (`pyproject.toml`), depuis la fusion de `main`
+du 2026-12-14. `uv sync` l'installe en mode éditable.
 
 Les commandes de chaque étape sont dans `mesures-par-point.md`. Les sorties vont dans `runs/`, qui n'est pas
 versionné. Le bilan de la revue (E015 à E017) se régénère avec `uv run python -m matseg.bilan`, dans

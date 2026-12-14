@@ -372,7 +372,7 @@ dev = [
 requires-dist = [
     { name = "embreex", specifier = ">=4.4.0.post1" },
     { name = "matplotlib", specifier = ">=3.11.2" },
-    { name = "matseg-donnees", git = "https://github.com/mathismagron/materials-segmentation?subdirectory=donnees&rev=478720eec53a07bc6909ae4097f714bed83842a6" },
+    { name = "matseg-donnees", editable = "../donnees" },
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "openexr", specifier = ">=3.5.5" },
     { name = "scipy", specifier = ">=1.18.1" },
@@ -412,7 +412,7 @@ wheels = [
 [[package]]
 name = "matseg-donnees"
 version = "0.1.0"
-source = { git = "https://github.com/mathismagron/materials-segmentation?subdirectory=donnees&rev=478720eec53a07bc6909ae4097f714bed83842a6#478720eec53a07bc6909ae4097f714bed83842a6" }
+source = { editable = "../donnees" }
 dependencies = [
     { name = "embreex" },
     { name = "huggingface-hub" },
@@ -422,6 +422,22 @@ dependencies = [
     { name = "scipy" },
     { name = "trimesh" },
 ]
+
+[package.metadata]
+requires-dist = [
+    { name = "embreex", specifier = ">=4.4.0.post1" },
+    { name = "huggingface-hub", specifier = ">=1.2" },
+    { name = "napari", extras = ["pyqt6"], marker = "extra == 'peinture'" },
+    { name = "numpy", specifier = ">=2.5.5" },
+    { name = "openexr", specifier = ">=3.5.5" },
+    { name = "pillow", specifier = ">=11.0.0" },
+    { name = "scipy", specifier = ">=1.18.1" },
+    { name = "trimesh", specifier = ">=5.2.4" },
+]
+provides-extras = ["peinture"]
+
+[package.metadata.requires-dev]
+dev = [{ name = "pytest", specifier = ">=9.2.0" }]
 
 [[package]]
 name = "mpmath"
