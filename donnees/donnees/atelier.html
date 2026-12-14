@@ -42,6 +42,11 @@
            border-top: 1px solid var(--bord); color: var(--doux); font-size: 12px; }
   #aide { position: absolute; right: 12px; top: 12px; background: #000c; padding: 12px 16px; border-radius: 8px; display: none; line-height: 1.6; z-index: 5; }
   #aide kbd { background: #444; border-radius: 3px; padding: 0 5px; font: 11px monospace; }
+  .calque { background: #25272b; border: 1px solid var(--bord); border-radius: 6px; padding: 6px 8px; margin-bottom: 6px; }
+  .calque .tete { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
+  .calque .ligne { margin: 3px 0; } .calque input[type=range] { width: 110px; }
+  .oeil { width: 16px; height: 16px; accent-color: var(--accent); } .oeil.fixe { text-align: center; color: var(--doux); }
+  .note { color: var(--doux); font-size: 11px; } .num2 { width: 22px; color: var(--doux); text-align: right; }
   #chargement { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 16px; color: var(--doux); }
 </style>
 </head>
@@ -50,12 +55,6 @@
   <span class="titre" id="titre">Atelier</span>
   <div class="onglets" id="onglets"></div>
   <span style="flex:1"></span>
-  <select id="vue" title="Image affichée (V)">
-    <option value="maximum">Maximum des LED</option><option value="minimum">Minimum des LED</option>
-    <option value="ecart">Écart (reflets)</option><option value="led">Une LED</option>
-  </select>
-  <input type="range" id="led" min="0" max="29" value="0" title="LED (← →)" disabled>
-  <span id="ledNum" style="width:46px;color:var(--doux)"></span>
   <button id="aideBouton">Aide (?)</button>
   <button class="principal" id="enregistrer">Enregistrer (Ctrl+S)</button>
 </header>
@@ -71,7 +70,7 @@
 </nav>
 
 <main id="toile">
-  <div id="scene"><img id="fond" alt=""><canvas id="calque"></canvas><canvas id="trace"></canvas></div>
+  <div id="scene"><img id="fond" alt=""><img id="fond2" alt=""><canvas id="reference"></canvas><canvas id="calque"></canvas><canvas id="trace"></canvas></div>
   <div id="chargement">Chargement…</div>
   <div id="aide">
     <b>Outils</b> : <kbd>B</kbd> pinceau, <kbd>E</kbd> gomme, <kbd>L</kbd> lasso polygonal, <kbd>O</kbd> lasso libre,
@@ -81,7 +80,10 @@
     <b>Matériau</b> : <kbd>1</kbd> à <kbd>9</kbd>, ou clic dans la liste. <kbd>Alt</kbd>+clic : pipette<br>
     <b>Pinceau</b> : <kbd>[</kbd> et <kbd>]</kbd> taille<br>
     <b>Vue</b> : molette zoom, <kbd>0</kbd> ajuster, <kbd>V</kbd> image suivante, <kbd>←</kbd> <kbd>→</kbd> LED,
-    <kbd>X</kbd> masquer les étiquettes, <kbd>C</kbd> contours seulement<br>
+    <kbd>X</kbd> masquer les étiquettes, <kbd>R</kbd> pré-annotation d'origine, <kbd>C</kbd> contours seulement<br>
+    <b>Calques</b> (panneau de droite) : œil et opacité de chacun. Trait en cours à 0 % pour peindre sans voir le trait,
+    étiquettes à 0 % pour voir l'image seule, image 2 en mode « Différence » ou « Superposition claire » pour comparer
+    deux éclairages<br>
     <b>Poses</b> : <kbd>Page suiv.</kbd> <kbd>Page préc.</kbd> (enregistre)<br>
     <kbd>Ctrl+Z</kbd> annuler, <kbd>Ctrl+Y</kbd> rétablir, <kbd>Ctrl+S</kbd> enregistrer<br><br>
     Ce que vous peignez ou gommez compte comme votre avis. Ce que vous laissez de la pré-annotation compte comme validé,
@@ -96,13 +98,44 @@
   <h3>Pinceau</h3>
   <div class="ligne"><label>Taille</label><input type="range" id="taille" min="1" max="80" value="8"><span id="tailleNum">8</span></div>
   <div class="ligne"><label>Limiter au masque</label><input type="checkbox" id="limiter" checked></div>
-  <h3>Calque des étiquettes</h3>
-  <div class="ligne"><label>Opacité</label><input type="range" id="opacite" min="0" max="100" value="45"></div>
-  <div class="ligne"><label>Contours seulement (C)</label><input type="checkbox" id="contours"></div>
-  <div class="ligne"><label>Montrer ce que j'ai touché</label><input type="checkbox" id="voirTouche"></div>
-  <h3>Image</h3>
-  <div class="ligne"><label>Luminosité</label><input type="range" id="lumi" min="20" max="400" value="100"></div>
-  <div class="ligne"><label>Contraste</label><input type="range" id="contraste" min="20" max="300" value="100"></div>
+  <h3>Calques (du dessus vers le dessous)</h3>
+  <div class="calque">
+    <div class="tete"><span class="oeil fixe" title="Toujours actif">✎</span><b>Trait en cours</b></div>
+    <div class="ligne"><label>Opacité du trait</label><input type="range" id="opTrace" min="0" max="100" value="60"></div>
+    <div class="note">À 0 : on peint sans voir le trait, seul le contour du pinceau reste.</div>
+  </div>
+  <div class="calque">
+    <div class="tete"><input type="checkbox" class="oeil" id="voirEtiquettes" checked title="Afficher (X)"><b>Étiquettes</b> <span class="note">(la peinture)</span></div>
+    <div class="ligne"><label>Opacité</label><input type="range" id="opacite" min="0" max="100" value="45"></div>
+    <div class="ligne"><label>Contours seulement (C)</label><input type="checkbox" id="contours"></div>
+    <div class="ligne"><label>Pâlir ce que je n'ai pas touché</label><input type="checkbox" id="voirTouche"></div>
+  </div>
+  <div class="calque" id="calqueRef">
+    <div class="tete"><input type="checkbox" class="oeil" id="voirRef" title="Afficher (R)"><b>Pré-annotation d'origine</b> <span class="note">(lecture seule)</span></div>
+    <div class="ligne"><label>Opacité</label><input type="range" id="opRef" min="0" max="100" value="80"></div>
+    <div class="ligne"><label>Contours seulement</label><input type="checkbox" id="contoursRef" checked></div>
+  </div>
+  <div class="calque">
+    <div class="tete"><input type="checkbox" class="oeil" id="voirFond2" title="Afficher"><b>Image 2</b></div>
+    <div class="ligne"><select id="vue2" style="flex:1">
+      <option value="ecart">Écart (reflets)</option><option value="maximum">Maximum des LED</option>
+      <option value="minimum">Minimum des LED</option><option value="led">Une LED</option></select></div>
+    <div class="ligne"><label>LED</label><input type="range" id="led2" min="0" max="29" value="0" disabled><span id="led2Num" class="num2"></span></div>
+    <div class="ligne"><label>Opacité</label><input type="range" id="opFond2" min="0" max="100" value="50"></div>
+    <div class="ligne"><label>Fusion</label><select id="mode2">
+      <option value="normal">Normal</option><option value="screen">Superposition claire</option><option value="multiply">Produit</option>
+      <option value="difference">Différence</option><option value="overlay">Incrustation</option><option value="lighten">Éclaircir</option></select></div>
+  </div>
+  <div class="calque">
+    <div class="tete"><input type="checkbox" class="oeil" id="voirFond" checked title="Afficher"><b>Image de base</b></div>
+    <div class="ligne"><select id="vue" style="flex:1" title="V">
+      <option value="maximum">Maximum des LED</option><option value="minimum">Minimum des LED</option>
+      <option value="ecart">Écart (reflets)</option><option value="led">Une LED</option></select></div>
+    <div class="ligne"><label>LED (← →)</label><input type="range" id="led" min="0" max="29" value="0" disabled><span id="ledNum" class="num2"></span></div>
+    <div class="ligne"><label>Opacité</label><input type="range" id="opFond" min="0" max="100" value="100"></div>
+    <div class="ligne"><label>Luminosité</label><input type="range" id="lumi" min="20" max="400" value="100"></div>
+    <div class="ligne"><label>Contraste</label><input type="range" id="contraste" min="20" max="300" value="100"></div>
+  </div>
   <h3>Pose</h3>
   <div id="infoPose" style="color:var(--doux);line-height:1.6"></div>
 </aside>
@@ -115,10 +148,11 @@ const PALETTE = ["#000000","#e6194b","#3cb44b","#ffe119","#4363d8","#f58231","#9
 const $ = id => document.getElementById(id);
 const S = { session: null, poses: [], index: 0, info: null, w: 0, h: 0, etiquettes: null, touche: null, masque: null,
   historique: [], futur: [], sale: {}, enregistre: {}, outil: "pinceau", materiau: 1, taille: 8, zoom: 1, dx: 0, dy: 0,
-  polygone: [], trace: null, espace: false, vue: "maximum", led: 0, cache: {} };
+  polygone: [], trace: null, espace: false, vue: "maximum", led: 0, vue2: "ecart", led2: 0, reference: null };
 
-const fond = $("fond"), calque = $("calque"), trace = $("trace"), scene = $("scene"), toile = $("toile");
-const cCalque = calque.getContext("2d"), cTrace = trace.getContext("2d");
+const fond = $("fond"), fond2 = $("fond2"), calque = $("calque"), trace = $("trace"), scene = $("scene"), toile = $("toile");
+const reference = $("reference");
+const cCalque = calque.getContext("2d"), cTrace = trace.getContext("2d"), cReference = reference.getContext("2d");
 const hors = document.createElement("canvas"), cHors = hors.getContext("2d", { willReadFrequently: true });
 
 function rgb(hex) { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
@@ -132,6 +166,7 @@ async function demarrer() {
   S.session = await json("/api/session");
   S.poses = S.session.poses;
   $("titre").textContent = `${S.session.objet} · ${S.session.annotateur} · ${S.session.tier}` + (S.session.depuis ? ` · depuis ${S.session.depuis}` : "");
+  if (!S.session.depuis) $("calqueRef").style.display = "none";
   dessinerOnglets(); dessinerMateriaux(); choisirOutil("pinceau");
   await allerA(0);
 }
@@ -169,23 +204,58 @@ async function allerA(i) {
   $("chargement").style.display = "flex"; $("chargement").textContent = `Chargement de la pose ${k}…`;
   S.info = await json(`/api/pose/${k}/info`);
   S.w = S.info.largeur; S.h = S.info.hauteur;
-  const [m, e] = await Promise.all([fetch(`/api/pose/${k}/masque`).then(r => r.arrayBuffer()), fetch(`/api/pose/${k}/etiquettes`).then(r => r.arrayBuffer())]);
-  S.masque = new Uint8Array(m); const tout = new Uint8Array(e);
+  const [m, e, r] = await Promise.all(["masque", "etiquettes", "reference"].map(q => fetch(`/api/pose/${k}/${q}`).then(x => x.arrayBuffer())));
+  S.masque = new Uint8Array(m); const tout = new Uint8Array(e); S.reference = new Uint8Array(r);
   S.etiquettes = tout.slice(0, S.w * S.h); S.touche = tout.slice(S.w * S.h);
   S.historique = []; S.futur = []; S.polygone = [];
-  for (const c of [calque, trace, hors]) { c.width = S.w; c.height = S.h; }
-  await changerVue(S.vue);
+  for (const c of [calque, trace, hors, reference]) { c.width = S.w; c.height = S.h; }
+  await Promise.all([changerVue(S.vue), changerVue2(S.vue2)]);
   $("chargement").style.display = "none";
-  ajuster(); rendre(); dessinerOnglets(); dessinerMateriaux();
+  ajuster(); rendre(); rendreReference(); affichage(); dessinerOnglets(); dessinerMateriaux();
   $("infoPose").innerHTML = `Pose ${k} (${i + 1} / ${S.poses.length})<br>${S.w} × ${S.h} pixels recadrés<br>origine (${S.info.u0}, ${S.info.v0})`;
   $("etat").textContent = S.enregistre[k] ? "Enregistrée" : "Non modifiée";
 }
 
+function chargerImage(img, nom) {
+  return new Promise(ok => { img.onload = ok; img.onerror = ok; img.src = `/api/pose/${S.poses[S.index]}/vue/${nom}.png`; });
+}
 function changerVue(vue) {
   S.vue = vue; $("vue").value = vue; $("led").disabled = vue !== "led";
-  const nom = vue === "led" ? "led" + S.led : vue; $("ledNum").textContent = vue === "led" ? `LED ${S.led}` : "";
-  return new Promise(ok => { fond.onload = ok; fond.onerror = ok; fond.src = `/api/pose/${S.poses[S.index]}/vue/${nom}.png`; });
+  $("ledNum").textContent = vue === "led" ? S.led : "";
+  return chargerImage(fond, vue === "led" ? "led" + S.led : vue);
 }
+function changerVue2(vue) {
+  S.vue2 = vue; $("vue2").value = vue; $("led2").disabled = vue !== "led";
+  $("led2Num").textContent = vue === "led" ? S.led2 : "";
+  return chargerImage(fond2, vue === "led" ? "led" + S.led2 : vue);
+}
+
+function affichage() {
+  fond.style.display = $("voirFond").checked ? "" : "none";
+  fond.style.opacity = $("opFond").value / 100;
+  fond.style.filter = `brightness(${$("lumi").value / 100}) contrast(${$("contraste").value / 100})`;
+  fond2.style.display = $("voirFond2").checked ? "" : "none";
+  fond2.style.opacity = $("opFond2").value / 100;
+  fond2.style.mixBlendMode = $("mode2").value;
+  fond2.style.filter = fond.style.filter;
+  reference.style.display = $("voirRef").checked ? "" : "none";
+  reference.style.opacity = $("opRef").value / 100;
+  calque.style.display = $("voirEtiquettes").checked ? "" : "none";
+  calque.style.opacity = $("opacite").value / 100;
+  dessinerTrace();
+}
+
+function dessinerEtiquettes(ctx, E, contours, pale) {
+  const img = ctx.createImageData(S.w, S.h), d = img.data, w = S.w;
+  for (let i = 0, p = 0; i < E.length; i++, p += 4) {
+    const e = E[i]; if (!e) continue;
+    if (contours) { const x = i % w; if (!((x > 0 && E[i - 1] !== e) || (x < w - 1 && E[i + 1] !== e) || (i >= w && E[i - w] !== e) || (i + w < E.length && E[i + w] !== e))) continue; }
+    const c = couleur(e); d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2];
+    d[p + 3] = pale && !pale[i] ? 70 : 255;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+function rendreReference() { if (S.reference) dessinerEtiquettes(cReference, S.reference, $("contoursRef").checked, null); }
 
 function ajuster() {
   const r = toile.getBoundingClientRect();
@@ -195,22 +265,10 @@ function ajuster() {
 function transformer() {
   scene.style.transform = `translate(${S.dx}px,${S.dy}px) scale(${S.zoom})`;
   $("zoomNum").textContent = `zoom ${Math.round(S.zoom * 100)} %`;
-  fond.style.filter = `brightness(${$("lumi").value / 100}) contrast(${$("contraste").value / 100})`;
   dessinerTrace();
 }
 
-function rendre() {
-  const img = cCalque.createImageData(S.w, S.h), d = img.data;
-  const a = Math.round(255 * $("opacite").value / 100), contours = $("contours").checked, voir = $("voirTouche").checked;
-  const E = S.etiquettes, w = S.w;
-  for (let i = 0, p = 0; i < E.length; i++, p += 4) {
-    const e = E[i]; if (!e) continue;
-    if (contours) { const x = i % w; if (!((x > 0 && E[i - 1] !== e) || (x < w - 1 && E[i + 1] !== e) || (i >= w && E[i - w] !== e) || (i + w < E.length && E[i + w] !== e))) continue; }
-    const c = couleur(e); d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2];
-    d[p + 3] = contours ? 255 : (voir && !S.touche[i] ? a >> 2 : a);
-  }
-  cCalque.putImageData(img, 0, 0);
-}
+function rendre() { dessinerEtiquettes(cCalque, S.etiquettes, $("contours").checked, $("voirTouche").checked ? S.touche : null); }
 
 function memoriser() { S.historique.push([S.etiquettes.slice(), S.touche.slice()]); if (S.historique.length > 40) S.historique.shift(); S.futur = []; }
 function annuler() { if (!S.historique.length) return; S.futur.push([S.etiquettes, S.touche]); [S.etiquettes, S.touche] = S.historique.pop(); modifie(); }
@@ -249,7 +307,7 @@ function pipette(x, y) {
 function dessinerTrace() {
   cTrace.clearRect(0, 0, S.w, S.h);
   const c = couleur(S.outil === "gomme" ? 0 : S.materiau);
-  if (S.trace) { cTrace.globalAlpha = 0.6; cTrace.drawImage(hors, 0, 0); cTrace.globalAlpha = 1; }
+  if (S.trace) { cTrace.globalAlpha = $("opTrace").value / 100; cTrace.drawImage(hors, 0, 0); cTrace.globalAlpha = 1; }
   if (S.polygone.length) {
     cTrace.strokeStyle = `rgb(${c})`; cTrace.lineWidth = 1.5 / S.zoom; cTrace.setLineDash([4 / S.zoom, 3 / S.zoom]);
     cTrace.beginPath(); S.polygone.forEach(([x, y], i) => i ? cTrace.lineTo(x, y) : cTrace.moveTo(x, y));
@@ -349,7 +407,8 @@ window.addEventListener("keydown", async ev => {
   if (k === "[") { S.taille = Math.max(1, S.taille - (S.taille > 10 ? 3 : 1)); $("taille").value = S.taille; $("tailleNum").textContent = S.taille; return dessinerTrace(); }
   if (k === "]") { S.taille = Math.min(80, S.taille + (S.taille >= 10 ? 3 : 1)); $("taille").value = S.taille; $("tailleNum").textContent = S.taille; return dessinerTrace(); }
   if (k === "0") return ajuster();
-  if (k.toLowerCase() === "x") { calque.style.display = calque.style.display === "none" ? "" : "none"; return; }
+  if (k.toLowerCase() === "x") { $("voirEtiquettes").checked = !$("voirEtiquettes").checked; return affichage(); }
+  if (k.toLowerCase() === "r" && S.session.depuis) { $("voirRef").checked = !$("voirRef").checked; return affichage(); }
   if (k.toLowerCase() === "c") { $("contours").checked = !$("contours").checked; return rendre(); }
   if (k.toLowerCase() === "v") { const v = ["maximum", "minimum", "ecart", "led"]; return changerVue(v[(v.indexOf(S.vue) + 1) % 4]); }
   if (k === "ArrowRight" || k === "ArrowLeft") { S.led = (S.led + (k === "ArrowRight" ? 1 : 29)) % 30; $("led").value = S.led; return changerVue("led"); }
@@ -366,9 +425,13 @@ $("enregistrer").onclick = enregistrer;
 $("ajouter").onclick = ajouterMateriau;
 $("vue").onchange = () => changerVue($("vue").value);
 $("led").oninput = () => { S.led = +$("led").value; changerVue("led"); };
+$("vue2").onchange = () => { $("voirFond2").checked = true; changerVue2($("vue2").value).then(affichage); };
+$("led2").oninput = () => { S.led2 = +$("led2").value; changerVue2("led"); };
 $("taille").oninput = () => { S.taille = +$("taille").value; $("tailleNum").textContent = S.taille; };
-for (const id of ["opacite", "contours", "voirTouche"]) $(id).oninput = rendre;
-for (const id of ["lumi", "contraste"]) $(id).oninput = transformer;
+for (const id of ["contours", "voirTouche"]) $(id).oninput = rendre;
+$("contoursRef").oninput = rendreReference;
+for (const id of ["opacite", "voirEtiquettes", "voirRef", "opRef", "voirFond", "opFond", "voirFond2", "opFond2", "mode2", "lumi", "contraste", "opTrace"])
+  $(id).oninput = affichage;
 window.addEventListener("resize", () => S.w && ajuster());
 demarrer().catch(e => { $("chargement").textContent = "Erreur : " + e.message; });
 </script>

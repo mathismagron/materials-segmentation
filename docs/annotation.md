@@ -138,7 +138,12 @@ projection de la pré-annotation, à corriger. Outils, comme dans un logiciel de
   `O` lasso libre, `G` pot de peinture (remplace une zone d'un seul tenant), `I` pipette, `H` ou `Espace` main
 - `1` à `9` ou clic dans la liste : matériau. Un champ ajoute un matériau à la suite de la légende
 - molette : zoom, `0` : ajuster, `V` : maximum, minimum, écart (reflets) ou une LED, `←` `→` : LED suivante
-- `C` contours seulement, `X` masquer les étiquettes, réglages de luminosité et de contraste de l'image
+- panneau de calques, chacun avec un œil et une opacité : trait en cours (à 0 % pour peindre sans voir le trait, seul
+  le contour du pinceau reste), étiquettes (contours seulement, ou pâlir ce que l'annotateur n'a pas touché),
+  pré-annotation d'origine en lecture seule, image 2 avec un mode de fusion (normal, superposition claire, produit,
+  différence...) et image de base avec luminosité et contraste. Chaque image se choisit parmi maximum, minimum, écart
+  et une LED
+- `C` contours seulement, `X` étiquettes, `R` pré-annotation d'origine
 - `Ctrl+Z` et `Ctrl+Y`, `Ctrl+S`, `Page suiv.` et `Page préc.` (enregistrent la pose)
 
 Chaque pose donne `pose_KK.png` (étiquettes) et `pose_KK_touche.png` (pixels peints ou gommés par l'annotateur, par

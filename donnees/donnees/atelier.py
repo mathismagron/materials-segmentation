@@ -91,6 +91,18 @@ class Atelier:
             return png(p["leds"][int(nom[3:])])
         return png(p["vues"][nom])
 
+    def reference(self, k):
+        """Projection de la pré-annotation, recadrée, pour le calque de référence. Zéros sans pré-annotation."""
+        p = self.pose(k)
+        if not self.depuis:
+            return np.zeros(p["masque"].shape, np.uint8)
+        with self.verrou:
+            if "reference" not in p:
+                carte = labels.projeter(self.obj, self.faces_depuis(), k, ignorer_dos=self.ignorer_dos)
+                carte[carte == labels.NON_COUVERT] = 0
+                p["reference"] = carte[p["zone"]].copy()
+        return p["reference"]
+
     def depart(self, k):
         """Étiquettes et pixels touchés de départ, recadrés : l'enregistrement de l'annotateur, sinon la pré-annotation."""
         p = self.pose(k)
@@ -102,9 +114,8 @@ class Atelier:
             touche = touche if touche is not None else (carte > 0).astype(np.uint8)
             return carte[zone].copy(), touche[zone].copy()
         if self.depuis:
-            carte = labels.projeter(self.obj, self.faces_depuis(), k, ignorer_dos=self.ignorer_dos)
-            carte[carte == labels.NON_COUVERT] = 0
-            return carte[zone].copy(), np.zeros(carte[zone].shape, np.uint8)
+            reference = self.reference(k)
+            return reference.copy(), np.zeros(reference.shape, np.uint8)
         forme = p["masque"].shape
         return np.zeros(forme, np.uint8), np.zeros(forme, np.uint8)
 
@@ -161,6 +172,8 @@ def gestionnaire(atelier):
                         return self.repondre(atelier.vue(k, parties[4].removesuffix(".png")), "image/png")
                     if quoi == "masque":
                         return self.repondre(atelier.pose(k)["masque"].tobytes(), "application/octet-stream")
+                    if quoi == "reference":
+                        return self.repondre(atelier.reference(k).tobytes(), "application/octet-stream")
                     if quoi == "etiquettes":
                         etiquettes, touche = atelier.depart(k)
                         return self.repondre(etiquettes.tobytes() + touche.tobytes(), "application/octet-stream")
