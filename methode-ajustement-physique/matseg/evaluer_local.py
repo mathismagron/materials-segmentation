@@ -14,10 +14,10 @@ from matseg.mesures import charger_scene, normer, racine
 from matseg.simulation_locale import TAILLE, Zone, nuisances, partition, rendre
 
 
-def voisinages(objet, corrige=False):
+def voisinages(objet, corrige=False, reserve=False):
     """Un centre par tirage, voisins parmi les points visibles de la même pose."""
     dossier = racine() / "derived/mesures" / (objet + "_d8_50000")
-    rng = np.random.default_rng(521 if corrige else 511)
+    rng = np.random.default_rng(531 if reserve else 521 if corrige else 511)
 
     def lire(nom):
         return np.load(dossier / (nom+".npy"), mmap_mode="r")
@@ -25,7 +25,8 @@ def voisinages(objet, corrige=False):
     camera = charger_scene(objet, base=SimpleNamespace(maillage=None, rayons=None))
     pose, point = lire("obs_pose"), lire("obs_point")
     xyz, normales, led, drapeaux = map(lire, ("points", "normales", "l", "drapeaux"))
-    for k in range(2 if corrige else 1, 84, 4):
+    depart = 3 if reserve else 2 if corrige else 1
+    for k in range(depart, 84, 4):
         rows = np.flatnonzero(pose == k)
         p = xyz[point[rows]]
         centre = rng.choice(len(rows), 96, replace=False)
@@ -104,8 +105,8 @@ def comparer(modeles, zone, famille, mode, corrige=False):
 METRIQUES = ("exactitude", "apres_couleur", "bascule_couleur", "bascule_bruit", "ecart_proba")
 
 
-def evaluer(modeles, zones, famille, mode, corrige=False):
-    torch.manual_seed(522 if corrige else 512)
+def evaluer(modeles, zones, famille, mode, corrige=False, reserve=False):
+    torch.manual_seed(532 if reserve else 522 if corrige else 512)
     bilan = {}
     for zone in zones:
         noms, totaux = comparer(modeles, zone, famille, mode, corrige)
@@ -145,21 +146,25 @@ def resumer(resultats):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--corrige", action="store_true")
+    ap.add_argument("--reserve", action="store_true", help="Poses réservées au pilote E053")
     ap.add_argument("--dossier", type=Path)
     args = ap.parse_args()
+    if args.reserve and (not args.corrige or args.dossier is None):
+        ap.error("--reserve requiert --corrige et --dossier")
     if args.dossier is None:
         args.dossier = Path("runs/E052" if args.corrige else "runs/E051")
     torch.set_num_threads(2)
     modeles = charger(args.dossier)
     resultats = {}
     for objet in ("lego", "moka_pot", "rock"):
-        zones = list(voisinages(objet, args.corrige))
+        zones = list(voisinages(objet, args.corrige, args.reserve))
         for cas in ("ggx", "beckmann", "peinture", "gris", "normales5"):
             famille = "beckmann" if cas == "beckmann" else "ggx"
-            r = evaluer(modeles, zones, famille, cas, args.corrige)
+            r = evaluer(modeles, zones, famille, cas, args.corrige, args.reserve)
             resultats.setdefault(cas, {})[objet] = r
             print(objet, cas, r["tous"]["centres"], flush=True)
     bilan = resumer(resultats)
-    (args.dossier / "bilan.json").write_text(json.dumps(bilan, indent=2), encoding="utf-8")
+    fichier = "bilan_reserve.json" if args.reserve else "bilan.json"
+    (args.dossier / fichier).write_text(json.dumps(bilan, indent=2), encoding="utf-8")
     print("Critères du pilote tenus", bilan["passage"])
 

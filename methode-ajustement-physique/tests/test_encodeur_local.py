@@ -6,6 +6,7 @@ from matseg.encodeur_local import Encodeur, decrire
 from matseg.entrainer_local import entrainer
 from matseg.evaluer_local import comparer
 from matseg.gains_locaux import corriger
+from matseg.pilote_local import verifier
 from matseg.simulation_locale import Zone, hasard, nuisances, partition, rendre
 
 
@@ -80,3 +81,7 @@ def test_apprentissage_et_comptage(tmp_path):
     assert n == stats["pres"][0] + stats["loin"][0] > 0
     assert n == sum(stats[g][0] for g in ("uniforme", "ilot", "bord"))
     assert s.shape == (len(noms), 5) and (s >= 0).all() and (s <= 2*n).all()
+
+
+def test_pilote_cpu():
+    assert verifier("cpu") == [0., 0.]
