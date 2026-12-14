@@ -134,7 +134,9 @@ if __name__ == "__main__":
     ap.add_argument("noms", nargs="+", help="sphere_lambertian, sphere_specular, rock_d8, moka_pot_d8... traités ensemble")
     ap.add_argument("--points", type=int, default=20000)
     ap.add_argument("--sortie", type=Path, default=Path("runs/E018_pics_regions"))
+    etape_c.option_verite(ap)
     a = ap.parse_args()
+    etape_c.choisir_verite(a)
     a.sortie.mkdir(parents=True, exist_ok=True)
     d, tous, vus, poses = etape_c.charger_noms(a.noms, a.points)
     s = mesurer(d, (d["m"] * ECHELLE_RVB).astype(np.float32))
@@ -175,7 +177,8 @@ if __name__ == "__main__":
         e, _ = etiqueter(s, tous, vus, graine, taille)
         r["sensibilite"].append({"graine": graine, "points_par_morceau": taille, "k": int(e.max()) + 1, "par_objet": par_objet(e, bornes, a.noms)})
     if a.noms == ["moka_pot_d8"]:
-        note = etape_c.annoter_moka(tous)
+        note = etape_c.verite_moka(tous)
+        r["verite_moka"] = etape_c.VERITE_MOKA
         r["ari_annotation_plastique_metal"] = round(aj.ari(etiquettes[note >= 0], note[note >= 0]), 4)
         r["par_annotation"] = {nom: np.bincount(etiquettes[note == v], minlength=r["k"]).tolist() for v, nom in ((0, "metal"), (1, "plastique"))}
     cle = "+".join(a.noms)

@@ -16,18 +16,13 @@ import numpy as np
 from matseg import banc_cluster as bc
 from matseg import etape_c
 from matseg.reel import SORTIE
-from matseg.sources import labels_martine
 
 CAS = "moka_pot_d8"
 
 
 def verites(tous):
     """Les trois vérités, matières numérotées 0 métal, 1 plastique noir, 2 laiton, -1 sans avis."""
-    y3, fiche = labels_martine("moka_pot", "d8", tous)
-    noms = [m["nom"] for m in fiche["materiaux"]]
-    if noms != ["aluminium", "plastique_noir", "laiton"]:
-        raise ValueError(f"Matières inattendues : {noms}")
-    return {"geometrique": etape_c.annoter_moka(tous), "labels_2": np.where(y3 == 2, -1, y3), "labels_3": y3}
+    return {nom: etape_c.verite_moka(tous, nom) for nom in ("geometrique", "labels_2", "labels_3")}
 
 
 def noter(y, z, vus):

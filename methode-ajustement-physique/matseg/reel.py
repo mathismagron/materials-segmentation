@@ -4,7 +4,8 @@ Même prédiction que sur le banc (`banc_cluster.predire`), mêmes densités, m�
 - plusieurs objets traités ensemble : l'objet d'origine de chaque point (les deux sphères de calibration)
 - un objet dont les labels sont publiés en version 1 au moins sur le dépôt du projet (`moka_pot` en 3 matières,
   `sneakers` en 16, relus) : la matière du point de vérité le plus proche (`matseg.sources.labels_martine`).
-  Remplace l'annotation approximative d'`etape_c.annoter_moka` depuis le 2026-12-14
+  Remplace l'annotation approximative d'`etape_c.annoter_moka` depuis le 2026-12-14. Pour `moka_pot`, la clé
+  `labels_2` donne aussi les scores sans le laiton, la vérité des autres scripts (`etape_c.verite_moka`, Q19)
 - sinon, un objet d'une seule matière : tout le point est dans le matériau 0 (`rock`, chaque sphère seule, `lego`
   hors briques transparentes). Les labels en version 0 de `rock` et `lego` sont des préannotations non relues, pas
   utilisées ici
@@ -78,6 +79,7 @@ def lancer(cas, methodes=METHODES):
         y, origine = verite(cas, tous, bornes, detail=True)
         avis = y >= 0
         np.savez(dossier / f"verite_{n_points}.npz", y=y, vus=vus, tous=tous)
+        y2 = etape_c.verite_moka(tous, "labels_2") if cas == "moka_pot_d8" else None
         for methode, n in methodes:
             if n != n_points:
                 continue
@@ -90,6 +92,10 @@ def lancer(cas, methodes=METHODES):
             r = bc.scores(y[avis], np.unique(z[avis], return_inverse=True)[1].ravel(), vus[avis], np.zeros(int(avis.sum()), int))
             r.update(k=int(len(np.unique(z))), secondes=secondes, points=int(len(tous)), points_notes=int(avis.sum()),
                      part_vus=round(float(vus.mean()), 4), info=info)
+            if y2 is not None:
+                a2 = y2 >= 0
+                r["labels_2"] = bc.scores(y2[a2], np.unique(z[a2], return_inverse=True)[1].ravel(), vus[a2],
+                                          np.zeros(int(a2.sum()), int))
             resultats[cle] = r
             print(cas, cle, {c: v for c, v in r.items() if c != "info"}, flush=True)
             objets = [o if o.startswith("sphere_") else o.rsplit("_", 1)[0] for o in CAS[cas]]

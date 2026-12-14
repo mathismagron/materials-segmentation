@@ -177,7 +177,7 @@ def charger_scene(noms, forme, n_points):
     elif len(noms) > 1:
         verite = np.repeat(np.arange(len(noms)), np.diff(bornes))
     elif noms == ["moka_pot_d8"]:
-        verite = etape_c.annoter_moka(tous)
+        verite = etape_c.verite_moka(tous)
     a_mesures = np.zeros(len(tous), bool)
     a_mesures[vus] = c["R"] > 0
     return {"noms": noms, "tous": tous, "vus": vus, "c": c, "verite": verite, "repere": repere, "poses": poses, "bornes": bornes, "a_mesures": a_mesures}
@@ -197,7 +197,9 @@ if __name__ == "__main__":
     ap.add_argument("--chimere", choices=CHIMERES, help="les deux sphères réunies en un objet, avec cette frontière")
     ap.add_argument("--points", type=int, default=20000)
     ap.add_argument("--sortie", type=Path, default=Path("runs/E019_descente"))
+    etape_c.option_verite(ap)
     a = ap.parse_args()
+    etape_c.choisir_verite(a)
     a.sortie.mkdir(parents=True, exist_ok=True)
     s = charger_scene(a.noms, a.chimere, a.points)
     noms, tous, vus, c, verite, repere, poses, bornes, a_mesures = (s[x] for x in ("noms", "tous", "vus", "c", "verite", "repere", "poses", "bornes", "a_mesures"))

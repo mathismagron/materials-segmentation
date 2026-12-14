@@ -21,7 +21,8 @@ import numpy as np
 
 from matseg import ajustement as aj
 from matseg import chaine
-from matseg.etape_c import annoter_moka, image_pose, table
+from matseg import etape_c
+from matseg.etape_c import image_pose, table
 from matseg.mesures import charger_table
 
 SORTIE = Path("runs/E015_bilan")
@@ -136,10 +137,11 @@ def reel():
             lignes.append({"nom": "rock (réel)", "metrique": "nombre de matériaux", "avant": k_avant, "apres": k_apres, "attendu": 1})
         elif nom == "moka_pot_d8":
             s = pickle.loads((GPU / "E016_gpu" / f"{nom}_revisee.pkl").read_bytes())
-            note = annoter_moka(s["tous"])
+            note = etape_c.verite_moka(s["tous"])
             ari = {c: round(aj.ari(r[c][note >= 0], note[note >= 0]), 3) for c in ("avant", "apres", "trois")}
             details[nom]["ari_annotation"] = ari
-            lignes.append({"nom": "moka_pot (réel)", "metrique": "ARI contre l'annotation plastique ou métal (approximative)", "avant": ari["avant"], "apres": ari["apres"], "attendu": 1.0, "k_avant": k_avant, "k_apres": k_apres})
+            details[nom]["verite_moka"] = etape_c.VERITE_MOKA
+            lignes.append({"nom": "moka_pot (réel)", "metrique": f"ARI contre la vérité plastique ou métal ({etape_c.VERITE_MOKA})", "avant": ari["avant"], "apres": ari["apres"], "attendu": 1.0, "k_avant": k_avant, "k_apres": k_apres})
         else:
             moitie = r["points"] // 2
 

@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 
 from matseg import banc_cluster as bc
-from matseg import contours, controle_couleur as cc, reel, transfert_pics
+from matseg import contours, controle_couleur as cc, etape_c, reel, transfert_pics
 from matseg.echelle import ECHELLE_RVB
 
 SORTIE = Path("runs/E044")
@@ -110,7 +110,9 @@ if __name__ == "__main__":
     ap.add_argument("objets", nargs="*")
     ap.add_argument("--sortie", type=Path, default=SORTIE)
     ap.add_argument("--points", type=int, nargs="+", choices=(6000, 20000), help="densités du réel")
+    etape_c.option_verite(ap)
     a = ap.parse_args()
+    etape_c.choisir_verite(a)
     if a.points and a.jeu != "reel":
         ap.error("Le contrôle et le banc utilisent 6 000 points")
     for objet in a.objets or jeux[a.jeu]:

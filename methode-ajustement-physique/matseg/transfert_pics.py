@@ -35,7 +35,7 @@ def noter(y, z, vus):
 
 
 def reference(objet, points, bornes):
-    y = reel.verite(objet, points, bornes)
+    y = etape_c.verite_moka(points) if objet == "moka_pot_d8" else reel.verite(objet, points, bornes)
     if objet == "lego_d8":
         t = charger_table(etape_c.table(objet))
         idx = tirage(t, len(points))
@@ -72,7 +72,9 @@ if __name__ == "__main__":
     ap.add_argument("--points", type=int, nargs="+", default=[6000, 20000])
     ap.add_argument("--methodes", nargs="+", help="E042 : méthodes à l'échelle 1, à la place des essais d'E040")
     ap.add_argument("--sortie", type=Path, help="E042 : dossier d'un nouvel essai, à la place de runs/E040")
+    etape_c.option_verite(ap)
     a = ap.parse_args()
+    etape_c.choisir_verite(a)
     for objet in a.objets:
         for n in a.points:
             lancer(objet, n, [(m, 1.) for m in a.methodes] if a.methodes else None, a.sortie)
