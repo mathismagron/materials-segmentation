@@ -4413,6 +4413,17 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   On attend zéro point satisfaisant les deux critères à une vue avec 30 LED.
 - Diagnostic de disponibilité et de géométrie. Aucun apprentissage ni réglage de la chaîne.
 
+### E050. Sonde supervisée à une vue avant de réserver un GPU
+
+- 2026-12-14, Codex pour Mathis, suite de E049. Peut-on distinguer deux plastiques gris
+  (α = 0,07 et 0,30, F0 = 0,04) avec un petit réseau invariant à l'ordre des LED ?
+  Comparer à l'ajustement des deux mêmes hypothèses avec diffus libre, puis changer GGX en Beckmann.
+- Entraîner sur directions aléatoires. Tester sur les directions de chaque objet réel en simulant les
+  deux matières aux mêmes points. Mesurer exactitude équilibrée, avec et sans exposition, et changements
+  de décision si on inverse la clarté diffuse à bruit fixé. Hypothèse avant calcul, la généralisation
+  hors du cône et la stabilité à la couleur limiteront l'intérêt du réseau. Aucun réglage sur le banc.
+  Deux hypothèses connues, aucune estimation de K, donc aucun score de segmentation.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
