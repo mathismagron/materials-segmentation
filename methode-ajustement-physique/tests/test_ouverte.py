@@ -1,4 +1,6 @@
 """E054 à E056. Sans photos et sans connexion."""
+import json
+
 import numpy as np
 import pytest
 import torch
@@ -7,6 +9,23 @@ from matseg.apprendre import options, entrainer, charger
 from matseg.materiaux_continus import materiaux, profil, simuler
 from matseg.metrique import Signature, lot, objectif
 from matseg.partition_ouverte import partition
+from outils.suivi_e055 import bilan
+
+
+def test_suivi_vulcan(tmp_path):
+    assert "En attente" in bilan(tmp_path, 256)
+    journal = tmp_path / "journal.jsonl"
+    info = dict(pas=500, perte=.1, marge=.4, ordre=.8, couleur=.99, meme=.9, autre=.5,
+                lr=.00015, paires_s=256, octets_max=2**30)
+    journal.write_text(json.dumps(info) + "\n" + '{"pas":', encoding="utf-8")
+    texte = bilan(tmp_path, 256)
+    assert "27.64 h" in texte and "1.00 Gio" in texte and "dernier.pt absent" in texte
+    (tmp_path / "dernier.pt").touch()
+    fin = dict(info, pas=100000, marge=.3)
+    journal.write_text(json.dumps(info) + "\n" + json.dumps(fin) + "\n", encoding="utf-8")
+    texte = bilan(tmp_path, 256)
+    assert "Objectif atteint" in texte and "0.4000 au pas 500" in texte
+    assert "absent" not in texte
 
 
 def test_reprise_exacte(tmp_path):

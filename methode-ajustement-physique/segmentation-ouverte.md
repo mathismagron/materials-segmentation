@@ -116,8 +116,13 @@ par bande, étiquettes, exposition, marge et origine de la prédiction. Aucun ma
 
 ## Vulcan, entraînement avec reprise
 
-Le paquet autonome `e055-vulcan.tar.gz` contient uniquement le code d'apprentissage et cette note.
-Pas de données à transférer pour l'apprentissage. Le dépôt complet sert pour l'inférence locale.
+**Aucun jeu de données à transférer.** Le Transformer démarre avec des poids aléatoires.
+À chaque pas, E054 tire 256 finitions pour le modèle moyen. Chaque finition donne deux mesures
+indépendantes d'un point, avec 3 à 10 vues et 16 à 36 LED par vue. Les 100 000 pas représentent
+25,6 millions de paires, soit 51,2 millions de profils de points générés à la volée.
+Les objets de `synthetic_cluster` et les photos MARTINE servent à évaluer E056 après entraînement.
+Ils ne sont lus ni pour apprendre ni pour choisir le meilleur checkpoint de E055.
+
 Le script [SLURM](outils/entrainer_e055.slurm) demande une L40S, 6 CPU et 48 Go de RAM.
 Le plafond de 48 heures est choisi pour cet essai. Le relevé du groupe dans [la documentation
 du cluster](../docs/cluster.md) mentionne des créneaux jusqu'à sept jours. La durée réelle
@@ -132,23 +137,97 @@ Commencer par moyen. Le grand devient utile si la généralisation sur les famil
 et les images stagne par manque de capacité. Vérifier d'abord que les douze bandes contiennent
 assez d'information. Les tailles plus grandes ne résolvent pas le décalage entre le rendu et les photos.
 
-Sur le nœud de connexion, après dépôt de l'archive dans scratch, vérifier les roues disponibles
-et la demande SLURM. Le pilote isolé accepte PyTorch 2.14.1 à moins de 2.16. Seul PyTorch
-2.15 CPU a été testé ici. Le nœud de calcul installe hors ligne dans son espace temporaire.
+### 1. Récupérer la branche une fois
+
+Depuis le PC, utiliser `ssh mon_identifiant@vulcan.alliancecan.ca` avec son identifiant Alliance.
+Sur le nœud de connexion, dans une nouvelle copie du dépôt pour garder le code stable pendant le calcul,
+exécuter les commandes suivantes. En cas de dépôt privé, il faut un accès GitHub au dépôt.
 
 ```bash
-tar -xzf e055-vulcan.tar.gz
-cd e055-vulcan
+git clone --single-branch --branch exp/E054-E056-segmentation-ouverte \
+  https://github.com/mathismagron/materials-segmentation.git "$HOME/matseg-e055-code"
+cd "$HOME/matseg-e055-code/methode-ajustement-physique"
+git rev-parse HEAD
+```
+
+### 2. Vérifier la configuration
+
+Vérifier que l'allocation `aip-hervete` est accessible et que les roues PyTorch pour Python 3.13
+incluent une version de 2.14.1 à moins de 2.16. Le nœud de calcul installe hors ligne dans son
+espace temporaire. [Le test SLURM](https://slurm.schedmd.com/sbatch.html#OPT_test-only)
+vérifie la demande sans exécuter Python. Il ne valide donc ni CUDA ni les dépendances.
+
+```bash
 module load python/3.13
 avail_wheels torch
 sbatch --test-only outils/entrainer_e055.slurm moyen
 ```
 
-La commande de soumission et de reprise est `sbatch outils/entrainer_e055.slurm moyen`.
-Remplacer `moyen` par `grand` pour la variante distincte. Aucune soumission réalisée.
-Les deux modèles ont leurs propres dossiers `$SCRATCH/matseg/E055/<taille>-g55` et un verrou par
-dossier. Conserver le même code et le même environnement pour reprendre. Copier les poids utiles
-hors de scratch avant sa purge.
+### 3. Soumettre une fois et noter le numéro affiché
+
+```bash
+cd "$HOME/matseg-e055-code/methode-ajustement-physique"
+sbatch outils/entrainer_e055.slurm moyen
+squeue -u "$USER"
+```
+
+### 4. Suivre depuis SSH
+
+Après reconnexion, revenir dans le même dossier. Remplacer 123456 par le numéro de la tâche.
+Le log apparaît au démarrage. Pour quitter chaque affichage continu, faire Ctrl+C.
+Fermer SSH laisse la tâche soumise à SLURM.
+
+```bash
+cd "$HOME/matseg-e055-code/methode-ajustement-physique"
+job=123456
+tail -F "e055-$job.log"
+```
+
+```bash
+watch -n 15 python3 outils/suivi_e055.py moyen
+```
+
+Le [lecteur](outils/suivi_e055.py) fonctionne aussi sans `watch` pour un bilan ponctuel.
+Il lit le journal, même après l'arrêt de la tâche. Le temps restant est une extrapolation
+du débit moyen depuis la dernière reprise. Pour connaître l'état de la tâche, utiliser
+`squeue -u "$USER"` et `sacct -j "$job" --format=JobID,State,Elapsed,ExitCode`.
+
+| Mesure | Interprétation |
+|---|---|
+| `perte` | Perte du dernier lot d'apprentissage. Regarder la tendance sur plusieurs bilans. |
+| `meme`, `autre` | Similarités moyennes entre deux mesures de la même finition et entre finitions tirées indépendamment. |
+| `marge` | Différence entre les deux moyennes. Sa valeur maximale détermine `meilleur.pt`. |
+| `ordre` | Fraction des cas où la bonne paire a une similarité supérieure à celle de la paire aléatoire. |
+| `couleur` | Similarité sous changement d'albédo diffus de 0,08 à 0,82. Les métaux sans diffus sont inclus et tirent le score vers le haut. |
+
+La validation réutilise 256 finitions fixes du même simulateur GGX avec une graine séparée.
+Une forte similarité sous changement de couleur est peu informative si `autre` est également
+proche de 1. La segmentation d'objets est évaluée séparément avec E056.
+
+### 5. Reprendre après interruption
+
+Vérifier que la tâche précédente ne tourne plus et ne figure plus dans la file. Un arrêt
+après sauvegarde peut apparaître comme `COMPLETED` avant la fin des 100 000 pas.
+
+```bash
+cd "$HOME/matseg-e055-code/methode-ajustement-physique"
+squeue -u "$USER"
+python3 outils/suivi_e055.py moyen
+ls -lh "$SCRATCH/matseg/E055/moyen-g55/"
+```
+
+S'il reste des pas, que `dernier.pt` existe et que la tâche n'est plus en file, relancer
+`sbatch outils/entrainer_e055.slurm moyen`. Vérifier `Reprise au pas` dans le **nouveau** log.
+Sans `dernier.pt`, une soumission démarre de zéro. Si le log signale une erreur, la corriger avant
+de relancer. Conserver le même code et les mêmes options. Chaque taille utilise son dossier
+`$SCRATCH/matseg/E055/<taille>-g55` et un verrou d'écriture. Sauvegarder les deux fichiers
+`.pt`, le journal et les empreintes des sources hors de scratch avant purge.
+
+Pour interrompre volontairement une tâche **pendant l'apprentissage**, après avoir vérifié son numéro
+et vu la ligne des paramètres, utiliser [le signal SLURM](https://slurm.schedmd.com/scancel.html)
+`scancel --signal=USR1 --batch "$job"`. Attendre `Arrêt après sauvegarde` dans le log.
+
+### Fonctionnement des sauvegardes
 
 - 100 000 pas, précision mixte BF16 sur GPU compatible, validation et checkpoint tous les 500 pas.
   La perte, le débit, la mémoire GPU, les similarités et la marge vont dans `journal.jsonl`.
@@ -160,6 +239,7 @@ hors de scratch avant sa purge.
   checkpoint complet. Une nouvelle soumission reprend automatiquement si le fichier existe.
   La remise en file dépend de SLURM. Il n'y a pas de boucle de soumission automatique.
 - Sur CPU, un entraînement interrompu au pas 3 et repris jusqu'au pas 7 reproduit exactement
-  poids et état AdamW. Les deux Transformers ont effectué un passage avant et arrière en BF16
+  poids et état AdamW. Même contrôle sur le moyen en FP32 avec 8 paires par pas, interruption
+  après le premier pas sur trois. Les deux Transformers ont effectué un passage avant et arrière en BF16
   sur CPU. Les performances GPU, la reprise sur Vulcan et les résultats des grands modèles
   ne sont pas encore vérifiés.

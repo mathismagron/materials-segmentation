@@ -1298,6 +1298,12 @@ qui sont propres à cette méthode.
   Contrôle de syntaxe par `bash -n outils/entrainer_e055.slurm`. Ni CUDA ni SLURM exécutés.
   Suite, mesurer sur Vulcan, tester un objet réel neuf et vérifier les modes de s06a.
 
+- 2026-12-14, Codex pour Mathis, branche `exp/E054-E056-segmentation-ouverte`.
+  [Guide Vulcan](segmentation-ouverte.md#vulcan-entraînement-avec-reprise) et lecture des métriques
+  avec `python3 outils/suivi_e055.py moyen`. Vérifié sur CPU, le moyen retrouve les mêmes poids,
+  état AdamW et meilleure marge après reprise au pas 1 sur 3, avec 8 paires par pas. 94 tests passent.
+  Reste à soumettre sur Vulcan, relever le débit et valider sur les objets E056.
+
 ## Expériences
 
 Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont appris sur Blender est dans
