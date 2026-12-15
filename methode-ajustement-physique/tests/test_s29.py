@@ -12,6 +12,7 @@ from matseg.courbes_s29 import rendre_alpha
 from matseg.inclusions_s29 import assembler, scenes
 from matseg.representant_s29 import medoid
 from matseg.vues_s28 import extraire
+from matseg.trame_s29 import dispositifs, fscore, predire, rendu
 import torch
 
 
@@ -131,3 +132,16 @@ def test_assemblage_par_point():
         np.testing.assert_array_equal(t[k], u[k])
     for k in ("signatures", "comptes", "variation"):
         np.testing.assert_array_equal(r[k], s[k])
+
+
+def test_frontieres_et_motif_plan():
+    d = dispositifs("ouvert")
+    for j in (0, 1):
+        assert np.linalg.matrix_rank(d[j::2]) == 3
+    m = rendu(.5, 0, 2, "plan", d, "B", 7401, bruit=False)
+    assert not predire(m, d, .5)["local"].any()
+    a = np.zeros((10, 10), int)
+    a[:, 4:] = 1
+    assert fscore(a, 1-a, .5) == 1
+    assert fscore(a, np.zeros_like(a), .5) == 0
+    assert fscore(a, np.fliplr(a), .5) == 0

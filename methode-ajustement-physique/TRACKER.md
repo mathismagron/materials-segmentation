@@ -5769,6 +5769,25 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   Exiger un groupe sur chacun des témoins à une matière. La position et les formes limitent
   la portée du résultat.
 
+### E074. S14, distinguer une trame d'un motif imprimé à une vue
+
+- Avant calcul. Diagnostic physique séparé de S28. Plaque lambertienne de 48 × 24 mm,
+  vue orthographique de dessus, normales de référence du plan sans relief. Pente sinusoïdale
+  d'amplitude 2° ou 7° à période de 24 mm (variation géométrique lente) ou de 2 mm
+  (trame). Sur les deux moitiés, même distribution théorique de pentes. Scènes uniformes
+  lisse, lente ou fine, puis lente et fine séparées à x = 0. Comparer à une peinture
+  transversale A, B, un gris et A2 au bruit seul changé. 30 LED directionnelles, deux dômes
+  simulés. Pas d'ombre portée, d'interréflexion ni de composante spéculaire.
+- Évaluer à pas de 0,25 et 0,50 mm avec intégration de huit sous-échantillons suivant x.
+  Trois graines de bruit par cas. Reconstruire la pente par moindres carrés indépendamment
+  sur deux moitiés de LED. Comparer le produit scalaire des pentes en chaque point à leur
+  covariance locale sur un carré de demi-largeur 0,50 mm. Classer au-dessus de tan²(1°),
+  seuil exploratoire fixé ici en unités de pente, sans entrée K. Étiqueter tous les pixels.
+  Inverser les côtés et l'orientation de trame dans une répétition par rotation de la surface.
+  Ne pas utiliser la frontière pour prédire. Sur les cas à deux zones, critère E061e et
+  F-score de frontière à 0,50 mm au moins 0,90 dans chaque acquisition. Exiger une seule
+  classe sur les témoins. Rapporter les échecs, sans en déduire une validation sur textile.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
