@@ -17,6 +17,11 @@ Règles :
 
 ## État au 2026-12-15
 
+[Revue après E067 et plan MARTINE](revue-e067-martine.md). Sur les trois lots après gel,
+E066 atteint 0,617 de mIoU sur la cafetière à trois matières, sans isoler le laiton.
+La chaussure reste un diagnostic difficile. Les 16 classes annotées ne sont pas validées
+indépendamment. Les propositions de la revue restent à discuter.
+
 Bilan d'ensemble, leçons et perspectives : [etat-et-perspectives.md](etat-et-perspectives.md).
 
 [S28, expériences E063 à E067](stabilite-entre-vues.md). Les signatures et les pics
@@ -58,15 +63,17 @@ signature du vernis et le choix des centres. Aucun filtre testé ne tient tous l
 - Relecture indépendante d'E018 à E020 puis contrôle sur `lego` (E021), le même jour : la preuve par pics voit
   le plastique de `lego` comme brillant et ne le coupe pas par couleur, mais son taux dépend de la géométrie.
   Un flanc presque sans mesure proche du reflet est pris pour une autre matière avec le découpage figé.
-- `moka_pot` a 3 matériaux et non 2 : sa soupape dorée est un autre métal (Q14). Elle est « sans avis » dans
-  l'annotation depuis le 2026-12-13.
-- Pas commencé : rugosité variable (S17), relief fin (S14), BRDF mesurées MERL (S15).
+- La soupape de `moka_pot` est une troisième matière dans `labels_3`. Elle reste « sans avis »
+  pour le contrôle binaire `labels_2`.
+- Rugosité variable testée sur `s06b` en E059. Relief fin (S14) et BRDF mesurées MERL (S15)
+  restent à étudier.
   Première sonde supervisée à une vue (E049 et E050), hors chaîne. [Diagnostic](diagnostic-entrainement.md).
   [Encodeur spatial](encodeur-spatial.md) E051 et E052. Critère du pilote tenu après correction des LED.
   Les petits îlots et les gris extrêmes restent fragiles. E053 préparé, sans soumission.
   [E054 à E056](segmentation-ouverte.md), première partition 3D par signatures de 128 valeurs,
   sans nombre fourni. Essai sur dix scènes locales et sur un nouvel ellipsoïde peint.
-  La séparation des photos de la cafetière provient de E037. Aucun entraînement GPU lancé.
+  La séparation des photos de la cafetière en E056 provient de E037. Le modèle moyen E055
+  a ensuite été entraîné sur Vulcan et évalué en E056e.
 - Calcul : les parties lourdes tournent avec le même code sur processeur et sur GPU (E017).
 - Rendus Blender : la variante E024 localise les deux finitions sur la sphère et la tache de 3 % sans
   connaître K. Elle recule face à E016 sur le croisement de trois matériaux. Voir E023 à E025.
@@ -106,7 +113,7 @@ signature du vernis et le choix des centres. Aucun filtre testé ne tient tous l
   métallique est affectée au groupe de la poignée avec une grande marge. Voir la figure d'E045.
 - E058. Contre les labels relus de la cafetière (aluminium, plastique noir, laiton), les prédictions et l'ordre
   des méthodes d'E029 ne changent pas, E020 F reste en tête. Aucune méthode ne sépare le laiton. Sur `sneakers`
-  (16 matières blanches), aucune méthode ne sépare les matières : 1 à 3 groupes, mIoU de 0,049 au mieux.
+  (16 classes annotées), les méthodes de cette comparaison donnent 1 à 3 groupes, mIoU de 0,049 au mieux.
 - E046 et E047. Sur les mêmes points, les étiquettes changent avec la densité. Deux explications
   insuffisantes sur la cafetière, la limite du nombre de voisins et les taux cibles des groupes.
 - La suite est dans « Prochaines étapes », en fin de document.
@@ -200,7 +207,9 @@ Ce que cette méthode apporte aux points ouverts du socle :
     d'un pixel.
 - [x] Q19. Quelle vérité de la cafetière pour les scripts qui la notent encore avec `etape_c.annoter_moka` (`bilan`,
   `descente`, `etape_c`, `lobes`, `pics`) ? Proposée le 2026-12-14 après E058. **Tranchée le 2026-12-15 par
-  xelema : `labels_2` par défaut**, comme proposé ci-dessous (décision du 2026-12-15, journal du même jour).
+  xelema d'abord pour `labels_2`, puis pour `labels_3`** sur la branche de méthode
+  ([décision ultérieure](https://github.com/mathismagron/materials-segmentation/commit/b939f28)).
+  Ici, `etape_c` utilise encore `labels_2` par défaut. Voir la [revue](revue-e067-martine.md).
   - Constat : `transfert_pics.reference` passe par `reel.verite`. Depuis `715232e`, elle rend donc déjà les labels
     relus en 3 matières. Les scripts d'E040 et d'E044 à E047 qui passent par elle (`bilan_contours`,
     `plafond_contours`, `densite_contours`) ne noteraient plus contre l'annotation géométrique s'ils étaient
@@ -395,6 +404,8 @@ Ce que cette méthode apporte aux points ouverts du socle :
   d'E063 n'isole pas le relief fin. Son apport propre reste ouvert en S29.
 - [ ] S29. Comment vérifier l'invariance à l'albédo quand les divisions d'E064 se
   déclenchent, et séparer le relief fin des variations de couverture, d'ombre et de bruit ?
+- [ ] Quelles distinctions de la V4 de `sneakers` sont reproductibles entre deux personnes
+  sans préannotation affichée ? [Protocole proposé](revue-e067-martine.md#la-chaussure-a-trois-limites-distinctes).
 - [ ] S25. À quels pas de la descente les décisions divergent-elles sur les points communs des deux
   tirages de la cafetière ? Distinguer le profil angulaire propre au tirage, le voisinage géométrique
   et l'effet des poids de séparation (E046 et E047).
@@ -1480,6 +1491,15 @@ qui sont propres à cette méthode.
   ```
 
 - `e4347d3`, `.venv\Scripts\python.exe -m pytest -q -rs` donne 131 tests réussis.
+
+### 2026-12-15 Revue des essais et de la référence de la chaussure
+
+- Codex pour Mathis, branche `docs/revue-e067-martine` depuis `91f1881`. Lecture complémentaire
+  de la branche de méthode à `86e4452` pour E048 et Q19, sans fusion.
+- Le groupe signale l'incertitude de sa segmentation manuelle de la chaussure. Relecture de
+  la V4, des scripts et des bilans, vérification des scores archivés et de la taille minimale
+  des groupes. [Revue et plan proposé](revue-e067-martine.md). Aucun changement de méthode,
+  d'annotation ou de protocole partagé. Le rôle des objets supplémentaires reste à valider.
 
 ## Expériences
 
@@ -5623,6 +5643,11 @@ ou des extraits, sauf mention :
   (https://doi.org/10.1109/TPAMI.2016.2623613). BRDF de chaque pixel dans un dictionnaire.
 
 ## Prochaines étapes
+
+Priorité proposée dans la [revue du 2026-12-15](revue-e067-martine.md#plan-proposé-dans-lordre).
+Réserver `plate` et `straw_hat` avant tout réglage, contrôler les divisions actives en S29,
+puis isoler la variabilité des points et des poses. Conserver les résultats à trois matières
+de la cafetière en principal. Les listes ci-dessous retracent les priorités des séances passées.
 
 Après E067, S29. Construire un contrôle de couleur et de bruit sur lequel les nouvelles
 divisions se déclenchent effectivement. Mesurer la variation locale de la réponse aux LED

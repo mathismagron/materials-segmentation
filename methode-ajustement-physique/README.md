@@ -14,16 +14,18 @@ Une des méthodes du projet, sur la branche `methode/ajustement-physique`. Le pr
 
 La proposition complète est dans `proposition-methode.md`. Elle n'est pas validée par les encadrants.
 
-**Pour reprendre le travail en équipe, lire le [bilan des pics et la mission S25](bilan-pics-et-suite.md)**
-du 2026-12-14. Le [bilan du 2026-12-13](etat-et-perspectives.md) détaille les autres méthodes et le
+**Pour reprendre le travail, lire la [revue après E067 et le plan MARTINE](revue-e067-martine.md).**
+Le [bilan des pics et la mission S25](bilan-pics-et-suite.md) date du 2026-12-14.
+Le [bilan du 2026-12-13](etat-et-perspectives.md) détaille les autres méthodes et le
 calendrier jusqu'au 2027-01-26.
 
 ## État au 2026-12-15
 
 **[S28, stabilité des signatures entre vues](stabilite-entre-vues.md).** E065 vérifie les
 groupes sur deux ensembles de poses. E066 utilise en plus les pics de reflet pour fusionner
-des groupes. Sur trois nouveaux tirages des mêmes photos, la mIoU moyenne vaut 0,928 sur
-la cafetière sans le laiton et 0,145 sur la chaussure. La roche et les briques restent
+des groupes. Sur trois nouveaux tirages des mêmes photos, la mIoU moyenne vaut 0,617 sur
+la cafetière à trois matières (0,928 sans le laiton) et 0,145 contre la référence provisoire
+de la chaussure. La roche et les briques restent
 uniformes. Un autre tirage de la cafetière reste en cinq groupes. L'invariance à la couleur
 reste fragile. Les deux variantes restent expérimentales. [Commande et export PLY](stabilite-entre-vues.md#reproduire-une-segmentation).
 
@@ -45,9 +47,10 @@ Les variantes restent hors chaîne. [Commandes et historique](TRACKER.md#expéri
 
 **E058 (2026-12-14).** Contre les labels relus de `moka_pot` (3 matières), les prédictions et l'ordre des
 méthodes d'E029 ne changent pas, E020 F reste en tête. Le laiton n'est séparé par aucune méthode. `sneakers`
-(16 matières toutes blanches) est un nouveau cas de `matseg.reel` : aucune méthode n'y sépare les matières.
-Depuis le 2026-12-15, tous les scripts notent la cafetière contre les labels relus, laiton sans avis
-(`etape_c.verite_moka`, option `--verite`, Q19 du [tracker](TRACKER.md#propres-à-la-méthode)).
+(16 classes annotées) est un nouveau cas de `matseg.reel`. Les méthodes d'E058 échouent sur cet objet.
+Sur cette branche, préciser `--verite labels_3` pour les scripts qui proposent cette option.
+La branche de méthode a réintégré le laiton par défaut après la divergence des branches.
+Voir [Q19](TRACKER.md#propres-à-la-méthode).
 
 [Segmentation sans K fourni, E054 à E056](segmentation-ouverte.md). Un encodeur métrique produit
 128 valeurs par point. Regroupement automatique, option de contrôle physique E037 et export PLY.

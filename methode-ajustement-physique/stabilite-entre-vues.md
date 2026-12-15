@@ -52,8 +52,9 @@ de conclure sur la valeur du véritable relief fin, qui reste à mesurer localem
 
 Les prédictions sont enregistrées avant la notation. Les labels relus de MARTINE
 (`labels-v3`, version 1) servent à mesurer les résultats et à choisir les variantes sur
-le développement. Pour la cafetière, la convention principale du groupe ignore le laiton.
-La ligne à trois matières le réintroduit sans modifier les prédictions. L'ARI mesure
+le développement. Pour la cafetière, les tableaux historiques ci-dessous ignorent le laiton
+sauf mention contraire. La [revue après E067](revue-e067-martine.md) présente la référence à
+trois matières retenue ensuite par le groupe, à prédictions inchangées. L'ARI mesure
 l'accord des partitions après correction du hasard. La mIoU est la moyenne des IoU
 après appariement optimal à une seule prédiction par matière. Une matière manquante vaut
 zéro. Pour repérer les groupes superflus, la mIoU symétrique divise la somme des IoU par
