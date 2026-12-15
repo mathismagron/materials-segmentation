@@ -23,6 +23,12 @@ calendrier jusqu'au 2027-01-26.
 
 ## État au 2026-12-15
 
+**[E077, impression contre relief](impression-et-relief-e077.md).** En simulation idéale, la part
+de la réponse qui varie d'une LED à l'autre distingue une impression d'un relief de même période,
+à condition de garder la phase ou le signe (Gabor complexe, ondelettes signées). L'énergie seule
+échoue. Les frontières débordent de 1 à 3 mm et le témoin des pentes d'E074b reste meilleur.
+Aucune mesure fréquentielle n'entre dans la chaîne.
+
 **[S30, idées de Mathis](plan-s30-idees-mathis.md).** Deux pistes à tester. Découper par
 couleur puis regrouper les régions par matériau, et mesurer les fréquences spatiales sous
 plusieurs éclairages. Comparer l'apport de l'albédo au découpage, à la fusion et aux deux.

@@ -6,6 +6,7 @@ Le modèle 3D donné à la mesure contient la courbure lente, jamais la trame.
 """
 import argparse
 import json
+import pickle
 from itertools import product
 from multiprocessing import Pool
 from pathlib import Path
@@ -374,11 +375,15 @@ def evaluer(lot, processus=4):
                     neg.setdefault((c["periode"], k), []).append(v[y == 0])
             if c["scene"] in ("lisse_imprimee", "relief_uni"):
                 for k, v in ech.items():
-                    piege.setdefault((c["periode"], k, c["scene"]), []).append(v)
+                    piege.setdefault((c["periode"], k, c["scene"]), []).append(v.ravel())
+    SORTIE.mkdir(parents=True, exist_ok=True)
+    with open(SORTIE/f"{lot}_brut.pkl", "wb") as f:
+        pickle.dump(dict(lignes=lignes, pos=pos, neg=neg, piege=piege), f)
     aucs = {}
     for (P, k) in pos:
         p, n = np.concatenate(pos[(P, k)]), np.concatenate(neg[(P, k)])
-        a_piege = auc(np.concatenate(piege[(P, k, "relief_uni")]), np.concatenate(piege[(P, k, "lisse_imprimee")]))
+        a_piege = auc(np.concatenate(piege[(P, k, "relief_uni")]), np.concatenate(piege[(P, k, "lisse_imprimee")])) \
+            if (P, k, "relief_uni") in piege and (P, k, "lisse_imprimee") in piege else float("nan")
         aucs.setdefault(k, {})[str(P)] = dict(auc=round(auc(p, n), 4), auc_imprime_contre_relief=round(a_piege, 4))
     (SORTIE/f"{lot}.json").write_text(json.dumps(dict(auc=aucs, cas=lignes), indent=1), encoding="utf-8")
 

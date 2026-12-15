@@ -1581,6 +1581,15 @@ qui sont propres à cette méthode.
   est sur `docs/albedo-mathis`. La formulation de P1 dans cette branche de méthode
   est antérieure à la correction. Aucune expérience lancée, aucun changement de code.
 
+### 2026-12-15. E077, impression contre relief
+
+- Claude pour Mathis, branche `exp/E077-motif-relief` depuis `docs/idees-mathis-s30`.
+- E077 lancé avant E076, à la demande de Mathis. Code `matseg/impression_s30.py`, tableaux
+  `matseg/bilan_e077.py`, tests `tests/test_impression_s30.py`. [Bilan](impression-et-relief-e077.md).
+- Une première exécution du développement a échoué à l'agrégation des AUC (tailles d'images
+  mélangées). Corrigé, relancé, aucune carte modifiée. Les seuils n'ont pas été recalculés.
+- Reste : E076, placement des frontières, essai avec ombre portée et LED proches.
+
 ## Expériences
 
 Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont appris sur Blender est dans
@@ -6021,6 +6030,17 @@ Tous les essais de cette série datent du 2026-12-15. Les variantes sont expéri
   doit tenir AUC ≥ 0,95 sur la réserve et réussir le piège sans fausse frontière sur les
   scènes d'impression seule, mieux que l'énergie aveugle à l'éclairage et que le témoin E074b.
 
+- Résultat E077, 2026-12-15, commit `12d6338`, 2 616 cas de développement et 5 208 de réserve.
+  [Bilan](impression-et-relief-e077.md). La variation selon la LED sépare l'impression du relief,
+  pas la fréquence : l'énergie aveugle à la LED donne une AUC impression contre relief de 0,000.
+  Sur l'intensité brute, Gabor complexe et ondelettes signées atteignent 1,000 sur la réserve,
+  l'énergie seule (Fourier, énergie de Gabor) 0,53 à 0,62. Sur le résidu, toutes les représentations
+  atteignent 1,000, sans fausse frontière sur l'impression seule avec Gabor et Fourier (192/192).
+  Les frontières sont trouvées mais débordent de 1 à 3 mm : piège réussi 216/1152 au mieux
+  (ondelettes sur le résidu) contre 452/1152 pour le témoin E074b. Saturation et recalage d'un pixel
+  font prendre l'impression pour du relief. Critère non tenu, aucune mesure fréquentielle retenue.
+  Revoir le placement des frontières (E078) et normaliser par la couverture angulaire.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
@@ -6174,6 +6194,10 @@ ou des extraits, sauf mention :
   (https://doi.org/10.1109/TPAMI.2016.2623613). BRDF de chaque pixel dans un dictionnaire.
 
 ## Prochaines étapes
+
+**E077 fait** ([bilan](impression-et-relief-e077.md)) : la variation selon la LED sépare
+l'impression du relief en simulation, mais les frontières débordent. Avant E078, tester un
+placement relatif des frontières sur le développement, puis faire E076.
 
 **[S30, idées de Mathis](plan-s30-idees-mathis.md)**. Préparer sur les mêmes scènes
 le diagnostic de fusion idéale et le test de l'impression face au relief. Puis croiser
