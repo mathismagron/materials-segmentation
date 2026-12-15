@@ -1581,6 +1581,18 @@ qui sont propres à cette méthode.
   est sur `docs/albedo-mathis`. La formulation de P1 dans cette branche de méthode
   est antérieure à la correction. Aucune expérience lancée, aucun changement de code.
 
+### 2026-12-15. E079, borne de la fusion parfaite
+
+- Claude pour Mathis, branche `exp/E079-fusion-parfaite` depuis `docs/idees-mathis-s30` (`9d365ce`).
+- Fiche écrite avant calcul (`cfe2572`), puis `matseg/fusion_ideale_s30.py` et
+  `tests/test_s30.py`. Deux paramètres optionnels ajoutés sans changer le comportement
+  par défaut : `albedo` dans `trame_s29.rendu` et `couleur` dans `courbes_s29.rendre_alpha`.
+  Les tests de S29 passent.
+- Un essai de mise au point a montré que la grille tombait sur la limite des plaques.
+  Origine décalée de 0,37 S, précisée dans la fiche avant la production.
+- Résultats dans la fiche et dans [fusion-ideale-e079.md](fusion-ideale-e079.md). Reste à faire :
+  le palier photographique (cafetière sur une vue, labels projetés), puis E080.
+
 ## Expériences
 
 Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont appris sur Blender est dans
@@ -6027,6 +6039,22 @@ Tous les essais de cette série datent du 2026-12-15. Les variantes sont expéri
   Sur les surfaces, la règle hors reflet est celle du code d'E070b : angle entre demi-vecteur
   et normale estimée supérieur à 22°. Aucun seuil ni poids modifié.
 
+- Production à `282b0b2`, notation et synthèse à `03febfa`, depuis le dossier de la méthode :
+  `uv run python -m matseg.fusion_ideale_s30 predire --travailleurs 4`, puis `noter` et
+  `synthese`. 480 acquisitions, 10 080 partitions, 20 min sur 4 cœurs. Sorties dans
+  `runs/E079/`. [Rapport](fusion-ideale-e079.md).
+
+- Résultat E079, A_max au moins 0,958 partout, 0,992 à 0,996 avec des régions de 2 mm sur
+  les surfaces. Le critère complet n'est tenu sur les surfaces que par les découpages qui
+  suivent une différence mesurée : couleur confondue avec la matière, ou estimation du
+  diffus sous peinture grise. Celle-ci garde la trace du lobe mat (0,393 contre 0,383 pour
+  un albédo vrai de 0,38). Sans couleur utile, rappel des limites de 0,56 à 0,50 mm avec
+  des régions de 2 mm. Une peinture décalée de 3 mm ramène ce rappel à 0,01 à 8 mm. Une
+  inclusion de 0,3 % disparaît dès 8 mm sauf sous peinture grise. Sur les plaques, seule
+  la réponse aux LED suit le relief à 4 mm (8 à 14 configurations sur 16, contre 0), avec
+  2,6 fois plus de régions. Suite dans E080 : partir de 2 mm, tester la redécoupe sur la
+  peinture décalée et les petites pièces, juger l'albédo sous peinture unie et contrastée.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
@@ -6185,6 +6213,9 @@ ou des extraits, sauf mention :
 le diagnostic de fusion idéale et le test de l'impression face au relief. Puis croiser
 les usages de l'albédo et l'apport des fréquences. Les numéros E076 à E082 sont proposés.
 Figer les lots et les critères avant exécution. Maintenir les réserves MARTINE de S29.
+E079 fait (simulation à une vue) : la fusion idéale garde presque toute l'aire et perd
+les limites décalées par la peinture et les pièces de moins de 1 %. Prochain essai de
+la voie A : E079 sur une vue réelle de la cafetière, puis E080 à partir de régions de 2 mm.
 
 Priorités après [S29](controles-s29.md#suite-proposée), 2026-12-15. Traiter séparément
 les demi-vues sans appui commun et les décisions proches du seuil de séparation. Puis
