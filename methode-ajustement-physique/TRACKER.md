@@ -1451,6 +1451,11 @@ qui sont propres à cette méthode.
   `controle_final`. Les neuf tableaux de chaque export sont identiques aux précédents.
   Points et groupes reproduisent exactement les prédictions d'E061d et E061e.
 
+### 2026-12-15 Stabilité des signatures entre vues
+
+- Codex pour Mathis sur `exp/E063-stabilite-vues`. Branche de méthode à jour au départ.
+  S28 poursuit E062d sur les quatre tables réelles disponibles. Révision `labels-v3`.
+
 ## Expériences
 
 Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont appris sur Blender est dans
@@ -5248,6 +5253,26 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   chaussure, 63,1 %, 67,2 % et 48,6 %, sur 4 149 appuis sur 4 162, 15 matières sur 16.
   La similarité est informative même quand E056 fusionne tout. La séparabilité sans
   supervision reste à démontrer. La géométrie peut aussi contribuer à ces scores.
+
+### E063. S28, quelles différences entre signatures se répètent sur des vues distinctes ?
+
+- 2026-12-15, Codex pour Mathis, branche `exp/E063-stabilite-vues` depuis `4f952a1`.
+  Poids E055 moyen figés. Avant calcul, extraire sur chaque point la signature complète
+  et celles de deux moitiés de poses sans recouvrement, tirées à graine 63. Contrôler
+  l'effet des bandes angulaires, comparer normales seules et variation relative entre
+  LED loin du reflet. Cette dernière mesure est une piste pour le relief, elle peut aussi
+  répondre aux ombres, aux erreurs de normale et au bruit. Aucune couleur en entrée directe.
+- Développement à 6 000 points, tirage E056 de la cafetière, de la chaussure et des témoins
+  `rock` et `lego` (hors transparents à la notation). Comparer aux signatures d'E056,
+  à E061 et aux pics E037 sur les mêmes points. Séparer prédiction et notation. Les scores
+  déjà vus ne sont pas une validation. Conserver les cas réservés de S27 hors réglage.
+- Réserver avant tout choix 6 000 autres points par objet, tirés à graine 6301 après
+  exclusion de l'union des tirages historiques à 6 000 et 20 000 points (graine 0).
+  Nouvelle division des poses à graine 6301. Garder aussi le tirage à 20 000 points
+  de la cafetière et de la chaussure pour la vérification de densité après gel.
+  Ces essais réutilisent les mêmes photos. Contrôler les douze scènes Blender et
+  E032 à une et deux matières, y compris le bruit A2. Ne pas fournir K, les labels,
+  l'identité de l'objet ou des cartes externes à la méthode. Aucun réglage par objet.
 
 ## Bibliographie
 

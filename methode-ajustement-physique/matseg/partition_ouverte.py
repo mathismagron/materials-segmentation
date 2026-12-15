@@ -100,7 +100,7 @@ def partition(points, normales, z, nb, seuil=.72, *, candidats=None):
     return np.unique(labels, return_inverse=True)[1].ravel(), marge, expose
 
 
-def lots_mesures(table, ids, poses=None):
+def lots_mesures(table, ids, poses=None, *, avec_poses=False):
     """Observations par lots de points, avec les mêmes masques pour E056 et E059."""
     from matseg.echelle import ECHELLE_RVB
 
@@ -122,7 +122,8 @@ def lots_mesures(table, ids, poses=None):
         nl = (lire("l")*torch.as_tensor(table["normales"][i], dtype=torch.float32)[:, None, None]).sum(-1)
         nh = lire("nh")
         nv = 2*nh*torch.deg2rad(lire("angle_lh")).cos()-nl
-        yield m, nl, nv, nh, ok
+        lot = m, nl, nv, nh, ok
+        yield (*lot, table["obs_pose"][rangs]) if avec_poses else lot
 
 
 def depuis_table(table, reseau, n_points=6000, poses=None):
