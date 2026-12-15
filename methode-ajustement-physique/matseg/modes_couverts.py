@@ -53,15 +53,16 @@ def predire(points, normales, z, nb, *, strategie="interpolation", seuil=.50, re
         absents = np.bincount(premier[fiable], minlength=len(c)) == 0
         retenus &= fiable | absents[premier]
     if graphe is not None:
-        if graphe not in ("isotrope", "paroi"):
+        if graphe not in ("isotrope", "paroi", "courbure", "distance"):
             raise ValueError(graphe)
         from matseg.prolongement import prolonger
         surs = appui.copy()
         surs[appui] = retenus
         labels = np.zeros(len(points), int)
         labels[surs] = (prop[retenus] @ c.T).argmax(1)
-        normales_graphe = normales if graphe == "paroi" else None
-        return prolonger(points, surs, labels, normales=normales_graphe, voisins=12)
+        normales_graphe = normales if graphe != "isotrope" else None
+        surface = graphe if graphe in ("courbure", "distance") else None
+        return prolonger(points, surs, labels, normales=normales_graphe, voisins=12, surface=surface)
     if strategie != "retrait" and not retenus.all():
         anciens = appui
         appui = anciens.copy()

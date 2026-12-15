@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 
 from matseg.diagnostic_s27 import comparer, croiser
 from matseg.partition_ouverte import partition
@@ -25,6 +26,19 @@ def test_permutation_et_groupes_perdus():
     a = np.array([0, 0, 1, 1, 2, 2])
     assert comparer(a, 2-a) == {"ari": 1., "ecarts": 0}
     assert comparer(a, a.clip(max=1))["ecarts"] == 2
+
+
+@pytest.mark.parametrize("surface", ["courbure", "distance"])
+def test_deux_parois_proches(surface):
+    from matseg.prolongement import prolonger
+    p = np.array([[x, y, 0.] for y in (0., .1) for x in range(10)])
+    n = np.repeat([[0., 1., 0.], [0., -1., 0.]], 10, axis=0)
+    z = np.zeros(20, int)
+    z[-1] = 1
+    vus = np.zeros(20, bool)
+    vus[[0, -1]] = True
+    r = prolonger(p, vus, z, normales=n, voisins=6, surface=surface)
+    np.testing.assert_array_equal(r, np.repeat([0, 1], 10))
 
 
 def test_mode_peu_couvert_proche_et_mode_distinct():

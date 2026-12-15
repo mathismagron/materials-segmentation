@@ -15,6 +15,8 @@ STRATEGIES = dict(retrait=dict(strategie="retrait"), interpolation={}, confiance
                   seuil40=dict(seuil=.40), seuil60=dict(seuil=.60))
 CHAUSSURE = "sneakers_d4_50000"
 PROPAGATION = {"relatif": dict(relatif=True)}
+SURFACE = {f"{s}_{g}": dict(strategie=s, graphe=g, relatif=True)
+           for s in ("interpolation", "confiance") for g in ("courbure", "distance")}
 for strategie in ("confiance", "mediane"):
     for graphe in (None, "isotrope", "paroi"):
         PROPAGATION[f"{strategie}_{graphe or 'local'}"] = dict(
@@ -96,10 +98,15 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("action", choices=["predire", "noter"])
     ap.add_argument("serie", choices=["developpement", "reserve", "photos"])
-    ap.add_argument("--propagation", action="store_true")
+    options = ap.add_mutually_exclusive_group()
+    options.add_argument("--propagation", action="store_true")
+    options.add_argument("--surface", action="store_true")
     a = ap.parse_args()
     if a.serie != "developpement":
         ap.error("Figer la variante avant les cas réservés")
+    variantes = STRATEGIES
     if a.propagation:
-        SORTIE = SORTIE/"propagation"
-    (produire if a.action == "predire" else noter)(a.serie, PROPAGATION if a.propagation else STRATEGIES)
+        SORTIE, variantes = SORTIE/"propagation", PROPAGATION
+    if a.surface:
+        SORTIE, variantes = SORTIE/"surface", SURFACE
+    (produire if a.action == "predire" else noter)(a.serie, variantes)

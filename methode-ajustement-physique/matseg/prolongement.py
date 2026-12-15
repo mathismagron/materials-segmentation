@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 from scipy.optimize import linear_sum_assignment
-from scipy.sparse.csgraph import connected_components, laplacian
+from scipy.sparse.csgraph import connected_components, dijkstra, laplacian
 from scipy.sparse.linalg import spsolve
 from scipy.spatial import cKDTree
 
@@ -24,7 +24,19 @@ SORTIE = Path("runs/E038")
 ESSAIS = (*cc.COLORATIONS, "A2")
 
 
-def prolonger(points, vus, z, harmonique=True, *, normales=None, voisins=chaine.VOISINS):
+def graphe_surface(points, normales, voisins, distance=False):
+    """E061c. Les arêtes entre deux feuillets opposés ont une faible conductance."""
+    g = aj.graphe_voisins(points, min(voisins, len(points)-1)).tocoo()
+    cos = (normales[g.row]*normales[g.col]).sum(1).clip(-1, 1)
+    if distance:
+        d = np.linalg.norm(points[g.row]-points[g.col], axis=1)
+        g.data = d*np.exp(4*(1-cos))
+    else:
+        g.data = np.exp(-4*(1-cos))
+    return g.tocsr()
+
+
+def prolonger(points, vus, z, harmonique=True, *, normales=None, voisins=chaine.VOISINS, surface=None):
     """Propage les classes des points vus, même sur une composante sans observation directe."""
     if not vus.any():
         raise ValueError("Aucun point vu pour initialiser le prolongement")
@@ -40,12 +52,18 @@ def prolonger(points, vus, z, harmonique=True, *, normales=None, voisins=chaine.
 
     repli = ~vus
     if harmonique:
-        graphe = aj.graphe_voisins(points, min(voisins, len(points) - 1), normales=normales)
+        if surface is None:
+            graphe = aj.graphe_voisins(points, min(voisins, len(points) - 1), normales=normales)
+        else:
+            graphe = graphe_surface(points, normales, voisins, distance=surface == "distance")
         _, composante = connected_components(graphe, directed=False)
         relie = np.isin(composante, composante[vus])
         repli = ~relie
         libre = relie & ~vus
-        if libre.any():
+        if libre.any() and surface == "distance":
+            _, _, source = dijkstra(graphe, indices=np.flatnonzero(vus), min_only=True, return_predecessors=True)
+            resultat[libre] = z[source[libre]]
+        elif libre.any():
             # L_uu X = -L_uv Y. Toute composante du système touche au moins un point fixé.
             l = laplacian(graphe).tocsr()[libre]
             conditions = (z[vus, None] == classes).astype(float)

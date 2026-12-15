@@ -1417,6 +1417,16 @@ qui sont propres à cette méthode.
   `.venv\Scripts\python.exe -m pytest -q -rs` donne 106 tests réussis. Le lanceur PowerShell
   est vérifié avec `-WhatIf -Verite geometrique`. Suite, séparer les deux effets en S27.
 
+### 2026-12-15 Origine des erreurs de regroupement
+
+- Codex pour Mathis, branche `exp/E060-signatures-centres` partie de `f91e33a`.
+  Le groupe a achevé E057 et E058 sur la branche de méthode. Reprise de S27 avec les
+  poids E055 moyen, sans nouvel entraînement. Les observations et le regroupement ont
+  été croisés dans E060. La préparation des entrées réservées est séparée de la notation.
+  E061 et E061b testent une correction du regroupement et de la propagation. Les labels
+  de la chaussure et les photos d4 ont été téléchargés par le paquet commun, révision
+  `labels-v3`, commit de données `36c5aa96049e3c9cc8c260689b9d8c5b474979a5`.
+
 ## Expériences
 
 Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont appris sur Blender est dans
@@ -5001,14 +5011,6 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   Aucun de ces six cas ne sert au choix des paramètres. Les douze rendus et la cafetière
   réelle sont des contrôles de développement déjà vus.
 
-### E060b. Un mode est-il associé au manque de mesures proches ?
-
-- Après le premier croisement, le troisième groupe sur `lego` semble avoir moins de mesures
-  proches. Sur les exemples de développement E060 et E056, examiner les effectifs par mode,
-  la part des appuis dans les trois premières bandes, les contrastes entre centres et les
-  sorties de la tête auxiliaire du Transformer. Les paramètres prédits n'ont pas de calibration
-  garantie sur ces données. Ne pas utiliser les étiquettes de matière pour ce diagnostic.
-
 - Commandes et résultats E060. Environnement de E059 avec `OPENBLAS_NUM_THREADS=1`.
   `5cbe6e1`, `.venv\Scripts\python.exe -u -m matseg.acquisitions_s27 developpement`.
   `43c9eec`, même commande avec `reserve` pour préparer les entrées réservées. Les prédictions
@@ -5023,7 +5025,15 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   ordre. Les effets ne s'additionnent pas. Sur les points vus de `lego`, l'ARI A/B des
   signatures brutes affectées aux centres gris vaut 0,715. Avec voisinage et propagation
   sur tous les points, il vaut 0,831. Ces résultats ne séparent pas le prétraitement du réseau.
-- E060b. Sur `lego` en A, seuls 2 des 278 appuis du troisième mode atteignent la première
+
+### E060b. Un mode est-il associé au manque de mesures proches ?
+
+- Après le premier croisement, le troisième groupe sur `lego` semble avoir moins de mesures
+  proches. Sur les exemples de développement E060 et E056, examiner les effectifs par mode,
+  la part des appuis dans les trois premières bandes, les contrastes entre centres et les
+  sorties de la tête auxiliaire du Transformer. Les paramètres prédits n'ont pas de calibration
+  garantie sur ces données. Ne pas utiliser les étiquettes de matière pour ce diagnostic.
+- Commande et commit dans E060. Sur `lego` en A, seuls 2 des 278 appuis du troisième mode atteignent la première
   bande contre 280 sur 2 768 pour les deux autres ensemble. Ce mode est proche des deux
   autres (cosinus de 0,58). Le faux mode de la sphère a 0 sur 498 et un cosinus de 0,51.
   Les deux modes sans première bande de la scène à cinq finitions sont en revanche éloignés
@@ -5072,6 +5082,21 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   premier. Ce choix vient du bol. Pour le vote, comparer des appuis sûrs selon E061 à la
   moitié la plus proche de chaque centre. Graphe de douze voisins avec et sans suppression
   des arêtes entre normales opposées. Pas de nouveau seuil par objet.
+
+- `3992156`, commandes E061 avec `--propagation` aux deux appels. Les centres relatifs
+  donnent 12 comptes corrects. Le graphe à normales non opposées et appuis sûrs donne un
+  ARI A/B de 0,9209 sur `lego`, mIoU de 0,8527 sur le banc. Sur le bol, l'ARI reste
+  voisin de zéro. Les 223 appuis extérieurs sont tous sur le rebord. Sur les 1 136 points
+  jamais vus, 1 124 sont encore attribués au groupe dominant à l'intérieur.
+
+### E061c. Propagation tenant compte de la courbure
+
+- Après E061b, essayer un poids décroissant continûment avec l'angle entre normales au
+  lieu de couper à 90°. Garder les douze voisins et le choix relatif des centres. Comparer
+  le prolongement harmonique à la distance sur graphe depuis le plus proche appui sûr.
+  Essayer aussi une propagation depuis tous les appuis retenus pour mesurer le recul sur
+  les petites régions. Comparer les contrôles de couleur, les sept objets à plusieurs
+  matières et le détail des reculs. Les cas réservés n'interviennent pas.
 
 ## Bibliographie
 
