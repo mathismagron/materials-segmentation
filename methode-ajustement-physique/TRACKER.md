@@ -5139,6 +5139,28 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   .venv\Scripts\python.exe -u -m matseg.partition_ouverte ../../derived/mesures/sneakers_d4_50000 --poids runs/E055/moyen-g55/meilleur.pt --sortie runs/E061/photos
   ```
 
+- `61882c9`. Pour chaque valeur de `$serie` dans `reserve`, `photos`,
+  `.venv\Scripts\python.exe -u -m matseg.evaluer_modes predire $serie` puis
+  `.venv\Scripts\python.exe -u -m matseg.evaluer_modes noter $serie`.
+  Les deux bilans sont dans `runs/E061/<serie>/bilan.json`. Les six cas de simulation
+  à deux matières donnent 3 réussites complètes au lieu de 1 et 24 comptes exacts au
+  lieu de 6 sur 24 acquisitions. ARI moyen contre la matière 0,9372 au lieu de 0,7708.
+  Les deux cas de `lego` échouent à l'invariance et la coupe courbe sur la cafetière à
+  l'invariance et à la justesse. Les photos de `sneakers` donnent deux groupes sur
+  seize pour les deux variantes. E061 recule de 0,0228 à 0,0189 de mIoU.
+
+### E062. Le gain tient-il quand le nombre de matières varie ?
+
+- Après E061e, tester les deux méthodes figées sans intervention ni réglage sur un
+  ellipsoïde simulé inédit avec un à cinq matériaux. Deux dispositifs, 36 vues sur
+  la sphère avec 18 LED en spirale, puis 36 vues sur une calotte avec 12 LED en anneau.
+  Comparer un gris constant à une peinture colorée transversale, même bruit par paire.
+  Même forme, 3 000 points, lobe de Beckmann du simulateur E054, graine 6201.
+  Régions disjointes et deux métaux à rugosité identique pour K = 5. K et étiquettes
+  réservés à la simulation et à la notation. Mesurer K, mIoU, ARI et accord des peintures,
+  avec résultats séparés par dispositif. Ne pas traiter les vingt essais comme des
+  objets indépendants. Aucun de ces essais ne servira à modifier le choix E061.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
