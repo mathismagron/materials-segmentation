@@ -5672,6 +5672,22 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   sur le premier tirage à 6 000 deux prédictions entièrement séparées par moitié de poses
   du premier partage. Ne pas utiliser la V4 de la chaussure pour régler la méthode.
 
+### E069. S29, interventions sur la couleur des surfaces courbes
+
+- Avant calcul, 2026-12-15. Poids et règles de S28 figés. Deux surfaces quadratiques inédites,
+  cuvette concave et selle, 1 800 points uniformes en aire par forme. 24 caméras en calotte,
+  30 LED par pose, visibilité et ombres par intersection analytique. Une finition ou deux
+  diélectriques de rugosités 0,08 et 0,34, F0 de 0,04. Comparer peintures A, B, gris et A2
+  (bruit seul), même forme, mêmes aléas hors bruit A2. Ne donner ni K ni la coupe aux méthodes.
+  Saturation recalculée par acquisition. Simuler les intensités corrigées de l'éclairement.
+- Série principale, deux couvertures (calotte large et restreinte) avec erreur de normale
+  de 1,5°, bruit et écrêtage. Témoins sur la calotte large, idéal, bruit seul, écrêtage seul,
+  normale seule et combinaison à 5°. A2 identique à A sans bruit. Séparer résultats de chaque
+  condition. Publier les choix automatiques, divisions forcées et fusions. Rapporter tous les
+  cas, y compris si aucune division ne se déclenche. Critère E061e par cas, K exact et ARI
+  matière, A/B, A/gris et A/A2 tous au moins à 0,90. Comparer E037, E061, E065 et E066.
+  Décrire les changements de branche et les masques de saturation. Aucune optimisation sur ce lot.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
