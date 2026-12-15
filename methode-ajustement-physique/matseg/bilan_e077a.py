@@ -1,10 +1,10 @@
-"""Tableaux d'E077 à partir des sorties de `matseg.impression_s30`."""
+"""Tableaux d'E077a à partir des sorties de `matseg.impression_s30`."""
 import json
 import sys
 from collections import defaultdict
 from pathlib import Path
 
-SORTIE = Path("runs/E077")
+SORTIE = Path("runs/E077a")
 FACTEURS = ("periode", "pas", "dome", "courbure", "theta", "alpha", "contraste", "dephasage")
 
 

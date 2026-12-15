@@ -1581,11 +1581,14 @@ qui sont propres à cette méthode.
   est sur `docs/albedo-mathis`. La formulation de P1 dans cette branche de méthode
   est antérieure à la correction. Aucune expérience lancée, aucun changement de code.
 
-### 2026-12-15. E077, impression contre relief
+### 2026-12-15. E077a, impression contre relief
 
 - Claude pour Mathis, branche `exp/E077-motif-relief` depuis `docs/idees-mathis-s30`.
-- E077 lancé avant E076, à la demande de Mathis. Code `matseg/impression_s30.py`, tableaux
-  `matseg/bilan_e077.py`, tests `tests/test_impression_s30.py`. [Bilan](impression-et-relief-e077.md).
+- Essai lancé avant E076, à la demande de Mathis. Code `matseg/impression_s30.py`, tableaux
+  `matseg/bilan_e077a.py`, tests `tests/test_impression_s30.py`. [Bilan](impression-et-relief-e077a.md).
+- Sa fiche a été écrite en même temps que la fiche E077 du manifeste (`a088f75`, autre session),
+  sans la connaître. Décision de Mathis : l'essai devient E077a, exploratoire. La fiche E077 du
+  manifeste reste à faire. L'orientation 30°, réservée, a été vue (signalé dans le manifeste).
 - Une première exécution du développement a échoué à l'agrégation des AUC (tailles d'images
   mélangées). Corrigé, relancé, aucune carte modifiée. Les seuils n'ont pas été recalculés.
 - Reste : E076, placement des frontières, essai avec ombre portée et LED proches.
@@ -5986,9 +5989,10 @@ Tous les essais de cette série datent du 2026-12-15. Les variantes sont expéri
   Le plafond seul ne suffit pas. En condition idéale, E061 produit trois groupes et
   E066 un seul, tous deux stables mais faux. Séparer bruit additif et proportionnel.
 
-### E077. S30, distinguer une impression d'une trame de même période
+### E077a. S30, essai exploratoire, impression contre relief
 
-- Avant calcul, 2026-12-15. Lancé avant E076 à la demande de Mathis. E076 n'est pas fait,
+- Avant calcul, 2026-12-15. Numéroté E077 à l'écriture, renommé E077a le même jour (décision de
+  Mathis, voir le journal). Lancé avant E076 à la demande de Mathis. E076 n'est pas fait,
   la comparaison des représentations se fait donc ici sur ce seul cas. Plaque lambertienne
   de 48 × 24 mm d'E074, vue orthographique de dessus, deux dômes de 30 LED directionnelles
   d'E074. Relief : pente sinusoïdale de période P. Impression : albédo 0,4 × (1 + c cos)
@@ -6030,8 +6034,8 @@ Tous les essais de cette série datent du 2026-12-15. Les variantes sont expéri
   doit tenir AUC ≥ 0,95 sur la réserve et réussir le piège sans fausse frontière sur les
   scènes d'impression seule, mieux que l'énergie aveugle à l'éclairage et que le témoin E074b.
 
-- Résultat E077, 2026-12-15, commit `12d6338`, 2 616 cas de développement et 5 208 de réserve.
-  [Bilan](impression-et-relief-e077.md). La variation selon la LED sépare l'impression du relief,
+- Résultat E077a, 2026-12-15, commit `12d6338`, 2 616 cas de développement et 5 208 de réserve.
+  [Bilan](impression-et-relief-e077a.md). La variation selon la LED sépare l'impression du relief,
   pas la fréquence : l'énergie aveugle à la LED donne une AUC impression contre relief de 0,000.
   Sur l'intensité brute, Gabor complexe et ondelettes signées atteignent 1,000 sur la réserve,
   l'énergie seule (Fourier, énergie de Gabor) 0,53 à 0,62. Sur le résidu, toutes les représentations
@@ -6195,7 +6199,7 @@ ou des extraits, sauf mention :
 
 ## Prochaines étapes
 
-**E077 fait** ([bilan](impression-et-relief-e077.md)) : la variation selon la LED sépare
+**E077a fait, exploratoire** ([bilan](impression-et-relief-e077a.md)) : la variation selon la LED sépare
 l'impression du relief en simulation, mais les frontières débordent. Avant E078, tester un
 placement relatif des frontières sur le développement, puis faire E076.
 

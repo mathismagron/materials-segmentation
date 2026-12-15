@@ -1,8 +1,11 @@
-# E077. Impression ou relief de même période
+# E077a. Impression ou relief de même période, essai exploratoire
 
 2026-12-15 · Essai 1B du [plan S30](plan-s30-idees-mathis.md), idée de Mathis sur les fréquences spatiales.
-Fiche avant calcul, protocole et critère : [suivi, E077](TRACKER.md#e077-s30-distinguer-une-impression-dune-trame-de-même-période).
-E076 n'est pas fait. E077 a été lancé d'abord, à la demande de Mathis.
+Fiche avant calcul, protocole et critère : [suivi, E077a](TRACKER.md#e077a-s30-essai-exploratoire-impression-contre-relief).
+E076 n'est pas fait. E077a a été lancé d'abord, à la demande de Mathis, avec sa propre fiche, écrite en même
+temps que la fiche E077 du [manifeste du lot réservé](lot-reserve-s30.md) et différente d'elle. Décision de Mathis
+du 2026-12-15 : cet essai est exploratoire, numéroté E077a, et la fiche E077 du manifeste reste à faire. Il a
+utilisé l'orientation 30°, que le manifeste réserve (voir ses points ouverts).
 
 ## Résumé
 
@@ -53,7 +56,7 @@ AUC sur les pixels des scènes uniformes, pour P = 1,6 / 2,4 mm. Réussites par 
 | Variation, ondelettes signées, résidu | 1,000 / 1,000 | 1,000 / 1,000 | 150/192 | 180/192 | 165/192 | 225/1152 | 216/1152 |
 | Témoin E074b, covariance des pentes | 1,000 / 1,000 | 1,000 / 1,000 | 192/192 | 192/192 | 192/192 | 454/1152 | 452/1152 |
 
-Les tableaux complets (21 mesures, huit scènes, détail par facteur) se recalculent avec `matseg/bilan_e077.py`.
+Les tableaux complets (21 mesures, huit scènes, détail par facteur) se recalculent avec `matseg/bilan_e077a.py`.
 Le développement donne les mêmes conclusions.
 
 ### Pourquoi les frontières échouent
@@ -110,7 +113,7 @@ scènes uniformes et n'est pas retenue.
   raffinement à petite échelle, comme prévu dans E078. À tester sur le développement avant une nouvelle réserve.
 - Garder la phase ou le signe dans toute mesure fréquentielle. Écarter les mesures d'énergie seule pour ce besoin.
 - Normaliser la variation par la couverture angulaire des LED pour que le seuil se transporte (P8).
-- Faire E076 sur les plaques d'E074, puis rejouer E077 avec ombre portée et LED proches.
+- Faire E076 sur les plaques d'E074, puis faire E077 selon sa fiche, avec ombre portée et LED proches.
 - Rejouer le recalage avec un décalage indépendant du partage des LED du témoin.
 
 ## Reproduire
@@ -124,7 +127,7 @@ uv run python -m matseg.impression_s30 faux_reliefs
 uv run python -m matseg.impression_s30 repetabilite
 uv run python -m matseg.impression_s30 developpement
 uv run python -m matseg.impression_s30 reserve
-uv run python -m matseg.bilan_e077 reserve
+uv run python -m matseg.bilan_e077a reserve
 ```
 
-Sorties dans `runs/E077/`. Environ 3 h 30 sur quatre cœurs de processeur.
+Sorties dans `runs/E077a/`. Environ 3 h 30 sur quatre cœurs de processeur.

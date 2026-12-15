@@ -1,4 +1,4 @@
-"""E077. Distinguer une impression d'une trame en relief de même période et de même orientation.
+"""E077a, essai exploratoire. Distinguer une impression d'une trame en relief de même période et de même orientation.
 
 Plaque lambertienne d'E074 vue de dessus, LED directionnelles des deux dômes d'E074.
 Le relief est une pente sinusoïdale, l'impression une modulation sinusoïdale de l'albédo.
@@ -20,7 +20,7 @@ from matseg.ajustement import ari
 from matseg.trame_affine import energie as energie_pentes
 from matseg.trame_s29 import DOMES, dispositifs, fscore, pentes
 
-SORTIE = Path("runs/E077")
+SORTIE = Path("runs/E077a")
 RHO = .4
 LENTE = 24.            # période de la courbure lente, en mm
 PHASE_RELIEF = .7      # phase du relief à x = 0, comme la réserve d'E074b
