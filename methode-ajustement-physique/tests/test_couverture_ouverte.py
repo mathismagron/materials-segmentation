@@ -1,0 +1,36 @@
+import numpy as np
+import torch
+
+from matseg.couverture_ouverte import retraits
+from matseg.partition_ouverte import partition
+
+
+def test_retraits_apparies():
+    angles = torch.tensor([1., 3., 6., 12., 30., 31., 32., 33., 34.]).repeat(1, 4, 1)
+    nh = torch.deg2rad(angles).cos()
+    ok = torch.ones_like(nh, dtype=torch.bool)
+    ok[0, 1, -1] = False  # seulement quatre mesures pour le diffus
+    ok[0, 2, 2] = False  # trop peu de témoins
+    nl = torch.ones_like(nh)
+    nl[0, 3, 0] = .2  # un seul reflet utilisable
+    pic, autre = retraits(nl, nl, nh, ok, torch.Generator().manual_seed(59))
+    assert pic.sum(-1).tolist() == [[2, 0, 0, 1]]
+    assert torch.equal(pic.sum(-1), autre.sum(-1))
+    assert torch.all(angles[pic] <= 5)
+    assert torch.all((angles[autre] > 5) & (angles[autre] <= 22))
+    assert torch.all(ok[autre | pic])
+
+
+def test_recherche_restreinte_et_repli():
+    p = np.arange(60.)[:, None] * np.array([[1., 0., 0.]])
+    n = np.tile([0., 0., 1.], (len(p), 1))
+    z = np.eye(2)[(p[:, 0] >= 30).astype(int)]
+    nb = np.ones((len(p), 12))
+    args = p, n, z, nb
+    base = partition(*args)
+    assert len(np.unique(base[0])) == 2
+    labels, _, expose = partition(*args, candidats=p[:, 0] < 30)
+    assert not labels.any() and np.array_equal(expose, base[2])
+    repli = partition(*args, candidats=p[:, 0] < 4)
+    for a, b in zip(base, repli):
+        np.testing.assert_array_equal(a, b)

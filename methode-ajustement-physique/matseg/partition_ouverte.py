@@ -50,7 +50,7 @@ def modes(z, seuil=.72):
     return c
 
 
-def partition(points, normales, z, nb, seuil=.72):
+def partition(points, normales, z, nb, seuil=.72, *, candidats=None):
     """Appui local pour les modes, interpolation par les points exposés pour le reste."""
     if not len(points):
         raise ValueError("Surface vide")
@@ -66,7 +66,13 @@ def partition(points, normales, z, nb, seuil=.72):
     w /= w.sum(1, keepdims=True)
     contexte = unitaire(np.einsum("nk,nkd->nd", w, s[j]))
     proposition = unitaire(.55*contexte[appui] + .45*s)
-    c = modes(proposition, seuil)
+    # E059 ne filtre que la recherche des centres. Tous les appuis continuent de voter.
+    recherche = proposition
+    if candidats is not None:
+        selection = np.asarray(candidats, dtype=bool)[appui]
+        if selection.sum() >= 5:
+            recherche = proposition[selection]
+    c = modes(recherche, seuil)
     scores = contexte @ c.T
     scores[appui] = proposition @ c.T
     # Faible poids de la signature propre quand aucun reflet n'est proche.
@@ -79,14 +85,11 @@ def partition(points, normales, z, nb, seuil=.72):
     return np.unique(labels, return_inverse=True)[1].ravel(), marge, expose
 
 
-def depuis_table(table, reseau, n_points=6000, poses=None):
-    """Entrées requises pour une nouvelle table, en unités de la méthode. Aucun label."""
+def lots_mesures(table, ids, poses=None):
+    """Observations par lots de points, avec les mêmes masques pour E056 et E059."""
     from matseg.echelle import ECHELLE_RVB
 
     debut = table["debut"]
-    ids = np.sort(np.random.default_rng(0).choice(len(debut)-1, min(n_points, len(debut)-1), replace=False))
-    xyz, n = table["points"][ids], table["normales"][ids]
-    sorties, comptes = [], []
     for a in range(0, len(ids), 128):
         i = ids[a:a+128]
         offsets = np.arange(max(1, int((debut[i+1]-debut[i]).max())))
@@ -101,10 +104,20 @@ def depuis_table(table, reseau, n_points=6000, poses=None):
             existe &= np.isin(table["obs_pose"][rangs], poses)
         ok = torch.from_numpy(existe[..., None] & (table["drapeaux"][rangs] == 0))
         m = lire("rvb_E")*torch.tensor(ECHELLE_RVB, dtype=torch.float32)
-        nl = (lire("l")*torch.as_tensor(n[a:a+len(i)], dtype=torch.float32)[:, None, None]).sum(-1)
+        nl = (lire("l")*torch.as_tensor(table["normales"][i], dtype=torch.float32)[:, None, None]).sum(-1)
         nh = lire("nh")
         nv = 2*nh*torch.deg2rad(lire("angle_lh")).cos()-nl
-        x, nb = profil(m, nl, nv, nh, ok)
+        yield m, nl, nv, nh, ok
+
+
+def depuis_table(table, reseau, n_points=6000, poses=None):
+    """Entrées requises pour une nouvelle table, en unités de la méthode. Aucun label."""
+    taille = len(table["debut"])-1
+    ids = np.sort(np.random.default_rng(0).choice(taille, min(n_points, taille), replace=False))
+    xyz, n = table["points"][ids], table["normales"][ids]
+    sorties, comptes = [], []
+    for lot in lots_mesures(table, ids, poses):
+        x, nb = profil(*lot)
         sorties.append(reseau(x).detach().numpy())
         comptes.append(nb.numpy())
     return ids, xyz, n, np.concatenate(sorties), np.concatenate(comptes)

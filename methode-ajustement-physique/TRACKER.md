@@ -369,6 +369,8 @@ Ce que cette méthode apporte aux points ouverts du socle :
     P1 dans le socle, à proposer par une branche `docs/...` selon les résultats.
   - E045 réfute l'espoir de rattraper E037 en gardant les points sûrs d'E042 sur la cafetière à
     20 000 points. La possibilité d'un gain ailleurs reste ouverte.
+- [ ] S26. La couverture angulaire suffit-elle à déplacer la signature d'une finition uniforme ?
+  Distinguer cet effet de la sélection des centres et de la propagation des étiquettes (E059).
 - [ ] S25. À quels pas de la descente les décisions divergent-elles sur les points communs des deux
   tirages de la cafetière ? Distinguer le profil angulaire propre au tirage, le voisinage géométrique
   et l'effet des poids de séparation (E046 et E047).
