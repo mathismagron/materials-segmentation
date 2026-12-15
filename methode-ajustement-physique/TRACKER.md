@@ -519,6 +519,7 @@ qui sont propres à cette méthode.
 | 2026-12-15 | Conserver les règles E056 comme référence expérimentale, sans adopter les filtres E059 à E059c | Le filtre à 1,5° corrige la sphère mais perd la bande fine. Le contrôle E032 échoue sur deux plastiques simulés sur la géométrie de `lego`. Aucun changement de E016 |
 | 2026-12-15 | Conserver `confiance_opposition` comme variante expérimentale E061. E056 reste la référence de ce comparatif et E016 la chaîne par défaut | Le gain sur les plastiques simulés ne se généralise ni à l'ellipsoïde ni aux deux objets réels. Le contrôle de couleur échoue encore sur trois des six cas réservés |
 | 2026-12-15 | Garder E066 avec confirmation par pics comme variante expérimentale pour les prochains contrôles sur photos. Aucune modification de la chaîne E016 | Le gain se répète sur trois tirages de la cafetière et de la chaussure. E066 échoue sur une autre division des vues. Les divisions seules restent sensibles à la couleur |
+| 2026-12-15 | S29, garder les règles de sélection et les variantes E066 à E075b expérimentales. Conserver E016 par défaut. Réserver `plate` et `straw_hat` en d8, sans changer le socle | Le bénéfice sur la cafetière change avec la densité. La chaussure permet de mesurer l'instabilité sans dépendre de sa référence. Les préannotations des deux objets réservés ne suffisent pas pour une validation |
 
 ## Journal
 
@@ -1560,7 +1561,10 @@ qui sont propres à cette méthode.
 - E068 à E075. Les fiches ci-dessous distinguent protocoles initiaux et diagnostics
   ajoutés après les premiers résultats. Lecture séparée des deux pièces en plastique de
   la cafetière en reprenant les limites géométriques d'E016, sans modifier la référence
-  à trois matières. Les 149 tests passent après ajout des contrôles de partage et de pièces.
+  à trois matières. Les 150 tests passent après ajout des contrôles de partage, de pièces
+  et du nombre d'appuis de laiton. Les tableaux contiennent 400 lignes de scores, 736
+  accords et 72 relevés par région. Voir le [bilan S29](controles-s29.md) pour les limites,
+  les commandes et les propositions à discuter.
 
 ## Expériences
 
@@ -5665,6 +5669,12 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   Ce contrôle n'élimine pas les indices liés à la couverture. Son interprétation dépend
   du nombre de groupes retrouvés. Aucun ajustement après ce constat.
 
+### S29. Commandes, versions et résultats détaillés
+
+Les fiches E068 à E075b partagent le [tableau des commits et les commandes de reproduction](controles-s29.md#reproduire).
+Les chiffres ci-dessous résument les tableaux par condition du [bilan S29](controles-s29.md).
+Tous les essais de cette série datent du 2026-12-15. Les variantes sont expérimentales.
+
 ### E068. S29, stabilité à points ou à partage de poses fixes
 
 - Protocole avant calcul, 2026-12-15. Tables de 50 000 points de la cafetière, de la chaussure,
@@ -5683,6 +5693,13 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
 - Production lancée à `8327c6a`, avec `MATERIALS_SEG_DATA` défini, `MATSEG_HF_REVISION=labels-v3`
   et `OPENBLAS_NUM_THREADS=1`. Commande `.venv/Scripts/python.exe -u -m matseg.stabilite_s29 moka_pot_d8 sneakers_d4 rock_d8 lego_d8`.
 
+- Résultat E068, l'ARI moyen d'E066 face aux trois matières vaut 0,873 à 6 000
+  et 0,768 à 20 000 contre 0,624 et 0,805 pour E037. Aucun groupe de laiton en
+  18 configurations. Sur le noyau commun, l'ARI entre demi-acquisitions vaut 0,919
+  sur la cafetière et 0,308 sur la chaussure. Roche et briques restent uniformes
+  sur les vingt sorties E066 par objet. Voir les [contrôles et accords par
+  tirage](controles-s29.md#e068-tirages-et-vues-sur-quatre-objets). Ne pas promouvoir E066.
+
 ### E068b. L'échec dense de la cafetière vient-il du choix de branche ?
 
 - Après notation, un cas à 20 000 points donne un ARI de 0,085 au lieu de 0,845 ou 0,830
@@ -5692,6 +5709,10 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   après E061, en gardant la règle large ou locale et les mêmes pics. Rapporter le gain
   dans la cellule défaillante et les éventuels autres changements. Ne pas déduire une
   nouvelle règle de sélection de cet objet. Comparaison géométrique historique en annexe.
+
+- Résultat E068b, les neuf partitions initiales sont reproduites. Poursuivre après E061
+  remonte l'ARI de la cellule défaillante à 0,843, les huit autres sont inchangées.
+  Le choix de la branche suffit à expliquer cet échec. Aucun déplacement de seuil.
 
 ### E069. S29, interventions sur la couleur des surfaces courbes
 
@@ -5712,6 +5733,10 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
 - Production lancée à `6757fa6`, même environnement, avec
   `.venv/Scripts/python.exe -u -m matseg.courbes_s29 large restreint ideal bruit plafond normale severe`.
 
+- Résultat E069, 28/28 pour E061, E065 et E066, 14/28 pour E037. Aucune division
+  automatique ni fusion. Les branches forcées locale et large passent 13 et 15 cas.
+  Vérifier la répartition des appuis dans des secteurs opposés (E075).
+
 ### E070. Les signatures aident-elles après la confirmation physique ?
 
 - Avant notation E068, répliquer E067 sur les neuf cellules à 6 000 des deux objets annotés.
@@ -5725,6 +5750,10 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   nombre de victoires strictes simultanées d'E066 et résultats des permutations avec et sans
   fusion. Aucun test de significativité, aucune adaptation au résultat.
 
+- Résultat E070, E066 dépasse les témoins géométriques et les permutations avec ou sans
+  confirmation dans les neuf cellules des deux objets. Contre le diffus ajusté, neuf
+  victoires sur la cafetière et neuf défaites sur la chaussure. Vérifier la couleur.
+
 ### E070b. Le témoin couleur résiste-t-il à une estimation plus robuste ?
 
 - Après E070 sur la cafetière, l'ARI de la couleur estimée vaut −0,029, étonnamment bas pour
@@ -5732,6 +5761,10 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   graines. Médiane RVB des mesures valides corrigées du cosinus hors reflet, bornée à [0,1],
   et moyenne directe des photos linéaires valides (ombrage inclus). Même prolongement spatial.
   Publier les deux sur les deux objets en complément de la première comparaison.
+
+- Résultat E070b, même classement dans les neuf cellules. ARI de la médiane et de la
+  moyenne de −0,046 et −0,042 sur la cafetière, 0,302 et 0,291 sur la chaussure.
+  Maintenir ces témoins à côté de la méthode. Ils reçoivent son K.
 
 ### E071. Les divisions sur les photos résistent-elles à un ajout diffus connu ?
 
@@ -5751,6 +5784,11 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   Noter séparément les variations des signatures, des masques, du choix et des pics. Une
   partition stable peut rester fausse. Vérifier la reproduction de l'original contre E066.
 
+- Résultat E071, ARI de 1 à normale exacte et après écrêtage supplémentaire très limité.
+  Au décalage de 1,5°, minimum de 0,908 sur la cafetière et de 0,655 sur la chaussure,
+  qui passe de 14 à 12 groupes. Diagnostiquer les facteurs sur synthèse (E075b).
+  Le gris est la moyenne des deux teintes à poids égaux, pas nécessairement celle de la surface.
+
 ### E072. Une partition représentative des trois partages stabilise-t-elle E066 ?
 
 - Après observation des choix et votes E068 de la cafetière, avant ouverture des notes,
@@ -5763,6 +5801,10 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   contre les annotations. Vérifier les deux témoins. Garder comme piste seulement si
   l'accord moyen entre tirages augmente aux deux densités sur les deux objets annotés
   sans recul moyen en mIoU symétrique et ARI ni perte sur les témoins. Aucun test indépendant.
+
+- Résultat E072, l'accord entre tirages denses passe de 0,738 à 0,927 sur la cafetière.
+  À 6 000 sur la chaussure, mIoU symétrique de 0,144 à 0,142 et ARI de 0,235 à 0,234.
+  Le critère n'est pas atteint. Ne pas adopter la règle.
 
 ### E073. À quelle taille une inclusion cesse-t-elle d'être retrouvée ?
 
@@ -5783,6 +5825,10 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   Exiger un groupe sur chacun des témoins à une matière. La position et les formes limitent
   la portée du résultat.
 
+- Résultat E073, quatre échecs à 9 points et quatre à 30, puis quatre succès à 90
+  et quatre à 300, IoU minimale de 0,956 sur les succès. Six témoins intacts. Toutes
+  les sorties E066 conservent E061. Examiner la recherche des modes avant la division.
+
 ### E073b. Les petites zones disparaissent-elles dès la recherche des modes ?
 
 - Après E073, quatre échecs sur quatre à chacune des deux petites tailles malgré 100 %
@@ -5799,6 +5845,29 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   (graines 7311 à 7314). Même critère E073. Pour retenir la variante vérifiée comme piste,
   exiger un gain de cas réussis à 0,3 % ou 1 % sur les deux lots, sans perdre aucun cas réussi
   initialement et sans diviser de témoin. Aucune modification du réglage par défaut.
+
+- Résultat E073b, le plancher brut retrouve 4/4 inclusions à 1 % dans les deux lots.
+  La vérification en conserve 0/4 en couverture large et 4/4 en couverture restreinte.
+  Aucun gain vérifié en couverture large. Critère manqué. Pour comprendre la portée
+  de ce résultat, comptage des appuis du laiton des sorties E068 existantes.
+  Il reste 7 à 9 points pour un minimum de 49 à 6 000 points, puis 7 à 13 pour un
+  minimum de 60 à 20 000 après sous-échantillonnage. Un centre de laiton pur est exclu.
+  Étudier la sélection des appuis sans changer la vérité de la cafetière.
+
+### E073c. Contrôle de transfert conditionnel sur les tables réelles
+
+- Avant notation d'E073b, uniquement si son critère est rempli. Appliquer le changement
+  de minimum et sa vérification tels quels aux signatures archivées d'E068 à 6 000 et
+  20 000 points, sur la cafetière, la roche et les briques. La chaussure reste hors
+  de la décision. Comparer à E061 sur ces mêmes entrées, sans appliquer E065 ou E066.
+  Exiger que la variante n'augmente jamais le nombre de groupes sur les contrôles
+  uniformes, ne diminue pas l'ARI ni la mIoU symétrique moyens de la cafetière à chaque
+  densité et atteigne 0,50 d'IoU du laiton au moins une fois à chaque densité. Une réussite
+  ponctuelle justifierait un autre test, pas une intégration. L'inclusion diélectrique
+  simulée et la pièce métallique réelle diffèrent aussi par la matière et la visibilité.
+
+- Non lancé. La condition d'E073b n'est pas satisfaite. Aucune notation de la variante
+  sur photographie, aucun changement de paramètre dans la chaîne.
 
 ### E074. S14, distinguer une trame d'un motif imprimé à une vue
 
@@ -5819,6 +5888,9 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   F-score de frontière à 0,50 mm au moins 0,90 dans chaque acquisition. Exiger une seule
   classe sur les témoins. Rapporter les échecs, sans en déduire une validation sur textile.
 
+- Résultat E074, le voisinage réussit 6/48 cas mixtes et 39/120 uniformes contre
+  0/48 et 10/120 au point. Le gain laisse trop de fausses frontières. Tester l'échelle.
+
 ### E074b. Soustraire la pente lente à une échelle plus grande
 
 - E074 initial donne 6/48 cas mixtes réussis en local et 0/48 au point. Le témoin à trame
@@ -5834,6 +5906,10 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   au retrait affine sur 1 mm. Pour la retenir comme piste, demander plus de succès mixtes
   et au moins autant de succès uniformes qu'en E074 initial sur ces nouveaux cas.
 
+- Résultat E074b, critère exploratoire tenu sur la réserve, 90/96 mixtes et 151/168
+  uniformes contre 8 et 44 en local. Aucun succès mixte initial avec le retrait affine.
+  Départager les paramètres géométriques avant de conclure.
+
 ### E074c. Pourquoi 90/96 réussites sur la réserve et 0/48 sur le développement ?
 
 - Après E074b, diagnostic factoriel de la variante affine à demi-largeur 1 mm sans aucun
@@ -5843,6 +5919,10 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   360 configurations, quatre acquisitions chacune. Mesurer critère complet, critère sans
   frontière et sensibilité à la tolérance (0,25, 0,50 et 1 mm, le seuil principal reste
   0,50 mm). Une meilleure note à 1 mm ne change pas la décision à 0,50 mm.
+
+- Résultat E074c, 266/360 cas passent sans frontière, 55, 149 et 248 aux trois tolérances.
+  À 7° et 0,50 mm, 0/24 à phase nulle et 24/24 à 0,7 radian. Revoir la localisation
+  du bord. Aucune validation sur un matériau textile.
 
 ### E075. La vérification des modes résiste-t-elle à deux secteurs de vues ?
 
@@ -5859,6 +5939,11 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   Comparer aussi l'ARI entre partages pour E061, E065 et E066. Ne pas traiter la séparation
   volontaire des secteurs comme un partage aléatoire du protocole standard.
 
+- Résultat E075, six succès sur six avec répartition équilibrée, quatre avec secteurs
+  séparés pour E065 et E066. E061 réussit les six avec les deux partages. Quand une
+  matière manque d'appuis dans chaque moitié, l'ARI entre A et gris tombe à zéro pour
+  les deux coupes selon x. Croiser les facteurs du rendu.
+
 ### E075b. Quel facteur suffit à modifier la décision entre A et gris ?
 
 - Après E075, accord A/gris nul pour la coupe selon x avec les secteurs séparés sur
@@ -5871,6 +5956,11 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   Une bascule dans le cas idéal indiquerait une sensibilité même sans ces trois facteurs.
   Une bascule avec un seul facteur suffit sur ce cas, sans prouver une cause unique.
   Ce diagnostic partiel ne vaut pas réussite au contrôle E061e.
+
+- Résultat E075b, le bruit seul fait basculer le nombre de groupes entre les deux
+  peintures sur les deux surfaces. L'erreur de normale seule suffit sur la cuvette.
+  Le plafond seul ne suffit pas. En condition idéale, E061 produit trois groupes et
+  E066 un seul, tous deux stables mais faux. Séparer bruit additif et proportionnel.
 
 ## Bibliographie
 
@@ -6026,10 +6116,13 @@ ou des extraits, sauf mention :
 
 ## Prochaines étapes
 
-Priorité proposée dans la [revue du 2026-12-15](revue-e067-martine.md#plan-proposé-dans-lordre).
-Réserver `plate` et `straw_hat` avant tout réglage, contrôler les divisions actives en S29,
-puis isoler la variabilité des points et des poses. Conserver les résultats à trois matières
-de la cafetière en principal. Les listes ci-dessous retracent les priorités des séances passées.
+Priorités après [S29](controles-s29.md#suite-proposée), 2026-12-15. Traiter séparément
+les demi-vues sans appui commun et les décisions proches du seuil de séparation. Puis
+isoler les deux termes du bruit, revoir la sélection des appuis des petites pièces et
+la localisation des frontières du relief. Préparer en parallèle deux relectures de
+`plate` et `straw_hat`, sans montrer les prédictions. Garder la cafetière à trois matières
+en développement et la chaussure comme diagnostic. Les listes ci-dessous retracent
+les priorités des séances passées.
 
 Après E067, S29. Construire un contrôle de couleur et de bruit sur lequel les nouvelles
 divisions se déclenchent effectivement. Mesurer la variation locale de la réponse aux LED

@@ -14,12 +14,21 @@ Une des méthodes du projet, sur la branche `methode/ajustement-physique`. Le pr
 
 La proposition complète est dans `proposition-methode.md`. Elle n'est pas validée par les encadrants.
 
-**Pour reprendre le travail, lire la [revue après E067 et le plan MARTINE](revue-e067-martine.md).**
+**Pour reprendre le travail, lire les [résultats S29 et les priorités](controles-s29.md).**
+La [revue après E067](revue-e067-martine.md) présente le plan MARTINE initial.
 Le [bilan des pics et la mission S25](bilan-pics-et-suite.md) date du 2026-12-14.
 Le [bilan du 2026-12-13](etat-et-perspectives.md) détaille les autres méthodes et le
 calendrier jusqu'au 2027-01-26.
 
 ## État au 2026-12-15
+
+**[S29, contrôles E068 à E075b](controles-s29.md).** Sur la cafetière à trois matières,
+E066 dépasse E037 à 6 000 points (ARI moyen de 0,873 contre 0,624) et passe derrière
+à 20 000 (0,768 contre 0,805). Un changement du partage des mêmes vues suffit à
+couper le corps de la cafetière. Trop peu de points de laiton entrent dans la recherche
+des groupes. La chaussure sert à tester la stabilité. Son annotation reste secondaire.
+L'assiette et le chapeau sont réservés à une validation après relecture indépendante.
+E016 reste la chaîne par défaut. [Commandes et tableaux par tirage](controles-s29.md#reproduire).
 
 **[S28, stabilité des signatures entre vues](stabilite-entre-vues.md).** E065 vérifie les
 groupes sur deux ensembles de poses. E066 utilise en plus les pics de reflet pour fusionner
