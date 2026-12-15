@@ -5,6 +5,8 @@ from matseg.courbes_s29 import FORMES, geometrie, rendre, visible
 from matseg.stabilite_s29 import tirages, restreindre
 from matseg.echelle import ECHELLE_RVB
 from matseg.noter_s29 import accord, condition, METHODES
+from matseg.ajout_s29 import ajouter
+from matseg.temoins_s29 import couleur
 
 
 def test_tirages():
@@ -62,3 +64,17 @@ def test_intersections():
     assert resultat["n"] == 4
     assert resultat["mesures"]["e066"]["noyau"] == 1
     assert resultat["mesures"]["e066"]["commun"] < 1
+
+
+def test_ajout_masque_et_diffus():
+    g = geometrie(FORMES["selle"], "ideal", 40)
+    t = rendre(g, 2, "ideal", "gris")
+    t["E"] = np.ones_like(t["nh"])*2
+    a = ajouter(t, "exact", "gris")
+    b = ajouter(t, "ecrete", "gris")
+    assert np.all(t["drapeaux"] == a["drapeaux"])
+    assert np.count_nonzero(b["drapeaux"] != t["drapeaux"]) > 0
+    assert b["rvb_E"].max() <= .45001
+    c, vu = couleur(t, np.arange(40))
+    c2, _ = couleur(a, np.arange(40))
+    np.testing.assert_allclose((c2-c)[vu], .16, atol=1e-5)

@@ -5707,6 +5707,24 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   nombre de victoires strictes simultanées d'E066 et résultats des permutations avec et sans
   fusion. Aucun test de significativité, aucune adaptation au résultat.
 
+### E071. Les divisions sur les photos résistent-elles à un ajout diffus connu ?
+
+- Après les quatre premiers cas d'E069 (couverture large, E061 conservée 16 fois),
+  intervention numérique sur les deux objets annotés à 6 000 points du développement S28.
+  Les branches locale et large y étaient actives. Conserver les mesures observées et ajouter
+  un terme lambertien positif de teinte variable. Deux motifs transversaux A et B et un gris
+  uniforme de même intensité moyenne. Comparer à l'original et entre motifs. Même réseau,
+  même partage 63, mêmes points, aucun nouveau bruit. Jamais de labels pour intervenir.
+- Trois régimes fixés avant calcul. Ajout selon la normale fournie à masque fixe (contrôle
+  algébrique), selon une normale décalée de 1,5° à masque fixe, puis selon la normale fournie
+  avec écrêtage supplémentaire en unités caméra. Conserver toutes les exclusions d'origine.
+  Dans le dernier régime le seuil de 0,9 porte sur la mesure interpolée après soustraction
+  du noir, approximation distincte du maximum originel sur quatre pixels. Ne jamais prétendre
+  simuler une vraie peinture sur un métal ou un textile. C'est un test de sensibilité du calcul.
+- K constant et ARI au moins 0,90 pour original/A, original/B, original/gris, A/B et A/gris.
+  Noter séparément les variations des signatures, des masques, du choix et des pics. Une
+  partition stable peut rester fausse. Vérifier la reproduction de l'original contre E066.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
