@@ -1395,6 +1395,10 @@ qui sont propres à cette méthode.
   Fusion du travail E049 à E056e (`f854af1`) avec E057 et E058. Conflits du README et du
   suivi résolus en gardant les deux historiques. Le code E056 conserve pour le moment
   la référence géométrique de la cafetière. L'aligner sur Q19 avant de renoter.
+- Notation, planche et lanceur E056 alignés sur Q19, 13 tests ciblés passent. Les faces
+  du banc sont désormais contrôlées par les coordonnées des points. Les deux scènes
+  supplémentaires et les labels de version 1 ont été récupérés au commit de données
+  `36c5aa96049e3c9cc8c260689b9d8c5b474979a5` (`labels-v3`).
 
 ## Expériences
 

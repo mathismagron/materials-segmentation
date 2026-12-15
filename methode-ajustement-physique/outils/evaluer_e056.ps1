@@ -2,7 +2,9 @@
 [CmdletBinding(SupportsShouldProcess)]
 param(
     [string]$Poids = 'runs/E055/moyen-g55/meilleur.pt',
-    [string]$Prefixe = 'runs/E056/medium'
+    [string]$Prefixe = 'runs/E056/medium',
+    [ValidateSet('labels_2', 'labels_3', 'geometrique')]
+    [string]$Verite = 'labels_2'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -39,7 +41,7 @@ foreach ($n in 6000, 20000) {
         }
         & $py -u -m matseg.partition_ouverte @tables --poids $Poids --points $n @options --sortie $dest
         if ($LASTEXITCODE -ne 0) { throw "Echec de la segmentation dans $dest" }
-        & $py -u -m matseg.noter_ouverte --predictions $dest --poids $Poids > "$dest/notation.log"
+        & $py -u -m matseg.noter_ouverte --predictions $dest --poids $Poids --verite $Verite > "$dest/notation.log"
         if ($LASTEXITCODE -ne 0) { throw "Echec de la notation dans $dest" }
         Write-Output "Resultats dans $dest/scores.json"
     }

@@ -29,8 +29,8 @@ def mesurer(y, labels):
                 unique=float(t.sum(1).max()/t.sum()/len(t)), iou=scores.tolist())
 
 
-def noter(dossier):
-    from matseg.etape_c import annoter_moka
+def noter(dossier, verite=None):
+    from matseg import etape_c
 
     scores = {}
     for chemin in sorted(dossier.glob("*/partition.npz")):
@@ -38,20 +38,37 @@ def noter(dossier):
         objet = nom.rsplit("_d8_", 1)[0]
         with np.load(chemin) as r:
             if objet == "moka_pot":
-                y = annoter_moka(r["points"])
+                y = etape_c.verite_moka(r["points"], verite)
             elif objet == "rock":
                 y = np.zeros(len(r["labels"]), int)
             elif objet == "lego":
                 y = -np.load(racine()/"derived/mesures"/nom/"masque_transparent.npy")[r["ids"]].astype(int)
             else:
-                faces = np.load(racine()/"derived/mesures/synthetic-cluster"/nom/"faces.npy")
-                y = np.load(racine()/"synthetic-cluster"/objet/"verite/materiau_faces.npy")[faces[r["ids"]]]
+                y = reference_banc(nom, r["ids"], r["points"])
             scores[objet] = mesurer(y, r["labels"])
+            if objet == "moka_pot":
+                scores[objet]["verite_moka"] = verite or etape_c.VERITE_MOKA
             scores[objet]["exposes"] = int(r["expose"].sum())
             print(objet, scores[objet], flush=True)
     if not scores:
         raise ValueError("Aucune prédiction")
     return scores
+
+
+def reference_banc(nom, ids, points):
+    """Les faces ne sont valides que pour le maillage qui a servi à la prédiction."""
+    table = racine()/"derived/mesures/synthetic-cluster"/nom
+    verite = racine()/"synthetic-cluster"/nom.rsplit("_d8_", 1)[0]/"verite"
+    if not np.array_equal(np.load(table/"points.npy", mmap_mode="r")[ids], points):
+        raise ValueError(f"{nom} : prédiction et table non alignées")
+    if (verite/"degradation.json").exists():
+        from scipy.spatial import cKDTree
+        indices = cKDTree(np.load(verite.parent/"gt/gt_pcd.npy")).query(points)[1]
+        fichier = "materiau_pcd.npy"
+    else:
+        indices = np.load(table/"faces.npy")[ids]
+        fichier = "materiau_faces.npy"
+    return np.load(verite/fichier).ravel()[indices].astype(int) - 1
 
 
 @torch.no_grad()
@@ -79,12 +96,14 @@ def inedits(net):
 
 
 if __name__ == "__main__":
+    from matseg.etape_c import option_verite
     ap = argparse.ArgumentParser(description=__doc__)
+    option_verite(ap)
     ap.add_argument("--predictions", type=Path, default=Path("runs/E056/predictions"))
     ap.add_argument("--poids", type=Path, default=Path("runs/E055/local/meilleur.pt"))
     args = ap.parse_args()
     torch.set_num_threads(2)
     net = charger(args.poids)
-    resultats = dict(banc=noter(args.predictions), cylindres=inedits(net),
+    resultats = dict(banc=noter(args.predictions, args.verite), cylindres=inedits(net),
                      distances={f: valider(net, "cpu", 1024, f, 54123) for f in ("ggx", "beckmann")})
     (args.predictions/"scores.json").write_text(json.dumps(resultats, indent=2), encoding="utf-8")

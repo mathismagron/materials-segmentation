@@ -7,8 +7,9 @@ from matplotlib.colors import to_rgb
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 
-from matseg.mesures import racine
-from matseg.etape_c import MOKA_AXE, annoter_moka
+from matseg import etape_c
+from matseg.etape_c import MOKA_AXE
+from matseg.noter_ouverte import reference_banc
 
 SORTIE = Path("runs/E056")
 COULEURS = np.array([to_rgb(c) for c in ("#2786B5", "#EF9F36", "#39AE87", "#9B74DC", "#D95883", "#875943")])
@@ -22,10 +23,9 @@ def comparer(dossier, objet):
         y = np.load(SORTIE/"inedit/reference.npz")["y"]
         haut = np.array([0., 0., 1.])
     elif objet == "moka_pot":
-        y, haut = annoter_moka(p), MOKA_AXE
+        y, haut = etape_c.verite_moka(p), MOKA_AXE
     else:
-        faces = np.load(racine()/"derived/mesures/synthetic-cluster"/Path(dossier).name/"faces.npy")
-        y = np.load(racine()/"synthetic-cluster"/objet/"verite/materiau_faces.npy")[faces[a["ids"]]].astype(int)-1
+        y = reference_banc(Path(dossier).name, a["ids"], p)
         haut = MOKA_AXE
     t = np.zeros((int(y.max())+1, int(z.max())+1))
     ok = y >= 0
@@ -79,10 +79,14 @@ def planche():
             ax.set_axis_off()
         fig.add_artist(plt.Line2D([.045, .955], [centre+.095]*2, color="#DCE5EB", lw=1))
     texte(.045, .063, "Rouge = erreur après appariement des groupes. Beige = zone sans annotation fiable.", 10, "#476175")
-    texte(.045, .039, "La référence de la cafetière est approximative et exclut la soupape. Les couleurs représentent les groupes.", 10, "#476175")
+    texte(.045, .039, f"Référence de la cafetière ({etape_c.VERITE_MOKA}). Les couleurs représentent les groupes.", 10, "#476175")
     fig.savefig(SORTIE/"comparaison.png", dpi=150)
     plt.close(fig)
 
 
 if __name__ == "__main__":
+    import argparse
+    ap = argparse.ArgumentParser(description=__doc__)
+    etape_c.option_verite(ap)
+    etape_c.choisir_verite(ap.parse_args())
     planche()

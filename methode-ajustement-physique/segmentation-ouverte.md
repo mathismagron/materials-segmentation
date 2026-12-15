@@ -152,6 +152,11 @@ un objet de développement. La référence géométrique approximative exclut la
 
 ## Utilisation locale dans le dossier de la méthode
 
+Depuis le 2026-12-15 (Q19), la notation et la planche utilisent les labels relus de la
+cafetière sans le laiton. Pour les trois matières, passer `--verite labels_3`. Pour retrouver
+les chiffres historiques ci-dessus, passer `--verite geometrique` ou `-Verite geometrique`
+au lanceur PowerShell. Le fichier de scores indique la référence retenue pour la cafetière.
+
 Sous Windows, le [lanceur E056](outils/evaluer_e056.ps1) réunit les quatre commandes de
 prédiction et leur notation. Utiliser l'environnement local `.venv`, définir `MATERIALS_SEG_DATA`
 et placer le checkpoint dans `runs/E055/moyen-g55/meilleur.pt`. Le premier appel vérifie les
