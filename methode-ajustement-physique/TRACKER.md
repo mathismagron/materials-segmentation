@@ -375,8 +375,9 @@ Ce que cette méthode apporte aux points ouverts du socle :
     20 000 points. La possibilité d'un gain ailleurs reste ouverte.
 - [x] S26. La couverture angulaire suffit-elle à déplacer la signature d'une finition uniforme ?
   Oui sur la sphère brillante, intervention E059. Son rôle exact dans la partition reste ouvert.
-- [ ] S27. Sur les deux plastiques simulés sur `lego`, le changement de peinture déplace-t-il
-  les centres ou modifie-t-il déjà l'attribution à centres fixés ? Voir E059b.
+- [x] S27. Sur les deux plastiques simulés sur `lego`, le changement de peinture déplace-t-il
+  les centres ou modifie-t-il déjà l'attribution à centres fixés ? Les deux, avec un effet
+  plus fort des observations à centres fixés (E060).
 - [ ] S25. À quels pas de la descente les décisions divergent-elles sur les points communs des deux
   tirages de la cafetière ? Distinguer le profil angulaire propre au tirage, le voisinage géométrique
   et l'effet des poids de séparation (E046 et E047).
@@ -5007,6 +5008,44 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   la part des appuis dans les trois premières bandes, les contrastes entre centres et les
   sorties de la tête auxiliaire du Transformer. Les paramètres prédits n'ont pas de calibration
   garantie sur ces données. Ne pas utiliser les étiquettes de matière pour ce diagnostic.
+
+- Commandes et résultats E060. Environnement de E059 avec `OPENBLAS_NUM_THREADS=1`.
+  `5cbe6e1`, `.venv\Scripts\python.exe -u -m matseg.acquisitions_s27 developpement`.
+  `43c9eec`, même commande avec `reserve` pour préparer les entrées réservées. Les prédictions
+  réservées attendent le gel de la correction. `413949e`, `.venv\Scripts\python.exe -m matseg.diagnostic_s27`
+  et `.venv\Scripts\python.exe -m matseg.profils_modes`. Poids E055 moyen de E059.
+  Sorties dans `runs/E060/signatures`, `croisement` et `modes.json`.
+- E060. Les douze prédictions d'E059b sont reproduites exactement. À deux matières sur
+  `lego`, désaccords A/B après permutation sur 6 000 points, 428 en recalculant tout,
+  477 aux centres gris figés (268 sur les appuis, 209 ailleurs), 438 aux centres A et
+  418 aux centres B. Sur observations grises constantes, échanger les centres A et B en
+  change 100. Le bruit seul en change 141. Sur `rock`, 58, 56, 56, 58, 3 et 20 dans le même
+  ordre. Les effets ne s'additionnent pas. Sur les points vus de `lego`, l'ARI A/B des
+  signatures brutes affectées aux centres gris vaut 0,715. Avec voisinage et propagation
+  sur tous les points, il vaut 0,831. Ces résultats ne séparent pas le prétraitement du réseau.
+- E060b. Sur `lego` en A, seuls 2 des 278 appuis du troisième mode atteignent la première
+  bande contre 280 sur 2 768 pour les deux autres ensemble. Ce mode est proche des deux
+  autres (cosinus de 0,58). Le faux mode de la sphère a 0 sur 498 et un cosinus de 0,51.
+  Les deux modes sans première bande de la scène à cinq finitions sont en revanche éloignés
+  des autres (cosinus maximal de 0,18). La tête auxiliaire estime des F0 médians de 0,47
+  et 0,48 pour eux, et même 1,40 pour un mode du bol. Ne pas traiter ces valeurs comme
+  une mesure physique. Les contrôles de développement motivent E061.
+
+### E061. Vérifier la couverture des modes après leur découverte
+
+- Hypothèse avant calcul. Un mode proche d'un autre, mais presque sans observation dans
+  la première bande, peut provenir d'une finition mal observée. Estimer les centres sur
+  tous les appuis E056 pour garder les petites régions, puis écarter un mode uniquement
+  si son taux de mesures dans la première bande par appui est inférieur au quart du taux
+  global et si son cosinus avec un mode suffisamment couvert atteint 0,50. Ces paramètres
+  sont exploratoires et informés par E060b. Vérifier la sensibilité à 0,40 et 0,60.
+- Comparer E056, le retrait seul et le retrait suivi d'une nouvelle interpolation depuis
+  les appuis des modes conservés. Comparer aussi un vote spatial des appuis les plus
+  confiants. K entièrement estimé. Aucune couleur, annotation ni identité d'objet dans la
+  décision. Comparer les douze scènes, E032 avec A2 et les deux densités sur la cafetière.
+  Figer une seule variante avant de noter les six cas réservés. Évaluer aussi `sneakers`
+  en d4 avec les labels relus, comme test de transfert du Transformer sur un second objet.
+  Distinguer une stabilité artificielle par fusion des matières d'une meilleure segmentation.
 
 ## Bibliographie
 
