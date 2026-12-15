@@ -1581,6 +1581,18 @@ qui sont propres à cette méthode.
   est sur `docs/albedo-mathis`. La formulation de P1 dans cette branche de méthode
   est antérieure à la correction. Aucune expérience lancée, aucun changement de code.
 
+### 2026-12-15. Lot réservé de S30 et fiches préalables
+
+- Claude pour Mathis, branche `docs/idees-mathis-s30`. [Manifeste du lot réservé](lot-reserve-s30.md)
+  écrit avant tout calcul : 384 cas en dix familles, géométries R0 à R3, dispositifs
+  réservés, bloc de graines 30001 à 30999. Fiches préalables E076 à E082 avec leurs
+  graines et un budget de réglage commun de huit réglages par variante.
+- Les règles actuelles de bruit de A2 (graine + 1 ou + 100) font coïncider des tirages
+  entre répétitions voisines (7401 + 100 = 7501, graine d'E075). Le code de S30 prendra
+  graine + 50 000.
+- À confirmer avec Mathis : dôme interne D77 pour E077 à la place du dispositif réservé,
+  taille du lot, présence des métaux, règle de A2. Aucune scène rendue, aucun code modifié.
+
 ### 2026-12-15. E077a, impression contre relief
 
 - Claude pour Mathis, branche `exp/E077-motif-relief` depuis `docs/idees-mathis-s30`.
@@ -5989,6 +6001,160 @@ Tous les essais de cette série datent du 2026-12-15. Les variantes sont expéri
   Le plafond seul ne suffit pas. En condition idéale, E061 produit trois groupes et
   E066 un seul, tous deux stables mais faux. Séparer bruit additif et proportionnel.
 
+### S30. Fiches préalables E076 à E082
+
+Fiches écrites le 2026-12-15, avant tout calcul, d'après le [plan S30](plan-s30-idees-mathis.md).
+Les lots, les valeurs réservées et le bloc de graines 30001 à 30999 sont dans le
+[manifeste du lot réservé](lot-reserve-s30.md). Numéros vérifiés libres sur toutes les
+branches du dépôt le 2026-12-15. Les critères sont des propositions expérimentales.
+Budget de réglage commun : chaque variante comparée dispose au plus de huit réglages
+évalués sur le développement, tous listés dans la fiche avec leurs scores, y compris
+ceux qui ne sont pas retenus. Dans tout le code nouveau de S30, la graine du bruit de A2
+vaut la graine du bruit + 50 000. Aucune chaîne ne reçoit K.
+
+### E076. Comparer les représentations fréquentielles sur une vue
+
+- Question : à support physique et coût documentés, une représentation par Fourier local,
+  Gabor complexe ou ondelettes sépare-t-elle mieux la trame de la pente lente que la
+  covariance des pentes d'E074 et d'E074b ?
+- Auteur et branche : à remplir au lancement, branche `exp/E076-...` depuis la branche de la méthode.
+- Données : développement seul. Plaques d'E074 (168 cas, deux dômes, deux pas, trois
+  graines) et grille mixte d'E074c (360 configurations). Aucune valeur réservée.
+- Graines : bruit 7601, 7602 et 7603 (A2 à 57601 à 57603). Partage des LED par parité,
+  comme en E074.
+- Paramètres : demi-largeurs 0,50 et 1 mm comme en E074 et E074b, plus des supports de
+  4 et 8 périodes de la trame fine. Fenêtre de Hann pour Fourier, 6 bandes radiales et
+  4 directions. Gabor à 3 échelles et 4 orientations. Ondelettes de Daubechies d'ordre 4
+  sur 3 niveaux. Bandes au-delà de Nyquist écartées. Fenêtres trop courtes pour estimer
+  une fréquence signalées et comptées.
+- Métriques et critère : critère d'E074 inchangé, E061e et F-score de frontière à 0,50 mm
+  au moins 0,90 dans chaque acquisition, une seule classe sur les témoins. Rapporter
+  aussi 0,25 et 1 mm, la durée et la mémoire. Une représentation est retenue pour E077
+  si elle passe plus de cas mixtes que le retrait affine d'E074b sans perdre de témoin
+  uniforme réussi.
+- Sorties : `runs/E076/`.
+- État : non lancé.
+
+### E077. Distinguer une impression d'une trame de même période
+
+- Question : le résidu après retrait de la composante diffuse prédite, filtré par Gabor
+  complexe, distingue-t-il un motif imprimé d'un relief de mêmes période et orientation ?
+- Auteur et branche : à remplir au lancement.
+- Données : développement. Plaque de 48 × 24 mm, période fine de 2 mm, orientations 0° et
+  90°, pentes 2° et 7°, phases relatives 0, 0,7, 1,4, 2,1 et 2,8 radians. Contraste de
+  peinture 0,08 et 0,72, puis 0,30 et 0,50. Six scènes : lisse unie, lisse imprimée,
+  en relief unie, en relief imprimée, frontière de peinture seule, frontière de relief seul.
+  Dômes `serre` et `ouvert`, puis dôme interne D77 (élévations 18°, 36° et 55°, décalage
+  0,15 × π/5), qui rejoint le développement dès sa lecture. Le dôme réservé PR n'est pas utilisé.
+- Graines : bruit 7701, 7702 et 7703. Partages de LED par parité (comme E074) et par
+  secteurs d'azimut opposés (comme E075), sans numéro de LED dans la décision.
+- Paramètres : filtres calculés séparément sur l'intensité linéaire, l'albédo estimé et le
+  résidu. Ajustement diffus sur toutes les LED, puis sur une moitié avec mesure des résidus
+  sur l'autre, rôles inversés. Défauts ajoutés un par un puis combinés : bruit additif,
+  bruit proportionnel, saturation à 0,65, erreur de normale de 1,5°, ombre portée, reflet
+  GGX α = 0,2, décalage d'un demi-pixel. Albédo exact en diagnostic, hors classement.
+- Métriques et critère : séparation des quatre cas appariés, répétabilité du signe et de la
+  phase entre les deux moitiés de LED, critère d'E074 sur les deux scènes à frontière.
+  Rapporter le recouvrement des directions entre moitiés.
+- Sorties : `runs/E077/`.
+- État : non lancé. Dépend du choix de représentation d'E076.
+
+### E078. Apport propre des fréquences face aux méthodes spatiales
+
+- Question : le meilleur descripteur fréquentiel d'E076 et E077 apporte-t-il un gain par
+  rapport à la couleur seule, au signal ponctuel, au voisinage d'E074 et à une simple
+  fenêtre plus grande ?
+- Données : développement. Plaques d'E076 et d'E077, surfaces cuvette et selle d'E069
+  (graine des points 6901) pour le témoin géométrique.
+- Graines : bruit 7801, 7802 et 7803. Partages des poses 7811 à 7813.
+- Paramètres : même chaîne avec et sans le descripteur, aux mêmes échelles. Même
+  procédure d'estimation de K pour tous les descripteurs comparables. E052 seulement
+  sur l'expérience à deux finitions connues, sans conversion de son exactitude en score
+  de segmentation. Variante grande échelle puis raffinement local rapportée à côté de la
+  même sans raffinement.
+- Métriques et critère : mIoU symétrique, ARI, K et F-score de frontière à 0,50 mm.
+  Gain retenu si la mIoU symétrique moyenne augmente sans baisse d'ARI moyen ni nouvelle
+  division sur les témoins uniformes.
+- Sorties : `runs/E078/`.
+- État : non lancé.
+
+### E079. Ce que le découpage permet encore de retrouver
+
+- Question : une fusion idéale pourrait-elle récupérer les matières après le découpage
+  initial, et quel découpage perd le moins de frontières ?
+- Données : développement. Cuvette et selle à 1 800 points (6901), inclusions d'E073 à
+  3 000 points (7301), plan D0 et toit D3 de développement à tirer ici (7921 et 7922),
+  plaques d'E074. Peintures A, B, gris et A2.
+- Graines : bruit 7901, 7902 et 7903. Partages des poses 7911 à 7913.
+- Paramètres : grille, superpixels compacts par position seule, couleur seule avec
+  compacité, géométrie et réponse aux LED, puis leur combinaison. Régions de 10, 30 et 90
+  points sur les surfaces, de 0,5, 1 et 2 mm sur les plaques, à nombre et distribution de
+  tailles aussi proches que possible. Voisinages de surface sans traverser les parois.
+  Couleur moyenne RVB et diffus ajusté et médiane hors reflet d'E070 et E070b, chacun
+  avec effectif, dispersion et marque des valeurs interpolées.
+- Métriques : borne A_max par point et par aire, rappel des frontières, IoU et rappel de
+  chaque petite pièce après affectation majoritaire, fraction de régions mixtes, nombre
+  de fragments par matière, nombre de régions et coût. Points sans avis exclus et comptés.
+- Décision : règle du plan, sans seuil chiffré fixé à l'avance. Une frontière perdue dès
+  ce stade oriente vers une échelle plus fine ou une redécoupe locale.
+- Sorties : `runs/E079/`.
+- État : non lancé.
+
+### E080. Laisser l'albédo intervenir dans la fusion
+
+- Question : à quel stade l'albédo améliore-t-il les regroupements et l'estimation de K ?
+- Données : développement, mêmes scènes qu'E079 plus les secteurs d'E075 et deux disques
+  disjoints de développement (manifeste).
+- Graines : bruit 8001, 8002 et 8003. Partages des poses 8011 à 8013. Candidats distants
+  sans tirage aléatoire.
+- Paramètres : variantes A, B, C et D du plan. Partition initiale fixe pour comparer la
+  fusion, redécoupe désactivée puis mesurée seule. Poids w_f, normalisation des d_f et
+  règle d'arrêt fixés sur le développement dans le budget commun de huit réglages par
+  variante. Comparaison à une règle qui pénalise le nombre de groupes. Témoins RVB seul
+  et albédo seul avec K estimé.
+- Métriques et critère : mIoU symétrique, ARI, K et erreur sur K, ARI A/B, A/gris et A/A2,
+  journal des fusions et redécoupes. Comparer B à A et D à C pour le découpage, C à A et
+  D à B pour la fusion.
+- Sorties : `runs/E080/`.
+- État : non lancé. Dépend d'E079.
+
+### E081. Combiner les deux idées et décider
+
+- Question : l'association des quatre usages de l'albédo et de la signature fréquentielle
+  améliore-t-elle les résultats sur des scènes inédites ?
+- Données : sélection sur le développement, puis une seule ouverture du lot réservé
+  (384 cas, familles F1 à F10 du manifeste).
+- Graines : développement 8101 à 8103 (bruit) et 8111 à 8113 (poses). Lot réservé selon
+  le manifeste : points 30001 à 30004, 30012 et 30013, bruit 30110, 30120 et 30130,
+  poses 30301 à 30303.
+- Paramètres : quatre usages de l'albédo × avec ou sans fréquences, d'abord dans la
+  description des régions seule, puis aussi pour proposer des frontières. Témoins couleur,
+  signature manuelle, E016, E037, E061 et E066 sur leurs entrées compatibles. SAMa sur les
+  cas comparables du bilan, toute comparaison non faite étant nommée.
+- Métriques : celles du plan, critère principal mIoU symétrique moyenne par objet, puis
+  par famille, puis entre familles F1 à F8 à poids égaux. F9 et F10 à part.
+- Règle de choix sur le développement et vérification réservée : celles du plan, sans
+  changement. Commit du gel à inscrire ici avant la première lecture du lot.
+- Sorties : `runs/E081/developpement/` et `runs/E081/reserve/`.
+- État : non lancé. Lot réservé fermé.
+
+### E082. Validation sur MARTINE
+
+- Question : après gel, le résultat d'E081 se retrouve-t-il sur les objets réels réservés ?
+- Données : roche, sphères et briques (témoins), cafetière à trois matières et chaussure en
+  développement et en diagnostic, `plate` et `straw_hat` en d8 réservés depuis S29.
+  Version des labels à inscrire au lancement.
+- Graines : comme E068, permutation 8200, trois tirages à 6 000 points avec 2 000 communs
+  (8201 à 8203), imbriqués dans trois tirages à 20 000 avec 8 000 communs. Partages des
+  84 poses 8211 à 8213.
+- Préalables : double relecture indépendante de l'assiette et du chapeau, sans prédictions
+  affichées, accord mesuré avant arbitrage, zones sans avis conservées. Aucune note sur les
+  préannotations v0. Gel du code, des poids, des graines et des seuils d'E081.
+- Métriques : celles d'E081, plus l'IoU du ruban et les fausses frontières sur l'émail
+  décoré. Cartes écrites avant l'ouverture des annotations.
+- Sorties : `runs/E082/`.
+- État : non lancé. Attend E081 et les relectures.
+
 ### E077a. S30, essai exploratoire, impression contre relief
 
 - Avant calcul, 2026-12-15. Numéroté E077 à l'écriture, renommé E077a le même jour (décision de
@@ -6206,7 +6372,9 @@ placement relatif des frontières sur le développement, puis faire E076.
 **[S30, idées de Mathis](plan-s30-idees-mathis.md)**. Préparer sur les mêmes scènes
 le diagnostic de fusion idéale et le test de l'impression face au relief. Puis croiser
 les usages de l'albédo et l'apport des fréquences. Les numéros E076 à E082 sont proposés.
-Figer les lots et les critères avant exécution. Maintenir les réserves MARTINE de S29.
+Lots et graines figés dans le [manifeste du lot réservé](lot-reserve-s30.md) et les
+fiches E076 à E082. Faire confirmer les quatre points ouverts du manifeste, puis écrire
+le code de S30 sur le développement. Maintenir les réserves MARTINE de S29.
 
 Priorités après [S29](controles-s29.md#suite-proposée), 2026-12-15. Traiter séparément
 les demi-vues sans appui commun et les décisions proches du seuil de séparation. Puis
