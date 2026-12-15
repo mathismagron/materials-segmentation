@@ -5286,6 +5286,32 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   l'ARI entre moitiés, la corrélation sur l'axe commun, la variance expliquée par la
   coupure et la mIoU des propositions. Ne pas utiliser les annotations pour les générer.
 
+- `fd6e297`, `.venv\Scripts\python.exe -u -m matseg.explorer_s28 predire` puis
+  `.venv\Scripts\python.exe -u -m matseg.explorer_s28 noter`. Sorties dans
+  `runs/E063/diagnostic`. Extraction des entrées réservées et de densité par la commande
+  E063 avec `reserve` et `densite`, sans les consulter pour choisir la méthode.
+- Sur la cafetière à 6 000 points, mIoU de 0,4432 pour E056 et E061, 0,7174 pour E037,
+  0,6542 pour la coupure brute et 0,6827 après régression. Normales seules 0,2869 et
+  dispersion seule 0,3167. Sur la chaussure, 0,0528 en brut, 0,0348 après régression,
+  0,0582 avec la dispersion et 0,0245 avec les normales. La corrélation des signatures
+  projetées sur leur premier axe commun vaut 0,800 sur la cafetière, 0,924 sur la chaussure,
+  0,529 sur la roche et 0,443 sur les briques. L'ARI entre les deux premières coupures
+  estimées séparément sur la chaussure vaut −0,010. La corrélation sur l'axe choisi avec
+  les deux moitiés est optimiste. Une répétition des poses ne suffit pas à valider une
+  frontière de matière. Sur la roche uniforme, les comptes seuls donnent 0,938 de corrélation.
+  E061 divise la roche en trois groupes et les briques en deux, E037 les garde uniformes.
+
+### E064. Peut-on choisir le nombre de groupes par répétabilité des contrastes ?
+
+- Hypothèse de développement issue d'E063. Dans chaque région, chercher la première direction
+  commune aux deux moitiés. Demander une corrélation de 0,70, un écart type sur la signature
+  complète d'au moins 0,05 et une coupure expliquant au moins la moitié de la variance.
+  Essayer récursivement dans chaque côté, sans K cible. Comparer les signatures brutes et
+  corrigées à 4, 12 et 36 pas de diffusion. Mesurer aussi la contribution d'une coupe
+  de graphe guidée par les signatures individuelles pour placer la frontière. Les seuils
+  sont exploratoires. Les photos de développement ont servi à les fixer. Comparer sur les
+  quatre objets sans exclure les reculs ni choisir la variante selon le nom de l'objet.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
