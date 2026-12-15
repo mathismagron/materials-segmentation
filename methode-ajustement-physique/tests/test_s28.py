@@ -66,3 +66,82 @@ def test_signature_invalide_sans_vote():
     for mode in ("brut", "corrige"):
         x, w = diffuser(g, champs(r, mode), 2)
         assert not x.any() and w.max() > 0
+
+
+def test_tirages_confirmation_entierement_disjoints():
+    from matseg.confirmation import tirages
+    ids = tirages(50000)
+    assert ids.shape == (3, 6000) and len(np.unique(ids)) == 18000
+    for serie in ("developpement", "densite", "reserve"):
+        assert not np.intersect1d(ids, tirage(50000, serie)).size
+    with pytest.raises(ValueError):
+        tirages(30000)
+
+
+def test_confirmation_fusion_ou_abstention():
+    from matseg.confirmation import confirmer
+    z = np.repeat([3, 5, 2], 4)
+    pics = np.repeat([4, 8, 4], 4)
+    np.testing.assert_array_equal(confirmer(z, "large", pics), pics == 8)
+    np.testing.assert_array_equal(confirmer(z, "e061", pics), z)
+    np.testing.assert_array_equal(confirmer(z, "local", pics*0), z)
+    pics[4:6] = 4
+    np.testing.assert_array_equal(confirmer(z, "large", pics), z)
+    pics[6] = 4
+    np.testing.assert_array_equal(confirmer(z, "large", pics), z)
+
+
+def test_centres_reproductibles_et_mode_absent():
+    from matseg.selection_s28 import separation
+    y = np.repeat([0, 1], 10)
+    r = dict(signatures=np.tile(np.eye(2)[y], (3, 1, 1)), comptes=np.ones((3, 20, 12)))
+    assert separation(r, y) == 0.
+    r["signatures"][1] = [1., 0.]
+    assert separation(r, y) == 1.
+    r["comptes"][1, :6] = 0
+    assert separation(r, y) is None
+
+
+def test_s28_inference_et_ablations_donnent_la_meme_partition():
+    from matseg.selection_s28 import alternatives, segmenter
+    p = np.column_stack([np.arange(300), np.zeros((300, 2))])
+    n = np.tile([0., 0., 1.], (300, 1))
+    signatures = np.tile(np.eye(2)[np.repeat([0, 1], 150)], (3, 1, 1))
+    comptes = np.ones((3, 300, 12))
+    comptes[0] = 2
+    r = dict(points=p, normales=n, signatures=signatures, comptes=comptes)
+    z, info = segmenter(**r)
+    assert info["choix"] == "e061" and len(np.unique(z)) == 2
+    np.testing.assert_array_equal(z, alternatives(r, toutes=True)[0]["e065"])
+    comptes[1] = 0
+    with pytest.raises(ValueError):
+        segmenter(**r)
+    comptes[:] = 0
+    assert not segmenter(**r)[0].any()
+
+
+def test_penalite_sursegmentation_et_points_sans_avis():
+    from matseg.evaluer_s28 import score
+    b = score(np.array([0, 0, 1, 1, -1]), np.array([3, 3, 4, 5, 6]))
+    assert (b["k"], b["k_notes"], b["cible"]) == (4, 3, 2)
+    assert b["miou"] == .75 and b["miou_sym"] == .5
+
+
+def test_indices_non_tries_rejetes():
+    from matseg.diffus import charger
+    for ids in ([1, 0], [1, 1], [1, 2], [-1, 1]):
+        with pytest.raises(ValueError):
+            charger({"debut": [0, 1, 2]}, 2, indices=ids)
+
+
+def test_permutation_conserve_les_appuis_communs():
+    from matseg.temoins_s28 import permutation
+    from matseg.partition_ouverte import appuis
+    rng = np.random.default_rng(42)
+    a, b = rng.binomial(1, .1, (2, 800, 12))
+    nb = np.stack([a+b, a, b])
+    ids = permutation(nb, 6701)
+    np.testing.assert_array_equal(np.sort(ids), np.arange(len(ids)))
+    assert (ids != np.arange(len(ids))).sum() > 700
+    for x in nb:
+        np.testing.assert_array_equal(appuis(x)[1], appuis(x[ids])[1])

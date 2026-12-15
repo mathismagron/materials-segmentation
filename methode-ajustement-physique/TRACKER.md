@@ -5391,6 +5391,30 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   l'ARI et la mIoU pénalisant les groupes en trop. Tester sur les mêmes contrôles Blender
   et E032. Seuls les cas où E065 quitte E061 et sépare plusieurs groupes demandent les pics.
 
+- Règle figée dans `62c7255`. `.venv\Scripts\python.exe -u -m matseg.confirmation`
+  pour les entrées dans `runs/E066/entrees`. Même environnement et mêmes poids qu'E063.
+  À `3dcad44`, `.venv\Scripts\python.exe -u -m matseg.valider_s28 predire developpement reserve densite banc`
+  puis même commande avec `noter`. Sorties dans `runs/E066/<serie>`. Sur réserve, un vote
+  de 342 contre 352 laisse cinq groupes sur la cafetière. Aucun changement de règle.
+  À 20 000 points, E066 donne deux groupes, mIoU de 0,9211 et ARI de 0,8972, contre
+  0,8551 et 0,8057 pour E037, 0,8779 et 0,6141 pour E065. L'ARI entre densités vaut
+  0,9328 pour E066, 0,6086 pour E065 et 0,7630 pour E037. Le laiton reste ignoré.
+  Sur la chaussure à 20 000 points, E065 et E066 donnent neuf groupes, mIoU de
+  0,1537 et ARI de 0,2733. L'ARI entre densités est de 0,3506 seulement.
+  E065 et E066 conservent les partitions E061 sur les douze rendus, mIoU 0,8936.
+
+### E067. Les signatures aident-elles au-delà de la géométrie et de la couverture ?
+
+- Diagnostic négatif sur les 6 000 points de la première réserve, sans optimisation.
+  Permuter ensemble les trois signatures de chaque point avec celles d'autres points
+  de couverture voisine. Conserver les comptes, normales, positions et les deux moitiés
+  du même point source. Former des strates par présence d'appuis dans chaque moitié et
+  dans l'ensemble puis par blocs de 64 points ordonnés selon le nombre de mesures à 10°.
+  Cinq permutations aux graines 6701 à 6705. Évaluer E065 seule sur les deux objets
+  annotés, sans pics. Inclure un témoin géométrique de Voronoï ayant le même nombre de
+  groupes que la prédiction E065 originale, jamais le nombre annoté. Ce dernier contrôle
+  n'est pas une méthode candidate. Pas de valeur p ni d'indépendance revendiquée.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
