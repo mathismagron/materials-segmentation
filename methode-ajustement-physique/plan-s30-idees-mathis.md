@@ -74,7 +74,7 @@ préjuger de ses résultats.
    positions d'inclusions et couples de finitions inédits. Un objet et toutes ses
    recolorations, poses, résolutions et répétitions restent dans le même lot.
    Conserver ce lot fermé jusqu'à E081. Tout lot consulté pour modifier la méthode
-   rejoint le développement.
+   rejoint le développement. Manifeste écrit le 2026-12-15 : [lot réservé](lot-reserve-s30.md).
 3. **Photographies.** Partir d'une vue sous les 30 LED, puis vérifier la cohérence
    multivue sur le maillage. Distinguer les deux paliers dans les tableaux. Les variantes
    d'une comparaison reçoivent les mêmes images, la même géométrie et les mêmes

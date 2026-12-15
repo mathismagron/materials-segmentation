@@ -27,6 +27,8 @@ calendrier jusqu'au 2027-01-26.
 couleur puis regrouper les régions par matériau, et mesurer les fréquences spatiales sous
 plusieurs éclairages. Comparer l'apport de l'albédo au découpage, à la fusion et aux deux.
 Plan proposé, sans nouveau résultat ni changement de la chaîne par défaut.
+Le [lot synthétique réservé](lot-reserve-s30.md) et les fiches E076 à E082 sont écrits,
+avant tout calcul.
 
 **[S29, contrôles E068 à E075b](controles-s29.md).** Sur la cafetière à trois matières,
 E066 dépasse E037 à 6 000 points (ARI moyen de 0,873 contre 0,624) et passe derrière
