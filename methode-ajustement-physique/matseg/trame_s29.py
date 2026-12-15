@@ -35,15 +35,16 @@ def cible(u, scene):
     return (u >= 0).astype(int) if scene == "mixte" else np.zeros(u.shape, int)
 
 
-def rendu(pas, rotation, angle, scene, d, peinture, graine, bruit=True):
+def rendu(pas, rotation, angle, scene, d, peinture, graine, bruit=True, *,
+          lente=24., trame=2., phase=0.):
     u, v = grille(pas, rotation)
     fine = (scene == "fin") | ((scene == "mixte") & (u >= 0))
-    periode = np.where(fine, 2., 24.)
+    periode = np.where(fine, trame, lente)
     maximum = 0 if scene == "plan" else np.tan(np.radians(angle))
     # Intégration du produit albédo × normale. Les variations d'impression suivent
     # l'axe v et sont constantes le long du petit intervalle intégré suivant u.
     s = u[..., None] + pas*((np.arange(8)+.5)/8-.5)
-    pente = maximum*np.sin(2*np.pi*s/periode[..., None])
+    pente = maximum*np.sin(2*np.pi*s/periode[..., None] + phase)
     nz = 1/np.sqrt(1+pente**2)
     nu = (-pente*nz).mean(-1)
     zero = np.zeros_like(u)
@@ -60,12 +61,16 @@ def rendu(pas, rotation, angle, scene, d, peinture, graine, bruit=True):
     return m
 
 
-def predire(m, d, pas):
+def pentes(m, d):
     """Deux reconstructions indépendantes. La position du motif est inconnue."""
     def pente(j):
         beta = np.einsum("hwl,cl->hwc", m[..., j::2], np.linalg.pinv(d[j::2]), optimize=True)
         return beta[..., :2]/np.maximum(beta[..., 2:], 1.e-8)
-    a, b = pente(0), pente(1)
+    return pente(0), pente(1)
+
+
+def predire(m, d, pas):
+    a, b = pentes(m, d)
     def moyenne(x):
         return uniform_filter(x, (2*round(.5/pas)+1,)*2, mode="reflect")
     point = (a*b).sum(-1)
@@ -113,13 +118,13 @@ def produire():
         np.savez_compressed(f, **lignes)
 
 
-def noter():
+def noter(dossier=SORTIE, cas=None, methodes=("point", "local")):
     bilan = {}
-    for cle, nom, pas, angle, scene, rotation, graine in configurations():
+    for cle, nom, pas, angle, scene, rotation, graine in (configurations() if cas is None else cas):
         y = cible(grille(pas, rotation)[0], scene)
         ligne = dict(dome=nom, pas=pas, angle=angle, scene=scene, rotation=rotation, graine=graine)
-        with np.load(SORTIE/f"{cle}.npz") as r:
-            for m in ("point", "local"):
+        with np.load(dossier/f"{cle}.npz") as r:
+            for m in methodes:
                 z = {v: r[f"{m}_{v}"].astype(int) for v in PEINTURES}
                 b = condition(y.ravel(), {v: a.ravel() for v, a in z.items()})
                 if scene == "mixte":
@@ -128,7 +133,7 @@ def noter():
                 b["part_fine"] = {v: float(a.mean()) for v, a in z.items()}
                 ligne[m] = b
         bilan[cle] = ligne
-    ecrire(SORTIE/"bilan.json", bilan)
+    ecrire(dossier/"bilan.json", bilan)
 
 
 if __name__ == "__main__":

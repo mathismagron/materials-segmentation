@@ -5788,6 +5788,21 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   F-score de frontière à 0,50 mm au moins 0,90 dans chaque acquisition. Exiger une seule
   classe sur les témoins. Rapporter les échecs, sans en déduire une validation sur textile.
 
+### E074b. Soustraire la pente lente à une échelle plus grande
+
+- E074 initial donne 6/48 cas mixtes réussis en local et 0/48 au point. Le témoin à trame
+  fine est souvent fractionné, y compris au bord du champ. Hypothèse, une fenêtre plus
+  grande stabilise l'énergie mesurée mais demande de retirer une variation lente de la pente.
+  Essayer une fenêtre de demi-largeur 1 mm, complète et décalée au bord, avec ou sans retrait
+  d'un plan ajusté sur chaque composante de pente. Seuil et critère conservés. Comparer à
+  E074 sur les mêmes cas et à la même petite fenêtre complète pour contrôler l'effet de bord.
+- Avant tout score des variantes, réserver les périodes de 1,6 et 2,4 mm croisées avec une
+  variation lente de 16 mm et une phase de 0,7 radian commune à la jonction. Pentes maximales
+  de 3,5° et 7°, graines 7411 à 7413. Les témoins sans trame fine ne dépendent pas de sa période,
+  les compter une fois. Même famille de plaques, mêmes deux dômes. Variante candidate fixée
+  au retrait affine sur 1 mm. Pour la retenir comme piste, demander plus de succès mixtes
+  et au moins autant de succès uniformes qu'en E074 initial sur ces nouveaux cas.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art

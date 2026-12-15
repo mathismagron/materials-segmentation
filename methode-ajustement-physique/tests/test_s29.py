@@ -13,6 +13,7 @@ from matseg.inclusions_s29 import assembler, scenes
 from matseg.representant_s29 import medoid
 from matseg.vues_s28 import extraire
 from matseg.trame_s29 import dispositifs, fscore, predire, rendu
+from matseg.trame_affine import energie, reserve
 import torch
 
 
@@ -145,3 +146,13 @@ def test_frontieres_et_motif_plan():
     assert fscore(a, 1-a, .5) == 1
     assert fscore(a, np.zeros_like(a), .5) == 0
     assert fscore(a, np.fliplr(a), .5) == 0
+
+
+def test_energie_affine():
+    i, j = np.indices((19, 23), dtype=float)
+    a = np.stack((.1*i-.3*j, .4*j), -1)
+    b = a + .2
+    brut, corrige = energie(a, b, 3)
+    assert brut.min() > 0
+    np.testing.assert_allclose(corrige, 0, atol=1e-12)
+    assert len(set(x[0] for x in reserve())) == 264
