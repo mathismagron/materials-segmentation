@@ -15,14 +15,14 @@ def unitaire(x):
     return x / np.maximum(np.linalg.norm(x, axis=-1, keepdims=True), 1e-8)
 
 
-def modes(z, seuil=.72):
+def modes(z, seuil=.72, *, fraction=.015):
     """Modes denses sur la sphère, puis fusion des centres trop proches."""
     # Sous-échantillon uniquement pour chercher les modes. Les votes utilisent tous les points.
     if len(z) > 4000:
         z = z[np.random.default_rng(56).choice(len(z), 4000, replace=False)]
     proches = z @ z.T >= .90
     ordre = np.argsort(-proches.sum(1), kind="stable")
-    minimum = max(4, int(np.ceil(.015*len(z))))
+    minimum = max(4, int(np.ceil(fraction*len(z))))
     centres = []
     pris = np.zeros(len(z), bool)
     for i in ordre:

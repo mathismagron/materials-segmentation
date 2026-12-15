@@ -5769,6 +5769,23 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   Exiger un groupe sur chacun des témoins à une matière. La position et les formes limitent
   la portée du résultat.
 
+### E073b. Les petites zones disparaissent-elles dès la recherche des modes ?
+
+- Après E073, quatre échecs sur quatre à chacune des deux petites tailles malgré 100 %
+  d'appuis. Les 88 sorties conservent E061. Le minimum de 3 % des divisions n'intervient
+  donc jamais ici. Avant calcul, mesurer le nombre de centres avant contrôle de couverture.
+  Remplacer dans la recherche des modes la proportion de 1,5 % par le plancher existant
+  de quatre appuis. Conserver tous les autres paramètres. Comparer le résultat brut et
+  le résultat accepté seulement si chaque groupe a au moins cinq appuis par moitié de poses
+  et si tous les cosinus entre groupes sont inférieurs à 0,72 dans chaque moitié (E065).
+  À défaut, garder E061. Ce test ne prouve pas l'indépendance des deux moitiés puisque la
+  proposition initiale utilise toutes les poses.
+- Reproduire les 22 conditions E073, vérifier à l'identique les partitions initiales. Appliquer
+  aussi la comparaison au même emplacement sur des points neufs à couverture restreinte
+  (graines 7311 à 7314). Même critère E073. Pour retenir la variante vérifiée comme piste,
+  exiger un gain de cas réussis à 0,3 % ou 1 % sur les deux lots, sans perdre aucun cas réussi
+  initialement et sans diviser de témoin. Aucune modification du réglage par défaut.
+
 ### E074. S14, distinguer une trame d'un motif imprimé à une vue
 
 - Avant calcul. Diagnostic physique séparé de S28. Plaque lambertienne de 48 × 24 mm,

@@ -87,7 +87,7 @@ def noter(nom):
                 info[v] = json.loads(str(r["info"]))
                 a = r["appui"]
                 soutien[v] = dict(total=int(a.sum()), inclusion=int(a[y == 1].sum()),
-                                  minimum_mode=max(4, round(.015*min(4000, int(a.sum())))))
+                                  minimum_mode=max(4, int(np.ceil(.015*min(4000, int(a.sum()))))))
         notes = {}
         for m in METHODES:
             b = condition(y, {v: z[m] for v, z in donnees.items()})

@@ -23,7 +23,7 @@ def verifier(centres, groupes, premiere, seuil=.50, relatif=False):
 
 
 def predire(points, normales, z, nb, *, strategie="interpolation", seuil=.50, relatif=False,
-            graphe=None):
+            graphe=None, fraction=.015, diagnostic=None):
     """Ne lire que les quatre entrées de la partition E056."""
     if strategie not in ("retrait", "interpolation", "confiance", "mediane", "noyau"):
         raise ValueError(strategie)
@@ -31,9 +31,11 @@ def predire(points, normales, z, nb, *, strategie="interpolation", seuil=.50, re
     if not appui.any():
         return np.zeros(len(points), int)
     contexte, prop = voisinage(points, normales, z, appui)
-    c = modes(prop)
+    c = modes(prop, fraction=fraction)
     g = (prop @ c.T).argmax(1)
     garder, _ = verifier(c, g, nb[appui, 0] > 0, seuil, relatif)
+    if diagnostic is not None:
+        diagnostic.update(centres=len(c), conserves=int(garder.sum()))
     retenus = garder[g]
     c = c[garder]
     if len(c) == 1:

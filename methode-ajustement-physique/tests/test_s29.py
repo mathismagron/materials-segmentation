@@ -118,6 +118,25 @@ def test_medoid():
     assert medoid([a, a, a])[0] == 0
 
 
+def test_partage_impose():
+    from matseg.secteurs_s29 import PARTAGES, secteurs
+    g = geometrie(FORMES["selle"], "large", 50, 7501, secteurs())
+    t = rendre(g, 2, "large", "A")
+    def calculer(poses):
+        return extraire(t, np.arange(50), torch.nn.Flatten(), 0, partage=poses)
+    a, b = [calculer(poses) for poses in PARTAGES.values()]
+    np.testing.assert_array_equal(a["signatures"][0], b["signatures"][0])
+    with pytest.raises(ValueError, match="disjoint"):
+        calculer((np.arange(12), np.arange(11, 24)))
+
+
+def test_plancher_modes():
+    from matseg.partition_ouverte import modes
+    z = np.eye(2)[[0]*995+[1]*5]
+    assert len(modes(z)) == 1
+    assert len(modes(z, fraction=0)) == 2
+
+
 def test_assemblage_par_point():
     c = FORMES["cuvette"]
     g = geometrie(c, "large", 50, 7301)
