@@ -5750,6 +5750,25 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   l'accord moyen entre tirages augmente aux deux densités sur les deux objets annotés
   sans recul moyen en mIoU symétrique et ARI ni perte sur les témoins. Aucun test indépendant.
 
+### E073. À quelle taille une inclusion cesse-t-elle d'être retrouvée ?
+
+- Après les huit cas principaux d'E069, les grandes zones à deux finitions passent toutes
+  les conditions sur les deux formes. Tester maintenant E061 à E066 sans changer de seuil
+  sur deux nouveaux tirages à 3 000 points (graine 7301). Garder la géométrie des deux
+  surfaces d'E069, calotte large, bruit, saturation et erreur de normale de 1,5°. À partir
+  d'un point central (6, −9) dans le plan, affecter les 9, 30, 90 et 300 points les plus
+  proches en 3D à la finition mate (α = 0,34) sur fond brillant (0,08), puis l'inverse.
+  Quatre acquisitions A, B, gris et A2. Tirages du bruit et des poses à graines 7302 à 7304.
+  Témoins uniformes pour chaque finition et variation continue d'α de 0,08 à 0,34 selon x
+  sur un seul matériau. Pas de nouvelle règle ni d'optimisation.
+- Examiner la taille minimale à deux endroits, nombre d'appuis de la région dans E061
+  et taille des enfants des divisions E064. La première est un seuil de densité de modes,
+  pas une borne sur la taille des groupes finaux. Relever K et IoU de l'inclusion après
+  appariement, taux d'appui, choix de branche et ARI entre peintures. Demander le critère
+  E061e et une IoU de l'inclusion au moins égale à 0,50 dans chaque acquisition.
+  Exiger un groupe sur chacun des témoins à une matière. La position et les formes limitent
+  la portée du résultat.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art

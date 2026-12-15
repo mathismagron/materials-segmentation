@@ -24,8 +24,8 @@ PEINTURES = ("A", "B", "gris", "A2")
 R = 48.
 
 
-def forme(courbure, taille=1800):
-    rng = np.random.default_rng(6901)
+def forme(courbure, taille=1800, graine=6901):
+    rng = np.random.default_rng(graine)
     xy = rng.uniform(-R, R, (taille*5, 2))
     pente = 2*xy*courbure
     jac = np.sqrt(1+(pente**2).sum(1))
@@ -79,9 +79,9 @@ def produit(a, b):
     return np.einsum("...i,...i->...", a, b)
 
 
-def geometrie(courbure, cas, taille=1800):
+def geometrie(courbure, cas, taille=1800, graine=6901):
     elevation, erreur, _, _ = CAS[cas]
-    p, n = forme(courbure, taille)
+    p, n = forme(courbure, taille, graine)
     # Champ lisse sur le scan. La normale vraie ne change jamais dans le rendu.
     a = np.arctan2(n[:, 1], n[:, 0]) + np.sin(p[:, 1]/18)
     tangent = np.column_stack((np.cos(a), np.sin(a), np.zeros(len(a))))
@@ -107,9 +107,14 @@ def geometrie(courbure, cas, taille=1800):
 
 
 def rendre(geo, k, cas, nom):
+    alpha = np.array([.08, .34])[references(geo[0]["points"], k)]
+    return rendre_alpha(geo, alpha, cas, nom, 6902)
+
+
+def rendre_alpha(geo, alpha, cas, nom, graine):
     table, flags, (nl, nv, nh, vh) = geo
     p, i = table["points"], table["obs_point"]
-    a2 = np.array([.08, .34])[references(p, k)[i], None]**2
+    a2 = alpha[i, None]**2
     d = a2/(np.pi*(1+(a2-1)*nh**2)**2)
     def smith(x):
         return 2*x/(x+np.sqrt(a2+(1-a2)*x**2))
@@ -118,7 +123,7 @@ def rendre(geo, k, cas, nom):
     m[(flags & OMBRE) != 0] = 0
     _, _, bruit, plafond = CAS[cas]
     if bruit:
-        g = np.random.default_rng(6903 if nom == "A2" else 6902)
+        g = np.random.default_rng(graine + int(nom == "A2"))
         m += (.00035+.007*m)*g.standard_normal(m.shape)
     sat = m.max(-1) >= plafond
     return dict(table, drapeaux=flags | (sat.astype("u1")*SATURE),

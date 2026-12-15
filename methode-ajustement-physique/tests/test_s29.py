@@ -8,6 +8,11 @@ from matseg.noter_s29 import accord, condition, METHODES
 from matseg.ajout_s29 import ajouter
 from matseg.temoins_s29 import couleur
 from matseg.noter_ouverte import noter
+from matseg.courbes_s29 import rendre_alpha
+from matseg.inclusions_s29 import assembler, scenes
+from matseg.representant_s29 import medoid
+from matseg.vues_s28 import extraire
+import torch
 
 
 def test_tirages():
@@ -103,3 +108,26 @@ def test_reserve_sans_donnees_reelles(tmp_path, monkeypatch, objet):
         y[2] = 0
         with pytest.raises(ValueError, match="ruban"):
             noter(tmp_path)
+
+
+def test_medoid():
+    a = np.array([0, 0, 1, 1])
+    assert medoid([np.roll(a, 1), a, 1-a])[0] == 1
+    assert medoid([a, a, a])[0] == 0
+
+
+def test_assemblage_par_point():
+    c = FORMES["cuvette"]
+    g = geometrie(c, "large", 50, 7301)
+    net = torch.nn.Flatten()
+    def calculer(a):
+        t = rendre_alpha(g, a, "large", "A", 7302)
+        return t, extraire(t, np.arange(50), net, 7304)
+    y = next(y for cle, y, _, _ in scenes(g[0]["points"], c) if cle == "mat_9")
+    assert y.sum() == 9
+    t, r = assembler(y, calculer(np.full(50, .08)), calculer(np.full(50, .34)))
+    u, s = calculer(np.where(y, .34, .08))
+    for k in ("rvb_E", "drapeaux"):
+        np.testing.assert_array_equal(t[k], u[k])
+    for k in ("signatures", "comptes", "variation"):
+        np.testing.assert_array_equal(r[k], s[k])
