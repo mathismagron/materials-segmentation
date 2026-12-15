@@ -5977,6 +5977,50 @@ Tous les essais de cette série datent du 2026-12-15. Les variantes sont expéri
   Le plafond seul ne suffit pas. En condition idéale, E061 produit trois groupes et
   E066 un seul, tous deux stables mais faux. Séparer bruit additif et proportionnel.
 
+### E077. S30, distinguer une impression d'une trame de même période
+
+- Avant calcul, 2026-12-15. Lancé avant E076 à la demande de Mathis. E076 n'est pas fait,
+  la comparaison des représentations se fait donc ici sur ce seul cas. Plaque lambertienne
+  de 48 × 24 mm d'E074, vue orthographique de dessus, deux dômes de 30 LED directionnelles
+  d'E074. Relief : pente sinusoïdale de période P. Impression : albédo 0,4 × (1 + c cos)
+  de même période et de même orientation. Le modèle 3D donné contient la courbure lente,
+  jamais la trame. Lumières lointaines, sans ombre portée, interréflexion ni reflet.
+- Scènes. Quatre uniformes appariées (lisse unie, lisse imprimée, relief uni, relief imprimé)
+  et quatre à frontière en x = 0 : impression seule qui change sur lisse, impression seule
+  qui change sur relief, relief seul qui change sous une impression continue, et le piège,
+  lisse imprimée à gauche et relief uni à droite. La cible est la présence du relief.
+- Facteurs croisés. Phase relative 0, π/2 et π. Pente maximale 3,5° et 7°. Orientation 0°
+  et 30°. Courbure lente nulle ou de 5° à période 24 mm. Contraste d'impression 0,3 et 0,8.
+  Deux dômes, pas de 0,25 et 0,50 mm. Bruit d'E074. Développement à P = 2 mm, graines
+  7701 à 7703. Réserve à P = 1,6 et 2,4 mm, graines 7711 à 7713, lue une seule fois.
+- Signaux. Intensité de chaque LED divisée par sa moyenne locale (gaussienne de 2 mm).
+  Albédo estimé comme `matseg/albedo.py`, médiane sur les LED de I/(n·l) avec la normale
+  du modèle. Résidu R = I − albédo × n·l, divisé par la même moyenne locale. Albédo exact
+  en diagnostic seulement.
+- Représentations, sans connaître P. Fourier local : fenêtre de Hann de 6 mm tous les
+  0,5 mm, énergie par bande radiale et par quatre secteurs de direction. Gabor complexe :
+  longueurs d'onde 1,2, 1,7, 2,4 et 3,4 mm, quatre orientations, réponse complexe et énergie.
+  Ondelettes : Haar sans décimation, quatre niveaux, coefficients signés. Témoin E074b :
+  covariance des pentes, retrait affine sur 1 mm. Pour chaque canal, deux mesures :
+  énergie moyenne sur les LED (texture, aveugle à l'éclairage) et énergie de la part qui
+  varie d'une LED à l'autre, moyennée sur 1 mm, maximum sur les canaux. Aucun numéro
+  de LED n'intervient. Bandes au-delà de la fréquence de Nyquist écartées.
+- Mesures. AUC présence du relief sur tous les pixels des scènes uniformes. Puis seuil
+  unique sur le logarithme de chaque mesure, fixé sur le développement (meilleure
+  exactitude équilibrée des scènes uniformes), appliqué tel quel à la réserve. Réussite
+  d'une scène à frontière : nombre de classes juste, ARI ≥ 0,90 et F-score de frontière
+  ≥ 0,90 à 0,50 mm. Réussite d'une scène sans changement de relief : une seule classe.
+  Répétabilité : corrélation des cartes calculées sur deux moitiés de LED, alternées
+  ou séparées par secteur d'azimut comme E075, avec albédo pris sur l'autre moitié pour
+  le résidu.
+- Faux reliefs, sur le piège et l'impression seule, P = 2 mm, 3,5°, π/2, c = 0,8,
+  dôme serré, 0,25 mm, graines 7721 à 7723. Un défaut à la fois puis tous : bruit
+  additif seul, bruit proportionnel seul, saturation, normale du modèle décalée de 1,5°,
+  reflet spéculaire, recalage d'un pixel de la moitié des LED. Ombre portée non simulée.
+- Critère de retenue proposé avant calcul : une mesure qui sépare l'impression du relief
+  doit tenir AUC ≥ 0,95 sur la réserve et réussir le piège sans fausse frontière sur les
+  scènes d'impression seule, mieux que l'énergie aveugle à l'éclairage et que le témoin E074b.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
