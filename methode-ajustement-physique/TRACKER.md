@@ -5312,6 +5312,24 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   sont exploratoires. Les photos de développement ont servi à les fixer. Comparer sur les
   quatre objets sans exclure les reculs ni choisir la variante selon le nom de l'objet.
 
+- `0ccead5`, `.venv\Scripts\python.exe -u -m matseg.essais_s28 predire` puis
+  `.venv\Scripts\python.exe -u -m matseg.essais_s28 noter`. Sorties dans
+  `runs/E064/developpement`. Les deux témoins restent entiers sauf la roche à 36 pas
+  sans correction. Avec correction et coupe de graphe à 36 pas, la mIoU sur la cafetière
+  vaut 0,9221 (ARI 0,8990, deux groupes) et sur la chaussure 0,0781 (ARI 0,1248,
+  six groupes). Le contraste brut à 12 pas sans coupe donne 0,7921 et 0,1602, mais
+  trois groupes sur la cafetière pour deux matières notées. Le meilleur score par objet
+  ne constitue pas un résultat utilisable. Garder les deux propositions pour comparaison.
+
+### E064b. Quand conserver les modes d'E061 ?
+
+- Avant calcul. Mesurer la cohésion des signatures brutes autour des centres des classes
+  proposées par E061. Vérifier la stabilité des affectations sur les deux moitiés à centres
+  constants pour les appuis communs. Comparer les contrôles d'E063 et les douze scènes du
+  banc. Ne pas déduire une matière uniforme du seul fait qu'un mode a été proposé.
+  Vérifier la possibilité d'un choix commun par la concentration des signatures à l'intérieur
+  des groupes. Sans label de référence pour le calcul de ces indicateurs.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
