@@ -20,6 +20,13 @@ calendrier jusqu'au 2027-01-26.
 
 ## État au 2026-12-15
 
+**[S28, stabilité des signatures entre vues](stabilite-entre-vues.md).** E065 vérifie les
+groupes sur deux ensembles de poses. E066 utilise en plus les pics de reflet pour fusionner
+des groupes. Sur trois nouveaux tirages des mêmes photos, la mIoU moyenne vaut 0,928 sur
+la cafetière sans le laiton et 0,145 sur la chaussure. La roche et les briques restent
+uniformes. Un autre tirage de la cafetière reste en cinq groupes. L'invariance à la couleur
+reste fragile. Les deux variantes restent expérimentales. [Commande et export PLY](stabilite-entre-vues.md#reproduire-une-segmentation).
+
 **[S27 et expériences E060 à E062](signatures-et-regroupement.md).** À centres fixes, changer
 la peinture modifie encore les attributions. La variante expérimentale `--e061` vérifie la
 couverture des groupes et propage les votes sûrs sur la surface. Sur six cas réservés à deux

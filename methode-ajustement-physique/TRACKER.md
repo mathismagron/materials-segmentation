@@ -19,6 +19,11 @@ Règles :
 
 Bilan d'ensemble, leçons et perspectives : [etat-et-perspectives.md](etat-et-perspectives.md).
 
+[S28, expériences E063 à E067](stabilite-entre-vues.md). Les signatures et les pics
+se complètent sur la cafetière. E066 garde aussi les témoins uniformes et améliore la
+chaussure, mais la segmentation de ses seize matières reste insuffisante. Résultats
+de répétitions sur les mêmes photos. E016 reste la chaîne par défaut.
+
 [S27 et expériences E060 à E062d](signatures-et-regroupement.md). La variante E061
 progresse sur les six cas simulés à deux matières mais échoue au transfert sur les photos.
 Sur la cafetière réelle, la similarité entre signatures contient une information que le
@@ -383,9 +388,13 @@ Ce que cette méthode apporte aux points ouverts du socle :
 - [x] S27. Sur les deux plastiques simulés sur `lego`, le changement de peinture déplace-t-il
   les centres ou modifie-t-il déjà l'attribution à centres fixés ? Les deux, avec un effet
   plus fort des observations à centres fixés (E060).
-- [ ] S28. Peut-on exploiter les relations entre signatures repérées en E062d pour
+- [x] S28. Peut-on exploiter les relations entre signatures repérées en E062d pour
   distinguer plusieurs matières réelles sans couper les objets uniformes ? Vérifier la
   stabilité sur des vues distinctes et isoler la contribution du relief fin.
+  Oui sur les essais E065 et E066 avec des pertes de stabilité. La dispersion relative
+  d'E063 n'isole pas le relief fin. Son apport propre reste ouvert en S29.
+- [ ] S29. Comment vérifier l'invariance à l'albédo quand les divisions d'E064 se
+  déclenchent, et séparer le relief fin des variations de couverture, d'ombre et de bruit ?
 - [ ] S25. À quels pas de la descente les décisions divergent-elles sur les points communs des deux
   tirages de la cafetière ? Distinguer le profil angulaire propre au tirage, le voisinage géométrique
   et l'effet des poids de séparation (E046 et E047).
@@ -493,6 +502,7 @@ qui sont propres à cette méthode.
 | 2026-12-15 | Vérité de la cafetière pour la notation : les labels relus, laiton sans avis (`labels_2`), par `etape_c.verite_moka`, dans tous les scripts. `--verite geometrique` rejoue E015 à E047. `reel` garde les 3 matières comme score principal et ajoute `labels_2`. Remplace l'annotation géométrique d'`annoter_moka` comme vérité par défaut (Q19) | Décision de xelema après E058 : même convention métal ou plastique que l'annotation, accord de 97,8 %, ordre des méthodes inchangé. Aucune méthode ne sépare le laiton, qui tasserait les écarts en 3 matières |
 | 2026-12-15 | Conserver les règles E056 comme référence expérimentale, sans adopter les filtres E059 à E059c | Le filtre à 1,5° corrige la sphère mais perd la bande fine. Le contrôle E032 échoue sur deux plastiques simulés sur la géométrie de `lego`. Aucun changement de E016 |
 | 2026-12-15 | Conserver `confiance_opposition` comme variante expérimentale E061. E056 reste la référence de ce comparatif et E016 la chaîne par défaut | Le gain sur les plastiques simulés ne se généralise ni à l'ellipsoïde ni aux deux objets réels. Le contrôle de couleur échoue encore sur trois des six cas réservés |
+| 2026-12-15 | Garder E066 avec confirmation par pics comme variante expérimentale pour les prochains contrôles sur photos. Aucune modification de la chaîne E016 | Le gain se répète sur trois tirages de la cafetière et de la chaussure. E066 échoue sur une autre division des vues. Les divisions seules restent sensibles à la couleur |
 
 ## Journal
 
@@ -1455,6 +1465,21 @@ qui sont propres à cette méthode.
 
 - Codex pour Mathis sur `exp/E063-stabilite-vues`. Branche de méthode à jour au départ.
   S28 poursuit E062d sur les quatre tables réelles disponibles. Révision `labels-v3`.
+- Développement sur les quatre objets de S27, première vérification E065 puis trois
+  tirages disjoints après gel d'E066. Vérification des raccourcis spatiaux et de couverture
+  en E067. [Résultats et limites](stabilite-entre-vues.md). Suite en S29.
+- Export avec le code de `3dcad44`. Les indices, points et étiquettes des quatre sorties
+  correspondent exactement aux partitions E066. Relecture des quatre PLY par trimesh,
+  mêmes sommets et nombre de couleurs égal au nombre de groupes. La planche de comparaison
+  est produite par `.venv\Scripts\python.exe -m matseg.planche_s28` (`ee37d6f`)
+  sous `runs/E066/comparaison.png`.
+
+  ```powershell
+  .venv\Scripts\python.exe -u -m matseg.partition_s28 ../../derived/mesures/moka_pot_d8_50000 ../../derived/mesures/sneakers_d4_50000 --confirmation --sortie runs/E066/export
+  .venv\Scripts\python.exe -u -m matseg.partition_s28 ../../derived/mesures/moka_pot_d8_50000 ../../derived/mesures/sneakers_d4_50000 --points 20000 --confirmation --sortie runs/E066/export_20k
+  ```
+
+- `e4347d3`, `.venv\Scripts\python.exe -m pytest -q -rs` donne 131 tests réussis.
 
 ## Expériences
 
@@ -1515,6 +1540,11 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E060 | 2026-12-15 | Signatures ou centres ? | Sur les briques, 477 écarts à centres gris fixés et 100 en changeant seulement les centres |
 | E061 | 2026-12-15 | Le contrôle des modes suivi de la propagation améliore-t-il le résultat ? | Sur six cas simulés réservés, trois réussites contre une. Aucun gain sur photos |
 | E062 | 2026-12-15 | Le gain tient-il avec une à cinq matières ? | Sur l'ellipsoïde, mIoU de 0,749 à 0,742. Les vues restreintes pénalisent les deux méthodes |
+| E063 | 2026-12-15 | Les contrastes sont-ils répétables entre vues ? | Oui, mais les normales et la couverture le sont aussi |
+| E064 | 2026-12-15 | Le contraste permet-il une division récursive ? | Gain en développement mais forte sensibilité à l'échelle |
+| E065 | 2026-12-15 | Peut-on conserver E061 quand ses groupes sont stables ? | Douze rendus préservés, amélioration sur les photos avec morcellement de la cafetière |
+| E066 | 2026-12-15 | Les pics permettent-ils de fusionner le métal fragmenté ? | Oui sur trois tirages après gel, échec sur la première réserve |
+| E067 | 2026-12-15 | Les signatures dépassent-elles un simple découpage spatial ? | Sur la chaussure, ARI de 0,250 contre 0,126 sur le premier tirage réservé |
 
 Gabarit d'une fiche :
 
@@ -5402,6 +5432,21 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   Sur la chaussure à 20 000 points, E065 et E066 donnent neuf groupes, mIoU de
   0,1537 et ARI de 0,2733. L'ARI entre densités est de 0,3506 seulement.
   E065 et E066 conservent les partitions E061 sur les douze rendus, mIoU 0,8936.
+- `e4347d3`. `.venv\Scripts\python.exe -u -m matseg.valider_s28 predire lot1 lot2`
+  et `.venv\Scripts\python.exe -u -m matseg.valider_s28 predire lot3`, chaque commande
+  suivie de la même avec `noter` à la place de `predire`. Bilans sous `runs/E066/lot*/bilan.json`.
+  Les 44 000 indices des quatre tirages de 6 000 et du tirage de 20 000 sont distincts
+  pour chaque objet. [Douze résultats](stabilite-entre-vues.md#vérification-après-gel-de066).
+  Sur les trois nouveaux lots, la cafetière passe de 0,7180 de mIoU pour les pics seuls et
+  0,7043 pour E065 à 0,9279 pour E066, ARI de 0,9054. Avec le laiton, mIoU de 0,6172.
+  La chaussure reste à 0,1451 et 0,1955 d'ARI pour E065 et E066. Le témoin des normales
+  a un ARI de 0,0786. Les briques et la roche restent en un groupe six fois sur six.
+- `e4347d3`. Commandes E065 avec `couleur` puis
+  `.venv\Scripts\python.exe -u -m matseg.valider_s28 predire couleur` et
+  `.venv\Scripts\python.exe -u -m matseg.valider_s28 noter banc couleur`.
+  Les 16 partitions E065 et E066 restent identiques à E061 sur E032, quatre contrôles
+  réussis. En forçant la division large, un seul contrôle passe. En forçant la division
+  locale, aucun. Ne pas conclure à l'invariance sur les photos.
 
 ### E067. Les signatures aident-elles au-delà de la géométrie et de la couverture ?
 
@@ -5579,12 +5624,13 @@ ou des extraits, sauf mention :
 
 ## Prochaines étapes
 
-Après E062d, S28. Tester des groupes fondés sur la similarité relative des signatures et
-leur stabilité entre sous-ensembles de poses. Comparer aux normales seules, au relief fin
-et à E037. Mesurer les pertes sur les matières rares et sous faible couverture. Garder
-les témoins uniformes et les contrôles d'invariance à l'albédo. Aucun K fourni ni seuil
-par objet. Réserver de nouvelles vérifications indépendantes avant tout choix et conserver
-les résultats E061e et E062 comme historique, sans les réutiliser pour régler les seuils.
+Après E067, S29. Construire un contrôle de couleur et de bruit sur lequel les nouvelles
+divisions se déclenchent effectivement. Mesurer la variation locale de la réponse aux LED
+sur textile et caoutchouc, avec témoins de couverture et d'ombrage. Fixer les règles sur
+le développement avant tout test indépendant. Vérifier la dépendance au partage des
+poses en gardant les points fixes et réciproquement. Ne pas régler le vote sur la première
+réserve ni sur les trois répétitions. Confronter la méthode à un nouvel objet annoté et
+à un autre dispositif avant de conclure sur le transfert.
 La reprise GPU en cas d'interruption reste à vérifier.
 Garder JEPA pour une comparaison ultérieure à données identiques. Aucun gain du grand modèle démontré.
 Le [guide](segmentation-ouverte.md) donne les commandes.
