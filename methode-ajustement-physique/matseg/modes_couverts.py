@@ -23,7 +23,7 @@ def verifier(centres, groupes, premiere, seuil=.50, relatif=False):
 def predire(points, normales, z, nb, *, strategie="interpolation", seuil=.50, relatif=False,
             graphe=None):
     """Ne lire que les quatre entrées de la partition E056."""
-    if strategie not in ("retrait", "interpolation", "confiance", "mediane"):
+    if strategie not in ("retrait", "interpolation", "confiance", "mediane", "noyau"):
         raise ValueError(strategie)
     vu, _, appui = appuis(nb)
     if not appui.any():
@@ -41,7 +41,7 @@ def predire(points, normales, z, nb, *, strategie="interpolation", seuil=.50, re
         for i in np.flatnonzero(garder):
             m = g == i
             retenus[m] = qualite[m] >= np.median(qualite[m])
-    if strategie == "confiance":
+    if strategie in ("confiance", "noyau"):
         # Exiger un vote net, en tenant compte de la séparation des centres concurrents.
         s = prop @ c.T
         premier, second = np.argsort(s, axis=1)[:, -2:].T[::-1]
@@ -52,8 +52,17 @@ def predire(points, normales, z, nb, *, strategie="interpolation", seuil=.50, re
         # Une matière sans appui sûr conserve ses appuis initiaux.
         absents = np.bincount(premier[fiable], minlength=len(c)) == 0
         retenus &= fiable | absents[premier]
+        if strategie == "noyau":
+            minimum = max(4, int(np.ceil(.015*min(len(prop), 4000))))
+            qualite = s.max(1)
+            for i in np.flatnonzero(garder):
+                candidats = np.flatnonzero((g == i) & retenus)
+                if len(candidats) > minimum:
+                    q = qualite[candidats]
+                    limite = min(np.median(q), np.partition(q, -minimum)[-minimum])
+                    retenus[candidats] = q >= limite
     if graphe is not None:
-        if graphe not in ("isotrope", "paroi", "courbure", "distance"):
+        if graphe not in ("isotrope", "paroi", "courbure", "distance", "opposition"):
             raise ValueError(graphe)
         from matseg.prolongement import prolonger
         surs = appui.copy()
@@ -61,7 +70,7 @@ def predire(points, normales, z, nb, *, strategie="interpolation", seuil=.50, re
         labels = np.zeros(len(points), int)
         labels[surs] = (prop[retenus] @ c.T).argmax(1)
         normales_graphe = normales if graphe != "isotrope" else None
-        surface = graphe if graphe in ("courbure", "distance") else None
+        surface = graphe if graphe in ("courbure", "distance", "opposition") else None
         return prolonger(points, surs, labels, normales=normales_graphe, voisins=12, surface=surface)
     if strategie != "retrait" and not retenus.all():
         anciens = appui

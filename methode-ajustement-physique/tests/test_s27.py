@@ -28,7 +28,7 @@ def test_permutation_et_groupes_perdus():
     assert comparer(a, a.clip(max=1))["ecarts"] == 2
 
 
-@pytest.mark.parametrize("surface", ["courbure", "distance"])
+@pytest.mark.parametrize("surface", ["courbure", "distance", "opposition"])
 def test_deux_parois_proches(surface):
     from matseg.prolongement import prolonger
     p = np.array([[x, y, 0.] for y in (0., .1) for x in range(10)])

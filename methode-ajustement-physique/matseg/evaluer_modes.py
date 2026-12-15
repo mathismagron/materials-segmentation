@@ -17,6 +17,8 @@ CHAUSSURE = "sneakers_d4_50000"
 PROPAGATION = {"relatif": dict(relatif=True)}
 SURFACE = {f"{s}_{g}": dict(strategie=s, graphe=g, relatif=True)
            for s in ("interpolation", "confiance") for g in ("courbure", "distance")}
+STABILITE = {f"{s}_{g}": dict(strategie=s, graphe=g, relatif=True)
+             for s in ("confiance", "mediane", "noyau") for g in ("courbure", "opposition")}
 for strategie in ("confiance", "mediane"):
     for graphe in (None, "isotrope", "paroi"):
         PROPAGATION[f"{strategie}_{graphe or 'local'}"] = dict(
@@ -101,6 +103,7 @@ if __name__ == "__main__":
     options = ap.add_mutually_exclusive_group()
     options.add_argument("--propagation", action="store_true")
     options.add_argument("--surface", action="store_true")
+    options.add_argument("--stabilite", action="store_true")
     a = ap.parse_args()
     if a.serie != "developpement":
         ap.error("Figer la variante avant les cas réservés")
@@ -109,4 +112,6 @@ if __name__ == "__main__":
         SORTIE, variantes = SORTIE/"propagation", PROPAGATION
     if a.surface:
         SORTIE, variantes = SORTIE/"surface", SURFACE
+    if a.stabilite:
+        SORTIE, variantes = SORTIE/"stabilite", STABILITE
     (produire if a.action == "predire" else noter)(a.serie, variantes)

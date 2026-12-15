@@ -5098,6 +5098,25 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   les petites régions. Comparer les contrôles de couleur, les sept objets à plusieurs
   matières et le détail des reculs. Les cas réservés n'interviennent pas.
 
+- `6a5f489`, commandes E061 avec `--surface`. La pondération exponentielle de la
+  conductance par `exp(-4 (1 - cos))` porte la mIoU du bol de 0,302 à 0,836 avec les
+  appuis sûrs, et celle du banc de 0,822 à 0,895. La stabilité A/B sur la forme de
+  `lego` simulée retombe à 0,8705. Le plus court chemin sur le graphe atteint 0,892
+  de mIoU mais 0,832 en stabilité. La couverture seule ne résout pas le bruit du vote.
+
+### E061d. Stabiliser les appuis avant la vérification réservée
+
+- Dernière comparaison de développement. Reprendre la médiane d'E061b avec le graphe
+  continu d'E061c. Tester aussi un compromis qui ne conserve que les appuis sûrs au-dessus
+  de leur médiane de similarité tout en gardant au moins l'effectif minimal utilisé par
+  E056 pour proposer un mode, si disponible. Comparer à un graphe qui ne pénalise que
+  les normales opposées, sans pénaliser les plis à angle droit. Pas de réglage par objet.
+- Choix avant ouverture des cas réservés. Sur les quatre contrôles de développement,
+  demander E032, la stabilité au bruit et la justesse (ARI au moins 0,90 dans chaque cas,
+  comptes corrects). Parmi les variantes E061b à E061d satisfaisant ces exigences, garder
+  celle de meilleure mIoU moyenne sur les sept scènes Blender à plusieurs matières.
+  Publier aussi les reculs. Les valeurs de développement après ce choix sont optimistes.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art

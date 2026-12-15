@@ -24,15 +24,19 @@ SORTIE = Path("runs/E038")
 ESSAIS = (*cc.COLORATIONS, "A2")
 
 
-def graphe_surface(points, normales, voisins, distance=False):
+def graphe_surface(points, normales, voisins, surface):
     """E061c. Les arêtes entre deux feuillets opposés ont une faible conductance."""
     g = aj.graphe_voisins(points, min(voisins, len(points)-1)).tocoo()
     cos = (normales[g.row]*normales[g.col]).sum(1).clip(-1, 1)
-    if distance:
+    if surface == "distance":
         d = np.linalg.norm(points[g.row]-points[g.col], axis=1)
         g.data = d*np.exp(4*(1-cos))
-    else:
+    elif surface == "opposition":
+        g.data = np.exp(8*np.minimum(cos, 0))
+    elif surface == "courbure":
         g.data = np.exp(-4*(1-cos))
+    else:
+        raise ValueError(surface)
     return g.tocsr()
 
 
@@ -55,7 +59,7 @@ def prolonger(points, vus, z, harmonique=True, *, normales=None, voisins=chaine.
         if surface is None:
             graphe = aj.graphe_voisins(points, min(voisins, len(points) - 1), normales=normales)
         else:
-            graphe = graphe_surface(points, normales, voisins, distance=surface == "distance")
+            graphe = graphe_surface(points, normales, voisins, surface)
         _, composante = connected_components(graphe, directed=False)
         relie = np.isin(composante, composante[vus])
         repli = ~relie
