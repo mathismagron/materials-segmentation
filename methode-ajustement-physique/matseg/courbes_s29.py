@@ -52,6 +52,10 @@ def dispositif(elevation):
     k = np.arange(24)
     az = k*np.pi*(3-np.sqrt(5))
     z = np.linspace(np.sin(np.radians(elevation)), .985, len(k))
+    return disposition(az, z)
+
+
+def disposition(az, z):
     r = np.sqrt(1-z*z)
     axe = np.stack((r*np.cos(az), r*np.sin(az), z), 1)
     u = np.stack((-np.sin(az), np.cos(az), 0*z), 1)
@@ -79,7 +83,7 @@ def produit(a, b):
     return np.einsum("...i,...i->...", a, b)
 
 
-def geometrie(courbure, cas, taille=1800, graine=6901):
+def geometrie(courbure, cas, taille=1800, graine=6901, camera_led=None):
     elevation, erreur, _, _ = CAS[cas]
     p, n = forme(courbure, taille, graine)
     # Champ lisse sur le scan. La normale vraie ne change jamais dans le rendu.
@@ -87,7 +91,7 @@ def geometrie(courbure, cas, taille=1800, graine=6901):
     tangent = np.column_stack((np.cos(a), np.sin(a), np.zeros(len(a))))
     tangent = normer(tangent - produit(tangent, n)[:, None]*n)
     estimee = normer(n + np.tan(np.radians(erreur))*tangent)
-    camera, leds = dispositif(elevation)
+    camera, leds = dispositif(elevation) if camera_led is None else camera_led
     i, j = np.nonzero(visible(p[:, None], camera-p[:, None], courbure))
     delta = leds[j] - p[i, None]
     ombre = ~visible(p[i, None], delta, courbure)

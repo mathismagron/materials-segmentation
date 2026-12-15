@@ -5813,6 +5813,21 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   frontière et sensibilité à la tolérance (0,25, 0,50 et 1 mm, le seuil principal reste
   0,50 mm). Une meilleure note à 1 mm ne change pas la décision à 0,50 mm.
 
+### E075. La vérification des modes résiste-t-elle à deux secteurs de vues ?
+
+- Après E069, aucune des 112 partitions n'a quitté E061. Nouveau test de développement
+  avant calcul sur deux secteurs opposés (azimuts ±25° autour de 0° et de 180°, 12 poses
+  chacun à 38° d'élévation). Hypothèse, les appuis des deux moitiés de l'objet ne se
+  retrouvent plus lorsque l'on sépare les secteurs. Même ensemble de 24 poses, deux partages
+  prédéfinis de 12 poses, alternance équilibrée ou séparation par secteur. Seuls changent
+  les masques de pose utilisés pour les deux demi-signatures. Ne pas imposer de branche.
+- Tirages 7501 sur les deux géométries d'E069 à 1 800 points. 1,5°, bruit et plafond
+  comme en E069 large, graines 7502 et 7503. Surface uniforme brillante, puis mêmes deux
+  finitions séparées par x = 0 ou y = 0. Mesurer les appuis de chaque matière dans les
+  demi-vues après prédiction. Critère E061e dans chaque cas, contrôles A, B, gris et A2.
+  Comparer aussi l'ARI entre partages pour E061, E065 et E066. Ne pas traiter la séparation
+  volontaire des secteurs comme un partage aléatoire du protocole standard.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art

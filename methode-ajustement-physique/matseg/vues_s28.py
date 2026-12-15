@@ -42,8 +42,11 @@ def variation(m, nl, nv, nh, ok):
 
 
 @torch.no_grad()
-def extraire(t, ids, net, graine):
-    poses = moities(t["obs_pose"], graine)
+def extraire(t, ids, net, graine, *, partage=None):
+    poses = moities(t["obs_pose"], graine) if partage is None else partage
+    if partage is not None:
+        if len(poses) != 2 or not np.array_equal(np.sort(np.concatenate(poses)), np.unique(t["obs_pose"])):
+            raise ValueError("Partage de poses non exhaustif ou non disjoint")
     sorties = []
     for m, nl, nv, nh, ok, vues in lots_mesures(t, ids, avec_poses=True):
         dispersion = variation(m, nl, nv, nh, ok)
