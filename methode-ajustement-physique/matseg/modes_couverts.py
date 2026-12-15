@@ -3,6 +3,8 @@ import numpy as np
 
 from matseg.partition_ouverte import appuis, modes, voisinage, votes
 
+E061 = dict(strategie="confiance", graphe="opposition", relatif=True, seuil=.50)
+
 
 def verifier(centres, groupes, premiere, seuil=.50, relatif=False):
     """Proportion d'appuis avec au moins une mesure dans la première bande de chaque mode."""

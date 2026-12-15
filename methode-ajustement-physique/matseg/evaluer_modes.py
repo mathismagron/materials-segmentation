@@ -7,7 +7,7 @@ import numpy as np
 
 from matseg.acquisitions_s27 import DEVELOPPEMENT, RESERVE, PEINTURES, chemin
 from matseg.couverture_ouverte import ARCHIVES, MOKA, archive_banc, scenes, verifier_fichiers
-from matseg.modes_couverts import predire
+from matseg.modes_couverts import E061, predire
 from matseg.partition_ouverte import partition
 
 SORTIE = Path("runs/E061")
@@ -106,8 +106,11 @@ if __name__ == "__main__":
     options.add_argument("--stabilite", action="store_true")
     a = ap.parse_args()
     if a.serie != "developpement":
-        ap.error("Figer la variante avant les cas réservés")
-    variantes = STRATEGIES
+        if a.propagation or a.surface or a.stabilite:
+            ap.error("Les ablations ne concernent que le développement")
+        variantes = {"e061": E061}
+    else:
+        variantes = STRATEGIES
     if a.propagation:
         SORTIE, variantes = SORTIE/"propagation", PROPAGATION
     if a.surface:

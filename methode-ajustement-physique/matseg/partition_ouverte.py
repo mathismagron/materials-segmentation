@@ -151,11 +151,15 @@ def controle_pics(table, ids, xyz):
     return segmenter(d, (d["m"]*ECHELLE_RVB).astype(np.float32), xyz, vus)[0]
 
 
-def exporter(dossier, ids, xyz, n, z, nb, controle=None):
+def exporter(dossier, ids, xyz, n, z, nb, controle=None, *, e061=False):
     import trimesh
 
     labels, marge, expose = partition(xyz, n, z, nb)
     origine = "signatures"
+    if e061:
+        from matseg.modes_couverts import E061, predire
+        labels = predire(xyz, n, z, nb, **E061)
+        origine = "e061"
     if controle is not None and not labels.any() and nb.sum() > 0:
         pics = controle_pics(controle, ids, xyz)
         if pics.any():
@@ -184,6 +188,7 @@ def main():
     ap.add_argument("--banc", action="store_true", help="Tables déjà construites du banc et de MARTINE")
     ap.add_argument("--poses", type=int, nargs="+")
     ap.add_argument("--controle-pics", action="store_true")
+    ap.add_argument("--e061", action="store_true", help="Vérification des modes et propagation harmonique")
     ap.add_argument("--sortie", type=Path)
     ap.add_argument("--poids", type=Path, default=Path("runs/E055/local/meilleur.pt"))
     ap.add_argument("--points", type=int, default=6000)
@@ -191,7 +196,8 @@ def main():
     if args.controle_pics and args.poses:
         ap.error("Le contrôle E037 demande toutes les poses")
     if args.sortie is None:
-        args.sortie = Path("runs/E056/hybride" if args.controle_pics else "runs/E056/predictions")
+        racine_sortie = Path("runs/E061" if args.e061 else "runs/E056")
+        args.sortie = racine_sortie/("hybride" if args.controle_pics else "predictions")
     if args.banc:
         base = racine()/"derived/mesures"
         args.tables.extend(sorted((base/"synthetic-cluster").glob("*_d8_6000")))
@@ -203,7 +209,7 @@ def main():
     for dossier in args.tables:
         table = ouvrir(dossier)
         exporter(args.sortie/dossier.name, *depuis_table(table, net, args.points, args.poses),
-                 controle=table if args.controle_pics else None)
+                 controle=table if args.controle_pics else None, e061=args.e061)
 
 
 if __name__ == "__main__":

@@ -5117,6 +5117,28 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   celle de meilleure mIoU moyenne sur les sept scènes Blender à plusieurs matières.
   Publier aussi les reculs. Les valeurs de développement après ce choix sont optimistes.
 
+- `b7543f6`, commandes E061 avec `--stabilite`, puis `3877b66`,
+  `.venv\Scripts\python.exe -m matseg.choix_modes`. La règle choisit `confiance_opposition`.
+  Sur les 12 scènes, 0,8936 de mIoU et 0,8390 d'ARI. Sur les sept multiples, 0,8175 de mIoU
+  contre 0,7482 pour E056. La variante à 0,8955 échoue au contrôle de couleur.
+
+### E061e. Vérification du choix figé
+
+- Avant notation, figer `confiance_opposition` dans `matseg.modes_couverts.E061`.
+  Poids E055 moyen, centres E056, comparaison relative (facteur 4, cosinus 0,50), appuis
+  de confiance E061, prolongement harmonique à 12 voisins avec poids
+  `exp(8 min(0, cos))` sur les normales. Aucun contrôle E037 pour cette comparaison.
+  Comparer E056 et E061 sur les six cas réservés et les photos de `sneakers`. Aucune
+  sélection ultérieure sur ces cas. Donner l'ARI contre la matière, la stabilité et K.
+  Distinguer une nouvelle frontière sur une forme connue d'un nouvel objet réel.
+- Préparation des photos à `0301c38`, même environnement, avec `MATSEG_HF_REVISION=labels-v3`.
+
+  ```powershell
+  .venv\Scripts\python.exe -u -m donnees assurer martine sneakers --tiers d4
+  .venv\Scripts\python.exe -u -m matseg.mesures --objet sneakers --tier d4 --points 50000
+  .venv\Scripts\python.exe -u -m matseg.partition_ouverte ../../derived/mesures/sneakers_d4_50000 --poids runs/E055/moyen-g55/meilleur.pt --sortie runs/E061/photos
+  ```
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
