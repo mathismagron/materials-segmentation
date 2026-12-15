@@ -5415,6 +5415,16 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   groupes que la prédiction E065 originale, jamais le nombre annoté. Ce dernier contrôle
   n'est pas une méthode candidate. Pas de valeur p ni d'indépendance revendiquée.
 
+- `ee37d6f`, `.venv\Scripts\python.exe -u -m matseg.temoins_s28 predire` puis
+  `.venv\Scripts\python.exe -u -m matseg.temoins_s28 noter`. Sortie `runs/E067/bilan.json`.
+  Sur la chaussure, mIoU et ARI de 0,1475 et 0,2501 pour E065, 0,0138 et −0,0001 pour
+  la permutation, 0,1228 et 0,1261 pour les positions seules à treize groupes.
+  Sur la cafetière, E065 à cinq groupes donne 0,7739 et 0,2993, les permutations
+  0,5840 et 0,4497, la position seule 0,3003 et 0,0228. L'ARI et la mIoU symétrique
+  des permutations (0,4206 contre 0,3096) dépassent E065 sur cette cafetière.
+  Ce contrôle n'élimine pas les indices liés à la couverture. Son interprétation dépend
+  du nombre de groupes retrouvés. Aucun ajustement après ce constat.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art

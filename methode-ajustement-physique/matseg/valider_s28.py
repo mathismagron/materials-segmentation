@@ -59,11 +59,28 @@ def noter(serie):
     dossier = SORTIE/serie
     bilan = {}
     if serie in ("banc", "couleur"):
-        # Certifier la conservation exacte des résultats, ou signaler tout changement.
+        from matseg import controle_couleur as cc
+        from matseg.noter_ouverte import reference_banc
+        peintures = {}
+        identiques = 0
         for nom in noms(serie):
-            with np.load(dossier/f"{nom}.npz") as r:
-                np.testing.assert_array_equal(r["e065"], r["e066"])
-        bilan = dict(identiques=len(noms(serie)))
+            with np.load(dossier/f"{nom}.npz") as r, np.load(ENTREES/serie/f"{nom}.npz") as x:
+                np.testing.assert_array_equal(r["points"], x["points"])
+                np.testing.assert_array_equal(r["ids"], x["ids"])
+                identiques += int(np.array_equal(r["e065"], r["e066"]))
+                if serie == "banc":
+                    y = reference_banc(nom, r["ids"], r["points"])
+                    bilan[nom] = score(y, r["e066"])
+                else:
+                    objet, scene, couleur = nom.split("-")
+                    cle = f"{objet}/{scene}"
+                    p, z = peintures.setdefault(cle, (r["points"], {}))
+                    np.testing.assert_array_equal(p, r["points"])
+                    z[couleur] = r["e066"]
+        for cle, (p, z) in peintures.items():
+            bilan[cle] = cc.noter(p, cle.split("/")[1], z, etendu=True)
+        bilan["identiques"] = identiques
+        print(serie, identiques, "identiques sur", len(noms(serie)))
     else:
         for nom in (OBJETS if serie in TIRAGES else noms(serie)):
             fichier = (SORTIE/"entrees" if serie in TIRAGES else ENTREES)/serie/f"{nom}.npz"
