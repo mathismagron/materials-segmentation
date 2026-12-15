@@ -5855,6 +5855,19 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   Comparer aussi l'ARI entre partages pour E061, E065 et E066. Ne pas traiter la séparation
   volontaire des secteurs comme un partage aléatoire du protocole standard.
 
+### E075b. Quel facteur suffit à modifier la décision entre A et gris ?
+
+- Après E075, accord A/gris nul pour la coupe selon x avec les secteurs séparés sur
+  les deux formes. Diagnostic sur ces deux cas sélectionnés, même partage, sans réglage.
+  Croiser les huit combinaisons de trois facteurs, normale exacte ou décalée de 1,5°,
+  bruit nul ou dépendant de l'intensité comme en E075, plafond absent ou à 0,65. Même
+  graine de bruit pour A et gris. Aucune autre peinture. Exiger la reproduction d'E075
+  dans la condition complète. Pour chaque couple, relever branche, K, ARI matière, ARI
+  entre peintures, variations des masques et des signatures. Comparer à E061 et E065.
+  Une bascule dans le cas idéal indiquerait une sensibilité même sans ces trois facteurs.
+  Une bascule avec un seul facteur suffit sur ce cas, sans prouver une cause unique.
+  Ce diagnostic partiel ne vaut pas réussite au contrôle E061e.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art

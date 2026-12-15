@@ -115,7 +115,7 @@ def rendre(geo, k, cas, nom):
     return rendre_alpha(geo, alpha, cas, nom, 6902)
 
 
-def rendre_alpha(geo, alpha, cas, nom, graine):
+def rendre_alpha(geo, alpha, cas, nom, graine, *, capteur=None):
     table, flags, (nl, nv, nh, vh) = geo
     p, i = table["points"], table["obs_point"]
     a2 = alpha[i, None]**2
@@ -125,7 +125,7 @@ def rendre_alpha(geo, alpha, cas, nom, graine):
     spec = (.04+.96*(1-vh)**5)*d*smith(nl)*smith(nv)/(4*nv)
     m = (nl/np.pi)[..., None]*peinture(p, nom)[i, None] + spec[..., None]
     m[(flags & OMBRE) != 0] = 0
-    _, _, bruit, plafond = CAS[cas]
+    bruit, plafond = CAS[cas][2:] if capteur is None else capteur
     if bruit:
         g = np.random.default_rng(graine + int(nom == "A2"))
         m += (.00035+.007*m)*g.standard_normal(m.shape)
