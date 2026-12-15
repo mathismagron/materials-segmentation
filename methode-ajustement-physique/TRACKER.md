@@ -5161,6 +5161,21 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   avec résultats séparés par dispositif. Ne pas traiter les vingt essais comme des
   objets indépendants. Aucun de ces essais ne servira à modifier le choix E061.
 
+- `96e1108`, `.venv\Scripts\python.exe -u -m matseg.controle_nombre predire` puis
+  `.venv\Scripts\python.exe -u -m matseg.controle_nombre noter`, même environnement.
+  `runs/E062/bilan.json`. K exact dans 18 cas sur 20 avec les deux méthodes. E056 puis
+  E061, mIoU de 0,9668 et 0,9614 sur sphère avec spirale, 0,5525 et 0,5497 sur calotte
+  avec anneau. L'ARI moyen entre peintures passe de 0,9764 à 0,9924. Meilleure stabilité
+  sans amélioration de justesse. Les poses et les lumières changent simultanément.
+
+### E062b. Croiser la couverture des caméras et les LED
+
+- Sans modifier aucune prédiction d'E062, réaliser aussi les deux configurations croisées,
+  sphère avec anneau et calotte avec spirale. Comparer à LED fixes pour conserver les mêmes
+  dimensions de tenseurs et les mêmes tirages aléatoires. Rapporter aussi la proportion de
+  points d'appui, la justesse sur ceux-ci et sur les autres points. La comparaison entre
+  LED change leur disposition, leur nombre et les réalisations du bruit. Aucune adaptation.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
