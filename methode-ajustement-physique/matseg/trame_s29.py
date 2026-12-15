@@ -86,12 +86,12 @@ def frontiere(z):
     return f
 
 
-def fscore(y, z, pas):
+def fscore(y, z, pas, tolerance=.50):
     a, b = frontiere(y), frontiere(z)
     if not b.any() or not a.any():
         return float(b.any() == a.any())
-    rappel = (distance_transform_edt(~b)[a]*pas/2 <= .50).mean()
-    precision = (distance_transform_edt(~a)[b]*pas/2 <= .50).mean()
+    rappel = (distance_transform_edt(~b)[a]*pas/2 <= tolerance).mean()
+    precision = (distance_transform_edt(~a)[b]*pas/2 <= tolerance).mean()
     return float(2*rappel*precision/max(1e-12, rappel+precision))
 
 

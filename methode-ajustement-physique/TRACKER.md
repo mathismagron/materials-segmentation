@@ -5803,6 +5803,16 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   au retrait affine sur 1 mm. Pour la retenir comme piste, demander plus de succès mixtes
   et au moins autant de succès uniformes qu'en E074 initial sur ces nouveaux cas.
 
+### E074c. Pourquoi 90/96 réussites sur la réserve et 0/48 sur le développement ?
+
+- Après E074b, diagnostic factoriel de la variante affine à demi-largeur 1 mm sans aucun
+  réglage. Croiser période lente (16 et 24 mm), fine (1,6, 2 et 2,4 mm), pente maximale
+  (2°, 3,5° et 7°), phase à la frontière (0, 0,7, 1,4, 2,1 et 2,8 radians), les deux pas
+  et les deux dômes. Scènes mixtes uniquement, orientation initiale, graine commune 7421.
+  360 configurations, quatre acquisitions chacune. Mesurer critère complet, critère sans
+  frontière et sensibilité à la tolérance (0,25, 0,50 et 1 mm, le seuil principal reste
+  0,50 mm). Une meilleure note à 1 mm ne change pas la décision à 0,50 mm.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
