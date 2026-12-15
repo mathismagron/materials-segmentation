@@ -9,21 +9,62 @@ Une des méthodes du projet, sur la branche `methode/ajustement-physique`. Le pr
 - Un ajustement physique par objet cherche quelques lobes de reflet partagés. Chaque point a sa propre couleur
   diffuse, ajustée pour chaque hypothèse de matériau. L'invariance à la couleur se vérifie par le contrôle d'E032,
   obligatoire pour toute méthode.
-- Un encodeur appris par point est prévu en complément. Il n'est pas commencé.
+- Un encodeur expérimental à une vue compare le point seul à son voisinage (E051 et E052).
+  Il distingue deux finitions connues en simulation. Il reste hors de la chaîne.
 
 La proposition complète est dans `proposition-methode.md`. Elle n'est pas validée par les encadrants.
 
-**Pour reprendre le travail en équipe, lire le [bilan des pics et la mission S25](bilan-pics-et-suite.md)**
-du 2026-12-14. Le [bilan du 2026-12-13](etat-et-perspectives.md) détaille les autres méthodes et le
+**Pour reprendre le travail, lire la [revue après E067 et le plan MARTINE](revue-e067-martine.md).**
+Le [bilan des pics et la mission S25](bilan-pics-et-suite.md) date du 2026-12-14.
+Le [bilan du 2026-12-13](etat-et-perspectives.md) détaille les autres méthodes et le
 calendrier jusqu'au 2027-01-26.
 
-## État au 2026-12-14
+## État au 2026-12-15
+
+**[S28, stabilité des signatures entre vues](stabilite-entre-vues.md).** E065 vérifie les
+groupes sur deux ensembles de poses. E066 utilise en plus les pics de reflet pour fusionner
+des groupes. Sur trois nouveaux tirages des mêmes photos, la mIoU moyenne vaut 0,617 sur
+la cafetière à trois matières (0,928 sans le laiton) et 0,145 contre la référence provisoire
+de la chaussure. La roche et les briques restent
+uniformes. Un autre tirage de la cafetière reste en cinq groupes. L'invariance à la couleur
+reste fragile. Les deux variantes restent expérimentales. [Commande et export PLY](stabilite-entre-vues.md#reproduire-une-segmentation).
+
+**[S27 et expériences E060 à E062](signatures-et-regroupement.md).** À centres fixes, changer
+la peinture modifie encore les attributions. La variante expérimentale `--e061` vérifie la
+couverture des groupes et propage les votes sûrs sur la surface. Sur six cas réservés à deux
+plastiques simulés, l'ARI moyen passe de 0,771 à 0,937. Trois cas satisfont tous les critères.
+Le gain ne se retrouve ni sur l'ellipsoïde à nombre variable ni sur les photos. La cafetière
+réelle reste en un groupe malgré un signal dans les signatures. E016 reste la chaîne par défaut.
+
+**[E059, couverture du reflet](segmentation-ouverte.md#couverture-du-reflet-e059).**
+Le Transformer moyen retrouve le nombre de matières sur 10 des 12 scènes Blender individuelles
+(mIoU de 0,822). Il coupe la sphère brillante et échoue sur le bol. La restriction des centres
+aux points les plus proches du reflet corrige la sphère, mais perd la bande fine et dégrade
+la séparation des cinq finitions. Le contrôle de couleur échoue sur deux plastiques simulés
+sur la forme de `lego`. Sur les photos de la cafetière à 20 000 points, E037 seul fournit
+la séparation de la variante hybride (mIoU de 0,855 avec les labels relus sans le laiton).
+Les variantes restent hors chaîne. [Commandes et historique](TRACKER.md#expériences).
 
 **E058 (2026-12-14).** Contre les labels relus de `moka_pot` (3 matières), les prédictions et l'ordre des
 méthodes d'E029 ne changent pas, E020 F reste en tête. Le laiton n'est séparé par aucune méthode. `sneakers`
-(16 matières toutes blanches) est un nouveau cas de `matseg.reel` : aucune méthode n'y sépare les matières.
-Depuis le 2026-12-15, tous les scripts notent la cafetière contre ses labels relus en trois matières
-(`etape_c.verite_moka`, option `--verite`, Q19 du [tracker](TRACKER.md#propres-à-la-méthode)).
+(16 classes annotées) est un nouveau cas de `matseg.reel`. Les méthodes d'E058 échouent sur cet objet.
+La référence de la cafetière inclut le laiton par défaut depuis l'intégration de Q19.
+Voir [Q19](TRACKER.md#propres-à-la-méthode).
+
+[Segmentation sans K fourni, E054 à E056](segmentation-ouverte.md). Un encodeur métrique produit
+128 valeurs par point. Regroupement automatique, option de contrôle physique E037 et export PLY.
+Le Transformer moyen entraîné sur Vulcan trouve le bon nombre sur les six scènes multimatériaux
+mais divise la sphère brillante uniforme. Sur les dix scènes disponibles le 2026-12-14, 9 comptes exacts sur 10
+et 0,856 de mIoU contre 0,882 pour le petit modèle. Sur la cafetière, seul le contrôle E037 sépare
+les matières à 6 000 et 20 000 points. [Lanceur PowerShell](outils/evaluer_e056.ps1). Hors chaîne.
+
+[Encodeur spatial et pilote Vulcan](encodeur-spatial.md). La correction des gains et le retrait du
+diffus dominent le résultat. Apport modeste du voisinage, recul sur les îlots et sensibilité aux gris
+extrêmes. Le pilote E053 est prêt pour un essai limité, sans soumission.
+
+[Diagnostic avant entraînement](diagnostic-entrainement.md). E049 vérifie les données et le cas à une vue.
+E050 entraîne sur CPU une sonde à deux finitions connues, hors chaîne. Elle gagne près du reflet mais
+reste trop sensible à la clarté diffuse. Commandes dans [le suivi](TRACKER.md).
 
 **E042 et E043 (2026-12-14).** Les pics d'E037 gardent le nombre de matériaux, une descente par propagation et
 séparation ([Polzehl et Spokoiny 2006](https://doi.org/10.1007/s00440-005-0464-1)) place la frontière. Contrôle
@@ -80,7 +121,7 @@ expérimentaux. E016 reste la chaîne par défaut. Voir les [fiches et commandes
 | Effet du seuil des pics | E039. Retirer le doublement du diffus évite les six fausses séparations sur huit essais à une matière, même sans correction angulaire. Calibration absolue à vérifier sur le réel |
 | Frontière adaptative et combinaison avec E016 | E042 et E043 (`matseg/pics_adaptatifs.py`). Le nombre vient des pics, la frontière d'une descente par propagation et séparation, ou d'E016 aux points exposés. Meilleures sur le contrôle et le banc, recul sur `moka_pot`. Hors chaîne |
 | Borne de séparabilité sous le dôme | E048 (`matseg/separabilite.py`). Simulation par point sur une sphère, sans données. Écart minimal séparable selon la taille de zone, les défauts de modèle et le dispositif (Q15, P8). Hors chaîne |
-| D à H. Encodeur appris, hybride, palier à une vue, validation, références | À faire |
+| D à H. Encodeur appris, hybride, palier à une vue, validation, références | E050 à E052, classification binaire simulée. E054 à E056, segmentation multivue sans K fourni. Validation indépendante sur photos à faire |
 
 Deux chaînes existent dans `matseg/chaine.py` :
 
