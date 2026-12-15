@@ -5694,6 +5694,19 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
 - Production lancée à `6757fa6`, même environnement, avec
   `.venv/Scripts/python.exe -u -m matseg.courbes_s29 large restreint ideal bruit plafond normale severe`.
 
+### E070. Les signatures aident-elles après la confirmation physique ?
+
+- Avant notation E068, répliquer E067 sur les neuf cellules à 6 000 des deux objets annotés.
+  Cinq permutations des signatures par strate (7001 à 7005), mêmes pics non permutés pour E066.
+  K libre. Témoins à K prédit par E066, k-moyennes avec les mêmes cinq graines sur XYZ,
+  normales ou couleur RVB estimée par moindres carrés lambertiens hors reflet (plus de 22°,
+  cosinus supérieur à 0,25). Compléter les couleurs manquantes par le point mesuré le plus
+  proche. Ces témoins utilisent la géométrie ou le K de la candidate, ce sont des diagnostics.
+  Inclure un seul groupe. Toutes les étiquettes sont enregistrées avant la notation.
+  Rapporter mIoU symétrique et ARI, moyenne des graines par cellule puis des neuf cellules,
+  nombre de victoires strictes simultanées d'E066 et résultats des permutations avec et sans
+  fusion. Aucun test de significativité, aucune adaptation au résultat.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
