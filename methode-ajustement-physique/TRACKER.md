@@ -5711,6 +5711,14 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   nombre de victoires strictes simultanées d'E066 et résultats des permutations avec et sans
   fusion. Aucun test de significativité, aucune adaptation au résultat.
 
+### E070b. Le témoin couleur résiste-t-il à une estimation plus robuste ?
+
+- Après E070 sur la cafetière, l'ARI de la couleur estimée vaut −0,029, étonnamment bas pour
+  une poignée noire. Deux témoins supplémentaires avant calcul, mêmes K prédits et mêmes
+  graines. Médiane RVB des mesures valides corrigées du cosinus hors reflet, bornée à [0,1],
+  et moyenne directe des photos linéaires valides (ombrage inclus). Même prolongement spatial.
+  Publier les deux sur les deux objets en complément de la première comparaison.
+
 ### E071. Les divisions sur les photos résistent-elles à un ajout diffus connu ?
 
 - Après les quatre premiers cas d'E069 (couverture large, E061 conservée 16 fois),
