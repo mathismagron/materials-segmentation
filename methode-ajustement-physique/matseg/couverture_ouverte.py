@@ -70,13 +70,13 @@ def bilan_intervention(archive, essai):
     return bilan
 
 
-def partitions(r):
+def partitions(r, bandes=3):
     """Varier uniquement les points pouvant proposer un centre."""
     args = r["points"], r["normales"], r["signatures"], r["comptes"]
     base, _, expose = partition(*args)
     np.testing.assert_array_equal(base, r["labels"])
     np.testing.assert_array_equal(expose, r["expose"])
-    proche = args[-1][:, :3].sum(1) > 0
+    proche = args[-1][:, :bandes].sum(1) > 0
     resultats = dict(base=base, proche=partition(*args, candidats=proche)[0])
     for graine in range(10):
         tirage = np.zeros_like(proche)
@@ -85,20 +85,20 @@ def partitions(r):
     return dict(**resultats, ids=r["ids"], points=args[0], appuis=expose.sum(), proches=proche.sum())
 
 
-def predire(sortie, poids):
-    net = charger(poids)
+def predire(sortie, poids, premiere=False):
+    net = None if premiere else charger(poids)
     sortie.mkdir(parents=True, exist_ok=False)
     for dossier in (ARCHIVES/"medium", SORTIE/"complement", ARCHIVES/"medium-moka-20k"):
         for fichier in sorted(dossier.glob("*/partition.npz")):
             nom = fichier.parent.name
             with np.load(fichier) as r:
-                if nom.startswith("s00_sphere_"):
+                if not premiere and nom.startswith("s00_sphere_"):
                     table = ouvrir(racine()/"derived/mesures/synthetic-cluster"/nom)
                     essai = intervention(table, net, r)
                     np.savez_compressed(sortie/f"ablation_{nom}.npz", **essai)
                     print(nom, bilan_intervention(r, essai), flush=True)
                 cle = nom if nom != MOKA else f"moka_{len(r['ids'])}"
-                np.savez_compressed(sortie/f"{cle}.npz", **partitions(r))
+                np.savez_compressed(sortie/f"{cle}.npz", **partitions(r, 1 if premiere else 3))
                 print(cle, flush=True)
 
 
@@ -136,12 +136,18 @@ def noter(sortie):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("action", choices=["predire", "noter"])
-    ap.add_argument("--sortie", type=Path, default=SORTIE/"partitions")
+    ap.add_argument("action", choices=["predire", "noter", "couleur"])
+    ap.add_argument("--premiere", action="store_true", help="E059b, première bande seule (1,5°)")
+    ap.add_argument("--sortie", type=Path)
     ap.add_argument("--poids", type=Path, default=Path("runs/E055/moyen-g55/meilleur.pt"))
     a = ap.parse_args()
+    sortie = a.sortie or SORTIE/("premiere" if a.premiere else "partitions")
     torch.set_num_threads(2)
     if a.action == "predire":
-        predire(a.sortie, a.poids)
+        predire(sortie, a.poids, a.premiere)
+    elif a.action == "couleur":
+        from matseg.couleur_ouverte import controle
+        torch.set_num_threads(6)
+        controle(a.sortie or SORTIE/"couleur", charger(a.poids))
     else:
-        noter(a.sortie)
+        noter(sortie)

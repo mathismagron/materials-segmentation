@@ -5,6 +5,16 @@ from matseg.couverture_ouverte import retraits
 from matseg.partition_ouverte import partition
 
 
+def test_table_sans_mesures_sur_certains_points():
+    from matseg.couleur_ouverte import table_simulee
+    p = np.zeros((5, 3))
+    d = dict(local=np.array([1, 1, 3]), m=np.ones((3, 5, 3)),
+             l=None, nh=None, angle_lh=None, drapeaux=None)
+    t = table_simulee(d, p, p)
+    assert t["debut"].tolist() == [0, 0, 2, 2, 3, 3]
+    assert t["rvb_E"] is d["m"]
+
+
 def test_retraits_apparies():
     angles = torch.tensor([1., 3., 6., 12., 30., 31., 32., 33., 34.]).repeat(1, 4, 1)
     nh = torch.deg2rad(angles).cos()

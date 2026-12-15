@@ -369,8 +369,8 @@ Ce que cette méthode apporte aux points ouverts du socle :
     P1 dans le socle, à proposer par une branche `docs/...` selon les résultats.
   - E045 réfute l'espoir de rattraper E037 en gardant les points sûrs d'E042 sur la cafetière à
     20 000 points. La possibilité d'un gain ailleurs reste ouverte.
-- [ ] S26. La couverture angulaire suffit-elle à déplacer la signature d'une finition uniforme ?
-  Distinguer cet effet de la sélection des centres et de la propagation des étiquettes (E059).
+- [x] S26. La couverture angulaire suffit-elle à déplacer la signature d'une finition uniforme ?
+  Oui sur la sphère brillante, intervention E059. Son rôle exact dans la partition reste ouvert.
 - [ ] S25. À quels pas de la descente les décisions divergent-elles sur les points communs des deux
   tirages de la cafetière ? Distinguer le profil angulaire propre au tirage, le voisinage géométrique
   et l'effet des poids de séparation (E046 et E047).
@@ -4892,6 +4892,41 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
 - Renoter également les sorties archivées avec et sans pics sur la cafetière selon Q19
   (`labels_2`, `labels_3` et rappel géométrique). Les deux nouvelles scènes et les labels
   viennent du dépôt de données du groupe, révision demandée `labels-v3`.
+
+- Commandes PowerShell, avec `MATERIALS_SEG_DATA` à la racine des données et
+  `MATSEG_HF_REVISION=labels-v3`. Tables et prédictions supplémentaires à `0cfed5e`,
+  puis diagnostic à `6796355`. Les autres prédictions sont les archives E056e.
+
+  ```powershell
+  .venv\Scripts\python.exe -u -c "from matseg import banc_cluster as b; [print(b.table(n,6000)[1]) for n in ('s06b_rugosite_variable','s07_bol')]"
+  .venv\Scripts\python.exe -u -m matseg.partition_ouverte ../../derived/mesures/synthetic-cluster/s06b_rugosite_variable_d8_6000 ../../derived/mesures/synthetic-cluster/s07_bol_d8_6000 --poids runs/E055/moyen-g55/meilleur.pt --sortie runs/E059/complement
+  $env:OPENBLAS_NUM_THREADS="1"
+  .venv\Scripts\python.exe -u -m matseg.couverture_ouverte predire
+  .venv\Scripts\python.exe -u -m matseg.couverture_ouverte noter
+  ```
+
+- Sorties dans `runs/E059/partitions`. Toutes les partitions de départ sont reproduites à
+  l'étiquette près. Sur 2 690 points brillants, retirer 22 477 mesures proches donne une distance
+  cosinus moyenne de 0,726 contre 0,00097 pour le témoin. 77 mesures proches restent en place.
+  Sur la sphère mate, 2 697 points, distances de 0,029 et 0,000010. Sur les douze scènes,
+  10 comptes exacts, mIoU de 0,8216 et ARI de 0,7037. La recherche à 5° conserve les deux
+  faux groupes de la sphère et les trois groupes du bol, mIoU moyenne de 0,8212. Aucun des
+  dix tirages témoins ne corrige le compte de la sphère. Sur la cafetière, la restriction
+  à 5° crée deux groupes mais l'ARI reste sous 0,04 aux deux densités avec `labels_2`.
+  Le contrôle E037 atteint 0,7174 et 0,8551 en mIoU. Le choix à 5° est écarté.
+
+### E059b. La première bande du profil suffit-elle pour découvrir les centres ?
+
+- Après E059, 935 appuis du premier groupe de la sphère ont une mesure dans la première
+  bande (jusqu'à 1,5°), aucun des 498 appuis du second. Essai exploratoire choisi sur cet
+  échec. Même protocole de recherche des centres et mêmes dix témoins, en ne changeant
+  que la bande admissible. Vérifier les douze scènes et les deux densités sur la cafetière.
+  Un meilleur compte ne justifie pas à lui seul la variante.
+- Contrôle E032 de la référence et des deux variantes, sur les géométries `rock_d8` et
+  `lego_d8` à 6 000 points. Une et deux matières, peintures A, B et gris. Même simulation
+  hors famille et même graine que E032. Relever les ARI entre peintures et contre la matière.
+  Ces objets servent ici de géométries, aucune conclusion sur leurs matières réelles.
+  Ne retenir aucune variante qui fragmente une matière ou échoue au contrôle de couleur.
 
 ## Bibliographie
 
