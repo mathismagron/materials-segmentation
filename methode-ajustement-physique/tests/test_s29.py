@@ -145,6 +145,15 @@ def test_pieces_sans_reappariement():
     assert pieces(p, y, z) == dict(bouton=1, bouton_retrouves=0, poignee=2, poignee_retrouves=2)
 
 
+def test_effectifs_laiton():
+    from matseg.planche_s29 import appuis_laiton
+    y = np.full(5000, 2)
+    nb = np.zeros((3, 5000, 5), int)
+    nb[:2, :, 0] = 1
+    assert appuis_laiton(y, nb) == dict(laiton=5000, laiton_appuis=5000, laiton_a=5000,
+                                        laiton_b=0, laiton_modes=4000, minimum_mode=60)
+
+
 def test_assemblage_par_point():
     c = FORMES["cuvette"]
     g = geometrie(c, "large", 50, 7301)

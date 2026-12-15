@@ -48,6 +48,19 @@ def pieces(p, y, z):
     return bilan
 
 
+def appuis_laiton(y, nb):
+    """Rejouer les indices de partition_ouverte.modes, sans calculer de nouveaux groupes."""
+    appui = appuis(nb[0])[2]
+    selection = y[appui]
+    if len(selection) > 4000:
+        selection = selection[np.random.default_rng(56).choice(len(selection), 4000, replace=False)]
+    return dict(laiton=int((y == 2).sum()), laiton_appuis=int((appui & (y == 2)).sum()),
+                laiton_a=int((appuis(nb[1])[1] & (y == 2)).sum()),
+                laiton_b=int((appuis(nb[2])[1] & (y == 2)).sum()),
+                laiton_modes=int((selection == 2).sum()),
+                minimum_mode=max(4, int(np.ceil(.015*len(selection)))))
+
+
 def regions(nom):
     d = SORTIE/nom
     p = np.load(racine()/"derived/mesures"/(nom+"_50000")/"points.npy")
@@ -57,6 +70,12 @@ def regions(nom):
     with np.load(d/f"entrees_{PARTAGES[0]}.npz") as r:
         vu, expose, _ = appuis(r["comptes"][0])
         indices = r["ids"]
+    comptes = {}
+    if nom == "moka_pot_d8":
+        for s in PARTAGES:
+            with np.load(d/f"entrees_{s}.npz") as r:
+                np.testing.assert_array_equal(indices, r["ids"])
+                comptes[s] = r["comptes"]
     for cle in lire(d/"bilan.json")["notes"]:
         if cle.startswith("demi"):
             continue
@@ -71,6 +90,8 @@ def regions(nom):
                     b["ari_"+zone] = score(y[ids][masque], a["e066"][masque])["ari"]
             if nom == "moka_pot_d8":
                 b.update(pieces(p[ids], y[ids], a["e066"]))
+                s = int(cle.split("_")[-1])
+                b.update(appuis_laiton(y[ids], comptes[s][:, j]))
             yield b
 
 
