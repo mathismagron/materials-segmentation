@@ -19,6 +19,11 @@ Règles :
 
 Bilan d'ensemble, leçons et perspectives : [etat-et-perspectives.md](etat-et-perspectives.md).
 
+[S27 et expériences E060 à E062d](signatures-et-regroupement.md). La variante E061
+progresse sur les six cas simulés à deux matières mais échoue au transfert sur les photos.
+Sur la cafetière réelle, la similarité entre signatures contient une information que le
+regroupement en un seul mode perd. Aucune modification de la chaîne par défaut.
+
 E059 à E059c, [résultats de la segmentation ouverte](segmentation-ouverte.md#couverture-du-reflet-e059).
 Le banc de douze scènes est complet pour le Transformer moyen. La couverture change la
 signature du vernis et le choix des centres. Aucun filtre testé ne tient tous les contrôles.
@@ -378,6 +383,9 @@ Ce que cette méthode apporte aux points ouverts du socle :
 - [x] S27. Sur les deux plastiques simulés sur `lego`, le changement de peinture déplace-t-il
   les centres ou modifie-t-il déjà l'attribution à centres fixés ? Les deux, avec un effet
   plus fort des observations à centres fixés (E060).
+- [ ] S28. Peut-on exploiter les relations entre signatures repérées en E062d pour
+  distinguer plusieurs matières réelles sans couper les objets uniformes ? Vérifier la
+  stabilité sur des vues distinctes et isoler la contribution du relief fin.
 - [ ] S25. À quels pas de la descente les décisions divergent-elles sur les points communs des deux
   tirages de la cafetière ? Distinguer le profil angulaire propre au tirage, le voisinage géométrique
   et l'effet des poids de séparation (E046 et E047).
@@ -484,6 +492,7 @@ qui sont propres à cette méthode.
 | 2026-12-14 | Lire les données par le paquet commun `donnees` (`matseg/sources.py`) : téléchargement depuis le dépôt Hugging Face du projet de ce qui manque, banc par défaut `synthetic-cluster`, provenance notée dans les `scores.json`. `matseg.reel` note `moka_pot` avec ses labels publiés (version 1) à la place d'`etape_c.annoter_moka`. Les labels en version 0 ne servent pas à noter | Demande de xelema : lancer le banc et les objets réels sans copier les données à la main, avec les mêmes données pour tout le groupe. Le dépôt a été publié depuis `synthetic-cluster`, qui garde les chiffres et les caches des fiches précédentes |
 | 2026-12-15 | Vérité de la cafetière pour la notation : les labels relus, laiton sans avis (`labels_2`), par `etape_c.verite_moka`, dans tous les scripts. `--verite geometrique` rejoue E015 à E047. `reel` garde les 3 matières comme score principal et ajoute `labels_2`. Remplace l'annotation géométrique d'`annoter_moka` comme vérité par défaut (Q19) | Décision de xelema après E058 : même convention métal ou plastique que l'annotation, accord de 97,8 %, ordre des méthodes inchangé. Aucune méthode ne sépare le laiton, qui tasserait les écarts en 3 matières |
 | 2026-12-15 | Conserver les règles E056 comme référence expérimentale, sans adopter les filtres E059 à E059c | Le filtre à 1,5° corrige la sphère mais perd la bande fine. Le contrôle E032 échoue sur deux plastiques simulés sur la géométrie de `lego`. Aucun changement de E016 |
+| 2026-12-15 | Conserver `confiance_opposition` comme variante expérimentale E061. E056 reste la référence de ce comparatif et E016 la chaîne par défaut | Le gain sur les plastiques simulés ne se généralise ni à l'ellipsoïde ni aux deux objets réels. Le contrôle de couleur échoue encore sur trois des six cas réservés |
 
 ## Journal
 
@@ -1426,6 +1435,21 @@ qui sont propres à cette méthode.
   E061 et E061b testent une correction du regroupement et de la propagation. Les labels
   de la chaussure et les photos d4 ont été téléchargés par le paquet commun, révision
   `labels-v3`, commit de données `36c5aa96049e3c9cc8c260689b9d8c5b474979a5`.
+- Sélection de la variante sur le développement, puis vérifications E061e et E062 à
+  E062d sans réajustement. [Bilan et limites](signatures-et-regroupement.md). Suite en S28.
+  À `85cc778`, la commande d'export E061 reproduit les points et les partitions du bol
+  et de la chaussure. La figure est dans `runs/E061/comparaison.png`.
+
+  ```powershell
+  .venv\Scripts\python.exe -u -m matseg.partition_ouverte ../../derived/mesures/synthetic-cluster/s07_bol_d8_6000 ../../derived/mesures/sneakers_d4_50000 --e061 --sortie runs/E061/controle_cli
+  .venv\Scripts\python.exe -u -m matseg.noter_ouverte --predictions runs/E061/controle_cli --partitions-seules
+  .venv\Scripts\python.exe -m matseg.planche_s27
+  ```
+
+- `03e9daa`, `.venv\Scripts\python.exe -m pytest -q -rs` donne 118 tests réussis.
+  Nouvelle exécution des deux premières commandes en remplaçant `controle_cli` par
+  `controle_final`. Les neuf tableaux de chaque export sont identiques aux précédents.
+  Points et groupes reproduisent exactement les prédictions d'E061d et E061e.
 
 ## Expériences
 
@@ -1482,6 +1506,10 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E046 | 2026-12-14 | Le plafond du nombre de voisins explique-t-il le recul à forte densité ? | Non. Passer à 8 333 voisins change 3 étiquettes sur 20 000 |
 | E047 | 2026-12-14 | Le recul vient-il du choix des taux des groupes ? | Non. L'échange des taux ne change que 3 étiquettes sur 20 000 |
 | E058 | 2026-12-14 | Les méthodes d'E029 contre les labels relus de `moka_pot`, et sur `sneakers` ? | Prédictions et ordre inchangés sur la cafetière, E020 F en tête, laiton jamais séparé. `sneakers` : 1 à 3 groupes, mIoU de 0,049 au mieux |
+| E059 | 2026-12-15 | Restreindre les candidats aux points très proches du reflet ? | Sphère brillante corrigée, bande fine perdue, échec du contrôle de couleur |
+| E060 | 2026-12-15 | Signatures ou centres ? | Sur les briques, 477 écarts à centres gris fixés et 100 en changeant seulement les centres |
+| E061 | 2026-12-15 | Le contrôle des modes suivi de la propagation améliore-t-il le résultat ? | Sur six cas simulés réservés, trois réussites contre une. Aucun gain sur photos |
+| E062 | 2026-12-15 | Le gain tient-il avec une à cinq matières ? | Sur l'ellipsoïde, mIoU de 0,749 à 0,742. Les vues restreintes pénalisent les deux méthodes |
 
 Gabarit d'une fiche :
 
@@ -5212,6 +5240,14 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   624, moyenne par ancre puis par matière puis par objet. Comparer les signatures brutes,
   les propositions lissées d'E056 et les normales seules. Signaler les exclusions. Mesure
   de classement locale à chaque objet, sans interprétation en score de segmentation.
+- `03e9daa`, `.venv\Scripts\python.exe -m matseg.classement_appuis`.
+  `runs/E062/classement.json`. Les signatures lissées classent correctement 94,0 %, 98,6 %
+  et 95,9 % des comparaisons pondérées sur les briques, la roche et la cafetière simulées.
+  Sur les photos de la cafetière, 79,3 % en brut, 83,6 % après lissage, 45,3 % avec les
+  normales seules. Tous les appuis annotés sont comparables sur ces quatre cas. Sur la
+  chaussure, 63,1 %, 67,2 % et 48,6 %, sur 4 149 appuis sur 4 162, 15 matières sur 16.
+  La similarité est informative même quand E056 fusionne tout. La séparabilité sans
+  supervision reste à démontrer. La géométrie peut aussi contribuer à ces scores.
 
 ## Bibliographie
 
@@ -5367,10 +5403,12 @@ ou des extraits, sauf mention :
 
 ## Prochaines étapes
 
-Après E059, isoler la source de l'échec sur `lego` (S27). Estimer les centres sur gris, les
-figer pour A et B, puis comparer avec les centres réestimés sur chaque coloration. Garder les
-points et le bruit fixes. Comparer aux résultats sur `rock`. Tester ensuite une géométrie
-réservée et un autre objet réel annoté avant de conclure sur le transfert.
+Après E062d, S28. Tester des groupes fondés sur la similarité relative des signatures et
+leur stabilité entre sous-ensembles de poses. Comparer aux normales seules, au relief fin
+et à E037. Mesurer les pertes sur les matières rares et sous faible couverture. Garder
+les témoins uniformes et les contrôles d'invariance à l'albédo. Aucun K fourni ni seuil
+par objet. Réserver de nouvelles vérifications indépendantes avant tout choix et conserver
+les résultats E061e et E062 comme historique, sans les réutiliser pour régler les seuils.
 La reprise GPU en cas d'interruption reste à vérifier.
 Garder JEPA pour une comparaison ultérieure à données identiques. Aucun gain du grand modèle démontré.
 Le [guide](segmentation-ouverte.md) donne les commandes.

@@ -20,6 +20,13 @@ calendrier jusqu'au 2027-01-26.
 
 ## État au 2026-12-15
 
+**[S27 et expériences E060 à E062](signatures-et-regroupement.md).** À centres fixes, changer
+la peinture modifie encore les attributions. La variante expérimentale `--e061` vérifie la
+couverture des groupes et propage les votes sûrs sur la surface. Sur six cas réservés à deux
+plastiques simulés, l'ARI moyen passe de 0,771 à 0,937. Trois cas satisfont tous les critères.
+Le gain ne se retrouve ni sur l'ellipsoïde à nombre variable ni sur les photos. La cafetière
+réelle reste en un groupe malgré un signal dans les signatures. E016 reste la chaîne par défaut.
+
 **[E059, couverture du reflet](segmentation-ouverte.md#couverture-du-reflet-e059).**
 Le Transformer moyen retrouve le nombre de matières sur 10 des 12 scènes Blender individuelles
 (mIoU de 0,822). Il coupe la sphère brillante et échoue sur le bol. La restriction des centres
