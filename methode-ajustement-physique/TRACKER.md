@@ -1553,6 +1553,10 @@ qui sont propres à cette méthode.
   Réunion des historiques à `f6d8e52`. Mise à jour du test de notation ouverte pour Q19.
   Mathis demande de poursuivre le plan de la revue. Réserver `plate` et `straw_hat` en d8,
   exclus des calculs de développement. Aucune notation sur leur version 0.
+- `noter_ouverte` reconnaît les deux noms en d8, exige une référence relue et refuse un
+  chapeau où le tirage ne permet pas de mesurer la distinction prévue. Tests sur données
+  factices uniquement. Ne pas ajouter ces objets par défaut au lanceur historique `reel`.
+  L'accord indépendant des annotateurs reste nécessaire pour interpréter les futurs scores.
 
 ## Expériences
 

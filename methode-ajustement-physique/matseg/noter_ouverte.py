@@ -29,6 +29,20 @@ def mesurer(y, labels):
                 unique=float(t.sum(1).max()/t.sum()/len(t)), iou=scores.tolist())
 
 
+def reference_reservee(objet, points):
+    """Ne pas confondre un brouillon ou une référence absente avec un objet uniforme."""
+    from matseg.sources import labels_martine
+
+    y, fiche = labels_martine(objet, "d8", points)
+    if y is None or not fiche or fiche.get("version", 0) < 1:
+        raise ValueError(f"{objet} : une annotation relue de version 1 au moins est requise")
+    if y.shape != (len(points),) or not np.any(y >= 0):
+        raise ValueError(f"{objet} : référence vide ou non alignée")
+    if objet == "straw_hat" and np.unique(y[y >= 0]).size < 2:
+        raise ValueError("straw_hat : vérifier le ruban et le tressage avant toute notation")
+    return y, fiche
+
+
 def noter(dossier, verite=None):
     from matseg import etape_c
 
@@ -41,6 +55,8 @@ def noter(dossier, verite=None):
         with np.load(chemin) as r:
             if objet == "moka_pot":
                 y = etape_c.verite_moka(r["points"], verite)
+            elif objet in ("plate", "straw_hat"):
+                y, fiche = reference_reservee(objet, r["points"])
             elif objet == "sneakers":
                 from matseg.sources import labels_martine
                 y, fiche = labels_martine("sneakers", "d4", r["points"])
@@ -55,7 +71,7 @@ def noter(dossier, verite=None):
             scores[objet] = mesurer(y, r["labels"])
             if objet == "moka_pot":
                 scores[objet]["verite_moka"] = verite or etape_c.VERITE_MOKA
-            elif objet == "sneakers":
+            elif objet in ("sneakers", "plate", "straw_hat"):
                 scores[objet]["version"] = fiche["version"]
                 scores[objet]["indices_matieres"] = np.unique(y[y >= 0]).tolist()
             scores[objet]["exposes"] = int(r["expose"].sum())

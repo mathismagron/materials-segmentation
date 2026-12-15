@@ -7,6 +7,7 @@ from matseg.echelle import ECHELLE_RVB
 from matseg.noter_s29 import accord, condition, METHODES
 from matseg.ajout_s29 import ajouter
 from matseg.temoins_s29 import couleur
+from matseg.noter_ouverte import noter
 
 
 def test_tirages():
@@ -78,3 +79,27 @@ def test_ajout_masque_et_diffus():
     c, vu = couleur(t, np.arange(40))
     c2, _ = couleur(a, np.arange(40))
     np.testing.assert_allclose((c2-c)[vu], .16, atol=1e-5)
+
+
+@pytest.mark.parametrize("objet", ["plate", "straw_hat"])
+def test_reserve_sans_donnees_reelles(tmp_path, monkeypatch, objet):
+    from matseg import sources
+    d = tmp_path / (objet+"_d8_50000")
+    d.mkdir()
+    y = np.array([0, 0, int(objet == "straw_hat"), -1])
+    np.savez(d/"partition.npz", points=np.zeros((4, 3)), labels=y.clip(0), expose=np.ones(4, bool))
+    for version in (0, 1):
+        def simuler(nom, tier, points):
+            assert (nom, tier) == (objet, "d8")
+            return y, {"version": version}
+        monkeypatch.setattr(sources, "labels_martine", simuler)
+        if version == 0:
+            with pytest.raises(ValueError, match="relue"):
+                noter(tmp_path)
+        else:
+            b = noter(tmp_path)[objet]
+            assert b["miou"] == 1 and b["notes"] == 3 and b["version"] == 1
+    if objet == "straw_hat":
+        y[2] = 0
+        with pytest.raises(ValueError, match="ruban"):
+            noter(tmp_path)
