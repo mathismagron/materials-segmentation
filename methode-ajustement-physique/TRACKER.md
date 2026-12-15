@@ -5679,6 +5679,16 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
 - Production lancée à `8327c6a`, avec `MATERIALS_SEG_DATA` défini, `MATSEG_HF_REVISION=labels-v3`
   et `OPENBLAS_NUM_THREADS=1`. Commande `.venv/Scripts/python.exe -u -m matseg.stabilite_s29 moka_pot_d8 sneakers_d4 rock_d8 lego_d8`.
 
+### E068b. L'échec dense de la cafetière vient-il du choix de branche ?
+
+- Après notation, un cas à 20 000 points donne un ARI de 0,085 au lieu de 0,845 ou 0,830
+  aux deux autres partages sur les mêmes points. Diagnostic rétrospectif sur toutes les
+  neuf cellules denses de la cafetière. Rejouer E066 et exiger les partitions archivées.
+  Calculer aussi, avant la nouvelle notation, le résultat si on poursuit systématiquement
+  après E061, en gardant la règle large ou locale et les mêmes pics. Rapporter le gain
+  dans la cellule défaillante et les éventuels autres changements. Ne pas déduire une
+  nouvelle règle de sélection de cet objet. Comparaison géométrique historique en annexe.
+
 ### E069. S29, interventions sur la couleur des surfaces courbes
 
 - Avant calcul, 2026-12-15. Poids et règles de S28 figés. Deux surfaces quadratiques inédites,
