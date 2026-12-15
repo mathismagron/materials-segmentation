@@ -7,20 +7,26 @@ Une des méthodes du projet, sur la branche `methode/ajustement-physique`. Le pr
 
 - On rassemble, pour chaque point de la surface, toutes ses mesures sur toutes les vues et toutes les LED.
 - Un ajustement physique par objet cherche quelques lobes de reflet partagés. Chaque point a sa propre couleur
-  diffuse, ajustée pour chaque hypothèse de matériau. L'invariance à la couleur se vérifie par le contrôle d'E032,
-  obligatoire pour toute méthode.
+  diffuse, ajustée pour chaque hypothèse de matériau. Le contrôle E032 mesure l'effet d'un changement
+  de peinture sur les résultats. L'albédo est utilisable à toutes les étapes (précision de Mathis, S30).
 - Un encodeur expérimental à une vue compare le point seul à son voisinage (E051 et E052).
   Il distingue deux finitions connues en simulation. Il reste hors de la chaîne.
 
 La proposition complète est dans `proposition-methode.md`. Elle n'est pas validée par les encadrants.
 
-**Pour reprendre le travail, lire les [résultats S29 et les priorités](controles-s29.md).**
+**Pour reprendre le travail, lire le [plan S30, idées de Mathis](plan-s30-idees-mathis.md).**
+Le [bilan S29](controles-s29.md) rassemble les derniers résultats mesurés.
 La [revue après E067](revue-e067-martine.md) présente le plan MARTINE initial.
 Le [bilan des pics et la mission S25](bilan-pics-et-suite.md) date du 2026-12-14.
 Le [bilan du 2026-12-13](etat-et-perspectives.md) détaille les autres méthodes et le
 calendrier jusqu'au 2027-01-26.
 
 ## État au 2026-12-15
+
+**[S30, idées de Mathis](plan-s30-idees-mathis.md).** Deux pistes à tester. Découper par
+couleur puis regrouper les régions par matériau, et mesurer les fréquences spatiales sous
+plusieurs éclairages. Comparer l'apport de l'albédo au découpage, à la fusion et aux deux.
+Plan proposé, sans nouveau résultat ni changement de la chaîne par défaut.
 
 **[S29, contrôles E068 à E075b](controles-s29.md).** Sur la cafetière à trois matières,
 E066 dépasse E037 à 6 000 points (ARI moyen de 0,873 contre 0,624) et passe derrière

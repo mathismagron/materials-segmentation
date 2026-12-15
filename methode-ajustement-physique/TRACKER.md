@@ -408,6 +408,11 @@ Ce que cette méthode apporte aux points ouverts du socle :
   d'E063 n'isole pas le relief fin. Son apport propre reste ouvert en S29.
 - [ ] S29. Comment vérifier l'invariance à l'albédo quand les divisions d'E064 se
   déclenchent, et séparer le relief fin des variations de couverture, d'ombre et de bruit ?
+  Les essais E071 et E075b isolent une partie des effets. Le contrôle mesure la robustesse.
+  La rectification de Mathis en S30 autorise l'usage de l'albédo.
+- [ ] S30. Quand l'albédo aide-t-il à découper, fusionner et estimer le nombre de matériaux ?
+  Les fréquences locales sous plusieurs LED apportent-elles une information de relief
+  complémentaire ? [Idées de Mathis et plan expérimental](plan-s30-idees-mathis.md).
 - [ ] Quelles distinctions de la V4 de `sneakers` sont reproductibles entre deux personnes
   sans préannotation affichée ? [Protocole proposé](revue-e067-martine.md#la-chaussure-a-trois-limites-distinctes).
 - [ ] S25. À quels pas de la descente les décisions divergent-elles sur les points communs des deux
@@ -520,6 +525,7 @@ qui sont propres à cette méthode.
 | 2026-12-15 | Conserver `confiance_opposition` comme variante expérimentale E061. E056 reste la référence de ce comparatif et E016 la chaîne par défaut | Le gain sur les plastiques simulés ne se généralise ni à l'ellipsoïde ni aux deux objets réels. Le contrôle de couleur échoue encore sur trois des six cas réservés |
 | 2026-12-15 | Garder E066 avec confirmation par pics comme variante expérimentale pour les prochains contrôles sur photos. Aucune modification de la chaîne E016 | Le gain se répète sur trois tirages de la cafetière et de la chaussure. E066 échoue sur une autre division des vues. Les divisions seules restent sensibles à la couleur |
 | 2026-12-15 | S29, garder les règles de sélection et les variantes E066 à E075b expérimentales. Conserver E016 par défaut. Réserver `plate` et `straw_hat` en d8, sans changer le socle | Le bénéfice sur la cafetière change avec la densité. La chaussure permet de mesurer l'instabilité sans dépendre de sa référence. Les préannotations des deux objets réservés ne suffisent pas pour une validation |
+| 2026-12-15 | S30. L'albédo peut intervenir à toute étape de la segmentation, y compris dans la fusion et le choix de K. Cette précision remplace pour la suite la restriction envisagée dans S24 sur les seuls contours incertains | Rectification de Mathis. Mesurer l'utilité de chaque indice face aux matériaux de référence. Les anciennes fiches gardent leur protocole |
 
 ## Journal
 
@@ -1565,6 +1571,15 @@ qui sont propres à cette méthode.
   et du nombre d'appuis de laiton. Les tableaux contiennent 400 lignes de scores, 736
   accords et 72 relevés par région. Voir le [bilan S29](controles-s29.md) pour les limites,
   les commandes et les propositions à discuter.
+
+### 2026-12-15. Plan S30, idées de Mathis
+
+- Codex pour Mathis, branche `docs/idees-mathis-s30` depuis le bilan `05848eb`.
+  Mathis propose la sursegmentation par couleur suivie d'une fusion par matériau et
+  l'analyse fréquentielle des textures. [Plan détaillé](plan-s30-idees-mathis.md).
+- Mathis précise que l'albédo est libre d'usage. La [proposition de correction du socle](https://github.com/mathismagron/materials-segmentation/blob/b123a73b0f1f259ae4ac1bc35396045ede47027f/PROJET.md)
+  est sur `docs/albedo-mathis`. La formulation de P1 dans cette branche de méthode
+  est antérieure à la correction. Aucune expérience lancée, aucun changement de code.
 
 ## Expériences
 
@@ -6115,6 +6130,11 @@ ou des extraits, sauf mention :
   (https://doi.org/10.1109/TPAMI.2016.2623613). BRDF de chaque pixel dans un dictionnaire.
 
 ## Prochaines étapes
+
+**[S30, idées de Mathis](plan-s30-idees-mathis.md)**. Préparer sur les mêmes scènes
+le diagnostic de fusion idéale et le test de l'impression face au relief. Puis croiser
+les usages de l'albédo et l'apport des fréquences. Les numéros E076 à E082 sont proposés.
+Figer les lots et les critères avant exécution. Maintenir les réserves MARTINE de S29.
 
 Priorités après [S29](controles-s29.md#suite-proposée), 2026-12-15. Traiter séparément
 les demi-vues sans appui commun et les décisions proches du seuil de séparation. Puis
