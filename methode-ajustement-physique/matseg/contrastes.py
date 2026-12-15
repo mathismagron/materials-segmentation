@@ -23,13 +23,14 @@ def champs(r, mode):
     if mode == "normales":
         return [(r["normales"].astype(float), np.ones(len(r["points"]), bool))]*3
     donnees = []
-    for z, nb, texture in zip(r["signatures"], r["comptes"], r["variation"]):
+    for i, (z, nb) in enumerate(zip(r["signatures"], r["comptes"])):
         vu, expose, _ = appuis(nb)
         masque = expose
         h = np.column_stack([np.log1p(nb), nb > 0]).astype(float)
         if mode == "comptes":
             x, masque = h, vu
         elif mode == "dispersion":
+            texture = r["variation"][i]
             x, masque = texture[:, :1], texture[:, 1] >= 2
         elif mode in ("brut", "corrige"):
             x = z.astype(float)

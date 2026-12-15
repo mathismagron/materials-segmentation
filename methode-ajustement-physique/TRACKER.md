@@ -5330,6 +5330,39 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   Vérifier la possibilité d'un choix commun par la concentration des signatures à l'intérieur
   des groupes. Sans label de référence pour le calcul de ces indicateurs.
 
+- `cfafd94`, `.venv\Scripts\python.exe -u -m matseg.cohesion $serie` pour
+  `developpement` et `banc`, `runs/E064/cohesion_<serie>.json`. Cohésion moyenne 0,801
+  sur la cafetière, 0,842 sur la chaussure et 0,776 sur les briques, de 0,871 à 0,998 sur
+  les rendus. La roche atteint 0,975 malgré trois groupes, dont les attributions ne sont
+  pas stables (ARI 0,140). Sur le bol, ARI de 0,147 malgré une séparation utile.
+  La stabilité point par point est insuffisante comme critère unique. Les moyennes par
+  groupe d'une moitié à l'autre semblent plus stables sur le bol que sur la roche.
+
+### E065. S28, règle commune de sélection et vérification après gel
+
+- Geler avant notation la règle suivante, informée par E063 et E064. Garder la proposition
+  E061 si la moyenne des cosinus aux centres atteint 0,85 et si les centres recalculés
+  sur les appuis de chaque moitié de vues restent distincts au sens d'E056 (cosinus
+  inférieur à 0,72 pour chaque paire, au moins cinq appuis par groupe). Sinon choisir
+  la division corrigée à 36 pas avec coupe de graphe quand la première coupure explique
+  au moins 70 % de la variance de son axe et satisfait les contrôles d'E064. En l'absence
+  de ce contraste dominant, utiliser la division brute à 12 pas sans coupe. La dispersion
+  loin du reflet n'entre pas dans cette première règle, vu le contre-exemple de la cafetière.
+- Ces seuils sont des choix de développement sur peu d'objets. Il faut publier séparément
+  les deux variantes à échelle fixe, le choix commun et les références E056, E061 et E037.
+  Aucun ajustement après consultation de la réserve, de la densité ou des tests de couleur.
+  Mesurer mIoU des matières annotées, ARI, K et aussi somme des IoU appariées divisée par
+  le plus grand des deux nombres de groupes pour rendre visibles les groupes en trop.
+  Garder les deux annotations relues de la cafetière. Vérifier la prédiction sur tous les
+  points et rapporter l'accord des partitions entre densités aux indices communs.
+- Principaux critères de progrès sur le tirage réservé, améliorer à la fois mIoU et ARI
+  contre E061 sur les deux objets annotés, conserver un seul groupe sur les témoins.
+  Comparer aussi au meilleur contrôle physique E037 de S27 et aux méthodes historiques
+  d'E058 sans présenter une amélioration sur E061 comme un record du projet.
+  À part, comparer à E061 sur les douze rendus et vérifier E032 avec les quatre acquisitions.
+  Les prédictions du banc et du contrôle de couleur utilisent la règle commune. Aucune
+  validation sur un nouvel objet physique n'est revendiquée.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
