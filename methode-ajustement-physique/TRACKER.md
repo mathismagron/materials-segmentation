@@ -5729,6 +5729,19 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   Noter séparément les variations des signatures, des masques, du choix et des pics. Une
   partition stable peut rester fausse. Vérifier la reproduction de l'original contre E066.
 
+### E072. Une partition représentative des trois partages stabilise-t-elle E066 ?
+
+- Après observation des choix et votes E068 de la cafetière, avant ouverture des notes,
+  le premier tirage à 20 000 points garde E061 une fois sur trois malgré K égal à deux partout.
+  Essai exploratoire sur les prédictions d'E068. À tirage et densité fixes, choisir parmi
+  les trois partitions E066 celle dont l'ARI moyen avec les deux autres est maximal sur
+  tous les points, premier partage en cas d'égalité. Ni mélange de labels ni nouveau seuil.
+- Comparer à la moyenne des trois partages et au premier seul. Mesurer l'ARI entre tirages
+  sur le noyau, entre densités sur les 6 000 points imbriqués, la mIoU symétrique et l'ARI
+  contre les annotations. Vérifier les deux témoins. Garder comme piste seulement si
+  l'accord moyen entre tirages augmente aux deux densités sur les deux objets annotés
+  sans recul moyen en mIoU symétrique et ARI ni perte sur les témoins. Aucun test indépendant.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
