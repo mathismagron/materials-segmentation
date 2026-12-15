@@ -4866,6 +4866,27 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   puisqu'aucune ne lit le relief fin. Suite : décider de la vérité des autres scripts de la cafetière (Q19), et
   traiter le relief fin avant de juger une méthode sur `sneakers`.
 
+### E059. La couverture du reflet crée-t-elle une matière artificielle ?
+
+- 2026-12-15, Codex pour Mathis, branche `exp/E059-couverture-reflet`. Protocole avant mesure.
+  Reprendre les poids E055 moyen et les seuils E056e sans réentraînement. Sur la sphère
+  brillante uniforme, croiser les deux groupes avec le nombre de mesures à 5° et à 10°.
+  Pour les mêmes points, enlever des mesures à 5° ou moins et comparer au retrait du même
+  nombre par pose entre 5° et 22°. Garder les mêmes poses et la même estimation du diffus,
+  sinon exclure la pose de l'intervention. Comparer les distances cosinus à la signature
+  initiale et le rapprochement du groupe le moins couvert, sur les points touchés.
+  Répéter sur la sphère mate comme témoin. Une association spatiale seule ne suffit pas.
+- Essai hors chaîne. Réserver la découverte des centres aux appuis avec au moins une mesure
+  à 5° ou moins, sans changer l'attribution aux points ni les signatures. Si moins de cinq
+  appuis de ce type, revenir à E056. Comparer à E056 et à un tirage aléatoire du même nombre
+  d'appuis (graines 0 à 9). Vérifier que la sphère reste entière sans perdre de matière sur les
+  six scènes multiples. Donner K, mIoU et ARI, y compris les reculs. Évaluer aussi la rugosité
+  variable et le bol, encore jamais passés dans E056, et la cafetière à 6 000 et 20 000 points.
+  Conserver séparément les prédictions avant notation. Aucun changement de la chaîne E016.
+- Renoter également les sorties archivées avec et sans pics sur la cafetière selon Q19
+  (`labels_2`, `labels_3` et rappel géométrique). Les deux nouvelles scènes et les labels
+  viennent du dépôt de données du groupe, révision demandée `labels-v3`.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
