@@ -5176,6 +5176,23 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   points d'appui, la justesse sur ceux-ci et sur les autres points. La comparaison entre
   LED change leur disposition, leur nombre et les réalisations du bruit. Aucune adaptation.
 
+- 2026-12-15, `f29ee91`. `.venv\Scripts\python.exe -u -m matseg.controle_nombre predire --croiser`
+  puis `.venv\Scripts\python.exe -u -m matseg.controle_nombre noter --croiser`.
+  `runs/E062/croises/bilan.json` reprend aussi les vingt partitions précédentes.
+  mIoU E056 et E061 sur sphère avec anneau de 0,9271 et 0,9040, sur calotte avec spirale
+  de 0,5498 et 0,5534. Sur les quarante essais, 33 puis 34 nombres corrects et mIoU de
+  0,7490 puis 0,7421. À plusieurs matières, l'ARI moyen d'E061 sur calotte avec spirale
+  vaut 0,989 sur les appuis et 0,078 ailleurs. Sur cette forme, la restriction des poses
+  pénalise nettement les deux méthodes, quel que soit le montage lumineux.
+
+### E062c. Les matières manquantes ont-elles des appuis ?
+
+- Après E062b, compter les appuis de chaque matière de référence sur les quarante essais
+  simulés et les photos de la cafetière (6 000 et 20 000 points, laiton sans avis) et de
+  la chaussure (6 000 points). Mesurer aussi l'ARI sur les seuls appuis réels. Distinguer
+  une matière jamais représentée parmi les appuis d'un échec de séparation malgré leur
+  présence. Lecture des partitions enregistrées uniquement, sans réglage ni réestimation.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art

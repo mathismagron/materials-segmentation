@@ -185,14 +185,16 @@ def main():
 
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("tables", type=Path, nargs="*")
-    ap.add_argument("--banc", action="store_true", help="Tables déjà construites du banc et de MARTINE")
+    ap.add_argument("--banc", action="store_true", help="Tables d8 déjà construites du banc et de MARTINE")
     ap.add_argument("--poses", type=int, nargs="+")
     ap.add_argument("--controle-pics", action="store_true")
     ap.add_argument("--e061", action="store_true", help="Vérification des modes et propagation harmonique")
     ap.add_argument("--sortie", type=Path)
-    ap.add_argument("--poids", type=Path, default=Path("runs/E055/local/meilleur.pt"))
+    ap.add_argument("--poids", type=Path, help="Par défaut petit modèle, ou moyen avec --e061")
     ap.add_argument("--points", type=int, default=6000)
     args = ap.parse_args()
+    if args.poids is None:
+        args.poids = Path("runs/E055")/("moyen-g55" if args.e061 else "local")/"meilleur.pt"
     if args.controle_pics and args.poses:
         ap.error("Le contrôle E037 demande toutes les poses")
     if args.sortie is None:
@@ -204,6 +206,8 @@ def main():
         args.tables.extend(sorted(base.glob("*_d8_50000")))
     if not args.tables or args.points < 1:
         ap.error("Indiquer au moins une table et un nombre de points positif")
+    if args.e061 and any((args.sortie/d.name/"partition.npz").exists() for d in args.tables):
+        ap.error("Partition déjà présente, choisir un autre dossier avec --sortie")
     torch.set_num_threads(2)
     net = charger(args.poids)
     for dossier in args.tables:

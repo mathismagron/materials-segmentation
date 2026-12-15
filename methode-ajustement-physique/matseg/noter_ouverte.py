@@ -36,9 +36,16 @@ def noter(dossier, verite=None):
     for chemin in sorted(dossier.glob("*/partition.npz")):
         nom = chemin.parent.name
         objet = nom.rsplit("_d8_", 1)[0]
+        if nom.startswith("sneakers_d4_"):
+            objet = "sneakers"
         with np.load(chemin) as r:
             if objet == "moka_pot":
                 y = etape_c.verite_moka(r["points"], verite)
+            elif objet == "sneakers":
+                from matseg.sources import labels_martine
+                y, fiche = labels_martine("sneakers", "d4", r["points"])
+                if y is None:
+                    raise ValueError("Labels relus de sneakers absents")
             elif objet == "rock":
                 y = np.zeros(len(r["labels"]), int)
             elif objet == "lego":
@@ -48,6 +55,9 @@ def noter(dossier, verite=None):
             scores[objet] = mesurer(y, r["labels"])
             if objet == "moka_pot":
                 scores[objet]["verite_moka"] = verite or etape_c.VERITE_MOKA
+            elif objet == "sneakers":
+                scores[objet]["version"] = fiche["version"]
+                scores[objet]["indices_matieres"] = np.unique(y[y >= 0]).tolist()
             scores[objet]["exposes"] = int(r["expose"].sum())
             print(objet, scores[objet], flush=True)
     if not scores:
@@ -101,9 +111,12 @@ if __name__ == "__main__":
     option_verite(ap)
     ap.add_argument("--predictions", type=Path, default=Path("runs/E056/predictions"))
     ap.add_argument("--poids", type=Path, default=Path("runs/E055/local/meilleur.pt"))
+    ap.add_argument("--partitions-seules", action="store_true", help="Sans réévaluation d'un réseau")
     args = ap.parse_args()
     torch.set_num_threads(2)
-    net = charger(args.poids)
-    resultats = dict(banc=noter(args.predictions, args.verite), cylindres=inedits(net),
-                     distances={f: valider(net, "cpu", 1024, f, 54123) for f in ("ggx", "beckmann")})
+    resultats = dict(banc=noter(args.predictions, args.verite))
+    if not args.partitions_seules:
+        net = charger(args.poids)
+        resultats.update(cylindres=inedits(net),
+                         distances={f: valider(net, "cpu", 1024, f, 54123) for f in ("ggx", "beckmann")})
     (args.predictions/"scores.json").write_text(json.dumps(resultats, indent=2), encoding="utf-8")
