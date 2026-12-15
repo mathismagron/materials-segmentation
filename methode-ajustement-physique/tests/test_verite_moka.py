@@ -17,7 +17,7 @@ def test_references(monkeypatch):
     p = np.zeros((5, 3))
     assert etape_c.verite_moka(p, "labels_3").tolist() == [0, 1, 2, -1, 2]
     assert etape_c.verite_moka(p, "labels_2").tolist() == [0, 1, -1, -1, -1]
-    assert etape_c.verite_moka(p).tolist() == [0, 1, -1, -1, -1]
+    assert etape_c.verite_moka(p).tolist() == [0, 1, 2, -1, 2]
     assert np.array_equal(etape_c.verite_moka(p, "geometrique"), etape_c.annoter_moka(p))
 
 

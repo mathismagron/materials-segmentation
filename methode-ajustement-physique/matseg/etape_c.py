@@ -85,16 +85,17 @@ def annoter_moka(points):
     return np.where(doute, -1, ((x < -36) | (h > 77)).astype(int))
 
 
-REFERENCES_MOKA = ("labels_2", "labels_3", "geometrique")
-VERITE_MOKA = "labels_2"
+REFERENCES_MOKA = ("labels_3", "labels_2", "geometrique")
+VERITE_MOKA = "labels_3"
 
 
 def verite_moka(points, reference=None):
     """Vérité de `moka_pot` pour la notation : 0 aluminium, 1 plastique noir, 2 laiton, -1 sans avis.
 
-    `labels_2`, par défaut depuis le 2026-12-14 (Q19, E058) : les labels relus, laiton sans avis, pour garder la
-    convention métal ou plastique. `labels_3` : les trois matières relues. `geometrique` : `annoter_moka`, pour rejouer
-    les fiches E015 à E047. Sans `reference`, `VERITE_MOKA`, que l'option `--verite` des scripts fixe.
+    `labels_3`, par défaut depuis le 2026-12-15 (Q19) : les labels relus, publiés en version 1, en trois matières.
+    `labels_2` : les mêmes, laiton sans avis, comme la soupape de l'annotation géométrique. `geometrique` :
+    `annoter_moka`, pour rejouer les fiches E015 à E047. Sans `reference`, `VERITE_MOKA`, que l'option `--verite` des
+    scripts fixe.
     """
     reference = reference or VERITE_MOKA
     if reference == "geometrique":
@@ -109,7 +110,7 @@ def verite_moka(points, reference=None):
 
 def option_verite(ap):
     ap.add_argument("--verite", choices=REFERENCES_MOKA, default=VERITE_MOKA,
-                    help="vérité de moka_pot : labels relus sans le laiton (défaut), en 3 matières, ou annotation d'E015 à E047")
+                    help="vérité de moka_pot : labels relus en 3 matières (défaut), sans le laiton, ou annotation d'E015 à E047")
 
 
 def choisir_verite(a):
@@ -192,8 +193,8 @@ if __name__ == "__main__":
 
         note = verite_moka(tous)
         r["verite_moka"] = VERITE_MOKA
-        r["ari_annotation_plastique_metal"] = round(aj.ari(etiquettes[note >= 0], note[note >= 0]), 4)
-        r["par_annotation"] = {nom: np.bincount(etiquettes[note == v], minlength=r["k"]).tolist() for v, nom in ((0, "metal"), (1, "plastique"))}
+        r["ari_verite"] = round(aj.ari(etiquettes[note >= 0], note[note >= 0]), 4)
+        r["par_annotation"] = {nom: np.bincount(etiquettes[note == v], minlength=r["k"]).tolist() for v, nom in ((0, "metal"), (1, "plastique"), (2, "laiton"))}
     cle = "+".join(a.noms) + ("_sans_metaux" if a.sans_metaux else "")
     (a.sortie / f"{cle}.json").write_text(json.dumps(r, indent=1, ensure_ascii=False), encoding="utf-8")
     np.save(a.sortie / f"{cle}_etiquettes.npy", etiquettes)

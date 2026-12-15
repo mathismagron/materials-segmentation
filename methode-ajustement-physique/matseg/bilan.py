@@ -141,7 +141,7 @@ def reel():
             ari = {c: round(aj.ari(r[c][note >= 0], note[note >= 0]), 3) for c in ("avant", "apres", "trois")}
             details[nom]["ari_annotation"] = ari
             details[nom]["verite_moka"] = etape_c.VERITE_MOKA
-            lignes.append({"nom": "moka_pot (réel)", "metrique": f"ARI contre la vérité plastique ou métal ({etape_c.VERITE_MOKA})", "avant": ari["avant"], "apres": ari["apres"], "attendu": 1.0, "k_avant": k_avant, "k_apres": k_apres})
+            lignes.append({"nom": "moka_pot (réel)", "metrique": f"ARI contre la vérité des matières ({etape_c.VERITE_MOKA})", "avant": ari["avant"], "apres": ari["apres"], "attendu": 1.0, "k_avant": k_avant, "k_apres": k_apres})
         else:
             moitie = r["points"] // 2
 

@@ -12,7 +12,12 @@ SORTIE = Path("runs/E045")
 
 
 def diagnostic(y, z, sur, expose):
-    """Les points sans annotation sont exclus. Les deux appariements matière-groupe sont possibles."""
+    """Les points sans annotation sont exclus. Les deux appariements matière-groupe sont possibles.
+
+    Le plafond est binaire par construction (métal contre plastique). Avec la vérité en trois matières de la cafetière
+    (`etape_c.verite_moka`), les points du laiton sont écartés, comme dans l'annotation géométrique d'E045.
+    """
+    y = np.where(y == 2, -1, y)
     avis = y >= 0
     y, z, sur, expose = (x[avis] for x in (y, z, sur, expose))
     if set(np.unique(y)) != {0, 1} or set(np.unique(z)) != {0, 1}:

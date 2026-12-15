@@ -186,7 +186,8 @@ def charger_scene(noms, forme, n_points):
 def zones_moka(tous, verite):
     from matseg import etape_c
 
-    return {"metal": verite == 0, "poignee": (verite == 1) & (tous[:, 0] < -36), "bouton": (verite == 1) & (tous[:, 0] >= -36)}
+    return {"metal": verite == 0, "poignee": (verite == 1) & (tous[:, 0] < -36), "bouton": (verite == 1) & (tous[:, 0] >= -36),
+            "laiton": verite == 2}
 
 
 if __name__ == "__main__":

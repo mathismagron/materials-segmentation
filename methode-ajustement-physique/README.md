@@ -22,7 +22,7 @@ calendrier jusqu'au 2027-01-26.
 **E058 (2026-12-14).** Contre les labels relus de `moka_pot` (3 matières), les prédictions et l'ordre des
 méthodes d'E029 ne changent pas, E020 F reste en tête. Le laiton n'est séparé par aucune méthode. `sneakers`
 (16 matières toutes blanches) est un nouveau cas de `matseg.reel` : aucune méthode n'y sépare les matières.
-Depuis le 2026-12-15, tous les scripts notent la cafetière contre les labels relus, laiton sans avis
+Depuis le 2026-12-15, tous les scripts notent la cafetière contre ses labels relus en trois matières
 (`etape_c.verite_moka`, option `--verite`, Q19 du [tracker](TRACKER.md#propres-à-la-méthode)).
 
 **E042 et E043 (2026-12-14).** Les pics d'E037 gardent le nombre de matériaux, une descente par propagation et

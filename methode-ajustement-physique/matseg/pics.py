@@ -179,8 +179,8 @@ if __name__ == "__main__":
     if a.noms == ["moka_pot_d8"]:
         note = etape_c.verite_moka(tous)
         r["verite_moka"] = etape_c.VERITE_MOKA
-        r["ari_annotation_plastique_metal"] = round(aj.ari(etiquettes[note >= 0], note[note >= 0]), 4)
-        r["par_annotation"] = {nom: np.bincount(etiquettes[note == v], minlength=r["k"]).tolist() for v, nom in ((0, "metal"), (1, "plastique"))}
+        r["ari_verite"] = round(aj.ari(etiquettes[note >= 0], note[note >= 0]), 4)
+        r["par_annotation"] = {nom: np.bincount(etiquettes[note == v], minlength=r["k"]).tolist() for v, nom in ((0, "metal"), (1, "plastique"), (2, "laiton"))}
     cle = "+".join(a.noms)
     (a.sortie / f"{cle}.json").write_text(json.dumps(r, indent=1, ensure_ascii=False), encoding="utf-8")
     np.save(a.sortie / f"{cle}_etiquettes.npy", etiquettes)
