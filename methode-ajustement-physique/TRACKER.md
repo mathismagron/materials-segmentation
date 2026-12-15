@@ -1547,6 +1547,13 @@ qui sont propres à cette méthode.
   des groupes. [Revue et plan proposé](revue-e067-martine.md). Aucun changement de méthode,
   d'annotation ou de protocole partagé. Le rôle des objets supplémentaires reste à valider.
 
+### 2026-12-15 Contrôles de S29
+
+- Codex pour Mathis, branche `exp/E068-controles-s29` depuis `86e4452` et la revue `4e1fb12`.
+  Réunion des historiques à `f6d8e52`. Mise à jour du test de notation ouverte pour Q19.
+  Mathis demande de poursuivre le plan de la revue. Réserver `plate` et `straw_hat` en d8,
+  exclus des calculs de développement. Aucune notation sur leur version 0.
+
 ## Expériences
 
 Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont appris sur Blender est dans
@@ -5649,6 +5656,21 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   des permutations (0,4206 contre 0,3096) dépassent E065 sur cette cafetière.
   Ce contrôle n'élimine pas les indices liés à la couverture. Son interprétation dépend
   du nombre de groupes retrouvés. Aucun ajustement après ce constat.
+
+### E068. S29, stabilité à points ou à partage de poses fixes
+
+- Protocole avant calcul, 2026-12-15. Tables de 50 000 points de la cafetière, de la chaussure,
+  de la roche et des briques de S28. Modèle moyen E055 inchangé, empreinte E059 vérifiée.
+  Trois tirages à 6 000 points avec 2 000 communs, imbriqués dans trois tirages à 20 000
+  avec 8 000 communs. Permutation de graine 6800. Croiser avec trois partages des 84 poses
+  (6801 à 6803). E037 et E061 ne dépendent pas du partage. Relever branches, K et votes.
+  Prédiction sans labels, puis notation séparée. Exclure les transparents de la note des briques.
+- Comparaison principale sur le même noyau de 2 000 points, moyenne et minimum des ARI
+  par paires à tirage fixe ou partage fixe, puis entre densités. Rapporter aussi l'accord
+  sur toutes les intersections et les scores par cellule, notamment les échecs. Seuil descriptif
+  de stabilité de 0,90 dans chaque paire, sans revendication d'indépendance. Tester aussi
+  sur le premier tirage à 6 000 deux prédictions entièrement séparées par moitié de poses
+  du premier partage. Ne pas utiliser la V4 de la chaussure pour régler la méthode.
 
 ## Bibliographie
 
