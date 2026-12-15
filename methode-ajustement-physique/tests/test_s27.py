@@ -119,3 +119,16 @@ def test_appuis_par_matiere_sans_avis_et_indices_discontinus():
     assert b["indices"] == [0, 3, 5] and b["tailles"] == [2, 2, 1]
     assert b["appuis"] == [2, 2, 0]
     assert b["base"]["ari_appuis"] == 1 and b["e061"]["ari_appuis"] == 0
+
+
+def test_classement_appuis_apparie_et_ex_aequo():
+    from matseg.classement_appuis import mesure
+    p = np.column_stack([np.arange(100), np.zeros((100, 2))])
+    n = np.tile([0., 0., 1.], (100, 1))
+    y = np.arange(100) % 2
+    # Chaque distance paire à un positif est à une unité d'une distance impaire.
+    p = np.vstack([p, [120, 0, 0]])
+    n = np.vstack([n, n[-1]])
+    b = mesure(p, n, np.eye(2)[np.append(y, 0)], np.ones((101, 12)), np.append(y, -1))
+    assert b["ancres"] == b["appuis"] == 100
+    assert b["brutes"] == 1. and b["normales"] == .5

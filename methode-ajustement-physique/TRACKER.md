@@ -5192,6 +5192,26 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   la chaussure (6 000 points). Mesurer aussi l'ARI sur les seuls appuis réels. Distinguer
   une matière jamais représentée parmi les appuis d'un échec de séparation malgré leur
   présence. Lecture des partitions enregistrées uniquement, sans réglage ni réestimation.
+- `85cc778`, `.venv\Scripts\python.exe -m matseg.bilan_appuis`, `runs/E062/appuis.json`.
+  Sur calotte avec cinq matières, la deuxième a 0 appui sur 503 points, pour les deux
+  montages et les deux peintures. Les quatre essais perdent une classe. À quatre matières
+  avec spirale, cette même finition a 18 appuis sur 604 et les deux méthodes donnent trois
+  groupes. Sur les photos à 20 000 points, 9 630 appuis aluminium et 1 069 plastique, un
+  seul groupe. Sur la chaussure, les 16 matières ont des appuis (3 à 1 072 chacune).
+  Sur ces 4 162 points, l'ARI recule de 0,0170 à 0,0024. Le manque total d'appuis de
+  certaines matières ne suffit donc pas à expliquer les échecs réels.
+
+### E062d. Les signatures des appuis distinguent-elles les matières avant le regroupement ?
+
+- Diagnostic de notation seul, sans entraînement ni choix de variante. Sur les photos à
+  6 000 points d'E062c et les deux plastiques simulés en A sur les trois formes avec coupe
+  transverse, comparer pour chaque appui un autre appui de même matière et un d'une autre
+  matière. Tirer 32 positifs par ancre à plus de 5 % de la diagonale de boîte et apparier
+  chacun au négatif le plus proche en distance à l'ancre (écart maximal 1 % de la diagonale).
+  Compter les préférences correctes par cosinus, avec demi-point pour une égalité. Graine
+  624, moyenne par ancre puis par matière puis par objet. Comparer les signatures brutes,
+  les propositions lissées d'E056 et les normales seules. Signaler les exclusions. Mesure
+  de classement locale à chaque objet, sans interprétation en score de segmentation.
 
 ## Bibliographie
 
