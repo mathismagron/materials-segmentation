@@ -5274,6 +5274,18 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   E032 à une et deux matières, y compris le bruit A2. Ne pas fournir K, les labels,
   l'identité de l'objet ou des cartes externes à la méthode. Aucun réglage par objet.
 
+- `5d9cfc4`, `.venv\Scripts\python.exe -u -m matseg.vues_s28 $serie` pour
+  `developpement`, `banc` et `couleur`, sous `runs/E063/<serie>`. Environnement d'E060.
+  Les signatures complètes de la cafetière sont identiques à celles d'E056.
+- Diagnostic de développement. Sur le graphe de surface d'E061, comparer après diffusion
+  des moyennes locales la première direction de covariance commune aux demi-acquisitions
+  et la première direction estimée indépendamment dans chaque moitié. Comparer les signatures
+  des appuis, leur résidu après régression sur les comptes angulaires, une mesure de dispersion
+  relative par pose loin des reflets, les comptes seuls et les normales seules. Coupure
+  binaire exploratoire même sur les témoins, jamais une décision finale sur K. Mesurer
+  l'ARI entre moitiés, la corrélation sur l'axe commun, la variance expliquée par la
+  coupure et la mIoU des propositions. Ne pas utiliser les annotations pour les générer.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
