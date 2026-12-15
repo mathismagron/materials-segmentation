@@ -299,8 +299,8 @@ def reel(noms, n_points=6000, methode="e027"):
     if list(noms) == ["moka_pot_d8"]:
         note = etape_c.verite_moka(tous)
         sortie["verite_moka"] = etape_c.VERITE_MOKA
-        sortie["ari_annotation_plastique_metal"] = round(aj.ari(note[note >= 0], e[note >= 0]), 4)
-        sortie["par_annotation"] = {nom: np.bincount(e[note == v], minlength=r["k"]).tolist() for v, nom in ((0, "metal"), (1, "plastique"))}
+        sortie["ari_verite"] = round(aj.ari(note[note >= 0], e[note >= 0]), 4)
+        sortie["par_annotation"] = {nom: np.bincount(e[note == v], minlength=r["k"]).tolist() for v, nom in ((0, "metal"), (1, "plastique"), (2, "laiton"))}
     return sortie, e, poses, bornes
 
 

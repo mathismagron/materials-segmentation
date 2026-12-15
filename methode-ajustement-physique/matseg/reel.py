@@ -5,7 +5,8 @@ Même prédiction que sur le banc (`banc_cluster.predire`), mêmes densités, m�
 - un objet dont les labels sont publiés en version 1 au moins sur le dépôt du projet (`moka_pot` en 3 matières,
   `sneakers` en 16, relus) : la matière du point de vérité le plus proche (`matseg.sources.labels_martine`).
   Remplace l'annotation approximative d'`etape_c.annoter_moka` depuis le 2026-12-14. Pour `moka_pot`, la clé
-  `labels_2` donne aussi les scores sans le laiton, la vérité des autres scripts (`etape_c.verite_moka`, Q19)
+  `labels_2` donne aussi les scores sans le laiton, dans la convention binaire
+  des fiches E029 à E047 (`etape_c.verite_moka`)
 - sinon, un objet d'une seule matière : tout le point est dans le matériau 0 (`rock`, chaque sphère seule, `lego`
   hors briques transparentes). Les labels en version 0 de `rock` et `lego` sont des préannotations non relues, pas
   utilisées ici
