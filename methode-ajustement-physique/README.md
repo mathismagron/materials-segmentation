@@ -18,7 +18,16 @@ La proposition complète est dans `proposition-methode.md`. Elle n'est pas valid
 du 2026-12-14. Le [bilan du 2026-12-13](etat-et-perspectives.md) détaille les autres méthodes et le
 calendrier jusqu'au 2027-01-26.
 
-## État au 2026-12-14
+## État au 2026-12-15
+
+**[E059, couverture du reflet](segmentation-ouverte.md#couverture-du-reflet-e059).**
+Le Transformer moyen retrouve le nombre de matières sur 10 des 12 scènes Blender individuelles
+(mIoU de 0,822). Il coupe la sphère brillante et échoue sur le bol. La restriction des centres
+aux points les plus proches du reflet corrige la sphère, mais perd la bande fine et dégrade
+la séparation des cinq finitions. Le contrôle de couleur échoue sur deux plastiques simulés
+sur la forme de `lego`. Sur les photos de la cafetière à 20 000 points, E037 seul fournit
+la séparation de la variante hybride (mIoU de 0,855 avec les labels relus sans le laiton).
+Les variantes restent hors chaîne. [Commandes et historique](TRACKER.md#expériences).
 
 **E058 (2026-12-14).** Contre les labels relus de `moka_pot` (3 matières), les prédictions et l'ordre des
 méthodes d'E029 ne changent pas, E020 F reste en tête. Le laiton n'est séparé par aucune méthode. `sneakers`
@@ -29,7 +38,7 @@ Depuis le 2026-12-15, tous les scripts notent la cafetière contre les labels re
 [Segmentation sans K fourni, E054 à E056](segmentation-ouverte.md). Un encodeur métrique produit
 128 valeurs par point. Regroupement automatique, option de contrôle physique E037 et export PLY.
 Le Transformer moyen entraîné sur Vulcan trouve le bon nombre sur les six scènes multimatériaux
-mais divise la sphère brillante uniforme. Sur l'ensemble du banc Blender local, 9 comptes exacts sur 10
+mais divise la sphère brillante uniforme. Sur les dix scènes disponibles le 2026-12-14, 9 comptes exacts sur 10
 et 0,856 de mIoU contre 0,882 pour le petit modèle. Sur la cafetière, seul le contrôle E037 sépare
 les matières à 6 000 et 20 000 points. [Lanceur PowerShell](outils/evaluer_e056.ps1). Hors chaîne.
 

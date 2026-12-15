@@ -1,8 +1,34 @@
 import numpy as np
+import pytest
 import torch
 
 from matseg.couverture_ouverte import retraits
 from matseg.partition_ouverte import partition
+
+
+def test_refus_bilan_incomplet(tmp_path):
+    from matseg.couverture_ouverte import noter
+    with pytest.raises(FileNotFoundError, match="moka_20000"):
+        noter(tmp_path)
+    assert not (tmp_path/"bilan.json").exists()
+
+
+def test_reference_alignee(tmp_path, monkeypatch):
+    from matseg.noter_ouverte import reference_banc
+    monkeypatch.setenv("MATERIALS_SEG_DATA", str(tmp_path))
+    nom = "exemple_d8_2"
+    t = tmp_path/"derived/mesures/synthetic-cluster"/nom
+    v = tmp_path/"synthetic-cluster/exemple/verite"
+    t.mkdir(parents=True)
+    v.mkdir(parents=True)
+    p = np.eye(3)[:2]
+    ids = np.array([0, 1])
+    np.save(t/"points.npy", p)
+    np.save(t/"faces.npy", [1, 0])
+    np.save(v/"materiau_faces.npy", [1, 2])
+    assert reference_banc(nom, ids, p).tolist() == [1, 0]
+    with pytest.raises(ValueError, match="alignées"):
+        reference_banc(nom, ids, p[::-1])
 
 
 def test_saturation_seule_et_pose_exploitable():

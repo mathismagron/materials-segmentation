@@ -17,6 +17,22 @@ SORTIE = Path("runs/E059")
 MOKA = "moka_pot_d8_50000"
 
 
+def scenes():
+    from matseg.banc_cluster import SCENES
+    return [s+"_d8_6000" for s in SCENES if s != "s00_ensemble"]
+
+
+def archive_banc(nom):
+    p = ARCHIVES/"medium"/nom/"partition.npz"
+    return p if p.exists() else SORTIE/"complement"/nom/"partition.npz"
+
+
+def verifier_fichiers(fichiers):
+    manquants = [str(p) for p in fichiers if not p.is_file()]
+    if manquants:
+        raise FileNotFoundError("Expérience incomplète, fichiers absents : " + ", ".join(manquants))
+
+
 def retraits(nl, nv, nh, ok, generateur):
     """Deux masques de retrait. Même nombre par pose, sans toucher à la base diffuse."""
     valide = ok & (nl > .25) & (nv > .25)
@@ -86,32 +102,40 @@ def partitions(r, bandes=3):
 
 
 def predire(sortie, poids, premiere=False):
+    archives = {nom: archive_banc(nom) for nom in scenes()}
+    archives["moka_6000"] = ARCHIVES/"medium"/MOKA/"partition.npz"
+    archives["moka_20000"] = ARCHIVES/"medium-moka-20k"/MOKA/"partition.npz"
+    verifier_fichiers(archives.values())
     net = None if premiere else charger(poids)
     sortie.mkdir(parents=True, exist_ok=False)
-    for dossier in (ARCHIVES/"medium", SORTIE/"complement", ARCHIVES/"medium-moka-20k"):
-        for fichier in sorted(dossier.glob("*/partition.npz")):
-            nom = fichier.parent.name
-            with np.load(fichier) as r:
-                if not premiere and nom.startswith("s00_sphere_"):
-                    table = ouvrir(racine()/"derived/mesures/synthetic-cluster"/nom)
-                    essai = intervention(table, net, r)
-                    np.savez_compressed(sortie/f"ablation_{nom}.npz", **essai)
-                    print(nom, bilan_intervention(r, essai), flush=True)
-                cle = nom if nom != MOKA else f"moka_{len(r['ids'])}"
-                np.savez_compressed(sortie/f"{cle}.npz", **partitions(r, 1 if premiere else 3))
-                print(cle, flush=True)
+    for nom, fichier in archives.items():
+        with np.load(fichier) as r:
+            if len(r["ids"]) != (20000 if nom == "moka_20000" else 6000):
+                raise ValueError(f"Tirage inattendu dans {fichier}")
+            if not premiere and nom.startswith("s00_sphere_"):
+                table = ouvrir(racine()/"derived/mesures/synthetic-cluster"/nom)
+                essai = intervention(table, net, r)
+                np.savez_compressed(sortie/f"ablation_{nom}.npz", **essai)
+                print(nom, bilan_intervention(r, essai), flush=True)
+            np.savez_compressed(sortie/f"{nom}.npz", **partitions(r, 1 if premiere else 3))
+            print(nom, flush=True)
 
 
-def noter(sortie):
+def noter(sortie, premiere=False):
     from matseg.etape_c import verite_moka
     from matseg.noter_ouverte import mesurer, reference_banc
 
     bilan = {}
-    for fichier in sorted(sortie.glob("*.npz")):
+    noms = scenes() + ["moka_6000", "moka_20000"]
+    if not premiere:
+        noms.extend("ablation_"+s for s in scenes() if s.startswith("s00_sphere_"))
+    fichiers = [sortie/f"{nom}.npz" for nom in noms]
+    verifier_fichiers(fichiers)
+    for fichier in fichiers:
         nom = fichier.stem
         with np.load(fichier) as r:
             if nom.startswith("ablation_"):
-                with np.load(ARCHIVES/"medium"/nom.removeprefix("ablation_")/"partition.npz") as a:
+                with np.load(archive_banc(nom.removeprefix("ablation_"))) as a:
                     bilan[nom] = bilan_intervention(a, r)
                 continue
             if nom.startswith("moka_"):
@@ -150,4 +174,4 @@ if __name__ == "__main__":
         torch.set_num_threads(6)
         controle(a.sortie or SORTIE/"couleur", charger(a.poids))
     else:
-        noter(sortie)
+        noter(sortie, a.premiere)

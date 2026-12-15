@@ -5,7 +5,7 @@ import json
 import numpy as np
 import torch
 
-from matseg.couverture_ouverte import ARCHIVES, SORTIE
+from matseg.couverture_ouverte import SORTIE, archive_banc, scenes, verifier_fichiers
 from matseg.materiaux_continus import BORNES
 from matseg.mesures import SATURE, racine
 from matseg.partition_ouverte import ouvrir, partition
@@ -39,13 +39,11 @@ def candidats(t):
 
 
 def predire():
+    verifier_fichiers(archive_banc(n) for n in scenes())
     DOSSIER.mkdir(exist_ok=False)
-    for nom in sorted((SORTIE/"premiere").glob("s*.npz")):
-        table = ouvrir(racine()/"derived/mesures/synthetic-cluster"/nom.stem)
-        fichier = ARCHIVES/"medium"/nom.stem/"partition.npz"
-        if not fichier.is_file():
-            fichier = SORTIE/"complement"/nom.stem/"partition.npz"
-        with np.load(fichier) as r:
+    for nom in scenes():
+        table = ouvrir(racine()/"derived/mesures/synthetic-cluster"/nom)
+        with np.load(archive_banc(nom)) as r:
             ids = r["ids"]
             np.testing.assert_array_equal(table["points"][ids], r["points"])
             a, b = candidats(table)
@@ -53,7 +51,7 @@ def predire():
             ajout = b[ids] & ~a[ids] & r["expose"]
             labels = partition(r["points"], r["normales"], r["signatures"], r["comptes"],
                                candidats=a[ids] | ajout)[0]
-            np.savez_compressed(DOSSIER/nom.name, ids=ids, points=r["points"], labels=labels,
+            np.savez_compressed(DOSSIER/f"{nom}.npz", ids=ids, points=r["points"], labels=labels,
                                 appui=r["expose"], initial=a[ids], ajout=ajout)
 
 
@@ -61,7 +59,9 @@ def noter():
     from matseg.noter_ouverte import mesurer, reference_banc
 
     bilan = {}
-    for nom in sorted(DOSSIER.glob("s*.npz")):
+    fichiers = [DOSSIER/f"{n}.npz" for n in scenes()]
+    verifier_fichiers(fichiers)
+    for nom in fichiers:
         with np.load(nom) as r:
             y = reference_banc(nom.stem, r["ids"], r["points"])
             effectifs = {k: np.bincount(y[r[k]], minlength=int(y.max())+1).tolist()

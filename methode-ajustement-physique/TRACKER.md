@@ -15,9 +15,13 @@ Règles :
 - chaque décision est datée, avec sa raison. Une décision qui en remplace une autre le dit
 - une question tranchée est cochée et renvoie à la décision ou à l'expérience qui la tranche
 
-## État au 2026-12-14
+## État au 2026-12-15
 
 Bilan d'ensemble, leçons et perspectives : [etat-et-perspectives.md](etat-et-perspectives.md).
+
+E059 à E059c, [résultats de la segmentation ouverte](segmentation-ouverte.md#couverture-du-reflet-e059).
+Le banc de douze scènes est complet pour le Transformer moyen. La couverture change la
+signature du vernis et le choix des centres. Aucun filtre testé ne tient tous les contrôles.
 
 - Chaîne par défaut : `chaine.segmenter_revisee` (E016), choisie le 2026-12-12 sans être validée. `chaine.segmenter`
   (E011 à E014) sert à rejouer les anciennes fiches.
@@ -371,6 +375,8 @@ Ce que cette méthode apporte aux points ouverts du socle :
     20 000 points. La possibilité d'un gain ailleurs reste ouverte.
 - [x] S26. La couverture angulaire suffit-elle à déplacer la signature d'une finition uniforme ?
   Oui sur la sphère brillante, intervention E059. Son rôle exact dans la partition reste ouvert.
+- [ ] S27. Sur les deux plastiques simulés sur `lego`, le changement de peinture déplace-t-il
+  les centres ou modifie-t-il déjà l'attribution à centres fixés ? Voir E059b.
 - [ ] S25. À quels pas de la descente les décisions divergent-elles sur les points communs des deux
   tirages de la cafetière ? Distinguer le profil angulaire propre au tirage, le voisinage géométrique
   et l'effet des poids de séparation (E046 et E047).
@@ -476,6 +482,7 @@ qui sont propres à cette méthode.
 | 2026-12-14 | Priorité à E054, E055 et E056, JEPA gardé pour la suite. Préparer un calcul reprenable avec deux tailles de Transformer | Demande de Mathis. Le modèle binaire ne résout pas la découverte de matériaux. Les 30 min de E053 ne constituent pas la limite du cluster |
 | 2026-12-14 | Lire les données par le paquet commun `donnees` (`matseg/sources.py`) : téléchargement depuis le dépôt Hugging Face du projet de ce qui manque, banc par défaut `synthetic-cluster`, provenance notée dans les `scores.json`. `matseg.reel` note `moka_pot` avec ses labels publiés (version 1) à la place d'`etape_c.annoter_moka`. Les labels en version 0 ne servent pas à noter | Demande de xelema : lancer le banc et les objets réels sans copier les données à la main, avec les mêmes données pour tout le groupe. Le dépôt a été publié depuis `synthetic-cluster`, qui garde les chiffres et les caches des fiches précédentes |
 | 2026-12-15 | Vérité de la cafetière pour la notation : les labels relus, laiton sans avis (`labels_2`), par `etape_c.verite_moka`, dans tous les scripts. `--verite geometrique` rejoue E015 à E047. `reel` garde les 3 matières comme score principal et ajoute `labels_2`. Remplace l'annotation géométrique d'`annoter_moka` comme vérité par défaut (Q19) | Décision de xelema après E058 : même convention métal ou plastique que l'annotation, accord de 97,8 %, ordre des méthodes inchangé. Aucune méthode ne sépare le laiton, qui tasserait les écarts en 3 matières |
+| 2026-12-15 | Conserver les règles E056 comme référence expérimentale, sans adopter les filtres E059 à E059c | Le filtre à 1,5° corrige la sphère mais perd la bande fine. Le contrôle E032 échoue sur deux plastiques simulés sur la géométrie de `lego`. Aucun changement de E016 |
 
 ## Journal
 
@@ -1401,6 +1408,13 @@ qui sont propres à cette méthode.
   du banc sont désormais contrôlées par les coordonnées des points. Les deux scènes
   supplémentaires et les labels de version 1 ont été récupérés au commit de données
   `36c5aa96049e3c9cc8c260689b9d8c5b474979a5` (`labels-v3`).
+- E059 à E059c réalisées sur CPU avec les poids existants. Contrôles de couverture, de couleur
+  et de saturation, [résultats](segmentation-ouverte.md#couverture-du-reflet-e059) et planche.
+  Les scripts refusent un bilan incomplet. Nouvelle exécution des trois calculs de partitions
+  dans `runs/E059/verification` à partir des mêmes archives. Les 530 tableaux des fichiers NPZ
+  et les trois bilans JSON concordent exactement. Le contrôle de couleur a été exécuté une fois.
+  `.venv\Scripts\python.exe -m pytest -q -rs` donne 106 tests réussis. Le lanceur PowerShell
+  est vérifié avec `-WhatIf -Verite geometrique`. Suite, séparer les deux effets en S27.
 
 ## Expériences
 
@@ -4906,7 +4920,7 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   ```
 
 - Sorties dans `runs/E059/partitions`. Toutes les partitions de départ sont reproduites à
-  l'étiquette près. Sur 2 690 points brillants, retirer 22 477 mesures proches donne une distance
+  l'identique, étiquettes comprises. Sur 2 690 points brillants, retirer 22 477 mesures proches donne une distance
   cosinus moyenne de 0,726 contre 0,00097 pour le témoin. 77 mesures proches restent en place.
   Sur la sphère mate, 2 697 points, distances de 0,029 et 0,000010. Sur les douze scènes,
   10 comptes exacts, mIoU de 0,8216 et ARI de 0,7037. La recherche à 5° conserve les deux
@@ -4914,6 +4928,10 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   dix tirages témoins ne corrige le compte de la sphère. Sur la cafetière, la restriction
   à 5° crée deux groupes mais l'ARI reste sous 0,04 aux deux densités avec `labels_2`.
   Le contrôle E037 atteint 0,7174 et 0,8551 en mIoU. Le choix à 5° est écarté.
+- Poids du Transformer moyen, SHA-256 `f93cf12bcba3cd9f144255f7876ce02fb67f3a5f2a3da9405e0b82c33c4e4ce7`.
+  Le [rapport](segmentation-ouverte.md#couverture-du-reflet-e059) détaille les scores avec
+  la référence géométrique et les labels relus. Pour le rapprochement des signatures, le centre
+  est calculé sur les appuis sans mesure à 5° indépendamment du groupe prédit.
 
 ### E059b. La première bande du profil suffit-elle pour découvrir les centres ?
 
@@ -4939,6 +4957,10 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
 - La première bande corrige la sphère, mais fait disparaître la bande fine et deux groupes
   de la scène à cinq finitions. Ces deux pertes sont absentes des dix témoins de même taille.
   mIoU de 0,8009, ARI de 0,7032. Le bol a deux groupes mais un ARI de −0,0034.
+- Contrôle E032. Les trois variantes gardent une seule matière sur les deux formes et
+  tiennent le contrôle à deux matières sur `rock`. Elles échouent à deux matières sur `lego`.
+  L'ARI entre peintures A et B vaut 0,8385 pour E056, 0,8363 à 5° et 0,7767 à 1,5°.
+  Aucune variante retenue. Comparer à centres fixes en S27.
 
 ### E059c. Les mesures marquées saturées expliquent-elles les pertes à 1,5° ?
 
@@ -4950,6 +4972,14 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   des votes. Vérifier les douze scènes, y compris les échecs. Diagnostic uniquement, car
   un masque de saturation peut dépendre de l'albédo. Les drapeaux E032 proviennent des
   photos avant recoloration et ne permettent pas de vérifier cet effet.
+- `c4984ca`, mêmes tables et signatures que E059, même environnement.
+  `.venv\Scripts\python.exe -u -m matseg.saturation_ouverte predire` puis
+  `.venv\Scripts\python.exe -u -m matseg.saturation_ouverte noter`.
+  Sorties dans `runs/E059/saturation`. La saturation explique l'absence de candidats à 1,5°
+  pour les deux métaux. En les réadmettant, la scène à cinq finitions retrouve ses cinq
+  groupes, mais la sphère brillante se divise et la bande reste perdue. K exact sur 10/12,
+  mIoU de 0,8040 et ARI de 0,6506. Distinguer à l'avenir la couverture géométrique des
+  mesures exploitables. Garder les intensités saturées hors du profil.
 
 ## Bibliographie
 
@@ -5105,8 +5135,10 @@ ou des extraits, sauf mention :
 
 ## Prochaines étapes
 
-Après E056e, contrôler l'effet de la couverture angulaire sur une finition uniforme, puis isoler
-les erreurs de signature et de regroupement sur de nouvelles géométries et un autre objet réel annoté.
+Après E059, isoler la source de l'échec sur `lego` (S27). Estimer les centres sur gris, les
+figer pour A et B, puis comparer avec les centres réestimés sur chaque coloration. Garder les
+points et le bruit fixes. Comparer aux résultats sur `rock`. Tester ensuite une géométrie
+réservée et un autre objet réel annoté avant de conclure sur le transfert.
 La reprise GPU en cas d'interruption reste à vérifier.
 Garder JEPA pour une comparaison ultérieure à données identiques. Aucun gain du grand modèle démontré.
 Le [guide](segmentation-ouverte.md) donne les commandes.
@@ -5118,7 +5150,7 @@ Après E049 et E050, proposition à discuter dans le [diagnostic](diagnostic-ent
 Comparer point et voisinage à budget égal avec changement de clarté et de bruit séparés.
 Figer de nouvelles scènes avant toute adaptation sur photos. Ne pas utiliser les dix scènes pour entraîner.
 
-Ce qui est fait est résumé dans « État au 2026-12-14 », en tête, et détaillé dans le journal.
+Ce qui est fait est résumé dans « État au 2026-12-15 », en tête, et détaillé dans le journal.
 
 Après E044 à E047, voir aussi la [mission S25 à transmettre](bilan-pics-et-suite.md) du 2026-12-14.
 

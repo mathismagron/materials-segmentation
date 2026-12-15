@@ -1,6 +1,7 @@
 # Segmenter sans fournir le nombre de matériaux
 
-Résultats du 2026-12-14. E054 à E056 sur la branche `exp/E054-E056-segmentation-ouverte`.
+Résultats du 2026-12-14 et [contrôles du 2026-12-15](#couverture-du-reflet-e059).
+E054 à E056 sur la branche `exp/E054-E056-segmentation-ouverte`.
 [Commandes et historique](TRACKER.md). Le petit réseau sert de référence au Transformer
 moyen entraîné sur Vulcan. JEPA est réservé à une expérience ultérieure.
 
@@ -149,6 +150,98 @@ respectives de 0,670, 0,755 et 0,522 sur les points annotés exposés.
 E037 remplace la prédiction homogène et retrouve exactement les étiquettes de la variante
 hybride précédente aux deux densités. Ce résultat mesure l'apport du contrôle physique sur
 un objet de développement. La référence géométrique approximative exclut la soupape.
+
+## Couverture du reflet, E059
+
+Le 2026-12-15, les deux scènes manquantes ont complété le banc de douze objets individuels.
+Le Transformer moyen conserve les poids E055 du pas 89 000. Le nombre de groupes reste inconnu
+en entrée. Les [fiches E059 à E059c](TRACKER.md#expériences) donnent les commandes et les versions.
+
+### Déplacer la signature sans changer la surface
+
+Sur chaque pose retenue, on retire les observations dont le demi-vecteur fait au plus 5° avec la
+normale. Le témoin en retire autant entre 5° et 22° sur les mêmes points et les mêmes poses.
+On laisse intacte toute pose ayant moins de cinq observations au-delà de 22° ou trop peu de
+témoins. L'estimation du diffus est donc identique. La distance vaut un moins le cosinus entre
+la signature avant et après le retrait.
+
+| Sphère | Points modifiés | Mesures retirées | Distance moyenne à 5° | Distance témoin | Médiane à 5° |
+|---|---:|---:|---:|---:|---:|
+| Brillante | 2 690 | 22 477 | 0,7261 | 0,000970 | 0,8814 |
+| Mate | 2 697 | 23 443 | 0,0292 | 0,000010 | 0,00012 |
+
+Sur la sphère brillante, 2 524 des 2 690 signatures modifiées se rapprochent du profil moyen
+des 66 appuis dépourvus de mesure à 5°. Le gain moyen de similarité vaut 0,372 contre −0,001
+pour le témoin. Ces 66 points sont distincts des points modifiés. Ils appartiennent surtout au
+second groupe (56 sur 66). Ce groupe reçoit aussi 3 231 des 3 244 points sans appui direct.
+La perte des mesures proches change donc fortement la signature. L'expérience ne sépare pas
+l'effet du contenu photométrique de celui des compteurs transmis au réseau.
+
+### Quels points peuvent proposer un groupe ?
+
+Les variantes filtrent les candidats à la découverte des centres. Les signatures, les voisins et
+les règles de vote restent les mêmes. Les scores sont des moyennes par scène. La première bande
+à 1,5° a été choisie après examen de la sphère. Les douze scènes servent au développement.
+
+| Candidats | K exact | mIoU | ARI | Sphère brillante | Bande de 3 mm | Cinq finitions | Bol |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| E056, appuis initiaux | 10/12 | 0,8216 | 0,7037 | 0,622 | 0,732 | 0,729 | 0,302 |
+| Au moins une mesure à 5° | 10/12 | 0,8212 | 0,7036 | 0,622 | 0,732 | 0,728 | 0,298 |
+| Au moins une mesure à 1,5° | 10/12 | 0,8009 | 0,7032 | 1,000 | 0,487 | 0,335 | 0,315 |
+| À 1,5°, saturation admise pour la sélection | 10/12 | 0,8040 | 0,6506 | 0,626 | 0,487 | 0,728 | 0,333 |
+
+Les quatre dernières colonnes donnent la mIoU de chaque scène. La rugosité variable reste un
+groupe dans tous les cas. Sur le bol, la première bande donne deux groupes comme attendu mais
+l'ARI vaut −0,003. Pour E056, seuls 223 points extérieurs sur 3 332 sont des appuis, contre
+2 461 sur 2 668 à l'intérieur. L'origine exacte de l'erreur reste à déterminer.
+
+- À 1,5°, les dix tirages témoins de même effectif gardent deux groupes sur la sphère,
+  deux sur la bande et cinq sur les finitions. La sélection angulaire modifie ces trois comptes.
+- Le masque de saturation écarte tous les candidats à 1,5° de l'acier et de l'or. Autoriser les
+  points portant ce drapeau seul rétablit 280 et 316 candidats respectivement. Les cinq groupes
+  reviennent. L'intensité saturée reste exclue des signatures. La sphère est de nouveau coupée.
+- La bande fine passe de 5 à 18 candidats sur 1 476 en réadmettant la saturation. Le minimum
+  de 1,5 % exige 23 voisins pour former un mode. Même parfaitement regroupés, les 18 points
+  de la bande auraient donc besoin d'autres appuis. Sur les 2 790 appuis initiaux, la bande
+  en avait 69 pour un minimum de 42.
+
+Après calcul, `python -m matseg.planche_couverture` écrit `runs/E059/comparaison.png`.
+Les couleurs des groupes sont appariées à la référence pour la lecture seulement.
+
+### Contrôle de la couleur et transfert aux photos
+
+Le contrôle E032 simule deux plastiques sur les géométries réelles, avec la même réalisation du
+bruit et trois peintures. L'invariance demande un nombre constant et un ARI d'au moins 0,90
+entre A et B et entre A et le gris. Le cas à une matière reste un groupe sur les deux formes
+pour les trois variantes. Sur deux matières, les résultats diffèrent.
+
+| Forme | Candidats | K pour A, B et gris | ARI A/B | ARI A/gris | ARI contre la matière, min à max |
+|---|---|---:|---:|---:|---:|
+| rock | E056 | 2 | 0,962 | 0,958 | 0,953 à 0,974 |
+| rock | 5° | 2 | 0,962 | 0,958 | 0,953 à 0,974 |
+| rock | 1,5° | 2 | 0,962 | 0,958 | 0,953 à 0,972 |
+| lego | E056 | 3 | 0,839 | 0,845 | 0,789 à 0,801 |
+| lego | 5° | 3 | 0,836 | 0,849 | 0,792 à 0,810 |
+| lego | 1,5° | 2 | 0,777 | 0,820 | 0,786 à 0,884 |
+
+Sur la cafetière, les archives E056e sont renotées avec les labels relus version 1 (Q19).
+La colonne géométrique rappelle les anciens résultats. Toutes les valeurs sont des mIoU.
+
+| Points | Variante | Sans le laiton | Avec le laiton | Géométrique |
+|---|---|---:|---:|---:|
+| 6 000 | E056 seul | 0,4432 | 0,2946 | 0,4393 |
+| 6 000 | 5° | 0,3811 | 0,2536 | 0,3631 |
+| 6 000 | 1,5° | 0,4232 | 0,2815 | 0,4040 |
+| 6 000 | E056 avec E037 | 0,7174 | 0,4773 | 0,7062 |
+| 20 000 | E056 seul | 0,4416 | 0,2936 | 0,4389 |
+| 20 000 | 5° | 0,3823 | 0,2544 | 0,3630 |
+| 20 000 | 1,5° | 0,3808 | 0,2590 | 0,3657 |
+| 20 000 | E056 avec E037 | 0,8551 | 0,5691 | 0,8387 |
+
+Le contrôle E037 fournit toute la séparation de la variante hybride sur cet objet. Les scores
+sans laiton portent sur 5 983 et 19 946 points. Aucune variante évaluée ne sépare la soupape.
+Une sélection angulaire stricte ne résout ni le transfert aux photos ni la sensibilité à
+la peinture. Garder la référence E056 pour les comparaisons et E016 comme chaîne par défaut.
 
 ## Utilisation locale dans le dossier de la méthode
 
