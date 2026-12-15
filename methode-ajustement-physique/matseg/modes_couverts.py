@@ -4,19 +4,26 @@ import numpy as np
 from matseg.partition_ouverte import appuis, modes, voisinage, votes
 
 
-def verifier(centres, groupes, premiere, seuil=.50):
+def verifier(centres, groupes, premiere, seuil=.50, relatif=False):
     """Proportion d'appuis avec au moins une mesure dans la première bande de chaque mode."""
     taille = np.bincount(groupes, minlength=len(centres))
     presents = np.bincount(groupes[premiere], minlength=len(centres))
     taux = presents / np.maximum(taille, 1)
+    if relatif:
+        garder = taille > 0
+        for i in np.argsort(-taux, kind="stable"):
+            if garder[i]:
+                garder[(4*taux < taux[i]) & (centres @ centres[i] >= seuil)] = False
+        return garder, taux
     suffisant = (taille > 0) & (taux >= .25*premiere.mean())
     proche = (centres @ centres[suffisant].T >= seuil).any(1)
     return suffisant | ~proche, taux
 
 
-def predire(points, normales, z, nb, *, strategie="interpolation", seuil=.50):
+def predire(points, normales, z, nb, *, strategie="interpolation", seuil=.50, relatif=False,
+            graphe=None):
     """Ne lire que les quatre entrées de la partition E056."""
-    if strategie not in ("retrait", "interpolation", "confiance"):
+    if strategie not in ("retrait", "interpolation", "confiance", "mediane"):
         raise ValueError(strategie)
     vu, _, appui = appuis(nb)
     if not appui.any():
@@ -24,11 +31,16 @@ def predire(points, normales, z, nb, *, strategie="interpolation", seuil=.50):
     contexte, prop = voisinage(points, normales, z, appui)
     c = modes(prop)
     g = (prop @ c.T).argmax(1)
-    garder, _ = verifier(c, g, nb[appui, 0] > 0, seuil)
+    garder, _ = verifier(c, g, nb[appui, 0] > 0, seuil, relatif)
     retenus = garder[g]
     c = c[garder]
     if len(c) == 1:
         return np.zeros(len(points), int)
+    if strategie == "mediane":
+        qualite = (prop @ c.T).max(1)
+        for i in np.flatnonzero(garder):
+            m = g == i
+            retenus[m] = qualite[m] >= np.median(qualite[m])
     if strategie == "confiance":
         # Exiger un vote net, en tenant compte de la séparation des centres concurrents.
         s = prop @ c.T
@@ -40,6 +52,16 @@ def predire(points, normales, z, nb, *, strategie="interpolation", seuil=.50):
         # Une matière sans appui sûr conserve ses appuis initiaux.
         absents = np.bincount(premier[fiable], minlength=len(c)) == 0
         retenus &= fiable | absents[premier]
+    if graphe is not None:
+        if graphe not in ("isotrope", "paroi"):
+            raise ValueError(graphe)
+        from matseg.prolongement import prolonger
+        surs = appui.copy()
+        surs[appui] = retenus
+        labels = np.zeros(len(points), int)
+        labels[surs] = (prop[retenus] @ c.T).argmax(1)
+        normales_graphe = normales if graphe == "paroi" else None
+        return prolonger(points, surs, labels, normales=normales_graphe, voisins=12)
     if strategie != "retrait" and not retenus.all():
         anciens = appui
         appui = anciens.copy()

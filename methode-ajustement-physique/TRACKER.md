@@ -5047,6 +5047,32 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   en d4 avec les labels relus, comme test de transfert du Transformer sur un second objet.
   Distinguer une stabilité artificielle par fusion des matières d'une meilleure segmentation.
 
+- `0301c38`, `.venv\Scripts\python.exe -u -m matseg.evaluer_modes predire developpement` puis
+  même commande avec `noter` à la place de `predire`. Sorties dans `runs/E061/developpement`.
+  L'interpolation corrige la sphère brillante sans changer la mIoU des sept scènes multiples.
+  Elle passe de 10 à 11 comptes exacts sur 12 et de 0,8216 à 0,8531 de mIoU. À 0,60,
+  elle perd ce gain. Sur `lego` simulé, l'ARI A/B passe de 0,8385 à 0,8711. Le retrait seul
+  donne 0,7885, la stratégie de confiance 0,8792. Le seuil E032 de 0,90 reste manqué.
+  Le bol reste en trois groupes. Sur les photos de la cafetière, toutes les variantes
+  restent à un groupe sans le contrôle de pics. Aucun cas réservé noté à ce stade.
+
+### E061b. Propager les votes sans traverser les parois
+
+- Sur les seuls contrôles de développement, localiser les erreurs du bol et des deux
+  plastiques de `lego` entre appuis et autres points. Comparer le vote des appuis sûrs
+  à une interpolation pénalisant la traversée des parois par le désaccord des normales.
+  Conserver aussi un témoin isotrope. Distinguer le choix des centres, le vote local et
+  le traitement des petites matières. Refuser toute sélection par nom ou par score à
+  l'inférence. Garder les mêmes six cas réservés pour une seule évaluation finale.
+
+- Lecture de développement, `0301c38`. Sur les 1 136 points jamais vus du bol, E056 donne
+  partout le groupe dominant à l'intérieur. Les deux modes proches du bol ont 44/483 et
+  4/188 appuis dans la première bande, tous deux sous le seuil global. Tester aussi le
+  même facteur quatre relativement à chaque mode voisin, en traitant les mieux couverts en
+  premier. Ce choix vient du bol. Pour le vote, comparer des appuis sûrs selon E061 à la
+  moitié la plus proche de chaque centre. Graphe de douze voisins avec et sans suppression
+  des arêtes entre normales opposées. Pas de nouveau seuil par objet.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art

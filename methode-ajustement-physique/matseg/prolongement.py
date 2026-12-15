@@ -24,7 +24,7 @@ SORTIE = Path("runs/E038")
 ESSAIS = (*cc.COLORATIONS, "A2")
 
 
-def prolonger(points, vus, z, harmonique=True):
+def prolonger(points, vus, z, harmonique=True, *, normales=None, voisins=chaine.VOISINS):
     """Propage les classes des points vus, même sur une composante sans observation directe."""
     if not vus.any():
         raise ValueError("Aucun point vu pour initialiser le prolongement")
@@ -40,7 +40,7 @@ def prolonger(points, vus, z, harmonique=True):
 
     repli = ~vus
     if harmonique:
-        graphe = aj.graphe_voisins(points, min(chaine.VOISINS, len(points) - 1))
+        graphe = aj.graphe_voisins(points, min(voisins, len(points) - 1), normales=normales)
         _, composante = connected_components(graphe, directed=False)
         relie = np.isin(composante, composante[vus])
         repli = ~relie

@@ -2,6 +2,7 @@ import numpy as np
 
 from matseg.diagnostic_s27 import comparer, croiser
 from matseg.partition_ouverte import partition
+from matseg.modes_couverts import predire, verifier
 
 
 def test_croisement_sans_recalcul():
@@ -24,3 +25,27 @@ def test_permutation_et_groupes_perdus():
     a = np.array([0, 0, 1, 1, 2, 2])
     assert comparer(a, 2-a) == {"ari": 1., "ecarts": 0}
     assert comparer(a, a.clip(max=1))["ecarts"] == 2
+
+
+def test_mode_peu_couvert_proche_et_mode_distinct():
+    c = np.array([[1., 0., 0.], [.6, .8, 0.], [0., 0., 1.]])
+    g = np.repeat(np.arange(3), 10)
+    garder, taux = verifier(c, g, g == 0)
+    assert garder.tolist() == [True, False, True]
+    np.testing.assert_array_equal(taux, [1., 0., 0.])
+    assert verifier(c, g, np.zeros(len(g), bool))[0].all()
+    assert verifier(c, g, np.ones(len(g), bool))[0].all()
+
+
+def test_retrait_et_interpolation_sans_nombre_fourni():
+    p = np.arange(240.)[:, None] * [[1., 0., 0.]]
+    n = np.tile([0., 0., 1.], (len(p), 1))
+    z = np.repeat([[1., 0., 0.], [.6, .8, 0.], [0., 0., 1.]], 80, axis=0)
+    nb = np.ones((len(p), 12))
+    nb[80:160, 0] = 0
+    nb[::11] = 0
+    assert len(np.unique(partition(p, n, z, nb)[0])) == 3
+    for strategie in ("retrait", "interpolation", "confiance"):
+        e = predire(p, n, z, nb, strategie=strategie)
+        assert e.shape == (len(p),) and set(e) == {0, 1}
+        assert not predire(p, n, z, nb*0, strategie=strategie).any()
