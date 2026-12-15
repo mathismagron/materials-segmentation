@@ -5672,6 +5672,9 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   sur le premier tirage à 6 000 deux prédictions entièrement séparées par moitié de poses
   du premier partage. Ne pas utiliser la V4 de la chaussure pour régler la méthode.
 
+- Production lancée à `8327c6a`, avec `MATERIALS_SEG_DATA` défini, `MATSEG_HF_REVISION=labels-v3`
+  et `OPENBLAS_NUM_THREADS=1`. Commande `.venv/Scripts/python.exe -u -m matseg.stabilite_s29 moka_pot_d8 sneakers_d4 rock_d8 lego_d8`.
+
 ### E069. S29, interventions sur la couleur des surfaces courbes
 
 - Avant calcul, 2026-12-15. Poids et règles de S28 figés. Deux surfaces quadratiques inédites,
@@ -5687,6 +5690,9 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   cas, y compris si aucune division ne se déclenche. Critère E061e par cas, K exact et ARI
   matière, A/B, A/gris et A/A2 tous au moins à 0,90. Comparer E037, E061, E065 et E066.
   Décrire les changements de branche et les masques de saturation. Aucune optimisation sur ce lot.
+
+- Production lancée à `6757fa6`, même environnement, avec
+  `.venv/Scripts/python.exe -u -m matseg.courbes_s29 large restreint ideal bruit plafond normale severe`.
 
 ## Bibliographie
 

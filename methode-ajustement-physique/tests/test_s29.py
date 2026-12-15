@@ -4,6 +4,7 @@ import pytest
 from matseg.courbes_s29 import FORMES, geometrie, rendre, visible
 from matseg.stabilite_s29 import tirages, restreindre
 from matseg.echelle import ECHELLE_RVB
+from matseg.noter_s29 import accord, condition, METHODES
 
 
 def test_tirages():
@@ -39,3 +40,25 @@ def test_interventions(forme):
     d = restreindre(c, np.arange(0, 60, 2), [4, 5])
     assert np.isin(d["obs_pose"], [4, 5]).all()
     np.testing.assert_array_equal(d["obs_point"], np.repeat(np.arange(30), np.diff(d["debut"])))
+
+
+def test_stabilite_ne_vaut_pas_justesse():
+    vrai = np.array([0, 0, 1, 1])
+    z = {v: vrai for v in ("A", "B", "gris", "A2")}
+    assert condition(vrai, z)["reussi"]
+    assert not condition(vrai, {v: vrai*0 for v in z})["reussi"]
+    z["A2"] = 1-vrai
+    assert condition(vrai, z)["reussi"]
+    z["A2"] = np.roll(vrai, 1)
+    assert not condition(vrai, z)["reussi"]
+
+
+def test_intersections():
+    def cas(ids, labels):
+        return dict(ids=np.array(ids), **{m: np.array(labels) for m in METHODES})
+    a = cas([0, 1, 3, 5, 6], [1, 0, 1, 1, 1])
+    b = cas([1, 2, 3, 5, 6], [1, 1, 0, 0, 1])
+    resultat = accord(a, b, np.array([1, 3, 5]))
+    assert resultat["n"] == 4
+    assert resultat["mesures"]["e066"]["noyau"] == 1
+    assert resultat["mesures"]["e066"]["commun"] < 1
