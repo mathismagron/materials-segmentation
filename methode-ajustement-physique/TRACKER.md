@@ -5000,6 +5000,14 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   Aucun de ces six cas ne sert au choix des paramètres. Les douze rendus et la cafetière
   réelle sont des contrôles de développement déjà vus.
 
+### E060b. Un mode est-il associé au manque de mesures proches ?
+
+- Après le premier croisement, le troisième groupe sur `lego` semble avoir moins de mesures
+  proches. Sur les exemples de développement E060 et E056, examiner les effectifs par mode,
+  la part des appuis dans les trois premières bandes, les contrastes entre centres et les
+  sorties de la tête auxiliaire du Transformer. Les paramètres prédits n'ont pas de calibration
+  garantie sur ces données. Ne pas utiliser les étiquettes de matière pour ce diagnostic.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
