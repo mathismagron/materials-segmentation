@@ -179,8 +179,10 @@ Ce que cette méthode apporte aux points ouverts du socle :
   - Proposition, à valider en groupe : la figer telle qu'E007 la donne, avec le lissage des normales à l'empreinte
     d'un pixel.
 - [x] Q19. Quelle vérité de la cafetière pour les scripts qui la notent encore avec `etape_c.annoter_moka` (`bilan`,
-  `descente`, `etape_c`, `lobes`, `pics`) ? Proposée le 2026-12-14 après E058. **Tranchée le 2026-12-15 par
-  xelema : `labels_2` par défaut**, comme proposé ci-dessous (décision du 2026-12-15, journal du même jour).
+  `descente`, `etape_c`, `lobes`, `pics`) ? Proposée le 2026-12-14 après E058. Tranchée le 2026-12-15 par xelema
+  pour `labels_2`, comme proposé ci-dessous, puis **pour `labels_3` le même jour** : les trois matières relues, la
+  vérité la plus précise, et celle que demande Q14 (deux métaux de couleurs différentes font deux matériaux).
+  Décisions et journal du 2026-12-15. La proposition ci-dessous reste pour l'historique.
   - Constat : `transfert_pics.reference` passe par `reel.verite`. Depuis `715232e`, elle rend donc déjà les labels
     relus en 3 matières. Les scripts d'E040 et d'E044 à E047 qui passent par elle (`bilan_contours`,
     `plafond_contours`, `densite_contours`) ne noteraient plus contre l'annotation géométrique s'ils étaient
@@ -458,6 +460,7 @@ qui sont propres à cette méthode.
 | 2026-12-14 | Garder les essais E044 à E047 hors chaîne et ne pas proposer de modification de P1 à ce stade | Aucun gain des arêtes sur les cas mesurés. Les erreurs déjà figées limitent le gain possible sur la cafetière. Le contrôle et le banc restent incomplets |
 | 2026-12-14 | Lire les données par le paquet commun `donnees` (`matseg/sources.py`) : téléchargement depuis le dépôt Hugging Face du projet de ce qui manque, banc par défaut `synthetic-cluster`, provenance notée dans les `scores.json`. `matseg.reel` note `moka_pot` avec ses labels publiés (version 1) à la place d'`etape_c.annoter_moka`. Les labels en version 0 ne servent pas à noter | Demande de xelema : lancer le banc et les objets réels sans copier les données à la main, avec les mêmes données pour tout le groupe. Le dépôt a été publié depuis `synthetic-cluster`, qui garde les chiffres et les caches des fiches précédentes |
 | 2026-12-15 | Vérité de la cafetière pour la notation : les labels relus, laiton sans avis (`labels_2`), par `etape_c.verite_moka`, dans tous les scripts. `--verite geometrique` rejoue E015 à E047. `reel` garde les 3 matières comme score principal et ajoute `labels_2`. Remplace l'annotation géométrique d'`annoter_moka` comme vérité par défaut (Q19) | Décision de xelema après E058 : même convention métal ou plastique que l'annotation, accord de 97,8 %, ordre des méthodes inchangé. Aucune méthode ne sépare le laiton, qui tasserait les écarts en 3 matières |
+| 2026-12-15 | Vérité de la cafetière par défaut : les labels relus en trois matières (`labels_3` : aluminium, plastique noir, laiton). `labels_2` et `geometrique` restent des options de `--verite`. Le plafond binaire d'E045 écarte le laiton. Remplace la décision du 2026-12-15 sur `labels_2` | Décision de xelema : `labels_2` retire une information sans rien apporter, et le laiton est un matériau à part (Q14). Que la mIoU pèse lourd sur 17 points est une limite de la métrique, pas de la vérité : rapporter l'ARI à côté |
 
 ## Journal
 
@@ -1323,6 +1326,19 @@ qui sont propres à cette méthode.
   échoue, comme avant.
 - Les cartes déjà écrites d'E040 et d'E044 à E047 gardent l'annotation géométrique. Pour les refaire à l'identique,
   ajouter `--verite geometrique`.
+
+### 2026-12-15 Vérité de la cafetière : les trois matières relues par défaut
+
+- Claude à la demande de xelema, branche `feat/verite-moka-3` partie de `methode/ajustement-physique`. xelema
+  remplace `labels_2` par `labels_3` comme vérité par défaut (Q19). `labels_2` n'était que `labels_3` avec le laiton
+  passé sans avis, une ligne de code, pas une autre annotation.
+- `etape_c.VERITE_MOKA` vaut `labels_3`. `par_annotation` compte aussi le laiton, `zones_moka` a une zone `laiton`,
+  la clé `ari_annotation_plastique_metal` devient `ari_verite`. `plafond_contours` reste binaire par construction et
+  écarte les points du laiton. `reel` garde la clé `labels_2`, proche de la convention binaire d'E029 à E047.
+- Vérifié : `verites_moka` redonne `verites.json` à l'octet près, `transfert_pics.reference` rend les 3 matières par
+  défaut, le plafond tourne sur une vérité en 3 matières. Tests : 79 passent, seul `test_revisee` échoue.
+- Chiffres de la cafetière contre cette vérité : colonne `labels_3` d'E058. Aucune méthode ne sépare le laiton, ce
+  qui borne la mIoU à 2/3 pour une méthode à 2 groupes. Rapporter l'ARI à côté.
 
 ## Expériences
 
@@ -4769,8 +4785,9 @@ Après E044 à E047, voir aussi la [mission S25 à transmettre](bilan-pics-et-su
 2. S24. Reprendre E044 sur les deux géométries et les rendus manquants dès que le banc est disponible.
    Distinguer le rejet global d'une coupe de l'effet propre des arêtes. Les essais actuels ne justifient
    pas le passage aux contours de couleur proposé dans [la note](piste-frontiere-par-contours.md).
-3. Les scripts notent la cafetière avec les labels relus sans le laiton (`labels_2`, Q19, décision du
-   2026-12-15). Une fiche nouvelle sur la cafetière rappelle le chiffre géométrique pour la continuité. Aucune méthode ne sépare `sneakers` : traiter le relief fin avant de
+3. Les scripts notent la cafetière avec les labels relus en trois matières (`labels_3`, Q19, décision du
+   2026-12-15). Une fiche nouvelle sur la cafetière rapporte la mIoU et l'ARI, et rappelle le chiffre géométrique
+   pour la continuité. Séparer le laiton (17 points sur 6 000) reste à faire : aucune méthode n'y arrive (E058). Aucune méthode ne sépare `sneakers` : traiter le relief fin avant de
    juger une méthode sur cet objet.
    Voie apprise à discuter en groupe, voir le journal du 2026-12-14 (stratégie).
 
