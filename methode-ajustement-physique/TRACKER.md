@@ -89,6 +89,10 @@ Bilan d'ensemble, leçons et perspectives : [etat-et-perspectives.md](etat-et-pe
   (16 matières blanches), aucune méthode ne sépare les matières : 1 à 3 groupes, mIoU de 0,049 au mieux.
 - E046 et E047. Sur les mêmes points, les étiquettes changent avec la densité. Deux explications
   insuffisantes sur la cafetière, la limite du nombre de voisins et les taux cibles des groupes.
+- E048, simulation seulement. Borne de séparabilité sous un dôme comme celui de MARTINE, couleur éliminée.
+  L'erreur de normale limite plus que le bruit ou la forme du lobe. Sur des zones exposées de 20 points, un rapport
+  de rugosité de 1,5 à α = 0,15 se sépare, presque rien au point seul. La moitié basse d'une sphère ne voit jamais
+  le reflet. Hors chaîne.
 - La suite est dans « Prochaines étapes », en fin de document.
 
 ## Glossaire
@@ -1311,6 +1315,21 @@ qui sont propres à cette méthode.
   s'arrêterait. Proposition de bascule en Q19, à décider en groupe. Aucun de ces scripts n'est changé.
 - Reste : la décision de Q19, puis la bascule des scripts sur une fiche nouvelle.
 
+### 2026-12-14 Séparabilité théorique sous le dôme (E048)
+
+- Un agent à la demande d'un membre du groupe, branche `claude/nice-rubin-85w6gs`, partie de
+  `docs/bilan-pics-et-suite` (`6fe8e8d`). Demande : choisir et lancer un travail qui n'existait pas encore, sans
+  entraînement, sur un processeur modeste.
+- Choix : une borne de séparabilité par simulation, parce qu'elle répond à Q15 (laissée aux méthodes par le
+  socle), touche S15 et P8, et sert de référence à toutes les méthodes de la famille, encodeur appris compris.
+  MERL n'était pas joignable depuis la machine, les données de MARTINE non plus : tout est simulé.
+- Commencé sous le numéro E045 à partir de `methode/ajustement-physique`, puis renuméroté E048 et reporté sur la
+  branche de Mathis, la plus à jour, après lecture de `bilan-pics-et-suite.md`. Pas de recouvrement de fond avec
+  S25 : E048 ne touche ni la chaîne ni les données réelles.
+- Résultat principal : l'erreur de modèle limite la séparation, pas le bruit, et d'abord l'erreur de normale. La
+  moitié basse d'une sphère n'est jamais exposée au reflet sous ce dôme. Détails et réserves dans la fiche E048.
+- Aucun changement de chaîne. Branche poussée ensuite par un membre du groupe.
+
 ### 2026-12-15 Vérité de la cafetière basculée sur les labels relus (Q19)
 
 - Claude à la demande de xelema, branche `feat/verite-moka` partie de `methode/ajustement-physique`.
@@ -1339,6 +1358,19 @@ qui sont propres à cette méthode.
   défaut, le plafond tourne sur une vérité en 3 matières. Tests : 79 passent, seul `test_revisee` échoue.
 - Chiffres de la cafetière contre cette vérité : colonne `labels_3` d'E058. Aucune méthode ne sépare le laiton, ce
   qui borne la mIoU à 2/3 pour une méthode à 2 groupes. Rapporter l'ARI à côté.
+
+### 2026-12-15 E048 reçue dans la branche de la méthode
+
+- Claude à la demande de xelema, branche `exp/E048-separabilite` partie de `methode/ajustement-physique`
+  (`ead8658`). Les deux commits de `claude/nice-rubin-85w6gs` y sont repris avec des messages sans mention
+  d'outil, puis la branche est fusionnée dans `methode/ajustement-physique`. `claude/nice-rubin-85w6gs` est
+  supprimée.
+- Le numéro E048 était libre sur la branche de la méthode et sur `exp/E054-E056-segmentation-ouverte`.
+- Seul conflit : l'entrée de journal d'E048, ajoutée au même endroit que celles du 2026-12-14 et du
+  2026-12-15. Toutes sont gardées.
+- `tests/test_separabilite.py` passe sur la pointe de la branche de la méthode (2 tests). Suite complète : 80
+  passent, seul `test_revisee` échoue, comme avant. E048 ne touche ni la chaîne ni la vérité de la cafetière,
+  ses chiffres ne changent pas.
 
 ## Expériences
 
@@ -4499,6 +4531,120 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   419 étiquettes changent, dont 329 sur les 4 846 exposés. Sur les 5 795 points annotés communs,
   la mIoU passe de 0,7549 à 0,6462. Le recul ne tient donc pas simplement au changement des points
   notés. Le profil de correction angulaire et les premières étapes de la propagation restent à isoler.
+### E048. Plus petit écart de matériau que le dôme permet de séparer, couleur éliminée (Q15, S15, P8)
+
+- Question : sous un dôme comme celui de MARTINE, quel est le plus petit écart de rugosité, de force du reflet ou de
+  couleur du reflet d'un métal qu'on peut séparer entre deux zones voisines, une fois la couleur diffuse de chaque
+  point éliminée ? Comment cet écart dépend-il de la taille des zones, du nombre de vues, des défauts de modèle et
+  de la disposition des LED ? C'est une borne haute pour toute méthode de cette famille (E016, E027, encodeur
+  appris) : ce qui n'est pas séparé ici ne le sera par aucune.
+- Auteur et branche : un agent, à la demande d'un membre du groupe, sur `claude/nice-rubin-85w6gs`, partie de
+  `docs/bilan-pics-et-suite` (`6fe8e8d`), la branche la plus à jour au moment du travail. Numéro E048 pris après E047.
+  Le travail avait commencé sous le numéro E045 à partir de `methode/ajustement-physique`, renuméroté avant
+  toute diffusion pour ne pas heurter l'E045 de Mathis.
+  Branche à renommer `exp/E048-separabilite` à la fusion si le groupe le souhaite.
+- Données : aucune donnée réelle, aucun rendu, aucun entraînement. Simulation par point sur une sphère de 30 mm,
+  2 000 points. Dispositif reconstruit d'après `docs/martine.md` : trois anneaux de 10 LED à 18°, 32° et 44° de
+  l'axe, à 630 mm, fixés à la caméra, 84 poses (7 élévations de 20° à 70° × 12 azimuts). Le décalage de 12° entre
+  anneaux et la grille des poses sont des suppositions. Variantes : une seule vue (élévation 45°), et les mêmes
+  30 LED à 25°, 50° et 75° de l'axe (« large »).
+- Méthode (`matseg/separabilite.py`) :
+  - vérité : lobe GGX (ou Beckmann, Fresnel de Schlick et baisse du diffus rasant en « hors famille », comme E015),
+    rugosité élargie par le pixel (α ⊕ 0,03), couleur diffuse par taches de la palette d'E010 sans lien avec la
+    matière, bruit de 2 % plus le bruit noir d'E010, gains des LED à 3 %, erreurs de normales lisses et corrélées
+    (1,5° en « réaliste », 5° en « pessimiste »), mesures saturées au-dessus de 10 fois le diffus blanc écartées
+  - observateur : pour deux zones voisines de n points, rapport de vraisemblance entre une matière (rugosité GGX
+    sur une grille de 50 valeurs, force du reflet par canal, positive) et deux. Chaque point garde une couleur
+    diffuse libre par canal, éliminée par le calcul. Pondération par l'inverse du bruit attendu. Deux
+    observateurs : « naif » (seul le bruit de 2 % est attendu) et « robuste » (10 % d'erreur de modèle attendue en
+    plus, ordre de grandeur des résidus réels d'E016). Ajouté après un premier essai, avant le calcul complet : avec
+    1,5° d'erreur de normale, les placebos du naïf donnent déjà de très gros gains
+  - strates : paires de zones dont les deux zones ont au moins 80 % de points exposés au reflet (au moins 2 mesures
+    à moins de 10° de la direction miroir, définition d'E007), et les autres. Seuil des placebos pris par strate.
+    Ajouté pour la même raison : sous ce dôme, la moitié basse de la sphère ne voit jamais le reflet
+  - seuil pris sur des placebos (deux zones de la même matière, mêmes positions, mêmes couleurs, mêmes défauts),
+    au quantile 95 %, le plus haut des placebos des deux matières. Puissance : part des paires au-dessus
+  - scénarios : rugosité de plastique (α de base 0,05, 0,15, 0,4, rapports 1,1 à 3), force du reflet (F0 0,04,
+    rapports 1,1 à 3), acier contre un mélange acier-or (part d'or 0,05 à 1), diffus de Lambert contre Oren-Nayar
+    (σ 0,1 à 0,5, proxy de S15 sans MERL). Zones de 1, 5, 20, 80 et 320 points (un point couvre 5,7 mm²)
+- Métrique : puissance à 5 % de fausses séparations. Écart minimal = plus petit écart testé de puissance ≥ 0,9.
+- Prédictions écrites avant le calcul : à 20 points, un rapport de rugosité de 1,5 est séparé dès α = 0,15
+  (ordre de grandeur d'E010 : 1,5 à α = 0,2 avec la chaîne). Une seule vue sépare beaucoup moins (E010 : ARI de
+  0,02 avec une vue). Le diffus d'Oren-Nayar contre Lambert ne sera pas séparé à 1 point.
+- Sorties : `runs/E048/` (`resume.csv`, `ecart_minimal.json`, `brut.json`, `puissance_toutes.png`,
+  `puissance_exposees.png`, `puissance_peu_exposees.png`). Non versionnées, à rejouer avec la commande.
+- Commande, depuis ce dossier, 66 min sur 4 cœurs de processeur, sans GPU :
+  `uv run python -m matseg.separabilite --repliques 8 --essais 40 --processus 4 --sortie runs/E048`.
+  Lancée sous le numéro E045 avec `--sortie runs/E045` puis dossier renommé, code identique à `9d29da2` à l'en-tête
+  et à la sortie par défaut près. Lancée dans un environnement sans PyTorch (NumPy, SciPy, Matplotlib, OpenEXR,
+  trimesh, embreex), le module n'en a pas besoin. 8 répliques de nuisances × 40 placements par taille de zone,
+  soit 320 paires de zones par case, dont 35 à 185 dans la strate exposée sous le dôme MARTINE.
+  Test : `tests/test_separabilite.py` (modèle exact retrouvé, χ² par mesure entre 0,8 et 1,3, couleur sans effet).
+- Résultats, mesurés en simulation :
+  - **Couverture du reflet.** Part des points de la sphère exposés au reflet : 54 % sous le dôme MARTINE (toute la
+    moitié haute, rien en dessous de l'équateur), 66 % avec les LED écartées, 4,8 % avec une seule vue. Avec une
+    vue, les zones exposées de plus d'un point sont trop rares pour être testées (29 paires à 1 point).
+  - **Le bruit de mesure ne limite pas.** Modèle exact (« ideal ») et zones exposées : tous les écarts testés sont
+    séparés, même au point seul. Rugosité et force à un rapport de 1,1 (le pas de la grille, 1,099, est la limite
+    de résolution), acier contre 5 % d'or. Seul le diffus d'Oren-Nayar contre Lambert ne l'est jamais
+    (puissance 0,1 à 0,4).
+  - **L'erreur de modèle limite.** Écart minimal à une puissance de 0,9, observateur naïf, zones exposées. « > »
+    veut dire que le plus grand écart testé ne suffit pas (3 pour la rugosité et la force, 2,5 pour α = 0,4,
+    or pur pour le métal).
+
+    | Défauts | Points par zone | Rugosité α 0,05 | Rugosité α 0,15 | Rugosité α 0,4 | Force F0 | Acier vers or |
+    |---|---:|---:|---:|---:|---:|---:|
+    | réaliste (normales 1,5°) | 1 | > 3 | > 3 | > 2,5 | 3 | 1,0 |
+    | réaliste | 20 | > 3 | 1,5 | > 2,5 | 2 | 0,4 |
+    | réaliste | 80 | 3 | 1,2 | 1,2 | 1,25 | 0,4 |
+    | réaliste | 320 | 1,5 | 1,2 | 1,1 | 1,1 | 0,1 |
+    | hors famille | 20 | > 3 | 2 | > 2,5 | 2 | > 1 |
+    | hors famille | 320 | 1,5 | 1,2 | 1,35 | 1,25 | 0,4 |
+    | pessimiste (normales 5°) | 20 | > 3 | > 3 | > 2,5 | > 3 | > 1 |
+    | pessimiste | 320 | 3 | 2 | 2 | > 3 | > 1 |
+    | LED écartées, réaliste | 20 | > 3 | 1,5 | 2 | 2 | 0,4 |
+    | LED écartées, réaliste | 320 | 1,5 | 1,2 | 1,1 | 1,1 | 0,1 |
+
+    Puissance pour la rugosité α = 0,15 à un rapport de 2, zones de 20 points exposées : 0,97 en réaliste, 0,93 hors
+    famille, 0,62 en pessimiste. Un point couvre 5,7 mm² sur cette sphère : 20 points font environ 110 mm².
+  - **Zones non exposées.** Aucun écart n'y atteint 0,9, dans aucune configuration réaliste. Toutes strates
+    mêlées, presque rien n'est séparé sous le dôme MARTINE, sauf à 320 points (rapport 2).
+  - **Une vue contre 84.** Au point seul exposé, la puissance est presque la même : 0,59 contre 0,61 pour un rapport
+    de rugosité de 1,5 à α = 0,15. Ce qui manque à une vue, c'est la couverture (4,8 % des points), pas
+    l'information par point exposé.
+  - **LED écartées.** Puissance par zone exposée presque inchangée, couverture plus grande (66 % contre 54 %).
+    Toutes strates mêlées, la rugosité α = 0,15 passe d'un rapport 2 à 1,35 à 320 points.
+  - **Observateur robuste.** Attendre 10 % d'erreur de modèle ne change presque rien, parfois un peu moins bien.
+    L'erreur de modèle n'est pas un bruit qu'une pondération absorbe.
+  - **Acier contre or.** Le reflet coloré se sépare sans défaut dès 5 % d'or, mais il faut 40 % d'or à 20 points en
+    réaliste, et l'or pur ne suffit plus hors famille à 20 points.
+- Conclusion (simulation seulement, borne pour cette famille de modèles) :
+  - la limite vient de l'erreur de modèle, et d'abord des normales : passer de 1,5° à 5° coûte plus que de passer au
+    lobe de Beckmann avec Fresnel et diffus rasant. Pour toute méthode de cette famille, y compris un encodeur
+    entraîné sur ce simulateur, affiner les normales vaut plus qu'enrichir le modèle de reflet
+  - réponse provisoire à Q15 pour ce dôme : sur des zones exposées de 20 points, un rapport de rugosité de 1,5 à
+    α = 0,15, un rapport 2 sur la force du reflet, 40 % d'or dans un acier. Les reflets très nets (α = 0,05, élargis
+    par le pixel) et les reflets larges (α = 0,4) demandent des zones 4 à 16 fois plus grandes. Au point seul,
+    presque rien n'est séparable. La décision doit se prendre par zones, ce que font déjà E018 à E042
+  - un point jamais exposé au reflet ne peut pas être séparé par son reflet, quelle que soit la méthode. Sous ce
+    dôme, c'est la moitié basse d'une sphère. C'est cohérent avec E043 (jusqu'à 36 % de la surface jamais exposée)
+    et avec la relecture d'E045 (erreurs aussi fréquentes aux points sûrs qu'aux points jamais exposés). Leur
+    étiquette ne peut venir que de la propagation. Une carte de confiance doit les marquer (Q16 l'autorise)
+  - le palier à une vue est un problème de couverture : un point exposé y vaut presque autant qu'avec 84 vues,
+    mais 5 % seulement des points le sont. Il faudra mettre en commun par régions (S22)
+  - P8 : la disposition des LED joue surtout par la part de surface exposée
+  - S15 n'est pas tranchée. La forme du diffus (Oren-Nayar contre Lambert) n'est pas séparée, même sans défaut, par
+    cet observateur, qui n'a pas Oren-Nayar dans son modèle. Deux matières mates de même couleur ne se distinguent
+    donc probablement pas par la forme de leur diffus sous ce dôme. Le relief fin devra passer par le voisinage
+    (S14). À vérifier sur MERL
+- Limites : sphère convexe (ni ombres portées ni inter-réflexions), un seul objet et une densité (2 000 points),
+  dôme et poses reconstruits avec deux suppositions (décalage entre anneaux, grille des poses), observateur qui
+  connaît la famille de lobes et le nombre de matières (deux zones), seuil des placebos pris sur la vérité simulée
+  (sur le réel, il faut des placebos tirés de l'objet, comme E030), grille de rugosité au pas de 1,099, pas de BRDF
+  mesurées. Ce n'est pas une mesure sur MARTINE.
+- Suite : relever l'erreur de normale réelle après affinement, pour situer MARTINE entre « réaliste » et
+  « pessimiste ». Rejouer l'observateur sur la géométrie réelle d'un objet de MARTINE, avec la calibration des LED
+  (le simulateur de `hors_famille` le fait déjà sur une table). Passer les BRDF MERL dès qu'elles sont téléchargées.
 
 ### E057. Le banc et les objets réels lus depuis le dépôt Hugging Face donnent-ils les mêmes prédictions ?
 
@@ -4778,6 +4924,17 @@ ou des extraits, sauf mention :
 Ce qui est fait est résumé dans « État au 2026-12-14 », en tête, et détaillé dans le journal.
 
 Après E044 à E047, voir aussi la [mission S25 à transmettre](bilan-pics-et-suite.md) du 2026-12-14.
+
+Après E048 (2026-12-14), propositions sans priorité sur S25 :
+
+- mesurer l'erreur de normale réelle après affinement (E008, E016) pour situer MARTINE entre les cas « réaliste »
+  (1,5°) et « pessimiste » (5°) d'E048. Si elle est proche de 5°, aucune méthode de la famille ne séparera des
+  zones de moins de 300 points par leur reflet
+- rejouer `matseg.separabilite` sur la géométrie réelle d'un objet et la calibration des LED, sur une machine qui a
+  les données
+- rendre avec chaque segmentation la carte des points jamais exposés au reflet, comme carte de confiance
+- avant d'entraîner un encodeur sur le simulateur, lui faire passer la même borne : il ne doit pas faire mieux
+  qu'E048 sur une scène simulée, sinon il triche (par exemple par la couleur)
 
 1. S25. Rejouer les premières étapes de la descente sur les points communs. Commencer par appliquer
    le même profil angulaire aux deux tirages. Relever à chaque pas le taux, l'exposition réunie et

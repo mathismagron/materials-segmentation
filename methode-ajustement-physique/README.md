@@ -42,6 +42,12 @@ utilise les 20 000 points. Ni augmenter la limite du nombre de voisins ni échan
 rattrape le recul. La cause reste ouverte. Les essais E044 à E047 restent hors chaîne. Le banc Blender
 et deux des quatre géométries du contrôle restent à passer pour E044.
 
+**E048, borne de séparabilité (simulation, 2026-12-14).** Sous un dôme comme celui de MARTINE, couleur éliminée,
+c'est l'erreur de modèle qui limite la séparation, d'abord l'erreur de normale, pas le bruit. Sur des zones
+exposées au reflet de 20 points, un rapport de rugosité de 1,5 à α = 0,15 se sépare avec 1,5° d'erreur de
+normale, rien avec 5°. La moitié basse d'une sphère ne voit jamais le reflet. Une vue : même puissance par point
+exposé, mais 5 % de points exposés. [Fiche](TRACKER.md#expériences).
+
 **Derniers contrôles, E040 et E041.** Sur les photos de MARTINE, E037 obtient 0,839 de mIoU sur
 `moka_pot` à 20 000 points contre 0,784 pour E020 F. Le classement s'inverse à 6 000 points et
 l'annotation est approximative. Sur la géométrie réelle de `lego` avec deux plastiques simulés,
@@ -73,6 +79,7 @@ expérimentaux. E016 reste la chaîne par défaut. Voir les [fiches et commandes
 | Points jamais vus | E038 (`matseg/prolongement.py`). Sur les facettes, changer uniquement la propagation d'E016 améliore la justesse mais ne tient pas le critère de stabilité fixé. Hors chaîne |
 | Effet du seuil des pics | E039. Retirer le doublement du diffus évite les six fausses séparations sur huit essais à une matière, même sans correction angulaire. Calibration absolue à vérifier sur le réel |
 | Frontière adaptative et combinaison avec E016 | E042 et E043 (`matseg/pics_adaptatifs.py`). Le nombre vient des pics, la frontière d'une descente par propagation et séparation, ou d'E016 aux points exposés. Meilleures sur le contrôle et le banc, recul sur `moka_pot`. Hors chaîne |
+| Borne de séparabilité sous le dôme | E048 (`matseg/separabilite.py`). Simulation par point sur une sphère, sans données. Écart minimal séparable selon la taille de zone, les défauts de modèle et le dispositif (Q15, P8). Hors chaîne |
 | D à H. Encodeur appris, hybride, palier à une vue, validation, références | À faire |
 
 Deux chaînes existent dans `matseg/chaine.py` :
@@ -114,6 +121,7 @@ Les deux scènes cibles ont servi au développement. Le transfert aux photos res
 | `matseg/pics_adaptatifs.py` | E042 et E043 : descente par propagation et séparation des comptes de pics, hybride et combinaison avec E016. Option `--courbe` du contrôle pour la frontière courbe |
 | `matseg/contours.py`, `matseg/bilan_contours.py` | E044, coupe pondérée, garde des points sûrs, comparaison sur simulations, rendus et photos. Lancer `uv run python -m matseg.bilan_contours --help` |
 | `matseg/plafond_contours.py`, `matseg/planche_contours.py` | E045, plafond de mIoU à points sûrs figés et carte des erreurs sur une même pose de la cafetière |
+| `matseg/separabilite.py` | E048, borne de séparabilité par simulation, sans données ni GPU. `uv run python -m matseg.separabilite --help` |
 | `matseg/densite_contours.py` | E046, densité et voisinage. E047, échange des taux cibles et comparaison sur les points communs |
 | `outils/reduire_table.py` | Table réduite aux points tirés, lue en flux sur le montage de la VM. Toutes les colonnes depuis E042 |
 | `matseg/invariant.py` | E033 à E035 : diffus retiré sans couleur, lobe gris, gains des LED estimés sur l'objet |
