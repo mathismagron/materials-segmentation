@@ -4981,6 +4981,25 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   mIoU de 0,8040 et ARI de 0,6506. Distinguer à l'avenir la couverture géométrique des
   mesures exploitables. Garder les intensités saturées hors du profil.
 
+### E060. S27, séparer l'effet des signatures de celui des centres
+
+- 2026-12-15, Codex pour Mathis, branche `exp/E060-signatures-centres` depuis `f91e33a`.
+  Les données et références E057 et E058 sont disponibles. La question restante porte sur
+  les erreurs de segmentation. Utiliser le Transformer moyen E055 à poids fixes et E056.
+- Avant calcul, refaire E032 sur les géométries de `lego_d8` et `rock_d8` (6 000 points)
+  avec une et deux matières, peintures A, B, gris, et témoin de bruit A2 d'E036. Vérifier les
+  partitions archivées E059b. Conserver les signatures pour éviter de répéter l'inférence.
+  Croiser chaque observation avec les centres estimés séparément sur chacune. Aucune
+  vérité dans ce croisement. Les centres du gris servent au diagnostic uniquement.
+- Comparer les ARI A/B à centres libres, à centres gris fixés et en ne changeant que les
+  centres sur les signatures grises. Mesurer aussi les changements A/B à centres A et B
+  fixes, sur appuis et hors appuis. Comparer aux signatures brutes et au contrôle de bruit.
+  Noter séparément la justesse contre la matière. Les effets peuvent interagir.
+- Réserver pour la suite, avant toute modification, les séparations transverse et courbe
+  des deux géométries et la géométrie de `moka_pot_d8` avec ces deux séparations simulées.
+  Aucun de ces six cas ne sert au choix des paramètres. Les douze rendus et la cafetière
+  réelle sont des contrôles de développement déjà vus.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
