@@ -356,9 +356,64 @@ def noter(travailleurs=4):
     (SORTIE/"bilan.json").write_text(json.dumps(bilan, allow_nan=False), encoding="utf-8")
 
 
+# ---------------------------------------------------------------- synthèse
+
+def conserve(n):
+    """Critère fixé avant calcul pour une acquisition."""
+    return n["a_max"] >= .97 and n["limites_carte"]["0.5"] >= .90 and min(n["rappel"]) >= .50
+
+
+def famille(c):
+    if c[0] == "plaque":
+        return f"plaque_{c[2]}"
+    nom = c[1].split("_", 1)[1]
+    if nom in ("deux", "trois"):
+        return f"{nom}_{c[2]}"
+    inclusion, f = nom.split("_")
+    return f"inclusion_{inclusion}_{f}_{c[2]}"
+
+
+def synthese():
+    """Une ligne par famille, découpage et taille. Une configuration est conservée si
+    toutes ses acquisitions (graines) passent le critère."""
+    bilan = json.loads((SORTIE/"bilan.json").read_text(encoding="utf-8"))
+    groupes = {}
+    for c in configurations():
+        b = bilan[cle(c)]
+        config = (c[0], c[1], c[2])
+        for k, n in b["notes"].items():
+            groupes.setdefault((famille(c), k), {}).setdefault(config, []).append(n)
+    lignes = []
+    for (fam, k), configs in sorted(groupes.items()):
+        ns = [n for v in configs.values() for n in v]
+        def moy(f):
+            return float(np.mean([f(n) for n in ns]))
+        lignes.append(dict(
+            famille=fam, decoupage=k.rsplit("_", 1)[0], taille=float(k.rsplit("_", 1)[1]),
+            acquisitions=len(ns), configurations=len(configs),
+            conservees=sum(all(conserve(n) for n in v) for v in configs.values()),
+            a_max=moy(lambda n: n["a_max"]), a_max_min=float(min(n["a_max"] for n in ns)),
+            rappel_min=moy(lambda n: min(n["rappel"])), iou_min=moy(lambda n: min(n["iou"])),
+            limites_025=moy(lambda n: n["limites_carte"]["0.25"]),
+            limites_05=moy(lambda n: n["limites_carte"]["0.5"]),
+            limites_1=moy(lambda n: n["limites_carte"]["1"]),
+            limites_partition_05=moy(lambda n: n["limites_partition"]["0.5"]),
+            miou_sym=moy(lambda n: n["miou_sym"]), ari=moy(lambda n: n["ari"]),
+            mixtes=moy(lambda n: n["mixtes"]), aire_mixte=moy(lambda n: n["aire_mixte"]),
+            fragments=[float(x) for x in np.mean([n["fragments"] for n in ns], 0)],
+            regions=moy(lambda n: n["regions"]), taille_mediane=moy(lambda n: n["taille_mediane"]),
+            taille_p10=moy(lambda n: n["taille_p10"]), taille_p90=moy(lambda n: n["taille_p90"]),
+            duree=moy(lambda n: n["duree"])))
+    (SORTIE/"synthese.json").write_text(json.dumps(lignes, indent=1, allow_nan=False), encoding="utf-8")
+    return lignes
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("action", choices=("predire", "noter"))
+    ap.add_argument("action", choices=("predire", "noter", "synthese"))
     ap.add_argument("--travailleurs", type=int, default=4)
     a = ap.parse_args()
-    (produire if a.action == "predire" else noter)(a.travailleurs)
+    if a.action == "synthese":
+        synthese()
+    else:
+        (produire if a.action == "predire" else noter)(a.travailleurs)

@@ -26,7 +26,13 @@ calendrier jusqu'au 2027-01-26.
 **[S30, idées de Mathis](plan-s30-idees-mathis.md).** Deux pistes à tester. Découper par
 couleur puis regrouper les régions par matériau, et mesurer les fréquences spatiales sous
 plusieurs éclairages. Comparer l'apport de l'albédo au découpage, à la fusion et aux deux.
-Plan proposé, sans nouveau résultat ni changement de la chaîne par défaut.
+Plan proposé, sans changement de la chaîne par défaut.
+
+**[E079, borne de la fusion parfaite](fusion-ideale-e079.md)**, simulation à une vue.
+Après un découpage en régions de 2 à 8 mm, une fusion idéale retrouverait au moins 95,8 %
+de l'aire. Les pertes portent sur les limites et sur les pièces de moins de 1 %. La couleur
+aide si elle suit la matière et déplace la limite si elle s'en écarte. Code :
+`matseg/fusion_ideale_s30.py`.
 
 **[S29, contrôles E068 à E075b](controles-s29.md).** Sur la cafetière à trois matières,
 E066 dépasse E037 à 6 000 points (ARI moyen de 0,873 contre 0,624) et passe derrière
