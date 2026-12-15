@@ -5,6 +5,20 @@ from matseg.couverture_ouverte import retraits
 from matseg.partition_ouverte import partition
 
 
+def test_saturation_seule_et_pose_exploitable():
+    from matseg.saturation_ouverte import masques
+    from matseg.mesures import SATURE, OMBRE
+    drapeaux = torch.zeros(4, 6, dtype=torch.uint8)
+    drapeaux[1:, 0] = SATURE
+    drapeaux[2, 0] |= OMBRE
+    drapeaux[3, 1] = OMBRE
+    nh = torch.full((4, 6), .8)
+    nh[:, 0] = 1.
+    initial, ajout = masques(nh, nh, nh, drapeaux)
+    assert initial.tolist() == [True, False, False, False]
+    assert ajout.tolist() == [False, True, False, False]
+
+
 def test_table_sans_mesures_sur_certains_points():
     from matseg.couleur_ouverte import table_simulee
     p = np.zeros((5, 3))

@@ -4928,6 +4928,29 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   Ces objets servent ici de géométries, aucune conclusion sur leurs matières réelles.
   Ne retenir aucune variante qui fragmente une matière ou échoue au contrôle de couleur.
 
+- `e9242ea`, même environnement que E059, sorties `runs/E059/premiere` et `runs/E059/couleur`.
+
+  ```powershell
+  .venv\Scripts\python.exe -u -m matseg.couverture_ouverte predire --premiere
+  .venv\Scripts\python.exe -u -m matseg.couverture_ouverte noter --premiere
+  .venv\Scripts\python.exe -u -m matseg.couverture_ouverte couleur
+  ```
+
+- La première bande corrige la sphère, mais fait disparaître la bande fine et deux groupes
+  de la scène à cinq finitions. Ces deux pertes sont absentes des dix témoins de même taille.
+  mIoU de 0,8009, ARI de 0,7032. Le bol a deux groupes mais un ARI de −0,0034.
+
+### E059c. Les mesures marquées saturées expliquent-elles les pertes à 1,5° ?
+
+- Après E059b, vérifier sur le banc uniquement si les matières perdues manquent de mesures
+  à 1,5° ou si le masque de saturation les écarte. Compter les appuis par matière après
+  prédiction. Parmi les appuis E056, permettre aussi aux points ayant une observation à
+  1,5° avec le seul drapeau de saturation de proposer un centre. Garder les autres critères
+  de validité par pose. Ne jamais donner l'intensité saturée au réseau. Même répartition
+  des votes. Vérifier les douze scènes, y compris les échecs. Diagnostic uniquement, car
+  un masque de saturation peut dépendre de l'albédo. Les drapeaux E032 proviennent des
+  photos avant recoloration et ne permettent pas de vérifier cet effet.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
