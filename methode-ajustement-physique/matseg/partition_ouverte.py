@@ -50,22 +50,41 @@ def modes(z, seuil=.72):
     return c
 
 
-def partition(points, normales, z, nb, seuil=.72, *, candidats=None):
-    """Appui local pour les modes, interpolation par les points exposés pour le reste."""
-    if not len(points):
-        raise ValueError("Surface vide")
+def appuis(nb):
+    """Masques des points mesurés, exposés et retenus pour le vote."""
     vu = nb.sum(1) > 0
     expose = (nb[:, :3].sum(1) >= 1) | (nb[:, :5].sum(1) >= 4)
-    appui = expose if expose.sum() >= 5 else vu
-    if not appui.any():
-        return np.zeros(len(points), int), np.zeros(len(points)), expose
+    return vu, expose, expose if expose.sum() >= 5 else vu
+
+
+def voisinage(points, normales, z, appui):
+    """Lissage spatial d'E056, indépendant des centres."""
     xyz, n, s = points[appui], normales[appui], z[appui]
     d, j = cKDTree(xyz).query(points, k=list(range(1, min(len(xyz), 12)+1)))
     cos = (normales[:, None]*n[j]).sum(-1).clip(0, 1)
     w = (.1+.9*cos**2) / (1 + (d / np.maximum(d[:, -1:], 1e-6)*3)**2)
     w /= w.sum(1, keepdims=True)
     contexte = unitaire(np.einsum("nk,nkd->nd", w, s[j]))
-    proposition = unitaire(.55*contexte[appui] + .45*s)
+    return contexte, unitaire(.55*contexte[appui] + .45*s)
+
+
+def votes(z, vu, appui, contexte, proposition, c):
+    """Scores de chaque point pour des centres donnés. Aucun réajustement."""
+    scores = contexte @ c.T
+    scores[appui] = proposition @ c.T
+    faible = vu & ~appui
+    scores[faible] = .8*scores[faible] + .2*(z[faible] @ c.T)
+    return scores
+
+
+def partition(points, normales, z, nb, seuil=.72, *, candidats=None):
+    """Appui local pour les modes, interpolation par les points exposés pour le reste."""
+    if not len(points):
+        raise ValueError("Surface vide")
+    vu, expose, appui = appuis(nb)
+    if not appui.any():
+        return np.zeros(len(points), int), np.zeros(len(points)), expose
+    contexte, proposition = voisinage(points, normales, z, appui)
     # E059 ne filtre que la recherche des centres. Tous les appuis continuent de voter.
     recherche = proposition
     if candidats is not None:
@@ -73,11 +92,7 @@ def partition(points, normales, z, nb, seuil=.72, *, candidats=None):
         if selection.sum() >= 5:
             recherche = proposition[selection]
     c = modes(recherche, seuil)
-    scores = contexte @ c.T
-    scores[appui] = proposition @ c.T
-    # Faible poids de la signature propre quand aucun reflet n'est proche.
-    faible = vu & ~appui
-    scores[faible] = .8*scores[faible] + .2*(z[faible] @ c.T)
+    scores = votes(z, vu, appui, contexte, proposition, c)
     labels = scores.argmax(1)
     marge = scores.max(1)
     if len(c) > 1:
