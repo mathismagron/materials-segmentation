@@ -6018,6 +6018,14 @@ Tous les essais de cette série datent du 2026-12-15. Les variantes sont expéri
   de chaque matière ≥ 0,50 après affectation majoritaire. Pour les inclusions, donner la plus
   petite taille conservée. Comparer les découpages à S égal et publier nombre de régions
   et durée. Les témoins uniformes ont A_max = 1 par construction et ne sont pas notés ici.
+- Précisions ajoutées après un essai de mise au point sur quatre acquisitions, avant la
+  production. Sur les plaques, la limite u = 0 tombait exactement sur une ligne de la grille
+  et rendait la borne triviale. L'origine de la grille et des centres initiaux est décalée
+  de 0,37 S sur tous les jeux. Les plaques n'ont qu'un canal et pas de reflet. Leur normale
+  de référence est constante, donc « géométrie et LED » s'y réduit à la réponse aux LED, et
+  la règle des 22° (qui écarterait toutes les LED du dôme serré) n'y est pas appliquée.
+  Sur les surfaces, la règle hors reflet est celle du code d'E070b : angle entre demi-vecteur
+  et normale estimée supérieur à 22°. Aucun seuil ni poids modifié.
 
 ## Bibliographie
 
