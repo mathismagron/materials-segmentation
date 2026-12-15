@@ -4499,6 +4499,48 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   419 étiquettes changent, dont 329 sur les 4 846 exposés. Sur les 5 795 points annotés communs,
   la mIoU passe de 0,7549 à 0,6462. Le recul ne tient donc pas simplement au changement des points
   notés. Le profil de correction angulaire et les premières étapes de la propagation restent à isoler.
+### E048. Plus petit écart de matériau que le dôme permet de séparer, couleur éliminée (Q15, S15, P8)
+
+- Question : sous un dôme comme celui de MARTINE, quel est le plus petit écart de rugosité, de force du reflet ou de
+  couleur du reflet d'un métal qu'on peut séparer entre deux zones voisines, une fois la couleur diffuse de chaque
+  point éliminée ? Comment cet écart dépend-il de la taille des zones, du nombre de vues, des défauts de modèle et
+  de la disposition des LED ? C'est une borne haute pour toute méthode de cette famille (E016, E027, encodeur
+  appris) : ce qui n'est pas séparé ici ne le sera par aucune.
+- Auteur et branche : un agent, à la demande d'un membre du groupe, sur `claude/nice-rubin-85w6gs`, partie de
+  `docs/bilan-pics-et-suite` (`6fe8e8d`), la branche la plus à jour au moment du travail. Numéro E048 pris après E047.
+  Le travail avait commencé sous le numéro E045 à partir de `methode/ajustement-physique`, renuméroté avant
+  toute diffusion pour ne pas heurter l'E045 de Mathis.
+  Branche à renommer `exp/E048-separabilite` à la fusion si le groupe le souhaite.
+- Données : aucune donnée réelle, aucun rendu, aucun entraînement. Simulation par point sur une sphère de 30 mm,
+  2 000 points. Dispositif reconstruit d'après `docs/martine.md` : trois anneaux de 10 LED à 18°, 32° et 44° de
+  l'axe, à 630 mm, fixés à la caméra, 84 poses (7 élévations de 20° à 70° × 12 azimuts). Le décalage de 12° entre
+  anneaux et la grille des poses sont des suppositions. Variantes : une seule vue (élévation 45°), et les mêmes
+  30 LED à 25°, 50° et 75° de l'axe (« large »).
+- Méthode (`matseg/separabilite.py`) :
+  - vérité : lobe GGX (ou Beckmann, Fresnel de Schlick et baisse du diffus rasant en « hors famille », comme E015),
+    rugosité élargie par le pixel (α ⊕ 0,03), couleur diffuse par taches de la palette d'E010 sans lien avec la
+    matière, bruit de 2 % plus le bruit noir d'E010, gains des LED à 3 %, erreurs de normales lisses et corrélées
+    (1,5° en « réaliste », 5° en « pessimiste »), mesures saturées au-dessus de 10 fois le diffus blanc écartées
+  - observateur : pour deux zones voisines de n points, rapport de vraisemblance entre une matière (rugosité GGX
+    sur une grille de 50 valeurs, force du reflet par canal, positive) et deux. Chaque point garde une couleur
+    diffuse libre par canal, éliminée par le calcul. Pondération par l'inverse du bruit attendu. Deux
+    observateurs : « naif » (seul le bruit de 2 % est attendu) et « robuste » (10 % d'erreur de modèle attendue en
+    plus, ordre de grandeur des résidus réels d'E016). Ajouté après un premier essai, avant le calcul complet : avec
+    1,5° d'erreur de normale, les placebos du naïf donnent déjà de très gros gains
+  - strates : paires de zones dont les deux zones ont au moins 80 % de points exposés au reflet (au moins 2 mesures
+    à moins de 10° de la direction miroir, définition d'E007), et les autres. Seuil des placebos pris par strate.
+    Ajouté pour la même raison : sous ce dôme, la moitié basse de la sphère ne voit jamais le reflet
+  - seuil pris sur des placebos (deux zones de la même matière, mêmes positions, mêmes couleurs, mêmes défauts),
+    au quantile 95 %, le plus haut des placebos des deux matières. Puissance : part des paires au-dessus
+  - scénarios : rugosité de plastique (α de base 0,05, 0,15, 0,4, rapports 1,1 à 3), force du reflet (F0 0,04,
+    rapports 1,1 à 3), acier contre un mélange acier-or (part d'or 0,05 à 1), diffus de Lambert contre Oren-Nayar
+    (σ 0,1 à 0,5, proxy de S15 sans MERL). Zones de 1, 5, 20, 80 et 320 points (un point couvre 5,7 mm²)
+- Métrique : puissance à 5 % de fausses séparations. Écart minimal = plus petit écart testé de puissance ≥ 0,9.
+- Prédictions écrites avant le calcul : à 20 points, un rapport de rugosité de 1,5 est séparé dès α = 0,15
+  (ordre de grandeur d'E010 : 1,5 à α = 0,2 avec la chaîne). Une seule vue sépare beaucoup moins (E010 : ARI de
+  0,02 avec une vue). Le diffus d'Oren-Nayar contre Lambert ne sera pas séparé à 1 point.
+- Sorties : `runs/E048/` (`resume.csv`, `ecart_minimal.json`, `puissance.png`).
+- Commande, commit, résultats et conclusion : après le calcul.
 
 ### E057. Le banc et les objets réels lus depuis le dépôt Hugging Face donnent-ils les mêmes prédictions ?
 
