@@ -9,7 +9,8 @@ Une des méthodes du projet, sur la branche `methode/ajustement-physique`. Le pr
 - Un ajustement physique par objet cherche quelques lobes de reflet partagés. Chaque point a sa propre couleur
   diffuse, ajustée pour chaque hypothèse de matériau. L'invariance à la couleur se vérifie par le contrôle d'E032,
   obligatoire pour toute méthode.
-- Un encodeur appris par point est prévu en complément. Il n'est pas commencé.
+- Un encodeur expérimental à une vue compare le point seul à son voisinage (E051 et E052).
+  Il distingue deux finitions connues en simulation. Il reste hors de la chaîne.
 
 La proposition complète est dans `proposition-methode.md`. Elle n'est pas validée par les encadrants.
 
@@ -24,6 +25,21 @@ méthodes d'E029 ne changent pas, E020 F reste en tête. Le laiton n'est sépar�
 (16 matières toutes blanches) est un nouveau cas de `matseg.reel` : aucune méthode n'y sépare les matières.
 Depuis le 2026-12-15, tous les scripts notent la cafetière contre les labels relus, laiton sans avis
 (`etape_c.verite_moka`, option `--verite`, Q19 du [tracker](TRACKER.md#propres-à-la-méthode)).
+
+[Segmentation sans K fourni, E054 à E056](segmentation-ouverte.md). Un encodeur métrique produit
+128 valeurs par point. Regroupement automatique, option de contrôle physique E037 et export PLY.
+Le Transformer moyen entraîné sur Vulcan trouve le bon nombre sur les six scènes multimatériaux
+mais divise la sphère brillante uniforme. Sur l'ensemble du banc Blender local, 9 comptes exacts sur 10
+et 0,856 de mIoU contre 0,882 pour le petit modèle. Sur la cafetière, seul le contrôle E037 sépare
+les matières à 6 000 et 20 000 points. [Lanceur PowerShell](outils/evaluer_e056.ps1). Hors chaîne.
+
+[Encodeur spatial et pilote Vulcan](encodeur-spatial.md). La correction des gains et le retrait du
+diffus dominent le résultat. Apport modeste du voisinage, recul sur les îlots et sensibilité aux gris
+extrêmes. Le pilote E053 est prêt pour un essai limité, sans soumission.
+
+[Diagnostic avant entraînement](diagnostic-entrainement.md). E049 vérifie les données et le cas à une vue.
+E050 entraîne sur CPU une sonde à deux finitions connues, hors chaîne. Elle gagne près du reflet mais
+reste trop sensible à la clarté diffuse. Commandes dans [le suivi](TRACKER.md).
 
 **E042 et E043 (2026-12-14).** Les pics d'E037 gardent le nombre de matériaux, une descente par propagation et
 séparation ([Polzehl et Spokoiny 2006](https://doi.org/10.1007/s00440-005-0464-1)) place la frontière. Contrôle
@@ -73,7 +89,7 @@ expérimentaux. E016 reste la chaîne par défaut. Voir les [fiches et commandes
 | Points jamais vus | E038 (`matseg/prolongement.py`). Sur les facettes, changer uniquement la propagation d'E016 améliore la justesse mais ne tient pas le critère de stabilité fixé. Hors chaîne |
 | Effet du seuil des pics | E039. Retirer le doublement du diffus évite les six fausses séparations sur huit essais à une matière, même sans correction angulaire. Calibration absolue à vérifier sur le réel |
 | Frontière adaptative et combinaison avec E016 | E042 et E043 (`matseg/pics_adaptatifs.py`). Le nombre vient des pics, la frontière d'une descente par propagation et séparation, ou d'E016 aux points exposés. Meilleures sur le contrôle et le banc, recul sur `moka_pot`. Hors chaîne |
-| D à H. Encodeur appris, hybride, palier à une vue, validation, références | À faire |
+| D à H. Encodeur appris, hybride, palier à une vue, validation, références | E050 à E052, classification binaire simulée. E054 à E056, segmentation multivue sans K fourni. Validation indépendante sur photos à faire |
 
 Deux chaînes existent dans `matseg/chaine.py` :
 
