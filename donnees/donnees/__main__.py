@@ -32,6 +32,9 @@ def main():
 
     commandes.add_parser("etat", help="liste ce qui a été téléchargé")
 
+    p = commandes.add_parser("vignettes", help="images d'exemple de la fiche du jeu sur Hugging Face")
+    p.add_argument("--sortie", default="vignettes")
+
     def objet_annotateur(nom, aide):
         p = commandes.add_parser(nom, help=aide)
         p.add_argument("objet")
@@ -77,6 +80,10 @@ def main():
     p.add_argument("--autre", help="second annotateur. Sans lui, comparaison à la vérité")
 
     args = parser.parse_args()
+    if args.commande == "vignettes":
+        from . import vignettes
+
+        return vignettes.generer(args.sortie) and None
     if args.commande == "peindre":
         from . import annotation, atelier
 
