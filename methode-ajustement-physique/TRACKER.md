@@ -5977,6 +5977,48 @@ Tous les essais de cette série datent du 2026-12-15. Les variantes sont expéri
   Le plafond seul ne suffit pas. En condition idéale, E061 produit trois groupes et
   E066 un seul, tous deux stables mais faux. Séparer bruit additif et proportionnel.
 
+### E079. S30, ce qu'une fusion parfaite retrouverait après le découpage
+
+- Avant calcul, 2026-12-15. Voie A du [plan S30](plan-s30-idees-mathis.md#e079-mesurer-ce-que-le-découpage-permet-encore-de-retrouver).
+  Question : après un découpage en petites régions sur une vue, une fusion idéale, libre de
+  réunir des régions distantes, pourrait-elle encore retrouver les matières ? Aucune fusion
+  réelle, aucun nombre de matériaux donné au découpage. Les annotations servent seulement
+  à noter la partition figée.
+- Plaques d'E074, une vue orthographique. Deux dômes, pas de 0,25 et 0,50 mm, pentes de 2°
+  et 7°, scène mixte (trame fine pour u ≥ 0), rotation 0 et 1, soit 16 configurations.
+  Peintures A, B, gris et A2 d'E074, plus C (limite de couleur confondue avec u = 0)
+  et D (limite décalée de 2 mm, u = 2). Graines de bruit 7901 à 7903.
+- Surfaces d'E069, cuvette et selle, 40 000 points uniformes en aire (graine 7904), une seule
+  caméra à 70° d'élévation (azimut 0,6 rad) avec ses 30 LED du dispositif d'E069. Normale
+  décalée de 1,5°, bruit et plafond de 0,65 comme la condition « large ». Points cachés de
+  la caméra exclus et comptés. Trois familles. Deux finitions (α 0,08 et 0,34, limite d'E069)
+  sous A, B, gris, A2, C (couleur = matière) et D (limite de couleur décalée de 3 mm).
+  Inclusions d'E073 (mate dans brillant et l'inverse) à 0,3, 1, 3 et 10 % des points autour
+  de (6, −9), sous A, B et gris. Trois matières (α 0,08, 0,18, 0,34) en secteurs de 120°,
+  trois couleurs en secteurs tournés de 60°, sous « croisé » et gris. Graines 7901 à 7903.
+- Découpages, tous figés avant notation : grille de cellules carrées de côté S dans le plan,
+  puis k-moyennes compactes de type SLIC sur la position seule, position et RVB moyen
+  des images, position et diffus ajusté (moindres carrés lambertiens), position et médiane
+  hors reflet (E070b, plus de 22° du miroir, cosinus supérieur à 0,25), position, normale
+  du modèle et réponse aux LED normée, puis la combinaison position, médiane, normale et
+  réponse. Côtés S de 1, 2 et 4 mm sur les plaques, de 2, 4 et 8 mm sur les surfaces.
+  Distance D² = |Δp|²/S² + Σ_f |Δx_f|²/(F σ_f²), σ_f² variance totale de la famille f sur la
+  vue, F nombre de familles. Même compacité pour tous, dix itérations, centres initiaux
+  au centre de la grille, aucun réglage. Les composantes non connexes deviennent des
+  régions distinctes, les petites régions sont conservées. Graphe à quatre voisins sur les
+  plaques, huit plus proches voisins en 3D sur les surfaces, qui sont des graphes de hauteur
+  sans paroi. Moins de trois mesures valides : couleur prise au point mesuré le plus proche,
+  marquée et comptée.
+- Mesures par acquisition : A_max, puis après affectation majoritaire IoU et rappel de chaque
+  matière, mIoU symétrique et ARI, rappel des limites de la carte majoritaire et de la partition
+  à 0,50 mm (0,25 et 1 mm en sensibilité), part des régions mixtes et de leur aire, fragments
+  par matière, nombre de régions, tailles médiane, p10 et p90, durée.
+- Critère fixé avant calcul. Un découpage conserve une configuration si, dans chaque
+  acquisition, A_max ≥ 0,97, rappel des limites majoritaires ≥ 0,90 à 0,50 mm et rappel
+  de chaque matière ≥ 0,50 après affectation majoritaire. Pour les inclusions, donner la plus
+  petite taille conservée. Comparer les découpages à S égal et publier nombre de régions
+  et durée. Les témoins uniformes ont A_max = 1 par construction et ne sont pas notés ici.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
