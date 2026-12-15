@@ -1557,6 +1557,10 @@ qui sont propres à cette méthode.
   chapeau où le tirage ne permet pas de mesurer la distinction prévue. Tests sur données
   factices uniquement. Ne pas ajouter ces objets par défaut au lanceur historique `reel`.
   L'accord indépendant des annotateurs reste nécessaire pour interpréter les futurs scores.
+- E068 à E075. Les fiches ci-dessous distinguent protocoles initiaux et diagnostics
+  ajoutés après les premiers résultats. Lecture séparée des deux pièces en plastique de
+  la cafetière en reprenant les limites géométriques d'E016, sans modifier la référence
+  à trois matières. Les 149 tests passent après ajout des contrôles de partage et de pièces.
 
 ## Expériences
 

@@ -137,6 +137,14 @@ def test_plancher_modes():
     assert len(modes(z, fraction=0)) == 2
 
 
+def test_pieces_sans_reappariement():
+    from matseg.planche_s29 import pieces
+    p = np.array([[0, 0, 0]]*5 + [[0, 110, 0]] + [[-60, 0, 0]]*2)
+    y = np.array([0]*5 + [1]*3)
+    z = np.array([4]*6 + [3]*2)
+    assert pieces(p, y, z) == dict(bouton=1, bouton_retrouves=0, poignee=2, poignee_retrouves=2)
+
+
 def test_assemblage_par_point():
     c = FORMES["cuvette"]
     g = geometrie(c, "large", 50, 7301)

@@ -6,9 +6,13 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from scipy.optimize import linear_sum_assignment
 
+from matseg.etape_c import MOKA_AXE, MOKA_CENTRE
+from matseg.evaluer_s28 import score
 from matseg.explorer_s28 import references
 from matseg.mesures import racine
+from matseg.partition_ouverte import appuis
 from matseg.planche_s28 import colorer, projeter, ENCRE, GRIS
 from matseg.stabilite_s29 import OBJETS, PARTAGES, SORTIE
 
@@ -23,6 +27,51 @@ def marge(votes):
     if v.shape[1] > 1:
         return float(np.min((v[:, -1]-v[:, -2])/v.sum(1)))
     return None
+
+
+def pieces(p, y, z):
+    """Même appariement global que la note. Les deux régions ne sont pas réappariées."""
+    ok = y >= 0
+    classes, a = np.unique(y[ok], return_inverse=True)
+    groupes, b = np.unique(z[ok], return_inverse=True)
+    t = np.zeros((len(classes), len(groupes)))
+    np.add.at(t, (a, b), 1)
+    i, j = linear_sum_assignment(-t/(t.sum(1, keepdims=True)+t.sum(0)-t))
+    plastique = groupes[j[classes[i] == 1]]
+    haut = (p-MOKA_CENTRE) @ MOKA_AXE > 77
+    gauche = p[:, 0] < -36
+    bilan = {}
+    for nom, region in (("bouton", haut & ~gauche), ("poignee", gauche & ~haut)):
+        m = region & (y == 1)
+        bilan[nom] = int(m.sum())
+        bilan[nom+"_retrouves"] = int(np.isin(z[m], plastique).sum())
+    return bilan
+
+
+def regions(nom):
+    d = SORTIE/nom
+    p = np.load(racine()/"derived/mesures"/(nom+"_50000")/"points.npy")
+    cle_ref = {"moka_pot_d8": "moka_laiton", "sneakers_d4": "sneakers",
+               "rock_d8": "rock", "lego_d8": "lego"}[nom]
+    y = references(nom, p, np.arange(len(p)))[cle_ref]
+    with np.load(d/f"entrees_{PARTAGES[0]}.npz") as r:
+        vu, expose, _ = appuis(r["comptes"][0])
+        indices = r["ids"]
+    for cle in lire(d/"bilan.json")["notes"]:
+        if cle.startswith("demi"):
+            continue
+        with np.load(d/f"{cle}.npz") as a:
+            ids = a["ids"]
+            j = np.searchsorted(indices, ids)
+            np.testing.assert_array_equal(indices[j], ids)
+            b = dict(objet=nom, tirage=cle, total=len(j), annotes=int((y[ids] >= 0).sum()),
+                     vus=int(vu[j].sum()), exposes=int(expose[j].sum()))
+            for zone, masque in (("exposes", expose[j]), ("autres", ~expose[j])):
+                if (y[ids][masque] >= 0).sum() >= 2:
+                    b["ari_"+zone] = score(y[ids][masque], a["e066"][masque])["ari"]
+            if nom == "moka_pot_d8":
+                b.update(pieces(p[ids], y[ids], a["e066"]))
+            yield b
 
 
 def tableau():
@@ -40,9 +89,10 @@ def tableau():
         for cle, r in bilan["comparaison"].items():
             for m, mesures in r["mesures"].items():
                 paires.append(dict(objet=nom, paire=cle, methode=m, n=r["n"], **mesures))
-    for nom, lignes in (("cellules", cellules), ("accords", paires)):
+    zones = [ligne for nom in OBJETS for ligne in regions(nom)]
+    for nom, lignes in (("cellules", cellules), ("accords", paires), ("regions", zones)):
         with (SORTIE/f"{nom}.csv").open("w", newline="", encoding="utf-8") as f:
-            w = csv.DictWriter(f, fieldnames=lignes[0].keys())
+            w = csv.DictWriter(f, fieldnames=dict.fromkeys(k for ligne in lignes for k in ligne))
             w.writeheader()
             w.writerows(lignes)
 
