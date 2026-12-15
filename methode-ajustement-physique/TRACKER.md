@@ -5363,6 +5363,34 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   Les prédictions du banc et du contrôle de couleur utilisent la règle commune. Aucune
   validation sur un nouvel objet physique n'est revendiquée.
 
+- `9189462`, `.venv\Scripts\python.exe -u -m matseg.evaluer_s28 predire $serie` puis
+  `.venv\Scripts\python.exe -u -m matseg.evaluer_s28 noter $serie`. Pour `developpement`,
+  `reserve`, `densite` et `banc` dans `runs/E065/<serie>`. Sur réserve, chaussure
+  à 0,1475 de mIoU et 0,2501 d'ARI avec 13 groupes, contre 0,0136 et 0 pour E061.
+  Les deux témoins restent entiers. La cafetière atteint 0,7739 de mIoU mais 0,2993
+  d'ARI et seulement 0,3096 de mIoU symétrique, cinq groupes pour deux matières notées.
+  E037 garde deux groupes et un ARI de 0,5768. Le progrès sur E061 est insuffisant.
+  Les partitions et la règle E065 restent figées.
+
+### E066. Une confirmation par les pics peut-elle réduire le morcellement ?
+
+- Après le constat d'E065, nouvelle hypothèse distincte. Quand E065 a dû remplacer les
+  modes E061 et que deux méthodes trouvent plusieurs groupes, prendre dans chaque groupe
+  E065 le vote majoritaire des étiquettes d'E037. Fusionner seulement si toutes les
+  classes proposées par les pics ont au moins un groupe majoritaire et si la fusion réduit
+  effectivement le nombre. En cas d'égalité, ne rien modifier. Aucune matière de référence
+  ni aucun nombre attendu. Cette règle ne peut pas faire apparaître une nouvelle frontière.
+  Tester aussi si les résultats sont dus à la seule géométrie en comparant avec la même
+  construction E064 appliquée aux normales, sans considérer la répétition de géométrie
+  comme une preuve physique. Le diagnostic E063 des normales est le témoin binaire.
+- Avant calcul, réserver trois tirages de 6 000 points par objet sans recouvrement entre
+  eux ni avec les développements ou la première réserve. Permutation à graine 6601 du reste
+  des 50 000 points. Diviser les vues aux graines 6601, 6602 et 6603. Figer la règle
+  avant toute notation. Aucun ajustement ultérieur sur ces résultats. Mêmes images sous-jacentes.
+  Rapporter les douze essais, même les régressions. Comparer à E037 et E065, y compris
+  l'ARI et la mIoU pénalisant les groupes en trop. Tester sur les mêmes contrôles Blender
+  et E032. Seuls les cas où E065 quitte E061 et sépare plusieurs groupes demandent les pics.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
