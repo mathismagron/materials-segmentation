@@ -362,10 +362,13 @@ Rien de ce qui suit n'est acté. Un point tranché passe dans le texte du socle 
 - **Q6. Échéance, livrables** (rapport, soutenance, code) **et composition du groupe.** Pour les encadrants.
 - **Q12. MARTINE a-t-il assez d'objets à plusieurs matériaux ?** Sinon, tester aussi sur OpenIllumination ou un autre
   jeu. Observé sur les images par un membre du groupe le 2026-12-11 : `lego` est fait presque d'un seul plastique, en
-  de nombreuses couleurs, avec quelques briques transparentes. `sneakers` a beaucoup de matières différentes, toutes
-  blanches. Chacun des deux pièges a donc un objet réel. Objets retenus le 2026-12-12 d'après les vignettes du site,
-  à confirmer sur les images : `moka_pot` (métal et plastique noir, téléchargé), `plate` (céramique émaillée
-  multicolore) et `straw_hat` (paille et ruban de tissu), non téléchargés. Les autres objets restent à regarder.
+  de nombreuses couleurs, avec quelques briques transparentes. `sneakers` a beaucoup de matières différentes, surtout
+  blanches, avec quelques parties vertes, jaunes et noires (`docs/annotation.md`). Chacun des deux pièges a donc un
+  objet réel. Les objets retenus le 2026-12-12 d'après les vignettes du site sont téléchargés et annotés. Labels en
+  version 1 au 2026-12-16 : `moka_pot` (aluminium, plastique noir, laiton), `plate` (une seule céramique émaillée sous
+  un décor multicolore), `straw_hat` (tressage et ruban de tissu) et `sneakers` (16 matières). Trois objets
+  labellisés ont donc plusieurs matériaux. Versions et statuts : `docs/donnees-partagees.md`. Les autres objets restent
+  à regarder.
 - **Q13. Peut-on utiliser un segmenteur d'images pré-entraîné pour découper une photo en régions ?** Question
   reformulée le 2026-12-12. L'usage de l'albédo est permis. La question porte sur l'emploi d'un modèle
   pré-entraîné. Un segmenteur d'images comme SAM 2 (Meta) découpe une photo en régions, sans savoir de quel
