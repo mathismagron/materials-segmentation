@@ -86,7 +86,7 @@ Définitions écartées :
 Le relief fin de la surface compte aussi (choix du groupe du 2026-12-11, confirmé par les encadrants le 2026-12-12).
 Un tissu et un caoutchouc de même couleur sont deux matériaux, même si aucun des deux ne brille. La trame d'un tissu
 réagit à l'éclairage : ses petits ombrages changent quand la LED change. Un motif imprimé, lui, ne change pas avec la
-LED : c'est de la couleur, il ne compte pas. Cas réel : `sneakers`, faite de plusieurs matières toutes blanches. Une
+LED : c'est de la couleur, il ne compte pas. Cas réel : `sneakers`, faite de plusieurs matières surtout blanches. Une
 décision point par point ne suffit donc pas : le relief fin se lit sur un petit voisinage.
 
 Précisions des encadrants du 2026-12-12 :
@@ -332,7 +332,7 @@ ancienne décision. Les décisions propres à une méthode sont dans son `TRACKE
 | 2026-12-11 | Travail en branches, commits réguliers, revue avant fusion dans `main`, mise à jour de la doc dans la même branche que le travail (règles dans `AGENTS.md`) | Travail à plusieurs, humains et agents, sans perte d'information |
 | 2026-12-11 | L'article de DyNSR (copie de relecture confidentielle) ne doit pas être dans le dépôt, qui est public | Confidentialité de la relecture |
 | 2026-12-11 | Calcul sobre : environ 5 jours d'utilisation du cluster, nombre de L40S en parallèle à demander (Q17). Pas de ré-entraînement d'un gros modèle. Remplace « le réseau peut être gros, entraîné sur le cluster », décision de méthode du même jour | Le calcul est pris sur le quota de l'encadrant, à ne pas épuiser |
-| 2026-12-11 | Le relief fin de la surface fait partie du matériau : un tissu et un caoutchouc de même couleur sont deux matériaux, même mats tous les deux. Un motif imprimé reste de la couleur et ne compte pas. Précise P1, **à confirmer avec les encadrants** (Q15) | Choix du groupe, à partir de `sneakers`, faite de plusieurs matières toutes blanches. Une définition limitée aux reflets les aurait réunies |
+| 2026-12-11 | Le relief fin de la surface fait partie du matériau : un tissu et un caoutchouc de même couleur sont deux matériaux, même mats tous les deux. Un motif imprimé reste de la couleur et ne compte pas. Précise P1, **à confirmer avec les encadrants** (Q15) | Choix du groupe, à partir de `sneakers`, faite de plusieurs matières surtout blanches. Une définition limitée aux reflets les aurait réunies |
 | 2026-12-11 | Indépendance au dispositif (P8) : une méthode doit fonctionner sur n'importe quel jeu multi-vues et multi-éclairages calibré, quelle que soit la disposition des lumières. À démontrer sur un second jeu | Exigence du groupe. MARTINE n'est que le jeu de développement |
 | 2026-12-12 | Objets réels de test, dans cet ordre : `rock` (référence mate d'une seule matière), les deux sphères de calibration, `moka_pot`, `plate`, `sneakers`, puis `lego` en dernier, comme cas difficile. Remplace `lego` comme premier objet | Sur `lego`, le bon résultat est « un seul groupe », qu'une méthode qui ne sépare rien obtient aussi, et son plastique translucide sort du modèle |
 | 2026-12-12 | Le dépôt sépare le socle et les méthodes. `main` porte le socle, chaque méthode a sa branche `methode/<nom>` et son dossier `methode-<nom>/`, avec son propre `TRACKER.md`. Le choix d'une méthode (P6) sort du socle. Précise la décision du 2026-12-11 sur le travail en branches | Demande d'un membre du groupe : `main` doit rester une référence sûre et stable, et le projet peut porter plusieurs méthodes |
