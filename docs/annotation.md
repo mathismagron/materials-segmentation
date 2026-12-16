@@ -213,6 +213,13 @@ couverts (255), surtout l'intérieur de la chaussure. Publié le même jour : `m
 et la copie de MARTINE en d4, étiquette `labels-v3`. Archives retéléchargées et comparées à la copie locale :
 identiques.
 
+Relecture de `plate` et `straw_hat` : xelema confirme le 2026-12-16 que les deux préannotations du 2026-12-14 ont été
+relues et sont correctes. Aucune correction. Dans leur `materiaux.json` : version 1, relecteur xelema, doutes gardés
+(dessous de l'assiette jamais vu, couture et liserés du ruban rangés avec le tissu). Publié le même jour, commit
+`b91ce88a` du dépôt Hugging Face, étiquette `labels-v4`. Avant la modification, les deux archives reconstruites depuis
+la copie locale avaient la même taille que celles du dépôt. Comme pour `moka_pot`, un seul relecteur : l'accord entre
+deux annotateurs n'est pas mesuré sur ces objets.
+
 Essais du 2026-12-14 :
 
 - Atelier, dans le navigateur intégré, sur `s03_croisement` : lasso polygonal, pinceau, annulation, enregistrement,
