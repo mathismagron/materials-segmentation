@@ -126,6 +126,11 @@ Contenu au 2026-12-14 : `README.md`, `synthetic/commun.tar` et, pour les 12 scè
 Une version 0 n'est pas une vérité terrain : à relire avant d'en tirer des chiffres. Chaque archive a été
 retéléchargée et comparée à la copie locale : identique.
 
+Depuis le 2026-12-15, la fiche du jeu montre quatre vignettes (`images/` du dépôt) : une vue sous 4 des 30 LED, puis
+ses labels. Exemples : `s03_croisement` (avec la carte de la couleur, pour montrer que les labels ne la suivent pas),
+`sneakers` (pose 8), `lego` et `s07_bol`. Elles se refont avec `uv run python -m donnees vignettes --sortie <dossier>`
+(`donnees/donnees/vignettes.py`, liste `EXEMPLES`), puis s'envoient dans `images/` du dépôt.
+
 Organisation proposée :
 
 ```
@@ -189,6 +194,7 @@ uv run python -m donnees etat
 uv run python -m donnees vider martine rock
 uv run python -m donnees publier synthetic-cluster --quoi commun d8 verite
 uv run python -m donnees publier martine moka_pot --quoi verite
+uv run python -m donnees vignettes --sortie vignettes
 ```
 
 Depuis le code d'une méthode : ajouter le paquet à son environnement (`uv add --editable ../donnees` depuis le

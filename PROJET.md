@@ -27,7 +27,9 @@ mieux que les solutions existantes (segmentation par la couleur, méthodes de l'
 Cadre fixé avec les encadrants le 2026-12-11 :
 
 - Entrée : uniquement les photos multi-vues et multi-éclairages et un modèle 3D de l'objet.
-- Pas de cartes de réflectance estimées au préalable (albédo, rugosité, métallicité de DyNSR ou d'une autre méthode).
+- L'albédo peut être estimé à partir de ces entrées et utilisé à toute étape de la segmentation.
+  Le protocole de comparaison part des mêmes données pour toutes les méthodes (Q2).
+  Il ne fournit pas de cartes externes de rugosité ou de métallicité.
 - Premier palier : segmenter une seule vue à partir de ses images sous les différentes LED. Palier visé : une
   segmentation spatiale en 3D, cohérente entre les vues.
 - À terme, si une méthode fonctionne à peu près, l'intégrer dans DyNSR pour améliorer ses sorties.
@@ -66,7 +68,10 @@ confirmé par l'encadrant.
 
 Conséquences pour toute méthode :
 
-- **l'albédo (la couleur propre de la surface) ne doit jouer aucun rôle** dans la décision « même matériau ou non »
+- **l'albédo peut servir à toute décision** si cela améliore la segmentation par matériau.
+  On peut s'en servir pour découper, comparer, fusionner ou séparer des régions et estimer le nombre de matériaux.
+  Par exemple, la couleur peut aider à retrouver la poignée et le bouton d'une cafetière. La méthode doit aussi
+  reconnaître un même plastique en plusieurs couleurs et séparer deux matériaux de même couleur.
 - s'appuyer sur des caractéristiques physiques : spécularité, rugosité, caractère métallique. Elles sont estimées ou
   encodées par la méthode elle-même à partir des images, jamais tirées de cartes externes
 - ni classement par étiquettes (bois, verre, métal), ni simple regroupement de zones visuellement semblables
@@ -88,7 +93,8 @@ Précisions des encadrants du 2026-12-12 :
 
 - **Deux métaux de couleurs différentes sont deux matériaux**, même à rugosité égale : l'or poli et l'acier poli ne
   font pas un seul matériau (Q14). Un métal n'a pas de couleur diffuse, sa couleur est celle de son reflet. Pour un
-  métal, la couleur du reflet fait donc partie du matériau. Ce qui ne compte pas reste la couleur diffuse (l'albédo).
+  métal, la couleur du reflet fait donc partie du matériau. La couleur diffuse peut aider à identifier les
+  matériaux. Une variation de cette couleur seule ne change pas la matière à annoter.
 - **Une rugosité qui varie dans l'espace ne fait pas plusieurs matériaux.** Les veines du bois, par exemple, restent
   un seul matériau (Q15). Une méthode doit savoir regrouper ces variations. Aucune solution n'est encore proposée.
 - **L'écart minimal entre deux matériaux** (de combien deux brillances doivent différer pour faire deux matériaux)
@@ -97,9 +103,10 @@ Précisions des encadrants du 2026-12-12 :
 
 ### Choix qui délimitent le problème
 
-- **P1. Définition d'un matériau** : même comportement sous l'éclairage, couleur diffuse libre. L'albédo ne joue aucun
-  rôle. Le relief fin compte, la couleur du reflet d'un métal aussi, une rugosité qui varie dans l'espace reste un
-  seul matériau (confirmé par les encadrants le 2026-12-12).
+- **P1. Définition d'un matériau** : même comportement sous l'éclairage, couleur diffuse libre.
+  Le relief fin et la couleur du reflet d'un métal comptent. Une rugosité qui varie dans l'espace reste un
+  seul matériau (précisions des encadrants du 2026-12-12). L'utilisation de l'albédo est libre à toutes les
+  étapes de la méthode (rectification de Mathis du 2026-12-15).
 - **P2. Géométrie** : un modèle 3D de l'objet est donné. En pratique, il serait approximatif, comme celui qu'une
   reconstruction multi-vues multi-éclairages fournirait. **Point ouvert** (Q10) : comment l'obtenir et à quoi il
   sert. En attendant, maillage scanné de MARTINE et maillage exact du synthétique.
@@ -159,7 +166,8 @@ Le détail, les résultats et les réserves de chaque méthode sont dans son dos
   équivalent).
 - Scène piège proposée par l'encadrant : un objet découpé en 3 zones de couleur et en 3 zones de matériau, les deux
   découpages se croisant de sorte que chaque matériau s'étende sur 2 couleurs. Une segmentation par la couleur et une
-  segmentation par le matériau y donnent des cartes différentes, ce qui mesure directement si la méthode ignore l'albédo.
+  segmentation par le matériau y donnent des cartes différentes. On mesure si la méthode retrouve les matériaux
+  lorsque les changements de couleur et de matériau coïncident seulement en partie.
 - Le jeu de synthèse doit être calibré sur MARTINE pour être au plus près des entrées réelles :
   - le dispositif : dôme de 30 LED calibrées, 84 poses, caméra, résolution, exposition, bruit
   - la physique des matériaux : plages réalistes de réflectance, matériaux courants des objets réels
@@ -339,6 +347,7 @@ ancienne décision. Les décisions propres à une méthode sont dans son `TRACKE
 | 2026-12-14 | Les éléments de MARTINE 4.0 utilisés par le groupe (images MVPS, maillages, calibration, docs) sont copiés sur le dépôt Hugging Face, source par défaut du paquet `donnees/`, avec Dataverse en secours. Remplace « sans être recopié » dans la décision précédente | Choix d'un membre du groupe : une seule source pour tout le groupe. Licence CC BY 4.0, attribution dans la fiche du jeu. Copies vérifiées contre les MD5 de Dataverse |
 | 2026-12-14 | Résolutions : d8 et d4, d2 sur quelques objets et scènes, pas de d1 | MARTINE n'a pas de d1 en MVPS. Un rendu en d1 coûte 64 fois le d8 |
 | 2026-12-14 | Annotation des objets réels : une seule fois, sur le maillage scanné, à partir de masques peints sur quelques vues. Les cartes par vue se calculent par projection. Format identique à la vérité du banc, publié et versionné (`docs/annotation.md`). Précise la décision du 2026-12-11 sur l'annotation (Q11) | Tout le groupe évalue sur la même vérité terrain. Une annotation 3D donne les 84 vues à toutes les résolutions |
+| 2026-12-15 | P1. L'albédo peut intervenir à toute étape, y compris dans la décision finale. Remplace la restriction sur son usage dans la ligne du 2026-12-11 sur l'alignement avec le document de Mathis. Le contrôle par recoloration évalue la robustesse de la segmentation | Rectification de Mathis. La définition des classes à retrouver et le choix des indices pour les prédire sont deux questions distinctes |
 
 ## Points du socle encore ouverts
 
@@ -358,10 +367,10 @@ Rien de ce qui suit n'est acté. Un point tranché passe dans le texte du socle 
   à confirmer sur les images : `moka_pot` (métal et plastique noir, téléchargé), `plate` (céramique émaillée
   multicolore) et `straw_hat` (paille et ruban de tissu), non téléchargés. Les autres objets restent à regarder.
 - **Q13. Peut-on utiliser un segmenteur d'images pré-entraîné pour découper une photo en régions ?** Question
-  reformulée le 2026-12-12, la première version n'était pas claire. Le cadre interdit de partir de cartes de
-  réflectance estimées au préalable (albédo, rugosité, métallicité). Un segmenteur d'images comme SAM 2 (Meta) n'en
-  produit aucune : il découpe une photo en régions, sans savoir de quel matériau elles sont. Une méthode s'en
-  servirait seulement pour regrouper les pixels avant de décider leur matériau, par exemple sur une seule vue, où
+  reformulée le 2026-12-12. L'usage de l'albédo est permis. La question porte sur l'emploi d'un modèle
+  pré-entraîné. Un segmenteur d'images comme SAM 2 (Meta) découpe une photo en régions, sans savoir de quel
+  matériau elles sont. Une méthode pourrait utiliser ces régions avant de décider leur matériau, par exemple
+  sur une seule vue, où
   chaque pixel voit trop peu de reflets pour être décidé seul. Risque : SAM 2 regarde la photo, donc la couleur, et
   ses régions risquent de suivre les frontières de couleur plutôt que celles des matériaux. L'autre choix est un
   découpage simple en petites régions (superpixels), sans modèle appris. Est-ce autorisé ? Pour les encadrants.

@@ -6,6 +6,12 @@ de cette méthode.
 
 notes doc https://docs.google.com/document/d/1vOA9jRHQ_TxMgqlBoD63_tzVADYqYC_gAWGBmmT2CGY/edit?usp=sharing
 
+## Données
+
+Les données du projet sont sur le dépôt Hugging Face https://huggingface.co/datasets/Xelema/materials-segmentation :
+la copie de MARTINE utilisée par le groupe, le banc de synthèse et les labels des objets réels. Leur organisation et
+leur téléchargement sont décrits dans `docs/donnees-partagees.md`.
+
 ## Organisation du dépôt
 
 Le dépôt sépare le socle du projet et les méthodes.
