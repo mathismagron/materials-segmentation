@@ -25,3 +25,17 @@ def test_matieres_inattendues(monkeypatch):
     monkeypatch.setattr(sources, "labels_martine", faux_labels(NOMS[:2]))
     with pytest.raises(ValueError):
         etape_c.verite_moka(np.zeros((5, 3)), "labels_2")
+
+
+def test_notation_ouverte(tmp_path, monkeypatch):
+    from matseg.noter_ouverte import noter
+    monkeypatch.setattr(sources, "labels_martine", faux_labels(NOMS))
+    dossier = tmp_path / "moka_pot_d8_50000"
+    dossier.mkdir()
+    np.savez(dossier / "partition.npz", points=np.zeros((5, 3)), labels=[0, 1, 0, 1, 0],
+             expose=np.ones(5, bool))
+    s = noter(tmp_path)["moka_pot"]
+    assert (s["verite_moka"], s["notes"], s["cible"]) == ("labels_3", 4, 3)
+    b = noter(tmp_path, "labels_2")["moka_pot"]
+    assert (b["notes"], b["miou"]) == (2, 1.)
+    assert noter(tmp_path, "geometrique")["moka_pot"]["verite_moka"] == "geometrique"

@@ -15,10 +15,16 @@ from matseg.verification import HORS_REFLET, QUANTILES
 SIGMAS = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]  # rugosité du diffus, en radians
 
 
-def charger(t, n_points, graine=0):
+def charger(t, n_points, graine=0, *, indices=None):
     """Mesures d'un tirage de points, en mémoire. Reconstruit la direction de vue de chaque observation."""
     debut = np.asarray(t["debut"])
-    points = np.sort(np.random.default_rng(graine).choice(len(debut) - 1, min(n_points, len(debut) - 1), replace=False))
+    if indices is None:
+        points = np.sort(np.random.default_rng(graine).choice(len(debut) - 1, min(n_points, len(debut) - 1), replace=False))
+    else:
+        points = np.asarray(indices)
+        if (points.shape != (n_points,) or points.dtype.kind not in "iu" or np.any(points[1:] <= points[:-1])
+                or np.any(points < 0) or np.any(points >= len(debut)-1)):
+            raise ValueError("Indices de points invalides ou non triés")
     lignes = np.concatenate([np.arange(debut[i], debut[i + 1]) for i in points])
     d = {k: np.asarray(t[k])[lignes] for k in ("obs_point", "obs_pose", "drapeaux", "nh", "angle_lh")}
     d["l"] = np.asarray(t["l"])[lignes].astype(np.float32)
