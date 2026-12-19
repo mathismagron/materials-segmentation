@@ -1,5 +1,9 @@
 # Catalogue des méthodes de segmentation de la branche
 
+Ce catalogue couvre les méthodes jusqu'à E044. Pour la suite, lire `encodeur-spatial.md` (E051, E052),
+`segmentation-ouverte.md` (E054 à E059), `signatures-et-regroupement.md` (E060 à E062), `stabilite-entre-vues.md`
+(E063 à E067) et `controles-s29.md` (S29).
+
 Écrit le 2026-12-13 (fiches E026 à E029 du [suivi](TRACKER.md)). Une fiche par méthode : ce qu'elle mesure, comment
 elle décide, où est le code, comment la lancer, ce qu'elle tient, ce qui la casse. Les chiffres sont dans le
 [tableau de bord](tableau-de-bord.md), qui se régénère. Ce document les commente sans les recopier, sauf quelques
@@ -116,7 +120,8 @@ n'est pas au tableau de bord.
   à 20 000 points et passe derrière à 6 000. E041 montre une coupe transverse stable mais très mal placée
   sur la géométrie de `lego` avec des mesures simulées.
   Commande et comparaison à E020 F dans E037. E039 montre que le seuil absolu seul évite les fausses
-  séparations sur le plastique unique de ces deux formes. Le tableau de bord des trois jeux reste inchangé.
+  séparations sur le plastique unique de ces deux formes. Le générateur du tableau de bord sait noter E037, mais le
+  tableau commité date d'avant et ne la contient pas encore.
 
 ### E042 et E043, la frontière après le nombre
 
@@ -201,8 +206,10 @@ n'est pas au tableau de bord.
   (mIoU 0,98) et `moka_pot` (0,64), le meilleur résultat d'une méthode à lobe. La statistique, appliquée à la vraie
   partition, sépare nettement (diagnostic de la fiche E030).
 - **Casse** : E030 fusionne des matières qu'E027 avait mal regroupées (deux sphères en 1). E031 coupe `lego` par la
-  couleur : un lobe très large à amplitude libre par canal se comporte comme un diffus coloré (fuite d'albédo,
-  contraire à P1). Les deux perdent la bande, le bol et des métaux de `s06a`, et reculent sous géométrie dégradée.
+  couleur : un lobe très large à amplitude libre par canal se comporte comme un diffus coloré (la coupe suit la
+  peinture au lieu du matériau et le contrôle E032 échoue. L'albédo est libre depuis le 2026-12-15, c'est la
+  dépendance à la seule couleur qui pose problème). Les deux perdent la bande, le bol et des métaux de `s06a`, et reculent sous géométrie
+  dégradée.
   Les chiffres réels d'E031 ne sont pas à l'aveugle (fiche E031).
 
 ### couleur*, la référence par la couleur
@@ -220,7 +227,9 @@ Trois jeux, à ne jamais moyenner sans les regarder un par un :
   et pour E023 et E024 sur deux scènes (`s01`, `s02a`, d'un autre rendu)
 - **géométrie dégradée** (E028) : `s01` et `s03` du banc rendu en local, maillage exact puis bruité (5° d'erreur de
   normale) ou décimé et lissé. Aucune méthode n'y a été réglée
-- **réel** (E029) : les deux sphères de calibration ensemble et seules, `rock`, `moka_pot`, `lego`. Vérité faible
+- **réel** (E029) : les deux sphères de calibration ensemble et seules, `rock`, `moka_pot` (labels relus en 3
+  matières), `lego` et `sneakers` en d4 (16 classes relues). Vérité relue pour `moka_pot` et `sneakers`, objet
+  d'origine pour les sphères. Le tableau commité date d'avant `sneakers` et des labels relus.
 
 Notes, par jeu :
 
@@ -238,13 +247,15 @@ Notes, par jeu :
   méthode qui ne sépare rien a un score d'un tiers à deux tiers selon la part de scènes d'une matière
 
 Ce que le tableau ne mesure pas : le relief fin (S14), les matériaux transparents, la cohérence entre vues, une
-autre disposition des LED (P8). Le réel n'a que deux cas à plusieurs matières, dont l'un est deux objets séparés.
+autre disposition des LED (P8). Le réel a trois cas à plusieurs matières : les deux sphères
+ensemble, `moka_pot` et `sneakers`.
 
 ## Protocole pour proposer une amélioration
 
 Pour un humain ou un agent. Le but n'est pas de monter le score du banc, mais de faire mieux en vrai.
 
-1. Lire `PROJET.md` (P1 : l'albédo ne doit jouer aucun rôle), ce catalogue et le tableau de bord.
+1. Lire `PROJET.md` (P1 : deux points sont du même matériau s'ils réagissent de la même façon à l'éclairage, et
+   l'albédo est libre à toutes les étapes depuis le 2026-12-15), ce catalogue et le tableau de bord.
 2. Écrire la fiche de l'expérience avant le calcul (numéro suivant du suivi) : la question, la variante, les
    critères, et les scènes qui serviront au réglage.
 3. Ne régler que sur le banc du cluster. Juger sur la géométrie dégradée et le réel, sans y toucher aux constantes.
@@ -275,7 +286,8 @@ Pour un humain ou un agent. Le but n'est pas de monter le score du banc, mais de
 
 Chaque piste dit d'où elle vient. Aucune n'est essayée, sauf mention.
 
-0. **Contrôle par changement de couleur obligatoire** (E032, 2026-12-13) : `uv run python -m matseg.controle_couleur
+0. **Contrôle par changement de couleur** (E032, 2026-12-13, rôle précisé le 2026-12-15 : il mesure la robustesse
+   à la peinture et aide à comprendre les erreurs, il n'interdit pas l'albédo) : `uv run python -m matseg.controle_couleur
    lego_d8 rock_d8 --methodes <nom>` puis `--bilan`. E018 le tient sur ces deux géométries, avec la réserve
    d'E036. Ajouter `--etendu` aux deux commandes pour le second tirage de bruit, le témoin par position et la
    seconde coupe. Vérifier `reussi` en plus de `tenu`. La fuite par la forme
@@ -301,5 +313,7 @@ Chaque piste dit d'où elle vient. Aucune n'est essayée, sauf mention.
    par la hauteur du plateau et le bruit. Une méthode aussi sensible ne passera pas au réel.
 7. **Ce que le centrage par vue efface.** E027 retire tout ce qui est constant dans une vue : une matière qui ne
    diffère que par son diffus (relief fin, S14, rétrodiffusion) est invisible. Il faut une autre mesure.
-8. **Plus de vérité réelle.** Relire `moka_pot` (pièce de fixation de la poignée, bouton brillant, soupape), annoter
-   `lego` (briques transparentes) et `sneakers` (matières blanches). Sans cela, le réel ne départage pas les méthodes.
+8. **Plus de vérité réelle.** `moka_pot` (3 matières) et `sneakers` (16) ont des labels relus en version 1, `plate`
+   et `straw_hat` aussi (`docs/donnees-partagees.md`). Restent à faire : une relecture indépendante de ces labels
+   avant toute validation (voir `controles-s29.md`), et la relecture de `lego` (briques transparentes), encore en
+   version 0 non relue.

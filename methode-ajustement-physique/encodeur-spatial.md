@@ -128,6 +128,14 @@ standard. Il accepte PyTorch 2.14.1 à moins de 2.16 pour tenir compte du relev�
 La machine de développement utilise 2.15 CPU. La version 2.14.1 et CUDA restent à vérifier sur place.
 L'environnement complet du projet garde ses propres contraintes.
 
+L'archive n'est pas versionnée. Pour la construire, depuis le dossier de la méthode, puis la déposer
+sur scratch :
+
+```bash
+tar -czf pilote-e053.tar.gz --transform 's,^,pilote-e053/,' matseg/__init__.py matseg/simulation_locale.py \
+  matseg/encodeur_local.py matseg/entrainer_local.py matseg/pilote_local.py outils/pilote_e053.slurm
+```
+
 ```bash
 tar -xzf pilote-e053.tar.gz
 cd pilote-e053

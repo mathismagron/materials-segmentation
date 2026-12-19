@@ -1,7 +1,10 @@
 # S30. Idées de Mathis pour segmenter les matériaux
 
 2026-12-15 · Plan expérimental proposé après le [bilan S29](controles-s29.md).
-Aucun essai de cette série n'a encore été lancé. Les numéros E076 à E082 sont proposés.
+Deux essais ont été lancés depuis le 2026-12-15 : E077a, essai exploratoire sur l'impression et le relief, lancé
+avant E076 à la demande de Mathis ([bilan](impression-et-relief-e077a.md)), et E079
+([bilan](fusion-ideale-e079.md)). L'essai E077 du plan reste à faire. E076, E078, E080, E081 et E082 ne sont pas
+lancés. Les numéros E076 à E082 sont ceux du plan.
 Vérifier leur disponibilité dans le [suivi](TRACKER.md#expériences) avant le premier calcul.
 
 **Idée de Mathis · Sursegmenter puis fusionner.** Utiliser la couleur pour découper l'objet en petites régions, quitte
@@ -15,9 +18,8 @@ information améliore la segmentation des matériaux.
 les matériaux. Il peut intervenir dans le découpage, la description des régions, leur fusion,
 leur redécoupage et l'estimation du nombre de matériaux. Une même matière peut avoir
 plusieurs couleurs et deux matières peuvent avoir la même couleur. Ce sont des cas à réussir.
-La [correction proposée pour P1](https://github.com/mathismagron/materials-segmentation/blob/b123a73b0f1f259ae4ac1bc35396045ede47027f/PROJET.md)
-est publiée séparément du plan. La formulation antérieure peut encore apparaître dans
-le socle de cette branche et dans les anciennes fiches.
+La correction de P1 est dans le socle (`PROJET.md`, P1 et décision du 2026-12-15). Les anciennes fiches datées
+peuvent encore porter la formulation antérieure, c'est de l'historique.
 
 ## Ce qui change dans le plan
 
@@ -336,7 +338,9 @@ décevant reste publié. Préparer un nouveau lot avant une nouvelle sélection.
 
 Faire relire l'assiette et le chapeau indépendamment par deux personnes, sans prédictions
 affichées. Mesurer leur accord avant arbitrage, conserver les zones sans avis et publier
-la version des références. Aucune note de validation sur les préannotations v0.
+la version des références. Aucune note de validation tant que la double relecture
+indépendante n'est pas faite. Les labels de ces deux objets sont en version 1 (`labels-v4`) depuis le 2026-12-16,
+relus par un seul membre du groupe et gardés sans correction.
 En cas de doute, limiter la note aux zones d'accord et indiquer leur couverture.
 
 Geler code, poids, graines, seuils et protocole. Écrire les cartes avant d'ouvrir

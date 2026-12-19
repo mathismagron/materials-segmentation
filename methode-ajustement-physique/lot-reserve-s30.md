@@ -85,8 +85,8 @@ d'E074c).
 | Inclusions | Centre (6, −9), 9, 30, 90 et 300 points sur 3 000, deux sens | 7301 à 7304, 7311 à 7314 |
 | Rugosité continue | α de 0,08 à 0,34 selon x | E073 |
 | Secteurs de vues | Azimuts ±25° autour de 0° et 180°, 12 poses chacun à 38° | 7501 à 7503 |
-| Plaques | Périodes lentes 16 et 24 mm, fines 1,6, 2 et 2,4 mm, pentes 2°, 3,5° et 7°, phases 0 à 2,8 radians, orientations 0° et 90°, dômes `serre` et `ouvert` | 7401 à 7403, 7411 à 7413, 7421 |
-| Nouvelles géométries de développement | Plan horizontal D0 et toit symétrique D3 (deux pans à 20°, arête selon y) | 7921 et 7922, tirées dans E079 |
+| Plaques | Périodes lentes 16 et 24 mm, fines 1,6, 2 et 2,4 mm, pentes 2°, 3,5° et 7°, phases 0 à 2,8 radians, orientations 0°, 30° (vue en E077a) et 90°, dômes `serre` et `ouvert` | 7401 à 7403, 7411 à 7413, 7421, 7701 à 7703, 7711 à 7713, 7721 à 7723 (E077a), 7901 à 7903 (E079) |
+| Nouvelles géométries de développement | Plan horizontal D0 et toit symétrique D3 (deux pans à 20°, arête selon y). Prévues pour E079, non utilisées : E079 n'emploie que la cuvette et la selle | Aucune graine consommée. 7921 et 7922 restent réservées à leur tirage futur |
 | Pièces disjointes | Deux disques de 9 mm de rayon en (−15, −15) et (15, 15), sur cuvette et selle | Bruit de l'essai qui les utilise |
 | Métaux | Or et acier d'E012 | E012 |
 
@@ -159,7 +159,9 @@ pas comptés : ils servent au diagnostic, sur les mêmes graines, après la nota
 
 Le lot réservé MARTINE reste celui de S29 : `plate` et `straw_hat` en d8. Il ne s'ouvre
 que dans E082, après le gel d'E081 et la double relecture des références (fiche E082).
-Aucune note sur leurs préannotations v0.
+Aucune note de validation tant que la double relecture n'est pas faite. Leurs labels sont en
+version 1 (`labels-v4`) depuis le 2026-12-16, relus par un seul membre du groupe, gardés
+sans correction.
 
 ## Points à confirmer avec Mathis
 

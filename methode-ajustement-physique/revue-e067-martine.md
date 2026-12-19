@@ -17,8 +17,9 @@ inédits et le transfert à un deuxième dispositif réel restent à démontrer.
 ### Ce que change la prise en compte du laiton
 
 La [décision Q19 de la branche de méthode](https://github.com/mathismagron/materials-segmentation/commit/b939f28)
-retient les trois matières. La branche locale d'E067 utilise encore `labels_2` par défaut
-dans `etape_c`. Les archives S28 contiennent les deux notations. Lire **`moka_laiton`**
+retient les trois matières. Au moment de cette revue, la branche locale d'E067 utilisait
+encore `labels_2` par défaut dans `etape_c`. Depuis la réunion des historiques, `labels_3`
+est le défaut. Les archives S28 contiennent les deux notations. Lire **`moka_laiton`**
 pour les trois matières et garder `moka` comme diagnostic aluminium contre plastique.
 Les chiffres ci-dessous portent sur les mêmes prédictions pour les deux notations.
 
@@ -138,7 +139,10 @@ et [E063 à E067](stabilite-entre-vues.md).
 | `lego` | Témoin difficile sur le plastique opaque multicolore. Fixer le masque des éléments transparents avant notation, donner aussi le résultat sur l'objet complet et préciser l'hypothèse sur les transparents. |
 
 Les [versions documentées](../docs/donnees-partagees.md) de l'assiette et du chapeau sont
-des préannotations v0. Les données de ces deux objets sont absentes du cache local examiné.
+des préannotations automatiques, passées en version 1 (`labels-v4`) le 2026-12-16 après
+relecture par un seul membre du groupe, sans correction. Cela ne remplace pas la relecture
+indépendante demandée ici. Les données de ces deux objets étaient absentes du cache local
+examiné le 2026-12-15.
 Les faire revoir indépendamment des prédictions, publier la version et les zones sans avis
 avant tout score. Garder les sorties scellées jusqu'au gel des choix. Vérifier la notation
 sur un exemple connu par objet. [Le script S28](matseg/explorer_s28.py) ne connaît que
