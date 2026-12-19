@@ -25,6 +25,11 @@ class Materiau:
     sss: float = 0.0
     sss_rayon_mm: tuple = (1.0, 1.0, 1.0)
     sss_echelle: float = 1.0
+    decalage_rugosite: float = 0.0
+    verre: bool = False
+    ombre_transparente: bool = False
+    transmission_ombre: float = 0.92
+    force_normales: float = 1.0
 
 
 @dataclass
@@ -46,6 +51,11 @@ class Scene:
     verite_par_tier: bool = False
     echantillons: int | None = None
     maillage_donne: tuple | None = None
+    uv_coin: np.ndarray | None = None
+    variantes: list | None = None
+    variante_face: np.ndarray | None = None
+    textures: dict | None = None
+    rebonds_transmission: int = 0
 
 
 def repere(haut):

@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import shutil
 import subprocess
 from dataclasses import asdict
 from pathlib import Path
@@ -95,11 +96,20 @@ def preparer(nom, echantillons, graine):
                  rugosite_coin=rugosite.astype(np.float32), normales_sommets=normales, lisse=scene.lisse)
     else:
         coins = scene.couleur_coin if scene.couleur_coin is not None else np.zeros((0, 3, 3))
+        en_plus = {}
+        if scene.uv_coin is not None:
+            en_plus["uv_coin"] = scene.uv_coin.astype(np.float32)
+        if scene.variante_face is not None:
+            en_plus["variante_face"] = scene.variante_face.astype(np.int32)
         np.savez_compressed(dossier / "geometrie.npz", sommets=scene.sommets.astype(np.float32),
                             faces=scene.faces.astype(np.int32), materiau_face=scene.materiau_face.astype(np.int32),
                             couleur_coin=coins.astype(np.float32), couleur_face=scene.couleur_face.astype(np.float32),
                             rugosite_coin=rugosite.astype(np.float32), normales_sommets=normales.astype(np.float32),
-                            lisse=scene.lisse)
+                            lisse=scene.lisse, **en_plus)
+    if scene.textures:
+        (dossier / "textures").mkdir(exist_ok=True)
+        for nom, source in scene.textures.items():
+            shutil.copyfile(source, dossier / "textures" / nom)
     if scene.maillage_donne is not None:
         np.savez_compressed(dossier / "maillage_donne.npz", sommets=scene.maillage_donne[0].astype(np.float32),
                             faces=scene.maillage_donne[1].astype(np.int32))
@@ -130,6 +140,8 @@ def preparer(nom, echantillons, graine):
         "plateau": {"centre": base.tolist(), "axe": haut.tolist(), "rayon": RAYON_PLATEAU_MM,
                     "albedo": r["albedo_plateau"]},
         "materiaux": [asdict(m) for m in scene.materiaux],
+        "variantes": scene.variantes or [],
+        "rebonds_transmission": scene.rebonds_transmission,
         "cadres": cadres(cam, scene.sommets, marge_fond(scene.tier) + MARGE_CADRE_EN_PLUS_PX),
     }
     (dossier / "scene.json").write_text(json.dumps(description, indent=1, ensure_ascii=False), encoding="utf-8")

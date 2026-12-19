@@ -56,8 +56,13 @@ volume = modal.Volume.from_name("banc-synthese", create_if_missing=True)
 def rendre(branche, nom, poses, echantillons, graine, cle, options):
     verite = Path("/tmp") / nom / "verite"
     verite.mkdir(parents=True, exist_ok=True)
+    entree = Path("/vol") / cle / "entree"
     for f in ENTREES:
-        (verite / f).write_bytes((Path("/vol") / cle / "entree" / f).read_bytes())
+        (verite / f).write_bytes((entree / f).read_bytes())
+    if (entree / "textures").exists():
+        (verite / "textures").mkdir(exist_ok=True)
+        for t in (entree / "textures").iterdir():
+            (verite / "textures" / t.name).write_bytes(t.read_bytes())
     sortie = Path("/vol") / cle / "brut"
     sortie.mkdir(parents=True, exist_ok=True)
     commande = [f"/opt/{archive(branche)}/blender", "-b", "--factory-startup", "--python-exit-code", "1",
@@ -112,6 +117,8 @@ def main(scene: str, poses: str = "", echantillons: int = 0, graine: int = 0, op
     with volume.batch_upload(force=True) as envoi:
         for f in ENTREES:
             envoi.put_file(str(verite / f), f"/{cle}/entree/{f}")
+        for t in sorted((verite / "textures").glob("*")) if (verite / "textures").exists() else []:
+            envoi.put_file(str(t), f"/{cle}/entree/textures/{t.name}")
     fonction = {"4.2": rendre_42, "5.2": rendre_52}[branche]
     print(fonction.remote(scene, liste, echantillons, graine, cle, options.split()))
     debut = time.time()

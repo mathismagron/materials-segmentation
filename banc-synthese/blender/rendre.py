@@ -85,7 +85,9 @@ def regler_cycles(scene, desc, args):
     c.max_bounces = 8
     c.diffuse_bounces = 4
     c.glossy_bounces = 4
-    c.transmission_bounces = 0
+    c.transmission_bounces = desc.get("rebonds_transmission", 0)
+    if c.transmission_bounces:
+        c.max_bounces = max(c.max_bounces, 4 + c.transmission_bounces)
     c.volume_bounces = 0
     c.transparent_max_bounces = 8
     c.caustics_reflective = bool(args.caustiques if args.caustiques is not None else desc.get("caustiques", 1))
@@ -152,6 +154,94 @@ def reglages_couches(p, m):
         p.inputs["Subsurface Scale"].default_value = m.get("sss_echelle", 1.0)
 
 
+def image(dossier, nom, couleur):
+    im = bpy.data.images.load(str(dossier / nom), check_existing=True)
+    im.colorspace_settings.name = "sRGB" if couleur else "Non-Color"
+    return im
+
+
+def materiau_texture(m, indice, textures, dossier):
+    """Matériau d'une scène à textures (s11 à s14) : couleur, rugosité (canal vert de la carte ARM, décalée de
+    `decalage_rugosite`) et normales des textures, métallicité constante. Un verre transmet, et laisse passer les
+    rayons d'ombre si `ombre_transparente` (verre fin : la déviation de la lumière est ignorée)."""
+    mat = bpy.data.materials.new(f"{m['nom']}_{indice}")
+    mat.use_nodes = True
+    mat.pass_index = indice
+    nt = mat.node_tree
+    nt.nodes.clear()
+    sortie = nt.nodes.new("ShaderNodeOutputMaterial")
+    sortie.target = "CYCLES"
+    p = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    p.distribution = "GGX"
+    p.inputs["IOR"].default_value = m["ior"]
+    p.inputs["Specular IOR Level"].default_value = m["niveau_speculaire"]
+    for nom in ("Coat Weight", "Sheen Weight", "Transmission Weight", "Subsurface Weight", "Emission Strength"):
+        p.inputs[nom].default_value = 0.0
+    p.inputs["Metallic"].default_value = m["metal"]
+    reglages_couches(p, m)
+    couleur, rugosite = None, None
+    if textures.get("couleur") and not m.get("verre"):
+        tc = nt.nodes.new("ShaderNodeTexImage")
+        tc.image = image(dossier, textures["couleur"], True)
+        couleur = tc.outputs["Color"]
+        nt.links.new(couleur, p.inputs["Base Color"])
+    elif m.get("verre"):
+        p.inputs["Base Color"].default_value = (1.0, 1.0, 1.0, 1.0)
+    if textures.get("arm"):
+        ta = nt.nodes.new("ShaderNodeTexImage")
+        ta.image = image(dossier, textures["arm"], False)
+        sep = nt.nodes.new("ShaderNodeSeparateColor")
+        nt.links.new(ta.outputs["Color"], sep.inputs["Color"])
+        ajout = nt.nodes.new("ShaderNodeMath")
+        ajout.operation = "ADD"
+        ajout.use_clamp = True
+        ajout.inputs[1].default_value = m.get("decalage_rugosite", 0.0)
+        nt.links.new(sep.outputs["Green"], ajout.inputs[0])
+        rugosite = ajout.outputs[0]
+        nt.links.new(rugosite, p.inputs["Roughness"])
+    else:
+        p.inputs["Roughness"].default_value = 0.0 if m.get("verre") else m["rugosite"]
+    if textures.get("normale"):
+        tn = nt.nodes.new("ShaderNodeTexImage")
+        tn.image = image(dossier, textures["normale"], False)
+        nm = nt.nodes.new("ShaderNodeNormalMap")
+        nm.inputs["Strength"].default_value = m.get("force_normales", 1.0)
+        nt.links.new(tn.outputs["Color"], nm.inputs["Color"])
+        nt.links.new(nm.outputs["Normal"], p.inputs["Normal"])
+    surface = p.outputs[0]
+    if m.get("verre"):
+        p.inputs["Transmission Weight"].default_value = 1.0
+        if m.get("ombre_transparente"):
+            chemin = nt.nodes.new("ShaderNodeLightPath")
+            transparent = nt.nodes.new("ShaderNodeBsdfTransparent")
+            t = m.get("transmission_ombre", 0.92)
+            transparent.inputs["Color"].default_value = (t, t, t, 1.0)
+            melange = nt.nodes.new("ShaderNodeMixShader")
+            nt.links.new(chemin.outputs["Is Shadow Ray"], melange.inputs["Fac"])
+            nt.links.new(p.outputs[0], melange.inputs[1])
+            nt.links.new(transparent.outputs[0], melange.inputs[2])
+            surface = melange.outputs[0]
+    nt.links.new(surface, sortie.inputs["Surface"])
+    for nom, genre in AOV:
+        aov = nt.nodes.new("ShaderNodeOutputAOV")
+        aov.aov_name = nom
+        if nom == "albedo":
+            if couleur is not None:
+                nt.links.new(couleur, aov.inputs["Color"])
+            else:
+                aov.inputs["Color"].default_value = (1.0, 1.0, 1.0, 1.0)
+        elif nom == "rugosite":
+            if rugosite is not None:
+                nt.links.new(rugosite, aov.inputs["Value"])
+            else:
+                aov.inputs["Value"].default_value = p.inputs["Roughness"].default_value
+        elif nom == "metal":
+            aov.inputs["Value"].default_value = m["metal"]
+        else:
+            aov.inputs["Value"].default_value = 1.0
+    return mat
+
+
 def materiau(m, indice, objet=True):
     mat = bpy.data.materials.new(m["nom"])
     mat.use_nodes = True
@@ -214,7 +304,12 @@ def objet_scene(verite, desc):
     me.update()
     me.validate()
     assert len(me.polygons) == len(f) and len(me.vertices) == len(v)
-    me.polygons.foreach_set("material_index", g["materiau_face"].astype(np.int32))
+    variantes = desc.get("variantes") or []
+    index = g["variante_face"] if variantes else g["materiau_face"]
+    me.polygons.foreach_set("material_index", index.astype(np.int32))
+    if "uv_coin" in g:
+        uv = me.uv_layers.new(name="UVMap")
+        uv.data.foreach_set("uv", g["uv_coin"].astype(np.float32).ravel())
     lisse = bool(g["lisse"])
     me.polygons.foreach_set("use_smooth", np.full(len(f), lisse))
     if lisse and len(g["normales_sommets"]):
@@ -231,8 +326,13 @@ def objet_scene(verite, desc):
         rug.data.foreach_set("value", g["rugosite_coin"].astype(np.float32).ravel())
     ob = bpy.data.objects.new("objet", me)
     bpy.context.scene.collection.objects.link(ob)
-    for i, m in enumerate(desc["materiaux"]):
-        me.materials.append(materiau(m, i + 1))
+    if variantes:
+        for var in variantes:
+            m = desc["materiaux"][var["materiau"]]
+            me.materials.append(materiau_texture(m, var["materiau"] + 1, var["textures"], verite / "textures"))
+    else:
+        for i, m in enumerate(desc["materiaux"]):
+            me.materials.append(materiau(m, i + 1))
     return ob
 
 

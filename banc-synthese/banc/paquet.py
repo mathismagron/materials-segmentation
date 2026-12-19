@@ -85,6 +85,8 @@ def principal():
             for nom in ("scene.json", "geometrie.npz", "maillage_donne.npz"):
                 if (verite / nom).exists():
                     archive.add(verite / nom, f"synthetic/{s}/verite/{nom}")
+            if (verite / "textures").exists():
+                ajouter_dossier(archive, verite / "textures", f"synthetic/{s}/verite/textures")
         ajouter_dossier(archive, synthetique() / "sources", "synthetic/sources")
         exclusions = synthetique() / "docs" / "mvps_led_exclusions.json"
         if exclusions.exists():

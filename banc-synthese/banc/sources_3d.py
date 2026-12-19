@@ -33,6 +33,13 @@ TEXTURES = {
     "bi_stretch": "7a1986c4a0aa9405fafc782c11ff7116",
 }
 RESOLUTION_TEXTURE = "4k"
+MODELES_POLYHAVEN = {
+    "Camera_01": "7f7960da2d59aa9652794e1558576b61",
+    "alarm_clock_01": "a3b0c38d2567920cdd13d6a2747bd574",
+    "spray_paint_bottles": "41926490d5b7e4e1ec7f38b0b499adb7",
+    "portable_searchlight": "263d24bb6851007353871bf3b6e9cf65",
+}
+RESOLUTION_MODELE = "4k"
 
 
 def dossier_sources():
@@ -115,14 +122,40 @@ def texture(nom):
     return chemin
 
 
+def modele_polyhaven(nom):
+    """Modèle Poly Haven en glTF avec ses textures, sous `sources/polyhaven_modeles/<nom>/`. Le md5 du .gltf est figé
+    ici, ceux des fichiers qu'il inclut (géométrie, textures) sont lus dans l'API et vérifiés."""
+    entree = lire_json(f"https://api.polyhaven.com/files/{nom}")["gltf"][RESOLUTION_MODELE]["gltf"]
+    if entree["md5"] != MODELES_POLYHAVEN[nom]:
+        raise RuntimeError(f"{nom} : Poly Haven annonce le md5 {entree['md5']}, figé ici {MODELES_POLYHAVEN[nom]}")
+    dossier = dossier_sources() / "polyhaven_modeles" / nom
+    chemin = dossier / Path(entree["url"]).name
+    telecharger(entree["url"], chemin, "md5", entree["md5"])
+    for relatif, fichier in entree["include"].items():
+        telecharger(fichier["url"], dossier / relatif, "md5", fichier["md5"])
+    info = lire_json(f"https://api.polyhaven.com/info/{nom}")
+    ecrire_licence(chemin, {
+        "nom": nom, "titre": info.get("name"), "auteurs": list(info.get("authors", {})),
+        "page": f"https://polyhaven.com/a/{nom}", "licence": "CC0 1.0",
+        "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/", "taille_mm": info.get("dimensions"),
+        "fichier": f"glTF {RESOLUTION_MODELE}", "md5": entree["md5"],
+        "inclus": {k: v["md5"] for k, v in entree["include"].items()},
+        "usage": "géométrie, UV, couleur, rugosité et normales des textures. Étiquettes de matériau et métallicité "
+                 "fixées par le banc, par zone",
+    })
+    return chemin
+
+
 def principal():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("noms", nargs="*", default=[*MODELES, *TEXTURES])
+    ap.add_argument("noms", nargs="*", default=[*MODELES, *TEXTURES, *MODELES_POLYHAVEN])
     for nom in ap.parse_args().noms:
         if nom in MODELES:
             modele(nom)
         elif nom in TEXTURES:
             texture(nom)
+        elif nom in MODELES_POLYHAVEN:
+            modele_polyhaven(nom)
         else:
             raise SystemExit(f"inconnu : {nom}")
 
