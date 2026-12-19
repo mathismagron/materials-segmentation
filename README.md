@@ -21,8 +21,10 @@ Le dépôt sépare le socle du projet et les méthodes.
     points encore ouverts. Il fait foi.
   - `AGENTS.md` : règles de travail communes, pour les membres du groupe et les agents (branches, commits, mise à
     jour de la doc).
-  - `docs/` : documentation commune (données MARTINE, partage des données, annotation des objets réels, Blender,
-    cluster, état de l'art du problème).
+  - `docs/` : documentation commune (données MARTINE, partage des données, banc de synthèse, annotation des objets
+    réels, Blender, cluster, état de l'art du problème).
+  - `donnees/` : paquet commun de téléchargement des données et d'annotation des objets réels (`docs/donnees-partagees.md`).
+  - `banc-synthese/` : générateur et vérifications du banc de synthèse Blender (`docs/banc-synthese.md`).
 - **Les méthodes**, chacune sur sa branche `methode/<nom>` et dans son dossier `methode-<nom>/`, avec son suivi
   (`TRACKER.md`), ses documents et son code. Une méthode rejoint `main` par une demande de fusion qui n'apporte que
   son dossier.

@@ -1,14 +1,15 @@
 # Banc de synthèse : cahier des charges
 
-Écrit le 2026-12-13, sur la branche `feat/banc-synthese`. Le code est dans `banc-synthese/`. Le savoir-faire Blender
-général (réglages de Cycles, light groups, pièges) est dans `docs/generation-blender.md`, les conventions de MARTINE
-dans `docs/martine.md`.
+Écrit le 2026-12-13, mis à jour le 2026-12-19. Le code est dans `banc-synthese/`. Le savoir-faire Blender général
+(réglages de Cycles, light groups, pièges) est dans `docs/generation-blender.md`, les conventions de MARTINE dans
+`docs/martine.md`, et le partage des archives sur Hugging Face dans `docs/donnees-partagees.md`.
 
 ## À quoi sert le banc
 
 - **Tester les méthodes** sur des scènes rendues par Blender au dispositif de MARTINE, avec une vérité terrain exacte
-  par matériau, là où les objets réels ne permettent pas de juger : aucun objet réel à plusieurs matières n'a de
-  vérité fiable, et une simulation par point, de la même famille que le modèle qu'on ajuste, est trop indulgente.
+  par matériau, en complément des quelques objets de MARTINE annotés à la main (`docs/annotation.md`). Les scènes
+  contrôlées permettent d'isoler chaque piège au pixel près, alors qu'une simulation par point, de la même famille que
+  le modèle qu'on ajuste, est trop indulgente.
 - **Ne pas entraîner.** Une dizaine de scènes, un seul dispositif et des pièges choisis à la main ne font pas un jeu
   d'entraînement. Une part apprise s'entraînerait sur des dispositifs tirés au hasard (P8). Le même générateur pourra
   produire un tel corpus plus tard, par une décision à part, et les scènes du banc resteront alors hors de
@@ -28,7 +29,7 @@ dans `docs/martine.md`.
 | Un plateau sous l'objet, comme dans MARTINE | Il occulte les LED basses aux poses basses, comme le vrai, et renvoie un peu de lumière |
 | Bruit de capteur ajouté sur le modèle de MARTINE, et décalage de l'image noire | Entrées au plus près du réel |
 | La matière minoritaire (piège 2) en trois scènes : tache de 3 %, tache de 10 %, bande étroite | Choix de l'utilisateur : un piège par scène |
-| Stockage sur `D:` tant que la place suffit, puis Google Drive, une archive par scène | 37 Go libres après suppression de 3DCoMPaT++, DTC, ABO et des zips ambientCG (2026-12-13) |
+| Stockage sur `D:` tant que la place suffit, puis Google Drive, une archive par scène | 37 Go libres après suppression de 3DCoMPaT++, DTC, ABO et des zips ambientCG (2026-12-13). **Remplacée le 2026-12-14** : publication sur le dépôt Hugging Face et téléchargement à la demande par `donnees/` (`PROJET.md`, `docs/donnees-partagees.md`) |
 | Rendus sur un seul GPU L40S loué chez Modal, avec le Blender 4.2.8 officiel pour Linux | Choix de l'utilisateur. Le processeur du PC reste possible, environ 20 fois plus lent |
 
 ## Dispositif simulé
@@ -93,6 +94,9 @@ synthetic/
   `profondeur.exr` : distance selon l'axe de la caméra.
 - `gt/gt.ply` est le maillage exact, sauf dans les variantes à géométrie dégradée (piège 8), où `verite/` garde
   l'exact.
+- Publication et téléchargement : les 12 scènes en d8 et leur vérité terrain (sans `verite/brut/`) sont archivées et
+  partagées sur le dépôt Hugging Face via le paquet `donnees/` (`docs/donnees-partagees.md`). Le rangement des cartes
+  par vue devra passer à `verite/<tier>/pose_KK/` lors d'un passage en d4, pour s'aligner sur les labels de MARTINE.
 
 ## Scènes
 
@@ -264,20 +268,10 @@ Mesuré ou supposé le 2026-12-13. Une méthode qui réussit sur le banc peut é
   fournie), ou garder une calibration exacte.
 - Valider le seuil du bruit de rendu (0,5 fois le bruit de capteur), fixé par l'agent. `s06a` le dépasse à peine en
   vert (0,51).
-- Archiver le banc sur Google Drive (une archive par scène) et supprimer les bruts, si la place manque sur `D:`.
-- Fusionner `feat/banc-synthese` dans `main`, par une demande de fusion relue.
 - Corpus d'entraînement (formes, matériaux et dispositifs tirés au hasard) : hors du banc, à décider à part.
 
-## Ce qui devrait changer dans le socle
+## Points encore à valider pour le socle
 
-À faire par une demande de fusion vers `main`, avec l'accord du groupe. `PROJET.md` n'est pas modifié dans cette
-branche.
-
-- `AGENTS.md` et `PROJET.md` (« Organisation du dépôt ») : `main` porte aussi du code commun, `banc-synthese/`, avec son
-  propre `pyproject.toml`. Aujourd'hui, seul le code des méthodes est prévu.
-- `PROJET.md` (« Données et leur rôle ») : renvoyer à `docs/banc-synthese.md`, et retirer le renvoi à la branche
-  `feat/generateur-synthetique`, qui n'existe plus.
-- `PROJET.md`, Q6 : l'échéance du BE est le 2027-01-26 (décision de l'utilisateur du 2026-12-13).
-- `PROJET.md`, Q5 : temps de rendu mesuré sur une L40S (Modal), à reporter.
-- `PROJET.md`, « Contraintes et outils » : Modal comme moyen de calcul, en plus du cluster Vulcan, et le budget qui va
-  avec.
+- `PROJET.md`, Q6 : échéance du BE (2027-01-26 évoqué le 2026-12-13, à confirmer avec les encadrants).
+- `PROJET.md`, Q5 : temps de rendu mesuré sur une L40S (Modal), à comparer avec une L40S sur Vulcan.
+- `PROJET.md`, « Contraintes et outils » : préciser si Modal reste utilisé en complément du cluster Vulcan.
