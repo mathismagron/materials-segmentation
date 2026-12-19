@@ -273,10 +273,14 @@ Métriques proposées par le groupe, pas encore validées par les encadrants (po
 
 - Un PC Windows sans CUDA pour prototyper sur processeur, et le cluster Vulcan (Alliance, GPU L40S) pour les rendus et
   les entraînements : `docs/cluster.md`.
-- **Calcul sobre** (contrainte du 2026-12-11) : environ 5 jours d'utilisation du cluster, sur le quota de
-  l'encadrant, sans en abuser. Cela exclut de ré-entraîner un gros modèle. Vulcan n'impose pas de quota fixe : la
-  priorité de nos tâches suit le partage équitable de l'allocation, et ce qu'on consomme fait baisser la priorité de
-  tout le groupe de l'encadrant (`docs/cluster.md`, Q17).
+- **Calcul sobre** (précisé le 2026-12-19) : ordre de grandeur d'environ **10 à 20 jours-GPU** sur Vulcan (voire un peu
+  plus). Il s'agit bien de jours-GPU cumulés et non de jours calendaires : comme on utilisera le cluster sur environ
+  5 à 10 jours réels au maximum, il faudra répartir les tâches sur plusieurs GPU en parallèle. La limite reste
+  toutefois floue, sans plafond précis ni net : on peut utiliser le cluster assez librement tant qu'on n'abuse pas
+  (par exemple, 300 jours-GPU serait excessif). Vulcan n'impose pas de quota fixe : la priorité de nos tâches suit le
+  partage équitable de l'allocation, et ce qu'on consomme fait baisser la priorité de tout le groupe de l'encadrant
+  (`docs/cluster.md`, Q17). Cela exclut toujours de ré-entraîner un très gros modèle, tout en laissant de la marge
+  pour les rendus et des entraînements de taille raisonnable.
 - Blender 4.2.8 (version portable sur PC, module `blender/4.2.8` sur le cluster, même commit). Ne pas utiliser une
   autre version, Cycles change d'une version à l'autre.
 - Python 3.13 et `uv`. Les scripts Blender tournent dans le Python de Blender, séparés de l'environnement `uv`.
@@ -348,6 +352,7 @@ ancienne décision. Les décisions propres à une méthode sont dans son `TRACKE
 | 2026-12-14 | Résolutions : d8 et d4, d2 sur quelques objets et scènes, pas de d1 | MARTINE n'a pas de d1 en MVPS. Un rendu en d1 coûte 64 fois le d8 |
 | 2026-12-14 | Annotation des objets réels : une seule fois, sur le maillage scanné, à partir de masques peints sur quelques vues. Les cartes par vue se calculent par projection. Format identique à la vérité du banc, publié et versionné (`docs/annotation.md`). Précise la décision du 2026-12-11 sur l'annotation (Q11) | Tout le groupe évalue sur la même vérité terrain. Une annotation 3D donne les 84 vues à toutes les résolutions |
 | 2026-12-15 | P1. L'albédo peut intervenir à toute étape, y compris dans la décision finale. Remplace la restriction sur son usage dans la ligne du 2026-12-11 sur l'alignement avec le document de Mathis. Le contrôle par recoloration évalue la robustesse de la segmentation | Rectification de Mathis. La définition des classes à retrouver et le choix des indices pour les prédire sont deux questions distinctes |
+| 2026-12-19 | Calcul sobre : ordre de grandeur de 10 à 20 jours-GPU sur Vulcan (voire un peu plus), répartis sur plusieurs GPU sur environ 5 à 10 jours réels au maximum. La limite reste floue, sans plafond net, avec pour seule règle de ne pas abuser (par exemple, 300 jours-GPU serait excessif). Remplace la décision du 2026-12-11 sur les 5 jours d'utilisation du cluster | Recadrage du budget de calcul en jours-GPU cumulés plutôt qu'en jours calendaires, tout en préservant la priorité de l'allocation de l'encadrant |
 
 ## Points du socle encore ouverts
 
@@ -381,8 +386,10 @@ Rien de ce qui suit n'est acté. Un point tranché passe dans le texte du socle 
   2026-12-12). Reste à mesurer à partir de quel écart de brillance ou de relief deux zones se séparent correctement,
   et comment regrouper un matériau dont la rugosité varie dans l'espace. Pour les méthodes.
 - **Q17. Calcul.** Les encadrants ne connaissent pas de quota chiffré. D'après la documentation de Vulcan, il n'y en
-  a pas : la priorité suit le partage équitable (`docs/cluster.md`). Reste à relever sur le cluster la part de
-  l'allocation et ses éventuelles limites, avec les commandes données dans `docs/cluster.md`. Pour le groupe.
+  a pas : la priorité suit le partage équitable (`docs/cluster.md`). L'ordre de grandeur retenu le 2026-12-19 est de
+  10 à 20 jours-GPU (voire un peu plus), parallélisés sur plusieurs L40S sur 5 à 10 jours réels au maximum, sans
+  plafond net mais sans abuser (300 jours-GPU serait trop). Reste à relever sur le cluster la part de l'allocation et
+  ses éventuelles limites, avec les commandes données dans `docs/cluster.md`. Pour le groupe.
 - **Métriques d'évaluation.** La liste de la section « Évaluation » est une proposition du groupe, à valider. Sur les
   objets annotés, faut-il n'évaluer que les pixels purs (`purete.png`), comme sur le banc ?
 - **Code commun des données.** Où vivent le téléchargement automatique, l'outil d'annotation et la projection des
