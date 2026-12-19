@@ -250,21 +250,31 @@ martine/<objet>/verite/
 - Les étiquettes par point (`materiau_pcd.npy`) se reportent depuis les faces par la face la plus proche :
   `gt_pcd.npy` vient d'un maillage un peu différent de `gt.ply` (`docs/martine.md`).
 - Rangement des cartes par vue : par résolution (`<tier>/pose_KK/`), parce que MARTINE en a plusieurs. Les scènes
-  réalistes du banc en d4 (`s09_relief`, `s10_sneaker`, 2026-12-19) suivent ce rangement. Les 12 scènes d8 publiées
-  avant gardent `verite/pose_KK/` (`verite_par_tier` absent de leur `scene.json`).
+  réalistes du banc en d4 (`s09_relief`, `s10_sneaker`, `s11_camera_cinema`, `s12_montre`, `s13_moulin_cafe`,
+  `s14_polaroid`) suivent ce rangement. Les 12 scènes d8 publiées avant gardent `verite/pose_KK/` (`verite_par_tier`
+  absent de leur `scene.json`). Les scènes réalistes qui contiennent du verre (`s11`, `s12`, `s14`) ajoutent aussi
+  `materiau_sous_verre.png` dans chaque `verite/d4/pose_KK/` (premier matériau non vitré le long du rayon droit, voir
+  les réserves physiques dans `docs/banc-synthese.md`).
 
 Comment produire ces labels : `docs/annotation.md`.
 
-## Scènes réalistes du banc (2026-12-19)
+## Scènes réalistes du banc (2026-12-19, complété le 2026-12-20)
 
 - Publiées depuis le nœud de connexion de Vulcan par `banc-synthese/cluster/lancer.sh` : `synthetic/<scene>/d4.tar`
   (images, masques, `sfm.json`, `gt/`) et `synthetic/<scene>/verite.tar`, plus `synthetic/commun.tar` (sources du
   banc avec le bruit en d4, exclusions des 12 scènes d8 et des nouvelles).
-- Volume estimé : environ 3 Go d'images par scène en d4, et une vérité plus lourde qu'en d8 parce qu'elle garde le
-  maillage exact déplacé (8 millions de faces pour `s09`, 19 millions pour `s10`).
-- `s10_sneaker` part du modèle « BlueHills » de tr3vix, sous licence CC BY 4.0 : la fiche du jeu sur Hugging Face doit
-  le citer (titre, auteur, lien, licence, modifications), comme MARTINE. Les cartes de hauteur de Poly Haven sont en
-  CC0.
+- Volume estimé : environ 3 Go d'images par scène en d4. La vérité est plus lourde sur `s09` (8 millions de faces) et
+  `s10` (19 millions de faces) à cause du maillage exact déplacé, et plus légère sur `s11` à `s14` (76 000 à 271 000
+  faces).
+- Attribution à reporter sur la fiche du jeu sur Hugging Face (tous sous licence CC BY 4.0, fiches `.licence.json`
+  générées par `banc/sources_3d.py`) :
+  - `s10_sneaker` : « BlueHills » de tr3vix (Objaverse / Sketchfab)
+  - `s11_camera_cinema` : « 1930's Movie Camera » (Objaverse `9310aa5c...` / Sketchfab)
+  - `s12_montre` : « ChronographWatch » de Darmstadt Graphics Group GmbH d'après graphiccompressor (Khronos
+    `glTF-Sample-Assets`)
+  - `s13_moulin_cafe` : « Coffee Grinder, PBR » (Objaverse `2aff2683...` / Sketchfab)
+  - `s14_polaroid` : « Polaroid Camera » (Objaverse `920ad62f...` / Sketchfab)
+  - Les cartes de hauteur Poly Haven de `s10` sont en CC0.
 
 ## Points à trancher
 

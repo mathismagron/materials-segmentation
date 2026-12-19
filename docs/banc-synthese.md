@@ -131,9 +131,10 @@ par des plans : aucune face n'est à cheval sur deux matériaux.
 
 ## Scènes réalistes en d4
 
-Ajoutées le 2026-12-19 sur la branche `feat/banc-scenes-realistes`. Elles complètent les scènes paramétriques par un
-vrai relief fin et un objet réel à plusieurs matières, en d4 (2 392 × 1 594, environ 0,25 mm par pixel sur l'objet).
-Code : `banc/scenes_realistes.py`, `banc/relief.py`, `banc/sources_3d.py`.
+Ajoutées le 2026-12-19 et complétées le 2026-12-20 sur la branche `feat/banc-scenes-realistes`. Elles complètent les
+scènes paramétriques par un vrai relief fin et cinq objets réels multi-matières, en d4 (2 392 × 1 594, environ
+0,25 mm par pixel sur l'objet). Code : `banc/scenes_realistes.py`, `banc/scenes_objets.py`, `banc/relief.py`,
+`banc/sources_3d.py`.
 
 ### Décisions du 2026-12-19
 
@@ -211,23 +212,74 @@ l'autre (similitude entre les centres des caméras de `sneakers` et de `rock` : 
 Pièges : cuir, caoutchouc et nylon du même blanc (trois matériaux), un même cuir en trois couleurs, un même caoutchouc
 en deux couleurs, une matière noire très minoritaire. 19 millions de faces.
 
-### Contrôles des essais du 2026-12-19 (Modal, L40S)
+### Objets multi-matières `s11` à `s14` (2026-12-20)
 
-| Contrôle | `s09_relief` (poses 18, 74) | `s10_sneaker` (poses 8, 70) |
-|---|---|---|
-| Somme des 30 LED, écart relatif au 99e centile | 4,6e-4 | 4,6e-4 |
-| IoU de la silhouette (caméras d4 du sfm.json écrit) | 0,9996 | 0,9995 |
-| Décalage du centre de la silhouette | 0,0014 px | 0,0033 px |
-| Matériau juste, pixels purs | 100,00 % | 99,99 % |
-| Radiométrie avec Blender 5.2.6 (`s00_sphere_mate`, pose 40) | rapport rendu sur formule 1,0018, comme en 4.2.8 | |
+Quatre objets réels issus de modèles 3D à **slots matériaux déjà séparés par pièce** (Objaverse 1.0 / Sketchfab et
+Khronos `glTF-Sample-Assets`, tous sous licence CC BY 4.0, téléchargés par `uv run python -m banc.sources_3d` avec
+empreinte SHA-256 figée et fichier `.licence.json`). Comme sur `s10_sneaker`, chaque slot correspond à une seule
+matière physique, sans seuillage de texture ni retouche manuelle, ce qui garantit des frontières géométriques exactes.
+Les modèles Poly Haven à atlas unique (plusieurs matières fondues dans une même texture) ont été écartés pour cette
+raison.
 
-Temps sur L40S à 4 096 échantillons : 19 s par pose pour `s09`, 30 s pour `s10`. À 16 384, compter 4 fois plus :
-environ 1,5 h de GPU pour `s09` et 3 h pour `s10` sur Vulcan.
+Au rendu (`blender/rendre.py`, fonction `materiau_texture`), chaque matériau garde une métallicité strictement
+constante et une rugosité bornée dans une plage propre (`plage_rugosite`, autorisée par Q15). Les couleurs imprimées
+(cadran de montre, décors du moulin à café) et les cartes de normales utiles (fibre de carbone, grain moulé du
+Polaroid, bois et laiton du moulin) sont conservées, enrichies d'une usure 3D procédurale en coordonnées objet
+(traces de manipulation, micro-rayures, léger lustrage des arêtes et fine poussière de creux via la courbure
+`Pointiness`, sans rayon secondaire ni ombrage directionnel cuit). Les passes AOV `albedo` et `rugosite` lisent
+directement les entrées évaluées du Principled BSDF.
+
+| Scène | Modèle et source (CC BY 4.0) | Faces | Matériaux (étiquettes 1 à K) | Pièges principaux |
+|---|---|---|---|---|
+| `s11_camera_cinema` | « 1930's Movie Camera » (Objaverse `9310aa5c...`) | 154 448 | `acier_vieilli`, `bakelite`, `bois_poignee`, `metal_noir`, `verre_optique` | Bakélite en deux couleurs (sombre et crème), acier clair contre métal noir (Q14), verre optique |
+| `s12_montre` | « ChronographWatch » (Khronos `glTF-Sample-Assets`) | 100 002 | `acier`, `cadran`, `caoutchouc_noir`, `fibre_carbone`, `or_brosse`, `verre` | Fibre de carbone noire contre caoutchouc noir, acier contre or brossé (Q14), cadran et aiguilles sous verre plat |
+| `s13_moulin_cafe` | « Coffee Grinder, PBR » (Objaverse `2aff2683...`) | 76 645 | `acier_sombre`, `bois_verni`, `laiton`, `plastique_brillant` | Bois verni décoré à motif doré contre vrai laiton, deux métaux (laiton contre acier sombre), 4 jeux PBR séparés |
+| `s14_polaroid` | « Polaroid Camera » (Objaverse `920ad62f...`) | 271 187 | `chrome`, `plastique_brillant_noir`, `plastique_mat_noir`, `plastique_satine`, `verre` | Même plastique satiné en 8 couleurs (P1), deux plastiques noirs de même couleur (mat grainé contre brillant lisse), fenêtres en verre |
+
+### Cas particulier du verre : `materiau_sous_verre.png`
+
+Pour les scènes qui contiennent du verre (`s11_camera_cinema`, `s12_montre`, `s14_polaroid`), `banc.finaliser` écrit
+une seconde carte par pose, `materiau_sous_verre.png`, à côté de `materiau.png`. Elle vaut `materiau.png` hors verre,
+et le premier matériau non vitré rencontré le long du rayon droit caméra sur les pixels de verre (`0` si aucune
+surface opaque ne se trouve derrière).
+
+Points délicats à garder en tête lors de l'évaluation sur ces scènes :
+
+- **Superposition optique.** Sur un pixel de verre, l'image sous LED mélange le reflet spéculaire du verre (Fresnel) et
+  la lumière transmise par le matériau derrière (cadran, aiguilles, intérieur d'objectif). Ni `materiau.png` (surface
+  externe = verre) ni `materiau_sous_verre.png` (matériau opaque derrière) ne décrit seul tout le signal optique : les
+  deux cartes servent selon que l'on évalue la détection de la surface vitrée ou celle des matériaux visibles à travers.
+- **Approximation sans réfraction.** `materiau_sous_verre.png` est calculée par lancer de rayon en ligne droite après
+  retrait des faces de verre. Sur une vitre fine et plane (`s12_montre`, fenêtres plates de `s14_polaroid`), le décalage
+  est négligeable. Sur une lentille courbe ou épaisse (`verre_optique` de `s11_camera_cinema`, objectif de
+  `s14_polaroid`), le rayon réfracté par Cycles est dévié et le point vu à travers la lentille peut être légèrement
+  décalé par rapport à la projection droite.
+- **Ombres à travers les vitres fines.** Avec des LED ponctuelles, un verre purement réfractant bloquerait la lumière
+  directe dans Cycles. Les verres fins (`ombre_transparente = True`) laissent passer les rayons d'ombre avec une
+  transmission constante (0,92 à 0,94), ce qui ignore la déviation de l'éclairage direct à travers la vitre.
+- **Fond derrière le verre.** Si un rayon de verre ne rencontre aucune face opaque derrière lui (par exemple à travers
+  un viseur traversant), `materiau_sous_verre.png` vaut `0` (fond), tandis que `materiau.png` garde l'identifiant du
+  verre.
+
+### Contrôles des essais (Modal, L40S, 4 096 échantillons)
+
+| Contrôle | `s09_relief` (poses 18, 74) | `s10_sneaker` (poses 8, 70) | `s11_camera_cinema` (pose 40) | `s12_montre` (pose 40) | `s13_moulin_cafe` (pose 40) | `s14_polaroid` (pose 40) |
+|---|---|---|---|---|---|---|
+| Somme des 30 LED (q99) | 4,6e-4 | 4,6e-4 | 4,6e-4 | 4,8e-4 | 4,7e-4 | 4,6e-4 |
+| IoU de la silhouette | 0,9996 | 0,9995 | 0,9994 | 0,9996 | 0,9998 | 0,9996 |
+| Décalage max du centre | 0,0014 px | 0,0033 px | 0,0005 px | 0,0024 px | 0,0022 px | 0,0019 px |
+| Matériau juste, pixels purs | 100,00 % | 99,99 % | 100,00 % | 100,00 % | 100,00 % | 100,00 % |
+| Temps par pose sur L40S (4 096 éch.) | 19 s | 30 s | 24 s | 19 s | 23 s | 22 s |
+
+Radiométrie avec Blender 5.2.6 (`s00_sphere_mate`, pose 40) : rapport rendu sur formule 1,0018, comme en 4.2.8.
+À 16 384 échantillons sur Vulcan, compter environ 4 fois le temps par pose mesuré à 4 096 : environ 1,5 à 2 h de GPU
+par scène pour `s09` et `s11` à `s14`, et environ 3 h pour `s10`, chaque scène étant découpée en 4 tâches parallèles de
+21 poses.
 
 ### Rendre sur Vulcan
 
 Sur le PC, depuis `banc-synthese/` : `uv run python -m banc.preparer <scene>` pour chaque scène, puis
-`uv run python -m banc.paquet s09_relief s10_sneaker`. L'archive `synthetic/cluster/banc.tar` contient le code, les
+`uv run python -m banc.paquet s09_relief s10_sneaker s11_camera_cinema s12_montre s13_moulin_cafe s14_polaroid`. L'archive `synthetic/cluster/banc.tar` contient le code, les
 scripts, les scènes préparées et ce que lit la finalisation. Sur le cluster, depuis le dossier extrait :
 
 ```
