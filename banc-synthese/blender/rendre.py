@@ -1,4 +1,6 @@
-"""Rendu d'une scène du banc dans Blender 4.2.8 (Cycles, processeur ou GPU).
+"""Rendu d'une scène du banc dans Blender (Cycles, processeur ou GPU) : 4.2.8 pour les scènes paramétriques en d8,
+5.2.6 pour les scènes réalistes. La version attendue est `blender` dans `scene.json` (4.2 si absente) : un autre
+Blender refuse de rendre.
 
 Lancer : blender -b --factory-startup --python-exit-code 1 -P blender/rendre.py -- <dossier verite> [options]
 Lit `scene.json` et `geometrie.npz`, écrit `brut/pose_KK/led_LL.exr` (30 LED), `toutes.exr` et `verite.exr`.
@@ -19,6 +21,13 @@ from mathutils import Matrix, Vector
 
 AOV = [("albedo", "COLOR"), ("rugosite", "VALUE"), ("metal", "VALUE"), ("objet", "VALUE")]
 OPENCV_VERS_BLENDER = np.diag([1.0, -1.0, -1.0])
+BLENDER_5 = bpy.app.version >= (5, 0, 0)
+
+
+def verifier_version(desc):
+    attendu = tuple(int(x) for x in desc.get("blender", "4.2").split("."))
+    if tuple(bpy.app.version[:2]) != attendu:
+        raise RuntimeError(f"scène prévue pour Blender {desc.get('blender', '4.2')}, lancée avec {bpy.app.version_string}")
 
 
 def arguments():
@@ -106,12 +115,15 @@ def noeud_principled(nt, m, attribut):
     p.inputs["Specular IOR Level"].default_value = m["niveau_speculaire"]
     for nom in ("Coat Weight", "Sheen Weight", "Transmission Weight", "Subsurface Weight", "Emission Strength"):
         p.inputs[nom].default_value = 0.0
+    if "Diffuse Roughness" in p.inputs:
+        p.inputs["Diffuse Roughness"].default_value = 0.0
     p.inputs["Roughness"].default_value = m["rugosite"]
     if m.get("rugosite_variable"):
         attribut_rugosite = nt.nodes.new("ShaderNodeAttribute")
         attribut_rugosite.attribute_type = "GEOMETRY"
         attribut_rugosite.attribute_name = "rugosite"
         nt.links.new(attribut_rugosite.outputs["Fac"], p.inputs["Roughness"])
+    reglages_couches(p, m)
     if m["metal"] > 0:
         p.inputs["Base Color"].default_value = (*m["couleur_metal"], 1.0)
         couleur = p.inputs["Base Color"]
@@ -119,6 +131,24 @@ def noeud_principled(nt, m, attribut):
         nt.links.new(attribut.outputs["Color"], p.inputs["Base Color"])
         couleur = None
     return p, couleur
+
+
+def reglages_couches(p, m):
+    """Couches propres aux scènes réalistes : rugosité diffuse (Oren-Nayar, Blender 4.3 et plus), Sheen des tissus,
+    diffusion sous la surface. Toutes nulles par défaut, comme dans les scènes paramétriques."""
+    if m.get("rugosite_diffuse", 0.0):
+        if "Diffuse Roughness" not in p.inputs:
+            raise RuntimeError("rugosité diffuse demandée : Blender 4.3 ou plus")
+        p.inputs["Diffuse Roughness"].default_value = m["rugosite_diffuse"]
+    if m.get("sheen", 0.0):
+        p.inputs["Sheen Weight"].default_value = m["sheen"]
+        p.inputs["Sheen Roughness"].default_value = m.get("sheen_rugosite", 0.5)
+        p.inputs["Sheen Tint"].default_value = (*m.get("sheen_teinte", (1.0, 1.0, 1.0)), 1.0)
+    if m.get("sss", 0.0):
+        p.subsurface_method = "RANDOM_WALK"
+        p.inputs["Subsurface Weight"].default_value = m["sss"]
+        p.inputs["Subsurface Radius"].default_value = tuple(m.get("sss_rayon_mm", (1.0, 1.0, 1.0)))
+        p.inputs["Subsurface Scale"].default_value = m.get("sss_echelle", 1.0)
 
 
 def materiau(m, indice, objet=True):
@@ -188,9 +218,13 @@ def objet_scene(verite, desc):
     me.polygons.foreach_set("use_smooth", np.full(len(f), lisse))
     if lisse and len(g["normales_sommets"]):
         me.normals_split_custom_set_from_vertices(g["normales_sommets"].tolist())
-    couleur = me.color_attributes.new("albedo", "FLOAT_COLOR", "CORNER")
-    rgba = np.concatenate([g["couleur_coin"].reshape(-1, 3), np.ones((f.size, 1), np.float32)], 1)
-    couleur.data.foreach_set("color", rgba.ravel())
+    if "couleur_face" in g and g["couleur_face"].size:
+        couleur = me.color_attributes.new("albedo", "FLOAT_COLOR", "FACE")
+        rgba = np.concatenate([g["couleur_face"].reshape(-1, 3), np.ones((len(f), 1), np.float32)], 1)
+    else:
+        couleur = me.color_attributes.new("albedo", "FLOAT_COLOR", "CORNER")
+        rgba = np.concatenate([g["couleur_coin"].reshape(-1, 3), np.ones((f.size, 1), np.float32)], 1)
+    couleur.data.foreach_set("color", rgba.astype(np.float32).ravel())
     if "rugosite_coin" in g and g["rugosite_coin"].size:
         rug = me.attributes.new("rugosite", "FLOAT", "CORNER")
         rug.data.foreach_set("value", g["rugosite_coin"].astype(np.float32).ravel())
@@ -293,7 +327,56 @@ def couche(scene, n_leds):
     return vl
 
 
+PASSES_VERITE = [("materiau", "IndexMA"), ("normale", "Normal"), ("profondeur", "Depth")] + [(n, n) for n, _ in AOV]
+
+
+def compositeur_5(scene, n_leds):
+    """Blender 5 : groupe de nœuds du compositeur, sorties nommées par élément, EXR multicouche écrit en plusieurs
+    parties (une par passe, lues par `banc.commun.lire_exr`). Les fichiers n'ont pas de numéro d'image."""
+    nt = bpy.data.node_groups.new("compositeur", "CompositorNodeTree")
+    scene.compositing_node_group = nt
+    scene.render.use_compositing = True
+    rl = nt.nodes.new("CompositorNodeRLayers")
+    noms_5 = {"IndexMA": "Material Index", "Normal": "Normal", "Depth": "Depth"}
+    images = nt.nodes.new("CompositorNodeOutputFile")
+    images.format.media_type = "IMAGE"
+    images.format.file_format = "OPEN_EXR"
+    images.format.color_depth = "16"
+    images.format.color_mode = "RGB"
+    images.format.exr_codec = "ZIP"
+    images.file_output_items.clear()
+    for nom, sortie in [(f"led_{j:02d}", f"Combined_led{j:02d}") for j in range(n_leds)] + [("toutes", "Image")]:
+        images.file_output_items.new("RGBA", nom)
+        nt.links.new(rl.outputs[sortie], images.inputs[nom])
+    images.file_name = ""
+    verite = nt.nodes.new("CompositorNodeOutputFile")
+    verite.format.media_type = "MULTI_LAYER_IMAGE"
+    verite.format.file_format = "OPEN_EXR_MULTILAYER"
+    verite.format.color_depth = "32"
+    verite.format.exr_codec = "ZIP"
+    verite.file_output_items.clear()
+    genres = dict(AOV)
+    for nom, sortie in PASSES_VERITE:
+        genre = {"Normal": "VECTOR", "albedo": "RGBA"}.get(sortie, "FLOAT" if genres.get(nom, "VALUE") == "VALUE"
+                                                                else "RGBA")
+        verite.file_output_items.new(genre, nom)
+        nt.links.new(rl.outputs[noms_5.get(sortie, sortie)], verite.inputs[nom])
+    verite.file_name = "verite"
+    return images, verite
+
+
+def chemins_sorties(images, verite, dossier):
+    if BLENDER_5:
+        images.directory = str(dossier) + os.sep
+        verite.directory = str(dossier) + os.sep
+    else:
+        images.base_path = str(dossier) + os.sep
+        verite.base_path = str(dossier / "verite_")
+
+
 def compositeur(scene, n_leds):
+    if BLENDER_5:
+        return compositeur_5(scene, n_leds)
     scene.use_nodes = True
     scene.render.use_compositing = True
     nt = scene.node_tree
@@ -315,8 +398,7 @@ def compositeur(scene, n_leds):
     verite.format.color_depth = "32"
     verite.format.exr_codec = "ZIP"
     verite.file_slots.clear()
-    passes = [("materiau", "IndexMA"), ("normale", "Normal"), ("profondeur", "Depth")] + [(n, n) for n, _ in AOV]
-    for i, (nom, sortie) in enumerate(passes):
+    for i, (nom, sortie) in enumerate(PASSES_VERITE):
         verite.layer_slots.new(nom)
         nt.links.new(rl.outputs[sortie], verite.inputs[i])
     return images, verite
@@ -356,6 +438,7 @@ def principal():
     args = arguments()
     verite = Path(args.verite).resolve()
     desc = json.loads((verite / "scene.json").read_text(encoding="utf-8"))
+    verifier_version(desc)
     brut = Path(args.sortie).resolve() if args.sortie else verite / "brut"
     scene = bpy.context.scene
     vider()
@@ -384,8 +467,7 @@ def principal():
                 continue
             dossier.mkdir(parents=True, exist_ok=True)
             scene.cycles.seed = graine * 1000 + k + decalage
-            images.base_path = str(dossier) + os.sep
-            verite_noeud.base_path = str(dossier / "verite_")
+            chemins_sorties(images, verite_noeud, dossier)
             debut = time.time()
             bpy.ops.render.render(write_still=False)
             duree = time.time() - debut
@@ -397,7 +479,8 @@ def principal():
                 raise RuntimeError(f"pose {k:02d} : fichiers manquants {manquants}")
             (dossier / "fait").write_text(json.dumps({"duree_s": duree, "echantillons": scene.cycles.samples,
                                                       "graine": scene.cycles.seed,
-                                                      "appareil": scene.cycles.device}), encoding="utf-8")
+                                                      "appareil": scene.cycles.device,
+                                                      "blender": bpy.app.version_string}), encoding="utf-8")
             print(f"pose {k:02d}{' ' + sous if sous else ''} : {duree:.1f} s", flush=True)
     bpy.ops.wm.save_as_mainfile(filepath=str(brut / "scene.blend"))
 

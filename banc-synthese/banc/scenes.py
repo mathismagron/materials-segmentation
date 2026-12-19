@@ -4,46 +4,11 @@ Le monde est le repère de `martine/rock/gt/gt.ply`, en mm. Chaque scène reçoi
 centre de `rock`, et `haut`, l'axe du plateau tournant. Elle renvoie une `Scene`.
 """
 
-from dataclasses import dataclass, field
-
 import numpy as np
 import trimesh
 
 from banc.commun import normer
-
-
-@dataclass
-class Materiau:
-    nom: str
-    modele: str = "principled"
-    rugosite: float = 0.5
-    metal: float = 0.0
-    couleur_metal: tuple = (0.0, 0.0, 0.0)
-    ior: float = 1.5
-    niveau_speculaire: float = 0.5
-    rugosite_variable: bool = False
-
-
-@dataclass
-class Scene:
-    nom: str
-    piege: str
-    sommets: np.ndarray
-    faces: np.ndarray
-    materiau_face: np.ndarray
-    couleur_face: np.ndarray
-    materiaux: list
-    normales_sommets: np.ndarray | None = None
-    lisse: bool = True
-    notes: list = field(default_factory=list)
-    couleur_coin: np.ndarray | None = None
-    rugosite_coin: np.ndarray | None = None
-
-
-def repere(haut):
-    """Deux vecteurs horizontaux qui complètent l'axe du plateau."""
-    e1 = normer(np.cross(haut, [1.0, 0.0, 0.0] if abs(haut[0]) < 0.9 else [0.0, 1.0, 0.0]))
-    return e1, np.cross(haut, e1)
+from banc.modele import Materiau, Scene, poser, repere
 
 
 def sphere(base, haut, rayon, subdivisions=6):
@@ -102,13 +67,6 @@ def s01_sphere_coupee(base, haut):
         notes=["plan de coupe passant par le centre, incliné de 40 degrés sur l'axe du plateau",
                "même couleur de base des deux côtés"],
     )
-
-
-def poser(local, base, haut):
-    """Coordonnées locales (e1, e2, haut) vers le monde, l'objet posé sur le plateau au-dessus de `base`."""
-    e1, e2 = repere(haut)
-    monde = local[:, :1] * e1 + local[:, 1:2] * e2 + local[:, 2:3] * haut
-    return base + monde - (monde @ haut).min() * haut
 
 
 def bosselee(base, haut, axes, graine, subdivisions=6, amplitude=0.05):
@@ -393,3 +351,7 @@ def s07_bol(base, haut, Ro=75.0, Ho=60.0, e=5.0, n_profil=90, n_tour=256):
 SCENES = {s.__name__: s for s in (s00_sphere_mate, s00_sphere_brillante, s01_sphere_coupee, s02a_tache_3,
                                   s02b_tache_10, s02c_bande, s03_croisement, s04_facettes, s05_rock, s06a_reflets,
                                   s06b_rugosite_variable, s07_bol)}
+
+from banc.scenes_realistes import SCENES_REALISTES
+
+SCENES.update(SCENES_REALISTES)

@@ -1,6 +1,7 @@
 """Met une scène rendue au format de MARTINE : images bruitées, images noires, masques, caméras, maillage, vérité.
 
-Lit `verite/brut/` (sortie de `blender/rendre.py`) et écrit `mvps/d8/`, `gt/` et `verite/pose_KK/`.
+Lit `verite/brut/` (sortie de `blender/rendre.py`) et écrit `mvps/<tier>/`, `gt/` et les cartes de vérité par pose
+(`verite/<tier>/pose_KK/` pour les scènes rangées par résolution, `verite/pose_KK/` pour les 12 scènes d8 d'origine).
 """
 
 import argparse
@@ -13,7 +14,8 @@ import numpy as np
 import trimesh
 from scipy.ndimage import uniform_filter, distance_transform_edt
 
-from banc.commun import MARGE_FOND_PX, N_LED, OBJET_MODELE, TIER, ecrire_exr, lire_exr, martine, synthetique
+from banc.commun import (N_LED, OBJET_MODELE, bruit_tier, dossier_vue, ecrire_exr, intrinseques_tier, lire_exr,
+                         marge_fond, martine, synthetique)
 from banc.verifier import verite_pose
 
 N_POINTS_GT = 1_000_000
@@ -30,9 +32,12 @@ def ecrire_png_gris(chemin, image):
     Image.fromarray(image.astype(np.uint8), mode="L").save(chemin)
 
 
-def sfm_synthetique(n_poses):
-    """Le sfm.json de rock en d8, réduit à ce que lisent les méthodes : une vue par image, les poses, la caméra."""
-    sfm = json.loads((martine() / OBJET_MODELE / "mvps" / TIER / "sfm.json").read_text(encoding="utf-8"))
+def sfm_synthetique(n_poses, tier="d8"):
+    """Le sfm.json de rock en d8, passé à `tier` et réduit à ce que lisent les méthodes : une vue par image, les
+    poses, la caméra."""
+    sfm = json.loads((martine() / OBJET_MODELE / "mvps" / "d8" / "sfm.json").read_text(encoding="utf-8"))
+    if tier != "d8":
+        sfm["intrinsics"] = [intrinseques_tier(i, tier) for i in sfm["intrinsics"]]
     vues = {}
     for v in sfm["views"]:
         k = int(v["path"].split("pose_")[1][:2])
@@ -50,7 +55,8 @@ def sfm_synthetique(n_poses):
                           "width": intr["width"], "height": intr["height"]})
     return {"version": sfm["version"], "intrinsics": [intr], "views": views,
             "poses": [poses[vues[k]["poseId"]] for k in range(n_poses)],
-            "note": "banc de synthèse : caméras de martine/rock/mvps/d8, maillage dans W = diag(1, -1, -1) fois ce repère"}
+            "note": f"banc de synthèse : caméras de martine/rock/mvps/d8 passées en {tier}, maillage dans "
+                    "W = diag(1, -1, -1) fois ce repère"}
 
 
 def images_noires(images, noire, masque):
@@ -85,15 +91,16 @@ def finaliser_pose(nom, k):
     brut = verite / "brut"
     desc = json.loads((verite / "scene.json").read_text(encoding="utf-8"))
     reglages = json.loads((synthetique() / "sources" / "reglages_martine.json").read_text(encoding="utf-8"))
-    a, b = np.array(reglages["bruit"]["a"]), np.array(reglages["bruit"]["b"])
-    o = np.array(reglages["bruit"]["decalage_noir"])
-    mvps = dossier / "mvps" / TIER
+    tier = desc.get("tier", "d8")
+    bruit = bruit_tier(reglages, tier)
+    a, b, o = np.array(bruit["a"]), np.array(bruit["b"]), np.array(bruit["decalage_noir"])
+    mvps = dossier / "mvps" / tier
     d = brut / f"pose_{k:02d}"
     if not (d / "fait").exists():
         raise FileNotFoundError(f"pose {k:02d} non rendue : {d}")
     v = verite_pose(brut, k)
     masque = v["objet"] > 0.5
-    zone = distance_transform_edt(~masque) <= MARGE_FOND_PX
+    zone = distance_transform_edt(~masque) <= marge_fond(tier)
     hasard = np.random.default_rng([desc["graine"], k])
     noire = np.where(zone[..., None], o + hasard.normal(size=zone.shape + (3,)) * np.sqrt(a), 0.0)
     noire = np.clip(noire, 0, 1).astype(np.float32)
@@ -111,7 +118,7 @@ def finaliser_pose(nom, k):
         images.append(image)
     ecrire_png_gris(mvps / "masks" / f"pose_{k:02d}.png", masque * 255)
 
-    p = verite / f"pose_{k:02d}"
+    p = dossier_vue(verite, desc, k)
     identifiant = np.rint(v["materiau"]).astype(np.uint8)
     ecrire_png_gris(p / "materiau.png", identifiant)
     voisins = [np.roll(np.roll(identifiant, dy, 0), dx, 1) for dy in (-1, 0, 1) for dx in (-1, 0, 1)]
@@ -125,34 +132,42 @@ def finaliser_pose(nom, k):
     return k, [int(j) for j in images_noires(images, noire, masque)]
 
 
-def finaliser(nom, supprimer_brut=False, processus=8):
+def finaliser(nom, supprimer_brut=False, processus=8, poses=None):
     dossier = synthetique() / nom
     verite = dossier / "verite"
     brut = verite / "brut"
     desc = json.loads((verite / "scene.json").read_text(encoding="utf-8"))
-    mvps = dossier / "mvps" / TIER
+    tier = desc.get("tier", "d8")
+    mvps = dossier / "mvps" / tier
     n_poses = len(desc["poses"])
+    poses = list(range(n_poses)) if poses is None else poses
     noires_scene = {}
     with ProcessPoolExecutor(processus) as groupe:
-        for k, noires in groupe.map(finaliser_pose, [nom] * n_poses, range(n_poses)):
+        for k, noires in groupe.map(finaliser_pose, [nom] * len(poses), poses):
             for j in noires:
                 noires_scene.setdefault(str(j), []).append(k)
-    print(f"{n_poses} poses finalisées", flush=True)
+    print(f"{len(poses)} poses finalisées", flush=True)
 
     shutil.copyfile((synthetique() / "sources" / "reglages_martine.json"), verite / "reglages_martine.json")
-    sfm = sfm_synthetique(n_poses)
+    sfm = sfm_synthetique(n_poses, tier)
     (mvps / "sfm.json").write_text(json.dumps(sfm, indent=1, ensure_ascii=False), encoding="utf-8")
 
     g = np.load(verite / "geometrie.npz")
     maillage = trimesh.Trimesh(g["sommets"], g["faces"], process=False)
     (dossier / "gt").mkdir(exist_ok=True)
     maillage.export(verite / "maillage_exact.ply")
-    shutil.copyfile(verite / "maillage_exact.ply", dossier / "gt" / "gt.ply")
+    if (verite / "maillage_donne.npz").exists():
+        donne = np.load(verite / "maillage_donne.npz")
+        maillage = trimesh.Trimesh(donne["sommets"], donne["faces"], process=False)
+        maillage.export(dossier / "gt" / "gt.ply")
+    else:
+        shutil.copyfile(verite / "maillage_exact.ply", dossier / "gt" / "gt.ply")
     np.save(verite / "materiau_faces.npy", g["materiau_face"].astype(np.uint8) + 1)
     points, faces = trimesh.sample.sample_surface(maillage, N_POINTS_GT, seed=desc["graine"])[:2]
     np.save(dossier / "gt" / "gt_pcd.npy", np.asarray(points, np.float32))
     np.save(verite / "materiau_pcd.npy", g["materiau_face"][faces].astype(np.uint8) + 1)
-    np.save(verite / "couleur_pcd.npy", g["couleur_coin"][faces, 0].astype(np.float16))
+    couleurs = g["couleur_face"] if "couleur_face" in g and g["couleur_face"].size else g["couleur_coin"][:, 0]
+    np.save(verite / "couleur_pcd.npy", couleurs[faces].astype(np.float16))
     materiaux = {"identifiants": "0 = fond et plateau, k = desc['materiaux'][k - 1]",
                  "materiaux": desc["materiaux"], "piege": desc["piege"], "notes": desc["notes"]}
     (verite / "materiaux.json").write_text(json.dumps(materiaux, indent=1, ensure_ascii=False), encoding="utf-8")
@@ -182,5 +197,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("scene")
     ap.add_argument("--supprimer-brut", action="store_true")
+    ap.add_argument("--poses", type=int, nargs="*", help="seulement ces poses (essais)")
+    ap.add_argument("--processus", type=int, default=8)
     a = ap.parse_args()
-    finaliser(a.scene, a.supprimer_brut)
+    finaliser(a.scene, a.supprimer_brut, a.processus, a.poses)

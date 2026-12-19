@@ -9,12 +9,12 @@ from pathlib import Path
 import numpy as np
 import trimesh
 
-from banc.commun import MARGE_FOND_PX, OBJET_MODELE, TIER, lire_leds, lire_sfm, martine, projeter, sources, synthetique
+from banc.commun import OBJET_MODELE, cameras_banc, lire_leds, marge_fond, projeter, sources, synthetique
 from banc.scenes import SCENES
 
 RAYON_LED_MM = 0.0
 RAYON_PLATEAU_MM = 350.0
-MARGE_CADRE_PX = MARGE_FOND_PX + 8
+MARGE_CADRE_EN_PLUS_PX = 8
 
 
 def version_code():
@@ -36,13 +36,13 @@ def base_et_haut(r):
     return c - (c @ haut - r["plateau"]["hauteur"]) * haut, haut
 
 
-def cadres(cam, sommets):
+def cadres(cam, sommets, marge):
     sortie = []
     for k in range(len(cam.C)):
         xy, z = projeter(cam, k, sommets)
         assert np.all(z > 0)
-        x0, y0 = np.floor(xy.min(0) - MARGE_CADRE_PX).astype(int)
-        x1, y1 = np.ceil(xy.max(0) + MARGE_CADRE_PX).astype(int)
+        x0, y0 = np.floor(xy.min(0) - marge).astype(int)
+        x1, y1 = np.ceil(xy.max(0) + marge).astype(int)
         dedans = x0 >= 0 and y0 >= 0 and x1 < cam.largeur and y1 < cam.hauteur
         sortie.append({"x0": int(max(x0, 0)), "x1": int(min(x1, cam.largeur)), "y0": int(max(y0, 0)),
                        "y1": int(min(y1, cam.hauteur)),
@@ -55,24 +55,54 @@ ECHANTILLONS_DEFAUT = 4096
 ECHANTILLONS = {"s07_bol": 65536}
 
 
+def controler_etiquettes(scene):
+    """Une étiquette par face, chaque matériau utilisé, une couleur par face : sinon la scène est refusée."""
+    n = len(scene.faces)
+    m = np.asarray(scene.materiau_face)
+    erreurs = []
+    if m.shape != (n,):
+        erreurs.append(f"{m.shape} étiquettes pour {n} faces")
+    elif m.min() < 0 or m.max() >= len(scene.materiaux):
+        erreurs.append(f"étiquettes hors de 0..{len(scene.materiaux) - 1} : {m.min()}..{m.max()}")
+    elif len(np.unique(m)) != len(scene.materiaux):
+        erreurs.append(f"matériaux jamais utilisés : {sorted(set(range(len(scene.materiaux))) - set(np.unique(m)))}")
+    if np.shape(scene.couleur_face) != (n, 3):
+        erreurs.append(f"couleurs {np.shape(scene.couleur_face)} pour {n} faces")
+    if scene.maillage_donne is not None and not np.array_equal(scene.maillage_donne[1], scene.faces):
+        erreurs.append("le maillage donné n'a pas les mêmes faces que le maillage exact")
+    if erreurs:
+        raise ValueError(f"{scene.nom} : " + " ; ".join(erreurs))
+
+
 def preparer(nom, echantillons, graine):
     r = reglages()
     base, haut = base_et_haut(r)
     base = base - ABAISSEMENT_PLATEAU_MM * haut
     scene = SCENES[nom](base, haut)
-    cam = lire_sfm(martine() / OBJET_MODELE / "mvps" / TIER / "sfm.json")
+    controler_etiquettes(scene)
+    cam = cameras_banc(scene.tier)
     leds = lire_leds()
     dossier = synthetique() / scene.nom / "verite"
     dossier.mkdir(parents=True, exist_ok=True)
 
-    coins = (scene.couleur_coin if scene.couleur_coin is not None
-             else np.repeat(scene.couleur_face, 3, axis=0).reshape(-1, 3, 3))
     rugosite = scene.rugosite_coin if scene.rugosite_coin is not None else np.zeros((0, 3))
-    np.savez(dossier / "geometrie.npz", sommets=scene.sommets, faces=scene.faces.astype(np.int32),
-             materiau_face=scene.materiau_face.astype(np.int32), couleur_coin=coins.astype(np.float32),
-             rugosite_coin=rugosite.astype(np.float32),
-             normales_sommets=(scene.normales_sommets if scene.normales_sommets is not None
-                               else np.zeros((0, 3))), lisse=scene.lisse)
+    normales = scene.normales_sommets if scene.normales_sommets is not None else np.zeros((0, 3))
+    if scene.tier == "d8" and not scene.verite_par_tier:
+        coins = (scene.couleur_coin if scene.couleur_coin is not None
+                 else np.repeat(scene.couleur_face, 3, axis=0).reshape(-1, 3, 3))
+        np.savez(dossier / "geometrie.npz", sommets=scene.sommets, faces=scene.faces.astype(np.int32),
+                 materiau_face=scene.materiau_face.astype(np.int32), couleur_coin=coins.astype(np.float32),
+                 rugosite_coin=rugosite.astype(np.float32), normales_sommets=normales, lisse=scene.lisse)
+    else:
+        coins = scene.couleur_coin if scene.couleur_coin is not None else np.zeros((0, 3, 3))
+        np.savez_compressed(dossier / "geometrie.npz", sommets=scene.sommets.astype(np.float32),
+                            faces=scene.faces.astype(np.int32), materiau_face=scene.materiau_face.astype(np.int32),
+                            couleur_coin=coins.astype(np.float32), couleur_face=scene.couleur_face.astype(np.float32),
+                            rugosite_coin=rugosite.astype(np.float32), normales_sommets=normales.astype(np.float32),
+                            lisse=scene.lisse)
+    if scene.maillage_donne is not None:
+        np.savez_compressed(dossier / "maillage_donne.npz", sommets=scene.maillage_donne[0].astype(np.float32),
+                            faces=scene.maillage_donne[1].astype(np.int32))
     k = r["k"]
     description = {
         "nom": scene.nom,
@@ -80,11 +110,13 @@ def preparer(nom, echantillons, graine):
         "notes": scene.notes,
         "version_code": version_code(),
         "graine": graine,
-        "echantillons": echantillons or ECHANTILLONS.get(nom, ECHANTILLONS_DEFAUT),
+        "echantillons": echantillons or scene.echantillons or ECHANTILLONS.get(nom, ECHANTILLONS_DEFAUT),
         "caustiques": 0,
         "moities": 1,
         "objet_modele": OBJET_MODELE,
-        "tier": TIER,
+        "tier": scene.tier,
+        "blender": scene.blender,
+        "verite_par_tier": scene.verite_par_tier,
         "camera": {
             "largeur": cam.largeur, "hauteur": cam.hauteur, "focale_mm": cam.focale_mm, "capteur_mm": cam.capteur_mm,
             "shift_x": -(cam.pp[0] + 0.5) / cam.largeur, "shift_y": (cam.pp[1] + 0.5) / cam.largeur,
@@ -98,7 +130,7 @@ def preparer(nom, echantillons, graine):
         "plateau": {"centre": base.tolist(), "axe": haut.tolist(), "rayon": RAYON_PLATEAU_MM,
                     "albedo": r["albedo_plateau"]},
         "materiaux": [asdict(m) for m in scene.materiaux],
-        "cadres": cadres(cam, scene.sommets),
+        "cadres": cadres(cam, scene.sommets, marge_fond(scene.tier) + MARGE_CADRE_EN_PLUS_PX),
     }
     (dossier / "scene.json").write_text(json.dumps(description, indent=1, ensure_ascii=False), encoding="utf-8")
     hors = [i for i, c in enumerate(description["cadres"]) if not c["objet_entier"]]

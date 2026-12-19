@@ -14,7 +14,8 @@ import trimesh
 from scipy.ndimage import binary_erosion
 from trimesh.ray.ray_pyembree import RayMeshIntersector
 
-from banc.commun import N_LED, eclairement, lire_exr, lire_leds, lire_sfm, normer, racine, synthetique
+from banc.commun import (N_LED, bruit_tier, dossier_vue, eclairement, lire_exr, lire_leds, lire_sfm, normer, racine,
+                         synthetique)
 
 
 def charger(scene):
@@ -132,7 +133,9 @@ def somme(scene, brut, poses):
 def bruit_mc(scene, brut, poses, brut2=None):
     """Bruit de Monte-Carlo par LED (deux graines) rapporté au bruit de capteur de MARTINE au même niveau."""
     reglages = json.loads((synthetique() / "sources" / "reglages_martine.json").read_text(encoding="utf-8"))
-    a, b = np.array(reglages["bruit"]["a"]), np.array(reglages["bruit"]["b"])
+    _, desc = charger(scene)
+    bruit = bruit_tier(reglages, desc.get("tier", "d8"))
+    a, b = np.array(bruit["a"]), np.array(bruit["b"])
     rapports, relatifs = [], []
     for k in poses:
         objet = binary_erosion(verite_pose(brut, k)["objet"] > 0.999, iterations=1)
@@ -178,7 +181,8 @@ def cameras_et_verite(scene, brut, poses):
     import matplotlib.image as mpimg
     verite, desc = charger(scene)
     dossier = synthetique() / scene
-    sfm_cam = lire_sfm(dossier / "mvps" / "d8" / "sfm.json")
+    tier = desc.get("tier", "d8")
+    sfm_cam = lire_sfm(dossier / "mvps" / tier / "sfm.json")
     maillage = trimesh.load(verite / "maillage_exact.ply", process=False)
     rayons = RayMeshIntersector(maillage)
     materiau_face = np.load(verite / "materiau_faces.npy")
@@ -190,7 +194,7 @@ def cameras_et_verite(scene, brut, poses):
         h, w = c["y1"] - c["y0"], c["x1"] - c["x0"]
         couverture = (face >= 0).reshape(h, sous, w, sous).mean((1, 3))
         objet = verite_pose(brut, k)["objet"][c["y0"]:c["y1"], c["x0"]:c["x1"]]
-        masque = mpimg.imread(dossier / "mvps" / "d8" / "masks" / f"pose_{k:02d}.png")[c["y0"]:c["y1"], c["x0"]:c["x1"]] > 0.5
+        masque = mpimg.imread(dossier / "mvps" / tier / "masks" / f"pose_{k:02d}.png")[c["y0"]:c["y1"], c["x0"]:c["x1"]] > 0.5
         a, b = couverture > 0.5, masque
         iou.append((a & b).sum() / (a | b).sum())
         yy, xx = np.mgrid[:h, :w]
@@ -198,9 +202,9 @@ def cameras_et_verite(scene, brut, poses):
         decalages.append(centre(objet) - centre(couverture))
         centre_face = face[sous // 2::sous, sous // 2::sous]
         attendu = np.where(centre_face >= 0, materiau_face[np.maximum(centre_face, 0)], 0)
-        lu = mpimg.imread(verite / f"pose_{k:02d}" / "materiau.png")
+        lu = mpimg.imread(dossier_vue(verite, desc, k) / "materiau.png")
         lu = np.rint(lu * 255).astype(int) if lu.dtype != np.uint8 else lu.astype(int)
-        pur = mpimg.imread(verite / f"pose_{k:02d}" / "purete.png")[c["y0"]:c["y1"], c["x0"]:c["x1"]] > 0.5
+        pur = mpimg.imread(dossier_vue(verite, desc, k) / "purete.png")[c["y0"]:c["y1"], c["x0"]:c["x1"]] > 0.5
         lu = lu[c["y0"]:c["y1"], c["x0"]:c["x1"]]
         accords.append(((lu == attendu)[pur].mean(), (lu == attendu)[attendu > 0].mean()))
     decalages, accords = np.array(decalages), np.array(accords)
