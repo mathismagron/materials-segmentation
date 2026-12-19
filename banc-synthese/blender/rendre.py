@@ -43,6 +43,7 @@ def arguments():
     ap.add_argument("--caustiques", type=int, choices=[0, 1], help="remplace le réglage de la scène")
     ap.add_argument("--ecretage-indirect", type=float, help="sample clamp indirect de Cycles, 0 sans écrêtage")
     ap.add_argument("--flou-brillant", type=float, help="filter glossy de Cycles, remplace le réglage de la scène")
+    ap.add_argument("--blend", action="store_true", help="enregistre aussi scene.blend dans le dossier brut")
     return ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
 
 
@@ -482,7 +483,8 @@ def principal():
                                                       "appareil": scene.cycles.device,
                                                       "blender": bpy.app.version_string}), encoding="utf-8")
             print(f"pose {k:02d}{' ' + sous if sous else ''} : {duree:.1f} s", flush=True)
-    bpy.ops.wm.save_as_mainfile(filepath=str(brut / "scene.blend"))
+    if args.blend:
+        bpy.ops.wm.save_as_mainfile(filepath=str(brut / "scene.blend"))
 
 
 if __name__ == "__main__":

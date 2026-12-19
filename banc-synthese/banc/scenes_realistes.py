@@ -10,7 +10,7 @@ import numpy as np
 from banc import relief
 from banc.modele import Materiau, Scene, poser
 
-BLANC = (0.78, 0.78, 0.78)
+BLANC = (0.88, 0.88, 0.88)
 ENCRE = (0.05, 0.08, 0.25)
 RUGOSITE_DIFFUSE = 0.5
 
@@ -151,4 +151,278 @@ def s09_relief(base, haut, p=S09):
     )
 
 
-SCENES_REALISTES = {s.__name__: s for s in (s09_relief,)}
+BLANC_S10 = (0.88, 0.88, 0.88)
+JAUNE = (0.55, 0.62, 0.04)
+VERT = (0.035, 0.20, 0.07)
+JAUNE_PALE = (0.70, 0.62, 0.30)
+GRIS_FONCE = (0.07, 0.07, 0.07)
+NOIR = (0.04, 0.04, 0.04)
+MATERIAUX_S10 = [
+    Materiau("cuir_lisse", rugosite=0.45, rugosite_diffuse=0.3),
+    Materiau("caoutchouc_semelle", rugosite=0.6, rugosite_diffuse=0.5, sss=1.0, sss_rayon_mm=(0.30, 0.22, 0.15)),
+    Materiau("nylon_tisse", rugosite=0.45, rugosite_diffuse=0.3, sheen=0.3, sheen_rugosite=0.3),
+    Materiau("textile_doublure", rugosite=0.8, rugosite_diffuse=0.6, sheen=0.5, sheen_rugosite=0.5),
+    Materiau("fil_polyester", rugosite=0.55, rugosite_diffuse=0.5, sheen=0.4, sheen_rugosite=0.4),
+    Materiau("plastique_noir", rugosite=0.3),
+]
+SEMELLE_BLANCHE = {"Object_4", "Object_6"}
+CUIR_VERT = {"Object_73", "Object_83", "Object_87"}
+CUIR_JAUNE = {"Object_69", "Object_77", "Object_79", "Object_81", "Object_99"}
+RELIEFS_S10 = {
+    "cuir_lisse": dict(carte="leather_white", echelle=1.0, amplitude=0.06, passe_haut_mm=3.0, arete=0.2),
+    "nylon_tisse": dict(periode=0.6, amplitude=0.10, arete=0.09),
+    "textile_doublure": dict(carte="cotton_jersey", echelle=1.6, amplitude=0.20, arete=0.2),
+    "lacets": dict(carte="bi_stretch", echelle=2.0, amplitude=0.15, arete=0.15),
+}
+S10 = dict(uid="9b2d0dcb628e4457a709d52817eda679", longueur=300.0, rampe=0.5, objet_martine="sneakers")
+GLTF_VERS_LOCAL = np.array([[1.0, 0, 0], [0, 0, -1.0], [0, 1.0, 0]])
+
+
+def materiau_et_couleur_s10(slot, objet):
+    """Matériau (indice dans MATERIAUX_S10) et couleur d'une pièce de BlueHills, d'après son slot et son objet."""
+    if slot == "PELLE_BIANCA":
+        return (1, BLANC_S10) if objet in SEMELLE_BLANCHE else (0, BLANC_S10)
+    if slot == "GIALLO_RIGATO":
+        return 0, VERT if objet in CUIR_VERT else JAUNE
+    if slot == "SUOLA_GIALLA":
+        return 1, GRIS_FONCE
+    if slot == "LINGUETTA_BIANCO":
+        return 2, BLANC_S10
+    if slot in ("INTERNO_GIALLO", "SOLETTA"):
+        return 3, JAUNE_PALE
+    if slot in ("LACCI", "CUCITURE", "Material", "Material.002"):
+        return 4, BLANC_S10
+    if slot == "SMILE":
+        return 5, NOIR
+    raise ValueError(f"slot inconnu : {slot} ({objet})")
+
+
+def lire_bluehills(uid):
+    """Pièces du GLB : nom de l'objet, slot, sommets (repère glTF), faces, UV et normales par sommet."""
+    import trimesh
+    from banc.commun import racine
+    scene = trimesh.load(racine() / "sources" / "objaverse" / f"{uid}.glb", force="scene", process=False)
+    pieces = []
+    for noeud in scene.graph.nodes_geometry:
+        T, nom_geo = scene.graph[noeud]
+        g = scene.geometry[nom_geo]
+        v = trimesh.transform_points(np.asarray(g.vertices, float), T)
+        n = np.asarray(g.vertex_normals, float) @ T[:3, :3].T
+        uv = getattr(g.visual, "uv", None)
+        pieces.append(dict(objet=noeud, slot=g.visual.material.name, v=v, f=np.asarray(g.faces),
+                           n=relief.normer(n), uv=None if uv is None or len(uv) == 0 else np.asarray(uv, float)))
+    return pieces
+
+
+def axe_et_talon(xy, z, bout=0.15):
+    """Direction de la pointe dans le plan horizontal : grand axe des points, orienté vers le bout le plus bas. Les
+    15 % de longueur à chaque bout sont comparés par leur hauteur maximale : le talon (contrefort, col) monte plus haut
+    que la pointe. Le point le plus haut de toute la chaussure ne suffit pas : sur une basket basse, c'est souvent le
+    haut de la languette. Renvoie (direction unitaire, centre)."""
+    centre = xy.mean(0)
+    _, vecteurs = np.linalg.eigh(np.cov((xy - centre).T))
+    axe = vecteurs[:, -1]
+    t = (xy - centre) @ axe
+    bas, haut = np.percentile(t, [100 * bout, 100 * (1 - bout)])
+    if z[t > haut].max() > z[t < bas].max():
+        axe = -axe
+    return axe, centre
+
+
+def placement_martine(objet, base, haut, n_points=400000):
+    """Où et dans quel sens la vraie basket de MARTINE est posée, dans le repère local du banc (e1, e2, haut autour de
+    `base`). Les poses de MARTINE sont les mêmes d'un objet à l'autre : la similitude entre les centres des caméras
+    de l'objet et ceux de rock (résidu médian 3 mm, orientations à 1,4 degré près pour sneakers, mesuré le 2026-12-19)
+    porte le nuage de points de l'objet dans le repère de rock. Renvoie (direction de la pointe, centre, longueur)."""
+    from banc.commun import OBJET_MODELE, lire_sfm, martine
+    from banc.modele import repere
+    tier = "d4" if (martine() / objet / "mvps" / "d4" / "sfm.json").exists() else "d8"
+    a = lire_sfm(martine() / objet / "mvps" / tier / "sfm.json").C
+    b = lire_sfm(martine() / OBJET_MODELE / "mvps" / "d8" / "sfm.json").C
+    ma, mb = a.mean(0), b.mean(0)
+    U, S, Vt = np.linalg.svd((a - ma).T @ (b - mb))
+    D = np.diag([1, 1, np.sign(np.linalg.det(Vt.T @ U.T))])
+    R = Vt.T @ D @ U.T
+    echelle = S.sum() / ((a - ma) ** 2).sum()
+    points = np.load(martine() / objet / "gt" / "gt_pcd.npy", mmap_mode="r")
+    points = np.asarray(points[:: max(1, len(points) // n_points)], float)
+    monde = echelle * points @ R.T + (mb - echelle * R @ ma)
+    e1, e2 = repere(haut)
+    d = monde - base
+    xy, z = np.c_[d @ e1, d @ e2], d @ haut
+    axe, centre = axe_et_talon(xy, z)
+    projection = (xy - centre) @ axe
+    return axe, centre, float(np.percentile(projection, 99.9) - np.percentile(projection, 0.1))
+
+
+def orienter_pieces(pieces, slots, distance=40.0, n_essais=3000, graine=0):
+    """Retourne les pièces dont la plupart des faces regardent vers l'intérieur de la chaussure : depuis le centre
+    d'une face, un rayon le long de la normale retombe sur la chaussure et le rayon opposé s'échappe. Les pièces vues
+    des deux côtés (doublure) restent indécises et ne bougent pas. Renvoie les objets retournés."""
+    import trimesh
+    from trimesh.ray.ray_pyembree import RayMeshIntersector
+    tout = trimesh.util.concatenate([trimesh.Trimesh(p["v"], p["f"], process=False) for p in pieces])
+    rayons = RayMeshIntersector(tout)
+    hasard = np.random.default_rng(graine)
+    retournees = []
+    for p in pieces:
+        if p["slot"] not in slots:
+            continue
+        m = trimesh.Trimesh(p["v"], p["f"], process=False)
+        i = hasard.choice(len(m.faces), min(n_essais, len(m.faces)), replace=False)
+        c, n = m.triangles_center[i], m.face_normals[i]
+        def touche(signe):
+            o = c + signe * 1e-3 * n
+            loc, idx, _ = rayons.intersects_location(o, signe * n, multiple_hits=False)
+            proche = np.zeros(len(c), bool)
+            proche[idx[np.linalg.norm(loc - o[idx], axis=1) < distance]] = True
+            return proche
+        avant, arriere = touche(1.0), touche(-1.0)
+        dedans = np.mean(avant & ~arriere)
+        dehors = np.mean(~avant & arriere)
+        if dedans > 0.5 and dedans > 3 * dehors:
+            p["f"] = p["f"][:, ::-1].copy()
+            p["n"] = -p["n"]
+            retournees.append(p["objet"])
+    return retournees
+
+
+def souder_avec_normales(v, f, n, uv, tolerance=1e-4):
+    """Fusionne les sommets confondus qui ont la même normale : les coutures d'UV se ferment, les arêtes vives du
+    modèle (normales différentes) restent ouvertes. Renvoie (v, f, n, uv par coin)."""
+    cle = np.c_[np.round(v / tolerance), np.round(n * 200)].astype(np.int64)
+    _, premier, nouveau = np.unique(cle, axis=0, return_index=True, return_inverse=True)
+    nouveau = nouveau.ravel()
+    uv_coin = uv[f] if uv is not None else None
+    return v[premier], nouveau[f], n[premier], uv_coin
+
+
+def distance_au_bord(v, f, limite):
+    """Distance géodésique (le long des arêtes) au bord ouvert le plus proche, tronquée à `limite` mm."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import dijkstra
+    e, ef = relief.aretes(f)
+    compte = np.bincount(ef.ravel(), minlength=len(e))
+    bord = np.unique(e[compte == 1].ravel())
+    if len(bord) == 0:
+        return np.full(len(v), np.inf)
+    longueur = np.linalg.norm(v[e[:, 0]] - v[e[:, 1]], axis=1)
+    n = len(v) + 1
+    lignes = np.r_[e[:, 0], e[:, 1], np.full(len(bord), len(v))]
+    colonnes = np.r_[e[:, 1], e[:, 0], bord]
+    poids = np.r_[longueur, longueur, np.full(len(bord), 1e-9)]
+    graphe = coo_matrix((poids, (lignes, colonnes)), shape=(n, n)).tocsr()
+    return dijkstra(graphe, indices=len(v), limit=limite)[: len(v)]
+
+
+def tuile_carte(nom, passe_haut_mm=None):
+    """Carte de hauteur Poly Haven (moyenne nulle) et sa taille en mm, filtrée des périodes plus longues que
+    `passe_haut_mm` si demandé (on ne garde que le grain, pas les plis)."""
+    import json
+    from banc.commun import racine
+    dossier = racine() / "sources" / "polyhaven" / nom
+    chemin = next(dossier.glob("*_disp_*.exr"))
+    licence = json.loads(chemin.with_name(chemin.name + ".licence.json").read_text(encoding="utf-8"))
+    h = relief.lire_carte(chemin)
+    n = min(h.shape)
+    taille = float(licence["taille_mm"][0]) * n / h.shape[1]
+    h = h[:n, :n]
+    if passe_haut_mm:
+        k = np.fft.fftfreq(n) * n / taille
+        kx, ky = np.meshgrid(k, k, indexing="xy")
+        F = np.fft.fft2(h)
+        F[np.hypot(kx, ky) < 1 / passe_haut_mm] = 0
+        h = np.real(np.fft.ifft2(F))
+    return h - h.mean(), taille
+
+
+def hauteurs(piece_v, f, uv_coin, n_sommets, regle):
+    """Hauteur de relief de chaque sommet (mm) selon la règle de la pièce : carte Poly Haven ou toile procédurale,
+    plaquée par les UV du modèle remises à l'échelle métrique."""
+    echelle = relief.echelle_uv(piece_v, f, uv_coin)
+    uv = relief.uv_par_sommet(f, uv_coin, n_sommets) * echelle
+    if "carte" in regle:
+        h_tuile, taille = tuile_carte(regle["carte"], regle.get("passe_haut_mm"))
+        p1, p99 = np.percentile(h_tuile, [1, 99])
+        h_tuile = h_tuile * regle["amplitude"] / (p99 - p1)
+        return relief.echantillonner(h_tuile, taille * regle["echelle"], uv[:, 0], uv[:, 1]), echelle
+    return relief.toile(uv[:, 0], uv[:, 1], regle["periode"], regle["amplitude"]), echelle
+
+
+def s10_sneaker(base, haut, p=S10):
+    pieces = lire_bluehills(p["uid"])
+    for piece in pieces:
+        piece["v"] = piece["v"] @ GLTF_VERS_LOCAL.T
+        piece["n"] = piece["n"] @ GLTF_VERS_LOCAL.T
+    tout = np.vstack([q["v"] for q in pieces])
+    axe_b, centre_b = axe_et_talon(tout[:, :2], tout[:, 2])
+    longueur_b = np.ptp((tout[:, :2] - centre_b) @ axe_b)
+    axe_m, centre_m, longueur_m = placement_martine(p["objet_martine"], base, haut)
+    angle = np.arctan2(axe_m[1], axe_m[0]) - np.arctan2(axe_b[1], axe_b[0])
+    c, s_ = np.cos(angle), np.sin(angle)
+    rotation = np.array([[c, -s_, 0], [s_, c, 0], [0, 0, 1.0]])
+    echelle = p["longueur"] / longueur_b
+    for piece in pieces:
+        local = (piece["v"] - np.r_[centre_b, 0]) @ rotation.T * echelle
+        piece["v"] = local + np.r_[centre_m, 0]
+        piece["n"] = piece["n"] @ rotation.T
+    retournees = orienter_pieces(pieces, {"PELLE_BIANCA", "GIALLO_RIGATO", "SUOLA_GIALLA", "SMILE"})
+
+    morceaux, rapport = [], []
+    for piece in pieces:
+        m, couleur = materiau_et_couleur_s10(piece["slot"], piece["objet"])
+        nom = MATERIAUX_S10[m].nom
+        if piece["slot"] == "LACCI":
+            regle = RELIEFS_S10["lacets"]
+        elif piece["slot"] in ("CUCITURE", "Material", "Material.002"):
+            regle = None
+        else:
+            regle = RELIEFS_S10.get(nom)
+        v, f, n, uv = souder_avec_normales(piece["v"], piece["f"], piece["n"], piece["uv"])
+        passes = 0
+        if regle is not None and uv is not None:
+            aire = np.linalg.norm(np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]), axis=1).mean() / 2
+            passes = max(0, int(round(np.log(aire / (0.433 * regle["arete"] ** 2)) / np.log(4))))
+            for _ in range(passes):
+                v, f, n, uv = relief.subdiviser(v, f, normales=n, uv=uv)
+                n = relief.normer(n)
+            h, echelle_uv = hauteurs(v, f, uv, len(v), regle)
+            poids = relief.rampe(distance_au_bord(v, f, p["rampe"]), p["rampe"])
+            deplace = v + (h * poids)[:, None] * n
+        else:
+            deplace = v
+            echelle_uv = None
+        morceaux.append((deplace, v, f, m, couleur))
+        rapport.append((piece["objet"], piece["slot"], nom, passes, len(f), echelle_uv))
+
+    decalages = np.cumsum([0] + [len(x[0]) for x in morceaux[:-1]])
+    sommets = np.vstack([x[0] for x in morceaux])
+    donnes = np.vstack([x[1] for x in morceaux])
+    faces = np.vstack([x[2] + d for x, d in zip(morceaux, decalages)])
+    materiau_face = np.concatenate([np.full(len(x[2]), x[3]) for x in morceaux])
+    couleur_face = np.concatenate([np.tile(np.array(x[4], np.float32), (len(x[2]), 1)) for x in morceaux])
+    monde = poser(sommets, base, haut)
+    donne = poser(donnes, base, haut)
+    donne += ((monde - donne) @ haut).mean() * haut
+    notes = [f"BlueHills de tr3vix (Sketchfab, CC BY 4.0, Objaverse {p['uid']}), mise à l'échelle : {p['longueur']:g} mm "
+             f"de long (vraie {p['objet_martine']} : {longueur_m:.0f} mm)",
+             f"posée comme la vraie {p['objet_martine']} de MARTINE : même centre et même sens de la pointe dans le "
+             "repère des caméras de rock, pour comparer pose par pose",
+             f"pièces retournées (normales vers l'intérieur dans le modèle) : {retournees}",
+             "matériaux : " + ", ".join(f"{i + 1} {m.nom}" for i, m in enumerate(MATERIAUX_S10)),
+             "pièges : cuir, caoutchouc et nylon du même blanc, trois matériaux ; un même cuir en blanc, vert et jaune ; "
+             "un même caoutchouc en blanc et gris foncé",
+             f"albédo du blanc {BLANC_S10[0]:g}, plus clair que les scènes paramétriques, pour approcher la luminosité "
+             "des blancs de sneakers",
+             f"relief : {RELIEFS_S10}",
+             f"{len(faces)} faces en tout"] + [f"{o} ({s}) -> {n} : {k} passes, {nf} faces, {e if e is None else round(e, 3)} mm "
+                                               "par unité d'UV" for o, s, n, k, nf, e in rapport]
+    return Scene(
+        nom="s10_sneaker", piege="basket réaliste multi-matières, dominante blanche, pièges de couleur",
+        sommets=monde, faces=faces, materiau_face=materiau_face, couleur_face=couleur_face,
+        materiaux=MATERIAUX_S10, normales_sommets=np.zeros((0, 3)), tier="d4", blender="5.2",
+        verite_par_tier=True, maillage_donne=(donne, faces), notes=notes,
+    )
+
+
+SCENES_REALISTES = {s.__name__: s for s in (s09_relief, s10_sneaker)}

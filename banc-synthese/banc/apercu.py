@@ -60,16 +60,19 @@ def cadre_objet(masque, marge):
     return max(ys.min() - marge, 0), ys.max() + marge, max(xs.min() - marge, 0), xs.max() + marge
 
 
-def zooms_par_materiau(identifiant, taille):
-    """Centre d'un carré de `taille` px par matériau, au pixel le plus intérieur de sa plus grande zone visible."""
+def zooms_par_materiau(identifiant, taille, profondeur_min=None):
+    """Centre d'un carré de `taille` px par matériau, au pixel le plus intérieur de sa plus grande zone visible. Un
+    matériau vu seulement en tranche (moins de `profondeur_min` px du bord, taille / 6 par défaut) est sauté."""
     from scipy.ndimage import distance_transform_edt
+    profondeur_min = taille / 6 if profondeur_min is None else profondeur_min
     centres = {}
     for m in np.unique(identifiant):
         if m == 0:
             continue
         d = distance_transform_edt(identifiant == m)
         y, x = np.unravel_index(np.argmax(d), d.shape)
-        centres[int(m)] = (y, x, float(d[y, x]))
+        if d[y, x] >= profondeur_min:
+            centres[int(m)] = (y, x, float(d[y, x]))
     return centres
 
 
