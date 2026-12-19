@@ -18,4 +18,8 @@ module load python/3.13
 (cd code && uv sync --python "$(command -v python3.13)")
 (cd donnees_code && uv sync --python "$(command -v python3.13)")
 mkdir -p journaux
-echo "prêt : sbatch tester_blender.sbatch, puis rendre.sbatch et finaliser.sbatch"
+if ! donnees_code/.venv/bin/hf auth whoami >/dev/null 2>&1; then
+    echo "jeton Hugging Face (droit d'écriture sur Xelema/materials-segmentation), gardé dans ~/.cache/huggingface :"
+    donnees_code/.venv/bin/hf auth login
+fi
+echo "prêt : nohup bash code/cluster/lancer.sh > lancer.log 2>&1 &"

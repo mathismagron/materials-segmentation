@@ -4,7 +4,8 @@ Contenu de `synthetic/cluster/banc.tar` (chemins relatifs au dossier où on l'ex
 `MATERIALS_SEG_DATA` sur le cluster) :
 - `code/` (banc-synthese sans environnement) et `donnees_code/` (paquet donnees, pour publier)
 - `rendre.sbatch` (une tâche GPU par morceau de poses), `finaliser.sbatch` (une tâche processeur par scène),
-  `tester_blender.sbatch`, `taches.txt`, `scenes.txt`
+  `tester_blender.sbatch`, `taches.txt`, `scenes.txt`. `code/cluster/installer.sh` puis `code/cluster/lancer.sh`
+  enchaînent tout, publication sur Hugging Face comprise
 - `synthetic/<scene>/verite/` : scene.json, geometrie.npz, maillage_donne.npz s'il existe
 - `synthetic/sources/`, `synthetic/docs/mvps_led_exclusions.json` (pour garder les scènes déjà publiées)
 - de MARTINE, ce que lit `banc.finaliser` : le sfm.json de rock en d8, la calibration des LED, les exclusions
@@ -13,6 +14,7 @@ Contenu de `synthetic/cluster/banc.tar` (chemins relatifs au dossier où on l'ex
 """
 
 import argparse
+import io
 import json
 import tarfile
 from pathlib import Path
@@ -25,9 +27,18 @@ EXCLUS = {".venv", "__pycache__", ".pytest_cache"}
 
 
 def ajouter_dossier(archive, dossier, nom):
+    """Ajoute un dossier, avec des fins de ligne Unix pour les scripts (une copie Windows peut les avoir en CRLF)."""
     for chemin in sorted(dossier.rglob("*")):
-        if chemin.is_file() and not EXCLUS & set(chemin.relative_to(dossier).parts):
-            archive.add(chemin, f"{nom}/{chemin.relative_to(dossier).as_posix()}")
+        if not chemin.is_file() or EXCLUS & set(chemin.relative_to(dossier).parts):
+            continue
+        arcname = f"{nom}/{chemin.relative_to(dossier).as_posix()}"
+        if chemin.suffix in (".sh", ".sbatch", ".py", ".txt", ".toml"):
+            contenu = chemin.read_bytes().replace(b"\r\n", b"\n")
+            info = tarfile.TarInfo(arcname)
+            info.size, info.mode = len(contenu), 0o755 if chemin.suffix == ".sh" else 0o644
+            archive.addfile(info, io.BytesIO(contenu))
+        else:
+            archive.add(chemin, arcname)
 
 
 def taches(scenes, morceaux):

@@ -249,11 +249,22 @@ martine/<objet>/verite/
   descriptif et une description de ce qui le distingue sous les LED.
 - Les étiquettes par point (`materiau_pcd.npy`) se reportent depuis les faces par la face la plus proche :
   `gt_pcd.npy` vient d'un maillage un peu différent de `gt.ply` (`docs/martine.md`).
-- Différence avec le banc : les cartes par vue sont rangées par résolution (`<tier>/pose_KK/`), parce que MARTINE en a
-  plusieurs. Le banc range aujourd'hui les siennes dans `verite/pose_KK/`, en d8 seulement. Il devra passer au même
-  rangement quand il rendra en d4.
+- Rangement des cartes par vue : par résolution (`<tier>/pose_KK/`), parce que MARTINE en a plusieurs. Les scènes
+  réalistes du banc en d4 (`s09_relief`, `s10_sneaker`, 2026-12-19) suivent ce rangement. Les 12 scènes d8 publiées
+  avant gardent `verite/pose_KK/` (`verite_par_tier` absent de leur `scene.json`).
 
 Comment produire ces labels : `docs/annotation.md`.
+
+## Scènes réalistes du banc (2026-12-19)
+
+- Publiées depuis le nœud de connexion de Vulcan par `banc-synthese/cluster/lancer.sh` : `synthetic/<scene>/d4.tar`
+  (images, masques, `sfm.json`, `gt/`) et `synthetic/<scene>/verite.tar`, plus `synthetic/commun.tar` (sources du
+  banc avec le bruit en d4, exclusions des 12 scènes d8 et des nouvelles).
+- Volume estimé : environ 3 Go d'images par scène en d4, et une vérité plus lourde qu'en d8 parce qu'elle garde le
+  maillage exact déplacé (8 millions de faces pour `s09`, 19 millions pour `s10`).
+- `s10_sneaker` part du modèle « BlueHills » de tr3vix, sous licence CC BY 4.0 : la fiche du jeu sur Hugging Face doit
+  le citer (titre, auteur, lien, licence, modifications), comme MARTINE. Les cartes de hauteur de Poly Haven sont en
+  CC0.
 
 ## Points à trancher
 

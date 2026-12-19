@@ -10,9 +10,10 @@ import numpy as np
 from banc import relief
 from banc.modele import Materiau, Scene, poser
 
-BLANC = (0.88, 0.88, 0.88)
+BLANC = (0.90, 0.90, 0.90)
 ENCRE = (0.05, 0.08, 0.25)
 RUGOSITE_DIFFUSE = 0.5
+ECHANTILLONS_REALISTES = 16384
 
 
 def grille_revolution(profil, n_tour):
@@ -132,7 +133,7 @@ def s09_relief(base, haut, p=S09):
                    Materiau("relief_isotrope_apparie", **caoutchouc),
                    Materiau("satine_imprime", rugosite=0.35, rugosite_diffuse=RUGOSITE_DIFFUSE)],
         normales_sommets=np.zeros((0, 3)), tier="d4", blender="5.2", verite_par_tier=True,
-        maillage_donne=(donne, f),
+        maillage_donne=(donne, f), echantillons=ECHANTILLONS_REALISTES,
         notes=[f"galet de révolution : rayon {p['rayon']:g} mm, congés {p['conge']:g} mm, flanc {p['flanc']:g} mm, "
                f"hauteur {2 * p['conge'] + p['flanc']:g} mm, posé sur le plateau",
                "flanc en 5 secteurs de 72 degrés, dans l'ordre a, b, c, e, d. Dessus, dessous et congés en (a)",
@@ -151,7 +152,7 @@ def s09_relief(base, haut, p=S09):
     )
 
 
-BLANC_S10 = (0.88, 0.88, 0.88)
+BLANC_S10 = (0.90, 0.90, 0.90)
 JAUNE = (0.55, 0.62, 0.04)
 VERT = (0.035, 0.20, 0.07)
 JAUNE_PALE = (0.70, 0.62, 0.30)
@@ -169,10 +170,10 @@ SEMELLE_BLANCHE = {"Object_4", "Object_6"}
 CUIR_VERT = {"Object_73", "Object_83", "Object_87"}
 CUIR_JAUNE = {"Object_69", "Object_77", "Object_79", "Object_81", "Object_99"}
 RELIEFS_S10 = {
-    "cuir_lisse": dict(carte="leather_white", echelle=1.0, amplitude=0.06, passe_haut_mm=3.0, arete=0.2),
+    "cuir_lisse": dict(carte="leather_white", echelle=1.0, amplitude=0.12, passe_haut_mm=3.0, arete=0.2),
     "nylon_tisse": dict(periode=0.6, amplitude=0.10, arete=0.09),
     "textile_doublure": dict(carte="cotton_jersey", echelle=1.6, amplitude=0.20, arete=0.2),
-    "lacets": dict(carte="bi_stretch", echelle=2.0, amplitude=0.15, arete=0.15),
+    "lacets": dict(carte="bi_stretch", echelle=2.0, amplitude=0.30, arete=0.15),
 }
 S10 = dict(uid="9b2d0dcb628e4457a709d52817eda679", longueur=300.0, rampe=0.5, objet_martine="sneakers")
 GLTF_VERS_LOCAL = np.array([[1.0, 0, 0], [0, 0, -1.0], [0, 1.0, 0]])
@@ -421,7 +422,7 @@ def s10_sneaker(base, haut, p=S10):
         nom="s10_sneaker", piege="basket réaliste multi-matières, dominante blanche, pièges de couleur",
         sommets=monde, faces=faces, materiau_face=materiau_face, couleur_face=couleur_face,
         materiaux=MATERIAUX_S10, normales_sommets=np.zeros((0, 3)), tier="d4", blender="5.2",
-        verite_par_tier=True, maillage_donne=(donne, faces), notes=notes,
+        verite_par_tier=True, maillage_donne=(donne, faces), notes=notes, echantillons=ECHANTILLONS_REALISTES,
     )
 
 
