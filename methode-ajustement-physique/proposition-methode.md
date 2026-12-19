@@ -12,8 +12,9 @@
   en médiane (compte de visibilité fourni par MARTINE, lu le 2026-12-11). Sous 30 LED, cela fait environ
   1 200 mesures par point. C'est là qu'est l'information sur la brillance, pas dans une image.
 - **Méthode principale : un ajustement physique par objet.** Quelques lobes de reflet partagés par tout l'objet, et
-  une couleur diffuse libre par point, éliminée par le calcul : elle ne sert jamais à choisir le matériau. Aucun
-  entraînement, donc aucun écart entre synthèse et réel.
+  une couleur diffuse libre par point, éliminée par le calcul. C'est un choix de conception de la méthode et non
+  une exigence du projet : depuis le 2026-12-15, le socle (P1) autorise l'albédo à toute étape, y compris la
+  décision. Aucun entraînement, donc aucun écart entre synthèse et réel.
 - **Le relief fin en plus des reflets.** Un tissu et un caoutchouc de même couleur sont deux matériaux (précision
   de P1 du 2026-12-11), et aucun des deux ne brille. On ajoute donc à chaque point une description de son relief
   fin, lue sur un petit voisinage, elle aussi indépendante de la couleur.
@@ -22,11 +23,12 @@
   dôme, sans rendu Blender. Il initialise l'ajustement physique et lui est comparé.
 - **Le nombre de matériaux** sort d'un test statistique contre le bruit mesuré, avec un écart minimal entre
   matériaux qui est un réglage explicite.
-- **Trois sorties par point** : un matériau, « incertain » (pas assez de mesures dans le reflet), ou « hors modèle »
-  (transparent, translucide).
+- **Une sortie par point** : un matériau, toujours (Q16, décision du 2026-12-12). Un point sans mesure dans le
+  reflet prend l'étiquette de ses voisins. Une carte de confiance à part peut signaler les points faibles, sans
+  remplacer l'étiquette. Un point transparent ou translucide est étiqueté comme les autres.
 - **Sur une seule vue**, on met en commun les pixels d'une même région. C'est le seul endroit où un modèle
   pré-entraîné (SAM 2) a un rôle défendable.
-- **Calcul** : environ 5 jours-GPU en tout, dont la moitié en réserve et en ablations. Les trois premières étapes
+- **Calcul** : environ 5 jours-GPU en tout, dont la moitié en réserve et en ablations. Les étapes A à C bis
   tournent sur processeur.
 
 ## Pourquoi la version 1 est abandonnée
@@ -101,7 +103,7 @@ images : 84 poses × 30 LED          maillage, caméras, LED calibrées
                                         fusion et scission de lobes
                                                 |
                                                 v
-      étiquette par point du maillage, « incertain », « hors modèle »,
+      étiquette par point du maillage (toujours un matériau, Q16),
       nombre de matériaux, puis cartes par vue par projection
 ```
 
@@ -130,8 +132,8 @@ normale par point. Une normale libre peut aussi absorber un reflet décalé : à
 
 Chaque matériau `j` de l'objet a quelques paramètres partagés : la forme de son diffus (de Lambert à un diffus
 rugueux de type Oren-Nayar), la rugosité de son reflet (GGX), la force de son reflet, et son caractère métallique.
-Chaque point a en propre sa couleur diffuse. Pour un métal, c'est la teinte du reflet qui est propre au point, si
-Q14 confirme que deux métaux de couleurs différentes font un seul matériau.
+Chaque point a en propre sa couleur diffuse. Pour un métal, la teinte du reflet fait partie du matériau et n'est
+pas libre par point : deux métaux de couleurs différentes sont deux matériaux (Q14, tranchée le 2026-12-12).
 
 - **La couleur est éliminée, pas apprise.** Pour un point et un matériau candidat, le modèle est linéaire en la
   couleur du point. La meilleure couleur se calcule donc directement, par moindres carrés, et le coût d'affecter le
@@ -149,11 +151,12 @@ Q14 confirme que deux métaux de couleurs différentes font un seul matériau.
   imparfait. Il faut donc aussi un écart minimal entre deux matériaux, exprimé comme une distance entre BRDF. C'est
   un réglage explicite et physique, à fixer avec les encadrants (Q15), et les résultats seront donnés en fonction
   de lui.
-- **Incertain.** Un point sans mesure dans le reflet a le même résidu pour un mat et pour un brillant. Il prend
-  l'étiquette de ses voisins si le lissage tranche, sinon il sort « incertain ».
-- **Hors modèle.** Un point dont le résidu reste énorme et change d'une vue à l'autre n'est pas une surface opaque.
-  Il sort « hors modèle ». Les masques « transparent » de MARTINE permettent de mesurer ce détecteur sans rien
-  annoter.
+- **Point sans mesure dans le reflet.** Il a le même résidu pour un mat et pour un brillant. Il prend l'étiquette
+  de ses voisins, et une carte de confiance à part le signale (Q16, décision du 2026-12-12). Remplace la sortie
+  « incertain » de la version du 2026-12-11.
+- **Point hors modèle.** Un point dont le résidu reste énorme et change d'une vue à l'autre n'est pas une surface
+  opaque. Il reçoit quand même un matériau, et la carte de confiance le signale. Les masques « transparent » de
+  MARTINE permettent de mesurer ce détecteur sans rien annoter.
 - **Coût.** Quelques minutes de GPU par objet, et un prototype sur processeur à résolution réduite.
 
 ### 3. Encodeur appris par point
@@ -173,7 +176,8 @@ Q14 confirme que deux métaux de couleurs différentes font un seul matériau.
   - plusieurs familles de BRDF : GGX avec diffus de Lambert, GGX avec diffus rugueux, couche de vernis, et BRDF
     mesurées (MERL) si leur téléchargement est accepté
   - échange de la couleur diffuse entre deux tirages d'un même matériau, avec les extrêmes (noir, blanc, couleurs
-    saturées) sur-représentés. Pour les métaux, échange de la teinte du reflet si Q14 le confirme
+    saturées) sur-représentés. Pour les métaux, pas d'échange de la teinte du reflet : Q14 est tranchée (2026-12-12),
+    deux métaux de couleurs différentes sont deux matériaux, la teinte du reflet reste donc dans l'identité
   - bruit mesuré sur MARTINE, erreurs de calibration des LED, normales perturbées
 - **Rôle** :
   - initialiser l'ajustement physique, plus vite et plus sûrement que des ajustements indépendants par point
@@ -367,8 +371,9 @@ Le nombre de L40S utilisables en même temps n'est pas connu (Q17). Un jour-GPU 
   absolue : la force du reflet se compare au sein d'un objet, pas à une valeur physique. Le repère de la calibration
   diffère de celui de chaque objet d'environ 1° (README de la calibration), ce qui déplace un peu les reflets nets.
 - **Transparents et translucides.** Le plastique de `lego` diffuse sous la surface, 11 % de ses points sont marqués
-  « transparent » par MARTINE (lu le 2026-12-11), et 4 objets du jeu sont transparents. La méthode les signale
-  « hors modèle », elle ne les segmente pas.
+  « transparent » par MARTINE (lu le 2026-12-11), et 4 objets du jeu sont transparents. La méthode leur donne
+  un matériau comme aux autres points, avec si besoin une carte de confiance à part (Q16). Les exclure de
+  l'évaluation reste possible si c'est trop compliqué (P5), mais pas par une étiquette « hors modèle ».
 - **Peu d'objets à plusieurs matériaux dans MARTINE** (Q12). Sinon, tester sur un autre jeu.
 - **Inter-réflexions dans les creux et matériaux anisotropes** (métal brossé) : hors du modèle.
 - **Plafond du palier à une vue.** Sans reflet visible ni relief distinct, rien ne sépare deux matériaux de même
@@ -386,14 +391,16 @@ Le nombre de L40S utilisables en même temps n'est pas connu (Q17). Un jour-GPU 
 ## À trancher avant de valider
 
 Réponses des encadrants du 2026-12-12 : dans le socle (`PROJET.md`, décisions du 2026-12-12), et leurs conséquences
-pour cette méthode dans `TRACKER.md`. Seul le point 7 (Q13) reste ouvert, reformulé.
+pour cette méthode dans `TRACKER.md`. Restent ouverts le point 1 (la méthode est une piste non validée, P6), le
+point 4 (écart minimal, à mesurer, Q15), le point 6 (calcul, Q17, ouvert dans le socle) et le point 7 (Q13,
+reformulé). Au point 2, les encadrants ont confirmé le relief fin le 2026-12-12.
 
 1. Le principe d'ensemble : ajustement physique par objet comme méthode principale, encodeur appris par point comme
    contribution apprise, sans gros modèle d'image au cœur.
 2. P1 rendu opérationnel : « même surface (reflet, métal ou non, vernis, relief fin), quelle que soit la couleur ».
    Le groupe a tranché le 2026-12-11 que le relief fin compte : tissu et caoutchouc de même couleur font deux
-   matériaux. À confirmer avec les encadrants. Deux surfaces lisses et mates que seule la couleur distingue restent
-   un seul matériau.
+   matériaux. Confirmé par les encadrants le 2026-12-12. Deux surfaces lisses et mates que seule la couleur
+   distingue restent un seul matériau.
 3. Deux métaux de couleurs différentes et de même rugosité (or et acier polis) : un seul matériau ? (Q14)
 4. L'écart minimal entre deux matériaux, et le cas d'une rugosité qui varie dans l'espace (veines du bois, rouille
    partielle). (Q15)

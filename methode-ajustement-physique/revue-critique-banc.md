@@ -41,7 +41,8 @@ dans 349 cas sur 349 sur la sphère brillante, aucun sur 349 sur la mate. À mi-
 du vernis ne couvrent qu'un pixel. Les images sont des EXR bruts, la géométrie est connue et les deux
 demi-rendus ont des graines différentes. Le résultat ne mesure pas la performance sur MARTINE.
 
-![Positions miroir en une et douze vues, avec les deux finitions en fond](runs/E022_controle_pics/couverture.png)
+La figure `runs/E022_controle_pics/couverture.png` (positions miroir en une et douze vues, avec les deux finitions
+en fond) n'est pas versionnée, car `runs/` est ignoré.
 
 La carte est générée localement avec `python figure_pics.py` après les deux commandes de calcul d'E022.
 La pose 70 est une illustration choisie pour montrer les deux zones. Le fond représente la vérité terrain.
@@ -54,7 +55,7 @@ La pose 70 est une illustration choisie pour montrer les deux zones. Le fond rep
 | E016, 11 scènes simulées à trois matériaux, ARI moyen de 0,975. Sur neuf scènes hors famille, 0,563 et le bon nombre dans 4 cas | Isoler l'effet du modèle de réflectance. Les résultats sur les simulations proches du modèle surestiment ce qui est acquis. |
 | E016, un candidat à reflet net améliore le coût d'au moins 20 % sur 4 % des points de la boule vernie et aucun de la sphère mate | Le signal existe. Sa répartition spatiale et sa stabilité restent à mesurer. |
 | Les sphères sont fusionnées. En imposant deux groupes sur le chemin d'élagage, un même groupe couvre 62 % de la mate et 83 % de la brillante | Baisser le seuil seul ne rétablit pas la bonne partition. |
-| E016, `moka_pot` donne deux groupes, ARI de 0,08, puis 0,10 à la relance avec moins de points | [L'annotation](matseg/etape_c.py#L73) utilise des seuils spatiaux. Faire relire poignée, bouton et corps avant toute conclusion chiffrée sur l'objet. |
+| E016, `moka_pot` donne deux groupes, ARI de 0,08, puis 0,10 à la relance avec moins de points | [L'annotation géométrique d'origine](https://github.com/mathismagron/materials-segmentation/blob/0ca12c45d62169b3ace0a50169efe3ee7b887484/methode-ajustement-physique/matseg/etape_c.py#L73) utilisait des seuils spatiaux. Elle a été remplacée le 2026-12-15 par les labels relus (`labels_2` et `labels_3`, Q19) pour la notation. |
 
 Les sphères ont aussi servi à régler l'échelle et la couleur des LED. Elles restent un contrôle de mise au
 point. Pour tester la généralisation, réserver un autre objet. Sur `moka_pot`, réussir à isoler le plastique
@@ -65,7 +66,7 @@ couleur. L'identification physique du métal est un diagnostic interne. La juste
 
 ### 1. Une vue peut n'apporter aucun point à la recherche des matériaux
 
-Dans [calcul.py](matseg/calcul.py#L526), seuls les points ayant au moins 30 mesures valides après filtrage
+Dans [calcul.py](https://github.com/mathismagron/materials-segmentation/blob/0ca12c45d62169b3ace0a50169efe3ee7b887484/methode-ajustement-physique/matseg/calcul.py#L526), seuls les points ayant au moins 30 mesures valides après filtrage
 proposent des matériaux. Une vue MARTINE fournit au maximum 30 mesures. Aux 40 poses où deux LED sont
 exclues, **aucun point ne peut en fournir plus de 28**. Ailleurs, une seule mesure écartée suffit à exclure
 ce point de cette étape. Les mesures saturées peuvent ensuite intervenir comme bornes. Elles ne comptent
@@ -78,7 +79,7 @@ diffus individuel. Tester le rang et le conditionnement de l'ajustement, le brui
 Prévoir un résultat explicite en l'absence de signal, avec étiquettes propagées et confiance faible. Un
 panneau plan vu sous des angles presque identiques peut rester ambigu même avec mille pixels.
 
-Pour P8, isoler les conventions de [lecture de MARTINE](matseg/mesures.py#L83) dans son chargeur.
+Pour P8, isoler les conventions de [lecture de MARTINE](https://github.com/mathismagron/materials-segmentation/blob/0ca12c45d62169b3ace0a50169efe3ee7b887484/methode-ajustement-physique/matseg/mesures.py#L83) dans son chargeur.
 Tester le calcul en permutant les LED et leur calibration ensemble, puis en retirant des LED et en changeant
 de dispositif. Seule la permutation doit laisser le résultat inchangé à l'arrondi près.
 
@@ -204,7 +205,8 @@ avant les essais. Réserver ensuite un objet réel annoté et un second disposit
 - **SAMa.** La [page des auteurs](https://mfischer-ucl.github.io/sama/) donne accès au code et au modèle.
   La méthode part d'un clic et de vues RVB avec profondeur. Pour une comparaison automatique, fixer un
   protocole de clics sans vérité terrain et compter son coût. La concaténation directe des similarités
-  avec les paramètres physiques risque de réintroduire l'albédo. Attendre la réponse à Q13 avant d'utiliser
+  avec les paramètres physiques fait entrer la couleur dans la décision. Le socle l'autorise depuis le 2026-12-15
+  (P1), et S30 prévoit d'en mesurer l'apport. Attendre la réponse à Q13 avant d'utiliser
   un segmenteur pré-entraîné pour proposer des régions dans la méthode.
 - **Encodeur appris.** Si les mesures séparent les matières mais que GGX échoue hors modèle, essayer un
   petit modèle de similarité de deux zones. Lui donner les observations et angles comme un ensemble sans

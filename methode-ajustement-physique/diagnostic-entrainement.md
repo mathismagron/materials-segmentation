@@ -1,7 +1,9 @@
 # Faut-il lancer un entraînement sur Vulcan ?
 
 Avis du 2026-12-14 pour la méthode d'ajustement physique. Expériences et commandes dans
-[le suivi](TRACKER.md). Les recommandations restent à discuter.
+[le suivi](TRACKER.md). Avis conservé tel quel pour l'historique. Suite : la décision du 2026-12-14 du suivi a
+donné la priorité à E054 à E056, le Transformer moyen E055 a été entraîné sur Vulcan (voir
+[segmentation-ouverte.md](segmentation-ouverte.md)) et le pilote E053 n'a pas été soumis.
 
 **Oui pour développer une petite brique apprise à partir des mesures. Je reporterais le calcul
 sur Vulcan.** L'essai E050 sur CPU gagne près du reflet, mais la majorité des points se trouvent
@@ -24,7 +26,8 @@ Le nombre de matériaux, les points peu observés et la dépendance à la densit
   du contexte. S25 reste utile pour isoler l'effet du profil angulaire avant propagation.
 - E045 plafonne à 0,697 en corrigeant parfaitement les points douteux de la variante testée à
   20 000 points. Une frontière dessinée par SAM ne corrigera pas les erreurs déjà figées ailleurs.
-- Sur la branche séparée [E048](https://github.com/mathismagron/materials-segmentation/commit/ac575f9),
+- Dans la fiche [E048](TRACKER.md#expériences), reçue dans la branche de la méthode le 2026-12-15
+  (résultats au commit [aab4d14](https://github.com/mathismagron/materials-segmentation/commit/aab4d14)),
   la simulation sur sphère suggère de tester l'erreur de normale et les zones de plusieurs points.
   L'observateur connaît les deux zones et utilise une famille de lobes et un seuil particuliers.
   Son score ne constitue pas un plafond mathématique pour un autre estimateur. Comparer les lignes
@@ -53,8 +56,9 @@ Aucun contrôle exhaustif des EXR ou du recalage 3D n'a été fait.
 
 Le seuil de 1 % est descriptif, rapporté aux pixels étiquetés hors fond. Il ne faut pas éliminer
 les petites zones des scores. Retrouver les cartes de s06a ou les reprojeter depuis les faces et
-vérifier les silhouettes. Les bruts locaux s'arrêtent à la pose 53. Récupérer aussi
-`s06b_rugosite_variable` et `s07_bol`. Le cas `s00_ensemble` est une combinaison logique.
+vérifier les silhouettes. Les bruts locaux s'arrêtent à la pose 53.
+`s06b_rugosite_variable` et `s07_bol` ont été récupérées le 2026-12-15 et notées en E059 (banc de douze scènes).
+Le cas `s00_ensemble` est une combinaison logique.
 
 **Risque de mémorisation.** Une seule configuration caméra, une liste de poses, une calibration LED
 et une graine d'après les dix descriptions. Quatre des cinq scènes multimatériaux annotées en 2D
@@ -107,7 +111,9 @@ Moyenne à poids égal des trois objets, puis des trois graines pour le réseau.
 Même test pour les trois graines, donc aucune preuve statistique de transfert. La clarté a devient
 0,9 − a, pour a entre 0,05 et 0,85, à erreurs identiques. Une normale perturbée et un gain multiplicatif
 font dépendre le résidu du diffus même après sa projection. L'instabilité observée ne prouve pas que le
-réseau classe par couleur. Elle suffit à rejeter cette version au regard de P1.
+réseau classe par couleur. Elle suffit à rejeter cette version comme brique robuste à la peinture.
+Depuis le 2026-12-15, P1 autorise l'usage de l'albédo à toute étape, et la recoloration sert de contrôle de
+robustesse, pas de critère de conformité.
 
 Limites importantes. F0 et deux largeurs connus, bruit de normale de paramètre 1,5°, gain indépendant
 de 3 % par mesure, bruit noir de 0,0004. Aucune saturation simulée, aucune variation spatiale ou

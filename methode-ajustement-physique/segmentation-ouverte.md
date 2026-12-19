@@ -80,7 +80,8 @@ Nombre correct sur 9/10, soit 5/6 sur les scènes multimatériaux. Moyenne de 0,
 sur dix scènes, 0,803 sur les six multimatériaux contre 0,305 en affectant tout à un groupe.
 L'ARI moyen est de 0,830 et 0,717 respectivement. La bande a une IoU minoritaire de 0,466.
 Le contrôle E037 ne modifie aucune des dix partitions. Les deux scènes absentes localement,
-rugosité variable et bol, restent à tester. Ces chiffres ne se comparent pas directement aux
+rugosité variable et bol, ont été testées ensuite en E059 (voir la section « Couverture du
+reflet, E059 »). Ces chiffres ne se comparent pas directement aux
 moyennes historiques sur douze scènes.
 
 **Objet inédit E056c.** [Ellipsoïde simulé](matseg/objet_inedit.py) de 6 000 points,
@@ -245,8 +246,10 @@ la peinture. Garder la référence E056 pour les comparaisons et E016 comme cha�
 
 ## Utilisation locale dans le dossier de la méthode
 
-Depuis le 2026-12-15 (Q19), la notation et la planche utilisent les labels relus de la
-cafetière sans le laiton. Pour les trois matières, passer `--verite labels_3`. Pour retrouver
+Depuis le 2026-12-15 (Q19), la notation et la planche utilisent par défaut les labels relus
+de la cafetière en trois matières, laiton compris (`labels_3`). Pour la référence sans le
+laiton, passer `--verite labels_2`. Le lanceur PowerShell garde `labels_2` par défaut, et
+`-Verite labels_3` donne les trois matières. Pour retrouver
 les chiffres historiques ci-dessus, passer `--verite geometrique` ou `-Verite geometrique`
 au lanceur PowerShell. Le fichier de scores indique la référence retenue pour la cafetière.
 

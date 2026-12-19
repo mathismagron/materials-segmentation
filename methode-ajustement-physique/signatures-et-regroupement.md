@@ -167,9 +167,10 @@ matières et des frontières différentes. L'écart entre les lignes ne mesure d
 effet du passage aux photos. L'appariement ne neutralise ni la géométrie ni la couverture.
 
 Sur la cafetière réelle, la similarité porte une information que le regroupement en un seul
-mode perd. Cela ne garantit pas deux groupes séparables sans supervision. Avant de modifier
-la propagation, il reste à tester si ces relations permettent de proposer des groupes stables
-quand on change de vues, y compris sur des objets uniformes.
+mode perd. Cela ne garantit pas deux groupes séparables sans supervision. Ce test a
+été fait en S28 (E063 à E067), voir [stabilite-entre-vues.md](stabilite-entre-vues.md). Les groupes
+sont stables sur la cafetière (E066), mais pas sur la chaussure. Une division locale sur les seules
+normales sursegmente la roche et les briques, objets présumés uniformes.
 
 ## Lancer la variante expérimentale
 

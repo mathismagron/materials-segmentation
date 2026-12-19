@@ -17,12 +17,31 @@ Règles :
 
 ## État au 2026-12-15
 
+[E079, borne de la fusion parfaite](fusion-ideale-e079.md), simulation à une vue (2026-12-15). Après un
+découpage en régions de 1 à 8 mm, une fusion idéale garde au moins 95,8 % de l'aire. Les pertes portent sur les
+limites décalées par la peinture et sur les pièces de moins de 1 %. E080 à E082 sont préparés (fiches écrites
+avant calcul), aucun n'est lancé.
+
+[E077a, impression contre relief](impression-et-relief-e077a.md), exploratoire. En simulation, la variation de la
+réponse d'une LED à l'autre sépare une impression d'un relief de même période, pas l'énergie seule. Les
+frontières débordent de 1 à 3 mm et le témoin d'E074b reste meilleur. Aucune mesure fréquentielle n'entre dans la
+chaîne. Plan et lot réservé : [plan S30](plan-s30-idees-mathis.md) et [lot réservé](lot-reserve-s30.md).
+
+[S29, contrôles E068 à E075b](controles-s29.md). Sur la cafetière à trois matières, E066 dépasse E037 à 6 000
+points (ARI moyen de 0,873 contre 0,624) et passe derrière à 20 000 (0,768 contre 0,805). Le choix de branche
+d'E066 explique l'échec dense (E068b). Les divisions ne se déclenchent pas sur les surfaces courbes simulées
+(E069). Une inclusion de 90 points est retrouvée, pas celle de 30 (E073). Un retrait affine de la pente lente
+sépare une trame d'un relief lent en simulation, mais la frontière reste mal placée à phase nulle (E074b, E074c).
+La chaussure sert de diagnostic de stabilité. `plate` et `straw_hat` sont réservés à une validation après
+relecture indépendante. E016 reste la chaîne par défaut.
+
 [Revue après E067 et plan MARTINE](revue-e067-martine.md). Sur les trois lots après gel,
 E066 atteint 0,617 de mIoU sur la cafetière à trois matières, sans isoler le laiton.
 La chaussure reste un diagnostic difficile. Les 16 classes annotées ne sont pas validées
 indépendamment. Les propositions de la revue restent à discuter.
 
-Bilan d'ensemble, leçons et perspectives : [etat-et-perspectives.md](etat-et-perspectives.md).
+Bilan du 2026-12-13 sur E007 à E035, leçons et perspectives : [etat-et-perspectives.md](etat-et-perspectives.md).
+Il ne couvre pas E036 à E079.
 
 [S28, expériences E063 à E067](stabilite-entre-vues.md). Les signatures et les pics
 se complètent sur la cafetière. E066 garde aussi les témoins uniformes et améliore la
@@ -65,7 +84,8 @@ signature du vernis et le choix des centres. Aucun filtre testé ne tient tous l
   Un flanc presque sans mesure proche du reflet est pris pour une autre matière avec le découpage figé.
 - La soupape de `moka_pot` est une troisième matière dans `labels_3`. Elle reste « sans avis »
   pour le contrôle binaire `labels_2`.
-- Rugosité variable testée sur `s06b` en E059. Relief fin (S14) et BRDF mesurées MERL (S15)
+- Rugosité variable : `s06b` rendue dès E026, reprise en E059. Relief fin (S14), étudié en simulation seulement sur
+  plaque lambertienne (E074 à E074c, E077a, E079), jamais sur un tissu réel, et BRDF mesurées MERL (S15)
   restent à étudier.
   Première sonde supervisée à une vue (E049 et E050), hors chaîne. [Diagnostic](diagnostic-entrainement.md).
   [Encodeur spatial](encodeur-spatial.md) E051 et E052. Critère du pilote tenu après correction des LED.
@@ -235,8 +255,9 @@ Ce que cette méthode apporte aux points ouverts du socle :
 ### Scientifiques, à trancher par l'expérience
 
 - [ ] S1. Descripteur par pixel : le vecteur des intensités sous les LED (« lumitexel »), brut, normalisé par sa norme,
-  en logarithme, en rapports entre LED ? Comment le rendre totalement insensible à l'albédo tout en gardant la
-  spécularité, la rugosité et le caractère métallique ?
+  en logarithme, en rapports entre LED ? Comment garder une segmentation robuste à un changement de couleur seul
+  (contrôle par recoloration, l'albédo restant utilisable à toute étape, P1, rectification du 2026-12-15) tout en
+  gardant la spécularité, la rugosité et le caractère métallique ?
   Éléments : cette méthode n'a pas de descripteur par pixel. Elle rassemble les mesures de chaque point de surface
   et élimine sa couleur diffuse par moindres carrés (E010). L'écart entre l'ARI des étiquettes contre la couleur et
   celui de la vérité contre la couleur est d'au plus 0,013 dans la famille du modèle (E016).
@@ -289,7 +310,11 @@ Ce que cette méthode apporte aux points ouverts du socle :
   et le diffus calé sur la boule laisse 0,94 (E016). Chiffres par objet : `runs/E015_revue/revue.json`, clé `ecarts`.
 - [ ] S14. Le relief fin sépare-t-il les matières mates ? Sur `sneakers`, le tissu et le caoutchouc ont-ils des
   reliefs distincts à l'échelle d'un pixel en d4 ? Le maillage scanné contient-il déjà ce relief ? Étape A bis de
-  la proposition.
+  la proposition. Éléments, en simulation sur une plaque lambertienne (pas de tissu réel) : le retrait affine de la
+  pente lente sépare une trame de 1,6 à 2,4 mm d'un relief lent (E074b, 90/96 cas mixtes sur la réserve). Mais la
+  frontière est mal placée à phase nulle (E074c, 0/24 à 7° et 0,50 mm). La variation de la réponse selon la LED
+  sépare une impression d'un relief, pas l'énergie seule, et les frontières débordent de 1 à 3 mm (E077a). Sur
+  `sneakers`, rien n'est mesuré.
 - [ ] S15. Deux vraies matières lisses et mates, par exemple un plastique et un caoutchouc, donnent-elles des
   mesures distinctes sous ce dôme, une fois la couleur éliminée ? À tester sur les BRDF mesurées de MERL avant
   d'entraîner quoi que ce soit (étape C bis de la proposition). Un réseau ne peut pas séparer ce que les mesures
@@ -305,7 +330,9 @@ Ce que cette méthode apporte aux points ouverts du socle :
 - [ ] S17. Comment garder un seul matériau quand la rugosité varie dans l'espace, comme les veines du bois (Q15) ?
   Avec un seul lobe par matériau, l'ajustement découpera le bois en plusieurs groupes. Pistes : un matériau décrit par
   une plage de rugosités plutôt qu'une valeur, ou une fusion des groupes voisins dont les rugosités se suivent sans
-  frontière nette. À tester sur une scène simulée à rugosité qui varie doucement. Pas commencée le 2026-12-12.
+  frontière nette. À tester sur une scène simulée à rugosité qui varie doucement. Premiers éléments : la scène
+  `s06b` du banc est coupée en deux par plusieurs méthodes (E026), et le Transformer moyen la garde en un groupe
+  (E059). Aucune méthode dédiée à ce cas n'est faite.
 - [ ] S18. Comment mesurer un reflet net (vernis, céramique émaillée, métal poli) ?
   - Constat (E013) : sur la boule de billard, le reflet fait 1 à 2° de large, moins que la précision des normales
     (1,4°). Il est plus petit qu'un pixel en d8 et saturé en pleine résolution. L'ajustement par point ne
@@ -413,6 +440,10 @@ Ce que cette méthode apporte aux points ouverts du socle :
 - [ ] S30. Quand l'albédo aide-t-il à découper, fusionner et estimer le nombre de matériaux ?
   Les fréquences locales sous plusieurs LED apportent-elles une information de relief
   complémentaire ? [Idées de Mathis et plan expérimental](plan-s30-idees-mathis.md).
+  Éléments (simulation) : la fusion idéale après découpage garde au moins 95,8 % de l'aire, la couleur aide si
+  elle suit la matière et déplace la limite si elle s'en écarte (E079). Pour les fréquences, seule la variation de
+  la réponse selon la LED sépare une impression d'un relief, mais les frontières débordent de 1 à 3 mm (E077a,
+  exploratoire). E080 à E082 ne sont pas lancés.
 - [ ] Quelles distinctions de la V4 de `sneakers` sont reproductibles entre deux personnes
   sans préannotation affichée ? [Protocole proposé](revue-e067-martine.md#la-chaussure-a-trois-limites-distinctes).
 - [ ] S25. À quels pas de la descente les décisions divergent-elles sur les points communs des deux
@@ -526,6 +557,8 @@ qui sont propres à cette méthode.
 | 2026-12-15 | Garder E066 avec confirmation par pics comme variante expérimentale pour les prochains contrôles sur photos. Aucune modification de la chaîne E016 | Le gain se répète sur trois tirages de la cafetière et de la chaussure. E066 échoue sur une autre division des vues. Les divisions seules restent sensibles à la couleur |
 | 2026-12-15 | S29, garder les règles de sélection et les variantes E066 à E075b expérimentales. Conserver E016 par défaut. Réserver `plate` et `straw_hat` en d8, sans changer le socle | Le bénéfice sur la cafetière change avec la densité. La chaussure permet de mesurer l'instabilité sans dépendre de sa référence. Les préannotations des deux objets réservés ne suffisent pas pour une validation |
 | 2026-12-15 | S30. L'albédo peut intervenir à toute étape de la segmentation, y compris dans la fusion et le choix de K. Cette précision remplace pour la suite la restriction envisagée dans S24 sur les seuls contours incertains | Rectification de Mathis. Mesurer l'utilité de chaque indice face aux matériaux de référence. Les anciennes fiches gardent leur protocole |
+| 2026-12-15 | E077a reste exploratoire, aucune mesure fréquentielle n'entre dans la chaîne. L'essai, lancé avant E076, est numéroté E077a et la fiche E077 du manifeste reste à faire | Critère non tenu : les frontières débordent de 1 à 3 mm, le piège est réussi 233/1152 au mieux contre 452/1152 pour le témoin d'E074b. Décision de Mathis sur la numérotation |
+| 2026-12-15 | E079 ne change pas la chaîne. Le code nouveau de S30 tirera le bruit de A2 avec la graine + 50 000, pour éviter les tirages qui coïncident entre répétitions voisines (règle du manifeste, pas encore appliquée à E079). La suite part de régions de 2 mm (E080) | E079 : borne de la fusion idéale, pas de méthode. Les graines 7401 + 100 et 7501 coïncidaient dans S29 |
 
 ## Journal
 
@@ -1107,8 +1140,9 @@ qui sont propres à cette méthode.
 - E027 : une méthode qui réunit les pistes (coûts d'E024 à amplitude libre, coupe et énergie d'E016, propagation
   d'E023, ancres pour le nombre de matériaux). Construite en regardant le banc, figée au commit `ef8fea4` sur
   remarque de xelema : « il ne faut pas sur-apprendre ».
-- E028 : E027 figée jugée sur la géométrie dégradée du banc rendu en local et sur le réel. Robuste à la géométrie,
-  mais elle sur-segmente toute surface brillante réelle.
+- E028 : E027 figée jugée sur la géométrie dégradée du banc rendu en local et sur le réel. Elle a la meilleure
+  mIoU sous géométrie dégradée, mais c'est elle qui perd le plus face au maillage exact (0,19, corrigé par E029).
+  Sur le réel, elle sur-segmente toute surface brillante.
 - Remarque de xelema, à garder pour la suite : l'objectif n'est pas que ça marche parfaitement sur le banc. Il faut
   penser la chaîne globale et à quoi servent ces mesures. On ajoutera sûrement des mesures, des méthodes et un
   réseau appris. Voir la note sur la chaîne dans « Prochaines étapes ».
@@ -1515,7 +1549,7 @@ qui sont propres à cette méthode.
   et de la chaussure. La figure est dans `runs/E061/comparaison.png`.
 
   ```powershell
-  .venv\Scripts\python.exe -u -m matseg.partition_ouverte ../../derived/mesures/synthetic-cluster/s07_bol_d8_6000 ../../derived/mesures/sneakers_d4_50000 --e061 --sortie runs/E061/controle_cli
+  .venv\Scripts\python.exe -u -m matseg.partition_ouverte "$env:MATERIALS_SEG_DATA/derived/mesures/synthetic-cluster/s07_bol_d8_6000" "$env:MATERIALS_SEG_DATA/derived/mesures/sneakers_d4_50000" --e061 --sortie runs/E061/controle_cli
   .venv\Scripts\python.exe -u -m matseg.noter_ouverte --predictions runs/E061/controle_cli --partitions-seules
   .venv\Scripts\python.exe -m matseg.planche_s27
   ```
@@ -1617,6 +1651,23 @@ qui sont propres à cette méthode.
 - Résultats dans la fiche et dans [fusion-ideale-e079.md](fusion-ideale-e079.md). Reste à faire :
   le palier photographique (cafetière sur une vue, labels projetés), puis E080.
 
+### 2026-12-19. Fusion des essais E049 à E082 et relecture de la doc
+
+- xelema avec Claude, branche `docs/verification-doc` depuis `methode/ajustement-physique`.
+- Fusion dans `methode/ajustement-physique` de `exp/E077-motif-relief` (pointe de la pile E049 à E078, plan S30,
+  sans conflit) puis de `exp/E079-fusion-parfaite` (conflits du README et du suivi résolus en gardant les deux
+  côtés). La fiche préalable E079 du manifeste renvoie à la fiche détaillée qui a été lancée. Tests : 157 passés,
+  1 ignoré. Les branches distantes fusionnées ont été supprimées, ainsi que `docs/albedo-mathis`, déjà dans `main`
+  par la demande de fusion n° 5.
+- Relecture de toute la doc de la méthode, chaque constat vérifié contre le code, les fiches et les commits avant
+  correction. 95 corrections. Les principales : en-tête « État » et tableau récapitulatif complétés jusqu'à E079,
+  questions S1, S14, S17 et S30 reliées aux essais, deux décisions du 2026-12-15 portées au tableau (E077a, E079),
+  commandes de `moka_pot` des fiches E016 à E020 complétées par `--verite geometrique` pour redonner leurs
+  chiffres, chiffres recopiés faux corrigés (E043, E051, E077a), passages présentés comme actuels mis en accord
+  avec le socle (albédo libre depuis le 2026-12-15, Q14, Q16, labels en version 1), table « Contenu du dossier »
+  du README complétée (modules et rapports d'E049 à E079). L'historique daté n'a pas été réécrit.
+- Reste : régénérer le tableau de bord sur une machine qui a les `scores.json` (E033 à E037, `sneakers`).
+
 ## Expériences
 
 Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont appris sur Blender est dans
@@ -1649,7 +1700,7 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E023 | 2026-12-13 | Les pics locaux suffisent-ils ? | Trop de faux positifs et des groupes intermédiaires |
 | E024 | 2026-12-13 | Vérifier les profils sur les points aide-t-il ? | ARI 0,902 sur la sphère, 0,974 sur la tache de 3 %, recul sur les trois matières |
 | E025 | 2026-12-13 | Que coûtent 2° d'erreur sur les normales ? | L'IoU de la petite tache baisse de 0,954 à 0,829 |
-| E026 | 2026-12-13 | Sur le banc rendu au cluster, avec les mêmes mesures, comment se classent toutes les méthodes de la branche ? | aucune ne gagne partout. Meilleure existante : E024, mIoU moyenne de 0,764, 10 nombres justes sur 13. Personne ne trouve la bande de 3 mm ni le bol. E018 et E020 seules séparent parfaitement deux sphères isolées |
+| E026 | 2026-12-13 | Sur le banc rendu au cluster, avec les mêmes mesures, comment se classent toutes les méthodes de la branche ? | aucune ne gagne partout. Meilleure existante : E024, mIoU moyenne de 0,764, 10 nombres justes sur 13. Aucune méthode existante ne trouve la bande de 3 mm ni le bol (E027 les trouve, mais elle a été réglée sur ce banc). E018 et E020 seules séparent parfaitement deux sphères isolées |
 | E027 | 2026-12-13 | Un lobe par point à amplitude libre, avec le nombre de matériaux par les ancres, tient-il les cas qu'aucune méthode ne tient seule ? | sur le banc, en développement : mIoU de 0,849, 12 nombres justes sur 13, bande, bol, croisement et métaux colorés trouvés. Échec sur deux sphères isolées. Réglée en regardant le banc |
 | E028 | 2026-12-13 | E027 figée tient-elle sur des données non vues ? | géométrie dégradée : meilleure mIoU (0,668 contre 0,520 au mieux), mais la plus grande perte face au maillage exact (0,19). Réel : non, elle sur-segmente la sphère brillante (3), `moka_pot` (5) et `lego` (3). La décision du nombre ne se transpose pas |
 | E029 | 2026-12-13 | Sur le réel, avec le lanceur du banc, quelle méthode sépare le mieux sans inventer ? Et un tableau de bord par capacité | E020 F la meilleure sur le réel (deux sphères, `moka_pot` à 0,78, `lego` d'une pièce). E024 la plus sobre. E027 la dernière. Tableau de bord et catalogue des méthodes |
@@ -1671,8 +1722,18 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E045 | 2026-12-14 | Les points douteux suffisent-ils pour égaler E037 sur la cafetière ? | Non à 20 000 points. Même avec la vérité, plafond de 0,6974 contre 0,8387 |
 | E046 | 2026-12-14 | Le plafond du nombre de voisins explique-t-il le recul à forte densité ? | Non. Passer à 8 333 voisins change 3 étiquettes sur 20 000 |
 | E047 | 2026-12-14 | Le recul vient-il du choix des taux des groupes ? | Non. L'échange des taux ne change que 3 étiquettes sur 20 000 |
+| E048 | 2026-12-14 | Quel plus petit écart de matériau le dôme permet-il de séparer, couleur éliminée ? | En simulation, l'erreur de normale pèse plus que le modèle de reflet. Sur 20 points exposés : rugosité 1,5 fois, force du reflet 2 fois. Un point jamais exposé ne se sépare pas par son reflet |
+| E049 | 2026-12-14 | Les données et la couverture du reflet suffisent-elles à entraîner ? | Sur les tables réelles, couverture médiane par vue de 2,02 à 17,15 % avant le filtre, zéro après |
+| E050 | 2026-12-14 | Un petit réseau à une vue sépare-t-il deux plastiques gris ? | Exactitude GGX de 65,07 % contre 66,67 % pour la référence, 21,75 % de changements à la recoloration contre 11,21 %. Hors chaîne |
+| E051 | 2026-12-14 | Un voisinage aide-t-il à une vue sans suivre la clarté diffuse ? | Non, critère non tenu. GGX hors cône 62,53 % contre 62,86 % en physique, bascules 9,34 % à la relecture |
+| E052 | 2026-12-14 | Corriger les gains des LED par pose rétablit-il le gain du voisinage ? | Critère tenu en simulation : exactitude de 86,75 % en GGX et 76,46 % en Beckmann, bascules de 6,13 et 6,68 % |
+| E053 | 2026-12-14 | Peut-on préparer un pilote GPU sur Vulcan ? | Préparé, aucune tâche soumise. Six modèles de trois pas relus sur CPU |
+| E054 | 2026-12-14 | Peut-on simuler des matériaux continus et des tirages indépendants ? | Simulateur et 9 tests passés. Matériaux hétérogènes non vérifiés |
+| E055 | 2026-12-14 | Une signature apprise sans classes fixes sépare-t-elle les matières ? | Partenaire correct dans 93,75 % des cas GGX et 88,67 % en Beckmann (modèle local). Modèle de 14,3 M de paramètres entraîné sur Vulcan, marge de 0,6910 |
+| E056 | 2026-12-14 | Combien de groupes sans lire la vérité ? | Dix scènes du banc : mIoU de 0,882, ARI de 0,830, K exact 9/10. Cafetière en un seul groupe. E056b à E056e : les pics de E037 corrigent la cafetière (mIoU de 0,706 contre 0,439), le Transformer moyen seul ne transfère pas aux photos |
+| E057 | 2026-12-14 | Le banc et les objets réels lus depuis Hugging Face donnent-ils les mêmes prédictions ? | Oui, aucune prédiction ne change |
 | E058 | 2026-12-14 | Les méthodes d'E029 contre les labels relus de `moka_pot`, et sur `sneakers` ? | Prédictions et ordre inchangés sur la cafetière, E020 F en tête, laiton jamais séparé. `sneakers` : 1 à 3 groupes, mIoU de 0,049 au mieux |
-| E059 | 2026-12-15 | Restreindre les candidats aux points très proches du reflet ? | Sphère brillante corrigée, bande fine perdue, échec du contrôle de couleur |
+| E059 | 2026-12-15 | La couverture du reflet crée-t-elle une matière artificielle ? Restreindre les candidats aux points très proches du reflet ? | La distance des signatures suit le retrait des mesures proches (0,726 contre 0,00097 pour le témoin). Restreindre à 5° garde les deux faux groupes de la sphère, écarté. Restreindre à 1,5° (E059b) corrige la sphère mais perd la bande fine et deux groupes de la scène à cinq finitions, et les trois variantes échouent à deux matières sur `lego`. Aucune variante retenue. E059c : la saturation explique l'absence de candidats pour les deux métaux |
 | E060 | 2026-12-15 | Signatures ou centres ? | Sur les briques, 477 écarts à centres gris fixés et 100 en changeant seulement les centres |
 | E061 | 2026-12-15 | Le contrôle des modes suivi de la propagation améliore-t-il le résultat ? | Sur six cas simulés réservés, trois réussites contre une. Aucun gain sur photos |
 | E062 | 2026-12-15 | Le gain tient-il avec une à cinq matières ? | Sur l'ellipsoïde, mIoU de 0,749 à 0,742. Les vues restreintes pénalisent les deux méthodes |
@@ -1681,6 +1742,17 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E065 | 2026-12-15 | Peut-on conserver E061 quand ses groupes sont stables ? | Douze rendus préservés, amélioration sur les photos avec morcellement de la cafetière |
 | E066 | 2026-12-15 | Les pics permettent-ils de fusionner le métal fragmenté ? | Oui sur trois tirages après gel, échec sur la première réserve |
 | E067 | 2026-12-15 | Les signatures dépassent-elles un simple découpage spatial ? | Sur la chaussure, ARI de 0,250 contre 0,126 sur le premier tirage réservé |
+| E068 | 2026-12-15 | La stabilité d'E066 tient-elle au nombre de points ou au partage de poses ? | ARI moyen face aux trois matières de 0,873 à 6 000 contre 0,624 pour E037, 0,768 à 20 000 contre 0,805. Aucun groupe de laiton. Ne pas promouvoir E066. E068b : le choix de branche explique l'échec dense |
+| E069 | 2026-12-15 | Les divisions se déclenchent-elles sur des surfaces courbes simulées ? | 28/28 pour E061, E065 et E066, 14/28 pour E037. Aucune division automatique |
+| E070 | 2026-12-15 | Les signatures aident-elles après la confirmation physique ? | E066 dépasse les témoins géométriques. Contre le diffus ajusté : neuf victoires sur la cafetière, neuf défaites sur la chaussure. E070b : même classement avec des témoins de couleur plus robustes |
+| E071 | 2026-12-15 | Les divisions résistent-elles à un ajout diffus connu ? | ARI de 1 à normale exacte. Avec 1,5° de décalage : minimum de 0,908 sur la cafetière et de 0,655 sur la chaussure |
+| E072 | 2026-12-15 | Une partition représentative des trois partages stabilise-t-elle E066 ? | Accord entre tirages denses de 0,738 à 0,927 sur la cafetière, mais critère non atteint sur la chaussure. Règle non adoptée |
+| E073 | 2026-12-15 | À quelle taille une inclusion cesse-t-elle d'être retrouvée ? | Échec à 9 et 30 points, succès à 90 et 300 (IoU minimale de 0,956). E073b : gain non vérifié en couverture large. E073c : non lancé |
+| E074 | 2026-12-15 | Un voisinage sépare-t-il une trame d'un motif imprimé à une vue ? | 6/48 cas mixtes réussis contre 0/48 au point, trop de fausses frontières. E074b : le retrait affine de la pente lente tient 90/96 sur la réserve. E074c : frontière mal placée à phase nulle (0/24 à 7° et 0,50 mm) |
+| E075 | 2026-12-15 | La vérification des modes résiste-t-elle à deux secteurs de vues ? | Six succès sur six avec partage équilibré, quatre avec secteurs séparés pour E065 et E066. E075b : le bruit seul fait basculer le nombre de groupes |
+| E076, E077, E078, E080 à E082 | 2026-12-15 | Fiches S30 écrites avant calcul | Non lancées |
+| E077a | 2026-12-15 | La variation selon la LED sépare-t-elle une impression d'un relief ? | Oui en simulation, mais les frontières débordent de 1 à 3 mm et le piège est réussi 233/1152 au mieux contre 452/1152 pour E074b. Exploratoire, critère non tenu |
+| E079 | 2026-12-15 | Que retrouverait une fusion parfaite après le découpage ? | A_max d'au moins 0,958, de 0,992 à 0,996 avec des régions de 2 mm sur les surfaces. Pertes sur les limites décalées et les pièces sous 1 % |
 
 Gabarit d'une fiche :
 
@@ -1707,7 +1779,8 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
 - Auteur et branche : xelema, avec un agent. `feat/mesures-par-point`.
 - Données : MARTINE, `lego/mvps/d8` (84 poses × 30 LED, 1 196 × 797), `lego/gt` (`gt.ply`, `gt_pcd.npy`, masques
   `specular` et `transparent`, compte de visibilité), `calibration/lights/anisotropic.json` et `isotropic.json`,
-  `docs/mvps_led_exclusions.json`.
+  `docs/mvps_led_exclusions.json` du dépôt de MARTINE
+  (https://github.com/martine-benchmark/martine-dataset/blob/main/docs/mvps_led_exclusions.json).
 - Méthode et paramètres : commit `5781eb0`, variable `MATERIALS_SEG_DATA` définie, processeur seul, 4 minutes en
   tout.
 
@@ -2473,6 +2546,10 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   uv run pytest
   ```
 
+  Depuis le 2026-12-15, `matseg.bilan` note `moka_pot` contre `labels_3`. L'ARI de 0,08 de cette fiche est celui
+  de l'annotation géométrique (`annoter_moka`). Pour le rejouer :
+  `uv run python -m matseg.etape_c moka_pot_d8 --points 20000 --verite geometrique` (champ `ari_verite`).
+
   Sans GPU : `uv run python -m matseg.banc --version robuste --procs 2`, environ une heure sur ce PC.
   Les commandes `modal` sont écrites pour Git Bash, avec `MSYS_NO_PATHCONV=1` exporté avant `modal volume put`.
   Les trois lignes `modal volume put` et la ligne `cp` sont reconstituées d'après `matseg/banc.py`,
@@ -2759,9 +2836,12 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   uv run python -m matseg.pics sphere_lambertian
   uv run python -m matseg.pics sphere_specular
   uv run python -m matseg.pics rock_d8
-  uv run python -m matseg.pics moka_pot_d8
+  uv run python -m matseg.pics moka_pot_d8 --verite geometrique
   uv run pytest
   ```
+
+  Depuis le 2026-12-15, sans `--verite geometrique`, l'ARI de `moka_pot_d8` est calculé contre `labels_3`. Les
+  chiffres de cette fiche (ARI de 0,64 et 0,635) sont ceux de l'annotation géométrique.
 
   Un premier lancement a eu lieu au commit `0c5f7b4`. Le commit `c8ffe00` n'ajoute que deux chiffres au fichier de
   sortie (angle au reflet et part saturée des pics). La statistique et la règle n'ont pas changé, et les cinq
@@ -2837,7 +2917,8 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   aucune arête, là où un morceau à cheval ne reçoit qu'une étiquette (S22) ? Deux façons de descendre sont
   comparées : la coupe de graphe de la chaîne, et une fenêtre glissante sans réglage de lissage.
 - Auteur et branche : xelema, avec un agent, `exp/E019-descente-au-point`, partie de `exp/E018-pics-par-region`
-  (E018 n'est pas encore fusionnée dans la branche de la méthode).
+  (E018 n'était pas encore fusionnée dans la branche de la méthode à la date de la fiche. Elle l'a été le
+  2026-12-13.)
 - Origine : demande de xelema du 2026-12-13, après un essai exploratoire mené dans une conversation annexe, hors
   dépôt. Ses chiffres sont repris plus bas comme « déjà vus ».
 - Données : les deux sphères de calibration, `rock_d8`, `moka_pot_d8`, comme en E018. Plus un contrôle nouveau, la
@@ -2915,10 +2996,13 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   uv run python -m matseg.descente sphere_lambertian
   uv run python -m matseg.descente sphere_specular
   uv run python -m matseg.descente rock_d8
-  uv run python -m matseg.descente moka_pot_d8
-  uv run python -m matseg.descente moka_pot_d8 --points 50000
+  uv run python -m matseg.descente moka_pot_d8 --verite geometrique
+  uv run python -m matseg.descente moka_pot_d8 --points 50000 --verite geometrique
   uv run pytest
   ```
+
+  Depuis le 2026-12-15, la vérité par défaut de `moka_pot` est `labels_3`. Les ARI de cette fiche se rejouent
+  avec `--verite geometrique`.
 
   Les deux lancements de `moka_pot` ont été refaits au commit `f72a5a0`, qui passe la soupape en « sans avis »
   dans l'annotation (journal du 2026-12-13). Les étiquettes sont les mêmes, seuls les ARI bougent, de 0,002 au
@@ -3079,10 +3163,13 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   uv run python -m matseg.groupes sphere_lambertian
   uv run python -m matseg.groupes sphere_specular
   uv run python -m matseg.groupes rock_d8
-  uv run python -m matseg.groupes moka_pot_d8
-  uv run python -m matseg.groupes moka_pot_d8 --points 50000
+  uv run python -m matseg.groupes moka_pot_d8 --verite geometrique
+  uv run python -m matseg.groupes moka_pot_d8 --points 50000 --verite geometrique
   uv run pytest
   ```
+
+  Depuis le 2026-12-15, sans `--verite geometrique`, `moka_pot_d8` est noté contre `labels_3`. Les ARI de
+  `moka_pot` de cette fiche sont ceux de l'annotation géométrique.
 - Métriques : nombre de matériaux, part des points de chaque côté dans son matériau, ARI.
 - Sorties : `runs/E020_groupes/`. Par lancement : un fichier `.json`, les étiquetages (`.npz`) et une figure.
 - Résultats :
@@ -3713,9 +3800,9 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
     ancres et la tolérance d'un facteur 6 sont tenus sur le banc, pas sur le réel.
   - Cause probable, non vérifiée : sur MARTINE, un reflet saturé en pleine résolution puis moyenné en d8 est
     écrêté sans être marqué. Son amplitude apparente dépend alors de la part saturée du pixel. Le banc rend
-    directement en d8 et ne simule pas cet écrêtage (`docs/banc-synthese.md`, « Ce qui sépare le banc de
-    MARTINE »). S'y ajoutent les écarts de calibration des LED (8 à 16 % sur les LED basses) et les normales du
-    maillage scanné.
+    directement en d8 et ne simule pas cet écrêtage (`docs/banc-synthese.md` sur la branche
+    `feat/banc-synthese`, « Ce qui sépare le banc de MARTINE »). S'y ajoutent les écarts de calibration des LED
+    (8 à 16 % sur les LED basses) et les normales du maillage scanné.
   - E024 est prudente sur le réel (jamais trop de matériaux) mais ne sépare pas les deux sphères proprement.
   - Ce qui transfère d'E027 : les mesures, pas la décision. Les lobes trouvés sont physiquement plausibles (la
     sphère mate est entière d'un côté, `rock` reste d'une pièce), et la robustesse à la géométrie dégradée est la
@@ -3932,7 +4019,9 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   `deux_matieres` (rugosités 0,04 et 0,3, même F0, de part et d'autre d'un plan). Aucun rendu Blender.
 - Critères figés, pour chaque méthode et chaque géométrie : `une_matiere` en 1 matériau sous les trois colorations.
   `deux_matieres` : même nombre de matériaux sous les trois, ARI entre `A` et `B` d'au moins 0,9, et entre `A` et
-  `gris` d'au moins 0,9. Une méthode qui ne tient pas ce contrôle viole P1, quels que soient ses autres chiffres.
+  `gris` d'au moins 0,9. Une méthode qui ne tient pas ce contrôle n'est pas robuste à la
+  couleur, quels que soient ses autres chiffres. Depuis le 2026-12-15, P1 laisse l'albédo libre à toutes les
+  étapes, et ce contrôle mesure la robustesse de la segmentation (`PROJET.md`).
 - Témoin positif : la référence par la couleur (`couleur`, qui reçoit le vrai nombre) doit échouer sur
   `deux_matieres`. Si elle passait, le contrôle ne verrait pas la couleur.
 - Méthodes : E027, E031, et les variantes d'E033. Prévision : E027 et E031 échouent sur `lego_d8`, au moins sur
@@ -4459,7 +4548,9 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   | rock | 83 % | 189 et 28, puis 57 et 20 | 211 et 29, puis 83 et 18 | 221 et 16, puis 71 et 9 |
   | lego | 87 % | 415 et 51, puis 217 et 25 | 1 417 et 179, puis 474 et 53 | 644 et 125, puis 376 et 86 |
 
-  La descente adaptative divise par 2 à 6 les erreurs aux points exposés. Ce qui reste sur `s04` et sur ses
+  La descente adaptative divise les erreurs aux points exposés par 1,2 à 6,3 selon les cas (par 2,5 à 3,3 sur `s05`
+  et `rock`, mais seulement par 1,2 sur la calotte de `s04` et par 1,7 à 1,9 sur deux coupes de `lego`). Ce qui
+  reste sur `s04` et sur ses
   calottes vient surtout des points qui ne voient jamais le reflet : leur étiquette est une extrapolation. Sur
   `lego`, les erreurs restent aux points exposés : la preuve y est plus faible.
 - B2, banc Blender à 6 000 points, mIoU et nombre trouvé sur nombre vrai. Moyenne sur les 12 cas où toutes les
@@ -4544,7 +4635,8 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
 - B2 (test) : mIoU moyenne de 0,781 contre 0,706 pour E037 et 0,733 pour `e042_ps`, nombre juste 9/12. C3 tenu.
   Gains sur les frontières (`s01` 0,80, `s02a` 0,95, `s02b` 0,92, `s02c` 0,65), recul sur `s06a` (0,28 contre 0,33).
 - B3 (test) : un groupe sur `rock` et `lego`. `moka_pot` à 6 000 points : 0,507, contre 0,7125 pour E020 F. C4 non
-  tenu. L'hybride seul fait 0,501 : c'est la partie E016 qui ne se transpose pas, comme en E016 (ARI de 0,08).
+  tenu. L'hybride seul fait 0,501 : c'est la partie E016 qui ne se transpose pas, comme en E016 (ARI de 0,19 contre
+  l'annotation géométrique de la cafetière en E029, mIoU de 0,50).
 - Conclusion. La combinaison est la meilleure variante sur le contrôle et sur le banc Blender, mais elle échoue sur
   le seul objet réel à deux matériaux. Hors chaîne. Avant de la reprendre, comprendre pourquoi l'ajustement d'E016
   aux points exposés de `moka_pot` se trompe (forme du lobe réel, saturation, normales du maillage scanné).
@@ -4679,6 +4771,12 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
 - Vérification sur les 38 simulations et les 6 jeux de photos et densités. Les 396 étiquetages relus
   depuis les cartes redonnent les scores enregistrés. G1 est tenu, y compris les points sans annotation.
   Une égalité après rejet d'une coupe ne compte pas comme un progrès.
+- Conclusion. G1 tenu partout. G2 tenu sur `rock` et `lego` (baisse du pire ARI de 0,0148 au plus), non vérifié
+  sur les deux autres géométries. G3 non tenu : les erreurs aux points douteux montent de 29,5 % avec arêtes au
+  lieu de baisser de 30 %. G5 tenu aux deux densités, mais sur la cafetière la coupe pondérée est rejetée par le
+  garde-fou et revient à la base, donc sans apport démontré des arêtes. G4 non évalué faute des fichiers de
+  `synthetic-cluster` sur ce poste. Les arêtes restent hors chaîne et la couleur n'est pas essayée. Suite : S24,
+  rejouer E044 sur `s04` et `s05` et sur les rendus du banc dès qu'ils sont disponibles.
 
 ### E045. Jusqu'où peut aller une correction limitée aux points douteux ?
 
@@ -4881,9 +4979,10 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
     par le pixel) et les reflets larges (α = 0,4) demandent des zones 4 à 16 fois plus grandes. Au point seul,
     presque rien n'est séparable. La décision doit se prendre par zones, ce que font déjà E018 à E042
   - un point jamais exposé au reflet ne peut pas être séparé par son reflet, quelle que soit la méthode. Sous ce
-    dôme, c'est la moitié basse d'une sphère. C'est cohérent avec E043 (jusqu'à 36 % de la surface jamais exposée)
-    et avec la relecture d'E045 (erreurs aussi fréquentes aux points sûrs qu'aux points jamais exposés). Leur
-    étiquette ne peut venir que de la propagation. Une carte de confiance doit les marquer (Q16 l'autorise)
+    dôme, c'est la moitié basse d'une sphère. C'est cohérent avec E042 (diagnostic de la part exposée :
+    36 % de la surface de `s04` jamais exposée au reflet) et avec la relecture d'E045 (erreurs aussi fréquentes
+    aux points sûrs qu'aux points jamais exposés). Leur étiquette ne peut venir que de la propagation. Une
+    carte de confiance doit les marquer (Q16 l'autorise)
   - le palier à une vue est un problème de couverture : un point exposé y vaut presque autant qu'avec 84 vues,
     mais 5 % seulement des points le sont. Il faudra mettre en commun par régions (S22)
   - P8 : la disposition des LED joue surtout par la part de surface exposée
@@ -4953,7 +5052,9 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   Trois graines à 600 pas de 48 zones, 16 à 36 LED. 96 centres par pose, poses 1, 5, …, 81.
   Sur 6 048 centres, 5 652 avec au moins six mesures. Critère non tenu. GGX hors cône 62,31 %
   contre 62,86 % en physique, bascules 8,98 % contre 7,15 %. Beckmann 8,26 % contre 5,52 %.
-  La pénalité réduit les bascules (14,88 % en GGX sans pénalité). Un gain par LED tiré par zone
+  La pénalité réduit les bascules (14,88 % en GGX sans pénalité). Ces chiffres sont ceux de la première
+  exécution. À la relecture finale (`60fbddb`, voir E052 et `encodeur-spatial.md`), E051 donne GGX hors cône
+  62,53 %, bascules 9,34 % et 13,83 % sans pénalité, et le critère reste non tenu. Un gain par LED tiré par zone
   reste confondu avec le diffus. Tester un gain partagé et réestimé à l'échelle de la vue.
 
 ### E052. Correction des gains avec plusieurs voisinages d'une même vue
@@ -5002,6 +5103,8 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   à `d21d221`, `.venv/Scripts/python.exe -m pytest -q tests/test_ouverte.py`, 9 tests passés.
   Les deux teintes métalliques se distinguent au rendu et la projection annule un changement du
   diffus idéal sur les mesures communes. Reste à vérifier les matériaux hétérogènes.
+- Sorties : aucune, vérification par tests unitaires seulement. Le simulateur sert à E055. Les matériaux
+  hétérogènes restent à vérifier, aucune fiche ne reprend ce point à ce jour.
 
 ### E055. Signature apprise sans classes fixes
 
@@ -5012,7 +5115,8 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   pas, 172 800 paires générées. Pas 1 800 retenu. Test indépendant de 1 024 paires au cours de E056,
   partenaire correct devant un autre tiré au hasard dans 93,75 % des cas GGX et 88,67 % des cas Beckmann.
   Reprise à l'identique sur CPU, essai de sept pas interrompu au troisième. Le calcul à 14,3 M
-  ou 85,2 M de paramètres reste à lancer, voir le [guide](segmentation-ouverte.md).
+  ou 85,2 M de paramètres : le calcul à 14,3 M a été fait ensuite (voir la puce suivante). Celui à 85,2 M
+  reste à lancer, voir le [guide](segmentation-ouverte.md).
 - 2026-12-14, Mathis sur Vulcan, `sbatch outils/entrainer_e055.slurm moyen`.
   Les empreintes SHA-256 de `apprendre.py`, `metrique.py` et `materiaux_continus.py`
   correspondent à `0cc29fb` en fins de lignes LF. Journal et checkpoints chargés dans
@@ -5064,7 +5168,8 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
 
 - E056b reprend E037 à 6 000 points. Avant calcul, vérifier si le même choix se produit
   à 20 000, sans changer les seuils et en gardant la soupape hors des points notés.
-- `954493d`, `.venv/Scripts/python.exe -u -m matseg.partition_ouverte ../../derived/mesures/moka_pot_d8_50000 --points 20000 --controle-pics --sortie runs/E056/densite`
+- `954493d`, `.venv/Scripts/python.exe -u -m matseg.partition_ouverte "$MATERIALS_SEG_DATA/derived/mesures/moka_pot_d8_50000" --points 20000 --controle-pics --sortie runs/E056/densite`
+  (sous PowerShell : `"$env:MATERIALS_SEG_DATA/derived/mesures/moka_pot_d8_50000"`)
   puis `.venv/Scripts/python.exe -c "from matseg.noter_ouverte import noter,Path; noter(Path('runs/E056/densite'))"`.
   E037 à nouveau retenue, deux groupes, mIoU 0,839 et ARI 0,780 sur 19 296 points annotés.
 
@@ -5131,7 +5236,7 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
 
 - Questions avant calcul. Sur `moka_pot`, que deviennent les scores d'E029 contre les labels relus en 3 matières
   (aluminium, plastique noir, laiton) ? L'ordre des méthodes change-t-il ? Sur `sneakers` (16 matières actives,
-  toutes blanches), une méthode de la branche sépare-t-elle quelque chose ?
+  surtout blanches), une méthode de la branche sépare-t-elle quelque chose ?
 - Claude à la demande de xelema, branche `exp/E058-labels-relus` partie de `methode/ajustement-physique`
   (`09f8ddf`), le 2026-12-14.
 - Données : tables d'E029 sur le disque de xelema (`moka_pot_d8_50000`, `sneakers_d4_50000`). Labels version 1
@@ -5237,7 +5342,7 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
 
   ```powershell
   .venv\Scripts\python.exe -u -c "from matseg import banc_cluster as b; [print(b.table(n,6000)[1]) for n in ('s06b_rugosite_variable','s07_bol')]"
-  .venv\Scripts\python.exe -u -m matseg.partition_ouverte ../../derived/mesures/synthetic-cluster/s06b_rugosite_variable_d8_6000 ../../derived/mesures/synthetic-cluster/s07_bol_d8_6000 --poids runs/E055/moyen-g55/meilleur.pt --sortie runs/E059/complement
+  .venv\Scripts\python.exe -u -m matseg.partition_ouverte "$env:MATERIALS_SEG_DATA/derived/mesures/synthetic-cluster/s06b_rugosite_variable_d8_6000" "$env:MATERIALS_SEG_DATA/derived/mesures/synthetic-cluster/s07_bol_d8_6000" --poids runs/E055/moyen-g55/meilleur.pt --sortie runs/E059/complement
   $env:OPENBLAS_NUM_THREADS="1"
   .venv\Scripts\python.exe -u -m matseg.couverture_ouverte predire
   .venv\Scripts\python.exe -u -m matseg.couverture_ouverte noter
@@ -5449,7 +5554,7 @@ les rejouer à ces commits, lancer les commandes depuis la racine du dépôt.
   ```powershell
   .venv\Scripts\python.exe -u -m donnees assurer martine sneakers --tiers d4
   .venv\Scripts\python.exe -u -m matseg.mesures --objet sneakers --tier d4 --points 50000
-  .venv\Scripts\python.exe -u -m matseg.partition_ouverte ../../derived/mesures/sneakers_d4_50000 --poids runs/E055/moyen-g55/meilleur.pt --sortie runs/E061/photos
+  .venv\Scripts\python.exe -u -m matseg.partition_ouverte "$env:MATERIALS_SEG_DATA/derived/mesures/sneakers_d4_50000" --poids runs/E055/moyen-g55/meilleur.pt --sortie runs/E061/photos
   ```
 
 - `61882c9`. Pour chaque valeur de `$serie` dans `reserve`, `photos`,
@@ -6021,8 +6126,10 @@ Les lots, les valeurs réservées et le bloc de graines 30001 à 30999 sont dans
 branches du dépôt le 2026-12-15. Les critères sont des propositions expérimentales.
 Budget de réglage commun : chaque variante comparée dispose au plus de huit réglages
 évalués sur le développement, tous listés dans la fiche avec leurs scores, y compris
-ceux qui ne sont pas retenus. Dans tout le code nouveau de S30, la graine du bruit de A2
-vaut la graine du bruit + 50 000. Aucune chaîne ne reçoit K.
+ceux qui ne sont pas retenus. Prévu pour le code nouveau de S30 : la graine du bruit de A2
+vaudra la graine du bruit + 50 000 (règle du manifeste, à confirmer). Pas encore appliqué :
+E079 réutilise les simulateurs d'E074 et d'E069 avec leur ancienne règle (graine + 100 sur
+les plaques, graine + 1 sur les surfaces). Aucune chaîne ne reçoit K.
 
 ### E076. Comparer les représentations fréquentielles sur une vue
 
@@ -6069,7 +6176,8 @@ vaut la graine du bruit + 50 000. Aucune chaîne ne reçoit K.
   phase entre les deux moitiés de LED, critère d'E074 sur les deux scènes à frontière.
   Rapporter le recouvrement des directions entre moitiés.
 - Sorties : `runs/E077/`.
-- État : non lancé. Dépend du choix de représentation d'E076.
+- État : non lancé tel quel. Dépend du choix de représentation d'E076. L'essai exploratoire E077a (voir plus
+  bas) en a traité une partie, sans comparer les représentations d'E076.
 
 ### E078. Apport propre des fréquences face aux méthodes spatiales
 
@@ -6090,7 +6198,7 @@ vaut la graine du bruit + 50 000. Aucune chaîne ne reçoit K.
 - Sorties : `runs/E078/`.
 - État : non lancé.
 
-### E079. Ce que le découpage permet encore de retrouver
+### E079. Ce que le découpage permet encore de retrouver (fiche préalable, résultats dans la fiche E079 S30 plus bas)
 
 - Question : une fusion idéale pourrait-elle récupérer les matières après le découpage
   initial, et quel découpage perd le moins de frontières ?
@@ -6110,9 +6218,10 @@ vaut la graine du bruit + 50 000. Aucune chaîne ne reçoit K.
 - Décision : règle du plan, sans seuil chiffré fixé à l'avance. Une frontière perdue dès
   ce stade oriente vers une échelle plus fine ou une redécoupe locale.
 - Sorties : `runs/E079/`.
-- État : lancé le 2026-12-15 sous une fiche détaillée, écrite avant calcul,
-  qui précise et resserre celle-ci (une vue, plaques et surfaces seulement). Voir la fiche
-  « E079. S30, ce qu'une fusion parfaite retrouverait après le découpage », plus bas.
+- État : fait le 2026-12-15, sous une fiche détaillée écrite avant calcul, qui précise et resserre
+  celle-ci (une vue, plaques et surfaces seulement). Résultats dans la fiche « E079. S30, ce
+  qu'une fusion parfaite retrouverait après le découpage », plus bas, et dans
+  `fusion-ideale-e079.md`. Le palier sur photographie reste à faire.
 
 ### E080. Laisser l'albédo intervenir dans la fusion
 
@@ -6130,7 +6239,7 @@ vaut la graine du bruit + 50 000. Aucune chaîne ne reçoit K.
   journal des fusions et redécoupes. Comparer B à A et D à C pour le découpage, C à A et
   D à B pour la fusion.
 - Sorties : `runs/E080/`.
-- État : non lancé. Dépend d'E079.
+- État : non lancé. E079 est fait en simulation (voir sa fiche), E080 peut partir de régions de 2 mm.
 
 ### E081. Combiner les deux idées et décider
 
@@ -6214,15 +6323,18 @@ vaut la graine du bruit + 50 000. Aucune chaîne ne reçoit K.
   doit tenir AUC ≥ 0,95 sur la réserve et réussir le piège sans fausse frontière sur les
   scènes d'impression seule, mieux que l'énergie aveugle à l'éclairage et que le témoin E074b.
 
-- Résultat E077a, 2026-12-15, commit `12d6338`, 2 616 cas de développement et 5 208 de réserve.
-  [Bilan](impression-et-relief-e077a.md). La variation selon la LED sépare l'impression du relief,
+- Résultat E077a, 2026-12-15, calcul à `12d6338`, correctif d'agrégation des AUC et bilan à `9e485f5`,
+  2 616 cas de développement et 5 208 de réserve. Commandes dans
+  [le bilan](impression-et-relief-e077a.md#reproduire), sorties dans `runs/E077a/`, environ 3 h 30 sur
+  quatre cœurs. [Bilan](impression-et-relief-e077a.md). La variation selon la LED sépare l'impression du relief,
   pas la fréquence : l'énergie aveugle à la LED donne une AUC impression contre relief de 0,000.
-  Sur l'intensité brute, Gabor complexe et ondelettes signées atteignent 1,000 sur la réserve,
+  Sur l'intensité brute, Gabor complexe atteint 1,000 sur la réserve et les ondelettes signées 0,998 à 1,000,
   l'énergie seule (Fourier, énergie de Gabor) 0,53 à 0,62. Sur le résidu, toutes les représentations
   atteignent 1,000, sans fausse frontière sur l'impression seule avec Gabor et Fourier (192/192).
-  Les frontières sont trouvées mais débordent de 1 à 3 mm : piège réussi 216/1152 au mieux
-  (ondelettes sur le résidu) contre 452/1152 pour le témoin E074b. Saturation et recalage d'un pixel
-  font prendre l'impression pour du relief. Critère non tenu, aucune mesure fréquentielle retenue.
+  Les frontières sont trouvées mais débordent de 1 à 3 mm : piège réussi 233/1152 au mieux
+  (ondelettes signées sur l'intensité, 216/1152 sur le résidu) contre 452/1152 pour le témoin E074b.
+  Saturation et recalage d'un pixel font prendre l'impression pour du relief. Critère non tenu,
+  aucune mesure fréquentielle retenue.
   Revoir le placement des frontières (E078) et normaliser par la couverture angulaire.
 
 ### E079. S30, ce qu'une fusion parfaite retrouverait après le découpage
@@ -6449,12 +6561,13 @@ ou des extraits, sauf mention :
 l'impression du relief en simulation, mais les frontières débordent. Avant E078, tester un
 placement relatif des frontières sur le développement, puis faire E076.
 
-**[S30, idées de Mathis](plan-s30-idees-mathis.md)**. Préparer sur les mêmes scènes
-le diagnostic de fusion idéale et le test de l'impression face au relief. Puis croiser
-les usages de l'albédo et l'apport des fréquences. Les numéros E076 à E082 sont proposés.
+**[S30, idées de Mathis](plan-s30-idees-mathis.md)**. Le diagnostic de fusion idéale (E079)
+et l'essai de l'impression face au relief (E077a) sont faits en simulation, avec leur code
+dans `matseg/`. Restent E076, E077 selon sa fiche, E078, puis E080 à E082, en croisant les
+usages de l'albédo et l'apport des fréquences. Les numéros E076 à E082 sont proposés.
 Lots et graines figés dans le [manifeste du lot réservé](lot-reserve-s30.md) et les
-fiches E076 à E082. Faire confirmer les quatre points ouverts du manifeste, puis écrire
-le code de S30 sur le développement. Maintenir les réserves MARTINE de S29.
+fiches E076 à E082. Faire confirmer les cinq points ouverts du manifeste avant le gel.
+Maintenir les réserves MARTINE de S29.
 E079 fait (simulation à une vue) : la fusion idéale garde presque toute l'aire et perd
 les limites décalées par la peinture et les pièces de moins de 1 %. Prochain essai de
 la voie A : E079 sur une vue réelle de la cafetière, puis E080 à partir de régions de 2 mm.
@@ -6606,4 +6719,5 @@ scores sur tous les points et isoler aussi ceux sans mesure. Pour E038, tester e
 - relire le choix de la chaîne révisée par défaut (décision du 2026-12-12)
 - décider où tournent les calculs lourds, cluster Vulcan ou GPU loués, et le porter au socle
 - figer Q18
-- cocher dans la bibliographie les articles lus : aucune case ne l'est
+- cocher dans la bibliographie les autres articles lus, à mesure (seuls Polzehl et Spokoiny, SAMa et Kaplanyan et al.
+  le sont au 2026-12-15)

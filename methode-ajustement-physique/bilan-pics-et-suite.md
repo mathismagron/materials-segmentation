@@ -17,7 +17,9 @@ la chaîne par défaut, elle-même encore expérimentale.
 
 Un plastique imprimé en deux couleurs doit recevoir une seule étiquette. Deux matériaux de même couleur doivent
 pouvoir être séparés. On observe donc comment chaque point réagit quand la LED et la vue changent.
-La couleur diffuse doit être ignorée. La teinte du reflet d’un métal et le relief fin comptent.
+Deux points de même matériau peuvent avoir des couleurs différentes, mais le socle autorise l’albédo à toute étape
+(P1, 2026-12-15). Les variantes E037 à E043 ne s’en servent pas, par choix de méthode.
+La teinte du reflet d’un métal et le relief fin comptent.
 Une variation de rugosité au sein d’une matière ne suffit pas à la scinder.
 
 Le [socle du projet](https://github.com/mathismagron/materials-segmentation/blob/e7470875f20e7e32c6686557b8a3b11ba0eb111c/PROJET.md#L20-L122) autorise les photos calibrées et le modèle 3D.
@@ -93,9 +95,8 @@ Le masque d’exposition et le nombre de pics `K` restent identiques. La valeur 
 
 > Travaille dans `methode-ajustement-physique/`. Lis dans l’ordre [AGENTS.md](https://github.com/mathismagron/materials-segmentation/blob/e7470875f20e7e32c6686557b8a3b11ba0eb111c/AGENTS.md),
 > [PROJET.md](https://github.com/mathismagron/materials-segmentation/blob/e7470875f20e7e32c6686557b8a3b11ba0eb111c/PROJET.md), [README.md](https://github.com/mathismagron/materials-segmentation/blob/e7470875f20e7e32c6686557b8a3b11ba0eb111c/methode-ajustement-physique/README.md) et [TRACKER.md](https://github.com/mathismagron/materials-segmentation/blob/e7470875f20e7e32c6686557b8a3b11ba0eb111c/methode-ajustement-physique/TRACKER.md)
-> sur la branche à jour. Vérifie que les fiches E044 à E047 et leur code sont présents.
-> S’ils manquent encore sur `methode/ajustement-physique`, récupère-les depuis
-> `exp/E044-controle-aretes` sur ta branche de tâche avant de poursuivre.
+> sur la branche à jour. Les fiches E044 à E047 et leur code sont dans `methode/ajustement-physique`
+> (fusion 4257f12, branche de tâche supprimée). Pars de cette branche à jour.
 > Les liens de cette note figent le [point de départ e747087](https://github.com/mathismagron/materials-segmentation/blob/e7470875f20e7e32c6686557b8a3b11ba0eb111c/methode-ajustement-physique/TRACKER.md#L4531-L4555).
 > Vérifie les données MARTINE via `MATERIALS_SEG_DATA`. Les sorties `runs/` sont locales.
 > Suis les règles de branchement du dépôt. Avant tout calcul, inscris la question S25,
@@ -121,9 +122,11 @@ Le masque d’exposition et le nombre de pics `K` restent identiques. La valeur 
 
 ## Après ce diagnostic
 
-1. **Vérifier le transfert.** Faire relire l’annotation et réserver un nouvel objet à plusieurs matières
-   pour une évaluation indépendante. Rejouer les contrôles de couleur et de bruit. Compléter E044 sur
-   les deux géométries et les rendus manquants dès que le banc est disponible.
+1. **Vérifier le transfert.** L’annotation de la cafetière est relue (labels en trois matières, vérité par défaut
+   depuis le 2026-12-15, Q19) et E058 montre que l’ordre des méthodes ne change pas. `plate` et `straw_hat` sont
+   réservés en d8 (S29), mais leurs préannotations ne suffisent pas pour une validation indépendante.
+   Rejouer les contrôles de couleur et de bruit. Compléter E044 sur les deux géométries et
+   les rendus manquants dès que le banc est disponible.
 2. **Traiter les erreurs de comptage.** Deux pistes restent à discuter. La première enrichit la signature
    physique avec la répartition angulaire des pics, la teinte du reflet métallique et le relief local.
    La seconde entraîne un petit encodeur par point en simulation. Il devrait rapprocher les mesures

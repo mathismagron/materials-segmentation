@@ -98,6 +98,12 @@ qui suit son doute. Chaque point placé ainsi est marqué dans la carte de confi
 Cette lecture concerne le socle. Elle se propose par une branche `docs/...` partie de `main`, après E044 et selon
 ses résultats. Elle n'est pas appliquée ici.
 
+**Statut au 2026-12-19 : cette lecture de P1 n'est pas proposée au socle.** Les essais E044 à E047 ne l'ont pas
+justifiée (décision du 2026-12-14), et la décision du 2026-12-15 (S30) autorise l'albédo à toute étape, y compris la
+fusion et le choix du nombre de matériaux, ce qui remplace la restriction envisagée ici. La phrase du paragraphe 1
+(« C'est la lumière qui décide (P1) ») se lit de la même façon, comme un choix de conception des variantes E044 et
+non comme une lecture de P1. Le texte ci-dessus est gardé pour l'historique.
+
 ## 6. Ce que la piste ne règle pas
 
 - Une frontière de matière sans contour dans une zone jamais exposée reste introuvable. La carte de confiance le dit.

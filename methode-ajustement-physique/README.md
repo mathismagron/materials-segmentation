@@ -33,8 +33,8 @@ Aucune mesure fréquentielle n'entre dans la chaîne.
 couleur puis regrouper les régions par matériau, et mesurer les fréquences spatiales sous
 plusieurs éclairages. Comparer l'apport de l'albédo au découpage, à la fusion et aux deux.
 Plan proposé, sans changement de la chaîne par défaut.
-Le [lot synthétique réservé](lot-reserve-s30.md) et les fiches E076 à E082 sont écrits,
-avant tout calcul.
+Le [lot synthétique réservé](lot-reserve-s30.md) et les fiches E076 à E082 sont écrits.
+Deux essais ont des résultats, E077a (exploratoire) et E079. Les autres ne sont pas lancés.
 
 **[E079, borne de la fusion parfaite](fusion-ideale-e079.md)**, simulation à une vue.
 Après un découpage en régions de 2 à 8 mm, une fusion idéale retrouverait au moins 95,8 %
@@ -142,7 +142,7 @@ expérimentaux. E016 reste la chaîne par défaut. Voir les [fiches et commandes
 | Comparaison de toutes les méthodes sur le banc du cluster | E026. Aucune ne gagne partout. Meilleure existante : E024 (mIoU moyenne de 0,764) |
 | Lobe par point à amplitude libre, nombre par les ancres | E027 (`matseg/lobes.py`), réglée sur le banc : 0,849. Données non vues (E028, E029) : meilleure mIoU sous géométrie dégradée, mais sur-segmente le réel. Hors chaîne |
 | Nombre de matériaux décidé contre des placebos de l'objet | E030 (fusion des groupes d'E027) puis E031 (fusion de petites régions), `matseg/placebo.py`. Règlent la sur-segmentation des surfaces brillantes réelles. E031 sépare les deux sphères (0,98) et `moka_pot` (0,64), mais coupe `lego` par la couleur. Non validées, hors chaîne. Note : `piste-decision-auto-calibree.md` |
-| Contrôle par changement de couleur | E032 (`matseg/controle_couleur.py`), obligatoire pour toute méthode. Seule E018 le tient sur les deux géométries. E020 suit la couleur. Les méthodes à lobe coupent une matière par la géométrie et basculent avec le bruit |
+| Contrôle par changement de couleur | E032 (`matseg/controle_couleur.py`), contrôle de robustesse à la peinture. Depuis le 2026-12-15 (socle, P1), il évalue la dépendance à la couleur et n'interdit pas l'usage de l'albédo. Seule E018 le tient sur les deux géométries. E020 suit la couleur. Les méthodes à lobe coupent une matière par la géométrie et basculent avec le bruit |
 | Diffus sans couleur par construction | E033 à E035 (`matseg/invariant.py`). Ferme la fuite par la forme du diffus (test unitaire), pas l'effet du bruit. Ne tiennent pas le contrôle |
 | Frontière et bruit de mesure | E036. Les deux plastiques peuvent aboutir à un seul groupe stable. Le témoin sans image mesure la contribution du découpage par position |
 | Pics corrigés par angle | E037 (`matseg/pics_angles.py`). Bon nombre de groupes sur 24 simulations, ARI insuffisant pour les deux coupes sur chaque forme. Hors chaîne |
@@ -151,6 +151,12 @@ expérimentaux. E016 reste la chaîne par défaut. Voir les [fiches et commandes
 | Frontière adaptative et combinaison avec E016 | E042 et E043 (`matseg/pics_adaptatifs.py`). Le nombre vient des pics, la frontière d'une descente par propagation et séparation, ou d'E016 aux points exposés. Meilleures sur le contrôle et le banc, recul sur `moka_pot`. Hors chaîne |
 | Borne de séparabilité sous le dôme | E048 (`matseg/separabilite.py`). Simulation par point sur une sphère, sans données. Écart minimal séparable selon la taille de zone, les défauts de modèle et le dispositif (Q15, P8). Hors chaîne |
 | D à H. Encodeur appris, hybride, palier à une vue, validation, références | E050 à E052, classification binaire simulée. E054 à E056, segmentation multivue sans K fourni. Validation indépendante sur photos à faire |
+| Données partagées et labels relus | E057 (banc et réels lus depuis Hugging Face, mêmes prédictions), E058 (méthodes d'E029 renotées contre les labels relus de `moka_pot`, `sneakers` en nouveau cas, laiton jamais séparé). Hors chaîne |
+| Segmentation ouverte, signatures et vote | E059 à E062 (`matseg/couverture_ouverte.py`, `modes_couverts.py`). Couverture du reflet, vérification des modes, propagation. Gain sur six cas simulés (ARI de 0,771 à 0,937), aucun sur photos. Hors chaîne |
+| Stabilité entre vues, confirmation par les pics | E063 à E067. E066 donne mIoU de 0,617 sur la cafetière (0,928 sans le laiton). Hors chaîne |
+| Contrôles S29 | E068 à E075b. E066 dépasse E037 à 6 000 points (ARI de 0,873 contre 0,624) et recule à 20 000 (0,768 contre 0,805). Mesure de la trame, petites inclusions. E016 reste la chaîne par défaut |
+| S30, impression et relief | E077a (`matseg/impression_s30.py`), exploratoire. La variation selon la LED sépare impression et relief, les frontières débordent de 1 à 3 mm. Critère non tenu |
+| S30, borne de la fusion parfaite | E079 (`matseg/fusion_ideale_s30.py`). Simulation à une vue, A_max au moins 0,958. E076, E077, E078, E080, E081, E082 écrites, non lancées |
 
 Deux chaînes existent dans `matseg/chaine.py` :
 
@@ -180,7 +186,7 @@ Les deux scènes cibles ont servi au développement. Le transfert aux photos res
 | `matseg/pics_locaux.py`, `matseg/pics_verifies.py` | Découverte locale des profils et variante avec vérification physique par point |
 | `matseg/banc_exr.py`, `comparer_exr.py`, `noter_exr.py`, `planche_exr.py` | Préparation des données, prédiction, évaluation séparée et comparaison visuelle dans le module `matseg` |
 | [Catalogue des méthodes](catalogue-des-methodes.md) | Chaque méthode de la branche : mesure, décision, code, forces, défauts. Lecture du tableau de bord, protocole pour proposer une amélioration, pistes relevées |
-| [Tableau de bord](tableau-de-bord.md), `tableau-de-bord.json` | Notes par capacité et par jeu (banc, géométrie dégradée, réel), à côté de « tout en un groupe ». Généré par `matseg/tableau_de_bord.py` |
+| [Tableau de bord](tableau-de-bord.md), `tableau-de-bord.json` | Notes par capacité et par jeu (banc, géométrie dégradée, réel), à côté de « tout en un groupe ». Généré par `matseg/tableau_de_bord.py`. Version commitée du 2026-12-13, sans E033 à E037 que le générateur sait noter, ni `sneakers` |
 | `matseg/reel.py` | E029 : toutes les méthodes sur les objets réels de MARTINE, même lanceur et même notation que le banc |
 | `matseg/verites_moka.py` | E058 : les prédictions de `reel` sur `moka_pot` notées contre l'annotation géométrique et les labels relus, en 2 et 3 matières |
 | `matseg/banc_cluster.py` | E026 et E028 : lecture du banc au format de MARTINE, toutes les méthodes sur les mêmes mesures, notation et bilan |
@@ -195,7 +201,33 @@ Les deux scènes cibles ont servi au développement. Le transfert aux photos res
 | `matseg/densite_contours.py` | E046, densité et voisinage. E047, échange des taux cibles et comparaison sur les points communs |
 | `outils/reduire_table.py` | Table réduite aux points tirés, lue en flux sur le montage de la VM. Toutes les colonnes depuis E042 |
 | `matseg/invariant.py` | E033 à E035 : diffus retiré sans couleur, lobe gris, gains des LED estimés sur l'objet |
-| `outils/` | Copie fiable des tables depuis le montage de la VM (lectures courtes sans erreur) |
+| `outils/copier_table.py` | Copie fiable des tables depuis le montage de la VM (lectures courtes sans erreur). Les autres fichiers de `outils/` (`audit_apprentissage.py`, `pilote_e053.slurm`, `entrainer_e055.slurm`, `suivi_e055.py`, `evaluer_e056.ps1`) sont décrits avec leur expérience, dans les lignes de E049 à E056 |
+| `outils/audit_apprentissage.py`, `matseg/sonde.py` | E049 : inventaire des données et couverture. E050 : sonde supervisée à une vue |
+| `matseg/simulation_locale.py` | E051 : simulateur de voisinages à une vue (zones, lobes GGX et Beckmann, nuisances), sans données externes. Sert à l'entraînement et à l'évaluation de l'encodeur |
+| `matseg/encodeur_local.py` | E051 : descripteurs photométriques sans ordre des LED et encodeur à deux échelles (point seul, voisinage). Hors chaîne |
+| `matseg/gains_locaux.py` | E052 : correction relative des gains des LED d'une pose, sans lire les labels. Utilisé par `evaluer_local.py` |
+| `matseg/entrainer_local.py`, `matseg/evaluer_local.py`, `matseg/pilote_local.py`, `outils/pilote_e053.slurm` | E051 à E053 : entraînement CPU, évaluation appariée, pilote Vulcan préparé (voir `encodeur-spatial.md`) |
+| `matseg/materiaux_continus.py`, `matseg/apprendre.py`, `matseg/metrique.py`, `outils/entrainer_e055.slurm`, `outils/suivi_e055.py` | E054 et E055 : simulateur de matériaux continus, entraînement de la signature à 128 valeurs, suivi sur Vulcan |
+| `matseg/partition_ouverte.py`, `matseg/noter_ouverte.py`, `matseg/planche_ouverte.py`, `matseg/objet_inedit.py`, `outils/evaluer_e056.ps1` | E056 à E056e : partition sans K fourni (option `--e061`), notation séparée, ellipsoïde inédit |
+| `matseg/couverture_ouverte.py`, `matseg/saturation_ouverte.py`, `matseg/planche_couverture.py` | E059, E059c : couverture du reflet, mesures saturées |
+| `matseg/couleur_ouverte.py` | E059b : protocole de recoloration d'E032 appliqué à la segmentation ouverte (table simulée, contrôle). Réutilisé par E059, E060 et E063 |
+| `matseg/acquisitions_s27.py`, `matseg/diagnostic_s27.py`, `matseg/profils_modes.py`, `matseg/modes_couverts.py`, `matseg/evaluer_modes.py`, `matseg/choix_modes.py`, `matseg/controle_nombre.py`, `matseg/bilan_appuis.py`, `matseg/classement_appuis.py`, `matseg/planche_s27.py` | S27, E060 à E062d : signatures, centres, vérification des modes, propagation, nombre de matières variable |
+| `matseg/vues_s28.py`, `matseg/contrastes.py`, `matseg/groupes_stables.py`, `matseg/cohesion.py`, `matseg/selection_s28.py`, `matseg/partition_s28.py`, `matseg/evaluer_s28.py`, `matseg/confirmation.py`, `matseg/valider_s28.py`, `matseg/temoins_s28.py`, `matseg/explorer_s28.py`, `matseg/essais_s28.py`, `matseg/planche_s28.py` | S28, E063 à E067 : contrastes répétables, règle de sélection figée, confirmation par les pics (E066), témoins |
+| `matseg/stabilite_s29.py`, `bascule_s29.py`, `courbes_s29.py`, `noter_s29.py`, `temoins_s29.py`, `couleurs_s29.py`, `ajout_s29.py`, `representant_s29.py`, `inclusions_s29.py`, `petits_modes.py`, `trame_s29.py`, `trame_affine.py`, `phase_s29.py`, `secteurs_s29.py`, `facteurs_s29.py`, `planche_s29.py` | S29, E068 à E075b : un module par essai, correspondance dans [controles-s29.md](controles-s29.md#reproduire) |
+| `matseg/impression_s30.py`, `matseg/bilan_e077a.py` | E077a : impression contre relief en simulation, bilan sur la réserve |
+| `matseg/fusion_ideale_s30.py` | E079 : sursegmentation sur une vue et borne de la fusion parfaite. `uv run python -m matseg.fusion_ideale_s30 predire`, `noter`, `synthese` |
+| [Plan S30, idées de Mathis](plan-s30-idees-mathis.md) | Plan de S30 : découper par couleur puis regrouper, fréquences spatiales, usages de l'albédo. Fiches E076 à E082 |
+| [Lot réservé de S30](lot-reserve-s30.md) | Manifeste du lot synthétique réservé, familles, graines 30001 à 30999, règle d'ouverture unique |
+| [Impression et relief, E077a](impression-et-relief-e077a.md) | Bilan exploratoire et commandes de `matseg/impression_s30.py` et `matseg/bilan_e077a.py` |
+| [Fusion idéale, E079](fusion-ideale-e079.md) | Rapport et commandes de la borne de la fusion parfaite (`matseg/fusion_ideale_s30.py`) |
+| [Contrôles S29](controles-s29.md) | Bilan de E068 à E075b, tableau des commits et commandes de reproduction |
+| [Revue après E067](revue-e067-martine.md) | Évaluation des essais S27 et S28 et plan de contrôles sur MARTINE |
+| [Segmentation ouverte](segmentation-ouverte.md) | Guide de E054 à E059 : encodeur métrique, partition sans K, Transformer entraîné sur Vulcan |
+| [Signatures et regroupement](signatures-et-regroupement.md) | S27, E060 à E062 : signatures, centres, vote et propagation |
+| [Stabilité entre vues](stabilite-entre-vues.md) | S28, E063 à E067 : contrastes répétables, confirmation par les pics, export PLY |
+| [Diagnostic avant entraînement](diagnostic-entrainement.md) | E049 et E050 : données disponibles, sonde à une vue |
+| [Encodeur spatial et pilote Vulcan](encodeur-spatial.md) | E051 à E053 : voisinage, gains par pose, pilote GPU préparé |
+| [Bilan des pics et mission S25](bilan-pics-et-suite.md) | Bilan du 2026-12-14 sur les pics de reflet et mission à transmettre |
 | `matseg/placebo.py` | E030 et E031 : nombre de matériaux décidé par un gain sur poses réservées contre des coupes placebo de l'objet |
 | [Piste de décision auto-calibrée](piste-decision-auto-calibree.md) | État de l'art sur le choix du nombre de matériaux sous modèle faux, et proposition à l'origine d'E030 et E031 |
 | `matseg/lobes.py` | E027 : lobe de reflet par point à amplitude libre, candidats, ancres, propagation. Lanceur sur le réel (E028) |

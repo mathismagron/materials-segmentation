@@ -57,7 +57,7 @@ La voie apprise de la section 7.2 garde sa place, précisée au journal du 2026-
 | Géométrie dégradée | `s01` et `s03` avec un maillage bruité (5°) ou décimé et lissé | E028 |
 | Réel | Deux sphères de calibration, `rock`, `moka_pot` (annotation approximative), `lego` | E029, `matseg/reel.py` |
 | Tableau de bord | Notes par capacité et par jeu, à côté de « tout en un groupe » | `tableau-de-bord.md`, `matseg/tableau_de_bord.py` |
-| Contrôle par changement de couleur | Même objet, même bruit, trois colorations. Obligatoire pour toute méthode | E032, `matseg/controle_couleur.py` |
+| Contrôle par changement de couleur | Même objet, même bruit, trois colorations. Proposé comme contrôle obligatoire pour toute méthode, pas encore acté dans le socle | E032, `matseg/controle_couleur.py` |
 | Simulateur par point | Mesures simulées sur une géométrie réelle, sans rendu, en quelques secondes | `matseg/hors_famille.py`, `matseg/etape_b.py` |
 | Copie fiable des tables | Le montage du dossier de données renvoie parfois des lectures courtes sans erreur | `outils/` |
 
@@ -70,7 +70,7 @@ partitions identiques à 0,9 d'ARI près.
 
 | Méthode | Principe | Réel | Banc | Géométrie dégradée | Contrôle de couleur |
 |---|---|---|---|---|---|
-| E016 | Ajustement physique, nombre par l'énergie (chaîne par défaut) | 0,63 | 0,43 | 0,70 | non lancé (PyTorch absent de la VM) |
+| E016 | Ajustement physique, nombre par l'énergie (chaîne par défaut) | 0,63 | 0,43 | 0,70 | non lancé au 2026-12-13 (PyTorch absent de la VM), passé depuis en E036 sur `s04` et `s05` simulées : un groupe sur le plastique unique, deux groupes sur les 16 essais de coupe, 3 cas réussis sur 6 (plastiques uniques et coupes). Voir E036 et E038 |
 | E018 | Taux de pics par morceaux | 0,79 | 0,57 | 0,16 | **tient**. Deux plastiques retrouvés (ARI 0,98 et 0,93) |
 | E020 F | Taux de pics par fenêtres, modes | 0,80 | 0,73 | 0,47 | coupe un plastique quand il est coloré |
 | E020 P | Taux de pics par fenêtres, mélange | 0,79 | 0,65 | 0,47 | coupe un plastique et suit la couleur (ARI contre la couleur 0,28) |
@@ -145,8 +145,12 @@ Pas encore utilisé :
    devient prudent (E020, E031).
 4. **Les métaux colorés sans laisser passer la couleur diffuse** : le lobe gris d'E033 ferme la fuite mais perd or
    contre acier (Q14). Il faut une hypothèse « métal » à part, sans diffus.
-5. **Relief fin, rugosité variable, transparents** (S14, S17, P5) : pas commencés.
-6. **Vérité réelle** : relire `moka_pot`, annoter `sneakers`, `plate` et les briques transparentes de `lego`.
+5. **Relief fin, rugosité variable, transparents** (S14, S17, P5) : rugosité variable testée sur `s06b` (E059),
+   relief fin et impression contre trame étudiés en simulation (E074 à E079, S30). S14 et S17 restent ouvertes.
+   Transparents pas commencés.
+6. **Vérité réelle** : `moka_pot` a ses labels relus (3 matières, Q19). `plate`, `straw_hat` et `sneakers` sont
+   annotés (Q12), mais pas validés indépendamment. Reste à faire valider ces annotations par une autre personne, et
+   à annoter les briques transparentes de `lego`.
 7. **Indépendance au dispositif et palier à une vue** (P8) : aucun second jeu essayé.
 
 ## 7. Perspectives
@@ -168,7 +172,9 @@ Propositions, dans l'ordre :
 
 ### 7.2 À moyen terme : un encodeur appris par point
 
-Pourquoi c'est la piste la plus prometteuse (proposition, rien n'est mesuré) :
+Pourquoi c'est la piste la plus prometteuse (proposition du 2026-12-13, depuis essayée en E049 à E056e : sonde à une
+vue, encodeur spatial, partition 3D par signatures, sans gain démontré sur photos, la séparation de la cafetière en
+E056 venant d'E037) :
 
 - **L'entrée est déjà là.** Pour un point : la liste de ses mesures, chacune décrite par ses angles par rapport à
   la surface (n·l, n·v, n·h, l·v, angle au reflet), ses drapeaux et son intensité, et éventuellement celles de quelques
@@ -221,8 +227,8 @@ Proposition à discuter. L'échéance vient de xelema (journal du 2026-12-13) et
 - La chaîne par défaut : E016 n'a pas été passée au contrôle, E018 le tient. Faut-il changer la référence de la
   branche ? Pas de décision prise ici.
 - Q13 (segmenteur d'images pré-entraîné), Q17 (où calculer : cluster ou GPU loués), le palier visé (3D d'abord).
-- Fusionner `exp/E030-decision-placebo` dans `methode/ajustement-physique`, et porter `feat/banc-synthese` dans le
-  socle.
+- Porter `feat/banc-synthese` dans le socle par une demande de fusion relue (pas encore fait).
+  `exp/E030-decision-placebo` est fusionnée dans `methode/ajustement-physique` depuis le 2026-12-13 (commit 6d2c249).
 
 ## 10. Reproduire les calculs de ce bilan
 
