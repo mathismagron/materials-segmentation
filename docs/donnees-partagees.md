@@ -228,8 +228,7 @@ Essais de bout en bout du 2026-12-14, sur le PC de développement :
 
 ## Format des labels des objets réels
 
-Le même que la vérité du banc de synthèse (`docs/banc-synthese.md`, sur la branche `feat/banc-synthese` tant qu'elle
-n'est pas fusionnée), pour qu'une évaluation lise les deux de la même façon. Après décompression :
+Le même que la vérité du banc de synthèse (`docs/banc-synthese.md`), pour qu'une évaluation lise les deux de la même façon. Après décompression :
 
 ```
 martine/<objet>/verite/

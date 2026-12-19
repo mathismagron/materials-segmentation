@@ -12,6 +12,11 @@ physique des matériaux) pour être au plus près des entrées réelles.
 Les sources d'objets 3D sont résumées plus bas. Celles de matériaux sont dans
 `docs/etat-de-l-art/jeux-de-materiaux-pbr.md`.
 
+Le banc de synthèse du 2026-12-13 (`docs/banc-synthese.md`, code dans `banc-synthese/`) applique ce savoir-faire au
+dispositif de MARTINE. Il corrige deux points de ce document : le dispositif simulé est celui de MARTINE (caméras de
+`rock`, 30 LED calibrées, plateau), et le décalage du centre optique se règle par `shift_x = −(pp_x + 0,5) / largeur`
+et `shift_y = (pp_y + 0,5) / largeur` (vérifié à 0,003 px près).
+
 ## Ce qu'un rendu doit produire
 
 Le but des données de synthèse est de disposer, sur des images comparables à celles d'un dispositif réel, d'une vérité
@@ -210,8 +215,9 @@ Ce qu'on en a appris (essais E002, E003 et E005) :
 
 ## Ce qui existe déjà
 
-Le dépôt contient une première version complète du générateur, sur la branche locale `feat/generateur-synthetique`
-(21 commits, rien de poussé, 116 tests). Elle a été écrite pour produire tout un corpus d'un coup, ce que le groupe
+Le dépôt contenait une première version complète du générateur, sur la branche locale `feat/generateur-synthetique`
+(21 commits, rien de poussé, 116 tests). Constaté le 2026-12-13 : cette branche n'existe plus dans le dépôt (aucune
+référence, aucun commit retrouvé). La liste ci-dessous ne décrit donc plus que ce qu'elle contenait. Elle a été écrite pour produire tout un corpus d'un coup, ce que le groupe
 a décidé de mettre de côté. On peut s'en servir comme réservoir de solutions déjà testées :
 
 - `synth/rig.py` : caméras OpenCV, intrinsèques, anneau de LED, matrice caméra Blender

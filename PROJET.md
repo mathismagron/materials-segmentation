@@ -172,7 +172,8 @@ Le détail, les résultats et les réserves de chaque méthode sont dans son dos
   - le dispositif : dôme de 30 LED calibrées, 84 poses, caméra, résolution, exposition, bruit
   - la physique des matériaux : plages réalistes de réflectance, matériaux courants des objets réels
 - Savoir-faire Blender (réglages de Cycles, une image par LED en un seul rendu, vérité terrain, conventions de caméra,
-  pièges) et sources d'objets 3D : `docs/generation-blender.md`. Sources de matériaux : le rapport
+  pièges) et sources d'objets 3D : `docs/generation-blender.md`. Cahier des charges et code du banc de synthèse :
+  `docs/banc-synthese.md` et `banc-synthese/`. Sources de matériaux : le rapport
   `docs/etat-de-l-art/jeux-de-materiaux-pbr.md`.
 
 ### MARTINE : données réelles
@@ -308,8 +309,9 @@ Les règles complètes sont dans `AGENTS.md`.
   `main`.
 - Les anciennes branches `docs/etat-de-l-art-methode`, `feat/mesures-par-point` et `exp/E010-etape-b` sont reprises
   en entier dans la branche `methode/ajustement-physique`.
-- Un ancien générateur de données de synthèse (V1 puis V2, abandonné le 2026-12-08) existe sur une branche locale non
-  poussée, `feat/generateur-synthetique`. Son savoir-faire est résumé dans `docs/generation-blender.md`.
+- Un ancien générateur de données de synthèse (V1 puis V2, abandonné le 2026-12-08) avait existé sur une branche
+  locale `feat/generateur-synthetique`, aujourd'hui disparue (`docs/generation-blender.md`). Le générateur actif du
+  banc de synthèse vit dans `banc-synthese/` (`docs/banc-synthese.md`).
 
 ## Décisions actées du socle
 
