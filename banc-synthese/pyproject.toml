@@ -1,0 +1,26 @@
+[project]
+name = "banc-synthese"
+version = "0.1.0"
+description = "Banc de synthèse Blender au dispositif de MARTINE, vérité terrain par matériau (BE PBI 3D)"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "embreex>=4.4.0.post1",
+    "fast-simplification>=0.1.9",
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.5",
+    "openexr>=3.5.5",
+    "pillow>=11.0.0",
+    "rtree>=1.4.1",
+    "scipy>=1.18.1",
+    "shapely>=2.2.0",
+    "trimesh>=5.2.4",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
