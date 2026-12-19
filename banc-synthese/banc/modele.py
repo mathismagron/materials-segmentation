@@ -30,6 +30,11 @@ class Materiau:
     ombre_transparente: bool = False
     transmission_ombre: float = 0.92
     force_normales: float = 1.0
+    plage_rugosite: tuple = ()
+    usure: float = 0.0
+    micro_grain: float = 0.0
+    echelle_grain: float = 2.0
+    utiliser_arm: bool = True
 
 
 @dataclass

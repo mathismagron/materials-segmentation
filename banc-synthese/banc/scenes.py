@@ -353,7 +353,7 @@ SCENES = {s.__name__: s for s in (s00_sphere_mate, s00_sphere_brillante, s01_sph
                                   s06b_rugosite_variable, s07_bol)}
 
 from banc.scenes_realistes import SCENES_REALISTES
-from banc.scenes_polyhaven import SCENES_POLYHAVEN
+from banc.scenes_objets import SCENES_OBJETS
 
 SCENES.update(SCENES_REALISTES)
-SCENES.update(SCENES_POLYHAVEN)
+SCENES.update(SCENES_OBJETS)

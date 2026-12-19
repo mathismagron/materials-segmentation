@@ -15,8 +15,8 @@ import trimesh
 from scipy.ndimage import uniform_filter, distance_transform_edt
 
 from banc.commun import (N_LED, OBJET_MODELE, bruit_tier, dossier_vue, ecrire_exr, intrinseques_tier, lire_exr,
-                         marge_fond, martine, synthetique)
-from banc.verifier import verite_pose
+                         lire_sfm, marge_fond, martine, synthetique)
+from banc.verifier import rayons_pixels, verite_pose
 
 N_POINTS_GT = 1_000_000
 
@@ -132,6 +132,35 @@ def finaliser_pose(nom, k):
     return k, [int(j) for j in images_noires(images, noire, masque)]
 
 
+def ecrire_materiau_sous_verre(dossier, verite, desc, g, poses):
+    """Pour les scènes qui contiennent du verre : écrit `materiau_sous_verre.png` par pose, égal à `materiau.png` hors
+    verre et au premier matériau non vitré rencontré le long du rayon droit caméra sur les pixels de verre (0 si rien
+    d'opaque derrière). Approximation sans réfraction : juste sur une vitre fine, décalée sur une lentille courbe."""
+    verre_ids = [i + 1 for i, m in enumerate(desc["materiaux"]) if m.get("verre")]
+    if not verre_ids:
+        return
+    from PIL import Image
+    tier = desc.get("tier", "d8")
+    sfm_cam = lire_sfm(dossier / "mvps" / tier / "sfm.json")
+    mat_face = g["materiau_face"].astype(np.uint8) + 1
+    opaque = ~np.isin(mat_face, verre_ids)
+    maillage_opaque = trimesh.Trimesh(g["sommets"], g["faces"][opaque], process=False)
+    mat_opaque = mat_face[opaque]
+    for k in poses:
+        p = dossier_vue(verite, desc, k)
+        identifiant = np.asarray(Image.open(p / "materiau.png"), dtype=np.uint8)
+        sous = identifiant.copy()
+        masque_verre = np.isin(identifiant, verre_ids)
+        if masque_verre.any():
+            ys, xs = np.nonzero(masque_verre)
+            sous[ys, xs] = 0
+            d = rayons_pixels(sfm_cam, k, xs.astype(float), ys.astype(float))
+            o = np.broadcast_to(sfm_cam.C[k], d.shape)
+            i_face, i_rayon = maillage_opaque.ray.intersects_id(o, d, multiple_hits=False)[:2]
+            sous[ys[i_rayon], xs[i_rayon]] = mat_opaque[i_face]
+        ecrire_png_gris(p / "materiau_sous_verre.png", sous)
+
+
 def finaliser(nom, supprimer_brut=False, processus=8, poses=None):
     dossier = synthetique() / nom
     verite = dossier / "verite"
@@ -153,6 +182,7 @@ def finaliser(nom, supprimer_brut=False, processus=8, poses=None):
     (mvps / "sfm.json").write_text(json.dumps(sfm, indent=1, ensure_ascii=False), encoding="utf-8")
 
     g = np.load(verite / "geometrie.npz")
+    ecrire_materiau_sous_verre(dossier, verite, desc, g, poses)
     maillage = trimesh.Trimesh(g["sommets"], g["faces"], process=False)
     (dossier / "gt").mkdir(exist_ok=True)
     maillage.export(verite / "maillage_exact.ply")

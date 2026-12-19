@@ -161,9 +161,11 @@ def image(dossier, nom, couleur):
 
 
 def materiau_texture(m, indice, textures, dossier):
-    """Matériau d'une scène à textures (s11 à s14) : couleur, rugosité (canal vert de la carte ARM, décalée de
-    `decalage_rugosite`) et normales des textures, métallicité constante. Un verre transmet, et laisse passer les
-    rayons d'ombre si `ombre_transparente` (verre fin : la déviation de la lumière est ignorée)."""
+    """Matériau réaliste des scènes multi-objets (s11 à s14) : couleur (texture d'origine, couleur de métal, ou
+    attribut par face `albedo`), rugosité variable bornée dans `plage_rugosite` (carte ARM et/ou usure 3D procédurale :
+    traces de manipulation, micro-rayures, lustrage d'arêtes), patine légère dans les creux (AO locale courte portée),
+    normales (carte d'origine et/ou micro-grain 3D). Métallicité strictement constante par matériau. Un verre transmet,
+    et laisse passer les rayons d'ombre si `ombre_transparente`."""
     mat = bpy.data.materials.new(f"{m['nom']}_{indice}")
     mat.use_nodes = True
     mat.pass_index = indice
@@ -179,35 +181,182 @@ def materiau_texture(m, indice, textures, dossier):
         p.inputs[nom].default_value = 0.0
     p.inputs["Metallic"].default_value = m["metal"]
     reglages_couches(p, m)
-    couleur, rugosite = None, None
-    if textures.get("couleur") and not m.get("verre"):
+
+    usure = float(m.get("usure", 0.0))
+    micro_grain = float(m.get("micro_grain", 0.0))
+    coord = nt.nodes.new("ShaderNodeTexCoord") if (usure > 0 or micro_grain > 0) else None
+    geom = nt.nodes.new("ShaderNodeNewGeometry") if usure > 0 else None
+
+    # 1. Couleur de base (albédo pour diélectrique, F0 pour métal)
+    couleur = None
+    if m.get("verre"):
+        p.inputs["Base Color"].default_value = (1.0, 1.0, 1.0, 1.0)
+    elif textures.get("couleur"):
         tc = nt.nodes.new("ShaderNodeTexImage")
         tc.image = image(dossier, textures["couleur"], True)
         couleur = tc.outputs["Color"]
+    elif m["metal"] > 0.5 and any(m.get("couleur_metal", (0, 0, 0))):
+        c_met = m["couleur_metal"]
+        rgb = nt.nodes.new("ShaderNodeRGB")
+        rgb.outputs[0].default_value = (*c_met, 1.0)
+        couleur = rgb.outputs[0]
+    else:
+        attr = nt.nodes.new("ShaderNodeAttribute")
+        attr.attribute_type = "GEOMETRY"
+        attr.attribute_name = "albedo"
+        couleur = attr.outputs["Color"]
+
+    # Patine légère en coordonnées 3D objet (mm) + fine poussière dans les creux (courbure Pointiness, sans rayon
+    # secondaire, donc 100 % sûr pour les passes AOV et la somme des LED)
+    if couleur is not None and usure > 0 and not m.get("verre"):
+        bruit_pat = nt.nodes.new("ShaderNodeTexNoise")
+        bruit_pat.inputs["Scale"].default_value = 0.045
+        bruit_pat.inputs["Detail"].default_value = 6.0
+        bruit_pat.inputs["Roughness"].default_value = 0.55
+        nt.links.new(coord.outputs["Object"], bruit_pat.inputs["Vector"])
+
+        amp = 0.06 * usure if m["metal"] > 0.5 else 0.08 * usure
+        map_pat = nt.nodes.new("ShaderNodeMapRange")
+        map_pat.inputs["From Min"].default_value = 0.25
+        map_pat.inputs["From Max"].default_value = 0.75
+        map_pat.inputs["To Min"].default_value = 1.0 - amp
+        map_pat.inputs["To Max"].default_value = 1.0 + amp
+        nt.links.new(bruit_pat.outputs["Fac"], map_pat.inputs["Value"])
+
+        map_creux = nt.nodes.new("ShaderNodeMapRange")
+        map_creux.inputs["From Min"].default_value = 0.42
+        map_creux.inputs["From Max"].default_value = 0.50
+        map_creux.inputs["To Min"].default_value = 1.0 - 0.16 * usure
+        map_creux.inputs["To Max"].default_value = 1.0
+        nt.links.new(geom.outputs["Pointiness"], map_creux.inputs["Value"])
+
+        mul_fac = nt.nodes.new("ShaderNodeMath")
+        mul_fac.operation = "MULTIPLY"
+        nt.links.new(map_pat.outputs["Result"], mul_fac.inputs[0])
+        nt.links.new(map_creux.outputs["Result"], mul_fac.inputs[1])
+
+        gris = nt.nodes.new("ShaderNodeCombineColor")
+        for canal in ("Red", "Green", "Blue"):
+            nt.links.new(mul_fac.outputs[0], gris.inputs[canal])
+
+        mix_col = nt.nodes.new("ShaderNodeMix")
+        mix_col.data_type = "RGBA"
+        mix_col.blend_type = "MULTIPLY"
+        mix_col.inputs["Factor"].default_value = 1.0
+        nt.links.new(couleur, mix_col.inputs[6])
+        nt.links.new(gris.outputs["Color"], mix_col.inputs[7])
+        couleur = mix_col.outputs[2]
+
+    if couleur is not None:
         nt.links.new(couleur, p.inputs["Base Color"])
-    elif m.get("verre"):
-        p.inputs["Base Color"].default_value = (1.0, 1.0, 1.0, 1.0)
-    if textures.get("arm"):
+
+    # 2. Rugosité variable (Q15) strictement bornée dans plage_rugosite
+    plage = m.get("plage_rugosite") or ()
+    r_min, r_max = (float(plage[0]), float(plage[1])) if len(plage) == 2 else (None, None)
+    rugosite = None
+    if textures.get("arm") and m.get("utiliser_arm", True):
         ta = nt.nodes.new("ShaderNodeTexImage")
         ta.image = image(dossier, textures["arm"], False)
         sep = nt.nodes.new("ShaderNodeSeparateColor")
         nt.links.new(ta.outputs["Color"], sep.inputs["Color"])
-        ajout = nt.nodes.new("ShaderNodeMath")
-        ajout.operation = "ADD"
-        ajout.use_clamp = True
-        ajout.inputs[1].default_value = m.get("decalage_rugosite", 0.0)
-        nt.links.new(sep.outputs["Green"], ajout.inputs[0])
-        rugosite = ajout.outputs[0]
+        if r_min is not None:
+            mr = nt.nodes.new("ShaderNodeMapRange")
+            mr.inputs["From Min"].default_value = 0.05
+            mr.inputs["From Max"].default_value = 0.95
+            mr.inputs["To Min"].default_value = r_min
+            mr.inputs["To Max"].default_value = r_max
+            nt.links.new(sep.outputs["Green"], mr.inputs["Value"])
+            rugosite = mr.outputs["Result"]
+        else:
+            ajout = nt.nodes.new("ShaderNodeMath")
+            ajout.operation = "ADD"
+            ajout.use_clamp = True
+            ajout.inputs[1].default_value = m.get("decalage_rugosite", 0.0)
+            nt.links.new(sep.outputs["Green"], ajout.inputs[0])
+            rugosite = ajout.outputs[0]
+
+    if usure > 0 and r_min is not None:
+        # Traces de doigts / frottement large échelle + micro-rayures fines + léger lustrage aux arêtes
+        bruit_gros = nt.nodes.new("ShaderNodeTexNoise")
+        bruit_gros.inputs["Scale"].default_value = 0.035
+        bruit_gros.inputs["Detail"].default_value = 6.0
+        bruit_gros.inputs["Roughness"].default_value = 0.6
+        nt.links.new(coord.outputs["Object"], bruit_gros.inputs["Vector"])
+
+        bruit_fin = nt.nodes.new("ShaderNodeTexNoise")
+        bruit_fin.inputs["Scale"].default_value = 0.85
+        bruit_fin.inputs["Detail"].default_value = 8.0
+        bruit_fin.inputs["Roughness"].default_value = 0.65
+        nt.links.new(coord.outputs["Object"], bruit_fin.inputs["Vector"])
+
+        mel_bruit = nt.nodes.new("ShaderNodeMix")
+        mel_bruit.data_type = "FLOAT"
+        mel_bruit.inputs["Factor"].default_value = 0.35
+        nt.links.new(bruit_gros.outputs["Fac"], mel_bruit.inputs[2])
+        nt.links.new(bruit_fin.outputs["Fac"], mel_bruit.inputs[3])
+
+        # Arêtes saillantes légèrement plus lustrées par le frottement (Pointiness > 0.52 -> rugosité plus basse)
+        map_ar = nt.nodes.new("ShaderNodeMapRange")
+        map_ar.inputs["From Min"].default_value = 0.48
+        map_ar.inputs["From Max"].default_value = 0.58
+        map_ar.inputs["To Min"].default_value = 0.06 * usure
+        map_ar.inputs["To Max"].default_value = -0.18 * usure
+        nt.links.new(geom.outputs["Pointiness"], map_ar.inputs["Value"])
+
+        somme_u = nt.nodes.new("ShaderNodeMath")
+        somme_u.operation = "ADD"
+        somme_u.use_clamp = True
+        nt.links.new(mel_bruit.outputs[0], somme_u.inputs[0])
+        nt.links.new(map_ar.outputs["Result"], somme_u.inputs[1])
+
+        map_r = nt.nodes.new("ShaderNodeMapRange")
+        map_r.inputs["From Min"].default_value = 0.25
+        map_r.inputs["From Max"].default_value = 0.75
+        map_r.inputs["To Min"].default_value = r_min
+        map_r.inputs["To Max"].default_value = r_max
+        nt.links.new(somme_u.outputs[0], map_r.inputs["Value"])
+
+        if rugosite is not None:
+            mel_r = nt.nodes.new("ShaderNodeMix")
+            mel_r.data_type = "FLOAT"
+            mel_r.inputs["Factor"].default_value = 0.35
+            nt.links.new(rugosite, mel_r.inputs[2])
+            nt.links.new(map_r.outputs["Result"], mel_r.inputs[3])
+            rugosite = mel_r.outputs[0]
+        else:
+            rugosite = map_r.outputs["Result"]
+
+    if rugosite is not None:
         nt.links.new(rugosite, p.inputs["Roughness"])
     else:
-        p.inputs["Roughness"].default_value = 0.0 if m.get("verre") else m["rugosite"]
+        p.inputs["Roughness"].default_value = 0.01 if m.get("verre") else m["rugosite"]
+
+    # 3. Normales (carte d'origine et/ou micro-grain 3D procédural)
+    normale_socket = None
     if textures.get("normale"):
         tn = nt.nodes.new("ShaderNodeTexImage")
         tn.image = image(dossier, textures["normale"], False)
         nm = nt.nodes.new("ShaderNodeNormalMap")
         nm.inputs["Strength"].default_value = m.get("force_normales", 1.0)
         nt.links.new(tn.outputs["Color"], nm.inputs["Color"])
-        nt.links.new(nm.outputs["Normal"], p.inputs["Normal"])
+        normale_socket = nm.outputs["Normal"]
+    if micro_grain > 0 and not m.get("verre"):
+        bruit_g = nt.nodes.new("ShaderNodeTexNoise")
+        bruit_g.inputs["Scale"].default_value = float(m.get("echelle_grain", 2.0))
+        bruit_g.inputs["Detail"].default_value = 6.0
+        bruit_g.inputs["Roughness"].default_value = 0.6
+        nt.links.new(coord.outputs["Object"], bruit_g.inputs["Vector"])
+        bump = nt.nodes.new("ShaderNodeBump")
+        bump.inputs["Strength"].default_value = micro_grain
+        bump.inputs["Distance"].default_value = 0.12
+        nt.links.new(bruit_g.outputs["Fac"], bump.inputs["Height"])
+        if normale_socket is not None:
+            nt.links.new(normale_socket, bump.inputs["Normal"])
+        normale_socket = bump.outputs["Normal"]
+    if normale_socket is not None:
+        nt.links.new(normale_socket, p.inputs["Normal"])
+
+    # 4. Verre (transmission + ombre transparente pour les vitres fines)
     surface = p.outputs[0]
     if m.get("verre"):
         p.inputs["Transmission Weight"].default_value = 1.0
@@ -222,6 +371,8 @@ def materiau_texture(m, indice, textures, dossier):
             nt.links.new(transparent.outputs[0], melange.inputs[2])
             surface = melange.outputs[0]
     nt.links.new(surface, sortie.inputs["Surface"])
+
+    # 5. AOV exactement alignés sur le BSDF évalué
     for nom, genre in AOV:
         aov = nt.nodes.new("ShaderNodeOutputAOV")
         aov.aov_name = nom

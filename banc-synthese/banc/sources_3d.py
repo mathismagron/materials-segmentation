@@ -23,6 +23,32 @@ MODELES = {
         "chemin_objaverse": "glbs/000-029/9b2d0dcb628e4457a709d52817eda679.glb",
         "sha256": "f451b5429d6f7d00f1dd1007da6c0894cf4c98f59e3b9bc0f582d0bc54dda068",
     },
+    "movie_camera_1930": {
+        "uid": "9310aa5cc17043949589a4eee7d08164",
+        "chemin_objaverse": "glbs/000-025/9310aa5cc17043949589a4eee7d08164.glb",
+        "sha256": "48f9b022816499ff45fd42d9ff881d5452b5ea8291a087ff65ca447e46016801",
+    },
+    "coffee_grinder": {
+        "uid": "2aff2683d357453ab534dc55f3edf735",
+        "chemin_objaverse": "glbs/000-144/2aff2683d357453ab534dc55f3edf735.glb",
+        "sha256": "ba436c5acbd4ded832f0b558899721df3f93dbcd816e2b012bb4cd801af31d67",
+    },
+    "polaroid_camera": {
+        "uid": "920ad62faa9d4aa48bc6e9535f3d07fe",
+        "chemin_objaverse": "glbs/000-130/920ad62faa9d4aa48bc6e9535f3d07fe.glb",
+        "sha256": "198c5cd70e38e0bd466783062e8f1f4b887fe74203546fe16e89247ea6ba8f13",
+    },
+}
+MODELES_KHRONOS = {
+    "chronograph_watch": {
+        "modele": "ChronographWatch",
+        "url": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/ChronographWatch/glTF-Binary/ChronographWatch.glb",
+        "page": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ChronographWatch",
+        "auteur": "Darmstadt Graphics Group GmbH (d'après Chronograph Watch Mudmaster de graphiccompressor)",
+        "licence": "CC BY 4.0",
+        "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+        "sha256": "8e875fcd83efb433afed9ef1c18b2c2b2e075e2bf48371cadfd2a3cf529f1aef",
+    },
 }
 TEXTURES = {
     "leather_white": "22be5703093d5f11e12b5db634ec0ed5",
@@ -33,13 +59,6 @@ TEXTURES = {
     "bi_stretch": "7a1986c4a0aa9405fafc782c11ff7116",
 }
 RESOLUTION_TEXTURE = "4k"
-MODELES_POLYHAVEN = {
-    "Camera_01": "7f7960da2d59aa9652794e1558576b61",
-    "alarm_clock_01": "a3b0c38d2567920cdd13d6a2747bd574",
-    "spray_paint_bottles": "41926490d5b7e4e1ec7f38b0b499adb7",
-    "portable_searchlight": "263d24bb6851007353871bf3b6e9cf65",
-}
-RESOLUTION_MODELE = "4k"
 
 
 def dossier_sources():
@@ -122,40 +141,31 @@ def texture(nom):
     return chemin
 
 
-def modele_polyhaven(nom):
-    """Modèle Poly Haven en glTF avec ses textures, sous `sources/polyhaven_modeles/<nom>/`. Le md5 du .gltf est figé
-    ici, ceux des fichiers qu'il inclut (géométrie, textures) sont lus dans l'API et vérifiés."""
-    entree = lire_json(f"https://api.polyhaven.com/files/{nom}")["gltf"][RESOLUTION_MODELE]["gltf"]
-    if entree["md5"] != MODELES_POLYHAVEN[nom]:
-        raise RuntimeError(f"{nom} : Poly Haven annonce le md5 {entree['md5']}, figé ici {MODELES_POLYHAVEN[nom]}")
-    dossier = dossier_sources() / "polyhaven_modeles" / nom
-    chemin = dossier / Path(entree["url"]).name
-    telecharger(entree["url"], chemin, "md5", entree["md5"])
-    for relatif, fichier in entree["include"].items():
-        telecharger(fichier["url"], dossier / relatif, "md5", fichier["md5"])
-    info = lire_json(f"https://api.polyhaven.com/info/{nom}")
+def modele_khronos(nom):
+    """Modèle Khronos glTF-Sample-Assets (GLB) sous `sources/khronos/<modele>.glb`."""
+    m = MODELES_KHRONOS[nom]
+    chemin = dossier_sources() / "khronos" / f"{m['modele']}.glb"
+    telecharger(m["url"], chemin, "sha256", m["sha256"])
     ecrire_licence(chemin, {
-        "nom": nom, "titre": info.get("name"), "auteurs": list(info.get("authors", {})),
-        "page": f"https://polyhaven.com/a/{nom}", "licence": "CC0 1.0",
-        "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/", "taille_mm": info.get("dimensions"),
-        "fichier": f"glTF {RESOLUTION_MODELE}", "md5": entree["md5"],
-        "inclus": {k: v["md5"] for k, v in entree["include"].items()},
-        "usage": "géométrie, UV, couleur, rugosité et normales des textures. Étiquettes de matériau et métallicité "
-                 "fixées par le banc, par zone",
+        "nom": nom, "titre": m["modele"], "auteur": m["auteur"], "page": m["page"],
+        "licence": m["licence"], "licence_url": m["licence_url"],
+        "source_fichier": "KhronosGroup/glTF-Sample-Assets (GitHub), GLB", "sha256": m["sha256"],
+        "attribution": f"« {m['modele']} » par {m['auteur']} ({m['page']}), {m['licence']}. "
+                       "Modifié pour le banc : mis à l'échelle, étiquettes par slot et matériaux Cycles réalistes.",
     })
     return chemin
 
 
 def principal():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("noms", nargs="*", default=[*MODELES, *TEXTURES, *MODELES_POLYHAVEN])
+    ap.add_argument("noms", nargs="*", default=[*MODELES, *MODELES_KHRONOS, *TEXTURES])
     for nom in ap.parse_args().noms:
         if nom in MODELES:
             modele(nom)
+        elif nom in MODELES_KHRONOS:
+            modele_khronos(nom)
         elif nom in TEXTURES:
             texture(nom)
-        elif nom in MODELES_POLYHAVEN:
-            modele_polyhaven(nom)
         else:
             raise SystemExit(f"inconnu : {nom}")
 
