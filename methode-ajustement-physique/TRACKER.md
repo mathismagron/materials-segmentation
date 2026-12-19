@@ -1605,6 +1605,18 @@ qui sont propres à cette méthode.
   mélangées). Corrigé, relancé, aucune carte modifiée. Les seuils n'ont pas été recalculés.
 - Reste : E076, placement des frontières, essai avec ombre portée et LED proches.
 
+### 2026-12-15. E079, borne de la fusion parfaite
+
+- Claude pour Mathis, branche `exp/E079-fusion-parfaite` depuis `docs/idees-mathis-s30` (`9d365ce`).
+- Fiche écrite avant calcul (`cfe2572`), puis `matseg/fusion_ideale_s30.py` et
+  `tests/test_s30.py`. Deux paramètres optionnels ajoutés sans changer le comportement
+  par défaut : `albedo` dans `trame_s29.rendu` et `couleur` dans `courbes_s29.rendre_alpha`.
+  Les tests de S29 passent.
+- Un essai de mise au point a montré que la grille tombait sur la limite des plaques.
+  Origine décalée de 0,37 S, précisée dans la fiche avant la production.
+- Résultats dans la fiche et dans [fusion-ideale-e079.md](fusion-ideale-e079.md). Reste à faire :
+  le palier photographique (cafetière sur une vue, labels projetés), puis E080.
+
 ## Expériences
 
 Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont appris sur Blender est dans
@@ -6098,7 +6110,9 @@ vaut la graine du bruit + 50 000. Aucune chaîne ne reçoit K.
 - Décision : règle du plan, sans seuil chiffré fixé à l'avance. Une frontière perdue dès
   ce stade oriente vers une échelle plus fine ou une redécoupe locale.
 - Sorties : `runs/E079/`.
-- État : non lancé.
+- État : lancé le 2026-12-15 sous une fiche détaillée, écrite avant calcul,
+  qui précise et resserre celle-ci (une vue, plaques et surfaces seulement). Voir la fiche
+  « E079. S30, ce qu'une fusion parfaite retrouverait après le découpage », plus bas.
 
 ### E080. Laisser l'albédo intervenir dans la fusion
 
@@ -6210,6 +6224,72 @@ vaut la graine du bruit + 50 000. Aucune chaîne ne reçoit K.
   (ondelettes sur le résidu) contre 452/1152 pour le témoin E074b. Saturation et recalage d'un pixel
   font prendre l'impression pour du relief. Critère non tenu, aucune mesure fréquentielle retenue.
   Revoir le placement des frontières (E078) et normaliser par la couverture angulaire.
+
+### E079. S30, ce qu'une fusion parfaite retrouverait après le découpage
+
+- Avant calcul, 2026-12-15. Voie A du [plan S30](plan-s30-idees-mathis.md#e079-mesurer-ce-que-le-découpage-permet-encore-de-retrouver).
+  Question : après un découpage en petites régions sur une vue, une fusion idéale, libre de
+  réunir des régions distantes, pourrait-elle encore retrouver les matières ? Aucune fusion
+  réelle, aucun nombre de matériaux donné au découpage. Les annotations servent seulement
+  à noter la partition figée.
+- Plaques d'E074, une vue orthographique. Deux dômes, pas de 0,25 et 0,50 mm, pentes de 2°
+  et 7°, scène mixte (trame fine pour u ≥ 0), rotation 0 et 1, soit 16 configurations.
+  Peintures A, B, gris et A2 d'E074, plus C (limite de couleur confondue avec u = 0)
+  et D (limite décalée de 2 mm, u = 2). Graines de bruit 7901 à 7903.
+- Surfaces d'E069, cuvette et selle, 40 000 points uniformes en aire (graine 7904), une seule
+  caméra à 70° d'élévation (azimut 0,6 rad) avec ses 30 LED du dispositif d'E069. Normale
+  décalée de 1,5°, bruit et plafond de 0,65 comme la condition « large ». Points cachés de
+  la caméra exclus et comptés. Trois familles. Deux finitions (α 0,08 et 0,34, limite d'E069)
+  sous A, B, gris, A2, C (couleur = matière) et D (limite de couleur décalée de 3 mm).
+  Inclusions d'E073 (mate dans brillant et l'inverse) à 0,3, 1, 3 et 10 % des points autour
+  de (6, −9), sous A, B et gris. Trois matières (α 0,08, 0,18, 0,34) en secteurs de 120°,
+  trois couleurs en secteurs tournés de 60°, sous « croisé » et gris. Graines 7901 à 7903.
+- Découpages, tous figés avant notation : grille de cellules carrées de côté S dans le plan,
+  puis k-moyennes compactes de type SLIC sur la position seule, position et RVB moyen
+  des images, position et diffus ajusté (moindres carrés lambertiens), position et médiane
+  hors reflet (E070b, plus de 22° du miroir, cosinus supérieur à 0,25), position, normale
+  du modèle et réponse aux LED normée, puis la combinaison position, médiane, normale et
+  réponse. Côtés S de 1, 2 et 4 mm sur les plaques, de 2, 4 et 8 mm sur les surfaces.
+  Distance D² = |Δp|²/S² + Σ_f |Δx_f|²/(F σ_f²), σ_f² variance totale de la famille f sur la
+  vue, F nombre de familles. Même compacité pour tous, dix itérations, centres initiaux
+  au centre de la grille, aucun réglage. Les composantes non connexes deviennent des
+  régions distinctes, les petites régions sont conservées. Graphe à quatre voisins sur les
+  plaques, huit plus proches voisins en 3D sur les surfaces, qui sont des graphes de hauteur
+  sans paroi. Moins de trois mesures valides : couleur prise au point mesuré le plus proche,
+  marquée et comptée.
+- Mesures par acquisition : A_max, puis après affectation majoritaire IoU et rappel de chaque
+  matière, mIoU symétrique et ARI, rappel des limites de la carte majoritaire et de la partition
+  à 0,50 mm (0,25 et 1 mm en sensibilité), part des régions mixtes et de leur aire, fragments
+  par matière, nombre de régions, tailles médiane, p10 et p90, durée.
+- Critère fixé avant calcul. Un découpage conserve une configuration si, dans chaque
+  acquisition, A_max ≥ 0,97, rappel des limites majoritaires ≥ 0,90 à 0,50 mm et rappel
+  de chaque matière ≥ 0,50 après affectation majoritaire. Pour les inclusions, donner la plus
+  petite taille conservée. Comparer les découpages à S égal et publier nombre de régions
+  et durée. Les témoins uniformes ont A_max = 1 par construction et ne sont pas notés ici.
+- Précisions ajoutées après un essai de mise au point sur quatre acquisitions, avant la
+  production. Sur les plaques, la limite u = 0 tombait exactement sur une ligne de la grille
+  et rendait la borne triviale. L'origine de la grille et des centres initiaux est décalée
+  de 0,37 S sur tous les jeux. Les plaques n'ont qu'un canal et pas de reflet. Leur normale
+  de référence est constante, donc « géométrie et LED » s'y réduit à la réponse aux LED, et
+  la règle des 22° (qui écarterait toutes les LED du dôme serré) n'y est pas appliquée.
+  Sur les surfaces, la règle hors reflet est celle du code d'E070b : angle entre demi-vecteur
+  et normale estimée supérieur à 22°. Aucun seuil ni poids modifié.
+
+- Production à `282b0b2`, notation et synthèse à `03febfa`, depuis le dossier de la méthode :
+  `uv run python -m matseg.fusion_ideale_s30 predire --travailleurs 4`, puis `noter` et
+  `synthese`. 480 acquisitions, 10 080 partitions, 20 min sur 4 cœurs. Sorties dans
+  `runs/E079/`. [Rapport](fusion-ideale-e079.md).
+
+- Résultat E079, A_max au moins 0,958 partout, 0,992 à 0,996 avec des régions de 2 mm sur
+  les surfaces. Le critère complet n'est tenu sur les surfaces que par les découpages qui
+  suivent une différence mesurée : couleur confondue avec la matière, ou estimation du
+  diffus sous peinture grise. Celle-ci garde la trace du lobe mat (0,393 contre 0,383 pour
+  un albédo vrai de 0,38). Sans couleur utile, rappel des limites de 0,56 à 0,50 mm avec
+  des régions de 2 mm. Une peinture décalée de 3 mm ramène ce rappel à 0,01 à 8 mm. Une
+  inclusion de 0,3 % disparaît dès 8 mm sauf sous peinture grise. Sur les plaques, seule
+  la réponse aux LED suit le relief à 4 mm (8 à 14 configurations sur 16, contre 0), avec
+  2,6 fois plus de régions. Suite dans E080 : partir de 2 mm, tester la redécoupe sur la
+  peinture décalée et les petites pièces, juger l'albédo sous peinture unie et contrastée.
 
 ## Bibliographie
 
@@ -6375,6 +6455,9 @@ les usages de l'albédo et l'apport des fréquences. Les numéros E076 à E082 s
 Lots et graines figés dans le [manifeste du lot réservé](lot-reserve-s30.md) et les
 fiches E076 à E082. Faire confirmer les quatre points ouverts du manifeste, puis écrire
 le code de S30 sur le développement. Maintenir les réserves MARTINE de S29.
+E079 fait (simulation à une vue) : la fusion idéale garde presque toute l'aire et perd
+les limites décalées par la peinture et les pièces de moins de 1 %. Prochain essai de
+la voie A : E079 sur une vue réelle de la cafetière, puis E080 à partir de régions de 2 mm.
 
 Priorités après [S29](controles-s29.md#suite-proposée), 2026-12-15. Traiter séparément
 les demi-vues sans appui commun et les décisions proches du seuil de séparation. Puis

@@ -36,7 +36,7 @@ def cible(u, scene):
 
 
 def rendu(pas, rotation, angle, scene, d, peinture, graine, bruit=True, *,
-          lente=24., trame=2., phase=0.):
+          lente=24., trame=2., phase=0., albedo=None):
     u, v = grille(pas, rotation)
     fine = (scene == "fin") | ((scene == "mixte") & (u >= 0))
     periode = np.where(fine, trame, lente)
@@ -49,7 +49,9 @@ def rendu(pas, rotation, angle, scene, d, peinture, graine, bruit=True, *,
     nu = (-pente*nz).mean(-1)
     zero = np.zeros_like(u)
     normale = np.stack((zero, -nu, nz.mean(-1)) if rotation else (nu, zero, nz.mean(-1)), -1)
-    if peinture == "gris":
+    if albedo is not None:
+        rho = albedo(u, v)
+    elif peinture == "gris":
         rho = np.full_like(u, .4)
     else:
         motif = v > 0 if peinture in ("A", "A2") else np.cos(np.pi*v) > 0
