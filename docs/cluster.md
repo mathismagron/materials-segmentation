@@ -70,9 +70,10 @@ Ce que disent les sources :
 
 Conséquences pour nous :
 
-- Il n'y a pas de nombre fixe de L40S ni de jours-GPU à ne pas dépasser. La vraie limite est la priorité du groupe de
-  l'encadrant : nos tâches consomment sur l'allocation `aip-hervete`, et chaque heure de GPU fait passer après les
-  tâches de tout ce groupe. D'où la contrainte de calcul sobre de `PROJET.md`.
+- Il n'y a pas de limite précise ni nette de L40S ou de jours-GPU à ne pas dépasser. La vraie contrainte est la
+  priorité du groupe de l'encadrant : nos tâches consomment sur l'allocation `aip-hervete`, et chaque heure de GPU
+  fait passer après les tâches de tout ce groupe. L'ordre de grandeur visé par le projet (10 à 20 jours-GPU voire un
+  peu plus, répartis sur plusieurs GPU sur 5 à 10 jours réels, sans abuser) est précisé dans `PROJET.md`.
 - Le niveau de l'allocation `aip-hervete` et sa part ne sont pas connus. Le relevé du 2026-12-08 n'a vu aucune limite
   sur la QOS `normal`, mais l'association de l'allocation peut en avoir.
 

@@ -6,6 +6,12 @@ de cette méthode.
 
 notes doc https://docs.google.com/document/d/1vOA9jRHQ_TxMgqlBoD63_tzVADYqYC_gAWGBmmT2CGY/edit?usp=sharing
 
+## Données
+
+Les données du projet sont sur le dépôt Hugging Face https://huggingface.co/datasets/Xelema/materials-segmentation :
+la copie de MARTINE utilisée par le groupe, le banc de synthèse et les labels des objets réels. Leur organisation et
+leur téléchargement sont décrits dans `docs/donnees-partagees.md`.
+
 ## Organisation du dépôt
 
 Le dépôt sépare le socle du projet et les méthodes.
@@ -15,7 +21,8 @@ Le dépôt sépare le socle du projet et les méthodes.
     points encore ouverts. Il fait foi.
   - `AGENTS.md` : règles de travail communes, pour les membres du groupe et les agents (branches, commits, mise à
     jour de la doc).
-  - `docs/` : documentation commune (données MARTINE, Blender, cluster, état de l'art du problème).
+  - `docs/` : documentation commune (données MARTINE, partage des données, annotation des objets réels, Blender,
+    cluster, état de l'art du problème).
 - **Les méthodes**, chacune sur sa branche `methode/<nom>` et dans son dossier `methode-<nom>/`, avec son suivi
   (`TRACKER.md`), ses documents et son code. Une méthode rejoint `main` par une demande de fusion qui n'apporte que
   son dossier.
