@@ -1584,11 +1584,17 @@ def run_eval_scene(
         dir_y: list[np.ndarray] = []
         dir_x: list[np.ndarray] = []
 
+        h_eid = np.full((ny_g, max(nx_g - 1, 0)), -1, dtype=np.int64)
+        v_eid = np.full((max(ny_g - 1, 0), nx_g), -1, dtype=np.int64)
+
         hu = node_id_grid[:, :-1]
         hv = node_id_grid[:, 1:]
         hm = (hu >= 0) & (hv >= 0)
+        n_h_edges = 0
         if hm.any():
             hy_i, hx_i = np.nonzero(hm)
+            n_h_edges = int(hy_i.size)
+            h_eid[hy_i, hx_i] = np.arange(n_h_edges, dtype=np.int64)
             edges_u.append(hu[hy_i, hx_i])
             edges_v.append(hv[hy_i, hx_i])
             mid_y.append(ys[hy_i].astype(np.float64))
@@ -1601,6 +1607,7 @@ def run_eval_scene(
         vm = (vu >= 0) & (vv >= 0)
         if vm.any():
             vy_i, vx_i = np.nonzero(vm)
+            v_eid[vy_i, vx_i] = np.arange(n_h_edges, n_h_edges + int(vy_i.size), dtype=np.int64)
             edges_u.append(vu[vy_i, vx_i])
             edges_v.append(vv[vy_i, vx_i])
             mid_y.append(0.5 * (ys[vy_i] + ys[vy_i + 1]))
@@ -1620,21 +1627,32 @@ def run_eval_scene(
         n_edges = int(edges_uv.shape[0])
         edge_lengths = np.full(n_edges, float(eff_stride * batch.pixel_size_mm), dtype=np.float64)
 
-        halo = 12 if int(tile_size) <= 64 else 16
-        core = max(32, int(tile_size) - 2 * halo)
-        n_tr = max(1, int(math.ceil(h / core)))
-        n_tc = max(1, int(math.ceil(w / core)))
-        node_tr = np.minimum(node_y // core, n_tr - 1)
-        node_tc = np.minimum(node_x // core, n_tc - 1)
-        edge_tr = np.minimum(np.floor(e_my).astype(np.int64) // core, n_tr - 1)
-        edge_tc = np.minimum(np.floor(e_mx).astype(np.int64) // core, n_tc - 1)
+        # Tuiles chevauchantes a 50 % (ponderation pyramidale lisse -> zero couture carree dans p_U / p_J)
+        t_sz = max(32, (int(tile_size) // 4) * 4)
+        t_step = max(16, ((t_sz // 2) // 4) * 4)
 
-        probs_all = np.zeros((n_edges, 3), dtype=np.float64)
-        delta_all = np.zeros(n_edges, dtype=np.float64)
-        sigma_base_all = np.ones(n_edges, dtype=np.float64) * 1e-4
-        albedo_c_all = np.zeros(n_edges, dtype=np.float64)
-        desc_all = np.zeros((n_fg, m_cfg.descriptor_dim), dtype=np.float64)
-        micro_node = np.zeros(n_fg, dtype=np.float64)
+        def _axis_tiles(size: int) -> list[tuple[int, int]]:
+            if size <= t_sz:
+                return [(0, size)]
+            starts = list(range(0, size - t_sz + 1, t_step))
+            last_s = ((size - t_sz) // 4) * 4
+            if not starts or starts[-1] < last_s:
+                starts.append(last_s)
+            return [(s, min(size, s + t_sz)) for s in starts]
+
+        y_tiles = _axis_tiles(h)
+        x_tiles = _axis_tiles(w)
+
+        logits_sum = np.zeros((n_edges, 3), dtype=np.float64)
+        delta_sum = np.zeros(n_edges, dtype=np.float64)
+        sigma_sum = np.zeros(n_edges, dtype=np.float64)
+        albedo_c_sum = np.zeros(n_edges, dtype=np.float64)
+        edge_w_sum = np.zeros(n_edges, dtype=np.float64)
+
+        desc_sum = np.zeros((n_fg, m_cfg.descriptor_dim), dtype=np.float64)
+        micro_sum = np.zeros(n_fg, dtype=np.float64)
+        node_w_sum = np.zeros(n_fg, dtype=np.float64)
+
         z2_samples: list[np.ndarray] = []
         basis_cols_seen = -1
         n_tiles_run = 0
@@ -1642,27 +1660,29 @@ def run_eval_scene(
         na = np.asarray(NOISE_A_DEFAULT, dtype=np.float64).reshape(1, 3, 1)
         nb = np.asarray(NOISE_B_DEFAULT, dtype=np.float64).reshape(1, 3, 1)
 
+        def _tent_weights(py: np.ndarray, px: np.ndarray, ty0: int, ty1: int, tx0: int, tx1: int) -> np.ndarray:
+            dy0 = (py - ty0) if ty0 > 0 else np.full_like(py, float(t_sz), dtype=np.float64)
+            dy1 = ((ty1 - 1) - py) if ty1 < h else np.full_like(py, float(t_sz), dtype=np.float64)
+            dx0 = (px - tx0) if tx0 > 0 else np.full_like(px, float(t_sz), dtype=np.float64)
+            dx1 = ((tx1 - 1) - px) if tx1 < w else np.full_like(px, float(t_sz), dtype=np.float64)
+            d = np.minimum(np.minimum(dy0, dy1), np.minimum(dx0, dx1))
+            return np.clip(d, 0.5, 16.0).astype(np.float64)
+
+        e_uy, e_ux = node_y[e_u], node_x[e_u]
+        e_vy, e_vx = node_y[e_v], node_x[e_v]
+
         with torch.no_grad():
-            for tr in range(n_tr):
-                for tc in range(n_tc):
-                    n_idx = np.flatnonzero((node_tr == tr) & (node_tc == tc))
-                    e_idx = np.flatnonzero((edge_tr == tr) & (edge_tc == tc))
+            for tr, (ty0, ty1) in enumerate(y_tiles):
+                for tc, (tx0, tx1) in enumerate(x_tiles):
+                    n_idx = np.flatnonzero(
+                        (node_y >= ty0) & (node_y < ty1) & (node_x >= tx0) & (node_x < tx1)
+                    )
+                    e_idx = np.flatnonzero(
+                        (e_uy >= ty0) & (e_uy < ty1) & (e_ux >= tx0) & (e_ux < tx1)
+                        & (e_vy >= ty0) & (e_vy < ty1) & (e_vx >= tx0) & (e_vx < tx1)
+                    )
                     if n_idx.size == 0 and e_idx.size == 0:
                         continue
-                    cy0 = tr * core
-                    cy1 = min(h, (tr + 1) * core)
-                    cx0 = tc * core
-                    cx1 = min(w, (tc + 1) * core)
-                    ty0 = max(0, ((cy0 - halo) // 4) * 4)
-                    tx0 = max(0, ((cx0 - halo) // 4) * 4)
-                    ty1 = min(h, int(math.ceil((cy1 + halo) / 4.0)) * 4)
-                    tx1 = min(w, int(math.ceil((cx1 + halo) / 4.0)) * 4)
-                    if ty1 - ty0 < 16:
-                        ty0 = max(0, min(ty0, h - 16))
-                        ty1 = min(h, ty0 + 16)
-                    if tx1 - tx0 < 16:
-                        tx0 = max(0, min(tx0, w - 16))
-                        tx1 = min(w, tx0 + 16)
                     th, tw = ty1 - ty0, tx1 - tx0
 
                     tile_batch = _slice_chart_batch(batch, ty0, ty1, tx0, tx1, dev)
@@ -1708,19 +1728,22 @@ def run_eval_scene(
                     if n_idx.size > 0:
                         ny_loc = np.clip(node_y[n_idx] - ty0, 0, th - 1)
                         nx_loc = np.clip(node_x[n_idx] - tx0, 0, tw - 1)
+                        wn = _tent_weights(node_y[n_idx].astype(np.float64), node_x[n_idx].astype(np.float64), ty0, ty1, tx0, tx1)
                         desc_tile = pred.site_descriptors[0].float().cpu().numpy()
-                        desc_all[n_idx] = desc_tile[:, ny_loc, nx_loc].T
+                        desc_sum[n_idx] += wn[:, None] * desc_tile[:, ny_loc, nx_loc].T
                         ms_tile = torch.linalg.norm(b_out.micro_slope[0].float(), dim=0).cpu().numpy()
-                        micro_node[n_idx] = ms_tile[ny_loc, nx_loc]
+                        micro_sum[n_idx] += wn * ms_tile[ny_loc, nx_loc]
+                        node_w_sum[n_idx] += wn
 
                     if e_idx.size > 0:
-                        p_tile = torch.softmax(adjust_logits_for_prior(pred.logits_jcu[0].float()), dim=-1).cpu().numpy()
-                        probs_all[e_idx] = p_tile
+                        we = _tent_weights(e_my[e_idx], e_mx[e_idx], ty0, ty1, tx0, tx1)
+                        adj_l = adjust_logits_for_prior(pred.logits_jcu[0].float()).cpu().numpy()
+                        logits_sum[e_idx] += we[:, None] * adj_l
 
-                        uy = np.clip(node_y[e_u[e_idx]] - ty0, 0, th - 1)
-                        ux = np.clip(node_x[e_u[e_idx]] - tx0, 0, tw - 1)
-                        vy = np.clip(node_y[e_v[e_idx]] - ty0, 0, th - 1)
-                        vx = np.clip(node_x[e_v[e_idx]] - tx0, 0, tw - 1)
+                        uy = np.clip(e_uy[e_idx] - ty0, 0, th - 1)
+                        ux = np.clip(e_ux[e_idx] - tx0, 0, tw - 1)
+                        vy = np.clip(e_vy[e_idx] - ty0, 0, th - 1)
+                        vx = np.clip(e_vx[e_idx] - tx0, 0, tw - 1)
 
                         res_tile = b_out.residual[0].float().cpu().numpy()
                         rad_tile = tile_batch.radiance[0].float().cpu().numpy()
@@ -1730,20 +1753,36 @@ def run_eval_scene(
                         joint = vm_tile[:, uy, ux] & vm_tile[:, vy, vx]
                         n_j = np.maximum(joint.sum(axis=0), 1).astype(np.float64)
                         diff = (res_tile[:, :, uy, ux] - res_tile[:, :, vy, vx]) * joint[:, None, :]
-                        delta_all[e_idx] = np.sqrt((diff ** 2).sum(axis=(0, 1)) / (3.0 * n_j))
+                        d_tile = np.sqrt((diff ** 2).sum(axis=(0, 1)) / (3.0 * n_j))
 
                         var_u = (na + nb * np.maximum(rad_tile[:, :, uy, ux], 0.0)) ** 2
                         var_v = (na + nb * np.maximum(rad_tile[:, :, vy, vx], 0.0)) ** 2
                         var_diff = (var_u + var_v) * joint[:, None, :]
-                        sigma_base_all[e_idx] = np.maximum(
-                            np.sqrt(var_diff.sum(axis=(0, 1)) / (3.0 * n_j)), 1e-6
-                        )
+                        s_tile = np.maximum(np.sqrt(var_diff.sum(axis=(0, 1)) / (3.0 * n_j)), 1e-6)
 
                         alb_u = alb_tile[:, uy, ux]
                         alb_v = alb_tile[:, vy, vx]
-                        albedo_c_all[e_idx] = np.linalg.norm(alb_u - alb_v, axis=0) / np.maximum(
+                        ac_tile = np.linalg.norm(alb_u - alb_v, axis=0) / np.maximum(
                             np.linalg.norm(alb_u, axis=0) + np.linalg.norm(alb_v, axis=0), 1e-4
                         )
+
+                        delta_sum[e_idx] += we * d_tile
+                        sigma_sum[e_idx] += we * s_tile
+                        albedo_c_sum[e_idx] += we * ac_tile
+                        edge_w_sum[e_idx] += we
+
+        ew = np.maximum(edge_w_sum, 1e-9)
+        nw = np.maximum(node_w_sum, 1e-9)
+        logits_all = logits_sum / ew[:, None]
+        logits_shift = logits_all - logits_all.max(axis=-1, keepdims=True)
+        exp_l = np.exp(logits_shift)
+        probs_all = exp_l / np.maximum(exp_l.sum(axis=-1, keepdims=True), 1e-12)
+        delta_all = delta_sum / ew
+        sigma_base_all = np.maximum(sigma_sum / ew, 1e-6)
+        albedo_c_all = albedo_c_sum / ew
+        desc_all = desc_sum / nw[:, None]
+        desc_all /= np.maximum(np.linalg.norm(desc_all, axis=-1, keepdims=True), 1e-6)
+        micro_node = micro_sum / nw
 
         if z2_samples:
             z2_all = np.concatenate(z2_samples)
@@ -1753,6 +1792,36 @@ def run_eval_scene(
 
         node_coords_mm = np.stack([node_y, node_x], axis=-1).astype(np.float64) * float(batch.pixel_size_mm)
         eps_tot_eff = g_cfg.eps_tot_multiview if basis_cols_seen >= 3 else g_cfg.eps_tot_singleview
+        sigma_eff = kappa_obj * sigma_base_all
+
+        # Soutien longue portee replie S_e sur chemins rectilignes horizontaux/verticaux traversant une arete certifiee
+        from dataclasses import replace as dc_replace
+        from .multicut import certify_edges
+
+        g_cfg_eval = dc_replace(g_cfg, min_speck_nodes=3 if n_fg >= 200 else 0)
+        cert_pre = certify_edges(probs_all, delta_all, albedo_c_all, sigma_eff, eps_tot_eff, g_cfg_eval)
+        lp_list: list[tuple[int, int]] = []
+        pp_list: list[list[int]] = []
+        if cert_pre.any():
+            for span in (3, 6, 10):
+                if nx_g > span:
+                    for iy in range(ny_g):
+                        row_e = h_eid[iy]
+                        for ix in range(0, nx_g - span):
+                            seg_e = row_e[ix : ix + span]
+                            if (seg_e >= 0).all() and cert_pre[seg_e].any():
+                                lp_list.append((int(node_id_grid[iy, ix]), int(node_id_grid[iy, ix + span])))
+                                pp_list.append(seg_e.tolist())
+                if ny_g > span:
+                    for ix in range(nx_g):
+                        col_e = v_eid[:, ix]
+                        for iy in range(0, ny_g - span):
+                            seg_e = col_e[iy : iy + span]
+                            if (seg_e >= 0).all() and cert_pre[seg_e].any():
+                                lp_list.append((int(node_id_grid[iy, ix]), int(node_id_grid[iy + span, ix])))
+                                pp_list.append(seg_e.tolist())
+        long_pairs_arr = np.array(lp_list, dtype=np.int64) if lp_list else None
+
         seg = segment_with_albedo_guard(
             probs_jcu=probs_all,
             edges_uv=edges_uv,
@@ -1761,10 +1830,12 @@ def run_eval_scene(
             descriptors=desc_all,
             delta_e=delta_all,
             albedo_contrast=albedo_c_all,
-            sigma_e=kappa_obj * sigma_base_all,
+            sigma_e=sigma_eff,
             eps_tot=eps_tot_eff,
+            long_pairs=long_pairs_arr,
+            pair_paths=pp_list if lp_list else None,
             n_nodes=n_fg,
-            cfg=g_cfg,
+            cfg=g_cfg_eval,
         )
 
         seed_mask = np.zeros((h, w), dtype=bool)
@@ -1843,7 +1914,9 @@ def run_eval_scene(
             eval_mask = fg_mask & pure_roi & (gt_roi > 0)
             if eval_mask.any():
                 seg_ev = evaluate_segmentation(pred_roi, gt_roi, valid_mask=eval_mask, boundary_tol_px=2)
-                both_valid = eval_mask[node_y[e_u], node_x[e_u]] & eval_mask[node_y[e_v], node_x[e_v]]
+                # Metriques d'aretes sur tous les pixels etiquetes (gt_roi > 0) pour couvrir aussi les frontieres d8
+                gt_valid = fg_mask & (gt_roi > 0)
+                both_valid = gt_valid[node_y[e_u], node_x[e_u]] & gt_valid[node_y[e_v], node_x[e_v]]
                 gt_bnd = gt_roi[node_y[e_u], node_x[e_u]] != gt_roi[node_y[e_v], node_x[e_v]]
                 eb = both_valid & gt_bnd
                 ei = both_valid & ~gt_bnd
@@ -1852,6 +1925,7 @@ def run_eval_scene(
                     if (eb.any() and ei.any())
                     else float("nan")
                 )
+                budget_e = eps_tot_eff * np.abs(albedo_c_all) + g_cfg.z_alpha * sigma_eff
                 result["gt_metrics"] = {
                     **seg_ev,
                     "k_gt": seg_ev["k_true"],
@@ -1863,6 +1937,11 @@ def run_eval_scene(
                     "real_cert_fpr": float(seg.certified_edges[ei].mean()) if ei.any() else float("nan"),
                     "real_mean_pj_on_bnd": float(probs_all[eb, LABEL_J].mean()) if eb.any() else float("nan"),
                     "real_mean_pj_on_int": float(probs_all[ei, LABEL_J].mean()) if ei.any() else float("nan"),
+                    "real_frac_pj_ok_on_bnd": float((probs_all[eb, LABEL_J] >= g_cfg.tau_j).mean()) if eb.any() else float("nan"),
+                    "real_frac_pu_ok_on_bnd": float((probs_all[eb, LABEL_U] <= g_cfg.tau_u).mean()) if eb.any() else float("nan"),
+                    "real_frac_delta_ok_on_bnd": float((delta_all[eb] > budget_e[eb]).mean()) if eb.any() else float("nan"),
+                    "n_long_pairs": len(lp_list),
+                    "folded_support_total": float(seg.diagnostics.get("support_total", 0.0)),
                 }
         except FileNotFoundError:
             result["gt_available"] = False

@@ -83,6 +83,14 @@ de la telemetrie en direct (`metrics_history.jsonl`) et de l'evaluation ROI comp
   dans `donnees_io.py` par `_cast_pinhole_roi` (Moller-Trumbore exact en NumPy pur avec Z-buffer d'auto-occlusion) :
   18/18 tests `test_donnees_io.py` verts en `14,5 s`, `s03_croisement` V = 3 en `4,5 s` (`578 Mo`) et `rock` V = 3 en
   `10,6 s` (`1,91 Go`).
+- **2026-12-20** (branche `feat/multiview-multicut-closure`, fusionnee dans `methode/reseau-voisinage`) : analyse de
+  E004 (`eval-3133444` sur 16 scenes MARTINE + banc `d8`/`d4`, checkpoint pas 20 000 a `T1 = 0,9966`, `T2 = 3,4 %`,
+  `T3 = 0,00 %`). Le reseau detecte nettement les vraies frontieres (`moka_pot eAUC = 0,937`, `s15 = 0,838`,
+  `s10 = 0,757`, `s09 = 0,715`, `plate/s00/s06b mIoU = 1,000`), mais les contours restaient ouverts aux bords courbes
+  (`p_U` eleve a `V = 3` poses groupees et `S_e` non branche). Integration de l'echantillonnage angulaire 360 deg
+  (`V = 8`, `MAX_LEDS = 16`), des tuiles chevauchantes moyennees a 50 %, du soutien longue portee replie `S_e`, de
+  l'absorption des micro-ilots `<= 3` noeuds et du diagnostic par verrou (`pjOK`, `puOK`, `dOK`). 33/33 tests
+  `pytest` verts + verification bout-en-bout `V = 8` sur `s03_croisement`.
 
 ## Experiences
 
@@ -206,6 +214,31 @@ de la telemetrie en direct (`metrics_history.jsonl`) et de l'evaluation ROI comp
   `exposure [0,05, 0,45]`, courbure 3D lisse sur 60 % de `mixed`, `geom_film` par tuile `64 x 64`) sont integres et
   testes sur CPU (88/88 `pytest`). Prochaine experience E004 : entrainement 60 000 pas sur Vulcan (`train_v1.sbatch`)
   suivi de l'evaluation gelee (`eval_benchmark.sbatch`) sur MARTINE et `s00` a `s15`.
+
+### E004 : Entrainement Vulcan `rv-train-v1` (pas 20 000) et premiere evaluation gelee 16 scenes (`eval-3133444`, V = 3)
+
+- **Question** : quelles performances obtient le modele V1 entraine a 320 000 chartes (`T1 = 0,9966`, `T2_cert = 1,9 %`,
+  `T3 = 0,00 %`) en evaluation gelee multi-vues (`V = 3`) sur les 16 scenes MARTINE (`rock`, `plate`, `lego`,
+  `moka_pot`, `sneakers`) et du banc (`s00` a `s07` d8, `s09`, `s10`, `s12`, `s15` d4) ?
+- **Commits** : `5d4af99` (entrainement `3131247`, arrete au pas 20 000 apres saturation F2), `45153ec` (evaluation
+  `3133444` avec raycaster stenope exact).
+- **Commandes exactes** :
+  - `sbatch methode-reseau-voisinage/cluster/train_v1.sbatch` (job `3131247`, arrete apres `[eval step 20000]`)
+  - `CHECKPOINT=$SCRATCH/reseau-voisinage-runs/v1-seed42-60k/checkpoint_best.pt sbatch methode-reseau-voisinage/cluster/eval_benchmark.sbatch` (job `3133444`)
+- **Chiffres obtenus (mesures sur 1 L40S Vulcan, 0 OOM, ~4 min pour les 16 scenes)** :
+  - **Entrainement pas 20 000 (`26,4 ch/s`)** : `T1 AUC = 0,9966`, `T2 = 3,4 %` (certifie `1,9 %`, `ARCH_PRINT = 5,1 %`,
+    `ARCH_BW = 1,7 %`), `T3 = 0,00 %`.
+  - **Homogeneite / faux positifs** : `plate` (`mIoU = 1,000`, `ARI = 1,000`), `s00_sphere_mate` (`1,000`),
+    `s06b_rugosite_variable` (`1,000`), `rock` (`mIoU = 1,000`, `Kp = 2`).
+  - **Detection d'aretes reelles (`eAUC`, `cFPR`)** : `moka_pot` `0,937` (`3,3 %`), `s15_tore_croisement` `0,838`
+    (`0,4 %`), `s10_sneaker` `0,757` (`1,8 %`), `s09_relief` `0,715` (`0,1 %`), `s12_montre` `0,643` (`1,1 %`),
+    `sneakers` `0,638` (`0,6 %`).
+  - **Segmentation Multicut (`V = 3`, `S_e = 0`)** : `ARI ~ 0,000` sur les objets multi-materiaux malgre des contours
+    `p_J` nets, car `p_U` restait entre `0,48` et `0,72` sur les bords courbes (contours ouverts avant la silhouette)
+    et des micro-ilots de 1 a 3 noeuds restaient detaches (`Kp = 6` a `53`).
+- **Conclusion et suite** : sans re-entrainer le reseau, passage a `V = 8` vues reparties a 360 deg (`MAX_LEDS = 16`),
+  tuiles chevauchantes lissees, soutien longue portee replie `S_e` et absorption des micro-ilots `<= 3` noeuds pour
+  relancer `eval_benchmark.sbatch` (E005) sur ce meme checkpoint pas 20 000.
 
 ## Bibliographie
 

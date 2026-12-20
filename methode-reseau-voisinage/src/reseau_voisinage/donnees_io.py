@@ -553,18 +553,32 @@ def load_view_patch(
 
 
 def _select_neighbor_poses(cams: dict, pose_idx: int, n_views: int) -> list[int]:
-    """Choisit `pose_idx` suivi des `n_views - 1` poses voisines les plus proches en angle (10..55 deg)."""
+    """Choisit `pose_idx` suivi de `n_views - 1` poses reparties a 360 deg autour de `pose_idx` (12..62 deg).
+
+    Un echantillonnage angulaire par point le plus eloigne (farthest-point) evite d'empiler toutes les vues d'un
+    seul cote et maximise la couverture speculaire de l'hemisphere visible sur les objets courbes.
+    """
     n_poses = len(cams["C"])
     if n_views <= 1 or n_poses <= 1:
         return [pose_idx]
     dirs = _unit(cams["C"])
-    cos_ang = np.clip(dirs @ dirs[pose_idx], -1.0, 1.0)
-    ang_deg = np.degrees(np.arccos(cos_ang))
-    # Privilegie les poses entre 10 et 55 degres pour diversifier theta_v tout en gardant un recouvrement fort
-    candidates = [i for i in range(n_poses) if i != pose_idx]
-    preferred = sorted([i for i in candidates if 10.0 <= ang_deg[i] <= 55.0], key=lambda i: ang_deg[i])
-    fallback = sorted([i for i in candidates if i not in preferred], key=lambda i: abs(ang_deg[i] - 25.0))
-    chosen = [pose_idx] + (preferred + fallback)[: max(0, n_views - 1)]
+    cos_to_anchor = np.clip(dirs @ dirs[pose_idx], -1.0, 1.0)
+    ang_anchor = np.degrees(np.arccos(cos_to_anchor))
+    cos_all = np.clip(dirs @ dirs.T, -1.0, 1.0)
+    ang_all = np.degrees(np.arccos(cos_all))
+
+    preferred = [i for i in range(n_poses) if i != pose_idx and 12.0 <= ang_anchor[i] <= 62.0]
+    fallback = [i for i in range(n_poses) if i != pose_idx and i not in preferred and ang_anchor[i] <= 78.0]
+    rest = [i for i in range(n_poses) if i != pose_idx and i not in preferred and i not in fallback]
+
+    chosen = [pose_idx]
+    for pool in (preferred, fallback, rest):
+        rem = list(pool)
+        while len(chosen) < n_views and rem:
+            # Choisit le candidat maximisant la distance angulaire minimale aux poses deja retenues
+            best_i = max(rem, key=lambda idx: (min(float(ang_all[idx, c]) for c in chosen), -abs(float(ang_anchor[idx]) - 35.0)))
+            chosen.append(best_i)
+            rem.remove(best_i)
     return chosen
 
 
