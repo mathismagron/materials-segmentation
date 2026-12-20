@@ -19,7 +19,7 @@ from PIL import Image
 from banc import relief
 from banc.commun import racine
 from banc.modele import Materiau, Scene, poser
-from banc.scenes_realistes import ECHANTILLONS_REALISTES
+from banc.scenes_realistes import REGLAGES_REALISTES
 
 GLTF_VERS_LOCAL = np.array([[1.0, 0, 0], [0, 0, -1.0], [0, 1.0, 0]])
 
@@ -223,7 +223,7 @@ def assembler_scene(nom_scene, piege, chemin_glb, taille_cible_mm, azimut_deg, r
         nom=nom_scene, piege=piege, sommets=monde, faces=f, materiau_face=mf,
         couleur_face=np.vstack(col_face_l).astype(np.float32), materiaux=materiaux,
         normales_sommets=normales, tier="d4", blender="5.2", verite_par_tier=True,
-        echantillons=ECHANTILLONS_REALISTES, uv_coin=np.vstack(uv_l).astype(np.float32),
+        uv_coin=np.vstack(uv_l).astype(np.float32), **REGLAGES_REALISTES,
         variantes=variantes, variante_face=vf, textures=textures_copie,
         rebonds_transmission=8 if verre else 0, notes=notes,
     )

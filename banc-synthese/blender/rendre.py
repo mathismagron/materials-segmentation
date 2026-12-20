@@ -94,11 +94,11 @@ def regler_cycles(scene, desc, args):
     c.caustics_refractive = False
     c.pixel_filter_type = "BOX"
     c.filter_width = 1.0
-    c.use_light_tree = True
+    c.use_light_tree = not desc.get("par_led", False)
     scene.render.threads_mode = "FIXED" if args.fils else "AUTO"
     if args.fils:
         scene.render.threads = args.fils
-    scene.render.use_persistent_data = False
+    scene.render.use_persistent_data = bool(desc.get("par_led", False))
     scene.render.film_transparent = True
     scene.world = None
     scene.view_settings.view_transform = "Standard"
@@ -565,7 +565,7 @@ def leds(desc):
     return objets
 
 
-def couche(scene, n_leds):
+def couche(scene, n_leds, par_led=False):
     vl = scene.view_layers[0]
     vl.use_pass_combined = True
     vl.use_pass_z = True
@@ -574,8 +574,9 @@ def couche(scene, n_leds):
     for nom, genre in AOV:
         a = vl.aovs.add()
         a.name, a.type = nom, genre
-    for j in range(n_leds):
-        vl.lightgroups.add(name=f"led{j:02d}")
+    if not par_led:
+        for j in range(n_leds):
+            vl.lightgroups.add(name=f"led{j:02d}")
     return vl
 
 
@@ -626,7 +627,96 @@ def chemins_sorties(images, verite, dossier):
         verite.base_path = str(dossier / "verite_")
 
 
-def compositeur(scene, n_leds):
+def compositeur_par_led(scene):
+    """Mode 1 LED à la fois : un seul nœud de sortie pour la passe Combined (renommé `led_JJ` à chaque LED) et la
+    sortie `verite` mutée après la LED 0."""
+    if BLENDER_5:
+        nt = bpy.data.node_groups.new("compositeur", "CompositorNodeTree")
+        scene.compositing_node_group = nt
+        scene.render.use_compositing = True
+        rl = nt.nodes.new("CompositorNodeRLayers")
+        noms_5 = {"IndexMA": "Material Index", "Normal": "Normal", "Depth": "Depth"}
+        images = nt.nodes.new("CompositorNodeOutputFile")
+        images.format.media_type = "IMAGE"
+        images.format.file_format = "OPEN_EXR"
+        images.format.color_depth = "16"
+        images.format.color_mode = "RGB"
+        images.format.exr_codec = "ZIP"
+        images.file_output_items.clear()
+        images.file_output_items.new("RGBA", "led_00")
+        nt.links.new(rl.outputs["Image"], images.inputs[0])
+        images.file_name = ""
+        verite = nt.nodes.new("CompositorNodeOutputFile")
+        verite.format.media_type = "MULTI_LAYER_IMAGE"
+        verite.format.file_format = "OPEN_EXR_MULTILAYER"
+        verite.format.color_depth = "32"
+        verite.format.exr_codec = "ZIP"
+        verite.file_output_items.clear()
+        genres = dict(AOV)
+        for nom, sortie in PASSES_VERITE:
+            genre = {"Normal": "VECTOR", "albedo": "RGBA"}.get(sortie, "FLOAT" if genres.get(nom, "VALUE") == "VALUE"
+                                                                    else "RGBA")
+            verite.file_output_items.new(genre, nom)
+            nt.links.new(rl.outputs[noms_5.get(sortie, sortie)], verite.inputs[nom])
+        verite.file_name = "verite"
+        return images, verite
+    scene.use_nodes = True
+    scene.render.use_compositing = True
+    nt = scene.node_tree
+    nt.nodes.clear()
+    rl = nt.nodes.new("CompositorNodeRLayers")
+    images = nt.nodes.new("CompositorNodeOutputFile")
+    images.format.file_format = "OPEN_EXR"
+    images.format.color_depth = "16"
+    images.format.color_mode = "RGB"
+    images.format.exr_codec = "ZIP"
+    images.file_slots.clear()
+    images.file_slots.new("led_00_")
+    nt.links.new(rl.outputs["Image"], images.inputs[0])
+    verite = nt.nodes.new("CompositorNodeOutputFile")
+    verite.format.file_format = "OPEN_EXR_MULTILAYER"
+    verite.format.color_depth = "32"
+    verite.format.exr_codec = "ZIP"
+    verite.file_slots.clear()
+    for i, (nom, sortie) in enumerate(PASSES_VERITE):
+        verite.layer_slots.new(nom)
+        nt.links.new(rl.outputs[sortie], verite.inputs[i])
+    return images, verite
+
+
+def ecrire_somme_exr(scene, dossier, n_leds):
+    """Écrit `toutes.exr` comme la somme exacte des 30 EXR rendus séparément, au format EXR 16 bits ZIP linéaire."""
+    somme = None
+    taille = None
+    for j in range(n_leds):
+        im = bpy.data.images.load(str(dossier / f"led_{j:02d}.exr"), check_existing=False)
+        w, h = im.size
+        buf = np.empty(w * h * 4, dtype=np.float32)
+        im.pixels.foreach_get(buf)
+        bpy.data.images.remove(im)
+        if somme is None:
+            somme = buf
+            taille = (w, h)
+        else:
+            somme += buf
+    somme[3::4] = 1.0
+    out = bpy.data.images.new("toutes_tmp", width=taille[0], height=taille[1], alpha=False, float_buffer=True)
+    out.colorspace_settings.name = "Linear Rec.709"
+    out.pixels.foreach_set(somme)
+    s = scene.render.image_settings
+    if BLENDER_5:
+        s.media_type = "IMAGE"
+    s.file_format = "OPEN_EXR"
+    s.color_depth = "16"
+    s.color_mode = "RGB"
+    s.exr_codec = "ZIP"
+    out.save_render(str(dossier / "toutes.exr"), scene=scene)
+    bpy.data.images.remove(out)
+
+
+def compositeur(scene, n_leds, par_led=False):
+    if par_led:
+        return compositeur_par_led(scene)
     if BLENDER_5:
         return compositeur_5(scene, n_leds)
     scene.use_nodes = True
@@ -701,8 +791,9 @@ def principal():
     cam = camera(desc)
     objets_leds = leds(desc)
     n = len(objets_leds)
-    couche(scene, n)
-    images, verite_noeud = compositeur(scene, n)
+    par_led = bool(desc.get("par_led", False))
+    couche(scene, n, par_led=par_led)
+    images, verite_noeud = compositeur(scene, n, par_led=par_led)
     poses = args.poses if args.poses else list(range(len(desc["poses"])))
     graine = desc["graine"] if args.graine is None else args.graine
     moities = desc.get("moities", 0)
@@ -718,19 +809,37 @@ def principal():
             if (dossier / "fait").exists():
                 continue
             dossier.mkdir(parents=True, exist_ok=True)
-            scene.cycles.seed = graine * 1000 + k + decalage
             chemins_sorties(images, verite_noeud, dossier)
             debut = time.time()
-            bpy.ops.render.render(write_still=False)
+            if par_led:
+                for j in range(n):
+                    for i, ob in enumerate(objets_leds):
+                        ob.hide_render = (i != j)
+                    verite_noeud.mute = (j > 0)
+                    if BLENDER_5:
+                        images.file_output_items[0].name = f"led_{j:02d}"
+                    else:
+                        images.file_slots[0].path = f"led_{j:02d}_"
+                    scene.cycles.seed = graine * 1000 + k * 37 + j + decalage
+                    bpy.ops.render.render(write_still=False)
+                for ob in objets_leds:
+                    ob.hide_render = False
+                for f in dossier.glob("*_0001.exr"):
+                    f.replace(dossier / (f.name[: -len("_0001.exr")] + ".exr"))
+                ecrire_somme_exr(scene, dossier, n)
+            else:
+                scene.cycles.seed = graine * 1000 + k + decalage
+                bpy.ops.render.render(write_still=False)
+                for f in dossier.glob("*_0001.exr"):
+                    f.replace(dossier / (f.name[: -len("_0001.exr")] + ".exr"))
             duree = time.time() - debut
-            for f in dossier.glob("*_0001.exr"):
-                f.replace(dossier / (f.name[: -len("_0001.exr")] + ".exr"))
             attendus = [dossier / f"led_{j:02d}.exr" for j in range(n)] + [dossier / "toutes.exr", dossier / "verite.exr"]
             manquants = [p.name for p in attendus if not p.exists()]
             if manquants:
                 raise RuntimeError(f"pose {k:02d} : fichiers manquants {manquants}")
             (dossier / "fait").write_text(json.dumps({"duree_s": duree, "echantillons": scene.cycles.samples,
-                                                      "graine": scene.cycles.seed,
+                                                      "par_led": par_led,
+                                                      "graine": graine * 1000 + k + decalage,
                                                       "appareil": scene.cycles.device,
                                                       "blender": bpy.app.version_string}), encoding="utf-8")
             print(f"pose {k:02d}{' ' + sous if sous else ''} : {duree:.1f} s", flush=True)

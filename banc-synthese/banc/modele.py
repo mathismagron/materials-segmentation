@@ -61,6 +61,9 @@ class Scene:
     variante_face: np.ndarray | None = None
     textures: dict | None = None
     rebonds_transmission: int = 0
+    par_led: bool = False
+    flou_brillant: float = 0.0
+    ecretage_indirect: float = 0.0
 
 
 def repere(haut):

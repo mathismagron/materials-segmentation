@@ -13,7 +13,8 @@ from banc.modele import Materiau, Scene, poser
 BLANC = (0.90, 0.90, 0.90)
 ENCRE = (0.05, 0.08, 0.25)
 RUGOSITE_DIFFUSE = 0.5
-ECHANTILLONS_REALISTES = 16384
+ECHANTILLONS_REALISTES = 512
+REGLAGES_REALISTES = dict(echantillons=ECHANTILLONS_REALISTES, par_led=True, flou_brillant=1.0, ecretage_indirect=10.0)
 
 
 def grille_revolution(profil, n_tour):
@@ -133,7 +134,7 @@ def s09_relief(base, haut, p=S09):
                    Materiau("relief_isotrope_apparie", **caoutchouc),
                    Materiau("satine_imprime", rugosite=0.35, rugosite_diffuse=RUGOSITE_DIFFUSE)],
         normales_sommets=np.zeros((0, 3)), tier="d4", blender="5.2", verite_par_tier=True,
-        maillage_donne=(donne, f), echantillons=ECHANTILLONS_REALISTES,
+        maillage_donne=(donne, f), **REGLAGES_REALISTES,
         notes=[f"galet de révolution : rayon {p['rayon']:g} mm, congés {p['conge']:g} mm, flanc {p['flanc']:g} mm, "
                f"hauteur {2 * p['conge'] + p['flanc']:g} mm, posé sur le plateau",
                "flanc en 5 secteurs de 72 degrés, dans l'ordre a, b, c, e, d. Dessus, dessous et congés en (a)",
@@ -422,7 +423,7 @@ def s10_sneaker(base, haut, p=S10):
         nom="s10_sneaker", piege="basket réaliste multi-matières, dominante blanche, pièges de couleur",
         sommets=monde, faces=faces, materiau_face=materiau_face, couleur_face=couleur_face,
         materiaux=MATERIAUX_S10, normales_sommets=np.zeros((0, 3)), tier="d4", blender="5.2",
-        verite_par_tier=True, maillage_donne=(donne, faces), notes=notes, echantillons=ECHANTILLONS_REALISTES,
+        verite_par_tier=True, maillage_donne=(donne, faces), notes=notes, **REGLAGES_REALISTES,
     )
 
 
@@ -505,7 +506,7 @@ def s15_tore_croisement(base, haut, p=S15):
         piege="tore croisé 3 matériaux × 3 couleurs : chaque matériau porte 2 couleurs, chaque couleur apparaît sur 2 matériaux",
         sommets=monde, faces=f, materiau_face=materiau_face, couleur_face=couleur_face, materiaux=materiaux,
         normales_sommets=np.zeros((0, 3)), tier="d4", blender="5.2", verite_par_tier=True,
-        echantillons=ECHANTILLONS_REALISTES, maillage_donne=(donne, f),
+        maillage_donne=(donne, f), **REGLAGES_REALISTES,
         variantes=variantes, variante_face=materiau_face,
         notes=[f"tore posé à plat : grand rayon {R:g} mm, petit rayon {r:g} mm (diamètre {2*(R+r):g} mm, hauteur {2*r:g} mm)",
                "3 secteurs de 120° autour de l'anneau (matériaux) × 2 moitiés extérieur / intérieur séparées à la crête "
