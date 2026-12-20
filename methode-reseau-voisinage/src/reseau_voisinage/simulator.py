@@ -289,7 +289,7 @@ class GPUMicroSimulator:
         elif name == "t0_glossy_print_vs_weave":
             spec.update(noise=False, psf=False, pair="print_weave", cells="t0", v_range=(2, self.cfg.max_views))
         elif name == "t0_gain_calibration":
-            spec.update(noise=False, psf=False, gains=True, cells="t0")
+            spec.update(noise=False, psf=False, gains=True, cells="t0", m_range=(12, 15), v_range=(3, 3))
         elif name == "t0_multibounce_bw":
             spec.update(noise=False, psf=False, pair="bw", cells="t0", v_range=(2, self.cfg.max_views))
         return spec
@@ -614,6 +614,24 @@ class GPUMicroSimulator:
                 c[key][1::2] = c[key][0::2][: c[key][1::2].shape[0]]
             rho = torch.where(odd[:, None], torch.full((m, 3), 0.9, device=dev), torch.full((m, 3), 0.1, device=dev))
             c["rho_a"], c["rho_c"], c["rho2_a"], c["rho2_c"] = rho, rho, rho, rho
+        elif spec["gains"]:
+            c["gk"] = torch.zeros_like(c["gk"])
+            c["has_col"] = torch.zeros(m, dtype=torch.bool, device=dev)
+            c["has_mat"] = torch.zeros(m, dtype=torch.bool, device=dev)
+            c["prof"] = torch.zeros_like(c["prof"])
+            c["rho_a"] = self._u(m, 3, lo=0.25, hi=0.75)
+            c["rho_c"] = c["rho_a"]
+            c["rho2_a"], c["rho2_c"] = c["rho_a"], c["rho_a"]
+            c["rough_a"] = self._u(m, lo=0.65, hi=0.90)
+            c["f0_a"] = torch.full((m, 3), 0.04, device=dev)
+            c["sheen_a"] = torch.zeros(m, device=dev)
+            c["sigma"] = torch.zeros(m, device=dev)
+            c["conductor"] = torch.zeros(m, dtype=torch.bool, device=dev)
+            c["colocated"] = torch.zeros(m, dtype=torch.bool, device=dev)
+            c["bowl"] = torch.zeros(m, dtype=torch.bool, device=dev)
+            c["merl_id"] = torch.full((m,), -1, dtype=torch.int64, device=dev)
+            c["s08_deg"] = torch.zeros(m, device=dev)
+            c["exposure"] = torch.full((m,), 0.3, device=dev)
         if spec["pair"] is not None:
             c["ph"][1::2] = c["ph"][0::2][: c["ph"][1::2].shape[0]]
 
@@ -978,12 +996,21 @@ class GPUMicroSimulator:
 
         c = self._draw_chart(m, spec, arch, col, mat)
         height, gx, gy = self._heights(c, xx, yy)
+        if spec["gains"]:
+            # Coupon-objet macroscopiquement bombe (+/- 40 deg de normale, height micro = 0)
+            curv = 0.10
+            height = torch.zeros_like(height)
+            gx = (-curv * xx)[None].expand(m, hs, hs)
+            gy = (-curv * yy)[None].expand(m, hs, hs)
         n_mic = F.normalize(torch.stack([-gx, -gy, torch.ones_like(gx)], dim=1), dim=1)
 
         # normale de maillage (s08) : champ lisse de pente
         tilt = F.interpolate(torch.tanh(self._n(m, 2, 4, 4)), size=(hs, hs), mode="bilinear", align_corners=True)
         tilt = tilt * torch.tan(c["s08_deg"] * _DEG)[:, None, None, None]
-        n_mesh = F.normalize(torch.stack([-tilt[:, 0], -tilt[:, 1], torch.ones_like(tilt[:, 0])], dim=1), dim=1)
+        if spec["gains"]:
+            n_mesh = n_mic.clone()
+        else:
+            n_mesh = F.normalize(torch.stack([-tilt[:, 0], -tilt[:, 1], torch.ones_like(tilt[:, 0])], dim=1), dim=1)
 
         fields = self._fields(c, xx, yy)
         dv = self._draw_devices(m, k, spec, c)

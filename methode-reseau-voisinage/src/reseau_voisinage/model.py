@@ -353,13 +353,13 @@ def _student_nll(x: torch.Tensor, mu: torch.Tensor, s: torch.Tensor, nu: float) 
     return torch.log(s) + 0.5 * (nu + 1.0) * torch.log1p(z * z / nu)
 
 
-def _supcon(desc: torch.Tensor, ids: torch.Tensor, n_sites: int, temp: float, gen: torch.Generator) -> torch.Tensor | None:
+def _supcon(desc: torch.Tensor, ids: torch.Tensor, n_sites: int, temp: float) -> torch.Tensor | None:
     d, h, w = desc.shape
     flat_ids = ids.reshape(-1)
     cand = torch.nonzero(flat_ids >= 0, as_tuple=False).squeeze(1)
     if cand.numel() < 2:
         return None
-    sel = cand[torch.randperm(cand.numel(), generator=gen)[:n_sites].to(cand.device)]
+    sel = cand[torch.randperm(cand.numel(), device=cand.device)[:n_sites]]
     z = desc.reshape(d, -1)[:, sel].t()
     z = z / z.norm(dim=-1, keepdim=True).clamp_min(1e-6)
     lab = flat_ids[sel]
@@ -419,7 +419,8 @@ def compute_training_loss(
                     if group_weights is not None:
                         with torch.no_grad():
                             for lg, g in zip(losses, present):
-                                group_weights[g] = group_weights[g] * math.exp(GROUPDRO_ETA * float(lg.detach()))
+                                step_val = min(max(float(lg.detach()), 0.0), 20.0)
+                                group_weights[g] = group_weights[g] * math.exp(GROUPDRO_ETA * step_val)
                             group_weights /= group_weights.sum().clamp_min(1e-12)
                         q = group_weights.to(dev)[present]
                     else:
@@ -467,11 +468,9 @@ def compute_training_loss(
     l_z = zero
     if batch.site_material_ids is not None:
         ids = batch.site_material_ids.to(dev).long()
-        gen = torch.Generator(device="cpu")
-        gen.manual_seed(0)
         parts = []
         for i in range(b):
-            lz = _supcon(pred.site_descriptors[i], ids[i], SUPCON_SITES_PER_CHART, SUPCON_TEMPERATURE, gen)
+            lz = _supcon(pred.site_descriptors[i], ids[i], SUPCON_SITES_PER_CHART, SUPCON_TEMPERATURE)
             if lz is not None:
                 parts.append(lz)
         if parts:
@@ -484,7 +483,6 @@ def compute_training_loss(
         + LOSS_WEIGHTS["pred"] * l_pred
         + LOSS_WEIGHTS["z"] * l_z
     )
-    total = torch.nan_to_num(total, nan=0.0, posinf=0.0, neginf=0.0)
     metrics.update(
         {
             "loss_total": float(total.detach()),

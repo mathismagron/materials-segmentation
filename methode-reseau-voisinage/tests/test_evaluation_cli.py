@@ -139,3 +139,16 @@ def test_cli_parser_and_vulcan_sbatch_directives() -> None:
         assert "MATERIALS_SEG_DATA" in text
         assert "--amp" in text
     assert "exec python" in (cluster_dir / "train_v1.sbatch").read_text(encoding="utf-8")
+
+
+def test_all_core_modules_importable_and_t0_smoke() -> None:
+    import importlib
+
+    for name in ("barrier", "model", "multicut", "merl", "simulator", "donnees_io"):
+        mod = importlib.import_module(f"reseau_voisinage.{name}")
+        assert mod is not None
+
+    from reseau_voisinage.cli import run_smoke_t0
+
+    res = run_smoke_t0(seed=0)
+    assert res["passed"] is True, f"Echec T0 : {res}"

@@ -137,14 +137,13 @@ def calibrate_led_gains(
     valid_mask: torch.Tensor,
     led_ids: torch.Tensor,
     cfg: BarrierConfig | None = None,
+    view_ids: torch.Tensor | None = None,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     """Calibration globale des gains LED par regression alternee robuste (medianes) dans le domaine log.
 
-    Modele : log Y_{x,o,c} = u_{m(o)} + a_{x,c} + log(E_o max(n.l, 0)), avec sum_m u_m = 0.
-    Une passe d'amorce prend toutes les observations valides (medianes sur les sites, robustes aux reflets
-    epars). Les `gain_passes` passes suivantes ne gardent, par site et par canal, que les observations entre
-    les quantiles [gain_q_low, gain_q_high] de log(Y / (g_hat E max(n.l, 0))), corrigees du gain courant :
-    une selection sur Y brut exclurait systematiquement les LED de fort gain.
+    Modele : log Y_{x,o,c} = u_{m(o)} + a_{x,v(o),c} + log(E_o max(n.l, 0)), avec sum_m u_m = 0.
+    Si `view_ids` est fourni, `a` et les quantiles [Q20, Q70] sont calcules par (site, vue), ce qui absorbe
+    exactement l'attenuation de Fresnel 1 - E_spec(theta_v) en multi-vues rasantes sans biaiser les gains LED.
     Retourne (radiance / g_hat[m(o)], g_hat [B, M], poids w_m [B, M]).
     """
     cfg = cfg or BarrierConfig()
@@ -152,6 +151,7 @@ def calibrate_led_gains(
     dev = radiance.device
     b_sz, k_sz, c_sz, h, w = radiance.shape
     ids = led_ids.to(dev).long()
+    vids = view_ids.to(dev).long() if view_ids is not None else None
     m_sz = max(int(ids.max().item()) + 1 if ids.numel() else 1, 1)
 
     y = radiance.to(_DT)
@@ -175,22 +175,54 @@ def calibrate_led_gains(
             present[m] = bool((mask & (idb == m).view(k_sz, 1, 1, 1)).any())
         if not bool(present.any()):
             continue
+
+        # Regroupement par vue si disponible (et si chaque vue contient >= 4 LED pour des quantiles stables)
+        use_views = False
+        view_groups: list[torch.Tensor] = []
+        if vids is not None:
+            vb = vids[b]
+            uv = torch.unique(vb[vb >= 0])
+            if uv.numel() >= 2:
+                groups = [(vb == v_id).view(k_sz, 1, 1, 1) for v_id in uv]
+                if all(int((idb[(vb == v_id) & (idb >= 0)]).numel()) >= 4 for v_id in uv):
+                    use_views = True
+                    view_groups = groups
+
         sel = mask
-        a = torch.zeros(c_sz, h, w, dtype=_DT, device=dev)
+        resid = torch.zeros_like(z0)
         for p in range(max(int(cfg.gain_passes), 1) + 1):
             u_obs = torch.where(idb >= 0, u[idx_safe], torch.zeros_like(u[idx_safe])).view(k_sz, 1, 1, 1)
             z = z0 - u_obs
-            if p == 0:
-                sel = mask
+            if use_views:
+                sel = torch.zeros_like(mask)
+                resid = torch.zeros_like(z0)
+                for vg in view_groups:
+                    vm = mask & vg
+                    if not bool(vm.any()):
+                        continue
+                    if p == 0:
+                        sv = vm
+                    else:
+                        q_lo = _masked_nanquantile(z, vm, cfg.gain_q_low, dim=0)
+                        q_hi = _masked_nanquantile(z, vm, cfg.gain_q_high, dim=0)
+                        sv = vm & (z >= q_lo - 1e-9) & (z <= q_hi + 1e-9)
+                    a_sel = _masked_nanmedian(z, sv, dim=0)
+                    a_all = _masked_nanmedian(z, vm, dim=0)
+                    av = _finite(torch.where(torch.isnan(a_sel), a_all, a_sel))
+                    resid = torch.where(vm, z0 - av.unsqueeze(0), resid)
+                    sel = sel | sv
             else:
-                q_lo = _masked_nanquantile(z, mask, cfg.gain_q_low, dim=0)
-                q_hi = _masked_nanquantile(z, mask, cfg.gain_q_high, dim=0)
-                sel = mask & (z >= q_lo - 1e-9) & (z <= q_hi + 1e-9)
-            a_sel = _masked_nanmedian(z, sel, dim=0)
-            a_all = _masked_nanmedian(z, mask, dim=0)
-            a = torch.where(torch.isnan(a_sel), a_all, a_sel)
-            a = _finite(a)
-            resid = z0 - a.unsqueeze(0)
+                if p == 0:
+                    sel = mask
+                else:
+                    q_lo = _masked_nanquantile(z, mask, cfg.gain_q_low, dim=0)
+                    q_hi = _masked_nanquantile(z, mask, cfg.gain_q_high, dim=0)
+                    sel = mask & (z >= q_lo - 1e-9) & (z <= q_hi + 1e-9)
+                a_sel = _masked_nanmedian(z, sel, dim=0)
+                a_all = _masked_nanmedian(z, mask, dim=0)
+                a = _finite(torch.where(torch.isnan(a_sel), a_all, a_sel))
+                resid = z0 - a.unsqueeze(0)
+
             u_new = torch.zeros_like(u)
             for m in range(m_sz):
                 if not bool(present[m]):
@@ -204,7 +236,7 @@ def calibrate_led_gains(
             u = u_new
         gains[b] = torch.exp(u)
 
-        sel_res = z0 - a.unsqueeze(0)
+        sel_res = resid
         n_blocks = max(int(cfg.gain_bootstrap_blocks), 1)
         nby = max(int(math.floor(math.sqrt(n_blocks))), 1)
         nbx = max(int(math.ceil(n_blocks / nby)), 1)
@@ -557,13 +589,27 @@ def extract_micro_slope(
     mv_img = mvalid.reshape(b_sz, 1, h, w)
     g_s = _box_blur(g_img, radius, mv_img)
     rho_img = rho.clamp_min(0.0).reshape(b_sz, 1, h, w)
-    g_hat = (g_img - g_s) / (rho_img + cfg.eps_rho) * mv_img.to(_DT)
+    # Compensation affine locale sur [1, rho] : annule a la fois la queue speculaire constante
+    # et tout residu multiplicatif diffus/gain (Oren-Nayar, Principled, gains LED residuels)
+    # sur un imprime verni a fort contraste de couleur, tout en se reduisant exactement a
+    # G - B[G] lorsque l'albedo est uniforme (tissage).
+    rho_s = _box_blur(rho_img, radius, mv_img)
+    drho = rho_img - rho_s
+    dg = g_img - g_s
+    cov_g = _box_blur(dg * drho, radius, mv_img)
+    var_rho = _box_blur(drho * drho, radius, mv_img)
+    b_g = cov_g / (var_rho + 1e-4)
+    g_hat = (dg - b_g * drho) / (rho_img + cfg.eps_rho) * mv_img.to(_DT)
 
     r_img = _unsites4(r, h, w).reshape(b_sz * k_sz, 1, h, w)
     vm_img = _unsites4(vm, h, w).reshape(b_sz * k_sz, 1, h, w)
     r_s = _box_blur(r_img, radius, vm_img).reshape(b_sz, k_sz, h, w)
-    r_hp = _sites4(r_s)
-    num = r - r_hp
+    dr = _unsites4(r, h, w) - r_s
+    drho_k = drho.expand(b_sz, k_sz, h, w)
+    cov_r = _box_blur((dr * drho_k).reshape(b_sz * k_sz, 1, h, w), radius, vm_img).reshape(b_sz, k_sz, h, w)
+    var_rho_k = _box_blur((drho_k * drho_k).reshape(b_sz * k_sz, 1, h, w), radius, vm_img).reshape(b_sz, k_sz, h, w)
+    b_r = cov_r / (var_rho_k + 1e-4)
+    num = _sites4(dr - b_r * drho_k)
     den = rho.clamp_min(0.0).unsqueeze(-1) * d + cfg.eps_rho
     v = num / den
     med = _masked_nanmedian(v, vm, dim=2)
@@ -724,7 +770,8 @@ class PhysicalBarrier(nn.Module):
             gains_hat = g
         elif apply_gain_calibration:
             radiance_cal, gains_hat, _ = calibrate_led_gains(
-                radiance, batch.irradiance, batch.light_dirs, batch.normals_mesh, valid, batch.led_ids, cfg
+                radiance, batch.irradiance, batch.light_dirs, batch.normals_mesh, valid, batch.led_ids, cfg,
+                view_ids=batch.view_ids,
             )
         else:
             radiance_cal = radiance

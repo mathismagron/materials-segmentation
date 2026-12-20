@@ -181,16 +181,30 @@ def run_smoke_t0(out_path: str | None = None, seed: int = 0) -> dict[str, Any]:
 
     # 1) Diagnostic eps_D / kappa_D en multi-vues (MARTINE-like + dispositif aleatoire P8 45 LED)
     n_t, l_t, v_t, e_t, view_indices = _build_martine_like_geometry(n_views=12, n_leds=30, seed=seed)
+
+    def _to_spatial(
+        nv: torch.Tensor, lv: torch.Tensor, vv: torch.Tensor, ev: torch.Tensor
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        return (
+            nv.view(1, 3, 1, 1),
+            lv.unsqueeze(0).unsqueeze(-1).unsqueeze(-1),
+            vv.unsqueeze(0).unsqueeze(-1).unsqueeze(-1),
+            ev.unsqueeze(0).unsqueeze(-1).unsqueeze(-1),
+        )
+
     diag_mv = compute_barrier_diagnostics(
-        n_t, l_t, v_t, e_t, single_view=False, use_fallback_4th_col=False, cfg=cfg
+        *_to_spatial(n_t, l_t, v_t, e_t), single_view=False, use_fallback_4th_col=False, cfg=cfg
     )
     sv_idx = [i for i, vi in enumerate(view_indices) if vi == 0]
     diag_sv = compute_barrier_diagnostics(
-        n_t, l_t[sv_idx], v_t[sv_idx], e_t[sv_idx], single_view=True, use_fallback_4th_col=False, cfg=cfg
+        *_to_spatial(n_t, l_t[sv_idx], v_t[sv_idx], e_t[sv_idx]),
+        single_view=True,
+        use_fallback_4th_col=False,
+        cfg=cfg,
     )
     n_p8, l_p8, v_p8, e_p8 = _build_random_p8_geometry(n_views=8, n_leds=45, seed=seed + 10)
     diag_p8 = compute_barrier_diagnostics(
-        n_p8, l_p8, v_p8, e_p8, single_view=False, use_fallback_4th_col=False, cfg=cfg
+        *_to_spatial(n_p8, l_p8, v_p8, e_p8), single_view=False, use_fallback_4th_col=False, cfg=cfg
     )
     check_eps_d = bool(
         diag_mv["eps_d_nominal"] <= 0.005
@@ -199,8 +213,8 @@ def run_smoke_t0(out_path: str | None = None, seed: int = 0) -> dict[str, Any]:
         and diag_p8["kappa_d"] >= 0.30
     )
 
-    # 2) Calibration globale des gains LED (+/- 20 % -> erreur <= 2 %)
-    batch_gain = sim.sample_batch(batch_size=2, k_obs=30, scenario="t0_gain_calibration", seed=seed + 1)
+    # 2) Calibration globale des gains LED (+/- 20 % -> erreur <= 2 % sur LED observees)
+    batch_gain = sim.sample_batch(batch_size=2, k_obs=45, scenario="t0_gain_calibration", seed=seed + 1)
     _, gains_hat, _ = calibrate_led_gains(
         batch_gain.radiance,
         batch_gain.irradiance,
@@ -209,19 +223,32 @@ def run_smoke_t0(out_path: str | None = None, seed: int = 0) -> dict[str, Any]:
         batch_gain.valid_mask,
         batch_gain.led_ids,
         cfg=cfg,
+        view_ids=batch_gain.view_ids,
     )
     true_gains = batch_gain.meta.get("true_gains")
     if true_gains is not None:
         tg = torch.as_tensor(true_gains, dtype=torch.float32)
         if tg.ndim == 1:
             tg = tg.unsqueeze(0).expand(gains_hat.shape[0], -1)
-        m_min = min(tg.shape[-1], gains_hat.shape[-1])
-        tg_s = tg[..., :m_min]
-        gh_s = gains_hat[..., :m_min]
-        tg_norm = tg_s / torch.exp(torch.log(tg_s.clamp_min(1e-6)).mean(dim=-1, keepdim=True))
-        gh_norm = gh_s / torch.exp(torch.log(gh_s.clamp_min(1e-6)).mean(dim=-1, keepdim=True))
-        gain_rel_err = float(((gh_norm - tg_norm).abs() / tg_norm).max().item())
-        gain_med_err = float(((gh_norm - tg_norm).abs() / tg_norm).median().item())
+        rel_errs = []
+        for b_i in range(gains_hat.shape[0]):
+            ids_b = batch_gain.led_ids[b_i]
+            pres = torch.unique(ids_b[ids_b >= 0])
+            pres = pres[pres < min(tg.shape[-1], gains_hat.shape[-1])]
+            if pres.numel() == 0:
+                continue
+            tg_b = tg[b_i, pres]
+            gh_b = gains_hat[b_i, pres]
+            tg_norm = tg_b / torch.exp(torch.log(tg_b.clamp_min(1e-6)).mean())
+            gh_norm = gh_b / torch.exp(torch.log(gh_b.clamp_min(1e-6)).mean())
+            rel_errs.append((gh_norm - tg_norm).abs() / tg_norm)
+        if rel_errs:
+            all_err = torch.cat(rel_errs)
+            gain_rel_err = float(all_err.max().item())
+            gain_med_err = float(all_err.median().item())
+        else:
+            gain_rel_err = float("nan")
+            gain_med_err = float("nan")
     else:
         gain_rel_err = float("nan")
         gain_med_err = float("nan")
@@ -431,8 +458,18 @@ def run_smoke_t4(
         ramp = coords_w[:, 1:2] / max(w_w, 1)
         desc = np.concatenate([ramp, rng.normal(0.0, 0.05, size=(h_w * w_w, 7))], axis=1)
         res = segment_with_albedo_guard(
-            h_w * w_w, edges_w, lengths_w, probs, delta_e, albedo_c, sigma_e,
-            eps_tot=0.01, descriptors=desc, node_coords_mm=coords_w, cfg=cfg, grid_shape=(h_w, w_w),
+            probs_jcu=probs,
+            edges_uv=edges_w,
+            edge_lengths=lengths_w,
+            node_coords_mm=coords_w,
+            descriptors=desc,
+            delta_e=delta_e,
+            albedo_contrast=albedo_c,
+            sigma_e=sigma_e,
+            eps_tot=0.01,
+            n_nodes=h_w * w_w,
+            grid_shape=(h_w, w_w),
+            cfg=cfg,
         )
         if res.k_final > 1:
             wood_splits += 1
@@ -475,12 +512,32 @@ def run_smoke_t4(
         albedo_1 = np.where((cf[edges_b[:, 0]] != cf[edges_b[:, 1]]) | is_band_edge, 0.95, 0.15)
 
         res0 = segment_with_albedo_guard(
-            h_b * w_b, edges_b, lengths_b, probs, delta_e, albedo_0, sigma_e,
-            eps_tot=0.01, descriptors=desc, node_coords_mm=coords_b, cfg=cfg, grid_shape=(h_b, w_b),
+            probs_jcu=probs,
+            edges_uv=edges_b,
+            edge_lengths=lengths_b,
+            node_coords_mm=coords_b,
+            descriptors=desc,
+            delta_e=delta_e,
+            albedo_contrast=albedo_0,
+            sigma_e=sigma_e,
+            eps_tot=0.01,
+            n_nodes=h_b * w_b,
+            grid_shape=(h_b, w_b),
+            cfg=cfg,
         )
         res1 = segment_with_albedo_guard(
-            h_b * w_b, edges_b, lengths_b, probs, delta_e, albedo_1, sigma_e,
-            eps_tot=0.01, descriptors=desc, node_coords_mm=coords_b, cfg=cfg, grid_shape=(h_b, w_b),
+            probs_jcu=probs,
+            edges_uv=edges_b,
+            edge_lengths=lengths_b,
+            node_coords_mm=coords_b,
+            descriptors=desc,
+            delta_e=delta_e,
+            albedo_contrast=albedo_1,
+            sigma_e=sigma_e,
+            eps_tot=0.01,
+            n_nodes=h_b * w_b,
+            grid_shape=(h_b, w_b),
+            cfg=cfg,
         )
         # Theoreme 4 : K_stage2 == K_stage1 pour chaque jumeau
         if len(np.unique(res0.labels_stage2)) != res0.k_stage1 or len(np.unique(res1.labels_stage2)) != res1.k_stage1:
@@ -573,20 +630,20 @@ def run_overfit(
         for _ in range(steps):
             optimizer.zero_grad(set_to_none=True)
             pred = model(
-                b_out.features,
-                batch.geom_film,
-                batch.valid_mask,
-                batch.edge_coords,
+                features=b_out.features,
+                valid_mask=batch.valid_mask,
+                geom_film=batch.geom_film,
+                edge_coords=batch.edge_coords,
                 pixel_size_mm=batch.pixel_size_mm,
                 compute_predictive=True,
             )
             pred_recol = None
             if b_out_recol is not None:
                 pred_recol = model(
-                    b_out_recol.features,
-                    batch.geom_film,
-                    batch.valid_mask,
-                    batch.edge_coords,
+                    features=b_out_recol.features,
+                    valid_mask=batch.valid_mask,
+                    geom_film=batch.geom_film,
+                    edge_coords=batch.edge_coords,
                     pixel_size_mm=batch.pixel_size_mm,
                     compute_predictive=False,
                 )
@@ -723,10 +780,10 @@ def evaluate_smoke_scenarios(
             b_out = barrier(batch, use_recol=False, apply_gain_calibration=False)
             with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=amp_enabled):
                 pred = model(
-                    b_out.features,
-                    batch.geom_film,
-                    batch.valid_mask,
-                    batch.edge_coords,
+                    features=b_out.features,
+                    valid_mask=batch.valid_mask,
+                    geom_film=batch.geom_film,
+                    edge_coords=batch.edge_coords,
                     pixel_size_mm=batch.pixel_size_mm,
                     compute_predictive=False,
                 )
@@ -907,25 +964,25 @@ def run_train(
             optimizer.zero_grad(set_to_none=True)
             with torch.amp.autocast(device_type=dev.type, dtype=amp_dtype, enabled=amp_enabled):
                 pred = model(
-                    b_out.features,
-                    batch.geom_film,
-                    batch.valid_mask,
-                    batch.edge_coords,
+                    features=b_out.features,
+                    valid_mask=batch.valid_mask,
+                    geom_film=batch.geom_film,
+                    edge_coords=batch.edge_coords,
                     pixel_size_mm=batch.pixel_size_mm,
                     compute_predictive=True,
                 )
                 pred_recol = None
                 if b_out_recol is not None:
                     pred_recol = model(
-                        b_out_recol.features,
-                        batch.geom_film,
-                        batch.valid_mask,
-                        batch.edge_coords,
+                        features=b_out_recol.features,
+                        valid_mask=batch.valid_mask,
+                        geom_film=batch.geom_film,
+                        edge_coords=batch.edge_coords,
                         pixel_size_mm=batch.pixel_size_mm,
                         compute_predictive=False,
                     )
 
-            # Perte calculee hors autocast en float32 (stabilite Student-t et log-softmax)
+            # Perte calculee hors autocast en float32 (group_weights mis a jour en place dans model.py)
             loss, loss_info = compute_training_loss(
                 _cast_pred_float(pred),
                 batch,
@@ -934,13 +991,6 @@ def run_train(
                 group_weights=group_weights,
                 cfg=m_cfg,
             )
-
-            # Mise a jour GroupDRO par exponentiated gradient si des pertes par groupe sont rapportees
-            if "group_losses" in loss_info:
-                gl = torch.as_tensor(loss_info["group_losses"], dtype=torch.float32, device=dev)
-                if gl.shape == group_weights.shape and torch.isfinite(gl).all():
-                    group_weights = group_weights * torch.exp(0.02 * gl.clamp(max=10.0))
-                    group_weights = group_weights / group_weights.sum().clamp_min(1e-8)
 
             if not torch.isfinite(loss):
                 raise RuntimeError(f"Perte non finie au pas {step}: {loss_info}")
@@ -1104,10 +1154,10 @@ def run_dry_run(
     with torch.no_grad():
         b_out = barrier(batch, use_recol=False, apply_gain_calibration=True)
         pred = model(
-            b_out.features,
-            batch.geom_film,
-            batch.valid_mask,
-            edge_coords,
+            features=b_out.features,
+            valid_mask=batch.valid_mask,
+            geom_film=batch.geom_film,
+            edge_coords=edge_coords,
             pixel_size_mm=batch.pixel_size_mm,
             compute_predictive=True,
         )
@@ -1169,18 +1219,18 @@ def run_dry_run(
     probs_np = pred.probs_jcu[0].cpu().numpy()
 
     seg = segment_with_albedo_guard(
-        n_nodes=hs * ws,
+        probs_jcu=probs_np,
         edges_uv=edges_uv,
         edge_lengths=edge_lengths_mm,
-        probs_jcu=probs_np,
+        node_coords_mm=node_coords_mm,
+        descriptors=desc_sub,
         delta_e=delta_e,
         albedo_contrast=albedo_norm,
         sigma_e=sigma_e,
         eps_tot=0.02,
-        descriptors=desc_sub,
-        node_coords_mm=node_coords_mm,
-        cfg=g_cfg,
+        n_nodes=hs * ws,
         grid_shape=(hs, ws),
+        cfg=g_cfg,
     )
 
     elapsed = time.perf_counter() - t0
