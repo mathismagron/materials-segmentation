@@ -27,9 +27,19 @@ from .types import (
 )
 
 LOSS_WEIGHTS: dict[str, float] = {"jcu": 1.0, "inv": 0.5, "delta": 0.2, "pred": 0.2, "z": 0.1}
+TRAIN_CLASS_WEIGHTS: tuple[float, float, float] = (2.5, 1.0, 1.0)
 GROUPDRO_ETA: float = 0.01
 SUPCON_TEMPERATURE: float = 0.1
 SUPCON_SITES_PER_CHART: int = 128
+
+
+def adjust_logits_for_prior(
+    logits: torch.Tensor,
+    class_weights: tuple[float, float, float] = TRAIN_CLASS_WEIGHTS,
+) -> torch.Tensor:
+    """Corrige les logits de la ponderation d'entrainement (ajustement bayesien Blueprint 1 §2.3)."""
+    w = torch.tensor(class_weights, dtype=logits.dtype, device=logits.device)
+    return logits - torch.log(w.clamp_min(1e-6))
 
 
 def build_grid_edge_coords(
@@ -205,11 +215,12 @@ class SharedPyrStencilNet(nn.Module):
         b, e, _ = edge_coords.shape
         p = cfg.stencil_positions
         t = cfg.stencil_tangential_offsets
-        dev, dt = edge_coords.device, maps[0].dtype
-        along = torch.arange(p, device=dev, dtype=dt) - (p - 1) / 2.0
-        across = torch.arange(t, device=dev, dtype=dt) - (t - 1) / 2.0
-        y0, x0 = edge_coords[..., 0:1].to(dt), edge_coords[..., 1:2].to(dt)
-        ny, nx = edge_coords[..., 2:3].to(dt), edge_coords[..., 3:4].to(dt)
+        dev = edge_coords.device
+        # Coordonnees de grille toujours en float32 (evite la quantification bf16 a ~0.5 px)
+        along = torch.arange(p, device=dev, dtype=torch.float32) - (p - 1) / 2.0
+        across = torch.arange(t, device=dev, dtype=torch.float32) - (t - 1) / 2.0
+        y0, x0 = edge_coords[..., 0:1].float(), edge_coords[..., 1:2].float()
+        ny, nx = edge_coords[..., 2:3].float(), edge_coords[..., 3:4].float()
         nrm = torch.sqrt(ny * ny + nx * nx).clamp_min(1e-6)
         ny, nx = ny / nrm, nx / nrm
         ty, tx = nx, -ny
@@ -223,8 +234,8 @@ class SharedPyrStencilNet(nn.Module):
             gy = 2.0 * (py + 0.5) / h - 1.0
             gx = 2.0 * (px + 0.5) / w - 1.0
             grid = torch.stack([gx, gy], -1).reshape(b, e * p, t, 2)
-            smp = F.grid_sample(fmap, grid, mode="bilinear", padding_mode="border", align_corners=False)
-            smp = smp.reshape(b, -1, e, p, t).mean(-1)
+            smp = F.grid_sample(fmap.float(), grid, mode="bilinear", padding_mode="border", align_corners=False)
+            smp = smp.to(fmap.dtype).reshape(b, -1, e, p, t).mean(-1)
             profs.append(smp.permute(0, 2, 3, 1))
         return torch.cat(profs, -1)
 
@@ -412,13 +423,8 @@ def compute_training_loss(
         labels = labels.long()
         keep = labels != LABEL_IGNORE
         if bool(keep.any()):
-            # Equilibrage doux des classes presentes (Blueprint 1 §2.3 : classes equilibrees a l'entrainement)
-            cls_counts = torch.bincount(labels[keep].clamp(0, 2), minlength=3).float()
-            present_cls = cls_counts > 0
-            cls_w = torch.ones(3, device=dev, dtype=logits.dtype)
-            if bool(present_cls.any()):
-                mean_cnt = cls_counts[present_cls].mean()
-                cls_w[present_cls] = (mean_cnt / cls_counts[present_cls].clamp_min(1.0)).clamp(0.5, 4.0).to(logits.dtype)
+            # Ponderation fixe reproductible (inversee exactement par adjust_logits_for_prior a l'evaluation)
+            cls_w = torch.tensor(TRAIN_CLASS_WEIGHTS, device=dev, dtype=logits.dtype)
             ce = F.cross_entropy(
                 logits.reshape(-1, 3),
                 labels.clamp_min(0).reshape(-1),

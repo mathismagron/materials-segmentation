@@ -762,6 +762,8 @@ def evaluate_smoke_scenarios(
     guard_cfg: GuardConfig | None = None,
 ) -> dict[str, Any]:
     """Evalue le modele sur T1 (veines vs marche), T2 (imprimes vernis & trame N/B), T3 (bande aveugle)."""
+    from .model import adjust_logits_for_prior
+
     g_cfg = guard_cfg or GuardConfig()
     model.eval()
     out: dict[str, Any] = {}
@@ -787,7 +789,8 @@ def evaluate_smoke_scenarios(
                     pixel_size_mm=batch.pixel_size_mm,
                     compute_predictive=False,
                 )
-            all_probs.append(pred.probs_jcu.detach().float().cpu().numpy().reshape(-1, 3))
+            adj_probs = torch.softmax(adjust_logits_for_prior(pred.logits_jcu.detach().float()), dim=-1)
+            all_probs.append(adj_probs.cpu().numpy().reshape(-1, 3))
             all_labels.append(batch.edge_labels.detach().cpu().numpy().reshape(-1))
         probs_cat = np.concatenate(all_probs, axis=0)
         labels_cat = np.concatenate(all_labels, axis=0)
@@ -890,13 +893,21 @@ def run_train(
         state = torch.load(resume_path, map_location=dev, weights_only=False)
         model.load_state_dict(state["model"])
         optimizer.load_state_dict(state["optimizer"])
-        if "scheduler" in state:
+        start_step = int(state.get("step", 0))
+        if "scheduler" in state and state["scheduler"].get("T_max", 0) > start_step:
             scheduler.load_state_dict(state["scheduler"])
-        if "scaler" in state and use_scaler:
+        else:
+            # Reprise au-dela de l'ancien T_max : recalage propre du LR et du planning cosinus
+            for pg in optimizer.param_groups:
+                pg["lr"] = lr
+                pg["initial_lr"] = lr
+            scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+                optimizer, T_max=max(steps - start_step, 1), eta_min=lr * 0.05
+            )
+        if "scaler" in state and state["scaler"] is not None and use_scaler:
             scaler.load_state_dict(state["scaler"])
         if "group_weights" in state:
             group_weights = state["group_weights"].to(dev)
-        start_step = int(state.get("step", 0))
         best_t1_auc = float(state.get("best_t1_auc", -1.0))
 
     stop_requested = False
@@ -1120,7 +1131,7 @@ def run_dry_run(
     """Dry-run reel sur un objet MARTINE ou du banc (audit strict ZERO lecture verite/)."""
     from .barrier import PhysicalBarrier
     from .donnees_io import load_view_patch
-    from .model import SharedPyrStencilNet, build_grid_edge_coords
+    from .model import SharedPyrStencilNet, adjust_logits_for_prior, build_grid_edge_coords
     from .multicut import segment_with_albedo_guard
 
     t0 = time.perf_counter()
@@ -1239,7 +1250,11 @@ def run_dry_run(
         indexing="ij",
     )
     node_coords_mm = np.stack([yy.ravel(), xx.ravel()], axis=1).astype(np.float64)
-    probs_np = pred.probs_jcu[0].cpu().numpy()
+    probs_np = (
+        torch.softmax(adjust_logits_for_prior(pred.logits_jcu[0].float()), dim=-1).cpu().numpy()
+        if checkpoint_loaded
+        else pred.probs_jcu[0].cpu().numpy()
+    )
 
     seg = segment_with_albedo_guard(
         probs_jcu=probs_np,
