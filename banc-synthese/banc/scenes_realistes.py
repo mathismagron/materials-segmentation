@@ -426,4 +426,96 @@ def s10_sneaker(base, haut, p=S10):
     )
 
 
-SCENES_REALISTES = {s.__name__: s for s in (s09_relief, s10_sneaker)}
+S15 = dict(R=65.0, r=25.0, n_u=1800, n_v=600, periode=1.4, hauteur=0.28, rampe=1.5)
+COULEURS_S15 = [
+    (0.62, 0.16, 0.10),  # brique / terre cuite
+    (0.09, 0.26, 0.48),  # bleu pétrole
+    (0.76, 0.72, 0.62),  # ivoire / crème
+]
+
+
+def s15_tore_croisement(base, haut, p=S15):
+    """Tore réaliste en d4 : 3 matériaux bien distincts (vernis brillant, plastique satiné, tissu mat tissé en vrai
+    déplacement) croisés avec 3 couleurs. Chaque matériau porte exactement 2 couleurs et chaque couleur apparaît sur
+    exactement 2 matériaux : couleur = (secteur_materiau + moitie_ext_int) mod 3, la séparation extérieur / intérieur
+    passant par la crête supérieure pour que les 6 zones soient visibles depuis toutes les élévations de MARTINE."""
+    R, r, n_u, n_v = p["R"], p["r"], p["n_u"], p["n_v"]
+    assert n_u % 3 == 0 and n_v % 4 == 0
+    u = 2 * np.pi * np.arange(n_u) / n_u
+    v = 2 * np.pi * np.arange(n_v) / n_v  # v=0 extérieur, pi/2 crête haute, pi intérieur, 3pi/2 sol
+    U, V = np.meshgrid(u, v, indexing="ij")
+    cu, su = np.cos(U), np.sin(U)
+    cv, sv = np.cos(V), np.sin(V)
+
+    x = (R + r * cv) * cu
+    y = (R + r * cv) * su
+    z = r * (1.0 + sv)
+    local = np.stack([x, y, z], axis=-1).reshape(-1, 3)
+    normale = np.stack([cv * cu, cv * su, sv], axis=-1).reshape(-1, 3)
+
+    # Maillage en triangles le long exact des lignes (i, j) : aucune face à cheval sur une frontière
+    iu = np.arange(n_u)[:, None]
+    iv = np.arange(n_v)[None, :]
+    iup = (iu + 1) % n_u
+    ivp = (iv + 1) % n_v
+    a = (iu * n_v + iv).ravel()
+    b = (iup * n_v + iv).ravel()
+    c = (iup * n_v + ivp).ravel()
+    d = (iu * n_v + ivp).ravel()
+    f = np.vstack([np.c_[a, b, c], np.c_[a, c, d]]).astype(np.int32)
+
+    # Secteur de matériau m in {0, 1, 2} selon u (3 secteurs de 120°), moitié h in {0, 1} extérieur vs intérieur
+    par_sec = n_u // 3
+    q_v = n_v // 4
+    sec_q = (iu // par_sec * np.ones_like(iv)).ravel()
+    # Extérieur : iv in [0, q_v) U [3*q_v, 4*q_v) ; Intérieur : iv in [q_v, 3*q_v)
+    int_q = ((iv >= q_v) & (iv < 3 * q_v) & np.ones_like(iu, dtype=bool)).ravel().astype(np.int32)
+    materiau_face = np.r_[sec_q, sec_q].astype(np.int32)
+    moitie_face = np.r_[int_q, int_q].astype(np.int32)
+    couleur_idx = (materiau_face + moitie_face) % 3
+    palette = np.array(COULEURS_S15, np.float32)
+    couleur_face = palette[couleur_idx]
+
+    # Déplacement géométrique tissé réel sur le secteur 2 (tissu_mat_tisse), ramené à 0 aux frontières
+    sec_s = (iu // par_sec * np.ones_like(iv)).ravel()
+    tissu_s = sec_s == 2
+    u_arc = (R + r * cv).ravel() * (np.mod(U.ravel(), 2 * np.pi / 3))
+    u_rem = (R + r * cv).ravel() * (2 * np.pi / 3 - np.mod(U.ravel(), 2 * np.pi / 3))
+    dist_bord = np.minimum(u_arc, u_rem)
+    poids = np.where(tissu_s, relief.rampe(dist_bord, p["rampe"]), 0.0)
+    h = np.zeros(len(local), dtype=np.float64)
+    su_m = (R * U).ravel()[tissu_s]
+    sv_m = (r * V).ravel()[tissu_s]
+    h[tissu_s] = relief.toile(su_m, sv_m, p["periode"], p["hauteur"])
+    deplace = local + (h * poids)[:, None] * normale
+
+    monde = poser(deplace, base, haut) + 0.02 * haut
+    donne = poser(local, base, haut) + 0.02 * haut
+
+    materiaux = [
+        Materiau("vernis_brillant", rugosite=0.08, plage_rugosite=(0.06, 0.11), usure=0.35, utiliser_arm=False),
+        Materiau("plastique_satine", rugosite=0.38, plage_rugosite=(0.33, 0.43), rugosite_diffuse=0.25, usure=0.45,
+                 micro_grain=0.04, echelle_grain=4.0, utiliser_arm=False),
+        Materiau("tissu_mat_tisse", rugosite=0.82, plage_rugosite=(0.76, 0.88), rugosite_diffuse=0.60, sheen=0.40,
+                 sheen_rugosite=0.45, usure=0.30, utiliser_arm=False),
+    ]
+    variantes = [{"materiau": i, "textures": {}} for i in range(len(materiaux))]
+    return Scene(
+        nom="s15_tore_croisement",
+        piege="tore croisé 3 matériaux × 3 couleurs : chaque matériau porte 2 couleurs, chaque couleur apparaît sur 2 matériaux",
+        sommets=monde, faces=f, materiau_face=materiau_face, couleur_face=couleur_face, materiaux=materiaux,
+        normales_sommets=np.zeros((0, 3)), tier="d4", blender="5.2", verite_par_tier=True,
+        echantillons=ECHANTILLONS_REALISTES, maillage_donne=(donne, f),
+        variantes=variantes, variante_face=materiau_face,
+        notes=[f"tore posé à plat : grand rayon {R:g} mm, petit rayon {r:g} mm (diamètre {2*(R+r):g} mm, hauteur {2*r:g} mm)",
+               "3 secteurs de 120° autour de l'anneau (matériaux) × 2 moitiés extérieur / intérieur séparées à la crête "
+               "supérieure : couleur = (matériau + moitié) mod 3",
+               "matériau 1 vernis_brillant (couleurs 0, 1), matériau 2 plastique_satine (couleurs 1, 2), "
+               "matériau 3 tissu_mat_tisse (couleurs 2, 0, toile en vrai déplacement géométrique "
+               f"période {p['periode']:g} mm, hauteur {p['hauteur']:g} mm)",
+               "3 couleurs réalistes : brique (0,62, 0,16, 0,10), bleu pétrole (0,09, 0,26, 0,48), ivoire (0,76, 0,72, 0,62)",
+               f"{len(f)} faces, maillage sans relief dans gt/gt.ply"],
+    )
+
+
+SCENES_REALISTES = {s.__name__: s for s in (s09_relief, s10_sneaker, s15_tore_croisement)}

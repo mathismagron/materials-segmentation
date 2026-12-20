@@ -236,6 +236,21 @@ directement les entrées évaluées du Principled BSDF.
 | `s13_moulin_cafe` | « Coffee Grinder, PBR » (Objaverse `2aff2683...`) | 76 645 | `acier_sombre`, `bois_verni`, `laiton`, `plastique_brillant` | Bois verni décoré à motif doré contre vrai laiton, deux métaux (laiton contre acier sombre), 4 jeux PBR séparés |
 | `s14_polaroid` | « Polaroid Camera » (Objaverse `920ad62f...`) | 271 187 | `chrome`, `plastique_brillant_noir`, `plastique_mat_noir`, `plastique_satine`, `verre` | Même plastique satiné en 8 couleurs (P1), deux plastiques noirs de même couleur (mat grainé contre brillant lisse), fenêtres en verre |
 
+### `s15_tore_croisement` (2026-12-20)
+
+Tore réaliste posé à plat (grand rayon 65 mm, petit rayon 25 mm, diamètre 180 mm, hauteur 50 mm, 2 160 000 faces) qui
+reprend en d4 le piège de croisement 3 matériaux × 3 couleurs (`PROJET.md`) :
+
+- 3 secteurs de 120 degrés autour de l'anneau donnent les 3 matériaux, bien distincts :
+  1. `vernis_brillant` (rugosité `[0,06, 0,11]`, reflets nets des 30 LED)
+  2. `plastique_satine` (rugosité `[0,33, 0,43]`, léger grain moulé)
+  3. `tissu_mat_tisse` (rugosité `[0,76, 0,88]`, rugosité diffuse 0,60, Sheen 0,40, toile en vrai déplacement
+     géométrique de période 1,4 mm et hauteur 0,28 mm, ramené à zéro aux frontières sur 1,5 mm)
+- Les 2 moitiés extérieur et intérieur de l'anneau (séparées le long de la crête supérieure pour rester également
+  visibles aux élévations de MARTINE, 20° à 70°) donnent 3 couleurs réalistes (brique, bleu pétrole, ivoire) par
+  `couleur = (matériau + moitié) mod 3`. Chaque matériau porte exactement 2 couleurs, et chaque couleur apparaît sur
+  exactement 2 matériaux. Le maillage lisse sans relief est donné dans `gt/gt.ply`.
+
 ### Cas particulier du verre : `materiau_sous_verre.png`
 
 Pour les scènes qui contiennent du verre (`s11_camera_cinema`, `s12_montre`, `s14_polaroid`), `banc.finaliser` écrit
@@ -263,23 +278,23 @@ Points délicats à garder en tête lors de l'évaluation sur ces scènes :
 
 ### Contrôles des essais (Modal, L40S, 4 096 échantillons)
 
-| Contrôle | `s09_relief` (poses 18, 74) | `s10_sneaker` (poses 8, 70) | `s11_camera_cinema` (pose 40) | `s12_montre` (pose 40) | `s13_moulin_cafe` (pose 40) | `s14_polaroid` (pose 40) |
-|---|---|---|---|---|---|---|
-| Somme des 30 LED (q99) | 4,6e-4 | 4,6e-4 | 4,6e-4 | 4,8e-4 | 4,7e-4 | 4,6e-4 |
-| IoU de la silhouette | 0,9996 | 0,9995 | 0,9994 | 0,9996 | 0,9998 | 0,9996 |
-| Décalage max du centre | 0,0014 px | 0,0033 px | 0,0005 px | 0,0024 px | 0,0022 px | 0,0019 px |
-| Matériau juste, pixels purs | 100,00 % | 99,99 % | 100,00 % | 100,00 % | 100,00 % | 100,00 % |
-| Temps par pose sur L40S (4 096 éch.) | 19 s | 30 s | 24 s | 19 s | 23 s | 22 s |
+| Contrôle | `s09_relief` (poses 18, 74) | `s10_sneaker` (poses 8, 70) | `s11_camera_cinema` (pose 40) | `s12_montre` (pose 40) | `s13_moulin_cafe` (pose 40) | `s14_polaroid` (pose 40) | `s15_tore_croisement` (pose 40) |
+|---|---|---|---|---|---|---|---|
+| Somme des 30 LED (q99) | 4,6e-4 | 4,6e-4 | 4,6e-4 | 4,8e-4 | 4,7e-4 | 4,6e-4 | 4,5e-4 |
+| IoU de la silhouette | 0,9996 | 0,9995 | 0,9994 | 0,9995 | 0,9998 | 0,9996 | 0,9995 |
+| Décalage max du centre | 0,0014 px | 0,0033 px | 0,0005 px | 0,0016 px | 0,0022 px | 0,0019 px | 0,0022 px |
+| Matériau juste, pixels purs | 100,00 % | 99,99 % | 100,00 % | 100,00 % | 100,00 % | 100,00 % | 100,00 % |
+| Temps par pose sur L40S (4 096 éch.) | 19 s | 30 s | 24 s | 19 s | 23 s | 22 s | 24 s |
 
 Radiométrie avec Blender 5.2.6 (`s00_sphere_mate`, pose 40) : rapport rendu sur formule 1,0018, comme en 4.2.8.
 À 16 384 échantillons sur Vulcan, compter environ 4 fois le temps par pose mesuré à 4 096 : environ 1,5 à 2 h de GPU
-par scène pour `s09` et `s11` à `s14`, et environ 3 h pour `s10`, chaque scène étant découpée en 4 tâches parallèles de
+par scène pour `s09` et `s11` à `s15`, et environ 3 h pour `s10`, chaque scène étant découpée en 4 tâches parallèles de
 21 poses.
 
 ### Rendre sur Vulcan
 
 Sur le PC, depuis `banc-synthese/` : `uv run python -m banc.preparer <scene>` pour chaque scène, puis
-`uv run python -m banc.paquet s09_relief s10_sneaker s11_camera_cinema s12_montre s13_moulin_cafe s14_polaroid`. L'archive `synthetic/cluster/banc.tar` contient le code, les
+`uv run python -m banc.paquet s09_relief s10_sneaker s11_camera_cinema s12_montre s13_moulin_cafe s14_polaroid s15_tore_croisement`. L'archive `synthetic/cluster/banc.tar` contient le code, les
 scripts, les scènes préparées et ce que lit la finalisation. Sur le cluster, depuis le dossier extrait :
 
 ```

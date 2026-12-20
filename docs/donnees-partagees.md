@@ -251,10 +251,10 @@ martine/<objet>/verite/
   `gt_pcd.npy` vient d'un maillage un peu différent de `gt.ply` (`docs/martine.md`).
 - Rangement des cartes par vue : par résolution (`<tier>/pose_KK/`), parce que MARTINE en a plusieurs. Les scènes
   réalistes du banc en d4 (`s09_relief`, `s10_sneaker`, `s11_camera_cinema`, `s12_montre`, `s13_moulin_cafe`,
-  `s14_polaroid`) suivent ce rangement. Les 12 scènes d8 publiées avant gardent `verite/pose_KK/` (`verite_par_tier`
-  absent de leur `scene.json`). Les scènes réalistes qui contiennent du verre (`s11`, `s12`, `s14`) ajoutent aussi
-  `materiau_sous_verre.png` dans chaque `verite/d4/pose_KK/` (premier matériau non vitré le long du rayon droit, voir
-  les réserves physiques dans `docs/banc-synthese.md`).
+  `s14_polaroid`, `s15_tore_croisement`) suivent ce rangement. Les 12 scènes d8 publiées avant gardent
+  `verite/pose_KK/` (`verite_par_tier` absent de leur `scene.json`). Les scènes réalistes qui contiennent du verre
+  (`s11`, `s12`, `s14`) ajoutent aussi `materiau_sous_verre.png` dans chaque `verite/d4/pose_KK/` (premier matériau
+  non vitré le long du rayon droit, voir les réserves physiques dans `docs/banc-synthese.md`).
 
 Comment produire ces labels : `docs/annotation.md`.
 
