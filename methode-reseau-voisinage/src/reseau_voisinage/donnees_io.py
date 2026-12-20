@@ -185,30 +185,233 @@ def _load_mesh(path: str):
     import trimesh
 
     mesh = trimesh.load(path, process=False)
-    try:
-        from trimesh.ray.ray_pyembree import RayMeshIntersector
-    except ImportError:
-        from trimesh.ray.ray_triangle import RayMeshIntersector
-    return mesh, RayMeshIntersector(mesh)
+    verts = np.ascontiguousarray(mesh.vertices, dtype=np.float32)
+    faces = np.ascontiguousarray(mesh.faces, dtype=np.int32)
+    return verts, faces
 
 
-def _cast_rays(mesh_path: Path, origin: np.ndarray, dirs: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Premier impact de chaque rayon : `(points [N, 3], normales [N, 3], touche [N])`."""
+def _moller_trumbore_batch(
+    v0: np.ndarray,
+    v1: np.ndarray,
+    v2: np.ndarray,
+    rx: np.ndarray,
+    ry: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Intersection rayon-triangle exacte (origine = (0,0,0), rayon r = (rx, ry, 1)).
+
+    Rend `(hit_mask, z_hit)` en float64 pour les paires `(triangle, pixel)` passees en entree.
+    """
+    e1 = v1 - v0
+    e2 = v2 - v0
+    # pvec = r x e2 avec r = (rx, ry, 1)
+    px = ry * e2[:, 2] - e2[:, 1]
+    py = e2[:, 0] - rx * e2[:, 2]
+    pz = rx * e2[:, 1] - ry * e2[:, 0]
+
+    det = e1[:, 0] * px + e1[:, 1] * py + e1[:, 2] * pz
+    ok = np.abs(det) > 1e-12
+    inv_det = np.where(ok, 1.0 / np.where(ok, det, 1.0), 0.0)
+
+    # tvec = -v0
+    u_b = -(v0[:, 0] * px + v0[:, 1] * py + v0[:, 2] * pz) * inv_det
+    ok &= (u_b >= -1e-6) & (u_b <= 1.0 + 1e-6)
+    if not ok.any():
+        return ok, np.empty(0, dtype=np.float64)
+
+    # qvec = (-v0) x e1
+    qx = -v0[:, 1] * e1[:, 2] + v0[:, 2] * e1[:, 1]
+    qy = -v0[:, 2] * e1[:, 0] + v0[:, 0] * e1[:, 2]
+    qz = -v0[:, 0] * e1[:, 1] + v0[:, 1] * e1[:, 0]
+
+    v_b = (rx * qx + ry * qy + qz) * inv_det
+    ok &= (v_b >= -1e-6) & (u_b + v_b <= 1.0 + 1e-6)
+    z_hit = (e2[:, 0] * qx + e2[:, 1] * qy + e2[:, 2] * qz) * inv_det
+    ok &= z_hit > 1e-4
+    return ok, z_hit
+
+
+def _cast_pinhole_roi(
+    mesh_path: Path,
+    rot: np.ndarray,
+    cen: np.ndarray,
+    f: float,
+    cx: float,
+    cy: float,
+    y0: int,
+    x0: int,
+    h: int,
+    w: int,
+    mask_roi: np.ndarray | None = None,
+    face_chunk: int = 400_000,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Lancer de rayons exact par camera stenope sur la fenetre `[y0:y0+h, x0:x0+w]`.
+
+    Sans `rtree` ni `embreex`, en memoire bornee (< 500 Mo meme sur 16M de faces) : projette les boites englobantes
+    des triangles dans l'image puis teste l'intersection 3D exacte de Moller-Trumbore sur chaque pixel couvert.
+    Rend `(points [h, w, 3], normals [h, w, 3], hit [h, w], best_z [h, w])`.
+    """
     _assert_not_verite(mesh_path)
-    mesh, inter = _load_mesh(str(mesh_path))
-    n = len(dirs)
-    origins = np.broadcast_to(origin, dirs.shape)
-    locs, idx_ray, idx_tri = inter.intersects_location(origins, dirs, multiple_hits=False)
-    points = np.full((n, 3), np.nan)
-    normals = np.full((n, 3), np.nan)
-    hit = np.zeros(n, dtype=bool)
-    points[idx_ray] = locs
-    tri = np.asarray(mesh.vertices)[np.asarray(mesh.faces)[idx_tri]]
-    nrm = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
-    nrm /= np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-30)
-    normals[idx_ray] = nrm
-    hit[idx_ray] = True
-    return points, normals, hit
+    verts, faces = _load_mesh(str(mesh_path))
+    rot32 = np.asarray(rot, dtype=np.float32)
+    cen32 = np.asarray(cen, dtype=np.float32)
+    p_cam = (verts - cen32[None, :]) @ rot32  # [V, 3] float32
+
+    best_z = np.full((h, w), np.inf, dtype=np.float64)
+    best_tri = np.full((h, w), -1, dtype=np.int32)
+    x1_max = x0 + w - 1
+    y1_max = y0 + h - 1
+    inv_f = 1.0 / float(f)
+    mask_bool = np.asarray(mask_roi, dtype=bool) if mask_roi is not None else None
+
+    def _apply_hits(tri_g: np.ndarray, py: np.ndarray, px: np.ndarray, z_vals: np.ndarray) -> None:
+        if z_vals.size == 0:
+            return
+        ly = py - y0
+        lx = px - x0
+        # Ne conserve que les impacts qui ameliorent strictement best_z
+        better = z_vals < best_z[ly, lx]
+        if not better.any():
+            return
+        ly, lx, z_vals, tri_g = ly[better], lx[better], z_vals[better], tri_g[better]
+        # Tri decroissant : le plus petit z ecrit en dernier (Z-buffer exact)
+        order = np.argsort(z_vals)[::-1]
+        ly, lx, z_vals, tri_g = ly[order], lx[order], z_vals[order], tri_g[order]
+        best_z[ly, lx] = z_vals
+        best_tri[ly, lx] = tri_g
+
+    n_faces = len(faces)
+    for f0 in range(0, n_faces, face_chunk):
+        f1 = min(n_faces, f0 + face_chunk)
+        fc = faces[f0:f1]
+        t0 = p_cam[fc[:, 0]]
+        t1 = p_cam[fc[:, 1]]
+        t2 = p_cam[fc[:, 2]]
+
+        in_front = (t0[:, 2] > 1e-3) & (t1[:, 2] > 1e-3) & (t2[:, 2] > 1e-3)
+        if not in_front.any():
+            continue
+        idx_f = np.flatnonzero(in_front)
+        t0, t1, t2 = t0[idx_f], t1[idx_f], t2[idx_f]
+
+        u0 = f * (t0[:, 0] / t0[:, 2]) + cx
+        v0p = f * (t0[:, 1] / t0[:, 2]) + cy
+        u1 = f * (t1[:, 0] / t1[:, 2]) + cx
+        v1p = f * (t1[:, 1] / t1[:, 2]) + cy
+        u2 = f * (t2[:, 0] / t2[:, 2]) + cx
+        v2p = f * (t2[:, 1] / t2[:, 2]) + cy
+
+        umin = np.minimum(np.minimum(u0, u1), u2)
+        umax = np.maximum(np.maximum(u0, u1), u2)
+        vmin = np.minimum(np.minimum(v0p, v1p), v2p)
+        vmax = np.maximum(np.maximum(v0p, v1p), v2p)
+
+        ix0 = np.maximum(x0, np.ceil(umin - 1e-5).astype(np.int64))
+        ix1 = np.minimum(x1_max, np.floor(umax + 1e-5).astype(np.int64))
+        iy0 = np.maximum(y0, np.ceil(vmin - 1e-5).astype(np.int64))
+        iy1 = np.minimum(y1_max, np.floor(vmax + 1e-5).astype(np.int64))
+
+        valid = (ix0 <= ix1) & (iy0 <= iy1)
+        if not valid.any():
+            continue
+
+        sel = np.flatnonzero(valid)
+        tri_global = (f0 + idx_f[sel]).astype(np.int32)
+        t0, t1, t2 = t0[sel].astype(np.float64), t1[sel].astype(np.float64), t2[sel].astype(np.float64)
+        ix0, ix1, iy0, iy1 = ix0[sel], ix1[sel], iy0[sel], iy1[sel]
+
+        nx_box = ix1 - ix0 + 1
+        ny_box = iy1 - iy0 + 1
+        area = nx_box * ny_box
+
+        # Cas rapide 1 : triangles couvrant exactement 1 centre de pixel (majorite sur maillages denses)
+        one = area == 1
+        if one.any():
+            py1 = iy0[one]
+            px1 = ix0[one]
+            tg1 = tri_global[one]
+            s1 = np.flatnonzero(one)
+            if mask_bool is not None:
+                m_ok = mask_bool[py1 - y0, px1 - x0]
+                py1, px1, tg1, s1 = py1[m_ok], px1[m_ok], tg1[m_ok], s1[m_ok]
+            if py1.size > 0:
+                rx1 = (px1 - cx) * inv_f
+                ry1 = (py1 - cy) * inv_f
+                ok1, zh1 = _moller_trumbore_batch(t0[s1], t1[s1], t2[s1], rx1, ry1)
+                if ok1.any():
+                    _apply_hits(tg1[ok1], py1[ok1], px1[ok1], zh1[ok1])
+
+        # Cas 2 : petits triangles (2 a 64 pixels), expansion vectorisee par paquets bornes
+        small = (area >= 2) & (area <= 64)
+        if small.any():
+            s_idx = np.flatnonzero(small)
+            pair_cap = 400_000
+            start_s = 0
+            while start_s < s_idx.size:
+                # Avance jusqu'a environ pair_cap paires
+                cs = np.cumsum(area[s_idx[start_s:]])
+                end_rel = int(np.searchsorted(cs, pair_cap, side="right"))
+                end_rel = max(end_rel, 1)
+                cur = s_idx[start_s : start_s + end_rel]
+                start_s += end_rel
+
+                a_cur = area[cur]
+                nx_cur = nx_box[cur]
+                rep_tri = np.repeat(cur, a_cur)
+                # Offset local 0..area-1 dans chaque boite
+                offsets = np.arange(rep_tri.size, dtype=np.int64) - np.repeat(
+                    np.cumsum(a_cur) - a_cur, a_cur
+                )
+                nx_rep = np.repeat(nx_cur, a_cur)
+                py_s = np.repeat(iy0[cur], a_cur) + (offsets // nx_rep)
+                px_s = np.repeat(ix0[cur], a_cur) + (offsets % nx_rep)
+                if mask_bool is not None:
+                    m_ok = mask_bool[py_s - y0, px_s - x0]
+                    rep_tri, py_s, px_s = rep_tri[m_ok], py_s[m_ok], px_s[m_ok]
+                if py_s.size > 0:
+                    rx_s = (px_s - cx) * inv_f
+                    ry_s = (py_s - cy) * inv_f
+                    ok_s, zh_s = _moller_trumbore_batch(t0[rep_tri], t1[rep_tri], t2[rep_tri], rx_s, ry_s)
+                    if ok_s.any():
+                        _apply_hits(tri_global[rep_tri[ok_s]], py_s[ok_s], px_s[ok_s], zh_s[ok_s])
+
+        # Cas 3 : grands triangles (> 64 pixels, ex. plans synthetiques basse resolution)
+        large = area > 64
+        if large.any():
+            for li in np.flatnonzero(large):
+                yy_l, xx_l = np.mgrid[iy0[li] : iy1[li] + 1, ix0[li] : ix1[li] + 1]
+                py_l = yy_l.ravel()
+                px_l = xx_l.ravel()
+                if mask_bool is not None:
+                    m_ok = mask_bool[py_l - y0, px_l - x0]
+                    py_l, px_l = py_l[m_ok], px_l[m_ok]
+                if py_l.size == 0:
+                    continue
+                rx_l = (px_l - cx) * inv_f
+                ry_l = (py_l - cy) * inv_f
+                v0_l = np.broadcast_to(t0[li], (py_l.size, 3))
+                v1_l = np.broadcast_to(t1[li], (py_l.size, 3))
+                v2_l = np.broadcast_to(t2[li], (py_l.size, 3))
+                ok_l, zh_l = _moller_trumbore_batch(v0_l, v1_l, v2_l, rx_l, ry_l)
+                if ok_l.any():
+                    tg_l = np.full(int(ok_l.sum()), tri_global[li], dtype=np.int32)
+                    _apply_hits(tg_l, py_l[ok_l], px_l[ok_l], zh_l[ok_l])
+
+    hit = best_tri >= 0
+    points = np.full((h, w, 3), np.nan, dtype=np.float64)
+    normals = np.full((h, w, 3), np.nan, dtype=np.float64)
+    if hit.any():
+        hy, hx = np.nonzero(hit)
+        zh = best_z[hy, hx]
+        p_hit_cam = np.stack([((hx + x0) - cx) * inv_f * zh, ((hy + y0) - cy) * inv_f * zh, zh], axis=-1)
+        points[hy, hx] = np.asarray(cen, dtype=np.float64)[None, :] + p_hit_cam @ np.asarray(rot, dtype=np.float64).T
+        tri_hit = faces[best_tri[hy, hx]]
+        v0w = verts[tri_hit[:, 0]].astype(np.float64)
+        v1w = verts[tri_hit[:, 1]].astype(np.float64)
+        v2w = verts[tri_hit[:, 2]].astype(np.float64)
+        nrm = np.cross(v1w - v0w, v2w - v0w)
+        nrm /= np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-30)
+        normals[hy, hx] = nrm
+    return points, normals, hit, best_z
 
 
 def _unit(a: np.ndarray) -> np.ndarray:
@@ -251,7 +454,12 @@ def load_view_patch(
     dirs = _unit(local @ rot.T)
 
     if use_mesh_normals:
-        pts, nrm, hit = _cast_rays(object_dir / "gt" / "gt.ply", cen, dirs)
+        pts_2d, nrm_2d, hit_2d, _ = _cast_pinhole_roi(
+            object_dir / "gt" / "gt.ply", rot, cen, f, cx, cy, y0, x0, patch_size, patch_size
+        )
+        pts = pts_2d.reshape(-1, 3)
+        nrm = nrm_2d.reshape(-1, 3)
+        hit = hit_2d.reshape(-1)
         if not hit.any():
             raise RuntimeError("aucun rayon ne touche le maillage dans la fenetre choisie")
         median_dist = np.median(np.linalg.norm(pts[hit] - cen, axis=1))
@@ -398,15 +606,18 @@ def _sample_view_at_points(
 
     if check_occlusion and vis_cam.any():
         mesh_path = object_dir / "gt" / "gt.ply"
-        cand_idx = np.flatnonzero(vis_cam.ravel())
-        pts_flat = pts.reshape(-1, 3)[cand_idx]
-        ray_dirs = _unit(pts_flat - cen[None, :])
-        hit_pts, _, hit_ok = _cast_rays(mesh_path, cen, ray_dirs)
-        dist_err = np.linalg.norm(hit_pts - pts_flat, axis=-1)
-        unocc = hit_ok & (dist_err < max(3.0 * pixel_size_mm, 1.0))
-        vis_flat = vis_cam.ravel().copy()
-        vis_flat[cand_idx] = unocc
-        vis_cam = vis_flat.reshape(h, w)
+        ys_c = vi[vis_cam]
+        xs_c = ui[vis_cam]
+        oy0, oy1 = max(0, int(ys_c.min()) - 1), min(h_img, int(ys_c.max()) + 2)
+        ox0, ox1 = max(0, int(xs_c.min()) - 1), min(w_img, int(xs_c.max()) + 2)
+        _, _, hit_nb, z_nb = _cast_pinhole_roi(
+            mesh_path, rot, cen, f, cx, cy, oy0, ox0, oy1 - oy0, ox1 - ox0, mask_roi=mask_full[oy0:oy1, ox0:ox1]
+        )
+        ly_c = np.clip(vi - oy0, 0, oy1 - oy0 - 1)
+        lx_c = np.clip(ui - ox0, 0, ox1 - ox0 - 1)
+        z_tol = max(3.0 * pixel_size_mm, 1.5)
+        unocc = hit_nb[ly_c, lx_c] & (z <= z_nb[ly_c, lx_c] + z_tol)
+        vis_cam = vis_cam & unocc
 
     if not vis_cam.any():
         return None
@@ -517,28 +728,19 @@ def load_view_roi(
     mesh_path = object_dir / "gt" / "gt.ply"
     check_occ = False
     if use_mesh_normals:
-        # Ne lance des rayons que sur les pixels du masque avant-plan (beaucoup plus rapide avec rtree)
-        fg_flat = np.flatnonzero(mask.ravel())
-        pts = np.full((h * w, 3), np.nan, dtype=np.float64)
-        nrm = np.full((h * w, 3), np.nan, dtype=np.float64)
-        hit = np.zeros(h * w, dtype=bool)
-        pts_fg, nrm_fg, hit_fg = _cast_rays(mesh_path, cen, dirs[fg_flat])
-        if not hit_fg.any():
+        pts_2d, nrm_2d, hit_2d, _ = _cast_pinhole_roi(
+            mesh_path, rot, cen, f, cx, cy, y0, x0, h, w, mask_roi=mask
+        )
+        pts = pts_2d.reshape(-1, 3)
+        nrm = nrm_2d.reshape(-1, 3)
+        hit = hit_2d.reshape(-1)
+        if not hit.any():
             raise RuntimeError("aucun rayon ne touche le maillage sur la ROI")
-        pts[fg_flat] = pts_fg
-        nrm[fg_flat] = nrm_fg
-        hit[fg_flat] = hit_fg
-        median_dist = float(np.median(np.linalg.norm(pts_fg[hit_fg] - cen, axis=1)))
+        median_dist = float(np.median(np.linalg.norm(pts[hit] - cen, axis=1)))
         pts[~hit] = cen + dirs[~hit] * median_dist
         nrm[~hit] = -dirs[~hit]
-        # Controle d'auto-occlusion rapide si embree present ou maillage <= 500k faces
-        mesh_obj, _ = _load_mesh(str(mesh_path))
-        try:
-            import trimesh.ray.ray_pyembree  # noqa: F401
-            has_embree = True
-        except ImportError:
-            has_embree = False
-        check_occ = bool(has_embree or len(mesh_obj.faces) <= 500_000)
+        # Z-buffer pinhole exact rapide et borne en memoire meme sur 16M de faces
+        check_occ = True
     else:
         mean_dist = float(np.linalg.norm(cen))
         pts = cen + dirs * mean_dist
