@@ -120,6 +120,7 @@ class GuardConfig:
     student_df: float = 4.0
     eps_tot_multiview: float = 0.005
     eps_tot_singleview: float = 0.02
+    min_speck_nodes: int = 0
     block_size_mm: float = 8.0
 
 

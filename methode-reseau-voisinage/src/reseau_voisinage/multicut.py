@@ -495,6 +495,31 @@ def nonlocal_merge_regions(
             _merge(group, cannot, other, r)
             changed = True
             break
+
+    # Absorption optionnelle des micro-ilots de bruit isolés (<= min_speck_nodes noeuds)
+    if cfg.min_speck_nodes > 0:
+        changed_sp = True
+        while changed_sp:
+            changed_sp = False
+            glab = group[lab]
+            roots, counts = np.unique(glab, return_counts=True)
+            if roots.size < 2:
+                break
+            gb = _boundaries(glab, uv, cert)
+            for r, cnt in sorted(zip(roots.tolist(), counts.tolist()), key=lambda rc: (rc[1], rc[0])):
+                if cnt > cfg.min_speck_nodes:
+                    continue
+                cands = []
+                for (a, b), (tot, _) in gb.items():
+                    if r in (a, b):
+                        other = b if a == r else a
+                        cands.append((tot, other))
+                if not cands:
+                    continue
+                _, other = max(cands, key=lambda t: (t[0], -t[1]))
+                _merge(group, cannot, other, r)
+                changed_sp = True
+                break
     return _renumber(group[lab])
 
 
