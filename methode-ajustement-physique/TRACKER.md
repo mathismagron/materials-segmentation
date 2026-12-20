@@ -6403,6 +6403,40 @@ les plaques, graine + 1 sur les surfaces). Aucune chaîne ne reçoit K.
   2,6 fois plus de régions. Suite dans E080 : partir de 2 mm, tester la redécoupe sur la
   peinture décalée et les petites pièces, juger l'albédo sous peinture unie et contrastée.
 
+### E083. S30, test falsifiable sur les signatures angulaires denses par petites régions
+
+- Avant calcul, 2026-12-20. Suite à l'arrêt de la V1 de `methode-reseau-voisinage` (tag
+  `reseau-voisinage-v1-arret`) et au choix de mutualiser l'effort dans le plan S30.
+  Note de transparence : la V1 de `reseau-voisinage` avait déjà observé `plate` et
+  `s03_croisement` (en E003). `plate` et `straw_hat` restent fermés ici (réservés à E082).
+- Question : la mutualisation des observations angulaires dans de petites régions compactes
+  de 2 mm améliore-t-elle une segmentation à K inconnu, comparée au point seul et à la
+  couleur, sans découper les matériaux uniformes ni effacer les petites régions ?
+- Périmètre figé avant calcul : tout en d8, pose 0 cible, `V = 1` puis `V = 8` (sélection
+  angulaire déterministe farthest-point), toutes les LED valides (exclusions retirées,
+  ombres portées Embree, `nl >= 0,25`, `nv >= 0,20`, saturation `0,90`).
+  Calibration exclusivement hors banc sur `martine/rock` d8 (échelle robuste `s` des
+  résidus diffus à `theta_h >= 25°` et pénalité `lambda = 1,10 max_{k=2..6} (D_1 - D_k)/(k-1)`
+  de `J_K = D_K + lambda (K - 1)` pour `K` de 1 à 6).
+  Évaluation gelée sur `s01_sphere_coupee`, `s03_croisement`, `s02c_bande`, `s04_facettes`,
+  `s06b_rugosite_variable` (`synthetic-cluster`) et `moka_pot` (`martine`).
+- Quatre variantes : témoin constant, couleur moyenne RVB sur régions 2 mm, signature
+  angulaire ponctuelle (3 tranches `[0,7[`, `[7,15[`, `[15,25[` en `asinh(excès / s)` avec
+  valeurs manquantes), et **angulaire régionale 2 mm** (candidate principale). Une grille
+  compacte de 1 mm sert uniquement au diagnostic de conservation (`A_max`, `IoU*_c`).
+- Séparation stricte en 3 commandes (`calibrer`, `predire`, `noter`) avec garde runtime
+  `sys.addaudithook` interdisant l'ouverture de `verite/` hors `noter`.
+- Critères figés avant calcul :
+  - **GO** : `K = 1` sur `s04` et `s06b` à V1 et V8, `ARI >= 0,30` sur `s01` et `s03` à V8,
+    `ARI moyen >= 0,15` sur `s01`/`s03` à V1 sans carte constante, gain moyen V8 `>= +0,05`
+    face au meilleur témoin non trivial par scène, `IoU_bande >= 0,25` sur `s02c` à V8,
+    `K >= 2` et `ARI >= 0,20` sur `moka_pot` à V8, couverture 100 % du masque (Q16).
+  - **STOP** : à V8, `ARI < 0,10` sur `s01` et `s03` sans gain `>= +0,05`, ou aucune
+    amélioration face au point seul sur `s01`, `s03`, `IoU_bande` et `moka_pot`.
+  - **PIVOT** : tout cas intermédiaire, orienté par `IoU*_bande` et les diagnostics.
+- Code : `matseg/e083_signatures_denses.py`, tests `tests/test_e083.py`. Sorties : `runs/E083/`.
+- État : fiche préalable écrite avant calcul.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
