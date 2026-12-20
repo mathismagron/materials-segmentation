@@ -50,6 +50,7 @@ de la telemetrie en direct (`metrics_history.jsonl`) et de l'evaluation ROI comp
 | 2026-12-20 | Recentrage de `exposure` dans `simulator.py` (`[0,05, 0,45]`, bande aveugle `[0,015, 0,06]`) et ajout d'une courbure macroscopique 3D quadratique lisse sur 60 % des chartes `mixed` | Mesure directe sur `rock` et `s03_croisement` : l'eclairement reel vaut `0,084` (hors de l'ancien `[0,12, 0,70]`, ce qui poussait les scenes reelles vers `U`), et les crêtes courbes de `s03_croisement` declenchaient de faux pics de `p_J` faute de surfaces courbes dans l'entrainement |
 | 2026-12-20 | Ajout de `load_view_roi` (mono et multi-vues `V >= 2` avec reprojection 3D), de `eval-scene` (inference tuilee `64 x 64` avec `geom_film` local, `kappa_obj`, Multicut avant-plan, metriques socle et figures PNG 5 panneaux) et de `cluster/eval_benchmark.sbatch` | Permettre d'evaluer un checkpoint gele sur l'objet entier (`rock`, `plate`, `s00` a `s07` en d8 et `s09` a `s15` en d4 sur Hugging Face) avec 0 lecture de `verite/` en inference |
 | 2026-12-20 | Telemetrie en direct `metrics_history.jsonl`, decomposition `T2_print`/`T2_bw`, selection de `checkpoint_best.pt` par score composite (T1 - penalites T2/T3) et passage de `train_v1.sbatch` a `60 000` pas (~960k chartes, ~10 h sur 1 L40S) | Suivre les courbes en cours de run dans la tranche 12 h de Vulcan et eviter de retenir un checkpoint a fort T1 mais mauvais T2 |
+| 2026-12-20 | Remplacement de `trimesh.ray.ray_triangle` (`rtree`) par un lancer de rayons exact par camera stenope (`_cast_pinhole_roi`, Moller-Trumbore en NumPy pur) dans `donnees_io.py` | Sur Vulcan (`eval-3132482`), `rtree` materialisait les paires `(rayon, triangle)` en bloc et provoquait un OOM (> 48 Go RAM) des la premiere scene. Le raycaster stenope exact passe `s03_croisement` (V = 3) en `4,5 s` (`578 Mo`) et `rock` (300 Mo, V = 3 avec auto-occlusion) en `10,6 s` (`1,91 Go`), sans `rtree` ni `embreex` |
 
 ## Journal
 
@@ -77,6 +78,11 @@ de la telemetrie en direct (`metrics_history.jsonl`) et de l'evaluation ROI comp
   (certifie `2,3 %`, `ARCH_PRINT = 5,5 %`, `ARCH_BW = 1,9 %`), `T3 = 0,00 %`. Ajout de `module load libspatialindex`
   requis par la roue Alliance `rtree 1.4.1` dans `cluster/` et passage des scenes synthetiques avant MARTINE dans
   `eval_benchmark.sbatch`.
+- **2026-12-20** (branche `fix/exact-pinhole-raycast`, fusionnee dans `methode/reseau-voisinage`) : diagnostic des 13
+  OOM RAM (> 48 Go) du job `eval-3132482` lies a `trimesh.ray.ray_triangle` (`rtree`) sur 55 000+ rayons. Remplacement
+  dans `donnees_io.py` par `_cast_pinhole_roi` (Moller-Trumbore exact en NumPy pur avec Z-buffer d'auto-occlusion) :
+  18/18 tests `test_donnees_io.py` verts en `14,5 s`, `s03_croisement` V = 3 en `4,5 s` (`578 Mo`) et `rock` V = 3 en
+  `10,6 s` (`1,91 Go`).
 
 ## Experiences
 
