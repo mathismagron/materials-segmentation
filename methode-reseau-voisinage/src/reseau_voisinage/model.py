@@ -13,6 +13,7 @@ import numpy as np
 import torch
 from torch import nn
 import torch.nn.functional as F
+from torch.utils.checkpoint import checkpoint as grad_checkpoint_fn
 
 from .types import (
     LABEL_C,
@@ -161,6 +162,10 @@ class SharedPyrStencilNet(nn.Module):
         self.pred_mean_head = nn.Sequential(nn.Conv2d(2 * c_top, c_top, 1), nn.ReLU(), nn.Conv2d(c_top, 3, 1))
         self.scale_geom = nn.Linear(cfg.geom_dim, c_top)
         self.pred_scale_head = nn.Sequential(nn.Conv2d(2 * c_top, c_top, 1), nn.ReLU(), nn.Conv2d(c_top, 3, 1))
+        self.use_grad_checkpoint: bool = False
+
+    def set_grad_checkpointing(self, enabled: bool = True) -> None:
+        self.use_grad_checkpoint = bool(enabled)
 
     def trunk_parameters(self) -> list[nn.Parameter]:
         mods = [self.blocks, self.pma, self.post]
@@ -171,7 +176,10 @@ class SharedPyrStencilNet(nn.Module):
 
     def _trunk(self, x: torch.Tensor, mask: torch.Tensor, geom_film: torch.Tensor) -> torch.Tensor:
         for blk in self.blocks:
-            x = blk(x, mask, geom_film)
+            if self.use_grad_checkpoint and self.training and torch.is_grad_enabled():
+                x = grad_checkpoint_fn(blk, x, mask, geom_film, use_reentrant=False)
+            else:
+                x = blk(x, mask, geom_film)
         return self.post(self.pma(x, mask))
 
     def _pyramid(self, feats: torch.Tensor, mask: torch.Tensor, geom_film: torch.Tensor) -> list[torch.Tensor]:

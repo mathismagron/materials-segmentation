@@ -36,6 +36,7 @@ export VENV_DIR="${VENV_DIR:-${HOME}/venvs/reseau-voisinage}"
 export RUN_DIR="${SCRATCH}/reseau-voisinage-runs/${RUN_NAME}"
 export HF_HUB_OFFLINE=1
 export OMP_NUM_THREADS="${SLURM_CPUS_PER_TASK}"
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
 mkdir -p "${RUN_DIR}"
 

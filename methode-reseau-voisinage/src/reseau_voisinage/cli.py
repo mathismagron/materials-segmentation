@@ -862,6 +862,8 @@ def run_train(
 
     barrier = PhysicalBarrier(b_cfg).to(dev)
     model = SharedPyrStencilNet(m_cfg).to(dev)
+    if dev.type == "cuda":
+        model.set_grad_checkpointing(True)
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(steps, 1), eta_min=lr * 0.05)
     group_weights = torch.full((NUM_GROUPS,), 1.0 / NUM_GROUPS, device=dev)
