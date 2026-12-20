@@ -124,18 +124,20 @@ def couleur_moyenne_image(chemin):
 
 
 def assembler_scene(nom_scene, piege, chemin_glb, taille_cible_mm, azimut_deg, regle_piece, defs_materiaux,
-                    base, haut, notes_extra=(), axe_taille="max"):
-    """Assemble une scène multi-slots à partir d'un GLB : mise à l'échelle, rotation autour de Z, pose sur le
-    plateau, variantes de matériaux Cycles et vérifications complètes."""
+                    base, haut, notes_extra=(), axe_taille="max", rotation_locale=None):
+    """Assemble une scène multi-slots à partir d'un GLB : orientation locale optionnelle (pose stable sur le plateau),
+    mise à l'échelle, rotation autour de Z, pose sur le plateau, variantes de matériaux Cycles et vérifications."""
     pieces = charger_glb(chemin_glb, nom_scene)
-    tout = np.vstack([p["v"] for p in pieces])
+    R0 = np.eye(3) if rotation_locale is None else np.asarray(rotation_locale, float)
+    tout = np.vstack([p["v"] @ R0.T for p in pieces])
     centre = (tout.min(0) + tout.max(0)) / 2.0
     etendue = tout.max(0) - tout.min(0)
     ref = float(etendue[2] if axe_taille == "z" else etendue.max())
     echelle = taille_cible_mm / ref
     angle = np.radians(azimut_deg)
     c, s = np.cos(angle), np.sin(angle)
-    R = np.array([[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]])
+    Rz = np.array([[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]])
+    R_tot = Rz @ R0
 
     # Repère monde pour tourner les normales de sommets exactement comme `poser`
     from banc.modele import repere
@@ -176,8 +178,8 @@ def assembler_scene(nom_scene, piege, chemin_glb, taille_cible_mm, azimut_deg, r
             variantes.append({"materiau": m_id, "textures": noms_tex})
         v_id = cles[cle]
 
-        v_loc = (p["v"] - np.r_[centre[:2], tout[:, 2].min()]) @ R.T * echelle
-        n_monde = relief.normer((p["n"] @ R.T) @ M_monde.T)
+        v_loc = (p["v"] @ R0.T - np.r_[centre[:2], tout[:, 2].min()]) @ Rz.T * echelle
+        n_monde = relief.normer((p["n"] @ R_tot.T) @ M_monde.T)
         nf = len(p["f"])
 
         if "couleur" in info and info["couleur"] is not None:
@@ -316,12 +318,18 @@ def s12_montre(base, haut):
             return dict(materiau="verre", textures={})
         raise ValueError(f"s12 slot inconnu : {slot}")
 
+    # Pose physiquement stable calculée sur l'enveloppe convexe : montre posée sur le flanc, cadran incliné de +10°
+    t = np.radians(10.0)
+    ct, st = np.cos(t), np.sin(t)
+    R_flanc = np.array([[0.0, 0.0, -1.0], [st, ct, 0.0], [ct, -st, 0.0]])
+
     return assembler_scene(
         "s12_montre",
-        "montre chronographe : acier contre or brossé (Q14), fibre de carbone noire contre caoutchouc noir, cadran sous verre plat",
-        chemin, taille_cible_mm=150.0, azimut_deg=65.0, regle_piece=regle, defs_materiaux=MATERIAUX_S12,
-        base=base, haut=haut,
+        "montre chronographe posée sur le flanc : acier contre or brossé (Q14), fibre de carbone noire contre caoutchouc noir, cadran sous verre plat",
+        chemin, taille_cible_mm=155.0, azimut_deg=65.0, regle_piece=regle, defs_materiaux=MATERIAUX_S12,
+        base=base, haut=haut, rotation_locale=R_flanc,
         notes_extra=["modèle « ChronographWatch » (Khronos glTF-Sample-Assets, CC BY 4.0)",
+                     "posée sur le flanc en équilibre statique (enveloppe convexe, cadran incliné de +10° vers le haut)",
                      "cadran et aiguilles visibles derrière `Glass Face` : cas de référence pour `materiau_sous_verre.png`",
                      "pièges : fibre de carbone noire contre caoutchouc noir, acier contre or brossé (Q14)"],
     )
