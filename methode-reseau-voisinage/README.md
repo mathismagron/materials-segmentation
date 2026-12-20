@@ -29,24 +29,22 @@ le socle `PROJET.md` a la racine du depot. Les regles de travail sont dans `AGEN
 
 ## Etat au 2026-12-20
 
-Ce qui marche et est verifie (voir les chiffres exacts dans `TRACKER.md`, fiches E001 et E002) :
+Ce qui marche et est verifie (voir les chiffres exacts dans `TRACKER.md`, fiches E001, E002 et E003) :
 
-- **Suite CPU complete** : 86/86 tests `pytest` verts (incluant `rock` d8 reel), T0 valide (fuite diffuse `1,37e-10`,
-  erreur max gains LED `0,27 %`, Lemme F1-4 `1,23 %`, zero etiquette double dans l'oracle `D^2`), overfit sur 1 mini-lot
-  CPU sans NaN, T4 valide (Theoremes 1 a 4, bois non scinde, bande de 3 mm a IoU 1,000, recoloration invariante a ARI
-  1,000), dry-run reel sur `rock` et `s03_croisement` avec 0 lecture de `verite/`.
-- **Test GPU borne sur 1 L40S (Modal, < 30 min cumulees)** : debit F2 mesure a `695` a `838 chartes/s` (`177` a
-  `186 chartes/s` avec F1, pic VRAM `1,00 Gio`, `0 Go` EXR), entrainement AMP bf16 a `26` a `28 chartes/s` (pic VRAM
-  `12,0 Gio`), reprise `--resume auto` verifiee. A 1 718 pas (27 488 chartes, soit 9,2 % du budget cible de 300 000
-  chartes) : `T3 = 0,00 %` de faux `J`/`C`, `T2` faux certifie `5,00 %` (argmax `10,82 %`), `T1 AUC = 0,8265` (en
-  progression continue `0,612 -> 0,805 -> 0,827`).
+- **Suite CPU complete** : 88/88 tests `pytest` verts (incluant `rock` d8 reel, `load_view_roi` mono/multi-vues et
+  telemetrie d'entrainement), T0 et T4 valides, overfit CPU sans NaN, `dry-run` et `eval-scene` sur `rock` et
+  `s03_croisement` avec 0 lecture de `verite/` en inference.
+- **Smoke test Vulcan 1 L40S (E003, 4 000 pas = 64 000 chartes en 38 min)** : debit F2 `722,2 chartes/s` (`1 031 MiB`
+  VRAM), entrainement AMP bf16 `28,1 chartes/s` (`12,0 Gio` VRAM, 0 NaN), `T1 AUC = 0,9325` (`ECE = 0,042`),
+  `T3 = 0,00 %`, `T2` faux certifie `6,93 %` (argmax `10,60 %`). Correctifs integres avant le run long : alignement
+  holdout de `L_inv` + priorite `ARCH_BW`/`ARCH_PRINT`, exposition recentree sur l'eclairement reel MARTINE/banc
+  (`0,084`), courbure macroscopique 3D lisse dans `mixed` et `eval-scene` multi-vues avec figures diagnostiques.
 
 Ce qui reste a lancer sur le cluster Vulcan (L40S) :
 
-- Smoke test complet `T0` a `T6` sur Vulcan (4 000 pas = 64 000 chartes, environ 40 min sur 1 L40S) incluant `rock` d8
-  et `plate` d8 reels.
-- Entrainement complet V1 (20 000 pas = 320 000 chartes, environ 3 h 30 sur 1 L40S) puis evaluation sur le banc de
-  synthese et les scenes MARTINE.
+- Entrainement V1 complet (60 000 pas = 960 000 chartes, ~9 a 10 h sur 1 L40S) via `cluster/train_v1.sbatch`.
+- Evaluation gelee via `cluster/eval_benchmark.sbatch` sur MARTINE (`rock`, `plate`), le banc `d8` (`s00` a `s07`) et
+  les nouvelles scenes realistes `d4` (`s09_relief` a `s15_tore_croisement`).
 - Extensions V2 ulterieures : telechargement des BRDF mesurees MERL `fp16`, ensemble de 3 membres et etude d'ablation.
 
 ## Lancement local (CPU)
@@ -80,12 +78,19 @@ bash methode-reseau-voisinage/cluster/prepare_vulcan.sh
 sbatch methode-reseau-voisinage/cluster/smoke_t0_t6.sbatch
 ```
 
-3. Lancer l'entrainement V1 complet (1 L40S, 20 000 pas = 320 000 chartes, checkpoints atomiques et reprise automatique
-   sur `SIGUSR1`/`SIGTERM`) :
+3. Lancer l'entrainement V1 complet (1 L40S, 60 000 pas = 960 000 chartes, ~9 a 10 h, telemetrie en direct
+   `metrics_history.jsonl`, checkpoints atomiques et reprise automatique sur `SIGUSR1`/`SIGTERM`) :
 
 ```bash
 sbatch methode-reseau-voisinage/cluster/train_v1.sbatch
 ```
 
-Variables surchargables a la soumission : `SEED=42`, `RUN_NAME=v1-seed42`, `TOTAL_STEPS=20000`, `BATCH_SIZE=16`,
-`LR=3e-4`. Les sorties vont dans `$SCRATCH/reseau-voisinage-runs/`.
+4. Evaluer le checkpoint gele sur MARTINE et sur les scenes du banc presentes dans `$MATERIALS_SEG_DATA` (genere un
+   tableau recapitulatif JSON et des figures PNG 5 panneaux) :
+
+```bash
+CHECKPOINT=$SCRATCH/reseau-voisinage-runs/v1-seed42-60k/checkpoint_best.pt sbatch methode-reseau-voisinage/cluster/eval_benchmark.sbatch
+```
+
+Variables surchargables a la soumission : `SEED=42`, `RUN_NAME=v1-seed42-60k`, `TOTAL_STEPS=60000`, `BATCH_SIZE=16`,
+`LR=3e-4`, `N_VIEWS=3`. Les sorties vont dans `$SCRATCH/reseau-voisinage-runs/`.
