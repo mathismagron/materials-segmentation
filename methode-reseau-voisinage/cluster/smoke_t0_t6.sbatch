@@ -45,14 +45,15 @@ python -m reseau_voisinage smoke-t0 --out "${RUN_DIR}/t0.json"
 echo "=== T4 (CPU) ==="
 python -m reseau_voisinage smoke-t4 --out "${RUN_DIR}/t4.json"
 
-echo "=== Debit F2 + T1 / T2 / T3 sur L40S (AMP bf16 comme en production) ==="
+echo "=== Debit F2 + T1 / T2 / T3 sur L40S (AMP bf16, ~40 min pour 4000 pas = 64k chartes) ==="
 python -m reseau_voisinage smoke-gpu \
     --device cuda \
-    --steps 600 \
+    --steps 4000 \
     --batch-size 16 \
+    --lr 5e-4 \
     --eval-batches 32 \
     --amp \
-    --max-minutes 90 \
+    --max-minutes 75 \
     --seed 42 \
     --out-dir "${RUN_DIR}/smoke_gpu"
 
