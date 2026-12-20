@@ -21,6 +21,15 @@ Le [bilan des pics et la mission S25](bilan-pics-et-suite.md) date du 2026-12-14
 Le [bilan du 2026-12-13](etat-et-perspectives.md) détaille les autres méthodes et le
 calendrier jusqu'au 2027-01-26.
 
+## État au 2026-12-20
+
+**[E083, signatures angulaires denses par petites régions](e083-signatures-denses.md)** (test falsifiable #1 S30,
+verdict **`PIVOT`**). En d8 sur 6 scènes (`V = 1` et `V = 8`, calibré sur `rock` seul, `7 min 54 s` CPU), le découpage
+compact à 2 mm conserve les petites pièces (`IoU*_bande = 0,786` sur `s02c`, `IoU*_laiton = 0,986` sur `moka_pot`) et
+améliore nettement les frontières sur `s01` (`ARI = 0,312`, `F1_b1 = 0,213`) et `s03` (`ARI = 0,495`, `F1_b1 = 0,496`)
+tout en gardant `K = 1` sur `s06b`, mais le k-means global perd `s02c` et l'excès brut échoue sur `s04` et `moka_pot`.
+Code : `matseg/e083_signatures_denses.py`.
+
 ## État au 2026-12-15
 
 **[E077a, impression contre relief, exploratoire](impression-et-relief-e077a.md).** En simulation idéale, la part
