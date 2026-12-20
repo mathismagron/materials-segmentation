@@ -17,7 +17,7 @@ mkdir -p "${MATERIALS_SEG_DATA}" "$(dirname "${VENV_DIR}")" "${SCRATCH}/reseau-v
 
 echo "[1/3] Chargement de Python 3.13 et creation du virtualenv dans ${VENV_DIR}"
 module purge
-module load python/3.13
+module load python/3.13 libspatialindex
 
 if [[ ! -d "${VENV_DIR}" ]]; then
     virtualenv --no-download "${VENV_DIR}"

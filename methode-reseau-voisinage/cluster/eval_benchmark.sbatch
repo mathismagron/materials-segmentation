@@ -8,7 +8,7 @@
 #SBATCH --output=%x-%j.out
 #SBATCH --error=%x-%j.err
 
-# Evaluation gelee d'un checkpoint entraine sur les scenes MARTINE et du banc presentes dans MATERIALS_SEG_DATA.
+# Evaluation gelee d'un checkpoint entraine sur les scenes du banc et MARTINE presentes dans MATERIALS_SEG_DATA.
 # Aucune donnee du banc n'est jamais lue pendant l'entrainement : ce script sert uniquement a l'evaluation finale.
 #
 # Usage :
@@ -36,7 +36,7 @@ export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 mkdir -p "${OUT_DIR}"
 
 module purge
-module load python/3.13
+module load python/3.13 libspatialindex
 source "${VENV_DIR}/bin/activate"
 
 echo "Noeud : $(hostname) | Checkpoint : ${CHECKPOINT} | Vues : ${N_VIEWS}"
@@ -49,18 +49,7 @@ fi
 
 cd "${METHOD_DIR}"
 
-# 1. Objets reels MARTINE (controle sans verite)
-for OBJ in rock plate; do
-    if [[ -f "${MATERIALS_SEG_DATA}/martine/${OBJ}/mvps/d8/sfm.json" ]]; then
-        echo "=== MARTINE ${OBJ} (d8, n_views=${N_VIEWS}) ==="
-        python -m reseau_voisinage eval-scene \
-            --jeu martine --objet "${OBJ}" --tier d8 --pose 0 \
-            --n-views "${N_VIEWS}" --device cuda --amp --no-gt \
-            --checkpoint "${CHECKPOINT}" --out-dir "${OUT_DIR}"
-    fi
-done
-
-# 2. Scenes classiques du banc de synthese (d8)
+# 1. Scenes classiques du banc de synthese (d8, maillages legers -> resultats rapides)
 for OBJ in s00_sphere_mate s00_sphere_brillante s01_sphere_coupee s02c_bande s03_croisement s06a_reflets s06b_rugosite_variable s07_bol; do
     if [[ -f "${MATERIALS_SEG_DATA}/synthetic/${OBJ}/mvps/d8/sfm.json" ]] || \
        [[ -f "${MATERIALS_SEG_DATA}/synthetic-cluster/${OBJ}/mvps/d8/sfm.json" ]]; then
@@ -68,11 +57,11 @@ for OBJ in s00_sphere_mate s00_sphere_brillante s01_sphere_coupee s02c_bande s03
         python -m reseau_voisinage eval-scene \
             --jeu synthetic --objet "${OBJ}" --tier d8 --pose 0 \
             --n-views "${N_VIEWS}" --device cuda --amp \
-            --checkpoint "${CHECKPOINT}" --out-dir "${OUT_DIR}"
+            --checkpoint "${CHECKPOINT}" --out-dir "${OUT_DIR}" || echo "ECHEC ${OBJ} (d8)" >&2
     fi
 done
 
-# 3. Nouvelles scenes realistes du banc de synthese (d4 sur Hugging Face)
+# 2. Nouvelles scenes realistes du banc de synthese (d4 sur Hugging Face)
 for OBJ in s09_relief s10_sneaker s11_camera_cinema s12_montre s13_moulin_cafe s14_polaroid s15_tore_croisement; do
     if [[ -f "${MATERIALS_SEG_DATA}/synthetic/${OBJ}/mvps/d4/sfm.json" ]] || \
        [[ -f "${MATERIALS_SEG_DATA}/synthetic-cluster/${OBJ}/mvps/d4/sfm.json" ]]; then
@@ -80,7 +69,18 @@ for OBJ in s09_relief s10_sneaker s11_camera_cinema s12_montre s13_moulin_cafe s
         python -m reseau_voisinage eval-scene \
             --jeu synthetic --objet "${OBJ}" --tier d4 --pose 0 \
             --n-views "${N_VIEWS}" --device cuda --amp \
-            --checkpoint "${CHECKPOINT}" --out-dir "${OUT_DIR}"
+            --checkpoint "${CHECKPOINT}" --out-dir "${OUT_DIR}" || echo "ECHEC ${OBJ} (d4)" >&2
+    fi
+done
+
+# 3. Objets reels MARTINE (controle sans verite, maillages lourds 10M+ faces en dernier)
+for OBJ in rock plate; do
+    if [[ -f "${MATERIALS_SEG_DATA}/martine/${OBJ}/mvps/d8/sfm.json" ]]; then
+        echo "=== MARTINE ${OBJ} (d8, n_views=${N_VIEWS}) ==="
+        python -m reseau_voisinage eval-scene \
+            --jeu martine --objet "${OBJ}" --tier d8 --pose 0 \
+            --n-views "${N_VIEWS}" --device cuda --amp --no-gt \
+            --checkpoint "${CHECKPOINT}" --out-dir "${OUT_DIR}" || echo "ECHEC MARTINE ${OBJ}" >&2
     fi
 done
 
