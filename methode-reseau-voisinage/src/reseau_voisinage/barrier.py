@@ -53,6 +53,54 @@ def _unsites3(x: torch.Tensor, h: int, w: int) -> torch.Tensor:
     return x.reshape(b, h, w, c).permute(0, 3, 1, 2)
 
 
+def _eigvalsh_min_2x2(m: torch.Tensor) -> torch.Tensor:
+    """Plus petite valeur propre exacte d'une matrice symetrique 2x2 (zero workspace cuSOLVER)."""
+    a = m[..., 0, 0]
+    b = 0.5 * (m[..., 0, 1] + m[..., 1, 0])
+    c = m[..., 1, 1]
+    disc = torch.sqrt(((a - c) * (a - c) + 4.0 * b * b).clamp_min(0.0))
+    return 0.5 * (a + c - disc)
+
+
+def _solve_spd_2x2(m: torch.Tensor, rhs: torch.Tensor) -> torch.Tensor:
+    """Resolution exacte 2x2 SPD par formule de Cramer (zero workspace cuSOLVER)."""
+    a = m[..., 0, 0]
+    b = 0.5 * (m[..., 0, 1] + m[..., 1, 0])
+    c = m[..., 1, 1]
+    det = (a * c - b * b).clamp_min(1e-30)
+    x0 = (c * rhs[..., 0] - b * rhs[..., 1]) / det
+    x1 = (-b * rhs[..., 0] + a * rhs[..., 1]) / det
+    return torch.stack([x0, x1], dim=-1)
+
+
+def _solve_spd_small(g: torch.Tensor, rhs: torch.Tensor) -> torch.Tensor:
+    """Resolution SPD exacte G x = rhs par Cholesky pur PyTorch pour petite dimension q <= 4."""
+    q = g.shape[-1]
+    l_cols: list[list[torch.Tensor | None]] = [[None] * q for _ in range(q)]
+    for i in range(q):
+        for j in range(i + 1):
+            s = g[..., i, j]
+            for k in range(j):
+                s = s - l_cols[i][k] * l_cols[j][k]
+            if i == j:
+                l_cols[i][j] = torch.sqrt(s.clamp_min(1e-30))
+            else:
+                l_cols[i][j] = s / l_cols[j][j].clamp_min(1e-30)
+    y_list: list[torch.Tensor] = []
+    for i in range(q):
+        s = rhs[..., i, :]
+        for k in range(i):
+            s = s - l_cols[i][k].unsqueeze(-1) * y_list[k]
+        y_list.append(s / l_cols[i][i].unsqueeze(-1).clamp_min(1e-30))
+    x_list: list[torch.Tensor | None] = [None] * q
+    for i in range(q - 1, -1, -1):
+        s = y_list[i]
+        for k in range(i + 1, q):
+            s = s - l_cols[k][i].unsqueeze(-1) * x_list[k]
+        x_list[i] = s / l_cols[i][i].unsqueeze(-1).clamp_min(1e-30)
+    return torch.stack(x_list, dim=-2)
+
+
 def _normalize(x: torch.Tensor, dim: int = -1, eps: float = 1e-12) -> torch.Tensor:
     return x / x.norm(dim=dim, keepdim=True).clamp_min(eps)
 
@@ -335,7 +383,7 @@ def refine_normals_gn(
         tr = jtj.diagonal(dim1=-2, dim2=-1).sum(-1)
         lam = cfg.gn_damping * (0.5 * tr) + 1e-12
         eye = torch.eye(2, dtype=_DT, device=y.device)
-        omega = -torch.linalg.solve(jtj + lam[..., None, None] * eye, jtr.unsqueeze(-1)).squeeze(-1)
+        omega = -_solve_spd_2x2(jtj + lam[..., None, None] * eye, jtr)
         omega = _finite(omega)
         on = omega.norm(dim=-1, keepdim=True)
         omega = omega * torch.clamp(max_step / on.clamp_min(1e-20), max=1.0)
@@ -428,9 +476,9 @@ def _project_sites(
     g = dw.transpose(-1, -2) @ dw
     g = g + 1e-12 * torch.eye(q, dtype=_DT, device=dmat.device)
     yw = sw * y
-    coef = torch.linalg.solve(g, dw.transpose(-1, -2) @ yw)
+    coef = _solve_spd_small(g, dw.transpose(-1, -2) @ yw)
     resid = yw - dw @ coef
-    ginv_dt = torch.linalg.solve(g, dw.transpose(-1, -2))
+    ginv_dt = _solve_spd_small(g, dw.transpose(-1, -2))
     lev = (dw * ginv_dt.transpose(-1, -2)).sum(-1)
     return _finite(resid), _finite(lev)
 
@@ -578,9 +626,9 @@ def extract_micro_slope(
     wsum = wt.sum(-1).clamp_min(1e-30)
     mtx = torch.einsum("bnk,bnki,bnkj->bnij", wt, lp, lp) / wsum[..., None, None]
     rhs = torch.einsum("bnk,bnki,bnk->bni", wt, lp, re) / wsum[..., None]
-    lam_min = torch.linalg.eigvalsh(mtx)[..., 0]
+    lam_min = _eigvalsh_min_2x2(mtx)
     eye = torch.eye(2, dtype=_DT, device=y.device)
-    g = torch.linalg.solve(mtx + cfg.micro_ridge * eye, rhs.unsqueeze(-1)).squeeze(-1)
+    g = _solve_spd_2x2(mtx + cfg.micro_ridge * eye, rhs)
     n_keep = keep.sum(-1)
     mvalid = (lam_min >= cfg.micro_tau_g) & (n_keep >= 3) & site_ok
     g = _finite(g) * mvalid.unsqueeze(-1).to(_DT)
