@@ -72,6 +72,11 @@ de la telemetrie en direct (`metrics_history.jsonl`) et de l'evaluation ROI comp
   `eval-scene` sur `s03_croisement` a revele l'ecart d'exposition (`E = 0,084` reel contre `[0,12, 0,70]` simule) et
   les faux pics de `p_J` sur surfaces courbes, tous deux corriges dans `simulator.py` et `cli.py` (88/88 tests `pytest`
   verts). Pret pour l'entrainement 60 000 pas sur Vulcan puis l'evaluation sur `s00` a `s15` et MARTINE.
+- **2026-12-20** (branche `fix/vulcan-libspatialindex`, fusionnee dans `methode/reseau-voisinage`) : suivi en cours du
+  run `rv-train-v1` (`3131247`) sur Vulcan : au pas `10 000/60 000` (`26,2 ch/s`), `T1 AUC = 0,9759`, `T2 = 3,7 %`
+  (certifie `2,3 %`, `ARCH_PRINT = 5,5 %`, `ARCH_BW = 1,9 %`), `T3 = 0,00 %`. Ajout de `module load libspatialindex`
+  requis par la roue Alliance `rtree 1.4.1` dans `cluster/` et passage des scenes synthetiques avant MARTINE dans
+  `eval_benchmark.sbatch`.
 
 ## Experiences
 

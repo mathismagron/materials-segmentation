@@ -31,7 +31,7 @@ export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 mkdir -p "${RUN_DIR}"
 
 module purge
-module load python/3.13
+module load python/3.13 libspatialindex
 source "${VENV_DIR}/bin/activate"
 
 echo "Noeud : $(hostname) | Date : $(date -Iseconds)"
