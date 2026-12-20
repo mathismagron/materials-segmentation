@@ -1,7 +1,7 @@
 """Interface en ligne de commande pour `reseau-voisinage` (Blueprint 1 V1).
 
 Sous-commandes :
-- smoke-t0  : controles physiques CPU T0 (eps_D, gains LED, oracle D^2, Lemme F1-4, multi-rebonds)
+- smoke-t0  : controles physiques CPU T0 (eps_D, gains LED, oracle D^2, Lemme F1-4, multi-rebonds, P8)
 - smoke-t4  : garde d'albedo en 2 temps + Multicut CPU T4 (Theoremes 1-4, bois, bande 3 mm, recoloration)
 - overfit   : sur-apprentissage sur 1 mini-lot CPU (verification gradients et convergence)
 - bench-sim : debit et VRAM pic du micro-simulateur GPU F2
@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import signal
 import sys
 import time
@@ -26,7 +27,6 @@ import numpy as np
 import torch
 
 from .evaluation import (
-    binary_roc_auc,
     evaluate_jcu_metrics,
     evaluate_recoloration_stability,
     evaluate_segmentation,
@@ -39,8 +39,22 @@ from .types import (
     LABEL_J,
     LABEL_U,
     ModelConfig,
+    NOISE_A_DEFAULT,
+    NOISE_B_DEFAULT,
     NUM_GROUPS,
 )
+
+
+def _json_default(obj: Any) -> Any:
+    if isinstance(obj, (np.floating, np.integer)):
+        return obj.item()
+    if isinstance(obj, np.ndarray):
+        return obj.tolist()
+    if isinstance(obj, torch.Tensor):
+        return obj.detach().cpu().tolist()
+    if isinstance(obj, Path):
+        return str(obj)
+    raise TypeError(f"Non serialisable JSON: {type(obj)}")
 
 
 def _save_json(payload: dict[str, Any], out_path: str | None) -> None:
@@ -48,7 +62,15 @@ def _save_json(payload: dict[str, Any], out_path: str | None) -> None:
         return
     p = Path(out_path)
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    p.write_text(json.dumps(payload, indent=2, ensure_ascii=False, default=_json_default), encoding="utf-8")
+
+
+def _atomic_torch_save(payload: dict[str, Any], path: Path) -> None:
+    """Ecriture atomique de checkpoint pour eviter toute troncature sous SIGTERM/SIGUSR1."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = path.with_suffix(path.suffix + ".tmp")
+    torch.save(payload, tmp_path)
+    os.replace(tmp_path, path)
 
 
 def _set_seed(seed: int) -> None:
@@ -58,17 +80,16 @@ def _set_seed(seed: int) -> None:
         torch.cuda.manual_seed_all(seed)
 
 
-def _build_martine_like_geometry(n_views: int = 12, n_leds: int = 30, seed: int = 0) -> tuple[
-    torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor
-]:
-    """Geometrie simplifiee multi-vues a 3 anneaux (18, 32, 44 deg) pour le controle T0."""
+def _build_martine_like_geometry(
+    n_views: int = 12, n_leds: int = 30, seed: int = 0
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, list[int]]:
+    """Geometrie multi-vues a 3 anneaux (18, 32, 44 deg) pour le controle T0."""
     rng = np.random.default_rng(seed)
     n_vec = np.array([math.cos(math.radians(60.0)), 0.0, math.sin(math.radians(60.0))], dtype=np.float64)
     n_vec /= np.linalg.norm(n_vec)
 
-    # Vues sur la calotte superieure visibles par la normale
     views = []
-    for _ in range(n_views * 6):
+    for _ in range(n_views * 8):
         elev = rng.uniform(20.0, 75.0)
         az = rng.uniform(0.0, 360.0)
         v = np.array([
@@ -83,10 +104,10 @@ def _build_martine_like_geometry(n_views: int = 12, n_leds: int = 30, seed: int 
 
     lights_all = []
     views_all = []
+    view_indices: list[int] = []
     ring_angles = [18.0, 32.0, 44.0]
     leds_per_ring = max(1, n_leds // 3)
-    for v in views:
-        # Repere camera autour de v
+    for v_idx, v in enumerate(views):
         up = np.array([0.0, 0.0, 1.0]) if abs(v[2]) < 0.95 else np.array([1.0, 0.0, 0.0])
         tx = np.cross(up, v)
         tx /= np.linalg.norm(tx)
@@ -100,16 +121,53 @@ def _build_martine_like_geometry(n_views: int = 12, n_leds: int = 30, seed: int 
                 if float(l_dir @ n_vec) > 0.15:
                     lights_all.append(l_dir)
                     views_all.append(v)
+                    view_indices.append(v_idx)
 
-    l_t = torch.tensor(np.asarray(lights_all), dtype=torch.float32)
-    v_t = torch.tensor(np.asarray(views_all), dtype=torch.float32)
-    n_t = torch.tensor(n_vec, dtype=torch.float32)
-    e_t = torch.ones(len(lights_all), dtype=torch.float32)
-    return n_t, l_t, v_t, e_t
+    return (
+        torch.tensor(n_vec, dtype=torch.float32),
+        torch.tensor(np.asarray(lights_all), dtype=torch.float32),
+        torch.tensor(np.asarray(views_all), dtype=torch.float32),
+        torch.ones(len(lights_all), dtype=torch.float32),
+        view_indices,
+    )
+
+
+def _build_random_p8_geometry(
+    n_views: int = 8, n_leds: int = 45, seed: int = 123
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Dispositif aleatoire proche (P8, non-MARTINE, attenuation 1/d^2) pour T0."""
+    rng = np.random.default_rng(seed)
+    n_vec = np.array([0.2, -0.3, 0.9327379], dtype=np.float64)
+    n_vec /= np.linalg.norm(n_vec)
+
+    lights_all, views_all, irr_all = [], [], []
+    for _ in range(n_views):
+        v = rng.normal(size=3)
+        v[2] = abs(v[2]) + 0.35
+        v /= np.linalg.norm(v)
+        if float(v @ n_vec) < 0.30:
+            v = n_vec + 0.3 * v
+            v /= np.linalg.norm(v)
+        for _ in range(n_leds):
+            pos = rng.normal(size=3)
+            pos[2] = abs(pos[2]) + 0.25
+            dist = rng.uniform(450.0, 950.0)
+            l_dir = pos / np.linalg.norm(pos)
+            if float(l_dir @ n_vec) > 0.15:
+                lights_all.append(l_dir)
+                views_all.append(v)
+                irr_all.append(1e5 / (dist * dist))
+
+    return (
+        torch.tensor(n_vec, dtype=torch.float32),
+        torch.tensor(np.asarray(lights_all), dtype=torch.float32),
+        torch.tensor(np.asarray(views_all), dtype=torch.float32),
+        torch.tensor(np.asarray(irr_all), dtype=torch.float32),
+    )
 
 
 def run_smoke_t0(out_path: str | None = None, seed: int = 0) -> dict[str, Any]:
-    """Execute tous les controles CPU T0 du Blueprint 1."""
+    """Execute tous les controles CPU T0 du Blueprint 1 (incluant P8 hors MARTINE)."""
     from .barrier import (
         calibrate_led_gains,
         compute_barrier_diagnostics,
@@ -121,15 +179,25 @@ def run_smoke_t0(out_path: str | None = None, seed: int = 0) -> dict[str, Any]:
     cfg = BarrierConfig()
     sim = GPUMicroSimulator(MicroSimulatorConfig(k_obs=32), device="cpu", seed=seed)
 
-    # 1) Diagnostic eps_D / kappa_D en multi-vues (base 3 colonnes)
-    n_t, l_t, v_t, e_t = _build_martine_like_geometry(n_views=12, n_leds=30, seed=seed)
+    # 1) Diagnostic eps_D / kappa_D en multi-vues (MARTINE-like + dispositif aleatoire P8 45 LED)
+    n_t, l_t, v_t, e_t, view_indices = _build_martine_like_geometry(n_views=12, n_leds=30, seed=seed)
     diag_mv = compute_barrier_diagnostics(
         n_t, l_t, v_t, e_t, single_view=False, use_fallback_4th_col=False, cfg=cfg
     )
+    sv_idx = [i for i, vi in enumerate(view_indices) if vi == 0]
     diag_sv = compute_barrier_diagnostics(
-        n_t, l_t[:25], v_t[:25], e_t[:25], single_view=True, use_fallback_4th_col=False, cfg=cfg
+        n_t, l_t[sv_idx], v_t[sv_idx], e_t[sv_idx], single_view=True, use_fallback_4th_col=False, cfg=cfg
     )
-    check_eps_d = bool(diag_mv["eps_d_nominal"] <= 0.005 and diag_mv["kappa_d"] >= 0.30)
+    n_p8, l_p8, v_p8, e_p8 = _build_random_p8_geometry(n_views=8, n_leds=45, seed=seed + 10)
+    diag_p8 = compute_barrier_diagnostics(
+        n_p8, l_p8, v_p8, e_p8, single_view=False, use_fallback_4th_col=False, cfg=cfg
+    )
+    check_eps_d = bool(
+        diag_mv["eps_d_nominal"] <= 0.005
+        and diag_mv["kappa_d"] >= 0.30
+        and diag_p8["eps_d_nominal"] <= 0.005
+        and diag_p8["kappa_d"] >= 0.30
+    )
 
     # 2) Calibration globale des gains LED (+/- 20 % -> erreur <= 2 %)
     batch_gain = sim.sample_batch(batch_size=2, k_obs=30, scenario="t0_gain_calibration", seed=seed + 1)
@@ -146,38 +214,39 @@ def run_smoke_t0(out_path: str | None = None, seed: int = 0) -> dict[str, Any]:
     if true_gains is not None:
         tg = torch.as_tensor(true_gains, dtype=torch.float32)
         if tg.ndim == 1:
-            tg = tg.unsqueeze(0).expand_as(gains_hat)
-        # Normalise par moyenne geometrique pour comparer sur la meme echelle
-        tg_norm = tg / torch.exp(torch.log(tg.clamp_min(1e-6)).mean(dim=-1, keepdim=True))
-        gh_norm = gains_hat / torch.exp(torch.log(gains_hat.clamp_min(1e-6)).mean(dim=-1, keepdim=True))
-        m_min = min(tg_norm.shape[-1], gh_norm.shape[-1])
-        gain_rel_err = float(((gh_norm[..., :m_min] - tg_norm[..., :m_min]).abs() / tg_norm[..., :m_min]).max().item())
-        gain_med_err = float(((gh_norm[..., :m_min] - tg_norm[..., :m_min]).abs() / tg_norm[..., :m_min]).median().item())
+            tg = tg.unsqueeze(0).expand(gains_hat.shape[0], -1)
+        m_min = min(tg.shape[-1], gains_hat.shape[-1])
+        tg_s = tg[..., :m_min]
+        gh_s = gains_hat[..., :m_min]
+        tg_norm = tg_s / torch.exp(torch.log(tg_s.clamp_min(1e-6)).mean(dim=-1, keepdim=True))
+        gh_norm = gh_s / torch.exp(torch.log(gh_s.clamp_min(1e-6)).mean(dim=-1, keepdim=True))
+        gain_rel_err = float(((gh_norm - tg_norm).abs() / tg_norm).max().item())
+        gain_med_err = float(((gh_norm - tg_norm).abs() / tg_norm).median().item())
     else:
         gain_rel_err = float("nan")
         gain_med_err = float("nan")
     check_gains = bool(math.isfinite(gain_rel_err) and gain_rel_err <= 0.02)
 
-    # 3) Oracle D^2 unifie : zero etiquette double et disjointness stricte
-    batch_mix = sim.sample_batch(batch_size=8, k_obs=32, scenario="mixed", seed=seed + 2)
+    # 3) Oracle D^2 unifie : zero etiquette double, classes non vides, disjointness stricte
+    batch_mix = sim.sample_batch(batch_size=12, k_obs=32, scenario="mixed", seed=seed + 2)
     labels_np = batch_mix.edge_labels.detach().cpu().numpy()
     d2_np = batch_mix.edge_d2_ref.detach().cpu().numpy()
     valid_set = {LABEL_IGNORE, LABEL_J, LABEL_C, LABEL_U}
     all_valid_vals = set(np.unique(labels_np).tolist()).issubset(valid_set)
-    u_consistent = bool(np.all(labels_np[d2_np < 9.0] == LABEL_U)) if np.any(d2_np < 9.0) else True
+    cnt_j = int((labels_np == LABEL_J).sum())
+    cnt_c = int((labels_np == LABEL_C).sum())
+    cnt_u = int((labels_np == LABEL_U).sum())
+    non_empty_classes = bool(cnt_j > 0 and cnt_c > 0 and cnt_u > 0)
+    u_consistent = bool(np.all(labels_np[d2_np < 9.0] == LABEL_U)) if np.any(d2_np < 9.0) else False
     ign_consistent = (
         bool(np.all(labels_np[(d2_np >= 9.0) & (d2_np < 16.0)] == LABEL_IGNORE))
         if np.any((d2_np >= 9.0) & (d2_np < 16.0))
         else True
     )
-    jc_observable = (
-        bool(np.all(d2_np[(labels_np == LABEL_J) | (labels_np == LABEL_C)] >= 16.0))
-        if np.any((labels_np == LABEL_J) | (labels_np == LABEL_C))
-        else True
-    )
-    check_oracle = bool(all_valid_vals and u_consistent and ign_consistent and jc_observable)
+    jc_observable = bool(np.all(d2_np[(labels_np == LABEL_J) | (labels_np == LABEL_C)] >= 16.0))
+    check_oracle = bool(all_valid_vals and non_empty_classes and u_consistent and ign_consistent and jc_observable)
 
-    # 4) Lemme F1-4 : faux relief imprime verni < 5 % d'un tissage 10 deg
+    # 4) Lemme F1-4 : faux relief imprime verni < 5 % d'un tissage 10 deg (et tissage non nul !)
     batch_f14 = sim.sample_batch(batch_size=2, k_obs=30, scenario="t0_glossy_print_vs_weave", seed=seed + 3)
     g_hat, _, m_valid = extract_micro_slope(
         batch_f14.radiance,
@@ -190,24 +259,48 @@ def run_smoke_t0(out_path: str | None = None, seed: int = 0) -> dict[str, Any]:
         tangent_v=batch_f14.tangent_v,
         cfg=cfg,
     )
-    # Evaluer au coeur interieur (marge 8 px pour eviter effets de bord du filtre 2 mm)
+    idx_print = int(batch_f14.meta.get("print_index", 0))
+    idx_weave = int(batch_f14.meta.get("weave_index", 1))
     margin = 8
     g_inner = g_hat[:, :, margin:-margin, margin:-margin]
     v_inner = m_valid[:, 0, margin:-margin, margin:-margin] > 0.5
     g_norm = torch.linalg.norm(g_inner, dim=1)
-    print_rms = float(torch.sqrt((g_norm[0][v_inner[0]] ** 2).mean()).item()) if v_inner[0].any() else float("nan")
-    weave_rms = float(torch.sqrt((g_norm[1][v_inner[1]] ** 2).mean()).item()) if v_inner[1].any() else float("nan")
+    print_rms = (
+        float(torch.sqrt((g_norm[idx_print][v_inner[idx_print]] ** 2).mean()).item())
+        if v_inner[idx_print].any()
+        else float("nan")
+    )
+    weave_rms = (
+        float(torch.sqrt((g_norm[idx_weave][v_inner[idx_weave]] ** 2).mean()).item())
+        if v_inner[idx_weave].any()
+        else float("nan")
+    )
+    tan_10 = math.tan(math.radians(10.0))  # ~0.1763
     f14_ratio = float(print_rms / max(weave_rms, 1e-8))
-    check_f14 = bool(math.isfinite(f14_ratio) and f14_ratio < 0.05)
+    weave_non_trivial = bool(math.isfinite(weave_rms) and (0.25 * tan_10 <= weave_rms <= 2.5 * tan_10))
+    check_f14 = bool(math.isfinite(f14_ratio) and f14_ratio < 0.05 and weave_non_trivial)
 
     # 5) Multi-rebonds intra-trame noir (0.1) vs blanc (0.9)
     batch_mb = sim.sample_batch(batch_size=2, k_obs=30, scenario="t0_multibounce_bw", seed=seed + 4)
-    rad_mb = batch_mb.radiance.mean(dim=2)  # [2, K, H, W]
-    # Contraste relatif intra-patch sur le coeur
-    c_black = float((rad_mb[0, :, margin:-margin, margin:-margin].std(dim=(-2, -1)) /
-                     rad_mb[0, :, margin:-margin, margin:-margin].mean(dim=(-2, -1)).clamp_min(1e-6)).mean().item())
-    c_white = float((rad_mb[1, :, margin:-margin, margin:-margin].std(dim=(-2, -1)) /
-                     rad_mb[1, :, margin:-margin, margin:-margin].mean(dim=(-2, -1)).clamp_min(1e-6)).mean().item())
+    idx_blk = int(batch_mb.meta.get("black_index", 0))
+    idx_wht = int(batch_mb.meta.get("white_index", 1))
+    rad_mb = batch_mb.radiance.mean(dim=2)
+    c_black = float(
+        (
+            rad_mb[idx_blk, :, margin:-margin, margin:-margin].std(dim=(-2, -1))
+            / rad_mb[idx_blk, :, margin:-margin, margin:-margin].mean(dim=(-2, -1)).clamp_min(1e-6)
+        )
+        .mean()
+        .item()
+    )
+    c_white = float(
+        (
+            rad_mb[idx_wht, :, margin:-margin, margin:-margin].std(dim=(-2, -1))
+            / rad_mb[idx_wht, :, margin:-margin, margin:-margin].mean(dim=(-2, -1)).clamp_min(1e-6)
+        )
+        .mean()
+        .item()
+    )
     mb_ratio = float(c_black / max(c_white, 1e-8))
     check_mb = bool(1.15 <= mb_ratio <= 2.5)
 
@@ -215,7 +308,7 @@ def run_smoke_t0(out_path: str | None = None, seed: int = 0) -> dict[str, Any]:
     result = {
         "passed": passed,
         "checks": {
-            "eps_d_le_0_5pct": check_eps_d,
+            "eps_d_le_0_5pct_martine_and_p8": check_eps_d,
             "led_gains_le_2pct": check_gains,
             "oracle_d2_disjoint": check_oracle,
             "lemma_f14_lt_5pct": check_f14,
@@ -224,18 +317,20 @@ def run_smoke_t0(out_path: str | None = None, seed: int = 0) -> dict[str, Any]:
         "metrics": {
             "barrier_multiview": diag_mv,
             "barrier_singleview": diag_sv,
+            "barrier_p8_45leds": diag_p8,
             "gain_max_rel_err": gain_rel_err,
             "gain_med_rel_err": gain_med_err,
             "f14_print_rms": print_rms,
             "f14_weave_rms": weave_rms,
+            "f14_weave_non_trivial": weave_non_trivial,
             "f14_print_to_weave_ratio": f14_ratio,
             "multibounce_black_contrast": c_black,
             "multibounce_white_contrast": c_white,
             "multibounce_black_to_white_ratio": mb_ratio,
             "oracle_label_counts": {
-                "J": int((labels_np == LABEL_J).sum()),
-                "C": int((labels_np == LABEL_C).sum()),
-                "U": int((labels_np == LABEL_U).sum()),
+                "J": cnt_j,
+                "C": cnt_c,
+                "U": cnt_u,
                 "IGNORE": int((labels_np == LABEL_IGNORE).sum()),
             },
         },
@@ -267,14 +362,14 @@ def run_smoke_t4(
     out_path: str | None = None,
     seed: int = 0,
 ) -> dict[str, Any]:
-    """Execute le test CPU T4 : Theoremes 1-4, bois, bande 3 mm, jumeaux recolories."""
-    from .multicut import compute_edge_costs, segment_with_albedo_guard
+    """Execute le test CPU T4 : Theoremes 1-4 (couts + solveur), bois, bande 3 mm, recoloration."""
+    from .multicut import compute_edge_costs, segment_with_albedo_guard, solve_multicut
 
     rng = np.random.default_rng(seed)
     cfg = GuardConfig()
 
-    # 1) Force brute 3x3 (21 147 partitions) pour Theoremes 1, 2, 3
-    edges_3, lengths_3, _ = _grid_graph(3, 3, step_mm=1.0)
+    # 1) Force brute 3x3 (21 147 partitions) : Theoremes 1-3 + verification solveur Multicut
+    edges_3, lengths_3, coords_3 = _grid_graph(3, 3, step_mm=1.0)
     parts_list: list[tuple[int, ...]] = []
     lab = [0] * 9
 
@@ -292,8 +387,10 @@ def run_smoke_t4(
     n_cut = cut_mat.sum(axis=1)
 
     bf_violations = 0
+    bf_solver_violations = 0
     bf_min_margin = float("inf")
-    for _ in range(brute_force_trials):
+    solver_opt_gaps: list[float] = []
+    for t_idx in range(brute_force_trials):
         p = rng.dirichlet([0.7, 0.7, 0.7], size=len(edges_3))
         a = rng.uniform(0.0, 1.0, size=len(edges_3))
         cert = (p[:, LABEL_J] >= cfg.tau_j) & (p[:, LABEL_U] <= cfg.tau_u)
@@ -305,42 +402,42 @@ def run_smoke_t4(
             if np.any(part_costs <= 0.0):
                 bf_violations += 1
             bf_min_margin = min(bf_min_margin, float((part_costs / n_cut[no_cert]).min()))
+        # Verification du solveur Multicut contre l'optimum exact sur 40 tirages
+        if t_idx < min(40, brute_force_trials):
+            pred_lab, _ = solve_multicut(9, edges_3, costs)
+            pred_cut = pred_lab[edges_3[:, 0]] != pred_lab[edges_3[:, 1]]
+            pred_cost = float(costs[pred_cut].sum())
+            opt_cost = float((cut_mat @ costs).min())
+            solver_opt_gaps.append(pred_cost - opt_cost)
+            if pred_cut.any() and not (pred_cut & cert).any():
+                bf_solver_violations += 1
 
-    # 2) Cas bois (rampe continue) sur grille 16x16 (step 1 mm)
+    # 2) Cas bois (rampe continue avec veines proches du seuil tau_j mais non certifiees par budget/veto ou isolees)
     h_w, w_w = 16, 16
     edges_w, lengths_w, coords_w = _grid_graph(h_w, w_w, step_mm=1.0)
     wood_splits = 0
     for _ in range(trials):
         probs = np.zeros((len(edges_w), 3), dtype=np.float64)
-        probs[:, LABEL_J] = rng.uniform(0.01, 0.15, size=len(edges_w))
-        probs[:, LABEL_U] = rng.uniform(0.05, 0.25, size=len(edges_w))
-        probs[:, LABEL_C] = 1.0 - probs[:, LABEL_J] - probs[:, LABEL_U]
-        delta_e = rng.uniform(0.0, 0.008, size=len(edges_w))
+        # Veines douces : quelques aretes montent jusqu'a 0.50-0.72 mais restent sous le budget ou non fermees
+        probs[:, LABEL_J] = rng.uniform(0.02, 0.20, size=len(edges_w))
+        vein_idx = rng.choice(len(edges_w), size=max(1, len(edges_w) // 12), replace=False)
+        probs[vein_idx, LABEL_J] = rng.uniform(0.50, 0.72, size=len(vein_idx))
+        probs[:, LABEL_U] = rng.uniform(0.05, 0.20, size=len(edges_w))
+        probs[:, LABEL_C] = np.clip(1.0 - probs[:, LABEL_J] - probs[:, LABEL_U], 0.01, 1.0)
+        probs /= probs.sum(axis=1, keepdims=True)
+        delta_e = rng.uniform(0.0, 0.012, size=len(edges_w))
         albedo_c = rng.uniform(0.0, 0.8, size=len(edges_w))
-        sigma_e = np.full(len(edges_w), 0.005)
-        # Descripteur rampe lisse + bruit faible
+        sigma_e = np.full(len(edges_w), 0.008)
         ramp = coords_w[:, 1:2] / max(w_w, 1)
-        desc = np.concatenate(
-            [ramp, rng.normal(0.0, 0.05, size=(h_w * w_w, 7))], axis=1
-        )
+        desc = np.concatenate([ramp, rng.normal(0.0, 0.05, size=(h_w * w_w, 7))], axis=1)
         res = segment_with_albedo_guard(
-            h_w * w_w,
-            edges_w,
-            lengths_w,
-            probs,
-            delta_e,
-            albedo_c,
-            sigma_e,
-            eps_tot=0.01,
-            descriptors=desc,
-            node_coords_mm=coords_w,
-            cfg=cfg,
-            grid_shape=(h_w, w_w),
+            h_w * w_w, edges_w, lengths_w, probs, delta_e, albedo_c, sigma_e,
+            eps_tot=0.01, descriptors=desc, node_coords_mm=coords_w, cfg=cfg, grid_shape=(h_w, w_w),
         )
         if res.k_final > 1:
             wood_splits += 1
 
-    # 3) Cas bande etroite 3 mm (6 sites de large a 0.5 mm/site sur grille 16x24)
+    # 3) Cas bande etroite 3 mm + Theoreme 4 (recoloration incluant aretes certifiees et proches du seuil)
     h_b, w_b = 16, 24
     edges_b, lengths_b, coords_b = _grid_graph(h_b, w_b, step_mm=0.5)
     gt_band = np.zeros((h_b, w_b), dtype=np.int64)
@@ -348,33 +445,34 @@ def run_smoke_t4(
     gt_flat = gt_band.ravel()
     is_band_edge = gt_flat[edges_b[:, 0]] != gt_flat[edges_b[:, 1]]
 
-    band_ious = []
+    band_ious: list[float] = []
     recol_k_mismatches = 0
+    recol_min_ari = 1.0
+    th4_violations = 0
     for _ in range(trials):
         probs = np.zeros((len(edges_b), 3), dtype=np.float64)
-        # Aretes de frontiere de la bande : J franc
         probs[is_band_edge, LABEL_J] = rng.uniform(0.82, 0.96, size=int(is_band_edge.sum()))
         probs[is_band_edge, LABEL_U] = rng.uniform(0.01, 0.05, size=int(is_band_edge.sum()))
         probs[is_band_edge, LABEL_C] = 1.0 - probs[is_band_edge, LABEL_J] - probs[is_band_edge, LABEL_U]
-        # Aretes interieures : C
+
         n_in = int((~is_band_edge).sum())
-        probs[~is_band_edge, LABEL_J] = rng.uniform(0.01, 0.12, size=n_in)
-        probs[~is_band_edge, LABEL_U] = rng.uniform(0.02, 0.18, size=n_in)
+        probs[~is_band_edge, LABEL_J] = rng.uniform(0.01, 0.15, size=n_in)
+        probs[~is_band_edge, LABEL_U] = rng.uniform(0.05, 0.25, size=n_in)
         probs[~is_band_edge, LABEL_C] = 1.0 - probs[~is_band_edge, LABEL_J] - probs[~is_band_edge, LABEL_U]
 
-        delta_e = np.where(is_band_edge, rng.uniform(0.15, 0.25, size=len(edges_b)), rng.uniform(0.0, 0.005, size=len(edges_b)))
+        # Saut franc > 2 * B_e + z * sigma sur la bande
+        delta_e = np.where(is_band_edge, rng.uniform(0.18, 0.28, size=len(edges_b)), rng.uniform(0.0, 0.005, size=len(edges_b)))
         sigma_e = np.full(len(edges_b), 0.005)
-        # Descripteurs distincts entre bande et fond (les 2 cotes du fond partagent le meme descripteur -> fusion non locale !)
         desc = np.zeros((h_b * w_b, 8), dtype=np.float64)
         desc[gt_flat == 0] = np.array([1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
         desc[gt_flat == 1] = np.array([0.0, 3.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
         desc += rng.normal(0.0, 0.08, size=desc.shape)
 
-        # Jumeau 1 : contraste d'albedo nul ; Jumeau 2 : contraste d'albedo orthogonal fort
+        # Jumeau 0 : a = 0 ; Jumeau 1 : contraste fort orthogonal + sur frontiere certifiee
         albedo_0 = np.zeros(len(edges_b), dtype=np.float64)
         color_zone = (np.arange(h_b)[:, None] >= h_b // 2).astype(np.int64) * np.ones((1, w_b), dtype=np.int64)
         cf = color_zone.ravel()
-        albedo_1 = np.where(cf[edges_b[:, 0]] != cf[edges_b[:, 1]], 0.9, 0.05)
+        albedo_1 = np.where((cf[edges_b[:, 0]] != cf[edges_b[:, 1]]) | is_band_edge, 0.95, 0.15)
 
         res0 = segment_with_albedo_guard(
             h_b * w_b, edges_b, lengths_b, probs, delta_e, albedo_0, sigma_e,
@@ -384,37 +482,47 @@ def run_smoke_t4(
             h_b * w_b, edges_b, lengths_b, probs, delta_e, albedo_1, sigma_e,
             eps_tot=0.01, descriptors=desc, node_coords_mm=coords_b, cfg=cfg, grid_shape=(h_b, w_b),
         )
+        # Theoreme 4 : K_stage2 == K_stage1 pour chaque jumeau
+        if len(np.unique(res0.labels_stage2)) != res0.k_stage1 or len(np.unique(res1.labels_stage2)) != res1.k_stage1:
+            th4_violations += 1
         ev = evaluate_segmentation(res0.labels_final, gt_band)
         band_ious.append(ev["iou_per_class"].get(1, 0.0))
         stab = evaluate_recoloration_stability(res0.labels_final, res1.labels_final)
+        recol_min_ari = min(recol_min_ari, stab["ari_twins"])
         if not stab["k_identical"] or res0.k_stage1 != res1.k_stage1:
             recol_k_mismatches += 1
 
     band_low_iou_count = sum(1 for v in band_ious if v < 0.70)
-    check_bf = bool(bf_violations == 0 and bf_min_margin >= cfg.m0 - 1e-9)
+    check_bf = bool(bf_violations == 0 and bf_solver_violations == 0 and bf_min_margin >= cfg.m0 - 1e-9)
+    check_th4 = bool(th4_violations == 0)
     check_wood = bool(wood_splits <= max(1, trials // 10))
-    check_band = bool(band_low_iou_count <= max(2, trials // 5))
-    check_recol = bool(recol_k_mismatches == 0)
-    passed = bool(check_bf and check_wood and check_band and check_recol)
+    check_band = bool(band_low_iou_count == 0 and float(np.mean(band_ious)) >= 0.90)
+    check_recol = bool(recol_k_mismatches == 0 and recol_min_ari >= 0.95)
+    passed = bool(check_bf and check_th4 and check_wood and check_band and check_recol)
 
     result = {
         "passed": passed,
         "checks": {
-            "brute_force_theorems_1_3": check_bf,
+            "theorems_1_3_brute_force_and_solver": check_bf,
+            "theorem_4_two_stage_guard": check_th4,
             "wood_not_split": check_wood,
             "narrow_band_3mm_preserved": check_band,
-            "recoloration_k_identical": check_recol,
+            "recoloration_twins_invariant": check_recol,
         },
         "metrics": {
             "brute_force_trials": brute_force_trials,
             "brute_force_violations": bf_violations,
+            "solver_uncertified_cut_violations": bf_solver_violations,
+            "solver_mean_opt_gap": float(np.mean(solver_opt_gaps)) if solver_opt_gaps else 0.0,
             "brute_force_min_margin": bf_min_margin,
+            "theorem_4_violations": th4_violations,
             "wood_splits": wood_splits,
             "wood_trials": trials,
             "band_mean_iou": float(np.mean(band_ious)),
             "band_min_iou": float(np.min(band_ious)),
             "band_low_iou_count": band_low_iou_count,
             "recoloration_k_mismatches": recol_k_mismatches,
+            "recoloration_min_ari": recol_min_ari,
         },
     }
     _save_json(result, out_path)
@@ -462,7 +570,7 @@ def run_overfit(
         nan_detected = False
         max_grad_norm = 0.0
 
-        for step in range(steps):
+        for _ in range(steps):
             optimizer.zero_grad(set_to_none=True)
             pred = model(
                 b_out.features,
@@ -525,38 +633,40 @@ def run_bench_sim(
 ) -> dict[str, Any]:
     """Mesure le debit reel du micro-simulateur F2 (chartes/s) et la VRAM pic."""
     from .barrier import PhysicalBarrier
+    from .donnees_io import training_path_guard
     from .simulator import GPUMicroSimulator, MicroSimulatorConfig
 
     dev = torch.device(device)
     _set_seed(seed)
-    sim = GPUMicroSimulator(MicroSimulatorConfig(k_obs=k_obs), device=dev, seed=seed)
-    barrier = PhysicalBarrier(BarrierConfig()).to(dev)
+    with training_path_guard():
+        sim = GPUMicroSimulator(MicroSimulatorConfig(k_obs=k_obs), device=dev, seed=seed)
+        barrier = PhysicalBarrier(BarrierConfig()).to(dev)
 
-    if dev.type == "cuda":
-        torch.cuda.reset_peak_memory_stats(dev)
+        if dev.type == "cuda":
+            torch.cuda.reset_peak_memory_stats(dev)
 
-    # Warmup
-    _ = sim.sample_batch(batch_size=batch_size, k_obs=k_obs, scenario="mixed")
-    if dev.type == "cuda":
-        torch.cuda.synchronize(dev)
+        # Warmup
+        _ = sim.sample_batch(batch_size=batch_size, k_obs=k_obs, scenario="mixed")
+        if dev.type == "cuda":
+            torch.cuda.synchronize(dev)
 
-    # 1) Simulateur seul
-    t0 = time.perf_counter()
-    for _ in range(steps):
-        batch = sim.sample_batch(batch_size=batch_size, k_obs=k_obs, scenario="mixed")
-    if dev.type == "cuda":
-        torch.cuda.synchronize(dev)
-    t_sim = time.perf_counter() - t0
-
-    # 2) Simulateur + barriere F1
-    t1 = time.perf_counter()
-    with torch.no_grad():
+        # 1) Simulateur seul
+        t0 = time.perf_counter()
         for _ in range(steps):
             batch = sim.sample_batch(batch_size=batch_size, k_obs=k_obs, scenario="mixed")
-            _ = barrier(batch, use_recol=False, apply_gain_calibration=False)
-    if dev.type == "cuda":
-        torch.cuda.synchronize(dev)
-    t_sim_f1 = time.perf_counter() - t1
+        if dev.type == "cuda":
+            torch.cuda.synchronize(dev)
+        t_sim = time.perf_counter() - t0
+
+        # 2) Simulateur + barriere F1
+        t1 = time.perf_counter()
+        with torch.no_grad():
+            for _ in range(steps):
+                batch = sim.sample_batch(batch_size=batch_size, k_obs=k_obs, scenario="mixed")
+                _ = barrier(batch, use_recol=False, apply_gain_calibration=False)
+        if dev.type == "cuda":
+            torch.cuda.synchronize(dev)
+        t_sim_f1 = time.perf_counter() - t1
 
     total_charts = batch_size * steps
     peak_vram_mb = (
@@ -592,8 +702,10 @@ def evaluate_smoke_scenarios(
     k_obs: int = 32,
     amp: bool = False,
     seed: int = 1000,
+    guard_cfg: GuardConfig | None = None,
 ) -> dict[str, Any]:
     """Evalue le modele sur T1 (veines vs marche), T2 (imprimes vernis & trame N/B), T3 (bande aveugle)."""
+    g_cfg = guard_cfg or GuardConfig()
     model.eval()
     out: dict[str, Any] = {}
     amp_enabled = bool(amp and device.type == "cuda")
@@ -622,22 +734,41 @@ def evaluate_smoke_scenarios(
             all_labels.append(batch.edge_labels.detach().cpu().numpy().reshape(-1))
         probs_cat = np.concatenate(all_probs, axis=0)
         labels_cat = np.concatenate(all_labels, axis=0)
-        out[tag] = evaluate_jcu_metrics(probs_cat, labels_cat)
+        out[tag] = evaluate_jcu_metrics(probs_cat, labels_cat, guard_cfg=g_cfg)
 
-    # Verdict synthétique des seuils KILL du Blueprint 1
     t1_auc = out["T1_veins_vs_step"].get("auc_j_vs_c", float("nan"))
     t2_false_j = out["T2_glossy_and_bw_weave"].get("false_j_on_c", float("nan"))
+    t2_false_cert = out["T2_glossy_and_bw_weave"].get("false_cert_on_c", float("nan"))
     t3_false_jc = out["T3_blind_band_single_view"].get("false_jc_high_conf_on_u", float("nan"))
+    t3_false_cert = out["T3_blind_band_single_view"].get("false_cert_on_u", float("nan"))
     out["gates"] = {
         "T1_auc_gt_0_85": bool(math.isfinite(t1_auc) and t1_auc > 0.85),
-        "T2_false_j_lt_0_10": bool(math.isfinite(t2_false_j) and t2_false_j < 0.10),
-        "T3_false_jc_lt_0_05": bool(math.isfinite(t3_false_jc) and t3_false_jc < 0.05),
+        "T2_false_j_lt_0_10": bool(math.isfinite(t2_false_j) and t2_false_j < 0.10 and t2_false_cert < 0.10),
+        "T3_false_jc_lt_0_05": bool(math.isfinite(t3_false_jc) and t3_false_jc < 0.05 and t3_false_cert < 0.05),
         "t1_auc": t1_auc,
         "t2_false_j": t2_false_j,
+        "t2_false_cert": t2_false_cert,
         "t3_false_jc_high_conf": t3_false_jc,
+        "t3_false_cert": t3_false_cert,
     }
     model.train()
     return out
+
+
+def _cast_pred_float(pred: Any) -> Any:
+    """Convertit les tenseurs d'EdgePrediction en float32 avant calcul de la perte hors autocast."""
+    from .types import EdgePrediction
+
+    return EdgePrediction(
+        logits_jcu=pred.logits_jcu.float(),
+        probs_jcu=pred.probs_jcu.float(),
+        jump_pred=pred.jump_pred.float(),
+        slope_pred=pred.slope_pred.float(),
+        site_descriptors=pred.site_descriptors.float(),
+        pred_mean=pred.pred_mean.float() if pred.pred_mean is not None else None,
+        pred_scale=pred.pred_scale.float() if pred.pred_scale is not None else None,
+        pred_mask=pred.pred_mask,
+    )
 
 
 def run_train(
@@ -645,6 +776,7 @@ def run_train(
     steps: int = 500,
     batch_size: int = 16,
     k_obs: int = 32,
+    random_k: bool = True,
     lr: float = 3e-4,
     seed: int = 42,
     amp: bool = False,
@@ -654,7 +786,7 @@ def run_train(
     eval_batches: int = 16,
     max_minutes: float | None = None,
 ) -> dict[str, Any]:
-    """Entrainement V1 reprenable sur F2 (garde anti-fuite banc activee)."""
+    """Entrainement V1 reprenable sur F2 (P8 K variable, perte en float32, checkpoints atomiques)."""
     from .barrier import PhysicalBarrier
     from .donnees_io import training_path_guard
     from .model import SharedPyrStencilNet, compute_training_loss
@@ -685,12 +817,15 @@ def run_train(
     start_step = 0
     best_t1_auc = -1.0
 
-    # Reprise de checkpoint
     resume_path: Path | None = None
-    if resume == "auto" and ckpt_last.exists():
-        resume_path = ckpt_last
-    elif resume not in ("auto", "none", "") and Path(resume).exists():
-        resume_path = Path(resume)
+    if resume == "auto":
+        if ckpt_last.exists():
+            resume_path = ckpt_last
+    elif resume not in ("none", ""):
+        rp = Path(resume)
+        if not rp.exists():
+            raise FileNotFoundError(f"Checkpoint de reprise introuvable : {rp}")
+        resume_path = rp
 
     if resume_path is not None:
         state = torch.load(resume_path, map_location=dev, weights_only=False)
@@ -698,6 +833,8 @@ def run_train(
         optimizer.load_state_dict(state["optimizer"])
         if "scheduler" in state:
             scheduler.load_state_dict(state["scheduler"])
+        if "scaler" in state and use_scaler:
+            scaler.load_state_dict(state["scaler"])
         if "group_weights" in state:
             group_weights = state["group_weights"].to(dev)
         start_step = int(state.get("step", 0))
@@ -705,47 +842,54 @@ def run_train(
 
     stop_requested = False
 
-    def _handle_sigusr1(_signum: int, _frame: Any) -> None:
+    def _handle_stop(_signum: int, _frame: Any) -> None:
         nonlocal stop_requested
         stop_requested = True
 
     if hasattr(signal, "SIGUSR1"):
-        signal.signal(signal.SIGUSR1, _handle_sigusr1)
+        signal.signal(signal.SIGUSR1, _handle_stop)
+    if hasattr(signal, "SIGTERM"):
+        signal.signal(signal.SIGTERM, _handle_stop)
 
-    def _save_ckpt(path: Path, step_idx: int) -> None:
-        torch.save(
-            {
-                "step": step_idx,
-                "model": model.state_dict(),
-                "optimizer": optimizer.state_dict(),
-                "scheduler": scheduler.state_dict(),
-                "group_weights": group_weights.detach().cpu(),
-                "best_t1_auc": best_t1_auc,
-                "seed": seed,
-                "barrier_cfg": asdict(b_cfg),
-                "model_cfg": asdict(m_cfg),
-                "sim_cfg": asdict(s_cfg),
-            },
-            path,
-        )
+    def _save_ckpt(path: Path, step_done: int) -> None:
+        payload: dict[str, Any] = {
+            "step": step_done,
+            "model": model.state_dict(),
+            "optimizer": optimizer.state_dict(),
+            "scheduler": scheduler.state_dict(),
+            "scaler": scaler.state_dict() if use_scaler else None,
+            "group_weights": group_weights.detach().cpu(),
+            "best_t1_auc": best_t1_auc,
+            "seed": seed,
+            "torch_rng": torch.get_rng_state(),
+            "barrier_cfg": asdict(b_cfg),
+            "model_cfg": asdict(m_cfg),
+            "sim_cfg": asdict(s_cfg),
+        }
+        _atomic_torch_save(payload, path)
 
     history: list[dict[str, Any]] = []
     t_start = time.perf_counter()
     if dev.type == "cuda":
         torch.cuda.reset_peak_memory_stats(dev)
 
+    k_rng = np.random.default_rng(seed + 777 + start_step)
+    k_choices = [12, 16, 24, 32, 48]
+    last_done = start_step
+
     with training_path_guard():
         sim = GPUMicroSimulator(s_cfg, device=dev, seed=seed + start_step)
         model.train()
         for step in range(start_step, steps):
             if stop_requested:
-                _save_ckpt(ckpt_last, step)
+                _save_ckpt(ckpt_last, last_done)
                 break
             if max_minutes is not None and (time.perf_counter() - t_start) >= max_minutes * 60.0:
-                _save_ckpt(ckpt_last, step)
+                _save_ckpt(ckpt_last, last_done)
                 break
 
-            batch = sim.sample_batch(batch_size=batch_size, k_obs=k_obs, scenario="mixed")
+            k_cur = int(k_rng.choice(k_choices)) if random_k else k_obs
+            batch = sim.sample_batch(batch_size=batch_size, k_obs=k_cur, scenario="mixed")
             with torch.no_grad():
                 b_out = barrier(batch, use_recol=False, apply_gain_calibration=False)
                 b_out_recol = (
@@ -780,14 +924,23 @@ def run_train(
                         pixel_size_mm=batch.pixel_size_mm,
                         compute_predictive=False,
                     )
-                loss, loss_info = compute_training_loss(
-                    pred,
-                    batch,
-                    b_out,
-                    pred_recol=pred_recol,
-                    group_weights=group_weights,
-                    cfg=m_cfg,
-                )
+
+            # Perte calculee hors autocast en float32 (stabilite Student-t et log-softmax)
+            loss, loss_info = compute_training_loss(
+                _cast_pred_float(pred),
+                batch,
+                b_out,
+                pred_recol=_cast_pred_float(pred_recol) if pred_recol is not None else None,
+                group_weights=group_weights,
+                cfg=m_cfg,
+            )
+
+            # Mise a jour GroupDRO par exponentiated gradient si des pertes par groupe sont rapportees
+            if "group_losses" in loss_info:
+                gl = torch.as_tensor(loss_info["group_losses"], dtype=torch.float32, device=dev)
+                if gl.shape == group_weights.shape and torch.isfinite(gl).all():
+                    group_weights = group_weights * torch.exp(0.02 * gl.clamp(max=10.0))
+                    group_weights = group_weights / group_weights.sum().clamp_min(1e-8)
 
             if not torch.isfinite(loss):
                 raise RuntimeError(f"Perte non finie au pas {step}: {loss_info}")
@@ -803,30 +956,42 @@ def run_train(
                 torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=2.0)
                 optimizer.step()
             scheduler.step()
+            last_done = step + 1
 
-            if (step + 1) % max(1, min(50, checkpoint_every)) == 0 or step == start_step:
+            if last_done % max(1, min(50, checkpoint_every)) == 0 or last_done == start_step + 1:
                 elapsed = time.perf_counter() - t_start
-                charts_done = (step - start_step + 1) * batch_size
+                charts_done = (last_done - start_step) * batch_size
                 rec = {
-                    "step": step + 1,
+                    "step": last_done,
                     "loss": float(loss.item()),
                     "lr": float(scheduler.get_last_lr()[0]),
+                    "k_obs": k_cur,
                     "charts_per_s": float(charts_done / max(elapsed, 1e-6)),
-                    **loss_info,
+                    **{k: v for k, v in loss_info.items() if isinstance(v, (int, float))},
                 }
                 history.append(rec)
                 print(
-                    f"[step {step + 1:5d}/{steps}] loss={rec['loss']:.4f} "
+                    f"[step {last_done:5d}/{steps}] loss={rec['loss']:.4f} "
                     f"jcu={rec.get('loss_jcu', float('nan')):.4f} "
-                    f"charts/s={rec['charts_per_s']:.1f}",
+                    f"K={k_cur:2d} charts/s={rec['charts_per_s']:.1f}",
                     flush=True,
                 )
 
-            if (step + 1) % checkpoint_every == 0 or (step + 1) == steps:
-                _save_ckpt(ckpt_last, step + 1)
+            if last_done % checkpoint_every == 0 or last_done == steps:
+                _save_ckpt(ckpt_last, last_done)
+                if eval_batches > 0 and last_done < steps:
+                    ev_mid = evaluate_smoke_scenarios(
+                        model, barrier, sim, dev,
+                        eval_batches=max(4, eval_batches // 2),
+                        batch_size=min(batch_size, 16),
+                        k_obs=k_obs, amp=amp, seed=seed + 10000,
+                    )
+                    auc_mid = ev_mid["gates"]["t1_auc"]
+                    if math.isfinite(auc_mid) and auc_mid > best_t1_auc:
+                        best_t1_auc = auc_mid
+                        _save_ckpt(ckpt_best, last_done)
 
-        final_step = step + 1 if steps > start_step else start_step
-        _save_ckpt(ckpt_last, final_step)
+        _save_ckpt(ckpt_last, last_done)
 
         eval_res = evaluate_smoke_scenarios(
             model,
@@ -842,7 +1007,7 @@ def run_train(
         t1_auc = eval_res["gates"]["t1_auc"]
         if math.isfinite(t1_auc) and t1_auc > best_t1_auc:
             best_t1_auc = t1_auc
-            _save_ckpt(ckpt_best, final_step)
+            _save_ckpt(ckpt_best, last_done)
 
     elapsed_total = time.perf_counter() - t_start
     peak_vram_mb = (
@@ -853,12 +1018,14 @@ def run_train(
     summary = {
         "device": str(dev),
         "gpu_name": torch.cuda.get_device_name(dev) if dev.type == "cuda" else "cpu",
-        "steps_completed": final_step,
+        "steps_completed": last_done,
         "batch_size": batch_size,
-        "k_obs": k_obs,
+        "k_obs_default": k_obs,
+        "random_k": random_k,
         "elapsed_s": elapsed_total,
-        "effective_charts_per_s": float(((final_step - start_step) * batch_size) / max(elapsed_total, 1e-6)),
+        "effective_charts_per_s": float(((last_done - start_step) * batch_size) / max(elapsed_total, 1e-6)),
         "peak_vram_mb": peak_vram_mb,
+        "best_t1_auc": best_t1_auc,
         "history_tail": history[-10:],
         "eval": eval_res,
         "checkpoint_last": str(ckpt_last),
@@ -877,31 +1044,57 @@ def run_dry_run(
     checkpoint: str | None = None,
     out_path: str | None = None,
 ) -> dict[str, Any]:
-    """Dry-run reel sur un objet MARTINE ou du banc (ZERO lecture de verite/)."""
+    """Dry-run reel sur un objet MARTINE ou du banc (audit strict ZERO lecture verite/)."""
     from .barrier import PhysicalBarrier
     from .donnees_io import load_view_patch
     from .model import SharedPyrStencilNet, build_grid_edge_coords
     from .multicut import segment_with_albedo_guard
 
     t0 = time.perf_counter()
-    batch = load_view_patch(
-        jeu=jeu,
-        objet=objet,
-        pose_idx=pose,
-        tier=tier,
-        patch_size=patch_size,
-        auto_download=False,
-    )
-    assert batch.site_material_ids is None and batch.edge_labels is None, "Fuite verite/ detectee !"
+
+    # Audit runtime des ouvertures de fichiers : interdiction stricte de tout acces `verite`
+    verite_opens: list[str] = []
+    audit_active = True
+
+    def _audit_verite(event: str, args: tuple[Any, ...]) -> None:
+        if not audit_active:
+            return
+        if event == "open" and args:
+            target = str(args[0]).replace("\\", "/").lower()
+            if "/verite/" in target or target.endswith("/verite"):
+                verite_opens.append(target)
+
+    sys.addaudithook(_audit_verite)
+    try:
+        batch = load_view_patch(
+            jeu=jeu,
+            objet=objet,
+            pose_idx=pose,
+            tier=tier,
+            patch_size=patch_size,
+            auto_download=False,
+        )
+    finally:
+        audit_active = False
+
+    if verite_opens:
+        raise RuntimeError(f"Fuite verite/ detectee lors de load_view_patch : {verite_opens}")
+    if batch.site_material_ids is not None or batch.edge_labels is not None:
+        raise RuntimeError("Fuite verite/ : site_material_ids ou edge_labels non nul en inference")
 
     b_cfg = BarrierConfig()
     m_cfg = ModelConfig()
     g_cfg = GuardConfig()
     barrier = PhysicalBarrier(b_cfg)
     model = SharedPyrStencilNet(m_cfg)
-    if checkpoint is not None and Path(checkpoint).exists():
-        state = torch.load(checkpoint, map_location="cpu", weights_only=False)
+    checkpoint_loaded = False
+    if checkpoint is not None:
+        ckpt_p = Path(checkpoint)
+        if not ckpt_p.exists():
+            raise FileNotFoundError(f"Checkpoint introuvable : {ckpt_p}")
+        state = torch.load(ckpt_p, map_location="cpu", weights_only=False)
         model.load_state_dict(state["model"])
+        checkpoint_loaded = True
     model.eval()
 
     _, _, _, h, w = batch.radiance.shape
@@ -919,24 +1112,53 @@ def run_dry_run(
             compute_predictive=True,
         )
 
-    assert torch.isfinite(b_out.features).all(), "NaN/Inf dans sortie barriere F1"
-    assert torch.isfinite(pred.probs_jcu).all(), "NaN/Inf dans probabilites JCU"
+    if not torch.isfinite(b_out.features).all():
+        raise RuntimeError("NaN/Inf detecte dans la sortie de la barriere F1")
+    if not torch.isfinite(pred.probs_jcu).all():
+        raise RuntimeError("NaN/Inf detecte dans les probabilites JCU")
 
-    # Extraction des grandeurs par site sur la grille sous-echantillonnee par `stride`
+    # Extraction des grandeurs par site et propagation physique du bruit a + b*I
     hs, ws = (h + stride - 1) // stride, (w + stride - 1) // stride
     desc_sub = pred.site_descriptors[0, :, ::stride, ::stride].permute(1, 2, 0).reshape(-1, m_cfg.descriptor_dim).cpu().numpy()
     albedo_sub = b_out.albedo_hat[0, :, ::stride, ::stride].permute(1, 2, 0).reshape(-1, 3).cpu().numpy()
     res_sub = b_out.residual[0, :, :, ::stride, ::stride].cpu().numpy()  # [K, 3, hs, ws]
-    res_flat = res_sub.reshape(res_sub.shape[0] * 3, -1).T  # [N, 3K]
+    rad_sub = batch.radiance[0, :, :, ::stride, ::stride].cpu().numpy()  # [K, 3, hs, ws]
+    vmask_sub = batch.valid_mask[0, :, ::stride, ::stride].cpu().numpy()  # [K, hs, ws]
 
-    # Mesures par arete sans reseau (delta_e, contraste d'albedo, sigma_e)
+    k_dim = res_sub.shape[0]
+    res_flat = res_sub.reshape(k_dim, 3, -1)       # [K, 3, N]
+    rad_flat = rad_sub.reshape(k_dim, 3, -1)       # [K, 3, N]
+    vmask_flat = vmask_sub.reshape(k_dim, -1)      # [K, N]
+    d_sub = (
+        batch.irradiance[0, :, ::stride, ::stride]
+        * (batch.light_dirs[0, :, :, ::stride, ::stride] * b_out.normal_hat[0, None, :, ::stride, ::stride]).sum(dim=1).clamp_min(0.0)
+    ).cpu().numpy().reshape(k_dim, -1)             # [K, N]
+
+    noise_a = np.asarray(NOISE_A_DEFAULT, dtype=np.float64)[None, :, None]
+    noise_b = np.asarray(NOISE_B_DEFAULT, dtype=np.float64)[None, :, None]
+    # Le residu R = P W^{1/2} Y~ est deja blanchi en unites de bruit sigma_bar -> variance ~ 1 par obs valide
+    w_geom = 1.0 / np.maximum(noise_a.mean() + noise_b.mean() * 0.5 * d_sub, 1e-12)  # [K, N]
+    var_obs = np.maximum(noise_a + noise_b * np.maximum(rad_flat, 0.0), 1e-12)       # [K, 3, N]
+    var_whitened = var_obs * w_geom[:, None, :]                                      # [K, 3, N]
+
     u_idx, v_idx = edges_uv[:, 0], edges_uv[:, 1]
-    res_diff = np.linalg.norm(res_flat[u_idx] - res_flat[v_idx], axis=1)
-    d_scale = float(np.median(np.linalg.norm(res_flat, axis=1)) + 1e-6)
-    delta_e = res_diff / max(d_scale, 1e-6)
+    joint_valid = vmask_flat[:, u_idx] & vmask_flat[:, v_idx]  # [K, E]
+    n_joint = np.maximum(joint_valid.sum(axis=0), 1)           # [E]
+
+    # Ecart delta_e et bruit sigma_e normalises par ||W^{1/2} d||
+    d_norm_e = np.sqrt(
+        np.maximum(
+            ((w_geom[:, u_idx] * d_sub[:, u_idx] ** 2 + w_geom[:, v_idx] * d_sub[:, v_idx] ** 2) * 0.5 * joint_valid).sum(axis=0),
+            1e-12,
+        )
+    )
+    diff_sq = (((res_flat[:, :, u_idx] - res_flat[:, :, v_idx]) ** 2) * joint_valid[:, None, :]).sum(axis=(0, 1))
+    delta_e = np.sqrt(np.maximum(diff_sq, 0.0)) / d_norm_e
+    var_diff = ((var_whitened[:, :, u_idx] + var_whitened[:, :, v_idx]) * joint_valid[:, None, :]).sum(axis=(0, 1))
+    sigma_e = np.sqrt(np.maximum(var_diff, 1e-12)) / d_norm_e
+
     albedo_contrast = np.linalg.norm(albedo_sub[u_idx] - albedo_sub[v_idx], axis=1)
-    albedo_norm = np.clip(albedo_contrast / max(float(np.percentile(albedo_contrast, 95)) + 1e-6, 1e-6), 0.0, 1.0)
-    sigma_e = np.full(len(edges_uv), float(np.median(delta_e) * 0.5 + 1e-4), dtype=np.float64)
+    albedo_norm = np.clip(albedo_contrast / np.maximum(np.linalg.norm(0.5 * (albedo_sub[u_idx] + albedo_sub[v_idx]), axis=1) + 0.1, 0.1), 0.0, 1.0)
 
     yy, xx = np.meshgrid(
         np.arange(hs) * batch.pixel_size_mm * stride,
@@ -962,24 +1184,29 @@ def run_dry_run(
     )
 
     elapsed = time.perf_counter() - t0
+    led_ids_valid = batch.led_ids[0][batch.led_ids[0] >= 0]
+    n_unique_leds = int(torch.unique(led_ids_valid).numel()) if led_ids_valid.numel() > 0 else 0
     result = {
         "jeu": jeu,
         "objet": objet,
         "tier": tier,
         "pose": pose,
+        "checkpoint_loaded": checkpoint_loaded,
         "radiance_shape": list(batch.radiance.shape),
-        "n_leds_valid": int(batch.radiance.shape[1]),
+        "n_obs_k": int(batch.radiance.shape[1]),
+        "n_unique_leds": n_unique_leds,
         "pixel_size_mm": float(batch.pixel_size_mm),
         "basis_cols": int(b_out.basis_cols[0].item()) if b_out.basis_cols is not None else -1,
         "micro_slope_rms": float(torch.linalg.norm(b_out.micro_slope, dim=1).pow(2).mean().sqrt().item()),
         "valid_frac": float(batch.valid_mask.float().mean().item()),
+        "mean_joint_obs_per_edge": float(n_joint.mean()),
         "k_stage1": seg.k_stage1,
         "k_final": seg.k_final,
         "certified_edge_frac": float(seg.certified_edges.mean()),
         "mean_p_u": float(probs_np[:, LABEL_U].mean()),
         "solver_used": seg.solver_used,
         "elapsed_s": elapsed,
-        "zero_verite_read": True,
+        "verite_open_count": len(verite_opens),
     }
     _save_json(result, out_path)
     return result
@@ -1020,6 +1247,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_tr.add_argument("--steps", type=int, default=1000)
     p_tr.add_argument("--batch-size", type=int, default=16)
     p_tr.add_argument("--k-obs", type=int, default=32)
+    p_tr.add_argument("--no-random-k", action="store_true", help="Fixe K=k_obs au lieu de tirer K aleatoirement (P8)")
     p_tr.add_argument("--lr", type=float, default=3e-4)
     p_tr.add_argument("--seed", type=int, default=42)
     p_tr.add_argument("--amp", action="store_true")
@@ -1034,6 +1262,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_sg.add_argument("--steps", type=int, default=400)
     p_sg.add_argument("--batch-size", type=int, default=16)
     p_sg.add_argument("--k-obs", type=int, default=32)
+    p_sg.add_argument("--no-random-k", action="store_true")
     p_sg.add_argument("--lr", type=float, default=5e-4)
     p_sg.add_argument("--eval-batches", type=int, default=24)
     p_sg.add_argument("--seed", type=int, default=42)
@@ -1060,7 +1289,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "smoke-t0":
         res = run_smoke_t0(out_path=args.out, seed=args.seed)
-        print(json.dumps(res, indent=2, ensure_ascii=False))
+        print(json.dumps(res, indent=2, ensure_ascii=False, default=_json_default))
         return 0 if res["passed"] else 1
 
     if args.command == "smoke-t4":
@@ -1070,7 +1299,7 @@ def main(argv: list[str] | None = None) -> int:
             out_path=args.out,
             seed=args.seed,
         )
-        print(json.dumps(res, indent=2, ensure_ascii=False))
+        print(json.dumps(res, indent=2, ensure_ascii=False, default=_json_default))
         return 0 if res["passed"] else 1
 
     if args.command == "overfit":
@@ -1082,7 +1311,7 @@ def main(argv: list[str] | None = None) -> int:
             seed=args.seed,
             out_path=args.out,
         )
-        print(json.dumps(res, indent=2, ensure_ascii=False))
+        print(json.dumps(res, indent=2, ensure_ascii=False, default=_json_default))
         return 0 if res["passed"] else 1
 
     if args.command == "bench-sim":
@@ -1094,7 +1323,7 @@ def main(argv: list[str] | None = None) -> int:
             seed=args.seed,
             out_path=args.out,
         )
-        print(json.dumps(res, indent=2, ensure_ascii=False))
+        print(json.dumps(res, indent=2, ensure_ascii=False, default=_json_default))
         return 0
 
     if args.command == "train":
@@ -1103,6 +1332,7 @@ def main(argv: list[str] | None = None) -> int:
             steps=args.steps,
             batch_size=args.batch_size,
             k_obs=args.k_obs,
+            random_k=not args.no_random_k,
             lr=args.lr,
             seed=args.seed,
             amp=args.amp,
@@ -1112,7 +1342,7 @@ def main(argv: list[str] | None = None) -> int:
             eval_batches=args.eval_batches,
             max_minutes=args.max_minutes,
         )
-        print(json.dumps(res, indent=2, ensure_ascii=False))
+        print(json.dumps(res, indent=2, ensure_ascii=False, default=_json_default))
         return 0
 
     if args.command == "smoke-gpu":
@@ -1129,6 +1359,7 @@ def main(argv: list[str] | None = None) -> int:
             steps=args.steps,
             batch_size=args.batch_size,
             k_obs=args.k_obs,
+            random_k=not args.no_random_k,
             lr=args.lr,
             seed=args.seed,
             amp=args.amp,
@@ -1140,7 +1371,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         combined = {"bench_sim": bench, "train_and_eval": train_res}
         _save_json(combined, str(Path(args.out_dir) / "smoke_gpu_report.json"))
-        print(json.dumps(combined, indent=2, ensure_ascii=False))
+        print(json.dumps(combined, indent=2, ensure_ascii=False, default=_json_default))
         gates = train_res["eval"]["gates"]
         ok = bool(gates["T1_auc_gt_0_85"] and gates["T2_false_j_lt_0_10"] and gates["T3_false_jc_lt_0_05"])
         return 0 if ok else 2
@@ -1156,7 +1387,7 @@ def main(argv: list[str] | None = None) -> int:
             checkpoint=args.checkpoint,
             out_path=args.out,
         )
-        print(json.dumps(res, indent=2, ensure_ascii=False))
+        print(json.dumps(res, indent=2, ensure_ascii=False, default=_json_default))
         return 0
 
     return 1

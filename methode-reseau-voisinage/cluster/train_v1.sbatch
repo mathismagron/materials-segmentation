@@ -32,7 +32,7 @@ BATCH_SIZE="${BATCH_SIZE:-16}"
 LR="${LR:-3e-4}"
 
 export MATERIALS_SEG_DATA="${MATERIALS_SEG_DATA:-${SCRATCH}/materials-seg-data}"
-export VENV_DIR="${VENV_DIR:-${SCRATCH}/venvs/reseau-voisinage}"
+export VENV_DIR="${VENV_DIR:-${HOME}/venvs/reseau-voisinage}"
 export RUN_DIR="${SCRATCH}/reseau-voisinage-runs/${RUN_NAME}"
 export HF_HUB_OFFLINE=1
 export OMP_NUM_THREADS="${SLURM_CPUS_PER_TASK}"
@@ -40,7 +40,7 @@ export OMP_NUM_THREADS="${SLURM_CPUS_PER_TASK}"
 mkdir -p "${RUN_DIR}"
 
 module purge
-module load python/3.13 cuda/12.6
+module load python/3.13
 source "${VENV_DIR}/bin/activate"
 
 echo "Noeud : $(hostname) | Job : ${SLURM_JOB_ID} | Run : ${RUN_NAME} | Seed : ${SEED}"
@@ -48,15 +48,15 @@ nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader
 
 cd "${METHOD_DIR}"
 
-python -m reseau_voisinage train \
+# exec remplace bash par python afin que SIGUSR1/SIGTERM atteigne directement le gestionnaire Python
+exec python -m reseau_voisinage train \
     --device cuda \
     --steps "${TOTAL_STEPS}" \
     --batch-size "${BATCH_SIZE}" \
     --lr "${LR}" \
     --seed "${SEED}" \
     --amp \
+    --max-minutes 700 \
     --checkpoint-every 500 \
     --resume auto \
     --out-dir "${RUN_DIR}"
-
-echo "Entrainement termine ou sauvegarde dans ${RUN_DIR}"

@@ -1,7 +1,8 @@
 """Harnais d'evaluation et metriques scientifiques (PROJET.md et Blueprint 1).
 
-Toutes les fonctions ici operent sur des tableaux NumPy/PyTorch deja produits et ne
-lisent jamais directement les donnees d'entrainement ni `verite/` en inference.
+Reutilise `donnees.evaluation` pour les metriques du socle (mIoU hongrois, ARI)
+afin de garantir une coherence exacte entre methodes, avec repli autonome lorsque
+le paquet `donnees` n'est pas installe (conteneur GPU distant).
 """
 
 from __future__ import annotations
@@ -11,37 +12,57 @@ from typing import Any
 import numpy as np
 from scipy import ndimage
 from scipy.optimize import linear_sum_assignment
+from scipy.stats import rankdata
 
-from .types import LABEL_C, LABEL_IGNORE, LABEL_J, LABEL_U
+from .types import GuardConfig, LABEL_C, LABEL_IGNORE, LABEL_J, LABEL_U
+
+try:
+    from donnees import evaluation as _donnees_eval
+except ImportError:
+    _donnees_eval = None
 
 
-def compute_contingency(pred: np.ndarray, target: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Table de contingence entre deux vecteurs d'etiquettes arbitraires."""
+def compute_contingency(
+    pred: np.ndarray,
+    target: np.ndarray,
+    weights: np.ndarray | None = None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Table de contingence (optionnellement ponderee par l'aire pour le 3D)."""
     pred_flat = np.asarray(pred).ravel()
     target_flat = np.asarray(target).ravel()
     if pred_flat.shape != target_flat.shape:
         raise ValueError(f"Formes incompatibles: {pred_flat.shape} vs {target_flat.shape}")
     if pred_flat.size == 0:
-        return np.zeros((0, 0), dtype=np.int64), np.array([], dtype=np.int64), np.array([], dtype=np.int64)
+        return np.zeros((0, 0), dtype=np.float64), np.array([], dtype=np.int64), np.array([], dtype=np.int64)
     ia, inv_a = np.unique(pred_flat, return_inverse=True)
     ib, inv_b = np.unique(target_flat, return_inverse=True)
-    table = np.zeros((len(ia), len(ib)), dtype=np.int64)
-    np.add.at(table, (inv_a, inv_b), 1)
+    if weights is None:
+        table = np.zeros((len(ia), len(ib)), dtype=np.int64)
+        np.add.at(table, (inv_a, inv_b), 1)
+    else:
+        w_flat = np.asarray(weights, dtype=np.float64).ravel()
+        if w_flat.shape != pred_flat.shape:
+            raise ValueError(f"Forme weights incompatible: {w_flat.shape} vs {pred_flat.shape}")
+        table = np.zeros((len(ia), len(ib)), dtype=np.float64)
+        np.add.at(table, (inv_a, inv_b), w_flat)
     return table, ia, ib
 
 
 def hungarian_miou(
-    pred: np.ndarray, target: np.ndarray
+    pred: np.ndarray,
+    target: np.ndarray,
+    weights: np.ndarray | None = None,
 ) -> tuple[float, dict[int, float], dict[int, int]]:
-    """mIoU apres appariement hongrois des groupes predits sur les groupes cibles.
+    """mIoU apres appariement hongrois des groupes predits sur les groupes cibles."""
+    if weights is None and _donnees_eval is not None and np.asarray(pred).size > 0:
+        miou, per_group, mapping = _donnees_eval.miou_hongrois(np.asarray(pred).ravel(), np.asarray(target).ravel())
+        return float(miou), {int(k): float(v) for k, v in per_group.items()}, {int(k): int(v) for k, v in mapping.items()}
 
-    Un groupe cible sans partenaire recoit un IoU de 0 (conforme a donnees.evaluation).
-    """
-    table, ia, ib = compute_contingency(pred, target)
+    table, ia, ib = compute_contingency(pred, target, weights=weights)
     if table.size == 0:
         return 0.0, {}, {}
     union = table.sum(axis=1, keepdims=True) + table.sum(axis=0, keepdims=True) - table
-    iou = table / np.maximum(union, 1)
+    iou = table / np.maximum(union, 1e-12)
     rows, cols = linear_sum_assignment(-iou)
     per_target = np.zeros(len(ib), dtype=np.float64)
     per_target[cols] = iou[rows, cols]
@@ -51,7 +72,10 @@ def hungarian_miou(
 
 
 def adjusted_rand_index(pred: np.ndarray, target: np.ndarray) -> float:
-    """Adjusted Rand Index (ARI), insensible a la permutation des etiquettes."""
+    """Adjusted Rand Index (ARI), aligne sur `donnees.evaluation.ari`."""
+    if _donnees_eval is not None and np.asarray(pred).size > 1:
+        return float(_donnees_eval.ari(np.asarray(pred).ravel(), np.asarray(target).ravel()))
+
     table, _, _ = compute_contingency(pred, target)
     n = int(table.sum())
     if n <= 1:
@@ -69,9 +93,13 @@ def adjusted_rand_index(pred: np.ndarray, target: np.ndarray) -> float:
     return float((sum_comb - expected) / denom)
 
 
-def normalized_mutual_info(pred: np.ndarray, target: np.ndarray) -> float:
+def normalized_mutual_info(
+    pred: np.ndarray,
+    target: np.ndarray,
+    weights: np.ndarray | None = None,
+) -> float:
     """Normalized Mutual Information (NMI, moyenne arithmetique des entropies)."""
-    table, _, _ = compute_contingency(pred, target)
+    table, _, _ = compute_contingency(pred, target, weights=weights)
     n = float(table.sum())
     if n <= 0:
         return 0.0
@@ -96,24 +124,19 @@ def normalized_mutual_info(pred: np.ndarray, target: np.ndarray) -> float:
 
 
 def _extract_boundary_mask(labels_2d: np.ndarray, valid_mask: np.ndarray | None = None) -> np.ndarray:
-    """Pixels situes sur une transition 4-voisine entre deux etiquettes valides."""
+    """Pixels situes sur une transition 4-voisine (epaisseur 1 pixel, cote haut/gauche)."""
     arr = np.asarray(labels_2d)
     if arr.ndim != 2:
         raise ValueError(f"Attendu un tableau 2D pour boundary_f1, recu {arr.shape}")
     h, w = arr.shape
     bmask = np.zeros((h, w), dtype=bool)
-    if valid_mask is None:
-        vmask = np.ones((h, w), dtype=bool)
-    else:
-        vmask = np.asarray(valid_mask, dtype=bool)
+    vmask = np.ones((h, w), dtype=bool) if valid_mask is None else np.asarray(valid_mask, dtype=bool)
 
     if h > 1:
         diff_v = (arr[1:, :] != arr[:-1, :]) & vmask[1:, :] & vmask[:-1, :]
-        bmask[1:, :] |= diff_v
         bmask[:-1, :] |= diff_v
     if w > 1:
         diff_h = (arr[:, 1:] != arr[:, :-1]) & vmask[:, 1:] & vmask[:, :-1]
-        bmask[:, 1:] |= diff_h
         bmask[:, :-1] |= diff_h
     return bmask
 
@@ -124,7 +147,7 @@ def boundary_f1(
     valid_mask: np.ndarray | None = None,
     tolerance_px: int = 1,
 ) -> dict[str, float]:
-    """F-score sur les frontieres 2D avec tolerance de `tolerance_px` pixels."""
+    """F-score sur les frontieres 2D (epaisseur 1 px) avec tolerance de `tolerance_px` pixels."""
     b_pred = _extract_boundary_mask(pred_2d, valid_mask)
     b_true = _extract_boundary_mask(target_2d, valid_mask)
     n_pred = int(b_pred.sum())
@@ -152,6 +175,7 @@ def evaluate_segmentation(
     pred: np.ndarray,
     target: np.ndarray,
     valid_mask: np.ndarray | None = None,
+    weights: np.ndarray | None = None,
     boundary_tol_px: int = 1,
 ) -> dict[str, Any]:
     """Ensemble complet des metriques du socle (mIoU hongrois, ARI, NMI, boundary F1, K)."""
@@ -161,14 +185,16 @@ def evaluate_segmentation(
         vmask = np.asarray(valid_mask, dtype=bool)
         p_sel = pred_arr[vmask]
         t_sel = target_arr[vmask]
+        w_sel = np.asarray(weights, dtype=np.float64)[vmask] if weights is not None else None
     else:
         vmask = None
         p_sel = pred_arr.ravel()
         t_sel = target_arr.ravel()
+        w_sel = np.asarray(weights, dtype=np.float64).ravel() if weights is not None else None
 
-    miou, per_class, mapping = hungarian_miou(p_sel, t_sel)
+    miou, per_class, mapping = hungarian_miou(p_sel, t_sel, weights=w_sel)
     ari = adjusted_rand_index(p_sel, t_sel)
-    nmi = normalized_mutual_info(p_sel, t_sel)
+    nmi = normalized_mutual_info(p_sel, t_sel, weights=w_sel)
     k_pred = int(len(np.unique(p_sel))) if p_sel.size > 0 else 0
     k_true = int(len(np.unique(t_sel))) if t_sel.size > 0 else 0
 
@@ -207,20 +233,18 @@ def evaluate_recoloration_stability(
 
 
 def binary_roc_auc(scores: np.ndarray, y_true: np.ndarray) -> float:
-    """ROC-AUC exacte par rangs moyens (gestion propre des ex aequo), pure NumPy/SciPy."""
+    """ROC-AUC exacte par rangs moyens (leve si des scores non finis sont presents)."""
     s = np.asarray(scores, dtype=np.float64).ravel()
     y = np.asarray(y_true, dtype=bool).ravel()
     if s.shape != y.shape:
         raise ValueError(f"Formes incompatibles: {s.shape} vs {y.shape}")
-    finite = np.isfinite(s)
-    s, y = s[finite], y[finite]
+    non_finite = int((~np.isfinite(s)).sum())
+    if non_finite > 0:
+        return float("nan")
     n_pos = int(y.sum())
     n_neg = int((~y).sum())
     if n_pos == 0 or n_neg == 0:
         return float("nan")
-    # Rangs 1-indexes avec moyenne sur ex aequo
-    from scipy.stats import rankdata
-
     ranks = rankdata(s)
     sum_pos_ranks = float(ranks[y].sum())
     auc = (sum_pos_ranks - n_pos * (n_pos + 1) / 2.0) / (n_pos * n_neg)
@@ -237,7 +261,7 @@ def expected_calibration_error(
         raise ValueError(f"Formes attendues (N, C) et (N,), recu {p.shape} et {y.shape}")
     keep = y != LABEL_IGNORE
     p, y = p[keep], y[keep]
-    if y.size == 0:
+    if y.size == 0 or not np.isfinite(p).all():
         return float("nan")
     conf = p.max(axis=1)
     pred = p.argmax(axis=1)
@@ -254,14 +278,20 @@ def expected_calibration_error(
     return float(ece)
 
 
-def evaluate_jcu_metrics(probs_jcu: np.ndarray, labels: np.ndarray) -> dict[str, Any]:
-    """Resume les performances de la tete d'arete (J, C, U)."""
+def evaluate_jcu_metrics(
+    probs_jcu: np.ndarray,
+    labels: np.ndarray,
+    guard_cfg: GuardConfig | None = None,
+) -> dict[str, Any]:
+    """Resume les performances de la tete d'arete (J, C, U), aligne sur les seuils de certification."""
+    cfg = guard_cfg or GuardConfig()
     p = np.asarray(probs_jcu, dtype=np.float64).reshape(-1, 3)
     y = np.asarray(labels, dtype=np.int64).ravel()
     keep = y != LABEL_IGNORE
     p_k, y_k = p[keep], y[keep]
+    n_non_finite = int((~np.isfinite(p_k)).any(axis=1).sum())
     if y_k.size == 0:
-        return {"n_eval": 0, "accuracy": float("nan"), "ece": float("nan")}
+        return {"n_eval": 0, "n_non_finite": n_non_finite, "accuracy": float("nan"), "ece": float("nan")}
 
     pred = p_k.argmax(axis=1)
     acc = float((pred == y_k).mean())
@@ -291,34 +321,40 @@ def evaluate_jcu_metrics(probs_jcu: np.ndarray, labels: np.ndarray) -> dict[str,
     else:
         auc_j_vs_c = float("nan")
 
-    # Taux de faux J/C haute confiance sur les aretes U (test T3 bande aveugle)
+    # Condition de certification de la garde : p_J >= tau_j et p_U <= tau_u
+    certifiable = (p_k[:, LABEL_J] >= cfg.tau_j) & (p_k[:, LABEL_U] <= cfg.tau_u)
+
+    # Test T3 (bande aveugle U) : taux de faux J/C haute confiance ET taux de fausses certifications
     u_mask = y_k == LABEL_U
     if u_mask.any():
         p_u_gt = p_k[u_mask]
         false_jc_high_conf = float(
             ((p_u_gt[:, LABEL_J] > 0.90) | (p_u_gt[:, LABEL_C] > 0.90)).mean()
         )
+        false_cert_on_u = float(certifiable[u_mask].mean())
     else:
         false_jc_high_conf = float("nan")
+        false_cert_on_u = float("nan")
 
-    # Taux de faux J sur aretes C (test T2 imprimes vernis / noir-blanc)
+    # Test T2 (imprimes vernis / trame noir-blanc C) : faux J argmax ET fausses certifications
     c_mask = y_k == LABEL_C
     if c_mask.any():
-        p_c_gt = p_k[c_mask]
         false_j_on_c = float((pred[c_mask] == LABEL_J).mean())
-        false_j_p06_on_c = float((p_c_gt[:, LABEL_J] >= 0.60).mean())
+        false_cert_on_c = float(certifiable[c_mask].mean())
     else:
         false_j_on_c = float("nan")
-        false_j_p06_on_c = float("nan")
+        false_cert_on_c = float("nan")
 
     return {
         "n_eval": int(y_k.size),
+        "n_non_finite": n_non_finite,
         "accuracy": acc,
         "ece": ece,
         "auc_j_vs_c": auc_j_vs_c,
         "false_j_on_c": false_j_on_c,
-        "false_j_p06_on_c": false_j_p06_on_c,
+        "false_cert_on_c": false_cert_on_c,
         "false_jc_high_conf_on_u": false_jc_high_conf,
+        "false_cert_on_u": false_cert_on_u,
         "mean_p_u": float(p_k[:, LABEL_U].mean()),
         "per_class": per_class,
     }

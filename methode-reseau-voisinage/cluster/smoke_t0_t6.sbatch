@@ -22,7 +22,7 @@ else
 fi
 
 export MATERIALS_SEG_DATA="${MATERIALS_SEG_DATA:-${SCRATCH}/materials-seg-data}"
-export VENV_DIR="${VENV_DIR:-${SCRATCH}/venvs/reseau-voisinage}"
+export VENV_DIR="${VENV_DIR:-${HOME}/venvs/reseau-voisinage}"
 export RUN_DIR="${SCRATCH}/reseau-voisinage-runs/smoke-${SLURM_JOB_ID}"
 export HF_HUB_OFFLINE=1
 export OMP_NUM_THREADS="${SLURM_CPUS_PER_TASK}"
@@ -30,7 +30,7 @@ export OMP_NUM_THREADS="${SLURM_CPUS_PER_TASK}"
 mkdir -p "${RUN_DIR}"
 
 module purge
-module load python/3.13 cuda/12.6
+module load python/3.13
 source "${VENV_DIR}/bin/activate"
 
 echo "Noeud : $(hostname) | Date : $(date -Iseconds)"
@@ -44,15 +44,14 @@ python -m reseau_voisinage smoke-t0 --out "${RUN_DIR}/t0.json"
 echo "=== T4 (CPU) ==="
 python -m reseau_voisinage smoke-t4 --out "${RUN_DIR}/t4.json"
 
-echo "=== Debit micro-simulateur F2 (L40S) ==="
-python -m reseau_voisinage bench-sim --device cuda --batch-size 16 --steps 30 --out "${RUN_DIR}/bench_sim.json"
-
-echo "=== T1 / T2 / T3 (+ T5 MERL si present) sur L40S ==="
+echo "=== Debit F2 + T1 / T2 / T3 sur L40S (AMP bf16 comme en production) ==="
 python -m reseau_voisinage smoke-gpu \
     --device cuda \
     --steps 600 \
     --batch-size 16 \
     --eval-batches 32 \
+    --amp \
+    --max-minutes 90 \
     --seed 42 \
     --out-dir "${RUN_DIR}/smoke_gpu"
 
