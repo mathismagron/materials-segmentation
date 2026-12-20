@@ -46,6 +46,7 @@ echo "=== T4 (CPU) ==="
 python -m reseau_voisinage smoke-t4 --out "${RUN_DIR}/t4.json"
 
 echo "=== Debit F2 + T1 / T2 / T3 sur L40S (AMP bf16, ~40 min pour 4000 pas = 64k chartes) ==="
+SMOKE_RC=0
 python -m reseau_voisinage smoke-gpu \
     --device cuda \
     --steps 4000 \
@@ -55,21 +56,49 @@ python -m reseau_voisinage smoke-gpu \
     --amp \
     --max-minutes 75 \
     --seed 42 \
-    --out-dir "${RUN_DIR}/smoke_gpu"
+    --out-dir "${RUN_DIR}/smoke_gpu" || SMOKE_RC=$?
 
-echo "=== T6 dry-run reel MARTINE (rock d8, plate d8) ==="
+CKPT_T6="${RUN_DIR}/smoke_gpu/checkpoint_best.pt"
+if [[ ! -f "${CKPT_T6}" ]]; then
+    CKPT_T6="${RUN_DIR}/smoke_gpu/checkpoint_last.pt"
+fi
+
+echo "=== T6 dry-run et eval-scene reels MARTINE (rock d8, plate d8) ==="
 python -m reseau_voisinage dry-run \
     --jeu martine \
     --objet rock \
     --tier d8 \
-    --checkpoint "${RUN_DIR}/smoke_gpu/checkpoint_last.pt" \
+    --checkpoint "${CKPT_T6}" \
     --out "${RUN_DIR}/t6_rock.json"
 
 python -m reseau_voisinage dry-run \
     --jeu martine \
     --objet plate \
     --tier d8 \
-    --checkpoint "${RUN_DIR}/smoke_gpu/checkpoint_last.pt" \
+    --checkpoint "${CKPT_T6}" \
     --out "${RUN_DIR}/t6_plate.json"
 
-echo "Smoke test termine. Sorties dans : ${RUN_DIR}"
+python -m reseau_voisinage eval-scene \
+    --jeu martine \
+    --objet rock \
+    --tier d8 \
+    --n-views 3 \
+    --device cuda \
+    --amp \
+    --no-gt \
+    --checkpoint "${CKPT_T6}" \
+    --out-dir "${RUN_DIR}/t6_eval"
+
+python -m reseau_voisinage eval-scene \
+    --jeu martine \
+    --objet plate \
+    --tier d8 \
+    --n-views 3 \
+    --device cuda \
+    --amp \
+    --no-gt \
+    --checkpoint "${CKPT_T6}" \
+    --out-dir "${RUN_DIR}/t6_eval"
+
+echo "Smoke test termine (code smoke-gpu=${SMOKE_RC}). Sorties dans : ${RUN_DIR}"
+exit "${SMOKE_RC}"

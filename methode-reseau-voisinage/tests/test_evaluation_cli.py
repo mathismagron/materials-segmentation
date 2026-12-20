@@ -122,15 +122,16 @@ def test_cli_parser_and_vulcan_sbatch_directives() -> None:
         ["smoke-t4", "--trials", "5"],
         ["overfit", "--steps", "10"],
         ["bench-sim", "--device", "cpu"],
-        ["train", "--steps", "10", "--amp"],
+        ["train", "--steps", "10", "--amp", "--eval-every", "5"],
         ["smoke-gpu", "--steps", "10", "--amp"],
         ["dry-run", "--jeu", "martine", "--objet", "rock"],
+        ["eval-scene", "--jeu", "synthetic", "--objet", "s03_croisement", "--n-views", "3"],
     ):
         ns = parser.parse_args(cmd)
         assert ns.command == cmd[0]
 
     cluster_dir = Path(__file__).resolve().parent.parent / "cluster"
-    for sbatch in ("smoke_t0_t6.sbatch", "train_v1.sbatch"):
+    for sbatch in ("smoke_t0_t6.sbatch", "train_v1.sbatch", "eval_benchmark.sbatch"):
         text = (cluster_dir / sbatch).read_text(encoding="utf-8")
         assert "--account=aip-hervete" in text
         assert "--gres=gpu:l40s:1" in text
@@ -139,6 +140,37 @@ def test_cli_parser_and_vulcan_sbatch_directives() -> None:
         assert "MATERIALS_SEG_DATA" in text
         assert "--amp" in text
     assert "exec python" in (cluster_dir / "train_v1.sbatch").read_text(encoding="utf-8")
+
+
+def test_train_live_telemetry_and_t2_decomposition(tmp_path: Path) -> None:
+    import json
+
+    from reseau_voisinage.cli import run_train
+
+    res = run_train(
+        device="cpu",
+        steps=2,
+        batch_size=2,
+        k_obs=8,
+        random_k=False,
+        lr=1e-3,
+        seed=0,
+        amp=False,
+        checkpoint_every=1,
+        eval_every=1,
+        resume="none",
+        out_dir=str(tmp_path / "tr"),
+        eval_batches=1,
+    )
+    assert res["steps_completed"] == 2
+    gates = res["eval"]["gates"]
+    for key in ("t1_auc", "t2_false_j", "t2_print_false_j", "t2_bw_false_j", "t3_false_cert", "composite_score"):
+        assert key in gates
+    jsonl_p = Path(res["metrics_history_jsonl"])
+    assert jsonl_p.exists()
+    lines = [json.loads(ln) for ln in jsonl_p.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    assert len(lines) == 2 and lines[-1]["step"] == 2
+    assert Path(res["checkpoint_best"]).exists()
 
 
 def test_all_core_modules_importable_and_t0_smoke() -> None:

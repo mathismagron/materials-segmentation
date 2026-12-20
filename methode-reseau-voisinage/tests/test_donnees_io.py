@@ -23,6 +23,7 @@ from reseau_voisinage.donnees_io import (
     load_led_calibration,
     load_led_exclusions,
     load_view_patch,
+    load_view_roi,
     resolve_dataset_dir,
     training_path_guard,
 )
@@ -335,6 +336,26 @@ def test_chartbatch_is_compatible_with_device_move(data_root: Path) -> None:
     moved = batch.to("cpu")
     assert torch.equal(moved.radiance, batch.radiance)
     assert moved.noise_a.shape == (1, 3) and moved.kappa.tolist() == [1.0]
+
+
+def test_load_view_roi_single_and_multiview_no_verite(data_root: Path) -> None:
+    build_scene(data_root, 12, poses=3)
+    verite = data_root / "martine" / "plaque" / "verite"
+    (verite / "d8" / "pose_00").mkdir(parents=True)
+    (verite / "d8" / "pose_00" / "materiau.png").write_bytes(b"interdit")
+
+    batch1, meta1 = load_view_roi("martine", "plaque", pose_idx=0, n_views=1)
+    assert batch1.radiance.shape[0] == 1 and batch1.radiance.shape[1] == 12
+    assert meta1["h"] % 4 == 0 and meta1["w"] % 4 == 0
+    assert meta1["fg_mask"].shape == (meta1["h"], meta1["w"]) and meta1["fg_mask"].any()
+    assert len(meta1["poses_used"]) == 1
+
+    batch3, meta3 = load_view_roi("martine", "plaque", pose_idx=0, n_views=3)
+    assert len(meta3["poses_used"]) >= 2
+    assert batch3.radiance.shape[1] == 12 * len(meta3["poses_used"])
+    assert torch.unique(batch3.view_ids).numel() == len(meta3["poses_used"])
+    assert torch.isfinite(batch3.radiance).all()
+    assert torch.isfinite(batch3.geom_film).all()
 
 
 @pytest.mark.skipif(

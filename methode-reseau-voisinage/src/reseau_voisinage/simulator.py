@@ -62,7 +62,7 @@ _METALS = (
 )
 
 ARCH_BLIND, ARCH_METAL, ARCH_PRINT, ARCH_BW, ARCH_S08, ARCH_GENERAL = range(NUM_GROUPS)
-_ARCH_PATTERN = [ARCH_BLIND] * 2 + [ARCH_METAL] * 3 + [ARCH_PRINT] * 3 + [ARCH_BW] * 2 + [ARCH_S08] * 2 + [ARCH_GENERAL] * 8
+_ARCH_PATTERN = [ARCH_BLIND] * 2 + [ARCH_METAL] * 3 + [ARCH_PRINT] * 4 + [ARCH_BW] * 3 + [ARCH_S08] * 2 + [ARCH_GENERAL] * 8
 
 
 @dataclass
@@ -546,10 +546,10 @@ class GPUMicroSimulator:
         c["pat"] = pat
         c["P_c"] = self._u(m, lo=2.5, hi=6.0)
 
-        # lumiere et divers (exposition plus realiste hors bande aveugle pour eviter d'effondrer J/C en U)
-        lo, hi = spec["exposure"] or (0.12, 0.70)
+        # lumiere et divers (centre sur l'eclairement reel MARTINE/banc ~0.084 jusqu'aux objets brillants)
+        lo, hi = spec["exposure"] or (0.05, 0.45)
         exp_gen = self._logu(m, lo=lo, hi=hi)
-        exp_blind = self._logu(m, lo=0.04, hi=0.15)
+        exp_blind = self._logu(m, lo=0.015, hi=0.06)
         c["exposure"] = torch.where(arch == ARCH_BLIND, exp_blind, exp_gen) if spec["exposure"] is None else exp_gen
         s08_amp = torch.where(arch == ARCH_S08, self._u(m, lo=4.0, hi=10.0), self._u(m, lo=0.0, hi=1.5))
         c["s08_deg"] = s08_amp
@@ -998,21 +998,40 @@ class GPUMicroSimulator:
 
         c = self._draw_chart(m, spec, arch, col, mat)
         height, gx, gy = self._heights(c, xx, yy)
+        h_mac = torch.zeros_like(height)
+        gx_mac = torch.zeros_like(gx)
+        gy_mac = torch.zeros_like(gy)
         if spec["gains"]:
             # Coupon-objet macroscopiquement bombe (+/- 40 deg de normale, height micro = 0)
             curv = 0.10
             height = torch.zeros_like(height)
             gx = (-curv * xx)[None].expand(m, hs, hs)
             gy = (-curv * yy)[None].expand(m, hs, hs)
-        n_mic = F.normalize(torch.stack([-gx, -gy, torch.ones_like(gx)], dim=1), dim=1)
+        elif spec["name"] == "mixed":
+            # Courbure 3D lisse sur 60 % des chartes (spheres, bosses, bols, chaussures) pour eviter de
+            # confondre un balayage de reflet sur surface courbe avec une frontiere de materiau
+            curved = (self._u(m) < 0.60).float()[:, None, None]
+            cxx = self._u(m, lo=-0.055, hi=0.055)[:, None, None] * curved
+            cxy = self._u(m, lo=-0.035, hi=0.035)[:, None, None] * curved
+            cyy = self._u(m, lo=-0.055, hi=0.055)[:, None, None] * curved
+            tx = self._u(m, lo=-0.30, hi=0.30)[:, None, None] * curved
+            ty = self._u(m, lo=-0.30, hi=0.30)[:, None, None] * curved
+            h_mac = 0.5 * (cxx * xx * xx + 2.0 * cxy * xx * yy + cyy * yy * yy) + tx * xx + ty * yy
+            gx_mac = (cxx * xx + cxy * yy + tx).clamp(-0.85, 0.85)
+            gy_mac = (cxy * xx + cyy * yy + ty).clamp(-0.85, 0.85)
 
-        # normale de maillage (s08) : champ lisse de pente
+        n_mic = F.normalize(torch.stack([-(gx + gx_mac), -(gy + gy_mac), torch.ones_like(gx)], dim=1), dim=1)
+
+        # normale de maillage (s08) : courbure macroscopique + champ lisse d'erreur de normale
         tilt = F.interpolate(torch.tanh(self._n(m, 2, 4, 4)), size=(hs, hs), mode="bilinear", align_corners=True)
         tilt = tilt * torch.tan(c["s08_deg"] * _DEG)[:, None, None, None]
         if spec["gains"]:
             n_mesh = n_mic.clone()
         else:
-            n_mesh = F.normalize(torch.stack([-tilt[:, 0], -tilt[:, 1], torch.ones_like(tilt[:, 0])], dim=1), dim=1)
+            n_mesh = F.normalize(
+                torch.stack([-(tilt[:, 0] + gx_mac), -(tilt[:, 1] + gy_mac), torch.ones_like(tilt[:, 0])], dim=1),
+                dim=1,
+            )
 
         fields = self._fields(c, xx, yy)
         dv = self._draw_devices(m, k, spec, c)
@@ -1021,8 +1040,8 @@ class GPUMicroSimulator:
                 if isinstance(val, torch.Tensor) and val.shape[0] == m:
                     val[1::2] = val[0::2][: val[1::2].shape[0]]
 
-        # geometrie par pixel
-        pix = torch.stack([xx.expand(m, hs, hs), yy.expand(m, hs, hs), height], dim=1)
+        # geometrie par pixel (inclut la courbure macroscopique 3D)
+        pix = torch.stack([xx.expand(m, hs, hs), yy.expand(m, hs, hs), height + h_mac], dim=1)
         vec_l = dv["pos_sel"][..., None, None] - pix[:, None]
         d_l = vec_l.norm(dim=2).clamp_min(1e-6)
         l = vec_l / d_l.unsqueeze(2)
@@ -1279,10 +1298,10 @@ class GPUMicroSimulator:
         elif not spec["noise"]:
             kappa = torch.ones(n, device=dev)
         else:
-            # Maintient la plage complete [1, 16] tout en assurant une part equilibree de J/C observables
-            high_noise = (out["group_ids"] == ARCH_BLIND) | (self._u(n) < 0.25)
+            # Maintient la plage complete [1, 16] tout en assurant une part equilibree de J/C observables a E~0.08
+            high_noise = (out["group_ids"] == ARCH_BLIND) | (self._u(n) < 0.20)
             k_hi = self._logu(n, lo=cfg.kappa_min, hi=cfg.kappa_max)
-            k_lo = self._logu(n, lo=cfg.kappa_min, hi=min(3.0, cfg.kappa_max))
+            k_lo = self._logu(n, lo=cfg.kappa_min, hi=min(2.5, cfg.kappa_max))
             kappa = torch.where(high_noise, k_hi, k_lo)
 
         a = torch.tensor(cfg.noise_a, device=dev).reshape(1, 1, 3, 1, 1)

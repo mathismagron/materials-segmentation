@@ -118,6 +118,8 @@ class GuardConfig:
     undecided_pu_thresh: float = 0.50
     h_max_bits: float = 8.0
     student_df: float = 4.0
+    eps_tot_multiview: float = 0.005
+    eps_tot_singleview: float = 0.02
     block_size_mm: float = 8.0
 
 

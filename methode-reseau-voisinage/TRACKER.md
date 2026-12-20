@@ -6,12 +6,14 @@ bibliographie et prochaines etapes. Le socle commun est dans `PROJET.md` a la ra
 
 ## Etat au 2026-12-20
 
-Implementation complete de la V1 sur la branche `feat/v1-socle-et-simu` (fusionnee dans `methode/reseau-voisinage`).
-Toutes les verifications CPU obligatoires sont vertes (E001 : 86/86 tests `pytest`, T0, T4, overfit, dry-run reel sur
-`rock` et `s03_croisement` sans fuite `verite/`). Le test GPU borne sur 1 L40S (E002 sur Modal, 29,6 min cumulees) a
-mesure un debit F2 de `695` a `838 chartes/s` (`1,00 Gio` VRAM), detecte et permis de corriger 4 defauts majeurs
-(workspace cuSOLVER 32,8 Gio, VRAM arriere L40S, desequilibre de classes dans `mixed` et biais d'a priori a
-l'evaluation), et valide le comportement de la boucle AMP bf16 et de la reprise de checkpoint avant Vulcan.
+V1 validee sur CPU (E001, 88/88 tests `pytest`), pre-validee sur Modal (E002) et smoke testee sur 1 L40S Vulcan
+(E003 : 4 000 pas en 38 min, `T1 AUC = 0,9325`, `T3 = 0,00 %`, `T2` faux certifie `6,93 %` et argmax `10,60 %`).
+L'analyse de E003 et un premier test `eval-scene` multi-vues (`V = 3`) sur `s03_croisement` ont permis d'identifier
+et de corriger quatre ecarts majeurs avant l'entrainement de 60 000 pas sur Vulcan : alignement du masque holdout de
+`L_inv` avec priorite `ARCH_BW`/`ARCH_PRINT`, recentrage de l'exposition du simulateur autour de l'eclairement reel
+MARTINE/banc (`E = 0,084`), ajout de courbure macroscopique 3D lisse sur 60 % des chartes `mixed`, et mise en place
+de la telemetrie en direct (`metrics_history.jsonl`) et de l'evaluation ROI complete (`eval-scene` et
+`eval_benchmark.sbatch`).
 
 ## Questions ouvertes
 
@@ -20,10 +22,10 @@ l'evaluation), et valide le comportement de la boucle AMP bf16 et de la reprise 
       chartes/s pour F2 + F1), pic VRAM `1,00 Gio` (`1 028 Mio`), `0 Go` d'EXR ecrits.
 - [ ] **S02.** Un seul membre V1 entraine sur F2 depasse-t-il 0,85 d'AUC sur veines contre marche (T1) tout en gardant
       moins de 10 % de faux `J` sur imprimes vernis et trame noir/blanc (T2) et moins de 5 % de faux `J`/`C` haute
-      confiance en bande aveugle (T3) ? -> **En cours (partiellement verifie dans E002)** : a 27 488 chartes (9,2 % du
-      budget cible de 300 000 chartes), `T3 = 0,00 %`, `T2` faux certifie `5,00 %` (argmax `10,82 %`), `T1 AUC =
-      0,8265` (courbe montante `0,612 -> 0,805 -> 0,827`). A conclure demain sur Vulcan (`smoke_t0_t6.sbatch` a 64 000
-      chartes puis `train_v1.sbatch` a 320 000 chartes).
+      confiance en bande aveugle (T3) ? -> **En cours (E003 sur Vulcan, 4 000 pas = 64 000 chartes)** : `T1 AUC =
+      0,9325` (`ECE = 0,042`, atteint), `T3 = 0,00 %` (atteint), `T2` faux certifie `6,93 %` (atteint) et argmax
+      `10,60 %` (`ARCH_PRINT 10,46 % / cert 3,73 %`, `ARCH_BW 17,19 % / cert 9,09 %`). A conclure sur le run de
+      60 000 pas apres correctifs `L_inv`, exposition reelle et courbure 3D.
 - [ ] **S03.** Sur `rock` d8 reel (T6 sur Vulcan), la calibration globale retrouve-t-elle le biais de 8 a 16 % des LED
       basses a 3 points pres ? -> **A mesurer sur Vulcan** (`dry-run` sur `rock` d8 verifie en E001 sans fuite
       `verite/`, audit complet multi-poses des gains a lancer sur Vulcan).
@@ -44,6 +46,10 @@ l'evaluation), et valide le comportement de la boucle AMP bf16 et de la reprise 
 | 2026-12-20 | Poids de classe fixes `TRAIN_CLASS_WEIGHTS = (2.5, 1.0, 1.0)` a l'entrainement associes a la correction exacte d'a priori bayesien `adjust_logits_for_prior` a l'evaluation (`model.py`, `cli.py`), et filtrage des chartes homogenes dans `_supcon` | Le tirage `mixed` initial ne contenait que 6,1 % de `J` et la correction inverse manquante gonflait les faux `J` sur T2 (32 %). La ponderation fixe avec soustraction exacte de `log(w)` a l'inference stabilise la calibration et ramene `T2` faux certifie a `5,00 %` |
 | 2026-12-20 | Alignement des metriques T2/T3 sur le critere exact de certification de la garde (`p_J >= tau_j` et `p_U <= tau_u`), reutilisation de `donnees.evaluation`, audit `sys.addaudithook` en direct sur `verite/`, `exec python` et sauvegarde atomique dans `cli.py` et `.sbatch` | Suite a la revue croisee sur `evaluation.py`, `cli.py` et `cluster/` : garantir la coherence stricte entre metriques de test et garde Multicut, la reproductibilite des reprises SLURM et l'honnetete des sorties de dry-run |
 | 2026-12-20 | Calibration des constantes de cavite intra-trame (`CAVITY_GAIN = 16`, `CAVITY_DIRECT = 0.9`) et ecretage doux des reflets miroir (`2 * tanh(x / 2)`) dans `simulator.py`, ainsi que gradients analytiques pour la trame tissage | Obtenir un rapport de contraste noir/blanc physiquement coherent (`1,38` dans `[1,15, 2,5]`), des radiances bornees compatibles avec MARTINE d8 et des pentes de tissage exactes a 4 px par periode |
+| 2026-12-20 | Alignement du masque holdout entre `pred` et `pred_recol_sub` dans `L_inv`, priorite aux groupes `ARCH_BW` et `ARCH_PRINT` (jusqu'a 6 jumeaux par pas) dans `cli.py`, et hausse de leur part dans `_ARCH_PATTERN` (`simulator.py`) | En E003, la trame N/B (`ARCH_BW`) representait la principale source de faux positifs T2 (`17,19 %` contre `10,46 %` sur `ARCH_PRINT`), et `pred_recol_sub` voyait 100 % des observations contre 70 % pour `pred` |
+| 2026-12-20 | Recentrage de `exposure` dans `simulator.py` (`[0,05, 0,45]`, bande aveugle `[0,015, 0,06]`) et ajout d'une courbure macroscopique 3D quadratique lisse sur 60 % des chartes `mixed` | Mesure directe sur `rock` et `s03_croisement` : l'eclairement reel vaut `0,084` (hors de l'ancien `[0,12, 0,70]`, ce qui poussait les scenes reelles vers `U`), et les crêtes courbes de `s03_croisement` declenchaient de faux pics de `p_J` faute de surfaces courbes dans l'entrainement |
+| 2026-12-20 | Ajout de `load_view_roi` (mono et multi-vues `V >= 2` avec reprojection 3D), de `eval-scene` (inference tuilee `64 x 64` avec `geom_film` local, `kappa_obj`, Multicut avant-plan, metriques socle et figures PNG 5 panneaux) et de `cluster/eval_benchmark.sbatch` | Permettre d'evaluer un checkpoint gele sur l'objet entier (`rock`, `plate`, `s00` a `s07` en d8 et `s09` a `s15` en d4 sur Hugging Face) avec 0 lecture de `verite/` en inference |
+| 2026-12-20 | Telemetrie en direct `metrics_history.jsonl`, decomposition `T2_print`/`T2_bw`, selection de `checkpoint_best.pt` par score composite (T1 - penalites T2/T3) et passage de `train_v1.sbatch` a `60 000` pas (~960k chartes, ~10 h sur 1 L40S) | Suivre les courbes en cours de run dans la tranche 12 h de Vulcan et eviter de retenir un checkpoint a fort T1 mais mauvais T2 |
 
 ## Journal
 
@@ -59,6 +65,13 @@ l'evaluation), et valide le comportement de la boucle AMP bf16 et de la reprise 
   Revalidation complete sur CPU (`a5c5ca9`) : 86/86 `pytest`, T0, T4, overfit, dry-run entraine sur `rock` et
   `s03_croisement`. Mise a jour de `cluster/smoke_t0_t6.sbatch` (4 000 pas = 64 000 chartes) et `prepare_vulcan.sh`
   (`embreex` optionnel). Reste a lancer le smoke test et l'entrainement complet demain sur Vulcan.
+- **2026-12-20** (branche `feat/train-v1-l40s-eval`, fusionnee dans `methode/reseau-voisinage`) : analyse du smoke test
+  Vulcan E003 (`smoke-3124920`, `T1 AUC = 0,9325`, `T3 = 0,00 %`, `T2` faux certifie `6,93 %` et argmax `10,60 %`,
+  diagnostic `ARCH_PRINT` contre `ARCH_BW`), ajout de `load_view_roi` multi-vues, `eval-scene` (metriques socle +
+  figures PNG), `eval_benchmark.sbatch`, telemetrie `metrics_history.jsonl` et score composite. Le premier test
+  `eval-scene` sur `s03_croisement` a revele l'ecart d'exposition (`E = 0,084` reel contre `[0,12, 0,70]` simule) et
+  les faux pics de `p_J` sur surfaces courbes, tous deux corriges dans `simulator.py` et `cli.py` (88/88 tests `pytest`
+  verts). Pret pour l'entrainement 60 000 pas sur Vulcan puis l'evaluation sur `s00` a `s15` et MARTINE.
 
 ## Experiences
 
@@ -152,6 +165,37 @@ l'evaluation), et valide le comportement de la boucle AMP bf16 et de la reprise 
   prete pour les 64 000 chartes de `smoke_t0_t6.sbatch` (~40 min) et les 320 000 chartes de `train_v1.sbatch` (~3 h 30)
   demain sur Vulcan.
 
+### E003 : Smoke test Vulcan 1 L40S (`smoke-3124920`, 4 000 pas = 64 000 chartes) et diagnostic sim-to-real
+
+- **Question** : le smoke test `T0` a `T6` passe-t-il sur 1 L40S Vulcan (`torch 2.14.1+computecanada`, CUDA 13.2) en
+  4 000 pas, d'ou proviennent les faux positifs residuels sur T2, et quels ecarts apparaissent en inference reelle sur
+  `s03_croisement` ?
+- **Commit** : `8456b62` (branche `methode/reseau-voisinage`).
+- **Donnees** : micro-simulateur GPU F2 a la volee (`0 Go` EXR, sans MERL) + diagnostic `eval-scene` sur
+  `synthetic-cluster/s03_croisement` d8 et `martine/rock` d8.
+- **Commande exacte** : `sbatch methode-reseau-voisinage/cluster/smoke_t0_t6.sbatch` (job SLURM `3124920`).
+- **Chiffres obtenus (mesures sur 1 NVIDIA L40S Vulcan)** :
+  - **T0 et T4** : `5/5` et `5/5` PASSES.
+  - **Bench F2** : **`722,2 chartes/s`** (`175,2 chartes/s` avec F1, **`1 031 MiB` VRAM**).
+  - **Entrainement (4 000 pas, AMP bf16)** : **`38,0 min`**, **`28,1 chartes/s`**, **`12 311 MiB` VRAM**, `0` NaN.
+  - **T1 (veines contre marche)** : **`AUC = 0,9325`** (`acc = 83,82 %`, **`ECE = 0,0423`**), seuil `> 0,85` atteint.
+  - **T3 (bande aveugle)** : **`0,00 %`** faux `J`/`C` haute confiance, **`0,00 %`** faux certifie (`acc = 99,75 %`),
+    seuil `< 5 %` atteint.
+  - **T2 (imprimes vernis + trame N/B)** : faux certifie **`6,93 %`** (`< 10 %`), argmax faux `J` **`10,60 %`** (seuil
+    `< 10 %` manque de 0,6 pt, provoquant le code retour `2` avant T6). Decomposition sur `checkpoint_best.pt` :
+    - `ARCH_PRINT` (imprimes vernis) : `false_J = 10,46 %`, **`false_cert = 3,73 %`**.
+    - `ARCH_BW` (trame noir et blanc) : `false_J = 17,19 %`, `false_cert = 9,09 %` (groupe GroupDRO `g3` le plus dur).
+  - **Diagnostic sim-to-real sur `rock` et `s03_croisement` d8** :
+    - Eclairement moyen reel mesure : `E = 0,0840` (`rock`) et `E = 0,0843` (`s03_croisement`), contre `[0,12, 0,70]`
+      dans le simulateur E003 (ce qui poussait les objets reels vers `U`, `mean_p_u = 0,45`).
+    - Figure `eval-scene` sur `s03_croisement` (`V = 3`, `basis_cols = 3`, `verite_open_count = 0`) : la frontiere de
+      couleur pure est bien ignoree, mais les cretes courbes 3D creent de faux pics de `p_J` car `mixed` etait
+      macroscopiquement plan.
+- **Conclusion et suite** : les 4 correctifs issus de E003 (`L_inv` holdout + priorite `ARCH_BW`/`ARCH_PRINT`,
+  `exposure [0,05, 0,45]`, courbure 3D lisse sur 60 % de `mixed`, `geom_film` par tuile `64 x 64`) sont integres et
+  testes sur CPU (88/88 `pytest`). Prochaine experience E004 : entrainement 60 000 pas sur Vulcan (`train_v1.sbatch`)
+  suivi de l'evaluation gelee (`eval_benchmark.sbatch`) sur MARTINE et `s00` a `s15`.
+
 ## Bibliographie
 
 - [ ] Saerens, Latinne, Decaestecker (2002), ajustement de frequences a priori par EM sans etiquette (a verifier avant
@@ -165,16 +209,14 @@ l'evaluation), et valide le comportement de la boucle AMP bf16 et de la reprise 
 
 ## Prochaines etapes
 
-1. Sur le noeud de connexion Vulcan : executer `bash methode-reseau-voisinage/cluster/prepare_vulcan.sh` pour creer le
-   virtualenv dans `$HOME/venvs/reseau-voisinage` et telecharger les objets MARTINE de controle (`rock`, `plate`,
-   `spheres`, `sneakers`) vers `$SCRATCH/materials-seg-data`.
-2. Soumettre `sbatch methode-reseau-voisinage/cluster/smoke_t0_t6.sbatch` (1 L40S, 4 000 pas = 64 000 chartes, ~40 min)
-   pour trancher S02 (`T1 > 0,85`, `T2 < 10 %`, `T3 < 5 %`) et executer T6 sur `rock` et `plate` d8 reels.
-3. Soumettre `sbatch methode-reseau-voisinage/cluster/train_v1.sbatch` (1 L40S, 20 000 pas = 320 000 chartes, ~3 h 30)
-   puis evaluer le modele gele sur `s00` a `s10` (incluant `s09_relief` et `s10_sneaker` une fois disponibles) et sur
-   MARTINE.
-4. Proposer separement sur une branche `docs/...` partie de `main` (jamais depuis une branche de methode) l'ajout de
+1. Pousser `methode/reseau-voisinage` sur `origin` et faire `git pull` sur Vulcan.
+2. Lancer l'entrainement V1 complet (60 000 pas = 960 000 chartes, ~9 a 10 h sur 1 L40S, telemetrie en direct dans
+   `metrics_history.jsonl`) : `sbatch methode-reseau-voisinage/cluster/train_v1.sbatch`.
+3. Sur le noeud de connexion Vulcan, telecharger les scenes du banc pour evaluation gelee uniquement (`d8` pour `s00` a
+   `s07`, `d4` pour les nouvelles scenes realistes `s09_relief` a `s15_tore_croisement`).
+4. Soumettre `CHECKPOINT=... sbatch methode-reseau-voisinage/cluster/eval_benchmark.sbatch` pour obtenir les metriques
+   du socle (`mIoU`, `ARI`, `K`, `edge_AUC`) et les figures PNG 5 panneaux sur MARTINE et le banc.
+5. Proposer separement sur une branche `docs/...` partie de `main` (jamais depuis une branche de methode) l'ajout de
    `methode-reseau-voisinage/` dans le tableau Methodes de `PROJET.md`.
-5. En V2 (apres validation de la V1 sur Vulcan) : telecharger les 100 BRDF MERL sous
-   `$SCRATCH/materials-seg-data/materials/merl/`, mesurer l'ablation MERL contre analytique et entrainer un ensemble de
-   3 membres.
+6. En V2 (apres analyse de E004) : telecharger les 100 BRDF MERL sous `$SCRATCH/materials-seg-data/materials/merl/`,
+   mesurer l'ablation MERL contre analytique et entrainer un ensemble de 3 membres.

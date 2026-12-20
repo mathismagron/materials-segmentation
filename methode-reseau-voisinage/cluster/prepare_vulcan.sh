@@ -29,7 +29,8 @@ pip install --no-index --upgrade pip || pip install --upgrade pip
 pip install --no-index "torch>=2.5" "numpy>=2.2" "scipy>=1.15" "pillow>=11" "matplotlib>=3.10" "pytest>=8.3" || \
     pip install "torch>=2.5,<3" "numpy>=2.2" "scipy>=1.15" "pillow>=11" "matplotlib>=3.10" "pytest>=8.3"
 pip install "openexr>=3.3" "trimesh>=4.6" "huggingface-hub>=1.0"
-# Accelere le lancer de rayons sur les maillages MARTINE (10M+ faces) si une roue existe
+# Accelere le lancer de rayons sur les maillages (rtree Alliance en repli sur, embreex si dispo)
+pip install --no-index rtree || pip install rtree || true
 pip install embreex || true
 pip install --no-deps -e "${REPO_ROOT}/donnees"
 pip install --no-deps -e "${METHOD_DIR}"

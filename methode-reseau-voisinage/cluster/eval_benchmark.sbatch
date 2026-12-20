@@ -1,0 +1,123 @@
+#!/bin/bash
+#SBATCH --job-name=rv-eval-bench
+#SBATCH --account=aip-hervete
+#SBATCH --gres=gpu:l40s:1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=48G
+#SBATCH --time=01:30:00
+#SBATCH --output=%x-%j.out
+#SBATCH --error=%x-%j.err
+
+# Evaluation gelee d'un checkpoint entraine sur les scenes MARTINE et du banc presentes dans MATERIALS_SEG_DATA.
+# Aucune donnee du banc n'est jamais lue pendant l'entrainement : ce script sert uniquement a l'evaluation finale.
+#
+# Usage :
+#   CHECKPOINT=$SCRATCH/reseau-voisinage-runs/v1-seed42-60k/checkpoint_best.pt \
+#     sbatch methode-reseau-voisinage/cluster/eval_benchmark.sbatch
+
+set -euo pipefail
+
+REPO_ROOT="${SLURM_SUBMIT_DIR}"
+if [[ -d "${REPO_ROOT}/methode-reseau-voisinage" ]]; then
+    METHOD_DIR="${REPO_ROOT}/methode-reseau-voisinage"
+else
+    METHOD_DIR="${REPO_ROOT}"
+fi
+
+export MATERIALS_SEG_DATA="${MATERIALS_SEG_DATA:-${SCRATCH}/materials-seg-data}"
+export VENV_DIR="${VENV_DIR:-${HOME}/venvs/reseau-voisinage}"
+export CHECKPOINT="${CHECKPOINT:-${SCRATCH}/reseau-voisinage-runs/v1-seed42-60k/checkpoint_best.pt}"
+export N_VIEWS="${N_VIEWS:-3}"
+export OUT_DIR="${OUT_DIR:-${SCRATCH}/reseau-voisinage-runs/eval-${SLURM_JOB_ID}}"
+export HF_HUB_OFFLINE=1
+export OMP_NUM_THREADS="${SLURM_CPUS_PER_TASK}"
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+
+mkdir -p "${OUT_DIR}"
+
+module purge
+module load python/3.13
+source "${VENV_DIR}/bin/activate"
+
+echo "Noeud : $(hostname) | Checkpoint : ${CHECKPOINT} | Vues : ${N_VIEWS}"
+nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader
+
+if [[ ! -f "${CHECKPOINT}" ]]; then
+    echo "ERREUR : checkpoint introuvable : ${CHECKPOINT}" >&2
+    exit 1
+fi
+
+cd "${METHOD_DIR}"
+
+# 1. Objets reels MARTINE (controle sans verite)
+for OBJ in rock plate; do
+    if [[ -f "${MATERIALS_SEG_DATA}/martine/${OBJ}/mvps/d8/sfm.json" ]]; then
+        echo "=== MARTINE ${OBJ} (d8, n_views=${N_VIEWS}) ==="
+        python -m reseau_voisinage eval-scene \
+            --jeu martine --objet "${OBJ}" --tier d8 --pose 0 \
+            --n-views "${N_VIEWS}" --device cuda --amp --no-gt \
+            --checkpoint "${CHECKPOINT}" --out-dir "${OUT_DIR}"
+    fi
+done
+
+# 2. Scenes classiques du banc de synthese (d8)
+for OBJ in s00_sphere_mate s00_sphere_brillante s01_sphere_coupee s02c_bande s03_croisement s06a_reflets s06b_rugosite_variable s07_bol; do
+    if [[ -f "${MATERIALS_SEG_DATA}/synthetic/${OBJ}/mvps/d8/sfm.json" ]] || \
+       [[ -f "${MATERIALS_SEG_DATA}/synthetic-cluster/${OBJ}/mvps/d8/sfm.json" ]]; then
+        echo "=== BANC d8 ${OBJ} (n_views=${N_VIEWS}) ==="
+        python -m reseau_voisinage eval-scene \
+            --jeu synthetic --objet "${OBJ}" --tier d8 --pose 0 \
+            --n-views "${N_VIEWS}" --device cuda --amp \
+            --checkpoint "${CHECKPOINT}" --out-dir "${OUT_DIR}"
+    fi
+done
+
+# 3. Nouvelles scenes realistes du banc de synthese (d4 sur Hugging Face)
+for OBJ in s09_relief s10_sneaker s11_camera_cinema s12_montre s13_moulin_cafe s14_polaroid s15_tore_croisement; do
+    if [[ -f "${MATERIALS_SEG_DATA}/synthetic/${OBJ}/mvps/d4/sfm.json" ]] || \
+       [[ -f "${MATERIALS_SEG_DATA}/synthetic-cluster/${OBJ}/mvps/d4/sfm.json" ]]; then
+        echo "=== BANC d4 ${OBJ} (n_views=${N_VIEWS}) ==="
+        python -m reseau_voisinage eval-scene \
+            --jeu synthetic --objet "${OBJ}" --tier d4 --pose 0 \
+            --n-views "${N_VIEWS}" --device cuda --amp \
+            --checkpoint "${CHECKPOINT}" --out-dir "${OUT_DIR}"
+    fi
+done
+
+# 4. Tableau recapitulatif consolide
+python - "${OUT_DIR}" <<'PY'
+import json, pathlib, sys
+out_dir = pathlib.Path(sys.argv[1])
+rows = []
+for p in sorted(out_dir.glob("*.json")):
+    if p.name == "summary_table.json":
+        continue
+    d = json.loads(p.read_text())
+    gm = d.get("gt_metrics", {})
+    rows.append({
+        "objet": d["objet"],
+        "tier": d["tier"],
+        "V": d["n_views_used"],
+        "K_pred": d["k_final"],
+        "K_gt": gm.get("k_gt", "-"),
+        "mIoU": gm.get("miou", float("nan")),
+        "ARI": gm.get("ari", float("nan")),
+        "edge_AUC": gm.get("real_edge_auc", float("nan")),
+        "cert_rec": gm.get("real_cert_recall", float("nan")),
+        "cert_fpr": gm.get("real_cert_fpr", float("nan")),
+        "pU": d["mean_p_u"],
+        "kappa": d["kappa_obj"],
+        "t_s": d["elapsed_s"],
+    })
+print("\n=== TABLEAU RECAPITULATIF EVALUATION ===")
+print(f"{'objet':24s} {'tier':4s} {'V':2s} {'Kp':3s} {'Kgt':3s} {'mIoU':6s} {'ARI':6s} {'eAUC':6s} {'cRec':6s} {'cFPR':6s} {'pU':5s} {'kap':5s} {'s':5s}")
+for r in rows:
+    def f(x, w=6):
+        return f"{x:{w}.3f}" if isinstance(x, float) and x == x else f"{'-':>{w}s}"
+    print(f"{r['objet']:24s} {r['tier']:4s} {r['V']:2d} {r['K_pred']:3d} {str(r['K_gt']):>3s} "
+          f"{f(r['mIoU'])} {f(r['ARI'])} {f(r['edge_AUC'])} {f(r['cert_rec'])} {f(r['cert_fpr'])} "
+          f"{r['pU']:5.2f} {r['kappa']:5.2f} {r['t_s']:5.1f}")
+(out_dir / "summary_table.json").write_text(json.dumps(rows, indent=2), encoding="utf-8")
+PY
+
+echo "Evaluation terminee. Resultats et figures PNG dans : ${OUT_DIR}"

@@ -26,10 +26,13 @@ else
 fi
 
 SEED="${SEED:-42}"
-RUN_NAME="${RUN_NAME:-v1-seed${SEED}}"
-TOTAL_STEPS="${TOTAL_STEPS:-20000}"
+RUN_NAME="${RUN_NAME:-v1-seed${SEED}-60k}"
+TOTAL_STEPS="${TOTAL_STEPS:-60000}"
 BATCH_SIZE="${BATCH_SIZE:-16}"
 LR="${LR:-3e-4}"
+CHECKPOINT_EVERY="${CHECKPOINT_EVERY:-2000}"
+EVAL_EVERY="${EVAL_EVERY:-2000}"
+EVAL_BATCHES="${EVAL_BATCHES:-24}"
 
 export MATERIALS_SEG_DATA="${MATERIALS_SEG_DATA:-${SCRATCH}/materials-seg-data}"
 export VENV_DIR="${VENV_DIR:-${HOME}/venvs/reseau-voisinage}"
@@ -58,6 +61,8 @@ exec python -m reseau_voisinage train \
     --seed "${SEED}" \
     --amp \
     --max-minutes 700 \
-    --checkpoint-every 500 \
+    --checkpoint-every "${CHECKPOINT_EVERY}" \
+    --eval-every "${EVAL_EVERY}" \
+    --eval-batches "${EVAL_BATCHES}" \
     --resume auto \
     --out-dir "${RUN_DIR}"

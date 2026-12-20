@@ -27,12 +27,14 @@ import numpy as np
 import torch
 
 from .evaluation import (
+    binary_roc_auc,
     evaluate_jcu_metrics,
     evaluate_recoloration_stability,
     evaluate_segmentation,
 )
 from .types import (
     BarrierConfig,
+    ChartBatch,
     GuardConfig,
     LABEL_C,
     LABEL_IGNORE,
@@ -763,6 +765,7 @@ def evaluate_smoke_scenarios(
 ) -> dict[str, Any]:
     """Evalue le modele sur T1 (veines vs marche), T2 (imprimes vernis & trame N/B), T3 (bande aveugle)."""
     from .model import adjust_logits_for_prior
+    from .simulator import ARCH_BW, ARCH_PRINT
 
     g_cfg = guard_cfg or GuardConfig()
     model.eval()
@@ -777,6 +780,8 @@ def evaluate_smoke_scenarios(
     ):
         all_probs = []
         all_labels = []
+        sub_probs: dict[int, list[np.ndarray]] = {ARCH_PRINT: [], ARCH_BW: []}
+        sub_labels: dict[int, list[np.ndarray]] = {ARCH_PRINT: [], ARCH_BW: []}
         for i in range(eval_batches):
             batch = sim.sample_batch(batch_size=batch_size, k_obs=k_obs, scenario=scenario, seed=seed + i)
             b_out = barrier(batch, use_recol=False, apply_gain_calibration=False)
@@ -790,17 +795,46 @@ def evaluate_smoke_scenarios(
                     compute_predictive=False,
                 )
             adj_probs = torch.softmax(adjust_logits_for_prior(pred.logits_jcu.detach().float()), dim=-1)
-            all_probs.append(adj_probs.cpu().numpy().reshape(-1, 3))
-            all_labels.append(batch.edge_labels.detach().cpu().numpy().reshape(-1))
+            probs_np = adj_probs.cpu().numpy()
+            labels_np = batch.edge_labels.detach().cpu().numpy()
+            all_probs.append(probs_np.reshape(-1, 3))
+            all_labels.append(labels_np.reshape(-1))
+            if tag == "T2_glossy_and_bw_weave" and batch.group_ids is not None:
+                gids = batch.group_ids.detach().cpu().numpy()
+                for gid in (ARCH_PRINT, ARCH_BW):
+                    sel = gids == gid
+                    if np.any(sel):
+                        sub_probs[gid].append(probs_np[sel].reshape(-1, 3))
+                        sub_labels[gid].append(labels_np[sel].reshape(-1))
         probs_cat = np.concatenate(all_probs, axis=0)
         labels_cat = np.concatenate(all_labels, axis=0)
         out[tag] = evaluate_jcu_metrics(probs_cat, labels_cat, guard_cfg=g_cfg)
+        if tag == "T2_glossy_and_bw_weave":
+            for sub_name, gid in (("T2_print", ARCH_PRINT), ("T2_bw", ARCH_BW)):
+                if sub_probs[gid]:
+                    out[sub_name] = evaluate_jcu_metrics(
+                        np.concatenate(sub_probs[gid], axis=0),
+                        np.concatenate(sub_labels[gid], axis=0),
+                        guard_cfg=g_cfg,
+                    )
 
     t1_auc = out["T1_veins_vs_step"].get("auc_j_vs_c", float("nan"))
     t2_false_j = out["T2_glossy_and_bw_weave"].get("false_j_on_c", float("nan"))
     t2_false_cert = out["T2_glossy_and_bw_weave"].get("false_cert_on_c", float("nan"))
+    t2_print_false_j = out.get("T2_print", {}).get("false_j_on_c", float("nan"))
+    t2_print_false_cert = out.get("T2_print", {}).get("false_cert_on_c", float("nan"))
+    t2_bw_false_j = out.get("T2_bw", {}).get("false_j_on_c", float("nan"))
+    t2_bw_false_cert = out.get("T2_bw", {}).get("false_cert_on_c", float("nan"))
     t3_false_jc = out["T3_blind_band_single_view"].get("false_jc_high_conf_on_u", float("nan"))
     t3_false_cert = out["T3_blind_band_single_view"].get("false_cert_on_u", float("nan"))
+    composite = float("nan")
+    if math.isfinite(t1_auc) and math.isfinite(t2_false_j) and math.isfinite(t2_false_cert) and math.isfinite(t3_false_cert):
+        composite = float(
+            t1_auc
+            - 0.5 * max(0.0, t2_false_j - 0.05)
+            - 0.5 * max(0.0, t2_false_cert - 0.05)
+            - 1.0 * t3_false_cert
+        )
     out["gates"] = {
         "T1_auc_gt_0_85": bool(math.isfinite(t1_auc) and t1_auc > 0.85),
         "T2_false_j_lt_0_10": bool(math.isfinite(t2_false_j) and t2_false_j < 0.10 and t2_false_cert < 0.10),
@@ -808,8 +842,13 @@ def evaluate_smoke_scenarios(
         "t1_auc": t1_auc,
         "t2_false_j": t2_false_j,
         "t2_false_cert": t2_false_cert,
+        "t2_print_false_j": t2_print_false_j,
+        "t2_print_false_cert": t2_print_false_cert,
+        "t2_bw_false_j": t2_bw_false_j,
+        "t2_bw_false_cert": t2_bw_false_cert,
         "t3_false_jc_high_conf": t3_false_jc,
         "t3_false_cert": t3_false_cert,
+        "composite_score": composite,
     }
     model.train()
     return out
@@ -841,6 +880,7 @@ def run_train(
     seed: int = 42,
     amp: bool = False,
     checkpoint_every: int = 200,
+    eval_every: int | None = None,
     resume: str = "auto",
     out_dir: str = "runs/train_v1",
     eval_batches: int = 16,
@@ -850,7 +890,7 @@ def run_train(
     from .barrier import PhysicalBarrier
     from .donnees_io import training_path_guard
     from .model import SharedPyrStencilNet, compute_training_loss
-    from .simulator import GPUMicroSimulator, MicroSimulatorConfig
+    from .simulator import ARCH_BW, ARCH_PRINT, GPUMicroSimulator, MicroSimulatorConfig
 
     dev = torch.device(device)
     _set_seed(seed)
@@ -858,6 +898,8 @@ def run_train(
     out_p.mkdir(parents=True, exist_ok=True)
     ckpt_last = out_p / "checkpoint_last.pt"
     ckpt_best = out_p / "checkpoint_best.pt"
+    metrics_jsonl = out_p / "metrics_history.jsonl"
+    eval_interval = max(1, int(eval_every)) if eval_every is not None else max(1, int(checkpoint_every))
 
     b_cfg = BarrierConfig()
     m_cfg = ModelConfig()
@@ -878,6 +920,7 @@ def run_train(
 
     start_step = 0
     best_t1_auc = -1.0
+    best_score = -1e9
 
     resume_path: Path | None = None
     if resume == "auto":
@@ -897,7 +940,6 @@ def run_train(
         if "scheduler" in state and state["scheduler"].get("T_max", 0) > start_step:
             scheduler.load_state_dict(state["scheduler"])
         else:
-            # Reprise au-dela de l'ancien T_max : recalage propre du LR et du planning cosinus
             for pg in optimizer.param_groups:
                 pg["lr"] = lr
                 pg["initial_lr"] = lr
@@ -909,6 +951,7 @@ def run_train(
         if "group_weights" in state:
             group_weights = state["group_weights"].to(dev)
         best_t1_auc = float(state.get("best_t1_auc", -1.0))
+        best_score = float(state.get("best_score", -1e9))
 
     stop_requested = False
 
@@ -930,6 +973,7 @@ def run_train(
             "scaler": scaler.state_dict() if use_scaler else None,
             "group_weights": group_weights.detach().cpu(),
             "best_t1_auc": best_t1_auc,
+            "best_score": best_score,
             "seed": seed,
             "torch_rng": torch.get_rng_state(),
             "barrier_cfg": asdict(b_cfg),
@@ -937,6 +981,38 @@ def run_train(
             "sim_cfg": asdict(s_cfg),
         }
         _atomic_torch_save(payload, path)
+
+    def _record_eval(step_done: int, ev: dict[str, Any]) -> None:
+        nonlocal best_t1_auc, best_score
+        g = ev["gates"]
+        t1 = float(g.get("t1_auc", float("nan")))
+        sc = float(g.get("composite_score", float("nan")))
+        if math.isfinite(t1) and t1 > best_t1_auc:
+            best_t1_auc = t1
+        if math.isfinite(sc) and sc > best_score:
+            best_score = sc
+            _save_ckpt(ckpt_best, step_done)
+        elif not ckpt_best.exists() and math.isfinite(t1):
+            _save_ckpt(ckpt_best, step_done)
+        entry = {
+            "step": step_done,
+            "elapsed_s": float(time.perf_counter() - t_start),
+            "lr": float(scheduler.get_last_lr()[0]),
+            "gates": g,
+            "t1_ece": ev["T1_veins_vs_step"].get("ece", float("nan")),
+            "t2_ece": ev["T2_glossy_and_bw_weave"].get("ece", float("nan")),
+            "t3_acc": ev["T3_blind_band_single_view"].get("accuracy", float("nan")),
+        }
+        with metrics_jsonl.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(entry, default=_json_default) + "\n")
+            fh.flush()
+        print(
+            f"[eval step {step_done:5d}] T1_auc={t1:.4f} | "
+            f"T2={g['t2_false_j']*100:.1f}%(cert {g['t2_false_cert']*100:.1f}%) "
+            f"[print={g['t2_print_false_j']*100:.1f}% bw={g['t2_bw_false_j']*100:.1f}%] | "
+            f"T3_cert={g['t3_false_cert']*100:.2f}% | score={sc:.4f}",
+            flush=True,
+        )
 
     history: list[dict[str, Any]] = []
     t_start = time.perf_counter()
@@ -960,12 +1036,19 @@ def run_train(
 
             k_cur = int(k_rng.choice(k_choices)) if random_k else k_obs
             batch = sim.sample_batch(batch_size=batch_size, k_obs=k_cur, scenario="mixed")
-            # Sous-echantillonne jusqu'a 4 jumeaux positifs pour L_inv (divise par ~2 VRAM et temps/pas)
+            # Priorise ARCH_BW (trame N/B) et ARCH_PRINT (imprimes vernis) dans les 6 jumeaux de L_inv
             recol_idx: torch.Tensor | None = None
             if batch.radiance_recol is not None and batch.is_recolor_positive is not None:
                 pos_idx = torch.nonzero(batch.is_recolor_positive, as_tuple=False).flatten()
                 if pos_idx.numel() > 0:
-                    recol_idx = pos_idx[: min(4, int(pos_idx.numel()))]
+                    max_twins = min(6, int(pos_idx.numel()))
+                    if batch.group_ids is not None:
+                        g_pos = batch.group_ids[pos_idx]
+                        is_hard = (g_pos == ARCH_BW) | (g_pos == ARCH_PRINT)
+                        ordered = torch.cat([pos_idx[is_hard], pos_idx[~is_hard]], dim=0)
+                    else:
+                        ordered = pos_idx
+                    recol_idx = ordered[:max_twins]
             with torch.no_grad():
                 b_out = barrier(batch, use_recol=False, apply_gain_calibration=False)
                 b_out_recol = (
@@ -992,16 +1075,26 @@ def run_train(
                 )
                 pred_recol_sub = None
                 if b_out_recol is not None and recol_idx is not None:
+                    # Applique le meme masque d'observations tenues a part que `pred` pour isoler l'albedo pur
+                    recol_valid_mask = batch.valid_mask[recol_idx]
+                    if pred.pred_mask is not None:
+                        hold_sub = pred.pred_mask[recol_idx]
+                        keep_obs = torch.ones(
+                            (int(recol_idx.numel()), int(batch.valid_mask.shape[1])),
+                            dtype=torch.bool,
+                            device=dev,
+                        )
+                        keep_obs.scatter_(1, hold_sub, False)
+                        recol_valid_mask = recol_valid_mask & keep_obs[:, :, None, None]
                     pred_recol_sub = model(
                         features=b_out_recol.features[recol_idx],
-                        valid_mask=batch.valid_mask[recol_idx],
+                        valid_mask=recol_valid_mask,
                         geom_film=batch.geom_film[recol_idx],
                         edge_coords=batch.edge_coords[recol_idx],
                         pixel_size_mm=batch.pixel_size_mm,
                         compute_predictive=False,
                     )
 
-            # Perte calculee hors autocast en float32 (group_weights mis a jour en place dans model.py)
             pred_f = _cast_pred_float(pred)
             loss, loss_info = compute_training_loss(
                 pred_f,
@@ -1057,23 +1150,21 @@ def run_train(
                 print(
                     f"[step {last_done:5d}/{steps}] loss={rec['loss']:.4f} "
                     f"jcu={rec.get('loss_jcu', float('nan')):.4f} "
+                    f"inv={rec.get('loss_inv', 0.0):.4f} "
                     f"K={k_cur:2d} charts/s={rec['charts_per_s']:.1f}",
                     flush=True,
                 )
 
             if last_done % checkpoint_every == 0 or last_done == steps:
                 _save_ckpt(ckpt_last, last_done)
-                if eval_batches > 0 and last_done < steps:
-                    ev_mid = evaluate_smoke_scenarios(
-                        model, barrier, sim, dev,
-                        eval_batches=max(4, eval_batches // 2),
-                        batch_size=min(batch_size, 16),
-                        k_obs=k_obs, amp=amp, seed=seed + 10000,
-                    )
-                    auc_mid = ev_mid["gates"]["t1_auc"]
-                    if math.isfinite(auc_mid) and auc_mid > best_t1_auc:
-                        best_t1_auc = auc_mid
-                        _save_ckpt(ckpt_best, last_done)
+            if eval_batches > 0 and last_done < steps and (last_done % eval_interval == 0):
+                ev_mid = evaluate_smoke_scenarios(
+                    model, barrier, sim, dev,
+                    eval_batches=max(4, eval_batches // 2),
+                    batch_size=min(batch_size, 16),
+                    k_obs=k_obs, amp=amp, seed=seed + 10000,
+                )
+                _record_eval(last_done, ev_mid)
 
         _save_ckpt(ckpt_last, last_done)
 
@@ -1088,10 +1179,7 @@ def run_train(
             amp=amp,
             seed=seed + 10000,
         )
-        t1_auc = eval_res["gates"]["t1_auc"]
-        if math.isfinite(t1_auc) and t1_auc > best_t1_auc:
-            best_t1_auc = t1_auc
-            _save_ckpt(ckpt_best, last_done)
+        _record_eval(last_done, eval_res)
 
     elapsed_total = time.perf_counter() - t_start
     peak_vram_mb = (
@@ -1110,9 +1198,12 @@ def run_train(
         "effective_charts_per_s": float(((last_done - start_step) * batch_size) / max(elapsed_total, 1e-6)),
         "peak_vram_mb": peak_vram_mb,
         "best_t1_auc": best_t1_auc,
+        "best_score": best_score,
         "history_tail": history[-10:],
         "eval": eval_res,
         "checkpoint_last": str(ckpt_last),
+        "checkpoint_best": str(ckpt_best),
+        "metrics_history_jsonl": str(metrics_jsonl),
     }
     _save_json(summary, str(out_p / "summary.json"))
     return summary
@@ -1300,6 +1391,504 @@ def run_dry_run(
     return result
 
 
+def _slice_chart_batch(
+    batch: ChartBatch, y0: int, y1: int, x0: int, x1: int, device: torch.device
+) -> ChartBatch:
+    """Decoupe spatialement un ChartBatch [B=1, ...] sur la tuile [y0:y1, x0:x1] et recalcule geom_film local."""
+    from .merl import compute_geom_film
+
+    rad = batch.radiance[:, :, :, y0:y1, x0:x1].to(device)
+    irr = batch.irradiance[:, :, y0:y1, x0:x1].to(device)
+    ld = batch.light_dirs[:, :, :, y0:y1, x0:x1].to(device)
+    vd = batch.view_dirs[:, :, :, y0:y1, x0:x1].to(device)
+    nm = batch.normals_mesh[:, :, y0:y1, x0:x1].to(device)
+    vm = batch.valid_mask[:, :, y0:y1, x0:x1].to(device)
+    kappa = batch.kappa.to(device)
+    vids = batch.view_ids.to(device)
+    is_single = 1.0 if int(torch.unique(vids[vids >= 0]).numel()) <= 1 else 0.0
+    obs_valid = vm.any(dim=(-2, -1))
+    # Moyenne locale ponderee par valid_mask pour les objets courbes (evite de moyenner la normale sur toute la sphere)
+    w_px = vm.any(dim=1, keepdim=True).to(nm.dtype)  # [1, 1, th, tw]
+    if float(w_px.sum()) > 0:
+        nm_local = nm * w_px
+    else:
+        nm_local = nm
+    geom_local = compute_geom_film(ld, vd, nm_local, irr, is_single, kappa, obs_valid=obs_valid)
+    return ChartBatch(
+        radiance=rad,
+        irradiance=irr,
+        light_dirs=ld,
+        view_dirs=vd,
+        normals_mesh=nm,
+        valid_mask=vm,
+        led_ids=batch.led_ids.to(device),
+        view_ids=vids,
+        geom_film=geom_local,
+        kappa=kappa,
+        pixel_size_mm=batch.pixel_size_mm,
+        tangent_u=batch.tangent_u[:, :, y0:y1, x0:x1].to(device) if batch.tangent_u is not None else None,
+        tangent_v=batch.tangent_v[:, :, y0:y1, x0:x1].to(device) if batch.tangent_v is not None else None,
+        noise_a=batch.noise_a.to(device) if batch.noise_a is not None else None,
+        noise_b=batch.noise_b.to(device) if batch.noise_b is not None else None,
+        meta=batch.meta,
+    )
+
+
+def _save_eval_figure(
+    out_png: Path,
+    objet: str,
+    tier: str,
+    pose: int,
+    mean_rgb: np.ndarray,
+    fg_mask: np.ndarray,
+    pj_map: np.ndarray,
+    pu_map: np.ndarray,
+    pred_roi: np.ndarray,
+    gt_roi: np.ndarray | None,
+    micro_map: np.ndarray,
+    summary: dict[str, Any],
+) -> None:
+    """Genere une figure diagnostique 5 panneaux (RGB, p_J, p_U, prediction, GT ou micro-pente)."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    rgb = mean_rgb.astype(np.float32).copy()
+    scale = float(np.percentile(rgb[fg_mask], 99.0)) if fg_mask.any() else 1.0
+    rgb = np.clip(rgb / max(scale, 1e-6), 0.0, 1.0) ** (1.0 / 2.2)
+    rgb[~fg_mask] = 0.0
+
+    fig, axes = plt.subplots(1, 5, figsize=(20, 4.2), dpi=130)
+    axes[0].imshow(rgb)
+    axes[0].set_title(f"{objet} ({tier}, p{pose:02d}, V={summary['n_views_used']})")
+
+    im1 = axes[1].imshow(np.where(fg_mask, pj_map, np.nan), vmin=0.0, vmax=1.0, cmap="inferno")
+    axes[1].set_title(f"p_J (cert={summary['certified_edge_frac']*100:.1f}%)")
+    fig.colorbar(im1, ax=axes[1], fraction=0.046, pad=0.04)
+
+    im2 = axes[2].imshow(np.where(fg_mask, pu_map, np.nan), vmin=0.0, vmax=1.0, cmap="viridis")
+    axes[2].set_title(f"p_U (moy={summary['mean_p_u']:.2f}, k={summary['kappa_obj']:.2f})")
+    fig.colorbar(im2, ax=axes[2], fraction=0.046, pad=0.04)
+
+    axes[3].imshow(np.where(fg_mask, pred_roi.astype(np.int64), -1), cmap="tab20", interpolation="nearest")
+    axes[3].set_title(f"Pred K={summary['k_final']} (et1={summary['k_stage1']})")
+
+    if gt_roi is not None and "gt_metrics" in summary:
+        gm = summary["gt_metrics"]
+        axes[4].imshow(np.where(fg_mask & (gt_roi > 0), gt_roi.astype(np.int64), -1), cmap="tab20", interpolation="nearest")
+        axes[4].set_title(f"GT K={gm['k_gt']} | mIoU={gm['miou']:.3f} ARI={gm['ari']:.3f}")
+    else:
+        axes[4].imshow(np.where(fg_mask, micro_map, np.nan), cmap="magma")
+        axes[4].set_title(f"Micro-pente RMS={summary['micro_slope_rms']:.3f}")
+
+    for ax in axes:
+        ax.set_xticks([])
+        ax.set_yticks([])
+    fig.tight_layout()
+    out_png.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_png, bbox_inches="tight")
+    plt.close(fig)
+
+
+def run_eval_scene(
+    jeu: str,
+    objet: str,
+    tier: str = "d8",
+    pose: int = 0,
+    n_views: int = 1,
+    stride: int = 0,
+    tile_size: int = 64,
+    checkpoint: str | None = None,
+    device: str = "cpu",
+    amp: bool = False,
+    with_gt: bool = True,
+    max_leds_per_view: int | None = None,
+    out_dir: str = "runs/eval_scene",
+) -> dict[str, Any]:
+    """Inference tuilee sur toute la ROI avant-plan d'une vue (mono ou multi-vues) et evaluation post-inference.
+
+    L'audit `sys.addaudithook` garantit 0 lecture de `verite/` pendant toute la phase de chargement et d'inference.
+    La verite terrain n'est lue qu'apres la fin de la segmentation pour calculer les metriques du socle.
+    """
+    from scipy.ndimage import distance_transform_edt
+
+    from .barrier import PhysicalBarrier
+    from .donnees_io import load_eval_ground_truth_view, load_view_roi
+    from .model import SharedPyrStencilNet, adjust_logits_for_prior
+    from .multicut import segment_with_albedo_guard
+
+    t0 = time.perf_counter()
+    dev = torch.device(device)
+    amp_enabled = bool(amp and dev.type == "cuda")
+    amp_dtype = torch.bfloat16 if (amp_enabled and torch.cuda.is_bf16_supported()) else torch.float16
+
+    verite_opens: list[str] = []
+    audit_active = True
+
+    def _audit_verite(event: str, args: tuple[Any, ...]) -> None:
+        if not audit_active:
+            return
+        if event == "open" and args:
+            target = str(args[0]).replace("\\", "/").lower()
+            if "/verite/" in target or target.endswith("/verite"):
+                verite_opens.append(target)
+
+    sys.addaudithook(_audit_verite)
+    try:
+        batch, roi_meta = load_view_roi(
+            jeu=jeu,
+            objet=objet,
+            pose_idx=pose,
+            tier=tier,
+            n_views=n_views,
+            max_leds_per_view=max_leds_per_view,
+            auto_download=False,
+        )
+        b_cfg = BarrierConfig()
+        m_cfg = ModelConfig()
+        g_cfg = GuardConfig()
+        barrier = PhysicalBarrier(b_cfg).to(dev)
+        model = SharedPyrStencilNet(m_cfg).to(dev)
+        checkpoint_loaded = False
+        if checkpoint is not None:
+            cp = Path(checkpoint)
+            if not cp.exists():
+                raise FileNotFoundError(f"Checkpoint introuvable pour eval-scene : {cp}")
+            state = torch.load(cp, map_location=dev, weights_only=False)
+            model.load_state_dict(state["model"])
+            checkpoint_loaded = True
+        model.eval()
+
+        h, w = int(roi_meta["h"]), int(roi_meta["w"])
+        fg_mask = np.asarray(roi_meta["fg_mask"], dtype=bool)
+        eff_stride = int(stride) if int(stride) > 0 else (2 if max(h, w) <= 360 else 4)
+
+        ys = np.arange(0, h, eff_stride, dtype=np.int64)
+        xs = np.arange(0, w, eff_stride, dtype=np.int64)
+        ny_g, nx_g = len(ys), len(xs)
+        fg_sub = fg_mask[np.ix_(ys, xs)]
+        node_id_grid = np.full((ny_g, nx_g), -1, dtype=np.int64)
+        fg_iy, fg_ix = np.nonzero(fg_sub)
+        n_fg = int(fg_iy.size)
+        if n_fg < 2:
+            raise RuntimeError(f"Trop peu de noeuds avant-plan ({n_fg}) sur {objet} pose {pose}")
+        node_id_grid[fg_iy, fg_ix] = np.arange(n_fg, dtype=np.int64)
+        node_y = ys[fg_iy]
+        node_x = xs[fg_ix]
+
+        edges_u: list[np.ndarray] = []
+        edges_v: list[np.ndarray] = []
+        mid_y: list[np.ndarray] = []
+        mid_x: list[np.ndarray] = []
+        dir_y: list[np.ndarray] = []
+        dir_x: list[np.ndarray] = []
+
+        hu = node_id_grid[:, :-1]
+        hv = node_id_grid[:, 1:]
+        hm = (hu >= 0) & (hv >= 0)
+        if hm.any():
+            hy_i, hx_i = np.nonzero(hm)
+            edges_u.append(hu[hy_i, hx_i])
+            edges_v.append(hv[hy_i, hx_i])
+            mid_y.append(ys[hy_i].astype(np.float64))
+            mid_x.append(0.5 * (xs[hx_i] + xs[hx_i + 1]))
+            dir_y.append(np.zeros(hy_i.size, dtype=np.float64))
+            dir_x.append(np.ones(hy_i.size, dtype=np.float64))
+
+        vu = node_id_grid[:-1, :]
+        vv = node_id_grid[1:, :]
+        vm = (vu >= 0) & (vv >= 0)
+        if vm.any():
+            vy_i, vx_i = np.nonzero(vm)
+            edges_u.append(vu[vy_i, vx_i])
+            edges_v.append(vv[vy_i, vx_i])
+            mid_y.append(0.5 * (ys[vy_i] + ys[vy_i + 1]))
+            mid_x.append(xs[vx_i].astype(np.float64))
+            dir_y.append(np.ones(vy_i.size, dtype=np.float64))
+            dir_x.append(np.zeros(vy_i.size, dtype=np.float64))
+
+        if not edges_u:
+            raise RuntimeError(f"Aucune arete avant-plan sur {objet} pose {pose}")
+        e_u = np.concatenate(edges_u)
+        e_v = np.concatenate(edges_v)
+        edges_uv = np.stack([e_u, e_v], axis=-1).astype(np.int64)
+        e_my = np.concatenate(mid_y)
+        e_mx = np.concatenate(mid_x)
+        e_ny = np.concatenate(dir_y)
+        e_nx = np.concatenate(dir_x)
+        n_edges = int(edges_uv.shape[0])
+        edge_lengths = np.full(n_edges, float(eff_stride * batch.pixel_size_mm), dtype=np.float64)
+
+        halo = 12 if int(tile_size) <= 64 else 16
+        core = max(32, int(tile_size) - 2 * halo)
+        n_tr = max(1, int(math.ceil(h / core)))
+        n_tc = max(1, int(math.ceil(w / core)))
+        node_tr = np.minimum(node_y // core, n_tr - 1)
+        node_tc = np.minimum(node_x // core, n_tc - 1)
+        edge_tr = np.minimum(np.floor(e_my).astype(np.int64) // core, n_tr - 1)
+        edge_tc = np.minimum(np.floor(e_mx).astype(np.int64) // core, n_tc - 1)
+
+        probs_all = np.zeros((n_edges, 3), dtype=np.float64)
+        delta_all = np.zeros(n_edges, dtype=np.float64)
+        sigma_base_all = np.ones(n_edges, dtype=np.float64) * 1e-4
+        albedo_c_all = np.zeros(n_edges, dtype=np.float64)
+        desc_all = np.zeros((n_fg, m_cfg.descriptor_dim), dtype=np.float64)
+        micro_node = np.zeros(n_fg, dtype=np.float64)
+        z2_samples: list[np.ndarray] = []
+        basis_cols_seen = -1
+        n_tiles_run = 0
+
+        na = np.asarray(NOISE_A_DEFAULT, dtype=np.float64).reshape(1, 3, 1)
+        nb = np.asarray(NOISE_B_DEFAULT, dtype=np.float64).reshape(1, 3, 1)
+
+        with torch.no_grad():
+            for tr in range(n_tr):
+                for tc in range(n_tc):
+                    n_idx = np.flatnonzero((node_tr == tr) & (node_tc == tc))
+                    e_idx = np.flatnonzero((edge_tr == tr) & (edge_tc == tc))
+                    if n_idx.size == 0 and e_idx.size == 0:
+                        continue
+                    cy0 = tr * core
+                    cy1 = min(h, (tr + 1) * core)
+                    cx0 = tc * core
+                    cx1 = min(w, (tc + 1) * core)
+                    ty0 = max(0, ((cy0 - halo) // 4) * 4)
+                    tx0 = max(0, ((cx0 - halo) // 4) * 4)
+                    ty1 = min(h, int(math.ceil((cy1 + halo) / 4.0)) * 4)
+                    tx1 = min(w, int(math.ceil((cx1 + halo) / 4.0)) * 4)
+                    if ty1 - ty0 < 16:
+                        ty0 = max(0, min(ty0, h - 16))
+                        ty1 = min(h, ty0 + 16)
+                    if tx1 - tx0 < 16:
+                        tx0 = max(0, min(tx0, w - 16))
+                        tx1 = min(w, tx0 + 16)
+                    th, tw = ty1 - ty0, tx1 - tx0
+
+                    tile_batch = _slice_chart_batch(batch, ty0, ty1, tx0, tx1, dev)
+                    b_out = barrier(tile_batch, use_recol=False, apply_gain_calibration=False)
+                    if b_out.basis_cols is not None and basis_cols_seen < 0:
+                        basis_cols_seen = int(b_out.basis_cols[0].item())
+
+                    if e_idx.size > 0:
+                        ec_loc = np.stack(
+                            [e_my[e_idx] - ty0, e_mx[e_idx] - tx0, e_ny[e_idx], e_nx[e_idx]], axis=-1
+                        ).astype(np.float32)
+                        ec_t = torch.from_numpy(ec_loc)[None].to(dev)
+                    else:
+                        ec_t = torch.tensor([[[th * 0.5, tw * 0.5, 0.0, 1.0]]], dtype=torch.float32, device=dev)
+
+                    with torch.amp.autocast(device_type=dev.type, dtype=amp_dtype, enabled=amp_enabled):
+                        pred = model(
+                            features=b_out.features,
+                            valid_mask=tile_batch.valid_mask,
+                            geom_film=tile_batch.geom_film,
+                            edge_coords=ec_t,
+                            pixel_size_mm=tile_batch.pixel_size_mm,
+                            compute_predictive=True,
+                            holdout_seed=pose + tr * 31 + tc,
+                        )
+                    n_tiles_run += 1
+
+                    if pred.pred_mean is not None and pred.pred_scale is not None and pred.pred_mask is not None:
+                        hidx = pred.pred_mask.long()
+                        kh = hidx.shape[1]
+                        gidx = hidx.view(1, kh, 1, 1, 1).expand(-1, -1, b_out.features.shape[2], th, tw)
+                        held = torch.gather(b_out.features, 1, gidx)
+                        tgt = held[:, :, 0:3].float()
+                        vm_h = (held[:, :, 4:5] > 0.5).expand_as(tgt)
+                        z = (tgt - pred.pred_mean.float()) / pred.pred_scale.float().clamp_min(1e-6)
+                        z2 = (z * z)[vm_h & torch.isfinite(z)]
+                        if z2.numel() > 0:
+                            z2_np = z2.cpu().numpy()
+                            if z2_np.size > 4096:
+                                z2_np = z2_np[:: max(1, z2_np.size // 4096)]
+                            z2_samples.append(z2_np)
+
+                    if n_idx.size > 0:
+                        ny_loc = np.clip(node_y[n_idx] - ty0, 0, th - 1)
+                        nx_loc = np.clip(node_x[n_idx] - tx0, 0, tw - 1)
+                        desc_tile = pred.site_descriptors[0].float().cpu().numpy()
+                        desc_all[n_idx] = desc_tile[:, ny_loc, nx_loc].T
+                        ms_tile = torch.linalg.norm(b_out.micro_slope[0].float(), dim=0).cpu().numpy()
+                        micro_node[n_idx] = ms_tile[ny_loc, nx_loc]
+
+                    if e_idx.size > 0:
+                        p_tile = torch.softmax(adjust_logits_for_prior(pred.logits_jcu[0].float()), dim=-1).cpu().numpy()
+                        probs_all[e_idx] = p_tile
+
+                        uy = np.clip(node_y[e_u[e_idx]] - ty0, 0, th - 1)
+                        ux = np.clip(node_x[e_u[e_idx]] - tx0, 0, tw - 1)
+                        vy = np.clip(node_y[e_v[e_idx]] - ty0, 0, th - 1)
+                        vx = np.clip(node_x[e_v[e_idx]] - tx0, 0, tw - 1)
+
+                        res_tile = b_out.residual[0].float().cpu().numpy()
+                        rad_tile = tile_batch.radiance[0].float().cpu().numpy()
+                        vm_tile = tile_batch.valid_mask[0].bool().cpu().numpy()
+                        alb_tile = b_out.albedo_hat[0].float().cpu().numpy()
+
+                        joint = vm_tile[:, uy, ux] & vm_tile[:, vy, vx]
+                        n_j = np.maximum(joint.sum(axis=0), 1).astype(np.float64)
+                        diff = (res_tile[:, :, uy, ux] - res_tile[:, :, vy, vx]) * joint[:, None, :]
+                        delta_all[e_idx] = np.sqrt((diff ** 2).sum(axis=(0, 1)) / (3.0 * n_j))
+
+                        var_u = (na + nb * np.maximum(rad_tile[:, :, uy, ux], 0.0)) ** 2
+                        var_v = (na + nb * np.maximum(rad_tile[:, :, vy, vx], 0.0)) ** 2
+                        var_diff = (var_u + var_v) * joint[:, None, :]
+                        sigma_base_all[e_idx] = np.maximum(
+                            np.sqrt(var_diff.sum(axis=(0, 1)) / (3.0 * n_j)), 1e-6
+                        )
+
+                        alb_u = alb_tile[:, uy, ux]
+                        alb_v = alb_tile[:, vy, vx]
+                        albedo_c_all[e_idx] = np.linalg.norm(alb_u - alb_v, axis=0) / np.maximum(
+                            np.linalg.norm(alb_u, axis=0) + np.linalg.norm(alb_v, axis=0), 1e-4
+                        )
+
+        if z2_samples:
+            z2_all = np.concatenate(z2_samples)
+            kappa_obj = float(max(1.0, math.sqrt(max(float(np.median(z2_all)), 0.0))))
+        else:
+            kappa_obj = 1.0
+
+        node_coords_mm = np.stack([node_y, node_x], axis=-1).astype(np.float64) * float(batch.pixel_size_mm)
+        eps_tot_eff = g_cfg.eps_tot_multiview if basis_cols_seen >= 3 else g_cfg.eps_tot_singleview
+        seg = segment_with_albedo_guard(
+            probs_jcu=probs_all,
+            edges_uv=edges_uv,
+            edge_lengths=edge_lengths,
+            node_coords_mm=node_coords_mm,
+            descriptors=desc_all,
+            delta_e=delta_all,
+            albedo_contrast=albedo_c_all,
+            sigma_e=kappa_obj * sigma_base_all,
+            eps_tot=eps_tot_eff,
+            n_nodes=n_fg,
+            cfg=g_cfg,
+        )
+
+        seed_mask = np.zeros((h, w), dtype=bool)
+        seed_mask[node_y, node_x] = True
+        seed_lab = np.full((h, w), -1, dtype=np.int64)
+        seed_lab[node_y, node_x] = seg.labels_final
+        _, nearest_idx = distance_transform_edt(~seed_mask, return_indices=True)
+        pred_roi = np.where(fg_mask, seed_lab[nearest_idx[0], nearest_idx[1]], -1)
+
+        pj_node = np.zeros(n_fg, dtype=np.float64)
+        pu_node = np.zeros(n_fg, dtype=np.float64)
+        deg_node = np.zeros(n_fg, dtype=np.float64)
+        np.add.at(pj_node, e_u, probs_all[:, LABEL_J])
+        np.add.at(pj_node, e_v, probs_all[:, LABEL_J])
+        np.add.at(pu_node, e_u, probs_all[:, LABEL_U])
+        np.add.at(pu_node, e_v, probs_all[:, LABEL_U])
+        np.add.at(deg_node, e_u, 1.0)
+        np.add.at(deg_node, e_v, 1.0)
+        pj_node /= np.maximum(deg_node, 1.0)
+        pu_node /= np.maximum(deg_node, 1.0)
+
+        pj_seed = np.zeros((h, w), dtype=np.float64)
+        pu_seed = np.zeros((h, w), dtype=np.float64)
+        ms_seed = np.zeros((h, w), dtype=np.float64)
+        pj_seed[node_y, node_x] = pj_node
+        pu_seed[node_y, node_x] = pu_node
+        ms_seed[node_y, node_x] = micro_node
+        pj_map = pj_seed[nearest_idx[0], nearest_idx[1]]
+        pu_map = pu_seed[nearest_idx[0], nearest_idx[1]]
+        micro_map = ms_seed[nearest_idx[0], nearest_idx[1]]
+
+        verite_count_inference = len(verite_opens)
+        if verite_count_inference > 0:
+            raise RuntimeError(f"Fuite verite/ detectee pendant eval-scene : {verite_opens}")
+    finally:
+        audit_active = False
+
+    elapsed = time.perf_counter() - t0
+    result: dict[str, Any] = {
+        "jeu": jeu,
+        "objet": objet,
+        "tier": tier,
+        "pose": pose,
+        "n_views_requested": n_views,
+        "n_views_used": len(roi_meta["poses_used"]),
+        "poses_used": roi_meta["poses_used"],
+        "checkpoint_loaded": checkpoint_loaded,
+        "roi_shape": [h, w],
+        "stride": eff_stride,
+        "n_tiles": n_tiles_run,
+        "n_fg_nodes": n_fg,
+        "n_fg_edges": n_edges,
+        "n_obs_k": int(batch.radiance.shape[1]),
+        "pixel_size_mm": float(batch.pixel_size_mm),
+        "basis_cols": basis_cols_seen,
+        "kappa_obj": kappa_obj,
+        "micro_slope_rms": float(np.sqrt(np.mean(micro_node ** 2))),
+        "k_stage1": seg.k_stage1,
+        "k_final": seg.k_final,
+        "certified_edge_frac": float(seg.certified_edges.mean()),
+        "mean_p_j": float(probs_all[:, LABEL_J].mean()),
+        "mean_p_c": float(probs_all[:, LABEL_C].mean()),
+        "mean_p_u": float(probs_all[:, LABEL_U].mean()),
+        "solver_used": seg.solver_used,
+        "elapsed_s": elapsed,
+        "verite_open_count": verite_count_inference,
+    }
+
+    gt_roi: np.ndarray | None = None
+    if with_gt:
+        try:
+            mat_full, pure_full = load_eval_ground_truth_view(jeu=jeu, objet=objet, pose_idx=pose, tier=tier)
+            y0, x0 = int(roi_meta["y0"]), int(roi_meta["x0"])
+            gt_roi = mat_full[y0 : y0 + h, x0 : x0 + w]
+            pure_roi = pure_full[y0 : y0 + h, x0 : x0 + w]
+            eval_mask = fg_mask & pure_roi & (gt_roi > 0)
+            if eval_mask.any():
+                seg_ev = evaluate_segmentation(pred_roi, gt_roi, valid_mask=eval_mask, boundary_tol_px=2)
+                both_valid = eval_mask[node_y[e_u], node_x[e_u]] & eval_mask[node_y[e_v], node_x[e_v]]
+                gt_bnd = gt_roi[node_y[e_u], node_x[e_u]] != gt_roi[node_y[e_v], node_x[e_v]]
+                eb = both_valid & gt_bnd
+                ei = both_valid & ~gt_bnd
+                edge_auc = (
+                    binary_roc_auc(probs_all[both_valid, LABEL_J], gt_bnd[both_valid])
+                    if (eb.any() and ei.any())
+                    else float("nan")
+                )
+                result["gt_metrics"] = {
+                    **seg_ev,
+                    "k_gt": seg_ev["k_true"],
+                    "n_eval_px": int(eval_mask.sum()),
+                    "n_gt_boundary_edges": int(eb.sum()),
+                    "n_gt_interior_edges": int(ei.sum()),
+                    "real_edge_auc": edge_auc,
+                    "real_cert_recall": float(seg.certified_edges[eb].mean()) if eb.any() else float("nan"),
+                    "real_cert_fpr": float(seg.certified_edges[ei].mean()) if ei.any() else float("nan"),
+                    "real_mean_pj_on_bnd": float(probs_all[eb, LABEL_J].mean()) if eb.any() else float("nan"),
+                    "real_mean_pj_on_int": float(probs_all[ei, LABEL_J].mean()) if ei.any() else float("nan"),
+                }
+        except FileNotFoundError:
+            result["gt_available"] = False
+
+    out_p = Path(out_dir)
+    out_p.mkdir(parents=True, exist_ok=True)
+    stem = f"{objet}_{tier}_p{pose:02d}_v{result['n_views_used']}"
+    _save_json(result, str(out_p / f"{stem}.json"))
+    _save_eval_figure(
+        out_png=out_p / f"{stem}.png",
+        objet=objet,
+        tier=tier,
+        pose=pose,
+        mean_rgb=roi_meta["mean_rgb"],
+        fg_mask=fg_mask,
+        pj_map=pj_map,
+        pu_map=pu_map,
+        pred_roi=pred_roi,
+        gt_roi=gt_roi,
+        micro_map=micro_map,
+        summary=result,
+    )
+    result["figure_path"] = str(out_p / f"{stem}.png")
+    return result
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="reseau-voisinage", description="CLI V1 Shared-PyrStencil-Multicut")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -1340,6 +1929,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_tr.add_argument("--seed", type=int, default=42)
     p_tr.add_argument("--amp", action="store_true")
     p_tr.add_argument("--checkpoint-every", type=int, default=200)
+    p_tr.add_argument("--eval-every", type=int, default=None)
     p_tr.add_argument("--resume", type=str, default="auto")
     p_tr.add_argument("--eval-batches", type=int, default=16)
     p_tr.add_argument("--max-minutes", type=float, default=None)
@@ -1367,6 +1957,21 @@ def build_parser() -> argparse.ArgumentParser:
     p_dr.add_argument("--stride", type=int, default=2)
     p_dr.add_argument("--checkpoint", type=str, default=None)
     p_dr.add_argument("--out", type=str, default=None)
+
+    p_es = sub.add_parser("eval-scene", help="Inference ROI complete (mono/multi-vues) et evaluation sur scene reelle/banc")
+    p_es.add_argument("--jeu", type=str, required=True)
+    p_es.add_argument("--objet", type=str, required=True)
+    p_es.add_argument("--tier", type=str, default="d8")
+    p_es.add_argument("--pose", type=int, default=0)
+    p_es.add_argument("--n-views", type=int, default=1)
+    p_es.add_argument("--stride", type=int, default=0, help="0 = auto (2 en d8, 4 en d4)")
+    p_es.add_argument("--tile-size", type=int, default=64)
+    p_es.add_argument("--checkpoint", type=str, default=None)
+    p_es.add_argument("--device", type=str, default="cuda" if torch.cuda.is_available() else "cpu")
+    p_es.add_argument("--amp", action="store_true")
+    p_es.add_argument("--no-gt", action="store_true")
+    p_es.add_argument("--max-leds-per-view", type=int, default=None)
+    p_es.add_argument("--out-dir", type=str, default="runs/eval_scene")
 
     return parser
 
@@ -1425,6 +2030,7 @@ def main(argv: list[str] | None = None) -> int:
             seed=args.seed,
             amp=args.amp,
             checkpoint_every=args.checkpoint_every,
+            eval_every=args.eval_every,
             resume=args.resume,
             out_dir=args.out_dir,
             eval_batches=args.eval_batches,
@@ -1474,6 +2080,25 @@ def main(argv: list[str] | None = None) -> int:
             stride=args.stride,
             checkpoint=args.checkpoint,
             out_path=args.out,
+        )
+        print(json.dumps(res, indent=2, ensure_ascii=False, default=_json_default))
+        return 0
+
+    if args.command == "eval-scene":
+        res = run_eval_scene(
+            jeu=args.jeu,
+            objet=args.objet,
+            tier=args.tier,
+            pose=args.pose,
+            n_views=args.n_views,
+            stride=args.stride,
+            tile_size=args.tile_size,
+            checkpoint=args.checkpoint,
+            device=args.device,
+            amp=args.amp,
+            with_gt=not args.no_gt,
+            max_leds_per_view=args.max_leds_per_view,
+            out_dir=args.out_dir,
         )
         print(json.dumps(res, indent=2, ensure_ascii=False, default=_json_default))
         return 0
