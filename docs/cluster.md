@@ -147,6 +147,20 @@ Taper les commandes une par une, après que l'invite a changé pour le nom du n�
 `salloc`, les lignes suivantes peuvent être perdues au moment où `salloc` ouvre le terminal du nœud.
 Pour vérifier qu'aucune réservation ne reste ouverte : `squeue -u $USER`, puis `scancel <numéro>` si besoin.
 
+## Retours d'expérience Vulcan (relevés le 2026-12-20)
+
+Pièges techniques rencontrés sur L40S (CUDA 13.2, Python 3.13, PyTorch 2.14.1) lors des premiers essais :
+
+- **Lancer de rayons avec `trimesh` et `rtree`** : la roue Alliance `rtree 1.4.1` demande `module load libspatialindex`.
+  De plus, `trimesh.ray.ray_triangle` (`rtree`) matérialise les paires rayon-triangle en bloc et déclenche un OOM RAM
+  (> 48 Go) dès ~55 000 rayons sur un maillage dense. Sans `embreex`, prévoir un lancer par paquets ou un lancer
+  sténopé en mémoire bornée.
+- **Workspace cuSOLVER sur `torch.linalg.eigvalsh`** : sur L40S CUDA 13, appeler `eigvalsh` sur des lots de matrices
+  2 × 2 (`[16, 4096, 2, 2]`) alloue 32,76 Gio de workspace cuSOLVER et peut provoquer un OOM VRAM. Remplacer les
+  petits systèmes (`<= 4`) par des formules fermées ou une Cholesky PyTorch pure évite cet appel.
+- **Fragmentation VRAM PyTorch** : exporter `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` dans les scripts SLURM
+  stabilise le pic mémoire sur L40S.
+
 ## À régler
 
 - Les comptes de l'Alliance sont personnels : chacun travaille avec son propre compte, rattaché à l'allocation. Ne
