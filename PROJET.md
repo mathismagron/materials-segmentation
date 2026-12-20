@@ -149,9 +149,10 @@ Une méthode est une réponse complète au problème, de la lecture des images �
 branche et dans son dossier, avec son suivi, ses documents et son code. Elle rejoint `main` par une demande de fusion
 qui n'apporte que son dossier. Tant qu'une méthode n'est pas fusionnée, son dossier ne se trouve que sur sa branche.
 
-| Dossier | Branche | Principe | État au 2026-12-12 |
+| Dossier | Branche | Principe | État |
 |---|---|---|---|
-| `methode-ajustement-physique/` | `methode/ajustement-physique` | Mesures de chaque point de surface sur toutes ses vues. Ajustement physique par objet : quelques lobes de reflet partagés, couleur de chaque point éliminée par le calcul. Un encodeur appris par point est prévu en complément | Piste en cours, non validée (choix des encadrants du 2026-12-12). Chaîne de mesures vérifiée sur trois objets, séparation montrée en simulation seulement |
+| `methode-ajustement-physique/` | `methode/ajustement-physique` | Mesures de chaque point de surface sur toutes ses vues. Ajustement physique par objet : quelques lobes de reflet partagés, couleur de chaque point éliminée par le calcul. Un encodeur appris par point est prévu en complément | Au 2026-12-12 : piste en cours, non validée (choix des encadrants du 2026-12-12). Chaîne de mesures vérifiée sur trois objets, séparation montrée en simulation seulement |
+| `methode-reseau-voisinage/` | `methode/reseau-voisinage` | Réseau de voisinage multi-échelles (`Shared-PyrStencil-Multicut`) entraîné sur micro-simulateur GPU 2,5D, garde d'albédo et Multicut | Au 2026-12-20 : V1 arrêtée, résultat négatif documenté en évaluation gelée (E004, E005, tag `reseau-voisinage-v1-arret`) |
 
 Le détail, les résultats et les réserves de chaque méthode sont dans son dossier, jamais ici.
 
@@ -248,15 +249,20 @@ Acté :
 - Objets réels de test, dans cet ordre (décision du 2026-12-12) : `rock` comme référence mate d'une seule matière,
   les deux sphères de calibration, `moka_pot`, `plate`, `sneakers`, et `lego` en dernier. « Un seul groupe » sur
   `lego` ne prouve rien seul : une méthode qui ne sépare rien l'obtient aussi.
-- Références à battre par toute méthode : la même chaîne appliquée à la couleur seule (image toutes LED ou couleur
+- Références à battre par toute méthode : la sortie constante (« un seul groupe » partout, qui obtient ARI = 0 sur le
+  multi-matériaux et 1 sur l'homogène), la même chaîne appliquée à la couleur seule (image toutes LED ou couleur
   moyenne), une signature écrite à la main, SAMa, et les autres méthodes de l'état de l'art qu'on saura reproduire.
 
 Métriques proposées par le groupe, pas encore validées par les encadrants (point ouvert) :
 
 - Les étiquettes d'une méthode non supervisée sont arbitraires : appariement hongrois entre groupes et matériaux,
-  puis mIoU.
+  puis mIoU (et mIoU symétrique, divisée par `max(K_prédit, K_vrai)`). Sur un objet homogène (`K_vrai = 1`), le mIoU
+  hongrois vaut environ 1 quelle que soit la prédiction et ne valide pas la séparation.
 - ARI et NMI, insensibles à la permutation des étiquettes, pour juger la sur-segmentation et la sous-segmentation.
-- F-score sur les frontières entre matériaux.
+  L'ARI se lit toujours conjointement avec le nombre de groupes prédit `K`.
+- F-score sur les frontières entre matériaux, calculé sur tous les pixels annotés (`0 < étiquette < 255`) sans filtrer
+  par le masque de pureté 3 × 3 (qui efface les transitions adjacentes). Sur un objet sans frontière interne vraie, le
+  F-score est non applicable (`NaN`) et l'on rapporte la densité de fausses frontières (`donnees.evaluation.f1_frontieres`).
 - Écart entre le nombre de matériaux estimé et le vrai.
 - En 3D : les mêmes mesures sur des points de la surface pondérés par l'aire.
 - Cohérence multi-vues (accord des étiquettes d'un même point vu depuis plusieurs vues) : utile, et mesurable sans
