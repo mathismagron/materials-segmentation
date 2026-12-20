@@ -15,6 +15,18 @@ Règles :
 - chaque décision est datée, avec sa raison. Une décision qui en remplace une autre le dit
 - une question tranchée est cochée et renvoie à la décision ou à l'expérience qui la tranche
 
+## État au 2026-12-20
+
+[E083, signatures angulaires denses par petites régions](e083-signatures-denses.md), test falsifiable #1 S30
+(2026-12-20, commit `a40d40d`, `7 min 54 s` CPU, verdict **`PIVOT`**). Sur 6 scènes d8 (pose 0, `V = 1` et `V = 8`,
+calibré uniquement sur `rock` sans ouvrir `verite/`), le découpage compact à 2 mm conserve presque parfaitement les
+petites pièces (`IoU*_bande = 0,786` sur `s02c` et `0,900` à 1 mm, **`IoU*_laiton = 0,986`** sur `moka_pot`) et monte
+la couverture `< 7°` de `55,7 %` à `88,9 %` sur `moka_pot`. À `V = 8`, `regional_2mm` atteint `ARI = 0,312` sur `s01`
+(`F1_b1 = 0,213`, double du point seul), `0,495` sur `s03` (`F1_b1 = 0,496` contre `0,273` au point seul) et `K = 1`
+sur `s06b`, mais le k-means global efface `s02c` (`K = 1`), l'excès non normalisé en bruit coupe `s04_facettes`
+(`K = 3`), et `moka_pot` réel échoue (`ARI = -0,015`, gains LED non calibrés et pics métalliques saturés). Suite :
+garder ce découpage dense 2 mm dans E080 avec fusion locale RAG, calibration des gains et normalisation du bruit.
+
 ## État au 2026-12-15
 
 [E079, borne de la fusion parfaite](fusion-ideale-e079.md), simulation à une vue (2026-12-15). Après un
@@ -559,6 +571,7 @@ qui sont propres à cette méthode.
 | 2026-12-15 | S30. L'albédo peut intervenir à toute étape de la segmentation, y compris dans la fusion et le choix de K. Cette précision remplace pour la suite la restriction envisagée dans S24 sur les seuls contours incertains | Rectification de Mathis. Mesurer l'utilité de chaque indice face aux matériaux de référence. Les anciennes fiches gardent leur protocole |
 | 2026-12-15 | E077a reste exploratoire, aucune mesure fréquentielle n'entre dans la chaîne. L'essai, lancé avant E076, est numéroté E077a et la fiche E077 du manifeste reste à faire | Critère non tenu : les frontières débordent de 1 à 3 mm, le piège est réussi 233/1152 au mieux contre 452/1152 pour le témoin d'E074b. Décision de Mathis sur la numérotation |
 | 2026-12-15 | E079 ne change pas la chaîne. Le code nouveau de S30 tirera le bruit de A2 avec la graine + 50 000, pour éviter les tirages qui coïncident entre répétitions voisines (règle du manifeste, pas encore appliquée à E079). La suite part de régions de 2 mm (E080) | E079 : borne de la fusion idéale, pas de méthode. Les graines 7401 + 100 et 7501 coïncidaient dans S29 |
+| 2026-12-20 | Mutualisation de l'effort après l'arrêt de la V1 de `methode-reseau-voisinage` (tag `reseau-voisinage-v1-arret`) dans le plan S30, via le test falsifiable E083 (verdict `PIVOT`). Le découpage dense compact à 2 mm est retenu comme base pour E080, mais le k-means global sur excès gris brut est écarté | E083 (`a40d40d`) démontre une conservation quasi parfaite des petites pièces (`IoU*_bande = 0,786`, `IoU*_laiton = 0,986`) et un gain net de F-score de frontière sur `s01`/`s03`, tout en localisant précisément les 3 verrous restants (pénalité globale de k-means, normalisation bruit/albédo sur `s04`, gains LED et saturation métallique sur `moka_pot`) |
 
 ## Journal
 
@@ -1667,6 +1680,19 @@ qui sont propres à cette méthode.
   avec le socle (albédo libre depuis le 2026-12-15, Q14, Q16, labels en version 1), table « Contenu du dossier »
   du README complétée (modules et rapports d'E049 à E079). L'historique daté n'a pas été réécrit.
 - Reste : régénérer le tableau de bord sur une machine qui a les `scores.json` (E033 à E037, `sneakers`).
+
+### 2026-12-20. E083, test falsifiable sur les signatures angulaires denses par petites régions
+
+- xelema, branche `exp/e083-signatures-angulaires-denses` depuis `methode/ajustement-physique` (`8ab9bbc`).
+- Suite à la clôture documentée de la V1 de `methode-reseau-voisinage` (tag `reseau-voisinage-v1-arret`) et à la PR
+  socle n° 10, écriture de la fiche préalable E083, de `matseg/e083_signatures_denses.py` et de `tests/test_e083.py`
+  (5/5 tests verts), gelés au commit `a40d40d` avant toute exécution.
+- Exécution des 3 étapes séparées (`calibrer` sur `rock` seul, `predire` avec garde anti-fuite `verite/`, `noter`) en
+  `7 min 54 s` sur CPU local (`embreex`, `D:/materials-seg-data`). Verdict automatique : **`PIVOT`**.
+- Rapport complet dans [e083-signatures-denses.md](e083-signatures-denses.md). Reste : intégrer le substrat dense 2 mm
+  dans E080 en remplaçant le k-means global par une fusion locale RAG avec calibration des gains LED, normalisation du
+  bruit et variantes d'albédo P1, puis accélérer le palier multi-vues / d4 sur Vulcan dès que l'accès cluster sera
+  ouvert.
 
 ## Expériences
 
@@ -6403,6 +6429,53 @@ les plaques, graine + 1 sur les surfaces). Aucune chaîne ne reçoit K.
   2,6 fois plus de régions. Suite dans E080 : partir de 2 mm, tester la redécoupe sur la
   peinture décalée et les petites pièces, juger l'albédo sous peinture unie et contrastée.
 
+### E083. S30, test falsifiable sur les signatures angulaires denses par petites régions
+
+- Avant calcul, 2026-12-20. Suite à l'arrêt de la V1 de `methode-reseau-voisinage` (tag
+  `reseau-voisinage-v1-arret`) et au choix de mutualiser l'effort dans le plan S30.
+  Note de transparence : la V1 de `reseau-voisinage` avait déjà observé `plate` et
+  `s03_croisement` (en E003). `plate` et `straw_hat` restent fermés ici (réservés à E082).
+- Question : la mutualisation des observations angulaires dans de petites régions compactes
+  de 2 mm améliore-t-elle une segmentation à K inconnu, comparée au point seul et à la
+  couleur, sans découper les matériaux uniformes ni effacer les petites régions ?
+- Périmètre figé avant calcul : tout en d8, pose 0 cible, `V = 1` puis `V = 8` (sélection
+  angulaire déterministe farthest-point), toutes les LED valides (exclusions retirées,
+  ombres portées Embree, `nl >= 0,25`, `nv >= 0,20`, saturation `0,90`).
+  Calibration exclusivement hors banc sur `martine/rock` d8 (échelle robuste `s` des
+  résidus diffus à `theta_h >= 25°` et pénalité `lambda = 1,10 max_{k=2..6} (D_1 - D_k)/(k-1)`
+  de `J_K = D_K + lambda (K - 1)` pour `K` de 1 à 6).
+  Évaluation gelée sur `s01_sphere_coupee`, `s03_croisement`, `s02c_bande`, `s04_facettes`,
+  `s06b_rugosite_variable` (`synthetic-cluster`) et `moka_pot` (`martine`).
+- Quatre variantes : témoin constant, couleur moyenne RVB sur régions 2 mm, signature
+  angulaire ponctuelle (3 tranches `[0,7[`, `[7,15[`, `[15,25[` en `asinh(excès / s)` avec
+  valeurs manquantes), et **angulaire régionale 2 mm** (candidate principale). Une grille
+  compacte de 1 mm sert uniquement au diagnostic de conservation (`A_max`, `IoU*_c`).
+- Séparation stricte en 3 commandes (`calibrer`, `predire`, `noter`) avec garde runtime
+  `sys.addaudithook` interdisant l'ouverture de `verite/` hors `noter`.
+- Critères figés avant calcul :
+  - **GO** : `K = 1` sur `s04` et `s06b` à V1 et V8, `ARI >= 0,30` sur `s01` et `s03` à V8,
+    `ARI moyen >= 0,15` sur `s01`/`s03` à V1 sans carte constante, gain moyen V8 `>= +0,05`
+    face au meilleur témoin non trivial par scène, `IoU_bande >= 0,25` sur `s02c` à V8,
+    `K >= 2` et `ARI >= 0,20` sur `moka_pot` à V8, couverture 100 % du masque (Q16).
+  - **STOP** : à V8, `ARI < 0,10` sur `s01` et `s03` sans gain `>= +0,05`, ou aucune
+    amélioration face au point seul sur `s01`, `s03`, `IoU_bande` et `moka_pot`.
+  - **PIVOT** : tout cas intermédiaire, orienté par `IoU*_bande` et les diagnostics.
+- Code : `matseg/e083_signatures_denses.py`, tests `tests/test_e083.py`. Sorties : `runs/E083/`.
+- Résultat E083, 2026-12-20, commit gelé `a40d40d`, commandes `calibrer`, `predire`, `noter` en `7 min 54 s` sur CPU
+  (`verite_open_count = 0`). Rapport détaillé : [e083-signatures-denses.md](e083-signatures-denses.md).
+  Verdict automatique : **`PIVOT`**.
+  - Conservation du découpage 2 mm : `s01` `A_max = 0,9959` (`IoU* >= 0,990`), `s03` `0,9971` (`>= 0,971`),
+    `s02c_bande` `0,9941` (**`IoU*_bande = 0,786`**, `0,900` à 1 mm), `moka_pot` `0,9986` (**`IoU*_laiton = 0,986`**,
+    `0,993` à 1 mm). La couverture `< 7°` passe de `55,7 %` à `88,9 %` sur `moka_pot` (`V = 8`).
+  - Scores `regional_2mm` (`V = 8`) : `s01` `K = 2/2`, `ARI = 0,312`, `mSym = 0,638`, `F1_b1 = 0,213` (contre `0,294`
+    et `0,107` au point seul, `0,000` en couleur), `s03` `K = 2/3`, `ARI = 0,495`, `mSym = 0,482`, `F1_b1 = 0,496`
+    (contre `0,528` et `0,273` au point seul, `0,464` en couleur), `s06b` `K = 1/1` (`ARI = 1,000`), `s02c` `K = 1/2`
+    (`IoU_bande = 0`), `s04` `K = 3/1`, `moka_pot` `K = 2/3` (`ARI = -0,015`). À `V = 1`, `NoSig = 43` à `50 %` laisse
+    `s01`/`s03`/`s02c` à `K = 1`.
+  - Conclusion : le découpage dense 2 mm est validé (il conserve les pièces fines comme la bande 3 mm et le laiton),
+    mais le k-means global écrase les classes minoritaires, l'excès gris brut fuit sur `s04_facettes` et `moka_pot`
+    demande calibration des gains LED, gestion de la saturation métallique et chromaticité RVB. Suite dans E080.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
@@ -6556,6 +6629,13 @@ ou des extraits, sauf mention :
   (https://doi.org/10.1109/TPAMI.2016.2623613). BRDF de chaque pixel dans un dictionnaire.
 
 ## Prochaines étapes
+
+**E083 fait, verdict `PIVOT`** ([bilan](e083-signatures-denses.md)) : le découpage dense compact à 2 mm conserve les
+petites pièces (`IoU*_bande = 0,786`, `IoU*_laiton = 0,986`) et améliore fortement la netteté des frontières sur
+`s01`/`s03`, mais le k-means global efface `s02c` et l'excès brut échoue sur `s04` et `moka_pot`. Prochaine étape
+immédiate dans E080 : remplacer le k-means global par une fusion locale RAG + candidats distants avec calibration des
+gains LED, normalisation par le bruit et les 4 variantes d'albédo P1, puis exploiter les GPU Vulcan dès l'ouverture de
+l'accès cluster pour le palier complet 3D / d4.
 
 **E077a fait, exploratoire** ([bilan](impression-et-relief-e077a.md)) : la variation selon la LED sépare
 l'impression du relief en simulation, mais les frontières débordent. Avant E078, tester un
