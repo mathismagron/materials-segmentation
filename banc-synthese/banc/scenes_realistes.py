@@ -13,8 +13,9 @@ from banc.modele import Materiau, Scene, poser
 BLANC = (0.90, 0.90, 0.90)
 ENCRE = (0.05, 0.08, 0.25)
 RUGOSITE_DIFFUSE = 0.5
-ECHANTILLONS_REALISTES = 512
-REGLAGES_REALISTES = dict(echantillons=ECHANTILLONS_REALISTES, par_led=True, flou_brillant=1.0, ecretage_indirect=10.0)
+ECHANTILLONS_REALISTES = 4096
+REGLAGES_REALISTES = dict(echantillons=ECHANTILLONS_REALISTES, par_led=True, flou_brillant=1.0, ecretage_indirect=10.0,
+                          adaptatif_seuil=0.005, adaptatif_min=256)
 
 
 def grille_revolution(profil, n_tour):

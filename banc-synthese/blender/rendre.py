@@ -76,7 +76,11 @@ def regler_cycles(scene, desc, args):
             d.use = d in gpus
         print(f"GPU {prefs.compute_device_type} : {', '.join(d.name for d in gpus)}", flush=True)
     c.samples = args.echantillons or desc["echantillons"]
-    c.use_adaptive_sampling = False
+    seuil_adapt = float(desc.get("adaptatif_seuil", 0.0))
+    c.use_adaptive_sampling = seuil_adapt > 0.0
+    if c.use_adaptive_sampling:
+        c.adaptive_threshold = seuil_adapt
+        c.adaptive_min_samples = min(c.samples, int(desc.get("adaptatif_min", 0)))
     c.use_denoising = False
     c.sample_clamp_direct = 0.0
     c.sample_clamp_indirect = (args.ecretage_indirect if args.ecretage_indirect is not None
@@ -801,6 +805,10 @@ def principal():
     passes = [("", 0)] if not moities else [("", 0), ("b", 500)]
     if moities:
         scene.cycles.samples = total // 2
+        if scene.cycles.use_adaptive_sampling and scene.cycles.adaptive_min_samples:
+            scene.cycles.adaptive_min_samples = min(
+                scene.cycles.samples, max(16, scene.cycles.adaptive_min_samples // 2)
+            )
     for k in poses:
         placer(desc, k, cam, objets_leds)
         cadre(scene, desc, k)

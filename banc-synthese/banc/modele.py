@@ -64,6 +64,8 @@ class Scene:
     par_led: bool = False
     flou_brillant: float = 0.0
     ecretage_indirect: float = 0.0
+    adaptatif_seuil: float = 0.0
+    adaptatif_min: int = 0
 
 
 def repere(haut):

@@ -147,7 +147,7 @@ scènes paramétriques par un vrai relief fin et cinq objets réels multi-matiè
 | Matériau = paramètres Principled constants + un générateur de relief. Seule la carte de hauteur des textures téléchargées sert, jamais leur couleur ni leur occlusion | Vérité exacte, pas d'ombrage cuit |
 | Sheen sur les tissus de `s10` | Choix de l'utilisateur : plus réaliste. Les scènes paramétriques gardent un Sheen nul |
 | Blanc des scènes réalistes : albédo 0,90 | La sphère mate de calibration de MARTINE vaut 0,96 à 0,98 avec l'exposition du banc (voir plus bas), les blancs de `sneakers` sont aussi clairs |
-| Rendu 1 LED à la fois (option C+, 2026-12-20) pour les scènes réalistes en d4 : 512 échantillons par LED (15 360 par pose), `use_persistent_data = True`, `filter_glossy = 1,0`, `sample_clamp_indirect = 10,0`, `sample_clamp_direct = 0,0`, sans débruitage | En light groups à 16 384 échantillons, l'arbre des 30 LED sous-échantillonne les LED secondaires dans les reflets métalliques concaves (`s12_montre`, `q90` à 3,8 fois le bruit capteur). En 1 LED à la fois avec `filter_glossy = 1,0` et `clamp_indirect = 10`, le `q90` tombe à 1,2 (divisé par 3,1), sans aucun biais sur l'éclairage direct, pour le même temps GPU (63 s/pose sur L40S) |
+| Rendu 1 LED à la fois avec échantillonnage adaptatif (option C+ adaptative, 2026-12-20) pour les scènes réalistes en d4 : plancher de 256 échantillons/LED, plafond de 4 096 échantillons/LED, seuil adaptatif `0,005`, `use_persistent_data = True`, `filter_glossy = 1,0`, `sample_clamp_indirect = 10,0`, `sample_clamp_direct = 0,0`, sans débruitage | En light groups à 16 384 échantillons, l'arbre des 30 LED sous-échantillonne les LED secondaires dans les reflets métalliques concaves (`s12_montre`, `q90` à 3,83 fois le bruit capteur, `q99` à 42,75). En 1 LED à la fois (`filter_glossy = 1,0`, `clamp_indirect = 10`), le `q90` tombe à 1,23 à 512 éch./LED, puis l'échantillonnage adaptatif (`256..4096`, seuil `0,005`) concentre les rayons supplémentaires sur les seuls reflets brillants et fait tomber le `q99` de 19,48 à 7,43 (5,7 fois moins qu'à l'origine) sans aucun biais sur l'éclairage direct, pour 92 s/pose sur L40S (`s12_montre`) |
 | Rendus d'essai sur Modal (1 à 3 poses), rendus complets sur Vulcan | Crédits Modal limités. `modal_rendre.py` refuse plus de 3 poses pour une scène réaliste |
 
 ### Dispositif en d4
@@ -287,9 +287,11 @@ Points délicats à garder en tête lors de l'évaluation sur ces scènes :
 | Temps par pose sur L40S (4 096 éch.) | 19 s | 30 s | 24 s | 19 s | 23 s | 22 s | 24 s |
 
 Radiométrie avec Blender 5.2.6 (`s00_sphere_mate`, pose 40) : rapport rendu sur formule 1,0018, comme en 4.2.8.
-En mode 1 LED à la fois (512 échantillons par LED, `filter_glossy = 1,0`, `sample_clamp_indirect = 10,0`), une pose de
-`s12_montre` prend 63 s sur L40S (`somme` q99 = 4,3e-4, `q90` bruit MC / capteur réduit de 3,83 à 1,23). Sur Vulcan,
-compter environ 1,5 à 2 h de GPU par scène pour `s09` et `s11` à `s15` et environ 3 h pour `s10`, chaque scène étant
+En mode 1 LED à la fois avec échantillonnage adaptatif (256 à 4 096 échantillons par LED, seuil 0,005,
+`filter_glossy = 1,0`, `sample_clamp_indirect = 10,0`), une pose de `s12_montre` prend 92 s sur L40S (`somme` q99 =
+4,4e-4, bruit MC / capteur `q50` = 0,24, `q90` = 1,20, `q99` = 7,43 contre 42,75 en 30 LED à 16 384 échantillons et
+19,48 en C+ fixe à 512 échantillons/LED). Sur Vulcan, compter environ 2 h de GPU pour `s12_montre` (environ 32 min par
+tâche de 21 poses pour une limite SLURM de 3 h), et environ 1,5 à 3 h par scène selon la géométrie, chaque scène étant
 découpée en 4 tâches parallèles de 21 poses.
 
 ### Rendre sur Vulcan

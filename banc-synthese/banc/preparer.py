@@ -126,6 +126,8 @@ def preparer(nom, echantillons, graine):
         "par_led": scene.par_led,
         "flou_brillant": scene.flou_brillant,
         "ecretage_indirect": scene.ecretage_indirect,
+        "adaptatif_seuil": scene.adaptatif_seuil,
+        "adaptatif_min": scene.adaptatif_min,
         "objet_modele": OBJET_MODELE,
         "tier": scene.tier,
         "blender": scene.blender,
