@@ -1,53 +1,52 @@
-# Methode reseau-voisinage (`Shared-PyrStencil-Multicut` V1)
+# Methode reseau-voisinage (`Shared-PyrStencil-Multicut` V1, arretee le 2026-12-20)
 
-Methode neuronale de segmentation de materiaux par voisinage multi-echelles sans jeu massif d'images EXR Blender, sur
-la branche `methode/reseau-voisinage`. Le probleme, les entrees, la sortie et la definition d'un materiau vivent dans
-le socle `PROJET.md` a la racine du depot. Les regles de travail sont dans `AGENTS.md`.
+**Etat : V1 arretee.** La V1 `Shared-PyrStencil-Multicut` (methode neuronale par voisinage multi-echelles entrainee sur
+micro-simulateur GPU 2,5D sans EXR Blender) ne separe pas les materiaux sur les donnees reelles MARTINE ni sur le banc
+de synthese Cycles. En evaluation gelee sur 16 scenes (E004 a `V = 3` et E005 a `V = 8`), l'ARI reste inferieur ou egal
+a `0,014` sur les 12 scenes multi-materiaux (`K = 1` sur 10 scenes sur 16 en E005). Le detail des mesures vit dans
+`TRACKER.md` et l'analyse des causes par niveau de preuve dans `autopsie-v1.md`.
 
-## Principe (V1 epuree du Blueprint 1)
+Le probleme, les entrees, la sortie et la definition d'un materiau vivent dans le socle `PROJET.md` a la racine du
+depot. Les regles de travail sont dans `AGENTS.md`. La suite des travaux se reoriente vers une approche par petites
+regions compactes et signatures angulaires denses, en coordination avec le plan S30 de `methode/ajustement-physique`.
 
-1. **Barriere physique F1** (`src/reseau_voisinage/barrier.py`) : calibration globale des gains LED par objet (5 passes
-   medianes avec base diffuse estimee par vue), raffinement de la normale par 3 pas de Gauss-Newton partages RVB (derive
-   lisse uniquement pour preserver les trames fines), base diffuse compacte adaptee au rang (1 colonne en vue unique,
-   3 colonnes en multi-vues avec repli a 4 colonnes, poids geometriques independants de l'intensite, solveurs fermes sans
-   workspace cuSOLVER), et extracteur lineaire hors-speculaire de micro-pentes a compensation affine locale (Lemme F1-4,
-   annulant les faux reliefs sur imprimes vernis).
-2. **Micro-simulateur GPU a la volee F2** (`src/reseau_voisinage/simulator.py`, `merl.py`) : generation PyTorch directe
-   de chartes `64 x 64` au pas de 0,25 mm (`0 Go` d'EXR sur disque), champs de hauteur 2,5D avec amortissement
-   multi-rebonds intra-trame et paires noir/blanc, GGX/Oren-Nayar/Principled/Charlie sheen et chargeur MERL `fp16` avec
-   repli analytique propre, dispositifs aleatoires P8 (`M` variable), gains LED et normales `s08`, oracle unifie `D^2`
-   sans chevauchement de classes.
-3. **Reseau V1 + Garde d'albedo certifiee + Multicut** (`src/reseau_voisinage/model.py`, `multicut.py`) : 1 membre
-   `SetConv2D` multi-echelles (4, 8, 16 mm) avec gradient checkpointing CUDA, tete d'arete Transformer 1D symetrisee
-   `(J, C, U)` et correction exacte d'a priori bayesien a l'evaluation, descripteur de voisinage `z_x`, tete predictive
-   Student-t4, garde d'albedo certifiee en 2 temps (structure a `a = 0` puis localisation en corridor par marcheur
-   aleatoire), solveur Multicut (`nifty` ou repli CPU GAEC + Kernighan-Lin + passe de stabilite) et fusion non locale
-   avec veto des frontieres certifiees.
-4. **Entrees/sorties et evaluation** (`src/reseau_voisinage/donnees_io.py`, `evaluation.py`, `cli.py`) : lecture des
-   scenes MARTINE et du banc de synthese dans le repere `W = diag(1, -1, -1)` avec garde anti-fuite `verite/` et
-   reutilisation directe de `donnees.evaluation` pour le mIoU hongrois et l'ARI.
+## Ce qui marche (mesure)
 
-## Etat au 2026-12-20
+- **Suite CPU et controles unitaires (E001)** : `88/88` tests `pytest` verts, T0 et T4 valides, overfit CPU sans NaN,
+  lecture MARTINE et banc sans fuite `verite/` (`verite_open_count = 0`).
+- **Lancer de rayons stenope exact** (`_cast_pinhole_roi` dans `src/reseau_voisinage/donnees_io.py`) : Moller-Trumbore
+  en NumPy pur, memoire bornee sur Vulcan sans `rtree` ni `embreex` (`4,5 s` et `578 Mo` sur `s03`, `10,6 s` et
+  `1,91 Go` sur `rock`).
+- **Calibration des gains LED** (`calibrate_led_gains` dans `src/reseau_voisinage/barrier.py`) : erreur relative max
+  `0,27 %` sur test synthetique multi-vues (E001).
+- **Extracteur de micro-pentes (Lemme F1-4)** (`extract_micro_slope` dans `src/reseau_voisinage/barrier.py`) : rapport
+  de faux relief `1,23 %` sur imprime verni contre tissage 10 degres (E001).
+- **Pile GPU Vulcan stable (E002, E003, E004)** : debit du micro-simulateur F2 de `722,2 chartes/s` (`1,00 Gio` VRAM
+  apres suppression des appels cuSOLVER), entrainement AMP bf16 sans NaN (`12,0 Gio` VRAM sur L40S), `T1 AUC = 0,9966`,
+  `T2 = 3,4 %` (`cert 1,9 %`) et `T3 = 0,00 %` sur F2 au pas 20 000.
 
-Ce qui marche et est verifie (voir les chiffres exacts dans `TRACKER.md`, fiches E001, E002 et E003) :
+## Ce qui echoue (mesure)
 
-- **Suite CPU complete** : 88/88 tests `pytest` verts (incluant `rock` d8 reel, `load_view_roi` mono/multi-vues et
-  telemetrie d'entrainement), T0 et T4 valides, overfit CPU sans NaN, `dry-run` et `eval-scene` sur `rock` et
-  `s03_croisement` avec 0 lecture de `verite/` en inference.
-- **Smoke test Vulcan 1 L40S (E003, 4 000 pas = 64 000 chartes en 38 min)** : debit F2 `722,2 chartes/s` (`1 031 MiB`
-  VRAM), entrainement AMP bf16 `28,1 chartes/s` (`12,0 Gio` VRAM, 0 NaN), `T1 AUC = 0,9325` (`ECE = 0,042`),
-  `T3 = 0,00 %`, `T2` faux certifie `6,93 %` (argmax `10,60 %`). Correctifs integres avant le run long : alignement
-  holdout de `L_inv` + priorite `ARCH_BW`/`ARCH_PRINT`, exposition recentree sur l'eclairement reel MARTINE/banc
-  (`0,084`), courbure macroscopique 3D lisse dans `mixed` et `eval-scene` multi-vues avec figures diagnostiques.
+- **Segmentation sur les 16 scenes gelees (E004, E005)** : sur les 12 scenes multi-materiaux (MARTINE et banc Cycles),
+  E004 (`V = 3`) donne `|ARI| <= 0,007` sauf `moka_pot = -0,101`, et E005 (`V = 8`) donne `ARI <= 0,014` (`s02c`).
+  Les 4 scenes homogenes a `1,000` (`plate`, `rock`, `s00_sphere_mate`, `s06b_rugosite_variable`) sont atteintes aussi
+  par une sortie constante `K = 1` et ne valident pas la separation.
+- **Transfert F2 vers reel et verrou `p_J`** : malgre `T1 = 0,9966` sur F2, la fraction de vraies aretes passant
+  `p_J >= 0,6` reste inferieure ou egale a `0,31` (sous `0,09` sur 10 des 12 scenes multi-materiaux en E005). Sous
+  environ 50 % de frontiere certifiee continue, le Multicut a garde positive (Theoreme 1) fusionne vers `K = 1` ou
+  detache des eclats (`autopsie-v1.md`).
+- **Passage a `V = 8` sans reentrainement (E005)** : n'ameliore pas la segmentation finale et ne sauve aucune scene
+  multi-materiaux. La metrique `boundary` des JSON d'evaluation est invalide (`n_true = 0` sur 100 % des scenes).
 
-Ce qui reste a lancer sur le cluster Vulcan (L40S) :
+## Briques reutilisables et archives
 
-- Entrainement V1 complet (60 000 pas = 960 000 chartes, ~9 a 10 h sur 1 L40S) via `cluster/train_v1.sbatch`.
-- Evaluation gelee via `cluster/eval_benchmark.sbatch` sur MARTINE (`rock`, `plate`), le banc `d8` (`s00` a `s07`) et
-  les nouvelles scenes realistes `d4` (`s09_relief` a `s15_tore_croisement`).
-- Extensions V2 ulterieures : telechargement des BRDF mesurees MERL `fp16`, ensemble de 3 membres et etude d'ablation.
+- Les artefacts complets d'E004 (`eval-3133444`) et E005 (`eval-3133622`, 16 JSON et 16 figures PNG chacun) sont
+  archives sur Hugging Face :
+  `https://huggingface.co/datasets/Xelema/materials-segmentation/tree/main/runs/reseau-voisinage/`
+- L'inventaire des fonctions saines a reprendre ponctuellement (et des bugs d'inference verifies a ne pas recopier) est
+  detaille dans `autopsie-v1.md`.
 
-## Lancement local (CPU)
+## Lancement (a titre de reproduction, archive V1)
 
 Depuis `methode-reseau-voisinage/` avec la variable d'environnement `MATERIALS_SEG_DATA` definie :
 
@@ -56,41 +55,14 @@ uv sync
 uv run pytest -v
 uv run reseau-voisinage smoke-t0 --out runs/e001/t0.json
 uv run reseau-voisinage smoke-t4 --out runs/e001/t4.json
-uv run reseau-voisinage overfit --steps 15 --batch-size 2 --k-obs 8 --lr 3e-3 --out runs/e001/overfit.json
 uv run reseau-voisinage dry-run --jeu martine --objet rock --tier d8
-uv run reseau-voisinage dry-run --jeu synthetic --objet s03_croisement --tier d8
 ```
 
 Pour activer le test reel sur `rock` dans `pytest`, definir `RESEAU_REAL_DATA_TESTS=1`.
 
-## Lancement sur Vulcan (1 L40S, allocation `aip-hervete`)
-
-1. Sur le **noeud de connexion** (seul noeud avec Internet, voir `docs/cluster.md`), installer le virtualenv dans
-   `$HOME/venvs/reseau-voisinage` et telecharger les objets de controle MARTINE vers `$SCRATCH/materials-seg-data` :
+Sur Vulcan (`aip-hervete`, scripts conserves pour reproduction uniquement, aucun nouvel entrainement prevu) :
 
 ```bash
 bash methode-reseau-voisinage/cluster/prepare_vulcan.sh
-```
-
-2. Lancer le smoke test complet `T0` a `T6` (1 L40S, 4 000 pas = 64 000 chartes, < 2 h 30) :
-
-```bash
-sbatch methode-reseau-voisinage/cluster/smoke_t0_t6.sbatch
-```
-
-3. Lancer l'entrainement V1 complet (1 L40S, 60 000 pas = 960 000 chartes, ~9 a 10 h, telemetrie en direct
-   `metrics_history.jsonl`, checkpoints atomiques et reprise automatique sur `SIGUSR1`/`SIGTERM`) :
-
-```bash
-sbatch methode-reseau-voisinage/cluster/train_v1.sbatch
-```
-
-4. Evaluer le checkpoint gele sur MARTINE et sur les scenes du banc presentes dans `$MATERIALS_SEG_DATA` (genere un
-   tableau recapitulatif JSON et des figures PNG 5 panneaux) :
-
-```bash
 CHECKPOINT=$SCRATCH/reseau-voisinage-runs/v1-seed42-60k/checkpoint_best.pt sbatch methode-reseau-voisinage/cluster/eval_benchmark.sbatch
 ```
-
-Variables surchargables a la soumission : `SEED=42`, `RUN_NAME=v1-seed42-60k`, `TOTAL_STEPS=60000`, `BATCH_SIZE=16`,
-`LR=3e-4`, `N_VIEWS=3`. Les sorties vont dans `$SCRATCH/reseau-voisinage-runs/`.
