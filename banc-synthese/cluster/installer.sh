@@ -10,6 +10,9 @@ if [ ! -x "$DEST/blender-$VERSION-linux-x64/blender" ]; then
     echo "$SHA256  $DEST/b.tar.xz" | sha256sum -c -
     tar -xJf "$DEST/b.tar.xz" -C "$DEST"
     rm "$DEST/b.tar.xz"
+    if command -v setrpaths.sh >/dev/null 2>&1; then
+        setrpaths.sh --path "$DEST/blender-$VERSION-linux-x64" --add_path "$DEST/blender-$VERSION-linux-x64/lib"
+    fi
 fi
 "$DEST/blender-$VERSION-linux-x64/blender" -b --factory-startup --version | head -1
 command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh

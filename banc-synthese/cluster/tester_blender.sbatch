@@ -13,6 +13,7 @@ BLENDER="${BLENDER52:-$HOME/blender-5.2.6-linux-x64/blender}"
 nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv,noheader
 "$BLENDER" -b --factory-startup --version | head -1
 read -r scene debut fin version < <(head -1 taches.txt)
-/usr/bin/time -v "$BLENDER" -b --factory-startup --python-exit-code 1 -P code/blender/rendre.py -- \
-    "$PWD/synthetic/$scene/verite" --gpu --poses "$debut" --sortie "$PWD/essai_brut" 2>&1 \
-    | grep -E "^pose|GPU|Maximum resident|Elapsed|rror"
+t0=$(date +%s)
+"$BLENDER" -b --factory-startup --python-exit-code 1 -P code/blender/rendre.py -- \
+    "$PWD/synthetic/$scene/verite" --gpu --poses "$debut" --sortie "$PWD/essai_brut"
+echo "essai $scene pose $debut terminé en $(( $(date +%s) - t0 )) s"

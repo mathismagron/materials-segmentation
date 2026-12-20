@@ -18,6 +18,7 @@ if sacct -j "$fin" -n -X -o State | grep -v COMPLETED | grep -q .; then
     exit 1
 fi
 cd donnees_code
+module load python/3.13 2>/dev/null || true
 MATERIALS_SEG_DATA="$racine" .venv/bin/python -m donnees publier synthetic $(tr '\n' ' ' < "$racine/scenes.txt") \
     --quoi commun d4 verite
 echo "publié sur Hugging Face, $(date -Is)"
