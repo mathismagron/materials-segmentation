@@ -3,8 +3,8 @@
 #SBATCH --account=aip-hervete
 #SBATCH --gres=gpu:l40s:1
 #SBATCH --cpus-per-task=8
-#SBATCH --mem=48G
-#SBATCH --time=01:30:00
+#SBATCH --mem=64G
+#SBATCH --time=02:00:00
 #SBATCH --output=%x-%j.out
 #SBATCH --error=%x-%j.err
 
@@ -73,18 +73,29 @@ for OBJ in s09_relief s10_sneaker s11_camera_cinema s12_montre s13_moulin_cafe s
     fi
 done
 
-# 3. Objets reels MARTINE (controle sans verite, maillages lourds 10M+ faces en dernier)
-for OBJ in rock plate; do
+# 3. Objets reels MARTINE d8 (avec evaluation verite/ post-inference si disponible)
+for OBJ in rock plate lego moka_pot straw_hat; do
     if [[ -f "${MATERIALS_SEG_DATA}/martine/${OBJ}/mvps/d8/sfm.json" ]]; then
-        echo "=== MARTINE ${OBJ} (d8, n_views=${N_VIEWS}) ==="
+        echo "=== MARTINE d8 ${OBJ} (n_views=${N_VIEWS}) ==="
         python -m reseau_voisinage eval-scene \
             --jeu martine --objet "${OBJ}" --tier d8 --pose 0 \
-            --n-views "${N_VIEWS}" --device cuda --amp --no-gt \
-            --checkpoint "${CHECKPOINT}" --out-dir "${OUT_DIR}" || echo "ECHEC MARTINE ${OBJ}" >&2
+            --n-views "${N_VIEWS}" --device cuda --amp \
+            --checkpoint "${CHECKPOINT}" --out-dir "${OUT_DIR}" || echo "ECHEC MARTINE d8 ${OBJ}" >&2
     fi
 done
 
-# 4. Tableau recapitulatif consolide
+# 4. Objets reels MARTINE d4 (sneakers, lego d4 : maillages et images haute resolution)
+for OBJ in sneakers lego; do
+    if [[ -f "${MATERIALS_SEG_DATA}/martine/${OBJ}/mvps/d4/sfm.json" ]]; then
+        echo "=== MARTINE d4 ${OBJ} (n_views=${N_VIEWS}) ==="
+        python -m reseau_voisinage eval-scene \
+            --jeu martine --objet "${OBJ}" --tier d4 --pose 0 \
+            --n-views "${N_VIEWS}" --device cuda --amp \
+            --checkpoint "${CHECKPOINT}" --out-dir "${OUT_DIR}" || echo "ECHEC MARTINE d4 ${OBJ}" >&2
+    fi
+done
+
+# 5. Tableau recapitulatif consolide
 python - "${OUT_DIR}" <<'PY'
 import json, pathlib, sys
 out_dir = pathlib.Path(sys.argv[1])
