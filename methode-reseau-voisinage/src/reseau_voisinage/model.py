@@ -368,9 +368,12 @@ def _supcon(desc: torch.Tensor, ids: torch.Tensor, n_sites: int, temp: float) ->
     if cand.numel() < 2:
         return None
     sel = cand[torch.randperm(cand.numel(), device=cand.device)[:n_sites]]
+    lab = flat_ids[sel]
+    # Ignorer les chartes homogenes (1 seule classe) : sinon SupCon vaut ln(N-1) constant a gradient nul
+    if torch.unique(lab).numel() < 2:
+        return None
     z = desc.reshape(d, -1)[:, sel].t()
     z = z / z.norm(dim=-1, keepdim=True).clamp_min(1e-6)
-    lab = flat_ids[sel]
     sim = z @ z.t() / temp
     eye = torch.eye(len(sel), dtype=torch.bool, device=z.device)
     sim = sim.masked_fill(eye, -1e4)
@@ -409,7 +412,19 @@ def compute_training_loss(
         labels = labels.long()
         keep = labels != LABEL_IGNORE
         if bool(keep.any()):
-            ce = F.cross_entropy(logits.reshape(-1, 3), labels.clamp_min(0).reshape(-1), reduction="none").reshape(b, e)
+            # Equilibrage doux des classes presentes (Blueprint 1 §2.3 : classes equilibrees a l'entrainement)
+            cls_counts = torch.bincount(labels[keep].clamp(0, 2), minlength=3).float()
+            present_cls = cls_counts > 0
+            cls_w = torch.ones(3, device=dev, dtype=logits.dtype)
+            if bool(present_cls.any()):
+                mean_cnt = cls_counts[present_cls].mean()
+                cls_w[present_cls] = (mean_cnt / cls_counts[present_cls].clamp_min(1.0)).clamp(0.5, 4.0).to(logits.dtype)
+            ce = F.cross_entropy(
+                logits.reshape(-1, 3),
+                labels.clamp_min(0).reshape(-1),
+                weight=cls_w,
+                reduction="none",
+            ).reshape(b, e)
             if batch.group_ids is not None:
                 gid = batch.group_ids.to(dev).long()
                 if gid.dim() == 1:
@@ -450,13 +465,17 @@ def compute_training_loss(
     if labels is not None:
         jc = (labels == LABEL_J) | (labels == LABEL_C)
         parts = []
-        for target, out in ((batch.edge_jump_target, pred.jump_pred), (batch.edge_slope_target, pred.slope_pred)):
+        for target, out, log_compress in (
+            (batch.edge_jump_target, pred.jump_pred, False),
+            (batch.edge_slope_target, pred.slope_pred, True),
+        ):
             t = _flat_labels(target, b, e, dev)
             if t is None:
                 continue
             m = jc & torch.isfinite(t)
             if bool(m.any()):
-                parts.append(F.huber_loss(out.squeeze(-1)[m], t[m].to(out.dtype), delta=1.0))
+                tgt = torch.log1p(t[m].clamp_min(0.0)) if log_compress else t[m]
+                parts.append(F.huber_loss(out.squeeze(-1)[m], tgt.to(out.dtype), delta=1.0))
         if parts:
             l_delta = torch.stack(parts).sum()
 

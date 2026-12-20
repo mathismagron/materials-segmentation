@@ -289,7 +289,7 @@ class GPUMicroSimulator:
         elif name == "t0_glossy_print_vs_weave":
             spec.update(noise=False, psf=False, pair="print_weave", cells="t0", v_range=(2, self.cfg.max_views))
         elif name == "t0_gain_calibration":
-            spec.update(noise=False, psf=False, gains=True, cells="t0", m_range=(12, 15), v_range=(3, 3))
+            spec.update(noise=False, psf=False, gains=True, cells="t0", dev_type=0, m_range=(12, 15), v_range=(3, 3))
         elif name == "t0_multibounce_bw":
             spec.update(noise=False, psf=False, pair="bw", cells="t0", v_range=(2, self.cfg.max_views))
         return spec
@@ -471,9 +471,9 @@ class GPUMicroSimulator:
         sigma = torch.where(is_metal, torch.zeros(m, device=dev), self._u(m, lo=0.0, hi=0.4))
         c["rough_a"], c["f0_a"], c["sheen_a"], c["sigma"] = rough_a, f0_a, sheen_a, sigma
 
-        # profil d'interface materiau
+        # profil d'interface materiau (equilibre marches / veines / rampes pour T1)
         pr = self._u(m)
-        prof = torch.where(pr < 0.65, 1, torch.where(pr < 0.75, 2, 3))
+        prof = torch.where(pr < 0.60, 1, torch.where(pr < 0.72, 2, 3))
         if spec["name"] == "t1_veins_vs_step":
             prof = torch.where(torch.arange(m, device=dev) % 2 == 0, 1, 3)
         prof = torch.where(mat, prof, torch.zeros_like(prof))
@@ -546,9 +546,11 @@ class GPUMicroSimulator:
         c["pat"] = pat
         c["P_c"] = self._u(m, lo=2.5, hi=6.0)
 
-        # lumiere et divers
-        lo, hi = spec["exposure"] or (0.04, 0.5)
-        c["exposure"] = self._logu(m, lo=lo, hi=hi)
+        # lumiere et divers (exposition plus realiste hors bande aveugle pour eviter d'effondrer J/C en U)
+        lo, hi = spec["exposure"] or (0.12, 0.70)
+        exp_gen = self._logu(m, lo=lo, hi=hi)
+        exp_blind = self._logu(m, lo=0.04, hi=0.15)
+        c["exposure"] = torch.where(arch == ARCH_BLIND, exp_blind, exp_gen) if spec["exposure"] is None else exp_gen
         s08_amp = torch.where(arch == ARCH_S08, self._u(m, lo=4.0, hi=10.0), self._u(m, lo=0.0, hi=1.5))
         c["s08_deg"] = s08_amp
         c["bowl"] = (self._u(m) < cfg.cavity_prob) & ~is_metal
@@ -622,7 +624,7 @@ class GPUMicroSimulator:
             c["rho_a"] = self._u(m, 3, lo=0.25, hi=0.75)
             c["rho_c"] = c["rho_a"]
             c["rho2_a"], c["rho2_c"] = c["rho_a"], c["rho_a"]
-            c["rough_a"] = self._u(m, lo=0.65, hi=0.90)
+            c["rough_a"] = self._u(m, lo=0.75, hi=0.90)
             c["f0_a"] = torch.full((m, 3), 0.04, device=dev)
             c["sheen_a"] = torch.zeros(m, device=dev)
             c["sigma"] = torch.zeros(m, device=dev)
@@ -874,7 +876,7 @@ class GPUMicroSimulator:
         gains = torch.exp(std[:, None] * self._n(m, mmax))
         valid_led = idx < n_leds[:, None]
         if spec["gains"]:
-            raw = self._u(m, mmax, lo=0.8, hi=1.2).log()
+            raw = self._u(m, mmax, lo=0.83, hi=1.18).log()
             mean_log = (raw * valid_led).sum(1, keepdim=True) / valid_led.sum(1, keepdim=True)
             gains = torch.exp(raw - mean_log)
         axis = _unit(-pos / pos_n[..., None] + 0.03 * self._n(m, vmax, mmax, 3), -1)
@@ -1277,7 +1279,11 @@ class GPUMicroSimulator:
         elif not spec["noise"]:
             kappa = torch.ones(n, device=dev)
         else:
-            kappa = self._logu(n, lo=cfg.kappa_min, hi=cfg.kappa_max)
+            # Maintient la plage complete [1, 16] tout en assurant une part equilibree de J/C observables
+            high_noise = (out["group_ids"] == ARCH_BLIND) | (self._u(n) < 0.25)
+            k_hi = self._logu(n, lo=cfg.kappa_min, hi=cfg.kappa_max)
+            k_lo = self._logu(n, lo=cfg.kappa_min, hi=min(3.0, cfg.kappa_max))
+            kappa = torch.where(high_noise, k_hi, k_lo)
 
         a = torch.tensor(cfg.noise_a, device=dev).reshape(1, 1, 3, 1, 1)
         b = torch.tensor(cfg.noise_b, device=dev).reshape(1, 1, 3, 1, 1)

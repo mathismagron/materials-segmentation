@@ -949,6 +949,12 @@ def run_train(
 
             k_cur = int(k_rng.choice(k_choices)) if random_k else k_obs
             batch = sim.sample_batch(batch_size=batch_size, k_obs=k_cur, scenario="mixed")
+            # Sous-echantillonne jusqu'a 4 jumeaux positifs pour L_inv (divise par ~2 VRAM et temps/pas)
+            recol_idx: torch.Tensor | None = None
+            if batch.radiance_recol is not None and batch.is_recolor_positive is not None:
+                pos_idx = torch.nonzero(batch.is_recolor_positive, as_tuple=False).flatten()
+                if pos_idx.numel() > 0:
+                    recol_idx = pos_idx[: min(4, int(pos_idx.numel()))]
             with torch.no_grad():
                 b_out = barrier(batch, use_recol=False, apply_gain_calibration=False)
                 b_out_recol = (
@@ -959,7 +965,7 @@ def run_train(
                         frozen_gains=b_out.gains_hat,
                         frozen_normals=b_out.normal_hat,
                     )
-                    if batch.radiance_recol is not None
+                    if recol_idx is not None
                     else None
                 )
 
@@ -973,26 +979,41 @@ def run_train(
                     pixel_size_mm=batch.pixel_size_mm,
                     compute_predictive=True,
                 )
-                pred_recol = None
-                if b_out_recol is not None:
-                    pred_recol = model(
-                        features=b_out_recol.features,
-                        valid_mask=batch.valid_mask,
-                        geom_film=batch.geom_film,
-                        edge_coords=batch.edge_coords,
+                pred_recol_sub = None
+                if b_out_recol is not None and recol_idx is not None:
+                    pred_recol_sub = model(
+                        features=b_out_recol.features[recol_idx],
+                        valid_mask=batch.valid_mask[recol_idx],
+                        geom_film=batch.geom_film[recol_idx],
+                        edge_coords=batch.edge_coords[recol_idx],
                         pixel_size_mm=batch.pixel_size_mm,
                         compute_predictive=False,
                     )
 
             # Perte calculee hors autocast en float32 (group_weights mis a jour en place dans model.py)
+            pred_f = _cast_pred_float(pred)
             loss, loss_info = compute_training_loss(
-                _cast_pred_float(pred),
+                pred_f,
                 batch,
                 b_out,
-                pred_recol=_cast_pred_float(pred_recol) if pred_recol is not None else None,
+                pred_recol=None,
                 group_weights=group_weights,
                 cfg=m_cfg,
             )
+            if pred_recol_sub is not None and recol_idx is not None:
+                p_orig = pred_f.probs_jcu[recol_idx].clamp_min(1e-8)
+                p_rec = pred_recol_sub.probs_jcu.float().clamp_min(1e-8)
+                m_mix = 0.5 * (p_orig + p_rec)
+                l_inv_sub = (
+                    0.5
+                    * (
+                        (p_orig * (p_orig.log() - m_mix.log())).sum(-1)
+                        + (p_rec * (p_rec.log() - m_mix.log())).sum(-1)
+                    ).mean()
+                )
+                loss = loss + 0.5 * l_inv_sub
+                loss_info["loss_inv"] = float(l_inv_sub.detach())
+                loss_info["loss_total"] = float(loss.detach())
 
             if not torch.isfinite(loss):
                 raise RuntimeError(f"Perte non finie au pas {step}: {loss_info}")
