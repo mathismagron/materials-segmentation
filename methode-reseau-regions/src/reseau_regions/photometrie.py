@@ -952,10 +952,10 @@ def construire_regions_depuis_table(
                 for bi in range(min(2, n_tr)):
                     ok_si = t_b_px[:, bi] > 0
                     pp[ok_si, 4 + bi] = np.divide(s_b_px[ok_si, bi], t_b_px[ok_si, bi]).astype(np.float32)
-                pchi_px = acc.poids_chi.sum(axis=1)  # [n]
+                pchi_px = acc.poids_chi.reshape(n, 2).sum(axis=1)  # [n]
                 ok_chi_px = pchi_px > 4.0
                 if ok_chi_px.any():
-                    chi_px_v = acc.chi.sum(axis=1)[ok_chi_px] / pchi_px[ok_chi_px, None]
+                    chi_px_v = acc.chi.reshape(n, 2, 2).sum(axis=1)[ok_chi_px] / pchi_px[ok_chi_px, None]
                     if cfg.echelle_rvb is not None:
                         chi_off = np.array([math.log(echelle_rvb[0] / echelle_rvb[1]), math.log(echelle_rvb[2] / echelle_rvb[1])])
                         chi_px_v = chi_px_v + chi_off[None, :]

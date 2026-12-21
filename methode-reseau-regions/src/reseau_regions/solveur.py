@@ -692,6 +692,33 @@ def _rag2_non_local(
                 p_vp = 1.0 - np.exp(-np.maximum(dvp, 0.0) / max(cfg.varpro_echelle, 1e-6))
                 avp = float(np.clip(cfg.poids_varpro, 0.0, 1.0))
                 scores = (1.0 - avp) * scores + avp * p_vp
+            # Test binomial exact a 2 proportions sur la saturation brute en bin 0 ([0, 3,5 deg]) non ecrasee par cap_px=30 :
+            # restaure la puissance statistique entre un miroir (>= 10 % sat) et un mat (<= 2,5 % sat) mutuellement observes,
+            # uniquement quand le cluster peu sature ne possede PAS deja un lobe speculaire non sature fort (>= 8 sigma, ex. alu).
+            ct0 = sommes_m["ct"][:, :, 0].sum(axis=1)
+            cs0 = sommes_m["csat"][:, :, 0].sum(axis=1)
+            ca, cb = ct0[ia], ct0[ib]
+            both0 = (ca >= 150.0) & (cb >= 150.0)
+            if both0.any():
+                w0_m = sommes_m["w"][:, :, 0].sum(axis=1)
+                ex0_m = np.where(w0_m > 0.0, sommes_m["exn_w"][:, :, 0, :].sum(axis=1).mean(axis=1) / np.maximum(w0_m, 1e-12), 0.0)
+                w1_m = sommes_m["w"][:, :, 1].sum(axis=1)
+                ex1_m = np.where(w1_m > 0.0, sommes_m["exn_w"][:, :, 1, :].sum(axis=1).mean(axis=1) / np.maximum(w1_m, 1e-12), 0.0)
+                pa0 = np.divide(cs0[ia], np.maximum(ca, 1.0))
+                pb0 = np.divide(cs0[ib], np.maximum(cb, 1.0))
+                hi0 = np.maximum(pa0, pb0)
+                lo0 = np.minimum(pa0, pb0)
+                lo_is_a = pa0 <= pb0
+                ex0_lo = np.where(lo_is_a, ex0_m[ia], ex0_m[ib])
+                ex1_lo = np.where(lo_is_a, ex1_m[ia], ex1_m[ib])
+                lo_non_spec = (ex0_lo < 8.0) & (ex1_lo < 8.0)
+                p_pl = np.divide(cs0[ia] + cs0[ib], np.maximum(ca + cb, 1.0))
+                se0 = np.sqrt(np.maximum(p_pl * (1.0 - p_pl) * (1.0 / np.maximum(ca, 1.0) + 1.0 / np.maximum(cb, 1.0)), 1e-12))
+                z0 = np.abs(pa0 - pb0) / se0
+                sep_mir = both0 & lo_non_spec & (hi0 >= 0.10) & (lo0 <= 0.025) & ((hi0 / np.maximum(lo0, 0.005)) >= 5.0) & (z0 >= 6.0)
+                if sep_mir.any():
+                    p_mir = 1.0 - np.exp(-0.14 * np.maximum(z0 - 4.0, 0.0))
+                    scores = np.where(sep_mir, np.maximum(scores, p_mir), scores)
             return scores
 
         # Matrice dense [M, M] des scores effectifs (+inf si inactif, diagonal ou veto de frontiere directe)
@@ -1209,7 +1236,8 @@ def _raffiner_pixels_corridor(
     donnees: DonneesRegions,
     cfg: ConfigSolveur,
     n_passes: int = 3,
-    lambda_potts: float = 0.28,
+    lambda_potts: float = 0.60,
+    lambda_init: float = 1.20,
 ) -> np.ndarray | None:
     """Raffinement pixel general dans le corridor 3 mm autour des frontieres detectees (100 % aveugle a l'albedo).
 
@@ -1245,23 +1273,8 @@ def _raffiner_pixels_corridor(
     pas_mm = float(donnees.meta.get("pas_mm", 0.5))
     r_px = int(np.clip(round(float(cfg.corridor_mm) / max(pas_mm, 0.1)), 3, 10))
 
-    # Frontiere 4-connexe a l'interieur du masque
-    bord = np.zeros((H, W), dtype=bool)
-    v_h = masque[:, :-1] & masque[:, 1:] & (carte[:, :-1] != carte[:, 1:])
-    bord[:, :-1] |= v_h
-    bord[:, 1:] |= v_h
-    v_v = masque[:-1, :] & masque[1:, :] & (carte[:-1, :] != carte[1:, :])
-    bord[:-1, :] |= v_v
-    bord[1:, :] |= v_v
-    if not bord.any():
-        return carte
-
-    dist_bord = ndimage.distance_transform_edt(~bord)
-    corridor = masque & (dist_bord <= float(r_px))
-    if not corridor.any():
-        return carte
-
-    # Reconstruire la carte pixel dense [H, W, 11] depuis pix_phot / pix_yx
+    # Frontiere 4-connexe LISSE a l'interieur du masque : une arete geometrique vive (> 32 deg, ex. rebord de bol
+    # ou poignee de cafetiere) est deja exacte au pixel sur le maillage et ne doit JAMAIS etre floutee !
     hy = np.asarray(donnees.pix_yx[:, 0], dtype=np.int64)
     hx = np.asarray(donnees.pix_yx[:, 1], dtype=np.int64)
     pp = np.asarray(donnees.pix_phot, dtype=np.float32)
@@ -1272,20 +1285,62 @@ def _raffiner_pixels_corridor(
     feat_hw[hy[ok_yx], hx[ok_yx]] = pp[ok_yx, :8]
     norm_hw[hy[ok_yx], hx[ok_yx]] = pp[ok_yx, 8:11]
 
+    # Plancher de censure speculaire sur bin 0 et bin 1 (un pixel 100 % sature en bin 0 reste un pic fort !)
+    ss_brut = max(float(donnees.meta.get("seuil_sature_brut", 1.8)), 0.4)
+    plancher_log = float(math.log1p(ss_brut / 0.03))
+    for bi in (0, 1):
+        sat_bi = feat_hw[:, :, 4 + bi]
+        ex_bi = feat_hw[:, :, bi]
+        has_sat_bi = np.isfinite(sat_bi) & (sat_bi > 0.0)
+        ex_fill = np.where(np.isfinite(ex_bi), ex_bi, 0.0)
+        feat_hw[:, :, bi] = np.where(
+            has_sat_bi,
+            (1.0 - sat_bi) * ex_fill + sat_bi * np.maximum(ex_fill, plancher_log),
+            ex_bi,
+        )
+
+    cos_lisse = 0.85  # ~32 deg : frontiere lisse sur une meme surface
+    bord = np.zeros((H, W), dtype=bool)
+    crease = np.zeros((H, W), dtype=bool)
+    cos_h = np.sum(norm_hw[:, :-1] * norm_hw[:, 1:], axis=2)
+    v_h = masque[:, :-1] & masque[:, 1:] & (carte[:, :-1] != carte[:, 1:])
+    c_h = masque[:, :-1] & masque[:, 1:] & (cos_h < cos_lisse)
+    bord[:, :-1] |= v_h & (~c_h)
+    bord[:, 1:] |= v_h & (~c_h)
+    crease[:, :-1] |= c_h
+    crease[:, 1:] |= c_h
+    cos_v = np.sum(norm_hw[:-1, :] * norm_hw[1:, :], axis=2)
+    v_v = masque[:-1, :] & masque[1:, :] & (carte[:-1, :] != carte[1:, :])
+    c_v = masque[:-1, :] & masque[1:, :] & (cos_v < cos_lisse)
+    bord[:-1, :] |= v_v & (~c_v)
+    bord[1:, :] |= v_v & (~c_v)
+    crease[:-1, :] |= c_v
+    crease[1:, :] |= c_v
+    if not bord.any():
+        return carte
+
+    dist_bord = ndimage.distance_transform_edt(~bord)
+    # Ne jamais franchir une arete geometrique vive : couper le corridor a 1 px des plis
+    corridor = masque & (dist_bord <= float(r_px)) & (~ndimage.binary_dilation(crease, iterations=1))
+    if not corridor.any():
+        return carte
+
     # Prototypes photometriques robustes (mediane + MAD) par cluster sur son coeur interieur (pur sur bandes fines !)
     proto = np.full((K, 8), np.nan, dtype=np.float32)
     scale = np.full((K, 8), 0.25, dtype=np.float32)
-    scale_min = np.array([0.14, 0.14, 0.14, 0.16, 0.08, 0.08, 0.10, 0.10], dtype=np.float32)
+    # Plancher de bruit Bayesien adapte au bruit diffus de la scene (en unites log1p(ex_brut / 0.03))
+    sd_floor = max(0.05, 1.8 * float(donnees.sigma_diffus))
+    scale_min = np.array([sd_floor, sd_floor, sd_floor, max(0.06, sd_floor), 0.06, 0.06, 0.05, 0.05], dtype=np.float32)
     scale_max = np.array([1.20, 1.00, 0.80, 0.80, 0.35, 0.35, 0.45, 0.45], dtype=np.float32)
-    ch_w = np.array([1.6, 1.4, 1.1, 0.6, 2.2, 1.5, 1.7, 1.7], dtype=np.float32)
+    ch_w = np.array([1.2, 1.2, 1.0, 0.7, 1.4, 1.0, 1.5, 1.5], dtype=np.float32)
 
     for k in uniq_k.tolist():
         mk = masque & (carte == k)
         core = mk & (~corridor)
         if int(core.sum()) < 40:
-            # Bande fine ou petit insert (ex. s02c_bande, soupape laiton) : prendre les 50 % pixels les plus centraux
+            # Bande fine ou petit insert (ex. s02c_bande, soupape laiton) : prendre les 35 % pixels les plus centraux
             d_k = dist_bord[mk]
-            thr = float(np.median(d_k)) if len(d_k) else 0.0
+            thr = float(np.quantile(d_k, 0.65)) if len(d_k) else 0.0
             core = mk & (dist_bord >= thr)
         fk = feat_hw[core]  # [N_k, 8]
         for c in range(8):
@@ -1313,29 +1368,28 @@ def _raffiner_pixels_corridor(
         pres_k = ndimage.maximum_filter((masque & (carte == k)).astype(np.uint8), size=win) > 0
         cand_k[:, k] = pres_k[cy, cx]
 
-    # Cout de donnees Huber normalise D[p, k] (100 % aveugle a l'albedo !)
-    data_cost = np.full((Nc, K), 1e6, dtype=np.float32)
+    # Log-vraisemblance negative Huber heteroscedastique exacte sur les canaux PARTAGES entre tous les candidats du pixel :
+    #   NLL_c(x | mu_k, sigma_k) = huber(|x - mu_k| / sigma_k) + log(sigma_k / sigma_min_c)
+    # Plus ancrage MAP lambda_init * 1[k != L_0(p)] (avec lambda_potts < lambda_init : un pixel aveugle ou ambigu ne s'erode jamais !)
     f_ok = np.isfinite(f_c)  # [Nc, 8]
+    proto_ok = np.isfinite(proto)  # [K, 8]
+    shared_ch = f_ok & (~((cand_k.astype(np.int32) @ (~proto_ok).astype(np.int32)) > 0))  # [Nc, 8]
+    init_lab_c = carte[cy, cx]
+
+    data_cost = np.full((Nc, K), 1e6, dtype=np.float32)
     for k in uniq_k.tolist():
         ck_m = cand_k[:, k]
         if not ck_m.any():
             continue
-        p_ok = np.isfinite(proto[k])  # [8]
-        valid = f_ok[ck_m] & p_ok[None, :]  # [M_k, 8]
+        valid = shared_ch[ck_m]  # [M_k, 8]
         w_v = valid.astype(np.float32) * ch_w[None, :]
-        w_sum = w_v.sum(axis=1)
         diff = np.where(valid, np.abs(f_c[ck_m] - proto[k][None, :]) / scale[k][None, :], 0.0)
-        # Huber (delta = 2.0) : robuste aux reflets isoles ou ombres
+        # Huber (delta = 2.0) + terme de normalisation exact log(sigma_k / sigma_min)
         hub = np.where(diff <= 2.0, 0.5 * diff * diff, 2.0 * (diff - 1.0))
-        cost_k = np.where(w_sum > 0.0, (hub * w_v).sum(axis=1) / np.maximum(w_sum, 1e-6), 0.0)
-        data_cost[ck_m, k] = cost_k.astype(np.float32)
-
-    # Si un pixel du corridor n'a aucun canal photometrique (bande aveugle pure), conserver son label initial
-    has_obs_c = f_ok.any(axis=1)
-    init_lab_c = carte[cy, cx]
-    for k in uniq_k.tolist():
-        blind_k = (~has_obs_c) & (init_lab_c == k)
-        data_cost[blind_k, k] = -1.0
+        log_norm = np.log(np.maximum(scale[k] / scale_min, 1.0)).astype(np.float32)
+        nll = (hub + log_norm[None, :]) * w_v
+        anchor = np.where(init_lab_c[ck_m] == k, 0.0, float(lambda_init)).astype(np.float32)
+        data_cost[ck_m, k] = nll.sum(axis=1) + anchor
 
     # Pre-calcul des 8 voisins valides et poids de continuite de normale (strictement sans albedo)
     offsets = ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1))

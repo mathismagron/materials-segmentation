@@ -251,8 +251,8 @@ def _echantillonner_materiaux(
     gen: torch.Generator | None = None,
 ) -> dict[str, torch.Tensor]:
     """Echantillonne K materiaux sur des lois physiques continues larges (zero palette figee, generalisation large)."""
-    # Log10(alpha) dans [-3.05, -0.05] (rugosite r in [0.03, 0.94] : vernis/email miroir, brillant, satine, mat)
-    log_a = torch.empty(K, device=device).uniform_(-3.05, -0.05, generator=gen)
+    # Log10(alpha) dans [-2.55, -0.05] (rugosite r in [0.05, 0.94] : miroir/vernis, satine, mat)
+    log_a = torch.empty(K, device=device).uniform_(-2.55, -0.05, generator=gen)
     p_metal = float(torch.empty(1, device=device).uniform_(0.0, 0.55, generator=gen).item())
     is_metal = torch.rand(K, device=device, generator=gen) < p_metal
     f0_d = torch.empty((K, 1), device=device).uniform_(0.02, 0.08, generator=gen).expand(K, 3)
@@ -282,19 +282,19 @@ def _echantillonner_materiaux(
             is_metal[3] = False
             f0_rgb[2] = torch.full((3,), float(torch.empty(1, device=device).uniform_(0.025, 0.07, generator=gen).item()), device=device)
             f0_rgb[3] = torch.full((3,), float(torch.empty(1, device=device).uniform_(0.025, 0.07, generator=gen).item()), device=device)
-            log_a[2] = float(torch.empty(1, device=device).uniform_(-3.05, -1.55, generator=gen).item())
+            log_a[2] = float(torch.empty(1, device=device).uniform_(-2.55, -1.55, generator=gen).item())
             log_a[3] = float(torch.empty(1, device=device).uniform_(-1.30, -0.70, generator=gen).item())
         if K >= 5 and (not include_relief):
             is_metal[4] = False
             f0_rgb[4] = torch.full((3,), float(torch.empty(1, device=device).uniform_(0.025, 0.07, generator=gen).item()), device=device)
             log_a[4] = float(torch.empty(1, device=device).uniform_(-0.55, -0.05, generator=gen).item())
-    elif K >= 2 and (not include_relief) and float(torch.rand(1, device=device, generator=gen).item()) < 0.45:
-        # Contraste dielectrique miroir/brillant etroit (r in [0.03..0.18]) vs mat/satine
+    elif K >= 2 and (not include_relief) and float(torch.rand(1, device=device, generator=gen).item()) < 0.40:
+        # Contraste dielectrique brillant etroit vs mat/satine
         is_metal[0] = False
         is_metal[1] = False
         f0_rgb[0] = torch.full((3,), float(torch.empty(1, device=device).uniform_(0.025, 0.07, generator=gen).item()), device=device)
         f0_rgb[1] = torch.full((3,), float(torch.empty(1, device=device).uniform_(0.025, 0.07, generator=gen).item()), device=device)
-        log_a[0] = float(torch.empty(1, device=device).uniform_(-3.05, -1.50, generator=gen).item())
+        log_a[0] = float(torch.empty(1, device=device).uniform_(-2.55, -1.50, generator=gen).item())
         log_a[1] = float(torch.empty(1, device=device).uniform_(-0.85, -0.05, generator=gen).item())
 
     # Ecart minimal general entre deux dielectriques distincts hors micro-relief (>= 0,26 dex)
@@ -304,12 +304,12 @@ def _echantillonner_materiaux(
                 if (not is_metal[i]) and (not is_metal[j]):
                     if abs(float(log_a[i] - log_a[j])) < 0.26:
                         if log_a[j] > -1.3:
-                            log_a[j] = (log_a[i] - 0.38).clamp(-3.05, -0.05)
+                            log_a[j] = (log_a[i] - 0.38).clamp(-2.55, -0.05)
                         else:
-                            log_a[j] = (log_a[i] + 0.38).clamp(-3.05, -0.05)
+                            log_a[j] = (log_a[i] + 0.38).clamp(-2.55, -0.05)
 
-    alpha = torch.pow(10.0, log_a).clamp(0.0009, 0.89)
-    alpha = torch.where(is_metal, alpha.clamp(0.003, 0.32), alpha)
+    alpha = torch.pow(10.0, log_a).clamp(0.0025, 0.89)
+    alpha = torch.where(is_metal, alpha.clamp(0.004, 0.32), alpha)
     log_a = torch.log10(alpha)
 
     # Melange continu Lambert + Oren-Nayar + Beckmann + Clearcoat + Charlie Sheen
@@ -616,30 +616,28 @@ def _simuler_observations_et_binner(
         axe_t = torch.where(n_true[:, :1].abs() < 0.9, torch.tensor([[1.0, 0.0, 0.0]], device=device), torch.tensor([[0.0, 1.0, 0.0]], device=device))
         t1_r = F.normalize(axe_t - (axe_t * n_true).sum(dim=-1, keepdim=True) * n_true, dim=-1)
         t2_r = torch.cross(n_true, t1_r, dim=-1)
-        offs = torch.stack([
-            torch.zeros_like(t1_r),
-            0.5 * t1_r, -0.5 * t1_r, 0.5 * t2_r, -0.5 * t2_r,
-            t1_r, -t1_r, t2_r, -t2_r,
-        ], dim=1)  # [R, 9, 3]
-        n_sub = F.normalize(n_true.unsqueeze(1) + patch_span_rad * offs, dim=-1)  # [R, 9, 3]
-        nh_sub = torch.einsum("rsj,rmj->rsm", n_sub, h_true).clamp(0.0, 1.0)  # [R, 5, M]
+        offs = torch.stack([torch.zeros_like(t1_r), t1_r, -t1_r, t2_r, -t2_r], dim=1)  # [R, 5, 3]
+        n_sub = F.normalize(n_true.unsqueeze(1) + patch_span_rad * offs, dim=-1)  # [R, 5, 3]
+        nh_sub = torch.einsum("rsj,rmj->rsm", n_sub, h_true).clamp(0.0, 1.0)  # [R, 4, M]
         a_sub = alpha_r[:, None, None]
-        D_ggx_sub = _ggx_d(nh_sub, a_sub)  # [R, 5, M]
-        D_beck_sub = _beckmann_d(nh_sub, a_sub)
-        D_sub = (1.0 - beck_mix_r[:, None, None]) * D_ggx_sub + beck_mix_r[:, None, None] * D_beck_sub  # [R, 5, M]
+        D_ggx = _ggx_d(nh_sub, a_sub).mean(dim=1)  # [R, M] moyenne exacte sur le sous-cone 2 mm !
+        D_beck = _beckmann_d(nh_sub, a_sub).mean(dim=1)
+        D = (1.0 - beck_mix_r[:, None]) * D_ggx + beck_mix_r[:, None] * D_beck
         G = _smith_g1(nl_true, a_exp) * _smith_g1(nv_k_true[:, None], a_exp)
         F_rgb = _schlick(cos_d, f0_r[:, None, :])  # [R, M, 3]
+        spec_brdf = F_rgb * ((D * G) / (4.0 * nv_k_true[:, None].clamp_min(0.08))).unsqueeze(-1)
 
-        # Clearcoat optionnel par sous-normale
-        spec_cc_sub_max = torch.zeros_like(D_sub)
-        spec_cc_brdf = torch.zeros_like(F_rgb)
+        # Clearcoat optionnel (egalement integre sur les 4 sous-normales)
         if (clearcoat_r > 0).any():
-            D_cc_sub = _ggx_d(nh_sub, alpha_cc_r[:, None, None])
+            D_cc = _ggx_d(nh_sub, alpha_cc_r[:, None, None]).mean(dim=1)
             G_cc = _smith_g1(nl_true, alpha_cc_r[:, None]) * _smith_g1(nv_k_true[:, None], alpha_cc_r[:, None])
             F_cc = _schlick(cos_d, torch.full((R, 1, 3), 0.04, device=device))
-            cc_fac_sub = clearcoat_r[:, None, None] * (D_cc_sub * G_cc.unsqueeze(1)) / (4.0 * nv_k_true[:, None, None].clamp_min(0.08))
-            spec_cc_sub_max = cc_fac_sub * F_cc.amax(dim=-1).unsqueeze(1)
-            spec_cc_brdf = F_cc * cc_fac_sub.mean(dim=1).unsqueeze(-1)
+            spec_brdf = spec_brdf + clearcoat_r[:, None, None] * F_cc * ((D_cc * G_cc) / (4.0 * nv_k_true[:, None].clamp_min(0.08))).unsqueeze(-1)
+
+        # Sheen Charlie pour textiles mats
+        if (sheen_r > 0).any():
+            sh_val = _charlie_sheen(nh_true, torch.full((R, 1), 0.5, device=device))
+            spec_brdf = spec_brdf + (sheen_r[:, None] * sh_val * nl_true).unsqueeze(-1) * 0.06
 
         # Diffus : Oren-Nayar + attenuation Principled (1 - F) ; nul sur conducteurs purs
         f_on = _oren_nayar(nl_true, nv_k_true[:, None], lv_cos, sigma_on_r[:, None])
@@ -647,46 +645,36 @@ def _simuler_observations_et_binner(
         diff_scale = torch.where(is_metal_r, torch.zeros(R, device=device), torch.ones(R, device=device))
         diff_brdf = (diff_scale[:, None, None] * (rho_d[:, None, :] / math.pi) * (f_on * att_princ * nl_true).unsqueeze(-1))
 
-        # Saturation EXR exacte par sous-normale (inegalite de Jensen : E[sat(I_sub)] != sat(E[I_sub]) !)
-        # Reproduit fidelement la saturation partielle (10-40 % en bin 0, 0 % en bin 1..6) d'un email/vernis miroir r = 0,03..0,07 !
-        seuil_s = seuil_sat_phys
-        if ok_geom.any():
-            ss_b_k = (seuil_s * nv_k_est[:, None]) / (E.clamp_min(1e-6) * exp_scale)
-            ss_brut_samples.append(ss_b_k[ok_geom][:2048])
-        scale_i = (E * gain_err[None, :] * exp_scale).unsqueeze(1)  # [R, 1, M]
-        spec_sub_max = F_rgb.amax(dim=-1).unsqueeze(1) * (D_sub * G.unsqueeze(1)) / (4.0 * nv_k_true[:, None, None].clamp_min(0.08))
-        I_sub_max = (diff_brdf.amax(dim=-1).unsqueeze(1) + spec_sub_max + spec_cc_sub_max) * scale_i * led_tint.amax()
-        curv_boost = 1.0 + 3.0 * (courbure - 0.04).clamp_min(0.0)
-        sig_sub = torch.sqrt((noise_a + noise_b * I_sub_max.clamp_min(0.0)).clamp_min(1e-10)) * curv_boost[:, None, None]
-        p_sat_sub = torch.sigmoid(1.7 * (I_sub_max - seuil_s) / sig_sub.clamp_min(1e-5))  # [R, 5, M]
-        p_sat = p_sat_sub.mean(dim=1)  # [R, M] fraction exacte de pixels satures dans la region !
-        # Moyenne exacte des sous-normales NON saturees (evite qu'un pic miroir sature n'ecrase les 4 autres sous-normales)
-        w_ns_sub = (1.0 - p_sat_sub).clamp_min(1e-4)
-        D_ns = (D_sub * w_ns_sub).sum(dim=1) / w_ns_sub.sum(dim=1)  # [R, M]
-        spec_brdf = F_rgb * ((D_ns * G) / (4.0 * nv_k_true[:, None].clamp_min(0.08))).unsqueeze(-1) + spec_cc_brdf
-
-        # Sheen Charlie pour textiles mats
-        if (sheen_r > 0).any():
-            sh_val = _charlie_sheen(nh_true, torch.full((R, 1), 0.5, device=device))
-            spec_brdf = spec_brdf + (sheen_r[:, None] * sh_val * nl_true).unsqueeze(-1) * 0.06
-
-        # Inter-reflexions de cavite D->D et D->S
+        # Inter-reflexions de cavite D->D et D->S (type s07_bol)
         rad_phys = diff_brdf + spec_brdf
         if is_cavity.any():
             occ_c = (1.0 - ao)[:, None, None]  # [R, 1, 1]
+            # D->D : rebond diffus ambiant proportionnel a (1 - AO) * rho_d * cav_rho
             dd_bounce = occ_c * (rho_d[:, None, :] / math.pi) * cav_rho[None, None, :] * (0.45 * nl_true.mean(dim=1, keepdim=True)).unsqueeze(-1)
+            # D->S : rebond speculaire dans le cone miroir de la paroi opposee
             ds_bounce = occ_c * F_rgb * cav_rho[None, None, :] * (0.18 / (alpha_r[:, None] + 0.15)).clamp(0.0, 1.2).unsqueeze(-1) * 0.05
             rad_phys = rad_phys + torch.where(is_cavity[:, None, None], dd_bounce + ds_bounce, torch.zeros_like(rad_phys))
 
-        # Radiance capteur non saturee avec echelle, gains LED residuels, teinte LED, bruit heteroscedastique et diffusion scanner
+        # Radiance capteur avec echelle, gains LED residuels, teinte LED, bruit heteroscedastique et diffusion residuelle scanner
+        # (reproduit `sigma_diffus` jusqu'a ~0,20 sur objets scannes reels comme `moka_pot` et `sneakers`)
         I_clean = (rad_phys * E.unsqueeze(-1) * gain_err[None, :, None] * led_tint[None, None, :]) * exp_scale
         if scatter_rel > 0.0:
             sc_mul = (1.0 + torch.randn((R, M, 1), device=device, generator=gen) * scatter_rel).clamp(0.45, 1.75)
             I_clean = I_clean * sc_mul
+        curv_boost = 1.0 + 3.0 * (courbure - 0.04).clamp_min(0.0)
         sig_px = torch.sqrt((noise_a + noise_b * I_clean.clamp_min(0.0)).clamp_min(1e-10)) * curv_boost[:, None, None]
+        I_noisy = I_clean + torch.randn(I_clean.shape, device=device, generator=gen) * (sig_px / torch.sqrt(n_eff[:, None, None]))
+
+        # Saturation EXR (proportion d'observations saturees dans la region, seuil capteur fixe 0.90)
+        seuil_s = seuil_sat_phys
+        if ok_geom.any():
+            ss_b_k = (seuil_s * nv_k_est[:, None]) / (E.clamp_min(1e-6) * exp_scale)
+            ss_brut_samples.append(ss_b_k[ok_geom][:2048])
+        # Sur un pixel, saturation si I_clean + bruit_px >= seuil_s (modele probit lisse par region)
+        z_sat_prob = (I_clean.amax(dim=-1) - seuil_s) / sig_px.mean(dim=-1).clamp_min(1e-5)
+        p_sat = torch.sigmoid(1.7 * z_sat_prob)
         sat_cnt = torch.minimum(torch.round(p_sat * n_eff[:, None]).clamp_min(0.0), n_eff[:, None])
         ns_cnt = (n_eff[:, None] - sat_cnt).clamp_min(0.0)
-        I_noisy = I_clean + torch.randn(I_clean.shape, device=device, generator=gen) * (sig_px / torch.sqrt(ns_cnt.clamp_min(1.0).unsqueeze(-1)))
         pic = ok_geom & (sat_cnt > 0)
         valide_ns = ok_geom & (ns_cnt > 0) & (I_noisy.amax(dim=-1) < seuil_s * 1.05)
 
@@ -925,7 +913,7 @@ def generer_graphe_entrainement(
         drift = drift + drift_extra
 
     # Parametres par region (incluant la derive continue de rugosite intra-materiau)
-    log_a_r = (mats["log_a"][mat_id] + drift).clamp(-3.1, -0.05)
+    log_a_r = (mats["log_a"][mat_id] + drift).clamp(-2.6, -0.05)
     alpha_r = torch.pow(10.0, log_a_r)
     f0_r = mats["f0_rgb"][mat_id]
     sigma_on_r = mats["sigma_on"][mat_id]
@@ -999,17 +987,13 @@ def generer_graphe_entrainement(
         scatter_rel = 0.0
     noise_a = 1.5e-6 * kappa_noise
     noise_b = 3.0e-3 * kappa_noise
-    # Erreur de normale bimodale realiste : propre (0,0-0,45 deg) sur surfaces lisses/CAO, bruitee (0,6-5,5 deg) sur scans reels !
+    # Erreur de normale realiste : derive spatiale lisse (0.3-2.5 deg, jusqu'a 5 deg sur 15% des graphes) + faible bruit local (0.2-0.8 deg)
     p_n = (pts - pts.mean(dim=0, keepdim=True)) / pts.std(dim=0, keepdim=True).clamp_min(1.0)
-    if est_scanner_reel:
-        sig_smooth_deg = float(torch.empty(1, device=device).uniform_(2.5, 5.5, generator=gen).item()) if float(torch.rand(1, device=device, generator=gen).item()) < 0.35 else float(torch.empty(1, device=device).uniform_(0.6, 2.2, generator=gen).item())
-        sig_jit_deg = float(torch.empty(1, device=device).uniform_(0.25, 0.90, generator=gen).item())
-    else:
-        sig_smooth_deg = float(torch.empty(1, device=device).uniform_(0.0, 0.45, generator=gen).item())
-        sig_jit_deg = float(torch.empty(1, device=device).uniform_(0.0, 0.25, generator=gen).item())
+    sig_smooth_deg = float(torch.empty(1, device=device).uniform_(2.5, 5.5, generator=gen).item()) if float(torch.rand(1, device=device, generator=gen).item()) < 0.15 else float(torch.empty(1, device=device).uniform_(0.2, 1.8, generator=gen).item())
     w_freq = torch.randn((3, 3), device=device, generator=gen) * 1.5
     phase = torch.rand((1, 3), device=device, generator=gen) * 6.28
     smooth_n = torch.sin(p_n @ w_freq + phase) * math.radians(sig_smooth_deg)
+    sig_jit_deg = float(torch.empty(1, device=device).uniform_(0.15, 0.85, generator=gen).item())
     normal_noise_r = smooth_n + torch.randn((R, 3), device=device, generator=gen) * math.radians(sig_jit_deg)
 
     # Albedos diffus (original + jumeau recolore P1) incluant des dielectriques tres sombres (plastique noir moka_pot rho ~ 0.01..0.04)

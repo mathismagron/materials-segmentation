@@ -278,3 +278,86 @@ def test_raffinement_corridor_pixels_noop_homogene_et_bande_fine() -> None:
     iou_b = inter / max(union, 1)
     assert iou_b >= 0.95, f"IoU corridor trop basse : {iou_b}"
     assert (out_b[masque] >= 0).all()
+
+    # 3. Invariant d'ancrage sur pixels aveugles (lambda_potts < lambda_init) : un pixel NaN ne s'erode jamais
+    pp_blind = np.full((H * W, 11), np.nan, dtype=np.float32)
+    pp_blind[:, 8:11] = np.array([0.0, 0.0, 1.0], dtype=np.float32)
+    d_blind = DonneesRegions(
+        n_regions=2, n_tranches=B,
+        tranches_centres_deg=d_dummy.tranches_centres_deg,
+        tranches_bornes_deg=d_dummy.tranches_bornes_deg,
+        poids_px=d_dummy.poids_px, centres_3d=d_dummy.centres_3d,
+        normales_moy=d_dummy.normales_moy, courbure_locale=d_dummy.courbure_locale,
+        aretes=d_dummy.aretes, longueurs_aretes=d_dummy.longueurs_aretes,
+        exces_rvb=d_dummy.exces_rvb, exces_brut_rvb=d_dummy.exces_brut_rvb,
+        poids_ang=d_dummy.poids_ang, compte_ang=d_dummy.compte_ang,
+        compte_sature=d_dummy.compte_sature, taux_sature=d_dummy.taux_sature,
+        chi_spec=d_dummy.chi_spec, poids_chi=d_dummy.poids_chi,
+        albedo_rvb=d_dummy.albedo_rvb, albedo_lab=d_dummy.albedo_lab,
+        gains_led=d_dummy.gains_led, sigma_diffus=0.06,
+        masque=masque, pix_phot=pp_blind.astype(np.float16), pix_yx=pix_yx, meta={"pas_mm": 0.5},
+    )
+    out_blind = _raffiner_pixels_corridor(pred_init, d_blind, cfg)
+    assert out_blind is not None and np.array_equal(out_blind, pred_init)
+
+
+def test_garde_saturation_bin0_miroir_mat_et_metal_speculaire() -> None:
+    """Verifie le test binomial bin 0 non ecrase : separe miroir vs mat, ne coupe jamais un metal speculaire."""
+    from reseau_regions.solveur import _rag2_non_local
+
+    torch.manual_seed(0)
+    modele = RegionPhysGNN()
+    modele.eval()
+    B = len(TRANCHES_DEFAUT)
+
+    def _construire_paire(sat_a: int, ex0_a: float, ex1_a: float, sat_b: int, ex0_b: float, ex1_b: float) -> DonneesRegions:
+        R = 12  # 6 regions dans chaque macro-cluster (>= 4 regions, >= 120 px)
+        c_ang = np.full((R, 2, B), 40, dtype=np.int32)
+        c_sat = np.zeros((R, 2, B), dtype=np.int32)
+        c_sat[:6, :, 0] = sat_a
+        c_sat[6:, :, 0] = sat_b
+        ct = (c_ang + c_sat).astype(np.float64)
+        ts = np.divide(c_sat, np.maximum(ct, 1.0))
+        ex = np.zeros((R, 2, B, 3), dtype=np.float64)
+        ex[:6, :, 0, :] = ex0_a
+        ex[:6, :, 1, :] = ex1_a
+        ex[6:, :, 0, :] = ex0_b
+        ex[6:, :, 1, :] = ex1_b
+        return DonneesRegions(
+            n_regions=R, n_tranches=B,
+            tranches_centres_deg=np.array([(a + b) / 2 for a, b in TRANCHES_DEFAUT]),
+            tranches_bornes_deg=np.array(TRANCHES_DEFAUT),
+            poids_px=np.full(R, 40.0),
+            centres_3d=np.stack([np.arange(R, dtype=float) * 2.0, np.zeros(R), np.zeros(R)], axis=1),
+            normales_moy=np.tile([[0.0, 0.0, 1.0]], (R, 1)),
+            courbure_locale=np.zeros(R),
+            aretes=np.zeros((0, 2), dtype=np.int32),
+            longueurs_aretes=np.zeros(0),
+            exces_rvb=ex,
+            exces_brut_rvb=ex * 0.02,
+            poids_ang=np.full((R, 2, B), 40.0),
+            compte_ang=c_ang,
+            compte_sature=c_sat,
+            taux_sature=ts,
+            chi_spec=np.zeros((R, 2, 2)),
+            poids_chi=np.zeros((R, 2)),
+            albedo_rvb=np.full((R, 3), 0.4),
+            albedo_lab=np.full((R, 3), 50.0),
+            gains_led=np.ones(20),
+            sigma_diffus=0.02,
+            meta={"mode_decoupage": "geo"},
+        )
+
+    lab_init = np.array([0] * 6 + [1] * 6, dtype=np.int32)
+    z_ident = np.tile(np.array([[1.0, 0.0, 0.0, 0.0]], dtype=np.float64), (12, 1))
+    # 1. Miroir (27 % sat bin 0, 180 sat / 660 obs -> z ~ 12,4, p_mir ~ 0,69) vs Mat (0 % sat, exces 0,1) -> K = 2 a tau = 0,65
+    d_mir_mat = _construire_paire(sat_a=15, ex0_a=1.5, ex1_a=0.05, sat_b=0, ex0_b=0.1, ex1_b=0.1)
+    cfg_test = ConfigSolveur(tau_loc=0.65, tau_glob=0.65, poids_emb_glob=0.0)
+    lab_mm, _ = _rag2_non_local(modele, d_mir_mat, lab_init, z_ident, np.zeros(0), np.zeros(0), cfg_test)
+    assert len(np.unique(lab_mm)) == 2, "Le test binomial bin 0 doit separer miroir (>= 10 % sat) et mat (0 % sat)"
+
+    # 2. Metal brillant (27 % sat) vs meme metal juste sous saturation (0 % sat mais ex0 = 35, ex1 = 28 >= 8 sigma) :
+    # au MEME tau = 0,65, le test binomial ne doit PAS forcer de coupure (lo_non_spec == False -> K = 1)
+    d_met = _construire_paire(sat_a=15, ex0_a=55.0, ex1_a=35.0, sat_b=0, ex0_b=35.0, ex1_b=28.0)
+    lab_met, _ = _rag2_non_local(modele, d_met, lab_init, z_ident, np.zeros(0), np.zeros(0), cfg_test)
+    assert len(np.unique(lab_met)) == 1, "Le test binomial ne doit pas separer deux facettes speculaires >= 8 sigma"
