@@ -29,9 +29,16 @@ from scipy import ndimage
 from scipy.spatial import cKDTree
 
 from donnees import evaluation as eval_socle
+from matseg.echelle import ECHELLE_RVB
 from matseg.mesures import racine
-from matseg.sources import BANC
-from matseg.types_regions import ConfigFusion, ConfigPhotometrie, DonneesRegions, ResultatFusion
+from matseg.sources import BANC, assurer
+from matseg.types_regions import (
+    GARDE_VERITE,
+    ConfigFusion,
+    ConfigPhotometrie,
+    DonneesRegions,
+    ResultatFusion,
+)
 
 SORTIE_DEFAUT = Path("runs/E080")
 VUES_DEFAUT: tuple[int, ...] = (1, 8)
@@ -43,6 +50,7 @@ MODE_DECOUPAGE_VARIANTE: dict[str, str] = {
     "C": "geo",
     "D": "geo_albedo",
 }
+ECHELLE_RVB_DEFAUT: tuple[float, float, float] = tuple(float(x) for x in ECHELLE_RVB)
 
 # Scenes gelees du protocole S30 / E080.
 # `plate` et `straw_hat` sont strictement reserves a E082 et interdits ici.
@@ -58,7 +66,7 @@ SCENES_EVAL: tuple[tuple[str, str, str], ...] = (
     ("martine", "moka_pot", "d8"),
 )
 SCENES_INTERDITES: frozenset[str] = frozenset({"plate", "straw_hat"})
-SCENES_HOMOGENES: frozenset[str] = frozenset({"rock", "s04_facettes", "s06b_rugosite_variable"})
+SCENES_HOMOGENES: frozenset[str] = frozenset({"s04_facettes", "s06b_rugosite_variable"})
 SCENES_MULTI: frozenset[str] = frozenset({
     "s01_sphere_coupee",
     "s03_croisement",
@@ -124,43 +132,62 @@ def calibrer_seuils_hors_banc(
     return _calibrer(donnees_rock, donnees_spheres=donnees_spheres, cfg_base=cfg_base)
 
 
-# ---------------------------------------------------------------- garde anti-fuite verite/
+# ---------------------------------------------------------------- garde anti-fuite verite/ et JSON sur
 
-class _GardeVerite:
-    """Interdit toute ouverture de chemin `verite/` pendant la calibration et la prediction."""
-
-    def __init__(self) -> None:
-        self.actif = False
-        self.ouvertures: list[str] = []
-        self._installe = False
-
-    def _hook(self, event: str, args: tuple[Any, ...]) -> None:
-        if not self.actif:
-            return
-        if event in ("open", "os.listdir", "os.scandir") and args:
-            chemin = str(args[0]).replace("\\", "/").lower()
-            if "/verite/" in chemin or chemin.endswith("/verite"):
-                self.ouvertures.append(chemin)
-                raise RuntimeError(f"Fuite verite/ detectee hors notation : {chemin}")
-
-    def __enter__(self) -> "_GardeVerite":
-        if not self._installe:
-            sys.addaudithook(self._hook)
-            self._installe = True
-        self.ouvertures.clear()
-        self.actif = True
-        return self
-
-    def __exit__(self, *_: Any) -> None:
-        self.actif = False
+_GARDE = GARDE_VERITE
 
 
-_GARDE = _GardeVerite()
+def _nettoyer_json(obj: Any) -> Any:
+    """Convertit recursivement les types numpy, Path et NaN/inf en types JSON stricts."""
+    if obj is None or isinstance(obj, (str, bool)):
+        return obj
+    if isinstance(obj, (np.bool_,)):
+        return bool(obj)
+    if isinstance(obj, (int, np.integer)):
+        return int(obj)
+    if isinstance(obj, (float, np.floating)):
+        v = float(obj)
+        return v if math.isfinite(v) else None
+    if isinstance(obj, Path):
+        return str(obj)
+    if isinstance(obj, np.ndarray):
+        if obj.size > 64:
+            fini = np.isfinite(obj.astype(np.float64, copy=False))
+            moy = float(np.mean(obj.astype(np.float64, copy=False)[fini])) if fini.any() else None
+            return {"shape": list(obj.shape), "dtype": str(obj.dtype), "mean": moy}
+        return _nettoyer_json(obj.tolist())
+    if isinstance(obj, dict):
+        return {str(k): _nettoyer_json(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_nettoyer_json(v) for v in obj]
+    return str(obj)
+
+
+def _ecrire_json_atomique(chemin: Path, payload: Any) -> None:
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    propre = _nettoyer_json(payload)
+    texte = json.dumps(propre, indent=2, allow_nan=False)
+    tmp = chemin.with_name(f"{chemin.name}.{os.getpid()}.tmp")
+    tmp.write_text(texte, encoding="utf-8")
+    os.replace(tmp, chemin)
 
 
 def _verifier_scene_autorisee(objet: str) -> None:
     if objet in SCENES_INTERDITES:
         raise ValueError(f"Scene interdite en E080 (reservee a E082) : {objet}")
+
+
+def _valider_vues(vues: Sequence[int]) -> tuple[int, ...]:
+    propres: list[int] = []
+    for v in vues:
+        vi = int(v)
+        if vi <= 0:
+            raise ValueError(f"Nombre de vues invalide : {v}. Attendu entier strictement positif.")
+        if vi not in propres:
+            propres.append(vi)
+    if not propres:
+        raise ValueError("Au moins un nombre de vues doit etre demande.")
+    return tuple(propres)
 
 
 def _valider_variantes(variantes: Sequence[str]) -> tuple[str, ...]:
@@ -191,55 +218,6 @@ def _selectionner_scenes(filtre: Sequence[str] | None) -> tuple[tuple[str, str, 
         if par_nom[nom] not in choisies:
             choisies.append(par_nom[nom])
     return tuple(choisies)
-
-
-# ---------------------------------------------------------------- spheres optionnelles hors banc
-
-def _spheres_locales_disponibles() -> list[str]:
-    """Repere les spheres de calibration deja presentes sur disque, sans jamais telecharger."""
-    if "MATERIALS_SEG_DATA" not in os.environ:
-        return []
-    base = racine()
-    presentes: list[str] = []
-    for cas in ("lambertian", "specular"):
-        d_reduit = base / "derived" / "spheres" / f"{cas}_d4"
-        d_calib = base / "martine" / "calibration" / "spheres" / cas
-        has_reduit = d_reduit.is_dir() and any(d_reduit.glob("vue_*.npz"))
-        has_calib = d_calib.is_dir() and (d_calib / "sphere.json").is_file()
-        if has_reduit or has_calib:
-            presentes.append(cas)
-    return presentes
-
-
-def _charger_spheres_optionnelles(
-    n_vues: int,
-    pose_cible: int,
-    cfg: ConfigPhotometrie,
-    cache_dir: Path | None,
-) -> tuple[list[DonneesRegions], list[str]]:
-    """Lit les spheres de calibration si deja sur disque, sans bloquer si absentes ou incompatibles."""
-    dispo = _spheres_locales_disponibles()
-    if not dispo:
-        return [], []
-    spheres: list[DonneesRegions] = []
-    noms: list[str] = []
-    for cas in dispo:
-        nom = f"sphere_{cas}"
-        try:
-            donnees = extraire_regions_scene(
-                jeu="martine",
-                objet=nom,
-                tier="d4",
-                n_vues=n_vues,
-                pose_cible=pose_cible,
-                cfg=cfg,
-                cache_dir=cache_dir,
-            )
-            spheres.append(donnees)
-            noms.append(nom)
-        except Exception:
-            continue
-    return spheres, noms
 
 
 # ---------------------------------------------------------------- temoin couleur (k-means calibre sur rock)
@@ -287,7 +265,7 @@ def _kmeans_manquants_un_k(
                 centre[0, j] = float(np.sum(w_obs[m] * X_obs[m, j]) / np.sum(w_obs[m]))
         d2 = _dist_manquantes(X_obs, centre)[:, 0]
         ok = np.isfinite(d2)
-        dist = float(np.sum(w_obs[ok] * d2[ok]) / max(float(np.sum(w_obs[ok])), 1e-12)) if ok.any() else 0.0
+        dist = float(np.sum(w_obs[ok] * d2[ok]) / max(w_tot, 1e-12)) if ok.any() else 0.0
         labels = np.full(n, -1, dtype=np.int32)
         labels[obs] = 0
         return labels, dist
@@ -412,9 +390,10 @@ def _propager_labels_regions(labels: np.ndarray, aretes: np.ndarray, centres_3d:
 
 
 def _features_couleur(donnees: DonneesRegions) -> np.ndarray:
-    if donnees.albedo_lab is not None and np.isfinite(donnees.albedo_lab).any():
-        return np.asarray(donnees.albedo_lab, dtype=np.float64)
-    return np.asarray(donnees.albedo_rvb, dtype=np.float64)
+    """Extrait l'espace couleur unique CIELab pour le temoin couleur (sans melange Lab/RVB)."""
+    if donnees.albedo_lab is None:
+        raise ValueError("albedo_lab absent pour le temoin couleur")
+    return np.asarray(donnees.albedo_lab, dtype=np.float64)
 
 
 def _calibrer_lambda_couleur(donnees_rock: DonneesRegions) -> tuple[float, list[float]]:
@@ -463,15 +442,22 @@ def _projeter_valeurs_regions(
     if reg.shape != (h, w):
         raise ValueError(f"Formes incompatibles entre carte_regions {reg.shape} et masque {m.shape}")
     out = np.full((h, w), defaut, dtype=dtype)
-    ok = m & (reg >= 0) & (reg < len(valeurs))
+    val_arr = np.asarray(valeurs, dtype=dtype)
+    if (reg >= 0).any() and int(reg.max()) >= len(val_arr):
+        raise ValueError(f"Taille de valeurs ({len(val_arr)}) insuffisante pour carte_regions (max={int(reg.max())})")
+    ok = m & (reg >= 0)
     if ok.any():
-        out[ok] = np.asarray(valeurs, dtype=dtype)[reg[ok]]
+        out[ok] = val_arr[reg[ok]]
     return out
 
 
 def _extraire_rgb_moy(donnees: DonneesRegions, masque: np.ndarray) -> np.ndarray:
-    """Recupere l'image RGB moyenne depuis `meta` ou la reconstruit depuis `albedo_rvb`."""
+    """Recupere l'image RGB moyenne depuis `donnees.rgb_moy`, `meta` ou `albedo_rvb`."""
     h, w = masque.shape
+    if donnees.rgb_moy is not None:
+        arr = np.asarray(donnees.rgb_moy, dtype=np.float32)
+        if arr.shape == (h, w, 3):
+            return arr
     meta_rgb = donnees.meta.get("rgb_moy") if isinstance(donnees.meta, dict) else None
     if meta_rgb is not None:
         arr = np.asarray(meta_rgb, dtype=np.float32)
@@ -491,12 +477,16 @@ def _construire_config_fusion(
     variante: str,
     seuils: dict[str, Any],
     device: str,
-) -> ConfigFusion:
+) -> tuple[ConfigFusion, list[str]]:
     kwargs: dict[str, Any] = {"variante_albedo": variante, "device": device}
+    ignorees: list[str] = []
     for cle, val in seuils.items():
         if cle in _CHAMPS_CONFIG_FUSION and cle not in ("variante_albedo", "device"):
-            kwargs[cle] = val
-    return ConfigFusion(**kwargs)
+            if val is not None:
+                kwargs[cle] = val
+        elif cle not in ("variante_albedo", "device"):
+            ignorees.append(str(cle))
+    return ConfigFusion(**kwargs), sorted(ignorees)
 
 
 # ---------------------------------------------------------------- metriques (notation seule)
@@ -562,21 +552,38 @@ def conservation_decoupage(carte_reg: np.ndarray, gt: np.ndarray, garder: np.nda
     }
 
 
-def charger_verite_pose(jeu: str, objet: str, tier: str = "d8", pose: int = 0) -> tuple[np.ndarray, np.ndarray]:
+def charger_verite_pose(
+    jeu: str, objet: str, tier: str = "d8", pose: int = 0
+) -> tuple[np.ndarray, np.ndarray, dict[str, Any]]:
     """Lit `materiau.png` et `purete.png` de la pose cible (notation et figures uniquement)."""
     _verifier_scene_autorisee(objet)
     base = racine() / jeu / objet / "verite"
     candidats = [base / tier / f"pose_{pose:02d}", base / f"pose_{pose:02d}"]
     dossier = next((c for c in candidats if (c / "materiau.png").exists()), None)
     if dossier is None:
+        try:
+            assurer(jeu, objet, tier, verite=True)
+        except Exception:
+            pass
+        dossier = next((c for c in candidats if (c / "materiau.png").exists()), None)
+    if dossier is None:
         raise FileNotFoundError(f"Verite introuvable pour {jeu}/{objet} pose {pose} dans {base}")
+    meta_v: dict[str, Any] = {"purete_presente": False, "materiaux_version": None}
+    mat_json = base / "materiaux.json"
+    if mat_json.is_file():
+        info_m = json.loads(mat_json.read_text(encoding="utf-8"))
+        version = info_m.get("version")
+        meta_v["materiaux_version"] = version
+        if jeu == "martine" and version is not None and int(version) < 1:
+            raise ValueError(f"Version materiaux.json < 1 pour {jeu}/{objet} : {version}")
     mat = np.asarray(Image.open(dossier / "materiau.png"))
     pur_path = dossier / "purete.png"
     if pur_path.exists():
         pur = np.asarray(Image.open(pur_path)) > 0
+        meta_v["purete_presente"] = True
     else:
         pur = (mat > 0) & (mat < 255)
-    return mat, pur
+    return mat, pur, meta_v
 
 
 # ---------------------------------------------------------------- etapes calibrer / predire / noter
@@ -589,12 +596,13 @@ def calibrer(
     cache_dir: Path | None = None,
     micro_pentes: bool = False,
     pose_cible: int = 0,
+    echelle_rvb: tuple[float, float, float] | None = ECHELLE_RVB_DEFAUT,
 ) -> dict[str, Any]:
-    """Calibre les seuils hors banc sur `martine/rock` d8 (plus spheres locales si presentes)."""
+    """Calibre les seuils hors banc de maniere deterministe sur `martine/rock` d8."""
     dossier = Path(dossier)
     dossier.mkdir(parents=True, exist_ok=True)
     vars_ok = _valider_variantes(variantes)
-    vues_ok = tuple(int(v) for v in vues)
+    vues_ok = _valider_vues(vues)
     modes_requis = ["geo"]
     if any(MODE_DECOUPAGE_VARIANTE[v] == "geo_albedo" for v in vars_ok):
         modes_requis.append("geo_albedo")
@@ -611,6 +619,7 @@ def calibrer(
         "variantes": list(vars_ok),
         "device": device,
         "micro_pentes": bool(micro_pentes),
+        "echelle_rvb": list(echelle_rvb) if echelle_rvb is not None else None,
         "spheres_utilisees": [],
         "seuils": {},
         "lambda_couleur": {},
@@ -618,17 +627,16 @@ def calibrer(
     }
 
     with _GARDE:
-        spheres_vues: set[str] = set()
         for v in vues_ok:
             sv = str(v)
             cal["seuils"][sv] = {}
             rock_par_mode: dict[str, DonneesRegions] = {}
-            spheres_par_mode: dict[str, list[DonneesRegions]] = {}
 
             for mode in modes_requis:
                 cfg_photo = ConfigPhotometrie(
                     mode_decoupage=mode,
                     calculer_micro_pentes=bool(micro_pentes),
+                    echelle_rvb=echelle_rvb,
                 )
                 rock_par_mode[mode] = extraire_regions_scene(
                     jeu=jeu,
@@ -639,9 +647,6 @@ def calibrer(
                     cfg=cfg_photo,
                     cache_dir=cache_dir,
                 )
-                sp_list, sp_noms = _charger_spheres_optionnelles(v, pose_cible, cfg_photo, cache_dir)
-                spheres_par_mode[mode] = sp_list
-                spheres_vues.update(sp_noms)
 
             lam_c, ds_c = _calibrer_lambda_couleur(rock_par_mode["geo"])
             cal["lambda_couleur"][sv] = lam_c
@@ -652,27 +657,14 @@ def calibrer(
                 cfg_base = ConfigFusion(variante_albedo=var, device=device)
                 seuils_bruts = calibrer_seuils_hors_banc(
                     rock_par_mode[mode],
-                    donnees_spheres=spheres_par_mode[mode] or None,
+                    donnees_spheres=None,
                     cfg_base=cfg_base,
                 )
-                cal["seuils"][sv][var] = {
-                    str(k): (
-                        int(val)
-                        if isinstance(val, (int, np.integer)) and not isinstance(val, bool)
-                        else float(val)
-                        if isinstance(val, (float, np.floating))
-                        else val
-                    )
-                    for k, val in dict(seuils_bruts).items()
-                }
-        cal["spheres_utilisees"] = sorted(spheres_vues)
+                cal["seuils"][sv][var] = _nettoyer_json(dict(seuils_bruts))
 
     cal["verite_open_count"] = len(_GARDE.ouvertures)
     cal["duree_s"] = float(time.perf_counter() - t0)
-    (dossier / "calibration.json").write_text(
-        json.dumps(cal, indent=2, allow_nan=False),
-        encoding="utf-8",
-    )
+    _ecrire_json_atomique(dossier / "calibration.json", cal)
     return cal
 
 
@@ -683,14 +675,34 @@ def predire(
     scenes: Sequence[str] | None = None,
     device: str = "cpu",
     cache_dir: Path | None = None,
-    micro_pentes: bool = False,
-    pose_cible: int = 0,
+    micro_pentes: bool | None = None,
+    pose_cible: int | None = None,
 ) -> dict[str, Any]:
     """Produit et gele les cartes de segmentation pour les variantes S30 et temoins sans lire `verite/`."""
     dossier = Path(dossier)
     cal = json.loads((dossier / "calibration.json").read_text(encoding="utf-8"))
-    vues_ok = tuple(int(v) for v in (vues if vues is not None else cal["vues"]))
+    vues_ok = _valider_vues(vues if vues is not None else cal["vues"])
     vars_ok = _valider_variantes(variantes if variantes is not None else cal["variantes"])
+    pose_cal = int(cal.get("pose_cible", 0))
+    pose_eff = pose_cal if pose_cible is None else int(pose_cible)
+    if pose_eff != pose_cal:
+        raise ValueError(f"pose_cible ({pose_eff}) differente de calibration.json ({pose_cal})")
+    mp_cal = bool(cal.get("micro_pentes", False))
+    mp_eff = mp_cal if micro_pentes is None else bool(micro_pentes)
+    if mp_eff != mp_cal:
+        raise ValueError(f"micro_pentes ({mp_eff}) different de calibration.json ({mp_cal})")
+    for v in vues_ok:
+        sv = str(v)
+        if sv not in cal.get("seuils", {}) or sv not in cal.get("lambda_couleur", {}):
+            raise ValueError(f"Vue V={v} absente de calibration.json (disponibles: {sorted(cal.get('seuils', {}))})")
+        for var in vars_ok:
+            if var not in cal["seuils"][sv]:
+                raise ValueError(f"Variante {var} absente pour V={v} dans calibration.json")
+
+    echelle_cal = cal.get("echelle_rvb")
+    echelle_rvb: tuple[float, float, float] | None = (
+        tuple(float(x) for x in echelle_cal) if echelle_cal is not None else None
+    )
     cibles = _selectionner_scenes(scenes)
 
     modes_requis = ["geo"]
@@ -704,8 +716,9 @@ def predire(
         "variantes": list(vars_ok),
         "temoins": list(TEMOINS),
         "device": device,
-        "micro_pentes": bool(micro_pentes),
-        "pose_cible": int(pose_cible),
+        "micro_pentes": mp_eff,
+        "pose_cible": pose_eff,
+        "echelle_rvb": list(echelle_rvb) if echelle_rvb is not None else None,
         "scenes": {},
         "verite_open_count": 0,
     }
@@ -719,7 +732,7 @@ def predire(
                 "jeu": jeu,
                 "objet": objet,
                 "tier": tier,
-                "pose_cible": int(pose_cible),
+                "pose_cible": pose_eff,
                 "vues": {},
             }
 
@@ -729,14 +742,15 @@ def predire(
                 for mode in modes_requis:
                     cfg_photo = ConfigPhotometrie(
                         mode_decoupage=mode,
-                        calculer_micro_pentes=bool(micro_pentes),
+                        calculer_micro_pentes=mp_eff,
+                        echelle_rvb=echelle_rvb,
                     )
                     donnees_par_mode[mode] = extraire_regions_scene(
                         jeu=jeu,
                         objet=objet,
                         tier=tier,
                         n_vues=v,
-                        pose_cible=pose_cible,
+                        pose_cible=pose_eff,
                         cfg=cfg_photo,
                         cache_dir=cache_dir,
                     )
@@ -787,7 +801,7 @@ def predire(
                     mode = MODE_DECOUPAGE_VARIANTE[var]
                     d_mode = donnees_par_mode[mode]
                     seuils_var = cal["seuils"][sv][var]
-                    cfg_fus = _construire_config_fusion(var, seuils_var, device=device)
+                    cfg_fus, cles_ignorees = _construire_config_fusion(var, seuils_var, device=device)
                     res = fusionner_regions(d_mode, cfg_fus)
 
                     if res.carte_labels is not None:
@@ -817,8 +831,9 @@ def predire(
                         "n_fusions_rag1": int(res.n_fusions_rag1),
                         "n_fusions_rag2": int(res.n_fusions_rag2),
                         "n_vetos": int(res.n_vetos),
-                        "confiance_moy": float(np.mean(res.confiance_regions)) if len(res.confiance_regions) else 0.0,
+                        "confiance_moy": float(np.nanmean(res.confiance_regions)) if len(res.confiance_regions) else 0.0,
                         "part_conducteur": float(np.mean(res.est_conducteur)) if len(res.est_conducteur) else 0.0,
+                        "cles_seuils_ignorees": cles_ignorees,
                         "diagnostics": res.diagnostics,
                     }
 
@@ -837,20 +852,20 @@ def predire(
 
             meta_scene["duree_s"] = float(time.perf_counter() - t_sc)
             manifeste["scenes"][objet] = meta_scene
+            manifeste["verite_open_count"] = len(_GARDE.ouvertures)
+            manifeste["duree_totale_s"] = float(time.perf_counter() - t_debut)
+            _ecrire_json_atomique(dossier / "predictions_manifest.json", manifeste)
             resume_v = " | ".join(
                 f"V{sv}:" + ",".join(
                     f"{var}={meta_scene['vues'][sv]['diag'][var]['k_pred_total']}" for var in vars_ok
                 )
                 for sv in meta_scene["vues"]
             )
-            print(f"[predire] {objet} ({tier}) : {meta_scene['duree_s']:.1f} s | {resume_v}")
+            print(f"[predire] {objet} ({tier}) : {meta_scene['duree_s']:.1f} s | {resume_v}", flush=True)
 
     manifeste["verite_open_count"] = len(_GARDE.ouvertures)
     manifeste["duree_totale_s"] = float(time.perf_counter() - t_debut)
-    (dossier / "predictions_manifest.json").write_text(
-        json.dumps(manifeste, indent=2, allow_nan=False),
-        encoding="utf-8",
-    )
+    _ecrire_json_atomique(dossier / "predictions_manifest.json", manifeste)
     return manifeste
 
 
@@ -864,7 +879,10 @@ def noter(dossier: Path = SORTIE_DEFAUT, pose_cible: int | None = None) -> dict[
     dossier = Path(dossier)
     manifeste = json.loads((dossier / "predictions_manifest.json").read_text(encoding="utf-8"))
     dir_pred = dossier / "predictions"
-    pose = int(manifeste.get("pose_cible", 0) if pose_cible is None else pose_cible)
+    pose_man = int(manifeste.get("pose_cible", 0))
+    if pose_cible is not None and int(pose_cible) != pose_man:
+        raise ValueError(f"pose_cible ({pose_cible}) differente du manifeste ({pose_man})")
+    pose = pose_man
     noms_variantes = tuple(TEMOINS) + tuple(manifeste.get("variantes", VARIANTES_S30))
 
     notes: dict[str, Any] = {
@@ -873,6 +891,7 @@ def noter(dossier: Path = SORTIE_DEFAUT, pose_cible: int | None = None) -> dict[
         "temoins": list(TEMOINS),
         "pose_cible": pose,
         "verite_open_count_predire": int(manifeste.get("verite_open_count", -1)),
+        "matseg_hf_revision": os.environ.get("MATSEG_HF_REVISION"),
         "scenes": {},
     }
 
@@ -880,20 +899,21 @@ def noter(dossier: Path = SORTIE_DEFAUT, pose_cible: int | None = None) -> dict[
         _verifier_scene_autorisee(objet)
         jeu = m_scene["jeu"]
         tier = m_scene["tier"]
-        gt, pure = charger_verite_pose(jeu, objet, tier=tier, pose=pose)
-        entree: dict[str, Any] = {"jeu": jeu, "tier": tier, "vues": {}}
+        gt, pure, meta_v = charger_verite_pose(jeu, objet, tier=tier, pose=pose)
+        entree: dict[str, Any] = {"jeu": jeu, "tier": tier, "verite_meta": meta_v, "vues": {}}
 
         for sv, mv in m_scene["vues"].items():
             with np.load(dir_pred / mv["fichier"]) as data:
                 masque = data["masque"].astype(bool)
-                annote = masque & (gt > 0) & (gt < 255)
-                eval_pur = annote & pure
+                gt_annote = (gt > 0) & (gt < 255)
+                gt_pur = gt_annote & pure
+                px_hors_masque = int((gt_annote & ~masque).sum())
 
                 cons: dict[str, Any] = {}
                 if "reg_geo" in data:
-                    cons["geo"] = conservation_decoupage(data["reg_geo"], gt, annote)
+                    cons["geo"] = conservation_decoupage(data["reg_geo"], gt, gt_annote & masque)
                 if "reg_geo_albedo" in data:
-                    cons["geo_albedo"] = conservation_decoupage(data["reg_geo_albedo"], gt, annote)
+                    cons["geo_albedo"] = conservation_decoupage(data["reg_geo_albedo"], gt, gt_annote & masque)
 
                 vars_out: dict[str, Any] = {}
                 for nv in noms_variantes:
@@ -901,8 +921,9 @@ def noter(dossier: Path = SORTIE_DEFAUT, pose_cible: int | None = None) -> dict[
                     if cle_pred not in data:
                         continue
                     pred = data[cle_pred]
-                    couv = float((pred[masque] >= 0).mean()) if masque.any() else 1.0
-                    p_sel, g_sel = pred[eval_pur], gt[eval_pur]
+                    couv_masque = float((pred[masque] >= 0).mean()) if masque.any() else 1.0
+                    couv_gt = float((pred[gt_annote] >= 0).mean()) if gt_annote.any() else 1.0
+                    p_sel, g_sel = pred[gt_pur], gt[gt_pur]
 
                     if p_sel.size > 0:
                         miou_h, par_cls, _ = eval_socle.miou_hongrois(p_sel, g_sel)
@@ -912,9 +933,9 @@ def noter(dossier: Path = SORTIE_DEFAUT, pose_cible: int | None = None) -> dict[
                     else:
                         miou_h, par_cls, miou_s, ari_v, nmi_v = 0.0, {}, 0.0, 0.0, 0.0
 
-                    # Frontieres sur `masque & (gt > 0) & (gt < 255)` SANS `purete`
-                    fr_1 = _sanitiser_f1(eval_socle.f1_frontieres(pred, gt, garder=annote, tolerance=1))
-                    fr_2 = _sanitiser_f1(eval_socle.f1_frontieres(pred, gt, garder=annote, tolerance=2))
+                    # Frontieres sur `gt_annote` (`0 < gt < 255`) SANS `purete`
+                    fr_1 = _sanitiser_f1(eval_socle.f1_frontieres(pred, gt, garder=gt_annote, tolerance=1))
+                    fr_2 = _sanitiser_f1(eval_socle.f1_frontieres(pred, gt, garder=gt_annote, tolerance=2))
 
                     iou_cls = {str(int(k)): float(v) for k, v in par_cls.items()}
                     suivi_cles: dict[str, float | None] = {}
@@ -932,7 +953,9 @@ def noter(dossier: Path = SORTIE_DEFAUT, pose_cible: int | None = None) -> dict[
                         "k_gt": int(len(np.unique(g_sel))) if g_sel.size else 0,
                         "iou_par_classe": iou_cls,
                         "iou_classes_cles": suivi_cles,
-                        "couverture_masque": couv,
+                        "couverture_masque": couv_masque,
+                        "couverture_gt": couv_gt,
+                        "pixels_gt_hors_masque": px_hors_masque,
                         "frontieres_tol1": fr_1,
                         "frontieres_tol2": fr_2,
                     }
@@ -944,32 +967,35 @@ def noter(dossier: Path = SORTIE_DEFAUT, pose_cible: int | None = None) -> dict[
         notes["scenes"][objet] = entree
 
     notes["synthese"] = _construire_synthese(notes, noms_variantes)
-    (dossier / "notes.json").write_text(
-        json.dumps(notes, indent=2, allow_nan=False),
-        encoding="utf-8",
-    )
+    _ecrire_json_atomique(dossier / "notes.json", notes)
     return notes
 
 
 def _construire_synthese(notes: dict[str, Any], noms_variantes: Sequence[str]) -> dict[str, Any]:
-    """Synthese multi-materiaux, controle homogenes et classes cles par vue et par variante."""
+    """Synthese multi-materiaux, controle homogenes hors calibration et controle calibration."""
     synthese: dict[str, Any] = {"vues": {}}
     vues_str = [str(v) for v in notes["vues"]]
+    objet_calib = SCENE_CALIB[1]
     for sv in vues_str:
         multi_par_var: dict[str, Any] = {}
         hom_par_var: dict[str, Any] = {}
+        calib_par_var: dict[str, Any] = {}
         cles_par_var: dict[str, Any] = {}
 
         for nv in noms_variantes:
             aris, nmis, mious, msyms, f1_1s, f1_2s, couvs = [], [], [], [], [], [], []
             k_hom: dict[str, int] = {}
             fausses_hom: list[float] = []
+            k_cal: dict[str, int] = {}
             suivi_var: dict[str, dict[str, float | None]] = {}
 
             for objet, sc in notes["scenes"].items():
                 if sv not in sc["vues"] or nv not in sc["vues"][sv]["variantes"]:
                     continue
                 m = sc["vues"][sv]["variantes"][nv]
+                if objet == objet_calib:
+                    k_cal[objet] = int(m["k_pred_total"])
+                    continue
                 est_hom = (objet in SCENES_HOMOGENES) or (objet not in SCENES_MULTI and m["k_gt"] <= 1)
                 if est_hom:
                     k_hom[objet] = int(m["k_pred_total"])
@@ -983,7 +1009,7 @@ def _construire_synthese(notes: dict[str, Any], noms_variantes: Sequence[str]) -
                     msyms.append(m["miou_sym"])
                     f1_1s.append(m["frontieres_tol1"]["f1"])
                     f1_2s.append(m["frontieres_tol2"]["f1"])
-                    couvs.append(m["couverture_masque"])
+                    couvs.append(m["couverture_gt"])
                 if m["iou_classes_cles"]:
                     suivi_var[objet] = m["iou_classes_cles"]
 
@@ -1003,11 +1029,13 @@ def _construire_synthese(notes: dict[str, Any], noms_variantes: Sequence[str]) -
                 "taux_k1": float(np.mean([1.0 if k == 1 else 0.0 for k in k_hom.values()])) if k_hom else None,
                 "densite_fausses_moy": _moyenne_valides(fausses_hom),
             }
+            calib_par_var[nv] = k_cal
             cles_par_var[nv] = suivi_var
 
         synthese["vues"][sv] = {
             "multi_materiaux": multi_par_var,
             "homogenes": hom_par_var,
+            "controle_calibration": calib_par_var,
             "classes_cles": cles_par_var,
         }
     return synthese
@@ -1127,7 +1155,8 @@ def _colorier_pred(pred: np.ndarray | None, gt: np.ndarray, masque: np.ndarray, 
     couleur_gt = {cls: idx for idx, cls in enumerate(classes_gt)}
     appariement: dict[int, int] = {}
     if eval_zone.any():
-        _, _, appariement = eval_socle.miou_hongrois(pred[eval_zone], gt[eval_zone])
+        _, par_cls, app_brut = eval_socle.miou_hongrois(pred[eval_zone], gt[eval_zone])
+        appariement = {lp: lg for lp, lg in app_brut.items() if par_cls.get(lg, 0.0) > 0.0}
     prochain = len(classes_gt)
     for lab in sorted(int(c) for c in np.unique(pred[masque]) if int(c) >= 0):
         if lab in appariement and appariement[lab] in couleur_gt:
@@ -1261,7 +1290,10 @@ def figures(dossier: Path = SORTIE_DEFAUT, pose_cible: int | None = None) -> lis
     manifeste = json.loads((dossier / "predictions_manifest.json").read_text(encoding="utf-8"))
     notes_path = dossier / "notes.json"
     notes = json.loads(notes_path.read_text(encoding="utf-8")) if notes_path.exists() else None
-    pose = int(manifeste.get("pose_cible", 0) if pose_cible is None else pose_cible)
+    pose_man = int(manifeste.get("pose_cible", 0))
+    if pose_cible is not None and int(pose_cible) != pose_man:
+        raise ValueError(f"pose_cible ({pose_cible}) differente du manifeste ({pose_man})")
+    pose = pose_man
 
     dir_pred = dossier / "predictions"
     dir_fig = dossier / "figures"
@@ -1270,7 +1302,7 @@ def figures(dossier: Path = SORTIE_DEFAUT, pose_cible: int | None = None) -> lis
 
     for objet, m_scene in manifeste["scenes"].items():
         _verifier_scene_autorisee(objet)
-        gt, pure = charger_verite_pose(m_scene["jeu"], objet, tier=m_scene["tier"], pose=pose)
+        gt, pure, _ = charger_verite_pose(m_scene["jeu"], objet, tier=m_scene["tier"], pose=pose)
         for sv, mv in m_scene["vues"].items():
             with np.load(dir_pred / mv["fichier"]) as data:
                 masque = data["masque"].astype(bool)
@@ -1313,13 +1345,13 @@ def _construire_parseur() -> argparse.ArgumentParser:
     )
     p.add_argument("etape", choices=("calibrer", "predire", "noter", "figures", "tout"))
     p.add_argument("--sortie", type=Path, default=SORTIE_DEFAUT)
-    p.add_argument("--vues", type=int, nargs="+", default=list(VUES_DEFAUT))
-    p.add_argument("--variantes", type=str, nargs="+", default=list(VARIANTES_S30))
+    p.add_argument("--vues", type=int, nargs="+", default=None)
+    p.add_argument("--variantes", type=str, nargs="+", default=None)
     p.add_argument("--scenes", type=str, nargs="*", default=None)
     p.add_argument("--device", type=str, choices=("cpu", "cuda"), default="cpu")
     p.add_argument("--cache-dir", type=Path, default=None)
-    p.add_argument("--micro-pentes", action="store_true")
-    p.add_argument("--pose", type=int, default=0)
+    p.add_argument("--micro-pentes", action="store_true", default=None)
+    p.add_argument("--pose", type=int, default=None)
     return p
 
 
@@ -1328,14 +1360,14 @@ def main(argv: list[str] | None = None) -> None:
     if args.etape == "calibrer":
         cal = calibrer(
             dossier=args.sortie,
-            vues=args.vues,
-            variantes=args.variantes,
+            vues=VUES_DEFAUT if args.vues is None else args.vues,
+            variantes=VARIANTES_S30 if args.variantes is None else args.variantes,
             device=args.device,
             cache_dir=args.cache_dir,
-            micro_pentes=args.micro_pentes,
-            pose_cible=args.pose,
+            micro_pentes=bool(args.micro_pentes),
+            pose_cible=0 if args.pose is None else args.pose,
         )
-        print(json.dumps(cal, indent=2))
+        print(json.dumps(_nettoyer_json(cal), indent=2))
     elif args.etape == "predire":
         predire(
             dossier=args.sortie,
@@ -1354,28 +1386,32 @@ def main(argv: list[str] | None = None) -> None:
         chemins = figures(dossier=args.sortie, pose_cible=args.pose)
         print(f"[figures] {len(chemins)} planche(s) ecrite(s) dans {Path(args.sortie) / 'figures'}")
     elif args.etape == "tout":
+        vues_eff = VUES_DEFAUT if args.vues is None else args.vues
+        vars_eff = VARIANTES_S30 if args.variantes is None else args.variantes
+        pose_eff = 0 if args.pose is None else args.pose
+        mp_eff = bool(args.micro_pentes)
         calibrer(
             dossier=args.sortie,
-            vues=args.vues,
-            variantes=args.variantes,
+            vues=vues_eff,
+            variantes=vars_eff,
             device=args.device,
             cache_dir=args.cache_dir,
-            micro_pentes=args.micro_pentes,
-            pose_cible=args.pose,
+            micro_pentes=mp_eff,
+            pose_cible=pose_eff,
         )
         predire(
             dossier=args.sortie,
-            vues=args.vues,
-            variantes=args.variantes,
+            vues=vues_eff,
+            variantes=vars_eff,
             scenes=args.scenes,
             device=args.device,
             cache_dir=args.cache_dir,
-            micro_pentes=args.micro_pentes,
-            pose_cible=args.pose,
+            micro_pentes=mp_eff,
+            pose_cible=pose_eff,
         )
-        notes = noter(dossier=args.sortie, pose_cible=args.pose)
+        notes = noter(dossier=args.sortie, pose_cible=pose_eff)
         afficher_resume(notes)
-        chemins = figures(dossier=args.sortie, pose_cible=args.pose)
+        chemins = figures(dossier=args.sortie, pose_cible=pose_eff)
         print(f"[figures] {len(chemins)} planche(s) ecrite(s) dans {Path(args.sortie) / 'figures'}")
 
 

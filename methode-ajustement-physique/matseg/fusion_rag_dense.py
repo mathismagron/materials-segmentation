@@ -33,7 +33,7 @@ from scipy.sparse import csr_matrix
 from matseg.types_regions import ConfigFusion, DonneesRegions, ResultatFusion
 
 VARIANTES = ("A", "B", "C", "D")
-ALPHA_MIN = 0.03
+ALPHA_MIN = 0.005
 ALPHA_MAX = 0.80
 SEUIL_ETROIT_DEG = 15.0
 PLANCHER_ABS = 0.25
@@ -59,6 +59,7 @@ PASSES_AFFINAGE = 8
 TOURS_RAG2 = 4
 TAILLE_MIN_COIN = 3
 FRACTION_COIN = 0.5
+BATCH_RAG2 = 4096
 
 _CACHE_ATOMES: dict[tuple, tuple[np.ndarray, np.ndarray]] = {}
 
@@ -67,7 +68,7 @@ _CACHE_ATOMES: dict[tuple, tuple[np.ndarray, np.ndarray]] = {}
 class _Contexte:
     cfg: ConfigFusion
     etroit: np.ndarray
-    lam: float
+    lam: np.ndarray  # [B], surdispersion par tranche de theta_h
     s2_chi: float
     echelle_relief: np.ndarray | None
     utilise_albedo: bool
@@ -90,13 +91,23 @@ def _ggx_d(theta_rad: np.ndarray, alpha: np.ndarray) -> np.ndarray:
     return a2 / (math.pi * (c2 * (a2 - 1.0) + 1.0) ** 2)
 
 
-def _atomes(centres: np.ndarray, n_atomes: int) -> tuple[np.ndarray, np.ndarray]:
+def _atomes(centres: np.ndarray, n_atomes: int, bornes: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
     """Lobes GGX moyennes sur chaque tranche (angle solide), en reflectance apparente pour F0 = 1."""
-    cle = (tuple(np.round(np.asarray(centres, dtype=np.float64).ravel(), 6)), int(n_atomes))
+    c_arr = np.asarray(centres, dtype=np.float64).ravel()
+    if bornes is not None:
+        b_arr = np.asarray(bornes, dtype=np.float64).reshape(-1, 2)
+        if b_arr.shape[0] == c_arr.size:
+            bas, haut = b_arr[:, 0], np.maximum(b_arr[:, 1], b_arr[:, 0] + 1e-3)
+            cle = (tuple(np.round(bas, 6)), tuple(np.round(haut, 6)), int(n_atomes))
+        else:
+            bas, haut = _bornes_tranches(c_arr)
+            cle = (tuple(np.round(c_arr, 6)), int(n_atomes))
+    else:
+        bas, haut = _bornes_tranches(c_arr)
+        cle = (tuple(np.round(c_arr, 6)), int(n_atomes))
     if cle in _CACHE_ATOMES:
         return _CACHE_ATOMES[cle]
     alphas = np.geomspace(ALPHA_MIN, ALPHA_MAX, max(int(n_atomes), 1))
-    bas, haut = _bornes_tranches(np.asarray(centres))
     frac = (np.arange(SOUS_ECHANTILLONS) + 0.5) / SOUS_ECHANTILLONS
     theta = np.radians(bas[:, None] + (haut - bas)[:, None] * frac[None, :])
     poids = np.sin(theta) + 1e-6
@@ -147,6 +158,11 @@ def ajuster_varpro_region(
     poids_chi: np.ndarray,
     tranches_centres_deg: np.ndarray,
     cfg: ConfigFusion,
+    *,
+    compte_tot: np.ndarray | None = None,
+    plancher_sat: float = 0.0,
+    chi_led_ref: np.ndarray | None = None,
+    tranches_bornes: np.ndarray | None = None,
 ) -> dict[str, Any]:
     """Ajuste un dictionnaire de lobes GGX et un decalage diffus sur les tranches de theta_h d'une region.
 
@@ -157,10 +173,11 @@ def ajuster_varpro_region(
     Deux hypotheses sont comparees. Dielectrique : reflet achromatique, memes poids sur R, V et B. Conducteur (Q14) :
     teinte du reflet F0 en RVB, tiree de `chi_spec` si mesure, sinon du rapport RVB des tranches les plus fortes.
     Une tranche saturee (`taux_sature` > 0) donne une borne basse unilaterale : les pixels satures, retires de la
-    moyenne, etaient les plus brillants. La borne vaut le plus grand exces observe, majore de `taux_sature`. Elle
-    n'agit que si le lobe ajuste passe en dessous. Une tranche saturee a plus de 50 % n'est plus prise comme mesure.
+    moyenne, etaient les plus brillants. La borne vaut le maximum entre le plus grand exces observe majore de
+    `taux_sature` et `plancher_sat` (seuil physique de saturation pour les metaux miroirs). Elle n'agit que si le
+    lobe ajuste passe en dessous. Une tranche saturee a plus de 50 % n'est plus prise comme mesure.
     """
-    a_tranches, alphas = _atomes(np.asarray(tranches_centres_deg), cfg.n_atomes_ggx)
+    a_tranches, alphas = _atomes(np.asarray(tranches_centres_deg), cfg.n_atomes_ggx, bornes=tranches_bornes)
     e = np.asarray(exces_brut_rvb, dtype=np.float64)
     w = np.asarray(poids_ang, dtype=np.float64)
     t = np.asarray(taux_sature, dtype=np.float64)
@@ -181,22 +198,50 @@ def ajuster_varpro_region(
         y = (np.where(ok[..., None], e, 0.0) * wv[..., None]).sum(0) / w_b[:, None]
     y = np.where(w_b[:, None] > 0, y, np.nan)
     t = np.where(np.isfinite(t), np.clip(t, 0.0, 1.0), np.nan)
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", RuntimeWarning)
-        taux = np.nan_to_num(np.nanmean(t, axis=0), nan=0.0)
+    if compte_tot is not None:
+        ct = np.asarray(compte_tot, dtype=np.float64)
+        if ct.ndim == 1:
+            ct = ct[None]
+        ct = np.where(np.isfinite(ct) & (ct > 0) & np.isfinite(t), ct, 0.0)
+        ct_b = ct.sum(0)
+        taux = np.divide((np.nan_to_num(t, nan=0.0) * ct).sum(0), ct_b, out=np.zeros(n_b), where=ct_b > 0)
+    else:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            taux = np.nan_to_num(np.nanmean(t, axis=0), nan=0.0)
 
     observe = w_b > 0
     y_max = np.maximum(np.nanmax(np.where(observe[:, None], y, np.nan), axis=0), 0.0) if observe.any() else np.zeros(3)
     w_ref = float(np.median(w_b[observe])) if observe.any() else 1.0
-    censure = (taux > 0) & observe.any()
+    plancher = max(float(plancher_sat), 0.0)
+    censure = (taux > 0) & (observe.any() or (plancher > 0.0))
     borne = np.zeros((n_b, 3))
     for b in np.where(censure)[0]:
         base = np.maximum(y[b], y_max) if observe[b] else y_max
-        borne[b] = base * (1.0 + taux[b])
+        b_rel = base * (1.0 + taux[b])
+        if plancher > 0.0:
+            y_obs_b = np.maximum(y[b], 0.0) if observe[b] else np.zeros(3)
+            b_phys = (1.0 - taux[b]) * y_obs_b + taux[b] * plancher
+            borne[b] = np.maximum(b_rel, b_phys)
+        else:
+            borne[b] = b_rel
     garde = observe & ~(taux >= 0.5)
     idx = np.where(garde & np.isfinite(y).all(-1))[0]
     idx_c = np.where(censure & (borne.max(1) > 0))[0]
     if idx.size == 0:
+        if idx_c.size > 0 and plancher > 0.0:
+            f0_sat = float(np.max(borne[idx_c].max(axis=1) / np.maximum(a_tranches[idx_c].max(axis=1), 1e-6)))
+            out_sat = _varpro_vide(alphas)
+            out_sat.update({
+                "valide": True,
+                "f0_rvb": np.full(3, f0_sat),
+                "f0_eff": f0_sat,
+                "r2": 1.0,
+                "est_conducteur": bool(f0_sat >= SEUIL_F0_CONDUCTEUR),
+                "p_conducteur": _sigmoide((f0_sat - SEUIL_F0_CONDUCTEUR) / 0.05),
+                "n_tranches_utiles": int(idx_c.size),
+            })
+            return out_sat
         return _varpro_vide(alphas)
     n_k = alphas.size
     nb = idx.size
@@ -250,7 +295,11 @@ def ajuster_varpro_region(
     chi_ok = np.isfinite(chi).all(-1) & (pc[: chi.shape[0]] > 0) if pc.size >= chi.shape[0] else np.zeros(0, bool)
     if chi_ok.any():
         chi_m = (chi[chi_ok] * pc[: chi.shape[0]][chi_ok, None]).sum(0) / pc[: chi.shape[0]][chi_ok].sum()
-        teinte = np.array([math.exp(chi_m[0]), 1.0, math.exp(chi_m[1])])
+        if chi_led_ref is not None:
+            chi_m = chi_m - np.asarray(chi_led_ref, dtype=np.float64).ravel()[:2]
+        chi_c0 = max(min(float(chi_m[0]), 3.0), -3.0)
+        chi_c1 = max(min(float(chi_m[1]), 3.0), -3.0)
+        teinte = np.array([math.exp(chi_c0), 1.0, math.exp(chi_c1)])
         params_teinte = 1
     else:
         pos = np.maximum(y[idx], 0.0)
@@ -258,6 +307,10 @@ def ajuster_varpro_region(
         haut = force >= 0.5 * force.max() if force.max() > 0 else np.ones(nb, bool)
         num = (wn[haut, None] * pos[haut]).sum(0)
         teinte = num / num[1] if num[1] > 0 else np.ones(3)
+        if chi_led_ref is not None:
+            ref = np.asarray(chi_led_ref, dtype=np.float64).ravel()[:2]
+            t_ref = np.array([math.exp(max(min(float(ref[0]), 3.0), -3.0)), 1.0, math.exp(max(min(float(ref[1]), 3.0), -3.0))])
+            teinte = teinte / t_ref
         params_teinte = 2
     teinte = np.clip(teinte, 0.05, 20.0)
     teinte = teinte / teinte.mean()
@@ -361,8 +414,9 @@ def _stats_regions(d: DonneesRegions, utilise_albedo: bool, p_cond: np.ndarray, 
     wb = np.where(okb, pa, 0.0)
     ca = np.nan_to_num(np.asarray(d.compte_ang, dtype=np.float64)).clip(0)
     cs = np.nan_to_num(np.asarray(d.compte_sature, dtype=np.float64)).clip(0)
-    nt = ca + cs
     taux = np.nan_to_num(np.asarray(d.taux_sature, dtype=np.float64), nan=0.0).clip(0.0, 1.0)
+    nt_est = np.where((cs > 0) & (taux > 1e-6), np.rint(cs / np.maximum(taux, 1e-6)), ca + cs)
+    nt = np.maximum(ca + cs, nt_est)
     chi = np.asarray(d.chi_spec, dtype=np.float64)
     pchi = np.nan_to_num(np.asarray(d.poids_chi, dtype=np.float64)).clip(0)
     cw = np.where(np.isfinite(chi).all(-1), pchi, 0.0)
@@ -372,7 +426,8 @@ def _stats_regions(d: DonneesRegions, utilise_albedo: bool, p_cond: np.ndarray, 
         "W": w,
         "Sb": np.where(okb[..., None], exb, 0.0) * wb[..., None],
         "Wb": wb,
-        "ns": taux * nt,
+        "ca": np.where(ok, ca, 0.0),
+        "ns": cs,
         "nt": nt,
         "cs": np.where(cw[..., None] > 0, chi, 0.0) * cw[..., None],
         "cw": cw,
@@ -438,13 +493,21 @@ def _somme_par_label(st: dict, labels: np.ndarray, k: int) -> dict:
 
 def _estimer_contexte(st: dict, d: DonneesRegions, aretes: np.ndarray, cfg: ConfigFusion, utilise: bool) -> _Contexte:
     w = st["W"]
+    n_b = w.shape[2]
     with np.errstate(invalid="ignore", divide="ignore"):
         m = st["S"] / w[..., None]
         deux = (w[:, 0] > 0) & (w[:, 1] > 0)
         var = 1.0 / w[:, 0] + 1.0 / w[:, 1]
-        r2 = ((m[:, 0] - m[:, 1]) ** 2 / var[..., None])[deux].ravel()
-    r2 = r2[np.isfinite(r2)]
-    lam = max(1.0, float(np.median(r2)) / MEDIANE_KHI2_1) if r2.size >= 10 else 1.0
+        r2_all = ((m[:, 0] - m[:, 1]) ** 2 / var[..., None])
+    r2_glob = r2_all[deux].ravel()
+    r2_glob = r2_glob[np.isfinite(r2_glob)]
+    lam_glob = max(1e-2, float(np.median(r2_glob)) / MEDIANE_KHI2_1) if r2_glob.size >= 10 else 1.0
+    lam = np.full(n_b, lam_glob, dtype=np.float64)
+    for b in range(n_b):
+        rb = r2_all[:, b][deux[:, b]].ravel()
+        rb = rb[np.isfinite(rb)]
+        if rb.size >= 10:
+            lam[b] = max(1e-2, float(np.median(rb)) / MEDIANE_KHI2_1)
 
     cw = st["cw"]
     with np.errstate(invalid="ignore", divide="ignore"):
@@ -511,20 +574,33 @@ def _divergence(a: dict, b: dict, ctx: _Contexte) -> dict[str, np.ndarray]:
         mut = (w[:, :, 0] > 0).all(0) & (w[:, :, 1] > 0).all(0)
         wt = wp.sum(1)
         mt = _z((s[0].sum(1) + s[1].sum(1)) / wt[..., None])
-        k2 = PLANCHER_ABS**2 + (PLANCHER_REL * mt) ** 2
-        lam = ctx.lam
+        lam = ctx.lam[None, :]  # [1, B]
+        k2 = (PLANCHER_ABS ** 2) * lam[..., None] + (PLANCHER_REL * mt) ** 2
         acc = np.zeros((2, n))
         for ftr, fte in ((0, 1), (1, 0)):
             y = m[:, :, fte]
-            vte = lam / w[:, :, fte]
-            s2d = (vte + lam / w[:, :, ftr])[..., None] + k2
-            s2j = (vte + lam / wp[None, :, ftr])[..., None] + k2
+            vte = lam[None, ...] / w[:, :, fte]
+            s2d = (vte + lam[None, ...] / w[:, :, ftr])[..., None] + k2
+            s2j = (vte + lam[None, ...] / wp[None, :, ftr])[..., None] + k2
             dl = _nll(y - mp[None, :, ftr], s2j, nu) - _nll(y - m[:, :, ftr], s2d, nu)
             acc += np.where(mut[None, ..., None], dl, 0.0).sum((2, 3))
-        ncel = mut.sum(1) * 6.0
-        d_ang = np.where(ncel > 0, acc.max(0) / np.sqrt(np.maximum(ncel, 1.0)), np.nan)
-        wsum = w.sum(2)
-        ev_ang = np.minimum((wsum[0] * mut).sum(1), (wsum[1] * mut).sum(1))
+        # Repli mono-pli sur les tranches etroites (< 15 deg, V=1 ou petites regions s02c)
+        mono_acc = np.zeros(n)
+        mono_any = np.zeros_like(mut)
+        if ctx.etroit.any():
+            for f in (0, 1):
+                mf = (~mut) & ctx.etroit[None, :] & (w[0, :, f] > 0) & (w[1, :, f] > 0)
+                if mf.any():
+                    s2m = (lam / w[0, :, f] + lam / w[1, :, f])[..., None] + k2
+                    zm = np.abs(m[0, :, f] - m[1, :, f]) / np.sqrt(s2m)
+                    dm = 0.5 * _phi(np.maximum(zm - 1.0, 0.0), nu)
+                    mono_acc += np.where(mf[..., None], dm, 0.0).sum((1, 2))
+                    mono_any |= mf
+        ncel = mut.sum(1) * 6.0 + mono_any.sum(1) * 3.0
+        d_ang = np.where(ncel > 0, (acc.max(0) + mono_acc) / np.sqrt(np.maximum(ncel, 1.0)), np.nan)
+        ca_sum = np.stack([a["ca"].sum(1), b["ca"].sum(1)])
+        vu_ang = mut | mono_any
+        ev_ang = np.minimum((ca_sum[0] * vu_ang).sum(1), (ca_sum[1] * vu_ang).sum(1))
 
         z0, z1 = [], []
         if ctx.etroit.any():
@@ -560,7 +636,6 @@ def _divergence(a: dict, b: dict, ctx: _Contexte) -> dict[str, np.ndarray]:
         dp = np.abs(a["ps"] / pwa - b["ps"] / pwb) * (1.0 - np.exp(-np.minimum(pwa, pwb) / w0))
         dp = np.where((pwa > 0) & (pwb > 0), dp, np.nan)
         d_metal = np.where(np.isfinite(d_chi) | np.isfinite(dp), cfg.poids_metal * (_z(d_chi) + _z(dp)), np.nan)
-        ev_chi = np.minimum(cwa.sum(1), cwb.sum(1))
 
         if ctx.echelle_relief is not None and "rs" in a:
             rwa, rwb = a["rw"], b["rw"]
@@ -571,15 +646,17 @@ def _divergence(a: dict, b: dict, ctx: _Contexte) -> dict[str, np.ndarray]:
             varr = varr + (PLANCHER_REL * 0.5 * (np.abs(ra) + np.abs(rb))) ** 2
             zr = np.sqrt(np.mean((ra - rb) ** 2 / varr, axis=-1))
             d_rel = np.where((rwa > 0) & (rwb > 0), cfg.poids_relief * _phi(np.maximum(zr - 1.0, 0.0), nu), np.nan)
+            ev_rel = np.minimum(rwa, rwb)
         else:
             d_rel = np.full(n, np.nan)
+            ev_rel = np.zeros(n)
 
         rupture = np.zeros(n, dtype=bool)
         if ctx.utilise_albedo:
             lwa, lwb = a["lw"], b["lw"]
             dlab = np.linalg.norm(a["ls"] / lwa[:, None] - b["ls"] / lwb[:, None], axis=-1)
             t = np.tanh(dlab / ECHELLE_LAB)
-            q = (mut.sum(1) / max(mut.shape[1], 1)) * (1.0 - np.exp(-ev_ang / w0))
+            q = (vu_ang.sum(1) / max(mut.shape[1], 1)) * (1.0 - np.exp(-ev_ang / w0))
             lab_ok = (lwa > 0) & (lwb > 0)
             d_alb = np.where(lab_ok, cfg.poids_albedo * t * (1.0 - q), np.nan)
             rupture = lab_ok & (_z(t) >= 0.5)
@@ -594,7 +671,7 @@ def _divergence(a: dict, b: dict, ctx: _Contexte) -> dict[str, np.ndarray]:
         cle = total - _z(ang_p) + _z(d_ang)
         lisse = _z(ang_p) + _z(d_rel)
         fort = (_z(sat_p) >= 0.5 * cfg.tau_loc) | (_z(d_metal) >= 0.5 * cfg.tau_loc) | rupture
-        evidence = _z(ev_ang) + _z(ev_sat) + _z(ev_chi)
+        evidence = _z(ev_ang) + _z(ev_sat) + _z(ev_rel)
     return {
         "total": total,
         "cle": cle,
@@ -955,24 +1032,38 @@ def _lab_moyen(comp: _Composantes, i: int) -> np.ndarray | None:
 
 
 def _absorber_aveugles(comp: _Composantes, ctx: _Contexte) -> int:
-    """Rattache les composantes aveugles ou minuscules sans veto fort au voisin le plus compatible."""
+    """Rattache les composantes aveugles ou minuscules sans veto fort au voisin le plus compatible (O(K log K))."""
     cfg = ctx.cfg
+    k = comp.actif.size
+    n_actifs = int(comp.actif.sum())
+    if n_actifs <= 1:
+        return 0
+
+    def est_fort(c: int) -> bool:
+        vois = [x for x in comp.adj[c] if comp.actif[x]]
+        return bool(vois) and all(comp.fraction_veto(c, x) >= cfg.seuil_veto_fraction for x in vois)
+
+    def est_aveugle_fn(c: int) -> bool:
+        if not comp.actif[c]:
+            return False
+        if comp.stats["nobs"][c] < cfg.min_obs_region:
+            return True
+        return (comp.stats["px"][c] < cfg.min_pixels_composante) and not est_fort(c)
+
+    aveugle = np.array([est_aveugle_fn(c) for c in range(k)], dtype=bool)
+    tas: list[tuple[float, int, int]] = []
+    for c in np.flatnonzero(aveugle):
+        heapq.heappush(tas, (float(comp.stats["px"][c]), int(c), int(comp.version[c])))
+
     n = 0
-    while True:
-        act = np.where(comp.actif)[0]
-        if act.size <= 1:
-            return n
-        nobs = comp.stats["nobs"][act]
-        px = comp.stats["px"][act]
-        fort = np.array([any(comp.fraction_veto(c, x) >= cfg.seuil_veto_fraction for x in comp.adj[c]) for c in act])
-        aveugle = (nobs < cfg.min_obs_region) | ((px < cfg.min_pixels_composante) & ~fort)
-        if not aveugle.any():
-            return n
-        ordre = np.lexsort((act[aveugle], px[aveugle]))
-        c = int(act[aveugle][ordre[0]])
-        aveugles = set(act[aveugle].tolist())
+    while tas and n_actifs > 1:
+        _, c, ver = heapq.heappop(tas)
+        if not comp.actif[c] or comp.version[c] != ver or not aveugle[c]:
+            continue
         voisins = [x for x in comp.adj[c] if comp.actif[x]]
-        preferes = [x for x in voisins if x not in aveugles] or voisins
+        sans_veto = [x for x in voisins if comp.fraction_veto(c, x) < cfg.seuil_veto_fraction]
+        pool_v = sans_veto or voisins
+        preferes = [x for x in pool_v if not aveugle[x]] or pool_v
         lab_c = _lab_moyen(comp, c) if ctx.utilise_albedo else None
         if preferes:
             scores = []
@@ -984,14 +1075,23 @@ def _absorber_aveugles(comp: _Composantes, ctx: _Contexte) -> int:
                 scores.append((sc, -x))
             cible = preferes[max(range(len(preferes)), key=scores.__getitem__)]
         else:
+            act = np.flatnonzero(comp.actif)
             autres = [int(x) for x in act if x != c]
-            autres = [x for x in autres if x not in aveugles] or autres
+            non_av = [x for x in autres if not aveugle[x]]
+            autres = non_av or autres
             cible = None
             if comp.stats["nobs"][c] > 0:
-                ia = np.full(len(autres), c)
-                dv = _divergence(_prendre(comp.stats, ia), _prendre(comp.stats, np.asarray(autres)), ctx)["total"]
-                if np.isfinite(dv).any():
-                    cible = autres[int(np.nanargmin(dv))]
+                meilleur_d = float("inf")
+                meilleur_x = None
+                for b0 in range(0, len(autres), BATCH_RAG2):
+                    lot = np.asarray(autres[b0 : b0 + BATCH_RAG2], dtype=np.int64)
+                    dv = _divergence(_prendre(comp.stats, np.full(lot.size, c)), _prendre(comp.stats, lot), ctx)["total"]
+                    if np.isfinite(dv).any():
+                        idx_min = int(np.nanargmin(dv))
+                        if float(dv[idx_min]) < meilleur_d:
+                            meilleur_d = float(dv[idx_min])
+                            meilleur_x = int(lot[idx_min])
+                cible = meilleur_x
             if cible is None and lab_c is not None:
                 labs = [_lab_moyen(comp, x) for x in autres]
                 dist = [np.inf if lx is None else float(np.linalg.norm(lab_c - lx)) for lx in labs]
@@ -1000,7 +1100,17 @@ def _absorber_aveugles(comp: _Composantes, ctx: _Contexte) -> int:
             if cible is None:
                 cible = max(autres, key=lambda x: (comp.stats["px"][x], -x))
         comp.fusionner(int(cible), c)
+        aveugle[c] = False
+        n_actifs -= 1
         n += 1
+        # Mise a jour locale de cible et de ses voisins directs
+        touches = [int(cible)] + [x for x in comp.adj[int(cible)] if comp.actif[x]]
+        for u in touches:
+            nouv = est_aveugle_fn(u)
+            aveugle[u] = nouv
+            if nouv:
+                heapq.heappush(tas, (float(comp.stats["px"][u]), u, int(comp.version[u])))
+    return n
 
 
 def _rag2(comp: _Composantes, ctx: _Contexte) -> int:
@@ -1012,30 +1122,25 @@ def _rag2(comp: _Composantes, ctx: _Contexte) -> int:
     def pousser(i: int, autres: np.ndarray) -> None:
         if autres.size == 0:
             return
-        ia = np.full(autres.size, i)
-        dv = _divergence(_prendre(comp.stats, ia), _prendre(comp.stats, autres), ctx)
-        for k, j in enumerate(autres.tolist()):
-            t = dv["total"][k]
-            if not np.isfinite(t) or t >= cfg.tau_glob:
-                continue
-            if j in comp.adj[i] and comp.fraction_veto(i, j) >= cfg.seuil_veto_fraction:
-                continue
-            a, b = (i, j) if i < j else (j, i)
-            heapq.heappush(tas, (float(dv["cle"][k]), next(compteur), a, b, int(comp.version[a]), int(comp.version[b])))
+        for b0 in range(0, autres.size, BATCH_RAG2):
+            lot = autres[b0 : b0 + BATCH_RAG2]
+            ia = np.full(lot.size, i, dtype=np.int64)
+            dv = _divergence(_prendre(comp.stats, ia), _prendre(comp.stats, lot), ctx)
+            for k_idx, j in enumerate(lot.tolist()):
+                t = dv["total"][k_idx]
+                if not np.isfinite(t) or t >= cfg.tau_glob:
+                    continue
+                if j in comp.adj[i] and comp.fraction_veto(i, j) >= cfg.seuil_veto_fraction:
+                    continue
+                a, b = (i, j) if i < j else (j, i)
+                heapq.heappush(
+                    tas,
+                    (float(dv["cle"][k_idx]), next(compteur), a, b, int(comp.version[a]), int(comp.version[b])),
+                )
 
     act = np.where(comp.actif)[0]
-    if act.size >= 2:
-        iu, ju = np.triu_indices(act.size, 1)
-        ia, ja = act[iu], act[ju]
-        dv = _divergence(_prendre(comp.stats, ia), _prendre(comp.stats, ja), ctx)
-        for k in range(ia.size):
-            t = dv["total"][k]
-            i, j = int(ia[k]), int(ja[k])
-            if not np.isfinite(t) or t >= cfg.tau_glob:
-                continue
-            if j in comp.adj[i] and comp.fraction_veto(i, j) >= cfg.seuil_veto_fraction:
-                continue
-            heapq.heappush(tas, (float(dv["cle"][k]), next(compteur), i, j, 0, 0))
+    for idx_a in range(act.size - 1):
+        pousser(int(act[idx_a]), act[idx_a + 1 :])
     n = 0
     while tas:
         _, _, i, j, vi, vj = heapq.heappop(tas)
@@ -1058,6 +1163,182 @@ def _renumeroter(labels: np.ndarray, px: np.ndarray) -> tuple[np.ndarray, int]:
     renum = np.empty(presentes.size, dtype=np.int64)
     renum[ordre] = np.arange(presentes.size)
     return renum[inv].astype(np.int32), int(presentes.size)
+
+
+def _stats_melange_convexe(st_cls: dict, a: int, b: int, thetas: np.ndarray) -> dict:
+    """Statistiques synthetiques d'un melange convexe theta*A + (1-theta)*B (pondere par survie hors saturation)."""
+    t = thetas.astype(np.float64)
+    u = 1.0 - t
+
+    nta, ntb = st_cls["nt"][a], st_cls["nt"][b]
+    with np.errstate(invalid="ignore", divide="ignore"):
+        pa = np.where(nta > 0, st_cls["ns"][a] / np.maximum(nta, 1e-300), 0.0)
+        pb = np.where(ntb > 0, st_cls["ns"][b] / np.maximum(ntb, 1e-300), 0.0)
+    qa = np.clip(1.0 - pa, 0.0, 1.0)
+    qb = np.clip(1.0 - pb, 0.0, 1.0)
+    nt_eff = np.where((nta > 0) & (ntb > 0), np.minimum(nta, ntb), 0.0)
+    ns_m = (t[:, None, None] * pa[None] + u[:, None, None] * pb[None]) * nt_eff[None]
+    nt_m = np.broadcast_to(nt_eff[None], ns_m.shape).copy()
+
+    def mix_moy(num_k: str, w_k: str) -> tuple[np.ndarray, np.ndarray]:
+        wa, wb = st_cls[w_k][a], st_cls[w_k][b]
+        with np.errstate(invalid="ignore", divide="ignore"):
+            ma = np.where(wa[..., None] > 0, st_cls[num_k][a] / np.maximum(wa, 1e-300)[..., None], 0.0)
+            mb = np.where(wb[..., None] > 0, st_cls[num_k][b] / np.maximum(wb, 1e-300)[..., None], 0.0)
+        fa = t[:, None, None] * np.where(wa > 0, qa, 0.0)[None]
+        fb = u[:, None, None] * np.where(wb > 0, qb, 0.0)[None]
+        denom = fa + fb
+        ok = denom > 1e-9
+        ta = np.where(ok, fa / np.maximum(denom, 1e-300), 0.0)
+        ua = np.where(ok, fb / np.maximum(denom, 1e-300), 0.0)
+        var_m = np.where(wa[None] > 0, ta**2 / np.maximum(wa[None], 1e-300), 0.0) + np.where(
+            wb[None] > 0, ua**2 / np.maximum(wb[None], 1e-300), 0.0
+        )
+        w_eff = np.where(ok & (var_m > 0), 1.0 / np.maximum(var_m, 1e-300), 0.0)
+        m_mix = np.where(ok[..., None], ta[..., None] * ma[None] + ua[..., None] * mb[None], 0.0)
+        return m_mix * w_eff[..., None], w_eff
+
+    S_m, W_m = mix_moy("S", "W")
+    Sb_m, Wb_m = mix_moy("Sb", "Wb")
+    ca_m = np.broadcast_to(np.maximum(st_cls["ca"][a], st_cls["ca"][b])[None], W_m.shape).copy()
+
+    # Chromaticite speculaire : melange lineaire pondere par survie (un cote 100% sature laisse l'autre dominer)
+    cwa, cwb = st_cls["cw"][a], st_cls["cw"][b]
+    with np.errstate(invalid="ignore", divide="ignore"):
+        ca_v = np.where(cwa[:, None] > 0, st_cls["cs"][a] / np.maximum(cwa, 1e-300)[:, None], 0.0)
+        cb_v = np.where(cwb[:, None] > 0, st_cls["cs"][b] / np.maximum(cwb, 1e-300)[:, None], 0.0)
+    ra_lin = np.exp(np.clip(ca_v, -3.0, 3.0))
+    rb_lin = np.exp(np.clip(cb_v, -3.0, 3.0))
+    fa_c = t[:, None] * (cwa > 0).astype(np.float64)[None]
+    fb_c = u[:, None] * (cwb > 0).astype(np.float64)[None]
+    den_c = fa_c + fb_c
+    ok_c = den_c > 1e-9
+    ta_c = np.where(ok_c, fa_c / np.maximum(den_c, 1e-300), 0.0)
+    ua_c = np.where(ok_c, fb_c / np.maximum(den_c, 1e-300), 0.0)
+    chi_mix = np.log(np.maximum(ta_c[:, :, None] * ra_lin[None] + ua_c[:, :, None] * rb_lin[None], 1e-6))
+    var_c = np.where(cwa[None] > 0, ta_c**2 / np.maximum(cwa[None], 1e-300), 0.0) + np.where(
+        cwb[None] > 0, ua_c**2 / np.maximum(cwb[None], 1e-300), 0.0
+    )
+    cw_eff = np.where(ok_c & (var_c > 0), 1.0 / np.maximum(var_c, 1e-300), 0.0)
+    cs_m = np.where(ok_c[:, :, None], chi_mix, 0.0) * cw_eff[:, :, None]
+
+    pwa, pwb = float(st_cls["pw"][a]), float(st_cls["pw"][b])
+    if pwa > 0 and pwb > 0:
+        pmix = t * (float(st_cls["ps"][a]) / pwa) + u * (float(st_cls["ps"][b]) / pwb)
+        pw_m = np.full(t.size, min(pwa, pwb))
+        ps_m = pmix * pw_m
+    else:
+        pw_m = np.zeros(t.size)
+        ps_m = np.zeros(t.size)
+
+    out = {
+        "S": S_m,
+        "W": W_m,
+        "Sb": Sb_m,
+        "Wb": Wb_m,
+        "ca": ca_m,
+        "ns": ns_m,
+        "nt": nt_m,
+        "cs": cs_m,
+        "cw": cw_eff,
+        "ps": ps_m,
+        "pw": pw_m,
+        "nobs": nt_m.sum((1, 2)),
+        "px": t * float(st_cls["px"][a]) + u * float(st_cls["px"][b]),
+        "nreg": np.ones(t.size),
+    }
+    if "lw" in st_cls:
+        lwa, lwb = float(st_cls["lw"][a]), float(st_cls["lw"][b])
+        if lwa > 0 and lwb > 0:
+            lmix = t[:, None] * (st_cls["ls"][a] / lwa)[None] + u[:, None] * (st_cls["ls"][b] / lwb)[None]
+            lw_m = np.full(t.size, min(lwa, lwb))
+            out["ls"] = lmix * lw_m[:, None]
+            out["lw"] = lw_m
+        else:
+            out["ls"] = np.zeros((t.size, 3))
+            out["lw"] = np.zeros(t.size)
+    if "rw" in st_cls:
+        rwa, rwb = float(st_cls["rw"][a]), float(st_cls["rw"][b])
+        if rwa > 0 and rwb > 0:
+            rmix = t[:, None] * (st_cls["rs"][a] / rwa)[None] + u[:, None] * (st_cls["rs"][b] / rwb)[None]
+            rw_m = np.full(t.size, min(rwa, rwb))
+            out["rs"] = rmix * rw_m[:, None]
+            out["rw"] = rw_m
+        else:
+            out["rs"] = np.zeros((t.size, st_cls["rs"].shape[1]))
+            out["rw"] = np.zeros(t.size)
+    return out
+
+
+def _dissoudre_coutures(
+    labels: np.ndarray, st: dict, ctx: _Contexte, aretes: np.ndarray, longueurs: np.ndarray
+) -> tuple[np.ndarray, int]:
+    """Dissout les rubans de frontiere mixtes (1 region de large, melange convexe de deux classes A != B).
+
+    Protege les vraies bandes fines : `s02c_bande` n'a qu'un voisin (A == B) et une vraie 3e matiere
+    (laiton entre aluminium et plastique) ne tombe pas dans le melange convexe de ses deux voisins.
+    """
+    thetas = np.array([0.15, 0.25, 0.35, 0.50, 0.65, 0.75, 0.85], dtype=np.float64)
+    labels, k = _renumeroter(labels, st["px"])
+    n_dissoutes = 0
+    while k >= 3 and aretes.shape[0] > 0:
+        st_cls = _somme_par_label(st, labels, k)
+        lu, lv = labels[aretes[:, 0]], labels[aretes[:, 1]]
+        bords = lu != lv
+        if not bords.any():
+            break
+        # Detection des regions de bord (au moins un voisin dans une autre classe)
+        est_bord = np.zeros(labels.size, dtype=bool)
+        est_bord[aretes[bords, 0]] = True
+        est_bord[aretes[bords, 1]] = True
+
+        # Longueurs de frontiere partagee entre classes
+        adj_len: list[dict[int, float]] = [dict() for _ in range(k)]
+        for e in np.flatnonzero(bords):
+            p, q = int(lu[e]), int(lv[e])
+            lg = float(longueurs[e])
+            adj_len[p][q] = adj_len[p].get(q, 0.0) + lg
+            adj_len[q][p] = adj_len[q].get(p, 0.0) + lg
+
+        dissoute = False
+        # Inspecte des plus petites classes vers les plus grandes
+        for c in range(k - 1, -1, -1):
+            regs_c = np.flatnonzero(labels == c)
+            if regs_c.size == 0:
+                continue
+            part_interieur = float((~est_bord[regs_c]).mean())
+            if part_interieur >= 0.15:
+                continue
+            vois = sorted(adj_len[c].items(), key=lambda kv: -kv[1])
+            if len(vois) < 2:
+                continue
+            (a, la), (b, lb) = vois[0], vois[1]
+            tot_l = sum(v for _, v in vois)
+            if tot_l <= 0.0 or (la + lb) < 0.80 * tot_l or lb < 0.20 * tot_l:
+                continue
+            if st_cls["px"][a] < st_cls["px"][c] or st_cls["px"][b] < st_cls["px"][c]:
+                continue
+
+            st_mix = _stats_melange_convexe(st_cls, a, b, thetas)
+            st_c_rep = _prendre(st_cls, np.full(thetas.size, c, dtype=np.int64))
+            dv_mix = _divergence(st_c_rep, st_mix, ctx)["total"]
+            if not np.isfinite(dv_mix).any() or float(np.nanmin(dv_mix)) >= ctx.cfg.tau_glob:
+                continue
+
+            # Couture mixte confirmee : chaque region r de c rejoint a ou b selon la plus faible divergence
+            st_r = _prendre(st, regs_c)
+            da = _divergence(st_r, _prendre(st_cls, np.full(regs_c.size, a, dtype=np.int64)), ctx)["cle"]
+            db = _divergence(st_r, _prendre(st_cls, np.full(regs_c.size, b, dtype=np.int64)), ctx)["cle"]
+            choisir_a = np.where(np.isfinite(da) & np.isfinite(db), da <= db, np.isfinite(da) | (la >= lb))
+            labels = labels.copy()
+            labels[regs_c] = np.where(choisir_a, a, b)
+            labels, k = _renumeroter(labels, st["px"])
+            n_dissoutes += 1
+            dissoute = True
+            break
+        if not dissoute:
+            break
+    return labels, n_dissoutes
 
 
 def _affiner(labels: np.ndarray, st: dict, ctx: _Contexte, mat: csr_matrix) -> tuple[np.ndarray, int]:
@@ -1087,10 +1368,20 @@ def _affiner(labels: np.ndarray, st: dict, ctx: _Contexte, mat: csr_matrix) -> t
         cles = np.unique(rr.astype(np.int64) * k + cc)
         rr, cc = cles // k, cles % k
         st_cls = _somme_par_label(st, labels, k)
-        score = _divergence(_prendre(st, rr), _prendre(st_cls, cc), ctx)["cle"]
+        st_r = _prendre(st, rr)
+        st_c = _prendre(st_cls, cc)
+        est_propre = cc == labels[rr]
+        peut_soustraire = est_propre & (st_cls["nreg"][cc] >= 2.0)
+        if peut_soustraire.any():
+            cles_pos = frozenset({"W", "Wb", "ca", "ns", "nt", "cw", "pw", "nobs", "px", "nreg", "lw", "rw"})
+            st_c = {cle: v.copy() for cle, v in st_c.items()}
+            for cle in st_c:
+                st_c[cle][peut_soustraire] -= st_r[cle][peut_soustraire]
+                if cle in cles_pos:
+                    st_c[cle][peut_soustraire] = np.maximum(st_c[cle][peut_soustraire], 0.0)
+        score = _divergence(st_r, st_c, ctx)["cle"]
         score = np.where(np.isfinite(score), score, np.inf)
         propre = np.full(r, np.inf)
-        est_propre = cc == labels[rr]
         propre[rr[est_propre]] = score[est_propre]
         meilleur = np.full(r, np.inf)
         choix = labels.copy()
@@ -1111,24 +1402,47 @@ def _affiner(labels: np.ndarray, st: dict, ctx: _Contexte, mat: csr_matrix) -> t
     return labels, n_total
 
 
-def _varpro_groupe(st_g: dict, centres: np.ndarray, cfg: ConfigFusion) -> dict[str, Any]:
+def _varpro_groupe(
+    st_g: dict,
+    centres: np.ndarray,
+    cfg: ConfigFusion,
+    *,
+    plancher_sat: float = 0.0,
+    chi_led_ref: np.ndarray | None = None,
+    tranches_bornes: np.ndarray | None = None,
+) -> dict[str, Any]:
     with np.errstate(invalid="ignore", divide="ignore"):
         wb = st_g["Wb"]
         ex = np.where(wb[..., None] > 0, st_g["Sb"] / wb[..., None], np.nan)
-        taux = np.where(st_g["nt"] > 0, st_g["ns"] / st_g["nt"], 0.0)
+        taux = np.where(st_g["nt"] > 0, st_g["ns"] / st_g["nt"], np.nan)
         chi = np.where(st_g["cw"][..., None] > 0, st_g["cs"] / st_g["cw"][..., None], np.nan)
-    return ajuster_varpro_region(ex, wb, taux, chi, st_g["cw"], centres, cfg)
+    return ajuster_varpro_region(
+        ex, wb, taux, chi, st_g["cw"], centres, cfg,
+        compte_tot=st_g["nt"],
+        plancher_sat=plancher_sat,
+        chi_led_ref=chi_led_ref,
+        tranches_bornes=tranches_bornes,
+    )
 
 
-def _conducteur_regions(d: DonneesRegions, centres_t: np.ndarray, cfg: ConfigFusion
-                        ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def _bornes_meta(d: DonneesRegions) -> np.ndarray | None:
+    if isinstance(d.meta, dict) and d.meta.get("tranches_bornes_deg") is not None:
+        b = np.asarray(d.meta["tranches_bornes_deg"], dtype=np.float64)
+        if b.shape == (int(d.n_tranches), 2):
+            return b
+    return None
+
+
+def _conducteur_regions(
+    d: DonneesRegions, centres_t: np.ndarray, cfg: ConfigFusion
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """VarPro a un seul lobe, vectorisee sur toutes les regions, pour le terme de contraste conducteur.
 
-    Pour chaque lobe de la grille, l'amplitude (F0) et les decalages diffus par canal sont projetes en forme close.
-    On garde le lobe de plus faible residu. La teinte du reflet vient de `chi_spec`. C'est une approximation rapide
-    de `ajuster_varpro_region` (sans dictionnaire NNLS ni borne de saturation), reservee aux petites regions.
+    Estime aussi la teinte LED residuelle `chi_led_scene` sur les regions dielectriques (0.005 < f0 < 0.15)
+    et integre la borne basse physique de saturation (`seuil_sature_brut`) pour les metaux miroirs.
     """
-    a, _ = _atomes(centres_t, cfg.n_atomes_ggx)
+    bornes = _bornes_meta(d)
+    a, _ = _atomes(centres_t, cfg.n_atomes_ggx, bornes=bornes)
     e = np.asarray(d.exces_brut_rvb, dtype=np.float64)
     pa = np.asarray(d.poids_ang, dtype=np.float64)
     ok = np.isfinite(e).all(-1) & np.isfinite(pa) & (pa > 0)
@@ -1144,27 +1458,67 @@ def _conducteur_regions(d: DonneesRegions, centres_t: np.ndarray, cfg: ConfigFus
         chi_m = (np.where(cw[..., None] > 0, chi, 0.0) * cw[..., None]).sum(1) / cw.sum(1)[:, None]
     mesure = cw.sum(1) > 0
     chi_m = np.where(mesure[:, None], chi_m, 0.0)
-    teinte = np.clip(np.stack([np.exp(chi_m[:, 0]), np.ones(len(chi_m)), np.exp(chi_m[:, 1])], 1), 0.05, 20.0)
-    teinte = teinte / teinte.mean(1, keepdims=True)
+
+    # Passe 1 achromatique pour estimer f0 et auto-centrer la teinte LED sur les regions dielectriques
     yc = y - (wn[..., None] * y).sum(1, keepdims=True)
     ac = a[None, :, :] - (wn @ a)[:, None, :]
+    s_nul = (wn[..., None] * yc**2).sum((1, 2))
+    teinte_un = np.ones((len(chi_m), 3))
+    num0 = np.einsum("rb,rbk,rbc,rc->rk", wn, ac, yc, teinte_un)
+    den0 = np.einsum("rb,rbk->rk", wn, ac**2) * 3.0
+    amp0 = np.where(den0 > 0, np.maximum(num0 / np.where(den0 > 0, den0, 1.0), 0.0), 0.0)
+    sse0 = s_nul[:, None] - amp0 * num0
+    k0 = np.argmin(sse0, axis=1)
+    f0_0 = amp0[np.arange(len(k0)), k0]
+    r2_0 = np.where(s_nul > 0, 1.0 - sse0[np.arange(len(k0)), k0] / np.where(s_nul > 0, s_nul, 1.0), 0.0).clip(0, 1)
+    utile = (w > 0).sum(1) >= 2
+    est_diel = utile & (r2_0 >= SEUIL_R2_LOBE) & (f0_0 > 0.005) & (f0_0 < 0.15) & mesure
+    if int(est_diel.sum()) >= 5:
+        chi_led_scene = np.median(chi_m[est_diel], axis=0)
+    else:
+        chi_led_scene = np.zeros(2, dtype=np.float64)
+
+    chi_corr = np.clip(chi_m - chi_led_scene[None, :], -3.0, 3.0)
+    teinte = np.clip(np.stack([np.exp(chi_corr[:, 0]), np.ones(len(chi_corr)), np.exp(chi_corr[:, 1])], 1), 0.05, 20.0)
+    teinte = teinte / teinte.mean(1, keepdims=True)
     num = np.einsum("rb,rbk,rbc,rc->rk", wn, ac, yc, teinte)
     den = np.einsum("rb,rbk->rk", wn, ac**2) * (teinte**2).sum(1)[:, None]
     amp = np.where(den > 0, np.maximum(num / np.where(den > 0, den, 1.0), 0.0), 0.0)
-    s_nul = (wn[..., None] * yc**2).sum((1, 2))
     sse = s_nul[:, None] - amp * num
     k = np.argmin(sse, axis=1)
     f0 = amp[np.arange(len(k)), k]
     r2 = np.where(s_nul > 0, 1.0 - sse[np.arange(len(k)), k] / np.where(s_nul > 0, s_nul, 1.0), 0.0).clip(0, 1)
+
+    # Borne basse physique de saturation pour les metaux miroirs (moka_pot, s06a)
+    plancher_sat = float(d.meta.get("seuil_sature_brut", 0.0)) if isinstance(d.meta, dict) else 0.0
+    cs = np.nan_to_num(np.asarray(d.compte_sature, dtype=np.float64)).clip(0)
+    ca = np.nan_to_num(np.asarray(d.compte_ang, dtype=np.float64)).clip(0)
+    taux_in = np.nan_to_num(np.asarray(d.taux_sature, dtype=np.float64), nan=0.0).clip(0.0, 1.0)
+    nt = np.maximum(ca + cs, np.where((cs > 0) & (taux_in > 1e-6), np.rint(cs / np.maximum(taux_in, 1e-6)), ca + cs))
+    cs_b = cs.sum(1)
+    nt_b = nt.sum(1)
+    taux_b = np.divide(cs_b, nt_b, out=np.zeros_like(cs_b), where=nt_b > 0)
+    if plancher_sat > 0.0:
+        a_max_b = np.maximum(a.max(axis=1), 1e-6)
+        sat_fort = (taux_b >= 0.30) & (cs_b >= 1.0)
+        f0_sat = np.where(sat_fort, (taux_b * plancher_sat) / a_max_b[None, :], 0.0).max(axis=1)
+    else:
+        f0_sat = np.zeros(len(chi_m), dtype=np.float64)
+
+    f0_eff = np.maximum(f0, f0_sat)
+    par_sat = f0_sat >= SEUIL_F0_CONDUCTEUR
+    r2_eff = np.where(par_sat, 1.0, r2)
+    utile_eff = utile | par_sat
+    tot_eff = np.where(utile_eff, np.maximum(tot, cs_b.sum(1)), 0.0)
+
     log_t = np.log(teinte)
     chroma = np.linalg.norm(log_t - log_t.mean(1, keepdims=True), axis=1)
-    p_amp = 1.0 / (1.0 + np.exp(-np.clip((f0 - SEUIL_F0_CONDUCTEUR) / 0.05, -50, 50)))
+    p_amp = 1.0 / (1.0 + np.exp(-np.clip((f0_eff - SEUIL_F0_CONDUCTEUR) / 0.05, -50, 50)))
     p_tei = np.where(mesure, 1.0 / (1.0 + np.exp(-np.clip((chroma - SEUIL_CHROMA) / 0.04, -50, 50))), 0.0)
-    utile = (w > 0).sum(1) >= 2
-    p = np.where(utile, np.maximum(p_amp, p_tei) * np.minimum(1.0, r2 / SEUIL_R2_LOBE), 0.0)
-    lobe = utile & (r2 >= SEUIL_R2_LOBE) & (f0 > 0)
-    est = lobe & ((f0 >= SEUIL_F0_CONDUCTEUR) | (mesure & (chroma >= SEUIL_CHROMA)))
-    return p, np.where(utile, tot, 0.0), est
+    p = np.where(utile_eff, np.maximum(p_amp, p_tei) * np.minimum(1.0, r2_eff / SEUIL_R2_LOBE), 0.0)
+    lobe = utile_eff & (r2_eff >= SEUIL_R2_LOBE) & (f0_eff > 0)
+    est = lobe & ((f0_eff >= SEUIL_F0_CONDUCTEUR) | (mesure & (chroma >= SEUIL_CHROMA)))
+    return p, tot_eff, est, chi_led_scene
 
 
 def _preparer(donnees: DonneesRegions, cfg: ConfigFusion) -> dict[str, Any]:
@@ -1172,12 +1526,26 @@ def _preparer(donnees: DonneesRegions, cfg: ConfigFusion) -> dict[str, Any]:
     r = int(donnees.n_regions)
     utilise = cfg.variante_albedo in ("C", "D")
     centres_t = np.asarray(donnees.tranches_centres_deg, dtype=np.float64)
-    p, pw, est_local = _conducteur_regions(donnees, centres_t, cfg) if r else (np.zeros(0),) * 2 + (np.zeros(0, bool),)
+    if r:
+        p, pw, est_local, chi_led_scene = _conducteur_regions(donnees, centres_t, cfg)
+    else:
+        p = np.zeros(0)
+        pw = np.zeros(0)
+        est_local = np.zeros(0, bool)
+        chi_led_scene = np.zeros(2)
     st = _stats_regions(donnees, utilise, p, pw)
     aretes, longueurs = _aretes_propres(donnees)
     ctx = _estimer_contexte(st, donnees, aretes, cfg, utilise)
-    return {"st": st, "aretes": aretes, "longueurs": longueurs, "ctx": ctx, "est_local": est_local,
-            "centres_t": centres_t}
+    return {
+        "st": st,
+        "aretes": aretes,
+        "longueurs": longueurs,
+        "ctx": ctx,
+        "est_local": est_local,
+        "centres_t": centres_t,
+        "chi_led_scene": chi_led_scene,
+        "bornes": _bornes_meta(donnees),
+    }
 
 
 def fusionner_regions(donnees: DonneesRegions, cfg: ConfigFusion) -> ResultatFusion:
@@ -1223,6 +1591,7 @@ def fusionner_regions(donnees: DonneesRegions, cfg: ConfigFusion) -> ResultatFus
         n_rag2 += n2
         if n_aff == 0 and n2 == 0:
             break
+    labels, n_coutures = _dissoudre_coutures(labels, st, ctx, aretes, longueurs)
     labels, n_aff = _affiner(labels, st, ctx, mat)
     n_affinees += n_aff
     labels, k = _renumeroter(labels, st["px"])
@@ -1230,9 +1599,15 @@ def fusionner_regions(donnees: DonneesRegions, cfg: ConfigFusion) -> ResultatFus
     st_cls = _somme_par_label(st, labels, k)
     est_cls = np.zeros(k, dtype=bool)
     infos_cls = []
+    plancher_sat = float(donnees.meta.get("seuil_sature_brut", 0.0)) if isinstance(donnees.meta, dict) else 0.0
     for i in range(k):
         g = {cle: v[i] for cle, v in st_cls.items()}
-        vp = _varpro_groupe(g, prep["centres_t"], cfg)
+        vp = _varpro_groupe(
+            g, prep["centres_t"], cfg,
+            plancher_sat=plancher_sat,
+            chi_led_ref=prep["chi_led_scene"],
+            tranches_bornes=prep["bornes"],
+        )
         est_cls[i] = bool(vp["est_conducteur"])
         infos_cls.append({
             "est_conducteur": bool(vp["est_conducteur"]),
@@ -1244,12 +1619,19 @@ def fusionner_regions(donnees: DonneesRegions, cfg: ConfigFusion) -> ResultatFus
 
     q = 1.0 - np.exp(-st["nobs"] / max(float(cfg.min_obs_region), 1.0))
     if k >= 2:
-        rr = np.repeat(np.arange(r), k)
-        kk = np.tile(np.arange(k), r)
-        dk = _divergence(_prendre(st, rr), _prendre(st_cls, kk), ctx)["total"].reshape(r, k)
-        propre = dk[np.arange(r), labels]
-        autres = np.where(np.arange(k)[None, :] == labels[:, None], np.inf, dk)
-        autres = np.where(np.isfinite(autres), autres, np.inf).min(1)
+        propre = np.full(r, np.nan)
+        autres = np.full(r, np.inf)
+        for c in range(k):
+            dk_c = np.empty(r, dtype=np.float64)
+            for b0 in range(0, r, BATCH_RAG2):
+                b1 = min(b0 + BATCH_RAG2, r)
+                rr_lot = np.arange(b0, b1, dtype=np.int64)
+                cc_lot = np.full(b1 - b0, c, dtype=np.int64)
+                dk_c[b0:b1] = _divergence(_prendre(st, rr_lot), _prendre(st_cls, cc_lot), ctx)["total"]
+            est_c = labels == c
+            propre[est_c] = dk_c[est_c]
+            autre_c = (~est_c) & np.isfinite(dk_c)
+            autres[autre_c] = np.minimum(autres[autre_c], dk_c[autre_c])
         marge = np.where(np.isfinite(propre) & np.isfinite(autres), autres - propre, 0.0)
         sig = 1.0 / (1.0 + np.exp(-np.clip(marge, -50, 50)))
     else:
@@ -1263,8 +1645,10 @@ def fusionner_regions(donnees: DonneesRegions, cfg: ConfigFusion) -> ResultatFus
     diagnostics = {
         "variante": cfg.variante_albedo,
         "utilise_albedo": ctx.utilise_albedo,
-        "surdispersion_lambda": ctx.lam,
+        "surdispersion_lambda": float(np.median(ctx.lam)),
+        "surdispersion_lambda_tranches": ctx.lam.tolist(),
         "sigma2_chi": ctx.s2_chi,
+        "chi_led_scene": prep["chi_led_scene"].tolist(),
         "echelle_relief": None if ctx.echelle_relief is None else ctx.echelle_relief.tolist(),
         "n_led": int(np.size(donnees.gains_led)),
         "n_tranches": int(donnees.n_tranches),
@@ -1273,9 +1657,10 @@ def fusionner_regions(donnees: DonneesRegions, cfg: ConfigFusion) -> ResultatFus
         "n_fusions_derive": int(rag1.n_derives),
         "n_frontieres_fortes": int(n_fortes),
         "n_absorbees": int(n_absorbees),
+        "n_coutures_dissoutes": int(n_coutures),
         "n_affinees": int(n_affinees),
         "k_apres_absorption": k_absorbe,
-        "est_conducteur_local": prep["est_local"],
+        "part_conducteur_local": float(np.mean(prep["est_local"])) if r else 0.0,
         "classes": infos_cls,
         "device": cfg.device,
     }
@@ -1425,7 +1810,7 @@ def calibrer_seuils_hors_banc(
                 rel = np.maximum(c0.echelle_relief, c1.echelle_relief)
             ctx = _Contexte(
                 replace(cfg0, variante_albedo="A", tau_loc=tau_loc, tau_glob=tau_glob), c0.etroit,
-                max(c0.lam, c1.lam), max(c0.s2_chi, c1.s2_chi), rel, False, c0.pas,
+                np.maximum(c0.lam, c1.lam), max(c0.s2_chi, c1.s2_chi), rel, False, c0.pas,
             )
             cles = [c for c in s0 if c in s1 and c not in ("ls", "lw")]
             g0 = {c: s0[c].sum(0, keepdims=True) for c in cles}

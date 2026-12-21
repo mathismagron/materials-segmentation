@@ -6474,7 +6474,39 @@ les plaques, graine + 1 sur les surfaces). Aucune chaîne ne reçoit K.
     `s01`/`s03`/`s02c` à `K = 1`.
   - Conclusion : le découpage dense 2 mm est validé (il conserve les pièces fines comme la bande 3 mm et le laiton),
     mais le k-means global écrase les classes minoritaires, l'excès gris brut fuit sur `s04_facettes` et `moka_pot`
-    demande calibration des gains LED, gestion de la saturation métallique et chromaticité RVB. Suite dans E080.
+    demande calibration des gains LED, gestion de la saturation métallique et chromaticité RVB. Suite dans E084.
+
+### E084. Pivot post-E083, fusion RAG bi-étage et VarPro sur régions denses 2 mm (variantes S30 A à D)
+
+- Avant calcul, 2026-12-21. Suite au verdict `PIVOT` d'E083 (`a40d40d`) et en préparation de la voie dense d'E080.
+  `plate` et `straw_hat` restent strictement fermés (réservés à E082) et le lot réservé S30 (graines 30001 à 30999)
+  n'est pas touché.
+- Question : sur le découpage dense en régions compactes de 2 mm validé par E083, le remplacement du k-means global par
+  une photométrie corrigée P8 (gains LED calibrés, réflectance spéculaire géométriquement corrigée à 2 plis disjoints,
+  pics saturés comptés avec borne basse physique, chromaticité spéculaire Q14) et une fusion locale RAG-1 (avec test de
+  dérive continue et dissolution des coutures mixtes) puis non locale RAG-2 résout-il les trois verrous d'E083
+  (`s02c_bande`, `s04_facettes`, `moka_pot`) tout en gardant `K = 1` sur `s06b` et une couverture à 100 % (Q16) ?
+- Protocole figé avant calcul :
+  - Tout en `d8`, pose cible `0`, `V = 1` et `V = 8` (mêmes poses déterministes qu'E083), toutes les LED valides
+    (exclusions retirées, ombres Embree, `nl >= 0,25`, `nv >= 0,20`, saturation `0,90`).
+  - Échelle absolue et balance des blancs LED issues exclusivement de la calibration sphères MARTINE E013
+    (`matseg.echelle.ECHELLE_RVB`), plus auto-centrage de la teinte LED résiduelle sur les régions diélectriques.
+  - Calibration des seuils (`tau_loc`, `tau_glob`, `poids_albedo`, `lambda_couleur`) exclusivement hors banc sur
+    `martine/rock` d8 (`verite/` bloqué en runtime par `GARDE_VERITE` couvrant `open`, chemins relatifs, `OpenEXR.File`
+    et `lire_exr`).
+  - Variantes S30 : `A` (découpage `geo`, fusion sans albédo), `B` (`geo_albedo`, fusion sans albédo), `C` (`geo`,
+    fusion avec albédo borné), `D` (`geo_albedo`, fusion avec albédo borné), face aux témoins `constante` et `couleur`
+    (k-means CIELab calibré sur `rock`).
+  - Évaluation gelée sur `s01_sphere_coupee`, `s03_croisement`, `s02c_bande`, `s04_facettes`, `s06a_reflets`,
+    `s06b_rugosite_variable`, `s07_bol` (`synthetic-cluster`) et `moka_pot` (`martine`), plus `rock` rapporté à part
+    comme contrôle de calibration. Métriques `donnees.evaluation` (`mIoU` hongrois, `mIoU` symétrique, `ARI`, `NMI`,
+    `F1` frontières tolérances 1 et 2 sans `purete`, couverture GT Q16, conservation `A_max` et `IoU*`).
+- Code : `matseg/types_regions.py`, `matseg/photometrie_dense.py`, `matseg/fusion_rag_dense.py`,
+  `matseg/e080_fusion_regions.py`, script cluster `cluster/e080_vulcan.sbatch`.
+  Tests : `tests/test_photometrie_dense.py`, `tests/test_fusion_rag_dense.py`, `tests/test_e080_eval.py`,
+  `tests/test_e080_integration.py` (57 tests verts avec E083, zéro `RuntimeWarning`).
+- Sorties : `runs/E080/` (prédictions, notes et figures 5 panneaux `runs/E080/figures/*.png`).
+- État : prêt pour lancement gelé.
 
 ## Bibliographie
 

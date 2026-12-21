@@ -8,10 +8,122 @@ Ce module ne contient que les dataclasses d'interface entre :
 
 from __future__ import annotations
 
+import os
+import sys
 from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
+
+
+class _GardeVerite:
+    """Interdit toute ouverture de chemin `verite/` pendant la calibration et la prediction (re-entrant).
+
+    Couvre `sys.addaudithook` (chemins absolus et relatifs), ainsi que le lecteur C++ `OpenEXR.File`
+    et `matseg.mesures.lire_exr`. Releve une erreur dans `__exit__` si une ouverture a ete enregistree
+    malgre un bloc `except` avalant l'exception.
+    """
+
+    def __init__(self) -> None:
+        self.actif = False
+        self.ouvertures: list[str] = []
+        self._installe = False
+        self._profondeur = 0
+        self._orig_openexr_file: Any = None
+        self._orig_lire_exr: Any = None
+
+    def _verifier_chemin(self, brut: Any) -> None:
+        if not self.actif or brut is None:
+            return
+        if isinstance(brut, (int, float)):
+            return
+        try:
+            texte = os.fsdecode(brut)
+        except TypeError:
+            texte = str(brut)
+        absolu = os.path.abspath(texte).replace("\\", "/").lower()
+        relatif = texte.replace("\\", "/").lower()
+        if (
+            "/verite/" in absolu
+            or absolu.endswith("/verite")
+            or "/verite/" in relatif
+            or relatif.startswith("verite/")
+            or relatif == "verite"
+        ):
+            self.ouvertures.append(absolu)
+            raise RuntimeError(f"Fuite verite/ detectee hors notation : {absolu}")
+
+    def _hook(self, event: str, args: tuple[Any, ...]) -> None:
+        if not self.actif:
+            return
+        if event in ("open", "os.listdir", "os.scandir") and args:
+            self._verifier_chemin(args[0])
+
+    def _installer_enveloppes_exr(self) -> None:
+        garde = self
+        try:
+            import OpenEXR  # type: ignore
+
+            orig_file = OpenEXR.File
+            self._orig_openexr_file = orig_file
+
+            def _file_protege(chemin: Any, *args: Any, **kwargs: Any) -> Any:
+                garde._verifier_chemin(chemin)
+                return orig_file(chemin, *args, **kwargs)
+
+            OpenEXR.File = _file_protege
+        except Exception:
+            self._orig_openexr_file = None
+
+        mesures_mod = sys.modules.get("matseg.mesures")
+        if mesures_mod is not None and hasattr(mesures_mod, "lire_exr"):
+            orig_lire = mesures_mod.lire_exr
+            self._orig_lire_exr = orig_lire
+
+            def _lire_exr_protege(chemin: Any) -> Any:
+                garde._verifier_chemin(chemin)
+                return orig_lire(chemin)
+
+            mesures_mod.lire_exr = _lire_exr_protege
+        else:
+            self._orig_lire_exr = None
+
+    def _restaurer_enveloppes_exr(self) -> None:
+        if self._orig_openexr_file is not None:
+            try:
+                import OpenEXR  # type: ignore
+
+                OpenEXR.File = self._orig_openexr_file
+            except Exception:
+                pass
+            self._orig_openexr_file = None
+        if self._orig_lire_exr is not None:
+            mesures_mod = sys.modules.get("matseg.mesures")
+            if mesures_mod is not None:
+                mesures_mod.lire_exr = self._orig_lire_exr
+            self._orig_lire_exr = None
+
+    def __enter__(self) -> "_GardeVerite":
+        if not self._installe:
+            sys.addaudithook(self._hook)
+            self._installe = True
+        if self._profondeur == 0:
+            self.ouvertures.clear()
+            self.actif = True
+            self._installer_enveloppes_exr()
+        self._profondeur += 1
+        return self
+
+    def __exit__(self, exc_type: Any, *_: Any) -> None:
+        self._profondeur = max(0, self._profondeur - 1)
+        if self._profondeur == 0:
+            self.actif = False
+            self._restaurer_enveloppes_exr()
+            if self.ouvertures and exc_type is None:
+                raise RuntimeError(f"Fuite verite/ detectee pendant la garde : {self.ouvertures[0]}")
+
+
+GARDE_VERITE = _GardeVerite()
 
 TRANCHES_DEFAUT: tuple[tuple[float, float], ...] = (
     (0.0, 4.0),
@@ -35,14 +147,15 @@ class ConfigPhotometrie:
     seuil_nl: float = 0.25
     seuil_nv: float = 0.20
     seuil_saturation: float = 0.90
-    bruit_a: float = 1e-6
-    bruit_b: float = 5e-4
+    bruit_a: float = 5e-9
+    bruit_b: float = 2.4e-5
     calibrer_gains: bool = True
     calculer_micro_pentes: bool = False
     poids_albedo_decoupage: float = 1.0
     poids_spec_decoupage: float = 1.0
     cos_discontinuite: float = 0.8191520442889918  # cos(35 deg)
-    version_schema: str = "e080-v1"
+    echelle_rvb: tuple[float, float, float] | None = None
+    version_schema: str = "e080-v2"
 
 
 @dataclass
@@ -58,8 +171,8 @@ class DonneesRegions:
     aretes: np.ndarray                 # [E, 2], int32 (u < v)
     longueurs_aretes: np.ndarray       # [E], float64 (pixels de frontiere commune)
     # Statistiques a 2 plis disjoints (pli 0 et pli 1)
-    exces_rvb: np.ndarray              # [R, 2, B, 3], float64 (normalise en bruit sigma_I, NaN si vide)
-    exces_brut_rvb: np.ndarray         # [R, 2, B, 3], float64 (en unites I/(E*nl) - rho, NaN si vide)
+    exces_rvb: np.ndarray              # [R, 2, B, 3], float64 (reflectance speculaire normalisee en bruit de scene, NaN si vide)
+    exces_brut_rvb: np.ndarray         # [R, 2, B, 3], float64 (en unites (I/E - rho*nl)*nv*echelle, NaN si vide)
     poids_ang: np.ndarray              # [R, 2, B], float64 (somme des poids effectifs, 0 si vide)
     compte_ang: np.ndarray             # [R, 2, B], int32 (observations valides non saturees)
     compte_sature: np.ndarray          # [R, 2, B], int32 (pics satures non ombres)
@@ -73,6 +186,7 @@ class DonneesRegions:
     micro_relief: np.ndarray | None = None    # [R, 4], float64 optionnel (gx_rms, gy_rms, aniso, shadow_mad)
     carte_regions: np.ndarray | None = None   # [H, W], int32 (-1 hors masque, 0..R-1 sur 100 % du masque)
     masque: np.ndarray | None = None          # [H, W], bool
+    rgb_moy: np.ndarray | None = None         # [H, W, 3], float32 optionnel (image moyenne pose cible)
     meta: dict[str, Any] = field(default_factory=dict)
 
 
@@ -93,7 +207,7 @@ class ConfigFusion:
     seuil_veto_fraction: float = 0.50
     min_pixels_composante: int = 12
     nu_student: float = 4.0
-    n_atomes_ggx: int = 10
+    n_atomes_ggx: int = 12
     device: str = "cpu"
 
 

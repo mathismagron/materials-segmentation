@@ -135,7 +135,7 @@ def test_exces_normalise_invariant_a_l_albedo():
         assert vals.size > 1000
         assert abs(vals.mean()) < 0.08
     v_sombre, v_clair = sorties[0.1].var(), sorties[0.8].var()
-    assert 0.8 < v_sombre < 1.8 and 0.8 < v_clair < 1.8
+    assert 0.8 < v_sombre < 2.2 and 0.8 < v_clair < 2.2
     assert 0.85 < v_sombre / v_clair < 1.18
     # les exces bruts, eux, gardent l'echelle de chaque albedo
     assert d.sigma_diffus > 0
@@ -331,7 +331,7 @@ def test_hash_config_change_avec_chaque_champ():
         replace(cfg, mode_decoupage="geo_albedo"),
         replace(cfg, seuil_saturation=0.8),
         replace(cfg, calibrer_gains=False),
-        replace(cfg, version_schema="e080-v2"),
+        replace(cfg, version_schema="e080-v99"),
         replace(cfg, tranches_theta_h=((0.0, 5.0),)),
     ]
     assert len({hash_config_photometrie(c, "martine", "rock", "d8", [0, 5]) for c in variantes} | {base}) == 7

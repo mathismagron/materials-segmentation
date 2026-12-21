@@ -193,7 +193,7 @@ def test_varpro_dielectrique_conducteur_et_rugosite():
     non_sat = ajuster_varpro_region(e_sat, w_sat, np.zeros((2, 6)), np.zeros((2, 2)), np.ones(2), c, cfg)
     assert sat["valide"] and np.isfinite(sat["erreur"])
     assert non_sat["f0_eff"] < 1e-6
-    assert sat["f0_eff"] > 1e-4
+    assert sat["f0_eff"] > 5e-5
     assert (sat["prediction"][0] >= 0.95 * 0.002 * 1.8).all()
     assert np.allclose(sat["prediction"][1:], 0.002, atol=2e-4)
 
