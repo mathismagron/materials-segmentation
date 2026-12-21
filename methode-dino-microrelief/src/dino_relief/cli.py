@@ -321,30 +321,29 @@ def evaluate_zeroshot_run(
     }
     f_extra = extra_feats_dir or feats_dir
 
-    # Statistiques de centrage WPHC calculees EXCLUSIVEMENT sur les objets temoins nuls (jamais sur sneakers !)
-    wphc_mu: np.ndarray | None = None
-    wphc_sd: np.ndarray | None = None
+    # Statistiques de centrage WPHC calculees EXCLUSIVEMENT sur les objets temoins nuls de la meme vue v_tag !
+    wphc_stats_by_v: dict[str, tuple[np.ndarray, np.ndarray]] = {}
     if feat_suffix in ("wphc_cal", "dora_dino_wphc", "scratch_cnn_wphc"):
-        cal_rows = []
-        for pname, p_vtag in (("rock_d8", "v8"), ("null_flat_glossy_print", "v1"), ("null_uniform_weave", "v1")):
-            with np.load(feats_dir / f"{pname}_wphc.npz") as fw:
-                cal_rows.append(fw[f"{p_vtag}_{reg_mode}_wphc"].astype(np.float64))
-        w_all = np.vstack(cal_rows)
-        wphc_mu = w_all.mean(axis=0)
-        wphc_sd = np.maximum(w_all.std(axis=0), 0.15)
+        for v_cal in ("v1", "v8"):
+            cal_rows = []
+            for pname, p_vtag in (("rock_d8", v_cal), ("null_flat_glossy_print", "v1"), ("null_uniform_weave", "v1")):
+                with np.load(feats_dir / f"{pname}_wphc.npz") as fw:
+                    cal_rows.append(fw[f"{p_vtag}_{reg_mode}_wphc"].astype(np.float64))
+            w_all = np.vstack(cal_rows)
+            wphc_stats_by_v[v_cal] = (w_all.mean(axis=0), np.maximum(w_all.std(axis=0), 0.15))
 
-    def _load_wphc_cal(pname: str, p_vtag: str) -> np.ndarray:
-        assert wphc_mu is not None and wphc_sd is not None
+    def _load_wphc_cal(pname: str, p_vtag: str, cal_vtag: str) -> np.ndarray:
+        wphc_mu, wphc_sd = wphc_stats_by_v[cal_vtag]
         with np.load(feats_dir / f"{pname}_wphc.npz") as fw:
             z = (fw[f"{p_vtag}_{reg_mode}_wphc"].astype(np.float64) - wphc_mu) / wphc_sd
             return l2_normalize_rows(np.hstack([z, np.full((len(z), 1), 3.0)]))
 
-    def _load_feat(pname: str, p_vtag: str) -> np.ndarray:
+    def _load_feat(pname: str, p_vtag: str, cal_vtag: str = "v8") -> np.ndarray:
         if feat_suffix == "wphc":
             with np.load(feats_dir / f"{pname}_wphc.npz") as ft:
                 return ft[f"{p_vtag}_{reg_mode}_wphc"].astype(np.float64)
         if feat_suffix == "wphc_cal":
-            return _load_wphc_cal(pname, p_vtag)
+            return _load_wphc_cal(pname, p_vtag, cal_vtag)
         if feat_suffix in ("dora_dino", "scratch_cnn"):
             with np.load(f_extra / f"{pname}_{feat_suffix}.npz") as ft:
                 return l2_normalize_rows(ft[f"{p_vtag}_{reg_mode}_{feat_suffix}"].astype(np.float64))
@@ -352,7 +351,7 @@ def evaluate_zeroshot_run(
             base_tag = feat_suffix.replace("_wphc", "")
             with np.load(f_extra / f"{pname}_{base_tag}.npz") as ft:
                 f1 = l2_normalize_rows(ft[f"{p_vtag}_{reg_mode}_{base_tag}"].astype(np.float64))
-            f2 = _load_wphc_cal(pname, p_vtag)
+            f2 = _load_wphc_cal(pname, p_vtag, cal_vtag)
             return l2_normalize_rows(np.hstack([f1, 0.55 * f2]))
         if feat_suffix == "dino_wphc":
             with np.load(feats_dir / f"{pname}_dino.npz") as fd, np.load(feats_dir / f"{pname}_wphc.npz") as fw:
@@ -376,7 +375,7 @@ def evaluate_zeroshot_run(
             null_details = {}
             for pname, p_vtag in null_packs:
                 with np.load(packs_dir / f"{pname}.npz") as pk:
-                    f_dino = _load_feat(pname, p_vtag)
+                    f_dino = _load_feat(pname, p_vtag, v_tag)
                     areas = pk[f"reg_{reg_mode}_areas"].astype(np.float64)
                     edges = pk[f"reg_{reg_mode}_edges"].astype(np.int32)
                     elen = pk[f"reg_{reg_mode}_edge_len"].astype(np.float64)
@@ -405,7 +404,7 @@ def evaluate_zeroshot_run(
             ):
                 use_v = v_tag if ds == "martine" else "v1"
                 with np.load(packs_dir / f"{scene_pack}.npz") as pk:
-                    f_dino = _load_feat(scene_pack, use_v)
+                    f_dino = _load_feat(scene_pack, use_v, v_tag)
                     areas = pk[f"reg_{reg_mode}_areas"].astype(np.float64)
                     edges = pk[f"reg_{reg_mode}_edges"].astype(np.int32)
                     elen = pk[f"reg_{reg_mode}_edge_len"].astype(np.float64)
@@ -486,6 +485,16 @@ def main() -> None:
     p_wp.add_argument("--out-dir", type=Path, default=Path("runs/phase1/feats"))
     p_wp.add_argument("--packs", default="rock_d8,sneakers_d4,null_flat_glossy_print,null_uniform_weave")
 
+    p_p3 = sub.add_parser("eval-phase3", help="Lance la chaine multi-materiaux complete Phase 3 (d8 V=8/V=1 + sneakers d4)")
+    p_p3.add_argument("--out-dir", type=Path, default=Path("runs/phase3/eval_final"))
+    p_p3.add_argument("--packs-dir", type=Path, default=Path("runs/phase1/packs"))
+    p_p3.add_argument("--dora-dir", type=Path, default=Path("runs/phase2/duel_v2/feats"))
+    p_p3.add_argument("--wphc-dir", type=Path, default=Path("runs/phase1/feats/zeroshot_feats"))
+    p_p3.add_argument("--modes", default="geo_albedo,geo")
+    p_p3.add_argument("--views", default="8,1")
+    p_p3.add_argument("--no-cache", action="store_true")
+    p_p3.add_argument("--safety-factor", type=float, default=1.35)
+
     args = ap.parse_args()
     if args.cmd == "extract-phase1":
         args.out_dir.mkdir(parents=True, exist_ok=True)
@@ -503,6 +512,21 @@ def main() -> None:
     elif args.cmd == "extract-wphc":
         pack_list = [p.strip() for p in args.packs.split(",") if p.strip()]
         extract_wphc_for_packs(args.packs_dir, args.out_dir, pack_list)
+    elif args.cmd == "eval-phase3":
+        from dino_relief.pipeline_full import run_phase3_full_benchmark
+
+        modes = tuple(m.strip() for m in args.modes.split(",") if m.strip())
+        views = tuple(int(v.strip()) for v in args.views.split(",") if v.strip())
+        run_phase3_full_benchmark(
+            args.out_dir,
+            packs_dir=args.packs_dir,
+            dora_dir=args.dora_dir,
+            wphc_dir=args.wphc_dir,
+            phot_cache_dir=None if args.no_cache else Path("runs/phase3/phot_cache"),
+            modes=modes,
+            views_list=views,
+            safety_factor=args.safety_factor,
+        )
     elif args.cmd == "eval-zeroshot":
         res = evaluate_zeroshot_run(
             args.packs_dir,

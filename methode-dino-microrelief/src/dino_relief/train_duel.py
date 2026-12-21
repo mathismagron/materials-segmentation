@@ -279,6 +279,15 @@ def extract_model_features_on_packs(
                     if f_back.shape[-2:] != fmap.shape[-2:]:
                         f_back = F.interpolate(f_back, size=fmap.shape[-2:], mode="bilinear", align_corners=False)
                     fmap = F.normalize(0.5 * (fmap + f_back), dim=1)
+                # Fusion multi-echelle (1.0x + 0.65x) si l'image est assez grande (capture nervures semelle + trames fines!)
+                if min(h_k, w_k) >= 224:
+                    img_t = torch.from_numpy(img_01).permute(2, 0, 1).unsqueeze(0).to(device)
+                    h_s = max(112, int(round(h_k * 0.65)))
+                    w_s = max(112, int(round(w_k * 0.65)))
+                    img_s = F.interpolate(img_t, size=(h_s, w_s), mode="bilinear", align_corners=False)[0].permute(1, 2, 0).cpu().numpy()
+                    f_coarse = _infer_model_stride4_gpu(model, img_s, device)
+                    f_coarse_up = F.interpolate(f_coarse, size=fmap.shape[-2:], mode="bilinear", align_corners=False)
+                    fmap = F.normalize(0.65 * fmap + 0.35 * F.normalize(f_coarse_up, dim=1), dim=1)
 
                 if f_sum is None:
                     f_sum = torch.zeros((n_hit, fmap.shape[1]), device=device, dtype=torch.float32)

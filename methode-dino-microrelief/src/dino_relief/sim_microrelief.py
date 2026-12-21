@@ -535,11 +535,37 @@ def sample_twin_procedural_batch(
                 albedo_rng = (0.08, 0.16) if view_idx == 0 else (0.78, 0.92)
 
             extra_th = 0.0 if view_idx == 0 else random.uniform(0.3, math.pi - 0.3)
+            # Raccourcissement perspectif 3D realiste (vue oblique nv in [0.45, 1.0]) + courbure spherique locale !
+            cx_mm = 0.5 * W * pas_mm
+            cy_mm = 0.5 * H * pas_mm
+            dx_c = xx - cx_mm
+            dy_c = yy - cy_mm
+            if view_idx == 1 and random.random() < 0.75:
+                # Etirement anisotrope le long d'un axe aleatoire (simule la meme trame vue sous incidence oblique 3D)
+                phi_f = random.uniform(0.0, math.pi)
+                stretch = random.uniform(1.0, 2.15)  # 1 / nv avec nv in [0.46, 1.0]
+                zoom = random.uniform(0.82, 1.22)
+                cp, sp = math.cos(phi_f), math.sin(phi_f)
+                u_f = (dx_c * cp + dy_c * sp) * stretch * zoom
+                v_f = (-dx_c * sp + dy_c * cp) * zoom
+                xx_v = cx_mm + u_f * cp - v_f * sp
+                yy_v = cy_mm + u_f * sp + v_f * cp
+            elif random.random() < 0.55:
+                # Distorsion spherique douce intra-image (centre frontal nv=1 -> bord courbe nv~0.45 comme chaussure/roche!)
+                R_sph = random.uniform(0.75, 1.40) * max(cx_mm, cy_mm)
+                rr = torch.hypot(dx_c, dy_c).clamp(min=1e-6)
+                u_r = (rr / R_sph).clamp(max=0.90)
+                warp = torch.asin(u_r) / u_r
+                xx_v = cx_mm + dx_c * warp
+                yy_v = cy_mm + dy_c * warp
+            else:
+                xx_v, yy_v = xx, yy
+
             m_img, _ = _render_chart_from_specs(
                 specs,
                 mat_map,
-                xx,
-                yy,
+                xx_v,
+                yy_v,
                 pas_mm,
                 n_leds=n_leds,
                 dev=dev,
