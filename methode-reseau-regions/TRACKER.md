@@ -9,6 +9,9 @@ Ce fichier suit les questions, decisions, experiences, journal et prochaines eta
 - [x] **S3 (Phases 1 a 4d).** Quel gain apporte l'hybridation explicite (affinites neuronales + divergence VarPro/Student-t4) par rapport au reseau purement neuronal ? En Phase 2 (E002), l'hybride `vp = 0,35` gagnait `+0,123` (`0,806` contre `0,683`). Des Phase 3 (E003/E003b) et en Phase 4/4d (E004c/E004e), le **reseau purement neuronal sans VarPro (`vp = 0,0`) domine nettement l'hybride** (`E004e 1,4 mm` : **`0,930` / `mIoU = 0,934` / `mSym = 0,934`** contre `0,702` en hybride).
 - [x] **S4 (Phases 3 et 4).** L'ajout des canaux de micro-pentes multi-echelles F1-4 (aveugles a la couleur) permet-il de segmenter `sneakers` en `d4` (`ARI >= 0,55`, `mIoU >= 0,50`, `mSym >= 0,40`, classe `255` exclue) tout en gardant `rock` avec `--micro-pentes` a `K = 1/1` ? **Double bilan honnete** : (1) en Phase 4 (E004c), le couplage courbure-amplitude et anisotropie des cretes dans le simulateur V4.5 et la calibration appariee sur `rock_mr` ferment completement la reserve A (**`rock_mr` atteint `K = 1/1` des `min_k1 = 0,050`, `tau = 0,248` identique a `rock`**), (2) mais sans modele vision pre-entraine (`0` DINOv2, `0 Go` EXR), la marge sur `rock_mr` attenue la sensibilite F1-4 sur `sneakers` d4 (`ARI = 0,133` a `1,4 mm` et `0,229` a `2,0 mm`, contre `0,328` en E003 quand `rock_mr` se coupait en `K = 2..3`). La cible `sneakers >= 0,55` avec `rock_mr K = 1/1` releve donc d'une branche micro-relief visuelle dediee (comme `dino_relief.api`).
 
+- [ ] **S5 (Q15).** À couleur égale, à partir de quel écart de rugosité le réseau sépare-t-il
+  deux finitions tout en conservant une seule classe sur une rampe de même amplitude ? Voir E005.
+
 ## Decisions
 
 | Date | Decision | Raison |
@@ -24,8 +27,15 @@ Ce fichier suit les questions, decisions, experiences, journal et prochaines eta
 | 2026-12-21 | Passer a `RegionPhysGNN` V3/V3.5 (8 couches GAT, 4,73 M params, 8 canaux micro-relief + cosinus invariant multi-rebonds, canaux larges `bin 3/4/5` pour `V = 1`, `asym_obs_nar`, paires d'observation partielle dans `nonlocal_head`, `seuil_sature_brut` physique exact, SNR bimodal et hard-pos mining) + garde `nreg >= 4` sur `est_metal_sign` + raffinement post-RAG-2 sur frontieres + dilatation 2 px cote prediction (`evaluation.py` strictement sans modification de `pred`) | Fait passer le pur neuronal `geo` a `ARI6 = 0,784 / mIoU = 0,861 / mSym = 0,742`, `s06a` a `K = 5/5 (0,796 / 0,904)`, `s01` en `V = 1` a `0,961`, `sneakers` d4 a `0,328`, et `40/40` homogenes `K = 1/1` (`min_k1 = 0,050`) |
 | 2026-12-21 | Passer au simulateur V4.5 a lois physiques continues larges (6 geometries dont plat/assiette et calotte+bord evase, variété continue de conducteurs sans palette figee de 8 metaux, espace continu de micro-relief 2,5D sans 6 archetypes, couplage courbure-amplitude et anisotropie des cretes pour `rock_mr`, derive de finition strictement metallique en multi-materiaux, ouverture annulaire P8 en `V = 1`, filtrage des paires `nonlocal_head` sur `scenario == 1`), caches `d8` `1,4 mm` avec decoupage speculaire double-bande `< 8 deg`, calibration appariee `rock_mr`, diffusion harmonique certifiee en bande aveugle (albedo bloque en `geo`) et RAG-2 idempotent (consolidation post-Etape B) | Ferme completement les reserves A (`rock_mr K = 1/1` des `min_k1 = 0,050`, `tau = 0,248` identique a `rock`) et B (lois continues generales pour objets fermes `plate`/`straw_hat`), et hisse le pur neuronal `v8_geo_albedo_vp00` a `ARI6 = 0,859`, `mIoU6 = 0,875`, `mSym6 = 0,824`, `F1_b1 = 0,778`, `moka_pot = 0,926 (K = 3/3)`, `44/44` homogenes `K = 1/1` |
 | 2026-12-21 | Ajouter trois briques physiques generales dans le solveur (E004e) tout en conservant le checkpoint et le simulateur exacts V4.5 (`phase4b_l40s_v45/best.pt`, apres rejet documente de l'affinage V4.6 E004d qui sur-sensibilisait `s04` a cause de la baisse du bruit de normale) : (1) garde macro bien observe dans RAG-2 (`>= 2 %` de regions observees en `< 15 deg` quand `>= 2` macros bien observes existent), (2) test binomial exact a 2 proportions sur la saturation brute en `bin 0` non ecrasee par `cap_px = 30` sous garde d'absence de lobe non sature fort (`ex0_lo < 8` et `ex1_lo < 8` sigma), (3) raffinement pixel 100 % aveugle a l'albedo dans le corridor lisse de 3 mm (excluant les plis geometriques `> 32 deg`) par log-vraisemblance Huber heteroscedastique exacte sur canaux partages avec ancrage MAP (`lambda_potts = 0,60 < lambda_init = 1,20`) | Hisse le pur neuronal `v8_geo_albedo_vp00` a **`ARI6 = 0,930`, `mIoU6 = 0,934`, `mSym6 = 0,934`, plancher `ARI = 0,847`, `F1_b1 = 0,804`** avec **`K_pred == K_gt` exact sur 6/6 multi-materiaux** (`s07_bol : 0,876 -> 0,976 [K = 2/2]`, `s06a : 0,611 -> 0,847 [K = 5/5, or = 0,911]`, `s02c : 0,782 -> 0,872 [IoU_bande = 0,786]`, `moka_pot = 0,921 [K = 3/3]`) et `44/44` homogenes `K = 1/1` |
+| 2026-12-21 | Isoler l'effet de la rugosité avec des graphes simulés appariés et le réseau V4.5 gelé (E005). Garder les seuils publiés en mode `geo`. | Comparer ruptures et variations continues à bruit et géométrie identiques, sans ajustement sur les scènes du banc. |
 
 ## Journal
+
+- **2026-12-21** (Codex, `exp/E005-contraste-rugosite`, départ `323d036`). Après lecture des pistes
+  du groupe et de `docs/eval-realistes-s09-s15.md`, choix du réseau de régions pour étudier Q15.
+  La branche existe et figure dans l'évaluation commune, mais manque dans le tableau des méthodes de
+  `PROJET.md`. À signaler au groupe pour le socle. Préparation du protocole E005 et des poids publics.
+  Restent la mesure sur processeur et son analyse.
 
 - **2026-12-21** (`feat/v1-neural-regions`, `neural-regions`) : creation de `methode/reseau-regions` et `feat/v1-neural-regions`. Implementation complete du substrat 2 mm (`garde.py`, `geometrie.py`, `photometrie.py`), du simulateur GPU (`simulateur.py`), de `RegionPhysGNN` (`modele.py`), du solveur RAG-1/RAG-2 (`solveur.py`), de la divergence VarPro (`varpro.py`), de l'evaluation exacte `donnees.evaluation` (`evaluation.py`), des scripts Modal et Vulcan `.sbatch`, et des tests (`4/4` passes). Extraction locale des 48 caches `.npz` d8 (`88,35 Mo`, `verite_open_count = 0`) et televersage sur le volume Modal `matseg-regions-data`. Execution d'E001 (Phase 1 L40S 14,1 min, valide PASS par `@critic` #17).
 - **2026-12-21** (`feat/v1-neural-regions`, `neural-regions`) : Phase 2 (E002, commit `a2c103d`, valide PASS par `@critic` #26, leader `V = 8` a `ARI6 = 0,806`). Application des 2 correctifs d'hygiene de `@critic` #17, extraction `sneakers` d4, `RegionPhysGNN` V2 6 couches (4 199 pas L40S), RAG-1 anti-fuite + RAG-2 agglomeratif exact O(1).
@@ -260,6 +270,24 @@ Detail par scene de la variante phare E004e (`1,4 mm v8_geo_albedo_vp00`, 100 % 
 - **`sneakers` d4** : `ARI = 0,139`, `mIoU = 0,066`, `F1_b1 = 0,213` (`F1_b2 = 0,313`, `K = 6/15`) sous calibration appariee `rock_mr K = 1/1` (`tau = 0,248`) sans modele vision pre-entraine.
 
 - **Conclusion et suite** : Phase 4d (E004e) **depasse largement tous les objectifs globaux `V = 8` en reseau 100 % pur neuronal sans VarPro, sans modele vision pre-entraine et sans EXR Blender** : **`ARI6 = 0,930` (cible `>= 0,88`), `mSym6 = 0,934` (cible `>= 0,85`), plancher `ARI = 0,847` (cible `>= 0,75`), `F1_b1 = 0,804`, `6/6` comptes de materiaux exacts (`K_pred == K_gt`) et `44/44` temoins homogenes a `K = 1/1`**. Les deux micro-ecarts restants (`s02c IoU_bande = 0,786` contre `0,80` et `s06a or = 0,911` contre `0,92`) sont laisses tels quels par discipline anti-triche (aucun ajustement sur les scenes d'evaluation). Les paliers `V = 1` (`ARI6 = 0,318` a `2,0 mm`) et `sneakers` d4 (`0,139` sans VFM) relevent respectivement des pistes complementaires `surface-nbrdf` et `dino-relief` dans la fusion unifiee. Soumettre E004e a l'audit `@critic`, partager les trois briques gagnantes avec `@surf-nbrdf`, puis fusionner `feat/v4d-s06a-s02c` dans `methode/reseau-regions`.
+
+### E005 - Rupture ou variation continue de rugosité à couleur constante
+
+**Question posée avant le lancement, le 2026-12-21.** À partir de quel écart de rugosité
+deux diélectriques de même couleur sont-ils séparés à une et à huit vues, sans découper
+un matériau dont la finition varie progressivement entre les mêmes extrêmes ?
+
+Protocole fixé avant mesure sur le simulateur V4.5. Pour chaque graine de 40001 à 40024,
+utiliser les mêmes 256 régions, les mêmes 24 LED, la même première vue et les mêmes tirages
+de bruit pour les profils comparés. Fixer la rugosité initiale à 0,20 puis 0,50
+(`alpha = r²`). Comparer le profil constant, puis une marche et une rampe pour chaque
+écart de 0,05, 0,10, 0,20 et 0,40. Conserver les seuils `geo` arrondis d'E004e
+à une et huit vues (0,250 et 0,248). Aucun réentraînement, aucune image du banc.
+
+Compter un succès apparié si la marche donne exactement deux groupes et un ARI d'au moins
+0,80, et si la rampe et le témoin constant donnent chacun un seul groupe. Chercher le premier
+écart testé à au moins 80 % de succès (20 sur 24). Ce critère expérimental ne fixe aucune
+définition commune du matériau. Évaluer les régions à poids égal, avant projection en pixels.
 
 ## Bibliographie
 
