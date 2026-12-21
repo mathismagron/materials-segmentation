@@ -5,8 +5,9 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
 
 ## Questions ouvertes
 
-- [ ] Le seuil de 0,02 reste-t-il tenu avec les mêmes images recolorées aux trois étages ?
-  E003 rouvre la partie P1 de la conclusion E002. Les résultats originaux restent à part.
+- [x] Le seuil de 0,02 reste-t-il tenu avec les mêmes images recolorées aux trois étages ?
+  Non selon E004. La conclusion P1 d'E002 est invalidée pour ce protocole, ses scores originaux sont reproduits.
+- [ ] E009 transfère-t-elle à d'autres scènes et à de vrais rendus de changement d'albédo ?
 
 - [x] La diffusion harmonique certifiee en deux etapes debloque-t-elle la bande aveugle `[25 deg, 46 deg]`
   en vue unique `V = 1` (`ARI6 >= 0,65`, `moka_pot K = 3/3 ARI >= 0,82`, `s01 ARI >= 0,85`) tout en
@@ -29,6 +30,8 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
 
 | Date | Decision | Raison |
 |---|---|---|
+| 2026-12-21 | Conserver E004 comme référence et E009 comme essai séparé | Seulement deux contrôles sur trois passent avec E009, sur la scène qui a inspiré la règle. |
+| 2026-12-21 | Exiger les six témoins V8, les descripteurs V16 et la traçabilité du GNN | Les anciens chemins pouvaient omettre rock_mr, sauter le microrelief ou utiliser V1 en repli. |
 | 2026-12-21 | Creation de `methode/hybride-unifie` apres gel de `methode/champ-neuronal-brdf` (#49) | Cible conjointement le verrou `V = 1` (bande aveugle) et l'unification modulaire des meilleures briques du groupe |
 | 2026-12-21 | Abandon du modele parametrique GGX mono-lobe VarPro (remplace la decision initiale du 2026-12-21) au profit de profils d'exces speculaire non parametriques par tranches angulaires `theta_h` appariees + RAG + consolidation rigide 1D (`+-1,9 deg`) + continuite de frontiere gardee par `b_star` | Le modele GGX mono-lobe souffrait d'un ecart de modele sur l'aluminium brosse (`moka_pot`) et le Multiscatter GGX Blender (`ARI6 = 0,246` en `V = 8`, `0,082` en `V = 1`). Les tranches appariees sans modele font bondir `V = 1` a `ARI6 = 0,665` et `V = 8` a `ARI6 = 0,703` avec `5/5` homogenes `K = 1/1` |
 | 2026-12-21 | Diffusion harmonique de Dirichlet avec `gamma == 0` strict (`+ 1e-7`) dans la bande aveugle et `gamma = 40` sur les coeurs certifies | Meme un petit `gamma = 0,15` creait une longueur d'ecran de Yukawa de 4 mm bloquant la diffusion (`s01` en anneaux). Le regime Dirichlet exact propage proprement a travers toute la bande aveugle |
@@ -41,6 +44,11 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
 | 2026-12-21 | E003 remplace la conclusion de validation P1 du 2026-12-21 par une vérification à refaire sur EXR communs | Le réseau de la permutation recevait la scène originale. Les gains g42 et le contrôle fort ne partageaient pas les mêmes images entre les étages. |
 
 ## Journal
+
+- 2026-12-21, Mathis avec Codex, `fix/hybride-controle-permutation`. Récupération des deux
+  sphères et des poids publiés, rejeu complet E004, ablations E005 à E008 et essai E009.
+  Les résultats ci-dessous remplacent les conclusions de robustesse des premiers essais.
+  Les 22 tests passent, y compris le contrôle sur piles EXR. Aucun calcul distant.
 
 - 2026-12-21, Mathis avec Codex, `fix/hybride-controle-permutation`. Audit de `9a251dc`, correction
   de `champion` et tests E003 sur CPU. Reste à relancer avec les poids et la calibration complète.
@@ -222,6 +230,55 @@ sphères, contrôler séparément les témoins, K, ARI, mSym, frontières et acc
 Identifier les poids avant toute comparaison. Distinguer une éventuelle réplique entraînée localement
 du modèle historique. Aucun réglage sur les annotations. Ne pas ouvrir les lots réservés.
 
+Code de validation `1309ac9`, outils de récupération `330dc97`. Données de développement E002,
+pose cible 0, six scènes multimatériaux d8, cinq témoins distincts dont les sphères d4, seconde
+mesure de rock avec micro-pentes à huit vues, sneakers d4. Les deux sphères D1 proviennent de
+`Xelema/materials-segmentation@f992e9943dc04357f55fa4117e4117cb4c908a3f`. Préparation des
+40 vues par `matseg.spheres.preparer` de la branche physique, vérification à l'identique sur la
+vue 0 des deux sphères avec l'outil autonome. Seuils V1 et V8 de 0,505447 et 0,632814.
+
+Poids de la révision `c7cb5f0845e676456cc5a8903990129c07e4890b`, SHA-256 dans
+`outils/recuperer_poids.py`. GNN V4.5 au pas 7000, descripteurs DoRA et DINOv2 V16 publiés,
+caches photométriques locaux recalculés. L'entraînement de secours CPU, arrêté au pas 506,
+n'a fourni aucune prédiction de validation. Les cinq packs régénérés localement ont été comparés
+aux archives. Seules trois valeurs de `spec_spec_mean` diffèrent sur sneakers, de moins de 1,1e-16.
+
+Depuis le dossier de méthode, environnement Python 3.13 du README, exécuter les extractions du
+README puis les commandes suivantes. Le fichier `runs/gnn_v45/best.pt` utilisé pour E004 est une
+copie à l'identique du fichier publié, également utilisable directement comme dans le README.
+
+```powershell
+python -u -m hybride_unifie.cli champion --cache-m1 runs/E004/m1 --cache-gnn runs/E004/gnn --gnn-ckpt runs/gnn_v45/best.pt --micro-dir runs/micro_v16 --cache-phot-local runs/E004/micro_v16/phot_cache --sortie runs/E004/champion --device cpu
+python -u -m hybride_unifie.ablation_corridor --cache-dir runs/E004/m1 --sortie runs/E005
+python -u -m hybride_unifie.ablation_corridor --cache-dir runs/E004/m1 --sortie runs/E006 --vues 1 --energie-capteur
+python -u -m hybride_unifie.cli micro --micro-dir runs/micro_v16 --cache-phot-local runs/E004/micro_v16/phot_cache --sans-dora --sortie runs/E007
+python -u -m hybride_unifie.ablation_fusion --champion runs/E004/champion --physique runs/E005/v8 --cache-m1 runs/E004/m1 --sortie runs/E009
+```
+
+Rapport `runs/E004/champion/rapport_champion.json`, CPU 622,26 s hors préparation.
+Couverture intégrale vérifiée sur les 48 masques et les pixels annotés, aucune ouverture de vérité
+en prédiction. Sur les images originales, E002 est reproduit à quatre décimales.
+
+| Branche | ARI | mSym | F1 à 1 px | K exact | Témoins K=1 |
+|---|---:|---:|---:|---:|---:|
+| V8 geo_albedo | 0,9503 | 0,9475 | 0,8397 | 6/6 | 6/6 |
+| V8 geo | 0,7118 | 0,7836 | 0,7418 | 4/6 | 6/6 |
+| V1 | 0,6652 | 0,6835 | 0,4248 | 3/6 | 5/5 |
+| sneakers geo_albedo | 0,6334 | 0,4238 | 0,4406 | 18 groupes sur 15 | rock et 3 synthétiques |
+
+Sur s03 V8 geo_albedo, ARI original 0,9845, K=3 maintenu dans les trois essais.
+
+| Contrôle | ARI | Écart absolu | Accord ARI entre cartes | Écart absolu V1 |
+|---|---:|---:|---:|---:|
+| Permutation | 0,7528 | 0,2317 | 0,7627 | 0,0587 |
+| Gains | 0,7498 | 0,2347 | 0,7594 | 0,0593 |
+| Fort | 0,7700 | 0,2145 | 0,7778 | 0,7050 |
+
+Les six écarts excèdent 0,02. Le mode geo perd même un groupe sur le contrôle fort.
+Le test `exr_v1` est une perturbation des mesures. La médiane LED, le plafonnement et
+l'écrêtage ne garantissent pas la conservation du spéculaire. Ne pas assimiler le nom
+`noniso3x` à une amplitude mesurée ou à un rendu de référence.
+
 ### E005. Apport du corridor sans GNN
 
 2026-12-21, Mathis avec Codex, branche `fix/hybride-controle-permutation`, départ `06fbc2a`.
@@ -231,6 +288,11 @@ les paramètres du corridor. Mesurer ARI6, mSym6, F1 à un pixel, K, les cinq t�
 et l'accord sur les trois transformations P1. Ne retenir un changement que si les moyennes
 progressent sans régression de K, des témoins, ni de la stabilité P1. Un raffinement des frontières
 existantes ne peut pas retrouver une classe absente.
+
+E005, code `d9375ca`, données et commandes ci-dessus. V1, ARI 0,6652 → 0,6684, mSym
+0,6835 → 0,6980, F1 0,4248 → 0,4245. V8, ARI 0,7031 → 0,7479, mSym 0,7412 → 0,7720,
+F1 0,6581 → 0,7289. Les cinq témoins restent entiers. V8 sous permutation, écart d'ARI
+0,0022 → 0,0328. Ne pas généraliser le corridor à V1. La bande s02c reste absente.
 
 ### E006. Énergie spéculaire avant balance des blancs
 
@@ -242,6 +304,10 @@ Recalibrer uniquement sur les trois références. Comparer à M1 seul sur le mê
 de coefficient intermédiaire. Critère de maintien en expérimentation uniquement si les trois
 écarts P1 diminuent sans dégrader les scores moyens, K ni les témoins.
 
+E006, code `d9375ca`, mêmes données V1. Rejet. L'écart sous permutation tombe à 0,0230
+mais monte à 0,0728 sous gains. Le seuil recalibré atteint 0,6212. Le bol fusionne en un seul
+groupe et l'ARI6 tombe à 0,5072, mSym à 0,5681, K exact 2/6. Option désactivée par défaut.
+
 ### E007. Microrelief sans adaptation DoRA
 
 2026-12-21, Mathis avec Codex. Évaluer séparément la branche avec uniquement DINOv2 public
@@ -250,6 +316,12 @@ seize vues réelles, huit vues photométriques, deux découpages, seuils et para
 Mesurer K, ARI, mIoU, mSym et les témoins. Le témoin rock reste exclu du blanchiment mais
 participe au seuil micro et à la calibration photométrique. Les trois contrôles synthétiques
 sont exclus à tour de rôle du blanchiment, pas du seuil. Ne pas revendiquer une validation indépendante.
+
+E007, code `1309ac9`. Après publication, ablation réalisée avec les mêmes packs et DINOv2 que
+E004. Sans DoRA, le seuil passe de 0,05650 à 0,17270, les deux découpages fusionnent sneakers en
+deux groupes. ARI 0,0030 en geo_albedo et 0,0610 en geo. Les témoins restent entiers.
+Avec DoRA, ARI 0,6334, mIoU 0,5085 et mSym 0,4238 en geo_albedo, 501 665 pixels, 5 261 exclus.
+Conserver l'adaptateur. Cette ablation mesure aussi l'effet du recalibrage du seuil.
 
 ### E008. Localiser la sensibilité et contrôler le déplacement des frontières
 
@@ -261,6 +333,11 @@ recouvrement maximal sur le masque entier. Si les nombres de groupes diffèrent,
 sortie habituelle. Comparer les six scènes et les trois contrôles. Retenir la règle seulement
 si ARI6 et mSym6 ne baissent pas, K et témoins sont préservés et la pire dérive P1 diminue.
 Les annotations ne servent ni à l'appariement ni au choix des pixels.
+
+E008, code `d9375ca`, rejoué conjointement à E009 dans `d6f6b56`. ARI6 du GNN seul 0,8793,
+après fusion 0,9242, après corridor 0,9503. Le gain de fusion vient de s06a, K=4 → 5 et ARI
+0,6106 → 0,8799. Sur s03 le GNN seul dérive déjà de 0,2118 sous permutation. Le consensus
+géométrique réduit la pire dérive à 0,2303 mais baisse ARI6 à 0,9490 et mSym6 à 0,9460. Rejet.
 
 ### E009. Réconcilier deux partitions de granularités différentes
 
@@ -274,6 +351,14 @@ de ses prédictions enregistrées. Exiger une amélioration des trois contrôles
 d'ARI6, mSym6, K ni des témoins pour proposer son adoption. Seul s03 a des contrôles P1,
 donc un gain isolé reste une hypothèse.
 
+E009, code `d6f6b56`, commandes E004, E005 et ablation de fusion ci-dessus. Les onze cartes
+originales restent identiques pixel par pixel, dont les cinq témoins physiques. Le second
+passage rock_mr n'entre pas dans cette comparaison. ARI6 0,9503 et mSym6 0,9475.
+Permutation et gains changent respectivement 3 134 et 3 142 pixels, ARI 0,9691 et 0,9667,
+écarts **0,0154 et 0,0178**, accords directs **0,9804 et 0,9774**. Le contrôle fort reste
+à **0,2145** d'écart, les deux branches font la même erreur. Ne pas activer par défaut.
+Sorties `runs/E009/rapport.json` et `runs/E009/controle_s03.png`.
+
 ## Bibliographie
 
 - [x] Grady (2006), *Random Walks for Image Segmentation*, IEEE TPAMI : diffusion harmonique exacte sur graphe a partir d'ancres certifiees, principe du maximum et solution globale unique.
@@ -282,8 +367,9 @@ donc un gain isolé reste une hypothèse.
 
 ## Prochaines etapes
 
-Priorité après E003. Rejouer `champion` dans un nouveau dossier, avec les sphères, les poids et le banc
-local. Rapporter ensemble K, ARI, écart d'ARI et accord des cartes. Les étapes ci-dessous datent d'E002.
+Priorité après E009. Geler la règle et la vérifier sur d'autres scènes de développement avec
+des rendus appariés à géométrie, éclairage et spéculaire constants. Séparer la sensibilité à
+l'albédo de celle à l'erreur de reconstruction du diffus. Les étapes ci-dessous datent d'E002.
 
 1. Faire auditer E002 (`feat/v2-grand-unifie`) par `@critic`.
 2. Apres validation, fusionner `feat/v2-grand-unifie` en avance rapide dans `methode/hybride-unifie`, pousser et supprimer la branche de tache.

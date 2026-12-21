@@ -35,10 +35,31 @@ Garanties transverses :
 - Cout Modal de la methode `hybride-unifie` : `$0,00` (100 % CPU local pour l'inference et
   scripts Vulcan hors ligne prets pour le cluster).
 
+## Validation du 21 décembre 2026 avec les poids publiés
+
+E004 reproduit sur les six scènes originales l'ARI moyen de **0,9503** à huit vues
+(`geo_albedo`, six nombres de groupes corrects) et **0,6652** à une vue (trois sur six).
+Sur `sneakers` d4, l'ARI vaut **0,6334** et le modèle produit 18 groupes pour 15 classes annotées.
+Les 48 cartes couvrent tout leur masque. Aucune ouverture de vérité pendant les prédictions.
+
+**Le contrôle P1 corrigé échoue.** Sur `s03` à huit vues, l'ARI original est 0,9845.
+La règle exploratoire E009 rapproche les grandes zones en désaccord de la partition physique
+quand deux groupes se correspondent par majorité réciproque. Elle reste hors de `champion`.
+
+| Écart absolu d'ARI à l'original | Permutation | Gains | Transformation forte |
+|---|---:|---:|---:|
+| E004 à huit vues | 0,2317 | 0,2347 | 0,2145 |
+| E009 à huit vues | 0,0154 | 0,0178 | 0,2145 |
+| E004 à une vue | 0,0587 | 0,0593 | 0,7050 |
+
+Le seuil est 0,02. E009 a été conçue après examen de cette scène. La prochaine vérification doit
+porter sur d'autres scènes et sur des rendus dont seule la composante diffuse change.
+Le contrôle sur piles EXR estime le diffus par la médiane des LED et peut aussi altérer les reflets.
+
 ## Audit du 2026-12-21 et contrôle E003
 
-**La robustesse à la recoloration de toute la chaîne reste à vérifier.** Dans E002 à huit vues, la
-permutation conservait la carte GNN originale. Le test de gains mélangeait deux transformations
+Dans E002 à huit vues, la permutation conservait la carte GNN originale.
+Le test de gains mélangeait deux transformations
 et le test fort estimait le diffus séparément à trois endroits. Les chiffres ci-dessous décrivent
 les essais historiques. L'audit ne remet pas en cause les scores sur images originales.
 
