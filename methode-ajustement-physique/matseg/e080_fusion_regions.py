@@ -615,7 +615,7 @@ def charger_verite_pose(
         info_m = json.loads(mat_json.read_text(encoding="utf-8"))
         version = info_m.get("version")
         meta_v["materiaux_version"] = version
-        if jeu == "martine" and version is not None and int(version) < 1:
+        if jeu == "martine" and objet in SCENES_MULTI and version is not None and int(version) < 1:
             raise ValueError(f"Version materiaux.json < 1 pour {jeu}/{objet} : {version}")
     mat = np.asarray(Image.open(dossier / "materiau.png"))
     pur_path = dossier / "purete.png"

@@ -38,6 +38,8 @@ ALPHA_MAX = 0.80
 SEUIL_ETROIT_DEG = 15.0
 PLANCHER_ABS = 0.25
 PLANCHER_REL = 0.05
+PLANCHER_REL_MAX = 0.35
+FACTEUR_DIFFUS_SPATIAL = 0.50
 PLANCHER_SATURE = 0.03
 PLANCHER_CHI = 0.03
 SIGMA_CHI_DEFAUT = 0.05
@@ -68,7 +70,9 @@ _CACHE_ATOMES: dict[tuple, tuple[np.ndarray, np.ndarray]] = {}
 class _Contexte:
     cfg: ConfigFusion
     etroit: np.ndarray
-    lam: np.ndarray  # [B], surdispersion par tranche de theta_h
+    lam: np.ndarray  # [B], surdispersion additive par tranche de theta_h
+    rel_tranche: np.ndarray  # [B], tolerance relative par tranche (0.15 sous 15 deg, 0.05 au-dela)
+    k_diff_scene: float  # plancher spatial global proportionnel a sigma_diffus (Oren-Nayar / scan)
     s2_chi: float
     echelle_relief: np.ndarray | None
     utilise_albedo: bool
@@ -494,20 +498,51 @@ def _somme_par_label(st: dict, labels: np.ndarray, k: int) -> dict:
 def _estimer_contexte(st: dict, d: DonneesRegions, aretes: np.ndarray, cfg: ConfigFusion, utilise: bool) -> _Contexte:
     w = st["W"]
     n_b = w.shape[2]
+    etroit = np.asarray(d.tranches_centres_deg, dtype=np.float64) < SEUIL_ETROIT_DEG
+    rel_tranche = np.full(n_b, PLANCHER_REL, dtype=np.float64)
+
+    # Plancher spatial global proportionnel a sigma_diffus (Oren-Nayar / bruit de maillage, 0 si absent en test)
+    k_diff_scene = 0.0
+    if isinstance(d.meta, dict) and d.meta.get("sigma_scene") and d.meta.get("echelle_albedo_lab"):
+        sig_sc = float(d.meta["sigma_scene"])
+        ech_lab = float(d.meta["echelle_albedo_lab"])
+        ech_rvb = d.meta.get("echelle_rvb")
+        e_moy = float(np.mean(ech_rvb)) if ech_rvb is not None else 1.0
+        if sig_sc > 0.0 and e_moy > 0.0 and d.sigma_diffus > 0.0:
+            k_diff_scene = FACTEUR_DIFFUS_SPATIAL * float(d.sigma_diffus) * (ech_lab / e_moy) / sig_sc
+
     with np.errstate(invalid="ignore", divide="ignore"):
         m = st["S"] / w[..., None]
         deux = (w[:, 0] > 0) & (w[:, 1] > 0)
         var = 1.0 / w[:, 0] + 1.0 / w[:, 1]
-        r2_all = ((m[:, 0] - m[:, 1]) ** 2 / var[..., None])
+        r2_all = (m[:, 0] - m[:, 1]) ** 2 / var[..., None]
     r2_glob = r2_all[deux].ravel()
     r2_glob = r2_glob[np.isfinite(r2_glob)]
     lam_glob = max(1e-2, float(np.median(r2_glob)) / MEDIANE_KHI2_1) if r2_glob.size >= 10 else 1.0
     lam = np.full(n_b, lam_glob, dtype=np.float64)
     for b in range(n_b):
-        rb = r2_all[:, b][deux[:, b]].ravel()
-        rb = rb[np.isfinite(rb)]
+        ok_b = deux[:, b]
+        if int(ok_b.sum()) < 10:
+            continue
+        with np.errstate(invalid="ignore", divide="ignore"):
+            diff2 = (m[ok_b, 0, b] - m[ok_b, 1, b]) ** 2
+            v_b = np.broadcast_to(var[ok_b, b, None], diff2.shape)
+            ma_b = 0.5 * (np.abs(m[ok_b, 0, b]) + np.abs(m[ok_b, 1, b]))
+        fini = np.isfinite(diff2) & np.isfinite(v_b) & (v_b > 0) & np.isfinite(ma_b)
+        if int(fini.sum()) < 10:
+            continue
+        # 1. Constante additive lam[b] estimee sur la moitie calme (insensible aux pics brillants)
+        seuil_calme = float(np.median(ma_b[fini]))
+        calme = fini & (ma_b <= seuil_calme + 1e-12)
+        rb = (diff2[calme] / v_b[calme])
         if rb.size >= 10:
             lam[b] = max(1e-2, float(np.median(rb)) / MEDIANE_KHI2_1)
+        # 2. Jitter multiplicatif empirique gamma[b] sur les observations brillantes (sous-tranche de pic)
+        brill = fini & (ma_b > 2.0 * np.sqrt(lam[b] * v_b))
+        if int(brill.sum()) >= 10:
+            exces_g = np.maximum(diff2[brill] - lam[b] * v_b[brill], 0.0) / (2.0 * np.maximum(ma_b[brill] ** 2, 1e-12))
+            gamma_b = math.sqrt(float(np.median(exces_g)) / MEDIANE_KHI2_1)
+            rel_tranche[b] = max(PLANCHER_REL, min(gamma_b, PLANCHER_REL_MAX))
 
     cw = st["cw"]
     with np.errstate(invalid="ignore", divide="ignore"):
@@ -535,8 +570,7 @@ def _estimer_contexte(st: dict, d: DonneesRegions, aretes: np.ndarray, cfg: Conf
         pas = float(np.median(np.linalg.norm(centres[aretes[:, 1]] - centres[aretes[:, 0]], axis=1)))
     else:
         pas = 1.0
-    etroit = np.asarray(d.tranches_centres_deg, dtype=np.float64) < SEUIL_ETROIT_DEG
-    return _Contexte(cfg, etroit, lam, s2_chi, echelle, utilise, max(pas, 1e-9))
+    return _Contexte(cfg, etroit, lam, rel_tranche, k_diff_scene, s2_chi, echelle, utilise, max(pas, 1e-9))
 
 
 def _phi(z: np.ndarray, nu: float) -> np.ndarray:
@@ -575,7 +609,8 @@ def _divergence(a: dict, b: dict, ctx: _Contexte) -> dict[str, np.ndarray]:
         wt = wp.sum(1)
         mt = _z((s[0].sum(1) + s[1].sum(1)) / wt[..., None])
         lam = ctx.lam[None, :]  # [1, B]
-        k2 = (PLANCHER_ABS ** 2) * lam[..., None] + (PLANCHER_REL * mt) ** 2
+        rel_b = ctx.rel_tranche[None, :, None]  # [1, B, 1]
+        k2 = (PLANCHER_ABS ** 2) * lam[..., None] + (ctx.k_diff_scene ** 2) + (rel_b * mt) ** 2
         acc = np.zeros((2, n))
         for ftr, fte in ((0, 1), (1, 0)):
             y = m[:, :, fte]
@@ -1048,8 +1083,14 @@ def _absorber_aveugles(comp: _Composantes, ctx: _Contexte) -> int:
             return False
         if comp.stats["nobs"][c] < cfg.min_obs_region:
             return True
-        return (comp.stats["px"][c] < cfg.min_pixels_composante) and not est_fort(c)
+        if (comp.stats["px"][c] < cfg.min_pixels_composante) and not est_fort(c):
+            return True
+        # A V=1, un ilot de bord deconnecte sans observation dans les tranches etroites ni arete n'est pas comparable
+        if not comp.adj[c] and comp.stats["px"][c] < 0.005 * total_px and comp.stats["nt"][c, :, ctx.etroit].sum() < cfg.min_obs_region:
+            return True
+        return False
 
+    total_px = float(comp.stats["px"][comp.actif].sum())
     aveugle = np.array([est_aveugle_fn(c) for c in range(k)], dtype=bool)
     tas: list[tuple[float, int, int]] = []
     for c in np.flatnonzero(aveugle):
@@ -1647,6 +1688,7 @@ def fusionner_regions(donnees: DonneesRegions, cfg: ConfigFusion) -> ResultatFus
         "utilise_albedo": ctx.utilise_albedo,
         "surdispersion_lambda": float(np.median(ctx.lam)),
         "surdispersion_lambda_tranches": ctx.lam.tolist(),
+        "k_diff_scene": float(ctx.k_diff_scene),
         "sigma2_chi": ctx.s2_chi,
         "chi_led_scene": prep["chi_led_scene"].tolist(),
         "echelle_relief": None if ctx.echelle_relief is None else ctx.echelle_relief.tolist(),
@@ -1810,7 +1852,8 @@ def calibrer_seuils_hors_banc(
                 rel = np.maximum(c0.echelle_relief, c1.echelle_relief)
             ctx = _Contexte(
                 replace(cfg0, variante_albedo="A", tau_loc=tau_loc, tau_glob=tau_glob), c0.etroit,
-                np.maximum(c0.lam, c1.lam), max(c0.s2_chi, c1.s2_chi), rel, False, c0.pas,
+                np.maximum(c0.lam, c1.lam), c0.rel_tranche, max(c0.k_diff_scene, c1.k_diff_scene),
+                max(c0.s2_chi, c1.s2_chi), rel, False, c0.pas,
             )
             cles = [c for c in s0 if c in s1 and c not in ("ls", "lw")]
             g0 = {c: s0[c].sum(0, keepdims=True) for c in cles}

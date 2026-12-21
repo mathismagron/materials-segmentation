@@ -632,7 +632,7 @@ def _accumuler_vue(ob: dict[str, Any], rang: int, gains: np.ndarray, cfg: Config
     # Plancher du signal de bruit sur le diffus attendu : une ombre non modelisee (rvb=0) ne peut pas avoir un poids x100
     i_bruit = np.maximum(gris_rvb, pred_diff_g)
     sigma_x2 = np.maximum((cfg.bruit_a + cfg.bruit_b * i_bruit) * (echelle_geom ** 2), 1e-18)
-    sigma_x_c = np.sqrt(cfg.bruit_a + cfg.bruit_b * np.maximum(rvb, pred_diff_g[..., None])) * echelle_geom[..., None]
+    sigma_x_c = np.sqrt(cfg.bruit_a + cfg.bruit_b * np.maximum(np.maximum(rvb, pred_diff_g[..., None]), 0.0)) * echelle_geom[..., None]
     # Rejet des ombres non modelisees (support/plateau ou micro-crevasse sur scan reel) : rvb << diffus predit
     ombre_implicite = (pred_diff_g > max(1e-3, 10.0 * math.sqrt(max(cfg.bruit_a, 0.0)))) & (gris_rvb < 0.15 * pred_diff_g)
 
