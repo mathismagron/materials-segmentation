@@ -21,6 +21,26 @@ Le [bilan des pics et la mission S25](bilan-pics-et-suite.md) date du 2026-12-14
 Le [bilan du 2026-12-13](etat-et-perspectives.md) détaille les autres méthodes et le
 calendrier jusqu'au 2027-01-26.
 
+## État au 2026-12-21
+
+**[E084, fusion RAG bi-étage et VarPro sur régions denses 2 mm](e084-fusion-regions-denses.md)** (pivot post-E083,
+voie A de S30, variantes `A` à `D`, `57` tests verts, `0` lecture de `verite/`, `plate` et `straw_hat` fermés).
+Calibrée uniquement sur `martine/rock` d8, la chaîne lève les trois verrous d'E083 (`s02c_bande`, `s04_facettes`,
+`moka_pot`) avec `100 %` de couverture Q16 :
+
+- À `V = 8`, `E084b D` (`7f00574`) atteint `ARI moy = 0,537`, `mIoU = 0,727`, `mSym = 0,616` sur `6` scènes
+  multi-matériaux (contre `0,301 / 0,489` pour le témoin `couleur`), dont `s03_croisement` (`K = 3/3`, `ARI = 0,930`),
+  `s02c_bande` (`K = 2/2`, `IoU_bande = 0,671`), `s06a` (`IoU_or = 0,946`, `IoU_acier = 0,787`), `s07_bol`
+  (`ARI = 0,778`) et `s06b` (`K = 1/1`).
+- En variante `A` sans albédo à `V = 8`, `E084c` (`3983e53`) obtient `mIoU = 0,954` (`ARI = 0,674`, `alu = 0,919`,
+  `plastique = 0,976`, `laiton = 0,968`) sur `moka_pot` réel.
+- À une vue (`V = 1`), `D` obtient `K = 3/3`, `ARI = 0,808`, `mIoU = 0,903`, `mSym = 0,903` (`laiton = 1,000`) sur
+  `moka_pot` réel et `K = 2/2`, `ARI = 0,826` sur `s01_sphere_coupee`.
+- Reste hors chaîne par défaut (E016 inchangée) : `s01` reste à `K = 1` à `V = 8` (`tau_loc` fixé par `max_local` sur
+  `rock`), `s04` garde `1` à `2` éclats d'arête (`mIoU = 0,999`) et `--micro-pentes` (d4, Q15) attend Vulcan.
+- Code : `matseg/types_regions.py`, `matseg/photometrie_dense.py`, `matseg/fusion_rag_dense.py`,
+  `matseg/e080_fusion_regions.py`, script SLURM `cluster/e080_vulcan.sbatch`.
+
 ## État au 2026-12-20
 
 **[E083, signatures angulaires denses par petites régions](e083-signatures-denses.md)** (test falsifiable #1 S30,
@@ -225,6 +245,8 @@ Les deux scènes cibles ont servi au développement. Le transfert aux photos res
 | `matseg/stabilite_s29.py`, `bascule_s29.py`, `courbes_s29.py`, `noter_s29.py`, `temoins_s29.py`, `couleurs_s29.py`, `ajout_s29.py`, `representant_s29.py`, `inclusions_s29.py`, `petits_modes.py`, `trame_s29.py`, `trame_affine.py`, `phase_s29.py`, `secteurs_s29.py`, `facteurs_s29.py`, `planche_s29.py` | S29, E068 à E075b : un module par essai, correspondance dans [controles-s29.md](controles-s29.md#reproduire) |
 | `matseg/impression_s30.py`, `matseg/bilan_e077a.py` | E077a : impression contre relief en simulation, bilan sur la réserve |
 | `matseg/fusion_ideale_s30.py` | E079 : sursegmentation sur une vue et borne de la fusion parfaite. `uv run python -m matseg.fusion_ideale_s30 predire`, `noter`, `synthese` |
+| `matseg/e083_signatures_denses.py`, [E083](e083-signatures-denses.md) | E083 : test falsifiable #1 S30 sur les signatures angulaires denses par régions compactes de 2 mm |
+| `matseg/types_regions.py`, `matseg/photometrie_dense.py`, `matseg/fusion_rag_dense.py`, `matseg/e080_fusion_regions.py`, `cluster/e080_vulcan.sbatch`, [E084](e084-fusion-regions-denses.md) | E084 : photométrie dense P8, fusion RAG bi-étage, VarPro diélectrique-conducteur, harnais S30 (`A` à `D`), figures 5 panneaux et script SLURM Vulcan |
 | [Plan S30, idées de Mathis](plan-s30-idees-mathis.md) | Plan de S30 : découper par couleur puis regrouper, fréquences spatiales, usages de l'albédo. Fiches E076 à E082 |
 | [Lot réservé de S30](lot-reserve-s30.md) | Manifeste du lot synthétique réservé, familles, graines 30001 à 30999, règle d'ouverture unique |
 | [Impression et relief, E077a](impression-et-relief-e077a.md) | Bilan exploratoire et commandes de `matseg/impression_s30.py` et `matseg/bilan_e077a.py` |
