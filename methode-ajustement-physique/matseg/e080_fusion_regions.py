@@ -15,6 +15,7 @@ import argparse
 from collections import deque
 from collections.abc import Sequence
 from dataclasses import fields as dataclass_fields
+import gc
 import json
 import math
 import os
@@ -114,6 +115,46 @@ def extraire_regions_scene(
     )
 
 
+def _extraire_modes_scene(
+    jeu: str,
+    objet: str,
+    modes: Sequence[str],
+    tier: str = "d8",
+    n_vues: int = 8,
+    pose_cible: int = 0,
+    micro_pentes: bool = False,
+    echelle_rvb: tuple[float, float, float] | None = None,
+    cache_dir: Path | None = None,
+) -> dict[str, DonneesRegions]:
+    """Extrait tous les modes requis en une seule lecture EXR (ou via `extraire_regions_scene` si mocke en test)."""
+    _verifier_scene_autorisee(objet)
+    # Si extraire_regions_scene a ete remplace (tests monkeypatch), deleguer mode par mode
+    if extraire_regions_scene.__module__ != __name__:
+        out: dict[str, DonneesRegions] = {}
+        for mode in modes:
+            cfg_p = ConfigPhotometrie(
+                mode_decoupage=mode,
+                calculer_micro_pentes=bool(micro_pentes),
+                echelle_rvb=echelle_rvb,
+            )
+            out[mode] = extraire_regions_scene(
+                jeu=jeu, objet=objet, tier=tier, n_vues=n_vues, pose_cible=pose_cible,
+                cfg=cfg_p, cache_dir=cache_dir,
+            )
+        return out
+    from matseg.photometrie_dense import extraire_regions_multi_modes
+
+    cfgs = {
+        mode: ConfigPhotometrie(
+            mode_decoupage=mode,
+            calculer_micro_pentes=bool(micro_pentes),
+            echelle_rvb=echelle_rvb,
+        )
+        for mode in modes
+    }
+    return extraire_regions_multi_modes(
+        jeu=jeu, objet=objet, cfgs=cfgs, tier=tier, n_vues=n_vues, pose_cible=pose_cible, cache_dir=cache_dir,
+    )
 def fusionner_regions(donnees: DonneesRegions, cfg: ConfigFusion) -> ResultatFusion:
     """Point d'entree differe vers `matseg.fusion_rag_dense.fusionner_regions`."""
     from matseg.fusion_rag_dense import fusionner_regions as _fusionner
@@ -630,37 +671,38 @@ def calibrer(
         for v in vues_ok:
             sv = str(v)
             cal["seuils"][sv] = {}
-            rock_par_mode: dict[str, DonneesRegions] = {}
-
-            for mode in modes_requis:
-                cfg_photo = ConfigPhotometrie(
-                    mode_decoupage=mode,
-                    calculer_micro_pentes=bool(micro_pentes),
-                    echelle_rvb=echelle_rvb,
-                )
-                rock_par_mode[mode] = extraire_regions_scene(
-                    jeu=jeu,
-                    objet=objet,
-                    tier=tier,
-                    n_vues=v,
-                    pose_cible=pose_cible,
-                    cfg=cfg_photo,
-                    cache_dir=cache_dir,
-                )
+            rock_par_mode = _extraire_modes_scene(
+                jeu=jeu,
+                objet=objet,
+                modes=modes_requis,
+                tier=tier,
+                n_vues=v,
+                pose_cible=pose_cible,
+                micro_pentes=bool(micro_pentes),
+                echelle_rvb=echelle_rvb,
+                cache_dir=cache_dir,
+            )
 
             lam_c, ds_c = _calibrer_lambda_couleur(rock_par_mode["geo"])
             cal["lambda_couleur"][sv] = lam_c
             cal["distorsions_couleur_rock"][sv] = ds_c
 
-            for var in vars_ok:
-                mode = MODE_DECOUPAGE_VARIANTE[var]
-                cfg_base = ConfigFusion(variante_albedo=var, device=device)
+            seuils_par_mode: dict[str, dict[str, Any]] = {}
+            for mode in modes_requis:
+                cfg_base = ConfigFusion(variante_albedo="A", device=device)
                 seuils_bruts = calibrer_seuils_hors_banc(
                     rock_par_mode[mode],
                     donnees_spheres=None,
                     cfg_base=cfg_base,
                 )
-                cal["seuils"][sv][var] = _nettoyer_json(dict(seuils_bruts))
+                seuils_par_mode[mode] = _nettoyer_json(dict(seuils_bruts))
+
+            for var in vars_ok:
+                mode = MODE_DECOUPAGE_VARIANTE[var]
+                cal["seuils"][sv][var] = dict(seuils_par_mode[mode])
+
+            del rock_par_mode
+            gc.collect()
 
     cal["verite_open_count"] = len(_GARDE.ouvertures)
     cal["duree_s"] = float(time.perf_counter() - t0)
@@ -738,22 +780,17 @@ def predire(
 
             for v in vues_ok:
                 sv = str(v)
-                donnees_par_mode: dict[str, DonneesRegions] = {}
-                for mode in modes_requis:
-                    cfg_photo = ConfigPhotometrie(
-                        mode_decoupage=mode,
-                        calculer_micro_pentes=mp_eff,
-                        echelle_rvb=echelle_rvb,
-                    )
-                    donnees_par_mode[mode] = extraire_regions_scene(
-                        jeu=jeu,
-                        objet=objet,
-                        tier=tier,
-                        n_vues=v,
-                        pose_cible=pose_eff,
-                        cfg=cfg_photo,
-                        cache_dir=cache_dir,
-                    )
+                donnees_par_mode = _extraire_modes_scene(
+                    jeu=jeu,
+                    objet=objet,
+                    modes=modes_requis,
+                    tier=tier,
+                    n_vues=v,
+                    pose_cible=pose_eff,
+                    micro_pentes=mp_eff,
+                    echelle_rvb=echelle_rvb,
+                    cache_dir=cache_dir,
+                )
 
                 d_geo = donnees_par_mode["geo"]
                 if d_geo.masque is None:
@@ -849,6 +886,8 @@ def predire(
                     ),
                     "diag": diag,
                 }
+                del donnees_par_mode, npz_payload
+                gc.collect()
 
             meta_scene["duree_s"] = float(time.perf_counter() - t_sc)
             manifeste["scenes"][objet] = meta_scene

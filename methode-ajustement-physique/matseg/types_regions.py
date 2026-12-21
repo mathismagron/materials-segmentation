@@ -155,7 +155,7 @@ class ConfigPhotometrie:
     poids_spec_decoupage: float = 1.0
     cos_discontinuite: float = 0.8191520442889918  # cos(35 deg)
     echelle_rvb: tuple[float, float, float] | None = None
-    version_schema: str = "e080-v2"
+    version_schema: str = "e080-v3"
 
 
 @dataclass

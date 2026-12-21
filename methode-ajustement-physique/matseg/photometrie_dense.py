@@ -11,6 +11,7 @@ Rien ici ne depend du nombre ni de la position des LED (P8) : `M` vient des donn
 
 from __future__ import annotations
 
+import gc
 import hashlib
 import json
 import math
@@ -390,6 +391,89 @@ def _composantes(z: np.ndarray, aretes: np.ndarray) -> np.ndarray:
     return connected_components(g, directed=False)[1].astype(np.int32)
 
 
+def _absorber_petits_eclats(
+    comp: np.ndarray,
+    aretes_px: np.ndarray,
+    min_px: int = 4,
+    lab_pt: np.ndarray | None = None,
+) -> np.ndarray:
+    """Fusionne les eclats connexes de moins de `min_px` pixels dans le voisin adjacent le plus proche (SLIC).
+
+    Elimine les fragments d'un pixel dus au bruit de maillage ou de couleur sans fusionner les points isoles
+    sans aretes (tests unitaires) ni les vraies regions >= `min_px`.
+    """
+    n = len(comp)
+    if n == 0 or len(aretes_px) == 0 or min_px <= 1:
+        return comp.astype(np.int32)
+    comp = comp.astype(np.int32).copy()
+    for _ in range(4):
+        n_reg = int(comp.max()) + 1
+        tailles = np.bincount(comp, minlength=n_reg)
+        petits = np.flatnonzero((tailles > 0) & (tailles < min_px))
+        if len(petits) == 0:
+            break
+        ra, rb = comp[aretes_px[:, 0]], comp[aretes_px[:, 1]]
+        diff = ra != rb
+        if not diff.any():
+            break
+        u, v = ra[diff], rb[diff]
+        est_petit = (tailles > 0) & (tailles < min_px)
+        # Sommes Lab par region pour departager les voisins en mode geo_albedo
+        lab_reg = None
+        if lab_pt is not None:
+            fini = np.isfinite(lab_pt).all(axis=1)
+            cnt_l = np.bincount(comp[fini], minlength=n_reg).astype(np.float64)
+            lab_reg = np.full((n_reg, 3), np.nan, dtype=np.float64)
+            ok_l = cnt_l > 0
+            for c in range(3):
+                s_c = np.bincount(comp[fini], weights=lab_pt[fini, c], minlength=n_reg)
+                lab_reg[ok_l, c] = s_c[ok_l] / cnt_l[ok_l]
+
+        # Collecte des voisins adjacents pour chaque petit eclat (u -> v et v -> u)
+        src = np.concatenate([u[est_petit[u]], v[est_petit[v]]])
+        dst = np.concatenate([v[est_petit[u]], u[est_petit[v]]])
+        if len(src) == 0:
+            break
+        cles = src.astype(np.int64) * n_reg + dst.astype(np.int64)
+        uniq, cnts = np.unique(cles, return_counts=True)
+        us, vs = uniq // n_reg, uniq % n_reg
+        # Pour chaque petit eclat, choisir le meilleur voisin (grand de preference, plus proche en Lab sinon plus long bord)
+        meilleur: dict[int, tuple[tuple[int, float, int, int], int]] = {}
+        for ui, vi, cnt in zip(us.tolist(), vs.tolist(), cnts.tolist()):
+            grand = 1 if not est_petit[vi] else 0
+            if lab_reg is not None and np.isfinite(lab_reg[ui]).all() and np.isfinite(lab_reg[vi]).all():
+                dlab = -float(np.linalg.norm(lab_reg[ui] - lab_reg[vi]))
+            else:
+                dlab = 0.0
+            score = (grand, dlab, cnt, int(tailles[vi]))
+            cur = meilleur.get(ui)
+            if cur is None or score > cur[0]:
+                meilleur[ui] = (score, vi)
+
+        # Union-find pour appliquer toutes les fusions de la passe sans cycle
+        parent = np.arange(n_reg, dtype=np.int32)
+
+        def trouver(x: int) -> int:
+            while parent[x] != x:
+                parent[x] = parent[parent[x]]
+                x = int(parent[x])
+            return x
+
+        bouge = False
+        for ui, (_, vi) in meilleur.items():
+            ru, rv = trouver(ui), trouver(vi)
+            if ru != rv:
+                # La grande composante (ou l'indice le plus bas) reste racine
+                if tailles[rv] > tailles[ru] or (tailles[rv] == tailles[ru] and rv < ru):
+                    parent[ru] = rv
+                else:
+                    parent[rv] = ru
+                bouge = True
+        if not bouge:
+            break
+        racines = np.array([trouver(i) for i in range(n_reg)], dtype=np.int32)
+        comp = np.unique(racines[comp], return_inverse=True)[1].astype(np.int32)
+    return comp.astype(np.int32)
 def _normaliser_robuste(x: np.ndarray, plancher: float) -> np.ndarray:
     """Centre sur la mediane, divise par l'ecart-type robuste (MAD), borne par `plancher` contre l'explosion des surfaces unies."""
     x = np.where(np.isfinite(x), x, np.nan)
@@ -543,8 +627,14 @@ def _accumuler_vue(ob: dict[str, Any], rang: int, gains: np.ndarray, cfg: Config
     nv_col = nv[:, None]
     echelle_geom = nv_col / E_safe
     gris_rvb = np.maximum(rvb.mean(axis=-1), 0.0)
-    sigma_x2 = np.maximum((cfg.bruit_a + cfg.bruit_b * gris_rvb) * (echelle_geom ** 2), 1e-18)
-    sigma_x_c = np.sqrt(cfg.bruit_a + cfg.bruit_b * np.maximum(rvb, 0.0)) * echelle_geom[..., None]
+    rho_all_g = np.where(rho_ok_all, np.nan_to_num(rho_all.mean(axis=1), nan=0.0), 0.0)
+    pred_diff_g = rho_all_g[:, None] * E * nl
+    # Plancher du signal de bruit sur le diffus attendu : une ombre non modelisee (rvb=0) ne peut pas avoir un poids x100
+    i_bruit = np.maximum(gris_rvb, pred_diff_g)
+    sigma_x2 = np.maximum((cfg.bruit_a + cfg.bruit_b * i_bruit) * (echelle_geom ** 2), 1e-18)
+    sigma_x_c = np.sqrt(cfg.bruit_a + cfg.bruit_b * np.maximum(rvb, pred_diff_g[..., None])) * echelle_geom[..., None]
+    # Rejet des ombres non modelisees (support/plateau ou micro-crevasse sur scan reel) : rvb << diffus predit
+    ombre_implicite = (pred_diff_g > max(1e-3, 10.0 * math.sqrt(max(cfg.bruit_a, 0.0)))) & (gris_rvb < 0.15 * pred_diff_g)
 
     # Estimation strictement disjointe de rho_0 (pli 0) et rho_1 (pli 1) pour eviter toute fuite inter-plis
     min_f = max(2, cfg.min_led_diffus // 2)
@@ -563,7 +653,7 @@ def _accumuler_vue(ob: dict[str, Any], rang: int, gains: np.ndarray, cfg: Config
 
         # Reflectance speculaire geometriquement corrigee : E[x_spec] = k * c_LED * F * D * G / 4
         x_spec_f = (rvb_sur_E - rho_f[:, None, :] * nl[..., None]) * nv_col[..., None]
-        m_ex = valide_ns & mask_f & rho_ok_f[:, None] & (tr >= 0) & np.isfinite(x_spec_f).all(axis=-1)
+        m_ex = valide_ns & ~ombre_implicite & mask_f & rho_ok_f[:, None] & (tr >= 0) & np.isfinite(x_spec_f).all(axis=-1)
         i_o, j_o = np.nonzero(m_ex)
         if len(i_o):
             flat = (idx[i_o] * 2 + f) * n_tr + tr[i_o, j_o]
@@ -767,6 +857,10 @@ def construire_regions_depuis_table(
         extras = np.hstack([cfg.poids_albedo_decoupage * lab_norm, cfg.poids_spec_decoupage * spec_norm[:, None]])
         z = _kmeans_compact(x3, extras)
     comp = _composantes(z, aretes_px) if n else np.zeros(0, dtype=np.int32)
+    if n and len(aretes_px):
+        comp = _absorber_petits_eclats(
+            comp, aretes_px, min_px=4, lab_pt=lab_pt if cfg.mode_decoupage == "geo_albedo" else None
+        )
     n_reg = int(comp.max()) + 1 if n else 0
 
     carte_regions = None
@@ -807,7 +901,9 @@ def construire_regions_depuis_table(
     x_bar_r = np.where(plein[..., None], sx_r / np.maximum(c_r, 1.0)[..., None], np.nan)
     exces_rvb = x_bar_r / sigma_scene
     exces_brut_rvb = x_bar_r * echelle_rvb[None, None, None, :]
-    w_r = np.where(plein, sigma_scene2 * (c_r ** 2) / np.maximum(ss2_r, 1e-300), 0.0)
+    w_raw_r = np.where(plein, sigma_scene2 * (c_r ** 2) / np.maximum(ss2_r, 1e-300), 0.0)
+    # Borne la precision effective par observation dans [0.25, 4.0] pour qu'une crevasse sombre ne domine jamais un bloc
+    w_r = np.where(plein, np.clip(w_raw_r, 0.25 * c_r, 4.0 * c_r), 0.0)
     total_ang = cg_r + s_r
     taux_sature = np.divide(s_r, total_ang, out=np.zeros_like(s_r), where=total_ang > 0)
 
@@ -1044,6 +1140,27 @@ def _poses_rapides_sfm(jeu: str, objet: str, tier: str, pose_cible: int, n_vues:
         return None
 
 
+def _lisser_normales_aretes(scene, points: np.ndarray, n_geo: np.ndarray, rayon: float = 0.25, cos_min: float = 0.85) -> np.ndarray:
+    """Lisse les normales des maillages scannes dans un rayon de 0,25 mm sans casser les aretes vives (> 30 deg)."""
+    if not hasattr(scene, "maillage") or not hasattr(scene, "arbre_faces"):
+        return n_geo
+    voisins = scene.arbre_faces.query_ball_point(points, rayon, workers=-1)
+    nombre = np.fromiter(map(len, voisins), int, len(voisins))
+    if nombre.sum() == 0:
+        return n_geo
+    i = np.repeat(np.arange(len(points)), nombre)
+    j = np.concatenate(voisins).astype(int)
+    nf = scene.maillage.face_normals[j]
+    poids = scene.maillage.area_faces[j] * ((nf * n_geo[i]).sum(1) >= cos_min)
+    n = np.zeros((len(points), 3), dtype=np.float64)
+    np.add.at(n, i, nf * poids[:, None])
+    norme = np.linalg.norm(n, axis=1, keepdims=True)
+    bon = norme[:, 0] > 1e-12
+    out = n_geo.copy()
+    out[bon] = n[bon] / norme[bon]
+    return out
+
+
 def extraire_regions_scene(
     jeu: str,
     objet: str,
@@ -1058,73 +1175,128 @@ def extraire_regions_scene(
     Le cache (`.npz` et `.json`) est cle par `hash_config_photometrie` : changer un reglage, un objet ou les poses
     change le nom du fichier, et l'entete est reverifiee a la lecture. Rien n'est lu dans `verite/`.
     """
+    cfg = cfg or ConfigPhotometrie()
+    return extraire_regions_multi_modes(
+        jeu=jeu,
+        objet=objet,
+        cfgs={cfg.mode_decoupage: cfg},
+        tier=tier,
+        n_vues=n_vues,
+        pose_cible=pose_cible,
+        cache_dir=cache_dir,
+    )[cfg.mode_decoupage]
+
+
+def extraire_regions_multi_modes(
+    jeu: str,
+    objet: str,
+    cfgs: dict[str, ConfigPhotometrie],
+    tier: str = "d8",
+    n_vues: int = 8,
+    pose_cible: int = 0,
+    cache_dir: Path | None = None,
+) -> dict[str, DonneesRegions]:
+    """Extrait plusieurs modes de decoupage (ex. `geo` et `geo_albedo`) en une seule lecture des EXR et du maillage."""
     from matseg.e083_signatures_denses import (
         lancer_pixels_pose,
         selectionner_poses,
     )
     from matseg.mesures import charger_scene, mesures_pose
 
-    cfg = cfg or ConfigPhotometrie()
     t0 = time.perf_counter()
+    resultats: dict[str, DonneesRegions] = {}
+    manquants: dict[str, ConfigPhotometrie] = {}
 
     # Consultation rapide du cache avant de charger `gt.ply` et de construire Embree
     if cache_dir is not None:
         poses_rapides = _poses_rapides_sfm(jeu, objet, tier, pose_cible=pose_cible, n_vues=n_vues)
         if poses_rapides is not None:
-            hash_rapide = hash_config_photometrie(cfg, jeu, objet, tier, poses_rapides)
-            base_rapide = Path(cache_dir) / f"regions_{jeu}_{objet}_{tier}_{hash_rapide}"
-            en_cache = _lire_cache(base_rapide, hash_rapide)
-            if en_cache is not None:
-                return en_cache
+            for cle, cfg in cfgs.items():
+                h_r = hash_config_photometrie(cfg, jeu, objet, tier, poses_rapides)
+                base_r = Path(cache_dir) / f"regions_{jeu}_{objet}_{tier}_{h_r}"
+                en_cache = _lire_cache(base_r, h_r)
+                if en_cache is not None:
+                    resultats[cle] = en_cache
+                else:
+                    manquants[cle] = cfg
+            if not manquants:
+                return resultats
+        else:
+            manquants = dict(cfgs)
+    else:
+        manquants = dict(cfgs)
 
     with GARDE_VERITE:
         scene = charger_scene(objet, tier=tier, jeu=jeu)
         poses = selectionner_poses(scene, pose_cible=pose_cible, n_vues=n_vues)
-        hash_cfg = hash_config_photometrie(cfg, jeu, objet, tier, poses)
-        base = None
-        if cache_dir is not None:
-            base = Path(cache_dir) / f"regions_{jeu}_{objet}_{tier}_{hash_cfg}"
-            en_cache = _lire_cache(base, hash_cfg)
-            if en_cache is not None:
-                return en_cache
+        hashes: dict[str, str] = {}
+        bases: dict[str, Path | None] = {}
+        a_calculer: dict[str, ConfigPhotometrie] = {}
+        for cle, cfg in manquants.items():
+            h = hash_config_photometrie(cfg, jeu, objet, tier, poses)
+            hashes[cle] = h
+            base = Path(cache_dir) / f"regions_{jeu}_{objet}_{tier}_{h}" if cache_dir is not None else None
+            bases[cle] = base
+            if base is not None:
+                en_cache = _lire_cache(base, h)
+                if en_cache is not None:
+                    resultats[cle] = en_cache
+                    continue
+            a_calculer[cle] = cfg
+
+        if not a_calculer:
+            del scene
+            gc.collect()
+            return resultats
 
         n_leds = int(len(scene.led_pos))
         geom = lancer_pixels_pose(scene, pose=pose_cible)
-        pts, nrm = geom["points"], geom["normales"]
-        aretes_px = _aretes_pixels_geometriques(
-            geom["hit_y"], geom["hit_x"], pts, nrm, geom["masque"].shape,
-            geom["pas_mm"], cos_discontinuite=cfg.cos_discontinuite,
-        )
+        pts, n_geo = geom["points"], geom["normales"]
+        n_lisse = _lisser_normales_aretes(scene, pts, n_geo, rayon=0.25, cos_min=0.85)
+        besoin_l = any(c.calculer_micro_pentes for c in a_calculer.values())
+        seuil_sat = next(iter(a_calculer.values())).seuil_saturation
         obs: list[dict[str, Any]] = []
         for k in poses:
-            idx, tab = mesures_pose(scene, k, pts, nrm, nrm, soustraire_noir=True,
-                                    seuil_saturation=cfg.seuil_saturation)
+            idx, tab = mesures_pose(scene, k, pts, n_lisse, n_geo, soustraire_noir=True,
+                                    seuil_saturation=seuil_sat)
             obs.append({
                 "pose": int(k),
                 "idx": idx.astype(np.int32),
-                "rvb": tab["rvb"],
-                "E": tab["E"],
-                "nl": tab["nl"],
-                "nv": tab["nv"],
-                "theta_h": np.degrees(np.arccos(np.clip(tab["nh"], -1.0, 1.0))),
-                "drapeaux": tab["drapeaux"],
-                "led_ids": np.arange(tab["rvb"].shape[1]),
-                "l": tab["l"] if cfg.calculer_micro_pentes else None,
+                "rvb": np.asarray(tab["rvb"], dtype=np.float32),
+                "E": np.asarray(tab["E"], dtype=np.float32),
+                "nl": np.asarray(tab["nl"], dtype=np.float32),
+                "nv": np.asarray(tab["nv"], dtype=np.float32),
+                "theta_h": np.degrees(np.arccos(np.clip(tab["nh"], -1.0, 1.0))).astype(np.float32),
+                "drapeaux": np.asarray(tab["drapeaux"], dtype=np.uint8),
+                "led_ids": np.arange(tab["rvb"].shape[1], dtype=np.int32),
+                "l": np.asarray(tab["l"], dtype=np.float32) if besoin_l else None,
             })
-        donnees = construire_regions_depuis_table(
-            pts, nrm, aretes_px, obs, n_leds, geom["pas_mm"], cfg,
-            hit_y=geom["hit_y"], hit_x=geom["hit_x"], masque_2d=geom["masque"],
-        )
-    donnees.meta.update({
-        "jeu": jeu,
-        "objet": objet,
-        "tier": tier,
-        "poses": [int(p) for p in poses],
-        "pas_mm": float(geom["pas_mm"]),
-        "n_leds": n_leds,
-        "hash_config": hash_cfg,
-        "duree_s": float(time.perf_counter() - t0),
-    })
-    if base is not None:
-        _ecrire_cache(donnees, base, hash_cfg)
-    return donnees
+        # Libere le maillage 3D et l'arbre Embree avant l'aggregation en regions (economie > 1 Go RAM)
+        del scene
+        gc.collect()
+
+        for cle, cfg in a_calculer.items():
+            aretes_px = _aretes_pixels_geometriques(
+                geom["hit_y"], geom["hit_x"], pts, n_lisse, geom["masque"].shape,
+                geom["pas_mm"], cos_discontinuite=cfg.cos_discontinuite,
+            )
+            donnees = construire_regions_depuis_table(
+                pts, n_lisse, aretes_px, obs, n_leds, geom["pas_mm"], cfg,
+                hit_y=geom["hit_y"], hit_x=geom["hit_x"], masque_2d=geom["masque"],
+            )
+            donnees.meta.update({
+                "jeu": jeu,
+                "objet": objet,
+                "tier": tier,
+                "poses": [int(p) for p in poses],
+                "pas_mm": float(geom["pas_mm"]),
+                "n_leds": n_leds,
+                "hash_config": hashes[cle],
+                "duree_s": float(time.perf_counter() - t0),
+            })
+            if bases[cle] is not None:
+                _ecrire_cache(donnees, bases[cle], hashes[cle])
+            resultats[cle] = donnees
+        del obs
+        gc.collect()
+    return resultats
