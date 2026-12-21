@@ -34,6 +34,7 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
 
 | Date | Decision | Raison |
 |---|---|---|
+| 2026-12-21 | Ne pas donner les micro-pentes au réseau dans la chaîne à huit vues en d8, ni partout ni par sélecteur de relief | E013. ARI moyen de 0,838 à 0,548 partout et à 0,825 avec le sélecteur |
 | 2026-12-21 | Exiger une preuve intérieure pour tout groupe ajouté au réseau par la physique (`tau_ajout`), active par défaut. Remplace la fusion d'E004, conservée par `--fusion-e004` | E012. Quatre cas corrigés, aucun dégradé sur 43, dont 18 sur des poses jamais regardées |
 | 2026-12-21 | Juger la chaîne sur plusieurs poses cibles avec `hybride_unifie.banc_poses`, plus sur la seule pose 0 | E010. La pose 0 surestime l'ARI moyen de 0,12 |
 | 2026-12-21 | Rejeter les vues par reflets, la coupe vérifiée après RAG-1 et l'absorption des petits groupes | E010 à E012. Gain sur un étage ou sur des poses déjà vues, pas sur le résultat final. Code dans le commit `87b853f` |
@@ -51,6 +52,9 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
 | 2026-12-21 | E003 remplace la conclusion de validation P1 du 2026-12-21 par une vérification à refaire sur EXR communs | Le réseau de la permutation recevait la scène originale. Les gains g42 et le contrôle fort ne partageaient pas les mêmes images entre les étages. |
 
 ## Journal
+
+- 2026-12-21, Mathis, `exp/E013-micro-pentes`, partie de `exp/E010-vues-informatives`. Essai des micro-pentes dans la
+  chaîne à huit vues, rejeté en d8 (E013). Reste à refaire la mesure en d4 sur `s09`, `s10` et un objet lisse.
 
 - 2026-12-21, Mathis, `exp/E010-vues-informatives`, partie de `fix/hybride-controle-permutation`. Recherche de la
   cause de la dérive de `s03`, banc multi-poses, trois pistes rejetées et une règle adoptée (E010 à E012).
@@ -487,6 +491,34 @@ les 68 cas du banc multi-poses. Adoption par défaut seulement si l'ARI de `snea
 le nombre de K exacts du banc ne baissent pas, et si aucun témoin homogène de plus ne se divise. Si seul
 `sneakers` progresse, chercher un critère de choix mesurable sans la vérité avant toute adoption.
 
+Code `cae8abc`. Seuils inchangés par la calibration (0,248, 0,633 et 1,192). Régions de 1,4 mm en d8, 2,0 mm en d4.
+
+```powershell
+python -m hybride_unifie.banc_poses calibrer --micro-pentes --cache runs/E013/avec/cache --sortie runs/E013/avec
+python -m hybride_unifie.banc_poses predire --micro-pentes --cache runs/E013/avec/cache --sortie runs/E013/avec --scenes s01_sphere_coupee s02a_tache_3 s02b_tache_10 s02c_bande s03_croisement s04_facettes s05_rock s06b_rugosite_variable s07_bol --poses-cibles 0 10 20 30 40 50 60
+python -m hybride_unifie.banc_poses predire --micro-pentes --cache runs/E013/avec/cache --sortie runs/E013/avec --scenes sneakers s06a_reflets moka_pot rock sphere_lambertian sphere_specular
+python -m hybride_unifie.banc_poses noter --sortie runs/E013/avec
+```
+
+`sneakers` sans micro-pentes, mêmes commandes sans l'option, sortie `runs/E013/sans`.
+
+| Micro-pentes | ARI, 43 cas | mSym | K exacts | Témoins K=1 | ARI du réseau seul |
+|---|---:|---:|---:|---:|---:|
+| Jamais, E012 | **0,838** | **0,887** | **40** | **23/25** | 0,743 |
+| Partout | 0,548 | 0,641 | 22 | 14/25 | 0,353 |
+| Objets à relief selon le sélecteur | 0,825 | 0,872 | 39 | 22/25 | non calculé |
+
+`sneakers` d4 passe de 0,005 à 0,125 (K 3 à 6 pour 15), loin des 0,633 de la branche microrelief.
+Sélecteur essayé. Médiane de la pente fine de l'objet, seuil 0,0228, moyenne géométrique entre la sphère la plus
+bruitée (0,0088) et rock (0,0589). Il écarte les scènes lisses (0,005 à 0,019) et garde `sneakers` (0,169), mais
+retient aussi `moka_pot` (0,052), dont les reflets de métal imitent des pentes et qui tombe de 0,944 à 0,380.
+Ces chiffres combinent les cartes déjà calculées, le sélecteur n'a pas été branché dans la chaîne.
+
+Rejet, les deux critères de non-régression échouent. Le code reste dans le commit `cae8abc`.
+Réserve. Le banc est en d8, sauf `sneakers`. Le bilan `docs/eval-realistes-s09-s15.md` du socle montre un
+gain sur `s09` et `s10` en d4 et une baisse bien plus faible sur les objets lisses. La résolution d8 est
+peut-être trop grossière pour ces mesures. Supposition non vérifiée, à tester en d4.
+
 ## Bibliographie
 
 - [x] Grady (2006), *Random Walks for Image Segmentation*, IEEE TPAMI : diffusion harmonique exacte sur graphe a partir d'ancres certifiees, principe du maximum et solution globale unique.
@@ -498,7 +530,8 @@ le nombre de K exacts du banc ne baissent pas, et si aucun témoin homogène de 
 Priorité après E012.
 
 1. Rejouer la règle sur les scènes réalistes `s09` à `s15` de `docs/eval-realistes-s09-s15.md`, encore jamais lues ici.
-2. Activer les micro-pentes du réseau dans la chaîne à huit vues, piste 1 de ce même document (`s09`, `s10`).
+2. Refaire E013 en d4 sur `s09`, `s10` et `s15`, publiées sur Hugging Face (15 Go), pour séparer l'effet de la
+   résolution de celui des micro-pentes.
 3. Ajouter au simulateur des frontières situées dans des zones jamais vues près du reflet, cause commune des
    échecs de `s01` p20 et de la recoloration de `s03`.
 
