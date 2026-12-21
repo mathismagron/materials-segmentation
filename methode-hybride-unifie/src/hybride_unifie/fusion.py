@@ -12,15 +12,14 @@ Assemble de maniere autonome et sans couplage externe les trois briques compleme
      preservant intactes les frontieres `1,4 mm` des clusters non touches.
 2. **Raffinement pixel multi-vues dans le corridor 3 mm (`raffiner_corridor_multivues_p1`)** :
    - STRICTEMENT sans effet quand `K <= 1` (zero lecture EXR, 100 % des homogenes preserves).
-   - 100 % aveugle a l'albedo diffus (exces speculaire par pixel `R_obs - rho_px * nl` + chromaticite
-     speculaire Q14 non saturee additive + Potts purement geometrique -> invariance exacte P1, y compris
-     sous recoloration diffuse non isometrique 2,5x-3x).
+   - Utilise l'excès spéculaire estimé par pixel, la chromaticité Q14 et un terme de Potts
+     géométrique. Les erreurs de soustraction du diffus peuvent dégrader la stabilité P1.
    - Respect strict des plis geometriques (`cos_g >= 0,82`) avec loi exacte de raccourcissement sur silhouettes
      courbes lisses (`ds <= 3,5 * pas_mm / max(nv, 0,12)`).
    - Calcul des normales par lots `float32` evitant tout pic RAM sur les maillages scannes de 16,5 M triangles.
 3. **Branche micro-relief (`evaluer_branche_microrelief_unifiee`)** :
    - Consomme le sous-paquet vendore `hybride_unifie.microrelief` (`SpecFreeDINOv2DoRA` + blanchisseur nul
-     estime strictement sur les 3 temoins synthetiques externes, `rock_d8_v16` 100 % hors-echantillon `K = 1/1`,
+     estimé sur les trois témoins synthétiques externes, rock exclu du blanchiment mais inclus dans le seuil,
      3/3 temoins P1 `K = 1/1` en LONO, et `sneakers` d4 hors label `255`).
 """
 
@@ -826,7 +825,7 @@ def evaluer_branche_microrelief_unifiee(
     """Execute la branche micro-relief unifiee sous `GARDE_VERITE` (`verite_open_count == 0`).
 
     Calibre le blanchisseur nul STRICTEMENT sur les 3 temoins synthetiques externes (`null_flat_glossy_print`,
-    `null_uniform_weave`, `null_bicolor_curved_weave`), laissant `rock_d8_v16` 100 % hors-echantillon (`K = 1/1`),
+    `null_uniform_weave`, `null_bicolor_curved_weave`). Rock participe au seuil de regroupement.
     verifie 3/3 temoins P1 `K = 1/1` en validation LONO, et segmente `sneakers` d4 (hors label `255`).
     """
     from hybride_unifie.microrelief.clustering import (
@@ -898,7 +897,7 @@ def evaluer_branche_microrelief_unifiee(
                     fh,
                 )
 
-        # Calibration stricte du blanchisseur nul sur les 3 temoins synthetiques externes (rock 100 % OOS!)
+        # Rock est exclu du blanchiment, mais pas de tau_micro.
         tau_micro, w_stats, zs_whitener, micro_null_details = _calibrate_micro_tau_from_nulls(
             packs_dir,
             dora_dir,

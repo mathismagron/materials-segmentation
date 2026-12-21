@@ -20,7 +20,7 @@ commande (`hybride_unifie.cli champion`) les trois briques complementaires valid
    - Code vendore en autonomie depuis `methode/dino-microrelief` (commit `33f4d16`), branche sur la
      meme garde unique `GARDE_VERITE`.
    - Blanchisseur nul estime exclusivement sur 3 temoins synthetiques P1 externes (`rock_d8_v16`
-     100 % hors-echantillon), attachement creux `csr_matrix` sans pic memoire, et verification
+     exclu du blanchiment mais inclus dans le calcul du seuil), attachement creux `csr_matrix` et verification
      d'existence des 4 anneaux dans le stencil 4-points (`_post_merge_continuous_micro_4pt`) pour
      proteger les bandes fines de moins de 4 sauts contre le flou de couture DINOv2.
 
@@ -97,13 +97,22 @@ E002 rapportait six objectifs atteints avant la révision du contrôle P1
 Depuis `methode-hybride-unifie/` (avec `MATERIALS_SEG_DATA` defini, par exemple `D:\materials-seg-data`) :
 
 ```powershell
-uv sync --python 3.13
-uv run pytest -v
-uv run python -u -m hybride_unifie.cli extraire --cache-dir runs/cache --n-vues 8 --avec-recoloration --avec-sneakers
-uv run python -u -m hybride_unifie.cli extraire --cache-dir runs/cache --n-vues 1 --avec-recoloration --avec-sneakers
-uv run python -u -m hybride_unifie.cli extraire-gnn --cache-dir runs/gnn_caches_d8_v4 --vues 8 1 --modes geo_albedo geo
-uv run python -u -m hybride_unifie.cli champion --cache-m1 runs/cache --cache-gnn runs/gnn_caches_d8_v4 --gnn-ckpt runs/gnn_v45/best.pt --micro-dir runs/micro_v16 --sortie runs/e003_champion --modes geo_albedo geo --device cpu
+uv sync --frozen --extra gpu
+uv run --no-sync python outils/recuperer_poids.py
+uv run --no-sync python outils/preparer_spheres.py
+$env:TEST_EXR_P1 = "1"
+uv run --no-sync pytest -q
+foreach ($v in 1,8) { uv run --no-sync python -m hybride_unifie.cli extraire --cache-dir runs/E004/m1 --n-vues $v }
+uv run --no-sync python -m hybride_unifie.cli extraire-gnn --cache-dir runs/E004/gnn --vues 8 --modes geo_albedo geo
+uv run --no-sync python -m hybride_unifie.cli champion --cache-m1 runs/E004/m1 --cache-gnn runs/E004/gnn --gnn-ckpt runs/E004/poids/hybride-unifie/phase4b_l40s_v45/best.pt --micro-dir runs/micro_v16 --cache-phot-local runs/E004/micro_v16/phot_cache --sortie runs/E004/champion --device cpu
 ```
+
+Les scripts récupèrent les [poids et descripteurs publiés](https://huggingface.co/datasets/Xelema/materials-segmentation/tree/c7cb5f0845e676456cc5a8903990129c07e4890b/poids/hybride-unifie)
+et les deux sphères MARTINE si elles manquent. Ils vérifient les SHA-256 des téléchargements.
+Prévoir les scènes de développement et les annotations locales. L'option `gpu` installe aussi les
+outils de téléchargement. L'inférence CPU consomme les descripteurs DoRA précalculés.
+Réserver `--cache-phot-local` aux fichiers générés sur une machine de confiance. La commande
+refuse un index sans `rock_mr` ou un microrelief incomplet. `--sans-micro` limite explicitement la portée.
 
 Sur le cluster Vulcan (Alliance, depuis `methode-hybride-unifie/`) :
 

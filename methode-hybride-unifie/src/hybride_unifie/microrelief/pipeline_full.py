@@ -201,7 +201,7 @@ def _calibrate_micro_tau_from_nulls(
     Lorsque `zs_dir` et `zs_weight > 0` sont actives :
     - Le blanchisseur `W = sqrt(lam) * (Sigma_null + lam I)^{-1/2}` est estime STRICTEMENT sur les temoins
       synthetiques externes (`null_flat_glossy_print`, `null_uniform_weave`, `null_bicolor_curved_weave`), en
-      laissant le temoin reel `rock` 100 % HORS-ECHANTILLON !
+      sans utiliser les descripteurs de rock. Sa dérive participe toutefois au maximum qui fixe tau_micro.
     - La derive sur les temoins synthetiques est mesuree en validation croisee laisse-un-temoin-dehors (LONO).
     """
     ext_nulls = [
