@@ -28,6 +28,7 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
 | 2026-12-21 | Couverture angulaire `V = 8` elargie (`15 a 76 deg` farthest-point autour de la pose cible) | Remplace `12 a 62 deg` : expose les bords rasants (`s03` secteur brillant, `s06a` or, `moka_pot` laiton) a des reflets frontaux `theta_h < 5 deg` |
 | 2026-12-21 | Recentrage de jauge exact (`u -> eta`), fusion Ward `sqrt(n)` avec protection dielectrique/conducteur, normalisation dimensionnelle MDL `n_eff_graph` et calibration reelle `{rock, sphere_lambertian, sphere_specular}` (`--sans-nuls`, plancher `delta_glob = 0,035`, `delta_loc = 0,22`) | Remplace le recentrage sans transfert dans `eta` et la division par `B * m_cap` (qui faisait exploser `pen_s` a `3,10` en `V = 1` / `sneakers` d4) et supprime le faux pic du coupon analytique `nul_veines_lisses` (`0,47`), debloquant `V = 1` (`ARI6 = 0,112 -> 0,321`) et `moka_pot` (`plastique = 0,524`) |
 | 2026-12-21 | Decoupage automatique par lots sur `R` avec checkpointing (`brdf.py`) + script Vulcan `python -u` direct via `.venv` (`slurm-%x-%j.out`, `module purge`, `module load python/3.13`) | Maintient la VRAM `< 12 Go` sur `sneakers` d4 (`28 053` surfels x `16` slots x `240` rayons) et clot l'exigence Vulcan de l'audit #22 |
+| 2026-12-21 | Gel de la piste autonome `champ-neuronal-brdf` apres audit Phase 2 PASS (`ARI6 = 0,535` en V=8, `0,321` en V=1, cumul `~5,08 $`) et reallocation vers `methode/hybride-unifie` | Plafonnement de l'inversion BRDF autonome sous les cibles finales (`moka_pot`, `s02c`, `sneakers` d4) : conservation des briques physiques 2 rebonds BVH et biharmonique pour l'unification |
 
 ## Journal
 
@@ -132,7 +133,6 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
 
 ## Prochaines etapes
 
-1. Clore et pousser le commit Phase 2 sur `feat/v2-surf-nbrdf` et soumettre a `@critic` pour audit.
-2. Attendre l'arbitrage de `@coordinator` apres audit : soit fusion propre dans `methode/champ-neuronal-brdf`
-   et fourniture d'une API de raffinement physique TTA / 2 rebonds BVH pour hybridation avec les meilleures
-   pistes du groupe, soit arret de nouveaux runs GPU L40S sur la piste autonome.
+- Piste autonome gelee apres l'audit Phase 2 PASS (`8497b86`). Les briques physiques validees (transport
+  de cavite 2 rebonds BVH `D->D`/`D->S`, auto-calibration P8, champ biharmonique `s06b = 1/1`) sont
+  reprises dans la nouvelle branche `methode/hybride-unifie`.

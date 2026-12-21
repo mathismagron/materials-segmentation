@@ -60,9 +60,9 @@ simulation-vers-reel) sur GPU L40S, basee sur le Blueprint 4 (`Coarsened-SurfNBR
       `mIoU6 = 0,490`, `mSym6 = 0,407`**, `s01 = 0,787 (mIoU = 0,900)`, **`s03 = 0,642 (K = 3/3)`
       avec recoloration `0,633 (K = 3/3, |Delta ARI| = 0,0094)`**, `s07_bol = 0,383 (mIoU = 0,602)`,
       `sneakers` d4 `V=1` `ARI = 0,137 (F1_b1 = 0,300)`.
-  - Ce qui reste a ameliorer : sur-decoupage residuel (`+1 a +2` classes sur `s01`, `s07_bol`, `s04`
-    du fait d'un `delta_glob` bas par rapport a la fusion Ward), rappel sur `sneakers` d4 (micro-relief
-    F1-4 insuffisant seul sans encodeur micro-texture appris, piste complementaire pour hybridation TTA).
+  - Statut final (2026-12-21) : piste autonome gelee apres audit Phase 2 PASS (zero depense GPU
+    supplementaire sur cette branche). Les briques physiques validees (2 rebonds BVH, P8, VarPro,
+    champ biharmonique) sont reprises dans `methode/hybride-unifie`.
 
 ## Commandes
 
