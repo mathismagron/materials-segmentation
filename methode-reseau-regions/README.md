@@ -10,12 +10,13 @@ Cette methode repond au probleme defini dans [`PROJET.md`](../PROJET.md) (P1 a P
 
 ## Etat
 
-- **2026-12-21 (E002, Phase 2)** : `RegionPhysGNN` V2 (6 couches GAT, 3,75 M params, canaux `bin 0/1/2` non dilues, tranches 100 % saturees visibles, 4 199 pas L40S en 22 min) + solveur RAG-1 anti-fuite + RAG-2 agglomeratif exact O(1) (`verite_open_count = 0`, couverture Q16 `= 1,000`, `4/4` tests passes) :
-  - **Hybride (`v8_geo_albedo_vp35`)** : **`ARI6 = 0,806` (plancher `0,580`), `mIoU6 = 0,840`, `mSym6 = 0,730`, `F1_b1 = 0,727`** (`s03 = 0,986`, `s01 = 0,909`, `s07_bol = 0,876`, `moka_pot = 0,871` [`alu = 0,973`, `plastique = 0,927`, `laiton = 0,786`], `s02c = 0,617`, `s06a = 0,580`).
-  - **Pur neuronal (`v8_geo_vp00` / `v8_geo_albedo_vp00`)** : **`ARI6 = 0,683` (`mSym = 0,692`) / `0,658`** (`s03 = 0,985`, recolore `|Delta ARI| = 0,0034` en `geo` et `0,0113` en `geo_albedo` avec `K = 3/3`, `s01 = 0,960`, `s07_bol = 0,876`).
-  - **Homogenes (`100 % K = 1/1`)** : `rock`, `s04_facettes`, `s06b_rugosite_variable` et les 2 spheres de calibration (separees a `0,814`) en `V = 8` et `V = 1`.
-  - **`V = 1` et `sneakers` d4** : `s07_bol` atteint deja `ARI = 0,689` (`mSym = 0,838`, `K = 2/2`) en `V = 1` et `sneakers` d4 atteint `ARI = 0,164` (`F1_b1 = 0,270`). Phase 3 (E003) en cours pour fermer les 4 ecarts sim-a-reel sur `V = 1`, `sneakers` d4, `moka_pot` pur neuronal et `s06a`/`s02c`. Voir `TRACKER.md`.
-- **2026-12-21 (E001, Phase 1, valide PASS)** : premiere version 4 couches (`ARI6 = 0,331`, `mSym = 0,451`, `K = 1/1` sur `rock`/`s04`/`s06b`/spheres).
+- **2026-12-21 (E003 et E003b, Phase 3)** : `RegionPhysGNN` V3/V3.5 (8 couches GAT, 4,73 M params, 8 canaux micro-relief complets + cosinus invariant multi-rebonds, tranches larges `bin 3/4/5`, invariance d'observation partielle, SNR bimodal) + solveur RAG-1 anti-fuite + RAG-2 agglomeratif exact O(1) + raffinement post-RAG-2 (`verite_open_count = 0`, couverture Q16 `= 1,000`, `n_gt_hors_masque = 0`, `4/4` tests passes) :
+  - **Pur neuronal 100 % sans albedo ni VarPro (E003b `v8_geo_vp00`)** : **`ARI6 = 0,784` (plancher `0,424`), `mIoU6 = 0,861`, `mSym6 = 0,742`** (`s01 = 0,953`, `s02c = 0,705`, `s03 = 0,952 -> recol 0,938` [`|dARI| = 0,0143`], **`s06a = 0,796 [K = 5/5]`** et **`0,904` en hybride `v8_geo_vp35`**, `s07_bol = 0,876`, `moka_pot laiton = 0,972`). En E003 pur neuronal `geo_albedo` : `ARI6 = 0,766`, `moka_pot = 0,694`, `s03 recol |dARI| = 0,0003`.
+  - **Homogenes (`40/40` parfaits sur E003b)** : `rock`, `s04_facettes`, `s06b_rugosite_variable` et les 2 spheres de calibration tous a `K = 1/1` sur les 8 variantes (`V = 8` et `V = 1`, `min_k1 = 0,050` en pur neuronal).
+  - **Palier `V = 1`** : `ARI6 = 0,359` (E003 pur neuronal) et **`s01_sphere_coupee` en `V = 1` = `0,961` (`mSym = 0,980`, `K = 2/2`, E003b `v1_geo_vp00`)**, `s07_bol V = 1 = 0,690` (`K = 2/2`).
+  - **`sneakers` d4 (sans aucun modele vision pre-entraine)** : **`ARI = 0,328`, `mIoU = 0,197`, `mSym = 0,174`, `F1_b1 = 0,313`, `K = 17/15`** (E003 `v8_geo_albedo_vp35`, `0,284` en pur neuronal E003b).
+- **2026-12-21 (E002, Phase 2, valide PASS #26)** : `RegionPhysGNN` V2 6 couches hybride `v8_geo_albedo_vp35` : **`ARI6 = 0,806` (plancher `0,580`), `mIoU6 = 0,840`, `mSym6 = 0,730`, `moka_pot = 0,871`**, `100 % K = 1/1` sur tous les homogenes.
+- **2026-12-21 (E001, Phase 1, valide PASS #17)** : V1 4 couches (`ARI6 = 0,331`, `mSym = 0,451`, `K = 1/1` sur `rock`/`s04`/`s06b`/spheres). Voir `TRACKER.md`.
 
 ## Installation et commandes
 
