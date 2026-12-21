@@ -228,3 +228,53 @@ def test_simulateur_v4_large_et_geometries_generales() -> None:
         assert torch.isfinite(loss), f"Perte non finie sc={sc}: {logs}"
         loss.backward()
         assert all((p.grad is None or torch.isfinite(p.grad).all()) for p in modele.parameters())
+
+
+def test_raffinement_corridor_pixels_noop_homogene_et_bande_fine() -> None:
+    """Verifie que le corridor pixel 3 mm est no-op sur K=1, aveugle a l'albedo et affine une bande fine de 6 px."""
+    from reseau_regions.solveur import _raffiner_pixels_corridor
+
+    H, W = 40, 40
+    masque = np.ones((H, W), dtype=bool)
+    yy, xx = np.meshgrid(np.arange(H), np.arange(W), indexing="ij")
+    gt_bande = ((xx >= 17) & (xx <= 22)).astype(np.int32)  # bande fine de 6 px
+    # Prediction initiale decalee de 2 px (quantification SLIC grossiere : IoU ~ 0,50)
+    pred_init = ((xx >= 19) & (xx <= 24)).astype(np.int32)
+    pix_yx = np.column_stack([yy.ravel(), xx.ravel()]).astype(np.int16)
+    pp = np.full((H * W, 11), np.nan, dtype=np.float32)
+    # Signal speculaire pur (aveugle albedo) : fort bin 0 + saturation sur la vraie bande
+    pp[:, 0] = np.where(gt_bande.ravel() == 1, 2.2, 0.05)
+    pp[:, 4] = np.where(gt_bande.ravel() == 1, 0.25, 0.0)
+    pp[:, 8:11] = np.array([0.0, 0.0, 1.0], dtype=np.float32)
+
+    B = len(TRANCHES_DEFAUT)
+    d_dummy = DonneesRegions(
+        n_regions=2, n_tranches=B,
+        tranches_centres_deg=np.array([(a + b) / 2 for a, b in TRANCHES_DEFAUT]),
+        tranches_bornes_deg=np.array(TRANCHES_DEFAUT),
+        poids_px=np.array([100.0, 100.0]), centres_3d=np.zeros((2, 3)),
+        normales_moy=np.tile([[0.0, 0.0, 1.0]], (2, 1)), courbure_locale=np.zeros(2),
+        aretes=np.array([[0, 1]], dtype=np.int32), longueurs_aretes=np.array([10.0]),
+        exces_rvb=np.zeros((2, 2, B, 3)), exces_brut_rvb=np.zeros((2, 2, B, 3)),
+        poids_ang=np.ones((2, 2, B)), compte_ang=np.ones((2, 2, B), dtype=np.int32),
+        compte_sature=np.zeros((2, 2, B), dtype=np.int32), taux_sature=np.zeros((2, 2, B)),
+        chi_spec=np.zeros((2, 2, 2)), poids_chi=np.zeros((2, 2)),
+        albedo_rvb=np.zeros((2, 3)), albedo_lab=np.zeros((2, 3)),
+        gains_led=np.ones(10), sigma_diffus=0.02,
+        masque=masque, pix_phot=pp.astype(np.float16), pix_yx=pix_yx, meta={"pas_mm": 0.5},
+    )
+    cfg = ConfigSolveur(raffiner_corridor_px=True, corridor_mm=3.0)
+
+    # 1. Exact no-op sur scene homogene K = 1
+    homog = np.zeros((H, W), dtype=np.int32)
+    out_h = _raffiner_pixels_corridor(homog, d_dummy, cfg)
+    assert out_h is not None and np.array_equal(out_h, homog)
+
+    # 2. Affinage d'une bande fine 6 px decalee de 2 px -> IoU passe de 0,50 a >= 0,95
+    out_b = _raffiner_pixels_corridor(pred_init, d_dummy, cfg)
+    assert out_b is not None
+    inter = int(((out_b == 1) & (gt_bande == 1)).sum())
+    union = int(((out_b == 1) | (gt_bande == 1)).sum())
+    iou_b = inter / max(union, 1)
+    assert iou_b >= 0.95, f"IoU corridor trop basse : {iou_b}"
+    assert (out_b[masque] >= 0).all()

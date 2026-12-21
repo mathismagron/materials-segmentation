@@ -927,6 +927,8 @@ def construire_regions_depuis_table(
     carte_regions = None
     masque = None
     rgb_moy = None
+    pix_phot = None
+    pix_yx = None
     if masque_2d is not None:
         masque = np.asarray(masque_2d, dtype=bool)
         if hit_y is not None and hit_x is not None:
@@ -935,6 +937,31 @@ def construire_regions_depuis_table(
             if acc.rgb_pose0 is not None and len(hy) == n:
                 rgb_moy = np.zeros((*masque.shape, 3), dtype=np.float32)
                 rgb_moy[hy, hx] = acc.rgb_pose0 * echelle_rvb.astype(np.float32)[None, :]
+            if len(hy) == n and n > 0:
+                # Carte photometrique pixel strictement aveugle a l'albedo (pour raffinement du corridor 3 mm)
+                pix_yx = np.column_stack([hy, hx]).astype(np.int16)
+                pp = np.full((n, 11), np.nan, dtype=np.float32)
+                c_b_px = cp.sum(axis=1)  # [n, B]
+                sx_g_px = (sx * echelle_rvb[None, None, None, :]).sum(axis=(1, 3)) / 3.0  # [n, B]
+                for bi in range(min(4, n_tr)):
+                    ok_bi = c_b_px[:, bi] > 0
+                    ex_bi = np.divide(sx_g_px[:, bi], np.maximum(c_b_px[:, bi], 1.0), out=np.zeros(n), where=ok_bi)
+                    pp[ok_bi, bi] = (np.sign(ex_bi[ok_bi]) * np.log1p(np.abs(ex_bi[ok_bi]) / 0.03)).astype(np.float32)
+                s_b_px = sp.sum(axis=1)  # [n, B]
+                t_b_px = s_b_px + cg.sum(axis=1)
+                for bi in range(min(2, n_tr)):
+                    ok_si = t_b_px[:, bi] > 0
+                    pp[ok_si, 4 + bi] = np.divide(s_b_px[ok_si, bi], t_b_px[ok_si, bi]).astype(np.float32)
+                pchi_px = acc.poids_chi.sum(axis=1)  # [n]
+                ok_chi_px = pchi_px > 4.0
+                if ok_chi_px.any():
+                    chi_px_v = acc.chi.sum(axis=1)[ok_chi_px] / pchi_px[ok_chi_px, None]
+                    if cfg.echelle_rvb is not None:
+                        chi_off = np.array([math.log(echelle_rvb[0] / echelle_rvb[1]), math.log(echelle_rvb[2] / echelle_rvb[1])])
+                        chi_px_v = chi_px_v + chi_off[None, :]
+                    pp[ok_chi_px, 6:8] = np.clip(chi_px_v, -2.5, 2.5).astype(np.float32)
+                pp[:, 8:11] = normales.astype(np.float32)
+                pix_phot = pp.astype(np.float16)
 
     S = csr_matrix((np.ones(n), (comp, np.arange(n))), shape=(n_reg, n))
 
@@ -1050,6 +1077,8 @@ def construire_regions_depuis_table(
         carte_regions=carte_regions,
         masque=masque,
         rgb_moy=rgb_moy,
+        pix_phot=pix_phot,
+        pix_yx=pix_yx,
         meta=meta_out,
     )
 
@@ -1060,9 +1089,9 @@ _ARRAYS_CACHE = (
     "tranches_centres_deg", "tranches_bornes_deg", "poids_px", "centres_3d", "normales_moy", "courbure_locale",
     "aretes", "longueurs_aretes", "exces_rvb", "exces_brut_rvb", "poids_ang", "compte_ang", "compte_sature",
     "taux_sature", "chi_spec", "poids_chi", "albedo_rvb", "albedo_lab", "gains_led", "micro_relief",
-    "carte_regions", "masque", "rgb_moy",
+    "carte_regions", "masque", "rgb_moy", "pix_phot", "pix_yx",
 )
-_ARRAYS_OPTIONNELS = frozenset({"micro_relief", "carte_regions", "masque", "rgb_moy"})
+_ARRAYS_OPTIONNELS = frozenset({"micro_relief", "carte_regions", "masque", "rgb_moy", "pix_phot", "pix_yx"})
 
 
 def hash_config_photometrie(cfg: ConfigPhotometrie, jeu: str, objet: str, tier: str, poses: list[int]) -> str:
@@ -1124,6 +1153,8 @@ def charger_regions_npz(chemin: Path, hash_attendu: str | None = None) -> Donnee
         carte_regions=arrays.pop("carte_regions", None),
         masque=arrays.pop("masque", None),
         rgb_moy=arrays.pop("rgb_moy", None),
+        pix_phot=arrays.pop("pix_phot", None),
+        pix_yx=arrays.pop("pix_yx", None),
         **arrays,
     )
 

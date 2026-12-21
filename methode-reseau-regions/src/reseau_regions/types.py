@@ -73,6 +73,8 @@ class DonneesRegions:
     carte_regions: np.ndarray | None = None  # [H, W] int32 (-1 hors masque)
     masque: np.ndarray | None = None  # [H, W] bool
     rgb_moy: np.ndarray | None = None  # [H, W, 3] float32
+    pix_phot: np.ndarray | None = None  # [n_hit, 11] float16 (ex_b0..3, sat_b0..1, chi_r/b, n_xyz; aveugle albedo)
+    pix_yx: np.ndarray | None = None  # [n_hit, 2] int16 (coordonnees y, x des pixels masques)
     meta: dict[str, Any] = field(default_factory=dict)
 
 
@@ -95,6 +97,8 @@ class ConfigSolveur:
     diffuser_aveugle: bool = True
     sigma_lab_diffusion: float = 12.0
     plancher_alb_diffusion: float = 0.12
+    raffiner_corridor_px: bool = True
+    corridor_mm: float = 3.0
 
 
 @dataclass
