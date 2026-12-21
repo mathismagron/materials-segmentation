@@ -431,3 +431,44 @@ def test_led_exclue_ignoree():
     d_all = construire_regions_depuis_table(p, nrm, SANS_ARETES, [obs_plan(rvb, ld)], m, 0.5, cfg)
     d_ex = construire_regions_depuis_table(p, nrm, SANS_ARETES, [obs_plan(rvb, ld, drapeaux=drap)], m, 0.5, cfg)
     assert d_ex.compte_ang.sum() < d_all.compte_ang.sum()
+
+
+def test_rebond_cavite_supprime_biais_sans_fausser_queue_speculaire():
+    m, n = 45, 80
+    ld = dome(m)
+    nl = ld[:, 2]
+    h = ld + np.array([0.0, 0.0, 1.0])
+    th = np.degrees(np.arccos((h / np.linalg.norm(h, axis=1, keepdims=True))[:, 2]))
+    # 1. Cavite avec rebond additif b0 = 0.12 : le modele affine annule le biais negatif dans les tranches internes
+    rvb_cav = (0.4 * nl[None, :, None] + 0.12) * np.ones((n, m, 3))
+    p, nrm = points_isoles(n)
+    d_on = construire_regions_depuis_table(p, nrm, SANS_ARETES, [obs_plan(rvb_cav, ld)], m, 0.5,
+                                           ConfigPhotometrie(calibrer_gains=False, corriger_rebond_cavite=True))
+    d_off = construire_regions_depuis_table(p, nrm, SANS_ARETES, [obs_plan(rvb_cav, ld)], m, 0.5,
+                                            ConfigPhotometrie(calibrer_gains=False, corriger_rebond_cavite=False))
+    interne = d_on.tranches_centres_deg < 15.0
+    assert np.nanmean(d_off.exces_rvb[:, :, interne]) < -1.0
+    assert abs(np.nanmean(d_on.exces_rvb[:, :, interne])) < 0.05
+
+    # 2. Queue speculaire large (plus forte a grand nl) : b0 >= 0 ne doit PAS s'activer ni couper le lobe
+    lobe_large = 0.05 * np.exp(-((th / 28.0) ** 2))
+    rvb_spec = (0.3 * nl + lobe_large)[None, :, None] * np.ones((n, m, 3))
+    d_s_on = construire_regions_depuis_table(p, nrm, SANS_ARETES, [obs_plan(rvb_spec, ld)], m, 0.5,
+                                             ConfigPhotometrie(calibrer_gains=False, corriger_rebond_cavite=True))
+    d_s_off = construire_regions_depuis_table(p, nrm, SANS_ARETES, [obs_plan(rvb_spec, ld)], m, 0.5,
+                                              ConfigPhotometrie(calibrer_gains=False, corriger_rebond_cavite=False))
+    np.testing.assert_allclose(d_s_on.exces_brut_rvb, d_s_off.exces_brut_rvb, rtol=1e-6, atol=1e-9)
+
+
+def test_gains_led_rvb_annule_derive_chromatique_led():
+    vrais, rad, E, nl, th, valide, vues = scene_gains(18, graine=7, n_sites=300)
+    # LED 5 jaunie (+15 % R, 0 % G, -18 % B) : doit etre compensee canal par canal
+    teinte = np.ones((18, 3))
+    teinte[5] = [1.15, 1.0, 0.82]
+    rvb = rad[..., None] * teinte[None, :, :]
+    cal = {"rad": rad, "rad_rvb": rvb, "E": E, "nl": nl, "th": th, "ok": valide, "vue": vues}
+    gains_s, gains_c = pd_._calibrer_gains_led_rvb(cal, ConfigPhotometrie(calibrer_gains_couleur=True), 18)
+    assert gains_s.shape == (18,) and gains_c.shape == (18, 3)
+    ratio_rb = (gains_c[5, 0] / gains_c[5, 2]) / (1.15 / 0.82)
+    assert abs(ratio_rb - 1.0) < 0.03
+

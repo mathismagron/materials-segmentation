@@ -9,19 +9,23 @@ Ce module ne contient que les dataclasses d'interface entre :
 from __future__ import annotations
 
 import os
+import re
 import sys
 from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
 
+_MOTIF_S30 = re.compile(r"(^|[_/\-])(30\d{3}|reserve_s30|lot_reserve)([_/\-.]|$)")
+_SEGMENTS_FERMES = frozenset({"plate", "straw_hat"})
+
 
 class _GardeVerite:
-    """Interdit toute ouverture de chemin `verite/` pendant la calibration et la prediction (re-entrant).
+    """Interdit toute ouverture de chemin `verite/` hors notation et bloque en permanence les lots fermes (re-entrant).
 
-    Couvre `sys.addaudithook` (chemins absolus et relatifs), ainsi que le lecteur C++ `OpenEXR.File`
-    et `matseg.mesures.lire_exr`. Releve une erreur dans `__exit__` si une ouverture a ete enregistree
-    malgre un bloc `except` avalant l'exception.
+    Couvre `sys.addaudithook` (installe des l'import du module), ainsi que les lecteurs C++/externes
+    `OpenEXR.File`, `OpenEXR.InputFile`, `PIL.Image.open`, `matseg.mesures.lire_exr`, `cv2.imread` et `imageio`.
+    Releve une erreur dans `__exit__` si une ouverture a ete enregistree malgre un bloc `except` avalant l'exception.
     """
 
     def __init__(self) -> None:
@@ -30,12 +34,20 @@ class _GardeVerite:
         self._installe = False
         self._profondeur = 0
         self._orig_openexr_file: Any = None
+        self._orig_openexr_inputfile: Any = None
         self._orig_lire_exr: Any = None
+        self._orig_pil_open: Any = None
+        self._orig_cv2_imread: Any = None
+        self._orig_imageio: list[tuple[Any, str, Any]] = []
+        self._assurer_hook()
 
-    def _verifier_chemin(self, brut: Any) -> None:
-        if not self.actif or brut is None:
-            return
-        if isinstance(brut, (int, float)):
+    def _assurer_hook(self) -> None:
+        if not self._installe:
+            sys.addaudithook(self._hook)
+            self._installe = True
+
+    def _verifier_chemin(self, brut: Any, *, verifier_verite: bool = True) -> None:
+        if brut is None or isinstance(brut, (int, float)):
             return
         try:
             texte = os.fsdecode(brut)
@@ -43,21 +55,35 @@ class _GardeVerite:
             texte = str(brut)
         absolu = os.path.abspath(texte).replace("\\", "/").lower()
         relatif = texte.replace("\\", "/").lower()
-        if (
+        segments_abs = [s for s in absolu.split("/") if s]
+        segments_rel = [s for s in relatif.split("/") if s]
+        interdit_ferme = any(
+            (seg in _SEGMENTS_FERMES)
+            or seg.startswith("plate_")
+            or seg.startswith("straw_hat_")
+            or bool(_MOTIF_S30.search(seg))
+            for seg in (*segments_abs, *segments_rel)
+        )
+        if interdit_ferme:
+            if self.actif:
+                self.ouvertures.append(absolu)
+            raise RuntimeError(f"Fuite lot ferme (plate/straw_hat/S30) detectee : {absolu}")
+        if not (verifier_verite and self.actif):
+            return
+        interdit_verite = (
             "/verite/" in absolu
             or absolu.endswith("/verite")
             or "/verite/" in relatif
             or relatif.startswith("verite/")
             or relatif == "verite"
-        ):
+        )
+        if interdit_verite:
             self.ouvertures.append(absolu)
             raise RuntimeError(f"Fuite verite/ detectee hors notation : {absolu}")
 
     def _hook(self, event: str, args: tuple[Any, ...]) -> None:
-        if not self.actif:
-            return
         if event in ("open", "os.listdir", "os.scandir") and args:
-            self._verifier_chemin(args[0])
+            self._verifier_chemin(args[0], verifier_verite=self.actif)
 
     def _installer_enveloppes_exr(self) -> None:
         garde = self
@@ -72,8 +98,19 @@ class _GardeVerite:
                 return orig_file(chemin, *args, **kwargs)
 
             OpenEXR.File = _file_protege
+
+            if hasattr(OpenEXR, "InputFile"):
+                orig_in = OpenEXR.InputFile
+                self._orig_openexr_inputfile = orig_in
+
+                def _inputfile_protege(chemin: Any, *args: Any, **kwargs: Any) -> Any:
+                    garde._verifier_chemin(chemin)
+                    return orig_in(chemin, *args, **kwargs)
+
+                OpenEXR.InputFile = _inputfile_protege
         except Exception:
             self._orig_openexr_file = None
+            self._orig_openexr_inputfile = None
 
         mesures_mod = sys.modules.get("matseg.mesures")
         if mesures_mod is not None and hasattr(mesures_mod, "lire_exr"):
@@ -88,25 +125,83 @@ class _GardeVerite:
         else:
             self._orig_lire_exr = None
 
+        try:
+            from PIL import Image as _PilImage  # type: ignore
+
+            orig_pil = _PilImage.open
+            self._orig_pil_open = orig_pil
+
+            def _pil_protege(chemin: Any, *args: Any, **kwargs: Any) -> Any:
+                garde._verifier_chemin(chemin)
+                return orig_pil(chemin, *args, **kwargs)
+
+            _PilImage.open = _pil_protege
+        except Exception:
+            self._orig_pil_open = None
+
+        cv2_mod = sys.modules.get("cv2")
+        if cv2_mod is not None and hasattr(cv2_mod, "imread"):
+            orig_cv2 = cv2_mod.imread
+            self._orig_cv2_imread = orig_cv2
+
+            def _cv2_protege(chemin: Any, *args: Any, **kwargs: Any) -> Any:
+                garde._verifier_chemin(chemin)
+                return orig_cv2(chemin, *args, **kwargs)
+
+            cv2_mod.imread = _cv2_protege
+        else:
+            self._orig_cv2_imread = None
+
+        self._orig_imageio = []
+        for mod_name in ("imageio", "imageio.v2", "imageio.v3"):
+            mod = sys.modules.get(mod_name)
+            if mod is not None and hasattr(mod, "imread"):
+                orig_im = mod.imread
+                self._orig_imageio.append((mod, "imread", orig_im))
+
+                def _im_protege(chemin: Any, *args: Any, _orig: Any = orig_im, **kwargs: Any) -> Any:
+                    garde._verifier_chemin(chemin)
+                    return _orig(chemin, *args, **kwargs)
+
+                mod.imread = _im_protege
+
     def _restaurer_enveloppes_exr(self) -> None:
-        if self._orig_openexr_file is not None:
+        if self._orig_openexr_file is not None or self._orig_openexr_inputfile is not None:
             try:
                 import OpenEXR  # type: ignore
 
-                OpenEXR.File = self._orig_openexr_file
+                if self._orig_openexr_file is not None:
+                    OpenEXR.File = self._orig_openexr_file
+                if self._orig_openexr_inputfile is not None:
+                    OpenEXR.InputFile = self._orig_openexr_inputfile
             except Exception:
                 pass
             self._orig_openexr_file = None
+            self._orig_openexr_inputfile = None
         if self._orig_lire_exr is not None:
             mesures_mod = sys.modules.get("matseg.mesures")
             if mesures_mod is not None:
                 mesures_mod.lire_exr = self._orig_lire_exr
             self._orig_lire_exr = None
+        if self._orig_pil_open is not None:
+            try:
+                from PIL import Image as _PilImage  # type: ignore
+
+                _PilImage.open = self._orig_pil_open
+            except Exception:
+                pass
+            self._orig_pil_open = None
+        if self._orig_cv2_imread is not None:
+            cv2_mod = sys.modules.get("cv2")
+            if cv2_mod is not None:
+                cv2_mod.imread = self._orig_cv2_imread
+            self._orig_cv2_imread = None
+        for mod, attr, orig_im in self._orig_imageio:
+            setattr(mod, attr, orig_im)
+        self._orig_imageio = []
 
     def __enter__(self) -> "_GardeVerite":
-        if not self._installe:
-            sys.addaudithook(self._hook)
-            self._installe = True
+        self._assurer_hook()
         if self._profondeur == 0:
             self.ouvertures.clear()
             self.actif = True
@@ -134,6 +229,18 @@ TRANCHES_DEFAUT: tuple[tuple[float, float], ...] = (
     (35.0, 60.0),
 )
 
+# Tranches angulaires fines pres du pic speculaire (P8, independantes des LED) pour limiter la dispersion intra-tranche des miroirs
+TRANCHES_FINES: tuple[tuple[float, float], ...] = (
+    (0.0, 2.0),
+    (2.0, 4.5),
+    (4.5, 8.0),
+    (8.0, 13.0),
+    (13.0, 20.0),
+    (20.0, 30.0),
+    (30.0, 45.0),
+    (45.0, 60.0),
+)
+
 
 @dataclass(frozen=True)
 class ConfigPhotometrie:
@@ -155,7 +262,9 @@ class ConfigPhotometrie:
     poids_spec_decoupage: float = 1.0
     cos_discontinuite: float = 0.8191520442889918  # cos(35 deg)
     echelle_rvb: tuple[float, float, float] | None = None
-    version_schema: str = "e080-v3"
+    corriger_rebond_cavite: bool = False
+    calibrer_gains_couleur: bool = False
+    version_schema: str = "e085-v3"
 
 
 @dataclass
@@ -187,6 +296,13 @@ class DonneesRegions:
     carte_regions: np.ndarray | None = None   # [H, W], int32 (-1 hors masque, 0..R-1 sur 100 % du masque)
     masque: np.ndarray | None = None          # [H, W], bool
     rgb_moy: np.ndarray | None = None         # [H, W, 3], float32 optionnel (image moyenne pose cible)
+    # Resume compact par pixel touche pour affinage de frontieres post-fusion (optionnel, zero effet si K == 1)
+    px_hit_y: np.ndarray | None = None        # [N_hit], int32
+    px_hit_x: np.ndarray | None = None        # [N_hit], int32
+    px_spec_etroit: np.ndarray | None = None  # [N_hit, 3], float32 (exces moyen normalise sur tranches < 15 deg)
+    px_w_etroit: np.ndarray | None = None     # [N_hit], float32 (poids total sur tranches < 15 deg)
+    px_taux_sat: np.ndarray | None = None     # [N_hit], float32 (taux saturation sur tranches < 15 deg)
+    px_lab: np.ndarray | None = None          # [N_hit, 3], float32 (albedo CIELab par pixel)
     meta: dict[str, Any] = field(default_factory=dict)
 
 

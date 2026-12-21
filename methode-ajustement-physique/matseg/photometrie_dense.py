@@ -505,8 +505,8 @@ def _masques_vue(ob: dict[str, Any], cfg: ConfigPhotometrie) -> tuple[np.ndarray
 
 def _collecter_calibration(obs_par_vue: list[dict[str, Any]], cfg: ConfigPhotometrie, n_leds: int,
                            max_lignes: int = 8000) -> dict[str, np.ndarray]:
-    """Lignes (site, vue) sur `n_leds` colonnes, regroupees pour `calibrer_gains_led`."""
-    morceaux: dict[str, list[np.ndarray]] = {k: [] for k in ("rad", "E", "nl", "th", "ok", "vue")}
+    """Lignes (site, vue) sur `n_leds` colonnes (RVB et gris), regroupees pour `calibrer_gains_led`."""
+    morceaux: dict[str, list[np.ndarray]] = {k: [] for k in ("rad", "rad_rvb", "E", "nl", "th", "ok", "vue")}
     for rang, ob in enumerate(obs_par_vue):
         n_vis = len(ob["idx"])
         if n_vis == 0:
@@ -515,14 +515,16 @@ def _collecter_calibration(obs_par_vue: list[dict[str, Any]], cfg: ConfigPhotome
         sel = np.arange(0, n_vis, pas)
         _, valide_ns, _ = _masques_vue(ob, cfg)
         cols = np.asarray(ob["led_ids"], dtype=np.int64)
-        gris = np.asarray(ob["rvb"], dtype=np.float64)[sel].mean(axis=-1)
+        rvb_s = np.asarray(ob["rvb"], dtype=np.float64)[sel]
+        gris = rvb_s.mean(axis=-1)
 
         def pleine(src: np.ndarray, vide: Any, dtype: Any) -> np.ndarray:
-            out = np.full((len(sel), n_leds), vide, dtype=dtype)
+            out = np.full((len(sel), n_leds, *src.shape[2:]), vide, dtype=dtype)
             out[:, cols] = src
             return out
 
         morceaux["rad"].append(pleine(gris, np.nan, np.float64))
+        morceaux["rad_rvb"].append(pleine(rvb_s, np.nan, np.float64))
         morceaux["E"].append(pleine(np.asarray(ob["E"], dtype=np.float64)[sel], 0.0, np.float64))
         morceaux["nl"].append(pleine(np.asarray(ob["nl"], dtype=np.float64)[sel], 0.0, np.float64))
         morceaux["th"].append(pleine(np.asarray(ob["theta_h"], dtype=np.float64)[sel], 0.0, np.float64))
@@ -531,6 +533,124 @@ def _collecter_calibration(obs_par_vue: list[dict[str, Any]], cfg: ConfigPhotome
     if not morceaux["rad"]:
         return {}
     return {k: np.concatenate(v) for k, v in morceaux.items()}
+
+
+def _calibrer_gains_led_rvb(cal: dict[str, np.ndarray], cfg: ConfigPhotometrie, n_leds: int) -> tuple[np.ndarray, np.ndarray]:
+    """Gains scalaires `[M]` et gains equilibres par canal `[M, 3]` (annule la derive chromatique par LED, ex. LED 24)."""
+    ids = np.arange(n_leds)
+    gains_g = calibrer_gains_led(
+        cal["rad"], cal["E"], cal["nl"], cal["th"], cal["ok"], cal["vue"],
+        ids, n_leds, bruit_a=cfg.bruit_a, seuil_diffus_deg=cfg.seuil_diffus_deg,
+    )
+    if not cfg.calibrer_gains_couleur or "rad_rvb" not in cal:
+        return gains_g, np.repeat(gains_g[:, None], 3, axis=1)
+    gains_c = np.empty((n_leds, 3), dtype=np.float64)
+    for c in range(3):
+        gc_i = calibrer_gains_led(
+            cal["rad_rvb"][..., c], cal["E"], cal["nl"], cal["th"], cal["ok"], cal["vue"],
+            ids, n_leds, bruit_a=cfg.bruit_a, seuil_diffus_deg=cfg.seuil_diffus_deg,
+        )
+        # Normalise par la moyenne geometrique pour preserver la balance globale des blancs de la scene
+        gm = float(np.exp(np.mean(np.log(np.maximum(gc_i, 1e-6)))))
+        gains_c[:, c] = np.clip(gc_i / max(gm, 1e-6), BORNES_GAINS[0], BORNES_GAINS[1])
+    # Aligne la moyenne des 3 canaux sur le gain scalaire global
+    gains_s = np.clip(gains_c.mean(axis=1), BORNES_GAINS[0], BORNES_GAINS[1])
+    return gains_s, gains_c
+
+
+def _estimer_diffus_et_rebond(
+    rvb_sur_E: np.ndarray,
+    nl: np.ndarray,
+    loin_mask: np.ndarray,
+    min_led: int,
+    corriger_rebond: bool,
+    sig_g2: np.ndarray | None = None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Estime `(rho [N, 3], b0 [N, 3], ok [N])` pour `I/E = rho * nl + b0` (`b0 >= 0` absorbe le rebond de cavite).
+
+    Le partage median en `nl` (moitie basse contre moitie haute) est robuste aux valeurs aberrantes et 100 % vectorise.
+    Une queue speculaire (plus forte a grand `nl`) produirait `b0 < 0` : le verrou `b0 >= 0` retombe alors exactement
+    sur la mediane lambertienne `rho = median(I / (E * nl)), b0 = 0`. Un test statistique `b0 > 3.5 * se(b0)` evite
+    tout faux declenchement sur du bruit capteur pur (invariance a l'albedo preservee).
+    """
+    n_pts = rvb_sur_E.shape[0]
+    rho = np.full((n_pts, 3), np.nan, dtype=np.float64)
+    b0 = np.zeros((n_pts, 3), dtype=np.float64)
+    cnt = loin_mask.sum(axis=1)
+    assez = cnt >= int(min_led)
+    if not assez.any():
+        return rho, b0, np.zeros(n_pts, dtype=bool)
+    ratio = rvb_sur_E / np.maximum(nl[..., None], 1e-6)
+    rho_med = _nanquantile_axis1(np.where(loin_mask[assez][..., None], ratio[assez], np.nan), 0.5)
+    rho_med = np.where(np.isfinite(rho_med).all(axis=1, keepdims=True), np.maximum(rho_med, 0.0), np.nan)
+    rho[assez] = rho_med
+    ok = np.isfinite(rho).all(axis=1)
+    if not corriger_rebond:
+        return rho, b0, ok
+
+    # Estimation robuste du rebond additif b0 >= 0 sur les sites bien observes (>= 6 LED diffuses : n_lo >= 3 et n_hi >= 3)
+    elig = ok & (cnt >= max(6, int(min_led)))
+    if not elig.any():
+        return rho, b0, ok
+    idx_e = np.flatnonzero(elig)
+    m_e = loin_mask[idx_e]
+    nl_e = np.where(m_e, nl[idx_e], np.nan)
+    nl_med = _nanquantile_axis1(nl_e, 0.5)
+    lo_m = m_e & (nl[idx_e] <= nl_med[:, None])
+    hi_m = m_e & (nl[idx_e] > nl_med[:, None])
+    n_lo_all = lo_m.sum(axis=1)
+    n_hi_all = hi_m.sum(axis=1)
+    bon_split = (n_lo_all >= 3) & (n_hi_all >= 3)
+    if not bon_split.any():
+        return rho, b0, ok
+    idx_s = idx_e[bon_split]
+    lo_s, hi_s = lo_m[bon_split], hi_m[bon_split]
+    m_s = m_e[bon_split]
+    n_lo = n_lo_all[bon_split].astype(np.float64)
+    n_hi = n_hi_all[bon_split].astype(np.float64)
+    nl_s = nl[idx_s]
+    y_s = rvb_sur_E[idx_s]
+    nl_lo = _nanquantile_axis1(np.where(lo_s, nl_s, np.nan), 0.5)
+    nl_hi = _nanquantile_axis1(np.where(hi_s, nl_s, np.nan), 0.5)
+    dnl = nl_hi - nl_lo
+    y_lo = _nanquantile_axis1(np.where(lo_s[..., None], y_s, np.nan), 0.5)
+    y_hi = _nanquantile_axis1(np.where(hi_s[..., None], y_s, np.nan), 0.5)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        rho_lin = (y_hi - y_lo) / np.maximum(dnl[:, None], 1e-6)
+        b0_lin = y_lo - rho_lin * nl_lo[:, None]
+        # Verification sur les residus observes (rejette les crevasses/micro-ombres de scans reels comme rock)
+        y_g = y_s.mean(axis=-1)
+        pred_lam_g = rho[idx_s].mean(axis=1)[:, None] * nl_s
+        pred_aff_g = rho_lin.mean(axis=1)[:, None] * nl_s + b0_lin.mean(axis=1)[:, None]
+        mad_lam = _nanquantile_axis1(np.where(m_s, np.abs(y_g - pred_lam_g), np.nan), 0.5)
+        mad_aff = _nanquantile_axis1(np.where(m_s, np.abs(y_g - pred_aff_g), np.nan), 0.5)
+        se_mad = 1.4826 * mad_aff * np.sqrt(
+            (nl_hi * nl_hi / n_lo + nl_lo * nl_lo / n_hi) * (math.pi * 0.5)
+        ) / np.maximum(dnl, 1e-6)
+    b0_g = b0_lin.mean(axis=1)
+    signif = (mad_lam > 0.0) & (mad_aff < 0.65 * mad_lam) & (b0_g > 2.5 * se_mad)
+    if sig_g2 is not None:
+        sg2_s = sig_g2[idx_s]
+        var_lo = (np.where(lo_s, sg2_s, 0.0).sum(axis=1) / (n_lo * n_lo)) * (math.pi * 0.5)
+        var_hi = (np.where(hi_s, sg2_s, 0.0).sum(axis=1) / (n_hi * n_hi)) * (math.pi * 0.5)
+        se_b0_g = np.sqrt(np.maximum(nl_hi * nl_hi * var_lo + nl_lo * nl_lo * var_hi, 0.0)) / np.maximum(dnl, 1e-6)
+        signif &= b0_g > 3.5 * se_b0_g
+    # N'active le rebond que si rho_lin reste physique (>= 35% de rho_med), b0 > 4% de y_lo et l'ajustement affine divise nettement le residu
+    actif = (
+        (dnl >= 0.12)
+        & signif
+        & np.isfinite(rho_lin).all(axis=1)
+        & np.isfinite(b0_lin).all(axis=1)
+        & (rho_lin >= 0.35 * np.maximum(rho[idx_s], 0.0)).all(axis=1)
+        & (b0_lin > 0.04 * np.maximum(y_lo, 1e-9)).all(axis=1)
+    )
+    if actif.any():
+        ia = idx_s[actif]
+        b0_cap = np.minimum(b0_lin[actif], 0.60 * np.maximum(y_lo[actif], 0.0))
+        rho_adj = np.maximum((y_hi[actif] - b0_cap) / np.maximum(nl_hi[actif, None], 1e-6), 0.0)
+        rho[ia] = rho_adj
+        b0[ia] = b0_cap
+    return rho, b0, ok
 
 
 class _Accumulateurs:
@@ -562,7 +682,7 @@ class _Accumulateurs:
             self.shadow = np.zeros(n)
 
 
-def _accumuler_vue(ob: dict[str, Any], rang: int, gains: np.ndarray, cfg: ConfigPhotometrie,
+def _accumuler_vue(ob: dict[str, Any], rang: int, gains_rvb: np.ndarray, cfg: ConfigPhotometrie,
                    bornes: np.ndarray, acc: _Accumulateurs, carte_ids: np.ndarray | None,
                    normales: np.ndarray, pas_mm: float) -> None:
     n_tr = acc.n_tr
@@ -570,7 +690,10 @@ def _accumuler_vue(ob: dict[str, Any], rang: int, gains: np.ndarray, cfg: Config
     if len(idx) == 0:
         return
     led_ids = np.asarray(ob["led_ids"], dtype=np.int64)
-    rvb = np.asarray(ob["rvb"], dtype=np.float64) / gains[led_ids][None, :, None]
+    if gains_rvb.ndim == 2:
+        rvb = np.asarray(ob["rvb"], dtype=np.float64) / gains_rvb[led_ids][None, :, :]
+    else:
+        rvb = np.asarray(ob["rvb"], dtype=np.float64) / gains_rvb[led_ids][None, :, None]
     E = np.asarray(ob["E"], dtype=np.float64)
     nl = np.asarray(ob["nl"], dtype=np.float64)
     nv = np.asarray(ob["nv"], dtype=np.float64)
@@ -593,19 +716,15 @@ def _accumuler_vue(ob: dict[str, Any], rang: int, gains: np.ndarray, cfg: Config
         tr[(th >= lo) & (th < hi)] = b
 
     E_safe = np.maximum(E, 1e-6)
-    EN = np.maximum(E * nl, 1e-6)
-    ratio = rvb / EN[..., None]
+    rvb_sur_E = rvb / E_safe[..., None]
     loin = valide_ns & (th >= cfg.seuil_diffus_deg)
+    gris_rvb = np.maximum(rvb.mean(axis=-1), 0.0)
+    sig_g2 = (cfg.bruit_a + cfg.bruit_b * gris_rvb) / (3.0 * E_safe * E_safe)
 
-    # Albedo diffus complet (pour Lab et micro-pentes)
-    assez_all = loin.sum(axis=1) >= cfg.min_led_diffus
-    rho_all = np.full((len(idx), 3), np.nan)
-    if assez_all.any():
-        rho_all[assez_all] = _nanquantile_axis1(
-            np.where(loin[assez_all][..., None], ratio[assez_all], np.nan), 0.5
-        )
-    rho_all = np.where(np.isfinite(rho_all).all(axis=1, keepdims=True), np.maximum(rho_all, 0.0), np.nan)
-    rho_ok_all = np.isfinite(rho_all).all(axis=1)
+    # Albedo diffus complet (pour Lab et micro-pentes) avec rebond additif b0 >= 0
+    rho_all, b0_all, rho_ok_all = _estimer_diffus_et_rebond(
+        rvb_sur_E, nl, loin, cfg.min_led_diffus, cfg.corriger_rebond_cavite, sig_g2=sig_g2
+    )
 
     # couverture du lobe speculaire (pics satures inclus)
     cov = (ok_geom & (th < 8.0)).any(axis=1)
@@ -623,12 +742,12 @@ def _accumuler_vue(ob: dict[str, Any], rang: int, gains: np.ndarray, cfg: Config
         flat_g = (idx[i_g] * 2 + pli[j_g]) * n_tr + tr[i_g, j_g]
         acc.compte_ns_geom += np.bincount(flat_g, minlength=taille).astype(np.int64)
 
-    # Variance geometrique scalaire de x_spec = (rvb / E - rho * nl) * nv (moyenne non ponderee sans biais de pic)
+    # Variance geometrique scalaire de x_spec = (rvb / E - rho * nl - b0) * nv (moyenne non ponderee sans biais de pic)
     nv_col = nv[:, None]
     echelle_geom = nv_col / E_safe
-    gris_rvb = np.maximum(rvb.mean(axis=-1), 0.0)
     rho_all_g = np.where(rho_ok_all, np.nan_to_num(rho_all.mean(axis=1), nan=0.0), 0.0)
-    pred_diff_g = rho_all_g[:, None] * E * nl
+    b0_all_g = np.where(rho_ok_all, np.nan_to_num(b0_all.mean(axis=1), nan=0.0), 0.0)
+    pred_diff_g = (rho_all_g[:, None] * nl + b0_all_g[:, None]) * E
     # Plancher du signal de bruit sur le diffus attendu : une ombre non modelisee (rvb=0) ne peut pas avoir un poids x100
     i_bruit = np.maximum(gris_rvb, pred_diff_g)
     sigma_x2 = np.maximum((cfg.bruit_a + cfg.bruit_b * i_bruit) * (echelle_geom ** 2), 1e-18)
@@ -638,21 +757,15 @@ def _accumuler_vue(ob: dict[str, Any], rang: int, gains: np.ndarray, cfg: Config
 
     # Estimation strictement disjointe de rho_0 (pli 0) et rho_1 (pli 1) pour eviter toute fuite inter-plis
     min_f = max(2, cfg.min_led_diffus // 2)
-    rvb_sur_E = rvb / E_safe[..., None]
     for f in (0, 1):
         mask_f = pli[None, :] == f
         loin_f = loin & mask_f
-        assez_f = loin_f.sum(axis=1) >= min_f
-        rho_f = np.full((len(idx), 3), np.nan)
-        if assez_f.any():
-            rho_f[assez_f] = _nanquantile_axis1(
-                np.where(loin_f[assez_f][..., None], ratio[assez_f], np.nan), 0.5
-            )
-        rho_f = np.where(np.isfinite(rho_f).all(axis=1, keepdims=True), np.maximum(rho_f, 0.0), np.nan)
-        rho_ok_f = np.isfinite(rho_f).all(axis=1)
+        rho_f, b0_f, rho_ok_f = _estimer_diffus_et_rebond(
+            rvb_sur_E, nl, loin_f, min_f, cfg.corriger_rebond_cavite, sig_g2=sig_g2
+        )
 
         # Reflectance speculaire geometriquement corrigee : E[x_spec] = k * c_LED * F * D * G / 4
-        x_spec_f = (rvb_sur_E - rho_f[:, None, :] * nl[..., None]) * nv_col[..., None]
+        x_spec_f = (rvb_sur_E - rho_f[:, None, :] * nl[..., None] - b0_f[:, None, :]) * nv_col[..., None]
         m_ex = valide_ns & ~ombre_implicite & mask_f & rho_ok_f[:, None] & (tr >= 0) & np.isfinite(x_spec_f).all(axis=-1)
         i_o, j_o = np.nonzero(m_ex)
         if len(i_o):
@@ -664,19 +777,24 @@ def _accumuler_vue(ob: dict[str, Any], rang: int, gains: np.ndarray, cfg: Config
                 acc.somme_x[:, c] += np.bincount(flat, weights=x_spec_f[i_o, j_o, c], minlength=taille)
             acc.sigma_x2_samples.append(sx2[:: max(1, len(sx2) // 50000)])
 
-        # Log-chromaticite speculaire non saturee (Q14) : exige rho_ok_f (jamais de substitution rho = 0)
+        # Log-chromaticite speculaire non saturee (Q14) : inclut un plancher de fuite diffuse (15 % du diffus)
         with np.errstate(invalid="ignore", divide="ignore"):
+            pred_diff_x = np.maximum(
+                (rho_f[:, None, :] * nl[..., None] + b0_f[:, None, :]) * nv_col[..., None], 0.0
+            )
+            sigma_chi_c = np.sqrt(sigma_x_c ** 2 + (0.15 * pred_diff_x) ** 2)
             m_chi = (
                 valide_ns
+                & ~ombre_implicite
                 & mask_f
                 & rho_ok_f[:, None]
                 & (th < SEUIL_CHI_DEG)
-                & (x_spec_f > 2.0 * sigma_x_c).all(axis=-1)
+                & (x_spec_f > 2.0 * sigma_chi_c).all(axis=-1)
             )
             i_c, j_c = np.nonzero(m_chi)
             if len(i_c):
                 ex = x_spec_f[i_c, j_c]
-                snr = np.clip((ex / np.maximum(sigma_x_c[i_c, j_c], 1e-12)).min(axis=1), 0.0, MAX_SNR_CHI)
+                snr = np.clip((ex / np.maximum(sigma_chi_c[i_c, j_c], 1e-12)).min(axis=1), 0.0, MAX_SNR_CHI)
                 w_chi = snr * snr
                 chi = np.stack([np.log(ex[:, 0] / ex[:, 1]), np.log(ex[:, 2] / ex[:, 1])], axis=1)
                 flat_c = idx[i_c] * 2 + f
@@ -700,7 +818,7 @@ def _accumuler_vue(ob: dict[str, Any], rang: int, gains: np.ndarray, cfg: Config
     # echelle du bruit diffus relatif (sous-echantillon)
     m_res = loin & rho_ok_all[:, None]
     if m_res.any():
-        exces_diff = ratio - rho_all[:, None, :]
+        exces_diff = (rvb_sur_E - b0_all[:, None, :]) / np.maximum(nl[..., None], 1e-6) - rho_all[:, None, :]
         rho_g = np.maximum(rho_all.mean(axis=1), 1e-3)
         rel = np.abs(exces_diff.mean(axis=-1)) / rho_g[:, None]
         vals = rel[m_res]
@@ -789,15 +907,11 @@ def construire_regions_depuis_table(
     centres_deg = bornes.mean(axis=1)
 
     gains = np.ones(n_leds)
+    gains_rvb = np.ones((n_leds, 3))
     if cfg.calibrer_gains:
         cal = _collecter_calibration(obs_par_vue, cfg, n_leds)
         if cal:
-            gains = calibrer_gains_led(
-                cal["rad"], cal["E"], cal["nl"], cal["th"], cal["ok"], cal["vue"],
-                np.arange(n_leds), n_leds,
-                bruit_a=cfg.bruit_a,
-                seuil_diffus_deg=cfg.seuil_diffus_deg,
-            )
+            gains, gains_rvb = _calibrer_gains_led_rvb(cal, cfg, n_leds)
 
     carte_ids = None
     if cfg.calculer_micro_pentes and hit_y is not None and hit_x is not None and masque_2d is not None:
@@ -806,7 +920,7 @@ def construire_regions_depuis_table(
 
     acc = _Accumulateurs(n, n_tr, carte_ids is not None)
     for rang, ob in enumerate(obs_par_vue):
-        _accumuler_vue(ob, rang, gains, cfg, bornes, acc, carte_ids, normales, pas_mm)
+        _accumuler_vue(ob, rang, gains_rvb, cfg, bornes, acc, carte_ids, normales, pas_mm)
 
     echelle_rvb = (
         np.asarray(cfg.echelle_rvb, dtype=np.float64)
@@ -980,6 +1094,40 @@ def construire_regions_depuis_table(
         "tranches_bornes_deg": [[float(lo), float(hi)] for lo, hi in bornes],
     })
 
+    # Resume compact par pixel touche pour affinage de frontieres post-fusion (optionnel, zero effet si K == 1)
+    px_hit_y = None
+    px_hit_x = None
+    px_spec_etroit = None
+    px_w_etroit = None
+    px_taux_sat = None
+    px_lab_out = None
+    if hit_y is not None and hit_x is not None and n > 0:
+        px_hit_y = np.asarray(hit_y, dtype=np.int32)
+        px_hit_x = np.asarray(hit_x, dtype=np.int32)
+        # Privilegie le coeur speculaire (< 8 deg) pour un contraste net sur les bandes fines (s02c), repli < 15 deg sinon
+        coeur_px = centres_deg < 8.0
+        etr_px = coeur_px if coeur_px.any() else (centres_deg < 15.0)
+        if etr_px.any():
+            c_etr = cp[:, :, etr_px].sum(axis=(1, 2)).astype(np.float64)
+            s_etr = sx[:, :, etr_px, :].sum(axis=(1, 2))
+            ss_etr = ss2[:, :, etr_px].sum(axis=(1, 2))
+            cg_etr = cg[:, :, etr_px].sum(axis=(1, 2)).astype(np.float64)
+            sp_etr = sp[:, :, etr_px].sum(axis=(1, 2)).astype(np.float64)
+            ok_pe = (c_etr > 0) & (ss_etr > 0)
+            px_spec_etroit = np.where(
+                ok_pe[:, None], (s_etr / np.maximum(c_etr, 1.0)[:, None]) / sigma_scene, np.nan
+            ).astype(np.float32)
+            w_pe = np.where(ok_pe, sigma_scene2 * (c_etr ** 2) / np.maximum(ss_etr, 1e-300), 0.0)
+            px_w_etroit = np.where(ok_pe, np.clip(w_pe, 0.25 * c_etr, 4.0 * c_etr), 0.0).astype(np.float32)
+            px_taux_sat = np.divide(
+                sp_etr, cg_etr + sp_etr, out=np.zeros(n, dtype=np.float64), where=(cg_etr + sp_etr) > 0
+            ).astype(np.float32)
+        else:
+            px_spec_etroit = np.full((n, 3), np.nan, dtype=np.float32)
+            px_w_etroit = np.zeros(n, dtype=np.float32)
+            px_taux_sat = np.zeros(n, dtype=np.float32)
+        px_lab_out = lab_pt.astype(np.float32)
+
     return DonneesRegions(
         n_regions=n_reg,
         n_tranches=n_tr,
@@ -1005,6 +1153,12 @@ def construire_regions_depuis_table(
         carte_regions=carte_regions,
         masque=masque,
         rgb_moy=rgb_moy,
+        px_hit_y=px_hit_y,
+        px_hit_x=px_hit_x,
+        px_spec_etroit=px_spec_etroit,
+        px_w_etroit=px_w_etroit,
+        px_taux_sat=px_taux_sat,
+        px_lab=px_lab_out,
         meta=meta_out,
     )
 
@@ -1015,8 +1169,12 @@ _ARRAYS_CACHE = (
     "tranches_centres_deg", "poids_px", "centres_3d", "normales_moy", "aretes", "longueurs_aretes", "exces_rvb",
     "exces_brut_rvb", "poids_ang", "compte_ang", "compte_sature", "taux_sature", "chi_spec", "poids_chi",
     "albedo_rvb", "albedo_lab", "gains_led", "micro_relief", "carte_regions", "masque", "rgb_moy",
+    "px_hit_y", "px_hit_x", "px_spec_etroit", "px_w_etroit", "px_taux_sat", "px_lab",
 )
-_ARRAYS_OPTIONNELS = frozenset({"micro_relief", "carte_regions", "masque", "rgb_moy"})
+_ARRAYS_OPTIONNELS = frozenset({
+    "micro_relief", "carte_regions", "masque", "rgb_moy",
+    "px_hit_y", "px_hit_x", "px_spec_etroit", "px_w_etroit", "px_taux_sat", "px_lab",
+})
 
 
 def _ecrire_cache(donnees: DonneesRegions, chemin: Path, hash_cfg: str) -> None:
@@ -1061,6 +1219,12 @@ def _lire_cache(chemin: Path, hash_cfg: str) -> DonneesRegions | None:
         carte_regions=arrays.pop("carte_regions", None),
         masque=arrays.pop("masque", None),
         rgb_moy=arrays.pop("rgb_moy", None),
+        px_hit_y=arrays.pop("px_hit_y", None),
+        px_hit_x=arrays.pop("px_hit_x", None),
+        px_spec_etroit=arrays.pop("px_spec_etroit", None),
+        px_w_etroit=arrays.pop("px_w_etroit", None),
+        px_taux_sat=arrays.pop("px_taux_sat", None),
+        px_lab=arrays.pop("px_lab", None),
         **arrays,
     )
 
@@ -1207,26 +1371,26 @@ def extraire_regions_multi_modes(
     resultats: dict[str, DonneesRegions] = {}
     manquants: dict[str, ConfigPhotometrie] = {}
 
-    # Consultation rapide du cache avant de charger `gt.ply` et de construire Embree
-    if cache_dir is not None:
-        poses_rapides = _poses_rapides_sfm(jeu, objet, tier, pose_cible=pose_cible, n_vues=n_vues)
-        if poses_rapides is not None:
-            for cle, cfg in cfgs.items():
-                h_r = hash_config_photometrie(cfg, jeu, objet, tier, poses_rapides)
-                base_r = Path(cache_dir) / f"regions_{jeu}_{objet}_{tier}_{h_r}"
-                en_cache = _lire_cache(base_r, h_r)
-                if en_cache is not None:
-                    resultats[cle] = en_cache
-                else:
-                    manquants[cle] = cfg
-            if not manquants:
-                return resultats
+    with GARDE_VERITE:
+        # Consultation rapide du cache sous GARDE_VERITE avant de charger `gt.ply` et de construire Embree
+        if cache_dir is not None:
+            poses_rapides = _poses_rapides_sfm(jeu, objet, tier, pose_cible=pose_cible, n_vues=n_vues)
+            if poses_rapides is not None:
+                for cle, cfg in cfgs.items():
+                    h_r = hash_config_photometrie(cfg, jeu, objet, tier, poses_rapides)
+                    base_r = Path(cache_dir) / f"regions_{jeu}_{objet}_{tier}_{h_r}"
+                    en_cache = _lire_cache(base_r, h_r)
+                    if en_cache is not None:
+                        resultats[cle] = en_cache
+                    else:
+                        manquants[cle] = cfg
+                if not manquants:
+                    return resultats
+            else:
+                manquants = dict(cfgs)
         else:
             manquants = dict(cfgs)
-    else:
-        manquants = dict(cfgs)
 
-    with GARDE_VERITE:
         scene = charger_scene(objet, tier=tier, jeu=jeu)
         poses = selectionner_poses(scene, pose_cible=pose_cible, n_vues=n_vues)
         hashes: dict[str, str] = {}
@@ -1300,3 +1464,119 @@ def extraire_regions_multi_modes(
         del obs
         gc.collect()
     return resultats
+
+
+def extraire_regions_sphere_multi_modes(
+    cas: str,
+    cfgs: dict[str, ConfigPhotometrie],
+    n_vues: int = 8,
+    pose_cible: int = 0,
+    cache_dir: Path | None = None,
+) -> dict[str, DonneesRegions]:
+    """Extrait les regions compactes d'une sphere de calibration (`lambertian` ou `specular`) sous GARDE_VERITE."""
+    from matseg.e083_signatures_denses import lancer_pixels_pose, selectionner_poses
+    from matseg.mesures import mesures_pose
+    from matseg.spheres import charger_scene_sphere
+
+    t0 = time.perf_counter()
+    resultats: dict[str, DonneesRegions] = {}
+    with GARDE_VERITE:
+        scene = charger_scene_sphere(cas)
+        poses = selectionner_poses(scene, pose_cible=pose_cible, n_vues=n_vues)
+        a_calculer: dict[str, ConfigPhotometrie] = {}
+        hashes: dict[str, str] = {}
+        bases: dict[str, Path | None] = {}
+        for cle, cfg in cfgs.items():
+            h = hash_config_photometrie(cfg, "martine_spheres", f"sphere_{cas}", "d4", poses)
+            hashes[cle] = h
+            base = Path(cache_dir) / f"regions_sphere_{cas}_d4_{h}" if cache_dir is not None else None
+            bases[cle] = base
+            if base is not None:
+                en_cache = _lire_cache(base, h)
+                if en_cache is not None:
+                    resultats[cle] = en_cache
+                    continue
+            a_calculer[cle] = cfg
+        if not a_calculer:
+            return resultats
+
+        n_leds = int(len(scene.led_pos))
+        geom = lancer_pixels_pose(scene, pose=pose_cible)
+        pts = geom["points"]
+        n_exact = pts - scene.centre[None, :]
+        n_exact = n_exact / np.maximum(np.linalg.norm(n_exact, axis=1, keepdims=True), 1e-12)
+        besoin_l = any(c.calculer_micro_pentes for c in a_calculer.values())
+        seuil_sat = next(iter(a_calculer.values())).seuil_saturation
+        obs: list[dict[str, Any]] = []
+        for k in poses:
+            idx, tab = mesures_pose(scene, k, pts, n_exact, n_exact, soustraire_noir=True, seuil_saturation=seuil_sat)
+            obs.append({
+                "pose": int(k),
+                "idx": idx.astype(np.int32),
+                "rvb": np.asarray(tab["rvb"], dtype=np.float32),
+                "E": np.asarray(tab["E"], dtype=np.float32),
+                "nl": np.asarray(tab["nl"], dtype=np.float32),
+                "nv": np.asarray(tab["nv"], dtype=np.float32),
+                "theta_h": np.degrees(np.arccos(np.clip(tab["nh"], -1.0, 1.0))).astype(np.float32),
+                "drapeaux": np.asarray(tab["drapeaux"], dtype=np.uint8),
+                "led_ids": np.arange(tab["rvb"].shape[1], dtype=np.int32),
+                "l": np.asarray(tab["l"], dtype=np.float32) if besoin_l else None,
+            })
+        del scene
+        gc.collect()
+        for cle, cfg in a_calculer.items():
+            aretes_px = _aretes_pixels_geometriques(
+                geom["hit_y"], geom["hit_x"], pts, n_exact, geom["masque"].shape,
+                geom["pas_mm"], cos_discontinuite=cfg.cos_discontinuite,
+            )
+            donnees = construire_regions_depuis_table(
+                pts, n_exact, aretes_px, obs, n_leds, geom["pas_mm"], cfg,
+                hit_y=geom["hit_y"], hit_x=geom["hit_x"], masque_2d=geom["masque"],
+            )
+            donnees.meta.update({
+                "jeu": "martine_spheres",
+                "objet": f"sphere_{cas}",
+                "tier": "d4",
+                "poses": [int(p) for p in poses],
+                "pas_mm": float(geom["pas_mm"]),
+                "n_leds": n_leds,
+                "hash_config": hashes[cle],
+                "duree_s": float(time.perf_counter() - t0),
+            })
+            if bases[cle] is not None:
+                _ecrire_cache(donnees, bases[cle], hashes[cle])
+            resultats[cle] = donnees
+    return resultats
+
+
+def calibrer_echelle_spheres(
+    n_vues: int = 4,
+    pose_cible: int = 0,
+    albedo_rouge_ref: float = 0.75,
+    cache_dir: Path | None = None,
+) -> tuple[float, float, float]:
+    """Calibre dynamiquement `echelle_rvb` (P8) depuis les spheres mate et brillante, sans constante MARTINE figee."""
+    cfg_brut = ConfigPhotometrie(mode_decoupage="geo", echelle_rvb=None)
+    d_lam = extraire_regions_sphere_multi_modes(
+        "lambertian", {"geo": cfg_brut}, n_vues=n_vues, pose_cible=pose_cible, cache_dir=cache_dir
+    )["geo"]
+    alb_lam = d_lam.albedo_rvb[np.isfinite(d_lam.albedo_rvb).all(axis=1)]
+    if len(alb_lam) == 0:
+        return (1.0, 1.0, 1.0)
+    # Convention `albedo_rvb = I / (E * nl) = rho / pi` -> echelle rouge = (albedo_rouge_ref / pi) / median(alb_lam_R)
+    med_r = float(np.median(alb_lam[:, 0]))
+    echelle_r = (float(albedo_rouge_ref) / math.pi) / max(med_r, 1e-6)
+    # Couleur du reflet de la sphere brillante pour equilibrer R, V, B (reflet dielectrique achromatique)
+    d_spc = extraire_regions_sphere_multi_modes(
+        "specular", {"geo": cfg_brut}, n_vues=n_vues, pose_cible=pose_cible, cache_dir=cache_dir
+    )["geo"]
+    chi = d_spc.chi_spec
+    w_chi = d_spc.poids_chi
+    ok_c = np.isfinite(chi).all(axis=-1) & (w_chi > 0)
+    if ok_c.any():
+        w_tot = float(w_chi[ok_c].sum())
+        chi_m = (chi[ok_c] * w_chi[ok_c, None]).sum(axis=0) / max(w_tot, 1e-12)
+        c_led = np.array([math.exp(float(np.clip(chi_m[0], -2.0, 2.0))), 1.0, math.exp(float(np.clip(chi_m[1], -2.0, 2.0)))])
+        ech = echelle_r * c_led[0] / np.maximum(c_led, 1e-3)
+        return (float(ech[0]), float(ech[1]), float(ech[2]))
+    return (float(echelle_r), float(echelle_r), float(echelle_r))

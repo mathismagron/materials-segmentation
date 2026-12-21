@@ -439,3 +439,63 @@ def test_independance_dispositif_p8(n_tranches, n_led):
     assert res.diagnostics["n_led"] == n_led
     assert res.k_final == 2
     assert ari(res.labels_regions, vrai) >= 0.95
+
+
+def test_conducteur_porte_par_f0_sans_faux_positif_dielectrique():
+    h, l = 10, 12
+    carte = np.zeros((h, l), int)
+    d, _ = scene({0: {"alpha": 0.5, "f0": np.array([0.045, 0.04, 0.036])}}, carte, seed=51)
+    # Bruit de chromaticite speculaire sur un dielectrique mat (f0 ~ 0.04) : jamais classe conducteur
+    res = fusionner_regions(d, ConfigFusion(variante_albedo="A"))
+    assert not res.est_conducteur.any()
+    assert res.k_final == 1
+
+
+def test_saturation_par_tranche_etroite_non_diluee():
+    h, l = 10, 16
+    carte = np.zeros((h, l), int)
+    carte[:, 8:] = 1
+    # Saturation uniquement sur la tranche 0 [0, 3 deg] (les tranches 1..7 restent a 0)
+    taux_miroir = np.array([0.55, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+    d, vrai = scene({0: {"alpha": 0.6}, 1: {"alpha": 0.6, "taux": taux_miroir}}, carte, seed=52, n_tranches=8)
+    res = fusionner_regions(d, ConfigFusion(variante_albedo="A"))
+    assert res.k_final == 2 and ari(res.labels_regions, vrai) == 1.0
+
+
+def test_affinement_pixels_bord_noop_si_k1_et_sans_albedo_en_ab():
+    h, l = 10, 14
+    carte = np.zeros((h, l), int)
+    d1, _ = scene({0: MAT}, carte, seed=53)
+    ys, xs = np.nonzero(d1.masque)
+    d1_px = replace(
+        d1,
+        px_hit_y=ys.astype(np.int32),
+        px_hit_x=xs.astype(np.int32),
+        px_spec_etroit=np.zeros((len(ys), 3)),
+        px_w_etroit=np.ones(len(ys)),
+        px_taux_sat=np.zeros(len(ys)),
+        px_lab=np.tile([50.0, 30.0, -20.0], (len(ys), 1)),
+    )
+    res_k1 = fusionner_regions(d1_px, ConfigFusion(variante_albedo="D"), affiner_pixels=True)
+    assert res_k1.k_final == 1 and (res_k1.carte_labels[d1.masque] == 0).all()
+
+    carte2 = np.zeros((h, l), int)
+    carte2[:, 7:] = 1
+    d2, _ = scene({0: MAT, 1: BRILLANT}, carte2, seed=54)
+    ys2, xs2 = np.nonzero(d2.masque)
+    spec_px = np.where((xs2 < 7 * 3)[:, None], 0.2, 8.0) * np.ones((len(ys2), 3))
+    d2_a = replace(
+        d2,
+        px_hit_y=ys2.astype(np.int32),
+        px_hit_x=xs2.astype(np.int32),
+        px_spec_etroit=spec_px,
+        px_w_etroit=np.full(len(ys2), 10.0),
+        px_taux_sat=np.zeros(len(ys2)),
+        px_lab=np.where((ys2 < 15)[:, None], [60.0, 40.0, 20.0], [30.0, -30.0, -20.0]),
+    )
+    d2_b = replace(d2_a, px_lab=np.where((xs2 < 21)[:, None], [20.0, -10.0, 50.0], [80.0, 10.0, -40.0]))
+    for var in ("A", "B"):
+        r_a = fusionner_regions(d2_a, ConfigFusion(variante_albedo=var), affiner_pixels=True)
+        r_b = fusionner_regions(d2_b, ConfigFusion(variante_albedo=var), affiner_pixels=True)
+        assert np.array_equal(r_a.carte_labels, r_b.carte_labels)
+

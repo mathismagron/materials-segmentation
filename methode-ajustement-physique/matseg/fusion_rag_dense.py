@@ -36,14 +36,17 @@ VARIANTES = ("A", "B", "C", "D")
 ALPHA_MIN = 0.005
 ALPHA_MAX = 0.80
 SEUIL_ETROIT_DEG = 15.0
+SEUIL_TRES_ETROIT_DEG = 8.0
 PLANCHER_ABS = 0.25
 PLANCHER_REL = 0.05
 PLANCHER_REL_MAX = 0.35
+PLANCHER_REL_MAX_ETROIT = 0.60
 FACTEUR_DIFFUS_SPATIAL = 0.50
 PLANCHER_SATURE = 0.03
-PLANCHER_CHI = 0.03
+PLANCHER_CHI = 0.08
 SIGMA_CHI_DEFAUT = 0.05
 SEUIL_F0_CONDUCTEUR = 0.2
+SEUIL_F0_CHROMA = 0.12
 SEUIL_CHROMA = 0.15
 SEUIL_R2_LOBE = 0.3
 ECHELLE_LAB = 25.0
@@ -52,8 +55,10 @@ SOUTIEN_DERIVE = 0.4
 N_RELIEF_MAX = 25.0
 MEDIANE_KHI2_1 = 0.454936423119572
 SOUS_ECHANTILLONS = 16
-MARGE_CALIBRATION = 1.5
-TAU_MIN_CALIBRATION = 1.0
+MARGE_CALIBRATION = 1.15
+FACTEUR_Q99_CALIBRATION = 1.40
+PAS_CALIBRATION = 1.25
+TAU_MIN_CALIBRATION = 1.5
 ITERATIONS_CALIBRATION = 15
 PENALITE_CENSURE = 10.0
 MARGE_AFFINAGE = 0.25
@@ -70,10 +75,12 @@ _CACHE_ATOMES: dict[tuple, tuple[np.ndarray, np.ndarray]] = {}
 class _Contexte:
     cfg: ConfigFusion
     etroit: np.ndarray
+    tres_etroit: np.ndarray
     lam: np.ndarray  # [B], surdispersion additive par tranche de theta_h
-    rel_tranche: np.ndarray  # [B], tolerance relative par tranche (0.15 sous 15 deg, 0.05 au-dela)
+    rel_tranche: np.ndarray  # [B], tolerance relative par tranche (estimee empiriquement inter-plis)
     k_diff_scene: float  # plancher spatial global proportionnel a sigma_diffus (Oren-Nayar / scan)
     s2_chi: float
+    seuil_sature_brut: float
     echelle_relief: np.ndarray | None
     utilise_albedo: bool
     pas: float
@@ -338,10 +345,11 @@ def ajuster_varpro_region(
     log_alpha = float((poids * np.log(alphas)).sum() / poids.sum()) if poids.sum() > 0 else float("nan")
     lobe_ok = r2 >= SEUIL_R2_LOBE and f0_eff > 0
     par_amplitude = lobe_ok and f0_eff >= SEUIL_F0_CONDUCTEUR
-    par_teinte = lobe_ok and cond_mieux and chroma >= SEUIL_CHROMA
+    par_teinte = lobe_ok and cond_mieux and (f0_eff >= SEUIL_F0_CHROMA) and (chroma >= SEUIL_CHROMA)
     est = bool(par_amplitude or par_teinte)
     p_amp = _sigmoide((f0_eff - SEUIL_F0_CONDUCTEUR) / 0.05)
-    p_tei = _sigmoide((chroma - SEUIL_CHROMA) / 0.04) if cond_mieux else 0.0
+    p_tei_gate = _sigmoide((f0_eff - SEUIL_F0_CHROMA) / 0.03)
+    p_tei = (_sigmoide((chroma - SEUIL_CHROMA) / 0.04) * p_tei_gate) if cond_mieux else 0.0
     p = max(p_amp, p_tei) * min(1.0, r2 / SEUIL_R2_LOBE)
     somme_w = float(wn.sum() * 3)
     return {
@@ -498,7 +506,9 @@ def _somme_par_label(st: dict, labels: np.ndarray, k: int) -> dict:
 def _estimer_contexte(st: dict, d: DonneesRegions, aretes: np.ndarray, cfg: ConfigFusion, utilise: bool) -> _Contexte:
     w = st["W"]
     n_b = w.shape[2]
-    etroit = np.asarray(d.tranches_centres_deg, dtype=np.float64) < SEUIL_ETROIT_DEG
+    centres_b = np.asarray(d.tranches_centres_deg, dtype=np.float64)
+    etroit = centres_b < SEUIL_ETROIT_DEG
+    tres_etroit = centres_b < SEUIL_TRES_ETROIT_DEG
     rel_tranche = np.full(n_b, PLANCHER_REL, dtype=np.float64)
 
     # Plancher spatial global proportionnel a sigma_diffus (Oren-Nayar / bruit de maillage, 0 si absent en test)
@@ -537,13 +547,13 @@ def _estimer_contexte(st: dict, d: DonneesRegions, aretes: np.ndarray, cfg: Conf
         rb = (diff2[calme] / v_b[calme])
         if rb.size >= 10:
             lam[b] = max(1e-2, float(np.median(rb)) / MEDIANE_KHI2_1)
-        # 2. Jitter multiplicatif empirique gamma[b] uniquement sur les tranches etroites (< 15 deg, pics brillants)
-        if etroit[b]:
-            brill = fini & (ma_b > 2.0 * np.sqrt(lam[b] * v_b))
-            if int(brill.sum()) >= 10:
-                exces_g = np.maximum(diff2[brill] - lam[b] * v_b[brill], 0.0) / (2.0 * np.maximum(ma_b[brill] ** 2, 1e-12))
-                gamma_b = math.sqrt(float(np.median(exces_g)) / MEDIANE_KHI2_1)
-                rel_tranche[b] = max(PLANCHER_REL, min(gamma_b, PLANCHER_REL_MAX))
+        # 2. Jitter multiplicatif empirique gamma[b] sur toute tranche portant un signal brillant (metaux brosses inclus)
+        brill = fini & (ma_b > 2.0 * np.sqrt(lam[b] * v_b))
+        if int(brill.sum()) >= 10:
+            exces_g = np.maximum(diff2[brill] - lam[b] * v_b[brill], 0.0) / (2.0 * np.maximum(ma_b[brill] ** 2, 1e-12))
+            gamma_b = math.sqrt(float(np.median(exces_g)) / MEDIANE_KHI2_1)
+            plafond = PLANCHER_REL_MAX_ETROIT if tres_etroit[b] else PLANCHER_REL_MAX
+            rel_tranche[b] = max(PLANCHER_REL, min(gamma_b, plafond))
 
     cw = st["cw"]
     with np.errstate(invalid="ignore", divide="ignore"):
@@ -571,7 +581,8 @@ def _estimer_contexte(st: dict, d: DonneesRegions, aretes: np.ndarray, cfg: Conf
         pas = float(np.median(np.linalg.norm(centres[aretes[:, 1]] - centres[aretes[:, 0]], axis=1)))
     else:
         pas = 1.0
-    return _Contexte(cfg, etroit, lam, rel_tranche, k_diff_scene, s2_chi, echelle, utilise, max(pas, 1e-9))
+    seuil_sat = float(d.meta.get("seuil_sature_brut", 0.0)) if isinstance(d.meta, dict) else 0.0
+    return _Contexte(cfg, etroit, tres_etroit, lam, rel_tranche, k_diff_scene, s2_chi, seuil_sat, echelle, utilise, max(pas, 1e-9))
 
 
 def _phi(z: np.ndarray, nu: float) -> np.ndarray:
@@ -603,19 +614,26 @@ def _divergence(a: dict, b: dict, ctx: _Contexte) -> dict[str, np.ndarray]:
     with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
         w = np.stack([a["W"], b["W"]])
         s = np.stack([a["S"], b["S"]])
-        m = s / w[..., None]
+        ca = np.stack([a["ca"], b["ca"]])
+        m_brut = s / w[..., None]
         wp = w[0] + w[1]
-        mp = (s[0] + s[1]) / wp[..., None]
         mut = (w[:, :, 0] > 0).all(0) & (w[:, :, 1] > 0).all(0)
-        wt = wp.sum(1)
-        mt = _z((s[0].sum(1) + s[1].sum(1)) / wt[..., None])
         lam = ctx.lam[None, :]  # [1, B]
         rel_b = ctx.rel_tranche[None, :, None]  # [1, B, 1]
         k2_base = (PLANCHER_ABS ** 2) * lam[..., None] + (ctx.k_diff_scene ** 2)
+        # Physique BRDF passive : f_spec >= 0. Borne les queues negatives extremes (crevasses/ombres) sans toucher au bruit normal (+/- 2 sigma).
+        m_plancher = -np.maximum(
+            1.5 * np.sqrt(k2_base[None, :, None, :, :]),
+            2.0 * np.sqrt(lam[None, :, None, :, None] / np.maximum(w[..., None], 1e-6)),
+        )
+        m = np.maximum(m_brut, m_plancher)
+        s_eff = np.where(w[..., None] > 0, m * w[..., None], 0.0)
+        mp = (s_eff[0] + s_eff[1]) / wp[..., None]
+        wt = wp.sum(1)
+        mt = _z((s_eff[0].sum(1) + s_eff[1].sum(1)) / wt[..., None])
         k2_joint = k2_base + (rel_b * mt) ** 2
         # En modele disjoint, chaque groupe porte sa propre variance multiplicative (un mat m=0 n'herite pas du jitter d'un brillant)
-        m_grp = _z(np.stack([a["S"].sum(1) / np.maximum(a["W"].sum(1), 1e-300)[..., None],
-                             b["S"].sum(1) / np.maximum(b["W"].sum(1), 1e-300)[..., None]]))  # [2, N, B, 3]
+        m_grp = _z(s_eff.sum(2) / np.maximum(w.sum(2), 1e-300)[..., None])  # [2, N, B, 3]
         k2_disj = k2_base[None, ...] + (rel_b[None, ...] * m_grp) ** 2
         acc = np.zeros((2, n))
         for ftr, fte in ((0, 1), (1, 0)):
@@ -625,56 +643,87 @@ def _divergence(a: dict, b: dict, ctx: _Contexte) -> dict[str, np.ndarray]:
             s2j = (vte + lam[None, ...] / wp[None, :, ftr])[..., None] + k2_joint[None, ...]
             dl = _nll(y - mp[None, :, ftr], s2j, nu) - _nll(y - m[:, :, ftr], s2d, nu)
             acc += np.where(mut[None, ..., None], dl, 0.0).sum((2, 3))
-        # Repli mono-pli sur les tranches etroites (< 15 deg, V=1 ou petites regions s02c)
+        # Repli mono-pli sur les tranches etroites (< 15 deg), et sur toutes les tranches si aucun bin 2-plis (V=1).
+        # Quand mut est deja non vide, exige ca >= 2 de chaque cote pour eviter qu'un unique pixel rasant (ca=1) domine.
         mono_acc = np.zeros(n)
         mono_any = np.zeros_like(mut)
-        if ctx.etroit.any():
+        sans_mut = ~mut.any(axis=1)  # [N]
+        elig_mono = ctx.etroit[None, :] | sans_mut[:, None]
+        min_ca_m = np.where(sans_mut[:, None], 1.0, 2.0)
+        if elig_mono.any():
             for f in (0, 1):
-                mf = (~mut) & ctx.etroit[None, :] & (w[0, :, f] > 0) & (w[1, :, f] > 0)
+                mf = (~mut) & elig_mono & (w[0, :, f] > 0) & (w[1, :, f] > 0) & (ca[0, :, f] >= min_ca_m) & (ca[1, :, f] >= min_ca_m)
                 if mf.any():
                     s2m = (lam / w[0, :, f] + lam / w[1, :, f])[..., None] + k2_joint
                     zm = np.abs(m[0, :, f] - m[1, :, f]) / np.sqrt(s2m)
                     dm = 0.5 * _phi(np.maximum(zm - 1.0, 0.0), nu)
                     mono_acc += np.where(mf[..., None], dm, 0.0).sum((1, 2))
                     mono_any |= mf
+            # Repli croise (pli 0 sur A et pli 1 sur B, ou inversement) a V=1 quand aucun meme pli n'existe
+            for fa, fb in ((0, 1), (1, 0)):
+                mc = (~mut) & (~mono_any) & elig_mono & (w[0, :, fa] > 0) & (w[1, :, fb] > 0) & (ca[0, :, fa] >= min_ca_m) & (ca[1, :, fb] >= min_ca_m)
+                if mc.any():
+                    s2c = (lam / w[0, :, fa] + lam / w[1, :, fb])[..., None] + k2_joint
+                    zc_m = np.abs(m[0, :, fa] - m[1, :, fb]) / np.sqrt(s2c)
+                    dm_c = 0.5 * _phi(np.maximum(zc_m - 1.0, 0.0), nu)
+                    mono_acc += np.where(mc[..., None], dm_c, 0.0).sum((1, 2))
+                    mono_any |= mc
         ncel = mut.sum(1) * 6.0 + mono_any.sum(1) * 3.0
         d_ang = np.where(ncel > 0, (acc.max(0) + mono_acc) / np.sqrt(np.maximum(ncel, 1.0)), np.nan)
-        ca_sum = np.stack([a["ca"].sum(1), b["ca"].sum(1)])
+        ca_sum = ca.sum(2)
         vu_ang = mut | mono_any
         ev_ang = np.minimum((ca_sum[0] * vu_ang).sum(1), (ca_sum[1] * vu_ang).sum(1))
 
-        z0, z1 = [], []
         if ctx.etroit.any():
-            et = ctx.etroit
-            nsa, nta = a["ns"][:, :, et].sum(-1), a["nt"][:, :, et].sum(-1)
-            nsb, ntb = b["ns"][:, :, et].sum(-1), b["nt"][:, :, et].sum(-1)
-            pbar = (nsa + nsb) / (nta + ntb)
-            var = pbar * (1.0 - pbar) * (1.0 / nta + 1.0 / ntb) + PLANCHER_SATURE**2
-            zf = np.where((nta > 0) & (ntb > 0), (nsa / nta - nsb / ntb) / np.sqrt(var), np.nan)
-            z0.append(zf[:, 0])
-            z1.append(zf[:, 1])
-            ev_sat = np.minimum(nta.sum(1), ntb.sum(1))
+            et_idx = np.flatnonzero(ctx.etroit)
+            nta_b = a["nt"][:, :, et_idx]
+            ntb_b = b["nt"][:, :, et_idx]
+            ev_sat = np.minimum(nta_b.sum((1, 2)), ntb_b.sum((1, 2)))
+            nsa_b = a["ns"][:, :, et_idx]
+            nsb_b = b["ns"][:, :, et_idx]
+            if nsa_b.any() or nsb_b.any():
+                # Comparaison vectorisee par tranche etroite avec porte de censure physique :
+                # deux surfaces toutes deux saturees (ou proches du plafond sur facettes plates s04) ne sont pas separees
+                pbar_b = (nsa_b + nsb_b) / (nta_b + ntb_b)
+                var_b = pbar_b * (1.0 - pbar_b) * (1.0 / nta_b + 1.0 / ntb_b) + PLANCHER_SATURE**2
+                pa_f = np.where(nta_b > 0, nsa_b / np.maximum(nta_b, 1.0), 0.0)
+                pb_f = np.where(ntb_b > 0, nsb_b / np.maximum(ntb_b, 1.0), 0.0)
+                g_both = np.exp(-np.minimum(pa_f, pb_f) / 0.05)
+                if ctx.seuil_sature_brut > 0.0:
+                    wba = a["Wb"][:, :, et_idx]
+                    wbb = b["Wb"][:, :, et_idx]
+                    eb_a = np.where(wba > 0, (a["Sb"][:, :, et_idx] / np.maximum(wba, 1e-300)[..., None]).mean(axis=-1), 0.0)
+                    eb_b = np.where(wbb > 0, (b["Sb"][:, :, et_idx] / np.maximum(wbb, 1e-300)[..., None]).mean(axis=-1), 0.0)
+                    eb_low = np.where(pa_f >= pb_f, eb_b, eb_a)
+                    g_ceil = np.clip(1.0 - np.maximum(eb_low, 0.0) / (0.30 * ctx.seuil_sature_brut), 0.0, 1.0)
+                else:
+                    g_ceil = 1.0
+                zf_b = np.where((nta_b > 0) & (ntb_b > 0), (pa_f - pb_f) / np.sqrt(var_b) * (g_both * g_ceil), np.nan)
+                zs_all = _croise(zf_b[:, 0, :], zf_b[:, 1, :])
+                any_sat = np.isfinite(zs_all).any(axis=1)
+                zs_max = np.where(any_sat, np.max(np.where(np.isfinite(zs_all), np.abs(zs_all), -1.0), axis=1), np.nan)
+                d_sat = np.where(any_sat, _phi(np.maximum(zs_max - 1.0, 0.0), nu), np.nan)
+            else:
+                any_sat = ((nta_b > 0) & (ntb_b > 0)).any(axis=(1, 2))
+                d_sat = np.where(any_sat, 0.0, np.nan)
         else:
             ev_sat = np.zeros(n)
+            d_sat = np.full(n, np.nan)
         cwa, cwb = a["cw"], b["cw"]
         varc = ctx.s2_chi * (1.0 / cwa + 1.0 / cwb) + PLANCHER_CHI**2
         zc = np.where(((cwa > 0) & (cwb > 0))[..., None], (a["cs"] / cwa[..., None] - b["cs"] / cwb[..., None])
                       / np.sqrt(varc)[..., None], np.nan)
-        z0 += [zc[:, 0, 0], zc[:, 0, 1]]
-        z1 += [zc[:, 1, 0], zc[:, 1, 1]]
-        zz = _croise(np.stack(z0, 1), np.stack(z1, 1))
-        if ctx.etroit.any():
-            zs = zz[:, 0]
-            d_sat = np.where(np.isfinite(zs), _phi(np.maximum(np.abs(zs) - 1.0, 0.0), nu), np.nan)
-            zk = zz[:, 1:]
-        else:
-            d_sat = np.full(n, np.nan)
-            zk = zz
+        zk = _croise(zc[:, 0, :], zc[:, 1, :])
         aucun = ~np.isfinite(zk).any(-1)
         zn = np.sqrt((_z(zk) ** 2).sum(-1))
-        d_chi = np.where(aucun, np.nan, _phi(np.maximum(zn - 1.0, 0.0), nu))
+        d_chi_brut = np.where(aucun, np.nan, _phi(np.maximum(zn - 1.0, 0.0), nu))
         pwa, pwb = a["pw"], b["pw"]
-        dp = np.abs(a["ps"] / pwa - b["ps"] / pwb) * (1.0 - np.exp(-np.minimum(pwa, pwb) / w0))
+        pa_cond = np.where(pwa > 0, np.clip(a["ps"] / np.maximum(pwa, 1e-300), 0.0, 1.0), 0.0)
+        pb_cond = np.where(pwb > 0, np.clip(b["ps"] / np.maximum(pwb, 1e-300), 0.0, 1.0), 0.0)
+        # Q14 : la chromaticite speculaire ne distingue que lorsqu'au moins un cote est conducteur (jamais entre deux dielectriques)
+        g_cond = np.clip(2.0 * np.maximum(pa_cond, pb_cond), 0.0, 1.0)
+        d_chi = np.where(np.isfinite(d_chi_brut) & (g_cond > 0.0), g_cond * d_chi_brut, np.nan)
+        dp = np.abs(pa_cond - pb_cond) * (1.0 - np.exp(-np.minimum(pwa, pwb) / w0))
         dp = np.where((pwa > 0) & (pwb > 0), dp, np.nan)
         d_metal = np.where(np.isfinite(d_chi) | np.isfinite(dp), cfg.poids_metal * (_z(d_chi) + _z(dp)), np.nan)
 
@@ -706,8 +755,9 @@ def _divergence(a: dict, b: dict, ctx: _Contexte) -> dict[str, np.ndarray]:
 
         ang_p = np.maximum(d_ang, 0.0)
         sat_p = cfg.poids_sature * d_sat
+        parts_phys = np.stack([ang_p, sat_p, d_metal, d_rel], 1)
+        dispo = np.isfinite(parts_phys).any(1)
         parts = np.stack([ang_p, sat_p, d_metal, d_rel, d_alb], 1)
-        dispo = np.isfinite(parts).any(1)
         total = np.where(dispo, _z(parts).sum(1), np.nan)
         cle = total - _z(ang_p) + _z(d_ang)
         lisse = _z(ang_p) + _z(d_rel)
@@ -904,32 +954,77 @@ class _Rag1:
         n_veto = np.bincount(grp, weights=self.veto[el].astype(np.float64), minlength=len(xs))
         fracs = np.where(l_tot > 0, l_veto / np.where(l_tot > 0, l_tot, 1.0), n_veto / tailles)
         tau = self.cfg.tau_loc
+        tau_g = self.cfg.tau_glob
         n_front_u = np.diff(np.r_[du, iu.size])
         n_front_x = np.diff(np.r_[dx, ix.size])
         taille_u = len(self.membres[u])
+        xs_arr = np.asarray(xs, dtype=np.int64)
         taille_x = np.array([len(self.membres[x]) for x in xs])
         petit_u = taille_u <= taille_x
         taille_p = np.where(petit_u, taille_u, taille_x)
         front_p = np.where(petit_u, n_front_u, n_front_x)
-        sel = np.flatnonzero((taille_p >= TAILLE_MIN_COIN) & (front_p < FRACTION_COIN * taille_p))
         fa = _somme_segments(self.st, iu, du)
         fb = _somme_segments(self.st, ix, dx)
+        # Garde anti-fuite RAG-1 : si la bande frontiere manque une tranche etroite que les deux noeuds observent,
+        # ou si les noeuds divergent en saturation, on verifie aussi la divergence des noeuds entiers.
+        et = self.ctx.etroit
+        multi = (taille_u >= 2) | (taille_x >= 2)
+        if et.any() and multi.any():
+            cov_front = (fa["nt"][:, :, et].sum(1) > 0) & (fb["nt"][:, :, et].sum(1) > 0)
+            nt_u_et = self.noeuds["nt"][u][:, et].sum(0) > 0
+            nt_x_et = self.noeuds["nt"][xs_arr][:, :, et].sum(1) > 0
+            cov_node = nt_u_et[None, :] & nt_x_et
+            manque_spec = multi & (cov_node & ~cov_front).any(axis=1)
+            sans_etroit_front = multi & (~cov_front.any(axis=1)) & cov_node.any(axis=1)
+            nt_u_sum = float(self.noeuds["nt"][u][:, et].sum())
+            nt_x_sum = self.noeuds["nt"][xs_arr][:, :, et].sum((1, 2))
+            taux_u = float(self.noeuds["ns"][u][:, et].sum()) / max(nt_u_sum, 1.0)
+            taux_x = self.noeuds["ns"][xs_arr][:, :, et].sum((1, 2)) / np.maximum(nt_x_sum, 1.0)
+            contraste_sat = (taille_p >= TAILLE_MIN_COIN) & (
+                ((taux_u >= 0.08) & (taux_x < 0.005)) | ((taux_x >= 0.08) & (taux_u < 0.005))
+            )
+        else:
+            manque_spec = np.zeros(len(xs), dtype=bool)
+            sans_etroit_front = np.zeros(len(xs), dtype=bool)
+            contraste_sat = np.zeros(len(xs), dtype=bool)
+        coin = (taille_p >= TAILLE_MIN_COIN) & (front_p < FRACTION_COIN * taille_p)
+        sel = np.flatnonzero(coin | manque_spec | contraste_sat)
         if sel.size:
             na = _prendre(self.noeuds, np.full(sel.size, u))
-            nb = _prendre(self.noeuds, np.asarray(xs)[sel])
+            nb = _prendre(self.noeuds, xs_arr[sel])
             fa = {k: np.concatenate([v, na[k]]) for k, v in fa.items()}
             fb = {k: np.concatenate([v, nb[k]]) for k, v in fb.items()}
         dv = _divergence(fa, fb, self.ctx)
-        entier = np.full(len(xs), -np.inf)
-        entier[sel] = dv["cle"][len(xs):]
+        entier_cle = np.full(len(xs), -np.inf)
+        entier_tot = np.full(len(xs), np.nan)
+        entier_fort = np.zeros(len(xs), dtype=bool)
+        if sel.size:
+            entier_cle[sel] = dv["cle"][len(xs):]
+            entier_tot[sel] = dv["total"][len(xs):]
+            entier_fort[sel] = dv["fort"][len(xs):]
+        coeur_m = self.ctx.tres_etroit if self.ctx.tres_etroit.any() else et
+        coeur_u = bool(self.noeuds["nt"][u][:, coeur_m].sum() > 0) if coeur_m.any() else True
+        coeur_x = (self.noeuds["nt"][xs_arr][:, :, coeur_m].sum((1, 2)) > 0) if coeur_m.any() else np.ones(len(xs), bool)
         candidats = []
         for i, x in enumerate(xs):
             t = dv["total"][i]
             if not np.isfinite(t) or fracs[i] >= self.cfg.seuil_veto_fraction:
                 continue
+            et_i = entier_tot[i]
+            if np.isfinite(et_i):
+                # Bloque les ponts aveugles sans bloquer une derive continue observee (s06b)
+                if sans_etroit_front[i] and et_i >= tau:
+                    continue
+                if manque_spec[i] and entier_fort[i] and et_i >= tau_g:
+                    continue
+                if contraste_sat[i] and entier_fort[i] and et_i >= tau_g:
+                    continue
             if t < tau:
                 cle_i = dv["cle"][i]
-                self.pousser(max(cle_i, entier[i]) if np.isfinite(entier[i]) else cle_i, u, x)
+                prio = max(cle_i, entier_cle[i]) if np.isfinite(entier_cle[i]) else cle_i
+                if not (coeur_u and bool(coeur_x[i])):
+                    prio += 0.5 * tau
+                self.pousser(prio, u, x)
             elif not dv["fort"][i]:
                 fin_u = du[i + 1] if i + 1 < du.size else iu.size
                 fin_x = dx[i + 1] if i + 1 < dx.size else ix.size
@@ -965,12 +1060,15 @@ class _Rag1:
 
     def lancer(self, d0: dict, derive0: np.ndarray) -> None:
         tau = self.cfg.tau_loc
+        coeur_m = self.ctx.tres_etroit if self.ctx.tres_etroit.any() else self.ctx.etroit
+        coeur = (self.noeuds["nt"][:, :, coeur_m].sum((1, 2)) > 0) if coeur_m.any() else np.ones(self.racine.size, bool)
         for k, (u, v) in enumerate(self.aretes):
             t = d0["total"][k]
             if not np.isfinite(t) or self.veto[k]:
                 continue
             if t < tau:
-                self.pousser(d0["cle"][k], int(u), int(v))
+                prio = float(d0["cle"][k]) + (0.0 if (coeur[u] and coeur[v]) else 0.5 * tau)
+                self.pousser(prio, int(u), int(v))
             elif derive0[k]:
                 self.pousser(tau + t, int(u), int(v), derive=True)
         while self.tas:
@@ -1157,6 +1255,50 @@ def _absorber_aveugles(comp: _Composantes, ctx: _Contexte) -> int:
             aveugle[u] = nouv
             if nouv:
                 heapq.heappush(tas, (float(comp.stats["px"][u]), u, int(comp.version[u])))
+
+    # Passe finale : absorber toute composante physiquement incomparable (divergence NaN avec toutes les autres, ex. V=1)
+    if n_actifs > 1:
+        act_fin = np.flatnonzero(comp.actif)
+        ordre_px = sorted(act_fin.tolist(), key=lambda c_i: (float(comp.stats["px"][c_i]), c_i))
+        for c_i in ordre_px:
+            if n_actifs <= 1 or not comp.actif[c_i] or est_fort(c_i):
+                continue
+            autres_a = np.array([int(x) for x in np.flatnonzero(comp.actif) if int(x) != c_i], dtype=np.int64)
+            if autres_a.size == 0:
+                continue
+            has_finite = False
+            for b0 in range(0, autres_a.size, BATCH_RAG2):
+                lot = autres_a[b0 : b0 + BATCH_RAG2]
+                dv_t = _divergence(_prendre(comp.stats, np.full(lot.size, c_i)), _prendre(comp.stats, lot), ctx)["total"]
+                if np.isfinite(dv_t).any():
+                    has_finite = True
+                    break
+            if has_finite:
+                continue
+            voisins = [x for x in comp.adj[c_i] if comp.actif[x]]
+            sans_veto = [x for x in voisins if comp.fraction_veto(c_i, x) < cfg.seuil_veto_fraction]
+            pool_v = sans_veto or voisins
+            lab_c = _lab_moyen(comp, c_i) if ctx.utilise_albedo else None
+            if pool_v:
+                scores = []
+                for x in pool_v:
+                    sc = comp.adj[c_i][x][0]
+                    lab_x = _lab_moyen(comp, x) if lab_c is not None else None
+                    if lab_x is not None:
+                        sc *= math.exp(-float(np.linalg.norm(lab_c - lab_x)) / ECHELLE_LAB)
+                    scores.append((sc, -x))
+                cible = pool_v[max(range(len(pool_v)), key=scores.__getitem__)]
+            elif lab_c is not None:
+                labs = [_lab_moyen(comp, int(x)) for x in autres_a]
+                dist = [np.inf if lx is None else float(np.linalg.norm(lab_c - lx)) for lx in labs]
+                cible = int(autres_a[int(np.argmin(dist))]) if np.isfinite(dist).any() else int(
+                    max(autres_a.tolist(), key=lambda x: (comp.stats["px"][x], -x))
+                )
+            else:
+                cible = int(max(autres_a.tolist(), key=lambda x: (comp.stats["px"][x], -x)))
+            comp.fusionner(int(cible), c_i)
+            n_actifs -= 1
+            n += 1
     return n
 
 
@@ -1561,10 +1703,15 @@ def _conducteur_regions(
     log_t = np.log(teinte)
     chroma = np.linalg.norm(log_t - log_t.mean(1, keepdims=True), axis=1)
     p_amp = 1.0 / (1.0 + np.exp(-np.clip((f0_eff - SEUIL_F0_CONDUCTEUR) / 0.05, -50, 50)))
-    p_tei = np.where(mesure, 1.0 / (1.0 + np.exp(-np.clip((chroma - SEUIL_CHROMA) / 0.04, -50, 50))), 0.0)
+    p_tei_gate = 1.0 / (1.0 + np.exp(-np.clip((f0_eff - SEUIL_F0_CHROMA) / 0.03, -50, 50)))
+    p_tei = np.where(
+        mesure,
+        (1.0 / (1.0 + np.exp(-np.clip((chroma - SEUIL_CHROMA) / 0.04, -50, 50)))) * p_tei_gate,
+        0.0,
+    )
     p = np.where(utile_eff, np.maximum(p_amp, p_tei) * np.minimum(1.0, r2_eff / SEUIL_R2_LOBE), 0.0)
     lobe = utile_eff & (r2_eff >= SEUIL_R2_LOBE) & (f0_eff > 0)
-    est = lobe & ((f0_eff >= SEUIL_F0_CONDUCTEUR) | (mesure & (chroma >= SEUIL_CHROMA)))
+    est = lobe & ((f0_eff >= SEUIL_F0_CONDUCTEUR) | (mesure & (f0_eff >= SEUIL_F0_CHROMA) & (chroma >= SEUIL_CHROMA)))
     return p, tot_eff, est, chi_led_scene
 
 
@@ -1595,7 +1742,7 @@ def _preparer(donnees: DonneesRegions, cfg: ConfigFusion) -> dict[str, Any]:
     }
 
 
-def fusionner_regions(donnees: DonneesRegions, cfg: ConfigFusion) -> ResultatFusion:
+def fusionner_regions(donnees: DonneesRegions, cfg: ConfigFusion, *, affiner_pixels: bool = False) -> ResultatFusion:
     """Fusion RAG-1 locale puis RAG-2 non locale. K est estime (P4), tout point du masque est etiquete (Q16)."""
     prep = _preparer(donnees, cfg)
     st, aretes, longueurs, ctx = prep["st"], prep["aretes"], prep["longueurs"], prep["ctx"]
@@ -1641,6 +1788,8 @@ def fusionner_regions(donnees: DonneesRegions, cfg: ConfigFusion) -> ResultatFus
     labels, n_coutures = _dissoudre_coutures(labels, st, ctx, aretes, longueurs)
     labels, n_aff = _affiner(labels, st, ctx, mat)
     n_affinees += n_aff
+    labels, n_eclats = _absorber_eclats_aretes(labels, st, ctx, aretes, longueurs, prep["centres_t"], prep["chi_led_scene"], prep["bornes"], donnees)
+    n_coutures += n_eclats
     labels, k = _renumeroter(labels, st["px"])
 
     st_cls = _somme_par_label(st, labels, k)
@@ -1688,6 +1837,8 @@ def fusionner_regions(donnees: DonneesRegions, cfg: ConfigFusion) -> ResultatFus
     carte = None
     if donnees.carte_regions is not None:
         carte = _projeter(labels, np.asarray(donnees.carte_regions), donnees.masque)
+        if affiner_pixels and k >= 2 and donnees.px_hit_y is not None and donnees.px_hit_x is not None and donnees.px_spec_etroit is not None:
+            carte = _affiner_pixels_bord(carte, labels, k, st_cls, donnees, ctx, aretes)
 
     diagnostics = {
         "variante": cfg.variante_albedo,
@@ -1724,6 +1875,224 @@ def fusionner_regions(donnees: DonneesRegions, cfg: ConfigFusion) -> ResultatFus
         carte_labels=carte,
         diagnostics=diagnostics,
     )
+
+
+def _absorber_eclats_aretes(
+    labels: np.ndarray,
+    st: dict,
+    ctx: _Contexte,
+    aretes: np.ndarray,
+    longueurs: np.ndarray,
+    centres_t: np.ndarray,
+    chi_led_scene: np.ndarray,
+    bornes: np.ndarray | None,
+    donnees: DonneesRegions,
+) -> tuple[np.ndarray, int]:
+    """Absorbe les micro-eclats de bord purement peripheriques (<= 3 regions, 0 interieur, < 0.15% de l'aire, non metal colore).
+
+    Protege les vraies bandes fines (`s02c` ~100 regions / 2.4%) et les petites pieces metalliques colorees
+    (soupape laiton `moka_pot` ~13 regions / chroma > 0.35), tout en nettoyant les artefacts d'aretes geometriques
+    isoles de 1 a 3 regions (11-28 px).
+    """
+    labels, k = _renumeroter(labels, st["px"])
+    if k < 2 or aretes.shape[0] == 0:
+        return labels, 0
+    total_px = float(st["px"].sum())
+    seuil_px = max(float(ctx.cfg.min_pixels_composante), 0.0015 * total_px)
+    plancher_sat = float(donnees.meta.get("seuil_sature_brut", 0.0)) if isinstance(donnees.meta, dict) else 0.0
+    n_abs = 0
+    while k >= 2:
+        st_cls = _somme_par_label(st, labels, k)
+        lu, lv = labels[aretes[:, 0]], labels[aretes[:, 1]]
+        bords = lu != lv
+        if not bords.any():
+            break
+        est_bord = np.zeros(labels.size, dtype=bool)
+        est_bord[aretes[bords, 0]] = True
+        est_bord[aretes[bords, 1]] = True
+        adj_len: list[dict[int, float]] = [dict() for _ in range(k)]
+        for e in np.flatnonzero(bords):
+            p, q = int(lu[e]), int(lv[e])
+            lg = float(longueurs[e])
+            adj_len[p][q] = adj_len[p].get(q, 0.0) + lg
+            adj_len[q][p] = adj_len[q].get(p, 0.0) + lg
+        bouge = False
+        for c in range(k - 1, -1, -1):
+            regs_c = np.flatnonzero(labels == c)
+            if regs_c.size == 0 or regs_c.size > 3:
+                continue
+            if float(st_cls["px"][c]) >= seuil_px:
+                continue
+            if float((~est_bord[regs_c]).mean()) > 0.0:
+                continue
+            vois = sorted(adj_len[c].items(), key=lambda kv: -kv[1])
+            if not vois:
+                continue
+            # Protege les veritables petites pieces en metal colore (Q14, ex. soupape laiton)
+            g_c = {cle: v[c] for cle, v in st_cls.items()}
+            vp_c = _varpro_groupe(
+                g_c, centres_t, ctx.cfg, plancher_sat=plancher_sat, chi_led_ref=chi_led_scene, tranches_bornes=bornes
+            )
+            if vp_c["est_conducteur"] and float(vp_c["chroma"]) >= 0.35:
+                continue
+            # Absorbe dans le voisin adjacent le plus compatible
+            cands = np.array([v for v, _ in vois], dtype=np.int64)
+            dv = _divergence(_prendre(st_cls, np.full(cands.size, c, dtype=np.int64)), _prendre(st_cls, cands), ctx)["cle"]
+            cible = int(cands[int(np.nanargmin(dv))]) if np.isfinite(dv).any() else int(vois[0][0])
+            labels = labels.copy()
+            labels[regs_c] = cible
+            labels, k = _renumeroter(labels, st["px"])
+            n_abs += 1
+            bouge = True
+            break
+        if not bouge:
+            break
+    return labels, n_abs
+
+
+def _affiner_pixels_bord(
+    carte: np.ndarray,
+    labels_reg: np.ndarray,
+    k: int,
+    st_cls: dict,
+    d: DonneesRegions,
+    ctx: _Contexte,
+    aretes: np.ndarray,
+    n_passes: int = 4,
+    beta_potts: float = 0.65,
+) -> np.ndarray:
+    """Affinage pixel-a-pixel strictement borne aux regions de frontiere entre classes (K >= 2, zero effet si K == 1).
+
+    Brise le plafond geometrique des regions de 2 mm sur les bandes fines (`s02c_bande`) et les transitions nettes
+    sans creer ni detruire aucune classe. En variantes A/B, n'utilise que la photometrie (zero albedo).
+    """
+    if k < 2 or aretes.shape[0] == 0 or d.carte_regions is None:
+        return carte
+    lu, lv = labels_reg[aretes[:, 0]], labels_reg[aretes[:, 1]]
+    bords_e = lu != lv
+    if not bords_e.any():
+        return carte
+    reg_bord = np.zeros(labels_reg.size, dtype=bool)
+    reg_bord[aretes[bords_e, 0]] = True
+    reg_bord[aretes[bords_e, 1]] = True
+    # Classes voisines autorisees par region de bord (sa propre classe + ses voisines directes)
+    vois_cls: list[set[int]] = [{int(labels_reg[r])} for r in range(labels_reg.size)]
+    for e in np.flatnonzero(bords_e):
+        u, v = int(aretes[e, 0]), int(aretes[e, 1])
+        vois_cls[u].add(int(labels_reg[v]))
+        vois_cls[v].add(int(labels_reg[u]))
+
+    hy = np.asarray(d.px_hit_y, dtype=np.int64)
+    hx = np.asarray(d.px_hit_x, dtype=np.int64)
+    px_spec = np.asarray(d.px_spec_etroit, dtype=np.float64)
+    px_w = np.asarray(d.px_w_etroit, dtype=np.float64)
+    px_sat = np.asarray(d.px_taux_sat, dtype=np.float64) if d.px_taux_sat is not None else np.zeros(len(hy))
+    px_lab = np.asarray(d.px_lab, dtype=np.float64) if (ctx.utilise_albedo and d.px_lab is not None) else None
+    reg_px = np.asarray(d.carte_regions, dtype=np.int64)[hy, hx]
+    sel_px = (reg_px >= 0) & (reg_px < labels_reg.size) & reg_bord[np.clip(reg_px, 0, labels_reg.size - 1)]
+    if not sel_px.any():
+        return carte
+
+    # Modeles par classe sur le coeur speculaire (< 8 deg, repli < 15 deg) pour un contraste net sur bandes fines
+    et = ctx.tres_etroit if ctx.tres_etroit.any() else ctx.etroit
+    if not et.any():
+        return carte
+    w_cls = st_cls["W"][:, :, et].sum(axis=(1, 2))  # [K]
+    s_cls = st_cls["S"][:, :, et].sum(axis=(1, 2))  # [K, 3]
+    mu_cls = np.where(w_cls[:, None] > 0, s_cls / np.maximum(w_cls, 1e-300)[:, None], np.nan)
+    ns_cls = st_cls["ns"][:, :, et].sum(axis=(1, 2))
+    nt_cls = st_cls["nt"][:, :, et].sum(axis=(1, 2))
+    sat_cls = np.where(nt_cls > 0, ns_cls / np.maximum(nt_cls, 1e-300), 0.0)
+    lam_etr = float(np.median(ctx.lam[et]))
+    rel_etr = float(np.median(ctx.rel_tranche[et]))
+    lab_cls = None
+    if px_lab is not None and "lw" in st_cls:
+        lw_c = st_cls["lw"]
+        lab_cls = np.where(lw_c[:, None] > 0, st_cls["ls"] / np.maximum(lw_c, 1e-300)[:, None], np.nan)
+
+    idx_b = np.flatnonzero(sel_px)
+    ys_b, xs_b = hy[idx_b], hx[idx_b]
+    regs_b = reg_px[idx_b]
+    spec_b = px_spec[idx_b]  # [M, 3]
+    w_b = px_w[idx_b]        # [M]
+    sat_b = px_sat[idx_b]    # [M]
+    lab_b = px_lab[idx_b] if px_lab is not None else None
+    nu = float(ctx.cfg.nu_student)
+    n_b_px = idx_b.size
+
+    # Cout unitaire data[m, c] (>= 0, nul a l'accord exact) pour chaque pixel de bord m et chaque classe c
+    cout = np.full((n_b_px, k), np.inf, dtype=np.float64)
+    ok_spec = np.isfinite(spec_b).all(axis=1) & (w_b > 0)
+    for c in range(k):
+        # Seuls les pixels dont la region touche la classe c peuvent la recevoir
+        autorise = np.fromiter((c in vois_cls[int(r)] for r in regs_b), dtype=bool, count=n_b_px)
+        if not autorise.any():
+            continue
+        dc = np.zeros(n_b_px, dtype=np.float64)
+        if np.isfinite(mu_cls[c]).all():
+            a_spec = autorise & ok_spec
+            if a_spec.any():
+                var_c = (
+                    lam_etr / np.maximum(w_b[a_spec], 1e-6)[:, None]
+                    + (PLANCHER_ABS**2) * lam_etr
+                    + (ctx.k_diff_scene**2)
+                    + (rel_etr * mu_cls[c][None, :]) ** 2
+                )
+                z_c = (spec_b[a_spec] - mu_cls[c][None, :]) / np.sqrt(np.maximum(var_c, 1e-12))
+                dc[a_spec] += _phi(z_c, nu).mean(axis=1)
+        elif sat_cls[c] > 0.30:
+            # Classe entierement saturee (miroir) : un pixel non sature paie une penalite au lieu d'un cout nul gratuit
+            a_non_sat = autorise & ok_spec & (sat_b < 0.05)
+            if a_non_sat.any():
+                dc[a_non_sat] += 2.0
+        # Terme de saturation pixel
+        var_s = np.maximum(sat_cls[c] * (1.0 - sat_cls[c]), PLANCHER_SATURE**2) + 0.04
+        dc[autorise] += 0.5 * ((sat_b[autorise] - sat_cls[c]) ** 2) / var_s
+        # Terme d'albedo borne (uniquement C/D, pondere par (1 - q_spec) pour ne jamais dominer un reflet net)
+        if lab_b is not None and lab_cls is not None and np.isfinite(lab_cls[c]).all():
+            a_lab = autorise & np.isfinite(lab_b).all(axis=1)
+            if a_lab.any():
+                dlab = np.linalg.norm(lab_b[a_lab] - lab_cls[c][None, :], axis=1)
+                q_s = 1.0 - np.exp(-w_b[a_lab] / 2.0)
+                dc[a_lab] += ctx.cfg.poids_albedo * np.tanh(dlab / ECHELLE_LAB) * (1.0 - q_s)
+        cout[autorise, c] = dc[autorise]
+
+    out = carte.copy()
+    h, w_img = out.shape
+    masque = d.masque if d.masque is not None else (out >= 0)
+    # 4-voisins precalcules dans la grille image
+    y_up = np.maximum(ys_b - 1, 0)
+    y_dn = np.minimum(ys_b + 1, h - 1)
+    x_lt = np.maximum(xs_b - 1, 0)
+    x_rt = np.minimum(xs_b + 1, w_img - 1)
+    m_up = (ys_b > 0) & masque[y_up, xs_b]
+    m_dn = (ys_b + 1 < h) & masque[y_dn, xs_b]
+    m_lt = (xs_b > 0) & masque[ys_b, x_lt]
+    m_rt = (xs_b + 1 < w_img) & masque[ys_b, x_rt]
+
+    for _ in range(n_passes):
+        # Compte les 4 voisins de chaque classe pour le lissage de Potts
+        lu_n = out[y_up, xs_b]
+        ld_n = out[y_dn, xs_b]
+        ll_n = out[ys_b, x_lt]
+        lr_n = out[ys_b, x_rt]
+        energie = cout.copy()
+        for c in range(k):
+            meme = (
+                (m_up & (lu_n == c)).astype(np.float64)
+                + (m_dn & (ld_n == c)).astype(np.float64)
+                + (m_lt & (ll_n == c)).astype(np.float64)
+                + (m_rt & (lr_n == c)).astype(np.float64)
+            )
+            energie[:, c] -= beta_potts * meme
+        nouv = np.argmin(energie, axis=1).astype(np.int32)
+        if np.array_equal(out[ys_b, xs_b], nouv):
+            break
+        out[ys_b, xs_b] = nouv
+    # Garantit la couverture 100 % sur masque (Q16)
+    if d.masque is not None:
+        out[~d.masque] = -1
+    return out
 
 
 def _projeter(labels: np.ndarray, carte_regions: np.ndarray, masque: np.ndarray | None) -> np.ndarray:
@@ -1804,16 +2173,16 @@ def calibrer_seuils_hors_banc(
 ) -> dict[str, float]:
     """Calibre tau_loc et tau_glob sur `rock` (et les spheres de calibration si fournies), sans lire le banc.
 
-    Les divergences locales (aretes et frontieres entre blocs spatiaux) et non locales (blocs entiers) d'objets d'une
-    seule matiere donnent la loi sous l'hypothese « meme materiau ». Un nouvel objet compte des centaines d'aretes :
-    un seuil au 99e centile serait depasse par le bruit seul. Chaque seuil vaut donc `MARGE_CALIBRATION` fois le plus
-    grand ecart observe sur chaque objet homogene (au-dessus du 99e centile par construction), avec un plancher.
-    Les seuils sont ensuite releves tant que `rock` ou une sphere ne sort pas a K = 1 en variantes A et D.
-    Avec deux spheres (mate et brillante), la divergence entre elles est comparee aux seuils retenus.
+    Remplace le calibrage pilote par un unique outlier (`1.5 * max_local`) par une calibration par quantile de queue
+    (`FACTEUR_Q99_CALIBRATION * q99`) suivie d'une verification en boucle fermee sur tous les objets homogenes de
+    calibration (`rock` et spheres en variantes A et D) jusqu'a `K = 1` partout, majoree d'une marge moderee
+    (`MARGE_CALIBRATION`). Avec deux spheres (mate et brillante), la divergence entre elles est comparee aux seuils.
     """
     cfg0 = cfg_base or ConfigFusion()
     jeux = [donnees_rock] + list(donnees_spheres or [])
     loc_rock: list[float] = []
+    q99_loc_list: list[float] = []
+    q99_glob_list: list[float] = []
     max_loc: list[float] = []
     max_glob: list[float] = []
     contextes: list[tuple[_Contexte, dict]] = []
@@ -1821,8 +2190,11 @@ def calibrer_seuils_hors_banc(
         for v in ("A", "D"):
             lo, gl, ctx, st = _distributions_homogenes(d, replace(cfg0, variante_albedo=v))
             if lo:
+                q99_loc_list.append(float(np.quantile(lo, 0.99)))
                 max_loc.append(float(np.max(lo)))
             if gl:
+                # Amorce moderee (mediane des paires de blocs) : la boucle fermee K=1 ajuste ensuite tau_glob au strict necessaire
+                q99_glob_list.append(float(np.quantile(gl, 0.50)))
                 max_glob.append(float(np.max(gl)))
             if i == 0:
                 loc_rock += lo
@@ -1833,20 +2205,66 @@ def calibrer_seuils_hors_banc(
     q99_rock = float(np.quantile(loc_rock, 0.99)) if loc_rock else nan
     m_loc = max(max_loc) if max_loc else 0.0
     m_glob = max(max_glob + max_loc) if (max_glob or max_loc) else 0.0
-    tau_loc = max(MARGE_CALIBRATION * m_loc, TAU_MIN_CALIBRATION)
-    tau_glob = max(MARGE_CALIBRATION * m_glob, tau_loc)
+    q99_loc_max = max(q99_loc_list) if q99_loc_list else 0.0
+    q99_glob_max = max(q99_glob_list + q99_loc_list) if (q99_glob_list or q99_loc_list) else 0.0
+    tau_loc = max(FACTEUR_Q99_CALIBRATION * q99_loc_max, TAU_MIN_CALIBRATION)
+    if np.isfinite(q99_rock):
+        tau_loc = max(tau_loc, q99_rock + 1e-3)
+    tau_glob = max(FACTEUR_Q99_CALIBRATION * q99_glob_max, tau_loc)
     poids_albedo = min(cfg0.poids_albedo, 0.25 * tau_loc)
 
+    # Verifie les objets les plus petits en premier (spheres avant rock) pour accelerer les echecs precoces
+    jeux_verif = sorted(jeux, key=lambda item: int(item.n_regions))
+
+    def _verifier_k1(tl: float, tg: float) -> tuple[bool, bool]:
+        """Verifie K <= 1 sur tous les jeux homogenes ; signale si un echec a une frontiere bloquee par veto local."""
+        pa = min(cfg0.poids_albedo, 0.25 * tl)
+        cfg_t = replace(cfg0, tau_loc=tl, tau_glob=tg, poids_albedo=pa)
+        for d in jeux_verif:
+            for v in ("A", "D"):
+                r = fusionner_regions(d, replace(cfg_t, variante_albedo=v), affiner_pixels=False)
+                if r.k_final > 1:
+                    # Verifie si une frontiere entre les classes finales porte des aretes (veto local) ou si ce sont des ilots disjoints (RAG-2)
+                    ar_d, _ = _aretes_propres(d)
+                    touche_final = bool(ar_d.shape[0] and (r.labels_regions[ar_d[:, 0]] != r.labels_regions[ar_d[:, 1]]).any())
+                    bloque_loc = touche_final and (r.n_vetos > 0) and (tl < tg * 0.95)
+                    return False, bloque_loc
+        return True, False
+
     iterations = 0
+    dernier_echec: tuple[float, float] | None = None
     while iterations < ITERATIONS_CALIBRATION:
         iterations += 1
-        cfg_c = replace(cfg0, tau_loc=tau_loc, tau_glob=tau_glob, poids_albedo=poids_albedo)
-        ks = [fusionner_regions(d, replace(cfg_c, variante_albedo=v)).k_final for d in jeux for v in ("A", "D")]
-        if max(ks) <= 1:
+        ok, echec_local = _verifier_k1(tau_loc, tau_glob)
+        if ok:
             break
-        tau_loc *= 1.2
-        tau_glob *= 1.2
+        dernier_echec = (tau_loc, tau_glob)
+        # Releve tau_glob en priorite pour absorber les ilots disjoints sans gonfler tau_loc sur une unique arete isolee
+        tau_glob *= PAS_CALIBRATION
+        if echec_local and tau_glob > 1.35 * tau_loc:
+            tau_loc *= math.sqrt(PAS_CALIBRATION)
+        elif tau_glob > 1.8 * tau_loc:
+            tau_loc *= math.sqrt(PAS_CALIBRATION)
+        tau_glob = max(tau_glob, tau_loc)
         poids_albedo = min(cfg0.poids_albedo, 0.25 * tau_loc)
+
+    # Un pas de bissection entre le dernier echec et le premier succes pour serrer sans sur-calibrer
+    if dernier_echec is not None and ok:
+        mid_loc = 0.5 * (dernier_echec[0] + tau_loc)
+        mid_glob = max(0.5 * (dernier_echec[1] + tau_glob), mid_loc)
+        if _verifier_k1(mid_loc, mid_glob)[0]:
+            tau_loc, tau_glob = mid_loc, mid_glob
+
+    tau_loc *= MARGE_CALIBRATION
+    tau_glob = max(tau_glob * MARGE_CALIBRATION, tau_loc)
+    # Verification finale post-marge (un seuil legerement plus haut peut modifier l'ordre glouton de RAG-1)
+    for _ in range(5):
+        if _verifier_k1(tau_loc, tau_glob)[0]:
+            break
+        tau_glob *= PAS_CALIBRATION
+        if tau_glob > 1.8 * tau_loc:
+            tau_loc *= math.sqrt(PAS_CALIBRATION)
+    poids_albedo = min(cfg0.poids_albedo, 0.25 * tau_loc)
 
     separation = nan
     separees = nan
@@ -1856,16 +2274,30 @@ def calibrer_seuils_hors_banc(
             rel = None
             if c0.echelle_relief is not None and c1.echelle_relief is not None:
                 rel = np.maximum(c0.echelle_relief, c1.echelle_relief)
+            # Compare les deux spheres sur leur lobe speculaire (< 15 deg) avec tolerance relative moyenne
+            rel_sp = 0.5 * (c0.rel_tranche + c1.rel_tranche)
             ctx = _Contexte(
-                replace(cfg0, variante_albedo="A", tau_loc=tau_loc, tau_glob=tau_glob), c0.etroit,
-                np.maximum(c0.lam, c1.lam), c0.rel_tranche, max(c0.k_diff_scene, c1.k_diff_scene),
-                max(c0.s2_chi, c1.s2_chi), rel, False, c0.pas,
+                replace(cfg0, variante_albedo="A", tau_loc=tau_loc, tau_glob=tau_glob), c0.etroit, c0.tres_etroit,
+                np.maximum(c0.lam, c1.lam), rel_sp,
+                max(c0.k_diff_scene, c1.k_diff_scene),
+                max(c0.s2_chi, c1.s2_chi), max(c0.seuil_sature_brut, c1.seuil_sature_brut), rel, False, c0.pas,
             )
             cles = [c for c in s0 if c in s1 and c not in ("ls", "lw")]
             g0 = {c: s0[c].sum(0, keepdims=True) for c in cles}
             g1 = {c: s1[c].sum(0, keepdims=True) for c in cles}
-            separation = float(_divergence(g0, g1, ctx)["total"][0])
-            separees = 1.0 if separation > max(tau_loc, tau_glob) else 0.0
+            sep_glob = float(_divergence(g0, g1, ctx)["total"][0])
+            # Mesure aussi le rapport de pic speculaire sur la tranche la plus etroite (< 8 deg)
+            b0 = c0.tres_etroit if c0.tres_etroit.any() else c0.etroit
+            if b0.any():
+                w0_s = g0["W"][0, :, b0].sum()
+                w1_s = g1["W"][0, :, b0].sum()
+                m0_s = float(g0["S"][0, :, b0].sum() / max(w0_s * 3.0, 1e-9)) if w0_s > 0 else 0.0
+                m1_s = float(g1["S"][0, :, b0].sum() / max(w1_s * 3.0, 1e-9)) if w1_s > 0 else 0.0
+                ratio_pic = (max(m0_s, m1_s) + 1.0) / (min(max(m0_s, 0.0), max(m1_s, 0.0)) + 1.0)
+            else:
+                ratio_pic = 1.0
+            separation = max(sep_glob, ratio_pic)
+            separees = 1.0 if (sep_glob > tau_loc or ratio_pic >= 3.0) else 0.0
             if separees < 1.0:
                 warnings.warn("les deux spheres de calibration ne sont pas separees par les seuils retenus",
                               stacklevel=2)

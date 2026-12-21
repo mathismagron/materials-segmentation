@@ -14,7 +14,94 @@ import numpy as np
 import OpenEXR
 import trimesh
 from scipy.spatial import cKDTree
-from trimesh.ray.ray_pyembree import RayMeshIntersector
+
+try:
+    from trimesh.ray.ray_pyembree import RayMeshIntersector
+except Exception:  # Vulcan sans embreex : repli Moller-Trumbore par lots (jamais rtree, OOM > 48 Go)
+    RayMeshIntersector = None  # type: ignore
+
+
+class _BatchedRayIntersector:
+    """Lancer de rayons borne en memoire sans `rtree` (Moller-Trumbore par lots de triangles)."""
+
+    def __init__(self, maillage: trimesh.Trimesh, lot_faces: int = 200_000, lot_rayons: int = 4096) -> None:
+        self._verts = np.ascontiguousarray(maillage.vertices, dtype=np.float32)
+        self._faces = np.ascontiguousarray(maillage.faces, dtype=np.int32)
+        self._lot_faces = int(lot_faces)
+        self._lot_rayons = int(lot_rayons)
+
+    def _intersecter_lot(self, orig: np.ndarray, dirs: np.ndarray, max_t: np.ndarray | None = None):
+        n_r = len(orig)
+        best_t = np.full(n_r, np.inf, dtype=np.float64) if max_t is None else max_t.astype(np.float64).copy()
+        best_f = np.full(n_r, -1, dtype=np.int64)
+        o64 = np.asarray(orig, dtype=np.float64)
+        d64 = np.asarray(dirs, dtype=np.float64)
+        # Boites englobantes des rayons pour pre-filtrage rapide par lot de triangles
+        for f0 in range(0, len(self._faces), self._lot_faces):
+            fc = self._faces[f0 : f0 + self._lot_faces]
+            v0 = self._verts[fc[:, 0]].astype(np.float64)
+            v1 = self._verts[fc[:, 1]].astype(np.float64)
+            v2 = self._verts[fc[:, 2]].astype(np.float64)
+            e1 = v1 - v0
+            e2 = v2 - v0
+            bmin = np.minimum(np.minimum(v0, v1), v2)
+            bmax = np.maximum(np.maximum(v0, v1), v2)
+            # Test vectorise par paquets de rayons (memoire strictement bornee)
+            for r0 in range(0, n_r, 64):
+                r1 = min(n_r, r0 + 64)
+                ro = o64[r0:r1]
+                rd = d64[r0:r1]
+                inv_d = np.where(np.abs(rd) > 1e-12, 1.0 / np.where(np.abs(rd) > 1e-12, rd, 1.0), 1e12)
+                for k in range(r1 - r0):
+                    rk = r0 + k
+                    # Filtre AABB rapide sur le lot de triangles
+                    t1_b = (bmin - ro[k]) * inv_d[k]
+                    t2_b = (bmax - ro[k]) * inv_d[k]
+                    tmin = np.maximum.reduce(np.minimum(t1_b, t2_b), axis=1)
+                    tmax = np.minimum.reduce(np.maximum(t1_b, t2_b), axis=1)
+                    cand = np.flatnonzero((tmax >= np.maximum(tmin, 1e-6)) & (tmin < best_t[rk]))
+                    if cand.size == 0:
+                        continue
+                    e1c, e2c, v0c = e1[cand], e2[cand], v0[cand]
+                    pvec = np.cross(rd[k], e2c)
+                    det = (e1c * pvec).sum(axis=1)
+                    ok = np.abs(det) > 1e-12
+                    if not ok.any():
+                        continue
+                    inv_det = 1.0 / det[ok]
+                    tvec = ro[k] - v0c[ok]
+                    u = (tvec * pvec[ok]).sum(axis=1) * inv_det
+                    ok2 = (u >= -1e-6) & (u <= 1.0 + 1e-6)
+                    if not ok2.any():
+                        continue
+                    qvec = np.cross(tvec[ok2], e1c[ok][ok2])
+                    v = (rd[k] * qvec).sum(axis=1) * inv_det[ok2]
+                    ok3 = (v >= -1e-6) & (u[ok2] + v <= 1.0 + 1e-6)
+                    if not ok3.any():
+                        continue
+                    t_hit = (e2c[ok][ok2][ok3] * qvec[ok3]).sum(axis=1) * inv_det[ok2][ok3]
+                    ok4 = (t_hit > 1e-6) & (t_hit < best_t[rk])
+                    if ok4.any():
+                        j_min = int(np.argmin(t_hit[ok4]))
+                        best_t[rk] = float(t_hit[ok4][j_min])
+                        best_f[rk] = int(f0 + cand[ok][ok2][ok3][ok4][j_min])
+        return best_t, best_f
+
+    def intersects_location(self, ray_origins: np.ndarray, ray_directions: np.ndarray, multiple_hits: bool = False):
+        best_t, best_f = self._intersecter_lot(ray_origins, ray_directions)
+        idx = np.flatnonzero(best_f >= 0)
+        locs = np.asarray(ray_origins, dtype=np.float64)[idx] + best_t[idx, None] * np.asarray(ray_directions, dtype=np.float64)[idx]
+        return locs, idx, best_f[idx]
+
+    def intersects_any(self, ray_origins: np.ndarray, ray_directions: np.ndarray) -> np.ndarray:
+        _, best_f = self._intersecter_lot(ray_origins, ray_directions)
+        return best_f >= 0
+
+
+def _creer_intersecteur(maillage: trimesh.Trimesh):
+    if RayMeshIntersector is not None:
+        return RayMeshIntersector(maillage)
+    return _BatchedRayIntersector(maillage)
 
 W = np.diag([1.0, -1.0, -1.0])
 OMBRE, NL_NEGATIF, SATURE, LED_EXCLUE = 1, 2, 4, 8
@@ -87,20 +174,24 @@ def charger_scene(objet, tier="d8", retournement_w=True, modele_led="anisotropic
     C = np.stack([M @ np.array(transformations[vues[k]["poseId"]]["center"], float) for k in range(n_poses)])
 
     leds = json.loads((martine / "calibration" / "lights" / f"{modele_led}.json").read_text())["leds"]
-    assert [d["index"] for d in leds] == list(range(N_LED)) and [d["ring"] for d in leds] == [i // 10 for i in range(N_LED)]
-    ordre = np.arange(N_LED) // 10 * 10 + (np.arange(N_LED) % 10 + decalage_led) % 10
-    leds = [leds[i] for i in ordre]
+    n_led = len(leds)
+    assert [d["index"] for d in leds] == list(range(n_led))
+    if decalage_led != 0 and n_led == N_LED and [d["ring"] for d in leds] == [i // 10 for i in range(N_LED)]:
+        ordre = np.arange(N_LED) // 10 * 10 + (np.arange(N_LED) % 10 + decalage_led) % 10
+        leds = [leds[i] for i in ordre]
 
     exclusions = json.loads((martine / "docs" / "mvps_led_exclusions.json").read_text())
-    exclues = np.zeros((n_poses, N_LED), bool)
+    exclues = np.zeros((n_poses, n_led), bool)
     listes = [exclusions["all_objects"]["leds"], exclusions["per_object"]["objects"].get(objet, {})]
     for liste in listes:
         for led, poses in liste.items():
-            exclues[poses, int(led)] = True
+            led_i = int(led)
+            if 0 <= led_i < n_led:
+                exclues[poses, led_i] = True
 
     if base is None:
         maillage = trimesh.load(martine / objet / "gt" / "gt.ply", process=False)
-        rayons = RayMeshIntersector(maillage)
+        rayons = _creer_intersecteur(maillage)
     else:
         maillage, rayons = base.maillage, base.rayons
     return Scene(
@@ -157,10 +248,22 @@ def projeter(scene, k, points):
     return xy, pc[:, 2]
 
 
-def occultes(scene, origines, n_geo, directions):
+def occultes(scene, origines, n_geo, directions, distances=None):
     if len(origines) == 0:
         return np.zeros(0, bool)
-    return scene.rayons.intersects_any(origines + DECALAGE_RAYON * n_geo, directions)
+    orig = origines + DECALAGE_RAYON * n_geo
+    any_hit = scene.rayons.intersects_any(orig, directions)
+    if distances is None or not any_hit.any():
+        return any_hit
+    idx_h = np.flatnonzero(any_hit)
+    locs, sub_ray, _ = scene.rayons.intersects_location(orig[idx_h], directions[idx_h], multiple_hits=False)
+    occ = np.zeros(len(origines), bool)
+    if len(sub_ray):
+        orig_h = orig[idx_h[sub_ray]]
+        dist_h = np.asarray(distances)[idx_h[sub_ray]]
+        t_hit = np.linalg.norm(locs - orig_h, axis=1)
+        occ[idx_h[sub_ray[t_hit < dist_h - 2.0 * DECALAGE_RAYON]]] = True
+    return occ
 
 
 def visibles(scene, k, points, normales, n_geo, dans_masque=True):
@@ -205,18 +308,19 @@ def mesures_pose(scene, k, points, normales, n_geo, visible=None, soustraire_noi
     nl = (l * n[:, None]).sum(-1)
     h = normer(l + v[:, None])
 
-    drapeaux = np.zeros((len(i), N_LED), np.uint8)
+    n_led = len(scene.led_pos)
+    drapeaux = np.zeros((len(i), n_led), np.uint8)
     drapeaux[nl <= 0] |= NL_NEGATIF
     face_eclairee = (l * ng[:, None]).sum(-1) > 0
     drapeaux[(nl > 0) & ~face_eclairee] |= OMBRE
     ii, ll = np.nonzero((nl > 0) & face_eclairee)
-    occ = occultes(scene, p[ii], ng[ii], l[ii, ll])
+    occ = occultes(scene, p[ii], ng[ii], l[ii, ll], distances=d[ii, ll])
     drapeaux[ii[occ], ll[occ]] |= OMBRE
-    drapeaux[:, scene.exclues[k]] |= LED_EXCLUE
+    drapeaux[:, scene.exclues[k, :n_led]] |= LED_EXCLUE
 
     with ThreadPoolExecutor(8) as fils:
-        images = list(fils.map(lambda led: scene.image(k, led), range(N_LED)))
-    rvb = np.empty((len(i), N_LED, 3), np.float32)
+        images = list(fils.map(lambda led: scene.image(k, led), range(n_led)))
+    rvb = np.empty((len(i), n_led, 3), np.float32)
     for led, image in enumerate(images):
         rvb[:, led], maxi = bilineaire(image, xy)
         drapeaux[maxi >= seuil_saturation, led] |= SATURE

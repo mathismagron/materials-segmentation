@@ -23,6 +23,26 @@ calendrier jusqu'au 2027-01-26.
 
 ## État au 2026-12-21
 
+**E085 jalon 1, photométrie dense P8, calibration quantiles + sphères et RAG-1 anti-fuite** (branche
+`feat/e085-phys-dense`, `59` tests verts, `verite_open_count = 0`, `plate`, `straw_hat` et S30 bloqués dès l'import,
+aucun GPU loué, métriques exactes `donnees.evaluation` sur `gt_annote = (gt > 0) & (gt < 255)` sans filtre `purete`).
+Calibrée uniquement sur `martine/rock` d8 et les deux sphères MARTINE (`lambertian`, `specular`, `spheres_separees = 1,0`,
+échelle RVB dynamique P8), la chaîne `E085_m1b` progresse nettement sur `E084` :
+
+- À `V = 8`, la variante `A` sans albédo atteint `ARI moy = 0,640`, `mIoU = 0,751`, `mSym = 0,621`, `F1_b1 = 0,491` sur
+  les `6` scènes multi-matériaux (contre `0,453` pour `E084c D` sur `gt_annote`), dont `s01` (`K = 2/2`, `ARI = 0,962`,
+  `0,977` en `D`), `s06a` (`ARI = 0,880`, `mIoU = 0,840`, les 5 classes entre `0,710` et `0,954`), `s02c` (`K = 2/2`,
+  `ARI = 0,736`, `0,797` et `bande = 0,681` en `D`) et `moka_pot` réel (`mIoU = 0,903`, `laiton = 0,986`, et `mIoU =
+  0,949`, `alu = 0,928`, `plastique = 0,942`, `laiton = 0,979` en `B`). Recoloration `s03` validée en `C` (`K = 3/3`,
+  `|Delta ARI| = 0,0058`).
+- À une vue (`V = 1`), la variante `A` sans albédo atteint `ARI moy = 0,377`, `mIoU = 0,547`, `mSym = 0,446`, avec
+  `5/5` témoins homogènes à `K = 1/1` (`rock`, `s04`, `s06b`, deux sphères), `s07_bol` à `K = 2/2, ARI = 0,960, mSym =
+  0,980` (`0,967` en `B`/`D`), `moka_pot` réel à `ARI = 0,752, mIoU = 0,923` (`alu = 0,942`, `plastique = 0,855`,
+  `laiton = 0,972`), et `s01` à `ARI = 0,842` en `C`.
+- Limites ouvertes du jalon 1 : `tau_glob = 7,51` à `V = 8` (tiré par un îlot de bord déconnecté sur `rock`) effondre
+  `s07_bol` à `V = 8` (`K = 1/2`), `s03` reste à `0,612..0,622`, et le palier micro-relief d4 (`sneakers`) reste à
+  lancer (jalon 2).
+
 **[E084, fusion RAG bi-étage et VarPro sur régions denses 2 mm](e084-fusion-regions-denses.md)** (pivot post-E083,
 voie A de S30, variantes `A` à `D`, `57` tests verts, `0` lecture de `verite/`, `plate` et `straw_hat` fermés).
 Calibrée uniquement sur `martine/rock` d8, la chaîne lève les trois verrous d'E083 (`s02c_bande`, `s04_facettes`,

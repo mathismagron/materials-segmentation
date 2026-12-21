@@ -350,3 +350,75 @@ def test_script_slurm_e080_vulcan():
     assert "matseg.e080_fusion_regions tout" in texte
     assert "--device cuda" in texte
     assert "rtree" not in texte.lower()
+
+
+def test_garde_verite_bloque_lots_fermes_et_pil(tmp_path: Path):
+    from matseg.types_regions import GARDE_VERITE
+
+    # Bloque en permanence meme HORS `with GARDE_VERITE:` (plate, straw_hat, S30)
+    for nom in ("plate", "straw_hat", "s30_30001_demo"):
+        with pytest.raises(RuntimeError, match="lot ferme"):
+            open(tmp_path / nom / "materiau.png", "rb")
+
+    # Bloque verite/ via PIL.Image.open et open() a l'interieur de GARDE_VERITE
+    ver = tmp_path / "verite" / "pose_00"
+    ver.mkdir(parents=True)
+    img_path = ver / "materiau.png"
+    Image.fromarray(np.ones((4, 4), dtype=np.uint8)).save(img_path)
+    with pytest.raises(RuntimeError, match="Fuite verite/"):
+        with GARDE_VERITE:
+            Image.open(img_path)
+
+
+def test_noter_evalue_sur_gt_annote_sans_filtre_purete(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    data_root = tmp_path / "data"
+    sortie = tmp_path / "run_gt"
+    monkeypatch.setenv("MATERIALS_SEG_DATA", str(data_root))
+
+    h, w = 16, 16
+    masque = np.ones((h, w), dtype=bool)
+    gt = np.ones((h, w), dtype=np.uint8)
+    gt[:, 8:] = 2
+    gt[0, :] = 255  # non annote -> doit etre exclu
+    # Purete masque la moitie droite de la classe 1 : si on filtrait par purete, une erreur sur x=6..7 passerait inapercue
+    pure = np.ones((h, w), dtype=bool)
+    pure[:, 6:8] = False
+    _creer_verite_disque(data_root, e080.BANC, "s01_sphere_coupee", gt, pure)
+
+    pred_ok = np.where(gt == 2, 1, 0).astype(np.int32)
+    pred_err_bord = pred_ok.copy()
+    pred_err_bord[:, 6:8] = 1  # erreur uniquement la ou purete=False
+
+    (sortie / "predictions").mkdir(parents=True)
+    (sortie / "predictions_manifest.json").write_text(
+        json.dumps(
+            {
+                "vues": [8],
+                "variantes": ["A"],
+                "verite_open_count": 0,
+                "scenes": {
+                    "s01_sphere_coupee": {
+                        "jeu": e080.BANC,
+                        "tier": "d8",
+                        "vues": {"8": {"fichier": "s01_sphere_coupee_v8.npz"}},
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    np.savez(
+        sortie / "predictions" / "s01_sphere_coupee_v8.npz",
+        masque=masque,
+        carte_regions_geo=np.zeros((h, w), dtype=np.int32),
+        carte_regions_geo_albedo=np.zeros((h, w), dtype=np.int32),
+        pred_A=pred_err_bord,
+        pred_constante=np.zeros((h, w), dtype=np.int32),
+        pred_couleur=pred_ok,
+    )
+    notes = e080.noter(dossier=sortie)
+    m_a = notes["scenes"]["s01_sphere_coupee"]["vues"]["8"]["variantes"]["A"]
+    # Sur gt_annote (sans purete), l'erreur sur x=6..7 doit faire chuter ari < 0.85, tandis que ari_pur reste 1.0
+    assert m_a["ari"] < 0.85
+    assert m_a["ari_pur"] == pytest.approx(1.0)
+

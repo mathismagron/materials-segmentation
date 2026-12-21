@@ -1735,6 +1735,38 @@ qui sont propres à cette méthode.
   quantiles ou sphères MARTINE pour débloquer `s01` à `V = 8`, absorber les micro-fragments de bord sur `s04`, puis
   lancer le palier `d4` avec `--micro-pentes` sur `sneakers`/`s09` et le passage 3D sur Vulcan.
 
+### 2026-12-21. E085 jalon 1, photométrie dense P8, calibration par quantiles et sphères, RAG-1 anti-fuite
+
+- Branche `feat/e085-phys-dense`, partie de `methode/ajustement-physique` (`9552ec7`).
+- Durcissement audit et P8 : `GARDE_VERITE` installé dès l'import (`sys.addaudithook`, `OpenEXR.File`,
+  `OpenEXR.InputFile`, `PIL.Image.open`, `cv2.imread`, `imageio`), blocage permanent de `plate`, `straw_hat` et S30
+  (graines 30001 à 30999), nombre de LED dynamique `len(scene.led_pos)` dans `matseg/mesures.py`, borne de distance
+  `t < d_led - 2 * DECALAGE_RAYON` dans `occultes`, intersecteur de rayons par lots sans `rtree`, échelle RVB calibrée
+  dynamiquement depuis les sphères MARTINE (`calibrer_echelle_spheres`, aucune constante MARTINE figée).
+- Correctifs physiques dans `matseg/fusion_rag_dense.py` et `matseg/photometrie_dense.py` : porte conducteur sur `f0`
+  (`SEUIL_F0_CHROMA = 0,12`), `d_chi` conditionné à la conductivité (`PLANCHER_CHI = 0,08`), plancher physique de
+  non-négativité de l'excès spéculaire, porte de censure physique sur la saturation par tranche étroite (`g_both *
+  g_ceil`), jitter inter-plis empirique étendu aux tranches brillantes des métaux brossés, RAG-1 anti-fuite priorisant
+  les régions observées sous 8 degrés avec garde noeud entier sur frontière aveugle, calibration hors banc sur `rock` et
+  les deux sphères (`lambertian` et `specular`, `spheres_separees = 1,0`). Notation principale portée sur
+  `gt_annote = (gt > 0) & (gt < 255)` sans filtre `purete`, ajout du sous-commande `recoloration` sur `s03_croisement`.
+- `59` tests unitaires et d'intégration verts (`uv run pytest tests/test_photometrie_dense.py
+  tests/test_fusion_rag_dense.py tests/test_e080_eval.py tests/test_e080_integration.py -q`).
+- Exécution gelée `E085_m1b` (`runs/E085_m1b/`, `verite_open_count = 0`, 100 % de couverture Q16, 0 USD GPU) :
+  - À `V = 8`, la variante `A` sans albédo atteint `ARI = 0,640`, `mIoU = 0,751`, `mSym = 0,621`, `F1_b1 = 0,491` sur
+    les 6 scènes multi-matériaux (contre `0,453` pour `E084c D` sur `gt_annote` sans `purete`), avec `s01 = 0,962`
+    (`K = 2/2`, `D = 0,977`), `s06a = 0,880` (`mIoU = 0,840`, les 5 classes entre `0,710` et `0,954`), `s02c = 0,736`
+    (`K = 2/2`, `D = 0,797`, `bande = 0,681`), `moka_pot` `mIoU = 0,903` (`alu = 0,910`, `plastique = 0,814`,
+    `laiton = 0,986`, et en `B` `mIoU = 0,949`, `alu = 0,928`, `plastique = 0,942`, `laiton = 0,979`), `s03 = 0,612`
+    (`K = 3/3` sur `A` à `D`, recoloration `C` à `|Delta ARI| = 0,0058`, `K = 3/3`).
+  - À une vue (`V = 1`), la variante `A` sans albédo atteint `ARI = 0,377`, `mIoU = 0,547`, `mSym = 0,446`, avec `5/5`
+    témoins homogènes à `K = 1/1` (`rock`, `s04`, `s06b`, deux sphères), `s07_bol` à `K = 2/2, ARI = 0,960, mSym = 0,980`
+    (`0,967` en `B`/`D`), `moka_pot` à `ARI = 0,752, mIoU = 0,923` (`alu = 0,942`, `plastique = 0,855`, `laiton = 0,972`),
+    et `s01` à `ARI = 0,842` en `C`.
+- Reste à faire : éliminer la dérive d'îlot déconnecté sur `rock` V8 qui relève `tau_glob` à `7,51` et effondre `s07_bol`
+  à `V = 8` (`K = 1/2`), améliorer `s03` et `s02c` (`IoU_bande >= 0,80`), puis lancer le jalon 2 (`--micro-pentes`
+  multi-échelles sur `sneakers` d4) et le jalon 3 (cohérence 3D multi-vues et scripts Vulcan).
+
 ## Expériences
 
 Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont appris sur Blender est dans
@@ -1822,6 +1854,7 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E079 | 2026-12-15 | Que retrouverait une fusion parfaite après le découpage ? | A_max d'au moins 0,958, de 0,992 à 0,996 avec des régions de 2 mm sur les surfaces. Pertes sur les limites décalées et les pièces sous 1 % |
 | E083 | 2026-12-20 | La mise en commun angulaire sur régions de 2 mm améliore-t-elle la segmentation à K inconnu ? | Verdict `PIVOT` (`a40d40d`) : `IoU*_bande = 0,786`, `IoU*_laiton = 0,986`, `F1` frontières doublé sur `s01`/`s03`, mais k-means global perd `s02c` et excès brut échoue sur `s04` et `moka_pot` |
 | E084 | 2026-12-21 | La photométrie corrigée P8 et la fusion RAG bi-étage sur régions 2 mm lèvent-elles les 3 verrous d'E083 ? | Oui (`E084b D` `7f00574` : `ARI = 0,537`, `mIoU = 0,727`, `s03 = 0,930`, `s02c bande = 0,671`, `s06a or = 0,946`, `moka_pot V = 1 : K = 3/3, mIoU = 0,903`, `laiton = 1,000`, et `E084c A` `3983e53` : `moka_pot V = 8` sans albédo `mIoU = 0,954`). Limites : `s01 V = 8` (`K = 1`), 2 éclats sur `s04` (`mIoU = 0,999`) |
+| E085 (jalon 1) | 2026-12-21 | Calibration par quantiles et sphères, saturation censurée, jitter métaux et RAG-1 anti-fuite lèvent-ils `s01 V=8`, `s06a`, `s04` et `V=1` ? | Oui en grande partie (`E085_m1b` : `V=8 A` sans albédo `ARI = 0,640, mIoU = 0,751, mSym = 0,621`, `s01 = 0,962..0,977`, `s06a A = 0,880`, `moka_pot B mIoU = 0,949`, `s02c D bande = 0,681`, `V=1 A` `ARI = 0,377` avec `5/5` homogènes `K = 1/1`, `s07_bol V=1 = 0,967`, `moka_pot V=1 A = 0,752`). Limite ouverte : `tau_glob = 7,51` à `V=8` effondre `s07_bol V=8` (`K=1/2`) |
 
 Gabarit d'une fiche :
 
@@ -6580,6 +6613,54 @@ les plaques, graine + 1 sur les surfaces). Aucune chaîne ne reçoit K.
   (`B` contre `A`, `D` contre `C`) et un premier palier solide à une vue sur photos réelles. Restent ouverts : calibrer
   `tau_loc` sans dépendre du seul maximum extrême `max_local` sur `rock` (qui bloque `s01` à `V = 8`), nettoyer les
   micro-fragments de bord sur `s04`, puis tester `--micro-pentes` sur `sneakers`/`s09` en `d4` et le vote 3D sur Vulcan.
+
+### E085 (jalon 1). Photométrie dense P8, calibration quantiles + sphères, RAG-1 anti-fuite et recoloration
+
+- Question ou hypothèse : remplacer la calibration par `max_local` par des quantiles vérifiés en boucle fermée sur
+  `rock` et les deux sphères MARTINE, ajouter une porte conducteur sur `f0`, une porte de censure physique sur la
+  saturation par tranche, un jitter inter-plis étendu aux métaux brossés et un RAG-1 anti-fuite débloque-t-il `s01`
+  à `V = 8`, `s04`, `s06a`, `moka_pot` et le régime `V = 1` sans aucun réglage sur les scènes d'évaluation ?
+- Auteur et branche : `feat/e085-phys-dense` (partie de `methode/ajustement-physique` `9552ec7`).
+- Données : `martine/rock` d8, sphères `derived/spheres/{lambertian_d4,specular_d4}` (calibration hors banc uniquement),
+  6 scènes multi-matériaux (`s01_sphere_coupee`, `s03_croisement`, `s02c_bande`, `s06a_reflets`, `s07_bol`,
+  `martine/moka_pot` v1) et 2 témoins homogènes non vus (`s04_facettes`, `s06b_rugosite_variable`) en d8, pose 0.
+  `plate`, `straw_hat` et S30 strictement fermés et bloqués par `GARDE_VERITE` dès l'import (`verite_open_count = 0`).
+- Commandes exactes (depuis `methode-ajustement-physique/`, avec `MATERIALS_SEG_DATA` pointant sur la racine locale) :
+  - `uv run pytest tests/test_photometrie_dense.py tests/test_fusion_rag_dense.py tests/test_e080_eval.py tests/test_e080_integration.py -q`
+  - `uv run python -u -m matseg.e080_fusion_regions tout --sortie runs/E085_m1b --cache-dir runs/E085_cache_v3`
+  - `uv run python -u -m matseg.e080_fusion_regions recoloration --sortie runs/E085_m1b --vues 8`
+- Sorties : `runs/E085_m1b/{calibration.json,predictions_manifest.json,notes.json,recoloration_s03_v8.json,figures/}`.
+- Résultats mesurés (2026-12-21, métriques exactes `donnees.evaluation` sur `gt_annote = (gt > 0) & (gt < 255)` sans
+  filtre `purete`, couverture Q16 = 1,000 partout, `verite_open_count = 0`, 0 USD GPU) :
+  - **Calibration dynamique P8** : `echelle_rvb = [0,1722, 0,2008, 0,2881]` (mesurée sur les sphères), `spheres_separees
+    = 1,0` à `V = 1` (`sep = 3,72 / 4,53`) et `V = 8` (`sep = 3,44 / 3,55`). Seuils `V = 8` : `geo` `tau_loc = 3,844,
+    tau_glob = 7,509`, `geo_albedo` `tau_loc = 5,166, tau_glob = 9,025`. Seuils `V = 1` : `geo` `tau_loc = 3,598,
+    tau_glob = 5,928`, `geo_albedo` `tau_loc = 5,099, tau_glob = 12,163`.
+  - **6 scènes multi-matériaux à `V = 8`** :
+    - `A` (sans albédo) : **`ARI = 0,640`, `mIoU = 0,751`, `mSym = 0,621`, `F1_b1 = 0,491`** (`s01 = 0,962 [K=2/2]`,
+      `s03 = 0,612 [K=3/3]`, `s02c = 0,736 [K=2/2, bande=0,604]`, **`s06a = 0,880 [mIoU=0,840, cls1=0,954, cls2=0,880,
+      cls3=0,882, acier=0,710, or=0,772]`**, `s07_bol = 0,000 [K=1/2]`, `moka_pot = 0,651 [mIoU=0,903, alu=0,910,
+      plastique=0,814, laiton=0,986]`).
+    - `B` : `ARI = 0,601`, `mIoU = 0,737`, `mSym = 0,638` (`s01 = 0,975 [K=2/2]`, `s02c = 0,784 [bande=0,664]`, `s06a
+      K=5/5 [or=0,859, acier=0,731]`, **`moka_pot mIoU = 0,949 [alu=0,928, plastique=0,942, laiton=0,979]`**).
+    - `C` : `ARI = 0,631`, `mIoU = 0,749`, `mSym = 0,605` (recoloration `s03` : **`K = 3/3`, `|Delta ARI| = 0,0058`**).
+    - `D` : `ARI = 0,582`, `mIoU = 0,726`, `mSym = 0,635` (`s01 = 0,977 [K=2/2, F1_b1=0,886]`, `s02c = 0,797 [K=2/2,
+      bande=0,681, F1_b1=0,878]`, `s06a K=5/5 [or=0,861]`).
+  - **6 scènes multi-matériaux à `V = 1`** :
+    - `A` (sans albédo) : **`ARI = 0,377`, `mIoU = 0,547`, `mSym = 0,446`, `F1_b1 = 0,233`** (`s07_bol = 0,960 [K=2/2,
+      mSym=0,980, F1_b1=0,780]`, **`moka_pot = 0,752 [mIoU=0,923, alu=0,942, plastique=0,855, laiton=0,972]`**,
+      `s06a = 0,371`, `s01 = 0,179`, `s03 = 0,000`, `s02c = 0,000`). En `C`, `s01 V=1` atteint **`ARI = 0,842`**.
+      En `B` et `D`, `s07_bol V=1` atteint **`K = 2/2, ARI = 0,967, mSym = 0,983, F1_b1 = 0,796`**.
+  - **Témoins homogènes** : à `V = 1`, `A` et `B` tiennent **`5/5` à `K = 1/1`** (`rock`, `lambertian`, `specular`, `s04`,
+    `s06b`). À `V = 8`, `rock`, `lambertian`, `specular` sont `K = 1/1` partout, `s04` est `K = 1/1` en `A`/`C`
+    (`mIoU = 1,000` en `B`/`D` avec 1 micro-éclat), `s06b` est `K = 1/1` en `B`/`D` (`mIoU = 0,986` en `A`/`C`).
+  - **Recoloration `s03_croisement` (`V = 8`, permutation diffuse équilibrée en blanc avant extraction)** : `C` valide
+    (`K = 3/3`, `|Delta ARI| = 0,0058 <= 0,02`), `A` donne `K = 3/3, |Delta ARI| = 0,0379`, `B`/`D` varient
+    (`0,62 -> 0,91 / 0,98`) car `tau_glob = 9,02` laisse `s03` sur une bascule de fusion RAG-2.
+- Conclusion et suite : jalon 1 validé sans entraînement GPU ni données externes, avec un net saut sur `s01`, `s06a`,
+  `moka_pot` et `V = 1`. Suite immédiate : comprendre et corriger l'îlot de bord déconnecté sur `rock` V8 (qui gonfle
+  `tau_glob` à `7,51` et casse `s07_bol` à `V = 8` ainsi que la stabilité de `s03`), puis activer et enrichir
+  `--micro-pentes` sur `sneakers` d4 (jalon 2) et porter la cohérence 3D multi-vues + scripts Vulcan (jalon 3).
 
 ## Bibliographie
 
