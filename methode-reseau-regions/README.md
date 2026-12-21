@@ -10,10 +10,12 @@ Cette methode repond au probleme defini dans [`PROJET.md`](../PROJET.md) (P1 a P
 
 ## Etat
 
-- **2026-12-21 (E001, Phase 1)** : chaine complete implementee, testee (`4/4` tests unitaires) et evaluee en d8 (`verite_open_count = 0`, 14 min L40S) :
-  - Pur neuronal (`v8_geo_albedo_vp00`) : `ARI6 = 0,331`, `mIoU6 = 0,540`, `mSym6 = 0,451`, `K = 1/1` sur `rock`, `s04_facettes`, `s06b_rugosite_variable` et les 2 spheres de calibration (separees a `0,515`), `s07_bol = 0,689`, `s03 = 0,702`, `s06a = 0,590`, couverture `1,000`.
-  - Pur neuronal (`0,331`) devance nettement l'hybride VarPro (`0,134`).
-  - Phase 2 en cours : resolution du verrou des dielectriques brillants etroits (`bin 0`), de `moka_pot` plastique noir contre aluminium brosse, de `V = 1` et de `sneakers` d4 (`--micro-pentes`). Voir `TRACKER.md`.
+- **2026-12-21 (E002, Phase 2)** : `RegionPhysGNN` V2 (6 couches GAT, 3,75 M params, canaux `bin 0/1/2` non dilues, tranches 100 % saturees visibles, 4 199 pas L40S en 22 min) + solveur RAG-1 anti-fuite + RAG-2 agglomeratif exact O(1) (`verite_open_count = 0`, couverture Q16 `= 1,000`, `4/4` tests passes) :
+  - **Hybride (`v8_geo_albedo_vp35`)** : **`ARI6 = 0,806` (plancher `0,580`), `mIoU6 = 0,840`, `mSym6 = 0,730`, `F1_b1 = 0,727`** (`s03 = 0,986`, `s01 = 0,909`, `s07_bol = 0,876`, `moka_pot = 0,871` [`alu = 0,973`, `plastique = 0,927`, `laiton = 0,786`], `s02c = 0,617`, `s06a = 0,580`).
+  - **Pur neuronal (`v8_geo_vp00` / `v8_geo_albedo_vp00`)** : **`ARI6 = 0,683` (`mSym = 0,692`) / `0,658`** (`s03 = 0,985`, recolore `|Delta ARI| = 0,0034` en `geo` et `0,0113` en `geo_albedo` avec `K = 3/3`, `s01 = 0,960`, `s07_bol = 0,876`).
+  - **Homogenes (`100 % K = 1/1`)** : `rock`, `s04_facettes`, `s06b_rugosite_variable` et les 2 spheres de calibration (separees a `0,814`) en `V = 8` et `V = 1`.
+  - **`V = 1` et `sneakers` d4** : `s07_bol` atteint deja `ARI = 0,689` (`mSym = 0,838`, `K = 2/2`) en `V = 1` et `sneakers` d4 atteint `ARI = 0,164` (`F1_b1 = 0,270`). Phase 3 (E003) en cours pour fermer les 4 ecarts sim-a-reel sur `V = 1`, `sneakers` d4, `moka_pot` pur neuronal et `s06a`/`s02c`. Voir `TRACKER.md`.
+- **2026-12-21 (E001, Phase 1, valide PASS)** : premiere version 4 couches (`ARI6 = 0,331`, `mSym = 0,451`, `K = 1/1` sur `rock`/`s04`/`s06b`/spheres).
 
 ## Installation et commandes
 

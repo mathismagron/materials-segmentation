@@ -82,8 +82,8 @@ class ConfigSolveur:
 
     tau_loc: float = 0.45
     tau_glob: float = 0.45
-    poids_emb_loc: float = 0.25
-    poids_emb_glob: float = 0.45
+    poids_emb_loc: float = 0.0
+    poids_emb_glob: float = 0.15
     poids_varpro: float = 0.0  # 0.0 = pur neuronal ; > 0 = hybride neuronal + VarPro
     varpro_echelle: float = 6.0
     seuil_drift_attenuation: float = 0.50

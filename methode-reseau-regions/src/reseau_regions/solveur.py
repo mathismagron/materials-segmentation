@@ -196,28 +196,35 @@ def _rag1_agglomeration(
     aire_px = np.maximum(poids_px.astype(np.float64), 1.0).copy()
     z_sum = (z * aire_px[:, None]).copy()
 
-    # frontiere[a][b] = [sum_w_p, sum_w_drift, sum_w] avec a < b stocke symetriquement
+    # frontiere[a][b] = [sum_w_p, sum_w_drift, sum_w, sum_w_blind_area, sum_l] avec a < b stocke symetriquement
     adj: list[dict[int, list[float]]] = [dict() for _ in range(n_reg)]
     for idx in range(len(aretes)):
         u, v = int(aretes[idx, 0]), int(aretes[idx, 1])
         if u == v:
             continue
+        le = float(max(longueurs[idx], 1.0))
         we = float(w_edge[idx])
         wp = we * float(p_edge[idx])
         wd = we * float(p_drift[idx])
+        wb = le * float(p_blind[idx])
         for a, b in ((u, v), (v, u)):
             cur = adj[a].get(b)
             if cur is None:
-                adj[a][b] = [wp, wd, we]
+                adj[a][b] = [wp, wd, we, wb, le]
             else:
                 cur[0] += wp
                 cur[1] += wd
                 cur[2] += we
+                cur[3] += wb
+                cur[4] += le
 
-    def score_paire(a: int, b: int) -> float:
-        wp, wd, we = adj[a][b]
+    def score_paire(a: int, b: int) -> tuple[float, float]:
+        """Renvoie `(priorite_tas, s_arret)` : differe les aretes aveugles ou courtes pour eviter les fuites precoces."""
+        wp, wd, we, wb, le = adj[a][b]
         s_loc = wp / max(we, 1e-12)
         d_bar = wd / max(we, 1e-12)
+        blind_frac = wb / max(le, 1e-12)
+        s_stop = s_loc
         # En presence de derive continue (`s06b`), couper la contribution d'embedding global entre clusters
         att_drift = max(0.0, 1.0 - d_bar / max(cfg.seuil_drift_attenuation, 1e-6))
         if cfg.poids_emb_loc > 0.0 and att_drift > 0.0 and (taille_reg[a] >= 2 and taille_reg[b] >= 2):
@@ -225,16 +232,20 @@ def _rag1_agglomeration(
             zb = z_sum[b] / max(float(np.linalg.norm(z_sum[b])), 1e-12)
             d_emb = 0.5 * (1.0 - float(np.clip(np.dot(za, zb), -1.0, 1.0)))
             w_e = cfg.poids_emb_loc * att_drift
-            return (1.0 - w_e) * s_loc + w_e * d_emb
-        return s_loc
+            s_stop = (1.0 - w_e) * s_loc + w_e * d_emb
+        # Priorite anti-fuite : les aretes informatives (non aveugles) cristallisent avant les zones aveugles
+        # et les longues frontieres fiables avant les micro-ponts d'une seule arete bruitee.
+        prio = s_stop + 0.35 * blind_frac + 0.04 / math.sqrt(max(le, 1.0))
+        return prio, s_stop
 
     # File de priorite paresseuse avec numeros de version
     version = np.zeros(n_reg, dtype=np.int32)
-    tas: list[tuple[float, int, int, int, int]] = []
+    tas: list[tuple[float, float, int, int, int, int]] = []
     for a in range(n_reg):
         for b in adj[a]:
             if a < b:
-                heapq.heappush(tas, (score_paire(a, b), a, b, 0, 0))
+                pr, st = score_paire(a, b)
+                heapq.heappush(tas, (pr, st, a, b, 0, 0))
 
     parent = np.arange(n_reg, dtype=np.int32)
 
@@ -246,11 +257,14 @@ def _rag1_agglomeration(
 
     max_score_vu = 0.0
     while tas:
-        sc, a, b, va, vb = heapq.heappop(tas)
+        pr, sc, a, b, va, vb = heapq.heappop(tas)
         if (not actif[a]) or (not actif[b]) or version[a] != va or version[b] != vb:
             continue
-        if sc >= cfg.tau_loc:
+        if pr >= cfg.tau_loc + 0.40:
             break
+        if sc >= cfg.tau_loc:
+            # Peut encore y avoir des aretes aveugles/courtes de score s_stop < tau_loc plus loin dans le tas
+            continue
         if sc > max_score_vu:
             max_score_vu = sc
         # Fusionner le plus petit dans le plus grand (maintien de complexite O(E log V))
@@ -272,16 +286,18 @@ def _rag1_agglomeration(
             del adj[nb][b]
             cur = adj[a].get(nb)
             if cur is None:
-                adj[a][nb] = [vals[0], vals[1], vals[2]]
-                adj[nb][a] = [vals[0], vals[1], vals[2]]
+                adj[a][nb] = [vals[0], vals[1], vals[2], vals[3], vals[4]]
+                adj[nb][a] = [vals[0], vals[1], vals[2], vals[3], vals[4]]
             else:
                 cur[0] += vals[0]
                 cur[1] += vals[1]
                 cur[2] += vals[2]
+                cur[3] += vals[3]
+                cur[4] += vals[4]
                 adj[nb][a] = cur
-            sc_new = score_paire(a, nb)
+            pr_new, st_new = score_paire(a, nb)
             lo, hi = (a, nb) if a < nb else (nb, a)
-            heapq.heappush(tas, (sc_new, lo, hi, int(version[lo]), int(version[hi])))
+            heapq.heappush(tas, (pr_new, st_new, lo, hi, int(version[lo]), int(version[hi])))
 
     racines = np.array([find(i) for i in range(n_reg)], dtype=np.int32)
     _, labels = np.unique(racines, return_inverse=True)
@@ -385,6 +401,149 @@ def _absorber_micro_eclats_clusters(
     return lab
 
 
+def _construire_sommes_clusters(donnees: DonneesRegions, labels: np.ndarray, K: int, z_reg: np.ndarray) -> dict[str, Any]:
+    """Pre-calcule une seule fois les statistiques suffisantes additives [K, ...] pour fusions O(1)."""
+    n_tr = donnees.n_tranches
+
+    def sum_by_k(arr: np.ndarray) -> np.ndarray:
+        a = np.asarray(arr, dtype=np.float64)
+        out = np.zeros((K, *a.shape[1:]), dtype=np.float64)
+        np.add.at(out, labels, a)
+        return out
+
+    px = sum_by_k(donnees.poids_px)
+    c3_w = sum_by_k(donnees.centres_3d * donnees.poids_px[:, None])
+    n_w = sum_by_k(donnees.normales_moy * donnees.poids_px[:, None])
+    curv_w = sum_by_k(donnees.courbure_locale * donnees.poids_px)
+
+    w = np.nan_to_num(np.asarray(donnees.poids_ang, dtype=np.float64), nan=0.0)
+    ex_b = np.nan_to_num(np.asarray(donnees.exces_brut_rvb, dtype=np.float64), nan=0.0)
+    ex_n = np.nan_to_num(np.asarray(donnees.exces_rvb, dtype=np.float64), nan=0.0)
+    c_ang = np.asarray(donnees.compte_ang, dtype=np.float64)
+    c_sat = np.asarray(donnees.compte_sature, dtype=np.float64)
+    ts = np.nan_to_num(np.asarray(donnees.taux_sature, dtype=np.float64), nan=0.0)
+    ct_f = c_ang + c_sat
+
+    w_k = sum_by_k(w)
+    exb_w_k = sum_by_k(ex_b * w[..., None])
+    exn_w_k = sum_by_k(ex_n * w[..., None])
+    cang_k = sum_by_k(c_ang)
+    csat_k = sum_by_k(c_sat)
+    ct_k = sum_by_k(ct_f)
+    ts_ct_k = sum_by_k(ts * ct_f)
+
+    pchi = np.nan_to_num(np.asarray(donnees.poids_chi, dtype=np.float64), nan=0.0)
+    chi = np.nan_to_num(np.asarray(donnees.chi_spec, dtype=np.float64), nan=0.0)
+    pchi_k = sum_by_k(pchi)
+    chi_w_k = sum_by_k(chi * pchi[..., None])
+
+    wm_k = None
+    mr_w_k = None
+    if donnees.micro_relief is not None:
+        mr = np.asarray(donnees.micro_relief, dtype=np.float64)
+        ok_m = np.isfinite(mr).all(axis=1)
+        wm = np.where(ok_m, donnees.poids_px, 0.0)
+        mr0 = np.where(ok_m[:, None], mr, 0.0)
+        wm_k = sum_by_k(wm)
+        mr_w_k = sum_by_k(mr0 * wm[:, None])
+
+    z_w_k = sum_by_k(z_reg * donnees.poids_px[:, None])
+    return {
+        "px": px,
+        "c3_w": c3_w,
+        "n_w": n_w,
+        "curv_w": curv_w,
+        "w": w_k,
+        "exb_w": exb_w_k,
+        "exn_w": exn_w_k,
+        "cang": cang_k,
+        "csat": csat_k,
+        "ct": ct_k,
+        "ts_ct": ts_ct_k,
+        "pchi": pchi_k,
+        "chi_w": chi_w_k,
+        "wm": wm_k,
+        "mr_w": mr_w_k,
+        "z_w": z_w_k,
+        "n_tr": n_tr,
+    }
+
+
+def _sommes_vers_donnees_regions(
+    sommes: dict[str, Any],
+    indices: np.ndarray,
+    donnees_ref: DonneesRegions,
+    cap_px: float | None = 30.0,
+) -> tuple[DonneesRegions, np.ndarray]:
+    """Convertit un sous-ensemble d'indices de statistiques additives en `DonneesRegions` canonique (`cap_px=30`)."""
+    idx = np.asarray(indices, dtype=np.int64)
+    K = len(idx)
+    n_tr = int(sommes["n_tr"])
+    px = sommes["px"][idx].copy()
+    c3 = sommes["c3_w"][idx] / np.maximum(px, 1.0)[:, None]
+    nm = sommes["n_w"][idx]
+    nn = np.linalg.norm(nm, axis=1, keepdims=True)
+    normales = np.divide(nm, np.maximum(nn, 1e-12), out=np.tile(np.array([[0.0, 0.0, 1.0]]), (K, 1)), where=nn > 1e-12)
+    curv = sommes["curv_w"][idx] / np.maximum(px, 1.0)
+
+    w_k = sommes["w"][idx].copy()
+    ex_bk = np.divide(sommes["exb_w"][idx], np.maximum(w_k, 1e-12)[..., None], out=np.full((K, 2, n_tr, 3), np.nan), where=(w_k > 0)[..., None])
+    ex_nk = np.divide(sommes["exn_w"][idx], np.maximum(w_k, 1e-12)[..., None], out=np.full((K, 2, n_tr, 3), np.nan), where=(w_k > 0)[..., None])
+    c_ang_k = sommes["cang"][idx].copy()
+    c_sat_k = sommes["csat"][idx].copy()
+    ct_k = sommes["ct"][idx]
+    ts_k = np.divide(sommes["ts_ct"][idx], np.maximum(ct_k, 1.0), out=np.zeros((K, 2, n_tr)), where=ct_k > 0)
+
+    pchi_k = sommes["pchi"][idx].copy()
+    chi_k = np.divide(sommes["chi_w"][idx], np.maximum(pchi_k, 1e-12)[..., None], out=np.full((K, 2, 2), np.nan), where=(pchi_k > 0)[..., None])
+
+    mr_k = None
+    if sommes["wm"] is not None:
+        wm_k = sommes["wm"][idx]
+        mr_w = sommes["mr_w"][idx]
+        mr_k = np.divide(mr_w, np.maximum(wm_k, 1e-12)[:, None], out=np.full(mr_w.shape, np.nan), where=(wm_k > 0)[:, None])
+
+    if cap_px is not None and cap_px > 0:
+        sc = np.minimum(1.0, float(cap_px) / np.maximum(px, 1.0))
+        px = px * sc
+        w_k = w_k * sc[:, None, None]
+        c_ang_k = np.where(c_ang_k > 0, np.maximum(np.rint(c_ang_k * sc[:, None, None]), 1.0), 0.0)
+        c_sat_k = np.rint(c_sat_k * sc[:, None, None])
+        pchi_k = pchi_k * sc[:, None]
+
+    zw = sommes["z_w"][idx]
+    zn = np.linalg.norm(zw, axis=1, keepdims=True)
+    z_norm = np.divide(zw, np.maximum(zn, 1e-12), out=np.zeros_like(zw), where=zn > 1e-12)
+
+    d_pool = DonneesRegions(
+        n_regions=K,
+        n_tranches=n_tr,
+        tranches_centres_deg=donnees_ref.tranches_centres_deg,
+        tranches_bornes_deg=donnees_ref.tranches_bornes_deg,
+        poids_px=px,
+        centres_3d=c3,
+        normales_moy=normales,
+        courbure_locale=curv,
+        aretes=np.zeros((0, 2), dtype=np.int32),
+        longueurs_aretes=np.zeros(0, dtype=np.float64),
+        exces_rvb=ex_nk,
+        exces_brut_rvb=ex_bk,
+        poids_ang=w_k,
+        compte_ang=np.rint(c_ang_k).astype(np.int32),
+        compte_sature=np.rint(c_sat_k).astype(np.int32),
+        taux_sature=ts_k,
+        chi_spec=chi_k,
+        poids_chi=pchi_k,
+        albedo_rvb=np.full((K, 3), np.nan),
+        albedo_lab=np.full((K, 3), np.nan),
+        gains_led=donnees_ref.gains_led,
+        sigma_diffus=donnees_ref.sigma_diffus,
+        micro_relief=mr_k,
+        meta=dict(donnees_ref.meta),
+    )
+    return d_pool, z_norm
+
+
 @torch.no_grad()
 def _rag2_non_local(
     modele: RegionPhysGNN,
@@ -396,139 +555,317 @@ def _rag2_non_local(
     cfg: ConfigSolveur,
     device: torch.device | str = "cpu",
 ) -> tuple[np.ndarray, float]:
-    """Fusion non locale RAG-2 rapide (par tours vectorises, sans plafond de 64 fusions) sur super-clusters regroupes."""
+    """Fusion non locale RAG-2 agglomerative exacte O(1) par statistiques additives (macro-clusters d'abord).
+
+    Elimine completement le chainage par lien simple :
+    1. Separe les macro-clusters (>= max(60 px, 0.4 % aire) ou >= 30 px avec chromaticite Q14 / saturation forte)
+       des micro-eclats bruites de silhouette/trous.
+    2. Sur les macro-clusters, maintient une matrice de scores exacte `[M, M]` : a chaque fusion `(a*, b*)`,
+       additionne en O(1) les statistiques suffisantes brutes, re-encode la SEULE ligne `a*` via `BinSetEncoder`,
+       et met a jour la SEULE ligne/colonne `a*` de la matrice et le veto de frontiere directe RAG-1.
+    3. Une fois les macro-clusters figes, rattache chaque micro-eclat au macro-cluster le plus compatible.
+    """
+    from scipy.spatial import cKDTree
+
     _, lab = np.unique(labels_rag1, return_inverse=True)
     lab = lab.astype(np.int32)
     K = int(lab.max()) + 1
     if K <= 1:
         return lab, 0.0
 
-    # Repere les paires adjacentes deja separees franchement par RAG-1 (veto de frontiere)
-    adj_score: dict[tuple[int, int], tuple[float, float]] = {}
+    sommes_all = _construire_sommes_clusters(donnees, lab, K, z_reg)
+    px_k = sommes_all["px"]
+    tot_px = float(px_k.sum())
+
+    # Detection des petits clusters a forte signature Q14 / saturation (ex. soupape laiton moka_pot ~0.5 %)
+    pchi_sum_k = sommes_all["pchi"].sum(axis=1)
+    chi_norm_k = np.linalg.norm(
+        np.divide(sommes_all["chi_w"].sum(axis=1), np.maximum(pchi_sum_k, 1e-12)[:, None]),
+        axis=1,
+    )
+    etroit = np.asarray(donnees.tranches_centres_deg) < 15.0
+    ct_nar_k = sommes_all["ct"][:, :, etroit].sum(axis=(1, 2))
+    sat_nar_k = np.divide(sommes_all["ts_ct"][:, :, etroit].sum(axis=(1, 2)), np.maximum(ct_nar_k, 1.0))
+    est_metal_sign = (px_k >= 30.0) & (((pchi_sum_k > 12.0) & (chi_norm_k >= cfg.seuil_chi_protege)) | (sat_nar_k >= 0.25))
+
+    seuil_macro_px = max(60.0, 0.004 * tot_px)
+    est_macro = (px_k >= seuil_macro_px) | est_metal_sign
+    if not est_macro.any():
+        est_macro[int(np.argmax(px_k))] = True
+    macro_ids = np.flatnonzero(est_macro)
+    micro_ids = np.flatnonzero(~est_macro)
+
+    # Pre-calculer les frontieres RAG-1 entre clusters initiaux (w_p, w_tot)
+    adj_init: dict[tuple[int, int], list[float]] = {}
     if len(donnees.aretes):
         uk, vk = lab[donnees.aretes[:, 0]], lab[donnees.aretes[:, 1]]
         w_e = np.maximum(donnees.longueurs_aretes, 1.0) * np.clip((1.0 - p_blind_aretes) ** 2, 0.02, 1.0)
         for i in np.flatnonzero(uk != vk):
             a, b = (int(uk[i]), int(vk[i])) if uk[i] < vk[i] else (int(vk[i]), int(uk[i]))
-            s_cur, w_cur = adj_score.get((a, b), (0.0, 0.0))
-            adj_score[(a, b)] = (s_cur + w_e[i] * float(p_diff_aretes[i]), w_cur + w_e[i])
+            cur = adj_init.get((a, b))
+            if cur is None:
+                adj_init[(a, b)] = [w_e[i] * float(p_diff_aretes[i]), float(w_e[i])]
+            else:
+                cur[0] += w_e[i] * float(p_diff_aretes[i])
+                cur[1] += float(w_e[i])
 
+    # ---- Etape A : Agglomeration exacte O(1) sur les M macro-clusters ----
+    M = len(macro_ids)
+    orig_to_m = np.full(K, -1, dtype=np.int32)
+    orig_to_m[macro_ids] = np.arange(M, dtype=np.int32)
+
+    # Statistiques additives locales pour les M macro-clusters (modifiees en place en O(1))
+    sommes_m: dict[str, Any] = {"n_tr": sommes_all["n_tr"]}
+    for cle, val in sommes_all.items():
+        if cle == "n_tr":
+            continue
+        sommes_m[cle] = None if val is None else val[macro_ids].copy()
+
+    adj_m: list[dict[int, list[float]]] = [dict() for _ in range(M)]
+    for (a_o, b_o), vals in adj_init.items():
+        ma, mb = int(orig_to_m[a_o]), int(orig_to_m[b_o])
+        if ma >= 0 and mb >= 0 and ma != mb:
+            adj_m[ma][mb] = [vals[0], vals[1]]
+            adj_m[mb][ma] = [vals[0], vals[1]]
+
+    parent_m = np.arange(M, dtype=np.int32)
+    actif = np.ones(M, dtype=bool)
     max_sc_merge = 0.0
-    # Jusqu'a 4 tours de regroupement-reevaluation (chaque tour fusionne en lot toutes les composantes < tau_glob)
-    for _ in range(4):
-        uniq, inv = np.unique(lab, return_inverse=True)
-        K_cur = len(uniq)
-        if K_cur <= 1:
-            break
-        d_pool = _regrouper_donnees_clusters(donnees, inv, cap_px=30.0)
-        entrees_p = donnees_vers_entrees_torch(d_pool, device=device)
-        modele.eval()
-        h_p, z_p = modele.encoder_local(entrees_p["bin_feat"], entrees_p["bin_obs"], entrees_p["reg_feat"])
 
-        z_gnn_k = np.zeros((K_cur, z_reg.shape[1]), dtype=np.float64)
-        for c in range(K_cur):
-            m_c = inv == c
-            zc = (z_reg[m_c] * donnees.poids_px[m_c, None]).sum(axis=0)
-            z_gnn_k[c] = zc / max(float(np.linalg.norm(zc)), 1e-12)
+    def find_m(x: int) -> int:
+        while parent_m[x] != x:
+            parent_m[x] = parent_m[parent_m[x]]
+            x = int(parent_m[x])
+        return x
 
-        # Evaluer les paires (si K_cur > 120, limiter aux 24 plus proches en embedding pour O(K) strict)
-        if K_cur <= 120:
-            pa_arr, pb_arr = np.triu_indices(K_cur, k=1)
-        else:
-            sim = z_gnn_k @ z_gnn_k.T
-            np.fill_diagonal(sim, -2.0)
-            k_top = min(24, K_cur - 1)
-            nn_i = np.argpartition(-sim, k_top, axis=1)[:, :k_top]
-            p_set: set[tuple[int, int]] = set()
-            for a in range(K_cur):
-                for b in nn_i[a].tolist():
-                    p_set.add((a, b) if a < b else (b, a))
-            pa_arr = np.array([p[0] for p in p_set], dtype=np.int64)
-            pb_arr = np.array([p[1] for p in p_set], dtype=np.int64)
+    modele.eval()
+    if M > 1:
+        # Encodage initial de tous les M macro-clusters en 1 passe
+        d_m0, z_m = _sommes_vers_donnees_regions(sommes_m, np.arange(M), donnees, cap_px=30.0)
+        ep_m = donnees_vers_entrees_torch(d_m0, device=device)
+        h_m, zp_m = modele.encoder_local(ep_m["bin_feat"], ep_m["bin_obs"], ep_m["reg_feat"])
+        stats_m = {k: v.clone() if isinstance(v, torch.Tensor) else v for k, v in ep_m["stats"].items()}
 
-        if len(pa_arr) == 0:
-            break
+        def _scorer_paires_idx(ia: np.ndarray, ib: np.ndarray, d_cur: DonneesRegions | None = None) -> np.ndarray:
+            if len(ia) == 0:
+                return np.zeros(0, dtype=np.float64)
+            p_nl_list = []
+            for s0 in range(0, len(ia), 4096):
+                ua = torch.from_numpy(ia[s0 : s0 + 4096]).to(device=device, dtype=torch.long)
+                vb = torch.from_numpy(ib[s0 : s0 + 4096]).to(device=device, dtype=torch.long)
+                phys_p = calculer_features_paires(stats_m, ua, vb, inclure_geo=False)
+                p_nl_list.append(torch.sigmoid(modele.scorer_paires_non_locales(h_m[ua], zp_m[ua], h_m[vb], zp_m[vb], phys_p)).cpu().numpy())
+            p_nl = np.concatenate(p_nl_list, axis=0).astype(np.float64)
+            cos_ab = np.sum(z_m[ia] * z_m[ib], axis=1)
+            d_emb_p = 0.5 * (1.0 - np.clip(cos_ab, -1.0, 1.0))
+            scores = (1.0 - cfg.poids_emb_glob) * p_nl + cfg.poids_emb_glob * d_emb_p
+            if cfg.poids_varpro > 0.0:
+                d_vp_src = d_cur if d_cur is not None else _sommes_vers_donnees_regions(sommes_m, np.arange(M), donnees, cap_px=30.0)[0]
+                dvp = divergence_varpro_paires(d_vp_src, ia, ib)
+                p_vp = 1.0 - np.exp(-np.maximum(dvp, 0.0) / max(cfg.varpro_echelle, 1e-6))
+                avp = float(np.clip(cfg.poids_varpro, 0.0, 1.0))
+                scores = (1.0 - avp) * scores + avp * p_vp
+            return scores
 
-        # Inference par paquets sur nonlocal_head
-        p_nl_list = []
-        for s0 in range(0, len(pa_arr), 4096):
-            ua = torch.from_numpy(pa_arr[s0 : s0 + 4096]).to(device=device, dtype=torch.long)
-            vb = torch.from_numpy(pb_arr[s0 : s0 + 4096]).to(device=device, dtype=torch.long)
-            phys_p = calculer_features_paires(entrees_p["stats"], ua, vb, inclure_geo=False)
-            p_nl_list.append(torch.sigmoid(modele.scorer_paires_non_locales(h_p[ua], z_p[ua], h_p[vb], z_p[vb], phys_p)).cpu().numpy())
-        p_nl = np.concatenate(p_nl_list, axis=0)
+        # Matrice dense [M, M] des scores effectifs (+inf si inactif, diagonal ou veto de frontiere directe)
+        S = np.full((M, M), np.inf, dtype=np.float64)
+        ia0, ib0 = np.triu_indices(M, k=1)
+        sc0 = _scorer_paires_idx(ia0, ib0, d_cur=d_m0)
+        for a_i, b_i, s_val in zip(ia0.tolist(), ib0.tolist(), sc0.tolist()):
+            b_info = adj_m[a_i].get(b_i)
+            if b_info is not None and (b_info[0] / max(b_info[1], 1e-12)) >= cfg.tau_loc and s_val >= 0.65 * cfg.tau_glob:
+                continue
+            S[a_i, b_i] = s_val
+            S[b_i, a_i] = s_val
 
-        p_vp = None
-        if cfg.poids_varpro > 0.0:
-            dvp = divergence_varpro_paires(d_pool, pa_arr, pb_arr)
-            p_vp = 1.0 - np.exp(-np.maximum(dvp, 0.0) / max(cfg.varpro_echelle, 1e-6))
-
-        cos_ab = np.sum(z_gnn_k[pa_arr] * z_gnn_k[pb_arr], axis=1)
-        d_emb_p = 0.5 * (1.0 - np.clip(cos_ab, -1.0, 1.0))
-        scores = (1.0 - cfg.poids_emb_glob) * p_nl + cfg.poids_emb_glob * d_emb_p
-        if p_vp is not None:
-            avp = float(np.clip(cfg.poids_varpro, 0.0, 1.0))
-            scores = (1.0 - avp) * scores + avp * p_vp
-
-        # Fusion en lot par ordre croissant de score (complete-linkage souple : verifie que la paire est sous tau_glob)
-        ordre = np.argsort(scores)
-        parent = list(range(K_cur))
-
-        def find(x: int) -> int:
-            while parent[x] != x:
-                parent[x] = parent[parent[x]]
-                x = parent[x]
-            return x
-
-        n_merges = 0
-        # Maintient les membres par racine pour verifier que les paires vetoes ne fusionnent pas par transitivite
-        membres: dict[int, list[int]] = {i: [i] for i in range(K_cur)}
-        veto_set: set[tuple[int, int]] = set()
-        for a_i, b_i, sc_i in zip(pa_arr.tolist(), pb_arr.tolist(), scores.tolist()):
-            key_orig = (int(uniq[a_i]), int(uniq[b_i])) if uniq[a_i] < uniq[b_i] else (int(uniq[b_i]), int(uniq[a_i]))
-            if key_orig in adj_score:
-                s_loc = adj_score[key_orig][0] / max(adj_score[key_orig][1], 1e-12)
-                if s_loc >= cfg.tau_loc and sc_i >= 0.65 * cfg.tau_glob:
-                    veto_set.add((a_i, b_i))
-
-        for idx_p in ordre.tolist():
-            sc = float(scores[idx_p])
-            if sc >= cfg.tau_glob:
+        # Boucle agglomerative exacte : chaque fusion prend ~0.3 ms (re-encode 1 seule ligne `ma` !)
+        while True:
+            flat_min = int(np.argmin(S))
+            ma, mb = divmod(flat_min, M)
+            best_sc = float(S[ma, mb])
+            if (not np.isfinite(best_sc)) or best_sc >= cfg.tau_glob:
                 break
-            a, b = int(pa_arr[idx_p]), int(pb_arr[idx_p])
-            if (a, b) in veto_set:
-                continue
-            ra, rb = find(a), find(b)
-            if ra == rb:
-                continue
-            # Verifier qu'aucune paire (ma, mb) entre les deux composantes n'est en veto
-            bloque = False
-            for ma in membres[ra]:
-                for mb in membres[rb]:
-                    p_ab = (ma, mb) if ma < mb else (mb, ma)
-                    if p_ab in veto_set:
-                        bloque = True
-                        break
-                if bloque:
-                    break
-            if bloque:
-                continue
-            if len(membres[ra]) < len(membres[rb]):
-                ra, rb = rb, ra
-            parent[rb] = ra
-            membres[ra].extend(membres[rb])
-            del membres[rb]
-            if sc > max_sc_merge:
-                max_sc_merge = sc
-            n_merges += 1
+            if best_sc > max_sc_merge:
+                max_sc_merge = best_sc
 
-        if n_merges == 0:
-            break
-        racines = np.array([find(i) for i in range(K_cur)], dtype=np.int32)
-        lab = racines[inv]
+            # Fusionner mb dans ma en O(1)
+            actif[mb] = False
+            parent_m[mb] = ma
+            S[mb, :] = np.inf
+            S[:, mb] = np.inf
 
-    _, lab_fin = np.unique(lab, return_inverse=True)
-    return lab_fin.astype(np.int32), max_sc_merge
+            for cle, arr in sommes_m.items():
+                if cle != "n_tr" and arr is not None:
+                    arr[ma] += arr[mb]
+
+            # Mettre a jour les frontieres RAG-1
+            adj_m[ma].pop(mb, None)
+            for nb, vals in adj_m[mb].items():
+                if nb == ma or not actif[nb]:
+                    continue
+                adj_m[nb].pop(mb, None)
+                cur = adj_m[ma].get(nb)
+                if cur is None:
+                    adj_m[ma][nb] = [vals[0], vals[1]]
+                    adj_m[nb][ma] = [vals[0], vals[1]]
+                else:
+                    cur[0] += vals[0]
+                    cur[1] += vals[1]
+                    adj_m[nb][ma] = cur
+            adj_m[mb] = {}
+
+            # Re-encoder UNIQUEMENT la ligne `ma` (batch=1) et mettre a jour ligne/colonne `ma`
+            d_one, z_one = _sommes_vers_donnees_regions(sommes_m, np.array([ma]), donnees, cap_px=30.0)
+            ep_one = donnees_vers_entrees_torch(d_one, device=device)
+            h_one, zp_one = modele.encoder_local(ep_one["bin_feat"], ep_one["bin_obs"], ep_one["reg_feat"])
+            h_m[ma] = h_one[0]
+            zp_m[ma] = zp_one[0]
+            z_m[ma] = z_one[0]
+            for k_s, v_s in ep_one["stats"].items():
+                if k_s != "etroit" and isinstance(v_s, torch.Tensor):
+                    stats_m[k_s][ma] = v_s[0]
+
+            autres = np.flatnonzero(actif)
+            autres = autres[autres != ma]
+            S[ma, :] = np.inf
+            S[:, ma] = np.inf
+            if len(autres) == 0:
+                break
+            ia_u = np.full(len(autres), ma, dtype=np.int64)
+            ib_u = autres.astype(np.int64)
+            sc_u = _scorer_paires_idx(ia_u, ib_u)
+            for nb_i, s_val in zip(autres.tolist(), sc_u.tolist()):
+                b_info = adj_m[ma].get(nb_i)
+                if b_info is not None and (b_info[0] / max(b_info[1], 1e-12)) >= cfg.tau_loc and s_val >= 0.65 * cfg.tau_glob:
+                    continue
+                S[ma, nb_i] = s_val
+                S[nb_i, ma] = s_val
+
+    # Mapper chaque macro-cluster initial vers son identifiant final `0..K_mac-1`
+    racines_act = np.flatnonzero(actif)
+    K_mac = len(racines_act)
+    m_to_final = np.full(M, -1, dtype=np.int32)
+    for k_new, r_m in enumerate(racines_act.tolist()):
+        m_to_final[r_m] = k_new
+
+    orig_to_final = np.full(K, -1, dtype=np.int32)
+    for m_i in range(M):
+        orig_to_final[int(macro_ids[m_i])] = int(m_to_final[find_m(m_i)])
+
+    lab_fin = orig_to_final[lab]
+
+    # ---- Etape B : Rattachement des micro-eclats aux K_mac macro-clusters figes ----
+    if len(micro_ids) > 0:
+        if K_mac == 1:
+            lab_fin[lab_fin < 0] = 0
+        else:
+            d_mac, z_mac = _sommes_vers_donnees_regions(sommes_m, racines_act, donnees, cap_px=30.0)
+            d_mic, z_mic = _sommes_vers_donnees_regions(sommes_all, micro_ids, donnees, cap_px=30.0)
+            N_mic = len(micro_ids)
+            d_both = DonneesRegions(
+                n_regions=K_mac + N_mic,
+                n_tranches=donnees.n_tranches,
+                tranches_centres_deg=donnees.tranches_centres_deg,
+                tranches_bornes_deg=donnees.tranches_bornes_deg,
+                poids_px=np.concatenate([d_mac.poids_px, d_mic.poids_px]),
+                centres_3d=np.concatenate([d_mac.centres_3d, d_mic.centres_3d]),
+                normales_moy=np.concatenate([d_mac.normales_moy, d_mic.normales_moy]),
+                courbure_locale=np.concatenate([d_mac.courbure_locale, d_mic.courbure_locale]),
+                aretes=np.zeros((0, 2), dtype=np.int32),
+                longueurs_aretes=np.zeros(0, dtype=np.float64),
+                exces_rvb=np.concatenate([d_mac.exces_rvb, d_mic.exces_rvb]),
+                exces_brut_rvb=np.concatenate([d_mac.exces_brut_rvb, d_mic.exces_brut_rvb]),
+                poids_ang=np.concatenate([d_mac.poids_ang, d_mic.poids_ang]),
+                compte_ang=np.concatenate([d_mac.compte_ang, d_mic.compte_ang]),
+                compte_sature=np.concatenate([d_mac.compte_sature, d_mic.compte_sature]),
+                taux_sature=np.concatenate([d_mac.taux_sature, d_mic.taux_sature]),
+                chi_spec=np.concatenate([d_mac.chi_spec, d_mic.chi_spec]),
+                poids_chi=np.concatenate([d_mac.poids_chi, d_mic.poids_chi]),
+                albedo_rvb=np.full((K_mac + N_mic, 3), np.nan),
+                albedo_lab=np.full((K_mac + N_mic, 3), np.nan),
+                gains_led=donnees.gains_led,
+                sigma_diffus=donnees.sigma_diffus,
+                micro_relief=(
+                    np.concatenate([d_mac.micro_relief, d_mic.micro_relief])
+                    if (d_mac.micro_relief is not None and d_mic.micro_relief is not None)
+                    else None
+                ),
+                meta=dict(donnees.meta),
+            )
+            z_both = np.concatenate([z_mac, z_mic], axis=0)
+            ep_b = donnees_vers_entrees_torch(d_both, device=device)
+            h_b, zp_b = modele.encoder_local(ep_b["bin_feat"], ep_b["bin_obs"], ep_b["reg_feat"])
+
+            mac_mask = lab_fin >= 0
+            arbre_mac = cKDTree(donnees.centres_3d[mac_mask])
+            lab_mac_pts = lab_fin[mac_mask]
+
+            # Voisins RAG-1 directs entre micro-clusters initiaux et macro-clusters finaux
+            mic_voisins: dict[int, dict[int, list[float]]] = {}
+            for (a_o, b_o), vals in adj_init.items():
+                fa, fb = int(orig_to_final[a_o]), int(orig_to_final[b_o])
+                if (fa < 0) != (fb < 0):
+                    c_mic = a_o if fa < 0 else b_o
+                    k_dst = fb if fa < 0 else fa
+                    dv = mic_voisins.setdefault(c_mic, {})
+                    cur = dv.get(k_dst)
+                    if cur is None:
+                        dv[k_dst] = [vals[0], vals[1]]
+                    else:
+                        cur[0] += vals[0]
+                        cur[1] += vals[1]
+
+            pair_mic: list[int] = []
+            pair_mac: list[int] = []
+            pair_loc: list[float] = []
+            cand_ranges: list[tuple[int, int, int]] = []
+            for pos, c_orig in enumerate(micro_ids.tolist()):
+                cands = list(mic_voisins.get(c_orig, {}).keys())
+                if not cands:
+                    _, j_nn = arbre_mac.query(d_mic.centres_3d[pos], k=min(8, int(mac_mask.sum())))
+                    j_arr = np.atleast_1d(j_nn)
+                    cands = list(dict.fromkeys(lab_mac_pts[j_arr].tolist()))
+                    if len(cands) < min(K_mac, 6):
+                        for k_c in range(min(K_mac, 6)):
+                            if k_c not in cands:
+                                cands.append(k_c)
+                s0 = len(pair_mic)
+                for k_c in cands:
+                    pair_mic.append(K_mac + pos)
+                    pair_mac.append(k_c)
+                    b_v = mic_voisins.get(c_orig, {}).get(k_c)
+                    pair_loc.append((b_v[0] / max(b_v[1], 1e-12)) if b_v is not None else -1.0)
+                cand_ranges.append((c_orig, s0, len(pair_mic)))
+
+            ia_m = np.asarray(pair_mic, dtype=np.int64)
+            ib_m = np.asarray(pair_mac, dtype=np.int64)
+            p_nl_l = []
+            for s0 in range(0, len(ia_m), 4096):
+                ua = torch.from_numpy(ia_m[s0 : s0 + 4096]).to(device=device, dtype=torch.long)
+                vb = torch.from_numpy(ib_m[s0 : s0 + 4096]).to(device=device, dtype=torch.long)
+                phys_p = calculer_features_paires(ep_b["stats"], ua, vb, inclure_geo=False)
+                p_nl_l.append(torch.sigmoid(modele.scorer_paires_non_locales(h_b[ua], zp_b[ua], h_b[vb], zp_b[vb], phys_p)).cpu().numpy())
+            p_nl_m = np.concatenate(p_nl_l, axis=0).astype(np.float64)
+            cos_m = np.sum(z_both[ia_m] * z_both[ib_m], axis=1)
+            sc_mm = (1.0 - cfg.poids_emb_glob) * p_nl_m + cfg.poids_emb_glob * 0.5 * (1.0 - np.clip(cos_m, -1.0, 1.0))
+
+            for c_orig, s0, s1 in cand_ranges:
+                best_k = pair_mac[s0]
+                best_val = 1e9
+                for idx_c in range(s0, s1):
+                    v_tot = float(sc_mm[idx_c])
+                    if pair_loc[idx_c] >= 0.0:
+                        v_tot = 0.55 * float(pair_loc[idx_c]) + 0.45 * v_tot
+                    if v_tot < best_val:
+                        best_val = v_tot
+                        best_k = pair_mac[idx_c]
+                orig_to_final[c_orig] = int(best_k)
+            lab_fin = orig_to_final[lab]
+
+    if (lab_fin < 0).any():
+        lab_fin[lab_fin < 0] = 0
+    _, lab_out = np.unique(lab_fin, return_inverse=True)
+    return lab_out.astype(np.int32), max_sc_merge
 
 
 def segmenter_regions(
