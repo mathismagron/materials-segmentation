@@ -202,6 +202,164 @@ def _weighted_average_linkage_dendrogram(
     return Z, stats
 
 
+def _ward_order_cosine_merge(
+    feats: np.ndarray,
+    areas: np.ndarray,
+    *,
+    tau_global: float = 2.0,
+    min_macro_frac: float = 0.0020,
+    max_k: int | None = None,
+) -> tuple[np.ndarray, float, float]:
+    """Fusion hierarchique en ordre de Ward avec arret strict en distance cosinus (`cos_dist <= tau_global`).
+
+    Evite le chainage de la liaison moyenne tout en garantissant que chaque fusion executee respecte
+    `1 - cos(mu_i, mu_j) <= tau_global`. Si `max_k` est depasse, poursuit les fusions Ward jusqu'a `max_k`.
+    Retourne `(patch_labels, max_macro_cos_dist, last_merge_cos_dist)`.
+    """
+    m = len(feats)
+    if m <= 1:
+        return np.zeros(m, dtype=np.int32), 0.0, 0.0
+
+    f_unit = l2_normalize_rows(feats)
+    weights = np.maximum(np.asarray(areas, dtype=np.float64), 1.0).copy()
+    tot_a = float(weights.sum())
+    sums = (f_unit * weights[:, None]).copy()
+    cents = f_unit.copy()
+    alive = np.ones(m, dtype=bool)
+    members = [[i] for i in range(m)]
+
+    cos_d = 1.0 - np.clip(cents @ cents.T, -1.0, 1.0)
+    np.fill_diagonal(cos_d, np.inf)
+    ww = (weights[:, None] * weights[None, :]) / np.maximum(weights[:, None] + weights[None, :], 1e-12)
+    ward_m = ww * cos_d
+    np.fill_diagonal(ward_m, np.inf)
+
+    max_macro_cos = 0.0
+    last_cos = 0.0
+    n_alive = m
+
+    for _ in range(m - 1):
+        valid = cos_d <= tau_global
+        if valid.any():
+            w_cand = np.where(valid, ward_m, np.inf)
+        elif max_k is not None and n_alive > max_k:
+            w_cand = ward_m
+        else:
+            break
+
+        flat = int(np.argmin(w_cand))
+        si, sj = divmod(flat, m)
+        if not np.isfinite(w_cand[si, sj]):
+            break
+
+        d_ij = float(cos_d[si, sj])
+        wi, wj = float(weights[si]), float(weights[sj])
+        last_cos = d_ij
+        if min(wi, wj) / max(tot_a, 1.0) >= min_macro_frac:
+            max_macro_cos = max(max_macro_cos, d_ij)
+
+        sums[si] = sums[si] + sums[sj]
+        weights[si] = wi + wj
+        nrm = float(np.linalg.norm(sums[si]))
+        cents[si] = sums[si] / max(nrm, 1e-12)
+        members[si].extend(members[sj])
+        members[sj] = []
+        alive[sj] = False
+        n_alive -= 1
+
+        cos_d[sj, :] = np.inf
+        cos_d[:, sj] = np.inf
+        ward_m[sj, :] = np.inf
+        ward_m[:, sj] = np.inf
+
+        nd = 1.0 - np.clip(cents @ cents[si], -1.0, 1.0)
+        nd[~alive] = np.inf
+        nd[si] = np.inf
+        cos_d[si, :] = nd
+        cos_d[:, si] = nd
+        nww = (weights * weights[si]) / np.maximum(weights + weights[si], 1e-12)
+        nw = nww * nd
+        nw[~alive] = np.inf
+        nw[si] = np.inf
+        ward_m[si, :] = nw
+        ward_m[:, si] = nw
+
+    p_lab = np.zeros(m, dtype=np.int32)
+    cid = 0
+    for si in range(m):
+        if alive[si]:
+            for idx in members[si]:
+                p_lab[idx] = cid
+            cid += 1
+    return p_lab, max_macro_cos, last_cos
+
+
+@dataclass(frozen=True)
+class CalibratedClusterConfig:
+    tau_local: float
+    tau_global: float
+    smooth_steps: int = 2
+    local_target: int = 220
+    min_cluster_frac: float = 0.0020  # 0.20 % de l'aire objet (protege petites pieces/oeillets/soupape/bande)
+    max_k: int = 24
+    potts_iters: int = 3
+    potts_beta: float = 0.12
+    linkage_mode: str = "average"  # "average" (defaut) ou "ward_cos"
+
+
+def _potts_mrf_refine(
+    labels: np.ndarray,
+    feats: np.ndarray,
+    areas: np.ndarray,
+    edges: np.ndarray,
+    edge_lengths: np.ndarray,
+    *,
+    n_iters: int = 3,
+    beta: float = 0.12,
+) -> np.ndarray:
+    """Affinage spatial Potts MRF sur le graphe RAG 3D (dissout les zones floues de transition 14 px aux frontieres)."""
+    lab = labels.astype(np.int32).copy()
+    k = int(lab.max()) + 1 if len(lab) else 0
+    if k <= 1 or len(edges) == 0 or n_iters <= 0 or beta <= 0.0:
+        return lab
+
+    f = l2_normalize_rows(feats)
+    a = np.maximum(np.asarray(areas, dtype=np.float64), 1.0)
+    u = edges[:, 0].astype(np.int64)
+    v = edges[:, 1].astype(np.int64)
+    w = np.asarray(edge_lengths, dtype=np.float64)
+    deg = np.zeros(len(lab), dtype=np.float64)
+    np.add.at(deg, u, w)
+    np.add.at(deg, v, w)
+    deg = np.maximum(deg, 1e-9)
+
+    for _ in range(n_iters):
+        # Centroides des K classes courantes
+        protos = np.zeros((k, f.shape[1]), dtype=np.float64)
+        for cid in range(k):
+            sel = lab == cid
+            if sel.any():
+                protos[cid] = (f[sel] * a[sel, None]).sum(axis=0)
+        protos = l2_normalize_rows(protos)
+
+        # Terme d'attache aux donnees : distance cosinus [N, K]
+        data_cost = 1.0 - np.clip(f @ protos.T, -1.0, 1.0)
+
+        # Terme de lissage Potts : fraction du perimetre RAG portant une etiquette != c
+        same_w = np.zeros((len(lab), k), dtype=np.float64)
+        np.add.at(same_w, (u, lab[v]), w)
+        np.add.at(same_w, (v, lab[u]), w)
+        potts_cost = 1.0 - (same_w / deg[:, None])
+
+        new_lab = np.argmin(data_cost + beta * potts_cost, axis=1).astype(np.int32)
+        if np.array_equal(new_lab, lab):
+            break
+        lab = new_lab
+
+    _, lab = np.unique(lab, return_inverse=True)
+    return lab.astype(np.int32)
+
+
 def measure_null_macro_separation(
     feats: np.ndarray,
     areas: np.ndarray,
@@ -209,16 +367,11 @@ def measure_null_macro_separation(
     edge_lengths: np.ndarray,
     *,
     smooth_steps: int = 2,
-    local_target: int = 180,
-    min_macro_frac: float = 0.0025,
+    local_target: int = 220,
+    min_macro_frac: float = 0.0020,
+    linkage_mode: str = "average",
 ) -> dict[str, float]:
-    """Mesure la separation macro maximale sur un objet homogene (calibration stricte hors banc).
-
-    Retourne :
-    - `max_macro_cos_dist` : plus grande distance cosinus entre deux groupes dont chacun couvre >= `min_macro_frac`
-    - `last_merge_cos_dist` : distance cosinus de la toute derniere fusion (K=2 -> K=1)
-    - `edge_q95`, `edge_q99` : quantiles des distances cosinus sur les aretes RAG
-    """
+    """Mesure la separation macro maximale sur un objet homogene (calibration stricte hors banc)."""
     f_sm = rag_feature_smooth(feats, areas, edges, edge_lengths, n_steps=smooth_steps)
     if len(edges) > 0:
         d_edges = 1.0 - np.clip((f_sm[edges[:, 0]] * f_sm[edges[:, 1]]).sum(axis=1), -1.0, 1.0)
@@ -228,9 +381,23 @@ def measure_null_macro_separation(
     else:
         q50 = q95 = q99 = 0.0
 
+    # Utiliser la MEME limite locale que `cluster_regions_calibrated` pour coherence exacte !
     _, p_feats, p_areas, _ = rag_local_premerge(
-        f_sm, areas, edges, edge_lengths, target_clusters=local_target, max_local_dist=max(q95, 0.05)
+        f_sm, areas, edges, edge_lengths, target_clusters=local_target, max_local_dist=max(q95, 0.02)
     )
+    if linkage_mode == "ward_cos":
+        _, max_macro, last_cos = _ward_order_cosine_merge(
+            p_feats, p_areas, tau_global=2.0, min_macro_frac=min_macro_frac
+        )
+        return {
+            "max_macro_cos_dist": float(max_macro),
+            "last_merge_cos_dist": float(last_cos),
+            "max_ward_score": float(max_macro),
+            "edge_q50": q50,
+            "edge_q95": q95,
+            "edge_q99": q99,
+        }
+
     _, stats = _weighted_average_linkage_dendrogram(p_feats, p_areas)
     if not stats:
         return {
@@ -254,32 +421,36 @@ def measure_null_macro_separation(
     }
 
 
-@dataclass(frozen=True)
-class CalibratedClusterConfig:
-    tau_local: float
-    tau_global: float
-    smooth_steps: int = 2
-    local_target: int = 220
-    min_cluster_frac: float = 0.0025  # 0.25 % de l'aire de l'objet (absorbe les eclats de bruit, garde les petites pieces)
-    max_k: int = 24
-
-
 def calibrate_clustering_from_nulls(
     null_measurements: list[dict[str, float]],
     *,
     safety_factor: float = 1.25,
     min_tau_global: float = 0.005,
+    null_datasets: list[tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]] | None = None,
+    linkage_mode: str = "average",
 ) -> CalibratedClusterConfig:
-    """Deduit `(tau_local, tau_global)` uniquement des temoins homogenes (ex. `rock` + coupons synthetiques)."""
+    """Deduit `(tau_local, tau_global)` uniquement des temoins homogenes et verifie strictement `K == 1` sur chacun."""
     if not null_measurements:
         raise ValueError("Au moins un objet temoin homogene est requis pour calibrer les seuils.")
-    tau_loc = float(max(m["edge_q95"] for m in null_measurements))
+    tau_loc = max(float(max(m["edge_q95"] for m in null_measurements)), 0.02)
     max_macro = float(max(m["max_macro_cos_dist"] for m in null_measurements))
     tau_glob = max(float(safety_factor) * max_macro, float(min_tau_global))
-    return CalibratedClusterConfig(
-        tau_local=max(tau_loc, 0.02),
-        tau_global=tau_glob,
-    )
+
+    cfg = CalibratedClusterConfig(tau_local=tau_loc, tau_global=tau_glob, linkage_mode=linkage_mode)
+    # Controle strict : relever tau_global par paliers de 5 % si un temoin de calibration depasse K = 1
+    if null_datasets:
+        for _ in range(12):
+            all_one = True
+            for f_n, a_n, e_n, el_n in null_datasets:
+                _, diag = cluster_regions_calibrated(f_n, a_n, e_n, el_n, cfg)
+                if diag["k_pred"] > 1:
+                    all_one = False
+                    break
+            if all_one:
+                break
+            tau_glob *= 1.05
+            cfg = CalibratedClusterConfig(tau_local=tau_loc, tau_global=tau_glob, linkage_mode=linkage_mode)
+    return cfg
 
 
 def cluster_regions_calibrated(
@@ -307,46 +478,56 @@ def cluster_regions_calibrated(
     if m <= 1:
         return np.zeros(n, dtype=np.int32), {"k_pred": 1, "n_patches": m}
 
-    Z, stats = _weighted_average_linkage_dendrogram(p_feats, p_areas)
+    if cfg.linkage_mode == "ward_cos":
+        patch_labels, _, last_d = _ward_order_cosine_merge(
+            p_feats,
+            p_areas,
+            tau_global=cfg.tau_global,
+            min_macro_frac=cfg.min_cluster_frac,
+            max_k=cfg.max_k,
+        )
+    else:
+        Z, stats = _weighted_average_linkage_dendrogram(p_feats, p_areas)
+        last_d = float(stats[-1][0]) if stats else 0.0
 
-    # Coupure du dendrogramme au seuil calibre `tau_global` (toutes les fusions <= tau_global sont executees)
-    parent = np.arange(2 * m, dtype=np.int32)
+        # Coupure du dendrogramme au seuil calibre `tau_global` (toutes les fusions <= tau_global sont executees)
+        parent = np.arange(2 * m, dtype=np.int32)
 
-    def find(x: int) -> int:
-        while parent[x] != x:
-            parent[x] = parent[parent[x]]
-            x = int(parent[x])
-        return x
+        def find(x: int) -> int:
+            while parent[x] != x:
+                parent[x] = parent[parent[x]]
+                x = int(parent[x])
+            return x
 
-    for step in range(m - 1):
-        ci, cj, d_ij, _ = Z[step]
-        if d_ij <= cfg.tau_global:
-            new_id = m + step
-            parent[int(ci)] = new_id
-            parent[int(cj)] = new_id
-        else:
-            break
-
-    patch_labels = np.array([find(i) for i in range(m)], dtype=np.int32)
-    _, patch_labels = np.unique(patch_labels, return_inverse=True)
-    patch_labels = patch_labels.astype(np.int32)
-
-    # Si K depasse max_k, poursuivre les fusions jusqu'a max_k
-    k_cur = int(patch_labels.max()) + 1
-    if k_cur > cfg.max_k:
         for step in range(m - 1):
-            ci, cj, _, _ = Z[step]
-            ri, rj = find(int(ci)), find(int(cj))
-            if ri != rj:
+            ci, cj, d_ij, _ = Z[step]
+            if d_ij <= cfg.tau_global:
                 new_id = m + step
-                parent[ri] = new_id
-                parent[rj] = new_id
-                k_cur -= 1
-                if k_cur <= cfg.max_k:
-                    break
+                parent[int(ci)] = new_id
+                parent[int(cj)] = new_id
+            else:
+                break
+
         patch_labels = np.array([find(i) for i in range(m)], dtype=np.int32)
         _, patch_labels = np.unique(patch_labels, return_inverse=True)
         patch_labels = patch_labels.astype(np.int32)
+
+        # Si K depasse max_k, poursuivre les fusions jusqu'a max_k
+        k_cur = int(patch_labels.max()) + 1
+        if k_cur > cfg.max_k:
+            for step in range(m - 1):
+                ci, cj, _, _ = Z[step]
+                ri, rj = find(int(ci)), find(int(cj))
+                if ri != rj:
+                    new_id = m + step
+                    parent[ri] = new_id
+                    parent[rj] = new_id
+                    k_cur -= 1
+                    if k_cur <= cfg.max_k:
+                        break
+            patch_labels = np.array([find(i) for i in range(m)], dtype=np.int32)
+            _, patch_labels = np.unique(patch_labels, return_inverse=True)
+            patch_labels = patch_labels.astype(np.int32)
 
     # Absorption des micro-fragments (< min_cluster_frac de l'aire totale) dans le cluster le plus proche en descripteur
     tot_a = float(p_areas.sum())
@@ -377,14 +558,18 @@ def cluster_regions_calibrated(
         patch_labels = patch_labels.astype(np.int32)
 
     reg_labels = patch_labels[reg_to_patch].astype(np.int32)
+    if cfg.potts_iters > 0 and int(reg_labels.max()) >= 1:
+        reg_labels = _potts_mrf_refine(
+            reg_labels, f_sm, areas, edges, edge_lengths, n_iters=cfg.potts_iters, beta=cfg.potts_beta
+        )
     _, reg_labels = np.unique(reg_labels, return_inverse=True)
     reg_labels = reg_labels.astype(np.int32)
 
-    last_d = float(stats[-1][0]) if stats else 0.0
     return reg_labels, {
         "k_pred": int(reg_labels.max()) + 1,
         "n_patches": m,
         "last_merge_cos_dist": last_d,
         "tau_local": cfg.tau_local,
         "tau_global": cfg.tau_global,
+        "linkage_mode": cfg.linkage_mode,
     }

@@ -44,6 +44,7 @@ dino_image = (
         "TORCH_HOME": "/vol/data/torch_cache",
         "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
     })
+    .add_local_python_source("dino_relief")
 )
 
 
@@ -465,8 +466,50 @@ def run_zeroshot_dinov2_packs(
     return summary
 
 
+@app.function(
+    image=dino_image,
+    gpu="L40S",
+    timeout=1800,
+    volumes={"/vol/data": vol_data, "/vol/out": vol_out},
+)
+def run_phase2_duel_modal(
+    pack_names: list[str],
+    *,
+    steps: int = 1200,
+    n_pairs: int = 4,
+    img_size: int = 224,
+    seed: int = 42,
+    run_tag: str = "duel_v1",
+) -> dict[str, Any]:
+    """Lance le duel controle Phase 2 (`SpecFreeDINOv2DoRA` vs `ScratchMicroReliefCNN`) sur Modal L40S."""
+    from dino_relief.train_duel import run_duel_training
+
+    res = run_duel_training(
+        packs_dir=Path("/vol/data/packs"),
+        out_dir=Path("/vol/out") / run_tag,
+        pack_names=pack_names,
+        steps=steps,
+        n_pairs=n_pairs,
+        img_size=img_size,
+        seed=seed,
+    )
+    vol_data.commit()
+    vol_out.commit()
+    return res
+
+
 @app.local_entrypoint()
-def main(packs: str = "rock_d8,sneakers_d4,null_flat_glossy_print,null_uniform_weave") -> None:
+def main(
+    mode: str = "zeroshot",
+    packs: str = "rock_d8,sneakers_d4,null_flat_glossy_print,null_uniform_weave",
+    steps: int = 1200,
+    run_tag: str = "duel_v1",
+) -> None:
     pack_list = [p.strip() for p in packs.split(",") if p.strip()]
-    res = run_zeroshot_dinov2_packs.remote(pack_list)
+    if mode == "zeroshot":
+        res = run_zeroshot_dinov2_packs.remote(pack_list)
+    elif mode == "duel":
+        res = run_phase2_duel_modal.remote(pack_list, steps=steps, run_tag=run_tag)
+    else:
+        raise ValueError(f"Mode inconnu : {mode}")
     print(json.dumps(res, indent=2))

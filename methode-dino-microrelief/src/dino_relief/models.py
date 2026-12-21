@@ -49,7 +49,7 @@ class SpecFreeDINOv2DoRA(nn.Module):
         out_dim: int = 128,
         dora_blocks: int = 6,
         rank: int = 8,
-        layers: tuple[int, ...] = (5, 8, 11),
+        layers: tuple[int, ...] = (3, 6, 9, 11),
     ) -> None:
         super().__init__()
         import timm
@@ -70,6 +70,7 @@ class SpecFreeDINOv2DoRA(nn.Module):
         c_in = 768 * len(self.layers)
         # Tete multi-echelles legerement dilatee + branche haute resolution sur M_micro pour affiner les frontieres !
         self.dino_proj = nn.Sequential(
+            nn.Dropout2d(0.10),
             nn.Conv2d(c_in, 256, kernel_size=1, bias=False),
             nn.GroupNorm(16, 256),
             nn.GELU(),
@@ -135,43 +136,43 @@ class _ResDilatedBlock(nn.Module):
 
 
 class ScratchMicroReliefCNN(nn.Module):
-    """Temoin scientifique strict (~2.1 M params entraines depuis zero sur les MEMES cartes `M_micro`).
+    """Temoin scientifique strict (~2.0 M params entraines depuis zero sur les MEMES cartes `M_micro`).
 
     Architecture multi-echelles a pyramide dilatee (champ recepteur ~64 px = ~15 mm en d4)
-    pour verifier honnetement si `dinov2_vitb14_reg` apporte >= +0,02 sur un CNN leger sans poids pre-entraines.
+    a budget de parametres entrainables appaire a `SpecFreeDINOv2DoRA` (~2.1 M params).
     """
 
     def __init__(self, out_dim: int = 128) -> None:
         super().__init__()
         self.stem = nn.Sequential(
-            nn.Conv2d(3, 64, kernel_size=5, stride=2, padding=2, bias=False),
-            nn.GroupNorm(8, 64),
+            nn.Conv2d(3, 48, kernel_size=5, stride=2, padding=2, bias=False),
+            nn.GroupNorm(8, 48),
             nn.GELU(),
-            nn.Conv2d(64, 128, kernel_size=3, stride=2, padding=1, bias=False),
-            nn.GroupNorm(16, 128),
+            nn.Conv2d(48, 80, kernel_size=3, stride=2, padding=1, bias=False),
+            nn.GroupNorm(16, 80),
             nn.GELU(),
         )
-        self.stage1 = nn.Sequential(_ResDilatedBlock(128, 1), _ResDilatedBlock(128, 2))
+        self.stage1 = nn.Sequential(_ResDilatedBlock(80, 1), _ResDilatedBlock(80, 2))
         self.down2 = nn.Sequential(
-            nn.Conv2d(128, 192, kernel_size=3, stride=2, padding=1, bias=False),
-            nn.GroupNorm(16, 192),
+            nn.Conv2d(80, 112, kernel_size=3, stride=2, padding=1, bias=False),
+            nn.GroupNorm(16, 112),
             nn.GELU(),
-            _ResDilatedBlock(192, 1),
-            _ResDilatedBlock(192, 2),
-            _ResDilatedBlock(192, 4),
+            _ResDilatedBlock(112, 1),
+            _ResDilatedBlock(112, 2),
+            _ResDilatedBlock(112, 4),
         )
         self.down3 = nn.Sequential(
-            nn.Conv2d(192, 192, kernel_size=3, stride=2, padding=1, bias=False),
-            nn.GroupNorm(16, 192),
+            nn.Conv2d(112, 128, kernel_size=3, stride=2, padding=1, bias=False),
+            nn.GroupNorm(16, 128),
             nn.GELU(),
-            _ResDilatedBlock(192, 1),
-            _ResDilatedBlock(192, 2),
+            _ResDilatedBlock(128, 1),
+            _ResDilatedBlock(128, 2),
         )
         self.head = nn.Sequential(
-            nn.Conv2d(128 + 192 + 192, 192, kernel_size=3, padding=1, bias=False),
-            nn.GroupNorm(16, 192),
+            nn.Conv2d(80 + 112 + 128, 160, kernel_size=3, padding=1, bias=False),
+            nn.GroupNorm(16, 160),
             nn.GELU(),
-            nn.Conv2d(192, out_dim, kernel_size=1),
+            nn.Conv2d(160, out_dim, kernel_size=1),
         )
 
     def forward(self, m_micro: torch.Tensor) -> torch.Tensor:
@@ -188,67 +189,88 @@ def dense_contrastive_material_loss(
     feats: torch.Tensor,
     mat_labels: torch.Tensor,
     *,
-    temperature: float = 0.12,
-    n_samples: int = 256,
+    is_homog: torch.Tensor | None = None,
+    temperature: float = 0.10,
+    n_samples_per_img: int = 128,
 ) -> torch.Tensor:
-    """Perte contrastive dense supervisee + compacite intra-materiau (favorise un effondrement net sur K=1 homogene).
+    """Perte contrastive globale inter-vues + intra-charte + effondrement strict sur chartes homogenes (K=1).
 
-    `feats`: `[B, D, Hf, Wf]` L2-normalise, `mat_labels`: `[B, H, W]` int64.
+    `feats`: `[B, D, Hf, Wf]` L2-normalise, `mat_labels`: `[B, H, W]` int64 (IDs globaux partages entre vues jumelees!).
+    Force :
+    1. Compacite forte intra-materiau (et penalite x2,5 + quantile 95 % sur les chartes homogenes K=1 pour eliminer
+       totalement la derive positionnelle de DINOv2 sur `rock` et les imprimes plats !).
+    2. SupCon global sur les `B * n_samples_per_img` pixels du lot : rapproche un meme materiau vu sous deux
+       rotations/courbures/rigs P8/albedos noir-blanc differents et repousse tous les autres materiaux du lot !
     """
+    feats = feats.float()
     B, D, Hf, Wf = feats.shape
     lab_ds = F.interpolate(mat_labels.unsqueeze(1).float(), size=(Hf, Wf), mode="nearest").squeeze(1).long()
-    tot_loss = feats.new_tensor(0.0)
-    n_valid = 0
+
+    all_f: list[torch.Tensor] = []
+    all_l: list[torch.Tensor] = []
+    compact_loss = feats.new_tensor(0.0)
+    hom_loss = feats.new_tensor(0.0)
+    n_hom = 0
 
     for b in range(B):
-        fb = feats[b].permute(1, 2, 0).reshape(-1, D)  # [N, D]
+        fb = feats[b].permute(1, 2, 0).reshape(-1, D)
         lb = lab_ds[b].reshape(-1)
+        # Ignorer les pixels hors silhouette (-1)
+        valid = lb >= 0
+        if valid.sum() < 8:
+            continue
+        fb = fb[valid]
+        lb = lb[valid]
         n = fb.shape[0]
-        idx = torch.randperm(n, device=feats.device)[: min(n_samples, n)]
+        idx = torch.randperm(n, device=feats.device)[: min(n_samples_per_img, n)]
         fs = fb[idx]
         ls = lb[idx]
+        all_f.append(fs)
+        all_l.append(ls)
 
-        # Compacite intra-classe explicite (y compris sur les images homogenes K=1!)
-        uniq = torch.unique(ls)
-        compact_loss = feats.new_tensor(0.0)
-        protos = []
-        for u in uniq:
+        # Compacite intra-charte par classe (y compris pire quantile sur charte homogene K=1)
+        uniq_b = torch.unique(ls)
+        for u in uniq_b:
             sel = fs[ls == u]
-            if sel.shape[0] >= 2:
+            if sel.shape[0] >= 4:
                 proto = F.normalize(sel.mean(dim=0, keepdim=True), dim=-1)
-                protos.append(proto)
-                compact_loss = compact_loss + (1.0 - (sel @ proto.T)).mean()
-        compact_loss = compact_loss / max(len(uniq), 1)
+                dists = 1.0 - (sel @ proto.T).squeeze(-1)
+                c_l = dists.mean() + 0.5 * torch.quantile(dists, 0.95)
+                if is_homog is not None and bool(is_homog[b].item()):
+                    hom_loss = hom_loss + c_l
+                    n_hom += 1
+                else:
+                    compact_loss = compact_loss + c_l
 
-        if len(uniq) == 1:
-            # Image homogene (K=1) : minimiser strictement la dispersion interne (y compris imprime 10:1 et noir/blanc!)
-            tot_loss = tot_loss + 1.5 * compact_loss
-            n_valid += 1
-            continue
+    F_all = torch.cat(all_f, dim=0)  # [N_tot, D]
+    L_all = torch.cat(all_l, dim=0)  # [N_tot]
+    N = F_all.shape[0]
 
-        # SupCon par paires + separation de prototypes
-        sim = (fs @ fs.T) / temperature
-        eye = torch.eye(fs.shape[0], device=feats.device, dtype=torch.bool)
-        pos_mask = (ls.unsqueeze(0) == ls.unsqueeze(1)) & ~eye
-        # Stabilite numerique log-softmax hors diagonale
-        sim_masked = sim.masked_fill(eye, -1e9)
-        log_prob = sim_masked - torch.logsumexp(sim_masked, dim=1, keepdim=True)
-        pos_cnt = pos_mask.sum(dim=1)
-        has_pos = pos_cnt > 0
-        if has_pos.any():
-            supcon = -(log_prob * pos_mask.float()).sum(dim=1)[has_pos] / pos_cnt[has_pos].float()
-            loss_b = supcon.mean() + 0.5 * compact_loss
-        else:
-            loss_b = compact_loss
+    # SupCon global sur tout le lot (positifs intra-image + positifs inter-vues jumelees !)
+    sim = (F_all @ F_all.T) / temperature
+    eye = torch.eye(N, device=feats.device, dtype=torch.bool)
+    pos_mask = (L_all.unsqueeze(0) == L_all.unsqueeze(1)) & ~eye
+    sim_masked = sim.masked_fill(eye, -1e9)
+    log_prob = sim_masked - torch.logsumexp(sim_masked, dim=1, keepdim=True)
+    pos_cnt = pos_mask.sum(dim=1)
+    has_pos = pos_cnt > 0
+    supcon = -(log_prob * pos_mask.float()).sum(dim=1)[has_pos] / pos_cnt[has_pos].float()
+    loss_supcon = supcon.mean() if has_pos.any() else feats.new_tensor(0.0)
 
-        if len(protos) >= 2:
-            P = torch.cat(protos, dim=0)  # [K, D]
-            psim = P @ P.T
-            off = ~torch.eye(len(protos), device=feats.device, dtype=torch.bool)
-            # Pousse les materiaux differents vers cos_sim <= 0.15
-            loss_b = loss_b + 0.5 * F.relu(psim[off] - 0.15).mean()
+    # Separation orthogonale des prototypes globaux du lot
+    uniq_all = torch.unique(L_all)
+    protos = []
+    for u in uniq_all:
+        sel = F_all[L_all == u]
+        if sel.shape[0] >= 4:
+            protos.append(F.normalize(sel.mean(dim=0, keepdim=True), dim=-1))
+    proto_loss = feats.new_tensor(0.0)
+    if len(protos) >= 2:
+        P = torch.cat(protos, dim=0)
+        psim = P @ P.T
+        off = ~torch.eye(len(protos), device=feats.device, dtype=torch.bool)
+        proto_loss = F.relu(psim[off] - 0.10).mean()
 
-        tot_loss = tot_loss + loss_b
-        n_valid += 1
-
-    return tot_loss / max(n_valid, 1)
+    loss_c = compact_loss / max(len(uniq_all), 1)
+    loss_h = (hom_loss / max(n_hom, 1)) if n_hom > 0 else feats.new_tensor(0.0)
+    return loss_supcon + 0.6 * proto_loss + 0.8 * loss_c + 2.5 * loss_h

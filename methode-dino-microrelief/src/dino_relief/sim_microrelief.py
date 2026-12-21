@@ -111,12 +111,47 @@ def _procedural_heightfield(
         raw3 = _gaussian_blur_2d(torch.randn((1, 1, h_sz, w_sz), device=device), sigma=5.5)[0, 0]
         z = raw1 + 0.7 * raw2 + 0.4 * raw3
         z = amp * z / (z.std() + 1e-6)
-    else:
+    elif family == 9:
         # Hybride nervure large + grain fin
         ribs = 0.75 * torch.sin(0.5 * k * u)
         fine = _gaussian_blur_2d(torch.randn((1, 1, h_sz, w_sz), device=device), sigma=1.0)[0, 0]
         fine = 0.35 * fine / (fine.std() + 1e-6)
         z = amp * (ribs + fine)
+    elif family == 10:
+        # Maille diamant ouverte double couche (sneaker mesh respirant avec trous profonds)
+        d1 = torch.cos(k * (0.7 * u + 0.7 * v))
+        d2 = torch.cos(k * (0.7 * u - 0.7 * v))
+        holes = torch.clamp(d1 * d2, min=-0.8)
+        sub = 0.25 * torch.sin(2.5 * k * u) * torch.sin(2.5 * k * v)
+        z = amp * (torch.tanh(3.0 * holes) + sub)
+    elif family == 11:
+        # Cuir perfore a points reguliers (trous circulaires sur fond lisse)
+        pu = (u / max(period, 0.5)) - torch.round(u / max(period, 0.5))
+        pv = (v / max(period, 0.5)) - torch.round(v / max(period, 0.5))
+        r_dot = torch.hypot(pu, pv)
+        z = -amp * torch.exp(-((r_dot / 0.24) ** 2))
+    elif family == 12:
+        # Caoutchouc micro-sable tres fin (entre lisse et daim : faible pente haute frequence)
+        raw = torch.randn((1, 1, h_sz, w_sz), device=device)
+        z = (_gaussian_blur_2d(raw, sigma=0.7) - _gaussian_blur_2d(raw, sigma=2.0))[0, 0]
+        z = (0.35 * amp) * z / (z.std() + 1e-6)
+    elif family == 13:
+        # Semelle gaufree / crampons carres (waffle tread)
+        wu = torch.tanh(3.5 * torch.sin(0.65 * k * u))
+        wv = torch.tanh(3.5 * torch.sin(0.65 * k * v))
+        z = amp * 0.5 * (wu + wv)
+    elif family == 14:
+        # Brossage directionnel fin (anisotrope aleatoire : aluminium brosse / nubuck brosse)
+        raw = torch.randn((1, 1, h_sz, w_sz), device=device)
+        # Lissage tres anisotrope en coordonnees image puis rotation approchee
+        b = _gaussian_blur_2d(raw, sigma=0.9)[0, 0]
+        # Modulation par bandes fines orientees u + bruit fin
+        z = 0.6 * torch.sin(1.8 * k * u + 0.5 * b) + 0.4 * b
+        z = amp * 0.6 * z / (z.std() + 1e-6)
+    else:
+        # Tricot ondule / cote fine (ribbed knit upper)
+        wave_v = 0.35 * period * torch.sin(0.6 * k * v)
+        z = amp * (0.7 * torch.sin(k * (u + wave_v)) + 0.3 * torch.cos(2.0 * k * v))
 
     # Facteur de cavite local Omega_cav in [0, 0.60] pour le multi-rebond intra-trame (amortissement x1.9 noir/blanc)
     z_smooth = _gaussian_blur_2d(z.view(1, 1, h_sz, w_sz), sigma=3.0)[0, 0]
@@ -302,6 +337,246 @@ def _f14_gpu_batch(
     c1 = 0.5 + 0.5 * torch.tanh(3.0 * g2)
     c2 = torch.tanh(8.0 * s_shadow)
     return torch.cat([c0, c1, c2], dim=1)  # [B, 3, H, W]
+
+
+def _render_chart_from_specs(
+    specs: list[tuple[int, dict[str, float], float]],
+    mat_map: torch.Tensor,
+    xx: torch.Tensor,
+    yy: torch.Tensor,
+    pas_mm: float,
+    n_leds: int,
+    dev: torch.device,
+    *,
+    force_albedo_range: tuple[float, float] | None = None,
+    extra_theta: float = 0.0,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Rend une vue physique 2,5D (surface courbee + ombres 12 pas + multi-rebonds x1,9 + GGX + F1-4) d'une charte."""
+    import random
+
+    H, W = xx.shape
+    z_all = torch.zeros((H, W), device=dev)
+    cav_all = torch.zeros((H, W), device=dev)
+    rough_all = torch.zeros((H, W), device=dev)
+    flat_mask = torch.zeros((H, W), device=dev, dtype=torch.bool)
+
+    for mid, (fam, base_params, r_val) in enumerate(specs):
+        p = dict(base_params)
+        p["theta"] = base_params["theta"] + extra_theta
+        zm, cm = _procedural_heightfield(fam, xx, yy, p, dev)
+        sel = mat_map == mid
+        z_all = torch.where(sel, zm, z_all)
+        cav_all = torch.where(sel, cm, cav_all)
+        rough_all = torch.where(sel, torch.full_like(rough_all, r_val), rough_all)
+        if fam == 0:
+            flat_mask |= sel
+
+    # Motif d'albedo diffus INDEPENDANT des materiaux (noir 0.08 vs blanc 0.90 pour multi-rebonds x1.9 et imprimes !)
+    if force_albedo_range is not None:
+        lo_a, hi_a = force_albedo_range
+        albedo = torch.full((H, W), random.uniform(lo_a, hi_a), device=dev)
+    else:
+        albedo = torch.full((H, W), random.uniform(0.30, 0.88), device=dev)
+        print_mode = random.randrange(4)
+        if print_mode == 1:
+            cell = random.randint(14, 36)
+            yy_i = torch.arange(H, device=dev).view(-1, 1)
+            xx_i = torch.arange(W, device=dev).view(1, -1)
+            chk = ((yy_i // cell + xx_i // cell) % 2) == 0
+            albedo = torch.where(chk, torch.full_like(albedo, 0.88), torch.full_like(albedo, 0.09))
+        elif print_mode == 2:
+            ang = random.uniform(0.0, math.pi)
+            proj = xx * math.cos(ang) + yy * math.sin(ang)
+            stripe = torch.sin(2.0 * math.pi * proj / random.uniform(8.0, 20.0)) > 0
+            albedo = torch.where(stripe, torch.full_like(albedo, 0.90), torch.full_like(albedo, 0.10))
+        elif print_mode == 3:
+            albedo = torch.where(xx > random.uniform(0.25, 0.75) * W * pas_mm, 0.86, 0.10)
+
+    # Courbure macro douce (simule un objet 3D courbe type rock / sneakers : l'angle de vue varie de +-22 deg sur la charte!)
+    xc = (xx - xx.mean()) / max(float(xx.max() - xx.min()), 1.0)
+    yc = (yy - yy.mean()) / max(float(yy.max() - yy.min()), 1.0)
+    curv_x = random.uniform(-0.35, 0.35)
+    curv_y = random.uniform(-0.35, 0.35)
+    dz_dx = (torch.roll(z_all, -1, dims=1) - torch.roll(z_all, 1, dims=1)) / (2.0 * pas_mm) + curv_x * xc
+    dz_dy = (torch.roll(z_all, -1, dims=0) - torch.roll(z_all, 1, dims=0)) / (2.0 * pas_mm) + curv_y * yc
+    n_true = F.normalize(torch.stack([-dz_dx, -dz_dy, torch.ones_like(z_all)], dim=-1), dim=-1)
+
+    # Orientation vue aleatoire 0..38 deg + erreur lisse normale maillage +-4 deg
+    tilt_v = math.radians(random.uniform(0.0, 38.0))
+    phi_v = random.uniform(0.0, 2.0 * math.pi)
+    v_vec = torch.tensor([
+        math.sin(tilt_v) * math.cos(phi_v),
+        math.sin(tilt_v) * math.sin(phi_v),
+        math.cos(tilt_v),
+    ], device=dev)
+    err_t = math.radians(random.uniform(-4.0, 4.0))
+    err_p = random.uniform(0.0, 2.0 * math.pi)
+    n_mesh = F.normalize(torch.tensor([
+        math.sin(err_t) * math.cos(err_p),
+        math.sin(err_t) * math.sin(err_p),
+        math.cos(err_t),
+    ], device=dev), dim=0)
+
+    # Rig P8 aleatoire de n_leds lumieres autour de v_vec
+    m_cur = n_leds
+    phis_l = torch.linspace(0.0, 2.0 * math.pi, m_cur + 1, device=dev)[:-1] + torch.empty(m_cur, device=dev).uniform_(-0.15, 0.15)
+    thetas_l = torch.deg2rad(torch.empty(m_cur, device=dev).uniform_(16.0, 50.0))
+    up_ref = torch.tensor([0.0, 1.0, 0.0], device=dev) if abs(v_vec[1].item()) < 0.9 else torch.tensor([1.0, 0.0, 0.0], device=dev)
+    b1 = F.normalize(torch.cross(up_ref, v_vec, dim=0), dim=0)
+    b2 = torch.cross(v_vec, b1, dim=0)
+    l_dirs = (
+        torch.sin(thetas_l).unsqueeze(-1) * (torch.cos(phis_l).unsqueeze(-1) * b1 + torch.sin(phis_l).unsqueeze(-1) * b2)
+        + torch.cos(thetas_l).unsqueeze(-1) * v_vec
+    )
+    l_dirs[:, 2] = l_dirs[:, 2].clamp(min=0.25)
+    l_dirs = F.normalize(l_dirs, dim=-1)
+
+    vis = _raymarch_height_shadows(z_all.unsqueeze(0), l_dirs.unsqueeze(0), pas_mm, n_steps=10)[0]
+
+    nl_t = (n_true.unsqueeze(0) * l_dirs.view(m_cur, 1, 1, 3)).sum(dim=-1).clamp(min=0.0)
+    e_dir = vis * nl_t
+    e_bar = _gaussian_blur_2d(e_dir.unsqueeze(0), sigma=3.5)[0]
+    cav_bar = _gaussian_blur_2d(cav_all.view(1, 1, H, W), sigma=3.5)[0, 0]
+    multi_bounce = albedo * cav_all * (albedo * e_bar) / (1.0 - albedo * cav_bar).clamp(min=0.25)
+    diff = albedo * e_dir + multi_bounce
+
+    h_vec = F.normalize(l_dirs + v_vec.unsqueeze(0), dim=-1)
+    nh_t = (n_true.unsqueeze(0) * h_vec.view(m_cur, 1, 1, 3)).sum(dim=-1).clamp(min=0.0)
+    a_ggx = (rough_all * rough_all).clamp(min=1e-4)
+    a2 = a_ggx * a_ggx
+    denom = math.pi * (nh_t * nh_t * (a2.unsqueeze(0) - 1.0) + 1.0) ** 2
+    spec = (0.045 * a2.unsqueeze(0) / denom.clamp(min=1e-6)) * e_dir
+
+    gain_res = torch.exp(torch.randn(m_cur, device=dev) * 0.025).view(m_cur, 1, 1)
+    E_led = torch.full((m_cur,), 0.25, device=dev)
+    lum = gain_res * E_led.view(m_cur, 1, 1) * (diff + spec)
+    noise_scale = random.uniform(0.005, 0.022)
+    lum = (lum + torch.randn_like(lum) * (noise_scale * torch.sqrt(lum.clamp(min=1e-4) + 1e-3))).clamp(min=0.0)
+
+    m_micro = _f14_gpu_batch(
+        lum.unsqueeze(0),
+        E_led.unsqueeze(0),
+        l_dirs.unsqueeze(0),
+        n_mesh.unsqueeze(0),
+        v_vec.unsqueeze(0),
+        pas_mm=pas_mm,
+    )[0]
+    return m_micro, flat_mask
+
+
+def sample_twin_procedural_batch(
+    n_pairs: int = 4,
+    img_size: int = 224,
+    *,
+    n_leds: int = 24,
+    device: torch.device | str = "cuda",
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Genere `2 * n_pairs` chartes jumelees (meme materiau vu sous 2 rotations/albedos/rigs P8/courbures differents!).
+
+    Retourne `(m_micro [2*n_pairs, 3, H, W], global_mat_id [2*n_pairs, H, W], is_homog [2*n_pairs])`.
+    Les identifiants `global_mat_id` sont partages entre jumeaux (positifs inter-vues/noir-blanc/rotation) et
+    distincts entre scenes (negatifs globaux sur tout le lot -> espace metrique global sans derive positionnelle!).
+    """
+    import random
+
+    dev = torch.device(device)
+    H = W = int(img_size)
+    m_list: list[torch.Tensor] = []
+    gid_list: list[torch.Tensor] = []
+    hom_list: list[bool] = []
+    next_gid = 0
+
+    for pair_idx in range(n_pairs):
+        # 25 % de chartes homogenes (K=1, y compris imprime plat brillant/satine et roche fBm) pour ecraser la derive !
+        is_hom = (pair_idx == 0) or (random.random() < 0.25)
+        k_mat = 1 if is_hom else random.randint(2, 4)
+
+        pas_mm = random.uniform(0.18, 0.50)  # couvre d4 sneakers (0.22) et d8 rock (0.48) !
+        yy, xx = torch.meshgrid(
+            torch.arange(H, device=dev, dtype=torch.float32) * pas_mm,
+            torch.arange(W, device=dev, dtype=torch.float32) * pas_mm,
+            indexing="ij",
+        )
+
+        # Tirer k_mat specifications materielles distinctes parmi les 16 familles procedurales
+        fams = random.sample(range(16), k_mat)
+        specs: list[tuple[int, dict[str, float], float]] = []
+        for fam in fams:
+            params = {
+                "theta": random.uniform(0.0, math.pi),
+                "period_mm": random.uniform(0.40, 3.20),
+                "amp_mm": random.uniform(0.015, 0.34),
+                "asym": random.uniform(0.65, 1.45),
+                "sharp": random.uniform(1.2, 4.8),
+            }
+            r_val = random.choice([random.uniform(0.08, 0.20), random.uniform(0.30, 0.50), random.uniform(0.55, 0.85)])
+            specs.append((fam, params, r_val))
+
+        # Partition Voronoi pour Vue A et partition independante pour Vue B (casse tout raccourci positionnel!)
+        for view_idx in range(2):
+            if k_mat == 1:
+                mat_map = torch.zeros((H, W), device=dev, dtype=torch.long)
+            else:
+                n_seeds = random.randint(k_mat, k_mat + 4)
+                sx = torch.rand(n_seeds, device=dev) * (W * pas_mm)
+                sy = torch.rand(n_seeds, device=dev) * (H * pas_mm)
+                d2 = (xx.unsqueeze(-1) - sx.view(1, 1, -1)) ** 2 + (yy.unsqueeze(-1) - sy.view(1, 1, -1)) ** 2
+                vor = d2.argmin(dim=-1)
+                seed_to_mat = torch.tensor(
+                    [i if i < k_mat else random.randrange(k_mat) for i in range(n_seeds)],
+                    device=dev,
+                    dtype=torch.long,
+                )
+                mat_map = seed_to_mat[vor]
+
+            # Pour les paires : une vue claire (blanc 0.85) et une vue sombre (noir 0.10) 40 % du temps (amortissement x1.9!)
+            albedo_rng = None
+            if random.random() < 0.40:
+                albedo_rng = (0.08, 0.16) if view_idx == 0 else (0.78, 0.92)
+
+            extra_th = 0.0 if view_idx == 0 else random.uniform(0.3, math.pi - 0.3)
+            m_img, _ = _render_chart_from_specs(
+                specs,
+                mat_map,
+                xx,
+                yy,
+                pas_mm,
+                n_leds=n_leds,
+                dev=dev,
+                force_albedo_range=albedo_rng,
+                extra_theta=extra_th,
+            )
+
+            # 45 % du temps : appliquer une silhouette ovale realiste (comme rock/sneakers dans sa bbox) avec fond neutre/floute
+            # afin que l'attention globale de DINOv2 devienne 100 % insensible aux bords de silhouette !
+            gid_view = mat_map + next_gid
+            if random.random() < 0.45:
+                cy = random.uniform(0.40, 0.60) * H
+                cx = random.uniform(0.40, 0.60) * W
+                ry = random.uniform(0.32, 0.48) * H
+                rx = random.uniform(0.32, 0.48) * W
+                yi = torch.arange(H, device=dev, dtype=torch.float32).view(-1, 1)
+                xi = torch.arange(W, device=dev, dtype=torch.float32).view(1, -1)
+                inside = (((yi - cy) / ry) ** 2 + ((xi - cx) / rx) ** 2) <= 1.0
+                if inside.sum() > 0.25 * H * W:
+                    # Remplissage hors silhouette proche du bord (flou fort + neutre) et etiquettes = -1 hors masque
+                    bg = _gaussian_blur_2d(m_img.unsqueeze(0), sigma=8.0)[0]
+                    neutral = torch.tensor([0.5, 0.5, 0.0], device=dev).view(3, 1, 1)
+                    bg = 0.5 * bg + 0.5 * neutral
+                    m_img = torch.where(inside.unsqueeze(0), m_img, bg)
+                    gid_view = torch.where(inside, gid_view, torch.full_like(gid_view, -1))
+
+            m_list.append(m_img)
+            gid_list.append(gid_view)
+            hom_list.append(is_hom)
+
+        next_gid += k_mat
+
+    return (
+        torch.stack(m_list, dim=0),
+        torch.stack(gid_list, dim=0),
+        torch.tensor(hom_list, device=dev, dtype=torch.bool),
+    )
 
 
 def sample_procedural_batch(

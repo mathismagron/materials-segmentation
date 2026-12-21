@@ -307,15 +307,53 @@ def evaluate_zeroshot_run(
     reg_mode: str = "geomicro",
     feat_suffix: str = "multi",
     safety_factor: float = 1.25,
+    extra_feats_dir: Path | None = None,
+    linkage_mode: str = "average",
 ) -> dict[str, Any]:
     """Calibre K EXCLUSIVEMENT sur `rock` + temoins nuls externes, predit sous `AUDIT_GUARD`, puis note via `donnees.evaluation`."""
     out_dir.mkdir(parents=True, exist_ok=True)
-    results: dict[str, Any] = {"reg_mode": reg_mode, "feat_suffix": feat_suffix, "safety_factor": safety_factor, "views": {}}
+    results: dict[str, Any] = {
+        "reg_mode": reg_mode,
+        "feat_suffix": feat_suffix,
+        "safety_factor": safety_factor,
+        "linkage_mode": linkage_mode,
+        "views": {},
+    }
+    f_extra = extra_feats_dir or feats_dir
+
+    # Statistiques de centrage WPHC calculees EXCLUSIVEMENT sur les objets temoins nuls (jamais sur sneakers !)
+    wphc_mu: np.ndarray | None = None
+    wphc_sd: np.ndarray | None = None
+    if feat_suffix in ("wphc_cal", "dora_dino_wphc", "scratch_cnn_wphc"):
+        cal_rows = []
+        for pname, p_vtag in (("rock_d8", "v8"), ("null_flat_glossy_print", "v1"), ("null_uniform_weave", "v1")):
+            with np.load(feats_dir / f"{pname}_wphc.npz") as fw:
+                cal_rows.append(fw[f"{p_vtag}_{reg_mode}_wphc"].astype(np.float64))
+        w_all = np.vstack(cal_rows)
+        wphc_mu = w_all.mean(axis=0)
+        wphc_sd = np.maximum(w_all.std(axis=0), 0.15)
+
+    def _load_wphc_cal(pname: str, p_vtag: str) -> np.ndarray:
+        assert wphc_mu is not None and wphc_sd is not None
+        with np.load(feats_dir / f"{pname}_wphc.npz") as fw:
+            z = (fw[f"{p_vtag}_{reg_mode}_wphc"].astype(np.float64) - wphc_mu) / wphc_sd
+            return l2_normalize_rows(np.hstack([z, np.full((len(z), 1), 3.0)]))
 
     def _load_feat(pname: str, p_vtag: str) -> np.ndarray:
         if feat_suffix == "wphc":
             with np.load(feats_dir / f"{pname}_wphc.npz") as ft:
                 return ft[f"{p_vtag}_{reg_mode}_wphc"].astype(np.float64)
+        if feat_suffix == "wphc_cal":
+            return _load_wphc_cal(pname, p_vtag)
+        if feat_suffix in ("dora_dino", "scratch_cnn"):
+            with np.load(f_extra / f"{pname}_{feat_suffix}.npz") as ft:
+                return l2_normalize_rows(ft[f"{p_vtag}_{reg_mode}_{feat_suffix}"].astype(np.float64))
+        if feat_suffix in ("dora_dino_wphc", "scratch_cnn_wphc"):
+            base_tag = feat_suffix.replace("_wphc", "")
+            with np.load(f_extra / f"{pname}_{base_tag}.npz") as ft:
+                f1 = l2_normalize_rows(ft[f"{p_vtag}_{reg_mode}_{base_tag}"].astype(np.float64))
+            f2 = _load_wphc_cal(pname, p_vtag)
+            return l2_normalize_rows(np.hstack([f1, 0.55 * f2]))
         if feat_suffix == "dino_wphc":
             with np.load(feats_dir / f"{pname}_dino.npz") as fd, np.load(feats_dir / f"{pname}_wphc.npz") as fw:
                 f1 = l2_normalize_rows(fd[f"{p_vtag}_{reg_mode}_multi"].astype(np.float64))
@@ -334,6 +372,7 @@ def evaluate_zeroshot_run(
                 ("null_uniform_weave", "v1"),
             ]
             null_meas = []
+            null_data = []
             null_details = {}
             for pname, p_vtag in null_packs:
                 with np.load(packs_dir / f"{pname}.npz") as pk:
@@ -341,11 +380,14 @@ def evaluate_zeroshot_run(
                     areas = pk[f"reg_{reg_mode}_areas"].astype(np.float64)
                     edges = pk[f"reg_{reg_mode}_edges"].astype(np.int32)
                     elen = pk[f"reg_{reg_mode}_edge_len"].astype(np.float64)
-                    m = measure_null_macro_separation(f_dino, areas, edges, elen)
+                    m = measure_null_macro_separation(f_dino, areas, edges, elen, linkage_mode=linkage_mode)
                     null_meas.append(m)
+                    null_data.append((f_dino, areas, edges, elen))
                     null_details[pname] = m
 
-            cfg = calibrate_clustering_from_nulls(null_meas, safety_factor=safety_factor)
+            cfg = calibrate_clustering_from_nulls(
+                null_meas, safety_factor=safety_factor, null_datasets=null_data, linkage_mode=linkage_mode
+            )
             predictions[v_tag] = {
                 "calibration": {
                     "nulls": null_details,
@@ -425,13 +467,19 @@ def main() -> None:
     p_ext.add_argument("--n-views", type=int, default=8)
     p_ext.add_argument("--force", action="store_true")
 
-    p_ev = sub.add_parser("eval-zeroshot", help="Calibre sur temoins nuls et evalue les descripteurs DINOv2 zero-shot")
+    p_ev = sub.add_parser("eval-zeroshot", help="Calibre sur temoins nuls et evalue les descripteurs micro-relief")
     p_ev.add_argument("--packs-dir", type=Path, default=Path("runs/phase1/packs"))
-    p_ev.add_argument("--feats-dir", type=Path, default=Path("runs/phase1/feats"))
+    p_ev.add_argument("--feats-dir", type=Path, default=Path("runs/phase1/feats/zeroshot_feats"))
+    p_ev.add_argument("--extra-feats-dir", type=Path, default=None)
     p_ev.add_argument("--out-dir", type=Path, default=Path("runs/phase1/eval"))
     p_ev.add_argument("--reg-mode", default="geomicro", choices=("geo", "geomicro"))
-    p_ev.add_argument("--feat-suffix", default="multi", choices=("multi", "last", "wphc", "dino_wphc"))
+    p_ev.add_argument(
+        "--feat-suffix",
+        default="multi",
+        choices=("multi", "last", "wphc", "wphc_cal", "dino_wphc", "dora_dino", "scratch_cnn", "dora_dino_wphc", "scratch_cnn_wphc"),
+    )
     p_ev.add_argument("--safety-factor", type=float, default=1.25)
+    p_ev.add_argument("--linkage-mode", default="average", choices=("ward_cos", "average"))
 
     p_wp = sub.add_parser("extract-wphc", help="Extrait les descripteurs WPHC (0 param) depuis les packs F1-4")
     p_wp.add_argument("--packs-dir", type=Path, default=Path("runs/phase1/packs"))
@@ -463,6 +511,8 @@ def main() -> None:
             reg_mode=args.reg_mode,
             feat_suffix=args.feat_suffix,
             safety_factor=args.safety_factor,
+            extra_feats_dir=args.extra_feats_dir,
+            linkage_mode=args.linkage_mode,
         )
         print(json.dumps(res, indent=2))
 
