@@ -70,7 +70,9 @@ def _nom_cache(objet: str, tier: str, n_vues: int, suffixe: str = "") -> str:
 def cmd_extraire(args: argparse.Namespace) -> None:
     cache_dir = Path(args.cache_dir)
     cache_dir.mkdir(parents=True, exist_ok=True)
-    cibles = SCENES_PHASE1
+    cibles = list(SCENES_PHASE1)
+    if args.avec_sneakers:
+        cibles.append(("martine", "sneakers", "d4"))
     if args.scenes:
         filtre = set(args.scenes)
         cibles = [s for s in SCENES_PHASE1 if s[1] in filtre]
@@ -183,7 +185,9 @@ def cmd_predire(args: argparse.Namespace) -> None:
         if filtre and objet not in filtre:
             continue
         cibles.append((jeu, objet, tier, ""))
-    if filtre and "sneakers" in filtre:
+    if (not filtre and (cache_dir / _nom_cache("sneakers", "d4", args.n_vues)).exists()) or (
+        filtre and "sneakers" in filtre
+    ):
         cibles.append(("martine", "sneakers", "d4", ""))
     if (not filtre or "s03_croisement" in filtre) and (
         cache_dir / _nom_cache("s03_croisement", "d8", args.n_vues, suffixe="recol")
@@ -344,6 +348,7 @@ def main() -> None:
     p_ext.add_argument("--ray-backend", default="auto", choices=("auto", "embree", "gpu", "cpu"))
     p_ext.add_argument("--scenes", nargs="*")
     p_ext.add_argument("--avec-recoloration", action="store_true", default=True)
+    p_ext.add_argument("--avec-sneakers", action="store_true")
     p_ext.add_argument("--force", action="store_true")
 
     p_cal = sub.add_parser("calibrer")

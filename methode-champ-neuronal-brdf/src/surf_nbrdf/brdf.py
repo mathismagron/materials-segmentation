@@ -25,6 +25,7 @@ import math
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from torch.utils.checkpoint import checkpoint as _torch_checkpoint
 
 
 def _ggx_d_aniso(
@@ -150,10 +151,16 @@ class MultiLobeSurfNBRDF(nn.Module):
         self.log_c_illum = nn.Parameter(torch.log(c_illum_init.clamp_min(1e-3)))
 
         # Initialisation propre des rugosites de base (echelle logarithmique en alpha = r^2)
-        r_diel = torch.tensor([0.05, 0.09, 0.14, 0.22, 0.34, 0.50, 0.70, 0.88], dtype=torch.float32)
-        if n_diel != len(r_diel):
-            r_diel = torch.exp(torch.linspace(math.log(0.05), math.log(0.88), n_diel))
-        r_met = torch.tensor([0.08, 0.18, 0.28, 0.18], dtype=torch.float32)
+        if n_diel == 12:
+            r_diel = torch.tensor(
+                [0.04, 0.065, 0.10, 0.14, 0.20, 0.28, 0.38, 0.50, 0.62, 0.74, 0.84, 0.92],
+                dtype=torch.float32,
+            )
+        elif n_diel == 8:
+            r_diel = torch.tensor([0.05, 0.09, 0.14, 0.22, 0.34, 0.50, 0.70, 0.88], dtype=torch.float32)
+        else:
+            r_diel = torch.exp(torch.linspace(math.log(0.04), math.log(0.92), max(1, n_diel)))[:n_diel]
+        r_met = torch.tensor([0.08, 0.20, 0.18, 0.26], dtype=torch.float32)
         if n_met != len(r_met):
             r_met = torch.exp(torch.linspace(math.log(0.08), math.log(0.35), max(1, n_met)))[:n_met]
         alpha0 = torch.cat([r_diel * r_diel, r_met * r_met]) if n_met > 0 else (r_diel * r_diel)
@@ -166,22 +173,24 @@ class MultiLobeSurfNBRDF(nn.Module):
         self.f0_diel_raw = nn.Parameter(torch.full((max(1, n_diel),), -1.0))  # ~0.041
         met_init = torch.zeros((max(1, n_met), 3), dtype=torch.float32)
         if n_met >= 1:
-            met_init[0] = torch.tensor([0.0, 0.0, 0.0])  # metal neutre poli (~0.75)
+            met_init[0] = torch.tensor([0.0, 0.0, 0.0])  # metal neutre poli (~0.76)
         if n_met >= 2:
-            met_init[1] = torch.tensor([-0.3, -0.3, -0.3])  # acier / alu brosse (~0.62)
+            met_init[1] = torch.tensor([-0.55, -0.55, -0.55])  # acier / alu brosse (~0.58)
         if n_met >= 3:
-            met_init[2] = torch.tensor([0.8, 0.0, -1.2])  # or / laiton chaud (R > G >> B)
+            # Or chaud : F0 ~ [1.00, 0.72, 0.30] -> p = [0.69, 0.47, 0.14] -> logit ~ [0.80, -0.12, -1.80]
+            met_init[2] = torch.tensor([0.80, -0.12, -1.80])
         if n_met >= 4:
-            met_init[3] = torch.tensor([0.4, -0.2, -0.8])  # cuivre / laiton secondaire
+            # Laiton / bronze : F0 ~ [0.90, 0.74, 0.42] -> p = [0.61, 0.48, 0.23] -> logit ~ [0.45, -0.06, -1.18]
+            met_init[3] = torch.tensor([0.45, -0.06, -1.18])
         self.f0_met_raw = nn.Parameter(met_init)
 
-        # Deuxieme lobe GGX large (utile pour aluminium brosse `moka_pot`, clearcoat)
-        self.w2_raw = nn.Parameter(torch.full((self.n_slots,), -3.0))  # ~0.05 au depart
+        # Deuxieme lobe GGX large (demarre quasi nul pour GGX exact au pas 0; croit si metal brosse / clearcoat)
+        self.w2_raw = nn.Parameter(torch.full((self.n_slots,), -6.0))
         self.d_eta2_raw = nn.Parameter(torch.full((self.n_slots,), 1.0))  # plus large que lobe 1
 
-        # Anisotropie GGX (bornee dans [-0.65, 0.65]) et Sheen Charlie textile
+        # Anisotropie GGX (bornee dans [-0.65, 0.65]) et Sheen Charlie textile (quasi nul au pas 0)
         self.aniso_raw = nn.Parameter(torch.zeros(self.n_slots))
-        self.w_sheen_raw = nn.Parameter(torch.full((self.n_slots,), -4.0))
+        self.w_sheen_raw = nn.Parameter(torch.full((self.n_slots,), -6.0))
         self.a_sheen_raw = nn.Parameter(torch.zeros(self.n_slots))
 
         # Parametres diffus par slot dielectrique : Oren-Nayar `sigma_ON` et attenuation Principled `c_fresnel`
@@ -222,6 +231,7 @@ class MultiLobeSurfNBRDF(nn.Module):
         slot_indices: torch.Tensor | None = None,
         use_u: bool = True,
         detach_u: bool = False,
+        surfel_slice: slice | None = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """Predit `(s_spec [R, K_sel, T, 3], phi_diff [R, K_sel, T])` en unites normalisees `I / E`.
 
@@ -263,11 +273,13 @@ class MultiLobeSurfNBRDF(nn.Module):
         is_met = self.is_metal[idx]  # [Ks]
 
         # Champ de rugosite non borne `u_i` (centre implicitement par regularisation)
+        n_r = int(nl.shape[0])
         if use_u:
-            u = self.u_field.detach() if detach_u else self.u_field  # [R]
-            log_alpha = eta_k.unsqueeze(0) + u.unsqueeze(1)  # [R, Ks]
+            u_all = self.u_field if surfel_slice is None else self.u_field[surfel_slice]
+            u = u_all.detach() if detach_u else u_all  # [R_chunk]
+            log_alpha = eta_k.unsqueeze(0) + u.unsqueeze(1)  # [R_chunk, Ks]
         else:
-            log_alpha = eta_k.unsqueeze(0).expand(self.n_surfels, -1)
+            log_alpha = eta_k.unsqueeze(0).expand(n_r, -1)
         alpha = torch.exp(log_alpha.clamp(-7.5, -0.02))  # [R, Ks] in [5.5e-4, 0.98]
 
         # Anisotropie ponderee par la force directionnelle locale (isotrope sur surfaces lisses)
@@ -338,7 +350,7 @@ class MultiLobeSurfNBRDF(nn.Module):
         phi_diff = nl_3 * att_p * on_mod + beta_dd * e_dd_gray.unsqueeze(1)
         return s_spec, phi_diff
 
-    def compute_slot_nll(
+    def _compute_slot_nll_chunk(
         self,
         y_obs: torch.Tensor,
         w_geom: torch.Tensor,
@@ -347,24 +359,19 @@ class MultiLobeSurfNBRDF(nn.Module):
         sat_floor: torch.Tensor,
         geom: dict[str, torch.Tensor],
         sigma_noise: torch.Tensor,
-        micro_feat: torch.Tensor | None = None,
-        micro_gate: torch.Tensor | None = None,
-        slot_indices: torch.Tensor | None = None,
-        use_u: bool = True,
-        detach_u: bool = False,
-        rho_given: torch.Tensor | None = None,
-        nu: float = 4.0,
-        relief_weight: float = 0.25,
+        micro_feat: torch.Tensor | None,
+        micro_gate: torch.Tensor | None,
+        slot_indices: torch.Tensor | None,
+        use_u: bool,
+        detach_u: bool,
+        rho_given: torch.Tensor | None,
+        nu: float,
+        relief_weight: float,
+        surfel_slice: slice | None = None,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-        """Calcule la NLL robuste Student-t + Tobit par `(surfel, slot)` `[R, Ks]` avec VarPro exact.
-
-        - Si `rho_given` est `None` (sur `D_fit`), `rho_hat [R, Ks, 3]` est estime analytiquement par
-          Projection Variable sur les observations valides non saturees de `obs_mask`.
-        - Si `rho_given` est fourni (evaluation hors echantillon sur `D_val` avec `rho` gele depuis `D_fit`),
-          aucun refit d'albedo n'est fait sur `D_val` !
-        - Renvoie `(nll_surfel_slot [R, Ks], nll_per_obs [R, Ks, T], rho_hat [R, Ks, 3])`.
-        """
-        s_spec, phi_diff = self.predict_slots(geom, slot_indices=slot_indices, use_u=use_u, detach_u=detach_u)
+        s_spec, phi_diff = self.predict_slots(
+            geom, slot_indices=slot_indices, use_u=use_u, detach_u=detach_u, surfel_slice=surfel_slice
+        )
         idx = torch.arange(self.n_slots, device=y_obs.device) if slot_indices is None else slot_indices
         is_met = self.is_metal[idx]  # [Ks]
 
@@ -390,7 +397,7 @@ class MultiLobeSurfNBRDF(nn.Module):
 
         y_pred = s_spec + rho_hat.unsqueeze(2) * phi_diff.unsqueeze(-1)  # [R, Ks, T, 3]
 
-        # Residus ponderes geometriquement sur observations non saturees -> Student-t(nu=4)
+        # Residus ponderes geometriquement sur observations non saturees -> Student-t
         # Note : normalise par sigma_noise scalaire d'objet (STRICTEMENT independant de l'albedo du surfel!)
         inv_sig = 1.0 / sigma_noise.clamp_min(1e-4)
         res_u = (y_obs.unsqueeze(1) - y_pred) * w_u.unsqueeze(-1) * inv_sig  # [R, Ks, T, 3]
@@ -418,6 +425,76 @@ class MultiLobeSurfNBRDF(nn.Module):
             nll_surf = nll_surf + relief_weight * micro_gate.unsqueeze(1) * nll_t
 
         return nll_surf, nll_per_obs, rho_hat
+
+    def compute_slot_nll(
+        self,
+        y_obs: torch.Tensor,
+        w_geom: torch.Tensor,
+        obs_mask: torch.Tensor,
+        sat_mask: torch.Tensor,
+        sat_floor: torch.Tensor,
+        geom: dict[str, torch.Tensor],
+        sigma_noise: torch.Tensor,
+        micro_feat: torch.Tensor | None = None,
+        micro_gate: torch.Tensor | None = None,
+        slot_indices: torch.Tensor | None = None,
+        use_u: bool = True,
+        detach_u: bool = False,
+        rho_given: torch.Tensor | None = None,
+        nu: float = 4.0,
+        relief_weight: float = 0.25,
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        """Calcule la NLL robuste Student-t + Tobit par `(surfel, slot)` `[R, Ks]` avec VarPro exact.
+
+        Decoupe automatiquement en lots sur `R` avec checkpointing si `R * Ks * T > 45M` (garantit
+        `< 12 Go` VRAM meme sur `sneakers` d4 `28 000` surfels x `16` slots x `240` rayons !).
+        """
+        n_r = int(y_obs.shape[0])
+        n_t = int(y_obs.shape[1])
+        n_k = int(len(slot_indices)) if slot_indices is not None else self.n_slots
+        if n_r * n_k * n_t <= 45_000_000:
+            return self._compute_slot_nll_chunk(
+                y_obs, w_geom, obs_mask, sat_mask, sat_floor, geom, sigma_noise,
+                micro_feat, micro_gate, slot_indices, use_u, detach_u, rho_given, nu, relief_weight, None,
+            )
+
+        chunk_r = max(1024, int(32_000_000 // max(n_k * n_t, 1)))
+        surf_list, obs_list, rho_list = [], [], []
+        for s0 in range(0, n_r, chunk_r):
+            s1 = min(n_r, s0 + chunk_r)
+            sl = slice(s0, s1)
+            g_sl = {k: v[sl] for k, v in geom.items()}
+            mf_sl = micro_feat[sl] if micro_feat is not None else None
+            mg_sl = micro_gate[sl] if micro_gate is not None else None
+            rg_sl = rho_given[sl] if rho_given is not None else None
+            if torch.is_grad_enabled():
+                def _run_ck(
+                    _eta_req: torch.Tensor,
+                    y_c: torch.Tensor,
+                    w_c: torch.Tensor,
+                    _sl: slice = sl,
+                    _g: dict[str, torch.Tensor] = g_sl,
+                    _om: torch.Tensor = obs_mask[sl],
+                    _sm: torch.Tensor = sat_mask[sl],
+                    _sf: torch.Tensor = sat_floor[sl],
+                    _mf: torch.Tensor | None = mf_sl,
+                    _mg: torch.Tensor | None = mg_sl,
+                    _rg: torch.Tensor | None = rg_sl,
+                ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+                    return self._compute_slot_nll_chunk(
+                        y_c, w_c, _om, _sm, _sf, _g, sigma_noise,
+                        _mf, _mg, slot_indices, use_u, detach_u, _rg, nu, relief_weight, _sl,
+                    )
+                ns, no, rh = _torch_checkpoint(_run_ck, self.eta, y_obs[sl], w_geom[sl], use_reentrant=False)
+            else:
+                ns, no, rh = self._compute_slot_nll_chunk(
+                    y_obs[sl], w_geom[sl], obs_mask[sl], sat_mask[sl], sat_floor[sl], g_sl, sigma_noise,
+                    mf_sl, mg_sl, slot_indices, use_u, detach_u, rg_sl, nu, relief_weight, sl,
+                )
+            surf_list.append(ns)
+            obs_list.append(no)
+            rho_list.append(rh)
+        return torch.cat(surf_list, dim=0), torch.cat(obs_list, dim=0), torch.cat(rho_list, dim=0)
 
 
 def precalculer_geometrie_gpu(cache: dict, device: torch.device) -> dict[str, torch.Tensor]:
@@ -489,7 +566,7 @@ def precalculer_geometrie_gpu(cache: dict, device: torch.device) -> dict[str, to
     om_td2 = (1.0 - cos_td) ** 2
     nl_nv = nl * nv
 
-    sat_mask = sat_frac >= 0.25
+    sat_mask = sat_frac >= 0.05
 
     return {
         "y_obs": y_obs,

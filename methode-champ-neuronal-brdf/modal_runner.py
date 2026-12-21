@@ -47,6 +47,7 @@ def _run_pipeline(
     do_calibrate: bool,
     do_predict: bool,
     sans_nuls: bool,
+    cache_subdir: str = "cache",
 ) -> dict:
     import json
     import sys
@@ -69,7 +70,7 @@ def _run_pipeline(
         flush=True,
     )
 
-    cache_dir = Path("/data/cache")
+    cache_dir = Path("/data") / cache_subdir
     out_dir = Path("/out") / run_name
     pred_dir = out_dir / "predictions"
     pred_dir.mkdir(parents=True, exist_ok=True)
@@ -122,7 +123,9 @@ def _run_pipeline(
             if filtre and objet not in filtre:
                 continue
             cibles.append((jeu, objet, tier, ""))
-        if filtre and "sneakers" in filtre:
+        if (not filtre and (cache_dir / _nom_cache("sneakers", "d4", n_vues)).exists()) or (
+            filtre and "sneakers" in filtre
+        ):
             cibles.append(("martine", "sneakers", "d4", ""))
         if (not filtre or "s03_croisement" in filtre) and (
             cache_dir / _nom_cache("s03_croisement", "d8", n_vues, suffixe="recol")
@@ -208,14 +211,15 @@ def run_t4(
     do_calibrate: bool = True,
     do_predict: bool = True,
     sans_nuls: bool = False,
+    cache_subdir: str = "cache",
 ) -> dict:
-    return _run_pipeline(run_name, n_vues, steps_stage1, steps_polish, scenes_csv, do_calibrate, do_predict, sans_nuls)
+    return _run_pipeline(run_name, n_vues, steps_stage1, steps_polish, scenes_csv, do_calibrate, do_predict, sans_nuls, cache_subdir)
 
 
 @app.function(
     image=image,
     gpu="L40S",
-    timeout=2400,
+    timeout=3600,
     volumes={"/data": data_vol, "/out": out_vol},
 )
 def run_l40s(
@@ -227,8 +231,9 @@ def run_l40s(
     do_calibrate: bool = True,
     do_predict: bool = True,
     sans_nuls: bool = False,
+    cache_subdir: str = "cache",
 ) -> dict:
-    return _run_pipeline(run_name, n_vues, steps_stage1, steps_polish, scenes_csv, do_calibrate, do_predict, sans_nuls)
+    return _run_pipeline(run_name, n_vues, steps_stage1, steps_polish, scenes_csv, do_calibrate, do_predict, sans_nuls, cache_subdir)
 
 
 @app.local_entrypoint()
@@ -242,6 +247,7 @@ def main(
     skip_calibrate: bool = False,
     skip_predict: bool = False,
     sans_nuls: bool = False,
+    cache_subdir: str = "cache",
 ) -> None:
     fn = run_t4 if gpu.upper() == "T4" else run_l40s
     res = fn.remote(
@@ -253,5 +259,6 @@ def main(
         do_calibrate=not skip_calibrate,
         do_predict=not skip_predict,
         sans_nuls=sans_nuls,
+        cache_subdir=cache_subdir,
     )
     print(f"[modal done] {res}", flush=True)

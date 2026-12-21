@@ -41,7 +41,7 @@ from surf_nbrdf.brdf import MultiLobeSurfNBRDF, precalculer_geometrie_gpu
 class ConfigSolveur:
     """Hyperparametres du solveur `Coarsened-SurfNBRDF` (aucun reglage sur les 6 scenes d'eval)."""
 
-    n_diel: int = 8
+    n_diel: int = 12
     n_met: int = 4
     steps_stage1: int = 320
     steps_polish: int = 80
@@ -49,10 +49,11 @@ class ConfigSolveur:
     lr_logits: float = 0.14
     lr_u: float = 0.08
     lambda_tv: float = 0.05
-    lambda_tv_icm: float = 0.22
-    lambda_biharm: float = 0.20
+    lambda_tv_icm: float = 0.25
+    lambda_biharm: float = 0.08
     lambda_sparsity: float = 0.002
-    lambda_c_anchor: float = 0.08
+    lambda_c_anchor: float = 0.04
+    lambda_c_chroma: float = 0.005
     lambda_u_tiny: float = 1e-4
     eta_albedo_blind: float = 0.0  # 0.0 par defaut en V=8 -> invariance algebrique P1 exacte
     relief_weight: float = 0.15
@@ -63,11 +64,11 @@ class ConfigSolveur:
     delta_loc: float = 0.12
     biharm_mdl_weight: float = 0.18
     bits_per_slot: float = 48.0
-    bits_per_boundary_edge: float = 0.50
+    bits_per_boundary_edge: float = 0.45
     m_cap_block: float = 32.0
     h_clip_block: float = 6.0
     min_slot_frac: float = 0.0015
-    min_component_surfels: int = 4
+    min_component_surfels: int = 12
     seed: int = 0
 
 
@@ -111,6 +112,26 @@ def _estimer_bruit_et_illuminant_dfit(
             c_init = torch.full((3,), float(s.item()), device=device)
 
     c_mean = float(c_init.mean().item())
+
+    # Auto-estimation P8 de la teinte chromatique des LED depuis les pics speculaires neutres de la scene
+    # (elimine tout decalage de balance des blancs entre dispositifs reels/synthetiques ou recoloration!).
+    cos12 = math.cos(math.radians(12.0))
+    sp = fit & (cos_th >= cos12)
+    exc_sp = y - rho.unsqueeze(1) * phi0.unsqueeze(-1)
+    sp_lum = torch.where(sp, exc_sp.mean(dim=-1), torch.full_like(nl, -1e9))
+    pmax_r, bt_r = sp_lum.max(dim=1)
+    has_sp = pmax_r > (0.015 * c_mean)
+    if int(has_sp.sum().item()) >= 30 and float(torch.quantile(pmax_r, 0.99).item()) > (0.022 * c_mean):
+        q_sel = float(torch.quantile(pmax_r[has_sp], 0.50).item())
+        sel_r = torch.nonzero(pmax_r >= max(0.015 * c_mean, q_sel), as_tuple=False).squeeze(-1)
+        if sel_r.numel() >= 25:
+            cols = exc_sp[sel_r, bt_r[sel_r]].clamp_min(1e-5)
+            cn = cols / cols.max(dim=-1, keepdim=True).values.clamp_min(1e-5)
+            tint_med = cn.median(dim=0).values
+            tint_norm = tint_med / tint_med.mean().clamp_min(1e-5)
+            if float(tint_norm.min().item()) >= 0.35 and float(tint_norm.max().item()) <= 1.80:
+                c_init = (tint_norm * c_mean).clamp(0.1, 30.0)
+
     # Estimer MAD par surfel puis prendre la mediane (ou Q35 sur objets concaves) -> vrai bruit capteur sans biais cavite!
     ok_surf = off.sum(dim=1) >= 4
     if int(ok_surf.sum().item()) >= 20:
@@ -160,46 +181,57 @@ def _initialiser_conducteurs_depuis_dfit(
         rho0 = torch.relu(((off.to(y.dtype) * nl).unsqueeze(-1) * y).sum(dim=1) / den.unsqueeze(-1))
         exc = (y - rho0.unsqueeze(1) * nl.unsqueeze(-1)) * c_inv  # en unites physiques approchees
 
-        # Selectionner les observations a fort pic speculaire non sature (`theta_h < 15 deg`)
-        cos15 = math.cos(math.radians(15.0))
-        pic = fit & (~sat) & (cos_th >= cos15)
+        # Selectionner les observations a fort pic speculaire non sature (`theta_h < 12 deg`)
+        # Note : `exc` est deja divise par la teinte `c_illum` de la scene -> dielectriques neutres ont spread < 0.05!
+        cos12 = math.cos(math.radians(12.0))
+        pic = fit & (~sat) & (cos_th >= cos12)
         pic_lum = torch.where(pic, exc.mean(dim=-1), torch.full_like(nl, -1.0))
-        # Meilleur pic par surfel
         best_val, best_t = pic_lum.max(dim=1)  # [R]
-        # Garder les surfels ayant un fort exces speculaire (> 0.25 en unites physiques)
-        fort = best_val > 0.20
+        rho_lum = (rho0 * c_inv.squeeze(1)).mean(dim=-1)
+        ratio_ds = rho_lum / best_val.clamp_min(1e-4)
+
+        fort = best_val > 0.15
         if int(fort.sum().item()) >= 10:
             idx_f = torch.nonzero(fort, as_tuple=False).squeeze(-1)
             col_f = exc[idx_f, best_t[idx_f]].clamp_min(1e-4)  # [Nf, 3]
-            # Chromaticite normalisee par le canal max -> [0, 1]^3
             col_norm = col_f / col_f.max(dim=-1, keepdim=True).values.clamp_min(1e-4)
-            # Slot conducteur 0 : neutre brillant (mediane des pics les plus neutres)
-            chroma_spread = col_norm.max(dim=-1).values - col_norm.min(dim=-1).values
-            neutre_sel = chroma_spread <= torch.quantile(chroma_spread, 0.35)
-            if neutre_sel.any():
-                c0 = col_norm[neutre_sel].median(dim=0).values * 0.70
+            spread = col_norm.max(dim=-1).values - col_norm.min(dim=-1).values
+            # Slot conducteur 0 : metal neutre brillant (vrais pics metalliques : fort exces & faible diffus)
+            neutre_sel = (spread < 0.15) & (best_val[idx_f] > 0.25) & (ratio_ds[idx_f] < 0.30)
+            if int(neutre_sel.sum().item()) >= 10:
+                c0 = col_norm[neutre_sel].median(dim=0).values * 0.72
                 p0 = ((c0.clamp(0.15, 1.30) - 0.12) / 1.28).clamp(0.02, 0.98)
                 model.f0_met_raw.data[0] = torch.logit(p0)
-            # Si >= 3 conducteurs : amorcer le slot 2 sur les pics les plus chromatiques (or / laiton !)
+            # Slot conducteur 2 : metal chromatique chaud (or / cuivre : R > G > B & spread > 0.25)
+            # Ne JAMAIS ecraser la graine or par du bruit neutre ou bleute!
             if model.n_met >= 3:
-                q90_c = torch.quantile(chroma_spread, 0.90)
-                if float(q90_c.item()) > 0.15:
-                    chrom_sel = chroma_spread >= q90_c
-                    c2 = col_norm[chrom_sel].median(dim=0).values * 0.95
+                warm_sel = (
+                    (col_norm[:, 0] > col_norm[:, 1])
+                    & (col_norm[:, 1] > col_norm[:, 2])
+                    & (spread > 0.25)
+                    & (best_val[idx_f] > 0.15)
+                )
+                if int(warm_sel.sum().item()) >= 10:
+                    c2 = col_norm[warm_sel].median(dim=0).values * 0.98
                     p2 = ((c2.clamp(0.15, 1.35) - 0.12) / 1.28).clamp(0.02, 0.98)
                     model.f0_met_raw.data[2] = torch.logit(p2)
 
 
-def _centrer_u_par_composante(u: torch.Tensor, labels: torch.Tensor, areas: torch.Tensor) -> torch.Tensor:
-    """Soustrait la moyenne ponderee par l'aire de `u` dans chaque classe (elimine la degenerescence avec `eta_k`)."""
-    out = u.clone()
+def _centrer_u_et_eta_par_composante(
+    u: torch.Tensor,
+    eta: torch.Tensor,
+    labels: torch.Tensor,
+    areas: torch.Tensor,
+) -> None:
+    """Invariance de jauge exacte : transfere la moyenne de `u` dans `eta_k` sans modifier `eta_k + u_i`."""
     for k in torch.unique(labels):
+        ki = int(k.item())
         m = labels == k
         if m.any():
             w_m = areas[m]
-            mean_k = (w_m * out[m]).sum() / w_m.sum().clamp_min(1e-6)
-            out[m] = out[m] - mean_k
-    return out
+            mean_k = (w_m * u[m]).sum() / w_m.sum().clamp_min(1e-6)
+            u[m] -= mean_k
+            eta[ki] = (eta[ki] + mean_k).clamp(-7.5, -0.02)
 
 
 def _nettoyer_petites_composantes(
@@ -342,7 +374,9 @@ def _polir_candidat_dfit(
     cfg: ConfigSolveur,
     allow_icm: bool = True,
     u_init: torch.Tensor | None = None,
+    eta_init_override: float | None = None,
     freeze_u: bool = False,
+    steps_mult: float = 1.0,
 ) -> dict[str, Any]:
     """Polit a chaud une partition candidate sur `D_fit` (parametres BRDF + champ biharmonique `u_i`) puis la GELE."""
     device = areas_t.device
@@ -396,6 +430,8 @@ def _polir_candidat_dfit(
             else:
                 sub.f0_met_raw.data[m_cnt] = model_base.f0_met_raw.data[src_s - model_base.n_diel]
                 m_cnt += 1
+        if eta_init_override is not None and k_c == 1:
+            sub.eta.data[0] = float(eta_init_override)
         if sub.mlp is not None and model_base.mlp is not None:
             sub.mlp.fc1.load_state_dict(model_base.mlp.fc1.state_dict())
             sub.mlp.fc2.load_state_dict(model_base.mlp.fc2.state_dict())
@@ -405,7 +441,7 @@ def _polir_candidat_dfit(
 
     lab_t = torch.from_numpy(lab_np).to(device=device, dtype=torch.long)
     with torch.no_grad():
-        sub.u_field.copy_(_centrer_u_par_composante(sub.u_field, lab_t, areas_t))
+        _centrer_u_et_eta_par_composante(sub.u_field, sub.eta, lab_t, areas_t)
 
     brdf_params = [p for n, p in sub.named_parameters() if n != "u_field"]
     if freeze_u:
@@ -422,7 +458,7 @@ def _polir_candidat_dfit(
     r_idx = torch.arange(sub.n_surfels, device=device)
     area_tot = areas_t.sum().clamp_min(1.0)
 
-    n_steps = max(15, int(cfg.steps_polish))
+    n_steps = max(15, int(round(cfg.steps_polish * steps_mult)))
     for step in range(n_steps):
         opt.zero_grad(set_to_none=True)
         nll_surf, _, _ = sub.compute_slot_nll(
@@ -450,7 +486,12 @@ def _polir_candidat_dfit(
             labels_durs=lab_t,
         )
         loss_bih = cfg.lambda_biharm * e_bih
-        loss_anchor = cfg.lambda_c_anchor * ((sub.log_c_illum - log_c_prior) ** 2).mean()
+        lc_m = sub.log_c_illum.mean()
+        lcp_m = log_c_prior.mean()
+        loss_anchor = (
+            cfg.lambda_c_anchor * ((lc_m - lcp_m) ** 2)
+            + cfg.lambda_c_chroma * (((sub.log_c_illum - lc_m) - (log_c_prior - lcp_m)) ** 2).mean()
+        )
         loss_u0 = cfg.lambda_u_tiny * (sub.u_field ** 2).mean()
         loss_mlp = sub.mlp.l2_penalty() if sub.mlp is not None else 0.0
         loss = loss_data + loss_bih + loss_anchor + loss_u0 + loss_mlp
@@ -458,27 +499,30 @@ def _polir_candidat_dfit(
         torch.nn.utils.clip_grad_norm_(sub.parameters(), 5.0)
         opt.step()
 
-        # Recentrage de u par classe toutes les 15 etapes
+        # Recentrage de jauge exact (u -> eta) toutes les 15 etapes
         if (step + 1) % 15 == 0:
             with torch.no_grad():
-                sub.u_field.copy_(_centrer_u_par_composante(sub.u_field, lab_t, areas_t))
+                _centrer_u_et_eta_par_composante(sub.u_field, sub.eta, lab_t, areas_t)
 
-        # Passe Potts/ICM a mi-parcours sur D_fit pour caler nettement les frontieres
-        if allow_icm and k_c > 1 and step == (n_steps // 2):
+        # Passe Potts/ICM adaptative en echelle a 60 % du polissage (supprime le crepitement sans effacer un ruban fin)
+        min_comp_eff = min(cfg.min_component_surfels, max(4, sub.n_surfels // 400))
+        if allow_icm and k_c > 1 and step == int(0.60 * n_steps):
             with torch.no_grad():
                 nll_icm = nll_surf.detach().cpu().numpy()
-                lab_new = _icm_potts(nll_icm, aretes_np, longueurs_np, lab_np, lam_tv=cfg.lambda_tv_icm, n_passes=6)
+                nll_med = float(np.median(nll_icm.min(axis=1)))
+                lam_eff = cfg.lambda_tv_icm * float(np.clip(nll_med, 0.45, 2.5))
+                lab_new = _icm_potts(nll_icm, aretes_np, longueurs_np, lab_np, lam_tv=lam_eff, n_passes=8)
                 lab_new = _nettoyer_petites_composantes(
-                    lab_new, aretes_np, min_surfels=cfg.min_component_surfels, nll_surf=nll_icm
+                    lab_new, aretes_np, min_surfels=min_comp_eff, nll_surf=nll_icm
                 )
                 # Conserver tous les slots actifs (ne pas effondrer un candidat K en K-1 silencieusement)
                 if len(np.unique(lab_new)) == k_c:
                     lab_np = lab_new
                     lab_t = torch.from_numpy(lab_np).to(device=device, dtype=torch.long)
 
-    # Evaluation finale gelee sur D_fit et extraction des rho_fit geles (pour evaluation stricte sur D_val!)
+    # Evaluation finale gelee sur D_fit (avec derniere passe ICM propre si multi-classes) et extraction des rho_fit geles
     with torch.no_grad():
-        sub.u_field.copy_(_centrer_u_par_composante(sub.u_field, lab_t, areas_t))
+        _centrer_u_et_eta_par_composante(sub.u_field, sub.eta, lab_t, areas_t)
         nll_fit_surf, _, rho_fit = sub.compute_slot_nll(
             geom["y_obs"],
             geom["w_geom"],
@@ -493,6 +537,19 @@ def _polir_candidat_dfit(
             nu=cfg.nu_student,
             relief_weight=cfg.relief_weight,
         )
+        if allow_icm and k_c > 1:
+            nll_icm = nll_fit_surf.detach().cpu().numpy()
+            nll_med = float(np.median(nll_icm.min(axis=1)))
+            lam_eff = cfg.lambda_tv_icm * float(np.clip(nll_med, 0.45, 2.5))
+            min_comp_eff = min(cfg.min_component_surfels, max(4, sub.n_surfels // 400))
+            lab_new = _icm_potts(nll_icm, aretes_np, longueurs_np, lab_np, lam_tv=lam_eff, n_passes=6)
+            lab_new = _nettoyer_petites_composantes(
+                lab_new, aretes_np, min_surfels=min_comp_eff, nll_surf=nll_icm
+            )
+            if len(np.unique(lab_new)) == k_c:
+                lab_np = lab_new
+                lab_t = torch.from_numpy(lab_np).to(device=device, dtype=torch.long)
+                _centrer_u_et_eta_par_composante(sub.u_field, sub.eta, lab_t, areas_t)
         e_bih_final, lu_final = energie_biharmonique(
             sub.u_field,
             areas_t,
@@ -660,6 +717,7 @@ def _selectionner_k_hoeffding(
     ln2 = math.log(2.0)
     n_surf_ref = len(candidats[0]["labels"]) if candidats else 0
     n_comp_base, _ = _compter_composantes_et_coupe(np.zeros(n_surf_ref, dtype=np.int32), aretes)
+    obs_per_surf = float(val_obs_mask.sum()) / max(float(n_surf_ref), 1.0)
     evals: list[dict[str, Any]] = []
 
     for idx_c, cand in enumerate(candidats):
@@ -672,8 +730,10 @@ def _selectionner_k_hoeffding(
         n_eff_global = float(max(n_eff_b.sum(), 1.0))
         r_val = float((n_eff_b[ok_b] * loss_b[ok_b]).sum() / n_eff_global) if ok_b.any() else 0.0
         l_struct = _code_mdl_bits(cand["labels"], aretes, cfg, n_comp_base=n_comp_base)
-        # e_biharm est deja une energie moyenne adimensionnelle par surfel -> directement en bits/obs!
-        pen_struct = l_struct / n_eff_global
+        # Normalisation dimensionnellement coherente sur le graphe de surfels : l_struct croit avec R,
+        # donc on divise par n_eff_graph = max(R * min(obs_per_surf, 8), n_eff_global) (invariant en V=1, V=8, d4!).
+        n_eff_graph = max(float(n_surf_ref) * min(obs_per_surf, 8.0), n_eff_global)
+        pen_struct = l_struct / n_eff_graph
         pen_bih = cfg.biharm_mdl_weight * float(cand["e_biharm"]) / ln2
         t_score = r_val + pen_struct + pen_bih
         evals.append(
@@ -694,20 +754,35 @@ def _selectionner_k_hoeffding(
             }
         )
 
-    # Meilleur candidat par valeur de K
+    # Meilleur candidat GLOBAL par valeur de K (les sondes locales `ruban_*` sont evaluees uniquement via `Omega_act`!)
     par_k: dict[int, dict[str, Any]] = {}
     for ev in evals:
+        if ev["tag"].startswith("ruban_"):
+            continue
         k = ev["k"]
         if k not in par_k or ev["t_score"] < par_k[k]["t_score"]:
             par_k[k] = ev
+    if not par_k:
+        for ev in evals:
+            k = ev["k"]
+            if k not in par_k or ev["t_score"] < par_k[k]["t_score"]:
+                par_k[k] = ev
     ks_tries = sorted(par_k.keys())
+    ks_all = sorted({ev["k"] for ev in evals})
 
     # 1. Regle globale a tolerance delta_glob (Miller & Dunson / Juge 3 §4)
     min_t = min(par_k[k]["t_score"] for k in ks_tries)
     k_glob = min(k for k in ks_tries if par_k[k]["t_score"] <= min_t + cfg.delta_glob)
 
-    # 2. Protection locale sur VRAI support actif `Omega_act` (anti-dilution pour `s02c` 2,4 % et `moka_pot` laiton)
-    # Evaluer TOUS les candidats de chaque niveau K > k_glob et retenir le meilleur gain local valide `g_loc`.
+    # 2. Protection locale sur VRAI support actif bien observe `Omega_act` (anti-dilution pour `s02c` & `moka_pot` laiton)
+    # Exclure les surfels tres mal observes en bord rasant/ombre (`< 35 %` de la mediane de rayons) pour eviter
+    # que les ombres portees bruitees sur `rock` ne gonflent artificiellement `delta_loc`.
+    n_val_surf = val_obs_mask.sum(axis=1)
+    med_val_surf = float(np.median(n_val_surf[n_val_surf > 0])) if (n_val_surf > 0).any() else 1.0
+    bien_obs = n_val_surf >= max(2.0, 0.35 * med_val_surf)
+    min_comp_loc = min(cfg.min_component_surfels, max(4, n_surf_ref // 400))
+    min_blocks_loc = 4 if n_vues <= 1 else 6
+
     def _eval_transition_loc(ev_p: dict[str, Any], ev_c: dict[str, Any]) -> dict[str, Any] | None:
         lab_p = ev_p["cand"]["labels"]
         lab_c = ev_c["cand"]["labels"]
@@ -718,7 +793,10 @@ def _selectionner_k_hoeffding(
             if len(vals_c) >= 2:
                 maj_c = vals_c[int(np.argmax(cnts_c))]
                 omega_act |= m_p & (lab_c != maj_c)
-        if int(omega_act.sum()) < cfg.min_component_surfels:
+        omega_act &= bien_obs
+        n_act_surf = int(omega_act.sum())
+        # Protection STRICTEMENT locale (minorite <= 25 % de la surface : une scission globale > 25 % n'est pas diluee!)
+        if n_act_surf < min_comp_loc or n_act_surf > int(0.25 * max(len(lab_p), 1)):
             return None
 
         mask_act = val_obs_mask & omega_act[:, None]
@@ -730,7 +808,7 @@ def _selectionner_k_hoeffding(
         )
         ok_a = cnt_a > 0
         n_act = int(ok_a.sum())
-        if n_act < 4:
+        if n_act < min_blocks_loc:
             return None
 
         diff_a = lp_b - lc_b
@@ -739,26 +817,30 @@ def _selectionner_k_hoeffding(
         gain_raw = float((n_eff_a * diff_a[ok_a]).sum() / n_eff_act)
         dl_bits = max(0.0, ev_c["l_struct_bits"] - ev_p["l_struct_bits"])
         gain_bih = max(0.0, ev_p["pen_bih"] - ev_c["pen_bih"])
-        g_loc = gain_raw + gain_bih - dl_bits / n_eff_act
+        g_loc = gain_raw + gain_bih - dl_bits / max(n_eff_act, float(n_act_surf) * min(obs_per_surf, 8.0))
 
         act_idx = np.flatnonzero(ok_a)
-        h0 = float(diff_a[act_idx[0::2]].mean()) + gain_bih - dl_bits / n_eff_act
-        h1 = float(diff_a[act_idx[1::2]].mean()) + gain_bih - dl_bits / n_eff_act
-        # Seuil effectif equivalent a `(g_loc > d) & (h0 > 0.30 d) & (h1 > 0.30 d)`
-        eff_g_loc = float(min(g_loc, h0 / 0.30, h1 / 0.30))
-        sign_ok = (h0 > 0.30 * cfg.delta_loc) and (h1 > 0.30 * cfg.delta_loc)
+        pen_loc = dl_bits / max(n_eff_act, float(n_act_surf) * min(obs_per_surf, 8.0))
+        h0 = float(diff_a[act_idx[0::2]].mean()) + gain_bih - pen_loc
+        h1 = float(diff_a[act_idx[1::2]].mean()) + gain_bih - pen_loc
+        # Coherence stricte sur les 2 moities : `(g_loc > d) & (h0 > 0.50 d) & (h1 > 0.50 d)`
+        eff_g_loc = float(min(g_loc, h0 / 0.50, h1 / 0.50))
+        sign_ok = (h0 > 0.50 * cfg.delta_loc) and (h1 > 0.50 * cfg.delta_loc)
         accepted = bool((g_loc > cfg.delta_loc) and sign_ok)
+        # Evidence totale nette sur Omega_act (prefere la bande complete de 108 surfels a un noyau de 34 surfels!)
+        total_evidence = float(n_act_surf * max(g_loc - cfg.delta_loc, 0.0))
         return {
             "from_k": int(ev_p["k"]),
             "to_k": int(ev_c["k"]),
             "tag": ev_c["tag"],
-            "n_act_surfels": int(omega_act.sum()),
+            "n_act_surfels": n_act_surf,
             "n_act_blocks": n_act,
             "gain_raw": gain_raw,
             "gain_bih": gain_bih,
-            "dl_per_act": dl_bits / n_eff_act,
+            "dl_per_act": pen_loc,
             "g_loc": g_loc,
             "eff_g_loc": eff_g_loc,
+            "total_evidence": total_evidence,
             "half0": h0,
             "half1": h1,
             "accepted": accepted,
@@ -779,7 +861,7 @@ def _selectionner_k_hoeffding(
     max_g_glob_obs = float(par_k[1]["t_score"] - min_t) if 1 in par_k else 0.0
     transitions_log: list[dict[str, Any]] = []
 
-    for k_next in ks_tries:
+    for k_next in ks_all:
         if k_next <= choisi["k"]:
             continue
         best_acc: dict[str, Any] | None = None
@@ -789,7 +871,7 @@ def _selectionner_k_hoeffding(
                 continue
             ev_ref = tr.pop("_ev")
             transitions_log.append(tr)
-            if tr["accepted"] and (best_acc is None or tr["g_loc"] > best_acc["g_loc"]):
+            if tr["accepted"] and (best_acc is None or tr["total_evidence"] > best_acc["total_evidence"]):
                 best_acc = {**tr, "_ev": ev_ref}
         if best_acc is not None:
             choisi = best_acc["_ev"]
@@ -955,7 +1037,12 @@ def resoudre_objet(
 
         w_slots = pi.mean(dim=0)
         loss_sparse = cfg.lambda_sparsity * torch.sqrt(w_slots + 1e-4).sum()
-        loss_anchor = cfg.lambda_c_anchor * ((model.log_c_illum - log_c_prior) ** 2).mean()
+        lc_m = model.log_c_illum.mean()
+        lcp_m = log_c_prior.mean()
+        loss_anchor = (
+            cfg.lambda_c_anchor * ((lc_m - lcp_m) ** 2)
+            + cfg.lambda_c_chroma * (((model.log_c_illum - lc_m) - (log_c_prior - lcp_m)) ** 2).mean()
+        )
         loss_mlp = model.mlp.l2_penalty() if model.mlp is not None else 0.0
 
         loss = loss_data + loss_tv + loss_sparse + loss_anchor + loss_mlp
@@ -983,18 +1070,21 @@ def resoudre_objet(
         nll_s1_np = nll_s1.detach().cpu().numpy()
         z_hard = torch.argmax(pi_final, dim=1).detach().cpu().numpy().astype(np.int32)
 
-    # Filtrer les slots actifs (`>= max(min_slot_frac * R, min_component_surfels)`)
-    min_cnt = max(int(cfg.min_slot_frac * n_surf), cfg.min_component_surfels)
+    # Filtrer les slots actifs (`>= max(min_slot_frac * R, min_comp_eff)`)
+    min_comp_eff = min(cfg.min_component_surfels, max(4, n_surf // 400))
+    min_cnt = max(int(cfg.min_slot_frac * n_surf), min_comp_eff)
     counts = np.bincount(z_hard, minlength=model.n_slots)
     actifs = np.flatnonzero(counts >= min_cnt).tolist()
     if not actifs:
         actifs = [int(np.argmax(counts))]
 
-    # Reaffecter les surfels des slots elimines au meilleur slot actif selon NLL_fit + Potts ICM
+    # Reaffecter les surfels des slots elimines au meilleur slot actif selon NLL_fit + Potts ICM adaptatif
     nll_act = nll_s1_np[:, actifs]
+    nll_med_s1 = float(np.median(nll_act.min(axis=1)))
+    lam_s1_eff = cfg.lambda_tv_icm * float(np.clip(nll_med_s1, 0.45, 2.5))
     lab_act = np.argmin(nll_act, axis=1).astype(np.int32)
-    lab_act = _icm_potts(nll_act, aretes_np, longueurs_np, lab_act, lam_tv=cfg.lambda_tv_icm, n_passes=6)
-    lab_act = _nettoyer_petites_composantes(lab_act, aretes_np, min_surfels=cfg.min_component_surfels, nll_surf=nll_act)
+    lab_act = _icm_potts(nll_act, aretes_np, longueurs_np, lab_act, lam_tv=lam_s1_eff, n_passes=6)
+    lab_act = _nettoyer_petites_composantes(lab_act, aretes_np, min_surfels=min_comp_eff, nll_surf=nll_act)
 
     # Recalibrer les slots survivants apres nettoyage
     surv_local, lab_act = np.unique(lab_act, return_inverse=True)
@@ -1002,9 +1092,11 @@ def resoudre_objet(
     lab_act = lab_act.astype(np.int32)
 
     # Construire le chemin hierarchique de fusions globales `K_act -> ... -> 1` sur `D_fit`
-    # IMPORTANT : utiliser la divergence MOYENNE par surfel (et non la somme brute!) pour proteger
-    # les petites classes a fort contraste physique (`s02c` 2,4 %, `moka_pot` laiton 0,5 %, `s03` brillant)
-    # contre la fusion prematuree face a des sous-slots quasi-identiques de grandes zones !
+    # Ponderation sous-lineaire `sqrt(n)` (Ward equilibre) :
+    # - Fusionne en premier les sous-slots dupliques (`s06a` deux mats identiques) et les micro-ilots bruites (`s01`)
+    # - Protege les petites classes a fort contraste (`s02c` 2,4 %, `s06a` or, `moka_pot` laiton)
+    # - Conserve toujours le slot minimisant le cout TOTAL (`na * mean_to_b` vs `nb * mean_to_a`) -> jamais de perte de classe majeure!
+    is_met_s1 = model.is_metal.detach().cpu().numpy().astype(bool)
     partitions_hier: list[tuple[str, list[int], np.ndarray]] = []
     cur_slots = list(actifs)
     cur_lab = lab_act.copy()
@@ -1017,16 +1109,17 @@ def resoudre_objet(
         best_keep = 0
         for a in range(k_c):
             idx_a = np.flatnonzero(cur_lab == a)
+            na = len(idx_a)
             for b in range(a + 1, k_c):
                 idx_b = np.flatnonzero(cur_lab == b)
-                # Divergence moyenne par surfel (independant de l'aire -> protege 2,4 % bande & 0,5 % laiton!)
-                mean_to_b = float((nll_s1_np[idx_a, cur_slots[b]] - nll_s1_np[idx_a, cur_slots[a]]).mean())
-                mean_to_a = float((nll_s1_np[idx_b, cur_slots[a]] - nll_s1_np[idx_b, cur_slots[b]]).mean())
-                # Conserver exactement le slot correspondant a la direction de fusion la moins couteuse
-                if mean_to_b <= mean_to_a:
-                    c_pair, keep = mean_to_b, b
-                else:
-                    c_pair, keep = mean_to_a, a
+                nb = len(idx_b)
+                mean_to_b = max(0.0, float((nll_s1_np[idx_a, cur_slots[b]] - nll_s1_np[idx_a, cur_slots[a]]).mean()))
+                mean_to_a = max(0.0, float((nll_s1_np[idx_b, cur_slots[a]] - nll_s1_np[idx_b, cur_slots[b]]).mean()))
+                # Critere de fusion `sqrt(n)` + penalite de croisement de famille (dielectrique <-> conducteur)
+                fam_pen = 3.0 if (is_met_s1[cur_slots[a]] != is_met_s1[cur_slots[b]]) else 0.0
+                c_pair = min(math.sqrt(na) * mean_to_b, math.sqrt(nb) * mean_to_a) + fam_pen
+                # Direction de conservation : toujours minimiser la perte TOTALE sur la surface!
+                keep = b if (na * mean_to_b < nb * mean_to_a) else a
                 if c_pair < best_cost:
                     best_cost = c_pair
                     best_pair = (a, b)
@@ -1041,11 +1134,11 @@ def resoudre_objet(
         cur_slots = nouv_slots
         partitions_hier.append((f"hier_k{len(cur_slots)}", list(cur_slots), cur_lab.copy()))
 
-    # Garder au plus 8 niveaux hierarchiques (toujours K=1, 2, 3, 4, 5, 6 et K_act)
-    if len(partitions_hier) > 8:
+    # Garder jusqu'a 12 niveaux hierarchiques (couvre 1..6 + 8, 10, 12, 14, 16 pour `sneakers` d4 16 classes)
+    if len(partitions_hier) > 12:
         garder_idx = sorted({0, len(partitions_hier) - 1} | {
-            i for i, (_, sl, _) in enumerate(partitions_hier) if len(sl) in (1, 2, 3, 4, 5, 6)
-        })[:8]
+            i for i, (_, sl, _) in enumerate(partitions_hier) if len(sl) in (1, 2, 3, 4, 5, 6, 8, 10, 12, 14, 16)
+        })[:12]
         partitions_hier = [partitions_hier[i] for i in garder_idx]
 
     # Toujours tester K=1 dielectrique constant (`u_init=0` -> propre sur `s04_facettes`!) ET warm-start
@@ -1066,13 +1159,15 @@ def resoudre_objet(
         candidats_a_polir.append((tag, sl, lb, True, "zero", False))
 
     # Warm-start lisse de `u_field` depuis les esperances de rugosite de Stage 1 (pour `k1_diel_warm` sur `s06b`!)
+    # Crucial : initialiser `eta` de `k1_diel_warm` a `mean_eta` pour que `eta + u_warm == eta_exp` des le pas 0 !
     with torch.no_grad():
         eta_exp = (pi_final * model.eta.unsqueeze(0)).sum(dim=1)  # [R]
-        u_warm = eta_exp - (areas_t * eta_exp).sum() / area_tot
+        mean_eta = float(((areas_t * eta_exp).sum() / area_tot).item())
+        u_warm = eta_exp - mean_eta
         nbr_i = biharm_t["nbr_idx"]
         nbr_v = biharm_t["nbr_valid"].to(u_warm.dtype)
         deg_w = nbr_v.sum(dim=1).clamp_min(1.0)
-        for _ in range(3):
+        for _ in range(2):
             u_warm = 0.5 * u_warm + 0.5 * ((u_warm[nbr_i] * nbr_v).sum(dim=1) / deg_w)
         u_warm = u_warm.clamp(-2.5, 2.5)
 
@@ -1082,7 +1177,9 @@ def resoudre_objet(
             model, sl, lb, geom, sigma_noise, c_illum_init, areas_t, biharm_t,
             aretes_np, longueurs_np, cfg, allow_icm=do_icm,
             u_init=(u_warm if u_mode == "warm" else None),
+            eta_init_override=(mean_eta if u_mode == "warm" else None),
             freeze_u=frz_u,
+            steps_mult=(1.5 if u_mode == "warm" else 1.0),
         )
         pol["tag"] = tag
         candidats_polis.append(pol)

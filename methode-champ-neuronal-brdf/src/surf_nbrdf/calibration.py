@@ -146,9 +146,9 @@ def generer_coupon_nul_analytique(
     else:
         c_led = np.array([1.15, 1.00, 0.85], dtype=np.float32) * 3.5
     if mode == "veines_lisses":
-        # Veines douces de periode ~18 mm avec ecretage leger (simule s06b) + 3 bandes de couleur
-        onde = 0.5 * np.sin(2.0 * math.pi * x_p / 22.0) + 0.5 * np.cos(2.0 * math.pi * (0.6 * x_p + 0.8 * y_p) / 16.0)
-        rug = np.clip(0.34 + 0.12 * onde, 0.24, 0.45)
+        # Veines douces a grande echelle (~8-10 surfels par periode, coherent avec un maillage 1,6 mm / 15-25 mm)
+        onde = 0.5 * np.sin(2.0 * math.pi * x_p / 42.0) + 0.5 * np.cos(2.0 * math.pi * (0.6 * x_p + 0.8 * y_p) / 34.0)
+        rug = np.clip(0.35 + 0.09 * onde, 0.25, 0.45)
         alpha = (rug * rug).astype(np.float32)[:, None]
         albedo = np.where((x_p > 0)[:, None], np.array([[0.65, 0.22, 0.18]]), np.array([[0.18, 0.55, 0.24]])).astype(np.float32)
         sigma_on = 0.05
@@ -301,7 +301,7 @@ def calibrer_hors_banc(
     cache_sphere_spec: dict[str, Any] | None = None,
     cfg_base: ConfigSolveur | None = None,
     device: str = "auto",
-    inclure_nuls_analytiques: bool = True,
+    inclure_nuls_analytiques: bool = False,
 ) -> dict[str, Any]:
     """Calibre `(c_illum_rig, delta_glob, delta_loc)` STRICTEMENT sur des controles homogenes hors banc.
 
@@ -368,8 +368,9 @@ def calibrer_hors_banc(
                 "duree_s": float(res["diagnostics"]["duree_s"]),
             }
 
-        delta_glob = float(max(0.015, 1.35 * max(faux_glob))) if faux_glob else 0.025
-        delta_loc = float(max(0.08, 1.35 * max(faux_loc))) if faux_loc else 0.12
+        delta_glob = float(max(0.035, 1.35 * max(faux_glob))) if faux_glob else 0.035
+        # Plancher Hoeffding statistique pour B_act ~ 12 blocs ecretes a h = 6 (evite les faux splits locaux a 0,08!)
+        delta_loc = float(max(0.22, 1.35 * max(faux_loc))) if faux_loc else 0.22
 
         # Verification finale : re-verifier K=1 sur rock et spheres avec les seuils calibres
         cfg_final = ConfigSolveur(**{**cfg0.__dict__, "delta_glob": delta_glob, "delta_loc": delta_loc})

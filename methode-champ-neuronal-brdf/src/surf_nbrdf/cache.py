@@ -249,8 +249,8 @@ def selectionner_poses(C: np.ndarray, pose_cible: int = 0, n_vues: int = 8) -> l
     dirs = normer(centre_c)
     ang_cible = np.degrees(np.arccos(np.clip(dirs @ dirs[pose_cible], -1.0, 1.0)))
     ang_all = np.degrees(np.arccos(np.clip(dirs @ dirs.T, -1.0, 1.0)))
-    pref = [i for i in range(n_poses) if i != pose_cible and 12.0 <= ang_cible[i] <= 62.0]
-    sec = [i for i in range(n_poses) if i != pose_cible and i not in pref and ang_cible[i] <= 78.0]
+    pref = [i for i in range(n_poses) if i != pose_cible and 15.0 <= ang_cible[i] <= 76.0]
+    sec = [i for i in range(n_poses) if i != pose_cible and i not in pref and ang_cible[i] <= 84.0]
     reste = [i for i in range(n_poses) if i != pose_cible and i not in pref and i not in sec]
     choisies = [int(pose_cible)]
     for pool in (pref, sec, reste):
@@ -258,7 +258,7 @@ def selectionner_poses(C: np.ndarray, pose_cible: int = 0, n_vues: int = 8) -> l
         while len(choisies) < n_vues and dispo:
             meilleur = max(
                 dispo,
-                key=lambda idx: (min(float(ang_all[idx, c]) for c in choisies), -abs(float(ang_cible[idx]) - 35.0)),
+                key=lambda idx: (min(float(ang_all[idx, c]) for c in choisies), -abs(float(ang_cible[idx]) - 48.0)),
             )
             choisies.append(int(meilleur))
             dispo.remove(meilleur)
@@ -752,14 +752,19 @@ def _bilineaire_stack(imgs: np.ndarray, xy: np.ndarray) -> tuple[np.ndarray, np.
 
 
 def _estimer_teinte_speculaire(imgs_pose0: np.ndarray, masque0: np.ndarray) -> np.ndarray:
-    """Estime la teinte moyenne de l'eclairage sur les hautes lumieres d'une scene (pour permutation diffuse)."""
+    """Estime la teinte de l'eclairage depuis l'exces speculaire (max - mediane par pixel) sur la pose 0."""
     pix = imgs_pose0[:, masque0, :]  # [M, N_m, 3]
-    lum = pix.mean(axis=-1)
-    q99 = float(np.quantile(lum, 0.995))
-    fort = pix[lum >= q99]
-    if len(fort) < 10:
+    if pix.shape[1] < 10:
         return np.ones(3, dtype=np.float32)
-    teinte = fort.mean(axis=0).astype(np.float32)
+    # Soustraire la mediane par pixel (composante diffuse) pour isoler les vrais reflets achromatiques
+    med_px = np.median(pix, axis=0, keepdims=True)
+    exc = np.maximum(pix - med_px, 0.0)
+    lum = exc.mean(axis=-1)
+    q99 = float(np.quantile(lum, 0.995))
+    fort = exc[lum >= q99]
+    if len(fort) < 10 or q99 < 1e-4:
+        return np.ones(3, dtype=np.float32)
+    teinte = np.median(fort, axis=0).astype(np.float32)
     return teinte / max(float(teinte.mean()), 1e-6)
 
 
