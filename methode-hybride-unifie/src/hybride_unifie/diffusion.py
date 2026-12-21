@@ -60,6 +60,7 @@ class ConfigDiffusion:
     sat_threshold: float = 0.05
     exc_cap: float = 1.00
     log_knee: float = 0.015
+    energie_capteur: bool = False
     # Distance photometrique et chromatique Q14 (100 % P1)
     var_weight: float = 0.30
     var_floor: float = 0.55
@@ -230,7 +231,13 @@ def extraire_stats_angulaires(
         cfg.exc_cap,
     )
     exc_all = np.where(p["sat_mask"][:, :, None], np.maximum(np.minimum(exc, cfg.exc_cap), exc_sat), exc)
-    exc_lum = np.clip(exc_all.mean(axis=-1), 0.0, cfg.exc_cap)
+    if cfg.energie_capteur:
+        # Annule la balance des blancs pour la seule énergie angulaire.
+        # La chromaticité des reflets reste dans le repère équilibré.
+        poids = p["c_illum"] / p["c_illum"].sum()
+        exc_lum = np.clip(exc_all @ poids, 0.0, cfg.exc_cap)
+    else:
+        exc_lum = np.clip(exc_all.mean(axis=-1), 0.0, cfg.exc_cap)
     g_lum = np.log1p(exc_lum / cfg.log_knee).astype(np.float64)
 
     s1 = np.zeros((r, n_bins), dtype=np.float64)

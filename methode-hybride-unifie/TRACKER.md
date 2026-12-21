@@ -213,6 +213,55 @@ sans mesure de performance du modèle. Vérifier séparément le passage des nou
   moyennes différentes de l'original. Les masques concordent. Les poids entraînés et les sphères réduites
   manquent localement. Aucun nouveau score de segmentation hybride ne découle de cet essai.
 
+### E004. Reprise de la validation sur les données locales
+
+2026-12-21, Mathis avec Codex, branche `fix/hybride-controle-permutation`, départ `06fbc2a`.
+Question. Les résultats d'E002 se reproduisent-ils sur les images originales et avec le protocole
+`exr_v1` ? Garder les paramètres et les scènes de développement, recalibrer sur rock et les deux
+sphères, contrôler séparément les témoins, K, ARI, mSym, frontières et accord direct sur s03.
+Identifier les poids avant toute comparaison. Distinguer une éventuelle réplique entraînée localement
+du modèle historique. Aucun réglage sur les annotations. Ne pas ouvrir les lots réservés.
+
+### E005. Apport du corridor sans GNN
+
+2026-12-21, Mathis avec Codex, branche `fix/hybride-controle-permutation`, départ `06fbc2a`.
+Question. Le corridor physique déjà utilisé en fusion V8 améliore-t-il les frontières de M1 seul
+à une et huit vues ? Comparer les cartes avant et après, à calibration identique, sans changer
+les paramètres du corridor. Mesurer ARI6, mSym6, F1 à un pixel, K, les cinq témoins homogènes
+et l'accord sur les trois transformations P1. Ne retenir un changement que si les moyennes
+progressent sans régression de K, des témoins, ni de la stabilité P1. Un raffinement des frontières
+existantes ne peut pas retrouver une classe absente.
+
+### E006. Énergie spéculaire avant balance des blancs
+
+2026-12-21, Mathis avec Codex, branche `fix/hybride-controle-permutation`. Suite à E005 V1,
+tester à une vue si les poids implicites 1/R, 1/V, 1/B de l'illuminant amplifient les dérives.
+Dans la statistique angulaire, sommer le résidu avant balance des blancs puis diviser par la
+somme des composantes de l'illuminant. Conserver la chromaticité Q14 et les images P1 d'E005.
+Recalibrer uniquement sur les trois références. Comparer à M1 seul sur le même lot, sans chercher
+de coefficient intermédiaire. Critère de maintien en expérimentation uniquement si les trois
+écarts P1 diminuent sans dégrader les scores moyens, K ni les témoins.
+
+### E007. Microrelief sans adaptation DoRA
+
+2026-12-21, Mathis avec Codex. Évaluer séparément la branche avec uniquement DINOv2 public
+blanchi et la photométrie E002, en l'absence des poids adaptés. Mêmes trois témoins synthétiques,
+seize vues réelles, huit vues photométriques, deux découpages, seuils et paramètres inchangés.
+Mesurer K, ARI, mIoU, mSym et les témoins. Le témoin rock reste exclu du blanchiment mais
+participe au seuil micro et à la calibration photométrique. Les trois contrôles synthétiques
+sont exclus à tour de rôle du blanchiment, pas du seuil. Ne pas revendiquer une validation indépendante.
+
+### E008. Localiser la sensibilité et contrôler le déplacement des frontières
+
+2026-12-21, Mathis avec Codex. L'ablation E005 à huit vues montre une dégradation de la
+stabilité après raffinement. Sur le GNN V4.5 original, comparer GNN, fusion et corridor gelés,
+puis tester une seule règle sans seuil appris. Conserver un changement du corridor geo_albedo
+uniquement si le découpage geo final confirme la nouvelle étiquette après appariement par
+recouvrement maximal sur le masque entier. Si les nombres de groupes diffèrent, garder la
+sortie habituelle. Comparer les six scènes et les trois contrôles. Retenir la règle seulement
+si ARI6 et mSym6 ne baissent pas, K et témoins sont préservés et la pire dérive P1 diminue.
+Les annotations ne servent ni à l'appariement ni au choix des pixels.
+
 ## Bibliographie
 
 - [x] Grady (2006), *Random Walks for Image Segmentation*, IEEE TPAMI : diffusion harmonique exacte sur graphe a partir d'ancres certifiees, principe du maximum et solution globale unique.
