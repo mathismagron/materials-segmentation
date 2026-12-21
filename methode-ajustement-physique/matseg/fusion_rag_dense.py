@@ -537,12 +537,13 @@ def _estimer_contexte(st: dict, d: DonneesRegions, aretes: np.ndarray, cfg: Conf
         rb = (diff2[calme] / v_b[calme])
         if rb.size >= 10:
             lam[b] = max(1e-2, float(np.median(rb)) / MEDIANE_KHI2_1)
-        # 2. Jitter multiplicatif empirique gamma[b] sur les observations brillantes (sous-tranche de pic)
-        brill = fini & (ma_b > 2.0 * np.sqrt(lam[b] * v_b))
-        if int(brill.sum()) >= 10:
-            exces_g = np.maximum(diff2[brill] - lam[b] * v_b[brill], 0.0) / (2.0 * np.maximum(ma_b[brill] ** 2, 1e-12))
-            gamma_b = math.sqrt(float(np.median(exces_g)) / MEDIANE_KHI2_1)
-            rel_tranche[b] = max(PLANCHER_REL, min(gamma_b, PLANCHER_REL_MAX))
+        # 2. Jitter multiplicatif empirique gamma[b] uniquement sur les tranches etroites (< 15 deg, pics brillants)
+        if etroit[b]:
+            brill = fini & (ma_b > 2.0 * np.sqrt(lam[b] * v_b))
+            if int(brill.sum()) >= 10:
+                exces_g = np.maximum(diff2[brill] - lam[b] * v_b[brill], 0.0) / (2.0 * np.maximum(ma_b[brill] ** 2, 1e-12))
+                gamma_b = math.sqrt(float(np.median(exces_g)) / MEDIANE_KHI2_1)
+                rel_tranche[b] = max(PLANCHER_REL, min(gamma_b, PLANCHER_REL_MAX))
 
     cw = st["cw"]
     with np.errstate(invalid="ignore", divide="ignore"):
@@ -610,13 +611,18 @@ def _divergence(a: dict, b: dict, ctx: _Contexte) -> dict[str, np.ndarray]:
         mt = _z((s[0].sum(1) + s[1].sum(1)) / wt[..., None])
         lam = ctx.lam[None, :]  # [1, B]
         rel_b = ctx.rel_tranche[None, :, None]  # [1, B, 1]
-        k2 = (PLANCHER_ABS ** 2) * lam[..., None] + (ctx.k_diff_scene ** 2) + (rel_b * mt) ** 2
+        k2_base = (PLANCHER_ABS ** 2) * lam[..., None] + (ctx.k_diff_scene ** 2)
+        k2_joint = k2_base + (rel_b * mt) ** 2
+        # En modele disjoint, chaque groupe porte sa propre variance multiplicative (un mat m=0 n'herite pas du jitter d'un brillant)
+        m_grp = _z(np.stack([a["S"].sum(1) / np.maximum(a["W"].sum(1), 1e-300)[..., None],
+                             b["S"].sum(1) / np.maximum(b["W"].sum(1), 1e-300)[..., None]]))  # [2, N, B, 3]
+        k2_disj = k2_base[None, ...] + (rel_b[None, ...] * m_grp) ** 2
         acc = np.zeros((2, n))
         for ftr, fte in ((0, 1), (1, 0)):
             y = m[:, :, fte]
             vte = lam[None, ...] / w[:, :, fte]
-            s2d = (vte + lam[None, ...] / w[:, :, ftr])[..., None] + k2
-            s2j = (vte + lam[None, ...] / wp[None, :, ftr])[..., None] + k2
+            s2d = (vte + lam[None, ...] / w[:, :, ftr])[..., None] + k2_disj
+            s2j = (vte + lam[None, ...] / wp[None, :, ftr])[..., None] + k2_joint[None, ...]
             dl = _nll(y - mp[None, :, ftr], s2j, nu) - _nll(y - m[:, :, ftr], s2d, nu)
             acc += np.where(mut[None, ..., None], dl, 0.0).sum((2, 3))
         # Repli mono-pli sur les tranches etroites (< 15 deg, V=1 ou petites regions s02c)
@@ -626,7 +632,7 @@ def _divergence(a: dict, b: dict, ctx: _Contexte) -> dict[str, np.ndarray]:
             for f in (0, 1):
                 mf = (~mut) & ctx.etroit[None, :] & (w[0, :, f] > 0) & (w[1, :, f] > 0)
                 if mf.any():
-                    s2m = (lam / w[0, :, f] + lam / w[1, :, f])[..., None] + k2
+                    s2m = (lam / w[0, :, f] + lam / w[1, :, f])[..., None] + k2_joint
                     zm = np.abs(m[0, :, f] - m[1, :, f]) / np.sqrt(s2m)
                     dm = 0.5 * _phi(np.maximum(zm - 1.0, 0.0), nu)
                     mono_acc += np.where(mf[..., None], dm, 0.0).sum((1, 2))
