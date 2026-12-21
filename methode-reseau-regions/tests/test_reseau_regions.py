@@ -202,6 +202,15 @@ def test_modele_symetrie_invariance_albedo_et_gradient() -> None:
     assert res1.n_groupes >= 1
     assert np.array_equal(res1.labels_regions, res2.labels_regions)
 
+    # 5. Idempotence de RAG-2 (point fixe apres rattachement des micro-eclats)
+    from reseau_regions.solveur import _rag2_non_local
+
+    pr1 = inferer_reseau(modele, d1_geo)
+    cfg_r2 = ConfigSolveur(tau_loc=0.5, tau_glob=0.5)
+    lab_a, _ = _rag2_non_local(modele, d1_geo, np.arange(R, dtype=np.int32), pr1["z"], pr1["p_diff"], pr1["p_blind"], cfg_r2)
+    lab_b, _ = _rag2_non_local(modele, d1_geo, lab_a, pr1["z"], pr1["p_diff"], pr1["p_blind"], cfg_r2)
+    assert np.array_equal(lab_a, lab_b)
+
 
 def test_simulateur_v4_large_et_geometries_generales() -> None:
     """Verifie les 6 geometries V4 (dont plat et dome evase), V=1 et le passage gradient fini sur 12 graphes."""

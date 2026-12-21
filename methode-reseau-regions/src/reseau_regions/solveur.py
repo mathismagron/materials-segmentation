@@ -556,6 +556,7 @@ def _rag2_non_local(
     p_blind_aretes: np.ndarray,
     cfg: ConfigSolveur,
     device: torch.device | str = "cpu",
+    _pass: int = 0,
 ) -> tuple[np.ndarray, float]:
     """Fusion non locale RAG-2 agglomerative exacte O(1) par statistiques additives (macro-clusters d'abord).
 
@@ -880,7 +881,14 @@ def _rag2_non_local(
     if (lab_fin < 0).any():
         lab_fin[lab_fin < 0] = 0
     _, lab_out = np.unique(lab_fin, return_inverse=True)
-    return lab_out.astype(np.int32), max_sc_merge
+    lab_out = lab_out.astype(np.int32)
+    # Consolidation finale apres rattachement des micro-eclats (garantit l'idempotence exacte de RAG-2)
+    if _pass == 0 and len(micro_ids) > 0 and int(lab_out.max()) + 1 > 1:
+        lab_out, max_sc2 = _rag2_non_local(
+            modele, donnees, lab_out, z_reg, p_diff_aretes, p_blind_aretes, cfg, device=device, _pass=1,
+        )
+        max_sc_merge = max(max_sc_merge, max_sc2)
+    return lab_out, max_sc_merge
 
 
 @torch.no_grad()
