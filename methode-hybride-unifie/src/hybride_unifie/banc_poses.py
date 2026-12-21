@@ -19,24 +19,27 @@ from hybride_unifie.garde import GARDE_VERITE, verifier_scene_autorisee
 
 N_VUES = 8
 REFERENCES = ("rock", "sphere_lambertian", "sphere_specular")
-_CONNUES = {objet: (jeu, tier) for jeu, objet, tier in SCENES_BASE}
+_CONNUES = {objet: (jeu, tier) for jeu, objet, tier in SCENES_BASE} | {"sneakers": ("martine", "d4")}
 
 
 def _jeu_tier(objet: str) -> tuple[str, str]:
     return _CONNUES.get(objet, (BANC_DEFAUT, "d8"))
 
 
-def _regions(cache: Path, objet: str, mode: str, echelle, pose: int = 0):
+def _regions(cache: Path, objet: str, mode: str, echelle, pose: int = 0, micro: bool = False):
     from hybride_unifie.gnn.photometrie import extraire_regions_multi_vues_modes
     from hybride_unifie.gnn.types import ConfigPhotometrie
 
     jeu, tier = _jeu_tier(objet)
     if objet.startswith("sphere_"):
-        jeu, objet = "spheres", objet.split("_", 1)[1]
-    cfg = ConfigPhotometrie(taille_region_mm=1.4 if tier == "d8" else 2.0, mode_decoupage=mode, echelle_rvb=echelle)
+        # Les sphères sont lisses, elles gardent leurs mesures ordinaires comme dans `champion`.
+        jeu, objet, micro = "spheres", objet.split("_", 1)[1], False
+    cfg = ConfigPhotometrie(taille_region_mm=1.4 if tier == "d8" else 2.0, mode_decoupage=mode, echelle_rvb=echelle,
+                            calculer_micro_pentes=micro)
+    cle = f"{mode}_mr" if micro else mode
     return extraire_regions_multi_vues_modes(
-        jeu, objet, [N_VUES], {mode: cfg}, tier=tier, pose_cible=pose, cache_dir=cache / "gnn",
-    )[N_VUES, mode]
+        jeu, objet, [N_VUES], {cle: cfg}, tier=tier, pose_cible=pose, cache_dir=cache / "gnn",
+    )[N_VUES, cle]
 
 
 def _surfels(cache: Path, objet: str, pose: int = 0) -> dict:
@@ -64,11 +67,11 @@ def calibrer(args) -> None:
     echelle = tuple(json.loads(args.echelle.read_text(encoding="utf-8"))["echelle_rvb"])
     with GARDE_VERITE:
         gnn = calibrer_seuils_hors_banc(
-            _modele(args.poids), *(_regions(args.cache, o, args.mode, echelle) for o in REFERENCES),
+            _modele(args.poids), *(_regions(args.cache, o, args.mode, echelle, micro=args.micro_pentes) for o in REFERENCES),
             cfg_base=ConfigSolveur(poids_varpro=0.0, raffiner_corridor_px=False),
         )
         m1 = calibrer_hors_banc(*(_surfels(args.cache, o) for o in REFERENCES), cfg_base=ConfigDiffusion())
-    _ecrire_json(args.sortie / "calibration.json", {"mode": args.mode, "echelle_rvb": echelle, "gnn": gnn, "m1": m1})
+    _ecrire_json(args.sortie / "calibration.json", {"mode": args.mode, "micro_pentes": args.micro_pentes, "echelle_rvb": echelle, "gnn": gnn, "m1": m1})
     print("tau réseau", gnn["tau_loc"], "tau physique", m1["tau_merge"], "tau ajout", seuil_ajout(m1), flush=True)
 
 
@@ -81,8 +84,8 @@ def predire(args) -> None:
 
     torch.set_num_threads(args.fils)
     cal = json.loads((args.sortie / "calibration.json").read_text(encoding="utf-8"))
-    if cal["mode"] != args.mode:
-        raise ValueError("Calibration faite pour un autre découpage")
+    if cal["mode"] != args.mode or cal.get("micro_pentes", False) != args.micro_pentes:
+        raise ValueError("Calibration faite pour un autre réglage")
     echelle = tuple(cal["echelle_rvb"])
     cfg_g = replace(ConfigSolveur(poids_varpro=0.0, raffiner_corridor_px=False),
                     tau_loc=cal["gnn"]["tau_loc"], tau_glob=cal["gnn"]["tau_glob"])
@@ -96,7 +99,7 @@ def predire(args) -> None:
         for pose in args.poses_cibles:
             t0 = time.perf_counter()
             with GARDE_VERITE:
-                d = _regions(args.cache, objet, args.mode, echelle, pose)
+                d = _regions(args.cache, objet, args.mode, echelle, pose, args.micro_pentes)
                 cm = _surfels(args.cache, objet, pose)
                 rm = resoudre_diffusion_certifiee(cm, cfg=cfg_m, c_illum_prior=prior)
                 rg = segmenter_regions(modele, d, cfg_g)
@@ -155,6 +158,7 @@ def main() -> None:
     p.add_argument("--poids", type=Path, default=Path("runs/gnn_v45/best.pt"))
     p.add_argument("--scenes", nargs="+", default=[])
     p.add_argument("--poses-cibles", type=int, nargs="+", default=[0])
+    p.add_argument("--micro-pentes", action="store_true", help="Donner le relief fin au réseau (E013)")
     p.add_argument("--fusion-e004", action="store_true", help="Sans la preuve exigée des groupes ajoutés (E012)")
     p.add_argument("--fils", type=int, default=4)
     args = p.parse_args()

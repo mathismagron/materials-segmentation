@@ -477,6 +477,16 @@ pour un seuil de 1,19. Commande `champion` d'E004 rejouée avec la sortie `runs/
 `geo_albedo` et `geo`, V1 et microrelief identiques à E004, aucune lecture de vérité en prédiction. La
 recoloration de `s03` ne change donc pas, écarts de 0,2317, 0,2347 et 0,2145.
 
+### E013. Donner les micro-pentes au réseau dans la chaîne à huit vues
+
+2026-12-21, Mathis, branche `exp/E013-micro-pentes`, départ `f989d2a`.
+Question. Le réseau V4.5 accepte huit mesures de relief fin, que la chaîne à huit vues ne lui donne pas.
+Les activer améliore-t-il les objets à relief sans abîmer les objets lisses ? Calibrer sur rock avec
+micro-pentes et les deux sphères, comme pour `rock_mr` dans `champion`. Comparer à E012 sur `sneakers` d4 et sur
+les 68 cas du banc multi-poses. Adoption par défaut seulement si l'ARI de `sneakers` progresse, si l'ARI moyen et
+le nombre de K exacts du banc ne baissent pas, et si aucun témoin homogène de plus ne se divise. Si seul
+`sneakers` progresse, chercher un critère de choix mesurable sans la vérité avant toute adoption.
+
 ## Bibliographie
 
 - [x] Grady (2006), *Random Walks for Image Segmentation*, IEEE TPAMI : diffusion harmonique exacte sur graphe a partir d'ancres certifiees, principe du maximum et solution globale unique.
