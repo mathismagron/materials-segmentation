@@ -50,6 +50,17 @@ que pour la pose 0.** Sur 43 cas à plusieurs matériaux et sept poses, à huit 
 | Nombre de matériaux exact | 36 sur 43 | **40 sur 43** |
 
 Quatre cas progressent, tous sur `s07_bol`, et aucun ne régresse. Le contrôle de recoloration échoue toujours.
+Le gain reste à confirmer sur d'autres scènes. Essais rejetés et réserves dans les fiches E010 à E012 du `TRACKER.md`.
+
+Pour rejouer le banc, après les commandes de la fin de ce document qui préparent `runs/E004` et les poids. Les caches
+se créent au premier passage. `predire` se lance en parallèle par scène, et seul `noter` lit la vérité.
+Le chemin `--poids` peut aussi pointer vers le fichier publié.
+
+```powershell
+python -m hybride_unifie.banc_poses calibrer --sortie runs/banc_poses/essai
+python -m hybride_unifie.banc_poses predire --sortie runs/banc_poses/essai --scenes s03_croisement s07_bol --poses-cibles 0 10 20 30 40 50 60
+python -m hybride_unifie.banc_poses noter --sortie runs/banc_poses/essai
+```
 
 ## Validation du 21 décembre 2026 avec les poids publiés
 
