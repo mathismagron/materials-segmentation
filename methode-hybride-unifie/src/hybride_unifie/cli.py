@@ -25,7 +25,6 @@ from hybride_unifie.calibration import calibrer_hors_banc, seuil_ajout
 from hybride_unifie.diffusion import ConfigDiffusion, resoudre_diffusion_certifiee
 from hybride_unifie.garde import GARDE_VERITE, verifier_scene_autorisee
 from hybride_unifie.recoloration import MODES_P1, VERSION_P1, recolorer_exr
-from hybride_unifie.vues import STRATEGIES, choisir_poses
 
 SCENES_BASE: list[tuple[str, str, str]] = [
     ("martine", "rock", "d8"),
@@ -71,13 +70,6 @@ def _nom_cache(objet: str, tier: str, n_vues: int, suffixe: str = "") -> str:
     return f"{objet}_{tier}_v{n_vues}{suf}.npz"
 
 
-def _poses_imposees(args: argparse.Namespace, jeu: str, objet: str, tier: str, n_vues: int, pose_cible: int = 0):
-    """`None` garde la règle historique de chaque étage, sinon les poses sont communes à tous."""
-    if args.strategie_vues == "reparties":
-        return None
-    return choisir_poses(jeu, objet, tier, n_vues, pose_cible=pose_cible, strategie=args.strategie_vues)[0]
-
-
 def cmd_extraire(args: argparse.Namespace) -> None:
     cache_dir = Path(args.cache_dir)
     cache_dir.mkdir(parents=True, exist_ok=True)
@@ -99,7 +91,6 @@ def cmd_extraire(args: argparse.Namespace) -> None:
             manifeste["scenes"][objet] = c["meta"]
             continue
         print(f"[extraire] {jeu}/{objet} ({tier}, V={args.n_vues})...", flush=True)
-        poses = _poses_imposees(args, jeu, objet, tier, args.n_vues, args.pose_cible)
         c = extraire_cache_scene(
             jeu=jeu,
             objet=objet,
@@ -109,8 +100,6 @@ def cmd_extraire(args: argparse.Namespace) -> None:
             taille_surfel_mm=args.taille_mm,
             ray_backend=args.ray_backend,
             sortie_npz=out_p,
-            poses=poses,
-            strategie_vues=args.strategie_vues,
         )
         meta = json.loads(str(c["meta_json"].item()))
         manifeste["scenes"][objet] = meta
@@ -131,8 +120,6 @@ def cmd_extraire(args: argparse.Namespace) -> None:
                 ray_backend=args.ray_backend,
                 recolor_perm=(1, 2, 0),
                 sortie_npz=out_rec,
-                poses=_poses_imposees(args, BANC_DEFAUT, "s03_croisement", "d8", args.n_vues, args.pose_cible),
-                strategie_vues=args.strategie_vues,
             )
             meta_r = json.loads(str(c_rec["meta_json"].item()))
             manifeste["scenes"]["s03_croisement_recol"] = meta_r
@@ -352,7 +339,6 @@ def cmd_extraire_gnn(args: argparse.Namespace) -> None:
             "vues": list(args.vues),
             "modes": list(args.modes),
             "taille_mm_d8": float(args.taille_mm_d8),
-            "strategie_vues": args.strategie_vues,
             "fichiers": {},
         }
         toutes = (
@@ -381,11 +367,7 @@ def cmd_extraire_gnn(args: argparse.Namespace) -> None:
                     )
             print(f"[extraire-gnn] {jeu}/{objet} ({tier})", flush=True)
             res = extraire_regions_multi_vues_modes(
-                jeu=jeu, objet=objet, vues_liste=list(args.vues), cfgs=cfgs, tier=tier, pose_cible=0, cache_dir=cache_dir,
-                poses=_poses_imposees(
-                    args, "martine" if jeu == "spheres" else jeu,
-                    f"sphere_{objet}" if jeu == "spheres" else objet, tier, max(args.vues),
-                ),
+                jeu=jeu, objet=objet, vues_liste=list(args.vues), cfgs=cfgs, tier=tier, pose_cible=0, cache_dir=cache_dir
             )
             for (v, cle_m), d in res.items():
                 h = d.meta["hash_config"]
@@ -406,7 +388,6 @@ def _cache_p1(original: dict[str, Any], mode: str, ray_backend: str) -> dict[str
         jeu=meta["jeu"], objet=meta["objet"], tier=meta["tier"], n_vues=meta["n_vues"],
         pose_cible=meta["pose_cible"], taille_surfel_mm=meta["taille_surfel_mm"],
         seuil_saturation=meta["seuil_saturation"], ray_backend=ray_backend, recoloration_exr=mode,
-        poses=meta["poses"], strategie_vues=meta.get("strategie_vues", "reparties"),
     )
     cache["meta"] = json.loads(str(cache["meta_json"].item()))
     if cache["meta"]["poses"] != meta["poses"] or not np.array_equal(cache["masque"], original["masque"]):
@@ -417,22 +398,18 @@ def _cache_p1(original: dict[str, Any], mode: str, ray_backend: str) -> dict[str
 
 
 def _predire_p1(donnees, cache, resultat, *, mode, modele, cfg_g, device, cfg_m1, prior, ray_backend,
-                intermediaires=None, verifier_petits=True):
+                intermediaires=None):
     """Les trois étages doivent recevoir le même contrôle, y compris les gains du corridor."""
-    from hybride_unifie.fusion import (
-        absorber_groupes_inverifiables, fusionner_gnn_et_physique, raffiner_corridor_multivues_p1, segmenter_avec_temoins,
-    )
+    from hybride_unifie.fusion import fusionner_gnn_et_physique, raffiner_corridor_multivues_p1
+    from hybride_unifie.gnn.solveur import segmenter_regions
 
     meta = cache["meta"]
     if mode not in MODES_P1 or any(m.get("recoloration_exr") != mode for m in (donnees.meta, meta)):
         raise ValueError("Transformation P1 absente ou incohérente entre GNN et physique")
     if not np.array_equal(donnees.masque, cache["masque"]):
         raise ValueError("Masques P1 incompatibles")
-    rg = segmenter_avec_temoins(modele, donnees, cfg_g, cache, cfg_m1, prior, device=device)
+    rg = segmenter_regions(modele, donnees, cfg_g, device=device)
     carte, k, _ = fusionner_gnn_et_physique(rg.carte_pixels, rg.n_groupes, cache, resultat, cfg_m1, prior)
-    if verifier_petits:
-        carte, n_petits = absorber_groupes_inverifiables(carte, cache, cfg_m1, prior)
-        k -= n_petits
     if intermediaires is not None:
         intermediaires.update(gnn=rg.carte_pixels, fusion=carte)
     pred = raffiner_corridor_multivues_p1(
@@ -441,7 +418,6 @@ def _predire_p1(donnees, cache, resultat, *, mode, modele, cfg_g, device, cfg_m1
         c_illum=np.asarray(resultat["diagnostics"]["c_illum"], dtype=np.float32),
         cfg=cfg_m1, ray_backend=ray_backend,
         recolor_fn=lambda images, scene, pose: recolorer_exr(images, scene.masque(pose), mode),
-        poses=meta.get("poses"),
     )
     return pred, {"type": f"{VERSION_P1}_{mode}", "k_gnn": rg.n_groupes, "k_fus": k,
                   "recol_delta_rel": meta["recol_delta_rel"]}
@@ -478,15 +454,13 @@ def cmd_champion(args: argparse.Namespace) -> None:
     import torch
     from hybride_unifie.evaluation import charger_gt_pose, evaluer_carte
     from hybride_unifie.fusion import (
-        absorber_groupes_inverifiables,
         evaluer_branche_microrelief_unifiee,
         fusionner_gnn_et_physique,
         raffiner_corridor_multivues_p1,
-        segmenter_avec_temoins,
     )
     from hybride_unifie.gnn.modele import RegionPhysGNN
     from hybride_unifie.gnn.photometrie import charger_regions_npz, extraire_regions_multi_vues_modes
-    from hybride_unifie.gnn.solveur import calibrer_descente, calibrer_seuils_hors_banc, segmenter_regions
+    from hybride_unifie.gnn.solveur import calibrer_seuils_hors_banc, segmenter_regions
     from hybride_unifie.gnn.types import ConfigPhotometrie, ConfigSolveur
 
     t_all = time.perf_counter()
@@ -505,8 +479,6 @@ def cmd_champion(args: argparse.Namespace) -> None:
     for mode in args.modes:
         if f"martine__rock__d8__v8__{mode}_mr" not in idx_gnn["fichiers"]:
             raise ValueError(f"Témoin rock_mr manquant pour {mode}. Relancer extraire-gnn.")
-    strategie = idx_gnn.get("strategie_vues", "reparties")
-    strategies_m1 = set()
     with gnn_ckpt.open("rb") as fichier:
         empreinte = hashlib.file_digest(fichier, "sha256").hexdigest()
     st_ckpt = torch.load(gnn_ckpt, map_location=device, weights_only=True)
@@ -542,9 +514,9 @@ def cmd_champion(args: argparse.Namespace) -> None:
         cfg_base=ConfigDiffusion(),
     )
     c_rig_v8 = np.asarray(cal_m1_v8["c_illum_rig"], dtype=np.float32)
-    cfg_m1_v8 = ConfigDiffusion(
-        tau_merge=float(cal_m1_v8["tau_merge"]), tau_ajout=0.0 if args.sans_verification else seuil_ajout(cal_m1_v8),
-    )
+    tau_ajout = 0.0 if args.fusion_e004 else seuil_ajout(cal_m1_v8)
+    cfg_m1_v8 = ConfigDiffusion(tau_merge=float(cal_m1_v8["tau_merge"]), tau_ajout=tau_ajout)
+    rapport["tau_ajout"] = tau_ajout
     _ecrire_json(out_dir / "calibration_m1_v8.json", cal_m1_v8)
 
     with GARDE_VERITE:
@@ -555,12 +527,8 @@ def cmd_champion(args: argparse.Namespace) -> None:
         for jeu, obj, tier in SCENES_BASE:
             verifier_scene_autorisee(obj)
             cm1 = charger_cache_npz(cache_m1_dir / _nom_cache(obj, tier, 8))
-            strategies_m1.add(cm1["meta"].get("strategie_vues", "reparties"))
             rm1 = resoudre_diffusion_certifiee(cm1, cfg=cfg_m1_v8, c_illum_prior=c_rig_v8)
             m1_v8_cache[obj] = (cm1, rm1)
-        if len(strategies_m1) != 1:
-            raise ValueError("Caches physiques produits avec des choix de vues différents")
-        rapport["strategie_vues"] = {"reseau": strategie, "physique": strategies_m1.pop()}
         controles = {}
         for mode in MODES_P1:
             cm = _cache_p1(m1_v8_cache["s03_croisement"][0], mode, args.ray_backend)
@@ -573,8 +541,6 @@ def cmd_champion(args: argparse.Namespace) -> None:
             donnees = extraire_regions_multi_vues_modes(
                 jeu=BANC_DEFAUT, objet="s03_croisement", vues_liste=[8], cfgs=cfgs,
                 tier="d8", pose_cible=0, cache_dir=cache_gnn_dir,
-                poses=None if strategie == "reparties" else choisir_poses(
-                    BANC_DEFAUT, "s03_croisement", "d8", 8, strategie=strategie, ray_backend=args.ray_backend)[0],
             )
             controles[mode] = (cm, rm, donnees)
 
@@ -585,12 +551,6 @@ def cmd_champion(args: argparse.Namespace) -> None:
             d_ss = _load_gnn("spheres", "specular", "d4", 8, m_name)
             cal_g = calibrer_seuils_hors_banc(modele_gnn, d_rock, d_sl, d_ss, cfg_base=cfg0, device=device)
             cfg_g = replace(cfg0, tau_loc=cal_g["tau_loc"], tau_glob=cal_g["tau_glob"])
-            if args.descente:
-                cal_d = calibrer_descente(
-                    modele_gnn, [d_rock, d_sl, d_ss], cfg_g, cal_g["sep_spheres_lamb_spec"], device=device
-                )
-                cfg_g = replace(cfg_g, seuil_descente=cal_d["seuil_descente"])
-                cal_g = {**cal_g, "descente": cal_d}
             rapport["v8"][m_name] = {
                 "calibration_gnn": cal_g,
                 "calibration_m1": {
@@ -620,13 +580,9 @@ def cmd_champion(args: argparse.Namespace) -> None:
                 g_jeu, g_obj = ("spheres", obj.split("_", 1)[1]) if obj.startswith("sphere_") else (jeu, obj)
                 t_s = time.perf_counter()
                 d_obj = _load_gnn(g_jeu, g_obj, tier, 8, m_name)
+                rg = segmenter_regions(modele_gnn, d_obj, cfg_g, device=device)
                 cm1, rm1 = m1_v8_cache[obj]
-                rg = segmenter_avec_temoins(modele_gnn, d_obj, cfg_g, cm1, cfg_m1_v8, c_rig_v8, device=device)
                 cf, kf, ajouts = fusionner_gnn_et_physique(rg.carte_pixels, rg.n_groupes, cm1, rm1, cfg_m1_v8, c_rig_v8)
-                n_petits = 0
-                if not args.sans_verification:
-                    cf, n_petits = absorber_groupes_inverifiables(cf, cm1, cfg_m1_v8, c_rig_v8)
-                    kf -= n_petits
                 g_led = cm1["gains_led"] if "gains_led" in cm1 else d_obj.gains_led
                 c_il = np.asarray(rm1["diagnostics"]["c_illum"], dtype=np.float32)
                 masque = d_obj.masque.copy()
@@ -643,13 +599,12 @@ def cmd_champion(args: argparse.Namespace) -> None:
                     c_illum=c_il,
                     cfg=cfg_m1_v8,
                     ray_backend=args.ray_backend,
-                    poses=cm1["meta"]["poses"],
                 )
                 dt_s = round(time.perf_counter() - t_s, 2)
                 p_npz = pred_dir / f"v8_{m_name}__{obj}.npz"
                 np.savez_compressed(p_npz, carte_labels=cr, masque=masque, gnn=rg.carte_pixels, fusion=cf)
                 preds_v8_to_score.append(
-                    (m_name, obj, jeu, obj, tier, p_npz, {"k_gnn": rg.n_groupes, "coupes": rg.meta["coupes_descente"], "petits_absorbes": n_petits, "k_fus": kf, "ajouts_phys": ajouts, "duree_s": dt_s})
+                    (m_name, obj, jeu, obj, tier, p_npz, {"k_gnn": rg.n_groupes, "k_fus": kf, "ajouts_phys": ajouts, "duree_s": dt_s})
                 )
                 print(f"  [V=8][{m_name:10s}] {obj:24s} K_g={rg.n_groupes} -> K={kf} ajouts={len(ajouts)} ({dt_s:.1f}s)", flush=True)
 
@@ -660,7 +615,7 @@ def cmd_champion(args: argparse.Namespace) -> None:
                         pred, info = _predire_p1(
                             d, cm, rm, mode=mode, modele=modele_gnn, cfg_g=cfg_g, device=device,
                             cfg_m1=cfg_m1_v8, prior=c_rig_v8, ray_backend=args.ray_backend,
-                            intermediaires=etapes, verifier_petits=not args.sans_verification,
+                            intermediaires=etapes,
                         )
                         cle = f"s03_recol_{mode}"
                         chemin = pred_dir / f"v8_{m_name}__{cle}.npz"
@@ -873,14 +828,12 @@ def main() -> None:
     p_ext.add_argument("--avec-recoloration", action="store_true", default=True)
     p_ext.add_argument("--avec-sneakers", action="store_true")
     p_ext.add_argument("--force", action="store_true")
-    p_ext.add_argument("--strategie-vues", choices=STRATEGIES, default="reparties")
 
     p_eg = sub.add_parser("extraire-gnn")
     p_eg.add_argument("--cache-dir", default="runs/gnn_caches_d8_v4")
     p_eg.add_argument("--vues", type=int, nargs="+", default=[8, 1])
     p_eg.add_argument("--modes", nargs="+", default=["geo_albedo", "geo"])
     p_eg.add_argument("--taille-mm-d8", type=float, default=1.4)
-    p_eg.add_argument("--strategie-vues", choices=STRATEGIES, default="reparties")
 
     p_cal = sub.add_parser("calibrer")
     p_cal.add_argument("--cache-dir", default="runs/cache")
@@ -916,8 +869,7 @@ def main() -> None:
     p_ch.add_argument("--device", default="cpu")
     p_ch.add_argument("--ray-backend", default="auto", choices=("auto", "embree", "gpu", "cpu"))
     p_ch.add_argument("--sans-micro", action="store_true")
-    p_ch.add_argument("--descente", action="store_true", help="Essai E011, coupe vérifiée après RAG-1")
-    p_ch.add_argument("--sans-verification", action="store_true", help="Fusion d'E004, sans les contrôles d'E012")
+    p_ch.add_argument("--fusion-e004", action="store_true", help="Sans la preuve exigée des groupes ajoutés (E012)")
 
     p_micro = sub.add_parser("micro", help="Évaluer séparément le microrelief V16")
     p_micro.add_argument("--micro-dir", type=Path, default=Path("runs/micro_v16"))

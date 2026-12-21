@@ -1,0 +1,49 @@
+"""Preuve exigée d'un groupe que la physique ajoute contre l'avis du réseau (E012)."""
+
+import numpy as np
+import pytest
+
+from hybride_unifie import fusion
+from hybride_unifie.calibration import seuil_ajout
+from hybride_unifie.diffusion import ConfigDiffusion
+
+N = 20
+
+
+def test_seuil_entre_identite_et_spheres():
+    assert seuil_ajout({"tau_merge": 0.6, "spheres_separees": {"sep_spheres": 1.8}}) == pytest.approx(1.2)
+    # Sans marge mesurée, on revient à la fusion d'E004.
+    assert seuil_ajout({"tau_merge": 0.6, "spheres_separees": {"sep_spheres": 0.5}}) == 0.0
+    assert seuil_ajout({"tau_merge": 0.6, "spheres_separees": None}) == 0.0
+
+
+@pytest.mark.parametrize("d_interieur, tau_ajout, k_attendu", [(1.0, 1.2, 1), (1.5, 1.2, 2), (1.0, 0.0, 2)])
+def test_ajout_confirme_sur_son_interieur(monkeypatch, d_interieur, tau_ajout, k_attendu):
+    """Deux moitiés, dont la distance brute passe toujours. Seule celle de l'intérieur décide."""
+    surfels = np.arange(N * N).reshape(N, N)
+    aretes = np.concatenate([np.stack([surfels[:, :-1].ravel(), surfels[:, 1:].ravel()], 1),
+                             np.stack([surfels[:-1].ravel(), surfels[1:].ravel()], 1)])
+    droite = np.tile(np.arange(N) >= 10, N)
+    nul, nul3 = np.zeros((N * N, 8)), np.zeros((N * N, 3))
+    tailles = []
+
+    def distance(*args):
+        tailles.append((args[12], args[13]))
+        return (2.0 if args[12] + args[13] == N * N else d_interieur), 0.0, True
+
+    monkeypatch.setattr(fusion, "extraire_stats_angulaires", lambda *a: {
+        "s1": nul, "s2": nul, "cnt": nul, "cs1": nul3, "cs2": nul3, "ccnt": nul3[:, 0], "is_obs": np.ones(N * N, bool),
+        "surf_comp": np.zeros(N * N, int), "rho_dir": None, "smooth_edges": aretes,
+    })
+    monkeypatch.setattr(fusion, "distance_regions_shift", distance)
+    monkeypatch.setattr(fusion, "_distance_saut_frontiere", lambda *a: (0.0, False))
+    monkeypatch.setattr(fusion, "_construire_laplacien_conductance", lambda *a: None)
+    monkeypatch.setattr(fusion, "_diffuser_harmonique_dirichlet", lambda *a, **k: (droite.astype(int), None))
+    cache = {"masque": np.ones((N, N), bool), "carte_surfels": surfels, "centres_3d": nul3, "aretes": aretes}
+    res = {"k_pred": 2, "labels_surfels": droite.astype(int)}
+    cfg = ConfigDiffusion(tau_merge=0.6, tau_ajout=tau_ajout)
+    carte, k, _ = fusion.fusionner_gnn_et_physique(np.zeros((N, N), int), 1, cache, res, cfg, np.ones(3))
+    assert k == k_attendu == len(np.unique(carte))
+    if tau_ajout:
+        # Les deux colonnes de la frontière sont exclues de la preuve.
+        assert tailles[1] == (9 * N, 9 * N)

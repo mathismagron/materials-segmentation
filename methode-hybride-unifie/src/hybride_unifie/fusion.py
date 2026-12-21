@@ -35,7 +35,6 @@ from typing import Any, Callable
 
 import numpy as np
 from scipy import ndimage
-from scipy.sparse import coo_matrix
 from scipy.spatial import cKDTree
 import torch
 
@@ -215,12 +214,44 @@ def recolorer_cache_non_isometrique(cache: dict[str, Any], graine: int = 2026) -
 
 # ---------------------------------------------------------------- 1. Fusion GNN + Physique Appariee
 
-def _distance_physique(stm: dict[str, Any], cfg_m1: ConfigDiffusion):
-    """Distance entre deux ensembles de surfels, commune à la fusion et au contrôle des coupes du réseau."""
+def fusionner_gnn_et_physique(
+    carte_gnn: np.ndarray,
+    k_gnn: int,
+    cache_m1: dict[str, Any],
+    res_m1: dict[str, Any],
+    cfg_m1: ConfigDiffusion,
+    c_illum_prior: np.ndarray,
+) -> tuple[np.ndarray, int, list[dict[str, Any]]]:
+    """Complete une segmentation GNN par tout materiau physique certifie non represente (`d_eff > tau_merge`).
+
+    Garanties :
+    - Si `K_m1 <= 1` ou `K_gnn < 1` : renvoie `carte_gnn` a l'identique (zero impact sur les `5/5` homogenes).
+    - N'ajoute un sous-cluster `m_sub` d'un cluster GNN `k` que s'il represente >= max(`min_core`, 10 % de `k`)
+      ET que sa distance physique rigide/frontiere depasse `tau_merge` contre le reste de `k` ET contre TOUT
+      autre cluster GNN `k' != k`.
+    - Si `tau_ajout > 0`, exige aussi que les interieurs des deux parties soient a plus de `tau_ajout`.
+    - Propage le(s) nouveau(x) materiau(x) par diffusion harmonique de Dirichlet sur la composante lisse
+      partagee en preservant intactes les frontieres `1,4 mm` des clusters non touches.
+    """
+    k_m1 = int(res_m1["k_pred"])
+    carte_g = np.asarray(carte_gnn, dtype=np.int32)
+    if k_m1 <= 1 or k_gnn < 1:
+        return carte_g.copy(), int(k_gnn), []
+
+    stm = extraire_stats_angulaires(cache_m1, c_illum_prior, cfg_m1)
     s1, s2, cnt = stm["s1"], stm["s2"], stm["cnt"]
     cs1, cs2, ccnt = stm["cs1"], stm["cs2"], stm["ccnt"]
     is_obs = stm["is_obs"]
-    n_s = len(is_obs)
+    surf_comp = stm["surf_comp"]
+    n_s = len(cache_m1["centres_3d"])
+    cs = np.asarray(cache_m1["carte_surfels"], dtype=np.int32)
+
+    ok_s = (cs >= 0) & (cs < n_s) & (carte_g >= 0) & (carte_g < k_gnn)
+    votes = np.zeros((n_s, k_gnn), dtype=np.int32)
+    np.add.at(votes, (cs[ok_s], carte_g[ok_s]), 1)
+    s_gnn = np.where(votes.sum(axis=1) > 0, votes.argmax(axis=1), -1)
+    s_m1 = np.asarray(res_m1["labels_surfels"], dtype=np.int32)
+
     edges_d = np.asarray(cfg_m1.edges_deg, dtype=np.float64)
     ctrs = 0.5 * (edges_d[:-1] + edges_d[1:])
     bw = np.asarray(cfg_m1.bin_weights, dtype=np.float64)
@@ -249,134 +280,6 @@ def _distance_physique(stm: dict[str, Any], cfg_m1: ConfigDiffusion):
             s1, s2, cnt, cs1, cs2, ccnt, min_core, cfg_m1, bw, ctrs,
         )
         return min(ds, db) if okb else ds
-
-    return ctrs, bw, n_bins, min_core, _d_pair
-
-
-def temoin_physique(
-    cache_m1: dict[str, Any], cfg_m1: ConfigDiffusion, c_illum_prior: np.ndarray, carte_regions: np.ndarray,
-) -> Callable[[np.ndarray, np.ndarray], bool]:
-    """Second avis sur une coupe du réseau : vrai si la distance physique dépasse aussi `tau_merge`.
-
-    Les régions du réseau sont traduites en surfels par vote des pixels. Trop peu de mesures vaut refus.
-    """
-    stm = extraire_stats_angulaires(cache_m1, c_illum_prior, cfg_m1)
-    _, _, _, min_core, distance = _distance_physique(stm, cfg_m1)
-    surfels = np.asarray(cache_m1["carte_surfels"], dtype=np.int64)
-    regions = np.asarray(carte_regions, dtype=np.int64)
-    ok = (surfels >= 0) & (regions >= 0)
-    n_s, n_r = len(stm["is_obs"]), int(regions.max()) + 1
-    votes = coo_matrix((np.ones(int(ok.sum())), (surfels[ok], regions[ok])), shape=(n_s, n_r)).tocsr()
-
-    def confirme(ra: np.ndarray, rb: np.ndarray) -> bool:
-        choix = np.zeros((n_r, 2))
-        choix[ra, 0] = choix[rb, 1] = 1.0
-        parts = votes @ choix
-        total = np.asarray(votes.sum(axis=1)).ravel()
-        ia, ib = (np.flatnonzero((parts[:, c] > 0.5 * total) & stm["is_obs"]) for c in (0, 1))
-        if min(len(ia), len(ib)) < min_core:
-            return False
-        return distance(ia, ib) > cfg_m1.tau_merge
-
-    return confirme
-
-
-def absorber_groupes_inverifiables(
-    carte: np.ndarray, cache_m1: dict[str, Any], cfg_m1: ConfigDiffusion, c_illum_prior: np.ndarray,
-) -> tuple[np.ndarray, int]:
-    """Rattache à leur voisin les groupes trop petits pour que la physique puisse les confirmer.
-
-    Un groupe de moins de surfels que le noyau minimal de la physique ne survit que par sa signature
-    métallique colorée, avec les critères déjà utilisés pour un noyau chromatique (laiton de `moka_pot`).
-    Renvoie la carte et le nombre de groupes rattachés.
-    """
-    sortie = np.asarray(carte, dtype=np.int32).copy()
-    masque = np.asarray(cache_m1["masque"], dtype=bool)
-    ids = np.unique(sortie[masque & (sortie >= 0)])
-    if len(ids) <= 1:
-        return sortie, 0
-    stm = extraire_stats_angulaires(cache_m1, c_illum_prior, cfg_m1)
-    n_s = len(stm["is_obs"])
-    noyau = max(cfg_m1.min_core_abs, int(cfg_m1.min_core_frac * int(stm["is_obs"].sum())))
-    surfels = np.asarray(cache_m1["carte_surfels"], dtype=np.int64)
-    ok = masque & (surfels >= 0) & (sortie >= 0)
-    votes = np.zeros((n_s, int(ids.max()) + 1), dtype=np.int64)
-    np.add.at(votes, (surfels[ok], sortie[ok]), 1)
-    groupe = np.where(votes.sum(axis=1) > 0, votes.argmax(axis=1), -1)
-    petits = []
-    for k in ids.tolist():
-        i = np.flatnonzero(groupe == k)
-        if len(i) >= noyau:
-            continue
-        n_c = float(stm["ccnt"][i].sum())
-        norme = float(np.linalg.norm(stm["cs1"][i].sum(axis=0) / n_c)) if n_c > 0 else 0.0
-        if len(i) < cfg_m1.min_chroma_core or norme <= cfg_m1.chroma_core_norm:
-            petits.append(k)
-    if not petits or len(petits) == len(ids):
-        return sortie, 0
-    a_rendre = np.isin(sortie, petits)
-    sources = masque & (sortie >= 0) & ~a_rendre
-    for k in petits:
-        zone = sortie == k
-        contact = ndimage.binary_dilation(zone, iterations=2) & sources
-        if not contact.any():
-            _, (iy, ix) = ndimage.distance_transform_edt(~sources, return_indices=True)
-            contact = np.zeros_like(sources)
-            contact[iy[zone], ix[zone]] = True
-        sortie[zone] = np.bincount(sortie[contact]).argmax()
-    valides = sortie >= 0
-    sortie[valides] = np.unique(sortie[valides], return_inverse=True)[1]
-    return sortie, len(petits)
-
-
-def segmenter_avec_temoins(modele, donnees, cfg_g, cache_m1, cfg_m1, c_illum_prior, device="cpu"):
-    """Réseau seul, puis coupes éventuelles approuvées par le score du réseau et par la distance physique."""
-    from hybride_unifie.gnn.solveur import segmenter_regions
-
-    if cfg_g.seuil_descente <= 0.0:
-        return segmenter_regions(modele, donnees, cfg_g, device=device)
-    confirmer = temoin_physique(cache_m1, cfg_m1, c_illum_prior, donnees.carte_regions)
-    return segmenter_regions(modele, donnees, cfg_g, device=device, confirmer=confirmer)
-
-
-def fusionner_gnn_et_physique(
-    carte_gnn: np.ndarray,
-    k_gnn: int,
-    cache_m1: dict[str, Any],
-    res_m1: dict[str, Any],
-    cfg_m1: ConfigDiffusion,
-    c_illum_prior: np.ndarray,
-) -> tuple[np.ndarray, int, list[dict[str, Any]]]:
-    """Complete une segmentation GNN par tout materiau physique certifie non represente (`d_eff > tau_merge`).
-
-    Garanties :
-    - Si `K_m1 <= 1` ou `K_gnn < 1` : renvoie `carte_gnn` a l'identique (zero impact sur les `5/5` homogenes).
-    - N'ajoute un sous-cluster `m_sub` d'un cluster GNN `k` que s'il represente >= max(`min_core`, 10 % de `k`)
-      ET que sa distance physique rigide/frontiere depasse `tau_merge` contre le reste de `k` ET contre TOUT
-      autre cluster GNN `k' != k`.
-    - Propage le(s) nouveau(x) materiau(x) par diffusion harmonique de Dirichlet sur la composante lisse
-      partagee en preservant intactes les frontieres `1,4 mm` des clusters non touches.
-    """
-    k_m1 = int(res_m1["k_pred"])
-    carte_g = np.asarray(carte_gnn, dtype=np.int32)
-    if k_m1 <= 1 or k_gnn < 1:
-        return carte_g.copy(), int(k_gnn), []
-
-    stm = extraire_stats_angulaires(cache_m1, c_illum_prior, cfg_m1)
-    s1, s2, cnt = stm["s1"], stm["s2"], stm["cnt"]
-    cs1, cs2, ccnt = stm["cs1"], stm["cs2"], stm["ccnt"]
-    is_obs = stm["is_obs"]
-    surf_comp = stm["surf_comp"]
-    n_s = len(cache_m1["centres_3d"])
-    cs = np.asarray(cache_m1["carte_surfels"], dtype=np.int32)
-
-    ok_s = (cs >= 0) & (cs < n_s) & (carte_g >= 0) & (carte_g < k_gnn)
-    votes = np.zeros((n_s, k_gnn), dtype=np.int32)
-    np.add.at(votes, (cs[ok_s], carte_g[ok_s]), 1)
-    s_gnn = np.where(votes.sum(axis=1) > 0, votes.argmax(axis=1), -1)
-    s_m1 = np.asarray(res_m1["labels_surfels"], dtype=np.int32)
-
-    ctrs, bw, n_bins, min_core, _d_pair = _distance_physique(stm, cfg_m1)
 
     aretes_s = np.asarray(cache_m1["aretes"], dtype=np.int64).reshape(-1, 2)
 
@@ -412,7 +315,7 @@ def fusionner_gnn_et_physique(
                 continue
             if cfg_m1.tau_ajout > 0.0:
                 # Le réseau voit ici un seul matériau. Le contredire demande une preuve nette,
-                # mesurée loin des frontières et des plis contre tout le reste du groupe.
+                # mesurée loin des frontières contre tout le reste du groupe (E012).
                 int_sub = _interieur((s_gnn == k) & (s_m1 == ms))
                 int_reste = _interieur((s_gnn == k) & (s_m1 != ms))
                 if min(len(int_sub), len(int_reste)) < min_core or _d_pair(int_sub, int_reste) <= cfg_m1.tau_ajout:
@@ -544,7 +447,6 @@ def raffiner_corridor_multivues_p1(
     pose_cible: int = 0,
     ray_backend: str = "auto",
     recolor_fn: Callable[[np.ndarray, SceneRaw, int], np.ndarray] | None = None,
-    poses: list[int] | None = None,
 ) -> np.ndarray:
     """Raffine les pixels dans le corridor lisse `+-corridor_mm` autour des frontieres (100 % sans albedo P1).
 
@@ -580,8 +482,7 @@ def raffiner_corridor_multivues_p1(
     _precalculer_normales_float32(scene.maillage)
     raycaster = MeshRaycaster(scene.maillage, backend=ray_backend)
     n_m = len(scene.led_pos)
-    if poses is None:
-        poses = selectionner_poses(scene.C, pose_cible=pose_cible, n_vues=n_vues)
+    poses = selectionner_poses(scene.C, pose_cible=pose_cible, n_vues=n_vues)
     n_v = len(poses)
     u_up, z_floor, obj_center = estimer_plateau(scene.C, np.asarray(scene.maillage.vertices))
 

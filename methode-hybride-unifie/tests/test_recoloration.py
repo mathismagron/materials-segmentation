@@ -30,6 +30,7 @@ def test_pile_exr_masque_saturation_et_determinisme():
 @pytest.mark.parametrize("mode", MODES_P1)
 def test_p1_recalcule_le_reseau_et_transmet_ses_sorties(monkeypatch, mode):
     from hybride_unifie import fusion
+    from hybride_unifie.gnn import solveur
 
     masque = np.ones((1, 2), dtype=bool)
     carte = np.array([[0, 1]])
@@ -38,9 +39,8 @@ def test_p1_recalcule_le_reseau_et_transmet_ses_sorties(monkeypatch, mode):
                       "n_vues": 8, "recol_delta_rel": 0.25}, "masque": masque, "gains_led": [0.8]}
     res = {"diagnostics": {"c_illum": [1, 2, 3]}}
 
-    def segmenter(modele, donnees, cfg, cache_m1, cfg_m1, prior, device):
-        # Le témoin physique doit venir de la même image recolorée.
-        assert donnees is d and cache_m1 is cache
+    def segmenter(modele, donnees, cfg, device):
+        assert donnees is d
         return SimpleNamespace(carte_pixels=carte, n_groupes=2)
 
     def fusionner(pred, k, cm, rm, cfg, prior):
@@ -55,10 +55,9 @@ def test_p1_recalcule_le_reseau_et_transmet_ses_sorties(monkeypatch, mode):
         np.testing.assert_array_equal(kwargs["recolor_fn"](images, scene, 0), recolorer_exr(images, masque, mode))
         return pred
 
-    monkeypatch.setattr(fusion, "segmenter_avec_temoins", segmenter)
+    monkeypatch.setattr(solveur, "segmenter_regions", segmenter)
     monkeypatch.setattr(fusion, "fusionner_gnn_et_physique", fusionner)
     monkeypatch.setattr(fusion, "raffiner_corridor_multivues_p1", raffiner)
-    monkeypatch.setattr(fusion, "absorber_groupes_inverifiables", lambda pred, cm, cfg, prior: (pred, 0))
     opts = dict(mode=mode, modele=None, cfg_g=None, device="cpu", cfg_m1=None, prior=None, ray_backend="auto")
     assert _predire_p1(d, cache, res, **opts)[0] is carte
     d.meta.clear()

@@ -1175,7 +1175,6 @@ def extraire_regions_multi_vues_modes(
     tier: str = "d8",
     pose_cible: int = 0,
     cache_dir: Path | None = None,
-    poses: list[int] | None = None,
 ) -> dict[tuple[int, str], DonneesRegions]:
     """Extrait plusieurs `(n_vues, mode)` en UNE SEULE lecture du maillage et des EXR (economie RAM/temps 2x)."""
     verifier_scene_autorisee(objet)
@@ -1200,13 +1199,7 @@ def extraire_regions_multi_vues_modes(
             scene: Scene = charger_scene_sphere(objet)
         else:
             scene = charger_scene(objet, tier=tier, jeu=jeu)
-        if poses is None:
-            poses_par_v = {v: selectionner_poses(scene, pose_cible=pose_cible, n_vues=v) for v in vues_triees}
-        else:
-            # Le choix glouton est emboîté, un budget réduit en garde le début.
-            if len(poses) < v_max or len(set(poses)) != len(poses) or poses[0] != pose_cible:
-                raise ValueError("Poses imposées incompatibles avec les vues ou la pose cible")
-            poses_par_v = {v: [int(p) for p in poses[:v]] for v in vues_triees}
+        poses_par_v = {v: selectionner_poses(scene, pose_cible=pose_cible, n_vues=v) for v in vues_triees}
         # Union ordonnee des poses (les poses V=1 sont un prefixe de V=8)
         poses_union: list[int] = []
         for v in vues_triees:
