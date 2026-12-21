@@ -56,6 +56,48 @@ def points_isoles(n, ecart=20.0):
 SANS_ARETES = np.zeros((0, 2), np.int64)
 
 
+def test_distance_rvb_symetrique_et_mesures_absentes():
+    rho = np.array([[0.3, 0.1, 0.7], [0.0, 0.0, 0.0], [1.0, 0.4, 0.1], [np.nan, 0.1, 0.2]])
+    brut = pd_._couleur_rvb_symetrique(rho)
+    assert np.isnan(brut[-1]).all()
+    assert np.all(brut[1] == 0)
+    ref = pd_._normaliser_robuste(brut, pd_.SIGMA_MIN_LAB)
+    assert np.all(ref[-1] == 0)
+    assert np.linalg.norm(ref[0] - ref[2]) > 0
+    for perm in ([1, 2, 0], [2, 0, 1], [1, 0, 2]):
+        recol = pd_._couleur_rvb_symetrique(rho[:, perm])
+        np.testing.assert_allclose(pd_._normaliser_robuste(recol, pd_.SIGMA_MIN_LAB), ref[:, perm])
+
+
+def test_decoupage_rvb_plan_sans_reflet():
+    # La permutation du diffus brut conserve les régions malgré une balance des blancs non neutre.
+    ld = dome(30)
+    n = 48
+    points, normales = points_isoles(n, ecart=0.15)
+    aretes = np.column_stack((np.arange(n - 1), np.arange(1, n)))
+    rho = np.repeat([[0.25, 0.1, 0.6], [0.45, 0.35, 0.15]], n // 2, axis=0)
+    cfg = ConfigPhotometrie(mode_decoupage="geo_rvb", calibrer_gains=False, echelle_rvb=(0.8, 1.0, 1.3))
+
+    def regions(diffus, fixes=None):
+        rvb = diffus[:, None, :] * ld[None, :, 2:3]
+        return construire_regions_depuis_table(
+            points, normales, aretes, [obs_plan(rvb, ld)], len(ld), 0.15, cfg,
+            hit_y=np.zeros(n, dtype=int), hit_x=np.arange(n), masque_2d=np.ones((1, n), dtype=bool),
+            regions_fixes=fixes,
+        )
+
+    a, b = regions(rho), regions(rho[:, [1, 2, 0]])
+    assert a.n_regions > 1
+    np.testing.assert_array_equal(a.carte_regions, b.carte_regions)
+    assert not np.allclose(a.albedo_lab, b.albedo_lab)
+    fixe = regions(rho, np.repeat([7, 9], n // 2))
+    np.testing.assert_array_equal(fixe.carte_regions[0], np.repeat([0, 1], n // 2))
+    with pytest.raises(ValueError, match="regions_fixes"):
+        regions(rho, np.full(n, -1))
+    assert hash_config_photometrie(cfg, "j", "o", "d8", [0]) != hash_config_photometrie(
+        replace(cfg, mode_decoupage="geo_albedo"), "j", "o", "d8", [0])
+
+
 # ---------------------------------------------------------------- 1. gains LED (P8)
 
 def scene_gains(m, graine, n_sites=500, n_vues=4):

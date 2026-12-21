@@ -251,6 +251,14 @@ def _valider_variantes(variantes: Sequence[str]) -> tuple[str, ...]:
     return tuple(propres)
 
 
+def _modes_decoupage(decoupage_rvb: bool) -> dict[str, str]:
+    """Seules B et D utilisent la couleur pour découper. A et C restent géométriques."""
+    modes = MODE_DECOUPAGE_VARIANTE.copy()
+    if decoupage_rvb:
+        modes.update(B="geo_rvb", D="geo_rvb")
+    return modes
+
+
 def _selectionner_scenes(filtre: Sequence[str] | None) -> tuple[tuple[str, str, str], ...]:
     toutes = (SCENE_CALIB, *SCENES_EVAL)
     catalogue = (*toutes, *SCENES_RELIEF)
@@ -657,15 +665,15 @@ def calibrer(
     pose_cible: int = 0,
     echelle_rvb: tuple[float, float, float] | None = ECHELLE_RVB_DEFAUT,
     utiliser_spheres: bool = True,
+    decoupage_rvb: bool = False,
 ) -> dict[str, Any]:
     """Calibre dynamiquement l'echelle P8 et les seuils hors banc sur `martine/rock` (+ spheres si disponibles)."""
     dossier = Path(dossier)
     dossier.mkdir(parents=True, exist_ok=True)
     vars_ok = _valider_variantes(variantes)
     vues_ok = _valider_vues(vues)
-    modes_requis = ["geo"]
-    if any(MODE_DECOUPAGE_VARIANTE[v] == "geo_albedo" for v in vars_ok):
-        modes_requis.append("geo_albedo")
+    modes = _modes_decoupage(decoupage_rvb)
+    modes_requis = sorted({"geo", *(modes[v] for v in vars_ok)})
 
     t0 = time.perf_counter()
     jeu, objet, tier = SCENE_CALIB
@@ -689,6 +697,7 @@ def calibrer(
             "variantes": list(vars_ok),
             "device": device,
             "micro_pentes": bool(micro_pentes),
+            "decoupage_rvb": decoupage_rvb,
             "echelle_rvb": list(echelle_eff) if echelle_eff is not None else None,
             "spheres_utilisees": ["lambertian", "specular"] if avec_spheres else [],
             "seuils": {},
@@ -747,7 +756,7 @@ def calibrer(
                 seuils_par_mode[mode] = _nettoyer_json(dict(seuils_bruts))
 
             for var in vars_ok:
-                mode = MODE_DECOUPAGE_VARIANTE[var]
+                mode = modes[var]
                 cal["seuils"][sv][var] = dict(seuils_par_mode[mode])
 
             del rock_par_mode, spheres_par_mode
@@ -796,9 +805,8 @@ def predire(
     )
     cibles = _selectionner_scenes(scenes)
 
-    modes_requis = ["geo"]
-    if any(MODE_DECOUPAGE_VARIANTE[v] == "geo_albedo" for v in vars_ok):
-        modes_requis.append("geo_albedo")
+    modes = _modes_decoupage(cal.get("decoupage_rvb", False))
+    modes_requis = sorted({"geo", *(modes[v] for v in vars_ok)})
 
     dir_pred = dossier / "predictions"
     dir_pred.mkdir(parents=True, exist_ok=True)
@@ -808,6 +816,7 @@ def predire(
         "temoins": list(TEMOINS),
         "device": device,
         "micro_pentes": mp_eff,
+        "decoupage_rvb": cal.get("decoupage_rvb", False),
         "pose_cible": pose_eff,
         "echelle_rvb": list(echelle_rvb) if echelle_rvb is not None else None,
         "scenes": {},
@@ -851,12 +860,9 @@ def predire(
                     "masque": masque,
                     "rgb_moy": rgb_moy,
                 }
-                if d_geo.carte_regions is not None:
-                    npz_payload["reg_geo"] = np.asarray(d_geo.carte_regions, dtype=np.int32)
-                if "geo_albedo" in donnees_par_mode and donnees_par_mode["geo_albedo"].carte_regions is not None:
-                    npz_payload["reg_geo_albedo"] = np.asarray(
-                        donnees_par_mode["geo_albedo"].carte_regions, dtype=np.int32
-                    )
+                for mode, regions in donnees_par_mode.items():
+                    if regions.carte_regions is not None:
+                        npz_payload[f"reg_{mode}"] = np.asarray(regions.carte_regions, dtype=np.int32)
 
                 diag: dict[str, Any] = {}
 
@@ -884,7 +890,7 @@ def predire(
 
                 # Variantes S30 (A, B, C, D)
                 for var in vars_ok:
-                    mode = MODE_DECOUPAGE_VARIANTE[var]
+                    mode = modes[var]
                     d_mode = donnees_par_mode[mode]
                     seuils_var = cal["seuils"][sv][var]
                     cfg_fus, cles_ignorees = _construire_config_fusion(var, seuils_var, device=device)
@@ -928,9 +934,9 @@ def predire(
                 meta_scene["vues"][sv] = {
                     "fichier": str(npz_path.name),
                     "n_regions_geo": int(d_geo.n_regions),
-                    "n_regions_geo_albedo": (
-                        int(donnees_par_mode["geo_albedo"].n_regions)
-                        if "geo_albedo" in donnees_par_mode
+                    f"n_regions_{modes['D']}": (
+                        int(donnees_par_mode[modes["D"]].n_regions)
+                        if modes["D"] in donnees_par_mode
                         else None
                     ),
                     "diag": diag,
@@ -998,10 +1004,9 @@ def noter(dossier: Path = SORTIE_DEFAUT, pose_cible: int | None = None) -> dict[
                 px_hors_masque = int((gt_annote & ~masque).sum())
 
                 cons: dict[str, Any] = {}
-                if "reg_geo" in data:
-                    cons["geo"] = conservation_decoupage(data["reg_geo"], gt, gt_annote & masque)
-                if "reg_geo_albedo" in data:
-                    cons["geo_albedo"] = conservation_decoupage(data["reg_geo_albedo"], gt, gt_annote & masque)
+                for mode in ("geo", "geo_albedo", "geo_rvb"):
+                    if f"reg_{mode}" in data:
+                        cons[mode] = conservation_decoupage(data[f"reg_{mode}"], gt, gt_annote & masque)
 
                 vars_out: dict[str, Any] = {}
                 for nv in noms_variantes:
@@ -1159,7 +1164,7 @@ def afficher_resume(notes: dict[str, Any]) -> None:
                     f"{m['couverture_masque']:5.3f}"
                 )
 
-    print("\n=== CONSERVATION DU DECOUPAGE (geo contre geo_albedo) ===")
+    print("\n=== CONSERVATION DU DECOUPAGE ===")
     for objet, sc in notes["scenes"].items():
         for sv, vd in sc["vues"].items():
             for mode, c in vd["conservation_decoupage"].items():
@@ -1459,7 +1464,8 @@ def verifier_recoloration_s03(
     echelle_cal = cal.get("echelle_rvb")
     echelle_rvb = tuple(float(x) for x in echelle_cal) if echelle_cal is not None else None
     vars_ok = _valider_variantes(variantes)
-    modes_requis = sorted({MODE_DECOUPAGE_VARIANTE[v] for v in vars_ok})
+    modes = _modes_decoupage(cal.get("decoupage_rvb", False))
+    modes_requis = sorted({modes[v] for v in vars_ok})
 
     with _GARDE:
         scene = charger_scene("s03_croisement", tier="d8", jeu=BANC)
@@ -1485,7 +1491,7 @@ def verifier_recoloration_s03(
                 "led_ids": np.arange(tab["rvb"].shape[1], dtype=np.int32),
             }
             obs_orig.append(ob)
-            # Permutation cyclique de la couleur diffuse equilibree en blanc (R,G,B) -> (G,B,R) sans toucher au lobe speculaire
+            # Permutation des canaux bruts du diffus, avant correction par echelle_rvb.
             _, valide_ns, _ = _masques_vue(ob, cfg_ref)
             E_s = np.maximum(ob["E"].astype(np.float64), 1e-6)
             nl_s = ob["nl"].astype(np.float64)
@@ -1493,7 +1499,7 @@ def verifier_recoloration_s03(
             loin = valide_ns & (ob["theta_h"] >= cfg_ref.seuil_diffus_deg)
             rho_v, _, ok_r = _estimer_diffus_et_rebond(rvb64 / E_s[..., None], nl_s, loin, cfg_ref.min_led_diffus, False)
             rho_safe = np.where(ok_r[:, None], rho_v, 0.0)
-            # Sur le banc de synthese (sRGB lineaire deja equilibre), la permutation (R,G,B)->(G,B,R) conserve exactement la luminance
+            # La moyenne RVB est conservée avant écrêtage, la luminance pondérée peut changer.
             rho_perm = rho_safe[:, [1, 2, 0]]
             delta_diff = (rho_perm - rho_safe)[:, None, :] * (E_s * nl_s)[..., None]
             rvb_new = np.maximum(rvb64 + delta_diff, 0.0).astype(np.float32)
@@ -1509,6 +1515,8 @@ def verifier_recoloration_s03(
         masque = np.asarray(geom["masque"], dtype=bool)
         cartes_orig: dict[str, np.ndarray] = {}
         cartes_recol: dict[str, np.ndarray] = {}
+        cartes_fixes: dict[str, np.ndarray] = {}
+        accord_bords: dict[str, float] = {}
         for mode in modes_requis:
             cfg_m = ConfigPhotometrie(mode_decoupage=mode, tranches_theta_h=TRANCHES_E080, echelle_rvb=echelle_rvb)
             d_o = construire_regions_depuis_table(
@@ -1519,26 +1527,42 @@ def verifier_recoloration_s03(
                 pts, n_lisse, aretes_px, obs_recol, n_leds, geom["pas_mm"], cfg_m,
                 hit_y=geom["hit_y"], hit_x=geom["hit_x"], masque_2d=masque,
             )
+            # IoU des arêtes coupées, sans table dense entre milliers de régions.
+            a, b = aretes_px.T
+            ids_o = d_o.carte_regions[geom["hit_y"], geom["hit_x"]]
+            ids_r = d_r.carte_regions[geom["hit_y"], geom["hit_x"]]
+            bo, br = ids_o[a] != ids_o[b], ids_r[a] != ids_r[b]
+            union = int((bo | br).sum())
+            accord_bords[mode] = float((bo & br).sum() / union) if union else 1.0
+            # Diagnostic distinct du score P1. Ne jamais utiliser cette carte pour la prédiction.
+            d_fixe = d_r if np.array_equal(ids_o, ids_r) else construire_regions_depuis_table(
+                pts, n_lisse, aretes_px, obs_recol, n_leds, geom["pas_mm"], cfg_m,
+                hit_y=geom["hit_y"], hit_x=geom["hit_x"], masque_2d=masque, regions_fixes=ids_o,
+            )
             for var in vars_ok:
-                if MODE_DECOUPAGE_VARIANTE[var] != mode:
+                if modes[var] != mode:
                     continue
                 cfg_f, _ = _construire_config_fusion(var, cal["seuils"][sv][var], device=device)
                 ro = fusionner_regions(d_o, cfg_f)
                 rr = fusionner_regions(d_r, cfg_f)
                 cartes_orig[var] = _assurer_couverture_masque(ro.carte_labels, masque)
                 cartes_recol[var] = _assurer_couverture_masque(rr.carte_labels, masque)
+                rf = rr if d_fixe is d_r else fusionner_regions(d_fixe, cfg_f)
+                cartes_fixes[var] = _assurer_couverture_masque(rf.carte_labels, masque)
 
     verite_opens = len(_GARDE.ouvertures)
     gt, _, _ = charger_verite_pose(BANC, "s03_croisement", tier="d8", pose=pose_cible)
     gt_ann = (gt > 0) & (gt < 255)
     bilan: dict[str, Any] = {
         "scene": "s03_croisement",
+        "iou_bords_decoupage": accord_bords,
         "n_vues": int(n_vues),
         "verite_open_count": verite_opens,
         "variantes": {},
     }
     for var in vars_ok:
         po, pr = cartes_orig[var], cartes_recol[var]
+        pf = cartes_fixes[var]
         ari_o = float(eval_socle.ari(po[gt_ann], gt[gt_ann]))
         ari_r = float(eval_socle.ari(pr[gt_ann], gt[gt_ann]))
         ari_oo = float(eval_socle.ari(po[gt_ann], pr[gt_ann]))
@@ -1551,6 +1575,11 @@ def verifier_recoloration_s03(
             "ari_recol": ari_r,
             "delta_ari": abs(ari_r - ari_o),
             "ari_orig_vs_recol": ari_oo,
+            "diagnostic_decoupage_fixe": {
+                "k": int(len(np.unique(pf[masque]))),
+                "ari": float(eval_socle.ari(pf[gt_ann], gt[gt_ann])),
+                "ari_orig_vs_fixe": float(eval_socle.ari(po[gt_ann], pf[gt_ann])),
+            },
             "passe": bool(ko == 3 and kr == 3 and abs(ari_r - ari_o) <= 0.02),
         }
     _ecrire_json_atomique(dossier / f"recoloration_s03_v{sv}.json", bilan)
@@ -1644,7 +1673,7 @@ def evaluer_coherence_3d(
         # Controle non trivial : inference strictement independante sur la deuxieme pose (sans utiliser pose_ref)
         if verifier_pose_independante and len(poses_eval) >= 2:
             p_alt = int(poses_eval[1])
-            mode_v = MODE_DECOUPAGE_VARIANTE[var]
+            mode_v = _modes_decoupage(cal.get("decoupage_rvb", False))[var]
             ds_alt = _extraire_modes_scene(
                 jeu=jeu,
                 objet=objet,
@@ -1749,12 +1778,17 @@ def _construire_parseur() -> argparse.ArgumentParser:
     p.add_argument("--device", type=str, choices=("cpu", "cuda"), default="cpu")
     p.add_argument("--cache-dir", type=Path, default=None)
     p.add_argument("--micro-pentes", action="store_true", default=None)
+    p.add_argument("--decoupage-rvb", action="store_true",
+                   help="E086, découpage RVB symétrique pour B et D (calibrer ou tout).")
     p.add_argument("--pose", type=int, default=None)
     return p
 
 
 def main(argv: list[str] | None = None) -> None:
-    args = _construire_parseur().parse_args(argv)
+    parseur = _construire_parseur()
+    args = parseur.parse_args(argv)
+    if args.decoupage_rvb and args.etape not in ("calibrer", "tout"):
+        parseur.error("--decoupage-rvb se fixe à la calibration, puis est relu dans calibration.json")
     if args.etape == "calibrer":
         cal = calibrer(
             dossier=args.sortie,
@@ -1763,6 +1797,7 @@ def main(argv: list[str] | None = None) -> None:
             device=args.device,
             cache_dir=args.cache_dir,
             micro_pentes=bool(args.micro_pentes),
+            decoupage_rvb=args.decoupage_rvb,
             pose_cible=0 if args.pose is None else args.pose,
         )
         print(json.dumps(_nettoyer_json(cal), indent=2))
@@ -1820,6 +1855,7 @@ def main(argv: list[str] | None = None) -> None:
             device=args.device,
             cache_dir=args.cache_dir,
             micro_pentes=mp_eff,
+            decoupage_rvb=args.decoupage_rvb,
             pose_cible=pose_eff,
         )
         predire(

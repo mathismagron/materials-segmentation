@@ -6832,6 +6832,21 @@ les plaques, graine + 1 sur les surfaces). Aucune chaîne ne reçoit K.
   `ARI = 0,763` à `V = 8` et `0,480` à `V = 1` sur d8 avec `0,00` USD GPU et une forte cohérence 3D P7, et démontre la
   frontière physique exacte du micro-relief F1-4 sans VFM sur `sneakers` d4 (`0,183`).
 
+### E086. Robustesse à la permutation des canaux diffus
+
+2026-12-21, Mathis avec Codex, branche `exp/E086-invariance-rvb`, départ `455f2b5`.
+
+- Question. Un découpage dont la distance couleur est symétrique en R, V, B réduit-il la perte sur
+  `s03_croisement` sans renoncer à séparer les trois matériaux et sans dégrader les autres scènes ?
+- Protocole. Garder la recoloration d'E085, d8, huit vues, pose 0. Comparer à code et calibration appariés
+  les variantes B et D avant et après. Mesurer K, ARI original et recoloré, accord entre cartes et entre
+  découpages. Cible historique de trois groupes et écart d'ARI au plus 0,02. Vérifier aussi la qualité
+  absolue, la bande fine, les témoins homogènes et la cafetière. Calibration locale sur `rock` seul
+  (sphères réduites absentes), sans réglage sur les annotations. Garder les lots réservés fermés.
+- Contre-épreuve après la première comparaison. Refaire la fusion sur les images recolorées en imposant
+  les régions de l'original. Ce diagnostic distingue la sensibilité en aval du découpage de l'effet
+  supplémentaire d'un nouveau découpage. Il ne contribue pas au score P1.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art

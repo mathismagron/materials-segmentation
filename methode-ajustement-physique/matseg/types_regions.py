@@ -247,7 +247,7 @@ class ConfigPhotometrie:
     """Reglages d'extraction photometrique et de decoupage en petites regions compactes."""
 
     taille_region_mm: float = 2.0
-    mode_decoupage: str = "geo"  # "geo" (variantes A, C) ou "geo_albedo" (variantes B, D)
+    mode_decoupage: str = "geo"  # "geo" (A, C), "geo_albedo" ou "geo_rvb" (B, D)
     tranches_theta_h: tuple[tuple[float, float], ...] = TRANCHES_DEFAUT
     seuil_diffus_deg: float = 25.0
     min_led_diffus: int = 4

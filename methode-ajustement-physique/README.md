@@ -23,6 +23,11 @@ calendrier jusqu'au 2027-01-26.
 
 ## État au 2026-12-21
 
+**E086, expérience sur le découpage.** L'option `--decoupage-rvb` de `calibrer` ou `tout` remplace Lab par
+une compression identique des trois canaux diffus pendant le découpage B et D. La fusion reste inchangée.
+La commande `recoloration` distingue désormais la stabilité des bords des régions, celle de la carte finale et
+un diagnostic où les régions originales sont figées. Voir la fiche E086 dans `TRACKER.md`.
+
 **[E085, photométrie dense P8, micro-relief O(2) et cohérence 3D multi-vues](e085-photometrie-dense-relief.md)**
 (branche `feat/e085-phys-dense` issue de `methode/ajustement-physique` `9552ec7`, `67` tests verts, `0` avertissement,
 `verite_open_count = 0`, `plate`, `straw_hat` et S30 bloqués dès l'import, `0,00` USD GPU, métriques exactes

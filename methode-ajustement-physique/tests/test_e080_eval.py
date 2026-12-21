@@ -115,7 +115,10 @@ def _creer_donnees_regions_synthetiques(
     )
 
 
-def test_pipeline_bout_en_bout_calibrer_predire_noter_figures(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+@pytest.mark.parametrize("mode_couleur", ["geo_albedo", "geo_rvb"])
+def test_pipeline_bout_en_bout_calibrer_predire_noter_figures(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode_couleur: str
+):
     data_root = tmp_path / "data"
     sortie = tmp_path / "run_e080"
     monkeypatch.setenv("MATERIALS_SEG_DATA", str(data_root))
@@ -192,7 +195,8 @@ def test_pipeline_bout_en_bout_calibrer_predire_noter_figures(tmp_path: Path, mo
     monkeypatch.setattr(e080, "fusionner_regions", fake_fusionner)
 
     # 1. Calibrer
-    cal = e080.calibrer(dossier=sortie, vues=[1, 8], variantes=["A", "B", "C", "D"], device="cpu")
+    cal = e080.calibrer(dossier=sortie, vues=[1, 8], variantes=["A", "B", "C", "D"], device="cpu",
+                        decoupage_rvb=mode_couleur == "geo_rvb")
     assert cal["verite_open_count"] == 0
     assert (sortie / "calibration.json").is_file()
     cal_lu = json.loads((sortie / "calibration.json").read_text(encoding="utf-8"))
@@ -245,10 +249,12 @@ def test_pipeline_bout_en_bout_calibrer_predire_noter_figures(tmp_path: Path, mo
     assert m_s01_d["frontieres_tol2"]["f1"] == pytest.approx(1.0)
     assert m_s01_d["frontieres_tol1"]["n_vrai"] > 0
 
-    # Conservation du decoupage presente pour geo et geo_albedo
+    # Le mode est fixé par la calibration et doit suivre jusqu'à la notation.
+    diag = man["scenes"]["s01_sphere_coupee"]["vues"]["8"]["diag"]
+    assert [diag[v]["mode_decoupage"] for v in "ABCD"] == ["geo", mode_couleur, "geo", mode_couleur]
     cons_s01 = notes["scenes"]["s01_sphere_coupee"]["vues"]["8"]["conservation_decoupage"]
     assert cons_s01["geo"]["a_max"] == pytest.approx(1.0)
-    assert cons_s01["geo_albedo"]["a_max"] == pytest.approx(1.0)
+    assert cons_s01[mode_couleur]["a_max"] == pytest.approx(1.0)
 
     # Verification directe de donnees.evaluation.f1_frontieres (NaN sur homogene, 1.0 sur exact)
     res_hom = eval_socle.f1_frontieres(np.zeros_like(gt_rock), gt_rock, garder=masque, tolerance=1)
