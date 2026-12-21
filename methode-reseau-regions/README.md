@@ -27,6 +27,27 @@ Cette methode repond au probleme defini dans [`PROJET.md`](../PROJET.md) (P1 a P
 
 ## Installation et commandes
 
+### Expérience E005 sur la rugosité
+
+Le module `reseau_regions.contraste` mesure la séparation de deux finitions de même couleur
+sur des graphes simulés. Il utilise le réseau V4.5 gelé et le solveur jusqu'aux étiquettes
+des régions. Le découpage initial et le raffinement des pixels restent hors de cette mesure.
+Le protocole et les résultats figurent dans [la fiche E005](TRACKER.md#e005---rupture-ou-variation-continue-de-rugosité-à-couleur-constante).
+
+Depuis le dossier de la méthode, définir `MATERIALS_SEG_DATA` vers un cache hors dépôt.
+L'option `--telecharger` récupère les [poids publics](https://huggingface.co/datasets/Xelema/materials-segmentation/tree/c7cb5f0845e676456cc5a8903990129c07e4890b/poids/hybride-unifie/phase4b_l40s_v45)
+s'ils manquent. Chaque lancement vérifie leur empreinte SHA-256. Après le premier téléchargement,
+la commande fonctionne hors ligne sans cette option.
+
+```powershell
+uv sync --frozen
+uv run --no-sync python -m reseau_regions.contraste --telecharger
+```
+
+Le fichier local `runs/E005/contraste.json` contient les résultats par graine et les moyennes.
+
+### Chaîne complète
+
 Toutes les commandes se lancent depuis `methode-reseau-regions/` avec `MATERIALS_SEG_DATA` defini.
 
 ```powershell

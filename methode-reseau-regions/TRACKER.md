@@ -35,7 +35,8 @@ Ce fichier suit les questions, decisions, experiences, journal et prochaines eta
   du groupe et de `docs/eval-realistes-s09-s15.md`, choix du réseau de régions pour étudier Q15.
   La branche existe et figure dans l'évaluation commune, mais manque dans le tableau des méthodes de
   `PROJET.md`. À signaler au groupe pour le socle. Préparation du protocole E005 et des poids publics.
-  Restent la mesure sur processeur et son analyse.
+  Ajout de `src/reseau_regions/contraste.py` et de trois tests. Les dix tests passent sur
+  processeur. Restent la mesure et son analyse.
 
 - **2026-12-21** (`feat/v1-neural-regions`, `neural-regions`) : creation de `methode/reseau-regions` et `feat/v1-neural-regions`. Implementation complete du substrat 2 mm (`garde.py`, `geometrie.py`, `photometrie.py`), du simulateur GPU (`simulateur.py`), de `RegionPhysGNN` (`modele.py`), du solveur RAG-1/RAG-2 (`solveur.py`), de la divergence VarPro (`varpro.py`), de l'evaluation exacte `donnees.evaluation` (`evaluation.py`), des scripts Modal et Vulcan `.sbatch`, et des tests (`4/4` passes). Extraction locale des 48 caches `.npz` d8 (`88,35 Mo`, `verite_open_count = 0`) et televersage sur le volume Modal `matseg-regions-data`. Execution d'E001 (Phase 1 L40S 14,1 min, valide PASS par `@critic` #17).
 - **2026-12-21** (`feat/v1-neural-regions`, `neural-regions`) : Phase 2 (E002, commit `a2c103d`, valide PASS par `@critic` #26, leader `V = 8` a `ARI6 = 0,806`). Application des 2 correctifs d'hygiene de `@critic` #17, extraction `sneakers` d4, `RegionPhysGNN` V2 6 couches (4 199 pas L40S), RAG-1 anti-fuite + RAG-2 agglomeratif exact O(1).
