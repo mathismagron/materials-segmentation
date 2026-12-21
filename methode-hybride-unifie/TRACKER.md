@@ -114,7 +114,7 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
   - `uv sync --python 3.13`
   - `uv run pytest -v` (`13/13` PASS en `6,08 s`)
   - `uv run python -u -m hybride_unifie.cli champion --cache-m1 runs/cache --cache-gnn runs/gnn_caches_d8_v4 --gnn-ckpt runs/gnn_v45/best.pt --micro-dir runs/micro_v16 --sortie runs/e002_champion --modes geo_albedo geo --device cpu` (`522,15 s`, `verite_open_count = 0`)
-- **Branche et commit** : branche `feat/v2-grand-unifie` (commit inscrit dans l'entree suivante apres creation).
+- **Branche et commit** : branche `feat/v2-grand-unifie`, commit code et tests `a6cfb26`.
 - **Cout Modal** : `$0,00` pour `hybride-unifie` (100 % CPU local, compte partage `xelemasmurf` verifie par
   `modal billing summary --profile xelemasmurf --json` : `metered_cost = $15,14`, `billed_cost = $0,00`).
 - **Calibrations hors banc (`verite_open_count == 0`)** :
