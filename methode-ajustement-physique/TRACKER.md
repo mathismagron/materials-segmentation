@@ -15,6 +15,28 @@ Règles :
 - chaque décision est datée, avec sa raison. Une décision qui en remplace une autre le dit
 - une question tranchée est cochée et renvoie à la décision ou à l'expérience qui la tranche
 
+## État au 2026-12-21
+
+[E084, fusion RAG bi-étage et VarPro sur régions denses 2 mm](e084-fusion-regions-denses.md) (pivot post-E083, voie A
+de S30, variantes `A` à `D`, trois exécutions gelées `E084a` `fd7884b`, `E084b` `7f00574` et `E084c` `3983e53`, `0`
+lecture de `verite/`, `57` tests verts, `plate` et `straw_hat` fermés).
+Calibrée uniquement sur `martine/rock` d8, la chaîne lève les trois verrous d'E083 avec `100 %` de couverture (Q16) :
+
+- **Meilleur bilan multi-matériaux à `V = 8` (`E084b`, variante `D`)** : `ARI moy = 0,537`, `mIoU = 0,727`,
+  `mSym = 0,616`, `F1_b1 = 0,366` (contre `0,301 / 0,489` pour le témoin `couleur` et `0,000` pour `reseau-voisinage`
+  V1), dont `s03_croisement` (`K = 3/3`, `ARI = 0,930`, `mSym = 0,926`), `s02c_bande` (`K = 2/2`, `ARI = 0,799`,
+  `IoU_bande = 0,671`), `s07_bol` (`K = 2/2`, `ARI = 0,778`), `s06a` (`IoU_or = 0,946`, `IoU_acier = 0,787`) et
+  `s06b` (`K = 1/1`, `ARI = 1,000`).
+- **Gain sans albédo sur le réel (`E084c`, variante `A` à `V = 8`)** : `ARI moy = 0,307`, `mIoU = 0,534`, et sur
+  `moka_pot` réel `mIoU = 0,954`, `ARI = 0,674` (`alu = 0,919`, `plastique = 0,976`, `laiton = 0,968`).
+- **Premier palier probant à une vue (`V = 1`, `E084b`/`E084c`, variante `D`)** : `moka_pot` réel à `K = 3/3`,
+  `ARI = 0,808`, `mIoU = 0,903`, `mSym = 0,903` (`alu = 0,969`, `plastique = 0,741`, `laiton = 1,000`), et
+  `s01_sphere_coupee` à `K = 2/2`, `ARI = 0,826`, `mSym = 0,911` (`0,969` en `E084a C`).
+- **Limites restantes (E016 reste la chaîne par défaut)** : `s01` tombe à `K = 1` à `V = 8` à cause du maximum brut
+  `max_local` sur `rock` (`tau_loc = 8,39` face au `max = 7,23` de `s01`), `s04` garde `1` à `2` micro-fragments
+  d'arête (`11` à `20 px`, `mIoU = 0,999`), et les micro-pentes F1-4 (`d4`, `sneakers`/`s09`) attendent Vulcan
+  (`cluster/e080_vulcan.sbatch`).
+
 ## État au 2026-12-20
 
 [E083, signatures angulaires denses par petites régions](e083-signatures-denses.md), test falsifiable #1 S30
@@ -572,6 +594,7 @@ qui sont propres à cette méthode.
 | 2026-12-15 | E077a reste exploratoire, aucune mesure fréquentielle n'entre dans la chaîne. L'essai, lancé avant E076, est numéroté E077a et la fiche E077 du manifeste reste à faire | Critère non tenu : les frontières débordent de 1 à 3 mm, le piège est réussi 233/1152 au mieux contre 452/1152 pour le témoin d'E074b. Décision de Mathis sur la numérotation |
 | 2026-12-15 | E079 ne change pas la chaîne. Le code nouveau de S30 tirera le bruit de A2 avec la graine + 50 000, pour éviter les tirages qui coïncident entre répétitions voisines (règle du manifeste, pas encore appliquée à E079). La suite part de régions de 2 mm (E080) | E079 : borne de la fusion idéale, pas de méthode. Les graines 7401 + 100 et 7501 coïncidaient dans S29 |
 | 2026-12-20 | Mutualisation de l'effort après l'arrêt de la V1 de `methode-reseau-voisinage` (tag `reseau-voisinage-v1-arret`) dans le plan S30, via le test falsifiable E083 (verdict `PIVOT`). Le découpage dense compact à 2 mm est retenu comme base pour E080, mais le k-means global sur excès gris brut est écarté | E083 (`a40d40d`) démontre une conservation quasi parfaite des petites pièces (`IoU*_bande = 0,786`, `IoU*_laiton = 0,986`) et un gain net de F-score de frontière sur `s01`/`s03`, tout en localisant précisément les 3 verrous restants (pénalité globale de k-means, normalisation bruit/albédo sur `s04`, gains LED et saturation métallique sur `moka_pot`) |
+| 2026-12-21 | Dans la voie dense E084 (`matseg/photometrie_dense.py` et `matseg/fusion_rag_dense.py`) : absorption des éclats SLIC `< 4 px`, moyenne non biaisée par tranche avec précision exacte, plancher de bruit diffus (`i_bruit = max(rvb, rho E nl)`), variance hétéroscédastique séparée (`lam[b]` calme et `gamma[b]` sur pics `< 15°`) avec plancher diffus spatial, redécoupe bornée des régions de bord, priorité retardée des contacts en coin, dissolution des coutures mixtes par mélange convexe, et seuil calibré sur `rock` à `1,5 max_local` (avec garde `GARDE_VERITE` couvrant aussi `OpenEXR.File` et `lire_exr`). La chaîne reste expérimentale, E016 demeure la chaîne par défaut | E084a à E084c (`fd7884b`, `7f00574`, `3983e53`) : supprime le biais de poids signal-dépendant et le détournement par les ombres non modélisées, élimine le gonflement de `tau_loc` par le rétro-diffuseur Oren-Nayar de `rock` (`19,33` vers `8,04`), et lève les trois verrous d'E083 (`s02c_bande`, `s04_facettes`, `moka_pot` avec laiton `1,000`). Les limites résiduelles (`s01` à `V = 8` et `s04` fragments de bord) sont à régler avant toute promotion |
 
 ## Journal
 
@@ -1694,6 +1717,24 @@ qui sont propres à cette méthode.
   bruit et variantes d'albédo P1, puis accélérer le palier multi-vues / d4 sur Vulcan dès que l'accès cluster sera
   ouvert.
 
+### 2026-12-21. E084, fusion RAG bi-étage et VarPro sur régions denses 2 mm
+
+- xelema, branche `feat/e080-fusion-regions-denses` depuis `methode/ajustement-physique` (`b7893cf`).
+- Implémentation complète des quatre modules de la voie dense (`matseg/types_regions.py`, `matseg/photometrie_dense.py`,
+  `matseg/fusion_rag_dense.py`, `matseg/e080_fusion_regions.py`), du script Vulcan (`cluster/e080_vulcan.sbatch`) et de
+  `52` nouveaux tests (`57` tests verts au total avec E083, zéro `RuntimeWarning`). Revue croisée indépendante et
+  correction de tous les bloquants avant calcul (`634cfdd`), dont la garde `GARDE_VERITE` couvrant `OpenEXR.File` et
+  les chemins relatifs, la moyenne non biaisée par tranche angulaire, l'échelle absolue `ECHELLE_RVB`, la complexité
+  `O(K log K)` de l'absorption et la dissolution de coutures mixtes.
+- Trois exécutions gelées sur `D:/materials-seg-data` (`verite_open_count = 0`, `plate` et `straw_hat` fermés) :
+  `E084a` (`fd7884b`), `E084b` (`7f00574`, meilleur bilan global `V = 8` : `D` à `ARI = 0,537`, `mIoU = 0,727`,
+  `mSym = 0,616`, `s03 = 0,930`, `s02c bande = 0,671`, `s06a or = 0,946`, `moka_pot V = 1 : K = 3/3, mIoU = 0,903`,
+  `laiton = 1,000`) et `E084c` (`3983e53`, variante `A` sans albédo à `mIoU = 0,954`, `ARI = 0,674` sur `moka_pot`
+  `V = 8`). Inspection visuelle complète des planches 5 panneaux (`runs/E080b/figures/`, `runs/E080c/figures/`).
+- Rapport complet dans [e084-fusion-regions-denses.md](e084-fusion-regions-denses.md). Reste : calibrer `tau_loc` par
+  quantiles ou sphères MARTINE pour débloquer `s01` à `V = 8`, absorber les micro-fragments de bord sur `s04`, puis
+  lancer le palier `d4` avec `--micro-pentes` sur `sneakers`/`s09` et le passage 3D sur Vulcan.
+
 ## Expériences
 
 Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont appris sur Blender est dans
@@ -1779,6 +1820,8 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E076, E077, E078, E080 à E082 | 2026-12-15 | Fiches S30 écrites avant calcul | Non lancées |
 | E077a | 2026-12-15 | La variation selon la LED sépare-t-elle une impression d'un relief ? | Oui en simulation, mais les frontières débordent de 1 à 3 mm et le piège est réussi 233/1152 au mieux contre 452/1152 pour E074b. Exploratoire, critère non tenu |
 | E079 | 2026-12-15 | Que retrouverait une fusion parfaite après le découpage ? | A_max d'au moins 0,958, de 0,992 à 0,996 avec des régions de 2 mm sur les surfaces. Pertes sur les limites décalées et les pièces sous 1 % |
+| E083 | 2026-12-20 | La mise en commun angulaire sur régions de 2 mm améliore-t-elle la segmentation à K inconnu ? | Verdict `PIVOT` (`a40d40d`) : `IoU*_bande = 0,786`, `IoU*_laiton = 0,986`, `F1` frontières doublé sur `s01`/`s03`, mais k-means global perd `s02c` et excès brut échoue sur `s04` et `moka_pot` |
+| E084 | 2026-12-21 | La photométrie corrigée P8 et la fusion RAG bi-étage sur régions 2 mm lèvent-elles les 3 verrous d'E083 ? | Oui (`E084b D` `7f00574` : `ARI = 0,537`, `mIoU = 0,727`, `s03 = 0,930`, `s02c bande = 0,671`, `s06a or = 0,946`, `moka_pot V = 1 : K = 3/3, mIoU = 0,903`, `laiton = 1,000`, et `E084c A` `3983e53` : `moka_pot V = 8` sans albédo `mIoU = 0,954`). Limites : `s01 V = 8` (`K = 1`), 2 éclats sur `s04` (`mIoU = 0,999`) |
 
 Gabarit d'une fiche :
 
@@ -6505,8 +6548,38 @@ les plaques, graine + 1 sur les surfaces). Aucune chaîne ne reçoit K.
   `matseg/e080_fusion_regions.py`, script cluster `cluster/e080_vulcan.sbatch`.
   Tests : `tests/test_photometrie_dense.py`, `tests/test_fusion_rag_dense.py`, `tests/test_e080_eval.py`,
   `tests/test_e080_integration.py` (57 tests verts avec E083, zéro `RuntimeWarning`).
-- Sorties : `runs/E080/` (prédictions, notes et figures 5 panneaux `runs/E080/figures/*.png`).
-- État : prêt pour lancement gelé.
+- Sorties : `runs/E080/` (`E084a`), `runs/E080b/` (`E084b`), `runs/E080c/` (`E084c`) avec `calibration.json`,
+  `predictions_manifest.json`, `notes.json` et `18` planches 5 panneaux par essai.
+- Commande exacte (depuis `methode-ajustement-physique/`, `MATERIALS_SEG_DATA` défini, `0` lecture de `verite/`) :
+
+  ```bash
+  uv run python -m matseg.e080_fusion_regions tout --sortie runs/E080c --cache-dir runs/E080/cache
+  ```
+
+- Résultats mesurés (2026-12-21, rapport détaillé dans [e084-fusion-regions-denses.md](e084-fusion-regions-denses.md),
+  couverture GT Q16 à `1,000` et `rock` à `K = 1` partout) :
+  - **`E084a` (`fd7884b`, `16 min 15 s` sans cache)** : `rock` V8 gonfle `tau_loc = 19,33 / 21,62` (rétro-diffusion
+    rugueuse Oren-Nayar), éteignant `s01`, `s03`, `s02c` et `s07_bol` à `V = 8` (`D : ARI moy = 0,118`). À `V = 1`, `C`
+    atteint `ARI moy = 0,400`, `mIoU = 0,538`, `mSym = 0,499` (`s01 : ARI = 0,969`, `moka_pot : ARI = 0,894`,
+    `mIoU = 0,953`, `laiton = 1,000`).
+  - **`E084b` (`7f00574`, `9 min 52 s` depuis cache, meilleur équilibre global à `V = 8`)** : séparation `lam[b]` /
+    `gamma[b]` et plancher diffus spatial ramènent `tau_loc` à `8,035 / 8,363` (`1` itération). Moyennes multi-matériaux
+    `V = 8` : `A` `ARI = 0,255` (`mIoU = 0,486`), `B` `0,515` (`0,724`), `C` `0,257` (`0,487`), **`D` `0,537`
+    (`mIoU = 0,727`, `mSym = 0,616`, `F1_b1 = 0,366`, `F1_b2 = 0,382`)** contre `couleur` `0,301 / 0,489`. Par scène en
+    `D` (`V = 8`) : `s03 = 0,930` (`K = 3/3`, `mSym = 0,926`), `s02c = 0,799` (`K = 2/2`, `IoU_bande = 0,671`,
+    `F1_b1 = 0,772`), `s07_bol = 0,778` (`K = 2/2`), `s06a` (`IoU_or = 0,946`, `IoU_acier = 0,787`), `s06b = 1,000`
+    (`K = 1/1`), `s04` (`mIoU = 0,999`, `K = 3/1`, 2 éclats de bord de `11` et `20 px`), `s01` (`K = 1/2`), `moka_pot`
+    (`laiton = 1,000`, `plastique = 0,780`, aluminium scindé sur sa ceinture physique médiane). À `V = 1` : `moka_pot D`
+    obtient **`K = 3/3`, `ARI = 0,808`, `mIoU = 0,903`, `mSym = 0,903`** (`alu = 0,969`, `plastique = 0,741`,
+    `laiton = 1,000`) et `s01 D` **`K = 2/2`, `ARI = 0,826`, `mSym = 0,911`**.
+  - **`E084c` (`3983e53`, `9 min 04 s` depuis cache)** : moyenne disjointe `m_grp` dans `s2d` et `gamma[b]` restreint à
+    `< 15°` (`tau_loc = 8,236 / 8,393`). Améliore nettement la variante **`A` sans albédo** à `V = 8` (`ARI moy = 0,307`,
+    `mIoU = 0,534`, devant `couleur`), qui obtient sur `moka_pot` réel **`mIoU = 0,954`, `ARI = 0,674`** (`alu = 0,919`,
+    `plastique = 0,976`, `laiton = 0,968`). La variante `D` passe à `ARI moy = 0,522`, `mIoU = 0,682`, `mSym = 0,563`.
+- Conclusion et suite : les trois verrous d'E083 sont levés sans entraînement GPU, avec un gain massif de `geo_albedo`
+  (`B` contre `A`, `D` contre `C`) et un premier palier solide à une vue sur photos réelles. Restent ouverts : calibrer
+  `tau_loc` sans dépendre du seul maximum extrême `max_local` sur `rock` (qui bloque `s01` à `V = 8`), nettoyer les
+  micro-fragments de bord sur `s04`, puis tester `--micro-pentes` sur `sneakers`/`s09` en `d4` et le vote 3D sur Vulcan.
 
 ## Bibliographie
 
@@ -6662,12 +6735,22 @@ ou des extraits, sauf mention :
 
 ## Prochaines étapes
 
+**E084 fait (`E084a` à `E084c`, `fd7884b` / `7f00574` / `3983e53`)** ([bilan](e084-fusion-regions-denses.md)) : la
+chaîne dense RAG bi-étage + VarPro lève les trois verrous d'E083 (`s02c_bande` à `0,671` d'IoU, `s03_croisement` à
+`0,930` d'ARI, `s06a` or à `0,946`, `s06b` à `K = 1/1`, `moka_pot` à `mIoU = 0,903` en 1 vue et `0,954` sans albédo à
+`V = 8`, `laiton = 1,000`). Prochaines étapes prioritaires :
+
+1. **Calibration des seuils hors banc** : remplacer le maximum brut `max_local` d'une arête isolée sur `rock` par un
+   quantile élevé ou un jeu de calibration élargi aux sphères MARTINE E013 afin de débloquer `s01_sphere_coupee` à
+   `V = 8` (aujourd'hui `max = 7,23` sous `tau_loc = 8,39`) sans dégrader `s04` ni `s06b`.
+2. **Nettoyage des micro-fragments de bord** : absorber les `1` à `2` éclats d'arête (`11` à `20 px`) qui laissent
+   `s04_facettes` à `K = 2` ou `3` malgré `mIoU = 0,999`.
+3. **Palier Vulcan (`cluster/e080_vulcan.sbatch`)** : dès l'ouverture de l'accès cluster, lancer `--micro-pentes` (F1-4)
+   en `d4` sur `sneakers` et `s09_relief` (Q15), puis évaluer le passage 3D sur les `84` vues (P7) avant d'ouvrir E081
+   et E082 (`plate` et `straw_hat` restent fermés).
+
 **E083 fait, verdict `PIVOT`** ([bilan](e083-signatures-denses.md)) : le découpage dense compact à 2 mm conserve les
-petites pièces (`IoU*_bande = 0,786`, `IoU*_laiton = 0,986`) et améliore fortement la netteté des frontières sur
-`s01`/`s03`, mais le k-means global efface `s02c` et l'excès brut échoue sur `s04` et `moka_pot`. Prochaine étape
-immédiate dans E080 : remplacer le k-means global par une fusion locale RAG + candidats distants avec calibration des
-gains LED, normalisation par le bruit et les 4 variantes d'albédo P1, puis exploiter les GPU Vulcan dès l'ouverture de
-l'accès cluster pour le palier complet 3D / d4.
+petites pièces (`IoU*_bande = 0,786`, `IoU*_laiton = 0,986`) et sert désormais de substrat à E084.
 
 **E077a fait, exploratoire** ([bilan](impression-et-relief-e077a.md)) : la variation selon la LED sépare
 l'impression du relief en simulation, mais les frontières débordent. Avant E078, tester un
