@@ -410,8 +410,8 @@ def _assigner_partition(
             qs = torch.quantile(coord, torch.linspace(0.0, 1.0, K + 1, device=device)[1:-1])
             mat_id = torch.bucketize(coord, qs)
     else:
-        # Multi-materiaux general K in [2, 9] (secteurs, bandes, Voronoi 3D : type s01, s03, s06a, moka_pot, sneakers)
-        K = int(torch.randint(2, 9, (1,), device=device, generator=gen).item())
+        # Multi-materiaux general K in [2, 11] (secteurs, bandes, Voronoi 3D : type s01, s03, s06a, moka_pot, sneakers)
+        K = int(torch.randint(2, 12, (1,), device=device, generator=gen).item())
         sub = int(torch.randint(0, 3, (1,), device=device, generator=gen).item())
         if sub == 0:
             # Plans paralleles (bandes le long d'un axe, type s06a ou s01)
@@ -720,13 +720,17 @@ def _simuler_observations_et_binner(
     taux_sature = torch.where(tot_ang > 0, sature / tot_ang.clamp_min(1.0), torch.zeros_like(sature))
     chi_spec = torch.where((pchi_acc > 0).unsqueeze(-1), chi_acc / pchi_acc.clamp_min(1e-12).unsqueeze(-1), torch.zeros_like(chi_acc))
 
-    # Micro-relief F1-4 (avec amortissement multi-rebonds noir/blanc !)
+    # Micro-relief F1-4 (avec amortissement multi-rebonds noir/blanc + variation spatiale douce sur rocher/tissu reel)
     micro_relief = None
     if has_relief_scene and rel_params_r is not None:
         rho_g = rho_d.mean(dim=-1).clamp(0.02, 0.95)  # [R]
         # Amortissement multi-rebonds physique : contraste divise par ~1.9 entre noir (0.1) et blanc (0.9) !
         damping = 1.0 / (1.0 + rel_params_r[:, 5] * rho_g)
-        rel_noise = 1.0 + torch.randn((R, 5), device=device, generator=gen) * 0.12
+        # Variation spatiale douce intra-materiau (ex. crevasses/grain d'un meme rocher homogene ou tension d'un tissu)
+        p_rn = (pts - pts.mean(dim=0, keepdim=True)) / pts.std(dim=0, keepdim=True).clamp_min(1.0)
+        r_dir = F.normalize(torch.randn(3, device=device, generator=gen), dim=-1)
+        spat_var = (1.0 + 0.22 * torch.sin(2.5 * (p_rn @ r_dir) + float(torch.rand(1, device=device, generator=gen).item()) * 6.28)).clamp(0.72, 1.28)
+        rel_noise = (1.0 + torch.randn((R, 5), device=device, generator=gen) * 0.14) * spat_var[:, None]
         l1_max = (rel_params_r[:, 0] * damping * rel_noise[:, 0]).clamp_min(0.005)
         l1_min = torch.minimum((rel_params_r[:, 1] * damping * rel_noise[:, 1]).clamp_min(0.003), l1_max)
         a1 = ((l1_max - l1_min) / (l1_max + l1_min + 1e-6)).clamp(0.0, 1.0)
@@ -806,8 +810,10 @@ def generer_graphe_entrainement(
 
     if scenario == 3:
         forme_type = 2  # bol concave
-    elif scenario == 0 and float(torch.rand(1, device=device, generator=gen).item()) < 0.45:
-        forme_type = 1  # polyedre a facettes (s04)
+    elif scenario == 0 and float(torch.rand(1, device=device, generator=gen).item()) < 0.55:
+        forme_type = 1  # polyedre a facettes (s04 brillant/satine/mat)
+    elif scenario == 5 and float(torch.rand(1, device=device, generator=gen).item()) < 0.50:
+        forme_type = 1  # objet metallique a facettes octogonales (type moka_pot !)
     else:
         forme_type = int(torch.randint(0, 4, (1,), device=device, generator=gen).item())
 
@@ -817,8 +823,13 @@ def generer_graphe_entrainement(
     aretes = surf["aretes"]
 
     mat_id, K, drift, color_zone = _assigner_partition(pts, surf["is_cavity"], scenario, device, gen=gen)
-    # 35 % de scenes avec micro-relief F1-4 (y compris temoins homogenes K = 1 et scenes multi-tissus K = 3..8 !)
-    has_relief_scene = (scenario != 5) and (float(torch.rand(1, device=device, generator=gen).item()) < (0.55 if scenario == 4 else 0.30))
+    # Sur objet metallique a facettes (scenario 5), ajouter une legere variation de finition intra-metal (+/-0.10 dex, K=1 sur l'alu!)
+    if scenario == 5 and float(torch.rand(1, device=device, generator=gen).item()) < 0.65:
+        p_n0 = (pts - pts.mean(dim=0, keepdim=True)) / pts.std(dim=0, keepdim=True).clamp_min(1.0)
+        m_dir = F.normalize(torch.randn(3, device=device, generator=gen), dim=-1)
+        drift = torch.where(mat_id == 0, torch.sin(3.0 * (p_n0 @ m_dir)) * float(torch.empty(1, device=device).uniform_(0.05, 0.12, generator=gen).item()), drift)
+    # 35-55 % de scenes avec micro-relief F1-4 (incluant temoins homogenes rocheux K = 1 et scenes multi-tissus K = 3..11 !)
+    has_relief_scene = (scenario != 5) and (float(torch.rand(1, device=device, generator=gen).item()) < (0.55 if scenario == 4 else 0.35))
     include_metal_pair = (K >= 2) and (not has_relief_scene) and (scenario == 5 or float(torch.rand(1, device=device, generator=gen).item()) < 0.40)
     mats = _echantillonner_materiaux(K, device, include_metal_pair=include_metal_pair, include_relief=has_relief_scene, gen=gen)
     # En scenario 5 (type moka_pot / s06a), garantir explicitement metaux (acier/alu + or/laiton Q14) + dielectriques (brillant/satine/mat)
@@ -859,12 +870,12 @@ def generer_graphe_entrainement(
     has_relief_r = mats["has_relief"][mat_id]
     rel_params_r = mats["rel_params"][mat_id] if has_relief_scene else None
 
-    # Dispositif aleatoire P8 : 35 % a V = 1 (palier 1 natif), 65 % multi-vues V in [2, 10]
+    # Dispositif aleatoire P8 : 42 % a V = 1 (palier 1 natif renforce), 58 % multi-vues V in [2, 10]
     if force_n_vues is not None:
         V = int(force_n_vues)
     else:
         rv = float(torch.rand(1, device=device, generator=gen).item())
-        V = 1 if rv < 0.35 else (2 if rv < 0.45 else (4 if rv < 0.60 else int(torch.randint(6, 11, (1,), device=device, generator=gen).item())))
+        V = 1 if rv < 0.42 else (2 if rv < 0.50 else (4 if rv < 0.64 else int(torch.randint(6, 11, (1,), device=device, generator=gen).item())))
     M = int(torch.randint(16, 65, (1,), device=device, generator=gen).item())
     led_world_fixed = float(torch.rand(1, device=device, generator=gen).item()) < 0.25
 
@@ -903,14 +914,19 @@ def generer_graphe_entrainement(
     gain_err = torch.exp(torch.randn(M, device=device, generator=gen) * 0.025)
     led_tint = torch.exp(torch.randn(3, device=device, generator=gen) * 0.05)
     led_tint = led_tint / led_tint.mean()
-    # Bruit realiste couvrant la vraie plage SNR des scenes (snr95 de ~2 sur s02c/sneakers a ~200 sur moka_pot)
-    # plus diffusion residuelle de scanner (`sigma_diffus` de ~0,015 a ~0,20 sur objets scannes reels !)
+    # Melange bimodal realiste : 60 % regime propre (scenes synthetiques s01..s07 : sig_d ~ 0.015-0.03)
+    # + 40 % regime scanner reel bruite (moka_pot/rock/sneakers : sig_d ~ 0.06-0.20) !
     exp_scale = float(torch.exp(torch.empty(1, device=device).uniform_(math.log(2.0), math.log(7.5), generator=gen)).item())
     seuil_sat_phys = float(torch.empty(1, device=device).uniform_(0.75, 1.15, generator=gen).item())
-    kappa_noise = float(torch.exp(torch.empty(1, device=device).uniform_(math.log(0.20), math.log(8.0), generator=gen)).item())
+    est_scanner_reel = float(torch.rand(1, device=device, generator=gen).item()) < 0.40
+    if est_scanner_reel:
+        kappa_noise = float(torch.exp(torch.empty(1, device=device).uniform_(math.log(1.0), math.log(7.5), generator=gen)).item())
+        scatter_rel = float(torch.empty(1, device=device).uniform_(0.03, 0.14, generator=gen).item())
+    else:
+        kappa_noise = float(torch.exp(torch.empty(1, device=device).uniform_(math.log(0.15), math.log(1.8), generator=gen)).item())
+        scatter_rel = 0.0
     noise_a = 1.5e-6 * kappa_noise
     noise_b = 3.0e-3 * kappa_noise
-    scatter_rel = float(torch.empty(1, device=device).uniform_(0.02, 0.14, generator=gen).item()) if float(torch.rand(1, device=device, generator=gen).item()) < 0.30 else 0.0
     # Erreur de normale realiste : derive spatiale lisse (0.3-2.5 deg, jusqu'a 5 deg sur 15% des graphes) + faible bruit local (0.2-0.8 deg)
     p_n = (pts - pts.mean(dim=0, keepdim=True)) / pts.std(dim=0, keepdim=True).clamp_min(1.0)
     sig_smooth_deg = float(torch.empty(1, device=device).uniform_(2.5, 5.5, generator=gen).item()) if float(torch.rand(1, device=device, generator=gen).item()) < 0.15 else float(torch.empty(1, device=device).uniform_(0.2, 1.8, generator=gen).item())

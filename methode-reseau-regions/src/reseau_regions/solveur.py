@@ -579,7 +579,9 @@ def _rag2_non_local(
     px_k = sommes_all["px"]
     tot_px = float(px_k.sum())
 
-    # Detection des petits clusters a forte signature Q14 / saturation (ex. soupape laiton moka_pot ~0.5 %)
+    # Detection des petits clusters a forte signature Q14 / saturation (ex. soupape laiton moka_pot ~50 regions)
+    # Exige au moins 4 regions ET >= 60 px pour ne jamais promouvoir un reflet sature isole de 1-2 regions sur une sphere !
+    nreg_k = np.bincount(lab, minlength=K)
     pchi_sum_k = sommes_all["pchi"].sum(axis=1)
     chi_norm_k = np.linalg.norm(
         np.divide(sommes_all["chi_w"].sum(axis=1), np.maximum(pchi_sum_k, 1e-12)[:, None]),
@@ -588,10 +590,21 @@ def _rag2_non_local(
     etroit = np.asarray(donnees.tranches_centres_deg) < 15.0
     ct_nar_k = sommes_all["ct"][:, :, etroit].sum(axis=(1, 2))
     sat_nar_k = np.divide(sommes_all["ts_ct"][:, :, etroit].sum(axis=(1, 2)), np.maximum(ct_nar_k, 1.0))
-    est_metal_sign = (px_k >= 30.0) & (((pchi_sum_k > 12.0) & (chi_norm_k >= cfg.seuil_chi_protege)) | (sat_nar_k >= 0.25))
+    est_metal_sign = (
+        (nreg_k >= 4)
+        & (px_k >= 60.0)
+        & (((pchi_sum_k > 25.0) & (chi_norm_k >= cfg.seuil_chi_protege)) | (sat_nar_k >= 0.35))
+    )
 
     seuil_macro_px = max(60.0, 0.004 * tot_px)
-    est_macro = (px_k >= seuil_macro_px) | est_metal_sign
+    est_macro = ((px_k >= seuil_macro_px) & (nreg_k >= 4)) | est_metal_sign
+    # Un cluster 100 % aveugle (zero tranche etroite observee ET pas de micro-relief) ne doit pas fonder
+    # un macro-cluster independant quand la scene possede des macro-clusters observes (ex. facette ombree de s04) !
+    has_nar_k = ((sommes_all["w"][:, :, etroit].sum(axis=(1, 2)) > 0) | (sommes_all["csat"][:, :, etroit].sum(axis=(1, 2)) > 0))
+    has_mr_k = (sommes_all["wm"] > 0) if sommes_all["wm"] is not None else np.zeros(K, dtype=bool)
+    est_macro_obs = est_macro & (has_nar_k | has_mr_k)
+    if est_macro_obs.any():
+        est_macro = est_macro_obs
     if not est_macro.any():
         est_macro[int(np.argmax(px_k))] = True
     macro_ids = np.flatnonzero(est_macro)
@@ -870,6 +883,200 @@ def _rag2_non_local(
     return lab_out.astype(np.int32), max_sc_merge
 
 
+@torch.no_grad()
+def _raffiner_frontieres_post_rag2(
+    modele: RegionPhysGNN,
+    donnees: DonneesRegions,
+    labels: np.ndarray,
+    z_reg: np.ndarray,
+    p_diff_aretes: np.ndarray,
+    cfg: ConfigSolveur,
+    device: torch.device | str = "cpu",
+    n_passes: int = 2,
+) -> np.ndarray:
+    """Raffine les seules regions de frontiere contre les K super-clusters haute SNR issus de RAG-2.
+
+    Strictement sans effet si K <= 1 (scenes homogenes). Corrige l'erosion d'un anneau de 2 mm sur les bandes fines
+    (`s02c_bande`) et les frontieres franches (`s03`, `s06a`, `sneakers`) sans jamais creer de nouveau cluster.
+    """
+    lab = labels.astype(np.int32).copy()
+    K = int(lab.max()) + 1 if len(lab) else 0
+    if K <= 1 or len(donnees.aretes) == 0:
+        return lab
+
+    etroit = np.asarray(donnees.tranches_centres_deg) < 15.0
+    w_r = np.nan_to_num(np.asarray(donnees.poids_ang, dtype=np.float64), nan=0.0)
+    has_nar_r = (w_r[:, :, etroit].sum(axis=(1, 2)) > 0) | (donnees.compte_sature[:, :, etroit].sum(axis=(1, 2)) > 0)
+    has_mr_r = (
+        np.isfinite(donnees.micro_relief).all(axis=1)
+        if donnees.micro_relief is not None
+        else np.zeros(donnees.n_regions, dtype=bool)
+    )
+    info_r = has_nar_r | has_mr_r
+
+    # Pre-construire la liste d'adjacence RAG avec affinite locale (1 - p_diff) * l_e
+    adj_reg: list[list[tuple[int, float]]] = [[] for _ in range(donnees.n_regions)]
+    u_a, v_a = donnees.aretes[:, 0], donnees.aretes[:, 1]
+    l_a = np.maximum(donnees.longueurs_aretes, 1.0)
+    aff_a = l_a * np.clip(1.0 - p_diff_aretes, 0.02, 1.0)
+    for idx_e in range(len(u_a)):
+        ru, rv = int(u_a[idx_e]), int(v_a[idx_e])
+        af = float(aff_a[idx_e])
+        adj_reg[ru].append((rv, af))
+        adj_reg[rv].append((ru, af))
+
+    modele.eval()
+    for _ in range(n_passes):
+        uniq, inv = np.unique(lab, return_inverse=True)
+        K_cur = len(uniq)
+        if K_cur <= 1:
+            break
+        lab = inv.astype(np.int32)
+
+        # Identifier les regions informatives situees exactement sur une frontiere entre >= 2 clusters
+        diff_e = lab[u_a] != lab[v_a]
+        if not diff_e.any():
+            break
+        b_mask = np.zeros(donnees.n_regions, dtype=bool)
+        b_mask[u_a[diff_e]] = True
+        b_mask[v_a[diff_e]] = True
+        b_mask &= info_r
+        b_regs = np.flatnonzero(b_mask)
+        if len(b_regs) == 0:
+            break
+
+        # Encoder les K_cur super-clusters regroupes haute SNR + les regions de frontiere en une passe
+        sommes_k = _construire_sommes_clusters(donnees, lab, K_cur, z_reg)
+        d_k, z_k = _sommes_vers_donnees_regions(sommes_k, np.arange(K_cur), donnees, cap_px=30.0)
+
+        d_b = DonneesRegions(
+            n_regions=len(b_regs),
+            n_tranches=donnees.n_tranches,
+            tranches_centres_deg=donnees.tranches_centres_deg,
+            tranches_bornes_deg=donnees.tranches_bornes_deg,
+            poids_px=donnees.poids_px[b_regs],
+            centres_3d=donnees.centres_3d[b_regs],
+            normales_moy=donnees.normales_moy[b_regs],
+            courbure_locale=donnees.courbure_locale[b_regs],
+            aretes=np.zeros((0, 2), dtype=np.int32),
+            longueurs_aretes=np.zeros(0, dtype=np.float64),
+            exces_rvb=donnees.exces_rvb[b_regs],
+            exces_brut_rvb=donnees.exces_brut_rvb[b_regs],
+            poids_ang=donnees.poids_ang[b_regs],
+            compte_ang=donnees.compte_ang[b_regs],
+            compte_sature=donnees.compte_sature[b_regs],
+            taux_sature=donnees.taux_sature[b_regs],
+            chi_spec=donnees.chi_spec[b_regs],
+            poids_chi=donnees.poids_chi[b_regs],
+            albedo_rvb=np.full((len(b_regs), 3), np.nan),
+            albedo_lab=np.full((len(b_regs), 3), np.nan),
+            gains_led=donnees.gains_led,
+            sigma_diffus=donnees.sigma_diffus,
+            micro_relief=donnees.micro_relief[b_regs] if donnees.micro_relief is not None else None,
+            meta=dict(donnees.meta),
+        )
+
+        N_b = len(b_regs)
+        d_both = DonneesRegions(
+            n_regions=K_cur + N_b,
+            n_tranches=donnees.n_tranches,
+            tranches_centres_deg=donnees.tranches_centres_deg,
+            tranches_bornes_deg=donnees.tranches_bornes_deg,
+            poids_px=np.concatenate([d_k.poids_px, d_b.poids_px]),
+            centres_3d=np.concatenate([d_k.centres_3d, d_b.centres_3d]),
+            normales_moy=np.concatenate([d_k.normales_moy, d_b.normales_moy]),
+            courbure_locale=np.concatenate([d_k.courbure_locale, d_b.courbure_locale]),
+            aretes=np.zeros((0, 2), dtype=np.int32),
+            longueurs_aretes=np.zeros(0, dtype=np.float64),
+            exces_rvb=np.concatenate([d_k.exces_rvb, d_b.exces_rvb]),
+            exces_brut_rvb=np.concatenate([d_k.exces_brut_rvb, d_b.exces_brut_rvb]),
+            poids_ang=np.concatenate([d_k.poids_ang, d_b.poids_ang]),
+            compte_ang=np.concatenate([d_k.compte_ang, d_b.compte_ang]),
+            compte_sature=np.concatenate([d_k.compte_sature, d_b.compte_sature]),
+            taux_sature=np.concatenate([d_k.taux_sature, d_b.taux_sature]),
+            chi_spec=np.concatenate([d_k.chi_spec, d_b.chi_spec]),
+            poids_chi=np.concatenate([d_k.poids_chi, d_b.poids_chi]),
+            albedo_rvb=np.full((K_cur + N_b, 3), np.nan),
+            albedo_lab=np.full((K_cur + N_b, 3), np.nan),
+            gains_led=donnees.gains_led,
+            sigma_diffus=donnees.sigma_diffus,
+            micro_relief=(
+                np.concatenate([d_k.micro_relief, d_b.micro_relief])
+                if (d_k.micro_relief is not None and d_b.micro_relief is not None)
+                else None
+            ),
+            meta=dict(donnees.meta),
+        )
+        z_b = z_reg[b_regs]
+        z_both = np.concatenate([z_k, z_b], axis=0)
+        ep_b = donnees_vers_entrees_torch(d_both, device=device)
+        h_b, zp_b = modele.encoder_local(ep_b["bin_feat"], ep_b["bin_obs"], ep_b["reg_feat"])
+
+        # Construire toutes les paires (region_frontiere_i, cluster_candidat_c)
+        pair_r: list[int] = []
+        pair_k: list[int] = []
+        pair_potts: list[float] = []
+        ranges_r: list[tuple[int, int, int]] = []
+
+        for pos, r_i in enumerate(b_regs.tolist()):
+            c_cur = int(lab[r_i])
+            w_by_c: dict[int, float] = {c_cur: 0.0}
+            w_tot = 0.0
+            for nb, af in adj_reg[r_i]:
+                cn = int(lab[nb])
+                w_by_c[cn] = w_by_c.get(cn, 0.0) + af
+                w_tot += af
+            s0 = len(pair_r)
+            for cand_c, w_c in w_by_c.items():
+                pair_r.append(K_cur + pos)
+                pair_k.append(cand_c)
+                pair_potts.append(1.0 - (w_c / max(w_tot, 1e-12)))
+            ranges_r.append((r_i, s0, len(pair_r)))
+
+        ia = np.asarray(pair_r, dtype=np.int64)
+        ib = np.asarray(pair_k, dtype=np.int64)
+        p_nl_l = []
+        for s0 in range(0, len(ia), 4096):
+            ua = torch.from_numpy(ia[s0 : s0 + 4096]).to(device=device, dtype=torch.long)
+            vb = torch.from_numpy(ib[s0 : s0 + 4096]).to(device=device, dtype=torch.long)
+            phys_p = calculer_features_paires(ep_b["stats"], ua, vb, inclure_geo=False)
+            p_nl_l.append(torch.sigmoid(modele.scorer_paires_non_locales(h_b[ua], zp_b[ua], h_b[vb], zp_b[vb], phys_p)).cpu().numpy())
+        p_nl = np.concatenate(p_nl_l, axis=0).astype(np.float64)
+        cos_rk = np.sum(z_both[ia] * z_both[ib], axis=1)
+        d_nl = (1.0 - cfg.poids_emb_glob) * p_nl + cfg.poids_emb_glob * 0.5 * (1.0 - np.clip(cos_rk, -1.0, 1.0))
+        if cfg.poids_varpro > 0.0:
+            dvp = divergence_varpro_paires(d_both, ia, ib)
+            p_vp = 1.0 - np.exp(-np.maximum(dvp, 0.0) / max(cfg.varpro_echelle, 1e-6))
+            avp = float(np.clip(cfg.poids_varpro, 0.0, 1.0))
+            d_nl = (1.0 - avp) * d_nl + avp * p_vp
+
+        # Mise a jour synchrone avec marge d'hysteresis (0.10) pour eviter toute oscillation
+        new_lab = lab.copy()
+        n_flips = 0
+        for r_i, s0, s1 in ranges_r:
+            c_old = int(lab[r_i])
+            sc_old = 1e9
+            best_c = c_old
+            best_sc = 1e9
+            for idx_p in range(s0, s1):
+                c_cand = int(pair_k[idx_p])
+                sc = float(d_nl[idx_p]) + 0.20 * float(pair_potts[idx_p])
+                if c_cand == c_old:
+                    sc_old = sc
+                if sc < best_sc:
+                    best_sc = sc
+                    best_c = c_cand
+            if best_c != c_old and best_sc < sc_old - 0.10:
+                new_lab[r_i] = best_c
+                n_flips += 1
+        lab = new_lab
+        if n_flips == 0:
+            break
+
+    _, lab_fin = np.unique(lab, return_inverse=True)
+    return lab_fin.astype(np.int32)
+
+
 def segmenter_regions(
     modele: RegionPhysGNN,
     donnees: DonneesRegions,
@@ -894,6 +1101,7 @@ def segmenter_regions(
     )
     lab1 = _absorber_micro_eclats_clusters(lab1, donnees, p_diff, cfg)
     lab2, max_s2 = _rag2_non_local(modele, donnees, lab1, z, p_diff, p_blind, cfg, device=device)
+    lab2 = _raffiner_frontieres_post_rag2(modele, donnees, lab2, z, p_diff, cfg, device=device)
     carte = _projeter_labels_sur_masque(lab2, donnees)
     k_pred = int(len(np.unique(lab2))) if len(lab2) else 0
 

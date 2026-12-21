@@ -30,15 +30,16 @@ image = (
 )
 
 
-def _run_train(run_name: str, steps: int, graphs_per_step: int, lr: float, seed: int, max_minutes: float, eval_every: int, resume: bool) -> dict:
+def _run_train(run_name: str, steps: int, graphs_per_step: int, lr: float, seed: int, max_minutes: float, eval_every: int, resume: bool, init_ckpt: str = "") -> dict:
     import sys
 
     sys.path.insert(0, "/app/src")
     import torch
     from reseau_regions.entrainement import entrainer_modele
 
-    print(f"[modal] GPU={torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'cpu'} run={run_name}", flush=True)
+    print(f"[modal] GPU={torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'cpu'} run={run_name} init_ckpt={init_ckpt or 'none'}", flush=True)
     out_dir = Path("/out") / run_name
+    init_p = (Path("/out") / init_ckpt) if init_ckpt else None
     res = entrainer_modele(
         out_dir=out_dir,
         steps=steps,
@@ -50,6 +51,7 @@ def _run_train(run_name: str, steps: int, graphs_per_step: int, lr: float, seed:
         max_minutes=max_minutes,
         eval_every=eval_every,
         resume=resume,
+        init_ckpt=init_p,
     )
     vol_out.commit()
     return res
@@ -91,8 +93,9 @@ def train_l40s(
     max_minutes: float = 20.0,
     eval_every: int = 250,
     resume: bool = True,
+    init_ckpt: str = "",
 ) -> dict:
-    return _run_train(run_name, steps, graphs_per_step, lr, seed, max_minutes, eval_every, resume)
+    return _run_train(run_name, steps, graphs_per_step, lr, seed, max_minutes, eval_every, resume, init_ckpt=init_ckpt)
 
 
 @app.local_entrypoint()
@@ -106,11 +109,12 @@ def main(
     max_minutes: float = 8.0,
     eval_every: int = 60,
     resume: bool = False,
+    init_ckpt: str = "",
 ) -> None:
     if gpu.upper() == "L40S":
         res = train_l40s.remote(
             run_name=run_name, steps=steps, graphs_per_step=graphs_per_step,
-            lr=lr, seed=seed, max_minutes=max_minutes, eval_every=eval_every, resume=resume,
+            lr=lr, seed=seed, max_minutes=max_minutes, eval_every=eval_every, resume=resume, init_ckpt=init_ckpt,
         )
     else:
         res = train_t4.remote(

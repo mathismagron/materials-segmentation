@@ -226,12 +226,15 @@ def calculer_perte_graphe(
         neg_m = ~pos_m
         if pos_m.any() and neg_m.any():
             l_pos = (bce_raw[pos_m] * w_vis[pos_m]).sum() / w_vis[pos_m].sum().clamp_min(1e-6)
+            # Focus sur les 25 % pires faux negatifs positifs (frontieres dielectriques subtiles s06a/s02c et V = 1 !)
+            k_hpos = max(1, int(0.25 * int(pos_m.sum().item())))
+            l_hpos = torch.topk(bce_raw[pos_m], k=k_hpos).values.mean()
             w_neg = w_vis[neg_m] * (1.0 + 2.0 * edge_drift[neg_m])
             l_neg = (bce_raw[neg_m] * w_neg).sum() / w_neg.sum().clamp_min(1e-6)
-            # Focus sur les 15 % pires faux positifs negatifs
+            # Focus sur les 15 % pires faux positifs negatifs (facettes s04 / aluminium moka_pot / rocher relief)
             k_hard = max(1, int(0.15 * int(neg_m.sum().item())))
             l_hard = torch.topk(bce_raw[neg_m], k=k_hard).values.mean()
-            l_diff = 0.50 * l_pos + 0.35 * l_neg + 0.15 * l_hard
+            l_diff = 0.35 * l_pos + 0.15 * l_hpos + 0.35 * l_neg + 0.15 * l_hard
         elif neg_m.any():
             w_neg = w_vis[neg_m] * (1.0 + 2.0 * edge_drift[neg_m])
             l_neg = (bce_raw[neg_m] * w_neg).sum() / w_neg.sum().clamp_min(1e-6)
@@ -385,6 +388,7 @@ def entrainer_modele(
     max_minutes: float = 25.0,
     eval_every: int = 250,
     resume: bool = True,
+    init_ckpt: Path | None = None,
 ) -> dict[str, Any]:
     """Entraine `RegionPhysGNN` sur le simulateur GPU avec sauvegarde atomique et reprise sur SIGUSR1."""
     out_dir = Path(out_dir)
@@ -423,6 +427,10 @@ def entrainer_modele(
         start_step = int(st.get("step", 0))
         best_score = float(st.get("best_score", -1e9))
         print(f"[resume] step={start_step}, best_score={best_score:.4f}", flush=True)
+    elif init_ckpt is not None and Path(init_ckpt).is_file():
+        st = torch.load(init_ckpt, map_location=device, weights_only=False)
+        modele.load_state_dict(st["model"])
+        print(f"[init_ckpt] poids charges depuis {init_ckpt} (step source={st.get('step', '?')})", flush=True)
 
     stop_flag = {"stop": False}
 
