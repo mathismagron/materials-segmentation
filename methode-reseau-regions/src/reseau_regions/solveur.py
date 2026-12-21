@@ -187,8 +187,8 @@ def _rag1_agglomeration(
         alpha_vp = float(np.clip(cfg.poids_varpro, 0.0, 1.0))
         p_edge = (1.0 - alpha_vp) * p_edge + alpha_vp * p_vp
 
-    # Poids de confiance hors bande aveugle : les aretes informatives dominent les aretes aveugles
-    w_edge = np.maximum(longueurs, 1.0) * np.clip(1.0 - 0.80 * p_blind, 0.10, 1.0)
+    # Poids quadratique de confiance hors bande aveugle : evite qu'en V = 1 85 % d'aretes aveugles ne diluent 15 % d'aretes claires
+    w_edge = np.maximum(longueurs, 1.0) * np.clip((1.0 - p_blind) ** 2, 0.02, 1.0)
 
     # Structures de clusters actifs (Union-Find + dictionnaire de frontieres agregees)
     actif = np.ones(n_reg, dtype=bool)
@@ -407,7 +407,7 @@ def _rag2_non_local(
     adj_score: dict[tuple[int, int], tuple[float, float]] = {}
     if len(donnees.aretes):
         uk, vk = lab[donnees.aretes[:, 0]], lab[donnees.aretes[:, 1]]
-        w_e = np.maximum(donnees.longueurs_aretes, 1.0) * np.clip(1.0 - 0.80 * p_blind_aretes, 0.10, 1.0)
+        w_e = np.maximum(donnees.longueurs_aretes, 1.0) * np.clip((1.0 - p_blind_aretes) ** 2, 0.02, 1.0)
         for i in np.flatnonzero(uk != vk):
             a, b = (int(uk[i]), int(vk[i])) if uk[i] < vk[i] else (int(vk[i]), int(uk[i]))
             s_cur, w_cur = adj_score.get((a, b), (0.0, 0.0))
@@ -678,9 +678,10 @@ def calibrer_seuils_hors_banc(
                 lo = mid
         tau_min_ok = float(hi)
 
-    # Marge de securite moderee (+0.04) plafonnee sous la separation reelle des deux spheres de calibration
-    plafond = max(tau_min_ok + 0.02, min(0.80, sep_spheres - 0.05))
-    tau_final = float(min(max(tau_min_ok + 0.04, 0.12), plafond))
+    # Frontiere de decision ancree entre les deux bornes reelles hors banc (null K=1 vs separation des 2 spheres)
+    marge = max(0.05, 0.25 * max(0.0, sep_spheres - tau_min_ok))
+    plafond = max(tau_min_ok + 0.03, min(0.80, sep_spheres - 0.06))
+    tau_final = float(min(max(tau_min_ok + marge, 0.15), plafond))
 
     # Verification finale des K sur les objets nulls au seuil retenu
     cfg_fin = replace(cfg0, tau_loc=tau_final, tau_glob=tau_final)

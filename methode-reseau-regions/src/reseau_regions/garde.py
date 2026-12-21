@@ -191,6 +191,10 @@ class _GardeVerite:
 
 
 GARDE_VERITE = _GardeVerite()
+# Installe le hook d'audit des l'import afin que le blocage des objets fermes (plate, straw_hat, S30) soit toujours actif
+if not GARDE_VERITE._installe:
+    sys.addaudithook(GARDE_VERITE._hook)
+    GARDE_VERITE._installe = True
 
 
 def racine_donnees() -> Path:

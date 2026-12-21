@@ -207,14 +207,33 @@ def _echantillonner_materiaux(
     if include_metal_pair and K >= 2:
         is_metal[0] = True
         is_metal[1] = True
-        a_comm = float(torch.empty(1, device=device).uniform_(-2.1, -1.1, generator=gen).item())
+        a_comm = float(torch.empty(1, device=device).uniform_(-2.1, -1.0, generator=gen).item())
         log_a[0] = a_comm
         log_a[1] = a_comm + float(torch.empty(1, device=device).uniform_(-0.15, 0.15, generator=gen).item())
-        # Un metal chaud (or/laiton/cuivre) et un metal neutre (acier/alu)
         i_warm = int(torch.randint(0, 4, (1,), device=device, generator=gen).item())
         i_cool = int(torch.randint(4, 8, (1,), device=device, generator=gen).item())
         f0_rgb[0] = (pal_metaux[i_warm] + torch.randn(3, device=device, generator=gen) * 0.03).clamp(0.40, 0.99)
         f0_rgb[1] = (pal_metaux[i_cool] + torch.randn(3, device=device, generator=gen) * 0.03).clamp(0.40, 0.99)
+    elif K >= 2 and (not include_relief) and float(torch.rand(1, device=device, generator=gen).item()) < 0.45:
+        # Paire dure dielectrique brillant etroit (r in [0.05..0.18], alpha in [0.0025..0.032]) contre mat/satine (s01, s02c, s03, s06a)
+        is_metal[0] = False
+        is_metal[1] = False
+        f0_d0 = float(torch.empty(1, device=device).uniform_(0.03, 0.06, generator=gen).item())
+        f0_d1 = float(torch.empty(1, device=device).uniform_(0.03, 0.06, generator=gen).item())
+        f0_rgb[0] = torch.full((3,), f0_d0, device=device)
+        f0_rgb[1] = torch.full((3,), f0_d1, device=device)
+        log_a[0] = float(torch.empty(1, device=device).uniform_(-2.55, -1.50, generator=gen).item())  # r = 0.05..0.18
+        log_a[1] = float(torch.empty(1, device=device).uniform_(-0.70, -0.08, generator=gen).item())  # r = 0.45..0.91
+        if K >= 3 and float(torch.rand(1, device=device, generator=gen).item()) < 0.6:
+            # 3e classe satinee (s03) ou metal brosse contre plastique sombre (moka_pot)
+            if float(torch.rand(1, device=device, generator=gen).item()) < 0.5:
+                is_metal[2] = False
+                f0_rgb[2] = torch.full((3,), float(torch.empty(1, device=device).uniform_(0.03, 0.06, generator=gen).item()), device=device)
+                log_a[2] = float(torch.empty(1, device=device).uniform_(-1.15, -0.75, generator=gen).item())  # r = 0.27..0.42
+            else:
+                is_metal[2] = True
+                f0_rgb[2] = pal_metaux[int(torch.randint(4, 7, (1,), device=device, generator=gen).item())]
+                log_a[2] = float(torch.empty(1, device=device).uniform_(-1.80, -0.85, generator=gen).item())  # alu/acier brosse
 
     # Garantir que deux dielectriques distincts ont un ecart minimal de rugosite OU de relief/clearcoat
     if K >= 2 and not include_relief:
@@ -232,7 +251,9 @@ def _echantillonner_materiaux(
     alpha = torch.where(is_metal, alpha.clamp(0.004, 0.25), alpha)
     log_a = torch.log10(alpha)
 
-    sigma_on = torch.where(is_metal, torch.zeros(K, device=device), torch.empty(K, device=device).uniform_(0.0, 0.45, generator=gen))
+    # 40 % Lambert pur (Principled BSDF) + 60 % Oren-Nayar (surfaces rugueuses reelles type rock/sneakers)
+    use_on = (~is_metal) & (torch.rand(K, device=device, generator=gen) < 0.60)
+    sigma_on = torch.where(use_on, torch.empty(K, device=device).uniform_(0.05, 0.45, generator=gen), torch.zeros(K, device=device))
     beck_mix = torch.empty(K, device=device).uniform_(0.0, 0.35, generator=gen)
     clearcoat = torch.where((~is_metal) & (torch.rand(K, device=device, generator=gen) < 0.20), torch.empty(K, device=device).uniform_(0.2, 0.9, generator=gen), torch.zeros(K, device=device))
     alpha_cc = torch.pow(10.0, torch.empty(K, device=device).uniform_(-2.5, -1.2, generator=gen))
@@ -480,18 +501,29 @@ def _simuler_observations_et_binner(
         )
         ok_geom = vis_v[:, k : k + 1] & (nl_est >= 0.20) & (E > 1e-8) & (~cast_shadow)
 
-        # --- Rendu physique BRDF exact ---
+        # --- Rendu physique BRDF exact avec integration d'angle solide intra-region (S = 4 sous-normales sur patch 2 mm) ---
+        # Indispensable pour les dielectriques brillants etroits (alpha = 0.0025..0.03) afin de reproduire la vraie
+        # moyenne de patch 2 mm (~1.0-2.5 deg de courbure interne) au lieu d'un pic Dirac ponctuel bruite !
         a_exp = alpha_r[:, None]
-        D_ggx = _ggx_d(nh_true, a_exp)
-        D_beck = _beckmann_d(nh_true, a_exp)
+        patch_span_rad = (0.014 + 0.030 * courbure.clamp(0.0, 0.35)).unsqueeze(1).unsqueeze(2)  # [R, 1, 1] (~0.8..2.5 deg)
+        # 4 directions orthogonales dans le plan tangent autour de n_true
+        axe_t = torch.where(n_true[:, :1].abs() < 0.9, torch.tensor([[1.0, 0.0, 0.0]], device=device), torch.tensor([[0.0, 1.0, 0.0]], device=device))
+        t1_r = F.normalize(axe_t - (axe_t * n_true).sum(dim=-1, keepdim=True) * n_true, dim=-1)
+        t2_r = torch.cross(n_true, t1_r, dim=-1)
+        offs = torch.stack([torch.zeros_like(t1_r), t1_r, -t1_r, t2_r, -t2_r], dim=1)  # [R, 5, 3]
+        n_sub = F.normalize(n_true.unsqueeze(1) + patch_span_rad * offs, dim=-1)  # [R, 5, 3]
+        nh_sub = torch.einsum("rsj,rmj->rsm", n_sub, h_true).clamp(0.0, 1.0)  # [R, 4, M]
+        a_sub = alpha_r[:, None, None]
+        D_ggx = _ggx_d(nh_sub, a_sub).mean(dim=1)  # [R, M] moyenne exacte sur le sous-cone 2 mm !
+        D_beck = _beckmann_d(nh_sub, a_sub).mean(dim=1)
         D = (1.0 - beck_mix_r[:, None]) * D_ggx + beck_mix_r[:, None] * D_beck
         G = _smith_g1(nl_true, a_exp) * _smith_g1(nv_k_true[:, None], a_exp)
         F_rgb = _schlick(cos_d, f0_r[:, None, :])  # [R, M, 3]
         spec_brdf = F_rgb * ((D * G) / (4.0 * nv_k_true[:, None].clamp_min(0.08))).unsqueeze(-1)
 
-        # Clearcoat optionnel
+        # Clearcoat optionnel (egalement integre sur les 4 sous-normales)
         if (clearcoat_r > 0).any():
-            D_cc = _ggx_d(nh_true, alpha_cc_r[:, None])
+            D_cc = _ggx_d(nh_sub, alpha_cc_r[:, None, None]).mean(dim=1)
             G_cc = _smith_g1(nl_true, alpha_cc_r[:, None]) * _smith_g1(nv_k_true[:, None], alpha_cc_r[:, None])
             F_cc = _schlick(cos_d, torch.full((R, 1, 3), 0.04, device=device))
             spec_brdf = spec_brdf + clearcoat_r[:, None, None] * F_cc * ((D_cc * G_cc) / (4.0 * nv_k_true[:, None].clamp_min(0.08))).unsqueeze(-1)
@@ -734,12 +766,12 @@ def generer_graphe_entrainement(
     has_relief_r = mats["has_relief"][mat_id]
     rel_params_r = mats["rel_params"][mat_id] if has_relief_scene else None
 
-    # Dispositif aleatoire P8 : V de 1 a 10 (25 % a V = 1 !), M de 12 a 64, proche ou lointain
+    # Dispositif aleatoire P8 : 30 % a V = 1 (palier 1 natif), 70 % multi-vues V in [2, 10]
     if force_n_vues is not None:
         V = int(force_n_vues)
     else:
         rv = float(torch.rand(1, device=device, generator=gen).item())
-        V = 1 if rv < 0.25 else (2 if rv < 0.40 else (4 if rv < 0.60 else int(torch.randint(6, 11, (1,), device=device, generator=gen).item())))
+        V = 1 if rv < 0.30 else (2 if rv < 0.42 else (4 if rv < 0.58 else int(torch.randint(6, 11, (1,), device=device, generator=gen).item())))
     M = int(torch.randint(16, 65, (1,), device=device, generator=gen).item())
     led_world_fixed = float(torch.rand(1, device=device, generator=gen).item()) < 0.25
 
@@ -780,7 +812,7 @@ def generer_graphe_entrainement(
     led_tint = led_tint / led_tint.mean()
     exp_scale = float(torch.exp(torch.empty(1, device=device).uniform_(math.log(2.5), math.log(8.5), generator=gen)).item())
     seuil_sat_phys = float(torch.empty(1, device=device).uniform_(0.75, 1.15, generator=gen).item())
-    kappa_noise = float(torch.exp(torch.empty(1, device=device).uniform_(math.log(0.4), math.log(3.5), generator=gen)).item())
+    kappa_noise = float(torch.exp(torch.empty(1, device=device).uniform_(math.log(0.15), math.log(3.5), generator=gen)).item())
     noise_a = 1e-6 * kappa_noise
     noise_b = 2e-3 * kappa_noise
     # Erreur de normale realiste : derive spatiale lisse (0.3-2.5 deg, jusqu'a 5 deg sur 15% des graphes) + faible bruit local (0.2-0.8 deg)
@@ -792,10 +824,14 @@ def generer_graphe_entrainement(
     sig_jit_deg = float(torch.empty(1, device=device).uniform_(0.15, 0.85, generator=gen).item())
     normal_noise_r = smooth_n + torch.randn((R, 3), device=device, generator=gen) * math.radians(sig_jit_deg)
 
-    # Albedos diffus (original + jumeau recolore P1)
+    # Albedos diffus (original + jumeau recolore P1) incluant des dielectriques tres sombres (plastique noir moka_pot rho ~ 0.01..0.04)
     n_cz = int(color_zone.max().item()) + 1
     pal1 = torch.empty((n_cz, 3), device=device).uniform_(0.04, 0.88, generator=gen)
-    rho1 = (pal1[color_zone] + torch.randn((R, 3), device=device, generator=gen) * 0.015).clamp(0.02, 0.95)
+    # 25 % de zones tres sombres (bakelite / plastique noir / caoutchouc)
+    dark_z = torch.rand(n_cz, device=device, generator=gen) < 0.25
+    pal1_dark = torch.empty((n_cz, 3), device=device).uniform_(0.008, 0.045, generator=gen)
+    pal1 = torch.where(dark_z[:, None], pal1_dark, pal1)
+    rho1 = (pal1[color_zone] + torch.randn((R, 3), device=device, generator=gen) * 0.008).clamp(0.005, 0.95)
 
     tranches_bornes = torch.tensor(TRANCHES_DEFAUT, device=device, dtype=torch.float32)
 

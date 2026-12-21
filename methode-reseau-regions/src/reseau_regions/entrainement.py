@@ -139,17 +139,25 @@ def _construire_superclusters_entrainement(
         mr = raw["micro_relief"]
         mr_g = (M_inc @ (mr * raw["poids_px"][:, None])) / ppx.clamp_min(1.0)[:, None]
 
+    # Mise a l'echelle canonique identique a `_regrouper_donnees_clusters(..., cap_px=30.0)` en inference RAG-2 !
+    sc = (30.0 / ppx.clamp_min(1.0)).clamp_max(1.0)
+    ppx_c = ppx * sc
+    w_gc = w_g * sc[:, None, None]
+    c_agc = torch.where(c_ag > 0, (c_ag * sc[:, None, None]).clamp_min(1.0), torch.zeros_like(c_ag))
+    c_sgc = c_sg * sc[:, None, None]
+    pchi_gc = pchi_g * sc[:, None]
+
     entrees_g = preparer_entrees_graphe_torch(
         exces_brut_rvb=ex_bg,
         exces_rvb=ex_ng,
-        poids_ang=w_g,
-        compte_ang=c_ag,
-        compte_sature=c_sg,
+        poids_ang=w_gc,
+        compte_ang=c_agc,
+        compte_sature=c_sgc,
         taux_sature=ts_g,
         chi_spec=chi_g,
-        poids_chi=pchi_g,
+        poids_chi=pchi_gc,
         tranches_centres_deg=raw["tranches_centres_deg"],
-        poids_px=ppx,
+        poids_px=ppx_c,
         centres_3d=centres,
         normales_moy=normales,
         courbure_locale=courb,

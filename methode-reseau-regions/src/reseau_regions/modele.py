@@ -20,11 +20,11 @@ import torch.nn.functional as F
 
 from reseau_regions.types import DonneesRegions
 
-DIM_BIN = 26
-DIM_REG = 26
-DIM_EDGE_PHYS = 28
+DIM_BIN = 30
+DIM_REG = 34
+DIM_EDGE_PHYS = 39
 DIM_EDGE_GEO = 4
-DIM_EDGE = DIM_EDGE_PHYS + DIM_EDGE_GEO  # 32
+DIM_EDGE = DIM_EDGE_PHYS + DIM_EDGE_GEO  # 43
 
 
 def _signed_log1p(x: torch.Tensor, scale: float) -> torch.Tensor:
@@ -69,40 +69,51 @@ def preparer_entrees_graphe_torch(
 
     w0, w1 = w[:, 0, :], w[:, 1, :]
     w_tot = w0 + w1  # [R, B]
-    obs_mask = w_tot > 0.0
-    both_folds = (w0 > 0.0) & (w1 > 0.0)
-    denom_w = w_tot.clamp_min(1e-6).unsqueeze(-1)
-    y_phys = (ex_b[:, 0] * w0.unsqueeze(-1) + ex_b[:, 1] * w1.unsqueeze(-1)) / denom_w  # [R, B, 3]
-    y_norm = (ex_n[:, 0] * w0.unsqueeze(-1) + ex_n[:, 1] * w1.unsqueeze(-1)) / denom_w  # [R, B, 3]
-    y_phys = torch.where(obs_mask.unsqueeze(-1), y_phys, torch.zeros_like(y_phys))
-    y_norm = torch.where(obs_mask.unsqueeze(-1), y_norm, torch.zeros_like(y_norm))
-
-    # Profil normalise en forme (invariance d'echelle globale P8)
-    max_abs = y_phys.abs().amax(dim=(1, 2), keepdim=True).clamp_min(0.03)  # [R, 1, 1]
-    y_shape = (y_phys / max_abs).clamp(-2.0, 2.0)
-
-    y_phys_log = _signed_log1p(y_phys, 0.03)  # [R, B, 3]
-    y_f0_log = _signed_log1p(ex_b[:, 0].mean(dim=-1), 0.03) * (w0 > 0).to(dtype)
-    y_f1_log = _signed_log1p(ex_b[:, 1].mean(dim=-1), 0.03) * (w1 > 0).to(dtype)
-    fold_diff = (ex_n[:, 0] - ex_n[:, 1]).pow(2).mean(dim=-1).sqrt()
-    fold_std = (1.0 / w0.clamp_min(1e-3) + 1.0 / w1.clamp_min(1e-3) + 0.25).sqrt()
-    fold_z = torch.where(both_folds, (fold_diff / fold_std).clamp(0.0, 10.0) / 10.0, torch.zeros_like(fold_diff))
-    snr_log = _signed_log1p(y_norm.mean(dim=-1), 2.0) * obs_mask.to(dtype)
-
     c_tot = c_ang.sum(dim=1)  # [R, B]
     s_tot = c_sat.sum(dim=1)  # [R, B]
     ct_f = c_ang + c_sat  # [R, 2, B]
     ct_tot = ct_f.sum(dim=1)  # [R, B]
+
+    has_ns = w_tot > 0.0
+    has_sat_b = s_tot > 0.0
+    # Un bin 100 % sature (metal miroir / vernis brillant) EST observe ! Jamais masque dans le Transformer.
+    obs_mask = has_ns | has_sat_b
+    both_folds = (w0 > 0.0) & (w1 > 0.0)
+    denom_w = w_tot.clamp_min(1e-6).unsqueeze(-1)
+    y_phys = (ex_b[:, 0] * w0.unsqueeze(-1) + ex_b[:, 1] * w1.unsqueeze(-1)) / denom_w  # [R, B, 3]
+    y_norm = (ex_n[:, 0] * w0.unsqueeze(-1) + ex_n[:, 1] * w1.unsqueeze(-1)) / denom_w  # [R, B, 3]
+    y_phys = torch.where(has_ns.unsqueeze(-1), y_phys, torch.zeros_like(y_phys))
+    y_norm = torch.where(has_ns.unsqueeze(-1), y_norm, torch.zeros_like(y_norm))
+
     sat_mean = torch.where(
         ct_tot > 0,
         (t_sat * ct_f).sum(dim=1) / ct_tot.clamp_min(1.0),
         torch.zeros_like(ct_tot),
     )
     sat_diff = (t_sat[:, 0] - t_sat[:, 1]).abs() * ((ct_f[:, 0] > 0) & (ct_f[:, 1] > 0)).to(dtype)
-    has_sat = (s_tot > 0).to(dtype)
+    has_sat = has_sat_b.to(dtype)
+
+    # Plancher physique de censure pour les tranches partiellement ou totalement saturees (metaux / miroirs)
+    ss_val = seuil_sature_brut if isinstance(seuil_sature_brut, torch.Tensor) else torch.tensor(float(seuil_sature_brut), device=device, dtype=dtype)
+    plancher_sat = ss_val.clamp_min(0.25)
+    y_phys_cens = (1.0 - sat_mean.unsqueeze(-1)) * y_phys + sat_mean.unsqueeze(-1) * torch.maximum(y_phys, plancher_sat)
+    y_phys_cens = torch.where(obs_mask.unsqueeze(-1), y_phys_cens, torch.zeros_like(y_phys_cens))
+
+    # Profil normalise en forme (invariance d'echelle globale P8)
+    max_abs = y_phys_cens.abs().amax(dim=(1, 2), keepdim=True).clamp_min(0.03)  # [R, 1, 1]
+    y_shape = (y_phys_cens / max_abs).clamp(-2.0, 2.0)
+
+    y_phys_log = _signed_log1p(y_phys, 0.03)  # [R, B, 3]
+    y_cens_log = _signed_log1p(y_phys_cens, 0.03)  # [R, B, 3]
+    y_f0_log = _signed_log1p(ex_b[:, 0].mean(dim=-1), 0.03) * (w0 > 0).to(dtype)
+    y_f1_log = _signed_log1p(ex_b[:, 1].mean(dim=-1), 0.03) * (w1 > 0).to(dtype)
+    fold_diff = ((ex_n[:, 0] - ex_n[:, 1]).pow(2).mean(dim=-1) + 1e-8).sqrt()
+    fold_std = (1.0 / w0.clamp_min(1e-3) + 1.0 / w1.clamp_min(1e-3) + 0.25).sqrt()
+    fold_z = torch.where(both_folds, (fold_diff / fold_std).clamp(0.0, 10.0) / 10.0, torch.zeros_like(fold_diff))
+    snr_log = _signed_log1p(y_norm.mean(dim=-1), 2.0) * has_ns.to(dtype)
 
     # Chromaticite par tranche sur les tranches a pic positif clair (Q14)
-    pos_chroma = obs_mask & (y_phys > 0.015).all(dim=-1)
+    pos_chroma = has_ns & (y_phys > 0.015).all(dim=-1)
     y_pos = y_phys.clamp_min(1e-4)
     bin_chi_r = torch.where(pos_chroma, torch.log(y_pos[..., 0] / y_pos[..., 1]).clamp(-1.5, 1.5), torch.zeros_like(w_tot))
     bin_chi_b = torch.where(pos_chroma, torch.log(y_pos[..., 2] / y_pos[..., 1]).clamp(-1.5, 1.5), torch.zeros_like(w_tot))
@@ -118,26 +129,28 @@ def preparer_entrees_graphe_torch(
 
     bin_feat = torch.cat([
         y_phys_log,  # 3
+        y_cens_log,  # 3 (inclut les pics 100 % satures !)
         y_shape,  # 3
         y_f0_log.unsqueeze(-1),  # 1
         y_f1_log.unsqueeze(-1),  # 1
         fold_z.unsqueeze(-1),  # 1
         snr_log.unsqueeze(-1),  # 1
-        (torch.log1p(w_tot) / 6.0).unsqueeze(-1),  # 1
-        (torch.log1p(c_tot) / 6.0).unsqueeze(-1),  # 1
+        (torch.log1p(w_tot).clamp_max(9.0) / 6.0).unsqueeze(-1),  # 1 (borne contre hors-distribution RAG-2)
+        (torch.log1p(c_tot).clamp_max(9.0) / 6.0).unsqueeze(-1),  # 1
+        has_ns.to(dtype).unsqueeze(-1),  # 1
         obs_mask.to(dtype).unsqueeze(-1),  # 1
         both_folds.to(dtype).unsqueeze(-1),  # 1
         sat_mean.unsqueeze(-1),  # 1
         sat_diff.unsqueeze(-1),  # 1
-        (torch.log1p(s_tot) / 5.0).unsqueeze(-1),  # 1
+        (torch.log1p(s_tot).clamp_max(7.5) / 5.0).unsqueeze(-1),  # 1
         has_sat.unsqueeze(-1),  # 1
         bin_chi_r.unsqueeze(-1),  # 1
         bin_chi_b.unsqueeze(-1),  # 1
         pos_chroma.to(dtype).unsqueeze(-1),  # 1
         pe,  # 5
-    ], dim=-1)  # [R, B, 26]
+    ], dim=-1)  # [R, B, 30]
 
-    # Resume global par region [R, 26]
+    # Resume global par region [R, 34] avec canaux explicites NON DILUES pour Bin 0 ([0,3.5]), Bin 1 ([3.5,7]), Bin 2 ([7,12]) !
     pchi_tot = pchi.sum(dim=1)  # [R]
     has_chi = (pchi_tot > 4.0).to(dtype)
     chi_mean = torch.where(
@@ -147,18 +160,23 @@ def preparer_entrees_graphe_torch(
     ).clamp(-1.5, 1.5)
     chi_diff = (chi[:, 0] - chi[:, 1]).abs() * ((pchi[:, 0] > 2.0) & (pchi[:, 1] > 2.0)).to(dtype).unsqueeze(-1)
 
-    m_nar = (obs_mask & etroit.unsqueeze(0)).to(dtype)
+    b0_rgb = y_cens_log[:, 0, :]  # [R, 3]
+    b0_obs = obs_mask[:, 0].to(dtype).unsqueeze(-1)
+    b0_sat = sat_mean[:, 0].unsqueeze(-1)
+    b1_rgb = y_cens_log[:, 1, :] if B > 1 else torch.zeros((R, 3), device=device, dtype=dtype)
+    b1_obs = obs_mask[:, 1].to(dtype).unsqueeze(-1) if B > 1 else torch.zeros((R, 1), device=device, dtype=dtype)
+    b1_sat = sat_mean[:, 1].unsqueeze(-1) if B > 1 else torch.zeros((R, 1), device=device, dtype=dtype)
+    b2_g = y_cens_log[:, 2, :].mean(dim=-1, keepdim=True) if B > 2 else torch.zeros((R, 1), device=device, dtype=dtype)
+    b2_obs = obs_mask[:, 2].to(dtype).unsqueeze(-1) if B > 2 else torch.zeros((R, 1), device=device, dtype=dtype)
+
     m_wid = (obs_mask & (~etroit).unsqueeze(0) & (th.unsqueeze(0) < 35.0)).to(dtype)
-    w_nar = w_tot * m_nar
-    w_wid = w_tot * m_wid
-    nar_rgb = (y_phys * w_nar.unsqueeze(-1)).sum(dim=1) / w_nar.sum(dim=1, keepdim=True).clamp_min(1e-6)
-    nar_rgb = nar_rgb * (w_nar.sum(dim=1, keepdim=True) > 0).to(dtype)
-    wid_gray = (y_phys.mean(dim=-1) * w_wid).sum(dim=1) / w_wid.sum(dim=1).clamp_min(1e-6)
+    w_wid = (w_tot + s_tot) * m_wid
+    wid_gray = (y_cens_log.mean(dim=-1) * w_wid).sum(dim=1) / w_wid.sum(dim=1).clamp_min(1e-6)
     wid_gray = wid_gray * (w_wid.sum(dim=1) > 0).to(dtype)
     ct_nar = ct_tot * etroit.to(dtype).unsqueeze(0)
     nar_sat = (sat_mean * ct_nar).sum(dim=1) / ct_nar.sum(dim=1).clamp_min(1.0)
     n_nar_bins = float(etroit.sum().item()) if etroit.any() else 1.0
-    frac_nar = m_nar.sum(dim=1) / n_nar_bins
+    frac_nar = (obs_mask & etroit.unsqueeze(0)).to(dtype).sum(dim=1) / n_nar_bins
     frac_all = obs_mask.to(dtype).sum(dim=1) / float(max(B, 1))
 
     if micro_relief is not None:
@@ -182,33 +200,34 @@ def preparer_entrees_graphe_torch(
         mr_ok = torch.zeros(R, device=device, dtype=torch.bool)
 
     sd_val = sigma_diffus if isinstance(sigma_diffus, torch.Tensor) else torch.tensor(float(sigma_diffus), device=device, dtype=dtype)
-    ss_val = seuil_sature_brut if isinstance(seuil_sature_brut, torch.Tensor) else torch.tensor(float(seuil_sature_brut), device=device, dtype=dtype)
     sd_col = torch.log1p(sd_val.clamp_min(0.0) * 10.0).expand(R, 1)
     ss_col = torch.log1p(ss_val.clamp_min(0.0) / 0.1).expand(R, 1)
 
     reg_feat = torch.cat([
         chi_mean,  # 2
         chi_diff,  # 2
-        (torch.log1p(pchi_tot) / 6.0).unsqueeze(-1),  # 1
+        (torch.log1p(pchi_tot).clamp_max(9.0) / 6.0).unsqueeze(-1),  # 1
         has_chi.unsqueeze(-1),  # 1
-        _signed_log1p(nar_rgb, 0.03),  # 3
-        _signed_log1p(wid_gray, 0.03).unsqueeze(-1),  # 1
+        b0_rgb, b0_obs, b0_sat,  # 5 (Bin 0 non dilue !)
+        b1_rgb, b1_obs, b1_sat,  # 5 (Bin 1 non dilue !)
+        b2_g, b2_obs,  # 2 (Bin 2)
+        wid_gray.unsqueeze(-1),  # 1
         nar_sat.unsqueeze(-1),  # 1
         frac_nar.unsqueeze(-1),  # 1
         frac_all.unsqueeze(-1),  # 1
         mr_feat,  # 9
-        (torch.log1p(poids_px.to(dtype).clamp_min(0.0)) / 5.0).unsqueeze(-1),  # 1
+        (torch.log1p(poids_px.to(dtype).clamp_min(0.0)).clamp_max(5.0) / 5.0).unsqueeze(-1),  # 1
         (courbure_locale.to(dtype).clamp(0.0, 1.0) * 5.0).unsqueeze(-1),  # 1
         sd_col,  # 1
-        ss_col,  # 1
-    ], dim=-1)  # [R, 26]
+    ], dim=-1)  # [R, 34] (2+2+1+1 + 5+5+2 + 4 + 9 + 3 = 34)
 
-    # Cache compact pour calculer rapidement les features d'aretes et de paires non locales
     stats = {
         "y_phys_log": y_phys_log,
+        "y_cens_log": y_cens_log,
         "y_norm": y_norm,
         "y_shape": y_shape,
         "w_tot": w_tot,
+        "has_ns": has_ns,
         "obs_mask": obs_mask,
         "sat_mean": sat_mean,
         "ct_tot": ct_tot,
@@ -255,7 +274,7 @@ def calculer_features_paires(
     B = int(etroit.shape[0])
     n_nar = float(etroit.sum().item()) if etroit.any() else 1.0
 
-    obs_u = stats["obs_mask"][u]  # [E, B]
+    obs_u = stats["obs_mask"][u]  # [E, B] (inclut les tranches 100 % saturees !)
     obs_v = stats["obs_mask"][v]
     comm = obs_u & obs_v  # [E, B]
     comm_f = comm.to(dtype)
@@ -265,7 +284,8 @@ def calculer_features_paires(
     n_comm_nar = comm_nar.sum(dim=1)
     n_comm_wid = comm_wid.sum(dim=1)
 
-    d_log_rgb = (stats["y_phys_log"][u] - stats["y_phys_log"][v]).abs()  # [E, B, 3]
+    # Differences sur tranches censurees (inclut les metaux miroirs 100 % satures !)
+    d_log_rgb = (stats["y_cens_log"][u] - stats["y_cens_log"][v]).abs()  # [E, B, 3]
     d_log_g = d_log_rgb.mean(dim=-1)  # [E, B]
     d_log_mean = (d_log_g * comm_f).sum(dim=1) / n_comm.clamp_min(1.0)
     d_log_max = (d_log_g * comm_f).amax(dim=1)
@@ -273,7 +293,18 @@ def calculer_features_paires(
     d_log_wid = (d_log_g * comm_wid).sum(dim=1) / n_comm_wid.clamp_min(1.0)
     d_log_nar_rgb = (d_log_rgb * comm_nar.unsqueeze(-1)).sum(dim=1) / n_comm_nar.clamp_min(1.0).unsqueeze(-1)  # [E, 3]
 
-    # Divergence Student-t4 sur tranches mutuellement observees (robustesse bruit heterogene)
+    # Canaux explicites NON DILUES pour Bin 0 ([0,3.5]), Bin 1 ([3.5,7]) et Bin 2 ([7,12]) !
+    comm_0 = comm_f[:, 0]
+    d_b0 = d_log_g[:, 0] * comm_0
+    d_b0_rgb = d_log_rgb[:, 0, :] * comm_0.unsqueeze(-1)
+    comm_1 = comm_f[:, 1] if B > 1 else torch.zeros(E, device=device, dtype=dtype)
+    d_b1 = (d_log_g[:, 1] * comm_1) if B > 1 else torch.zeros(E, device=device, dtype=dtype)
+    comm_2 = comm_f[:, 2] if B > 2 else torch.zeros(E, device=device, dtype=dtype)
+    d_b2 = (d_log_g[:, 2] * comm_2) if B > 2 else torch.zeros(E, device=device, dtype=dtype)
+
+    # Divergence Student-t4 sur tranches mutuellement observees non saturees (robustesse bruit heterogene)
+    comm_ns = (stats["has_ns"][u] & stats["has_ns"][v]).to(dtype)
+    n_comm_ns = comm_ns.sum(dim=1)
     yn_u, yn_v = stats["y_norm"][u], stats["y_norm"][v]
     diff2 = (yn_u - yn_v).pow(2).mean(dim=-1)  # [E, B]
     amp2 = 0.5 * (yn_u.pow(2).mean(dim=-1) + yn_v.pow(2).mean(dim=-1))
@@ -284,11 +315,13 @@ def calculer_features_paires(
         + 0.35
         + (rel.unsqueeze(0) ** 2) * amp2
     )
-    st4 = 2.5 * torch.log1p(diff2 / (4.0 * var_e.clamp_min(1e-6))) * comm_f
-    st4_mean = st4.sum(dim=1) / n_comm.clamp_min(1.0)
+    st4 = 2.5 * torch.log1p(diff2 / (4.0 * var_e.clamp_min(1e-6))) * comm_ns
+    st4_mean = st4.sum(dim=1) / n_comm_ns.clamp_min(1.0)
     st4_max = st4.amax(dim=1)
-    st4_nar = (st4 * comm_nar).sum(dim=1) / n_comm_nar.clamp_min(1.0)
-    st4_wid = (st4 * comm_wid).sum(dim=1) / n_comm_wid.clamp_min(1.0)
+    st4_b0 = st4[:, 0]
+    st4_b1 = st4[:, 1] if B > 1 else torch.zeros(E, device=device, dtype=dtype)
+    st4_nar = (st4 * (comm_ns * etroit.to(dtype).unsqueeze(0))).sum(dim=1) / (comm_ns * etroit.to(dtype).unsqueeze(0)).sum(dim=1).clamp_min(1.0)
+    st4_wid = (st4 * (comm_ns * (~etroit).to(dtype).unsqueeze(0))).sum(dim=1) / (comm_ns * (~etroit).to(dtype).unsqueeze(0)).sum(dim=1).clamp_min(1.0)
 
     d_shp = (stats["y_shape"][u] - stats["y_shape"][v]).abs().mean(dim=-1)
     d_shp_mean = (d_shp * comm_f).sum(dim=1) / n_comm.clamp_min(1.0)
@@ -328,6 +361,15 @@ def calculer_features_paires(
         d_log_nar.unsqueeze(-1),  # 1
         d_log_wid.unsqueeze(-1),  # 1
         d_log_nar_rgb,  # 3
+        d_b0.unsqueeze(-1),  # 1 (Bin 0 non dilue !)
+        d_b0_rgb,  # 3
+        comm_0.unsqueeze(-1),  # 1
+        d_b1.unsqueeze(-1),  # 1 (Bin 1 non dilue !)
+        comm_1.unsqueeze(-1),  # 1
+        d_b2.unsqueeze(-1),  # 1 (Bin 2)
+        comm_2.unsqueeze(-1),  # 1
+        (st4_b0 / 5.0).unsqueeze(-1),  # 1
+        (st4_b1 / 5.0).unsqueeze(-1),  # 1
         (st4_mean / 5.0).unsqueeze(-1),  # 1
         (st4_max / 5.0).unsqueeze(-1),  # 1
         (st4_nar / 5.0).unsqueeze(-1),  # 1
@@ -348,7 +390,7 @@ def calculer_features_paires(
         d_rel_mean.unsqueeze(-1),  # 1
         d_rel_max.unsqueeze(-1),  # 1
         both_rel.unsqueeze(-1),  # 1
-    ], dim=-1)  # [E, 28]
+    ], dim=-1)  # [E, 38] (7 + 10 + 4 + 2 + 3 + 4 + 5 + 3 = 38)
 
     if not inclure_geo:
         return torch.nan_to_num(phys, nan=0.0, posinf=0.0, neginf=0.0).clamp(-20.0, 20.0)
@@ -533,7 +575,7 @@ class RegionPhysGNN(nn.Module):
         d_node: int = 192,
         d_edge_hid: int = 128,
         d_emb: int = 64,
-        n_layers: int = 4,
+        n_layers: int = 6,
         n_heads: int = 4,
     ) -> None:
         super().__init__()

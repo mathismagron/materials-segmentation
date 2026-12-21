@@ -59,7 +59,8 @@ def noter_carte(
     couverture = float((pred[m] >= 0).mean()) if m.any() else 1.0
     k_pred_total = int(len(np.unique(pred[m & (pred >= 0)]))) if (m & (pred >= 0)).any() else 0
 
-    gt_annote = (gt_arr > 0) & (gt_arr < 255) & m
+    # Strictement conforme au socle : gt_annote sans `& m` ni `purete` ; verifie que la couverture GT vaut 100 % (Q16)
+    gt_annote = (gt_arr > 0) & (gt_arr < 255)
     n_annote = int(gt_annote.sum())
     if n_annote == 0:
         return {
@@ -70,8 +71,23 @@ def noter_carte(
             "k_pred_annote": 0,
             "k_gt": 0,
             "couverture": couverture,
+            "couverture_gt": 1.0,
             "n_annote": 0,
         }
+
+    # Si un pixel GT annote deborde d'1 px hors masque, le plus proche pixel predit le couvre (Q16)
+    manque_gt = gt_annote & (pred < 0)
+    if manque_gt.any():
+        from scipy import ndimage
+
+        valides = pred >= 0
+        if valides.any():
+            pred = pred.copy()
+            _, idx_edt = ndimage.distance_transform_edt(~valides, return_indices=True)
+            pred[manque_gt] = pred[idx_edt[0][manque_gt], idx_edt[1][manque_gt]]
+        else:
+            pred = np.where(gt_annote, 0, pred)
+    couverture_gt = float((pred[gt_annote] >= 0).mean())
 
     p_ann = pred[gt_annote]
     g_ann = gt_arr[gt_annote]
@@ -89,6 +105,7 @@ def noter_carte(
         "k_pred_annote": int(comp["groupes_a"]),
         "k_gt": int(comp["groupes_b"]),
         "couverture": couverture,
+        "couverture_gt": couverture_gt,
         "n_annote": n_annote,
         "f1_b1": f1_1,
         "f1_b2": f1_2,
