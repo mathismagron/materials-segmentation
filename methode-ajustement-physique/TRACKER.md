@@ -501,6 +501,8 @@ Ce que cette méthode apporte aux points ouverts du socle :
   elle suit la matière et déplace la limite si elle s'en écarte (E079). Pour les fréquences, seule la variation de
   la réponse selon la LED sépare une impression d'un relief, mais les frontières débordent de 1 à 3 mm (E077a,
   exploratoire). E080 à E082 ne sont pas lancés.
+- [ ] À regroupement E056 identique, la prédiction de bandes angulaires masquées
+  améliore-t-elle la segmentation et sa stabilité entre poses ? Voir la note JEPA du 2026-12-15.
 - [ ] Quelles distinctions de la V4 de `sneakers` sont reproductibles entre deux personnes
   sans préannotation affichée ? [Protocole proposé](revue-e067-martine.md#la-chaussure-a-trois-limites-distinctes).
 - [ ] S25. À quels pas de la descente les décisions divergent-elles sur les points communs des deux
@@ -1675,6 +1677,23 @@ qui sont propres à cette méthode.
 - Mathis précise que l'albédo est libre d'usage. La [proposition de correction du socle](https://github.com/mathismagron/materials-segmentation/blob/b123a73b0f1f259ae4ac1bc35396045ede47027f/PROJET.md)
   est sur `docs/albedo-mathis`. La formulation de P1 dans cette branche de méthode
   est antérieure à la correction. Aucune expérience lancée, aucun changement de code.
+
+### 2026-12-15. Note JEPA et éclairages
+
+- Codex pour Mathis, branche `docs/idees-mathis-s30`. Le fichier `jepa.py` du
+  [dépôt signalé](https://github.com/geohot0199/JEPA) est identique à celui
+  [des auteurs](https://github.com/zju3dv/INTACT-JEPA) lors de la consultation.
+  INTACT prédit des actions. Chez nous, les directions des LED sont déjà connues.
+- Piste à discuter, sans essai ni changement des priorités S30. Reprendre la
+  [proposition I-JEPA](diagnostic-entrainement.md) avec E055. Masquer un secteur
+  angulaire avant l'ajustement du diffus dans `matseg/materiaux_continus.py` pour
+  que les mesures cachées ne contribuent pas au profil visible. Prédire la représentation
+  des bandes observées dans ce secteur. Distinguer une bande cachée d'une bande sans mesure.
+- Comparer E055 seul, la prédiction du résidu et celle de la représentation à données,
+  budget et regroupement E056 identiques. Mesurer la mIoU sur les finitions de même
+  couleur et les recolorations, puis l'accord entre partages de poses sur la cafetière.
+  Deux partitions uniformes peuvent s'accorder à tort. E068b impose aussi de distinguer
+  la stabilité des signatures de celle de la décision de fusion.
 
 ### 2026-12-15. Lot réservé de S30 et fiches préalables
 
@@ -6836,6 +6855,13 @@ les plaques, graine + 1 sur les surfaces). Aucune chaîne ne reçoit K.
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
 (`docs/etat-de-l-art/segmentation-materiaux-multi-eclairage.md`) donne les liens et le contexte de chacune.
+
+Consultés le 2026-12-15 pour la note JEPA
+
+- [x] Sun et al., [INTACT](https://arxiv.org/abs/2607.26056), résumé et dépôt.
+  Le modèle apprend à choisir des actions pour atteindre un but visuel en robotique.
+- [x] Assran et al., [I-JEPA](https://arxiv.org/abs/2301.08243), résumé.
+  Un contexte visible sert à prédire les représentations de blocs cachés de l'image.
 
 Lu pour E042 (2026-12-14) :
 
