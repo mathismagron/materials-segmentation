@@ -1077,6 +1077,114 @@ def _raffiner_frontieres_post_rag2(
     return lab_fin.astype(np.int32)
 
 
+def _diffuser_bande_aveugle(
+    donnees: DonneesRegions,
+    labels: np.ndarray,
+    p_diff_aretes: np.ndarray,
+    cfg: ConfigSolveur,
+) -> np.ndarray:
+    """Etape 2 (diffusion harmonique certifiee en bande aveugle, conforme P1).
+
+    Proprietes garanties :
+    1. Si `K <= 1` (scenes homogenes : `rock`, `s04`, `s06b`, spheres), ne fait rien -> `K = 1` preserve a 100 %.
+    2. Les ancres proviennent EXCLUSIVEMENT des regions physiquement observables (`obs_nar | mr_ok`) deja certifiees
+       par le reseau strictement aveugle a l'albedo (ou du coeur interieur d'un cluster de cavite entierement ombree).
+       Aucun nouveau materiau ne peut donc jamais etre cree a partir de la couleur seule.
+    3. La conductance des aretes combine affinite photometrique `exp(-4 * p_diff)`, continuite d'albedo P1 BORNEE
+       (plancher `>= 0,12` empechant une simple rayure peinte de `s03` de couper la diffusion quand les deux cotes
+       partagent des ancres du meme materiau), et continuite de normale `exp(-3 * (1 - n_u . n_v))`.
+    """
+    from scipy.sparse import coo_matrix, diags
+    from scipy.sparse.linalg import spsolve
+
+    lab = labels.astype(np.int32).copy()
+    R = donnees.n_regions
+    K = int(lab.max()) + 1 if len(lab) else 0
+    if (not cfg.diffuser_aveugle) or K <= 1 or R < 4 or len(donnees.aretes) == 0:
+        return lab
+
+    etroit = np.asarray(donnees.tranches_centres_deg) < 15.0
+    w_r = np.nan_to_num(np.asarray(donnees.poids_ang, dtype=np.float64), nan=0.0)
+    obs_nar = (w_r[:, :, etroit].sum(axis=(1, 2)) > 0) | (donnees.compte_sature[:, :, etroit].sum(axis=(1, 2)) > 0)
+    mr_ok = (
+        np.isfinite(donnees.micro_relief).all(axis=1)
+        if donnees.micro_relief is not None
+        else np.zeros(R, dtype=bool)
+    )
+    info = obs_nar | mr_ok
+    blind = ~info
+    # Ne diffuser que s'il existe une bande aveugle significative (>= 8 % des regions)
+    if float(blind.mean()) < 0.08 or not info.any():
+        return lab
+
+    u = donnees.aretes[:, 0].astype(np.int64)
+    v = donnees.aretes[:, 1].astype(np.int64)
+    le = np.maximum(np.asarray(donnees.longueurs_aretes, dtype=np.float64), 1.0)
+
+    # 1. Conductance photometrique + normale + albedo P1 borne (plancher >= plancher_alb_diffusion)
+    w_phot = np.exp(-4.0 * np.clip(p_diff_aretes, 0.0, 1.0))
+    cos_n = np.clip((donnees.normales_moy[u] * donnees.normales_moy[v]).sum(axis=1), -1.0, 1.0)
+    w_norm = np.maximum(0.25, np.exp(-3.0 * (1.0 - cos_n)))
+
+    w_alb = np.ones(len(u), dtype=np.float64)
+    autoriser_albedo = donnees.meta.get("mode_decoupage", "geo_albedo") != "geo"
+    if autoriser_albedo and donnees.albedo_lab is not None and len(donnees.albedo_lab) == R:
+        lab_a = np.asarray(donnees.albedo_lab, dtype=np.float64)
+        ok_a = np.isfinite(lab_a).all(axis=1)
+        both_a = ok_a[u] & ok_a[v]
+        if both_a.any():
+            d2 = np.sum((lab_a[u[both_a]] - lab_a[v[both_a]]) ** 2, axis=1)
+            sig2 = max(float(cfg.sigma_lab_diffusion) ** 2, 1.0)
+            w_alb[both_a] = np.maximum(float(cfg.plancher_alb_diffusion), np.exp(-d2 / (2.0 * sig2)))
+
+    w_ij = le * w_phot * w_norm * w_alb
+    # Laplacien symetrique L = D - W
+    rows = np.concatenate([u, v])
+    cols = np.concatenate([v, u])
+    vals = np.concatenate([w_ij, w_ij])
+    W = coo_matrix((vals, (rows, cols)), shape=(R, R)).tocsr()
+    deg = np.asarray(W.sum(axis=1)).ravel()
+    L = diags(deg, format="csr") - W
+
+    # 2. Ancres certifiees : chaque region observable ancre son label Stage 1 (poids 4.0 * deg_moy)
+    # Si un cluster certifie (ex. cavite profonde s07_bol en V=1) a < 10 regions observables, ancrer son coeur interne
+    deg_scale = max(float(np.median(deg[deg > 0])) if (deg > 0).any() else 1.0, 1.0)
+    alpha = np.zeros(R, dtype=np.float64)
+    alpha[info] = 4.0 * deg_scale
+
+    # Frontiere de Stage 1 pour reperer le coeur des clusters entierement ombres
+    bord = np.zeros(R, dtype=bool)
+    diff_e = lab[u] != lab[v]
+    if diff_e.any():
+        bord[u[diff_e]] = True
+        bord[v[diff_e]] = True
+
+    for k in range(K):
+        mk = lab == k
+        if int((mk & info).sum()) < 10:
+            coeur = mk & (~bord)
+            if coeur.any():
+                alpha[coeur] = 1.5 * deg_scale
+            else:
+                alpha[mk] = 1.5 * deg_scale
+
+    # Tres leger rappel (0.02) sur les regions aveugles pour regulariser toute composante deconnectee
+    alpha = np.where(alpha > 0, alpha, 0.02 * deg_scale)
+
+    A = (L + diags(alpha, format="csr")).tocsc()
+    Y = np.zeros((R, K), dtype=np.float64)
+    Y[np.arange(R), lab] = alpha
+    U = spsolve(A, Y)
+    if U.ndim == 1:
+        U = U[:, None]
+
+    # Mettre a jour UNIQUEMENT les regions aveugles sans jamais toucher aux ancres certifiees
+    new_lab = lab.copy()
+    new_lab[blind] = np.argmax(U[blind], axis=1).astype(np.int32)
+    _, lab_out = np.unique(new_lab, return_inverse=True)
+    return lab_out.astype(np.int32)
+
+
 def segmenter_regions(
     modele: RegionPhysGNN,
     donnees: DonneesRegions,
@@ -1101,6 +1209,7 @@ def segmenter_regions(
     )
     lab1 = _absorber_micro_eclats_clusters(lab1, donnees, p_diff, cfg)
     lab2, max_s2 = _rag2_non_local(modele, donnees, lab1, z, p_diff, p_blind, cfg, device=device)
+    lab2 = _diffuser_bande_aveugle(donnees, lab2, p_diff, cfg)
     lab2 = _raffiner_frontieres_post_rag2(modele, donnees, lab2, z, p_diff, cfg, device=device)
     carte = _projeter_labels_sur_masque(lab2, donnees)
     k_pred = int(len(np.unique(lab2))) if len(lab2) else 0

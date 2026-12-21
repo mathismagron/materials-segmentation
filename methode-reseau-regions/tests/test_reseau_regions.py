@@ -192,8 +192,30 @@ def test_modele_symetrie_invariance_albedo_et_gradient() -> None:
     assert np.allclose(p1["p_diff"], p2["p_diff"], atol=1e-6)
     assert np.allclose(p1["z"], p2["z"], atol=1e-6)
 
-    # 4. Couverture Q16 a 100 % sur le solveur
-    res = segmenter_regions(modele, d1, ConfigSolveur(tau_loc=0.5, tau_glob=0.5))
-    assert res.carte_pixels is not None
-    assert (res.carte_pixels[d1.masque] >= 0).all()
-    assert res.n_groupes >= 1
+    # 4. Couverture Q16 a 100 % sur le solveur et aveuglement strict a l'albedo en mode geo (diffusion incluse)
+    d1_geo = DonneesRegions(**base_kwargs, albedo_rvb=np.full((R, 3), 0.1), albedo_lab=np.full((R, 3), 20.0), meta={"mode_decoupage": "geo"})
+    d2_geo = DonneesRegions(**base_kwargs, albedo_rvb=rng.uniform(0.05, 0.95, size=(R, 3)), albedo_lab=rng.uniform(0.0, 100.0, size=(R, 3)), meta={"mode_decoupage": "geo"})
+    res1 = segmenter_regions(modele, d1_geo, ConfigSolveur(tau_loc=0.5, tau_glob=0.5))
+    res2 = segmenter_regions(modele, d2_geo, ConfigSolveur(tau_loc=0.5, tau_glob=0.5))
+    assert res1.carte_pixels is not None
+    assert (res1.carte_pixels[d1_geo.masque] >= 0).all()
+    assert res1.n_groupes >= 1
+    assert np.array_equal(res1.labels_regions, res2.labels_regions)
+
+
+def test_simulateur_v4_large_et_geometries_generales() -> None:
+    """Verifie les 6 geometries V4 (dont plat et dome evase), V=1 et le passage gradient fini sur 12 graphes."""
+    device = torch.device("cpu")
+    gen = torch.Generator(device=device).manual_seed(77)
+    modele = RegionPhysGNN().to(device)
+    for sc in range(6):
+        g = generer_graphe_entrainement(device=device, R=72, scenario=sc, force_n_vues=(1 if sc % 2 == 0 else 4), avec_recoloration=(sc in (0, 4)), gen=gen)
+        assert g["entrees"]["bin_feat"].isfinite().all()
+        assert g["entrees"]["reg_feat"].isfinite().all()
+        assert g["entrees"]["edge_feat"].isfinite().all()
+        assert "edge_mid_obs" in g
+        modele.zero_grad(set_to_none=True)
+        loss, logs = calculer_perte_graphe(modele, g)
+        assert torch.isfinite(loss), f"Perte non finie sc={sc}: {logs}"
+        loss.backward()
+        assert all((p.grad is None or torch.isfinite(p.grad).all()) for p in modele.parameters())

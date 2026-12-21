@@ -218,20 +218,25 @@ def calculer_perte_graphe(
     edge_blind = g["edge_blind"]
     mat_id = g["mat_id"]
 
-    # Perte d'aretes strictement equilibree 50/50 (evite l'effondrement quand les frontieres sont < 5 % des aretes !)
+    # Perte d'aretes strictement equilibree 50/50 (plein poids sur tranches etroites ET moyennes < 30 deg pour V = 1 !)
+    edge_mid = g.get("edge_mid_obs")
     if edge_diff.numel() > 0:
         bce_raw = F.binary_cross_entropy_with_logits(out["logit_diff"], edge_diff, reduction="none")
-        w_vis = 1.0 - 0.35 * edge_blind
+        if edge_mid is not None:
+            # Plein poids (1,0) sur toute arete avec tranche < 30 deg (Bins 0..4) ou micro-relief ; 0,55 sur vrai fond aveugle (>= 30 deg)
+            w_vis = 0.55 + 0.45 * edge_mid
+        else:
+            w_vis = 1.0 - 0.35 * edge_blind
         pos_m = edge_diff > 0.5
         neg_m = ~pos_m
         if pos_m.any() and neg_m.any():
             l_pos = (bce_raw[pos_m] * w_vis[pos_m]).sum() / w_vis[pos_m].sum().clamp_min(1e-6)
-            # Focus sur les 25 % pires faux negatifs positifs (frontieres dielectriques subtiles s06a/s02c et V = 1 !)
+            # Hard-positive mining pondere par visibilite (evite toute hallucination geometrique en vrai fond aveugle)
             k_hpos = max(1, int(0.25 * int(pos_m.sum().item())))
-            l_hpos = torch.topk(bce_raw[pos_m], k=k_hpos).values.mean()
+            l_hpos = torch.topk(bce_raw[pos_m] * w_vis[pos_m], k=k_hpos).values.mean()
             w_neg = w_vis[neg_m] * (1.0 + 2.0 * edge_drift[neg_m])
             l_neg = (bce_raw[neg_m] * w_neg).sum() / w_neg.sum().clamp_min(1e-6)
-            # Focus sur les 15 % pires faux positifs negatifs (facettes s04 / aluminium moka_pot / rocher relief)
+            # Hard-negative mining sur faux positifs (facettes, derive finition metal, rocher micro-relief)
             k_hard = max(1, int(0.15 * int(neg_m.sum().item())))
             l_hard = torch.topk(bce_raw[neg_m], k=k_hard).values.mean()
             l_diff = 0.35 * l_pos + 0.15 * l_hpos + 0.35 * l_neg + 0.15 * l_hard
@@ -334,10 +339,10 @@ def _auc_rapide(scores: np.ndarray, labels: np.ndarray) -> float:
 def evaluer_validation_synthetique(
     modele: RegionPhysGNN,
     device: torch.device,
-    n_graphes: int = 24,
+    n_graphes: int = 30,
     graine: int = 9999,
 ) -> dict[str, float]:
-    """Validation strictement hors banc sur un jeu fixe de graphes simules (multi, drift, bande, recoloration)."""
+    """Validation strictement hors banc sur un jeu fixe de graphes simules larges (multi, V=1, drift, relief, recoloration)."""
     modele.eval()
     gen = torch.Generator(device=device).manual_seed(graine)
     all_s, all_y = [], []
@@ -347,13 +352,16 @@ def evaluer_validation_synthetique(
 
     for i in range(n_graphes):
         sc = i % 6
-        g = generer_graphe_entrainement(device=device, R=280, scenario=sc, avec_recoloration=(sc in (0, 1, 4, 5)), gen=gen)
+        v_force = 1 if (i % 3 == 0) else None
+        g = generer_graphe_entrainement(
+            device=device, R=280, scenario=sc, force_n_vues=v_force, avec_recoloration=(sc in (0, 1, 4, 5)), gen=gen,
+        )
         out = modele(g["entrees"])
         pd = torch.sigmoid(out["logit_diff"]).cpu().numpy()
         ey = g["edge_diff"].cpu().numpy()
         all_s.append(pd)
         all_y.append(ey)
-        if sc == 1 and len(pd):
+        if sc in (0, 1) and len(pd):
             drift_fp.append(float((pd > 0.5).mean()))
         if g["entrees_recol"] is not None and len(pd):
             out_r = modele(g["entrees_recol"])
@@ -505,7 +513,7 @@ def entrainer_modele(
             acc_n = 0
 
         if step % eval_every == 0 or step == steps or elapsed_min >= max_minutes or stop_flag["stop"]:
-            val = evaluer_validation_synthetique(modele, device=device, n_graphes=25, graine=9999)
+            val = evaluer_validation_synthetique(modele, device=device, n_graphes=30, graine=9999)
             score = 0.5 * val["val_edge_auc"] + 0.5 * val["val_nl_auc"] - 0.5 * val["val_drift_fp50"] - val["val_recol_mae"]
             entry = {"step": step, "elapsed_min": round(elapsed_min, 2), "score": round(score, 4), **val}
             historique.append(entry)

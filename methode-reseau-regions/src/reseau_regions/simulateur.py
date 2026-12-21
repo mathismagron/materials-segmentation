@@ -73,9 +73,9 @@ def _echantillonner_surface_rag(
     device: torch.device,
     gen: torch.Generator | None = None,
 ) -> dict[str, torch.Tensor]:
-    """Genere une surface 3D (sphere, ellipsoide, polyedre a facettes, bol concave ou rocher) et son RAG."""
-    # Points quasi-uniformes par grille de Fibonacci sur calotte / sphere (en mm, rayon 40-85 mm)
-    rayon = float(torch.empty(1, device=device).uniform_(40.0, 85.0, generator=gen).item())
+    """Genere une surface 3D generale (ellipsoide, polyedre, bol, rocher, assiette/plat ou dome/rebord) et son RAG."""
+    # Points quasi-uniformes par grille de Fibonacci sur calotte / sphere (en mm, rayon 35-105 mm)
+    rayon = float(torch.empty(1, device=device).uniform_(35.0, 105.0, generator=gen).item())
     idx = torch.arange(R, device=device, dtype=torch.float32) + 0.5
     phi = (1.0 + math.sqrt(5.0)) / 2.0
     # Calotte visible depuis une pose cible (+z >= -0.15)
@@ -88,51 +88,88 @@ def _echantillonner_surface_rag(
 
     is_cavity = torch.zeros(R, device=device, dtype=torch.bool)
     ao = torch.ones(R, device=device, dtype=torch.float32)
-    courbure = torch.empty(R, device=device).uniform_(0.002, 0.03, generator=gen)
+    facet_id = torch.full((R,), -1, device=device, dtype=torch.long)
 
     if forme_type == 0:
-        # Sphere / ellipsoide bosselée (type s01, s02c, s03, s06a, s06b)
-        axes = torch.empty(3, device=device).uniform_(0.7, 1.35, generator=gen)
-        bump = 1.0 + 0.08 * torch.sin(3.0 * u_vec[:, 0]) * torch.cos(3.0 * u_vec[:, 1])
+        # Ellipsoide / surface courbe bosselee generale
+        axes = torch.empty(3, device=device).uniform_(0.65, 1.45, generator=gen)
+        f_b = float(torch.empty(1, device=device).uniform_(2.0, 5.0, generator=gen).item())
+        a_b = float(torch.empty(1, device=device).uniform_(0.0, 0.12, generator=gen).item())
+        bump = 1.0 + a_b * torch.sin(f_b * u_vec[:, 0]) * torch.cos(f_b * u_vec[:, 1])
         pts = u_vec * (rayon * bump[:, None] * axes[None, :])
         normals = F.normalize(u_vec / axes[None, :], dim=-1)
     elif forme_type == 1:
-        # Polyedre a facettes planes a aretes vives (type s04_facettes)
-        n_fac = int(torch.randint(12, 32, (1,), device=device, generator=gen).item())
+        # Polyedre a facettes planes a aretes vives (cristal, corps octogonal ou objet taille)
+        n_fac = int(torch.randint(10, 36, (1,), device=device, generator=gen).item())
         f_dirs = F.normalize(torch.randn((n_fac, 3), device=device, generator=gen), dim=-1)
         f_dirs[:, 2] = f_dirs[:, 2].abs() * 0.8 + 0.1
         f_dirs = F.normalize(f_dirs, dim=-1)
         dots = u_vec @ f_dirs.T  # [R, n_fac]
         fid = dots.argmax(dim=1)
+        facet_id = fid
         normals = f_dirs[fid]
-        # Projection approximative sur chaque plan de facette
         proj_d = (u_vec * normals).sum(dim=-1, keepdim=True).clamp_min(0.35)
         pts = (u_vec / proj_d) * (rayon * 0.85)
-        # Les regions pres des aretes entre facettes ont une courbure locale elevee
-        top2 = torch.topk(dots, k=2, dim=1).values
-        pres_arete = (top2[:, 0] - top2[:, 1]) < 0.06
-        courbure = torch.where(pres_arete, torch.empty(R, device=device).uniform_(0.05, 0.22, generator=gen), courbure)
     elif forme_type == 2:
-        # Bol concave (exterieur convexe + rebord arrondi + cavite interieure concave, type s07_bol)
+        # Recipient / bol concave (exterieur convexe + rebord arrondi + cavite interieure concave)
         rad_xy = torch.sqrt(u_vec[:, 0].pow(2) + u_vec[:, 1].pow(2))
-        dans_cavite = (rad_xy < 0.65) & (u_vec[:, 2] > 0.15)
+        r_cav = float(torch.empty(1, device=device).uniform_(0.55, 0.75, generator=gen).item())
+        dans_cavite = (rad_xy < r_cav) & (u_vec[:, 2] > 0.15)
         is_cavity = dans_cavite
         pts = u_vec * rayon
-        # Transition douce sur le rebord pour que les normales restent connectees dans le RAG
-        t_cav = torch.sigmoid((0.65 - rad_xy) * 14.0) * (u_vec[:, 2] > 0.10).to(torch.float32)
-        pts_z_cav = rayon * (0.30 - 0.50 * (1.0 - (rad_xy / 0.65).clamp(0.0, 1.0).pow(2)))
+        t_cav = torch.sigmoid((r_cav - rad_xy) * 14.0) * (u_vec[:, 2] > 0.10).to(torch.float32)
+        pts_z_cav = rayon * (0.30 - 0.50 * (1.0 - (rad_xy / r_cav).clamp(0.0, 1.0).pow(2)))
         pts[:, 2] = (1.0 - t_cav) * pts[:, 2] + t_cav * pts_z_cav
         n_cav = F.normalize(torch.stack([-u_vec[:, 0] * 0.7, -u_vec[:, 1] * 0.7, torch.ones_like(u_vec[:, 2]) * 1.1], dim=-1), dim=-1)
         normals = F.normalize((1.0 - t_cav[:, None]) * u_vec + t_cav[:, None] * n_cav, dim=-1)
-        ao = torch.where(dans_cavite, torch.empty(R, device=device).uniform_(0.35, 0.75, generator=gen), ao)
-    else:
-        # Surface rocheuse / multi-bosses (type rock / moka_pot / corps complexe)
-        freq = float(torch.empty(1, device=device).uniform_(4.0, 8.0, generator=gen).item())
-        disp = 1.0 + 0.14 * torch.sin(freq * u_vec[:, 0] + 0.7) * torch.cos(freq * u_vec[:, 1]) + 0.08 * torch.sin(freq * u_vec[:, 2])
+        ao = torch.where(dans_cavite, torch.empty(R, device=device).uniform_(0.30, 0.78, generator=gen), ao)
+    elif forme_type == 3:
+        # Surface rocheuse / organique multi-bosses a courbure spatialement variable (cretes et plats)
+        freq = float(torch.empty(1, device=device).uniform_(3.5, 9.0, generator=gen).item())
+        ph = torch.rand(3, device=device, generator=gen) * 6.28
+        disp = 1.0 + 0.16 * torch.sin(freq * u_vec[:, 0] + ph[0]) * torch.cos(freq * u_vec[:, 1] + ph[1]) + 0.10 * torch.sin(freq * u_vec[:, 2] + ph[2])
         pts = u_vec * (rayon * disp[:, None])
-        n_jit = torch.randn((R, 3), device=device, generator=gen) * 0.18
+        # Perturbation de normale spatialement correlee (cretes rugueuses vs faces planes)
+        ridge = (torch.cos(freq * u_vec[:, 0] + ph[0]).abs() + torch.sin(freq * u_vec[:, 1] + ph[1]).abs()) * 0.5
+        n_jit = torch.randn((R, 3), device=device, generator=gen) * (0.04 + 0.24 * ridge[:, None])
         normals = F.normalize(u_vec + n_jit, dim=-1)
-        courbure = torch.empty(R, device=device).uniform_(0.02, 0.12, generator=gen)
+    elif forme_type == 4:
+        # Disque peu profond / plat / couvercle a rebord releve (faible courbure centrale + bord courbe)
+        rad_disk = torch.sqrt(idx / float(R)).clamp(0.0, 1.0)
+        r_pl = float(torch.empty(1, device=device).uniform_(55.0, 125.0, generator=gen).item())
+        x_d = rad_disk * torch.cos(theta) * r_pl
+        y_d = rad_disk * torch.sin(theta) * r_pl
+        prof = float(torch.empty(1, device=device).uniform_(0.08, 0.26, generator=gen).item()) * r_pl
+        r_rim = float(torch.empty(1, device=device).uniform_(0.60, 0.80, generator=gen).item())
+        # Fond quasi plat + rebord releve lisse
+        z_d = prof * (0.25 * rad_disk.pow(2) + 0.75 * F.relu(rad_disk - r_rim).pow(2) / max((1.0 - r_rim) ** 2, 0.04))
+        pts = torch.stack([x_d, y_d, z_d], dim=-1)
+        # Normale analytique dz/dr pointant vers +z et legerement vers l'interieur sur le rebord
+        dz_dr = (prof / r_pl) * (0.50 * rad_disk + 1.50 * F.relu(rad_disk - r_rim) / max((1.0 - r_rim) ** 2, 0.04))
+        normals = F.normalize(torch.stack([-dz_dr * torch.cos(theta), -dz_dr * torch.sin(theta), torch.ones_like(rad_disk)], dim=-1), dim=-1)
+        # Leger basculement aleatoire de la normale globale (vue oblique)
+        tilt = torch.empty(2, device=device).uniform_(-0.35, 0.35, generator=gen)
+        normals = F.normalize(normals + torch.stack([tilt[0].expand(R), tilt[1].expand(R), torch.zeros(R, device=device)], dim=-1), dim=-1)
+    else:
+        # Calotte bombee + large bord evase / coque ondulee (chapeau, abat-jour, coque tressee)
+        rad_disk = torch.sqrt(idx / float(R)).clamp(0.0, 1.0)
+        r_tot = float(torch.empty(1, device=device).uniform_(60.0, 130.0, generator=gen).item())
+        x_d = rad_disk * torch.cos(theta) * r_tot
+        y_d = rad_disk * torch.sin(theta) * r_tot
+        r_cr = float(torch.empty(1, device=device).uniform_(0.42, 0.62, generator=gen).item())
+        h_cr = float(torch.empty(1, device=device).uniform_(0.35, 0.65, generator=gen).item()) * r_tot
+        t_cr = torch.sigmoid((r_cr - rad_disk) * 12.0)
+        z_crown = h_cr * torch.sqrt((1.0 - (rad_disk / max(r_cr, 0.2)).clamp(0.0, 0.99).pow(2)).clamp_min(0.02))
+        n_und = float(torch.empty(1, device=device).uniform_(2.0, 5.0, generator=gen).item())
+        z_brim = -0.10 * r_tot * (rad_disk - r_cr).clamp_min(0.0) + 0.04 * r_tot * torch.sin(n_und * theta) * (rad_disk - r_cr).clamp_min(0.0)
+        z_d = t_cr * z_crown + (1.0 - t_cr) * z_brim
+        pts = torch.stack([x_d, y_d, z_d], dim=-1)
+        nx_c = (rad_disk / max(r_cr, 0.2)).clamp(0.0, 0.95) * torch.cos(theta)
+        ny_c = (rad_disk / max(r_cr, 0.2)).clamp(0.0, 0.95) * torch.sin(theta)
+        nz_c = torch.sqrt((1.0 - (nx_c.pow(2) + ny_c.pow(2))).clamp_min(0.08))
+        n_crown = torch.stack([nx_c, ny_c, nz_c], dim=-1)
+        n_brim = F.normalize(torch.stack([0.12 * torch.cos(theta), 0.12 * torch.sin(theta), torch.ones_like(rad_disk)], dim=-1), dim=-1)
+        normals = F.normalize(t_cr[:, None] * n_crown + (1.0 - t_cr[:, None]) * n_brim, dim=-1)
 
     # Construction du graphe d'adjacence k-NN symetrique (k = 6 voisins sur la surface)
     dist_mat = torch.cdist(pts, pts)
@@ -143,6 +180,12 @@ def _echantillonner_surface_rag(
     keep = nn_d < (2.4 * med_d)
     src = torch.arange(R, device=device).unsqueeze(1).expand(-1, k_nn)[keep]
     dst = nn_i[keep]
+    # Courbure locale physiquement correlee a la dispersion reelle des normales voisines (essentiel pour rock_mr !)
+    n_voisin = normals[nn_i].mean(dim=1)  # [R, 3]
+    disp_n = (1.0 - n_voisin.norm(dim=-1)).clamp(0.0, 0.5)
+    c_floor = float(torch.empty(1, device=device).uniform_(0.001, 0.008, generator=gen).item())
+    courbure = (c_floor + disp_n * float(torch.empty(1, device=device).uniform_(0.5, 1.5, generator=gen).item())).clamp(0.001, 0.25)
+
     # Garde u < v unique et retire les sauts de normale extremes (> 60 deg) sauf si meme composante
     u = torch.minimum(src, dst)
     v = torch.maximum(src, dst)
@@ -154,11 +197,11 @@ def _echantillonner_surface_rag(
     cles = u * R + v
     uniq = torch.unique(cles)
     aretes = torch.stack([uniq // R, uniq % R], dim=-1)
-    longueurs = torch.empty(len(aretes), device=device).uniform_(3.0, 14.0, generator=gen)
-    poids_px = torch.exp(torch.empty(R, device=device).uniform_(math.log(6.0), math.log(48.0), generator=gen))
-    # Quelques petites regions d'arete (4-15 px) sur les polyedres
+    longueurs = torch.empty(len(aretes), device=device).uniform_(2.5, 14.0, generator=gen)
+    # Large plage poids_px [2.5, 50] couvrant a la fois d8 1,4 mm (3-15 px) et d4 2,0 mm (12-50 px) !
+    poids_px = torch.exp(torch.empty(R, device=device).uniform_(math.log(2.5), math.log(50.0), generator=gen))
     if forme_type == 1:
-        poids_px = torch.where(courbure > 0.05, torch.empty(R, device=device).uniform_(4.0, 14.0, generator=gen), poids_px)
+        poids_px = torch.where(courbure > 0.03, torch.empty(R, device=device).uniform_(3.0, 12.0, generator=gen), poids_px)
 
     return {
         "pts": pts,
@@ -169,8 +212,35 @@ def _echantillonner_surface_rag(
         "longueurs": longueurs,
         "is_cavity": is_cavity,
         "ao": ao,
+        "facet_id": facet_id,
         "rayon": torch.tensor(rayon, device=device),
     }
+
+
+def _echantillonner_f0_conducteur_continu(
+    n: int,
+    device: torch.device,
+    gen: torch.Generator | None = None,
+) -> torch.Tensor:
+    """Echantillonne des reflectances de conducteurs sur un continuum physique large (achromatiques, chauds et teintes)."""
+    out = torch.empty((n, 3), device=device)
+    for k in range(n):
+        u_type = float(torch.rand(1, device=device, generator=gen).item())
+        if u_type < 0.42:
+            # Conducteur neutre ou froid (acier, alu, chrome, titane, argent, etain, alliages grises/bleutes)
+            base = float(torch.empty(1, device=device).uniform_(0.42, 0.98, generator=gen).item())
+            tint = torch.empty(3, device=device).uniform_(-0.08, 0.08, generator=gen)
+            out[k] = (base + tint).clamp(0.35, 0.99)
+        elif u_type < 0.85:
+            # Conducteur chaud continu (couvre continuement or, laiton, bronze, cuivre, or rose, patines)
+            r_c = float(torch.empty(1, device=device).uniform_(0.68, 0.99, generator=gen).item())
+            g_c = r_c * float(torch.empty(1, device=device).uniform_(0.50, 0.93, generator=gen).item())
+            b_c = g_c * float(torch.empty(1, device=device).uniform_(0.30, 0.84, generator=gen).item())
+            out[k] = torch.tensor([r_c, g_c, b_c], device=device).clamp(0.25, 0.99)
+        else:
+            # Alliages anodises ou feuilles metalliques colorees arbitraires
+            out[k] = torch.empty(3, device=device).uniform_(0.32, 0.99, generator=gen)
+    return out
 
 
 def _echantillonner_materiaux(
@@ -180,151 +250,122 @@ def _echantillonner_materiaux(
     include_relief: bool = False,
     gen: torch.Generator | None = None,
 ) -> dict[str, torch.Tensor]:
-    """Echantillonne K materiaux physiques distincts (dielectriques, metaux colores Q14, textures/reliefs)."""
-    # Log10(alpha) dans [-2.6, -0.05] (equivaut a rugosite Blender r dans [0.05, 0.94] !)
-    log_a = torch.empty(K, device=device).uniform_(-2.5, -0.08, generator=gen)
-    is_metal = torch.rand(K, device=device, generator=gen) < 0.28
-    f0_rgb = torch.empty((K, 3), device=device).uniform_(0.02, 0.08, generator=gen)
-    # Dielectrique = F0 achromatique
-    f0_d = torch.empty((K, 1), device=device).uniform_(0.025, 0.075, generator=gen).expand(K, 3)
-
-    # Metaux realistes : or, laiton, cuivre, bronze, acier, aluminium, chrome, alliages colores
-    pal_metaux = torch.tensor([
-        [0.98, 0.78, 0.34],  # or
-        [0.91, 0.78, 0.42],  # laiton
-        [0.95, 0.64, 0.54],  # cuivre
-        [0.78, 0.58, 0.40],  # bronze
-        [0.62, 0.63, 0.65],  # acier
-        [0.88, 0.90, 0.92],  # aluminium
-        [0.55, 0.56, 0.58],  # chrome/titane sombre
-        [0.72, 0.80, 0.86],  # metal bleute
-    ], device=device)
-    m_idx = torch.randint(0, len(pal_metaux), (K,), device=device, generator=gen)
-    m_col = (pal_metaux[m_idx] + torch.randn((K, 3), device=device, generator=gen) * 0.04).clamp(0.42, 0.99)
+    """Echantillonne K materiaux sur des lois physiques continues larges (zero palette figee, generalisation large)."""
+    # Log10(alpha) dans [-2.55, -0.05] (rugosite r in [0.05, 0.94] : miroir/vernis, satine, mat)
+    log_a = torch.empty(K, device=device).uniform_(-2.55, -0.05, generator=gen)
+    p_metal = float(torch.empty(1, device=device).uniform_(0.0, 0.55, generator=gen).item())
+    is_metal = torch.rand(K, device=device, generator=gen) < p_metal
+    f0_d = torch.empty((K, 1), device=device).uniform_(0.02, 0.08, generator=gen).expand(K, 3)
+    m_col = _echantillonner_f0_conducteur_continu(K, device, gen=gen)
     f0_rgb = torch.where(is_metal[:, None], m_col, f0_d)
 
-    # Si paire de metaux Q14 demandee (ex. or vs acier a rugosite identique ou proche !)
+    # Paire generale de conducteurs a chromaticite Q14 distincte (rugosites proches)
     if include_metal_pair and K >= 2:
         is_metal[0] = True
         is_metal[1] = True
-        a_comm = float(torch.empty(1, device=device).uniform_(-2.1, -1.0, generator=gen).item())
+        a_comm = float(torch.empty(1, device=device).uniform_(-2.2, -0.9, generator=gen).item())
         log_a[0] = a_comm
-        log_a[1] = a_comm + float(torch.empty(1, device=device).uniform_(-0.15, 0.15, generator=gen).item())
-        i_warm = int(torch.randint(0, 4, (1,), device=device, generator=gen).item())
-        i_cool = int(torch.randint(4, 8, (1,), device=device, generator=gen).item())
-        f0_rgb[0] = (pal_metaux[i_warm] + torch.randn(3, device=device, generator=gen) * 0.03).clamp(0.40, 0.99)
-        f0_rgb[1] = (pal_metaux[i_cool] + torch.randn(3, device=device, generator=gen) * 0.03).clamp(0.40, 0.99)
-    elif K >= 2 and (not include_relief) and float(torch.rand(1, device=device, generator=gen).item()) < 0.45:
-        # Paire dure dielectrique brillant etroit (r in [0.05..0.18], alpha in [0.0025..0.032]) contre mat/satine (s01, s02c, s03, s06a)
+        log_a[1] = a_comm + float(torch.empty(1, device=device).uniform_(-0.22, 0.22, generator=gen).item())
+        # Un conducteur chaud continu + un conducteur neutre/froid continu
+        r_w = float(torch.empty(1, device=device).uniform_(0.72, 0.99, generator=gen).item())
+        g_w = r_w * float(torch.empty(1, device=device).uniform_(0.55, 0.88, generator=gen).item())
+        b_w = g_w * float(torch.empty(1, device=device).uniform_(0.32, 0.68, generator=gen).item())
+        v_c = float(torch.empty(1, device=device).uniform_(0.48, 0.96, generator=gen).item())
+        f0_rgb[0] = torch.tensor([r_w, g_w, b_w], device=device).clamp(0.28, 0.99)
+        f0_rgb[1] = (v_c + torch.empty(3, device=device).uniform_(-0.06, 0.06, generator=gen)).clamp(0.40, 0.99)
+        # En scene composite K >= 3, inclure au moins un dielectrique de contraste
+        if K >= 3:
+            is_metal[2] = False
+            f0_rgb[2] = torch.full((3,), float(torch.empty(1, device=device).uniform_(0.025, 0.07, generator=gen).item()), device=device)
+    elif K >= 2 and (not include_relief) and float(torch.rand(1, device=device, generator=gen).item()) < 0.40:
+        # Contraste dielectrique brillant etroit vs mat/satine
         is_metal[0] = False
         is_metal[1] = False
-        f0_d0 = float(torch.empty(1, device=device).uniform_(0.03, 0.06, generator=gen).item())
-        f0_d1 = float(torch.empty(1, device=device).uniform_(0.03, 0.06, generator=gen).item())
-        f0_rgb[0] = torch.full((3,), f0_d0, device=device)
-        f0_rgb[1] = torch.full((3,), f0_d1, device=device)
-        log_a[0] = float(torch.empty(1, device=device).uniform_(-2.55, -1.50, generator=gen).item())  # r = 0.05..0.18
-        log_a[1] = float(torch.empty(1, device=device).uniform_(-0.70, -0.08, generator=gen).item())  # r = 0.45..0.91
-        if K >= 3 and float(torch.rand(1, device=device, generator=gen).item()) < 0.6:
-            # 3e classe satinee (s03) ou metal brosse contre plastique sombre (moka_pot)
-            if float(torch.rand(1, device=device, generator=gen).item()) < 0.5:
-                is_metal[2] = False
-                f0_rgb[2] = torch.full((3,), float(torch.empty(1, device=device).uniform_(0.03, 0.06, generator=gen).item()), device=device)
-                log_a[2] = float(torch.empty(1, device=device).uniform_(-1.15, -0.75, generator=gen).item())  # r = 0.27..0.42
-            else:
-                is_metal[2] = True
-                f0_rgb[2] = pal_metaux[int(torch.randint(4, 7, (1,), device=device, generator=gen).item())]
-                log_a[2] = float(torch.empty(1, device=device).uniform_(-1.80, -0.85, generator=gen).item())  # alu/acier brosse
+        f0_rgb[0] = torch.full((3,), float(torch.empty(1, device=device).uniform_(0.025, 0.07, generator=gen).item()), device=device)
+        f0_rgb[1] = torch.full((3,), float(torch.empty(1, device=device).uniform_(0.025, 0.07, generator=gen).item()), device=device)
+        log_a[0] = float(torch.empty(1, device=device).uniform_(-2.55, -1.50, generator=gen).item())
+        log_a[1] = float(torch.empty(1, device=device).uniform_(-0.85, -0.05, generator=gen).item())
 
-    # Garantir que deux dielectriques distincts ont un ecart minimal de rugosite (inclut paires subtiles s06a/s03 : 0.28 dex)
+    # Ecart minimal general entre deux dielectriques distincts hors micro-relief (>= 0,26 dex)
     if K >= 2 and not include_relief:
         for i in range(K):
             for j in range(i + 1, K):
                 if (not is_metal[i]) and (not is_metal[j]):
-                    if abs(float(log_a[i] - log_a[j])) < 0.28:
+                    if abs(float(log_a[i] - log_a[j])) < 0.26:
                         if log_a[j] > -1.3:
-                            log_a[j] = (log_a[i] - 0.42).clamp(-2.5, -0.08)
+                            log_a[j] = (log_a[i] - 0.38).clamp(-2.55, -0.05)
                         else:
-                            log_a[j] = (log_a[i] + 0.42).clamp(-2.5, -0.08)
+                            log_a[j] = (log_a[i] + 0.38).clamp(-2.55, -0.05)
 
-    alpha = torch.pow(10.0, log_a).clamp(0.002, 0.85)
-    # Metaux generalement dans [0.004, 0.25]
-    alpha = torch.where(is_metal, alpha.clamp(0.004, 0.25), alpha)
+    alpha = torch.pow(10.0, log_a).clamp(0.0025, 0.89)
+    alpha = torch.where(is_metal, alpha.clamp(0.004, 0.32), alpha)
     log_a = torch.log10(alpha)
 
-    # 40 % Lambert pur (Principled BSDF) + 60 % Oren-Nayar (surfaces rugueuses reelles type rock/sneakers)
+    # Melange continu Lambert + Oren-Nayar + Beckmann + Clearcoat + Charlie Sheen
     use_on = (~is_metal) & (torch.rand(K, device=device, generator=gen) < 0.60)
-    sigma_on = torch.where(use_on, torch.empty(K, device=device).uniform_(0.05, 0.45, generator=gen), torch.zeros(K, device=device))
-    beck_mix = torch.empty(K, device=device).uniform_(0.0, 0.35, generator=gen)
-    clearcoat = torch.where((~is_metal) & (torch.rand(K, device=device, generator=gen) < 0.20), torch.empty(K, device=device).uniform_(0.2, 0.9, generator=gen), torch.zeros(K, device=device))
-    alpha_cc = torch.pow(10.0, torch.empty(K, device=device).uniform_(-2.5, -1.2, generator=gen))
-    sheen = torch.where((~is_metal) & (alpha > 0.20) & (torch.rand(K, device=device, generator=gen) < 0.35), torch.empty(K, device=device).uniform_(0.1, 0.6, generator=gen), torch.zeros(K, device=device))
+    sigma_on = torch.where(use_on, torch.empty(K, device=device).uniform_(0.04, 0.50, generator=gen), torch.zeros(K, device=device))
+    beck_mix = torch.empty(K, device=device).uniform_(0.0, 0.40, generator=gen)
+    clearcoat = torch.where((~is_metal) & (torch.rand(K, device=device, generator=gen) < 0.22), torch.empty(K, device=device).uniform_(0.15, 0.95, generator=gen), torch.zeros(K, device=device))
+    alpha_cc = torch.pow(10.0, torch.empty(K, device=device).uniform_(-2.5, -1.1, generator=gen))
+    sheen = torch.where((~is_metal) & (alpha > 0.18) & (torch.rand(K, device=device, generator=gen) < 0.38), torch.empty(K, device=device).uniform_(0.1, 0.65, generator=gen), torch.zeros(K, device=device))
 
-    # Parametres de micro-relief 2,5D (pour sneakers / textiles / caoutchouc / cuir / imprimes plats)
+    # Parametres de micro-relief 2,5D sur un ESPACE CONTINU (couvre pierres, paille, tissages, mailles, cuirs, mousses, plats)
     has_relief = torch.zeros(K, device=device, dtype=torch.bool)
     rel_params = torch.zeros((K, 6), device=device)  # [s1_max, s1_min, s2_max, s2_min, shadow, multi_bounce_c]
     if include_relief:
-        # 6 archetypes distincts de micro-relief (couvrant tous les materiaux reels de sneakers/textiles)
-        # Avec 60 % de probabilite sur les scenes multi-materiaux relief, plusieurs classes partagent une BRDF mate
-        # quasi-identique afin de forcer le reseau a exploiter les 8 canaux F1-4 (invariants multi-rebonds) !
         force_matte_relief = (K >= 3) and (float(torch.rand(1, device=device, generator=gen).item()) < 0.65)
         if force_matte_relief:
             is_metal[:] = False
-            f0_d_m = torch.empty((K, 1), device=device).uniform_(0.025, 0.065, generator=gen).expand(K, 3)
-            f0_rgb = f0_d_m
-            # Rugosites mates/satinees proches (similaire aux 12 tissus/mousses/caoutchoucs de sneakers : b0 ~ 0.01..0.06)
-            base_la = float(torch.empty(1, device=device).uniform_(-0.90, -0.25, generator=gen).item())
-            log_a = (base_la + torch.empty(K, device=device).uniform_(-0.22, 0.22, generator=gen)).clamp(-1.4, -0.05)
-            # 1 ou 2 classes optionnelles plus brillantes (cuir verni / coque synthetique)
+            f0_rgb = torch.empty((K, 1), device=device).uniform_(0.025, 0.068, generator=gen).expand(K, 3)
+            base_la = float(torch.empty(1, device=device).uniform_(-0.95, -0.20, generator=gen).item())
+            log_a = (base_la + torch.empty(K, device=device).uniform_(-0.24, 0.24, generator=gen)).clamp(-1.45, -0.05)
             if K >= 4 and float(torch.rand(1, device=device, generator=gen).item()) < 0.50:
-                log_a[-1] = float(torch.empty(1, device=device).uniform_(-2.1, -1.3, generator=gen).item())
-            alpha = torch.pow(10.0, log_a).clamp(0.002, 0.85)
+                log_a[-1] = float(torch.empty(1, device=device).uniform_(-2.2, -1.25, generator=gen).item())
+            alpha = torch.pow(10.0, log_a).clamp(0.0025, 0.89)
 
-        perm_kinds = torch.randperm(6, device=device, generator=gen).tolist()
         for k in range(K):
-            kind = perm_kinds[k % 6] if (k < 6) else int(torch.randint(0, 6, (1,), device=device, generator=gen).item())
-            if is_metal[k]:
-                kind = 5  # metal lisse
-            if kind == 0:  # tissage/toile anisotrope fin (fort l1, aniso elevee, ratio_ec > 1.3)
-                has_relief[k] = True
-                s1 = float(torch.empty(1, device=device).uniform_(0.12, 0.42, generator=gen).item())
-                an = float(torch.empty(1, device=device).uniform_(0.48, 0.90, generator=gen).item())
-                s2 = s1 * float(torch.empty(1, device=device).uniform_(0.32, 0.68, generator=gen).item())
-                sh_f = float(torch.empty(1, device=device).uniform_(0.25, 0.65, generator=gen).item())
-            elif kind == 1:  # maille / tricot grossier (tres fort a 2,5 mm, ratio_ec ~ 0.8-1.2)
-                has_relief[k] = True
-                s1 = float(torch.empty(1, device=device).uniform_(0.25, 0.65, generator=gen).item())
-                an = float(torch.empty(1, device=device).uniform_(0.18, 0.60, generator=gen).item())
-                s2 = s1 * float(torch.empty(1, device=device).uniform_(0.78, 1.25, generator=gen).item())
-                sh_f = float(torch.empty(1, device=device).uniform_(0.35, 0.85, generator=gen).item())
-            elif kind == 2:  # cuir graine / daim isotrope (moyen, faible anisotropie)
-                has_relief[k] = True
-                s1 = float(torch.empty(1, device=device).uniform_(0.07, 0.24, generator=gen).item())
-                an = float(torch.empty(1, device=device).uniform_(0.04, 0.26, generator=gen).item())
-                s2 = s1 * float(torch.empty(1, device=device).uniform_(0.55, 0.92, generator=gen).item())
-                sh_f = float(torch.empty(1, device=device).uniform_(0.30, 0.70, generator=gen).item())
-            elif kind == 3:  # caoutchouc strie / semelle texturee (anisotropie tres forte aux 2 echelles)
-                has_relief[k] = True
-                s1 = float(torch.empty(1, device=device).uniform_(0.14, 0.48, generator=gen).item())
-                an = float(torch.empty(1, device=device).uniform_(0.55, 0.94, generator=gen).item())
-                s2 = s1 * float(torch.empty(1, device=device).uniform_(0.85, 1.35, generator=gen).item())
-                sh_f = float(torch.empty(1, device=device).uniform_(0.20, 0.55, generator=gen).item())
-            elif kind == 4:  # mousse EVA / feutre fin (faible relief isotrope)
-                has_relief[k] = True
-                s1 = float(torch.empty(1, device=device).uniform_(0.03, 0.09, generator=gen).item())
-                an = float(torch.empty(1, device=device).uniform_(0.05, 0.28, generator=gen).item())
-                s2 = s1 * float(torch.empty(1, device=device).uniform_(0.60, 1.05, generator=gen).item())
-                sh_f = float(torch.empty(1, device=device).uniform_(0.18, 0.45, generator=gen).item())
-            else:  # lisse / imprime verni plat (zero vrai relief !)
+            est_plat = bool(is_metal[k]) or (K >= 2 and k == K - 1 and float(torch.rand(1, device=device, generator=gen).item()) < 0.45) or (float(torch.rand(1, device=device, generator=gen).item()) < 0.18)
+            if est_plat:
                 has_relief[k] = False
-                s1 = float(torch.empty(1, device=device).uniform_(0.008, 0.032, generator=gen).item())
-                an = float(torch.empty(1, device=device).uniform_(0.05, 0.30, generator=gen).item())
-                s2 = s1 * float(torch.empty(1, device=device).uniform_(0.6, 1.1, generator=gen).item())
-                sh_f = float(torch.empty(1, device=device).uniform_(0.15, 0.35, generator=gen).item())
+                s1 = float(torch.exp(torch.empty(1, device=device).uniform_(math.log(0.006), math.log(0.028), generator=gen)).item())
+                an = float(torch.empty(1, device=device).uniform_(0.04, 0.30, generator=gen).item())
+                ratio_s = float(torch.empty(1, device=device).uniform_(0.60, 1.15, generator=gen).item())
+                sh_f = float(torch.empty(1, device=device).uniform_(0.12, 0.35, generator=gen).item())
+            else:
+                has_relief[k] = True
+                s1 = float(torch.exp(torch.empty(1, device=device).uniform_(math.log(0.025), math.log(0.65), generator=gen)).item())
+                # Distribution continue d'anisotropie [0.02..0.95] (isotrope -> directionnel tres marque)
+                u_an = float(torch.rand(1, device=device, generator=gen).item())
+                an = 0.02 + 0.93 * (u_an ** 1.15)
+                ratio_s = float(torch.exp(torch.empty(1, device=device).uniform_(math.log(0.28), math.log(1.50), generator=gen)).item())
+                sh_f = float(torch.empty(1, device=device).uniform_(0.16, 0.88, generator=gen).item())
+            s2 = s1 * ratio_s
             rel_params[k] = torch.tensor([
-                s1, s1 * (1.0 - an), s2, s2 * (1.0 - an * 0.8),
+                s1,
+                s1 * (1.0 - an),
+                s2,
+                s2 * (1.0 - an * float(torch.empty(1, device=device).uniform_(0.65, 1.0, generator=gen).item())),
                 s1 * sh_f,
-                float(torch.empty(1, device=device).uniform_(0.5, 1.4, generator=gen).item()),
+                float(torch.empty(1, device=device).uniform_(0.45, 1.55, generator=gen).item()),
             ], device=device)
+
+        # Garantir qu'en multi-materiaux relief, deux classes proches en BRDF restent separables en relief
+        if K >= 2:
+            for i in range(K):
+                for j in range(i + 1, K):
+                    if abs(float(log_a[i] - log_a[j])) < 0.30 and has_relief[i] and has_relief[j]:
+                        d_s = abs(math.log(float(rel_params[i, 0]) / max(float(rel_params[j, 0]), 1e-4)))
+                        ai = 1.0 - float(rel_params[i, 1]) / max(float(rel_params[i, 0]), 1e-4)
+                        aj = 1.0 - float(rel_params[j, 1]) / max(float(rel_params[j, 0]), 1e-4)
+                        if d_s < 0.45 and abs(ai - aj) < 0.25:
+                            # Ecarter continument l'echelle ou l'anisotropie de la classe j
+                            if float(torch.rand(1, device=device, generator=gen).item()) < 0.5:
+                                fac = 2.1 if float(rel_params[j, 0]) < 0.25 else 0.45
+                                rel_params[j, :5] = (rel_params[j, :5] * fac).clamp(0.012, 0.85)
+                            else:
+                                new_an = 0.80 if ai < 0.40 else 0.10
+                                rel_params[j, 1] = rel_params[j, 0] * (1.0 - new_an)
+                                rel_params[j, 3] = rel_params[j, 2] * (1.0 - new_an * 0.85)
 
     return {
         "alpha": alpha,
@@ -720,24 +761,31 @@ def _simuler_observations_et_binner(
     taux_sature = torch.where(tot_ang > 0, sature / tot_ang.clamp_min(1.0), torch.zeros_like(sature))
     chi_spec = torch.where((pchi_acc > 0).unsqueeze(-1), chi_acc / pchi_acc.clamp_min(1e-12).unsqueeze(-1), torch.zeros_like(chi_acc))
 
-    # Micro-relief F1-4 (avec amortissement multi-rebonds noir/blanc + variation spatiale douce sur rocher/tissu reel)
+    # Micro-relief F1-4 (amortissement multi-rebonds + modulation spatiale et correlee a la courbure 2,5x-4x sur rocher/tissu !)
     micro_relief = None
     if has_relief_scene and rel_params_r is not None:
         rho_g = rho_d.mean(dim=-1).clamp(0.02, 0.95)  # [R]
-        # Amortissement multi-rebonds physique : contraste divise par ~1.9 entre noir (0.1) et blanc (0.9) !
         damping = 1.0 / (1.0 + rel_params_r[:, 5] * rho_g)
-        # Variation spatiale douce intra-materiau (ex. crevasses/grain d'un meme rocher homogene ou tension d'un tissu)
         p_rn = (pts - pts.mean(dim=0, keepdim=True)) / pts.std(dim=0, keepdim=True).clamp_min(1.0)
         r_dir = F.normalize(torch.randn(3, device=device, generator=gen), dim=-1)
-        spat_var = (1.0 + 0.22 * torch.sin(2.5 * (p_rn @ r_dir) + float(torch.rand(1, device=device, generator=gen).item()) * 6.28)).clamp(0.72, 1.28)
-        rel_noise = (1.0 + torch.randn((R, 5), device=device, generator=gen) * 0.14) * spat_var[:, None]
-        l1_max = (rel_params_r[:, 0] * damping * rel_noise[:, 0]).clamp_min(0.005)
-        l1_min = torch.minimum((rel_params_r[:, 1] * damping * rel_noise[:, 1]).clamp_min(0.003), l1_max)
+        freq_sp = float(torch.empty(1, device=device).uniform_(1.2, 3.5, generator=gen).item())
+        amp_sp = float(torch.empty(1, device=device).uniform_(0.15, 0.42, generator=gen).item())
+        spat_log = amp_sp * torch.sin(freq_sp * (p_rn @ r_dir) + float(torch.rand(1, device=device, generator=gen).item()) * 6.28)
+        # Couplage physique courbure locale -> amplitude F1-4 (reproduit le facteur 2,6x mesure sur `rock_mr` et surfaces courbes !)
+        c_med = courbure.median()
+        c_std = courbure.std().clamp_min(0.002)
+        c_rel = ((courbure - c_med) / c_std).clamp(-2.0, 2.5)
+        beta_curv = float(torch.empty(1, device=device).uniform_(0.0, 1.15, generator=gen).item())
+        mod_amp = torch.exp((0.30 * beta_curv * c_rel + spat_log).clamp(-0.75, 0.85))  # 0,47x a 2,34x (~4,5x crete-a-crete)
+        mod_sh = torch.exp((0.15 * beta_curv * c_rel + 0.65 * spat_log).clamp(-0.55, 0.65))
+        rel_noise = (1.0 + torch.randn((R, 5), device=device, generator=gen) * 0.14).clamp(0.55, 1.55)
+        l1_max = (rel_params_r[:, 0] * damping * mod_amp * rel_noise[:, 0]).clamp_min(0.004)
+        l1_min = torch.minimum((rel_params_r[:, 1] * damping * mod_amp * rel_noise[:, 1]).clamp_min(0.002), l1_max)
         a1 = ((l1_max - l1_min) / (l1_max + l1_min + 1e-6)).clamp(0.0, 1.0)
-        l2_max = (rel_params_r[:, 2] * damping * rel_noise[:, 2]).clamp_min(0.005)
-        l2_min = torch.minimum((rel_params_r[:, 3] * damping * rel_noise[:, 3]).clamp_min(0.003), l2_max)
+        l2_max = (rel_params_r[:, 2] * damping * mod_amp * rel_noise[:, 2]).clamp_min(0.004)
+        l2_min = torch.minimum((rel_params_r[:, 3] * damping * mod_amp * rel_noise[:, 3]).clamp_min(0.002), l2_max)
         a2 = ((l2_max - l2_min) / (l2_max + l2_min + 1e-6)).clamp(0.0, 1.0)
-        sh = (rel_params_r[:, 4] * damping * rel_noise[:, 4]).clamp_min(0.005)
+        sh = (rel_params_r[:, 4] * damping * mod_sh * rel_noise[:, 4]).clamp_min(0.004)
         ratio_ec = (l1_max / l2_max.clamp_min(1e-4)).clamp(0.1, 10.0)
         micro_relief = torch.stack([l1_max, l1_min, a1, l2_max, l2_min, a2, sh, ratio_ec], dim=-1)
 
@@ -809,13 +857,12 @@ def generer_graphe_entrainement(
             scenario = 4  # multi-materiaux general K in [2, 8] (s01, s03, sneakers)
 
     if scenario == 3:
-        forme_type = 2  # bol concave
-    elif scenario == 0 and float(torch.rand(1, device=device, generator=gen).item()) < 0.55:
-        forme_type = 1  # polyedre a facettes (s04 brillant/satine/mat)
-    elif scenario == 5 and float(torch.rand(1, device=device, generator=gen).item()) < 0.50:
-        forme_type = 1  # objet metallique a facettes octogonales (type moka_pot !)
+        forme_type = 2  # bol / cavite concave
+    elif scenario == 0 and float(torch.rand(1, device=device, generator=gen).item()) < 0.35:
+        forme_type = 1  # polyedre a facettes
     else:
-        forme_type = int(torch.randint(0, 4, (1,), device=device, generator=gen).item())
+        # 6 geometries 3D generales (ellipsoide, polyedre, bol, rocher, assiette/plat, calotte+bord)
+        forme_type = int(torch.randint(0, 6, (1,), device=device, generator=gen).item())
 
     surf = _echantillonner_surface_rag(R, forme_type, device, gen=gen)
     pts = surf["pts"]
@@ -823,44 +870,33 @@ def generer_graphe_entrainement(
     aretes = surf["aretes"]
 
     mat_id, K, drift, color_zone = _assigner_partition(pts, surf["is_cavity"], scenario, device, gen=gen)
-    # Sur objet metallique a facettes (scenario 5), ajouter une legere variation de finition intra-metal (+/-0.10 dex, K=1 sur l'alu!)
-    if scenario == 5 and float(torch.rand(1, device=device, generator=gen).item()) < 0.65:
+    # 45-55 % de scenes avec micro-relief F1-4 (dont 50 % des temoins homogenes K = 1 rocheux/courbes pour `rock_mr K=1` !)
+    p_rel = 0.50 if scenario in (0, 1) else (0.55 if scenario == 4 else (0.35 if scenario in (2, 3) else 0.10))
+    has_relief_scene = float(torch.rand(1, device=device, generator=gen).item()) < p_rel
+    include_metal_pair = (K >= 2) and (not has_relief_scene) and (scenario == 5 or float(torch.rand(1, device=device, generator=gen).item()) < 0.35)
+    mats = _echantillonner_materiaux(K, device, include_metal_pair=include_metal_pair, include_relief=has_relief_scene, gen=gen)
+
+    # Derive continue intra-materiau sur METAUX ET DIELECTRIQUES (usure/brossage +/-0,15..0,35 dex, y compris facettes metalliques !)
+    is_metal_r = mats["is_metal"][mat_id]
+    if scenario >= 2 and float(torch.rand(1, device=device, generator=gen).item()) < 0.60:
         p_n0 = (pts - pts.mean(dim=0, keepdim=True)) / pts.std(dim=0, keepdim=True).clamp_min(1.0)
         m_dir = F.normalize(torch.randn(3, device=device, generator=gen), dim=-1)
-        drift = torch.where(mat_id == 0, torch.sin(3.0 * (p_n0 @ m_dir)) * float(torch.empty(1, device=device).uniform_(0.05, 0.12, generator=gen).item()), drift)
-    # 35-55 % de scenes avec micro-relief F1-4 (incluant temoins homogenes rocheux K = 1 et scenes multi-tissus K = 3..11 !)
-    has_relief_scene = (scenario != 5) and (float(torch.rand(1, device=device, generator=gen).item()) < (0.55 if scenario == 4 else 0.35))
-    include_metal_pair = (K >= 2) and (not has_relief_scene) and (scenario == 5 or float(torch.rand(1, device=device, generator=gen).item()) < 0.40)
-    mats = _echantillonner_materiaux(K, device, include_metal_pair=include_metal_pair, include_relief=has_relief_scene, gen=gen)
-    # En scenario 5 (type moka_pot / s06a), garantir explicitement metaux (acier/alu + or/laiton Q14) + dielectriques (brillant/satine/mat)
-    if scenario == 5 and K >= 3:
-        mats["is_metal"][0] = True
-        mats["f0_rgb"][0] = (torch.tensor([0.85, 0.87, 0.90], device=device) + torch.randn(3, device=device, generator=gen) * 0.04).clamp(0.50, 0.98)
-        mats["log_a"][0] = float(torch.empty(1, device=device).uniform_(-2.0, -0.85, generator=gen).item())
-        mats["is_metal"][1] = False
-        f0_p = float(torch.empty(1, device=device).uniform_(0.03, 0.06, generator=gen).item())
-        mats["f0_rgb"][1] = torch.full((3,), f0_p, device=device)
-        mats["log_a"][1] = float(torch.empty(1, device=device).uniform_(-1.7, -0.35, generator=gen).item())
-        mats["is_metal"][2] = True
-        mats["f0_rgb"][2] = (torch.tensor([0.93, 0.76, 0.36], device=device) + torch.randn(3, device=device, generator=gen) * 0.04).clamp(0.30, 0.99)
-        mats["log_a"][2] = float(torch.empty(1, device=device).uniform_(-2.1, -0.95, generator=gen).item())
-        if K >= 4:
-            # 3 dielectriques echelonnes (brillant etroit / satine / mat) + 2 metaux (acier + or), type s06a
-            mats["is_metal"][1] = False
-            mats["log_a"][1] = float(torch.empty(1, device=device).uniform_(-2.45, -1.65, generator=gen).item())  # brillant etroit
-            mats["is_metal"][3] = False
-            mats["f0_rgb"][3] = torch.full((3,), float(torch.empty(1, device=device).uniform_(0.03, 0.06, generator=gen).item()), device=device)
-            mats["log_a"][3] = float(torch.empty(1, device=device).uniform_(-1.25, -0.75, generator=gen).item())  # satine
-        if K >= 5:
-            mats["is_metal"][4] = False
-            mats["f0_rgb"][4] = torch.full((3,), float(torch.empty(1, device=device).uniform_(0.03, 0.06, generator=gen).item()), device=device)
-            mats["log_a"][4] = float(torch.empty(1, device=device).uniform_(-0.55, -0.08, generator=gen).item())  # mat
-        mats["alpha"] = torch.pow(10.0, mats["log_a"]).clamp(0.002, 0.85)
+        freq_d = float(torch.empty(1, device=device).uniform_(1.2, 4.0, generator=gen).item())
+        wave = (0.55 * torch.sin(freq_d * (p_n0 @ m_dir) + float(torch.rand(1, device=device, generator=gen).item()) * 6.28) + 0.45 * (p_n0 @ m_dir)).clamp(-1.0, 1.0)
+        amp_met = float(torch.empty(1, device=device).uniform_(0.12, 0.35, generator=gen).item())
+        amp_diel = float(torch.empty(1, device=device).uniform_(0.05, 0.18, generator=gen).item())
+        drift_extra = torch.where(is_metal_r, wave * amp_met, wave * amp_diel)
+        # Variation douce de finition entre facettes adjacentes d'un MEME corps metallique (polyedre brosse/poli)
+        fid = surf["facet_id"]
+        if (fid >= 0).any() and is_metal_r.any():
+            n_f = int(fid.max().item()) + 1
+            f_jit = torch.empty(n_f, device=device).uniform_(-0.16, 0.16, generator=gen)
+            drift_extra = drift_extra + torch.where(is_metal_r & (fid >= 0), f_jit[fid.clamp_min(0)], torch.zeros_like(drift_extra))
+        drift = drift + drift_extra
 
     # Parametres par region (incluant la derive continue de rugosite intra-materiau)
     log_a_r = (mats["log_a"][mat_id] + drift).clamp(-2.6, -0.05)
     alpha_r = torch.pow(10.0, log_a_r)
-    is_metal_r = mats["is_metal"][mat_id]
     f0_r = mats["f0_rgb"][mat_id]
     sigma_on_r = mats["sigma_on"][mat_id]
     beck_mix_r = mats["beck_mix"][mat_id]
@@ -984,12 +1020,15 @@ def generer_graphe_entrainement(
     u, v = aretes[:, 0], aretes[:, 1]
     edge_diff = (mat_id[u] != mat_id[v]).to(torch.float32)
     edge_drift = ((mat_id[u] == mat_id[v]) & ((drift[u] - drift[v]).abs() > 0.02)).to(torch.float32)
-    # Une arete est aveugle si aucune tranche etroite (< 15 deg) n'est mutuellement observee et pas de micro-relief
+    # `edge_blind`: aucune tranche etroite (< 15 deg) ni micro-relief ; `edge_mid_obs`: tranche moyenne (< 30 deg, Bins 0-4) ou relief
     obs = entrees["stats"]["obs_mask"]
     etroit = entrees["stats"]["etroit"]
+    mid_bins = tranches_bornes.mean(dim=1) < 30.0
     comm_nar = (obs[u] & obs[v] & etroit.unsqueeze(0)).any(dim=1)
+    comm_mid = (obs[u] & obs[v] & mid_bins.unsqueeze(0)).any(dim=1)
     both_rel = entrees["stats"]["mr_ok"][u] & entrees["stats"]["mr_ok"][v]
     edge_blind = (~(comm_nar | both_rel)).to(torch.float32)
+    edge_mid_obs = (comm_mid | both_rel).to(torch.float32)
 
     # Cibles auxiliaires physiques par region [R, 6]
     phys_target = torch.stack([
@@ -1018,6 +1057,7 @@ def generer_graphe_entrainement(
         "edge_diff": edge_diff,
         "edge_drift": edge_drift,
         "edge_blind": edge_blind,
+        "edge_mid_obs": edge_mid_obs,
         "phys_target": phys_target,
         "nl_u": nl_u,
         "nl_v": nl_v,

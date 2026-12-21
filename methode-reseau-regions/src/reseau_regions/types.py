@@ -92,6 +92,9 @@ class ConfigSolveur:
     max_reg_eclat: int = 2
     seuil_chi_protege: float = 0.18
     seuil_sat_protege: float = 0.15
+    diffuser_aveugle: bool = True
+    sigma_lab_diffusion: float = 12.0
+    plancher_alb_diffusion: float = 0.12
 
 
 @dataclass

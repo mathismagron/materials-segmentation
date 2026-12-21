@@ -75,6 +75,7 @@ def cmd_extraire_caches(
     vues: tuple[int, ...] = (8, 1),
     modes: tuple[str, ...] = ("geo", "geo_albedo"),
     inclure_sneakers: bool = False,
+    taille_mm_d8: float = 1.4,
 ) -> dict[str, Any]:
     """Extrait tous les caches `.npz` compacts sous `GARDE_VERITE` (zero lecture de `verite/`)."""
     cache_dir = Path(cache_dir)
@@ -87,6 +88,7 @@ def cmd_extraire_caches(
             "echelle_rvb": list(echelle_rvb),
             "vues": list(vues),
             "modes": list(modes),
+            "taille_mm_d8": float(taille_mm_d8),
             "fichiers": {},
         }
         toutes = (*SPHERES_CALIB, *SCENES_D8_HOMOG, *SCENES_D8_MULTI)
@@ -96,16 +98,19 @@ def cmd_extraire_caches(
         for jeu, objet, tier in toutes:
             verifier_scene_autorisee(objet)
             micro = (objet == "sneakers")
+            taille_mm = float(taille_mm_d8) if tier == "d8" else 2.0
             vues_obj = [8] if objet == "sneakers" else list(vues)
             cfgs: dict[str, ConfigPhotometrie] = {}
             for m in modes:
                 cfgs[m] = ConfigPhotometrie(
+                    taille_region_mm=taille_mm,
                     mode_decoupage=m,
                     echelle_rvb=echelle_rvb,
                     calculer_micro_pentes=micro,
                 )
                 if objet == "s03_croisement":
                     cfgs[f"{m}_recol"] = ConfigPhotometrie(
+                        taille_region_mm=taille_mm,
                         mode_decoupage=m,
                         echelle_rvb=echelle_rvb,
                         calculer_micro_pentes=micro,
@@ -118,7 +123,27 @@ def cmd_extraire_caches(
                 h = d.meta["hash_config"]
                 nom_f = f"regions_{jeu}_{objet}_{tier}_v{v}_{cle_m}_{h}"
                 index["fichiers"][_cle_cache_nom(jeu, objet, tier, v, cle_m)] = nom_f
-                print(f"[cache] {jeu}/{objet} ({tier}, V={v}, {cle_m}) -> R={d.n_regions}, E={len(d.aretes)}, {d.meta.get('duree_s', 0):.1f}s", flush=True)
+                print(f"[cache] {jeu}/{objet} ({tier}, V={v}, {cle_m}, {taille_mm:.1f}mm) -> R={d.n_regions}, E={len(d.aretes)}, {d.meta.get('duree_s', 0):.1f}s", flush=True)
+
+            # Calibration dediee micro-pentes : extraire aussi `rock` avec `calculer_micro_pentes=True` (coherence 100 % avec sneakers)
+            if inclure_sneakers and objet == "rock" and 8 in vues:
+                cfgs_mr = {
+                    f"{m}_mr": ConfigPhotometrie(
+                        taille_region_mm=taille_mm,
+                        mode_decoupage=m,
+                        echelle_rvb=echelle_rvb,
+                        calculer_micro_pentes=True,
+                    )
+                    for m in modes
+                }
+                res_mr = extraire_regions_multi_vues_modes(
+                    jeu=jeu, objet=objet, vues_liste=[8], cfgs=cfgs_mr, tier=tier, pose_cible=0, cache_dir=cache_dir,
+                )
+                for (v, cle_m), d in res_mr.items():
+                    h = d.meta["hash_config"]
+                    nom_f = f"regions_{jeu}_{objet}_{tier}_v{v}_{cle_m}_{h}"
+                    index["fichiers"][_cle_cache_nom(jeu, objet, tier, v, cle_m)] = nom_f
+                    print(f"[cache] {jeu}/{objet} ({tier}, V={v}, {cle_m}, {taille_mm:.1f}mm) -> R={d.n_regions}, E={len(d.aretes)}, {d.meta.get('duree_s', 0):.1f}s", flush=True)
 
         verite_cnt = len(GARDE_VERITE.ouvertures)
     index["verite_open_count"] = verite_cnt
@@ -176,6 +201,7 @@ def cmd_evaluer(
                 d_ss = _charger_depuis_index(cache_dir, index, "spheres", "specular", "d4", v, mode)
 
                 cibles = list(SCENES_D8_HOMOG) + list(SCENES_D8_MULTI)
+                inclure_mr = inclure_sneakers and v == 8 and (_cle_cache_nom("martine", "rock", "d8", 8, f"{mode}_mr") in index["fichiers"])
                 if inclure_sneakers and v == 8:
                     cibles.append(("martine", "sneakers", "d4"))
 
@@ -190,6 +216,10 @@ def cmd_evaluer(
                         d_rec = _charger_depuis_index(cache_dir, index, jeu, objet, tier, v, f"{mode}_recol")
                         cache_d[f"{objet}_recol"] = d_rec
                         cache_preds[f"{objet}_recol"] = inferer_reseau(modele, d_rec, device=device)
+                if inclure_mr:
+                    d_rock_mr = _charger_depuis_index(cache_dir, index, "martine", "rock", "d8", 8, f"{mode}_mr")
+                    cache_d["rock_mr"] = d_rock_mr
+                    cache_preds["rock_mr"] = inferer_reseau(modele, d_rock_mr, device=device)
 
                 for pvp in poids_varpro_list:
                     tag = f"v{v}_{mode}_vp{int(round(pvp * 100)):02d}"
@@ -207,9 +237,26 @@ def cmd_evaluer(
                     }
                     print(f"[cal] {tag:22s} | tau={cal['tau_loc']:.3f} (min_k1={cal['tau_min_k1']:.3f}, sep_sph={cal['sep_spheres_lamb_spec']:.3f}, k_nulls={cal['k_nulls']})", flush=True)
 
+                    cfg_mr = cfg_fin
+                    if inclure_mr:
+                        cal_mr = calibrer_seuils_hors_banc(
+                            modele, cache_d["rock_mr"], donnees_sphere_lamb=d_sl, donnees_sphere_spec=d_ss,
+                            cfg_base=cfg_base, device=device,
+                        )
+                        calibrations[f"{tag}_mr"] = cal_mr
+                        cfg_mr = replace(cfg_base, tau_loc=cal_mr["tau_loc"], tau_glob=cal_mr["tau_glob"])
+                        print(f"[cal] {tag + '_mr':22s} | tau={cal_mr['tau_loc']:.3f} (min_k1={cal_mr['tau_min_k1']:.3f}, sep_sph={cal_mr['sep_spheres_lamb_spec']:.3f}, k_nulls={cal_mr['k_nulls']})", flush=True)
+                        res_rmr = segmenter_regions(modele, cache_d["rock_mr"], cfg_mr, device=device, preds_cache=cache_preds["rock_mr"])
+                        predictions_cartes[f"{tag}__rock_mr"] = (
+                            res_rmr.carte_pixels,
+                            cache_d["rock_mr"].masque,
+                            {"jeu": "martine", "objet": "rock", "tier": "d8", "micro_pentes": True, "k_pred_reg": res_rmr.n_groupes, **res_rmr.meta},
+                        )
+
                     for jeu, objet, tier in cibles:
                         d_obj = cache_d[objet]
-                        res = segmenter_regions(modele, d_obj, cfg_fin, device=device, preds_cache=cache_preds[objet])
+                        cfg_use = cfg_mr if (objet == "sneakers" and inclure_mr) else cfg_fin
+                        res = segmenter_regions(modele, d_obj, cfg_use, device=device, preds_cache=cache_preds[objet])
                         predictions_cartes[f"{tag}__{objet}"] = (
                             res.carte_pixels,
                             d_obj.masque,
@@ -272,6 +319,11 @@ def cmd_evaluer(
                         m_rec["delta_ari"] = float(abs(m_rec["ari"] - m_sc["ari"]))
                         scenes_res["s03_croisement_recol"] = m_rec
 
+                if f"{tag}__rock_mr" in predictions_cartes:
+                    gt_rock = gt_cache[("martine", "rock", "d8")]
+                    carte_rmr, masque_rmr, _ = predictions_cartes[f"{tag}__rock_mr"]
+                    scenes_res["rock_mr"] = noter_carte(carte_rmr, masque_rmr, gt_rock)
+
                 synthese = {
                     "ari_mean_6multi": float(np.mean(aris_m)) if aris_m else None,
                     "ari_min_6multi": float(np.min(aris_m)) if aris_m else None,
@@ -281,9 +333,12 @@ def cmd_evaluer(
                     "homog_k1_rock": scenes_res["rock"]["k_pred_total"] == 1,
                     "homog_k1_s04": scenes_res["s04_facettes"]["k_pred_total"] == 1,
                     "homog_k1_s06b": scenes_res["s06b_rugosite_variable"]["k_pred_total"] == 1,
+                    "homog_k1_rock_mr": (scenes_res["rock_mr"]["k_pred_total"] == 1) if "rock_mr" in scenes_res else None,
                     "s03_recol_delta_ari": scenes_res["s03_croisement_recol"]["delta_ari"],
                     "s03_recol_k": scenes_res["s03_croisement_recol"]["k_pred_total"],
                     "couverture_min": float(min(s["couverture"] for s in scenes_res.values())),
+                    "couverture_gt_min": float(min(s["couverture_gt"] for s in scenes_res.values())),
+                    "n_gt_hors_masque_max": int(max(s["n_gt_hors_masque"] for s in scenes_res.values())),
                 }
                 rapport["variantes"][tag] = {"synthese": synthese, "scenes": scenes_res}
                 print(
@@ -306,6 +361,7 @@ def main(argv: list[str] | None = None) -> int:
     p_ext.add_argument("--cache-dir", type=Path, default=Path("runs/caches_d8"))
     p_ext.add_argument("--vues", type=int, nargs="+", default=[8, 1])
     p_ext.add_argument("--modes", type=str, nargs="+", default=["geo", "geo_albedo"])
+    p_ext.add_argument("--taille-mm-d8", type=float, default=1.4)
     p_ext.add_argument("--sneakers", action="store_true")
 
     p_tr = sub.add_parser("entrainer", help="Entrainer RegionPhysGNN sur simulateur GPU")
@@ -332,7 +388,10 @@ def main(argv: list[str] | None = None) -> int:
 
     args = ap.parse_args(argv)
     if args.cmd == "extraire-caches":
-        cmd_extraire_caches(args.cache_dir, vues=tuple(args.vues), modes=tuple(args.modes), inclure_sneakers=args.sneakers)
+        cmd_extraire_caches(
+            args.cache_dir, vues=tuple(args.vues), modes=tuple(args.modes),
+            inclure_sneakers=args.sneakers, taille_mm_d8=args.taille_mm_d8,
+        )
     elif args.cmd == "entrainer":
         entrainer_modele(
             out_dir=args.out_dir, steps=args.steps, graphs_per_step=args.graphs_per_step, lr=args.lr,

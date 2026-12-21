@@ -890,24 +890,38 @@ def construire_regions_depuis_table(
     elif cfg.mode_decoupage == "geo":
         z = _kmeans_compact(x3, None)
     else:
+        # Guidage speculaire bi-bande (< 8 deg pour pics brillants etroits s02c/s01/s06a + < 15 deg pour satines)
         proche = centres_deg < 15.0
+        proche_fin = centres_deg < 8.0
         n_proche = cp[:, :, proche].sum(axis=(1, 2)).astype(np.float64)
         exc = (sx[:, :, proche, :] * echelle_rvb[None, None, None, :]).sum(axis=(1, 2, 3)) / 3.0
         spec = np.maximum(np.divide(exc, n_proche, out=np.zeros(n), where=n_proche > 0), 0.0)
+        n_fin = cp[:, :, proche_fin].sum(axis=(1, 2)).astype(np.float64)
+        exc_fin = (sx[:, :, proche_fin, :] * echelle_rvb[None, None, None, :]).sum(axis=(1, 2, 3)) / 3.0
+        spec_fin = np.maximum(np.divide(exc_fin, n_fin, out=np.zeros(n), where=n_fin > 0), 0.0)
         n_sat = sp[:, :, proche].sum(axis=(1, 2))
         taux_sat = n_sat / np.maximum(n_sat + cg[:, :, proche].sum(axis=(1, 2)), 1)
         sigma_min_spec = max(SIGMA_MIN_SPEC * echelle_lab, 1e-4)
         positifs = spec[spec > 0]
         echelle_sat = float(np.quantile(positifs, 0.9)) if len(positifs) else sigma_min_spec
         spec = spec + taux_sat * max(echelle_sat, sigma_min_spec)
+        pos_fin = spec_fin[spec_fin > 0]
+        ech_sat_fin = float(np.quantile(pos_fin, 0.9)) if len(pos_fin) else sigma_min_spec
+        spec_fin = spec_fin + taux_sat * max(ech_sat_fin, sigma_min_spec)
         lab_norm = _normaliser_robuste(lab_pt, SIGMA_MIN_LAB)
         spec_norm = np.log1p(np.maximum(_normaliser_robuste(spec[:, None], sigma_min_spec)[:, 0], 0.0))
-        extras = np.hstack([cfg.poids_albedo_decoupage * lab_norm, cfg.poids_spec_decoupage * spec_norm[:, None]])
+        spec_fin_norm = np.log1p(np.maximum(_normaliser_robuste(spec_fin[:, None], sigma_min_spec)[:, 0], 0.0))
+        extras = np.hstack([
+            cfg.poids_albedo_decoupage * lab_norm,
+            (0.65 * cfg.poids_spec_decoupage) * spec_norm[:, None],
+            (0.95 * cfg.poids_spec_decoupage) * spec_fin_norm[:, None],
+        ])
         z = _kmeans_compact(x3, extras)
 
     comp = _composantes(z, aretes_px) if n else np.zeros(0, dtype=np.int32)
     if n and len(aretes_px):
-        comp = _absorber_petits_eclats(comp, aretes_px, min_px=4, lab_pt=lab_pt if cfg.mode_decoupage == "geo_albedo" else None)
+        min_px_abs = 3 if float(cfg.taille_region_mm) < 1.7 else 4
+        comp = _absorber_petits_eclats(comp, aretes_px, min_px=min_px_abs, lab_pt=lab_pt if cfg.mode_decoupage == "geo_albedo" else None)
     n_reg = int(comp.max()) + 1 if n else 0
 
     carte_regions = None
