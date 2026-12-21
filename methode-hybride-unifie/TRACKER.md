@@ -52,7 +52,7 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
   - `uv run pytest -v` (7/7 PASS en `2,28 s`)
   - `uv run python -u -m hybride_unifie.cli extraire --cache-dir runs/cache_smoke --n-vues 1 --scenes rock --force` (`10999` surfels, `38,0 s`, `verite_open_count = 0`)
   - `uv run python -u -m hybride_unifie.cli tout --cache-dir runs/cache --sortie runs/m1_final --vues 8 1`
-- **Commit** : voir le commit `feat(hybride)` de cette branche (consigne juste apres le commit).
+- **Commit** : `6aa34bb` (code + tests + docs sur `feat/v1-hybride-unifie`).
 - **Cout Modal** : `$0,00` (100 % CPU local, compte `xelemasmurf` inchange pour cette methode).
 - **Calibration hors banc (`{rock, sphere_lambertian, sphere_specular}`, `verite_open_count == 0`)** :
   - `V = 1` : `c_illum = [4,984, 4,092, 2,545]`, `d_null = 0,349` (`rock = 0,186`, `sl = 0,348`,
