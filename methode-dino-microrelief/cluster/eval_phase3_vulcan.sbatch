@@ -26,4 +26,4 @@ mkdir -p runs
 source "${SLURM_SUBMIT_DIR}/.venv/bin/activate"
 
 # Aucun rtree ni cuSOLVER eigvalsh
-exec python -m dino_relief.pipeline_full "$@"
+exec python -u -m dino_relief.pipeline_full "$@"

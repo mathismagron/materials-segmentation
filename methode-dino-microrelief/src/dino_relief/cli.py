@@ -523,6 +523,18 @@ def main() -> None:
     p_p3.add_argument("--no-cache", action="store_true")
     p_p3.add_argument("--safety-factor", type=float, default=1.35)
 
+    p_3d = sub.add_parser(
+        "eval-3d-consistency",
+        help="Verifie la coherence 3D multi-vues P7 sur 4 poses de sneakers d4 (verite_open_count == 0)",
+    )
+    p_3d.add_argument("--pred-pose0", type=Path, required=True)
+    p_3d.add_argument("--pack-v16", type=Path, default=Path("runs/phase4/packs/sneakers_d4_v16.npz"))
+    p_3d.add_argument("--pred-v1", type=Path, default=None)
+    p_3d.add_argument("--pred-v16-geo", type=Path, default=None)
+    p_3d.add_argument("--out-json", type=Path, default=Path("runs/phase4/eval_final/consistency_3d_sneakers.json"))
+    p_3d.add_argument("--poses", default="0,9,16,75")
+    p_3d.add_argument("--covis-radius-mm", type=float, default=2.5)
+
     args = ap.parse_args()
     if args.cmd == "extract-phase1":
         args.out_dir.mkdir(parents=True, exist_ok=True)
@@ -573,6 +585,20 @@ def main() -> None:
             views_list=views,
             safety_factor=args.safety_factor,
         )
+    elif args.cmd == "eval-3d-consistency":
+        from dino_relief.consistency_3d import evaluate_3d_multiview_consistency
+
+        target_poses = tuple(int(p.strip()) for p in args.poses.split(",") if p.strip())
+        rep = evaluate_3d_multiview_consistency(
+            args.pred_pose0,
+            args.pack_v16,
+            args.out_json,
+            target_poses=target_poses,
+            pred_v1_npz=args.pred_v1,
+            pred_v16_geo_npz=args.pred_v16_geo,
+            covis_radius_mm=args.covis_radius_mm,
+        )
+        print(json.dumps(rep, indent=2))
     elif args.cmd == "eval-zeroshot":
         res = evaluate_zeroshot_run(
             args.packs_dir,

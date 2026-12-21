@@ -16,6 +16,7 @@ from dino_relief.clustering import (
     fit_null_subspace_whitener,
     l2_normalize_rows,
 )
+from dino_relief.consistency_3d import evaluate_3d_multiview_consistency
 from dino_relief.f14_microslope import calibrate_led_gains, extract_f14_view
 from dino_relief.guard import AUDIT_GUARD, assert_scene_allowed
 from dino_relief.photometry import (
@@ -49,6 +50,7 @@ __all__ = [
     "calibrate_led_gains",
     "calibrate_multimaterial_from_nulls",
     "cluster_regions_calibrated",
+    "evaluate_3d_multiview_consistency",
     "export_microrelief_region_features",
     "extract_f14_view",
     "extract_scene_f14_pack",

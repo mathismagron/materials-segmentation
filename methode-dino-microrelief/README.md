@@ -66,6 +66,22 @@ Voir `PROJET.md` (socle, P1 a P8 et Q14 a Q16) et `TRACKER.md` (journal, decisio
     - **`d8` `V = 8`** : `geo_albedo` `ARI6 = 0,457, mIoU6 = 0,628, mSym6 = 0,628, F1_b1 = 0,539` (`5/6` K exact, `s01 = 0,985`,
       `s03 = 0,725 -> recol 0,749`, `|Delta ARI| = 0,0233`), `geo` `ARI6 = 0,517, mIoU6 = 0,667` (`s07_bol = 0,520 / 0,751`,
       `s03` recol `|Delta ARI| = 0,0116 <= 0,02, K = 3/3`).
+- **Verification P8, coherence 3D P7 et autonomie Vulcan hors-ligne (E005, `21/21` tests unitaires verts)** :
+  - **P8 multi-dispositifs** (`tests/test_p8_multirig.py`) : validation complete de `calibrate_led_gains` (`< 2 %`),
+    `extract_f14_view` D0 (`< 5 %` sur imprimes plats 10:1 brillant et satine) et photometrie 2 plis + RAG
+    (`homog_matte -> K = 1`, `homog_glossy -> K = 1`, `two_mat_matte_gloss` meme albedo `-> K = 2, ARI >= 0,90`) sur
+    dome 16 LED, dome 48 LED et 20 sources directionnelles a l'infini (`E = 1,0`, zero chute `1/d^2`).
+  - **Coherence 3D multi-vues P7** (`consistency_3d.py`, `runs/phase4/eval_final/consistency_3d_sneakers.json`,
+    `verite_open_count_3d_lift = 0`, couverture `100 %`, label `255` exclu) sur 4 poses `sneakers` d4 (`pose_00`,
+    `pose_09`, `pose_16`, `pose_75`, ecart camera jusqu'a `58,8 deg`) :
+    - Moyenne 4 poses sur surface 3D co-visible (`COVIS3D`) : **`ARI = 0,663` (min `0,613`), `mIoU = 0,526`, `mSym = 0,415`**
+      (`pose_16` a `43,6 deg` : `ARI = 0,725`, `mIoU = 0,544`, `mSym = 0,430`, `F1_b1 = 0,493`).
+    - Moyenne 4 poses sur masque complet (`FULL`) : **`ARI = 0,645` (min `0,580`), `mIoU = 0,500`, `mSym = 0,400`**.
+    - Invariance 3D physique F1-4 entre poses independantes : Pearson `r(|g|) = 0,712..0,749`, `r(s_shadow) = 0,682..0,815`.
+    - Stabilite `V = 1 geo` vs `V = 16 geo` : `cross_ARI = 0,798`, `cross_mSym = 0,649`.
+  - **Vulcan hors-ligne strict** (`cluster/phase4_vulcan.sbatch`, `src/dino_relief/zeroshot_local.py`,
+    `tests/test_vulcan_scripts.py`) : reproduction Phase 4 + E005 de bout en bout sans Modal (`HF_HUB_OFFLINE=1`,
+    fins de ligne LF pures, `module purge`, `PYTHONNOUSERSITE=1`, `python -u -m`, zero `uv run`).
 
 ## Lancement
 
@@ -76,4 +92,11 @@ uv sync
 uv run pytest -v
 uv run python -m dino_relief.cli extract-phase4 --out-dir runs/phase4/packs --n-views 16
 uv run python -m dino_relief.cli eval-phase3 --out-dir runs/phase4/eval_final --packs-dir runs/phase4/packs --dora-dir runs/phase4/duel_v4/feats_v16/feats --wphc-dir runs/phase4/zeroshot_v16 --zs-dir runs/phase4/zeroshot_v16 --zs-weight 1.0 --null-whiten-lam 0.01 --micro-vtag v16 --views 8,1 --modes geo_albedo,geo
+uv run python -u -m dino_relief.cli eval-3d-consistency --pred-pose0 runs/phase4/eval_final/pred_sneakers_d4_v8_geo_albedo.npz --pack-v16 runs/phase4/packs/sneakers_d4_v16.npz --pred-v1 runs/phase4/eval_final/pred_sneakers_d4_v1_geo.npz --pred-v16-geo runs/phase4/eval_final/pred_sneakers_d4_v8_geo.npz --out-json runs/phase4/eval_final/consistency_3d_sneakers.json --poses "0,9,16,75"
+```
+
+Sur le cluster Vulcan (hors-ligne, apres `bash cluster/download_weights_login.sh` sur le noeud de connexion) :
+
+```bash
+sbatch cluster/phase4_vulcan.sbatch
 ```

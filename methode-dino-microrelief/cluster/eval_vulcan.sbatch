@@ -27,4 +27,4 @@ mkdir -p runs
 source "${SLURM_SUBMIT_DIR}/.venv/bin/activate"
 
 # Aucun rtree (OOM > 48 Go sur maillage dense) ni cuSOLVER eigvalsh
-exec python -m dino_relief.cli "$@"
+exec python -u -m dino_relief.cli "$@"

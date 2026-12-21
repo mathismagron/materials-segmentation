@@ -26,4 +26,4 @@ cd "${SLURM_SUBMIT_DIR}"
 mkdir -p runs
 source "${SLURM_SUBMIT_DIR}/.venv/bin/activate"
 
-exec python -m dino_relief.train_duel "$@"
+exec python -u -m dino_relief.train_duel "$@"

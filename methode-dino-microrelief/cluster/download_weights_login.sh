@@ -4,11 +4,18 @@
 # afin que les noeuds de calcul puissent tourner avec HF_HUB_OFFLINE=1.
 set -euo pipefail
 
+module purge
+module load python/3.13
+
+export PYTHONNOUSERSITE=1
 export HF_HOME="${SCRATCH}/hf_cache"
 export TORCH_HOME="${SCRATCH}/torch_cache"
 mkdir -p "${HF_HOME}" "${TORCH_HOME}"
 
-python - <<'PY'
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "${SCRIPT_DIR}/.venv/bin/activate"
+
+python -u - <<'PY'
 import os
 import timm
 
