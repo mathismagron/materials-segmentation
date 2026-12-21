@@ -281,3 +281,166 @@ def test_couverture_q16_complete() -> None:
     carte, conf_px = _projeter_carte_q16(labels, conf, cs, masque)
     assert int((carte[masque] < 0).sum()) == 0
     assert float(conf_px[masque].min()) > 0.0
+
+
+def test_garde_unique_partagee_trois_sous_paquets() -> None:
+    """Verifie qu'un seul singleton GARDE_VERITE controle hybride_unifie, gnn et microrelief."""
+    import hybride_unifie.gnn.garde as g_gnn
+    import hybride_unifie.microrelief.guard as g_mic
+
+    assert g_gnn.GARDE_VERITE is GARDE_VERITE
+    assert g_mic.AUDIT_GUARD is GARDE_VERITE
+    for interdit in ("plate", "plate_test", "straw_hat", "straw_hat_01", "s30_eval", "seed_30001", "seed_30999"):
+        with pytest.raises(RuntimeError):
+            g_gnn.verifier_scene_autorisee(interdit)
+        with pytest.raises(RuntimeError):
+            g_mic.assert_scene_allowed(interdit)
+
+
+def test_recoloration_non_isometrique_3x_invariance_p1() -> None:
+    """Verifie P1 sous recoloration diffuse NON ISOMETRIQUE 2,5x-3x (inversion de luminance + gains asymetriques)."""
+    from hybride_unifie.fusion import recolorer_cache_non_isometrique
+
+    cfg = ConfigDiffusion(tau_merge=0.52)
+    s_orig = _synthetiser_grille(mode="saut_aveugle", n_vues=2, seed=11)
+    s_noniso = recolorer_cache_non_isometrique(s_orig, graine=2026)
+
+    # S'assurer que la recoloration modifie reellement la luminance diffuse de facon non isometrique!
+    rel_diff = float(np.abs(s_noniso["I_cal"] - s_orig["I_cal"]).mean() / max(float(s_orig["I_cal"].mean()), 1e-6))
+    assert rel_diff > 0.15, f"Recoloration trop faible : {rel_diff:.4f}"
+
+    r_orig = resoudre_diffusion_certifiee(s_orig, cfg=cfg, c_illum_prior=s_orig["c_led"])
+    r_noniso = resoudre_diffusion_certifiee(s_noniso, cfg=cfg, c_illum_prior=s_orig["c_led"])
+    assert r_orig["k_pred"] == 2 and r_noniso["k_pred"] == 2
+    gt = (s_orig["x_p"] > 0).astype(np.int32)
+    acc0 = max(float((r_orig["labels_surfels"] == gt).mean()), float((r_orig["labels_surfels"] != gt).mean()))
+    acc1 = max(float((r_noniso["labels_surfels"] == gt).mean()), float((r_noniso["labels_surfels"] != gt).mean()))
+    assert acc0 >= 0.95 and acc1 >= 0.95
+    assert abs(acc0 - acc1) <= 0.02
+
+
+def test_fusion_gnn_physique_noop_homogene_et_split_manquant() -> None:
+    """Verifie que fusionner_gnn_et_physique preserve K=1 et complete un materiau physique oublie par le GNN."""
+    from hybride_unifie.fusion import fusionner_gnn_et_physique
+
+    cfg = ConfigDiffusion(tau_merge=0.52)
+    # 1. Homogene (veines continues) -> strict no-op K=1
+    vein = _synthetiser_grille(mode="veines_lisses", n_vues=3)
+    res_v = resoudre_diffusion_certifiee(vein, cfg=cfg, c_illum_prior=vein["c_led"])
+    carte_k1 = np.zeros_like(vein["carte_surfels"], dtype=np.int32)
+    out_v, k_v, aj_v = fusionner_gnn_et_physique(carte_k1, 1, vein, res_v, cfg, vein["c_led"])
+    assert k_v == 1 and aj_v == [] and np.array_equal(out_v, carte_k1)
+
+    # 2. Deux materiaux fusionnes a tort par le GNN (carte_g == 0 partout) -> split propre vers K=2!
+    s2 = _synthetiser_grille(mode="saut_aveugle", n_vues=2)
+    res_2 = resoudre_diffusion_certifiee(s2, cfg=cfg, c_illum_prior=s2["c_led"])
+    carte_under = np.zeros_like(s2["carte_surfels"], dtype=np.int32)
+    out_2, k_2, aj_2 = fusionner_gnn_et_physique(carte_under, 1, s2, res_2, cfg, s2["c_led"])
+    assert k_2 == 2 and len(aj_2) == 1
+    gt_2d = (s2["x_p"] > 0).astype(np.int32).reshape(s2["carte_surfels"].shape)
+    acc = max(float((out_2 == gt_2d).mean()), float((out_2 != gt_2d).mean()))
+    assert acc >= 0.94
+
+
+def test_corridor_p1_strict_noop_si_k1() -> None:
+    """Verifie que raffiner_corridor_multivues_p1 est un strict no-op quand K <= 1 (aucun chargement scene/EXR)."""
+    from hybride_unifie.fusion import raffiner_corridor_multivues_p1
+
+    carte = np.zeros((16, 16), dtype=np.int32)
+    masque = np.ones((16, 16), dtype=bool)
+    # Scene fictive : ne doit jamais etre ouverte car K <= 1 sort immediatement!
+    out = raffiner_corridor_multivues_p1(
+        carte,
+        masque,
+        jeu="inexistant",
+        objet="scene_fictive_k1",
+        tier="d8",
+        n_vues=8,
+        gains_led=np.ones(30, dtype=np.float32),
+        c_illum=np.ones(3, dtype=np.float32),
+        cfg=ConfigDiffusion(),
+    )
+    assert np.array_equal(out, carte)
+
+
+def test_scripts_vulcan_hors_ligne_et_lf_pur() -> None:
+    """Verifie la conformite stricte Vulcan hors-ligne des scripts dans `cluster/` (LF pur, zero uv/modal/rtree)."""
+    cluster_dir = Path(__file__).resolve().parents[1] / "cluster"
+    sbatch = cluster_dir / "hybride_unifie_vulcan.sbatch"
+    dl = cluster_dir / "download_weights_login.sh"
+    assert sbatch.is_file() and dl.is_file()
+
+    for p in (sbatch, dl):
+        raw = p.read_bytes()
+        assert b"\r\n" not in raw, f"Fin de ligne CRLF detectee dans {p.name}"
+        txt = raw.decode("utf-8")
+        assert "PYTHONNOUSERSITE=1" in txt
+        assert "module purge" in txt
+        assert "uv run" not in txt
+        assert "modal run" not in txt
+
+    sb_txt = sbatch.read_text(encoding="utf-8")
+    for req in (
+        "--account=aip-hervete",
+        "--mem=64G",
+        "HF_HUB_OFFLINE=1",
+        "TRANSFORMERS_OFFLINE=1",
+        "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True",
+        "python -u -m hybride_unifie.cli champion",
+    ):
+        assert req in sb_txt, f"Directive Vulcan manquante : {req}"
+
+
+def test_microrelief_stencil_4pt_protege_bande_fine() -> None:
+    """Verifie que _post_merge_continuous_micro_4pt ne fusionne pas une bande fine sans anneaux 4-5 sauts."""
+    from hybride_unifie.microrelief.photometry import PhotometricRegions
+    from hybride_unifie.microrelief.rag_multimaterial import (
+        MultiMaterialCalibConfig,
+        _post_merge_continuous_micro_4pt,
+    )
+
+    # Chaine 1D : cluster 0 large (6 noeuds 0..5) adjacent a cluster 1 fin (2 noeuds 6..7, pas de 4-5 sauts!)
+    n = 8
+    edges = np.array([[i, i + 1] for i in range(n - 1)], dtype=np.int32)
+    b = 4
+    feat = np.zeros((n, 4), dtype=np.float32)
+    # Cluster 0 et cluster 1 ont des vecteurs proches a la couture (flou DINOv2) mais distincts globalement
+    feat[:6] = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float32)
+    feat[6] = np.array([0.99, 0.141, 0.0, 0.0], dtype=np.float32)  # proche a la couture
+    feat[7] = np.array([0.80, 0.60, 0.0, 0.0], dtype=np.float32)   # distinct au coeur
+    feat = feat / np.linalg.norm(feat, axis=1, keepdims=True)
+
+    reg = PhotometricRegions(
+        name="bande_fine_test",
+        n_regions=n,
+        n_bins=b,
+        bin_centers_deg=np.array([5.0, 12.0, 22.0, 35.0], dtype=np.float64),
+        areas=np.full(n, 100.0, dtype=np.float32),
+        centers_3d=np.zeros((n, 3), dtype=np.float64),
+        normals_reg=np.tile(np.array([[0.0, 0.0, 1.0]], dtype=np.float64), (n, 1)),
+        edges=edges,
+        edge_lengths=np.ones(len(edges), dtype=np.float32),
+        spec_mean=np.zeros((n, 2, b, 3), dtype=np.float64),
+        spec_var=np.full((n, 2, b), 1e-4, dtype=np.float64),
+        spec_cnt=np.ones((n, 2, b), dtype=np.int32),
+        sat_cnt=np.zeros((n, 2, b), dtype=np.int32),
+        tot_cnt=np.ones((n, 2, b), dtype=np.int32),
+        sat_rate=np.zeros((n, 2, b), dtype=np.float64),
+        chi_spec=np.full((n, 2, 2), np.nan, dtype=np.float64),
+        chi_w=np.zeros((n, 2), dtype=np.float64),
+        rho_rgb=np.full((n, 3), 0.5, dtype=np.float64),
+        rho_lab=np.zeros((n, 3), dtype=np.float64),
+        sigma_scene=0.05,
+        sigma_diff_rel=0.05,
+        gains_led=np.ones(30, dtype=np.float64),
+        region_map=np.arange(n, dtype=np.int32).reshape(1, n),
+        mask_crop=np.ones((1, n), dtype=bool),
+        mask_full=np.ones((1, n), dtype=bool),
+        bbox=(0, 1, 0, n),
+        shape_full=(1, n),
+        micro_feat=feat,
+    )
+    lab_in = np.array([0, 0, 0, 0, 0, 0, 1, 1], dtype=np.int32)
+    cfg = MultiMaterialCalibConfig(tau_spec=2.0, tau_sat=0.85, tau_chi=2.4, tau_micro=0.08)
+    lab_out = _post_merge_continuous_micro_4pt(reg, lab_in, cfg)
+    assert int(lab_out.max()) + 1 == 2, "Une bande fine (< 4 sauts) ne doit jamais etre fusionnee sans stencil 4-points"

@@ -135,7 +135,9 @@ def evaluer_carte(
         "k_gt": k_gt,
         "couverture_masque": couv_masque,
         "couverture_gt": couv_gt,
+        "n_gt_hors_masque": int((gt_annote & (pred < 0)).sum()),
         "n_pixels_annote": n_annote,
+        "n_exclus_255": int((gt_arr == 255).sum()),
         "iou_par_groupe": {str(k): float(v) for k, v in iou_par_groupe.items()},
         "classes_cles": cles_iou,
     }

@@ -18,7 +18,7 @@ import sys
 from typing import Any
 
 SCENES_INTERDITES: frozenset[str] = frozenset({"plate", "straw_hat"})
-_RE_SEED_S30 = re.compile(r"(?:^|[^0-9])(30[0-9]{3})(?:[^0-9]|$)")
+_RE_SEED_S30 = re.compile(r"(?:^|[^0-9])(30(?:00[1-9]|0[1-9][0-9]|[1-9][0-9]{2}))(?:[^0-9]|$)")
 _RE_S30_LOT = re.compile(r"(?:^|[/\\_-])s30(?:[/\\_-]|$)")
 
 
@@ -26,7 +26,12 @@ def verifier_scene_autorisee(nom: str) -> None:
     """Refuse immediatement toute reference aux scenes fermees (plate, straw_hat, S30)."""
     norm = str(nom).strip().lower().replace("\\", "/")
     for interdite in SCENES_INTERDITES:
-        if interdite == norm or f"/{interdite}/" in f"/{norm}/":
+        if (
+            interdite == norm
+            or norm.startswith(f"{interdite}_")
+            or f"/{interdite}/" in f"/{norm}/"
+            or f"/{interdite}_" in f"/{norm}/"
+        ):
             raise RuntimeError(f"Acces interdit a une scene fermee : {nom}")
     if _RE_S30_LOT.search(norm) or _RE_SEED_S30.search(norm):
         raise RuntimeError(f"Acces interdit au lot reserve S30 (graines 30001-30999) : {nom}")
@@ -35,7 +40,13 @@ def verifier_scene_autorisee(nom: str) -> None:
 def _est_chemin_interdit_permanent(texte: str) -> bool:
     norm = texte.replace("\\", "/").lower()
     for interdite in SCENES_INTERDITES:
-        if f"/{interdite}/" in norm or norm.endswith(f"/{interdite}") or norm == interdite:
+        if (
+            f"/{interdite}/" in norm
+            or f"/{interdite}_" in norm
+            or norm.endswith(f"/{interdite}")
+            or norm == interdite
+            or norm.startswith(f"{interdite}_")
+        ):
             return True
     if _RE_S30_LOT.search(norm):
         return True
@@ -73,6 +84,25 @@ class _GardeVerite:
     def verite_open_count(self) -> int:
         return len(self.ouvertures_verite)
 
+    @property
+    def ouvertures(self) -> list[str]:
+        return self.ouvertures_verite
+
+    @property
+    def verite_opens(self) -> list[str]:
+        return self.ouvertures_verite
+
+    def reset_counters(self) -> None:
+        self.ouvertures_verite.clear()
+        self.ouvertures_interdites.clear()
+
+    def check_path(self, brut: Any, *, check_verite: bool | None = None) -> None:
+        v = self.actif if check_verite is None else check_verite
+        self._verifier_chemin(brut, verifier_verite=v)
+
+    def verifier_chemin(self, brut: Any) -> None:
+        self._verifier_chemin(brut, verifier_verite=self.actif)
+
     def _verifier_chemin(self, brut: Any, verifier_verite: bool = True) -> None:
         if brut is None or isinstance(brut, (int, float, bool)):
             return
@@ -88,8 +118,19 @@ class _GardeVerite:
             raise RuntimeError(f"Fuite verite/ detectee hors notation : {texte}")
 
     def _hook(self, event: str, args: tuple[Any, ...]) -> None:
-        if event in ("open", "os.listdir", "os.scandir", "os.stat", "pathlib.Path.glob") and args:
+        if event in (
+            "open",
+            "os.listdir",
+            "os.scandir",
+            "os.stat",
+            "os.lstat",
+            "glob.glob",
+            "pathlib.Path.glob",
+            "shutil.copyfile",
+        ) and args:
             self._verifier_chemin(args[0], verifier_verite=self.actif)
+            if event == "shutil.copyfile" and len(args) > 1:
+                self._verifier_chemin(args[1], verifier_verite=self.actif)
 
     def _envelopper(self, module_nom: str, attr: str) -> None:
         mod = sys.modules.get(module_nom)
@@ -120,6 +161,14 @@ class _GardeVerite:
             ("matplotlib.image", "imread"),
         ):
             self._envelopper(mod_nom, attr)
+        for mod_nom, attr in (
+            ("cv2", "imread"),
+            ("imageio", "imread"),
+            ("imageio.v2", "imread"),
+            ("imageio.v3", "imread"),
+        ):
+            if mod_nom in sys.modules:
+                self._envelopper(mod_nom, attr)
 
     def _restaurer_enveloppes(self) -> None:
         for mod, attr, orig in reversed(self._sauvegardes):

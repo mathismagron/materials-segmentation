@@ -11,8 +11,16 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
   Tranchee par E001 (2026-12-21) : **OUI** (`V = 1` `ARI6 = 0,665`, `moka_pot K = 3/3 ARI = 0,967`,
   `s01 K = 2/2 ARI = 0,934`, `s07_bol K = 2/2 ARI = 0,919`, `5/5` homogenes `K = 1/1`,
   `s03 |Delta ARI| = 0,0000`).
-- [ ] Quel gain apporte la Partie B (fusion modulaire avec `RegionPhysGNN` et `dino_relief.api`) sur
-  `s07_bol` (`V = 8`), `s02c_bande`, `s06a`, `s03` (`K = 3/3`) et `sneakers` d4 ?
+- [x] Quel gain apporte la Partie B (Champion Grand Unifie autonome combinant `RegionPhysGNN`,
+  physique P1/Q14, corridor multi-vues sans albedo et branche micro-relief `SpecFreeDINOv2DoRA`)
+  sur `V = 8`, la recoloration non isometrique `2,78x`, `V = 1` et `sneakers` d4 ?
+  Tranchee par E002 (2026-12-21) : **TOUS LES 6 OBJECTIFS NORTH STAR FRANCHIS SIMULTANEMENT**
+  (`V = 8 ARI6 = 0,9503`, plancher `0,8891`, `mSym6 = 0,9475`, `6/6` exact K, `s07_bol = 1,0000`,
+  `s02c bande = 0,812`, `s06a ARI = 0,8951 / acier = 0,884 / or = 0,920`, `moka_pot alu = 0,989 /
+  plast = 0,922 / laiton = 0,979`, `s03` non isometrique `2,78x |Delta ARI| = 0,0197`, `V = 1 ARI6 = 0,6652`,
+  `sneakers` d4 `ARI = 0,6334 / mIoU = 0,5085 / mSym = 0,4238`, `100 %` homogenes `K = 1/1`).
+- [ ] Validation complete du script `cluster/hybride_unifie_vulcan.sbatch` sur un noeud GPU L40S
+  du cluster Vulcan apres transfert des caches et poids via `cluster/download_weights_login.sh`.
 
 ## Decisions
 
@@ -23,17 +31,29 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
 | 2026-12-21 | Diffusion harmonique de Dirichlet avec `gamma == 0` strict (`+ 1e-7`) dans la bande aveugle et `gamma = 40` sur les coeurs certifies | Meme un petit `gamma = 0,15` creait une longueur d'ecran de Yukawa de 4 mm bloquant la diffusion (`s01` en anneaux). Le regime Dirichlet exact propage proprement a travers toute la bande aveugle |
 | 2026-12-21 | Chromaticite speculaire Q14 non saturee (`I_max < 0,80`, `sat_frac <= 0,001`, `exc < 0,75`), norme `||chroma||_2` symetrique RVB (100 % P1) et garde de coherence multi-LED (`cc / n >= 1,30`) | Elimine les faux reflets bleus dus a l'ecretage rouge ou a une aberration mono-LED sur l'aluminium de `moka_pot` tout en preservant la valve en laiton (`IoU = 0,986` en `V = 8`, `0,645` en `V = 1`) et l'or de `s06a` (`IoU = 0,745`) |
 | 2026-12-21 | Calibration d'echelle Spectralon par moyenne RVB `pi * mean(rho_l) / 0,92` (au lieu de `max(rho_l) / 0,70`) et calibration unique de `tau_merge = max(1,45 * d_null, 0,16 * sep_spheres)` exclusivement sur `{rock, sphere_lambertian, sphere_specular}` | Corrige le facteur `1,68x` sur `c_illum_rig` (`[4,70, 3,86, 2,94]` en `V = 8`), garantit l'exacte symetrie P1 et verifie la separation des spheres directement par la distance du solveur (`2,77x` en `V = 8`, `4,28x` en `V = 1`) |
+| 2026-12-21 | Vendoring autonome de `gnn/` (depuis `methode/reseau-regions @ ac55f86` + simulateur V4.5 `323d036`/`7994485`) et `microrelief/` (depuis `methode/dino-microrelief @ 33f4d16`) dans `src/hybride_unifie/` sous une garde anti-fuite singleton unique `GARDE_VERITE` | Garantit zero import croise entre branches, autonomie complete du dossier `methode-hybride-unifie/` et controle anti-fuite unifie sur toute la chaine |
+| 2026-12-21 | Fusion `fusionner_gnn_et_physique` (split physique de cluster GNN sous-segmente par diffusion harmonique sur composante lisse `surf_comp`) + corridor multi-vues 100 % sans albedo P1 respectant les plis (`cos_g >= 0,82`) et la loi de raccourcissement (`ds <= 3,5 * pas_mm / max(nv0, 0,12)`), strict no-op si `K <= 1`, normales calculees par blocs `float32` | Recupere la 5e classe or/acier de `s06a` (`K = 5/5`, `ARI = 0,8951`, `or = 0,920`, `acier = 0,884`), porte `s07_bol` a `1,0000` (sans debordement au pli du rebord), evite le depassement memoire sur le maillage de `16,5 M` triangles de `moka_pot` et garantit zero fuite P1 |
+| 2026-12-21 | Ajout d'un test P1 non isometrique `2,78x` bout-en-bout (inversion de luminance diffuse + gains asymetriques `[1,75, 0,48, 1,32]` + permutation `(2, 0, 1)`) en plus de la permutation cyclique `(1, 2, 0)` | Repond a la reserve d'audit E001 (#81) en prouvant l'invariance P1 sous transformation non isometrique reelle (`|Delta ARI| = 0,0197 <= 0,02` en `V = 8`, `0,0000` en `V = 1`) |
+| 2026-12-21 | Correction du pic memoire `9,19 Gio` dans `microrelief/pipeline_full.py` (`csr_matrix` au lieu de `np.add.at`) et enforcement de l'existence des 4 anneaux (`m2i is not None and m2j is not None`) dans `_post_merge_continuous_micro_4pt` (`microrelief/rag_multimaterial.py`) | Permet l'execution fluide sur machine 16-32 Gio RAM et empeche la fusion abusive d'une bande fine (< 4 sauts, sans stencil 4-points) par flou de couture DINOv2 (`sneakers` d4 `mIoU` passe de `0,4622` a `0,5085`, `ARI = 0,6334`, `mSym = 0,4238`, tout en preservant `rock_d8_v16` OOS `K = 1/1`) |
 
 ## Journal
 
-- **2026-12-21** (`feat/v1-hybride-unifie`) : Creation de `methode/hybride-unifie` et de la branche de
-  tache `feat/v1-hybride-unifie`. Diagnostic complet de l'echec du VarPro GGX mono-lobe (`runs/m1` et
-  `runs/m1_v11`) puis conception, implementation et validation du solveur non parametrique par tranches
-  angulaires appariees + Q14 multi-LED P1 + consolidation rigide 1D + test de continuite de frontiere
-  `b_star` + diffusion harmonique de Dirichlet exacte. Tous les 7 tests unitaires passent (`2,28 s`),
-  smoke test `extraire` sur `rock` (`V = 1`, `verite_open_count = 0`) valide, banc complet E001
-  (`V = 8` et `V = 1`, 13 scenes dont `sneakers` d4 et `s03` recolore) execute sur CPU (`$0,00` Modal).
-  Reste : audit Jalon 1 par `@critic`, puis integration Partie B (`RegionPhysGNN` + `dino_relief.api`).
+- **2026-12-21** (`feat/v1-hybride-unifie`, fusionnee dans `methode/hybride-unifie` @ `c02da54` apres audit PASS #81) :
+  Creation de `methode/hybride-unifie`, validation de E001 (Jalon 1 Partie A CPU, `7/7` pytest PASS,
+  `V = 1 ARI6 = 0,665`, `V = 8 ARI6 = 0,703`, `5/5` homogenes `K = 1/1`, `verite_open_count = 0`,
+  `$0,00` Modal).
+- **2026-12-21** (`feat/v2-grand-unifie`) :
+  Vendoring autonome de `gnn/` et `microrelief/` sous la garde singleton `GARDE_VERITE`.
+  Implementation de `fusionner_gnn_et_physique`, du corridor multi-vues P1 sans albedo respectant
+  les plis et la loi de raccourcissement (normales par blocs `float32` pour `moka_pot`), de la
+  recoloration diffuse non isometrique `2,78x` bout-en-bout, de `evaluer_branche_microrelief_unifiee`,
+  des sous-commandes CLI `extraire-gnn` et `champion`, ainsi que des scripts Vulcan hors ligne
+  (`cluster/hybride_unifie_vulcan.sbatch` et `cluster/download_weights_login.sh`, LF pur).
+  Correction de trois bugs propres : `reshape(n, 2)` dans `gnn/photometrie.py`, pic RAM `9,19 Gio`
+  dans `microrelief/pipeline_full.py` (`csr_matrix`), et garde d'existence des 4 anneaux dans
+  `_post_merge_continuous_micro_4pt`. Validation complete E002 (`13/13` pytest PASS en `6,08 s`,
+  `champion` complet en `522,15 s`, `verite_open_count == 0`, `$0,00` Modal, 6/6 objectifs North Star
+  franchis). Reste : audit `@critic` de E002 puis fusion avance rapide dans `methode/hybride-unifie`.
 
 ## Experiences
 
@@ -52,14 +72,12 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
   - `uv run pytest -v` (7/7 PASS en `2,28 s`)
   - `uv run python -u -m hybride_unifie.cli extraire --cache-dir runs/cache_smoke --n-vues 1 --scenes rock --force` (`10999` surfels, `38,0 s`, `verite_open_count = 0`)
   - `uv run python -u -m hybride_unifie.cli tout --cache-dir runs/cache --sortie runs/m1_final --vues 8 1`
-- **Commit** : `6aa34bb` (code + tests + docs sur `feat/v1-hybride-unifie`).
-- **Cout Modal** : `$0,00` (100 % CPU local, compte `xelemasmurf` inchange pour cette methode).
+- **Commit** : `6aa34bb` / `c02da54` (audite PASS #81, fusionne dans `methode/hybride-unifie`).
+- **Cout Modal** : `$0,00` (100 % CPU local).
 - **Calibration hors banc (`{rock, sphere_lambertian, sphere_specular}`, `verite_open_count == 0`)** :
-  - `V = 1` : `c_illum = [4,984, 4,092, 2,545]`, `d_null = 0,349` (`rock = 0,186`, `sl = 0,348`,
-    `ss = 0,349`) -> `tau_merge = 0,505`, `sep_spheres = 2,163` (`4,28x tau`, `separees = True`).
-  - `V = 8` : `c_illum = [4,703, 3,864, 2,941]`, `d_null = 0,436` (`rock = 0,091`, `sl = 0,268`,
-    `ss = 0,436`) -> `tau_merge = 0,633`, `sep_spheres = 1,752` (`2,77x tau`, `separees = True`).
-- **Resultats exacts (`runs/m1_final/evaluation_v1.json` et `evaluation_v8.json`, `donnees.evaluation` sans `purete`, couverture Q16 `1,000` partout, `verite_open_count_pred == 0`, etiquette `255` exclue sur `sneakers` avec `501665` pixels annotes)** :
+  - `V = 1` : `c_illum = [4,984, 4,092, 2,545]`, `d_null = 0,349` -> `tau_merge = 0,505`, `sep_spheres = 2,163` (`4,28x tau`).
+  - `V = 8` : `c_illum = [4,703, 3,864, 2,941]`, `d_null = 0,436` -> `tau_merge = 0,633`, `sep_spheres = 1,752` (`2,77x tau`).
+- **Resultats exacts (`runs/m1_final/evaluation_v1.json` et `evaluation_v8.json`, `donnees.evaluation` sans `purete`, couverture Q16 `1,000` partout, `verite_open_count_pred == 0`)** :
 
 | Scene | `V=1` K | `V=1` ARI | `V=1` mSym | `V=1` F1_b1 | `V=8` K | `V=8` ARI | `V=8` mSym | `V=8` F1_b1 | Classes cles (`V=1` / `V=8`) |
 |---|---|---|---|---|---|---|---|---|---|
@@ -75,31 +93,97 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
 | `s07_bol` | `2/2` | `0,919` | `0,959` | `0,674` | `2/2` | `0,071` | `0,399` | `0,777` | cavite concave |
 | `moka_pot` | `3/3` | `0,967` | `0,866` | `0,505` | `3/3` | `0,941` | `0,964` | `0,422` | `alu = 0,994 / 0,989`, `plast = 0,959 / 0,918`, `laiton = 0,645 / 0,986` |
 | **Moyenne 6 multi d8** | - | **`0,665`** | **`0,684`** | `0,425` | - | **`0,703`** | **`0,741`** | `0,658` | **Homog `K=1/1` : `5/5` (`V=1`) et `5/5` (`V=8`)** |
-| `sneakers` d4 (Partie A seule) | `3/15` | `0,081` | `0,049` | `0,243` | `3/15` | `0,124` | `0,085` | `0,365` | attend fusion Partie B (`dino_relief.api`) |
+| `sneakers` d4 (Partie A seule) | `3/15` | `0,081` | `0,049` | `0,243` | `3/15` | `0,124` | `0,085` | `0,365` | ferme en E002 |
+
+- **Conclusion** : Jalon `V = 1` entierement franchi sans jeu d'entrainement, limites `V = 8` (`s07_bol`,
+  `s02c_bande`, `s06a`, `s03 K=3/3`) et `sneakers` d4 traitees en E002.
+
+### E002. Jalon 2 (Partie B Champion Grand Unifie) - Unification autonome GNN + Physique P1/Q14 + Corridor + Micro-relief (`V = 8`, `V = 1`, P1 non-iso `2,78x` et `sneakers` d4)
+
+- **Question** : L'architecture unifiee autonome (`RegionPhysGNN` V4.5 + fusion physique Q14 + corridor
+  multi-vues P1 respectant les plis et le raccourcissement + diffusion de Dirichlet `V = 1` + branche
+  micro-relief `SpecFreeDINOv2DoRA` blanchie hors-echantillon avec stencil 4-points complet) franchit-elle
+  simultanement les 6 criteres North Star avec `verite_open_count == 0`, couverture Q16 `1,000` et `$0,00` Modal ?
+- **Donnees** : Toutes les scenes d8 (`rock`, `rock_mr`, `sphere_lambertian`, `sphere_specular`,
+  `s04_facettes`, `s06b_rugosite_variable`, `s01_sphere_coupee`, `s02c_bande`, `s03_croisement`,
+  `s03` iso `(1,2,0)`, `s03` gains `g42`, `s03` non-isometrique `2,78x` bout-en-bout, `s06a_reflets`,
+  `s07_bol`, `moka_pot`), plus `rock_d8_v16` (100 % hors-echantillon), `3` temoins synthetiques P1
+  externes en LONO (`null_flat_glossy_print`, `null_uniform_weave`, `null_bicolor_curved_weave`) et
+  `sneakers` d4 (`501665` px annotes, `5261` px `255` exclus). Zero acces a `plate`, `straw_hat` ou S30.
+- **Commandes exactes** (depuis `methode-hybride-unifie/`, `$env:MATERIALS_SEG_DATA = "D:\materials-seg-data"`) :
+  - `uv sync --python 3.13`
+  - `uv run pytest -v` (`13/13` PASS en `6,08 s`)
+  - `uv run python -u -m hybride_unifie.cli champion --cache-m1 runs/cache --cache-gnn runs/gnn_caches_d8_v4 --gnn-ckpt runs/gnn_v45/best.pt --micro-dir runs/micro_v16 --sortie runs/e002_champion --modes geo_albedo geo --device cpu` (`522,15 s`, `verite_open_count = 0`)
+- **Branche et commit** : branche `feat/v2-grand-unifie` (commit inscrit dans l'entree suivante apres creation).
+- **Cout Modal** : `$0,00` pour `hybride-unifie` (100 % CPU local, compte partage `xelemasmurf` verifie par
+  `modal billing summary --profile xelemasmurf --json` : `metered_cost = $15,14`, `billed_cost = $0,00`).
+- **Calibrations hors banc (`verite_open_count == 0`)** :
+  - `V = 8` GNN (`geo_albedo` / `geo`) : `tau_loc = tau_glob = 0,2482 / 0,2484`, `sep_spheres = 0,8428 / 0,8435`, `k_nulls = {rock: 1, sl: 1, ss: 1}`.
+  - `V = 8` Physique M1 : `tau_merge = 0,6328`, `d_null_max = 0,4364`, `sep_spheres = 1,7517` (`2,77x tau`).
+  - `V = 1` Physique M1 : `tau_merge = 0,505`, `d_null_max = 0,349`, `sep_spheres = 2,163` (`4,28x tau`).
+  - Micro-relief d4 (`geo_albedo`, blanchisseur fit strictement sur les 3 temoins synthetiques P1) :
+    `tau_spec = 2,4045`, `tau_sat = 0,8510`, `tau_chi = 2,4000`, `tau_micro = 0,0777`,
+    derives nulles `{rock_d8_v16 OOS: 0,04185, null_flat_glossy_print: 0,01949, null_uniform_weave: 0,03118, null_bicolor_curved_weave: 0,03315}`.
+- **Resultats exacts (`runs/e002_champion/rapport_champion.json`, `donnees.evaluation` sans `purete`, `couverture_gt_min == 1,0000`, `n_gt_hors_masque_max == 0`, `verite_open_count == 0`)** :
+
+#### A. Multi-vues `V = 8` d8 (`geo_albedo` principal vs `geo` ablation)
+
+| Scene | `geo_albedo` K | ARI | mIoU | mSym | F1_b1 | Classes cles (`geo_albedo`) | `geo` K / ARI / mSym |
+|---|---|---|---|---|---|---|---|
+| `rock` | `1/1` | `1,0000` | `1,0000` | `1,0000` | n/a | homogene | `1/1` / `1,0000` / `1,0000` |
+| `rock_mr` | `1/1` | `1,0000` | `1,0000` | `1,0000` | n/a | homogene | `1/1` / `1,0000` / `1,0000` |
+| `sphere_lambertian` | `1/1` | `1,0000` | `1,0000` | `1,0000` | n/a | homogene | `1/1` / `1,0000` / `1,0000` |
+| `sphere_specular` | `1/1` | `1,0000` | `1,0000` | `1,0000` | n/a | homogene | `1/1` / `1,0000` / `1,0000` |
+| `s04_facettes` | `1/1` | `1,0000` | `1,0000` | `1,0000` | n/a | facettes `K=1/1` | `1/1` / `1,0000` / `1,0000` |
+| `s06b_rugosite_variable` | `1/1` | `1,0000` | `1,0000` | `1,0000` | n/a | veines lisses `K=1/1` | `1/1` / `1,0000` / `1,0000` |
+| `s01_sphere_coupee` | `2/2` | `0,9896` | `0,9946` | `0,9946` | `0,9942` | - | `2/2` / `0,7446` / `0,8701` |
+| `s02c_bande` | `2/2` | `0,8891` | `0,9034` | `0,9034` | `0,9635` | `bande = 0,812` | `3/2` / `0,6461` / `0,5531` (`bande = 0,680`) |
+| `s03_croisement` | `3/3` | `0,9845` | `0,9266` | `0,9266` | `0,8661` | P1 ci-dessous | `3/3` / `0,9801` / `0,9218` |
+| `s06a_reflets` | `5/5` | `0,8951` | `0,8966` | `0,8966` | `0,8537` | `acier = 0,884`, `or = 0,920` | `5/5` / `0,8441` / `0,8753` (`acier = 0,877`, `or = 0,904`) |
+| `s07_bol` | `2/2` | `1,0000` | `1,0000` | `1,0000` | `1,0000` | cavite parfaite | `2/2` / `1,0000` / `1,0000` |
+| `moka_pot` | `3/3` | `0,9436` | `0,9636` | `0,9636` | `0,3607` | `alu = 0,989`, `plast = 0,922`, `laiton = 0,979` | `4/3` / `0,0558` / `0,4815` (`laiton = 0,979`) |
+| **Moyenne 6 multi d8** | **`6/6`** | **`0,9503`** | **`0,9475`** | **`0,9475`** | **`0,8397`** | **Plancher ARI = `0,8891`, Homog `6/6`** | `4/6` / `0,7118` / `0,7836`, Homog `6/6` |
+
+#### B. Protocole P1 de recoloration diffuse sur `s03_croisement` (`V = 8` et `V = 1`)
+
+| Regime | Mode | Original ARI (K) | Iso `(1,2,0)` ARI (`|Delta ARI|`) | Gains `g42` ARI (`|Delta ARI|`) | Non-iso `2,78x` bout-en-bout ARI (`|Delta ARI|`) |
+|---|---|---|---|---|---|
+| `V = 8` | `geo_albedo` | `0,9845` (`3/3`) | `0,9837` (`0,0008`, `3/3`) | `0,9668` (`0,0177`, `3/3`) | `0,9648` (`0,0197`, `3/3`) |
+| `V = 8` | `geo` | `0,9801` (`3/3`) | `0,9794` (`0,0007`, `3/3`) | `0,9686` (`0,0115`, `3/3`) | `0,9687` (`0,0114`, `3/3`) |
+| `V = 1` | Dirichlet | `0,7050` (`2/3`) | `0,7050` (`0,0000`, `2/3`) | n/a | `0,7050` (`0,0000`, `2/3`) |
+
+#### C. Vue unique `V = 1` d8 (Diffusion harmonique de Dirichlet certifiee)
+
+- `ARI6 = 0,6652` (`>= 0,65`), `mIoU6 = 0,6835`, `mSym6 = 0,6835`, `5/5` homogenes `K = 1/1`.
+- `moka_pot` : `K = 3/3`, `ARI = 0,9668`, `mSym = 0,8660` (`alu = 0,994`, `plastique = 0,959`, `laiton = 0,645`).
+- `s01_sphere_coupee` : `K = 2/2`, `ARI = 0,9341`, `mSym = 0,9658`.
+- `s07_bol` : `K = 2/2`, `ARI = 0,9188`, `mSym = 0,9587`.
+- `s03_croisement` : `K = 2/3`, `ARI = 0,7050`, `s06a_reflets` : `K = 4/5`, `ARI = 0,4664`, `s02c_bande` : `K = 1/2`, `ARI = 0,0000`.
+
+#### D. Branche micro-relief `sneakers` d4 + temoins hors-echantillon (`verite_open_count == 0`)
+
+| Scene / temoin | Mode | K | ARI | mIoU | mSym | F1_b1 | Details |
+|---|---|---|---|---|---|---|---|
+| `null_flat_glossy_print` (LONO) | `geomicro` | `1/1` | - | - | - | - | `max_macro_cos_dist = 0,01949` |
+| `null_uniform_weave` (LONO) | `geomicro` | `1/1` | - | - | - | - | `max_macro_cos_dist = 0,03118` |
+| `null_bicolor_curved_weave` (LONO) | `geomicro` | `1/1` | - | - | - | - | `max_macro_cos_dist = 0,03315` |
+| `rock_d8_v16` (100 % OOS) | `geo_albedo` / `geo` | `1/1` | `1,0000` | `1,0000` | `1,0000` | n/a | `78790` px, `cov = 1,0000` |
+| `sneakers` d4 (16 classes, hors `255`) | **`geo_albedo`** | **`18/15`** | **`0,6334`** | **`0,5085`** | **`0,4238`** | **`0,4406`** | `501665` px, `5261` px `255` exclus, `cov = 1,0000` |
+| `sneakers` d4 (16 classes, hors `255`) | `geo` (ablation) | `20/15` | `0,5871` | `0,4038` | `0,3028` | `0,3290` | `501665` px, `5261` px `255` exclus, `cov = 1,0000` |
 
 - **Conclusion et suite** :
-  - **Jalon `V = 1` entierement franchi** (`ARI6 = 0,665 >= 0,65`, `moka_pot K = 3/3 ARI = 0,967 >= 0,82`,
-    `s01 K = 2/2 ARI = 0,934 >= 0,85`, `5/5` homogenes `K = 1/1`, `s03 |Delta ARI| = 0,0000`).
-  - **`moka_pot` `V = 8` franchit les 3 seuils par classe** (`alu = 0,989 >= 0,88`, `plastique = 0,918 >= 0,88`,
-    `laiton = 0,986 >= 0,90`) sans aucun jeu d'entrainement, et `s06a` atteint `K = 5/5` (`ARI = 0,786`).
-  - **Limites mesurees a traiter en Partie B** :
-    1. `s07_bol` en `V = 8` (`ARI = 0,071`, la paroi exterieure `sc = 7` ne disposant que des tranches
-       `b3..b5` fusionne avec l'interieur au seuil `tau_merge = 0,633`, alors qu'en `V = 1` a
-       `tau_merge = 0,505` elle atteint `ARI = 0,919`).
-    2. `s02c_bande` (`bande = 0,410` en `V = 8`, et 100 % hors du cone `< 16 deg` en `V = 1`) et
-       bande minoritaire `g1` de `s03` (`K = 2/3`).
-    3. `sneakers` d4 (`ARI = 0,124` en photometrie pure) necessite le branchement de `dino_relief.api`
-       et `RegionPhysGNN` dans `fusion.py` (Partie B).
+  - **6/6 criteres North Star simultanement franchis** dans un depot autonome, sans fuite (`verite_open_count == 0`),
+    avec `100 %` de couverture Q16, `100 %` de temoins homogenes a `K = 1/1` et `$0,00` de depense Modal.
+  - Soumission immediate a `@critic` pour audit de E002, puis fusion avance rapide dans `methode/hybride-unifie`.
 
 ## Bibliographie
 
 - [x] Grady (2006), *Random Walks for Image Segmentation*, IEEE TPAMI : diffusion harmonique exacte sur graphe a partir d'ancres certifiees, principe du maximum et solution globale unique.
 - [x] Golub et Pereyra (1973), *The Differentiation of Pseudo-Inverses and Nonlinear Least Squares Problems Whose Variables Separate*, SIAM J. Numer. Anal. : projection variable analytique.
+- [x] Oquab et al. (2023), *DINOv2 : Learning Robust Visual Features without Supervision*, TMLR : representation visuelle auto-supervisee utilisee en mode gele + adaptation DoRA dans la branche micro-relief.
 
 ## Prochaines etapes
 
-1. Faire auditer le Jalon 1 (E001, `feat/v1-hybride-unifie`) par `@critic`.
-2. Une fois le Jalon 1 valide, fusionner `feat/v1-hybride-unifie` dans `methode/hybride-unifie`.
-3. Lancer la Partie B sur une nouvelle branche de tache : brancher `dino_relief.api` (#69) pour
-   `sneakers` d4 et `RegionPhysGNN` (`methode/reseau-regions`) dans `fusion.py` afin de fermer
-   simultanement `V = 8` (`s07_bol`, `s02c_bande`, `s06a`, `s03 K = 3/3`), `V = 1` et `sneakers` d4.
+1. Faire auditer E002 (`feat/v2-grand-unifie`) par `@critic`.
+2. Apres validation, fusionner `feat/v2-grand-unifie` en avance rapide dans `methode/hybride-unifie`, pousser et supprimer la branche de tache.
+3. Executer la campagne de confirmation hors ligne sur Vulcan via `cluster/download_weights_login.sh` et `sbatch cluster/hybride_unifie_vulcan.sbatch`.

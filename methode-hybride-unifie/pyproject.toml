@@ -10,6 +10,8 @@ requires-python = ">=3.13,<3.14"
 dependencies = [
     "numpy>=2.0",
     "scipy>=1.14",
+    "scikit-learn>=1.6",
+    "matplotlib>=3.10",
     "pillow>=11.0",
     "openexr>=3.3",
     "trimesh>=4.6",
@@ -17,6 +19,12 @@ dependencies = [
     "torch>=2.5",
     "pytest>=8.3",
     "matseg-donnees",
+]
+
+[project.optional-dependencies]
+gpu = [
+    "torchvision>=0.20.0",
+    "timm>=1.0.0",
 ]
 
 [tool.setuptools.packages.find]

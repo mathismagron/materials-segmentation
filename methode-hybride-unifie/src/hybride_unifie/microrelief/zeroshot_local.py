@@ -1,0 +1,443 @@
+# Provenance : vendore en autonomie depuis `methode/dino-microrelief` (commit 33f4d16, audit PASS).
+# Import interne reecrit vers `hybride_unifie.microrelief`, garde anti-fuite partagee (`hybride_unifie.garde`).
+"""Extracteur hors-ligne local GPU/CPU pour DINOv2 zero-shot (`rot90` + 2 echelles) + WPHC GPU (pour Vulcan sans Modal).
+
+Reproduit exactement `modal_app.run_zeroshot_dinov2_packs` avec `HF_HUB_OFFLINE=1` et `verite_open_count == 0`,
+sans aucune dependance a `modal`.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import time
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+from scipy.sparse import csr_matrix
+
+from hybride_unifie.microrelief.guard import AUDIT_GUARD
+
+
+def _rotate_micro_90(m_u8: np.ndarray) -> np.ndarray:
+    """Rotation 90 deg anti-horaire preservant la polarite convexe/concave `(g1, g2) -> (g2, -g1)`."""
+    arr = m_u8.astype(np.float32) / 255.0
+    rot = np.rot90(arr, k=1, axes=(0, 1)).copy()
+    g1 = 2.0 * rot[..., 0] - 1.0
+    g2 = 2.0 * rot[..., 1] - 1.0
+    out = np.empty_like(rot)
+    out[..., 0] = 0.5 + 0.5 * g2
+    out[..., 1] = 0.5 - 0.5 * g1
+    out[..., 2] = rot[..., 2]
+    return out
+
+
+def _extract_dino_stride4_local(
+    model: Any,
+    img_01: np.ndarray,
+    device: Any,
+    *,
+    tile_size: int = 518,
+    stride: int = 252,
+    layers: tuple[int, ...] = (5, 8, 11),
+    out_scale: int = 4,
+) -> Any:
+    """Extrait la carte multi-couches `dinov2_vitb14_reg` au pas `out_scale` en streaming fenetre glissante."""
+    import torch
+    import torch.nn.functional as F
+
+    h, w, _ = img_01.shape
+    mean = torch.tensor([0.485, 0.456, 0.406], device=device, dtype=torch.float32).view(1, 3, 1, 1)
+    std = torch.tensor([0.229, 0.224, 0.225], device=device, dtype=torch.float32).view(1, 3, 1, 1)
+    oh = max(1, int(math.ceil(h / out_scale)))
+    ow = max(1, int(math.ceil(w / out_scale)))
+    use_cuda = device.type == "cuda"
+
+    if h <= tile_size and w <= tile_size:
+        ph = max(224, int(math.ceil(h / 14) * 14))
+        pw = max(224, int(math.ceil(w / 14) * 14))
+        x = torch.from_numpy(img_01.transpose(2, 0, 1)).unsqueeze(0).to(device=device, dtype=torch.float32)
+        if ph > h or pw > w:
+            x = F.pad(x, (0, pw - w, 0, ph - h), mode="replicate")
+        x = (x - mean) / std
+        with torch.no_grad(), torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_cuda):
+            inter = model.forward_intermediates(
+                x, indices=list(layers), norm=True, output_fmt="NCHW", intermediates_only=True
+            )
+            feat = torch.cat([F.normalize(f.float(), dim=1) for f in inter], dim=1)
+            feat_up = F.interpolate(feat, size=(ph // out_scale, pw // out_scale), mode="bilinear", align_corners=False)
+        return feat_up[:, :, :oh, :ow].to(torch.float16)
+
+    pad_h = max(0, tile_size - h)
+    pad_w = max(0, tile_size - w)
+    x_full = torch.from_numpy(img_01.transpose(2, 0, 1)).unsqueeze(0).to(device=device, dtype=torch.float32)
+    if pad_h > 0 or pad_w > 0:
+        x_full = F.pad(x_full, (0, pad_w, 0, pad_h), mode="replicate")
+    _, _, hp, wp = x_full.shape
+
+    ys = list(range(0, max(hp - tile_size, 0) + 1, stride))
+    if ys[-1] != hp - tile_size:
+        ys.append(hp - tile_size)
+    xs = list(range(0, max(wp - tile_size, 0) + 1, stride))
+    if xs[-1] != wp - tile_size:
+        xs.append(wp - tile_size)
+
+    ts_s = tile_size // out_scale
+    hp_s = int(math.ceil(hp / out_scale))
+    wp_s = int(math.ceil(wp / out_scale))
+
+    win_1d = torch.hann_window(ts_s, periodic=False, device=device, dtype=torch.float32).clamp(min=0.05)
+    win_2d = (win_1d[:, None] * win_1d[None, :]).view(1, 1, ts_s, ts_s)
+
+    acc: Any = None
+    w_acc = torch.zeros((1, 1, hp_s, wp_s), device=device, dtype=torch.float32)
+    coords = [(yy, xx) for yy in ys for xx in xs]
+
+    for b0 in range(0, len(coords), 12):
+        batch_coords = coords[b0 : b0 + 12]
+        tiles = torch.cat(
+            [x_full[:, :, yy : yy + tile_size, xx : xx + tile_size] for yy, xx in batch_coords],
+            dim=0,
+        )
+        tiles = (tiles - mean) / std
+        with torch.no_grad(), torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_cuda):
+            inter = model.forward_intermediates(
+                tiles, indices=list(layers), norm=True, output_fmt="NCHW", intermediates_only=True
+            )
+            feat = torch.cat([F.normalize(f.float(), dim=1) for f in inter], dim=1)
+            feat_up = F.interpolate(feat, size=(ts_s, ts_s), mode="bilinear", align_corners=False)
+        if acc is None:
+            acc = torch.zeros((1, feat_up.shape[1], hp_s, wp_s), device=device, dtype=torch.float32)
+        for bi, (yy, xx) in enumerate(batch_coords):
+            y_s = yy // out_scale
+            x_s = xx // out_scale
+            y_e = min(y_s + ts_s, hp_s)
+            x_e = min(x_s + ts_s, wp_s)
+            acc[:, :, y_s:y_e, x_s:x_e] += (
+                feat_up[bi : bi + 1, :, : y_e - y_s, : x_e - x_s] * win_2d[:, :, : y_e - y_s, : x_e - x_s]
+            )
+            w_acc[:, :, y_s:y_e, x_s:x_e] += win_2d[:, :, : y_e - y_s, : x_e - x_s]
+
+    out = acc / w_acc.clamp(min=1e-6)
+    return out[:, :, :oh, :ow].to(torch.float16)
+
+
+def _wphc_torch(
+    g1_np: np.ndarray,
+    g2_np: np.ndarray,
+    sh_np: np.ndarray,
+    mask_np: np.ndarray,
+    pas_mm: float,
+    device: Any,
+    *,
+    scales_mm: tuple[float, ...] = (0.45, 0.90, 1.80, 3.60),
+    n_orient: int = 12,
+    pool_sigma_mm: float = 2.0,
+) -> Any:
+    """Version PyTorch GPU/CPU de `extract_wphc_descriptors` (invariante en rotation, 0 parametre)."""
+    import torch
+    import torch.nn.functional as F
+
+    h, w = mask_np.shape
+    mask_t = torch.from_numpy(mask_np.astype(np.float32)).to(device)
+    g1 = torch.from_numpy(g1_np.astype(np.float32)).to(device) * mask_t
+    g2 = torch.from_numpy(g2_np.astype(np.float32)).to(device) * mask_t
+    sh = torch.from_numpy(sh_np.astype(np.float32)).to(device) * mask_t
+    g_mag = torch.hypot(g1, g2)
+
+    def _gblur(x: Any, sig: float) -> Any:
+        rad = int(max(1, math.ceil(2.5 * sig)))
+        coords = torch.arange(-rad, rad + 1, device=device, dtype=torch.float32)
+        k1 = torch.exp(-0.5 * (coords / sig) ** 2)
+        k1 = k1 / k1.sum()
+        c = x.shape[1]
+        kh = k1.view(1, 1, 1, -1).expand(c, 1, 1, -1)
+        kv = k1.view(1, 1, -1, 1).expand(c, 1, -1, 1)
+        y = F.pad(x, (rad, rad, rad, rad), mode="constant", value=0.0)
+        return F.conv2d(F.conv2d(y, kh, groups=c), kv, groups=c)
+
+    pool_sig = max(2.0, float(pool_sigma_mm) / max(float(pas_mm), 1e-4))
+    den_pool = _gblur(mask_t.view(1, 1, h, w), pool_sig).clamp(min=1e-6)
+
+    def _smooth(x: Any) -> Any:
+        return _gblur(x * mask_t.view(1, 1, h, w), pool_sig) / den_pool
+
+    thetas = torch.linspace(0.0, math.pi, n_orient + 1, device=device)[:-1]
+    e2i = torch.exp(2j * thetas).view(1, n_orient, 1, 1)
+    e4i = torch.exp(4j * thetas).view(1, n_orient, 1, 1)
+
+    feats: list[Any] = []
+    prev_mod: Any = None
+
+    for smm in scales_mm:
+        sig_px = max(1.2, float(smm) / max(float(pas_mm), 1e-4))
+        freq = 0.35 / sig_px
+        rad = int(max(3, math.ceil(3.0 * sig_px)))
+        kh = 2 * rad + 1
+        ph = 1 << (h + kh - 1).bit_length()
+        pw = 1 << (w + kh - 1).bit_length()
+        F_g1 = torch.fft.fft2(g1, s=(ph, pw))
+        F_g2 = torch.fft.fft2(g2, s=(ph, pw))
+        F_sh = torch.fft.fft2(sh, s=(ph, pw))
+
+        yy, xx = torch.meshgrid(
+            torch.arange(-rad, rad + 1, device=device, dtype=torch.float32),
+            torch.arange(-rad, rad + 1, device=device, dtype=torch.float32),
+            indexing="ij",
+        )
+        mod_list, mod_sh_list, wav_re_list = [], [], []
+        for th_t in thetas:
+            th = float(th_t.item())
+            ct, st = math.cos(th), math.sin(th)
+            xr = xx * ct + yy * st
+            yr = -xx * st + yy * ct
+            env = torch.exp(-0.5 * (xr * xr + (0.75 * yr) ** 2) / max(sig_px * sig_px, 1e-6))
+            wave = torch.exp(1j * 2.0 * math.pi * freq * xr)
+            psi = env * (wave - (env * wave).sum() / env.sum().clamp(min=1e-9))
+            psi = psi / psi.abs().sum().clamp(min=1e-9)
+            F_psi = torch.fft.fft2(psi, s=(ph, pw))
+            w_gt = torch.fft.ifft2((ct * F_g1 + st * F_g2) * F_psi)[rad : rad + h, rad : rad + w]
+            w_sh = torch.fft.ifft2(F_sh * F_psi)[rad : rad + h, rad : rad + w]
+            mod_list.append(w_gt.abs())
+            mod_sh_list.append(w_sh.abs())
+            wav_re_list.append(w_gt.real)
+
+        mod_o = torch.stack(mod_list, dim=0).unsqueeze(0)
+        mod_sh_o = torch.stack(mod_sh_list, dim=0).unsqueeze(0)
+        wav_re_o = torch.stack(wav_re_list, dim=0).unsqueeze(0)
+
+        e_o = _smooth(mod_o)
+        e2_o = _smooth(mod_o * mod_o)
+        esh_o = _smooth(mod_sh_o)
+
+        c0 = e_o.mean(dim=1, keepdim=True)
+        c0_sq = torch.sqrt(e2_o.mean(dim=1, keepdim=True).clamp(min=0.0))
+        ang_m2 = (e_o.to(torch.complex64) * e2i).mean(dim=1, keepdim=True).abs()
+        ang_m4 = (e_o.to(torch.complex64) * e4i).mean(dim=1, keepdim=True).abs()
+        sh_m0 = esh_o.mean(dim=1, keepdim=True)
+        sh_m2 = (esh_o.to(torch.complex64) * e2i).mean(dim=1, keepdim=True).abs() / (sh_m0 + 0.02)
+
+        feats.extend([
+            torch.log1p(20.0 * c0),
+            torch.log1p(20.0 * c0_sq),
+            ang_m2 / (c0 + 0.02),
+            ang_m4 / (c0 + 0.02),
+            torch.log1p(20.0 * sh_m0),
+            sh_m2,
+            (c0_sq / (c0 + 0.02)).clamp(0.0, 4.0) / 4.0,
+        ])
+
+        if prev_mod is not None:
+            m_prev = _smooth(prev_mod)
+            cov_m = _smooth((prev_mod - m_prev) * (mod_o - e_o))
+            s_prev = torch.sqrt(_smooth((prev_mod - m_prev) ** 2).clamp(min=1e-10))
+            s_cur = torch.sqrt(_smooth((mod_o - e_o) ** 2).clamp(min=1e-10))
+            cross_mod = cov_m / (s_prev * s_cur + 2e-3)
+            ph_cov = _smooth(prev_mod * wav_re_o) / (s_prev * s_cur + 2e-3)
+            feats.extend([
+                cross_mod.mean(dim=1, keepdim=True),
+                (cross_mod.to(torch.complex64) * e2i).mean(dim=1, keepdim=True).abs(),
+                ph_cov.abs().mean(dim=1, keepdim=True),
+            ])
+        prev_mod = mod_o
+
+    feats.extend([
+        torch.log1p(10.0 * _smooth(g_mag.view(1, 1, h, w))),
+        torch.log1p(15.0 * _smooth(sh.view(1, 1, h, w))),
+    ])
+    return torch.cat(feats, dim=1)
+
+
+def _sample_map_at_points(feat_map: Any, py: np.ndarray, px: np.ndarray, orig_h: int, orig_w: int) -> Any:
+    import torch
+    import torch.nn.functional as F
+
+    gx = (torch.from_numpy(px).to(feat_map.device, dtype=torch.float32) + 0.5) * (2.0 / max(orig_w, 1)) - 1.0
+    gy = (torch.from_numpy(py).to(feat_map.device, dtype=torch.float32) + 0.5) * (2.0 / max(orig_h, 1)) - 1.0
+    grid = torch.stack([gx, gy], dim=-1).view(1, -1, 1, 2)
+    sampled = F.grid_sample(feat_map.float(), grid, mode="bilinear", padding_mode="border", align_corners=False)
+    return sampled[0, :, :, 0].transpose(0, 1)
+
+
+def extract_zeroshot_packs_local(
+    packs_dir: Path,
+    out_dir: Path,
+    pack_names: list[str],
+    *,
+    model_name: str = "vit_base_patch14_reg4_dinov2.lvd142m",
+    layers: tuple[int, ...] = (5, 8, 11),
+    use_coarse_scale: bool = True,
+    use_rot90_tta: bool = True,
+) -> dict[str, Any]:
+    """Extrait DINOv2 zero-shot (`rot90` + 2 echelles) + WPHC hors-ligne sur GPU local sous `AUDIT_GUARD`."""
+    import timm
+    import torch
+    import torch.nn.functional as F
+
+    t_start = time.perf_counter()
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    summary: dict[str, Any] = {"model_name": model_name, "layers": list(layers), "packs": {}}
+
+    with AUDIT_GUARD:
+        model = timm.create_model(model_name, pretrained=True, dynamic_img_size=True).to(device).eval()
+
+        for pname in pack_names:
+            t_p = time.perf_counter()
+            pack_path = packs_dir / f"{pname}.npz"
+            if not pack_path.exists():
+                raise FileNotFoundError(f"Pack introuvable : {pack_path}")
+
+            with np.load(pack_path) as data:
+                n_views_pack = int(len(data["poses"]))
+                n_hit = int(len(data["hit_y_0"]))
+                reg_modes = {
+                    rm: (int(data[f"reg_{rm}_n"]), data[f"reg_{rm}_comp_hit"].astype(np.int64))
+                    for rm in ("geo", "geomicro")
+                    if f"reg_{rm}_comp_hit" in data
+                }
+
+                c_dino = 768 * len(layers)
+                dino_sum_v1 = None
+                dino_sum_all = torch.zeros((n_hit, c_dino), device=device, dtype=torch.float32)
+                dino_w_all = torch.zeros((n_hit,), device=device, dtype=torch.float32)
+
+                wphc_sum_v1 = None
+                wphc_sum_all = None
+                wphc_w_all = torch.zeros((n_hit,), device=device, dtype=torch.float32)
+
+                for rank in range(n_views_pack):
+                    m_u8 = data[f"v{rank}_m_micro_pad"]
+                    h_k, w_k = m_u8.shape[:2]
+                    img_01 = m_u8.astype(np.float32) / 255.0
+
+                    f_fine = _extract_dino_stride4_local(model, img_01, device, layers=layers, out_scale=4)
+                    if use_rot90_tta:
+                        img_rot = _rotate_micro_90(m_u8)
+                        f_rot = _extract_dino_stride4_local(model, img_rot, device, layers=layers, out_scale=4)
+                        f_rot_back = torch.rot90(f_rot, k=-1, dims=(2, 3))
+                        if f_rot_back.shape[-2:] != f_fine.shape[-2:]:
+                            f_rot_back = F.interpolate(
+                                f_rot_back.float(), size=f_fine.shape[-2:], mode="bilinear", align_corners=False
+                            ).to(torch.float16)
+                        f_fine = (0.5 * (f_fine.float() + f_rot_back.float())).to(torch.float16)
+
+                    if use_coarse_scale and min(h_k, w_k) >= 256:
+                        x_small = (
+                            F.interpolate(
+                                torch.from_numpy(img_01.transpose(2, 0, 1)).unsqueeze(0).to(device),
+                                size=(max(112, h_k // 2), max(112, w_k // 2)),
+                                mode="area",
+                            )[0]
+                            .cpu()
+                            .numpy()
+                            .transpose(1, 2, 0)
+                        )
+                        f_coarse = _extract_dino_stride4_local(model, x_small, device, layers=layers, out_scale=4)
+                        f_coarse_up = F.interpolate(
+                            f_coarse.float(), size=f_fine.shape[-2:], mode="bilinear", align_corners=False
+                        )
+                        f_fine = (0.65 * f_fine.float() + 0.35 * f_coarse_up).to(torch.float16)
+
+                    g1_k = data[f"v{rank}_g1"].astype(np.float32)
+                    g2_k = data[f"v{rank}_g2"].astype(np.float32)
+                    sh_k = data[f"v{rank}_shadow"].astype(np.float32)
+                    mk_k = data[f"v{rank}_mask"].astype(bool)
+                    pas_k = float(data[f"v{rank}_pas_mm"])
+                    wmap = _wphc_torch(g1_k, g2_k, sh_k, mk_k, pas_k, device)
+                    if wphc_sum_all is None:
+                        wphc_sum_all = torch.zeros((n_hit, wmap.shape[1]), device=device, dtype=torch.float32)
+
+                    vis = data[f"v{rank}_vis"].astype(bool)
+                    py = data[f"v{rank}_py"].astype(np.float32)
+                    px = data[f"v{rank}_px"].astype(np.float32)
+                    pw = data[f"v{rank}_pw"].astype(np.float32)
+
+                    if rank == 0:
+                        pw_t = torch.from_numpy(pw).to(device=device, dtype=torch.float32).clamp(min=1e-4)
+                        d_vals = _sample_map_at_points(f_fine, py, px, h_k, w_k)
+                        w_vals = _sample_map_at_points(wmap, py, px, h_k, w_k)
+                        dino_sum_v1 = d_vals.clone()
+                        wphc_sum_v1 = w_vals.clone()
+                        dino_sum_all += d_vals * pw_t[:, None]
+                        dino_w_all += pw_t
+                        wphc_sum_all += w_vals * pw_t[:, None]
+                        wphc_w_all += pw_t
+                    else:
+                        idx_v = np.flatnonzero(vis)
+                        if len(idx_v) > 0:
+                            idx_t = torch.from_numpy(idx_v).to(device=device, dtype=torch.long)
+                            pw_t = torch.from_numpy(pw).to(device=device, dtype=torch.float32).clamp(min=1e-4)
+                            d_vals = _sample_map_at_points(f_fine, py, px, h_k, w_k)
+                            w_vals = _sample_map_at_points(wmap, py, px, h_k, w_k)
+                            dino_sum_all[idx_t] += d_vals * pw_t[:, None]
+                            dino_w_all[idx_t] += pw_t
+                            wphc_sum_all[idx_t] += w_vals * pw_t[:, None]
+                            wphc_w_all[idx_t] += pw_t
+
+                    del f_fine, wmap
+                    if device.type == "cuda":
+                        torch.cuda.empty_cache()
+
+                dino_arrays: dict[str, np.ndarray] = {}
+                wphc_arrays: dict[str, np.ndarray] = {}
+
+                pts_dino_v1 = dino_sum_v1.cpu().numpy()
+                pts_wphc_v1 = wphc_sum_v1.cpu().numpy()
+                pts_dino_all = (dino_sum_all / dino_w_all.clamp(min=1e-6)[:, None]).cpu().numpy()
+                pts_wphc_all = (wphc_sum_all / wphc_w_all.clamp(min=1e-6)[:, None]).cpu().numpy()
+
+                views_map = [("v1", pts_dino_v1, pts_wphc_v1)]
+                if n_views_pack > 1:
+                    views_map.append((f"v{n_views_pack}", pts_dino_all, pts_wphc_all))
+
+                for v_tag, pd, pw_arr in views_map:
+                    for rm, (n_r, comp_hit) in reg_modes.items():
+                        S = csr_matrix(
+                            (np.ones(n_hit, dtype=np.float32), (comp_hit, np.arange(n_hit))),
+                            shape=(n_r, n_hit),
+                        )
+                        cnt = np.maximum(np.asarray(S.sum(axis=1)).ravel(), 1.0).astype(np.float32)
+                        rf_d = (S @ pd) / cnt[:, None]
+                        rf_w = (S @ pw_arr) / cnt[:, None]
+                        dino_arrays[f"{v_tag}_{rm}_multi"] = rf_d.astype(np.float16)
+                        dino_arrays[f"{v_tag}_{rm}_last"] = rf_d[:, -768:].astype(np.float16)
+                        wphc_arrays[f"{v_tag}_{rm}_wphc"] = rf_w.astype(np.float32)
+
+            np.savez_compressed(out_dir / f"{pname}_dino.npz", **dino_arrays)
+            np.savez_compressed(out_dir / f"{pname}_wphc.npz", **wphc_arrays)
+            dt = time.perf_counter() - t_p
+            summary["packs"][pname] = {
+                "n_views": n_views_pack,
+                "c_dino": int(c_dino),
+                "c_wphc": int(pts_wphc_v1.shape[1]),
+                "duration_s": round(dt, 2),
+            }
+            print(f"[zeroshot-local] {pname}: {n_views_pack} views, C_dino={c_dino}, {dt:.1f} s", flush=True)
+
+        summary["verite_open_count"] = int(AUDIT_GUARD.verite_open_count)
+
+    summary["total_duration_s"] = round(time.perf_counter() - t_start, 2)
+    (out_dir / "zeroshot_local_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    return summary
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="Extraction hors-ligne DINOv2 zero-shot + WPHC GPU (Vulcan)")
+    ap.add_argument("--packs-dir", type=Path, required=True)
+    ap.add_argument("--out-dir", type=Path, required=True)
+    ap.add_argument(
+        "--packs",
+        default="rock_d8_v16,sneakers_d4_v16,null_flat_glossy_print,null_uniform_weave,null_bicolor_curved_weave",
+    )
+    ap.add_argument("--model-name", default="vit_base_patch14_reg4_dinov2.lvd142m")
+    args = ap.parse_args()
+    pack_list = [p.strip() for p in args.packs.split(",") if p.strip()]
+    res = extract_zeroshot_packs_local(args.packs_dir, args.out_dir, pack_list, model_name=args.model_name)
+    print(json.dumps(res, indent=2))
+
+
+if __name__ == "__main__":
+    main()
