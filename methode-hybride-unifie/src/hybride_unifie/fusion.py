@@ -450,6 +450,7 @@ def raffiner_corridor_multivues_p1(
     pose_cible: int = 0,
     ray_backend: str = "auto",
     recolor_fn: Callable[[np.ndarray, SceneRaw, int], np.ndarray] | None = None,
+    poses: list[int] | None = None,
 ) -> np.ndarray:
     """Raffine les pixels dans le corridor lisse `+-corridor_mm` autour des frontieres (100 % sans albedo P1).
 
@@ -485,7 +486,8 @@ def raffiner_corridor_multivues_p1(
     _precalculer_normales_float32(scene.maillage)
     raycaster = MeshRaycaster(scene.maillage, backend=ray_backend)
     n_m = len(scene.led_pos)
-    poses = selectionner_poses(scene.C, pose_cible=pose_cible, n_vues=n_vues)
+    if poses is None:
+        poses = selectionner_poses(scene.C, pose_cible=pose_cible, n_vues=n_vues)
     n_v = len(poses)
     u_up, z_floor, obj_center = estimer_plateau(scene.C, np.asarray(scene.maillage.vertices))
 

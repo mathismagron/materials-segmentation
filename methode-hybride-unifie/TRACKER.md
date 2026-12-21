@@ -34,6 +34,7 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
 
 | Date | Decision | Raison |
 |---|---|---|
+| 2026-12-21 | Laisser les micro-pentes en option (`--micro-pentes` du banc), désactivées par défaut, en d4 aussi | E014. Gain sur `s09` et `s10`, mais `s15` perd 0,317 d'ARI |
 | 2026-12-21 | Ne pas donner les micro-pentes au réseau dans la chaîne à huit vues en d8, ni partout ni par sélecteur de relief | E013. ARI moyen de 0,838 à 0,548 partout et à 0,825 avec le sélecteur |
 | 2026-12-21 | Exiger une preuve intérieure pour tout groupe ajouté au réseau par la physique (`tau_ajout`), active par défaut. Remplace la fusion d'E004, conservée par `--fusion-e004` | E012. Quatre cas corrigés, aucun dégradé sur 43, dont 18 sur des poses jamais regardées |
 | 2026-12-21 | Juger la chaîne sur plusieurs poses cibles avec `hybride_unifie.banc_poses`, plus sur la seule pose 0 | E010. La pose 0 surestime l'ARI moyen de 0,12 |
@@ -54,7 +55,8 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
 ## Journal
 
 - 2026-12-21, Mathis, `exp/E013-micro-pentes`, partie de `exp/E010-vues-informatives`. Essai des micro-pentes dans la
-  chaîne à huit vues, rejeté en d8 (E013). Reste à refaire la mesure en d4 sur `s09`, `s10` et un objet lisse.
+  chaîne à huit vues, rejeté en d8 (E013) puis en d4 sur `s09`, `s10` et `s15` (E014). Reste à trouver un critère qui
+  distingue le relief de matière de la courbure et des reflets de métal.
 
 - 2026-12-21, Mathis, `exp/E010-vues-informatives`, partie de `fix/hybride-controle-permutation`. Recherche de la
   cause de la dérive de `s03`, banc multi-poses, trois pistes rejetées et une règle adoptée (E010 à E012).
@@ -519,6 +521,45 @@ Réserve. Le banc est en d8, sauf `sneakers`. Le bilan `docs/eval-realistes-s09-
 gain sur `s09` et `s10` en d4 et une baisse bien plus faible sur les objets lisses. La résolution d8 est
 peut-être trop grossière pour ces mesures. Supposition non vérifiée, à tester en d4.
 
+### E014. Refaire la mesure des micro-pentes en d4 sur des scènes réalistes
+
+2026-12-21, Mathis, branche `exp/E013-micro-pentes`, départ `7c5f05f`.
+Question. Le rejet d'E013 vient-il de la résolution d8 ? Comparer la chaîne avec et sans micro-pentes en d4 sur
+deux scènes à relief, `s09_relief` et `s10_sneaker`, et une scène lisse, `s15_tore_croisement`, pose cible 0.
+Scènes publiées, révision `c7cb5f0`, jamais lues par cette branche avant l'essai. Les huit poses rendues sont
+imposées aux deux étages, comme dans `docs/eval-realistes-s09-s15.md`. Calibrations d'E012 et d'E013 sans changement.
+Relever aussi le relief médian d'E013, avec son seuil de 0,0228. Adoption limitée au d4 seulement si l'ARI moyen
+des trois scènes progresse et si `s15` ne perd pas plus de 0,02.
+
+Scènes dans le dossier `essai-d4-s09-s10-s15` sous `MATERIALS_SEG_DATA`. Même commande sans `--micro-pentes` vers
+`runs/E014/sans`. Les calibrations sont copiées de `runs/E012/final` et `runs/E013/avec`.
+
+```powershell
+python -m hybride_unifie.banc_poses predire --micro-pentes --jeu essai-d4-s09-s10-s15 --tier d4 --poses-disponibles 0 24 73 8 10 77 83 13 --cache runs/E014/cache --sortie runs/E014/avec --scenes s09_relief s10_sneaker s15_tore_croisement
+python -m hybride_unifie.banc_poses noter --sortie runs/E014/avec
+```
+
+| Scène | K vrai | Sans, K | Sans, ARI | Sans, mSym | Avec, K | Avec, ARI | Avec, mSym |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `s09_relief` | 4 | 1 | 0,000 | 0,125 | 2 | **0,505** | 0,405 |
+| `s10_sneaker` | 6 | 2 | 0,162 | 0,180 | 4 | **0,559** | 0,308 |
+| `s15_tore_croisement` | 3 | 3 | **0,991** | 0,993 | 3 | 0,674 | 0,534 |
+| Moyenne | | | 0,384 | 0,433 | | 0,579 | 0,416 |
+
+Rejet par défaut, `s15` perd 0,317. La résolution n'explique donc pas seule E013. En d4, les micro-pentes aident
+nettement les deux objets à relief mais rendent `s15` instable. L'ARI du réseau y passe de 0,910 à 0,660 quand le
+seuil de fusion passe de 0,240 à 0,248, contre 0,996 à 0,997 sans micro-pentes pour tout seuil essayé de 0,10 à
+0,40. Le bilan du socle donne 0,981 et quatre groupes sur cette scène. L'écart n'est pas expliqué, les réglages
+annoncés sont les mêmes et le solveur du commit `323d036` donne aussi 0,660 ici.
+Le sélecteur d'E013 aurait échoué. Relief médian de 0,0095 sur `s09`, sous le seuil, et de 0,0154 sur `s15`.
+Limites. Une seule pose cible et trois scènes. `s15` contient un tissu tissé, elle n'est pas entièrement lisse
+comme le supposait la question.
+
+Constat annexe. La copie du réseau dans cette méthode (`ac55f86`) est en retard sur `methode/reseau-regions`
+(`323d036`). Sur les régions du banc, étage du réseau seul, ce solveur retrouve les cinq matériaux de `s06a`
+(ARI 0,611 à 0,846) et fait passer
+la moyenne des 43 cas de 0,743 à 0,748, ou à 0,763 avec son raffinement de pixels. Effet sur la chaîne complète non mesuré.
+
 ## Bibliographie
 
 - [x] Grady (2006), *Random Walks for Image Segmentation*, IEEE TPAMI : diffusion harmonique exacte sur graphe a partir d'ancres certifiees, principe du maximum et solution globale unique.
@@ -529,9 +570,9 @@ peut-être trop grossière pour ces mesures. Supposition non vérifiée, à test
 
 Priorité après E012.
 
-1. Rejouer la règle sur les scènes réalistes `s09` à `s15` de `docs/eval-realistes-s09-s15.md`, encore jamais lues ici.
-2. Refaire E013 en d4 sur `s09`, `s10` et `s15`, publiées sur Hugging Face (15 Go), pour séparer l'effet de la
-   résolution de celui des micro-pentes.
+1. Rejouer la règle d'E012 sur `s11` à `s14` de `docs/eval-realistes-s09-s15.md`. Elle ne change rien sur `s09`, `s10` et
+   `s15`, où la physique n'ajoute aucun groupe (E014).
+2. Mettre à jour la copie du réseau au commit `323d036` et mesurer la chaîne complète sur le banc multi-poses.
 3. Ajouter au simulateur des frontières situées dans des zones jamais vues près du reflet, cause commune des
    échecs de `s01` p20 et de la recoloration de `s03`.
 

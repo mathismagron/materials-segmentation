@@ -26,11 +26,11 @@ def _jeu_tier(objet: str) -> tuple[str, str]:
     return _CONNUES.get(objet, (BANC_DEFAUT, "d8"))
 
 
-def _regions(cache: Path, objet: str, mode: str, echelle, pose: int = 0, micro: bool = False):
+def _regions(cache: Path, objet: str, mode: str, echelle, pose: int = 0, micro: bool = False, source=None, poses=None):
     from hybride_unifie.gnn.photometrie import extraire_regions_multi_vues_modes
     from hybride_unifie.gnn.types import ConfigPhotometrie
 
-    jeu, tier = _jeu_tier(objet)
+    jeu, tier = source or _jeu_tier(objet)
     if objet.startswith("sphere_"):
         # Les sphères sont lisses, elles gardent leurs mesures ordinaires comme dans `champion`.
         jeu, objet, micro = "spheres", objet.split("_", 1)[1], False
@@ -38,16 +38,19 @@ def _regions(cache: Path, objet: str, mode: str, echelle, pose: int = 0, micro: 
                             calculer_micro_pentes=micro)
     cle = f"{mode}_mr" if micro else mode
     return extraire_regions_multi_vues_modes(
-        jeu, objet, [N_VUES], {cle: cfg}, tier=tier, pose_cible=pose, cache_dir=cache / "gnn",
+        jeu, objet, [N_VUES], {cle: cfg}, tier=tier, pose_cible=pose, cache_dir=cache / "gnn", poses=poses,
     )[N_VUES, cle]
 
 
-def _surfels(cache: Path, objet: str, pose: int = 0) -> dict:
-    jeu, tier = _jeu_tier(objet)
+def _surfels(cache: Path, objet: str, pose: int = 0, source=None, poses=None) -> dict:
+    jeu, tier = source or _jeu_tier(objet)
     chemin = cache / "m1" / f"{objet}_{tier}_v{N_VUES}{f'_p{pose}' if pose else ''}.npz"
     if not chemin.exists():
-        extraire_cache_scene(jeu, objet, tier, n_vues=N_VUES, pose_cible=pose, sortie_npz=chemin)
-    return charger_cache_npz(chemin)
+        extraire_cache_scene(jeu, objet, tier, n_vues=N_VUES, pose_cible=pose, sortie_npz=chemin, poses=poses)
+    c = charger_cache_npz(chemin)
+    if poses is not None and c["meta"]["poses"] != poses:
+        raise ValueError(f"Cache {chemin} produit avec d'autres poses")
+    return c
 
 
 def _modele(chemin: Path):
@@ -95,23 +98,25 @@ def predire(args) -> None:
     modele = _modele(args.poids)
     for objet in args.scenes:
         verifier_scene_autorisee(objet)
-        jeu, tier = _jeu_tier(objet)
+        jeu, tier = source = (args.jeu, args.tier) if args.jeu else _jeu_tier(objet)
         for pose in args.poses_cibles:
             t0 = time.perf_counter()
+            poses = [pose, *(p for p in args.poses_disponibles if p != pose)][:N_VUES] if args.poses_disponibles else None
             with GARDE_VERITE:
-                d = _regions(args.cache, objet, args.mode, echelle, pose, args.micro_pentes)
-                cm = _surfels(args.cache, objet, pose)
+                d = _regions(args.cache, objet, args.mode, echelle, pose, args.micro_pentes, source, poses)
+                cm = _surfels(args.cache, objet, pose, source, poses)
                 rm = resoudre_diffusion_certifiee(cm, cfg=cfg_m, c_illum_prior=prior)
                 rg = segmenter_regions(modele, d, cfg_g)
                 fusion, k, ajouts = fusionner_gnn_et_physique(rg.carte_pixels, rg.n_groupes, cm, rm, cfg_m, prior)
                 carte = raffiner_corridor_multivues_p1(
                     fusion, d.masque, jeu, objet, tier, n_vues=N_VUES, gains_led=cm["gains_led"],
                     c_illum=np.asarray(rm["diagnostics"]["c_illum"], dtype=np.float32), cfg=cfg_m, pose_cible=pose,
+                    poses=poses,
                 )
                 if GARDE_VERITE.verite_open_count:
                     raise RuntimeError("Lecture de vérité pendant la prédiction")
             np.savez_compressed(args.sortie / f"{objet}__p{pose}.npz", carte=carte, gnn=rg.carte_pixels,
-                                fusion=fusion, physique=rm["carte_labels"], masque=d.masque)
+                                fusion=fusion, physique=rm["carte_labels"], masque=d.masque, source=np.array(source))
             print(f"{objet} p{pose} K={k} ajouts={len(ajouts)} {time.perf_counter() - t0:.0f}s", flush=True)
 
 
@@ -125,6 +130,8 @@ def noter(args) -> None:
         with np.load(f) as z:
             cartes = {e: z[e] for e in ("gnn", "physique", "fusion", "carte")}
             masque = z["masque"].astype(bool)
+            if "source" in z:
+                jeu, tier = (str(x) for x in z["source"])
         if objet.startswith("sphere_"):
             scores[f.stem] = {e: {"k_pred_total": int(np.unique(c[masque]).size), "k_gt": 1} for e, c in cartes.items()}
             continue
@@ -158,6 +165,9 @@ def main() -> None:
     p.add_argument("--poids", type=Path, default=Path("runs/gnn_v45/best.pt"))
     p.add_argument("--scenes", nargs="+", default=[])
     p.add_argument("--poses-cibles", type=int, nargs="+", default=[0])
+    p.add_argument("--jeu", help="Dossier de scènes sous MATERIALS_SEG_DATA, si différent du banc habituel")
+    p.add_argument("--tier", default="d4", help="Résolution lue dans `--jeu`")
+    p.add_argument("--poses-disponibles", type=int, nargs="+", help="Poses rendues, si toutes ne le sont pas")
     p.add_argument("--micro-pentes", action="store_true", help="Donner le relief fin au réseau (E013)")
     p.add_argument("--fusion-e004", action="store_true", help="Sans la preuve exigée des groupes ajoutés (E012)")
     p.add_argument("--fils", type=int, default=4)

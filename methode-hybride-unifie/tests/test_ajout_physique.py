@@ -53,3 +53,16 @@ def test_ajout_confirme_sur_son_interieur(monkeypatch, debut, d_brute, d_interie
     if tau_ajout and debut == 10:
         # Les deux colonnes de la frontière sont exclues de la preuve.
         assert tailles[1] == (9 * N, 9 * N)
+
+
+def test_poses_imposees_incoherentes_refusees():
+    from hybride_unifie.cache import extraire_cache_scene, racine_donnees
+
+    try:
+        present = (racine_donnees() / "synthetic-cluster" / "s01_sphere_coupee").is_dir()
+    except RuntimeError:
+        present = False
+    if not present:
+        pytest.skip("Banc de synthèse absent")
+    with pytest.raises(ValueError, match="Poses imposées"):
+        extraire_cache_scene("synthetic-cluster", "s01_sphere_coupee", n_vues=8, poses=[0, 1])

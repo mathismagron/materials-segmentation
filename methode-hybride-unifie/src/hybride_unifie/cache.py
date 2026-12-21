@@ -783,6 +783,7 @@ def extraire_cache_scene(
     inclure_2rebonds: bool = True,
     sortie_npz: Path | None = None,
     recoloration_exr: str | None = None,
+    poses: list[int] | None = None,
 ) -> dict[str, Any]:
     """Extrait le cache complet d'un objet (surfels, rayons multi-vues, 2 rebonds BVH, F1-4) sous `GARDE_VERITE`."""
     verifier_scene_autorisee(objet)
@@ -790,7 +791,10 @@ def extraire_cache_scene(
 
     with GARDE_VERITE:
         scene = charger_scene(jeu, objet, tier=tier)
-        poses = selectionner_poses(scene.C, pose_cible=pose_cible, n_vues=n_vues)
+        if poses is None:
+            poses = selectionner_poses(scene.C, pose_cible=pose_cible, n_vues=n_vues)
+        elif len(poses) != n_vues or len(set(poses)) != n_vues or poses[0] != pose_cible:
+            raise ValueError("Poses imposées incompatibles avec n_vues ou la pose cible")
         raycaster = MeshRaycaster(scene.maillage, backend=ray_backend)
         n_m = len(scene.led_pos)
         n_v = len(poses)
