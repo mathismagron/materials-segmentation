@@ -177,3 +177,11 @@ def calibrer_hors_banc(
         "verite_open_count": int(verite_count),
         "duree_s": float(time.perf_counter() - t0),
     }
+
+
+def seuil_ajout(calibration: dict[str, Any]) -> float:
+    """Mi-chemin entre le seuil d'identité et la distance entre les deux sphères, sans autre scène."""
+    sep = (calibration.get("spheres_separees") or {}).get("sep_spheres")
+    if sep is None or sep <= calibration["tau_merge"]:
+        return 0.0
+    return 0.5 * (float(calibration["tau_merge"]) + float(sep))

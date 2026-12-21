@@ -80,6 +80,8 @@ class ConfigDiffusion:
     smooth_dg_thr: float = 0.073
     min_core_abs: int = 20
     min_core_frac: float = 0.004
+    # Preuve exigée à l'intérieur d'un groupe ajouté au réseau par la physique, 0 pour le comportement d'E004.
+    tau_ajout: float = 0.0
     min_chroma_core: int = 6
     # Seuil de fusion calibre STRICTEMENT hors banc (`rock`, `sphere_lambertian`, `sphere_specular`)
     tau_merge: float = 0.52

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import heapq
 import math
+from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
 
@@ -904,6 +905,155 @@ def _rag2_non_local(
     return lab_out, max_sc_merge
 
 
+def _descente_verifiee(
+    modele: RegionPhysGNN,
+    donnees: DonneesRegions,
+    labels: np.ndarray,
+    preds: dict[str, np.ndarray],
+    cfg: ConfigSolveur,
+    device: torch.device | str = "cpu",
+    confirmer: Callable[[np.ndarray, np.ndarray], bool] | None = None,
+) -> tuple[np.ndarray, float, int]:
+    """Coupe un groupe de RAG-1 si deux de ses noyaux ont des mesures cumulées de matériaux différents.
+
+    RAG-1 ne voit que les frontières. Là où une frontière n'est pas observée près du reflet, il réunit
+    deux matériaux et ne revient jamais en arrière. On relance donc RAG-1 dans chaque grand groupe à des
+    seuils plus fins, jusqu'à y trouver des noyaux bien observés dont le score non local dépasse
+    `seuil_descente`. Les autres régions rejoignent un noyau par diffusion harmonique.
+    `confirmer`, s'il est donné, doit approuver chaque coupe à partir des régions des deux noyaux.
+    Renvoie les groupes, le plus grand score rencontré (pour calibrer le seuil) et le nombre de coupes.
+    """
+    from scipy.sparse import coo_matrix, diags
+    from scipy.sparse.linalg import spsolve
+
+    lab = np.unique(labels, return_inverse=True)[1].astype(np.int32)
+    n = donnees.n_regions
+    etroit = np.asarray(donnees.tranches_centres_deg) < 15.0
+    obs = (
+        (np.nan_to_num(donnees.poids_ang[:, :, etroit], nan=0.0).sum(axis=(1, 2)) > 0)
+        | (donnees.compte_sature[:, :, etroit].sum(axis=(1, 2)) > 0)
+    )
+    u, v = (donnees.aretes[:, 0], donnees.aretes[:, 1]) if len(donnees.aretes) else (np.zeros(0, int),) * 2
+    pire, coupes = 0.0, 0
+    file = [np.flatnonzero(lab == k) for k in range(int(lab.max()) + 1)] if n else []
+    while file:
+        idx = file.pop()
+        if obs[idx].sum() < 2 * cfg.min_obs_noyau:
+            continue
+        loc = np.full(n, -1, dtype=np.int64)
+        loc[idx] = np.arange(len(idx))
+        ae = np.flatnonzero((loc[u] >= 0) & (loc[v] >= 0))
+        if not len(ae):
+            continue
+        sub = np.stack([loc[u[ae]], loc[v[ae]]], axis=1)
+        for facteur in cfg.facteurs_descente:
+            fin, _ = _rag1_agglomeration(
+                len(idx), sub, donnees.longueurs_aretes[ae], preds["p_diff"][ae], preds["p_drift"][ae],
+                preds["p_blind"][ae], preds["z"][idx], donnees.poids_px[idx], None,
+                replace(cfg, tau_loc=cfg.tau_loc * facteur),
+            )
+            n_obs = np.bincount(fin, weights=obs[idx])
+            noyaux = np.argsort(-n_obs, kind="stable")[:8]
+            noyaux = noyaux[n_obs[noyaux] >= cfg.min_obs_noyau]
+            if len(noyaux) < 2:
+                continue
+            rang = np.full(int(fin.max()) + 1, -1, dtype=np.int32)
+            rang[noyaux] = np.arange(len(noyaux))
+            graines = rang[fin]
+            scores = _scores_entre_groupes(modele, donnees, idx, graines, preds["z"], cfg, device)
+            pire = max(pire, float(scores.max()))
+            if scores.max() < cfg.seuil_descente:
+                continue
+            a, b = np.unravel_index(int(np.argmax(scores)), scores.shape)
+            if confirmer is not None and not confirmer(idx[graines == a], idx[graines == b]):
+                continue
+            # Chaque noyau suit celui des deux extrêmes auquel il ressemble le plus.
+            cote = (scores[:, b] < scores[:, a]).astype(np.int32)
+            cote[a], cote[b] = 0, 1
+            ancre = graines >= 0
+            w = np.maximum(donnees.longueurs_aretes[ae], 1.0) * np.exp(-4.0 * preds["p_diff"][ae])
+            W = coo_matrix((np.r_[w, w], (np.r_[sub[:, 0], sub[:, 1]], np.r_[sub[:, 1], sub[:, 0]])),
+                           shape=(len(idx), len(idx))).tocsr()
+            degre = np.asarray(W.sum(axis=1)).ravel()
+            rappel = np.where(ancre, 1e3 * max(float(degre.max()), 1.0), 1e-6)
+            cible = np.where(ancre, cote[np.maximum(graines, 0)].astype(np.float64), 0.5)
+            # Hors noyau, une région observée penche vers le côté dont ses propres mesures sont proches.
+            libres = np.flatnonzero(~ancre & obs[idx])
+            if len(libres):
+                ecart = _ecart_aux_cotes(modele, donnees, idx, np.where(ancre, cote[np.maximum(graines, 0)], -1),
+                                         libres, preds["z"], cfg, device)
+                rappel[libres] = np.abs(ecart) * degre[libres] + 1e-6
+                cible[libres] = ecart > 0
+            droite = spsolve((diags(degre + rappel) - W).tocsc(), rappel * cible) > 0.5
+            if droite.all() or not droite.any():
+                continue
+            lab[idx[droite]] = int(lab.max()) + 1
+            file += [idx[droite], idx[~droite]]
+            coupes += 1
+            break
+    return np.unique(lab, return_inverse=True)[1].astype(np.int32), pire, coupes
+
+
+@torch.no_grad()
+def _scores_entre_groupes(
+    modele: RegionPhysGNN,
+    donnees: DonneesRegions,
+    idx: np.ndarray,
+    groupes: np.ndarray,
+    z_reg: np.ndarray,
+    cfg: ConfigSolveur,
+    device: torch.device | str,
+) -> np.ndarray:
+    """Matrice des scores non locaux de RAG-2 entre groupes `>= 0` formés de régions de `idx`."""
+    k = int(groupes.max()) + 1
+    lab = np.full(donnees.n_regions, k, dtype=np.int32)
+    lab[idx] = np.where(groupes >= 0, groupes, k)
+    sommes = _construire_sommes_clusters(donnees, lab, k + 1, z_reg)
+    d, z = _sommes_vers_donnees_regions(sommes, np.arange(k), donnees, cap_px=30.0)
+    ep = donnees_vers_entrees_torch(d, device=device)
+    h, zp = modele.encoder_local(ep["bin_feat"], ep["bin_obs"], ep["reg_feat"])
+    ia, ib = np.triu_indices(k, 1)
+    ta = torch.from_numpy(ia).to(device=device, dtype=torch.long)
+    tb = torch.from_numpy(ib).to(device=device, dtype=torch.long)
+    phys = calculer_features_paires(ep["stats"], ta, tb, inclure_geo=False)
+    p = torch.sigmoid(modele.scorer_paires_non_locales(h[ta], zp[ta], h[tb], zp[tb], phys)).cpu().numpy()
+    cos = np.clip((z[ia] * z[ib]).sum(axis=1), -1.0, 1.0)
+    out = np.zeros((k, k))
+    out[ia, ib] = out[ib, ia] = (1.0 - cfg.poids_emb_glob) * p + cfg.poids_emb_glob * 0.5 * (1.0 - cos)
+    return out
+
+
+@torch.no_grad()
+def _ecart_aux_cotes(
+    modele: RegionPhysGNN,
+    donnees: DonneesRegions,
+    idx: np.ndarray,
+    cotes: np.ndarray,
+    libres: np.ndarray,
+    z_reg: np.ndarray,
+    cfg: ConfigSolveur,
+    device: torch.device | str,
+) -> np.ndarray:
+    """Score contre le côté 0 moins score contre le côté 1, positif si la région ressemble au côté 1."""
+    n = len(libres)
+    lab = np.full(donnees.n_regions, n + 2, dtype=np.int32)
+    lab[idx] = np.where(cotes >= 0, cotes, n + 2)
+    lab[idx[libres]] = 2 + np.arange(n)
+    sommes = _construire_sommes_clusters(donnees, lab, n + 3, z_reg)
+    d, z = _sommes_vers_donnees_regions(sommes, np.arange(n + 2), donnees, cap_px=30.0)
+    ep = donnees_vers_entrees_torch(d, device=device)
+    h, zp = modele.encoder_local(ep["bin_feat"], ep["bin_obs"], ep["reg_feat"])
+    out = []
+    for c in (0, 1):
+        ta = torch.arange(2, n + 2, device=device)
+        tb = torch.full((n,), c, device=device, dtype=torch.long)
+        phys = calculer_features_paires(ep["stats"], ta, tb, inclure_geo=False)
+        p = torch.sigmoid(modele.scorer_paires_non_locales(h[ta], zp[ta], h[tb], zp[tb], phys)).cpu().numpy()
+        cos = np.clip(z[2:] @ z[c], -1.0, 1.0)
+        out.append((1.0 - cfg.poids_emb_glob) * p + cfg.poids_emb_glob * 0.5 * (1.0 - cos))
+    return out[0] - out[1]
+
+
 @torch.no_grad()
 def _raffiner_frontieres_post_rag2(
     modele: RegionPhysGNN,
@@ -1381,6 +1531,7 @@ def segmenter_regions(
     cfg: ConfigSolveur,
     device: torch.device | str = "cpu",
     preds_cache: dict[str, np.ndarray] | None = None,
+    confirmer: Callable[[np.ndarray, np.ndarray], bool] | None = None,
 ) -> ResultatSegmentation:
     """Chaine complete : inference `RegionPhysGNN` -> RAG-1 -> absorption micro-eclats -> RAG-2 -> projection Q16."""
     preds = preds_cache if preds_cache is not None else inferer_reseau(modele, donnees, device=device)
@@ -1398,6 +1549,9 @@ def segmenter_regions(
         p_diff, p_drift, p_blind, z, donnees.poids_px, d_vp, cfg,
     )
     lab1 = _absorber_micro_eclats_clusters(lab1, donnees, p_diff, cfg)
+    coupes = 0
+    if cfg.seuil_descente > 0.0:
+        lab1, _, coupes = _descente_verifiee(modele, donnees, lab1, preds, cfg, device, confirmer)
     lab2, max_s2 = _rag2_non_local(modele, donnees, lab1, z, p_diff, p_blind, cfg, device=device)
     lab2 = _diffuser_bande_aveugle(donnees, lab2, p_diff, cfg)
     lab2 = _raffiner_frontieres_post_rag2(modele, donnees, lab2, z, p_diff, cfg, device=device)
@@ -1413,8 +1567,34 @@ def segmenter_regions(
         p_drift_aretes=p_drift.astype(np.float32),
         p_blind_aretes=p_blind.astype(np.float32),
         embeddings=z.astype(np.float32),
-        meta={"max_score_rag1": max_s1, "max_score_rag2": max_s2, "k_rag1": int(len(np.unique(lab1)))},
+        meta={"max_score_rag1": max_s1, "max_score_rag2": max_s2, "k_rag1": int(len(np.unique(lab1))), "coupes_descente": coupes},
     )
+
+
+def calibrer_descente(
+    modele: RegionPhysGNN,
+    temoins: list[DonneesRegions],
+    cfg: ConfigSolveur,
+    sep_spheres: float,
+    device: torch.device | str = "cpu",
+) -> dict[str, Any]:
+    """Seuil à mi-chemin entre le pire score interne à un témoin et la séparation des deux sphères.
+
+    Sans marge entre les deux, ou si un témoin se divise, la descente reste désactivée (seuil nul).
+    """
+    pires = []
+    for d in temoins:
+        tout = np.zeros(d.n_regions, dtype=np.int32)
+        pires.append(_descente_verifiee(
+            modele, d, tout, inferer_reseau(modele, d, device=device), replace(cfg, seuil_descente=np.inf), device,
+        )[1])
+    pire = max([cfg.tau_glob, *pires])
+    seuil = 0.5 * (pire + sep_spheres) if pire < sep_spheres else 0.0
+    if seuil and any(
+        segmenter_regions(modele, d, replace(cfg, seuil_descente=seuil), device=device).n_groupes != 1 for d in temoins
+    ):
+        seuil = 0.0
+    return {"seuil_descente": float(seuil), "pire_score_temoins": pires, "sep_spheres": float(sep_spheres)}
 
 
 @torch.no_grad()

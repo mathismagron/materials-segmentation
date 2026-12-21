@@ -359,6 +359,85 @@ Permutation et gains changent respectivement 3 134 et 3 142 pixels, ARI 0,9691 e
 à **0,2145** d'écart, les deux branches font la même erreur. Ne pas activer par défaut.
 Sorties `runs/E009/rapport.json` et `runs/E009/controle_s03.png`.
 
+### E010. Choisir les vues par couverture des reflets
+
+2026-12-21, Mathis, branche `exp/E010-vues-informatives`, départ `6cbe4b6`.
+Question. À huit vues, choisir les poses qui multiplient les mesures proches du reflet sur la surface
+visible améliore-t-il la segmentation par rapport à la règle qui écarte les caméras ? Le choix utilise
+le maillage, les caméras et les LED, sans image ni annotation. Comparer sur la pose cible 0 des scènes
+habituelles, puis sur les poses cibles 20, 40 et 60 et sur trois scènes jamais utilisées
+(`s02a_tache_3`, `s02b_tache_10`, `s05_rock`), fixées avant le calcul. Recalibrer sur rock et les deux
+sphères pour chaque choix. Adoption par défaut seulement si l'ARI moyen de l'ensemble élargi progresse
+et si aucun témoin homogène ne se divise.
+
+Commandes, pour `ST` parmi `reparties`, `reflets` et `mixte`, `MATERIALS_SEG_DATA` défini. Les caches
+d'E004 servent de départ à `reparties` (copie de `runs/E004/m1` et `runs/E004/gnn`).
+
+```powershell
+python -m hybride_unifie.essai_vues calibrer --strategie ST --cache runs/E010/ST/cache --sortie runs/E010/ST
+python -m hybride_unifie.essai_vues predire --strategie ST --cache runs/E010/ST/cache --sortie runs/E010/ST --sans-verification --scenes s01_sphere_coupee s03_croisement --poses-cibles 0 20 40 60
+python -m hybride_unifie.essai_vues noter --sortie runs/E010/ST
+```
+
+**Résultat principal, indépendant du choix des vues.** Le banc `essai_vues` redonne E004 à quatre
+décimales sur la pose cible 0, mais l'ARI moyen tombe à **0,829** sur 25 cas à plusieurs matériaux (poses
+0, 20, 40 et 60), contre 0,950 sur les six cas d'E004. L'étage du réseau seul vaut 0,734. La pose 0 est
+donc un tirage favorable. Trois échecs viennent d'un second matériau presque invisible ou d'une bande
+absorbée (`s01` p40, `s02b` p0, `s02c` p40).
+
+Une vue par reflets couvre mieux les zones pauvres. Pour le bloc de `s03` qui bascule sous recoloration, huit
+vues par reflets atteignent la couverture des 84 poses (12,5 % des points mesurés entre 12 et 19 degrés,
+contre 7,6 % avec huit ou seize vues réparties). Mais le score final baisse.
+
+| Vues | ARI, 25 cas | mSym | K exacts | ARI du réseau | ARI de la physique |
+|---|---:|---:|---:|---:|---:|
+| réparties | 0,829 | 0,858 | 21 | 0,734 | 0,691 |
+| par reflets | 0,801 | 0,815 | 18 | 0,668 | 0,801 |
+
+Rejet comme choix commun. La physique y gagne, le réseau y perd, surtout sur `moka_pot` (0,944 à 0,256).
+Constat de protocole. Les deux étages choisissent leurs vues séparément. Les « huit vues » mobilisent en
+réalité 13 poses distinctes sur `s03`, `s06a` et `moka_pot`.
+
+### E011. Couper un groupe du réseau quand ses noyaux diffèrent
+
+2026-12-21, Mathis, branche `exp/E010-vues-informatives`.
+Question. RAG-1 fusionne sur les seules frontières et ne revient jamais en arrière. Là où une frontière
+n'est pas vue près du reflet, il réunit deux matériaux (`s01` p20, `s03` p40 et p60, bloc de `s03` sous
+recoloration). Relancer RAG-1 à des seuils plus fins dans chaque groupe et couper si deux noyaux bien
+observés dépassent un score calibré sur les témoins corrige-t-il ces cas ?
+
+Le réseau seul coupe `moka_pot` à tort (0,926 à 0,232). La distance physique sépare les cas, de 0,20 à
+0,41 pour ces fausses coupes et de 0,84 à 2,17 pour les vraies, seuil 0,61 à 0,63. Avec cette double
+condition, option `--descente`, l'étage du réseau passe de 0,734 à **0,802** sur les 25 cas, `s03` p40 de
+0,164 à 0,925 et p60 de 0,600 à 0,979. Le résultat final ne progresse pas, 0,829 à 0,824, car la fusion
+physique rattrapait déjà ces cas. `s01` p20 recule de 0,781 à 0,581, frontière moins bien placée.
+Aucun effet sur les trois recolorations de `s03` à l'étage du réseau. Rejet.
+
+### E012. Exiger une preuve pour chaque groupe et choisir les vues de la physique par reflets
+
+2026-12-21, Mathis, branche `exp/E010-vues-informatives`, à la suite d'E010 et E011.
+Question. Trois changements ensemble améliorent-ils la chaîne à huit vues par étage ?
+(1) La physique prend les vues choisies par reflets, le réseau garde les vues réparties.
+(2) Un groupe que la physique ajoute contre l'avis du réseau doit le prouver sur son intérieur, avec
+un seuil à mi-chemin entre `tau_merge` et la distance des deux sphères. (3) Un groupe plus petit que le
+noyau minimal ne survit que par sa signature métallique colorée. Les règles 2 et 3 ont été conçues
+après examen des poses 0, 20, 40 et 60. Le jugement porte donc sur les poses 10, 30 et 50, fixées avant
+le calcul et jamais regardées. Adoption si l'ARI moyen y progresse sans baisse du nombre de K exacts
+ni des témoins, et sans régression moyenne sur les poses déjà vues.
+
+Résultats sur les 18 cas à plusieurs matériaux des poses neuves 10, 30 et 50, trois règles ensemble.
+
+| Chaîne | ARI | mSym | F1 à 1 px | K exacts |
+|---|---:|---:|---:|---:|
+| E004 | 0,832 | 0,824 | 0,764 | 15 |
+| Règles 2 et 3, vues réparties | 0,828 | 0,894 | 0,779 | 17 |
+| Règles 1, 2 et 3 | 0,820 | 0,891 | 0,774 | 17 |
+
+Le critère n'est pas rempli par les trois règles ensemble. Lecture règle par règle. La règle 2 retire le
+faux groupe de `s07` sur les trois poses (ARI 0,896, 0,916 et 0,935 à 1,000, 1,000 et 0,999) sans refuser
+de vrai ajout. La règle 3 ne corrige aucun cas neuf et efface un vrai croissant de `s01` p50 (0,338 à 0).
+La règle 1 n'apporte rien en moyenne et dégrade `s03` p50 (0,987 à 0,865). Rejet des règles 1 et 3.
+
 ## Bibliographie
 
 - [x] Grady (2006), *Random Walks for Image Segmentation*, IEEE TPAMI : diffusion harmonique exacte sur graphe a partir d'ancres certifiees, principe du maximum et solution globale unique.

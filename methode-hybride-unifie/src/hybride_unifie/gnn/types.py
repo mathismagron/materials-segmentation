@@ -102,6 +102,10 @@ class ConfigSolveur:
     plancher_alb_diffusion: float = 0.12
     raffiner_corridor_px: bool = True
     corridor_mm: float = 3.0
+    # Descente vérifiée après RAG-1. Un seuil nul la désactive et redonne le solveur d'E004.
+    seuil_descente: float = 0.0
+    min_obs_noyau: int = 100  # régions vues près du reflet, sous lesquelles le score cumulé est instable
+    facteurs_descente: tuple[float, ...] = (0.5, 0.25, 0.12, 0.06, 0.03, 0.015)
 
 
 @dataclass
