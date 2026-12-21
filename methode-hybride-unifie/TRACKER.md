@@ -38,7 +38,6 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
 | 2026-12-21 | Fusion `fusionner_gnn_et_physique` (split physique de cluster GNN sous-segmente par diffusion harmonique sur composante lisse `surf_comp`) + corridor multi-vues 100 % sans albedo P1 respectant les plis (`cos_g >= 0,82`) et la loi de raccourcissement (`ds <= 3,5 * pas_mm / max(nv0, 0,12)`), strict no-op si `K <= 1`, normales calculees par blocs `float32` | Recupere la 5e classe or/acier de `s06a` (`K = 5/5`, `ARI = 0,8951`, `or = 0,920`, `acier = 0,884`), porte `s07_bol` a `1,0000` (sans debordement au pli du rebord), evite le depassement memoire sur le maillage de `16,5 M` triangles de `moka_pot` et garantit zero fuite P1 |
 | 2026-12-21 | Ajout d'un test P1 non isometrique `2,78x` bout-en-bout (inversion de luminance diffuse + gains asymetriques `[1,75, 0,48, 1,32]` + permutation `(2, 0, 1)`) en plus de la permutation cyclique `(1, 2, 0)` | Repond a la reserve d'audit E001 (#81) en prouvant l'invariance P1 sous transformation non isometrique reelle (`|Delta ARI| = 0,0197 <= 0,02` en `V = 8`, `0,0000` en `V = 1`) |
 | 2026-12-21 | Correction du pic memoire `9,19 Gio` dans `microrelief/pipeline_full.py` (`csr_matrix` au lieu de `np.add.at`) et enforcement de l'existence des 4 anneaux (`m2i is not None and m2j is not None`) dans `_post_merge_continuous_micro_4pt` (`microrelief/rag_multimaterial.py`) | Permet l'execution fluide sur machine 16-32 Gio RAM et empeche la fusion abusive d'une bande fine (< 4 sauts, sans stencil 4-points) par flou de couture DINOv2 (`sneakers` d4 `mIoU` passe de `0,4622` a `0,5085`, `ARI = 0,6334`, `mSym = 0,4238`, tout en preservant `rock_d8_v16` OOS `K = 1/1`) |
-
 | 2026-12-21 | E003 remplace la conclusion de validation P1 du 2026-12-21 par une vérification à refaire sur EXR communs | Le réseau de la permutation recevait la scène originale. Les gains g42 et le contrôle fort ne partageaient pas les mêmes images entre les étages. |
 
 ## Journal
@@ -204,6 +203,15 @@ sans mesure de performance du modèle. Vérifier séparément le passage des nou
 - Les trois contrôles recalculent le GNN, la physique et les gains du corridor en V8. V1 conserve deux
   contrôles avec la physique seule. Le mode versionné entre dans la clé du cache GNN. Ajouter l'accord
   des cartes sur le masque entier évite de confondre deux ARI proches avec deux cartes identiques.
+- Vérification sur `556e3f1`, Python 3.13 sous Windows, CPU, depuis le dossier de la méthode avec
+  `MATERIALS_SEG_DATA` défini, `src` et le paquet commun accessibles. Commande PowerShell
+  `$env:TEST_EXR_P1='1'` puis `python -m pytest -q -s`. Les 18 tests passent en 35 s. Les tests de
+  transmission emploient des doublures du réseau et du corridor. Le test EXR lit les images d8 réelles du
+  banc de synthèse à une pose, sans lire les annotations. Écart absolu moyen sur les images rapporté à
+  la moyenne absolue de l'original sur le masque de pose 0, dans l'ordre permutation, gains, contrôle fort,
+  `0,749 / 0,787 / 0,832`. L'extracteur du GNN produit `10 387 / 10 373 / 10 385` régions et des images
+  moyennes différentes de l'original. Les masques concordent. Les poids entraînés et les sphères réduites
+  manquent localement. Aucun nouveau score de segmentation hybride ne découle de cet essai.
 
 ## Bibliographie
 
