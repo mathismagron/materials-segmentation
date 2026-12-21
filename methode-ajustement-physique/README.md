@@ -26,7 +26,10 @@ calendrier jusqu'au 2027-01-26.
 **E086, expérience sur le découpage.** L'option `--decoupage-rvb` de `calibrer` ou `tout` remplace Lab par
 une compression identique des trois canaux diffus pendant le découpage B et D. La fusion reste inchangée.
 La commande `recoloration` distingue désormais la stabilité des bords des régions, celle de la carte finale et
-un diagnostic où les régions originales sont figées. Voir la fiche E086 dans `TRACKER.md`.
+un diagnostic où les régions originales sont figées. Avec une calibration sur `rock` seul, en D à huit vues,
+l'ARI sur `moka_pot` passe de 0,218 à 0,586. Sur `s02c`, l'IoU de la bande tombe de 0,529 à 0,364.
+La stabilité finale après recoloration de `s03` se dégrade. **L'option reste expérimentale**.
+Voir la fiche E086 dans `TRACKER.md`. Les résultats d'E085 ci-dessous utilisent aussi les sphères.
 
 **[E085, photométrie dense P8, micro-relief O(2) et cohérence 3D multi-vues](e085-photometrie-dense-relief.md)**
 (branche `feat/e085-phys-dense` issue de `methode/ajustement-physique` `9552ec7`, `67` tests verts, `0` avertissement,
