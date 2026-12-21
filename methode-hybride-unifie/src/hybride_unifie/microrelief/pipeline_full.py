@@ -63,7 +63,7 @@ SCENES_D8_HOMOG: tuple[tuple[str, str], ...] = (
 
 def export_microrelief_region_features(
     pack_npz: Path,
-    dora_npz: Path,
+    dora_npz: Path | None,
     *,
     wphc_npz: Path | None = None,
     wphc_cal_stats: tuple[np.ndarray, np.ndarray] | None = None,
@@ -82,12 +82,16 @@ def export_microrelief_region_features(
     Permet a une autre methode (ex. `hybride-unifie`, `phys-dense`, `neural-regions`) de consommer directement
     la carte `reg_map [Hb, Wb]` + les descripteurs L2-normalises `[R, D]` sans re-executer le modele GPU.
     """
-    with np.load(pack_npz) as pk, np.load(dora_npz) as fd:
-        key_d = f"{v_tag}_{reg_mode}_dora_dino"
-        if key_d not in fd:
-            key_d = f"v1_{reg_mode}_dora_dino"
-        f_d = l2_normalize_rows(fd[key_d].astype(np.float64))
-        parts = [f_d]
+    with np.load(pack_npz) as pk:
+        parts = []
+        if dora_npz is not None:
+            with np.load(dora_npz) as fd:
+                key_d = f"{v_tag}_{reg_mode}_dora_dino"
+                if key_d not in fd:
+                    key_d = f"v1_{reg_mode}_dora_dino"
+                parts.append(l2_normalize_rows(fd[key_d].astype(np.float64)))
+        elif zs_dino_npz is None or zs_weight <= 0:
+            raise ValueError("L'ablation sans DoRA requiert DINOv2")
         if zs_dino_npz is not None and zs_weight > 0.0:
             with np.load(zs_dino_npz) as fz:
                 key_z = f"{v_tag}_{reg_mode}_{zs_kind}"
@@ -181,7 +185,7 @@ def _predict_full_mask(reg: PhotometricRegions, reg_labels: np.ndarray) -> np.nd
 
 def _calibrate_micro_tau_from_nulls(
     packs_dir: Path,
-    dora_dir: Path,
+    dora_dir: Path | None,
     wphc_dir: Path | None,
     *,
     zs_dir: Path | None = None,
@@ -203,7 +207,7 @@ def _calibrate_micro_tau_from_nulls(
     ext_nulls = [
         nm
         for nm in ("null_flat_glossy_print", "null_uniform_weave", "null_bicolor_curved_weave")
-        if (packs_dir / f"{nm}.npz").exists() and (dora_dir / f"{nm}_dora_dino.npz").exists()
+        if (packs_dir / f"{nm}.npz").exists() and (dora_dir is None or (dora_dir / f"{nm}_dora_dino.npz").exists())
     ]
     all_null_specs = [(rock_pack_name, v_tag)] + [(nm, "v1") for nm in ext_nulls]
 
@@ -240,7 +244,7 @@ def _calibrate_micro_tau_from_nulls(
             use_w = fit_null_subspace_whitener(others, lam=null_whiten_lam)
         exp = export_microrelief_region_features(
             packs_dir / f"{pname}.npz",
-            dora_dir / f"{pname}_dora_dino.npz",
+            dora_dir / f"{pname}_dora_dino.npz" if dora_dir is not None else None,
             wphc_npz=(wphc_dir / f"{pname}_wphc.npz") if (wphc_dir is not None and wphc_weight > 0.0) else None,
             wphc_cal_stats=w_stats,
             zs_dino_npz=(zs_dir / f"{pname}_dino.npz") if (zs_dir is not None and zs_weight > 0.0) else None,

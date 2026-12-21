@@ -11,6 +11,7 @@ Sous-commandes :
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -359,6 +360,12 @@ def cmd_extraire_gnn(args: argparse.Namespace) -> None:
             cfgs: dict[str, ConfigPhotometrie] = {}
             for m in args.modes:
                 cfgs[m] = ConfigPhotometrie(taille_region_mm=taille_mm, mode_decoupage=m, echelle_rvb=echelle_rvb)
+                if objet == "rock" and 8 in args.vues:
+                    cfgs[f"{m}_mr"] = ConfigPhotometrie(
+                        taille_region_mm=taille_mm, mode_decoupage=m,
+                        echelle_rvb=echelle_rvb, calculer_micro_pentes=True,
+                    )
+            print(f"[extraire-gnn] {jeu}/{objet} ({tier})", flush=True)
             res = extraire_regions_multi_vues_modes(
                 jeu=jeu, objet=objet, vues_liste=list(args.vues), cfgs=cfgs, tier=tier, pose_cible=0, cache_dir=cache_dir
             )
@@ -390,7 +397,8 @@ def _cache_p1(original: dict[str, Any], mode: str, ray_backend: str) -> dict[str
     return cache
 
 
-def _predire_p1(donnees, cache, resultat, *, mode, modele, cfg_g, device, cfg_m1, prior, ray_backend):
+def _predire_p1(donnees, cache, resultat, *, mode, modele, cfg_g, device, cfg_m1, prior, ray_backend,
+                intermediaires=None):
     """Les trois étages doivent recevoir le même contrôle, y compris les gains du corridor."""
     from hybride_unifie.fusion import fusionner_gnn_et_physique, raffiner_corridor_multivues_p1
     from hybride_unifie.gnn.solveur import segmenter_regions
@@ -402,6 +410,8 @@ def _predire_p1(donnees, cache, resultat, *, mode, modele, cfg_g, device, cfg_m1
         raise ValueError("Masques P1 incompatibles")
     rg = segmenter_regions(modele, donnees, cfg_g, device=device)
     carte, k, _ = fusionner_gnn_et_physique(rg.carte_pixels, rg.n_groupes, cache, resultat, cfg_m1, prior)
+    if intermediaires is not None:
+        intermediaires.update(gnn=rg.carte_pixels, fusion=carte)
     pred = raffiner_corridor_multivues_p1(
         carte, donnees.masque, meta["jeu"], meta["objet"], meta["tier"], n_vues=meta["n_vues"],
         gains_led=cache["gains_led"] if "gains_led" in cache else donnees.gains_led,
@@ -411,6 +421,30 @@ def _predire_p1(donnees, cache, resultat, *, mode, modele, cfg_g, device, cfg_m1
     )
     return pred, {"type": f"{VERSION_P1}_{mode}", "k_gnn": rg.n_groupes, "k_fus": k,
                   "recol_delta_rel": meta["recol_delta_rel"]}
+
+
+def verifier_entrees_micro(micro_dir: Path, *, sans_dora: bool = False) -> None:
+    """Interdit les omissions de témoins et le repli silencieux de V16 sur V1."""
+    noms = ("null_flat_glossy_print", "null_uniform_weave", "null_bicolor_curved_weave",
+            "rock_d8_v16", "sneakers_d4_v16")
+    erreurs = []
+    for nom in noms:
+        vues = 16 if nom.endswith("_v16") else 1
+        fichiers = [
+            (micro_dir / "packs" / f"{nom}.npz", "poses"),
+            (micro_dir / "zeroshot_v16" / f"{nom}_dino.npz", f"v{vues}_geomicro_multi"),
+        ]
+        if not sans_dora:
+            fichiers.append((micro_dir / "dora_v16" / f"{nom}_dora_dino.npz", f"v{vues}_geomicro_dora_dino"))
+        for chemin, cle in fichiers:
+            if not chemin.is_file():
+                erreurs.append(str(chemin))
+                continue
+            with np.load(chemin) as z:
+                if cle not in z.files or (cle == "poses" and len(z[cle]) != vues):
+                    erreurs.append(f"{chemin} ({cle}, V={vues})")
+    if erreurs:
+        raise FileNotFoundError("Entrées microrelief absentes ou incompatibles\n" + "\n".join(erreurs))
 
 
 def cmd_champion(args: argparse.Namespace) -> None:
@@ -434,13 +468,20 @@ def cmd_champion(args: argparse.Namespace) -> None:
     cache_gnn_dir = Path(args.cache_gnn)
     gnn_ckpt = Path(args.gnn_ckpt)
     micro_dir = Path(args.micro_dir)
+    if not args.sans_micro:
+        verifier_entrees_micro(micro_dir)
     out_dir = Path(args.sortie)
     pred_dir = out_dir / "predictions"
     pred_dir.mkdir(parents=True, exist_ok=True)
 
     device = torch.device(args.device if (args.device == "cpu" or torch.cuda.is_available()) else "cpu")
     idx_gnn = json.loads((cache_gnn_dir / "index_caches.json").read_text(encoding="utf-8"))
-    st_ckpt = torch.load(gnn_ckpt, map_location=device, weights_only=False)
+    for mode in args.modes:
+        if f"martine__rock__d8__v8__{mode}_mr" not in idx_gnn["fichiers"]:
+            raise ValueError(f"Témoin rock_mr manquant pour {mode}. Relancer extraire-gnn.")
+    with gnn_ckpt.open("rb") as fichier:
+        empreinte = hashlib.file_digest(fichier, "sha256").hexdigest()
+    st_ckpt = torch.load(gnn_ckpt, map_location=device, weights_only=True)
     modele_gnn = RegionPhysGNN().to(device)
     modele_gnn.load_state_dict(st_ckpt["model"])
     modele_gnn.eval()
@@ -454,6 +495,8 @@ def cmd_champion(args: argparse.Namespace) -> None:
     rapport: dict[str, Any] = {
         "protocole_p1": VERSION_P1,
         "gnn_checkpoint": str(gnn_ckpt),
+        "gnn_sha256": empreinte,
+        "sans_micro": args.sans_micro,
         "gnn_step": int(st_ckpt.get("step", -1)),
         "modes_v8": list(modes_v8),
         "verite_open_count": 0,
@@ -521,16 +564,13 @@ def cmd_champion(args: argparse.Namespace) -> None:
                 flush=True,
             )
 
-            # Verification rock_mr si present dans l'index GNN
-            cle_rmr = f"martine__rock__d8__v8__{m_name}_mr"
-            if cle_rmr in idx_gnn["fichiers"]:
-                d_rmr = _load_gnn("martine", "rock", "d8", 8, f"{m_name}_mr")
-                cal_rmr = calibrer_seuils_hors_banc(modele_gnn, d_rmr, d_sl, d_ss, cfg_base=cfg0, device=device)
-                cfg_rmr = replace(cfg0, tau_loc=cal_rmr["tau_loc"], tau_glob=cal_rmr["tau_glob"])
-                rg_rmr = segmenter_regions(modele_gnn, d_rmr, cfg_rmr, device=device)
-                p_rmr = pred_dir / f"v8_{m_name}__rock_mr.npz"
-                np.savez_compressed(p_rmr, carte_labels=rg_rmr.carte_pixels, masque=d_rmr.masque)
-                preds_v8_to_score.append((m_name, "rock_mr", "martine", "rock", "d8", p_rmr, {"k_gnn": rg_rmr.n_groupes, "ajouts_phys": []}))
+            d_rmr = _load_gnn("martine", "rock", "d8", 8, f"{m_name}_mr")
+            cal_rmr = calibrer_seuils_hors_banc(modele_gnn, d_rmr, d_sl, d_ss, cfg_base=cfg0, device=device)
+            cfg_rmr = replace(cfg0, tau_loc=cal_rmr["tau_loc"], tau_glob=cal_rmr["tau_glob"])
+            rg_rmr = segmenter_regions(modele_gnn, d_rmr, cfg_rmr, device=device)
+            p_rmr = pred_dir / f"v8_{m_name}__rock_mr.npz"
+            np.savez_compressed(p_rmr, carte_labels=rg_rmr.carte_pixels, masque=d_rmr.masque)
+            preds_v8_to_score.append((m_name, "rock_mr", "martine", "rock", "d8", p_rmr, {"k_gnn": rg_rmr.n_groupes, "ajouts_phys": []}))
             del d_rock, d_sl, d_ss
             gc.collect()
 
@@ -560,7 +600,7 @@ def cmd_champion(args: argparse.Namespace) -> None:
                 )
                 dt_s = round(time.perf_counter() - t_s, 2)
                 p_npz = pred_dir / f"v8_{m_name}__{obj}.npz"
-                np.savez_compressed(p_npz, carte_labels=cr, masque=masque)
+                np.savez_compressed(p_npz, carte_labels=cr, masque=masque, gnn=rg.carte_pixels, fusion=cf)
                 preds_v8_to_score.append(
                     (m_name, obj, jeu, obj, tier, p_npz, {"k_gnn": rg.n_groupes, "k_fus": kf, "ajouts_phys": ajouts, "duree_s": dt_s})
                 )
@@ -569,13 +609,15 @@ def cmd_champion(args: argparse.Namespace) -> None:
                 if obj == "s03_croisement":
                     for mode, (cm, rm, donnees) in controles.items():
                         d = donnees[8, m_name]
+                        etapes = {}
                         pred, info = _predire_p1(
                             d, cm, rm, mode=mode, modele=modele_gnn, cfg_g=cfg_g, device=device,
                             cfg_m1=cfg_m1_v8, prior=c_rig_v8, ray_backend=args.ray_backend,
+                            intermediaires=etapes,
                         )
                         cle = f"s03_recol_{mode}"
                         chemin = pred_dir / f"v8_{m_name}__{cle}.npz"
-                        np.savez_compressed(chemin, carte_labels=pred, masque=d.masque)
+                        np.savez_compressed(chemin, carte_labels=pred, masque=d.masque, **etapes)
                         preds_v8_to_score.append((m_name, cle, jeu, obj, tier, chemin, info))
         verite_v8 = int(GARDE_VERITE.verite_open_count)
 
@@ -603,7 +645,7 @@ def cmd_champion(args: argparse.Namespace) -> None:
             np.savez_compressed(p_npz, carte_labels=rm1["carte_labels"], masque=cm1["masque"])
             preds_v1_to_score.append((obj, jeu, obj, tier, p_npz, rm1["diagnostics"]))
             if obj == "s03_croisement":
-                for mode in ("iso", "noniso3x"):
+                for mode in MODES_P1:
                     cache = _cache_p1(cm1, mode, args.ray_backend)
                     res = resoudre_diffusion_certifiee(cache, cfg=cfg_m1_v1, c_illum_prior=c_rig_v1)
                     cle = f"s03_recol_{mode}"
@@ -614,12 +656,13 @@ def cmd_champion(args: argparse.Namespace) -> None:
 
     # --- PHASE 3 : BRANCHE MICRO-RELIEF `sneakers` d4 + `rock_d8_v16` OOS + 3 TEMOINS P1 LONO ---
     verite_micro = 0
-    if (not args.sans_micro) and (micro_dir / "packs" / "sneakers_d4_v16.npz").exists():
+    if not args.sans_micro:
         print("\n[champion] Phase 3 : branche micro-relief (`sneakers` d4 + `rock_d8_v16` OOS + 3 nulls LONO)...", flush=True)
         rep_micro = evaluer_branche_microrelief_unifiee(
             micro_dir=micro_dir,
             out_dir=pred_dir / "microrelief",
             modes=modes_v8,
+            phot_cache_dir=args.cache_phot_local,
         )
         verite_micro = int(rep_micro["verite_open_count"])
         rapport["microrelief_d4"] = rep_micro
@@ -736,6 +779,7 @@ def cmd_champion(args: argparse.Namespace) -> None:
         "s01_ari": round(sc_v1["s01_sphere_coupee"]["ari"], 4),
         "homog_k1": f"{hom1_ok}/{len(hom1_names)}",
         "s03_iso_delta_ari": round(abs(sc_v1["s03_recol_iso"]["ari"] - sc_v1["s03_croisement"]["ari"]), 4),
+        "s03_gains_delta_ari": round(abs(sc_v1["s03_recol_gains"]["ari"] - sc_v1["s03_croisement"]["ari"]), 4),
         "s03_noniso3x_delta_ari": round(abs(sc_v1["s03_recol_noniso3x"]["ari"] - sc_v1["s03_croisement"]["ari"]), 4),
         "couverture_gt_min": float(min(v["couverture_gt"] for v in sc_v1.values())),
         "n_gt_hors_masque_max": int(max(v["n_gt_hors_masque"] for v in sc_v1.values())),
@@ -817,11 +861,18 @@ def main() -> None:
     p_ch.add_argument("--cache-gnn", default="runs/gnn_caches_d8_v4")
     p_ch.add_argument("--gnn-ckpt", default="runs/gnn_v45/best.pt")
     p_ch.add_argument("--micro-dir", default="runs/micro_v16")
+    p_ch.add_argument("--cache-phot-local", type=Path, help="Cache photométrique de confiance généré localement")
     p_ch.add_argument("--sortie", default="runs/e002_champion")
     p_ch.add_argument("--modes", nargs="+", default=["geo_albedo", "geo"])
     p_ch.add_argument("--device", default="cpu")
     p_ch.add_argument("--ray-backend", default="auto", choices=("auto", "embree", "gpu", "cpu"))
     p_ch.add_argument("--sans-micro", action="store_true")
+
+    p_micro = sub.add_parser("micro", help="Évaluer séparément le microrelief V16")
+    p_micro.add_argument("--micro-dir", type=Path, default=Path("runs/micro_v16"))
+    p_micro.add_argument("--cache-phot-local", type=Path, help="Cache photométrique de confiance généré localement")
+    p_micro.add_argument("--sortie", type=Path, required=True)
+    p_micro.add_argument("--sans-dora", action="store_true", help="Ablation DINOv2 sans adaptation DoRA")
 
     args = ap.parse_args()
     if args.cmd == "extraire":
@@ -842,6 +893,14 @@ def main() -> None:
             cmd_noter(a_v)
     elif args.cmd == "champion":
         cmd_champion(args)
+    elif args.cmd == "micro":
+        from hybride_unifie.fusion import evaluer_branche_microrelief_unifiee
+
+        verifier_entrees_micro(args.micro_dir, sans_dora=args.sans_dora)
+        rapport = evaluer_branche_microrelief_unifiee(
+            args.micro_dir, args.sortie, sans_dora=args.sans_dora, phot_cache_dir=args.cache_phot_local,
+        )
+        _ecrire_json(args.sortie / "rapport_micro.json", rapport)
 
 
 if __name__ == "__main__":

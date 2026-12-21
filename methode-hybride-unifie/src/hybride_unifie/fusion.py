@@ -820,6 +820,8 @@ def evaluer_branche_microrelief_unifiee(
     null_whiten_lam: float = 0.01,
     safety_factor: float = 1.35,
     micro_vtag: str = "v16",
+    sans_dora: bool = False,
+    phot_cache_dir: Path | None = None,
 ) -> dict[str, Any]:
     """Execute la branche micro-relief unifiee sous `GARDE_VERITE` (`verite_open_count == 0`).
 
@@ -856,9 +858,10 @@ def evaluer_branche_microrelief_unifiee(
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     packs_dir = micro_dir / "packs"
-    dora_dir = micro_dir / "dora_v16"
+    dora_dir = None if sans_dora else micro_dir / "dora_v16"
     zs_dir = micro_dir / "zeroshot_v16"
-    phot_cache_dir = micro_dir / "phot_cache"
+    # Les archives publiques contiennent des pickles. Reconstruire ces caches localement.
+    phot_cache_dir = phot_cache_dir if phot_cache_dir is not None else out_dir / "phot_cache"
     t0 = time.perf_counter()
 
     ext_nulls = ("null_flat_glossy_print", "null_uniform_weave", "null_bicolor_curved_weave")
@@ -919,7 +922,7 @@ def evaluer_branche_microrelief_unifiee(
             w_lono = fit_null_subspace_whitener(others, lam=null_whiten_lam)
             exp_n = export_microrelief_region_features(
                 packs_dir / f"{nm}.npz",
-                dora_dir / f"{nm}_dora_dino.npz",
+                dora_dir / f"{nm}_dora_dino.npz" if dora_dir is not None else None,
                 zs_dino_npz=zs_dir / f"{nm}_dino.npz",
                 zs_whitener=w_lono,
                 zs_weight=zs_weight,
@@ -948,7 +951,7 @@ def evaluer_branche_microrelief_unifiee(
         )
         rock_micro = export_microrelief_region_features(
             packs_dir / "rock_d8_v16.npz",
-            dora_dir / "rock_d8_v16_dora_dino.npz",
+            dora_dir / "rock_d8_v16_dora_dino.npz" if dora_dir is not None else None,
             zs_dino_npz=zs_dir / "rock_d8_v16_dino.npz",
             zs_whitener=zs_whitener,
             zs_weight=zs_weight,
@@ -990,7 +993,7 @@ def evaluer_branche_microrelief_unifiee(
         )
         sn_micro = export_microrelief_region_features(
             packs_dir / "sneakers_d4_v16.npz",
-            dora_dir / "sneakers_d4_v16_dora_dino.npz",
+            dora_dir / "sneakers_d4_v16_dora_dino.npz" if dora_dir is not None else None,
             zs_dino_npz=zs_dir / "sneakers_d4_v16_dino.npz",
             zs_whitener=zs_whitener,
             zs_weight=zs_weight,
@@ -1029,6 +1032,7 @@ def evaluer_branche_microrelief_unifiee(
         scores_by_mode[m_name][cle] = {"metrics": sc, "diag": diag, "gt_meta": gt_meta}
 
     return {
+        "sans_dora": sans_dora,
         "verite_open_count": verite_open_count,
         "tau_micro": float(tau_micro),
         "micro_null_details": micro_null_details,
