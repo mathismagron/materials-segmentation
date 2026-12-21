@@ -223,6 +223,9 @@ def preparer_entrees_graphe_torch(
     }
 
     edge_feat = calculer_features_paires(stats, aretes[:, 0], aretes[:, 1], longueurs_aretes=longueurs_aretes, inclure_geo=True)
+    bin_feat = torch.nan_to_num(bin_feat, nan=0.0, posinf=0.0, neginf=0.0).clamp(-20.0, 20.0)
+    reg_feat = torch.nan_to_num(reg_feat, nan=0.0, posinf=0.0, neginf=0.0).clamp(-20.0, 20.0)
+    edge_feat = torch.nan_to_num(edge_feat, nan=0.0, posinf=0.0, neginf=0.0).clamp(-20.0, 20.0)
     return {
         "bin_feat": bin_feat,
         "bin_obs": obs_mask,
@@ -310,7 +313,7 @@ def calculer_features_paires(
     pu_c, pv_c = stats["pchi_tot"][u], stats["pchi_tot"][v]
     both_chi = ((pu_c > 4.0) & (pv_c > 4.0)).to(dtype)
     d_chi = (stats["chi_mean"][u] - stats["chi_mean"][v]).abs() * both_chi.unsqueeze(-1)  # [E, 2]
-    d_chi_l2 = d_chi.pow(2).sum(dim=-1).sqrt()
+    d_chi_l2 = (d_chi.pow(2).sum(dim=-1) + 1e-8).sqrt()
     min_pchi = torch.log1p(torch.minimum(pu_c, pv_c)) / 6.0
 
     # Micro-relief Q15
@@ -348,7 +351,7 @@ def calculer_features_paires(
     ], dim=-1)  # [E, 28]
 
     if not inclure_geo:
-        return phys
+        return torch.nan_to_num(phys, nan=0.0, posinf=0.0, neginf=0.0).clamp(-20.0, 20.0)
 
     dist_3d = (stats["centres_3d"][u] - stats["centres_3d"][v]).norm(dim=-1) / 5.0
     cos_n = (stats["normales_moy"][u] * stats["normales_moy"][v]).sum(dim=-1).clamp(-1.0, 1.0)
@@ -360,7 +363,7 @@ def calculer_features_paires(
     )
     max_curv = torch.maximum(stats["courbure_locale"][u], stats["courbure_locale"][v]) * 5.0
     geo = torch.stack([dist_3d.clamp(0.0, 5.0), ang_n, lg, max_curv.clamp(0.0, 5.0)], dim=-1)  # [E, 4]
-    return torch.cat([phys, geo], dim=-1)
+    return torch.nan_to_num(torch.cat([phys, geo], dim=-1), nan=0.0, posinf=0.0, neginf=0.0).clamp(-20.0, 20.0)
 
 
 def donnees_vers_entrees_torch(donnees: DonneesRegions, device: torch.device | str = "cpu") -> dict[str, torch.Tensor]:
@@ -579,7 +582,7 @@ class RegionPhysGNN(nn.Module):
     def encoder_local(self, bin_feat: torch.Tensor, bin_obs: torch.Tensor, reg_feat: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """Encode chaque region independamment (utilise aussi sur les super-clusters regroupes en RAG-2)."""
         h0 = self.bin_encoder(bin_feat, bin_obs, reg_feat)
-        z0 = F.normalize(self.emb_loc_head(h0), p=2, dim=-1)
+        z0 = F.normalize(self.emb_loc_head(h0), p=2, dim=-1, eps=1e-6)
         return h0, z0
 
     def scorer_paires_non_locales(
@@ -602,7 +605,7 @@ class RegionPhysGNN(nn.Module):
         h = h0
         for layer in self.gnn_layers:
             h, e = layer(h, e, edge_index)
-        z = F.normalize(self.emb_gnn_head(h), p=2, dim=-1)
+        z = F.normalize(self.emb_gnn_head(h), p=2, dim=-1, eps=1e-6)
         phys_aux = self.phys_aux_head(h0)
 
         if edge_index.shape[0] > 0:

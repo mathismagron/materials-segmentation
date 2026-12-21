@@ -341,12 +341,23 @@ def entrainer_modele(
     torch.manual_seed(seed)
     np.random.seed(seed)
 
+    if device.type == "cuda":
+        torch.set_float32_matmul_precision("high")
     modele = RegionPhysGNN().to(device)
     optim = torch.optim.AdamW(modele.parameters(), lr=lr, weight_decay=1e-4)
-    sched = torch.optim.lr_scheduler.CosineAnnealingLR(optim, T_max=max(steps, 1), eta_min=lr * 0.03)
-    use_amp = amp and device.type == "cuda"
-    amp_dtype = torch.bfloat16 if (use_amp and torch.cuda.is_bf16_supported()) else torch.float16
-    scaler = torch.amp.GradScaler("cuda", enabled=(use_amp and amp_dtype == torch.float16))
+    warmup_steps = min(100, max(10, steps // 20))
+
+    def _lr_lambda(s: int) -> float:
+        if s < warmup_steps:
+            return float(s + 1) / float(warmup_steps)
+        prog = float(s - warmup_steps) / float(max(steps - warmup_steps, 1))
+        return 0.03 + 0.97 * 0.5 * (1.0 + math.cos(math.pi * min(prog, 1.0)))
+
+    sched = torch.optim.lr_scheduler.LambdaLR(optim, lr_lambda=_lr_lambda)
+    # fp32 + TF32 sur L40S : 2,7M params tient en < 2 Go VRAM et elimine tout debordement bf16/fp16 dans GAT/attention
+    use_amp = False
+    amp_dtype = torch.float32
+    scaler = torch.amp.GradScaler("cuda", enabled=False)
 
     start_step = 0
     best_score = -1e9
@@ -396,7 +407,7 @@ def entrainer_modele(
     for step in range(start_step + 1, steps + 1):
         modele.train()
         optim.zero_grad(set_to_none=True)
-        step_loss_val = 0.0
+        n_ok_g = 0
         for g_i in range(graphs_per_step):
             R_sim = 256 if (g_i % 2 == 0) else 320
             avec_rec = (g_i == 0)
@@ -404,23 +415,21 @@ def entrainer_modele(
             with torch.amp.autocast("cuda", enabled=use_amp, dtype=amp_dtype):
                 loss, logs = calculer_perte_graphe(modele, g)
                 loss_scaled = loss / float(graphs_per_step)
-            if scaler.is_enabled():
-                scaler.scale(loss_scaled).backward()
-            else:
-                loss_scaled.backward()
-            step_loss_val += logs["loss"] / float(graphs_per_step)
+            if not torch.isfinite(loss):
+                continue
+            loss_scaled.backward()
+            n_ok_g += 1
             for k_l, v_l in logs.items():
                 acc_logs[k_l] = acc_logs.get(k_l, 0.0) + v_l
             acc_n += 1
 
-        if scaler.is_enabled():
-            scaler.unscale_(optim)
-            torch.nn.utils.clip_grad_norm_(modele.parameters(), 2.0)
-            scaler.step(optim)
-            scaler.update()
-        else:
-            torch.nn.utils.clip_grad_norm_(modele.parameters(), 2.0)
-            optim.step()
+        if n_ok_g > 0:
+            grad_ok = all((p.grad is None or torch.isfinite(p.grad).all()) for p in modele.parameters())
+            if grad_ok:
+                torch.nn.utils.clip_grad_norm_(modele.parameters(), 1.5)
+                optim.step()
+            else:
+                optim.zero_grad(set_to_none=True)
         sched.step()
 
         elapsed_min = (time.perf_counter() - t0) / 60.0
