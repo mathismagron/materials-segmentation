@@ -318,7 +318,10 @@ def fusionner_gnn_et_physique(
                 # mesurée loin des frontières contre tout le reste du groupe (E012).
                 int_sub = _interieur((s_gnn == k) & (s_m1 == ms))
                 int_reste = _interieur((s_gnn == k) & (s_m1 != ms))
-                if min(len(int_sub), len(int_reste)) < min_core or _d_pair(int_sub, int_reste) <= cfg_m1.tau_ajout:
+                if min(len(int_sub), len(int_reste)) < min_core:
+                    # Une bande fine n'a pas d'intérieur, la même preuve porte alors sur tout le groupe.
+                    int_sub, int_reste = i_sub, np.flatnonzero((s_gnn == k) & (s_m1 != ms) & is_obs)
+                if _d_pair(int_sub, int_reste) <= cfg_m1.tau_ajout:
                     continue
             dm = dd
             for kp in range(k_gnn):

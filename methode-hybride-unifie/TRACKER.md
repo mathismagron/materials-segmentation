@@ -5,6 +5,10 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
 
 ## Questions ouvertes
 
+- [x] Le score d'E004 tient-il sur d'autres poses cibles ? Non. L'ARI moyen passe de 0,950 sur les six cas
+  de la pose 0 à 0,828 sur 42 cas et sept poses (E010, E012).
+- [ ] La règle d'E012 aide-t-elle ailleurs que sur `s07_bol`, seule scène où elle a changé le résultat ?
+- [ ] Faut-il imposer les mêmes huit poses au réseau et à la physique ? Aujourd'hui, ils en utilisent 13 à eux deux.
 - [x] Le seuil de 0,02 reste-t-il tenu avec les mêmes images recolorées aux trois étages ?
   Non selon E004. La conclusion P1 d'E002 est invalidée pour ce protocole, ses scores originaux sont reproduits.
 - [ ] E009 transfère-t-elle à d'autres scènes et à de vrais rendus de changement d'albédo ?
@@ -30,6 +34,9 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
 
 | Date | Decision | Raison |
 |---|---|---|
+| 2026-12-21 | Exiger une preuve intérieure pour tout groupe ajouté au réseau par la physique (`tau_ajout`), active par défaut. Remplace la fusion d'E004, conservée par `--fusion-e004` | E012. Quatre cas corrigés, aucun dégradé sur 42, dont 18 sur des poses jamais regardées |
+| 2026-12-21 | Juger la chaîne sur plusieurs poses cibles avec `hybride_unifie.banc_poses`, plus sur la seule pose 0 | E010. La pose 0 surestime l'ARI moyen de 0,12 |
+| 2026-12-21 | Rejeter les vues par reflets, la coupe vérifiée après RAG-1 et l'absorption des petits groupes | E010 à E012. Gain sur un étage ou sur des poses déjà vues, pas sur le résultat final. Code dans le commit `87b853f` |
 | 2026-12-21 | Conserver E004 comme référence et E009 comme essai séparé | Seulement deux contrôles sur trois passent avec E009, sur la scène qui a inspiré la règle. |
 | 2026-12-21 | Exiger les six témoins V8, les descripteurs V16 et la traçabilité du GNN | Les anciens chemins pouvaient omettre rock_mr, sauter le microrelief ou utiliser V1 en repli. |
 | 2026-12-21 | Creation de `methode/hybride-unifie` apres gel de `methode/champ-neuronal-brdf` (#49) | Cible conjointement le verrou `V = 1` (bande aveugle) et l'unification modulaire des meilleures briques du groupe |
@@ -44,6 +51,10 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
 | 2026-12-21 | E003 remplace la conclusion de validation P1 du 2026-12-21 par une vérification à refaire sur EXR communs | Le réseau de la permutation recevait la scène originale. Les gains g42 et le contrôle fort ne partageaient pas les mêmes images entre les étages. |
 
 ## Journal
+
+- 2026-12-21, Mathis, `exp/E010-vues-informatives`, partie de `fix/hybride-controle-permutation`. Recherche de la
+  cause de la dérive de `s03`, banc multi-poses, trois pistes rejetées et une règle adoptée (E010 à E012).
+  Restent la sensibilité à la recoloration, les matériaux presque invisibles et la bande de `s02c` p40.
 
 - 2026-12-21, Mathis avec Codex, `fix/hybride-controle-permutation`. Récupération des deux
   sphères et des poids publiés, rejeu complet E004, ablations E005 à E008 et essai E009.
@@ -412,6 +423,7 @@ condition, option `--descente`, l'étage du réseau passe de 0,734 à **0,802** 
 0,164 à 0,925 et p60 de 0,600 à 0,979. Le résultat final ne progresse pas, 0,829 à 0,824, car la fusion
 physique rattrapait déjà ces cas. `s01` p20 recule de 0,781 à 0,581, frontière moins bien placée.
 Aucun effet sur les trois recolorations de `s03` à l'étage du réseau. Rejet.
+Commandes d'E010 sur le commit `87b853f`, avec `--descente` ajouté à `predire` et la sortie `runs/E011/ST`.
 
 ### E012. Exiger une preuve pour chaque groupe et choisir les vues de la physique par reflets
 
@@ -438,6 +450,26 @@ faux groupe de `s07` sur les trois poses (ARI 0,896, 0,916 et 0,935 à 1,000, 1,
 de vrai ajout. La règle 3 ne corrige aucun cas neuf et efface un vrai croissant de `s01` p50 (0,338 à 0).
 La règle 1 n'apporte rien en moyenne et dégrade `s03` p50 (0,987 à 0,865). Rejet des règles 1 et 3.
 
+Validation de la règle 2 seule, code `bab599e`, vues réparties, seuils `tau_merge` 0,633 et `tau_ajout` 1,192.
+
+```powershell
+python -m hybride_unifie.banc_poses calibrer --cache runs/E010/reparties/cache --sortie runs/E012/final
+python -m hybride_unifie.banc_poses predire --cache runs/E010/reparties/cache --sortie runs/E012/final --scenes s01_sphere_coupee s02a_tache_3 s02b_tache_10 s02c_bande s03_croisement s04_facettes s05_rock s06b_rugosite_variable s07_bol --poses-cibles 0 10 20 30 40 50 60
+python -m hybride_unifie.banc_poses noter --sortie runs/E012/final
+```
+
+| Poses cibles | Cas | ARI | mSym | F1 à 1 px | K exacts |
+|---|---:|---:|---:|---:|---:|
+| 0, 20, 40, 60, déjà vues | 24 | 0,825 → 0,827 | 0,854 → 0,874 | 0,762 → 0,773 | 20 → 21 |
+| 10, 30, 50, neuves | 18 | 0,832 → **0,846** | 0,824 → **0,900** | 0,764 → **0,808** | 15 → **18** |
+| Ensemble | 42 | 0,828 → 0,836 | 0,841 → 0,885 | 0,763 → 0,788 | 35 → 39 |
+
+Critère rempli. Seuls quatre cas changent, `s07` p10, p30, p40 et p50, tous vers un ARI d'au moins 0,999.
+Les témoins homogènes ne changent pas, 22 sur 24, `s04` se divise encore aux poses 10 et 20 à cause du réseau.
+Réserves. Tout le gain vient d'une seule scène. Les faux ajouts vont de 0,63 à 1,13 et les vrais de 1,52 à 2,69,
+sur une dizaine de cas. Les poses neuves montrent les mêmes objets, ce n'est pas un test sur des scènes neuves.
+@@CHAMPION@@
+
 ## Bibliographie
 
 - [x] Grady (2006), *Random Walks for Image Segmentation*, IEEE TPAMI : diffusion harmonique exacte sur graphe a partir d'ancres certifiees, principe du maximum et solution globale unique.
@@ -445,6 +477,13 @@ La règle 1 n'apporte rien en moyenne et dégrade `s03` p50 (0,987 à 0,865). Re
 - [x] Oquab et al. (2023), *DINOv2 : Learning Robust Visual Features without Supervision*, TMLR : representation visuelle auto-supervisee utilisee en mode gele + adaptation DoRA dans la branche micro-relief.
 
 ## Prochaines etapes
+
+Priorité après E012.
+
+1. Rejouer la règle sur les scènes réalistes `s09` à `s15` de `docs/eval-realistes-s09-s15.md`, encore jamais lues ici.
+2. Activer les micro-pentes du réseau dans la chaîne à huit vues, piste 1 de ce même document (`s09`, `s10`).
+3. Ajouter au simulateur des frontières situées dans des zones jamais vues près du reflet, cause commune des
+   échecs de `s01` p20 et de la recoloration de `s03`.
 
 Priorité après E009. Geler la règle et la vérifier sur d'autres scènes de développement avec
 des rendus appariés à géométrie, éclairage et spéculaire constants. Séparer la sensibilité à

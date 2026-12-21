@@ -35,6 +35,22 @@ Garanties transverses :
 - Cout Modal de la methode `hybride-unifie` : `$0,00` (100 % CPU local pour l'inference et
   scripts Vulcan hors ligne prets pour le cluster).
 
+## État après E012, 21 décembre 2026
+
+**Un groupe que la physique ajoute contre l'avis du réseau doit maintenant le prouver** sur son intérieur, loin des
+frontières. Le seuil se calibre sur rock et les deux sphères. Règle active par défaut, `--fusion-e004` la retire.
+
+Le banc `hybride_unifie.banc_poses` évalue la chaîne sur plusieurs poses cibles. **Le score de 0,950 d'E004 ne vaut
+que pour la pose 0.** Sur 42 cas à plusieurs matériaux et sept poses, à huit vues par étage.
+
+| | E004 | Après E012 |
+|---|---:|---:|
+| ARI moyen | 0,828 | **0,836** |
+| mSym moyen | 0,841 | **0,885** |
+| Nombre de matériaux exact | 35 sur 42 | **39 sur 42** |
+
+Quatre cas progressent, tous sur `s07_bol`, et aucun ne régresse. Le contrôle de recoloration échoue toujours.
+
 ## Validation du 21 décembre 2026 avec les poids publiés
 
 E004 reproduit sur les six scènes originales l'ARI moyen de **0,9503** à huit vues
