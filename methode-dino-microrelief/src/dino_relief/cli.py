@@ -99,6 +99,25 @@ def generate_external_null_pack(
         n_true /= np.linalg.norm(n_true, axis=1, keepdims=True)
         rough = 0.65
         f0 = 0.03
+    elif kind == "null_bicolor_curved_weave":
+        # Temoin nul P1 realiste (HORS banc-synthese) : UN seul tissu tisse courbe avec impression bicolore 10:1,
+        # amortissement multi-rebonds 1,9x sur le blanc, et rotation continue de trame sur surface courbee -> K = 1 !
+        checker = ((hx // 22 + hy // 22) % 2) == 0
+        rho_true = np.where(checker, 0.80, 0.08)
+        # Amortissement multi-rebonds physique ~1,9x entre tissu blanc et tissu noir identique
+        damp = np.where(checker, 1.0 / 1.9, 1.0)
+        amp = math.tan(math.radians(14.0)) * damp
+        k = 2.0 * math.pi / 1.35
+        ang = 0.45 * math.pi * (pts[:, 0] / max(r_max, 1.0))
+        ca, sa = np.cos(ang), np.sin(ang)
+        u_rot = ca * pts[:, 0] + sa * pts[:, 1]
+        v_rot = -sa * pts[:, 0] + ca * pts[:, 1]
+        gx = amp * np.cos(k * u_rot) * np.sin(k * v_rot)
+        gy = amp * np.sin(k * u_rot) * np.cos(k * v_rot)
+        n_true = n_sphere - gx[:, None] * t1 - gy[:, None] * t2
+        n_true /= np.linalg.norm(n_true, axis=1, keepdims=True)
+        rough = 0.62
+        f0 = 0.03
     else:
         raise ValueError(f"Type de temoin nul inconnu : {kind}")
 
@@ -466,6 +485,11 @@ def main() -> None:
     p_ext.add_argument("--n-views", type=int, default=8)
     p_ext.add_argument("--force", action="store_true")
 
+    p_ext4 = sub.add_parser("extract-phase4", help="Extrait les packs multi-vues denses F1-4 (V=16) pour rock d8 et sneakers d4")
+    p_ext4.add_argument("--out-dir", type=Path, default=Path("runs/phase4/packs"))
+    p_ext4.add_argument("--n-views", type=int, default=16)
+    p_ext4.add_argument("--force", action="store_true")
+
     p_ev = sub.add_parser("eval-zeroshot", help="Calibre sur temoins nuls et evalue les descripteurs micro-relief")
     p_ev.add_argument("--packs-dir", type=Path, default=Path("runs/phase1/packs"))
     p_ev.add_argument("--feats-dir", type=Path, default=Path("runs/phase1/feats/zeroshot_feats"))
@@ -490,6 +514,10 @@ def main() -> None:
     p_p3.add_argument("--packs-dir", type=Path, default=Path("runs/phase1/packs"))
     p_p3.add_argument("--dora-dir", type=Path, default=Path("runs/phase2/duel_v2/feats"))
     p_p3.add_argument("--wphc-dir", type=Path, default=Path("runs/phase1/feats/zeroshot_feats"))
+    p_p3.add_argument("--zs-dir", type=Path, default=None)
+    p_p3.add_argument("--zs-weight", type=float, default=0.0)
+    p_p3.add_argument("--null-whiten-lam", type=float, default=1.0e-2)
+    p_p3.add_argument("--micro-vtag", default="v8")
     p_p3.add_argument("--modes", default="geo_albedo,geo")
     p_p3.add_argument("--views", default="8,1")
     p_p3.add_argument("--no-cache", action="store_true")
@@ -509,6 +537,20 @@ def main() -> None:
             p = args.out_dir / fname
             if args.force or not p.exists():
                 extract_scene_f14_pack(ds, nm, tr, p, n_views=args.n_views)
+    elif args.cmd == "extract-phase4":
+        args.out_dir.mkdir(parents=True, exist_ok=True)
+        for kind in ("null_flat_glossy_print", "null_uniform_weave", "null_bicolor_curved_weave"):
+            p = args.out_dir / f"{kind}.npz"
+            if args.force or not p.exists():
+                generate_external_null_pack(kind, p)
+        nv = int(args.n_views)
+        for ds, nm, tr, fname in (
+            ("martine", "rock", "d8", f"rock_d8_v{nv}.npz"),
+            ("martine", "sneakers", "d4", f"sneakers_d4_v{nv}.npz"),
+        ):
+            p = args.out_dir / fname
+            if args.force or not p.exists():
+                extract_scene_f14_pack(ds, nm, tr, p, n_views=nv)
     elif args.cmd == "extract-wphc":
         pack_list = [p.strip() for p in args.packs.split(",") if p.strip()]
         extract_wphc_for_packs(args.packs_dir, args.out_dir, pack_list)
@@ -522,6 +564,10 @@ def main() -> None:
             packs_dir=args.packs_dir,
             dora_dir=args.dora_dir,
             wphc_dir=args.wphc_dir,
+            zs_dir=args.zs_dir,
+            zs_weight=args.zs_weight,
+            null_whiten_lam=args.null_whiten_lam,
+            micro_v_tag_multi=args.micro_vtag,
             phot_cache_dir=None if args.no_cache else Path("runs/phase3/phot_cache"),
             modes=modes,
             views_list=views,

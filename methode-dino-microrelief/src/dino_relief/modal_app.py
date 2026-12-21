@@ -49,7 +49,11 @@ dino_image = (
 
 
 def _rotate_micro_90(m_u8: Any) -> Any:
-    """Rotation 90 deg anti-horaire coherente avec le vecteur pente `(g1, g2) -> (g2, -g1)`."""
+    """Rotation 90 deg anti-horaire coherente avec le vecteur pente `(g1, g2) -> (g2, -g1)`.
+
+    Note physique : une rotation 180 deg inverse `(g1, g2) -> (-g1, -g2)` et melange bosses convexes (galets cuir)
+    et pores concaves (mailles ajourees) dans DINOv2 pre-entraine ; `0 + 90 deg` preserve la polarite convexe/concave.
+    """
     import numpy as np
 
     arr = m_u8.astype(np.float32) / 255.0
@@ -309,6 +313,7 @@ def run_zeroshot_dinov2_packs(
     layers: tuple[int, ...] = (5, 8, 11),
     use_coarse_scale: bool = True,
     use_rot90_tta: bool = True,
+    out_subdir: str = "zeroshot_feats",
     max_views_eval: tuple[int, ...] = (1, 8),
 ) -> dict[str, Any]:
     """Extrait en streaming GPU (< 30 s total!) les descripteurs DINOv2 zero-shot + WPHC GPU sur tous les packs."""
@@ -327,7 +332,7 @@ def run_zeroshot_dinov2_packs(
     vol_data.commit()
     print(f"[modal] loaded {model_name} in {time.perf_counter() - t_load:.1f} s", flush=True)
 
-    out_dir = Path("/vol/out/zeroshot_feats")
+    out_dir = Path("/vol/out") / out_subdir
     out_dir.mkdir(parents=True, exist_ok=True)
     summary: dict[str, Any] = {"model_name": model_name, "layers": list(layers), "packs": {}}
 
@@ -362,7 +367,7 @@ def run_zeroshot_dinov2_packs(
                 h_k, w_k = m_u8.shape[:2]
                 img_01 = m_u8.astype(np.float32) / 255.0
 
-                # 1. DINOv2 au pas 4 sur GPU (+ TTA 90 deg + echelle 0.5x)
+                # 1. DINOv2 au pas 4 sur GPU (+ TTA 90 deg preservant la polarite convexe/concave + echelle 0.5x)
                 f_fine = _extract_dino_stride4_gpu(model, img_01, device, layers=layers, out_scale=4)
                 if use_rot90_tta:
                     img_rot = _rotate_micro_90(m_u8)
@@ -399,7 +404,7 @@ def run_zeroshot_dinov2_packs(
                 pw = data[f"v{rank}_pw"].astype(np.float32)
 
                 if rank == 0:
-                    pw_t = torch.from_numpy(pw).to(device=device, dtype=torch.float32)
+                    pw_t = torch.from_numpy(pw).to(device=device, dtype=torch.float32).clamp(min=1e-4)
                     d_vals = _sample_gpu_map_at_points(f_fine, py, px, h_k, w_k)
                     w_vals = _sample_gpu_map_at_points(wmap, py, px, h_k, w_k)
                     dino_sum_v1 = d_vals.clone()
@@ -413,7 +418,7 @@ def run_zeroshot_dinov2_packs(
                     idx_v = np.flatnonzero(vis)
                     if len(idx_v) > 0:
                         idx_t = torch.from_numpy(idx_v).to(device=device, dtype=torch.long)
-                        pw_t = torch.from_numpy(pw).to(device=device, dtype=torch.float32)
+                        pw_t = torch.from_numpy(pw).to(device=device, dtype=torch.float32).clamp(min=1e-4)
                         d_vals = _sample_gpu_map_at_points(f_fine, py, px, h_k, w_k)
                         w_vals = _sample_gpu_map_at_points(wmap, py, px, h_k, w_k)
                         dino_sum_all[idx_t] += d_vals * pw_t[:, None]
@@ -498,18 +503,51 @@ def run_phase2_duel_modal(
     return res
 
 
+@app.function(
+    image=dino_image,
+    gpu="L40S",
+    timeout=900,
+    volumes={"/vol/data": vol_data, "/vol/out": vol_out},
+)
+def run_phase2_duel_infer_modal(
+    pack_names: list[str],
+    *,
+    run_tag: str = "duel_v4",
+    out_subdir: str = "feats_v16",
+) -> dict[str, Any]:
+    """Inference rapide (rot4 + 2-scale TTA + nv^4) depuis des poids sauvegardes dans `/vol/out/<run_tag>`."""
+    from dino_relief.train_duel import run_duel_infer_only
+
+    base = Path("/vol/out") / run_tag
+    res = run_duel_infer_only(
+        ckpt_dir=base,
+        packs_dir=Path("/vol/data/packs"),
+        out_dir=base / out_subdir,
+        pack_names=pack_names,
+    )
+    vol_out.commit()
+    return res
+
+
 @app.local_entrypoint()
 def main(
     mode: str = "zeroshot",
     packs: str = "rock_d8,sneakers_d4,null_flat_glossy_print,null_uniform_weave",
     steps: int = 1200,
+    n_pairs: int = 4,
+    img_size: int = 224,
     run_tag: str = "duel_v1",
+    out_subdir: str = "zeroshot_feats",
 ) -> None:
     pack_list = [p.strip() for p in packs.split(",") if p.strip()]
     if mode == "zeroshot":
-        res = run_zeroshot_dinov2_packs.remote(pack_list)
+        res = run_zeroshot_dinov2_packs.remote(pack_list, out_subdir=out_subdir)
     elif mode == "duel":
-        res = run_phase2_duel_modal.remote(pack_list, steps=steps, run_tag=run_tag)
+        res = run_phase2_duel_modal.remote(
+            pack_list, steps=steps, n_pairs=n_pairs, img_size=img_size, run_tag=run_tag
+        )
+    elif mode == "duel-infer":
+        res = run_phase2_duel_infer_modal.remote(pack_list, run_tag=run_tag, out_subdir=out_subdir)
     else:
         raise ValueError(f"Mode inconnu : {mode}")
     print(json.dumps(res, indent=2))

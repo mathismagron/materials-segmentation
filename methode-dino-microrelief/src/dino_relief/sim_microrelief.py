@@ -498,19 +498,38 @@ def sample_twin_procedural_batch(
             indexing="ij",
         )
 
-        # Tirer k_mat specifications materielles distinctes parmi les 16 familles procedurales
+        # Tirer k_mat specifications materielles distinctes (35 % incluent paires multi-echelles dures de meme famille!)
         fams = random.sample(range(16), k_mat)
         specs: list[tuple[int, dict[str, float], float]] = []
-        for fam in fams:
-            params = {
-                "theta": random.uniform(0.0, math.pi),
-                "period_mm": random.uniform(0.40, 3.20),
-                "amp_mm": random.uniform(0.015, 0.34),
-                "asym": random.uniform(0.65, 1.45),
-                "sharp": random.uniform(1.2, 4.8),
-            }
-            r_val = random.choice([random.uniform(0.08, 0.20), random.uniform(0.30, 0.50), random.uniform(0.55, 0.85)])
-            specs.append((fam, params, r_val))
+        if k_mat >= 2 and random.random() < 0.35:
+            # Meme famille a 2 echelles/amplitudes bien distinctes (ex. maille fine vs maille grossiere, cuir lisse vs graine!)
+            f_dup = random.choice([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
+            fams[0] = f_dup
+            fams[1] = f_dup
+            p_fine = random.uniform(0.38, 0.85)
+            p_coarse = p_fine * random.uniform(2.6, 4.2)
+            a_fine = random.uniform(0.018, 0.08)
+            a_coarse = random.uniform(0.14, 0.36)
+            for idx_f, fam in enumerate(fams):
+                if idx_f == 0:
+                    params = {"theta": random.uniform(0.0, math.pi), "period_mm": p_fine, "amp_mm": a_fine, "asym": random.uniform(0.75, 1.35), "sharp": random.uniform(1.4, 4.5)}
+                elif idx_f == 1:
+                    params = {"theta": random.uniform(0.0, math.pi), "period_mm": p_coarse, "amp_mm": a_coarse, "asym": random.uniform(0.75, 1.35), "sharp": random.uniform(1.4, 4.5)}
+                else:
+                    params = {"theta": random.uniform(0.0, math.pi), "period_mm": random.uniform(0.40, 3.40), "amp_mm": random.uniform(0.015, 0.36), "asym": random.uniform(0.65, 1.45), "sharp": random.uniform(1.2, 4.8)}
+                r_val = random.choice([random.uniform(0.08, 0.20), random.uniform(0.30, 0.50), random.uniform(0.55, 0.85)])
+                specs.append((fam, params, r_val))
+        else:
+            for fam in fams:
+                params = {
+                    "theta": random.uniform(0.0, math.pi),
+                    "period_mm": random.uniform(0.40, 3.40),
+                    "amp_mm": random.uniform(0.015, 0.36),
+                    "asym": random.uniform(0.65, 1.45),
+                    "sharp": random.uniform(1.2, 4.8),
+                }
+                r_val = random.choice([random.uniform(0.08, 0.20), random.uniform(0.30, 0.50), random.uniform(0.55, 0.85)])
+                specs.append((fam, params, r_val))
 
         # Partition Voronoi pour Vue A et partition independante pour Vue B (casse tout raccourci positionnel!)
         for view_idx in range(2):

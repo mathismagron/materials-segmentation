@@ -47,6 +47,14 @@ class MultiMaterialCalibConfig:
     potts_iters: int = 2
     potts_beta: float = 0.35
     use_micro_in_stage1: bool = True
+    # Co-evidence albedo bornee P1 (PROJET.md 2026-12-15) : strictement gatee sur d_phys >= 0.45 + zone morte ombrage 12 Lab (0 sur imprimes plats / tissus bicolores courbes / s03 recol!)
+    gamma_albedo: float = 0.45
+    albedo_gate_lo: float = 0.45
+    albedo_gate_hi: float = 0.85
+    albedo_lab_deadzone: float = 12.0
+    albedo_lab_scale: float = 25.0
+    chi_min_spec_peak: float = 0.03
+    chi_min_sat_peak: float = 0.01
 
 
 @dataclass
@@ -62,6 +70,8 @@ class _ClusterTable:
     chi_s: np.ndarray       # [M, 2, 2] somme ponderee Q14
     chi_w: np.ndarray       # [M, 2] somme poids Q14
     micro_s: np.ndarray | None  # [M, D] somme ponderee par aire (None si pas de micro_feat)
+    lab_s: np.ndarray       # [M, 3] somme CIELab ponderee par aire valide
+    lab_w: np.ndarray       # [M] aire valide CIELab
 
 
 def _regions_to_table(reg: PhotometricRegions, micro_sm: np.ndarray | None) -> _ClusterTable:
@@ -76,7 +86,13 @@ def _regions_to_table(reg: PhotometricRegions, micro_sm: np.ndarray | None) -> _
     chi_s = chi_clean * chi_w[..., None]
     area = np.maximum(reg.areas.astype(np.float64), 1.0)
     micro_s = (micro_sm * area[:, None]) if micro_sm is not None else None
-    return _ClusterTable(area=area, sx=sx, sx2=sx2, cn=cn, cs=cs, ct=ct, chi_s=chi_s, chi_w=chi_w, micro_s=micro_s)
+    lab_ok = np.isfinite(reg.rho_lab).all(axis=1)
+    lab_w = np.where(lab_ok, area, 0.0)
+    lab_s = np.where(lab_ok[:, None], np.nan_to_num(reg.rho_lab, nan=0.0) * area[:, None], 0.0)
+    return _ClusterTable(
+        area=area, sx=sx, sx2=sx2, cn=cn, cs=cs, ct=ct, chi_s=chi_s, chi_w=chi_w,
+        micro_s=micro_s, lab_s=lab_s, lab_w=lab_w,
+    )
 
 
 def _aggregate_table(base: _ClusterTable, mapping: np.ndarray, n_new: int) -> _ClusterTable:
@@ -97,6 +113,8 @@ def _aggregate_table(base: _ClusterTable, mapping: np.ndarray, n_new: int) -> _C
         chi_s=_sum(base.chi_s),
         chi_w=_sum(base.chi_w),
         micro_s=_sum(base.micro_s) if base.micro_s is not None else None,
+        lab_s=_sum(base.lab_s),
+        lab_w=np.asarray(S @ base.lab_w).ravel(),
     )
 
 
@@ -122,6 +140,7 @@ def _pair_channel_divergences_from_arrays(
     sigma_scene: float,
     cfg: MultiMaterialCalibConfig,
     *,
+    sigma_diff_rel: float = 0.0,
     use_micro: bool = True,
 ) -> tuple[float, float, float, float]:
     """Calcule les 4 divergences brutes `(d_spec, d_sat, d_chi, d_micro)` entre deux groupes de regions."""
@@ -193,23 +212,46 @@ def _pair_channel_divergences_from_arrays(
                 )
                 d_sat = max(d_sat, float(np.sqrt(gap_s / max(v_s, 1e-12))))
 
-    # 3. Divergence Q14 de chromaticite speculaire en echelle sigma (metaux colores vs dielectriques/metaux blancs)
+    # 3. Divergence Q14 de chromaticite speculaire en echelle sigma (uniquement sur surfaces effectivement speculaires!)
     d_chi = 0.0
     wmin = cfg.chi_w_min
-    if chi_wi[0] >= wmin and chi_wi[1] >= wmin and chi_wj[0] >= wmin and chi_wj[1] >= wmin:
-        ci0 = chi_si[0] / chi_wi[0]
-        ci1 = chi_si[1] / chi_wi[1]
-        cj0 = chi_sj[0] / chi_wj[0]
-        cj1 = chi_sj[1] / chi_wj[1]
-        gap_c = float(np.dot(ci0 - cj0, ci1 - cj1))
-        if gap_c > 0.0:
-            v_c = (
-                0.5 * float(np.sum((ci0 - ci1) ** 2))
-                + 0.5 * float(np.sum((cj0 - cj1) ** 2))
-                + 0.05 * (1.0 / np.sqrt(min(chi_wi[0], chi_wi[1])) + 1.0 / np.sqrt(min(chi_wj[0], chi_wj[1])))
-                + cfg.sigma_chi_sys ** 2
-            )
-            d_chi = float(np.sqrt(gap_c / max(v_c, 1e-12)))
+    if chi_wi[0] >= wmin and chi_wi[1] >= wmin and chi_wj[0] >= wmin and chi_wj[1] >= wmin and len(near_idx) > 0:
+        mi_peak = 0.5 * (
+            np.divide(sx_i[0, near_idx], np.maximum(cn_i[0, near_idx], 1.0))
+            + np.divide(sx_i[1, near_idx], np.maximum(cn_i[1, near_idx], 1.0))
+        )
+        mj_peak = 0.5 * (
+            np.divide(sx_j[0, near_idx], np.maximum(cn_j[0, near_idx], 1.0))
+            + np.divide(sx_j[1, near_idx], np.maximum(cn_j[1, near_idx], 1.0))
+        )
+        si_peak = 0.5 * (
+            np.divide(cs_i[0, near_idx], np.maximum(ct_i[0, near_idx], 1.0))
+            + np.divide(cs_i[1, near_idx], np.maximum(ct_i[1, near_idx], 1.0))
+        )
+        sj_peak = 0.5 * (
+            np.divide(cs_j[0, near_idx], np.maximum(ct_j[0, near_idx], 1.0))
+            + np.divide(cs_j[1, near_idx], np.maximum(ct_j[1, near_idx], 1.0))
+        )
+        ok_ni = (cn_i[0, near_idx] >= mc) & (cn_i[1, near_idx] >= mc)
+        ok_nj = (cn_j[0, near_idx] >= mc) & (cn_j[1, near_idx] >= mc)
+        ok_si = (ct_i[0, near_idx] >= mc) & (ct_i[1, near_idx] >= mc)
+        ok_sj = (ct_j[0, near_idx] >= mc) & (ct_j[1, near_idx] >= mc)
+        spec_i = bool((ok_ni & (mi_peak >= cfg.chi_min_spec_peak)).any() or (ok_si & (si_peak >= cfg.chi_min_sat_peak)).any())
+        spec_j = bool((ok_nj & (mj_peak >= cfg.chi_min_spec_peak)).any() or (ok_sj & (sj_peak >= cfg.chi_min_sat_peak)).any())
+        if spec_i and spec_j:
+            ci0 = chi_si[0] / chi_wi[0]
+            ci1 = chi_si[1] / chi_wi[1]
+            cj0 = chi_sj[0] / chi_wj[0]
+            cj1 = chi_sj[1] / chi_wj[1]
+            gap_c = float(np.dot(ci0 - cj0, ci1 - cj1))
+            if gap_c > 0.0:
+                v_c = (
+                    0.5 * float(np.sum((ci0 - ci1) ** 2))
+                    + 0.5 * float(np.sum((cj0 - cj1) ** 2))
+                    + 0.05 * (1.0 / np.sqrt(min(chi_wi[0], chi_wi[1])) + 1.0 / np.sqrt(min(chi_wj[0], chi_wj[1])))
+                    + cfg.sigma_chi_sys ** 2
+                )
+                d_chi = float(np.sqrt(gap_c / max(v_c, 1e-12)))
 
     # 4. Divergence micro-relief aveugle a la couleur (SpecFree-DINOv2 + WPHC)
     d_micro = 0.0
@@ -230,6 +272,7 @@ def _pair_channel_divergences_row(
     sigma_scene: float,
     cfg: MultiMaterialCalibConfig,
     *,
+    sigma_diff_rel: float = 0.0,
     use_micro: bool = True,
 ) -> np.ndarray:
     """Version vectorisee sur toute une ligne i vs tous les j in [0..M-1] : retourne `[M, 4]` (50x plus rapide)."""
@@ -307,25 +350,42 @@ def _pair_channel_divergences_row(
                 z_sat_max = np.maximum(z_sat_max, zb)
     out[:, 1] = z_sat_max
 
-    # 3. Divergence Q14 de chromaticite speculaire en echelle sigma [M]
+    # 3. Divergence Q14 de chromaticite speculaire en echelle sigma (uniquement sur surfaces effectivement speculaires!) [M]
     wmin = cfg.chi_w_min
     wi0, wi1 = float(tbl.chi_w[i, 0]), float(tbl.chi_w[i, 1])
-    if wi0 >= wmin and wi1 >= wmin:
-        wj0, wj1 = tbl.chi_w[:, 0], tbl.chi_w[:, 1]
-        ok_c = (wj0 >= wmin) & (wj1 >= wmin)
-        if ok_c.any():
-            ci0 = tbl.chi_s[i, 0] / wi0
-            ci1 = tbl.chi_s[i, 1] / wi1
-            cj0 = tbl.chi_s[:, 0] / np.maximum(wj0[:, None], 1e-12)
-            cj1 = tbl.chi_s[:, 1] / np.maximum(wj1[:, None], 1e-12)
-            gap_c = np.maximum(((ci0[None, :] - cj0) * (ci1[None, :] - cj1)).sum(axis=1), 0.0)
-            v_c = (
-                0.5 * float(np.sum((ci0 - ci1) ** 2))
-                + 0.5 * ((cj0 - cj1) ** 2).sum(axis=1)
-                + 0.05 * (1.0 / np.sqrt(min(wi0, wi1)) + 1.0 / np.sqrt(np.maximum(np.minimum(wj0, wj1), 1e-6)))
-                + cfg.sigma_chi_sys ** 2
+    if wi0 >= wmin and wi1 >= wmin and len(near_idx) > 0:
+        mi_pk = 0.5 * (mui0[near_idx] + mui1[near_idx])
+        si_pk = 0.5 * (
+            tbl.cs[i, 0, near_idx] / np.maximum(tbl.ct[i, 0, near_idx], 1.0)
+            + tbl.cs[i, 1, near_idx] / np.maximum(tbl.ct[i, 1, near_idx], 1.0)
+        )
+        ok_ni = (cni0[near_idx] >= mc) & (cni1[near_idx] >= mc)
+        ok_si = (tbl.ct[i, 0, near_idx] >= mc) & (tbl.ct[i, 1, near_idx] >= mc)
+        spec_i = bool((ok_ni & (mi_pk >= cfg.chi_min_spec_peak)).any() or (ok_si & (si_pk >= cfg.chi_min_sat_peak)).any())
+        if spec_i:
+            mj_pk = 0.5 * (muj0[:, near_idx] + muj1[:, near_idx])
+            sj_pk = 0.5 * (
+                tbl.cs[:, 0, near_idx] / np.maximum(tbl.ct[:, 0, near_idx], 1.0)
+                + tbl.cs[:, 1, near_idx] / np.maximum(tbl.ct[:, 1, near_idx], 1.0)
             )
-            out[:, 2] = np.where(ok_c, np.sqrt(gap_c / np.maximum(v_c, 1e-12)), 0.0)
+            ok_nj = (cnj0[:, near_idx] >= mc) & (cnj1[:, near_idx] >= mc)
+            ok_sj = (tbl.ct[:, 0, near_idx] >= mc) & (tbl.ct[:, 1, near_idx] >= mc)
+            spec_j = (ok_nj & (mj_pk >= cfg.chi_min_spec_peak)).any(axis=1) | (ok_sj & (sj_pk >= cfg.chi_min_sat_peak)).any(axis=1)
+            wj0, wj1 = tbl.chi_w[:, 0], tbl.chi_w[:, 1]
+            ok_c = (wj0 >= wmin) & (wj1 >= wmin) & spec_j
+            if ok_c.any():
+                ci0 = tbl.chi_s[i, 0] / wi0
+                ci1 = tbl.chi_s[i, 1] / wi1
+                cj0 = tbl.chi_s[:, 0] / np.maximum(wj0[:, None], 1e-12)
+                cj1 = tbl.chi_s[:, 1] / np.maximum(wj1[:, None], 1e-12)
+                gap_c = np.maximum(((ci0[None, :] - cj0) * (ci1[None, :] - cj1)).sum(axis=1), 0.0)
+                v_c = (
+                    0.5 * float(np.sum((ci0 - ci1) ** 2))
+                    + 0.5 * ((cj0 - cj1) ** 2).sum(axis=1)
+                    + 0.05 * (1.0 / np.sqrt(min(wi0, wi1)) + 1.0 / np.sqrt(np.maximum(np.minimum(wj0, wj1), 1e-6)))
+                    + cfg.sigma_chi_sys ** 2
+                )
+                out[:, 2] = np.where(ok_c, np.sqrt(gap_c / np.maximum(v_c, 1e-12)), 0.0)
 
     # 4. Divergence micro-relief [M]
     if use_micro and tbl.micro_s is not None:
@@ -340,23 +400,58 @@ def _pair_channel_divergences_row(
     return out
 
 
-def _normalize_div_vec(raw_4: np.ndarray, cfg: MultiMaterialCalibConfig) -> np.ndarray:
+def _apply_bounded_albedo_modulation(
+    d_phys: np.ndarray | float,
+    d_lab: np.ndarray | float,
+    cfg: MultiMaterialCalibConfig,
+) -> np.ndarray | float:
+    """Modulation multiplicative bornee P1 par albedo CIELab (nulle si `d_phys <= gate_lo` OU `d_lab <= deadzone`)."""
+    if cfg.gamma_albedo <= 0.0:
+        return d_phys
+    span = max(cfg.albedo_gate_hi - cfg.albedo_gate_lo, 1e-6)
+    u = np.clip((d_phys - cfg.albedo_gate_lo) / span, 0.0, 1.0)
+    g_phys = u * u * (3.0 - 2.0 * u)
+    eff_lab = np.maximum(d_lab - cfg.albedo_lab_deadzone, 0.0)
+    return d_phys * (1.0 + cfg.gamma_albedo * g_phys * np.tanh(eff_lab / max(cfg.albedo_lab_scale, 1e-3)))
+
+
+def _lab_dist_row(tbl: _ClusterTable, i: int) -> np.ndarray:
+    m = len(tbl.area)
+    if tbl.lab_w[i] <= 0.0:
+        return np.zeros(m, dtype=np.float64)
+    li = tbl.lab_s[i] / tbl.lab_w[i]
+    ok = tbl.lab_w > 0.0
+    lj = np.divide(tbl.lab_s, np.maximum(tbl.lab_w[:, None], 1e-12), out=np.zeros_like(tbl.lab_s), where=ok[:, None])
+    return np.where(ok, np.linalg.norm(lj - li[None, :], axis=1), 0.0)
+
+
+def _normalize_div_vec(
+    raw_4: np.ndarray, cfg: MultiMaterialCalibConfig, d_lab: np.ndarray | None = None
+) -> np.ndarray:
     scales = np.array([
         max(cfg.tau_spec, 1e-6),
         max(cfg.tau_sat, 1e-6),
         max(cfg.tau_chi, 1e-6),
         max(cfg.tau_micro, 1e-6),
     ], dtype=np.float64)
-    return (raw_4 / scales[None, :]).max(axis=1)
+    d_phys = (raw_4 / scales[None, :]).max(axis=1)
+    if d_lab is not None and cfg.gamma_albedo > 0.0:
+        return np.asarray(_apply_bounded_albedo_modulation(d_phys, d_lab, cfg), dtype=np.float64)
+    return d_phys
 
 
-def _normalize_div(d_spec: float, d_sat: float, d_chi: float, d_micro: float, cfg: MultiMaterialCalibConfig) -> float:
-    return max(
+def _normalize_div(
+    d_spec: float, d_sat: float, d_chi: float, d_micro: float, cfg: MultiMaterialCalibConfig, d_lab: float = 0.0
+) -> float:
+    d_phys = max(
         d_spec / max(cfg.tau_spec, 1e-6),
         d_sat / max(cfg.tau_sat, 1e-6),
         d_chi / max(cfg.tau_chi, 1e-6),
         d_micro / max(cfg.tau_micro, 1e-6),
     )
+    if d_lab > 0.0 and cfg.gamma_albedo > 0.0:
+        return float(_apply_bounded_albedo_modulation(d_phys, d_lab, cfg))
+    return d_phys
 
 
 def _stage0_compact_tiles(
@@ -379,7 +474,7 @@ def _stage0_compact_tiles(
     cur_chi = np.where(chi_valid[:, None], np.nan_to_num(reg.chi_spec.mean(axis=1), nan=0.0), 0.0)
     cur_chi_w = np.where(chi_valid, chi_w_tot, 0.0)
     cur_p = np.hstack([np.log1p(np.maximum(lum, 0.0) * 20.0), sat * 2.5])
-    cur_m = micro_sm.copy() if micro_sm is not None else None
+    cur_m = micro_sm.astype(np.float32, copy=True) if micro_sm is not None else None
     cur_a = np.maximum(reg.areas.astype(np.float64), 1.0).copy()
     tot_a = float(cur_a.sum())
     max_a = max(max_tile_frac * tot_a, float(np.median(cur_a) * 2.0))
@@ -444,7 +539,10 @@ def _stage0_compact_tiles(
         cur_chi = np.divide(np.asarray(S @ (cur_chi * cur_chi_w[:, None])), np.maximum(new_cw[:, None], 1e-12), out=np.zeros((new_m, 2)), where=new_cw[:, None] > 0)
         cur_chi_w = new_cw
         if cur_m is not None:
-            cur_m = l2_normalize_rows(np.asarray(S @ (cur_m * cur_a[:, None])))
+            S32 = csr_matrix((np.ones(m, dtype=np.float32), (inv, np.arange(m))), shape=(new_m, m))
+            cm_sum = np.asarray(S32 @ (cur_m * cur_a.astype(np.float32)[:, None]))
+            cnrm = np.linalg.norm(cm_sum, axis=1, keepdims=True)
+            cur_m = (cm_sum / np.maximum(cnrm, 1e-8)).astype(np.float32)
         cur_a = new_a
         orig_to_cur = inv[orig_to_cur]
 
@@ -511,6 +609,8 @@ def _frontier_strip_merge_stage1(
         chi_s=tile_tbl.chi_s.copy(),
         chi_w=tile_tbl.chi_w.copy(),
         micro_s=tile_tbl.micro_s.copy() if tile_tbl.micro_s is not None else None,
+        lab_s=tile_tbl.lab_s.copy(),
+        lab_w=tile_tbl.lab_w.copy(),
     )
     cluster_of_tile = np.arange(n_tiles, dtype=np.int32)
     c_adj: list[set[int]] = [set(s) for s in tile_adj]
@@ -573,9 +673,19 @@ def _frontier_strip_merge_stage1(
         divs = _pair_channel_divergences_from_arrays(
             sxi, sx2i, cni, csi, cti, chsi, chwi, msi,
             sxj, sx2j, cnj, csj, ctj, chsj, chwj, msj,
-            reg.bin_centers_deg, reg.sigma_scene, cfg, use_micro=(use_micro and cfg.use_micro_in_stage1),
+            reg.bin_centers_deg, reg.sigma_scene, cfg,
+            sigma_diff_rel=reg.sigma_diff_rel,
+            use_micro=(use_micro and cfg.use_micro_in_stage1),
         )
-        return _normalize_div(*divs, cfg), divs
+        d_lab = 0.0
+        if use_micro and cfg.gamma_albedo > 0.0:
+            lwi = float(tile_tbl.lab_w[idx_i].sum())
+            lwj = float(tile_tbl.lab_w[idx_j].sum())
+            if lwi > 0.0 and lwj > 0.0:
+                li = tile_tbl.lab_s[idx_i].sum(axis=0) / lwi
+                lj = tile_tbl.lab_s[idx_j].sum(axis=0) / lwj
+                d_lab = float(np.linalg.norm(li - lj))
+        return _normalize_div(*divs, cfg, d_lab=d_lab), divs
 
     # Cache des aretes actives (ci < cj) -> (score, divs)
     edge_cache: dict[tuple[int, int], tuple[float, tuple[float, float, float, float]]] = {}
@@ -607,6 +717,8 @@ def _frontier_strip_merge_stage1(
         c_tbl.ct[ci] += c_tbl.ct[cj]
         c_tbl.chi_s[ci] += c_tbl.chi_s[cj]
         c_tbl.chi_w[ci] += c_tbl.chi_w[cj]
+        c_tbl.lab_s[ci] += c_tbl.lab_s[cj]
+        c_tbl.lab_w[ci] += c_tbl.lab_w[cj]
         if c_tbl.micro_s is not None:
             c_tbl.micro_s[ci] += c_tbl.micro_s[cj]
 
@@ -670,8 +782,10 @@ def _nonlocal_ward_merge_stage2(
     div_mat = np.full((m, m), np.inf, dtype=np.float64)
     raw_mat = np.zeros((m, m, 4), dtype=np.float64)
     for i in range(m):
-        row_raw = _pair_channel_divergences_row(tbl, i, reg.bin_centers_deg, reg.sigma_scene, cfg, use_micro=use_micro)
-        row_sc = _normalize_div_vec(row_raw, cfg)
+        row_raw = _pair_channel_divergences_row(
+            tbl, i, reg.bin_centers_deg, reg.sigma_scene, cfg, sigma_diff_rel=reg.sigma_diff_rel, use_micro=use_micro
+        )
+        row_sc = _normalize_div_vec(row_raw, cfg, d_lab=_lab_dist_row(tbl, i) if use_micro else None)
         row_sc[i] = np.inf
         raw_mat[i, :] = row_raw
         div_mat[i, :] = row_sc
@@ -714,6 +828,8 @@ def _nonlocal_ward_merge_stage2(
         tbl.ct[si] += tbl.ct[sj]
         tbl.chi_s[si] += tbl.chi_s[sj]
         tbl.chi_w[si] += tbl.chi_w[sj]
+        tbl.lab_s[si] += tbl.lab_s[sj]
+        tbl.lab_w[si] += tbl.lab_w[sj]
         if tbl.micro_s is not None:
             tbl.micro_s[si] += tbl.micro_s[sj]
         members[si].extend(members[sj])
@@ -723,8 +839,10 @@ def _nonlocal_ward_merge_stage2(
 
         div_mat[sj, :] = np.inf
         div_mat[:, sj] = np.inf
-        row_raw = _pair_channel_divergences_row(tbl, si, reg.bin_centers_deg, reg.sigma_scene, cfg, use_micro=use_micro)
-        row_sc = _normalize_div_vec(row_raw, cfg)
+        row_raw = _pair_channel_divergences_row(
+            tbl, si, reg.bin_centers_deg, reg.sigma_scene, cfg, sigma_diff_rel=reg.sigma_diff_rel, use_micro=use_micro
+        )
+        row_sc = _normalize_div_vec(row_raw, cfg, d_lab=_lab_dist_row(tbl, si) if use_micro else None)
         row_sc[~alive] = np.inf
         row_sc[si] = np.inf
         raw_mat[si, :] = row_raw
@@ -740,6 +858,170 @@ def _nonlocal_ward_merge_stage2(
                 out[idx] = cid
             cid += 1
     return out, max_raw
+
+
+def _one_potts_refinement_pass(
+    reg: PhotometricRegions,
+    base_tbl: _ClusterTable,
+    lab: np.ndarray,
+    cfg: MultiMaterialCalibConfig,
+    *,
+    use_m: bool,
+) -> np.ndarray:
+    """Execute une passe vectorisee d'affinage Potts MRF en divergence normalisee exacte (d_micro par BLAS)."""
+    n = reg.n_regions
+    k_now = int(lab.max()) + 1
+    if k_now <= 1 or len(reg.edges) == 0:
+        return lab
+    u_e = reg.edges[:, 0].astype(np.int64)
+    v_e = reg.edges[:, 1].astype(np.int64)
+    w_e = reg.edge_lengths.astype(np.float64)
+    deg = np.zeros(n, dtype=np.float64)
+    np.add.at(deg, u_e, w_e)
+    np.add.at(deg, v_e, w_e)
+    deg = np.maximum(deg, 1e-9)
+
+    tbl_c = _aggregate_table(base_tbl, lab, k_now)
+    d_micro_mat: np.ndarray | None = None
+    if use_m and tbl_c.micro_s is not None and base_tbl.micro_s is not None:
+        bn = np.linalg.norm(base_tbl.micro_s, axis=1, keepdims=True)
+        pn = np.linalg.norm(tbl_c.micro_s, axis=1, keepdims=True)
+        bu = np.divide(base_tbl.micro_s, np.maximum(bn, 1e-12))
+        pu = np.divide(tbl_c.micro_s, np.maximum(pn, 1e-12))
+        ok_m = (bn[:, 0] > 1e-12)[:, None] & (pn[:, 0] > 1e-12)[None, :]
+        d_micro_mat = np.where(ok_m, 1.0 - np.clip(bu @ pu.T, -1.0, 1.0), 0.0)
+
+    data_cost = np.zeros((n, k_now), dtype=np.float64)
+    for c in range(k_now):
+        combo = _ClusterTable(
+            area=np.concatenate([tbl_c.area[c : c + 1], base_tbl.area]),
+            sx=np.concatenate([tbl_c.sx[c : c + 1], base_tbl.sx], axis=0),
+            sx2=np.concatenate([tbl_c.sx2[c : c + 1], base_tbl.sx2], axis=0),
+            cn=np.concatenate([tbl_c.cn[c : c + 1], base_tbl.cn], axis=0),
+            cs=np.concatenate([tbl_c.cs[c : c + 1], base_tbl.cs], axis=0),
+            ct=np.concatenate([tbl_c.ct[c : c + 1], base_tbl.ct], axis=0),
+            chi_s=np.concatenate([tbl_c.chi_s[c : c + 1], base_tbl.chi_s], axis=0),
+            chi_w=np.concatenate([tbl_c.chi_w[c : c + 1], base_tbl.chi_w], axis=0),
+            micro_s=None,
+            lab_s=np.concatenate([tbl_c.lab_s[c : c + 1], base_tbl.lab_s], axis=0),
+            lab_w=np.concatenate([tbl_c.lab_w[c : c + 1], base_tbl.lab_w]),
+        )
+        row_raw = _pair_channel_divergences_row(
+            combo, 0, reg.bin_centers_deg, reg.sigma_scene, cfg, sigma_diff_rel=reg.sigma_diff_rel, use_micro=False
+        )
+        if d_micro_mat is not None:
+            row_raw[1:, 3] = d_micro_mat[:, c]
+        data_cost[:, c] = _normalize_div_vec(row_raw[1:], cfg, d_lab=_lab_dist_row(combo, 0)[1:] if use_m else None)
+
+    same_w = np.zeros((n, k_now), dtype=np.float64)
+    np.add.at(same_w, (u_e, lab[v_e]), w_e)
+    np.add.at(same_w, (v_e, lab[u_e]), w_e)
+    potts_cost = 1.0 - (same_w / deg[:, None])
+    new_lab = np.argmin(data_cost + cfg.potts_beta * potts_cost, axis=1).astype(np.int32)
+    _, new_lab = np.unique(new_lab, return_inverse=True)
+    return new_lab.astype(np.int32)
+
+
+def _post_merge_continuous_micro_4pt(
+    reg: PhotometricRegions,
+    lab: np.ndarray,
+    cfg: MultiMaterialCalibConfig,
+    *,
+    max_glob_ratio: float = 3.0,
+) -> np.ndarray:
+    """Etape 3d : fusion par stencil 4-points micro-relief (analogue exact de s06b) des panneaux courbes continus.
+
+    Reutilise strictement le meme seuil calibre `<= 1.0`, le meme critere de pente colineaire (> 15 % des 2 cotes)
+    et la meme echelle couleur `cfg.albedo_lab_scale` (ne peut jamais augmenter K : strictement P1-sur!).
+    """
+    if reg.micro_feat is None or len(reg.edges) == 0:
+        return lab
+    lab = lab.copy()
+    adj_r = _build_adj_sets(reg.n_regions, reg.edges)
+    f_raw = reg.micro_feat.astype(np.float64)
+    areas = np.maximum(reg.areas.astype(np.float64), 1.0)
+    bt_raw = _regions_to_table(reg, f_raw)
+    u_e, v_e = reg.edges[:, 0], reg.edges[:, 1]
+
+    for _ in range(12):
+        k = int(lab.max()) + 1
+        if k <= 1:
+            break
+        tbl = _aggregate_table(bt_raw, lab, k)
+        lu, lv = lab[u_e], lab[v_e]
+        diff = lu != lv
+        if not diff.any():
+            break
+        c_pairs = sorted(set(zip(np.minimum(lu[diff], lv[diff]).tolist(), np.maximum(lu[diff], lv[diff]).tolist())))
+
+        best_d = np.inf
+        best_pair: tuple[int, int] | None = None
+        for ci, cj in c_pairs:
+            rr = _pair_channel_divergences_row(
+                tbl, ci, reg.bin_centers_deg, reg.sigma_scene, cfg, sigma_diff_rel=reg.sigma_diff_rel, use_micro=True
+            )[cj]
+            d_phot = max(rr[0] / max(cfg.tau_spec, 1e-6), rr[1] / max(cfg.tau_sat, 1e-6), rr[2] / max(cfg.tau_chi, 1e-6))
+            d_glob = rr[3] / max(cfg.tau_micro, 1e-6)
+            if d_phot > 1.0 or d_glob > max_glob_ratio:
+                continue
+            dl_glob = float(_lab_dist_row(tbl, ci)[cj])
+            if dl_glob > cfg.albedo_lab_scale:
+                continue
+
+            m_ci = lab == ci
+            m_cj = lab == cj
+            h1_i = set(u_e[(lu == ci) & (lv == cj)].tolist()) | set(v_e[(lv == ci) & (lu == cj)].tolist())
+            h1_j = set(u_e[(lu == cj) & (lv == ci)].tolist()) | set(v_e[(lv == cj) & (lu == ci)].tolist())
+
+            def _rings(seeds: set[int], mc: np.ndarray) -> dict[int, set[int]]:
+                rings = {1: set(seeds)}
+                seen = set(seeds)
+                for h in (2, 3, 4, 5):
+                    nxt = {nb for r in rings[h - 1] for nb in adj_r[r] if mc[nb] and nb not in seen}
+                    seen |= nxt
+                    rings[h] = nxt
+                return rings
+
+            def _mean_vec(s_idx: set[int]) -> np.ndarray | None:
+                if not s_idx:
+                    return None
+                idx = np.array(list(s_idx), dtype=np.int32)
+                vec = (f_raw[idx] * areas[idx, None]).sum(axis=0)
+                nrm = float(np.linalg.norm(vec))
+                return (vec / nrm) if nrm > 1e-12 else None
+
+            ri = _rings(h1_i, m_ci)
+            rj = _rings(h1_j, m_cj)
+            s1_i = (ri[2] | ri[3]) if len(ri[2] | ri[3]) >= 3 else (ri[1] | ri[2] | ri[3])
+            s1_j = (rj[2] | rj[3]) if len(rj[2] | rj[3]) >= 3 else (rj[1] | rj[2] | rj[3])
+            m1i, m1j = _mean_vec(s1_i), _mean_vec(s1_j)
+            if m1i is None or m1j is None:
+                continue
+
+            dcross = m1j - m1i
+            norm_dc = float(np.linalg.norm(dcross))
+            d_m = (0.5 * norm_dc * norm_dc) / max(cfg.tau_micro, 1e-6)
+            m2i, m2j = _mean_vec(ri[4] | ri[5]), _mean_vec(rj[4] | rj[5])
+            if m2i is not None and m2j is not None and norm_dc > 1e-9:
+                u_dir = dcross / norm_dc
+                p_i = max(float(np.dot(m1i - m2i, u_dir)), 0.0)
+                p_j = max(float(np.dot(m2j - m1j, u_dir)), 0.0)
+                if p_i > 0.15 * norm_dc and p_j > 0.15 * norm_dc:
+                    res_norm = max(norm_dc - min(norm_dc, 0.5 * (p_i + p_j)), 0.0)
+                    d_m = (0.5 * res_norm * res_norm) / max(cfg.tau_micro, 1e-6)
+
+            d_mod = float(_apply_bounded_albedo_modulation(max(d_phot, d_m), dl_glob, cfg))
+            if d_mod <= 1.0 and d_mod < best_d:
+                best_d = d_mod
+                best_pair = (ci, cj)
+
+        if best_pair is None:
+            break
+        ci, cj = best_pair
+        lab[lab == cj] = ci
+        _, lab = np.unique(lab, return_inverse=True)
+        lab = lab.astype(np.int32)
+    return lab
 
 
 def segment_multimaterial_rag(
@@ -806,7 +1088,7 @@ def segment_multimaterial_rag(
                     tbl_c.chi_s[sc], tbl_c.chi_w[sc], tbl_c.micro_s[sc] if tbl_c.micro_s is not None else None,
                     tbl_c.sx[b], tbl_c.sx2[b], tbl_c.cn[b], tbl_c.cs[b], tbl_c.ct[b],
                     tbl_c.chi_s[b], tbl_c.chi_w[b], tbl_c.micro_s[b] if tbl_c.micro_s is not None else None,
-                    reg.bin_centers_deg, reg.sigma_scene, cfg, use_micro=use_m,
+                    reg.bin_centers_deg, reg.sigma_scene, cfg, sigma_diff_rel=reg.sigma_diff_rel, use_micro=use_m,
                 )
                 d = _normalize_div(*divs, cfg)
                 if d < best_d:
@@ -817,53 +1099,39 @@ def segment_multimaterial_rag(
         lab = lab.astype(np.int32)
 
     # Etape 3b : affinage spatial Potts MRF en divergence normalisee exacte (1.0 = seuil calibre, ne deplace jamais les coutures!)
-    k_fin = int(lab.max()) + 1
-    if k_fin > 1 and cfg.potts_iters > 0 and len(reg.edges) > 0:
-        u_e = reg.edges[:, 0].astype(np.int64)
-        v_e = reg.edges[:, 1].astype(np.int64)
-        w_e = reg.edge_lengths.astype(np.float64)
-        deg = np.zeros(n, dtype=np.float64)
-        np.add.at(deg, u_e, w_e)
-        np.add.at(deg, v_e, w_e)
-        deg = np.maximum(deg, 1e-9)
-
+    if int(lab.max()) + 1 > 1 and cfg.potts_iters > 0 and len(reg.edges) > 0:
         for _ in range(cfg.potts_iters):
+            new_lab = _one_potts_refinement_pass(reg, base_tbl, lab, cfg, use_m=use_m)
+            if np.array_equal(new_lab, lab):
+                break
+            lab = new_lab
+
+    # Etapes 3c + 3d (en mode micro-relief) : fusion post-Potts <= 1.0 + dissolution 4-points des gradients courbes continus
+    if use_m and int(lab.max()) + 1 > 1:
+        for _ in range(2):
             k_now = int(lab.max()) + 1
             if k_now <= 1:
                 break
-            tbl_c = _aggregate_table(base_tbl, lab, k_now)
-            # Construire table concatenee [K prototypes, R regions] pour evaluer D_unified(region r, cluster c) vectorise
-            data_cost = np.zeros((n, k_now), dtype=np.float64)
-            # Evaluer chaque cluster c contre toutes les R super-regions en 1 appel vectorise !
-            for c in range(k_now):
-                # Table temporaire avec prototype c en slot 0 et toutes les regions en slots 1..R
-                combo = _ClusterTable(
-                    area=np.concatenate([tbl_c.area[c : c + 1], base_tbl.area]),
-                    sx=np.concatenate([tbl_c.sx[c : c + 1], base_tbl.sx], axis=0),
-                    sx2=np.concatenate([tbl_c.sx2[c : c + 1], base_tbl.sx2], axis=0),
-                    cn=np.concatenate([tbl_c.cn[c : c + 1], base_tbl.cn], axis=0),
-                    cs=np.concatenate([tbl_c.cs[c : c + 1], base_tbl.cs], axis=0),
-                    ct=np.concatenate([tbl_c.ct[c : c + 1], base_tbl.ct], axis=0),
-                    chi_s=np.concatenate([tbl_c.chi_s[c : c + 1], base_tbl.chi_s], axis=0),
-                    chi_w=np.concatenate([tbl_c.chi_w[c : c + 1], base_tbl.chi_w], axis=0),
-                    micro_s=(
-                        np.concatenate([tbl_c.micro_s[c : c + 1], base_tbl.micro_s], axis=0)
-                        if (tbl_c.micro_s is not None and base_tbl.micro_s is not None)
-                        else None
-                    ),
-                )
-                row_raw = _pair_channel_divergences_row(combo, 0, reg.bin_centers_deg, reg.sigma_scene, cfg, use_micro=use_m)
-                data_cost[:, c] = _normalize_div_vec(row_raw[1:], cfg)
-
-            same_w = np.zeros((n, k_now), dtype=np.float64)
-            np.add.at(same_w, (u_e, lab[v_e]), w_e)
-            np.add.at(same_w, (v_e, lab[u_e]), w_e)
-            potts_cost = 1.0 - (same_w / deg[:, None])
-            new_lab = np.argmin(data_cost + cfg.potts_beta * potts_cost, axis=1).astype(np.int32)
-            if np.array_equal(new_lab, lab):
+            c_post, _ = _nonlocal_ward_merge_stage2(
+                reg, base_tbl, lab, k_now, cfg, stop_threshold=1.0, use_micro=True
+            )
+            lab_post = c_post[lab].astype(np.int32)
+            if int(lab_post.max()) + 1 == k_now:
                 break
-            _, lab = np.unique(new_lab, return_inverse=True)
+            _, lab = np.unique(lab_post, return_inverse=True)
             lab = lab.astype(np.int32)
+
+        k_pre_4pt = int(lab.max()) + 1
+        lab = _post_merge_continuous_micro_4pt(reg, lab, cfg, max_glob_ratio=3.0)
+        if int(lab.max()) + 1 < k_pre_4pt and cfg.potts_iters > 0 and len(reg.edges) > 0:
+            lab = _one_potts_refinement_pass(reg, base_tbl, lab, cfg, use_m=True)
+            k_now = int(lab.max()) + 1
+            if k_now > 1:
+                c_post, _ = _nonlocal_ward_merge_stage2(
+                    reg, base_tbl, lab, k_now, cfg, stop_threshold=1.0, use_micro=True
+                )
+                _, lab = np.unique(c_post[lab], return_inverse=True)
+                lab = lab.astype(np.int32)
 
     _, lab = np.unique(lab, return_inverse=True)
     lab = lab.astype(np.int32)
@@ -945,7 +1213,12 @@ def calibrate_multimaterial_from_nulls(
     tau_spec = max(safety_factor * max_spec, min_tau_spec)
     tau_sat = max(safety_factor * max_sat, min_tau_sat)
     tau_chi = max(safety_factor * max_chi, min_tau_chi)
-    tau_micro = float(tau_micro_override) if tau_micro_override is not None else max(safety_factor * max_micro, 0.01)
+    # Toujours respecter le max entre le seuil externe `tau_micro_override` et la mesure locale `safety_factor * max_micro` !
+    tau_micro = max(
+        float(tau_micro_override) if tau_micro_override is not None else 0.0,
+        safety_factor * max_micro,
+        0.01,
+    )
 
     cfg = MultiMaterialCalibConfig(
         tau_spec=tau_spec,
@@ -954,21 +1227,40 @@ def calibrate_multimaterial_from_nulls(
         tau_micro=tau_micro,
     )
 
-    # Controle strict K == 1 sur CHAQUE temoin homogene de calibration
+    # Controle strict K == 1 DECOUPLE :
+    # 1) D'abord verifier la photometrie seule (`use_micro=False`) -> releve UNIQUEMENT (tau_spec, tau_sat, tau_chi) si besoin !
     for _ in range(10):
-        all_one = True
+        all_one_phot = True
         for reg in null_phot_regions:
-            _, diag = segment_multimaterial_rag(reg, cfg, use_micro=(reg.micro_feat is not None))
+            _, diag = segment_multimaterial_rag(reg, cfg, use_micro=False)
             if diag["k_pred"] > 1:
-                all_one = False
+                all_one_phot = False
                 break
-        if all_one:
+        if all_one_phot:
             break
         tau_spec *= 1.10
         tau_sat *= 1.10
         tau_chi *= 1.10
-        if tau_micro_override is None:
-            tau_micro *= 1.05
+        cfg = MultiMaterialCalibConfig(
+            tau_spec=tau_spec,
+            tau_sat=tau_sat,
+            tau_chi=tau_chi,
+            tau_micro=tau_micro,
+        )
+
+    # 2) Ensuite verifier les temoins equipes de micro-relief (`use_micro=True`) -> releve UNIQUEMENT `tau_micro` si besoin !
+    for _ in range(10):
+        all_one_micro = True
+        for reg in null_phot_regions:
+            if reg.micro_feat is None:
+                continue
+            _, diag = segment_multimaterial_rag(reg, cfg, use_micro=True)
+            if diag["k_pred"] > 1:
+                all_one_micro = False
+                break
+        if all_one_micro:
+            break
+        tau_micro *= 1.10
         cfg = MultiMaterialCalibConfig(
             tau_spec=tau_spec,
             tau_sat=tau_sat,
@@ -988,7 +1280,8 @@ def calibrate_multimaterial_from_nulls(
             tl.chi_s.sum(axis=0), tl.chi_w.sum(axis=0), None,
             ts.sx.sum(axis=0), ts.sx2.sum(axis=0), ts.cn.sum(axis=0), ts.cs.sum(axis=0), ts.ct.sum(axis=0),
             ts.chi_s.sum(axis=0), ts.chi_w.sum(axis=0), None,
-            r_l.bin_centers_deg, max(r_l.sigma_scene, r_s.sigma_scene), cfg, use_micro=False,
+            r_l.bin_centers_deg, max(r_l.sigma_scene, r_s.sigma_scene), cfg,
+            sigma_diff_rel=max(r_l.sigma_diff_rel, r_s.sigma_diff_rel), use_micro=False,
         )
         sphere_sep = {
             "d_spec": round(divs[0], 3),

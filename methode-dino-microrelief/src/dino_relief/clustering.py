@@ -26,6 +26,41 @@ def l2_normalize_rows(x: np.ndarray, eps: float = 1e-8) -> np.ndarray:
     return arr / np.maximum(nrm, eps)
 
 
+def fit_null_subspace_whitener(
+    null_mats: list[np.ndarray],
+    *,
+    lam: float = 1.0e-2,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Estime le blanchisseur de sous-espace nul `W = sqrt(lam) * (Sigma_null + lam I)^{-1/2}`.
+
+    STRICTEMENT sans fuite : estime uniquement sur les deviations intra-objet `(X_o - mu_o)` de temoins homogenes
+    externes (hors scenes d'evaluation et hors `rock` pour laisser `rock` 100 % hors-echantillon lors de la calibration!).
+    Amortit uniquement les axes de derive macro-geometrique/courbure/imprime, avec un gain egal a 1,0 sur les axes
+    orthogonaux de micro-relief.
+    """
+    if not null_mats:
+        raise ValueError("Au moins un temoin homogene est requis pour estimer le blanchisseur nul.")
+    centered = [np.asarray(x, dtype=np.float64) - np.asarray(x, dtype=np.float64).mean(axis=0, keepdims=True) for x in null_mats]
+    xc = np.vstack(centered)
+    n = max(len(xc), 1)
+    _, s, vt = np.linalg.svd(xc / np.sqrt(float(n)), full_matrices=False)
+    eig = s * s
+    gain = np.sqrt(float(lam) / (eig + float(lam)))
+    return vt.astype(np.float64), gain.astype(np.float64)
+
+
+def apply_null_subspace_whitener(
+    x: np.ndarray,
+    vt: np.ndarray,
+    gain: np.ndarray,
+) -> np.ndarray:
+    """Applique `x -> L2Norm(x + (x @ V) @ diag(gain - 1) @ V^T)` en complexite O(N * r * D)."""
+    x64 = np.asarray(x, dtype=np.float64)
+    proj = x64 @ vt.T
+    out = x64 + (proj * (gain - 1.0)[None, :]) @ vt
+    return l2_normalize_rows(out)
+
+
 def rag_feature_smooth(
     feats: np.ndarray,
     areas: np.ndarray,

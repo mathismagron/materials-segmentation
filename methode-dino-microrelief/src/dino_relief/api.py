@@ -10,8 +10,10 @@ Expose des fonctions autonomes et strictement aveugles a la couleur (P1, P8, `ve
 
 from dino_relief.clustering import (
     CalibratedClusterConfig,
+    apply_null_subspace_whitener,
     calibrate_clustering_from_nulls,
     cluster_regions_calibrated,
+    fit_null_subspace_whitener,
     l2_normalize_rows,
 )
 from dino_relief.f14_microslope import calibrate_led_gains, extract_f14_view
@@ -39,6 +41,7 @@ __all__ = [
     "CalibratedClusterConfig",
     "MultiMaterialCalibConfig",
     "PhotometricRegions",
+    "apply_null_subspace_whitener",
     "assert_scene_allowed",
     "attach_micro_features_from_pack",
     "calibrate_clustering_from_nulls",
@@ -51,6 +54,7 @@ __all__ = [
     "extract_scene_f14_pack",
     "extract_scene_photometric_regions",
     "extract_wphc_descriptors",
+    "fit_null_subspace_whitener",
     "l2_normalize_rows",
     "run_phase3_full_benchmark",
     "segment_multimaterial_rag",

@@ -182,3 +182,68 @@ def test_microrelief_separates_matte_white_fabrics() -> None:
     assert diag["k_pred"] == 2
     assert (lab[gt == 0] == lab[0]).all()
     assert (lab[gt == 1] == lab[w - 1]).all()
+
+
+def test_bounded_p1_albedo_never_splits_flat_print_but_helps_borderline_materials() -> None:
+    """P1 : la modulation bornee par albedo CIELab ne coupe JAMAIS un imprime plat 10:1 (K=1), mais tranche les cas limites."""
+    rng = np.random.default_rng(99)
+    h, w, d = 10, 14, 32
+    b = len(THETA_H_BINS)
+    p0 = rng.normal(size=d)
+    p0 /= np.linalg.norm(p0)
+
+    # 1. Imprime plat brillant a fort contraste de couleur (Delta E = 85 Lab, meme materiau physique -> K = 1!)
+    th = np.array([0.5 * (lo + hi) for lo, hi in THETA_H_BINS])
+    gloss = 0.45 * np.exp(-((th / 10.0) ** 2))
+    null_g = _make_grid_photometric_regions("sphere_specular", h, h, np.tile(gloss, (h * h, 1)), seed=30)
+    cfg, _ = calibrate_multimaterial_from_nulls([null_g], safety_factor=1.35)
+
+    reg_print = _make_grid_photometric_regions("flat_print_10_1", h, w, np.tile(gloss, (h * w, 1)), seed=31)
+    yy, xx = np.mgrid[0:h, 0:w]
+    chk = ((yy // 3 + xx // 3) % 2) == 0
+    reg_print.rho_lab = np.where(chk.ravel()[:, None], np.array([[90.0, 20.0, 20.0]]), np.array([[10.0, -20.0, -20.0]]))
+    _, diag_p = segment_multimaterial_rag(reg_print, cfg, use_micro=False)
+    assert diag_p["k_pred"] == 1
+
+    # 2. Deux materiaux limites en physique (D_phys ~ 0.92, juste sous 1.0) mais couleur nettement differente -> K = 2 !
+    h2, w2 = 12, 20
+    _, xx2 = np.mgrid[0:h2, 0:w2]
+    p1 = rng.normal(size=d)
+    p1 -= np.dot(p1, p0) * p0
+    p1 /= np.linalg.norm(p1)
+    # Construire deux vecteurs separes de cos_dist = 0.92 * tau_micro (sous 1.0 sans albedo, > 1.0 avec co-evidence P1!)
+    tau_m = 0.10
+    cos_target = 1.0 - 0.92 * tau_m
+    p_border = cos_target * p0 + np.sqrt(max(1.0 - cos_target * cos_target, 0.0)) * p1
+    cfg_m = MultiMaterialCalibConfig(tau_spec=cfg.tau_spec, tau_sat=cfg.tau_sat, tau_chi=cfg.tau_chi, tau_micro=tau_m)
+    gt = (xx2.ravel() >= w2 // 2).astype(np.int32)
+    micro = np.where(gt[:, None] == 0, p0[None, :], p_border[None, :])
+    reg_b = _make_grid_photometric_regions("borderline_mat", h2, w2, np.zeros((h2 * w2, b)), micro_per_cell=micro, seed=32)
+    reg_b.rho_lab = np.where(gt[:, None] == 0, np.array([[85.0, 0.0, 0.0]]), np.array([[15.0, 40.0, -30.0]]))
+    lab_b, diag_b = segment_multimaterial_rag(reg_b, cfg_m, use_micro=True)
+    assert diag_b["k_pred"] == 2
+    assert float((lab_b[gt == 0] == lab_b[0]).mean()) >= 0.90
+    assert float((lab_b[gt == 1] == lab_b[w2 - 1]).mean()) >= 0.90
+    assert lab_b[0] != lab_b[w2 - 1]
+
+
+def test_continuous_curved_micro_gradient_collapses_to_k1() -> None:
+    """Un gradient continu de micro-relief sur panneau courbe (sans saut ni changement de couleur) fusionne en K = 1."""
+    rng = np.random.default_rng(123)
+    h, w, d = 10, 24, 32
+    b = len(THETA_H_BINS)
+    p0 = rng.normal(size=d)
+    p0 /= np.linalg.norm(p0)
+    p1 = rng.normal(size=d)
+    p1 -= np.dot(p1, p0) * p0
+    p1 /= np.linalg.norm(p1)
+
+    # Derive angulaire lisse de 0 a 32 deg (cos_dist globale ~ 0.15 > tau_micro = 0.08, mais saut local continu!)
+    ang = np.tile(np.linspace(0.0, np.radians(32.0), w), h)
+    micro = np.cos(ang)[:, None] * p0[None, :] + np.sin(ang)[:, None] * p1[None, :]
+    reg_grad = _make_grid_photometric_regions("curved_fabric_grad", h, w, np.zeros((h * w, b)), micro_per_cell=micro, seed=41)
+    cfg = MultiMaterialCalibConfig(tau_spec=2.0, tau_sat=1.0, tau_chi=2.4, tau_micro=0.08)
+    lab, diag = segment_multimaterial_rag(reg_grad, cfg, use_micro=True)
+    assert diag["k_pred"] == 1
+    assert len(np.unique(lab)) == 1
+

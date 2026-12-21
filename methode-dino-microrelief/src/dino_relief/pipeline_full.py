@@ -23,7 +23,12 @@ from typing import Any
 import numpy as np
 from scipy.sparse import csr_matrix
 
-from dino_relief.clustering import l2_normalize_rows, measure_null_macro_separation
+from dino_relief.clustering import (
+    apply_null_subspace_whitener,
+    fit_null_subspace_whitener,
+    l2_normalize_rows,
+    measure_null_macro_separation,
+)
 from dino_relief.eval_metrics import load_ground_truth_pose, score_segmentation
 from dino_relief.guard import AUDIT_GUARD, assert_scene_allowed
 from dino_relief.photometry import (
@@ -60,14 +65,20 @@ def export_microrelief_region_features(
     *,
     wphc_npz: Path | None = None,
     wphc_cal_stats: tuple[np.ndarray, np.ndarray] | None = None,
+    zs_dino_npz: Path | None = None,
+    zs_whitener: tuple[np.ndarray, np.ndarray] | None = None,
+    zs_weight: float = 0.0,
+    zs_kind: str = "multi",
     v_tag: str = "v8",
     reg_mode: str = "geomicro",
     wphc_weight: float = 0.0,
 ) -> dict[str, Any]:
     """Interface publique reutilisable pour exporter les descripteurs micro-relief aveugles a la couleur [R, D].
 
-    Permet a une autre methode (ex. `phys-dense` ou `neural-regions`) de consommer directement la carte
-    `reg_map [Hb, Wb]` + les descripteurs L2-normalises `[R, D]` sans re-executer le modele GPU.
+    Combine `SpecFreeDINOv2DoRA` avec (optionnellement) DINOv2 multi-echelles blanchi sur sous-espace nul
+    (estime strictement sur temoins synthetiques externes, zero fuite) et/ou WPHC.
+    Permet a une autre methode (ex. `hybride-unifie`, `phys-dense`, `neural-regions`) de consommer directement
+    la carte `reg_map [Hb, Wb]` + les descripteurs L2-normalises `[R, D]` sans re-executer le modele GPU.
     """
     with np.load(pack_npz) as pk, np.load(dora_npz) as fd:
         key_d = f"{v_tag}_{reg_mode}_dora_dino"
@@ -75,6 +86,15 @@ def export_microrelief_region_features(
             key_d = f"v1_{reg_mode}_dora_dino"
         f_d = l2_normalize_rows(fd[key_d].astype(np.float64))
         parts = [f_d]
+        if zs_dino_npz is not None and zs_weight > 0.0:
+            with np.load(zs_dino_npz) as fz:
+                key_z = f"{v_tag}_{reg_mode}_{zs_kind}"
+                if key_z not in fz:
+                    key_z = f"v1_{reg_mode}_{zs_kind}"
+                f_z = l2_normalize_rows(fz[key_z].astype(np.float64))
+            if zs_whitener is not None:
+                f_z = apply_null_subspace_whitener(f_z, zs_whitener[0], zs_whitener[1])
+            parts.append(float(zs_weight) * f_z)
         if wphc_npz is not None and wphc_weight > 0.0:
             with np.load(wphc_npz) as fw:
                 key_w = f"{v_tag}_{reg_mode}_wphc"
@@ -158,28 +178,68 @@ def _calibrate_micro_tau_from_nulls(
     dora_dir: Path,
     wphc_dir: Path | None,
     *,
+    zs_dir: Path | None = None,
+    zs_weight: float = 0.0,
+    null_whiten_lam: float = 1.0e-2,
+    rock_pack_name: str = "rock_d8",
     v_tag: str = "v8",
     wphc_weight: float = 0.0,
     safety_factor: float = 1.25,
-) -> tuple[float, tuple[np.ndarray, np.ndarray] | None, dict[str, Any]]:
-    """Calibre `tau_micro` exclusivement sur `{rock_d8, null_flat_glossy_print, null_uniform_weave}`."""
+) -> tuple[float, tuple[np.ndarray, np.ndarray] | None, tuple[np.ndarray, np.ndarray] | None, dict[str, Any]]:
+    """Calibre `tau_micro` (et le blanchisseur nul) EXCLUSIVEMENT sur temoins homogenes hors banc.
+
+    Lorsque `zs_dir` et `zs_weight > 0` sont actives :
+    - Le blanchisseur `W = sqrt(lam) * (Sigma_null + lam I)^{-1/2}` est estime STRICTEMENT sur les temoins
+      synthetiques externes (`null_flat_glossy_print`, `null_uniform_weave`, `null_bicolor_curved_weave`), en
+      laissant le temoin reel `rock` 100 % HORS-ECHANTILLON !
+    - La derive sur les temoins synthetiques est mesuree en validation croisee laisse-un-temoin-dehors (LONO).
+    """
+    ext_nulls = [
+        nm
+        for nm in ("null_flat_glossy_print", "null_uniform_weave", "null_bicolor_curved_weave")
+        if (packs_dir / f"{nm}.npz").exists() and (dora_dir / f"{nm}_dora_dino.npz").exists()
+    ]
+    all_null_specs = [(rock_pack_name, v_tag)] + [(nm, "v1") for nm in ext_nulls]
+
     w_stats = None
     if wphc_dir is not None and wphc_weight > 0.0:
         rows = []
-        for pname, pv in (("rock_d8", v_tag), ("null_flat_glossy_print", "v1"), ("null_uniform_weave", "v1")):
-            with np.load(wphc_dir / f"{pname}_wphc.npz") as fw:
-                rows.append(fw[f"{pv}_geomicro_wphc"].astype(np.float64))
+        for pname, pv in all_null_specs:
+            wp = wphc_dir / f"{pname}_wphc.npz"
+            if wp.exists():
+                with np.load(wp) as fw:
+                    kw = f"{pv}_geomicro_wphc" if f"{pv}_geomicro_wphc" in fw else "v1_geomicro_wphc"
+                    rows.append(fw[kw].astype(np.float64))
         wall = np.vstack(rows)
         w_stats = (wall.mean(axis=0), np.maximum(wall.std(axis=0), 0.15))
 
+    zs_whitener: tuple[np.ndarray, np.ndarray] | None = None
+    zs_ext_mats: dict[str, np.ndarray] = {}
+    if zs_dir is not None and zs_weight > 0.0 and ext_nulls:
+        for nm in ext_nulls:
+            zp = zs_dir / f"{nm}_dino.npz"
+            if zp.exists():
+                with np.load(zp) as fz:
+                    zs_ext_mats[nm] = l2_normalize_rows(fz["v1_geomicro_multi"].astype(np.float64))
+        if zs_ext_mats:
+            zs_whitener = fit_null_subspace_whitener(list(zs_ext_mats.values()), lam=null_whiten_lam)
+
     max_m = 0.0
     details: dict[str, float] = {}
-    for pname, pv in (("rock_d8", v_tag), ("null_flat_glossy_print", "v1"), ("null_uniform_weave", "v1")):
+    for pname, pv in all_null_specs:
+        # Pour les temoins synthetiques, utiliser LONO afin de mesurer la vraie derive hors-echantillon !
+        use_w = zs_whitener
+        if zs_whitener is not None and pname in zs_ext_mats and len(zs_ext_mats) >= 2:
+            others = [mat for k, mat in zs_ext_mats.items() if k != pname]
+            use_w = fit_null_subspace_whitener(others, lam=null_whiten_lam)
         exp = export_microrelief_region_features(
             packs_dir / f"{pname}.npz",
             dora_dir / f"{pname}_dora_dino.npz",
             wphc_npz=(wphc_dir / f"{pname}_wphc.npz") if (wphc_dir is not None and wphc_weight > 0.0) else None,
             wphc_cal_stats=w_stats,
+            zs_dino_npz=(zs_dir / f"{pname}_dino.npz") if (zs_dir is not None and zs_weight > 0.0) else None,
+            zs_whitener=use_w,
+            zs_weight=zs_weight,
             v_tag=pv,
             reg_mode="geomicro",
             wphc_weight=wphc_weight,
@@ -188,7 +248,7 @@ def _calibrate_micro_tau_from_nulls(
         val = float(m["max_macro_cos_dist"])
         details[pname] = round(val, 5)
         max_m = max(max_m, val)
-    return max(safety_factor * max_m, 0.01), w_stats, details
+    return max(safety_factor * max_m, 0.01), w_stats, zs_whitener, details
 
 
 def _load_or_extract_scene_phot(
@@ -228,6 +288,10 @@ def run_phase3_full_benchmark(
     packs_dir: Path = Path("runs/phase1/packs"),
     dora_dir: Path = Path("runs/phase2/duel_v2/feats"),
     wphc_dir: Path = Path("runs/phase1/feats/zeroshot_feats"),
+    zs_dir: Path | None = None,
+    zs_weight: float = 0.0,
+    null_whiten_lam: float = 1.0e-2,
+    micro_v_tag_multi: str = "v8",
     phot_cache_dir: Path | None = Path("runs/phase3/phot_cache"),
     modes: tuple[str, ...] = ("geo_albedo", "geo"),
     views_list: tuple[int, ...] = (8, 1),
@@ -293,10 +357,22 @@ def run_phase3_full_benchmark(
 
     for n_views in views_list:
         v_tag = f"v{n_views}"
-        print(f"\n[phase3] === Traitement V = {n_views} ===", flush=True)
-        w_wphc = wphc_weight_v1 if n_views == 1 else wphc_weight_v8
-        tau_micro, w_stats, micro_null_details = _calibrate_micro_tau_from_nulls(
-            packs_dir, dora_dir, wphc_dir, v_tag=v_tag, wphc_weight=w_wphc, safety_factor=safety_factor
+        micro_vtag = micro_v_tag_multi if n_views > 1 else "v1"
+        rk_pack = "rock_d8_v16" if (packs_dir / "rock_d8_v16.npz").exists() else "rock_d8"
+        sn_pack = "sneakers_d4_v16" if (packs_dir / "sneakers_d4_v16.npz").exists() else "sneakers_d4"
+        print(f"\n[phase3] === Traitement V = {n_views} (micro={micro_vtag}, zs_w={zs_weight}) ===", flush=True)
+        w_wphc = (0.0 if (zs_dir is not None and zs_weight > 0.0) else wphc_weight_v1) if n_views == 1 else wphc_weight_v8
+        tau_micro, w_stats, zs_whitener, micro_null_details = _calibrate_micro_tau_from_nulls(
+            packs_dir,
+            dora_dir,
+            wphc_dir,
+            zs_dir=zs_dir,
+            zs_weight=zs_weight,
+            null_whiten_lam=null_whiten_lam,
+            rock_pack_name=rk_pack,
+            v_tag=micro_vtag,
+            wphc_weight=w_wphc,
+            safety_factor=safety_factor,
         )
 
         # Extraire `rock` d8 pour calibration nulle + controle
@@ -305,11 +381,14 @@ def run_phase3_full_benchmark(
         )
         # Attacher micro-relief sur rock si pack disponible
         rock_micro_exp = export_microrelief_region_features(
-            packs_dir / "rock_d8.npz",
-            dora_dir / "rock_d8_dora_dino.npz",
-            wphc_npz=(wphc_dir / "rock_d8_wphc.npz") if w_wphc > 0.0 else None,
+            packs_dir / f"{rk_pack}.npz",
+            dora_dir / f"{rk_pack}_dora_dino.npz",
+            wphc_npz=(wphc_dir / f"{rk_pack}_wphc.npz") if w_wphc > 0.0 else None,
             wphc_cal_stats=w_stats,
-            v_tag=v_tag,
+            zs_dino_npz=(zs_dir / f"{rk_pack}_dino.npz") if (zs_dir is not None and zs_weight > 0.0) else None,
+            zs_whitener=zs_whitener,
+            zs_weight=zs_weight,
+            v_tag=micro_vtag,
             reg_mode="geomicro",
             wphc_weight=w_wphc,
         )
@@ -394,11 +473,14 @@ def run_phase3_full_benchmark(
                     phot_cache_dir, "martine", "sneakers", "d4", n_views=n_views, scale_rgb=scale_rgb, modes=modes
                 )
                 sn_micro_exp = export_microrelief_region_features(
-                    packs_dir / "sneakers_d4.npz",
-                    dora_dir / "sneakers_d4_dora_dino.npz",
-                    wphc_npz=(wphc_dir / "sneakers_d4_wphc.npz") if w_wphc > 0.0 else None,
+                    packs_dir / f"{sn_pack}.npz",
+                    dora_dir / f"{sn_pack}_dora_dino.npz",
+                    wphc_npz=(wphc_dir / f"{sn_pack}_wphc.npz") if w_wphc > 0.0 else None,
                     wphc_cal_stats=w_stats,
-                    v_tag=v_tag,
+                    zs_dino_npz=(zs_dir / f"{sn_pack}_dino.npz") if (zs_dir is not None and zs_weight > 0.0) else None,
+                    zs_whitener=zs_whitener,
+                    zs_weight=zs_weight,
+                    v_tag=micro_vtag,
                     reg_mode="geomicro",
                     wphc_weight=w_wphc,
                 )
@@ -474,6 +556,10 @@ def main() -> None:
     ap.add_argument("--packs-dir", type=Path, default=Path("runs/phase1/packs"))
     ap.add_argument("--dora-dir", type=Path, default=Path("runs/phase2/duel_v2/feats"))
     ap.add_argument("--wphc-dir", type=Path, default=Path("runs/phase1/feats/zeroshot_feats"))
+    ap.add_argument("--zs-dir", type=Path, default=None)
+    ap.add_argument("--zs-weight", type=float, default=0.0)
+    ap.add_argument("--null-whiten-lam", type=float, default=1.0e-2)
+    ap.add_argument("--micro-vtag", default="v8")
     ap.add_argument("--modes", default="geo_albedo,geo")
     ap.add_argument("--views", default="8,1")
     ap.add_argument("--skip-sneakers", action="store_true")
@@ -488,6 +574,10 @@ def main() -> None:
         packs_dir=args.packs_dir,
         dora_dir=args.dora_dir,
         wphc_dir=args.wphc_dir,
+        zs_dir=args.zs_dir,
+        zs_weight=args.zs_weight,
+        null_whiten_lam=args.null_whiten_lam,
+        micro_v_tag_multi=args.micro_vtag,
         phot_cache_dir=None if args.no_cache else Path("runs/phase3/phot_cache"),
         modes=modes,
         views_list=views,

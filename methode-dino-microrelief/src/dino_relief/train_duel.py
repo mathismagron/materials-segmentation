@@ -31,9 +31,9 @@ from dino_relief.models import (
 from dino_relief.sim_microrelief import _render_chart_from_specs, sample_twin_procedural_batch
 
 
-def _rotate_micro_90(m_u8: np.ndarray) -> np.ndarray:
-    arr = m_u8.astype(np.float32) / 255.0
-    rot = np.rot90(arr, k=1, axes=(0, 1)).copy()
+def _rotate_micro_01_ccw90(arr_01: np.ndarray) -> np.ndarray:
+    """Rotation exacte 90 deg anti-horaire d'une carte `M_micro` dans [0, 1] avec rotation du vecteur tangent (g1, g2)."""
+    rot = np.rot90(arr_01, k=1, axes=(0, 1)).copy()
     g1 = 2.0 * rot[..., 0] - 1.0
     g2 = 2.0 * rot[..., 1] - 1.0
     out = np.empty_like(rot)
@@ -41,6 +41,10 @@ def _rotate_micro_90(m_u8: np.ndarray) -> np.ndarray:
     out[..., 1] = 0.5 - 0.5 * g1
     out[..., 2] = rot[..., 2]
     return out
+
+
+def _rotate_micro_90(m_u8: np.ndarray) -> np.ndarray:
+    return _rotate_micro_01_ccw90(m_u8.astype(np.float32) / 255.0)
 
 
 def _infer_model_stride4_gpu(
@@ -246,8 +250,14 @@ def extract_model_features_on_packs(
     device: torch.device,
     *,
     use_rot90_tta: bool = True,
+    rot_tta_k: int = 4,
+    fronto_power: float = 2.0,
 ) -> dict[str, Any]:
-    """Extrait les descripteurs `[R, 128]` de `model` sur les packs F1-4 (V=1 et V=N, strictement sans couleur)."""
+    """Extrait les descripteurs `[R, 128]` de `model` sur les packs F1-4 (V=1, V=8 et V=N, strictement sans couleur).
+
+    Utilise TTA par 4 rotations exactes (0/90/180/270 deg) + 2 echelles (1.0x + 0.65x) et ponderation fronto-parallele
+    `pw^fronto_power` (avec `pw = nv^2` -> `nv^4` pour eliminer les vues rasantes des panneaux courbes!).
+    """
     model.eval()
     out_dir.mkdir(parents=True, exist_ok=True)
     info: dict[str, Any] = {}
@@ -264,6 +274,8 @@ def extract_model_features_on_packs(
             }
 
             f_v1 = None
+            f_sum_8 = None
+            w_sum_8 = torch.zeros((n_hit,), device=device, dtype=torch.float32)
             f_sum = None
             w_sum = torch.zeros((n_hit,), device=device, dtype=torch.float32)
 
@@ -273,12 +285,17 @@ def extract_model_features_on_packs(
                 img_01 = m_u8.astype(np.float32) / 255.0
 
                 fmap = _infer_model_stride4_gpu(model, img_01, device)
-                if use_rot90_tta:
-                    f_rot = _infer_model_stride4_gpu(model, _rotate_micro_90(m_u8), device)
-                    f_back = torch.rot90(f_rot, k=-1, dims=(2, 3))
-                    if f_back.shape[-2:] != fmap.shape[-2:]:
-                        f_back = F.interpolate(f_back, size=fmap.shape[-2:], mode="bilinear", align_corners=False)
-                    fmap = F.normalize(0.5 * (fmap + f_back), dim=1)
+                if use_rot90_tta and rot_tta_k > 1:
+                    f_acc = fmap.clone()
+                    cur_rot = img_01
+                    for k_r in range(1, min(rot_tta_k, 4)):
+                        cur_rot = _rotate_micro_01_ccw90(cur_rot)
+                        f_rot = _infer_model_stride4_gpu(model, cur_rot, device)
+                        f_back = torch.rot90(f_rot, k=-k_r, dims=(2, 3))
+                        if f_back.shape[-2:] != fmap.shape[-2:]:
+                            f_back = F.interpolate(f_back, size=fmap.shape[-2:], mode="bilinear", align_corners=False)
+                        f_acc = f_acc + f_back
+                    fmap = F.normalize(f_acc / float(min(rot_tta_k, 4)), dim=1)
                 # Fusion multi-echelle (1.0x + 0.65x) si l'image est assez grande (capture nervures semelle + trames fines!)
                 if min(h_k, w_k) >= 224:
                     img_t = torch.from_numpy(img_01).permute(2, 0, 1).unsqueeze(0).to(device)
@@ -291,6 +308,7 @@ def extract_model_features_on_packs(
 
                 if f_sum is None:
                     f_sum = torch.zeros((n_hit, fmap.shape[1]), device=device, dtype=torch.float32)
+                    f_sum_8 = torch.zeros((n_hit, fmap.shape[1]), device=device, dtype=torch.float32)
 
                 vis = data[f"v{rank}_vis"].astype(bool)
                 py = data[f"v{rank}_py"].astype(np.float32)
@@ -299,29 +317,38 @@ def extract_model_features_on_packs(
 
                 if rank == 0:
                     vals = _sample_gpu_map(fmap, py, px, h_k, w_k)
-                    pw_t = torch.from_numpy(pw).to(device=device, dtype=torch.float32)
+                    pw_t = torch.from_numpy(pw).to(device=device, dtype=torch.float32).clamp(min=1e-4) ** fronto_power
                     f_v1 = vals.clone()
                     f_sum += vals * pw_t[:, None]
                     w_sum += pw_t
+                    f_sum_8 += vals * pw_t[:, None]
+                    w_sum_8 += pw_t
                 else:
                     idx_v = np.flatnonzero(vis)
                     if len(idx_v) > 0:
                         idx_t = torch.from_numpy(idx_v).to(device=device, dtype=torch.long)
-                        pw_t = torch.from_numpy(pw).to(device=device, dtype=torch.float32)
+                        pw_t = torch.from_numpy(pw).to(device=device, dtype=torch.float32).clamp(min=1e-4) ** fronto_power
                         vals = _sample_gpu_map(fmap, py, px, h_k, w_k)
                         f_sum[idx_t] += vals * pw_t[:, None]
                         w_sum[idx_t] += pw_t
+                        if rank < 8:
+                            f_sum_8[idx_t] += vals * pw_t[:, None]
+                            w_sum_8[idx_t] += pw_t
 
                 del fmap
                 torch.cuda.empty_cache()
 
-            assert f_v1 is not None and f_sum is not None
+            assert f_v1 is not None and f_sum is not None and f_sum_8 is not None
             pts_v1 = F.normalize(f_v1, dim=-1).cpu().numpy()
+            pts_v8 = F.normalize(f_sum_8 / w_sum_8.clamp(min=1e-6)[:, None], dim=-1).cpu().numpy()
             pts_all = F.normalize(f_sum / w_sum.clamp(min=1e-6)[:, None], dim=-1).cpu().numpy()
 
             arrays: dict[str, np.ndarray] = {}
             views_map = [("v1", pts_v1)]
-            if n_views > 1:
+            if n_views > 8:
+                views_map.append(("v8", pts_v8))
+                views_map.append((f"v{n_views}", pts_all))
+            elif n_views > 1:
                 views_map.append((f"v{n_views}", pts_all))
 
             for v_tag, pts_f in views_map:
@@ -495,6 +522,28 @@ def run_duel_training(
     }
     (out_dir / "duel_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     return summary
+
+
+def run_duel_infer_only(
+    ckpt_dir: Path,
+    packs_dir: Path,
+    out_dir: Path,
+    pack_names: list[str],
+) -> dict[str, Any]:
+    """Charge les poids sauvegardes (`dora_dino_weights.pt`, `scratch_cnn_weights.pt`) et infere sur de nouveaux packs."""
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    feats_dir = out_dir / "feats"
+    feats_dir.mkdir(parents=True, exist_ok=True)
+    res: dict[str, Any] = {}
+    dino = SpecFreeDINOv2DoRA(out_dim=128, dora_blocks=6, rank=8).to(device)
+    dino.load_state_dict(torch.load(ckpt_dir / "dora_dino_weights.pt", map_location=device), strict=False)
+    res["dora_dino"] = extract_model_features_on_packs(dino, "dora_dino", packs_dir, feats_dir, pack_names, device)
+    del dino
+    torch.cuda.empty_cache()
+    cnn = ScratchMicroReliefCNN(out_dim=128).to(device)
+    cnn.load_state_dict(torch.load(ckpt_dir / "scratch_cnn_weights.pt", map_location=device), strict=True)
+    res["scratch_cnn"] = extract_model_features_on_packs(cnn, "scratch_cnn", packs_dir, feats_dir, pack_names, device)
+    return res
 
 
 def main() -> None:

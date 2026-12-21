@@ -5,8 +5,11 @@ from __future__ import annotations
 import numpy as np
 
 from dino_relief.clustering import (
+    apply_null_subspace_whitener,
     calibrate_clustering_from_nulls,
     cluster_regions_calibrated,
+    fit_null_subspace_whitener,
+    l2_normalize_rows,
     measure_null_macro_separation,
 )
 from dino_relief.eval_metrics import score_segmentation
@@ -81,3 +84,33 @@ def test_eval_metrics_excludes_255_and_enforces_coverage() -> None:
     assert res["miou"] == 1.0
     assert res["miou_sym"] == 1.0
     assert res["f1_b1"]["f1"] == 1.0
+
+
+def test_null_subspace_whitener_suppresses_drift_and_preserves_contrast() -> None:
+    """Le blanchisseur nul reduit la derive intra-temoin (hors-echantillon) tout en preservant les axes orthogonaux."""
+    rng = np.random.default_rng(7)
+    d = 32
+    # Axe 0 = derive courbure nulle, Axe 1 = vrai contraste de micro-relief orthogonal
+    e0 = np.zeros(d); e0[0] = 1.0
+    e1 = np.zeros(d); e1[1] = 1.0
+    e2 = np.zeros(d); e2[2] = 1.0
+
+    # Deux temoins nuls d'entrainement avec forte derive selon e0
+    t = np.linspace(-1.0, 1.0, 100)[:, None]
+    null1 = l2_normalize_rows(e2[None, :] + 0.6 * t * e0[None, :] + 0.02 * rng.normal(size=(100, d)))
+    null2 = l2_normalize_rows(0.8 * e2[None, :] + 0.6 * t * e0[None, :] + 0.02 * rng.normal(size=(100, d)))
+    vt, gain = fit_null_subspace_whitener([null1, null2], lam=1e-2)
+
+    # Temoin nul HORS-ECHANTILLON avec derive e0
+    null_oos = l2_normalize_rows(e2[None, :] + 0.6 * t * e0[None, :])
+    raw_drift = float(1.0 - np.dot(null_oos[0], null_oos[-1]))
+    w_oos = apply_null_subspace_whitener(null_oos, vt, gain)
+    white_drift = float(1.0 - np.dot(w_oos[0], w_oos[-1]))
+    assert white_drift < 0.25 * raw_drift
+
+    # Deux materiaux distincts selon l'axe orthogonal e1 : le contraste doit rester fort !
+    mat_a = l2_normalize_rows(np.array([e2 + 0.5 * e1]))
+    mat_b = l2_normalize_rows(np.array([e2 - 0.5 * e1]))
+    wa = apply_null_subspace_whitener(mat_a, vt, gain)[0]
+    wb = apply_null_subspace_whitener(mat_b, vt, gain)[0]
+    assert float(1.0 - np.dot(wa, wb)) > 0.35

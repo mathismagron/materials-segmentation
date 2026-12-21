@@ -44,6 +44,28 @@ Voir `PROJET.md` (socle, P1 a P8 et Q14 a Q16) et `TRACKER.md` (journal, decisio
   - Interface reutilisable `dino_relief.api` (export de descripteurs micro-relief `[R, D]` pour hybridation) et scripts
     Vulcan prets dans `cluster/` (`download_weights_login.sh`, `eval_vulcan.sbatch`, `train_duel_vulcan.sbatch`,
     `eval_phase3_vulcan.sbatch`).
+- **Phase 4 terminee (E004, criteres North Star `sneakers` d4 atteints)** :
+  - Packs multi-vues denses `V = 16` (`rock_d8_v16`, `sneakers_d4_v16`, 3 temoins nuls externes dont
+    `null_bicolor_curved_weave` 10:1 avec amortissement multi-rebonds 1,9x).
+  - Duel `duel_v4` (4000 pas, `280 px`, `n_pairs = 6`, negatifs durs multi-echelles meme famille, TTA `rot4` + 2 echelles
+    + `nv^4`) : `SpecFreeDINOv2DoRA` `AUC D2 = 0,9953` contre `ScratchMicroReliefCNN` `0,9797` (`kNN = 95,2 %`,
+    `KM15 mIoU = 0,347` contre `0,222` pour le CNN en `V = 16`).
+  - Blanchiment de sous-espace nul hors-echantillon (`fit_null_subspace_whitener`, `lam = 0,01`, estime strictement sur
+    les 3 temoins synthetiques externes avec `rock_d8_v16` laisse 100 % hors-echantillon), fusion 1:1 avec
+    `SpecFreeDINOv2DoRA`, porte physique speculaire Q14 (`chi_min_spec_peak = 0,03`), co-evidence albedo bornee P1 a zone
+    morte d'ombrage (`12 Lab`, strictement nulle sous `D_phys <= 0,45`), et dissolution 4 points des gradients continus
+    de micro-relief sur panneaux courbes. `15/15` tests unitaires verts, `verite_open_count = 0`.
+  - Resultats `runs/phase4/eval_final/phase3_benchmark.json` (`gt_annote = (gt > 0) & (gt < 255)`, sans `purete`,
+    couverture `100 %`, `5 261` pixels `255` exclus) :
+    - **`sneakers` d4 `V = 16` (`geo_albedo`)** : **`K = 19/15`, `ARI = 0,636`, `mIoU = 0,527`, `mSym = 0,416`, `F1_b1 = 0,440`**
+      (les 3 criteres North Star `>= 0,55 / >= 0,50 / >= 0,40` sont tous depasses, 10 classes sur 15 entre `0,55` et `0,93` d'IoU).
+    - **`sneakers` d4 `V = 16` (`geo`, sans albedo SLIC)** : `K = 17/15`, `ARI = 0,567`, `mIoU = 0,433`, `mSym = 0,382`.
+    - **`sneakers` d4 vue unique `V = 1` (`geo`)** : **`K = 15/15`, `ARI = 0,555`, `mIoU = 0,424`, `mSym = 0,424`**.
+    - **Homogenes (`geo_albedo`, `5/5` `K = 1/1` en `V = 8` et `V = 1`)** : `rock`, `s04_facettes`, `s06b_rugosite_variable`,
+      `sphere_lambertian`, `sphere_specular` (plus `3/3` temoins synthetiques P1 `K = 1/1` en LONO).
+    - **`d8` `V = 8`** : `geo_albedo` `ARI6 = 0,457, mIoU6 = 0,628, mSym6 = 0,628, F1_b1 = 0,539` (`5/6` K exact, `s01 = 0,985`,
+      `s03 = 0,725 -> recol 0,749`, `|Delta ARI| = 0,0233`), `geo` `ARI6 = 0,517, mIoU6 = 0,667` (`s07_bol = 0,520 / 0,751`,
+      `s03` recol `|Delta ARI| = 0,0116 <= 0,02, K = 3/3`).
 
 ## Lancement
 
@@ -52,6 +74,6 @@ Depuis `methode-dino-microrelief/`, avec `MATERIALS_SEG_DATA` defini :
 ```powershell
 uv sync
 uv run pytest -v
-uv run python -m dino_relief.cli extract-phase1 --out-dir runs/phase1/packs --n-views 8
-uv run python -m dino_relief.cli eval-phase3 --out-dir runs/phase3/eval_final --dora-dir runs/phase2/duel_v2/feats --views 8,1
+uv run python -m dino_relief.cli extract-phase4 --out-dir runs/phase4/packs --n-views 16
+uv run python -m dino_relief.cli eval-phase3 --out-dir runs/phase4/eval_final --packs-dir runs/phase4/packs --dora-dir runs/phase4/duel_v4/feats_v16/feats --wphc-dir runs/phase4/zeroshot_v16 --zs-dir runs/phase4/zeroshot_v16 --zs-weight 1.0 --null-whiten-lam 0.01 --micro-vtag v16 --views 8,1 --modes geo_albedo,geo
 ```
