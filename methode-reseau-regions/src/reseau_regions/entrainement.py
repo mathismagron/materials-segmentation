@@ -270,7 +270,8 @@ def calculer_perte_graphe(
         l_nl = 0.5 * (bce_nl[p_nl_m].mean() + bce_nl[n_nl_m].mean()) if (p_nl_m.any() and n_nl_m.any()) else bce_nl.mean()
 
     raw_pool = g["entrees"].get("raw_pool")
-    if raw_pool is not None:
+    # Ne jamais regrouper deux moities opposees d'une rampe continue +/-0,55 dex (scenario == 1) dans nonlocal_head !
+    if raw_pool is not None and int(g.get("scenario", -1)) != 1:
         sc_res = _construire_superclusters_entrainement(raw_pool, mat_id)
         if sc_res is not None:
             eg, g_mats = sc_res

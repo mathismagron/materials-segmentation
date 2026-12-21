@@ -1313,7 +1313,7 @@ def calibrer_seuils_hors_banc(
             k1 = int(len(np.unique(lab1)))
             if k1 == 1:
                 continue
-            if k1 > 400:
+            if k1 > 2000:
                 return False
             lab2, _ = _rag2_non_local(modele, d, lab1, preds["z"], preds["p_diff"], preds["p_blind"], cfg_t, device=device)
             if int(len(np.unique(lab2))) != 1:
