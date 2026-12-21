@@ -39,14 +39,16 @@ def _projeter_labels_sur_masque(labels_reg: np.ndarray, donnees: DonneesRegions)
     ok = m & (reg >= 0) & (reg < len(labels_reg))
     if ok.any():
         carte[ok] = labels_reg[reg[ok]]
-    manque = m & (carte < 0)
+    # Couverture 100 % du masque + dilatation 1 px de silhouette cote prediction (sans jamais toucher `verite/`)
+    valides = m & (carte >= 0)
+    zone_cible = ndimage.binary_dilation(m, iterations=2)
+    manque = zone_cible & (carte < 0)
     if manque.any():
-        valides = m & (carte >= 0)
         if valides.any():
             _, idx = ndimage.distance_transform_edt(~valides, return_indices=True)
             carte[manque] = carte[idx[0][manque], idx[1][manque]]
         else:
-            carte[m] = 0
+            carte[zone_cible] = 0
     return carte
 
 

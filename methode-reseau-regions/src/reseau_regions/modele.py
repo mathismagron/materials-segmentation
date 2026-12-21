@@ -21,10 +21,10 @@ import torch.nn.functional as F
 from reseau_regions.types import DonneesRegions
 
 DIM_BIN = 30
-DIM_REG = 34
-DIM_EDGE_PHYS = 39
+DIM_REG = 41
+DIM_EDGE_PHYS = 52
 DIM_EDGE_GEO = 4
-DIM_EDGE = DIM_EDGE_PHYS + DIM_EDGE_GEO  # 43
+DIM_EDGE = DIM_EDGE_PHYS + DIM_EDGE_GEO  # 56
 
 
 def _signed_log1p(x: torch.Tensor, scale: float) -> torch.Tensor:
@@ -168,6 +168,14 @@ def preparer_entrees_graphe_torch(
     b1_sat = sat_mean[:, 1].unsqueeze(-1) if B > 1 else torch.zeros((R, 1), device=device, dtype=dtype)
     b2_g = y_cens_log[:, 2, :].mean(dim=-1, keepdim=True) if B > 2 else torch.zeros((R, 1), device=device, dtype=dtype)
     b2_obs = obs_mask[:, 2].to(dtype).unsqueeze(-1) if B > 2 else torch.zeros((R, 1), device=device, dtype=dtype)
+    # Canaux larges explicites (Bin 3 [19,29], Bin 4 [29,44], Bin 5 [44,65] + pente large) indispensables en V = 1 !
+    b3_g = y_cens_log[:, 3, :].mean(dim=-1, keepdim=True) if B > 3 else torch.zeros((R, 1), device=device, dtype=dtype)
+    b3_obs = obs_mask[:, 3].to(dtype).unsqueeze(-1) if B > 3 else torch.zeros((R, 1), device=device, dtype=dtype)
+    b4_g = y_cens_log[:, 4, :].mean(dim=-1, keepdim=True) if B > 4 else torch.zeros((R, 1), device=device, dtype=dtype)
+    b4_obs = obs_mask[:, 4].to(dtype).unsqueeze(-1) if B > 4 else torch.zeros((R, 1), device=device, dtype=dtype)
+    b5_g = y_cens_log[:, 5, :].mean(dim=-1, keepdim=True) if B > 5 else torch.zeros((R, 1), device=device, dtype=dtype)
+    b5_obs = obs_mask[:, 5].to(dtype).unsqueeze(-1) if B > 5 else torch.zeros((R, 1), device=device, dtype=dtype)
+    b3_b5_slope = (b3_g - b5_g) * (b3_obs * b5_obs)
 
     m_wid = (obs_mask & (~etroit).unsqueeze(0) & (th.unsqueeze(0) < 35.0)).to(dtype)
     w_wid = (w_tot + s_tot) * m_wid
@@ -211,6 +219,7 @@ def preparer_entrees_graphe_torch(
         b0_rgb, b0_obs, b0_sat,  # 5 (Bin 0 non dilue !)
         b1_rgb, b1_obs, b1_sat,  # 5 (Bin 1 non dilue !)
         b2_g, b2_obs,  # 2 (Bin 2)
+        b3_g, b3_obs, b4_g, b4_obs, b5_g, b5_obs, b3_b5_slope,  # 7 (Tranches larges V = 1 !)
         wid_gray.unsqueeze(-1),  # 1
         nar_sat.unsqueeze(-1),  # 1
         frac_nar.unsqueeze(-1),  # 1
@@ -219,7 +228,7 @@ def preparer_entrees_graphe_torch(
         (torch.log1p(poids_px.to(dtype).clamp_min(0.0)).clamp_max(5.0) / 5.0).unsqueeze(-1),  # 1
         (courbure_locale.to(dtype).clamp(0.0, 1.0) * 5.0).unsqueeze(-1),  # 1
         sd_col,  # 1
-    ], dim=-1)  # [R, 34] (2+2+1+1 + 5+5+2 + 4 + 9 + 3 = 34)
+    ], dim=-1)  # [R, 41] (6 + 12 + 7 + 4 + 9 + 3 = 41)
 
     stats = {
         "y_phys_log": y_phys_log,
@@ -301,6 +310,12 @@ def calculer_features_paires(
     d_b1 = (d_log_g[:, 1] * comm_1) if B > 1 else torch.zeros(E, device=device, dtype=dtype)
     comm_2 = comm_f[:, 2] if B > 2 else torch.zeros(E, device=device, dtype=dtype)
     d_b2 = (d_log_g[:, 2] * comm_2) if B > 2 else torch.zeros(E, device=device, dtype=dtype)
+    comm_3 = comm_f[:, 3] if B > 3 else torch.zeros(E, device=device, dtype=dtype)
+    d_b3 = (d_log_g[:, 3] * comm_3) if B > 3 else torch.zeros(E, device=device, dtype=dtype)
+    comm_4 = comm_f[:, 4] if B > 4 else torch.zeros(E, device=device, dtype=dtype)
+    d_b4 = (d_log_g[:, 4] * comm_4) if B > 4 else torch.zeros(E, device=device, dtype=dtype)
+    # Fraction de tranches etroites observees d'UN SEUL cote (cle d'invariance d'observation partielle V = 1 / sphere_specular)
+    asym_obs_nar = (obs_u[:, etroit] ^ obs_v[:, etroit]).to(dtype).mean(dim=1)
 
     # Divergence Student-t4 sur tranches mutuellement observees non saturees (robustesse bruit heterogene)
     comm_ns = (stats["has_ns"][u] & stats["has_ns"][v]).to(dtype)
@@ -349,11 +364,15 @@ def calculer_features_paires(
     d_chi_l2 = (d_chi.pow(2).sum(dim=-1) + 1e-8).sqrt()
     min_pchi = torch.log1p(torch.minimum(pu_c, pv_c)) / 6.0
 
-    # Micro-relief Q15
+    # Micro-relief Q15 complet (8 canaux explicites + norme L2 + distance cosinus invariante a l'amortissement multi-rebonds !)
     both_rel = (stats["mr_ok"][u] & stats["mr_ok"][v]).to(dtype)
-    d_rel_vec = (stats["mr_feat"][u] - stats["mr_feat"][v]).abs()
-    d_rel_mean = d_rel_vec.mean(dim=-1) * both_rel
-    d_rel_max = d_rel_vec.amax(dim=-1) * both_rel
+    mr_u = stats["mr_feat"][u]
+    mr_v = stats["mr_feat"][v]
+    d_rel_vec = (mr_u - mr_v).abs() * both_rel.unsqueeze(-1)  # [E, 8]
+    d_rel_l2 = (d_rel_vec.pow(2).sum(dim=-1) + 1e-8).sqrt() * both_rel
+    mr_u_n = F.normalize(mr_u, dim=-1, eps=1e-4)
+    mr_v_n = F.normalize(mr_v, dim=-1, eps=1e-4)
+    d_rel_cos = (1.0 - (mr_u_n * mr_v_n).sum(dim=-1)).clamp(0.0, 2.0) * both_rel
 
     phys = torch.cat([
         d_log_mean.unsqueeze(-1),  # 1
@@ -368,6 +387,11 @@ def calculer_features_paires(
         comm_1.unsqueeze(-1),  # 1
         d_b2.unsqueeze(-1),  # 1 (Bin 2)
         comm_2.unsqueeze(-1),  # 1
+        d_b3.unsqueeze(-1),  # 1 (Bin 3 V = 1)
+        comm_3.unsqueeze(-1),  # 1
+        d_b4.unsqueeze(-1),  # 1 (Bin 4 V = 1)
+        comm_4.unsqueeze(-1),  # 1
+        asym_obs_nar.unsqueeze(-1),  # 1 (invariance observation partielle)
         (st4_b0 / 5.0).unsqueeze(-1),  # 1
         (st4_b1 / 5.0).unsqueeze(-1),  # 1
         (st4_mean / 5.0).unsqueeze(-1),  # 1
@@ -387,10 +411,11 @@ def calculer_features_paires(
         d_chi_l2.unsqueeze(-1),  # 1
         min_pchi.unsqueeze(-1),  # 1
         both_chi.unsqueeze(-1),  # 1
-        d_rel_mean.unsqueeze(-1),  # 1
-        d_rel_max.unsqueeze(-1),  # 1
+        d_rel_vec,  # 8 (l1_max, l1_min, a1, l2_max, l2_min, a2, shadow, ratio_ec !)
+        d_rel_l2.unsqueeze(-1),  # 1
+        d_rel_cos.unsqueeze(-1),  # 1 (invariant amortissement noir/blanc !)
         both_rel.unsqueeze(-1),  # 1
-    ], dim=-1)  # [E, 38] (7 + 10 + 4 + 2 + 3 + 4 + 5 + 3 = 38)
+    ], dim=-1)  # [E, 52] (39 + 5 + 8 = 52)
 
     if not inclure_geo:
         return torch.nan_to_num(phys, nan=0.0, posinf=0.0, neginf=0.0).clamp(-20.0, 20.0)
@@ -575,7 +600,7 @@ class RegionPhysGNN(nn.Module):
         d_node: int = 192,
         d_edge_hid: int = 128,
         d_emb: int = 64,
-        n_layers: int = 6,
+        n_layers: int = 8,
         n_heads: int = 4,
     ) -> None:
         super().__init__()
