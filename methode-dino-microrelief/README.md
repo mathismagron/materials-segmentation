@@ -48,7 +48,7 @@ Voir `PROJET.md` (socle, P1 a P8 et Q14 a Q16) et `TRACKER.md` (journal, decisio
   - Packs multi-vues denses `V = 16` (`rock_d8_v16`, `sneakers_d4_v16`, 3 temoins nuls externes dont
     `null_bicolor_curved_weave` 10:1 avec amortissement multi-rebonds 1,9x).
   - Duel `duel_v4` (4000 pas, `280 px`, `n_pairs = 6`, negatifs durs multi-echelles meme famille, TTA `rot4` + 2 echelles
-    + `nv^4`) : `SpecFreeDINOv2DoRA` `AUC D2 = 0,9953` contre `ScratchMicroReliefCNN` `0,9797` (`kNN = 95,2 %`,
+    + `nv^4`) : `SpecFreeDINOv2DoRA` `AUC D2 = 0,9953` contre `ScratchMicroReliefCNN` `0,9797` (`kNN = 94,8 %`,
     `KM15 mIoU = 0,347` contre `0,222` pour le CNN en `V = 16`).
   - Blanchiment de sous-espace nul hors-echantillon (`fit_null_subspace_whitener`, `lam = 0,01`, estime strictement sur
     les 3 temoins synthetiques externes avec `rock_d8_v16` laisse 100 % hors-echantillon), fusion 1:1 avec
