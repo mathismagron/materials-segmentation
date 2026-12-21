@@ -35,9 +35,22 @@ Garanties transverses :
 - Cout Modal de la methode `hybride-unifie` : `$0,00` (100 % CPU local pour l'inference et
   scripts Vulcan hors ligne prets pour le cluster).
 
-## Etat (2026-12-21, Jalon E002 Champion Grand Unifie)
+## Audit du 2026-12-21 et contrôle E003
 
-Les 6 objectifs North Star sont tous franchis simultanement par une seule execution
+**La robustesse à la recoloration de toute la chaîne reste à vérifier.** Dans E002 à huit vues, la
+permutation conservait la carte GNN originale. Le test de gains mélangeait deux transformations
+et le test fort estimait le diffus séparément à trois endroits. Les chiffres ci-dessous décrivent
+les essais historiques. L'audit ne remet pas en cause les scores sur images originales.
+
+La commande `champion` applique maintenant le protocole `exr_v1` sur les piles d'images de
+`s03_croisement` après soustraction du noir. Elle recalcule les mesures, le réseau et la fusion.
+Le rapport ajoute `ari_avec_original`, accord des cartes sur le masque entier. Les contrôles
+demandent les EXR locaux même si les anciens caches sont présents. Les commandes `extraire` et
+`tout` de la physique seule gardent leur permutation historique. Voir E003 dans `TRACKER.md`.
+
+## Résultats historiques du 2026-12-21, E002
+
+E002 rapportait six objectifs atteints avant la révision du contrôle P1
 (`runs/e002_champion/rapport_champion.json`, `522,15 s` CPU, `verite_open_count == 0`,
 `13/13` tests unitaires PASS, `$0,00` Modal) :
 
@@ -50,10 +63,10 @@ Les 6 objectifs North Star sont tous franchis simultanement par une seule execut
   - `s06a_reflets` : `K = 5/5`, `ARI = 0,8951` (`>= 0,88`), `mSym = 0,8966`, `acier = 0,884` (`>= 0,85`), `or = 0,920` (`>= 0,92`).
   - `s07_bol` : `K = 2/2`, `ARI = 1,0000`, `mIoU = 1,0000`, `mSym = 1,0000`, `F1_b1 = 1,0000`.
   - `moka_pot` : `K = 3/3`, `ARI = 0,9436`, `mSym = 0,9636`, `alu = 0,989` (`>= 0,88`), `plastique = 0,922` (`>= 0,88`), `laiton = 0,979` (`>= 0,90`).
-- **Invariance P1 a la recoloration diffuse sur `s03_croisement`** :
+- **Contrôles P1 historiques sur `s03_croisement`, limites détaillées dans E003** :
   - `V = 8` (`geo_albedo`) : permutation cyclique `(1, 2, 0)` -> `K = 3/3`, `ARI = 0,9837` (`|Delta ARI| = 0,0008`),
     gains asymetriques `g42` -> `K = 3/3`, `ARI = 0,9668` (`|Delta ARI| = 0,0177`),
-    recoloration non isometrique `2,78x` bout-en-bout (inversion de luminance diffuse + gains asymetriques
+    recoloration non isometrique dite `2,78x` (inversion de luminance diffuse + gains asymetriques
     `[1,75, 0,48, 1,32]` + permutation `(2, 0, 1)`) -> `K = 3/3`, `ARI = 0,9648` (`|Delta ARI| = 0,0197 <= 0,02`).
   - `V = 1` : `|Delta ARI| = 0,0000` en permutation cyclique ET en non isometrique `2,78x`.
 - **Vue unique `V = 1` d8** :
@@ -71,8 +84,7 @@ Les 6 objectifs North Star sont tous franchis simultanement par une seule execut
 
 - Le decoupage purement geometrique `geo` (sans `geo_albedo`) reste en retrait sur `moka_pot`
   (`K = 4/3`, `ARI = 0,0558`, `mIoU = 0,6421`) et `sneakers` d4 (`mIoU = 0,4038`) car l'alignement
-  de frontiere des super-regions beneficie des discontinuites d'albedo diffus (P1 validee par le test
-  non isometrique `2,78x`).
+  de frontiere des super-regions beneficie des discontinuites d'albedo diffus.
 - En vue unique `V = 1`, la bande fine de `s02c_bande` tombe integralement dans la bande aveugle
   speculaire (`ARI = 0,0000`, `K = 1/2`), et sur `moka_pot` en `V = 8` la finesse du joint
   `F1_b1 = 0,3607` reste contrainte par la discretisation du maillage.
@@ -90,7 +102,7 @@ uv run pytest -v
 uv run python -u -m hybride_unifie.cli extraire --cache-dir runs/cache --n-vues 8 --avec-recoloration --avec-sneakers
 uv run python -u -m hybride_unifie.cli extraire --cache-dir runs/cache --n-vues 1 --avec-recoloration --avec-sneakers
 uv run python -u -m hybride_unifie.cli extraire-gnn --cache-dir runs/gnn_caches_d8_v4 --vues 8 1 --modes geo_albedo geo
-uv run python -u -m hybride_unifie.cli champion --cache-m1 runs/cache --cache-gnn runs/gnn_caches_d8_v4 --gnn-ckpt runs/gnn_v45/best.pt --micro-dir runs/micro_v16 --sortie runs/e002_champion --modes geo_albedo geo --device cpu
+uv run python -u -m hybride_unifie.cli champion --cache-m1 runs/cache --cache-gnn runs/gnn_caches_d8_v4 --gnn-ckpt runs/gnn_v45/best.pt --micro-dir runs/micro_v16 --sortie runs/e003_champion --modes geo_albedo geo --device cpu
 ```
 
 Sur le cluster Vulcan (Alliance, depuis `methode-hybride-unifie/`) :

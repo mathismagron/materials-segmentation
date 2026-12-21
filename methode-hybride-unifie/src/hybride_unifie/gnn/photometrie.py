@@ -46,6 +46,7 @@ from hybride_unifie.gnn.geometrie import (
     selectionner_poses,
 )
 from hybride_unifie.gnn.types import ConfigPhotometrie, DonneesRegions
+from hybride_unifie.recoloration import MODES_P1, VERSION_P1
 
 SEUIL_HORS_REFLET_DEG = 25.0
 SEUIL_CHI_DEG = 16.0
@@ -1179,6 +1180,17 @@ def extraire_regions_multi_vues_modes(
     verifier_scene_autorisee(objet)
     t0 = time.perf_counter()
     vues_triees = sorted({int(v) for v in vues_liste}, reverse=True)
+    # Une seule pile EXR est partagée par tous les découpages de cet appel.
+    modes_exr = {
+        c.recoloration_mode.removeprefix(VERSION_P1 + "_")
+        if c.recoloration_mode.startswith(VERSION_P1 + "_") else None
+        for c in cfgs.values()
+    }
+    if len(modes_exr) != 1:
+        raise ValueError("Les découpages doivent partager la même transformation EXR")
+    mode_exr = modes_exr.pop()
+    if mode_exr is not None and (mode_exr not in MODES_P1 or any(c.recoloration_graine is not None for c in cfgs.values())):
+        raise ValueError("Recoloration EXR invalide ou cumulée avec une recoloration des points")
     v_max = vues_triees[0]
     resultats: dict[tuple[int, str], DonneesRegions] = {}
 
@@ -1231,7 +1243,8 @@ def extraire_regions_multi_vues_modes(
         seuil_sat = a_calculer[0][2].seuil_saturation
         obs_par_pose: dict[int, dict[str, Any]] = {}
         for k in poses_requises:
-            idx, tab = mesures_pose(scene, k, pts, n_lisse, n_geo, soustraire_noir=True, seuil_saturation=seuil_sat)
+            idx, tab = mesures_pose(scene, k, pts, n_lisse, n_geo, soustraire_noir=True,
+                                    seuil_saturation=seuil_sat, recoloration_exr=mode_exr)
             obs_par_pose[k] = {
                 "pose": int(k),
                 "idx": idx.astype(np.int32),
@@ -1268,6 +1281,7 @@ def extraire_regions_multi_vues_modes(
                 "pas_mm": float(geom["pas_mm"]),
                 "n_leds": n_leds,
                 "mode_cle": cle,
+                "recoloration_exr": mode_exr,
                 "hash_config": hashes[(v, cle)],
                 "duree_s": float(time.perf_counter() - t0),
             })

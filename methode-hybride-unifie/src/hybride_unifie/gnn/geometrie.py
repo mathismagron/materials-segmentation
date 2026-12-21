@@ -26,6 +26,7 @@ import trimesh
 from scipy.spatial import cKDTree
 
 from hybride_unifie.gnn.garde import GARDE_VERITE, racine_donnees, verifier_scene_autorisee
+from hybride_unifie.recoloration import recolorer_exr
 
 W = np.diag([1.0, -1.0, -1.0])
 OMBRE, NL_NEGATIF, SATURE, LED_EXCLUE = 1, 2, 4, 8
@@ -674,6 +675,7 @@ def mesures_pose(
     n_geo: np.ndarray,
     soustraire_noir: bool = True,
     seuil_saturation: float = 0.90,
+    recoloration_exr: str | None = None,
 ) -> tuple[np.ndarray, dict[str, np.ndarray]]:
     """Mesures multi-LED d'une pose avec ombres portees exactes (`t < d_led` + plateau) et P8 (`n_leds` libre)."""
     n_leds = scene.n_leds
@@ -724,12 +726,25 @@ def mesures_pose(
 
     with ThreadPoolExecutor(8) as fils:
         images = list(fils.map(lambda led: scene.image(k, led), range(n_leds)))
+    if recoloration_exr is not None:
+        if not soustraire_noir:
+            raise ValueError("La recoloration EXR exige la soustraction du noir")
+        pile = np.stack(images)
+        del images
+        noir = scene.noire(k)
+        pile -= noir
+        images = recolorer_exr(pile, scene.masque(k), recoloration_exr)
+        del pile
+        # La saturation du GNN se mesure avant correction du noir, comme sur l'original.
+        images += noir
     rvb = np.empty((len(i), n_leds, 3), dtype=np.float32)
     for led, img in enumerate(images):
         rvb[:, led], maxi = bilineaire(img, xy)
         drapeaux[maxi >= seuil_saturation, led] |= SATURE
     if soustraire_noir:
-        rvb -= bilineaire(scene.noire(k), xy)[0][:, None, :]
+        if recoloration_exr is None:
+            noir = scene.noire(k)
+        rvb -= bilineaire(noir, xy)[0][:, None, :]
 
     return i.astype(np.int32), {
         "nv": (n * v).sum(-1).astype(np.float32),

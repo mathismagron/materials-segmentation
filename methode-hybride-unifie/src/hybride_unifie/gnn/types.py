@@ -43,7 +43,7 @@ class ConfigPhotometrie:
     calculer_micro_pentes: bool = False
     echelle_rvb: tuple[float, float, float] | None = None
     recoloration_graine: int | None = None  # None = normal ; int = permutation/modulation de l'albedo diffus
-    recoloration_mode: str = "defaut"  # "defaut" ou "non_isometrique_3x" (inversion luminance 2,5x-3x)
+    recoloration_mode: str = "defaut"  # Sur points ou, pour le contrôle P1 commun, "exr_v1_<mode>" avant projection.
 
 
 @dataclass

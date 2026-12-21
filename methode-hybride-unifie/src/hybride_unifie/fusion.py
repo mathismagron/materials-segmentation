@@ -587,9 +587,10 @@ def raffiner_corridor_multivues_p1(
 
     for vi, pose_k in enumerate(poses):
         imgs, dark = scene.images_pose(pose_k)
-        imgs = np.maximum(imgs - dark[None, :, :, :], 0.0)
+        imgs = imgs - dark[None, :, :, :]
         if recolor_fn is not None:
             imgs = recolor_fn(imgs, scene, pose_k)
+        np.maximum(imgs, 0.0, out=imgs)
         pc = (pts0 - scene.C[pose_k]) @ scene.R[pose_k]
         zc = pc[:, 2]
         v_vec = scene.C[pose_k][None, :] - pts0

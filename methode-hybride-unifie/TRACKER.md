@@ -5,6 +5,9 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
 
 ## Questions ouvertes
 
+- [ ] Le seuil de 0,02 reste-t-il tenu avec les mêmes images recolorées aux trois étages ?
+  E003 rouvre la partie P1 de la conclusion E002. Les résultats originaux restent à part.
+
 - [x] La diffusion harmonique certifiee en deux etapes debloque-t-elle la bande aveugle `[25 deg, 46 deg]`
   en vue unique `V = 1` (`ARI6 >= 0,65`, `moka_pot K = 3/3 ARI >= 0,82`, `s01 ARI >= 0,85`) tout en
   maintenant `5/5` homogenes `K = 1/1` et `|Delta ARI| <= 0,02` sur `s03` recolore ?
@@ -36,7 +39,12 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
 | 2026-12-21 | Ajout d'un test P1 non isometrique `2,78x` bout-en-bout (inversion de luminance diffuse + gains asymetriques `[1,75, 0,48, 1,32]` + permutation `(2, 0, 1)`) en plus de la permutation cyclique `(1, 2, 0)` | Repond a la reserve d'audit E001 (#81) en prouvant l'invariance P1 sous transformation non isometrique reelle (`|Delta ARI| = 0,0197 <= 0,02` en `V = 8`, `0,0000` en `V = 1`) |
 | 2026-12-21 | Correction du pic memoire `9,19 Gio` dans `microrelief/pipeline_full.py` (`csr_matrix` au lieu de `np.add.at`) et enforcement de l'existence des 4 anneaux (`m2i is not None and m2j is not None`) dans `_post_merge_continuous_micro_4pt` (`microrelief/rag_multimaterial.py`) | Permet l'execution fluide sur machine 16-32 Gio RAM et empeche la fusion abusive d'une bande fine (< 4 sauts, sans stencil 4-points) par flou de couture DINOv2 (`sneakers` d4 `mIoU` passe de `0,4622` a `0,5085`, `ARI = 0,6334`, `mSym = 0,4238`, tout en preservant `rock_d8_v16` OOS `K = 1/1`) |
 
+| 2026-12-21 | E003 remplace la conclusion de validation P1 du 2026-12-21 par une vérification à refaire sur EXR communs | Le réseau de la permutation recevait la scène originale. Les gains g42 et le contrôle fort ne partageaient pas les mêmes images entre les étages. |
+
 ## Journal
+
+- 2026-12-21, Mathis avec Codex, `fix/hybride-controle-permutation`. Audit de `9a251dc`, correction
+  de `champion` et tests E003 sur CPU. Reste à relancer avec les poids et la calibration complète.
 
 - **2026-12-21** (`feat/v1-hybride-unifie`, fusionnee dans `methode/hybride-unifie` @ `c02da54` apres audit PASS #81) :
   Creation de `methode/hybride-unifie`, validation de E001 (Jalon 1 Partie A CPU, `7/7` pytest PASS,
@@ -176,6 +184,27 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
     avec `100 %` de couverture Q16, `100 %` de temoins homogenes a `K = 1/1` et `$0,00` de depense Modal.
   - Soumission immediate a `@critic` pour audit de E002, puis fusion avance rapide dans `methode/hybride-unifie`.
 
+### E003. Vérification du contrôle de recoloration sur les images
+
+2026-12-21, Mathis avec Codex, `fix/hybride-controle-permutation`. Question. Sur la pose 0 de
+`s03_croisement` d8, les trois perturbations modifient-elles effectivement les entrées des deux
+extracteurs, sans changer les masques ni lire les annotations ? Contrôle technique sans poids appris,
+sans mesure de performance du modèle. Vérifier séparément le passage des nouvelles cartes au corridor.
+
+- Audit de `cmd_champion` dans `9a251dc`. La fusion cyclique lisait `rg.carte_pixels` pour la scène d'origine.
+  `rg_r` provenait du cache avec gains g42, qui ne constitue pas une permutation seule. Pour g42, la physique
+  et le corridor utilisaient le contrôle fort. Pour ce dernier, chaque étage transformait une estimation
+  différente du diffus. Les gains LED et la teinte du corridor venaient toujours de l'original.
+- Correction. Après soustraction du noir, les trois étages appliquent la même fonction à chaque pile de LED.
+  La permutation, les gains de graine 42 et le contrôle fort de graine 2026 restent séparés. Le proxy du
+  diffus est la médiane des LED par pixel, corrigée selon l'intensité sous chaque LED. La correction est
+  plafonnée et les échantillons saturés sont conservés. Une partie du reflet peut varier. Le nom historique
+  `noniso3x` ne garantit aucun facteur de luminance précis. L'approximation par vue ne garantit pas non plus
+  un albédo identique d'une pose à l'autre. Il faudra des rendus appariés pour tester cette propriété.
+- Les trois contrôles recalculent le GNN, la physique et les gains du corridor en V8. V1 conserve deux
+  contrôles avec la physique seule. Le mode versionné entre dans la clé du cache GNN. Ajouter l'accord
+  des cartes sur le masque entier évite de confondre deux ARI proches avec deux cartes identiques.
+
 ## Bibliographie
 
 - [x] Grady (2006), *Random Walks for Image Segmentation*, IEEE TPAMI : diffusion harmonique exacte sur graphe a partir d'ancres certifiees, principe du maximum et solution globale unique.
@@ -183,6 +212,9 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
 - [x] Oquab et al. (2023), *DINOv2 : Learning Robust Visual Features without Supervision*, TMLR : representation visuelle auto-supervisee utilisee en mode gele + adaptation DoRA dans la branche micro-relief.
 
 ## Prochaines etapes
+
+Priorité après E003. Rejouer `champion` dans un nouveau dossier, avec les sphères, les poids et le banc
+local. Rapporter ensemble K, ARI, écart d'ARI et accord des cartes. Les étapes ci-dessous datent d'E002.
 
 1. Faire auditer E002 (`feat/v2-grand-unifie`) par `@critic`.
 2. Apres validation, fusionner `feat/v2-grand-unifie` en avance rapide dans `methode/hybride-unifie`, pousser et supprimer la branche de tache.

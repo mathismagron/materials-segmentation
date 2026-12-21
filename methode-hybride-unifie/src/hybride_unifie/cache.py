@@ -35,6 +35,7 @@ from scipy.spatial import cKDTree
 import trimesh
 
 from hybride_unifie.garde import GARDE_VERITE, verifier_scene_autorisee
+from hybride_unifie.recoloration import recolorer_exr
 from hybride_unifie.raycast import (
     DECALAGE_RAYON_MM,
     MARGE_DIST_LED_MM,
@@ -781,6 +782,7 @@ def extraire_cache_scene(
     c_led_recol: tuple[float, float, float] | None = None,
     inclure_2rebonds: bool = True,
     sortie_npz: Path | None = None,
+    recoloration_exr: str | None = None,
 ) -> dict[str, Any]:
     """Extrait le cache complet d'un objet (surfels, rayons multi-vues, 2 rebonds BVH, F1-4) sous `GARDE_VERITE`."""
     verifier_scene_autorisee(objet)
@@ -888,6 +890,17 @@ def extraire_cache_scene(
         for vi, pose_k in enumerate(poses):
             imgs, dark = scene.images_pose(pose_k)
             imgs = imgs - dark[None, :, :, :]
+
+            if recoloration_exr is not None:
+                if recolor_perm is not None:
+                    raise ValueError("Deux transformations P1 demandées sur les mêmes images")
+                m_k = scene.masque(pose_k)
+                recol = recolorer_exr(imgs, m_k, recoloration_exr)
+                if vi == 0:
+                    recol_delta_rel = float(
+                        np.abs(recol[:, m_k] - imgs[:, m_k]).mean() / max(float(np.abs(imgs[:, m_k]).mean()), 1e-9)
+                    )
+                imgs = recol
 
             if recolor_perm is not None:
                 if teinte_recol is None:
@@ -1188,6 +1201,7 @@ def extraire_cache_scene(
                     "ao_min": float(ao.min()) if len(ao) else 1.0,
                     "ao_mean": float(ao.mean()) if len(ao) else 1.0,
                     "recolor_perm": list(recolor_perm) if recolor_perm is not None else None,
+                    "recoloration_exr": recoloration_exr,
                     "recol_delta_rel": float(recol_delta_rel),
                     "verite_open_count": int(verite_count),
                     "duree_extraction_s": float(time.perf_counter() - t0),

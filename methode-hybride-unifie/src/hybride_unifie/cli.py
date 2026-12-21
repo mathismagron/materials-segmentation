@@ -23,6 +23,7 @@ from hybride_unifie.cache import BANC_DEFAUT, charger_cache_npz, extraire_cache_
 from hybride_unifie.calibration import calibrer_hors_banc
 from hybride_unifie.diffusion import ConfigDiffusion, resoudre_diffusion_certifiee
 from hybride_unifie.garde import GARDE_VERITE, verifier_scene_autorisee
+from hybride_unifie.recoloration import MODES_P1, VERSION_P1, recolorer_exr
 
 SCENES_BASE: list[tuple[str, str, str]] = [
     ("martine", "rock", "d8"),
@@ -358,17 +359,6 @@ def cmd_extraire_gnn(args: argparse.Namespace) -> None:
             cfgs: dict[str, ConfigPhotometrie] = {}
             for m in args.modes:
                 cfgs[m] = ConfigPhotometrie(taille_region_mm=taille_mm, mode_decoupage=m, echelle_rvb=echelle_rvb)
-                if objet == "s03_croisement":
-                    cfgs[f"{m}_recol"] = ConfigPhotometrie(
-                        taille_region_mm=taille_mm, mode_decoupage=m, echelle_rvb=echelle_rvb, recoloration_graine=42
-                    )
-                    cfgs[f"{m}_noniso3x"] = ConfigPhotometrie(
-                        taille_region_mm=taille_mm,
-                        mode_decoupage=m,
-                        echelle_rvb=echelle_rvb,
-                        recoloration_graine=2026,
-                        recoloration_mode="non_isometrique_3x",
-                    )
             res = extraire_regions_multi_vues_modes(
                 jeu=jeu, objet=objet, vues_liste=list(args.vues), cfgs=cfgs, tier=tier, pose_cible=0, cache_dir=cache_dir
             )
@@ -384,26 +374,47 @@ def cmd_extraire_gnn(args: argparse.Namespace) -> None:
         raise RuntimeError(f"Fuite verite/ lors de extraire-gnn : {verite_cnt}")
 
 
-def _recol_exr_noniso_3x(imgs: np.ndarray, scene: Any, pose_k: int, graine: int = 2026) -> np.ndarray:
-    """Applique la recoloration diffuse non isometrique 2,5x-3x sur une pile EXR (0 acces verite/)."""
-    from hybride_unifie.fusion import appliquer_recoloration_diffuse_non_isometrique
+def _cache_p1(original: dict[str, Any], mode: str, ray_backend: str) -> dict[str, Any]:
+    """Repart des EXR avec les réglages de la scène, sans réutiliser les observations E002."""
+    meta = original["meta"]
+    cache = extraire_cache_scene(
+        jeu=meta["jeu"], objet=meta["objet"], tier=meta["tier"], n_vues=meta["n_vues"],
+        pose_cible=meta["pose_cible"], taille_surfel_mm=meta["taille_surfel_mm"],
+        seuil_saturation=meta["seuil_saturation"], ray_backend=ray_backend, recoloration_exr=mode,
+    )
+    cache["meta"] = json.loads(str(cache["meta_json"].item()))
+    if cache["meta"]["poses"] != meta["poses"] or not np.array_equal(cache["masque"], original["masque"]):
+        raise ValueError("Géométrie P1 différente de la scène originale")
+    if not cache["meta"]["recol_delta_rel"] > 0:
+        raise ValueError("Transformation P1 sans effet sur la pose cible")
+    return cache
 
-    m_k = scene.masque(pose_k)
-    out_i = imgs.copy()
-    px = imgs[:, m_k, :]
-    med = np.median(px, axis=0)
-    med_new = appliquer_recoloration_diffuse_non_isometrique(med, graine=graine)
-    led_prof = np.maximum(px.mean(axis=-1), 0.0)
-    med_lum = np.maximum(med.mean(axis=-1, keepdims=True), 1e-5)
-    w_diff = np.minimum(led_prof / med_lum.T, 1.25)[..., None]
-    delta = (med_new - med)[None, :, :] * w_diff
-    sat_m = px.max(axis=-1, keepdims=True) >= 0.96
-    out_i[:, m_k, :] = np.where(sat_m, px, np.maximum(px + delta, 0.0)).astype(np.float32)
-    return out_i
+
+def _predire_p1(donnees, cache, resultat, *, mode, modele, cfg_g, device, cfg_m1, prior, ray_backend):
+    """Les trois étages doivent recevoir le même contrôle, y compris les gains du corridor."""
+    from hybride_unifie.fusion import fusionner_gnn_et_physique, raffiner_corridor_multivues_p1
+    from hybride_unifie.gnn.solveur import segmenter_regions
+
+    meta = cache["meta"]
+    if mode not in MODES_P1 or any(m.get("recoloration_exr") != mode for m in (donnees.meta, meta)):
+        raise ValueError("Transformation P1 absente ou incohérente entre GNN et physique")
+    if not np.array_equal(donnees.masque, cache["masque"]):
+        raise ValueError("Masques P1 incompatibles")
+    rg = segmenter_regions(modele, donnees, cfg_g, device=device)
+    carte, k, _ = fusionner_gnn_et_physique(rg.carte_pixels, rg.n_groupes, cache, resultat, cfg_m1, prior)
+    pred = raffiner_corridor_multivues_p1(
+        carte, donnees.masque, meta["jeu"], meta["objet"], meta["tier"], n_vues=meta["n_vues"],
+        gains_led=cache["gains_led"] if "gains_led" in cache else donnees.gains_led,
+        c_illum=np.asarray(resultat["diagnostics"]["c_illum"], dtype=np.float32),
+        cfg=cfg_m1, ray_backend=ray_backend,
+        recolor_fn=lambda images, scene, pose: recolorer_exr(images, scene.masque(pose), mode),
+    )
+    return pred, {"type": f"{VERSION_P1}_{mode}", "k_gnn": rg.n_groupes, "k_fus": k,
+                  "recol_delta_rel": meta["recol_delta_rel"]}
 
 
 def cmd_champion(args: argparse.Namespace) -> None:
-    """Execute la chaine complete du Champion Grand Unifie (V=8 + V=1 + P1 iso & non-iso 3x + sneakers d4)."""
+    """Exécute la chaîne complète et les contrôles P1 sur piles EXR communes."""
     from dataclasses import replace
     import gc
     import torch
@@ -412,7 +423,6 @@ def cmd_champion(args: argparse.Namespace) -> None:
         evaluer_branche_microrelief_unifiee,
         fusionner_gnn_et_physique,
         raffiner_corridor_multivues_p1,
-        recolorer_cache_non_isometrique,
     )
     from hybride_unifie.gnn.modele import RegionPhysGNN
     from hybride_unifie.gnn.photometrie import charger_regions_npz, extraire_regions_multi_vues_modes
@@ -442,6 +452,7 @@ def cmd_champion(args: argparse.Namespace) -> None:
 
     modes_v8 = tuple(args.modes)
     rapport: dict[str, Any] = {
+        "protocole_p1": VERSION_P1,
         "gnn_checkpoint": str(gnn_ckpt),
         "gnn_step": int(st_ckpt.get("step", -1)),
         "modes_v8": list(modes_v8),
@@ -464,43 +475,8 @@ def cmd_champion(args: argparse.Namespace) -> None:
     _ecrire_json(out_dir / "calibration_m1_v8.json", cal_m1_v8)
 
     with GARDE_VERITE:
-        # Pre-extraire / charger le cache GNN s03 non-isometrique 2,78x exact (0 acces verite/)
         echelle_rvb = tuple(float(x) for x in idx_gnn["echelle_rvb"])
         taille_d8 = float(idx_gnn.get("taille_mm_d8", 1.4))
-        s03_noniso_gnn: dict[str, Any] = {}
-        cfgs_noniso = {}
-        for m_name in modes_v8:
-            cle_ni = f"{BANC_DEFAUT}__s03_croisement__d8__v8__{m_name}_noniso3x"
-            if cle_ni in idx_gnn["fichiers"] and (cache_gnn_dir / f"{idx_gnn['fichiers'][cle_ni]}.npz").exists():
-                s03_noniso_gnn[m_name] = _load_gnn(BANC_DEFAUT, "s03_croisement", "d8", 8, f"{m_name}_noniso3x")
-            else:
-                cfgs_noniso[f"{m_name}_noniso3x"] = ConfigPhotometrie(
-                    taille_region_mm=taille_d8,
-                    mode_decoupage=m_name,
-                    echelle_rvb=echelle_rvb,
-                    recoloration_graine=2026,
-                    recoloration_mode="non_isometrique_3x",
-                )
-        if cfgs_noniso:
-            print("[champion][V=8] Extraction du cache GNN s03 non-isometrique 2,78x (verite=0)...", flush=True)
-            ext_ni = extraire_regions_multi_vues_modes(
-                jeu=BANC_DEFAUT,
-                objet="s03_croisement",
-                vues_liste=[8],
-                cfgs=cfgs_noniso,
-                tier="d8",
-                pose_cible=0,
-                cache_dir=cache_gnn_dir,
-            )
-            for (v_i, cle_m), d_ni in ext_ni.items():
-                m_base = cle_m.replace("_noniso3x", "")
-                s03_noniso_gnn[m_base] = d_ni
-                h_ni = d_ni.meta["hash_config"]
-                idx_gnn["fichiers"][f"{BANC_DEFAUT}__s03_croisement__d8__v8__{cle_m}"] = (
-                    f"regions_{BANC_DEFAUT}_s03_croisement_d8_v8_{cle_m}_{h_ni}"
-                )
-            _ecrire_json(cache_gnn_dir / "index_caches.json", idx_gnn)
-
         # Pre-calculer les resultats M1 V=8 une seule fois par scene (partages entre geo_albedo et geo)
         m1_v8_cache: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {}
         for jeu, obj, tier in SCENES_BASE:
@@ -508,10 +484,20 @@ def cmd_champion(args: argparse.Namespace) -> None:
             cm1 = charger_cache_npz(cache_m1_dir / _nom_cache(obj, tier, 8))
             rm1 = resoudre_diffusion_certifiee(cm1, cfg=cfg_m1_v8, c_illum_prior=c_rig_v8)
             m1_v8_cache[obj] = (cm1, rm1)
-        cm1_s03_iso = charger_cache_npz(cache_m1_dir / _nom_cache("s03_croisement", "d8", 8, suffixe="recol"))
-        rm1_s03_iso = resoudre_diffusion_certifiee(cm1_s03_iso, cfg=cfg_m1_v8, c_illum_prior=c_rig_v8)
-        cm1_s03_noniso = recolorer_cache_non_isometrique(m1_v8_cache["s03_croisement"][0], graine=2026)
-        rm1_s03_noniso = resoudre_diffusion_certifiee(cm1_s03_noniso, cfg=cfg_m1_v8, c_illum_prior=c_rig_v8)
+        controles = {}
+        for mode in MODES_P1:
+            cm = _cache_p1(m1_v8_cache["s03_croisement"][0], mode, args.ray_backend)
+            rm = resoudre_diffusion_certifiee(cm, cfg=cfg_m1_v8, c_illum_prior=c_rig_v8)
+            cfgs = {
+                m: ConfigPhotometrie(taille_region_mm=taille_d8, mode_decoupage=m, echelle_rvb=echelle_rvb,
+                                    recoloration_mode=f"{VERSION_P1}_{mode}")
+                for m in modes_v8
+            }
+            donnees = extraire_regions_multi_vues_modes(
+                jeu=BANC_DEFAUT, objet="s03_croisement", vues_liste=[8], cfgs=cfgs,
+                tier="d8", pose_cible=0, cache_dir=cache_gnn_dir,
+            )
+            controles[mode] = (cm, rm, donnees)
 
         for m_name in modes_v8:
             cfg0 = ConfigSolveur(poids_varpro=0.0, raffiner_corridor_px=False)
@@ -580,86 +566,20 @@ def cmd_champion(args: argparse.Namespace) -> None:
                 )
                 print(f"  [V=8][{m_name:10s}] {obj:24s} K_g={rg.n_groupes} -> K={kf} ajouts={len(ajouts)} ({dt_s:.1f}s)", flush=True)
 
-                # Double test P1 sur s03_croisement : (1) permutation cyclique (1,2,0) + (2) non-isometrique 2,78x!
                 if obj == "s03_croisement":
-                    # (a) Recoloration isometrique (1, 2, 0) sur le corridor + M1 (sur carte GNN geo/geo_albedo)
-                    d_s03_r = _load_gnn(BANC_DEFAUT, "s03_croisement", "d8", 8, f"{m_name}_recol")
-                    rg_r = segmenter_regions(modele_gnn, d_s03_r, cfg_g, device=device)
-                    cf_iso, kf_iso, aj_iso = fusionner_gnn_et_physique(
-                        rg.carte_pixels, rg.n_groupes, cm1_s03_iso, rm1_s03_iso, cfg_m1_v8, c_rig_v8
-                    )
-                    cr_iso = raffiner_corridor_multivues_p1(
-                        cf_iso,
-                        masque,
-                        BANC_DEFAUT,
-                        "s03_croisement",
-                        "d8",
-                        n_vues=8,
-                        gains_led=g_led,
-                        c_illum=c_il,
-                        cfg=cfg_m1_v8,
-                        ray_backend=args.ray_backend,
-                        recolor_fn=lambda im, sc, pk: im[..., [1, 2, 0]].copy(),
-                    )
-                    p_iso = pred_dir / f"v8_{m_name}__s03_recol_iso.npz"
-                    np.savez_compressed(p_iso, carte_labels=cr_iso, masque=masque)
-                    preds_v8_to_score.append(
-                        (m_name, "s03_recol_iso", BANC_DEFAUT, "s03_croisement", "d8", p_iso, {"type": "iso_perm_120", "k_fus": kf_iso})
-                    )
-
-                    # (b) Recoloration non-isometrique GNN (graine=42, gains asymetriques 0,65..1,35 + perm)
-                    cf_r42, kf_r42, _ = fusionner_gnn_et_physique(
-                        rg_r.carte_pixels, rg_r.n_groupes, cm1_s03_noniso, rm1_s03_noniso, cfg_m1_v8, c_rig_v8
-                    )
-                    cr_r42 = raffiner_corridor_multivues_p1(
-                        cf_r42,
-                        d_s03_r.masque,
-                        BANC_DEFAUT,
-                        "s03_croisement",
-                        "d8",
-                        n_vues=8,
-                        gains_led=g_led,
-                        c_illum=c_il,
-                        cfg=cfg_m1_v8,
-                        ray_backend=args.ray_backend,
-                        recolor_fn=_recol_exr_noniso_3x,
-                    )
-                    p_r42 = pred_dir / f"v8_{m_name}__s03_recol_gains.npz"
-                    np.savez_compressed(p_r42, carte_labels=cr_r42, masque=d_s03_r.masque)
-                    preds_v8_to_score.append(
-                        (m_name, "s03_recol_gains", BANC_DEFAUT, "s03_croisement", "d8", p_r42, {"type": "noniso_gains_g42", "k_fus": kf_r42})
-                    )
-
-                    # (c) Recoloration NON-ISOMETRIQUE 2,78x bout-en-bout (GNN + M1 + Corridor tous sur le meme 2,78x!)
-                    d_ni = s03_noniso_gnn[m_name]
-                    rg_ni = segmenter_regions(modele_gnn, d_ni, cfg_g, device=device)
-                    cf_ni, kf_ni, _ = fusionner_gnn_et_physique(
-                        rg_ni.carte_pixels, rg_ni.n_groupes, cm1_s03_noniso, rm1_s03_noniso, cfg_m1_v8, c_rig_v8
-                    )
-                    cr_ni = raffiner_corridor_multivues_p1(
-                        cf_ni,
-                        d_ni.masque,
-                        BANC_DEFAUT,
-                        "s03_croisement",
-                        "d8",
-                        n_vues=8,
-                        gains_led=g_led,
-                        c_illum=c_il,
-                        cfg=cfg_m1_v8,
-                        ray_backend=args.ray_backend,
-                        recolor_fn=_recol_exr_noniso_3x,
-                    )
-                    p_ni = pred_dir / f"v8_{m_name}__s03_recol_noniso3x.npz"
-                    np.savez_compressed(p_ni, carte_labels=cr_ni, masque=d_ni.masque)
-                    preds_v8_to_score.append(
-                        (m_name, "s03_recol_noniso3x", BANC_DEFAUT, "s03_croisement", "d8", p_ni, {"type": "noniso_3x_e2e", "k_fus": kf_ni})
-                    )
-                    del d_s03_r
-                    gc.collect()
-
+                    for mode, (cm, rm, donnees) in controles.items():
+                        d = donnees[8, m_name]
+                        pred, info = _predire_p1(
+                            d, cm, rm, mode=mode, modele=modele_gnn, cfg_g=cfg_g, device=device,
+                            cfg_m1=cfg_m1_v8, prior=c_rig_v8, ray_backend=args.ray_backend,
+                        )
+                        cle = f"s03_recol_{mode}"
+                        chemin = pred_dir / f"v8_{m_name}__{cle}.npz"
+                        np.savez_compressed(chemin, carte_labels=pred, masque=d.masque)
+                        preds_v8_to_score.append((m_name, cle, jeu, obj, tier, chemin, info))
         verite_v8 = int(GARDE_VERITE.verite_open_count)
 
-    del m1_v8_cache, s03_noniso_gnn
+    del m1_v8_cache, controles, cm, rm, donnees, d
     gc.collect()
 
     # --- PHASE 2 : V = 1 DIFFUSION HARMONIQUE DE DIRICHLET CERTIFIEE (bande aveugle gamma == 0) ---
@@ -683,17 +603,13 @@ def cmd_champion(args: argparse.Namespace) -> None:
             np.savez_compressed(p_npz, carte_labels=rm1["carte_labels"], masque=cm1["masque"])
             preds_v1_to_score.append((obj, jeu, obj, tier, p_npz, rm1["diagnostics"]))
             if obj == "s03_croisement":
-                cm1_i = charger_cache_npz(cache_m1_dir / _nom_cache("s03_croisement", "d8", 1, suffixe="recol"))
-                rm1_i = resoudre_diffusion_certifiee(cm1_i, cfg=cfg_m1_v1, c_illum_prior=c_rig_v1)
-                pi = pred_dir / "v1__s03_recol_iso.npz"
-                np.savez_compressed(pi, carte_labels=rm1_i["carte_labels"], masque=cm1_i["masque"])
-                preds_v1_to_score.append(("s03_recol_iso", BANC_DEFAUT, "s03_croisement", "d8", pi, rm1_i["diagnostics"]))
-
-                cm1_n = recolorer_cache_non_isometrique(cm1, graine=2026)
-                rm1_n = resoudre_diffusion_certifiee(cm1_n, cfg=cfg_m1_v1, c_illum_prior=c_rig_v1)
-                pn = pred_dir / "v1__s03_recol_noniso3x.npz"
-                np.savez_compressed(pn, carte_labels=rm1_n["carte_labels"], masque=cm1_n["masque"])
-                preds_v1_to_score.append(("s03_recol_noniso3x", BANC_DEFAUT, "s03_croisement", "d8", pn, rm1_n["diagnostics"]))
+                for mode in ("iso", "noniso3x"):
+                    cache = _cache_p1(cm1, mode, args.ray_backend)
+                    res = resoudre_diffusion_certifiee(cache, cfg=cfg_m1_v1, c_illum_prior=c_rig_v1)
+                    cle = f"s03_recol_{mode}"
+                    chemin = pred_dir / f"v1__{cle}.npz"
+                    np.savez_compressed(chemin, carte_labels=res["carte_labels"], masque=cache["masque"])
+                    preds_v1_to_score.append((cle, jeu, obj, tier, chemin, res["diagnostics"]))
         verite_v1 = int(GARDE_VERITE.verite_open_count)
 
     # --- PHASE 3 : BRANCHE MICRO-RELIEF `sneakers` d4 + `rock_d8_v16` OOS + 3 TEMOINS P1 LONO ---
@@ -722,6 +638,14 @@ def cmd_champion(args: argparse.Namespace) -> None:
         return gt_cache[(jeu, obj, tier)]
 
     print("\n=== BILAN CHAMPION GRAND UNIFIE V=8 ===")
+    from donnees.evaluation import ari
+
+    def accord_original(prefixe: str, carte: np.ndarray, masque: np.ndarray) -> float:
+        with np.load(pred_dir / f"{prefixe}__s03_croisement.npz") as original:
+            if not np.array_equal(masque, original["masque"]):
+                raise ValueError("Masque modifié par la recoloration")
+            return float(ari(original["carte_labels"][masque], carte[masque]))
+
     for m_name, cle, jeu, real_obj, tier, p_npz, meta_p in preds_v8_to_score:
         with np.load(p_npz) as z:
             carte = z["carte_labels"]
@@ -734,6 +658,8 @@ def cmd_champion(args: argparse.Namespace) -> None:
         ev = evaluer_carte(carte, masque, gt, objet=real_obj)
         ev["materiaux_version"] = meta_gt.get("materiaux_version")
         ev.update(meta_p)
+        if cle.startswith("s03_recol_"):
+            ev["ari_avec_original"] = accord_original(f"v8_{m_name}", carte, masque)
         rapport["v8"][m_name]["scenes"][cle] = ev
 
     for m_name in modes_v8:
@@ -751,6 +677,7 @@ def cmd_champion(args: argparse.Namespace) -> None:
                 recol_chk[rk] = {
                     "ari": round(sc_m[rk]["ari"], 4),
                     "abs_delta_ari": round(abs(sc_m[rk]["ari"] - a_s03), 4),
+                    "ari_avec_original": round(sc_m[rk]["ari_avec_original"], 4),
                     "k_pred": sc_m[rk]["k_pred_total"],
                 }
         syn = {
@@ -792,6 +719,8 @@ def cmd_champion(args: argparse.Namespace) -> None:
         gt, meta_gt = _get_gt(jeu, real_obj, tier)
         ev = evaluer_carte(carte, masque, gt, objet=real_obj)
         ev["materiaux_version"] = meta_gt.get("materiaux_version")
+        if cle.startswith("s03_recol_"):
+            ev["ari_avec_original"] = accord_original("v1", carte, masque)
         sc_v1[cle] = ev
     aris1 = [sc_v1[s]["ari"] for s in sorted(SCENES_MULTI_D8)]
     msyms1 = [sc_v1[s]["msym"] for s in sorted(SCENES_MULTI_D8)]
