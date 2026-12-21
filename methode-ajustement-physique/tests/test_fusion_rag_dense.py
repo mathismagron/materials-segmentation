@@ -499,3 +499,23 @@ def test_affinement_pixels_bord_noop_si_k1_et_sans_albedo_en_ab():
         r_b = fusionner_regions(d2_b, ConfigFusion(variante_albedo=var), affiner_pixels=True)
         assert np.array_equal(r_a.carte_labels, r_b.carte_labels)
 
+
+def test_micro_relief_12d_porte_directionnelle_surface_lisse():
+    """Sur surface lisse (faible energie de pente), la derive 0/0 d'anisotropie/h4 ne coupe pas ; un vrai relief separe."""
+    h, l = 12, 16
+    carte = np.zeros((h, l), int)
+    carte[:, 8:] = 1
+    # Deux moities lisses avec derive de bruit directionnel [2, 5, 8, 9] au limbe -> K = 1
+    lisse_centre = {"alpha": 0.6, "relief": np.array([0.04, 0.03, 0.20, 0.02, 0.01, 0.25, 0.01, 0.005, 0.30, 0.20, 0.05, 0.05])}
+    lisse_limbe = {"alpha": 0.6, "relief": np.array([0.07, 0.05, 0.65, 0.04, 0.02, 0.70, 0.02, 0.01, 0.75, 0.60, 0.08, 0.07])}
+    d_lisse, _ = scene({0: lisse_centre, 1: lisse_limbe}, carte, seed=61, relief=True)
+    res_lisse = fusionner_regions(d_lisse, ConfigFusion(variante_albedo="A"))
+    assert res_lisse.k_final == 1
+
+    # Tissu rugueux contre cuir lisse (meme BRDF diffuse) -> K = 2, ARI = 1.0
+    tissu = {"alpha": 0.6, "relief": np.array([0.85, 0.60, 0.55, 0.45, 0.25, 0.50, 0.12, 0.05, 0.45, 0.65, 0.75, 0.40])}
+    d_sep, vrai = scene({0: lisse_centre, 1: tissu}, carte, seed=62, relief=True)
+    res_sep = fusionner_regions(d_sep, ConfigFusion(variante_albedo="A"))
+    assert res_sep.k_final == 2 and ari(res_sep.labels_regions, vrai) == 1.0
+
+

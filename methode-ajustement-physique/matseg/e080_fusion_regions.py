@@ -67,6 +67,10 @@ SCENES_EVAL: tuple[tuple[str, str, str], ...] = (
     (BANC, "s07_bol", "d8"),
     ("martine", "moka_pot", "d8"),
 )
+# Scenes d4 micro-relief optionnelles (selectionnees explicitement via `--scenes sneakers`)
+SCENES_RELIEF: tuple[tuple[str, str, str], ...] = (
+    ("martine", "sneakers", "d4"),
+)
 SCENES_INTERDITES: frozenset[str] = frozenset({"plate", "straw_hat"})
 SCENES_HOMOGENES: frozenset[str] = frozenset({"s04_facettes", "s06b_rugosite_variable"})
 SCENES_MULTI: frozenset[str] = frozenset({
@@ -249,11 +253,12 @@ def _valider_variantes(variantes: Sequence[str]) -> tuple[str, ...]:
 
 def _selectionner_scenes(filtre: Sequence[str] | None) -> tuple[tuple[str, str, str], ...]:
     toutes = (SCENE_CALIB, *SCENES_EVAL)
-    for _, obj, _ in toutes:
+    catalogue = (*toutes, *SCENES_RELIEF)
+    for _, obj, _ in catalogue:
         _verifier_scene_autorisee(obj)
     if not filtre:
         return toutes
-    par_nom = {obj: entry for entry in toutes for obj in (entry[1],)}
+    par_nom = {obj: entry for entry in catalogue for obj in (entry[1],)}
     choisies: list[tuple[str, str, str]] = []
     for nom in filtre:
         _verifier_scene_autorisee(nom)
@@ -1552,13 +1557,191 @@ def verifier_recoloration_s03(
     return bilan
 
 
+def evaluer_coherence_3d(
+    dossier: Path = SORTIE_DEFAUT,
+    objet: str = "moka_pot",
+    n_vues: int = 8,
+    variante: str = "D",
+    poses_cibles: Sequence[int] | None = None,
+    rayon_covis_mm: float = 2.5,
+    pose_ref: int = 0,
+    cache_dir: Path | None = None,
+    device: str = "cpu",
+    verifier_pose_independante: bool = True,
+) -> dict[str, Any]:
+    """Evalue la coherence 3D multi-vues (P7) par releve 3D sur la surface + reprojection et vote inter-poses.
+
+    Sous `GARDE_VERITE` (`verite_open_count_3d == 0`) : releve les etiquettes gelees de `pose_ref` sur les points 3D
+    du maillage, les reprojette sur 4 poses espacees (co-visibles <= `rayon_covis_mm` et couverture Q16 = 100 % sur
+    tout le masque), et compare aussi avec une prediction strictement independante sur la deuxieme pose.
+    Hors `GARDE_VERITE` : note chaque pose contre sa propre verite terrain independante (`gt_annote = 0 < gt < 255`,
+    sans `purete`).
+    """
+    from matseg.e083_signatures_denses import lancer_pixels_pose, selectionner_poses
+    from matseg.mesures import charger_scene
+
+    _verifier_scene_autorisee(objet)
+    dossier = Path(dossier)
+    sv = str(int(n_vues))
+    var = _valider_variantes([variante])[0]
+    cal = json.loads((dossier / "calibration.json").read_text(encoding="utf-8"))
+    echelle_cal = cal.get("echelle_rvb")
+    echelle_rvb = tuple(float(x) for x in echelle_cal) if echelle_cal is not None else None
+    mp_cal = bool(cal.get("micro_pentes", False))
+
+    catalogue = {o: (j, o, t) for j, o, t in (SCENE_CALIB, *SCENES_EVAL, *SCENES_RELIEF)}
+    if objet not in catalogue:
+        raise ValueError(f"Scene inconnue pour coherence3d : {objet}")
+    jeu, _, tier = catalogue[objet]
+    fichier_pred = dossier / "predictions" / f"{objet}_v{sv}.npz"
+    if not fichier_pred.is_file():
+        raise FileNotFoundError(f"Prediction gelee absente : {fichier_pred}")
+    with np.load(fichier_pred) as z:
+        pred_ref = z[f"pred_{var}"].astype(np.int32)
+
+    proj_par_pose: dict[int, dict[str, Any]] = {}
+    cross_pose_info: dict[str, Any] = {}
+
+    with _GARDE:
+        scene = charger_scene(objet, tier=tier, jeu=jeu)
+        if poses_cibles is None:
+            poses_eval = selectionner_poses(scene, pose_cible=pose_ref, n_vues=4)
+        else:
+            poses_eval = [int(p) for p in poses_cibles]
+            if pose_ref not in poses_eval:
+                poses_eval = [int(pose_ref), *poses_eval]
+
+        g_ref = lancer_pixels_pose(scene, pose=pose_ref)
+        pts_ref = np.asarray(g_ref["points"], dtype=np.float64)
+        hy_ref, hx_ref = np.asarray(g_ref["hit_y"], dtype=np.int64), np.asarray(g_ref["hit_x"], dtype=np.int64)
+        lab_pts_ref = pred_ref[hy_ref, hx_ref].astype(np.int32)
+        arbre_ref = cKDTree(pts_ref)
+        c_ref = np.asarray(scene.C[pose_ref], dtype=np.float64)
+        d_ref = c_ref / max(float(np.linalg.norm(c_ref)), 1e-12)
+
+        for p in poses_eval:
+            gp = lancer_pixels_pose(scene, pose=p)
+            masque_p = np.asarray(gp["masque"], dtype=bool)
+            pts_p = np.asarray(gp["points"], dtype=np.float64)
+            hy_p, hx_p = np.asarray(gp["hit_y"], dtype=np.int64), np.asarray(gp["hit_x"], dtype=np.int64)
+            dists, idx_near = arbre_ref.query(pts_p, workers=-1)
+            carte_p = np.full(masque_p.shape, -1, dtype=np.int32)
+            carte_p[hy_p, hx_p] = lab_pts_ref[idx_near]
+            carte_p = _assurer_couverture_masque(carte_p, masque_p)
+            covis_p = np.zeros(masque_p.shape, dtype=bool)
+            covis_p[hy_p[dists <= rayon_covis_mm], hx_p[dists <= rayon_covis_mm]] = True
+            cp = np.asarray(scene.C[p], dtype=np.float64)
+            dp = cp / max(float(np.linalg.norm(cp)), 1e-12)
+            ang = float(np.degrees(np.arccos(np.clip(float(d_ref @ dp), -1.0, 1.0))))
+            proj_par_pose[int(p)] = {
+                "angle_deg": ang,
+                "masque": masque_p,
+                "carte": carte_p,
+                "covis": covis_p,
+                "taux_covis": float(covis_p[masque_p].mean()) if masque_p.any() else 0.0,
+            }
+
+        # Controle non trivial : inference strictement independante sur la deuxieme pose (sans utiliser pose_ref)
+        if verifier_pose_independante and len(poses_eval) >= 2:
+            p_alt = int(poses_eval[1])
+            mode_v = MODE_DECOUPAGE_VARIANTE[var]
+            ds_alt = _extraire_modes_scene(
+                jeu=jeu,
+                objet=objet,
+                modes=[mode_v],
+                tier=tier,
+                n_vues=n_vues,
+                pose_cible=p_alt,
+                micro_pentes=mp_cal,
+                echelle_rvb=echelle_rvb,
+                cache_dir=cache_dir,
+            )
+            cfg_f, _ = _construire_config_fusion(var, cal["seuils"][sv][var], device=device)
+            res_alt = fusionner_regions(ds_alt[mode_v], cfg_f)
+            masque_alt = proj_par_pose[p_alt]["masque"]
+            pred_alt = _assurer_couverture_masque(res_alt.carte_labels, masque_alt)
+            covis_alt = proj_par_pose[p_alt]["covis"] & masque_alt
+            proj_alt = proj_par_pose[p_alt]["carte"]
+            cross_pose_info = {
+                "pose_alt": p_alt,
+                "angle_deg": proj_par_pose[p_alt]["angle_deg"],
+                "k_pred_ref": int(len(np.unique(pred_ref[pred_ref >= 0]))),
+                "k_pred_alt": int(len(np.unique(pred_alt[masque_alt]))),
+                "n_pixels_covis": int(covis_alt.sum()),
+                "cross_ari_covis": float(eval_socle.ari(proj_alt[covis_alt], pred_alt[covis_alt])) if covis_alt.any() else 0.0,
+                "cross_miou_sym_covis": float(eval_socle.miou_symetrique(proj_alt[covis_alt], pred_alt[covis_alt])) if covis_alt.any() else 0.0,
+            }
+        del scene
+        gc.collect()
+
+    verite_opens_3d = len(_GARDE.ouvertures)
+    bilan: dict[str, Any] = {
+        "scene": f"{jeu}/{objet}",
+        "tier": tier,
+        "n_vues": int(n_vues),
+        "variante": var,
+        "pose_ref": int(pose_ref),
+        "rayon_covis_mm": float(rayon_covis_mm),
+        "verite_open_count_3d": verite_opens_3d,
+        "poses": {},
+        "accord_independant_inter_poses": cross_pose_info,
+    }
+    aris_cov, mious_cov, msyms_cov = [], [], []
+    aris_full, mious_full, msyms_full = [], [], []
+    for p, info in proj_par_pose.items():
+        gt_p, _, _ = charger_verite_pose(jeu, objet, tier=tier, pose=p)
+        masque_p = info["masque"]
+        carte_p = info["carte"]
+        gt_ann = (gt_p > 0) & (gt_p < 255)
+        n_excl_255 = int((gt_p == 255).sum())
+        cov_mask = float((carte_p[masque_p] >= 0).mean()) if masque_p.any() else 1.0
+        cov_gt = float((carte_p[gt_ann] >= 0).mean()) if gt_ann.any() else 1.0
+        # 1) Full mask
+        pf, gf = carte_p[gt_ann], gt_p[gt_ann]
+        ari_f = float(eval_socle.ari(pf, gf)) if pf.size else 0.0
+        miou_f, _, _ = eval_socle.miou_hongrois(pf, gf) if pf.size else (0.0, {}, {})
+        msym_f = float(eval_socle.miou_symetrique(pf, gf)) if pf.size else 0.0
+        # 2) Co-visible 3D (<= rayon_covis_mm)
+        sel_c = gt_ann & info["covis"]
+        pc, gc_ = carte_p[sel_c], gt_p[sel_c]
+        ari_c = float(eval_socle.ari(pc, gc_)) if pc.size else 0.0
+        miou_c, _, _ = eval_socle.miou_hongrois(pc, gc_) if pc.size else (0.0, {}, {})
+        msym_c = float(eval_socle.miou_symetrique(pc, gc_)) if pc.size else 0.0
+        aris_cov.append(ari_c); mious_cov.append(float(miou_c)); msyms_cov.append(msym_c)
+        aris_full.append(ari_f); mious_full.append(float(miou_f)); msyms_full.append(msym_f)
+        bilan["poses"][str(p)] = {
+            "angle_deg": info["angle_deg"],
+            "taux_covis": info["taux_covis"],
+            "couverture_masque": cov_mask,
+            "couverture_gt": cov_gt,
+            "n_eval_pixels": int(gt_ann.sum()),
+            "n_excluded_255": n_excl_255,
+            "k_pred_total": int(len(np.unique(carte_p[masque_p]))) if masque_p.any() else 0,
+            "k_gt": int(len(np.unique(gf))) if gf.size else 0,
+            "full": {"ari": ari_f, "miou": float(miou_f), "miou_sym": msym_f},
+            "covis_3d": {"ari": ari_c, "miou": float(miou_c), "miou_sym": msym_c},
+        }
+    bilan["resume"] = {
+        "covis_3d_ari_moy": float(np.mean(aris_cov)),
+        "covis_3d_ari_min": float(np.min(aris_cov)),
+        "covis_3d_miou_moy": float(np.mean(mious_cov)),
+        "covis_3d_msym_moy": float(np.mean(msyms_cov)),
+        "full_ari_moy": float(np.mean(aris_full)),
+        "full_ari_min": float(np.min(aris_full)),
+        "full_miou_moy": float(np.mean(mious_full)),
+        "full_msym_moy": float(np.mean(msyms_full)),
+    }
+    _ecrire_json_atomique(dossier / f"coherence3d_{objet}_v{sv}_{var}.json", bilan)
+    return bilan
+
+
 # ---------------------------------------------------------------- interface CLI
 
 def _construire_parseur() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         description="E080 : harnais d'evaluation S30 (fusion RAG de regions denses, variantes A/B/C/D)"
     )
-    p.add_argument("etape", choices=("calibrer", "predire", "noter", "figures", "recoloration", "tout"))
+    p.add_argument("etape", choices=("calibrer", "predire", "noter", "figures", "recoloration", "coherence3d", "tout"))
     p.add_argument("--sortie", type=Path, default=SORTIE_DEFAUT)
     p.add_argument("--vues", type=int, nargs="+", default=None)
     p.add_argument("--variantes", type=str, nargs="+", default=None)
@@ -1611,6 +1794,20 @@ def main(argv: list[str] | None = None) -> None:
             device=args.device,
         )
         print(json.dumps(_nettoyer_json(res_rec), indent=2))
+    elif args.etape == "coherence3d":
+        v_3d = 8 if args.vues is None else int(args.vues[-1])
+        var_3d = "D" if args.variantes is None else str(args.variantes[0]).upper()
+        sc_3d = "moka_pot" if not args.scenes else str(args.scenes[0])
+        res_3d = evaluer_coherence_3d(
+            dossier=args.sortie,
+            objet=sc_3d,
+            n_vues=v_3d,
+            variante=var_3d,
+            pose_ref=0 if args.pose is None else args.pose,
+            cache_dir=args.cache_dir,
+            device=args.device,
+        )
+        print(json.dumps(_nettoyer_json(res_3d), indent=2))
     elif args.etape == "tout":
         vues_eff = VUES_DEFAUT if args.vues is None else args.vues
         vars_eff = VARIANTES_S30 if args.variantes is None else args.variantes

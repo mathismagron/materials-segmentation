@@ -317,7 +317,7 @@ def test_micro_pentes_integrees_aux_regions():
     points, nrm, aretes, masque, hit_y, hit_x, albedo, ob, m = scene_plan(24)
     cfg = ConfigPhotometrie(calibrer_gains=False, calculer_micro_pentes=True, taille_region_mm=3.0)
     d = construire_regions_depuis_table(points, nrm, aretes, [ob], m, 0.5, cfg, hit_y, hit_x, masque)
-    assert d.micro_relief is not None and d.micro_relief.shape == (d.n_regions, 4)
+    assert d.micro_relief is not None and d.micro_relief.shape == (d.n_regions, 12)
     assert ConfigPhotometrie().calculer_micro_pentes is False
 
 
@@ -471,4 +471,109 @@ def test_gains_led_rvb_annule_derive_chromatique_led():
     assert gains_s.shape == (18,) and gains_c.shape == (18, 3)
     ratio_rb = (gains_c[5, 0] / gains_c[5, 2]) / (1.15 / 0.82)
     assert abs(ratio_rb - 1.0) < 0.03
+
+
+def test_micro_relief_o2_maille_vs_nervure_vs_imprime():
+    """Verifie que les 12 descripteurs F1-4 multi-echelles + O(2) (m=0,2,4) distinguent une maille 90 deg,
+    une nervure 1D et un imprime plat damier (zero faux relief), et sont invariants par rotation 2D.
+    """
+    cote = 40
+    xs = np.tile(np.arange(cote), cote).astype(float)
+    ys = np.repeat(np.arange(cote), cote).astype(float)
+    carte = np.arange(cote * cote).reshape(cote, cote)
+    marge = np.zeros((cote, cote), bool)
+    marge[6:-6, 6:-6] = True
+    sel = marge.ravel()
+
+    # 1. Imprime plat damier : aucune fuite dans les 3 bandes ni dans h4/courbure
+    p_imp, _ = extraire_micro_pentes_f14(**scene_f14(False))
+    d_imp = pd_._descripteurs_micro_relief_vue(p_imp, carte, pas_mm=0.5)
+
+    # 2. Nervure 1D (onde sur x) -> forte anisotropie 2-plis
+    p_rib, _ = extraire_micro_pentes_f14(**scene_f14(True))
+    d_rib = pd_._descripteurs_micro_relief_vue(p_rib, carte, pas_mm=0.5)
+
+    # 3. Maille orthogonale 90 deg : onde sur x + onde sur y (meme amplitude) -> ordre 2 nul, ordre 4 fort !
+    g1_m = 0.20 * np.sin(2.0 * np.pi * xs / 6.0)
+    g2_m = 0.20 * np.sin(2.0 * np.pi * ys / 6.0)
+    p_mesh = np.stack([g1_m, g2_m], axis=1)
+    d_mesh = pd_._descripteurs_micro_relief_vue(p_mesh, carte, pas_mm=0.5)
+
+    # Energie fine+moyenne : imprime << nervure
+    e_imp = float(np.sqrt(np.nanmean((d_imp["bandes"][0, sel] + d_imp["bandes"][1, sel]) ** 2)))
+    e_rib = float(np.sqrt(np.nanmean((d_rib["bandes"][0, sel] + d_rib["bandes"][1, sel]) ** 2)))
+    assert e_imp < 0.05 * e_rib
+
+    # Maille orthogonale : ordre 2 ~ 0, ordre 4 (h4) nettement > 0.3
+    gm = d_mesh["bandes"][0, sel] + d_mesh["bandes"][1, sel]
+    mxx, myy, mxy = np.mean(gm[:, 0] ** 2), np.mean(gm[:, 1] ** 2), np.mean(gm[:, 0] * gm[:, 1])
+    aniso_mesh = np.hypot(mxx - myy, 2.0 * mxy) / (mxx + myy + 1e-12)
+    h4_mesh = float(np.hypot(d_mesh["re4"][sel].sum(), d_mesh["im4"][sel].sum()) / (d_mesh["den4"][sel].sum() + 1e-12))
+    assert aniso_mesh < 0.10
+    assert h4_mesh > 0.30
+
+    # Invariance O(2) exacte de l'harmonique h4 par rotation arbitraire (37 deg) du repere tangent (g1, g2)
+    th = np.radians(37.0)
+    c, s = np.cos(th), np.sin(th)
+    p_rot = np.stack([c * p_mesh[:, 0] - s * p_mesh[:, 1], s * p_mesh[:, 0] + c * p_mesh[:, 1]], axis=1)
+    d_rot = pd_._descripteurs_micro_relief_vue(p_rot, carte, pas_mm=0.5)
+    h4_rot = float(np.hypot(d_rot["re4"][sel].sum(), d_rot["im4"][sel].sum()) / (d_rot["den4"][sel].sum() + 1e-12))
+    assert abs(h4_rot - h4_mesh) < 1e-6
+
+
+@pytest.mark.parametrize("n_leds,directionnel", [(16, False), (48, False), (20, True)])
+def test_p8_multi_bancs_sans_hypothese_30_led(n_leds, directionnel):
+    """P8 : valide extraction, calibration des gains et fusion sur 16 LED, 48 LED et 20 sources paralleles a l'infini."""
+    from matseg.fusion_rag_dense import fusionner_regions
+    from matseg.types_regions import ConfigFusion
+
+    cote = 20
+    ys, xs = np.mgrid[:cote, :cote]
+    hit_y, hit_x = ys.ravel() + 1, xs.ravel() + 1
+    n = cote * cote
+    pts = np.stack([xs.ravel() * 1.0, ys.ravel() * 1.0, np.zeros(n)], axis=1)
+    nrm = np.tile([0.0, 0.0, 1.0], (n, 1))
+    ident = np.arange(n).reshape(cote, cote)
+    aretes = np.concatenate([
+        np.stack([ident[:, :-1].ravel(), ident[:, 1:].ravel()], axis=1),
+        np.stack([ident[:-1].ravel(), ident[1:].ravel()], axis=1),
+    ])
+    masque = np.zeros((cote + 2, cote + 2), bool)
+    masque[1:-1, 1:-1] = True
+    ld = dome(n_leds, polar_min=4.0, polar_max=72.0)
+    rng = np.random.default_rng(100 + n_leds)
+    gains_vrais = np.exp(rng.uniform(-0.15, 0.15, n_leds))
+    gains_vrais /= np.exp(np.mean(np.log(gains_vrais)))
+    E = np.ones((n, n_leds)) if directionnel else (1.0 + 0.05 * rng.standard_normal((n, n_leds))).clip(0.5, 1.5)
+    h = ld + np.array([0.0, 0.0, 1.0])
+    h /= np.linalg.norm(h, axis=1, keepdims=True)
+    th = np.degrees(np.arccos(h[:, 2]))
+
+    # 1. Objet homogene mat -> gains retrouves sur toutes les LED hors reflet (theta_h >= 25 deg) et K = 1
+    rvb_hom = (0.4 * ld[None, :, 2] * E * gains_vrais[None, :])[..., None] * np.ones((1, 1, 3))
+    ob_hom = obs_plan(rvb_hom + 5e-4 * rng.standard_normal(rvb_hom.shape), ld)
+    ob_hom["E"] = E
+    cfg_p = ConfigPhotometrie(mode_decoupage="geo", taille_region_mm=3.0, calibrer_gains=True)
+    d_hom = construire_regions_depuis_table(pts, nrm, aretes, [ob_hom], n_leds, 1.0, cfg_p, hit_y, hit_x, masque)
+    assert d_hom.gains_led.shape == (n_leds,)
+    diff_leds = th >= cfg_p.seuil_diffus_deg
+    assert diff_leds.sum() >= 4
+    g_est = d_hom.gains_led[diff_leds] / np.exp(np.mean(np.log(d_hom.gains_led[diff_leds])))
+    g_ref = gains_vrais[diff_leds] / np.exp(np.mean(np.log(gains_vrais[diff_leds])))
+    assert float(np.max(np.abs(g_est / g_ref - 1.0))) < 0.02
+    res_hom = fusionner_regions(d_hom, ConfigFusion(variante_albedo="A"))
+    assert res_hom.k_final == 1
+
+    # 2. Deux materiaux de meme albedo (mat vs brillant) -> K = 2, couverture 100 % Q16
+    spec_lobe = 0.45 * np.exp(-((th / 10.0) ** 2))
+    est_brill = xs.ravel() >= (cote // 2)
+    rvb_2 = rvb_hom.copy()
+    rvb_2[est_brill] += (spec_lobe[None, :] * E[est_brill] * gains_vrais[None, :])[..., None]
+    ob_2 = obs_plan(rvb_2 + 5e-4 * rng.standard_normal(rvb_2.shape), ld)
+    ob_2["E"] = E
+    d_2 = construire_regions_depuis_table(pts, nrm, aretes, [ob_2], n_leds, 1.0, cfg_p, hit_y, hit_x, masque)
+    res_2 = fusionner_regions(d_2, ConfigFusion(variante_albedo="A"))
+    assert res_2.k_final == 2
+    assert (res_2.carte_labels[masque] >= 0).all()
+
 

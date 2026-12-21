@@ -17,7 +17,30 @@ Règles :
 
 ## État au 2026-12-21
 
-[E084, fusion RAG bi-étage et VarPro sur régions denses 2 mm](e084-fusion-regions-denses.md) (pivot post-E083, voie A
+[E085, photométrie dense P8, micro-relief O(2) et cohérence 3D multi-vues](e085-photometrie-dense-relief.md) (suite
+d'[E084](e084-fusion-regions-denses.md) sur `feat/e085-phys-dense`, `67` tests verts, `0` avertissement,
+`verite_open_count = 0`, `plate`, `straw_hat` et S30 bloqués dès l'import, `0,00` USD GPU). Calibrée uniquement hors
+banc sur `martine/rock` et les deux sphères MARTINE (`12/12` `spheres_separees = 1,0` strict sans repli `ratio_pic`) :
+
+- **Banc d8 à `V = 8` (`E085_m1f`, `29c9d90`, variante `D`)** : `ARI moy = 0,763` (plancher `0,644`), `mIoU = 0,829`,
+  `mSym = 0,645`, `F1_b1 = 0,523` sur les `6` scènes multi-matériaux avec `5/5` témoins homogènes `K = 1/1` (`B` sans
+  albédo à `0,708`, `5/5` homogènes `K = 1/1`, `s06a A = 0,894`, `s03 C = 0,935`, `s01 D = 0,972`, `s07_bol D = 0,673`,
+  `moka_pot D alu = 0,909`, `plastique = 0,787`, `laiton A/C = 0,986`).
+- **Palier à une vue (`V = 1`, `E085_m1f D`)** : `ARI moy = 0,480`, `mIoU = 0,617`, `mSym = 0,520`, `5/5` homogènes
+  `K = 1/1` (`s07_bol = 0,964`, `s01 B = 0,884`, `s03 = 0,757`, `moka_pot laiton = 0,972`).
+- **Micro-relief analytique `O(2)` en d4 (`E085_m2d`, `--micro-pentes`)** : calibration appariée `rock --micro-pentes`
+  (`K = 1/1`, `4/4` `spheres_separees = 1,0`), lecture en flux basse RAM. Sur `sneakers` d4 (`15` classes visibles,
+  `255` exclus), `A` sans albédo atteint `K = 15/15`, `ARI = 0,183`, `NMI = 0,382`, `mIoU = 0,111`, `F1_b2 = 0,369`
+  (`C` : `ARI = 0,174`, `NMI = 0,386`, `F1_b2 = 0,383`).
+- **Cohérence 3D multi-vues P7, P8 multi-bancs et scripts Vulcan** : sur `4` poses jusqu'à `61 deg`
+  (`verite_open_count_3d = 0`), `s01` COVIS3D `ARI = 0,968` (`cross_ARI = 0,893`), `s03` COVIS3D `ARI = 0,915`
+  (`cross_ARI = 0,912`), `moka_pot` COVIS3D `ARI = 0,549` (`cross_ARI = 0,810`) et `sneakers` d4 `cross_ARI = 0,643`
+  sur `337 271` pixels co-visibles. Scripts SLURM hors ligne (`LF` vérifié) : `cluster/e080_vulcan.sbatch` et
+  `cluster/e085_sneakers_vulcan.sbatch`.
+- **Limites ouvertes (E016 reste la chaîne par défaut)** : sur-segmentation fine sur `moka_pot` et `s06a`, recoloration
+  P1 `s03` (`|Delta ARI| = 0,033` en `A`, `0,278..0,287` en `B`/`D`) et plafond analytique sans VFM sur `sneakers` d4.
+
+Référence précédente du même jour : [E084, fusion RAG bi-étage et VarPro sur régions denses 2 mm](e084-fusion-regions-denses.md) (pivot post-E083, voie A
 de S30, variantes `A` à `D`, trois exécutions gelées `E084a` `fd7884b`, `E084b` `7f00574` et `E084c` `3983e53`, `0`
 lecture de `verite/`, `57` tests verts, `plate` et `straw_hat` fermés).
 Calibrée uniquement sur `martine/rock` d8, la chaîne lève les trois verrous d'E083 avec `100 %` de couverture (Q16) :
@@ -595,6 +618,8 @@ qui sont propres à cette méthode.
 | 2026-12-15 | E079 ne change pas la chaîne. Le code nouveau de S30 tirera le bruit de A2 avec la graine + 50 000, pour éviter les tirages qui coïncident entre répétitions voisines (règle du manifeste, pas encore appliquée à E079). La suite part de régions de 2 mm (E080) | E079 : borne de la fusion idéale, pas de méthode. Les graines 7401 + 100 et 7501 coïncidaient dans S29 |
 | 2026-12-20 | Mutualisation de l'effort après l'arrêt de la V1 de `methode-reseau-voisinage` (tag `reseau-voisinage-v1-arret`) dans le plan S30, via le test falsifiable E083 (verdict `PIVOT`). Le découpage dense compact à 2 mm est retenu comme base pour E080, mais le k-means global sur excès gris brut est écarté | E083 (`a40d40d`) démontre une conservation quasi parfaite des petites pièces (`IoU*_bande = 0,786`, `IoU*_laiton = 0,986`) et un gain net de F-score de frontière sur `s01`/`s03`, tout en localisant précisément les 3 verrous restants (pénalité globale de k-means, normalisation bruit/albédo sur `s04`, gains LED et saturation métallique sur `moka_pot`) |
 | 2026-12-21 | Dans la voie dense E084 (`matseg/photometrie_dense.py` et `matseg/fusion_rag_dense.py`) : absorption des éclats SLIC `< 4 px`, moyenne non biaisée par tranche avec précision exacte, plancher de bruit diffus (`i_bruit = max(rvb, rho E nl)`), variance hétéroscédastique séparée (`lam[b]` calme et `gamma[b]` sur pics `< 15°`) avec plancher diffus spatial, redécoupe bornée des régions de bord, priorité retardée des contacts en coin, dissolution des coutures mixtes par mélange convexe, et seuil calibré sur `rock` à `1,5 max_local` (avec garde `GARDE_VERITE` couvrant aussi `OpenEXR.File` et `lire_exr`). La chaîne reste expérimentale, E016 demeure la chaîne par défaut | E084a à E084c (`fd7884b`, `7f00574`, `3983e53`) : supprime le biais de poids signal-dépendant et le détournement par les ombres non modélisées, élimine le gonflement de `tau_loc` par le rétro-diffuseur Oren-Nayar de `rock` (`19,33` vers `8,04`), et lève les trois verrous d'E083 (`s02c_bande`, `s04_facettes`, `moka_pot` avec laiton `1,000`). Les limites résiduelles (`s01` à `V = 8` et `s04` fragments de bord) sont à régler avant toute promotion |
+
+| 2026-12-21 | Dans E085 (`matseg/photometrie_dense.py`, `matseg/fusion_rag_dense.py`, `matseg/mesures.py`, `matseg/e080_fusion_regions.py`) : échelle RVB dynamique sur sphères MARTINE, plafond additif `lam[b]` sur tranches étroites, divergence linéaire symétrique invariante en taille, absorption des lambeaux rasants de silhouette, calibration hors banc avec critère strict `spheres_separees` sans repli `ratio_pic`, lecture EXR en flux basse RAM, descripteur de micro-relief multi-échelles `O(2)` à 12 dimensions (F1-4) avec plancher systématique non décroissant et porte d'énergie sur les canaux directionnels (`DOF_RELIEF_MULTI = 5,0`), et sous-commande `coherence3d` P7. E016 reste la chaîne par défaut jusqu'à validation en groupe | E085 jalons 1 à 3 (`E085_m1b`, `E085_m1f`, `E085_m2d`) : gain `+0,226` ARI à `V = 8` (`0,537 -> 0,763`, plancher `0,644`, `5/5` homogènes `K = 1/1`), `+0,209` ARI à `V = 1` (`0,480`), `12/12` `spheres_separees = 1,0` strict, `sneakers` d4 sans albédo `K = 15/15, ARI = 0,183` (contre `0,010`), cohérence 3D P7 validée jusqu'à `61 deg` et scripts Vulcan hors ligne prêts |
 
 ## Journal
 
@@ -1799,6 +1824,35 @@ qui sont propres à cette méthode.
 - Reste à faire : jalon 2 (`--micro-pentes` multi-échelles + harmoniques `O(2)` sur `sneakers` d4 avec calibration
   appariée `rock --micro-pentes`) et jalon 3 (cohérence 3D multi-vues P7, test multi-bancs P8, scripts Vulcan).
 
+### 2026-12-21. E085 jalons 2 et 3, micro-relief multi-échelles O(2) en d4, cohérence 3D P7, test P8 et Vulcan
+
+- Branche `feat/e085-phys-dense` (suite de `29c9d90`).
+- Sobriété mémoire d4 (`matseg/mesures.py`) : remplacement de `list(fils.map(...))` (qui chargeait 30 images d4
+  complètes soit `1,32 Go` en parallèle et provoquait un `_ArrayMemoryError` sur les sphères d4) par un échantillonnage
+  en flux `_echantillonner_led` (`ThreadPoolExecutor(4)`), divisant le pic RAM par `8`.
+- Micro-relief analytique `O(2)` (`matseg/photometrie_dense.py` et `matseg/fusion_rag_dense.py`) :
+  - Extension de `_descripteurs_micro_relief_vue` à `12` dimensions adimensionnées : trois bandes physiques (`0,6 mm`,
+    `0,6..1,8 mm`, `1,8..4,0 mm`) x `[l_max, l_min, aniso]`, harmonique `O(2)` d'ordre 4 `h4`, courbure moyenne et
+    ombrage local `shadow_mad`.
+  - Diagnostic sur `rock` et les sphères lisses : sans plancher systématique non décroissant ni porte d'énergie sur les
+    rapports directionnels `[2, 5, 8, 9]`, la dérive de bruit au limbe de `sphere_specular` gonflait `tau_glob` jusqu'à
+    `9,73` (`E085_m2b` : `spheres_separees = 0,0`, `sneakers D = 0,089`). Ajout de `PLANCHER_RELIEF_ABS = 0,06`,
+    `FACTEUR_RELIEF_SYS = 0,50`, `PLANCHER_RELIEF_REL = 0,15`, porte `es / (es + 0,15)` sur `[2, 5, 8, 9]` et
+    normalisation `sqrt(DOF_RELIEF_MULTI)` (`5,0`).
+  - Exécution gelée `E085_m2d` (`runs/E085_m2d/`, `verite_open_count = 0`, `0` avertissement, `0,00` USD GPU) :
+    calibration appariée `rock --micro-pentes` à `K = 1/1` partout avec `4/4` `spheres_separees = 1,0` strict (`geo`
+    `3,09 / 3,87 < 4,69`, `geo_albedo` `3,78 / 3,78 < 4,97`). Sur `sneakers` d4 (`15` classes visibles, `255` exclus),
+    `A` sans albédo atteint **`K = 15/15`, `ARI = 0,183`, `NMI = 0,382`, `mIoU = 0,111`, `F1_b2 = 0,369`** (`C` :
+    `ARI = 0,174`, `NMI = 0,386`, `mIoU = 0,113`, `F1_b2 = 0,383`).
+- Cohérence 3D multi-vues P7 (`matseg/e080_fusion_regions.py`, sous-commande `coherence3d`, `verite_open_count_3d = 0`) :
+  relevé 3D sur 4 poses jusqu'à `61 deg` et accord d'inférence indépendante sur la deuxième pose : `s01` COVIS3D
+  `ARI = 0,968` (`cross_ARI = 0,893`), `s03` COVIS3D `ARI = 0,915` (`cross_ARI = 0,912`), `moka_pot` COVIS3D
+  `ARI = 0,549` (`pose 17 = 0,758`, `cross_ARI = 0,810`) et `sneakers` d4 (`C`) COVIS3D `ARI = 0,149`
+  (`cross_ARI = 0,643` sur `337 271` pixels co-visibles).
+- Test P8 multi-bancs (`16` LED, `48` LED, `20` sources directionnelles), test 12D porte directionnelle et tests SLURM
+  Vulcan (`cluster/.gitattributes`, `cluster/e080_vulcan.sbatch`, `cluster/e085_sneakers_vulcan.sbatch`) : `67/67` tests
+  verts. Rapport complet écrit dans [e085-photometrie-dense-relief.md](e085-photometrie-dense-relief.md).
+
 ## Expériences
 
 Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont appris sur Blender est dans
@@ -1888,6 +1942,7 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E084 | 2026-12-21 | La photométrie corrigée P8 et la fusion RAG bi-étage sur régions 2 mm lèvent-elles les 3 verrous d'E083 ? | Oui (`E084b D` `7f00574` : `ARI = 0,537`, `mIoU = 0,727`, `s03 = 0,930`, `s02c bande = 0,671`, `s06a or = 0,946`, `moka_pot V = 1 : K = 3/3, mIoU = 0,903`, `laiton = 1,000`, et `E084c A` `3983e53` : `moka_pot V = 8` sans albédo `mIoU = 0,954`). Limites : `s01 V = 8` (`K = 1`), 2 éclats sur `s04` (`mIoU = 0,999`) |
 | E085 (jalon 1) | 2026-12-21 | Calibration par quantiles et sphères, saturation censurée, jitter métaux et RAG-1 anti-fuite lèvent-ils `s01 V=8`, `s06a`, `s04` et `V=1` ? | Oui en grande partie (`E085_m1b` : `V=8 A` sans albédo `ARI = 0,640, mIoU = 0,751, mSym = 0,621`, `s01 = 0,962..0,977`, `s06a A = 0,880`, `moka_pot B mIoU = 0,949`, `s02c D bande = 0,681`, `V=1 A` `ARI = 0,377` avec `5/5` homogènes `K = 1/1`, `s07_bol V=1 = 0,967`, `moka_pot V=1 A = 0,752`). Limite ouverte : `tau_glob = 7,51` à `V=8` effondre `s07_bol V=8` (`K=1/2`) |
 | E085 (jalon 1b) | 2026-12-21 | Plafond additif `lam[b]`, divergence symétrique invariante en taille et absorption des lambeaux rasants lèvent-ils `spheres_separees` strict et `s07_bol V=8` ? | Oui (`E085_m1f` : `8/8` `spheres_separees = 1,0` strict sans repli `ratio_pic`, `V=8 D` **`ARI = 0,763, mIoU = 0,829, mSym = 0,645`** avec `5/5` homogènes `K=1/1` et plancher `>= 0,644`, `V=8 B` sans albédo `0,708`, `s06a A = 0,894`, `s03 C = 0,935`, `s07_bol V=8` débloqué `K=2/2` partout, `V=1 D` `ARI = 0,480` avec `5/5` homogènes `K=1/1`) |
+| E085 (jalons 2 et 3) | 2026-12-21 | Des descripteurs F1-4 multi-échelles `O(2)` (12D) et un relevé 3D P7 améliorent-ils `sneakers` d4 sous calibration appariée `rock --micro-pentes` et prouvent-ils la cohérence 3D ? | Oui sur la cohérence 3D et le gain relatif (`E085_m2d` : `4/4` `spheres_separees = 1,0`, `rock K=1/1`, `sneakers A` sans albédo **`K = 15/15, ARI = 0,183, NMI = 0,382, F1_b2 = 0,369`** contre `0,010`, COVIS3D `s01 = 0,968`, `s03 = 0,915`, `moka_pot cross_ARI = 0,810`, `sneakers cross_ARI = 0,643`, `67/67` tests, Vulcan LF prêt). Limite : sans VFM, la physique F1-4 plafonne à `0,183` sur les 16 sous-textiles de `sneakers` |
 
 Gabarit d'une fiche :
 
@@ -6730,6 +6785,53 @@ les plaques, graine + 1 sur les surfaces). Aucune chaîne ne reçoit K.
   harmoniques `O(2)` sur `sneakers` d4 avec calibration appariée `rock --micro-pentes`) et le jalon 3 (cohérence 3D
   multi-vues P7, test P8 multi-bancs et scripts Vulcan hors ligne).
 
+### E085 (jalons 2 et 3). Micro-relief analytique O(2) en d4, cohérence 3D multi-vues P7, test P8 et Vulcan
+
+- Question ou hypothèse : étendre `--micro-pentes` (F1-4 hors reflet) à `12` descripteurs `O(2)` multi-échelles avec
+  plancher systématique non décroissant et porte d'énergie directionnelle permet-il de segmenter `sneakers` d4 sous
+  calibration appariée `rock --micro-pentes` tout en gardant `spheres_separees = 1,0` strict, et la segmentation
+  obtenue reste-t-elle cohérente en 3D sur 4 poses jusqu'à `61 deg` (P7) ?
+- Auteur et branche : `feat/e085-phys-dense` (suite de `29c9d90`).
+- Données : calibration appariée sur `martine/rock` d8 et sphères `lambertian`/`specular` d4, évaluation sur
+  `martine/sneakers` d4 (`15` classes visibles à la pose `0`, `16` à la pose `75`, pixels `255` exclus) et cohérence 3D
+  sur `s01_sphere_coupee`, `s03_croisement`, `martine/moka_pot` d8 et `martine/sneakers` d4. `plate`, `straw_hat` et
+  S30 bloqués (`verite_open_count = 0`, `verite_open_count_3d = 0`).
+- Commandes exactes (depuis `methode-ajustement-physique/`, avec `MATERIALS_SEG_DATA` défini) :
+  - `uv run pytest tests/test_photometrie_dense.py tests/test_fusion_rag_dense.py tests/test_e080_eval.py tests/test_e080_integration.py tests/test_vulcan_scripts.py -q`
+  - `uv run python -u -m matseg.e080_fusion_regions calibrer --sortie runs/E085_m2d --vues 8 --variantes A B C D --micro-pentes --cache-dir runs/E085_cache_m2`
+  - `uv run python -u -m matseg.e080_fusion_regions predire --sortie runs/E085_m2d --scenes rock sneakers --vues 8 --variantes A B C D --micro-pentes --cache-dir runs/E085_cache_m2`
+  - `uv run python -u -m matseg.e080_fusion_regions noter --sortie runs/E085_m2d`
+  - `uv run python -u -m matseg.e080_fusion_regions coherence3d --sortie runs/E085_m1f --scenes s01_sphere_coupee --vues 8 --variantes D --cache-dir runs/E085_cache_v3`
+  - `uv run python -u -m matseg.e080_fusion_regions coherence3d --sortie runs/E085_m1f --scenes s03_croisement --vues 8 --variantes D --cache-dir runs/E085_cache_v3`
+  - `uv run python -u -m matseg.e080_fusion_regions coherence3d --sortie runs/E085_m1f --scenes moka_pot --vues 8 --variantes D --cache-dir runs/E085_cache_v3`
+  - `uv run python -u -m matseg.e080_fusion_regions coherence3d --sortie runs/E085_m2d --scenes sneakers --vues 8 --variantes C --cache-dir runs/E085_cache_m2`
+- Sorties : `runs/E085_m2d/{calibration.json,predictions_manifest.json,notes.json,coherence3d_sneakers_v8_C.json}` et
+  `runs/E085_m1f/coherence3d_{s01_sphere_coupee,s03_croisement,moka_pot}_v8_D.json`.
+- Résultats mesurés (2026-12-21, rapport complet dans [e085-photometrie-dense-relief.md](e085-photometrie-dense-relief.md),
+  `67/67` tests verts, `0` avertissement, `verite_open_count = 0`, `0,00` USD GPU) :
+  - **Calibration appariée `--micro-pentes` (`4/4` `spheres_separees = 1,0`)** : `geo` `tau_loc = 3,094`,
+    `tau_glob = 3,867`, `sep = 4,694` (`2` itérations), `geo_albedo` `tau_loc = 3,777`, `tau_glob = 3,777`,
+    `sep = 4,966` (`1` itération). `rock` sort à `K = 1/1` sur `A` à `D`.
+  - **`sneakers` d4 (`501 665` px notés, `5 261` px `255` exclus, `A_max = 0,9746 / 0,9859`, couverture `1,000`)** :
+    - `A` (0 albédo) : **`K = 15/15`, `ARI = 0,183` (`ARI_pur = 0,208`), `NMI = 0,382`, `mIoU = 0,111`,
+      `mSym = 0,111`, `F1_b1 = 0,247`, `F1_b2 = 0,369`** (`cls 6 = 0,490`, `cls 2 = 0,423`, `cls 1 = 0,371`).
+    - `C` : `K = 18/15`, `ARI = 0,174`, `NMI = 0,386`, `mIoU = 0,113`, `mSym = 0,095`, `F1_b1 = 0,267`, `F1_b2 = 0,383`.
+    - `B` : `K = 23/15`, `ARI = 0,081`, `NMI = 0,337`, `mIoU = 0,117`, `F1_b1 = 0,273`, `F1_b2 = 0,372`.
+    - `D` : `K = 21/15`, `ARI = 0,110`, `NMI = 0,346`, `mIoU = 0,095`, `F1_b1 = 0,276`, `F1_b2 = 0,369`.
+  - **Cohérence 3D P7 (`4` poses jusqu'à `61 deg`, `verite_open_count_3d = 0`)** :
+    - `s01_sphere_coupee` (`D`) : COVIS3D `ARI = 0,968` (`min = 0,963`), `mIoU = 0,981`, `mSym = 0,981`, accord
+      indépendant pose `0` contre pose `24` (`61,4 deg`) `cross_ARI = 0,893`, `cross_mSym = 0,922`.
+    - `s03_croisement` (`D`) : COVIS3D `ARI = 0,915` (`min = 0,854`), `mIoU = 0,880`, `mSym = 0,880`, accord
+      indépendant pose `0` contre pose `24` `cross_ARI = 0,912`.
+    - `moka_pot` (`D`) : COVIS3D `ARI = 0,549` (`pose 17 = 0,758`), `mIoU = 0,692`, accord indépendant pose `0` contre
+      pose `17` (`61,1 deg`, `48 837` px) `cross_ARI = 0,810`.
+    - `sneakers` d4 (`C`) : COVIS3D `ARI = 0,149` (`pose 75 = 0,165`), `mIoU = 0,114`, accord indépendant pose `0`
+      contre pose `18` (`61,3 deg`, `337 271` px) `cross_ARI = 0,643`.
+- Conclusion et suite : la voie purement analytique E085 est complète, auditée en partie 1b et prête pour audit final et
+  reproduction hors ligne sur Vulcan (`cluster/e080_vulcan.sbatch`, `cluster/e085_sneakers_vulcan.sbatch`). Elle atteint
+  `ARI = 0,763` à `V = 8` et `0,480` à `V = 1` sur d8 avec `0,00` USD GPU et une forte cohérence 3D P7, et démontre la
+  frontière physique exacte du micro-relief F1-4 sans VFM sur `sneakers` d4 (`0,183`).
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
@@ -6883,6 +6985,22 @@ ou des extraits, sauf mention :
   (https://doi.org/10.1109/TPAMI.2016.2623613). BRDF de chaque pixel dans un dictionnaire.
 
 ## Prochaines étapes
+
+**E085 fait (jalons 1 à 3, `E085_m1b` `d13177e`, `E085_m1f` `29c9d90`, `E085_m2d`)** ([bilan](e085-photometrie-dense-relief.md)) :
+la voie purement analytique atteint `V = 8 D` `ARI = 0,763`, `mIoU = 0,829`, `mSym = 0,645` (`5/5` homogènes `K = 1/1`,
+`8/8` `spheres_separees = 1,0` strict), `V = 1 D` `ARI = 0,480` (`5/5` homogènes `K = 1/1`), `sneakers` d4 sans albédo
+`K = 15/15`, `ARI = 0,183`, `NMI = 0,382` (`4/4` `spheres_separees = 1,0` sous calibration appariée `rock --micro-pentes`),
+cohérence 3D P7 validée jusqu'à `61 deg` et scripts Vulcan hors ligne prêts (`cluster/e080_vulcan.sbatch`,
+`cluster/e085_sneakers_vulcan.sbatch`). Prochaines étapes :
+
+1. **Revue finale et fusion dans `methode/ajustement-physique`** après audit, en gardant `plate`, `straw_hat` et le lot
+   réservé S30 fermés jusqu'au gel final.
+2. **Stabilité P1 (`s03` recoloration) et réduction de la sur-segmentation fine (`moka_pot`, `s06a`)** : stabiliser le
+   découpage `geo_albedo` face à la permutation de chromaticité diffuse et réduire les micro-classes résiduelles pour
+   rapprocher `mSym` de `mIoU`.
+3. **Complémentarité sur Vulcan** : lancer `cluster/e080_vulcan.sbatch` et `cluster/e085_sneakers_vulcan.sbatch` sur
+   Vulcan à l'ouverture de l'accès cluster, et croiser la voie analytique E085 avec les méthodes hybrides et VFM pour le
+   relief textile fin.
 
 **E084 fait (`E084a` à `E084c`, `fd7884b` / `7f00574` / `3983e53`)** ([bilan](e084-fusion-regions-denses.md)) : la
 chaîne dense RAG bi-étage + VarPro lève les trois verrous d'E083 (`s02c_bande` à `0,671` d'IoU, `s03_croisement` à

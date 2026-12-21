@@ -345,6 +345,80 @@ def extraire_micro_pentes_f14(
     return sortie, shadow_mad
 
 
+def _descripteurs_micro_relief_vue(
+    pente: np.ndarray,
+    carte_ids: np.ndarray,
+    pas_mm: float,
+) -> dict[str, np.ndarray]:
+    """Descripteurs multi-echelles et harmoniques O(2) (m = 0, 2, 4) + courbure div(g) des micro-pentes F1-4.
+
+    Calcule 3 bandes physiques passe-bande (`0.6 mm`, `0.6..1.8 mm`, `1.8..4.0 mm`) par gaussiennes normalisees
+    sur la grille `carte_ids`, puis les statistiques suffisantes invariantes par rotation 2D :
+    - tenseurs de structure 2x2 (`gxx`, `gyy`, `gxy`) par bande (energie isotrope + anisotropie 2-plis),
+    - harmonique d'ordre 4 (`(g1 + i g2)^4`, sensible aux trames orthogonales 90 deg ou l'ordre 2 s'annule),
+    - divergence locale `div(g) = dg1/dx + dg2/dy` au carre (courbure de micro-relief).
+    """
+    n_pts = len(pente)
+    forme = carte_ids.shape
+    ys, xs = np.nonzero(carte_ids >= 0)
+    ids = carte_ids[ys, xs].astype(np.int64)
+    dans = ids < n_pts
+    ys, xs, ids = ys[dans], xs[dans], ids[dans]
+
+    pas = max(float(pas_mm), 1e-6)
+    # 3 echelles physiques (pixels) : fine 0.6 mm, moyenne 1.8 mm, large 4.0 mm
+    sigmas = (max(0.8, 0.6 / pas), max(1.6, 1.8 / pas), max(3.0, 4.0 / pas))
+    bandes = np.full((3, n_pts, 2), np.nan, dtype=np.float64)
+    curv2 = np.zeros(n_pts, dtype=np.float64)
+
+    if len(ids):
+        lisses = np.empty((3, len(ids), 2), dtype=np.float64)
+        brut = pente[ids]
+        for s_idx, sig in enumerate(sigmas):
+            for k in range(2):
+                lisses[s_idx, :, k] = _lisser_normalise(brut[:, k], ys, xs, forme, sig)
+        b0 = brut - lisses[0]
+        b1 = lisses[0] - lisses[1]
+        b2 = lisses[1] - lisses[2]
+        bandes[0, ids] = b0
+        bandes[1, ids] = b1
+        bandes[2, ids] = b2
+
+        # Courbure locale div(g) sur les bandes fine + moyenne (grille 2D)
+        g_fm = b0 + b1
+        grille_g1 = np.zeros(forme, dtype=np.float64)
+        grille_g2 = np.zeros(forme, dtype=np.float64)
+        val_g = np.isfinite(g_fm).all(axis=1)
+        grille_g1[ys[val_g], xs[val_g]] = g_fm[val_g, 0]
+        grille_g2[ys[val_g], xs[val_g]] = g_fm[val_g, 1]
+        m_val = np.zeros(forme, dtype=bool)
+        m_val[ys[val_g], xs[val_g]] = True
+        # Differences centrees uniquement sur pixels interieurs valides (pas de faux saut au bord du masque)
+        dg1_dx = 0.5 * (np.roll(grille_g1, -1, axis=1) - np.roll(grille_g1, 1, axis=1))
+        dg2_dy = 0.5 * (np.roll(grille_g2, -1, axis=0) - np.roll(grille_g2, 1, axis=0))
+        ok_dx = np.roll(m_val, -1, axis=1) & np.roll(m_val, 1, axis=1)
+        ok_dy = np.roll(m_val, -1, axis=0) & np.roll(m_val, 1, axis=0)
+        div_g = np.where(ok_dx & ok_dy, (dg1_dx + dg2_dy) / max(pas, 0.25), 0.0)
+        curv2[ids] = div_g[ys, xs] ** 2
+
+    # Harmonique 4-plis (g1 + i g2)^4 sur fine + moyenne (detecte les mailles/trames orthogonales)
+    g_w = bandes[0] + bandes[1]
+    bon_w = np.isfinite(g_w).all(axis=1)
+    g1w = np.where(bon_w, g_w[:, 0], 0.0)
+    g2w = np.where(bon_w, g_w[:, 1], 0.0)
+    g1_2, g2_2 = g1w * g1w, g2w * g2w
+    re4 = g1_2 * g1_2 - 6.0 * g1_2 * g2_2 + g2_2 * g2_2
+    im4 = 4.0 * g1w * g2w * (g1_2 - g2_2)
+    den4 = (g1_2 + g2_2) ** 2
+    return {
+        "bandes": bandes,  # [3, N, 2]
+        "re4": re4,
+        "im4": im4,
+        "den4": den4,
+        "curv2": curv2,
+    }
+
+
 # ---------------------------------------------------------------- hash de configuration
 
 def hash_config_photometrie(cfg: ConfigPhotometrie, jeu: str, objet: str, tier: str, poses: list[int]) -> str:
@@ -675,9 +749,14 @@ class _Accumulateurs:
         self.rgb_pose0: np.ndarray | None = None
         self.micro = micro
         if micro:
-            self.pente_gxx = np.zeros(n)
-            self.pente_gyy = np.zeros(n)
-            self.pente_gxy = np.zeros(n)
+            # 3 bandes physiques (0.6, 1.8, 4.0 mm) : tenseurs 2x2 + harmonique O(2) d'ordre 4 + courbure + ombre
+            self.pente_gxx = np.zeros((3, n))
+            self.pente_gyy = np.zeros((3, n))
+            self.pente_gxy = np.zeros((3, n))
+            self.pente_re4 = np.zeros(n)
+            self.pente_im4 = np.zeros(n)
+            self.pente_den4 = np.zeros(n)
+            self.pente_curv2 = np.zeros(n)
             self.pente_n = np.zeros(n)
             self.shadow = np.zeros(n)
 
@@ -845,11 +924,21 @@ def _accumuler_vue(ob: dict[str, Any], rang: int, gains_rvb: np.ndarray, cfg: Co
             seuil_diffus_deg=cfg.seuil_diffus_deg,
         )
         bon = np.isfinite(pente).all(axis=1)
-        acc.pente_gxx[bon] += pente[bon, 0] ** 2
-        acc.pente_gyy[bon] += pente[bon, 1] ** 2
-        acc.pente_gxy[bon] += pente[bon, 0] * pente[bon, 1]
-        acc.pente_n[bon] += 1.0
-        acc.shadow[bon] += np.where(np.isfinite(shadow[bon]), shadow[bon], 0.0)
+        if bon.any():
+            desc = _descripteurs_micro_relief_vue(pente, carte_ids, pas_mm)
+            bandes = desc["bandes"]
+            for s_idx in range(3):
+                bs = bon & np.isfinite(bandes[s_idx]).all(axis=1)
+                if bs.any():
+                    acc.pente_gxx[s_idx, bs] += bandes[s_idx, bs, 0] ** 2
+                    acc.pente_gyy[s_idx, bs] += bandes[s_idx, bs, 1] ** 2
+                    acc.pente_gxy[s_idx, bs] += bandes[s_idx, bs, 0] * bandes[s_idx, bs, 1]
+            acc.pente_re4[bon] += desc["re4"][bon]
+            acc.pente_im4[bon] += desc["im4"][bon]
+            acc.pente_den4[bon] += desc["den4"][bon]
+            acc.pente_curv2[bon] += desc["curv2"][bon]
+            acc.pente_n[bon] += 1.0
+            acc.shadow[bon] += np.where(np.isfinite(shadow[bon]), shadow[bon], 0.0)
 
 
 def _projeter_carte_masque(labels_hit: np.ndarray, hit_y: np.ndarray, hit_x: np.ndarray,
@@ -1035,26 +1124,36 @@ def construire_regions_depuis_table(
 
     micro_relief = None
     if acc.micro:
-        gxx = somme(acc.pente_gxx)
-        gyy = somme(acc.pente_gyy)
-        gxy = somme(acc.pente_gxy)
         nn = somme(acc.pente_n)
         sh = somme(acc.shadow)
         ok = nn > 0
-        mxx = np.divide(gxx, nn, out=np.full(n_reg, np.nan), where=ok)
-        myy = np.divide(gyy, nn, out=np.full(n_reg, np.nan), where=ok)
-        mxy = np.divide(gxy, nn, out=np.full(n_reg, np.nan), where=ok)
-        tr_g = mxx + myy
-        disc = np.sqrt(np.maximum((mxx - myy) ** 2 + 4.0 * mxy ** 2, 0.0))
-        l_max = np.sqrt(np.maximum(0.5 * (tr_g + disc), 0.0))
-        l_min = np.sqrt(np.maximum(0.5 * (tr_g - disc), 0.0))
-        aniso = np.divide(disc, tr_g + 1e-12, out=np.full(n_reg, np.nan), where=ok)
-        micro_relief = np.stack([
-            np.where(ok, l_max, np.nan),
-            np.where(ok, l_min, np.nan),
-            aniso,
-            np.divide(sh, nn, out=np.full(n_reg, np.nan), where=ok),
-        ], axis=1)
+        cols_mr: list[np.ndarray] = []
+        for s_idx in range(3):
+            gxx = somme(acc.pente_gxx[s_idx])
+            gyy = somme(acc.pente_gyy[s_idx])
+            gxy = somme(acc.pente_gxy[s_idx])
+            mxx = np.divide(gxx, nn, out=np.full(n_reg, np.nan), where=ok)
+            myy = np.divide(gyy, nn, out=np.full(n_reg, np.nan), where=ok)
+            mxy = np.divide(gxy, nn, out=np.full(n_reg, np.nan), where=ok)
+            tr_g = mxx + myy
+            disc = np.sqrt(np.maximum((mxx - myy) ** 2 + 4.0 * mxy ** 2, 0.0))
+            l_max = np.sqrt(np.maximum(0.5 * (tr_g + disc), 0.0))
+            l_min = np.sqrt(np.maximum(0.5 * (tr_g - disc), 0.0))
+            aniso = np.divide(disc, tr_g + 1e-12, out=np.full(n_reg, np.nan), where=ok)
+            cols_mr.extend([
+                np.where(ok, np.log1p(l_max / 0.05), np.nan),
+                np.where(ok, np.log1p(l_min / 0.05), np.nan),
+                aniso,
+            ])
+        re4_r = somme(acc.pente_re4)
+        im4_r = somme(acc.pente_im4)
+        den4_r = somme(acc.pente_den4)
+        h4 = np.divide(np.sqrt(re4_r ** 2 + im4_r ** 2), den4_r + 1e-12, out=np.full(n_reg, np.nan), where=ok)
+        curv_r = somme(acc.pente_curv2)
+        curv_rms = np.where(ok, np.log1p(np.sqrt(np.maximum(np.divide(curv_r, nn, out=np.zeros(n_reg), where=ok), 0.0)) / 0.1), np.nan)
+        sh_m = np.where(ok, np.log1p(np.maximum(np.divide(sh, nn, out=np.zeros(n_reg), where=ok), 0.0) / 0.05), np.nan)
+        cols_mr.extend([h4, curv_rms, sh_m])
+        micro_relief = np.stack(cols_mr, axis=1)
 
     # ---- graphe d'adjacence
     if len(aretes_px):

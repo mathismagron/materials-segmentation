@@ -318,12 +318,17 @@ def mesures_pose(scene, k, points, normales, n_geo, visible=None, soustraire_noi
     drapeaux[ii[occ], ll[occ]] |= OMBRE
     drapeaux[:, scene.exclues[k, :n_led]] |= LED_EXCLUE
 
-    with ThreadPoolExecutor(8) as fils:
-        images = list(fils.map(lambda led: scene.image(k, led), range(n_led)))
     rvb = np.empty((len(i), n_led, 3), np.float32)
-    for led, image in enumerate(images):
-        rvb[:, led], maxi = bilineaire(image, xy)
-        drapeaux[maxi >= seuil_saturation, led] |= SATURE
+
+    def _echantillonner_led(led: int) -> tuple[int, np.ndarray, np.ndarray]:
+        img = scene.image(k, led)
+        val, maxi = bilineaire(img, xy)
+        return led, val, maxi
+
+    with ThreadPoolExecutor(4) as fils:
+        for led, val, maxi in fils.map(_echantillonner_led, range(n_led)):
+            rvb[:, led] = val
+            drapeaux[maxi >= seuil_saturation, led] |= SATURE
     if soustraire_noir:
         rvb -= bilineaire(scene.noire(k), xy)[0][:, None]
     rvb_E = np.divide(rvb, E[..., None], out=np.zeros_like(rvb), where=E[..., None] > 0)

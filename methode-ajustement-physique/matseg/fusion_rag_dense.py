@@ -53,6 +53,11 @@ ECHELLE_LAB = 25.0
 COS_CONTINUATION = 0.5
 SOUTIEN_DERIVE = 0.4
 N_RELIEF_MAX = 25.0
+PLANCHER_RELIEF_ABS = 0.06
+PLANCHER_RELIEF_REL = 0.15
+FACTEUR_RELIEF_SYS = 0.50
+ENERGIE_PORTE_DIR = 0.15
+DOF_RELIEF_MULTI = 5.0
 MEDIANE_KHI2_1 = 0.454936423119572
 SOUS_ECHANTILLONS = 16
 MARGE_CALIBRATION = 1.15
@@ -589,6 +594,9 @@ def _estimer_contexte(st: dict, d: DonneesRegions, aretes: np.ndarray, cfg: Conf
             e = np.zeros(rel.shape[1])
         niveau = np.median(np.abs(rel[valide]), axis=0) if valide.any() else np.zeros(rel.shape[1])
         echelle = np.maximum(e, np.maximum(0.01 * niveau, 1e-9))
+        if rel.shape[1] >= 12:
+            # Plancher physique de bruit capteur sur les 12 descripteurs F1-4 adimensionnes (evite echelle=0.0008 sur sphere lisse)
+            echelle = np.maximum(echelle, 0.04)
 
     centres = np.asarray(d.centres_3d, dtype=np.float64)
     if aretes.shape[0]:
@@ -750,10 +758,28 @@ def _divergence(a: dict, b: dict, ctx: _Contexte) -> dict[str, np.ndarray]:
             ra = a["rs"] / rwa[:, None]
             rb = b["rs"] / rwb[:, None]
             na, nb_ = np.minimum(rwa, N_RELIEF_MAX), np.minimum(rwb, N_RELIEF_MAX)
-            varr = ctx.echelle_relief[None, :] ** 2 * (1.0 / na + 1.0 / nb_)[:, None]
-            varr = varr + (PLANCHER_REL * 0.5 * (np.abs(ra) + np.abs(rb))) ** 2
-            zr = np.sqrt(np.mean((ra - rb) ** 2 / varr, axis=-1))
-            d_rel = np.where((rwa > 0) & (rwb > 0), cfg.poids_relief * _phi(np.maximum(zr - 1.0, 0.0), nu), np.nan)
+            if ra.shape[1] >= 12:
+                rmoy = 0.5 * (np.abs(ra) + np.abs(rb))
+                # Plancher systematique non decroissant (raccourcissement au limbe, ombrage macro) + porte d'energie
+                # sur les rapports directionnels/harmoniques [2, 5, 8, 9] qui mesurent 0/0 de bruit sur surface lisse.
+                varr = (
+                    ctx.echelle_relief[None, :] ** 2 * ((1.0 / na + 1.0 / nb_)[:, None] + FACTEUR_RELIEF_SYS**2)
+                    + PLANCHER_RELIEF_ABS**2
+                    + (PLANCHER_RELIEF_REL * rmoy) ** 2
+                )
+                porte = np.ones_like(ra)
+                for di, ei in ((2, 0), (5, 3), (8, 6), (9, 0)):
+                    es = np.maximum(0.5 * (ra[:, ei] + rb[:, ei]), 0.0)
+                    porte[:, di] = es / (es + ENERGIE_PORTE_DIR)
+                zr_d = porte * np.abs(ra - rb) / np.sqrt(varr)
+                # 12 descripteurs correles sur 3 bandes : ~4 degres de liberte independants (DOF_RELIEF_MULTI)
+                d_rel_raw = _phi(np.maximum(zr_d - 1.0, 0.0), nu).sum(axis=-1) / math.sqrt(DOF_RELIEF_MULTI)
+            else:
+                varr = ctx.echelle_relief[None, :] ** 2 * (1.0 / na + 1.0 / nb_)[:, None]
+                varr = varr + (PLANCHER_REL * 0.5 * (np.abs(ra) + np.abs(rb))) ** 2
+                zr_d = np.abs(ra - rb) / np.sqrt(varr)
+                d_rel_raw = _phi(np.maximum(zr_d - 1.0, 0.0), nu).sum(axis=-1) / math.sqrt(max(ra.shape[1], 1))
+            d_rel = np.where((rwa > 0) & (rwb > 0), cfg.poids_relief * d_rel_raw, np.nan)
             ev_rel = np.minimum(rwa, rwb)
         else:
             d_rel = np.full(n, np.nan)
