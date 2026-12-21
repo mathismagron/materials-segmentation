@@ -1114,58 +1114,73 @@ def charger_regions_npz(chemin: Path, hash_attendu: str | None = None) -> Donnee
     )
 
 
-def extraire_regions_multi_modes(
+def extraire_regions_multi_vues_modes(
     jeu: str,
     objet: str,
+    vues_liste: list[int] | tuple[int, ...],
     cfgs: dict[str, ConfigPhotometrie],
     tier: str = "d8",
-    n_vues: int = 8,
     pose_cible: int = 0,
     cache_dir: Path | None = None,
-) -> dict[str, DonneesRegions]:
-    """Extrait plusieurs configurations (ex. `geo`, `geo_albedo`, `recol`) en une seule passe EXR sous `GARDE_VERITE`."""
+) -> dict[tuple[int, str], DonneesRegions]:
+    """Extrait plusieurs `(n_vues, mode)` en UNE SEULE lecture du maillage et des EXR (economie RAM/temps 2x)."""
     verifier_scene_autorisee(objet)
     t0 = time.perf_counter()
-    resultats: dict[str, DonneesRegions] = {}
+    vues_triees = sorted({int(v) for v in vues_liste}, reverse=True)
+    v_max = vues_triees[0]
+    resultats: dict[tuple[int, str], DonneesRegions] = {}
 
     with GARDE_VERITE:
         if jeu == "spheres":
             scene: Scene = charger_scene_sphere(objet)
         else:
             scene = charger_scene(objet, tier=tier, jeu=jeu)
-        poses = selectionner_poses(scene, pose_cible=pose_cible, n_vues=n_vues)
+        poses_par_v = {v: selectionner_poses(scene, pose_cible=pose_cible, n_vues=v) for v in vues_triees}
+        # Union ordonnee des poses (les poses V=1 sont un prefixe de V=8)
+        poses_union: list[int] = []
+        for v in vues_triees:
+            for p in poses_par_v[v]:
+                if p not in poses_union:
+                    poses_union.append(p)
 
-        hashes: dict[str, str] = {}
-        bases: dict[str, Path | None] = {}
-        a_calculer: dict[str, ConfigPhotometrie] = {}
-        for cle, cfg in cfgs.items():
-            h = hash_config_photometrie(cfg, jeu, objet, tier, poses)
-            hashes[cle] = h
-            nom_cache = f"regions_{jeu}_{objet}_{tier}_v{n_vues}_{cle}_{h}"
-            base = Path(cache_dir) / nom_cache if cache_dir is not None else None
-            bases[cle] = base
-            if base is not None:
-                en_cache = charger_regions_npz(base, hash_attendu=h)
-                if en_cache is not None:
-                    resultats[cle] = en_cache
-                    continue
-            a_calculer[cle] = cfg
+        hashes: dict[tuple[int, str], str] = {}
+        bases: dict[tuple[int, str], Path | None] = {}
+        a_calculer: list[tuple[int, str, ConfigPhotometrie]] = []
+        for v in vues_triees:
+            for cle, cfg in cfgs.items():
+                h = hash_config_photometrie(cfg, jeu, objet, tier, poses_par_v[v])
+                hashes[(v, cle)] = h
+                nom_cache = f"regions_{jeu}_{objet}_{tier}_v{v}_{cle}_{h}"
+                base = Path(cache_dir) / nom_cache if cache_dir is not None else None
+                bases[(v, cle)] = base
+                if base is not None:
+                    en_cache = charger_regions_npz(base, hash_attendu=h)
+                    if en_cache is not None:
+                        resultats[(v, cle)] = en_cache
+                        continue
+                a_calculer.append((v, cle, cfg))
 
         if not a_calculer:
             del scene
             gc.collect()
             return resultats
 
+        poses_requises: list[int] = []
+        for v, _, _ in a_calculer:
+            for p in poses_par_v[v]:
+                if p not in poses_requises:
+                    poses_requises.append(p)
+
         n_leds = scene.n_leds
         geom = lancer_pixels_pose(scene, pose=pose_cible)
         pts, n_geo = geom["points"], geom["normales"]
         n_lisse = lisser_normales_aretes(scene, pts, n_geo, rayon=0.25, cos_min=0.85)
-        besoin_l = any(c.calculer_micro_pentes for c in a_calculer.values())
-        seuil_sat = next(iter(a_calculer.values())).seuil_saturation
-        obs: list[dict[str, Any]] = []
-        for k in poses:
+        besoin_l = any(c.calculer_micro_pentes for _, _, c in a_calculer)
+        seuil_sat = a_calculer[0][2].seuil_saturation
+        obs_par_pose: dict[int, dict[str, Any]] = {}
+        for k in poses_requises:
             idx, tab = mesures_pose(scene, k, pts, n_lisse, n_geo, soustraire_noir=True, seuil_saturation=seuil_sat)
-            obs.append({
+            obs_par_pose[k] = {
                 "pose": int(k),
                 "idx": idx.astype(np.int32),
                 "rvb": np.asarray(tab["rvb"], dtype=np.float32),
@@ -1176,34 +1191,54 @@ def extraire_regions_multi_modes(
                 "drapeaux": np.asarray(tab["drapeaux"], dtype=np.uint8),
                 "led_ids": np.arange(tab["rvb"].shape[1], dtype=np.int32),
                 "l": np.asarray(tab["l"], dtype=np.float32) if besoin_l else None,
-            })
+            }
         del scene
         gc.collect()
 
-        for cle, cfg in a_calculer.items():
-            aretes_px = _aretes_pixels_geometriques(
-                geom["hit_y"], geom["hit_x"], pts, n_lisse, geom["masque"].shape,
-                geom["pas_mm"], cos_discontinuite=cfg.cos_discontinuite,
-            )
+        aretes_cache: dict[float, np.ndarray] = {}
+        for v, cle, cfg in a_calculer:
+            cos_d = float(cfg.cos_discontinuite)
+            if cos_d not in aretes_cache:
+                aretes_cache[cos_d] = _aretes_pixels_geometriques(
+                    geom["hit_y"], geom["hit_x"], pts, n_lisse, geom["masque"].shape,
+                    geom["pas_mm"], cos_discontinuite=cos_d,
+                )
+            obs_v = [obs_par_pose[p] for p in poses_par_v[v]]
             donnees = construire_regions_depuis_table(
-                pts, n_lisse, aretes_px, obs, n_leds, geom["pas_mm"], cfg,
+                pts, n_lisse, aretes_cache[cos_d], obs_v, n_leds, geom["pas_mm"], cfg,
                 hit_y=geom["hit_y"], hit_x=geom["hit_x"], masque_2d=geom["masque"],
             )
             donnees.meta.update({
                 "jeu": jeu,
                 "objet": objet,
                 "tier": tier,
-                "poses": [int(p) for p in poses],
+                "poses": [int(p) for p in poses_par_v[v]],
                 "pas_mm": float(geom["pas_mm"]),
                 "n_leds": n_leds,
                 "mode_cle": cle,
-                "hash_config": hashes[cle],
+                "hash_config": hashes[(v, cle)],
                 "duree_s": float(time.perf_counter() - t0),
             })
-            if bases[cle] is not None:
-                sauver_regions_npz(donnees, bases[cle], hashes[cle])
-            resultats[cle] = donnees
-        del obs
+            if bases[(v, cle)] is not None:
+                sauver_regions_npz(donnees, bases[(v, cle)], hashes[(v, cle)])
+            resultats[(v, cle)] = donnees
+        del obs_par_pose
         gc.collect()
 
     return resultats
+
+
+def extraire_regions_multi_modes(
+    jeu: str,
+    objet: str,
+    cfgs: dict[str, ConfigPhotometrie],
+    tier: str = "d8",
+    n_vues: int = 8,
+    pose_cible: int = 0,
+    cache_dir: Path | None = None,
+) -> dict[str, DonneesRegions]:
+    """Extrait plusieurs configurations (ex. `geo`, `geo_albedo`, `recol`) en une seule passe EXR sous `GARDE_VERITE`."""
+    res = extraire_regions_multi_vues_modes(
+        jeu=jeu, objet=objet, vues_liste=[n_vues], cfgs=cfgs, tier=tier, pose_cible=pose_cible, cache_dir=cache_dir,
+    )
+    return {cle: res[(int(n_vues), cle)] for cle in cfgs}

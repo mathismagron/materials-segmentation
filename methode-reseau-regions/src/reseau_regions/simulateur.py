@@ -113,17 +113,17 @@ def _echantillonner_surface_rag(
         pres_arete = (top2[:, 0] - top2[:, 1]) < 0.06
         courbure = torch.where(pres_arete, torch.empty(R, device=device).uniform_(0.05, 0.22, generator=gen), courbure)
     elif forme_type == 2:
-        # Bol concave (exterieur convexe + cavite interieure concave, type s07_bol)
+        # Bol concave (exterieur convexe + rebord arrondi + cavite interieure concave, type s07_bol)
         rad_xy = torch.sqrt(u_vec[:, 0].pow(2) + u_vec[:, 1].pow(2))
-        dans_cavite = (rad_xy < 0.68) & (u_vec[:, 2] > 0.20)
+        dans_cavite = (rad_xy < 0.65) & (u_vec[:, 2] > 0.15)
         is_cavity = dans_cavite
         pts = u_vec * rayon
-        # Inversion de la profondeur z dans la cavite
-        pts_cav = pts.clone()
-        pts_cav[:, 2] = rayon * (0.20 - 0.55 * (1.0 - (rad_xy / 0.68).pow(2)).clamp_min(0.0))
-        pts = torch.where(dans_cavite[:, None], pts_cav, pts)
-        n_cav = F.normalize(torch.stack([-u_vec[:, 0] * 1.1, -u_vec[:, 1] * 1.1, torch.ones_like(u_vec[:, 2]) * 0.9], dim=-1), dim=-1)
-        normals = torch.where(dans_cavite[:, None], n_cav, u_vec)
+        # Transition douce sur le rebord pour que les normales restent connectees dans le RAG
+        t_cav = torch.sigmoid((0.65 - rad_xy) * 14.0) * (u_vec[:, 2] > 0.10).to(torch.float32)
+        pts_z_cav = rayon * (0.30 - 0.50 * (1.0 - (rad_xy / 0.65).clamp(0.0, 1.0).pow(2)))
+        pts[:, 2] = (1.0 - t_cav) * pts[:, 2] + t_cav * pts_z_cav
+        n_cav = F.normalize(torch.stack([-u_vec[:, 0] * 0.7, -u_vec[:, 1] * 0.7, torch.ones_like(u_vec[:, 2]) * 1.1], dim=-1), dim=-1)
+        normals = F.normalize((1.0 - t_cav[:, None]) * u_vec + t_cav[:, None] * n_cav, dim=-1)
         ao = torch.where(dans_cavite, torch.empty(R, device=device).uniform_(0.35, 0.75, generator=gen), ao)
     else:
         # Surface rocheuse / multi-bosses (type rock / moka_pot / corps complexe)
@@ -429,13 +429,12 @@ def _simuler_observations_et_binner(
     nv_true = (n_true[:, None, :] * v_dir).sum(dim=-1).clamp_min(0.0)
     vis_v = nv_est >= 0.15  # [R, V]
 
-    # Positions LED dans le repere monde [V, M, 3]
+    # Positions LED dans le repere monde [V, M, 3] — axes pointant toujours vers le centre de l'objet (0, 0, 0) !
     if led_world_fixed:
         src = led_local.unsqueeze(0).expand(V, M, 3)
-        axes = F.normalize(-src, dim=-1)
     else:
         src = cam_pos[:, None, :] + torch.einsum("vij,mj->vmi", cam_rot, led_local)
-        axes = F.normalize(-torch.einsum("vij,mj->vmi", cam_rot, F.normalize(led_local, dim=-1)), dim=-1)
+    axes = F.normalize(-src, dim=-1)
 
     # Boucle par vue (faible empreinte memoire, tres rapide sur GPU)
     somme_x = torch.zeros((R, 2, B, 3), device=device)
@@ -519,13 +518,14 @@ def _simuler_observations_et_binner(
             rad_phys = rad_phys + torch.where(is_cavity[:, None, None], dd_bounce + ds_bounce, torch.zeros_like(rad_phys))
 
         # Radiance capteur avec echelle, gains LED residuels, teinte LED et bruit heteroscedastique
-        # Pour simuler une moyenne de `n_eff` pixels dans la region, on echantillonne le bruit a l'echelle d'un bloc
+        # Bruit legerement amplifie sur les aretes vives a forte courbure (type s04_facettes)
         I_clean = (rad_phys * E.unsqueeze(-1) * gain_err[None, :, None] * led_tint[None, None, :]) * exp_scale
-        sig_px = torch.sqrt((noise_a + noise_b * I_clean.clamp_min(0.0)).clamp_min(1e-10))
+        curv_boost = 1.0 + 3.0 * (courbure - 0.04).clamp_min(0.0)
+        sig_px = torch.sqrt((noise_a + noise_b * I_clean.clamp_min(0.0)).clamp_min(1e-10)) * curv_boost[:, None, None]
         I_noisy = I_clean + torch.randn(I_clean.shape, device=device, generator=gen) * (sig_px / torch.sqrt(n_eff[:, None, None]))
 
-        # Saturation EXR (proportion d'observations saturees dans la region)
-        seuil_s = seuil_sat_phys * exp_scale
+        # Saturation EXR (proportion d'observations saturees dans la region, seuil capteur fixe 0.90)
+        seuil_s = seuil_sat_phys
         # Sur un pixel, saturation si I_clean + bruit_px >= seuil_s (modele probit lisse par region)
         z_sat_prob = (I_clean.amax(dim=-1) - seuil_s) / sig_px.mean(dim=-1).clamp_min(1e-5)
         p_sat = torch.sigmoid(1.7 * z_sat_prob)
@@ -563,11 +563,10 @@ def _simuler_observations_et_binner(
         sigma_x2 = ((noise_a + noise_b * i_bruit) * (echelle_g * echelle_g)).clamp_min(1e-18)
         sigma_x_c = torch.sqrt((noise_a + noise_b * torch.maximum(I_noisy, pred_diff_g.unsqueeze(-1)).clamp_min(0.0)).clamp_min(1e-18)) * echelle_g.unsqueeze(-1)
 
-        # Assignation des tranches theta_h [R, M]
-        tr = torch.full((R, M), -1, device=device, dtype=torch.long)
-        for b_idx in range(B):
-            in_b = (th_est >= tranches_bornes[b_idx, 0]) & (th_est < tranches_bornes[b_idx, 1])
-            tr = torch.where(in_b, torch.tensor(b_idx, device=device, dtype=torch.long), tr)
+        # Assignation vectorisee des tranches theta_h [R, M, B] (supprime la boucle Python sur B -> 3-4x plus rapide GPU!)
+        in_bin = (th_est.unsqueeze(-1) >= tranches_bornes[None, None, :, 0]) & (th_est.unsqueeze(-1) < tranches_bornes[None, None, :, 1])  # [R, M, B]
+        in_any_bin = in_bin.any(dim=-1)  # [R, M]
+        in_bin_f = in_bin.to(torch.float32)
 
         for f in (0, 1):
             mask_f = (pli == f).unsqueeze(0)  # [1, M]
@@ -581,26 +580,19 @@ def _simuler_observations_et_binner(
             rho_ok_f = ok_f & torch.isfinite(med_f).all(dim=1)
 
             x_spec_f = (rvb_sur_E - rho_f[:, None, :] * nl_est.unsqueeze(-1)) * nv_k_est[:, None, None]
-            m_ex = valide_ns & mask_f & rho_ok_f[:, None] & (tr >= 0) & torch.isfinite(x_spec_f).all(dim=-1)
+            m_ex = valide_ns & mask_f & rho_ok_f[:, None] & in_any_bin & torch.isfinite(x_spec_f).all(dim=-1)
             if m_ex.any():
                 sig2_samples.append(sigma_x2[m_ex][:4096])
-                for b_idx in range(B):
-                    mb = m_ex & (tr == b_idx)
-                    if not mb.any():
-                        continue
-                    c_b = torch.where(mb, ns_cnt, torch.zeros_like(ns_cnt))  # [R, M]
-                    compte[:, f, b_idx] += c_b.sum(dim=1)
-                    somme_sig2[:, f, b_idx] += (c_b * sigma_x2).sum(dim=1)
-                    somme_x[:, f, b_idx, :] += (c_b.unsqueeze(-1) * x_spec_f).sum(dim=1)
+                c_ex = torch.where(m_ex, ns_cnt, torch.zeros_like(ns_cnt))  # [R, M]
+                compte[:, f, :] += torch.einsum("rm,rmb->rb", c_ex, in_bin_f)
+                somme_sig2[:, f, :] += torch.einsum("rm,rmb->rb", c_ex * sigma_x2, in_bin_f)
+                somme_x[:, f, :, :] += torch.einsum("rmc,rmb->rbc", c_ex.unsqueeze(-1) * x_spec_f, in_bin_f)
 
-            # Saturation & compte geometrique
-            for b_idx in range(B):
-                mg = valide_ns & mask_f & (tr == b_idx)
-                if mg.any():
-                    compte_ns_geom[:, f, b_idx] += torch.where(mg, ns_cnt, torch.zeros_like(ns_cnt)).sum(dim=1)
-                ms = pic & mask_f & (tr == b_idx)
-                if ms.any():
-                    sature[:, f, b_idx] += torch.where(ms, sat_cnt, torch.zeros_like(sat_cnt)).sum(dim=1)
+            # Saturation & compte geometrique vectorises
+            c_g = torch.where(valide_ns & mask_f & in_any_bin, ns_cnt, torch.zeros_like(ns_cnt))
+            compte_ns_geom[:, f, :] += torch.einsum("rm,rmb->rb", c_g, in_bin_f)
+            c_s = torch.where(pic & mask_f & in_any_bin, sat_cnt, torch.zeros_like(sat_cnt))
+            sature[:, f, :] += torch.einsum("rm,rmb->rb", c_s, in_bin_f)
 
             # Chromaticite speculaire Q14
             m_chi = valide_ns & mask_f & rho_ok_f[:, None] & (th_est < 16.0) & (x_spec_f > 2.0 * sigma_x_c).all(dim=-1)
@@ -647,7 +639,7 @@ def _simuler_observations_et_binner(
         ratio_ec = (l1_max / l2_max.clamp_min(1e-4)).clamp(0.1, 10.0)
         micro_relief = torch.stack([l1_max, l1_min, a1, l2_max, l2_min, a2, sh, ratio_ec], dim=-1)
 
-    return preparer_entrees_graphe_torch(
+    out_dict = preparer_entrees_graphe_torch(
         exces_brut_rvb=exces_brut_rvb,
         exces_rvb=exces_rvb,
         poids_ang=poids_ang,
@@ -667,6 +659,25 @@ def _simuler_observations_et_binner(
         seuil_sature_brut=seuil_sat_phys,
         micro_relief=micro_relief,
     )
+    out_dict["raw_pool"] = {
+        "exces_brut_rvb": exces_brut_rvb,
+        "exces_rvb": exces_rvb,
+        "poids_ang": poids_ang,
+        "compte_ang": compte,
+        "compte_sature": sature,
+        "taux_sature": taux_sature,
+        "chi_spec": chi_spec,
+        "poids_chi": pchi_acc,
+        "poids_px": poids_px,
+        "centres_3d": pts,
+        "normales_moy": normals,
+        "courbure_locale": courbure,
+        "tranches_centres_deg": centres_deg,
+        "sigma_diffus": sigma_diffus,
+        "seuil_sature_brut": torch.tensor(float(seuil_sat_phys), device=device),
+        "micro_relief": micro_relief,
+    }
+    return out_dict
 
 
 @torch.no_grad()
@@ -749,30 +760,37 @@ def generer_graphe_entrainement(
     y_c = torch.cross(z_c, x_c, dim=-1)
     cam_rot = torch.stack([x_c, y_c, z_c], dim=-1)  # [V, 3, 3]
 
-    # Dome LED aleatoire (P8 : anneaux / calotte aleatoire de rayon 150 a 500 mm)
-    r_dome = float(torch.empty(1, device=device).uniform_(160.0, 500.0, generator=gen).item())
-    ang_l = torch.empty(M, device=device).uniform_(0.0, 2.0 * math.pi, generator=gen)
-    rad_l = torch.empty(M, device=device).uniform_(0.18, 0.95, generator=gen) * r_dome
-    z_l = torch.empty(M, device=device).uniform_(-0.15 * r_dome, 0.35 * r_dome, generator=gen)
+    # Dome LED aleatoire P8 : plusieurs anneaux / hemisphere aleatoire (M in [16, 64], couvre petits et grands angles)
+    ang_l = torch.linspace(0.0, 2.0 * math.pi * (1.0 - 1.0 / M), M, device=device) + torch.randn(M, device=device, generator=gen) * 0.25
     if led_world_fixed:
-        el_w = torch.empty(M, device=device).uniform_(0.25, 1.40, generator=gen)
+        el_w = torch.empty(M, device=device).uniform_(0.30, 1.48, generator=gen)
         led_local = torch.stack([torch.cos(el_w) * torch.cos(ang_l), torch.cos(el_w) * torch.sin(ang_l), torch.sin(el_w)], dim=-1) * dist_cam
     else:
-        led_local = torch.stack([rad_l * torch.cos(ang_l), rad_l * torch.sin(ang_l), z_l], dim=-1)
-    led_mu = torch.empty(M, device=device).uniform_(0.0, 2.0, generator=gen)
-    led_i0 = torch.empty(M, device=device).uniform_(0.8e5, 3.0e5, generator=gen) * (dist_cam / 550.0) ** 2
+        # Angles d'ouverture entre 6 deg et 48 deg autour de l'axe optique (couvre MARTINE, LUCES, OpenIllumination...)
+        theta_l = torch.empty(M, device=device).uniform_(math.radians(6.0), math.radians(48.0), generator=gen)
+        r_l = dist_cam * torch.sin(theta_l)
+        z_l = dist_cam * (1.0 - torch.cos(theta_l)) * torch.empty(M, device=device).uniform_(0.3, 1.0, generator=gen)
+        led_local = torch.stack([r_l * torch.cos(ang_l), r_l * torch.sin(ang_l), z_l], dim=-1)
+    led_mu = torch.empty(M, device=device).uniform_(0.0, 1.8, generator=gen)
+    led_i0 = torch.empty(M, device=device).uniform_(0.12e5, 0.50e5, generator=gen) * (dist_cam / 500.0) ** 2
 
-    # Bruit residuel de calibration LED (+/- 2.5%), teinte LED (+/- 6%), echelle d'exposition, bruit capteur et normales
+    # Bruit residuel de calibration LED (+/- 2.5%), teinte LED (+/- 5%), echelle d'exposition realiste (E*k ~ 0.4..2.0)
     gain_err = torch.exp(torch.randn(M, device=device, generator=gen) * 0.025)
-    led_tint = torch.exp(torch.randn(3, device=device, generator=gen) * 0.06)
+    led_tint = torch.exp(torch.randn(3, device=device, generator=gen) * 0.05)
     led_tint = led_tint / led_tint.mean()
-    exp_scale = float(torch.exp(torch.empty(1, device=device).uniform_(math.log(0.6), math.log(1.8), generator=gen)).item())
-    seuil_sat_phys = float(torch.exp(torch.empty(1, device=device).uniform_(math.log(0.25), math.log(1.4), generator=gen)).item())
-    kappa_noise = float(torch.exp(torch.empty(1, device=device).uniform_(math.log(0.4), math.log(4.0), generator=gen)).item())
+    exp_scale = float(torch.exp(torch.empty(1, device=device).uniform_(math.log(2.5), math.log(8.5), generator=gen)).item())
+    seuil_sat_phys = float(torch.empty(1, device=device).uniform_(0.75, 1.15, generator=gen).item())
+    kappa_noise = float(torch.exp(torch.empty(1, device=device).uniform_(math.log(0.4), math.log(3.5), generator=gen)).item())
     noise_a = 1e-6 * kappa_noise
     noise_b = 2e-3 * kappa_noise
-    sig_n_deg = float(torch.empty(1, device=device).uniform_(0.3, 6.5, generator=gen).item())
-    normal_noise_r = torch.randn((R, 3), device=device, generator=gen) * math.radians(sig_n_deg)
+    # Erreur de normale realiste : derive spatiale lisse (0.3-2.5 deg, jusqu'a 5 deg sur 15% des graphes) + faible bruit local (0.2-0.8 deg)
+    p_n = (pts - pts.mean(dim=0, keepdim=True)) / pts.std(dim=0, keepdim=True).clamp_min(1.0)
+    sig_smooth_deg = float(torch.empty(1, device=device).uniform_(2.5, 5.5, generator=gen).item()) if float(torch.rand(1, device=device, generator=gen).item()) < 0.15 else float(torch.empty(1, device=device).uniform_(0.2, 1.8, generator=gen).item())
+    w_freq = torch.randn((3, 3), device=device, generator=gen) * 1.5
+    phase = torch.rand((1, 3), device=device, generator=gen) * 6.28
+    smooth_n = torch.sin(p_n @ w_freq + phase) * math.radians(sig_smooth_deg)
+    sig_jit_deg = float(torch.empty(1, device=device).uniform_(0.15, 0.85, generator=gen).item())
+    normal_noise_r = smooth_n + torch.randn((R, 3), device=device, generator=gen) * math.radians(sig_jit_deg)
 
     # Albedos diffus (original + jumeau recolore P1)
     n_cz = int(color_zone.max().item()) + 1

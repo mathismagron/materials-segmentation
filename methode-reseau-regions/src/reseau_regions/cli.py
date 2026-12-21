@@ -26,7 +26,7 @@ from reseau_regions.evaluation import charger_verite_pose, noter_carte
 from reseau_regions.garde import GARDE_VERITE, verifier_scene_autorisee
 from reseau_regions.geometrie import calibrer_echelle_spheres
 from reseau_regions.modele import RegionPhysGNN
-from reseau_regions.photometrie import charger_regions_npz, extraire_regions_multi_modes
+from reseau_regions.photometrie import charger_regions_npz, extraire_regions_multi_vues_modes
 from reseau_regions.solveur import calibrer_seuils_hors_banc, inferer_reseau, segmenter_regions
 from reseau_regions.types import ConfigPhotometrie, ConfigSolveur, DonneesRegions
 
@@ -96,31 +96,29 @@ def cmd_extraire_caches(
         for jeu, objet, tier in toutes:
             verifier_scene_autorisee(objet)
             micro = (objet == "sneakers")
-            for v in vues:
-                if objet == "sneakers" and v != 8:
-                    continue
-                cfgs: dict[str, ConfigPhotometrie] = {}
-                for m in modes:
-                    cfgs[m] = ConfigPhotometrie(
+            vues_obj = [8] if objet == "sneakers" else list(vues)
+            cfgs: dict[str, ConfigPhotometrie] = {}
+            for m in modes:
+                cfgs[m] = ConfigPhotometrie(
+                    mode_decoupage=m,
+                    echelle_rvb=echelle_rvb,
+                    calculer_micro_pentes=micro,
+                )
+                if objet == "s03_croisement":
+                    cfgs[f"{m}_recol"] = ConfigPhotometrie(
                         mode_decoupage=m,
                         echelle_rvb=echelle_rvb,
                         calculer_micro_pentes=micro,
+                        recoloration_graine=42,
                     )
-                    if objet == "s03_croisement":
-                        cfgs[f"{m}_recol"] = ConfigPhotometrie(
-                            mode_decoupage=m,
-                            echelle_rvb=echelle_rvb,
-                            calculer_micro_pentes=micro,
-                            recoloration_graine=42,
-                        )
-                res = extraire_regions_multi_modes(
-                    jeu=jeu, objet=objet, cfgs=cfgs, tier=tier, n_vues=v, pose_cible=0, cache_dir=cache_dir,
-                )
-                for cle_m, d in res.items():
-                    h = d.meta["hash_config"]
-                    nom_f = f"regions_{jeu}_{objet}_{tier}_v{v}_{cle_m}_{h}"
-                    index["fichiers"][_cle_cache_nom(jeu, objet, tier, v, cle_m)] = nom_f
-                    print(f"[cache] {jeu}/{objet} ({tier}, V={v}, {cle_m}) -> R={d.n_regions}, E={len(d.aretes)}, {d.meta.get('duree_s', 0):.1f}s", flush=True)
+            res = extraire_regions_multi_vues_modes(
+                jeu=jeu, objet=objet, vues_liste=vues_obj, cfgs=cfgs, tier=tier, pose_cible=0, cache_dir=cache_dir,
+            )
+            for (v, cle_m), d in res.items():
+                h = d.meta["hash_config"]
+                nom_f = f"regions_{jeu}_{objet}_{tier}_v{v}_{cle_m}_{h}"
+                index["fichiers"][_cle_cache_nom(jeu, objet, tier, v, cle_m)] = nom_f
+                print(f"[cache] {jeu}/{objet} ({tier}, V={v}, {cle_m}) -> R={d.n_regions}, E={len(d.aretes)}, {d.meta.get('duree_s', 0):.1f}s", flush=True)
 
         verite_cnt = len(GARDE_VERITE.ouvertures)
     index["verite_open_count"] = verite_cnt

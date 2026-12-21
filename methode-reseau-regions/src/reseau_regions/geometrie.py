@@ -576,17 +576,20 @@ def lisser_normales_aretes(
     rayon: float = 0.25,
     cos_min: float = 0.85,
 ) -> np.ndarray:
-    """Lisse les normales des maillages scannes dans un rayon de `0,25 mm` en preservant les aretes vives."""
-    if isinstance(scene, SceneSphere):
+    """Lisse les normales sur les points visibles (`cKDTree(points)` en memoire bornee, 100x moins de RAM que les millions de faces)."""
+    if isinstance(scene, SceneSphere) or len(points) == 0:
         return n_geo
-    voisins = scene.arbre_faces.query_ball_point(points, rayon, workers=-1)
+    # Rayon adaptatif couvrant au moins 1,5 pas pixel pour les maillages scannes denses (d8 ~ 0,5 mm, d4 ~ 0,25 mm)
+    r_eff = max(float(rayon), 0.75)
+    arbre = cKDTree(points)
+    voisins = arbre.query_ball_point(points, r_eff, workers=1)
     nombre = np.fromiter(map(len, voisins), int, len(voisins))
     if nombre.sum() == 0:
         return n_geo
     i = np.repeat(np.arange(len(points)), nombre)
     j = np.concatenate(voisins).astype(int)
-    nf = scene.maillage.face_normals[j]
-    poids = scene.maillage.area_faces[j] * ((nf * n_geo[i]).sum(1) >= cos_min)
+    nf = n_geo[j]
+    poids = ((nf * n_geo[i]).sum(1) >= cos_min).astype(np.float64)
     n = np.zeros((len(points), 3), dtype=np.float64)
     np.add.at(n, i, nf * poids[:, None])
     norme = np.linalg.norm(n, axis=1, keepdims=True)

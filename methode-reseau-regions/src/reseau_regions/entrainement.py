@@ -24,27 +24,26 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from reseau_regions.modele import RegionPhysGNN, calculer_features_paires
+from reseau_regions.modele import RegionPhysGNN, calculer_features_paires, preparer_entrees_graphe_torch
 from reseau_regions.simulateur import generer_graphe_entrainement
 
 
-def _supcon_loss(z: torch.Tensor, mat_id: torch.Tensor, temp: float = 0.12) -> torch.Tensor:
-    """Perte contrastive multi-positifs supervisee sur les noeuds d'un graphe."""
+def _pairwise_cosine_loss(z: torch.Tensor, mat_id: torch.Tensor, scale: float = 8.0, bias: float = 0.45) -> torch.Tensor:
+    """Perte contrastive equilibree 50/50 sur `cos(z_i, z_j)` (plancher exact 0, calibre directement d_emb)."""
     R = z.shape[0]
     if R < 4:
         return torch.tensor(0.0, device=z.device)
-    sim = (z @ z.T) / temp  # [R, R]
+    cos_m = z @ z.T  # [R, R]
     eye = torch.eye(R, device=z.device, dtype=torch.bool)
-    pos = (mat_id.unsqueeze(1) == mat_id.unsqueeze(0)) & (~eye)
-    has_pos = pos.any(dim=1)
-    has_neg = ((mat_id.unsqueeze(1) != mat_id.unsqueeze(0)) & (~eye)).any(dim=1)
-    valid = has_pos & has_neg
-    if not valid.any():
-        return torch.tensor(0.0, device=z.device)
-    sim = sim.masked_fill(eye, -1e9)
-    log_prob = sim - torch.logsumexp(sim, dim=1, keepdim=True)
-    mean_log_pos = (log_prob * pos.to(z.dtype)).sum(dim=1) / pos.sum(dim=1).clamp_min(1).to(z.dtype)
-    return (-mean_log_pos[valid]).mean()
+    same = (mat_id.unsqueeze(1) == mat_id.unsqueeze(0)) & (~eye)
+    diff = (mat_id.unsqueeze(1) != mat_id.unsqueeze(0)) & (~eye)
+    # Logit de "meme materiau" : +inf quand cos -> 1, -inf quand cos < bias
+    logits = scale * (cos_m - bias)
+    loss_same = F.softplus(-logits[same]).mean() if same.any() else torch.tensor(0.0, device=z.device)
+    loss_diff = F.softplus(logits[diff]).mean() if diff.any() else torch.tensor(0.0, device=z.device)
+    if same.any() and diff.any():
+        return 0.5 * (loss_same + loss_diff)
+    return loss_same + loss_diff
 
 
 def _focal_bce_with_logits(
@@ -74,6 +73,95 @@ def _js_bernoulli(logits_a: torch.Tensor, logits_b: torch.Tensor) -> torch.Tenso
     return 0.5 * (kl_a + kl_b).mean()
 
 
+def _construire_superclusters_entrainement(
+    raw: dict[str, Any],
+    mat_id: torch.Tensor,
+) -> tuple[dict[str, torch.Tensor], torch.Tensor] | None:
+    """Regroupe les regions en 2 sous-clusters spatiaux par materiau pour superviser RAG-2 en haute SNR."""
+    device = mat_id.device
+    pts = raw["centres_3d"]
+    uniq_m = torch.unique(mat_id)
+    group_ids: list[torch.Tensor] = []
+    group_mats: list[int] = []
+    for m in uniq_m.tolist():
+        idx_m = torch.nonzero(mat_id == m, as_tuple=False).ravel()
+        if len(idx_m) < 6:
+            if len(idx_m) >= 2:
+                group_ids.append(idx_m)
+                group_mats.append(int(m))
+            continue
+        # Decoupe spatiale en 2 moities (reproduit les 2 moities de s02c ou poignee/bouton de moka_pot)
+        p_m = pts[idx_m]
+        axe = F.normalize(torch.randn(3, device=device), dim=-1)
+        proj = p_m @ axe
+        med = proj.median()
+        g1 = idx_m[proj <= med]
+        g2 = idx_m[proj > med]
+        if len(g1) >= 2:
+            group_ids.append(g1)
+            group_mats.append(int(m))
+        if len(g2) >= 2:
+            group_ids.append(g2)
+            group_mats.append(int(m))
+    G = len(group_ids)
+    if G < 2:
+        return None
+
+    R = mat_id.shape[0]
+    B = raw["exces_brut_rvb"].shape[2]
+    # Matrice d'incidence [G, R]
+    M_inc = torch.zeros((G, R), device=device, dtype=torch.float32)
+    for gi, idx_g in enumerate(group_ids):
+        M_inc[gi, idx_g] = 1.0
+
+    ppx = M_inc @ raw["poids_px"]  # [G]
+    centres = (M_inc @ (raw["centres_3d"] * raw["poids_px"][:, None])) / ppx.clamp_min(1.0)[:, None]
+    nm = M_inc @ (raw["normales_moy"] * raw["poids_px"][:, None])
+    normales = F.normalize(nm, dim=-1)
+    courb = (M_inc @ (raw["courbure_locale"] * raw["poids_px"])) / ppx.clamp_min(1.0)
+
+    w = raw["poids_ang"]  # [R, 2, B]
+    w_g = torch.einsum("gr,rfb->gfb", M_inc, w)
+    ex_bg = torch.einsum("gr,rfbc->gfbc", M_inc, raw["exces_brut_rvb"] * w.unsqueeze(-1)) / w_g.clamp_min(1e-6).unsqueeze(-1)
+    ex_ng = torch.einsum("gr,rfbc->gfbc", M_inc, raw["exces_rvb"] * w.unsqueeze(-1)) / w_g.clamp_min(1e-6).unsqueeze(-1)
+    c_ag = torch.einsum("gr,rfb->gfb", M_inc, raw["compte_ang"])
+    c_sg = torch.einsum("gr,rfb->gfb", M_inc, raw["compte_sature"])
+    ct = raw["compte_ang"] + raw["compte_sature"]
+    ct_g = c_ag + c_sg
+    ts_g = torch.einsum("gr,rfb->gfb", M_inc, raw["taux_sature"] * ct) / ct_g.clamp_min(1.0)
+
+    pchi = raw["poids_chi"]
+    pchi_g = torch.einsum("gr,rf->gf", M_inc, pchi)
+    chi_g = torch.einsum("gr,rfc->gfc", M_inc, raw["chi_spec"] * pchi.unsqueeze(-1)) / pchi_g.clamp_min(1e-6).unsqueeze(-1)
+
+    mr_g = None
+    if raw["micro_relief"] is not None:
+        mr = raw["micro_relief"]
+        mr_g = (M_inc @ (mr * raw["poids_px"][:, None])) / ppx.clamp_min(1.0)[:, None]
+
+    entrees_g = preparer_entrees_graphe_torch(
+        exces_brut_rvb=ex_bg,
+        exces_rvb=ex_ng,
+        poids_ang=w_g,
+        compte_ang=c_ag,
+        compte_sature=c_sg,
+        taux_sature=ts_g,
+        chi_spec=chi_g,
+        poids_chi=pchi_g,
+        tranches_centres_deg=raw["tranches_centres_deg"],
+        poids_px=ppx,
+        centres_3d=centres,
+        normales_moy=normales,
+        courbure_locale=courb,
+        aretes=torch.zeros((0, 2), device=device, dtype=torch.long),
+        longueurs_aretes=torch.zeros(0, device=device),
+        sigma_diffus=raw["sigma_diffus"],
+        seuil_sature_brut=raw["seuil_sature_brut"],
+        micro_relief=mr_g,
+    )
+    return entrees_g, torch.tensor(group_mats, device=device, dtype=torch.long)
+
+
 def calculer_perte_graphe(
     modele: RegionPhysGNN,
     g: dict[str, Any],
@@ -85,36 +173,65 @@ def calculer_perte_graphe(
     edge_blind = g["edge_blind"]
     mat_id = g["mat_id"]
 
-    # Poids plus fort sur les aretes en derive continue (faux positifs interdits sur s06b !)
-    pw = 2.2
+    # Perte d'aretes strictement equilibree 50/50 (evite l'effondrement quand les frontieres sont < 5 % des aretes !)
     if edge_diff.numel() > 0:
-        l_edge_raw = F.binary_cross_entropy_with_logits(
-            out["logit_diff"], edge_diff, pos_weight=torch.tensor(pw, device=edge_diff.device), reduction="none"
-        )
-        p = torch.sigmoid(out["logit_diff"])
-        pt = torch.where(edge_diff > 0.5, p, 1.0 - p)
-        w_e = (1.0 - pt).clamp_min(1e-4).pow(1.5) * (1.0 + 1.5 * edge_drift)
-        # Reduire la penalite sur les aretes strictement aveugles
-        w_e = w_e * (1.0 - 0.5 * edge_blind)
-        l_diff = (w_e * l_edge_raw).mean()
+        bce_raw = F.binary_cross_entropy_with_logits(out["logit_diff"], edge_diff, reduction="none")
+        w_vis = 1.0 - 0.55 * edge_blind
+        pos_m = edge_diff > 0.5
+        neg_m = ~pos_m
+        if pos_m.any() and neg_m.any():
+            l_pos = (bce_raw[pos_m] * w_vis[pos_m]).sum() / w_vis[pos_m].sum().clamp_min(1e-6)
+            w_neg = w_vis[neg_m] * (1.0 + 2.0 * edge_drift[neg_m])
+            l_neg = (bce_raw[neg_m] * w_neg).sum() / w_neg.sum().clamp_min(1e-6)
+            # Focus sur les 15 % pires faux positifs negatifs
+            k_hard = max(1, int(0.15 * int(neg_m.sum().item())))
+            l_hard = torch.topk(bce_raw[neg_m], k=k_hard).values.mean()
+            l_diff = 0.50 * l_pos + 0.35 * l_neg + 0.15 * l_hard
+        elif neg_m.any():
+            w_neg = w_vis[neg_m] * (1.0 + 2.0 * edge_drift[neg_m])
+            l_neg = (bce_raw[neg_m] * w_neg).sum() / w_neg.sum().clamp_min(1e-6)
+            k_hard = max(1, int(0.15 * int(neg_m.sum().item())))
+            l_hard = torch.topk(bce_raw[neg_m], k=k_hard).values.mean()
+            l_diff = 0.65 * l_neg + 0.35 * l_hard
+        else:
+            l_diff = bce_raw.mean()
         l_drift = F.binary_cross_entropy_with_logits(out["logit_drift"], edge_drift)
         l_blind = F.binary_cross_entropy_with_logits(out["logit_blind"], edge_blind)
     else:
         l_diff = l_drift = l_blind = torch.tensor(0.0, device=mat_id.device)
 
-    # Contraste supervise (meme materiau rassemble a travers couleurs & morceaux deconnectes)
-    l_con = _supcon_loss(out["z"], mat_id, temp=0.12) + 0.5 * _supcon_loss(out["z_loc"], mat_id, temp=0.15)
+    # Contraste cosinus equilibre (meme materiau -> cos ~ 1, different -> cos < 0.2)
+    l_con = _pairwise_cosine_loss(out["z"], mat_id, scale=8.0, bias=0.45) + 0.5 * _pairwise_cosine_loss(out["z_loc"], mat_id, scale=8.0, bias=0.45)
 
-    # Tete non locale RAG-2
+    # Tete non locale RAG-2 equilibree 50/50 (paires de regions + paires de super-clusters regroupes haute SNR !)
     nl_u, nl_v, nl_diff = g["nl_u"], g["nl_v"], g["nl_diff"]
+    l_nl = torch.tensor(0.0, device=mat_id.device)
     if nl_u.numel() > 0:
         phys_nl = calculer_features_paires(g["entrees"]["stats"], nl_u, nl_v, inclure_geo=False)
         logit_nl = modele.scorer_paires_non_locales(
             out["h0"][nl_u], out["z_loc"][nl_u], out["h0"][nl_v], out["z_loc"][nl_v], phys_nl
         )
-        l_nl = _focal_bce_with_logits(logit_nl, nl_diff, pos_weight=1.5, gamma=1.0)
-    else:
-        l_nl = torch.tensor(0.0, device=mat_id.device)
+        bce_nl = F.binary_cross_entropy_with_logits(logit_nl, nl_diff, reduction="none")
+        p_nl_m = nl_diff > 0.5
+        n_nl_m = ~p_nl_m
+        l_nl = 0.5 * (bce_nl[p_nl_m].mean() + bce_nl[n_nl_m].mean()) if (p_nl_m.any() and n_nl_m.any()) else bce_nl.mean()
+
+    raw_pool = g["entrees"].get("raw_pool")
+    if raw_pool is not None:
+        sc_res = _construire_superclusters_entrainement(raw_pool, mat_id)
+        if sc_res is not None:
+            eg, g_mats = sc_res
+            G = len(g_mats)
+            h_g, z_g = modele.encoder_local(eg["bin_feat"], eg["bin_obs"], eg["reg_feat"])
+            pa, pb = torch.triu_indices(G, G, offset=1, device=mat_id.device)
+            if pa.numel() > 0:
+                pf_g = calculer_features_paires(eg["stats"], pa, pb, inclure_geo=False)
+                logit_g = modele.scorer_paires_non_locales(h_g[pa], z_g[pa], h_g[pb], z_g[pb], pf_g)
+                tgt_g = (g_mats[pa] != g_mats[pb]).to(torch.float32)
+                bce_g = F.binary_cross_entropy_with_logits(logit_g, tgt_g, reduction="none")
+                pg_m, ng_m = tgt_g > 0.5, tgt_g <= 0.5
+                l_nl_g = 0.5 * (bce_g[pg_m].mean() + bce_g[ng_m].mean()) if (pg_m.any() and ng_m.any()) else bce_g.mean()
+                l_nl = 0.5 * l_nl + 0.5 * l_nl_g
 
     # Auxiliaire physique BRDF (ancrage de l'espace latent)
     ptgt = g["phys_target"]
@@ -126,7 +243,7 @@ def calculer_perte_graphe(
         + 0.5 * F.binary_cross_entropy_with_logits(pout[:, 5], ptgt[:, 5])
     )
 
-    # Coherence exacte par recoloration diffuse P1
+    # Coherence exacte par recoloration diffuse P1 (poids modere pour ne jamais provoquer d'effondrement trivial)
     l_recol = torch.tensor(0.0, device=mat_id.device)
     if g["entrees_recol"] is not None:
         out_r = modele(g["entrees_recol"])
@@ -134,7 +251,7 @@ def calculer_perte_graphe(
         l_recol_e = _js_bernoulli(out["logit_diff"], out_r["logit_diff"])
         l_recol = l_recol_z + 2.0 * l_recol_e
 
-    loss = 1.5 * l_diff + 0.25 * l_drift + 0.20 * l_blind + 0.65 * l_con + 0.80 * l_nl + 0.20 * l_phys + 0.80 * l_recol
+    loss = 1.8 * l_diff + 0.25 * l_drift + 0.20 * l_blind + 1.0 * l_con + 1.0 * l_nl + 0.35 * l_phys + 0.30 * l_recol
     logs = {
         "loss": float(loss.detach().item()),
         "l_diff": float(l_diff.detach().item()),
