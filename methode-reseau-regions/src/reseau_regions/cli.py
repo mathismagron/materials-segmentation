@@ -175,6 +175,22 @@ def cmd_evaluer(
                 d_sl = _charger_depuis_index(cache_dir, index, "spheres", "lambertian", "d4", v, mode)
                 d_ss = _charger_depuis_index(cache_dir, index, "spheres", "specular", "d4", v, mode)
 
+                cibles = list(SCENES_D8_HOMOG) + list(SCENES_D8_MULTI)
+                if inclure_sneakers and v == 8:
+                    cibles.append(("martine", "sneakers", "d4"))
+
+                # Pre-inference unique du reseau par (v, mode, scene) partagee entre pur neuronal et hybride
+                cache_d: dict[str, DonneesRegions] = {}
+                cache_preds: dict[str, dict[str, np.ndarray]] = {}
+                for jeu, objet, tier in cibles:
+                    d_obj = _charger_depuis_index(cache_dir, index, jeu, objet, tier, v, mode)
+                    cache_d[objet] = d_obj
+                    cache_preds[objet] = inferer_reseau(modele, d_obj, device=device)
+                    if objet == "s03_croisement":
+                        d_rec = _charger_depuis_index(cache_dir, index, jeu, objet, tier, v, f"{mode}_recol")
+                        cache_d[f"{objet}_recol"] = d_rec
+                        cache_preds[f"{objet}_recol"] = inferer_reseau(modele, d_rec, device=device)
+
                 for pvp in poids_varpro_list:
                     tag = f"v{v}_{mode}_vp{int(round(pvp * 100)):02d}"
                     cfg_base = ConfigSolveur(poids_varpro=float(pvp))
@@ -189,22 +205,19 @@ def cmd_evaluer(
                         "k_specular": cal["k_nulls"]["sphere_specular"],
                         "sep_lamb_spec": round(cal["sep_spheres_lamb_spec"], 4),
                     }
-
-                    cibles = list(SCENES_D8_HOMOG) + list(SCENES_D8_MULTI)
-                    if inclure_sneakers and v == 8:
-                        cibles.append(("martine", "sneakers", "d4"))
+                    print(f"[cal] {tag:22s} | tau={cal['tau_loc']:.3f} (min_k1={cal['tau_min_k1']:.3f}, sep_sph={cal['sep_spheres_lamb_spec']:.3f}, k_nulls={cal['k_nulls']})", flush=True)
 
                     for jeu, objet, tier in cibles:
-                        d_obj = _charger_depuis_index(cache_dir, index, jeu, objet, tier, v, mode)
-                        res = segmenter_regions(modele, d_obj, cfg_fin, device=device)
+                        d_obj = cache_d[objet]
+                        res = segmenter_regions(modele, d_obj, cfg_fin, device=device, preds_cache=cache_preds[objet])
                         predictions_cartes[f"{tag}__{objet}"] = (
                             res.carte_pixels,
                             d_obj.masque,
                             {"jeu": jeu, "objet": objet, "tier": tier, "k_pred_reg": res.n_groupes, **res.meta},
                         )
                         if objet == "s03_croisement":
-                            d_rec = _charger_depuis_index(cache_dir, index, jeu, objet, tier, v, f"{mode}_recol")
-                            res_r = segmenter_regions(modele, d_rec, cfg_fin, device=device)
+                            d_rec = cache_d[f"{objet}_recol"]
+                            res_r = segmenter_regions(modele, d_rec, cfg_fin, device=device, preds_cache=cache_preds[f"{objet}_recol"])
                             predictions_cartes[f"{tag}__{objet}_recol"] = (
                                 res_r.carte_pixels,
                                 d_rec.masque,

@@ -50,12 +50,16 @@ def _projeter_labels_sur_masque(labels_reg: np.ndarray, donnees: DonneesRegions)
     return carte
 
 
-def _regrouper_donnees_clusters(donnees: DonneesRegions, labels: np.ndarray) -> DonneesRegions:
-    """Agrege exactement les statistiques suffisantes brutes de chaque super-cluster en une region virtuelle haute SNR."""
+def _regrouper_donnees_clusters(donnees: DonneesRegions, labels: np.ndarray, cap_px: float | None = 30.0) -> DonneesRegions:
+    """Agrege exactement les statistiques suffisantes brutes de chaque super-cluster en une region virtuelle haute SNR.
+
+    Si `cap_px` est defini, ramene les comptages/precisions (`poids_px`, `poids_ang`, `compte_ang`, `compte_sature`,
+    `poids_chi`) a une taille effective canonique (<= `cap_px` pixels) tout en conservant les moyennes regroupees
+    haute SNR exactes, afin de rester strictement dans la distribution d'entrainement de `BinSetEncoder`.
+    """
     uniq, inv = np.unique(labels, return_inverse=True)
     K = len(uniq)
     n_tr = donnees.n_tranches
-    R = donnees.n_regions
 
     def sum_by_k(arr: np.ndarray) -> np.ndarray:
         a = np.asarray(arr, dtype=np.float64)
@@ -99,6 +103,15 @@ def _regrouper_donnees_clusters(donnees: DonneesRegions, labels: np.ndarray) -> 
         wm_k = sum_by_k(wm)
         mr0 = np.where(ok_m[:, None], mr, 0.0)
         mr_k = np.divide(sum_by_k(mr0 * wm[:, None]), np.maximum(wm_k, 1e-12)[:, None], out=np.full((K, mr.shape[1]), np.nan), where=(wm_k > 0)[:, None])
+
+    # Mise a l'echelle canonique des comptages (preserve exactement les moyennes haute SNR sans hors-distribution)
+    if cap_px is not None and cap_px > 0:
+        sc = np.minimum(1.0, float(cap_px) / np.maximum(poids_px, 1.0))
+        poids_px = poids_px * sc
+        w_k = w_k * sc[:, None, None]
+        c_ang_k = np.where(c_ang_k > 0, np.maximum(np.rint(c_ang_k * sc[:, None, None]), 1.0), 0.0)
+        c_sat_k = np.rint(c_sat_k * sc[:, None, None])
+        pchi_k = pchi_k * sc[:, None]
 
     return DonneesRegions(
         n_regions=K,
@@ -281,10 +294,13 @@ def _absorber_micro_eclats_clusters(
     p_diff: np.ndarray,
     cfg: ConfigSolveur,
 ) -> np.ndarray:
-    """Absorbe les micro-eclats d'arete (`<= 2` regions et `< 0,25%` aire), sauf forte signature metal/chroma Q14."""
+    """Absorbe les micro-eclats d'arete ET les micro-ilots de bord deconnectes (`<= 2` regions et `< 0,25%` aire).
+
+    Protege les petits metaux/bandes distincts par veto chromatique/saturation (`moka_pot` laiton, `s02c` 2,4 %).
+    """
+    from scipy.spatial import cKDTree
+
     lab = labels.astype(np.int32).copy()
-    if len(donnees.aretes) == 0:
-        return lab
     tot_px = float(donnees.poids_px.sum())
     seuil_px = max(float(cfg.min_px_eclat), float(cfg.min_frac_eclat) * tot_px)
 
@@ -295,48 +311,77 @@ def _absorber_micro_eclats_clusters(
     etroit = np.asarray(donnees.tranches_centres_deg) < 15.0
     ts_nar = np.asarray(donnees.taux_sature, dtype=np.float64)[:, :, etroit].mean(axis=(1, 2))
 
-    for _ in range(3):
-        K = int(lab.max()) + 1
-        if K <= 1:
-            break
+    # 1. Absorption des petits eclats connectes par arete RAG
+    if len(donnees.aretes) > 0:
+        for _ in range(3):
+            K = int(lab.max()) + 1
+            if K <= 1:
+                break
+            n_reg_k = np.bincount(lab, minlength=K)
+            px_k = np.bincount(lab, weights=donnees.poids_px, minlength=K)
+            petits = set(np.flatnonzero((n_reg_k > 0) & (n_reg_k <= cfg.max_reg_eclat) & (px_k < seuil_px)).tolist())
+            if not petits:
+                break
+
+            pchi_k = np.bincount(lab, weights=pchi_sum, minlength=K)
+            chi_k = np.zeros((K, 2), dtype=np.float64)
+            for c in range(2):
+                chi_k[:, c] = np.divide(np.bincount(lab, weights=chi_m[:, c] * pchi_sum, minlength=K), np.maximum(pchi_k, 1e-12))
+            sat_k = np.divide(np.bincount(lab, weights=ts_nar * donnees.poids_px, minlength=K), np.maximum(px_k, 1.0))
+
+            u_k, v_k = lab[donnees.aretes[:, 0]], lab[donnees.aretes[:, 1]]
+            diff = u_k != v_k
+            if not diff.any():
+                break
+            meilleur: dict[int, tuple[float, int]] = {}
+            for idx in np.flatnonzero(diff):
+                a, b = int(u_k[idx]), int(v_k[idx])
+                pd = float(p_diff[idx])
+                for src, dst in ((a, b), (b, a)):
+                    if src in petits and px_k[dst] >= px_k[src]:
+                        d_chi = float(np.linalg.norm(chi_k[src] - chi_k[dst])) if (pchi_k[src] > 8.0 and pchi_k[dst] > 8.0) else 0.0
+                        d_sat = abs(float(sat_k[src] - sat_k[dst]))
+                        if d_chi >= cfg.seuil_chi_protege or d_sat >= cfg.seuil_sat_protege:
+                            continue
+                        cur = meilleur.get(src)
+                        if cur is None or pd < cur[0]:
+                            meilleur[src] = (pd, dst)
+            if not meilleur:
+                break
+            for src, (_, dst) in meilleur.items():
+                lab[lab == src] = dst
+            _, lab = np.unique(lab, return_inverse=True)
+            lab = lab.astype(np.int32)
+
+    # 2. Absorption des micro-ilots de silhouette deconnectes du maillage (sans arete RAG vers un grand cluster)
+    K = int(lab.max()) + 1
+    if K > 1:
         n_reg_k = np.bincount(lab, minlength=K)
         px_k = np.bincount(lab, weights=donnees.poids_px, minlength=K)
-        petits = np.flatnonzero((n_reg_k > 0) & (n_reg_k <= cfg.max_reg_eclat) & (px_k < seuil_px))
-        if len(petits) == 0:
-            break
-
-        # Chromaticite et saturation moyenne par cluster pour veto metal (laiton moka_pot)
-        pchi_k = np.bincount(lab, weights=pchi_sum, minlength=K)
-        chi_k = np.zeros((K, 2), dtype=np.float64)
-        for c in range(2):
-            chi_k[:, c] = np.divide(np.bincount(lab, weights=chi_m[:, c] * pchi_sum, minlength=K), np.maximum(pchi_k, 1e-12))
-        sat_k = np.divide(np.bincount(lab, weights=ts_nar * donnees.poids_px, minlength=K), np.maximum(px_k, 1.0))
-
-        u_k, v_k = lab[donnees.aretes[:, 0]], lab[donnees.aretes[:, 1]]
-        diff = u_k != v_k
-        if not diff.any():
-            break
-        # Meilleur voisin (p_diff moyen le plus bas) pour chaque petit eclat
-        meilleur: dict[int, tuple[float, int]] = {}
-        for idx in np.flatnonzero(diff):
-            a, b = int(u_k[idx]), int(v_k[idx])
-            pd = float(p_diff[idx])
-            for src, dst in ((a, b), (b, a)):
-                if src in petits and px_k[dst] >= px_k[src]:
-                    # Veto protection petit metal distinct (ex. soupape laiton si < seuil)
-                    d_chi = float(np.linalg.norm(chi_k[src] - chi_k[dst])) if (pchi_k[src] > 8.0 and pchi_k[dst] > 8.0) else 0.0
-                    d_sat = abs(float(sat_k[src] - sat_k[dst]))
-                    if d_chi >= cfg.seuil_chi_protege or d_sat >= cfg.seuil_sat_protege:
-                        continue
-                    cur = meilleur.get(src)
-                    if cur is None or pd < cur[0]:
-                        meilleur[src] = (pd, dst)
-        if not meilleur:
-            break
-        for src, (_, dst) in meilleur.items():
-            lab[lab == src] = dst
-        _, lab = np.unique(lab, return_inverse=True)
-        lab = lab.astype(np.int32)
+        est_grand = px_k >= seuil_px
+        if est_grand.any() and (~est_grand).any():
+            # Seuls les ilots petits (<= 3 regions ou < 0.25% aire) SANS voisin RAG grand sont rattaches en 3D
+            a_voisin_grand = np.zeros(K, dtype=bool)
+            if len(donnees.aretes):
+                uk, vk = lab[donnees.aretes[:, 0]], lab[donnees.aretes[:, 1]]
+                diff = uk != vk
+                u_d, v_d = uk[diff], vk[diff]
+                a_voisin_grand[u_d[est_grand[v_d]]] = True
+                a_voisin_grand[v_d[est_grand[u_d]]] = True
+            ilots = np.flatnonzero((~est_grand) & (~a_voisin_grand) & (n_reg_k <= max(cfg.max_reg_eclat + 2, 4)))
+            if len(ilots):
+                grands_mask = est_grand[lab]
+                if grands_mask.any():
+                    pts_g = donnees.centres_3d[grands_mask]
+                    lab_g = lab[grands_mask]
+                    arbre = cKDTree(pts_g)
+                    for il in ilots.tolist():
+                        m_il = lab == il
+                        c_il = donnees.centres_3d[m_il].mean(axis=0)
+                        _, j = arbre.query(c_il)
+                        lab[m_il] = int(lab_g[int(j)])
+                    _, lab = np.unique(lab, return_inverse=True)
+                    lab = lab.astype(np.int32)
     return lab
 
 
@@ -351,7 +396,7 @@ def _rag2_non_local(
     cfg: ConfigSolveur,
     device: torch.device | str = "cpu",
 ) -> tuple[np.ndarray, float]:
-    """Fusion non locale RAG-2 sur super-clusters regroupes (re-encodage haute SNR + plongements)."""
+    """Fusion non locale RAG-2 rapide (par tours vectorises, sans plafond de 64 fusions) sur super-clusters regroupes."""
     _, lab = np.unique(labels_rag1, return_inverse=True)
     lab = lab.astype(np.int32)
     K = int(lab.max()) + 1
@@ -368,65 +413,119 @@ def _rag2_non_local(
             s_cur, w_cur = adj_score.get((a, b), (0.0, 0.0))
             adj_score[(a, b)] = (s_cur + w_e[i] * float(p_diff_aretes[i]), w_cur + w_e[i])
 
-    # Boucle de fusion agglomerative sur les K clusters (K typiquement <= 40)
     max_sc_merge = 0.0
-    for _ in range(min(K, 64)):
+    # Jusqu'a 4 tours de regroupement-reevaluation (chaque tour fusionne en lot toutes les composantes < tau_glob)
+    for _ in range(4):
         uniq, inv = np.unique(lab, return_inverse=True)
         K_cur = len(uniq)
         if K_cur <= 1:
             break
-        d_pool = _regrouper_donnees_clusters(donnees, inv)
+        d_pool = _regrouper_donnees_clusters(donnees, inv, cap_px=30.0)
         entrees_p = donnees_vers_entrees_torch(d_pool, device=device)
         modele.eval()
         h_p, z_p = modele.encoder_local(entrees_p["bin_feat"], entrees_p["bin_obs"], entrees_p["reg_feat"])
 
-        # Plongement moyen du GNN sur les regions d'origine de chaque cluster
         z_gnn_k = np.zeros((K_cur, z_reg.shape[1]), dtype=np.float64)
         for c in range(K_cur):
             m_c = inv == c
             zc = (z_reg[m_c] * donnees.poids_px[m_c, None]).sum(axis=0)
             z_gnn_k[c] = zc / max(float(np.linalg.norm(zc)), 1e-12)
 
-        # Evaluer toutes les paires (a < b)
-        paires_a, paires_b = [], []
-        for a in range(K_cur):
-            for b in range(a + 1, K_cur):
-                paires_a.append(a)
-                paires_b.append(b)
-        ua = torch.tensor(paires_a, device=device, dtype=torch.long)
-        vb = torch.tensor(paires_b, device=device, dtype=torch.long)
-        phys_p = calculer_features_paires(entrees_p["stats"], ua, vb, inclure_geo=False)
-        p_nl = torch.sigmoid(modele.scorer_paires_non_locales(h_p[ua], z_p[ua], h_p[vb], z_p[vb], phys_p)).cpu().numpy()
+        # Evaluer les paires (si K_cur > 120, limiter aux 24 plus proches en embedding pour O(K) strict)
+        if K_cur <= 120:
+            pa_arr, pb_arr = np.triu_indices(K_cur, k=1)
+        else:
+            sim = z_gnn_k @ z_gnn_k.T
+            np.fill_diagonal(sim, -2.0)
+            k_top = min(24, K_cur - 1)
+            nn_i = np.argpartition(-sim, k_top, axis=1)[:, :k_top]
+            p_set: set[tuple[int, int]] = set()
+            for a in range(K_cur):
+                for b in nn_i[a].tolist():
+                    p_set.add((a, b) if a < b else (b, a))
+            pa_arr = np.array([p[0] for p in p_set], dtype=np.int64)
+            pb_arr = np.array([p[1] for p in p_set], dtype=np.int64)
 
-        # Divergence VarPro optionnelle (ablation hybride)
+        if len(pa_arr) == 0:
+            break
+
+        # Inference par paquets sur nonlocal_head
+        p_nl_list = []
+        for s0 in range(0, len(pa_arr), 4096):
+            ua = torch.from_numpy(pa_arr[s0 : s0 + 4096]).to(device=device, dtype=torch.long)
+            vb = torch.from_numpy(pb_arr[s0 : s0 + 4096]).to(device=device, dtype=torch.long)
+            phys_p = calculer_features_paires(entrees_p["stats"], ua, vb, inclure_geo=False)
+            p_nl_list.append(torch.sigmoid(modele.scorer_paires_non_locales(h_p[ua], z_p[ua], h_p[vb], z_p[vb], phys_p)).cpu().numpy())
+        p_nl = np.concatenate(p_nl_list, axis=0)
+
         p_vp = None
         if cfg.poids_varpro > 0.0:
-            dvp = divergence_varpro_paires(d_pool, np.array(paires_a), np.array(paires_b))
+            dvp = divergence_varpro_paires(d_pool, pa_arr, pb_arr)
             p_vp = 1.0 - np.exp(-np.maximum(dvp, 0.0) / max(cfg.varpro_echelle, 1e-6))
 
-        best_sc = float("inf")
-        best_pair: tuple[int, int] | None = None
-        for idx_p, (a, b) in enumerate(zip(paires_a, paires_b)):
-            d_emb_p = 0.5 * (1.0 - float(np.clip(np.dot(z_gnn_k[a], z_gnn_k[b]), -1.0, 1.0)))
-            sc = (1.0 - cfg.poids_emb_glob) * float(p_nl[idx_p]) + cfg.poids_emb_glob * d_emb_p
-            if p_vp is not None:
-                avp = float(np.clip(cfg.poids_varpro, 0.0, 1.0))
-                sc = (1.0 - avp) * sc + avp * float(p_vp[idx_p])
-            # Si adjacents avec forte frontiere locale RAG-1, exiger un score regroupe tres bas pour lever le veto
-            key_orig = (int(uniq[a]), int(uniq[b])) if uniq[a] < uniq[b] else (int(uniq[b]), int(uniq[a]))
+        cos_ab = np.sum(z_gnn_k[pa_arr] * z_gnn_k[pb_arr], axis=1)
+        d_emb_p = 0.5 * (1.0 - np.clip(cos_ab, -1.0, 1.0))
+        scores = (1.0 - cfg.poids_emb_glob) * p_nl + cfg.poids_emb_glob * d_emb_p
+        if p_vp is not None:
+            avp = float(np.clip(cfg.poids_varpro, 0.0, 1.0))
+            scores = (1.0 - avp) * scores + avp * p_vp
+
+        # Fusion en lot par ordre croissant de score (complete-linkage souple : verifie que la paire est sous tau_glob)
+        ordre = np.argsort(scores)
+        parent = list(range(K_cur))
+
+        def find(x: int) -> int:
+            while parent[x] != x:
+                parent[x] = parent[parent[x]]
+                x = parent[x]
+            return x
+
+        n_merges = 0
+        # Maintient les membres par racine pour verifier que les paires vetoes ne fusionnent pas par transitivite
+        membres: dict[int, list[int]] = {i: [i] for i in range(K_cur)}
+        veto_set: set[tuple[int, int]] = set()
+        for a_i, b_i, sc_i in zip(pa_arr.tolist(), pb_arr.tolist(), scores.tolist()):
+            key_orig = (int(uniq[a_i]), int(uniq[b_i])) if uniq[a_i] < uniq[b_i] else (int(uniq[b_i]), int(uniq[a_i]))
             if key_orig in adj_score:
                 s_loc = adj_score[key_orig][0] / max(adj_score[key_orig][1], 1e-12)
-                if s_loc >= cfg.tau_loc and sc >= 0.65 * cfg.tau_glob:
-                    continue
-            if sc < best_sc:
-                best_sc = sc
-                best_pair = (int(uniq[a]), int(uniq[b]))
+                if s_loc >= cfg.tau_loc and sc_i >= 0.65 * cfg.tau_glob:
+                    veto_set.add((a_i, b_i))
 
-        if best_pair is None or best_sc >= cfg.tau_glob:
+        for idx_p in ordre.tolist():
+            sc = float(scores[idx_p])
+            if sc >= cfg.tau_glob:
+                break
+            a, b = int(pa_arr[idx_p]), int(pb_arr[idx_p])
+            if (a, b) in veto_set:
+                continue
+            ra, rb = find(a), find(b)
+            if ra == rb:
+                continue
+            # Verifier qu'aucune paire (ma, mb) entre les deux composantes n'est en veto
+            bloque = False
+            for ma in membres[ra]:
+                for mb in membres[rb]:
+                    p_ab = (ma, mb) if ma < mb else (mb, ma)
+                    if p_ab in veto_set:
+                        bloque = True
+                        break
+                if bloque:
+                    break
+            if bloque:
+                continue
+            if len(membres[ra]) < len(membres[rb]):
+                ra, rb = rb, ra
+            parent[rb] = ra
+            membres[ra].extend(membres[rb])
+            del membres[rb]
+            if sc > max_sc_merge:
+                max_sc_merge = sc
+            n_merges += 1
+
+        if n_merges == 0:
             break
-        if best_sc > max_sc_merge:
-            max_sc_merge = best_sc
-        lab[lab == best_pair[1]] = best_pair[0]
+        racines = np.array([find(i) for i in range(K_cur)], dtype=np.int32)
+        lab = racines[inv]
 
     _, lab_fin = np.unique(lab, return_inverse=True)
     return lab_fin.astype(np.int32), max_sc_merge
@@ -544,24 +643,44 @@ def calibrer_seuils_hors_banc(
         d_emb_sph = 0.5 * (1.0 - float(np.dot(zl, zs) / max(np.linalg.norm(zl) * np.linalg.norm(zs), 1e-12)))
         sep_spheres = (1.0 - cfg0.poids_emb_glob) * p_nl_sph + cfg0.poids_emb_glob * d_emb_sph
 
-    # Recherche sur grille fine du seuil minimal qui assure K = 1 sur TOUS les objets nulls reels
-    grille = np.linspace(0.28, 0.85, 58)
-    tau_min_ok = 0.55
-    for tau in grille:
-        cfg_t = replace(cfg0, tau_loc=float(tau), tau_glob=float(tau))
-        tous_un = True
+    # Recherche dichotomique sur [0.05, 0.85] (garantit K = 1 sur rock, sphere_lambertian et sphere_specular)
+    def _est_k1_partout(tau_val: float) -> bool:
+        cfg_t = replace(cfg0, tau_loc=float(tau_val), tau_glob=float(tau_val))
         for nom, d in objets_null:
-            res = segmenter_regions(modele, d, cfg_t, device=device, preds_cache=preds_null[nom])
-            if res.n_groupes != 1:
-                tous_un = False
-                break
-        if tous_un:
-            tau_min_ok = float(tau)
-            break
+            preds = preds_null[nom]
+            d_vp = divergence_varpro_paires(d, d.aretes[:, 0], d.aretes[:, 1]) if (cfg_t.poids_varpro > 0.0 and len(d.aretes) > 0) else None
+            lab1, _ = _rag1_agglomeration(
+                d.n_regions, d.aretes, d.longueurs_aretes,
+                preds["p_diff"], preds["p_drift"], preds["p_blind"], preds["z"], d.poids_px, d_vp, cfg_t,
+            )
+            lab1 = _absorber_micro_eclats_clusters(lab1, d, preds["p_diff"], cfg_t)
+            k1 = int(len(np.unique(lab1)))
+            if k1 == 1:
+                continue
+            if k1 > 400:
+                return False
+            lab2, _ = _rag2_non_local(modele, d, lab1, preds["z"], preds["p_diff"], preds["p_blind"], cfg_t, device=device)
+            if int(len(np.unique(lab2))) != 1:
+                return False
+        return True
 
-    # Marge de securite moderee (+0.05) plafonnee sous la separation reelle des deux spheres de calibration
-    plafond = max(tau_min_ok + 0.02, min(0.80, sep_spheres - 0.06))
-    tau_final = float(min(max(tau_min_ok + 0.05, 0.38), plafond))
+    lo, hi = 0.05, 0.85
+    if not _est_k1_partout(hi):
+        tau_min_ok = hi
+    elif _est_k1_partout(lo):
+        tau_min_ok = lo
+    else:
+        for _ in range(9):
+            mid = 0.5 * (lo + hi)
+            if _est_k1_partout(mid):
+                hi = mid
+            else:
+                lo = mid
+        tau_min_ok = float(hi)
+
+    # Marge de securite moderee (+0.04) plafonnee sous la separation reelle des deux spheres de calibration
+    plafond = max(tau_min_ok + 0.02, min(0.80, sep_spheres - 0.05))
+    tau_final = float(min(max(tau_min_ok + 0.04, 0.12), plafond))
 
     # Verification finale des K sur les objets nulls au seuil retenu
     cfg_fin = replace(cfg0, tau_loc=tau_final, tau_glob=tau_final)
