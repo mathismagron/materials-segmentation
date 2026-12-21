@@ -23,25 +23,33 @@ calendrier jusqu'au 2027-01-26.
 
 ## État au 2026-12-21
 
-**E085 jalon 1, photométrie dense P8, calibration quantiles + sphères et RAG-1 anti-fuite** (branche
-`feat/e085-phys-dense`, `59` tests verts, `verite_open_count = 0`, `plate`, `straw_hat` et S30 bloqués dès l'import,
-aucun GPU loué, métriques exactes `donnees.evaluation` sur `gt_annote = (gt > 0) & (gt < 255)` sans filtre `purete`).
-Calibrée uniquement sur `martine/rock` d8 et les deux sphères MARTINE (`lambertian`, `specular`, `spheres_separees = 1,0`,
-échelle RVB dynamique P8), la chaîne `E085_m1b` progresse nettement sur `E084` :
+**E085 jalon 1b, divergence symétrique invariante en taille, plafond additif `lam[b]` et calibration stricte sur sphères**
+(branche `feat/e085-phys-dense`, `59` tests verts, `verite_open_count = 0`, `plate`, `straw_hat` et S30 bloqués dès
+l'import, 0 USD GPU, métriques exactes `donnees.evaluation` sur `gt_annote = (gt > 0) & (gt < 255)` sans filtre
+`purete`). Calibrée uniquement sur `martine/rock` d8 et les deux sphères MARTINE (`lambertian` et `specular`), la
+chaîne `E085_m1f` corrige la séparation stricte des sphères (`spheres_separees = 1,0` sur `8/8` configurations
+uniquement par la divergence réelle du solveur `sep_glob > max(tau_loc, tau_glob)` sans repli `ratio_pic`) et
+l'inflation de `tau_glob` par les lambeaux rasants de silhouette sur `rock` :
 
-- À `V = 8`, la variante `A` sans albédo atteint `ARI moy = 0,640`, `mIoU = 0,751`, `mSym = 0,621`, `F1_b1 = 0,491` sur
-  les `6` scènes multi-matériaux (contre `0,453` pour `E084c D` sur `gt_annote`), dont `s01` (`K = 2/2`, `ARI = 0,962`,
-  `0,977` en `D`), `s06a` (`ARI = 0,880`, `mIoU = 0,840`, les 5 classes entre `0,710` et `0,954`), `s02c` (`K = 2/2`,
-  `ARI = 0,736`, `0,797` et `bande = 0,681` en `D`) et `moka_pot` réel (`mIoU = 0,903`, `laiton = 0,986`, et `mIoU =
-  0,949`, `alu = 0,928`, `plastique = 0,942`, `laiton = 0,979` en `B`). Recoloration `s03` validée en `C` (`K = 3/3`,
-  `|Delta ARI| = 0,0058`).
-- À une vue (`V = 1`), la variante `A` sans albédo atteint `ARI moy = 0,377`, `mIoU = 0,547`, `mSym = 0,446`, avec
-  `5/5` témoins homogènes à `K = 1/1` (`rock`, `s04`, `s06b`, deux sphères), `s07_bol` à `K = 2/2, ARI = 0,960, mSym =
-  0,980` (`0,967` en `B`/`D`), `moka_pot` réel à `ARI = 0,752, mIoU = 0,923` (`alu = 0,942`, `plastique = 0,855`,
-  `laiton = 0,972`), et `s01` à `ARI = 0,842` en `C`.
-- Limites ouvertes du jalon 1 : `tau_glob = 7,51` à `V = 8` (tiré par un îlot de bord déconnecté sur `rock`) effondre
-  `s07_bol` à `V = 8` (`K = 1/2`), `s03` reste à `0,612..0,622`, et le palier micro-relief d4 (`sneakers`) reste à
-  lancer (jalon 2).
+- À `V = 8`, la variante `D` atteint **`ARI moy = 0,763`, `mIoU = 0,829`, `mSym = 0,645`, `F1_b1 = 0,523`** sur les 6
+  scènes multi-matériaux (plancher par scène `>= 0,644`, contre `0,453` pour `E084c D` et `0,640` pour `E085_m1b A`),
+  avec **`5/5` témoins homogènes à `K = 1/1`** (`rock`, `s04`, `s06b`, deux sphères), `s01 = 0,972` (`K = 2/2`,
+  `F1_b1 = 0,875`, `F1_b2 = 0,936`), `s03 = 0,854` (`K = 3/3`, `mSym = 0,864`, et `0,935` en `C`), `s02c = 0,682`
+  (`F1_b1 = 0,867`, `0,724` et `K = 2/2` en `A`), `s06a = 0,755` (`0,894` et `mIoU = 0,852` en `A`, `0,880` en `B`),
+  `s07_bol = 0,673` (`K = 2/2`, `mSym = 0,829`, débloqué sur les 4 variantes) et `moka_pot = 0,644` (`alu = 0,909`,
+  `plastique = 0,787`, et `laiton = 0,986` en `A`/`C`). La variante `B` sans albédo atteint `ARI moy = 0,708`,
+  `mIoU = 0,796`, `mSym = 0,646` avec `5/5` homogènes `K = 1/1`.
+- À une vue (`V = 1`), la variante `D` atteint **`ARI moy = 0,480`, `mIoU = 0,617`, `mSym = 0,520`** avec **`5/5`
+  témoins homogènes à `K = 1/1`** (`s07_bol = 0,964 [K = 2/2, mSym = 0,982, F1_b1 = 0,796]`, `s01 = 0,794` et `0,884`
+  en `B`, `s03 = 0,757`, `s06a = 0,436` et `0,473` en `B`, `moka_pot laiton = 0,972`). La variante `B` sans albédo
+  atteint `ARI moy = 0,383`, `mIoU = 0,571` avec `5/5` homogènes `K = 1/1`.
+- Limites ouvertes après le jalon 1b : la sur-segmentation fine sur `moka_pot` (`K = 7..12/3`) et `s06a` (`K = 8/5`)
+  limite `mSym`, la recoloration `s03` reste instable sur `B`/`C`/`D` (`|Delta ARI| = 0,033` en `A`, `0,278..0,287` en
+  `B`/`D`), et le palier micro-relief d4 (`sneakers`, jalon 2) + cohérence 3D multi-vues (jalon 3) suivent immédiatement.
+
+**E085 jalon 1 (`E085_m1b`, `d13177e`)**, photométrie dense P8, calibration quantiles + sphères et RAG-1 anti-fuite :
+`V = 8 A` sans albédo `ARI = 0,640`, `mIoU = 0,751`, `mSym = 0,621`, `V = 1 A` `ARI = 0,377`, `5/5` homogènes `K = 1/1`
+à `V = 1`. Remplacé par le jalon 1b (`E085_m1f`) ci-dessus.
 
 **[E084, fusion RAG bi-étage et VarPro sur régions denses 2 mm](e084-fusion-regions-denses.md)** (pivot post-E083,
 voie A de S30, variantes `A` à `D`, `57` tests verts, `0` lecture de `verite/`, `plate` et `straw_hat` fermés).

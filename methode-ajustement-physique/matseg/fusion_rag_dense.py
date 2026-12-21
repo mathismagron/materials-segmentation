@@ -547,6 +547,20 @@ def _estimer_contexte(st: dict, d: DonneesRegions, aretes: np.ndarray, cfg: Conf
         rb = (diff2[calme] / v_b[calme])
         if rb.size >= 10:
             lam[b] = max(1e-2, float(np.median(rb)) / MEDIANE_KHI2_1)
+    # Borne lam[b] sur les tranches etroites par le fond diffus : sur une sphere miroir, 100 % des pixels de [0, 4 deg]
+    # sont brillants, le jitter speculaire appartient au terme multiplicatif rel_tranche[b], pas au bruit additif.
+    large = ~etroit
+    lam_diffus = float(np.median(lam[large])) if large.any() else float(np.median(lam))
+    lam = np.where(etroit, np.minimum(lam, 2.5 * max(lam_diffus, 1.0)), lam)
+    for b in range(n_b):
+        ok_b = deux[:, b]
+        if int(ok_b.sum()) < 10:
+            continue
+        with np.errstate(invalid="ignore", divide="ignore"):
+            diff2 = (m[ok_b, 0, b] - m[ok_b, 1, b]) ** 2
+            v_b = np.broadcast_to(var[ok_b, b, None], diff2.shape)
+            ma_b = 0.5 * (np.abs(m[ok_b, 0, b]) + np.abs(m[ok_b, 1, b]))
+        fini = np.isfinite(diff2) & np.isfinite(v_b) & (v_b > 0) & np.isfinite(ma_b)
         # 2. Jitter multiplicatif empirique gamma[b] sur toute tranche portant un signal brillant (metaux brosses inclus)
         brill = fini & (ma_b > 2.0 * np.sqrt(lam[b] * v_b))
         if int(brill.sum()) >= 10:
@@ -616,31 +630,34 @@ def _divergence(a: dict, b: dict, ctx: _Contexte) -> dict[str, np.ndarray]:
         s = np.stack([a["S"], b["S"]])
         ca = np.stack([a["ca"], b["ca"]])
         m_brut = s / w[..., None]
-        wp = w[0] + w[1]
         mut = (w[:, :, 0] > 0).all(0) & (w[:, :, 1] > 0).all(0)
         lam = ctx.lam[None, :]  # [1, B]
         rel_b = ctx.rel_tranche[None, :, None]  # [1, B, 1]
-        k2_base = (PLANCHER_ABS ** 2) * lam[..., None] + (ctx.k_diff_scene ** 2)
+        k2_base = (PLANCHER_ABS ** 2) * lam[..., None] + (ctx.k_diff_scene ** 2)  # [1, B, 1]
+        s0 = np.sqrt(np.maximum(k2_base, 1e-12))
         # Physique BRDF passive : f_spec >= 0. Borne les queues negatives extremes (crevasses/ombres) sans toucher au bruit normal (+/- 2 sigma).
         m_plancher = -np.maximum(
-            1.5 * np.sqrt(k2_base[None, :, None, :, :]),
+            1.5 * s0[None, :, None, :, :],
             2.0 * np.sqrt(lam[None, :, None, :, None] / np.maximum(w[..., None], 1e-6)),
         )
         m = np.maximum(m_brut, m_plancher)
         s_eff = np.where(w[..., None] > 0, m * w[..., None], 0.0)
-        mp = (s_eff[0] + s_eff[1]) / wp[..., None]
-        wt = wp.sum(1)
-        mt = _z((s_eff[0].sum(1) + s_eff[1].sum(1)) / wt[..., None])
-        k2_joint = k2_base + (rel_b * mt) ** 2
-        # En modele disjoint, chaque groupe porte sa propre variance multiplicative (un mat m=0 n'herite pas du jitter d'un brillant)
         m_grp = _z(s_eff.sum(2) / np.maximum(w.sum(2), 1e-300)[..., None])  # [2, N, B, 3]
-        k2_disj = k2_base[None, ...] + (rel_b[None, ...] * m_grp) ** 2
+        k2_disj = k2_base[None, ...] + (rel_b[None, ...] * m_grp) ** 2  # [2, N, B, 3]
+        # Modele conjoint symetrique : m_sym et precision bornee par k2_joint garantissent l'invariance exacte
+        # vis-a-vis du rapport de tailles W0/W1 tout en preservant le point milieu lineaire BRDF sur les bords mixtes.
+        m_sym = 0.5 * (np.abs(m_grp[0]) + np.abs(m_grp[1]))
+        k2_joint = k2_base + (rel_b * m_sym) ** 2  # [N, B, 3]
+        v_obs = lam[None, :, None, :, None] / np.maximum(w[..., None], 1e-300)  # [2, N, 2, B, 3]
+        prec = np.where(w[..., None] > 0, 1.0 / (v_obs + k2_disj[:, :, None, :, :]), 0.0)
+        prec_sum = np.maximum(prec[0] + prec[1], 1e-300)
+        mp = (prec[0] * _z(m[0]) + prec[1] * _z(m[1])) / prec_sum
+        v_eff_p = (prec[0] ** 2 * _z(v_obs[0]) + prec[1] ** 2 * _z(v_obs[1])) / (prec_sum ** 2)
         acc = np.zeros((2, n))
         for ftr, fte in ((0, 1), (1, 0)):
             y = m[:, :, fte]
-            vte = lam[None, ...] / w[:, :, fte]
-            s2d = (vte + lam[None, ...] / w[:, :, ftr])[..., None] + k2_disj
-            s2j = (vte + lam[None, ...] / wp[None, :, ftr])[..., None] + k2_joint[None, ...]
+            s2d = v_obs[:, :, fte] + v_obs[:, :, ftr] + k2_disj
+            s2j = v_obs[:, :, fte] + v_eff_p[None, :, ftr] + k2_joint[None, ...]
             dl = _nll(y - mp[None, :, ftr], s2j, nu) - _nll(y - m[:, :, ftr], s2d, nu)
             acc += np.where(mut[None, ..., None], dl, 0.0).sum((2, 3))
         # Repli mono-pli sur les tranches etroites (< 15 deg), et sur toutes les tranches si aucun bin 2-plis (V=1).
@@ -654,7 +671,7 @@ def _divergence(a: dict, b: dict, ctx: _Contexte) -> dict[str, np.ndarray]:
             for f in (0, 1):
                 mf = (~mut) & elig_mono & (w[0, :, f] > 0) & (w[1, :, f] > 0) & (ca[0, :, f] >= min_ca_m) & (ca[1, :, f] >= min_ca_m)
                 if mf.any():
-                    s2m = (lam / w[0, :, f] + lam / w[1, :, f])[..., None] + k2_joint
+                    s2m = v_obs[0, :, f] + v_obs[1, :, f] + k2_joint
                     zm = np.abs(m[0, :, f] - m[1, :, f]) / np.sqrt(s2m)
                     dm = 0.5 * _phi(np.maximum(zm - 1.0, 0.0), nu)
                     mono_acc += np.where(mf[..., None], dm, 0.0).sum((1, 2))
@@ -663,13 +680,14 @@ def _divergence(a: dict, b: dict, ctx: _Contexte) -> dict[str, np.ndarray]:
             for fa, fb in ((0, 1), (1, 0)):
                 mc = (~mut) & (~mono_any) & elig_mono & (w[0, :, fa] > 0) & (w[1, :, fb] > 0) & (ca[0, :, fa] >= min_ca_m) & (ca[1, :, fb] >= min_ca_m)
                 if mc.any():
-                    s2c = (lam / w[0, :, fa] + lam / w[1, :, fb])[..., None] + k2_joint
+                    s2c = v_obs[0, :, fa] + v_obs[1, :, fb] + k2_joint
                     zc_m = np.abs(m[0, :, fa] - m[1, :, fb]) / np.sqrt(s2c)
                     dm_c = 0.5 * _phi(np.maximum(zc_m - 1.0, 0.0), nu)
                     mono_acc += np.where(mc[..., None], dm_c, 0.0).sum((1, 2))
                     mono_any |= mc
-        ncel = mut.sum(1) * 6.0 + mono_any.sum(1) * 3.0
-        d_ang = np.where(ncel > 0, (acc.max(0) + mono_acc) / np.sqrt(np.maximum(ncel, 1.0)), np.nan)
+        # Normalisation symetrique : 2 groupes * 6 cellules = 12 par tranche 2-plis, 3 par tranche mono-pli
+        ncel = mut.sum(1) * 12.0 + mono_any.sum(1) * 3.0
+        d_ang = np.where(ncel > 0, (acc.sum(0) + mono_acc) / np.sqrt(np.maximum(ncel, 1.0)), np.nan)
         ca_sum = ca.sum(2)
         vu_ang = mut | mono_any
         ev_ang = np.minimum((ca_sum[0] * vu_ang).sum(1), (ca_sum[1] * vu_ang).sum(1))
@@ -1189,9 +1207,20 @@ def _absorber_aveugles(comp: _Composantes, ctx: _Contexte) -> int:
             return True
         if (comp.stats["px"][c] < cfg.min_pixels_composante) and not est_fort(c):
             return True
-        # A V=1, un ilot de bord deconnecte sans observation dans les tranches etroites ni arete n'est pas comparable
-        if not comp.adj[c] and comp.stats["px"][c] < 0.005 * total_px and comp.stats["nt"][c, :, ctx.etroit].sum() < cfg.min_obs_region:
-            return True
+        # Un ilot de silhouette purement rasant (< 0.8 % de l'aire sur maillage dense, non sature, non conducteur,
+        # < 0.5 % d'observations dans le coeur speculaire < 8 deg) ne porte aucune signature speculaire propre :
+        # typiquement un lambeau de bord coupe par cos_discontinuite ou attache par quelques aretes d'ombre rasant.
+        if comp.stats["px"][c] < 0.005 * total_px and not comp.adj[c]:
+            if comp.stats["nt"][c, :, ctx.etroit].sum() < cfg.min_obs_region:
+                return True
+        if total_px >= 5000.0 and ctx.tres_etroit.any() and comp.stats["px"][c] < 0.008 * total_px:
+            nt_tot_c = float(comp.stats["nt"][c].sum())
+            if nt_tot_c >= 100.0:
+                nt_coeur_c = float(comp.stats["nt"][c, :, ctx.tres_etroit].sum())
+                ns_etr_c = float(comp.stats["ns"][c, :, ctx.etroit].sum()) if ctx.etroit.any() else 0.0
+                p_cond_c = float(comp.stats["ps"][c] / max(comp.stats["pw"][c], 1e-300)) if comp.stats["pw"][c] > 0 else 0.0
+                if ns_etr_c <= 0.0 and p_cond_c < 0.5 and (nt_coeur_c / nt_tot_c) < 0.005:
+                    return True
         return False
 
     total_px = float(comp.stats["px"][comp.actif].sum())
@@ -1496,14 +1525,14 @@ def _dissoudre_coutures(
             if regs_c.size == 0:
                 continue
             part_interieur = float((~est_bord[regs_c]).mean())
-            if part_interieur >= 0.15:
+            if part_interieur >= 0.25:
                 continue
             vois = sorted(adj_len[c].items(), key=lambda kv: -kv[1])
             if len(vois) < 2:
                 continue
             (a, la), (b, lb) = vois[0], vois[1]
             tot_l = sum(v for _, v in vois)
-            if tot_l <= 0.0 or (la + lb) < 0.80 * tot_l or lb < 0.20 * tot_l:
+            if tot_l <= 0.0 or (la + lb) < 0.75 * tot_l or lb < 0.15 * tot_l:
                 continue
             if st_cls["px"][a] < st_cls["px"][c] or st_cls["px"][b] < st_cls["px"][c]:
                 continue
@@ -1742,7 +1771,7 @@ def _preparer(donnees: DonneesRegions, cfg: ConfigFusion) -> dict[str, Any]:
     }
 
 
-def fusionner_regions(donnees: DonneesRegions, cfg: ConfigFusion, *, affiner_pixels: bool = False) -> ResultatFusion:
+def fusionner_regions(donnees: DonneesRegions, cfg: ConfigFusion, *, affiner_pixels: bool = True) -> ResultatFusion:
     """Fusion RAG-1 locale puis RAG-2 non locale. K est estime (P4), tout point du masque est etiquete (Q16)."""
     prep = _preparer(donnees, cfg)
     st, aretes, longueurs, ctx = prep["st"], prep["aretes"], prep["longueurs"], prep["ctx"]
@@ -1838,7 +1867,7 @@ def fusionner_regions(donnees: DonneesRegions, cfg: ConfigFusion, *, affiner_pix
     if donnees.carte_regions is not None:
         carte = _projeter(labels, np.asarray(donnees.carte_regions), donnees.masque)
         if affiner_pixels and k >= 2 and donnees.px_hit_y is not None and donnees.px_hit_x is not None and donnees.px_spec_etroit is not None:
-            carte = _affiner_pixels_bord(carte, labels, k, st_cls, donnees, ctx, aretes)
+            carte = _affiner_pixels_bord(carte, labels, k, st_cls, donnees, ctx, aretes, est_cls=est_cls, infos_cls=infos_cls)
 
     diagnostics = {
         "variante": cfg.variante_albedo,
@@ -1898,7 +1927,7 @@ def _absorber_eclats_aretes(
     if k < 2 or aretes.shape[0] == 0:
         return labels, 0
     total_px = float(st["px"].sum())
-    seuil_px = max(float(ctx.cfg.min_pixels_composante), 0.0015 * total_px)
+    seuil_px = max(float(ctx.cfg.min_pixels_composante), 0.002 * total_px)
     plancher_sat = float(donnees.meta.get("seuil_sature_brut", 0.0)) if isinstance(donnees.meta, dict) else 0.0
     n_abs = 0
     while k >= 2:
@@ -1919,7 +1948,7 @@ def _absorber_eclats_aretes(
         bouge = False
         for c in range(k - 1, -1, -1):
             regs_c = np.flatnonzero(labels == c)
-            if regs_c.size == 0 or regs_c.size > 3:
+            if regs_c.size == 0:
                 continue
             if float(st_cls["px"][c]) >= seuil_px:
                 continue
@@ -1928,12 +1957,14 @@ def _absorber_eclats_aretes(
             vois = sorted(adj_len[c].items(), key=lambda kv: -kv[1])
             if not vois:
                 continue
-            # Protege les veritables petites pieces en metal colore (Q14, ex. soupape laiton)
+            # Protege les veritables petites pieces en metal colore (Q14, ex. soupape laiton : signal speculaire positif)
             g_c = {cle: v[c] for cle, v in st_cls.items()}
             vp_c = _varpro_groupe(
                 g_c, centres_t, ctx.cfg, plancher_sat=plancher_sat, chi_led_ref=chi_led_scene, tranches_bornes=bornes
             )
-            if vp_c["est_conducteur"] and float(vp_c["chroma"]) >= 0.35:
+            spec_pos_c = float(st_cls["S"][c, :, ctx.etroit].sum()) > 0.0 if ctx.etroit.any() else True
+            cw_c = float(st_cls["cw"][c].sum())
+            if vp_c["est_conducteur"] and float(vp_c["chroma"]) >= 0.35 and spec_pos_c and cw_c >= 2.0:
                 continue
             # Absorbe dans le voisin adjacent le plus compatible
             cands = np.array([v for v, _ in vois], dtype=np.int64)
@@ -1958,13 +1989,17 @@ def _affiner_pixels_bord(
     d: DonneesRegions,
     ctx: _Contexte,
     aretes: np.ndarray,
-    n_passes: int = 4,
-    beta_potts: float = 0.65,
+    n_passes: int = 2,
+    beta_potts: float = 0.08,
+    est_cls: np.ndarray | None = None,
+    infos_cls: list[dict[str, Any]] | None = None,
 ) -> np.ndarray:
-    """Affinage pixel-a-pixel strictement borne aux regions de frontiere entre classes (K >= 2, zero effet si K == 1).
+    """Affinage pixel-a-pixel strictement borne aux frontieres identifiables en coeur speculaire (K >= 2, zero effet si K == 1).
 
     Brise le plafond geometrique des regions de 2 mm sur les bandes fines (`s02c_bande`) et les transitions nettes
-    sans creer ni detruire aucune classe. En variantes A/B, n'utilise que la photometrie (zero albedo).
+    sans creer ni detruire aucune classe, ni eroder les pieces minces (Potts faible + porte d'identifiabilite par paire :
+    une frontiere purement chromatique entre conducteurs comme alu/laiton est laissee intacte).
+    En variantes A/B, n'utilise que la photometrie (zero albedo).
     """
     if k < 2 or aretes.shape[0] == 0 or d.carte_regions is None:
         return carte
@@ -1972,15 +2007,63 @@ def _affiner_pixels_bord(
     bords_e = lu != lv
     if not bords_e.any():
         return carte
+
+    # Modeles par classe sur le coeur speculaire (< 8 deg, repli < 15 deg) en espace variance-stabilise asinh
+    et = ctx.tres_etroit if ctx.tres_etroit.any() else ctx.etroit
+    if not et.any():
+        return carte
+    w_cls = st_cls["W"][:, :, et].sum(axis=(1, 2))  # [K]
+    s_cls = st_cls["S"][:, :, et].sum(axis=(1, 2))  # [K, 3]
+    mu_cls = np.where(w_cls[:, None] > 0, s_cls / np.maximum(w_cls, 1e-300)[:, None], np.nan)
+    ns_cls = st_cls["ns"][:, :, et].sum(axis=(1, 2))
+    nt_cls = st_cls["nt"][:, :, et].sum(axis=(1, 2))
+    sat_cls = np.where(nt_cls > 0, ns_cls / np.maximum(nt_cls, 1e-300), 0.0)
+    lam_etr = float(np.median(ctx.lam[et]))
+    rel_etr = float(np.median(ctx.rel_tranche[et]))
+    k2_etr = (PLANCHER_ABS ** 2) * lam_etr + (ctx.k_diff_scene ** 2)
+    s0_etr = math.sqrt(max(k2_etr, 1e-12))
+    ratio_etr = rel_etr / s0_etr
+    u_cls = np.where(np.isfinite(mu_cls), np.arcsinh(ratio_etr * np.maximum(mu_cls, -1.5 * s0_etr)) / max(ratio_etr, 1e-12), np.nan)
+
+    # Porte d'identifiabilite par paire : ne deplace les pixels que si le modele univarie (< 8 deg + sat) distingue
+    # reellement c1 et c2 (evite d'eroder une frontiere purement chromatique entre deux conducteurs, ex. laiton/alu).
+    paires_ok: set[tuple[int, int]] = set()
+    for e in np.flatnonzero(bords_e):
+        c1, c2 = int(lu[e]), int(lv[e])
+        paire = (min(c1, c2), max(c1, c2))
+        if paire in paires_ok:
+            continue
+        if est_cls is not None and infos_cls is not None:
+            # Deux conducteurs dont au moins un est colore (laiton/or vs alu/acier) : frontiere portee par chi_spec
+            if bool(est_cls[c1]) and bool(est_cls[c2]):
+                ch1 = float(infos_cls[c1].get("chroma", 0.0))
+                ch2 = float(infos_cls[c2].get("chroma", 0.0))
+                if max(ch1, ch2) >= SEUIL_CHROMA:
+                    continue
+        sat_sep = abs(float(sat_cls[c1]) - float(sat_cls[c2])) >= 0.15
+        u_sep = (
+            np.isfinite(u_cls[c1]).all()
+            and np.isfinite(u_cls[c2]).all()
+            and float(np.linalg.norm(u_cls[c1] - u_cls[c2]) / (math.sqrt(3.0) * s0_etr)) >= 1.5
+        )
+        if sat_sep or u_sep:
+            paires_ok.add(paire)
+    if not paires_ok:
+        return carte
+
     reg_bord = np.zeros(labels_reg.size, dtype=bool)
-    reg_bord[aretes[bords_e, 0]] = True
-    reg_bord[aretes[bords_e, 1]] = True
-    # Classes voisines autorisees par region de bord (sa propre classe + ses voisines directes)
     vois_cls: list[set[int]] = [{int(labels_reg[r])} for r in range(labels_reg.size)]
     for e in np.flatnonzero(bords_e):
-        u, v = int(aretes[e, 0]), int(aretes[e, 1])
-        vois_cls[u].add(int(labels_reg[v]))
-        vois_cls[v].add(int(labels_reg[u]))
+        u_r, v_r = int(aretes[e, 0]), int(aretes[e, 1])
+        cu, cv = int(labels_reg[u_r]), int(labels_reg[v_r])
+        if (min(cu, cv), max(cu, cv)) not in paires_ok:
+            continue
+        reg_bord[u_r] = True
+        reg_bord[v_r] = True
+        vois_cls[u_r].add(cv)
+        vois_cls[v_r].add(cu)
+    if not reg_bord.any():
+        return carte
 
     hy = np.asarray(d.px_hit_y, dtype=np.int64)
     hx = np.asarray(d.px_hit_x, dtype=np.int64)
@@ -1993,18 +2076,6 @@ def _affiner_pixels_bord(
     if not sel_px.any():
         return carte
 
-    # Modeles par classe sur le coeur speculaire (< 8 deg, repli < 15 deg) pour un contraste net sur bandes fines
-    et = ctx.tres_etroit if ctx.tres_etroit.any() else ctx.etroit
-    if not et.any():
-        return carte
-    w_cls = st_cls["W"][:, :, et].sum(axis=(1, 2))  # [K]
-    s_cls = st_cls["S"][:, :, et].sum(axis=(1, 2))  # [K, 3]
-    mu_cls = np.where(w_cls[:, None] > 0, s_cls / np.maximum(w_cls, 1e-300)[:, None], np.nan)
-    ns_cls = st_cls["ns"][:, :, et].sum(axis=(1, 2))
-    nt_cls = st_cls["nt"][:, :, et].sum(axis=(1, 2))
-    sat_cls = np.where(nt_cls > 0, ns_cls / np.maximum(nt_cls, 1e-300), 0.0)
-    lam_etr = float(np.median(ctx.lam[et]))
-    rel_etr = float(np.median(ctx.rel_tranche[et]))
     lab_cls = None
     if px_lab is not None and "lw" in st_cls:
         lw_c = st_cls["lw"]
@@ -2020,11 +2091,13 @@ def _affiner_pixels_bord(
     nu = float(ctx.cfg.nu_student)
     n_b_px = idx_b.size
 
-    # Cout unitaire data[m, c] (>= 0, nul a l'accord exact) pour chaque pixel de bord m et chaque classe c
+    # Cout unitaire data[m, c] (>= 0, nul a l'accord exact) en espace lineaire BRDF symetrique
+    # (preserve le point milieu lineaire exact sur les bandes fines comme s02c_bande, sans vol de bord).
     cout = np.full((n_b_px, k), np.inf, dtype=np.float64)
-    ok_spec = np.isfinite(spec_b).all(axis=1) & (w_b > 0)
+    ok_spec = np.isfinite(spec_b).all(axis=1) & (w_b >= 2.0)
+    spec_pos = np.where(ok_spec[:, None], np.maximum(spec_b, -1.5 * s0_etr), 0.0)
+    var_m_px = lam_etr / np.maximum(w_b, 1e-6)[:, None] + k2_etr + (rel_etr * spec_pos) ** 2
     for c in range(k):
-        # Seuls les pixels dont la region touche la classe c peuvent la recevoir
         autorise = np.fromiter((c in vois_cls[int(r)] for r in regs_b), dtype=bool, count=n_b_px)
         if not autorise.any():
             continue
@@ -2032,23 +2105,14 @@ def _affiner_pixels_bord(
         if np.isfinite(mu_cls[c]).all():
             a_spec = autorise & ok_spec
             if a_spec.any():
-                var_c = (
-                    lam_etr / np.maximum(w_b[a_spec], 1e-6)[:, None]
-                    + (PLANCHER_ABS**2) * lam_etr
-                    + (ctx.k_diff_scene**2)
-                    + (rel_etr * mu_cls[c][None, :]) ** 2
-                )
-                z_c = (spec_b[a_spec] - mu_cls[c][None, :]) / np.sqrt(np.maximum(var_c, 1e-12))
+                z_c = (spec_pos[a_spec] - mu_cls[c][None, :]) / np.sqrt(np.maximum(var_m_px[a_spec], 1e-12))
                 dc[a_spec] += _phi(z_c, nu).mean(axis=1)
         elif sat_cls[c] > 0.30:
-            # Classe entierement saturee (miroir) : un pixel non sature paie une penalite au lieu d'un cout nul gratuit
             a_non_sat = autorise & ok_spec & (sat_b < 0.05)
             if a_non_sat.any():
                 dc[a_non_sat] += 2.0
-        # Terme de saturation pixel
-        var_s = np.maximum(sat_cls[c] * (1.0 - sat_cls[c]), PLANCHER_SATURE**2) + 0.04
-        dc[autorise] += 0.5 * ((sat_b[autorise] - sat_cls[c]) ** 2) / var_s
-        # Terme d'albedo borne (uniquement C/D, pondere par (1 - q_spec) pour ne jamais dominer un reflet net)
+        # Terme de saturation pixel a variance symetrique (evite qu'une classe saturee a 50 % vole les pixels non satures)
+        dc[autorise] += 0.5 * ((sat_b[autorise] - sat_cls[c]) ** 2) / 0.04
         if lab_b is not None and lab_cls is not None and np.isfinite(lab_cls[c]).all():
             a_lab = autorise & np.isfinite(lab_b).all(axis=1)
             if a_lab.any():
@@ -2058,9 +2122,12 @@ def _affiner_pixels_bord(
         cout[autorise, c] = dc[autorise]
 
     out = carte.copy()
+    # Ne deplace un pixel que s'il dispose d'un vrai signal speculaire/saturation (ou albedo en C/D)
+    a_signal = ok_spec | (sat_b > 0.05) | (lab_b is not None)
+    if not a_signal.any():
+        return out
     h, w_img = out.shape
     masque = d.masque if d.masque is not None else (out >= 0)
-    # 4-voisins precalcules dans la grille image
     y_up = np.maximum(ys_b - 1, 0)
     y_dn = np.minimum(ys_b + 1, h - 1)
     x_lt = np.maximum(xs_b - 1, 0)
@@ -2071,7 +2138,6 @@ def _affiner_pixels_bord(
     m_rt = (xs_b + 1 < w_img) & masque[ys_b, x_rt]
 
     for _ in range(n_passes):
-        # Compte les 4 voisins de chaque classe pour le lissage de Potts
         lu_n = out[y_up, xs_b]
         ld_n = out[y_dn, xs_b]
         ll_n = out[ys_b, x_lt]
@@ -2085,11 +2151,10 @@ def _affiner_pixels_bord(
                 + (m_rt & (lr_n == c)).astype(np.float64)
             )
             energie[:, c] -= beta_potts * meme
-        nouv = np.argmin(energie, axis=1).astype(np.int32)
+        nouv = np.where(a_signal, np.argmin(energie, axis=1).astype(np.int32), out[ys_b, xs_b])
         if np.array_equal(out[ys_b, xs_b], nouv):
             break
         out[ys_b, xs_b] = nouv
-    # Garantit la couverture 100 % sur masque (Q16)
     if d.masque is not None:
         out[~d.masque] = -1
     return out
@@ -2239,21 +2304,30 @@ def calibrer_seuils_hors_banc(
         if ok:
             break
         dernier_echec = (tau_loc, tau_glob)
-        # Releve tau_glob en priorite pour absorber les ilots disjoints sans gonfler tau_loc sur une unique arete isolee
-        tau_glob *= PAS_CALIBRATION
-        if echec_local and tau_glob > 1.35 * tau_loc:
-            tau_loc *= math.sqrt(PAS_CALIBRATION)
-        elif tau_glob > 1.8 * tau_loc:
-            tau_loc *= math.sqrt(PAS_CALIBRATION)
-        tau_glob = max(tau_glob, tau_loc)
+        if echec_local:
+            # Frontiere bloquee par veto local : relever directement tau_loc sans sur-gonfler tau_glob
+            tau_loc *= PAS_CALIBRATION
+            tau_glob = max(tau_glob, tau_loc)
+        else:
+            # Ilots disjoints (RAG-2) : relever tau_glob en priorite
+            tau_glob *= PAS_CALIBRATION
+            if tau_glob > 1.8 * tau_loc:
+                tau_loc *= math.sqrt(PAS_CALIBRATION)
+            tau_glob = max(tau_glob, tau_loc)
         poids_albedo = min(cfg0.poids_albedo, 0.25 * tau_loc)
 
-    # Un pas de bissection entre le dernier echec et le premier succes pour serrer sans sur-calibrer
+    # Bissection entre le dernier echec et le premier succes, puis serrage de tau_glob au strict necessaire
     if dernier_echec is not None and ok:
         mid_loc = 0.5 * (dernier_echec[0] + tau_loc)
         mid_glob = max(0.5 * (dernier_echec[1] + tau_glob), mid_loc)
         if _verifier_k1(mid_loc, mid_glob)[0]:
             tau_loc, tau_glob = mid_loc, mid_glob
+    if ok and tau_glob > 1.15 * tau_loc:
+        for fac in (0.70, 0.85):
+            cand_g = max(tau_loc, fac * tau_glob)
+            if cand_g < tau_glob - 1e-6 and _verifier_k1(tau_loc, cand_g)[0]:
+                tau_glob = cand_g
+                break
 
     tau_loc *= MARGE_CALIBRATION
     tau_glob = max(tau_glob * MARGE_CALIBRATION, tau_loc)
@@ -2267,6 +2341,7 @@ def calibrer_seuils_hors_banc(
     poids_albedo = min(cfg0.poids_albedo, 0.25 * tau_loc)
 
     separation = nan
+    ratio_pic_out = nan
     separees = nan
     if donnees_spheres is not None and len(donnees_spheres) == 2:
         (c0, s0), (c1, s1) = contextes[1], contextes[2]
@@ -2274,7 +2349,6 @@ def calibrer_seuils_hors_banc(
             rel = None
             if c0.echelle_relief is not None and c1.echelle_relief is not None:
                 rel = np.maximum(c0.echelle_relief, c1.echelle_relief)
-            # Compare les deux spheres sur leur lobe speculaire (< 15 deg) avec tolerance relative moyenne
             rel_sp = 0.5 * (c0.rel_tranche + c1.rel_tranche)
             ctx = _Contexte(
                 replace(cfg0, variante_albedo="A", tau_loc=tau_loc, tau_glob=tau_glob), c0.etroit, c0.tres_etroit,
@@ -2286,18 +2360,18 @@ def calibrer_seuils_hors_banc(
             g0 = {c: s0[c].sum(0, keepdims=True) for c in cles}
             g1 = {c: s1[c].sum(0, keepdims=True) for c in cles}
             sep_glob = float(_divergence(g0, g1, ctx)["total"][0])
-            # Mesure aussi le rapport de pic speculaire sur la tranche la plus etroite (< 8 deg)
             b0 = c0.tres_etroit if c0.tres_etroit.any() else c0.etroit
             if b0.any():
                 w0_s = g0["W"][0, :, b0].sum()
                 w1_s = g1["W"][0, :, b0].sum()
                 m0_s = float(g0["S"][0, :, b0].sum() / max(w0_s * 3.0, 1e-9)) if w0_s > 0 else 0.0
                 m1_s = float(g1["S"][0, :, b0].sum() / max(w1_s * 3.0, 1e-9)) if w1_s > 0 else 0.0
-                ratio_pic = (max(m0_s, m1_s) + 1.0) / (min(max(m0_s, 0.0), max(m1_s, 0.0)) + 1.0)
+                ratio_pic_out = (max(m0_s, m1_s) + 1.0) / (min(max(m0_s, 0.0), max(m1_s, 0.0)) + 1.0)
             else:
-                ratio_pic = 1.0
-            separation = max(sep_glob, ratio_pic)
-            separees = 1.0 if (sep_glob > tau_loc or ratio_pic >= 3.0) else 0.0
+                ratio_pic_out = 1.0
+            # Verification stricte par la divergence reelle du solveur contre max(tau_loc, tau_glob) (sans repli ratio_pic)
+            separation = sep_glob
+            separees = 1.0 if (np.isfinite(sep_glob) and sep_glob > max(tau_loc, tau_glob)) else 0.0
             if separees < 1.0:
                 warnings.warn("les deux spheres de calibration ne sont pas separees par les seuils retenus",
                               stacklevel=2)
@@ -2311,5 +2385,6 @@ def calibrer_seuils_hors_banc(
         "max_global": m_glob,
         "iterations": float(iterations),
         "separation_spheres": separation,
+        "ratio_pic_spheres": ratio_pic_out,
         "spheres_separees": separees,
     }

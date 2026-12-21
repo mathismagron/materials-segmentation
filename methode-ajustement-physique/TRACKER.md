@@ -1767,6 +1767,38 @@ qui sont propres à cette méthode.
   à `V = 8` (`K = 1/2`), améliorer `s03` et `s02c` (`IoU_bande >= 0,80`), puis lancer le jalon 2 (`--micro-pentes`
   multi-échelles sur `sneakers` d4) et le jalon 3 (cohérence 3D multi-vues et scripts Vulcan).
 
+### 2026-12-21. E085 jalon 1b, divergence symétrique invariante en taille, plafond additif `lam[b]` et séparation stricte des sphères
+
+- Branche `feat/e085-phys-dense` (suite de `d13177e`).
+- Diagnostic physique et correctifs dans `matseg/fusion_rag_dense.py` et `matseg/e080_fusion_regions.py` :
+  - Dans `_estimer_contexte`, plafonnement de la surdispersion additive `lam[b]` sur les tranches étroites par `2,5` fois
+    la médiane des tranches larges (`lam[0]` passe de `407,5` à `23,5` sur `sphere_specular`), afin que le jitter
+    multiplicatif spéculaire soit porté par `rel_tranche[b]` et non par le plancher additif.
+  - Dans `_divergence`, modèle conjoint symétrique en espace linéaire BRDF (`m_sym = 0,5 * (|m_0| + |m_1|)`, précision
+    bornée `1 / (v_obs + k2_disj)` et somme symétrique `(acc.sum(0) + mono_acc) / sqrt(12 * mut + 3 * mono)`),
+    garantissant l'invariance exacte vis-à-vis du rapport d'aires `W0 / W1`.
+  - Dans `_absorber_aveugles`, absorption des lambeaux rasants de silhouette sur maillage dense (`px < 0,8 %`, non
+    saturés, non conducteurs, part d'observations `< 8 deg` inférieure à `0,5 %`), supprimant l'îlot fantôme de `rock`.
+  - Dans `calibrer_seuils_hors_banc`, relèvement direct de `tau_loc` en cas de veto local + serrage de `tau_glob`, et
+    correction du critère `spheres_separees` (`sep_glob > max(tau_loc, tau_glob)` uniquement, sans repli `ratio_pic`, les
+    deux indicateurs `separation_spheres` et `ratio_pic_spheres` étant journalisés séparément).
+  - Activation de `_affiner_pixels_bord` par défaut avec variance linéaire symétrique, Potts faible (`0,08`) et porte
+    d'identifiabilité par paire protégeant les frontières chromatiques entre conducteurs. Correction de la permutation
+    RVB linéaire dans `verifier_recoloration_s03` (suppression de la division par l'échelle MARTINE sur scène synthétique).
+- Exécution gelée `E085_m1f` (`runs/E085_m1f/`, `59/59` tests verts, `verite_open_count = 0`, 100 % Q16, 0 USD GPU) :
+  - **Calibration (`8/8` `spheres_separees = 1,0` strict, 0 avertissement)** : `V = 1` `geo` `2,55 / 2,86` (`sep = 5,58`),
+    `geo_albedo` `2,71 / 3,05` (`sep = 5,43`), `V = 8` `geo` `3,77 / 3,77` (`sep = 4,69`), `geo_albedo` `3,69 / 4,10`
+    (`sep = 4,97`).
+  - **`V = 8` (6 scènes multi-matériaux)** : `D` atteint **`ARI = 0,763`, `mIoU = 0,829`, `mSym = 0,645`, `F1_b1 = 0,523`**
+    (plancher `0,644`, `5/5` homogènes `K = 1/1`), `B` sans albédo atteint `ARI = 0,708`, `mIoU = 0,796`, `mSym = 0,646`
+    (`5/5` homogènes `K = 1/1`), `C` atteint `0,704` (`s03 = 0,935`), `A` sans albédo atteint `0,661` (`s06a = 0,894`,
+    `mIoU = 0,852`). `s07_bol` est débloqué sur les 4 variantes (`K = 2/2`, `ARI = 0,667..0,673`, `mSym = 0,829`).
+  - **`V = 1` (6 scènes multi-matériaux)** : `D` atteint **`ARI = 0,480`, `mIoU = 0,617`, `mSym = 0,520`** (`5/5`
+    homogènes `K = 1/1`, `s07_bol = 0,964`, `s01 = 0,794`, `s03 = 0,757`, `moka_pot laiton = 0,972`), `B` sans albédo
+    atteint `0,383` (`5/5` homogènes `K = 1/1`, `s01 = 0,884`).
+- Reste à faire : jalon 2 (`--micro-pentes` multi-échelles + harmoniques `O(2)` sur `sneakers` d4 avec calibration
+  appariée `rock --micro-pentes`) et jalon 3 (cohérence 3D multi-vues P7, test multi-bancs P8, scripts Vulcan).
+
 ## Expériences
 
 Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont appris sur Blender est dans
@@ -1855,6 +1887,7 @@ Les sorties de E001 à E006 ont été supprimées le 2026-12-11. Ce qu'elles ont
 | E083 | 2026-12-20 | La mise en commun angulaire sur régions de 2 mm améliore-t-elle la segmentation à K inconnu ? | Verdict `PIVOT` (`a40d40d`) : `IoU*_bande = 0,786`, `IoU*_laiton = 0,986`, `F1` frontières doublé sur `s01`/`s03`, mais k-means global perd `s02c` et excès brut échoue sur `s04` et `moka_pot` |
 | E084 | 2026-12-21 | La photométrie corrigée P8 et la fusion RAG bi-étage sur régions 2 mm lèvent-elles les 3 verrous d'E083 ? | Oui (`E084b D` `7f00574` : `ARI = 0,537`, `mIoU = 0,727`, `s03 = 0,930`, `s02c bande = 0,671`, `s06a or = 0,946`, `moka_pot V = 1 : K = 3/3, mIoU = 0,903`, `laiton = 1,000`, et `E084c A` `3983e53` : `moka_pot V = 8` sans albédo `mIoU = 0,954`). Limites : `s01 V = 8` (`K = 1`), 2 éclats sur `s04` (`mIoU = 0,999`) |
 | E085 (jalon 1) | 2026-12-21 | Calibration par quantiles et sphères, saturation censurée, jitter métaux et RAG-1 anti-fuite lèvent-ils `s01 V=8`, `s06a`, `s04` et `V=1` ? | Oui en grande partie (`E085_m1b` : `V=8 A` sans albédo `ARI = 0,640, mIoU = 0,751, mSym = 0,621`, `s01 = 0,962..0,977`, `s06a A = 0,880`, `moka_pot B mIoU = 0,949`, `s02c D bande = 0,681`, `V=1 A` `ARI = 0,377` avec `5/5` homogènes `K = 1/1`, `s07_bol V=1 = 0,967`, `moka_pot V=1 A = 0,752`). Limite ouverte : `tau_glob = 7,51` à `V=8` effondre `s07_bol V=8` (`K=1/2`) |
+| E085 (jalon 1b) | 2026-12-21 | Plafond additif `lam[b]`, divergence symétrique invariante en taille et absorption des lambeaux rasants lèvent-ils `spheres_separees` strict et `s07_bol V=8` ? | Oui (`E085_m1f` : `8/8` `spheres_separees = 1,0` strict sans repli `ratio_pic`, `V=8 D` **`ARI = 0,763, mIoU = 0,829, mSym = 0,645`** avec `5/5` homogènes `K=1/1` et plancher `>= 0,644`, `V=8 B` sans albédo `0,708`, `s06a A = 0,894`, `s03 C = 0,935`, `s07_bol V=8` débloqué `K=2/2` partout, `V=1 D` `ARI = 0,480` avec `5/5` homogènes `K=1/1`) |
 
 Gabarit d'une fiche :
 
@@ -6661,6 +6694,41 @@ les plaques, graine + 1 sur les surfaces). Aucune chaîne ne reçoit K.
   `moka_pot` et `V = 1`. Suite immédiate : comprendre et corriger l'îlot de bord déconnecté sur `rock` V8 (qui gonfle
   `tau_glob` à `7,51` et casse `s07_bol` à `V = 8` ainsi que la stabilité de `s03`), puis activer et enrichir
   `--micro-pentes` sur `sneakers` d4 (jalon 2) et porter la cohérence 3D multi-vues + scripts Vulcan (jalon 3).
+
+### E085 (jalon 1b). Divergence symétrique invariante en taille, plafond additif `lam[b]` et séparation stricte des sphères
+
+- Question ou hypothèse : plafonner la surdispersion additive `lam[b]` des tranches étroites par le fond diffus, rendre
+  le modèle conjoint de `_divergence` exactement symétrique et invariant vis-à-vis du rapport d'aires `W0 / W1`, absorber
+  les lambeaux rasants de silhouette (`< 0,5 %` d'observations `< 8 deg`) et corriger la boucle de calibration permet-il
+  d'obtenir `spheres_separees = 1,0` strict (`sep_glob > max(tau_loc, tau_glob)` sans repli `ratio_pic`) tout en
+  débloquant `s07_bol` à `V = 8` et en améliorant la moyenne multi-matériaux ?
+- Auteur et branche : `feat/e085-phys-dense` (suite de `d13177e`).
+- Données : mêmes scènes d8 et sphères MARTINE que `E085 (jalon 1)`, `plate`, `straw_hat` et S30 bloqués (`verite_open_count = 0`).
+- Commandes exactes (depuis `methode-ajustement-physique/`, `$env:MATERIALS_SEG_DATA = "D:\materials-seg-data"`) :
+  - `uv run pytest tests/test_photometrie_dense.py tests/test_fusion_rag_dense.py tests/test_e080_eval.py tests/test_e080_integration.py -q`
+  - `uv run python -u -m matseg.e080_fusion_regions calibrer --sortie runs/E085_m1f --cache-dir runs/E085_cache_v3 --vues 1 8 --variantes A B C D`
+  - `uv run python -u -m matseg.e080_fusion_regions predire --sortie runs/E085_m1f --cache-dir runs/E085_cache_v3 --vues 1 8 --variantes A B C D`
+  - `uv run python -u -m matseg.e080_fusion_regions noter --sortie runs/E085_m1f --vues 1 8 --variantes A B C D`
+  - `uv run python -u -m matseg.e080_fusion_regions recoloration --sortie runs/E085_m1f --cache-dir runs/E085_cache_v3 --vues 8 --variantes A B C D`
+- Sorties : `runs/E085_m1f/{calibration.json,predictions_manifest.json,notes.json,recoloration_s03_v8.json}`.
+- Résultats mesurés (2026-12-21, `donnees.evaluation` sur `gt_annote` sans `purete`, couverture Q16 = `1,000`, `verite_open_count = 0`, 0 USD GPU) :
+  - **Calibration stricte (8/8 `spheres_separees = 1,0`, 0 avertissement)** :
+    - `V = 1` : `geo` `tau_loc = 2,546, tau_glob = 2,864, sep = 5,582` (`ratio_pic = 3,683`), `geo_albedo` `tau_loc = 2,709, tau_glob = 3,047, sep = 5,432` (`ratio_pic = 3,662`).
+    - `V = 8` : `geo` `tau_loc = 3,772, tau_glob = 3,772, sep = 4,694` (`ratio_pic = 3,436`), `geo_albedo` `tau_loc = 3,694, tau_glob = 4,104, sep = 4,966` (`ratio_pic = 3,423`).
+  - **6 scènes multi-matériaux à `V = 8`** :
+    - `D` : **`ARI = 0,763`, `mIoU = 0,829`, `mSym = 0,645`, `F1_b1 = 0,523`** (`5/5` homogènes `K = 1/1`, plancher `0,644` : `s01 = 0,972 [K=2/2, F1=0,875]`, `s03 = 0,854 [K=3/3, mSym=0,864]`, `s02c = 0,682 [F1=0,867]`, `s06a = 0,755 [or=0,852]`, `s07_bol = 0,673 [K=2/2, mSym=0,829]`, `moka_pot = 0,644 [alu=0,909, plastique=0,787]`).
+    - `B` (sans albédo) : **`ARI = 0,708`, `mIoU = 0,796`, `mSym = 0,646`, `F1_b1 = 0,502`** (`5/5` homogènes `K = 1/1`, `s01 = 0,968`, `s03 = 0,858 [K=3/3]`, `s02c = 0,730 [bande=0,595]`, `s06a = 0,880 [mIoU=0,849]`, `s07_bol = 0,668 [K=2/2]`, `moka_pot = 0,142`).
+    - `C` : `ARI = 0,704`, `mIoU = 0,819`, `mSym = 0,625`, `F1_b1 = 0,506` (`s03 = 0,935`, `s02c = 0,716 [K=2/2]`, `moka_pot laiton = 0,986`).
+    - `A` (sans albédo) : `ARI = 0,661`, `mIoU = 0,811`, `mSym = 0,644`, `F1_b1 = 0,484` (**`s06a = 0,894 [mIoU=0,852, F1=0,773]`**, `s02c = 0,724 [K=2/2, F1=0,850]`, `s07_bol = 0,667 [K=2/2]`, `moka_pot laiton = 0,986`).
+  - **6 scènes multi-matériaux à `V = 1`** :
+    - `D` : **`ARI = 0,480`, `mIoU = 0,617`, `mSym = 0,520`, `F1_b1 = 0,284`** (`5/5` homogènes `K = 1/1`, `s07_bol = 0,964 [K=2/2, mSym=0,982, F1=0,796]`, `s01 = 0,794`, `s03 = 0,757`, `s06a = 0,436`, `moka_pot laiton = 0,972`).
+    - `B` (sans albédo) : **`ARI = 0,383`, `mIoU = 0,571`, `mSym = 0,464`** (`5/5` homogènes `K = 1/1`, `s01 = 0,884`, `s07_bol = 0,964`, `s06a = 0,473`).
+  - **Recoloration `s03_croisement` (`V = 8`)** : `A` `K = 5/5, |Delta ARI| = 0,0332` (`ari_orig_vs_recol = 0,909`), `B` `K = 3/3, 0,858 -> 0,580`, `C` `0,935 -> 0,758`, `D` `K = 3/3, 0,854 -> 0,567` (non validée, `<= 0,02` non atteint sur `E085_m1f`).
+- Conclusion et suite : net gain de `+0,123` ARI à `V = 8` (`0,640 -> 0,763`, plancher `0,644`), `+0,103` ARI à `V = 1`
+  (`0,377 -> 0,480`), séparation stricte des sphères validée sur `8/8` configurations et `5/5` témoins homogènes
+  `K = 1/1` en `B` et `D` aux deux régimes. Enchaîner directement sur le jalon 2 (`--micro-pentes` multi-échelles +
+  harmoniques `O(2)` sur `sneakers` d4 avec calibration appariée `rock --micro-pentes`) et le jalon 3 (cohérence 3D
+  multi-vues P7, test P8 multi-bancs et scripts Vulcan hors ligne).
 
 ## Bibliographie
 

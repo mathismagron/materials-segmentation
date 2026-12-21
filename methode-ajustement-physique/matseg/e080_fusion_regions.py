@@ -1488,9 +1488,8 @@ def verifier_recoloration_s03(
             loin = valide_ns & (ob["theta_h"] >= cfg_ref.seuil_diffus_deg)
             rho_v, _, ok_r = _estimer_diffus_et_rebond(rvb64 / E_s[..., None], nl_s, loin, cfg_ref.min_led_diffus, False)
             rho_safe = np.where(ok_r[:, None], rho_v, 0.0)
-            ech_arr = np.asarray(echelle_rvb if echelle_rvb is not None else (1.0, 1.0, 1.0), dtype=np.float64)
-            rho_phys = rho_safe * ech_arr[None, :]
-            rho_perm = rho_phys[:, [1, 2, 0]] / np.maximum(ech_arr[None, :], 1e-9)
+            # Sur le banc de synthese (sRGB lineaire deja equilibre), la permutation (R,G,B)->(G,B,R) conserve exactement la luminance
+            rho_perm = rho_safe[:, [1, 2, 0]]
             delta_diff = (rho_perm - rho_safe)[:, None, :] * (E_s * nl_s)[..., None]
             rvb_new = np.maximum(rvb64 + delta_diff, 0.0).astype(np.float32)
             ob_r = dict(ob, rvb=rvb_new)
