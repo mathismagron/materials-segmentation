@@ -99,6 +99,7 @@ class ConfigSolveur:
     plancher_alb_diffusion: float = 0.12
     raffiner_corridor_px: bool = True
     corridor_mm: float = 3.0
+    file_locale_complete: bool = False  # E006, en attente de validation sur le banc
 
 
 @dataclass

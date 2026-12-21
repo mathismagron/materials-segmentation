@@ -117,9 +117,8 @@ def simuler(scene: dict, alpha: torch.Tensor, vues: int, graine: int) -> Donnees
     )
 
 
-def mesurer(modele: RegionPhysGNN, donnees: DonneesRegions, vues: int, verite: np.ndarray) -> dict:
-    tau = SEUILS[vues]
-    resultat = segmenter_regions(modele, donnees, ConfigSolveur(tau_loc=tau, tau_glob=tau))
+def mesurer(modele: RegionPhysGNN, donnees: DonneesRegions, cfg: ConfigSolveur, verite: np.ndarray) -> dict:
+    resultat = segmenter_regions(modele, donnees, cfg)
     labels = resultat.labels_regions
     if labels.shape != verite.shape or (labels < 0).any():
         raise ValueError("Couverture incomplète des régions")
@@ -161,16 +160,17 @@ def bilan(essais: list[dict]) -> dict:
 
 
 @torch.inference_mode()
-def campagne(modele: RegionPhysGNN) -> dict:
+def campagne(modele: RegionPhysGNN, file_complete: bool) -> dict:
     essais = []
     for graine in range(40001, 40025):
         scene = dispositif(graine)
-        for vues in SEUILS:
+        for vues, tau in SEUILS.items():
+            cfg = ConfigSolveur(tau_loc=tau, tau_glob=tau, file_locale_complete=file_complete)
             for base in BASES:
                 def noter(nom: str, ecart: float) -> dict:
                     alpha, verite = profil(nom, base, ecart)
                     donnees = simuler(scene, alpha, vues, graine)
-                    return mesurer(modele, donnees, vues, verite)
+                    return mesurer(modele, donnees, cfg, verite)
 
                 constant = noter("constant", 0.0)
                 for ecart in ECARTS:
@@ -192,14 +192,16 @@ def campagne(modele: RegionPhysGNN) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--telecharger", action="store_true", help="Récupérer les poids publics si absents.")
+    parser.add_argument("--file-complete", action="store_true", help="Tester la variante E006 de RAG-1.")
     args = parser.parse_args()
     torch.set_num_threads(2)
     with GARDE_VERITE:
         modele = charger_modele(args.telecharger)
-        rapport = campagne(modele)
+        rapport = campagne(modele, args.file_complete)
     rapport.update(sha256=SHA256, torch=torch.__version__, seuils=SEUILS,
                    verite_open_count=len(GARDE_VERITE.ouvertures))
-    sortie = Path("runs/E005/contraste.json")
+    rapport["file_locale_complete"] = args.file_complete
+    sortie = Path("runs") / ("E006" if args.file_complete else "E005") / "contraste.json"
     sortie.parent.mkdir(parents=True, exist_ok=True)
     sortie.write_text(json.dumps(rapport, indent=2, allow_nan=False), encoding="utf-8")
     print(f"Résultats dans {sortie}")

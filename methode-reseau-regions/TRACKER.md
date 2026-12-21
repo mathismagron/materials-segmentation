@@ -9,8 +9,12 @@ Ce fichier suit les questions, decisions, experiences, journal et prochaines eta
 - [x] **S3 (Phases 1 a 4d).** Quel gain apporte l'hybridation explicite (affinites neuronales + divergence VarPro/Student-t4) par rapport au reseau purement neuronal ? En Phase 2 (E002), l'hybride `vp = 0,35` gagnait `+0,123` (`0,806` contre `0,683`). Des Phase 3 (E003/E003b) et en Phase 4/4d (E004c/E004e), le **reseau purement neuronal sans VarPro (`vp = 0,0`) domine nettement l'hybride** (`E004e 1,4 mm` : **`0,930` / `mIoU = 0,934` / `mSym = 0,934`** contre `0,702` en hybride).
 - [x] **S4 (Phases 3 et 4).** L'ajout des canaux de micro-pentes multi-echelles F1-4 (aveugles a la couleur) permet-il de segmenter `sneakers` en `d4` (`ARI >= 0,55`, `mIoU >= 0,50`, `mSym >= 0,40`, classe `255` exclue) tout en gardant `rock` avec `--micro-pentes` a `K = 1/1` ? **Double bilan honnete** : (1) en Phase 4 (E004c), le couplage courbure-amplitude et anisotropie des cretes dans le simulateur V4.5 et la calibration appariee sur `rock_mr` ferment completement la reserve A (**`rock_mr` atteint `K = 1/1` des `min_k1 = 0,050`, `tau = 0,248` identique a `rock`**), (2) mais sans modele vision pre-entraine (`0` DINOv2, `0 Go` EXR), la marge sur `rock_mr` attenue la sensibilite F1-4 sur `sneakers` d4 (`ARI = 0,133` a `1,4 mm` et `0,229` a `2,0 mm`, contre `0,328` en E003 quand `rock_mr` se coupait en `K = 2..3`). La cible `sneakers >= 0,55` avec `rock_mr K = 1/1` releve donc d'une branche micro-relief visuelle dediee (comme `dino_relief.api`).
 
-- [ ] **S5 (Q15).** À couleur égale, à partir de quel écart de rugosité le réseau sépare-t-il
-  deux finitions tout en conservant une seule classe sur une rampe de même amplitude ? Voir E005.
+- [x] **S5 (Q15 en simulation).** À couleur égale, quel écart de rugosité suffit sur la calotte
+  simulée ? Voir E005. À huit vues, le premier écart testé qui passe dépend de la finition initiale.
+- [ ] **S6.** Les comparaisons perdues par le solveur local expliquent-elles les erreurs d'E005 ?
+  Voir E006.
+- [ ] **S7.** Retrouve-t-on l'effet de la finition initiale sur des images Blender avec des
+  frontières obliques et des régions chevauchant deux finitions ?
 
 ## Decisions
 
@@ -28,6 +32,7 @@ Ce fichier suit les questions, decisions, experiences, journal et prochaines eta
 | 2026-12-21 | Passer au simulateur V4.5 a lois physiques continues larges (6 geometries dont plat/assiette et calotte+bord evase, variété continue de conducteurs sans palette figee de 8 metaux, espace continu de micro-relief 2,5D sans 6 archetypes, couplage courbure-amplitude et anisotropie des cretes pour `rock_mr`, derive de finition strictement metallique en multi-materiaux, ouverture annulaire P8 en `V = 1`, filtrage des paires `nonlocal_head` sur `scenario == 1`), caches `d8` `1,4 mm` avec decoupage speculaire double-bande `< 8 deg`, calibration appariee `rock_mr`, diffusion harmonique certifiee en bande aveugle (albedo bloque en `geo`) et RAG-2 idempotent (consolidation post-Etape B) | Ferme completement les reserves A (`rock_mr K = 1/1` des `min_k1 = 0,050`, `tau = 0,248` identique a `rock`) et B (lois continues generales pour objets fermes `plate`/`straw_hat`), et hisse le pur neuronal `v8_geo_albedo_vp00` a `ARI6 = 0,859`, `mIoU6 = 0,875`, `mSym6 = 0,824`, `F1_b1 = 0,778`, `moka_pot = 0,926 (K = 3/3)`, `44/44` homogenes `K = 1/1` |
 | 2026-12-21 | Ajouter trois briques physiques generales dans le solveur (E004e) tout en conservant le checkpoint et le simulateur exacts V4.5 (`phase4b_l40s_v45/best.pt`, apres rejet documente de l'affinage V4.6 E004d qui sur-sensibilisait `s04` a cause de la baisse du bruit de normale) : (1) garde macro bien observe dans RAG-2 (`>= 2 %` de regions observees en `< 15 deg` quand `>= 2` macros bien observes existent), (2) test binomial exact a 2 proportions sur la saturation brute en `bin 0` non ecrasee par `cap_px = 30` sous garde d'absence de lobe non sature fort (`ex0_lo < 8` et `ex1_lo < 8` sigma), (3) raffinement pixel 100 % aveugle a l'albedo dans le corridor lisse de 3 mm (excluant les plis geometriques `> 32 deg`) par log-vraisemblance Huber heteroscedastique exacte sur canaux partages avec ancrage MAP (`lambda_potts = 0,60 < lambda_init = 1,20`) | Hisse le pur neuronal `v8_geo_albedo_vp00` a **`ARI6 = 0,930`, `mIoU6 = 0,934`, `mSym6 = 0,934`, plancher `ARI = 0,847`, `F1_b1 = 0,804`** avec **`K_pred == K_gt` exact sur 6/6 multi-materiaux** (`s07_bol : 0,876 -> 0,976 [K = 2/2]`, `s06a : 0,611 -> 0,847 [K = 5/5, or = 0,911]`, `s02c : 0,782 -> 0,872 [IoU_bande = 0,786]`, `moka_pot = 0,921 [K = 3/3]`) et `44/44` homogenes `K = 1/1` |
 | 2026-12-21 | Isoler l'effet de la rugosité avec des graphes simulés appariés et le réseau V4.5 gelé (E005). Garder les seuils publiés en mode `geo`. | Comparer ruptures et variations continues à bruit et géométrie identiques, sans ajustement sur les scènes du banc. |
+| 2026-12-21 | Garder la file de priorité complète en option dans E006. | Le cas à trois sommets révèle une perte de voisins. La correction peut aussi déclencher des fusions irréversibles sur les scènes déjà évaluées. |
 
 ## Journal
 
@@ -36,7 +41,8 @@ Ce fichier suit les questions, decisions, experiences, journal et prochaines eta
   La branche existe et figure dans l'évaluation commune, mais manque dans le tableau des méthodes de
   `PROJET.md`. À signaler au groupe pour le socle. Préparation du protocole E005 et des poids publics.
   Ajout de `src/reseau_regions/contraste.py` et de trois tests. Les dix tests passent sur
-  processeur. Restent la mesure et son analyse.
+  processeur. E005 terminée. Reproduction d'une perte de voisins dans RAG-1, puis ajout
+  de la variante E006 et de quatre contrôles. Les quatorze tests passent. Reste la comparaison.
 
 - **2026-12-21** (`feat/v1-neural-regions`, `neural-regions`) : creation de `methode/reseau-regions` et `feat/v1-neural-regions`. Implementation complete du substrat 2 mm (`garde.py`, `geometrie.py`, `photometrie.py`), du simulateur GPU (`simulateur.py`), de `RegionPhysGNN` (`modele.py`), du solveur RAG-1/RAG-2 (`solveur.py`), de la divergence VarPro (`varpro.py`), de l'evaluation exacte `donnees.evaluation` (`evaluation.py`), des scripts Modal et Vulcan `.sbatch`, et des tests (`4/4` passes). Extraction locale des 48 caches `.npz` d8 (`88,35 Mo`, `verite_open_count = 0`) et televersage sur le volume Modal `matseg-regions-data`. Execution d'E001 (Phase 1 L40S 14,1 min, valide PASS par `@critic` #17).
 - **2026-12-21** (`feat/v1-neural-regions`, `neural-regions`) : Phase 2 (E002, commit `a2c103d`, valide PASS par `@critic` #26, leader `V = 8` a `ARI6 = 0,806`). Application des 2 correctifs d'hygiene de `@critic` #17, extraction `sneakers` d4, `RegionPhysGNN` V2 6 couches (4 199 pas L40S), RAG-1 anti-fuite + RAG-2 agglomeratif exact O(1).
@@ -289,6 +295,79 @@ Compter un succès apparié si la marche donne exactement deux groupes et un ARI
 0,80, et si la rampe et le témoin constant donnent chacun un seul groupe. Chercher le premier
 écart testé à au moins 80 % de succès (20 sur 24). Ce critère expérimental ne fixe aucune
 définition commune du matériau. Évaluer les régions à poids égal, avant projection en pixels.
+
+**Exécution du 2026-12-21.** Protocole `ea38c13`, code `584d60f`. Python 3.13.18, PyTorch
+2.16.0 sur processeur, dépendances de `uv.lock`. Commande exacte après installation et
+mise en cache des poids selon le [README](README.md#expérience-e005-sur-la-rugosité).
+
+```powershell
+$env:MATERIALS_SEG_DATA = Join-Path $env:TEMP 'materials-seg-data'
+$env:PYTHONUTF8='1'
+$env:OMP_NUM_THREADS='2'
+$env:MKL_NUM_THREADS='2'
+runs/E005/env/Scripts/python.exe -m reseau_regions.contraste
+```
+
+Le chemin Python correspond à `$env:UV_PROJECT_ENVIRONMENT = 'runs/E005/env'` lors de
+`uv sync --frozen`. Les [poids V4.5 au pas 7000](https://huggingface.co/datasets/Xelema/materials-segmentation/tree/c7cb5f0845e676456cc5a8903990129c07e4890b/poids/hybride-unifie/phase4b_l40s_v45)
+sont vérifiés par SHA-256 dans `contraste.py`. Le simulateur rend un paraboloïde convexe
+sur une grille de 16 × 16 régions au pas de 2 mm. Rayon au sommet tiré entre 35 et 75 mm.
+LED fixes dans le monde, angles polaires de 5 à 75°, première vue de face, sept vues
+obliques de 20 à 55°. Diélectrique GGX gris de réflectance diffuse 0,35, F0 de 0,04,
+sans relief, avec bruit du capteur, des gains et des normales. La marche sépare les deux
+moitiés de la grille. La rampe est linéaire en rugosité. Le nombre de groupes est libre.
+
+**Mesures.** 864 segmentations, dont 96 témoins constants réutilisés chacun pour quatre
+écarts. Toutes les régions ont reçu une étiquette. `verite_open_count = 0`.
+Chaque ligne porte sur 24 graines. L'ARI et la mIoU symétrique (mSym) sont les moyennes
+sur les marches, calculées par `donnees.evaluation`. « Marche » compte les cartes à deux
+groupes avec ARI ≥ 0,80. « Rampe » et « Constant » comptent les cartes à un seul groupe.
+« Ensemble » compte les trois réussites sur la même graine.
+
+| Vues | Départ | Écart | ARI | mSym | Marche | Rampe | Constant | Ensemble |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 0,20 | 0,05 | 0,001 | 0,257 | 0 | 22 | 18 | 0 |
+| 1 | 0,20 | 0,10 | 0,289 | 0,476 | 7 | 21 | 18 | 3 |
+| 1 | 0,20 | 0,20 | 0,986 | 0,939 | 20 | 20 | 18 | 14 |
+| 1 | 0,20 | 0,40 | 0,846 | 0,876 | 18 | 14 | 18 | 7 |
+| 1 | 0,50 | 0,05 | 0,000 | 0,250 | 0 | 24 | 24 | 0 |
+| 1 | 0,50 | 0,10 | 0,000 | 0,250 | 0 | 24 | 24 | 0 |
+| 1 | 0,50 | 0,20 | 0,666 | 0,742 | 15 | 21 | 24 | 13 |
+| 1 | 0,50 | 0,40 | 0,998 | 0,985 | 23 | 18 | 24 | 17 |
+| 8 | 0,20 | 0,05 | 0,000 | 0,251 | 0 | 24 | 24 | 0 |
+| 8 | 0,20 | 0,10 | 1,000 | 1,000 | 24 | 24 | 24 | **24** |
+| 8 | 0,20 | 0,20 | 1,000 | 1,000 | 24 | 24 | 24 | **24** |
+| 8 | 0,20 | 0,40 | 1,000 | 1,000 | 24 | 23 | 24 | **23** |
+| 8 | 0,50 | 0,05 | 0,000 | 0,250 | 0 | 24 | 24 | 0 |
+| 8 | 0,50 | 0,10 | 0,000 | 0,250 | 0 | 24 | 24 | 0 |
+| 8 | 0,50 | 0,20 | 0,083 | 0,312 | 2 | 24 | 24 | 2 |
+| 8 | 0,50 | 0,40 | 1,000 | 1,000 | 24 | 24 | 24 | **24** |
+
+**Interprétation.** À huit vues, les premiers écarts testés qui passent sont 0,10 au départ
+de 0,20 et 0,40 au départ de 0,50. À une vue, aucun écart ne passe. Une bonne moyenne sur
+les marches peut masquer des découpes sur les rampes. Ainsi, à une vue entre 0,50 et 0,90,
+la marche atteint 0,998 d'ARI mais six rampes sont découpées. Pour le couple 0,50 et 0,70,
+huit vues font moins bien qu'une. Le score moyen du réseau sur les arêtes de la frontière
+passe de 0,318 à 0,059 et 20 marches sur 24 sont déjà fusionnées après l'étape locale
+avec absorption des petits groupes. E006 vérifie le rôle de cette étape.
+
+**Portée.** Ces résultats concernent le simulateur utilisé pour l'entraînement avec une
+géométrie de test simple et une frontière alignée. La classe constante donne un ARI nul
+sur toutes les marches. L'albédo imposé est uniforme. Le témoin couleur sur images, le
+découpage initial et les effets de mélange dans les pixels restent à mesurer (S7).
+Les valeurs testées ne déterminent aucun seuil universel pour Q15.
+
+### E006 - Effet de la file de priorité des fusions locales sur Q15
+
+**Question posée avant le lancement, le 2026-12-21.** Après une fusion locale, RAG-1
+invalide toutes les priorités du groupe conservé mais ne réinsère que les voisins du groupe
+absorbé. Des arêtes encore admissibles peuvent-elles disparaître ? Si oui, quel est
+l'effet d'une file complète sur les succès appariés d'E005 et sur le nombre de groupes
+avant et après le regroupement non local ?
+
+Vérifier le mécanisme sur trois sommets et sur une frontière commune dont le score change.
+Comparer à E005 à graines, rendu, poids et seuils identiques. Garder la variante expérimentale
+séparée pour préserver la chaîne publiée tant que le banc et les témoins n'ont pas été rejoués.
 
 ## Bibliographie
 

@@ -6,6 +6,7 @@ import torch
 
 from reseau_regions.contraste import COTE, bilan, dispositif, mesurer, profil, simuler
 from reseau_regions.modele import RegionPhysGNN
+from reseau_regions.types import ConfigSolveur
 
 
 def test_profils_apparies():
@@ -37,7 +38,7 @@ def test_rendu_apparie_et_solveur():
     assert multi.compte_ang.sum() > mono.compte_ang.sum() > 0
     with torch.random.fork_rng(devices=[]), torch.inference_mode():
         torch.manual_seed(123)
-        scores = mesurer(RegionPhysGNN().eval(), multi, 8, verite)
+        scores = mesurer(RegionPhysGNN().eval(), multi, ConfigSolveur(tau_loc=0.248, tau_glob=0.248), verite)
     assert 1 <= scores["k"] <= COTE**2
     assert np.isfinite(list(scores.values())).all()
 

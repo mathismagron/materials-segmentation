@@ -243,11 +243,16 @@ def _rag1_agglomeration(
     # File de priorite paresseuse avec numeros de version
     version = np.zeros(n_reg, dtype=np.int32)
     tas: list[tuple[float, float, int, int, int, int]] = []
+
+    def inserer(a: int, b: int) -> None:
+        lo, hi = (a, b) if a < b else (b, a)
+        pr, st = score_paire(lo, hi)
+        heapq.heappush(tas, (pr, st, lo, hi, int(version[lo]), int(version[hi])))
+
     for a in range(n_reg):
         for b in adj[a]:
             if a < b:
-                pr, st = score_paire(a, b)
-                heapq.heappush(tas, (pr, st, a, b, 0, 0))
+                inserer(a, b)
 
     parent = np.arange(n_reg, dtype=np.int32)
 
@@ -260,8 +265,15 @@ def _rag1_agglomeration(
     max_score_vu = 0.0
     while tas:
         pr, sc, a, b, va, vb = heapq.heappop(tas)
-        if (not actif[a]) or (not actif[b]) or version[a] != va or version[b] != vb:
+        if not actif[a] or not actif[b]:
             continue
+        if version[a] != va or version[b] != vb:
+            # Sans contribution des plongements, seules les frontières modifiées
+            # changent de priorité. Réutiliser les autres sans rescanner tout le voisinage.
+            if not cfg.file_locale_complete or cfg.poids_emb_loc > 0.0:
+                continue
+            if score_paire(a, b) != (pr, sc):
+                continue
         if pr >= cfg.tau_loc + 0.40:
             break
         if sc >= cfg.tau_loc:
@@ -297,9 +309,13 @@ def _rag1_agglomeration(
                 cur[3] += vals[3]
                 cur[4] += vals[4]
                 adj[nb][a] = cur
-            pr_new, st_new = score_paire(a, nb)
-            lo, hi = (a, nb) if a < nb else (nb, a)
-            heapq.heappush(tas, (pr_new, st_new, lo, hi, int(version[lo]), int(version[hi])))
+            inserer(a, nb)
+        if cfg.file_locale_complete and cfg.poids_emb_loc > 0.0:
+            # Le vecteur moyen de a vient de changer. Même un voisin exclusif
+            # de a peut désormais avoir un score plus faible et passer en tête.
+            for nb in adj[a]:
+                if nb not in voisins_b:
+                    inserer(a, nb)
 
     racines = np.array([find(i) for i in range(n_reg)], dtype=np.int32)
     _, labels = np.unique(racines, return_inverse=True)

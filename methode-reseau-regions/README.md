@@ -45,6 +45,13 @@ uv run --no-sync python -m reseau_regions.contraste --telecharger
 ```
 
 Le fichier local `runs/E005/contraste.json` contient les résultats par graine et les moyennes.
+À huit vues, le premier écart testé qui sépare la marche tout en préservant les témoins
+dans au moins 80 % des essais vaut 0,10 ou 0,40 selon la finition de départ. À une vue,
+aucun écart testé ne passe ce critère. Ces résultats portent sur une grille simulée.
+
+La variante E006 se lance avec `--file-complete` et écrit dans `runs/E006/contraste.json`.
+Elle conserve les voisins admissibles après une fusion locale. Le solveur par défaut reste
+celui d'E004e.
 
 ### Chaîne complète
 
