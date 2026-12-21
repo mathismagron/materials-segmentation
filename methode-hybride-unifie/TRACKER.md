@@ -262,6 +262,18 @@ sortie habituelle. Comparer les six scènes et les trois contrôles. Retenir la 
 si ARI6 et mSym6 ne baissent pas, K et témoins sont préservés et la pire dérive P1 diminue.
 Les annotations ne servent ni à l'appariement ni au choix des pixels.
 
+### E009. Réconcilier deux partitions de granularités différentes
+
+2026-12-21, Mathis avec Codex. Essai exploratoire motivé par la zone inférieure droite de s03.
+E005 et E004 y divergent par milliers de pixels sous permutation et gains. Lorsque la physique
+trouve moins de groupes que l'hybride, identifier les paires majoritaires dans les deux sens.
+Garder intacts les groupes non appariés et les écarts fins. Pour chaque paire de groupes appariés
+en désaccord, transférer vers la classe désignée par la physique les composantes dont le rayon
+intérieur dépasse le corridor existant de 3,2 mm. Comparer à l'hybride complet, sans modification
+de ses prédictions enregistrées. Exiger une amélioration des trois contrôles et aucune baisse
+d'ARI6, mSym6, K ni des témoins pour proposer son adoption. Seul s03 a des contrôles P1,
+donc un gain isolé reste une hypothèse.
+
 ## Bibliographie
 
 - [x] Grady (2006), *Random Walks for Image Segmentation*, IEEE TPAMI : diffusion harmonique exacte sur graphe a partir d'ancres certifiees, principe du maximum et solution globale unique.

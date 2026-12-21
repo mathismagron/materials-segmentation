@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from hybride_unifie.cli import verifier_entrees_micro
-from hybride_unifie.ablation_fusion import confirmer_corridor
+from hybride_unifie.ablation_fusion import confirmer_corridor, reconcilier_groupes
 from hybride_unifie.microrelief.pipeline_full import export_microrelief_region_features
 
 
@@ -16,6 +16,20 @@ def test_confirmation_independante_des_identifiants():
     np.testing.assert_array_equal(confirmer_corridor(fusion, corridor, geo * 0, m), corridor)
     with pytest.raises(ValueError, match="incomplète"):
         confirmer_corridor(fusion, corridor, -geo, m)
+
+
+def test_reconciliation_preserve_classes_fines_et_non_appariees():
+    m1 = np.zeros((40, 40), dtype=int)
+    m1[:, 20:] = 1
+    hybride = m1.copy()
+    hybride[2:12, 21:31] = 0
+    hybride[15:17, 22:32] = 0
+    hybride[20:35, 18:22] = 2
+    attendu = hybride.copy()
+    attendu[2:12, 21:31] = 1
+    masque = np.ones_like(m1, dtype=bool)
+    np.testing.assert_array_equal(reconcilier_groupes(hybride, m1, masque, 1.0), attendu)
+    np.testing.assert_array_equal(reconcilier_groupes(hybride, m1, masque, 0.1), hybride)
 
 
 def test_micro_refuse_omissions_et_repli_v1(tmp_path):
