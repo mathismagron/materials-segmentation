@@ -41,13 +41,13 @@ Garanties transverses :
 frontières. Le seuil se calibre sur rock et les deux sphères. Règle active par défaut, `--fusion-e004` la retire.
 
 Le banc `hybride_unifie.banc_poses` évalue la chaîne sur plusieurs poses cibles. **Le score de 0,950 d'E004 ne vaut
-que pour la pose 0.** Sur 42 cas à plusieurs matériaux et sept poses, à huit vues par étage.
+que pour la pose 0.** Sur 43 cas à plusieurs matériaux et sept poses, à huit vues par étage.
 
 | | E004 | Après E012 |
 |---|---:|---:|
-| ARI moyen | 0,828 | **0,836** |
-| mSym moyen | 0,841 | **0,885** |
-| Nombre de matériaux exact | 35 sur 42 | **39 sur 42** |
+| ARI moyen | 0,831 | **0,838** |
+| mSym moyen | 0,844 | **0,887** |
+| Nombre de matériaux exact | 36 sur 43 | **40 sur 43** |
 
 Quatre cas progressent, tous sur `s07_bol`, et aucun ne régresse. Le contrôle de recoloration échoue toujours.
 

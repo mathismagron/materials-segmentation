@@ -6,7 +6,7 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
 ## Questions ouvertes
 
 - [x] Le score d'E004 tient-il sur d'autres poses cibles ? Non. L'ARI moyen passe de 0,950 sur les six cas
-  de la pose 0 à 0,828 sur 42 cas et sept poses (E010, E012).
+  de la pose 0 à 0,831 sur 43 cas et sept poses (E010, E012).
 - [ ] La règle d'E012 aide-t-elle ailleurs que sur `s07_bol`, seule scène où elle a changé le résultat ?
 - [ ] Faut-il imposer les mêmes huit poses au réseau et à la physique ? Aujourd'hui, ils en utilisent 13 à eux deux.
 - [x] Le seuil de 0,02 reste-t-il tenu avec les mêmes images recolorées aux trois étages ?
@@ -34,7 +34,7 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
 
 | Date | Decision | Raison |
 |---|---|---|
-| 2026-12-21 | Exiger une preuve intérieure pour tout groupe ajouté au réseau par la physique (`tau_ajout`), active par défaut. Remplace la fusion d'E004, conservée par `--fusion-e004` | E012. Quatre cas corrigés, aucun dégradé sur 42, dont 18 sur des poses jamais regardées |
+| 2026-12-21 | Exiger une preuve intérieure pour tout groupe ajouté au réseau par la physique (`tau_ajout`), active par défaut. Remplace la fusion d'E004, conservée par `--fusion-e004` | E012. Quatre cas corrigés, aucun dégradé sur 43, dont 18 sur des poses jamais regardées |
 | 2026-12-21 | Juger la chaîne sur plusieurs poses cibles avec `hybride_unifie.banc_poses`, plus sur la seule pose 0 | E010. La pose 0 surestime l'ARI moyen de 0,12 |
 | 2026-12-21 | Rejeter les vues par reflets, la coupe vérifiée après RAG-1 et l'absorption des petits groupes | E010 à E012. Gain sur un étage ou sur des poses déjà vues, pas sur le résultat final. Code dans le commit `87b853f` |
 | 2026-12-21 | Conserver E004 comme référence et E009 comme essai séparé | Seulement deux contrôles sur trois passent avec E009, sur la scène qui a inspiré la règle. |
@@ -450,25 +450,32 @@ faux groupe de `s07` sur les trois poses (ARI 0,896, 0,916 et 0,935 à 1,000, 1,
 de vrai ajout. La règle 3 ne corrige aucun cas neuf et efface un vrai croissant de `s01` p50 (0,338 à 0).
 La règle 1 n'apporte rien en moyenne et dégrade `s03` p50 (0,987 à 0,865). Rejet des règles 1 et 3.
 
-Validation de la règle 2 seule, code `bab599e`, vues réparties, seuils `tau_merge` 0,633 et `tau_ajout` 1,192.
+Validation de la règle 2 seule, code `7bfcedc`, vues réparties, seuils `tau_merge` 0,633 et `tau_ajout` 1,192.
 
 ```powershell
 python -m hybride_unifie.banc_poses calibrer --cache runs/E010/reparties/cache --sortie runs/E012/final
 python -m hybride_unifie.banc_poses predire --cache runs/E010/reparties/cache --sortie runs/E012/final --scenes s01_sphere_coupee s02a_tache_3 s02b_tache_10 s02c_bande s03_croisement s04_facettes s05_rock s06b_rugosite_variable s07_bol --poses-cibles 0 10 20 30 40 50 60
+python -m hybride_unifie.banc_poses predire --cache runs/E010/reparties/cache --sortie runs/E012/final --scenes s06a_reflets moka_pot rock sphere_lambertian sphere_specular
 python -m hybride_unifie.banc_poses noter --sortie runs/E012/final
 ```
 
 | Poses cibles | Cas | ARI | mSym | F1 à 1 px | K exacts |
 |---|---:|---:|---:|---:|---:|
-| 0, 20, 40, 60, déjà vues | 24 | 0,825 → 0,827 | 0,854 → 0,874 | 0,762 → 0,773 | 20 → 21 |
+| 0, 20, 40, 60, déjà vues | 25 | 0,829 → 0,832 | 0,858 → 0,878 | 0,746 → 0,757 | 21 → 22 |
 | 10, 30, 50, neuves | 18 | 0,832 → **0,846** | 0,824 → **0,900** | 0,764 → **0,808** | 15 → **18** |
-| Ensemble | 42 | 0,828 → 0,836 | 0,841 → 0,885 | 0,763 → 0,788 | 35 → 39 |
+| Ensemble | 43 | 0,831 → 0,838 | 0,844 → 0,887 | 0,754 → 0,778 | 36 → 40 |
 
 Critère rempli. Seuls quatre cas changent, `s07` p10, p30, p40 et p50, tous vers un ARI d'au moins 0,999.
-Les témoins homogènes ne changent pas, 22 sur 24, `s04` se divise encore aux poses 10 et 20 à cause du réseau.
+Les témoins homogènes ne changent pas, 23 sur 25, `s04` se divise encore aux poses 10 et 20 à cause du réseau.
 Réserves. Tout le gain vient d'une seule scène. Les faux ajouts vont de 0,63 à 1,13 et les vrais de 1,52 à 2,69,
 sur une dizaine de cas. Les poses neuves montrent les mêmes objets, ce n'est pas un test sur des scènes neuves.
-@@CHAMPION@@
+
+Première version, `bab599e`. Un groupe sans intérieur suffisant était refusé d'office. `champion` a montré une
+régression de `s02c` dans l'ablation `geo` (0,646 à 0,317), vrai ajout de 42 surfels refusé. La version `7bfcedc`
+applique alors le même seuil au groupe entier. Cette correction vient d'un seul cas, à une distance de 1,24
+pour un seuil de 1,19. Commande `champion` d'E004 rejouée avec la sortie `runs/E012/champion`. Synthèses V8
+`geo_albedo` et `geo`, V1 et microrelief identiques à E004, aucune lecture de vérité en prédiction. La
+recoloration de `s03` ne change donc pas, écarts de 0,2317, 0,2347 et 0,2145.
 
 ## Bibliographie
 
