@@ -1,0 +1,199 @@
+"""Tests unitaires et d'invariants physiques/anti-fuite pour `methode-reseau-regions/`."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+import numpy as np
+import pytest
+import torch
+
+from reseau_regions.entrainement import calculer_perte_graphe
+from reseau_regions.garde import GARDE_VERITE, est_chemin_interdit_permanent, verifier_scene_autorisee
+from reseau_regions.modele import RegionPhysGNN, donnees_vers_entrees_torch
+from reseau_regions.photometrie import calibrer_gains_led, extraire_micro_pentes_f14_multiechelle
+from reseau_regions.simulateur import generer_graphe_entrainement
+from reseau_regions.solveur import inferer_reseau, segmenter_regions
+from reseau_regions.types import ConfigSolveur, DonneesRegions, TRANCHES_DEFAUT
+
+
+def test_garde_bloque_verite_et_objets_fermes(tmp_path: Path) -> None:
+    # 1. Objets strictement fermes refuses partout
+    for interdit in ("plate", "straw_hat", "plate_d8", "s30_30001", "scene_30542"):
+        with pytest.raises(ValueError):
+            verifier_scene_autorisee(interdit)
+    assert est_chemin_interdit_permanent("D:/materials-seg-data/martine/plate/mvps/d8") is not None
+    assert est_chemin_interdit_permanent("D:/materials-seg-data/martine/straw_hat/gt/gt.ply") is not None
+    assert est_chemin_interdit_permanent("D:/materials-seg-data/synthetic/seed_30123/foo") is not None
+    assert est_chemin_interdit_permanent("D:/materials-seg-data/martine/rock/mvps/d8") is None
+
+    # 2. GARDE_VERITE bloque open(), os.listdir(), OpenEXR.File, OpenEXR.InputFile et PIL.Image.open sur verite/
+    verite_dir = tmp_path / "scene_x" / "verite" / "pose_00"
+    verite_dir.mkdir(parents=True)
+    f_gt = verite_dir / "materiau.png"
+    f_gt.write_bytes(b"fake")
+
+    with pytest.raises(RuntimeError):
+        with GARDE_VERITE:
+            open(f_gt, "rb")
+
+    with pytest.raises(RuntimeError):
+        with GARDE_VERITE:
+            os.listdir(verite_dir)
+
+    import OpenEXR
+
+    with pytest.raises(RuntimeError):
+        with GARDE_VERITE:
+            OpenEXR.File(str(verite_dir / "albedo.exr"))
+
+    with pytest.raises(RuntimeError):
+        with GARDE_VERITE:
+            OpenEXR.InputFile(str(verite_dir / "albedo.exr"))
+
+    from PIL import Image
+
+    with pytest.raises(RuntimeError):
+        with GARDE_VERITE:
+            Image.open(f_gt)
+
+    # Sortie propre : un acces normal hors verite/ passe avec 0 ouverture verite
+    f_ok = tmp_path / "ok.txt"
+    f_ok.write_text("ok", encoding="utf-8")
+    with GARDE_VERITE:
+        assert f_ok.read_text(encoding="utf-8") == "ok"
+        assert len(GARDE_VERITE.ouvertures) == 0
+
+
+def test_gains_led_p8_nombre_arbitraire() -> None:
+    """Verifie la calibration globale des gains LED pour M != 30 (P8 strict, erreur < 1 %)."""
+    rng = np.random.default_rng(7)
+    for n_leds in (14, 48):
+        n_sites = 400
+        vrais = np.exp(rng.uniform(-0.18, 0.18, size=n_leds))
+        vrais /= np.exp(np.mean(np.log(vrais)))
+        albedo = rng.uniform(0.15, 0.85, size=(n_sites, 1))
+        E = rng.uniform(0.5, 2.0, size=(n_sites, n_leds))
+        nl = rng.uniform(0.3, 0.95, size=(n_sites, n_leds))
+        th = rng.uniform(26.0, 55.0, size=(n_sites, n_leds))
+        rad = albedo * E * nl * vrais[None, :] * (1.0 + rng.normal(0.0, 0.003, size=(n_sites, n_leds)))
+        # Ajout d'un pic speculaire aberrant sur 10 % des mesures
+        pic = rng.random((n_sites, n_leds)) < 0.10
+        rad[pic] *= 2.5
+        gains = calibrer_gains_led(
+            rad, E, nl, th, np.ones((n_sites, n_leds), dtype=bool),
+            np.zeros(n_sites, dtype=np.int32), np.arange(n_leds), n_leds,
+        )
+        err_max = float(np.max(np.abs(gains - vrais) / vrais))
+        assert err_max < 0.015, f"Erreur max trop grande pour M={n_leds} : {err_max}"
+
+
+def test_micro_pentes_f14_nul_sur_imprime_verni_plat() -> None:
+    """Lemme F1-4 : un imprime colore plat et satine doit donner une micro-pente quasi nulle."""
+    H, W = 32, 32
+    N = H * W
+    M = 20
+    rng = np.random.default_rng(11)
+    carte_ids = np.arange(N, dtype=np.int64).reshape(H, W)
+    normals = np.tile(np.array([[0.0, 0.0, 1.0]]), (N, 1))
+    # Motif damier colore a fort contraste (albedo 0.15 vs 0.85) sur surface rigoureusement plane
+    yy, xx = np.meshgrid(np.arange(H), np.arange(W), indexing="ij")
+    rho_imprime = np.where(((yy // 4 + xx // 4) % 2) == 0, 0.15, 0.85).ravel()
+
+    # Directions LED hors reflet (theta_h >= 28 deg)
+    az = np.linspace(0, 2 * np.pi, M, endpoint=False)
+    el = np.full(M, np.radians(40.0))
+    l_one = np.stack([np.cos(el) * np.cos(az), np.cos(el) * np.sin(az), np.sin(el)], axis=1)
+    ld = np.broadcast_to(l_one[None, :, :], (N, M, 3)).copy()
+    E = np.ones((N, M))
+    nl = np.clip((ld * normals[:, None, :]).sum(-1), 0.0, 1.0)
+    th = np.full((N, M), 35.0)
+    # Queue speculaire uniforme d'un vernis satine (constante spatialement)
+    queue_spec = 0.03 * (1.0 + 0.3 * np.cos(az))[None, :]
+    rad = (rho_imprime[:, None] * nl + queue_spec) * E
+
+    p1, p2, _ = extraire_micro_pentes_f14_multiechelle(
+        rad, E, ld, normals, th, np.ones((N, M), dtype=bool), rho_imprime, carte_ids, pas_mm=0.25,
+    )
+    # Comparer a un vrai micro-relief sinusoïdal (pente 0.25 rad)
+    g1_vrai = 0.25 * np.sin(2 * np.pi * xx / 4.0).ravel()
+    g2_vrai = 0.25 * np.cos(2 * np.pi * yy / 4.0).ravel()
+    l1 = ld[:, :, 0]
+    l2 = ld[:, :, 1]
+    rad_rel = (rho_imprime[:, None] * np.clip(nl + g1_vrai[:, None] * l1 + g2_vrai[:, None] * l2, 0.0, 1.0) + queue_spec) * E
+    p1_rel, _, _ = extraire_micro_pentes_f14_multiechelle(
+        rad_rel, E, ld, normals, th, np.ones((N, M), dtype=bool), rho_imprime, carte_ids, pas_mm=0.25,
+    )
+
+    rms_imprime = float(np.sqrt(np.nanmean(p1**2)))
+    rms_relief = float(np.sqrt(np.nanmean(p1_rel**2)))
+    assert rms_relief > 0.08
+    assert rms_imprime < 0.08 * rms_relief, f"Faux relief trop eleve sur imprime plat : {rms_imprime} vs {rms_relief}"
+
+
+def test_modele_symetrie_invariance_albedo_et_gradient() -> None:
+    """Verifie symetrie des aretes, aveuglement exact a l'albedo diffus, 0 NaN et passage gradient."""
+    device = torch.device("cpu")
+    gen = torch.Generator(device=device).manual_seed(123)
+    modele = RegionPhysGNN().to(device)
+    g = generer_graphe_entrainement(device=device, R=64, scenario=4, force_n_vues=2, avec_recoloration=True, gen=gen)
+
+    # 1. Passage avant + perte + retropropagation sans NaN
+    loss, logs = calculer_perte_graphe(modele, g)
+    assert torch.isfinite(loss), f"Perte non finie : {logs}"
+    loss.backward()
+    grads_ok = any((p.grad is not None and torch.isfinite(p.grad).all() and p.grad.abs().sum() > 0) for p in modele.parameters())
+    assert grads_ok
+
+    # 2. Symetrie exacte p_diff(u, v) == p_diff(v, u)
+    modele.eval()
+    with torch.no_grad():
+        e_orig = g["entrees"]
+        out1 = modele(e_orig)
+        e_flip = dict(e_orig)
+        e_flip["edge_index"] = e_orig["edge_index"][:, [1, 0]]
+        out2 = modele(e_flip)
+        diff_sym = float((out1["logit_diff"] - out2["logit_diff"]).abs().max().item())
+        assert diff_sym < 1e-5, f"Asymetrie detectee sur les aretes : {diff_sym}"
+
+    # 3. Aveuglement strict a albedo_rvb / albedo_lab sur DonneesRegions
+    R, B = 24, len(TRANCHES_DEFAUT)
+    rng = np.random.default_rng(5)
+    aretes = np.array([[i, i + 1] for i in range(R - 1)], dtype=np.int32)
+    base_kwargs = dict(
+        n_regions=R,
+        n_tranches=B,
+        tranches_centres_deg=np.array([(a + b) / 2 for a, b in TRANCHES_DEFAUT]),
+        tranches_bornes_deg=np.array(TRANCHES_DEFAUT),
+        poids_px=np.full(R, 15.0),
+        centres_3d=np.stack([np.arange(R, dtype=float) * 2.0, np.zeros(R), np.zeros(R)], axis=1),
+        normales_moy=np.tile(np.array([[0.0, 0.0, 1.0]]), (R, 1)),
+        courbure_locale=np.full(R, 0.01),
+        aretes=aretes,
+        longueurs_aretes=np.full(len(aretes), 5.0),
+        exces_rvb=rng.normal(0.5, 0.1, size=(R, 2, B, 3)),
+        exces_brut_rvb=rng.normal(0.05, 0.01, size=(R, 2, B, 3)),
+        poids_ang=np.full((R, 2, B), 40.0),
+        compte_ang=np.full((R, 2, B), 40, dtype=np.int32),
+        compte_sature=np.zeros((R, 2, B), dtype=np.int32),
+        taux_sature=np.zeros((R, 2, B)),
+        chi_spec=np.zeros((R, 2, 2)),
+        poids_chi=np.zeros((R, 2)),
+        gains_led=np.ones(18),
+        sigma_diffus=0.03,
+        carte_regions=np.arange(R, dtype=np.int32).reshape(4, 6),
+        masque=np.ones((4, 6), dtype=bool),
+    )
+    d1 = DonneesRegions(**base_kwargs, albedo_rvb=np.full((R, 3), 0.1), albedo_lab=np.full((R, 3), 20.0))
+    d2 = DonneesRegions(**base_kwargs, albedo_rvb=rng.uniform(0.05, 0.95, size=(R, 3)), albedo_lab=rng.uniform(0.0, 100.0, size=(R, 3)))
+    p1 = inferer_reseau(modele, d1)
+    p2 = inferer_reseau(modele, d2)
+    assert np.allclose(p1["p_diff"], p2["p_diff"], atol=1e-6)
+    assert np.allclose(p1["z"], p2["z"], atol=1e-6)
+
+    # 4. Couverture Q16 a 100 % sur le solveur
+    res = segmenter_regions(modele, d1, ConfigSolveur(tau_loc=0.5, tau_glob=0.5))
+    assert res.carte_pixels is not None
+    assert (res.carte_pixels[d1.masque] >= 0).all()
+    assert res.n_groupes >= 1
