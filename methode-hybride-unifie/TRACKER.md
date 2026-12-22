@@ -685,6 +685,20 @@ presque parfaits (ARI de 0,826), au seuil calibré de 0,248 ils fusionnent. Bais
 graphes d'une vue. Une décision sur la preuve la plus forte d'une frontière plutôt que sur sa moyenne reste à essayer,
 de préférence dans l'entraînement.
 
+### E017. Valider la décision 3D sur quatre scènes neuves
+
+2026-12-22, Mathis, branche `exp/E015-decision-3d`.
+Question. La règle d'E015, figée au commit `db7be66`, aide-t-elle sur `s11` à `s14`, jamais lues par cette branche ?
+Seuls les scores publiés à la pose 0 sont connus (`docs/eval-realistes-s09-s15.md`). Révision `c7cb5f0`, d4, sommes SHA-256
+vérifiées. Huit images, les seules rendues, et huit poses cibles, soit 32 cas. Réglage par défaut, sans micro-pentes,
+calibration d'E012 (`runs/E014/sans`). Aucun réglage après lecture des scores.
+
+Limite connue d'avance. C'est le régime à huit images, où E015 n'a pas rempli son critère. Le gain mesuré avec environ
+50 images par objet ne peut pas être vérifié ici.
+
+Critères fixés avant le calcul. Règle confirmée à huit images si l'ARI moyen gagne au moins 0,03, la valeur retrouvée
+deux fois en E015, si le mSym moyen ne baisse pas et si aucune scène ne perd plus de 0,02 d'ARI moyen.
+
 ## Bibliographie
 
 - [x] Grady (2006), *Random Walks for Image Segmentation*, IEEE TPAMI : diffusion harmonique exacte sur graphe a partir d'ancres certifiees, principe du maximum et solution globale unique.
