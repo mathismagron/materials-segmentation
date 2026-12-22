@@ -690,13 +690,18 @@ de préférence dans l'entraînement.
 2026-12-22, Mathis, branche `exp/E015-decision-3d`.
 Question. La règle d'E015, figée au commit `db7be66`, aide-t-elle sur `s11` à `s14`, jamais lues par cette branche ?
 Seuls les scores publiés à la pose 0 sont connus (`docs/eval-realistes-s09-s15.md`). Révision `c7cb5f0`, d4, sommes SHA-256
-vérifiées. Huit images, les seules rendues, et huit poses cibles, soit 32 cas. Réglage par défaut, sans micro-pentes,
-calibration d'E012 (`runs/E014/sans`). Aucun réglage après lecture des scores.
+vérifiées. Réglage par défaut, sans micro-pentes, calibration d'E012 (`runs/E014/sans`). Aucun réglage après lecture
+des scores.
 
-Limite connue d'avance. C'est le régime à huit images, où E015 n'a pas rempli son critère. Le gain mesuré avec environ
-50 images par objet ne peut pas être vérifié ici.
+Correction faite avant le calcul. Les archives contiennent 30 images pour chacune des 84 poses, sur `s11` à `s15`, alors
+que `docs/eval-realistes-s09-s15.md` parle de huit poses rendues et qu'E014 et E015 l'ont repris. Deux régimes donc.
 
-Critères fixés avant le calcul. Règle confirmée à huit images si l'ARI moyen gagne au moins 0,03, la valeur retrouvée
+- **A.** Vues choisies par la chaîne pour chaque cible, poses cibles 0, 10, 20, 30, 40, 50 et 60 comme en E012, 28 cas.
+  Règle confirmée si l'ARI moyen gagne au moins 0,05, si le mSym moyen ne baisse pas et si aucune scène ne perd plus de 0,02.
+- **B.** Mêmes huit images que l'évaluation gelée pour tout, huit poses cibles, 32 cas. C'est le régime où E015 n'a pas
+  rempli son critère.
+
+Critères de B. Règle confirmée si l'ARI moyen gagne au moins 0,03, la valeur retrouvée
 deux fois en E015, si le mSym moyen ne baisse pas et si aucune scène ne perd plus de 0,02 d'ARI moyen.
 
 ## Bibliographie
