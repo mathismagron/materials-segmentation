@@ -36,6 +36,7 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
 
 | Date | Decision | Raison |
 |---|---|---|
+| 2026-12-22 | Garder le réseau V4.5 et son regroupement. Ne plus chercher une autre façon de résumer ou de comparer les groupes à huit vues. Remplace le conseil de réentraîner la tête (E018) | E019 et E020. Tête réentraînée, médiane et retrait des intrus rejetés sur des critères fixés d'avance |
 | 2026-12-22 | Ne plus régler le regroupement en aval contre les coupures. Corriger l'entraînement de la tête qui compare les groupes | E018. Trois correctifs rejetés. Le réseau n'a jamais vu de groupe contaminé |
 | 2026-12-22 | Garder la décision 3D en option, pour des étiquettes communes à toutes les vues, sans la présenter comme un gain de qualité. Remplace le conseil du même jour de l'utiliser avec beaucoup de poses | E017. ARI de 0,562 à 0,578 et mSym en baisse sur quatre scènes neuves |
 | 2026-12-22 | Ne pas donner un graphe d'objet entier au réseau V4.5 | E016. ARI de 0,463 contre 0,626. Code dans le commit `b1dd746` |
@@ -59,6 +60,9 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
 
 ## Journal
 
+- 2026-12-22, Mathis, `exp/E019-tete-comparaison` puis `exp/E020-morceaux`. Tête de comparaison réentraînée sur simulateur (E019),
+  puis deux règles sans entraînement (E020), toutes rejetées. Le défaut restant vient d'angles non mesurés. Reste à essayer
+  l'ajout de quelques vues choisies pour les reflets, ce qui demande d'accepter plus de huit images.
 - 2026-12-22, Mathis, `exp/E018-coupures`, partie de `exp/E015-decision-3d`. Cause des coupures de `s11` et `s14` trouvée par
   intervention sur les images (E018), elle est dans le résumé des groupes et dans l'entraînement. Trois correctifs sans
   réentraînement essayés et rejetés. Reste à réentraîner la tête de comparaison.
@@ -940,6 +944,46 @@ touché. Le reste ne change pas, un groupe jugé cohérent garde donc exactement
 sur les paires de `s11` à `s14` et du banc, régime A. AUC des groupes locaux de 0,809 à 0,848 en réaliste, 0,966 inchangée
 sur le banc, aucune fusion à tort sur `s07`. Mêmes critères que l'essai 1.
 
+```powershell
+python -m hybride_unifie.banc_poses calibrer --morceaux 12 --cache runs/E010/reparties/cache --sortie runs/E020/m12/cal
+bash runs/E020/juge.sh m12
+python runs/E019/verdict.py runs/E020/m12/notes
+```
+
+| Lot, réseau seul | Départ | Intrus ôtés | Exigé |
+|---|---:|---:|---|
+| `s11` à `s14`, régime A, 27 cas | 0,548 | 0,556 | +0,05, non rempli |
+| `s11` à `s14`, régime B, 32 cas | 0,602 | 0,596 | +0,03, non rempli, `s12` 0,340 → 0,272 |
+| Micro-pentes, 24 cas | 0,538 | 0,563 | rempli |
+| Banc, régime A, 42 cas | 0,733 | 0,733 | rempli |
+| Banc, régime B, 47 cas | 0,531 | 0,531 | rempli |
+
+**Rejeté**, sans danger mais presque sans effet là où il le fallait. `s14` p0 manque au régime A, sans valeur de départ. Code
+dans le commit `184c734`, retiré ensuite. Le contrôle de sensibilité prévu n'a pas été fait, les deux essais étant rejetés.
+
+**Bilan d'E018 à E020.** Quand un angle proche du reflet n'est vu que par quelques régions, elles sont tantôt des intruses (`s11`),
+tantôt la seule preuve (`s07`). Les règles qui les ignorent réparent `s11` et cassent `s07`. Celles qui les gardent font l'inverse.
+Le profil moyen, la médiane et une tête réentraînée butent tous là-dessus.
+
+La mesure manque donc à la source. Part de la surface visible vue à moins de 7 degrés du reflet, calcul géométrique avec ombres
+(maillage, caméras et LED seulement, `runs/E020/couverture.py`).
+
+| Cible | 8 vues actuelles du réseau | 8 vues choisies par reflets | 84 vues |
+|---|---:|---:|---:|
+| `s11` p0 | 0,40 | 0,51 | 0,52 |
+| `s11` p20 | 0,23 | 0,44 | 0,47 |
+| `s11` p40 | 0,44 | 0,59 | 0,63 |
+| `s11` p60 | 0,53 | 0,72 | 0,74 |
+| `s14` p20 | 0,30 | 0,45 | 0,47 |
+| `s14` p40 | 0,39 | 0,48 | 0,52 |
+| `s12` p0 | 0,19 | 0,24 | 0,25 |
+| `s12` p40 | 0,55 | 0,59 | 0,63 |
+| `s07` p0 | 0,50 | 0,57 | 0,57 |
+| `s07` p30 | 0,68 | 0,73 | 0,75 |
+
+Remplacer les vues réparties par ces vues a déjà été rejeté sur le banc (E010, réseau de 0,734 à 0,668). Les ajouter aux
+huit vues réparties n'a pas été essayé. Une part de la surface, jusqu'à la moitié, reste hors de portée même avec 84 poses.
+
 ## Bibliographie
 
 - [x] Grady (2006), *Random Walks for Image Segmentation*, IEEE TPAMI : diffusion harmonique exacte sur graphe a partir d'ancres certifiees, principe du maximum et solution globale unique.
@@ -950,8 +994,9 @@ sur le banc, aucune fusion à tort sur `s07`. Mêmes critères que l'essai 1.
 
 Priorité après E017. Les erreurs qui dominent sur les scènes réalistes sont communes à toutes les poses.
 
-1. Même matériau coupé en deux à rugosité égale (`s11`, `s14`). Cause trouvée (E018). Réentraîner la tête qui compare les
-   groupes avec des groupes contaminés et des couvertures d'angles inégales. Juger sur le banc et `s09` à `s15`, plusieurs poses.
+1. Même matériau coupé en deux à rugosité égale (`s11`, `s14`). Cause trouvée (E018), trois familles de correctifs rejetées
+   (E018 à E020). Essayer d'ajouter 4 à 8 vues choisies par reflets aux huit vues réparties, en comparant à autant de
+   vues ajoutées sans ce choix. À décider d'abord, le nombre d'images admis.
 2. Matériaux que seul le relief fin sépare (`s09`, `s10`, `s12`), sans dégrader les objets lisses (E013, E014).
 3. Juger toute nouvelle règle sur les poses de `s09` à `s15`, dont les 84 poses sont rendues, et plus sur la seule pose 0.
 4. Ne reprendre la pondération des votes d'E015 qu'une fois ces erreurs réduites.

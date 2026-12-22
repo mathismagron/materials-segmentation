@@ -102,8 +102,6 @@ class ConfigSolveur:
     plancher_alb_diffusion: float = 0.12
     raffiner_corridor_px: bool = True
     corridor_mm: float = 3.0
-    regions_par_morceau: int = 0  # E020, 12 pour oter du profil d'un groupe les morceaux etrangers, 0 pour ne rien oter
-    seuil_intrus: float = 0.5  # score median avec le reste du groupe a partir duquel un morceau est etranger
 
 
 @dataclass

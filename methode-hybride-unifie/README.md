@@ -98,6 +98,10 @@ vient de la chaîne. Un groupe est résumé par un profil moyen, que quelques r�
 reste du groupe n'est pas vu. Le réseau n'a été entraîné que sur des groupes purs. Trois correctifs sans réentraînement
 ont été rejetés, car ils dégradent d'autres scènes. La chaîne livrée ne change pas.
 
+Réentraîner la tête qui compare les groupes (E019), comparer par médiane entre morceaux et ôter les intrus (E020) ont été rejetés
+aussi. Quand un angle proche du reflet n'est vu que par quelques régions, rien ne dit si elles sont des intruses ou la seule
+preuve. Avec huit vues, 23 à 53 % de la surface visible de `s11` est vue près du reflet. D'autres poses en verraient plus.
+
 ## Validation du 21 décembre 2026 avec les poids publiés
 
 E004 reproduit sur les six scènes originales l'ARI moyen de **0,9503** à huit vues

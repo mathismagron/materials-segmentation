@@ -548,79 +548,6 @@ def _sommes_vers_donnees_regions(
     return d_pool, z_norm
 
 
-def _couper_en_morceaux(donnees: DonneesRegions, labels: np.ndarray, taille: int) -> tuple[np.ndarray, np.ndarray]:
-    """Coupe chaque groupe en deux, de proche en proche, jusqu'a `taille` regions voisines en position et en orientation.
-
-    Renvoie le morceau de chaque region (-1 si `labels < 0`) et le groupe de chaque morceau.
-    """
-    morceau = np.full(len(labels), -1, dtype=np.int64)
-    groupe: list[int] = []
-    for g in np.unique(labels[labels >= 0]):
-        pile = [np.flatnonzero(labels == g)]
-        while pile:
-            q = pile.pop()
-            if len(q) <= taille:
-                morceau[q] = len(groupe)
-                groupe.append(int(g))
-                continue
-            c = donnees.centres_3d[q]
-            x = np.concatenate([c / max(float(np.ptp(c, axis=0).max()), 1e-6), donnees.normales_moy[q]], axis=1)
-            ordre = np.argsort(x[:, int(x.std(axis=0).argmax())], kind="stable")
-            pile += [q[ordre[: len(q) // 2]], q[ordre[len(q) // 2 :]]]
-    return morceau, np.asarray(groupe, dtype=np.int64)
-
-
-def _mediane_ponderee(valeurs: np.ndarray, poids: np.ndarray) -> float:
-    ordre = np.argsort(valeurs, axis=None)
-    cumul = np.cumsum(poids.ravel()[ordre])
-    return float(valeurs.ravel()[ordre[int(np.searchsorted(cumul, 0.5 * cumul[-1]))]])
-
-
-@torch.no_grad()
-def _retirer_intrus(
-    modele: RegionPhysGNN, donnees: DonneesRegions, labels: np.ndarray, cfg: ConfigSolveur, device: torch.device | str,
-) -> DonneesRegions:
-    """Ote du profil des groupes les morceaux que le reseau juge differents du reste de leur propre groupe (E020).
-
-    Sans cela, quelques regions d'une autre matiere remplissent les tranches d'angle ou le groupe n'est presque pas vu.
-    Les etiquettes ne changent pas, et un groupe coherent garde exactement son profil.
-    """
-    morceau, groupe = _couper_en_morceaux(donnees, labels, cfg.regions_par_morceau)
-    n = len(groupe)
-    sommes = _construire_sommes_clusters(donnees, morceau, n, np.zeros((donnees.n_regions, 1)))
-    d_m, _ = _sommes_vers_donnees_regions(sommes, np.arange(n), donnees, cap_px=30.0)
-    ep = donnees_vers_entrees_torch(d_m, device=device)
-    h, z = modele.encoder_local(ep["bin_feat"], ep["bin_obs"], ep["reg_feat"])
-    surface = sommes["px"]
-    garde = np.ones(n, dtype=bool)
-    for g in np.unique(groupe):
-        q = np.flatnonzero(groupe == g)
-        if len(q) < 3:
-            continue
-        # Un echantillon regulier du groupe suffit a la mediane et borne le calcul sur les grands groupes.
-        temoins = q[:: max(1, len(q) // 200)]
-        ia, ib = np.repeat(q, len(temoins)), np.tile(temoins, len(q))
-        p = np.empty(len(ia), dtype=np.float64)
-        for s0 in range(0, len(ia), 16384):
-            a, b = (torch.from_numpy(x[s0 : s0 + 16384]).to(device) for x in (ia, ib))
-            f = calculer_features_paires(ep["stats"], a, b, inclure_geo=False)
-            p[s0 : s0 + 16384] = torch.sigmoid(modele.scorer_paires_non_locales(h[a], z[a], h[b], z[b], f)).cpu().numpy()
-        poids = np.where(ia == ib, 0.0, surface[ib])
-        for i, score, pds in zip(q, p.reshape(len(q), -1), poids.reshape(len(q), -1)):
-            garde[i] = _mediane_ponderee(score, pds) < cfg.seuil_intrus
-        if surface[q][garde[q]].sum() < 0.5 * surface[q].sum():
-            garde[q] = True
-    if garde.all():
-        return donnees
-    ok = garde[morceau]
-
-    def masquer(x: np.ndarray) -> np.ndarray:
-        return np.where(ok.reshape(-1, *[1] * (x.ndim - 1)), np.nan_to_num(x), 0).astype(x.dtype)
-
-    return replace(donnees, poids_ang=masquer(donnees.poids_ang), compte_ang=masquer(donnees.compte_ang),
-                   compte_sature=masquer(donnees.compte_sature), poids_chi=masquer(donnees.poids_chi))
-
-
 @torch.no_grad()
 def _rag2_non_local(
     modele: RegionPhysGNN,
@@ -651,8 +578,7 @@ def _rag2_non_local(
     if K <= 1:
         return lab, 0.0
 
-    source = _retirer_intrus(modele, donnees, lab, cfg, device) if cfg.regions_par_morceau > 0 else donnees
-    sommes_all = _construire_sommes_clusters(source, lab, K, z_reg)
+    sommes_all = _construire_sommes_clusters(donnees, lab, K, z_reg)
     px_k = sommes_all["px"]
     tot_px = float(px_k.sum())
 
