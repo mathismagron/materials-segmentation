@@ -37,6 +37,80 @@ SEUIL_DELTA_ARI_EXR_V1 = 0.015
 SCENES_VERRE: tuple[str, ...] = ("s11_camera_cinema", "s12_montre", "s14_polaroid")
 POSE_VERRE = 24
 
+POSES_BANC_POSES: tuple[int, ...] = (0, 10, 20, 30, 40, 50, 60)
+
+SCENES_REALISTES_D4: tuple[str, ...] = (
+    "s09_relief",
+    "s10_sneaker",
+    "s11_camera_cinema",
+    "s12_montre",
+    "s13_moulin_cafe",
+    "s14_polaroid",
+    "s15_tore_croisement",
+)
+
+HOMOGENES_TIER0_SPECS: frozenset[tuple[str, str, int, int]] = frozenset(
+    {
+        ("d8", "rock", 8, 0),
+        ("d4", "sphere_lambertian", 8, 0),
+        ("d4", "sphere_specular", 8, 0),
+        ("d8", "s04_facettes", 8, 0),
+        ("d8", "s06b_rugosite_variable", 8, 0),
+    }
+)
+
+BANC_POSES_MULTI_7: frozenset[str] = frozenset(
+    {
+        "s01_sphere_coupee",
+        "s02a_tache_3",
+        "s02b_tache_10",
+        "s02c_bande",
+        "s03_croisement",
+        "s07_bol",
+    }
+)
+
+BANC_POSES_TEMOINS_7: frozenset[str] = frozenset(
+    {
+        "s04_facettes",
+        "s05_rock",
+        "s06b_rugosite_variable",
+    }
+)
+
+BANC_POSES_TEMOINS_P0: frozenset[tuple[str, str]] = frozenset(
+    {
+        ("d8", "moka_pot"),
+        ("d8", "rock"),
+        ("d4", "sphere_lambertian"),
+        ("d4", "sphere_specular"),
+    }
+)
+
+ORDRE_SOUS_AGREGATS: tuple[str, ...] = (
+    "homogenes_tier0",
+    "banc_poses_v8",
+    "banc_poses_v1",
+    "moka_multipose",
+    "realistes_v8",
+    "realistes_v1",
+    "martine_d4",
+    "tier2_lego",
+)
+
+SCENES_CLES_DASHBOARD: tuple[tuple[str, str, int, int, str], ...] = (
+    ("d8", "moka_pot", 8, 0, "moka p0"),
+    ("d4", "s09_relief", 8, 0, "s09"),
+    ("d4", "s10_sneaker", 8, 0, "s10"),
+    ("d4", "s11_camera_cinema", 8, 0, "s11"),
+    ("d4", "s12_montre", 8, 0, "s12"),
+    ("d4", "s13_moulin_cafe", 8, 0, "s13"),
+    ("d4", "s14_polaroid", 8, 0, "s14"),
+    ("d4", "s15_tore_croisement", 8, 0, "s15"),
+    ("d4", "sneakers", 8, 0, "sneakers"),
+    ("d8", "s03_croisement", 8, 0, "s03 p0"),
+)
+
 CLASSES_CLES: dict[str, dict[int, str]] = {
     "s02c_bande": {2: "bande"},
     "s06a_reflets": {4: "acier", 5: "or"},
@@ -515,6 +589,99 @@ def aggreger_resultats(resultats_scenes: list[dict[str, Any]]) -> dict[str, Any]
     }
 
 
+def _identite_score(r: dict[str, Any]) -> tuple[str, str, int, int]:
+    """Tuple canonique `(tier, objet, n_vues, pose_cible)` independant de `groupe`."""
+    return (
+        str(r.get("tier") or ""),
+        str(r.get("objet") or ""),
+        int(r.get("n_vues") if r.get("n_vues") is not None else -1),
+        int(r.get("pose_cible") if r.get("pose_cible") is not None else -1),
+    )
+
+
+def calculer_sous_agregats(resultats_scenes: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Calcule les sous-agregats Tier 1/Tier 2 en filtrant par `(tier, n_vues, objet, pose_cible)`.
+
+    N'utilise jamais `groupe`, car la deduplication par `cle` conserve le premier groupe assigne.
+    """
+    propres = [
+        r
+        for r in resultats_scenes
+        if r.get("recoloration_exr") is None
+        and not r.get("sous_verre", False)
+        and r.get("ablation") is None
+    ]
+    poses_bp = set(POSES_BANC_POSES)
+    realistes = set(SCENES_REALISTES_D4)
+
+    def _banc_poses(n_vues: int) -> dict[str, Any]:
+        multi: list[dict[str, Any]] = []
+        temoins: list[dict[str, Any]] = []
+        for r in propres:
+            tier, objet, nv, pose = _identite_score(r)
+            if nv != n_vues:
+                continue
+            if tier == "d8" and (
+                (objet in BANC_POSES_MULTI_7 and pose in poses_bp)
+                or (objet == "s06a_reflets" and pose == 0)
+            ):
+                multi.append(r)
+            elif (tier == "d8" and objet in BANC_POSES_TEMOINS_7 and pose in poses_bp) or (
+                pose == 0 and (tier, objet) in BANC_POSES_TEMOINS_P0
+            ):
+                temoins.append(r)
+        agg = aggreger_resultats(multi)
+        agg["temoins"] = aggreger_resultats(temoins)
+        agg["n_temoins"] = len(temoins)
+        return agg
+
+    homogenes = [r for r in propres if _identite_score(r) in HOMOGENES_TIER0_SPECS]
+    moka_multi = [
+        r
+        for r in propres
+        if _identite_score(r)[0] == "d8"
+        and _identite_score(r)[1] == "moka_pot"
+        and _identite_score(r)[2] == 8
+        and _identite_score(r)[3] in poses_bp
+    ]
+    real_v8 = [
+        r
+        for r in propres
+        if _identite_score(r)[0] == "d4"
+        and _identite_score(r)[1] in realistes
+        and _identite_score(r)[2] == 8
+        and _identite_score(r)[3] == 0
+    ]
+    real_v1 = [
+        r
+        for r in propres
+        if _identite_score(r)[0] == "d4"
+        and _identite_score(r)[1] in realistes
+        and _identite_score(r)[2] == 1
+        and _identite_score(r)[3] == 0
+    ]
+    martine_d4 = [r for r in propres if _identite_score(r) == ("d4", "sneakers", 8, 0)]
+    tier2_lego = [
+        r
+        for r in propres
+        if _identite_score(r)[0] in ("d8", "d4")
+        and _identite_score(r)[1] == "lego"
+        and _identite_score(r)[2] == 8
+        and _identite_score(r)[3] == 0
+    ]
+
+    return {
+        "homogenes_tier0": aggreger_resultats(homogenes),
+        "banc_poses_v8": _banc_poses(8),
+        "banc_poses_v1": _banc_poses(1),
+        "moka_multipose": aggreger_resultats(moka_multi),
+        "realistes_v8": aggreger_resultats(real_v8),
+        "realistes_v1": aggreger_resultats(real_v1),
+        "martine_d4": aggreger_resultats(martine_d4),
+        "tier2_lego": aggreger_resultats(tier2_lego),
+    }
+
+
 def _palette_labels(k_max: int) -> ListedColormap:
     couleurs = ["#1b1f26"]
     for i in range(max(k_max, 1)):
@@ -717,11 +884,152 @@ def generer_dashboard(
     resultats_scenes: list[dict[str, Any]],
     *,
     synthese: dict[str, Any] | None = None,
+    sous_agregats: dict[str, dict[str, Any]] | None = None,
     controles_exr_v1: dict[str, dict[str, Any]] | None = None,
     dpi: int = 180,
 ) -> Path:
-    """Tableau de bord recapitulatif PNG (ARI, mSym, F1_b1, K_pred vs K_gt, statuts Tier 0)."""
+    """Tableau de bord recapitulatif PNG (compact <= 2400 px si `len(resultats_scenes) > 20`)."""
     syn = synthese if synthese is not None else aggreger_resultats(resultats_scenes)
+    mode_compact = len(resultats_scenes) > 20
+
+    exr_txt = ""
+    if controles_exr_v1:
+        parts = [
+            f"{k}: {'OK' if v.get('ok') else 'ECHEC'} (max={v.get('delta_ari_max', 0.0):.4f})"
+            for k, v in controles_exr_v1.items()
+        ]
+        exr_txt = " | exr_v1 " + ", ".join(parts)
+
+    ari_m = syn.get("ari_mean")
+    msym_m = syn.get("msym_mean")
+    f1_m = syn.get("f1_b1_mean")
+    q16_m = syn.get("couverture_q16_min")
+    resume_l1 = (
+        f"Multi ({syn.get('n_multi', 0)}) : ARI={0.0 if ari_m is None else ari_m:.3f}  "
+        f"mSym={0.0 if msym_m is None else msym_m:.3f}  "
+        f"F1@1={0.0 if f1_m is None else f1_m:.3f}  "
+        f"K exact={syn.get('k_exacts_multi', 0)}/{syn.get('n_multi', 0)} | "
+        f"Homog K=1 : {syn.get('homog_k1_ratio', '0/0')} | "
+        f"Q16 min={1.0 if q16_m is None else q16_m:.4f} | "
+        f"verite_open={syn.get('verite_open_count_max', 0)}"
+    )
+    titre_complet = f"{titre}\n{resume_l1}{chr(10) + exr_txt.lstrip(' |') if exr_txt else ''}"
+
+    if mode_compact:
+        sa = sous_agregats if sous_agregats is not None else calculer_sous_agregats(resultats_scenes)
+        dpi_eff = min(int(dpi), 180)
+        fig, (ax1, ax2) = plt.subplots(
+            2, 1, figsize=(13.0, 7.6), gridspec_kw={"height_ratios": [1.05, 1.15]}
+        )
+
+        labels_courts = {
+            "homogenes_tier0": "homog T0",
+            "banc_poses_v8": "banc V8",
+            "banc_poses_v1": "banc V1",
+            "moka_multipose": "moka 7p",
+            "realistes_v8": "real V8",
+            "realistes_v1": "real V1",
+            "martine_d4": "sneakers",
+            "tier2_lego": "lego",
+        }
+        ag_items = [
+            (k, sa[k]) for k in ORDRE_SOUS_AGREGATS if k in sa and int(sa[k].get("n_total", 0)) > 0
+        ]
+        if ag_items:
+            x1 = np.arange(len(ag_items))
+            w1 = 0.26
+            aris1 = [
+                (
+                    float(v["homog_k1"]) / max(int(v.get("n_homog", 0)), 1)
+                    if k == "homogenes_tier0"
+                    else float(v["ari_mean"] or 0.0)
+                )
+                for k, v in ag_items
+            ]
+            msyms1 = [
+                0.0 if k == "homogenes_tier0" else float(v["msym_mean"] or 0.0)
+                for k, v in ag_items
+            ]
+            f1s1 = [
+                0.0 if k == "homogenes_tier0" else float(v["f1_b1_mean"] or 0.0)
+                for k, v in ag_items
+            ]
+            ax1.bar(x1 - w1, aris1, w1, label="ARI / K=1 homog.", color="#2b6cb0")
+            ax1.bar(x1, msyms1, w1, label="mSym", color="#2f855a")
+            ax1.bar(x1 + w1, f1s1, w1, label="F1@1", color="#dd6b20")
+            for i, (k, v) in enumerate(ag_items):
+                if k == "homogenes_tier0":
+                    txt = f"K=1:{v.get('homog_k1_ratio', '0/0')}"
+                else:
+                    txt = f"{aris1[i]:.2f}"
+                ax1.text(i - w1, min(aris1[i] + 0.02, 1.03), txt, ha="center", va="bottom", fontsize=7.0)
+            noms1 = [
+                (
+                    f"{labels_courts.get(k, k)}\n(n={v.get('n_total', 0)})"
+                    if k == "homogenes_tier0"
+                    else f"{labels_courts.get(k, k)}\n(n={v.get('n_multi', 0)}, K={v.get('k_exacts_multi', 0)}/{v.get('n_multi', 0)})"
+                )
+                for k, v in ag_items
+            ]
+            ax1.set_xticks(x1)
+            ax1.set_xticklabels(noms1, fontsize=8.0)
+            ax1.legend(loc="upper right", ncol=3, frameon=False, fontsize=8.5)
+        else:
+            ax1.text(0.5, 0.5, "Aucun sous-agregat Tier 1/2 disponible", ha="center", va="center")
+            ax1.set_xticks([])
+        ax1.set_ylim(0.0, 1.12)
+        ax1.set_ylabel("Score")
+        ax1.grid(axis="y", linestyle="--", alpha=0.35)
+        ax1.set_title(
+            f"Sous-agregats (total N={len(resultats_scenes)}, sans filtre purete)",
+            fontsize=10.0,
+            fontweight="bold",
+        )
+
+        par_id = {
+            _identite_score(r): r
+            for r in resultats_scenes
+            if r.get("recoloration_exr") is None and not r.get("sous_verre", False)
+        }
+        cles_presentes = [
+            (lbl, par_id[(t, o, nv, p)])
+            for t, o, nv, p, lbl in SCENES_CLES_DASHBOARD
+            if (t, o, nv, p) in par_id
+        ]
+        if not cles_presentes:
+            cles_presentes = [
+                (str(r.get("cle") or r.get("objet", "?"))[:16], r) for r in resultats_scenes[:12]
+            ]
+        x2 = np.arange(len(cles_presentes))
+        w2 = 0.26
+        aris2 = [float(r.get("ari", 0.0)) for _, r in cles_presentes]
+        msyms2 = [float(r.get("msym", 0.0)) for _, r in cles_presentes]
+        f1s2 = [float(r["f1_b1"]) if r.get("f1_b1") is not None else 0.0 for _, r in cles_presentes]
+        ax2.bar(x2 - w2, aris2, w2, label="ARI", color="#2b6cb0")
+        ax2.bar(x2, msyms2, w2, label="mSym", color="#2f855a")
+        ax2.bar(x2 + w2, f1s2, w2, label="F1@1", color="#dd6b20")
+        for i, (_, r) in enumerate(cles_presentes):
+            kp = int(r.get("k_pred", 0))
+            kg = int(r.get("k_gt", 0))
+            col = "#2f855a" if kp == kg else "#c53030"
+            h = max(aris2[i], msyms2[i], f1s2[i])
+            ax2.text(i, min(h + 0.03, 1.03), f"K={kp}/{kg}", ha="center", va="bottom", fontsize=7.0, color=col, fontweight="bold")
+        ax2.set_ylim(0.0, 1.14)
+        ax2.set_xticks(x2)
+        ax2.set_xticklabels([lbl for lbl, _ in cles_presentes], rotation=15, ha="right", fontsize=8.2)
+        ax2.set_ylabel("Score")
+        ax2.grid(axis="y", linestyle="--", alpha=0.35)
+        ax2.legend(loc="upper right", ncol=3, frameon=False, fontsize=8.5)
+        ax2.set_title("Scenes cles (moka_pot p0, s09..s15 p0, sneakers, s03 p0)", fontsize=10.0, fontweight="bold")
+
+        fig.suptitle(titre_complet, fontsize=9.2, fontweight="bold", y=0.985)
+        fig.tight_layout(rect=(0, 0, 1, 0.89))
+        sortie_png = Path(sortie_png)
+        sortie_png.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(sortie_png, dpi=dpi_eff, facecolor="white")
+        plt.close(fig)
+        return sortie_png
+
     noms = [r.get("cle") or r.get("objet", "?") for r in resultats_scenes]
     aris = [float(r.get("ari", 0.0)) for r in resultats_scenes]
     msyms = [float(r.get("msym", 0.0)) for r in resultats_scenes]
@@ -764,28 +1072,6 @@ def generer_dashboard(
         frameon=False,
     )
 
-    exr_txt = ""
-    if controles_exr_v1:
-        parts = [
-            f"{k}: {'OK' if v.get('ok') else 'ECHEC'} (max={v.get('delta_ari_max', 0.0):.4f})"
-            for k, v in controles_exr_v1.items()
-        ]
-        exr_txt = " | exr_v1 " + ", ".join(parts)
-
-    ari_m = syn.get("ari_mean")
-    msym_m = syn.get("msym_mean")
-    f1_m = syn.get("f1_b1_mean")
-    q16_m = syn.get("couverture_q16_min")
-    resume_l1 = (
-        f"Multi ({syn.get('n_multi', 0)}) : ARI={0.0 if ari_m is None else ari_m:.3f}  "
-        f"mSym={0.0 if msym_m is None else msym_m:.3f}  "
-        f"F1@1={0.0 if f1_m is None else f1_m:.3f}  "
-        f"K exact={syn.get('k_exacts_multi', 0)}/{syn.get('n_multi', 0)} | "
-        f"Homog K=1 : {syn.get('homog_k1_ratio', '0/0')} | "
-        f"Q16 min={1.0 if q16_m is None else q16_m:.4f} | "
-        f"verite_open={syn.get('verite_open_count_max', 0)}"
-    )
-    titre_complet = f"{titre}\n{resume_l1}{chr(10) + exr_txt.lstrip(' |') if exr_txt else ''}"
     fig.suptitle(titre_complet, fontsize=9.2, fontweight="bold", y=0.985)
     fig.tight_layout(rect=(0, 0, 1, 0.89))
     sortie_png = Path(sortie_png)

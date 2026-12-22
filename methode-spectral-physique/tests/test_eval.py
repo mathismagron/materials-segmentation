@@ -8,6 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
+from PIL import Image
 import pytest
 
 from spectral_physique import eval_runner, modal_bench
@@ -243,6 +244,229 @@ def test_modal_bench_garde_fous(monkeypatch: pytest.MonkeyPatch) -> None:
         t.verifier()
         assert 4.0 <= t.cpu <= 8.0
         assert 16384 <= t.memory_mib <= 32768
+
+
+def test_sous_agregats_ignores_groupe_et_comptes_exacts() -> None:
+    full = modal_bench.construire_taches_full_gate()
+    scores: list[dict[str, object]] = []
+    for t in full:
+        if t.recoloration_exr is not None or t.sous_verre:
+            continue
+        est_homog = t.objet in {
+            "rock",
+            "sphere_lambertian",
+            "sphere_specular",
+            "s04_facettes",
+            "s05_rock",
+            "s06b_rugosite_variable",
+        }
+        scores.append(
+            {
+                "cle": t.cle,
+                "objet": t.objet,
+                "tier": t.tier,
+                "n_vues": t.n_vues,
+                "pose_cible": t.pose_cible,
+                "recoloration_exr": None,
+                "sous_verre": False,
+                "ablation": None,
+                # Groupe volontairement trompeur : le filtre ne doit jamais le lire.
+                "groupe": "groupe_piege",
+                "k_gt": 1 if est_homog else 3,
+                "k_pred": 1 if est_homog else 3,
+                "ari": 1.0 if est_homog else 0.75,
+                "miou": 1.0 if est_homog else 0.70,
+                "msym": 1.0 if est_homog else 0.65,
+                "nmi": 1.0 if est_homog else 0.72,
+                "f1_b1": None if est_homog else 0.60,
+                "f1_b2": None if est_homog else 0.70,
+                "couverture_q16": 1.0,
+                "verite_open_count": 0,
+                "duree_s": 1.0,
+            }
+        )
+    # Ajoute des entrees parasite (exr_v1, verre, ablation) qui doivent etre ignorees.
+    scores.append(
+        {
+            **scores[0],
+            "cle": "s03_croisement_d8_v8_p0_exrv1_iso",
+            "objet": "s03_croisement",
+            "tier": "d8",
+            "n_vues": 8,
+            "pose_cible": 0,
+            "recoloration_exr": "iso",
+        }
+    )
+    scores.append(
+        {
+            **scores[0],
+            "cle": "s12_montre_d4_v8_p0_abl_sans_relief",
+            "objet": "s12_montre",
+            "tier": "d4",
+            "n_vues": 8,
+            "pose_cible": 0,
+            "ablation": "sans_relief",
+        }
+    )
+    scores.append(
+        {
+            **scores[0],
+            "cle": "sneakers_d4_v8_p0_verre",
+            "objet": "sneakers",
+            "tier": "d4",
+            "n_vues": 8,
+            "pose_cible": 0,
+            "sous_verre": True,
+        }
+    )
+
+    sa = eval_runner.calculer_sous_agregats(scores)
+    assert sa["homogenes_tier0"]["n_total"] == 5
+    assert sa["homogenes_tier0"]["homog_k1_ratio"] == "5/5"
+    assert sa["banc_poses_v8"]["n_total"] == 43
+    assert sa["banc_poses_v8"]["n_multi"] == 43
+    assert sa["banc_poses_v8"]["n_temoins"] == 25
+    assert sa["banc_poses_v1"]["n_total"] == 43
+    assert sa["banc_poses_v1"]["n_multi"] == 43
+    assert sa["banc_poses_v1"]["n_temoins"] == 25
+    assert sa["moka_multipose"]["n_total"] == 7
+    assert sa["realistes_v8"]["n_total"] == 7
+    assert sa["realistes_v1"]["n_total"] == 7
+    assert sa["martine_d4"]["n_total"] == 1
+    assert sa["tier2_lego"]["n_total"] == 2
+    assert sa["realistes_v8"]["ari_mean"] == pytest.approx(0.75)
+
+
+def test_dashboard_compact_grand_n(tmp_path: Path) -> None:
+    scores = [
+        {
+            "cle": f"s01_sphere_coupee_d8_v8_p{i}",
+            "objet": "s01_sphere_coupee",
+            "tier": "d8",
+            "n_vues": 8,
+            "pose_cible": 0 if i == 0 else 10,
+            "k_gt": 2,
+            "k_pred": 2 if i % 2 == 0 else 3,
+            "ari": 0.7,
+            "msym": 0.65,
+            "f1_b1": 0.55,
+            "couverture_q16": 1.0,
+            "verite_open_count": 0,
+            "duree_s": 0.5,
+        }
+        for i in range(155)
+    ]
+    for obj, tier in (
+        ("moka_pot", "d8"),
+        ("s09_relief", "d4"),
+        ("s12_montre", "d4"),
+        ("s15_tore_croisement", "d4"),
+        ("sneakers", "d4"),
+        ("s03_croisement", "d8"),
+        ("rock", "d8"),
+        ("lego", "d8"),
+    ):
+        scores.append(
+            {
+                "cle": f"{obj}_{tier}_v8_p0",
+                "objet": obj,
+                "tier": tier,
+                "n_vues": 8,
+                "pose_cible": 0,
+                "k_gt": 1 if obj == "rock" else 3,
+                "k_pred": 1 if obj == "rock" else 3,
+                "ari": 1.0 if obj == "rock" else 0.8,
+                "msym": 1.0 if obj == "rock" else 0.75,
+                "f1_b1": None if obj == "rock" else 0.6,
+                "couverture_q16": 1.0,
+                "verite_open_count": 0,
+                "duree_s": 0.5,
+            }
+        )
+    assert len(scores) == 163
+    out_png = eval_runner.generer_dashboard(tmp_path / "dash_compact.png", "Full Gate test", scores, dpi=220)
+    assert out_png.is_file()
+    assert out_png.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+    with Image.open(out_png) as im:
+        assert im.size[0] <= 2400
+
+
+def test_ablation_et_reprise_modal_bench(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    abl = modal_bench.construire_taches_ablation()
+    assert len(abl) == 21
+    assert len({t.cle for t in abl}) == 21
+    par_var: dict[str, list[modal_bench.TacheBench]] = {}
+    for t in abl:
+        t.verifier()
+        assert 4.0 <= t.cpu <= 8.0
+        assert 16384 <= t.memory_mib <= 32768
+        assert t.ablation is not None
+        par_var.setdefault(t.ablation, []).append(t)
+    assert set(par_var.keys()) == {"sans_relief", "sans_q15_1b", "sans_dirichlet_v1"}
+    for var, ts in par_var.items():
+        assert len(ts) == 7
+        if var == "sans_dirichlet_v1":
+            assert all(t.n_vues == 1 for t in ts)
+            assert all(t.config_solveur is None and t.config_descripteurs is None for t in ts)
+        elif var == "sans_relief":
+            assert all(t.n_vues == 8 for t in ts)
+            assert all(t.config_descripteurs == {"activer_relief": False} for t in ts)
+            assert all(t.config_solveur == {"activer_relief": False} for t in ts)
+        elif var == "sans_q15_1b":
+            assert all(t.n_vues == 8 for t in ts)
+            assert all(t.config_solveur == {"activer_q15_1b": False} for t in ts)
+
+    assert modal_bench.main(["--mode", "ablation", "--dry-run"]) == 0
+    sortie = json.loads(capsys.readouterr().out)
+    assert sortie["mode"] == "ablation"
+    assert sortie["n_taches"] == 21
+
+    # Reprise : saute les `.npz` propres, garde les absents et les fichiers corrompus.
+    pred_dir = tmp_path / "run_x" / "predictions"
+    pred_dir.mkdir(parents=True)
+    carte = np.ones((4, 4), dtype=np.int32)
+    masque = np.ones((4, 4), dtype=bool)
+    modal_bench._sauvegarder_prediction_locale(pred_dir, abl[0].cle, carte, masque, {"verite_open_count": 0})
+    (pred_dir / f"{abl[1].cle}.npz").write_bytes(b"corrompu")
+    a_lancer, ignorees = modal_bench.filtrer_taches_reprise(abl[:3], pred_dir)
+    assert [t.cle for t in ignorees] == [abl[0].cle]
+    assert [t.cle for t in a_lancer] == [abl[1].cle, abl[2].cle]
+
+    # Audit anti-triche : un cache avec verite_open_count != 0 leve une erreur.
+    modal_bench._sauvegarder_prediction_locale(pred_dir, abl[2].cle, carte, masque, {"verite_open_count": 1})
+    with pytest.raises(RuntimeError, match="anti-triche"):
+        modal_bench.filtrer_taches_reprise(abl[:3], pred_dir)
+
+    # Si tout est deja en cache + calibration.json, lancer_batch_modal(reprendre=True) ne lance pas Modal.
+    pred_full = tmp_path / "run_ok" / "predictions"
+    for t in abl:
+        modal_bench._sauvegarder_prediction_locale(pred_full, t.cle, carte, masque, {"verite_open_count": 0})
+    (tmp_path / "run_ok" / "calibration.json").write_text("{}\n", encoding="utf-8")
+    monkeypatch.setattr(
+        modal_bench,
+        "verifier_billing_xelema",
+        lambda *a, **kw: {"profile": "xelema", "credits_consommes_usd": 17.26, "metered_cost_usd": 17.26},
+    )
+    monkeypatch.setattr(modal_bench, "verifier_zero_conteneurs", lambda *a, **kw: 0)
+    monkeypatch.setattr(
+        modal_bench,
+        "noter_predictions_locales",
+        lambda taches, pd, od: {
+            "synthese": eval_runner.aggreger_resultats([]),
+            "sous_agregats": eval_runner.calculer_sous_agregats([]),
+            "controles_exr_v1": {},
+            "double_notation_verre": {},
+            "scenes": [],
+        },
+    )
+    rapport = modal_bench.lancer_batch_modal(
+        "ablation", "run_ok", sortie_racine=tmp_path, reprendre=True
+    )
+    assert rapport["modal"]["n_taches_reprises"] == 21
+    assert rapport["modal"]["n_taches_executees"] == 0
+    assert rapport["modal"]["delta_credits_usd"] == 0.0
 
 
 def test_sbatch_vulcan_conforme_lf() -> None:

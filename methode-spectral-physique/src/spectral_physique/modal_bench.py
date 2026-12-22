@@ -62,6 +62,34 @@ SCENES_LOURDES: frozenset[str] = frozenset(
     {"s09_relief", "s10_sneaker", "s15_tore_croisement", "sneakers", "moka_pot", "lego"}
 )
 
+ABLATION_SCENES: tuple[tuple[str, str, str], ...] = (
+    ("synthetic-cluster", "s09_relief", "d4"),
+    ("synthetic-cluster", "s12_montre", "d4"),
+    ("synthetic-cluster", "s13_moulin_cafe", "d4"),
+    ("synthetic-cluster", "s15_tore_croisement", "d4"),
+    ("synthetic", "s03_croisement", "d8"),
+    ("synthetic", "s06b_rugosite_variable", "d8"),
+    ("martine", "moka_pot", "d8"),
+)
+
+ABLATION_VARIANTES: dict[str, dict[str, Any]] = {
+    "sans_relief": {
+        "n_vues": 8,
+        "config_descripteurs": {"activer_relief": False},
+        "config_solveur": {"activer_relief": False},
+    },
+    "sans_q15_1b": {
+        "n_vues": 8,
+        "config_descripteurs": None,
+        "config_solveur": {"activer_q15_1b": False},
+    },
+    "sans_dirichlet_v1": {
+        "n_vues": 1,
+        "config_descripteurs": None,
+        "config_solveur": None,
+    },
+}
+
 
 @dataclass(frozen=True)
 class TacheBench:
@@ -78,12 +106,17 @@ class TacheBench:
     memory_mib: int = DEFAULT_MEMORY_MIB
     groupe: str = "principal"
     sous_verre: bool = False
+    ablation: str | None = None
+    config_solveur: dict[str, Any] | None = None
+    config_descripteurs: dict[str, Any] | None = None
 
     def verifier(self) -> None:
         verifier_scene_autorisee(self.jeu)
         verifier_scene_autorisee(self.objet)
         if self.recoloration_exr is not None and self.recoloration_exr not in eval_runner.MODES_EXR_V1:
             raise ValueError(f"Mode recoloration invalide : {self.recoloration_exr!r}")
+        if self.ablation is not None and self.ablation not in ABLATION_VARIANTES:
+            raise ValueError(f"Variante ablation invalide : {self.ablation!r}")
         if not (4.0 <= self.cpu <= 8.0):
             raise ValueError(f"CPU hors plage autorisee [4, 8] : {self.cpu}")
         if not (16384 <= self.memory_mib <= 32768):
@@ -102,6 +135,9 @@ class TacheBench:
             "memory_mib": self.memory_mib,
             "groupe": self.groupe,
             "sous_verre": self.sous_verre,
+            "ablation": self.ablation,
+            "config_solveur": self.config_solveur,
+            "config_descripteurs": self.config_descripteurs,
         }
 
 
@@ -189,6 +225,76 @@ def construire_taches_fast_dev_gate() -> list[TacheBench]:
     _ajouter_taches_exr_v1(taches, "synthetic", "s03_croisement", "d8")
     _ajouter_taches_exr_v1(taches, "synthetic-cluster", "s15_tore_croisement", "d4")
     return taches
+
+
+def construire_taches_ablation() -> list[TacheBench]:
+    """Taches d'ablation (7 scenes x 3 variantes : `sans_relief`, `sans_q15_1b`, `sans_dirichlet_v1`)."""
+    taches: list[TacheBench] = []
+    for variante, cfg in ABLATION_VARIANTES.items():
+        n_vues = int(cfg["n_vues"])
+        cfg_solv = cfg["config_solveur"]
+        cfg_desc = cfg["config_descripteurs"]
+        for jeu, objet, tier in ABLATION_SCENES:
+            cpu, mem = _ressources(objet, tier)
+            t = TacheBench(
+                cle=f"{objet}_{tier}_v{n_vues}_p0_abl_{variante}",
+                jeu=jeu,
+                objet=objet,
+                tier=tier,
+                pose_cible=0,
+                n_vues=n_vues,
+                cpu=cpu,
+                memory_mib=mem,
+                groupe=f"ablation_{variante}",
+                ablation=variante,
+                config_solveur=dict(cfg_solv) if cfg_solv is not None else None,
+                config_descripteurs=dict(cfg_desc) if cfg_desc is not None else None,
+            )
+            t.verifier()
+            taches.append(t)
+    return taches
+
+
+def _construire_taches_mode(mode: str) -> list[TacheBench]:
+    if mode == "fast-dev":
+        return construire_taches_fast_dev_gate()
+    if mode == "full":
+        return construire_taches_full_gate()
+    if mode == "ablation":
+        return construire_taches_ablation()
+    raise ValueError(f"Mode inconnu : {mode!r} (attendu 'fast-dev', 'full' ou 'ablation')")
+
+
+def filtrer_taches_reprise(
+    taches: list[TacheBench], pred_dir: Path
+) -> tuple[list[TacheBench], list[TacheBench]]:
+    """Separe les taches a executer de celles deja en cache propre (`verite_open_count == 0`)."""
+    a_lancer: list[TacheBench] = []
+    ignorees: list[TacheBench] = []
+    for t in taches:
+        t.verifier()
+        npz_path = pred_dir / f"{t.cle}.npz"
+        if not npz_path.is_file():
+            a_lancer.append(t)
+            continue
+        try:
+            with np.load(npz_path) as z:
+                if "carte_labels" not in z or "masque" not in z or "meta_json" not in z:
+                    a_lancer.append(t)
+                    continue
+                meta = json.loads(str(z["meta_json"].item()))
+        except Exception:
+            a_lancer.append(t)
+            continue
+        if "verite_open_count" not in meta:
+            a_lancer.append(t)
+            continue
+        if int(meta["verite_open_count"]) != 0:
+            raise RuntimeError(
+                f"Audit anti-triche echoue dans le cache reprise pour {t.cle} : verite_open_count != 0"
+            )
+        ignorees.append(t)
+    return a_lancer, ignorees
 
 
 def construire_taches_full_gate() -> list[TacheBench]:
@@ -329,6 +435,76 @@ def construire_taches_full_gate() -> list[TacheBench]:
     return taches
 
 
+def construire_taches_ablation() -> list[TacheBench]:
+    """Taches d'ablation (7 scenes x 3 variantes : `sans_relief`, `sans_q15_1b`, `sans_dirichlet_v1`)."""
+    taches: list[TacheBench] = []
+    for variante, cfg in ABLATION_VARIANTES.items():
+        n_vues = int(cfg["n_vues"])
+        cfg_solv = cfg["config_solveur"]
+        cfg_desc = cfg["config_descripteurs"]
+        for jeu, objet, tier in ABLATION_SCENES:
+            cpu, mem = _ressources(objet, tier)
+            t = TacheBench(
+                cle=f"{objet}_{tier}_v{n_vues}_p0_abl_{variante}",
+                jeu=jeu,
+                objet=objet,
+                tier=tier,
+                pose_cible=0,
+                n_vues=n_vues,
+                cpu=cpu,
+                memory_mib=mem,
+                groupe=f"ablation_{variante}",
+                ablation=variante,
+                config_solveur=dict(cfg_solv) if cfg_solv is not None else None,
+                config_descripteurs=dict(cfg_desc) if cfg_desc is not None else None,
+            )
+            t.verifier()
+            taches.append(t)
+    return taches
+
+
+def _construire_taches_mode(mode: str) -> list[TacheBench]:
+    if mode == "fast-dev":
+        return construire_taches_fast_dev_gate()
+    if mode == "full":
+        return construire_taches_full_gate()
+    if mode == "ablation":
+        return construire_taches_ablation()
+    raise ValueError(f"Mode inconnu : {mode!r} (attendu 'fast-dev', 'full' ou 'ablation')")
+
+
+def filtrer_taches_reprise(
+    taches: list[TacheBench], pred_dir: Path
+) -> tuple[list[TacheBench], list[TacheBench]]:
+    """Separe les taches a executer de celles deja en cache propre (`verite_open_count == 0`)."""
+    a_lancer: list[TacheBench] = []
+    ignorees: list[TacheBench] = []
+    for t in taches:
+        t.verifier()
+        npz_path = pred_dir / f"{t.cle}.npz"
+        if not npz_path.is_file():
+            a_lancer.append(t)
+            continue
+        try:
+            with np.load(npz_path) as z:
+                if "carte_labels" not in z or "masque" not in z or "meta_json" not in z:
+                    a_lancer.append(t)
+                    continue
+                meta = json.loads(str(z["meta_json"].item()))
+        except Exception:
+            a_lancer.append(t)
+            continue
+        if "verite_open_count" not in meta:
+            a_lancer.append(t)
+            continue
+        if int(meta["verite_open_count"]) != 0:
+            raise RuntimeError(
+                f"Audit anti-triche echoue dans le cache reprise pour {t.cle} : verite_open_count != 0"
+            )
+        ignorees.append(t)
+    return a_lancer, ignorees
+
+
 def lire_billing_xelema(profile: str = MODAL_PROFILE_AUTORISE) -> dict[str, Any]:
     """Interroge `modal billing summary --profile xelema --json` et extrait le cout consomme."""
     _verifier_profil_modal(profile)
@@ -466,6 +642,7 @@ def noter_predictions_locales(
         ev["pose_cible"] = t.pose_cible
         ev["n_vues"] = t.n_vues
         ev["recoloration_exr"] = t.recoloration_exr
+        ev["ablation"] = t.ablation
         ev["materiaux_version"] = gt_meta.get("materiaux_version")
         par_cle[t.cle] = (carte, masque, meta, gt)
         if t.recoloration_exr is None and not t.sous_verre:
@@ -580,19 +757,29 @@ def noter_predictions_locales(
         )
 
     synthese = eval_runner.aggreger_resultats(scores)
+    sous_agregats = eval_runner.calculer_sous_agregats(scores)
+    ablations: dict[str, dict[str, Any]] = {}
+    for var in ABLATION_VARIANTES:
+        sous = [s for s in scores if s.get("ablation") == var]
+        if sous:
+            ablations[var] = eval_runner.aggreger_resultats(sous)
     eval_runner.generer_dashboard(
         fig_dir / "DASHBOARD.png",
         f"spectral-physique - {out_dir.name}",
         scores,
         synthese=synthese,
+        sous_agregats=sous_agregats,
         controles_exr_v1=controles_exr_v1,
     )
-    rapport = {
+    rapport: dict[str, Any] = {
         "synthese": synthese,
+        "sous_agregats": sous_agregats,
         "controles_exr_v1": controles_exr_v1,
         "double_notation_verre": double_verre,
         "scenes": scores,
     }
+    if ablations:
+        rapport["ablations"] = ablations
     eval_runner.ecrire_json(out_dir / "resultats.json", rapport)
     return rapport
 
@@ -606,16 +793,58 @@ def lancer_batch_modal(
     cal_json: Path | None = None,
     cal_vues: int = 8,
     sortie_racine: Path = Path("runs"),
+    reprendre: bool = False,
 ) -> dict[str, Any]:
     """Execute un batch Modal CPU `xelema` (aucun GPU, aucune `verite/` envoyee)."""
     _verifier_profil_modal(profile)
-    if mode not in ("fast-dev", "full"):
-        raise ValueError(f"Mode inconnu : {mode!r} (attendu 'fast-dev' ou 'full')")
-    taches = (
-        construire_taches_fast_dev_gate()
-        if mode == "fast-dev"
-        else construire_taches_full_gate()
-    )
+    taches = _construire_taches_mode(mode)
+    out_dir = sortie_racine / run_id
+    pred_dir = out_dir / "predictions"
+    pred_dir.mkdir(parents=True, exist_ok=True)
+
+    if reprendre:
+        taches_a_executer, taches_reprises = filtrer_taches_reprise(taches, pred_dir)
+        print(
+            f"[bench] Reprise active : {len(taches_reprises)} taches en cache propres ignorees, "
+            f"{len(taches_a_executer)} restantes.",
+            flush=True,
+        )
+    else:
+        taches_a_executer = list(taches)
+        taches_reprises = []
+
+    cal_path_reprise = out_dir / "calibration.json"
+    if cal_json is None and reprendre and cal_path_reprise.is_file():
+        cal_json = cal_path_reprise
+    calibration_cfg = json.loads(cal_json.read_text(encoding="utf-8")) if cal_json else None
+    cal_meta: dict[str, Any] = {
+        "source": str(cal_json) if cal_json else "modal_hors_banc",
+        "verite_open_count": 0,
+        "duree_s": None,
+    }
+
+    if not taches_a_executer and calibration_cfg is not None:
+        billing_avant = verifier_billing_xelema(profile, plafond_usd=plafond_usd)
+        n_conteneurs = verifier_zero_conteneurs(profile)
+        billing_apres = billing_avant
+        rapport = noter_predictions_locales(taches, pred_dir, out_dir)
+        rapport["calibration"] = cal_meta
+        rapport["modal"] = {
+            "profile": profile,
+            "volume": VOLUME_NAME,
+            "mode": mode,
+            "gpu": None,
+            "n_taches": len(taches),
+            "n_taches_reprises": len(taches_reprises),
+            "n_taches_executees": 0,
+            "billing_avant": billing_avant,
+            "billing_apres": billing_apres,
+            "delta_credits_usd": 0.0,
+            "conteneurs_residuels": int(n_conteneurs),
+        }
+        eval_runner.ecrire_json(out_dir / "resultats.json", rapport)
+        return rapport
+
     billing_avant = verifier_billing_xelema(profile, plafond_usd=plafond_usd)
 
     import modal  # Import paresseux : garde `eval_runner` et les tests 100 % hors Modal.
@@ -643,6 +872,7 @@ def lancer_batch_modal(
     app = modal.App(f"matseg-spectral-bench-{run_id}")
 
     def _exec_tache_body(tache_dict: dict[str, Any], calibration_cfg: dict[str, Any] | None) -> dict[str, Any]:
+        import inspect
         import io as _io
         import os
         import sys
@@ -663,18 +893,35 @@ def lancer_batch_modal(
         verifier_scene_autorisee(tache_dict["jeu"])
         verifier_scene_autorisee(tache_dict["objet"])
 
+        kwargs_seg: dict[str, Any] = {
+            "jeu": tache_dict["jeu"],
+            "objet": tache_dict["objet"],
+            "tier": tache_dict["tier"],
+            "pose_cible": int(tache_dict["pose_cible"]),
+            "n_vues": int(tache_dict["n_vues"]),
+            "recoloration_exr": tache_dict.get("recoloration_exr"),
+            "calibration": calibration_cfg,
+        }
+        sig = inspect.signature(sp_pipeline.segmenter_scene_spec)
+        accepte_var_kw = any(
+            p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()
+        )
+        for nom_kw in ("config_solveur", "config_descripteurs"):
+            val_kw = tache_dict.get(nom_kw)
+            if val_kw is None:
+                continue
+            if nom_kw in sig.parameters or accepte_var_kw:
+                kwargs_seg[nom_kw] = val_kw
+            else:
+                raise RuntimeError(
+                    f"`pipeline.segmenter_scene_spec` ne supporte pas encore `{nom_kw}` "
+                    f"(requis pour l'ablation {tache_dict.get('ablation')!r})."
+                )
+
         t0 = _time.perf_counter()
         with GARDE_VERITE:
             GARDE_VERITE.reset()
-            res = sp_pipeline.segmenter_scene_spec(
-                jeu=tache_dict["jeu"],
-                objet=tache_dict["objet"],
-                tier=tache_dict["tier"],
-                pose_cible=int(tache_dict["pose_cible"]),
-                n_vues=int(tache_dict["n_vues"]),
-                recoloration_exr=tache_dict.get("recoloration_exr"),
-                calibration=calibration_cfg,
-            )
+            res = sp_pipeline.segmenter_scene_spec(**kwargs_seg)
             voc = GARDE_VERITE.verite_open_count
             if voc != 0:
                 raise RuntimeError(f"Lecture de verite interdite sur Modal : {GARDE_VERITE.chemins_bloques}")
@@ -688,6 +935,7 @@ def lancer_batch_modal(
         )
         meta = {
             "cle": tache_dict["cle"],
+            "ablation": tache_dict.get("ablation"),
             "k_pred": int(res.k_pred),
             "couverture_masque": float(res.couverture_masque),
             "verite_open_count": int(voc),
@@ -782,18 +1030,8 @@ def lancer_batch_modal(
         serialized=True,
     )(_exec_tache_body)
 
-    calibration_cfg = json.loads(cal_json.read_text(encoding="utf-8")) if cal_json else None
-    cal_meta: dict[str, Any] = {
-        "source": str(cal_json) if cal_json else "modal_hors_banc",
-        "verite_open_count": 0,
-        "duree_s": None,
-    }
-    out_dir = sortie_racine / run_id
-    pred_dir = out_dir / "predictions"
-    pred_dir.mkdir(parents=True, exist_ok=True)
-
-    taches_std = [t for t in taches if t.cpu <= DEFAULT_CPU and t.memory_mib <= DEFAULT_MEMORY_MIB]
-    taches_heavy = [t for t in taches if t not in taches_std]
+    taches_std = [t for t in taches_a_executer if t.cpu <= DEFAULT_CPU and t.memory_mib <= DEFAULT_MEMORY_MIB]
+    taches_heavy = [t for t in taches_a_executer if t not in taches_std]
 
     try:
         with app.run():
@@ -857,6 +1095,8 @@ def lancer_batch_modal(
         "mode": mode,
         "gpu": None,
         "n_taches": len(taches),
+        "n_taches_reprises": len(taches_reprises),
+        "n_taches_executees": len(taches_a_executer),
         "billing_avant": billing_avant,
         "billing_apres": billing_apres,
         "delta_credits_usd": float(
@@ -871,24 +1111,23 @@ def lancer_batch_modal(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Orchestrateur Modal CPU xelema (Fast Dev / Full Gate).")
-    parser.add_argument("--mode", choices=("fast-dev", "full"), default="fast-dev")
+    parser = argparse.ArgumentParser(
+        description="Orchestrateur Modal CPU xelema (Fast Dev / Full Gate / Ablation)."
+    )
+    parser.add_argument("--mode", choices=("fast-dev", "full", "ablation"), default="fast-dev")
     parser.add_argument("--run-id", default="E001")
     parser.add_argument("--profile", default=MODAL_PROFILE_AUTORISE)
     parser.add_argument("--plafond-usd", type=float, default=BUDGET_PLAFOND_USD)
     parser.add_argument("--calibration", type=Path, default=None)
     parser.add_argument("--cal-vues", type=int, default=8)
     parser.add_argument("--sortie", type=Path, default=Path("runs"))
+    parser.add_argument("--reprendre", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--noter-seulement", action="store_true")
     args = parser.parse_args(argv)
 
     _verifier_profil_modal(args.profile)
-    taches = (
-        construire_taches_fast_dev_gate()
-        if args.mode == "fast-dev"
-        else construire_taches_full_gate()
-    )
+    taches = _construire_taches_mode(args.mode)
 
     if args.dry_run:
         payload = {
@@ -916,6 +1155,7 @@ def main(argv: list[str] | None = None) -> int:
         cal_json=args.calibration,
         cal_vues=args.cal_vues,
         sortie_racine=args.sortie,
+        reprendre=args.reprendre,
     )
     print(json.dumps(rapport["synthese"], indent=2, ensure_ascii=False))
     return 0
