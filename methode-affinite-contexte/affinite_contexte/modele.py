@@ -96,8 +96,10 @@ class Bloc(nn.Module):
 
     def forward(self, x, m):
         y = self.dw(x).permute(0, 2, 3, 1)
-        y = self.mlp(self.norme(y)) * self.echelle
-        return (x + y.permute(0, 3, 1, 2)) * m
+        ici = m[:, 0] > 0  # seules les cellules de l'objet passent dans le perceptron
+        z = torch.zeros_like(y)
+        z[ici] = (self.mlp(self.norme(y[ici])) * self.echelle).to(z.dtype)
+        return (x + z.permute(0, 3, 1, 2)) * m
 
 
 def _reduire(x, m):

@@ -22,7 +22,7 @@ TRANCHES = (0.0, 2.5, 5.0, 7.5, 10.0, 13.0, 17.0, 22.0, 28.0, 35.0, 43.0, 53.0, 
 F0 = 0.04
 RAYON_LISSAGE_MM = 1.2
 N_TEXTURE = 6
-N_CANAUX = N_TEXTURE + 5 * len(TRANCHES) + 20
+N_CANAUX = N_TEXTURE + 7 * len(TRANCHES) + 20
 N_RELIEF = 6
 
 
@@ -197,11 +197,11 @@ def texture(relief, lot):
         p, q, pm, qm = niveaux[i] - niveaux[i + 1]
         J = moyen(torch.stack([p * p, q * q, p * q, pm * pm + qm * qm]), fenetre)
         energie = J[0] + J[1]
-        sorties.append(0.5 * torch.log(energie + 1e-5))
+        sorties.append(0.5 * torch.log(energie + 3e-5))
         if i < 2:
             sorties.append(((J[0] - J[1]) ** 2 + 4 * J[2] ** 2).sqrt() / (energie + 1e-5))
         if i == 1:
-            sorties.append(0.5 * torch.log(J[3] + 1e-5))
+            sorties.append(0.5 * torch.log(J[3] + 3e-5))
     x = torch.stack(sorties).flatten(1)[:, lot.px].T
     n = len(lot.grille)
     return _par_cellule(x, lot, n) / _par_cellule(torch.ones_like(x[:, :1]), lot, n)
@@ -316,6 +316,15 @@ def descripteurs(lot, bloc=40_000):
     pente = ((lv - moy[:, None]) * (cv - cmoy[:, None]) * pv).sum(1) / (((cv - cmoy[:, None]) ** 2 * pv).sum(1) + 0.05)
     # Réflectance totale selon l'angle, rapportée à la base : utile quand un lobe large se confond avec le diffus
     allure = (torch.log((y_tot / nl_tot.clamp_min(1e-4)).clamp_min(1e-4)) - moy[:, None]).clamp(-3, 5) * (t_tot > 0.05)
+    profil_tot = profil(s_tot, t_tot)
+
+    def contraste(x, echelle):
+        """Écart à la médiane de la scène, dilaté : une petite différence nette compte autant qu'un reflet de métal."""
+        vu = t_tot > 0.3
+        mediane = torch.where(vu, x, torch.nan).nanmedian(0).values.nan_to_num(0.0)
+        return ((x - mediane) / echelle).clamp(-5, 5) * vu
+
+    fins = torch.cat([contraste(profil_tot[:, :n_b], 0.15), contraste(allure, 0.05)], 1)
     log_rgb = torch.log(rgb_c.clamp_min(1e-4))
     force = luminance(ex_tot[:, :3])
     teinte = torch.log(ex_tot[:, :3].clamp_min(1e-5)) - torch.log(force.clamp_min(1e-5))[:, None]
@@ -324,7 +333,7 @@ def descripteurs(lot, bloc=40_000):
     xyz = pc - pc.mean(0)
     taille = xyz.norm(dim=-1).quantile(0.9).clamp_min(1.0)
     canaux = torch.cat([
-        texture(relief, lot), allure, profil(s_tot, t_tot), profil(s_ref, t_ref), teinte.clamp(-2, 2) * sur, sur,                       # 5B + 4
+        fins, texture(relief, lot), allure, profil_tot, profil(s_ref, t_ref), teinte.clamp(-2, 2) * sur, sur,                       # T + 7B + 4
         torch.stack([_comprimer(10 * residu_c), conf_c, moy, ecart, mini, pente.clamp(-3, 3), torch.log(nb),
                      (nc * vc).sum(-1), (nc * lisse_c).sum(-1).clamp(-1, 1).neg() + 1], 1),                # 9
         lisse_c @ lot.axes, xyz @ lot.axes / taille,                                                       # 6

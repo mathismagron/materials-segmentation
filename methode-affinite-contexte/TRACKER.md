@@ -91,6 +91,22 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
   réflectance totale selon l'angle débloque les métaux à lobe large.
 - **Réfutée si** : `s09` reste sous 0,5 et `moka_pot` sous 0,5, ou si l'ablation du relief ne change toujours rien.
 - **Commande** : `modal run modal_app.py::train --nom t05 --options '{"minutes":60,"reserve":400,"eval_toutes":10,"depart":"t03","graine":3,"lr":0.0004}'`
+- **Résultat** (commit `d59a5e4` et suivant, 5 810 pas, 2,3 $, porte complète dans `resultats/t05.json`) :
+  - Homogènes : 5 sur 5 à K = 1, témoins 25 sur 26 (`rock` pose 40 à K = 2), les deux sphères séparées.
+  - `exr_v1` : |ΔARI| de 0,000 à 0,011 en permutation et gains, 0,069 (`s03`) et 0,098 (`s15`) en transformation forte.
+  - `s09` à `s15` : ARI moyen **0,698** à huit vues et **0,670** en vue unique, contre 0,596 et 0,414 pour les meilleures
+    méthodes publiées dans le dépôt. mSym 0,563 et 0,544. K exact sur 2 scènes sur 7.
+  - `banc_poses` : ARI 0,466, K exact 27 sur 43. `s01` et `s02c` restent souvent à K = 1. `moka_pot` 0,153, `sneakers` 0,070.
+- **Conclusion** : hypothèse confirmée pour `s09` (0,497, et 0 sans relief), réfutée pour `moka_pot`. Sur `s01` et `s02c`, la
+  frontière est bien visible entre 13° et 22° du miroir, mais avec un écart faible devant l'écart-type des canaux, que
+  les métaux dominent. Le réseau l'ignore.
+
+### E006. Canaux fins centrés sur la scène, intérieurs de récipients
+
+- **Hypothèse** : recentrer les profils sur la médiane de la scène et dilater les petits écarts débloque les scènes à
+  deux diélectriques de même couleur.
+- **Réfutée si** : `s02c_bande` reste à K = 1 à la majorité des poses, ou si `banc_poses` reste sous 0,7.
+- **Commande** : `modal run modal_app.py::train --nom t06 --options '{"minutes":90,"reserve":450,"eval_toutes":15,"depart":"t05","graine":4,"lr":0.0004}'`
 - **Résultat** : à venir.
 
 ## Journal

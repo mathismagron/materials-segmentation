@@ -42,7 +42,7 @@ def test_mat_et_brillant():
     frontal = mat[:, -9] > 0.8
     assert abs(math.pi * base[frontal].exp().mean() - 0.3) < 0.05
     assert abs(math.pi * base_v[frontal].exp().mean() - 0.3) < 0.05
-    B = N_TEXTURE + len(TRANCHES)
+    B = N_TEXTURE + 3 * len(TRANCHES)
     vus = vernis[:, B + len(TRANCHES) + 1] > 0.4
     assert vus.sum() > 10
     c2 = math.cos(math.radians(2.5)) ** 2
@@ -57,5 +57,5 @@ def test_recoloration_des_canaux_physiques():
     b.Y = b.Y[..., [1, 2, 0]]
     ca, _, _ = descripteurs(a)
     cb, _, _ = descripteurs(b)
-    B = N_TEXTURE + 5 * len(TRANCHES)
+    B = N_TEXTURE + 7 * len(TRANCHES)
     assert torch.allclose(ca[:, :B], cb[:, :B], atol=1e-3)

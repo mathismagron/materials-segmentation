@@ -15,7 +15,7 @@ import torch.nn.functional as F
 
 from .calibration import echelle_rvb
 from .descripteurs import F0, Lot, _flou, eclairement, normer
-from .geometrie_sim import Forme, rotation
+from .geometrie_sim import Forme, _interp, rotation
 
 HORS_CHAMP = 255
 
@@ -209,15 +209,21 @@ def _zone(alea, g, dev, decor):
     poids = [0.16, 0.16, 0.14, 0.1, 0.12, 0.1, 0.14, 0.08]
     if n_pieces > 1:
         genres, poids = genres + ["pieces"], poids + [0.9]
+    tour = decor.forme.pieces[0]
+    if tour[0] == "tour" and tour[3][2]:
+        genres, poids = genres + ["interieur"], poids + [1.5]
     genre = alea.choices(genres, poids)[0]
     if genre == "pieces":
         garde = torch.rand(n_pieces, generator=g, device=dev) < alea.uniform(0.15, 0.5)
         garde[alea.randrange(n_pieces)] = True
         return lambda X, i: garde[i]
+    if genre == "interieur":
+        noeuds, h, coque = tour[3][:3]
+        return lambda X, i: (X[..., :2].norm(dim=-1) < _interp(X[..., 2] / h, noeuds) - 0.6 * coque) & (X[..., 2] > 0.6 * coque - h)
     if genre == "demi":
         return lambda X, i: (X - centre) @ n > 0
     if genre == "bande":
-        w = math.exp(alea.uniform(math.log(2.5), math.log(0.6 * s)))
+        w = math.exp(alea.uniform(math.log(2.5), math.log(max(6.0, 0.6 * s))))
         return lambda X, i: ((X - centre) @ n).abs() < w / 2
     if genre == "boule":
         r = s * alea.uniform(0.15, 0.7)
@@ -613,7 +619,7 @@ def habiller(decor, graine, n_vues=None):
         return I, I.amax(-1) < 0.9
 
     recolor = None
-    if alea.random() < 0.35:
+    if alea.random() < 0.45:
         recolor = {"perm": alea.sample(range(3), 3), "gains": [math.exp(alea.uniform(-0.75, 0.6)) for _ in range(3)],
                    "courbe": (alea.uniform(0.35, 0.7), alea.uniform(0, 2.3), alea.uniform(0.8, 2.2)) if alea.random() < 0.6 else None}
 
