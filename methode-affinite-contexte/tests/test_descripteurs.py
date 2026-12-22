@@ -39,7 +39,7 @@ def _sphere(alpha, albedo=0.3, n=64):
 def test_mat_et_brillant():
     mat, _, base = descripteurs(_sphere(0.9))
     vernis, _, base_v = descripteurs(_sphere(0.02))
-    frontal = mat[:, -10] > 0.8
+    frontal = mat[:, -9] > 0.8
     assert abs(math.pi * base[frontal].exp().mean() - 0.3) < 0.05
     assert abs(math.pi * base_v[frontal].exp().mean() - 0.3) < 0.05
     B = len(TRANCHES)

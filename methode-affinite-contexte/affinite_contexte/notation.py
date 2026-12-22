@@ -39,11 +39,13 @@ def noter(dossier, objet, pose=0, vues=8, recoloration=None, sous_verre=False):
     t = verite(objet, pose, sous_verre)
     if t is None:
         return {"K": k, "Kt": 1, "ari": float(k == 1), "msym": float("nan"), "couverture": 1.0}
-    m = (t > 0) & (t < 255)
+    jeu, tier, *_ = OBJETS[objet]
+    dedans = np.asarray(Image.open(racine() / DOSSIER[jeu] / objet / "mvps" / tier / f"masks/pose_{pose:02d}.png").convert("L")) > 127
+    m = (t > 0) & (t < 255) & dedans  # quelques pixels de vérité débordent du masque fourni en entrée
     a, b = p[m], t[m]
     f = f1_frontieres(p, t, m)
     return {"K": k, "Kt": len(np.unique(b)), "ari": ari(a, b), "msym": miou_symetrique(a, b),
-            "miou": miou_hongrois(a, b)[0], "f1": f["f1"], "couverture": float((a > 0).mean())}
+            "miou": miou_hongrois(a, b)[0], "f1": f["f1"], "couverture": float((p[dedans] > 0).mean())}
 
 
 def tableau(dossier):
@@ -89,8 +91,8 @@ def imprimer(s):
         if presents:
             print(f"== {groupe}")
         for k, v in presents.items():
-            print(f"  {k:32s} " + "  ".join(f"{c}={x:.3f}" if isinstance(x, float) else f"{c}={x}" for c, x in v.items()
-                                            if c not in ("couverture",)))
+            print(f"  {str(k):32s} " + "  ".join(f"{c}={x:.3f}" if isinstance(x, float) else f"{c}={x}" for c, x in v.items()
+                                                 if c != "couverture" or x < 1))
     print("== moyennes")
     for k, v in s["moyennes"].items():
         print(f"  {k:14s} {v}")

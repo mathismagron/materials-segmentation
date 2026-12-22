@@ -50,7 +50,7 @@ class Forme:
 
     def __init__(self, alea, g, dev):
         self.dev = dev
-        self.taille = alea.uniform(35, 105)
+        self.taille = math.exp(alea.uniform(math.log(22), math.log(110)))
         self.pieces, self.creux = [], []
         self.ondes = None
         s = self.taille

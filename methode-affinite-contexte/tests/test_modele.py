@@ -1,3 +1,4 @@
+import numpy as np
 import torch
 
 from affinite_contexte.modele import N_ENTREE, Rasters, Reseau, transformer
@@ -25,7 +26,8 @@ def test_transposition_coherente_avec_la_geometrie():
 def test_plongements_dans_l_ordre_du_masque():
     r = _raster()
     reseau = Reseau(c1=16, c2=16, d=48, couches=1, tetes=3, dim_z=4).eval()
-    zs = plongements(reseau, r, essais=8)
+    zs, log_k = plongements(reseau, r, essais=8)
+    assert abs(np.exp(log_k).sum() - 1) < 0.2
     assert all(z.shape == (int(r.masque.sum()), 4) for z in zs)
 
 
@@ -35,7 +37,7 @@ def test_partition_retrouve_des_groupes_francs():
     vrai[:, 40:] = 1
     vrai[5:12, 5:12] = 2  # petit matériau de 49 cellules
     z = torch.eye(3)[vrai.flatten()] * 3 + 0.2 * torch.randn(3600, 3, generator=torch.Generator().manual_seed(1))
-    e, _ = partitionner([z], torch.tensor(3.0), m)
+    e, _ = partitionner([z], np.log(np.full(14, 1 / 14)), torch.tensor(3.0), m)
     assert e.max() + 1 == 3
     for k in range(3):
         assert len(set(e[(vrai.flatten() == k).numpy()])) == 1

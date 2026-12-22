@@ -11,22 +11,40 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from .modele import Reseau, perte, rasteriser, transformer
-from .partition import partitionner, plongements
+from .modele import CELLULES_MIN, Reseau, perte, rasteriser, transformer
+from .partition import partitionner, plongements, preparer
 from .simulateur import creer_decor, habiller
 
 VUES = ([1, 2, 4, 8], [0.28, 0.1, 0.17, 0.45])
 
 
-def scene(decor, graine, alea):
-    """Habille un décor. Réessaie une fois quand un seul matériau reste visible, pour garder des scènes utiles."""
+class Chrono:
+    """Temps passé par étape, mesuré sur les premiers pas seulement."""
+
+    def __init__(self, dev):
+        self.dev, self.t, self.total = dev, None, {}
+
+    def __call__(self, nom=None):
+        if self.dev == "cuda":
+            torch.cuda.synchronize()
+        t = time.time()
+        if nom:
+            self.total[nom] = round(self.total.get(nom, 0) + t - self.t, 3)
+        self.t = t
+
+
+def scene(decor, graine, alea, chrono=lambda nom=None: None):
+    """Habille un décor. Réessaie quand un seul matériau reste visible, pour garder des scènes utiles."""
+    chrono()
     v = alea.choices(*VUES)[0]
     for essai in range(3):
         lot, _, e = habiller(decor, graine + 7919 * essai, v)
         compte = torch.bincount(e)
         if (compte > 0).sum() > 1 or alea.random() < 0.45:
             break
+    chrono("habiller")
     r = rasteriser(lot)
+    chrono("descripteurs")
     carte = torch.full(r.masque.shape, -1, dtype=torch.long, device=e.device)
     rare = compte[e] < 6  # traces invisibles : ni apprises, ni comptées
     e = torch.where(rare, -1, e)
@@ -45,31 +63,63 @@ def tourner(r, carte, k, perm):
     return r, carte
 
 
+def scenes_de_controle(depart, n, dev, taille):
+    """Scènes simulées fixes, une vue et huit vues en alternance, jamais vues à l'entraînement."""
+    liste = []
+    for i in range(n):
+        v = (1, 8)[i % 2]
+        lot, _, e = habiller(creer_decor(depart + i, dev, taille), depart + i, v)
+        r = rasteriser(lot)
+        carte = torch.full(r.masque.shape, -1, dtype=torch.long, device=dev)
+        carte[lot.grille // lot.W, lot.grille % lot.W] = torch.where(torch.bincount(e)[e] < CELLULES_MIN, -1, e)
+        liste.append((v, r, carte))
+    return liste
+
+
+POIDS_ESSAYES = (0.0, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 1e6)
+
+
 @torch.no_grad()
-def evaluer(reseau, validation, essais=2):
-    from donnees.evaluation import ari
+def evaluer(reseau, controle, essais=2, poids=(4.0,)):
+    """Scores moyens sur les scènes de contrôle, pour chaque poids donné aux paires face à la loi de K."""
+    from donnees.evaluation import ari, miou_symetrique
 
     reseau.eval()
     lignes = []
-    for v, r, carte in validation:
-        zs = plongements(reseau, r, essais)
-        p, _ = partitionner(zs, reseau.biais.detach(), r.masque)
+    for v, r, carte in controle:
+        zs, log_k = plongements(reseau, r, essais)
+        biais = reseau.biais.detach()
+        pret = preparer(zs, biais)
         t = carte[r.masque > 0].cpu().numpy()
-        k = t >= 0
-        lignes.append((v, ari(p[k], t[k]), len(np.unique(p)), len(np.unique(t[k]))))
-    reseau.train()
-    bilan = {}
-    for v in sorted({l[0] for l in lignes}):
-        x = [l for l in lignes if l[0] == v]
-        multi = [l for l in x if l[3] > 1]
-        bilan[f"ari_v{v}"] = round(float(np.mean([l[1] for l in multi])), 3)
-        bilan[f"k_exact_v{v}"] = round(float(np.mean([l[2] == l[3] for l in x])), 3)
-        bilan[f"homogene_v{v}"] = round(float(np.mean([l[2] == 1 for l in x if l[3] == 1] or [1])), 3)
-    return bilan
+        g = t >= 0
+        kt = len(np.unique(t[g]))
+        for w in poids:
+            p, _ = partitionner(zs, log_k, biais, r.masque, w, pret)
+            lignes.append((w, v, ari(p[g], t[g]), miou_symetrique(p[g], t[g]), len(np.unique(p)), kt))
+    bilans = {}
+    for w in poids:
+        b = {}
+        for v in sorted({l[1] for l in lignes}):
+            x = [l for l in lignes if l[0] == w and l[1] == v]
+            multi, un = [l for l in x if l[5] > 1], [l for l in x if l[5] == 1]
+            b.update({f"ari_v{v}": np.mean([l[2] for l in multi]), f"msym_v{v}": np.mean([l[3] for l in multi]),
+                      f"k_exact_v{v}": np.mean([l[4] == l[5] for l in x]),
+                      f"homogene_v{v}": np.mean([l[4] == 1 for l in un]) if un else 1.0})
+        bilans[w] = {k: round(float(x), 3) for k, x in b.items()}
+    return bilans
+
+
+def regler(reseau, dev, taille, noter, n=160):
+    """Choisit en simulation le poids des paires : somme de l'ARI, du mSym et du taux de K exact."""
+    bilans = evaluer(reseau, scenes_de_controle(4 * 10**6, n, dev, taille), 4, POIDS_ESSAYES)
+    note = {w: sum(x for k, x in b.items() if not k.startswith("homogene")) for w, b in bilans.items()}
+    for w, b in bilans.items():
+        noter(reglage=w, note=round(note[w], 3), **b)
+    return max(note, key=note.get)
 
 
 def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserve=300, depart=None, appareil=None,
-              eval_toutes=5.0, config=None, n_val=60):
+              eval_toutes=5.0, config=None, n_val=60, n_regle=160):
     dev = appareil or ("cuda" if torch.cuda.is_available() else "cpu")
     sortie = Path(sortie)
     sortie.mkdir(parents=True, exist_ok=True)
@@ -89,17 +139,8 @@ def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserv
         journal.write(json.dumps(k) + "\n")
         journal.flush()
 
-    g_val, base = 10**6, 2 * 10**6 + graine * 10**5
-    validation = []
-    for i in range(n_val):
-        r, carte = None, None
-        v = (1, 8)[i % 2]
-        lot_, _, e = habiller(creer_decor(g_val + i, dev, taille), g_val + i, v)
-        r = rasteriser(lot_)
-        carte = torch.full(r.masque.shape, -1, dtype=torch.long, device=dev)
-        c = torch.bincount(e)
-        carte[lot_.grille // lot_.W, lot_.grille % lot_.W] = torch.where(c[e] < 6, -1, e)
-        validation.append((v, r, carte))
+    base = 2 * 10**6 + graine * 10**5
+    validation = scenes_de_controle(10**6, n_val, dev, taille)
     decors = [creer_decor(base + i, dev, taille) for i in range(reserve)]
     suivant = base + reserve
     if not depart:
@@ -114,6 +155,8 @@ def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserv
                             betas=(0.9, 0.98))
     g = torch.Generator(dev).manual_seed(graine)
     pas, t0, derniere, cumul = 0, time.time(), time.time(), []
+    chrono = Chrono(dev)
+    muet = lambda nom=None: None
     while True:
         avance = (time.time() - debut) / 60 / minutes
         if avance >= 1:
@@ -122,12 +165,14 @@ def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserv
         taux = lr * chauffe * (0.02 + 0.98 * 0.5 * (1 + math.cos(math.pi * avance)))
         for x in opt.param_groups:
             x["lr"] = taux
+        tic = chrono if pas < 30 else muet
         rasters, cartes = [], []
         while len(rasters) < lot:
-            r, c = scene(alea.choice(decors), alea.randrange(2**31), alea)
+            r, c = scene(alea.choice(decors), alea.randrange(2**31), alea, tic)
             r, c = tourner(r, c, alea.randrange(8), alea.sample(range(3), 3))
             rasters.append(r)
             cartes.append(c)
+        tic()
         with torch.autocast(dev, dtype=torch.bfloat16, enabled=dev == "cuda"):
             s = reseau(rasters)
         p = perte(s, cartes, reseau, g)
@@ -142,27 +187,33 @@ def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserv
             for a, b in zip(ema.parameters(), reseau.parameters()):
                 a.lerp_(b, 1 - d)
         cumul.append(p.detach())
+        tic("reseau")
         if pas % 2 == 0:  # renouvelle la réserve de décors en continu
             decors[alea.randrange(len(decors))] = creer_decor(suivant, dev, taille)
             suivant += 1
+        tic("decor")
+        if pas == 30:
+            noter(chrono=chrono.total)
         if pas % 100 == 0:
             noter(pas=pas, perte=round(float(torch.stack(cumul).mean()), 4), lr=round(taux, 6),
                   s_par_pas=round((time.time() - t0) / pas, 3))
             cumul = []
         if (time.time() - derniere) / 60 > eval_toutes:
             derniere = time.time()
-            noter(pas=pas, **evaluer(ema, validation))
+            noter(pas=pas, **evaluer(ema, validation)[4.0])
             torch.save({"config": ema.config, "ema": ema.state_dict(), "pas": pas}, sortie / "dernier.pt")
-    bilan = evaluer(ema, validation, 4)
-    noter(pas=pas, fin=True, **bilan)
-    torch.save({"config": ema.config, "ema": ema.state_dict(), "pas": pas, "bilan": bilan}, sortie / "dernier.pt")
-    return bilan
+    del decors, validation, opt
+    poids = regler(ema, dev, taille, noter, n_regle)
+    noter(pas=pas, fin=True, poids=poids)
+    torch.save({"config": ema.config, "ema": ema.state_dict(), "pas": pas, "poids": poids}, sortie / "dernier.pt")
+    return poids
 
 
 def charger_reseau(chemin, appareil="cpu"):
     etat = torch.load(chemin, map_location=appareil, weights_only=False)
     reseau = Reseau(**etat["config"]).to(appareil).eval()
     reseau.load_state_dict(etat["ema"])
+    reseau.poids = etat.get("poids", 4.0)
     return reseau
 
 
@@ -175,5 +226,5 @@ if __name__ == "__main__":
     p.add_argument("--lr", type=float, default=4e-4)
     p.add_argument("--graine", type=int, default=1)
     p.add_argument("--reserve", type=int, default=300)
-    p.add_argument("--depart", type=Path)
+    p.add_argument("--depart", type=Path, help="poids d'un entraînement précédent, à prolonger")
     entrainer(**vars(p.parse_args()))

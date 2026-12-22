@@ -21,7 +21,7 @@ from .calibration import echelle_rvb
 TRANCHES = (0.0, 2.5, 5.0, 7.5, 10.0, 13.0, 17.0, 22.0, 28.0, 35.0, 43.0, 53.0, 66.0)
 F0 = 0.04
 RAYON_LISSAGE_MM = 1.2
-N_CANAUX = 2 * 2 * len(TRANCHES) + 21
+N_CANAUX = 2 * 2 * len(TRANCHES) + 20
 N_RELIEF = 6
 
 
@@ -76,11 +76,11 @@ def depuis_cache(chemin, n_vues=None, appareil="cpu"):
 
 
 def eclairement(P, Lp, La, mu, I0):
-    """Direction vers chaque LED [N, L, 3] et éclairement sans le cosinus [N, L]."""
-    l = Lp[None] - P[:, None]
+    """Direction vers chaque LED [N, L, 3] et éclairement sans le cosinus [N, L]. `Lp` : [L, 3] ou [N, L, 3]."""
+    l = Lp - P[:, None]
     d2 = (l * l).sum(-1).clamp_min(1e-6)
     l = l / d2.sqrt()[..., None]
-    e = I0 * (-(l * La[None]).sum(-1)).clamp_min(0) ** mu / d2
+    e = I0 * (-(l * La).sum(-1)).clamp_min(0) ** mu / d2
     return l, e.clamp_min(1e-9)
 
 
@@ -232,41 +232,47 @@ def descripteurs(lot, bloc=40_000):
     exces_c = moyenne(exces)
     pc = lot.P[lot.rep]
     s_tot, t_tot, ex_tot = s_ref.clone(), t_ref.clone(), exces_c.clone()
-    lum_ref = rgb_c.mean(-1)
-    niveaux, poids_vues, cos_vues = [lum_ref], [(t_ref.sum(-1) > 4).float()], [(nc * normer(lot.C[0] - pc)).sum(-1)]
-    for v in range(1, len(lot.C)):
-        vv = normer(lot.C[v] - pc)
-        nv = (nc * vv).sum(-1).clamp_min(0.05)
-        l, e = eclairement(pc, lot.Lp[v], lot.La[v], lot.mu, lot.I0)
-        y3 = lot.Ya[:, v - 1] / e[..., None]
-        y = y3.mean(-1)
-        nl = (l * nc[:, None]).sum(-1).clamp_min(0)
-        ok = lot.oka[:, v - 1] & (nl > 0.05)
-        w0 = ok.float()
-        w = w0
-        plancher = (0.01 * (y * w0).sum(-1) / w0.sum(-1).clamp_min(1) + 2e-4)[:, None]
-        for _ in range(5):
-            rho = (w * nl * y).sum(-1) / (w * nl * nl).sum(-1).clamp_min(1e-6)
-            w = _poids_robuste(y - rho[:, None] * nl, w0, plancher)
-        rho3 = ((w * nl)[..., None] * y3).sum(1) / (w * nl * nl).sum(-1).clamp_min(1e-6)[:, None]
-        ex3 = y3 - rho3[:, None] * nl[..., None]
-        h = normer(l + vv[:, None])
-        angle = torch.rad2deg(torch.acos((h * nc[:, None]).sum(-1).clamp(-1, 1)))
-        m = ex3.mean(-1) * 4 * nv[:, None] / F0
-        s_, t_ = _tranches(angle, m, w0)
-        s_tot += s_
-        t_tot += t_
-        fort = (ok & (m > 1.0)).float()
-        ex_tot[:, :3] += (fort[..., None] * ex3).sum(1)
-        ex_tot[:, 3] += fort.sum(1)
-        niveaux.append(rho3.mean(-1))
-        poids_vues.append((w0.sum(-1) > 4).float())
-        cos_vues.append((nc * vv).sum(-1))
+    n_v = len(lot.C)
+    niveaux = rgb_c.new_full((n_c, n_v), 1e-4)
+    pv, cv = torch.zeros_like(niveaux), torch.zeros_like(niveaux)
+    niveaux[:, 0], pv[:, 0] = rgb_c.mean(-1), (t_ref.sum(-1) > 4).float()
+    cv[:, 0] = (nc * normer(lot.C[0] - pc)).sum(-1)
+    if n_v > 1:
+        # Toutes les autres vues d'un coup : une ligne par couple (cellule, vue) utile
+        ci, vi = torch.nonzero(lot.oka.any(-1), as_tuple=True)
+        for d in range(0, len(ci), bloc):
+            i, v = ci[d:d + bloc], vi[d:d + bloc]
+            n_i, p_i = nc[i], pc[i]
+            vv = normer(lot.C[v + 1] - p_i)
+            nv = (n_i * vv).sum(-1)
+            l, e = eclairement(p_i, lot.Lp[v + 1], lot.La[v + 1], lot.mu, lot.I0)
+            y3 = lot.Ya[i, v] / e[..., None]
+            y = y3.mean(-1)
+            nl = (l * n_i[:, None]).sum(-1).clamp_min(0)
+            ok = lot.oka[i, v] & (nl > 0.05)
+            w0 = ok.float()
+            w = w0
+            plancher = (0.01 * (y * w0).sum(-1) / w0.sum(-1).clamp_min(1) + 2e-4)[:, None]
+            for _ in range(5):
+                rho = (w * nl * y).sum(-1) / (w * nl * nl).sum(-1).clamp_min(1e-6)
+                w = _poids_robuste(y - rho[:, None] * nl, w0, plancher)
+            rho3 = ((w * nl)[..., None] * y3).sum(1) / (w * nl * nl).sum(-1).clamp_min(1e-6)[:, None]
+            ex3 = y3 - rho3[:, None] * nl[..., None]
+            h = normer(l + vv[:, None])
+            angle = torch.rad2deg(torch.acos((h * n_i[:, None]).sum(-1).clamp(-1, 1)))
+            m = ex3.mean(-1) * 4 * nv.clamp_min(0.05)[:, None] / F0
+            s_, t_ = _tranches(angle, m, w0)
+            s_tot.index_add_(0, i, s_)
+            t_tot.index_add_(0, i, t_)
+            fort = (ok & (m > 1.0)).float()
+            ex_tot.index_add_(0, i, torch.cat([(fort[..., None] * ex3).sum(1), fort.sum(1, keepdim=True)], 1))
+            niveaux[i, v + 1] = rho3.mean(-1)
+            pv[i, v + 1] = (w0.sum(-1) > 4).float()
+            cv[i, v + 1] = nv
 
     profil = lambda s, t: torch.cat([_comprimer(s / t.clamp_min(0.05)) * (t > 0.05), torch.log1p(t)], 1)
     # Stabilité de la base diffuse entre les vues : un métal n'en a pas, donc elle change avec la vue
-    pv, cv = torch.stack(poids_vues, 1), torch.stack(cos_vues, 1)
-    lv = torch.log(torch.stack(niveaux, 1).clamp_min(1e-4))
+    lv = torch.log(niveaux.clamp_min(1e-4))
     nb = pv.sum(1).clamp_min(1)
     moy = (lv * pv).sum(1) / nb
     ecart = ((lv - moy[:, None]) ** 2 * pv).sum(1).div(nb).sqrt()
@@ -285,6 +291,6 @@ def descripteurs(lot, bloc=40_000):
         torch.stack([_comprimer(10 * residu_c), conf_c, moy, ecart, mini, pente.clamp(-3, 3), torch.log(nb),
                      (nc * vc).sum(-1), (nc * lisse_c).sum(-1).clamp(-1, 1).neg() + 1], 1),                # 9
         lisse_c @ lot.axes, xyz @ lot.axes / taille,                                                       # 6
-        torch.stack([torch.log(taille / 50).expand(n_c), math.log(lot.pas * lot.q / 0.5) + torch.zeros(n_c, device=pc.device)], 1),
+        pc.new_full((n_c, 1), max(-1.0, min(1.0, math.log(lot.pas * lot.q / 0.5)))),                                # 1
     ], 1)
     return canaux, relief, log_rgb

@@ -1,8 +1,8 @@
 """De l'affinité à la partition : regroupement par corrélation dense, sans nombre de matériaux donné.
 
-On groupe des cellules d'appui par liaison moyenne sur leurs log-cotes. Deux groupes fusionnent tant que la log-cote
-moyenne entre eux est positive, donc K sort tout seul. Les autres cellules rejoignent ensuite le groupe auquel elles
-ressemblent le plus.
+On groupe des cellules d'appui par liaison moyenne sur leurs log-cotes, à plusieurs seuils. Chaque partition obtenue
+reçoit un score : l'accord avec toutes les paires, plus la log-probabilité que le réseau donne à son nombre de
+groupes. La meilleure est gardée, puis les autres cellules rejoignent le groupe auquel elles ressemblent le plus.
 """
 
 import numpy as np
@@ -11,24 +11,27 @@ from scipy import ndimage
 from scipy.cluster.hierarchy import fcluster, linkage
 from scipy.spatial.distance import squareform
 
-from .modele import log_cotes, transformer
+from .modele import CELLULES_MIN, K_MAX, log_cotes, transformer
 
 APPUIS = 3000
 BORNE = 8.0
-CELLULES_MIN = 20
+SEUILS = (5.0, 4.0, 3.0, 2.0, 1.5, 1.0, 0.5, 0.0, -0.5, -1.0, -1.5, -2.0, -3.0, -4.0, -5.0, -6.0)
+POIDS_PAIRES = 4.0  # valeur de départ, remplacée par celle que `entrainement.regler` mesure en simulation
 
 
 @torch.no_grad()
-def plongements(reseau, raster, essais=8, graine=0):
-    """`z` par cellule de l'objet, pour plusieurs symétries et permutations de couleur : liste de [Nc, D]."""
+def plongements(reseau, raster, essais=8):
+    """Moyenne sur des symétries et des permutations de couleur. Rend la liste des `z` [Nc, D] et la loi de K."""
     perms = [(0, 1, 2), (1, 2, 0), (2, 0, 1), (0, 2, 1), (2, 1, 0), (1, 0, 2)]
     H, W = raster.masque.shape
-    sorties = []
+    sorties, comptes = [], []
     for t in range(essais):
         k = (t * 3) % 8
         r = transformer(raster, k, perms[t % 6])
         with torch.autocast(r.x.device.type, dtype=torch.bfloat16, enabled=r.x.device.type == "cuda"):
-            z = reseau([r])[0][0].float()
+            s = reseau([r])
+        z = s[0][0].float()
+        comptes.append(torch.log_softmax(s[4][0].float(), 0))
         if k & 4:
             z = z.transpose(-1, -2)
         if k & 2:
@@ -36,55 +39,78 @@ def plongements(reseau, raster, essais=8, graine=0):
         if k & 1:
             z = z.flip(-1)
         sorties.append(z.reshape(z.shape[0], H * W)[:, raster.masque.flatten() > 0].T)
-    return sorties
+    return sorties, torch.stack(comptes).mean(0).cpu().numpy()
 
 
 def _affinite(zs, i, j, biais):
     return sum(log_cotes(z[i], z[j], biais).clamp(-BORNE, BORNE) for z in zs) / len(zs)
 
 
-@torch.no_grad()
-def partitionner(zs, biais, masque, graine=0, seuil=0.0):
-    """Étiquette de chaque cellule de l'objet, dans l'ordre du masque. Rend aussi la confiance par cellule."""
-    n = len(zs[0])
-    rng = np.random.default_rng(graine)
-    appuis = np.sort(rng.permutation(n)[:APPUIS])
-    ia = torch.as_tensor(appuis, device=zs[0].device)
-    S = _affinite(zs, ia, ia, biais)
-    S = (S + S.T) / 2
-    d = (BORNE - S).double().cpu().numpy()
-    np.fill_diagonal(d, 0)
-    e = fcluster(linkage(squareform(d, checks=False), "average"), BORNE - seuil, "distance") - 1
+def _appartenance(e, dev):
+    u = torch.zeros(len(e), int(e.max()) + 1, device=dev)
+    u[torch.arange(len(e), device=dev), torch.as_tensor(e, device=dev)] = 1
+    return u
 
-    def moyennes(lignes, e):
-        k = e.max() + 1
-        u = torch.zeros(len(e), k, device=S.device)
-        u[torch.arange(len(e)), torch.as_tensor(e, device=S.device)] = 1
-        u = u / u.sum(0)
-        blocs = [_affinite(zs, lignes[a:a + 8192], ia, biais) @ u for a in range(0, len(lignes), 8192)]
-        return torch.cat(blocs)
 
-    toutes = torch.arange(n, device=S.device)
-    for _ in range(6):
+def _affiner(S, e, part):
+    """Déplace chaque appui vers le groupe le plus proche en moyenne et dissout les miettes, jusqu'à stabilité."""
+    for _ in range(8):
         e = np.unique(e, return_inverse=True)[1]
-        M = moyennes(toutes, e)
-        carte = M.argmax(1).cpu().numpy()
-        tailles = np.bincount(carte, minlength=e.max() + 1)
-        # Fusion des groupes que leurs membres jugent identiques, puis retrait des miettes
-        nouveau = carte[appuis]
-        petits = np.flatnonzero(tailles < CELLULES_MIN)
-        if len(petits) and len(petits) < len(tailles):
-            M[:, torch.as_tensor(petits, device=M.device)] = -1e9
-            nouveau = M.argmax(1).cpu().numpy()[appuis]
+        u = _appartenance(e, S.device)
+        M = S @ (u / u.sum(0))
+        tailles = u.sum(0) * part
+        if bool((tailles >= CELLULES_MIN).any()):
+            M[:, tailles < CELLULES_MIN] = -1e9
+        nouveau = M.argmax(1).cpu().numpy()
         if (nouveau == e).all():
             break
         e = nouveau
-    e = np.unique(e, return_inverse=True)[1]
-    M = moyennes(toutes, e)
+    return np.unique(e, return_inverse=True)[1]
+
+
+def candidats(S, part):
+    """Partitions distinctes des appuis, avec leur accord moyen aux paires."""
+    d = (BORNE - S).double().cpu().numpy()
+    np.fill_diagonal(d, 0)
+    arbre = linkage(squareform(d, checks=False), "average")
+    vus = {}
+    for seuil in SEUILS:
+        e = _affiner(S, fcluster(arbre, BORNE - seuil, "distance") - 1, part)
+        if e.max() < 2 * K_MAX:
+            u = _appartenance(e, S.device)
+            vus[e.tobytes()] = (e, float(((S @ u) * u).sum() / S.numel()))
+    un = np.zeros(len(S), dtype=np.int64)
+    vus.setdefault(un.tobytes(), (un, float(S.mean())))
+    return list(vus.values())
+
+
+def choisir(liste, log_k, poids=POIDS_PAIRES):
+    score = lambda c: poids * c[1] + log_k[min(int(c[0].max()), K_MAX - 1)]
+    return max(liste, key=score)[0]
+
+
+@torch.no_grad()
+def preparer(zs, biais, graine=0):
+    """Cellules d'appui et partitions candidates."""
+    n = len(zs[0])
+    ia = torch.as_tensor(np.sort(np.random.default_rng(graine).permutation(n)[:APPUIS]), device=zs[0].device)
+    S = _affinite(zs, ia, ia, biais)
+    return ia, candidats((S + S.T) / 2, n / len(ia))
+
+
+@torch.no_grad()
+def partitionner(zs, log_k, biais, masque, poids=POIDS_PAIRES, prepare=None):
+    """Étiquette de chaque cellule de l'objet, dans l'ordre du masque. Rend aussi la confiance par cellule."""
+    n = len(zs[0])
+    ia, liste = prepare or preparer(zs, biais)
+    e = choisir(liste, log_k, poids)
+    u = _appartenance(e, ia.device)
+    u = u / u.sum(0)
+    toutes = torch.arange(n, device=ia.device)
+    M = torch.cat([_affinite(zs, toutes[a:a + 8192], ia, biais) @ u for a in range(0, n, 8192)])
     haut = M.topk(min(2, M.shape[1]), dim=1).values
     confiance = (haut[:, 0] - haut[:, 1]).cpu().numpy() if M.shape[1] > 1 else np.full(n, 2 * BORNE)
-    carte = M.argmax(1).cpu().numpy()
-    return nettoyer(carte, masque), confiance
+    return nettoyer(M.argmax(1).cpu().numpy(), masque), confiance
 
 
 def nettoyer(etiquettes, masque):
