@@ -150,6 +150,7 @@ def calibrer_hors_banc(
                     "s2": st["s2"][coeur].sum(axis=0),
                     "cnt": st["cnt"][coeur].sum(axis=0),
                     "bin_w": st["bin_w"],
+                    "n": int(coeur.sum()),
                 }
 
             # 2) Plancher bruit speculaire + echelle radiometrique scalaire `c_scale_rig` (`rock`, `lambertian`)
@@ -169,6 +170,7 @@ def calibrer_hors_banc(
                         "s2": st["s2"][coeur].sum(axis=0),
                         "cnt": st["cnt"][coeur].sum(axis=0),
                         "bin_w": st["bin_w"],
+                        "n": int(coeur.sum()),
                     }
 
             # 3) Plancher bruit relief sur les 2 spheres lisses (`lambertian`, `specular`)
@@ -196,11 +198,12 @@ def calibrer_hors_banc(
                 core_lamb["s1"], core_lamb["s2"], core_lamb["cnt"],
                 core_spec["s1"], core_spec["s2"], core_spec["cnt"],
                 core_lamb["bin_w"],
+                n_a=core_lamb["n"], n_b=core_spec["n"],
             )
 
         d_null = float(np.median(d_nulls)) if d_nulls else 0.22
         c_scale_rig = float(np.clip(float(np.median(c_scale_vals)), 0.2, 20.0)) if c_scale_vals else 1.0
-        tau_merge = float(max(1.45 * d_null, 0.20 * sep_sp, 0.34))
+        tau_merge = float(max(1.45 * d_null, 0.16 * sep_sp, 0.55))
 
         return ParametresCalibration(
             c_illum_rig=c_illum_rig,

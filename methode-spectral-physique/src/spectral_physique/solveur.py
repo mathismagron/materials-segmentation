@@ -27,9 +27,18 @@ from spectral_physique.types import (
     ResultatSegmentation,
 )
 
-# Parametres physiques E002
-VAR_FLOOR_E002: float = 0.55
-WEBER_SLOPE_E002: float = 0.35
+# Parametres physiques E005
+VAR_FLOOR_E005: float = 0.55
+VAR_OBS_W_E005: float = 0.30
+WEBER_SLOPE_E005: float = 0.35
+SE_PRIOR_E005: float = 0.03
+N_HARM_CAP_E005: float = 35.0
+Z_SIG_REF_E005: float = 3.0
+N_CONF_REF_E005: float = 10.0
+REL_SCALE_E005: float = 1.45
+REL_COV_REF_E005: float = 0.40
+VAR_FLOOR_E002: float = VAR_FLOOR_E005
+WEBER_SLOPE_E002: float = WEBER_SLOPE_E005
 CHROMA_SCALE_E002: float = 3.20
 SHIFT_DEG_E002: float = 1.9
 MIN_CORE_ABS_E002: int = 6
@@ -42,10 +51,11 @@ PURITY_Q14_SMALL: float = 0.50
 PURITY_Q14_HIGH: float = 0.70
 Q15_SMOOTH_CUT_MIN: int = 6
 Q15_SMOOTH_FRAC_MIN: float = 0.35
-Q15_SPEC_CUT_MAX: float = 0.20
+Q15_SPEC_CUT_FACTOR: float = 0.65
 Q15_SPEC_RATIO_MAX: float = 1.80
-Q15_REL_CUT_MAX: float = 0.16
+Q15_REL_CUT_FACTOR: float = 0.65
 Q15_REL_RATIO_MAX: float = 1.65
+Q15_BSTAR_JUMP_FACTOR: float = 0.85
 GAMMA_CORE_E002: float = 40.0
 BETA_GEOM_E002: float = 14.0
 BETA_SPEC_E002: float = 1.5
@@ -173,7 +183,7 @@ def _extraire_stats_e002(desc: DescripteursRegions) -> dict[str, np.ndarray]:
     }
 
 
-def _d_spec_fast(
+def _d_spec_detail(
     s1a: list[float],
     s2a: list[float],
     ca: list[float],
@@ -181,10 +191,13 @@ def _d_spec_fast(
     s2b: list[float],
     cb: list[float],
     bin_w: list[float],
-    var_floor: float = VAR_FLOOR_E002,
-    weber_slope: float = WEBER_SLOPE_E002,
-) -> tuple[float, float]:
-    """Version pure Python `math.*` de Weber-Fechner + decalage rigide +-1.9 deg (200x plus rapide dans le tas)."""
+    var_floor: float = VAR_FLOOR_E005,
+    weber_slope: float = WEBER_SLOPE_E005,
+    n_a: int = 1,
+    n_b: int = 1,
+    min_core: int = MIN_CORE_ABS_E002,
+) -> tuple[float, float, int]:
+    """Distance Weber-Fechner E005 (significativite se_b + pic b* + decalage rigide +-1.9 deg)."""
     B = len(s1a)
     b6 = 6 if B >= 6 else B
     has_b6_a = False
@@ -193,7 +206,7 @@ def _d_spec_fast(
             has_b6_a = True
             break
     if not has_b6_a:
-        return 0.0, 0.0
+        return 0.0, 0.0, -1
 
     ma = [0.0] * B
     va = [0.0] * B
@@ -213,73 +226,122 @@ def _d_spec_fast(
             v = s2b[b] / cbb - m * m
             vb0[b] = v if v > 0.0 else 0.0
 
+    n_min = n_a if n_a < n_b else n_b
+    min_r = 2.0 if n_min >= min_core else 1.0
+    conf_n = 1.0 if n_min >= N_CONF_REF_E005 else math.sqrt(max(n_min, 1) / N_CONF_REF_E005)
     shift_rows = _SHIFT_ROWS if B == len(_CENTRES_ARR) else (_SHIFT_ROWS[0][:B],)
+
     best_d = 1e30
-    best_zmax = 0.0
+    best_dmax = 0.0
+    best_bstar = -1
 
     for s_idx, rows in enumerate(shift_rows):
-        has_sh_b6 = False
-        ws_sum = 0.0
-        w_z2 = 0.0
-        zmax = 0.0
-        if s_idx == 0:
-            for b in range(B):
-                if ca[b] > 0.0 and cb[b] > 1e-6:
+        for thr in (min_r, 1.0) if min_r > 1.0 else (1.0,):
+            has_sh_b6 = False
+            ws_sum = 0.0
+            w_d2 = 0.0
+            dmax = 0.0
+            b_star = -1
+            if s_idx == 0:
+                for b in range(B):
+                    cab = ca[b]
+                    cbb = cb[b]
+                    if cab >= thr and cbb >= thr:
+                        if b < b6:
+                            has_sh_b6 = True
+                        mm = ma[b]
+                        mb = mb0[b]
+                        vab = va[b]
+                        vbb = vb0[b]
+                        diff = abs(mm - mb)
+                        m_lo = mm if mm < mb else mb
+                        scale_b = math.sqrt(VAR_OBS_W_E005 * (vab + vbb) + var_floor) * (1.0 + weber_slope * m_lo)
+                        delta_b = diff / (scale_b if scale_b > 1e-6 else 1e-6)
+                        se_b = math.sqrt(vab / cab + vbb / cbb + SE_PRIOR_E005 * (1.0 / cab + 1.0 / cbb))
+                        z_b = diff / (se_b if se_b > 1e-4 else 1e-4)
+                        sig = 1.0 if z_b >= Z_SIG_REF_E005 else (z_b / Z_SIG_REF_E005)
+                        d_b = delta_b * sig
+                        if b < b6 and d_b > dmax:
+                            dmax = d_b
+                            b_star = b
+                        n_harm = (cab * cbb) / (cab + cbb)
+                        wb = bin_w[b] * (N_HARM_CAP_E005 if n_harm >= N_HARM_CAP_E005 else n_harm)
+                        ws_sum += wb
+                        w_d2 += wb * d_b * d_b
+            else:
+                for b in range(B):
+                    cab = ca[b]
+                    if cab < thr:
+                        continue
+                    row = rows[b]
+                    cw_sum = 0.0
+                    mb_num = 0.0
+                    vb_num = 0.0
+                    for c_idx, wt in row:
+                        cbc = cb[c_idx]
+                        if cbc > 0.0:
+                            cw = wt * cbc
+                            cw_sum += cw
+                            mb_num += cw * mb0[c_idx]
+                            vb_num += cw * vb0[c_idx]
+                    if cw_sum < thr:
+                        continue
                     if b < b6:
                         has_sh_b6 = True
                     mm = ma[b]
-                    mb = mb0[b]
-                    sm = mm + mb
-                    denom = math.sqrt(va[b] + vb0[b] + var_floor + weber_slope * sm * sm)
-                    z = abs(mm - mb) / (denom if denom > 1e-6 else 1e-6)
-                    if b < b6 and z > zmax:
-                        zmax = z
-                    wb = bin_w[b]
+                    mb = mb_num / cw_sum
+                    vab = va[b]
+                    vbb = vb_num / cw_sum
+                    diff = abs(mm - mb)
+                    m_lo = mm if mm < mb else mb
+                    scale_b = math.sqrt(VAR_OBS_W_E005 * (vab + vbb) + var_floor) * (1.0 + weber_slope * m_lo)
+                    delta_b = diff / (scale_b if scale_b > 1e-6 else 1e-6)
+                    se_b = math.sqrt(vab / cab + vbb / cw_sum + SE_PRIOR_E005 * (1.0 / cab + 1.0 / cw_sum))
+                    z_b = diff / (se_b if se_b > 1e-4 else 1e-4)
+                    sig = 1.0 if z_b >= Z_SIG_REF_E005 else (z_b / Z_SIG_REF_E005)
+                    d_b = delta_b * sig
+                    if b < b6 and d_b > dmax:
+                        dmax = d_b
+                        b_star = b
+                    n_harm = (cab * cw_sum) / (cab + cw_sum)
+                    wb = bin_w[b] * (N_HARM_CAP_E005 if n_harm >= N_HARM_CAP_E005 else n_harm)
                     ws_sum += wb
-                    w_z2 += wb * z * z
-        else:
-            for b in range(B):
-                if ca[b] <= 0.0:
-                    continue
-                row = rows[b]
-                cw_sum = 0.0
-                mb_num = 0.0
-                vb_num = 0.0
-                for c_idx, wt in row:
-                    cbc = cb[c_idx]
-                    if cbc > 0.0:
-                        cw = wt * cbc
-                        cw_sum += cw
-                        mb_num += cw * mb0[c_idx]
-                        vb_num += cw * vb0[c_idx]
-                if cw_sum <= 1e-6:
-                    continue
-                if b < b6:
-                    has_sh_b6 = True
-                mb = mb_num / cw_sum
-                vb = vb_num / cw_sum
-                mm = ma[b]
-                sm = mm + mb
-                denom = math.sqrt(va[b] + vb + var_floor + weber_slope * sm * sm)
-                z = abs(mm - mb) / (denom if denom > 1e-6 else 1e-6)
-                if b < b6 and z > zmax:
-                    zmax = z
-                wb = bin_w[b]
-                ws_sum += wb
-                w_z2 += wb * z * z
-        if not has_sh_b6 or ws_sum <= 1e-12:
-            continue
-        d_cur = math.sqrt(w_z2 / ws_sum)
-        if d_cur < best_d:
-            best_d = d_cur
-            best_zmax = zmax
-        # Si l'alignement a 0 deg est deja nettement au-dela de 2x le seuil, evite les 2 decalages
-        if s_idx == 0 and d_cur > 1.85:
+                    w_d2 += wb * d_b * d_b
+            if has_sh_b6 and ws_sum > 1e-12:
+                d_rms = math.sqrt(w_d2 / ws_sum)
+                d_cur = (0.50 * d_rms + 0.50 * dmax) * conf_n
+                if d_cur < best_d:
+                    best_d = d_cur
+                    best_dmax = dmax * conf_n
+                    best_bstar = b_star
+                break
+        if s_idx == 0 and best_d < 1e29 and best_d > 2.20:
             break
 
     if best_d >= 1e29:
-        return 0.0, 0.0
-    return best_d, best_zmax
+        return 0.0, 0.0, -1
+    return best_d, best_dmax, best_bstar
+
+
+def _d_spec_fast(
+    s1a: list[float],
+    s2a: list[float],
+    ca: list[float],
+    s1b: list[float],
+    s2b: list[float],
+    cb: list[float],
+    bin_w: list[float],
+    var_floor: float = VAR_FLOOR_E005,
+    weber_slope: float = WEBER_SLOPE_E005,
+    n_a: int = 1,
+    n_b: int = 1,
+    min_core: int = MIN_CORE_ABS_E002,
+) -> tuple[float, float]:
+    """Wrapper (d_lum, d_max) sur `_d_spec_detail`."""
+    d_lum, d_max, _ = _d_spec_detail(
+        s1a, s2a, ca, s1b, s2b, cb, bin_w, var_floor, weber_slope, n_a=n_a, n_b=n_b, min_core=min_core
+    )
+    return d_lum, d_max
 
 
 def _d_spec_scalaire(
@@ -290,14 +352,16 @@ def _d_spec_scalaire(
     s2b: np.ndarray,
     cb: np.ndarray,
     bin_w: np.ndarray,
-    var_floor: float = VAR_FLOOR_E002,
-    weber_slope: float = WEBER_SLOPE_E002,
+    var_floor: float = VAR_FLOOR_E005,
+    weber_slope: float = WEBER_SLOPE_E005,
+    n_a: int = 1,
+    n_b: int = 1,
 ) -> tuple[float, float]:
-    """Distance Weber-Fechner sur tranches theta_h partagees avec decalage rigide +-1.9 deg."""
+    """Distance Weber-Fechner E005 sur tranches theta_h partagees avec decalage rigide +-1.9 deg."""
     return _d_spec_fast(
         s1a.tolist(), s2a.tolist(), ca.tolist(),
         s1b.tolist(), s2b.tolist(), cb.tolist(),
-        bin_w.tolist(), var_floor, weber_slope,
+        bin_w.tolist(), var_floor, weber_slope, n_a=n_a, n_b=n_b,
     )
 
 
@@ -343,12 +407,12 @@ def _d_rel_scalaire(
     eb = reb if reb > 0.0 else 0.0
     d_re = abs(math.log1p(ea * 10.0) - math.log1p(eb * 10.0))
     mre = ea if ea > eb else eb
-    d_sq = (1.20 * d_re) ** 2
+    d_sq = (REL_SCALE_E005 * 1.20 * d_re) ** 2
     if mre > 1e-5:
         gate = mre / (mre + 0.05)
         diff = rsa - rsb
         d_rsp = math.sqrt(float(np.dot(diff, diff))) / math.sqrt(max(rsa.shape[0], 1))
-        t_r = 0.80 * gate * d_rsp
+        t_r = REL_SCALE_E005 * 0.80 * gate * d_rsp
         d_sq += t_r * t_r
     return math.sqrt(d_sq)
 
@@ -383,7 +447,8 @@ def _distance_totale_vecteurs(
     ds, zmax = _d_spec_scalaire(s1a, s2a, ca, s1b, s2b, cb, bin_w)
     dq = _d_q14_scalaire(cs1a, ccnta, qva, cs1b, ccntb, qvb, deadzone=deadzone, chroma_scale=chroma_scale)
     dr = _d_rel_scalaire(rsa, rea, rsb, reb, has_rel_a, has_rel_b)
-    dt = math.sqrt((w_spec * ds) ** 2 + (w_chr * dq) ** 2 + (w_rel * dr) ** 2)
+    d_brdf = max(w_spec * ds, w_chr * dq)
+    dt = math.sqrt(d_brdf * d_brdf + (w_rel * dr) ** 2)
     return dt, ds, zmax, dq, dr
 
 
@@ -619,8 +684,12 @@ def resoudre_segmentation(
     ccnt_l = ccnt_0.tolist()
     q14_l = [bool(x) for x in q14_0]
     w_rel_l = [float(obs_w0[r]) if has_rel_0[r] else 0.0 for r in range(R)]
+    n_rel_mem = [1 if has_rel_0[r] else 0 for r in range(R)]
     rsp_sum_l = (rel_sp_0 * np.asarray(w_rel_l, dtype=np.float64)[:, None]).tolist()
     re_sum_l = (rel_e_0 * np.asarray(w_rel_l, dtype=np.float64)).tolist()
+    re_log_0 = np.log1p(np.maximum(rel_e_0, 0.0) * 10.0)
+    re_log_sum_l = (re_log_0 * np.asarray(w_rel_l, dtype=np.float64)).tolist()
+    re2_sum_l = ((re_log_0 * re_log_0) * np.asarray(w_rel_l, dtype=np.float64)).tolist()
     n_mem = [1] * R
     lr_m = np.asarray(dec.labels_regions, dtype=np.int32)[masque]
     lr_m = lr_m[(lr_m >= 0) & (lr_m < R)]
@@ -641,7 +710,12 @@ def resoudre_segmentation(
         return x
 
     def _dist_roots(ra: int, rb: int) -> tuple[float, float, float, float, float]:
-        ds, zmax = _d_spec_fast(s1_l[ra], s2_l[ra], cnt_l[ra], s1_l[rb], s2_l[rb], cnt_l[rb], bin_w_l)
+        ds, dmax = _d_spec_fast(
+            s1_l[ra], s2_l[ra], cnt_l[ra],
+            s1_l[rb], s2_l[rb], cnt_l[rb],
+            bin_w_l,
+            n_a=n_mem[ra], n_b=n_mem[rb], min_core=min_core_abs,
+        )
         cca = ccnt_l[ra]
         ccb = ccnt_l[rb]
         dq = 0.0
@@ -670,8 +744,20 @@ def resoudre_segmentation(
             eb = re_sum_l[rb] * iwb
             if eb < 0.0:
                 eb = 0.0
-            d_re = abs(math.log1p(ea * 10.0) - math.log1p(eb * 10.0))
-            dr_sq = (1.20 * d_re) ** 2
+            fa = n_rel_mem[ra] / float(max(n_mem[ra], 1))
+            fb = n_rel_mem[rb] / float(max(n_mem[rb], 1))
+            f_min = fa if fa < fb else fb
+            cov_w = 1.0 if f_min >= REL_COV_REF_E005 else (f_min / REL_COV_REF_E005)
+            mla = re_log_sum_l[ra] * iwa
+            mlb = re_log_sum_l[rb] * iwb
+            vla = re2_sum_l[ra] * iwa - mla * mla
+            if vla < 0.0:
+                vla = 0.0
+            vlb = re2_sum_l[rb] * iwb - mlb * mlb
+            if vlb < 0.0:
+                vlb = 0.0
+            d_re = abs(mla - mlb) / math.sqrt(1.0 + 0.5 * (vla + vlb))
+            dr_sq = (REL_SCALE_E005 * 1.20 * d_re) ** 2
             mre = ea if ea > eb else eb
             if mre > 1e-5:
                 gate = mre / (mre + 0.05)
@@ -681,11 +767,12 @@ def resoudre_segmentation(
                 for k in range(D_rel_n):
                     dk = rpa[k] * iwa - rpb[k] * iwb
                     srp += dk * dk
-                t_r = 0.80 * gate * math.sqrt(srp) * inv_sqrt_drel
+                t_r = REL_SCALE_E005 * 0.80 * gate * math.sqrt(srp) * inv_sqrt_drel
                 dr_sq += t_r * t_r
-            dr = math.sqrt(dr_sq)
-        dt = math.sqrt((w_s * ds) ** 2 + (w_c * dq) ** 2 + w_r * w_r * dr_sq)
-        return dt, ds, zmax, dq, dr
+            dr = cov_w * math.sqrt(dr_sq)
+        d_brdf = w_s * ds if (w_s * ds >= w_c * dq) else (w_c * dq)
+        dt = math.sqrt(d_brdf * d_brdf + (w_r * dr) ** 2)
+        return dt, ds, dmax, dq, dr
 
     def _merge_roots(ra: int, rb: int) -> None:
         parent[rb] = ra
@@ -706,10 +793,13 @@ def resoudre_segmentation(
         if q14_l[rb]:
             q14_l[ra] = True
         w_rel_l[ra] += w_rel_l[rb]
+        n_rel_mem[ra] += n_rel_mem[rb]
         rpa, rpb = rsp_sum_l[ra], rsp_sum_l[rb]
         for k in range(D_rel_n):
             rpa[k] += rpb[k]
         re_sum_l[ra] += re_sum_l[rb]
+        re_log_sum_l[ra] += re_log_sum_l[rb]
+        re2_sum_l[ra] += re2_sum_l[rb]
         n_mem[ra] += n_mem[rb]
         px_mem[ra] += px_mem[rb]
 
@@ -761,6 +851,9 @@ def resoudre_segmentation(
                 rel_sp_eff[r] = sp_acc / w_acc
         rsp_sum_l = (rel_sp_eff * np.asarray(w_rel_l, dtype=np.float64)[:, None]).tolist()
         re_sum_l = (rel_e_eff * np.asarray(w_rel_l, dtype=np.float64)).tolist()
+        re_log_eff = np.log1p(np.maximum(rel_e_eff, 0.0) * 10.0)
+        re_log_sum_l = (re_log_eff * np.asarray(w_rel_l, dtype=np.float64)).tolist()
+        re2_sum_l = ((re_log_eff * re_log_eff) * np.asarray(w_rel_l, dtype=np.float64)).tolist()
 
     # --- ETAPE 1A : Fusion RAG spatiale sur surfaces lisses (O(E log E) heapq) ---
     heap: list[tuple[float, int, int, int, int]] = []
@@ -886,13 +979,17 @@ def resoudre_segmentation(
         vals.sort()
         return vals[len(vals) // 2]
 
+    ds_cut_max = Q15_SPEC_CUT_FACTOR * tau_merge
+    dr_cut_max = Q15_REL_CUT_FACTOR * tau_merge
+    bstar_jump_max = Q15_BSTAR_JUMP_FACTOR * tau_merge
+    min_smooth_cut = min(Q15_SMOOTH_CUT_MIN, max(2, int(0.05 * R)))
     for _ in range(3):
         inter_b, intra_b = _collecter_aretes_inter_et_intra()
         med_in_cache: dict[int, float] = {}
         med_rel_in_cache: dict[int, float] = {}
         merged_any = False
         for (ra, rb), (smooth_cut, n_tot_cut) in inter_b.items():
-            if len(smooth_cut) < Q15_SMOOTH_CUT_MIN:
+            if len(smooth_cut) < min_smooth_cut:
                 continue
             if float(len(smooth_cut)) < Q15_SMOOTH_FRAC_MIN * float(max(n_tot_cut, 1)):
                 continue
@@ -900,7 +997,7 @@ def resoudre_segmentation(
             rb_c = find(rb)
             if ra_c == rb_c or not (alive[ra_c] and alive[rb_c]):
                 continue
-            # Garde Q14 + garde relief symetrique (preserve `s09_relief` et `s15`!)
+            # Garde Q14 + garde relief symetrique + garde b* (auto-calibrees sur tau_merge)
             _, _, _, dq_ab, dr_ab = _dist_roots(ra_c, rb_c)
             if dq_ab >= tau_merge:
                 continue
@@ -911,12 +1008,12 @@ def resoudre_segmentation(
                 if rb not in med_rel_in_cache:
                     med_rel_in_cache[rb] = _mediane_d_rel_aretes(intra_b.get(rb, []))
                 dr_in = max(med_rel_in_cache[ra], med_rel_in_cache[rb], 0.03)
-                if dr_cut >= Q15_REL_CUT_MAX or dr_cut > Q15_REL_RATIO_MAX * dr_in:
+                if dr_cut >= dr_cut_max or dr_cut > Q15_REL_RATIO_MAX * dr_in:
                     continue
-            elif dr_cut >= 0.35:
+            elif dr_cut >= tau_merge:
                 continue
             ds_cut = _mediane_d_spec_aretes(smooth_cut)
-            if ds_cut >= Q15_SPEC_CUT_MAX:
+            if ds_cut >= ds_cut_max:
                 continue
             if ra not in med_in_cache:
                 med_in_cache[ra] = _mediane_d_spec_aretes(intra_b.get(ra, []))
@@ -925,6 +1022,37 @@ def resoudre_segmentation(
             ds_in = max(med_in_cache[ra], med_in_cache[rb], 0.03)
             if ds_cut > Q15_SPEC_RATIO_MAX * ds_in:
                 continue
+            # Garde b* : refuse de fusionner si la tranche de pic globale b* saute nettement sur la frontiere
+            _, _, b_star = _d_spec_detail(
+                s1_l[ra_c], s2_l[ra_c], cnt_l[ra_c],
+                s1_l[rb_c], s2_l[rb_c], cnt_l[rb_c],
+                bin_w_l,
+                n_a=n_mem[ra_c], n_b=n_mem[rb_c], min_core=min_core_abs,
+            )
+            if 0 <= b_star < B_n:
+                c1_b = s1_b = s2a_b = 0.0
+                c2_b = s1b_b = s2b_b = 0.0
+                for u, v in smooth_cut:
+                    ua, vb = (u, v) if find(u) == ra_c else (v, u)
+                    c1_b += cnt_0_l_b[ua][b_star]
+                    s1_b += s1_0_l_b[ua][b_star]
+                    s2a_b += s2_0_l_b[ua][b_star]
+                    c2_b += cnt_0_l_b[vb][b_star]
+                    s1b_b += s1_0_l_b[vb][b_star]
+                    s2b_b += s2_0_l_b[vb][b_star]
+                if c1_b >= 2.0 and c2_b >= 2.0:
+                    ma_b = s1_b / c1_b
+                    va_b = max(0.0, s2a_b / c1_b - ma_b * ma_b)
+                    mb_b = s1b_b / c2_b
+                    vb_b = max(0.0, s2b_b / c2_b - mb_b * mb_b)
+                    diff_b = abs(ma_b - mb_b)
+                    m_lo = ma_b if ma_b < mb_b else mb_b
+                    sc_b = math.sqrt(VAR_OBS_W_E005 * (va_b + vb_b) + VAR_FLOOR_E005) * (1.0 + WEBER_SLOPE_E005 * m_lo)
+                    se_b = math.sqrt(va_b / c1_b + vb_b / c2_b + SE_PRIOR_E005 * (1.0 / c1_b + 1.0 / c2_b))
+                    z_b = diff_b / max(se_b, 1e-4)
+                    d_bstar = (diff_b / max(sc_b, 1e-6)) * (1.0 if z_b >= Z_SIG_REF_E005 else z_b / Z_SIG_REF_E005)
+                    if d_bstar >= bstar_jump_max and ds_cut > ds_in:
+                        continue
             _merge_roots(ra_c, rb_c)
             n_merges_1b += 1
             merged_any = True
