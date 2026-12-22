@@ -2,6 +2,7 @@ import torch
 
 from affinite_contexte.modele import N_ENTREE, Rasters, Reseau, _bords, reduire, transformer
 from affinite_contexte.partition import partitionner, plongements
+from affinite_contexte.geometrie_sim import Forme
 from affinite_contexte.simulateur import creer_decor, habiller
 
 
@@ -74,3 +75,20 @@ def test_nouveau_rendu_garde_les_materiaux():
     a, _, ea = habiller(d, 11)
     b, _, eb = habiller(d, 11, palette_autre=3)
     assert torch.equal(ea, eb) and torch.equal(a.ok, b.ok) and not torch.equal(a.Y, b.Y)
+
+
+def test_les_recipients_ont_un_fond():
+    """Vu d'en haut, un rayon vertical au centre d'un récipient doit toucher son fond, pas passer au travers."""
+    import random
+
+    trouves = 0
+    for s in range(400):
+        f = Forme(random.Random(s), torch.Generator("cpu").manual_seed(s), "cpu")
+        if f.genre != "revolution" or not f.pieces[0][3][2] or len(f.pieces) > 1:
+            continue
+        h, coque = f.pieces[0][3][1], f.pieces[0][3][2]
+        axe = torch.tensor([[0.0, 0.0, 0.0], [0.0, 0.0, -h + coque / 2], [0.0, 0.0, h - coque / 2]])
+        d = f.distances(axe)[0]
+        assert d[0] > 0 and d[1] < 0 and d[2] > 0, s
+        trouves += 1
+    assert trouves > 5

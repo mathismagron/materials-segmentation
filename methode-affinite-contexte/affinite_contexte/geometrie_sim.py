@@ -56,7 +56,7 @@ class Forme:
         s = self.taille
         t = lambda *x: torch.tensor(x, dtype=torch.float32, device=dev)
         genre = alea.choices(["assemblage", "bosse", "revolution", "polyedre", "plat", "anneau"],
-                             [0.34, 0.14, 0.24, 0.13, 0.08, 0.07])[0]
+                             [0.33, 0.13, 0.28, 0.12, 0.08, 0.06])[0]
         self.genre = genre
         self.lien = alea.choice([0.0, 0.0, 0.02, 0.08]) * s
         ident = torch.eye(3, device=dev)
@@ -169,8 +169,8 @@ class Forme:
                     r = r * torch.cos(torch.remainder(phi, pas) - pas / 2) / math.cos(pas / 2) ** 0.5
                 bord = pente * (r - _interp(x[..., 2] / h, noeuds))
                 if coque:
-                    dedans = torch.maximum(-(bord + coque), -(x[..., 2] + h - coque))
-                    bord = torch.maximum(bord, dedans)
+                    creux = torch.maximum(bord + coque, coque - h - x[..., 2])  # intérieur, au-dessus du fond
+                    bord = torch.maximum(bord, -creux)
                 d = torch.maximum(bord, x[..., 2].abs() - h)
             ds.append(d)
         ds = torch.stack(ds)

@@ -295,7 +295,8 @@ def _materiau(alea, tissu=False, propre=False):
         m["f0"] = [min(0.98, max(0.04, k * x * alea.uniform(0.95, 1.05))) for x in c]
         r = alea.uniform(0.1, 0.6)
         m["aniso"] = alea.uniform(0.2, 0.8) if alea.random() < 0.25 else 0.0
-        m["fond"] = alea.choice([0.0, 0.0, 0.0, alea.uniform(0, 0.05)])
+        # Métal brut de fonderie, sablé ou oxydé : une part de la lumière repart dans toutes les directions
+        m["fond"] = alea.choice([0.0, 0.0, 0.0, alea.uniform(0, 0.05), alea.uniform(0.05, 0.4), alea.uniform(0.05, 0.4)])
     else:
         ior = alea.uniform(1.4, 1.62)
         m["f0"] = [((ior - 1) / (ior + 1)) ** 2] * 3
@@ -498,7 +499,7 @@ def habiller(decor, graine, n_vues=None, palette_autre=None):
     if assemble:
         K = alea.randint(5, 14)
     # Un quart de scènes propres, comme en laboratoire : peu de matériaux unis, aucune erreur de calibration
-    propre = not assemble and alea.random() < 0.25
+    propre = not assemble and alea.random() < 0.35
     if propre:
         K = alea.choices([1, 2, 3, 4, 5], [0.25, 0.37, 0.22, 0.1, 0.06])[0]
     mats = []
@@ -537,7 +538,7 @@ def habiller(decor, graine, n_vues=None, palette_autre=None):
         return e
 
     # Couleurs : liées au matériau, indépendantes de lui, ou uniques
-    mode = alea.choices(["liee", "libre", "unique"], [0.6, 0.25, 0.15] if assemble else [0.27, 0.48, 0.25])[0]
+    mode = alea.choices(["liee", "libre", "unique"], [0.6, 0.25, 0.15] if assemble else [0.27, 0.43, 0.3])[0]
     palette = [_couleur(alea) for _ in range(K if mode == "liee" else 1)]
     zones_c = []
     if mode == "libre":
@@ -666,9 +667,9 @@ def habiller(decor, graine, n_vues=None, palette_autre=None):
         return I, I.amax(-1) < 0.9
 
     recolor = None
-    if alea.random() < 0.4:
+    if alea.random() < 0.5:
         recolor = {"perm": alea.sample(range(3), 3), "gains": [math.exp(alea.uniform(-0.8, 0.65)) for _ in range(3)],
-                   "courbe": (alea.uniform(0.35, 0.6), alea.uniform(0.5, 2.5), alea.uniform(1.0, 2.2)) if alea.random() < 0.65 else None}
+                   "courbe": (alea.uniform(0.35, 0.6), alea.uniform(0.5, 2.5), alea.uniform(1.0, 2.2)) if alea.random() < 0.75 else None}
 
     # Vue de référence, en pleine résolution
     flou_alpha = lambda a, var: (a * a + var).sqrt().clamp(max=1.0)

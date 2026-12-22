@@ -195,10 +195,33 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
   - une relance de Modal après la fin aurait refait tout l'entraînement ;
   - les cartes portent maintenant l'empreinte des poids et la règle de lecture, et la notation refuse un mélange.
 - **Commande** : `python modal_app.py t09 '{"minutes":205,"reserve":450,"eval_toutes":20,"depart":"t08","graine":7,"lr":0.0004,"n_regle":240}'`
+- **Résultat** (17 988 pas, 7,9 $, `resultats/t09.json`), lecture brute, décalage de 1,5 calé sur `rock` et les sphères :
+  - `s09` à `s15` : ARI **0,785** et mSym 0,611 à huit vues, ARI **0,738** en vue unique. Planchers tenus sauf `s09` (0,499) et `s13`
+    (0,853). `s12` 0,800, `s10` 0,787, `s11` 0,618, `s14` 0,941, `s15` 0,994.
+  - `banc_poses` : ARI 0,748, mSym 0,823, K exact 33 sur 43. Hors `s07_bol` (zéro aux 7 poses), l'ARI moyen vaut 0,893.
+  - Homogènes et témoins : 26 sur 26 à K = 1, sphères parfaitement séparées. `lego` : K = 2 sur 2, ARI 0,883.
+  - `exr_v1` : au plus 0,007 en permutation et gains, mais 0,240 (`s03`) et 0,098 (`s15`) en transformation forte.
+  - `moka_pot` 0,374, `sneakers` 0,281, vue unique en d8 0,487.
+- **Conclusion** : **hypothèse réfutée sur la recoloration forte**. La lecture grise est exactement invariante, mais trop pauvre pour
+  les scènes réalistes (à 42 minutes, ARI moyen de 0,375 contre 0,651 pour la lecture brute). La lecture brute est gardée.
+- **Cause trouvée pour le bol** : l'extérieur et l'intérieur diffèrent nettement dans les mesures (0,41 ± 0,17 contre
+  0,11 ± 0,11 à 17° du miroir). Mais tous les récipients simulés avaient le fond percé, par une erreur de signe dans la
+  soustraction de l'intérieur. Corrigé et testé (`test_les_recipients_ont_un_fond`).
+- **Essai sans effet** : borner chaque canal à la plage vue en simulation ne change aucun score.
+
+### E010. Affinage court avec des récipients corrects
+
+- **Changements** : fond des récipients, métaux bruts qui diffusent une part de la lumière (cas mesuré sur `moka_pot`), scènes
+  propres à 35 %, recolorations fortes plus fréquentes, peinture grise retirée de l'entraînement.
+- **Règle fixée d'avance** : t10 remplace t09 seulement si les objets de calibration restent justes, si l'ARI réaliste à
+  huit vues reste au moins à 0,77 et si celui de `banc_poses` dépasse 0,80. Sinon t09 est gardé.
+- **Commande** : `python modal_app.py t10 '{"minutes":45,"reserve":400,"eval_toutes":15,"depart":"t09","graine":8,"lr":0.0003,"n_val":30,"n_regle":6}' ''`
 - **Résultat** : à venir.
 
 ## Pièges relevés
 
+- Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible
+  pendant quatre entraînements.
 - Arrêter un conteneur Modal relance l'appel sur un autre conteneur, qui consomme en double (environ 0,3 $ perdus). Il faut
   annuler l'appel lui-même.
 - Un point intermédiaire à fort taux d'apprentissage est pessimiste et bruité : juger sur la fin du recuit.
