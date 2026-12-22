@@ -1,0 +1,216 @@
+"""Second étage : décide la fusion de régions sur-découpées à partir de preuves cumulées sur chaque région.
+
+Le premier réseau note des paires de cellules. Une différence faible mais répétée sur des milliers de cellules lui
+échappe. Ici, chaque région est résumée par ses moyennes et leurs erreurs types, et un petit transformeur corrige la
+log-cote moyenne entre régions. Sans correction, on retrouve la décision du premier étage.
+"""
+
+import argparse
+import random
+import time
+from pathlib import Path
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+from torch import nn
+
+from .descripteurs import N_CANAUX, N_TEXTURE, TRANCHES
+from .modele import CELLULES_MIN
+from .partition import _affinite, _appartenance, affinites, partitionner
+
+SURDECOUPE = -2.0
+REGIONS_MAX = 60
+B = len(TRANCHES)
+DEBUT = 2 + 2 * B + N_TEXTURE
+PROFILS = ((DEBUT, DEBUT + 2 * B), (DEBUT + B, DEBUT + 2 * B), (DEBUT + 3 * B, DEBUT + 4 * B))  # valeurs, couverture
+SIMPLES = [0, 1, *range(2 + 2 * B, DEBUT), *range(DEBUT + 5 * B, N_CANAUX + 3)]
+N_STATS = 3 * 3 * B + 2 * len(SIMPLES) + 1
+
+
+def resumer(x, regions, k):
+    """Moyenne, erreur type et couverture de chaque canal par région : [k, N_STATS]. `x` : canaux [C, Nc]."""
+    u = torch.zeros(k, x.shape[1])
+    u[regions, torch.arange(x.shape[1])] = 1
+    taille = u.sum(1, keepdim=True)
+    sorties = []
+    for v, c in PROFILS:
+        val, w = x[v:v + B], torch.expm1(x[c:c + B]).clamp(0, 20)
+        w = w * (w > 0.05)
+        n = u @ w.T
+        m = (u @ (w * val).T) / n.clamp_min(1e-3)
+        var = (u @ (w * val**2).T) / n.clamp_min(1e-3) - m**2
+        vues = u @ (w > 0.05).float().T
+        # Les cellules voisines se répètent : on compte une mesure indépendante pour 25 cellules
+        se = (var.clamp_min(1e-4) / (vues / 25).clamp_min(1)).sqrt()
+        vide = vues < 3
+        sorties += [m.masked_fill(vide, 0), se.masked_fill(vide, 3.0).log(), torch.log1p(vues)]
+    val = x[SIMPLES]
+    m = (u @ val.T) / taille
+    var = (u @ (val**2).T) / taille - m**2
+    se = (var.clamp_min(1e-4) / (taille / 25).clamp_min(1)).sqrt()
+    return torch.cat(sorties + [m, se.log(), taille.log()], 1)
+
+
+def paires(stats):
+    """Écarts entre régions en nombre d'erreurs types, par tranche d'angle et par canal : [k, k, 3 B + len(SIMPLES)]."""
+    morceaux = []
+    for j in range(3):
+        m, ls, n = (stats[:, (3 * j + i) * B:(3 * j + i + 1) * B] for i in range(3))
+        d = (m[:, None] - m[None]) / (torch.exp(2 * ls)[:, None] + torch.exp(2 * ls)[None] + 0.03**2).sqrt()
+        morceaux.append(d.abs().clamp(max=30).log1p() * ((n[:, None] > 1.3) & (n[None] > 1.3)))
+    a, s = 9 * B, len(SIMPLES)
+    m, ls = stats[:, a:a + s], stats[:, a + s:a + 2 * s]
+    d = (m[:, None] - m[None]) / (torch.exp(2 * ls)[:, None] + torch.exp(2 * ls)[None] + 0.03**2).sqrt()
+    return torch.cat(morceaux + [d.abs().clamp(max=30).log1p()], -1)
+
+
+def surdecouper(zs, x, masque, prepare=None):
+    """Régions par cellule, leurs résumés et la log-cote moyenne du premier étage entre régions."""
+    ia, S = prepare or affinites(zs)
+    regions, _ = partitionner(zs, masque, SURDECOUPE, (ia, S))
+    tailles = np.bincount(regions)
+    if len(tailles) > REGIONS_MAX:  # les plus petites rejoignent la région la plus ressemblante, plus loin
+        garde = np.sort(np.argsort(-tailles)[:REGIONS_MAX])
+        vers = np.full(len(tailles), -1)
+        vers[garde] = np.arange(REGIONS_MAX)
+        orphelins = np.flatnonzero(vers[regions] < 0)
+        regions = vers[regions]
+        connus = np.flatnonzero(regions >= 0)
+        pas = connus[:: max(1, len(connus) // 3000)]
+        M = _affinite(zs, torch.as_tensor(orphelins), torch.as_tensor(pas)) @ _moyenne(regions[pas])
+        regions[orphelins] = M.argmax(1).numpy()
+    k = int(regions.max()) + 1
+    r = torch.as_tensor(regions)
+    # Au plus 150 cellules par région pour la log-cote moyenne entre régions
+    alea = np.random.default_rng(0)
+    choix = np.concatenate([alea.permutation(np.flatnonzero(regions == i))[:150] for i in range(k)])
+    u = _moyenne(regions[choix], k)
+    c = torch.as_tensor(choix)
+    L = u.T @ _affinite(zs, c, c) @ u
+    return regions, resumer(x, r, k), (L + L.T) / 2
+
+
+def _moyenne(e, k=None):
+    u = _appartenance(np.append(e, (k or int(e.max()) + 1) - 1), torch.device("cpu"))[:-1]
+    return u / u.sum(0).clamp_min(1)
+
+
+class Arbitre(nn.Module):
+    """Corrige la log-cote moyenne entre régions. La correction part de zéro."""
+
+    def __init__(self, d=96, couches=3, tetes=4):
+        super().__init__()
+        self.config = dict(d=d, couches=couches, tetes=tetes)
+        n = 3 * B + len(SIMPLES) + 1
+        self.register_buffer("moyenne", torch.zeros(N_STATS))
+        self.register_buffer("ecart", torch.ones(N_STATS))
+        self.entree = nn.Sequential(nn.Linear(N_STATS, 2 * d), nn.GELU(), nn.Dropout(0.1), nn.Linear(2 * d, d))
+        self.paire = nn.Sequential(nn.Linear(n, 2 * d), nn.GELU(), nn.Dropout(0.1), nn.Linear(2 * d, d))
+        self.biais = nn.ModuleList(nn.Linear(d, tetes) for _ in range(couches))
+        self.qkv = nn.ModuleList(nn.Linear(d, 3 * d) for _ in range(couches))
+        self.mlp = nn.ModuleList(nn.Sequential(nn.LayerNorm(d), nn.Linear(d, 3 * d), nn.GELU(), nn.Linear(3 * d, d))
+                                 for _ in range(couches))
+        self.normes = nn.ModuleList(nn.LayerNorm(d) for _ in range(couches))
+        self.tetes = tetes
+        self.sortie = nn.Sequential(nn.LayerNorm(3 * d), nn.Linear(3 * d, 2 * d), nn.GELU(), nn.Linear(2 * d, 1))
+        nn.init.zeros_(self.sortie[-1].weight)
+        nn.init.zeros_(self.sortie[-1].bias)
+
+    def forward(self, stats, L, garde):
+        """`stats` [N, k, N_STATS], `L` [N, k, k], `garde` [N, k]. Rend les log-cotes corrigées [N, k, k]."""
+        N, k, _ = stats.shape
+        h = self.entree(((stats - self.moyenne) / self.ecart).clamp(-6, 6))
+        e = self.paire(torch.cat([torch.stack([paires(s) for s in stats]), L[..., None] / 4], -1))
+        cache = ~garde[:, None, None, :]
+        for n, q, b, m in zip(self.normes, self.qkv, self.biais, self.mlp):
+            a, c, v = q(n(h)).view(N, k, 3, self.tetes, -1).permute(2, 0, 3, 1, 4)
+            att = (a @ c.transpose(-1, -2)) / a.shape[-1] ** 0.5 + b(e).permute(0, 3, 1, 2)
+            h = h + (att.masked_fill(cache, -1e4).softmax(-1) @ v).transpose(1, 2).reshape(N, k, -1)
+            h = h + m(h)
+        d = self.sortie(torch.cat([(h[:, :, None] - h[:, None]).abs(), h[:, :, None] + h[:, None], e], -1))[..., 0]
+        return L + (d + d.transpose(1, 2)) / 2
+
+
+def fusionner(L, tailles, decalage=0.0):
+    """Partition des régions qui maximise la somme des log-cotes entre cellules : fusions puis déplacements."""
+    w = torch.as_tensor(tailles, dtype=torch.float64)
+    S = (L.double() + decalage) * w[:, None] * w[None]
+    S.fill_diagonal_(0)
+    e = np.arange(len(w))
+    for _ in range(10):
+        avant = e.copy()
+        while e.max() > 0:
+            u = _appartenance(e, S.device).double()
+            entre = u.T @ S @ u
+            entre.fill_diagonal_(-np.inf)
+            i, j = divmod(int(entre.argmax()), len(entre))
+            if float(entre[i, j]) <= 0:
+                break
+            e = np.unique(np.where(e == j, i, e), return_inverse=True)[1]
+        for i in range(len(e)):
+            u = _appartenance(e, S.device).double()
+            g = (S[i] @ u).numpy()
+            m = int(g.argmax())
+            if g[m] > max(g[e[i]], 0) + 1e-6:
+                e[i] = m
+            elif g[e[i]] < 0:
+                e[i] = e.max() + 1
+            e = np.unique(e, return_inverse=True)[1]
+        if (e == avant).all():
+            break
+    # Un groupe trop petit pour être compté rejoint le plus proche
+    t = np.bincount(e, tailles)
+    if (t < CELLULES_MIN).any() and (t >= CELLULES_MIN).any():
+        u = _appartenance(e, S.device).double()
+        M = (S @ u) / (w[:, None] * (w @ u))
+        M[:, t < CELLULES_MIN] = -np.inf
+        e = np.where(t[e] < CELLULES_MIN, M.argmax(1).numpy(), e)
+    return np.unique(e, return_inverse=True)[1]
+
+
+# ------------------------------------------------------------------------------------------------ apprentissage
+
+def generer(poids, dossier, depart, n, fils=3, taille=144):
+    """Écrit `n` scènes simulées sur-découpées. Se lance en plusieurs processus avec des `depart` différents."""
+    from .entrainement import charger_reseau
+    from .modele import rasteriser
+    from .partition import plongements
+    from .simulateur import creer_decor, habiller
+
+    torch.set_num_threads(fils)
+    dossier = Path(dossier)
+    dossier.mkdir(parents=True, exist_ok=True)
+    reseau, t = charger_reseau(poids), time.time()
+    for i in range(depart, depart + n):
+        chemin = dossier / f"{i}.pt"
+        if chemin.exists():
+            continue
+        lot, _, e = habiller(creer_decor(i, "cpu", taille), i, (8, 8, 1)[i % 3])
+        e = torch.where(torch.bincount(e)[e] < CELLULES_MIN, -1, e).numpy()
+        r = rasteriser(lot)
+        zs = plongements(reseau[0], r, 2, debut=i % 8)
+        pret = affinites(zs)
+        base, _ = partitionner(zs, r.masque, 1.5, pret)
+        regions, stats, L = surdecouper(zs, r.x[:, r.masque > 0], r.masque, pret)
+        g = e >= 0
+        vrai = np.unique(e[g], return_inverse=True)[1]
+        T = np.zeros((regions.max() + 1, vrai.max() + 1), np.int64)
+        np.add.at(T, (regions[g], vrai), 1)
+        T0 = np.zeros((base.max() + 1, vrai.max() + 1), np.int64)
+        np.add.at(T0, (base[g], vrai), 1)
+        torch.save({"stats": stats.half(), "L": L.half(), "T": T, "T0": T0, "tailles": np.bincount(regions),
+                    "vues": (8, 8, 1)[i % 3]}, chemin)
+        if (i - depart) % 20 == 19:
+            print(depart, i - depart + 1, round((time.time() - t) / (i - depart + 1), 1), "s par scène", flush=True)
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("poids")
+    p.add_argument("dossier")
+    p.add_argument("depart", type=int)
+    p.add_argument("n", type=int)
+    p.add_argument("--fils", type=int, default=3)
+    a = p.parse_args()
+    generer(a.poids, a.dossier, a.depart, a.n, a.fils)

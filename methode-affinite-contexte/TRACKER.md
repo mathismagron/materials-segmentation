@@ -282,6 +282,19 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 - **Conclusion** : la couture est apprise, mais **l'hypothèse sur le décalage est réfutée**. t11 est rejeté par la règle
   de calage, sans passer la porte complète. t09 reste retenu.
 
+### E013. Second étage : fusionner des régions sur preuves cumulées
+
+- **Constat** : sur `s07_bol`, intérieur et extérieur diffèrent nettement en moyenne sur des milliers de cellules (E009), mais le
+  réseau note des paires de cellules et n'accumule pas cette preuve. En simulation (24 scènes), sur-découper avec un décalage de
+  −2 donne 12,5 régions en moyenne, et leur fusion parfaite vaudrait 0,823 d'ARI, contre 0,738 pour la partition actuelle.
+- **Hypothèse** : un petit second étage, qui lit des moyennes et des erreurs types par région et corrige la log-cote moyenne entre
+  régions, récupère une partie de cet écart. Appris sur processeur, en simulation seulement, à coût nul.
+- **Règle fixée d'avance, étape 1** : sur des scènes simulées jamais vues, l'ARI doit gagner au moins 0,02 sans perdre de K exact.
+  Sinon la piste est abandonnée sans toucher au banc.
+- **Étape 2** : calage sur `rock` et les sphères, puis une seule porte complète. Adoptée si aucun critère atteint du bilan n'est
+  perdu et si `banc_poses` et la moyenne réaliste ne baissent pas.
+- **Résultat** : à venir.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible
