@@ -1,19 +1,21 @@
-"""Brique autonome de decoupage en superpixels 100 % invariants a exr_v1 et sans albedo diffus.
+"""Brique autonome de decoupage en superpixels invariants a exr_v1 et sans albedo diffus (Pivot E002).
 
-Principe mathematique :
-1. Sous `exr_v1` (permutation RGB, gains par canal, inversion non isometrique de luminance `noniso3x`),
-   la luminance moyenne par pixel `L_m(p) = mean_c I_{m,c}(p)` subit exactement un facteur scalaire
-   positif `k(p)` commun a toutes les LED non ecretees (`w_m(p) <= 1.25`).
-2. Par consequent :
-   - Le log-residu centre orthogonal au cosinus lambertien `ell_m = log(L_m / (E_m nl_m)) - median_m(...)`
-     est strictement invariant a l'albedo diffus ET strictement invariant a `exr_v1` sur le regime non ecrete.
-   - Une compression douce `tanh(ell_m / tau)` stabilise aussi les pics speculaires ecretes (`w_m == 1.25`).
-   - La normale unitaire issue de la stereophotometrie en luminance `n_ps(p)` est strictement invariante
-     a tout facteur scalaire par pixel, donc les micro-pentes tangentielles `dn = n_ps - n_geo` et leur
-     energie locale capturent le micro-relief 2,5D sans aucune fuite d'albedo.
-3. Les descripteurs photometriques sont projetes sur des tranches physiques d'angle bissecteur `theta_h`
-   (independance stricte au nombre, a l'ordre et a la position des LED : conformite P8).
-4. Aucune lecture de couleur/albedo diffus n'entre dans le decoupage ni dans les scores de frontiere.
+Principe physique (aligne sur la representation `descripteurs.py` E002 et P8) :
+1. Soustraction diffuse analytique hors reflet (`theta_h >= 25 deg`, par pixel et par canal) :
+   `R_obs = (rvb / E) / c_illum`, puis `rho_dir_c = sum(w * nl * R_obs_c) / sum(w * nl^2)`.
+   Repli deterministe sur la moitie des LED les plus eloignees du miroir si `< 3` LED ont
+   `theta_h >= 25 deg` (pole frontal).
+   Zero estimation de mediane diffuse ni de `gains_led` par scene (elimine la derive sous `noniso3x`).
+2. Exces speculaire compense en raccourcissement avec genou capteur :
+   `nv_eff = 0.5 + 0.5 * clip(nv, 0, 1)`, `exc = (R_obs - rho_dir * nl) * nv_eff`,
+   `g_lum = log1p(clip(exc.mean(-1), 0, 1) / 0.015) / log1p(1 / 0.015)`,
+   projete sur les 8 tranches physiques d'angle bissecteur `theta_h` (`0..37 deg`, P8).
+3. Micro-relief 2,5D sans albedo : normale unitaire en stereophotometrie de luminance
+   estimee hors reflet (`theta_h >= 25 deg`, invariante a tout facteur scalaire par pixel),
+   composante tangentielle `dn = n_ps - (n_ps . n_geo) n_geo` et energie locale 3x3.
+4. Clustering SLIC local O(N) sur geometrie 3D `(p, n)`, profil speculaire `g_lum(theta_h)`
+   et micro-relief sans albedo, suivi du forcage de connectivite, fusion des micro-composantes,
+   comblement Q16 = 100 % du masque et calcul des `scores_frontiere` invariants le long du RAG.
 """
 
 from __future__ import annotations
@@ -29,15 +31,18 @@ from scipy.sparse.csgraph import connected_components
 from spectral_physique.io_scene import LED_EXCLUE, NL_NEGATIF, OMBRE, SATURE
 from spectral_physique.types import ConfigDecoupage, ResultatDecoupage
 
-# Bornes physiques des tranches angulaires theta_h en degres (independantes du dispositif, P8)
-CENTRES_THETA_H_DEG = np.array([4.0, 10.0, 18.0, 28.0, 40.0, 54.0], dtype=np.float64)
-SIGMA_THETA_H_DEG = np.array([4.5, 6.0, 7.5, 9.0, 11.0, 13.0], dtype=np.float64)
-TAU_LOG_RESIDU = 0.45
-SEUIL_RATIO_ECRETAGE = 1.23
-SEUIL_DIFFUS_GAIN_DEG = 25.0
-MIN_OBS_GAIN_LED = 80
-COS_DISCONTINUITE_DEFAUT = 0.65
+# Tranches physiques theta_h en degres (alignees sur descripteurs.py E002, P8)
+THETA_H_EDGES_DEG = np.array([0.0, 2.0, 4.0, 7.0, 11.0, 16.0, 22.0, 29.0, 37.0], dtype=np.float64)
+THETA_H_CENTRES_DEG = 0.5 * (THETA_H_EDGES_DEG[:-1] + THETA_H_EDGES_DEG[1:])
+THETA_H_SIGMA_DEG = np.maximum(0.65 * (THETA_H_EDGES_DEG[1:] - THETA_H_EDGES_DEG[:-1]), 2.0)
+
+SEUIL_DIFFUS_THETA_H_DEG = 25.0
 SEUIL_LUM_BRUIT = 5e-4
+SEUIL_RATIO_ECRETAGE = 1.23
+EXC_KNEE = 0.015
+EXC_CAP = 1.0
+KNEE_NORM = math.log1p(EXC_CAP / EXC_KNEE)
+COS_DISCONTINUITE_DEFAUT = 0.65
 
 
 def aretes_pixels_geometriques(
@@ -72,57 +77,6 @@ def aretes_pixels_geometriques(
     return aretes[garder]
 
 
-def _normaliser_gains_led_lum(
-    lum: np.ndarray,
-    s_diff: np.ndarray,
-    theta_h: np.ndarray,
-    valide: np.ndarray,
-    n_passes: int = 3,
-) -> np.ndarray:
-    """Estime et retire les gains relatifs par LED (P8, invariant a exr_v1)."""
-    n_pts, n_leds = lum.shape
-    gains = np.ones(n_leds, dtype=np.float64)
-    if n_pts == 0 or n_leds == 0:
-        return gains
-    off_spec = valide & (theta_h >= SEUIL_DIFFUS_GAIN_DEG) & (s_diff > 0.0) & (lum > SEUIL_LUM_BRUIT)
-    if int(off_spec.sum()) < max(4 * n_leds, 32):
-        return gains
-    # Exclure le regime ecrete par exr_v1 (lum / med >= 1.23) pour une estimation de gains invariante
-    med_px = _mediane_masquee_lignes(lum, valide & (s_diff > 0.0) & (lum > SEUIL_LUM_BRUIT))
-    off_spec = off_spec & (lum < SEUIL_RATIO_ECRETAGE * np.maximum(med_px[:, None], SEUIL_LUM_BRUIT))
-    if int(off_spec.sum()) < max(4 * n_leds, 32):
-        return gains
-    with np.errstate(divide="ignore", invalid="ignore"):
-        log_r = np.where(off_spec, np.log(np.maximum(lum, 1e-12) / np.maximum(s_diff, 1e-12)), np.nan)
-    # Garder uniquement les pixels avec assez de mesures hors reflet pour une base mediane fiable
-    suff = off_spec.sum(axis=1) >= min(4, n_leds)
-    if not suff.any():
-        return gains
-    log_r = log_r[suff]
-    ok = off_spec[suff]
-    for _ in range(int(n_passes)):
-        log_c = log_r - np.log(np.maximum(gains[None, :], 1e-6))
-        # Mediane vectorisee par ligne
-        tri_l = np.sort(np.where(ok, log_c, np.inf), axis=1)
-        cnt_l = ok.sum(axis=1)
-        base_l = tri_l[np.arange(len(tri_l)), np.maximum((cnt_l - 1) // 2, 0)]
-        res = np.where(ok, log_c - base_l[:, None], np.nan)
-        g_step = np.ones(n_leds, dtype=np.float64)
-        actifs = np.zeros(n_leds, dtype=bool)
-        for m in range(n_leds):
-            vals = res[ok[:, m], m]
-            if len(vals) >= MIN_OBS_GAIN_LED:
-                g_step[m] = math.exp(float(np.clip(np.median(vals), -0.8, 0.8)))
-                actifs[m] = True
-        if not actifs.any():
-            break
-        med_g = float(np.median(g_step[actifs]))
-        g_step = np.where(actifs, g_step / max(med_g, 1e-6), 1.0)
-        gains = np.clip(gains * g_step, 0.35, 3.0)
-    med_final = float(np.median(gains))
-    return gains / max(med_final, 1e-6)
-
-
 def _mediane_masquee_lignes(valeurs: np.ndarray, masque: np.ndarray) -> np.ndarray:
     """Mediane rapide par ligne sur valeurs float64 en ignorant les entrees ou masque est False."""
     n = valeurs.shape[0]
@@ -155,44 +109,82 @@ def _variance_locale_masquee(
     return np.sqrt(var)
 
 
+def _masque_hors_reflet(
+    theta_h: np.ndarray,
+    valide_base: np.ndarray,
+    seuil_deg: float = SEUIL_DIFFUS_THETA_H_DEG,
+) -> np.ndarray:
+    """Selectionne les LED hors reflet (`theta_h >= 25 deg`), repli moitie la plus lointaine."""
+    off = valide_base & (theta_h >= float(seuil_deg))
+    peu = off.sum(axis=1) < 3
+    if not peu.any():
+        return off
+    out = off.copy()
+    sub_idx = np.flatnonzero(peu)
+    th_sub = np.where(valide_base[sub_idx], theta_h[sub_idx], -1.0)
+    cnt_sub = valide_base[sub_idx].sum(axis=1)
+    for loc_i, r_idx in enumerate(sub_idx):
+        c = int(cnt_sub[loc_i])
+        if c == 0:
+            continue
+        k_keep = max(1, (c + 1) // 2)
+        ordre = np.argsort(th_sub[loc_i])[::-1][:k_keep]
+        sel = np.zeros(theta_h.shape[1], dtype=bool)
+        sel[ordre] = valide_base[r_idx, ordre]
+        out[r_idx] = sel
+    return out
+
+
 def _normale_ps_luminance(
-    lum_corr: np.ndarray,
+    lum: np.ndarray,
     E: np.ndarray,
     l_dirs: np.ndarray,
     normales_geo: np.ndarray,
+    off_spec: np.ndarray,
     valide_base: np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Estime la normale unitaire en luminance (strictement invariante a un facteur scalaire par pixel)."""
-    n_pts = lum_corr.shape[0]
+    """Estime la normale unitaire en luminance hors reflet (invariante a un scalaire par pixel)."""
+    n_pts = lum.shape[0]
     if n_pts == 0:
         return np.zeros((0, 3), dtype=np.float64), np.zeros((0,), dtype=bool)
-    med_l = _mediane_masquee_lignes(lum_corr, valide_base)
-    # Restreindre au regime non ecrete par exr_v1 pour invariance machine
-    ok = valide_base & (lum_corr < SEUIL_RATIO_ECRETAGE * np.maximum(med_l[:, None], 1e-6)) & (E > 0.0)
-    suff = ok.sum(axis=1) >= 4
-    # Si trop peu de LED sous 1.23*med, elargir aux LED valides non saturees
-    ok_eff = np.where(suff[:, None], ok, valide_base & (E > 0.0))
+    med_l = _mediane_masquee_lignes(lum, valide_base)
+    ok_nc = off_spec & (lum < SEUIL_RATIO_ECRETAGE * np.maximum(med_l[:, None], SEUIL_LUM_BRUIT)) & (E > 0.0)
+    ok_eff = np.where((ok_nc.sum(axis=1) >= 4)[:, None], ok_nc, off_spec & (E > 0.0))
     ok_final = ok_eff.sum(axis=1) >= 3
 
-    y = np.where(ok_eff, lum_corr / np.maximum(E, 1e-9), 0.0)
+    y = np.where(ok_eff, lum / np.maximum(E, 1e-9), 0.0)
     w = ok_eff.astype(np.float64)
-    # Equations normales 3x3 vectorisees : (L^T W L) m = L^T W y
     wl = l_dirs * w[:, :, None]
     ata = np.einsum("nmi,nmj->nij", wl, l_dirs) + 1e-6 * np.eye(3)[None, :, :]
     atb = np.einsum("nmi,nm->ni", wl, y)
 
     n_ps = normales_geo.copy()
     if ok_final.any():
-        sol = np.linalg.solve(ata[ok_final], atb[ok_final, :, None])[..., 0]
-        norm = np.linalg.norm(sol, axis=1, keepdims=True)
-        bon = (norm[:, 0] > 1e-9) & np.isfinite(norm[:, 0])
-        idx_ok = np.flatnonzero(ok_final)[bon]
-        n_est = sol[bon] / norm[bon]
-        # Garder une orientation coherente avec la normale geometrique
-        flip = (n_est * normales_geo[idx_ok]).sum(axis=1) < 0.0
-        n_est[flip] *= -1.0
-        n_ps[idx_ok] = n_est
-    return n_ps, ok_final
+        ata_ok = ata[ok_final]
+        # Rejeter les pixels mal conditionnes (bords rasants / LED concentrees -> bruit amplifie)
+        eigvals = np.linalg.eigvalsh(ata_ok)
+        cond_ok = (eigvals[:, 0] > 1e-2) & (eigvals[:, 2] / np.maximum(eigvals[:, 0], 1e-12) < 40.0)
+        idx_cond = np.flatnonzero(ok_final)[cond_ok]
+        if len(idx_cond) > 0:
+            sol = np.linalg.solve(ata[idx_cond], atb[idx_cond, :, None])[..., 0]
+            norm = np.linalg.norm(sol, axis=1, keepdims=True)
+            bon = (norm[:, 0] > 1e-9) & np.isfinite(norm[:, 0])
+            idx_ok = idx_cond[bon]
+            if len(idx_ok) > 0:
+                # Ponderation lisse par coherence lambertienne (evite les sauts discontinus 0 <-> 0.35)
+                y_pred = np.einsum("nmi,ni->nm", l_dirs[idx_ok], sol[bon])
+                w_ok = w[idx_ok]
+                err2 = (w_ok * (y[idx_ok] - y_pred) ** 2).sum(axis=1)
+                sig2 = (w_ok * y[idx_ok] ** 2).sum(axis=1)
+                rel_err = np.sqrt(err2 / np.maximum(sig2, 1e-12))
+                n_est = sol[bon] / norm[bon]
+                flip = (n_est * normales_geo[idx_ok]).sum(axis=1) < 0.0
+                n_est[flip] *= -1.0
+                n_ps[idx_ok] = n_est
+                fiab_lam = np.zeros(n_pts, dtype=np.float64)
+                fiab_lam[idx_ok] = np.exp(-((rel_err / 0.10) ** 2))
+                return n_ps, fiab_lam
+    return n_ps, np.zeros(n_pts, dtype=np.float64)
 
 
 def calculer_features_invariantes_exr_v1(
@@ -207,27 +199,35 @@ def calculer_features_invariantes_exr_v1(
     forme: tuple[int, int],
     *,
     l_dirs: np.ndarray | None = None,
+    nv: np.ndarray | None = None,
+    c_illum: np.ndarray | None = None,
     seuil_ombre_cos: float = 0.08,
-    normaliser_gains: bool = True,
+    normaliser_gains: bool = False,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Calcule (f_photo, f_relief, res_ortho, gains_led) 100 % invariants a exr_v1 et sans albedo.
+    """Calcule (f_photo, f_relief, res_ortho, gains_led) par soustraction diffuse hors reflet (E002).
 
-    - `f_photo` : (N, D_p) profil angulaire theta_h du log-residu compresse + residu orthogonal RMS.
-    - `f_relief` : (N, D_r) energie locale des micro-pentes sans albedo et haute frequence du residu.
-    - `res_ortho` : (N,) norme RMS du log-residu compresse (contraste lambertien vs brillant).
+    - `f_photo` : (N, 9) exces speculaire avec genou `log1p(clip(exc, 0, 1) / 0.015)` normalise
+      en 8 tranches physiques `theta_h` (`0..37 deg`, P8) + RMS global d'exces.
+    - `f_relief` : (N, 3) energie locale des micro-pentes sans albedo et haute frequence.
+    - `res_ortho` : (N,) RMS global de l'exces speculaire normalise.
+    - `gains_led` : (M,) vecteur unitaire (aucune estimation par scene qui derive sous `noniso3x`).
     """
+    del normaliser_gains  # conserve pour compatibilite de signature, desactive en E002
     n_pts = rvb.shape[0]
-    n_bins = len(CENTRES_THETA_H_DEG)
+    n_bins = len(THETA_H_CENTRES_DEG)
+    n_leds = int(rvb.shape[1]) if rvb.ndim >= 2 else 0
+    gains_un = np.ones((n_leds,), dtype=np.float64)
     if n_pts == 0:
         return (
             np.zeros((0, n_bins + 1), dtype=np.float64),
             np.zeros((0, 3), dtype=np.float64),
             np.zeros((0,), dtype=np.float64),
-            np.ones((rvb.shape[1] if rvb.ndim >= 2 else 0,), dtype=np.float64),
+            gains_un,
         )
 
-    lum = np.maximum(np.asarray(rvb, dtype=np.float64).mean(axis=-1), 0.0)
-    E64 = np.asarray(E, dtype=np.float64)
+    c_eff = np.ones(3, dtype=np.float64) if c_illum is None else np.maximum(np.asarray(c_illum, dtype=np.float64).reshape(3), 1e-6)
+    rvb64 = np.asarray(rvb, dtype=np.float64)
+    E64 = np.maximum(np.asarray(E, dtype=np.float64), 0.0)
     nl64 = np.asarray(nl, dtype=np.float64)
     th64 = np.asarray(theta_h, dtype=np.float64)
     drap = np.asarray(drapeaux, dtype=np.uint8)
@@ -235,45 +235,57 @@ def calculer_features_invariantes_exr_v1(
 
     indisponible = (drap & (OMBRE | NL_NEGATIF | LED_EXCLUE)) != 0
     sature = (drap & SATURE) != 0
-    valide_non_sat = (~indisponible) & (~sature) & (E64 > 0.0) & (nl64 > float(seuil_ombre_cos)) & (lum > SEUIL_LUM_BRUIT)
-    s_diff = E64 * np.maximum(nl64, 1e-6)
+    lum = np.maximum(rvb64.mean(axis=-1), 0.0)
+    valide_base = (~indisponible) & (~sature) & (E64 > 0.0) & (nl64 > float(seuil_ombre_cos)) & (lum > SEUIL_LUM_BRUIT)
+    valide_sat = (~indisponible) & sature & (E64 > 0.0) & (nl64 > float(seuil_ombre_cos))
+    valide_tot = valide_base | valide_sat
 
-    if normaliser_gains:
-        gains = _normaliser_gains_led_lum(lum, s_diff, th64, valide_non_sat)
+    # Reflectance observee normalisee par l'irradiance et l'illuminant fige hors banc
+    R_obs = np.divide(rvb64, np.maximum(E64, 1e-9)[..., None], out=np.zeros_like(rvb64), where=E64[..., None] > 0.0)
+    R_obs = R_obs / c_eff[None, None, :]
+
+    # Soustraction diffuse analytique hors reflet (theta_h >= 25 deg, par pixel et par canal)
+    off_spec = _masque_hors_reflet(th64, valide_base, seuil_deg=SEUIL_DIFFUS_THETA_H_DEG)
+    w_off = off_spec.astype(np.float64)
+    denom_rho = (w_off * nl64 * nl64).sum(axis=1)
+    num_rho = (w_off[:, :, None] * nl64[:, :, None] * R_obs).sum(axis=1)
+    rho_dir = np.where(
+        (denom_rho > 1e-9)[:, None],
+        np.maximum(num_rho / np.maximum(denom_rho[:, None], 1e-9), 0.0),
+        0.0,
+    )
+
+    # Exces speculaire compense en raccourcissement + genou capteur
+    if nv is None:
+        nv_eff = np.ones((n_pts, 1), dtype=np.float64)
     else:
-        gains = np.ones(lum.shape[1], dtype=np.float64)
-    lum_corr = lum / np.maximum(gains[None, :], 1e-6)
+        nv_arr = np.asarray(nv, dtype=np.float64).reshape(-1)
+        nv_eff = (0.5 + 0.5 * np.clip(nv_arr, 0.0, 1.0))[:, None]
 
-    # Log-rapport par rapport au modele lambertien, centre par la mediane du pixel
-    # -> annule exactement tout albedo diffus ET tout facteur scalaire exr_v1
-    with np.errstate(divide="ignore", invalid="ignore"):
-        log_q = np.where(valide_non_sat, np.log(np.maximum(lum_corr, 1e-12) / np.maximum(s_diff, 1e-12)), 0.0)
-    med_q = _mediane_masquee_lignes(log_q, valide_non_sat)
-    ell = np.where(valide_non_sat, log_q - med_q[:, None], 0.0)
-
-    # Les pics satures conservent un exces positif fort (metaux / vernis tres brillants)
-    ell = np.where((~indisponible) & sature & (E64 > 0.0) & (nl64 > float(seuil_ombre_cos)), 2.0, ell)
-    valide_tot = valide_non_sat | ((~indisponible) & sature & (E64 > 0.0) & (nl64 > float(seuil_ombre_cos)))
-
-    # Compression douce tanh : exacte sur le regime non ecrete, bornee sur les pics w_m == 1.25
-    psi = np.where(valide_tot, np.tanh(ell / TAU_LOG_RESIDU), 0.0)
-
-    # Residu orthogonal RMS au cosinus lambertien (0 sur lambertien pur, > 0 sur brillant / relief)
-    cnt_tot = valide_tot.sum(axis=1)
-    res_ortho = np.sqrt(np.divide((psi * psi).sum(axis=1), np.maximum(cnt_tot, 1), out=np.zeros(n_pts), where=cnt_tot > 0))
+    exc = (R_obs - rho_dir[:, None, :] * nl64[:, :, None]) * nv_eff[:, :, None]
+    exc_lum = exc.mean(axis=-1)
+    exc_lum = np.where(valide_sat, EXC_CAP, exc_lum)
+    # Zone morte douce sous le plancher de bruit d'image noire
+    g_lum = np.where(valide_tot, np.log1p(np.clip(exc_lum, 0.0, EXC_CAP) / EXC_KNEE) / KNEE_NORM, 0.0)
 
     # Attenuation lisse si tres peu d'observations valides ou signal sous le plancher de bruit
-    med_lum = _mediane_masquee_lignes(lum_corr, valide_non_sat)
+    cnt_tot = valide_tot.sum(axis=1)
+    med_lum = _mediane_masquee_lignes(lum, valide_base)
     fiab = np.clip((cnt_tot - 2.0) / 4.0, 0.0, 1.0) * np.clip((med_lum - SEUIL_LUM_BRUIT) / 1e-3, 0.0, 1.0)
 
-    # Projection sur les tranches physiques theta_h (P8 : independant du nombre/ordre des LED)
-    diff_th = th64[:, :, None] - CENTRES_THETA_H_DEG[None, None, :]
-    w_bins = np.exp(-0.5 * (diff_th / SIGMA_THETA_H_DEG[None, None, :]) ** 2) * valide_tot[:, :, None]
+    res_ortho = np.sqrt(np.divide((g_lum * g_lum).sum(axis=1), np.maximum(cnt_tot, 1), out=np.zeros(n_pts), where=cnt_tot > 0))
+
+    # Projection douce sur les 8 tranches physiques theta_h (P8 : independant du nombre/ordre des LED)
+    diff_th = th64[:, :, None] - THETA_H_CENTRES_DEG[None, None, :]
+    w_bins = np.exp(-0.5 * (diff_th / THETA_H_SIGMA_DEG[None, None, :]) ** 2) * valide_tot[:, :, None]
     denom_b = w_bins.sum(axis=1)
-    num_b = (psi[:, :, None] * w_bins).sum(axis=1)
+    num_b = (g_lum[:, :, None] * w_bins).sum(axis=1)
     profil_bins = np.divide(num_b, np.maximum(denom_b, 1e-6), out=np.zeros_like(num_b), where=denom_b > 1e-6)
 
-    f_photo = np.concatenate([profil_bins, res_ortho[:, None]], axis=1) * fiab[:, None]
+    # Normalisation 1/sqrt(B) : echelle de distance independante du nombre de tranches theta_h (P8)
+    # Sans renormalisation L2 par pixel qui amplifierait le bruit pres de exc ~ 0
+    echelle_b = 1.0 / math.sqrt(max(float(n_bins), 1.0))
+    f_photo = np.concatenate([profil_bins * echelle_b, 0.5 * res_ortho[:, None]], axis=1) * fiab[:, None]
 
     # Descripteurs de micro-relief 2,5D sans albedo ni couleur
     h, w = forme
@@ -285,31 +297,38 @@ def calculer_features_invariantes_exr_v1(
     hp_res = _variance_locale_masquee(carte_res, valide_2d, rayon=1)[hit_y, hit_x]
 
     if l_dirs is not None:
-        n_ps, ok_ps = _normale_ps_luminance(lum_corr, E64, np.asarray(l_dirs, dtype=np.float64), n_geo, valide_non_sat)
-        # Composante tangentielle dn = n_ps - (n_ps . n_geo) n_geo (zero sur surface lisse lambertienne)
+        n_ps, fiab_lam = _normale_ps_luminance(
+            lum,
+            E64,
+            np.asarray(l_dirs, dtype=np.float64),
+            n_geo,
+            off_spec,
+            valide_base,
+        )
+        # Attenuer les pixels sombres ou proches du bruit et garder une echelle comparable a f_photo
+        fiab_rel = fiab * fiab_lam * np.clip((med_lum - 2.5e-3) / 5e-3, 0.0, 1.0)
         proj = (n_ps * n_geo).sum(axis=1, keepdims=True)
         dn = n_ps - proj * n_geo
-        mag_dn = np.where(ok_ps, np.linalg.norm(dn, axis=1), 0.0) * fiab
+        mag_dn = np.clip(np.linalg.norm(dn, axis=1), 0.0, 0.25) * fiab_rel * 0.5
         carte_dn = np.zeros((h, w), dtype=np.float64)
         carte_dn[hit_y, hit_x] = mag_dn
         var_dn = _variance_locale_masquee(carte_dn, valide_2d, rayon=1)[hit_y, hit_x]
-        # Composante signee locale via gradient des micro-pentes (energie de rugosite fine)
         carte_x = np.zeros((h, w), dtype=np.float64)
         carte_y = np.zeros((h, w), dtype=np.float64)
         carte_z = np.zeros((h, w), dtype=np.float64)
-        carte_x[hit_y, hit_x] = dn[:, 0] * fiab
-        carte_y[hit_y, hit_x] = dn[:, 1] * fiab
-        carte_z[hit_y, hit_x] = dn[:, 2] * fiab
+        carte_x[hit_y, hit_x] = dn[:, 0] * fiab_rel * 0.5
+        carte_y[hit_y, hit_x] = dn[:, 1] * fiab_rel * 0.5
+        carte_z[hit_y, hit_x] = dn[:, 2] * fiab_rel * 0.5
         grad_dn = np.sqrt(
             _variance_locale_masquee(carte_x, valide_2d, rayon=1)[hit_y, hit_x] ** 2
             + _variance_locale_masquee(carte_y, valide_2d, rayon=1)[hit_y, hit_x] ** 2
             + _variance_locale_masquee(carte_z, valide_2d, rayon=1)[hit_y, hit_x] ** 2
         )
-        f_relief = np.column_stack([mag_dn, var_dn + grad_dn, hp_res])
+        f_relief = np.column_stack([mag_dn, np.clip(var_dn + grad_dn, 0.0, 0.25), 0.5 * hp_res])
     else:
         f_relief = np.column_stack([np.zeros(n_pts, dtype=np.float64), hp_res, hp_res])
 
-    return f_photo, f_relief, res_ortho * fiab, gains
+    return f_photo, f_relief, res_ortho * fiab, gains_un
 
 
 def _initialiser_graines_slic(
@@ -332,11 +351,9 @@ def _initialiser_graines_slic(
         y0, y1 = max(0, cy - s // 2), min(h, cy + (s + 1) // 2)
         for cx in range(s // 2, w, s):
             x0, x1 = max(0, cx - s // 2), min(w, cx + (s + 1) // 2)
-            # Chercher si le bloc contient des pixels du masque
             sub_id = id_carte[y0:y1, x0:x1]
             if not (sub_id >= 0).any():
                 continue
-            # Si le centre est touche, affiner sur 3x3 autour du centre
             if id_carte[cy, cx] >= 0:
                 gy0, gy1 = max(0, cy - 1), min(h, cy + 2)
                 gx0, gx1 = max(0, cx - 1), min(w, cx + 2)
@@ -365,7 +382,7 @@ def _slic_invariant_local(
     echelle_mm: float,
     cfg: ConfigDecoupage,
 ) -> np.ndarray:
-    """Clustering SLIC local O(N) sur descripteurs 100 % invariants a exr_v1."""
+    """Clustering SLIC local O(N) deterministe sur descripteurs invariants a exr_v1."""
     n_pts = len(points)
     if n_pts == 0:
         return np.zeros((0,), dtype=np.int32)
@@ -373,7 +390,6 @@ def _slic_invariant_local(
     id_carte = np.full((h, w), -1, dtype=np.int32)
     id_carte[hit_y, hit_x] = np.arange(n_pts, dtype=np.int32)
 
-    # Gradient invariant 2D pour eviter de poser une graine sur une frontiere de materiau
     def _grad_norm(feats: np.ndarray) -> np.ndarray:
         if feats.shape[1] == 0:
             return np.zeros(n_pts, dtype=np.float64)
@@ -388,20 +404,16 @@ def _slic_invariant_local(
             g2 += (dx * dx + dy * dy)[hit_y, hit_x]
         return np.sqrt(g2)
 
-    # Gradient invariant 2D (arrondi a 1e-6 pour determinisme face au bruit flottant sur plans uniformes)
-    grad = np.round(
-        float(cfg.poids_photometrie) * _grad_norm(f_photo)
-        + float(cfg.poids_relief) * _grad_norm(f_relief)
-        + float(cfg.poids_normale) * _grad_norm(normales),
-        6,
-    )
+    # Recalage des graines sur le gradient geometrique pur (normales 3D) :
+    # evite les aretes vives ET garantit une initialisation 100 % invariante a exr_v1 / albedo.
+    # Les frontieres s'alignent ensuite sur les materiaux via f_photo et f_relief durant SLIC.
+    grad = np.round(float(cfg.poids_normale) * _grad_norm(normales), 6)
 
     graines = _initialiser_graines_slic(hit_y, hit_x, grad, forme, pas_grille)
     k = len(graines)
     if k <= 1:
         return np.zeros(n_pts, dtype=np.int32)
 
-    # Normalisation des echelles de poids
     wx = float(cfg.poids_spatial) / max(float(echelle_mm) ** 2, 1e-6)
     wn = float(cfg.poids_normale)
     wp = float(cfg.poids_photometrie)
@@ -445,7 +457,6 @@ def _slic_invariant_local(
                 best_d[idx_a] = dist2[ameliore]
                 labels[idx_a] = j
 
-        # Assigner tout pixel eventuellement orphelin au centroide le plus proche en 2D
         orphelin = labels < 0
         if orphelin.any():
             oy = hit_y[orphelin, None].astype(np.float64)
@@ -453,7 +464,6 @@ def _slic_invariant_local(
             d2_xy = (oy - c_y[None, :]) ** 2 + (ox - c_x[None, :]) ** 2
             labels[orphelin] = np.argmin(d2_xy, axis=1).astype(np.int32)
 
-        # Mise a jour vectorisee des centroides
         cnt = np.bincount(labels, minlength=k).astype(np.float64)
         actif = cnt > 0
         if actif.any():
@@ -511,7 +521,6 @@ def _forcer_connectivite_et_fusionner_petits(
     if len(petits) == 0 or n_reg <= 1:
         return comp
 
-    # Descripteurs moyens par composante
     feats = np.concatenate(
         [
             math.sqrt(max(float(cfg.poids_photometrie), 0.0)) * f_photo,
@@ -524,7 +533,6 @@ def _forcer_connectivite_et_fusionner_petits(
     for d_idx in range(feats.shape[1]):
         moy[:, d_idx] = np.bincount(comp, weights=feats[:, d_idx], minlength=n_reg) / np.maximum(cnt, 1)
 
-    # Liste d'adjacence entre composantes
     u = comp[aretes_px[:, 0]]
     v = comp[aretes_px[:, 1]]
     inter = u != v
@@ -533,7 +541,6 @@ def _forcer_connectivite_et_fusionner_petits(
         voisins[a].add(b)
         voisins[b].add(a)
 
-    # Redirection Union-Find des petites composantes vers leur voisin le plus proche en descripteur invariant
     parent = np.arange(n_reg, dtype=np.int32)
 
     def _find(x: int) -> int:
@@ -591,7 +598,6 @@ def _construire_rag_et_scores(
     a = np.minimum(u[inter], v[inter]).astype(np.int64)
     b = np.maximum(u[inter], v[inter]).astype(np.int64)
 
-    # Contraste invariant local exact sur chaque paire de pixels qui traverse la frontiere
     dp2 = ((f_photo[p0] - f_photo[p1]) ** 2).sum(axis=1)
     dr2 = ((f_relief[p0] - f_relief[p1]) ** 2).sum(axis=1)
     dn2 = ((normales[p0] - normales[p1]) ** 2).sum(axis=1)
@@ -623,11 +629,13 @@ def decouper_superpixels(
     drapeaux: np.ndarray,
     *,
     l_dirs: np.ndarray | None = None,
+    nv: np.ndarray | None = None,
+    c_illum: np.ndarray | None = None,
     pas_mm: float | None = None,
     config: ConfigDecoupage | None = None,
-    normaliser_gains: bool = True,
+    normaliser_gains: bool = False,
 ) -> ResultatDecoupage:
-    """Decoupe une vue cible en superpixels 100 % invariants a exr_v1 et sans albedo diffus.
+    """Decoupe une vue cible en superpixels invariants a exr_v1 et sans albedo diffus (E002).
 
     Respecte Q16 : 100 % des pixels ou `masque == True` recoivent un label dans `0..R-1`.
     """
@@ -651,7 +659,7 @@ def decouper_superpixels(
             aretes=np.zeros((0, 2), dtype=np.int32),
             longueurs_frontiere=np.zeros((0,), dtype=np.float32),
             scores_frontiere=np.zeros((0,), dtype=np.float32),
-            diagnostics={"uses_albedo": False, "mode_invariance": "exr_v1_strict"},
+            diagnostics={"uses_albedo": False, "mode_invariance": "exr_v1_e002_offspec"},
         )
 
     if n_pts == 0:
@@ -666,7 +674,7 @@ def decouper_superpixels(
             aretes=np.zeros((0, 2), dtype=np.int32),
             longueurs_frontiere=np.zeros((0,), dtype=np.float32),
             scores_frontiere=np.zeros((0,), dtype=np.float32),
-            diagnostics={"uses_albedo": False, "mode_invariance": "exr_v1_strict", "n_pixels_combles": int(m_bool.sum())},
+            diagnostics={"uses_albedo": False, "mode_invariance": "exr_v1_e002_offspec", "n_pixels_combles": int(m_bool.sum())},
         )
 
     f_photo, f_relief, res_ortho, gains = calculer_features_invariantes_exr_v1(
@@ -680,12 +688,13 @@ def decouper_superpixels(
         hx,
         (h, w),
         l_dirs=l_dirs,
+        nv=nv,
+        c_illum=c_illum,
         seuil_ombre_cos=cfg.seuil_ombre_cos,
         normaliser_gains=normaliser_gains,
     )
 
     if pas_mm is None or pas_mm <= 0.0:
-        # Estimer le pas pixel en mm directement depuis les distances 3D entre voisins touches
         id_tmp = np.full((h, w), -1, dtype=np.int32)
         id_tmp[hy, hx] = np.arange(n_pts, dtype=np.int32)
         uh, vh = id_tmp[:, :-1], id_tmp[:, 1:]
@@ -725,7 +734,6 @@ def decouper_superpixels(
     )
     n_reg = int(comp.max()) + 1
 
-    # Projection 2D + comblement integral des pixels du masque sans hit rayon (Q16)
     labels_2d = np.full((h, w), -1, dtype=np.int32)
     labels_2d[hy, hx] = comp
     trous = m_bool & (labels_2d < 0)
@@ -734,7 +742,6 @@ def decouper_superpixels(
         _, indices = ndimage.distance_transform_edt(labels_2d < 0, return_indices=True)
         labels_2d[trous] = labels_2d[indices[0][trous], indices[1][trous]]
 
-    # Mettre a jour aires (sur tout le masque), centroides et normales moyennes
     aires_px = np.bincount(labels_2d[m_bool], minlength=n_reg).astype(np.int64)
     cnt_hit = np.bincount(comp, minlength=n_reg).astype(np.float64)
     inv_hit = np.where(cnt_hit > 0, 1.0 / np.maximum(cnt_hit, 1.0), 0.0)
@@ -772,7 +779,7 @@ def decouper_superpixels(
         scores_frontiere=scores,
         diagnostics={
             "uses_albedo": False,
-            "mode_invariance": "exr_v1_strict",
+            "mode_invariance": "exr_v1_e002_offspec",
             "pas_mm": float(pas_mm_eff),
             "pas_grille_px": int(pas_grille),
             "n_pixels_masque": int(m_bool.sum()),
@@ -793,10 +800,11 @@ def decouper_scene(
     pile_exr: np.ndarray | None = None,
     mode_exr_v1: str | None = None,
     graine_exr_v1: int = 2026,
+    c_illum: np.ndarray | None = None,
     config: ConfigDecoupage | None = None,
     verifier_ombres: bool = True,
 ) -> tuple[ResultatDecoupage, dict[str, Any]]:
-    """Helper bout-en-bout : lancer embreex + mesures photometriques + decoupage invariant exr_v1."""
+    """Helper bout-en-bout : lancer embreex + mesures photometriques + decoupage E002."""
     from spectral_physique.io_scene import charger_pile_exr, lancer_pixels_pose, mesures_pose_depuis_pile
 
     geom = lancer_pixels_pose(scene, pose=pose_cible)
@@ -810,7 +818,6 @@ def decouper_scene(
         )
     pts = geom["points"]
     n_geo = geom["normales"]
-    # Tous les pixels touches par rayon primaire sont visibles depuis pose_cible
     vis = np.ones(len(pts), dtype=bool)
     _, tab = mesures_pose_depuis_pile(
         scene,
@@ -834,6 +841,8 @@ def decouper_scene(
         tab["theta_h"],
         tab["drapeaux"],
         l_dirs=tab["l"],
+        nv=tab.get("nv"),
+        c_illum=c_illum,
         pas_mm=geom["pas_mm"],
         config=config,
     )
