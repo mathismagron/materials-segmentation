@@ -53,6 +53,12 @@ def test_bande_litigieuse_ne_devient_pas_un_materiau():
     assert len(np.unique(decider(e))) == 2
 
 
+def test_ilot_que_nulle_pose_ne_distingue_rejoint_un_voisin():
+    e = np.repeat(np.repeat([0, 1, 2, 3], 100)[:, None], 6, axis=1)
+    e[190:210] = [0, 0, 1, 1, 3, 3]
+    assert len(np.unique(decider(e))) == 4
+
+
 def test_les_deux_faces_d_une_paroi_mince_restent_distinctes():
     g = np.stack(np.meshgrid(np.arange(10.0), np.arange(10.0)), -1).reshape(-1, 2)
     haut = np.c_[g, np.full(100, 0.2)]

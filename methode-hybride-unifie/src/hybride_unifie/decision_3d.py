@@ -98,9 +98,10 @@ def regrouper(w: np.ndarray, aire: np.ndarray, n_passes: int = 20) -> np.ndarray
 
 
 def retirer_groupes_sans_appui(lab: np.ndarray, e: np.ndarray) -> np.ndarray:
-    """Un groupe reste séparé d'un autre seulement si la majorité des poses qui voient les deux les séparent.
+    """Un groupe doit être distinct de chaque autre pour la majorité des poses, et de tous à la fois pour deux poses.
 
-    Sans cela, une bande étiquetée A par une pose et B par l'autre forme un troisième groupe que personne n'a vu.
+    Sans cela, une zone étiquetée A par une pose et B par l'autre forme un troisième groupe que personne n'a vu.
+    Une seule pose suffit pour un groupe qu'une seule pose voit.
     """
     lab = lab.copy()
     while True:
@@ -119,9 +120,12 @@ def retirer_groupes_sans_appui(lab: np.ndarray, e: np.ndarray) -> np.ndarray:
             vus[i] = False
             nv = vus.sum(axis=1)
             separe = np.where(nv > 0, ((dominante != dominante[i]) & vus).sum(axis=1) / np.maximum(nv, 1), 1.0)
-            separe[i] = 1.0
+            separe[i] = np.inf
             j = int(np.lexsort((-n, separe))[0])
-            if separe[j] <= 0.5:
+            autres = np.delete(dominante, i, axis=0)
+            vu = dominante[i] >= 0
+            seul = int((vu & (autres != dominante[i]).all(axis=0)).sum())
+            if separe[j] <= 0.5 or seul < min(2, int(vu.sum())):
                 lab[lab == ids[i]] = ids[j]
                 break
         else:
