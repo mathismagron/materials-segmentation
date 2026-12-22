@@ -115,9 +115,21 @@ Conformement a `AGENTS.md`, ce fichier suit les decisions, questions, sources bi
 ### E005 - Vraie distance Weber-Fechner `min(ma, mb)` + significativite `se_b` + `d_rel` pondere par couverture diffuse
 
 - **Date** : 2026-12-22
-- **Hypothese falsifiable** : Remplacer le denominateur speculaire par `sqrt(0.30*(va+vb)+0.55)*(1+0.35*min(ma,mb))` avec ponderation statistique `z_b/3` et `0.5*d_rms + 0.5*d_max`, ponderer `d_rel` par `cov_w = min(1, min(f_a,f_b)/0.40)` + variance intra-cluster, et auto-calibrer Stage 1B sur `tau_merge` avec garde `b_star` restaure le contraste mat/brillant (`s14 >= 0.85`, `s03 K=3/3` 4/4 modes), reconsolide les pieces a 90 deg (`s13 >= 0.85`, `moka_pot >= 0.90`), valide **100 % Tier 0** et bat la baseline CPU (`0.496 / 0.171`) sur `s09..s15`.
-- **Budget** : `<= 0.70 $` Modal CPU `xelema` (actuel `16.75 $ / 27.00 $`).
-- **Suite si Tier 0 vert et > 0.496 / 0.171** : **push de survie** immediat sur `origin/methode/spectral-physique`.
+- **Commit** : `d958630` (`e00025b` integre)
+- **Commande** : `uv run --directory methode-spectral-physique --with modal python -u -m spectral_physique.modal_bench --mode fast-dev --run-id E005 --profile xelema --plafond-usd 27.0 --cal-vues 8` (plus 4 scenes `s10/s11/s13/s14` avec `--calibration runs/E005/calibration.json`)
+- **Cout Modal `xelema`** : `16.72 $ -> 17.34 $` (`+0.62 $` Fast Dev Gate, `11m30s`) + `+0.12 $` (`s10/s11/s13/s14`, `9m48s`), `0` conteneur actif, marge restante `9.66 $`.
+- **Calibration hors banc E005** : `c_scale_rig=6.4836`, `c_illum_rig=[1.1673, 1.0022, 0.8305]`, `d_null_max=0.1385`, **`sep_lamb_spec=0.7528`** (>2x E003/E004), `tau_merge=0.55`, `sigma_floor=0.1375`.
+- **Resultats Fast Dev Gate E005** (`verite_open_count == 0`, `Q16 == 1.0000`) :
+  - **Homogenes `K=1/1`, `ARI=1.0000`, `mSym=1.0000` : `5/5`** (`rock`, `sphere_lamb`, `sphere_spec`, `s04`, `s06b`).
+  - Multi (5) : `ARI=0.579`, **`mIoU=0.619`**, **`mSym=0.563`**, **`F1@1=0.410`**, `K exact=2/5`.
+  - `s03_croisement` d8 `exr_v1` : **4/4 `K=3/3`** (`orig=0.9129`, `iso=0.8807 |dARI|=0.0322`, `gains=0.8731 |dARI|=0.0398`, `noniso3x=0.9537 |dARI|=0.0408`).
+  - `s15_tore_croisement` d4 `exr_v1` : `orig K=3/3 ARI=0.9774 mSym=0.9820`, `iso |dARI|=0.0000 [OK]`, `gains |dARI|=0.0042 [OK]`, `noniso3x K=4/3 ARI=0.6913` (1 sous-arc bleu bas).
+  - `moka_pot` d8 : `K=4/3`, `ARI=0.138`, `mIoU=0.479`, `mSym=0.359` (`laiton=0.521`, `alu=0.652`, `plast=0.265`).
+- **Resultats `s09..s15` 7/7 `d4 V=8 p0`** (0 NN, 0 VFM, 0 GPU, 100 % P8) :
+  - **Moyenne** : **`ARI=0.565`**, **`ARI min=0.226` (#1 toutes methodes)**, **`mIoU=0.520`**, **`mSym=0.465`**, `F1@1=0.397`, `F1@2=0.506`, **`K exact=2/7` (#1 toutes methodes)**.
+  - Bat `ajustement-physique` (`0.496 / 0.171`, `+0.069 / +0.294`), `dino-microrelief` (`0.515 / 0.253`, `+0.050 / +0.212`), `hybride-unifie` (`0.526` ARI, `+0.039`). Seul `reseau-regions` (GNN entraine GPU) est devant en ARI (`0.596`), mais derriere en `mSym` (`0.355` vs `0.465`), `ARI min` (`0.073` vs `0.226`) et `K exact` (`1/7` vs `2/7`).
+  - Detail : `s09=0.501 (K2/4)`, **`s10=0.470 (K6/6 exact)`**, **`s11=0.226 (K3/4 vs K=62, #1!)`**, `s12=0.365 (K7/4 vs K=57)`, **`s13=0.765 (K4/3, mIoU=0.875)`**, **`s14=0.654 (K3/4)`**, **`s15=0.977 (K3/3)`**.
+- **Conclusion** : Jalon de survie atteint et pousse sur `origin/methode/spectral-physique`. Restent pour E006 + Full Gate : (1) `s15 noniso3x` (1 arc bleu), `s03 exr_v1 |dARI| <= 0.015`, (2) `moka_pot` (`K=4/3 -> 3/3`), (3) booster `s09`/`s10`/`s11`/`s12`/`s13`/`s14` vers Tier 1 (`ARI >= 0.72, mSym >= 0.62`), (4) `banc_poses`, `V=1`, `sneakers`, Tier 2 (`lego` PNG, verre p24) et ablation.
 
 ## Journal
 
