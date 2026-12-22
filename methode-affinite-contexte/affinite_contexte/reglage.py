@@ -103,6 +103,8 @@ CALIBRATION = {"seuls": ("lambertian_d4_p00_v8", "specular_d4_p00_v8", "rock_d8_
 @torch.no_grad()
 def caler(reseau, caches, dev, regle, grille=np.arange(0.5, 3.01, 0.25)):
     """Plus petit décalage qui satisfait les objets de calibration présents, ou None."""
+    from donnees.evaluation import ari
+
     from .prediction import predire_paire
 
     lus = []
@@ -117,7 +119,7 @@ def caler(reseau, caches, dev, regle, grille=np.arange(0.5, 3.01, 0.25)):
         if ok:
             reseau.decalage = float(d)
             e, o = predire_paire(reseau, [Path(caches) / f"{n}.npz" for n in CALIBRATION["paire"]], dev)
-            ok = e.max() == 1 and len(set(e[o == 0]) & set(e[o == 1])) == 0
+            ok = e.max() == 1 and ari(e, o) >= 0.99  # quelques cellules isolées ne comptent pas
         print(json.dumps({"calage": regle, "decalage": float(d), "valide": bool(ok), "K": k}), flush=True)
         if ok:
             return float(d)

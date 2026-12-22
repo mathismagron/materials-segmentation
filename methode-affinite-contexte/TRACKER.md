@@ -281,6 +281,10 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
   0,5 et 3 ne satisfait tous les objets de calibration.
 - **Conclusion** : la couture est apprise, mais **l'hypothèse sur le décalage est réfutée**. t11 est rejeté par la règle
   de calage, sans passer la porte complète. t09 reste retenu.
+- **Correction du 2026-12-22** : « les deux sphères ne se séparent plus » était faux. Le calage exigeait qu'aucune
+  cellule ne soit partagée, et 29 cellules sur 60 299 étaient mal rangées. Le critère est maintenant celui de l'audit
+  (deux groupes, ARI d'au moins 0,99 entre groupes et sphères). Avec lui, t11 se cale à 2,0. L'hypothèse reste réfutée,
+  mais t11 n'aurait pas dû être rejeté par le calage. Les décalages de t09 et t10 ne changent pas.
 
 ### E013. Second étage : fusionner des régions sur preuves cumulées
 

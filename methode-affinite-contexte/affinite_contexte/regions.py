@@ -134,38 +134,45 @@ class Arbitre(nn.Module):
 
 def fusionner(L, tailles, decalage=0.0):
     """Partition des régions qui maximise la somme des log-cotes entre cellules : fusions puis déplacements."""
-    w = torch.as_tensor(tailles, dtype=torch.float64)
-    S = (L.double() + decalage) * w[:, None] * w[None]
-    S.fill_diagonal_(0)
+    w = np.asarray(tailles, np.float64)
+    S = (np.asarray(L, np.float64) + decalage) * w[:, None] * w[None]
+    np.fill_diagonal(S, 0)
     e = np.arange(len(w))
     for _ in range(10):
         avant = e.copy()
-        while e.max() > 0:
-            u = _appartenance(e, S.device).double()
-            entre = u.T @ S @ u
-            entre.fill_diagonal_(-np.inf)
-            i, j = divmod(int(entre.argmax()), len(entre))
-            if float(entre[i, j]) <= 0:
+        u = np.eye(e.max() + 1)[e]
+        entre = u.T @ S @ u
+        np.fill_diagonal(entre, -np.inf)
+        while len(entre) > 1:
+            i, j = np.unravel_index(entre.argmax(), entre.shape)
+            if entre[i, j] <= 0:
                 break
-            e = np.unique(np.where(e == j, i, e), return_inverse=True)[1]
+            entre[i] += entre[j]
+            entre[:, i] += entre[:, j]
+            entre[i, i] = -np.inf
+            entre = np.delete(np.delete(entre, j, 0), j, 1)
+            e = np.where(e == j, i, e)
+            e = e - (e > j)
+        M = np.stack([S[:, e == k].sum(1) for k in range(len(w))], 1)  # une colonne par groupe, vides comprises
         for i in range(len(e)):
-            u = _appartenance(e, S.device).double()
-            g = (S[i] @ u).numpy()
-            m = int(g.argmax())
-            if g[m] > max(g[e[i]], 0) + 1e-6:
-                e[i] = m
-            elif g[e[i]] < 0:
-                e[i] = e.max() + 1
-            e = np.unique(e, return_inverse=True)[1]
+            m = int(M[i].argmax())
+            if M[i, m] <= max(M[i, e[i]], 0) + 1e-6:
+                if M[i, e[i]] >= 0:
+                    continue
+                m = int(np.setdiff1d(np.arange(len(w)), e)[0])  # seule dans un groupe neuf
+            M[:, e[i]] -= S[:, i]
+            M[:, m] += S[:, i]
+            e[i] = m
+        e = np.unique(e, return_inverse=True)[1]
         if (e == avant).all():
             break
     # Un groupe trop petit pour être compté rejoint le plus proche
     t = np.bincount(e, tailles)
     if (t < CELLULES_MIN).any() and (t >= CELLULES_MIN).any():
-        u = _appartenance(e, S.device).double()
+        u = np.eye(e.max() + 1)[e]
         M = (S @ u) / (w[:, None] * (w @ u))
         M[:, t < CELLULES_MIN] = -np.inf
-        e = np.where(t[e] < CELLULES_MIN, M.argmax(1).numpy(), e)
+        e = np.where(t[e] < CELLULES_MIN, M.argmax(1), e)
     return np.unique(e, return_inverse=True)[1]
 
 
@@ -243,6 +250,7 @@ def _lot(scenes):
 
 
 def apprendre(dossier, sortie, epoques=60, lr=1e-3, graine=0):
+    torch.set_num_threads(4)
     fichiers = sorted(Path(dossier).glob("*.pt"))
     lus = [torch.load(f, weights_only=False) for f in fichiers]
     test = [d for i, d in enumerate(lus) if i % 5 == 0]

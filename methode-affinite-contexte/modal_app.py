@@ -103,16 +103,10 @@ def entrainer(nom, options, porte="rapide"):
         return "déjà fini"
     if options.get("depart"):
         options["depart"] = f"/vol/runs/{options['depart']}/dernier.pt"
-    if (sortie / "dernier.pt").exists():  # conteneur relancé par Modal : on reprend où il en était
-        import torch
-
-        options["depart"] = str(sortie / "dernier.pt")
-        options["deja"] = torch.load(options["depart"], map_location="cpu", weights_only=False).get("minutes", 0.0)
-    if options.get("deja", 0.0) < options["minutes"]:  # sinon, seule la prédiction reste à faire
-        fini = _sauver_souvent()
-        boucle(sortie, **options)
-        fini.set()
-        volume.commit()
+    fini = _sauver_souvent()
+    boucle(sortie, **options)  # reprend tout seul où il en était si Modal a relancé le conteneur
+    fini.set()
+    volume.commit()
     if porte:
         volume.reload()
         cas = [c for c in getattr(plan, porte)() if (Path("/vol/caches") / f"{c[0]}.npz").exists()]
