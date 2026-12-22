@@ -33,7 +33,7 @@ def _sphere(alpha, albedo=0.3, n=64):
     nl = (l * N[:, None]).sum(-1)
     return Lot(H=n, W=n, q=1, pas=1.5, px=px, cellule=i, grille=px, rep=i, P=P, Ng=N, Y=f * e[..., None], ok=nl > 0,
                Ya=torch.zeros(len(px), 0, 24, 3), oka=torch.zeros(len(px), 0, 24, dtype=torch.bool), C=C, Lp=Lp, La=La,
-               mu=mu, I0=I0, axes=axes)
+               mu=mu, I0=I0, axes=axes, recu=torch.zeros(len(px), 1, 24), ferme=torch.zeros(len(px)))
 
 
 def test_mat_et_brillant():
@@ -42,7 +42,7 @@ def test_mat_et_brillant():
     frontal = mat[:, -9] > 0.8
     assert abs(math.pi * base[frontal].exp().mean() - 0.3) < 0.05
     assert abs(math.pi * base_v[frontal].exp().mean() - 0.3) < 0.05
-    B = N_TEXTURE + 3 * len(TRANCHES)
+    B = 2 + N_TEXTURE + 3 * len(TRANCHES)
     vus = vernis[:, B + len(TRANCHES) + 1] > 0.4
     assert vus.sum() > 10
     c2 = math.cos(math.radians(2.5)) ** 2
@@ -57,5 +57,5 @@ def test_recoloration_des_canaux_physiques():
     b.Y = b.Y[..., [1, 2, 0]]
     ca, _, _ = descripteurs(a)
     cb, _, _ = descripteurs(b)
-    B = N_TEXTURE + 7 * len(TRANCHES)
+    B = 2 + N_TEXTURE + 7 * len(TRANCHES)
     assert torch.allclose(ca[:, :B], cb[:, :B], atol=1e-3)

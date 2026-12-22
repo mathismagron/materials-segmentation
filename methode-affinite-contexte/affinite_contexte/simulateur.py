@@ -11,13 +11,12 @@ import random
 from dataclasses import dataclass
 
 import torch
-import torch.nn.functional as F
 
 from .calibration import echelle_rvb
-from .descripteurs import F0, Lot, _flou, eclairement, normer
+from .descripteurs import F0, Lot, eclairement, etaler, normer
 from .geometrie_sim import Forme, _interp, rotation
 
-HORS_CHAMP = 255
+PAS_REBOND = 4
 
 
 # ------------------------------------------------------------------------------------------------ géométrie, une fois
@@ -29,14 +28,12 @@ class Decor:
     piece: torch.Tensor     # [Np]
     lum: torch.Tensor       # [Nc, V, L] LED vue par la cellule
     vis: torch.Tensor       # [Nc, V]
-    place_g: torch.Tensor   # [Ng] case du point de rebond dans la grille grossière
-    rep_g: torch.Tensor     # [Ng] cellule portant ce point
-    dir_g: torch.Tensor     # [Ng, S, 3]
+    cases: torch.Tensor     # [Ng] case du point de rebond dans la grille grossière
     hit_g: torch.Tensor     # [Ng, S] touche
     P_g: torch.Tensor       # [Ng, S, 3]
     N_g: torch.Tensor       # [Ng, S, 3]
     piece_g: torch.Tensor   # [Ng, S]
-    usages: int = 0
+    lum_g: torch.Tensor     # [Ng, S, V, L] LED vue par le point touché
 
 
 def _direction(alea, dev, bas, haut):
@@ -77,7 +74,7 @@ def _dispositif(alea, g, dev, dist, leds_max):
 
 
 @torch.no_grad()
-def creer_decor(graine, dev="cpu", R=176, n_vues=8, leds_max=36, secondaires=16):
+def creer_decor(graine, dev="cpu", R=176, n_vues=8, leds_max=36, secondaires=24):
     alea = random.Random(graine)
     g = torch.Generator(dev).manual_seed(graine)
     while True:
@@ -153,28 +150,38 @@ def creer_decor(graine, dev="cpu", R=176, n_vues=8, leds_max=36, secondaires=16)
     libre = ~torch.isfinite(forme.tracer(depart[i[a]], l[a, b], r[a, b], 40, 0.03))
     lum[i[a], v[a], b] = libre
 
-    # Points de rebond : une cellule sur 9, directions en cosinus
-    hg, wg = grille // R // 3, grille % R // 3
-    ug, grossier = (hg * math.ceil(R / 3) + wg).unique(return_inverse=True)
+    # Points de rebond : un par bloc de PAS_REBOND x PAS_REBOND cellules, directions en cosinus
+    cases = (grille // R // PAS_REBOND) * math.ceil(R / PAS_REBOND) + grille % R // PAS_REBOND
+    ug, grossier = cases.unique(return_inverse=True)
     rep_g = torch.zeros(len(ug), dtype=torch.long, device=dev)
     rep_g[grossier] = torch.arange(len(grille), device=dev)
     ng = Nc[rep_g]
     alt = normer(torch.randn(len(ug), secondaires, 3, generator=g, device=dev))
-    dir_g = normer(ng[:, None] + 0.999 * alt)
-    o = (Pc[rep_g] + 0.35 * ng)[:, None].expand_as(dir_g).reshape(-1, 3)
-    tg = forme.tracer(o, dir_g.reshape(-1, 3), o.new_full((len(o),), 1e4), 40, 0.05)
+    dir_g = normer(ng[:, None] + 0.999 * alt).reshape(-1, 3)
+    o = (Pc[rep_g] + 0.35 * ng)[:, None].expand(-1, secondaires, 3).reshape(-1, 3)
+    tg = forme.tracer(o, dir_g, o.new_full((len(o),), 1e4), 40, 0.05)
     hit = torch.isfinite(tg)
-    P_g = torch.where(hit[:, None], o + dir_g.reshape(-1, 3) * torch.where(hit, tg, 0)[:, None], 0)
-    N_g, piece_g = torch.zeros_like(P_g), torch.zeros(len(P_g), dtype=torch.long, device=dev)
+    P_g, N_g, piece_g = torch.zeros_like(o), torch.zeros_like(o), torch.zeros(len(o), dtype=torch.long, device=dev)
+    lum_g = torch.zeros(len(o), n_vues * len(mu), dtype=torch.bool, device=dev)
     if hit.any():
-        N_g[hit] = forme.normales(P_g[hit])
-        piece_g[hit] = forme.distances(P_g[hit])[1]
+        i = torch.nonzero(hit)[:, 0]
+        P_g[i] = o[i] + dir_g[i] * tg[i, None]
+        ni = forme.normales(P_g[i])
+        N_g[i] = torch.where((ni * dir_g[i]).sum(-1, keepdim=True) > 0, -ni, ni)
+        piece_g[i] = forme.distances(P_g[i])[1]
+        sources = Lp.reshape(-1, 3)
+        l = sources[None] - P_g[i, None]
+        r = l.norm(dim=-1)
+        l = l / r[..., None]
+        a, b = torch.nonzero(((l * N_g[i, None]).sum(-1) > 0.02) & (sources[None, :, 2] > sol), as_tuple=True)
+        libre = ~torch.isfinite(forme.tracer(P_g[i[a]] + 0.35 * N_g[i[a]], l[a, b], r[a, b], 32, 0.04))
+        lum_g[i[a], b] = libre
     forme_g = (len(ug), secondaires)
     pas = float(cote * dist / n)
     lot = Lot(H=R, W=R, q=q, pas=pas, px=px, cellule=cellule, grille=grille, rep=rep, P=P, Ng=N, Y=None, ok=None,
-              Ya=None, oka=None, C=C, Lp=Lp, La=La, mu=mu, I0=I0, axes=axes)
-    return Decor(forme, lot, piece, lum, vis, ug, rep_g, dir_g, hit.view(forme_g), P_g.view(*forme_g, 3),
-                 N_g.view(*forme_g, 3), piece_g.view(forme_g))
+              Ya=None, oka=None, C=C, Lp=Lp, La=La, mu=mu, I0=I0, axes=axes, recu=None, ferme=None)
+    return Decor(forme, lot, piece, lum, vis, ug, hit.view(forme_g), P_g.view(*forme_g, 3), N_g.view(*forme_g, 3),
+                 piece_g.view(forme_g), lum_g.view(*forme_g, n_vues, len(mu)))
 
 
 # ------------------------------------------------------------------------------------------------ habillage
@@ -292,13 +299,14 @@ def _materiau(alea, tissu=False):
             m["enveloppe"] = alea.uniform(0.03, 0.2)
         m["fond"] = 1.0
     m["alpha"] = max(r * r, 0.003)
-    if alea.random() < 0.25:
-        m["w2"], m["alpha2"] = alea.uniform(0.15, 0.5), min(1.0, m["alpha"] * alea.uniform(2, 5))
+    # Deux lobes : fréquent sur les métaux réels (Ngan et al., https://merl.com/publications/docs/TR2005-151.pdf)
+    if alea.random() < (0.5 if m["metal"] else 0.25):
+        m["w2"], m["alpha2"] = alea.uniform(0.15, 0.6), min(1.0, m["alpha"] * alea.uniform(2, 6))
     m.setdefault("alpha2", m["alpha"])
     # Micro-relief : genre, période (mm), pente quadratique moyenne
     m["relief"] = _relief(alea) if alea.random() < (0.85 if tissu else 0.3 if m["metal"] else 0.5 if r > 0.35 else 0.25) else None
     m["grain"] = math.exp(alea.uniform(math.log(0.01), math.log(0.1))) if alea.random() < (0.5 if m["metal"] else 0.15) else 0.0
-    m["usure"] = alea.uniform(0.1, 0.6) if alea.random() < (0.6 if m["metal"] else 0.45) else 0.0
+    m["usure"] = alea.uniform(0.1, 1.0 if m["metal"] else 0.6) if alea.random() < (0.7 if m["metal"] else 0.45) else 0.0
     return m
 
 
@@ -342,7 +350,9 @@ def distincts(a, b, pas):
             return True
     if abs(a["sheen"] - b["sheen"]) > 0.35:
         return True
-    return max(abs(x - y) for x, y in zip(_profil(a, pas), _profil(b, pas))) > 0.6
+    # Un même métal se trouve poli par endroits et mat ailleurs : il en faut plus pour parler de deux métaux
+    ecart = max(abs(x - y) for x, y in zip(_profil(a, pas), _profil(b, pas)))
+    return ecart > (1.5 if a["metal"] and b["metal"] else 0.6)
 
 
 class Relief:
@@ -594,27 +604,16 @@ def habiller(decor, graine, n_vues=None):
     if touche.any():
         _, mg, rg, fg = matiere(Pg[touche], decor.piece_g.reshape(-1)[touche])
         rho_g[touche] = rg + 0.6 * fg * metal[peindre(Pg[touche], decor.piece_g.reshape(-1)[touche], peints, 0)][:, None]
-    n_g = math.ceil(lot.H / 3)
     gain = 1 / (1 - (rho_g.view(*decor.hit_g.shape, 3).mean(1) * 0.7).clamp(max=0.75))
-
-    def indirect():
-        """Lumière indirecte par cellule, vue et LED : [Nc, V, L, 3]."""
-        l, e = eclairement(Pg, lot.Lp[:V].reshape(-1, 3), lot.La[:V].reshape(-1, 3), lot.mu.repeat(V), lot.I0.repeat(V))
-        r = (Ng_[:, None] * l).sum(-1).clamp_min(0) * e * 0.8 * touche[:, None]
-        r = (r[..., None] * rho_g[:, None]).view(*decor.hit_g.shape, V * L, 3).mean(1) * gain[:, None] / math.pi
-        # Peu de directions par point : on lisse sur la grille grossière, puis on interpole à la cellule
-        carte = torch.zeros(3 * V * L + 1, n_g * n_g, device=dev)
-        carte[:-1, decor.place_g] = r.flatten(1).T
-        carte[-1, decor.place_g] = 1
-        carte = _flou(carte.view(-1, n_g, n_g), 1.2)
-        ligne, colonne = (lot.grille // lot.W + 0.5) / 3 - 0.5, (lot.grille % lot.W + 0.5) / 3 - 0.5
-        y0, x0 = ligne.floor().clamp(0, n_g - 2).long(), colonne.floor().clamp(0, n_g - 2).long()
-        fy, fx = (ligne - y0).clamp(0, 1), (colonne - x0).clamp(0, 1)
-        carte = carte.flatten(1)
-        k = y0 * n_g + x0
-        carte = ((carte[:, k] * (1 - fx) + carte[:, k + 1] * fx) * (1 - fy)
-                 + (carte[:, k + n_g] * (1 - fx) + carte[:, k + n_g + 1] * fx) * fy)
-        return (carte[:-1] / carte[-1:].clamp_min(1e-4)).T.view(-1, V, L, 3)
+    l, e = eclairement(Pg, lot.Lp[:V].reshape(-1, 3), lot.La[:V].reshape(-1, 3), lot.mu.repeat(V), lot.I0.repeat(V))
+    recu = (Ng_[:, None] * l).sum(-1).clamp_min(0) * e * decor.lum_g[:, :, :V].reshape(len(Pg), -1) / math.pi
+    etendre = lambda x, f: etaler(x, f, decor.cases, lot.grille, lot.H, lot.W, PAS_REBOND)
+    ferme = decor.hit_g.float().mean(1)
+    n_g, S = decor.hit_g.shape
+    # Lumière indirecte par cellule, vue et LED, couleurs comprises : [Nc, V, L, 3]
+    ind_c = etendre(((recu[..., None] * rho_g[:, None]).view(n_g, S, V * L, 3).mean(1) * gain[:, None]).view(n_g, V, L, 3), ferme)[0]
+    # Ce que l'extraction sait calculer : albédo 1, moitié moins de rayons
+    recu_c, ferme_c = etendre(recu.view(n_g, S, V, L)[:, ::2].mean(1), decor.hit_g[:, ::2].float().mean(1))
 
     # Erreurs de calibration : gain et teinte des LED, échelle du capteur
     gain_led = torch.exp(alea.choice([0.0, 0.02, 0.06]) * torch.randn(L, generator=g, device=dev))
@@ -629,8 +628,8 @@ def habiller(decor, graine, n_vues=None):
 
     recolor = None
     if alea.random() < 0.45:
-        recolor = {"perm": alea.sample(range(3), 3), "gains": [math.exp(alea.uniform(-0.75, 0.6)) for _ in range(3)],
-                   "courbe": (alea.uniform(0.35, 0.7), alea.uniform(0, 2.3), alea.uniform(0.8, 2.2)) if alea.random() < 0.6 else None}
+        recolor = {"perm": alea.sample(range(3), 3), "gains": [math.exp(alea.uniform(-0.8, 0.65)) for _ in range(3)],
+                   "courbe": (alea.uniform(0.35, 0.6), alea.uniform(0.5, 2.5), alea.uniform(1.0, 2.2)) if alea.random() < 0.65 else None}
 
     # Vue de référence, en pleine résolution
     flou_alpha = lambda a, var: (a * a + var).sqrt().clamp(max=1.0)
@@ -639,7 +638,6 @@ def habiller(decor, graine, n_vues=None):
     ok = decor.lum[lot.cellule, 0]
     Y = torch.empty(n_px, L, 3, device=dev)
     sain = torch.empty(n_px, L, dtype=torch.bool, device=dev)
-    ind_c = indirect()
     ind = ind_c[:, 0][lot.cellule]
     vue = normer(lot.C[0] - P)
     for d in range(0, n_px, 60_000):
@@ -687,5 +685,5 @@ def habiller(decor, graine, n_vues=None):
         Ng = normer(Ng + (n_vrai - lot.Ng) * alea.uniform(0.3, 1))
     sortie = Lot(H=lot.H, W=lot.W, q=lot.q, pas=lot.pas, px=lot.px, cellule=lot.cellule, grille=lot.grille, rep=lot.rep,
                  P=P, Ng=Ng, Y=Y / k_rvb, ok=ok_ref, Ya=Ya / k_rvb, oka=oka, C=lot.C[:V], Lp=lot.Lp[:V], La=lot.La[:V],
-                 mu=lot.mu, I0=lot.I0, axes=lot.axes)
+                 mu=lot.mu, I0=lot.I0, axes=lot.axes, recu=recu_c, ferme=ferme_c)
     return sortie, e_px, e_c

@@ -16,7 +16,6 @@ from .descripteurs import N_CANAUX, N_RELIEF, descripteurs
 
 I_NORMALE, I_POSITION = N_CANAUX - 7, N_CANAUX - 4  # x, y, z de la normale lissée, puis de la position
 N_ENTREE = N_CANAUX + 3
-K_MAX = 14
 CELLULES_MIN = 20  # un matériau visible sur moins de cellules n'est pas compté
 
 
@@ -155,8 +154,6 @@ class Reseau(nn.Module):
         self.couches = nn.ModuleList([Couche(d, tetes) for _ in range(couches)])
         self.norme = nn.LayerNorm(d)
         self.z_jeton = nn.Linear(d, dim_z)
-        self.resume = nn.Parameter(torch.zeros(1, 1, d))
-        self.compte = nn.Linear(d, K_MAX)
         self.r2, self.d2 = nn.Conv2d(d, c2, 1), nn.ModuleList([Bloc(c2)])
         self.r1, self.d1 = nn.Conv2d(c2, c1, 1), nn.ModuleList([Bloc(c1) for _ in range(2)])
         self.z = nn.Sequential(nn.Conv2d(c1, c1, 1), nn.GELU(), nn.Conv2d(c1, dim_z, 1))
@@ -195,15 +192,10 @@ class Reseau(nn.Module):
         taille = ((rel**2).sum(-1) * garde).sum(1).div(garde.sum(1)).sqrt().clamp_min(1)[:, None, None]
         f = (rel / taille)[..., None] * (2.0 ** torch.arange(6, device=x.device)) * math.pi / 4
         t = t + self.place(torch.cat([f.sin().flatten(2), f.cos().flatten(2)], -1))
-        # Un jeton de plus résume la scène et prédit la loi du nombre de matériaux
-        t = torch.cat([self.resume.expand(B, -1, -1).to(t.dtype), t], 1)
-        pos = torch.cat([centre, pos], 1)
-        voisins = torch.cat([garde.new_ones(B, 1), garde], 1)
-        masque = voisins[:, None, None, :] if not bool(garde.all()) else None
+        masque = garde[:, None, None, :] if not bool(garde.all()) else None
         for c in self.couches:
             t = c(t, pos, masque)
         t = self.norme(t)
-        compte, t = self.compte(t[:, 0]), t[:, 1:]
         zj = self.z_jeton(t)
         x3 = x3.new_zeros(B, h * w, D).to(t.dtype).scatter(1, ordre[..., None].expand(-1, -1, D), t * garde[..., None])
         x3 = x3.transpose(1, 2).view(B, D, h, w)
@@ -213,7 +205,7 @@ class Reseau(nn.Module):
         y = self.r1(F.interpolate(y, scale_factor=2, mode="nearest")) * m + x1
         for b in self.d1:
             y = b(y, m)
-        return self.z(y), zj, garde, ordre, compte
+        return self.z(y), zj, garde, ordre
 
 
 def log_cotes(a, b, biais):
@@ -236,20 +228,30 @@ def _perte_paires(z, e, biais):
     return perte
 
 
-def perte(sortie, etiquettes, reseau, g, m_max=1400):
+def _bords(e, r=2):
+    """Cellules à moins de `r` cellules d'un autre matériau."""
+    x = e.float()[None, None]
+    haut = F.max_pool2d(x, 2 * r + 1, 1, r)
+    bas = -F.max_pool2d(torch.where(x < 0, -1e3, -x), 2 * r + 1, 1, r)
+    return ((haut != x) | (bas != x))[0, 0] & (e >= 0)
+
+
+def perte(sortie, etiquettes, reseau, g, m_max=1500):
     """`etiquettes` : liste de cartes [H, W] de matériau, -1 hors de l'objet."""
-    z, zj, garde, ordre, compte = sortie
+    z, zj, garde, ordre = sortie
     total = z.new_zeros((), dtype=torch.float32)
     for b, e in enumerate(etiquettes):
         i = torch.nonzero(e.flatten() >= 0)[:, 0]
         v = e.flatten()[i]
-        k = int((torch.bincount(v) >= CELLULES_MIN).sum().clamp(1, K_MAX))
-        total = total + 0.15 * F.cross_entropy(compte[b].float()[None], torch.tensor([k - 1], device=z.device))
-        # Moitié au hasard, moitié équilibrée entre matériaux
-        u = i[torch.randint(len(i), (m_max // 2,), generator=g, device=i.device)]
+        # Un tiers au hasard, un tiers équilibré entre matériaux, un tiers près des frontières
+        n = m_max // 3
         poids = 1 / torch.bincount(v).float()[v]
-        w = i[torch.multinomial(poids, m_max // 2, replacement=True, generator=g)]
-        j = torch.cat([u, w])
+        tirages = [torch.randint(len(i), (n,), generator=g, device=i.device),
+                   torch.multinomial(poids, n, replacement=True, generator=g)]
+        bord = torch.nonzero(_bords(e).flatten()[i])[:, 0]
+        if len(bord):
+            tirages.append(bord[torch.randint(len(bord), (n,), generator=g, device=i.device)])
+        j = i[torch.cat(tirages)]
         total = total + _perte_paires(z[b].flatten(1)[:, j].T, e.flatten()[j], reseau.biais)
         # Jetons : étiquette de la première cellule de l'objet dans la case, au centre si possible
         h, l = e.shape[0] // 4, e.shape[1] // 4

@@ -53,6 +53,38 @@ def _eclaires(scene, k, points, normales):
     return ok
 
 
+def _indirect(scene, vues, points, normales, grille, h, w, pas=4, rayons=24, graine=0):
+    """Lumière reçue par rebond sur l'objet, pour un albédo de 1 : irradiance sur pi, par vue et par LED.
+
+    Calculée en un point sur `pas` x `pas` cellules. Rend aussi la part de l'hémisphère que l'objet bouche.
+    """
+    case = (grille // w // pas) * -(-w // pas) + grille % w // pas
+    cases, rep = np.unique(case, return_index=True)
+    p, n = points[rep], normales[rep]
+    alea = np.random.default_rng(graine).normal(size=(len(rep), rayons, 3))
+    alea /= np.linalg.norm(alea, axis=2, keepdims=True)
+    d = n[:, None] + 0.999 * alea  # directions en cosinus autour de la normale
+    d = (d / np.linalg.norm(d, axis=2, keepdims=True)).reshape(-1, 3)
+    o = np.repeat(p + 0.05 * n, rayons, 0)
+    face, t = scene.rayons.premier(o, d)
+    i = np.flatnonzero((face >= 0) & (t > 0.05))
+    ferme = np.bincount(i // rayons, minlength=len(rep)) / rayons
+    q = o[i] + d[i] * t[i, None]
+    m = scene.rayons.normales(face[i])
+    m[(m * d[i]).sum(1) > 0] *= -1
+    recu = np.zeros((len(rep), len(vues), len(scene.leds["I0"])), np.float32)
+    for v, k in enumerate(vues):
+        sources, axes = _leds_monde(scene, k)
+        vu = _eclaires(scene, k, q, m)
+        for j, s in enumerate(sources):
+            l = s - q
+            r = np.linalg.norm(l, axis=1)
+            l /= r[:, None]
+            e = scene.leds["I0"][j] * np.maximum(-(l @ axes[j]), 0) ** scene.leds["mu"][j] / r**2
+            recu[:, v, j] = np.bincount(i // rayons, e * vu[:, j] * np.maximum((l * m).sum(1), 0), len(rep)) / rayons
+    return cases, ferme, recu / np.pi
+
+
 def _bilineaire(pile, x, y):
     x0, y0 = np.floor(x).astype(int), np.floor(y).astype(int)
     a, b = (x - x0).astype(np.float32), (y - y0).astype(np.float32)
@@ -140,7 +172,9 @@ def extraire(scene, reference, n_vues=8, recoloration=None):
         del pile, brut
 
     leds = [_leds_monde(scene, k) for k in vues]
+    cases, ferme, recu = _indirect(scene, vues, np.where(tc[:, None], pc, scene.centre), nc, cellules, h, w)
     return {
+        "indirect_cases": cases.astype(np.int32), "indirect_ferme": ferme.astype(np.float32), "indirect": recu,
         "forme": np.array([h, w, q]), "origine": np.array([y0, x0]), "vues": np.array(vues),
         "image": np.array([scene.hauteur, scene.largeur]),
         "px": np.stack([py, px], 1).astype(np.int32), "touche": touche,

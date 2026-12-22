@@ -74,8 +74,12 @@ class Forme:
             if alea.random() < 0.3:
                 noeuds = noeuds.sort().values
             h = s * alea.uniform(0.35, 1.0)
-            coque = s * alea.uniform(0.04, 0.12) if alea.random() < 0.45 else 0.0
+            coque = s * alea.uniform(0.04, 0.12) if alea.random() < 0.55 else 0.0
             pans = alea.choice([0, 0, 0, 6, 8, 10, 12])
+            if coque and alea.random() < 0.5:  # récipient évasé : bol, assiette creuse, saladier
+                z = torch.linspace(0, 1, n, device=dev)
+                noeuds = s * (0.25 + 0.75 * z ** alea.uniform(0.3, 0.8)) * (1 + 0.04 * torch.randn(n, generator=g, device=dev))
+                h, pans = s * alea.uniform(0.2, 0.5), alea.choice([0, 0, 0, 8])
             raideur = float(noeuds.diff().abs().max()) * math.pi / 2 / (2 * h / (n - 1))
             self.pieces.append(("tour", ident, t(0, 0, 0), (noeuds, h, coque, pans, 0.95 / math.sqrt(1 + raideur**2))))
             for _ in range(alea.choice([0, 1, 1, 2])):

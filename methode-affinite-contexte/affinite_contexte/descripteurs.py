@@ -22,7 +22,7 @@ TRANCHES = (0.0, 2.5, 5.0, 7.5, 10.0, 13.0, 17.0, 22.0, 28.0, 35.0, 43.0, 53.0, 
 F0 = 0.04
 RAYON_LISSAGE_MM = 1.2
 N_TEXTURE = 6
-N_CANAUX = N_TEXTURE + 7 * len(TRANCHES) + 20
+N_CANAUX = 2 + N_TEXTURE + 7 * len(TRANCHES) + 20
 N_RELIEF = 6
 
 
@@ -49,6 +49,8 @@ class Lot:
     mu: torch.Tensor           # [L]
     I0: torch.Tensor           # [L]
     axes: torch.Tensor         # [3, 3] axes x, y, z de la caméra de référence, en colonnes
+    recu: torch.Tensor         # [Nc, V, L] irradiance sur pi reçue par rebond, pour un objet d'albédo 1
+    ferme: torch.Tensor        # [Nc] part de l'hémisphère bouchée par l'objet
 
     def vers(self, appareil):
         return Lot(**{c.name: (v.to(appareil) if torch.is_tensor(v := getattr(self, c.name)) else v)
@@ -66,6 +68,8 @@ def depuis_cache(chemin, n_vues=None, appareil="cpu"):
     echelle = t(echelle_rvb()) * 64.0
     py, px = c["px"][:, 0].astype(np.int64), c["px"][:, 1].astype(np.int64)
     cellule = np.searchsorted(c["cellules"], (py // q) * w + px // q)
+    recu, ferme = etaler(t(c["indirect"][:, :v]), t(c["indirect_ferme"]), t(c["indirect_cases"], torch.long),
+                         t(c["cellules"], torch.long), h, w, 4)
     ok = np.unpackbits(c["ok"], axis=1, count=n_led).astype(bool)
     oka = np.unpackbits(c["ok_autres"], axis=1, count=(c["autres"].shape[1]) * n_led).astype(bool)
     oka = oka.reshape(len(c["cellules"]), -1, n_led)[:, : v - 1]
@@ -73,7 +77,8 @@ def depuis_cache(chemin, n_vues=None, appareil="cpu"):
                grille=t(c["cellules"], torch.long), rep=t(c["rep"], torch.long), P=t(c["points"]), Ng=t(c["normales"]),
                Y=t(c["mesures"]) / echelle, ok=t(ok & c["touche"][:, None], torch.bool),
                Ya=t(c["autres"][:, : v - 1]) / echelle, oka=t(oka, torch.bool), C=t(c["cameras"][:v]),
-               Lp=t(c["led_pos"][:v]), La=t(c["led_axe"][:v]), mu=t(c["led_mu"]), I0=t(c["led_I0"]), axes=t(c["Rref"]))
+               Lp=t(c["led_pos"][:v]), La=t(c["led_axe"][:v]), mu=t(c["led_mu"]), I0=t(c["led_I0"]), axes=t(c["Rref"]),
+               recu=recu, ferme=ferme)
 
 
 def eclairement(P, Lp, La, mu, I0):
@@ -110,6 +115,23 @@ def _flou(carte, sigma):
     c = carte[:, None]
     c = F.conv2d(c, g.view(1, 1, 1, -1), padding=(0, r))
     return F.conv2d(c, g.view(1, 1, -1, 1), padding=(r, 0))[:, 0]
+
+
+def etaler(recu, ferme, cases, grille, H, W, pas):
+    """Lisse des valeurs connues sur une grille grossière et les interpole à chaque cellule."""
+    h, w = -(-H // pas), -(-W // pas)
+    x = torch.cat([recu.flatten(1), ferme[:, None], torch.ones_like(ferme)[:, None]], 1)
+    carte = x.new_zeros(x.shape[1], (h + 1) * (w + 1))
+    carte[:, (cases // w) * (w + 1) + cases % w] = x.T
+    carte = _flou(carte.view(-1, h + 1, w + 1), 1.0).flatten(1)
+    y, z = (grille // W + 0.5) / pas - 0.5, (grille % W + 0.5) / pas - 0.5
+    y0, z0 = y.floor().clamp(0, h - 1).long(), z.floor().clamp(0, w - 1).long()
+    fy, fz = (y - y0).clamp(0, 1), (z - z0).clamp(0, 1)
+    k = y0 * (w + 1) + z0
+    v = ((carte[:, k] * (1 - fz) + carte[:, k + 1] * fz) * (1 - fy)
+         + (carte[:, k + w + 1] * (1 - fz) + carte[:, k + w + 2] * fz) * fy)
+    v = v / v[-1:].clamp_min(1e-4)
+    return v[:-2].T.reshape(len(grille), *recu.shape[1:]), v[-2]
 
 
 def lisser(valeurs, lot, sigma):
@@ -158,6 +180,16 @@ def stereophotometrie(y, l, ok, n, passes=6):
     r = y - (l @ b[..., None])[..., 0]
     residu = ((w * r * r).sum(-1) / w.sum(-1).clamp_min(1e-6)).sqrt() / niveau.clamp_min(1e-5)
     return b, w, residu
+
+
+def _sans_rebond(y3, retour, nl, ok, rebond):
+    """Retire la lumière renvoyée par l'objet. `rebond` : albédo moyen de l'objet [3] fois le gain des rebonds suivants.
+
+    Le point reçoit `nl + rebond * retour` et renvoie cette lumière selon son propre albédo, estimé par la médiane.
+    """
+    recu = nl[..., None] + math.pi * retour[..., None] * rebond
+    rho = torch.where(ok[..., None], y3 / recu.clamp_min(0.02), torch.nan).nanmedian(1).values.nan_to_num(0.0)
+    return y3 - rho[:, None] * math.pi * retour[..., None] * rebond
 
 
 def _par_cellule(valeurs, lot, n):
@@ -216,6 +248,15 @@ def descripteurs(lot, bloc=40_000):
     ng = normer(lisser(lot.Ng, lot, 0.6))
     vue = normer(lot.C[0] - lot.P)
 
+    # Albédo moyen de l'objet, pour l'intensité des rebonds : première estimation, sans correction
+    i = torch.arange(0, n_px, max(1, n_px // 6000), device=lot.P.device)
+    l, e = eclairement(lot.P[i], lot.Lp[0], lot.La[0], lot.mu, lot.I0)
+    nl = (l * ng[i][:, None]).sum(-1)
+    q = torch.where((lot.ok[i] & (nl > 0.2))[..., None], lot.Y[i] / (e * nl.clamp_min(0.2))[..., None], torch.nan)
+    albedo = (math.pi * q.nanmedian(1).values.nanmedian(0).values).nan_to_num(0.3).clamp(0.02, 0.9)
+    gain = lambda f: albedo / (1 - 0.8 * albedo * f[:, None])  # série des rebonds dans une cavité
+    rebond_c = gain(lot.ferme)
+
     base = lot.P.new_zeros(n_px, 3)
     nu = torch.zeros_like(base)
     residu = lot.P.new_zeros(n_px)
@@ -226,9 +267,11 @@ def descripteurs(lot, bloc=40_000):
     for d in range(0, n_px, bloc):
         t = slice(d, min(d + bloc, n_px))
         l, e = eclairement(lot.P[t], lot.Lp[0], lot.La[0], lot.mu, lot.I0)
-        y3 = lot.Y[t] / e[..., None]
-        y = luminance(y3)
         ok = lot.ok[t] & ((l * ng[t][:, None]).sum(-1) > 0.05)
+        y3 = lot.Y[t] / e[..., None]
+        retour = lot.recu[lot.cellule[t], 0] / e
+        y3 = _sans_rebond(y3, retour, (l * ng[t][:, None]).sum(-1).clamp_min(0), ok, rebond_c[lot.cellule[t]][:, None])
+        y = luminance(y3)
         b, w, r = stereophotometrie(y, l, ok, ng[t])
         amp = b.norm(dim=-1)
         n_ps = b / amp.clamp_min(1e-8)[:, None]
@@ -282,10 +325,10 @@ def descripteurs(lot, bloc=40_000):
             vv = normer(lot.C[v + 1] - p_i)
             nv = (n_i * vv).sum(-1)
             l, e = eclairement(p_i, lot.Lp[v + 1], lot.La[v + 1], lot.mu, lot.I0)
-            y3 = lot.Ya[i, v] / e[..., None]
-            y = luminance(y3)
             nl = (l * n_i[:, None]).sum(-1).clamp_min(0)
             ok = lot.oka[i, v] & (nl > 0.05)
+            y3 = _sans_rebond(lot.Ya[i, v] / e[..., None], lot.recu[i, v + 1] / e, nl, ok, rebond_c[i][:, None])
+            y = luminance(y3)
             w0 = ok.float()
             w = w0
             plancher = (0.01 * (y * w0).sum(-1) / w0.sum(-1).clamp_min(1) + 2e-4)[:, None]
@@ -324,6 +367,8 @@ def descripteurs(lot, bloc=40_000):
         mediane = torch.where(vu, x, torch.nan).nanmedian(0).values.nan_to_num(0.0)
         return ((x - mediane) / echelle).clamp(-5, 5) * vu
 
+    direct = eclairement(pc, lot.Lp[0], lot.La[0], lot.mu, lot.I0)[1].mean(1)
+    cavite = torch.stack([lot.ferme, torch.log1p(20 * math.pi * lot.recu[:, 0].mean(1) * luminance(rebond_c) / direct)], 1)
     fins = torch.cat([contraste(profil_tot[:, :n_b], 0.15), contraste(allure, 0.05)], 1)
     log_rgb = torch.log(rgb_c.clamp_min(1e-4))
     force = luminance(ex_tot[:, :3])
@@ -333,7 +378,7 @@ def descripteurs(lot, bloc=40_000):
     xyz = pc - pc.mean(0)
     taille = xyz.norm(dim=-1).quantile(0.9).clamp_min(1.0)
     canaux = torch.cat([
-        fins, texture(relief, lot), allure, profil_tot, profil(s_ref, t_ref), teinte.clamp(-2, 2) * sur, sur,                       # T + 7B + 4
+        cavite, fins, texture(relief, lot), allure, profil_tot, profil(s_ref, t_ref), teinte.clamp(-2, 2) * sur, sur,                       # T + 7B + 4
         torch.stack([_comprimer(10 * residu_c), conf_c, moy, ecart, mini, pente.clamp(-3, 3), torch.log(nb),
                      (nc * vc).sum(-1), (nc * lisse_c).sum(-1).clamp(-1, 1).neg() + 1], 1),                # 9
         lisse_c @ lot.axes, xyz @ lot.axes / taille,                                                       # 6

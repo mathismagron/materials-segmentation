@@ -121,8 +121,8 @@ def regler(reseau, dev, taille, noter, n=160):
 def reprendre(reseau, poids):
     """Charge des poids en gardant à zéro l'effet des canaux d'entrée ajoutés en tête depuis. Rend leur nombre."""
     n = len(reseau.moyenne) - len(poids["moyenne"])
+    poids = {k: v for k, v in poids.items() if k in reseau.state_dict()}
     if n:
-        poids = dict(poids)
         w = poids["entree.weight"]
         poids["entree.weight"] = torch.cat([w.new_zeros(w.shape[0], n, 1, 1), w], 1)
         for k, v in (("moyenne", 0.0), ("ecart", 1.0)):

@@ -1,6 +1,6 @@
 import torch
 
-from affinite_contexte.modele import N_ENTREE, Rasters, Reseau, reduire, transformer
+from affinite_contexte.modele import N_ENTREE, Rasters, Reseau, _bords, reduire, transformer
 from affinite_contexte.partition import partitionner, plongements
 from affinite_contexte.simulateur import creer_decor, habiller
 
@@ -58,3 +58,12 @@ def test_simulateur_reproductible_et_dispositif_libre():
     y, _, ey = habiller(a, 3)
     assert torch.equal(x.Y, y.Y) and torch.equal(ex, ey)
     assert torch.isfinite(x.Y).all() and len(ex) == len(x.grille)
+
+
+def test_bords_autour_des_frontieres_seulement():
+    e = torch.full((20, 20), -1)
+    e[2:18, 2:18] = 0
+    e[2:18, 10:18] = 1
+    b = _bords(e)
+    assert b[5, 9] and b[5, 11] and not b[5, 4] and not b[5, 16] and not b[0, 0]
+    assert not _bords(torch.where(e >= 0, 0, -1)).any()
