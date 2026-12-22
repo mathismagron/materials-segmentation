@@ -355,6 +355,26 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
   d'autres travaux, donc arrêt au plus tard à 32,29 $. Calage et porte complète sur le PC.
 - **Résultat** : à venir.
 
+### E016. Une seule partition pour toutes les poses
+
+- **Constat** : chaque pose est partitionnée seule, alors que deux poses voisines partagent 75 à 90 % de leur surface.
+  `rock` n'est coupé qu'à la pose 40, sur un coin vu de biais, et c'est lui qui impose le décalage. Au point
+  intermédiaire de t12, `s07_bol` se sépare aux poses 0 et 20 mais pas aux poses 40 et 60.
+- **Méthode** (`fusion.py`) : le réseau lit chaque pose comme avant. La log-cote de deux points de surface est la moyenne
+  de celles des poses qui les voient tous les deux. Une seule partition est cherchée sur la surface, puis reportée dans
+  chaque pose. C'est le palier visé par `PROJET.md` : une segmentation en 3D, cohérente entre les vues.
+- **Hypothèse** : le décalage calé descend d'au moins 0,5, et l'ARI de `banc_poses` gagne au moins 0,03 avec le même
+  réseau, sans perdre de K exact.
+- **Calage** : même critère qu'à une pose, avec `rock` (poses 0, 24, 40, 60) et chaque sphère (poses 0, 5, 10, 15)
+  fusionnés. La paire de sphères reste jugée à la pose 0.
+- **Règle fixée d'avance** : le mode à plusieurs poses est adopté pour les objets photographiés sous plusieurs poses si
+  l'hypothèse tient, sans qu'aucun témoin homogène soit perdu. Les scènes réalistes et la vue unique gardent la lecture
+  à une pose et son décalage.
+- **À dire avec les chiffres** : ce mode lit 7 poses de référence et leurs voisines, donc plus de 8 vues. Les scores à une
+  pose restent donnés à côté, et ce sont eux qui se comparent aux autres méthodes.
+- **Coût** : nul, tout sur le PC.
+- **Résultat** : à venir.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible
