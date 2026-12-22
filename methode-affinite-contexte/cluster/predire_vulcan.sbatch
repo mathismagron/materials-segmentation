@@ -8,7 +8,7 @@
 #SBATCH --output=%x-%j.out
 #SBATCH --error=%x-%j.err
 # Prédiction sur des caches déjà extraits (runs/caches), sans aucun dossier verite/ sur le cluster.
-# Usage : POIDS=runs/final/dernier.pt sbatch cluster/predire_vulcan.sbatch
+# Usage : POIDS=runs/final/poids.pt sbatch cluster/predire_vulcan.sbatch
 set -euo pipefail
 
 cd "${SLURM_SUBMIT_DIR:?}"

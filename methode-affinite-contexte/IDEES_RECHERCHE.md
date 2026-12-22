@@ -27,8 +27,8 @@ log-cotes est positive.
   permutations et des recolorations tirées au hasard à l'entraînement.
 - Brillance et relief entrent ensemble : profil du reflet selon l'angle au miroir, en unités absolues (F0 = 0,04), et
   carte des pentes de la normale photométrique, lue par un petit réseau de convolution.
-- Entraînement sur des scènes 3D procédurales calculées à la volée sur GPU, avec dispositifs d'éclairage tirés au
-  hasard (P8), et avec exactement le même code de descripteurs que sur les vraies images.
+- Entraînement sur des scènes 3D procédurales calculées à la volée sur GPU, avec dispositifs d'éclairage tirés au hasard
+  (P8), et avec exactement le même code de descripteurs que sur les vraies images.
 
 Appuis : Set Transformer (http://proceedings.mlr.press/v97/lee19d/lee19d.pdf), Deep Amortized Clustering
 (https://arxiv.org/abs/1909.13433), Neural Clustering Processes (https://proceedings.mlr.press/v119/pakman20a.html),

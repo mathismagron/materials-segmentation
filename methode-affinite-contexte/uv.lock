@@ -32,7 +32,7 @@ requires-dist = [
     { name = "openexr", specifier = ">=3.5.5" },
     { name = "pillow", specifier = ">=11.0.0" },
     { name = "scipy", specifier = ">=1.18.1" },
-    { name = "torch", specifier = ">=2.15.0" },
+    { name = "torch", specifier = ">=2.14.1" },
     { name = "trimesh", specifier = ">=5.2.4" },
 ]
 

@@ -11,7 +11,7 @@ dependencies = [
     "openexr>=3.5.5",
     "pillow>=11.0.0",
     "scipy>=1.18.1",
-    "torch>=2.15.0",
+    "torch>=2.14.1",
     "trimesh>=5.2.4",
 ]
 

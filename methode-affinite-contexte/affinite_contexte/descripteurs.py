@@ -2,7 +2,7 @@
 
 Entrée : un `Lot` (mesures par pixel de la vue de référence, mesures par cellule dans les autres vues). Sortie :
 
-- par pixel, les pentes du micro-relief : normale photométrique contre normale lissée du maillage ;
+- par pixel, les pentes du micro-relief : normale photométrique contre normale lissée du maillage.
 - par cellule, la réflectance totale puis le seul reflet en fonction de l'angle au miroir, le second en unités d'un
   diélectrique ordinaire (F0 = 0,04), avec la couverture de chaque tranche, la couleur du reflet, la base diffuse et sa stabilité entre vues.
 
