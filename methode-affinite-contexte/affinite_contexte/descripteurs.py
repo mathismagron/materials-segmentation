@@ -208,7 +208,9 @@ def repeindre(lot, albedo=GRIS):
         recu = (l * N[:, None]).sum(-1).clamp_min(0) * e * ok
         t, k = recu.sort(1).values, recu.shape[1]
         niveau = (t[:, (k - 1) // 2] + t[:, k // 2])[:, None] / 2
-        return niveau * albedo / math.pi, ok & (recu < 1.2 * niveau)
+        # Point à l'ombre de la moitié des LED : sa médiane est presque nulle, une recoloration n'y change rien
+        ombre = niveau < 0.15 * t[:, -1:]
+        return niveau * albedo / math.pi, ok & ((recu < 1.2 * niveau) | ombre)
 
     Y, ok, Ya, oka = torch.empty_like(lot.Y), lot.ok.clone(), lot.Ya.clone(), lot.oka.clone()
     for t in torch.arange(len(Y), device=Y.device).split(60_000):
@@ -234,6 +236,11 @@ def rebonds(lot, albedo):
     total = lot.recu[..., None] * gain[:, None, None]
     vue = lot.touchees >= 0
     if bool(vue.any()):
+        l, e = eclairement(lot.P[lot.rep], lot.Lp[0], lot.La[0], lot.mu, lot.I0)
+        nl = (l * lot.Ng[lot.rep][:, None]).sum(-1)
+        q = torch.where((lot.ok[lot.rep] & (nl > 0.1))[..., None], lot.Y[lot.rep] / (e * nl.clamp_min(0.1))[..., None], torch.nan)
+        couleur = lot.P.new_zeros(len(lot.P), 3)                                     # albédo sur pi des représentants
+        couleur[lot.rep] = q.nanmedian(1).values.nan_to_num(0.0)
         g, s = torch.nonzero(vue, as_tuple=True)
         c = lot.touchees[g, s]
         images = torch.cat([lot.Y[lot.rep[c]][:, None], lot.Ya[c]], 1)             # [R, V, L, 3]
@@ -242,6 +249,16 @@ def rebonds(lot, albedo):
         nombre = total.new_zeros(n_g, V).index_add_(0, g, sue)
         # Rayons dont la cible n'est pas vue dans cette pose : supposés semblables aux autres
         moyenne = somme / nombre.clamp_min(1)[..., None, None]
+        # Aucune cible vue dans cette pose : leur couleur, éclairée sans ombre portée, à 70 % (ombres inconnues)
+        a, b = torch.nonzero((nombre == 0) & vue.any(1)[:, None], as_tuple=True)
+        if len(a):
+            cible = lot.touchees[a].clamp_min(0)                                    # [M, S]
+            m, t = torch.nonzero(vue[a], as_tuple=True)
+            r, v = lot.rep[cible[m, t]], b[m]
+            l, e = eclairement(lot.P[r], lot.Lp[v], lot.La[v], lot.mu, lot.I0)
+            recu = (l * lot.Ng[r][:, None]).sum(-1).clamp_min(0) * e
+            estime = total.new_zeros(len(a), L, 3).index_add_(0, m, 0.7 * recu[..., None] * couleur[r][:, None])
+            moyenne[a, b] = estime / vue[a].sum(1).clamp_min(1)[:, None, None]
         total = total + moyenne * (vue.sum(1).float() / S)[:, None, None, None]
     return etaler(total, lot.ferme, lot.cases, lot.grille, lot.H, lot.W, PAS_REBOND)
 

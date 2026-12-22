@@ -219,7 +219,8 @@ def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserv
     del decors, validation, opt
     decalage = regler(ema, dev, taille, noter, n_regle)
     noter(pas=pas, fin=True, decalage=decalage)
-    torch.save({"config": ema.config, "ema": ema.state_dict(), "pas": pas, "decalage": decalage}, sortie / "dernier.pt")
+    torch.save({"config": ema.config, "ema": ema.state_dict(), "pas": pas, "decalage": decalage,
+                "minutes": minutes}, sortie / "dernier.pt")
     return decalage
 
 

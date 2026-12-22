@@ -159,7 +159,7 @@ class Forme:
             elif genre == "tore":
                 d = _tore(x, *a)
             elif genre == "plans":
-                d = (x @ a[0].T - a[1]).amax(-1)
+                d = torch.maximum((x @ a[0].T - a[1]).amax(-1), x.norm(dim=-1) - 1.4 * a[1].max())  # jamais ouvert
             else:
                 noeuds, h, coque, pans, pente = a
                 r = x[..., :2].norm(dim=-1)

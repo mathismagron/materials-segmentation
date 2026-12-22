@@ -99,6 +99,8 @@ def entrainer(nom, options, porte="rapide"):
     from affinite_contexte.prediction import principal
 
     sortie = Path("/vol/runs") / nom
+    if (sortie / "fini").exists():
+        return "déjà fini"
     if options.get("depart"):
         options["depart"] = f"/vol/runs/{options['depart']}/dernier.pt"
     if (sortie / "dernier.pt").exists():  # conteneur relancé par Modal : on reprend où il en était
@@ -106,10 +108,11 @@ def entrainer(nom, options, porte="rapide"):
 
         options["depart"] = str(sortie / "dernier.pt")
         options["deja"] = torch.load(options["depart"], map_location="cpu", weights_only=False).get("minutes", 0.0)
-    fini = _sauver_souvent()
-    boucle(sortie, **options)
-    fini.set()
-    volume.commit()
+    if options.get("deja", 0.0) < options["minutes"]:  # sinon, seule la prédiction reste à faire
+        fini = _sauver_souvent()
+        boucle(sortie, **options)
+        fini.set()
+        volume.commit()
     if porte:
         volume.reload()
         cas = [c for c in getattr(plan, porte)() if (Path("/vol/caches") / f"{c[0]}.npz").exists()]

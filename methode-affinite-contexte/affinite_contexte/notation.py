@@ -83,6 +83,17 @@ def tableau(dossier):
     return s
 
 
+def verifier_origine(dossier):
+    """Toutes les cartes d'un dossier doivent venir des mêmes poids et de la même règle de lecture."""
+    origines = set()
+    for c in Path(dossier).glob("*__v*.npz"):
+        with np.load(c) as z:
+            origines.add(str(z["origine"]) if "origine" in z.files else "inconnue")
+    if len(origines) != 1:
+        raise RuntimeError(f"cartes d'origines différentes dans {dossier} : {origines}")
+    return origines.pop()
+
+
 def imprimer(s):
     for groupe, lignes in s.items():
         if groupe == "moyennes":
@@ -102,6 +113,9 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("dossier", type=Path)
     a = p.parse_args()
+    origine = verifier_origine(a.dossier)
+    print(origine)
     s = tableau(a.dossier)
-    imprimer(s)
+    s["origine"] = origine
+    imprimer({k: v for k, v in s.items() if k != "origine"})
     (a.dossier / "scores.json").write_text(json.dumps(s, indent=1, default=float), encoding="utf-8")

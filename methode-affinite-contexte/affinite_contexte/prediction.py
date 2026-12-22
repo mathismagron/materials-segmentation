@@ -1,6 +1,7 @@
 """Carte de matériaux d'un cache, sous garde : aucune lecture de `verite/` n'est possible ici."""
 
 import argparse
+import hashlib
 import json
 import time
 from pathlib import Path
@@ -57,11 +58,14 @@ def principal(poids, caches, sortie, cas, essais=8, regle=None):
     sortie.mkdir(parents=True, exist_ok=True)
     reseau = charger_reseau(poids, dev)
     reseau.regle = regle or reseau.regle
+    origine = {"poids": hashlib.sha256(Path(poids).read_bytes()).hexdigest()[:12], "regle": reseau.regle,
+               "decalage": reseau.decalage, "essais": essais}
     bilan = {}
     for nom, vues in cas:
         t = time.time()
         carte, e, confiance = predire(reseau, Path(caches) / f"{nom}.npz", vues, dev, essais)
-        np.savez_compressed(sortie / f"{nom}__v{vues}.npz", carte=carte, confiance=confiance.astype(np.float16))
+        np.savez_compressed(sortie / f"{nom}__v{vues}.npz", carte=carte, confiance=confiance.astype(np.float16),
+                            origine=json.dumps(origine))
         bilan[f"{nom}__v{vues}"] = {"K": int(e.max() + 1), "s": round(time.time() - t, 2),
                                     "verite_open_count": GARDE_VERITE.verite_open_count}
         print(nom, vues, bilan[f"{nom}__v{vues}"], flush=True)
