@@ -34,9 +34,19 @@ CHROMA_SCALE_E002: float = 3.20
 SHIFT_DEG_E002: float = 1.9
 MIN_CORE_ABS_E002: int = 6
 MIN_CORE_FRAC_E002: float = 0.015
-MIN_CORE_Q14_E002: int = 4
+MIN_CORE_PX_FRAC_E002: float = 0.008
+MIN_CORE_Q14_E002: int = 6
+MIN_CORE_Q14_PUR_E002: int = 3
+MIN_CCNT_Q14_PUR_E002: float = 15.0
+PURITY_Q14_SMALL: float = 0.50
+PURITY_Q14_HIGH: float = 0.70
+Q15_SMOOTH_CUT_MIN: int = 6
+Q15_SMOOTH_FRAC_MIN: float = 0.35
+Q15_SPEC_CUT_MAX: float = 0.20
+Q15_SPEC_RATIO_MAX: float = 1.80
+Q15_REL_CUT_MAX: float = 0.35
 GAMMA_CORE_E002: float = 40.0
-BETA_GEOM_E002: float = 8.0
+BETA_GEOM_E002: float = 14.0
 BETA_SPEC_E002: float = 1.5
 BETA_REL_E002: float = 1.5
 
@@ -98,6 +108,15 @@ def _extraire_stats_e002(desc: DescripteursRegions) -> dict[str, np.ndarray]:
     if "cs1" in d and "ccnt" in d:
         cs1 = np.asarray(d["cs1"], dtype=np.float64)
         ccnt = np.asarray(d["ccnt"], dtype=np.float64)
+        if "c_tint_scene" in d and not bool(d.get("cs1_centered", False)):
+            tint = np.maximum(np.asarray(d["c_tint_scene"], dtype=np.float64), 1e-6)
+            log_tint = np.log(tint)
+            log_tint = log_tint - float(np.mean(log_tint))
+            cs1 = np.where(
+                (ccnt > 0.0)[:, None],
+                cs1 - ccnt[:, None] * log_tint[None, :],
+                0.0,
+            )
     else:
         cs1 = np.asarray(desc.chroma_speculaire, dtype=np.float64)
         ccnt = np.where(np.asarray(desc.score_metallique) > 0.5, 1.0, 0.0)
@@ -602,6 +621,10 @@ def resoudre_segmentation(
     rsp_sum_l = (rel_sp_0 * np.asarray(w_rel_l, dtype=np.float64)[:, None]).tolist()
     re_sum_l = (rel_e_0 * np.asarray(w_rel_l, dtype=np.float64)).tolist()
     n_mem = [1] * R
+    lr_m = np.asarray(dec.labels_regions, dtype=np.int32)[masque]
+    lr_m = lr_m[(lr_m >= 0) & (lr_m < R)]
+    px_count_r = np.maximum(np.bincount(lr_m, minlength=R)[:R], 1).astype(np.int64)
+    px_mem = px_count_r.tolist()
     B_n = s1_0.shape[1]
     D_rel_n = rel_sp_0.shape[1]
     inv_sqrt_drel = 1.0 / math.sqrt(max(D_rel_n, 1))
@@ -687,20 +710,56 @@ def resoudre_segmentation(
             rpa[k] += rpb[k]
         re_sum_l[ra] += re_sum_l[rb]
         n_mem[ra] += n_mem[rb]
+        px_mem[ra] += px_mem[rb]
 
-    # Pre-construction de l'adjacence RAG totale (pour etapes 1B et 2)
+    # Pre-construction de l'adjacence RAG totale (pour lissage relief 1-anneau, 1B et 2)
     adj_all: list[list[int]] = [[] for _ in range(R)]
     adj_smooth: list[set[int]] = [set() for _ in range(R)]
+    adj_dg_smooth: list[list[tuple[int, float]]] = [[] for _ in range(R)]
     for e_idx in range(E):
         a = int(aretes[e_idx, 0])
         b = int(aretes[e_idx, 1])
         if a == b:
             continue
+        dg_e = float(dg_edges[e_idx])
         adj_all[a].append(b)
         adj_all[b].append(a)
-        if alive[a] and alive[b] and dg_edges[e_idx] < DG_SMOOTH_EDGE:
+        if dg_e < DG_SMOOTH_EDGE:
+            adj_dg_smooth[a].append((b, dg_e))
+            adj_dg_smooth[b].append((a, dg_e))
+        if alive[a] and alive[b] and dg_e < DG_SMOOTH_EDGE:
             adj_smooth[a].add(b)
             adj_smooth[b].add(a)
+
+    # --- Lissage spatial 1-anneau du micro-relief sur aretes lisses (dg < 0.073) ---
+    # Supprime les micro-points sur `rock` et stabilise les hachures `s09_relief` / `s12`.
+    rel_sp_eff = rel_sp_0.copy()
+    rel_e_eff = rel_e_0.copy()
+    if E > 0 and np.any(has_rel_0):
+        s1_tmp = s1_0.tolist()
+        s2_tmp = s2_0.tolist()
+        cnt_tmp = cnt_0.tolist()
+        for r in range(R):
+            if not has_rel_0[r] or not adj_dg_smooth[r]:
+                continue
+            w_acc = 1.0
+            e_acc = float(rel_e_0[r])
+            sp_acc = rel_sp_0[r].copy()
+            for nb, dg_e in adj_dg_smooth[r]:
+                if not has_rel_0[nb]:
+                    continue
+                ds_nb, _ = _d_spec_fast(s1_tmp[r], s2_tmp[r], cnt_tmp[r], s1_tmp[nb], s2_tmp[nb], cnt_tmp[nb], bin_w_l)
+                if ds_nb >= 0.65:
+                    continue
+                wt = math.exp(-dg_e / 0.03)
+                w_acc += wt
+                e_acc += wt * float(rel_e_0[nb])
+                sp_acc += wt * rel_sp_0[nb]
+            if w_acc > 1.0:
+                rel_e_eff[r] = e_acc / w_acc
+                rel_sp_eff[r] = sp_acc / w_acc
+        rsp_sum_l = (rel_sp_eff * np.asarray(w_rel_l, dtype=np.float64)[:, None]).tolist()
+        re_sum_l = (rel_e_eff * np.asarray(w_rel_l, dtype=np.float64)).tolist()
 
     # --- ETAPE 1A : Fusion RAG spatiale sur surfaces lisses (O(E log E) heapq) ---
     heap: list[tuple[float, int, int, int, int]] = []
@@ -757,87 +816,108 @@ def resoudre_segmentation(
             if dn < tau_merge:
                 heapq.heappush(heap, (dn, ra, nb, v_ra, heap_ver[nb]))
 
-    # --- ETAPE 1B : Test de continuite de bande frontiere Q15 (2 anneaux de chaque cote) ---
+    # --- ETAPE 1B : Test de continuite de rampe Q15 (saut sur arete frontiere lisse vs dispersion interne) ---
     n_merges_1b = 0
-    membres_obs: dict[int, list[int]] = {}
-    for r in obs_idx:
-        rt = find(int(r))
-        membres_obs.setdefault(rt, []).append(int(r))
+    s1_0_l_b = s1_0.tolist()
+    s2_0_l_b = s2_0.tolist()
+    cnt_0_l_b = cnt_0.tolist()
 
-    def _stats_anneau(nodes: list[int]) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, float, bool, np.ndarray, float]:
-        idx_n = np.array(nodes, dtype=np.int32)
-        wn = obs_w0[idx_n]
-        ws = max(float(wn.sum()), 1e-12)
-        return (
-            s1_0[idx_n].sum(axis=0),
-            s2_0[idx_n].sum(axis=0),
-            cnt_0[idx_n].sum(axis=0),
-            cs1_0[idx_n].sum(axis=0),
-            float(ccnt_0[idx_n].sum()),
-            bool(np.any(q14_0[idx_n])),
-            (rel_sp_0[idx_n] * wn[:, None]).sum(axis=0) / ws,
-            float((rel_e_0[idx_n] * wn).sum() / ws),
-        )
-
-    def _collecter_paires_adjacentes_obs() -> dict[tuple[int, int], tuple[set[int], set[int]]]:
-        paires: dict[tuple[int, int], tuple[set[int], set[int]]] = {}
+    def _collecter_aretes_inter_et_intra() -> tuple[
+        dict[tuple[int, int], tuple[list[tuple[int, int]], int]],
+        dict[int, list[tuple[int, int]]],
+    ]:
+        inter: dict[tuple[int, int], tuple[list[tuple[int, int]], int]] = {}
+        intra: dict[int, list[tuple[int, int]]] = {}
         for e_idx in range(E):
             a = int(aretes[e_idx, 0])
             b = int(aretes[e_idx, 1])
-            if not (is_obs[a] and is_obs[b]):
+            if a == b or not (is_obs[a] and is_obs[b]):
                 continue
             ra = find(a)
             rb = find(b)
+            est_lisse = float(dg_edges[e_idx]) < DG_SMOOTH_EDGE
             if ra == rb:
-                continue
-            if ra < rb:
-                k = (ra, rb)
-                if k not in paires:
-                    paires[k] = (set(), set())
-                paires[k][0].add(a)
-                paires[k][1].add(b)
+                if est_lisse:
+                    lst = intra.setdefault(ra, [])
+                    if len(lst) < 240:
+                        lst.append((a, b))
             else:
-                k = (rb, ra)
-                if k not in paires:
-                    paires[k] = (set(), set())
-                paires[k][0].add(b)
-                paires[k][1].add(a)
-        return paires
+                k = (ra, rb) if ra < rb else (rb, ra)
+                if k not in inter:
+                    inter[k] = ([], 0)
+                l_s, n_tot = inter[k]
+                if est_lisse:
+                    l_s.append((a, b))
+                inter[k] = (l_s, n_tot + 1)
+        return inter, intra
 
-    def _elargir_2_anneaux(seed: set[int], root: int) -> list[int]:
-        vus = set(seed)
-        front = set(seed)
-        for nb_pass in range(1):
-            nxt: set[int] = set()
-            for u in front:
-                for v in adj_all[u]:
-                    if is_obs[v] and find(v) == root and v not in vus:
-                        vus.add(v)
-                        nxt.add(v)
-            front = nxt
-            if not front:
-                break
-        return list(vus)
+    def _mediane_d_spec_aretes(edges_list: list[tuple[int, int]], max_eval: int = 160) -> float:
+        if not edges_list:
+            return 0.0
+        step = max(1, len(edges_list) // max_eval)
+        vals: list[float] = []
+        for u, v in edges_list[::step]:
+            ds_e, _ = _d_spec_fast(
+                s1_0_l_b[u], s2_0_l_b[u], cnt_0_l_b[u],
+                s1_0_l_b[v], s2_0_l_b[v], cnt_0_l_b[v],
+                bin_w_l,
+            )
+            vals.append(ds_e)
+        vals.sort()
+        return vals[len(vals) // 2]
+
+    def _mediane_d_rel_aretes(edges_list: list[tuple[int, int]], max_eval: int = 160) -> float:
+        if not edges_list:
+            return 0.0
+        step = max(1, len(edges_list) // max_eval)
+        vals: list[float] = []
+        for u, v in edges_list[::step]:
+            if has_rel_0[u] and has_rel_0[v]:
+                vals.append(
+                    _d_rel_scalaire(
+                        rel_sp_eff[u], float(rel_e_eff[u]),
+                        rel_sp_eff[v], float(rel_e_eff[v]),
+                        True, True,
+                    )
+                )
+        if not vals:
+            return 0.0
+        vals.sort()
+        return vals[len(vals) // 2]
 
     for _ in range(3):
-        paires_b = _collecter_paires_adjacentes_obs()
+        inter_b, intra_b = _collecter_aretes_inter_et_intra()
+        med_in_cache: dict[int, float] = {}
         merged_any = False
-        for (ra, rb), (sa0, sb0) in paires_b.items():
+        for (ra, rb), (smooth_cut, n_tot_cut) in inter_b.items():
+            if len(smooth_cut) < Q15_SMOOTH_CUT_MIN:
+                continue
+            if float(len(smooth_cut)) < Q15_SMOOTH_FRAC_MIN * float(max(n_tot_cut, 1)):
+                continue
             ra_c = find(ra)
             rb_c = find(rb)
             if ra_c == rb_c or not (alive[ra_c] and alive[rb_c]):
                 continue
-            st_a = _stats_anneau(_elargir_2_anneaux(sa0, ra_c))
-            st_b = _stats_anneau(_elargir_2_anneaux(sb0, rb_c))
-            dt, _, zmax, _, dr = _distance_totale_vecteurs(
-                st_a[0], st_a[1], st_a[2], st_a[3], st_a[4], st_a[5], st_a[6], st_a[7],
-                st_b[0], st_b[1], st_b[2], st_b[3], st_b[4], st_b[5], st_b[6], st_b[7],
-                bin_w, w_s, w_c, w_r, deadzone, chroma_scale,
-            )
-            if dt < tau_merge and zmax < 1.35 * tau_merge and dr < tau_merge:
-                _merge_roots(ra_c, rb_c)
-                n_merges_1b += 1
-                merged_any = True
+            # Garde Q14 : ne jamais fusionner deux chromaticites speculaires distinctes
+            _, _, _, dq_ab, _ = _dist_roots(ra_c, rb_c)
+            if dq_ab >= tau_merge:
+                continue
+            ds_cut = _mediane_d_spec_aretes(smooth_cut)
+            if ds_cut >= Q15_SPEC_CUT_MAX:
+                continue
+            if ra not in med_in_cache:
+                med_in_cache[ra] = _mediane_d_spec_aretes(intra_b.get(ra, []))
+            if rb not in med_in_cache:
+                med_in_cache[rb] = _mediane_d_spec_aretes(intra_b.get(rb, []))
+            ds_in = max(med_in_cache[ra], med_in_cache[rb], 0.03)
+            if ds_cut > Q15_SPEC_RATIO_MAX * ds_in:
+                continue
+            dr_cut = _mediane_d_rel_aretes(smooth_cut)
+            if dr_cut >= Q15_REL_CUT_MAX:
+                continue
+            _merge_roots(ra_c, rb_c)
+            n_merges_1b += 1
+            merged_any = True
         if not merged_any:
             break
 
@@ -891,8 +971,38 @@ def resoudre_segmentation(
                 D_mat[jb, ia] = dn
         racines = [racines[i] for i in range(K_cur) if act[i]]
 
-    # --- ETAPE 1D : Filtre de support des coeurs (protege les petits metaux chromatiques Q14) ---
+    # --- ETAPE 1D : Filtre de support des coeurs (regions + aire pixel + coherence Q14) ---
     min_support = max(min_core_abs, int(math.ceil(min_core_frac * float(obs_idx.size))))
+    total_obs_px = int(np.sum(px_count_r[obs_idx]))
+    min_px_support = int(math.ceil(MIN_CORE_PX_FRAC_E002 * float(max(total_obs_px, 1))))
+    membres_par_racine: dict[int, list[int]] = {}
+    for r_o in obs_idx:
+        ri = int(r_o)
+        membres_par_racine.setdefault(find(ri), []).append(ri)
+
+    def _plus_grande_composante(nodes: list[int]) -> int:
+        if len(nodes) <= 1:
+            return len(nodes)
+        s_nodes = set(nodes)
+        vus: set[int] = set()
+        best = 0
+        for start in nodes:
+            if start in vus:
+                continue
+            pile = [start]
+            vus.add(start)
+            sz = 0
+            while pile:
+                u = pile.pop()
+                sz += 1
+                for v in adj_all[u]:
+                    if v in s_nodes and v not in vus:
+                        vus.add(v)
+                        pile.append(v)
+            if sz > best:
+                best = sz
+        return best
+
     cores: list[int] = []
     for r in racines:
         nr = int(n_mem[r])
@@ -900,9 +1010,17 @@ def resoudre_segmentation(
         if bool(q14_l[r]) and float(ccnt_l[r]) > 0.0:
             cvr = cs1_l[r]
             ccr = float(ccnt_l[r])
-            if math.sqrt((cvr[0] / ccr) ** 2 + (cvr[1] / ccr) ** 2 + (cvr[2] / ccr) ** 2) > deadzone and nr >= MIN_CORE_Q14_E002:
+            cnorm = math.sqrt((cvr[0] / ccr) ** 2 + (cvr[1] / ccr) ** 2 + (cvr[2] / ccr) ** 2)
+            q14_mems = [m for m in membres_par_racine.get(r, []) if bool(q14_0[m])]
+            n_q14 = len(q14_mems)
+            if cnorm > PURITY_Q14_HIGH and ccr >= MIN_CCNT_Q14_PUR_E002 and nr >= MIN_CORE_Q14_PUR_E002:
                 est_q14_fort = True
-        if nr >= min_support or est_q14_fort:
+            elif cnorm > PURITY_Q14_SMALL and n_q14 >= MIN_CORE_Q14_PUR_E002 and ccr >= MIN_CCNT_Q14_PUR_E002:
+                est_q14_fort = True
+            elif cnorm > deadzone and n_q14 >= MIN_CORE_Q14_E002 and ccr >= MIN_CCNT_Q14_PUR_E002:
+                if _plus_grande_composante(q14_mems) >= 4:
+                    est_q14_fort = True
+        if (nr >= min_support and px_mem[r] >= min_px_support) or est_q14_fort:
             cores.append(r)
 
     if len(cores) <= 1:
@@ -970,7 +1088,7 @@ def resoudre_segmentation(
             dg = float(dg_edges[e_idx])
             if is_obs[a] and is_obs[b]:
                 ds, _ = _d_spec_fast(s1_0_l[a], s2_0_l[a], cnt_0_l[a], s1_0_l[b], s2_0_l[b], cnt_0_l[b], bin_w_l)
-                dr = _d_rel_scalaire(rel_sp_0[a], float(rel_e_0[a]), rel_sp_0[b], float(rel_e_0[b]), bool(has_rel_0[a]), bool(has_rel_0[b]))
+                dr = _d_rel_scalaire(rel_sp_eff[a], float(rel_e_eff[a]), rel_sp_eff[b], float(rel_e_eff[b]), bool(has_rel_0[a]), bool(has_rel_0[b]))
             else:
                 ds = 0.0
                 dr = 0.0

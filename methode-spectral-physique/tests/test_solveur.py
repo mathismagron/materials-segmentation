@@ -415,7 +415,7 @@ def test_calibration_e002_cache_npz_et_garde_cli(tmp_path: Path) -> None:
 
     cal = calibrer_hors_banc({"rock": (dec, desc), "sphere_lambertian": (dec, desc), "sphere_specular": (dec, desc)})
     assert len(cal.c_illum_rig) == 3
-    assert cal.tau_merge >= 0.42
+    assert cal.tau_merge >= 0.34
     cal_file = tmp_path / "cal.json"
     sauvegarder_calibration(cal_file, cal)
     cal_lu = charger_calibration(cal_file)

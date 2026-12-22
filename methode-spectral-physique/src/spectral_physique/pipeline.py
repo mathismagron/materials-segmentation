@@ -482,9 +482,13 @@ def calibrer_depuis_specs(
         ("martine", "sphere_lambertian", "d4"),
         ("martine", "rock", "d8"),
     ]
-    # Place la sphere speculaire en premier pour estimer `c_illum_rig` avant les autres references
-    specs_tries = sorted(specs_eff, key=lambda s: (0 if "specular" in s[1].lower() else 1, s[1]))
+    # Passe 1 : sphere_lambertian pour figer `c_scale_rig`, sphere_specular pour `c_illum_rig`
+    specs_tries = sorted(
+        specs_eff,
+        key=lambda s: (0 if "lambertian" in s[1].lower() else (1 if "specular" in s[1].lower() else 2), s[1]),
+    )
     c_illum_rig: tuple[float, float, float] = (1.0, 1.0, 1.0)
+    c_scale_rig: float = 1.0
     GARDE_VERITE.reset()
     with GARDE_VERITE:
         jeux: dict[str, tuple[ResultatDecoupage, DescripteursRegions]] = {}
@@ -492,7 +496,7 @@ def calibrer_depuis_specs(
             verifier_scene_calibration(objet)
             verifier_scene_autorisee(objet)
             scene = _charger_scene_data(jeu=jeu, objet=objet, tier=tier)
-            cfg_desc = ConfigDescripteurs(c_illum_rig=c_illum_rig)
+            cfg_desc = ConfigDescripteurs(c_illum_rig=c_illum_rig, c_scale_rig=c_scale_rig)
             dec, desc, _ = extraire_decoupage_et_descripteurs_scene_data(
                 scene,
                 pose_cible=int(pose_cible),
@@ -501,6 +505,25 @@ def calibrer_depuis_specs(
                 config_descripteurs=cfg_desc,
                 verifier_ombres=verifier_ombres,
             )
+            if "lambertian" in objet.lower():
+                rrl = desc.diagnostics.get("rho_raw_lum")
+                is_obs_l = np.asarray(desc.diagnostics.get("is_obs", np.ones(desc.n_regions)), dtype=bool)
+                if isinstance(rrl, np.ndarray) and rrl.size == desc.n_regions:
+                    vr = rrl[is_obs_l]
+                    vr = vr[vr > 1e-4]
+                    if vr.size:
+                        c_scale_new = float(np.clip(float(np.median(vr)) * np.pi / 0.55, 0.2, 20.0))
+                        if abs(c_scale_new - c_scale_rig) > 0.05 * c_scale_rig:
+                            c_scale_rig = c_scale_new
+                            cfg_desc_re = ConfigDescripteurs(c_illum_rig=c_illum_rig, c_scale_rig=c_scale_rig)
+                            dec, desc, _ = extraire_decoupage_et_descripteurs_scene_data(
+                                scene,
+                                pose_cible=int(pose_cible),
+                                n_vues=max(1, int(n_vues)),
+                                config_decoupage=config_decoupage,
+                                config_descripteurs=cfg_desc_re,
+                                verifier_ombres=verifier_ombres,
+                            )
             if "specular" in objet.lower():
                 ce = desc.diagnostics.get("c_illum_est")
                 if isinstance(ce, np.ndarray) and ce.size == 3 and int(desc.diagnostics.get("c_illum_cnt", 0)) > 0:

@@ -41,14 +41,21 @@ SEUIL_SAT_PROFIL: float = 0.90
 SEUIL_SAT_Q14: float = 0.80
 EXC_CAP: float = 1.0
 KNEE_SCALE: float = 0.015
-Q14_EXC_MIN: float = 0.045
+Q14_EXC_MIN: float = 0.055
 Q14_EXC_MAX: float = 0.75
-Q14_DIFF_RATIO: float = 1.50
+Q14_DIFF_RATIO: float = 1.80
 Q14_SAT_FRAC_MAX: float = 0.001
 Q14_COH_PX_RATIO: float = 1.30
-CHROMA_DEADZONE: float = 0.28
-DG_CREASE_THRESH: float = 0.045
+Q14_MIN_LEDS: int = 3
+CHROMA_DEADZONE: float = 0.45
+DG_CREASE_THRESH: float = 0.12
+DG_CREASE_MAX_THRESH: float = 0.22
 DG_SMOOTH_EDGE: float = 0.073
+NV_RIM_MIN: float = 0.28
+CAV_RIM_MAX: float = 0.50
+TINT_EXC_MIN: float = 0.08
+TINT_MIN_SAMPLES: int = 25
+TINT_MAX_RESERVOIR: int = 20_000
 CHUNK_RELIEF_PX: int = 50_000
 
 
@@ -87,6 +94,7 @@ class ConfigDescripteurs:
     knee_scale: float = KNEE_SCALE
     chroma_deadzone: float = CHROMA_DEADZONE
     c_illum_rig: tuple[float, float, float] = (1.0, 1.0, 1.0)
+    c_scale_rig: float = 1.0
     echelle_f0: float = 1.0
     plancher_bruit_spec: float = 0.004
     plancher_bruit_relief: float = 0.012
@@ -110,21 +118,26 @@ class AccumulateurDescripteurs:
     c_sat_cnt: np.ndarray  # (R,) int64
     c_tot_b6: np.ndarray  # (R,) int64
     c_led_sets: list[set[int]]
-    # Estimation illuminant sur sphere speculaire (optionnel, calibration hors banc uniquement)
+    # Estimation illuminant de scene `S_3`-equivariante (mediane des reflets brillants non satures)
     illum_sum: np.ndarray  # (3,) float64
     illum_cnt: int
+    tint_samples: list[np.ndarray]
     # Micro-relief 2,5D O(2) sans albedo
     acc_relief_sum: np.ndarray  # (R, D_rel) float64
     acc_relief_e_sum: np.ndarray  # (R,) float64
     acc_relief_w: np.ndarray  # (R,) float64
-    # Fiabilite / ombres / cavites
+    # Fiabilite / ombres / cavites / couronne rasante / echelle radiometrique
     acc_px_count: np.ndarray  # (R,) int64
     acc_occ_sum: np.ndarray  # (R,) float64
     acc_graz_sum: np.ndarray  # (R,) float64
+    acc_nv_sum: np.ndarray  # (R,) float64
+    acc_rho_raw_sum: np.ndarray  # (R,) float64
+    acc_rho_raw_cnt: np.ndarray  # (R,) int64
     acc_spec_rms_sum: np.ndarray  # (R,) float64
     acc_spec_rms_cnt: np.ndarray  # (R,) int64
     # Geometrie / plis issus du decoupage
     mean_dg: np.ndarray  # (R,) float32
+    max_dg: np.ndarray  # (R,) float32
     dg_edges: np.ndarray  # (E,) float32
     surf_comp: np.ndarray  # (R,) int32
     n_vues: int = 0
@@ -159,8 +172,8 @@ def _estimer_echelle_mm_par_px(positions_3d: np.ndarray, masque: np.ndarray) -> 
     return med if np.isfinite(med) and med > 1e-6 else 1.0
 
 
-def _calculer_geometrie_plis(decoupage: ResultatDecoupage) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Calcule (mean_dg, dg_edges, surf_comp) depuis les normales 3D et le RAG du decoupage."""
+def _calculer_geometrie_plis(decoupage: ResultatDecoupage) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Calcule (mean_dg, max_dg, dg_edges, surf_comp) depuis les normales 3D et le RAG du decoupage."""
     R = int(decoupage.n_regions)
     aretes = np.asarray(decoupage.aretes, dtype=np.int32)
     longueurs = np.maximum(np.asarray(decoupage.longueurs_frontiere, dtype=np.float64), 1.0)
@@ -168,6 +181,7 @@ def _calculer_geometrie_plis(decoupage: ResultatDecoupage) -> tuple[np.ndarray, 
 
     if aretes.shape[0] == 0 or R == 0:
         return (
+            np.zeros(R, dtype=np.float32),
             np.zeros(R, dtype=np.float32),
             np.zeros(0, dtype=np.float32),
             np.arange(R, dtype=np.int32),
@@ -180,10 +194,13 @@ def _calculer_geometrie_plis(decoupage: ResultatDecoupage) -> tuple[np.ndarray, 
 
     num = np.zeros(R, dtype=np.float64)
     den = np.zeros(R, dtype=np.float64)
+    max_dg = np.zeros(R, dtype=np.float64)
     np.add.at(num, i, longueurs * dg_edges)
     np.add.at(num, j, longueurs * dg_edges)
     np.add.at(den, i, longueurs)
     np.add.at(den, j, longueurs)
+    np.maximum.at(max_dg, i, dg_edges)
+    np.maximum.at(max_dg, j, dg_edges)
     mean_dg = np.divide(num, np.maximum(den, 1e-12), out=np.zeros(R, dtype=np.float64), where=den > 0.0)
 
     # Composantes connexes lisses `surf_comp` (dg < DG_SMOOTH_EDGE)
@@ -215,7 +232,7 @@ def _calculer_geometrie_plis(decoupage: ResultatDecoupage) -> tuple[np.ndarray, 
             nxt += 1
         surf_comp[r] = roots[rt]
 
-    return mean_dg.astype(np.float32), dg_edges.astype(np.float32), surf_comp
+    return mean_dg.astype(np.float32), max_dg.astype(np.float32), dg_edges.astype(np.float32), surf_comp
 
 
 def _calculer_base_tangente(normales: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -459,7 +476,7 @@ def creer_accumulateurs_descripteurs(
     R = int(decoupage.n_regions)
     B = len(cfg.bin_w)
     D_rel = len(cfg.bandes_cycles_mm) + 3
-    mean_dg, dg_edges, surf_comp = _calculer_geometrie_plis(decoupage)
+    mean_dg, max_dg, dg_edges, surf_comp = _calculer_geometrie_plis(decoupage)
     return AccumulateurDescripteurs(
         n_regions=R,
         cfg=cfg,
@@ -474,15 +491,20 @@ def creer_accumulateurs_descripteurs(
         c_led_sets=[set() for _ in range(R)],
         illum_sum=np.zeros((3,), dtype=np.float64),
         illum_cnt=0,
+        tint_samples=[],
         acc_relief_sum=np.zeros((R, D_rel), dtype=np.float64),
         acc_relief_e_sum=np.zeros((R,), dtype=np.float64),
         acc_relief_w=np.zeros((R,), dtype=np.float64),
         acc_px_count=np.zeros((R,), dtype=np.int64),
         acc_occ_sum=np.zeros((R,), dtype=np.float64),
         acc_graz_sum=np.zeros((R,), dtype=np.float64),
+        acc_nv_sum=np.zeros((R,), dtype=np.float64),
+        acc_rho_raw_sum=np.zeros((R,), dtype=np.float64),
+        acc_rho_raw_cnt=np.zeros((R,), dtype=np.int64),
         acc_spec_rms_sum=np.zeros((R,), dtype=np.float64),
         acc_spec_rms_cnt=np.zeros((R,), dtype=np.int64),
         mean_dg=mean_dg,
+        max_dg=max_dg,
         dg_edges=dg_edges,
         surf_comp=surf_comp,
         n_vues=0,
@@ -521,8 +543,9 @@ def _estimer_diffus_et_exces_chunk(
     """
     C, L, _ = rvb_c.shape
     E_safe = np.maximum(E_c, 1e-6)
-    # `R_obs` reste symetrique en RVB pour que `g_lum` soit strictement invariant aux permutations `iso`
-    R_obs = rvb_c / E_safe[..., None]
+    # Normalisation radiometrique SCALAIRE `c_scale_rig` (strictement symetrique S_3 sous `iso`!)
+    c_sc = max(float(cfg.c_scale_rig), 1e-4)
+    R_obs = (rvb_c / E_safe[..., None]) / c_sc
 
     # LEDs utilisables pour estimer le diffus hors reflet
     ok_d = valid_geom_c & (~sat_prof_c)
@@ -557,7 +580,7 @@ def _estimer_diffus_et_exces_chunk(
 
     # Borne inferieure propre pour les pixels satures (ne jette pas les pics de reflet)
     if sat_prof_c.any():
-        sat_floor = float(cfg.seuil_saturation) / E_safe[..., None]
+        sat_floor = (float(cfg.seuil_saturation) / E_safe[..., None]) / c_sc
         exc_sat = (sat_floor - rho_dir[:, None, :] * nl_c[..., None]) * nv_eff[..., None]
         exc = np.where(sat_prof_c[..., None], np.maximum(exc, exc_sat), exc)
 
@@ -640,6 +663,7 @@ def _accumuler_bloc_compact(
         np.add.at(accum.acc_px_count, regs_c, 1)
         np.add.at(accum.acc_occ_sum, regs_c, occ_c.sum(axis=1).astype(np.float64) / n_vl)
         np.add.at(accum.acc_graz_sum, regs_c, graz_c.sum(axis=1).astype(np.float64) / n_vl)
+        np.add.at(accum.acc_nv_sum, regs_c, np.clip(nv_c[:, 0], 0.0, 1.0))
 
         rho_dir, exc, g_lum, bin_idx = _estimer_diffus_et_exces_chunk(
             rvb_c=rvb_c,
@@ -653,6 +677,13 @@ def _accumuler_bloc_compact(
             cfg=cfg,
             c_illum=c_illum,
         )
+
+        # Accumule `rho_raw_lum` (avant division `c_scale_rig`) pour calibrer `c_scale_rig` hors banc
+        rho_lum_scaled = np.mean(rho_dir, axis=-1) * max(float(cfg.c_scale_rig), 1e-4)
+        ok_rr = rho_lum_scaled > 1e-4
+        if ok_rr.any():
+            np.add.at(accum.acc_rho_raw_sum, regs_c[ok_rr], rho_lum_scaled[ok_rr])
+            np.add.at(accum.acc_rho_raw_cnt, regs_c[ok_rr], 1)
 
         # Accumulation (cnt, s1, s2) sur les tranches theta_h valides
         ok_p, ok_l = np.nonzero(bin_idx >= 0)
@@ -684,13 +715,16 @@ def _accumuler_bloc_compact(
                 exc6 = exc[pp6, ll6]
                 exc_lum6 = np.mean(exc6, axis=-1)
                 rho_lum6 = np.mean(rho_dir[pp6], axis=-1)
-                # Accumulation separee de l'exces speculaire pur (sans diffus) pour calibrer `c_illum_rig`
-                ill_ok = (~sat6) & (bb[m_b6] < 5) & (exc_lum6 > 0.35)
+                # Accumulation S_3-equivariante de l'exces speculaire brillant non sature pour `c_tint_scene`
+                ill_ok = (~sat6) & (bb[m_b6] < 5) & (exc_lum6 > TINT_EXC_MIN)
                 if ill_ok.any():
                     ex_ill = np.maximum(exc6[ill_ok], 0.0)
                     ex_n = ex_ill / np.maximum(np.mean(ex_ill, axis=-1, keepdims=True), 1e-6)
                     accum.illum_sum += np.sum(ex_n, axis=0)
                     accum.illum_cnt += int(ex_n.shape[0])
+                    if sum(len(a) for a in accum.tint_samples) < TINT_MAX_RESERVOIR:
+                        step = max(1, ex_n.shape[0] // 256)
+                        accum.tint_samples.append(ex_n[::step].astype(np.float32))
                 q14_ok = (
                     (~sat6)
                     & (exc_lum6 < Q14_EXC_MAX)
@@ -699,8 +733,8 @@ def _accumuler_bloc_compact(
                 if q14_ok.any():
                     rrq = rr6[q14_ok]
                     llq = ll6[q14_ok]
-                    # Neutralise l'illuminant rig figé hors banc uniquement pour la chromaticite Q14
-                    ex_pos = np.maximum(exc6[q14_ok] / c_illum[None, :], 0.0)
+                    # Q14 strictement S_3-equivariant (neutralise ensuite par `c_tint_scene`!)
+                    ex_pos = np.maximum(exc6[q14_ok], 0.0)
                     ex_m = np.mean(ex_pos, axis=-1, keepdims=True)
                     chroma_v = np.log((ex_pos + 0.015) / (ex_m + 0.015))
                     np.add.at(accum.ccnt, rrq, 1)
@@ -921,10 +955,33 @@ def finaliser_descripteurs_regions(accum: AccumulateurDescripteurs) -> Descripte
     )
     rugosite_eff = np.clip(0.04 + (ang_moy / 37.0) * 0.61, 0.04, 0.65).astype(np.float32)
 
-    # Chromaticite speculaire Q14 (ZERO gating sur albedo diffus a_lum_r!)
+    # Teinte de l'illuminant de scene `c_tint_scene` S_3-equivariante (mediane des reflets brillants)
+    # Sous toute permutation P des canaux RVB : c_tint_scene(P(I)) == P(c_tint_scene(I)) EXACTEMENT !
+    if accum.tint_samples:
+        ts_all = np.concatenate(accum.tint_samples, axis=0).astype(np.float64)
+        if ts_all.shape[0] >= TINT_MIN_SAMPLES:
+            t_med = np.median(ts_all, axis=0)
+            t_med = np.maximum(t_med, 1e-3)
+            t_med /= float(np.mean(t_med))
+            t_med = np.clip(t_med, 0.55, 1.60)
+            t_med /= float(np.mean(t_med))
+            c_tint_scene = t_med
+        else:
+            c_tint_scene = np.ones(3, dtype=np.float64)
+    else:
+        c_tint_scene = np.ones(3, dtype=np.float64)
+    log_tint = np.log(np.maximum(c_tint_scene, 1e-6))
+    log_tint = log_tint - float(np.mean(log_tint))
+
+    # Chromaticite speculaire Q14 (ZERO gating sur albedo diffus a_lum_r, strictement S_3-invariante!)
     ccnt = accum.ccnt
+    cs1_centered = np.where(
+        (ccnt > 0)[:, None],
+        accum.cs1 - ccnt[:, None].astype(np.float64) * log_tint[None, :],
+        0.0,
+    )
     chroma_spec = np.divide(
-        accum.cs1,
+        cs1_centered,
         np.maximum(ccnt, 1)[:, None],
         out=np.zeros((R, 3), dtype=np.float64),
         where=(ccnt > 0)[:, None],
@@ -936,7 +993,7 @@ def finaliser_descripteurs_regions(accum: AccumulateurDescripteurs) -> Descripte
     )
     c_n_leds = np.array([len(s) for s in accum.c_led_sets], dtype=np.int32)
     px_c = np.maximum(accum.acc_px_count, 1).astype(np.float64)
-    q14_coh = (ccnt.astype(np.float64) / px_c >= Q14_COH_PX_RATIO) | (c_n_leds >= 2)
+    q14_coh = (ccnt.astype(np.float64) / px_c >= Q14_COH_PX_RATIO) | (c_n_leds >= Q14_MIN_LEDS)
     chroma_valid_q14 = (ccnt >= 2) & (sat_frac <= Q14_SAT_FRAC_MAX) & q14_coh
 
     # Score metallique base uniquement sur (intensite speculaire g_lum, chromaticite Q14)
@@ -963,22 +1020,35 @@ def finaliser_descripteurs_regions(accum: AccumulateurDescripteurs) -> Descripte
                 if atten <= 0.1:
                     has_relief_obs[r] = 0
 
-    # Plis geometriques `is_crease` et observabilite certifiee `is_obs`
-    is_crease = (accum.mean_dg > DG_CREASE_THRESH) & (ccnt < 1)
-    has_spec_b6 = cnt[:, :6].sum(axis=1) > 0
-    has_relief = energie_relief > float(cfg.plancher_bruit_relief)
-    is_obs = (has_spec_b6 | has_relief) & (~is_crease)
-
-    # Observabilite scalaire [0, 1] et score cavite
+    # Observabilite scalaire [0, 1], score cavite et angle de vue moyen `nv_mean`
     occ_r = np.clip(accum.acc_occ_sum / px_c, 0.0, 1.0)
     graz_r = np.clip(accum.acc_graz_sum / px_c, 0.0, 1.0)
+    nv_mean = np.clip(accum.acc_nv_sum / px_c, 0.0, 1.0).astype(np.float32)
+    score_cavite = np.clip(0.6 * occ_r + 0.4 * graz_r, 0.0, 1.0).astype(np.float32)
+    rho_raw_lum = np.divide(
+        accum.acc_rho_raw_sum,
+        np.maximum(accum.acc_rho_raw_cnt, 1),
+        out=np.zeros(R, dtype=np.float64),
+        where=accum.acc_rho_raw_cnt > 0,
+    ).astype(np.float32)
+
+    # Plis diedres vifs `is_crease` (preseve la poignee courbe de `moka_pot`!) + exclusion couronne rasante
+    cnt_b6_sum = cnt[:, :6].sum(axis=1)
+    is_crease = (
+        ((accum.mean_dg > DG_CREASE_THRESH) & (ccnt < 1))
+        | ((accum.max_dg > DG_CREASE_MAX_THRESH) & (cnt_b6_sum < 12) & (ccnt < 1))
+    )
+    est_couronne_rasante = (nv_mean < NV_RIM_MIN) | (score_cavite > CAV_RIM_MAX)
+    has_spec_b6 = cnt_b6_sum > 0
+    has_relief = energie_relief > float(cfg.plancher_bruit_relief)
+    is_obs = (has_spec_b6 | has_relief) & (~is_crease) & (~est_couronne_rasante)
+
     bins_obs = np.count_nonzero(cnt[:, :6], axis=1).astype(np.float64) / 6.0
     observabilite = np.where(
-        is_crease,
+        is_crease | est_couronne_rasante,
         0.0,
         np.clip((0.30 + 0.70 * bins_obs) * (1.0 - 0.5 * occ_r) * (1.0 - 0.3 * graz_r), 0.0, 1.0),
     ).astype(np.float32)
-    score_cavite = np.clip(0.6 * occ_r + 0.4 * graz_r, 0.0, 1.0).astype(np.float32)
 
     spec_rms = np.sqrt(
         np.divide(accum.acc_spec_rms_sum, np.maximum(accum.acc_spec_rms_cnt, 1), out=np.zeros(R), where=accum.acc_spec_rms_cnt > 0)
@@ -1001,7 +1071,8 @@ def finaliser_descripteurs_regions(accum: AccumulateurDescripteurs) -> Descripte
         "s1": s1.astype(np.float32),
         "s2": s2.astype(np.float32),
         "cnt": cnt.astype(np.int32),
-        "cs1": accum.cs1.astype(np.float32),
+        "cs1": cs1_centered.astype(np.float32),
+        "cs1_centered": True,
         "cs2": accum.cs2.astype(np.float32),
         "ccnt": ccnt.astype(np.int32),
         "chroma_valid_q14": chroma_valid_q14.astype(np.int8),
@@ -1013,8 +1084,13 @@ def finaliser_descripteurs_regions(accum: AccumulateurDescripteurs) -> Descripte
         "has_relief_obs": has_relief_obs,
         "surf_comp": accum.surf_comp.astype(np.int32),
         "mean_dg": accum.mean_dg.astype(np.float32),
+        "max_dg": accum.max_dg.astype(np.float32),
         "dg_edges": accum.dg_edges.astype(np.float32),
+        "nv_mean": nv_mean,
+        "rho_raw_lum": rho_raw_lum,
         "spec_resid_rms": spec_rms,
+        "c_scale_rig": float(cfg.c_scale_rig),
+        "c_tint_scene": c_tint_scene.astype(np.float32),
         "c_illum": np.asarray(cfg.c_illum_rig, dtype=np.float32),
         "c_illum_est": c_illum_est,
         "c_illum_cnt": int(accum.illum_cnt),

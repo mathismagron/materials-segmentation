@@ -44,6 +44,7 @@ class ParametresCalibration:
     """Parametres physiques E002 calibres hors banc sur rock + spheres."""
 
     c_illum_rig: tuple[float, float, float] = (1.0, 1.0, 1.0)
+    c_scale_rig: float = 1.0
     plancher_bruit_spec: float = 0.004
     plancher_bruit_relief: float = 0.012
     plancher_bandes_relief: tuple[float, ...] = (0.0, 0.0, 0.0, 0.0)
@@ -73,6 +74,7 @@ class ParametresCalibration:
             knee_scale=b.knee_scale,
             chroma_deadzone=b.chroma_deadzone,
             c_illum_rig=self.c_illum_rig,
+            c_scale_rig=self.c_scale_rig,
             echelle_f0=self.echelle_f0,
             plancher_bruit_spec=self.plancher_bruit_spec,
             plancher_bruit_relief=self.plancher_bruit_relief,
@@ -122,6 +124,7 @@ def calibrer_hors_banc(
         bruits_relief: list[float] = []
         d_nulls: list[float] = []
         c_illum_rig = (1.0, 1.0, 1.0)
+        c_scale_vals: list[float] = []
         core_lamb: dict[str, np.ndarray] | None = None
         core_spec: dict[str, np.ndarray] | None = None
 
@@ -149,11 +152,17 @@ def calibrer_hors_banc(
                     "bin_w": st["bin_w"],
                 }
 
-            # 2) Plancher bruit speculaire (`rock`, `lambertian`)
+            # 2) Plancher bruit speculaire + echelle radiometrique scalaire `c_scale_rig` (`rock`, `lambertian`)
             if "lambertian" in nom_l or nom_l == "rock":
                 s_res = desc.diagnostics.get("spec_resid_rms")
                 if isinstance(s_res, np.ndarray) and s_res.size == desc.n_regions:
                     bruits_spec.append(float(np.percentile(s_res[coeur], 90.0)))
+                rrl = desc.diagnostics.get("rho_raw_lum")
+                if isinstance(rrl, np.ndarray) and rrl.size == desc.n_regions and "lambertian" in nom_l:
+                    vals_r = rrl[coeur]
+                    vals_r = vals_r[vals_r > 1e-4]
+                    if vals_r.size:
+                        c_scale_vals.append(float(np.clip(float(np.median(vals_r)) * np.pi / 0.55, 0.2, 20.0)))
                 if "lambertian" in nom_l:
                     core_lamb = {
                         "s1": st["s1"][coeur].sum(axis=0),
@@ -190,10 +199,12 @@ def calibrer_hors_banc(
             )
 
         d_null = float(np.median(d_nulls)) if d_nulls else 0.22
-        tau_merge = float(max(1.40 * d_null, 0.18 * sep_sp, 0.42))
+        c_scale_rig = float(np.clip(float(np.median(c_scale_vals)), 0.2, 20.0)) if c_scale_vals else 1.0
+        tau_merge = float(max(1.45 * d_null, 0.20 * sep_sp, 0.34))
 
         return ParametresCalibration(
             c_illum_rig=c_illum_rig,
+            c_scale_rig=c_scale_rig,
             plancher_bruit_spec=plancher_spec,
             plancher_bruit_relief=plancher_rel,
             plancher_bandes_relief=(0.0, 0.0, 0.0, 0.0),
@@ -207,6 +218,7 @@ def calibrer_hors_banc(
             scenes_utilisees=tuple(sorted(jeux_calibration.keys())),
             details={
                 "c_illum_rig": list(c_illum_rig),
+                "c_scale_rig": c_scale_rig,
                 "bruits_spec_obs": bruits_spec,
                 "bruits_relief_obs": bruits_relief,
                 "d_null_q95_obs": d_nulls,
