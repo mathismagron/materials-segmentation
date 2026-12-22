@@ -102,6 +102,7 @@ class ConfigSolveur:
     plancher_alb_diffusion: float = 0.12
     raffiner_corridor_px: bool = True
     corridor_mm: float = 3.0
+    regions_par_morceau: int = 0  # E020 : 0 compare les profils moyens, 40 la mediane des scores entre morceaux
 
 
 @dataclass

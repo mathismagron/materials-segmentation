@@ -548,6 +548,55 @@ def _sommes_vers_donnees_regions(
     return d_pool, z_norm
 
 
+def _couper_en_morceaux(donnees: DonneesRegions, labels: np.ndarray, taille: int) -> tuple[np.ndarray, np.ndarray]:
+    """Coupe chaque groupe en deux, de proche en proche, jusqu'a `taille` regions voisines en position et en orientation.
+
+    Renvoie le morceau de chaque region (-1 si `labels < 0`) et le groupe de chaque morceau.
+    """
+    morceau = np.full(len(labels), -1, dtype=np.int64)
+    groupe: list[int] = []
+    for g in np.unique(labels[labels >= 0]):
+        pile = [np.flatnonzero(labels == g)]
+        while pile:
+            q = pile.pop()
+            if len(q) <= taille:
+                morceau[q] = len(groupe)
+                groupe.append(int(g))
+                continue
+            c = donnees.centres_3d[q]
+            x = np.concatenate([c / max(float(np.ptp(c, axis=0).max()), 1e-6), donnees.normales_moy[q]], axis=1)
+            ordre = np.argsort(x[:, int(x.std(axis=0).argmax())], kind="stable")
+            pile += [q[ordre[: len(q) // 2]], q[ordre[len(q) // 2 :]]]
+    return morceau, np.asarray(groupe, dtype=np.int64)
+
+
+def _mediane_ponderee(valeurs: np.ndarray, poids: np.ndarray) -> float:
+    ordre = np.argsort(valeurs, axis=None)
+    cumul = np.cumsum(poids.ravel()[ordre])
+    return float(valeurs.ravel()[ordre[int(np.searchsorted(cumul, 0.5 * cumul[-1]))]])
+
+
+@torch.no_grad()
+def _scores_morceaux(
+    modele: RegionPhysGNN, donnees: DonneesRegions, morceau: np.ndarray, n: int, device: torch.device | str,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Score non local entre tous les morceaux `[n, n]`, puis surface de chaque morceau."""
+    ok = morceau >= 0
+    lab = np.where(ok, morceau, n)
+    sommes = _construire_sommes_clusters(donnees, lab, n + 1, np.zeros((donnees.n_regions, 1)))
+    d_m, _ = _sommes_vers_donnees_regions(sommes, np.arange(n), donnees, cap_px=30.0)
+    ep = donnees_vers_entrees_torch(d_m, device=device)
+    h, z = modele.encoder_local(ep["bin_feat"], ep["bin_obs"], ep["reg_feat"])
+    P = np.zeros((n, n), dtype=np.float32)
+    ia, ib = np.triu_indices(n, k=1)
+    for s0 in range(0, len(ia), 16384):
+        a, b = ia[s0 : s0 + 16384], ib[s0 : s0 + 16384]
+        ta, tb = torch.from_numpy(a).to(device), torch.from_numpy(b).to(device)
+        f = calculer_features_paires(ep["stats"], ta, tb, inclure_geo=False)
+        P[a, b] = P[b, a] = torch.sigmoid(modele.scorer_paires_non_locales(h[ta], z[ta], h[tb], z[tb], f)).cpu().numpy()
+    return P, sommes["px"][:n]
+
+
 @torch.no_grad()
 def _rag2_non_local(
     modele: RegionPhysGNN,
@@ -674,12 +723,23 @@ def _rag2_non_local(
         ep_m = donnees_vers_entrees_torch(d_m0, device=device)
         h_m, zp_m = modele.encoder_local(ep_m["bin_feat"], ep_m["bin_obs"], ep_m["reg_feat"])
         stats_m = {k: v.clone() if isinstance(v, torch.Tensor) else v for k, v in ep_m["stats"].items()}
+        morceaux_m: list[np.ndarray] | None = None
+        if cfg.regions_par_morceau > 0:
+            morceau, groupe = _couper_en_morceaux(donnees, orig_to_m[lab], cfg.regions_par_morceau)
+            P_mc, px_mc = _scores_morceaux(modele, donnees, morceau, len(groupe), device)
+            morceaux_m = [np.flatnonzero(groupe == m) for m in range(M)]
 
         def _scorer_paires_idx(ia: np.ndarray, ib: np.ndarray, d_cur: DonneesRegions | None = None) -> np.ndarray:
             if len(ia) == 0:
                 return np.zeros(0, dtype=np.float64)
             p_nl_list = []
-            for s0 in range(0, len(ia), 4096):
+            if morceaux_m is not None:
+                # Mediane sur les morceaux : quelques regions d'une autre matiere ne parlent plus pour tout le groupe (E020).
+                p_nl_list = [np.array([
+                    _mediane_ponderee(P_mc[np.ix_(morceaux_m[a], morceaux_m[b])], np.outer(px_mc[morceaux_m[a]], px_mc[morceaux_m[b]]))
+                    for a, b in zip(ia.tolist(), ib.tolist())
+                ])]
+            for s0 in range(0, len(ia) if morceaux_m is None else 0, 4096):
                 ua = torch.from_numpy(ia[s0 : s0 + 4096]).to(device=device, dtype=torch.long)
                 vb = torch.from_numpy(ib[s0 : s0 + 4096]).to(device=device, dtype=torch.long)
                 phys_p = calculer_features_paires(stats_m, ua, vb, inclure_geo=False)
@@ -720,6 +780,8 @@ def _rag2_non_local(
             # Fusionner mb dans ma en O(1)
             actif[mb] = False
             parent_m[mb] = ma
+            if morceaux_m is not None:
+                morceaux_m[ma] = np.concatenate([morceaux_m[ma], morceaux_m[mb]])
             S[mb, :] = np.inf
             S[:, mb] = np.inf
 
