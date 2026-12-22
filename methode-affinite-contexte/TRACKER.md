@@ -297,7 +297,14 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
   Sinon la piste est abandonnée sans toucher au banc.
 - **Étape 2** : calage sur `rock` et les sphères, puis une seule porte complète. Adoptée si aucun critère atteint du bilan n'est
   perdu et si `banc_poses` et la moyenne réaliste ne baissent pas.
-- **Résultat** : à venir.
+- **Commandes** : `python -m affinite_contexte.regions generer runs/final/poids.pt runs/regions <graine> 500` en cinq
+  processus, puis `... apprendre runs/regions runs/arbitre.pt --epoques 10`. Code au commit `9745892`, retiré ensuite.
+- **Résultat** (860 scènes simulées, dont 570 pour apprendre, 86 pour choisir et 172 pour juger) : ARI de **0,759** avec
+  le second étage contre **0,786** sans, K exact 0,663 contre 0,645. Avec plus d'époques, la perte d'apprentissage
+  baisse mais l'ARI de validation ne remonte pas.
+- **Conclusion** : **hypothèse réfutée** à cette échelle, piste abandonnée à l'étape 1 sans toucher au banc. Le petit
+  réseau apprend par cœur quelques centaines de scènes. La même idée est reprise en E015 dans la perte du réseau
+  principal, qui voit une infinité de scènes.
 
 ### E014. Moyenne des poids de t10 et t11
 
