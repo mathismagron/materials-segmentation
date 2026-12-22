@@ -585,6 +585,32 @@ Mesures fixées avant le calcul.
 Adoption si, dans le régime B, l'ARI moyen gagne au moins 0,05, si aucun témoin de plus ne se divise et si aucune scène
 ne perd plus de 0,02 d'ARI moyen. Un gain dans le seul régime A viendrait du nombre d'images et ne suffirait pas.
 
+Résultats, méthode figée au commit `db7be66`. Dans le régime A, deux choix ont été faits en regardant les scores,
+l'affinage des bords au pixel et la règle des deux poses. Le régime B n'a servi à aucun choix.
+
+| Régime | Cas | ARI | mSym | F1 à 1 px | K exacts | Témoins |
+|---|---:|---:|---:|---:|---:|---:|
+| A, cartes d'E012, sans `moka_pot` | 42 | 0,836 → 0,912 | 0,885 → 0,941 | 0,788 → 0,876 | 39 → 42 | 20/22 → 22/22 |
+| B, huit images en tout, cibles 0 à 60 | 49 | 0,633 → 0,673 | 0,748 → 0,792 | 0,565 → 0,620 | 34 → 35 | 21/22 → 22/22 |
+
+**Critère non rempli, pas d'adoption.** Le gain en B est de 0,040 pour 0,05 demandé, et deux scènes régressent, `s02c`
+(0,154 à 0,000) et `moka_pot` (0,236 à 0,103). Les autres montent, `s01` de 0,548 à 0,679, `s02b` de 0,710 à 0,966 et `s03`
+de 0,851 à 0,987. Cause relevée sur `s02c`. Une pose qui n'a rien mesuré près du reflet rend un seul groupe, et ce vote
+pour compte autant que celui d'une pose qui a vu la bande. Réunir des cartes finies perd cette information.
+Constat à garder. L'accord entre les cartes de deux poses, mesuré sans la vérité, est plus bas avec micro-pentes que sans
+sur les six scènes d8 essayées (`s04`, 0,03 contre 0,51), là où elles dégradent l'ARI (E013).
+
+### E016. Un seul graphe de régions pour tout l'objet
+
+2026-12-22, Mathis, branche `exp/E015-decision-3d`, à la suite d'E015.
+Question. Réunir les mesures au lieu des cartes évite-t-il les régressions d'E015 ? Le réseau V4.5, sans réentraînement,
+reçoit un graphe de régions de toute la surface vue. Chaque région réunit les mesures de toutes les images.
+Mêmes réglages et mêmes seuils que la chaîne actuelle, sans l'étage physique. Un seul partage par objet, puis reprojection.
+
+Mesure fixée avant le calcul. Régime B d'E015, mêmes huit images, mêmes 49 cas, référence pose par pose de 0,633.
+Mêmes critères. Gain d'au moins 0,05 d'ARI moyen, aucun témoin perdu, aucune scène à plus de 0,02 sous la référence.
+Ensuite seulement, effet du nombre d'images, avec 24 poses réparties autour de l'objet.
+
 ## Bibliographie
 
 - [x] Grady (2006), *Random Walks for Image Segmentation*, IEEE TPAMI : diffusion harmonique exacte sur graphe a partir d'ancres certifiees, principe du maximum et solution globale unique.

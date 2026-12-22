@@ -26,27 +26,31 @@ def _jeu_tier(objet: str) -> tuple[str, str]:
     return _CONNUES.get(objet, (BANC_DEFAUT, "d8"))
 
 
-def _regions(cache: Path, objet: str, mode: str, echelle, pose: int = 0, micro: bool = False, source=None, poses=None):
+def _regions(cache: Path, objet: str, mode: str, echelle, pose: int = 0, micro: bool = False, source=None, poses=None,
+             recol: str | None = None):
     from hybride_unifie.gnn.photometrie import extraire_regions_multi_vues_modes
     from hybride_unifie.gnn.types import ConfigPhotometrie
+    from hybride_unifie.recoloration import VERSION_P1
 
     jeu, tier = source or _jeu_tier(objet)
     if objet.startswith("sphere_"):
         # Les sphères sont lisses, elles gardent leurs mesures ordinaires comme dans `champion`.
         jeu, objet, micro = "spheres", objet.split("_", 1)[1], False
     cfg = ConfigPhotometrie(taille_region_mm=1.4 if tier == "d8" else 2.0, mode_decoupage=mode, echelle_rvb=echelle,
-                            calculer_micro_pentes=micro)
-    cle = f"{mode}_mr" if micro else mode
+                            calculer_micro_pentes=micro,
+                            recoloration_mode=f"{VERSION_P1}_{recol}" if recol else "defaut")
+    cle = (f"{mode}_mr" if micro else mode) + (f"_{recol}" if recol else "")
     return extraire_regions_multi_vues_modes(
         jeu, objet, [N_VUES], {cle: cfg}, tier=tier, pose_cible=pose, cache_dir=cache / "gnn", poses=poses,
     )[N_VUES, cle]
 
 
-def _surfels(cache: Path, objet: str, pose: int = 0, source=None, poses=None) -> dict:
+def _surfels(cache: Path, objet: str, pose: int = 0, source=None, poses=None, recol: str | None = None) -> dict:
     jeu, tier = source or _jeu_tier(objet)
-    chemin = cache / "m1" / f"{objet}_{tier}_v{N_VUES}{f'_p{pose}' if pose else ''}.npz"
+    chemin = cache / "m1" / f"{objet}_{tier}_v{N_VUES}{f'_p{pose}' if pose else ''}{f'_{recol}' if recol else ''}.npz"
     if not chemin.exists():
-        extraire_cache_scene(jeu, objet, tier, n_vues=N_VUES, pose_cible=pose, sortie_npz=chemin, poses=poses)
+        extraire_cache_scene(jeu, objet, tier, n_vues=N_VUES, pose_cible=pose, sortie_npz=chemin, poses=poses,
+                             recoloration_exr=recol)
     c = charger_cache_npz(chemin)
     if poses is not None and c["meta"]["poses"] != poses:
         raise ValueError(f"Cache {chemin} produit avec d'autres poses")
@@ -84,6 +88,7 @@ def predire(args) -> None:
     from hybride_unifie.fusion import fusionner_gnn_et_physique, raffiner_corridor_multivues_p1
     from hybride_unifie.gnn.solveur import segmenter_regions
     from hybride_unifie.gnn.types import ConfigSolveur
+    from hybride_unifie.recoloration import recolorer_exr
 
     torch.set_num_threads(args.fils)
     cal = json.loads((args.sortie / "calibration.json").read_text(encoding="utf-8"))
@@ -103,8 +108,9 @@ def predire(args) -> None:
             t0 = time.perf_counter()
             poses = [pose, *(p for p in args.poses_disponibles if p != pose)][:N_VUES] if args.poses_disponibles else None
             with GARDE_VERITE:
-                d = _regions(args.cache, objet, args.mode, echelle, pose, args.micro_pentes, source, poses)
-                cm = _surfels(args.cache, objet, pose, source, poses)
+                d = _regions(args.cache, objet, args.mode, echelle, pose, args.micro_pentes, source, poses,
+                             args.recoloration)
+                cm = _surfels(args.cache, objet, pose, source, poses, args.recoloration)
                 rm = resoudre_diffusion_certifiee(cm, cfg=cfg_m, c_illum_prior=prior)
                 rg = segmenter_regions(modele, d, cfg_g)
                 fusion, k, ajouts = fusionner_gnn_et_physique(rg.carte_pixels, rg.n_groupes, cm, rm, cfg_m, prior)
@@ -112,6 +118,8 @@ def predire(args) -> None:
                     fusion, d.masque, jeu, objet, tier, n_vues=N_VUES, gains_led=cm["gains_led"],
                     c_illum=np.asarray(rm["diagnostics"]["c_illum"], dtype=np.float32), cfg=cfg_m, pose_cible=pose,
                     poses=poses,
+                    recolor_fn=(lambda images, scene, q: recolorer_exr(images, scene.masque(q), args.recoloration))
+                    if args.recoloration else None,
                 )
                 if GARDE_VERITE.verite_open_count:
                     raise RuntimeError("Lecture de vérité pendant la prédiction")
@@ -169,6 +177,8 @@ def main() -> None:
     p.add_argument("--tier", default="d4", help="Résolution lue dans `--jeu`")
     p.add_argument("--poses-disponibles", type=int, nargs="+", help="Poses rendues, si toutes ne le sont pas")
     p.add_argument("--micro-pentes", action="store_true", help="Donner le relief fin au réseau (E013)")
+    p.add_argument("--recoloration", choices=("iso", "gains", "noniso3x"),
+                   help="Contrôle P1 sur les images, identique pour les trois étages")
     p.add_argument("--fusion-e004", action="store_true", help="Sans la preuve exigée des groupes ajoutés (E012)")
     p.add_argument("--fils", type=int, default=4)
     args = p.parse_args()
