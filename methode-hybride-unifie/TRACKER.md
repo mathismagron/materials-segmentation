@@ -766,6 +766,12 @@ reproduit le rendu à 15 % près (médiane) sur les pixels loin de toute autre p
 sur `s11` à `s14`, puis sans régression de plus de 0,01 d'ARI moyen sur les 42 cas du banc et 22 témoins sur 22.
 Budget : processeur seul, une demi-journée.
 
+Critère du correctif, ajouté le 2026-12-22 après le diagnostic et avant toute segmentation corrigée. Le correctif masque,
+dans le résumé d'un groupe, les tranches d'angle vues par moins de 25 % de sa surface, avec ou sans médiane des régions.
+Seuils recalibrés sur `rock` et les sphères. Sur les 28 cas d'E017 (régime A), gagner au moins 0,05 d'ARI moyen sans qu'une
+scène perde plus de 0,02. Puis les deux conditions déjà écrites sur le banc. `s11` à `s14` ont servi au diagnostic et au choix
+des 25 %, elles ne valident donc plus. Le contrôle final se fait sur `s09`, `s10` et `s15`, non utilisées ici.
+
 ## Bibliographie
 
 - [x] Grady (2006), *Random Walks for Image Segmentation*, IEEE TPAMI : diffusion harmonique exacte sur graphe a partir d'ancres certifiees, principe du maximum et solution globale unique.
