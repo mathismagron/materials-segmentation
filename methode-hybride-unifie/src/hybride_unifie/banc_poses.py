@@ -79,7 +79,8 @@ def calibrer(args) -> None:
             cfg_base=ConfigSolveur(poids_varpro=0.0, raffiner_corridor_px=False, regions_par_morceau=args.morceaux),
         )
         m1 = calibrer_hors_banc(*(_surfels(args.cache, o) for o in REFERENCES), cfg_base=ConfigDiffusion())
-    _ecrire_json(args.sortie / "calibration.json", {"mode": args.mode, "micro_pentes": args.micro_pentes, "morceaux": args.morceaux, "echelle_rvb": echelle, "gnn": gnn, "m1": m1})
+    _ecrire_json(args.sortie / "calibration.json", {"mode": args.mode, "micro_pentes": args.micro_pentes,
+                                                   "morceaux": args.morceaux, "echelle_rvb": echelle, "gnn": gnn, "m1": m1})
     print("tau réseau", gnn["tau_loc"], "tau physique", m1["tau_merge"], "tau ajout", seuil_ajout(m1), flush=True)
 
 
@@ -185,7 +186,7 @@ def main() -> None:
                    help="Contrôle P1 sur les images, identique pour les trois étages")
     p.add_argument("--fusion-e004", action="store_true", help="Sans la preuve exigée des groupes ajoutés (E012)")
     p.add_argument("--morceaux", type=int, default=0,
-                   help="Comparer deux groupes par la médiane entre morceaux de ce nombre de régions (E020 : 40)")
+                   help="Ôter du profil d'un groupe les morceaux de ce nombre de régions qui lui sont étrangers (E020 : 12)")
     p.add_argument("--fils", type=int, default=4)
     p.add_argument("--n-vues", type=int, default=N_VUES, help="Images lues par pose cible et par étage")
     args = p.parse_args()

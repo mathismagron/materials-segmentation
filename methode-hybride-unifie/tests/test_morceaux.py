@@ -1,10 +1,8 @@
 import numpy as np
 import pytest
-import torch
 
-from hybride_unifie.gnn.modele import RegionPhysGNN
-from hybride_unifie.gnn.solveur import _couper_en_morceaux, _mediane_ponderee, _scores_morceaux
-from hybride_unifie.gnn.types import DonneesRegions
+from hybride_unifie.gnn.solveur import _couper_en_morceaux, _mediane_ponderee, _retirer_intrus
+from hybride_unifie.gnn.types import ConfigSolveur, DonneesRegions
 
 
 @pytest.fixture
@@ -37,8 +35,25 @@ def test_quelques_intrus_ne_deplacent_pas_la_mediane():
     assert _mediane_ponderee(np.array([[0.1, 0.99]]), np.array([[1.0, 9.0]])) == pytest.approx(0.99)
 
 
-def test_les_scores_entre_morceaux_sont_symetriques(donnees):
-    morceau, groupe = _couper_en_morceaux(donnees, np.zeros(90, int), 20)
-    P, px = _scores_morceaux(RegionPhysGNN().eval(), donnees, morceau, len(groupe), "cpu")
-    assert np.array_equal(P, P.T) and px.sum() == pytest.approx(900)
-    assert ((P >= 0) & (P <= 1)).all()
+class _Juge:
+    """Remplace le réseau : deux morceaux diffèrent si leur reflet moyen diffère."""
+
+    def encoder_local(self, bin_feat, bin_obs, reg_feat):
+        x = bin_feat[:, :, 0].mean(1, keepdim=True)
+        return x, x
+
+    def scorer_paires_non_locales(self, ha, za, hb, zb, f):
+        return ((ha - hb).abs().squeeze(-1) - 0.5) * 50
+
+
+def test_les_intrus_sont_otes_du_profil_et_un_groupe_pur_est_intact(donnees):
+    lab = np.repeat([0, 1], 45)
+    donnees.exces_brut_rvb[:] = 0.05
+    cfg = ConfigSolveur(regions_par_morceau=5)
+    assert _retirer_intrus(_Juge(), donnees, lab, cfg, "cpu") is donnees
+    # Cinq régions voisines d'une autre matière dans le groupe 0, isolées pour former un morceau.
+    donnees.centres_3d[:5] = 100.0
+    donnees.exces_brut_rvb[:5] = 5.0
+    d = _retirer_intrus(_Juge(), donnees, lab, cfg, "cpu")
+    assert d.poids_ang[:5].sum() == 0
+    assert (d.poids_ang[45:] == donnees.poids_ang[45:]).all()

@@ -920,6 +920,26 @@ La taille de 40 vient du diagnostic d'E019 sur `s11` à `s14` et le banc, régim
 Critères, ceux d'E019 sans changement. Les lots de régime B et de micro-pentes n'ont pas servi au diagnostic, ils comptent
 donc davantage. Contrôle de sensibilité à titre indicatif : morceaux de 20 et 80. Budget : ce PC, une heure.
 
+Essai 1, la médiane, **rejeté** (commit `2fa36ed`). ARI du réseau seul.
+
+| Lot | Départ | Médiane, 40 |
+|---|---:|---:|
+| `s11` à `s14`, régime A, 27 cas | 0,548 | 0,626 |
+| `s11` à `s14`, régime B, 32 cas | 0,602 | 0,641 |
+| Micro-pentes, 24 cas | 0,538 | 0,555 |
+| Banc, régime A, 42 cas | 0,733 | 0,576, `s07` 0,995 → 0,132 |
+| Banc, régime B, 47 cas | 0,531 | 0,387, `s07` 0,853 → 0,000 |
+
+Dans `s07`, le rebord et l'extérieur sont deux groupes purs. Leur différence n'apparaît que dans les rares morceaux vus près
+du reflet. La moyenne la garde (0,91), la médiane l'efface (0,04). La minorité est donc parfois un intrus, parfois la seule preuve.
+
+Essai 2, **dernier de cette fiche**, écrit avant toute segmentation. Un intrus ne ressemble pas au reste de son propre groupe.
+Avant l'étape non locale, chaque groupe est coupé en morceaux de 12 régions. Un morceau dont le score médian avec les autres
+morceaux du même groupe atteint 0,5 ne compte plus dans le profil moyen. Si moins de la moitié de la surface reste, le groupe n'est pas
+touché. Le reste ne change pas, un groupe jugé cohérent garde donc exactement son profil. Taille et seuil choisis parmi neuf couples
+sur les paires de `s11` à `s14` et du banc, régime A. AUC des groupes locaux de 0,809 à 0,848 en réaliste, 0,966 inchangée
+sur le banc, aucune fusion à tort sur `s07`. Mêmes critères que l'essai 1.
+
 ## Bibliographie
 
 - [x] Grady (2006), *Random Walks for Image Segmentation*, IEEE TPAMI : diffusion harmonique exacte sur graphe a partir d'ancres certifiees, principe du maximum et solution globale unique.

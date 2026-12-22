@@ -577,24 +577,48 @@ def _mediane_ponderee(valeurs: np.ndarray, poids: np.ndarray) -> float:
 
 
 @torch.no_grad()
-def _scores_morceaux(
-    modele: RegionPhysGNN, donnees: DonneesRegions, morceau: np.ndarray, n: int, device: torch.device | str,
-) -> tuple[np.ndarray, np.ndarray]:
-    """Score non local entre tous les morceaux `[n, n]`, puis surface de chaque morceau."""
-    ok = morceau >= 0
-    lab = np.where(ok, morceau, n)
-    sommes = _construire_sommes_clusters(donnees, lab, n + 1, np.zeros((donnees.n_regions, 1)))
+def _retirer_intrus(
+    modele: RegionPhysGNN, donnees: DonneesRegions, labels: np.ndarray, cfg: ConfigSolveur, device: torch.device | str,
+) -> DonneesRegions:
+    """Ote du profil des groupes les morceaux que le reseau juge differents du reste de leur propre groupe (E020).
+
+    Sans cela, quelques regions d'une autre matiere remplissent les tranches d'angle ou le groupe n'est presque pas vu.
+    Les etiquettes ne changent pas, et un groupe coherent garde exactement son profil.
+    """
+    morceau, groupe = _couper_en_morceaux(donnees, labels, cfg.regions_par_morceau)
+    n = len(groupe)
+    sommes = _construire_sommes_clusters(donnees, morceau, n, np.zeros((donnees.n_regions, 1)))
     d_m, _ = _sommes_vers_donnees_regions(sommes, np.arange(n), donnees, cap_px=30.0)
     ep = donnees_vers_entrees_torch(d_m, device=device)
     h, z = modele.encoder_local(ep["bin_feat"], ep["bin_obs"], ep["reg_feat"])
-    P = np.zeros((n, n), dtype=np.float32)
-    ia, ib = np.triu_indices(n, k=1)
-    for s0 in range(0, len(ia), 16384):
-        a, b = ia[s0 : s0 + 16384], ib[s0 : s0 + 16384]
-        ta, tb = torch.from_numpy(a).to(device), torch.from_numpy(b).to(device)
-        f = calculer_features_paires(ep["stats"], ta, tb, inclure_geo=False)
-        P[a, b] = P[b, a] = torch.sigmoid(modele.scorer_paires_non_locales(h[ta], z[ta], h[tb], z[tb], f)).cpu().numpy()
-    return P, sommes["px"][:n]
+    surface = sommes["px"]
+    garde = np.ones(n, dtype=bool)
+    for g in np.unique(groupe):
+        q = np.flatnonzero(groupe == g)
+        if len(q) < 3:
+            continue
+        # Un echantillon regulier du groupe suffit a la mediane et borne le calcul sur les grands groupes.
+        temoins = q[:: max(1, len(q) // 200)]
+        ia, ib = np.repeat(q, len(temoins)), np.tile(temoins, len(q))
+        p = np.empty(len(ia), dtype=np.float64)
+        for s0 in range(0, len(ia), 16384):
+            a, b = (torch.from_numpy(x[s0 : s0 + 16384]).to(device) for x in (ia, ib))
+            f = calculer_features_paires(ep["stats"], a, b, inclure_geo=False)
+            p[s0 : s0 + 16384] = torch.sigmoid(modele.scorer_paires_non_locales(h[a], z[a], h[b], z[b], f)).cpu().numpy()
+        poids = np.where(ia == ib, 0.0, surface[ib])
+        for i, score, pds in zip(q, p.reshape(len(q), -1), poids.reshape(len(q), -1)):
+            garde[i] = _mediane_ponderee(score, pds) < cfg.seuil_intrus
+        if surface[q][garde[q]].sum() < 0.5 * surface[q].sum():
+            garde[q] = True
+    if garde.all():
+        return donnees
+    ok = garde[morceau]
+
+    def masquer(x: np.ndarray) -> np.ndarray:
+        return np.where(ok.reshape(-1, *[1] * (x.ndim - 1)), np.nan_to_num(x), 0).astype(x.dtype)
+
+    return replace(donnees, poids_ang=masquer(donnees.poids_ang), compte_ang=masquer(donnees.compte_ang),
+                   compte_sature=masquer(donnees.compte_sature), poids_chi=masquer(donnees.poids_chi))
 
 
 @torch.no_grad()
@@ -627,7 +651,8 @@ def _rag2_non_local(
     if K <= 1:
         return lab, 0.0
 
-    sommes_all = _construire_sommes_clusters(donnees, lab, K, z_reg)
+    source = _retirer_intrus(modele, donnees, lab, cfg, device) if cfg.regions_par_morceau > 0 else donnees
+    sommes_all = _construire_sommes_clusters(source, lab, K, z_reg)
     px_k = sommes_all["px"]
     tot_px = float(px_k.sum())
 
@@ -723,23 +748,12 @@ def _rag2_non_local(
         ep_m = donnees_vers_entrees_torch(d_m0, device=device)
         h_m, zp_m = modele.encoder_local(ep_m["bin_feat"], ep_m["bin_obs"], ep_m["reg_feat"])
         stats_m = {k: v.clone() if isinstance(v, torch.Tensor) else v for k, v in ep_m["stats"].items()}
-        morceaux_m: list[np.ndarray] | None = None
-        if cfg.regions_par_morceau > 0:
-            morceau, groupe = _couper_en_morceaux(donnees, orig_to_m[lab], cfg.regions_par_morceau)
-            P_mc, px_mc = _scores_morceaux(modele, donnees, morceau, len(groupe), device)
-            morceaux_m = [np.flatnonzero(groupe == m) for m in range(M)]
 
         def _scorer_paires_idx(ia: np.ndarray, ib: np.ndarray, d_cur: DonneesRegions | None = None) -> np.ndarray:
             if len(ia) == 0:
                 return np.zeros(0, dtype=np.float64)
             p_nl_list = []
-            if morceaux_m is not None:
-                # Mediane sur les morceaux : quelques regions d'une autre matiere ne parlent plus pour tout le groupe (E020).
-                p_nl_list = [np.array([
-                    _mediane_ponderee(P_mc[np.ix_(morceaux_m[a], morceaux_m[b])], np.outer(px_mc[morceaux_m[a]], px_mc[morceaux_m[b]]))
-                    for a, b in zip(ia.tolist(), ib.tolist())
-                ])]
-            for s0 in range(0, len(ia) if morceaux_m is None else 0, 4096):
+            for s0 in range(0, len(ia), 4096):
                 ua = torch.from_numpy(ia[s0 : s0 + 4096]).to(device=device, dtype=torch.long)
                 vb = torch.from_numpy(ib[s0 : s0 + 4096]).to(device=device, dtype=torch.long)
                 phys_p = calculer_features_paires(stats_m, ua, vb, inclure_geo=False)
@@ -780,8 +794,6 @@ def _rag2_non_local(
             # Fusionner mb dans ma en O(1)
             actif[mb] = False
             parent_m[mb] = ma
-            if morceaux_m is not None:
-                morceaux_m[ma] = np.concatenate([morceaux_m[ma], morceaux_m[mb]])
             S[mb, :] = np.inf
             S[:, mb] = np.inf
 
