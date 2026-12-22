@@ -53,14 +53,28 @@ Conformement a `AGENTS.md`, ce fichier suit les decisions, questions, sources bi
 ### E001 - Calibration hors banc et Fast Dev Gate (Tier 0 prioritaire)
 
 - **Date** : 2026-12-22
-- **Hypothese falsifiable** : La chaine complete 100 % CPU (`decoupage` log-residu centre + `descripteurs` Frisch-Waugh-Lovell/GGX NNLS/Q14/F1-4 + `solveur` graphe dual self-tuning/UCM/MDL) calibree uniquement sur `rock` + 2 spheres satisfait le Tier 0 sur donnees reelles et synthetiques sans aucun NN ni VFM.
+- **Commit** : `15e21ab` (E001 initial sur `5b64fa3` arrete apres blocage `O(R*E)` dans `solveur.py`, `+0,77 $`, `14,19 $ -> 14,96 $` ; relance E001b apres passage `heapq` `O(E log E)` `14767ff`, `+0,77 $`, `14,93 $ -> 15,70 $`).
+- **Commande E001b** : `uv run --directory methode-spectral-physique --with modal python -u -m spectral_physique.modal_bench --mode fast-dev --run-id E001b --profile xelema --plafond-usd 27.0 --cal-vues 8`
+- **Hypothese falsifiable** : La chaine complete 100 % CPU (`decoupage` log-residu centre + `descripteurs` Frisch-Waugh-Lovell/GGX NNLS/Q14/F1-4 + `solveur` graphe dual self-tuning/UCM/MDL) calibree uniquement sur `rock` + 2 spheres satisfait le Tier 0 sans aucun NN ni VFM.
+- **Resultats E001b** (`verite_open_count == 0`, `Q16 == 1.0000`, `0` conteneur actif, `15m32s`) :
+  - Multi (5) : `ARI = 0.238`, `mIoU = 0.354`, `mSym = 0.198`, `F1@1 = 0.225`, `K exact = 0/5`.
+  - Homogenes `K=1` : `1/5` (`sphere_lamb=1/1`, `sphere_spec=3/1`, `rock=4/1 mIoU=0.987`, `s04=11/1`, `s06b=7/1`).
+  - `s09_relief` d4 : `K=3/4`, `ARI=0.491`, **`relief_iso IoU=0.953`** (le micro-relief O(2) fonctionne des le premier essai).
+  - `s15_tore_croisement` d4 : `K=6/3`, `ARI=0.525`, `cls3=0.937`, `iso |dARI|=0.0003`, `gains K=7/3 |dARI|=0.0155`, `noniso3x K=8/3 |dARI|=0.0128 |dmSym|=0.0780`.
+  - `s03_croisement` d8 : `K=4/3`, `ARI=0.046`, `iso |dARI|=0.0000`, `gains |dARI|=0.0418` (`ari_vs_orig=0.0019`), `noniso3x |dARI|=0.0437` (`ari_vs_orig=0.0034`).
+  - `moka_pot` d8 : `K=24/3`, `ARI=0.013`, `mSym=0.033`. `s12_montre` d4 : `K=24/4`, `ARI=0.116`, `mSym=0.036`.
+- **Conclusion / Fast-Fail** : Tier 0 **refute**. Cinq causes racines identifiees : (1) GGX-NNLS mal conditionne (`70 000x` sur `diag(A^T A)`) et extrapolation hors angles `theta_h` observes, (2) fuite `exr_v1` dans `score_metal` (usage de `a_lum_r` qui varie 3x en `noniso3x`) et dans `decoupage.py` (log-residu centre sensible au plafond `poids=1.25`), (3) absence d'exclusion des plis geometriques (`is_crease`), (4) absence de test de continuite de bande frontiere Q15, (5) coupe `if K <= 250_000:` desactivant le micro-relief sur grands masques `d4` (`s10`, `sneakers`).
+
+### E002 - Pivot tranches `theta_h` appariees, decalage rigide, Q15 continuite et diffusion harmonique unifiee
+
+- **Date** : 2026-12-22
+- **Hypothese falsifiable** : Remplacer GGX-NNLS par des profils d'exces speculaire non parametriques en tranches physiques `theta_h` appariees (`[0,2,4,7,11,16,22,29,37] deg`, `c_illum_rig` fige hors banc, decalage rigide `+-1.9 deg`), filtrer les plis geometriques `is_crease`, ajouter le test de continuite de bande frontiere Q15, unifier la diffusion harmonique de Dirichlet (`V=8` et `V=1`), debrider le micro-relief O(2) par chunks de `50 000` px et passer `decoupage.py` sur soustraction hors-reflet valide le **Tier 0 a 100 %** et ameliore fortement `s03`, `s15`, `moka_pot`, `s09` et `s12`.
+- **References** : Rusinkiewicz (1998), Grady (TPAMI 2006), Coifman & Lafon (ACHA 2006), Arbelaez et al. (TPAMI 2011).
 - **Criteres de reussite / refutation** :
-  - `verite_open_count == 0`, couverture Q16 = 100 %, 0 GPU, 0 NN/VFM.
-  - Homogenes `K = 1/1` (`ARI = 1,000`) : `rock` d8, `sphere_lambertian` d4, `sphere_specular` d4, `s04_facettes` d8, `s06b_rugosite_variable` d8.
-  - Vrai controle `exr_v1` (`iso`, `gains`, `noniso3x`) sur `s03_croisement` d8 et `s15_tore_croisement` d4 : `|Delta ARI| <= 0,015` et `K = 3/3`.
-  - Premieres mesures Tier 1 sur `moka_pot` p0, `s09_relief`, `s12_montre`.
-- **Budget** : <= `2,00 $` Modal CPU `xelema` (4 a 8 vCPU, 16 a 32 GiB RAM, 16 taches paralleles).
-- **Refutation / Fast-Fail** : si un seul critere Tier 0 echoue, arreter l'optimisation Tier 1 et diagnostiquer la fuite exacte (`decoupage` vs `descripteurs` vs `solveur`) avant E002.
+  - `verite_open_count == 0`, `Q16 == 1.0000`, `0` conteneur actif.
+  - Homogenes `K=1/1` : `5/5` (`rock`, `sphere_lamb`, `sphere_spec`, `s04_facettes`, `s06b_rugosite_variable`).
+  - `exr_v1` (`iso`, `gains`, `noniso3x`) sur `s03_croisement` d8 et `s15_tore_croisement` d4 : `|dARI| <= 0.015` et `K=3/3`.
+  - Budget : `<= 1.50 $` Modal CPU `xelema` (plafond dur `27.00 $`, actuel `15.70 $`).
 
 ## Journal
 
