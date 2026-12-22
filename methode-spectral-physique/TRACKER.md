@@ -68,13 +68,26 @@ Conformement a `AGENTS.md`, ce fichier suit les decisions, questions, sources bi
 ### E002 - Pivot tranches `theta_h` appariees, decalage rigide, Q15 continuite et diffusion harmonique unifiee
 
 - **Date** : 2026-12-22
-- **Hypothese falsifiable** : Remplacer GGX-NNLS par des profils d'exces speculaire non parametriques en tranches physiques `theta_h` appariees (`[0,2,4,7,11,16,22,29,37] deg`, `c_illum_rig` fige hors banc, decalage rigide `+-1.9 deg`), filtrer les plis geometriques `is_crease`, ajouter le test de continuite de bande frontiere Q15, unifier la diffusion harmonique de Dirichlet (`V=8` et `V=1`), debrider le micro-relief O(2) par chunks de `50 000` px et passer `decoupage.py` sur soustraction hors-reflet valide le **Tier 0 a 100 %** et ameliore fortement `s03`, `s15`, `moka_pot`, `s09` et `s12`.
-- **References** : Rusinkiewicz (1998), Grady (TPAMI 2006), Coifman & Lafon (ACHA 2006), Arbelaez et al. (TPAMI 2011).
-- **Criteres de reussite / refutation** :
-  - `verite_open_count == 0`, `Q16 == 1.0000`, `0` conteneur actif.
-  - Homogenes `K=1/1` : `5/5` (`rock`, `sphere_lamb`, `sphere_spec`, `s04_facettes`, `s06b_rugosite_variable`).
-  - `exr_v1` (`iso`, `gains`, `noniso3x`) sur `s03_croisement` d8 et `s15_tore_croisement` d4 : `|dARI| <= 0.015` et `K=3/3`.
-  - Budget : `<= 1.50 $` Modal CPU `xelema` (plafond dur `27.00 $`, actuel `15.70 $`).
+- **Commit** : `285f669` (`778e81c` decoupage E002 + `dee9aec` solveur E002)
+- **Commande** : `uv run --directory methode-spectral-physique --with modal python -u -m spectral_physique.modal_bench --mode fast-dev --run-id E002 --profile xelema --plafond-usd 27.0 --cal-vues 8`
+- **Cout Modal `xelema`** : `15.49 $ -> 15.93 $` (`+0.44 $`, relecture `15.84 $`, `9m02s`, `0` conteneur actif).
+- **Resultats E002 vs E001b** (`verite_open_count == 0`, `Q16 == 1.0000`) :
+  - Multi (5) : **`ARI 0.238 -> 0.485`**, **`mIoU 0.354 -> 0.580`**, **`mSym 0.198 -> 0.422`**, **`F1@1 0.225 -> 0.353`**, `K exact = 1/5` (`0/5`).
+  - `s03_croisement` d8 : **`K=3/3`**, **`ARI=0.839`**, **`mSym=0.793`**, **`F1@1=0.626`** (vs `0.046`). `exr_v1` : `iso K=6/3 |dARI|=0.0599`, `gains K=6/3 |dARI|=0.0436`, `noniso3x K=7/3 |dARI|=0.1833`.
+  - `s09_relief` d4 : **`K=3/4`**, **`ARI=0.538`** (bat GNN V4.5 `0.502` sans NN ni VFM), `cls3=0.955`, `cls4=0.200`.
+  - `s15_tore_croisement` d4 : `K=4/3`, **`ARI=0.692`**, **`mIoU=0.811`**, `cls3=0.987`. `exr_v1` : `iso K=7/3 |dARI|=0.0296`, `gains K=5/3 ARI=0.842 |dARI|=0.1503`, `noniso3x K=5/3 ARI=0.746 |dARI|=0.0542`.
+  - `moka_pot` d8 : `K 24->10`, `ARI=0.196`, `mIoU=0.526` (`alu=0.869`, `laiton=0.544`, `plast=0.166`).
+  - `s12_montre` d4 : `K 24->14`, `ARI=0.161`, `F1@1=0.412`.
+  - Homogenes `K=1` : `1/5` (`sphere_lamb=1/1`, `sphere_spec=2/1`, `s06b=2/1 mIoU=0.809`, `s04=3/1 mIoU=0.891`, `rock=4/1 mIoU=0.976`).
+  - Decoupage reel `s15_tore_croisement` d4 : `iso ARI=1.0000`, `gains ARI=0.9858`, `noniso3x ARI=0.9710` (vs `0.935 / 0.800 / 0.657`).
+- **Conclusion** : Bond majeur (`2,04x` ARI, `2,13x` mSym, `-48 %` temps), mais 4 defauts residuels bloquent Tier 0 et `moka_pot` : (1) absence de `c_scale_rig` scalaire, (2) brisure de symetrie `S_3` par `c_illum_rig` MARTINE dans Q14 sur Blender, (3) `DG_CREASE=0.045` excluant la poignee courbe de `moka_pot`, (4) micro-relief non lisse 1-anneau + `_elargir_2_anneaux` limite a 1 passe (`range(1)`).
+
+### E003 - Normalisation scalaire `c_scale_rig`, Q14 `S_3`-invariante, plis `0.12`, lissage micro-relief 1-anneau et Q15 2 anneaux
+
+- **Date** : 2026-12-22
+- **Hypothese falsifiable** : Normaliser `R_obs` par le scalaire hors-banc `c_scale_rig`, estimer la teinte illuminant `c_tint_scene` de facon `S_3`-equivariante depuis les reflets neutres de la scene (pour Q14 uniquement, `deadzone=0.36`, `>=3` LED), passer `is_crease` a `mean_dg > 0.12` + `beta_geom = 14.0`, exclure la couronne rasante extreme (`nv < 0.28` ou `cav > 0.50`) de Stage 1, lisser le micro-relief sur 1 anneau lisse (`dg < 0.073`) et corriger `_elargir_2_anneaux` (`range(2)`) valide **100 % Tier 0** (`5/5 K=1/1`, `exr_v1 |dARI| <= 0.015` `K=3/3` sur `s03` et `s15`), separe la poignee de `moka_pot` et remplit `s09_relief cls4`.
+- **Budget** : `<= 1.00 $` Modal CPU `xelema` (actuel `15.93 $ / 27.00 $`).
+- **Criteres** : validation locale `d8` obligatoire (`rock`, `s04`, `s06b`, `s03+exr_v1`, `moka_pot`) puis E003 Fast Dev Gate Modal CPU `xelema`. Si Tier 0 vert, lancement immediat `s09..s15` et push de survie sur `origin/methode/spectral-physique`.
 
 ## Journal
 
