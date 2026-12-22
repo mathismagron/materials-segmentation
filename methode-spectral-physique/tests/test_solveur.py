@@ -675,3 +675,79 @@ def test_integration_bout_en_bout_scene_data_v1_v8_et_exr_v1(monkeypatch: pytest
     assert appels == [("sphere", "lambertian", 4), ("sphere", "specular", 4)]
 
 
+def test_performance_grand_graphe_et_calibration_robuste_e001() -> None:
+    """Test de non-regression E001 : R=3000 regions / ~6000 aretes en < 3s + calibration non saturee."""
+    import time
+    from spectral_physique.types import DescripteursRegions
+
+    rng = np.random.default_rng(2026)
+    dec, _, _ = _generer_grille_regions(50, 60, taille=1)
+    R = dec.n_regions
+    assert R == 3000
+
+    # Deux materiaux bien separes avec bruit modere
+    est_mat2 = (np.arange(R) % 60) >= 30
+    prof = np.zeros((R, 9), dtype=np.float32)
+    prof[~est_mat2, 4] = 1.0
+    prof[est_mat2, 2] = 1.0
+    f0 = np.where(est_mat2, 0.72, 0.0) + rng.normal(0.0, 0.01, R)
+    f0 = np.clip(f0, 0.0, 1.0).astype(np.float32)
+    alpha = np.where(est_mat2, 0.14, 0.55).astype(np.float32)
+    chroma = np.where(est_mat2[:, None], [0.50, 0.38, 0.12], [1 / 3, 1 / 3, 1 / 3]).astype(np.float32)
+    metal = np.where(est_mat2, 0.90, 0.0).astype(np.float32)
+    desc = DescripteursRegions(
+        n_regions=R,
+        profil_speculaire=prof,
+        energie_speculaire=f0,
+        rugosite_effective=alpha,
+        chroma_speculaire=chroma,
+        score_metallique=metal,
+        relief_spectral=np.zeros((R, 7), dtype=np.float32),
+        energie_relief=np.zeros(R, dtype=np.float32),
+        observabilite=np.full(R, 0.85, dtype=np.float32),
+        score_cavite=np.zeros(R, dtype=np.float32),
+        diagnostics={"chroma_conf": np.where(est_mat2, 0.9, 0.0).astype(np.float32)},
+    )
+
+    t0 = time.perf_counter()
+    res = resoudre_segmentation(dec, desc, ConfigSolveur())
+    dt = time.perf_counter() - t0
+    assert dt < 3.0, f"Solveur trop lent sur R=3000 : {dt:.2f}s"
+    assert res.k_pred == 2
+    assert res.couverture_masque == 1.0
+
+    # Calibration robuste type E001 : une sphere speculaire avec bordure bruitee ne doit pas saturer les plafonds
+    d_lamb = DescripteursRegions(
+        n_regions=R,
+        profil_speculaire=np.zeros((R, 9), dtype=np.float32),
+        energie_speculaire=np.zeros(R, dtype=np.float32),
+        rugosite_effective=np.full(R, 0.65, dtype=np.float32),
+        chroma_speculaire=np.full((R, 3), 1 / 3, dtype=np.float32),
+        score_metallique=np.zeros(R, dtype=np.float32),
+        relief_spectral=np.full((R, 7), 0.5, dtype=np.float32),  # normalise, NE DOIT PAS polluer plancher_bandes_relief
+        energie_relief=np.full(R, 0.01, dtype=np.float32),
+        observabilite=np.full(R, 0.85, dtype=np.float32),
+        score_cavite=np.zeros(R, dtype=np.float32),
+        diagnostics={"spec_resid_rms": np.full(R, 0.002, dtype=np.float32)},
+    )
+    d_spec = DescripteursRegions(
+        n_regions=R,
+        profil_speculaire=prof.copy(),
+        energie_speculaire=np.where((np.arange(R) % 60) < 5, 0.80, 0.04).astype(np.float32),
+        rugosite_effective=np.full(R, 0.14, dtype=np.float32),
+        chroma_speculaire=np.full((R, 3), 1 / 3, dtype=np.float32),
+        score_metallique=np.full(R, 0.9, dtype=np.float32),
+        relief_spectral=np.full((R, 7), 0.4, dtype=np.float32),
+        energie_relief=np.full(R, 0.005, dtype=np.float32),
+        observabilite=np.where((np.arange(R) % 60) < 5, 0.20, 0.85).astype(np.float32),
+        score_cavite=np.where((np.arange(R) % 60) < 5, 0.70, 0.10).astype(np.float32),
+        diagnostics={"chroma_conf": np.full(R, 0.9, dtype=np.float32)},
+    )
+    cal = calibrer_hors_banc({"rock": (dec, d_lamb), "sphere_lambertian": (dec, d_lamb), "sphere_specular": (dec, d_spec)})
+    assert cal.plancher_bandes_relief == (0.0, 0.0, 0.0, 0.0)
+    assert cal.tau_fusion < 0.42
+    assert cal.tau_homogeneite < 0.30
+    assert cal.sigma_floor < 0.12
+
+
+

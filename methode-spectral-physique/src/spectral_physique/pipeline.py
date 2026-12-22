@@ -10,6 +10,7 @@ from __future__ import annotations
 import gc
 import os
 from pathlib import Path
+import time
 from typing import Any
 
 import numpy as np
@@ -198,6 +199,7 @@ def extraire_decoupage_et_descripteurs_scene_data(
     pose_c = int(poses_eff[0])
 
     # 1) Decoupage invariant exr_v1 + lancer embreex + mesures de la pose cible
+    t_et0 = time.perf_counter()
     dec, geom = mod_dec.decouper_scene(
         scene,
         pose_cible=pose_c,
@@ -206,6 +208,7 @@ def extraire_decoupage_et_descripteurs_scene_data(
         config=cfg_dec,
         verifier_ombres=verifier_ombres,
     )
+    t_dec_only = time.perf_counter() - t_et0
     pts = geom["points"]
     n_geo = geom["normales"]
     hit_y = geom["hit_y"]
@@ -214,13 +217,17 @@ def extraire_decoupage_et_descripteurs_scene_data(
     tab_cible = geom.pop("tab_pose_cible")
 
     # 2) Accumulation en streaming : pose cible (deja mesuree) puis vues secondaires liberees une par une
+    t_acc0 = time.perf_counter()
     accum = creer_accumulateurs_descripteurs(dec, cfg_desc)
     accumuler_depuis_tab_pose(accum, dec, tab_cible, n_geo, hit_y, hit_x, pas_mm=pas_mm)
     del tab_cible
     gc.collect()
+    t_desc_cible = time.perf_counter() - t_acc0
 
+    t_vues_sec = 0.0
     for pose_sec in poses_eff[1:]:
         p_s = int(pose_sec)
+        t_p0 = time.perf_counter()
         pile_sec, _, _ = io_scene.charger_pile_exr(
             scene,
             p_s,
@@ -252,8 +259,17 @@ def extraire_decoupage_et_descripteurs_scene_data(
             )
         del tab_sec, vis_sec, idx_sec
         gc.collect()
+        t_vues_sec += time.perf_counter() - t_p0
 
+    t_fin0 = time.perf_counter()
     desc = finaliser_descripteurs_regions(accum)
+    t_fin = time.perf_counter() - t_fin0
+    print(
+        f"[extract] {getattr(scene, 'objet', '?')} R={dec.n_regions} E={dec.aretes.shape[0]} "
+        f"vues={len(poses_eff)} | decoupage={t_dec_only:.2f}s desc_cible={t_desc_cible:.2f}s "
+        f"vues_sec={t_vues_sec:.2f}s finalise={t_fin:.2f}s",
+        flush=True,
+    )
     return dec, desc, poses_eff
 
 
@@ -304,10 +320,14 @@ def segmenter_scene_spec(
 
     GARDE_VERITE.reset()
     with GARDE_VERITE:
+        t_tot = time.perf_counter()
+        t_s = time.perf_counter()
         scene = _charger_scene_data(jeu=jeu, objet=objet, tier=tier)
+        t_charge = time.perf_counter() - t_s
         if cache_path is not None and cache_path.is_file():
             from spectral_physique import decoupage as mod_dec
 
+            t_s = time.perf_counter()
             dec, geom = mod_dec.decouper_scene(
                 scene,
                 pose_cible=int(pose_cible),
@@ -315,10 +335,13 @@ def segmenter_scene_spec(
                 config=config_decoupage,
                 verifier_ombres=verifier_ombres,
             )
+            t_dec = time.perf_counter() - t_s
+            t_desc = 0.0
             geom.pop("tab_pose_cible", None)
             desc = charger_cache_descripteurs(cache_path)
             poses_eff = [int(pose_cible)]
         else:
+            t_s = time.perf_counter()
             dec, desc, poses_eff = extraire_decoupage_et_descripteurs_scene_data(
                 scene,
                 pose_cible=int(pose_cible),
@@ -328,17 +351,28 @@ def segmenter_scene_spec(
                 config_descripteurs=cfg_desc,
                 verifier_ombres=verifier_ombres,
             )
+            t_dec = time.perf_counter() - t_s
+            t_desc = 0.0
             if cache_path is not None:
                 sauvegarder_cache_descripteurs(cache_path, desc)
         del scene
         gc.collect()
 
+        t_s = time.perf_counter()
         res = segmenter_depuis_regions(
             decoupage=dec,
             descripteurs=desc,
             config_solveur=config_solveur,
             calibration=cal,
             regime_v1=regime_v1,
+        )
+        t_solv = time.perf_counter() - t_s
+        t_all = time.perf_counter() - t_tot
+        print(
+            f"[pipeline] {jeu}/{objet}/{tier} p={pose_cible} v={n_v} exr={recoloration_exr} "
+            f"R={dec.n_regions} E={dec.aretes.shape[0]} K={res.k_pred} | "
+            f"charge={t_charge:.2f}s dec+desc={t_dec:.2f}s solveur={t_solv:.2f}s total={t_all:.2f}s",
+            flush=True,
         )
 
     if GARDE_VERITE.verite_open_count != 0:

@@ -98,7 +98,15 @@ def calibrer_hors_banc(
     jeux_calibration: dict[str, tuple[ResultatDecoupage, DescripteursRegions]],
     f0_sphere_speculaire_ref: float = 0.85,
 ) -> ParametresCalibration:
-    """Estime les planchers de bruit et seuils d'homogeneite sur `rock` + spheres uniquement."""
+    """Estime les planchers de bruit et seuils d'homogeneite sur `rock` + spheres uniquement.
+
+    Notes physiques issues de E001 :
+    - `relief_spectral[:, :4]` est normalise (somme = 1) : ne JAMAIS le soustraire de la puissance
+      FFT brute ; on ne remplit `plancher_bandes_relief` que si `raw_relief_bands` brut existe.
+    - Les aretes peripheriques de `sphere_specular` et les crevasses de `rock` generent des outliers
+      (`q95 = 0.728` vs `med = 0.013` sur `sphere_specular`) : on estime donc les seuils sur le
+      coeur observable (`obs >= 0.45`, `cav <= 0.35`) via la mediane robuste inter-references.
+    """
     if not jeux_calibration:
         raise ValueError("jeux_calibration ne peut pas etre vide")
 
@@ -108,7 +116,7 @@ def calibrer_hors_banc(
 
         bruits_spec: list[float] = []
         bruits_relief: list[float] = []
-        bandes_lisses: list[np.ndarray] = []
+        bandes_brutes: list[np.ndarray] = []
         q90_intra: list[float] = []
         med_step_intra: list[float] = []
         echelle_f0 = 1.0
@@ -118,56 +126,68 @@ def calibrer_hors_banc(
         for nom, (dec, desc) in jeux_calibration.items():
             nom_l = Path(str(nom).replace("\\", "/")).name.lower()
             obs = np.asarray(desc.observabilite, dtype=np.float64)
+            cav = np.asarray(desc.score_cavite, dtype=np.float64)
             fiables = obs >= 0.25
             if not fiables.any():
                 fiables = np.ones(desc.n_regions, dtype=bool)
+
+            # Coeur interieur bien observe et hors cavites/bords rasants
+            coeur = (obs >= 0.45) & (cav <= 0.35)
+            if int(coeur.sum()) < max(4, int(0.20 * desc.n_regions)):
+                coeur = fiables
 
             # Plancher de bruit speculaire sur les objets mates (`lambertian`, `rock`)
             if "lambertian" in nom_l or nom_l == "rock":
                 s_res = desc.diagnostics.get("spec_resid_rms")
                 if isinstance(s_res, np.ndarray) and s_res.size == desc.n_regions:
-                    bruits_spec.append(float(np.percentile(s_res[fiables], 90.0)))
+                    bruits_spec.append(float(np.percentile(s_res[coeur], 90.0)))
 
             # Plancher de bruit de micro-relief sur les spheres lisses (`lambertian`, `specular`)
             if "lambertian" in nom_l or "specular" in nom_l:
                 e_rel = np.asarray(desc.energie_relief, dtype=np.float64)
                 if e_rel.size == desc.n_regions:
-                    bruits_relief.append(float(np.percentile(e_rel[fiables], 90.0)))
-                r_sp = np.asarray(desc.relief_spectral, dtype=np.float64)
-                if r_sp.ndim == 2 and r_sp.shape[1] >= 4:
-                    bandes_lisses.append(np.percentile(r_sp[fiables, :4], 90.0, axis=0))
+                    bruits_relief.append(float(np.percentile(e_rel[coeur], 90.0)))
+                # Uniquement si des puissances FFT brutes non normalisees sont fournies
+                raw_b = desc.diagnostics.get("raw_relief_bands")
+                if isinstance(raw_b, np.ndarray) and raw_b.ndim == 2 and raw_b.shape[1] >= 4:
+                    bandes_brutes.append(np.percentile(raw_b[coeur, :4], 90.0, axis=0))
 
             # Recalage optionnel d'exposition sur la sphere speculaire de reference
             if "specular" in nom_l:
-                f0_vals = np.asarray(desc.energie_speculaire, dtype=np.float64)[fiables]
+                f0_vals = np.asarray(desc.energie_speculaire, dtype=np.float64)[coeur]
                 f0_pos = f0_vals[f0_vals > 1e-4]
                 if f0_pos.size:
                     f0_med = float(np.median(f0_pos))
-                    # Evite les facteurs aberrants si la sphere est deja calibree
                     ratio = f0_sphere_speculaire_ref / max(f0_med, 1e-6)
                     if 0.1 <= ratio <= 10.0:
                         echelle_f0 = ratio
 
-            # Dispersion intra-materiau mesuree sur des objets homogenes (K=1 garanti)
+            # Dispersion intra-materiau mesuree sur les aretes internes bien observees
             if dec.aretes.shape[0] > 0:
-                d_edges = distances_paires_regions(desc, dec.aretes, ConfigSolveur())
+                aretes = np.asarray(dec.aretes, dtype=np.int32)
+                ok_e = coeur[aretes[:, 0]] & coeur[aretes[:, 1]]
+                e_sub = aretes[ok_e] if ok_e.any() else aretes
+                d_edges = distances_paires_regions(desc, e_sub, ConfigSolveur())
                 if d_edges.size:
                     med_step_intra.append(float(np.median(d_edges)))
-                    q90_intra.append(float(np.percentile(d_edges, 95.0)))
+                    q90_intra.append(float(np.percentile(d_edges, 90.0)))
 
         plancher_spec = float(np.clip(max(bruits_spec) * 1.15, 0.002, 0.08)) if bruits_spec else 0.004
         plancher_rel = float(np.clip(max(bruits_relief) * 1.15, 0.004, 0.12)) if bruits_relief else 0.008
-        if bandes_lisses:
-            b_arr = np.max(np.stack(bandes_lisses, axis=0), axis=0) * 1.10
+        if bandes_brutes:
+            b_arr = np.max(np.stack(bandes_brutes, axis=0), axis=0) * 1.10
             plancher_bandes = tuple(float(max(0.0, x)) for x in b_arr)
         else:
             plancher_bandes = (0.0, 0.0, 0.0, 0.0)
 
-        sigma_floor = float(np.clip(max(med_step_intra, default=0.05) * 1.25, 0.04, 0.18))
-        base_intra = float(max(q90_intra, default=0.14))
-        tau_homog = float(np.clip(max(0.20, 1.35 * base_intra), 0.18, 0.45))
-        tau_fusion = float(np.clip(max(0.30, 1.75 * base_intra), 0.25, 0.65))
-        tau_barriere = float(np.clip(max(0.28, 1.65 * base_intra), 0.24, 0.60))
+        # Mediane robuste inter-references (protege contre les bords de sphere speculaire et fissures de rock)
+        med_ref = float(np.median(med_step_intra)) if med_step_intra else 0.05
+        q90_ref = float(np.median(q90_intra)) if q90_intra else 0.16
+
+        sigma_floor = float(np.clip(max(med_ref * 1.5, 0.05), 0.05, 0.12))
+        tau_homog = float(np.clip(max(0.18, 1.35 * q90_ref), 0.18, 0.30))
+        tau_fusion = float(np.clip(max(0.28, 1.65 * q90_ref), 0.26, 0.42))
+        tau_barriere = float(np.clip(max(0.26, 1.55 * q90_ref), 0.24, 0.40))
 
         return ParametresCalibration(
             plancher_bruit_spec=plancher_spec,
@@ -185,6 +205,8 @@ def calibrer_hors_banc(
                 "bruits_relief_obs": bruits_relief,
                 "q90_intra_obs": q90_intra,
                 "med_step_intra_obs": med_step_intra,
+                "med_ref": med_ref,
+                "q90_ref": q90_ref,
             },
         )
 
