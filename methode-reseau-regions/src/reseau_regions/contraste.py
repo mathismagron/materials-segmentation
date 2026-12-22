@@ -1,4 +1,4 @@
-"""E005, sensibilité du réseau gelé à une rupture de rugosité (Q15)."""
+"""E005 à E007, sensibilité du réseau gelé à une rupture de rugosité (Q15)."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import math
+import random
 import urllib.request
 from pathlib import Path
 from statistics import mean
@@ -50,9 +51,14 @@ def charger_modele(telecharger: bool) -> RegionPhysGNN:
     return modele.eval()
 
 
-def profil(nom: str, base: float, ecart: float) -> tuple[torch.Tensor, np.ndarray]:
+def profil(nom: str, base: float, ecart: float, angle_deg: float = 0.0) -> tuple[torch.Tensor, np.ndarray]:
     """Renvoie alpha pour le rendu et, séparément, les étiquettes pour la notation."""
     x = torch.linspace(0, 1, COTE).repeat(COTE)
+    if angle_deg:
+        angle = math.radians(angle_deg)
+        y = torch.linspace(0, 1, COTE).repeat_interleave(COTE)
+        projection = x * math.cos(angle) + y * math.sin(angle)
+        x = (projection - projection.min()) / (projection.max() - projection.min())
     droite = x > 0.5
     fraction = {"constant": torch.zeros_like(x), "marche": droite.float(), "rampe": x}[nom]
     verite = droite.numpy().astype(np.int32) if nom == "marche" else np.zeros(len(x), np.int32)
@@ -159,49 +165,68 @@ def bilan(essais: list[dict]) -> dict:
     }
 
 
+def conditions(oblique: bool):
+    if oblique:
+        # Vérification sur des graines distinctes, sans explorer de nouveaux seuils.
+        return range(41001, 41025), (8,), {0.20: (0.10,), 0.50: (0.20, 0.40)}
+    return range(40001, 40025), tuple(SEUILS), {base: ECARTS for base in BASES}
+
+
 @torch.inference_mode()
-def campagne(modele: RegionPhysGNN, file_complete: bool) -> dict:
+def campagne(modele: RegionPhysGNN, file_complete: bool, oblique: bool) -> dict:
+    graines, nombres_vues, contrastes = conditions(oblique)
     essais = []
-    for graine in range(40001, 40025):
+    for graine in graines:
         scene = dispositif(graine)
-        for vues, tau in SEUILS.items():
+        angles = {"verticale": 0.0}
+        if oblique:
+            angles["oblique"] = random.Random(graine + 200000).uniform(20.0, 70.0)
+        for vues in nombres_vues:
+            tau = SEUILS[vues]
             cfg = ConfigSolveur(tau_loc=tau, tau_glob=tau, file_locale_complete=file_complete)
-            for base in BASES:
-                def noter(nom: str, ecart: float) -> dict:
-                    alpha, verite = profil(nom, base, ecart)
+            for base, ecarts in contrastes.items():
+                def noter(nom: str, ecart: float, angle: float = 0.0) -> dict:
+                    alpha, verite = profil(nom, base, ecart, angle)
                     donnees = simuler(scene, alpha, vues, graine)
                     return mesurer(modele, donnees, cfg, verite)
 
                 constant = noter("constant", 0.0)
-                for ecart in ECARTS:
-                    essais.append(dict(
-                        graine=graine, vues=vues, base=base, ecart=ecart, constant=constant,
-                        marche=noter("marche", ecart), rampe=noter("rampe", ecart),
-                    ))
+                for ecart in ecarts:
+                    for orientation, angle in angles.items():
+                        essais.append(dict(
+                            graine=graine, vues=vues, base=base, ecart=ecart, constant=constant,
+                            orientation=orientation, angle_deg=angle,
+                            marche=noter("marche", ecart, angle), rampe=noter("rampe", ecart, angle),
+                        ))
         print(f"Graine {graine} terminée", flush=True)
 
-    resume = []
-    for vues in SEUILS:
-        for base in BASES:
-            for ecart in ECARTS:
-                groupe = [e for e in essais if (e["vues"], e["base"], e["ecart"]) == (vues, base, ecart)]
-                resume.append(dict(vues=vues, base=base, ecart=ecart, **bilan(groupe)))
+    groupes = {}
+    for e in essais:
+        cle = (e["vues"], e["base"], e["ecart"], e["orientation"])
+        groupes.setdefault(cle, []).append(e)
+    resume = [
+        dict(vues=v, base=b, ecart=d, orientation=o, **bilan(groupe))
+        for (v, b, d, o), groupe in groupes.items()
+    ]
     return {"resume": resume, "essais": essais}
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--telecharger", action="store_true", help="Récupérer les poids publics si absents.")
-    parser.add_argument("--file-complete", action="store_true", help="Tester la variante E006 de RAG-1.")
+    variantes = parser.add_mutually_exclusive_group()
+    variantes.add_argument("--file-complete", action="store_true", help="Tester la variante E006 de RAG-1.")
+    variantes.add_argument("--oblique", action="store_true", help="Comparer les orientations en E007.")
     args = parser.parse_args()
     torch.set_num_threads(2)
     with GARDE_VERITE:
         modele = charger_modele(args.telecharger)
-        rapport = campagne(modele, args.file_complete)
+        rapport = campagne(modele, args.file_complete, args.oblique)
     rapport.update(sha256=SHA256, torch=torch.__version__, seuils=SEUILS,
                    verite_open_count=len(GARDE_VERITE.ouvertures))
     rapport["file_locale_complete"] = args.file_complete
-    sortie = Path("runs") / ("E006" if args.file_complete else "E005") / "contraste.json"
+    experience = "E007" if args.oblique else "E006" if args.file_complete else "E005"
+    sortie = Path("runs") / experience / "contraste.json"
     sortie.parent.mkdir(parents=True, exist_ok=True)
     sortie.write_text(json.dumps(rapport, indent=2, allow_nan=False), encoding="utf-8")
     print(f"Résultats dans {sortie}")

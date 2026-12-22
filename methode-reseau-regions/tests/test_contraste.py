@@ -21,6 +21,17 @@ def test_profils_apparies():
     assert torch.unique(rampe).numel() == COTE
 
 
+def test_orientation_oblique_conserve_les_extremes():
+    vertical, a = profil("marche", 0.5, 0.4)
+    oblique, b = profil("marche", 0.5, 0.4, 33.0)
+    rampe, c = profil("rampe", 0.5, 0.4, 33.0)
+    assert not np.array_equal(a, b)
+    assert np.bincount(a).tolist() == np.bincount(b).tolist()
+    assert torch.equal(vertical.sort().values, oblique.sort().values)
+    assert rampe.min() == oblique.min() and rampe.max() == oblique.max()
+    assert not c.any()
+
+
 def test_rendu_apparie_et_solveur():
     scene = dispositif(41000)
     alpha, _ = profil("constant", 0.2, 0)

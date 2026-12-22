@@ -11,8 +11,8 @@ Ce fichier suit les questions, decisions, experiences, journal et prochaines eta
 
 - [x] **S5 (Q15 en simulation).** À couleur égale, quel écart de rugosité suffit sur la calotte
   simulée ? Voir E005. À huit vues, le premier écart testé qui passe dépend de la finition initiale.
-- [ ] **S6.** Les comparaisons perdues par le solveur local expliquent-elles les erreurs d'E005 ?
-  Voir E006.
+- [x] **S6.** Les comparaisons perdues par le solveur local expliquent-elles les erreurs d'E005 ?
+  En partie sur les témoins à une vue. La difficulté entre 0,50 et 0,70 persiste (E006).
 - [ ] **S7.** Retrouve-t-on l'effet de la finition initiale sur des images Blender avec des
   frontières obliques et des régions chevauchant deux finitions ?
 
@@ -33,6 +33,7 @@ Ce fichier suit les questions, decisions, experiences, journal et prochaines eta
 | 2026-12-21 | Ajouter trois briques physiques generales dans le solveur (E004e) tout en conservant le checkpoint et le simulateur exacts V4.5 (`phase4b_l40s_v45/best.pt`, apres rejet documente de l'affinage V4.6 E004d qui sur-sensibilisait `s04` a cause de la baisse du bruit de normale) : (1) garde macro bien observe dans RAG-2 (`>= 2 %` de regions observees en `< 15 deg` quand `>= 2` macros bien observes existent), (2) test binomial exact a 2 proportions sur la saturation brute en `bin 0` non ecrasee par `cap_px = 30` sous garde d'absence de lobe non sature fort (`ex0_lo < 8` et `ex1_lo < 8` sigma), (3) raffinement pixel 100 % aveugle a l'albedo dans le corridor lisse de 3 mm (excluant les plis geometriques `> 32 deg`) par log-vraisemblance Huber heteroscedastique exacte sur canaux partages avec ancrage MAP (`lambda_potts = 0,60 < lambda_init = 1,20`) | Hisse le pur neuronal `v8_geo_albedo_vp00` a **`ARI6 = 0,930`, `mIoU6 = 0,934`, `mSym6 = 0,934`, plancher `ARI = 0,847`, `F1_b1 = 0,804`** avec **`K_pred == K_gt` exact sur 6/6 multi-materiaux** (`s07_bol : 0,876 -> 0,976 [K = 2/2]`, `s06a : 0,611 -> 0,847 [K = 5/5, or = 0,911]`, `s02c : 0,782 -> 0,872 [IoU_bande = 0,786]`, `moka_pot = 0,921 [K = 3/3]`) et `44/44` homogenes `K = 1/1` |
 | 2026-12-21 | Isoler l'effet de la rugosité avec des graphes simulés appariés et le réseau V4.5 gelé (E005). Garder les seuils publiés en mode `geo`. | Comparer ruptures et variations continues à bruit et géométrie identiques, sans ajustement sur les scènes du banc. |
 | 2026-12-21 | Garder la file de priorité complète en option dans E006. | Le cas à trois sommets révèle une perte de voisins. La correction peut aussi déclencher des fusions irréversibles sur les scènes déjà évaluées. |
+| 2026-12-21 | Reprendre le solveur d'E005 pour E007 sur de nouvelles graines. | Isoler l'effet de l'orientation sans le confondre avec celui de la file de fusion. |
 
 ## Journal
 
@@ -42,7 +43,8 @@ Ce fichier suit les questions, decisions, experiences, journal et prochaines eta
   `PROJET.md`. À signaler au groupe pour le socle. Préparation du protocole E005 et des poids publics.
   Ajout de `src/reseau_regions/contraste.py` et de trois tests. Les dix tests passent sur
   processeur. E005 terminée. Reproduction d'une perte de voisins dans RAG-1, puis ajout
-  de la variante E006 et de quatre contrôles. Les quatorze tests passent. Reste la comparaison.
+  de la variante E006 et de quatre contrôles. Comparaison E006 terminée et protocole E007
+  ajouté avec un test d'orientation. Les quinze tests passent. Reste la vérification E007.
 
 - **2026-12-21** (`feat/v1-neural-regions`, `neural-regions`) : creation de `methode/reseau-regions` et `feat/v1-neural-regions`. Implementation complete du substrat 2 mm (`garde.py`, `geometrie.py`, `photometrie.py`), du simulateur GPU (`simulateur.py`), de `RegionPhysGNN` (`modele.py`), du solveur RAG-1/RAG-2 (`solveur.py`), de la divergence VarPro (`varpro.py`), de l'evaluation exacte `donnees.evaluation` (`evaluation.py`), des scripts Modal et Vulcan `.sbatch`, et des tests (`4/4` passes). Extraction locale des 48 caches `.npz` d8 (`88,35 Mo`, `verite_open_count = 0`) et televersage sur le volume Modal `matseg-regions-data`. Execution d'E001 (Phase 1 L40S 14,1 min, valide PASS par `@critic` #17).
 - **2026-12-21** (`feat/v1-neural-regions`, `neural-regions`) : Phase 2 (E002, commit `a2c103d`, valide PASS par `@critic` #26, leader `V = 8` a `ARI6 = 0,806`). Application des 2 correctifs d'hygiene de `@critic` #17, extraction `sneakers` d4, `RegionPhysGNN` V2 6 couches (4 199 pas L40S), RAG-1 anti-fuite + RAG-2 agglomeratif exact O(1).
@@ -368,6 +370,55 @@ avant et après le regroupement non local ?
 Vérifier le mécanisme sur trois sommets et sur une frontière commune dont le score change.
 Comparer à E005 à graines, rendu, poids et seuils identiques. Garder la variante expérimentale
 séparée pour préserver la chaîne publiée tant que le banc et les témoins n'ont pas été rejoués.
+
+**Exécution du 2026-12-21.** Commit `152e6a5`, mêmes données et environnement qu'E005.
+Commande exacte après les mêmes définitions de variables.
+
+```powershell
+runs/E005/env/Scripts/python.exe -m reseau_regions.contraste --file-complete
+```
+
+**Mécanisme vérifié.** Sur trois sommets, les arêtes 0-1 et 0-2 ont des scores de 0,05
+et 0,10 avec un seuil de 0,25. La version d'E005 absorbe 1 dans 0, oublie 0-2 et laisse
+deux groupes. La variante E006 garde la comparaison valide et obtient un groupe.
+Avec une arête supplémentaire 1-2 de score 0,90, la nouvelle frontière vaut 0,50.
+E006 rejette bien l'ancien score de 0,10 et conserve deux groupes. Ces contrôles
+couvrent aussi le cas où le vecteur moyen du groupe entre dans la décision.
+
+**Résultats.** 864 segmentations complètes, `verite_open_count = 0`. Sur les 384 marches,
+les deux versions ont exactement les mêmes scores moyens du réseau sur la frontière
+et à l'intérieur. Les moyennes de K concernent les marches. K local est relevé après
+absorption des petits groupes. Les critères de réussite sont ceux d'E005.
+
+| Vues | File | K local | K final | ARI | mSym | Marche /192 | Rampe /192 | Constant /48 | Ensemble /192 |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | E005 | 4,42 | 1,60 | 0,473 | 0,597 | 83 | 164 | 42 | 54 |
+| 1 | E006 | 1,74 | 1,53 | 0,457 | 0,586 | 82 | 191 | 48 | 81 |
+| 8 | E005 | 2,14 | 1,52 | 0,510 | 0,633 | 98 | 191 | 48 | 97 |
+| 8 | E006 | 1,50 | 1,50 | 0,500 | 0,625 | 96 | 192 | 48 | 96 |
+
+**Conclusion.** À une vue, 31 essais deviennent des succès appariés et 4 cessent de
+l'être. La file complète préserve davantage les rampes et les surfaces constantes.
+La réussite sur les marches seules baisse d'un cas. Pour un départ à 0,20, l'écart de
+0,20 passe à 21/24 mais celui de 0,40 retombe à 16/24. À partir de 0,50, l'écart de
+0,40 passe à 24/24. À huit vues, un gain et deux pertes. Les deux pertes concernent
+le couple 0,50 et 0,70, désormais fusionné dès l'étape locale dans les 24 cas. Le
+problème persiste malgré la correction. Avant tout changement par défaut, recalibrer
+sur les témoins hors banc puis rejouer les scènes d'E004e.
+
+### E007 - Vérification à huit vues avec une frontière oblique
+
+**Question posée avant le lancement, le 2026-12-21.** Les deux premiers écarts qui
+passent le critère à huit vues en E005 passent-ils encore sur de nouveaux tirages si
+la frontière change d'orientation ? La difficulté sur le couple 0,50 et 0,70 persiste-t-elle ?
+
+Comparer les couples (0,20 et 0,30), (0,50 et 0,70), (0,50 et 0,90) avec la file
+d'E005 sur les graines 41001 à 41024. Pour chaque graine, comparer la verticale à une
+droite passant par le centre tournée de 20 à 70° au hasard. Garder la même scène et
+les mêmes bruits. Pour la rampe, projeter les centres sur la normale à la droite et
+normaliser sur les deux extrêmes atteints. Même critère de succès qu'E005.
+Les étiquettes restent discrètes au centre de chaque région. Ce test ne simule pas
+les pixels mixtes.
 
 ## Bibliographie
 

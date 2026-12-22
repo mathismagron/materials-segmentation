@@ -53,6 +53,11 @@ La variante E006 se lance avec `--file-complete` et écrit dans `runs/E006/contr
 Elle conserve les voisins admissibles après une fusion locale. Le solveur par défaut reste
 celui d'E004e.
 
+L'option `--oblique` lance E007 avec le solveur de référence sur 24 nouvelles graines.
+Elle compare une frontière verticale à une frontière oblique à huit vues et écrit dans
+`runs/E007/contraste.json`. Les options `--oblique` et `--file-complete` correspondent à
+deux protocoles distincts et ne se combinent pas.
+
 ### Chaîne complète
 
 Toutes les commandes se lancent depuis `methode-reseau-regions/` avec `MATERIALS_SEG_DATA` defini.
