@@ -82,7 +82,7 @@ banc, mais le gain n'est pas confirmé sur quatre scènes réalistes neuves.
 | Recoloration de `s03` à la pose 0, pire écart d'ARI sur trois contrôles | 0,235 | **0,044** |
 
 Elle corrige les erreurs qui changent d'une pose à l'autre. Sur les scènes réalistes, les erreurs sont communes à toutes les
-poses, un matériau usé coupé en deux (`s11`, `s14`) ou deux matériaux que seul le relief sépare (`s12`), et le vote les
+poses, un même matériau coupé en deux (`s11`, `s14`) ou deux matériaux que seul le relief sépare (`s12`), et le vote les
 garde. À utiliser pour obtenir des étiquettes cohérentes entre vues, pas pour gagner en qualité sur un objet réaliste.
 
 ```powershell

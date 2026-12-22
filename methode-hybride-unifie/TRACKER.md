@@ -733,8 +733,12 @@ dans presque toutes les poses. Diagnostic avec la vérité, régime A, groupes d
 
 - `s12`, le caoutchouc noir (26 % des pixels) et la fibre de carbone (27 %) sont dans le même groupe. Même en fusionnant
   parfaitement les groupes, l'ARI plafonne à 0,389. Il manque le relief fin, que `dino-microrelief` sépare (0,569 à la pose 0).
-- `s11`, la bakélite usée est coupée en deux groupes, 53 et 29 % des pixels. La fusion parfaite donnerait 0,460. C'est Q15.
+- `s11`, la bakélite est coupée en deux groupes, 53 et 29 % des pixels. La fusion parfaite donnerait 0,460.
 - `s14`, le plastique mat noir est coupé en 44 et 8,5 %. La fusion parfaite donnerait 0,866 au lieu de 0,773.
+
+**L'usure n'explique pas ces deux coupures.** La vraie rugosité est la même de part et d'autre, médianes de 0,478 et 0,486
+sur `s11`, de 0,648 et 0,640 sur `s14` (poses 0, 20, 40 et 60). Sur `s14`, les deux morceaux diffèrent surtout par leur
+orientation. Piste à vérifier, des faces ou des pièces qui n'ont pas été mesurées aux mêmes angles, ou des reflets entre pièces.
 
 ## Bibliographie
 
@@ -746,7 +750,7 @@ dans presque toutes les poses. Diagnostic avec la vérité, régime A, groupes d
 
 Priorité après E017. Les erreurs qui dominent sur les scènes réalistes sont communes à toutes les poses.
 
-1. Matériau usé coupé en deux (`s11`, `s14`, Q15). Trouver ce qui déclenche la coupure, puis entraîner sur de l'usure spatiale.
+1. Même matériau coupé en deux à rugosité égale (`s11`, `s14`). Trouver ce qui déclenche la coupure, l'usure est écartée.
 2. Matériaux que seul le relief fin sépare (`s09`, `s10`, `s12`), sans dégrader les objets lisses (E013, E014).
 3. Juger toute nouvelle règle sur les poses de `s09` à `s15`, dont les 84 poses sont rendues, et plus sur la seule pose 0.
 4. Ne reprendre la pondération des votes d'E015 qu'une fois ces erreurs réduites.
