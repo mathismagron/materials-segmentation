@@ -470,6 +470,12 @@ def distances_paires_regions(
     w_s = float(cfg.poids_speculaire)
     w_c = float(cfg.poids_chroma_metal)
     w_r = float(cfg.poids_relief)
+    activer_relief = bool(cfg.extra.get("activer_relief", True))
+    activer_q15_1b = bool(cfg.extra.get("activer_q15_1b", True))
+    activer_dirichlet = bool(cfg.extra.get("activer_dirichlet", True))
+    if not activer_relief:
+        w_r = 0.0
+        beta_rel = 0.0
     deadzone = float(cfg.extra.get("chroma_deadzone", CHROMA_DEADZONE))
     chroma_scale = float(cfg.extra.get("chroma_scale", CHROMA_SCALE_E002))
 
@@ -646,6 +652,12 @@ def resoudre_segmentation(
     w_s = float(cfg.poids_speculaire)
     w_c = float(cfg.poids_chroma_metal)
     w_r = float(cfg.poids_relief)
+    activer_relief = bool(cfg.extra.get("activer_relief", True))
+    activer_q15_1b = bool(cfg.extra.get("activer_q15_1b", True))
+    activer_dirichlet = bool(cfg.extra.get("activer_dirichlet", True))
+    if not activer_relief:
+        w_r = 0.0
+        beta_rel = 0.0
 
     st = _extraire_stats_e002(desc)
     s1_0, s2_0, cnt_0, bin_w = st["s1"], st["s2"], st["cnt"], st["bin_w"]
@@ -983,7 +995,7 @@ def resoudre_segmentation(
     dr_cut_max = Q15_REL_CUT_FACTOR * tau_merge
     bstar_jump_max = Q15_BSTAR_JUMP_FACTOR * tau_merge
     min_smooth_cut = min(Q15_SMOOTH_CUT_MIN, max(2, int(0.05 * R)))
-    for _ in range(3):
+    for _ in (range(3) if activer_q15_1b else ()):
         inter_b, intra_b = _collecter_aretes_inter_et_intra()
         med_in_cache: dict[int, float] = {}
         med_rel_in_cache: dict[int, float] = {}
@@ -1001,17 +1013,18 @@ def resoudre_segmentation(
             _, _, _, dq_ab, dr_ab = _dist_roots(ra_c, rb_c)
             if dq_ab >= tau_merge:
                 continue
-            dr_cut = _mediane_d_rel_aretes(smooth_cut)
-            if dr_ab >= tau_merge:
-                if ra not in med_rel_in_cache:
-                    med_rel_in_cache[ra] = _mediane_d_rel_aretes(intra_b.get(ra, []))
-                if rb not in med_rel_in_cache:
-                    med_rel_in_cache[rb] = _mediane_d_rel_aretes(intra_b.get(rb, []))
-                dr_in = max(med_rel_in_cache[ra], med_rel_in_cache[rb], 0.03)
-                if dr_cut >= dr_cut_max or dr_cut > Q15_REL_RATIO_MAX * dr_in:
+            if activer_relief:
+                dr_cut = _mediane_d_rel_aretes(smooth_cut)
+                if dr_ab >= tau_merge:
+                    if ra not in med_rel_in_cache:
+                        med_rel_in_cache[ra] = _mediane_d_rel_aretes(intra_b.get(ra, []))
+                    if rb not in med_rel_in_cache:
+                        med_rel_in_cache[rb] = _mediane_d_rel_aretes(intra_b.get(rb, []))
+                    dr_in = max(med_rel_in_cache[ra], med_rel_in_cache[rb], 0.03)
+                    if dr_cut >= dr_cut_max or dr_cut > Q15_REL_RATIO_MAX * dr_in:
+                        continue
+                elif dr_cut >= tau_merge:
                     continue
-            elif dr_cut >= tau_merge:
-                continue
             ds_cut = _mediane_d_spec_aretes(smooth_cut)
             if ds_cut >= ds_cut_max:
                 continue
@@ -1210,42 +1223,63 @@ def resoudre_segmentation(
             labels_core[int(r)] = core_map[rt]
             gamma[int(r)] = gamma_core
 
-    # --- ETAPE 2 : Diffusion harmonique de Dirichlet exacte (TOUS regimes V=8 ET V=1) ---
-    s1_0_l = s1_0.tolist()
-    s2_0_l = s2_0.tolist()
-    cnt_0_l = cnt_0.tolist()
-    rows: list[int] = []
-    cols: list[int] = []
-    vals: list[float] = []
-    if E > 0:
-        for e_idx in range(E):
-            a = int(aretes[e_idx, 0])
-            b = int(aretes[e_idx, 1])
-            if a == b:
-                continue
-            dg = float(dg_edges[e_idx])
-            if is_obs[a] and is_obs[b]:
-                ds, _ = _d_spec_fast(s1_0_l[a], s2_0_l[a], cnt_0_l[a], s1_0_l[b], s2_0_l[b], cnt_0_l[b], bin_w_l)
-                dr = _d_rel_scalaire(rel_sp_eff[a], float(rel_e_eff[a]), rel_sp_eff[b], float(rel_e_eff[b]), bool(has_rel_0[a]), bool(has_rel_0[b]))
-            else:
-                ds = 0.0
-                dr = 0.0
-            # Poids purement geometriques + photometriques invariants (ZERO albedo diffus!)
-            w_ab = math.exp(-beta_geom * dg - beta_spec * ds - beta_rel * dr)
-            if w_ab < 1e-6:
-                w_ab = 1e-6
-            rows.extend((a, b))
-            cols.extend((b, a))
-            vals.extend((w_ab, w_ab))
+    # --- ETAPE 2 : Diffusion harmonique de Dirichlet exacte (ou plus proche ancre 3D en ablation) ---
+    if activer_dirichlet:
+        s1_0_l = s1_0.tolist()
+        s2_0_l = s2_0.tolist()
+        cnt_0_l = cnt_0.tolist()
+        rows: list[int] = []
+        cols: list[int] = []
+        vals: list[float] = []
+        if E > 0:
+            for e_idx in range(E):
+                a = int(aretes[e_idx, 0])
+                b = int(aretes[e_idx, 1])
+                if a == b:
+                    continue
+                dg = float(dg_edges[e_idx])
+                if is_obs[a] and is_obs[b]:
+                    ds, _ = _d_spec_fast(s1_0_l[a], s2_0_l[a], cnt_0_l[a], s1_0_l[b], s2_0_l[b], cnt_0_l[b], bin_w_l)
+                    dr = (
+                        _d_rel_scalaire(rel_sp_eff[a], float(rel_e_eff[a]), rel_sp_eff[b], float(rel_e_eff[b]), bool(has_rel_0[a]), bool(has_rel_0[b]))
+                        if activer_relief
+                        else 0.0
+                    )
+                else:
+                    ds = 0.0
+                    dr = 0.0
+                # Poids purement geometriques + photometriques invariants (ZERO albedo diffus!)
+                w_ab = math.exp(-beta_geom * dg - beta_spec * ds - beta_rel * dr)
+                if w_ab < 1e-6:
+                    w_ab = 1e-6
+                rows.extend((a, b))
+                cols.extend((b, a))
+                vals.extend((w_ab, w_ab))
 
-    W_graph = sparse.csr_matrix((vals, (rows, cols)), shape=(R, R), dtype=np.float64)
-    labels_reg, conf_reg = _diffusion_harmonique_exacte(
-        W=W_graph,
-        gamma=gamma,
-        labels_core=labels_core,
-        k_pred=k_pred,
-        centroides_3d=dec.centroides_3d,
-    )
+        W_graph = sparse.csr_matrix((vals, (rows, cols)), shape=(R, R), dtype=np.float64)
+        labels_reg, conf_reg = _diffusion_harmonique_exacte(
+            W=W_graph,
+            gamma=gamma,
+            labels_core=labels_core,
+            k_pred=k_pred,
+            centroides_3d=dec.centroides_3d,
+        )
+        mode_str = "e002_dirichlet"
+    else:
+        # Ablation sans diffusion harmonique : plus proche region ancre en distance 3D euclidienne.
+        labels_reg = labels_core.copy()
+        conf_reg = np.where(gamma > 0.0, 1.0, 0.25).astype(np.float32)
+        anc_idx = np.nonzero((gamma > 0.0) & (labels_core >= 1) & (labels_core <= k_pred))[0]
+        un_idx = np.nonzero(labels_reg <= 0)[0]
+        if anc_idx.size > 0 and un_idx.size > 0:
+            pts_a = np.asarray(dec.centroides_3d[anc_idx], dtype=np.float64)
+            pts_u = np.asarray(dec.centroides_3d[un_idx], dtype=np.float64)
+            d2 = np.sum((pts_u[:, None, :] - pts_a[None, :, :]) ** 2, axis=-1)
+            nn = np.argmin(d2, axis=1)
+            labels_reg[un_idx] = labels_core[anc_idx[nn]]
+        elif un_idx.size > 0:
+            labels_reg[un_idx] = 1
+        mode_str = "e005_ablation_nn3d"
     carte, conf, couv = _projeter_labels_pixels_q16(dec, labels_reg, conf_reg)
 
     return ResultatSegmentation(
@@ -1256,7 +1290,7 @@ def resoudre_segmentation(
         labels_regions=labels_reg,
         confiance=conf,
         diagnostics={
-            "mode": "e002_dirichlet",
+            "mode": mode_str,
             "regime_v1": bool(cfg.regime_v1),
             "n_obs": int(obs_idx.size),
             "n_cores": k_pred,

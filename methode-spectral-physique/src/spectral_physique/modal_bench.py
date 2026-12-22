@@ -75,7 +75,7 @@ ABLATION_SCENES: tuple[tuple[str, str, str], ...] = (
 ABLATION_VARIANTES: dict[str, dict[str, Any]] = {
     "sans_relief": {
         "n_vues": 8,
-        "config_descripteurs": {"activer_relief": False},
+        "config_descripteurs": None,
         "config_solveur": {"activer_relief": False},
     },
     "sans_q15_1b": {
@@ -86,7 +86,7 @@ ABLATION_VARIANTES: dict[str, dict[str, Any]] = {
     "sans_dirichlet_v1": {
         "n_vues": 1,
         "config_descripteurs": None,
-        "config_solveur": None,
+        "config_solveur": {"activer_dirichlet": False},
     },
 }
 

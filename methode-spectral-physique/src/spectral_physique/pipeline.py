@@ -46,26 +46,36 @@ from spectral_physique.types import (
 def segmenter_depuis_regions(
     decoupage: ResultatDecoupage,
     descripteurs: DescripteursRegions,
-    config_solveur: ConfigSolveur | None = None,
+    config_solveur: ConfigSolveur | dict[str, Any] | None = None,
     calibration: ParametresCalibration | None = None,
     regime_v1: bool | None = None,
 ) -> ResultatSegmentation:
     """Segmente a partir des contrats `ResultatDecoupage` et `DescripteursRegions`."""
     cal = calibration if calibration is not None else calibrer_par_defaut()
-    cfg = cal.vers_config_solveur(config_solveur)
-    if regime_v1 is not None:
+    cfg_in: ConfigSolveur | None
+    extra_override: dict[str, Any] = {}
+    if isinstance(config_solveur, dict):
+        cfg_in = None
+        extra_override = dict(config_solveur)
+    else:
+        cfg_in = config_solveur
+    cfg = cal.vers_config_solveur(cfg_in)
+    if regime_v1 is not None or extra_override:
+        extra_eff = dict(cfg.extra)
+        extra_eff.update(extra_override)
+        poids_rel_eff = 0.0 if not bool(extra_eff.get("activer_relief", True)) else cfg.poids_relief
         cfg = ConfigSolveur(
             poids_speculaire=cfg.poids_speculaire,
             poids_chroma_metal=cfg.poids_chroma_metal,
-            poids_relief=cfg.poids_relief,
+            poids_relief=poids_rel_eff,
             tau_homogeneite=cfg.tau_homogeneite,
             tau_fusion=cfg.tau_fusion,
             tau_barriere=cfg.tau_barriere,
             k_non_local=cfg.k_non_local,
             penalite_mdl=cfg.penalite_mdl,
             k_max=cfg.k_max,
-            regime_v1=regime_v1,
-            extra=dict(cfg.extra),
+            regime_v1=cfg.regime_v1 if regime_v1 is None else regime_v1,
+            extra=extra_eff,
         )
     res = resoudre_segmentation(decoupage, descripteurs, cfg)
     if res.masque.any():
@@ -321,7 +331,7 @@ def segmenter_scene_spec(
     calibration: ParametresCalibration | dict[str, Any] | str | Path | None = None,
     cache_dir: str | Path | None = None,
     config_decoupage: ConfigDecoupage | None = None,
-    config_solveur: ConfigSolveur | None = None,
+    config_solveur: ConfigSolveur | dict[str, Any] | None = None,
     verifier_ombres: bool = True,
 ) -> ResultatSegmentation:
     """Point d'entree aligne avec `modal_bench.py` sous `GARDE_VERITE` stricte."""

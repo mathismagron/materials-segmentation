@@ -409,10 +409,10 @@ def test_ablation_et_reprise_modal_bench(
         assert len(ts) == 7
         if var == "sans_dirichlet_v1":
             assert all(t.n_vues == 1 for t in ts)
-            assert all(t.config_solveur is None and t.config_descripteurs is None for t in ts)
+            assert all(t.config_solveur == {"activer_dirichlet": False} and t.config_descripteurs is None for t in ts)
         elif var == "sans_relief":
             assert all(t.n_vues == 8 for t in ts)
-            assert all(t.config_descripteurs == {"activer_relief": False} for t in ts)
+            assert all(t.config_descripteurs is None for t in ts)
             assert all(t.config_solveur == {"activer_relief": False} for t in ts)
         elif var == "sans_q15_1b":
             assert all(t.n_vues == 8 for t in ts)
