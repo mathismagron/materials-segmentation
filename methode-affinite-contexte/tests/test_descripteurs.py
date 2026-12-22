@@ -33,7 +33,8 @@ def _sphere(alpha, albedo=0.3, n=64):
     nl = (l * N[:, None]).sum(-1)
     return Lot(H=n, W=n, q=1, pas=1.5, px=px, cellule=i, grille=px, rep=i, P=P, Ng=N, Y=f * e[..., None], ok=nl > 0,
                Ya=torch.zeros(len(px), 0, 24, 3), oka=torch.zeros(len(px), 0, 24, dtype=torch.bool), C=C, Lp=Lp, La=La,
-               mu=mu, I0=I0, axes=axes, recu=torch.zeros(len(px), 1, 24), ferme=torch.zeros(len(px)))
+               mu=mu, I0=I0, axes=axes, cases=torch.arange(4),
+               recu=torch.zeros(4, 1, 24), ferme=torch.zeros(4), touchees=torch.full((4, 2), -1))
 
 
 def test_mat_et_brillant():

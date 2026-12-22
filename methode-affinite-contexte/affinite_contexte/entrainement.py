@@ -213,8 +213,8 @@ def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserv
             cumul = []
         if (time.time() - derniere) / 60 > eval_toutes:
             derniere = time.time()
-            noter(pas=pas, **evaluer(ema, validation)[0.0])
             torch.save({"config": ema.config, "ema": ema.state_dict(), "pas": pas}, sortie / "dernier.pt")
+            noter(pas=pas, **evaluer(ema, validation)[0.0])
     del decors, validation, opt
     decalage = regler(ema, dev, taille, noter, n_regle)
     noter(pas=pas, fin=True, decalage=decalage)

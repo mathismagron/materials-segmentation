@@ -53,10 +53,11 @@ def _eclaires(scene, k, points, normales):
     return ok
 
 
-def _indirect(scene, vues, points, normales, grille, h, w, pas=4, rayons=24, graine=0):
-    """Lumière reçue par rebond sur l'objet, pour un albédo de 1 : irradiance sur pi, par vue et par LED.
+def _indirect(scene, vues, points, normales, grille, h, w, origine, q_px, pas=4, rayons=24, graine=0):
+    """Rebonds sur l'objet, calculés en un point par bloc de `pas` x `pas` cellules.
 
-    Calculée en un point sur `pas` x `pas` cellules. Rend aussi la part de l'hémisphère que l'objet bouche.
+    Un rayon qui touche une surface vue par la caméra de référence garde le numéro de la cellule touchée : sa lumière se
+    lira dans les images. Pour les autres, on calcule l'irradiance sur pi reçue avec un albédo de 1.
     """
     case = (grille // w // pas) * -(-w // pas) + grille % w // pas
     cases, rep = np.unique(case, return_index=True)
@@ -72,6 +73,19 @@ def _indirect(scene, vues, points, normales, grille, h, w, pas=4, rayons=24, gra
     q = o[i] + d[i] * t[i, None]
     m = scene.rayons.normales(face[i])
     m[(m * d[i]).sum(1) > 0] *= -1
+    # Cellule de la vue de référence qui montre le point touché
+    c = (q - scene.C[vues[0]]) @ scene.R[vues[0]]
+    u = np.floor((scene.f * c[:, 0] / c[:, 2] + scene.cx + 0.5 - origine[1]) / q_px).astype(int)
+    r = np.floor((scene.f * c[:, 1] / c[:, 2] + scene.cy + 0.5 - origine[0]) / q_px).astype(int)
+    dedans = (u >= 0) & (u < w) & (r >= 0) & (r < h)
+    table = np.full(h * w, -1)
+    table[grille] = np.arange(len(grille))
+    cel = np.where(dedans, table[np.where(dedans, r * w + u, 0)], -1)
+    ecart = np.linalg.norm(points[cel] - q, axis=1)
+    cel = np.where((cel >= 0) & (ecart < 5 * q_px * c[:, 2] / scene.f), cel, -1)
+    touchees = np.full(len(o), -1, np.int32)
+    touchees[i] = cel
+    i, q, m = i[cel < 0], q[cel < 0], m[cel < 0]
     recu = np.zeros((len(rep), len(vues), len(scene.leds["I0"])), np.float32)
     for v, k in enumerate(vues):
         sources, axes = _leds_monde(scene, k)
@@ -82,7 +96,7 @@ def _indirect(scene, vues, points, normales, grille, h, w, pas=4, rayons=24, gra
             l /= r[:, None]
             e = scene.leds["I0"][j] * np.maximum(-(l @ axes[j]), 0) ** scene.leds["mu"][j] / r**2
             recu[:, v, j] = np.bincount(i // rayons, e * vu[:, j] * np.maximum((l * m).sum(1), 0), len(rep)) / rayons
-    return cases, ferme, recu / np.pi
+    return cases, ferme, recu / np.pi, touchees.reshape(len(rep), rayons)
 
 
 def _bilineaire(pile, x, y):
@@ -172,9 +186,11 @@ def extraire(scene, reference, n_vues=8, recoloration=None):
         del pile, brut
 
     leds = [_leds_monde(scene, k) for k in vues]
-    cases, ferme, recu = _indirect(scene, vues, np.where(tc[:, None], pc, scene.centre), nc, cellules, h, w)
+    cases, ferme, recu, touchees = _indirect(scene, vues, np.where(tc[:, None], pc, scene.centre), nc, cellules, h, w,
+                                             (y0, x0), q)
     return {
         "indirect_cases": cases.astype(np.int32), "indirect_ferme": ferme.astype(np.float32), "indirect": recu,
+        "indirect_touchees": touchees,
         "forme": np.array([h, w, q]), "origine": np.array([y0, x0]), "vues": np.array(vues),
         "image": np.array([scene.hauteur, scene.largeur]),
         "px": np.stack([py, px], 1).astype(np.int32), "touche": touche,

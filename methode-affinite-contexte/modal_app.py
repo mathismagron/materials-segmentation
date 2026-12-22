@@ -1,10 +1,11 @@
 """Lanceur Modal de la méthode : préparation des caches (CPU), entraînement (L40S), prédiction (T4).
 
+Entraînement : `modal deploy modal_app.py`, puis `python modal_app.py t01 '{"minutes": 60}'`.
+
 Le Volume garde les archives téléchargées de Hugging Face, les caches, les poids et les prédictions. Les archives
 `verite.tar` ne sont jamais téléchargées : la notation se fait ailleurs, à partir des cartes prédites.
 """
 
-import os
 import subprocess
 from pathlib import Path
 
@@ -77,6 +78,20 @@ image_gpu = base.add_local_dir(str(ICI / "affinite_contexte"), "/app/affinite_co
                 .add_local_dir(str(ICI.parent / "donnees" / "donnees"), "/app/donnees", ignore=["__pycache__"])
 
 
+def _sauver_souvent(secondes=180):
+    """Valide le Volume à intervalles réguliers, pour ne rien perdre si le conteneur s'arrête."""
+    import threading
+
+    fini = threading.Event()
+
+    def boucle():
+        while not fini.wait(secondes):
+            volume.commit()
+
+    threading.Thread(target=boucle, daemon=True).start()
+    return fini
+
+
 @app.function(image=image_gpu, gpu="L40S", cpu=4, memory=16384, timeout=4 * 3600, volumes={"/vol": volume}, env=GPU_ENV)
 def entrainer(nom, options, porte="rapide"):
     from affinite_contexte import plan
@@ -86,13 +101,16 @@ def entrainer(nom, options, porte="rapide"):
     sortie = Path("/vol/runs") / nom
     if options.get("depart"):
         options["depart"] = f"/vol/runs/{options['depart']}/dernier.pt"
+    fini = _sauver_souvent()
     boucle(sortie, **options)
+    fini.set()
     volume.commit()
     if porte:
         volume.reload()
         cas = [c for c in getattr(plan, porte)() if (Path("/vol/caches") / f"{c[0]}.npz").exists()]
         principal(sortie / "dernier.pt", "/vol/caches", sortie / "pred", cas)
-        volume.commit()
+    (sortie / "fini").write_text("ok")
+    volume.commit()
 
 
 @app.function(image=image_gpu, gpu="T4", cpu=2, memory=12288, timeout=3600, volumes={"/vol": volume}, env=GPU_ENV)
@@ -119,11 +137,10 @@ def reglage(nom: str, n: int = 240):
     print("décalage", regler.remote(nom, n))
 
 
-@app.local_entrypoint()
-def train(nom: str, options: str = "{}", porte: str = "rapide"):
-    import json
-
-    entrainer.remote(nom, json.loads(options), porte)
+def lancer(nom, options, porte="rapide"):
+    """Lance un entraînement sur l'application déployée : il survit à une coupure de la connexion locale."""
+    appel = modal.Function.from_name("affinite-contexte", "entrainer").spawn(nom, options, porte)
+    print(appel.object_id)
 
 
 @app.local_entrypoint()
@@ -133,3 +150,11 @@ def pred(nom: str, porte: str = "complet", paquets: int = 4):
     cas = getattr(plan, porte)()
     for b in predire.starmap([(nom, cas[i::paquets]) for i in range(paquets)]):
         print({k: v["K"] for k, v in b.items()})
+
+
+if __name__ == "__main__":
+    # python modal_app.py <nom> '<options json>' [porte], après `modal deploy modal_app.py`
+    import json
+    import sys
+
+    lancer(sys.argv[1], json.loads(sys.argv[2]), *sys.argv[3:])

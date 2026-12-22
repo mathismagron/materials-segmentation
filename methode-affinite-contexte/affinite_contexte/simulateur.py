@@ -13,10 +13,9 @@ from dataclasses import dataclass
 import torch
 
 from .calibration import echelle_rvb
-from .descripteurs import F0, Lot, eclairement, etaler, normer
+from .descripteurs import F0, PAS_REBOND, Lot, eclairement, etaler, normer
 from .geometrie_sim import Forme, _interp, rotation
 
-PAS_REBOND = 4
 
 
 # ------------------------------------------------------------------------------------------------ géométrie, une fois
@@ -34,6 +33,7 @@ class Decor:
     N_g: torch.Tensor       # [Ng, S, 3]
     piece_g: torch.Tensor   # [Ng, S]
     lum_g: torch.Tensor     # [Ng, S, V, L] LED vue par le point touché
+    cel_g: torch.Tensor     # [Ng, S] cellule de la vue de référence qui montre ce point, -1 sinon
 
 
 def _direction(alea, dev, bas, haut):
@@ -176,12 +176,22 @@ def creer_decor(graine, dev="cpu", R=176, n_vues=8, leds_max=36, secondaires=24)
         a, b = torch.nonzero(((l * N_g[i, None]).sum(-1) > 0.02) & (sources[None, :, 2] > sol), as_tuple=True)
         libre = ~torch.isfinite(forme.tracer(P_g[i[a]] + 0.35 * N_g[i[a]], l[a, b], r[a, b], 32, 0.04))
         lum_g[i[a], b] = libre
+    # Cellule qui montre chaque point touché, comme le fait l'extraction par projection
+    c = (P_g - C[0]) @ axes
+    u = (((c[:, 0] / c[:, 2].clamp_min(1) - mx) / cote + 0.5) * R).floor().long()
+    v = (((c[:, 1] / c[:, 2].clamp_min(1) - my) / cote + 0.5) * R).floor().long()
+    table = torch.full((R * R,), -1, dtype=torch.long, device=dev)
+    table[grille] = torch.arange(len(grille), device=dev)
+    dedans = hit & (u >= 0) & (u < R) & (v >= 0) & (v < R)
+    cel_g = torch.where(dedans, table[(v * R + u).clamp(0, R * R - 1)], -1)
+    loin = (Pc[cel_g.clamp_min(0)] - P_g).norm(dim=-1) > 5 * cote * dist / R
+    cel_g = torch.where(loin, -1, cel_g)
     forme_g = (len(ug), secondaires)
     pas = float(cote * dist / n)
     lot = Lot(H=R, W=R, q=q, pas=pas, px=px, cellule=cellule, grille=grille, rep=rep, P=P, Ng=N, Y=None, ok=None,
-              Ya=None, oka=None, C=C, Lp=Lp, La=La, mu=mu, I0=I0, axes=axes, recu=None, ferme=None)
+              Ya=None, oka=None, C=C, Lp=Lp, La=La, mu=mu, I0=I0, axes=axes, cases=ug, recu=None, ferme=None, touchees=None)
     return Decor(forme, lot, piece, lum, vis, ug, hit.view(forme_g), P_g.view(*forme_g, 3), N_g.view(*forme_g, 3),
-                 piece_g.view(forme_g), lum_g.view(*forme_g, n_vues, len(mu)))
+                 piece_g.view(forme_g), lum_g.view(*forme_g, n_vues, len(mu)), cel_g.view(forme_g))
 
 
 # ------------------------------------------------------------------------------------------------ habillage
@@ -607,13 +617,13 @@ def habiller(decor, graine, n_vues=None):
     gain = 1 / (1 - (rho_g.view(*decor.hit_g.shape, 3).mean(1) * 0.7).clamp(max=0.75))
     l, e = eclairement(Pg, lot.Lp[:V].reshape(-1, 3), lot.La[:V].reshape(-1, 3), lot.mu.repeat(V), lot.I0.repeat(V))
     recu = (Ng_[:, None] * l).sum(-1).clamp_min(0) * e * decor.lum_g[:, :, :V].reshape(len(Pg), -1) / math.pi
-    etendre = lambda x, f: etaler(x, f, decor.cases, lot.grille, lot.H, lot.W, PAS_REBOND)
-    ferme = decor.hit_g.float().mean(1)
     n_g, S = decor.hit_g.shape
     # Lumière indirecte par cellule, vue et LED, couleurs comprises : [Nc, V, L, 3]
-    ind_c = etendre(((recu[..., None] * rho_g[:, None]).view(n_g, S, V * L, 3).mean(1) * gain[:, None]).view(n_g, V, L, 3), ferme)[0]
-    # Ce que l'extraction sait calculer : albédo 1, moitié moins de rayons
-    recu_c, ferme_c = etendre(recu.view(n_g, S, V, L)[:, ::2].mean(1), decor.hit_g[:, ::2].float().mean(1))
+    ind_c = etaler(((recu[..., None] * rho_g[:, None]).view(n_g, S, V * L, 3).mean(1) * gain[:, None]).view(n_g, V, L, 3),
+                   decor.hit_g.float().mean(1), decor.cases, lot.grille, lot.H, lot.W, PAS_REBOND)[0]
+    # Ce que l'extraction sait calculer, avec moitié moins de rayons : cellules touchées, et le reste pour un albédo de 1
+    cachee = decor.cel_g[:, ::2] < 0
+    recu_c = (recu.view(n_g, S, V, L)[:, ::2] * cachee[..., None, None]).mean(1)
 
     # Erreurs de calibration : gain et teinte des LED, échelle du capteur
     gain_led = torch.exp(alea.choice([0.0, 0.02, 0.06]) * torch.randn(L, generator=g, device=dev))
@@ -685,5 +695,6 @@ def habiller(decor, graine, n_vues=None):
         Ng = normer(Ng + (n_vrai - lot.Ng) * alea.uniform(0.3, 1))
     sortie = Lot(H=lot.H, W=lot.W, q=lot.q, pas=lot.pas, px=lot.px, cellule=lot.cellule, grille=lot.grille, rep=lot.rep,
                  P=P, Ng=Ng, Y=Y / k_rvb, ok=ok_ref, Ya=Ya / k_rvb, oka=oka, C=lot.C[:V], Lp=lot.Lp[:V], La=lot.La[:V],
-                 mu=lot.mu, I0=lot.I0, axes=lot.axes, recu=recu_c, ferme=ferme_c)
+                 mu=lot.mu, I0=lot.I0, axes=lot.axes, cases=decor.cases,
+                 recu=recu_c, ferme=decor.hit_g[:, ::2].float().mean(1), touchees=decor.cel_g[:, ::2])
     return sortie, e_px, e_c

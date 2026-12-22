@@ -41,7 +41,8 @@ Entraînement et évaluation complète sur Modal :
 
 ```powershell
 modal run modal_app.py::caches
-modal run --detach modal_app.py::train --nom t01 --options '{"minutes": 60}'
+modal deploy modal_app.py
+python modal_app.py t01 '{"minutes": 60}'
 modal run modal_app.py::pred --nom t01 --porte complet
 ```
 
