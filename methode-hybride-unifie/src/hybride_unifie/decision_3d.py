@@ -247,7 +247,8 @@ def main() -> None:
     for f in args.entree.glob("*__p*.npz"):
         objet = f.stem.split("__p")[0]
         comptes[objet] = comptes.get(objet, 0) + 1
-    scenes = args.scenes or sorted(o for o, n in comptes.items() if n > 1 and not o.startswith("sphere_"))
+    # Avec deux poses, un désaccord n'a pas de majorité.
+    scenes = args.scenes or sorted(o for o, n in comptes.items() if n > 2 and not o.startswith("sphere_"))
     diagnostics = []
     for objet in scenes:
         cartes, d = reunir(args.entree, objet, args.etage)

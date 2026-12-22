@@ -66,6 +66,28 @@ python -m hybride_unifie.banc_poses predire --sortie runs/banc_poses/essai --sce
 python -m hybride_unifie.banc_poses noter --sortie runs/banc_poses/essai
 ```
 
+## Décision unique par objet, E015, 22 décembre 2026
+
+`hybride_unifie.decision_3d` réunit les cartes de plusieurs poses sur la surface et rend un seul partage pour l'objet, avec
+les mêmes étiquettes dans toutes les vues. **Elle n'est pas adoptée par défaut**, le critère fixé d'avance n'est pas rempli.
+
+| Situation | Pose par pose | Décision 3D |
+|---|---:|---:|
+| Environ 50 images par objet, 42 cas, ARI | 0,836 | **0,912** |
+| Même mesure, K exacts et témoins entiers | 39 sur 42, 20 sur 22 | **42 sur 42, 22 sur 22** |
+| Huit images en tout, 49 cas, ARI | 0,633 | 0,673, mais `s02c` et `moka_pot` régressent |
+| Recoloration de `s03` à la pose 0, pire écart d'ARI sur trois contrôles | 0,235 | **0,044** |
+
+À nombre d'images égal, le gain propre à la décision 3D est de 0,03 à 0,04 d'ARI. Le reste vient des images en plus. À
+utiliser quand l'objet a beaucoup de poses, comme les 84 de MARTINE, sur au moins sept poses cibles. À éviter avec huit
+images en tout, où une pose qui n'a rien pu mesurer vote autant qu'une autre.
+
+```powershell
+python -m hybride_unifie.banc_poses predire --sortie runs/banc_poses/essai --scenes s03_croisement --poses-cibles 0 10 20 30 40 50 60
+python -m hybride_unifie.decision_3d --entree runs/banc_poses/essai --sortie runs/banc_poses/essai_objet
+python -m hybride_unifie.banc_poses noter --sortie runs/banc_poses/essai_objet
+```
+
 ## Validation du 21 décembre 2026 avec les poids publiés
 
 E004 reproduit sur les six scènes originales l'ARI moyen de **0,9503** à huit vues

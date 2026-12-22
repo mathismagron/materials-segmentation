@@ -11,6 +11,7 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
 - [ ] Faut-il imposer les mêmes huit poses au réseau et à la physique ? Aujourd'hui, ils en utilisent 13 à eux deux.
 - [x] Le seuil de 0,02 reste-t-il tenu avec les mêmes images recolorées aux trois étages ?
   Non selon E004. La conclusion P1 d'E002 est invalidée pour ce protocole, ses scores originaux sont reproduits.
+- [ ] La décision 3D d'E015 tient-elle sur des scènes neuves et sur une recoloration d'une autre scène que `s03` ?
 - [ ] E009 transfère-t-elle à d'autres scènes et à de vrais rendus de changement d'albédo ?
 
 - [x] La diffusion harmonique certifiee en deux etapes debloque-t-elle la bande aveugle `[25 deg, 46 deg]`
@@ -34,6 +35,8 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
 
 | Date | Decision | Raison |
 |---|---|---|
+| 2026-12-22 | Garder la décision 3D en option (`hybride_unifie.decision_3d`), conseillée avec beaucoup de poses, pas par défaut | E015. Gain de 0,040 à images égales pour 0,05 demandé, et deux scènes régressent à huit images |
+| 2026-12-22 | Ne pas donner un graphe d'objet entier au réseau V4.5 | E016. ARI de 0,463 contre 0,626. Code dans le commit `b1dd746` |
 | 2026-12-21 | Laisser les micro-pentes en option (`--micro-pentes` du banc), désactivées par défaut, en d4 aussi | E014. Gain sur `s09` et `s10`, mais `s15` perd 0,317 d'ARI |
 | 2026-12-21 | Ne pas donner les micro-pentes au réseau dans la chaîne à huit vues en d8, ni partout ni par sélecteur de relief | E013. ARI moyen de 0,838 à 0,548 partout et à 0,825 avec le sélecteur |
 | 2026-12-21 | Exiger une preuve intérieure pour tout groupe ajouté au réseau par la physique (`tau_ajout`), active par défaut. Remplace la fusion d'E004, conservée par `--fusion-e004` | E012. Quatre cas corrigés, aucun dégradé sur 43, dont 18 sur des poses jamais regardées |
@@ -53,6 +56,10 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
 | 2026-12-21 | E003 remplace la conclusion de validation P1 du 2026-12-21 par une vérification à refaire sur EXR communs | Le réseau de la permutation recevait la scène originale. Les gains g42 et le contrôle fort ne partageaient pas les mêmes images entre les étages. |
 
 ## Journal
+
+- 2026-12-22, Mathis, `exp/E015-decision-3d`, partie de `methode/hybride-unifie`. Constat de départ, la qualité dépend
+  surtout de la pose regardée. Décision unique par objet sur la surface (E015), contrôles à images égales, graphe
+  unique (E016, rejeté). Reste la validation sur des scènes neuves.
 
 - 2026-12-22, Mathis, fusion dans `methode/hybride-unifie` de `fix/hybride-controle-permutation`,
   `exp/E010-vues-informatives` et `exp/E013-micro-pentes`, avec le socle à jour. À signaler pour le socle, le tableau des
@@ -604,6 +611,58 @@ Contrôle ajouté après ces résultats et fixé avant son calcul. Le régime A 
 par pose reçoit donc 48 images par cible sur `s01`, `s02c` et `s03`, 21 cas. Si la décision 3D reste devant d'au moins
 0,05 d'ARI, son gain en A vient de la décision commune. Sinon, il vient du nombre d'images.
 
+**Contrôle à 48 images, 21 cas de `s01`, `s02c` et `s03`.** ARI, puis K exacts.
+
+| | 8 images par pose | 48 images par pose |
+|---|---:|---:|
+| Pose par pose | 0,740, 20 sur 21 | 0,807, 18 sur 21 |
+| Décision 3D, 47 à 50 images par objet pour la première colonne | **0,840**, 21 sur 21 | **0,850**, 21 sur 21 |
+
+Critère du contrôle non rempli non plus. À nombre d'images comparable, la décision 3D vaut 0,03 à 0,04 d'ARI, comme en B.
+L'autre moitié du gain du régime A vient des images. Sans décision commune, passer à 48 images perd des K exacts
+et coûte 140 à 270 s par pose, contre 25 à 45 s à 8 images.
+
+**Recoloration de `s03`, mêmes images que le régime A, sept poses.** Écart absolu d'ARI à l'original.
+
+| | Permutation | Gains | Forte |
+|---|---:|---:|---:|
+| Pose 0 seule, comme E004 | 0,232 | 0,235 | 0,215 |
+| Pose 0 après décision 3D | **0,007** | 0,044 | **0,014** |
+| Moyenne des sept poses après décision 3D | **0,005** | 0,031 | **0,014** |
+
+L'échec d'E004 est propre à la pose 0. Les six autres poses le corrigent. Les gains restent au-dessus de 0,02.
+Une seule scène, celle qui avait servi à E009, et des images recolorées, pas de nouveaux rendus.
+
+**Scènes réalistes en d4, mêmes huit images pour tout.** ARI moyen sur les huit poses rendues.
+
+| Scène | Micro-pentes | Pose par pose | Décision 3D |
+|---|---|---:|---:|
+| `s15` | sans | 0,993 | 0,994 |
+| `s15` | avec | 0,891 | 0,964 |
+| `s09` | avec | 0,495 | 0,506 |
+| `s10` | avec | 0,319 | 0,338 |
+
+`s10` reste mal segmentée. La décision 3D monte cinq poses et en baisse trois, dont la pose 0 (0,559 à 0,390).
+**Le 0,559 d'E014 à la pose 0 est un tirage favorable**, la moyenne des huit poses est de 0,319. Les scores à une pose de
+`docs/eval-realistes-s09-s15.md` ont sans doute la même fragilité, non vérifiée pour les autres méthodes.
+Sans micro-pentes, `s09` et `s10` n'ont été calculées que sur une ou deux poses, donc pas de comparaison.
+
+À la pose 0, `s15` avec micro-pentes passe de 0,674 à 0,961. C'est cette chute qui avait motivé leur rejet en E014.
+Mais K reste faux, 5 pour 3, et l'accord entre poses ne dit pas quand s'en servir. Il vaut 0,51 sur `s09` où elles aident
+et 0,83 sur `s15` où elles gênent. L'idée d'un sélecteur fondé sur cet accord est réfutée.
+
+Commandes. Les réglages de chaque régime sont dans les options, la calibration est copiée de `runs/E012/final`
+(`runs/E014/sans` et `runs/E014/avec` en d4). La recoloration lit les vues habituelles avec `--recoloration`.
+
+```powershell
+python -m hybride_unifie.banc_poses predire --cache runs/E015/cache --sortie runs/E015/B/pose --poses-disponibles 0 10 20 30 40 50 60 70 --poses-cibles 0 10 20 30 40 50 60 70 --scenes s03_croisement
+python -m hybride_unifie.banc_poses predire --cache runs/E015/cache --n-vues 48 --sortie runs/E015/C/pose --poses-cibles 0 10 20 30 40 50 60 --scenes s03_croisement
+python -m hybride_unifie.decision_3d --entree runs/E015/B/pose --sortie runs/E015/B/objet
+python -m hybride_unifie.banc_poses noter --sortie runs/E015/B/objet
+```
+
+Dans les sorties de `decision_3d`, `gnn` et `physique` portent la carte de la pose seule et `carte` la décision 3D.
+
 ### E016. Un seul graphe de régions pour tout l'objet
 
 2026-12-22, Mathis, branche `exp/E015-decision-3d`, à la suite d'E015.
@@ -615,6 +674,17 @@ Mesure fixée avant le calcul. Régime B d'E015, mêmes huit images, mêmes 49 c
 Mêmes critères. Gain d'au moins 0,05 d'ARI moyen, aucun témoin perdu, aucune scène à plus de 0,02 sous la référence.
 Ensuite seulement, effet du nombre d'images, avec 24 poses réparties autour de l'objet.
 
+Code `b1dd746`, module `graphe_3d.py`, commande `python -m hybride_unifie.graphe_3d --reference runs/E015/B/pose
+--sortie runs/E016/B --images 0 10 20 30 40 50 60 70 --scenes s01_sphere_coupee`.
+
+**Rejet net.** Sur 56 cas, ARI de 0,463 contre 0,626 pose par pose, et 16 témoins sur 25 (`s04` coupé en trois). L'essai à
+24 poses n'a pas été lancé. Diagnostic utile sur `s01`. Le réseau ne voit nettement la différence que sur 5 % des arêtes
+de la vraie frontière, et RAG-1 moyenne les scores sur toute la frontière. Au seuil de 0,10, les deux matériaux sont
+presque parfaits (ARI de 0,826), au seuil calibré de 0,248 ils fusionnent. Baisser ce seuil corrige aussi `s06a` à
+0,06 mais ni `s02c`, ni `s03`, ni `s04`, et dégrade `s07`. Ce n'est donc pas un simple réglage. Le réseau n'a appris que des
+graphes d'une vue. Une décision sur la preuve la plus forte d'une frontière plutôt que sur sa moyenne reste à essayer,
+de préférence dans l'entraînement.
+
 ## Bibliographie
 
 - [x] Grady (2006), *Random Walks for Image Segmentation*, IEEE TPAMI : diffusion harmonique exacte sur graphe a partir d'ancres certifiees, principe du maximum et solution globale unique.
@@ -622,6 +692,13 @@ Ensuite seulement, effet du nombre d'images, avec 24 poses réparties autour de 
 - [x] Oquab et al. (2023), *DINOv2 : Learning Robust Visual Features without Supervision*, TMLR : representation visuelle auto-supervisee utilisee en mode gele + adaptation DoRA dans la branche micro-relief.
 
 ## Prochaines etapes
+
+Priorité après E015 et E016.
+
+1. Faire peser chaque vote par ce que la pose a mesuré près du reflet, puis rejuger à huit images sur `s02c` et `moka_pot`.
+2. Valider la décision 3D sur `s11` à `s14`, jamais lues par cette branche, avec la règle figée au commit `db7be66`.
+3. Entraîner le réseau sur des graphes d'objet entier, avec des frontières en partie jamais vues près du reflet (E016).
+4. Refaire le contrôle de recoloration sur une autre scène que `s03`.
 
 Priorité après E012.
 

@@ -1,6 +1,7 @@
 """Banc V8 par scène et par pose cible, pour juger la chaîne ailleurs que sur la pose 0.
 
 `calibrer` (rock et sphères), `predire` (parallélisable par scène), `noter` (seule lecture de la vérité).
+Avec au moins trois poses cibles, `hybride_unifie.decision_3d` réunit ensuite les cartes en un seul partage par objet.
 """
 
 import argparse
