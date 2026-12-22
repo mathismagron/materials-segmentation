@@ -48,7 +48,7 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 | 2026-12-22 | Loi de K retirée. Partition cherchée par déplacements, scissions et fusions sur la somme des log-cotes | E003 réfutée, et l'ancienne recherche perdait les petites classes |
 | 2026-12-22 | Rebonds lus dans les images au point touché, et retirés avant l'analyse du reflet | E007. Un albédo moyen se trompe près d'une surface claire |
 | 2026-12-22 | Décalage des log-cotes calé sur `rock` et les deux sphères, plus petite valeur qui les laisse entiers et les sépare entre elles | Règle hors banc, fixée avant de voir les scores |
-| 2026-12-22 | Poids retenus : t09 | Règles d'E010 et d'E011. t10 perd `s12`, la moyenne n'apporte rien de net |
+| 2026-12-22 | Poids retenus : t09 | Règles d'E010, d'E011 et d'E012. t10 perd `s12`, la moyenne n'apporte rien de net, t11 ne se cale pas |
 | 2026-12-22 | La vérité ne quitte pas le PC : cartes prédites sur Modal, notées en local | Aucune fuite possible pendant la prédiction |
 
 ## Expériences
@@ -264,18 +264,23 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 
 ### E012. Défauts de surface dans la même matière
 
-- **Constat** : le décalage de 1,5 (2,0 pour t10) est imposé par 228 cellules de la sphère mate. Ce n'est pas une erreur, c'est
-  une vraie couture d'impression, visible dans le résidu de la stéréophotométrie. Le simulateur ne tirait jamais de
-  rayure ni de couture appartenant à la même matière.
-- **Changement** : dans 40 % des scènes simulées, 1 à 5 traits fins (0,3 à 1,5 mm) changent la rugosité, la couleur et la normale,
-  sans changer d'étiquette. Le reste du simulateur est celui d'E010.
-- **Hypothèse** : le décalage calé sur les objets de calibration descend à 1,25 ou moins, ce qui préserve mieux les petits
-  matériaux.
-- **Règle fixée d'avance** : t11 remplace t09 seulement si aucun critère atteint du bilan n'est perdu, et si l'ARI de `banc_poses` et le
-  mSym des scènes réalistes sont au moins égaux.
+- **Constat** : le décalage de 1,5 (2,0 pour t10) est imposé par 228 cellules de la sphère mate. Ce n'est pas une
+  erreur, c'est une vraie couture d'impression, visible dans le résidu de la stéréophotométrie. Le simulateur ne tirait
+  jamais de rayure ni de couture appartenant à la même matière.
+- **Changement** : dans 40 % des scènes simulées, 1 à 5 traits fins (0,3 à 1,5 mm) changent la rugosité, la couleur et
+  la normale, sans changer d'étiquette. Le reste du simulateur est celui d'E010.
+- **Hypothèse** : le décalage calé sur les objets de calibration descend à 1,25 ou moins, ce qui préserve mieux les
+  petits matériaux.
+- **Règle fixée d'avance** : t11 remplace t09 seulement si aucun critère atteint du bilan n'est perdu, et si l'ARI de
+  `banc_poses` et le mSym des scènes réalistes sont au moins égaux.
 - **Budget** : 26,03 $ avant lancement, environ 1,5 $ prévus, plafond de 28 $. Porte complète sur le PC.
-- **Commande** : `python modal_app.py t11 '{"minutes":36,"reserve":300,"eval_toutes":18,"depart":"t09","graine":9,"lr":0.0002,"n_val":20,"n_regle":2}' ''`
-- **Résultat** : à venir.
+- **Commande** : `python modal_app.py t11
+  '{"minutes":36,"reserve":300,"eval_toutes":18,"depart":"t09","graine":9,"lr":0.0002,"n_val":20,"n_regle":2}' ''`
+- **Résultat** (4 038 pas, 1,7 $) : la sphère mate est à K = 1 dès un décalage de 0,5, contre 1,5 avec t09. Mais `rock`
+  à la pose 40 reste à K = 2 jusqu'à 1,75, et à partir de 2,0 les deux sphères ne se séparent plus. Aucun décalage entre
+  0,5 et 3 ne satisfait tous les objets de calibration.
+- **Conclusion** : la couture est apprise, mais **l'hypothèse sur le décalage est réfutée**. t11 est rejeté par la règle
+  de calage, sans passer la porte complète. t09 reste retenu.
 
 ## Pièges relevés
 
@@ -309,7 +314,7 @@ Lecture brute, huit essais, décalage de 1,5, poids t09. Chiffres dans `resultat
 | 2 | `lego` : briques opaques en un seul groupe | K = 2 sur 2, ARI 0,883 | atteint |
 | 2 | Verre, pose 24 (surface, sous verre) | `s11` 0,708 et 0,689, `s12` 0,493 et 0,487, `s14` 0,938 et 0,917 | mesuré |
 
-Le travail s'est arrêté au plafond de calcul, pas parce que tous les critères étaient atteints.
+Le travail s'est arrêté au plafond de calcul (27,73 $ sur 28 $), pas parce que tous les critères étaient atteints.
 
 **Ce que valent ces chiffres.** Aucune image du banc ni de MARTINE n'a servi à l'entraînement, et le seul réglage final
 vient de `rock` et des sphères. Mais les scores du banc ont guidé les choix d'une version à l'autre : ce sont des scores
@@ -318,9 +323,10 @@ comparaison à armes égales demande des scènes neuves.
 
 ## Coût
 
-26,03 $ sur Modal (`modal billing summary`, profil dédié) : un peu au-dessus de l'objectif de 26 $, sous le plafond de
-28 $. Environ 1 $ perdu (estimé d'après les durées) : une coupure réseau, et un conteneur relancé en double. Extraction,
-réglages et porte finale d'E011 faits sur le PC.
+27,73 $ sur Modal (`modal billing summary`, profil dédié), pour un objectif de 26 $ et un plafond dur de 28 $. Les 1,7 $
+au-delà de l'objectif sont ceux d'E012. Environ 1 $ perdu (estimé d'après les durées) : une coupure réseau, et un
+conteneur relancé en double. Application Modal arrêtée, aucun conteneur actif, Volume `affinite-contexte` gardé.
+Extraction des scènes réalistes, réglages et portes d'E011 et E012 faits sur le PC.
 
 ## Prochaines étapes
 
@@ -351,7 +357,7 @@ Résumés lus, pas les articles entiers.
 
 - **2026-12-22** (branche `feat/affinite-contexte-socle`) : lecture, caches, `exr_v1` contrôlé au bit près contre la
   branche d'origine, descripteurs, simulateur, réseau, partition, lanceur Modal, tests.
-- **2026-12-22** (branche `feat/affinite-contexte-socle`) : E001 à E011, rebonds lus dans les images, recherche de
+- **2026-12-22** (branche `feat/affinite-contexte-socle`) : E001 à E012, rebonds lus dans les images, recherche de
   partition, relecture indépendante et corrections, évaluation complète, audit indépendant et corrections, planches dans
   `figures/`. Reste : les prochaines étapes ci-dessus, et l'ajout de la méthode au tableau de `PROJET.md` par une
   modification du socle.
