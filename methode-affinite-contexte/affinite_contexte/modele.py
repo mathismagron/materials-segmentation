@@ -228,20 +228,36 @@ def log_cotes(a, b, biais):
     return biais - torch.cdist(a.float(), b.float()).pow(2)
 
 
-def _perte_paires(z, e, biais):
-    """Entropie croisée sur toutes les paires d'un échantillon, chaque matériau pesant en racine de sa taille."""
+def _entropie(s, e, w):
+    """Entropie croisée entre les log-cotes `s` et l'égalité des étiquettes, matériaux et paires équilibrés."""
     meme = e[:, None] == e[None]
-    n = meme.sum(1).float()
-    w = n.pow(-0.5)
-    w = w[:, None] * w[None]
-    s = log_cotes(z, z, biais)
-    p = F.softplus(-s) * meme * w
-    q = F.softplus(s) * ~meme * w
+    n = meme.sum(1).float().pow(-0.5)
+    w = w * n[:, None] * n[None]
     pos, neg = (meme * w).sum(), (~meme * w).sum()
-    perte = p.sum() / pos.clamp_min(1e-6)
+    perte = (F.softplus(-s) * meme * w).sum() / pos.clamp_min(1e-6)
     if bool(neg > 0):
-        perte = 0.5 * (perte + q.sum() / neg)
+        perte = 0.5 * (perte + (F.softplus(s) * ~meme * w).sum() / neg)
     return perte
+
+
+def _perte_paires(z, e, biais):
+    """Toutes les paires d'un échantillon, chaque matériau pesant en racine de sa taille."""
+    return _entropie(log_cotes(z, z, biais), e, 1.0)
+
+
+def _perte_regions(z, e, pos, biais, g, germes=24, tirages=48):
+    """La même entropie, sur la log-cote moyenne entre morceaux purs de surface.
+
+    C'est la quantité que la partition compare à zéro pour réunir deux groupes : une petite erreur partagée par toute
+    une région y pèse autant qu'une grosse erreur isolée dans la perte par paires.
+    """
+    s = torch.multinomial(1 / torch.bincount(e).float()[e], germes, replacement=True, generator=g)
+    d = torch.cdist(pos[s], pos).masked_fill(e[s][:, None] != e[None], math.inf)
+    proche = (d.argmin(0)[None] == torch.arange(germes, device=e.device)[:, None]) & d.isfinite()
+    proche[torch.arange(germes, device=e.device), s] = True
+    j = torch.multinomial(proche.float(), tirages, replacement=True, generator=g).flatten()
+    paires = log_cotes(z[j], z[j], biais).clamp(-8, 8).view(germes, tirages, germes, tirages)
+    return _entropie(paires.mean((1, 3)), e[s], 1 - torch.eye(germes, device=e.device))
 
 
 def _bords(e, r=2):
@@ -252,8 +268,8 @@ def _bords(e, r=2):
     return ((haut != x) | (bas != x))[0, 0] & (e >= 0)
 
 
-def perte(sortie, etiquettes, reseau, g, m_max=1500):
-    """`etiquettes` : liste de cartes [H, W] de matériau, -1 hors de l'objet."""
+def perte(sortie, etiquettes, reseau, g, m_max=1500, regions=0.0):
+    """`etiquettes` : liste de cartes [H, W] de matériau, -1 hors de l'objet. `regions` : poids de `_perte_regions`."""
     z, zj, garde, ordre = sortie
     total = z.new_zeros((), dtype=torch.float32)
     for b, e in enumerate(etiquettes):
@@ -268,7 +284,11 @@ def perte(sortie, etiquettes, reseau, g, m_max=1500):
         if len(bord):
             tirages.append(bord[torch.randint(len(bord), (n,), generator=g, device=i.device)])
         j = i[torch.cat(tirages)]
-        total = total + _perte_paires(z[b].flatten(1)[:, j].T, e.flatten()[j], reseau.biais)
+        zc = z[b].flatten(1)
+        total = total + _perte_paires(zc[:, j].T, e.flatten()[j], reseau.biais)
+        if regions:
+            pos = torch.stack([i // e.shape[1], i % e.shape[1]], 1).float()
+            total = total + regions * _perte_regions(zc[:, i].T, v, pos, reseau.biais, g)
         # Jetons : étiquette de la première cellule de l'objet dans la case, au centre si possible
         h, l = e.shape[0] // 4, e.shape[1] // 4
         blocs = e.view(h, 4, l, 4).permute(0, 2, 1, 3).reshape(h * l, 16)

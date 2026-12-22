@@ -205,12 +205,120 @@ def generer(poids, dossier, depart, n, fils=3, taille=144):
             print(depart, i - depart + 1, round((time.time() - t) / (i - depart + 1), 1), "s par scène", flush=True)
 
 
+def ari_table(T):
+    """ARI à partir d'une table de contingence, comme `donnees.evaluation.ari`."""
+    c = lambda x: (x * (x - 1) / 2).sum()
+    somme, a, b = c(T.astype(float)), c(T.sum(1).astype(float)), c(T.sum(0).astype(float))
+    n = float(T.sum())
+    attendu, maximum = a * b / max(n * (n - 1) / 2, 1), (a + b) / 2
+    return 1.0 if maximum == attendu else float((somme - attendu) / (maximum - attendu))
+
+
+def noter(scenes, logs, decalage):
+    """ARI moyen des scènes à plusieurs matériaux, taux de K exact et taux d'homogènes entiers."""
+    a, k, h = [], [], []
+    for d, L in zip(scenes, logs):
+        e = fusionner(L, d["tailles"], decalage)
+        u = np.zeros((e.max() + 1, len(e)), np.int64)
+        u[e, np.arange(len(e))] = 1
+        kt = d["T"].shape[1]
+        k.append(e.max() + 1 == kt)
+        a.append(ari_table(u @ d["T"])) if kt > 1 else h.append(e.max() == 0)
+    return {"ari": round(float(np.mean(a)), 4), "k_exact": round(float(np.mean(k)), 3), "homogenes": round(float(np.mean(h)), 3)}
+
+
+def _lot(scenes):
+    k = max(len(d["L"]) for d in scenes)
+    s, L = torch.zeros(len(scenes), k, N_STATS), torch.zeros(len(scenes), k, k)
+    y, w, garde = torch.zeros(len(scenes), k, k), torch.zeros(len(scenes), k, k), torch.zeros(len(scenes), k, dtype=torch.bool)
+    for i, d in enumerate(scenes):
+        n = len(d["L"])
+        s[i, :n], L[i, :n, :n], garde[i, :n] = d["stats"].float(), d["L"].float(), True
+        T = torch.as_tensor(d["T"]).float()
+        q = T / T.sum(1, keepdim=True).clamp_min(1)
+        t = T.sum(1).sqrt()
+        y[i, :n, :n] = q @ q.T
+        w[i, :n, :n] = t[:, None] * t[None] / (t.sum() ** 2) * (1 - torch.eye(n))
+    return s, L, garde, y, w
+
+
+def apprendre(dossier, sortie, epoques=60, lr=1e-3, graine=0):
+    fichiers = sorted(Path(dossier).glob("*.pt"))
+    lus = [torch.load(f, weights_only=False) for f in fichiers]
+    test = [d for i, d in enumerate(lus) if i % 5 == 0]
+    val = [d for i, d in enumerate(lus) if i % 10 == 1]
+    train = [d for i, d in enumerate(lus) if i % 5 and i % 10 != 1 and len(d["L"]) > 1]
+    print(f"{len(train)} scènes d'apprentissage, {len(val)} de validation, {len(test)} de test", flush=True)
+    base = lambda x: {"ari": round(float(np.mean([ari_table(d["T0"]) for d in x if d["T"].shape[1] > 1])), 4),
+                      "k_exact": round(float(np.mean([len(d["T0"]) == d["T"].shape[1] for d in x])), 3),
+                      "homogenes": round(float(np.mean([len(d["T0"]) == 1 for d in x if d["T"].shape[1] == 1])), 3)}
+    torch.manual_seed(graine)
+    alea, m = random.Random(graine), Arbitre()
+    x = torch.cat([d["stats"].float() for d in train])
+    m.moyenne.copy_(x.mean(0))
+    m.ecart.copy_(x.std(0).clamp_min(0.05))
+    opt = torch.optim.AdamW(m.parameters(), lr=lr, weight_decay=0.05)
+    total = epoques * (len(train) // 16)
+    plan = torch.optim.lr_scheduler.OneCycleLR(opt, lr, total, pct_start=0.1)
+    sans = [d["L"].float() for d in val]
+    grille = (-1.0, -0.5, 0.0, 0.5, 1.0, 1.5, 2.0)
+    print("étage 1, validation", base(val), "| fusion sans correction", {g: noter(val, sans, g)["ari"] for g in grille}, flush=True)
+    meilleur = (-1, None, 0)
+    for ep in range(epoques):
+        alea.shuffle(train)
+        m.train()
+        pertes = []
+        for i in range(0, len(train) - 15, 16):
+            st, L, garde, y, w = _lot(train[i:i + 16])
+            st = st + 0.03 * torch.randn_like(st)
+            o = m(st, L, garde)
+            p = (F.binary_cross_entropy_with_logits(o, y, reduction="none") * w).sum() / len(st)
+            opt.zero_grad()
+            p.backward()
+            nn.utils.clip_grad_norm_(m.parameters(), 1.0)
+            opt.step()
+            plan.step()
+            pertes.append(float(p))
+        if ep % 5 == 4 or ep == epoques - 1:
+            logs = corriger(m, val)
+            notes = {g: noter(val, logs, g) for g in grille}
+            g = max(notes, key=lambda g: notes[g]["ari"] + 0.5 * notes[g]["k_exact"])
+            v = notes[g]["ari"] + 0.5 * notes[g]["k_exact"]
+            if v > meilleur[0]:
+                meilleur = (v, {k: t.clone() for k, t in m.state_dict().items()}, g)
+            print(ep + 1, "perte", round(float(np.mean(pertes)), 4), "décalage", g, notes[g], flush=True)
+    m.load_state_dict(meilleur[1])
+    g0 = max(grille, key=lambda g: noter(val, sans, g)["ari"] + 0.5 * noter(val, sans, g)["k_exact"])
+    print("TEST étage 1        ", base(test))
+    print("TEST sans correction", g0, noter(test, [d["L"].float() for d in test], g0))
+    print("TEST avec arbitre   ", meilleur[2], noter(test, corriger(m, test), meilleur[2]))
+    for v in (8, 1):
+        t = [d for d in test if d["vues"] == v]
+        print(f"  {v} vue(s) : étage 1", base(t), "arbitre", noter(t, corriger(m, t), meilleur[2]))
+    torch.save({"config": m.config, "poids": m.state_dict(), "decalage": meilleur[2]}, sortie)
+
+
+@torch.no_grad()
+def corriger(m, scenes):
+    m.eval()
+    return [m(d["stats"].float()[None], d["L"].float()[None], torch.ones(1, len(d["L"]), dtype=torch.bool))[0] for d in scenes]
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("poids")
-    p.add_argument("dossier")
-    p.add_argument("depart", type=int)
-    p.add_argument("n", type=int)
-    p.add_argument("--fils", type=int, default=3)
+    sous = p.add_subparsers(dest="action", required=True)
+    g = sous.add_parser("generer")
+    g.add_argument("poids")
+    g.add_argument("dossier")
+    g.add_argument("depart", type=int)
+    g.add_argument("n", type=int)
+    g.add_argument("--fils", type=int, default=3)
+    e = sous.add_parser("apprendre")
+    e.add_argument("dossier")
+    e.add_argument("sortie")
+    e.add_argument("--epoques", type=int, default=60)
     a = p.parse_args()
-    generer(a.poids, a.dossier, a.depart, a.n, a.fils)
+    if a.action == "generer":
+        generer(a.poids, a.dossier, a.depart, a.n, a.fils)
+    else:
+        apprendre(a.dossier, a.sortie, a.epoques)

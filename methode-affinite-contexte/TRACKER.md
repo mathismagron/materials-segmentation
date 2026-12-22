@@ -295,6 +295,36 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
   perdu et si `banc_poses` et la moyenne réaliste ne baissent pas.
 - **Résultat** : à venir.
 
+### E014. Moyenne des poids de t10 et t11
+
+- **Constat** : t10 garde `rock` à la pose 40 en un seul matériau dès un décalage de 1,0, mais coupe la sphère mate. t11
+  fait l'inverse. Les deux partent de t09, donc leurs poids peuvent se moyenner sans allonger la prédiction. La zone
+  isolée sur `rock` est un vrai coin plus luisant de la pierre, pas une erreur de mesure.
+- **Hypothèse** : la moyenne satisfait tous les objets de calibration avec un décalage plus bas que 1,5, ce qui préserve
+  mieux les petits matériaux.
+- **Règle fixée d'avance** : le candidat est choisi sans le banc, au décalage calé le plus bas entre (t10, t11) et
+  (t09, t10, t11). Il passe une seule porte complète. Adopté si aucun critère atteint du bilan n'est perdu, et si l'ARI
+  de `banc_poses` et le mSym des scènes réalistes sont au moins égaux à ceux de t09.
+- **Coût** : nul, tout sur le PC.
+- **Résultat** : à venir.
+
+### E015. Entraînement long sur le second compte
+
+- **Cadre** : le propriétaire du projet a autorisé le 2026-12-22 l'usage du compte Modal `xelema`, 10 $ au plus. Cela
+  lève pour ce compte la règle de départ, qui limitait le travail à un seul compte.
+- **Constat** : la perte baisse encore à chaque prolongement (0,345 pour t09, 0,330 pour t10, environ 0,31 pour t11), et
+  l'erreur sur le bol diminue avec elle (log-cote moyenne de +1,8 puis +1,0).
+- **Changements** : départ du meilleur point connu en simulation, simulateur d'E012 inchangé, et deux ajouts.
+  - Chaque pas revoit 8 scènes récentes sous une autre symétrie, en plus des 8 nouvelles. La simulation prend les deux
+    tiers du temps, donc une scène revue coûte moitié moins.
+  - Une perte sur la log-cote moyenne entre morceaux purs de surface, de poids 0,5. C'est la quantité que la partition
+    compare à zéro pour réunir deux groupes.
+- **Hypothèse** : `s07_bol` se sépare enfin à la plupart des poses, et l'ARI de `banc_poses` dépasse 0,85.
+- **Règle fixée d'avance** : même règle d'adoption qu'E014, face au meilleur des deux entre t09 et le résultat d'E014.
+- **Budget** : 225 minutes de L40S, environ 8,7 $. Relevé avant lancement : 22,29 $ déjà consommés sur ce compte par
+  d'autres travaux, donc arrêt au plus tard à 32,29 $. Calage et porte complète sur le PC.
+- **Résultat** : à venir.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible

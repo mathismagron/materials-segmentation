@@ -92,3 +92,21 @@ def test_les_recipients_ont_un_fond():
         assert d[0] > 0 and d[1] < 0 and d[2] > 0, s
         trouves += 1
     assert trouves > 5
+
+
+def test_la_perte_entre_regions_juge_la_moyenne():
+    """Une erreur commune à toute une région coûte. Quelques cellules isolées qui se trompent ne coûtent presque rien."""
+    from affinite_contexte.modele import _perte_regions
+
+    pos = torch.stack(torch.meshgrid(torch.arange(40.0), torch.arange(40.0), indexing="ij"), -1).view(-1, 2)
+    e = (pos[:, 1] >= 20).long()
+    z = torch.zeros(len(e), 4)
+    z[:, 0] = 3.0 * e
+    biais, g = torch.tensor(3.0), torch.Generator().manual_seed(0)
+    juste = float(_perte_regions(z, e, pos, biais, g))
+    bruite = z.clone()
+    bruite[torch.randperm(len(e), generator=g)[:80], 0] = 1.5
+    assert juste < 0.1
+    assert float(_perte_regions(bruite, e, pos, biais, g)) < 2 * juste + 0.05
+    assert float(_perte_regions(torch.zeros_like(z), e, pos, biais, g)) > 1.0
+    assert float(_perte_regions(z, torch.zeros_like(e), pos, biais, g)) > 0.5

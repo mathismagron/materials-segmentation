@@ -6,6 +6,7 @@ import json
 import math
 import random
 import time
+from collections import deque
 from pathlib import Path
 
 import numpy as np
@@ -131,7 +132,8 @@ def reprendre(reseau, poids):
 
 
 def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserve=300, depart=None, appareil=None,
-              eval_toutes=5.0, config=None, n_val=60, n_regle=160, deja=0.0):
+              eval_toutes=5.0, config=None, n_val=60, n_regle=160, deja=0.0, rejeu=0, regions=0.0):
+    """`rejeu` : scènes récentes revues à chaque pas, sous une autre symétrie. Une scène revue coûte moitié moins."""
     dev = appareil or ("cuda" if torch.cuda.is_available() else "cpu")
     sortie = Path(sortie)
     sortie.mkdir(parents=True, exist_ok=True)
@@ -167,6 +169,7 @@ def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserv
                             betas=(0.9, 0.98))
     g = torch.Generator(dev).manual_seed(graine)
     pas, t0, derniere, cumul = 0, time.time(), time.time(), []
+    recentes = deque(maxlen=32 * max(rejeu, 1))
     chrono = Chrono(dev)
     muet = lambda nom=None: None
     while True:
@@ -178,16 +181,15 @@ def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserv
         for x in opt.param_groups:
             x["lr"] = taux
         tic = chrono if pas < 40 else muet
-        rasters, cartes = [], []
-        while len(rasters) < lot:
-            r, c = scene(alea.choice(decors), alea.randrange(2**31), alea, tic)
-            r, c = tourner(r, c, alea.randrange(8), alea.sample(range(3), 3))
-            rasters.append(r)
-            cartes.append(c)
+        neuves = [scene(alea.choice(decors), alea.randrange(2**31), alea, tic) for _ in range(lot)]
+        vues = neuves + (alea.sample(recentes, rejeu) if len(recentes) >= 4 * rejeu else [])
+        if rejeu:
+            recentes.extend(neuves)
+        rasters, cartes = zip(*[tourner(r, c, alea.randrange(8), alea.sample(range(3), 3)) for r, c in vues])
         tic()
         with torch.autocast(dev, dtype=torch.bfloat16, enabled=dev == "cuda"):
             s = reseau(rasters)
-        p = perte(s, cartes, reseau, g)
+        p = perte(s, cartes, reseau, g, regions=regions)
         opt.zero_grad(set_to_none=True)
         p.backward()
         norme = torch.nn.utils.clip_grad_norm_(reseau.parameters(), 1.0)
@@ -256,5 +258,7 @@ if __name__ == "__main__":
     p.add_argument("--lr", type=float, default=4e-4)
     p.add_argument("--graine", type=int, default=1)
     p.add_argument("--reserve", type=int, default=300)
+    p.add_argument("--rejeu", type=int, default=0, help="scènes récentes revues à chaque pas")
+    p.add_argument("--regions", type=float, default=0.0, help="poids de la perte sur les log-cotes entre régions")
     p.add_argument("--depart", type=Path, help="poids d'un entraînement précédent, à prolonger")
     entrainer(**vars(p.parse_args()))
