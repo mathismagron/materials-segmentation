@@ -512,3 +512,166 @@ def test_segmenter_scene_spec_refuse_objets_fermes() -> None:
                 calibration=None,
             )
 
+
+def test_integration_bout_en_bout_scene_data_v1_v8_et_exr_v1(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Integration complete : SceneData -> decouper_scene -> adaptateur V=8/V=1 -> descripteurs -> solveur."""
+    import trimesh
+
+    from spectral_physique import io_scene
+    from spectral_physique.garde import GARDE_VERITE
+    from spectral_physique.pipeline import (
+        _charger_scene_data,
+        extraire_decoupage_et_descripteurs_scene_data,
+        segmenter_depuis_regions,
+    )
+
+    # Plaque 3D plate avec 2 materiaux (gauche: plastique mat colore, droite: metal or)
+    H, W = 32, 48
+    mesh = trimesh.creation.box(extents=[48.0, 32.0, 2.0])
+    mesh.apply_translation([24.0, 16.0, -1.0])
+    rayons = io_scene.creer_intersecteur(mesh, exiger_embreex=False)
+
+    # 3 poses legerement decalees (teste le flux multi-vues V=3 + V=1)
+    C_list = np.array([[24.0, 16.0, 80.0], [10.0, 16.0, 80.0], [38.0, 16.0, 80.0]], dtype=np.float64)
+    R_list = np.stack([np.diag([1.0, -1.0, -1.0]) for _ in range(3)], axis=0)
+    leds_dir = _directions_leds_dome(20, seed=21).astype(np.float64)
+    # Place les LED sur un dome de rayon 400 mm devant la camera
+    led_pos = leds_dir * np.array([1.0, -1.0, -1.0])[None, :] * 400.0
+    led_axe = -led_pos / np.linalg.norm(led_pos, axis=1, keepdims=True)
+    led_mu = np.zeros(20, dtype=np.float64)
+    led_i0 = np.full(20, 400.0**2, dtype=np.float64)
+
+    # Rendu synthetique geometrically exact par pose via les memes rayons camera que `io_scene`
+    # (garantit l'alignement exact avec `R = diag(1, -1, -1)` et `io_scene.projeter_points`).
+    yy, xx = np.mgrid[0:H, 0:W]
+    f_cam = 80.0
+    cx_cam, cy_cam = 24.0, 16.0
+    n_world = np.tile(np.array([0.0, 0.0, 1.0], dtype=np.float64), (H, W, 1))
+    masque_ref = (yy >= 4) & (yy < H - 4) & (xx >= 4) & (xx < W - 4)
+
+    # Materiau defini dans l'espace 3D de la face superieure z = 0 (pour coherence multi-vues)
+    def _materiau_monde(xw: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        alb = np.where(
+            (xw < 16.0)[..., None],
+            [0.40, 0.08, 0.08],
+            np.where((xw < 32.0)[..., None], [0.08, 0.10, 0.42], [0.01, 0.01, 0.01]),
+        )
+        f0_w = np.where((xw < 32.0)[..., None], 0.0, [0.90, 0.68, 0.22])
+        a_w = np.where(xw < 32.0, 0.55, 0.16)
+        return alb, f0_w, a_w
+
+    # Verite terrain dans la pose 0 (intersection des rayons camera avec z = 0)
+    d0 = np.stack([(xx - cx_cam) / f_cam, (yy - cy_cam) / f_cam, np.ones((H, W))], axis=-1) @ R_list[0].T
+    t0 = (0.0 - C_list[0, 2]) / d0[..., 2]
+    xw0 = C_list[0, 0] + t0 * d0[..., 0]
+    gt = np.where(xw0 < 32.0, 1, 2)
+
+    piles_brutes: dict[int, np.ndarray] = {}
+    for p_idx in range(3):
+        c_p = C_list[p_idx]
+        r_p = R_list[p_idx]
+        d_ray = np.stack([(xx - cx_cam) / f_cam, (yy - cy_cam) / f_cam, np.ones((H, W))], axis=-1) @ r_p.T
+        t_hit = (0.0 - c_p[2]) / d_ray[..., 2]
+        pos_w = c_p[None, None, :] + t_hit[..., None] * d_ray
+        alb_p, f0_p, a_p = _materiau_monde(pos_w[..., 0])
+
+        sources = c_p[None, :] + led_pos @ r_p.T
+        img_p = np.zeros((20, H, W, 3), dtype=np.float64)
+        v_dir = c_p[None, None, :] - pos_w
+        v_dir /= np.linalg.norm(v_dir, axis=-1, keepdims=True)
+        nv = np.clip(np.sum(n_world * v_dir, axis=-1), 1e-4, 1.0)
+        for l_idx in range(20):
+            lv = sources[l_idx][None, None, :] - pos_w
+            d = np.linalg.norm(lv, axis=-1)
+            ld = lv / np.maximum(d[..., None], 1e-12)
+            E_l = led_i0[l_idx] / np.maximum(d * d, 1e-12)
+            nl = np.clip(np.sum(n_world * ld, axis=-1), 0.0, 1.0)
+            h = ld + v_dir
+            h /= np.maximum(np.linalg.norm(h, axis=-1, keepdims=True), 1e-12)
+            cth = np.clip(np.sum(n_world * h, axis=-1), 0.0, 1.0)
+            ctd = np.clip(np.sum(ld * h, axis=-1), 0.0, 1.0)
+            diff = alb_p * (E_l * nl)[..., None]
+            a2 = a_p * a_p
+            denom = cth * cth * (a2 - 1.0) + 1.0
+            ndf = a2 / (np.pi * np.maximum(denom * denom, 1e-12))
+            nl_c = np.maximum(nl, 1e-4)
+            g1_l = (2.0 * nl_c) / (nl_c + np.sqrt(a2 + (1.0 - a2) * nl_c * nl_c))
+            g1_v = (2.0 * nv) / (nv + np.sqrt(a2 + (1.0 - a2) * nv * nv))
+            lobe = E_l * ndf * g1_l * g1_v / (4.0 * np.maximum(nv, 0.08))
+            fres = f0_p + (1.0 - f0_p) * ((1.0 - ctd) ** 5)[..., None]
+            img_p[l_idx] = diff + fres * lobe[..., None]
+        piles_brutes[p_idx] = img_p.astype(np.float32)
+
+    class _MockScene(io_scene.SceneData):
+        def masque(self, pose: int) -> np.ndarray:
+            return masque_ref.copy()
+
+        def image(self, pose: int, led: int) -> np.ndarray:
+            return piles_brutes[int(pose)][int(led)].copy()
+
+        def noire(self, pose: int) -> np.ndarray:
+            return np.zeros((H, W, 3), dtype=np.float32)
+
+    scene = _MockScene(
+        jeu="synthetic",
+        objet="mock_integ",
+        tier="d8",
+        dossier=Path("."),
+        R=R_list,
+        C=C_list,
+        f=f_cam,
+        cx=cx_cam,
+        cy=cy_cam,
+        largeur=W,
+        hauteur=H,
+        led_pos=led_pos,
+        led_axe=led_axe,
+        led_mu=led_mu,
+        led_i0=led_i0,
+        exclues=np.zeros((3, 20), dtype=bool),
+        poses_disponibles=(0, 1, 2),
+        maillage=mesh,
+        rayons=rayons,
+    )
+
+    GARDE_VERITE.reset()
+    with GARDE_VERITE:
+        dec_mv, desc_mv, poses_u = extraire_decoupage_et_descripteurs_scene_data(
+            scene, pose_cible=0, n_vues=3, verifier_ombres=False
+        )
+        res_mv = segmenter_depuis_regions(dec_mv, desc_mv, regime_v1=False)
+        dec_v1, desc_v1, poses_v1 = extraire_decoupage_et_descripteurs_scene_data(
+            scene, pose_cible=0, n_vues=1, verifier_ombres=False
+        )
+        res_v1 = segmenter_depuis_regions(dec_v1, desc_v1, regime_v1=True)
+        # Controle exr_v1 (noniso3x) sur les EXR bruts
+        dec_exr, desc_exr, _ = extraire_decoupage_et_descripteurs_scene_data(
+            scene, pose_cible=0, n_vues=3, mode_exr_v1="noniso3x", verifier_ombres=False
+        )
+        res_exr = segmenter_depuis_regions(dec_exr, desc_exr, regime_v1=False)
+    assert GARDE_VERITE.verite_open_count == 0
+    assert poses_u[0] == 0 and len(poses_u) == 3
+    assert poses_v1 == [0]
+    assert res_mv.couverture_masque == 1.0
+    assert res_v1.couverture_masque == 1.0
+    assert res_mv.k_pred == 2
+    assert res_v1.k_pred == 2
+    assert res_exr.k_pred == 2
+    ari_mv = adjusted_rand_score(gt[masque_ref], res_mv.carte_labels[masque_ref])
+    ari_exr = adjusted_rand_score(gt[masque_ref], res_exr.carte_labels[masque_ref])
+    assert ari_mv >= 0.98
+    assert abs(ari_exr - ari_mv) <= 0.015
+
+    # Verifie aussi le routage des spheres de calibration depuis `jeu="martine"`
+    appels: list[tuple[str, str, int]] = []
+
+    def _fake_sphere(cas: str, *, facteur_reduction: int = 4, root: Path | None = None, **kwargs: object) -> str:
+        appels.append(("sphere", cas, facteur_reduction))
+        return "ok"
+
+    monkeypatch.setattr(io_scene, "charger_sphere_calibration", _fake_sphere)
+    assert _charger_scene_data("martine", "sphere_lambertian", "d4") == "ok"
+    assert _charger_scene_data("martine", "sphere_specular", "d4") == "ok"
+    assert appels == [("sphere", "lambertian", 4), ("sphere", "specular", 4)]
+
+

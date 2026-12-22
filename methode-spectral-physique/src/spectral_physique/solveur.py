@@ -82,12 +82,12 @@ def distances_paires_regions(
     d_chr_vec = np.linalg.norm(chroma[i] - chroma[j], axis=1) * np.sqrt(1.5)
     d_chroma = np.sqrt((0.85 * d_metal) ** 2 + (1.85 * gate_chr * d_chr_vec) ** 2)
 
-    # 3) Distance micro-relief 2,5D (O(2)-invariante, sans albedo)
-    d_re = np.abs(np.log1p(rel_e[i] / 0.04) - np.log1p(rel_e[j] / 0.04))
+    # 3) Distance micro-relief 2,5D (O(2)-invariante, sans albedo, echelle physique 0.10 rad ~ 6 deg)
+    d_re = np.abs(np.log1p(rel_e[i] / 0.10) - np.log1p(rel_e[j] / 0.10))
     max_re = np.maximum(rel_e[i], rel_e[j])
-    gate_rel = max_re / (max_re + 0.025)
+    gate_rel = max_re / (max_re + 0.05)
     d_rsp = np.linalg.norm(rel_sp[i] - rel_sp[j], axis=1) / np.sqrt(max(rel_sp.shape[1], 1))
-    d_rel = np.sqrt((1.15 * d_re) ** 2 + (0.80 * gate_rel * d_rsp) ** 2)
+    d_rel = np.sqrt((1.20 * d_re) ** 2 + (0.80 * gate_rel * d_rsp) ** 2)
 
     d_tot = np.sqrt(
         (cfg.poids_speculaire * d_spec) ** 2

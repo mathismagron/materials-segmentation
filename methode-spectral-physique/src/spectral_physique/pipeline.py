@@ -1,13 +1,14 @@
 """Orchestration bout en bout sous GARDE_VERITE (`verite_open_count == 0`).
 
-Expose des points d'entree purs (tableaux / contrats `types.py`) utilisables par `eval_runner.py`,
-`modal_bench.py` et les tests, ainsi qu'un point d'entree par dossier de scene qui appelle
-dynamiquement `io_scene` et `decoupage` lorsqu'ils sont presents.
+Connecte proprement `io_scene.py`, `decoupage.py`, `descripteurs.py`, `calibration.py`
+et `solveur.py` en streaming memoire faible (libere chaque pile EXR apres projection),
+y compris pour `V=8` sur `d4` (`s09` 8M faces, `s10` 19M faces).
 """
 
 from __future__ import annotations
 
-import importlib
+import gc
+import os
 from pathlib import Path
 from typing import Any
 
@@ -23,8 +24,11 @@ from spectral_physique.calibration import (
 from spectral_physique.descripteurs import (
     ConfigDescripteurs,
     ObservationVue,
+    accumuler_depuis_tab_pose,
     calculer_descripteurs_regions,
     charger_cache_descripteurs,
+    creer_accumulateurs_descripteurs,
+    finaliser_descripteurs_regions,
     sauvegarder_cache_descripteurs,
 )
 from spectral_physique.garde import GARDE_VERITE, verifier_scene_autorisee
@@ -63,7 +67,6 @@ def segmenter_depuis_regions(
             extra=dict(cfg.extra),
         )
     res = resoudre_segmentation(decoupage, descripteurs, cfg)
-    # Garde Q16 stricte
     if res.masque.any():
         labels_m = res.carte_labels[res.masque]
         if not np.all((labels_m >= 1) & (labels_m <= max(res.k_pred, 1))):
@@ -101,194 +104,175 @@ def segmenter_depuis_observations(
     return desc, res
 
 
-def _convertir_en_observation(brute: Any) -> ObservationVue:
-    """Convertit un `ObservationVue` ou un dictionnaire/objet duck-type issu de `io_scene`."""
-    if isinstance(brute, ObservationVue):
-        return brute
-    if isinstance(brute, dict):
-        return ObservationVue(
-            images=brute["images"],
-            masque=brute["masque"],
-            normales=brute["normales"],
-            positions_3d=brute["positions_3d"],
-            dirs_led=brute["dirs_led"],
-            dirs_vue=brute["dirs_vue"],
-            irradiances=brute.get("irradiances"),
-            visibilite=brute.get("visibilite"),
-            valides_led=brute.get("valides_led"),
-            echelle_mm_par_px=brute.get("echelle_mm_par_px"),
-            pose_id=brute.get("pose_id", 0),
-            meta=dict(brute.get("meta", {})),
-        )
-    return ObservationVue(
-        images=brute.images,
-        masque=brute.masque,
-        normales=brute.normales,
-        positions_3d=brute.positions_3d,
-        dirs_led=brute.dirs_led,
-        dirs_vue=brute.dirs_vue,
-        irradiances=getattr(brute, "irradiances", None),
-        visibilite=getattr(brute, "visibilite", None),
-        valides_led=getattr(brute, "valides_led", None),
-        echelle_mm_par_px=getattr(brute, "echelle_mm_par_px", None),
-        pose_id=getattr(brute, "pose_id", 0),
-        meta=dict(getattr(brute, "meta", {})),
-    )
+def _parser_facteur_reduction(tier: str | None) -> int:
+    if not tier:
+        return 4
+    t = str(tier).lower().strip()
+    if t.startswith("d") and t[1:].isdigit():
+        return max(1, int(t[1:]))
+    return 4
 
 
-def _charger_modules_io_decoupage() -> tuple[Any, Any]:
-    try:
-        io_mod = importlib.import_module("spectral_physique.io_scene")
-        dec_mod = importlib.import_module("spectral_physique.decoupage")
-    except ModuleNotFoundError as exc:
-        raise RuntimeError(
-            "Les modules `io_scene` et `decoupage` doivent etre presents pour segmenter depuis un dossier scene."
-        ) from exc
-    return io_mod, dec_mod
-
-
-def _invoquer_chargement_scene(io_mod: Any, chemin_scene: Path, poses: list[int] | None, mode_exr_v1: str | None) -> list[ObservationVue]:
-    if hasattr(io_mod, "charger_observations_scene"):
-        brutes = io_mod.charger_observations_scene(chemin_scene, poses=poses, mode_exr_v1=mode_exr_v1)
-    elif hasattr(io_mod, "charger_scene"):
-        brutes = io_mod.charger_scene(chemin_scene, poses=poses)
-    else:
-        raise RuntimeError("API de chargement absente dans `spectral_physique.io_scene`.")
-    if not isinstance(brutes, (list, tuple)):
-        brutes = [brutes]
-    return [_convertir_en_observation(b) for b in brutes]
-
-
-def _invoquer_decoupage(dec_mod: Any, obs_cible: ObservationVue, config_decoupage: ConfigDecoupage) -> ResultatDecoupage:
-    if hasattr(dec_mod, "decouper_vue"):
-        return dec_mod.decouper_vue(obs_cible, config_decoupage)
-    if hasattr(dec_mod, "decouper_superpixels"):
-        return dec_mod.decouper_superpixels(obs_cible, config_decoupage)
-    raise RuntimeError("API de decoupage absente dans `spectral_physique.decoupage`.")
-
-
-def segmenter_scene(
-    chemin_scene: str | Path,
-    poses: list[int] | None = None,
-    regime_v1: bool = False,
-    mode_exr_v1: str | None = None,
-    config_decoupage: ConfigDecoupage | None = None,
-    config_solveur: ConfigSolveur | None = None,
-    calibration: ParametresCalibration | str | Path | None = None,
-    cache_dir: str | Path | None = None,
-) -> ResultatSegmentation:
-    """Execute la segmentation complete d'une scene sous GARDE_VERITE stricte."""
-    chemin = Path(chemin_scene)
-    verifier_scene_autorisee(chemin)
-
-    if isinstance(calibration, (str, Path)):
-        cal = charger_calibration(calibration)
-    elif calibration is None:
-        cal = calibrer_par_defaut()
-    else:
-        cal = calibration
-
-    cfg_dec = config_decoupage if config_decoupage is not None else ConfigDecoupage()
-    cache_path = None
-    if cache_dir is not None:
-        tag = f"v1" if regime_v1 else f"mv{len(poses) if poses else 'auto'}"
-        if mode_exr_v1:
-            tag += f"_{mode_exr_v1}"
-        cache_path = Path(cache_dir) / f"{chemin.name}_{tag}_desc.npz"
-
-    GARDE_VERITE.reset()
-    with GARDE_VERITE:
-        io_mod, dec_mod = _charger_modules_io_decoupage()
-        obs_list = _invoquer_chargement_scene(io_mod, chemin, poses=poses, mode_exr_v1=mode_exr_v1)
-        if not obs_list:
-            raise ValueError(f"Aucune vue chargee pour {chemin}")
-        dec = _invoquer_decoupage(dec_mod, obs_list[0], cfg_dec)
-        _, res = segmenter_depuis_observations(
-            observations=obs_list,
-            decoupage=dec,
-            config_solveur=config_solveur,
-            calibration=cal,
-            regime_v1=regime_v1,
-            cache_descripteurs=cache_path,
-        )
-    if GARDE_VERITE.verite_open_count != 0:
-        raise RuntimeError(
-            f"Violation anti-triche : verite_open_count={GARDE_VERITE.verite_open_count} "
-            f"chemins={GARDE_VERITE.chemins_bloques}"
-        )
-    res.diagnostics["verite_open_count"] = 0
-    return res
-
-
-def calibrer_depuis_dossiers(
-    dossiers_scenes: dict[str, str | Path],
-    config_decoupage: ConfigDecoupage | None = None,
-    poses: list[int] | None = None,
+def _normaliser_calibration(
+    calibration: ParametresCalibration | dict[str, Any] | str | Path | None,
 ) -> ParametresCalibration:
-    """Calibration hors banc STRICTEMENT sur `rock` et les 2 spheres (`lambertian`, `specular`)."""
-    cfg_dec = config_decoupage if config_decoupage is not None else ConfigDecoupage()
-    GARDE_VERITE.reset()
-    with GARDE_VERITE:
-        io_mod, dec_mod = _charger_modules_io_decoupage()
-        jeux: dict[str, tuple[ResultatDecoupage, DescripteursRegions]] = {}
-        for nom, chemin in dossiers_scenes.items():
-            verifier_scene_calibration(nom)
-            verifier_scene_autorisee(chemin)
-            obs_list = _invoquer_chargement_scene(io_mod, Path(chemin), poses=poses, mode_exr_v1=None)
-            dec = _invoquer_decoupage(dec_mod, obs_list[0], cfg_dec)
-            desc = calculer_descripteurs_regions(obs_list, dec, ConfigDescripteurs())
-            jeux[nom] = (dec, desc)
-        cal = calibrer_hors_banc(jeux)
-    if GARDE_VERITE.verite_open_count != 0:
-        raise RuntimeError(f"Violation anti-triche pendant calibration : {GARDE_VERITE.verite_open_count}")
-    return cal
+    if calibration is None:
+        return calibrer_par_defaut()
+    if isinstance(calibration, ParametresCalibration):
+        return calibration
+    if isinstance(calibration, (str, Path)):
+        return charger_calibration(calibration)
+    d = dict(calibration)
+    if "plancher_bandes_relief" in d:
+        d["plancher_bandes_relief"] = tuple(float(x) for x in d["plancher_bandes_relief"])
+    if "scenes_utilisees" in d:
+        d["scenes_utilisees"] = tuple(str(x) for x in d["scenes_utilisees"])
+    return ParametresCalibration(**d)
 
 
-def _resoudre_chemin_scene(jeu: str, objet: str, tier: str) -> Path:
-    """Resout le dossier de donnees d'une scene depuis `MATERIALS_SEG_DATA` sans jamais lire `verite/`."""
-    import os
+def _charger_scene_data(
+    jeu: str | None,
+    objet: str,
+    tier: str | None = None,
+    *,
+    root: Path | None = None,
+) -> Any:
+    """Charge un `SceneData` ou `SceneSphereData` via `io_scene` en verifiant les objets fermes."""
+    from spectral_physique import io_scene
 
-    racine_env = os.environ.get("MATERIALS_SEG_DATA", "")
-    if not racine_env:
-        raise EnvironmentError("Variable d'environnement MATERIALS_SEG_DATA non definie.")
-    racine = Path(racine_env)
-    jeu_l = str(jeu).lower().strip()
+    verifier_scene_autorisee(objet)
+    jeu_l = str(jeu or "").lower().strip()
     obj_l = str(objet).lower().strip()
 
-    candidats: list[Path] = []
-    if jeu_l in ("sphere", "spheres", "calibration"):
-        nom_s = obj_l.replace("sphere_", "")
-        candidats.extend(
-            [
-                racine / "martine" / "calibration" / "spheres" / nom_s,
-                racine / "calibration" / "spheres" / nom_s,
-                racine / "martine" / obj_l,
-            ]
-        )
-    elif jeu_l in ("martine", "reel", "real"):
-        candidats.extend(
-            [
-                racine / "martine" / objet / "mvps" / tier,
-                racine / "martine" / objet,
-            ]
-        )
-    else:
-        candidats.extend(
-            [
-                racine / "synthetic" / objet / "mvps" / tier,
-                racine / "synthetic" / objet,
-                racine / "synthetic-cluster" / objet / "mvps" / tier,
-                racine / "synthetic-cluster" / objet,
-                racine / jeu / objet / "mvps" / tier,
-                racine / jeu / objet,
-            ]
-        )
+    est_sphere = (
+        jeu_l in ("sphere", "spheres", "calibration", "martine_spheres")
+        or obj_l in ("lambertian", "specular", "sphere_lambertian", "sphere_specular")
+    )
+    if est_sphere:
+        cas = obj_l.replace("sphere_", "")
+        fr = _parser_facteur_reduction(tier)
+        return io_scene.charger_sphere_calibration(cas, facteur_reduction=fr, root=root)
 
-    for cand in candidats:
-        if cand.exists():
-            verifier_scene_autorisee(cand)
-            return cand
-    raise FileNotFoundError(f"Scene introuvable pour ({jeu!r}, {objet!r}, {tier!r}) sous {racine}")
+    jeu_eff: str | None
+    if jeu_l in ("synthetic", "synthetic-cluster", "martine"):
+        jeu_eff = jeu_l
+    elif jeu_l in ("reel", "real"):
+        jeu_eff = "martine"
+    else:
+        jeu_eff = None
+
+    return io_scene.charger_scene(objet, tier=tier, jeu=jeu_eff, root=root)
+
+
+def extraire_decoupage_et_descripteurs_scene_data(
+    scene: Any,
+    *,
+    pose_cible: int = 0,
+    n_vues: int = 8,
+    poses: list[int] | None = None,
+    mode_exr_v1: str | None = None,
+    graine_exr_v1: int = 2026,
+    config_decoupage: ConfigDecoupage | None = None,
+    config_descripteurs: ConfigDescripteurs | None = None,
+    verifier_ombres: bool = True,
+) -> tuple[ResultatDecoupage, DescripteursRegions, list[int]]:
+    """Execute `decouper_scene` puis l'adaptateur multi-vues en streaming faible RAM.
+
+    Reutilise `geom["tab_pose_cible"]` pour la pose cible et libere chaque pile EXR secondaire
+    immediatement apres `io_scene.mesures_pose_depuis_pile` (indispensable sur `s09`/`s10` d4).
+    """
+    from spectral_physique import decoupage as mod_dec
+    from spectral_physique import io_scene
+
+    verifier_scene_autorisee(getattr(scene, "objet", ""))
+    cfg_dec = config_decoupage if config_decoupage is not None else ConfigDecoupage()
+    cfg_desc = config_descripteurs if config_descripteurs is not None else ConfigDescripteurs()
+
+    if poses is None:
+        poses_eff = io_scene.selectionner_poses(scene, pose_cible=int(pose_cible), n_vues=max(1, int(n_vues)))
+    else:
+        poses_eff = [int(p) for p in poses]
+        if int(pose_cible) in poses_eff and poses_eff[0] != int(pose_cible):
+            poses_eff = [int(pose_cible)] + [p for p in poses_eff if p != int(pose_cible)]
+
+    pose_c = int(poses_eff[0])
+
+    # 1) Decoupage invariant exr_v1 + lancer embreex + mesures de la pose cible
+    dec, geom = mod_dec.decouper_scene(
+        scene,
+        pose_cible=pose_c,
+        mode_exr_v1=mode_exr_v1,
+        graine_exr_v1=graine_exr_v1,
+        config=cfg_dec,
+        verifier_ombres=verifier_ombres,
+    )
+    pts = geom["points"]
+    n_geo = geom["normales"]
+    hit_y = geom["hit_y"]
+    hit_x = geom["hit_x"]
+    pas_mm = float(geom.get("pas_mm", 0.5))
+    tab_cible = geom.pop("tab_pose_cible")
+
+    # 2) Accumulation en streaming : pose cible (deja mesuree) puis vues secondaires liberees une par une
+    accum = creer_accumulateurs_descripteurs(dec, cfg_desc)
+    accumuler_depuis_tab_pose(accum, dec, tab_cible, n_geo, hit_y, hit_x, pas_mm=pas_mm)
+    del tab_cible
+    gc.collect()
+
+    for pose_sec in poses_eff[1:]:
+        p_s = int(pose_sec)
+        pile_sec, _, _ = io_scene.charger_pile_exr(
+            scene,
+            p_s,
+            soustraire_noir=True,
+            mode_exr_v1=mode_exr_v1,
+            graine_exr_v1=graine_exr_v1,
+        )
+        vis_sec = io_scene.visibilite_camera(scene, p_s, pts, n_geo)
+        idx_sec, tab_sec = io_scene.mesures_pose_depuis_pile(
+            scene,
+            p_s,
+            pts,
+            n_geo,
+            n_geo,
+            pile_sec,
+            visible=vis_sec,
+            verifier_ombres=verifier_ombres,
+        )
+        del pile_sec
+        if len(idx_sec) > 0:
+            accumuler_depuis_tab_pose(
+                accum,
+                dec,
+                tab_sec,
+                n_geo[idx_sec],
+                hit_y[idx_sec],
+                hit_x[idx_sec],
+                pas_mm=pas_mm,
+            )
+        del tab_sec, vis_sec, idx_sec
+        gc.collect()
+
+    desc = finaliser_descripteurs_regions(accum)
+    return dec, desc, poses_eff
+
+
+def _deduire_spec_depuis_chemin(chemin: Path) -> tuple[str | None, str, str | None]:
+    """Deduit `(jeu, objet, tier)` depuis un chemin type `.../jeu/objet/mvps/d4` ou `.../spheres/lambertian`."""
+    p = chemin.resolve()
+    parts = [s for s in p.parts]
+    low = [s.lower() for s in parts]
+    if "spheres" in low:
+        idx = low.index("spheres")
+        cas = parts[idx + 1] if idx + 1 < len(parts) else p.name
+        return "spheres", f"sphere_{cas.lower().replace('sphere_', '')}", "d4"
+    if "mvps" in low:
+        idx = low.index("mvps")
+        tier = parts[idx + 1] if idx + 1 < len(parts) else None
+        objet = parts[idx - 1] if idx - 1 >= 0 else p.name
+        jeu = parts[idx - 2] if idx - 2 >= 0 else None
+        return jeu, objet, tier
+    return None, p.name, None
 
 
 def segmenter_scene_spec(
@@ -300,49 +284,213 @@ def segmenter_scene_spec(
     recoloration_exr: str | None = None,
     calibration: ParametresCalibration | dict[str, Any] | str | Path | None = None,
     cache_dir: str | Path | None = None,
+    config_decoupage: ConfigDecoupage | None = None,
+    config_solveur: ConfigSolveur | None = None,
+    verifier_ombres: bool = True,
 ) -> ResultatSegmentation:
     """Point d'entree aligne avec `modal_bench.py` sous `GARDE_VERITE` stricte."""
     verifier_scene_autorisee(objet)
-    chemin = _resoudre_chemin_scene(jeu, objet, tier)
-
-    cal_obj: ParametresCalibration | str | Path | None
-    if isinstance(calibration, dict):
-        d = dict(calibration)
-        if "plancher_bandes_relief" in d:
-            d["plancher_bandes_relief"] = tuple(float(x) for x in d["plancher_bandes_relief"])
-        if "scenes_utilisees" in d:
-            d["scenes_utilisees"] = tuple(str(x) for x in d["scenes_utilisees"])
-        cal_obj = ParametresCalibration(**d)
-    else:
-        cal_obj = calibration
-
+    cal = _normaliser_calibration(calibration)
+    cfg_desc = cal.vers_config_descripteurs()
     n_v = max(1, int(n_vues))
     regime_v1 = n_v == 1
-    if regime_v1:
-        poses: list[int] | None = [int(pose_cible)]
-    else:
-        # Poses deterministes alignees (pose_cible placee en premier)
-        ordre_defaut = [int(pose_cible), 0, 24, 73, 8, 10, 77, 83, 13]
-        poses = []
-        for p in ordre_defaut:
-            if p not in poses:
-                poses.append(p)
-            if len(poses) >= n_v:
-                break
 
-    res = segmenter_scene(
-        chemin_scene=chemin,
-        poses=poses,
-        regime_v1=regime_v1,
-        mode_exr_v1=recoloration_exr,
-        calibration=cal_obj,
-        cache_dir=cache_dir,
-    )
+    cache_path: Path | None = None
+    if cache_dir is not None:
+        tag = f"p{int(pose_cible)}_v{n_v}"
+        if recoloration_exr:
+            tag += f"_{recoloration_exr}"
+        cache_path = Path(cache_dir) / f"{jeu}_{objet}_{tier}_{tag}_desc.npz"
+
+    GARDE_VERITE.reset()
+    with GARDE_VERITE:
+        scene = _charger_scene_data(jeu=jeu, objet=objet, tier=tier)
+        if cache_path is not None and cache_path.is_file():
+            from spectral_physique import decoupage as mod_dec
+
+            dec, geom = mod_dec.decouper_scene(
+                scene,
+                pose_cible=int(pose_cible),
+                mode_exr_v1=recoloration_exr,
+                config=config_decoupage,
+                verifier_ombres=verifier_ombres,
+            )
+            geom.pop("tab_pose_cible", None)
+            desc = charger_cache_descripteurs(cache_path)
+            poses_eff = [int(pose_cible)]
+        else:
+            dec, desc, poses_eff = extraire_decoupage_et_descripteurs_scene_data(
+                scene,
+                pose_cible=int(pose_cible),
+                n_vues=n_v,
+                mode_exr_v1=recoloration_exr,
+                config_decoupage=config_decoupage,
+                config_descripteurs=cfg_desc,
+                verifier_ombres=verifier_ombres,
+            )
+            if cache_path is not None:
+                sauvegarder_cache_descripteurs(cache_path, desc)
+        del scene
+        gc.collect()
+
+        res = segmenter_depuis_regions(
+            decoupage=dec,
+            descripteurs=desc,
+            config_solveur=config_solveur,
+            calibration=cal,
+            regime_v1=regime_v1,
+        )
+
+    if GARDE_VERITE.verite_open_count != 0:
+        raise RuntimeError(
+            f"Violation anti-triche : verite_open_count={GARDE_VERITE.verite_open_count} "
+            f"chemins={GARDE_VERITE.chemins_bloques}"
+        )
+
     res.diagnostics["jeu"] = str(jeu)
     res.diagnostics["objet"] = str(objet)
     res.diagnostics["tier"] = str(tier)
     res.diagnostics["pose_cible"] = int(pose_cible)
     res.diagnostics["n_vues"] = n_v
+    res.diagnostics["poses_utilisees"] = poses_eff
     res.diagnostics["recoloration_exr"] = recoloration_exr
     res.diagnostics["verite_open_count"] = 0
     return res
+
+
+def segmenter_scene(
+    chemin_scene: str | Path,
+    poses: list[int] | None = None,
+    regime_v1: bool = False,
+    mode_exr_v1: str | None = None,
+    config_decoupage: ConfigDecoupage | None = None,
+    config_solveur: ConfigSolveur | None = None,
+    calibration: ParametresCalibration | str | Path | None = None,
+    cache_dir: str | Path | None = None,
+    verifier_ombres: bool = True,
+) -> ResultatSegmentation:
+    """Execute la segmentation complete depuis un chemin de scene sous `GARDE_VERITE`."""
+    chemin = Path(chemin_scene)
+    verifier_scene_autorisee(chemin)
+    jeu, objet, tier = _deduire_spec_depuis_chemin(chemin)
+    cal = _normaliser_calibration(calibration)
+    cfg_desc = cal.vers_config_descripteurs()
+
+    # Si `MATERIALS_SEG_DATA` n'est pas defini, tente de le deduire depuis l'arborescence
+    if "MATERIALS_SEG_DATA" not in os.environ:
+        parts = [s.lower() for s in chemin.resolve().parts]
+        for marker in ("synthetic-cluster", "synthetic", "martine"):
+            if marker in parts:
+                idx = parts.index(marker)
+                os.environ["MATERIALS_SEG_DATA"] = str(Path(*chemin.resolve().parts[:idx]))
+                break
+
+    pose_c = int(poses[0]) if poses else 0
+    n_v = 1 if regime_v1 else (len(poses) if poses else 8)
+
+    GARDE_VERITE.reset()
+    with GARDE_VERITE:
+        scene = _charger_scene_data(jeu=jeu, objet=objet, tier=tier)
+        dec, desc, poses_eff = extraire_decoupage_et_descripteurs_scene_data(
+            scene,
+            pose_cible=pose_c,
+            n_vues=n_v,
+            poses=poses,
+            mode_exr_v1=mode_exr_v1,
+            config_decoupage=config_decoupage,
+            config_descripteurs=cfg_desc,
+            verifier_ombres=verifier_ombres,
+        )
+        del scene
+        gc.collect()
+        if cache_dir is not None:
+            tag = "v1" if regime_v1 else f"mv{len(poses_eff)}"
+            if mode_exr_v1:
+                tag += f"_{mode_exr_v1}"
+            sauvegarder_cache_descripteurs(Path(cache_dir) / f"{objet}_{tag}_desc.npz", desc)
+        res = segmenter_depuis_regions(
+            decoupage=dec,
+            descripteurs=desc,
+            config_solveur=config_solveur,
+            calibration=cal,
+            regime_v1=regime_v1,
+        )
+
+    if GARDE_VERITE.verite_open_count != 0:
+        raise RuntimeError(
+            f"Violation anti-triche : verite_open_count={GARDE_VERITE.verite_open_count} "
+            f"chemins={GARDE_VERITE.chemins_bloques}"
+        )
+    res.diagnostics["poses_utilisees"] = poses_eff
+    res.diagnostics["verite_open_count"] = 0
+    return res
+
+
+def calibrer_depuis_specs(
+    specs: list[tuple[str, str, str]] | None = None,
+    *,
+    n_vues: int = 8,
+    pose_cible: int = 0,
+    config_decoupage: ConfigDecoupage | None = None,
+    verifier_ombres: bool = True,
+) -> ParametresCalibration:
+    """Calibration hors banc STRICTEMENT sur `rock` d8 + 2 spheres d4 (`lambertian`, `specular`)."""
+    specs_eff = specs or [
+        ("martine", "rock", "d8"),
+        ("martine", "sphere_lambertian", "d4"),
+        ("martine", "sphere_specular", "d4"),
+    ]
+    GARDE_VERITE.reset()
+    with GARDE_VERITE:
+        jeux: dict[str, tuple[ResultatDecoupage, DescripteursRegions]] = {}
+        for jeu, objet, tier in specs_eff:
+            verifier_scene_calibration(objet)
+            verifier_scene_autorisee(objet)
+            scene = _charger_scene_data(jeu=jeu, objet=objet, tier=tier)
+            dec, desc, _ = extraire_decoupage_et_descripteurs_scene_data(
+                scene,
+                pose_cible=int(pose_cible),
+                n_vues=max(1, int(n_vues)),
+                config_decoupage=config_decoupage,
+                config_descripteurs=ConfigDescripteurs(),
+                verifier_ombres=verifier_ombres,
+            )
+            del scene
+            gc.collect()
+            jeux[objet] = (dec, desc)
+        cal = calibrer_hors_banc(jeux)
+
+    if GARDE_VERITE.verite_open_count != 0:
+        raise RuntimeError(f"Violation anti-triche pendant calibration : {GARDE_VERITE.verite_open_count}")
+    return cal
+
+
+def calibrer_depuis_dossiers(
+    dossiers_scenes: dict[str, str | Path],
+    config_decoupage: ConfigDecoupage | None = None,
+    poses: list[int] | None = None,
+) -> ParametresCalibration:
+    """Calibration hors banc STRICTEMENT sur `rock` et les 2 spheres (`lambertian`, `specular`)."""
+    GARDE_VERITE.reset()
+    with GARDE_VERITE:
+        jeux: dict[str, tuple[ResultatDecoupage, DescripteursRegions]] = {}
+        for nom, chemin in dossiers_scenes.items():
+            verifier_scene_calibration(nom)
+            verifier_scene_autorisee(chemin)
+            jeu, objet, tier = _deduire_spec_depuis_chemin(Path(chemin))
+            scene = _charger_scene_data(jeu=jeu, objet=objet, tier=tier)
+            dec, desc, _ = extraire_decoupage_et_descripteurs_scene_data(
+                scene,
+                pose_cible=int(poses[0]) if poses else 0,
+                n_vues=len(poses) if poses else 8,
+                poses=poses,
+                config_decoupage=config_decoupage,
+                config_descripteurs=ConfigDescripteurs(),
+            )
+            del scene
+            gc.collect()
+            jeux[nom] = (dec, desc)
+        cal = calibrer_hors_banc(jeux)
+    if GARDE_VERITE.verite_open_count != 0:
+        raise RuntimeError(f"Violation anti-triche pendant calibration : {GARDE_VERITE.verite_open_count}")
+    return cal
