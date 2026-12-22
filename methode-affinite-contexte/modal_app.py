@@ -105,6 +105,20 @@ def predire(nom, cas, essais=8):
     return b
 
 
+@app.function(image=image_gpu, gpu="T4", cpu=2, memory=12288, timeout=3600, volumes={"/vol": volume}, env=GPU_ENV)
+def regler(nom, n=240):
+    from affinite_contexte.entrainement import regler_fichier
+
+    d = regler_fichier(f"/vol/runs/{nom}/dernier.pt", n=n)
+    volume.commit()
+    return d
+
+
+@app.local_entrypoint()
+def reglage(nom: str, n: int = 240):
+    print("décalage", regler.remote(nom, n))
+
+
 @app.local_entrypoint()
 def train(nom: str, options: str = "{}", porte: str = "rapide"):
     import json

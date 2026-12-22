@@ -12,7 +12,7 @@ import numpy as np
 import torch
 
 from .modele import CELLULES_MIN, Reseau, perte, rasteriser, transformer
-from .partition import partitionner, plongements, preparer
+from .partition import affinites, partitionner, plongements
 from .simulateur import creer_decor, habiller
 
 VUES = ([1, 2, 4, 8], [0.28, 0.1, 0.17, 0.45])
@@ -76,28 +76,28 @@ def scenes_de_controle(depart, n, dev, taille):
     return liste
 
 
-POIDS_ESSAYES = (0.0, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 1e6)
+DECALAGES = (0.0, 0.5, 1.0, 1.5, 2.0, 2.5)
 
 
 @torch.no_grad()
-def evaluer(reseau, controle, essais=2, poids=(4.0,)):
-    """Scores moyens sur les scènes de contrôle, pour chaque poids donné aux paires face à la loi de K."""
+def evaluer(reseau, controle, essais=2, decalages=(0.0,)):
+    """Scores moyens sur les scènes de contrôle, pour chaque décalage des log-cotes."""
     from donnees.evaluation import ari, miou_symetrique
 
     reseau.eval()
     lignes = []
     for v, r, carte in controle:
-        zs, log_k = plongements(reseau, r, essais)
+        zs = plongements(reseau, r, essais)
         biais = reseau.biais.detach()
-        pret = preparer(zs, biais)
+        pret = affinites(zs, biais)
         t = carte[r.masque > 0].cpu().numpy()
         g = t >= 0
         kt = len(np.unique(t[g]))
-        for w in poids:
-            p, _ = partitionner(zs, log_k, biais, r.masque, w, pret)
+        for w in decalages:
+            p, _ = partitionner(zs, biais, r.masque, w, pret)
             lignes.append((w, v, ari(p[g], t[g]), miou_symetrique(p[g], t[g]), len(np.unique(p)), kt))
     bilans = {}
-    for w in poids:
+    for w in decalages:
         b = {}
         for v in sorted({l[1] for l in lignes}):
             x = [l for l in lignes if l[0] == w and l[1] == v]
@@ -110,8 +110,8 @@ def evaluer(reseau, controle, essais=2, poids=(4.0,)):
 
 
 def regler(reseau, dev, taille, noter, n=160):
-    """Choisit en simulation le poids des paires : somme de l'ARI, du mSym et du taux de K exact."""
-    bilans = evaluer(reseau, scenes_de_controle(4 * 10**6, n, dev, taille), 4, POIDS_ESSAYES)
+    """Choisit en simulation le décalage des log-cotes : somme de l'ARI, du mSym et du taux de K exact."""
+    bilans = evaluer(reseau, scenes_de_controle(4 * 10**6, n, dev, taille), 4, DECALAGES)
     note = {w: sum(x for k, x in b.items() if not k.startswith("homogene")) for w, b in bilans.items()}
     for w, b in bilans.items():
         noter(reglage=w, note=round(note[w], 3), **b)
@@ -213,21 +213,30 @@ def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserv
             cumul = []
         if (time.time() - derniere) / 60 > eval_toutes:
             derniere = time.time()
-            noter(pas=pas, **evaluer(ema, validation)[4.0])
+            noter(pas=pas, **evaluer(ema, validation)[0.0])
             torch.save({"config": ema.config, "ema": ema.state_dict(), "pas": pas}, sortie / "dernier.pt")
     del decors, validation, opt
-    poids = regler(ema, dev, taille, noter, n_regle)
-    noter(pas=pas, fin=True, poids=poids)
-    torch.save({"config": ema.config, "ema": ema.state_dict(), "pas": pas, "poids": poids}, sortie / "dernier.pt")
-    return poids
+    decalage = regler(ema, dev, taille, noter, n_regle)
+    noter(pas=pas, fin=True, decalage=decalage)
+    torch.save({"config": ema.config, "ema": ema.state_dict(), "pas": pas, "decalage": decalage}, sortie / "dernier.pt")
+    return decalage
 
 
 def charger_reseau(chemin, appareil="cpu"):
     etat = torch.load(chemin, map_location=appareil, weights_only=False)
     reseau = Reseau(**etat["config"]).to(appareil).eval()
-    reseau.load_state_dict(etat["ema"])
-    reseau.poids = etat.get("poids", 4.0)
+    reprendre(reseau, etat["ema"])
+    reseau.decalage = etat.get("decalage", 0.0)
     return reseau
+
+
+def regler_fichier(chemin, taille=176, n=240):
+    """Refait le réglage du décalage sur des poids déjà entraînés, et l'écrit dans le fichier."""
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    reseau = charger_reseau(chemin, dev)
+    d = regler(reseau, dev, taille, lambda **k: print(json.dumps(k), flush=True), n)
+    torch.save({"config": reseau.config, "ema": reseau.state_dict(), "decalage": d}, chemin)
+    return d
 
 
 if __name__ == "__main__":

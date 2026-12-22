@@ -30,7 +30,7 @@ def predire(reseau, chemin, vues, appareil, essais=8):
     with GARDE_VERITE:
         lot = depuis_cache(chemin, vues, appareil)
         r = rasteriser(lot)
-        e, confiance = partitionner(*plongements(reseau, r, essais), reseau.biais.detach(), r.masque, reseau.poids)
+        e, confiance = partitionner(plongements(reseau, r, essais), reseau.biais.detach(), r.masque, reseau.decalage)
         carte = image_entiere(chemin, e)
     return carte, e, confiance
 
@@ -45,7 +45,7 @@ def predire_paire(reseau, chemins, appareil, essais=8):
         r = Rasters(torch.cat([b(r.x, H) for r in rs], -1), torch.cat([b(r.relief, H * r.q) for r in rs], -1),
                     torch.cat([b(r.masque, H) for r in rs], -1), torch.cat([b(r.masque_px, H * r.q) for r in rs], -1), rs[0].q)
         origine = torch.cat([b(r_.masque * (i + 1), H) for i, r_ in enumerate(rs)], -1)[r.masque > 0]
-        e, _ = partitionner(*plongements(reseau, r, essais), reseau.biais.detach(), r.masque, reseau.poids)
+        e, _ = partitionner(plongements(reseau, r, essais), reseau.biais.detach(), r.masque, reseau.decalage)
     return e, origine.cpu().numpy().astype(int) - 1
 
 
