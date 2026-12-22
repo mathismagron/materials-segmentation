@@ -781,6 +781,17 @@ groupes avec le résumé masqué à 25 %, et ne fusionne que deux groupes qui se
 l'ARI moyen du réseau ne baisse pas de plus de 0,01 et aucune scène ne perd plus de 0,02. Un gain n'est pas exigé, ces scènes
 n'ont pas été choisies pour ce défaut.
 
+Contrôle final de l'essai 2, **non rempli**. `s09` 0,500 inchangé, `s15` 0,889 → 0,891, mais `s10` 0,226 → 0,192 et moyenne
+0,538 → 0,528. La semelle en caoutchouc de `s10` forme un groupe pur, vu près du reflet par 10 à 21 % de ses régions, que le seuil
+de 25 % prive d'une vraie preuve. Même cause pour deux cas du banc (`s01` p50, `s02c` p40). Les groupes contaminés de `s11` ne
+sont vus que par 4 à 6 %.
+
+Essai 3, seule révision autorisée, écrite avant calcul. Seuil de 10 % au lieu de 25 %, choisi après lecture des erreurs, donc
+non prouvé par les scènes ci-dessus. Il est jugé sur des images que la règle n'a pas encore lues : régime B d'E017 (32 cas de
+`s11` à `s14`) et régime B d'E015 (banc avec huit images en tout). Retenu si, sur le réseau seul, l'ARI moyen de `s11` à `s14`
+gagne au moins 0,03, si aucune scène des deux lots ne perd plus de 0,02, si le banc ne perd pas plus de 0,01 en moyenne et si
+aucun témoin n'est perdu. Sinon, pas de quatrième essai sur ces données.
+
 ## Bibliographie
 
 - [x] Grady (2006), *Random Walks for Image Segmentation*, IEEE TPAMI : diffusion harmonique exacte sur graphe a partir d'ancres certifiees, principe du maximum et solution globale unique.
