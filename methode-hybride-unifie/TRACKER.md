@@ -564,6 +564,27 @@ Constat annexe. La copie du réseau dans cette méthode (`ac55f86`) est en retar
 (ARI 0,611 à 0,846) et fait passer
 la moyenne des 43 cas de 0,743 à 0,748, ou à 0,763 avec son raffinement de pixels. Effet sur la chaîne complète non mesuré.
 
+### E015. Décider une seule fois par objet, sur la surface
+
+2026-12-22, Mathis, branche `exp/E015-decision-3d`, départ `b138cdb`.
+Question. Le même objet passe de 0,99 à 0,00 d'ARI selon la pose cible (`s01`, E012). Toutes les méthodes du dépôt
+décident pose par pose. Réunir les cartes de plusieurs poses sur la surface, décider un seul partage pour
+l'objet, puis le reprojeter, corrige-t-il ces erreurs ? Aucun réentraînement, aucun seuil réglé sur les scores.
+
+Méthode fixée avant le calcul. Points de surface de 1,4 mm en d8 et 2 mm en d4 (la taille des régions du réseau).
+Deux points vus ensemble par une pose reçoivent un vote pour s'ils y ont la même étiquette, contre sinon.
+Le partage maximise la somme des votes (regroupement par corrélation). Le nombre de matériaux en sort sans être donné.
+
+Mesures fixées avant le calcul.
+
+1. Régime A, cartes d'E012 déjà calculées, poses cibles 0 à 60, 43 cas. Référence 0,838 d'ARI, 0,887 de mSym, 23 témoins sur 25.
+2. Régime B, contrôle à images égales. Les huit poses 0, 10, 20, 30, 40, 50, 60 et 70 sont les seules images, pour les deux
+   étages et pour toutes les cibles. La référence est la chaîne pose par pose sur ces mêmes images.
+3. Scènes réalistes `s09`, `s10` et `s15` en d4, huit images d'E014, huit poses cibles.
+
+Adoption si, dans le régime B, l'ARI moyen gagne au moins 0,05, si aucun témoin de plus ne se divise et si aucune scène
+ne perd plus de 0,02 d'ARI moyen. Un gain dans le seul régime A viendrait du nombre d'images et ne suffirait pas.
+
 ## Bibliographie
 
 - [x] Grady (2006), *Random Walks for Image Segmentation*, IEEE TPAMI : diffusion harmonique exacte sur graphe a partir d'ancres certifiees, principe du maximum et solution globale unique.
