@@ -12,7 +12,7 @@ import torch
 from .descripteurs import depuis_cache
 from .entrainement import charger_reseau
 from .garde import GARDE_VERITE
-from .modele import Rasters, rasteriser
+from .modele import cote_a_cote
 from .partition import partitionner, plongements
 from .reglage import LECTURES, lire
 
@@ -37,19 +37,14 @@ def predire(reseau, chemin, vues, appareil, essais=8):
 
 
 def predire_paire(reseau, chemins, appareil, essais=8):
-    """Deux objets posés côte à côte dans une même scène : rend l'étiquette de chaque cellule et son objet d'origine."""
-    lots, zs = [depuis_cache(c, None, appareil) for c in chemins], []
-    for gris in LECTURES[reseau.regle]:
-        rs = [rasteriser(lot, gris) for lot in lots]
-        H = max(r.x.shape[1] for r in rs)
-        assert rs[0].q == rs[1].q
-        b = lambda t, h: torch.nn.functional.pad(t, (0, 4 * rs[0].q if h != H else 4, 0, h - t.shape[-2]))
-        r = Rasters(torch.cat([b(r.x, H) for r in rs], -1), torch.cat([b(r.relief, H * r.q) for r in rs], -1),
-                    torch.cat([b(r.masque, H) for r in rs], -1), torch.cat([b(r.masque_px, H * r.q) for r in rs], -1), rs[0].q)
-        origine = torch.cat([b(r_.masque * (i + 1), H) for i, r_ in enumerate(rs)], -1)[r.masque > 0]
-        zs += plongements(reseau, r, essais // len(LECTURES[reseau.regle]))
-    e, _ = partitionner(zs, reseau.biais.detach(), r.masque, reseau.decalage)
-    return e, origine.cpu().numpy().astype(int) - 1
+    """Deux objets posés dans une même scène : rend l'étiquette de chaque cellule et son objet d'origine."""
+    with GARDE_VERITE:
+        lots, zs = [depuis_cache(c, None, appareil) for c in chemins], []
+        for gris in LECTURES[reseau.regle]:
+            r, objet = cote_a_cote(lots, gris)
+            zs += plongements(reseau, r, essais // len(LECTURES[reseau.regle]))
+        e, _ = partitionner(zs, reseau.biais.detach(), r.masque, reseau.decalage)
+    return e, objet.cpu().numpy()
 
 
 def principal(poids, caches, sortie, cas, essais=8, regle=None):

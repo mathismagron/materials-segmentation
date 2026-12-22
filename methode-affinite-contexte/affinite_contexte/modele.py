@@ -12,7 +12,7 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-from .descripteurs import N_CANAUX, N_RELIEF, descripteurs
+from .descripteurs import N_CANAUX, N_RELIEF, centrer, descripteurs
 
 I_NORMALE, I_POSITION = N_CANAUX - 7, N_CANAUX - 4  # x, y, z de la normale lissée, puis de la position
 N_ENTREE = N_CANAUX + 3
@@ -31,7 +31,23 @@ class Rasters:
 
 def rasteriser(lot, gris=None):
     canaux, relief, log_rgb = descripteurs(lot, gris)
-    log_rgb = log_rgb - log_rgb.median(0).values
+    return _raster(lot, canaux, relief, log_rgb - log_rgb.median(0).values)
+
+
+def cote_a_cote(lots, gris=None):
+    """Pose plusieurs objets dans une même scène, centrée en commun. Rend aussi le numéro d'objet de chaque cellule."""
+    d = [descripteurs(lot, gris) for lot in lots]
+    canaux, couleur = centrer([x[0] for x in d]), torch.cat([x[2] for x in d]).median(0).values
+    rs = [_raster(lot, c, x[1], x[2] - couleur) for lot, c, x in zip(lots, canaux, d)]
+    H, q = max(r.x.shape[1] for r in rs), rs[0].q
+    assert all(r.q == q for r in rs)
+    colle = lambda ts, k: torch.cat([F.pad(t, (0, 4 * k, 0, H * k - t.shape[-2])) for t in ts], -1)
+    r = Rasters(colle([r.x for r in rs], 1), colle([r.relief for r in rs], q), colle([r.masque for r in rs], 1),
+                colle([r.masque_px for r in rs], q), q)
+    return r, colle([r_.masque * i for i, r_ in enumerate(rs)], 1)[r.masque > 0].long()
+
+
+def _raster(lot, canaux, relief, log_rgb):
     H = -(-lot.H // 4) * 4
     W = -(-lot.W // 4) * 4
     ligne, colonne = lot.grille // lot.W, lot.grille % lot.W

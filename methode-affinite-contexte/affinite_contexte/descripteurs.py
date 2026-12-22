@@ -320,6 +320,21 @@ def texture(relief, lot):
     return _par_cellule(x, lot, n) / _par_cellule(torch.ones_like(x[:, :1]), lot, n)
 
 
+def centrer(liste):
+    """Remplit les canaux fins : écart de chaque profil à la médiane de la scène, dilaté.
+
+    Une petite différence nette compte alors autant qu'un reflet de métal. `liste` : les canaux [Nc, N_CANAUX] des
+    objets d'une même scène, centrés ensemble.
+    """
+    x = torch.cat(liste)
+    b, debut = len(TRANCHES), 2 + 2 * len(TRANCHES) + N_TEXTURE
+    allure, profil, vu = x[:, debut:debut + b], x[:, debut + b:debut + 2 * b], x[:, debut + 2 * b:debut + 3 * b] > math.log1p(0.3)
+    for k, (v, echelle) in enumerate(((profil, 0.15), (allure, 0.05))):
+        mediane = torch.where(vu, v, torch.nan).nanmedian(0).values.nan_to_num(0.0)
+        x[:, 2 + k * b:2 + (k + 1) * b] = ((v - mediane) / echelle).clamp(-5, 5) * vu
+    return list(x.split([len(c) for c in liste]))
+
+
 @torch.no_grad()
 def descripteurs(lot, gris=None, bloc=40_000):
     """Rend (canaux [Nc, N_CANAUX], relief [Np, N_RELIEF], logs de base diffuse [Nc, 3]).
@@ -445,15 +460,9 @@ def descripteurs(lot, gris=None, bloc=40_000):
     allure = (torch.log((y_tot / nl_tot.clamp_min(1e-4)).clamp_min(1e-4)) - moy[:, None]).clamp(-3, 5) * (t_tot > 0.05)
     profil_tot = profil(s_tot, t_tot)
 
-    def contraste(x, echelle):
-        """Écart à la médiane de la scène, dilaté : une petite différence nette compte autant qu'un reflet de métal."""
-        vu = t_tot > 0.3
-        mediane = torch.where(vu, x, torch.nan).nanmedian(0).values.nan_to_num(0.0)
-        return ((x - mediane) / echelle).clamp(-5, 5) * vu
-
     direct = eclairement(pc, lot.Lp[0], lot.La[0], lot.mu, lot.I0)[1].mean(1)
     cavite = torch.stack([ferme, torch.log1p(20 * math.pi * luminance(retour[:, 0].mean(1)) / direct)], 1)
-    fins = torch.cat([contraste(profil_tot[:, :n_b], 0.15), contraste(allure, 0.05)], 1)
+    fins = lot.P.new_zeros(n_c, 2 * n_b)  # remplis par `centrer`
     log_rgb = torch.log(rgb_c.clamp_min(1e-4))
     force = luminance(ex_tot[:, :3])
     teinte = torch.log(ex_tot[:, :3].clamp_min(1e-5)) - torch.log(force.clamp_min(1e-5))[:, None]
@@ -468,4 +477,4 @@ def descripteurs(lot, gris=None, bloc=40_000):
         lisse_c @ lot.axes, xyz @ lot.axes / taille,                                                       # 6
         pc.new_full((n_c, 1), max(-1.0, min(1.0, math.log(lot.pas * lot.q / 0.5)))),                                # 1
     ], 1)
-    return canaux, relief, log_rgb
+    return centrer([canaux])[0], relief, log_rgb

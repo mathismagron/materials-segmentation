@@ -1,19 +1,23 @@
-"""Réglages faits en simulation sur un réseau déjà entraîné : règle de lecture et décalage des log-cotes.
+"""Réglages d'un réseau déjà entraîné, en simulation et sur les objets de calibration, jamais sur le banc.
 
 Trois lectures d'une scène sont possibles : les images telles quelles (`brut`), les images repeintes en gris (`gris`, qui
 efface toute recoloration), ou la moyenne des affinités des deux (`moyenne`). Le même choix vaut pour toutes les scènes.
+
+Le décalage des log-cotes est le plus petit qui laisse `rock` et les deux sphères de calibration en un seul matériau, et
+qui sépare ces deux sphères quand elles sont dans la même scène.
 """
 
 import argparse
 import dataclasses
 import json
 import random
+from pathlib import Path
 
 import numpy as np
 import torch
 
 from .calibration import echelle_rvb
-from .descripteurs import GRIS
+from .descripteurs import GRIS, depuis_cache
 from .entrainement import charger_reseau
 from .modele import CELLULES_MIN, rasteriser
 from .partition import affinites, partitionner, plongements
@@ -87,30 +91,63 @@ def comparer(reseau, dev, taille=176, n=200, essais=4, depart=5 * 10**6):
     return table
 
 
+CALIBRATION = {"seuls": ("lambertian_d4_p00_v8", "specular_d4_p00_v8", "rock_d8_p00_v8", "rock_d8_p24_v8",
+                         "rock_d8_p40_v8", "rock_d8_p60_v8"),
+               "paire": ("lambertian_d4_p00_v8", "specular_d4_p00_v8")}
+
+
+@torch.no_grad()
+def caler(reseau, caches, dev, regle, grille=np.arange(0.5, 3.01, 0.25)):
+    """Plus petit décalage qui satisfait les objets de calibration présents, ou None."""
+    from .prediction import predire_paire
+
+    biais = reseau.biais.detach()
+    lus = []
+    for nom in CALIBRATION["seuls"]:
+        if (Path(caches) / f"{nom}.npz").exists():
+            zs, masque = lire(reseau, depuis_cache(Path(caches) / f"{nom}.npz", None, dev), regle)
+            lus.append((nom, zs, masque, affinites(zs, biais)))
+    reseau.regle = regle
+    for d in grille:
+        k = {n: int(partitionner(zs, biais, m, float(d), pret)[0].max()) + 1 for n, zs, m, pret in lus}
+        ok = all(v == 1 for v in k.values())
+        if ok:
+            reseau.decalage = float(d)
+            e, o = predire_paire(reseau, [Path(caches) / f"{n}.npz" for n in CALIBRATION["paire"]], dev)
+            ok = e.max() == 1 and len(set(e[o == 0]) & set(e[o == 1])) == 0
+        print(json.dumps({"calage": regle, "decalage": float(d), "valide": bool(ok), "K": k}), flush=True)
+        if ok:
+            return float(d)
+    return None
+
+
 def note(b):
     """Précision, nombre exact et homogènes, moins les écarts sous changement de couleur."""
     return (b["ari_v8"] + 0.5 * b["ari_v1"] + b["msym_v8"] + b["k_exact"] + 0.5 * b["homogene"]
             - b["ecart_recolore"] - b["ecart_nouveau_rendu"])
 
 
-def regler_fichier(chemin, n=200, regle=None):
-    """Écrit dans le fichier de poids la règle et le décalage les mieux notés. `regle` : l'imposer."""
-    dev = "cuda" if torch.cuda.is_available() else "cpu"
-    reseau = charger_reseau(chemin, dev)
-    table = comparer(reseau, dev, n=n)
-    for k, b in table.items():
-        print(json.dumps({"reglage": k, "note": round(note(b), 3), **b}), flush=True)
-    choix = max((k for k in table if regle in (None, k.split("/")[0])), key=lambda k: note(table[k]))
-    r, d = choix.split("/")
+def ecrire(chemin, **valeurs):
     etat = torch.load(chemin, map_location="cpu", weights_only=False)
-    torch.save({**etat, "regle": r, "decalage": float(d), "reglages": table}, chemin)
-    return choix
+    torch.save({**etat, **valeurs}, chemin)
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("poids")
-    p.add_argument("--scenes", type=int, default=200)
-    p.add_argument("--regle", choices=list(LECTURES))
+    p.add_argument("--comparer", type=int, default=0, help="nombre de scènes simulées pour comparer les règles")
+    p.add_argument("--decalages", type=float, nargs="+", default=list(DECALAGES))
+    p.add_argument("--caler", choices=list(LECTURES), help="cale le décalage de cette règle et l'écrit avec les poids")
+    p.add_argument("--caches", type=Path, default=Path("runs/caches"))
     a = p.parse_args()
-    print(regler_fichier(a.poids, a.scenes, a.regle))
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    reseau = charger_reseau(a.poids, dev)
+    if a.comparer:
+        DECALAGES = tuple(a.decalages)
+        for k, b in comparer(reseau, dev, n=a.comparer).items():
+            print(json.dumps({"reglage": k, "note": round(note(b), 3), **b}), flush=True)
+    if a.caler:
+        d = caler(reseau, a.caches, dev, a.caler)
+        if d is not None:
+            ecrire(a.poids, regle=a.caler, decalage=d)
+        print("règle", a.caler, "décalage", d)

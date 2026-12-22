@@ -131,20 +131,6 @@ def predire(nom, cas, essais=8, regle=None, dossier="pred"):
     return b
 
 
-@app.function(image=image_gpu, gpu="T4", cpu=2, memory=12288, timeout=3600, volumes={"/vol": volume}, env=GPU_ENV)
-def regler(nom, n=200, regle=None):
-    from affinite_contexte.reglage import regler_fichier
-
-    d = regler_fichier(f"/vol/runs/{nom}/dernier.pt", n, regle)
-    volume.commit()
-    return d
-
-
-@app.local_entrypoint()
-def reglage(nom: str, n: int = 200, regle: str = ""):
-    print("choix", regler.remote(nom, n, regle or None))
-
-
 def lancer(nom, options, porte="rapide"):
     """Lance un entraînement sur l'application déployée : il survit à une coupure de la connexion locale."""
     appel = modal.Function.from_name("affinite-contexte", "entrainer").spawn(nom, options, porte)
