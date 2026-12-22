@@ -2,9 +2,13 @@
 
 import math
 
+import numpy as np
+import pytest
 import torch
 
+from affinite_contexte.calibration import echelle_rvb
 from affinite_contexte.descripteurs import N_TEXTURE, TRANCHES, Lot, descripteurs, eclairement, normer
+from affinite_contexte.recoloration import MODES, recolorer_exr
 from affinite_contexte.simulateur import _brdf, _regard
 
 
@@ -52,11 +56,24 @@ def test_mat_et_brillant():
     assert mat[vus, B + 1].median() < 1.0
 
 
-def test_recoloration_des_canaux_physiques():
-    a = _sphere(0.02)
-    b = _sphere(0.02)
-    b.Y = b.Y[..., [1, 2, 0]]
-    ca, _, _ = descripteurs(a)
-    cb, _, _ = descripteurs(b)
-    B = 2 + N_TEXTURE + 7 * len(TRANCHES)
-    assert torch.allclose(ca[:, :B], cb[:, :B], atol=1e-3)
+@pytest.mark.parametrize("mode", MODES)
+def test_la_peinture_grise_efface_exr_v1(mode):
+    """Après repeinture, tous les canaux sont identiques avec ou sans recoloration, couleur comprise."""
+    for alpha in (0.02, 0.4):
+        a, b = _sphere(alpha), _sphere(alpha)
+        k = torch.tensor(echelle_rvb(), dtype=torch.float32)
+        a.Y = a.Y * torch.tensor([1.3, 0.8, 0.5])  # objet coloré
+        images = np.zeros((a.Y.shape[1], a.H, a.W, 3), np.float32)
+        masque = np.zeros((a.H, a.W), bool)
+        masque.reshape(-1)[a.px.numpy()] = True
+        images[:, masque] = (a.Y * k).permute(1, 0, 2).numpy()
+        recolore = recolorer_exr(images, masque, mode)
+        b.Y = torch.from_numpy(recolore[:, masque]).permute(1, 0, 2).float() / k
+        sain = ((a.Y * k).amax(-1) < 0.9) & ((b.Y * k).amax(-1) < 0.9)  # la recoloration laisse les pixels saturés
+        a.ok, b.ok = a.ok & sain, b.ok & sain
+        ca, ra, la = descripteurs(a, gris=0.3)
+        cb, rb, lb = descripteurs(b, gris=0.3)
+        assert (la - lb).abs().max() < 2e-2
+        assert (descripteurs(a)[2] - descripteurs(b)[2]).abs().max() > 0.3
+        assert (ca - cb).abs().max() < 2e-2
+        assert (ra - rb).abs().max() < 1e-3

@@ -135,6 +135,7 @@ def extraire(scene, reference, n_vues=8, recoloration=None):
     pile, brut = scene.pile(reference, (y0, min(y1, scene.hauteur), x0, min(x1, scene.largeur)))
     if recoloration:
         pile = recolorer_exr(pile, toile[:pile.shape[1], :pile.shape[2]], recoloration)
+        brut = pile.max(axis=-1)
     mesures = pile[:, py, px].transpose(1, 0, 2)
     ok = np.zeros(mesures.shape[:2], bool)
     ok[touche] = _eclaires(scene, reference, points[touche], normales[touche])
@@ -174,6 +175,7 @@ def extraire(scene, reference, n_vues=8, recoloration=None):
         pile, brut = scene.pile(k, cadre)
         if recoloration:
             pile = recolorer_exr(pile, m[cadre[0]:cadre[1], cadre[2]:cadre[3]], recoloration)
+            brut = pile.max(axis=-1)
         if q > 1:
             pile = ndimage.uniform_filter(pile, (1, q, q, 1), mode="nearest")
         x, y = u[i] - cadre[2], r[i] - cadre[0]

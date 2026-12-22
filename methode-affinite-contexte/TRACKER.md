@@ -38,6 +38,7 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 | 2026-12-22 | Grille fixe de cellules, sans découpage par la couleur | Une recoloration ne doit pas changer les régions |
 | 2026-12-22 | Gains de LED laissés à 1, échelle RVB lue sur la sphère mate (albédo supposé 0,95) | S5. La teinte trouvée est celle que le banc avait supposée |
 | 2026-12-22 | Loi de K retirée. Partition cherchée par déplacements, scissions et fusions sur la somme des log-cotes | E003 réfutée, et l'ancienne recherche perdait les petites classes |
+| 2026-12-22 | Rebonds lus dans les images au point touché, et retirés avant l'analyse du reflet | E007. Un albédo moyen se trompe près d'une surface claire |
 | 2026-12-22 | La vérité ne quitte pas le PC : cartes prédites sur Modal, notées en local | Aucune fuite possible pendant la prédiction |
 
 ## Expériences
@@ -149,7 +150,39 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 - **Hypothèse** : ces situations absentes expliquent les échecs de `s07`, `s12` et `moka_pot`.
 - **Réfutée si** : `s07_bol` reste sous 0,8 d'ARI moyen, ou `moka_pot` sous 0,7, ou si un homogène du palier 0 se divise.
 - **Commande** : `python modal_app.py t08 '{"minutes":200,"reserve":450,"eval_toutes":20,"depart":"t07","graine":6,"lr":0.0004,"n_regle":240}'`
+- **Résultat partiel** : arrêtée à environ 65 min sur 200 (2,4 $), poids gardés. Aux points 22 et 42 min : `s07_bol` pose 40 à 0,966
+  puis 0,565, `s14` 0,920 puis 0,878, `s11` 0,59 puis 0,57, `s02c` 0,80 puis 0,84. Mais `s04_facettes` se divise à nouveau (K = 2 puis 3)
+  et la transformation forte reste entre 0,08 et 0,23 sur `s03` et `s15`.
+- **Conclusion** : les récipients étaient bien en cause pour la pose 40, pas encore pour la pose 0. Hypothèse ouverte,
+  reprise en E009. `s04` montre un autre manque : les couleurs simulées ne suivaient jamais les faces ni les pièces.
+
+### Contrôles faits sans entraînement pendant E008
+
+- **Écart simulation-réel ou manque d'apprentissage ?** Sur 14 objets simulés en métal terne et plastique noir, dont les
+  profils ressemblent à ceux de `moka_pot`, l'ARI n'est que de 0,74. Le réseau n'a donc pas fini d'apprendre.
+- **Piste B, consensus entre sous-ensembles de vues et de LED : réfutée.** Sur 8 cas, moyenne égale ou un peu plus basse que les
+  vues complètes.
+- **Peinture grise** : `exr_v1` remplace la couleur diffuse et garde l'excès au-delà de 1,25 fois la médiane. Deux
+  remplacements de suite n'en font qu'un, le dernier. Repeindre l'objet en gris, à partir de la seule géométrie, efface
+  donc exactement toute recoloration de cette famille (écart d'image de 1e-8, `tests/test_descripteurs.py`). Sans
+  réentraînement, |ΔARI| tombe de 0,108 à 0,001 sur `s15` et de 0,231 à 0,004 sur `s03`. En contrepartie, les reflets larges
+  deviennent relatifs à l'albédo, et l'ARI baisse sur les autres scènes tant que le réseau n'y est pas entraîné.
+
+### E009. Peinture grise à l'entraînement, couleurs par face et par pièce
+
+- **Hypothèse** : un réseau qui voit aussi des objets repeints (35 % des scènes) devient assez invariant à la
+  transformation forte, sans perdre sur les scènes réalistes.
+- **Réfutée si** : aucune règle unique (images brutes, grises, ou moyenne des affinités) ne tient |ΔARI| ≤ 0,03 sur `s03` et
+  `s15`, ou si l'ARI moyen sur `s09` à `s15` passe sous 0,70.
+- **Règle fixée d'avance** : le choix entre brut, gris et moyenne se fait une seule fois, pour toutes les scènes.
+- **Commande** : `python modal_app.py t09 '{"minutes":205,"reserve":450,"eval_toutes":20,"depart":"t08","graine":7,"lr":0.0004,"n_regle":240}'`
 - **Résultat** : à venir.
+
+## Pièges relevés
+
+- Arrêter un conteneur Modal relance l'appel sur un autre conteneur, qui consomme en double (environ 0,3 $ perdus). Il faut
+  annuler l'appel lui-même.
+- Un point intermédiaire à fort taux d'apprentissage est pessimiste et bruité : juger sur la fin du recuit.
 
 ## Journal
 

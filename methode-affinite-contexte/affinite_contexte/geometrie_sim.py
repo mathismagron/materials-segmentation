@@ -56,7 +56,7 @@ class Forme:
         s = self.taille
         t = lambda *x: torch.tensor(x, dtype=torch.float32, device=dev)
         genre = alea.choices(["assemblage", "bosse", "revolution", "polyedre", "plat", "anneau"],
-                             [0.34, 0.15, 0.25, 0.1, 0.08, 0.08])[0]
+                             [0.34, 0.14, 0.24, 0.13, 0.08, 0.07])[0]
         self.genre = genre
         self.lien = alea.choice([0.0, 0.0, 0.02, 0.08]) * s
         ident = torch.eye(3, device=dev)
@@ -186,6 +186,25 @@ class Forme:
             n, pas, creux = self.rayures
             d = 0.8 * (d + creux * ((torch.cos(6.2832 * (p @ n) / pas) - 0.7) * 5).clamp(0, 1))
         return d, i
+
+    def faces(self, p, i):
+        """Numéro de face plane de chaque point, par pièce : pans d'un polyèdre, côtés d'une boîte ou d'une tour."""
+        f = torch.zeros_like(i)
+        for k, (genre, R, c, a) in enumerate(self.pieces):
+            ici = i == k
+            x = (p[ici] - c) @ R
+            if genre == "plans":
+                n = (x @ a[0].T - a[1]).argmax(-1)
+            elif genre == "boite":
+                q = x / a[0]
+                n = q.abs().argmax(-1)
+                n = 2 * n + (q.gather(-1, n[..., None])[..., 0] > 0).long()
+            elif genre == "tour" and a[3]:
+                n = torch.remainder(torch.atan2(x[..., 1], x[..., 0]) / (2 * math.pi) * a[3], a[3]).long()
+            else:
+                n = torch.zeros(len(x), dtype=torch.long, device=p.device)
+            f[ici] = n + 97 * k
+        return f
 
     def normales(self, p, e=0.06):
         s = torch.tensor([[1, -1, -1], [-1, -1, 1], [-1, 1, -1], [1, 1, 1]], dtype=p.dtype, device=p.device)

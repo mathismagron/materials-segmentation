@@ -29,8 +29,8 @@ class Rasters:
     q: int
 
 
-def rasteriser(lot):
-    canaux, relief, log_rgb = descripteurs(lot)
+def rasteriser(lot, gris=None):
+    canaux, relief, log_rgb = descripteurs(lot, gris)
     log_rgb = log_rgb - log_rgb.median(0).values
     H = -(-lot.H // 4) * 4
     W = -(-lot.W // 4) * 4

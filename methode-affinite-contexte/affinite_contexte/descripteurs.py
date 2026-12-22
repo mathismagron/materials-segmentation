@@ -10,7 +10,7 @@ Aucune constante ne dépend du nombre ni de la place des LED : seuls comptent le
 """
 
 import math
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 
 import numpy as np
 import torch
@@ -22,6 +22,7 @@ TRANCHES = (0.0, 2.5, 5.0, 7.5, 10.0, 13.0, 17.0, 22.0, 28.0, 35.0, 43.0, 53.0, 
 F0 = 0.04
 RAYON_LISSAGE_MM = 1.2
 PAS_REBOND = 4  # cellules entre deux points de rebond
+GRIS = 0.3      # albédo de la peinture uniforme de `repeindre`
 N_TEXTURE = 6
 N_CANAUX = 2 + N_TEXTURE + 7 * len(TRANCHES) + 20
 N_RELIEF = 6
@@ -184,6 +185,43 @@ def stereophotometrie(y, l, ok, n, passes=6):
     return b, w, residu
 
 
+def _remplacer_diffus(Y, cible):
+    """Remplace la couleur diffuse de mesures [N, L, 3] par `cible` [N, 1], en gardant l'excès spéculaire.
+
+    La couleur d'un point est sa médiane sur les LED. Elle suit la lumière reçue jusqu'à 1,25 fois ce niveau, au-delà
+    l'excès est gardé tel quel. Appliquer deux remplacements de suite revient donc à n'appliquer que le dernier.
+    """
+    t, k = Y.sort(1).values, Y.shape[1]
+    med = (t[:, (k - 1) // 2] + t[:, k // 2]) / 2
+    poids = (luminance(Y).clamp_min(0) / luminance(med).clamp_min(1e-6)[:, None]).clamp(max=1.25)
+    return Y + (cible - med)[:, None] * poids[..., None]
+
+
+def repeindre(lot, albedo=GRIS):
+    """Repeint l'objet d'un gris uniforme, à partir de la seule géométrie.
+
+    Une recoloration des images d'entrée n'a alors plus d'effet : elle est effacée ici, quelle qu'elle soit. Les LED qui
+    éclairent un point à plus de 1,2 fois son niveau médian sont écartées : l'excès gardé tel quel y mêle du diffus.
+    """
+    def cible(P, N, Lp, La, ok):
+        l, e = eclairement(P, Lp, La, lot.mu, lot.I0)
+        recu = (l * N[:, None]).sum(-1).clamp_min(0) * e * ok
+        t, k = recu.sort(1).values, recu.shape[1]
+        niveau = (t[:, (k - 1) // 2] + t[:, k // 2])[:, None] / 2
+        return niveau * albedo / math.pi, ok & (recu < 1.2 * niveau)
+
+    Y, ok, Ya, oka = torch.empty_like(lot.Y), lot.ok.clone(), lot.Ya.clone(), lot.oka.clone()
+    for t in torch.arange(len(Y), device=Y.device).split(60_000):
+        c, ok[t] = cible(lot.P[t], lot.Ng[t], lot.Lp[0], lot.La[0], lot.ok[t])
+        Y[t] = _remplacer_diffus(lot.Y[t], c)
+    ci, vi = torch.nonzero(lot.oka.any(-1), as_tuple=True)
+    for i, v in zip(ci.split(60_000), vi.split(60_000)):
+        r = lot.rep[i]
+        c, oka[i, v] = cible(lot.P[r], lot.Ng[r], lot.Lp[v + 1], lot.La[v + 1], lot.oka[i, v])
+        Ya[i, v] = _remplacer_diffus(lot.Ya[i, v], c)
+    return replace(lot, Y=Y, Ya=Ya, ok=ok, oka=oka)
+
+
 def rebonds(lot, albedo):
     """Lumière reçue par rebond à chaque cellule : irradiance sur pi [Nc, V, L, 3], et part d'hémisphère bouchée [Nc].
 
@@ -266,8 +304,11 @@ def texture(relief, lot):
 
 
 @torch.no_grad()
-def descripteurs(lot, bloc=40_000):
-    """Rend (canaux [Nc, N_CANAUX], relief [Np, N_RELIEF], logs de base diffuse [Nc, 3])."""
+def descripteurs(lot, gris=None, bloc=40_000):
+    """Rend (canaux [Nc, N_CANAUX], relief [Np, N_RELIEF], logs de base diffuse [Nc, 3]).
+
+    `gris` : albédo d'une peinture uniforme posée avant tout calcul, ou rien pour garder les images telles quelles.
+    """
     n_px, n_c, n_b = len(lot.px), len(lot.grille), len(TRANCHES)
     sigma = max(RAYON_LISSAGE_MM / lot.pas, 1.0)
     lisse = normer(lisser(lot.Ng, lot, sigma))
@@ -280,7 +321,9 @@ def descripteurs(lot, bloc=40_000):
     nl = (l * ng[i][:, None]).sum(-1)
     q = torch.where((lot.ok[i] & (nl > 0.2))[..., None], lot.Y[i] / (e * nl.clamp_min(0.2))[..., None], torch.nan)
     albedo = (math.pi * q.nanmedian(1).values.nanmedian(0).values).nan_to_num(0.3).clamp(0.02, 0.9)
-    retour, ferme = rebonds(lot, albedo)
+    retour, ferme = rebonds(lot, albedo)  # lus dans les images d'origine : ce sont elles qui contiennent les rebonds
+    if gris:
+        lot = repeindre(lot, gris)
 
     base = lot.P.new_zeros(n_px, 3)
     nu = torch.zeros_like(base)

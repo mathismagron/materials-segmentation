@@ -43,7 +43,7 @@ def scene(decor, graine, alea, chrono=lambda nom=None: None):
         if (compte > 0).sum() > 1 or alea.random() < 0.45:
             break
     chrono("habiller")
-    r = rasteriser(lot)
+    r = rasteriser(lot, alea.uniform(0.15, 0.45) if alea.random() < 0.35 else None)
     chrono("descripteurs")
     carte = torch.full(r.masque.shape, -1, dtype=torch.long, device=e.device)
     rare = compte[e] < 6  # traces invisibles : ni apprises, ni comptées

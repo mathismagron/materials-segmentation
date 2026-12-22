@@ -541,6 +541,13 @@ def habiller(decor, graine, n_vues=None):
         n0 = len(palette)
         palette += [_couleur(alea) for _ in range(alea.randint(1, 4))]
         zones_c = [(_zone(alea, g, dev, decor), alea.randrange(len(palette))) for _ in range(alea.randint(n0, 5))]
+    # Chaque face ou chaque pièce peut avoir sa couleur : jouets, briques, objets assemblés
+    par_face = None
+    if mode == "libre" and alea.random() < 0.45:
+        zones_c = []
+        par_face = torch.randint(len(palette), (97 * len(forme.pieces) + 97,), generator=g, device=dev)
+        if alea.random() < 0.4:
+            par_face = par_face[(torch.arange(len(par_face), device=dev) // 97) * 97]
     motifs = []
     if alea.random() < 0.4:  # imprimés, décalcomanies
         for _ in range(alea.randint(1, 3)):
@@ -561,7 +568,8 @@ def habiller(decor, graine, n_vues=None):
 
     def matiere(X, i):
         e = peindre(X, i, peints, 0)
-        c = peindre(X, i, motifs, peindre(X, i, zones_c, e if mode == "liee" else 0))
+        fond = e if mode == "liee" else par_face[forme.faces(X, i)] if par_face is not None else 0
+        c = peindre(X, i, motifs, peindre(X, i, zones_c, fond))
         rho = palette[c]
         mat = {k: v[e] for k, v in colonnes.items()}
         f0 = f0s[e]
@@ -652,7 +660,7 @@ def habiller(decor, graine, n_vues=None):
         return I, I.amax(-1) < 0.9
 
     recolor = None
-    if alea.random() < 0.45:
+    if alea.random() < 0.4:
         recolor = {"perm": alea.sample(range(3), 3), "gains": [math.exp(alea.uniform(-0.8, 0.65)) for _ in range(3)],
                    "courbe": (alea.uniform(0.35, 0.6), alea.uniform(0.5, 2.5), alea.uniform(1.0, 2.2)) if alea.random() < 0.65 else None}
 
