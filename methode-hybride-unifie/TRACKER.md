@@ -5,6 +5,9 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
 
 ## Questions ouvertes
 
+- [ ] Combien d'images par objet accepte-t-on ? Au-delà de huit, on pourrait ajouter des vues choisies pour les reflets (E020).
+- [ ] La chaîne estime sur `s14` des gains de LED de 0,83 à 1,09 alors qu'ils valent 1. Quel est l'effet sur les cartes (E018) ?
+- [x] D'où viennent les coupures d'un même matériau sur `s11` et `s14` ? Du résumé des groupes et d'angles non mesurés (E018 à E020).
 - [x] Le score d'E004 tient-il sur d'autres poses cibles ? Non. L'ARI moyen passe de 0,950 sur les six cas
   de la pose 0 à 0,831 sur 43 cas et sept poses (E010, E012).
 - [ ] La règle d'E012 aide-t-elle ailleurs que sur `s07_bol`, seule scène où elle a changé le résultat ?
@@ -62,7 +65,8 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
 
 - 2026-12-22, Mathis, `exp/E019-tete-comparaison` puis `exp/E020-morceaux`. Tête de comparaison réentraînée sur simulateur (E019),
   puis deux règles sans entraînement (E020), toutes rejetées. Le défaut restant vient d'angles non mesurés. Reste à essayer
-  l'ajout de quelques vues choisies pour les reflets, ce qui demande d'accepter plus de huit images.
+  l'ajout de quelques vues choisies pour les reflets, ce qui demande d'accepter plus de huit images. Outils de diagnostic
+  mis au propre dans `outils/diagnostics/`. Branche poussée, pas encore fusionnée dans `methode/hybride-unifie`.
 - 2026-12-22, Mathis, `exp/E018-coupures`, partie de `exp/E015-decision-3d`. Cause des coupures de `s11` et `s14` trouvée par
   intervention sur les images (E018), elle est dans le résumé des groupes et dans l'entraînement. Trois correctifs sans
   réentraînement essayés et rejetés. Reste à réentraîner la tête de comparaison.
@@ -801,7 +805,7 @@ gagne au moins 0,03, si aucune scène des deux lots ne perd plus de 0,02, si le 
 aucun témoin n'est perdu. Sinon, pas de quatrième essai sur ces données.
 
 **Résultat du diagnostic, la cause est dans la chaîne.** Le rendu direct recalculé reproduit les vraies images (rapport médian de
-0,99 à 1,06 selon la matière opaque diélectrique, poses `s11` p0 et `s14` p40). ARI et unité de la carte finale, moyenne des huit cas.
+0,99 à 1,07 selon la matière opaque diélectrique, poses `s11` p0 et `s14` p40). ARI et unité de la carte finale, moyenne des huit cas.
 
 | Essai | ARI | Unité | Écart à R |
 |---|---:|---:|---:|
@@ -844,13 +848,20 @@ Masquer une tranche pousse donc à fusionner.
 Non testé. Sur les images DNU de `s14`, dont les LED ont exactement l'intensité calibrée, la chaîne estime pourtant des
 gains de 0,92 à 1,07 (0,83 à 1,09 sur les images rendues). L'effet de cette erreur sur les cartes n'a pas été mesuré.
 
-Outils de diagnostic dans `runs/E018/`, non versionnés. `simu.py` et `fabrique.py` refont les images, effacées depuis.
+Commandes. Les outils sont dans `outils/diagnostics/`, mis au propre le 2026-12-22 et vérifiés sur `s11` p0 et `s14` p40. Pour DNU, ajouter
+`--rugosite-constante`. Pour N, garder les vraies images. Pour D, lancer `banc_poses` directement sur les images refaites. Il faut
+refaire toutes les poses lues par la chaîne pour la cible, celles du réseau et celles de la physique (champ `poses` des caches).
 
 ```powershell
-python runs/E018/fabrique.py s11_camera_cinema 0 24 73
-python runs/E018/banc.py DNU s11_camera_cinema 0
-python runs/E018/reseau.py runs/E017/cache_A runs/E018/net.jsonl base,r10 s11_camera_cinema:0
+python outils/diagnostics/rendu_direct.py --comparer --scene s14_polaroid --poses 40
+python outils/diagnostics/rendu_direct.py --sortie runs/E018/donnees_D --scene s14_polaroid --poses 40 57 18 26 43 51 25 34 56 32 42
+python outils/diagnostics/vraies_normales.py runs/E018/donnees_D/normales/s14_polaroid_40.npz predire --jeu validation-d4-s11-s14 --tier d4 --cache runs/E018/cache_N --sortie runs/E018/N --scenes s14_polaroid --poses-cibles 40
+python outils/diagnostics/reseau_seul.py --cache runs/E017/cache_A --calibration runs/E017/A/pose/calibration.json --sortie runs/E018/depart.jsonl s11_camera_cinema:0
+python outils/diagnostics/reseau_seul.py --comparer runs/E018/depart.jsonl runs/E018/essai.jsonl
 ```
+
+Le dossier de sortie de `banc_poses` doit contenir la `calibration.json` d'E017. Les essais 2 et 3 se rejouent sur le commit
+`e376f06`, avec `--part-min-vue 0.25` ou `0.1`. Les mesures d'AUC par paires viennent de scripts jetables restés dans `runs/`.
 
 Suite. Réentraîner la tête qui compare les groupes avec des groupes contaminés et des couvertures inégales, sur le simulateur.
 
@@ -946,9 +957,11 @@ sur le banc, aucune fusion à tort sur `s07`. Mêmes critères que l'essai 1.
 
 ```powershell
 python -m hybride_unifie.banc_poses calibrer --morceaux 12 --cache runs/E010/reparties/cache --sortie runs/E020/m12/cal
-bash runs/E020/juge.sh m12
-python runs/E019/verdict.py runs/E020/m12/notes
+python outils/diagnostics/couverture_reflets.py validation-d4-s11-s14 d4 s11_camera_cinema 0 20 40 60
 ```
+
+La calibration se lance sur le commit `184c734` (essai 2) ou `2fa36ed` avec `--morceaux 40` (essai 1). Les cartes du réseau seul sont
+notées comme en E018, avec `regions_par_morceau` dans `ConfigSolveur`.
 
 | Lot, réseau seul | Départ | Intrus ôtés | Exigé |
 |---|---:|---:|---|
@@ -966,7 +979,7 @@ tantôt la seule preuve (`s07`). Les règles qui les ignorent réparent `s11` et
 Le profil moyen, la médiane et une tête réentraînée butent tous là-dessus.
 
 La mesure manque donc à la source. Part de la surface visible vue à moins de 7 degrés du reflet, calcul géométrique avec ombres
-(maillage, caméras et LED seulement, `runs/E020/couverture.py`).
+(maillage, caméras et LED seulement, `outils/diagnostics/couverture_reflets.py`).
 
 | Cible | 8 vues actuelles du réseau | 8 vues choisies par reflets | 84 vues |
 |---|---:|---:|---:|
@@ -992,7 +1005,7 @@ huit vues réparties n'a pas été essayé. Une part de la surface, jusqu'à la 
 
 ## Prochaines etapes
 
-Priorité après E017. Les erreurs qui dominent sur les scènes réalistes sont communes à toutes les poses.
+Priorité après E020. Les erreurs qui dominent sur les scènes réalistes sont communes à toutes les poses.
 
 1. Même matériau coupé en deux à rugosité égale (`s11`, `s14`). Cause trouvée (E018), trois familles de correctifs rejetées
    (E018 à E020). Essayer d'ajouter 4 à 8 vues choisies par reflets aux huit vues réparties, en comparant à autant de

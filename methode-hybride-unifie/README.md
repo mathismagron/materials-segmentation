@@ -102,6 +102,14 @@ Réentraîner la tête qui compare les groupes (E019), comparer par médiane ent
 aussi. Quand un angle proche du reflet n'est vu que par quelques régions, rien ne dit si elles sont des intruses ou la seule
 preuve. Avec huit vues, 23 à 53 % de la surface visible de `s11` est vue près du reflet. D'autres poses en verraient plus.
 
+| Essai, ARI du réseau seul | `s11` à `s14`, 27 cas | Banc, 42 cas | Commit |
+|---|---:|---:|---|
+| Chaîne actuelle | 0,548 | 0,733 | |
+| Rattraper les groupes voisins, seuil de 10 % (E018) | 0,631 | 0,726, mais échec sur d'autres images | `e376f06` |
+| Tête réentraînée (E019) | 0,544 | 0,669 | `09a5e5c` |
+| Médiane entre morceaux (E020) | 0,626 | 0,576 | `2fa36ed` |
+| Intrus ôtés du profil (E020) | 0,556 | 0,733 | `184c734` |
+
 ## Validation du 21 décembre 2026 avec les poids publiés
 
 E004 reproduit sur les six scènes originales l'ARI moyen de **0,9503** à huit vues
@@ -201,6 +209,15 @@ Prévoir les scènes de développement et les annotations locales. L'option `gpu
 outils de téléchargement. L'inférence CPU consomme les descripteurs DoRA précalculés.
 Réserver `--cache-phot-local` aux fichiers générés sur une machine de confiance. La commande
 refuse un index sans `rock_mr` ou un microrelief incomplet. `--sans-micro` limite explicitement la portée.
+
+Outils de diagnostic (`outils/diagnostics/`, mode d'emploi en tête de chaque fichier, commandes dans les fiches E018 et E020) :
+
+| Script | Rôle | Lit la vérité |
+|---|---|---|
+| `rendu_direct.py` | Refait les images d'une scène réaliste sans lumière indirecte, ou les compare au rendu | oui |
+| `vraies_normales.py` | Lance la chaîne avec les vraies normales | oui, par le fichier fourni |
+| `reseau_seul.py` | Note le réseau seul depuis les régions en cache et compare deux essais | pour noter seulement |
+| `couverture_reflets.py` | Mesure la surface vue près du reflet selon les vues choisies | non |
 
 Sur le cluster Vulcan (Alliance, depuis `methode-hybride-unifie/`) :
 
