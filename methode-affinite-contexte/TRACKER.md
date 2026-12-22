@@ -129,7 +129,13 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 - **Aussi** : métaux à poli variable et à deux lobes (https://merl.com/publications/docs/TR2005-151.pdf), grain, patchworks
   de tissus, frontières échantillonnées dans la perte, jeton de K retiré.
 - **Réfutée si** : `s07_bol` reste sous 0,8 d'ARI en moyenne, ou si `moka_pot` ne dépasse pas 0,6.
-- **Commande** : `modal run modal_app.py::train --nom t07 --options '{"minutes":120,"reserve":450,"eval_toutes":20,"depart":"t06","graine":5,"lr":0.0004}'`
+- **Premier lancement perdu** : coupure réseau du PC après 15 min, application arrêtée avant la première sauvegarde
+  (environ 0,5 $). Depuis, l'entraînement tourne sur une application déployée et se sauvegarde toutes les 3 minutes.
+- **Version relancée** : l'albédo moyen est faux près d'un panneau blanc (`s14`). Une surface mate renvoie dans toutes les
+  directions ce que la caméra y voit sous la même LED, donc le rebond se lit dans les images au point touché. Seules les
+  surfaces cachées gardent l'albédo moyen.
+- **Commande** : `modal deploy modal_app.py`, puis
+  `python modal_app.py t07 '{"minutes":120,"reserve":450,"eval_toutes":20,"depart":"t06","graine":5,"lr":0.0004}'`
 - **Résultat** : à venir.
 
 ## Journal
