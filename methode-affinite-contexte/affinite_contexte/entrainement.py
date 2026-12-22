@@ -178,7 +178,7 @@ def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserv
         taux = lr * chauffe * (0.02 + 0.98 * 0.5 * (1 + math.cos(math.pi * avance)))
         for x in opt.param_groups:
             x["lr"] = taux
-        tic = chrono if pas < 30 else muet
+        tic = chrono if pas < 40 else muet
         rasters, cartes = [], []
         while len(rasters) < lot:
             r, c = scene(alea.choice(decors), alea.randrange(2**31), alea, tic)
@@ -205,7 +205,7 @@ def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserv
             decors[alea.randrange(len(decors))] = creer_decor(suivant, dev, taille)
             suivant += 1
         tic("decor")
-        if pas == 30:
+        if pas == 40:
             noter(chrono=chrono.total)
         if pas % 100 == 0:
             noter(pas=pas, perte=round(float(torch.stack(cumul).mean()), 4), lr=round(taux, 6),
