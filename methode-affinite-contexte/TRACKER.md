@@ -37,6 +37,7 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 | 2026-12-22 | Un seul code de descripteurs pour les vraies images et le simulateur | Un écart de calcul entre les deux serait un écart simulateur-réel de plus |
 | 2026-12-22 | Grille fixe de cellules, sans découpage par la couleur | Une recoloration ne doit pas changer les régions |
 | 2026-12-22 | Gains de LED laissés à 1, échelle RVB lue sur la sphère mate (albédo supposé 0,95) | S5. La teinte trouvée est celle que le banc avait supposée |
+| 2026-12-22 | Loi de K retirée. Partition cherchée par déplacements, scissions et fusions sur la somme des log-cotes | E003 réfutée, et l'ancienne recherche perdait les petites classes |
 | 2026-12-22 | La vérité ne quitte pas le PC : cartes prédites sur Modal, notées en local | Aucune fuite possible pendant la prédiction |
 
 ## Expériences
@@ -107,6 +108,28 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
   deux diélectriques de même couleur.
 - **Réfutée si** : `s02c_bande` reste à K = 1 à la majorité des poses, ou si `banc_poses` reste sous 0,7.
 - **Commande** : `modal run modal_app.py::train --nom t06 --options '{"minutes":90,"reserve":450,"eval_toutes":15,"depart":"t05","graine":4,"lr":0.0004}'`
+- **Résultat** (9 049 pas, 3,4 $, `resultats/t06.json`, avec la recherche locale de partition et un décalage de 0,5 réglé
+  sur 240 scènes simulées) :
+  - `banc_poses` : ARI **0,624**, mSym 0,734, K exact 33 sur 43. `s02c_bande` trouvée aux 7 poses, `s03` à 0,94 ou plus aux
+    7 poses avec K = 3.
+  - `s09` à `s15` : ARI 0,699 à huit vues, 0,619 en vue unique. `s15` 0,991, `s10` 0,743, `s11` 0,443.
+  - `exr_v1` : permutation et gains ≤ 0,012. Transformation forte 0,095 et 0,082, avec K = 4.
+  - `s07_bol` ≈ 0 aux 7 poses, `moka_pot` 0,458 (aluminium en morceaux), `sneakers` 0,243.
+- **Conclusion** : **hypothèse confirmée** sur `s02c` et `s01`, mais `banc_poses` reste sous 0,7 à cause du bol.
+- **Contrôle d'oracle** (`t05`) : la meilleure partition possible parmi les candidates ne fait guère mieux que la choisie.
+  Le goulot est l'affinité, pas la décision. Exception, les petites classes, que l'ancienne recherche perdait.
+
+### E007. Lumière indirecte calculée sur le maillage et retirée
+
+- **Hypothèse** : dans une cavité claire, la lumière renvoyée par les parois noie le reflet. On la calcule par lancer de
+  rayons pour un albédo de 1, on la met à l'échelle avec l'albédo moyen mesuré, et on la soustrait. Même calcul, plus
+  grossier que la vérité, dans le simulateur.
+- **Contrôle avant entraînement** : sur `s07_bol`, les reflets de l'émail deviennent visibles sur tout l'intérieur, et la
+  base diffuse devient égale dedans et dehors.
+- **Aussi** : métaux à poli variable et à deux lobes (https://merl.com/publications/docs/TR2005-151.pdf), grain, patchworks
+  de tissus, frontières échantillonnées dans la perte, jeton de K retiré.
+- **Réfutée si** : `s07_bol` reste sous 0,8 d'ARI en moyenne, ou si `moka_pot` ne dépasse pas 0,6.
+- **Commande** : `modal run modal_app.py::train --nom t07 --options '{"minutes":120,"reserve":450,"eval_toutes":20,"depart":"t06","graine":5,"lr":0.0004}'`
 - **Résultat** : à venir.
 
 ## Journal
