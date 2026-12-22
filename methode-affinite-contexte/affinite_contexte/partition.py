@@ -1,0 +1,181 @@
+"""De l'affinité à la partition : regroupement par corrélation dense, sans nombre de matériaux donné.
+
+On cherche la partition de cellules d'appui qui maximise la somme des log-cotes à l'intérieur des groupes. Départ par
+liaison moyenne à plusieurs seuils, puis recherche locale : déplacements, scissions et fusions tant que la somme
+augmente. K sort du calcul. Les autres cellules rejoignent ensuite le groupe auquel elles ressemblent le plus.
+"""
+
+import numpy as np
+import torch
+from scipy import ndimage
+from scipy.cluster.hierarchy import fcluster, linkage
+from scipy.spatial.distance import squareform
+
+from .modele import CELLULES_MIN, log_cotes, reduire, transformer
+
+APPUIS = 3000
+BORNE = 8.0
+SEUILS = (4.0, 2.0, 1.0, 0.0, -1.0, -2.0, -4.0)
+DECALAGE = 0.0  # ajouté aux log-cotes. Valeur de départ, remplacée par celle que `entrainement.regler` mesure
+
+
+@torch.no_grad()
+def plongements(reseau, raster, essais=8, debut=0, cote=None):
+    """Plongements sous plusieurs symétries et permutations de couleur : liste de (`z` [Nc, D], biais).
+
+    `debut` : numéro du premier essai, pour que deux réseaux ne voient pas les mêmes symétries.
+    `cote` : plus grand côté accepté, en cellules. Au-delà, les cellules sont regroupées, un essai sur deux.
+    """
+    perms = [(0, 1, 2), (1, 2, 0), (2, 0, 1), (0, 2, 1), (2, 1, 0), (1, 0, 2)]
+    H, W = raster.masque.shape
+    sorties = []
+    f = max(1, -(-max(H, W) // cote)) if cote else 1
+    grossier = reduire(raster, f)
+    for t in range(debut, debut + essais):
+        k = (t * 3) % 8
+        reduit = f > 1 and t % 2 == 0
+        r = transformer(grossier if reduit else raster, k, perms[t % 6])
+        with torch.autocast(r.x.device.type, dtype=torch.bfloat16, enabled=r.x.device.type == "cuda"):
+            z = reseau([r])[0][0]
+        z = z.float()
+        if k & 4:
+            z = z.transpose(-1, -2)
+        if k & 2:
+            z = z.flip(-2)
+        if k & 1:
+            z = z.flip(-1)
+        if reduit:
+            z = z.repeat_interleave(f, -2).repeat_interleave(f, -1)[:, :H, :W]
+        sorties.append((z.reshape(z.shape[0], H * W)[:, raster.masque.flatten() > 0].T, reseau.biais.detach()))
+    return sorties
+
+
+def _affinite(zs, i, j):
+    return sum(log_cotes(z[i], z[j], biais).clamp(-BORNE, BORNE) for z, biais in zs) / len(zs)
+
+
+def _appartenance(e, dev):
+    u = torch.zeros(len(e), int(e.max()) + 1, device=dev)
+    u[torch.arange(len(e), device=dev), torch.as_tensor(e, device=dev)] = 1
+    return u
+
+
+def _coupes(S, seuils=SEUILS):
+    """Partitions par liaison moyenne d'une matrice de log-cotes (numpy), une par seuil."""
+    d = BORNE * 2 - S.astype(np.float64)
+    np.fill_diagonal(d, 0)
+    arbre = linkage(squareform(d, checks=False), "average")
+    return [fcluster(arbre, BORNE * 2 - s, "distance") - 1 for s in seuils]
+
+
+def _somme(S, e):
+    u = _appartenance(e, S.device)
+    return float(((S @ u) * u).sum())
+
+
+def _deplacer(S, e, mini):
+    """Chaque appui va au groupe qui augmente le plus la somme. Les groupes trop petits sont dissous."""
+    for _ in range(10):
+        e = np.unique(e, return_inverse=True)[1]
+        u = _appartenance(e, S.device)
+        M = S @ u
+        petits = u.sum(0) < mini
+        if bool(petits.any()) and not bool(petits.all()):
+            M[:, petits] = -1e9
+        nouveau = M.argmax(1).cpu().numpy()
+        if (nouveau == e).all():
+            break
+        e = nouveau
+    return np.unique(e, return_inverse=True)[1]
+
+
+def _fusionner(S, e):
+    while e.max() > 0:
+        u = _appartenance(e, S.device)
+        entre = u.T @ S @ u
+        entre.fill_diagonal_(-1e9)
+        k = int(entre.argmax())
+        if float(entre.flatten()[k]) <= 0:
+            break
+        i, j = divmod(k, entre.shape[0])
+        e = np.unique(np.where(e == j, i, e), return_inverse=True)[1]
+    return e
+
+
+def _scinder(S, e, mini):
+    """Coupe un groupe en morceaux d'au moins `mini` appuis quand cela augmente la somme."""
+    e = e.copy()
+    for k in range(int(e.max()) + 1):
+        i = np.flatnonzero(e == k)
+        if len(i) < 2 * mini:
+            continue
+        ti = torch.as_tensor(i, device=S.device)
+        sous = S[ti][:, ti]
+        essais = [_deplacer(sous, c, mini) for c in _coupes(sous.cpu().numpy(), (1.0, 0.0, -1.0, -2.0)) if 0 < c.max() < 200]
+        if essais:
+            notes = [_somme(sous, c) for c in essais]
+            m = int(np.argmax(notes))
+            if notes[m] > float(sous.sum()) + 1e-3 and essais[m].max() > 0:
+                e[i] = np.where(essais[m] > 0, e.max() + essais[m], k)
+    return e
+
+
+def optimiser(S, mini):
+    """Partition des appuis qui maximise la somme des log-cotes internes, par recherche locale."""
+    departs = [_deplacer(S, c, mini) for c in _coupes(S.cpu().numpy()) if c.max() < 200]
+    departs.append(np.zeros(len(S), np.int64))
+    e = max(departs, key=lambda c: _somme(S, c))
+    note = _somme(S, e)
+    for _ in range(4):
+        f = _fusionner(S, _deplacer(S, _scinder(S, e, mini), mini))
+        n = _somme(S, f)
+        if n <= note + 1e-3:
+            break
+        e, note = f, n
+    return e
+
+
+def affinites(zs, graine=0):
+    """Cellules d'appui tirées au hasard, et leurs log-cotes deux à deux."""
+    n = len(zs[0][0])
+    ia = torch.as_tensor(np.sort(np.random.default_rng(graine).permutation(n)[:APPUIS]), device=zs[0][0].device)
+    S = _affinite(zs, ia, ia)
+    return ia, (S + S.T) / 2
+
+
+@torch.no_grad()
+def partitionner(zs, masque, decalage=DECALAGE, prepare=None):
+    """Étiquette de chaque cellule de l'objet, dans l'ordre du masque. Rend aussi la confiance par cellule."""
+    n = len(zs[0][0])
+    ia, S = prepare or affinites(zs)
+    e = optimiser(S + decalage, max(3, round(CELLULES_MIN * len(ia) / n)))
+    u = _appartenance(e, ia.device)
+    u = u / u.sum(0)
+    toutes = torch.arange(n, device=ia.device)
+    M = torch.cat([_affinite(zs, toutes[a:a + 8192], ia) @ u for a in range(0, n, 8192)])
+    haut = M.topk(min(2, M.shape[1]), dim=1).values
+    confiance = (haut[:, 0] - haut[:, 1]).cpu().numpy() if M.shape[1] > 1 else np.full(n, 2 * BORNE)
+    return nettoyer(M.argmax(1).cpu().numpy(), masque), confiance
+
+
+def nettoyer(etiquettes, masque):
+    """Rattache les îlots de moins de quelques cellules au matériau qui les entoure."""
+    m = np.asarray(masque.cpu() if torch.is_tensor(masque) else masque) > 0
+    carte = np.full(m.shape, -1)
+    carte[m] = etiquettes
+    for _ in range(2):
+        ilots = np.zeros_like(m)
+        for k in np.unique(etiquettes):
+            comp, nb = ndimage.label(carte == k, np.ones((3, 3)))
+            if nb:
+                tailles = np.bincount(comp.ravel())
+                tailles[0] = 10**9
+                ilots |= tailles[comp] < 6
+        if not ilots.any():
+            break
+        sources = m & ~ilots
+        if not sources.any():
+            break
+        _, (i, j) = ndimage.distance_transform_edt(~sources, return_indices=True)
+        carte = np.where(ilots, carte[i, j], carte)
+    return np.unique(carte[m], return_inverse=True)[1]

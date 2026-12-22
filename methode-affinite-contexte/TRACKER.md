@@ -1,0 +1,357 @@
+# Suivi de la méthode « affinités en contexte »
+
+Règles communes dans `AGENTS.md`, socle dans `PROJET.md`. Idées et risques dans `IDEES_RECHERCHE.md`. Les commandes se
+lancent depuis `methode-affinite-contexte/`.
+
+## Critères visés
+
+Fixés par la demande du 2026-12-22, avant tout entraînement.
+
+| Palier | Critère |
+|---|---|
+| 0 | `verite_open_count = 0`, couverture 100 %, aucune constante de dispositif ni nom d'objet dans la méthode |
+| 0 | K = 1 sur `rock`, les deux sphères, `s04_facettes`, `s06b_rugosite_variable`. Les deux sphères séparées entre elles |
+| 0 | `exr_v1` sur `s03_croisement` et `s15_tore_croisement` : \|ΔARI\| ≤ 0,03 et K = 3 dans les trois modes |
+| 1 | `moka_pot` à plusieurs poses : ARI et mSym ≥ 0,94, K = 3 |
+| 1 | `banc_poses` (43 cas) : ARI et mSym ≥ 0,90, K exact sur au moins 41 cas |
+| 1 | `s09` à `s15`, huit vues : ARI moyen ≥ 0,78, mSym moyen ≥ 0,70, et planchers par scène (0,70, 0,70, 0,45, 0,65, 0,93, 0,93, 0,93) |
+| 1 | Vue unique : ARI moyen ≥ 0,55 sur `s09` à `s15`, ≥ 0,70 en d8 |
+| 1 | `sneakers`, huit vues : ARI ≥ 0,55 |
+| 2 | `lego` : briques opaques en un seul groupe. Verre à la pose 24 : double notation |
+
+## Questions
+
+- [x] S1. Un réseau entraîné sur des scènes simulées seulement se transfère-t-il aux vraies photos ? En partie. `lego`
+  0,883 avec K juste, `rock` et les sphères justes, mais `moka_pot` 0,374 et `sneakers` 0,281 (E009).
+- [x] S2. L'invariance à la recoloration tient-elle sur `s03` et `s15` sans découpage par la couleur ? Oui pour la
+  permutation et les gains (au plus 0,007), non pour la transformation forte (0,241 et 0,098).
+- [x] S3. K sort-il juste du regroupement par corrélation, sans pénalité ni seuil par scène ? Sur les scènes simples
+  surtout : 33 cas sur 43 de `banc_poses`, mais 3 scènes réalistes sur 7. Il est en général trop petit.
+- [ ] S4. Que gagne le contexte de scène sur des affinités calculées paire par paire ? Non mesuré, faute de budget : il
+  faudrait entraîner le même réseau sans transformeur.
+- [ ] S6. Pourquoi le bol `s07` échoue-t-il alors que des bols simulés semblables réussissent ? L'étude par occlusion
+  désigne la clarté de la surface combinée à la cavité (E010).
+- [ ] S7. Un matériau brut comme l'aluminium de `moka_pot` peut-il se séparer d'un plastique noir sans étiquette réelle
+  ?
+- [x] S5. Les LED de MARTINE s'écartent-elles de leur calibration ? Non : 1 % au plus sur la sphère mate, contre 5 à 15
+  % sur `rock`. L'écart vu sur `rock` ne vient donc sans doute pas des LED, sauf dérive entre les deux séances
+  (`affinite_contexte/calibration.json`).
+
+## Décisions
+
+| Date | Décision | Raison |
+|---|---|---|
+| 2026-12-22 | Affinités prédites en contexte de scène, puis regroupement par corrélation dense | Les méthodes précédentes échouent sur la décision, pas sur la mesure |
+| 2026-12-22 | Un seul code de descripteurs pour les vraies images et le simulateur | Un écart de calcul entre les deux serait un écart simulateur-réel de plus |
+| 2026-12-22 | Grille fixe de cellules, sans découpage par la couleur | Une recoloration ne doit pas changer les régions |
+| 2026-12-22 | Gains de LED laissés à 1, échelle RVB lue sur la sphère mate (albédo supposé 0,95) | S5. La teinte trouvée est celle que le banc avait supposée |
+| 2026-12-22 | Loi de K retirée. Partition cherchée par déplacements, scissions et fusions sur la somme des log-cotes | E003 réfutée, et l'ancienne recherche perdait les petites classes |
+| 2026-12-22 | Rebonds lus dans les images au point touché, et retirés avant l'analyse du reflet | E007. Un albédo moyen se trompe près d'une surface claire |
+| 2026-12-22 | Décalage des log-cotes calé sur `rock` et les deux sphères, plus petite valeur qui les laisse entiers et les sépare entre elles | Règle hors banc, fixée avant de voir les scores |
+| 2026-12-22 | Poids retenus : t09 | Règles d'E010 et d'E011. t10 perd `s12`, la moyenne n'apporte rien de net |
+| 2026-12-22 | La vérité ne quitte pas le PC : cartes prédites sur Modal, notées en local | Aucune fuite possible pendant la prédiction |
+
+## Expériences
+
+### E001. Première version, entraînement court
+
+- **Hypothèse** : 13 min d'entraînement sur L40S suffisent pour voir si les affinités apprises en simulation se
+  transfèrent.
+- **Réfutée si** : ARI de `moka_pot` (pose 0) sous 0,5 et ARI de `s03_croisement` sous 0,5 après cet essai et un second.
+- **Commande** : `modal run modal_app.py::train --nom t01 --options '{"minutes":13,"reserve":160,"eval_toutes":4}'`
+- **Résultat** (commit `018bee1`, 778 pas, 0,5 $) : porte rapide à huit vues. K = 1 sur `rock`, `s04` et `s06b`, mais 2
+  et 3 sur les sphères. ARI : `s15` 0,975, `s03` 0,445, `s12` 0,361, `moka_pot` 0,160, `s09` 0,000. `exr_v1` : |ΔARI| de
+  0,07 à 0,46.
+- **Conclusion** : le transfert existe dès 13 minutes. `s15` évite le piège de la couleur. Second essai.
+
+### E002. Entraînement plus long, usure des métaux renforcée
+
+- **Hypothèse** : les défauts d'E001 viennent surtout du manque d'entraînement.
+- **Réfutée si** : ni `s03` ni `exr_v1` ne progressent en doublant la durée.
+- **Commande** : `modal run modal_app.py::train --nom t02 --options '{"minutes":26,"reserve":300,"eval_toutes":5}'`
+- **Résultat** (2 840 pas, 1,1 $) : `s03` 0,941, `s15` 0,873, `s12` 0,381, `s09` 0,221, `moka_pot` 0,137. `exr_v1` :
+  |ΔARI| de 0,001 à 0,006 sur `s15`, et 0,004, 0,050 et 0,203 sur `s03`. Homogènes : `s04` passe à K = 2, les sphères
+  aussi.
+- **Conclusion** : hypothèse à moitié juste. L'invariance à la couleur s'apprend avec la durée. Les erreurs restantes
+  sont des découpages en trop de matériaux homogènes, selon l'exposition au reflet ou l'usure, donc un défaut de
+  décision. Le simulateur ignorait aussi les reliefs faibles : les pentes mesurées valent 0,02 à 0,15 sur `s09`, `s10`
+  et `s15`, avec un bruit de fond de 0,005, alors qu'il tirait entre 0,08 et 0,5.
+
+### E003. Loi de K prédite par un jeton de scène, reliefs faibles
+
+- **Hypothèse** : un jeton qui prédit la loi du nombre de matériaux, combiné à l'accord entre paires, supprime les
+  découpages en trop. Idée proche de « Transformers can do Bayesian Clustering » (https://arxiv.org/abs/2510.24318).
+- **Réfutée si** : un homogène du palier 0 garde K > 1, ou si le poids réglé en simulation ignore la loi de K.
+- **Commande** : `modal run modal_app.py::train --nom t03 --options '{"minutes":45,"reserve":400,"eval_toutes":7}'`
+- **Résultat** (4 545 pas, 1,8 $) : le réglage en simulation donne un poids infini aux paires, donc ignore la loi de K.
+  Homogènes : 4 sur 5 (`s04` à K = 3, découpé par la couleur des faces). `s15` 0,963, `s03` 0,736, `s12` 0,416, `s09`
+  0,105, `moka_pot` 0,062.
+- **Conclusion** : **hypothèse réfutée**. Le gain sur les homogènes vient de la recherche de la partition la plus
+  vraisemblable parmi plusieurs seuils, pas du jeton. Ablation sur les entrées : sans couleur, `s04` repasse à K = 1,
+  donc le réseau se fie trop à la couleur. Sans relief, rien ne change, donc la branche de convolution sur les pentes
+  n'a rien appris.
+- **Causes trouvées dans le simulateur** : couleur liée au matériau une fois sur deux, métaux tous brillants alors que
+  l'aluminium de `moka_pot` réfléchit peu (pic à 13 fois un diélectrique, contre 2,8 pour le plastique), reliefs plus
+  fins que le pixel déclarés distincts.
+
+### E004. Corrections du simulateur seules
+
+- Arrêtée après 4 minutes (0,3 $) : l'ablation d'E003 venait de montrer que le relief n'était pas exploité.
+
+### E005. Statistiques de texture explicites et réflectance totale
+
+- **Hypothèse** : l'énergie des pentes par échelle, donnée directement, débloque les scènes à micro-relief. La
+  réflectance totale selon l'angle débloque les métaux à lobe large.
+- **Réfutée si** : `s09` reste sous 0,5 et `moka_pot` sous 0,5, ou si l'ablation du relief ne change toujours rien.
+- **Commande** : `modal run modal_app.py::train --nom t05 --options
+  '{"minutes":60,"reserve":400,"eval_toutes":10,"depart":"t03","graine":3,"lr":0.0004}'`
+- **Résultat** (commit `7b601e1`, 5 810 pas, 2,3 $, porte complète dans `resultats/t05.json`) :
+  - Homogènes : 5 sur 5 à K = 1, témoins 25 sur 26 (`rock` pose 40 à K = 2), les deux sphères séparées.
+  - `exr_v1` : |ΔARI| de 0,000 à 0,011 en permutation et gains, 0,069 (`s03`) et 0,098 (`s15`) en transformation forte.
+  - `s09` à `s15` : ARI moyen **0,698** à huit vues et **0,670** en vue unique, contre 0,596 et 0,414 pour les
+    meilleures méthodes publiées dans le dépôt. La comparaison n'est pas à armes égales : ces méthodes ont été notées
+    gelées, alors que ces scènes guident ici le développement. mSym 0,563 et 0,544. K exact sur 2 scènes sur 7.
+  - `banc_poses` : ARI 0,466, K exact 27 sur 43. `s01` et `s02c` restent souvent à K = 1. `moka_pot` 0,153, `sneakers`
+    0,070.
+- **Conclusion** : hypothèse confirmée pour `s09` (0,497, et 0 sans relief), réfutée pour `moka_pot`. Sur `s01` et
+  `s02c`, la frontière est bien visible entre 13° et 22° du miroir, mais avec un écart faible devant l'écart-type des
+  canaux, que les métaux dominent. Le réseau l'ignore.
+
+### E006. Canaux fins centrés sur la scène, intérieurs de récipients
+
+- **Hypothèse** : recentrer les profils sur la médiane de la scène et dilater les petits écarts débloque les scènes à
+  deux diélectriques de même couleur.
+- **Réfutée si** : `s02c_bande` reste à K = 1 à la majorité des poses, ou si `banc_poses` reste sous 0,7.
+- **Commande** : `modal run modal_app.py::train --nom t06 --options
+  '{"minutes":90,"reserve":450,"eval_toutes":15,"depart":"t05","graine":4,"lr":0.0004}'`
+- **Résultat** (9 049 pas, 3,4 $, `resultats/t06.json`, avec la recherche locale de partition et un décalage de 0,5
+  réglé sur 240 scènes simulées) :
+  - `banc_poses` : ARI **0,624**, mSym 0,734, K exact 33 sur 43. `s02c_bande` trouvée aux 7 poses, `s03` à 0,94 ou plus
+    aux 7 poses avec K = 3.
+  - `s09` à `s15` : ARI 0,699 à huit vues, 0,619 en vue unique. `s15` 0,991, `s10` 0,743, `s11` 0,443.
+  - `exr_v1` : permutation et gains ≤ 0,012. Transformation forte 0,095 et 0,082, avec K = 4.
+  - `s07_bol` ≈ 0 aux 7 poses, `moka_pot` 0,458 (aluminium en morceaux), `sneakers` 0,243.
+- **Conclusion** : **hypothèse confirmée** sur `s02c` et `s01`, mais `banc_poses` reste sous 0,7 à cause du bol.
+- **Contrôle d'oracle** (`t05`) : la meilleure partition possible parmi les candidates ne fait guère mieux que la
+  choisie. Le goulot est l'affinité, pas la décision. Exception, les petites classes, que l'ancienne recherche perdait.
+
+### E007. Lumière indirecte calculée sur le maillage et retirée
+
+- **Hypothèse** : dans une cavité claire, la lumière renvoyée par les parois noie le reflet. On la calcule par lancer de
+  rayons pour un albédo de 1, on la met à l'échelle avec l'albédo moyen mesuré, et on la soustrait. Même calcul, plus
+  grossier que la vérité, dans le simulateur.
+- **Contrôle avant entraînement** : sur `s07_bol`, les reflets de l'émail deviennent visibles sur tout l'intérieur, et
+  la base diffuse devient égale dedans et dehors.
+- **Aussi** : métaux à poli variable et à deux lobes (https://merl.com/publications/docs/TR2005-151.pdf), grain,
+  patchworks de tissus, frontières échantillonnées dans la perte, jeton de K retiré.
+- **Réfutée si** : `s07_bol` reste sous 0,8 d'ARI en moyenne, ou si `moka_pot` ne dépasse pas 0,6.
+- **Premier lancement perdu** : coupure réseau du PC après 15 min, application arrêtée avant la première sauvegarde
+  (environ 0,5 $). Depuis, l'entraînement tourne sur une application déployée et se sauvegarde toutes les 3 minutes.
+- **Version relancée** : l'albédo moyen est faux près d'un panneau blanc (`s14`). Une surface mate renvoie dans toutes
+  les directions ce que la caméra y voit sous la même LED, donc le rebond se lit dans les images au point touché. Seules
+  les surfaces cachées gardent l'albédo moyen.
+- **Commande** : `modal deploy modal_app.py`, puis `python modal_app.py t07
+  '{"minutes":120,"reserve":450,"eval_toutes":20,"depart":"t06","graine":5,"lr":0.0004}'`
+- **Résultat partiel** : arrêtée à 42 min sur 120 (4 424 pas gardés, 1,7 $), après contrôle local d'un point
+  intermédiaire. ARI : `s02c` 0,777 (contre 0,621), `s11` 0,511 (0,443), `s14` 0,886 (0,760), mais `s07` −0,008 et
+  `moka_pot` 0,529.
+- **Conclusion** : le signal du bol est propre, mais son extérieur mat n'est jamais exposé au miroir. Seul le bord
+  montre le lobe large, et le réseau n'a pas appris à propager cet indice, faute de récipients à l'entraînement (4 % des
+  scènes). Hypothèse ni confirmée ni réfutée. Continuer avec le même simulateur aurait été du calcul perdu.
+
+### E008. Entraînement long, simulateur complété
+
+- **Changements** : un quart de scènes propres (matériaux unis, calibration exacte), récipients plus fréquents avec un
+  intérieur souvent différent, métaux polis différemment d'une pièce à l'autre, tissages brillants à grandes mèches.
+- **Hypothèse** : ces situations absentes expliquent les échecs de `s07`, `s12` et `moka_pot`.
+- **Réfutée si** : `s07_bol` reste sous 0,8 d'ARI moyen, ou `moka_pot` sous 0,7, ou si un homogène du palier 0 se
+  divise.
+- **Commande** : `python modal_app.py t08
+  '{"minutes":200,"reserve":450,"eval_toutes":20,"depart":"t07","graine":6,"lr":0.0004,"n_regle":240}'`
+- **Résultat partiel** : arrêtée à environ 65 min sur 200 (2,4 $), poids gardés. Aux points 22 et 42 min : `s07_bol`
+  pose 40 à 0,966 puis 0,565, `s14` 0,920 puis 0,878, `s11` 0,59 puis 0,57, `s02c` 0,80 puis 0,84. Mais `s04_facettes`
+  se divise à nouveau (K = 2 puis 3) et la transformation forte reste entre 0,08 et 0,23 sur `s03` et `s15`.
+- **Conclusion** : les récipients étaient bien en cause pour la pose 40, pas encore pour la pose 0. Hypothèse ouverte,
+  reprise en E009. `s04` montre un autre manque : les couleurs simulées ne suivaient jamais les faces ni les pièces.
+
+### Contrôles faits sans entraînement pendant E008
+
+- **Écart simulation-réel ou manque d'apprentissage ?** Sur 14 objets simulés en métal terne et plastique noir, dont les
+  profils ressemblent à ceux de `moka_pot`, l'ARI n'est que de 0,74. Le réseau n'a donc pas fini d'apprendre.
+- **Piste B, consensus entre sous-ensembles de vues et de LED : réfutée.** Sur 8 cas, moyenne égale ou un peu plus basse
+  que les vues complètes.
+- **Peinture grise** : `exr_v1` remplace la couleur diffuse et garde l'excès au-delà de 1,25 fois la médiane. Deux
+  remplacements de suite n'en font qu'un, le dernier. C'est une propriété de cet opérateur, pas une invariance à toute
+  nouvelle peinture réelle. Repeindre l'objet en gris, à partir de la seule géométrie, efface donc exactement toute
+  recoloration de cette famille (écart d'image de 1e-8, `tests/test_descripteurs.py`). Sans réentraînement, |ΔARI| tombe
+  de 0,108 à 0,001 sur `s15` et de 0,231 à 0,004 sur `s03`. En contrepartie, les reflets larges deviennent relatifs à
+  l'albédo, et l'ARI baisse sur les autres scènes tant que le réseau n'y est pas entraîné.
+
+### Mesures de diagnostic (la vérité ne sert ici qu'à comprendre, jamais à régler)
+
+- **`moka_pot`** : une fois la base diffuse retirée, le lobe de l'aluminium brut correspond à alpha ≈ 0,2 et F ≈ 0,065,
+  celui du plastique noir à alpha ≈ 0,29 et F ≈ 0,03. Un métal poli dépasserait 0,5. Les deux matières sont sombres et
+  proches, et l'aluminium varie davantage entre le haut, le bas et le couvercle qu'il ne diffère de la poignée.
+- **Vue unique en d8** : sur `s02c_bande`, la bande n'apparaît dans aucune tranche d'angle, sauf une tache de quelques
+  pixels. Sur `s03_croisement`, deux petites zones seulement montrent un reflet. La cible de 0,70 en moyenne sur ces six
+  scènes suppose une information que la vue ne contient pas.
+- **Matériau minoritaire presque invisible** : 55 pixels en bord rasant pour `s01` pose 40, 134 pour `s02b` pose 0.
+
+### E009. Peinture grise à l'entraînement, couleurs par face et par pièce
+
+- **Hypothèse** : un réseau qui voit aussi des objets repeints (35 % des scènes) devient assez invariant à la
+  transformation forte, sans perdre sur les scènes réalistes.
+- **Réfutée si** : aucune règle unique (images brutes, grises, ou moyenne des affinités) ne tient |ΔARI| ≤ 0,03 sur
+  `s03` et `s15`, ou si l'ARI moyen sur `s09` à `s15` passe sous 0,70.
+- **Règle fixée d'avance** : le choix entre brut, gris et moyenne se fait une seule fois, pour toutes les scènes.
+- **Relecture indépendante du code pendant l'entraînement**, dont les points ont été vérifiés un par un. Corrigés, avec
+  reprise de l'entraînement au point de 42 minutes :
+  - la peinture grise vidait les cellules à l'ombre de la moitié des LED (26 % des cellules de `s07`, 6,7 % après
+    correction).
+  - un rebond dont la cible n'est pas vue dans une pose comptait pour zéro.
+  - 5 % des formes simulées dépassaient leur sphère englobante et se voyaient de l'intérieur.
+  - une relance de Modal après la fin aurait refait tout l'entraînement.
+  - les cartes portent maintenant l'empreinte des poids et la règle de lecture, et la notation refuse un mélange.
+- **Commande** : `python modal_app.py t09
+  '{"minutes":205,"reserve":450,"eval_toutes":20,"depart":"t08","graine":7,"lr":0.0004,"n_regle":240}'`
+- **Résultat** (17 988 pas, 7,9 $, `resultats/final.json`), lecture brute, décalage de 1,5 calé sur `rock` et les
+  sphères :
+  - `s09` à `s15` : ARI **0,785** et mSym 0,611 à huit vues, ARI **0,738** en vue unique. Planchers tenus sauf `s09`
+    (0,499) et `s13` (0,853). `s12` 0,800, `s10` 0,787, `s11` 0,618, `s14` 0,941, `s15` 0,994.
+  - `banc_poses` : ARI 0,748, mSym 0,823, K exact 33 sur 43. Hors `s07_bol` (zéro aux 7 poses), l'ARI moyen vaut 0,894.
+  - Homogènes du palier 0 (pose 0) : 5 sur 5 à K = 1, sphères parfaitement séparées. Témoins à toutes les poses : 22 sur
+    26. Les quatre échecs sont `s04_facettes` et `s05_rock` aux poses 50 et 60. `lego` : K = 2 sur 2, ARI 0,883.
+  - `exr_v1` : au plus 0,007 en permutation et gains, mais 0,241 (`s03`) et 0,098 (`s15`) en transformation forte.
+  - `moka_pot` 0,374, `sneakers` 0,281, vue unique en d8 0,487.
+- **Conclusion** : **hypothèse réfutée sur la recoloration forte**. La lecture grise est exactement invariante, mais
+  trop pauvre pour les scènes réalistes (à 42 minutes, ARI moyen de 0,375 contre 0,651 pour la lecture brute). La
+  lecture brute est gardée.
+- **Cause trouvée pour le bol** : l'extérieur et l'intérieur diffèrent nettement dans les mesures (0,41 ± 0,17 contre
+  0,11 ± 0,11 à 17° du miroir). Mais tous les récipients simulés avaient le fond percé, par une erreur de signe dans la
+  soustraction de l'intérieur. Corrigé et testé (`test_les_recipients_ont_un_fond`).
+- **Essai sans effet** : borner chaque canal à la plage vue en simulation ne change aucun score.
+
+### E010. Affinage court avec des récipients corrects
+
+- **Changements** : fond des récipients, métaux bruts qui diffusent une part de la lumière (cas mesuré sur `moka_pot`),
+  scènes propres à 35 %, recolorations fortes plus fréquentes, peinture grise retirée de l'entraînement.
+- **Règle fixée d'avance** : t10 remplace t09 seulement si les objets de calibration restent justes, si l'ARI réaliste à
+  huit vues reste au moins à 0,77 et si celui de `banc_poses` dépasse 0,80. Sinon t09 est gardé.
+- **Commande** : `python modal_app.py t10
+  '{"minutes":45,"reserve":400,"eval_toutes":15,"depart":"t09","graine":8,"lr":0.0003,"n_val":30,"n_regle":6}' ''`
+- **Résultat** (5 079 pas, 1,8 $, `resultats/t10.json`), décalage de 2,0 calé sur les objets de calibration : ARI de
+  0,724 sur les scènes réalistes, 0,755 sur `banc_poses`. La règle fixée d'avance garde donc **t09**. En mieux :
+  transformation forte sur `s15` à 0,023 avec K = 3, `moka_pot` 0,484, `lego` 0,926. En moins bien : `s12` 0,391.
+- **`s07_bol` reste à zéro : le fond percé n'était pas la cause.** Étude par occlusion : la log-cote moyenne entre
+  intérieur et extérieur vaut +1,8 avec t09 et +1,0 avec t10. Elle devient négative (−0,9) si on cache le niveau de
+  clarté, et baisse si on cache la cavité. Sur une surface claire en cavité, le réseau juge l'indice peu fiable, ce qui
+  est vrai en général mais pas ici.
+
+### E011. Moyenne des affinités de t09 et t10
+
+- **Hypothèse** : les deux points d'entraînement se trompent sur des scènes différentes, donc la moyenne de leurs
+  log-cotes garde le meilleur des deux. Calcul total inchangé : huit essais, quatre par réseau.
+- **Règle fixée d'avance** : adoptée seulement si l'ARI à huit vues sur `s09` à `s15` et celui de `banc_poses` sont au
+  moins égaux à ceux de t09 à 0,005 près, sans perdre un critère du palier 0.
+- **Calage** : décalage de 1,75 sur `rock` et les sphères.
+- **Commandes** : `reunir([t09, t10])` d'`entrainement.py`, puis `python -m affinite_contexte.reglage ... --caler brut`
+  et `python -m affinite_contexte.prediction ... --porte complet`, sur processeur.
+- **Résultat** (`resultats/t09_t10_moyenne.json`) : `s09` à `s15` 0,789 (t09 : 0,785), `banc_poses` 0,753 (0,748),
+  `moka_pot` 0,421 (0,374), mais vue unique en d8 0,246 (0,487) et `sneakers` 0,174 (0,281). Transformation forte
+  inchangée.
+- **Conclusion** : conditions minimales remplies de justesse, mais les gains sont dans le bruit et la moyenne ne corrige
+  aucun des échecs visés. **t09 seul est gardé** : un seul réseau, et de meilleurs scores en vue unique.
+
+### E012. Défauts de surface dans la même matière
+
+- **Constat** : le décalage de 1,5 (2,0 pour t10) est imposé par 228 cellules de la sphère mate. Ce n'est pas une erreur, c'est
+  une vraie couture d'impression, visible dans le résidu de la stéréophotométrie. Le simulateur ne tirait jamais de
+  rayure ni de couture appartenant à la même matière.
+- **Changement** : dans 40 % des scènes simulées, 1 à 5 traits fins (0,3 à 1,5 mm) changent la rugosité, la couleur et la normale,
+  sans changer d'étiquette. Le reste du simulateur est celui d'E010.
+- **Hypothèse** : le décalage calé sur les objets de calibration descend à 1,25 ou moins, ce qui préserve mieux les petits
+  matériaux.
+- **Règle fixée d'avance** : t11 remplace t09 seulement si aucun critère atteint du bilan n'est perdu, et si l'ARI de `banc_poses` et le
+  mSym des scènes réalistes sont au moins égaux.
+- **Budget** : 26,03 $ avant lancement, environ 1,5 $ prévus, plafond de 28 $. Porte complète sur le PC.
+- **Commande** : `python modal_app.py t11 '{"minutes":36,"reserve":300,"eval_toutes":18,"depart":"t09","graine":9,"lr":0.0002,"n_val":20,"n_regle":2}' ''`
+- **Résultat** : à venir.
+
+## Pièges relevés
+
+- Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible
+  pendant quatre entraînements.
+- Arrêter un conteneur Modal relance l'appel sur un autre conteneur, qui consomme en double (environ 0,3 $ perdus). Il
+  faut annuler l'appel lui-même.
+- Un point intermédiaire à fort taux d'apprentissage est pessimiste et bruité : juger sur la fin du recuit.
+
+## Bilan face aux critères
+
+Lecture brute, huit essais, décalage de 1,5, poids t09. Chiffres dans `resultats/final.json`, commande dans le
+`README.md`.
+
+| Palier | Critère | Obtenu | |
+|---|---|---|---|
+| 0 | `verite_open_count = 0`, couverture 100 %, ni objet du banc ni constante de dispositif dans la méthode | 0, 100 % | atteint |
+| 0 | K = 1 sur `rock` et les deux sphères, sphères séparées entre elles | oui | atteint, **mais par calage** : le décalage est choisi pour cela |
+| 0 | K = 1 sur `s04_facettes` et `s06b_rugosite_variable` | oui à la pose 0. Aux 7 poses, `s06b` 7 sur 7 et `s04` 5 sur 7 | atteint à la pose 0 seulement |
+| 0 | `exr_v1`, permutation et gains : écart ≤ 0,03 | 0,007 au plus | atteint |
+| 0 | `exr_v1`, transformation forte : écart ≤ 0,03 | 0,241 et 0,098 | **manqué** |
+| 0 | K = 3 dans les trois modes | `s15` 2 modes sur 3, `s03` aucun (K = 2) | **manqué** |
+| 1 | `moka_pot`, 7 poses : ARI et mSym ≥ 0,94, K = 3 | 0,374 et 0,389, K juste à 1 pose | **manqué** |
+| 1 | `banc_poses` : ARI et mSym ≥ 0,90, K exact ≥ 41 | 0,748 et 0,823, 33 sur 43 | **manqué** (0,894 et 0,916 sans le bol) |
+| 1 | `s09` à `s15`, huit vues : ARI moyen ≥ 0,78 | 0,785 | atteint |
+| 1 | `s09` à `s15`, huit vues : mSym moyen ≥ 0,70 | 0,611 | **manqué** |
+| 1 | Planchers par scène | `s10`, `s11`, `s12`, `s14`, `s15` tenus. `s09` 0,499 et `s13` 0,853 | **manqué** pour 2 sur 7 |
+| 1 | Vue unique, `s09` à `s15` : ARI ≥ 0,55 | 0,738 | atteint |
+| 1 | Vue unique, six scènes d8 : ARI ≥ 0,70 | 0,487 | **manqué** |
+| 1 | `sneakers` : ARI ≥ 0,55 | 0,281 | **manqué** |
+| 2 | `lego` : briques opaques en un seul groupe | K = 2 sur 2, ARI 0,883 | atteint |
+| 2 | Verre, pose 24 (surface, sous verre) | `s11` 0,708 et 0,689, `s12` 0,493 et 0,487, `s14` 0,938 et 0,917 | mesuré |
+
+Le travail s'est arrêté au plafond de calcul, pas parce que tous les critères étaient atteints.
+
+**Ce que valent ces chiffres.** Aucune image du banc ni de MARTINE n'a servi à l'entraînement, et le seul réglage final
+vient de `rock` et des sphères. Mais les scores du banc ont guidé les choix d'une version à l'autre : ce sont des scores
+de développement. Les 0,596 et 0,414 des autres méthodes ont été mesurés gelés, sur des scènes jamais vues. Une
+comparaison à armes égales demande des scènes neuves.
+
+## Coût
+
+26,03 $ sur Modal (`modal billing summary`, profil dédié) : un peu au-dessus de l'objectif de 26 $, sous le plafond de
+28 $. Environ 1 $ perdu (estimé d'après les durées) : une coupure réseau, et un conteneur relancé en double. Extraction,
+réglages et porte finale d'E011 faits sur le PC.
+
+## Prochaines étapes
+
+1. Noter t09 gelé sur des scènes jamais vues (nouvelles scènes du banc, ou objets fermés par décision du groupe).
+2. Prolonger l'entraînement sur Vulcan (`cluster/entrainer_vulcan.sbatch`, départ de t09) : la perte baissait encore, et
+   des bols et cafetières simulés ne sont pas encore bien résolus.
+3. S4, l'ablation sans contexte, pour savoir ce que le transformeur apporte vraiment.
+4. Mesurer sur un second dispositif (OpenIllumination ou DiLiGenT-MV) : P8 n'est garanti que par la construction et la
+   simulation.
+5. Décider avec le groupe si la transformation forte d'`exr_v1` est un bon contrôle : un vrai nouveau rendu simulé
+   laisse l'ARI inchangé (0,890 contre 0,897 sur 24 objets, écart médian de 0,004, contrôle `palette_autre` de
+   `simulateur.py`, sans fichier de résultat).
+
+## Bibliographie
+
+Résumés lus, pas les articles entiers.
+
+- [x] Set Transformer (http://proceedings.mlr.press/v97/lee19d/lee19d.pdf) et Deep Amortized Clustering
+  (https://arxiv.org/abs/1909.13433) : regrouper en apprenant sur des problèmes simulés. Base de l'hypothèse principale.
+- [x] Transformers can do Bayesian Clustering (https://arxiv.org/abs/2510.24318) : jeton qui prédit la loi de K. Essayé
+  en E003, sans gain.
+- [x] LEAN mapping (https://userpages.cs.umbc.edu/olano/papers/lean/lean.pdf) : les pentes non résolues élargissent le
+  reflet. Utilisé dans le simulateur.
+- [x] Ngan et al., Experimental Analysis of BRDF Models (https://merl.com/publications/docs/TR2005-151.pdf) : beaucoup
+  de métaux mesurés demandent deux lobes. Utilisé dans le simulateur.
+
+## Journal
+
+- **2026-12-22** (branche `feat/affinite-contexte-socle`) : lecture, caches, `exr_v1` contrôlé au bit près contre la
+  branche d'origine, descripteurs, simulateur, réseau, partition, lanceur Modal, tests.
+- **2026-12-22** (branche `feat/affinite-contexte-socle`) : E001 à E011, rebonds lus dans les images, recherche de
+  partition, relecture indépendante et corrections, évaluation complète, audit indépendant et corrections, planches dans
+  `figures/`. Reste : les prochaines étapes ci-dessus, et l'ajout de la méthode au tableau de `PROJET.md` par une
+  modification du socle.
