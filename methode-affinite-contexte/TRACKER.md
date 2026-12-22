@@ -317,7 +317,26 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
   (t09, t10, t11). Il passe une seule porte complète. Adopté si aucun critère atteint du bilan n'est perdu, et si l'ARI
   de `banc_poses` et le mSym des scènes réalistes sont au moins égaux à ceux de t09.
 - **Coût** : nul, tout sur le PC.
-- **Résultat** : à venir.
+- **Commandes** : moyenne des clés `ema` des deux fichiers de poids, puis `python -m affinite_contexte.reglage ... --caler
+  brut` et `python -m affinite_contexte.prediction ... --porte complet`, sur processeur.
+- **Résultat** (`resultats/t10_t11_poids.json`) : les deux moyennes se calent à 1,5. (t10, t11) est retenue pour la porte,
+  sa perte simulée étant un peu plus basse (0,317 contre 0,322 sur 16 scènes).
+
+  | | t09 | moyenne des poids |
+  |---|---|---|
+  | `s09` à `s15`, huit vues : ARI, mSym | 0,7847, 0,6109 | 0,7881, 0,6106 |
+  | `s09` à `s15`, vue unique : ARI | 0,738 | 0,760 |
+  | `banc_poses` : ARI, mSym, K exact | 0,748, 0,823, 33 | 0,749, 0,824, 33 |
+  | `moka_pot`, 7 poses : ARI | 0,374 | 0,497 |
+  | Témoins homogènes à K = 1 | 22 sur 26 | 24 sur 26 |
+  | `lego` : ARI | 0,883 | 0,931 |
+  | Vue unique en d8 : ARI | 0,487 | 0,408 |
+  | `sneakers` : ARI | 0,281 | 0,236 |
+  | `exr_v1`, transformation forte (`s03`, `s15`) | 0,241 et 0,098 | 0,222 et 0,084 |
+
+- **Conclusion** : **hypothèse réfutée**, le décalage reste à 1,5. La moyenne est un peu meilleure sur la plupart des
+  lignes, mais son mSym réaliste est plus bas de 0,0003, donc la règle fixée d'avance garde **t09**. `s07_bol` reste à
+  zéro aux 7 poses. La moyenne sert de point de départ à E015.
 
 ### E015. Entraînement long sur le second compte
 
