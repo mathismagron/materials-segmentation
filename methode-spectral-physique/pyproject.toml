@@ -2,7 +2,7 @@
 name = "spectral-physique"
 version = "0.1.0"
 description = "Segmentation de materiaux multi-vues et multi-eclairages 100 % CPU, physique, algebrique et spectrale, sans reseau neuronal ni VFM"
-requires-python = ">=3.11"
+requires-python = ">=3.13,<3.14"
 dependencies = [
     "numpy>=1.26",
     "scipy>=1.11",
@@ -13,7 +13,7 @@ dependencies = [
     "openexr>=3.2",
     "pillow>=10.0",
     "matplotlib>=3.8",
-    "donnees",
+    "matseg-donnees",
 ]
 
 [project.optional-dependencies]
@@ -32,7 +32,7 @@ build-backend = "hatchling.build"
 packages = ["src/spectral_physique"]
 
 [tool.uv.sources]
-donnees = { path = "../donnees", editable = true }
+matseg-donnees = { path = "../donnees", editable = true }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
