@@ -600,6 +600,10 @@ pour compte autant que celui d'une pose qui a vu la bande. Réunir des cartes fi
 Constat à garder. L'accord entre les cartes de deux poses, mesuré sans la vérité, est plus bas avec micro-pentes que sans
 sur les six scènes d8 essayées (`s04`, 0,03 contre 0,51), là où elles dégradent l'ARI (E013).
 
+Contrôle ajouté après ces résultats et fixé avant son calcul. Le régime A lit 47 à 56 images par objet. La chaîne pose
+par pose reçoit donc 48 images par cible sur `s01`, `s02c` et `s03`, 21 cas. Si la décision 3D reste devant d'au moins
+0,05 d'ARI, son gain en A vient de la décision commune. Sinon, il vient du nombre d'images.
+
 ### E016. Un seul graphe de régions pour tout l'objet
 
 2026-12-22, Mathis, branche `exp/E015-decision-3d`, à la suite d'E015.

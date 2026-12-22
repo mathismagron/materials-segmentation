@@ -164,6 +164,7 @@ def noter(args) -> None:
 
 
 def main() -> None:
+    global N_VUES
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("etape", choices=("calibrer", "predire", "noter"))
     p.add_argument("--mode", choices=("geo_albedo", "geo"), default="geo_albedo")
@@ -181,7 +182,9 @@ def main() -> None:
                    help="Contrôle P1 sur les images, identique pour les trois étages")
     p.add_argument("--fusion-e004", action="store_true", help="Sans la preuve exigée des groupes ajoutés (E012)")
     p.add_argument("--fils", type=int, default=4)
+    p.add_argument("--n-vues", type=int, default=N_VUES, help="Images lues par pose cible et par étage")
     args = p.parse_args()
+    N_VUES = args.n_vues
     args.sortie.mkdir(parents=True, exist_ok=True)
     {"calibrer": calibrer, "predire": predire, "noter": noter}[args.etape](args)
 
