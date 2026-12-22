@@ -52,6 +52,10 @@ que pour la pose 0.** Sur 43 cas à plusieurs matériaux et sept poses, à huit 
 Quatre cas progressent, tous sur `s07_bol`, et aucun ne régresse. Le contrôle de recoloration échoue toujours.
 Le gain reste à confirmer sur d'autres scènes. Essais rejetés et réserves dans les fiches E010 à E012 du `TRACKER.md`.
 
+Sur trois scènes réalistes en d4, pose 0 et huit vues, l'ARI vaut 0,000 sur `s09`, 0,162 sur `s10` et 0,991 sur `s15`.
+Les micro-pentes du réseau, option `--micro-pentes` du banc, le portent à 0,505, 0,559 et 0,674. Elles dégradent
+aussi fortement les scènes en d8 et restent donc désactivées (E013 et E014).
+
 Pour rejouer le banc, après les commandes de la fin de ce document qui préparent `runs/E004` et les poids. Les caches
 se créent au premier passage. `predire` se lance en parallèle par scène, et seul `noter` lit la vérité.
 Le chemin `--poids` peut aussi pointer vers le fichier publié.

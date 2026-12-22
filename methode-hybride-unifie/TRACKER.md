@@ -54,6 +54,10 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
 
 ## Journal
 
+- 2026-12-22, Mathis, fusion dans `methode/hybride-unifie` de `fix/hybride-controle-permutation`,
+  `exp/E010-vues-informatives` et `exp/E013-micro-pentes`, avec le socle à jour. À signaler pour le socle, le tableau des
+  méthodes de `PROJET.md` indique encore que le contrôle de recoloration corrigé (E004) n'est pas fusionné.
+
 - 2026-12-21, Mathis, `exp/E013-micro-pentes`, partie de `exp/E010-vues-informatives`. Essai des micro-pentes dans la
   chaîne à huit vues, rejeté en d8 (E013) puis en d4 sur `s09`, `s10` et `s15` (E014). Reste à trouver un critère qui
   distingue le relief de matière de la courbure et des reflets de métal.
