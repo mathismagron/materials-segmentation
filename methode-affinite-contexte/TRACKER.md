@@ -216,6 +216,23 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 - **Règle fixée d'avance** : t10 remplace t09 seulement si les objets de calibration restent justes, si l'ARI réaliste à
   huit vues reste au moins à 0,77 et si celui de `banc_poses` dépasse 0,80. Sinon t09 est gardé.
 - **Commande** : `python modal_app.py t10 '{"minutes":45,"reserve":400,"eval_toutes":15,"depart":"t09","graine":8,"lr":0.0003,"n_val":30,"n_regle":6}' ''`
+- **Résultat** (5 079 pas, 1,8 $, `resultats/t10.json`), décalage de 2,0 calé sur les objets de calibration : ARI de 0,724 sur les
+  scènes réalistes, 0,755 sur `banc_poses`. La règle fixée d'avance garde donc **t09**. En mieux : transformation forte sur
+  `s15` à 0,023 avec K = 3, `moka_pot` 0,484, `lego` 0,926. En moins bien : `s12` 0,391.
+- **`s07_bol` reste à zéro : le fond percé n'était pas la cause.** Étude par occlusion : la log-cote moyenne entre intérieur et
+  extérieur vaut +1,8 avec t09 et +1,0 avec t10. Elle devient négative (−0,9) si on cache le niveau de clarté, et baisse si on
+  cache la cavité. Sur une surface claire en cavité, le réseau juge l'indice peu fiable, ce qui est vrai en général mais
+  pas ici.
+
+### E011. Moyenne des affinités de t09 et t10
+
+- **Hypothèse** : les deux points d'entraînement se trompent sur des scènes différentes, donc la moyenne de leurs log-cotes
+  garde le meilleur des deux. Calcul total inchangé : huit essais, quatre par réseau.
+- **Règle fixée d'avance** : adoptée seulement si l'ARI à huit vues sur `s09` à `s15` et celui de `banc_poses` sont au moins égaux à
+  ceux de t09 à 0,005 près, sans perdre un critère du palier 0.
+- **Calage** : décalage de 1,75 sur `rock` et les sphères.
+- **Commandes** : `reunir([t09, t10])` d'`entrainement.py`, puis `python -m affinite_contexte.reglage ... --caler brut` et
+  `python -m affinite_contexte.prediction ... --porte complet`, sur processeur.
 - **Résultat** : à venir.
 
 ## Pièges relevés
