@@ -13,7 +13,7 @@ from .descripteurs import depuis_cache
 from .entrainement import charger_reseau
 from .garde import GARDE_VERITE
 from .modele import cote_a_cote
-from .partition import partitionner, plongements
+from .partition import partitionner
 from .reglage import LECTURES, lire
 
 
@@ -31,7 +31,7 @@ def image_entiere(chemin, etiquettes):
 def predire(reseau, chemin, vues, appareil, essais=8):
     with GARDE_VERITE:
         zs, masque = lire(reseau, depuis_cache(chemin, vues, appareil), reseau.regle, essais)
-        e, confiance = partitionner(zs, reseau.biais.detach(), masque, reseau.decalage)
+        e, confiance = partitionner(zs, masque, reseau.decalage)
         carte = image_entiere(chemin, e)
     return carte, e, confiance
 
@@ -39,11 +39,11 @@ def predire(reseau, chemin, vues, appareil, essais=8):
 def predire_paire(reseau, chemins, appareil, essais=8):
     """Deux objets posés dans une même scène : rend l'étiquette de chaque cellule et son objet d'origine."""
     with GARDE_VERITE:
-        lots, zs = [depuis_cache(c, None, appareil) for c in chemins], []
-        for gris in LECTURES[reseau.regle]:
-            r, objet = cote_a_cote(lots, gris)
-            zs += plongements(reseau, r, essais // len(LECTURES[reseau.regle]))
-        e, _ = partitionner(zs, reseau.biais.detach(), r.masque, reseau.decalage)
+        lots = [depuis_cache(c, None, appareil) for c in chemins]
+        paires = [cote_a_cote(lots, gris) for gris in LECTURES[reseau.regle]]
+        zs, masque = lire(reseau, None, reseau.regle, essais, [r for r, _ in paires])
+        e, _ = partitionner(zs, masque, reseau.decalage)
+        objet = paires[0][1]
     return e, objet.cpu().numpy()
 
 

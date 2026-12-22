@@ -27,13 +27,17 @@ LECTURES = {"brut": (None,), "gris": (GRIS,), "moyenne": (None, GRIS)}
 DECALAGES = (0.5, 1.0, 1.5)
 
 
-def lire(reseau, lot, regle, essais=8):
-    """Plongements de chaque cellule selon la règle de lecture, et masque de l'objet."""
-    zs = []
-    for gris in LECTURES[regle]:
-        r = rasteriser(lot, gris)
-        zs += plongements(reseau, r, essais // len(LECTURES[regle]))
-    return zs, r.masque
+def lire(reseau, lot, regle, essais=8, rasters=None):
+    """Plongements de chaque cellule selon la règle de lecture, et masque de l'objet.
+
+    Les essais sont partagés entre les réseaux et les lectures : le calcul total ne change pas.
+    """
+    rasters = rasters or [rasteriser(lot, gris) for gris in LECTURES[regle]]
+    n, zs = max(1, essais // (len(rasters) * len(reseau))), []
+    for r in rasters:
+        for membre in reseau:
+            zs += plongements(membre, r, n, debut=len(zs))
+    return zs, rasters[0].masque
 
 
 def _recolorer_lot(lot, alea):
@@ -70,9 +74,9 @@ def comparer(reseau, dev, taille=176, n=200, essais=4, depart=5 * 10**6):
         for recolore, x in ((None, lot), ("images", _recolorer_lot(lot, random.Random(i))), ("rendu", repeint)):
             for regle in LECTURES:
                 zs, masque = lire(reseau, x, regle, essais)
-                pret = affinites(zs, reseau.biais.detach())
+                pret = affinites(zs)
                 for d in DECALAGES:
-                    p, _ = partitionner(zs, reseau.biais.detach(), masque, d, pret)
+                    p, _ = partitionner(zs, masque, d, pret)
                     lignes.append((regle, d, v, i, recolore, kt, ari(p[g], e[g]), miou_symetrique(p[g], e[g]), len(np.unique(p))))
     table = {}
     for regle in LECTURES:
@@ -101,15 +105,14 @@ def caler(reseau, caches, dev, regle, grille=np.arange(0.5, 3.01, 0.25)):
     """Plus petit décalage qui satisfait les objets de calibration présents, ou None."""
     from .prediction import predire_paire
 
-    biais = reseau.biais.detach()
     lus = []
     for nom in CALIBRATION["seuls"]:
         if (Path(caches) / f"{nom}.npz").exists():
             zs, masque = lire(reseau, depuis_cache(Path(caches) / f"{nom}.npz", None, dev), regle)
-            lus.append((nom, zs, masque, affinites(zs, biais)))
+            lus.append((nom, zs, masque, affinites(zs)))
     reseau.regle = regle
     for d in grille:
-        k = {n: int(partitionner(zs, biais, m, float(d), pret)[0].max()) + 1 for n, zs, m, pret in lus}
+        k = {n: int(partitionner(zs, m, float(d), pret)[0].max()) + 1 for n, zs, m, pret in lus}
         ok = all(v == 1 for v in k.values())
         if ok:
             reseau.decalage = float(d)

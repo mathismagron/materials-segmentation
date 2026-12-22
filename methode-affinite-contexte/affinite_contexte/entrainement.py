@@ -88,13 +88,12 @@ def evaluer(reseau, controle, essais=2, decalages=(0.0,)):
     lignes = []
     for v, r, carte in controle:
         zs = plongements(reseau, r, essais)
-        biais = reseau.biais.detach()
-        pret = affinites(zs, biais)
+        pret = affinites(zs)
         t = carte[r.masque > 0].cpu().numpy()
         g = t >= 0
         kt = len(np.unique(t[g]))
         for w in decalages:
-            p, _ = partitionner(zs, biais, r.masque, w, pret)
+            p, _ = partitionner(zs, r.masque, w, pret)
             lignes.append((w, v, ari(p[g], t[g]), miou_symetrique(p[g], t[g]), len(np.unique(p)), kt))
     bilans = {}
     for w in decalages:
@@ -224,12 +223,28 @@ def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserv
     return decalage
 
 
+class Ensemble(list):
+    """Un ou plusieurs réseaux dont on moyenne les log-cotes, avec leurs réglages communs."""
+
+    regle, decalage = "brut", 0.0
+
+
 def charger_reseau(chemin, appareil="cpu"):
+    """Lit un fichier de poids : un seul réseau, ou plusieurs sous la clé `membres`."""
     etat = torch.load(chemin, map_location=appareil, weights_only=False)
-    reseau = Reseau(**etat["config"]).to(appareil).eval()
-    reprendre(reseau, etat["ema"])
-    reseau.decalage, reseau.regle = etat.get("decalage", 0.0), etat.get("regle", "brut")
-    return reseau
+    ensemble = Ensemble()
+    for m in etat.get("membres", [etat]):
+        reseau = Reseau(**m["config"]).to(appareil).eval()
+        reprendre(reseau, m["ema"])
+        ensemble.append(reseau)
+    ensemble.decalage, ensemble.regle = etat.get("decalage", 0.0), etat.get("regle", "brut")
+    return ensemble
+
+
+def reunir(chemins, sortie):
+    """Écrit un seul fichier avec les poids de plusieurs entraînements."""
+    lus = [torch.load(c, map_location="cpu", weights_only=False) for c in chemins]
+    torch.save({"membres": [{k: e[k] for k in ("config", "ema", "pas")} for e in lus], "regle": "brut"}, sortie)
 
 
 if __name__ == "__main__":

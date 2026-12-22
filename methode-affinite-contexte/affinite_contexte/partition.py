@@ -20,9 +20,10 @@ DECALAGE = 0.0  # ajouté aux log-cotes. Valeur de départ, remplacée par celle
 
 
 @torch.no_grad()
-def plongements(reseau, raster, essais=8, cote=None):
-    """Plongements sous plusieurs symétries et permutations de couleur : liste de `z` [Nc, D].
+def plongements(reseau, raster, essais=8, debut=0, cote=None):
+    """Plongements sous plusieurs symétries et permutations de couleur : liste de (`z` [Nc, D], biais).
 
+    `debut` : numéro du premier essai, pour que deux réseaux ne voient pas les mêmes symétries.
     `cote` : plus grand côté accepté, en cellules. Au-delà, les cellules sont regroupées, un essai sur deux.
     """
     perms = [(0, 1, 2), (1, 2, 0), (2, 0, 1), (0, 2, 1), (2, 1, 0), (1, 0, 2)]
@@ -30,7 +31,7 @@ def plongements(reseau, raster, essais=8, cote=None):
     sorties = []
     f = max(1, -(-max(H, W) // cote)) if cote else 1
     grossier = reduire(raster, f)
-    for t in range(essais):
+    for t in range(debut, debut + essais):
         k = (t * 3) % 8
         reduit = f > 1 and t % 2 == 0
         r = transformer(grossier if reduit else raster, k, perms[t % 6])
@@ -45,12 +46,12 @@ def plongements(reseau, raster, essais=8, cote=None):
             z = z.flip(-1)
         if reduit:
             z = z.repeat_interleave(f, -2).repeat_interleave(f, -1)[:, :H, :W]
-        sorties.append(z.reshape(z.shape[0], H * W)[:, raster.masque.flatten() > 0].T)
+        sorties.append((z.reshape(z.shape[0], H * W)[:, raster.masque.flatten() > 0].T, reseau.biais.detach()))
     return sorties
 
 
-def _affinite(zs, i, j, biais):
-    return sum(log_cotes(z[i], z[j], biais).clamp(-BORNE, BORNE) for z in zs) / len(zs)
+def _affinite(zs, i, j):
+    return sum(log_cotes(z[i], z[j], biais).clamp(-BORNE, BORNE) for z, biais in zs) / len(zs)
 
 
 def _appartenance(e, dev):
@@ -134,24 +135,24 @@ def optimiser(S, mini):
     return e
 
 
-def affinites(zs, biais, graine=0):
+def affinites(zs, graine=0):
     """Cellules d'appui tirées au hasard, et leurs log-cotes deux à deux."""
-    n = len(zs[0])
-    ia = torch.as_tensor(np.sort(np.random.default_rng(graine).permutation(n)[:APPUIS]), device=zs[0].device)
-    S = _affinite(zs, ia, ia, biais)
+    n = len(zs[0][0])
+    ia = torch.as_tensor(np.sort(np.random.default_rng(graine).permutation(n)[:APPUIS]), device=zs[0][0].device)
+    S = _affinite(zs, ia, ia)
     return ia, (S + S.T) / 2
 
 
 @torch.no_grad()
-def partitionner(zs, biais, masque, decalage=DECALAGE, prepare=None):
+def partitionner(zs, masque, decalage=DECALAGE, prepare=None):
     """Étiquette de chaque cellule de l'objet, dans l'ordre du masque. Rend aussi la confiance par cellule."""
-    n = len(zs[0])
-    ia, S = prepare or affinites(zs, biais)
+    n = len(zs[0][0])
+    ia, S = prepare or affinites(zs)
     e = optimiser(S + decalage, max(3, round(CELLULES_MIN * len(ia) / n)))
     u = _appartenance(e, ia.device)
     u = u / u.sum(0)
     toutes = torch.arange(n, device=ia.device)
-    M = torch.cat([_affinite(zs, toutes[a:a + 8192], ia, biais) @ u for a in range(0, n, 8192)])
+    M = torch.cat([_affinite(zs, toutes[a:a + 8192], ia) @ u for a in range(0, n, 8192)])
     haut = M.topk(min(2, M.shape[1]), dim=1).values
     confiance = (haut[:, 0] - haut[:, 1]).cpu().numpy() if M.shape[1] > 1 else np.full(n, 2 * BORNE)
     return nettoyer(M.argmax(1).cpu().numpy(), masque), confiance
