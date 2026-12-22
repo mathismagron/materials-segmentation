@@ -85,9 +85,24 @@ Conformement a `AGENTS.md`, ce fichier suit les decisions, questions, sources bi
 ### E003 - Normalisation scalaire `c_scale_rig`, Q14 `S_3`-invariante, plis `0.12`, lissage micro-relief 1-anneau et Q15 2 anneaux
 
 - **Date** : 2026-12-22
-- **Hypothese falsifiable** : Normaliser `R_obs` par le scalaire hors-banc `c_scale_rig`, estimer la teinte illuminant `c_tint_scene` de facon `S_3`-equivariante depuis les reflets neutres de la scene (pour Q14 uniquement, `deadzone=0.36`, `>=3` LED), passer `is_crease` a `mean_dg > 0.12` + `beta_geom = 14.0`, exclure la couronne rasante extreme (`nv < 0.28` ou `cav > 0.50`) de Stage 1, lisser le micro-relief sur 1 anneau lisse (`dg < 0.073`) et corriger `_elargir_2_anneaux` (`range(2)`) valide **100 % Tier 0** (`5/5 K=1/1`, `exr_v1 |dARI| <= 0.015` `K=3/3` sur `s03` et `s15`), separe la poignee de `moka_pot` et remplit `s09_relief cls4`.
-- **Budget** : `<= 1.00 $` Modal CPU `xelema` (actuel `15.93 $ / 27.00 $`).
-- **Criteres** : validation locale `d8` obligatoire (`rock`, `s04`, `s06b`, `s03+exr_v1`, `moka_pot`) puis E003 Fast Dev Gate Modal CPU `xelema`. Si Tier 0 vert, lancement immediat `s09..s15` et push de survie sur `origin/methode/spectral-physique`.
+- **Commit** : `317679b` (`fdbfca1` integre)
+- **Commande** : `uv run --directory methode-spectral-physique --with modal python -u -m spectral_physique.modal_bench --mode fast-dev --run-id E003 --profile xelema --plafond-usd 27.0 --cal-vues 8`
+- **Cout Modal `xelema`** : `15.82 $ -> 16.23 $` (`+0.41 $`, relecture `16.33 $`, `10m18s`, `0` conteneur actif).
+- **Resultats E003** (`verite_open_count == 0`, `Q16 == 1.0000`) :
+  - **Homogenes `K=1/1`, `ARI=1.0000`, `mSym=1.0000` : `5/5`** (`sphere_lamb`, `sphere_spec`, `rock`, `s04_facettes`, `s06b_rugosite_variable`).
+  - `s03_croisement` d8 : `orig K=3/3 ARI=0.910 mSym=0.801 F1@1=0.693`, `gains K=3/3 ARI=0.897 |dARI|=0.0134 [OK]`, `noniso3x K=3/3 ARI=0.937 |dARI|=0.0264`, `iso K=2/3 ARI=0.929 |dARI|=0.0186`.
+  - `s15_tore_croisement` d4 : `orig K=2/3 ARI=0.707`, `iso K=2/3 ARI=0.707 |dARI|=0.0000 (exact)`, **`gains K=3/3 ARI=0.9818 mSym=0.9851`**, **`noniso3x K=3/3 ARI=0.9851 mSym=0.9886 F1@2=0.830`**.
+  - `moka_pot` d8 : `K 10->5`, `ARI 0.196->0.302`, `mIoU=0.571`, `mSym=0.342` (poignee, bouton et valve laiton separes visuellement).
+  - `s12_montre` d4 : `K 14->10`, `ARI 0.161->0.270`, `F1@1=0.432`.
+  - `s09_relief` d4 : regression `K=3->1`, `ARI 0.538->0.000`.
+- **Conclusion** : Jalon Tier 0 homogene atteint (`5/5`). Trois defauts restants : (1) lissage 1-anneau sans terme bilateral `d_rel` + Stage 1B sans ratio `dr_cut/dr_in` ont fusionne `s09_relief`, (2) `ds_cut` mono-arete ecrase par `var_floor=0.55` fusionne `s15 orig/iso cls1/cls3` et `s03 iso cls1`, (3) fausses micro-pentes lambertiennes sur metaux speculaires (`moka_pot` alu `eRel=0.086` vs couvercle/bas `0.000`).
+
+### E004 - Lissage bilateral micro-relief, bande 2-anneaux Q15, attenuation pentes metaux et `recol_delta_rel`
+
+- **Date** : 2026-12-22
+- **Hypothese falsifiable** : Un noyau bilateral sur `d_rel` dans le lissage 1-anneau, une double garde Stage 1B (relief symetrique + bande 2-anneaux agregee), l'attenuation des micro-pentes lambertiennes sur surfaces fortement speculaires et l'analyse physique des clusters `moka_pot` restaurent `s09_relief >= 0.55`, verrouillent **100 % Tier 0** (`5/5 K=1/1` et `s03`/`s15` `exr_v1 |dARI| <= 0.015`, `K=3/3`) et rapprochent `moka_pot` de `K=3/3, ARI >= 0.90`.
+- **Budget** : `<= 0.50 $` Fast Dev Gate + `<= 0.40 $` batch `s09..s15` (actuel `16.33 $ / 27.00 $`).
+- **Suite si Tier 0 vert** : evaluation immediate `s09..s15` (`d4`, `V=8`, pose 0) et **push de survie** sur `origin/methode/spectral-physique` des que la baseline CPU (`0.496 / 0.171`) est battue.
 
 ## Journal
 
