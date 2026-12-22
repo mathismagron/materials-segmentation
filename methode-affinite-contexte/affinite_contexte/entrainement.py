@@ -227,17 +227,8 @@ def charger_reseau(chemin, appareil="cpu"):
     etat = torch.load(chemin, map_location=appareil, weights_only=False)
     reseau = Reseau(**etat["config"]).to(appareil).eval()
     reprendre(reseau, etat["ema"])
-    reseau.decalage = etat.get("decalage", 0.0)
+    reseau.decalage, reseau.regle = etat.get("decalage", 0.0), etat.get("regle", "brut")
     return reseau
-
-
-def regler_fichier(chemin, taille=176, n=240):
-    """Refait le réglage du décalage sur des poids déjà entraînés, et l'écrit dans le fichier."""
-    dev = "cuda" if torch.cuda.is_available() else "cpu"
-    reseau = charger_reseau(chemin, dev)
-    d = regler(reseau, dev, taille, lambda **k: print(json.dumps(k), flush=True), n)
-    torch.save({"config": reseau.config, "ema": reseau.state_dict(), "decalage": d}, chemin)
-    return d
 
 
 if __name__ == "__main__":

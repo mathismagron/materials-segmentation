@@ -13,6 +13,7 @@ from .entrainement import charger_reseau
 from .garde import GARDE_VERITE
 from .modele import Rasters, rasteriser
 from .partition import partitionner, plongements
+from .reglage import LECTURES, lire
 
 
 def image_entiere(chemin, etiquettes):
@@ -28,32 +29,34 @@ def image_entiere(chemin, etiquettes):
 
 def predire(reseau, chemin, vues, appareil, essais=8):
     with GARDE_VERITE:
-        lot = depuis_cache(chemin, vues, appareil)
-        r = rasteriser(lot)
-        e, confiance = partitionner(plongements(reseau, r, essais), reseau.biais.detach(), r.masque, reseau.decalage)
+        zs, masque = lire(reseau, depuis_cache(chemin, vues, appareil), reseau.regle, essais)
+        e, confiance = partitionner(zs, reseau.biais.detach(), masque, reseau.decalage)
         carte = image_entiere(chemin, e)
     return carte, e, confiance
 
 
 def predire_paire(reseau, chemins, appareil, essais=8):
     """Deux objets posés côte à côte dans une même scène : rend l'étiquette de chaque cellule et son objet d'origine."""
-    with GARDE_VERITE:
-        rs = [rasteriser(depuis_cache(c, None, appareil)) for c in chemins]
+    lots, zs = [depuis_cache(c, None, appareil) for c in chemins], []
+    for gris in LECTURES[reseau.regle]:
+        rs = [rasteriser(lot, gris) for lot in lots]
         H = max(r.x.shape[1] for r in rs)
         assert rs[0].q == rs[1].q
         b = lambda t, h: torch.nn.functional.pad(t, (0, 4 * rs[0].q if h != H else 4, 0, h - t.shape[-2]))
         r = Rasters(torch.cat([b(r.x, H) for r in rs], -1), torch.cat([b(r.relief, H * r.q) for r in rs], -1),
                     torch.cat([b(r.masque, H) for r in rs], -1), torch.cat([b(r.masque_px, H * r.q) for r in rs], -1), rs[0].q)
         origine = torch.cat([b(r_.masque * (i + 1), H) for i, r_ in enumerate(rs)], -1)[r.masque > 0]
-        e, _ = partitionner(plongements(reseau, r, essais), reseau.biais.detach(), r.masque, reseau.decalage)
+        zs += plongements(reseau, r, essais // len(LECTURES[reseau.regle]))
+    e, _ = partitionner(zs, reseau.biais.detach(), r.masque, reseau.decalage)
     return e, origine.cpu().numpy().astype(int) - 1
 
 
-def principal(poids, caches, sortie, cas, essais=8):
+def principal(poids, caches, sortie, cas, essais=8, regle=None):
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     sortie = Path(sortie)
     sortie.mkdir(parents=True, exist_ok=True)
     reseau = charger_reseau(poids, dev)
+    reseau.regle = regle or reseau.regle
     bilan = {}
     for nom, vues in cas:
         t = time.time()
@@ -82,5 +85,6 @@ if __name__ == "__main__":
     p.add_argument("--sortie", type=Path, required=True)
     p.add_argument("--porte", choices=["rapide", "complet"], default="rapide")
     p.add_argument("--essais", type=int, default=8)
+    p.add_argument("--regle", choices=list(LECTURES), help="lecture des images, par défaut celle réglée avec les poids")
     a = p.parse_args()
-    principal(a.poids, a.caches, a.sortie, getattr(plan, a.porte)(), a.essais)
+    principal(a.poids, a.caches, a.sortie, getattr(plan, a.porte)(), a.essais, a.regle)

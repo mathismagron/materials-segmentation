@@ -119,27 +119,27 @@ def entrainer(nom, options, porte="rapide"):
 
 
 @app.function(image=image_gpu, gpu="T4", cpu=2, memory=12288, timeout=3600, volumes={"/vol": volume}, env=GPU_ENV)
-def predire(nom, cas, essais=8):
+def predire(nom, cas, essais=8, regle=None, dossier="pred"):
     from affinite_contexte.prediction import principal
 
     cas = [tuple(c) for c in cas if (Path("/vol/caches") / f"{c[0]}.npz").exists()]
-    b = principal(f"/vol/runs/{nom}/dernier.pt", "/vol/caches", f"/vol/runs/{nom}/pred", cas, essais)
+    b = principal(f"/vol/runs/{nom}/dernier.pt", "/vol/caches", f"/vol/runs/{nom}/{dossier}", cas, essais, regle)
     volume.commit()
     return b
 
 
 @app.function(image=image_gpu, gpu="T4", cpu=2, memory=12288, timeout=3600, volumes={"/vol": volume}, env=GPU_ENV)
-def regler(nom, n=240):
-    from affinite_contexte.entrainement import regler_fichier
+def regler(nom, n=200, regle=None):
+    from affinite_contexte.reglage import regler_fichier
 
-    d = regler_fichier(f"/vol/runs/{nom}/dernier.pt", n=n)
+    d = regler_fichier(f"/vol/runs/{nom}/dernier.pt", n, regle)
     volume.commit()
     return d
 
 
 @app.local_entrypoint()
-def reglage(nom: str, n: int = 240):
-    print("décalage", regler.remote(nom, n))
+def reglage(nom: str, n: int = 200, regle: str = ""):
+    print("choix", regler.remote(nom, n, regle or None))
 
 
 def lancer(nom, options, porte="rapide"):
@@ -149,11 +149,11 @@ def lancer(nom, options, porte="rapide"):
 
 
 @app.local_entrypoint()
-def pred(nom: str, porte: str = "complet", paquets: int = 4):
+def pred(nom: str, porte: str = "complet", paquets: int = 4, regle: str = "", dossier: str = "pred"):
     from affinite_contexte import plan
 
     cas = getattr(plan, porte)()
-    for b in predire.starmap([(nom, cas[i::paquets]) for i in range(paquets)]):
+    for b in predire.starmap([(nom, cas[i::paquets], 8, regle or None, dossier) for i in range(paquets)]):
         print({k: v["K"] for k, v in b.items()})
 
 

@@ -13,7 +13,7 @@ from .garde import scene_fermee
 from .plan import MODES, OBJETS
 
 RACINE = Path(__file__).resolve().parents[1]
-METHODE = ("descripteurs", "modele", "partition", "prediction", "simulateur", "geometrie_sim", "entrainement", "extraction",
+METHODE = ("descripteurs", "modele", "partition", "prediction", "simulateur", "geometrie_sim", "entrainement", "reglage", "extraction",
            "lecture", "calibration", "recoloration")
 
 
