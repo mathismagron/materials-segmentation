@@ -91,7 +91,7 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
   réflectance totale selon l'angle débloque les métaux à lobe large.
 - **Réfutée si** : `s09` reste sous 0,5 et `moka_pot` sous 0,5, ou si l'ablation du relief ne change toujours rien.
 - **Commande** : `modal run modal_app.py::train --nom t05 --options '{"minutes":60,"reserve":400,"eval_toutes":10,"depart":"t03","graine":3,"lr":0.0004}'`
-- **Résultat** (commit `d59a5e4` et suivant, 5 810 pas, 2,3 $, porte complète dans `resultats/t05.json`) :
+- **Résultat** (commit `7b601e1`, 5 810 pas, 2,3 $, porte complète dans `resultats/t05.json`) :
   - Homogènes : 5 sur 5 à K = 1, témoins 25 sur 26 (`rock` pose 40 à K = 2), les deux sphères séparées.
   - `exr_v1` : |ΔARI| de 0,000 à 0,011 en permutation et gains, 0,069 (`s03`) et 0,098 (`s15`) en transformation forte.
   - `s09` à `s15` : ARI moyen **0,698** à huit vues et **0,670** en vue unique, contre 0,596 et 0,414 pour les meilleures
