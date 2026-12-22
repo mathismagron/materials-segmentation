@@ -97,7 +97,8 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
   - Homogènes : 5 sur 5 à K = 1, témoins 25 sur 26 (`rock` pose 40 à K = 2), les deux sphères séparées.
   - `exr_v1` : |ΔARI| de 0,000 à 0,011 en permutation et gains, 0,069 (`s03`) et 0,098 (`s15`) en transformation forte.
   - `s09` à `s15` : ARI moyen **0,698** à huit vues et **0,670** en vue unique, contre 0,596 et 0,414 pour les meilleures
-    méthodes publiées dans le dépôt. mSym 0,563 et 0,544. K exact sur 2 scènes sur 7.
+    méthodes publiées dans le dépôt. La comparaison n'est pas à armes égales : ces méthodes ont été notées gelées, alors
+    que ces scènes guident ici le développement. mSym 0,563 et 0,544. K exact sur 2 scènes sur 7.
   - `banc_poses` : ARI 0,466, K exact 27 sur 43. `s01` et `s02c` restent souvent à K = 1. `moka_pot` 0,153, `sneakers` 0,070.
 - **Conclusion** : hypothèse confirmée pour `s09` (0,497, et 0 sans relief), réfutée pour `moka_pot`. Sur `s01` et `s02c`, la
   frontière est bien visible entre 13° et 22° du miroir, mais avec un écart faible devant l'écart-type des canaux, que
@@ -163,7 +164,8 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 - **Piste B, consensus entre sous-ensembles de vues et de LED : réfutée.** Sur 8 cas, moyenne égale ou un peu plus basse que les
   vues complètes.
 - **Peinture grise** : `exr_v1` remplace la couleur diffuse et garde l'excès au-delà de 1,25 fois la médiane. Deux
-  remplacements de suite n'en font qu'un, le dernier. Repeindre l'objet en gris, à partir de la seule géométrie, efface
+  remplacements de suite n'en font qu'un, le dernier. C'est une propriété de cet opérateur, pas une invariance à toute
+  nouvelle peinture réelle. Repeindre l'objet en gris, à partir de la seule géométrie, efface
   donc exactement toute recoloration de cette famille (écart d'image de 1e-8, `tests/test_descripteurs.py`). Sans
   réentraînement, |ΔARI| tombe de 0,108 à 0,001 sur `s15` et de 0,231 à 0,004 sur `s03`. En contrepartie, les reflets larges
   deviennent relatifs à l'albédo, et l'ARI baisse sur les autres scènes tant que le réseau n'y est pas entraîné.
@@ -175,6 +177,13 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 - **Réfutée si** : aucune règle unique (images brutes, grises, ou moyenne des affinités) ne tient |ΔARI| ≤ 0,03 sur `s03` et
   `s15`, ou si l'ARI moyen sur `s09` à `s15` passe sous 0,70.
 - **Règle fixée d'avance** : le choix entre brut, gris et moyenne se fait une seule fois, pour toutes les scènes.
+- **Relecture indépendante du code pendant l'entraînement**, dont les points ont été vérifiés un par un. Corrigés, avec
+  reprise de l'entraînement au point de 42 minutes :
+  - la peinture grise vidait les cellules à l'ombre de la moitié des LED (26 % des cellules de `s07`, 6,7 % après correction) ;
+  - un rebond dont la cible n'est pas vue dans une pose comptait pour zéro ;
+  - 5 % des formes simulées dépassaient leur sphère englobante et se voyaient de l'intérieur ;
+  - une relance de Modal après la fin aurait refait tout l'entraînement ;
+  - les cartes portent maintenant l'empreinte des poids et la règle de lecture, et la notation refuse un mélange.
 - **Commande** : `python modal_app.py t09 '{"minutes":205,"reserve":450,"eval_toutes":20,"depart":"t08","graine":7,"lr":0.0004,"n_regle":240}'`
 - **Résultat** : à venir.
 
