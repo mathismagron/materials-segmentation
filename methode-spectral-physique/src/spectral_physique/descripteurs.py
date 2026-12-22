@@ -1,4 +1,4 @@
-"""Representation physique unifiee : factorisation BRDF angulaire, Q14 et micro-relief 2,5D.
+"""Representation physique unifiee E002 : exces speculaire en tranches theta_h, Q14 et micro-relief 2,5D.
 
 100 % CPU, 0 reseau neuronal, 0 VFM, 100 % P8 (zero constante liee au nombre ou a la
 position des LED, tout est exprime en angles physiques theta_h, theta_d, n.l, n.v et cycles/mm).
@@ -12,12 +12,18 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from scipy import ndimage, optimize
+from scipy import ndimage
 
 from spectral_physique.types import DescripteursRegions, ResultatDecoupage
 
-# Banque analytique fixe de rugosites GGX en espace physique (100 % P8)
-ALPHAS_GGX_DEFAUT: tuple[float, ...] = (0.04, 0.08, 0.14, 0.24, 0.40, 0.65)
+# Tranches physiques non parametriques en theta_h (degres, B = 8 bins, 100 % P8)
+EDGES_THETA_H_DEG: tuple[float, ...] = (0.0, 2.0, 4.0, 7.0, 11.0, 16.0, 22.0, 29.0, 37.0)
+CENTRES_THETA_H_DEG: tuple[float, ...] = tuple(
+    0.5 * (EDGES_THETA_H_DEG[i] + EDGES_THETA_H_DEG[i + 1]) for i in range(len(EDGES_THETA_H_DEG) - 1)
+)
+BIN_W: tuple[float, ...] = (2.8, 2.5, 2.2, 1.8, 1.4, 1.0, 0.5, 0.25)
+N_BINS_THETA_H: int = len(BIN_W)
+
 # Bandes radiales physiques en cycles/mm pour le micro-relief 2,5D
 BANDES_CYCLES_MM_DEFAUT: tuple[tuple[float, float], ...] = (
     (0.15, 0.35),
@@ -25,10 +31,25 @@ BANDES_CYCLES_MM_DEFAUT: tuple[tuple[float, float], ...] = (
     (0.80, 1.80),
     (1.80, 4.00),
 )
-# Seuils physiques generiques (independants de la scene et du dispositif)
-COS_MIN_DEFAUT: float = 0.08
-SEUIL_SATURATION_DEFAUT: float = 0.96
-SEUIL_OBS_COULEUR: float = 1e-5
+
+# Seuils physiques E002 (independants de la scene et du dispositif)
+NL_MIN_E002: float = 0.22
+NV_MIN_E002: float = 0.22
+COS_TD_MIN_E002: float = 0.45
+THETA_H_DIFF_DEG: float = 25.0
+SEUIL_SAT_PROFIL: float = 0.90
+SEUIL_SAT_Q14: float = 0.80
+EXC_CAP: float = 1.0
+KNEE_SCALE: float = 0.015
+Q14_EXC_MIN: float = 0.045
+Q14_EXC_MAX: float = 0.75
+Q14_DIFF_RATIO: float = 1.50
+Q14_SAT_FRAC_MAX: float = 0.001
+Q14_COH_PX_RATIO: float = 1.30
+CHROMA_DEADZONE: float = 0.28
+DG_CREASE_THRESH: float = 0.045
+DG_SMOOTH_EDGE: float = 0.073
+CHUNK_RELIEF_PX: int = 50_000
 
 
 @dataclass
@@ -51,19 +72,62 @@ class ObservationVue:
 
 @dataclass(frozen=True)
 class ConfigDescripteurs:
-    """Parametres physiques de l'extraction de descripteurs."""
+    """Parametres physiques de l'extraction de descripteurs E002."""
 
-    alphas_ggx: tuple[float, ...] = ALPHAS_GGX_DEFAUT
     bandes_cycles_mm: tuple[tuple[float, float], ...] = BANDES_CYCLES_MM_DEFAUT
-    cos_min: float = COS_MIN_DEFAUT
-    seuil_saturation: float = SEUIL_SATURATION_DEFAUT
-    ridge_nnls: float = 1e-3
-    n_bins_theta_h: int = 8
-    n_iter_irls: int = 3
+    edges_theta_h_deg: tuple[float, ...] = EDGES_THETA_H_DEG
+    bin_w: tuple[float, ...] = BIN_W
+    nl_min: float = NL_MIN_E002
+    nv_min: float = NV_MIN_E002
+    cos_td_min: float = COS_TD_MIN_E002
+    theta_h_diff_deg: float = THETA_H_DIFF_DEG
+    seuil_saturation: float = SEUIL_SAT_PROFIL
+    seuil_sat_q14: float = SEUIL_SAT_Q14
+    exc_cap: float = EXC_CAP
+    knee_scale: float = KNEE_SCALE
+    chroma_deadzone: float = CHROMA_DEADZONE
+    c_illum_rig: tuple[float, float, float] = (1.0, 1.0, 1.0)
     echelle_f0: float = 1.0
     plancher_bruit_spec: float = 0.004
-    plancher_bruit_relief: float = 0.005
+    plancher_bruit_relief: float = 0.012
     plancher_bandes_relief: tuple[float, ...] = (0.0, 0.0, 0.0, 0.0)
+
+
+@dataclass
+class AccumulateurDescripteurs:
+    """Accumulateurs de statistiques suffisantes E002 pour streaming multi-vues (faible RAM)."""
+
+    n_regions: int
+    cfg: ConfigDescripteurs
+    # Profil d'exces speculaire compresse par genou capteur g_lum (R, B)
+    cnt: np.ndarray  # (R, B) int64
+    s1: np.ndarray  # (R, B) float64
+    s2: np.ndarray  # (R, B) float64
+    # Chromaticite speculaire Q14 (R, 3) et garde multi-LED
+    ccnt: np.ndarray  # (R,) int64
+    cs1: np.ndarray  # (R, 3) float64
+    cs2: np.ndarray  # (R, 3) float64
+    c_sat_cnt: np.ndarray  # (R,) int64
+    c_tot_b6: np.ndarray  # (R,) int64
+    c_led_sets: list[set[int]]
+    # Estimation illuminant sur sphere speculaire (optionnel, calibration hors banc uniquement)
+    illum_sum: np.ndarray  # (3,) float64
+    illum_cnt: int
+    # Micro-relief 2,5D O(2) sans albedo
+    acc_relief_sum: np.ndarray  # (R, D_rel) float64
+    acc_relief_e_sum: np.ndarray  # (R,) float64
+    acc_relief_w: np.ndarray  # (R,) float64
+    # Fiabilite / ombres / cavites
+    acc_px_count: np.ndarray  # (R,) int64
+    acc_occ_sum: np.ndarray  # (R,) float64
+    acc_graz_sum: np.ndarray  # (R,) float64
+    acc_spec_rms_sum: np.ndarray  # (R,) float64
+    acc_spec_rms_cnt: np.ndarray  # (R,) int64
+    # Geometrie / plis issus du decoupage
+    mean_dg: np.ndarray  # (R,) float32
+    dg_edges: np.ndarray  # (E,) float32
+    surf_comp: np.ndarray  # (R,) int32
+    n_vues: int = 0
 
 
 def _normaliser_vecteurs(v: np.ndarray, eps: float = 1e-12) -> np.ndarray:
@@ -91,134 +155,67 @@ def _estimer_echelle_mm_par_px(positions_3d: np.ndarray, masque: np.ndarray) -> 
             dists.append(dy)
     if not dists:
         return 1.0
-    tout = np.concatenate(dists)
-    med = float(np.median(tout))
+    med = float(np.median(np.concatenate(dists)))
     return med if np.isfinite(med) and med > 1e-6 else 1.0
 
 
-def _evaluer_base_ggx(
-    nl: np.ndarray,
-    nv: np.ndarray,
-    cos_th: np.ndarray,
-    cos_td: np.ndarray,
-    alphas: tuple[float, ...],
-) -> np.ndarray:
-    """Evalue la base analytique de lobes GGX + terme de Fresnel rasant.
+def _calculer_geometrie_plis(decoupage: ResultatDecoupage) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Calcule (mean_dg, dg_edges, surf_comp) depuis les normales 3D et le RAG du decoupage."""
+    R = int(decoupage.n_regions)
+    aretes = np.asarray(decoupage.aretes, dtype=np.int32)
+    longueurs = np.maximum(np.asarray(decoupage.longueurs_frontiere, dtype=np.float64), 1.0)
+    norm_r = _normaliser_vecteurs(np.asarray(decoupage.normales_3d, dtype=np.float64))
 
-    Args:
-        nl: (...,) cosinus incidence n.l dans [0, 1].
-        nv: (...,) cosinus vue n.v dans [0, 1].
-        cos_th: (...,) cos(theta_h) = n.h dans [0, 1].
-        cos_td: (...,) cos(theta_d) = h.l dans [0, 1].
-        alphas: rugosites GGX log-espacees.
+    if aretes.shape[0] == 0 or R == 0:
+        return (
+            np.zeros(R, dtype=np.float32),
+            np.zeros(0, dtype=np.float32),
+            np.arange(R, dtype=np.int32),
+        )
 
-    Returns:
-        Tableau (..., M + 1) avec M lobes GGX calibres en reflectance et 1 terme sheen/Fresnel.
-    """
-    nl_c = np.clip(nl, 1e-4, 1.0)
-    nv_c = np.clip(nv, 1e-4, 1.0)
-    cth2 = np.clip(cos_th, 0.0, 1.0) ** 2
-    schlick = np.power(np.clip(1.0 - np.clip(cos_td, 0.0, 1.0), 0.0, 1.0), 5.0)
+    i = aretes[:, 0]
+    j = aretes[:, 1]
+    dots = np.clip(np.sum(norm_r[i] * norm_r[j], axis=-1), -1.0, 1.0)
+    dg_edges = np.clip(1.0 - dots, 0.0, 2.0)
 
-    M = len(alphas)
-    base = np.empty((*nl.shape, M + 1), dtype=np.float64)
-    inv_4nv = 1.0 / (4.0 * np.maximum(nv_c, 0.08))
-    for m, alpha in enumerate(alphas):
-        a2 = float(alpha) ** 2
-        denom = cth2 * (a2 - 1.0) + 1.0
-        ndf = a2 / (np.pi * np.maximum(denom * denom, 1e-12))
-        g1_l = (2.0 * nl_c) / (nl_c + np.sqrt(a2 + (1.0 - a2) * nl_c * nl_c))
-        g1_v = (2.0 * nv_c) / (nv_c + np.sqrt(a2 + (1.0 - a2) * nv_c * nv_c))
-        # Lobe BRDF multiplie par n.l (divise par 4*n.l*n.v -> 1/(4*n.v))
-        base[..., m] = ndf * g1_l * g1_v * inv_4nv
-    # Terme rasant Fresnel/sheen (velours, tissus rasants, revetements)
-    base[..., M] = schlick * nl_c
-    return base
+    num = np.zeros(R, dtype=np.float64)
+    den = np.zeros(R, dtype=np.float64)
+    np.add.at(num, i, longueurs * dg_edges)
+    np.add.at(num, j, longueurs * dg_edges)
+    np.add.at(den, i, longueurs)
+    np.add.at(den, j, longueurs)
+    mean_dg = np.divide(num, np.maximum(den, 1e-12), out=np.zeros(R, dtype=np.float64), where=den > 0.0)
 
+    # Composantes connexes lisses `surf_comp` (dg < DG_SMOOTH_EDGE)
+    parent = list(range(R))
 
-def _projeter_orthogonal_diffus_offset(
-    y: np.ndarray,
-    g: np.ndarray,
-    w: np.ndarray,
-) -> np.ndarray:
-    """Projette chaque serie y (L, ...) orthogonalement a span(g, 1) sous poids w (L,).
+    def find(x: int) -> int:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
 
-    Theoreme de Frisch-Waugh-Lovell : elimine exactement et simultanement l'albedo diffus
-    `a_c * g(l)` et tout offset constant / inter-reflexion / plafond `exr_v1` `b_c` par pixel
-    et par canal, sans biais sur les lobes speculaires larges.
-    """
-    ws = np.maximum(w, 0.0)
-    sw = float(ws.sum())
-    if sw <= 1e-12:
-        return np.zeros_like(y)
-    # Orthogonalisation Gram-Schmidt ponderee de [1, g]
-    u0 = np.ones_like(g)
-    # Soustraction de la composante constante ponderee
-    if y.ndim == 1:
-        y_m = float((ws * y).sum()) / sw
-        y1 = y - y_m
-    else:
-        y_m = np.tensordot(ws, y, axes=([0], [0])) / sw
-        y1 = y - y_m[None, ...]
-    g_m = float((ws * g).sum()) / sw
-    g1 = g - g_m
-    ng2 = float((ws * g1 * g1).sum())
-    if ng2 <= 1e-12:
-        return y1
-    if y.ndim == 1:
-        coef = float((ws * g1 * y1).sum()) / ng2
-        return y1 - coef * g1
-    coef = np.tensordot(ws * g1, y1, axes=([0], [0])) / ng2
-    return y1 - g1[(slice(None),) + (None,) * (y.ndim - 1)] * coef[None, ...]
+    smooth_idx = np.nonzero(dg_edges < DG_SMOOTH_EDGE)[0]
+    for e in smooth_idx:
+        ra = find(int(i[e]))
+        rb = find(int(j[e]))
+        if ra != rb:
+            if ra < rb:
+                parent[rb] = ra
+            else:
+                parent[ra] = rb
 
+    roots: dict[int, int] = {}
+    surf_comp = np.empty(R, dtype=np.int32)
+    nxt = 0
+    for r in range(R):
+        rt = find(r)
+        if rt not in roots:
+            roots[rt] = nxt
+            nxt += 1
+        surf_comp[r] = roots[rt]
 
-def _estimer_albedo_diffus_robuste_pixel(
-    img_px: np.ndarray,
-    g_px: np.ndarray,
-    ok_px: np.ndarray,
-    n_iter: int = 3,
-) -> tuple[np.ndarray, np.ndarray]:
-    """Estime (albedo_rgb, poids_irls) par pixel via IRLS de Huber/Tukey rejetant les pics speculaires.
-
-    Returns:
-        albedo_rgb: (3,) albedo diffus lineaire robuste.
-        w_inlier: (L,) poids d'inliers diffus dans [0, 1].
-    """
-    L = img_px.shape[0]
-    w = ok_px.astype(np.float64)
-    albedo = np.zeros(3, dtype=np.float64)
-    if w.sum() < 2.0:
-        return albedo, w
-
-    lum = np.mean(np.maximum(img_px, 0.0), axis=-1)
-    # Initialisation par ratio inferieur (immunise aux reflets speculaires)
-    ratios = lum / np.maximum(g_px, 1e-6)
-    r_ok = ratios[ok_px & (g_px > 1e-5)]
-    if r_ok.size == 0:
-        return albedo, w
-    a_lum = float(np.percentile(r_ok, 40.0))
-
-    for _ in range(max(1, n_iter)):
-        resid = lum - a_lum * g_px
-        res_ok = resid[ok_px]
-        if res_ok.size == 0:
-            break
-        mad = float(np.median(np.abs(res_ok - np.median(res_ok))))
-        echelle = max(1.4826 * mad, 0.05 * max(abs(a_lum) * float(np.median(g_px[ok_px])), 1e-4), 1e-5)
-        # Penalisation asymetrique : rejette fortement les exces speculaires positifs
-        u = resid / echelle
-        poids_h = np.where(u > 1.5, 1.0 / (1.0 + (u - 1.5) ** 2), np.where(np.abs(u) <= 2.5, 1.0, 2.5 / np.maximum(np.abs(u), 1e-6)))
-        w_it = ok_px.astype(np.float64) * poids_h
-        denom = float((w_it * g_px * g_px).sum())
-        if denom <= 1e-12:
-            break
-        a_lum = max(0.0, float((w_it * g_px * lum).sum()) / denom)
-        w = w_it
-
-    denom_f = float((w * g_px * g_px).sum())
-    if denom_f > 1e-12:
-        albedo = np.maximum(0.0, (w[:, None] * g_px[:, None] * img_px).sum(axis=0) / denom_f)
-    return albedo, w
+    return mean_dg.astype(np.float32), dg_edges.astype(np.float32), surf_comp
 
 
 def _calculer_base_tangente(normales: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -233,136 +230,110 @@ def _calculer_base_tangente(normales: np.ndarray) -> tuple[np.ndarray, np.ndarra
     return t, b
 
 
-def _estimer_micro_pentes_sans_albedo(
-    images: np.ndarray,
-    masque: np.ndarray,
-    normales: np.ndarray,
-    dirs_led: np.ndarray,
-    dirs_vue: np.ndarray,
-    irradiances: np.ndarray,
-    visibilite: np.ndarray,
-    valides_led: np.ndarray,
-    cos_min: float,
-    seuil_sat: float,
-    theta_h_min_rad: float = np.deg2rad(25.0),
+def _estimer_micro_pentes_compact_chunked(
+    rvb: np.ndarray,
+    E: np.ndarray,
+    l_dirs: np.ndarray,
+    n_geo: np.ndarray,
+    theta_h_deg: np.ndarray,
+    ok_base: np.ndarray,
+    masque_shape: tuple[int, int],
+    hy: np.ndarray,
+    hx: np.ndarray,
+    theta_h_min_deg: float = THETA_H_DIFF_DEG,
+    chunk_size: int = CHUNK_RELIEF_PX,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Estime les micro-pentes tangentielles (p, q) independantes de l'albedo via IRLS.
-
-    Hors zone speculaire (`theta_h >= 25 deg` quand >= 4 LED restent disponibles, cf. F1-4),
-    resout par pixel `I_lum(l) / E(l) = a * (n.l) + (a*p) * (t.l) + (a*q) * (b.l)` puis
-    divise par `a` pour eliminer tout albedo diffus ou motif peint.
-    Retourne aussi le masque des pixels diffus fiables pour eviter de polluer les metaux purs.
-    """
-    L, H, W, _ = images.shape
+    """Micro-pentes tangentielles (p, q) sans albedo par chunks de 50k px (supporte s10/sneakers d4)."""
+    H, W = masque_shape
     p_map = np.zeros((H, W), dtype=np.float32)
     q_map = np.zeros((H, W), dtype=np.float32)
     mask_diff = np.zeros((H, W), dtype=bool)
-
-    ys, xs = np.nonzero(masque)
-    n_px = ys.size
-    if n_px == 0 or L < 4:
+    K, L, _ = rvb.shape
+    if K == 0 or L < 4:
         return p_map, q_map, mask_diff
 
-    n_px_vec = _normaliser_vecteurs(normales[ys, xs])  # (N, 3)
-    t_vec, b_vec = _calculer_base_tangente(n_px_vec)  # (N, 3)
-
-    if dirs_led.ndim == 2:
-        l_vec = _normaliser_vecteurs(dirs_led)[:, None, :]  # (L, 1, 3)
-    else:
-        l_vec = _normaliser_vecteurs(dirs_led[:, ys, xs, :])  # (L, N, 3)
-
-    if dirs_vue.ndim == 1:
-        v_vec = _normaliser_vecteurs(np.broadcast_to(dirs_vue[None, :], (n_px, 3)))
-    else:
-        v_vec = _normaliser_vecteurs(dirs_vue[ys, xs])
-
-    if irradiances.ndim == 1:
-        irr = np.maximum(irradiances[:, None], 1e-6)
-    else:
-        irr = np.maximum(irradiances[:, ys, xs], 1e-6)
-
-    img_px = images[:, ys, xs, :]  # (L, N, 3)
-    lum = np.mean(np.maximum(img_px, 0.0), axis=-1)  # (L, N)
-    y_norm = lum / irr  # (L, N)
-
-    nl = np.sum(l_vec * n_px_vec[None, :, :], axis=-1)
-    tl = np.sum(l_vec * t_vec[None, :, :], axis=-1)
-    bl = np.sum(l_vec * b_vec[None, :, :], axis=-1)
-
-    h_vec = _normaliser_vecteurs(l_vec + v_vec[None, :, :])
-    cos_th = np.clip(np.sum(h_vec * n_px_vec[None, :, :], axis=-1), 0.0, 1.0)
-    theta_h = np.arccos(cos_th)
-
-    vis_px = visibilite[:, ys, xs] if visibilite.ndim == 3 else np.ones((L, n_px), dtype=bool)
-    sat_px = np.max(img_px, axis=-1) >= seuil_sat
-    ok_base = (
-        valides_led[:, None]
-        & vis_px
-        & (~sat_px)
-        & (nl > cos_min)
-        & np.isfinite(y_norm)
-    )
-    # Rejet speculaire geometrique (theta_h >= 25 deg) avec repli doux si trop peu de LED restent
-    ok_hors_spec = ok_base & (theta_h >= theta_h_min_rad)
-    utiliser_hors_spec = ok_hors_spec.sum(axis=0) >= 4
-    ok = np.where(utiliser_hors_spec[None, :], ok_hors_spec, ok_base)
-
-    # Resolution vectorisee par pixel avec 2 passes IRLS (rejet speculaire residuel)
-    A_all = np.stack([nl, tl, bl], axis=-1)  # (L, N, 3)
-    A_t = np.transpose(A_all, (1, 0, 2))
-    y_t = y_norm.T  # (N, L)
-    w_t = ok.T.astype(np.float64)  # (N, L)
-
-    n_ok = w_t.sum(axis=1)
-    suffisant = n_ok >= 4.0
-
     ridge = np.eye(3, dtype=np.float64)[None, :, :] * 1e-4
-    sol = np.zeros((n_px, 3), dtype=np.float64)
-    for it in range(2):
-        Aw = A_t * w_t[:, :, None]
-        ATA = np.einsum("nli,nlj->nij", Aw, A_t) + ridge
-        ATy = np.einsum("nli,nl->ni", Aw, y_t)
-        ok_sys = suffisant & (np.abs(np.linalg.det(ATA)) > 1e-12)
-        if not ok_sys.any():
-            break
-        sol_it = np.zeros_like(sol)
-        sol_it[ok_sys] = np.linalg.solve(ATA[ok_sys], ATy[ok_sys, :, None])[..., 0]
-        sol = sol_it
-        if it == 0:
-            pred = np.einsum("nli,ni->nl", A_t, sol)
-            resid = y_t - pred
-            med = np.zeros(n_px, dtype=np.float64)
-            if suffisant.any():
-                med[suffisant] = np.nanmedian(
-                    np.where(ok.T[suffisant], np.abs(resid[suffisant]), np.nan), axis=1
+
+    for start in range(0, K, int(chunk_size)):
+        end = min(start + int(chunk_size), K)
+        Kc = end - start
+        rvb_c = np.asarray(rvb[start:end], dtype=np.float64)
+        E_c = np.maximum(np.asarray(E[start:end], dtype=np.float64), 1e-6)
+        l_c = np.asarray(l_dirs[start:end], dtype=np.float64)
+        n_v = _normaliser_vecteurs(np.asarray(n_geo[start:end], dtype=np.float64))
+        t_v, b_v = _calculer_base_tangente(n_v)
+        th_c = np.asarray(theta_h_deg[start:end], dtype=np.float64)
+        ok_b = np.asarray(ok_base[start:end], dtype=bool)
+
+        ok_hs = ok_b & (th_c >= theta_h_min_deg)
+        use_hs = ok_hs.sum(axis=1) >= 4
+        ok = np.where(use_hs[:, None], ok_hs, ok_b)
+
+        lum = np.mean(np.maximum(rvb_c, 0.0), axis=-1)
+        y_norm = lum / E_c
+        nl = np.sum(l_c * n_v[:, None, :], axis=-1)
+        tl = np.sum(l_c * t_v[:, None, :], axis=-1)
+        bl = np.sum(l_c * b_v[:, None, :], axis=-1)
+
+        A = np.stack([nl, tl, bl], axis=-1)
+        w = ok.astype(np.float64)
+        suff = w.sum(axis=1) >= 4.0
+        sol = np.zeros((Kc, 3), dtype=np.float64)
+
+        for it in range(2):
+            Aw = A * w[:, :, None]
+            ATA = np.einsum("kli,klj->kij", Aw, A) + ridge
+            ATy = np.einsum("kli,kl->ki", Aw, y_norm)
+            ok_sys = suff & (np.abs(np.linalg.det(ATA)) > 1e-12)
+            if not ok_sys.any():
+                break
+            sol_it = np.zeros_like(sol)
+            sol_it[ok_sys] = np.linalg.solve(ATA[ok_sys], ATy[ok_sys, :, None])[..., 0]
+            sol = sol_it
+            if it == 0 and suff.any():
+                pred = np.einsum("kli,ki->kl", A, sol)
+                resid = y_norm - pred
+                med = np.zeros(Kc, dtype=np.float64)
+                med[suff] = np.nanmedian(np.where(ok[suff], np.abs(resid[suff]), np.nan), axis=1)
+                med = np.nan_to_num(med, nan=1e-3, posinf=1e-3, neginf=1e-3)
+                scale = np.maximum(1.4826 * med[:, None], 1e-4)
+                u = resid / scale
+                hw = np.where(
+                    u > 1.5,
+                    1.0 / (1.0 + (u - 1.5) ** 2),
+                    np.where(np.abs(u) <= 2.5, 1.0, 2.5 / np.maximum(np.abs(u), 1e-6)),
                 )
-            med = np.nan_to_num(med, nan=1e-3, posinf=1e-3, neginf=1e-3)
-            scale = np.maximum(1.4826 * med[:, None], 1e-4)
-            u = resid / scale
-            hw = np.where(u > 1.5, 1.0 / (1.0 + (u - 1.5) ** 2), np.where(np.abs(u) <= 2.5, 1.0, 2.5 / np.maximum(np.abs(u), 1e-6)))
-            w_t = ok.T.astype(np.float64) * hw
+                w = ok.astype(np.float64) * hw
 
-    a_est = sol[:, 0]
-    # Un pixel quasi-noir/metal pur n'a pas de composante lambertienne fiable pour estimer p, q
-    val_a = suffisant & (a_est > 0.04)
-    p_vals = np.zeros(n_px, dtype=np.float64)
-    q_vals = np.zeros(n_px, dtype=np.float64)
-    p_vals[val_a] = np.clip(sol[val_a, 1] / a_est[val_a], -1.5, 1.5)
-    q_vals[val_a] = np.clip(sol[val_a, 2] / a_est[val_a], -1.5, 1.5)
+        a_est = sol[:, 0]
+        pred_f = np.einsum("kli,ki->kl", A, sol)
+        res_f = np.where(ok, y_norm - pred_f, np.nan)
+        rms_f = np.zeros(Kc, dtype=np.float64)
+        if suff.any():
+            rms_f[suff] = np.sqrt(np.nanmean(res_f[suff] ** 2, axis=1))
+        rel_rms = rms_f / np.maximum(np.abs(a_est), 1e-4)
+        val_a = suff & (a_est > 0.04) & (rel_rms < 0.14)
 
-    p_map[ys, xs] = p_vals.astype(np.float32)
-    q_map[ys, xs] = q_vals.astype(np.float32)
-    mask_diff[ys, xs] = val_a
+        p_vals = np.zeros(Kc, dtype=np.float32)
+        q_vals = np.zeros(Kc, dtype=np.float32)
+        p_vals[val_a] = np.clip(sol[val_a, 1] / a_est[val_a], -1.5, 1.5).astype(np.float32)
+        q_vals[val_a] = np.clip(sol[val_a, 2] / a_est[val_a], -1.5, 1.5).astype(np.float32)
 
-    # Passe-haut pour supprimer la courbure macroscopique / derives lentes
-    m_f = mask_diff.astype(np.float64)
-    denom_s = ndimage.gaussian_filter(m_f, sigma=3.0)
+        hy_c = hy[start:end]
+        hx_c = hx[start:end]
+        p_map[hy_c, hx_c] = p_vals
+        q_map[hy_c, hx_c] = q_vals
+        mask_diff[hy_c, hx_c] = val_a
+
+    # Passe-haut erodé 1 px pour supprimer la courbure macro sans halo aux frontieres
+    m_core = ndimage.binary_erosion(mask_diff, iterations=1)
+    w_low = (m_core if m_core.sum() >= 4 else mask_diff).astype(np.float64)
+    denom_s = ndimage.gaussian_filter(w_low, sigma=3.0)
     ok_s = denom_s > 1e-5
     p_low = np.zeros((H, W), dtype=np.float64)
     q_low = np.zeros((H, W), dtype=np.float64)
-    p_low[ok_s] = ndimage.gaussian_filter(p_map.astype(np.float64) * m_f, sigma=3.0)[ok_s] / denom_s[ok_s]
-    q_low[ok_s] = ndimage.gaussian_filter(q_map.astype(np.float64) * m_f, sigma=3.0)[ok_s] / denom_s[ok_s]
-
+    p_low[ok_s] = ndimage.gaussian_filter(p_map.astype(np.float64) * w_low, sigma=3.0)[ok_s] / denom_s[ok_s]
+    q_low[ok_s] = ndimage.gaussian_filter(q_map.astype(np.float64) * w_low, sigma=3.0)[ok_s] / denom_s[ok_s]
     p_hp = np.where(mask_diff, p_map.astype(np.float64) - p_low, 0.0).astype(np.float32)
     q_hp = np.where(mask_diff, q_map.astype(np.float64) - q_low, 0.0).astype(np.float32)
     return p_hp, q_hp, mask_diff
@@ -379,30 +350,26 @@ def _extraire_relief_region(
 ) -> tuple[np.ndarray, float]:
     """Descripteurs O(2)-invariants de micro-relief 2,5D (spectre radial cycles/mm + tenseur structure + FFT)."""
     n_bandes = len(bandes_cycles_mm)
-    d_rel = n_bandes + 3  # bandes radiales + coherence + pic spectral + anisotropie angulaire
+    d_rel = n_bandes + 3
     feat = np.zeros(d_rel, dtype=np.float32)
-    n_px = int(m_patch.sum())
-    if n_px < 4:
+    if int(m_patch.sum()) < 4:
         return feat, 0.0
 
     pv = p_patch[m_patch].astype(np.float64)
     qv = q_patch[m_patch].astype(np.float64)
-
-    # Tenseur de structure robuste invariant O(2) sur (p, q) (immunise aux pixels de bordure isoles)
     p_c = pv - np.median(pv)
     q_c = qv - np.median(qv)
     p_mad = 1.4826 * float(np.median(np.abs(p_c)))
     q_mad = 1.4826 * float(np.median(np.abs(q_c)))
     trace_rob = p_mad * p_mad + q_mad * q_mad
-    # Ecrase les pixels aberrants isoles au-dela de 3.5*sigma tout en preservant le relief periodique
     if trace_rob > 1e-10:
         cap_p = max(3.5 * p_mad, 0.05)
         cap_q = max(3.5 * q_mad, 0.05)
         pv_r = np.clip(p_c, -cap_p, cap_p)
         qv_r = np.clip(q_c, -cap_q, cap_q)
     else:
-        pv_r = np.zeros_like(pv)
-        qv_r = np.zeros_like(qv)
+        return feat, 0.0
+
     j_pp = float(np.mean(pv_r * pv_r))
     j_qq = float(np.mean(qv_r * qv_r))
     j_pq = float(np.mean(pv_r * qv_r))
@@ -411,7 +378,6 @@ def _extraire_relief_region(
     lam1 = 0.5 * (trace + disc)
     lam2 = max(0.0, 0.5 * (trace - disc))
     energie_brute = float(np.sqrt(max(0.0, trace)))
-    # Shrinkage doux (soft-thresholding) sur le plancher de bruit calibre hors banc
     energie_nette = float(max(0.0, energie_brute - plancher_bruit_relief))
     if energie_nette <= 1e-6 or trace_rob <= (0.5 * plancher_bruit_relief) ** 2:
         return feat, 0.0
@@ -424,9 +390,7 @@ def _extraire_relief_region(
     nw = max(16, int(1 << int(np.ceil(np.log2(max(w, 16))))))
     p_z = np.zeros((nh, nw), dtype=np.float64)
     q_z = np.zeros((nh, nw), dtype=np.float64)
-    win_y = np.hanning(max(h, 2))
-    win_x = np.hanning(max(w, 2))
-    win = np.outer(win_y, win_x)
+    win = np.outer(np.hanning(max(h, 2)), np.hanning(max(w, 2)))
     m_f = m_patch.astype(np.float64) * win
     norm_w = float(np.sqrt(np.sum(m_f * m_f)))
     if norm_w <= 1e-9:
@@ -434,66 +398,51 @@ def _extraire_relief_region(
 
     p_z[:h, :w] = (p_patch.astype(np.float64) * m_f) / norm_w
     q_z[:h, :w] = (q_patch.astype(np.float64) * m_f) / norm_w
-    fft_p = np.fft.fftshift(np.fft.fft2(p_z))
-    fft_q = np.fft.fftshift(np.fft.fft2(q_z))
-    pwr = (np.abs(fft_p) ** 2 + np.abs(fft_q) ** 2) / float(nh * nw)
+    pwr = (np.abs(np.fft.fftshift(np.fft.fft2(p_z))) ** 2 + np.abs(np.fft.fftshift(np.fft.fft2(q_z))) ** 2) / float(nh * nw)
 
     fy = np.fft.fftshift(np.fft.fftfreq(nh, d=max(echelle_mm_px, 1e-5)))
     fx = np.fft.fftshift(np.fft.fftfreq(nw, d=max(echelle_mm_px, 1e-5)))
     FX, FY = np.meshgrid(fx, fy)
     freq_r = np.sqrt(FX * FX + FY * FY)
     angle = np.mod(np.arctan2(FY, FX), np.pi)
-
     f_nyq = 0.5 / max(echelle_mm_px, 1e-5)
+
     energies_b = np.zeros(n_bandes, dtype=np.float64)
     for b_idx, (f_lo, f_hi) in enumerate(bandes_cycles_mm):
-        # Si l'echelle est telle que la bande depasse Nyquist, on la laisse a 0 (strictement P8 cycles/mm)
         if f_lo >= f_nyq:
             continue
         sel = (freq_r >= f_lo) & (freq_r < min(f_hi, f_nyq))
         if sel.any():
-            val_b = float(np.mean(pwr[sel]))
             bruit_b = float(plancher_bandes[b_idx]) if b_idx < len(plancher_bandes) else 0.0
-            energies_b[b_idx] = max(0.0, val_b - bruit_b)
+            energies_b[b_idx] = max(0.0, float(np.mean(pwr[sel])) - bruit_b)
 
-    # Fallback normalise si les bandes physiques absolues tombent hors resolution (ex. image basse res)
     somme_b = float(energies_b.sum())
     if somme_b <= 1e-12 and energie_nette > 0.0:
-        # Bandes relatives a Nyquist [0.05..0.15, 0.15..0.3, 0.3..0.6, 0.6..1.0] * f_nyq
         fracs = ((0.05, 0.15), (0.15, 0.30), (0.30, 0.60), (0.60, 1.00))
         for b_idx in range(min(n_bandes, len(fracs))):
-            fl, fh = fracs[b_idx][0] * f_nyq, fracs[b_idx][1] * f_nyq
-            sel = (freq_r >= fl) & (freq_r < fh)
+            sel = (freq_r >= fracs[b_idx][0] * f_nyq) & (freq_r < fracs[b_idx][1] * f_nyq)
             if sel.any():
                 bruit_b = float(plancher_bandes[b_idx]) if b_idx < len(plancher_bandes) else 0.0
                 energies_b[b_idx] = max(0.0, float(np.mean(pwr[sel])) - bruit_b)
         somme_b = float(energies_b.sum())
-
     if somme_b > 1e-12:
         feat[:n_bandes] = (energies_b / somme_b).astype(np.float32)
 
-    # Energie directionnelle / periodicite FFT (O(2)-invariante)
     hf_mask = (freq_r >= 0.08 * f_nyq) & (freq_r <= 0.95 * f_nyq)
     if hf_mask.any():
         p_hf = pwr[hf_mask]
-        med_p = float(np.median(p_hf))
-        max_p = float(np.max(p_hf))
-        pic_ratio = float(np.tanh((max_p / max(med_p, 1e-12) - 1.0) / 8.0))
-        ang_hf = angle[hf_mask]
-        n_ang = 12
-        hist, _ = np.histogram(ang_hf, bins=n_ang, range=(0.0, np.pi), weights=p_hf)
+        pic_ratio = float(np.tanh((float(np.max(p_hf)) / max(float(np.median(p_hf)), 1e-12) - 1.0) / 8.0))
+        hist, _ = np.histogram(angle[hf_mask], bins=12, range=(0.0, np.pi), weights=p_hf)
         sh = float(hist.sum())
         if sh > 1e-12:
             pr = hist / sh
-            ent = -float(np.sum(pr * np.log(np.maximum(pr, 1e-12))))
-            aniso_ang = float(np.clip(1.0 - ent / np.log(float(n_ang)), 0.0, 1.0))
+            aniso_ang = float(np.clip(1.0 + float(np.sum(pr * np.log(np.maximum(pr, 1e-12)))) / np.log(12.0), 0.0, 1.0))
         else:
             aniso_ang = 0.0
     else:
         pic_ratio = 0.0
         aniso_ang = 0.0
 
-    # Shrinkage doux des ratios directionnels si l'energie nette est faible par rapport au bruit
     fiab_rel = float(np.clip(energie_nette / max(energie_brute, 1e-9), 0.0, 1.0))
     feat[n_bandes] = float(coherence * fiab_rel)
     feat[n_bandes + 1] = float(pic_ratio * fiab_rel)
@@ -501,415 +450,268 @@ def _extraire_relief_region(
     return feat, energie_nette
 
 
-def _sigmoid(x: float) -> float:
-    x_c = float(np.clip(x, -30.0, 30.0))
-    return 1.0 / (1.0 + float(np.exp(-x_c)))
-
-
-def _normaliser_chroma(rgb: np.ndarray) -> np.ndarray:
-    c = np.maximum(np.asarray(rgb, dtype=np.float64), 0.0)
-    s = float(c.sum())
-    if s <= 1e-12:
-        return np.array([1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0], dtype=np.float32)
-    return (c / s).astype(np.float32)
-
-
-def _projeter_orth_chunk(
-    y: np.ndarray,
-    g: np.ndarray,
-    w: np.ndarray,
-) -> np.ndarray:
-    """Projette y (L, C, ...) orthogonalement a span(g, 1) sous poids w (L, C), vectorise."""
-    sw = np.maximum(w.sum(axis=0), 1e-12)  # (C,)
-    extra = (None,) * (y.ndim - 2)
-    w_ex = w[(slice(None), slice(None)) + extra]
-    sw_ex = sw[(None, slice(None)) + extra]
-
-    y_mean = np.sum(w_ex * y, axis=0, keepdims=True) / sw_ex
-    y1 = y - y_mean
-    g_mean = np.sum(w * g, axis=0, keepdims=True) / sw[None, :]
-    g1 = g - g_mean
-    ng2 = np.sum(w * g1 * g1, axis=0)  # (C,)
-    g1_ex = g1[(slice(None), slice(None)) + extra]
-    coef = np.sum(w_ex * g1_ex * y1, axis=0, keepdims=True) / np.maximum(ng2, 1e-12)[(None, slice(None)) + extra]
-    actif = (ng2 > 1e-12)[(None, slice(None)) + extra]
-    return np.where(actif, y1 - coef * g1_ex, y1)
-
-
-def _estimer_albedo_lum_robuste_chunk(
-    img_c: np.ndarray,
-    g_c: np.ndarray,
-    ok_c: np.ndarray,
-    n_iter: int = 3,
-) -> np.ndarray:
-    """Estime la luminance d'albedo diffus robuste (C,) par chunk via IRLS asymetrique."""
-    lum = np.mean(np.maximum(img_c, 0.0), axis=-1)  # (L, C)
-    ratios = np.where(ok_c & (g_c > 1e-5), lum / np.maximum(g_c, 1e-6), np.nan)
-    has_ok = np.any(ok_c & (g_c > 1e-5), axis=0)
-    a_lum = np.zeros(img_c.shape[1], dtype=np.float64)
-    if not has_ok.any():
-        return a_lum
-    a_lum[has_ok] = np.nanpercentile(ratios[:, has_ok], 40.0, axis=0)
-    g_med = np.zeros(img_c.shape[1], dtype=np.float64)
-    g_med[has_ok] = np.nanmedian(np.where(ok_c[:, has_ok], g_c[:, has_ok], np.nan), axis=0)
-
-    ok_f = ok_c.astype(np.float64)
-    for _ in range(max(1, n_iter)):
-        resid = lum - a_lum[None, :] * g_c
-        res_m = np.where(ok_c, resid, np.nan)
-        r_med = np.zeros(img_c.shape[1], dtype=np.float64)
-        mad = np.zeros(img_c.shape[1], dtype=np.float64)
-        r_med[has_ok] = np.nanmedian(res_m[:, has_ok], axis=0)
-        mad[has_ok] = np.nanmedian(np.abs(res_m[:, has_ok] - r_med[None, has_ok]), axis=0)
-        echelle = np.maximum(1.4826 * mad, np.maximum(0.05 * np.abs(a_lum) * g_med, 1e-5))
-        u = resid / echelle[None, :]
-        poids_h = np.where(
-            u > 1.5,
-            1.0 / (1.0 + (u - 1.5) ** 2),
-            np.where(np.abs(u) <= 2.5, 1.0, 2.5 / np.maximum(np.abs(u), 1e-6)),
-        )
-        w_it = ok_f * poids_h
-        denom = np.sum(w_it * g_c * g_c, axis=0)
-        upd = has_ok & (denom > 1e-12)
-        a_lum[upd] = np.maximum(0.0, np.sum(w_it[:, upd] * g_c[:, upd] * lum[:, upd], axis=0) / denom[upd])
-    return a_lum
-
-
-def _agrementer_accumulateurs_region(
-    obs: ObservationVue,
-    decoupage: ResultatDecoupage,
-    cfg: ConfigDescripteurs,
-    acc_ata: np.ndarray,
-    acc_aty_lum: np.ndarray,
-    acc_y2_lum: np.ndarray,
-    acc_a_lum_sum: np.ndarray,
-    acc_n_obs: np.ndarray,
-    acc_occ_sum: np.ndarray,
-    acc_graz_sum: np.ndarray,
-    acc_th_bins: np.ndarray,
-    acc_px_count: np.ndarray,
-    acc_diag_l: np.ndarray,
-    acc_relief_sum: np.ndarray,
-    acc_relief_e_sum: np.ndarray,
-    acc_relief_w: np.ndarray,
-    chunk_pixels: int = 4096,
-) -> None:
-    """Accumule les statistiques suffisantes Frisch-Waugh-Lovell d'une vue par chunks vectorises."""
-    images = np.asarray(obs.images, dtype=np.float64)
-    if images.ndim != 4 or images.shape[-1] != 3:
-        raise ValueError(f"images doit etre (L, H, W, 3), recu {images.shape}")
-    L, H, W, _ = images.shape
-    masque = np.asarray(obs.masque, dtype=bool) & np.asarray(decoupage.masque, dtype=bool)
-    reg_map = np.asarray(decoupage.labels_regions, dtype=np.int32)
-    normales = np.asarray(obs.normales, dtype=np.float64)
-
-    if obs.valides_led is None:
-        valides_led = np.ones(L, dtype=bool)
-    else:
-        valides_led = np.asarray(obs.valides_led, dtype=bool)
-        if valides_led.shape != (L,):
-            raise ValueError(f"valides_led doit etre ({L},), recu {valides_led.shape}")
-
-    if obs.irradiances is None:
-        irradiances = np.ones((L,), dtype=np.float64)
-    else:
-        irradiances = np.asarray(obs.irradiances, dtype=np.float64)
-
-    if obs.visibilite is None:
-        visibilite = np.ones((L, H, W), dtype=bool)
-    else:
-        visibilite = np.asarray(obs.visibilite, dtype=bool)
-
-    if obs.echelle_mm_par_px is None:
-        echelle_mm_px = _estimer_echelle_mm_par_px(obs.positions_3d, masque)
-    elif np.ndim(obs.echelle_mm_par_px) == 0:
-        echelle_mm_px = float(obs.echelle_mm_par_px)
-    else:
-        ech_arr = np.asarray(obs.echelle_mm_par_px, dtype=np.float64)
-        vals = ech_arr[masque & np.isfinite(ech_arr) & (ech_arr > 1e-6)]
-        echelle_mm_px = float(np.median(vals)) if vals.size else 1.0
-
-    # Micro-relief 2,5D sans albedo sur la vue courante (hors reflet theta_h >= 25 deg)
-    p_hp, q_hp, mask_diff = _estimer_micro_pentes_sans_albedo(
-        images=images,
-        masque=masque,
-        normales=normales,
-        dirs_led=np.asarray(obs.dirs_led, dtype=np.float64),
-        dirs_vue=np.asarray(obs.dirs_vue, dtype=np.float64),
-        irradiances=irradiances,
-        visibilite=visibilite,
-        valides_led=valides_led,
-        cos_min=cfg.cos_min,
-        seuil_sat=cfg.seuil_saturation,
-    )
-
-    R = decoupage.n_regions
-    slices = ndimage.find_objects(np.where(reg_map >= 0, reg_map + 1, 0))
-    for r in range(R):
-        sl = slices[r] if r < len(slices) else None
-        if sl is None:
-            continue
-        sub_m = (reg_map[sl] == r) & mask_diff[sl]
-        if sub_m.sum() >= 4:
-            feat_r, e_r = _extraire_relief_region(
-                p_patch=p_hp[sl],
-                q_patch=q_hp[sl],
-                m_patch=sub_m,
-                echelle_mm_px=echelle_mm_px,
-                bandes_cycles_mm=cfg.bandes_cycles_mm,
-                plancher_bruit_relief=cfg.plancher_bruit_relief,
-                plancher_bandes=cfg.plancher_bandes_relief,
-            )
-            w_r = float(sub_m.sum())
-            acc_relief_sum[r] += w_r * feat_r
-            acc_relief_e_sum[r] += w_r * e_r
-            acc_relief_w[r] += w_r
-
-    # Traitement vectorise par chunks de pixels (faible empreinte RAM sur d4)
-    ys, xs = np.nonzero(masque & (reg_map >= 0) & (reg_map < R))
-    n_tot = ys.size
-    if n_tot == 0:
-        return
-
-    dirs_v = np.asarray(obs.dirs_vue, dtype=np.float64)
-    dirs_l = np.asarray(obs.dirs_led, dtype=np.float64)
-    n_valid_led = max(1, int(valides_led.sum()))
-
-    for start in range(0, n_tot, chunk_pixels):
-        end = min(start + chunk_pixels, n_tot)
-        yc = ys[start:end]
-        xc = xs[start:end]
-        C = end - start
-        regs_c = reg_map[yc, xc]
-
-        n_c = _normaliser_vecteurs(normales[yc, xc])  # (C, 3)
-        if dirs_v.ndim == 1:
-            v_c = _normaliser_vecteurs(np.broadcast_to(dirs_v[None, :], (C, 3)))
-        else:
-            v_c = _normaliser_vecteurs(dirs_v[yc, xc])
-        if dirs_l.ndim == 2:
-            l_c = _normaliser_vecteurs(dirs_l)[:, None, :]  # (L, 1, 3)
-        else:
-            l_c = _normaliser_vecteurs(dirs_l[:, yc, xc, :])  # (L, C, 3)
-        if irradiances.ndim == 1:
-            irr_c = np.maximum(irradiances[:, None], 1e-6)
-        else:
-            irr_c = np.maximum(irradiances[:, yc, xc], 1e-6)
-
-        vis_c = visibilite[:, yc, xc] if visibilite.ndim == 3 else np.ones((L, C), dtype=bool)
-        img_c = images[:, yc, xc, :]  # (L, C, 3)
-
-        nl = np.sum(l_c * n_c[None, :, :], axis=-1)
-        nv = np.sum(v_c * n_c, axis=-1)[None, :]
-        h_vec = _normaliser_vecteurs(l_c + v_c[None, :, :])
-        cos_th = np.clip(np.sum(h_vec * n_c[None, :, :], axis=-1), 0.0, 1.0)
-        cos_td = np.clip(np.sum(h_vec * l_c, axis=-1), 0.0, 1.0)
-        theta_h = np.arccos(cos_th)
-
-        sat_c = np.max(img_c, axis=-1) >= cfg.seuil_saturation
-        fin_c = np.all(np.isfinite(img_c), axis=-1)
-        ok_c = (
-            valides_led[:, None]
-            & vis_c
-            & fin_c
-            & (~sat_c)
-            & (nl > cfg.cos_min)
-            & (nv > cfg.cos_min)
-        )
-        graz_c = valides_led[:, None] & ((nl < 0.25) | (nv < 0.25))
-        occ_c = valides_led[:, None] & (~vis_c)
-
-        np.add.at(acc_px_count, regs_c, 1)
-        np.add.at(acc_occ_sum, regs_c, occ_c.sum(axis=0).astype(np.float64) / float(n_valid_led))
-        np.add.at(acc_graz_sum, regs_c, graz_c.sum(axis=0).astype(np.float64) / float(n_valid_led))
-
-        n_ok_c = ok_c.sum(axis=0)
-        val_px = n_ok_c >= 3
-        if not val_px.any():
-            continue
-
-        # Couverture angulaire en theta_h (100 % P8)
-        bins_c = np.clip((theta_h / (0.5 * np.pi) * cfg.n_bins_theta_h).astype(int), 0, cfg.n_bins_theta_h - 1)
-        ok_l, ok_p = np.nonzero(ok_c & val_px[None, :])
-        np.add.at(acc_th_bins, (regs_c[ok_p], bins_c[ok_l, ok_p]), 1)
-
-        # Sous-selection des pixels ayant >= 3 LED valides
-        regs_v = regs_c[val_px]
-        img_v = img_c[:, val_px, :]
-        ok_v = ok_c[:, val_px]
-        w_v = ok_v.astype(np.float64)
-        g_v = irr_c[:, val_px] * np.maximum(nl[:, val_px], 0.0) if irr_c.shape[1] > 1 else irr_c * np.maximum(nl[:, val_px], 0.0)
-        nv_v = np.broadcast_to(nv[:, val_px], nl[:, val_px].shape)
-        irr_v = irr_c[:, val_px] if irr_c.shape[1] > 1 else irr_c
-        base_v = irr_v[..., None] * _evaluer_base_ggx(nl[:, val_px], nv_v, cos_th[:, val_px], cos_td[:, val_px], cfg.alphas_ggx)
-
-        # 1) Albedo diffus robuste par pixel (pour le ratio metallique / diffus)
-        a_lum_v = _estimer_albedo_lum_robuste_chunk(img_v, g_v, ok_v, n_iter=cfg.n_iter_irls)
-        np.add.at(acc_a_lum_sum, regs_v, a_lum_v)
-        np.add.at(acc_n_obs, regs_v, n_ok_c[val_px])
-
-        # 2) Projection orthogonale exacte Frisch-Waugh-Lovell contre span(g, 1) par pixel et par canal
-        tilde_rgb = _projeter_orth_chunk(img_v, g_v, w_v)  # (L, Cv, 3)
-        tilde_lum = np.mean(tilde_rgb, axis=-1)  # (L, Cv)
-        tilde_phi = _projeter_orth_chunk(base_v, g_v, w_v)  # (L, Cv, B)
-
-        # 3) Accumulation exacte des equations normales par region
-        tp_w = tilde_phi * w_v[..., None]
-        ata_v = np.einsum("lci,lcj->cij", tp_w, tilde_phi)
-        aty_v = np.einsum("lci,lc->ci", tp_w, tilde_lum)
-        y2_v = np.sum(w_v * tilde_lum * tilde_lum, axis=0)
-        diag_v = np.einsum("lci,lck->cik", tp_w, tilde_rgb)
-
-        np.add.at(acc_ata, regs_v, ata_v)
-        np.add.at(acc_aty_lum, regs_v, aty_v)
-        np.add.at(acc_y2_lum, regs_v, y2_v)
-        np.add.at(acc_diag_l, regs_v, diag_v)
-
-
-@dataclass
-class AccumulateurDescripteurs:
-    """Accumulateurs de statistiques suffisantes Frisch-Waugh-Lovell pour streaming multi-vues (faible RAM)."""
-
-    n_regions: int
-    cfg: ConfigDescripteurs
-    acc_ata: np.ndarray
-    acc_aty_lum: np.ndarray
-    acc_y2_lum: np.ndarray
-    acc_diag_l: np.ndarray
-    acc_a_lum_sum: np.ndarray
-    acc_n_obs: np.ndarray
-    acc_occ_sum: np.ndarray
-    acc_graz_sum: np.ndarray
-    acc_th_bins: np.ndarray
-    acc_px_count: np.ndarray
-    acc_relief_sum: np.ndarray
-    acc_relief_e_sum: np.ndarray
-    acc_relief_w: np.ndarray
-    n_vues: int = 0
-
-
 def creer_accumulateurs_descripteurs(
     decoupage: ResultatDecoupage,
     config: ConfigDescripteurs | None = None,
 ) -> AccumulateurDescripteurs:
-    """Initialise les accumulateurs compacts (par region uniquement, zero copie dense par vue)."""
+    """Initialise les accumulateurs compacts E002 (par region uniquement)."""
     cfg = config if config is not None else ConfigDescripteurs()
     R = int(decoupage.n_regions)
-    B = len(cfg.alphas_ggx) + 1
+    B = len(cfg.bin_w)
     D_rel = len(cfg.bandes_cycles_mm) + 3
+    mean_dg, dg_edges, surf_comp = _calculer_geometrie_plis(decoupage)
     return AccumulateurDescripteurs(
         n_regions=R,
         cfg=cfg,
-        acc_ata=np.zeros((R, B, B), dtype=np.float64),
-        acc_aty_lum=np.zeros((R, B), dtype=np.float64),
-        acc_y2_lum=np.zeros((R,), dtype=np.float64),
-        acc_diag_l=np.zeros((R, B, 3), dtype=np.float64),
-        acc_a_lum_sum=np.zeros((R,), dtype=np.float64),
-        acc_n_obs=np.zeros((R,), dtype=np.int64),
-        acc_occ_sum=np.zeros((R,), dtype=np.float64),
-        acc_graz_sum=np.zeros((R,), dtype=np.float64),
-        acc_th_bins=np.zeros((R, cfg.n_bins_theta_h), dtype=np.int64),
-        acc_px_count=np.zeros((R,), dtype=np.int64),
+        cnt=np.zeros((R, B), dtype=np.int64),
+        s1=np.zeros((R, B), dtype=np.float64),
+        s2=np.zeros((R, B), dtype=np.float64),
+        ccnt=np.zeros((R,), dtype=np.int64),
+        cs1=np.zeros((R, 3), dtype=np.float64),
+        cs2=np.zeros((R, 3), dtype=np.float64),
+        c_sat_cnt=np.zeros((R,), dtype=np.int64),
+        c_tot_b6=np.zeros((R,), dtype=np.int64),
+        c_led_sets=[set() for _ in range(R)],
+        illum_sum=np.zeros((3,), dtype=np.float64),
+        illum_cnt=0,
         acc_relief_sum=np.zeros((R, D_rel), dtype=np.float64),
         acc_relief_e_sum=np.zeros((R,), dtype=np.float64),
         acc_relief_w=np.zeros((R,), dtype=np.float64),
+        acc_px_count=np.zeros((R,), dtype=np.int64),
+        acc_occ_sum=np.zeros((R,), dtype=np.float64),
+        acc_graz_sum=np.zeros((R,), dtype=np.float64),
+        acc_spec_rms_sum=np.zeros((R,), dtype=np.float64),
+        acc_spec_rms_cnt=np.zeros((R,), dtype=np.int64),
+        mean_dg=mean_dg,
+        dg_edges=dg_edges,
+        surf_comp=surf_comp,
         n_vues=0,
     )
 
 
-def _estimer_micro_pentes_compact(
-    rvb: np.ndarray,
-    E: np.ndarray,
-    l_dirs: np.ndarray,
-    n_geo: np.ndarray,
-    theta_h_rad: np.ndarray,
-    ok_base: np.ndarray,
-    masque_shape: tuple[int, int],
-    hy: np.ndarray,
-    hx: np.ndarray,
-    theta_h_min_rad: float = np.deg2rad(25.0),
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Micro-pentes tangentielles (p, q) sans albedo sur tableau compact (K, L, 3), faible RAM."""
-    H, W = masque_shape
-    p_map = np.zeros((H, W), dtype=np.float32)
-    q_map = np.zeros((H, W), dtype=np.float32)
-    mask_diff = np.zeros((H, W), dtype=bool)
-    K, L, _ = rvb.shape
-    if K == 0 or L < 4:
-        return p_map, q_map, mask_diff
+def _estimer_diffus_et_exces_chunk(
+    rvb_c: np.ndarray,
+    E_c: np.ndarray,
+    nl_c: np.ndarray,
+    nv_c: np.ndarray,
+    th_deg_c: np.ndarray,
+    td_cos_c: np.ndarray,
+    valid_geom_c: np.ndarray,
+    sat_prof_c: np.ndarray,
+    cfg: ConfigDescripteurs,
+    c_illum: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Calcule (rho_dir, exc, g_lum, bin_idx) par pixel et LED (soustraction hors reflet >= 25 deg).
 
-    n_v = _normaliser_vecteurs(n_geo)
-    t_v, b_v = _calculer_base_tangente(n_v)
+    Args:
+        rvb_c: (C, L, 3) float64 lineaire apres soustraction noir.
+        E_c: (C, L) float64 irradiance LED.
+        nl_c: (C, L) float64 cos(n, l).
+        nv_c: (C, 1) float64 cos(n, v).
+        th_deg_c: (C, L) float64 theta_h en degres.
+        td_cos_c: (C, L) float64 cos(theta_d).
+        valid_geom_c: (C, L) bool (non occulte, non exclu, fini, nl >= nl_min, nv >= nv_min).
+        sat_prof_c: (C, L) bool (sature >= seuil_saturation).
 
-    ok_hs = ok_base & (theta_h_rad >= theta_h_min_rad)
-    use_hs = ok_hs.sum(axis=1) >= 4
-    ok = np.where(use_hs[:, None], ok_hs, ok_base)
+    Returns:
+        rho_dir: (C, 3) float64 albedo diffus estime hors reflet (en unites `R_obs`).
+        exc: (C, L, 3) float64 exces speculaire compense par raccourcissement `nv_eff`.
+        g_lum: (C, L) float64 exces comprime par genou capteur `log1p(clip(exc_lum,0,cap)/knee)`.
+        bin_idx: (C, L) int32 indice de tranche `0..B-1`, ou `-1` hors tranches.
+    """
+    C, L, _ = rvb_c.shape
+    E_safe = np.maximum(E_c, 1e-6)
+    # `R_obs` reste symetrique en RVB pour que `g_lum` soit strictement invariant aux permutations `iso`
+    R_obs = rvb_c / E_safe[..., None]
 
-    lum = np.mean(np.maximum(rvb, 0.0), axis=-1)
-    y_norm = lum / np.maximum(E, 1e-6)
-    nl = np.sum(l_dirs * n_v[:, None, :], axis=-1)
-    tl = np.sum(l_dirs * t_v[:, None, :], axis=-1)
-    bl = np.sum(l_dirs * b_v[:, None, :], axis=-1)
+    # LEDs utilisables pour estimer le diffus hors reflet
+    ok_d = valid_geom_c & (~sat_prof_c)
+    ok_hs = ok_d & (th_deg_c >= cfg.theta_h_diff_deg)
+    has_hs = ok_hs.sum(axis=1) >= 2
 
-    A = np.stack([nl, tl, bl], axis=-1)  # (K, L, 3)
-    w = ok.astype(np.float64)
-    suff = w.sum(axis=1) >= 4.0
-    ridge = np.eye(3, dtype=np.float64)[None, :, :] * 1e-4
-    sol = np.zeros((K, 3), dtype=np.float64)
+    # Repli propre V=1 : moitie des LED valides les plus eloignees du reflet miroir
+    w_d = np.where(ok_hs, np.sqrt(np.maximum(nl_c, 0.0)), 0.0)
+    need_fb = (~has_hs) & (ok_d.sum(axis=1) >= 2)
+    if need_fb.any():
+        th_masked = np.where(ok_d[need_fb], th_deg_c[need_fb], -1.0)
+        med_th = np.nanmedian(np.where(ok_d[need_fb], th_deg_c[need_fb], np.nan), axis=1)
+        med_th = np.nan_to_num(med_th, nan=0.0)
+        fb_mask = ok_d[need_fb] & (th_masked >= med_th[:, None])
+        w_d[need_fb] = np.where(fb_mask, np.sqrt(np.maximum(nl_c[need_fb], 0.0)), 0.0)
 
-    for it in range(2):
-        Aw = A * w[:, :, None]
-        ATA = np.einsum("kli,klj->kij", Aw, A) + ridge
-        ATy = np.einsum("kli,kl->ki", Aw, y_norm)
-        ok_sys = suff & (np.abs(np.linalg.det(ATA)) > 1e-12)
-        if not ok_sys.any():
-            break
-        sol_it = np.zeros_like(sol)
-        sol_it[ok_sys] = np.linalg.solve(ATA[ok_sys], ATy[ok_sys, :, None])[..., 0]
-        sol = sol_it
-        if it == 0 and suff.any():
-            pred = np.einsum("kli,ki->kl", A, sol)
-            resid = y_norm - pred
-            med = np.zeros(K, dtype=np.float64)
-            med[suff] = np.nanmedian(np.where(ok[suff], np.abs(resid[suff]), np.nan), axis=1)
-            med = np.nan_to_num(med, nan=1e-3, posinf=1e-3, neginf=1e-3)
-            scale = np.maximum(1.4826 * med[:, None], 1e-4)
-            u = resid / scale
-            hw = np.where(u > 1.5, 1.0 / (1.0 + (u - 1.5) ** 2), np.where(np.abs(u) <= 2.5, 1.0, 2.5 / np.maximum(np.abs(u), 1e-6)))
-            w = ok.astype(np.float64) * hw
+    # Si encore < 2 LED (ex. zone quasi-totalement saturee), prend toutes les LED non saturees
+    still_empty = (w_d.sum(axis=1) <= 1e-9) & (ok_d.sum(axis=1) >= 1)
+    if still_empty.any():
+        w_d[still_empty] = np.where(ok_d[still_empty], np.sqrt(np.maximum(nl_c[still_empty], 0.0)), 0.0)
 
-    a_est = sol[:, 0]
-    # Rejette les metaux purs (a_est <= 0.04) et les pixels mal expliques (bordures / fuites speculaires)
-    pred_f = np.einsum("kli,ki->kl", A, sol)
-    res_f = np.where(ok, y_norm - pred_f, np.nan)
-    rms_f = np.zeros(K, dtype=np.float64)
-    if suff.any():
-        rms_f[suff] = np.sqrt(np.nanmean(res_f[suff] ** 2, axis=1))
-    rel_rms = rms_f / np.maximum(np.abs(a_est), 1e-4)
-    val_a = suff & (a_est > 0.04) & (rel_rms < 0.12)
-    p_vals = np.zeros(K, dtype=np.float64)
-    q_vals = np.zeros(K, dtype=np.float64)
-    p_vals[val_a] = np.clip(sol[val_a, 1] / a_est[val_a], -1.5, 1.5)
-    q_vals[val_a] = np.clip(sol[val_a, 2] / a_est[val_a], -1.5, 1.5)
+    w2 = w_d * w_d
+    denom = np.sum(w2 * nl_c * nl_c, axis=1)  # (C,)
+    num = np.sum((w2 * nl_c)[..., None] * R_obs, axis=1)  # (C, 3)
+    rho_dir = np.zeros((C, 3), dtype=np.float64)
+    ok_rho = denom > 1e-12
+    rho_dir[ok_rho] = np.maximum(0.0, num[ok_rho] / denom[ok_rho, None])
 
-    p_map[hy, hx] = p_vals.astype(np.float32)
-    q_map[hy, hx] = q_vals.astype(np.float32)
-    mask_diff[hy, hx] = val_a
+    # Exces speculaire compense en raccourcissement (nv_eff)
+    nv_eff = 0.5 + 0.5 * np.clip(nv_c, 0.0, 1.0)  # (C, 1)
+    exc = (R_obs - rho_dir[:, None, :] * nl_c[..., None]) * nv_eff[..., None]
 
-    # Passe-haut erodé (evite le halo gaussien des pixels de frontiere/metal vers le voisinage plat)
-    m_f = mask_diff.astype(np.float64)
-    # Erode 1 px pour le noyau basse frequence uniquement (si possible) afin de couper les halos de bordure
-    m_core = ndimage.binary_erosion(mask_diff, iterations=1)
-    w_low = (m_core if m_core.sum() >= 4 else mask_diff).astype(np.float64)
-    denom_s = ndimage.gaussian_filter(w_low, sigma=3.0)
-    ok_s = denom_s > 1e-5
-    p_low = np.zeros((H, W), dtype=np.float64)
-    q_low = np.zeros((H, W), dtype=np.float64)
-    p_low[ok_s] = ndimage.gaussian_filter(p_map.astype(np.float64) * w_low, sigma=3.0)[ok_s] / denom_s[ok_s]
-    q_low[ok_s] = ndimage.gaussian_filter(q_map.astype(np.float64) * w_low, sigma=3.0)[ok_s] / denom_s[ok_s]
-    p_hp = np.where(mask_diff, p_map.astype(np.float64) - p_low, 0.0).astype(np.float32)
-    q_hp = np.where(mask_diff, q_map.astype(np.float64) - q_low, 0.0).astype(np.float32)
-    return p_hp, q_hp, mask_diff
+    # Borne inferieure propre pour les pixels satures (ne jette pas les pics de reflet)
+    if sat_prof_c.any():
+        sat_floor = float(cfg.seuil_saturation) / E_safe[..., None]
+        exc_sat = (sat_floor - rho_dir[:, None, :] * nl_c[..., None]) * nv_eff[..., None]
+        exc = np.where(sat_prof_c[..., None], np.maximum(exc, exc_sat), exc)
+
+    exc_lum = np.clip(np.mean(exc, axis=-1), 0.0, float(cfg.exc_cap))
+    g_lum = np.log1p(exc_lum / float(cfg.knee_scale))
+
+    edges = np.asarray(cfg.edges_theta_h_deg, dtype=np.float64)
+    B = len(cfg.bin_w)
+    bin_idx = np.searchsorted(edges, th_deg_c, side="right").astype(np.int32) - 1
+    in_range = (
+        valid_geom_c
+        & (td_cos_c >= cfg.cos_td_min)
+        & (th_deg_c >= edges[0])
+        & (th_deg_c < edges[-1])
+        & (bin_idx >= 0)
+        & (bin_idx < B)
+    )
+    bin_idx = np.where(in_range, bin_idx, -1)
+    return rho_dir, exc, g_lum, bin_idx
+
+
+def _accumuler_bloc_compact(
+    accum: AccumulateurDescripteurs,
+    regs_all: np.ndarray,
+    rvb_raw: np.ndarray,
+    E_all: np.ndarray,
+    nl_all: np.ndarray,
+    nv_all: np.ndarray,
+    th_deg_all: np.ndarray,
+    td_cos_all: np.ndarray,
+    drap: np.ndarray,
+    led_ids: np.ndarray,
+    chunk_pixels: int = 4096,
+) -> None:
+    """Accumule un bloc compact (K, L, 3) dans les tranches theta_h et Q14."""
+    cfg = accum.cfg
+    R = accum.n_regions
+    B = len(cfg.bin_w)
+    c_illum = np.maximum(np.asarray(cfg.c_illum_rig, dtype=np.float64), 1e-4)
+
+    flag_ombre = 1
+    flag_nl_neg = 2
+    flag_sat = 4
+    flag_excl = 8
+
+    in_reg = (regs_all >= 0) & (regs_all < R)
+    idx_actifs = np.nonzero(in_reg)[0]
+    if idx_actifs.size == 0:
+        return
+
+    for start in range(0, idx_actifs.size, chunk_pixels):
+        sel = idx_actifs[start : start + chunk_pixels]
+        regs_c = regs_all[sel]
+        rvb_c = np.asarray(rvb_raw[sel], dtype=np.float64)
+        E_c = np.asarray(E_all[sel], dtype=np.float64)
+        nl_c = np.asarray(nl_all[sel], dtype=np.float64)
+        nv_c = np.asarray(nv_all[sel], dtype=np.float64)[:, None]
+        th_c = np.asarray(th_deg_all[sel], dtype=np.float64)
+        td_c = np.asarray(td_cos_all[sel], dtype=np.float64)
+        drap_c = np.asarray(drap[sel], dtype=np.uint8)
+
+        excl_c = (drap_c & flag_excl) != 0
+        val_led_c = ~excl_c
+        occ_c = val_led_c & ((drap_c & flag_ombre) != 0)
+        graz_c = val_led_c & ((nl_c < cfg.nl_min) | (nv_c < cfg.nv_min))
+        fin_c = np.all(np.isfinite(rvb_c), axis=-1) & np.isfinite(E_c) & (E_c > 1e-6)
+        i_max = np.max(rvb_c, axis=-1)
+        sat_prof_c = ((drap_c & flag_sat) != 0) | (i_max >= cfg.seuil_saturation)
+        sat_q14_c = ((drap_c & flag_sat) != 0) | (i_max >= cfg.seuil_sat_q14)
+
+        valid_geom_c = (
+            val_led_c
+            & ((drap_c & (flag_ombre | flag_nl_neg)) == 0)
+            & fin_c
+            & (nl_c >= cfg.nl_min)
+            & (nv_c >= cfg.nv_min)
+        )
+
+        n_vl = np.maximum(val_led_c.sum(axis=1), 1).astype(np.float64)
+        np.add.at(accum.acc_px_count, regs_c, 1)
+        np.add.at(accum.acc_occ_sum, regs_c, occ_c.sum(axis=1).astype(np.float64) / n_vl)
+        np.add.at(accum.acc_graz_sum, regs_c, graz_c.sum(axis=1).astype(np.float64) / n_vl)
+
+        rho_dir, exc, g_lum, bin_idx = _estimer_diffus_et_exces_chunk(
+            rvb_c=rvb_c,
+            E_c=E_c,
+            nl_c=nl_c,
+            nv_c=nv_c,
+            th_deg_c=th_c,
+            td_cos_c=td_c,
+            valid_geom_c=valid_geom_c,
+            sat_prof_c=sat_prof_c,
+            cfg=cfg,
+            c_illum=c_illum,
+        )
+
+        # Accumulation (cnt, s1, s2) sur les tranches theta_h valides
+        ok_p, ok_l = np.nonzero(bin_idx >= 0)
+        if ok_p.size > 0:
+            rr = regs_c[ok_p]
+            bb = bin_idx[ok_p, ok_l]
+            gv = g_lum[ok_p, ok_l]
+            np.add.at(accum.cnt, (rr, bb), 1)
+            np.add.at(accum.s1, (rr, bb), gv)
+            np.add.at(accum.s2, (rr, bb), gv * gv)
+
+            # RMS du residu speculaire (pour plancher_bruit_spec hors banc sur rock/lambertian)
+            exc_l_raw = np.mean(exc[ok_p, ok_l], axis=-1)
+            np.add.at(accum.acc_spec_rms_sum, rr, exc_l_raw * exc_l_raw)
+            np.add.at(accum.acc_spec_rms_cnt, rr, 1)
+
+            # Suivi du taux de saturation dans les tranches speculaires b < 6 (theta_h < 22 deg)
+            m_b6 = bb < 6
+            if m_b6.any():
+                rr6 = rr[m_b6]
+                ll6 = ok_l[m_b6]
+                pp6 = ok_p[m_b6]
+                np.add.at(accum.c_tot_b6, rr6, 1)
+                sat6 = sat_q14_c[pp6, ll6]
+                if sat6.any():
+                    np.add.at(accum.c_sat_cnt, rr6[sat6], 1)
+
+                # Chromaticite speculaire Q14 strictement non saturee (ZERO gating sur a_lum!)
+                exc6 = exc[pp6, ll6]
+                exc_lum6 = np.mean(exc6, axis=-1)
+                rho_lum6 = np.mean(rho_dir[pp6], axis=-1)
+                # Accumulation separee de l'exces speculaire pur (sans diffus) pour calibrer `c_illum_rig`
+                ill_ok = (~sat6) & (bb[m_b6] < 5) & (exc_lum6 > 0.35)
+                if ill_ok.any():
+                    ex_ill = np.maximum(exc6[ill_ok], 0.0)
+                    ex_n = ex_ill / np.maximum(np.mean(ex_ill, axis=-1, keepdims=True), 1e-6)
+                    accum.illum_sum += np.sum(ex_n, axis=0)
+                    accum.illum_cnt += int(ex_n.shape[0])
+                q14_ok = (
+                    (~sat6)
+                    & (exc_lum6 < Q14_EXC_MAX)
+                    & (exc_lum6 > np.maximum(Q14_EXC_MIN, Q14_DIFF_RATIO * rho_lum6))
+                )
+                if q14_ok.any():
+                    rrq = rr6[q14_ok]
+                    llq = ll6[q14_ok]
+                    # Neutralise l'illuminant rig figé hors banc uniquement pour la chromaticite Q14
+                    ex_pos = np.maximum(exc6[q14_ok] / c_illum[None, :], 0.0)
+                    ex_m = np.mean(ex_pos, axis=-1, keepdims=True)
+                    chroma_v = np.log((ex_pos + 0.015) / (ex_m + 0.015))
+                    np.add.at(accum.ccnt, rrq, 1)
+                    np.add.at(accum.cs1, rrq, chroma_v)
+                    np.add.at(accum.cs2, rrq, chroma_v * chroma_v)
+                    # Compteur de LED distinctes (garde de coherence multi-LED)
+                    lids_q = led_ids[llq] if led_ids.ndim == 1 else llq
+                    for r_u, lid_u in zip(rrq.tolist(), lids_q.tolist()):
+                        s_r = accum.c_led_sets[r_u]
+                        if len(s_r) < 8:
+                            s_r.add(int(lid_u))
 
 
 def accumuler_depuis_tab_pose(
@@ -923,10 +725,7 @@ def accumuler_depuis_tab_pose(
     pas_mm: float = 0.5,
     chunk_pixels: int = 4096,
 ) -> None:
-    """Accumule une vue issue de `io_scene.mesures_pose_depuis_pile` sans copie dense (L, H, W, 3).
-
-    Compatible avec `V=1` et `V=8` sur `d4` (faible empreinte RAM meme sur `s09`/`s10`).
-    """
+    """Accumule une vue issue de `io_scene.mesures_pose_depuis_pile` (faible RAM meme sur s10/sneakers d4)."""
     rvb_raw = tab["rvb"]
     K, L = rvb_raw.shape[:2]
     if K == 0 or L == 0:
@@ -939,317 +738,292 @@ def accumuler_depuis_tab_pose(
     hy = np.asarray(hit_y, dtype=np.int32)
     hx = np.asarray(hit_x, dtype=np.int32)
     regs_all = reg_map[hy, hx]
-    in_reg = (regs_all >= 0) & (regs_all < R)
-    if not in_reg.any():
-        accum.n_vues += 1
-        return
-
-    # Drapeaux io_scene : OMBRE=1, NL_NEGATIF=2, SATURE=4, LED_EXCLUE=8
-    flag_ombre = 1
-    flag_nl_neg = 2
-    flag_sat = 4
-    flag_excl = 8
 
     drap = np.asarray(tab["drapeaux"], dtype=np.uint8)
-    E_all = np.asarray(tab["E"], dtype=np.float64)
-    nl_all = np.asarray(tab["nl"], dtype=np.float64)
-    nv_all = np.asarray(tab["nv"], dtype=np.float64)
-    th_rad_all = np.deg2rad(np.clip(np.asarray(tab["theta_h"], dtype=np.float64), 0.0, 90.0))
-    td_rad_all = np.deg2rad(np.clip(np.asarray(tab["theta_d"], dtype=np.float64), 0.0, 90.0))
-    l_dirs_all = np.asarray(tab["l"], dtype=np.float64)
-    n_geo_all = np.asarray(n_geo, dtype=np.float64)
+    E_all = np.asarray(tab["E"], dtype=np.float32)
+    nl_all = np.asarray(tab["nl"], dtype=np.float32)
+    nv_all = np.asarray(tab["nv"], dtype=np.float32)
+    th_deg_all = np.asarray(tab["theta_h"], dtype=np.float32)
+    if "theta_d" in tab:
+        td_cos_all = np.cos(np.deg2rad(np.clip(np.asarray(tab["theta_d"], dtype=np.float32), 0.0, 90.0)))
+    else:
+        td_cos_all = np.ones_like(th_deg_all)
+    l_dirs_all = np.asarray(tab["l"], dtype=np.float32)
+    led_ids = np.asarray(tab.get("led_ids", np.arange(L, dtype=np.int32)), dtype=np.int32)
 
-    # 1) Micro-relief 2,5D sans albedo sur la vue courante (par chunks memoire pour s10 d4)
+    # 1) Micro-relief 2,5D O(2) par chunks de 50k px (AUCUN plafond 250k -> s10/sneakers d4 actifs!)
     ok_all_rel = (
-        ((drap & (flag_ombre | flag_nl_neg | flag_sat | flag_excl)) == 0)
-        & (nl_all > cfg.cos_min)
+        ((drap & 15) == 0)
+        & (nl_all > 0.08)
         & np.all(np.isfinite(rvb_raw), axis=-1)
         & (np.max(rvb_raw, axis=-1) < cfg.seuil_saturation)
     )
-    # Limite la memoire d'un coup sur des masques > 200k px en passant en float64 uniquement sur les regions actives
-    if K <= 250_000:
-        p_hp, q_hp, mask_diff = _estimer_micro_pentes_compact(
-            rvb=rvb_raw.astype(np.float64),
-            E=E_all,
-            l_dirs=l_dirs_all,
-            n_geo=n_geo_all,
-            theta_h_rad=th_rad_all,
-            ok_base=ok_all_rel,
-            masque_shape=reg_map.shape,
-            hy=hy,
-            hx=hx,
-        )
-        slices = ndimage.find_objects(np.where(reg_map >= 0, reg_map + 1, 0))
-        echelle_mm = float(pas_mm) if pas_mm > 1e-6 else 0.5
-        for r in range(R):
-            sl = slices[r] if r < len(slices) else None
-            if sl is None:
-                continue
-            sub_m = (reg_map[sl] == r) & mask_diff[sl]
-            if sub_m.sum() >= 4:
-                feat_r, e_r = _extraire_relief_region(
-                    p_patch=p_hp[sl],
-                    q_patch=q_hp[sl],
-                    m_patch=sub_m,
-                    echelle_mm_px=echelle_mm,
-                    bandes_cycles_mm=cfg.bandes_cycles_mm,
-                    plancher_bruit_relief=cfg.plancher_bruit_relief,
-                    plancher_bandes=cfg.plancher_bandes_relief,
-                )
-                w_r = float(sub_m.sum())
-                accum.acc_relief_sum[r] += w_r * feat_r
-                accum.acc_relief_e_sum[r] += w_r * e_r
-                accum.acc_relief_w[r] += w_r
-
-    # 2) Accumulation FWL exacte par chunks de pixels (K -> chunks de 4096)
-    idx_actifs = np.nonzero(in_reg)[0]
-    for start in range(0, idx_actifs.size, chunk_pixels):
-        sel = idx_actifs[start : start + chunk_pixels]
-        regs_c = regs_all[sel]
-        rvb_c = rvb_raw[sel].astype(np.float64)  # (C, L, 3)
-        E_c = np.maximum(E_all[sel], 1e-6)  # (C, L)
-        nl_c = nl_all[sel]  # (C, L)
-        nv_c = nv_all[sel][:, None]  # (C, 1)
-        th_c = th_rad_all[sel]  # (C, L)
-        td_c = td_rad_all[sel]  # (C, L)
-        drap_c = drap[sel]  # (C, L)
-
-        excl_c = (drap_c & flag_excl) != 0
-        val_led_c = ~excl_c
-        occ_c = val_led_c & ((drap_c & flag_ombre) != 0)
-        graz_c = val_led_c & ((nl_c < 0.25) | (nv_c < 0.25))
-        sat_c = ((drap_c & flag_sat) != 0) | (np.max(rvb_c, axis=-1) >= cfg.seuil_saturation)
-        fin_c = np.all(np.isfinite(rvb_c), axis=-1)
-        ok_c = (
-            val_led_c
-            & ((drap_c & (flag_ombre | flag_nl_neg)) == 0)
-            & fin_c
-            & (~sat_c)
-            & (nl_c > cfg.cos_min)
-            & (nv_c > cfg.cos_min)
-        )
-
-        n_vl = np.maximum(val_led_c.sum(axis=1), 1).astype(np.float64)
-        np.add.at(accum.acc_px_count, regs_c, 1)
-        np.add.at(accum.acc_occ_sum, regs_c, occ_c.sum(axis=1).astype(np.float64) / n_vl)
-        np.add.at(accum.acc_graz_sum, regs_c, graz_c.sum(axis=1).astype(np.float64) / n_vl)
-
-        n_ok_c = ok_c.sum(axis=1)
-        val_px = n_ok_c >= 3
-        if not val_px.any():
+    p_hp, q_hp, mask_diff = _estimer_micro_pentes_compact_chunked(
+        rvb=rvb_raw,
+        E=E_all,
+        l_dirs=l_dirs_all,
+        n_geo=np.asarray(n_geo, dtype=np.float32),
+        theta_h_deg=th_deg_all,
+        ok_base=ok_all_rel,
+        masque_shape=reg_map.shape,
+        hy=hy,
+        hx=hx,
+        chunk_size=CHUNK_RELIEF_PX,
+    )
+    slices = ndimage.find_objects(np.where(reg_map >= 0, reg_map + 1, 0))
+    echelle_mm = float(pas_mm) if pas_mm > 1e-6 else 0.5
+    for r in range(R):
+        sl = slices[r] if r < len(slices) else None
+        if sl is None:
             continue
+        sub_m = (reg_map[sl] == r) & mask_diff[sl]
+        if int(sub_m.sum()) >= 4:
+            feat_r, e_r = _extraire_relief_region(
+                p_patch=p_hp[sl],
+                q_patch=q_hp[sl],
+                m_patch=sub_m,
+                echelle_mm_px=echelle_mm,
+                bandes_cycles_mm=cfg.bandes_cycles_mm,
+                plancher_bruit_relief=cfg.plancher_bruit_relief,
+                plancher_bandes=cfg.plancher_bandes_relief,
+            )
+            w_r = float(sub_m.sum())
+            accum.acc_relief_sum[r] += w_r * feat_r
+            accum.acc_relief_e_sum[r] += w_r * e_r
+            accum.acc_relief_w[r] += w_r
 
-        # Transposition locale (L, Cv, ...) pour reutiliser directement les helpers vectorises
-        regs_v = regs_c[val_px]
-        img_v = np.transpose(rvb_c[val_px], (1, 0, 2))  # (L, Cv, 3)
-        ok_v = ok_c[val_px].T  # (L, Cv)
-        w_v = ok_v.astype(np.float64)
-        E_v = E_c[val_px].T  # (L, Cv)
-        nl_v = nl_c[val_px].T  # (L, Cv)
-        nv_v = np.broadcast_to(nv_c[val_px].T, nl_v.shape)
-        th_v = th_c[val_px].T
-        td_v = td_c[val_px].T
-        g_v = E_v * np.maximum(nl_v, 0.0)
-
-        bins_v = np.clip((th_v / (0.5 * np.pi) * cfg.n_bins_theta_h).astype(int), 0, cfg.n_bins_theta_h - 1)
-        ok_l, ok_p = np.nonzero(ok_v)
-        np.add.at(accum.acc_th_bins, (regs_v[ok_p], bins_v[ok_l, ok_p]), 1)
-
-        base_v = E_v[..., None] * _evaluer_base_ggx(nl_v, nv_v, np.cos(th_v), np.cos(td_v), cfg.alphas_ggx)
-        a_lum_v = _estimer_albedo_lum_robuste_chunk(img_v, g_v, ok_v, n_iter=cfg.n_iter_irls)
-        np.add.at(accum.acc_a_lum_sum, regs_v, a_lum_v)
-        np.add.at(accum.acc_n_obs, regs_v, n_ok_c[val_px])
-
-        tilde_rgb = _projeter_orth_chunk(img_v, g_v, w_v)
-        tilde_lum = np.mean(tilde_rgb, axis=-1)
-        tilde_phi = _projeter_orth_chunk(base_v, g_v, w_v)
-
-        tp_w = tilde_phi * w_v[..., None]
-        np.add.at(accum.acc_ata, regs_v, np.einsum("lci,lcj->cij", tp_w, tilde_phi))
-        np.add.at(accum.acc_aty_lum, regs_v, np.einsum("lci,lc->ci", tp_w, tilde_lum))
-        np.add.at(accum.acc_y2_lum, regs_v, np.sum(w_v * tilde_lum * tilde_lum, axis=0))
-        np.add.at(accum.acc_diag_l, regs_v, np.einsum("lci,lck->cik", tp_w, tilde_rgb))
-
+    # 2) Tranches theta_h non parametriques + chromaticite Q14
+    _accumuler_bloc_compact(
+        accum=accum,
+        regs_all=regs_all,
+        rvb_raw=rvb_raw,
+        E_all=E_all,
+        nl_all=nl_all,
+        nv_all=nv_all,
+        th_deg_all=th_deg_all,
+        td_cos_all=td_cos_all,
+        drap=drap,
+        led_ids=led_ids,
+        chunk_pixels=chunk_pixels,
+    )
     accum.n_vues += 1
 
 
+def _accumuler_observation_vue(
+    accum: AccumulateurDescripteurs,
+    obs: ObservationVue,
+    decoupage: ResultatDecoupage,
+) -> None:
+    """Convertit un `ObservationVue` (tests synthetiques) dans le meme pipeline exact E002."""
+    images = np.asarray(obs.images, dtype=np.float32)
+    L, H, W, _ = images.shape
+    masque = np.asarray(obs.masque, dtype=bool) & np.asarray(decoupage.masque, dtype=bool)
+    reg_map = np.asarray(decoupage.labels_regions, dtype=np.int32)
+    ys, xs = np.nonzero(masque & (reg_map >= 0) & (reg_map < accum.n_regions))
+    if ys.size == 0:
+        accum.n_vues += 1
+        return
+
+    normales = _normaliser_vecteurs(np.asarray(obs.normales, dtype=np.float64))[ys, xs]
+    dirs_v = np.asarray(obs.dirs_vue, dtype=np.float64)
+    if dirs_v.ndim == 1:
+        v_px = _normaliser_vecteurs(np.broadcast_to(dirs_v[None, :], (ys.size, 3)))
+    else:
+        v_px = _normaliser_vecteurs(dirs_v[ys, xs])
+    dirs_l = np.asarray(obs.dirs_led, dtype=np.float64)
+    if dirs_l.ndim == 2:
+        l_px = np.broadcast_to(_normaliser_vecteurs(dirs_l)[None, :, :], (ys.size, L, 3))
+    else:
+        l_px = np.transpose(_normaliser_vecteurs(dirs_l[:, ys, xs, :]), (1, 0, 2))
+    if obs.irradiances is None:
+        E_px = np.ones((ys.size, L), dtype=np.float32)
+    else:
+        irr = np.asarray(obs.irradiances, dtype=np.float32)
+        E_px = np.broadcast_to(irr[None, :], (ys.size, L)) if irr.ndim == 1 else irr[:, ys, xs].T
+    if obs.visibilite is None:
+        vis_px = np.ones((ys.size, L), dtype=bool)
+    else:
+        vis_px = np.asarray(obs.visibilite, dtype=bool)[:, ys, xs].T
+    if obs.valides_led is None:
+        val_led = np.ones(L, dtype=bool)
+    else:
+        val_led = np.asarray(obs.valides_led, dtype=bool)
+
+    nl = np.sum(l_px * normales[:, None, :], axis=-1)
+    nv = np.sum(v_px * normales, axis=-1)
+    h_vec = _normaliser_vecteurs(l_px + v_px[:, None, :])
+    cos_th = np.clip(np.sum(h_vec * normales[:, None, :], axis=-1), 0.0, 1.0)
+    cos_td = np.clip(np.sum(h_vec * l_px, axis=-1), 0.0, 1.0)
+    theta_h_deg = np.degrees(np.arccos(cos_th)).astype(np.float32)
+
+    rvb_px = np.transpose(images[:, ys, xs, :], (1, 0, 2))  # (K, L, 3)
+    drap = np.zeros((ys.size, L), dtype=np.uint8)
+    drap[~vis_px] |= 1
+    drap[nl <= 0.0] |= 2
+    drap[np.max(rvb_px, axis=-1) >= accum.cfg.seuil_saturation] |= 4
+    drap[:, ~val_led] |= 8
+
+    if obs.echelle_mm_par_px is None:
+        ech = _estimer_echelle_mm_par_px(obs.positions_3d, masque)
+    elif np.ndim(obs.echelle_mm_par_px) == 0:
+        ech = float(obs.echelle_mm_par_px)
+    else:
+        ea = np.asarray(obs.echelle_mm_par_px, dtype=np.float64)
+        vals = ea[masque & np.isfinite(ea) & (ea > 1e-6)]
+        ech = float(np.median(vals)) if vals.size else 0.5
+
+    tab = {
+        "rvb": rvb_px,
+        "E": np.asarray(E_px, dtype=np.float32),
+        "nl": nl.astype(np.float32),
+        "nv": nv.astype(np.float32),
+        "theta_h": theta_h_deg,
+        "theta_d": np.degrees(np.arccos(cos_td)).astype(np.float32),
+        "l": l_px.astype(np.float32),
+        "drapeaux": drap,
+        "led_ids": np.arange(L, dtype=np.int32),
+    }
+    accumuler_depuis_tab_pose(accum, decoupage, tab, normales.astype(np.float32), ys, xs, pas_mm=ech)
+
+
 def finaliser_descripteurs_regions(accum: AccumulateurDescripteurs) -> DescripteursRegions:
-    """Finalise les descripteurs physiques (NNLS GGX, Q14, micro-relief, garde cavites) depuis l'accumulateur."""
+    """Finalise les descripteurs E002 (tranches theta_h, Q14, micro-relief, is_crease, is_obs, surf_comp)."""
     cfg = accum.cfg
     R = accum.n_regions
-    M = len(cfg.alphas_ggx)
-    B = M + 1
-    D_spec = M + 3
+    B = len(cfg.bin_w)
     D_rel = len(cfg.bandes_cycles_mm) + 3
-    acc_ata = accum.acc_ata
-    acc_aty_lum = accum.acc_aty_lum
-    acc_y2_lum = accum.acc_y2_lum
-    acc_diag_l = accum.acc_diag_l
-    acc_a_lum_sum = accum.acc_a_lum_sum
-    acc_n_obs = accum.acc_n_obs
-    acc_occ_sum = accum.acc_occ_sum
-    acc_graz_sum = accum.acc_graz_sum
-    acc_th_bins = accum.acc_th_bins
-    acc_px_count = accum.acc_px_count
-    acc_relief_sum = accum.acc_relief_sum
-    acc_relief_e_sum = accum.acc_relief_e_sum
-    acc_relief_w = accum.acc_relief_w
-    n_vues = accum.n_vues
+    centres = np.asarray(CENTRES_THETA_H_DEG, dtype=np.float64)
+    bin_w = np.asarray(cfg.bin_w, dtype=np.float64)
 
-    alphas_arr = np.asarray(cfg.alphas_ggx, dtype=np.float64)
-    log_alphas = np.log(alphas_arr)
+    cnt = accum.cnt
+    s1 = accum.s1
+    s2 = accum.s2
+    profil = np.divide(s1, np.maximum(cnt, 1), out=np.zeros_like(s1), where=cnt > 0).astype(np.float32)
 
-    profil_spec = np.zeros((R, D_spec), dtype=np.float32)
-    energie_spec = np.zeros((R,), dtype=np.float32)
-    rugosite_eff = np.full((R,), float(np.median(alphas_arr)), dtype=np.float32)
-    chroma_spec = np.full((R, 3), 1.0 / 3.0, dtype=np.float32)
-    score_metal = np.zeros((R,), dtype=np.float32)
+    # Energie speculaire et rugosite effective lues directement sur les tranches physiques b < 6
+    w_b6 = bin_w[:6][None, :] * (cnt[:, :6] > 0)
+    w_b6_sum = np.sum(w_b6, axis=1)
+    energie_spec = np.divide(
+        np.sum(w_b6 * profil[:, :6], axis=1),
+        np.maximum(w_b6_sum, 1e-12),
+        out=np.zeros(R, dtype=np.float64),
+        where=w_b6_sum > 0.0,
+    ).astype(np.float32)
+
+    # Centroide angulaire normalise (0.04..0.65)
+    p_pos = np.maximum(profil, 0.0) * (cnt > 0)
+    ps_sum = np.sum(p_pos, axis=1)
+    ang_moy = np.divide(
+        np.sum(p_pos * centres[None, :], axis=1),
+        np.maximum(ps_sum, 1e-12),
+        out=np.full(R, 30.0, dtype=np.float64),
+        where=ps_sum > 1e-6,
+    )
+    rugosite_eff = np.clip(0.04 + (ang_moy / 37.0) * 0.61, 0.04, 0.65).astype(np.float32)
+
+    # Chromaticite speculaire Q14 (ZERO gating sur albedo diffus a_lum_r!)
+    ccnt = accum.ccnt
+    chroma_spec = np.divide(
+        accum.cs1,
+        np.maximum(ccnt, 1)[:, None],
+        out=np.zeros((R, 3), dtype=np.float64),
+        where=(ccnt > 0)[:, None],
+    ).astype(np.float32)
+    c_norm = np.linalg.norm(chroma_spec, axis=1)
+    sat_frac = np.divide(
+        accum.c_sat_cnt.astype(np.float64),
+        np.maximum(accum.c_tot_b6, 1).astype(np.float64),
+    )
+    c_n_leds = np.array([len(s) for s in accum.c_led_sets], dtype=np.int32)
+    px_c = np.maximum(accum.acc_px_count, 1).astype(np.float64)
+    q14_coh = (ccnt.astype(np.float64) / px_c >= Q14_COH_PX_RATIO) | (c_n_leds >= 2)
+    chroma_valid_q14 = (ccnt >= 2) & (sat_frac <= Q14_SAT_FRAC_MAX) & q14_coh
+
+    # Score metallique base uniquement sur (intensite speculaire g_lum, chromaticite Q14)
+    s_spec = 1.0 / (1.0 + np.exp(-(energie_spec - 1.9) / 0.45))
+    s_chr = np.where(chroma_valid_q14, 1.0 / (1.0 + np.exp(-(c_norm - cfg.chroma_deadzone) / 0.08)), 0.0)
+    score_metal = np.clip(np.maximum(s_spec * 0.90, s_chr * 0.95), 0.0, 1.0).astype(np.float32)
+
+    # Micro-relief 2,5D O(2) agrege sur les vues (distingue explicitement `relief absent` vs `lisse`)
     relief_spec = np.zeros((R, D_rel), dtype=np.float32)
     energie_relief = np.zeros((R,), dtype=np.float32)
-    observabilite = np.zeros((R,), dtype=np.float32)
-    score_cavite = np.zeros((R,), dtype=np.float32)
-    r2_spec_all = np.zeros((R,), dtype=np.float32)
-    chroma_conf_all = np.zeros((R,), dtype=np.float32)
-    albedo_lum_all = np.zeros((R,), dtype=np.float32)
-    spec_resid_all = np.zeros((R,), dtype=np.float32)
-
+    has_relief_obs = np.zeros((R,), dtype=np.int8)
     for r in range(R):
-        px_c = max(int(acc_px_count[r]), 1)
-        occ_r = float(np.clip(acc_occ_sum[r] / px_c, 0.0, 1.0))
-        graz_r = float(np.clip(acc_graz_sum[r] / px_c, 0.0, 1.0))
-        bins_actifs = float(np.count_nonzero(acc_th_bins[r])) / float(cfg.n_bins_theta_h)
-        n_obs_r = float(acc_n_obs[r])
-        obs_r = float(
-            np.clip(
-                (0.35 + 0.65 * bins_actifs)
-                * (1.0 - 0.6 * occ_r)
-                * (1.0 - 0.4 * graz_r)
-                * np.sqrt(min(n_obs_r / 20.0, 1.0)),
-                0.0,
-                1.0,
-            )
-        )
-        cav_r = float(np.clip(0.6 * occ_r + 0.4 * graz_r, 0.0, 1.0))
-        observabilite[r] = obs_r
-        score_cavite[r] = cav_r
-
-        # Micro-relief 2,5D agrege sur les vues (neutre sur metaux purs sans diffus fiable)
-        if acc_relief_w[r] > 0.0:
-            # Si tres peu de pixels diffus valides dans la region, on ne garde pas de bruit de relief
-            frac_diff = float(acc_relief_w[r]) / float(max(acc_px_count[r], 1))
+        if accum.acc_relief_w[r] > 0.0:
+            frac_diff = float(accum.acc_relief_w[r]) / float(max(accum.acc_px_count[r], 1))
             if frac_diff >= 0.35:
-                relief_spec[r] = (acc_relief_sum[r] / acc_relief_w[r]).astype(np.float32)
-                energie_relief[r] = float(acc_relief_e_sum[r] / acc_relief_w[r])
+                relief_spec[r] = (accum.acc_relief_sum[r] / accum.acc_relief_w[r]).astype(np.float32)
+                energie_relief[r] = float(accum.acc_relief_e_sum[r] / accum.acc_relief_w[r])
+                has_relief_obs[r] = 1
+            # Sur metal nu tres speculaire, la queue GGX pollue les pentes lambertiennes
+            if energie_spec[r] > 2.8 and score_metal[r] > 0.70:
+                atten = float(np.clip((3.5 - float(energie_spec[r])) / 0.7, 0.0, 1.0))
+                energie_relief[r] *= atten
+                relief_spec[r] *= atten
+                if atten <= 0.1:
+                    has_relief_obs[r] = 0
 
-        if n_obs_r < 3:
-            continue
+    # Plis geometriques `is_crease` et observabilite certifiee `is_obs`
+    is_crease = (accum.mean_dg > DG_CREASE_THRESH) & (ccnt < 1)
+    has_spec_b6 = cnt[:, :6].sum(axis=1) > 0
+    has_relief = energie_relief > float(cfg.plancher_bruit_relief)
+    is_obs = (has_spec_b6 | has_relief) & (~is_crease)
 
-        a_lum_r = float(acc_a_lum_sum[r] / float(max(acc_px_count[r], 1)))
-        albedo_lum_all[r] = a_lum_r
+    # Observabilite scalaire [0, 1] et score cavite
+    occ_r = np.clip(accum.acc_occ_sum / px_c, 0.0, 1.0)
+    graz_r = np.clip(accum.acc_graz_sum / px_c, 0.0, 1.0)
+    bins_obs = np.count_nonzero(cnt[:, :6], axis=1).astype(np.float64) / 6.0
+    observabilite = np.where(
+        is_crease,
+        0.0,
+        np.clip((0.30 + 0.70 * bins_obs) * (1.0 - 0.5 * occ_r) * (1.0 - 0.3 * graz_r), 0.0, 1.0),
+    ).astype(np.float32)
+    score_cavite = np.clip(0.6 * occ_r + 0.4 * graz_r, 0.0, 1.0).astype(np.float32)
 
-        # Factorisation BRDF non parametrique par NNLS sur les equations normales Frisch-Waugh-Lovell
-        ata = acc_ata[r]
-        aty = acc_aty_lum[r]
-        y2 = float(acc_y2_lum[r])
-        spec_rms = float(np.sqrt(max(0.0, y2) / max(n_obs_r, 1.0)))
-        spec_resid_all[r] = spec_rms
+    spec_rms = np.sqrt(
+        np.divide(accum.acc_spec_rms_sum, np.maximum(accum.acc_spec_rms_cnt, 1), out=np.zeros(R), where=accum.acc_spec_rms_cnt > 0)
+    ).astype(np.float32)
 
-        # Resolution NNLS via Cholesky/SVD sur la matrice normale regularisee (B x B, tres petit)
-        diag_scale = float(np.max(np.diag(ata)))
-        if diag_scale <= 1e-12:
-            continue
-        reg = cfg.ridge_nnls * diag_scale
-        ata_reg = 0.5 * (ata + ata.T) + reg * np.eye(B, dtype=np.float64)
-        try:
-            L_chol = np.linalg.cholesky(ata_reg)
-            rhs_chol = np.linalg.solve(L_chol, aty)
-            w_sol, _ = optimize.nnls(L_chol.T, rhs_chol)
-        except np.linalg.LinAlgError:
-            evals, evecs = np.linalg.eigh(ata_reg)
-            evals = np.maximum(evals, 1e-12)
-            A_sqrt = (evecs * np.sqrt(evals)[None, :]).T
-            b_sqrt = (evecs.T @ aty) / np.sqrt(evals)
-            w_sol, _ = optimize.nnls(A_sqrt, b_sqrt)
-
-        # Qualite d'ajustement R^2 du modele speculaire sans albedo
-        sse = max(0.0, y2 - 2.0 * float(w_sol @ aty) + float(w_sol @ ata @ w_sol))
-        r2 = float(np.clip(1.0 - sse / max(y2, 1e-12), 0.0, 1.0)) if y2 > 1e-10 else 0.0
-        # Shrinkage sur le plancher de bruit calibre hors banc (rock + sphere mate)
-        if spec_rms < cfg.plancher_bruit_spec or r2 < 0.08:
-            w_ggx = np.zeros(M, dtype=np.float64)
-            w_sheen = 0.0
-            r2_eff = 0.0
-        else:
-            # Attenuation douce pres du plancher de bruit
-            shrink = float(np.clip((spec_rms - cfg.plancher_bruit_spec) / max(cfg.plancher_bruit_spec, 1e-6), 0.0, 1.0))
-            w_ggx = w_sol[:M] * shrink
-            w_sheen = float(w_sol[M]) * shrink
-            r2_eff = r2 * shrink
-
-        f0_ggx = float(w_ggx.sum()) * float(cfg.echelle_f0)
-        f0_tot = (float(w_ggx.sum()) + w_sheen) * float(cfg.echelle_f0)
-        energie_spec[r] = float(max(0.0, f0_tot))
-        r2_spec_all[r] = float(r2_eff)
-
-        if f0_ggx > 1e-6:
-            w_norm = w_ggx / float(w_ggx.sum())
-            profil_spec[r, :M] = w_norm.astype(np.float32)
-            alpha_eff = float(np.exp(np.dot(w_norm, log_alphas)))
-            rugosite_eff[r] = float(np.clip(alpha_eff, alphas_arr[0], alphas_arr[-1]))
-        else:
-            rugosite_eff[r] = float(alphas_arr[-1])
-
-        sheen_ratio = float(w_sheen * cfg.echelle_f0 / max(f0_tot, 1e-6)) if f0_tot > 1e-6 else 0.0
-        profil_spec[r, M] = float(np.log1p(f0_tot / 0.05))
-        profil_spec[r, M + 1] = float(r2_eff)
-        profil_spec[r, M + 2] = sheen_ratio
-
-        # Chromaticite speculaire Q14 : pente exacte `s_c = <tilde_I_c, p_hat> / <p_hat, p_hat>`
-        # sur le lobe speculaire projete (immunisee a l'albedo diffus ET aux offsets constants!)
-        p_norm2 = float(w_sol @ ata @ w_sol)
-        if f0_tot > 0.01 and r2_eff > 0.15 and p_norm2 > 1e-10:
-            s_rgb = np.maximum(0.0, (w_sol @ acc_diag_l[r]) / p_norm2)
-            # Verification de la fiabilite chromatique (energie speculaire significative)
-            chroma_r = _normaliser_chroma(s_rgb)
-            chroma_spec[r] = chroma_r
-            chroma_conf = float(np.clip(r2_eff * min(f0_tot / 0.05, 1.0), 0.0, 1.0))
-            chroma_conf_all[r] = chroma_conf
-
-            # Score metallique Q14 : combine F0 eleve, faible diffus relatif et teinte speculaire non blanche
-            s_f0 = _sigmoid((f0_tot - 0.18) / 0.06)
-            s_f0_soft = _sigmoid((f0_tot - 0.06) / 0.025)
-            ratio_d = a_lum_r / max(f0_tot, 1e-4)
-            s_nodiff = _sigmoid((0.35 - ratio_d) / 0.15)
-            blanc = np.array([1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0])
-            sat_spec = float(np.linalg.norm(chroma_r.astype(np.float64) - blanc) * np.sqrt(1.5))
-            s_chr = _sigmoid((sat_spec - 0.09) / 0.04)
-            score_m = max(s_f0 * (0.45 + 0.55 * s_nodiff), 0.85 * s_chr * s_f0_soft * s_nodiff)
-            score_metal[r] = float(np.clip(score_m * np.sqrt(max(r2_eff, 0.0)), 0.0, 1.0))
-        else:
-            chroma_spec[r] = np.array([1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0], dtype=np.float32)
-            chroma_conf_all[r] = 0.0
-            score_metal[r] = 0.0
-
-        # Sur un metal nu (score_metal eleve), la queue GGX pollue les pentes lambertiennes (theta_h >= 25 deg)
-        if score_metal[r] > 0.35:
-            atten_rel = float(np.clip((0.55 - score_metal[r]) / 0.20, 0.0, 1.0))
-            energie_relief[r] *= atten_rel
-            relief_spec[r] *= atten_rel
+    # Illuminant estime brut sur sphere speculaire (uniquement utilise par calibration.py)
+    if accum.illum_cnt > 0:
+        im = accum.illum_sum / float(accum.illum_cnt)
+        im_n = im / max(float(np.mean(im)), 1e-6)
+        c_illum_est = im_n.astype(np.float32)
+    else:
+        c_illum_est = np.asarray(cfg.c_illum_rig, dtype=np.float32)
 
     diagnostics: dict[str, Any] = {
-        "n_vues": int(n_vues),
-        "alphas_ggx": list(cfg.alphas_ggx),
+        "mode": "e002_theta_h_bins",
+        "n_vues": int(accum.n_vues),
+        "edges_theta_h_deg": list(cfg.edges_theta_h_deg),
+        "bin_w": list(cfg.bin_w),
         "bandes_cycles_mm": [list(b) for b in cfg.bandes_cycles_mm],
-        "r2_spec": r2_spec_all,
-        "chroma_conf": chroma_conf_all,
-        "albedo_lum": albedo_lum_all,
-        "spec_resid_rms": spec_resid_all,
-        "plancher_bruit_spec": cfg.plancher_bruit_spec,
-        "plancher_bruit_relief": cfg.plancher_bruit_relief,
+        "s1": s1.astype(np.float32),
+        "s2": s2.astype(np.float32),
+        "cnt": cnt.astype(np.int32),
+        "cs1": accum.cs1.astype(np.float32),
+        "cs2": accum.cs2.astype(np.float32),
+        "ccnt": ccnt.astype(np.int32),
+        "chroma_valid_q14": chroma_valid_q14.astype(np.int8),
+        "c_sat_cnt": accum.c_sat_cnt.astype(np.int32),
+        "c_tot_b6": accum.c_tot_b6.astype(np.int32),
+        "c_n_leds": c_n_leds,
+        "is_crease": is_crease.astype(np.int8),
+        "is_obs": is_obs.astype(np.int8),
+        "has_relief_obs": has_relief_obs,
+        "surf_comp": accum.surf_comp.astype(np.int32),
+        "mean_dg": accum.mean_dg.astype(np.float32),
+        "dg_edges": accum.dg_edges.astype(np.float32),
+        "spec_resid_rms": spec_rms,
+        "c_illum": np.asarray(cfg.c_illum_rig, dtype=np.float32),
+        "c_illum_est": c_illum_est,
+        "c_illum_cnt": int(accum.illum_cnt),
+        "plancher_bruit_spec": float(cfg.plancher_bruit_spec),
+        "plancher_bruit_relief": float(cfg.plancher_bruit_relief),
     }
     return DescripteursRegions(
         n_regions=R,
-        profil_speculaire=profil_spec,
+        profil_speculaire=profil,
         energie_speculaire=energie_spec,
         rugosite_effective=rugosite_eff,
         chroma_speculaire=chroma_spec,
@@ -1267,36 +1041,18 @@ def calculer_descripteurs_regions(
     decoupage: ResultatDecoupage,
     config: ConfigDescripteurs | None = None,
 ) -> DescripteursRegions:
-    """Calcule la representation unifiee BRDF + Q14 + micro-relief 2,5D par region (multi-vues V>=1)."""
+    """Calcule la representation unifiee E002 par region (multi-vues V>=1)."""
     obs_list = [observations] if isinstance(observations, ObservationVue) else list(observations)
     if not obs_list:
         raise ValueError("observations ne peut pas etre vide")
     accum = creer_accumulateurs_descripteurs(decoupage, config)
     for obs in obs_list:
-        _agrementer_accumulateurs_region(
-            obs=obs,
-            decoupage=decoupage,
-            cfg=accum.cfg,
-            acc_ata=accum.acc_ata,
-            acc_aty_lum=accum.acc_aty_lum,
-            acc_y2_lum=accum.acc_y2_lum,
-            acc_a_lum_sum=accum.acc_a_lum_sum,
-            acc_n_obs=accum.acc_n_obs,
-            acc_occ_sum=accum.acc_occ_sum,
-            acc_graz_sum=accum.acc_graz_sum,
-            acc_th_bins=accum.acc_th_bins,
-            acc_px_count=accum.acc_px_count,
-            acc_diag_l=accum.acc_diag_l,
-            acc_relief_sum=accum.acc_relief_sum,
-            acc_relief_e_sum=accum.acc_relief_e_sum,
-            acc_relief_w=accum.acc_relief_w,
-        )
-        accum.n_vues += 1
+        _accumuler_observation_vue(accum, obs, decoupage)
     return finaliser_descripteurs_regions(accum)
 
 
 def sauvegarder_cache_descripteurs(chemin: str | Path, desc: DescripteursRegions) -> Path:
-    """Sauvegarde atomique compacte (.npz) des descripteurs de regions."""
+    """Sauvegarde atomique compacte (.npz) des descripteurs E002."""
     cible = Path(chemin)
     cible.parent.mkdir(parents=True, exist_ok=True)
     tmp = cible.with_suffix(cible.suffix + ".tmp.npz")
@@ -1305,7 +1061,12 @@ def sauvegarder_cache_descripteurs(chemin: str | Path, desc: DescripteursRegions
     extra_arrays: dict[str, np.ndarray] = {}
     for k, v in desc.diagnostics.items():
         if isinstance(v, np.ndarray):
-            extra_arrays[f"diag__{k}"] = v.astype(np.float32, copy=False)
+            if v.dtype == np.bool_:
+                extra_arrays[f"diag__{k}"] = v.astype(np.int8)
+            elif np.issubdtype(v.dtype, np.integer):
+                extra_arrays[f"diag__{k}"] = v.astype(np.int32, copy=False)
+            else:
+                extra_arrays[f"diag__{k}"] = v.astype(np.float32, copy=False)
         else:
             meta[k] = v
 
@@ -1329,13 +1090,13 @@ def sauvegarder_cache_descripteurs(chemin: str | Path, desc: DescripteursRegions
 
 
 def charger_cache_descripteurs(chemin: str | Path) -> DescripteursRegions:
-    """Charge un cache compact (.npz) de descripteurs de regions."""
+    """Charge un cache compact (.npz) de descripteurs E002."""
     with np.load(Path(chemin), allow_pickle=False) as data:
         meta = json.loads(str(data["meta_json"][0]))
         diagnostics: dict[str, Any] = dict(meta)
         for k in data.files:
             if k.startswith("diag__"):
-                diagnostics[k[6:]] = data[k].astype(np.float32, copy=False)
+                diagnostics[k[6:]] = data[k]
         return DescripteursRegions(
             n_regions=int(data["n_regions"][0]),
             profil_speculaire=data["profil_speculaire"].astype(np.float32, copy=False),

@@ -1,11 +1,11 @@
-"""Solveur spectral sur graphe geodesique tolerant a l'usure spatiale (Q15), selection P4 et V=1 (Q16).
+"""Solveur E002 : tranches theta_h appariees (Weber-Fechner + decalage rigide +-1.9 deg),
+Q14 metallique, continuite de bande Q15 et diffusion harmonique de Dirichlet exacte (V=8 et V=1).
 
-100 % CPU, 0 reseau neuronal, 0 VFM, zero routeur par nom de scene.
+100 % CPU, 0 reseau neuronal, 0 VFM, 100 % P8, zero routeur par nom de scene, O(E log E) via heapq.
 """
 
 from __future__ import annotations
 
-from collections import deque
 import heapq
 import math
 from typing import Any
@@ -14,6 +14,12 @@ import numpy as np
 from scipy import ndimage, sparse
 from scipy.sparse import linalg as spla
 
+from spectral_physique.descripteurs import (
+    BIN_W,
+    CENTRES_THETA_H_DEG,
+    CHROMA_DEADZONE,
+    DG_SMOOTH_EDGE,
+)
 from spectral_physique.types import (
     ConfigSolveur,
     DescripteursRegions,
@@ -21,20 +27,344 @@ from spectral_physique.types import (
     ResultatSegmentation,
 )
 
+# Parametres physiques E002
+VAR_FLOOR_E002: float = 0.55
+WEBER_SLOPE_E002: float = 0.35
+CHROMA_SCALE_E002: float = 3.20
+SHIFT_DEG_E002: float = 1.9
+MIN_CORE_ABS_E002: int = 6
+MIN_CORE_FRAC_E002: float = 0.015
+MIN_CORE_Q14_E002: int = 4
+GAMMA_CORE_E002: float = 40.0
+BETA_GEOM_E002: float = 8.0
+BETA_SPEC_E002: float = 1.5
+BETA_REL_E002: float = 1.5
 
-def _extraire_composantes_spec(desc: DescripteursRegions) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Separe (lobe_norm, log_f0, r2_spec, sheen, log_alpha) depuis `DescripteursRegions`."""
-    prof = np.asarray(desc.profil_speculaire, dtype=np.float64)
-    M = max(prof.shape[1] - 3, 1)
-    lobe = np.maximum(prof[:, :M], 0.0)
-    lsum = np.sum(lobe, axis=1, keepdims=True)
-    lobe = np.divide(lobe, np.maximum(lsum, 1e-12), out=np.zeros_like(lobe), where=lsum > 1e-12)
-    f0 = np.maximum(np.asarray(desc.energie_speculaire, dtype=np.float64), 0.0)
-    log_f0 = np.log1p(f0 / 0.05)
-    r2 = np.clip(prof[:, M + 1], 0.0, 1.0) if prof.shape[1] > M + 1 else np.ones(desc.n_regions)
-    sheen = np.clip(prof[:, M + 2], 0.0, 1.0) if prof.shape[1] > M + 2 else np.zeros(desc.n_regions)
-    log_alpha = np.log(np.clip(np.asarray(desc.rugosite_effective, dtype=np.float64), 1e-3, 2.0))
-    return lobe, log_f0, r2, sheen, log_alpha
+
+def _construire_matrice_decalage(centres: np.ndarray, shift_deg: float) -> np.ndarray:
+    """Matrice d'interpolation lineaire (B, B) pour decaler un profil theta_h de `shift_deg`."""
+    B = len(centres)
+    M = np.zeros((B, B), dtype=np.float64)
+    for b in range(B):
+        target = centres[b] + shift_deg
+        if target <= centres[0]:
+            M[b, 0] = 1.0
+        elif target >= centres[-1]:
+            M[b, B - 1] = 1.0
+        else:
+            hi = int(np.searchsorted(centres, target))
+            lo = hi - 1
+            t = (target - centres[lo]) / max(centres[hi] - centres[lo], 1e-12)
+            M[b, lo] = 1.0 - t
+            M[b, hi] = t
+    return M
+
+
+_CENTRES_ARR = np.asarray(CENTRES_THETA_H_DEG, dtype=np.float64)
+_SHIFT_MATS: tuple[np.ndarray, ...] = (
+    np.eye(len(_CENTRES_ARR), dtype=np.float64),
+    _construire_matrice_decalage(_CENTRES_ARR, -SHIFT_DEG_E002),
+    _construire_matrice_decalage(_CENTRES_ARR, +SHIFT_DEG_E002),
+)
+# Sparse row-entry tuples for ultra-fast pure-Python shift (zero NumPy dispatch inside heap loop)
+_SHIFT_ROWS: tuple[tuple[tuple[tuple[int, float], ...], ...], ...] = tuple(
+    tuple(
+        tuple((int(c), float(M[r, c])) for c in range(M.shape[1]) if M[r, c] > 0.0)
+        for r in range(M.shape[0])
+    )
+    for M in _SHIFT_MATS
+)
+
+
+def _extraire_stats_e002(desc: DescripteursRegions) -> dict[str, np.ndarray]:
+    """Extrait les statistiques suffisantes `(s1, s2, cnt, cs1, cs2, ccnt, ...)` avec repli propre."""
+    R = int(desc.n_regions)
+    d = desc.diagnostics
+    if "s1" in d and "s2" in d and "cnt" in d:
+        s1 = np.asarray(d["s1"], dtype=np.float64)
+        s2 = np.asarray(d["s2"], dtype=np.float64)
+        cnt = np.asarray(d["cnt"], dtype=np.float64)
+        bin_w = np.asarray(d.get("bin_w", BIN_W), dtype=np.float64)
+    else:
+        # Compatibilite ascendante si un test construit un DescripteursRegions minimal
+        prof = np.asarray(desc.profil_speculaire, dtype=np.float64)
+        B = prof.shape[1]
+        s1 = prof.copy()
+        s2 = prof * prof
+        cnt = np.ones((R, B), dtype=np.float64)
+        bin_w = np.ones(B, dtype=np.float64)
+
+    B = s1.shape[1]
+    if "cs1" in d and "ccnt" in d:
+        cs1 = np.asarray(d["cs1"], dtype=np.float64)
+        ccnt = np.asarray(d["ccnt"], dtype=np.float64)
+    else:
+        cs1 = np.asarray(desc.chroma_speculaire, dtype=np.float64)
+        ccnt = np.where(np.asarray(desc.score_metallique) > 0.5, 1.0, 0.0)
+
+    if "chroma_valid_q14" in d:
+        q14_val = np.asarray(d["chroma_valid_q14"], dtype=bool)
+    else:
+        q14_val = (np.asarray(desc.score_metallique) > 0.5) & (ccnt >= 1.0)
+
+    if "is_crease" in d:
+        is_crease = np.asarray(d["is_crease"], dtype=bool)
+    else:
+        is_crease = np.zeros(R, dtype=bool)
+
+    if "is_obs" in d:
+        is_obs = np.asarray(d["is_obs"], dtype=bool)
+    else:
+        obs_f = np.asarray(desc.observabilite, dtype=np.float64)
+        is_obs = (obs_f > 0.05) & (~is_crease)
+
+    if "has_relief_obs" in d:
+        has_rel = np.asarray(d["has_relief_obs"], dtype=bool)
+    else:
+        has_rel = np.ones(R, dtype=bool)
+
+    if "surf_comp" in d:
+        surf_comp = np.asarray(d["surf_comp"], dtype=np.int32)
+    else:
+        surf_comp = np.zeros(R, dtype=np.int32)
+
+    if "dg_edges" in d:
+        dg_edges = np.asarray(d["dg_edges"], dtype=np.float64)
+    else:
+        dg_edges = np.zeros(0, dtype=np.float64)
+
+    return {
+        "s1": s1,
+        "s2": s2,
+        "cnt": cnt,
+        "bin_w": bin_w,
+        "B": np.array([B], dtype=np.int32),
+        "cs1": cs1,
+        "ccnt": ccnt,
+        "q14_val": q14_val,
+        "is_crease": is_crease,
+        "is_obs": is_obs,
+        "has_rel": has_rel,
+        "surf_comp": surf_comp,
+        "dg_edges": dg_edges,
+        "rel_sp": np.asarray(desc.relief_spectral, dtype=np.float64),
+        "rel_e": np.maximum(np.asarray(desc.energie_relief, dtype=np.float64), 0.0),
+        "obs": np.maximum(np.asarray(desc.observabilite, dtype=np.float64), 1e-3),
+    }
+
+
+def _d_spec_fast(
+    s1a: list[float],
+    s2a: list[float],
+    ca: list[float],
+    s1b: list[float],
+    s2b: list[float],
+    cb: list[float],
+    bin_w: list[float],
+    var_floor: float = VAR_FLOOR_E002,
+    weber_slope: float = WEBER_SLOPE_E002,
+) -> tuple[float, float]:
+    """Version pure Python `math.*` de Weber-Fechner + decalage rigide +-1.9 deg (200x plus rapide dans le tas)."""
+    B = len(s1a)
+    b6 = 6 if B >= 6 else B
+    has_b6_a = False
+    for b in range(b6):
+        if ca[b] > 0.0:
+            has_b6_a = True
+            break
+    if not has_b6_a:
+        return 0.0, 0.0
+
+    ma = [0.0] * B
+    va = [0.0] * B
+    mb0 = [0.0] * B
+    vb0 = [0.0] * B
+    for b in range(B):
+        cab = ca[b]
+        if cab > 0.0:
+            m = s1a[b] / cab
+            ma[b] = m
+            v = s2a[b] / cab - m * m
+            va[b] = v if v > 0.0 else 0.0
+        cbb = cb[b]
+        if cbb > 0.0:
+            m = s1b[b] / cbb
+            mb0[b] = m
+            v = s2b[b] / cbb - m * m
+            vb0[b] = v if v > 0.0 else 0.0
+
+    shift_rows = _SHIFT_ROWS if B == len(_CENTRES_ARR) else (_SHIFT_ROWS[0][:B],)
+    best_d = 1e30
+    best_zmax = 0.0
+
+    for s_idx, rows in enumerate(shift_rows):
+        has_sh_b6 = False
+        ws_sum = 0.0
+        w_z2 = 0.0
+        zmax = 0.0
+        if s_idx == 0:
+            for b in range(B):
+                if ca[b] > 0.0 and cb[b] > 1e-6:
+                    if b < b6:
+                        has_sh_b6 = True
+                    mm = ma[b]
+                    mb = mb0[b]
+                    sm = mm + mb
+                    denom = math.sqrt(va[b] + vb0[b] + var_floor + weber_slope * sm * sm)
+                    z = abs(mm - mb) / (denom if denom > 1e-6 else 1e-6)
+                    if b < b6 and z > zmax:
+                        zmax = z
+                    wb = bin_w[b]
+                    ws_sum += wb
+                    w_z2 += wb * z * z
+        else:
+            for b in range(B):
+                if ca[b] <= 0.0:
+                    continue
+                row = rows[b]
+                cw_sum = 0.0
+                mb_num = 0.0
+                vb_num = 0.0
+                for c_idx, wt in row:
+                    cbc = cb[c_idx]
+                    if cbc > 0.0:
+                        cw = wt * cbc
+                        cw_sum += cw
+                        mb_num += cw * mb0[c_idx]
+                        vb_num += cw * vb0[c_idx]
+                if cw_sum <= 1e-6:
+                    continue
+                if b < b6:
+                    has_sh_b6 = True
+                mb = mb_num / cw_sum
+                vb = vb_num / cw_sum
+                mm = ma[b]
+                sm = mm + mb
+                denom = math.sqrt(va[b] + vb + var_floor + weber_slope * sm * sm)
+                z = abs(mm - mb) / (denom if denom > 1e-6 else 1e-6)
+                if b < b6 and z > zmax:
+                    zmax = z
+                wb = bin_w[b]
+                ws_sum += wb
+                w_z2 += wb * z * z
+        if not has_sh_b6 or ws_sum <= 1e-12:
+            continue
+        d_cur = math.sqrt(w_z2 / ws_sum)
+        if d_cur < best_d:
+            best_d = d_cur
+            best_zmax = zmax
+        # Si l'alignement a 0 deg est deja nettement au-dela de 2x le seuil, evite les 2 decalages
+        if s_idx == 0 and d_cur > 1.85:
+            break
+
+    if best_d >= 1e29:
+        return 0.0, 0.0
+    return best_d, best_zmax
+
+
+def _d_spec_scalaire(
+    s1a: np.ndarray,
+    s2a: np.ndarray,
+    ca: np.ndarray,
+    s1b: np.ndarray,
+    s2b: np.ndarray,
+    cb: np.ndarray,
+    bin_w: np.ndarray,
+    var_floor: float = VAR_FLOOR_E002,
+    weber_slope: float = WEBER_SLOPE_E002,
+) -> tuple[float, float]:
+    """Distance Weber-Fechner sur tranches theta_h partagees avec decalage rigide +-1.9 deg."""
+    return _d_spec_fast(
+        s1a.tolist(), s2a.tolist(), ca.tolist(),
+        s1b.tolist(), s2b.tolist(), cb.tolist(),
+        bin_w.tolist(), var_floor, weber_slope,
+    )
+
+
+def _d_q14_scalaire(
+    cs1a: np.ndarray,
+    ccnta: float,
+    val_a: bool,
+    cs1b: np.ndarray,
+    ccntb: float,
+    val_b: bool,
+    deadzone: float = CHROMA_DEADZONE,
+    chroma_scale: float = CHROMA_SCALE_E002,
+) -> float:
+    """Distance Q14 metallique active uniquement si au moins un coeur chromatique valide depasse la zone morte."""
+    if ccnta <= 0.0 or ccntb <= 0.0:
+        return 0.0
+    ca = cs1a / ccnta
+    cb = cs1b / ccntb
+    na = math.sqrt(float(ca[0] * ca[0] + ca[1] * ca[1] + ca[2] * ca[2]))
+    nb = math.sqrt(float(cb[0] * cb[0] + cb[1] * cb[1] + cb[2] * cb[2]))
+    act_a = val_a and (na > deadzone)
+    act_b = val_b and (nb > deadzone)
+    if not (act_a or act_b):
+        return 0.0
+    d0 = float(ca[0] - cb[0])
+    d1 = float(ca[1] - cb[1])
+    d2 = float(ca[2] - cb[2])
+    return min(4.0, chroma_scale * math.sqrt(d0 * d0 + d1 * d1 + d2 * d2))
+
+
+def _d_rel_scalaire(
+    rsa: np.ndarray,
+    rea: float,
+    rsb: np.ndarray,
+    reb: float,
+    has_a: bool = True,
+    has_b: bool = True,
+) -> float:
+    """Distance micro-relief 2,5D O(2) (echelle physique 0.10 rad ~ 6 deg; 0 si relief non observe)."""
+    if not (has_a and has_b):
+        return 0.0
+    ea = rea if rea > 0.0 else 0.0
+    eb = reb if reb > 0.0 else 0.0
+    d_re = abs(math.log1p(ea * 10.0) - math.log1p(eb * 10.0))
+    mre = ea if ea > eb else eb
+    d_sq = (1.20 * d_re) ** 2
+    if mre > 1e-5:
+        gate = mre / (mre + 0.05)
+        diff = rsa - rsb
+        d_rsp = math.sqrt(float(np.dot(diff, diff))) / math.sqrt(max(rsa.shape[0], 1))
+        t_r = 0.80 * gate * d_rsp
+        d_sq += t_r * t_r
+    return math.sqrt(d_sq)
+
+
+def _distance_totale_vecteurs(
+    s1a: np.ndarray,
+    s2a: np.ndarray,
+    ca: np.ndarray,
+    cs1a: np.ndarray,
+    ccnta: float,
+    qva: bool,
+    rsa: np.ndarray,
+    rea: float,
+    s1b: np.ndarray,
+    s2b: np.ndarray,
+    cb: np.ndarray,
+    cs1b: np.ndarray,
+    ccntb: float,
+    qvb: bool,
+    rsb: np.ndarray,
+    reb: float,
+    bin_w: np.ndarray,
+    w_spec: float = 1.0,
+    w_chr: float = 1.0,
+    w_rel: float = 1.0,
+    deadzone: float = CHROMA_DEADZONE,
+    chroma_scale: float = CHROMA_SCALE_E002,
+    has_rel_a: bool = True,
+    has_rel_b: bool = True,
+) -> tuple[float, float, float, float, float]:
+    """Retourne `(d_tot, d_spec, zmax_bstar, d_q14, d_rel)`."""
+    ds, zmax = _d_spec_scalaire(s1a, s2a, ca, s1b, s2b, cb, bin_w)
+    dq = _d_q14_scalaire(cs1a, ccnta, qva, cs1b, ccntb, qvb, deadzone=deadzone, chroma_scale=chroma_scale)
+    dr = _d_rel_scalaire(rsa, rea, rsb, reb, has_rel_a, has_rel_b)
+    dt = math.sqrt((w_spec * ds) ** 2 + (w_chr * dq) ** 2 + (w_rel * dr) ** 2)
+    return dt, ds, zmax, dq, dr
 
 
 def distances_paires_regions(
@@ -42,942 +372,117 @@ def distances_paires_regions(
     paires: np.ndarray,
     config: ConfigSolveur | None = None,
 ) -> np.ndarray:
-    """Calcule la distance physique combinee (BRDF + Q14 + micro-relief 2,5D) sur des paires (P, 2)."""
+    """Calcule la distance physique E002 (tranches theta_h + Q14 + relief) sur des paires (P, 2)."""
     cfg = config if config is not None else ConfigSolveur()
     p = np.asarray(paires, dtype=np.int32)
     if p.size == 0:
         return np.zeros((0,), dtype=np.float64)
-    i = p[:, 0]
-    j = p[:, 1]
 
-    lobe, log_f0, r2, sheen, log_alpha = _extraire_composantes_spec(desc)
-    f0 = np.maximum(np.asarray(desc.energie_speculaire, dtype=np.float64), 0.0)
-    chroma = np.asarray(desc.chroma_speculaire, dtype=np.float64)
-    metal = np.clip(np.asarray(desc.score_metallique, dtype=np.float64), 0.0, 1.0)
-    rel_sp = np.asarray(desc.relief_spectral, dtype=np.float64)
-    rel_e = np.maximum(np.asarray(desc.energie_relief, dtype=np.float64), 0.0)
-
-    chroma_conf_raw = desc.diagnostics.get("chroma_conf")
-    if isinstance(chroma_conf_raw, np.ndarray) and chroma_conf_raw.size == desc.n_regions:
-        chroma_conf = np.clip(chroma_conf_raw.astype(np.float64), 0.0, 1.0)
-    else:
-        chroma_conf = np.clip(r2 * np.minimum(f0 / 0.05, 1.0), 0.0, 1.0)
-
-    # 1) Distance speculaire BRDF (force F0 + forme de lobe + rugosite effective)
-    d_f0 = np.abs(log_f0[i] - log_f0[j]) / 1.5
-    # Le lobe et la rugosite ne comptent que lorsque les deux regions montrent de la specularite
-    gate_spec = np.sqrt(np.clip(f0[i] / (f0[i] + 0.025), 0.0, 1.0) * np.clip(f0[j] / (f0[j] + 0.025), 0.0, 1.0))
-    # Distance de Hellinger sur les profils GGX normalises (invariante a l'intensite globale)
-    d_lobe = np.sqrt(0.5 * np.sum((np.sqrt(lobe[i]) - np.sqrt(lobe[j])) ** 2, axis=1))
-    d_alpha = np.abs(log_alpha[i] - log_alpha[j]) / np.log(6.0)
-    d_sheen = np.abs(sheen[i] - sheen[j])
-    d_spec = np.sqrt(
-        (0.95 * d_f0) ** 2
-        + (gate_spec * (0.75 * d_lobe + 0.85 * d_alpha + 0.30 * d_sheen)) ** 2
-    )
-
-    # 2) Distance chromaticite speculaire & metallicite Q14
-    #    - Dielectriques : metal ~ 0 -> gate_chr ~ 0 -> invariance stricte exr_v1
-    #    - Metaux (or/laiton vs acier/alu) : metal eleve -> forte separation chromatique
-    d_metal = np.abs(metal[i] - metal[j])
-    gate_chr = np.minimum(metal[i], metal[j]) * np.minimum(chroma_conf[i], chroma_conf[j])
-    d_chr_vec = np.linalg.norm(chroma[i] - chroma[j], axis=1) * np.sqrt(1.5)
-    d_chroma = np.sqrt((0.85 * d_metal) ** 2 + (1.85 * gate_chr * d_chr_vec) ** 2)
-
-    # 3) Distance micro-relief 2,5D (O(2)-invariante, sans albedo, echelle physique 0.10 rad ~ 6 deg)
-    d_re = np.abs(np.log1p(rel_e[i] / 0.10) - np.log1p(rel_e[j] / 0.10))
-    max_re = np.maximum(rel_e[i], rel_e[j])
-    gate_rel = max_re / (max_re + 0.05)
-    d_rsp = np.linalg.norm(rel_sp[i] - rel_sp[j], axis=1) / np.sqrt(max(rel_sp.shape[1], 1))
-    d_rel = np.sqrt((1.20 * d_re) ** 2 + (0.80 * gate_rel * d_rsp) ** 2)
-
-    d_tot = np.sqrt(
-        (cfg.poids_speculaire * d_spec) ** 2
-        + (cfg.poids_chroma_metal * d_chroma) ** 2
-        + (cfg.poids_relief * d_rel) ** 2
-    )
-    return np.nan_to_num(d_tot, nan=0.0, posinf=5.0, neginf=0.0)
-
-
-def _distance_vecteurs_region(
-    desc: DescripteursRegions,
-    idx_a: np.ndarray,
-    idx_b: np.ndarray,
-    config: ConfigSolveur,
-) -> float:
-    """Distance entre deux clusters representes par leurs statistiques suffisantes agregees."""
-    p_a = _agreger_cluster_virtuel(desc, idx_a)
-    p_b = _agreger_cluster_virtuel(desc, idx_b)
-    comb = DescripteursRegions(
-        n_regions=2,
-        profil_speculaire=np.stack([p_a["profil"], p_b["profil"]], axis=0),
-        energie_speculaire=np.array([p_a["f0"], p_b["f0"]], dtype=np.float32),
-        rugosite_effective=np.array([p_a["alpha"], p_b["alpha"]], dtype=np.float32),
-        chroma_speculaire=np.stack([p_a["chroma"], p_b["chroma"]], axis=0),
-        score_metallique=np.array([p_a["metal"], p_b["metal"]], dtype=np.float32),
-        relief_spectral=np.stack([p_a["relief"], p_b["relief"]], axis=0),
-        energie_relief=np.array([p_a["rel_e"], p_b["rel_e"]], dtype=np.float32),
-        observabilite=np.array([p_a["obs"], p_b["obs"]], dtype=np.float32),
-        score_cavite=np.array([p_a["cav"], p_b["cav"]], dtype=np.float32),
-        diagnostics={"chroma_conf": np.array([p_a["cconf"], p_b["cconf"]], dtype=np.float32)},
-    )
-    return float(distances_paires_regions(comb, np.array([[0, 1]], dtype=np.int32), config)[0])
-
-
-def _agreger_cluster_virtuel(desc: DescripteursRegions, idxs: np.ndarray, poids: np.ndarray | None = None) -> dict[str, Any]:
-    if poids is None:
-        w = np.maximum(desc.observabilite[idxs].astype(np.float64), 1e-3)
-    else:
-        w = np.maximum(poids.astype(np.float64), 1e-3)
-    w = w / float(w.sum())
-
-    cconf_arr = desc.diagnostics.get("chroma_conf")
-    if isinstance(cconf_arr, np.ndarray) and cconf_arr.size == desc.n_regions:
-        cconf = float(np.sum(w * cconf_arr[idxs]))
-        wc = w * np.maximum(cconf_arr[idxs].astype(np.float64), 1e-3)
-        wc /= float(wc.sum())
-    else:
-        cconf = 0.5
-        wc = w
-
-    prof = np.sum(w[:, None] * desc.profil_speculaire[idxs].astype(np.float64), axis=0)
-    f0 = float(np.sum(w * desc.energie_speculaire[idxs].astype(np.float64)))
-    alpha = float(np.exp(np.sum(w * np.log(np.clip(desc.rugosite_effective[idxs].astype(np.float64), 1e-3, 2.0)))))
-    chroma = np.sum(wc[:, None] * desc.chroma_speculaire[idxs].astype(np.float64), axis=0)
-    metal = float(np.sum(w * desc.score_metallique[idxs].astype(np.float64)))
-    relief = np.sum(w[:, None] * desc.relief_spectral[idxs].astype(np.float64), axis=0)
-    rel_e = float(np.sum(w * desc.energie_relief[idxs].astype(np.float64)))
-    obs = float(np.sum(w * desc.observabilite[idxs].astype(np.float64)))
-    cav = float(np.sum(w * desc.score_cavite[idxs].astype(np.float64)))
-    return {
-        "profil": prof.astype(np.float32),
-        "f0": f0,
-        "alpha": alpha,
-        "chroma": chroma.astype(np.float32),
-        "metal": metal,
-        "relief": relief.astype(np.float32),
-        "rel_e": rel_e,
-        "obs": obs,
-        "cav": cav,
-        "cconf": cconf,
-    }
-
-
-def _construire_matrice_distances_complete(desc: DescripteursRegions, config: ConfigSolveur) -> np.ndarray:
-    """Matrice de distances physiques (R, R) vectorisee (utilisee pour k-NN mutuels et test K=1)."""
-    R = desc.n_regions
-    if R <= 1:
-        return np.zeros((R, R), dtype=np.float64)
-    ii, jj = np.triu_indices(R, k=1)
-    paires = np.stack([ii, jj], axis=1).astype(np.int32)
-    vals = distances_paires_regions(desc, paires, config)
-    D = np.zeros((R, R), dtype=np.float64)
-    D[ii, jj] = vals
-    D[jj, ii] = vals
-    return D
-
-
-def _construire_graphe_deux_echelles(
-    dec: ResultatDecoupage,
-    desc: DescripteursRegions,
-    d_edges: np.ndarray,
-    config: ConfigSolveur,
-    sigma_floor: float,
-) -> tuple[sparse.csr_matrix, np.ndarray, np.ndarray]:
-    """Graphe d'affinite a deux echelles (RAG local self-tuning + k-NN mutuels non locaux).
-
-    Returns:
-        W: matrice d'affinite symetrique creuse (R, R).
-        sigma_loc: dispersion locale par region (R,) utilisee pour detecter les sauts vs derives lisses Q15.
-        barrier_edges: contraste normalise le long de chaque arete RAG (E,).
-    """
-    R = desc.n_regions
-    aretes = np.asarray(dec.aretes, dtype=np.int32)
-    longueurs = np.asarray(dec.longueurs_frontiere, dtype=np.float64)
-    front_scores = np.asarray(dec.scores_frontiere, dtype=np.float64)
-    obs = np.clip(np.asarray(desc.observabilite, dtype=np.float64), 0.0, 1.0)
-    cav = np.clip(np.asarray(desc.score_cavite, dtype=np.float64), 0.0, 1.0)
-
-    # Dispersion locale par region (mediane des distances vers ses voisins RAG)
-    vois_d: list[list[float]] = [[] for _ in range(R)]
-    for e_idx in range(aretes.shape[0]):
-        a, b = int(aretes[e_idx, 0]), int(aretes[e_idx, 1])
-        dv = float(d_edges[e_idx])
-        vois_d[a].append(dv)
-        vois_d[b].append(dv)
-
-    sigma_loc = np.full(R, sigma_floor, dtype=np.float64)
-    for r in range(R):
-        if vois_d[r]:
-            sigma_loc[r] = max(float(np.median(vois_d[r])), sigma_floor)
-
-    # Contraste de marche normalise par la dispersion locale (tolere les derives continues Q15)
-    barrier_edges = np.zeros(aretes.shape[0], dtype=np.float64)
-    rows: list[int] = []
-    cols: list[int] = []
-    vals: list[float] = []
-    existantes: set[tuple[int, int]] = set()
-
-    if front_scores.size == aretes.shape[0] and aretes.shape[0] > 0:
-        f_scale = max(float(np.percentile(front_scores, 90.0)), 1e-6)
-        f_norm = np.clip(front_scores / f_scale, 0.0, 1.5)
-    else:
-        f_norm = np.zeros(aretes.shape[0], dtype=np.float64)
-
-    for e_idx in range(aretes.shape[0]):
-        a, b = int(aretes[e_idx, 0]), int(aretes[e_idx, 1])
-        if a == b:
-            continue
-        key = (min(a, b), max(a, b))
-        existantes.add(key)
-        d_e = float(d_edges[e_idx])
-        sig_ab = float(np.sqrt(sigma_loc[a] * sigma_loc[b]))
-        # Barriere combines : distance physique brute + saut relatif (score frontiere en renfort leger)
-        rel_jump = d_e / max(sig_ab, sigma_floor)
-        barrier_edges[e_idx] = 0.85 * d_e + 0.15 * (0.25 * float(f_norm[e_idx]) * d_e)
-        # Affinite self-tuning (Zelnik-Manor & Perona 2004) ponderee par la longueur de frontiere
-        l_w = float(np.sqrt(max(longueurs[e_idx], 1.0))) if e_idx < longueurs.size else 1.0
-        fiab = float(np.sqrt(max(obs[a], 0.1) * max(obs[b], 0.1)) * (1.0 - 0.35 * max(cav[a], cav[b])))
-        w_ab = l_w * fiab * float(np.exp(-(d_e * d_e) / (2.0 * sig_ab * sig_ab)))
-        # Si pas de saut brutal (derive continue), on preserve la continuite du graphe
-        if rel_jump <= 1.35:
-            w_ab = max(w_ab, 0.55 * l_w * fiab)
-        w_ab = max(w_ab, 1e-6)
-        rows.extend([a, b])
-        cols.extend([b, a])
-        vals.extend([w_ab, w_ab])
-
-    # Aretes non locales : k-NN mutuels en espace physique pour reunir les morceaux disjoints
-    k_nl = int(config.k_non_local)
-    if k_nl > 0 and R >= 3 and R <= 1200:
-        D_full = _construire_matrice_distances_complete(desc, config)
-        np.fill_diagonal(D_full, np.inf)
-        k_eff = min(k_nl, R - 1)
-        nn_sets = [set(np.argsort(D_full[r])[:k_eff].tolist()) for r in range(R)]
-        sig_nl = max(float(config.tau_fusion) * 0.55, sigma_floor)
-        for a in range(R):
-            if obs[a] < 0.25:
-                continue
-            for b in nn_sets[a]:
-                if b <= a or obs[b] < 0.25:
-                    continue
-                if a not in nn_sets[b]:
-                    continue
-                if (a, b) in existantes:
-                    continue
-                d_ab = float(D_full[a, b])
-                if d_ab > config.tau_fusion * 0.9:
-                    continue
-                w_nl = 0.35 * float(np.exp(-(d_ab * d_ab) / (2.0 * sig_nl * sig_nl)))
-                if w_nl > 1e-5:
-                    rows.extend([a, b])
-                    cols.extend([b, a])
-                    vals.extend([w_nl, w_nl])
-
-    W = sparse.csr_matrix((vals, (rows, cols)), shape=(R, R), dtype=np.float64)
-    return W, sigma_loc, barrier_edges
-
-
-def _test_homogeneite_k1(
-    dec: ResultatDecoupage,
-    desc: DescripteursRegions,
-    d_edges: np.ndarray,
-    config: ConfigSolveur,
-    sigma_floor: float,
-) -> tuple[bool, dict[str, Any]]:
-    """Test d'homogeneite K=1 calibre hors banc (rock, spheres, s04 et gradient lisse s06b).
-
-    Un objet est homogene s'il verifie l'une de ces deux conditions physiques :
-    1) Faible dispersion globale par rapport au medoid (< tau_homogeneite).
-    2) Derive spatiale lisse sans barriere (Q15) : meme si la dispersion globale est large,
-       chaque pas entre regions voisines est faible et regulier (aucun saut net >= tau_barriere).
-    """
-    R = desc.n_regions
-    if R <= 1:
-        return True, {"raison": "r_le_1"}
-
-    obs = np.clip(np.asarray(desc.observabilite, dtype=np.float64), 0.0, 1.0)
-    fiables = obs >= 0.2
-    if fiables.sum() < 2:
-        return True, {"raison": "peu_de_regions_fiables"}
-
-    idxs = np.nonzero(fiables)[0]
-    if idxs.size <= 400:
-        D_sub = _construire_matrice_distances_complete(
-            DescripteursRegions(
-                n_regions=int(idxs.size),
-                profil_speculaire=desc.profil_speculaire[idxs],
-                energie_speculaire=desc.energie_speculaire[idxs],
-                rugosite_effective=desc.rugosite_effective[idxs],
-                chroma_speculaire=desc.chroma_speculaire[idxs],
-                score_metallique=desc.score_metallique[idxs],
-                relief_spectral=desc.relief_spectral[idxs],
-                energie_relief=desc.energie_relief[idxs],
-                observabilite=desc.observabilite[idxs],
-                score_cavite=desc.score_cavite[idxs],
-                diagnostics={
-                    "chroma_conf": (
-                        desc.diagnostics["chroma_conf"][idxs]
-                        if isinstance(desc.diagnostics.get("chroma_conf"), np.ndarray)
-                        and desc.diagnostics["chroma_conf"].size == R
-                        else np.ones(idxs.size, dtype=np.float32)
-                    )
-                },
-            ),
-            config,
-        )
-        medoid_local = int(np.argmin(np.median(D_sub, axis=1)))
-        d_to_medoid = D_sub[medoid_local]
-        q90_global = float(np.percentile(d_to_medoid, 90.0))
-        d_max_global = float(np.max(d_to_medoid))
-    else:
-        q90_global = float(np.percentile(d_edges, 95.0)) if d_edges.size else 0.0
-        d_max_global = float(np.max(d_edges)) if d_edges.size else 0.0
-
-    # Condition 1 : faible dispersion globale
-    if q90_global < config.tau_homogeneite and d_max_global < config.tau_barriere:
-        return True, {
-            "raison": "faible_dispersion_globale",
-            "q90_global": q90_global,
-            "d_max_global": d_max_global,
-        }
-
-    # Condition 2 : derive continue Q15 sans barriere de saut sur les frontieres RAG
-    if dec.aretes.shape[0] > 0 and d_edges.size > 0:
-        # Filtre les aretes impliquant deux regions fiables
-        ok_e = fiables[dec.aretes[:, 0]] & fiables[dec.aretes[:, 1]]
-        de_ok = d_edges[ok_e] if ok_e.any() else d_edges
-        max_step = float(np.max(de_ok))
-        q95_step = float(np.percentile(de_ok, 95.0))
-        med_step = float(np.median(de_ok))
-        # Rapport de saut entre la plus forte frontiere et le pas typique
-        jump_ratio = max_step / max(med_step, sigma_floor)
-        if q95_step < config.tau_barriere * 0.85 and max_step < config.tau_barriere * 1.15 and jump_ratio < 3.2:
-            # Verifie en plus que le graphe fiable est connexe
-            if _est_connexe_aretes(R, dec.aretes, fiables):
-                return True, {
-                    "raison": "derive_continue_sans_barriere",
-                    "q90_global": q90_global,
-                    "q95_step": q95_step,
-                    "max_step": max_step,
-                    "med_step": med_step,
-                    "jump_ratio": jump_ratio,
-                }
-
-    return False, {
-        "raison": "heterogene",
-        "q90_global": q90_global,
-        "d_max_global": d_max_global,
-        "max_step": float(np.max(d_edges)) if d_edges.size else 0.0,
-    }
-
-
-def _est_connexe_aretes(R: int, aretes: np.ndarray, masque_noeuds: np.ndarray) -> bool:
-    noeuds = np.nonzero(masque_noeuds)[0]
-    if noeuds.size <= 1:
-        return True
-    adj: dict[int, list[int]] = {int(n): [] for n in noeuds}
-    for a, b in aretes:
-        ai, bi = int(a), int(b)
-        if masque_noeuds[ai] and masque_noeuds[bi]:
-            adj[ai].append(bi)
-            adj[bi].append(ai)
-    depart = int(noeuds[0])
-    vus = {depart}
-    q = deque([depart])
-    while q:
-        u = q.popleft()
-        for v in adj[u]:
-            if v not in vus:
-                vus.add(v)
-                q.append(v)
-    return len(vus) == noeuds.size
-
-
-def _plongement_spectral_diffusion(W: sparse.csr_matrix, n_dim: int, t_diff: int = 2) -> tuple[np.ndarray, np.ndarray]:
-    """Calcule les cartes de diffusion (Coifman & Lafon 2006) sur le Laplacien symetrique normalise."""
-    R = W.shape[0]
-    if R <= 2 or R > 1200:
-        return np.zeros((R, 0), dtype=np.float64), np.zeros((0,), dtype=np.float64)
-    deg = np.asarray(W.sum(axis=1)).ravel()
-    inv_sqrt = np.where(deg > 1e-12, 1.0 / np.sqrt(np.maximum(deg, 1e-12)), 0.0)
-    D_inv = sparse.diags(inv_sqrt)
-    L_sym = sparse.eye(R, format="csr") - D_inv @ W @ D_inv
-
-    m = min(max(n_dim + 1, 3), 7, R)
-    if R <= 250:
-        L_dense = L_sym.toarray()
-        L_dense = 0.5 * (L_dense + L_dense.T)
-        evals, evecs = np.linalg.eigh(L_dense)
-        evals = evals[:m]
-        evecs = evecs[:, :m]
-    else:
-        try:
-            evals, evecs = spla.eigsh(L_sym, k=min(m, R - 1), which="SM", tol=1e-2, maxiter=150)
-            order = np.argsort(evals)
-            evals = evals[order]
-            evecs = evecs[:, order]
-        except Exception:
-            return np.zeros((R, 0), dtype=np.float64), np.zeros((0,), dtype=np.float64)
-
-    evals = np.clip(evals, 0.0, 2.0)
-    mu = np.clip(1.0 - evals, 0.0, 1.0)
-    start = 1 if evecs.shape[1] > 1 else 0
-    emb = evecs[:, start:] * (mu[None, start:] ** t_diff)
-    return emb, evals
-
-
-def _fusion_hierarchique_ucm_p4(
-    dec: ResultatDecoupage,
-    desc: DescripteursRegions,
-    d_edges: np.ndarray,
-    config: ConfigSolveur,
-    sigma_floor: float,
-) -> tuple[np.ndarray, dict[str, Any]]:
-    """Fusion hierarchique O(E log E) guidee par barriere geodesique (Q15) + fusion non locale + MDL/BIC (P4).
-
-    Utilise un tas binaire (`heapq`), des statistiques suffisantes additives O(1) et une matrice de
-    distances vectorisee (K, K) mise a jour uniquement pour la ligne/colonne fusionnee (< 1 s sur R=5000).
-    """
-    R = desc.n_regions
-    aires = np.maximum(np.asarray(dec.aires_px, dtype=np.float64), 1.0)
-    obs = np.clip(np.asarray(desc.observabilite, dtype=np.float64), 0.0, 1.0)
-    cav = np.clip(np.asarray(desc.score_cavite, dtype=np.float64), 0.0, 1.0)
-
-    # Pre-extraction des statistiques suffisantes additives par region (O(1) par fusion)
-    prof_all = np.asarray(desc.profil_speculaire, dtype=np.float64)
-    M_spec = max(prof_all.shape[1] - 3, 1)
-    f0_all = np.maximum(np.asarray(desc.energie_speculaire, dtype=np.float64), 0.0)
-    log_alpha_all = np.log(np.clip(np.asarray(desc.rugosite_effective, dtype=np.float64), 1e-3, 2.0))
-    chroma_all = np.asarray(desc.chroma_speculaire, dtype=np.float64)
-    metal_all = np.clip(np.asarray(desc.score_metallique, dtype=np.float64), 0.0, 1.0)
-    rel_sp_all = np.asarray(desc.relief_spectral, dtype=np.float64)
-    rel_e_all = np.maximum(np.asarray(desc.energie_relief, dtype=np.float64), 0.0)
-    D_rel = max(rel_sp_all.shape[1], 1)
-
-    cconf_raw = desc.diagnostics.get("chroma_conf")
-    if isinstance(cconf_raw, np.ndarray) and cconf_raw.size == R:
-        cconf_all = np.clip(cconf_raw.astype(np.float64), 0.0, 1.0)
-    else:
-        cconf_all = np.full(R, 0.5, dtype=np.float64)
-
-    w_sum = np.maximum(obs, 1e-3).copy()
-    wc_sum = (w_sum * np.maximum(cconf_all, 1e-3)).copy()
-    prof_sum = prof_all * w_sum[:, None]
-    f0_sum = f0_all * w_sum
-    log_a_sum = log_alpha_all * w_sum
-    chr_sum = chroma_all * wc_sum[:, None]
-    metal_sum = metal_all * w_sum
-    rel_sp_sum = rel_sp_all * w_sum[:, None]
-    rel_e_sum = rel_e_all * w_sum
-    obs_sum = obs * w_sum
-    cav_sum = cav * w_sum
-    cconf_sum = cconf_all * w_sum
-    aire_c = aires.copy()
-
-    w_spec_cfg = float(config.poids_speculaire)
-    w_chr_cfg = float(config.poids_chroma_metal)
-    w_rel_cfg = float(config.poids_relief)
-    inv_log6 = 1.0 / float(np.log(6.0))
-    sqrt_15 = float(np.sqrt(1.5))
-    inv_sqrt_drel = 1.0 / float(np.sqrt(D_rel))
-    tau_f = float(config.tau_fusion)
-    tau_b = float(config.tau_barriere)
-    seuil_glob = 0.55 * tau_f
-    inv_denom_glob = 1.0 / max(0.45 * tau_f, 1e-6)
-    has_sheen = prof_all.shape[1] > M_spec + 2
-
-    # Copie en listes Python de flottants pour eviter l'overhead NumPy (100x plus rapide dans le tas)
-    w_l = w_sum.tolist()
-    wc_l = wc_sum.tolist()
-    f0_l = f0_sum.tolist()
-    la_l = log_a_sum.tolist()
-    mt_l = metal_sum.tolist()
-    cc_l = cconf_sum.tolist()
-    re_l = rel_e_sum.tolist()
-    sh_l = prof_sum[:, M_spec + 2].tolist() if has_sheen else [0.0] * R
-    prof_l = prof_sum[:, :M_spec].tolist()
-    chr_l = chr_sum.tolist()
-    rsp_l = rel_sp_sum.tolist()
-    aire_l = aire_c.tolist()
-
-    def _dist_deux_racines(ra: int, rb: int) -> float:
-        iwa = 1.0 / w_l[ra]
-        iwb = 1.0 / w_l[rb]
-        # Speculaire (math pur scalaire)
-        f0a = f0_l[ra] * iwa
-        if f0a < 0.0:
-            f0a = 0.0
-        f0b = f0_l[rb] * iwb
-        if f0b < 0.0:
-            f0b = 0.0
-        d_f0 = abs(math.log1p(f0a * 20.0) - math.log1p(f0b * 20.0)) * (1.0 / 1.5)
-        gate_s = math.sqrt((f0a / (f0a + 0.025)) * (f0b / (f0b + 0.025)))
-        d_spec_sq = (0.95 * d_f0) ** 2
-        if gate_s > 1e-4:
-            pa = prof_l[ra]
-            pb = prof_l[rb]
-            sa = 0.0
-            sb = 0.0
-            for k in range(M_spec):
-                va = pa[k] * iwa
-                vb = pb[k] * iwb
-                if va > 0.0:
-                    sa += va
-                if vb > 0.0:
-                    sb += vb
-            hell = 0.0
-            isa = (1.0 / sa) if sa > 1e-12 else 0.0
-            isb = (1.0 / sb) if sb > 1e-12 else 0.0
-            for k in range(M_spec):
-                va = pa[k] * iwa * isa
-                vb = pb[k] * iwb * isb
-                sqa = math.sqrt(va) if va > 0.0 else 0.0
-                sqb = math.sqrt(vb) if vb > 0.0 else 0.0
-                diff = sqa - sqb
-                hell += diff * diff
-            d_lobe = math.sqrt(0.5 * hell)
-            d_alpha = abs(la_l[ra] * iwa - la_l[rb] * iwb) * inv_log6
-            if has_sheen:
-                sha = sh_l[ra] * iwa
-                sha = 0.0 if sha < 0.0 else (1.0 if sha > 1.0 else sha)
-                shb = sh_l[rb] * iwb
-                shb = 0.0 if shb < 0.0 else (1.0 if shb > 1.0 else shb)
-                d_sh = abs(sha - shb)
-            else:
-                d_sh = 0.0
-            t_s = gate_s * (0.75 * d_lobe + 0.85 * d_alpha + 0.30 * d_sh)
-            d_spec_sq += t_s * t_s
-
-        # Chromaticite & metallicite Q14
-        ma = mt_l[ra] * iwa
-        ma = 0.0 if ma < 0.0 else (1.0 if ma > 1.0 else ma)
-        mb = mt_l[rb] * iwb
-        mb = 0.0 if mb < 0.0 else (1.0 if mb > 1.0 else mb)
-        d_m = abs(ma - mb)
-        cca = cc_l[ra] * iwa
-        ccb = cc_l[rb] * iwb
-        gate_c = (ma if ma < mb else mb) * (cca if cca < ccb else ccb)
-        d_chr_sq = (0.85 * d_m) ** 2
-        if gate_c > 1e-4:
-            iwca = 1.0 / wc_l[ra]
-            iwcb = 1.0 / wc_l[rb]
-            ca = chr_l[ra]
-            cb = chr_l[rb]
-            dc0 = ca[0] * iwca - cb[0] * iwcb
-            dc1 = ca[1] * iwca - cb[1] * iwcb
-            dc2 = ca[2] * iwca - cb[2] * iwcb
-            t_c = 1.85 * gate_c * math.sqrt(dc0 * dc0 + dc1 * dc1 + dc2 * dc2) * sqrt_15
-            d_chr_sq += t_c * t_c
-
-        # Micro-relief 2,5D (echelle physique 0.10 rad)
-        rea = re_l[ra] * iwa
-        if rea < 0.0:
-            rea = 0.0
-        reb = re_l[rb] * iwb
-        if reb < 0.0:
-            reb = 0.0
-        d_re = abs(math.log1p(rea * 10.0) - math.log1p(reb * 10.0))
-        d_rel_sq = (1.20 * d_re) ** 2
-        mre = rea if rea > reb else reb
-        if mre > 1e-5:
-            gate_r = mre / (mre + 0.05)
-            rpa = rsp_l[ra]
-            rpb = rsp_l[rb]
-            s_rp = 0.0
-            for k in range(D_rel):
-                drk = rpa[k] * iwa - rpb[k] * iwb
-                s_rp += drk * drk
-            t_r = 0.80 * gate_r * math.sqrt(s_rp) * inv_sqrt_drel
-            d_rel_sq += t_r * t_r
-
-        return math.sqrt(w_spec_cfg * w_spec_cfg * d_spec_sq + w_chr_cfg * w_chr_cfg * d_chr_sq + w_rel_cfg * w_rel_cfg * d_rel_sq)
-
-    def _cout_paire_locale(ra: int, rb: int, lt: float, lsum: float) -> tuple[float, float]:
-        b_mean = lsum / (lt if lt > 1e-12 else 1e-12)
-        da = disp_int[ra]
-        db = disp_int[rb]
-        sig_ab = 0.5 * (da + db)
-        if sig_ab < sigma_floor:
-            sig_ab = sigma_floor
-        # Evite tout calcul de distance globale quand w_glob == 0 (majorite des fusions internes)
-        if b_mean <= seuil_glob:
-            cout = b_mean
-        else:
-            w_glob = (b_mean - seuil_glob) * inv_denom_glob
-            if w_glob > 0.5:
-                w_glob = 0.5
-            d_glob = _dist_deux_racines(ra, rb)
-            cap = 2.0 * (b_mean if b_mean > sig_ab else sig_ab)
-            cout = (1.0 - w_glob) * b_mean + w_glob * (d_glob if d_glob < cap else cap)
-        if b_mean <= 1.45 * sig_ab and b_mean < tau_b * 0.90:
-            cout *= 0.80
-        return cout, b_mean
-
-    def _fusionner_stats(ra: int, rb: int) -> None:
-        w_l[ra] += w_l[rb]
-        wc_l[ra] += wc_l[rb]
-        f0_l[ra] += f0_l[rb]
-        la_l[ra] += la_l[rb]
-        mt_l[ra] += mt_l[rb]
-        cc_l[ra] += cc_l[rb]
-        re_l[ra] += re_l[rb]
-        if has_sheen:
-            sh_l[ra] += sh_l[rb]
-        pa = prof_l[ra]
-        pb = prof_l[rb]
-        for k in range(M_spec):
-            pa[k] += pb[k]
-        ca = chr_l[ra]
-        cb = chr_l[rb]
-        ca[0] += cb[0]
-        ca[1] += cb[1]
-        ca[2] += cb[2]
-        rpa = rsp_l[ra]
-        rpb = rsp_l[rb]
-        for k in range(D_rel):
-            rpa[k] += rpb[k]
-        obs_sum[ra] += obs_sum[rb]
-        cav_sum[ra] += cav_sum[rb]
-        aire_l[ra] += aire_l[rb]
-
-    # Union-find + adjacence incrementale + tas binaire O(E log E)
-    parent = list(range(R))
-    alive = [True] * R
-    version = [0] * R
-    disp_int = [sigma_floor] * R
-    adj: list[dict[int, list[float]]] = [{} for _ in range(R)]
-
-    def find(x: int) -> int:
-        while parent[x] != x:
-            parent[x] = parent[parent[x]]
-            x = parent[x]
-        return x
-
-    aretes = np.asarray(dec.aretes, dtype=np.int32)
-    longueurs = np.maximum(np.asarray(dec.longueurs_frontiere, dtype=np.float64), 1.0)
-    for e_idx in range(aretes.shape[0]):
-        a = int(aretes[e_idx, 0])
-        b = int(aretes[e_idx, 1])
-        if a == b:
-            continue
-        le = float(longueurs[e_idx]) if e_idx < longueurs.size else 1.0
-        de = float(d_edges[e_idx])
-        da = adj[a]
-        if b in da:
-            st = da[b]
-            st[0] += le
-            st[1] += le * de
-            if de > st[2]:
-                st[2] = de
-        else:
-            st = [le, le * de, de]
-            da[b] = st
-            adj[b][a] = st
-
-    # Passe 1 : fusion locale RAG via heapq (O(E log E))
-    heap: list[tuple[float, float, int, int, int, int]] = []
-    for a in range(R):
-        for b, st in adj[a].items():
-            if b > a:
-                cout, b_mean = _cout_paire_locale(a, b, st[0], st[1])
-                if cout < tau_f:
-                    heapq.heappush(heap, (cout, b_mean, a, b, 0, 0))
-
-    historique_couts: list[float] = []
-    while heap:
-        cout, b_mean, ra, rb, va, vb = heapq.heappop(heap)
-        if cout >= tau_f:
-            break
-        if not (alive[ra] and alive[rb]) or version[ra] != va or version[rb] != vb:
-            continue
-        # Toujours fusionner la plus petite liste d'adjacence dans la plus grande
-        if len(adj[rb]) > len(adj[ra]):
-            ra, rb = rb, ra
-        parent[rb] = ra
-        alive[rb] = False
-        version[ra] += 1
-        _fusionner_stats(ra, rb)
-        disp_int[ra] = max(min(disp_int[ra], disp_int[rb]), 0.5 * disp_int[ra] + 0.5 * max(b_mean, sigma_floor))
-        historique_couts.append(float(cout))
-
-        # Mise a jour incrementale des aretes incidentes a rb -> ra
-        adj_ra = adj[ra]
-        adj_rb = adj[rb]
-        adj_ra.pop(rb, None)
-        adj_rb.pop(ra, None)
-        for nb, st_rb in adj_rb.items():
-            if not alive[nb] or nb == ra:
-                continue
-            adj[nb].pop(rb, None)
-            if nb in adj_ra:
-                st = adj_ra[nb]
-                st[0] += st_rb[0]
-                st[1] += st_rb[1]
-                if st_rb[2] > st[2]:
-                    st[2] = st_rb[2]
-            else:
-                st = [st_rb[0], st_rb[1], st_rb[2]]
-                adj_ra[nb] = st
-                adj[nb][ra] = st
-        adj_rb.clear()
-
-        # Re-empile uniquement les voisins de ra (O(deg(ra)))
-        v_ra = version[ra]
-        for nb, st in adj_ra.items():
-            if not alive[nb]:
-                continue
-            c_new, b_new = _cout_paire_locale(ra, nb, st[0], st[1])
-            if c_new < tau_f:
-                heapq.heappush(heap, (c_new, b_new, ra, nb, v_ra, version[nb]))
-
-    # Passe 3 avant Passes 2/4 : absorption incrementale des micro-eclats non distinctifs
-    # (reduit K tres vite sur les grands graphes d4 tout en protegeant les petits metaux Q14)
-    aire_tot = float(aires.sum())
-    seuil_micro = 0.008 * aire_tot
-    micro_cands = [r for r in range(R) if alive[r] and aire_l[r] < seuil_micro]
-    micro_cands.sort(key=lambda r: aire_l[r])
-    for r in micro_cands:
-        if not alive[r] or aire_l[r] >= seuil_micro:
-            continue
-        adj_r = adj[r]
-        if not adj_r:
-            continue
-        b_best = float("inf")
-        target = -1
-        for nb, st in adj_r.items():
-            if not alive[nb]:
-                continue
-            b_m = st[1] / max(st[0], 1e-12)
-            if b_m < b_best:
-                b_best = b_m
-                target = nb
-        if target >= 0 and b_best < tau_b * 1.45:
-            parent[r] = target
-            alive[r] = False
-            _fusionner_stats(target, r)
-            adj_t = adj[target]
-            adj_t.pop(r, None)
-            adj_r.pop(target, None)
-            for nb, st_r in adj_r.items():
-                if not alive[nb] or nb == target:
-                    continue
-                adj[nb].pop(r, None)
-                if nb in adj_t:
-                    st = adj_t[nb]
-                    st[0] += st_r[0]
-                    st[1] += st_r[1]
-                    if st_r[2] > st[2]:
-                        st[2] = st_r[2]
-                else:
-                    st = [st_r[0], st_r[1], st_r[2]]
-                    adj_t[nb] = st
-                    adj[nb][target] = st
-            adj_r.clear()
-
-    # Passes 2 & 4 : fusion non locale + garde k_max + reduction MDL/BIC
-    # Utilise une matrice vectorisee (K, K) mise a jour sur la seule ligne/colonne fusionnee
-    racines = [r for r in range(R) if alive[r]]
-    K_cur = len(racines)
-
-    def _construire_desc_racines(r_list: list[int]) -> DescripteursRegions:
-        rr = np.array(r_list, dtype=np.int32)
-        iw = 1.0 / np.array([w_l[i] for i in r_list], dtype=np.float64)
-        iwc = 1.0 / np.array([wc_l[i] for i in r_list], dtype=np.float64)
-        prof_k = np.zeros((len(r_list), prof_all.shape[1]), dtype=np.float32)
-        for loc, ri in enumerate(r_list):
-            prof_k[loc, :M_spec] = np.array(prof_l[ri], dtype=np.float64) * iw[loc]
-            if has_sheen:
-                prof_k[loc, M_spec + 2] = sh_l[ri] * iw[loc]
-        return DescripteursRegions(
-            n_regions=len(r_list),
-            profil_speculaire=prof_k,
-            energie_speculaire=(np.array([f0_l[i] for i in r_list], dtype=np.float64) * iw).astype(np.float32),
-            rugosite_effective=np.exp(np.array([la_l[i] for i in r_list], dtype=np.float64) * iw).astype(np.float32),
-            chroma_speculaire=(np.array([chr_l[i] for i in r_list], dtype=np.float64) * iwc[:, None]).astype(np.float32),
-            score_metallique=(np.array([mt_l[i] for i in r_list], dtype=np.float64) * iw).astype(np.float32),
-            relief_spectral=(np.array([rsp_l[i] for i in r_list], dtype=np.float64) * iw[:, None]).astype(np.float32),
-            energie_relief=(np.array([re_l[i] for i in r_list], dtype=np.float64) * iw).astype(np.float32),
-            observabilite=(np.array([obs_sum[i] for i in r_list], dtype=np.float64) * iw).astype(np.float32),
-            score_cavite=(np.array([cav_sum[i] for i in r_list], dtype=np.float64) * iw).astype(np.float32),
-            diagnostics={"chroma_conf": (np.array([cc_l[i] for i in r_list], dtype=np.float64) * iw).astype(np.float32)},
-        )
-
-    if K_cur > 1:
-        # Si K_cur reste tres eleve (> 400), pre-fusion rapide sur le plus proche voisin global
-        if K_cur > 400:
-            racines.sort(key=lambda r: -aire_l[r])
-            kept = racines[:400]
-            rest = racines[400:]
-            d_kept = _construire_desc_racines(kept)
-            d_rest = _construire_desc_racines(rest)
-            for idx_r, r_small in enumerate(rest):
-                p_pairs = np.column_stack([np.zeros(len(kept), dtype=np.int32), np.arange(1, len(kept) + 1, dtype=np.int32)])
-                comb = DescripteursRegions(
-                    n_regions=len(kept) + 1,
-                    profil_speculaire=np.vstack([d_rest.profil_speculaire[idx_r : idx_r + 1], d_kept.profil_speculaire]),
-                    energie_speculaire=np.concatenate([d_rest.energie_speculaire[idx_r : idx_r + 1], d_kept.energie_speculaire]),
-                    rugosite_effective=np.concatenate([d_rest.rugosite_effective[idx_r : idx_r + 1], d_kept.rugosite_effective]),
-                    chroma_speculaire=np.vstack([d_rest.chroma_speculaire[idx_r : idx_r + 1], d_kept.chroma_speculaire]),
-                    score_metallique=np.concatenate([d_rest.score_metallique[idx_r : idx_r + 1], d_kept.score_metallique]),
-                    relief_spectral=np.vstack([d_rest.relief_spectral[idx_r : idx_r + 1], d_kept.relief_spectral]),
-                    energie_relief=np.concatenate([d_rest.energie_relief[idx_r : idx_r + 1], d_kept.energie_relief]),
-                    observabilite=np.concatenate([d_rest.observabilite[idx_r : idx_r + 1], d_kept.observabilite]),
-                    score_cavite=np.concatenate([d_rest.score_cavite[idx_r : idx_r + 1], d_kept.score_cavite]),
-                    diagnostics={
-                        "chroma_conf": np.concatenate(
-                            [d_rest.diagnostics["chroma_conf"][idx_r : idx_r + 1], d_kept.diagnostics["chroma_conf"]]
-                        )
-                    },
-                )
-                d_to_k = distances_paires_regions(comb, p_pairs, config)
-                tgt = kept[int(np.argmin(d_to_k))]
-                parent[r_small] = tgt
-                alive[r_small] = False
-                _fusionner_stats(tgt, r_small)
-            racines = kept
-            K_cur = len(racines)
-
-        desc_k = _construire_desc_racines(racines)
-        D_mat = _construire_matrice_distances_complete(desc_k, config)
-        np.fill_diagonal(D_mat, np.inf)
-        W_vec = np.array([aire_l[r] for r in racines], dtype=np.float64)
-        actif_k = np.ones(K_cur, dtype=bool)
-        k_live = K_cur
-
-        def _maj_ligne_col(ia: int, ib: int) -> None:
-            ra, rb = racines[ia], racines[ib]
-            parent[rb] = ra
-            alive[rb] = False
-            _fusionner_stats(ra, rb)
-            W_vec[ia] += W_vec[ib]
-            actif_k[ib] = False
-            D_mat[ib, :] = np.inf
-            D_mat[:, ib] = np.inf
-            # Met a jour uniquement la ligne/colonne ia
-            autres = np.nonzero(actif_k & (np.arange(K_cur) != ia))[0]
-            if autres.size == 0:
-                return
-            for jb in autres:
-                dv = _dist_deux_racines(ra, racines[int(jb)])
-                D_mat[ia, jb] = dv
-                D_mat[jb, ia] = dv
-
-        # Passe 2 : fusion non locale des super-regions disjointes de meme materiau
-        seuil_nl = tau_f * 0.88
-        while k_live > 1:
-            flat_idx = int(np.argmin(D_mat))
-            ia, ib = divmod(flat_idx, K_cur)
-            best_d = float(D_mat[ia, ib])
-            if best_d >= seuil_nl:
-                break
-            historique_couts.append(best_d)
-            _maj_ligne_col(ia, ib)
-            k_live -= 1
-
-        # Passe 4a : plafond k_max
-        k_cap = max(1, int(config.k_max))
-        while k_live > k_cap:
-            flat_idx = int(np.argmin(D_mat))
-            ia, ib = divmod(flat_idx, K_cur)
-            if not np.isfinite(D_mat[ia, ib]):
-                break
-            _maj_ligne_col(ia, ib)
-            k_live -= 1
-
-        # Passe 4b : reduction finale MDL/BIC sur les paires faibles restantes
-        n_eff = max(float(np.sum(obs >= 0.25)), 2.0)
-        pen_mdl = config.penalite_mdl * np.log(n_eff) * (sigma_floor ** 2) * 1.8
-        seuil_mdl = tau_b * 1.1
-        while k_live > 1:
-            w_pair = (W_vec[:, None] * W_vec[None, :]) / np.maximum(W_vec[:, None] + W_vec[None, :], 1.0)
-            sse_inc = (w_pair / max(aire_tot, 1.0)) * (D_mat ** 2) * n_eff
-            gain = np.where((D_mat < seuil_mdl) & np.isfinite(D_mat), pen_mdl - sse_inc, -np.inf)
-            flat_idx = int(np.argmax(gain))
-            ia, ib = divmod(flat_idx, K_cur)
-            if gain[ia, ib] <= 0.0:
-                break
-            _maj_ligne_col(ia, ib)
-            k_live -= 1
-
-        racines = [racines[i] for i in range(K_cur) if actif_k[i]]
-
-    # Re-numerotation compacte 1..K
-    racines_sorted = sorted(racines)
-    carte_rac = {r: idx + 1 for idx, r in enumerate(racines_sorted)}
-    labels_reg = np.empty(R, dtype=np.int32)
-    for r in range(R):
-        labels_reg[r] = carte_rac[find(r)]
-
-    return labels_reg, {
-        "k_pred": len(racines_sorted),
-        "n_fusions": len(historique_couts),
-        "dernier_cout_fusion": historique_couts[-1] if historique_couts else 0.0,
-    }
-
-
-def _diffusion_harmonique_dirichlet(
+    st = _extraire_stats_e002(desc)
+    s1, s2, cnt, bin_w = st["s1"], st["s2"], st["cnt"], st["bin_w"]
+    cs1, ccnt, q14_val = st["cs1"], st["ccnt"], st["q14_val"]
+    rel_sp, rel_e, has_rel = st["rel_sp"], st["rel_e"], st["has_rel"]
+    w_s = float(cfg.poids_speculaire)
+    w_c = float(cfg.poids_chroma_metal)
+    w_r = float(cfg.poids_relief)
+    deadzone = float(cfg.extra.get("chroma_deadzone", CHROMA_DEADZONE))
+    chroma_scale = float(cfg.extra.get("chroma_scale", CHROMA_SCALE_E002))
+
+    # Fast vectorized path pour les grands lots (0 decalage pour d_edges massif ou exact sur <= 20k paires)
+    P = p.shape[0]
+    if P <= 20_000:
+        out = np.empty(P, dtype=np.float64)
+        for k in range(P):
+            a = int(p[k, 0])
+            b = int(p[k, 1])
+            dt, _, _, _, _ = _distance_totale_vecteurs(
+                s1[a], s2[a], cnt[a], cs1[a], float(ccnt[a]), bool(q14_val[a]), rel_sp[a], float(rel_e[a]),
+                s1[b], s2[b], cnt[b], cs1[b], float(ccnt[b]), bool(q14_val[b]), rel_sp[b], float(rel_e[b]),
+                bin_w, w_s, w_c, w_r, deadzone, chroma_scale,
+                has_rel_a=bool(has_rel[a]), has_rel_b=bool(has_rel[b]),
+            )
+            out[k] = dt
+        return out
+
+    # Version vectorisee pure (sans decalage) si P > 20k
+    ii = p[:, 0]
+    jj = p[:, 1]
+    B = s1.shape[1]
+    b6 = min(6, B)
+    ma = np.divide(s1[ii], np.maximum(cnt[ii], 1.0), out=np.zeros((P, B)), where=cnt[ii] > 0.0)
+    va = np.maximum(0.0, np.divide(s2[ii], np.maximum(cnt[ii], 1.0), out=np.zeros((P, B)), where=cnt[ii] > 0.0) - ma * ma)
+    mb = np.divide(s1[jj], np.maximum(cnt[jj], 1.0), out=np.zeros((P, B)), where=cnt[jj] > 0.0)
+    vb = np.maximum(0.0, np.divide(s2[jj], np.maximum(cnt[jj], 1.0), out=np.zeros((P, B)), where=cnt[jj] > 0.0) - mb * mb)
+    shared = (cnt[ii] > 0.0) & (cnt[jj] > 0.0)
+    has_b6 = np.any(shared[:, :b6], axis=1)
+    denom = np.sqrt(va + vb + VAR_FLOOR_E002 + WEBER_SLOPE_E002 * (ma + mb) ** 2)
+    z = np.abs(ma - mb) / np.maximum(denom, 1e-6)
+    ws = bin_w[None, :] * shared
+    d_spec = np.where(has_b6, np.sqrt(np.sum(ws * z * z, axis=1) / np.maximum(ws.sum(axis=1), 1e-12)), 0.0)
+
+    d_re = np.abs(np.log1p(rel_e[ii] * 10.0) - np.log1p(rel_e[jj] * 10.0))
+    mre = np.maximum(rel_e[ii], rel_e[jj])
+    gate_r = mre / (mre + 0.05)
+    d_rsp = np.linalg.norm(rel_sp[ii] - rel_sp[jj], axis=1) / math.sqrt(max(rel_sp.shape[1], 1))
+    d_rel = np.sqrt((1.20 * d_re) ** 2 + (0.80 * gate_r * d_rsp) ** 2)
+
+    return np.sqrt((w_s * d_spec) ** 2 + (w_r * d_rel) ** 2)
+
+
+def _diffusion_harmonique_exacte(
     W: sparse.csr_matrix,
-    labels_seeds: np.ndarray,
-    masque_seeds: np.ndarray,
+    gamma: np.ndarray,
+    labels_core: np.ndarray,
     k_pred: int,
     centroides_3d: np.ndarray | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Random Walker / diffusion harmonique de Dirichlet (Grady 2006) pour etiqueter 100 % des regions V=1."""
+    """Resout `(L_W + diag(gamma + 1e-7)) U = diag(gamma + 1e-7) P_anc` (Grady 2006 / E002)."""
     R = W.shape[0]
-    labels_out = labels_seeds.copy().astype(np.int32)
-    conf_out = np.where(masque_seeds, 1.0, 0.0).astype(np.float32)
+    if R == 0 or k_pred <= 1:
+        return np.ones(R, dtype=np.int32), np.ones(R, dtype=np.float32)
 
-    idx_s = np.nonzero(masque_seeds)[0]
-    idx_u = np.nonzero(~masque_seeds)[0]
-    if idx_u.size == 0 or idx_s.size == 0:
-        if idx_u.size > 0:
-            labels_out[idx_u] = 1
-        return labels_out, conf_out
-    if k_pred <= 1:
-        labels_out[idx_u] = 1
-        conf_out[idx_u] = 1.0
-        return labels_out, conf_out
-
-    # Laplacien combinatoire symetrique semi-defini positif L = D - W
     deg = np.asarray(W.sum(axis=1)).ravel()
-    L = (sparse.diags(deg) - W).tocsc()
-    L_uu = L[idx_u, :][:, idx_u] + sparse.eye(idx_u.size, format="csc") * 1e-8
-    L_us = L[idx_u, :][:, idx_s]
+    L_w = sparse.diags(deg) - W
+    g_eff = np.asarray(gamma, dtype=np.float64) + 1e-7
+    A = (L_w + sparse.diags(g_eff)).tocsc()
 
-    # One-hot des graines (|S|, K)
-    Y_s = np.zeros((idx_s.size, k_pred), dtype=np.float64)
-    for loc, g_idx in enumerate(idx_s):
-        lab = int(labels_seeds[g_idx]) - 1
-        if 0 <= lab < k_pred:
-            Y_s[loc, lab] = 1.0
+    P_anc = np.zeros((R, k_pred), dtype=np.float64)
+    anc_idx = np.nonzero((gamma > 0.0) & (labels_core >= 1) & (labels_core <= k_pred))[0]
+    if anc_idx.size == 0:
+        return np.ones(R, dtype=np.int32), np.ones(R, dtype=np.float32)
+    P_anc[anc_idx, labels_core[anc_idx] - 1] = 1.0
+    rhs = g_eff[:, None] * P_anc
 
-    rhs = -(L_us @ Y_s)
     try:
-        P_u = spla.spsolve(L_uu, rhs)
-        if P_u.ndim == 1:
-            P_u = P_u[:, None]
+        U = spla.spsolve(A, rhs)
+        if U.ndim == 1:
+            U = U[:, None]
     except Exception:
-        P_u = np.zeros((idx_u.size, k_pred), dtype=np.float64)
+        U = P_anc.copy()
 
-    P_u = np.nan_to_num(P_u, nan=0.0, posinf=0.0, neginf=0.0)
-    P_u = np.clip(P_u, 0.0, 1.0)
-    row_sum = P_u.sum(axis=1)
+    U = np.nan_to_num(U, nan=0.0, posinf=0.0, neginf=0.0)
+    U = np.clip(U, 0.0, 1.0)
+    rs = U.sum(axis=1)
 
-    for loc, g_idx in enumerate(idx_u):
-        if row_sum[loc] > 1e-6:
-            p_row = P_u[loc] / row_sum[loc]
-            labels_out[g_idx] = int(np.argmax(p_row)) + 1
-            conf_out[g_idx] = float(np.max(p_row))
-        elif centroides_3d is not None:
-            # Secours pour une composante completement isolee : graine la plus proche en 3D
-            dists = np.linalg.norm(centroides_3d[idx_s] - centroides_3d[g_idx][None, :], axis=1)
-            nearest = int(idx_s[int(np.argmin(dists))])
-            labels_out[g_idx] = int(labels_seeds[nearest])
-            conf_out[g_idx] = 0.25
+    labels_out = np.empty(R, dtype=np.int32)
+    conf_out = np.empty(R, dtype=np.float32)
+    ok = rs > 1e-5
+    if ok.any():
+        probs = U[ok] / rs[ok, None]
+        labels_out[ok] = np.argmax(probs, axis=1).astype(np.int32) + 1
+        conf_out[ok] = np.max(probs, axis=1).astype(np.float32)
+
+    bad = ~ok
+    if bad.any():
+        if centroides_3d is not None:
+            pts_a = np.asarray(centroides_3d[anc_idx], dtype=np.float64)
+            for g in np.nonzero(bad)[0]:
+                d2 = np.sum((pts_a - centroides_3d[g][None, :]) ** 2, axis=1)
+                labels_out[g] = int(labels_core[anc_idx[int(np.argmin(d2))]])
+                conf_out[g] = 0.25
         else:
-            labels_out[g_idx] = int(labels_seeds[idx_s[0]])
-            conf_out[g_idx] = 0.25
+            labels_out[bad] = int(labels_core[anc_idx[0]])
+            conf_out[bad] = 0.25
 
     return labels_out, conf_out
 
@@ -992,7 +497,6 @@ def _projeter_labels_pixels_q16(
     reg_map = np.asarray(dec.labels_regions, dtype=np.int32)
     carte = np.zeros(masque.shape, dtype=np.int32)
     conf = np.zeros(masque.shape, dtype=np.float32)
-
     if not masque.any():
         return carte, conf, 1.0
 
@@ -1000,12 +504,8 @@ def _projeter_labels_pixels_q16(
     ok = masque & (reg_map >= 0) & (reg_map < R)
     if ok.any():
         carte[ok] = labels_regions[reg_map[ok]].astype(np.int32)
-        if conf_regions is not None:
-            conf[ok] = np.clip(conf_regions[reg_map[ok]], 0.0, 1.0).astype(np.float32)
-        else:
-            conf[ok] = 1.0
+        conf[ok] = np.clip(conf_regions[reg_map[ok]], 0.0, 1.0).astype(np.float32) if conf_regions is not None else 1.0
 
-    # Q16 strict : tout pixel du masque non couvert recoit le label du pixel couvert le plus proche
     manque = masque & (carte <= 0)
     if manque.any():
         valides = masque & (carte > 0)
@@ -1026,16 +526,14 @@ def resoudre_segmentation(
     desc: DescripteursRegions,
     config: ConfigSolveur | None = None,
 ) -> ResultatSegmentation:
-    """Execute la Percee 3 : test K=1, graphe 2 echelles, diffusion spectrale, UCM/MDL P4 et V=1 Q16."""
+    """Execute le solveur E002 (coeurs certifies 1A-1D + diffusion harmonique de Dirichlet exacte)."""
     cfg = config if config is not None else ConfigSolveur()
     R = int(desc.n_regions)
     if R != dec.n_regions:
         raise ValueError(f"Incoherence n_regions : decoupage={dec.n_regions}, descripteurs={R}")
 
-    sigma_floor = float(cfg.extra.get("sigma_floor", max(cfg.tau_homogeneite * 0.25, 0.04)))
-
-    if R == 0 or not np.asarray(dec.masque, dtype=bool).any():
-        masque = np.asarray(dec.masque, dtype=bool)
+    masque = np.asarray(dec.masque, dtype=bool)
+    if R == 0 or not masque.any():
         return ResultatSegmentation(
             carte_labels=np.zeros(masque.shape, dtype=np.int32),
             masque=masque,
@@ -1045,161 +543,470 @@ def resoudre_segmentation(
             confiance=np.zeros(masque.shape, dtype=np.float32),
             diagnostics={"raison": "masque_vide"},
         )
-
     if R == 1:
-        labels_r = np.array([1], dtype=np.int32)
-        conf_r = np.array([1.0], dtype=np.float32)
-        carte, conf, couv = _projeter_labels_pixels_q16(dec, labels_r, conf_r)
-        return ResultatSegmentation(
-            carte_labels=carte,
-            masque=np.asarray(dec.masque, dtype=bool),
-            k_pred=1,
-            couverture_masque=couv,
-            labels_regions=labels_r,
-            confiance=conf,
-            diagnostics={"raison": "region_unique"},
-        )
+        lr = np.array([1], dtype=np.int32)
+        cr = np.array([1.0], dtype=np.float32)
+        carte, conf, couv = _projeter_labels_pixels_q16(dec, lr, cr)
+        return ResultatSegmentation(carte, masque, 1, couv, lr, conf, {"raison": "region_unique"})
 
-    d_edges = distances_paires_regions(desc, dec.aretes, cfg)
-    W, sigma_loc, barrier_edges = _construire_graphe_deux_echelles(dec, desc, d_edges, cfg, sigma_floor)
-    emb, evals = _plongement_spectral_diffusion(W, n_dim=min(cfg.k_max, max(R - 1, 2)), t_diff=2)
+    tau_merge = float(cfg.extra.get("tau_merge", max(cfg.tau_fusion, 0.42)))
+    deadzone = float(cfg.extra.get("chroma_deadzone", CHROMA_DEADZONE))
+    chroma_scale = float(cfg.extra.get("chroma_scale", CHROMA_SCALE_E002))
+    min_core_abs = int(cfg.extra.get("min_core_abs", MIN_CORE_ABS_E002))
+    min_core_frac = float(cfg.extra.get("min_core_frac", MIN_CORE_FRAC_E002))
+    gamma_core = float(cfg.extra.get("gamma_core", GAMMA_CORE_E002))
+    beta_geom = float(cfg.extra.get("beta_geom", BETA_GEOM_E002))
+    beta_spec = float(cfg.extra.get("beta_spec", BETA_SPEC_E002))
+    beta_rel = float(cfg.extra.get("beta_rel", BETA_REL_E002))
+    w_s = float(cfg.poids_speculaire)
+    w_c = float(cfg.poids_chroma_metal)
+    w_r = float(cfg.poids_relief)
 
-    if cfg.regime_v1:
-        # Regime V=1 : prototypes sur les regions a forte observabilite + diffusion harmonique de Dirichlet
-        obs = np.clip(np.asarray(desc.observabilite, dtype=np.float64), 0.0, 1.0)
-        seuil_seed = max(float(np.percentile(obs, 55.0)), 0.30)
-        masque_seeds = obs >= seuil_seed
-        min_seeds = min(R, max(2, int(np.ceil(0.20 * R))))
-        if int(masque_seeds.sum()) < min_seeds:
-            top_idx = np.argsort(-obs)[:min_seeds]
-            masque_seeds = np.zeros(R, dtype=bool)
-            masque_seeds[top_idx] = True
+    st = _extraire_stats_e002(desc)
+    s1_0, s2_0, cnt_0, bin_w = st["s1"], st["s2"], st["cnt"], st["bin_w"]
+    cs1_0, ccnt_0, q14_0 = st["cs1"], st["ccnt"], st["q14_val"]
+    rel_sp_0, rel_e_0, obs_w0 = st["rel_sp"], st["rel_e"], st["obs"]
+    has_rel_0 = st["has_rel"]
+    is_crease, is_obs = st["is_crease"], st["is_obs"]
 
-        # Sous-graphe sur les graines uniquement pour estimer K (P4) et les prototypes
-        idx_s = np.nonzero(masque_seeds)[0]
-        carte_s = {int(g): loc for loc, g in enumerate(idx_s)}
-        aretes_s_list: list[tuple[int, int]] = []
-        len_s_list: list[float] = []
-        score_s_list: list[float] = []
-        for e_idx in range(dec.aretes.shape[0]):
-            a, b = int(dec.aretes[e_idx, 0]), int(dec.aretes[e_idx, 1])
-            if a in carte_s and b in carte_s:
-                aretes_s_list.append((carte_s[a], carte_s[b]))
-                len_s_list.append(float(dec.longueurs_frontiere[e_idx]))
-                score_s_list.append(float(dec.scores_frontiere[e_idx]))
+    aretes = np.asarray(dec.aretes, dtype=np.int32)
+    E = aretes.shape[0]
+    norm_r = np.asarray(dec.normales_3d, dtype=np.float64)
+    n_len = np.maximum(np.linalg.norm(norm_r, axis=1, keepdims=True), 1e-12)
+    norm_r = norm_r / n_len
+    if st["dg_edges"].size == E and E > 0:
+        dg_edges = st["dg_edges"]
+    elif E > 0:
+        dots = np.clip(np.sum(norm_r[aretes[:, 0]] * norm_r[aretes[:, 1]], axis=-1), -1.0, 1.0)
+        dg_edges = np.clip(1.0 - dots, 0.0, 2.0)
+    else:
+        dg_edges = np.zeros(0, dtype=np.float64)
 
-        # Si les graines ne sont pas adjacentes, ajoute leurs arêtes k-NN pour permettre la fusion
-        aretes_s = np.array(aretes_s_list, dtype=np.int32) if aretes_s_list else np.zeros((0, 2), dtype=np.int32)
-        dec_s = ResultatDecoupage(
-            labels_regions=np.full((1, 1), -1, dtype=np.int32),
-            masque=np.ones((1, 1), dtype=bool),
-            n_regions=int(idx_s.size),
-            aires_px=dec.aires_px[idx_s],
-            centroides_3d=dec.centroides_3d[idx_s],
-            normales_3d=dec.normales_3d[idx_s],
-            aretes=aretes_s,
-            longueurs_frontiere=np.array(len_s_list, dtype=np.float32),
-            scores_frontiere=np.array(score_s_list, dtype=np.float32),
-        )
-        cconf_arr = desc.diagnostics.get("chroma_conf")
-        desc_s = DescripteursRegions(
-            n_regions=int(idx_s.size),
-            profil_speculaire=desc.profil_speculaire[idx_s],
-            energie_speculaire=desc.energie_speculaire[idx_s],
-            rugosite_effective=desc.rugosite_effective[idx_s],
-            chroma_speculaire=desc.chroma_speculaire[idx_s],
-            score_metallique=desc.score_metallique[idx_s],
-            relief_spectral=desc.relief_spectral[idx_s],
-            energie_relief=desc.energie_relief[idx_s],
-            observabilite=desc.observabilite[idx_s],
-            score_cavite=desc.score_cavite[idx_s],
-            diagnostics={
-                "chroma_conf": (
-                    cconf_arr[idx_s]
-                    if isinstance(cconf_arr, np.ndarray) and cconf_arr.size == R
-                    else np.ones(idx_s.size, dtype=np.float32)
-                )
-            },
-        )
-        d_edges_s = distances_paires_regions(desc_s, aretes_s, cfg)
-        est_homog_s, diag_h = _test_homogeneite_k1(dec_s, desc_s, d_edges_s, cfg, sigma_floor)
-        if est_homog_s:
-            labels_s = np.ones(idx_s.size, dtype=np.int32)
-            k_pred = 1
-            diag_merge = {"k_pred": 1, "regime_v1_homog": True}
+    # Indices des regions certifiees observables (`is_obs & ~is_crease`)
+    obs_idx = np.nonzero(is_obs)[0]
+    if obs_idx.size <= 1:
+        lr = np.ones(R, dtype=np.int32)
+        cr = np.ones(R, dtype=np.float32)
+        carte, conf, couv = _projeter_labels_pixels_q16(dec, lr, cr)
+        return ResultatSegmentation(carte, masque, 1, couv, lr, conf, {"raison": "peu_de_regions_obs"})
+
+    # Statistiques additives en listes Python pour O(E log E) ultra-rapide dans heapq
+    s1_l = s1_0.tolist()
+    s2_l = s2_0.tolist()
+    cnt_l = cnt_0.tolist()
+    bin_w_l = bin_w.tolist()
+    cs1_l = cs1_0.tolist()
+    ccnt_l = ccnt_0.tolist()
+    q14_l = [bool(x) for x in q14_0]
+    w_rel_l = [float(obs_w0[r]) if has_rel_0[r] else 0.0 for r in range(R)]
+    rsp_sum_l = (rel_sp_0 * np.asarray(w_rel_l, dtype=np.float64)[:, None]).tolist()
+    re_sum_l = (rel_e_0 * np.asarray(w_rel_l, dtype=np.float64)).tolist()
+    n_mem = [1] * R
+    B_n = s1_0.shape[1]
+    D_rel_n = rel_sp_0.shape[1]
+    inv_sqrt_drel = 1.0 / math.sqrt(max(D_rel_n, 1))
+
+    parent = list(range(R))
+    alive = [bool(is_obs[r]) for r in range(R)]
+    version = [0] * R
+
+    def find(x: int) -> int:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def _dist_roots(ra: int, rb: int) -> tuple[float, float, float, float, float]:
+        ds, zmax = _d_spec_fast(s1_l[ra], s2_l[ra], cnt_l[ra], s1_l[rb], s2_l[rb], cnt_l[rb], bin_w_l)
+        cca = ccnt_l[ra]
+        ccb = ccnt_l[rb]
+        dq = 0.0
+        if cca > 0.0 and ccb > 0.0:
+            cva = cs1_l[ra]
+            cvb = cs1_l[rb]
+            ca0, ca1, ca2 = cva[0] / cca, cva[1] / cca, cva[2] / cca
+            cb0, cb1, cb2 = cvb[0] / ccb, cvb[1] / ccb, cvb[2] / ccb
+            act_a = q14_l[ra] and (ca0 * ca0 + ca1 * ca1 + ca2 * ca2 > deadzone * deadzone)
+            act_b = q14_l[rb] and (cb0 * cb0 + cb1 * cb1 + cb2 * cb2 > deadzone * deadzone)
+            if act_a or act_b:
+                d0, d1, d2 = ca0 - cb0, ca1 - cb1, ca2 - cb2
+                dq = chroma_scale * math.sqrt(d0 * d0 + d1 * d1 + d2 * d2)
+                if dq > 4.0:
+                    dq = 4.0
+        dr_sq = 0.0
+        dr = 0.0
+        wra = w_rel_l[ra]
+        wrb = w_rel_l[rb]
+        if wra > 0.0 and wrb > 0.0:
+            iwa = 1.0 / wra
+            iwb = 1.0 / wrb
+            ea = re_sum_l[ra] * iwa
+            if ea < 0.0:
+                ea = 0.0
+            eb = re_sum_l[rb] * iwb
+            if eb < 0.0:
+                eb = 0.0
+            d_re = abs(math.log1p(ea * 10.0) - math.log1p(eb * 10.0))
+            dr_sq = (1.20 * d_re) ** 2
+            mre = ea if ea > eb else eb
+            if mre > 1e-5:
+                gate = mre / (mre + 0.05)
+                rpa = rsp_sum_l[ra]
+                rpb = rsp_sum_l[rb]
+                srp = 0.0
+                for k in range(D_rel_n):
+                    dk = rpa[k] * iwa - rpb[k] * iwb
+                    srp += dk * dk
+                t_r = 0.80 * gate * math.sqrt(srp) * inv_sqrt_drel
+                dr_sq += t_r * t_r
+            dr = math.sqrt(dr_sq)
+        dt = math.sqrt((w_s * ds) ** 2 + (w_c * dq) ** 2 + w_r * w_r * dr_sq)
+        return dt, ds, zmax, dq, dr
+
+    def _merge_roots(ra: int, rb: int) -> None:
+        parent[rb] = ra
+        alive[rb] = False
+        version[ra] += 1
+        a1, b1 = s1_l[ra], s1_l[rb]
+        a2, b2 = s2_l[ra], s2_l[rb]
+        ac, bc = cnt_l[ra], cnt_l[rb]
+        for k in range(B_n):
+            a1[k] += b1[k]
+            a2[k] += b2[k]
+            ac[k] += bc[k]
+        csa, csb = cs1_l[ra], cs1_l[rb]
+        csa[0] += csb[0]
+        csa[1] += csb[1]
+        csa[2] += csb[2]
+        ccnt_l[ra] += ccnt_l[rb]
+        if q14_l[rb]:
+            q14_l[ra] = True
+        w_rel_l[ra] += w_rel_l[rb]
+        rpa, rpb = rsp_sum_l[ra], rsp_sum_l[rb]
+        for k in range(D_rel_n):
+            rpa[k] += rpb[k]
+        re_sum_l[ra] += re_sum_l[rb]
+        n_mem[ra] += n_mem[rb]
+
+    # Pre-construction de l'adjacence RAG totale (pour etapes 1B et 2)
+    adj_all: list[list[int]] = [[] for _ in range(R)]
+    adj_smooth: list[set[int]] = [set() for _ in range(R)]
+    for e_idx in range(E):
+        a = int(aretes[e_idx, 0])
+        b = int(aretes[e_idx, 1])
+        if a == b:
+            continue
+        adj_all[a].append(b)
+        adj_all[b].append(a)
+        if alive[a] and alive[b] and dg_edges[e_idx] < DG_SMOOTH_EDGE:
+            adj_smooth[a].add(b)
+            adj_smooth[b].add(a)
+
+    # --- ETAPE 1A : Fusion RAG spatiale sur surfaces lisses (O(E log E) heapq) ---
+    heap: list[tuple[float, int, int, int, int]] = []
+    for a in obs_idx:
+        ai = int(a)
+        for bi in adj_smooth[ai]:
+            if bi > ai:
+                dt, _, _, _, _ = _dist_roots(ai, bi)
+                if dt < tau_merge:
+                    heapq.heappush(heap, (dt, ai, bi, 0, 0))
+
+    # Garde de re-empilage paresseux : `heap_ver` n'est incremente que lorsqu'on re-empile `s_ra`,
+    # ce qui evite de jeter les aretes encore valides des grands continents fusionnes.
+    heap_ver = [0] * R
+    last_push_n = [1] * R
+    n_merges_1a = 0
+    while heap:
+        dt, ra, rb, va, vb = heapq.heappop(heap)
+        if dt >= tau_merge:
+            break
+        if not (alive[ra] and alive[rb]) or heap_ver[ra] != va or heap_ver[rb] != vb:
+            continue
+        if len(adj_smooth[rb]) > len(adj_smooth[ra]):
+            ra, rb = rb, ra
+        _merge_roots(ra, rb)
+        n_merges_1a += 1
+
+        s_ra = adj_smooth[ra]
+        s_rb = adj_smooth[rb]
+        s_ra.discard(rb)
+        s_rb.discard(ra)
+        ajoutes: list[int] = []
+        for nb in s_rb:
+            if not alive[nb] or nb == ra:
+                continue
+            adj_smooth[nb].discard(rb)
+            if nb not in s_ra:
+                s_ra.add(nb)
+                ajoutes.append(nb)
+            adj_smooth[nb].add(ra)
+        s_rb.clear()
+
+        if len(s_ra) <= 16 or n_mem[ra] >= int(1.20 * last_push_n[ra]) + 1:
+            last_push_n[ra] = n_mem[ra]
+            heap_ver[ra] += 1
+            cands = s_ra
         else:
-            labels_s, diag_merge = _fusion_hierarchique_ucm_p4(dec_s, desc_s, d_edges_s, cfg, sigma_floor)
-            k_pred = int(labels_s.max())
+            cands = ajoutes
+        v_ra = heap_ver[ra]
+        for nb in cands:
+            if not alive[nb]:
+                continue
+            dn, _, _, _, _ = _dist_roots(ra, nb)
+            if dn < tau_merge:
+                heapq.heappush(heap, (dn, ra, nb, v_ra, heap_ver[nb]))
 
-        labels_seeds = np.zeros(R, dtype=np.int32)
-        labels_seeds[idx_s] = labels_s
-        labels_reg, conf_reg = _diffusion_harmonique_dirichlet(
-            W=W,
-            labels_seeds=labels_seeds,
-            masque_seeds=masque_seeds,
-            k_pred=k_pred,
-            centroides_3d=dec.centroides_3d,
+    # --- ETAPE 1B : Test de continuite de bande frontiere Q15 (2 anneaux de chaque cote) ---
+    n_merges_1b = 0
+    membres_obs: dict[int, list[int]] = {}
+    for r in obs_idx:
+        rt = find(int(r))
+        membres_obs.setdefault(rt, []).append(int(r))
+
+    def _stats_anneau(nodes: list[int]) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, float, bool, np.ndarray, float]:
+        idx_n = np.array(nodes, dtype=np.int32)
+        wn = obs_w0[idx_n]
+        ws = max(float(wn.sum()), 1e-12)
+        return (
+            s1_0[idx_n].sum(axis=0),
+            s2_0[idx_n].sum(axis=0),
+            cnt_0[idx_n].sum(axis=0),
+            cs1_0[idx_n].sum(axis=0),
+            float(ccnt_0[idx_n].sum()),
+            bool(np.any(q14_0[idx_n])),
+            (rel_sp_0[idx_n] * wn[:, None]).sum(axis=0) / ws,
+            float((rel_e_0[idx_n] * wn).sum() / ws),
         )
-        carte, conf, couv = _projeter_labels_pixels_q16(dec, labels_reg, conf_reg)
+
+    def _collecter_paires_adjacentes_obs() -> dict[tuple[int, int], tuple[set[int], set[int]]]:
+        paires: dict[tuple[int, int], tuple[set[int], set[int]]] = {}
+        for e_idx in range(E):
+            a = int(aretes[e_idx, 0])
+            b = int(aretes[e_idx, 1])
+            if not (is_obs[a] and is_obs[b]):
+                continue
+            ra = find(a)
+            rb = find(b)
+            if ra == rb:
+                continue
+            if ra < rb:
+                k = (ra, rb)
+                if k not in paires:
+                    paires[k] = (set(), set())
+                paires[k][0].add(a)
+                paires[k][1].add(b)
+            else:
+                k = (rb, ra)
+                if k not in paires:
+                    paires[k] = (set(), set())
+                paires[k][0].add(b)
+                paires[k][1].add(a)
+        return paires
+
+    def _elargir_2_anneaux(seed: set[int], root: int) -> list[int]:
+        vus = set(seed)
+        front = set(seed)
+        for nb_pass in range(1):
+            nxt: set[int] = set()
+            for u in front:
+                for v in adj_all[u]:
+                    if is_obs[v] and find(v) == root and v not in vus:
+                        vus.add(v)
+                        nxt.add(v)
+            front = nxt
+            if not front:
+                break
+        return list(vus)
+
+    for _ in range(3):
+        paires_b = _collecter_paires_adjacentes_obs()
+        merged_any = False
+        for (ra, rb), (sa0, sb0) in paires_b.items():
+            ra_c = find(ra)
+            rb_c = find(rb)
+            if ra_c == rb_c or not (alive[ra_c] and alive[rb_c]):
+                continue
+            st_a = _stats_anneau(_elargir_2_anneaux(sa0, ra_c))
+            st_b = _stats_anneau(_elargir_2_anneaux(sb0, rb_c))
+            dt, _, zmax, _, dr = _distance_totale_vecteurs(
+                st_a[0], st_a[1], st_a[2], st_a[3], st_a[4], st_a[5], st_a[6], st_a[7],
+                st_b[0], st_b[1], st_b[2], st_b[3], st_b[4], st_b[5], st_b[6], st_b[7],
+                bin_w, w_s, w_c, w_r, deadzone, chroma_scale,
+            )
+            if dt < tau_merge and zmax < 1.35 * tau_merge and dr < tau_merge:
+                _merge_roots(ra_c, rb_c)
+                n_merges_1b += 1
+                merged_any = True
+        if not merged_any:
+            break
+
+    # --- ETAPE 1C : Consolidation globale non locale (avec decalage rigide +-1.9 deg) ---
+    racines = [r for r in range(R) if alive[r]]
+    # Trie par taille decroissante et plafonne la matrice O(K^2) si besoin
+    racines.sort(key=lambda r: -int(n_mem[r]))
+    if len(racines) > 250:
+        kept = racines[:250]
+        rest = racines[250:]
+        for r_s in rest:
+            best_t = -1
+            best_d = float("inf")
+            for t in kept:
+                dt, _, _, _, _ = _dist_roots(r_s, t)
+                if dt < best_d:
+                    best_d = dt
+                    best_t = t
+            if best_t >= 0 and best_d < tau_merge:
+                _merge_roots(best_t, r_s)
+        racines = [r for r in kept if alive[r]]
+
+    n_merges_1c = 0
+    K_cur = len(racines)
+    if K_cur > 1:
+        D_mat = np.full((K_cur, K_cur), np.inf, dtype=np.float64)
+        for ia in range(K_cur):
+            ra = racines[ia]
+            for ib in range(ia + 1, K_cur):
+                dt, _, _, _, _ = _dist_roots(ra, racines[ib])
+                D_mat[ia, ib] = dt
+                D_mat[ib, ia] = dt
+        act = np.ones(K_cur, dtype=bool)
+        while int(act.sum()) > 1:
+            flat = int(np.argmin(D_mat))
+            ia, ib = divmod(flat, K_cur)
+            bd = float(D_mat[ia, ib])
+            if bd >= tau_merge:
+                break
+            ra, rb = racines[ia], racines[ib]
+            _merge_roots(ra, rb)
+            n_merges_1c += 1
+            act[ib] = False
+            D_mat[ib, :] = np.inf
+            D_mat[:, ib] = np.inf
+            for jb in np.nonzero(act)[0]:
+                if jb == ia:
+                    continue
+                dn, _, _, _, _ = _dist_roots(ra, racines[int(jb)])
+                D_mat[ia, jb] = dn
+                D_mat[jb, ia] = dn
+        racines = [racines[i] for i in range(K_cur) if act[i]]
+
+    # --- ETAPE 1D : Filtre de support des coeurs (protege les petits metaux chromatiques Q14) ---
+    min_support = max(min_core_abs, int(math.ceil(min_core_frac * float(obs_idx.size))))
+    cores: list[int] = []
+    for r in racines:
+        nr = int(n_mem[r])
+        est_q14_fort = False
+        if bool(q14_l[r]) and float(ccnt_l[r]) > 0.0:
+            cvr = cs1_l[r]
+            ccr = float(ccnt_l[r])
+            if math.sqrt((cvr[0] / ccr) ** 2 + (cvr[1] / ccr) ** 2 + (cvr[2] / ccr) ** 2) > deadzone and nr >= MIN_CORE_Q14_E002:
+                est_q14_fort = True
+        if nr >= min_support or est_q14_fort:
+            cores.append(r)
+
+    if len(cores) <= 1:
+        lr = np.ones(R, dtype=np.int32)
+        cr = np.ones(R, dtype=np.float32)
+        carte, conf, couv = _projeter_labels_pixels_q16(dec, lr, cr)
         return ResultatSegmentation(
             carte_labels=carte,
-            masque=np.asarray(dec.masque, dtype=bool),
-            k_pred=int(k_pred),
-            couverture_masque=couv,
-            labels_regions=labels_reg,
-            confiance=conf,
-            diagnostics={
-                "regime_v1": True,
-                "n_seeds": int(idx_s.size),
-                "homogeneite": diag_h,
-                "fusion": diag_merge,
-                "evals_laplacien": evals[: min(8, len(evals))].tolist(),
-                "diffusion_dim": int(emb.shape[1]),
-                "sigma_floor": sigma_floor,
-            },
-        )
-
-    # Regime multi-vues / standard
-    est_homog, diag_h = _test_homogeneite_k1(dec, desc, d_edges, cfg, sigma_floor)
-    if est_homog:
-        labels_reg = np.ones(R, dtype=np.int32)
-        conf_reg = np.ones(R, dtype=np.float32)
-        carte, conf, couv = _projeter_labels_pixels_q16(dec, labels_reg, conf_reg)
-        return ResultatSegmentation(
-            carte_labels=carte,
-            masque=np.asarray(dec.masque, dtype=bool),
+            masque=masque,
             k_pred=1,
             couverture_masque=couv,
-            labels_regions=labels_reg,
+            labels_regions=lr,
             confiance=conf,
             diagnostics={
-                "regime_v1": False,
-                "homogeneite": diag_h,
-                "evals_laplacien": evals[: min(8, len(evals))].tolist(),
-                "sigma_floor": sigma_floor,
+                "mode": "e002_homogene",
+                "n_obs": int(obs_idx.size),
+                "n_cores_avant_filtre": len(racines),
+                "n_cores": len(cores),
+                "tau_merge": tau_merge,
+                "n_merges": [n_merges_1a, n_merges_1b, n_merges_1c],
             },
         )
 
-    labels_reg, diag_merge = _fusion_hierarchique_ucm_p4(dec, desc, d_edges, cfg, sigma_floor)
-    k_pred = int(labels_reg.max())
-    conf_reg = np.clip(0.5 + 0.5 * np.asarray(desc.observabilite, dtype=np.float32), 0.1, 1.0)
+    # Consolidation finale par k_max (si besoin)
+    cores.sort(key=lambda r: -int(n_mem[r]))
+    k_cap = max(2, int(cfg.k_max))
+    while len(cores) > k_cap:
+        best_p = (0, 1)
+        best_d = float("inf")
+        for ia in range(len(cores)):
+            for ib in range(ia + 1, len(cores)):
+                dt, _, _, _, _ = _dist_roots(cores[ia], cores[ib])
+                if dt < best_d:
+                    best_d = dt
+                    best_p = (ia, ib)
+        ra, rb = cores[best_p[0]], cores[best_p[1]]
+        _merge_roots(ra, rb)
+        cores.pop(best_p[1])
+
+    core_map = {r: idx + 1 for idx, r in enumerate(cores)}
+    k_pred = len(cores)
+
+    # Ancres gamma = 40.0 sur coeurs certifies, 0.0 sur plis / cavites / zones aveugles
+    labels_core = np.zeros(R, dtype=np.int32)
+    gamma = np.zeros(R, dtype=np.float64)
+    for r in obs_idx:
+        rt = find(int(r))
+        if rt in core_map:
+            labels_core[int(r)] = core_map[rt]
+            gamma[int(r)] = gamma_core
+
+    # --- ETAPE 2 : Diffusion harmonique de Dirichlet exacte (TOUS regimes V=8 ET V=1) ---
+    s1_0_l = s1_0.tolist()
+    s2_0_l = s2_0.tolist()
+    cnt_0_l = cnt_0.tolist()
+    rows: list[int] = []
+    cols: list[int] = []
+    vals: list[float] = []
+    if E > 0:
+        for e_idx in range(E):
+            a = int(aretes[e_idx, 0])
+            b = int(aretes[e_idx, 1])
+            if a == b:
+                continue
+            dg = float(dg_edges[e_idx])
+            if is_obs[a] and is_obs[b]:
+                ds, _ = _d_spec_fast(s1_0_l[a], s2_0_l[a], cnt_0_l[a], s1_0_l[b], s2_0_l[b], cnt_0_l[b], bin_w_l)
+                dr = _d_rel_scalaire(rel_sp_0[a], float(rel_e_0[a]), rel_sp_0[b], float(rel_e_0[b]), bool(has_rel_0[a]), bool(has_rel_0[b]))
+            else:
+                ds = 0.0
+                dr = 0.0
+            # Poids purement geometriques + photometriques invariants (ZERO albedo diffus!)
+            w_ab = math.exp(-beta_geom * dg - beta_spec * ds - beta_rel * dr)
+            if w_ab < 1e-6:
+                w_ab = 1e-6
+            rows.extend((a, b))
+            cols.extend((b, a))
+            vals.extend((w_ab, w_ab))
+
+    W_graph = sparse.csr_matrix((vals, (rows, cols)), shape=(R, R), dtype=np.float64)
+    labels_reg, conf_reg = _diffusion_harmonique_exacte(
+        W=W_graph,
+        gamma=gamma,
+        labels_core=labels_core,
+        k_pred=k_pred,
+        centroides_3d=dec.centroides_3d,
+    )
     carte, conf, couv = _projeter_labels_pixels_q16(dec, labels_reg, conf_reg)
 
     return ResultatSegmentation(
         carte_labels=carte,
-        masque=np.asarray(dec.masque, dtype=bool),
+        masque=masque,
         k_pred=k_pred,
         couverture_masque=couv,
         labels_regions=labels_reg,
         confiance=conf,
         diagnostics={
-            "regime_v1": False,
-            "homogeneite": diag_h,
-            "fusion": diag_merge,
-            "evals_laplacien": evals[: min(8, len(evals))].tolist(),
-            "diffusion_dim": int(emb.shape[1]),
-            "barrier_q90": float(np.percentile(barrier_edges, 90.0)) if barrier_edges.size else 0.0,
-            "sigma_loc_med": float(np.median(sigma_loc)),
-            "sigma_floor": sigma_floor,
+            "mode": "e002_dirichlet",
+            "regime_v1": bool(cfg.regime_v1),
+            "n_obs": int(obs_idx.size),
+            "n_cores": k_pred,
+            "n_anchors": int(np.count_nonzero(gamma > 0.0)),
+            "tau_merge": tau_merge,
+            "n_merges": [n_merges_1a, n_merges_1b, n_merges_1c],
+            "min_support": min_support,
         },
     )

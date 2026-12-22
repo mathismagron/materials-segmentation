@@ -126,6 +126,9 @@ def _normaliser_calibration(
     d = dict(calibration)
     if "plancher_bandes_relief" in d:
         d["plancher_bandes_relief"] = tuple(float(x) for x in d["plancher_bandes_relief"])
+    if "c_illum_rig" in d:
+        ci = d["c_illum_rig"]
+        d["c_illum_rig"] = (float(ci[0]), float(ci[1]), float(ci[2]))
     if "scenes_utilisees" in d:
         d["scenes_utilisees"] = tuple(str(x) for x in d["scenes_utilisees"])
     return ParametresCalibration(**d)
@@ -388,6 +391,7 @@ def segmenter_scene_spec(
     res.diagnostics["n_vues"] = n_v
     res.diagnostics["poses_utilisees"] = poses_eff
     res.diagnostics["recoloration_exr"] = recoloration_exr
+    res.diagnostics["recol_delta_rel"] = 0.0 if recoloration_exr is None else None
     res.diagnostics["verite_open_count"] = 0
     return res
 
@@ -468,32 +472,45 @@ def calibrer_depuis_specs(
     config_decoupage: ConfigDecoupage | None = None,
     verifier_ombres: bool = True,
 ) -> ParametresCalibration:
-    """Calibration hors banc STRICTEMENT sur `rock` d8 + 2 spheres d4 (`lambertian`, `specular`)."""
+    """Calibration hors banc E002 STRICTEMENT sur `rock` d8 + 2 spheres d4 (`lambertian`, `specular`).
+
+    Passe 1 sur `sphere_specular` pour figer l'illuminant `c_illum_rig`, puis extrait `rock` et
+    `sphere_lambertian` avec cet illuminant figé.
+    """
     specs_eff = specs or [
-        ("martine", "rock", "d8"),
-        ("martine", "sphere_lambertian", "d4"),
         ("martine", "sphere_specular", "d4"),
+        ("martine", "sphere_lambertian", "d4"),
+        ("martine", "rock", "d8"),
     ]
+    # Place la sphere speculaire en premier pour estimer `c_illum_rig` avant les autres references
+    specs_tries = sorted(specs_eff, key=lambda s: (0 if "specular" in s[1].lower() else 1, s[1]))
+    c_illum_rig: tuple[float, float, float] = (1.0, 1.0, 1.0)
     GARDE_VERITE.reset()
     with GARDE_VERITE:
         jeux: dict[str, tuple[ResultatDecoupage, DescripteursRegions]] = {}
-        for jeu, objet, tier in specs_eff:
+        for jeu, objet, tier in specs_tries:
             verifier_scene_calibration(objet)
             verifier_scene_autorisee(objet)
             scene = _charger_scene_data(jeu=jeu, objet=objet, tier=tier)
+            cfg_desc = ConfigDescripteurs(c_illum_rig=c_illum_rig)
             dec, desc, _ = extraire_decoupage_et_descripteurs_scene_data(
                 scene,
                 pose_cible=int(pose_cible),
                 n_vues=max(1, int(n_vues)),
                 config_decoupage=config_decoupage,
-                config_descripteurs=ConfigDescripteurs(),
+                config_descripteurs=cfg_desc,
                 verifier_ombres=verifier_ombres,
             )
+            if "specular" in objet.lower():
+                ce = desc.diagnostics.get("c_illum_est")
+                if isinstance(ce, np.ndarray) and ce.size == 3 and int(desc.diagnostics.get("c_illum_cnt", 0)) > 0:
+                    ce_f = np.maximum(ce.astype(np.float64), 0.25)
+                    ce_f /= float(np.mean(ce_f))
+                    c_illum_rig = (float(ce_f[0]), float(ce_f[1]), float(ce_f[2]))
             del scene
             gc.collect()
             jeux[objet] = (dec, desc)
         cal = calibrer_hors_banc(jeux)
-
     if GARDE_VERITE.verite_open_count != 0:
         raise RuntimeError(f"Violation anti-triche pendant calibration : {GARDE_VERITE.verite_open_count}")
     return cal
