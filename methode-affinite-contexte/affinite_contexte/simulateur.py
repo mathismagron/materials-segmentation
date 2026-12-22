@@ -1,0 +1,653 @@
+"""Scènes procédurales rendues à la volée sur GPU, au format `Lot` des vraies données, avec leur vérité.
+
+Tout est tiré au hasard, dispositif compris (P8) : forme, caméras, nombre et place des LED, découpage en matériaux,
+couleurs, usure, micro-relief. Aucune scène, aucun matériau ni aucun maillage du banc de synthèse n'est repris.
+
+La géométrie et les ombres (`Decor`) coûtent cher et se gardent. L'habillage (`habiller`) se retire à chaque usage.
+"""
+
+import math
+import random
+from dataclasses import dataclass
+
+import torch
+import torch.nn.functional as F
+
+from .calibration import echelle_rvb
+from .descripteurs import F0, Lot, _flou, eclairement, normer
+from .geometrie_sim import Forme, rotation
+
+HORS_CHAMP = 255
+
+
+# ------------------------------------------------------------------------------------------------ géométrie, une fois
+
+@dataclass
+class Decor:
+    forme: Forme
+    lot: Lot            # sans mesures
+    piece: torch.Tensor     # [Np]
+    lum: torch.Tensor       # [Nc, V, L] LED vue par la cellule
+    vis: torch.Tensor       # [Nc, V]
+    place_g: torch.Tensor   # [Ng] case du point de rebond dans la grille grossière
+    rep_g: torch.Tensor     # [Ng] cellule portant ce point
+    dir_g: torch.Tensor     # [Ng, S, 3]
+    hit_g: torch.Tensor     # [Ng, S] touche
+    P_g: torch.Tensor       # [Ng, S, 3]
+    N_g: torch.Tensor       # [Ng, S, 3]
+    piece_g: torch.Tensor   # [Ng, S]
+    usages: int = 0
+
+
+def _direction(alea, dev, bas, haut):
+    e, a = math.radians(alea.uniform(bas, haut)), alea.uniform(0, 2 * math.pi)
+    return torch.tensor([math.cos(e) * math.cos(a), math.cos(e) * math.sin(a), math.sin(e)], device=dev)
+
+
+def _regard(centre):
+    """Axes x (droite), y (bas), z (avant) d'une caméra placée en `centre` qui vise l'origine, en colonnes."""
+    z = normer(-centre)
+    x = normer(torch.linalg.cross(z, torch.tensor([0.0, 0.0, 1.0], device=centre.device)))
+    return torch.stack([x, torch.linalg.cross(z, x), z], 1)
+
+
+def _dispositif(alea, g, dev, dist, leds_max):
+    """LED dans le repère de la caméra : anneaux, disque ou calotte, de dimensions quelconques."""
+    n = alea.randint(14, leds_max)
+    genre = alea.choices(["anneaux", "disque", "calotte"], [0.55, 0.25, 0.2])[0]
+    phi = 2 * math.pi * torch.rand(n, generator=g, device=dev)
+    if genre == "anneaux":
+        k = alea.randint(2, 4)
+        angles = sorted(alea.uniform(8, 58) for _ in range(k))
+        i = torch.arange(n, device=dev) % k
+        t = torch.tensor(angles, device=dev)[i]
+        phi = 2 * math.pi * (torch.arange(n, device=dev) // k) / math.ceil(n / k) + i * alea.uniform(0, 1)
+    elif genre == "disque":
+        t = alea.uniform(35, 60) * torch.rand(n, generator=g, device=dev).sqrt()
+    else:
+        t = alea.uniform(60, 85) * torch.rand(n, generator=g, device=dev).sqrt()
+    t = torch.deg2rad(t)
+    d = dist * alea.uniform(0.75, 1.3) * (1 + 0.08 * torch.randn(n, generator=g, device=dev))
+    vers = torch.stack([t.sin() * phi.cos(), t.sin() * phi.sin(), -t.cos()], 1)
+    pos = torch.tensor([0.0, 0.0, dist], device=dev) + d[:, None] * vers
+    axe = normer(-vers + 0.1 * torch.randn(n, 3, generator=g, device=dev))
+    mu = torch.full((n,), alea.choice([0.0, 1.0, 1.0, 1.0, 2.0]), device=dev)
+    I0 = d**2 * 0.07 * alea.uniform(0.7, 1.4) * torch.exp(0.12 * torch.randn(n, generator=g, device=dev))
+    return pos, axe, mu, I0
+
+
+@torch.no_grad()
+def creer_decor(graine, dev="cpu", R=176, n_vues=8, leds_max=36, secondaires=16):
+    alea = random.Random(graine)
+    g = torch.Generator(dev).manual_seed(graine)
+    while True:
+        forme = Forme(alea, g, dev)
+        q = alea.choice([1, 1, 2, 2, 2])
+        dist = alea.uniform(450, 1000) + forme.taille
+        C = [dist * _direction(alea, dev, 8, 72)]
+        ref = normer(C[0])
+        while len(C) < n_vues:
+            c = _direction(alea, dev, 8, 75)
+            a = math.degrees(math.acos(max(-1.0, min(1.0, float(c @ ref)))))
+            if 10 < a < 85:
+                C.append(dist * alea.uniform(0.95, 1.05) * c)
+        C = torch.stack(C)
+        axes = _regard(C[0])
+        # Cadrage : tracé grossier, puis fenêtre ajustée à la silhouette
+        demi = 1.02 * forme.rayon / dist
+        u = torch.linspace(-demi, demi, 72, device=dev)
+        yy, xx = torch.meshgrid(u, u, indexing="ij")
+        d = normer(torch.stack([xx, yy, torch.ones_like(xx)], -1).reshape(-1, 3) @ axes.T)
+        touche = torch.isfinite(forme.tracer(C[0].expand_as(d), d, d.new_full((len(d),), 2 * dist)))
+        if touche.sum() < 150:
+            continue
+        x, y = xx.reshape(-1)[touche], yy.reshape(-1)[touche]
+        cote = float(torch.maximum(x.max() - x.min(), y.max() - y.min())) * alea.uniform(1.04, 1.35) + 2 * demi / 72
+        mx, my = float(x.max() + x.min()) / 2, float(y.max() + y.min()) / 2
+        n = R * q
+        u = (torch.arange(n, device=dev) + 0.5) / n - 0.5
+        yy, xx = torch.meshgrid(my + cote * u, mx + cote * u, indexing="ij")
+        d = normer(torch.stack([xx, yy, torch.ones_like(xx)], -1).reshape(-1, 3) @ axes.T)
+        t = forme.tracer(C[0].expand_as(d), d, d.new_full((len(d),), 2 * dist))
+        px = torch.nonzero(torch.isfinite(t))[:, 0]
+        if len(px) >= 0.06 * n * n:
+            break
+    P = C[0] + d[px] * t[px, None]
+    N = forme.normales(P)
+    dos = (N * d[px]).sum(-1, keepdim=True) > 0
+    N = torch.where(dos, -N, N)
+    piece = forme.distances(P)[1]
+    py, pxx = px // n, px % n
+    brut = (py // q) * R + pxx // q
+    grille, cellule = brut.unique(return_inverse=True)
+    rep = torch.zeros(len(grille), dtype=torch.long, device=dev)
+    rep[cellule] = torch.arange(len(px), device=dev)
+
+    # Dispositif : fixé à la caméra comme un dôme, ou fixe dans la pièce
+    pos, axe, mu, I0 = _dispositif(alea, g, dev, dist, leds_max)
+    fixe = alea.random() < 0.15
+    Lp, La = [], []
+    for v in range(n_vues):
+        A = _regard(C[0] if fixe else C[v])
+        Lp.append((C[0] if fixe else C[v]) + pos @ A.T)
+        La.append(axe @ A.T)
+    Lp, La = torch.stack(Lp), torch.stack(La)
+
+    Pc, Nc = P[rep], N[rep]
+    sol = float(P[:, 2].min()) - alea.uniform(0, 3)
+    depart = Pc + 0.35 * Nc
+    vis = torch.ones(len(Pc), n_vues, dtype=torch.bool, device=dev)
+    lum = torch.zeros(len(Pc), n_vues, len(mu), dtype=torch.bool, device=dev)
+    for v in range(n_vues):
+        if v:
+            c = C[v] - Pc
+            r = c.norm(dim=-1)
+            c = c / r[:, None]
+            face = (c * Nc).sum(-1) > 0.05
+            libre = torch.zeros_like(face)
+            libre[face] = ~torch.isfinite(forme.tracer(depart[face], c[face], r[face], 40, 0.03))
+            vis[:, v] = libre
+        i = torch.nonzero(vis[:, v])[:, 0]
+        l = Lp[v][None] - Pc[i, None]
+        r = l.norm(dim=-1)
+        l = l / r[..., None]
+        ok = ((l * Nc[i, None]).sum(-1) > 0.02) & (Lp[v][None, :, 2] > sol)
+        a, b = torch.nonzero(ok, as_tuple=True)
+        ombre = torch.isfinite(forme.tracer(depart[i[a]], l[a, b], r[a, b], 40, 0.03))
+        lum[i[a[~ombre]], v, b[~ombre]] = True
+
+    # Points de rebond : une cellule sur 9, directions en cosinus
+    hg, wg = grille // R // 3, grille % R // 3
+    ug, grossier = (hg * math.ceil(R / 3) + wg).unique(return_inverse=True)
+    rep_g = torch.zeros(len(ug), dtype=torch.long, device=dev)
+    rep_g[grossier] = torch.arange(len(grille), device=dev)
+    ng = Nc[rep_g]
+    alt = normer(torch.randn(len(ug), secondaires, 3, generator=g, device=dev))
+    dir_g = normer(ng[:, None] + 0.999 * alt)
+    o = (Pc[rep_g] + 0.35 * ng)[:, None].expand_as(dir_g).reshape(-1, 3)
+    tg = forme.tracer(o, dir_g.reshape(-1, 3), o.new_full((len(o),), 1e4), 40, 0.05)
+    hit = torch.isfinite(tg)
+    P_g = torch.where(hit[:, None], o + dir_g.reshape(-1, 3) * torch.where(hit, tg, 0)[:, None], 0)
+    N_g, piece_g = torch.zeros_like(P_g), torch.zeros(len(P_g), dtype=torch.long, device=dev)
+    if hit.any():
+        N_g[hit] = forme.normales(P_g[hit])
+        piece_g[hit] = forme.distances(P_g[hit])[1]
+    forme_g = (len(ug), secondaires)
+    pas = float(cote * dist / n)
+    lot = Lot(H=R, W=R, q=q, pas=pas, px=px, cellule=cellule, grille=grille, rep=rep, P=P, Ng=N, Y=None, ok=None,
+              Ya=None, oka=None, C=C, Lp=Lp, La=La, mu=mu, I0=I0, axes=axes)
+    return Decor(forme, lot, piece, lum, vis, ug, rep_g, dir_g, hit.view(forme_g), P_g.view(*forme_g, 3),
+                 N_g.view(*forme_g, 3), piece_g.view(forme_g))
+
+
+# ------------------------------------------------------------------------------------------------ habillage
+
+class Bruit:
+    """Bruit lisse à moyenne nulle et écart-type voisin de 1, défini dans l'espace."""
+
+    def __init__(self, alea, g, dev, longueur, octaves=3, etirement=1.0):
+        k, a = [], []
+        axe = normer(torch.randn(3, generator=g, device=dev))
+        for o in range(octaves):
+            v = torch.randn(7, 3, generator=g, device=dev)
+            v = v - (1 - 1 / etirement) * (v @ axe)[:, None] * axe
+            k.append(v * 2.2**o / longueur * 3.0)
+            a.append(torch.full((7,), 0.62**o, device=dev))
+        self.k, self.a = torch.cat(k), torch.cat(a)
+        self.a = self.a / (self.a**2).sum().div(2).sqrt()
+        self.phi = 6.2832 * torch.rand(len(self.a), generator=g, device=dev)
+
+    def __call__(self, P):
+        return (torch.cos(P @ self.k.T + self.phi) * self.a).sum(-1)
+
+
+def _zone(alea, g, dev, decor):
+    """Tire une région de l'espace : rend une fonction (points, pièces) -> booléens."""
+    s = decor.forme.taille
+    P = decor.lot.P
+    centre = P[alea.randrange(len(P))]
+    n = normer(torch.randn(3, generator=g, device=dev))
+    n_pieces = len(decor.forme.pieces)
+    genres = ["demi", "bande", "boule", "secteur", "bruit", "pastille", "pave", "raies"]
+    poids = [0.16, 0.16, 0.14, 0.1, 0.12, 0.1, 0.14, 0.08]
+    if n_pieces > 1:
+        genres, poids = genres + ["pieces"], poids + [0.9]
+    genre = alea.choices(genres, poids)[0]
+    if genre == "pieces":
+        garde = torch.rand(n_pieces, generator=g, device=dev) < alea.uniform(0.15, 0.5)
+        garde[alea.randrange(n_pieces)] = True
+        return lambda X, i: garde[i]
+    if genre == "demi":
+        return lambda X, i: (X - centre) @ n > 0
+    if genre == "bande":
+        w = math.exp(alea.uniform(math.log(2.5), math.log(0.6 * s)))
+        return lambda X, i: ((X - centre) @ n).abs() < w / 2
+    if genre == "boule":
+        r = s * alea.uniform(0.15, 0.7)
+        return lambda X, i: (X - centre).norm(dim=-1) < r
+    if genre == "pastille":
+        r = alea.uniform(2.5, 14)
+        return lambda X, i: (X - centre).norm(dim=-1) < r
+    if genre == "secteur":
+        a0, ouverture = alea.uniform(-math.pi, math.pi), alea.uniform(0.4, 3.0)
+        return lambda X, i: torch.remainder(torch.atan2(X[..., 1], X[..., 0]) - a0, 2 * math.pi) < ouverture
+    if genre == "bruit":
+        b, seuil = Bruit(alea, g, dev, s * alea.uniform(0.6, 2.0), 1), alea.uniform(-0.3, 0.9)
+        return lambda X, i: b(X) > seuil
+    R = rotation(g, dev)
+    if genre == "pave":
+        a = s * torch.tensor([alea.uniform(0.08, 0.6) for _ in range(3)], device=dev)
+        return lambda X, i: (((X - centre) @ R).abs() < a).all(-1)
+    pas, part = alea.uniform(6, 40), alea.uniform(0.2, 0.7)
+    return lambda X, i: torch.remainder((X - centre) @ n, pas) < part * pas
+
+
+def _couleur(alea, sombre=0.25):
+    lum = math.exp(alea.uniform(math.log(0.02), math.log(0.12))) if alea.random() < sombre else alea.uniform(0.1, 0.9)
+    if alea.random() < 0.3:
+        c = [1 + alea.uniform(-0.06, 0.06) for _ in range(3)]
+    else:
+        import colorsys
+
+        c = [x + 0.03 for x in colorsys.hsv_to_rgb(alea.random(), alea.uniform(0.15, 0.95), 1.0)]
+    m = sum(c) / 3
+    return [min(0.95, lum * x / m) for x in c]
+
+
+METAUX = [(0.56, 0.57, 0.58), (0.91, 0.92, 0.92), (0.95, 0.64, 0.54), (1.0, 0.78, 0.34), (0.89, 0.79, 0.45),
+          (0.55, 0.55, 0.55), (0.66, 0.61, 0.53), (0.4, 0.4, 0.41), (0.2, 0.2, 0.21), (0.75, 0.62, 0.45)]
+
+
+def _materiau(alea):
+    m = {"metal": alea.random() < 0.3, "aniso": 0.0, "sheen": 0.0, "vernis": 0.0, "w2": 0.0, "sigma": 0.0, "enveloppe": 0.0}
+    if m["metal"]:
+        c = alea.choice(METAUX)
+        k = alea.uniform(0.55, 1.05)
+        m["f0"] = [min(0.98, max(0.04, k * x * alea.uniform(0.95, 1.05))) for x in c]
+        r = alea.uniform(0.1, 0.6)
+        m["aniso"] = alea.uniform(0.2, 0.8) if alea.random() < 0.25 else 0.0
+        m["fond"] = alea.choice([0.0, 0.0, 0.0, alea.uniform(0, 0.05)])
+    else:
+        ior = alea.uniform(1.4, 1.62)
+        m["f0"] = [((ior - 1) / (ior + 1)) ** 2] * 3
+        r = alea.uniform(0.05, 0.95)
+        if r > 0.35:
+            m["sigma"] = alea.choice([0.0, alea.uniform(0, 0.6)])
+        if r > 0.4 and alea.random() < 0.25:
+            m["sheen"] = alea.uniform(0.1, 0.6)
+        if r > 0.3 and alea.random() < 0.08:
+            m["vernis"] = alea.uniform(0.5, 1.0)
+        if alea.random() < 0.1:
+            m["enveloppe"] = alea.uniform(0.03, 0.2)
+        m["fond"] = 1.0
+    m["alpha"] = max(r * r, 0.003)
+    if alea.random() < 0.25:
+        m["w2"], m["alpha2"] = alea.uniform(0.15, 0.5), min(1.0, m["alpha"] * alea.uniform(2, 5))
+    m.setdefault("alpha2", m["alpha"])
+    # Micro-relief : genre, période (mm), pente quadratique moyenne
+    p = 0.45 if (not m["metal"] and r > 0.35) else 0.15
+    m["relief"] = None
+    if alea.random() < p:
+        genre = alea.choice(["toile", "bosses", "bosses", "cuir", "maille", "cotes", "damier", "trous", "stries"])
+        periode = alea.uniform(3, 12) if genre == "damier" else math.exp(alea.uniform(math.log(0.6), math.log(4.5)))
+        m["relief"] = (genre, periode, alea.uniform(0.08, 0.5), alea.uniform(0, 0.5))
+    m["usure"] = alea.uniform(0.1, 0.55) if alea.random() < 0.4 else 0.0
+    return m
+
+
+def _profil(m):
+    """Profil du reflet en échelle logarithmique, à quelques angles, pour juger si deux matériaux se distinguent."""
+    s = []
+    for t in (0, 3, 6, 10, 15, 21, 28, 38):
+        c2 = math.cos(math.radians(t)) ** 2
+        D = lambda a: a * a / (math.pi * (c2 * (a * a - 1) + 1) ** 2)
+        d = (1 - m["w2"]) * D(m["alpha"]) + m["w2"] * D(m["alpha2"])
+        d = d + m["vernis"] * 0.04 / m["f0"][1] * D(0.004)
+        s.append(math.log1p(sum(m["f0"]) / 3 / F0 * min(d, 400)))
+    return s
+
+
+def distincts(a, b):
+    if a["metal"] != b["metal"]:
+        return True
+    if a["metal"]:
+        la, lb = sum(a["f0"]), sum(b["f0"])
+        teinte = max(abs(x / la - y / lb) for x, y in zip(a["f0"], b["f0"]))
+        if teinte > 0.045 or max(la / lb, lb / la) > 1.9:
+            return True
+    ra, rb = a["relief"], b["relief"]
+    if (ra is None) != (rb is None):
+        if (ra or rb)[2] > 0.12:
+            return True
+    elif ra and (ra[0] != rb[0] or max(ra[1] / rb[1], rb[1] / ra[1]) > 1.7) and min(ra[2], rb[2]) > 0.12:
+        return True
+    if abs(a["sheen"] - b["sheen"]) > 0.35:
+        return True
+    return max(abs(x - y) for x, y in zip(_profil(a), _profil(b))) > 0.6
+
+
+class Relief:
+    """Champ de hauteur en mm dans un plan (u, v), par genre."""
+
+    def __init__(self, genre, periode, pente, g, dev):
+        self.genre, self.p = genre, periode
+        a = 6.2832 * torch.rand(24, generator=g, device=dev)
+        f = 6.2832 / periode * (0.6 + 0.8 * torch.rand(24, generator=g, device=dev))
+        if genre == "stries":
+            a = a * 0.03
+        self.k = torch.stack([f * a.cos(), f * a.sin()], 1)
+        self.phi = 6.2832 * torch.rand(24, generator=g, device=dev)
+        t = 6.2832 * torch.rand(1, generator=g, device=dev)
+        self.R = torch.stack([torch.cat([t.cos(), -t.sin()]), torch.cat([t.sin(), t.cos()])])
+        self.a = 1.0
+        x = 40 * periode * torch.rand(4000, 2, generator=g, device=dev)
+        d = self.pentes(x, 0.02 * periode)
+        self.a = pente / float((d**2).sum(-1).mean().sqrt().clamp_min(1e-6))
+
+    def hauteur(self, x):
+        p, c = self.p, math.pi
+        if self.genre in ("bosses", "cuir", "stries"):
+            h = torch.cos(x @ self.k.T + self.phi).sum(-1) / 24**0.5
+            return self.a * (h if self.genre != "cuir" else -torch.exp(-3 * h.abs()))
+        y = x @ self.R
+        u, v = y[..., 0] / p, y[..., 1] / p
+        if self.genre == "toile":
+            s = torch.cos(c * u) * torch.cos(c * v)
+            h = torch.maximum((c * u).sin().abs() * (0.6 + s), (c * v).sin().abs() * (0.6 - s))
+        elif self.genre == "maille":
+            h = (c * u).sin().abs() * (0.7 + 0.3 * torch.cos(2 * c * v + 2 * (c * u).sin().abs()))
+        elif self.genre == "cotes":
+            h = torch.cos(2 * c * u)
+        elif self.genre == "damier":
+            sens = torch.remainder(u.floor() + v.floor(), 2) < 1
+            h = torch.where(sens, (c * u).sin().abs(), (c * v).sin().abs())
+        else:
+            fu, fv = torch.remainder(u, 1) - 0.5, torch.remainder(v, 1) - 0.5
+            h = -torch.exp(-14 * (fu * fu + fv * fv))
+        return self.a * h * p
+
+    def pentes(self, x, e):
+        h = self.hauteur(x)
+        du, dv = x.new_tensor([e, 0.0]), x.new_tensor([0.0, e])
+        return torch.stack([(self.hauteur(x + du) - h) / e, (self.hauteur(x + dv) - h) / e], -1)
+
+
+def _brdf(n, v, l, mat, rho, f0, tangente):
+    """Réflectance fois cosinus [N, L, 3]. `mat` : dictionnaire de tenseurs [N]."""
+    nl = (n[:, None] * l).sum(-1)
+    nv = (n * v).sum(-1).clamp_min(0.03)[:, None]
+    ecl = nl.clamp_min(0)
+    h = normer(l + v[:, None])
+    nh = (n[:, None] * h).sum(-1).clamp(0, 1)
+    vh = (v[:, None] * h).sum(-1).clamp(0, 1)
+    fresnel = (1 - vh) ** 5
+    c = lambda k: mat[k][:, None]
+
+    def lobe(a, aniso=None):
+        if aniso is None:
+            D = a * a / (math.pi * (nh * nh * (a * a - 1) + 1) ** 2)
+        else:
+            asp = (1 - 0.9 * aniso).sqrt()
+            ax, ay = (a / asp).clamp(0.003, 1.5), (a * asp).clamp_min(0.003)
+            ht = (h * tangente[:, None]).sum(-1)
+            hb = (1 - nh * nh - ht * ht).clamp_min(0)
+            D = 1 / (math.pi * ax * ay * ((ht / ax) ** 2 + hb / ay**2 + nh * nh) ** 2)
+        g = lambda x: 2 * x / (x + (a * a + (1 - a * a) * x * x).sqrt())
+        return D * g(ecl.clamp_min(1e-4)) * g(nv) / (4 * nv)
+
+    s = (1 - c("w2")) * lobe(c("alpha"), c("aniso")) + c("w2") * lobe(c("alpha2"))
+    reflet = f0[:, None] + (1 - f0[:, None]) * fresnel[..., None]
+    out = s[..., None] * reflet * (nl > 0)[..., None]
+    if bool((mat["vernis"] > 0).any()):
+        out = out + (c("vernis") * lobe(torch.full_like(nv, 0.004)) * (0.04 + 0.96 * fresnel) * (nl > 0))[..., None]
+    # Diffus : Oren-Nayar simplifié, atténué par la transmission
+    s2 = c("sigma") ** 2
+    A, B = 1 - 0.5 * s2 / (s2 + 0.33), 0.45 * s2 / (s2 + 0.09)
+    vl = (v[:, None] * l).sum(-1)
+    k = vl - ecl * nv
+    k = torch.where(k > 0, k / torch.maximum(ecl, nv).clamp_min(0.05), k)
+    env = c("enveloppe")
+    d = ((nl + env) / (1 + env) ** 2).clamp_min(0) * (A + B * k) / math.pi
+    d = d * (1 - 1.05 * (f0.mean(-1)[:, None] + (1 - f0.mean(-1)[:, None]) * (1 - nv) ** 5).clamp(max=0.9))
+    out = out + d[..., None] * rho[:, None]
+    if bool((mat["sheen"] > 0).any()):
+        sh = (1 - nh * nh).clamp_min(0) ** 1.5 * 0.5 / (4 * (ecl + nv - ecl * nv)).clamp_min(0.05) * ecl
+        out = out + (c("sheen") * sh)[..., None]
+    return out
+
+
+def _recolorer(I, alea):
+    """Remplace la couleur diffuse par pixel et garde l'excès, avec une transformation tirée au hasard."""
+    med = I.median(dim=-2).values
+    perm = alea["perm"]
+    cible = med[..., perm] * I.new_tensor(alea["gains"])
+    lum = med.mean(-1)
+    if alea["courbe"]:
+        a, b, c = alea["courbe"]
+        ref = lum[lum > 1e-4].median() if bool((lum > 1e-4).any()) else lum.new_tensor(0.1)
+        cible = cible * (a + b * torch.exp(-c * (lum / ref).clamp(0.05, 8)))[..., None]
+    poids = (I.mean(-1).clamp_min(0) / lum.clamp_min(1e-5)[..., None]).clamp(max=1.25)
+    return (I + (cible - med)[..., None, :] * poids[..., None]).clamp_min(0)
+
+
+@torch.no_grad()
+def habiller(decor, graine, n_vues=None):
+    """Rend (Lot complet, étiquettes par pixel [Np], étiquettes par cellule [Nc])."""
+    alea = random.Random(graine)
+    dev = decor.lot.P.device
+    g = torch.Generator(dev).manual_seed(graine)
+    lot, forme = decor.lot, decor.forme
+    P, piece = lot.P, decor.piece
+    V = len(lot.C) if n_vues is None else min(n_vues, len(lot.C))
+    s = forme.taille
+
+    # Matériaux distincts deux à deux, à une séparabilité minimale près
+    K = alea.choices(range(1, 9), [0.24, 0.2, 0.19, 0.14, 0.1, 0.06, 0.04, 0.03])[0]
+    mats = []
+    while len(mats) < K:
+        for _ in range(12):
+            m = _materiau(alea)
+            if mats and alea.random() < 0.35:  # paire difficile : un voisin d'un matériau déjà tiré
+                m = dict(alea.choice(mats))
+                r = min(0.95, max(0.05, math.sqrt(m["alpha"]) * alea.choice([alea.uniform(0.3, 0.7), alea.uniform(1.4, 3)])))
+                m["alpha"], m["w2"] = r * r, 0.0
+                if alea.random() < 0.4:
+                    m["relief"] = _materiau(alea)["relief"]
+            if all(distincts(m, x) for x in mats):
+                mats.append(m)
+                break
+        else:
+            break
+    K = len(mats)
+
+    # Découpage : pièces entières, puis zones peintes les unes sur les autres
+    if len(forme.pieces) > 1 and alea.random() < 0.55:
+        table = torch.randint(K, (len(forme.pieces),), generator=g, device=dev)
+        peints = [(lambda X, i, k=k, t=table: t[i] == k, k) for k in range(1, K)]
+        if alea.random() < 0.4:
+            peints += [(_zone(alea, g, dev, decor), alea.randrange(K)) for _ in range(alea.randint(1, 2))]
+    else:
+        peints = [(_zone(alea, g, dev, decor), k) for k in range(1, K)]
+        peints += [(_zone(alea, g, dev, decor), alea.randrange(K)) for _ in range(alea.choice([0, 0, 1, 2]))]
+
+    def peindre(X, i, zones, depart):
+        e = depart.clone() if torch.is_tensor(depart) else torch.full(X.shape[:-1], depart, dtype=torch.long, device=dev)
+        for zone, k in zones:
+            e = torch.where(zone(X, i), torch.as_tensor(k, device=dev), e)
+        return e
+
+    # Couleurs : liées au matériau, indépendantes de lui, ou uniques
+    mode = alea.choices(["liee", "libre", "unique"], [0.5, 0.3, 0.2])[0]
+    palette = [_couleur(alea) for _ in range(K if mode == "liee" else 1)]
+    zones_c = []
+    if mode == "libre":
+        n0 = len(palette)
+        palette += [_couleur(alea) for _ in range(alea.randint(1, 4))]
+        zones_c = [(_zone(alea, g, dev, decor), alea.randrange(len(palette))) for _ in range(alea.randint(n0, 5))]
+    motifs = []
+    if alea.random() < 0.3:  # imprimés, décalcomanies
+        for _ in range(alea.randint(1, 3)):
+            palette.append(_couleur(alea))
+            motifs.append((_zone(alea, g, dev, decor), len(palette) - 1))
+    palette = torch.tensor(palette, device=dev)
+    taches = [(Bruit(alea, g, dev, alea.uniform(4, 60), 3, alea.choice([1, 1, 1, 6])), alea.uniform(0.05, 0.45)) for _ in range(2)]
+    texture = [alea.random() < 0.45 for _ in mats]
+    choix_t = [alea.randrange(2) for _ in mats]
+    usures = [Bruit(alea, g, dev, alea.uniform(5, 50), 3, alea.choice([1, 1, 1, 5])) for _ in mats]
+    reliefs = [Relief(*m["relief"][:3], g, dev) if m["relief"] else None for m in mats]
+    direction = normer(torch.randn(3, generator=g, device=dev))
+    cles = ("alpha", "alpha2", "w2", "sigma", "sheen", "vernis", "aniso", "enveloppe", "fond")
+    colonnes = {k: torch.tensor([m[k] for m in mats], dtype=torch.float32, device=dev) for k in cles}
+    f0s = torch.tensor([m["f0"] for m in mats], dtype=torch.float32, device=dev)
+    metal = torch.tensor([m["metal"] for m in mats], device=dev)
+
+    def matiere(X, i):
+        e = peindre(X, i, peints, 0)
+        c = peindre(X, i, motifs, peindre(X, i, zones_c, e if mode == "liee" else 0))
+        rho = palette[c]
+        mat = {k: v[e] for k, v in colonnes.items()}
+        f0 = f0s[e]
+        for k, m in enumerate(mats):
+            ici = e == k
+            if not (texture[k] or m["usure"]) or not bool(ici.any()):
+                continue
+            if texture[k]:
+                b, a = taches[choix_t[k]]
+                f = torch.exp(a * b(X[ici]).clamp(-2.5, 2.5))[:, None]
+                rho[ici] = (rho[ici] * f).clamp(0.005, 0.95)
+                if m["metal"]:
+                    f0[ici] = (f0[ici] * f.clamp(max=1.0)).clamp(0.02, 0.98)
+            if m["usure"]:
+                r = (m["usure"] * 0.5 * usures[k](X[ici])).clamp(-0.7, 0.7)
+                for nom in ("alpha", "alpha2"):
+                    mat[nom][ici] = (mat[nom][ici] * torch.exp(2 * r)).clamp(0.003, 1.0)
+        rho = rho * mat["fond"][:, None]
+        return e, mat, rho, f0
+
+    k_rvb = torch.tensor(echelle_rvb(), dtype=torch.float32, device=dev)
+    n_px, n_c, L = len(P), len(lot.grille), len(lot.mu)
+    e_px, mat, rho, f0 = matiere(P, piece)
+    e_c = e_px[lot.rep]
+    tangente = lambda n: normer(torch.linalg.cross(n, direction.expand_as(n)))
+
+    # Normales vraies avec micro-relief, et variance de pente non résolue pour les cellules
+    axe = lot.Ng.abs().argmax(-1)
+    autres = torch.tensor([[1, 2], [0, 2], [0, 1]], device=dev)[axe]
+    uv = P.gather(1, autres)
+    n_vrai = lot.Ng.clone()
+    cavite = torch.ones(n_px, device=dev)
+    var_pente = torch.zeros(n_c, device=dev)
+    var_px = torch.zeros(n_px, device=dev)
+    for k, r in enumerate(reliefs):
+        if r is None:
+            continue
+        i = torch.nonzero(e_px == k)[:, 0]
+        if not len(i):
+            continue
+        vu = min(1.0, max(0.0, (r.p / lot.pas - 1) / 2))
+        d = r.pentes(uv[i], max(0.5 * lot.pas, 0.05 * r.p)).clamp(-2.5, 2.5) * vu
+        var_px[i] = mats[k]["relief"][2] ** 2 * (1 - vu * vu)
+        pente = torch.zeros(len(i), 3, device=dev).scatter_(1, autres[i], d)
+        n = lot.Ng[i]
+        n_vrai[i] = normer(n - (pente - (pente * n).sum(-1, keepdim=True) * n))
+        h = r.hauteur(uv[i])
+        lo, hi = h.quantile(0.02) if len(h) < 1e6 else h.min(), h.quantile(0.98) if len(h) < 1e6 else h.max()
+        cavite[i] = 1 - mats[k]["relief"][3] * ((hi - h) / (hi - lo).clamp_min(1e-6)).clamp(0, 1)
+        var_pente[e_c == k] = mats[k]["relief"][2] ** 2
+
+    # Lumière indirecte : un rebond diffus depuis les points secondaires
+    Pg, Ng_ = decor.P_g.reshape(-1, 3), decor.N_g.reshape(-1, 3)
+    touche = decor.hit_g.reshape(-1)
+    rho_g = torch.zeros_like(Pg)
+    if touche.any():
+        _, mg, rg, fg = matiere(Pg[touche], decor.piece_g.reshape(-1)[touche])
+        rho_g[touche] = rg + 0.6 * fg * metal[peindre(Pg[touche], decor.piece_g.reshape(-1)[touche], peints, 0)][:, None]
+    n_g = math.ceil(lot.H / 3)
+    gain = 1 / (1 - (rho_g.view(*decor.hit_g.shape, 3).mean(1) * 0.7).clamp(max=0.75))
+
+    def indirect(v):
+        l, e = eclairement(Pg, lot.Lp[v], lot.La[v], lot.mu, lot.I0)
+        r = (Ng_[:, None] * l).sum(-1).clamp_min(0) * e * 0.8 * touche[:, None]
+        r = (r[..., None] * rho_g[:, None]).view(*decor.hit_g.shape, L, 3).mean(1) * gain[:, None] / math.pi
+        # Peu de directions par point : on lisse sur la grille grossière, puis on interpole à la cellule
+        carte = torch.zeros(3 * L + 1, n_g * n_g, device=dev)
+        carte[:-1, decor.place_g] = r.flatten(1).T
+        carte[-1, decor.place_g] = 1
+        carte = _flou(carte.view(-1, n_g, n_g), 1.2)
+        carte = F.interpolate(carte[None], size=(3 * n_g, 3 * n_g), mode="bilinear", align_corners=False)[0]
+        carte = carte[:, : lot.H, : lot.W].flatten(1)[:, lot.grille]
+        return (carte[:-1] / carte[-1:].clamp_min(1e-4)).T.view(-1, L, 3)            # [Nc, L, 3]
+
+    # Erreurs de calibration : gain et teinte des LED, échelle du capteur
+    gain_led = torch.exp(alea.choice([0.0, 0.02, 0.06]) * torch.randn(L, generator=g, device=dev))
+    teinte = torch.exp(0.05 * torch.randn(3, generator=g, device=dev) + 0.08 * (alea.random() - 0.5))
+    bruit_a, bruit_b = 10 ** alea.uniform(-9.5, -8), 10 ** alea.uniform(-5.6, -4.3)
+
+    def capteur(I, moyenne):
+        I = I * gain_led[:, None] * teinte * k_rvb
+        s2 = (bruit_a + bruit_b * I.clamp_min(0)) / moyenne
+        I = (I + s2.sqrt() * torch.randn(I.shape, generator=g, device=dev)).clamp(max=1.0)
+        return I, I.amax(-1) < 0.9
+
+    recolor = None
+    if alea.random() < 0.35:
+        recolor = {"perm": alea.sample(range(3), 3), "gains": [math.exp(alea.uniform(-0.75, 0.6)) for _ in range(3)],
+                   "courbe": (alea.uniform(0.35, 0.7), alea.uniform(0, 2.3), alea.uniform(0.8, 2.2)) if alea.random() < 0.6 else None}
+
+    # Vue de référence, en pleine résolution
+    flou_alpha = lambda a, var: (a * a + var).sqrt().clamp(max=1.0)
+    mpx = dict(mat)
+    mpx["alpha"], mpx["alpha2"] = flou_alpha(mat["alpha"], var_px + 2e-5), flou_alpha(mat["alpha2"], var_px + 2e-5)
+    ok = decor.lum[lot.cellule, 0]
+    Y = torch.empty(n_px, L, 3, device=dev)
+    sain = torch.empty(n_px, L, dtype=torch.bool, device=dev)
+    ind = indirect(0)[lot.cellule]
+    vue = normer(lot.C[0] - P)
+    for d in range(0, n_px, 60_000):
+        t = slice(d, d + 60_000)
+        l, e = eclairement(P[t], lot.Lp[0], lot.La[0], lot.mu, lot.I0)
+        f = _brdf(n_vrai[t], vue[t], l, {k: x[t] for k, x in mpx.items()}, rho[t], f0[t], tangente(n_vrai[t]))
+        I = f * (e * ok[t] * cavite[t, None])[..., None] + ind[t] * (rho[t] + f0[t] * metal[e_px[t], None] * 0.8)[:, None]
+        Y[t], sain[t] = capteur(I, 1.0)
+    if recolor:
+        Y = _recolorer(Y, recolor)
+    # Autres vues, par cellule : relief non résolu reporté dans la rugosité, léger décalage de recalage
+    Pc = P[lot.rep]
+    Ya = torch.zeros(n_c, V - 1, L, 3, device=dev)
+    oka = torch.zeros(n_c, V - 1, L, dtype=torch.bool, device=dev)
+    if V > 1:
+        X = Pc + 0.35 * lot.pas * lot.q * torch.randn(Pc.shape, generator=g, device=dev)
+        _, mc, rc, fc = matiere(X, piece[lot.rep])
+        fc = f0[lot.rep]
+        for k in ("alpha", "alpha2"):
+            mc[k] = flou_alpha(mat[k][lot.rep], var_pente + 2e-5)
+        nc = lot.Ng[lot.rep]
+        gros = torch.tensor([bool(m["relief"]) and m["relief"][1] > 3 * lot.pas * lot.q for m in mats], device=dev)[e_c]
+        nc = torch.where(gros[:, None], n_vrai[lot.rep], nc)
+        for v in range(1, V):
+            i = torch.nonzero(decor.vis[:, v])[:, 0]
+            if not len(i):
+                continue
+            l, e = eclairement(Pc[i], lot.Lp[v], lot.La[v], lot.mu, lot.I0)
+            f = _brdf(nc[i], normer(lot.C[v] - Pc[i]), l, {k: x[i] for k, x in mc.items()}, rc[i], fc[i], tangente(nc[i]))
+            I = f * (e * decor.lum[i, v])[..., None] + indirect(v)[i] * (rc[i] + fc[i] * metal[e_c[i], None] * 0.8)[:, None]
+            I, bon = capteur(I, float(lot.q**2))
+            Ya[i, v - 1] = _recolorer(I, recolor) if recolor else I
+            oka[i, v - 1] = bon & decor.lum[i, v]
+    # Drapeaux imparfaits : quelques ombres non signalées, quelques LED en panne
+    morte = torch.rand(V, L, generator=g, device=dev) < alea.choice([0.0, 0.0, 0.04, 0.12])
+    oublie = torch.rand(ok.shape, generator=g, device=dev) < alea.choice([0.0, 0.004])
+    ok_ref = ((ok | oublie) & sain) & ~morte[0]
+    oka &= ~morte[None, 1:]
+    # Normale du maillage : exacte, bruitée au pixel, ou légèrement fausse à grande échelle
+    Ng = lot.Ng
+    erreur = alea.choice([0.0, 0.0, 0.02, 0.05])
+    if erreur:
+        lent = torch.stack([Bruit(alea, g, dev, alea.uniform(8, 40), 2)(P) for _ in range(3)], 1)
+        Ng = normer(Ng + erreur * (lent + torch.randn(P.shape, generator=g, device=dev)))
+    if alea.random() < 0.3:  # maillage qui porte lui-même le relief
+        Ng = normer(Ng + (n_vrai - lot.Ng) * alea.uniform(0.3, 1))
+    sortie = Lot(H=lot.H, W=lot.W, q=lot.q, pas=lot.pas, px=lot.px, cellule=lot.cellule, grille=lot.grille, rep=lot.rep,
+                 P=P, Ng=Ng, Y=Y / k_rvb, ok=ok_ref, Ya=Ya / k_rvb, oka=oka, C=lot.C[:V], Lp=lot.Lp[:V], La=lot.La[:V],
+                 mu=lot.mu, I0=lot.I0, axes=lot.axes)
+    return sortie, e_px, e_c

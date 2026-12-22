@@ -1,0 +1,290 @@
+"""Descripteurs physiques d'une scène, calculés de la même façon sur les vraies images et sur le simulateur.
+
+Entrée : un `Lot` (mesures par pixel de la vue de référence, mesures par cellule dans les autres vues). Sortie :
+
+- par pixel, les pentes du micro-relief : normale photométrique contre normale lissée du maillage ;
+- par cellule, le profil du reflet en fonction de l'angle au miroir, en unités d'un diélectrique ordinaire
+  (F0 = 0,04), avec la couverture de chaque tranche, la couleur du reflet, la base diffuse et sa stabilité entre vues.
+
+Aucune constante ne dépend du nombre ni de la place des LED : seuls comptent les angles et la couverture.
+"""
+
+import math
+from dataclasses import dataclass, fields
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+
+from .calibration import echelle_rvb
+
+TRANCHES = (0.0, 2.5, 5.0, 7.5, 10.0, 13.0, 17.0, 22.0, 28.0, 35.0, 43.0, 53.0, 66.0)
+F0 = 0.04
+RAYON_LISSAGE_MM = 1.2
+N_CANAUX = 2 * 2 * len(TRANCHES) + 21
+N_RELIEF = 6
+
+
+@dataclass
+class Lot:
+    """Une scène. `Np` pixels de la vue de référence, `Nc` cellules, `V` vues, `L` LED."""
+    H: int
+    W: int
+    q: int
+    pas: float                 # mm par pixel de la vue de référence
+    px: torch.Tensor           # [Np] indice du pixel dans la grille (H q, W q)
+    cellule: torch.Tensor      # [Np] indice de sa cellule, de 0 à Nc - 1
+    grille: torch.Tensor       # [Nc] indice de la cellule dans la grille (H, W)
+    rep: torch.Tensor          # [Nc] pixel représentant
+    P: torch.Tensor            # [Np, 3] mm
+    Ng: torch.Tensor           # [Np, 3] normale du maillage
+    Y: torch.Tensor            # [Np, L, 3] image sans le noir, divisée par l'échelle RVB du capteur
+    ok: torch.Tensor           # [Np, L] éclairé, non saturé
+    Ya: torch.Tensor           # [Nc, V - 1, L, 3]
+    oka: torch.Tensor          # [Nc, V - 1, L]
+    C: torch.Tensor            # [V, 3] centres des caméras
+    Lp: torch.Tensor           # [V, L, 3] LED
+    La: torch.Tensor           # [V, L, 3] axes des LED
+    mu: torch.Tensor           # [L]
+    I0: torch.Tensor           # [L]
+    axes: torch.Tensor         # [3, 3] axes x, y, z de la caméra de référence, en colonnes
+
+    def vers(self, appareil):
+        return Lot(**{c.name: (v.to(appareil) if torch.is_tensor(v := getattr(self, c.name)) else v)
+                      for c in fields(self)})
+
+
+def depuis_cache(chemin, n_vues=None, appareil="cpu"):
+    """Lit un cache de `extraction.py`. `n_vues` garde seulement les premières vues (1 : la référence seule)."""
+    with np.load(chemin) as z:
+        c = {k: z[k] for k in z.files}
+    h, w, q = (int(x) for x in c["forme"])
+    n_led = int(c["n_led"])
+    v = c["autres"].shape[1] + 1 if n_vues is None else min(n_vues, c["autres"].shape[1] + 1)
+    t = lambda x, d=torch.float32: torch.as_tensor(np.ascontiguousarray(x), dtype=d, device=appareil)
+    echelle = t(echelle_rvb()) * 64.0
+    py, px = c["px"][:, 0].astype(np.int64), c["px"][:, 1].astype(np.int64)
+    cellule = np.searchsorted(c["cellules"], (py // q) * w + px // q)
+    ok = np.unpackbits(c["ok"], axis=1, count=n_led).astype(bool)
+    oka = np.unpackbits(c["ok_autres"], axis=1, count=(c["autres"].shape[1]) * n_led).astype(bool)
+    oka = oka.reshape(len(c["cellules"]), -1, n_led)[:, : v - 1]
+    return Lot(H=h, W=w, q=q, pas=float(c["pas_mm"]), px=t(py * w * q + px, torch.long), cellule=t(cellule, torch.long),
+               grille=t(c["cellules"], torch.long), rep=t(c["rep"], torch.long), P=t(c["points"]), Ng=t(c["normales"]),
+               Y=t(c["mesures"]) / echelle, ok=t(ok & c["touche"][:, None], torch.bool),
+               Ya=t(c["autres"][:, : v - 1]) / echelle, oka=t(oka, torch.bool), C=t(c["cameras"][:v]),
+               Lp=t(c["led_pos"][:v]), La=t(c["led_axe"][:v]), mu=t(c["led_mu"]), I0=t(c["led_I0"]), axes=t(c["Rref"]))
+
+
+def eclairement(P, Lp, La, mu, I0):
+    """Direction vers chaque LED [N, L, 3] et éclairement sans le cosinus [N, L]."""
+    l = Lp[None] - P[:, None]
+    d2 = (l * l).sum(-1).clamp_min(1e-6)
+    l = l / d2.sqrt()[..., None]
+    e = I0 * (-(l * La[None]).sum(-1)).clamp_min(0) ** mu / d2
+    return l, e.clamp_min(1e-9)
+
+
+def normer(v):
+    return v / v.norm(dim=-1, keepdim=True).clamp_min(1e-8)
+
+
+def _flou(carte, sigma):
+    """Flou gaussien séparable de [C, H, W]."""
+    r = max(1, int(math.ceil(2.5 * sigma)))
+    x = torch.arange(-r, r + 1, device=carte.device, dtype=carte.dtype)
+    g = torch.exp(-0.5 * (x / sigma) ** 2)
+    g = g / g.sum()
+    c = carte[:, None]
+    c = F.conv2d(c, g.view(1, 1, 1, -1), padding=(0, r))
+    return F.conv2d(c, g.view(1, 1, -1, 1), padding=(r, 0))[:, 0]
+
+
+def lisser(valeurs, lot, sigma):
+    """Moyenne gaussienne de [Np, C] sur les seuls pixels de l'objet."""
+    n = lot.H * lot.q * lot.W * lot.q
+    carte = valeurs.new_zeros(valeurs.shape[1] + 1, n)
+    carte[:-1, lot.px] = valeurs.T
+    carte[-1, lot.px] = 1
+    carte = _flou(carte.view(-1, lot.H * lot.q, lot.W * lot.q), sigma).flatten(1)[:, lot.px]
+    return (carte[:-1] / carte[-1:].clamp_min(1e-6)).T
+
+
+def resoudre3(A, b):
+    """Systèmes 3 x 3 symétriques par la formule des cofacteurs (jamais cuSOLVER sur de petits lots)."""
+    a, d, e = A[..., 0, 0], A[..., 0, 1], A[..., 0, 2]
+    c, f, g = A[..., 1, 1], A[..., 1, 2], A[..., 2, 2]
+    x, y, z = c * g - f * f, e * f - d * g, d * f - c * e
+    det = (a * x + d * y + e * z).clamp_min(1e-12)
+    u, v, w = a * g - e * e, d * e - a * f, a * c - d * d
+    inv = torch.stack([torch.stack([x, y, z], -1), torch.stack([y, u, v], -1), torch.stack([z, v, w], -1)], -2)
+    return (inv @ b[..., None])[..., 0] / det[..., None]
+
+
+def _poids_robuste(r, w0, plancher):
+    """Poids asymétrique : un excès (reflet) est rejeté plus vite qu'un manque (ombre douce, bruit)."""
+    s = (w0 * r.abs().clamp(max=1.0)).sum(-1, keepdim=True) / w0.sum(-1, keepdim=True).clamp_min(1e-6)
+    s = torch.maximum(s, plancher)
+    return w0 / (1 + (r / torch.where(r > 0, 0.7 * s, 1.5 * s)) ** 2)
+
+
+def stereophotometrie(y, l, ok, n, passes=6):
+    """Ajuste `y = b . l` par pixel (`y` : luminance sur éclairement). Rend `b`, les poids et le résidu relatif."""
+    w0 = ok.float()
+    niveau = (y * w0).sum(-1) / w0.sum(-1).clamp_min(1)
+    plancher = (0.01 * niveau + 2e-4)[:, None]
+    w = w0
+    b = n * niveau[:, None]
+    for _ in range(passes):
+        lw = l * w[..., None]
+        A = lw.transpose(1, 2) @ l
+        poids = 0.02 * w0.sum(-1).clamp_min(1)
+        A = A + torch.diag_embed(poids[:, None].expand(-1, 3))
+        amplitude = b.norm(dim=-1, keepdim=True)
+        b = resoudre3(A, (lw * y[..., None]).sum(1) + poids[:, None] * amplitude * n)
+        w = _poids_robuste(y - (l @ b[..., None])[..., 0], w0, plancher)
+    r = y - (l @ b[..., None])[..., 0]
+    residu = ((w * r * r).sum(-1) / w.sum(-1).clamp_min(1e-6)).sqrt() / niveau.clamp_min(1e-5)
+    return b, w, residu
+
+
+def _par_cellule(valeurs, lot, n):
+    return valeurs.new_zeros(n, *valeurs.shape[1:]).index_add_(0, lot.cellule, valeurs)
+
+
+def _tranches(angle, valeur, poids):
+    """Répartit [N, M] mesures sur les tranches d'angle, par interpolation linéaire : sommes [N, B] et poids [N, B]."""
+    bornes = angle.new_tensor(TRANCHES)
+    i = torch.searchsorted(bornes, angle.contiguous(), right=True).clamp(1, len(TRANCHES) - 1)
+    a = ((angle - bornes[i - 1]) / (bornes[i] - bornes[i - 1])).clamp(0, 1)
+    somme = angle.new_zeros(len(angle), len(TRANCHES))
+    total = torch.zeros_like(somme)
+    for j, p in ((i - 1, 1 - a), (i, a)):
+        somme.scatter_add_(1, j, p * poids * valeur)
+        total.scatter_add_(1, j, p * poids)
+    return somme, total
+
+
+def _comprimer(m):
+    """Échelle logarithmique signée : 0 pour rien, environ 1 pour un lobe large, 7 pour un vernis."""
+    return torch.sign(m) * torch.log1p(m.abs())
+
+
+@torch.no_grad()
+def descripteurs(lot, bloc=40_000):
+    """Rend (canaux [Nc, N_CANAUX], relief [Np, N_RELIEF], logs de base diffuse [Nc, 3])."""
+    n_px, n_c, n_b = len(lot.px), len(lot.grille), len(TRANCHES)
+    sigma = max(RAYON_LISSAGE_MM / lot.pas, 1.0)
+    lisse = normer(lisser(lot.Ng, lot, sigma))
+    ng = normer(lisser(lot.Ng, lot, 0.6))
+    vue = normer(lot.C[0] - lot.P)
+
+    base = lot.P.new_zeros(n_px, 3)
+    nu = torch.zeros_like(base)
+    residu = lot.P.new_zeros(n_px)
+    confiance = lot.P.new_zeros(n_px)
+    rgb = torch.zeros_like(base)
+    somme = lot.P.new_zeros(n_px, n_b)
+    total = lot.P.new_zeros(n_px, n_b)
+    exces = lot.P.new_zeros(n_px, 4)
+    for d in range(0, n_px, bloc):
+        t = slice(d, min(d + bloc, n_px))
+        l, e = eclairement(lot.P[t], lot.Lp[0], lot.La[0], lot.mu, lot.I0)
+        y3 = lot.Y[t] / e[..., None]
+        y = y3.mean(-1)
+        ok = lot.ok[t] & ((l * ng[t][:, None]).sum(-1) > 0.05)
+        b, w, r = stereophotometrie(y, l, ok, ng[t])
+        amp = b.norm(dim=-1)
+        n_ps = b / amp.clamp_min(1e-8)[:, None]
+        cos = (n_ps * ng[t]).sum(-1)
+        c = torch.sigmoid((0.12 - r) / 0.03) * torch.sigmoid((cos - 0.82) / 0.03) * (ok.sum(-1) >= 6)
+        n = normer(c[:, None] * n_ps + (1 - c[:, None]) * ng[t])
+        nl = (l * n[:, None]).sum(-1).clamp_min(0)
+        # Amplitude diffuse relue avec la normale retenue, puis excès par rapport à cette base
+        w = w * (nl > 0.05)
+        den = (w * nl * nl).sum(-1).clamp_min(1e-6)
+        rho3 = ((w * nl)[..., None] * y3).sum(1) / den[:, None]
+        ex3 = y3 - rho3[:, None] * nl[..., None]
+        ex = ex3.mean(-1)
+        nv = (n * vue[t]).sum(-1).clamp_min(0.05)
+        h = normer(l + vue[t][:, None])
+        angle = torch.rad2deg(torch.acos((h * n[:, None]).sum(-1).clamp(-1, 1)))
+        m = ex * 4 * nv[:, None] / F0
+        s_, t_ = _tranches(angle, m, ok.float())
+        base[t], nu[t], residu[t], confiance[t], rgb[t], somme[t], total[t] = b, n, r, c, rho3, s_, t_
+        fort = (ok & (m > 1.0)).float()
+        exces[t, :3] = (fort[..., None] * ex3).sum(1)
+        exces[t, 3] = fort.sum(1)
+
+    # Micro-relief : pentes dans le plan tangent, axes de l'image
+    t1 = normer(lot.axes[:, 0] - (lisse @ lot.axes[:, 0])[:, None] * lisse)
+    t2 = torch.linalg.cross(lisse, t1)
+    pentes = lambda n: torch.stack([(n * t1).sum(-1), (n * t2).sum(-1)], -1) / (n * lisse).sum(-1, keepdim=True).clamp_min(0.2)
+    n_ps = normer(base)
+    relief = torch.cat([pentes(n_ps).clamp(-2, 2), pentes(lot.Ng).clamp(-2, 2),
+                        _comprimer(10 * residu)[:, None], confiance[:, None]], 1)
+
+    # Passage aux cellules, puis ajout des autres vues
+    poids_px = _par_cellule(torch.ones_like(residu), lot, n_c)
+    moyenne = lambda x: _par_cellule(x, lot, n_c) / (poids_px[:, None] if x.dim() > 1 else poids_px)
+    nc = normer(moyenne(nu))
+    rgb_c, residu_c, conf_c, lisse_c = moyenne(rgb), moyenne(residu), moyenne(confiance), normer(moyenne(lisse))
+    s_ref, t_ref = moyenne(somme), moyenne(total)
+    exces_c = moyenne(exces)
+    pc = lot.P[lot.rep]
+    s_tot, t_tot, ex_tot = s_ref.clone(), t_ref.clone(), exces_c.clone()
+    lum_ref = rgb_c.mean(-1)
+    niveaux, poids_vues, cos_vues = [lum_ref], [(t_ref.sum(-1) > 4).float()], [(nc * normer(lot.C[0] - pc)).sum(-1)]
+    for v in range(1, len(lot.C)):
+        vv = normer(lot.C[v] - pc)
+        nv = (nc * vv).sum(-1).clamp_min(0.05)
+        l, e = eclairement(pc, lot.Lp[v], lot.La[v], lot.mu, lot.I0)
+        y3 = lot.Ya[:, v - 1] / e[..., None]
+        y = y3.mean(-1)
+        nl = (l * nc[:, None]).sum(-1).clamp_min(0)
+        ok = lot.oka[:, v - 1] & (nl > 0.05)
+        w0 = ok.float()
+        w = w0
+        plancher = (0.01 * (y * w0).sum(-1) / w0.sum(-1).clamp_min(1) + 2e-4)[:, None]
+        for _ in range(5):
+            rho = (w * nl * y).sum(-1) / (w * nl * nl).sum(-1).clamp_min(1e-6)
+            w = _poids_robuste(y - rho[:, None] * nl, w0, plancher)
+        rho3 = ((w * nl)[..., None] * y3).sum(1) / (w * nl * nl).sum(-1).clamp_min(1e-6)[:, None]
+        ex3 = y3 - rho3[:, None] * nl[..., None]
+        h = normer(l + vv[:, None])
+        angle = torch.rad2deg(torch.acos((h * nc[:, None]).sum(-1).clamp(-1, 1)))
+        m = ex3.mean(-1) * 4 * nv[:, None] / F0
+        s_, t_ = _tranches(angle, m, w0)
+        s_tot += s_
+        t_tot += t_
+        fort = (ok & (m > 1.0)).float()
+        ex_tot[:, :3] += (fort[..., None] * ex3).sum(1)
+        ex_tot[:, 3] += fort.sum(1)
+        niveaux.append(rho3.mean(-1))
+        poids_vues.append((w0.sum(-1) > 4).float())
+        cos_vues.append((nc * vv).sum(-1))
+
+    profil = lambda s, t: torch.cat([_comprimer(s / t.clamp_min(0.05)) * (t > 0.05), torch.log1p(t)], 1)
+    # Stabilité de la base diffuse entre les vues : un métal n'en a pas, donc elle change avec la vue
+    pv, cv = torch.stack(poids_vues, 1), torch.stack(cos_vues, 1)
+    lv = torch.log(torch.stack(niveaux, 1).clamp_min(1e-4))
+    nb = pv.sum(1).clamp_min(1)
+    moy = (lv * pv).sum(1) / nb
+    ecart = ((lv - moy[:, None]) ** 2 * pv).sum(1).div(nb).sqrt()
+    mini = torch.where(pv > 0, lv, lv.new_tensor(3.0)).amin(1).clamp(max=1.0)
+    cmoy = (cv * pv).sum(1) / nb
+    pente = ((lv - moy[:, None]) * (cv - cmoy[:, None]) * pv).sum(1) / (((cv - cmoy[:, None]) ** 2 * pv).sum(1) + 0.05)
+    log_rgb = torch.log(rgb_c.clamp_min(1e-4))
+    force = ex_tot[:, :3].mean(-1)
+    teinte = torch.log(ex_tot[:, :3].clamp_min(1e-5)) - torch.log(force.clamp_min(1e-5))[:, None]
+    sur = (force / (force + 0.02))[:, None]
+    vc = normer(lot.C[0] - pc)
+    xyz = pc - pc.mean(0)
+    taille = xyz.norm(dim=-1).quantile(0.9).clamp_min(1.0)
+    canaux = torch.cat([
+        profil(s_tot, t_tot), profil(s_ref, t_ref), teinte.clamp(-2, 2) * sur, sur,                       # 4B + 4
+        torch.stack([_comprimer(10 * residu_c), conf_c, moy, ecart, mini, pente.clamp(-3, 3), torch.log(nb),
+                     (nc * vc).sum(-1), (nc * lisse_c).sum(-1).clamp(-1, 1).neg() + 1], 1),                # 9
+        lisse_c @ lot.axes, xyz @ lot.axes / taille,                                                       # 6
+        torch.stack([torch.log(taille / 50).expand(n_c), math.log(lot.pas * lot.q / 0.5) + torch.zeros(n_c, device=pc.device)], 1),
+    ], 1)
+    return canaux, relief, log_rgb

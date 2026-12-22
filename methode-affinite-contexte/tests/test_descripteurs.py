@@ -1,0 +1,61 @@
+"""Sur une sphère simulée au matériau connu, les descripteurs doivent retrouver l'albédo, la normale et le reflet."""
+
+import math
+
+import torch
+
+from affinite_contexte.descripteurs import TRANCHES, Lot, descripteurs, eclairement, normer
+from affinite_contexte.simulateur import _brdf, _regard
+
+
+def _sphere(alpha, albedo=0.3, n=64):
+    C = torch.tensor([[0.0, -500.0, 500.0]])
+    axes = _regard(C[0])
+    u = (torch.arange(n) + 0.5) / n * 2 - 1
+    yy, xx = torch.meshgrid(u, u, indexing="ij")
+    ok = (xx**2 + yy**2 < 0.8).flatten()
+    z = -(1 - xx**2 - yy**2).clamp_min(0).sqrt()
+    N = (torch.stack([xx, yy, z], -1).reshape(-1, 3) @ axes.T)[ok]
+    P = 50 * N
+    phi = torch.arange(24) * 2 * math.pi / 24
+    r = torch.tensor([150.0, 300.0, 450.0]).repeat(8)
+    Lp = (C[0] + torch.stack([r * phi.cos(), r * phi.sin(), torch.zeros(24)], 1) @ axes.T)[None]
+    La = normer(-Lp)
+    mu, I0 = torch.ones(24), torch.full((24,), 5e4)
+    l, e = eclairement(P, Lp[0], La[0], mu, I0)
+    un = lambda v: torch.full((len(P),), float(v))
+    mat = {"alpha": un(alpha), "alpha2": un(alpha), "w2": un(0), "sigma": un(0), "sheen": un(0), "vernis": un(0),
+           "aniso": un(0), "enveloppe": un(0)}
+    tangente = normer(torch.linalg.cross(N, axes[:, 1].expand_as(N)))
+    f = _brdf(N, normer(C[0] - P), l, mat, torch.full((len(P), 3), albedo), torch.full((len(P), 3), 0.04), tangente)
+    px = torch.nonzero(ok)[:, 0]
+    i = torch.arange(len(px))
+    nl = (l * N[:, None]).sum(-1)
+    return Lot(H=n, W=n, q=1, pas=1.5, px=px, cellule=i, grille=px, rep=i, P=P, Ng=N, Y=f * e[..., None], ok=nl > 0,
+               Ya=torch.zeros(len(px), 0, 24, 3), oka=torch.zeros(len(px), 0, 24, dtype=torch.bool), C=C, Lp=Lp, La=La,
+               mu=mu, I0=I0, axes=axes)
+
+
+def test_mat_et_brillant():
+    mat, _, base = descripteurs(_sphere(0.9))
+    vernis, _, base_v = descripteurs(_sphere(0.02))
+    frontal = mat[:, -10] > 0.8
+    assert abs(math.pi * base[frontal].exp().mean() - 0.3) < 0.05
+    assert abs(math.pi * base_v[frontal].exp().mean() - 0.3) < 0.05
+    B = len(TRANCHES)
+    vus = vernis[:, B + 1] > 0.4
+    assert vus.sum() > 10
+    c2 = math.cos(math.radians(2.5)) ** 2
+    attendu = math.log1p(0.02**2 / (math.pi * (c2 * (0.02**2 - 1) + 1) ** 2))  # lobe GGX à 2,5 degrés, F0 = 0,04
+    assert vernis[vus, 1].median() > 0.7 * attendu
+    assert mat[vus, 1].median() < 1.0
+
+
+def test_recoloration_des_canaux_physiques():
+    a = _sphere(0.02)
+    b = _sphere(0.02)
+    b.Y = b.Y[..., [1, 2, 0]]
+    ca, _, _ = descripteurs(a)
+    cb, _, _ = descripteurs(b)
+    B = 4 * len(TRANCHES)
+    assert torch.allclose(ca[:, :B], cb[:, :B], atol=1e-3)

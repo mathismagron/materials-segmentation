@@ -1,0 +1,121 @@
+"""Lanceur Modal de la méthode : préparation des caches (CPU), entraînement (L40S), prédiction (T4).
+
+Le Volume garde les archives téléchargées de Hugging Face, les caches, les poids et les prédictions. Les archives
+`verite.tar` ne sont jamais téléchargées : la notation se fait ailleurs, à partir des cartes prédites.
+"""
+
+import os
+import subprocess
+from pathlib import Path
+
+import modal
+
+ICI = Path(__file__).resolve().parent
+app = modal.App("affinite-contexte")
+volume = modal.Volume.from_name("affinite-contexte", create_if_missing=True)
+base = modal.Image.debian_slim(python_version="3.13").uv_pip_install(
+    "torch==2.16.0", "numpy==2.5.5", "scipy==1.18.1", "trimesh==5.2.6", "embreex", "openexr", "pillow",
+    "huggingface_hub[hf_xet]")
+image = base.add_local_dir(str(ICI / "affinite_contexte"), "/app/affinite_contexte", ignore=["__pycache__"])
+DEPOT = "Xelema/materials-segmentation"
+
+
+def _archive(chemin):
+    from affinite_contexte.garde import chemin_ferme
+    from huggingface_hub import hf_hub_download
+
+    local = Path("/vol/hf") / chemin
+    assert not chemin_ferme(local), chemin
+    if not local.exists():
+        hf_hub_download(DEPOT, chemin, repo_type="dataset", local_dir="/vol/hf")
+        volume.commit()
+    return local
+
+
+@app.function(image=image, cpu=8, memory=(8192, 32768), timeout=3600, volumes={"/vol": volume},
+              env={"PYTHONPATH": "/app", "MATERIALS_SEG_DATA": "/tmp/donnees"})
+def preparer(objet, refaire=False):
+    from affinite_contexte.garde import scene_fermee
+    from affinite_contexte.plan import OBJETS
+
+    assert not scene_fermee(objet)
+    jeu, tier, poses, recolorations = OBJETS[objet]
+    voulus = [f"{objet}_{tier}_p{p:02d}_v8" for p in poses]
+    if not refaire and all((Path("/vol/caches") / f"{v}.npz").exists() for v in voulus):
+        return f"{objet} : déjà fait"
+    racine = Path("/tmp/donnees") / jeu
+    racine.mkdir(parents=True, exist_ok=True)
+    archives = ([f"martine/{objet}/mvps/{tier}.tar", f"martine/{objet}/gt.tar", "martine/calibration/lights.tar",
+                 "martine/docs.tar"] if jeu == "martine" else [f"synthetic/{objet}/{tier}.tar", "synthetic/commun.tar"])
+    for a in archives:
+        subprocess.run(["tar", "-xf", str(_archive(a)), "-C", str(racine)], check=True)
+    sorties = []
+    if recolorations:
+        subprocess.run(["python", "-m", "affinite_contexte.extraction", jeu, objet, tier, "--poses", "0",
+                        "--recolorations", *recolorations, "--sortie", "/vol/caches"], check=True)
+        poses = [p for p in poses if p]
+    if poses:
+        r = subprocess.run(["python", "-m", "affinite_contexte.extraction", jeu, objet, tier, "--poses",
+                            *map(str, poses), "--sortie", "/vol/caches"], check=True, capture_output=True, text=True)
+        sorties.append(r.stdout[-300:])
+    volume.commit()
+    return f"{objet} : fait {sorties}"
+
+
+@app.local_entrypoint()
+def caches(objets: str = "", refaire: bool = False):
+    from affinite_contexte.plan import OBJETS
+
+    liste = objets.split(",") if objets else [o for o, v in OBJETS.items() if v[0] != "sphere" and
+                                              not (v[0] == "synthetic" and v[1] == "d4")]
+    for r in preparer.map(liste, kwargs={"refaire": refaire}, return_exceptions=True):
+        print(r, flush=True)
+
+
+GPU_ENV = {"PYTHONPATH": "/app", "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True"}
+image_gpu = base.add_local_dir(str(ICI / "affinite_contexte"), "/app/affinite_contexte", ignore=["__pycache__"]) \
+                .add_local_dir(str(ICI.parent / "donnees" / "donnees"), "/app/donnees", ignore=["__pycache__"])
+
+
+@app.function(image=image_gpu, gpu="L40S", cpu=4, memory=16384, timeout=4 * 3600, volumes={"/vol": volume}, env=GPU_ENV)
+def entrainer(nom, options, porte="rapide"):
+    from affinite_contexte import plan
+    from affinite_contexte.entrainement import entrainer as boucle
+    from affinite_contexte.prediction import principal
+
+    sortie = Path("/vol/runs") / nom
+    if options.get("depart"):
+        options["depart"] = f"/vol/runs/{options['depart']}/dernier.pt"
+    boucle(sortie, **options)
+    volume.commit()
+    if porte:
+        volume.reload()
+        cas = [c for c in getattr(plan, porte)() if (Path("/vol/caches") / f"{c[0]}.npz").exists()]
+        principal(sortie / "dernier.pt", "/vol/caches", sortie / "pred", cas)
+        volume.commit()
+
+
+@app.function(image=image_gpu, gpu="T4", cpu=2, memory=12288, timeout=3600, volumes={"/vol": volume}, env=GPU_ENV)
+def predire(nom, cas, essais=8):
+    from affinite_contexte.prediction import principal
+
+    cas = [tuple(c) for c in cas if (Path("/vol/caches") / f"{c[0]}.npz").exists()]
+    b = principal(f"/vol/runs/{nom}/dernier.pt", "/vol/caches", f"/vol/runs/{nom}/pred", cas, essais)
+    volume.commit()
+    return b
+
+
+@app.local_entrypoint()
+def train(nom: str, options: str = "{}", porte: str = "rapide"):
+    import json
+
+    entrainer.remote(nom, json.loads(options), porte)
+
+
+@app.local_entrypoint()
+def pred(nom: str, porte: str = "complet", paquets: int = 4):
+    from affinite_contexte import plan
+
+    cas = getattr(plan, porte)()
+    for b in predire.starmap([(nom, cas[i::paquets]) for i in range(paquets)]):
+        print({k: v["K"] for k, v in b.items()})

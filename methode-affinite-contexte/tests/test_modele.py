@@ -1,0 +1,50 @@
+import torch
+
+from affinite_contexte.modele import N_ENTREE, Rasters, Reseau, transformer
+from affinite_contexte.partition import partitionner, plongements
+from affinite_contexte.simulateur import creer_decor, habiller
+
+
+def _raster(H=32, W=40, q=2):
+    g = torch.Generator().manual_seed(0)
+    m = torch.zeros(H, W)
+    m[4:28, 6:33] = 1
+    mp = m.repeat_interleave(q, 0).repeat_interleave(q, 1)
+    return Rasters(torch.randn(N_ENTREE, H, W, generator=g) * m, torch.randn(6, H * q, W * q, generator=g) * mp, m, mp, q)
+
+
+def test_transposition_coherente_avec_la_geometrie():
+    """Transposer l'image échange x et y : la pente vers le haut devient l'opposé de la pente vers la droite."""
+    r = _raster()
+    t = transformer(r, 4)
+    assert torch.equal(t.relief[0], -r.relief[1].T) and torch.equal(t.relief[1], -r.relief[0].T)
+    deux = transformer(t, 4)
+    assert torch.allclose(deux.x, r.x) and torch.allclose(deux.relief, r.relief)
+
+
+def test_plongements_dans_l_ordre_du_masque():
+    r = _raster()
+    reseau = Reseau(c1=16, c2=16, d=48, couches=1, tetes=3, dim_z=4).eval()
+    zs = plongements(reseau, r, essais=8)
+    assert all(z.shape == (int(r.masque.sum()), 4) for z in zs)
+
+
+def test_partition_retrouve_des_groupes_francs():
+    m = torch.ones(60, 60)
+    vrai = torch.zeros(60, 60, dtype=torch.long)
+    vrai[:, 40:] = 1
+    vrai[5:12, 5:12] = 2  # petit matériau de 49 cellules
+    z = torch.eye(3)[vrai.flatten()] * 3 + 0.2 * torch.randn(3600, 3, generator=torch.Generator().manual_seed(1))
+    e, _ = partitionner([z], torch.tensor(3.0), m)
+    assert e.max() + 1 == 3
+    for k in range(3):
+        assert len(set(e[(vrai.flatten() == k).numpy()])) == 1
+
+
+def test_simulateur_reproductible_et_dispositif_libre():
+    a, b = creer_decor(5, "cpu", 48, n_vues=2), creer_decor(6, "cpu", 48, n_vues=2)
+    assert len(a.lot.mu) != len(b.lot.mu)
+    x, _, ex = habiller(a, 3)
+    y, _, ey = habiller(a, 3)
+    assert torch.equal(x.Y, y.Y) and torch.equal(ex, ey)
+    assert torch.isfinite(x.Y).all() and len(ex) == len(x.grille)
