@@ -76,10 +76,12 @@ def calibrer(args) -> None:
     with GARDE_VERITE:
         gnn = calibrer_seuils_hors_banc(
             _modele(args.poids), *(_regions(args.cache, o, args.mode, echelle, micro=args.micro_pentes) for o in REFERENCES),
-            cfg_base=ConfigSolveur(poids_varpro=0.0, raffiner_corridor_px=False),
+            cfg_base=ConfigSolveur(poids_varpro=0.0, raffiner_corridor_px=False,
+                                   part_min_vue=args.part_min_vue),
         )
         m1 = calibrer_hors_banc(*(_surfels(args.cache, o) for o in REFERENCES), cfg_base=ConfigDiffusion())
-    _ecrire_json(args.sortie / "calibration.json", {"mode": args.mode, "micro_pentes": args.micro_pentes, "echelle_rvb": echelle, "gnn": gnn, "m1": m1})
+    _ecrire_json(args.sortie / "calibration.json", {"mode": args.mode, "micro_pentes": args.micro_pentes,
+                                                   "part_min_vue": args.part_min_vue, "echelle_rvb": echelle, "gnn": gnn, "m1": m1})
     print("tau réseau", gnn["tau_loc"], "tau physique", m1["tau_merge"], "tau ajout", seuil_ajout(m1), flush=True)
 
 
@@ -96,7 +98,9 @@ def predire(args) -> None:
     if cal["mode"] != args.mode or cal.get("micro_pentes", False) != args.micro_pentes:
         raise ValueError("Calibration faite pour un autre réglage")
     echelle = tuple(cal["echelle_rvb"])
-    cfg_g = replace(ConfigSolveur(poids_varpro=0.0, raffiner_corridor_px=False),
+    if cal.get("part_min_vue", 0.0) != args.part_min_vue:
+        raise ValueError("Calibration faite avec un autre rattrapage")
+    cfg_g = replace(ConfigSolveur(poids_varpro=0.0, raffiner_corridor_px=False, part_min_vue=args.part_min_vue),
                     tau_loc=cal["gnn"]["tau_loc"], tau_glob=cal["gnn"]["tau_glob"])
     cfg_m = ConfigDiffusion(tau_merge=float(cal["m1"]["tau_merge"]),
                             tau_ajout=0.0 if args.fusion_e004 else seuil_ajout(cal["m1"]))
@@ -182,6 +186,8 @@ def main() -> None:
     p.add_argument("--recoloration", choices=("iso", "gains", "noniso3x"),
                    help="Contrôle P1 sur les images, identique pour les trois étages")
     p.add_argument("--fusion-e004", action="store_true", help="Sans la preuve exigée des groupes ajoutés (E012)")
+    p.add_argument("--part-min-vue", type=float, default=0.0,
+                   help="Rattraper les groupes voisins coupés par des angles vus par une part moindre du groupe (E018 : 0.25)")
     p.add_argument("--fils", type=int, default=4)
     p.add_argument("--n-vues", type=int, default=N_VUES, help="Images lues par pose cible et par étage")
     args = p.parse_args()

@@ -452,7 +452,9 @@ def _construire_sommes_clusters(donnees: DonneesRegions, labels: np.ndarray, K: 
         mr_w_k = sum_by_k(mr0 * wm[:, None])
 
     z_w_k = sum_by_k(z_reg * donnees.poids_px[:, None])
+    vue_k = sum_by_k(donnees.poids_px[:, None] * (ct_f.sum(axis=1) > 0))
     return {
+        "vue": vue_k,
         "px": px,
         "c3_w": c3_w,
         "n_w": n_w,
@@ -478,8 +480,13 @@ def _sommes_vers_donnees_regions(
     indices: np.ndarray,
     donnees_ref: DonneesRegions,
     cap_px: float | None = 30.0,
+    part_min_vue: float = 0.0,
 ) -> tuple[DonneesRegions, np.ndarray]:
-    """Convertit un sous-ensemble d'indices de statistiques additives en `DonneesRegions` canonique (`cap_px=30`)."""
+    """Convertit un sous-ensemble d'indices de statistiques additives en `DonneesRegions` canonique (`cap_px=30`).
+
+    Avec `part_min_vue`, une tranche d'angle vue par une trop petite part du groupe est declaree non vue. Sinon
+    quelques regions d'une autre matiere y tiennent lieu de profil a tout le groupe (E018).
+    """
     idx = np.asarray(indices, dtype=np.int64)
     K = len(idx)
     n_tr = int(sommes["n_tr"])
@@ -500,6 +507,18 @@ def _sommes_vers_donnees_regions(
 
     pchi_k = sommes["pchi"][idx].copy()
     chi_k = np.divide(sommes["chi_w"][idx], np.maximum(pchi_k, 1e-12)[..., None], out=np.full((K, 2, 2), np.nan), where=(pchi_k > 0)[..., None])
+
+    if part_min_vue > 0.0:
+        trop_peu = sommes["vue"][idx] < part_min_vue * np.maximum(px, 1e-12)[:, None]  # [K, B]
+        trop_peu[trop_peu.all(axis=1)] = False
+        for stat in (w_k, c_ang_k, c_sat_k, ts_k):
+            stat[np.broadcast_to(trop_peu[:, None, :], stat.shape)] = 0.0
+        ex_bk[w_k <= 0] = np.nan
+        ex_nk[w_k <= 0] = np.nan
+        etroit = np.asarray(donnees_ref.tranches_centres_deg) < 15.0
+        sans_reflet = trop_peu[:, etroit].all(axis=1)
+        pchi_k[sans_reflet] = 0.0
+        chi_k[sans_reflet] = np.nan
 
     mr_k = None
     if sommes["wm"] is not None:
@@ -769,6 +788,44 @@ def _rag2_non_local(
                     continue
                 S[ma, nb_i] = s_val
                 S[nb_i, ma] = s_val
+
+    # ---- Rattrapage E018 : groupes voisins separes par des tranches que presque aucune de leurs regions n'a vues ----
+    while cfg.part_min_vue > 0.0 and int(actif.sum()) > 1:
+        # Sans preuve pres du reflet, le score masque ne suffit pas : il faut se toucher sans frontiere contraire.
+        paires = [
+            (a, b) for a in np.flatnonzero(actif).tolist() for b, v in adj_m[a].items()
+            if a < b and actif[b] and v[0] / max(v[1], 1e-12) < cfg.frontiere_max_rattrapage
+        ]
+        if not paires:
+            break
+        act = np.flatnonzero(actif)
+        rang = np.full(M, -1, dtype=np.int64)
+        rang[act] = np.arange(len(act))
+        d_r, z_r = _sommes_vers_donnees_regions(sommes_m, act, donnees, cap_px=30.0, part_min_vue=cfg.part_min_vue)
+        ep_r = donnees_vers_entrees_torch(d_r, device=device)
+        h_r, zp_r = modele.encoder_local(ep_r["bin_feat"], ep_r["bin_obs"], ep_r["reg_feat"])
+        ia, ib = rang[np.asarray(paires)].T
+        ua, vb = (torch.from_numpy(i).to(device=device, dtype=torch.long) for i in (ia, ib))
+        phys_r = calculer_features_paires(ep_r["stats"], ua, vb, inclure_geo=False)
+        p_r = torch.sigmoid(modele.scorer_paires_non_locales(h_r[ua], zp_r[ua], h_r[vb], zp_r[vb], phys_r)).cpu().numpy()
+        d_emb = 0.5 * (1.0 - np.clip((z_r[ia] * z_r[ib]).sum(axis=1), -1.0, 1.0))
+        sc_r = (1.0 - cfg.poids_emb_glob) * p_r + cfg.poids_emb_glob * d_emb
+        if float(sc_r.min()) >= cfg.tau_glob:
+            break
+        ma, mb = paires[int(np.argmin(sc_r))]
+        actif[mb] = False
+        parent_m[mb] = ma
+        for cle, arr in sommes_m.items():
+            if cle != "n_tr" and arr is not None:
+                arr[ma] += arr[mb]
+        adj_m[ma].pop(mb, None)
+        for nb, v in adj_m[mb].items():
+            if nb == ma or not actif[nb]:
+                continue
+            adj_m[nb].pop(mb, None)
+            cur = adj_m[ma].get(nb, [0.0, 0.0])
+            adj_m[ma][nb] = adj_m[nb][ma] = [cur[0] + v[0], cur[1] + v[1]]
+        adj_m[mb] = {}
 
     # Mapper chaque macro-cluster initial vers son identifiant final `0..K_mac-1`
     racines_act = np.flatnonzero(actif)

@@ -772,6 +772,15 @@ Seuils recalibrés sur `rock` et les sphères. Sur les 28 cas d'E017 (régime A)
 scène perde plus de 0,02. Puis les deux conditions déjà écrites sur le banc. `s11` à `s14` ont servi au diagnostic et au choix
 des 25 %, elles ne valident donc plus. Le contrôle final se fait sur `s09`, `s10` et `s15`, non utilisées ici.
 
+Essai 1, rejeté. Le masque appliqué partout gagne 0,088 d'ARI sur le réseau seul des scènes réalistes, mais fait tomber `s07_bol` de
+0,995 à 0,132. L'intérieur du bol n'est vu près du reflet que par peu de régions, qui sont pourtant légitimes.
+
+Essai 2, règle retenue avant le contrôle final. Le regroupement normal ne change pas. Une étape de rattrapage compare ensuite les
+groupes avec le résumé masqué à 25 %, et ne fusionne que deux groupes qui se touchent et dont la frontière directe reste sous
+0,9. Contrôle final, critère écrit avant calcul : sur `s09`, `s10` et `s15` (24 cas avec micro-pentes, 8 cas de `s15` sans),
+l'ARI moyen du réseau ne baisse pas de plus de 0,01 et aucune scène ne perd plus de 0,02. Un gain n'est pas exigé, ces scènes
+n'ont pas été choisies pour ce défaut.
+
 ## Bibliographie
 
 - [x] Grady (2006), *Random Walks for Image Segmentation*, IEEE TPAMI : diffusion harmonique exacte sur graphe a partir d'ancres certifiees, principe du maximum et solution globale unique.
