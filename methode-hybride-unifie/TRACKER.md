@@ -11,7 +11,8 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
 - [ ] Faut-il imposer les mêmes huit poses au réseau et à la physique ? Aujourd'hui, ils en utilisent 13 à eux deux.
 - [x] Le seuil de 0,02 reste-t-il tenu avec les mêmes images recolorées aux trois étages ?
   Non selon E004. La conclusion P1 d'E002 est invalidée pour ce protocole, ses scores originaux sont reproduits.
-- [ ] La décision 3D d'E015 tient-elle sur des scènes neuves et sur une recoloration d'une autre scène que `s03` ?
+- [x] La décision 3D d'E015 tient-elle sur des scènes neuves ? Non selon E017, ni à huit images ni à environ 50.
+- [ ] Tient-elle sur une recoloration d'une autre scène que `s03` ?
 - [ ] E009 transfère-t-elle à d'autres scènes et à de vrais rendus de changement d'albédo ?
 
 - [x] La diffusion harmonique certifiee en deux etapes debloque-t-elle la bande aveugle `[25 deg, 46 deg]`
@@ -35,7 +36,7 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
 
 | Date | Decision | Raison |
 |---|---|---|
-| 2026-12-22 | Garder la décision 3D en option (`hybride_unifie.decision_3d`), conseillée avec beaucoup de poses, pas par défaut | E015. Gain de 0,040 à images égales pour 0,05 demandé, et deux scènes régressent à huit images |
+| 2026-12-22 | Garder la décision 3D en option, pour des étiquettes communes à toutes les vues, sans la présenter comme un gain de qualité. Remplace le conseil du même jour de l'utiliser avec beaucoup de poses | E017. ARI de 0,562 à 0,578 et mSym en baisse sur quatre scènes neuves |
 | 2026-12-22 | Ne pas donner un graphe d'objet entier au réseau V4.5 | E016. ARI de 0,463 contre 0,626. Code dans le commit `b1dd746` |
 | 2026-12-21 | Laisser les micro-pentes en option (`--micro-pentes` du banc), désactivées par défaut, en d4 aussi | E014. Gain sur `s09` et `s10`, mais `s15` perd 0,317 d'ARI |
 | 2026-12-21 | Ne pas donner les micro-pentes au réseau dans la chaîne à huit vues en d8, ni partout ni par sélecteur de relief | E013. ARI moyen de 0,838 à 0,548 partout et à 0,825 avec le sélecteur |
@@ -59,7 +60,8 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
 
 - 2026-12-22, Mathis, `exp/E015-decision-3d`, partie de `methode/hybride-unifie`. Constat de départ, la qualité dépend
   surtout de la pose regardée. Décision unique par objet sur la surface (E015), contrôles à images égales, graphe
-  unique (E016, rejeté). Reste la validation sur des scènes neuves.
+  unique (E016, rejeté), puis validation négative sur `s11` à `s14` (E017). À signaler pour le socle, les 84 poses de `s09`
+  à `s15` sont rendues, `docs/eval-realistes-s09-s15.md` n'en annonce que huit.
 
 - 2026-12-22, Mathis, fusion dans `methode/hybride-unifie` de `fix/hybride-controle-permutation`,
   `exp/E010-vues-informatives` et `exp/E013-micro-pentes`, avec le socle à jour. À signaler pour le socle, le tableau des
@@ -633,7 +635,7 @@ et coûte 140 à 270 s par pose, contre 25 à 45 s à 8 images.
 L'échec d'E004 est propre à la pose 0. Les six autres poses le corrigent. Les gains restent au-dessus de 0,02.
 Une seule scène, celle qui avait servi à E009, et des images recolorées, pas de nouveaux rendus.
 
-**Scènes réalistes en d4, mêmes huit images pour tout.** ARI moyen sur les huit poses rendues.
+**Scènes réalistes en d4, mêmes huit images pour tout.** ARI moyen sur ces huit poses.
 
 | Scène | Micro-pentes | Pose par pose | Décision 3D |
 |---|---|---:|---:|
@@ -643,8 +645,8 @@ Une seule scène, celle qui avait servi à E009, et des images recolorées, pas 
 | `s10` | avec | 0,319 | 0,338 |
 
 `s10` reste mal segmentée. La décision 3D monte cinq poses et en baisse trois, dont la pose 0 (0,559 à 0,390).
-**Le 0,559 d'E014 à la pose 0 est un tirage favorable**, la moyenne des huit poses est de 0,319. Les scores à une pose de
-`docs/eval-realistes-s09-s15.md` ont sans doute la même fragilité, non vérifiée pour les autres méthodes.
+**Le 0,559 d'E014 à la pose 0 est un tirage favorable**, la moyenne des huit poses est de 0,319. Ce n'est pas
+général. Sur `s11` à `s14`, la moyenne à la pose 0 (0,604) est celle des huit poses (0,605, E017).
 Sans micro-pentes, `s09` et `s10` n'ont été calculées que sur une ou deux poses, donc pas de comparaison.
 
 À la pose 0, `s15` avec micro-pentes passe de 0,674 à 0,961. C'est cette chute qui avait motivé leur rejet en E014.
@@ -704,6 +706,36 @@ que `docs/eval-realistes-s09-s15.md` parle de huit poses rendues et qu'E014 et E
 Critères de B. Règle confirmée si l'ARI moyen gagne au moins 0,03, la valeur retrouvée
 deux fois en E015, si le mSym moyen ne baisse pas et si aucune scène ne perd plus de 0,02 d'ARI moyen.
 
+```powershell
+python -m hybride_unifie.banc_poses predire --jeu validation-d4-s11-s14 --tier d4 --cache runs/E017/cache_A --sortie runs/E017/A/pose --scenes s11_camera_cinema s12_montre s13_moulin_cafe s14_polaroid --poses-cibles 0 10 20 30 40 50 60
+python -m hybride_unifie.banc_poses predire --jeu validation-d4-s11-s14 --tier d4 --cache runs/E017/cache_B --poses-disponibles 0 24 73 8 10 77 83 13 --sortie runs/E017/B/pose --scenes s11_camera_cinema s12_montre s13_moulin_cafe s14_polaroid --poses-cibles 0 24 73 8 10 77 83 13
+python -m hybride_unifie.decision_3d --entree runs/E017/A/pose --sortie runs/E017/A/objet
+python -m hybride_unifie.banc_poses noter --sortie runs/E017/A/objet
+```
+
+Prédictions sur le commit `9c258a4`. ARI moyen, pose par pose puis décision 3D.
+
+| Scène | A, 7 poses | B, 8 poses |
+|---|---:|---:|
+| `s11` | 0,204 → 0,176 | 0,175 → 0,164 |
+| `s12` | 0,372 → 0,379 | 0,340 → 0,290 |
+| `s13` | 0,968 → 0,984 | 0,980 → 0,994 |
+| `s14` | 0,705 → 0,773 | 0,925 → 0,946 |
+| Moyenne | 0,562 → 0,578 | 0,605 → 0,599 |
+| mSym moyen | 0,370 → 0,324 | 0,435 → 0,428 |
+| K exacts | 5 → 0 sur 28 | 7 → 5 sur 32 |
+
+**Non confirmé dans les deux régimes.** Le gain de 0,076 du régime A d'E015 ne se transfère pas aux scènes réalistes.
+À la pose 0 du régime B, la chaîne redonne les scores du socle à 0,015 près.
+
+Cause. La décision commune corrige les erreurs qui changent d'une pose à l'autre. Sur ces scènes, l'erreur est la même
+dans presque toutes les poses. Diagnostic avec la vérité, régime A, groupes de la décision 3D.
+
+- `s12`, le caoutchouc noir (26 % des pixels) et la fibre de carbone (27 %) sont dans le même groupe. Même en fusionnant
+  parfaitement les groupes, l'ARI plafonne à 0,389. Il manque le relief fin, que `dino-microrelief` sépare (0,569 à la pose 0).
+- `s11`, la bakélite usée est coupée en deux groupes, 53 et 29 % des pixels. La fusion parfaite donnerait 0,460. C'est Q15.
+- `s14`, le plastique mat noir est coupé en 44 et 8,5 %. La fusion parfaite donnerait 0,866 au lieu de 0,773.
+
 ## Bibliographie
 
 - [x] Grady (2006), *Random Walks for Image Segmentation*, IEEE TPAMI : diffusion harmonique exacte sur graphe a partir d'ancres certifiees, principe du maximum et solution globale unique.
@@ -712,12 +744,12 @@ deux fois en E015, si le mSym moyen ne baisse pas et si aucune scène ne perd pl
 
 ## Prochaines etapes
 
-Priorité après E015 et E016.
+Priorité après E017. Les erreurs qui dominent sur les scènes réalistes sont communes à toutes les poses.
 
-1. Faire peser chaque vote par ce que la pose a mesuré près du reflet, puis rejuger à huit images sur `s02c` et `moka_pot`.
-2. Valider la décision 3D sur `s11` à `s14`, jamais lues par cette branche, avec la règle figée au commit `db7be66`.
-3. Entraîner le réseau sur des graphes d'objet entier, avec des frontières en partie jamais vues près du reflet (E016).
-4. Refaire le contrôle de recoloration sur une autre scène que `s03`.
+1. Matériau usé coupé en deux (`s11`, `s14`, Q15). Trouver ce qui déclenche la coupure, puis entraîner sur de l'usure spatiale.
+2. Matériaux que seul le relief fin sépare (`s09`, `s10`, `s12`), sans dégrader les objets lisses (E013, E014).
+3. Juger toute nouvelle règle sur les poses de `s09` à `s15`, dont les 84 poses sont rendues, et plus sur la seule pose 0.
+4. Ne reprendre la pondération des votes d'E015 qu'une fois ces erreurs réduites.
 
 Priorité après E012.
 
