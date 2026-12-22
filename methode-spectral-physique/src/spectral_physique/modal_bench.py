@@ -636,15 +636,19 @@ def lancer_batch_modal(
             "pillow>=10.0",
             "matplotlib>=3.8",
         )
-        .add_local_dir(str(racine_methode / "src"), remote_path="/app/src")
-        .add_local_dir(str(racine_depot / "donnees" / "donnees"), remote_path="/app/donnees")
+        .add_local_dir(str(racine_methode / "src"), remote_path="/app/src", ignore=["**/__pycache__", "**/*.pyc"])
+        .add_local_dir(str(racine_depot / "donnees" / "donnees"), remote_path="/app/donnees", ignore=["**/__pycache__", "**/*.pyc"])
     )
     volume = modal.Volume.from_name(VOLUME_NAME)
     app = modal.App(f"matseg-spectral-bench-{run_id}")
 
     def _exec_tache_body(tache_dict: dict[str, Any], calibration_cfg: dict[str, Any] | None) -> dict[str, Any]:
+        import io as _io
         import os
         import sys
+        import time as _time
+
+        import numpy as _np
 
         sys.path.insert(0, "/app/src")
         sys.path.insert(0, "/app")
@@ -659,7 +663,7 @@ def lancer_batch_modal(
         verifier_scene_autorisee(tache_dict["jeu"])
         verifier_scene_autorisee(tache_dict["objet"])
 
-        t0 = time.perf_counter()
+        t0 = _time.perf_counter()
         with GARDE_VERITE:
             GARDE_VERITE.reset()
             res = sp_pipeline.segmenter_scene_spec(
@@ -675,12 +679,12 @@ def lancer_batch_modal(
             if voc != 0:
                 raise RuntimeError(f"Lecture de verite interdite sur Modal : {GARDE_VERITE.chemins_bloques}")
 
-        duree_s = time.perf_counter() - t0
-        buf = io.BytesIO()
-        np.savez_compressed(
+        duree_s = _time.perf_counter() - t0
+        buf = _io.BytesIO()
+        _np.savez_compressed(
             buf,
-            carte_labels=np.asarray(res.carte_labels, dtype=np.int32),
-            masque=np.asarray(res.masque, dtype=bool),
+            carte_labels=_np.asarray(res.carte_labels, dtype=_np.int32),
+            masque=_np.asarray(res.masque, dtype=bool),
         )
         meta = {
             "cle": tache_dict["cle"],
@@ -690,19 +694,25 @@ def lancer_batch_modal(
             "duree_s": float(duree_s),
             "recol_delta_rel": res.diagnostics.get("recol_delta_rel"),
         }
+        print(
+            f"[modal] {meta['cle']} K={meta['k_pred']} Q16={meta['couverture_masque']:.4f} "
+            f"verite={meta['verite_open_count']} {meta['duree_s']:.1f}s",
+            flush=True,
+        )
         return {"npz_bytes": buf.getvalue(), "meta": meta}
 
     def _exec_calibration_body(specs: list[dict[str, Any]], n_vues: int) -> dict[str, Any]:
         from dataclasses import asdict
         import os
         import sys
+        import time as _time
 
         sys.path.insert(0, "/app/src")
         sys.path.insert(0, "/app")
         os.environ["MATERIALS_SEG_DATA"] = "/data"
-        os.environ["OMP_NUM_THREADS"] = str(int(DEFAULT_CPU))
-        os.environ["OPENBLAS_NUM_THREADS"] = str(int(DEFAULT_CPU))
-        os.environ["MKL_NUM_THREADS"] = str(int(DEFAULT_CPU))
+        os.environ["OMP_NUM_THREADS"] = "4"
+        os.environ["OPENBLAS_NUM_THREADS"] = "4"
+        os.environ["MKL_NUM_THREADS"] = "4"
 
         from spectral_physique import calibration as sp_cal
         from spectral_physique import pipeline as sp_pipeline
@@ -713,51 +723,17 @@ def lancer_batch_modal(
             verifier_scene_autorisee(s["jeu"])
             verifier_scene_autorisee(s["objet"])
 
-        t0 = time.perf_counter()
+        specs_tuples = [(s["jeu"], s["objet"], s["tier"]) for s in specs]
+
+        t0 = _time.perf_counter()
         with GARDE_VERITE:
             GARDE_VERITE.reset()
-            if hasattr(sp_pipeline, "calibrer_hors_banc_spec"):
-                cal_obj = sp_pipeline.calibrer_hors_banc_spec(specs, n_vues=int(n_vues))
-            elif hasattr(sp_pipeline, "calibrer_depuis_specs"):
-                cal_obj = sp_pipeline.calibrer_depuis_specs(specs, n_vues=int(n_vues))
+            if hasattr(sp_pipeline, "calibrer_depuis_specs"):
+                cal_obj = sp_pipeline.calibrer_depuis_specs(specs_tuples, n_vues=int(n_vues))
+            elif hasattr(sp_pipeline, "calibrer_hors_banc_spec"):
+                cal_obj = sp_pipeline.calibrer_hors_banc_spec(specs_tuples, n_vues=int(n_vues))
             else:
-                from spectral_physique import decoupage as sp_dec
-                from spectral_physique import descripteurs as sp_desc
-                from spectral_physique import io_scene as sp_io
-                from spectral_physique.types import ConfigDecoupage
-
-                jeux: dict[str, tuple[Any, Any]] = {}
-                for s in specs:
-                    obj = s["objet"]
-                    if obj.startswith("sphere_"):
-                        cas = obj.split("_", 1)[1]
-                        scene = sp_io.charger_sphere_calibration(cas, facteur_reduction=4)
-                    else:
-                        scene = sp_io.charger_scene(obj, s["tier"], jeu=s["jeu"])
-                    dec, geom = sp_dec.decouper_scene(
-                        scene,
-                        pose_cible=int(s.get("pose_cible", 0)),
-                        config=ConfigDecoupage(),
-                        verifier_ombres=True,
-                    )
-                    if hasattr(sp_pipeline, "construire_observations_multivues"):
-                        obs_list = sp_pipeline.construire_observations_multivues(
-                            scene,
-                            geom,
-                            pose_cible=int(s.get("pose_cible", 0)),
-                            n_vues=int(n_vues),
-                        )
-                    else:
-                        raise RuntimeError(
-                            "API multi-vues absente dans `spectral_physique.pipeline` "
-                            "(attendu `calibrer_hors_banc_spec`, `calibrer_depuis_specs` ou "
-                            "`construire_observations_multivues`)."
-                        )
-                    desc = sp_desc.calculer_descripteurs_regions(
-                        obs_list, dec, sp_desc.ConfigDescripteurs()
-                    )
-                    jeux[s["nom"]] = (dec, desc)
-                cal_obj = sp_cal.calibrer_hors_banc(jeux)
+                raise RuntimeError("`calibrer_depuis_specs` absent dans `spectral_physique.pipeline`.")
             voc = GARDE_VERITE.verite_open_count
             if voc != 0:
                 raise RuntimeError(
@@ -765,34 +741,45 @@ def lancer_batch_modal(
                 )
 
         cal_dict = cal_obj if isinstance(cal_obj, dict) else asdict(cal_obj)
+        print(
+            f"[modal] calibration hors banc ok ({len(specs_tuples)} refs, n_vues={n_vues}) "
+            f"verite={voc} {float(_time.perf_counter() - t0):.1f}s",
+            flush=True,
+        )
         return {
             "calibration": cal_dict,
             "verite_open_count": int(voc),
-            "duree_s": float(time.perf_counter() - t0),
+            "duree_s": float(_time.perf_counter() - t0),
         }
 
     exec_cal = app.function(
+        name="exec_cal",
         image=image,
         volumes={"/data": volume},
         cpu=DEFAULT_CPU,
         memory=HEAVY_MEMORY_MIB,
         timeout=3600,
+        serialized=True,
     )(_exec_calibration_body)
 
     exec_std = app.function(
+        name="exec_std",
         image=image,
         volumes={"/data": volume},
         cpu=DEFAULT_CPU,
         memory=DEFAULT_MEMORY_MIB,
         timeout=3600,
+        serialized=True,
     )(_exec_tache_body)
 
     exec_heavy = app.function(
+        name="exec_heavy",
         image=image,
         volumes={"/data": volume},
         cpu=HEAVY_CPU,
         memory=HEAVY_MEMORY_MIB,
         timeout=5400,
+        serialized=True,
     )(_exec_tache_body)
 
     calibration_cfg = json.loads(cal_json.read_text(encoding="utf-8")) if cal_json else None
@@ -811,31 +798,53 @@ def lancer_batch_modal(
     try:
         with app.run():
             if calibration_cfg is None:
+                print(f"[bench] Lancement calibration hors banc Modal (n_vues={cal_vues})...", flush=True)
                 cal_out = exec_cal.remote(construire_specs_calibration(), int(cal_vues))
                 calibration_cfg = cal_out["calibration"]
                 cal_meta["verite_open_count"] = int(cal_out["verite_open_count"])
                 cal_meta["duree_s"] = float(cal_out["duree_s"])
                 eval_runner.ecrire_json(out_dir / "calibration.json", calibration_cfg)
+                print(
+                    f"[bench] Calibration sauvegardee ({cal_meta['duree_s']:.1f}s, "
+                    f"verite={cal_meta['verite_open_count']})",
+                    flush=True,
+                )
                 if cal_meta["verite_open_count"] != 0:
                     raise RuntimeError("Audit anti-triche echoue pendant la calibration Modal")
             if taches_std:
-                for t, out in zip(
-                    taches_std,
-                    exec_std.map([t.vers_dict() for t in taches_std], [calibration_cfg] * len(taches_std)),
+                print(f"[bench] Lancement {len(taches_std)} taches std (4 vCPU, 16 GiB)...", flush=True)
+                for out in exec_std.map(
+                    [t.vers_dict() for t in taches_std],
+                    [calibration_cfg] * len(taches_std),
+                    order_outputs=False,
                 ):
+                    meta = out["meta"]
                     with np.load(io.BytesIO(out["npz_bytes"])) as z:
                         _sauvegarder_prediction_locale(
-                            pred_dir, t.cle, z["carte_labels"], z["masque"], out["meta"]
+                            pred_dir, meta["cle"], z["carte_labels"], z["masque"], meta
                         )
+                    print(
+                        f"[bench] recu {meta['cle']} K={meta['k_pred']} "
+                        f"Q16={meta['couverture_masque']:.4f} {meta['duree_s']:.1f}s",
+                        flush=True,
+                    )
             if taches_heavy:
-                for t, out in zip(
-                    taches_heavy,
-                    exec_heavy.map([t.vers_dict() for t in taches_heavy], [calibration_cfg] * len(taches_heavy)),
+                print(f"[bench] Lancement {len(taches_heavy)} taches heavy (8 vCPU, 32 GiB)...", flush=True)
+                for out in exec_heavy.map(
+                    [t.vers_dict() for t in taches_heavy],
+                    [calibration_cfg] * len(taches_heavy),
+                    order_outputs=False,
                 ):
+                    meta = out["meta"]
                     with np.load(io.BytesIO(out["npz_bytes"])) as z:
                         _sauvegarder_prediction_locale(
-                            pred_dir, t.cle, z["carte_labels"], z["masque"], out["meta"]
+                            pred_dir, meta["cle"], z["carte_labels"], z["masque"], meta
                         )
+                    print(
+                        f"[bench] recu {meta['cle']} K={meta['k_pred']} "
+                        f"Q16={meta['couverture_masque']:.4f} {meta['duree_s']:.1f}s",
+                        flush=True,
+                    )
     finally:
         n_conteneurs = verifier_zero_conteneurs(profile)
         billing_apres = lire_billing_xelema(profile)
