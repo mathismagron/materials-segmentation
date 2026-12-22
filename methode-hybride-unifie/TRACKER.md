@@ -880,6 +880,46 @@ Critères fixés avant calcul, sur la carte du réseau seul, face au départ mes
 En plus, aucune scène ne perd plus de 0,02 dans un lot et aucun témoin homogène n'est perdu. Si tout est rempli, la chaîne complète
 est rejouée sur les mêmes cas avant toute adoption. Budget : ce PC, sans GPU, deux heures de calcul.
 
+Données : 108 fichiers d'entraînement et 4 de validation, 700 objets simulés chacun. Commit `09a5e5c`.
+
+```powershell
+python -m hybride_unifie.gnn.comparaison generer --sortie runs/E019/appr --graine 100 --graphes 700
+python -m hybride_unifie.gnn.comparaison entrainer --donnees runs/E019 --sortie runs/E019/A --variante A --epoques 15
+python -m hybride_unifie.banc_poses calibrer --poids runs/E019/A/best.pt --cache runs/E010/reparties/cache --sortie runs/E019/A/cal
+```
+
+Validation simulée, AUC sur les groupes imparfaits : 0,894 au départ, 0,939 pour A, 0,949 pour B. Groupes purs : 0,978, 0,980 et
+0,981. B gagne 0,0097, sous les 0,01 demandés, donc A est jugée. Son seuil recalibré passe de 0,248 à 0,15.
+
+| Lot, réseau seul | Départ | A | Exigé |
+|---|---:|---:|---|
+| `s11` à `s14`, régime A, 27 cas | 0,548 | 0,544 | non rempli |
+| `s11` à `s14`, régime B, 32 cas | 0,602 | 0,575 | non rempli |
+| Banc, régime A, 42 cas | 0,733 | 0,669 | non rempli, `s07` 0,995 → 0,567 |
+| Banc, régime B, 47 cas | 0,531 | 0,619 | rempli, mais un témoin perdu |
+| Micro-pentes, 24 cas | 0,538 | 0,542 | rempli |
+
+**Rejetée.** Le seuil n'est pas seul en cause. Sur les paires réelles d'E018, sans aucun seuil, l'AUC ne passe que de 0,727 à 0,783, et
+sur les groupes locaux du banc elle baisse de 0,966 à 0,809. Les défauts simulés sont plus faciles que les vrais. Code retiré.
+
+Diagnostic pour la suite, avec la tête d'origine. On découpe chaque groupe en morceaux d'environ 40 régions voisines et on prend la
+médiane des scores entre morceaux. L'AUC réelle passe de 0,727 à 0,895, autant qu'en purifiant avec la vérité, et les paires
+différentes de `s07` gardent un score médian de 0,99. Quelques régions intruses déplacent une moyenne, pas une médiane.
+
+### E020. Comparer deux groupes morceau par morceau
+
+2026-12-22, Mathis, branche `exp/E020-morceaux`, partie de `exp/E019-tete-comparaison`.
+Question. Remplacer le profil moyen de chaque groupe par la médiane des comparaisons entre morceaux corrige-t-il les coupures
+d'E018 sans dégrader les autres scènes ?
+
+Règle, fixée avant toute segmentation. Seule l'étape non locale change. Chaque groupe local est coupé en morceaux de 40 régions
+voisines au plus. Le réseau d'origine note chaque paire de morceaux une seule fois. Le score de deux groupes est la médiane,
+pondérée par les surfaces, des scores entre leurs morceaux. Mêmes poids du réseau, même procédure de calibration.
+La taille de 40 vient du diagnostic d'E019 sur `s11` à `s14` et le banc, régime A. Une taille de 12 y donnait 0,890.
+
+Critères, ceux d'E019 sans changement. Les lots de régime B et de micro-pentes n'ont pas servi au diagnostic, ils comptent
+donc davantage. Contrôle de sensibilité à titre indicatif : morceaux de 20 et 80. Budget : ce PC, une heure.
+
 ## Bibliographie
 
 - [x] Grady (2006), *Random Walks for Image Segmentation*, IEEE TPAMI : diffusion harmonique exacte sur graphe a partir d'ancres certifiees, principe du maximum et solution globale unique.
