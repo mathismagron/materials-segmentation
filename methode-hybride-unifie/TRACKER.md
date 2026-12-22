@@ -850,6 +850,36 @@ python runs/E018/reseau.py runs/E017/cache_A runs/E018/net.jsonl base,r10 s11_ca
 
 Suite. Réentraîner la tête qui compare les groupes avec des groupes contaminés et des couvertures inégales, sur le simulateur.
 
+### E019. Réentraîner la comparaison des groupes sur des groupes imparfaits
+
+2026-12-22, Mathis, branche `exp/E019-tete-comparaison`, partie de `exp/E018-coupures`.
+Question. En montrant à la tête qui compare les groupes des mélanges et des couvertures d'angles inégales, évite-t-on les
+coupures d'E018 sans dégrader les autres scènes ?
+
+Méthode. Tout le réseau est gelé sauf `nonlocal_head` (103 595 paramètres sur 4,7 millions). Les données viennent du simulateur seul,
+aucune scène du banc n'est lue à l'entraînement ni pour choisir le modèle. Chaque matériau simulé est coupé en morceaux. Un morceau
+peut recevoir de 1 à 35 % de régions d'une autre matière, et ne garder les tranches proches du reflet que sur une partie de sa
+surface. La cible est « matières principales différentes ». Deux variantes, comparées sur une validation simulée :
+
+- **A.** Mêmes entrées qu'aujourd'hui. Seuls les poids changent.
+- **B.** En plus, par tranche, la part du groupe qui l'a vue et la dispersion entre ses régions.
+
+B n'est retenue que si elle gagne au moins 0,01 d'AUC simulée sur les groupes imparfaits. Une seule variante est ensuite jugée sur les
+scènes, une fois, seuils recalibrés sur `rock` et les deux sphères.
+
+Critères fixés avant calcul, sur la carte du réseau seul, face au départ mesuré en E018.
+
+| Lot | Départ | Exigé |
+|---|---:|---:|
+| `s11` à `s14`, régime A, 28 cas | 0,548 sur 27 cas | +0,05 |
+| `s11` à `s14`, régime B, 32 cas | 0,602 | +0,03 |
+| Banc, régime A, 42 cas | 0,733 | -0,01 au pire |
+| Banc, régime B, 47 cas | 0,531 | -0,01 au pire |
+| `s09`, `s10`, `s15`, micro-pentes, 24 cas | 0,538 | -0,01 au pire |
+
+En plus, aucune scène ne perd plus de 0,02 dans un lot et aucun témoin homogène n'est perdu. Si tout est rempli, la chaîne complète
+est rejouée sur les mêmes cas avant toute adoption. Budget : ce PC, sans GPU, deux heures de calcul.
+
 ## Bibliographie
 
 - [x] Grady (2006), *Random Walks for Image Segmentation*, IEEE TPAMI : diffusion harmonique exacte sur graphe a partir d'ancres certifiees, principe du maximum et solution globale unique.
