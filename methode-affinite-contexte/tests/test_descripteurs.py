@@ -4,7 +4,7 @@ import math
 
 import torch
 
-from affinite_contexte.descripteurs import TRANCHES, Lot, descripteurs, eclairement, normer
+from affinite_contexte.descripteurs import N_TEXTURE, TRANCHES, Lot, descripteurs, eclairement, normer
 from affinite_contexte.simulateur import _brdf, _regard
 
 
@@ -42,13 +42,13 @@ def test_mat_et_brillant():
     frontal = mat[:, -9] > 0.8
     assert abs(math.pi * base[frontal].exp().mean() - 0.3) < 0.05
     assert abs(math.pi * base_v[frontal].exp().mean() - 0.3) < 0.05
-    B = len(TRANCHES)
-    vus = vernis[:, B + 1] > 0.4
+    B = N_TEXTURE + len(TRANCHES)
+    vus = vernis[:, B + len(TRANCHES) + 1] > 0.4
     assert vus.sum() > 10
     c2 = math.cos(math.radians(2.5)) ** 2
     attendu = math.log1p(0.02**2 / (math.pi * (c2 * (0.02**2 - 1) + 1) ** 2))  # lobe GGX à 2,5 degrés, F0 = 0,04
-    assert vernis[vus, 1].median() > 0.7 * attendu
-    assert mat[vus, 1].median() < 1.0
+    assert vernis[vus, B + 1].median() > 0.7 * attendu
+    assert mat[vus, B + 1].median() < 1.0
 
 
 def test_recoloration_des_canaux_physiques():
@@ -57,5 +57,5 @@ def test_recoloration_des_canaux_physiques():
     b.Y = b.Y[..., [1, 2, 0]]
     ca, _, _ = descripteurs(a)
     cb, _, _ = descripteurs(b)
-    B = 4 * len(TRANCHES)
+    B = N_TEXTURE + 5 * len(TRANCHES)
     assert torch.allclose(ca[:, :B], cb[:, :B], atol=1e-3)

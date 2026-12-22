@@ -118,6 +118,19 @@ def regler(reseau, dev, taille, noter, n=160):
     return max(note, key=note.get)
 
 
+def reprendre(reseau, poids):
+    """Charge des poids en gardant à zéro l'effet des canaux d'entrée ajoutés en tête depuis. Rend leur nombre."""
+    n = len(reseau.moyenne) - len(poids["moyenne"])
+    if n:
+        poids = dict(poids)
+        w = poids["entree.weight"]
+        poids["entree.weight"] = torch.cat([w.new_zeros(w.shape[0], n, 1, 1), w], 1)
+        for k, v in (("moyenne", 0.0), ("ecart", 1.0)):
+            poids[k] = torch.cat([poids[k].new_full((n,), v), poids[k]])
+    reseau.load_state_dict(poids)
+    return n
+
+
 def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserve=300, depart=None, appareil=None,
               eval_toutes=5.0, config=None, n_val=60, n_regle=160):
     dev = appareil or ("cuda" if torch.cuda.is_available() else "cpu")
@@ -130,7 +143,7 @@ def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserv
     if depart:
         etat = torch.load(depart, map_location=dev, weights_only=False)
         reseau = Reseau(**etat["config"]).to(dev)
-        reseau.load_state_dict(etat["ema"])
+        nouveaux = reprendre(reseau, etat["ema"])
     journal = open(sortie / "journal.jsonl", "a", encoding="utf-8")
 
     def noter(**k):
@@ -143,10 +156,10 @@ def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserv
     validation = scenes_de_controle(10**6, n_val, dev, taille)
     decors = [creer_decor(base + i, dev, taille) for i in range(reserve)]
     suivant = base + reserve
-    if not depart:
-        x = torch.cat([r.x[:, r.masque > 0][:, ::7] for _, r, _ in validation], 1)
-        reseau.moyenne.copy_(x.mean(1))
-        reseau.ecart.copy_(x.std(1).clamp_min(0.05))
+    x = torch.cat([r.x[:, r.masque > 0][:, ::7] for _, r, _ in validation], 1)
+    n = nouveaux if depart else len(x)
+    reseau.moyenne[:n] = x[:n].mean(1)
+    reseau.ecart[:n] = x[:n].std(1).clamp_min(0.05)
     noter(etape="prêt", parametres=sum(p.numel() for p in reseau.parameters()), decors=len(decors))
     ema = copy.deepcopy(reseau).eval()
     decroit = [p for n, p in reseau.named_parameters() if p.ndim > 1]

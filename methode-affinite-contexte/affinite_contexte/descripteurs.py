@@ -3,8 +3,8 @@
 Entrée : un `Lot` (mesures par pixel de la vue de référence, mesures par cellule dans les autres vues). Sortie :
 
 - par pixel, les pentes du micro-relief : normale photométrique contre normale lissée du maillage ;
-- par cellule, le profil du reflet en fonction de l'angle au miroir, en unités d'un diélectrique ordinaire
-  (F0 = 0,04), avec la couverture de chaque tranche, la couleur du reflet, la base diffuse et sa stabilité entre vues.
+- par cellule, la réflectance totale puis le seul reflet en fonction de l'angle au miroir, le second en unités d'un
+  diélectrique ordinaire (F0 = 0,04), avec la couverture de chaque tranche, la couleur du reflet, la base diffuse et sa stabilité entre vues.
 
 Aucune constante ne dépend du nombre ni de la place des LED : seuls comptent les angles et la couverture.
 """
@@ -21,7 +21,8 @@ from .calibration import echelle_rvb
 TRANCHES = (0.0, 2.5, 5.0, 7.5, 10.0, 13.0, 17.0, 22.0, 28.0, 35.0, 43.0, 53.0, 66.0)
 F0 = 0.04
 RAYON_LISSAGE_MM = 1.2
-N_CANAUX = 2 * 2 * len(TRANCHES) + 20
+N_TEXTURE = 6
+N_CANAUX = N_TEXTURE + 5 * len(TRANCHES) + 20
 N_RELIEF = 6
 
 
@@ -163,22 +164,47 @@ def _par_cellule(valeurs, lot, n):
     return valeurs.new_zeros(n, *valeurs.shape[1:]).index_add_(0, lot.cellule, valeurs)
 
 
-def _tranches(angle, valeur, poids):
-    """Répartit [N, M] mesures sur les tranches d'angle, par interpolation linéaire : sommes [N, B] et poids [N, B]."""
+def _tranches(angle, poids, *valeurs):
+    """Répartit [N, M] mesures sur les tranches d'angle, par interpolation linéaire : poids [N, B] puis sommes [N, B]."""
     bornes = angle.new_tensor(TRANCHES)
     i = torch.searchsorted(bornes, angle.contiguous(), right=True).clamp(1, len(TRANCHES) - 1)
     a = ((angle - bornes[i - 1]) / (bornes[i] - bornes[i - 1])).clamp(0, 1)
-    somme = angle.new_zeros(len(angle), len(TRANCHES))
-    total = torch.zeros_like(somme)
+    sorties = [angle.new_zeros(len(angle), len(TRANCHES)) for _ in range(1 + len(valeurs))]
     for j, p in ((i - 1, 1 - a), (i, a)):
-        somme.scatter_add_(1, j, p * poids * valeur)
-        total.scatter_add_(1, j, p * poids)
-    return somme, total
+        for sortie, x in zip(sorties, (1.0, *valeurs)):
+            sortie.scatter_add_(1, j, p * poids * x)
+    return sorties
 
 
 def _comprimer(m):
     """Échelle logarithmique signée : 0 pour rien, environ 1 pour un lobe large, 7 pour un vernis."""
     return torch.sign(m) * torch.log1p(m.abs())
+
+
+def texture(relief, lot):
+    """Statistiques locales des pentes, insensibles à la rotation : énergie par échelle, orientation. [Nc, N_TEXTURE]."""
+    h, w = lot.H * lot.q, lot.W * lot.q
+    carte = relief.new_zeros(5, h * w)
+    carte[:4, lot.px] = relief[:, :4].T
+    carte[4, lot.px] = 1
+    carte = carte.view(5, h, w)
+    m = carte[4:]
+    flou = lambda x, s: _flou(torch.cat([x * m, m]), s)
+    moyen = lambda x, s: (y := flou(x, s))[:-1] / y[-1:].clamp_min(0.05)
+    niveaux = [carte[:4]] + [moyen(carte[:4], s) for s in (1.2, 3.0, 8.0)]
+    sorties = []
+    for i, fenetre in enumerate((4.0, 6.0, 12.0)):
+        p, q, pm, qm = niveaux[i] - niveaux[i + 1]
+        J = moyen(torch.stack([p * p, q * q, p * q, pm * pm + qm * qm]), fenetre)
+        energie = J[0] + J[1]
+        sorties.append(0.5 * torch.log(energie + 1e-5))
+        if i < 2:
+            sorties.append(((J[0] - J[1]) ** 2 + 4 * J[2] ** 2).sqrt() / (energie + 1e-5))
+        if i == 1:
+            sorties.append(0.5 * torch.log(J[3] + 1e-5))
+    x = torch.stack(sorties).flatten(1)[:, lot.px].T
+    n = len(lot.grille)
+    return _par_cellule(x, lot, n) / _par_cellule(torch.ones_like(x[:, :1]), lot, n)
 
 
 @torch.no_grad()
@@ -195,8 +221,7 @@ def descripteurs(lot, bloc=40_000):
     residu = lot.P.new_zeros(n_px)
     confiance = lot.P.new_zeros(n_px)
     rgb = torch.zeros_like(base)
-    somme = lot.P.new_zeros(n_px, n_b)
-    total = lot.P.new_zeros(n_px, n_b)
+    somme, total, brut, cosinus = (lot.P.new_zeros(n_px, n_b) for _ in range(4))
     exces = lot.P.new_zeros(n_px, 4)
     for d in range(0, n_px, bloc):
         t = slice(d, min(d + bloc, n_px))
@@ -221,8 +246,8 @@ def descripteurs(lot, bloc=40_000):
         h = normer(l + vue[t][:, None])
         angle = torch.rad2deg(torch.acos((h * n[:, None]).sum(-1).clamp(-1, 1)))
         m = ex * 4 * nv[:, None] / F0
-        s_, t_ = _tranches(angle, m, ok.float())
-        base[t], nu[t], residu[t], confiance[t], rgb[t], somme[t], total[t] = b, n, r, c, rho3, s_, t_
+        total[t], somme[t], brut[t], cosinus[t] = _tranches(angle, ok.float(), m, y, nl)
+        base[t], nu[t], residu[t], confiance[t], rgb[t] = b, n, r, c, rho3
         exces[t] = _exces_colore(ex3, ex, m, luminance(rho3)[:, None] * nl, ok)
 
     # Micro-relief : pentes dans le plan tangent, axes de l'image
@@ -242,6 +267,7 @@ def descripteurs(lot, bloc=40_000):
     exces_c = moyenne(exces)
     pc = lot.P[lot.rep]
     s_tot, t_tot, ex_tot = s_ref.clone(), t_ref.clone(), exces_c.clone()
+    y_tot, nl_tot = moyenne(brut), moyenne(cosinus)
     n_v = len(lot.C)
     niveaux = rgb_c.new_full((n_c, n_v), 1e-4)
     pv, cv = torch.zeros_like(niveaux), torch.zeros_like(niveaux)
@@ -272,9 +298,8 @@ def descripteurs(lot, bloc=40_000):
             angle = torch.rad2deg(torch.acos((h * n_i[:, None]).sum(-1).clamp(-1, 1)))
             ex = luminance(ex3)
             m = ex * 4 * nv.clamp_min(0.05)[:, None] / F0
-            s_, t_ = _tranches(angle, m, w0)
-            s_tot.index_add_(0, i, s_)
-            t_tot.index_add_(0, i, t_)
+            for cumul, x in zip((t_tot, s_tot, y_tot, nl_tot), _tranches(angle, w0, m, y, nl)):
+                cumul.index_add_(0, i, x)
             ex_tot.index_add_(0, i, _exces_colore(ex3, ex, m, luminance(rho3)[:, None] * nl, ok))
             niveaux[i, v + 1] = luminance(rho3)
             pv[i, v + 1] = (w0.sum(-1) > 4).float()
@@ -289,6 +314,8 @@ def descripteurs(lot, bloc=40_000):
     mini = torch.where(pv > 0, lv, lv.new_tensor(3.0)).amin(1).clamp(max=1.0)
     cmoy = (cv * pv).sum(1) / nb
     pente = ((lv - moy[:, None]) * (cv - cmoy[:, None]) * pv).sum(1) / (((cv - cmoy[:, None]) ** 2 * pv).sum(1) + 0.05)
+    # Réflectance totale selon l'angle, rapportée à la base : utile quand un lobe large se confond avec le diffus
+    allure = (torch.log((y_tot / nl_tot.clamp_min(1e-4)).clamp_min(1e-4)) - moy[:, None]).clamp(-3, 5) * (t_tot > 0.05)
     log_rgb = torch.log(rgb_c.clamp_min(1e-4))
     force = luminance(ex_tot[:, :3])
     teinte = torch.log(ex_tot[:, :3].clamp_min(1e-5)) - torch.log(force.clamp_min(1e-5))[:, None]
@@ -297,7 +324,7 @@ def descripteurs(lot, bloc=40_000):
     xyz = pc - pc.mean(0)
     taille = xyz.norm(dim=-1).quantile(0.9).clamp_min(1.0)
     canaux = torch.cat([
-        profil(s_tot, t_tot), profil(s_ref, t_ref), teinte.clamp(-2, 2) * sur, sur,                       # 4B + 4
+        texture(relief, lot), allure, profil(s_tot, t_tot), profil(s_ref, t_ref), teinte.clamp(-2, 2) * sur, sur,                       # 5B + 4
         torch.stack([_comprimer(10 * residu_c), conf_c, moy, ecart, mini, pente.clamp(-3, 3), torch.log(nb),
                      (nc * vc).sum(-1), (nc * lisse_c).sum(-1).clamp(-1, 1).neg() + 1], 1),                # 9
         lisse_c @ lot.axes, xyz @ lot.axes / taille,                                                       # 6
