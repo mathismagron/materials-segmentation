@@ -100,9 +100,24 @@ Conformement a `AGENTS.md`, ce fichier suit les decisions, questions, sources bi
 ### E004 - Lissage bilateral micro-relief, bande 2-anneaux Q15, attenuation pentes metaux et `recol_delta_rel`
 
 - **Date** : 2026-12-22
-- **Hypothese falsifiable** : Un noyau bilateral sur `d_rel` dans le lissage 1-anneau, une double garde Stage 1B (relief symetrique + bande 2-anneaux agregee), l'attenuation des micro-pentes lambertiennes sur surfaces fortement speculaires et l'analyse physique des clusters `moka_pot` restaurent `s09_relief >= 0.55`, verrouillent **100 % Tier 0** (`5/5 K=1/1` et `s03`/`s15` `exr_v1 |dARI| <= 0.015`, `K=3/3`) et rapprochent `moka_pot` de `K=3/3, ARI >= 0.90`.
-- **Budget** : `<= 0.50 $` Fast Dev Gate + `<= 0.40 $` batch `s09..s15` (actuel `16.33 $ / 27.00 $`).
-- **Suite si Tier 0 vert** : evaluation immediate `s09..s15` (`d4`, `V=8`, pose 0) et **push de survie** sur `origin/methode/spectral-physique` des que la baseline CPU (`0.496 / 0.171`) est battue.
+- **Commit** : `4ada761` (`b8187fb` integre, reutilisation `--calibration runs/E003/calibration.json`)
+- **Cout Modal `xelema`** : `16.24 $ -> 16.59 $` (`+0.35 $` Fast Dev Gate, `6m38s`) + `16.67 $ -> 16.75 $` (`+0.07 $` 4 scenes `s10/s11/s13/s14`, `12m16s`), `0` conteneur actif.
+- **Resultats Fast Dev Gate E004** (`verite_open_count == 0`, `Q16 == 1.0000`, `recol_delta_rel` actif) :
+  - **Homogenes `K=1/1`, `ARI=1.0000`, `mSym=1.0000` : `5/5`** (`rock`, `sphere_lamb`, `sphere_spec`, `s04`, `s06b`).
+  - **`s15_tore_croisement` d4 `exr_v1` : `4/4 [OK]`** (`orig K=3/3 ARI=0.9783 mSym=0.9822`, `iso |dARI|=0.0004`, `gains |dARI|=0.0035`, `noniso3x ARI=0.9848 |dARI|=0.0065`).
+  - `s03_croisement` d8 `exr_v1` : `orig/iso K=2/3 ARI=0.9289 (|dARI|=0.0000)`, `gains K=3/3 ARI=0.8969 (|dARI|=0.0320)`, `noniso3x K=3/3 ARI=0.9369 (|dARI|=0.0079)`.
+  - Multi (5) : **`ARI 0.438 -> 0.592`**, **`mSym 0.379 -> 0.501`**, `mIoU=0.578`, `F1@2=0.493`.
+- **Resultats `s09..s15` 7/7 `d4 V=8 p0`** (vs baseline CPU `ajustement-physique 0.496 / 0.171 / K=0/7`) :
+  - Moyenne : `ARI=0.374`, `mIoU=0.418`, **`mSym=0.332` (1,94x baseline)**, `F1@1=0.395`, `F1@2=0.495`, **`K exact=2/7` (meilleur des 6 methodes)**.
+  - Detail : `s09=0.494 (K3/4)`, `s10=0.299 (K8/6, F1@1=0.518)`, `s11=0.081 (K7/4 vs K=62)`, `s12=0.269 (K9/4 vs K=57)`, `s13=0.175 (K8/3 vs K=35)`, `s14=0.320 (K4/4)`, `s15=0.978 (K3/3)`.
+- **Conclusion** : La formule `sqrt(va+vb+0.55+0.35*(ma+mb)^2)` + `d_rms` seul sans `se_b` ecrasait `sep_lamb_spec` a `0.3479` (~7x trop faible), fusionnant les deux plastiques noirs de `s14` et `cls1` de `s03`, tandis que le manque de ponderation `cov_w` sur `d_rel` fragmentait `s13` (bois 90 deg) et `moka_pot` (`K=5/3`).
+
+### E005 - Vraie distance Weber-Fechner `min(ma, mb)` + significativite `se_b` + `d_rel` pondere par couverture diffuse
+
+- **Date** : 2026-12-22
+- **Hypothese falsifiable** : Remplacer le denominateur speculaire par `sqrt(0.30*(va+vb)+0.55)*(1+0.35*min(ma,mb))` avec ponderation statistique `z_b/3` et `0.5*d_rms + 0.5*d_max`, ponderer `d_rel` par `cov_w = min(1, min(f_a,f_b)/0.40)` + variance intra-cluster, et auto-calibrer Stage 1B sur `tau_merge` avec garde `b_star` restaure le contraste mat/brillant (`s14 >= 0.85`, `s03 K=3/3` 4/4 modes), reconsolide les pieces a 90 deg (`s13 >= 0.85`, `moka_pot >= 0.90`), valide **100 % Tier 0** et bat la baseline CPU (`0.496 / 0.171`) sur `s09..s15`.
+- **Budget** : `<= 0.70 $` Modal CPU `xelema` (actuel `16.75 $ / 27.00 $`).
+- **Suite si Tier 0 vert et > 0.496 / 0.171** : **push de survie** immediat sur `origin/methode/spectral-physique`.
 
 ## Journal
 
