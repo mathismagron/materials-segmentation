@@ -11,7 +11,7 @@ from scipy import ndimage
 from scipy.cluster.hierarchy import fcluster, linkage
 from scipy.spatial.distance import squareform
 
-from .modele import CELLULES_MIN, K_MAX, log_cotes, transformer
+from .modele import CELLULES_MIN, K_MAX, log_cotes, reduire, transformer
 
 APPUIS = 3000
 BORNE = 8.0
@@ -20,14 +20,20 @@ POIDS_PAIRES = 4.0  # valeur de départ, remplacée par celle que `entrainement.
 
 
 @torch.no_grad()
-def plongements(reseau, raster, essais=8):
-    """Moyenne sur des symétries et des permutations de couleur. Rend la liste des `z` [Nc, D] et la loi de K."""
+def plongements(reseau, raster, essais=8, cote=None):
+    """Plongements sous plusieurs symétries et permutations de couleur : liste de `z` [Nc, D], et loi de K.
+
+    `cote` : plus grand côté accepté, en cellules. Au-delà, les cellules sont regroupées, un essai sur deux.
+    """
     perms = [(0, 1, 2), (1, 2, 0), (2, 0, 1), (0, 2, 1), (2, 1, 0), (1, 0, 2)]
     H, W = raster.masque.shape
     sorties, comptes = [], []
+    f = max(1, -(-max(H, W) // cote)) if cote else 1
+    grossier = reduire(raster, f)
     for t in range(essais):
         k = (t * 3) % 8
-        r = transformer(raster, k, perms[t % 6])
+        reduit = f > 1 and t % 2 == 0
+        r = transformer(grossier if reduit else raster, k, perms[t % 6])
         with torch.autocast(r.x.device.type, dtype=torch.bfloat16, enabled=r.x.device.type == "cuda"):
             s = reseau([r])
         z = s[0][0].float()
@@ -38,6 +44,8 @@ def plongements(reseau, raster, essais=8):
             z = z.flip(-2)
         if k & 1:
             z = z.flip(-1)
+        if reduit:
+            z = z.repeat_interleave(f, -2).repeat_interleave(f, -1)[:, :H, :W]
         sorties.append(z.reshape(z.shape[0], H * W)[:, raster.masque.flatten() > 0].T)
     return sorties, torch.stack(comptes).mean(0).cpu().numpy()
 

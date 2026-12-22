@@ -49,6 +49,19 @@ def rasteriser(lot):
     return Rasters(x, r, m, mp, q)
 
 
+def reduire(r, f):
+    """Regroupe les cellules par blocs de `f` x `f`, en moyenne sur l'objet. Le relief garde sa résolution."""
+    if f == 1:
+        return r
+    H, W = r.masque.shape
+    h, w = (-(-n // (4 * f)) * 4 * f for n in (H, W))
+    bord = lambda t, k: F.pad(t, (0, (w - W) * k, 0, (h - H) * k))
+    m = bord(r.masque, 1)[None, None]
+    s = F.avg_pool2d(m, f)
+    x = F.avg_pool2d(bord(r.x, 1)[None] * m, f) / s.clamp_min(1e-6)
+    return Rasters(x[0], bord(r.relief, r.q), (s[0, 0] > 0).float(), bord(r.masque_px, r.q), r.q * f)
+
+
 def transformer(r, k, perm=(0, 1, 2)):
     """Une des 8 symétries du carré et une permutation des canaux de couleur, vecteurs compris."""
     x, rel, m, mp = r.x.clone(), r.relief.clone(), r.masque, r.masque_px

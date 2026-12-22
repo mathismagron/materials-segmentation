@@ -70,6 +70,27 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
   découpages en trop. Idée proche de « Transformers can do Bayesian Clustering » (https://arxiv.org/abs/2510.24318).
 - **Réfutée si** : un homogène du palier 0 garde K > 1, ou si le poids réglé en simulation ignore la loi de K.
 - **Commande** : `modal run modal_app.py::train --nom t03 --options '{"minutes":45,"reserve":400,"eval_toutes":7}'`
+- **Résultat** (4 545 pas, 1,8 $) : le réglage en simulation donne un poids infini aux paires, donc ignore la loi de K.
+  Homogènes : 4 sur 5 (`s04` à K = 3, découpé par la couleur des faces). `s15` 0,963, `s03` 0,736, `s12` 0,416, `s09` 0,105,
+  `moka_pot` 0,062.
+- **Conclusion** : **hypothèse réfutée**. Le gain sur les homogènes vient de la recherche de la partition la plus
+  vraisemblable parmi plusieurs seuils, pas du jeton. Ablation sur les entrées : sans couleur, `s04` repasse à K = 1, donc
+  le réseau se fie trop à la couleur. Sans relief, rien ne change, donc la branche de convolution sur les pentes n'a
+  rien appris.
+- **Causes trouvées dans le simulateur** : couleur liée au matériau une fois sur deux, métaux tous brillants alors que
+  l'aluminium de `moka_pot` réfléchit peu (pic à 13 fois un diélectrique, contre 2,8 pour le plastique), reliefs plus fins
+  que le pixel déclarés distincts.
+
+### E004. Corrections du simulateur seules
+
+- Arrêtée après 4 minutes (0,3 $) : l'ablation d'E003 venait de montrer que le relief n'était pas exploité.
+
+### E005. Statistiques de texture explicites et réflectance totale
+
+- **Hypothèse** : l'énergie des pentes par échelle, donnée directement, débloque les scènes à micro-relief. La
+  réflectance totale selon l'angle débloque les métaux à lobe large.
+- **Réfutée si** : `s09` reste sous 0,5 et `moka_pot` sous 0,5, ou si l'ablation du relief ne change toujours rien.
+- **Commande** : `modal run modal_app.py::train --nom t05 --options '{"minutes":60,"reserve":400,"eval_toutes":10,"depart":"t03","graine":3,"lr":0.0004}'`
 - **Résultat** : à venir.
 
 ## Journal

@@ -1,7 +1,7 @@
 import numpy as np
 import torch
 
-from affinite_contexte.modele import N_ENTREE, Rasters, Reseau, transformer
+from affinite_contexte.modele import N_ENTREE, Rasters, Reseau, reduire, transformer
 from affinite_contexte.partition import partitionner, plongements
 from affinite_contexte.simulateur import creer_decor, habiller
 
@@ -28,6 +28,16 @@ def test_plongements_dans_l_ordre_du_masque():
     reseau = Reseau(c1=16, c2=16, d=48, couches=1, tetes=3, dim_z=4).eval()
     zs, log_k = plongements(reseau, r, essais=8)
     assert abs(np.exp(log_k).sum() - 1) < 0.2
+    assert all(z.shape == (int(r.masque.sum()), 4) for z in zs)
+
+
+def test_echelle_reduite_couvre_toutes_les_cellules():
+    r = _raster()
+    petit = reduire(r, 2)
+    assert petit.masque.shape == (16, 20) and petit.q == 2 * r.q
+    assert torch.allclose(petit.x[:, 5, 5], r.x[:, 10:12, 10:12].mean((1, 2)), atol=1e-5)
+    reseau = Reseau(c1=16, c2=16, d=48, couches=1, tetes=3, dim_z=4).eval()
+    zs, _ = plongements(reseau, r, essais=2, cote=20)
     assert all(z.shape == (int(r.masque.sum()), 4) for z in zs)
 
 
