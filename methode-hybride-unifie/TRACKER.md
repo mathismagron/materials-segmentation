@@ -36,6 +36,7 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
 
 | Date | Decision | Raison |
 |---|---|---|
+| 2026-12-22 | Ne plus régler le regroupement en aval contre les coupures. Corriger l'entraînement de la tête qui compare les groupes | E018. Trois correctifs rejetés. Le réseau n'a jamais vu de groupe contaminé |
 | 2026-12-22 | Garder la décision 3D en option, pour des étiquettes communes à toutes les vues, sans la présenter comme un gain de qualité. Remplace le conseil du même jour de l'utiliser avec beaucoup de poses | E017. ARI de 0,562 à 0,578 et mSym en baisse sur quatre scènes neuves |
 | 2026-12-22 | Ne pas donner un graphe d'objet entier au réseau V4.5 | E016. ARI de 0,463 contre 0,626. Code dans le commit `b1dd746` |
 | 2026-12-21 | Laisser les micro-pentes en option (`--micro-pentes` du banc), désactivées par défaut, en d4 aussi | E014. Gain sur `s09` et `s10`, mais `s15` perd 0,317 d'ARI |
@@ -58,6 +59,9 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
 
 ## Journal
 
+- 2026-12-22, Mathis, `exp/E018-coupures`, partie de `exp/E015-decision-3d`. Cause des coupures de `s11` et `s14` trouvée par
+  intervention sur les images (E018), elle est dans le résumé des groupes et dans l'entraînement. Trois correctifs sans
+  réentraînement essayés et rejetés. Reste à réentraîner la tête de comparaison.
 - 2026-12-22, Mathis, `exp/E015-decision-3d`, partie de `methode/hybride-unifie`. Constat de départ, la qualité dépend
   surtout de la pose regardée. Décision unique par objet sur la surface (E015), contrôles à images égales, graphe
   unique (E016, rejeté), puis validation négative sur `s11` à `s14` (E017). À signaler pour le socle, les 84 poses de `s09`
@@ -792,6 +796,60 @@ non prouvé par les scènes ci-dessus. Il est jugé sur des images que la règle
 gagne au moins 0,03, si aucune scène des deux lots ne perd plus de 0,02, si le banc ne perd pas plus de 0,01 en moyenne et si
 aucun témoin n'est perdu. Sinon, pas de quatrième essai sur ces données.
 
+**Résultat du diagnostic, la cause est dans la chaîne.** Le rendu direct recalculé reproduit les vraies images (rapport médian de
+0,99 à 1,06 selon la matière opaque diélectrique, poses `s11` p0 et `s14` p40). ARI et unité de la carte finale, moyenne des huit cas.
+
+| Essai | ARI | Unité | Écart à R |
+|---|---:|---:|---:|
+| R, images rendues | 0,487 | 0,625 | |
+| N, vraies normales | 0,433 | 0,700 | -0,054 et +0,075 |
+| D, sans lumière indirecte | 0,501 | 0,649 | +0,013 et +0,024 |
+| DN | 0,477 | 0,701 | -0,010 et +0,077 |
+| DNU, scène idéale | 0,472 | 0,651 | -0,015 et +0,027 |
+
+Aucune cause venant de la scène n'atteint 0,10 d'ARI et 0,10 d'unité. La bakélite et le plastique noir restent coupés dans une
+scène idéale. Ni les normales, ni les reflets entre pièces, ni l'usure n'expliquent donc la coupure.
+
+Mécanisme. Le regroupement résume chaque groupe par un seul profil moyen. Quand la matière principale d'un groupe n'est presque
+jamais vue près du reflet, ces tranches d'angle sont remplies par les régions mal rangées, ici de l'acier. Le réseau compare un
+profil composite et répond « différent » avec un score de 0,93 à 1,00. Sur 38 paires du même matériau et 109 paires différentes,
+l'AUC de ce score passe de 0,727 à 0,894 si l'on purifie les groupes avec la vérité, et à 0,940 si l'on masque en plus les
+tranches vues par moins de 25 % du groupe. Ces paires sont celles que la chaîne n'a pas fusionnées, donc les plus difficiles.
+
+Le code d'entraînement l'explique. `_construire_superclusters_entrainement` ne fabrique que des groupes purs, le réseau n'a jamais
+vu de mélange. Il y apprend aussi qu'un groupe vu près du reflet et un groupe qui ne l'est pas sont le même matériau.
+Masquer une tranche pousse donc à fusionner.
+
+**Correctifs, tous rejetés.** ARI moyen du réseau seul.
+
+| Lot | Départ | Essai 1 | Essai 2, 25 % | Essai 3, 10 % |
+|---|---:|---:|---:|---:|
+| `s11` à `s14`, régime A, 27 cas | 0,548 | 0,636 | 0,628 | 0,631 |
+| dont `s11` | 0,198 | 0,501 | 0,486 | 0,497 |
+| Banc, régime A, 42 cas | 0,733 | 0,583 | 0,720 | 0,726 |
+| `s09`, `s10`, `s15`, micro-pentes, 24 cas | 0,538 | | 0,528 | 0,527 |
+| `s11` à `s14`, régime B, 32 cas | 0,602 | | | 0,620 |
+| dont `s11` | 0,164 | | | 0,307 |
+| dont `s12` | 0,340 | | | 0,260 |
+| Banc, régime B, 47 cas | 0,531 | | | 0,499 |
+
+`s14` p0 manque au premier lot, faute de mémoire. L'essai 3 échoue sur trois de ses quatre conditions (gain de 0,018 au lieu de
+0,03, perte de 0,080 sur `s12`, 0,105 sur `s07` et 0,082 sur `s01`, banc à -0,032). Avec l'essai 2, la chaîne complète passe de 0,204
+à 0,508 sur `s11`, ce qui montre ce qu'il y a à gagner. Code dans le commit `e376f06`, retiré ensuite.
+
+Non testé. Sur les images DNU de `s14`, dont les LED ont exactement l'intensité calibrée, la chaîne estime pourtant des
+gains de 0,92 à 1,07 (0,83 à 1,09 sur les images rendues). L'effet de cette erreur sur les cartes n'a pas été mesuré.
+
+Outils de diagnostic dans `runs/E018/`, non versionnés. `simu.py` et `fabrique.py` refont les images, effacées depuis.
+
+```powershell
+python runs/E018/fabrique.py s11_camera_cinema 0 24 73
+python runs/E018/banc.py DNU s11_camera_cinema 0
+python runs/E018/reseau.py runs/E017/cache_A runs/E018/net.jsonl base,r10 s11_camera_cinema:0
+```
+
+Suite. Réentraîner la tête qui compare les groupes avec des groupes contaminés et des couvertures inégales, sur le simulateur.
+
 ## Bibliographie
 
 - [x] Grady (2006), *Random Walks for Image Segmentation*, IEEE TPAMI : diffusion harmonique exacte sur graphe a partir d'ancres certifiees, principe du maximum et solution globale unique.
@@ -802,7 +860,8 @@ aucun témoin n'est perdu. Sinon, pas de quatrième essai sur ces données.
 
 Priorité après E017. Les erreurs qui dominent sur les scènes réalistes sont communes à toutes les poses.
 
-1. Même matériau coupé en deux à rugosité égale (`s11`, `s14`). Trouver ce qui déclenche la coupure, l'usure est écartée.
+1. Même matériau coupé en deux à rugosité égale (`s11`, `s14`). Cause trouvée (E018). Réentraîner la tête qui compare les
+   groupes avec des groupes contaminés et des couvertures d'angles inégales. Juger sur le banc et `s09` à `s15`, plusieurs poses.
 2. Matériaux que seul le relief fin sépare (`s09`, `s10`, `s12`), sans dégrader les objets lisses (E013, E014).
 3. Juger toute nouvelle règle sur les poses de `s09` à `s15`, dont les 84 poses sont rendues, et plus sur la seule pose 0.
 4. Ne reprendre la pondération des votes d'E015 qu'une fois ces erreurs réduites.

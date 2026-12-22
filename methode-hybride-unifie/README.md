@@ -91,6 +91,13 @@ python -m hybride_unifie.decision_3d --entree runs/banc_poses/essai --sortie run
 python -m hybride_unifie.banc_poses noter --sortie runs/banc_poses/essai_objet
 ```
 
+## Même matériau coupé en deux, E018, 22 décembre 2026
+
+Sur `s11` et `s14`, la coupure persiste dans une scène idéale, sans reflets entre pièces, sans usure et avec les vraies normales. Elle
+vient de la chaîne. Un groupe est résumé par un profil moyen, que quelques régions d'une autre matière faussent aux angles où le
+reste du groupe n'est pas vu. Le réseau n'a été entraîné que sur des groupes purs. Trois correctifs sans réentraînement
+ont été rejetés, car ils dégradent d'autres scènes. La chaîne livrée ne change pas.
+
 ## Validation du 21 décembre 2026 avec les poids publiés
 
 E004 reproduit sur les six scènes originales l'ARI moyen de **0,9503** à huit vues
