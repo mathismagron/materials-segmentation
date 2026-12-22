@@ -740,6 +740,32 @@ dans presque toutes les poses. Diagnostic avec la vérité, régime A, groupes d
 sur `s11`, de 0,648 et 0,640 sur `s14` (poses 0, 20, 40 et 60). Sur `s14`, les deux morceaux diffèrent surtout par leur
 orientation. Piste à vérifier, des faces ou des pièces qui n'ont pas été mesurées aux mêmes angles, ou des reflets entre pièces.
 
+### E018. Pourquoi un même matériau est-il coupé en deux ?
+
+2026-12-22, Mathis, branche `exp/E018-coupures`, partie de `exp/E015-decision-3d`.
+Question. Sur `s11` (bakélite) et `s14` (plastique mat noir), qu'est-ce qui déclenche la coupure à rugosité égale ? Les
+cartes d'E017 montrent des coupures qui suivent des faces planes ou des pièces entières, dans le réseau et dans la physique.
+
+Méthode. On intervient sur une cause à la fois et on relance la chaîne sans la modifier. La vérité sert ici à fabriquer des
+images de diagnostic, jamais à la prédiction livrée. Cas : poses 0, 20, 40 et 60 des deux scènes, vues d'E017 régime A.
+
+| Essai | Images | Normales de la chaîne | Ce qui est enlevé |
+|---|---|---|---|
+| R | rendues | maillage | rien, référence |
+| N | rendues | vraies | l'erreur de normale du maillage |
+| D | lumière directe recalculée, vraies normales et rugosités | maillage | la lumière indirecte |
+| DN | comme D | vraies | indirecte et erreur de normale |
+| DNU | comme D, rugosité constante par matériau | vraies | tout sauf la couverture des angles |
+
+Mesure. Unité du matériau, c'est-à-dire la probabilité que deux de ses pixels soient dans le même groupe (1 si jamais
+coupé), et ARI de la carte finale. L'unité seule ne suffit pas, un groupe unique l'obtient aussi.
+
+Critères fixés avant calcul. Une cause est retenue si l'enlever gagne en moyenne au moins 0,10 d'ARI et 0,10 d'unité sur les
+huit cas. Si DNU reste coupé, la cause est dans la couverture ou dans la chaîne. Le calcul direct n'est utilisable que s'il
+reproduit le rendu à 15 % près (médiane) sur les pixels loin de toute autre pièce. Un correctif, s'il y en a un, sera jugé
+sur `s11` à `s14`, puis sans régression de plus de 0,01 d'ARI moyen sur les 42 cas du banc et 22 témoins sur 22.
+Budget : processeur seul, une demi-journée.
+
 ## Bibliographie
 
 - [x] Grady (2006), *Random Walks for Image Segmentation*, IEEE TPAMI : diffusion harmonique exacte sur graphe a partir d'ancres certifiees, principe du maximum et solution globale unique.
