@@ -776,17 +776,18 @@ def generer_dashboard(
     msym_m = syn.get("msym_mean")
     f1_m = syn.get("f1_b1_mean")
     q16_m = syn.get("couverture_q16_min")
-    resume = (
+    resume_l1 = (
         f"Multi ({syn.get('n_multi', 0)}) : ARI={0.0 if ari_m is None else ari_m:.3f}  "
         f"mSym={0.0 if msym_m is None else msym_m:.3f}  "
         f"F1@1={0.0 if f1_m is None else f1_m:.3f}  "
         f"K exact={syn.get('k_exacts_multi', 0)}/{syn.get('n_multi', 0)} | "
         f"Homog K=1 : {syn.get('homog_k1_ratio', '0/0')} | "
         f"Q16 min={1.0 if q16_m is None else q16_m:.4f} | "
-        f"verite_open={syn.get('verite_open_count_max', 0)}{exr_txt}"
+        f"verite_open={syn.get('verite_open_count_max', 0)}"
     )
-    fig.suptitle(f"{titre}\n{resume}", fontsize=10.5, fontweight="bold", y=0.98)
-    fig.tight_layout(rect=(0, 0, 1, 0.92))
+    titre_complet = f"{titre}\n{resume_l1}{chr(10) + exr_txt.lstrip(' |') if exr_txt else ''}"
+    fig.suptitle(titre_complet, fontsize=9.2, fontweight="bold", y=0.985)
+    fig.tight_layout(rect=(0, 0, 1, 0.89))
     sortie_png = Path(sortie_png)
     sortie_png.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(sortie_png, dpi=dpi, facecolor="white")
