@@ -170,6 +170,16 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
   réentraînement, |ΔARI| tombe de 0,108 à 0,001 sur `s15` et de 0,231 à 0,004 sur `s03`. En contrepartie, les reflets larges
   deviennent relatifs à l'albédo, et l'ARI baisse sur les autres scènes tant que le réseau n'y est pas entraîné.
 
+### Mesures de diagnostic (la vérité ne sert ici qu'à comprendre, jamais à régler)
+
+- **`moka_pot`** : une fois la base diffuse retirée, le lobe de l'aluminium brut correspond à alpha ≈ 0,2 et F ≈ 0,065, celui
+  du plastique noir à alpha ≈ 0,29 et F ≈ 0,03. Un métal poli dépasserait 0,5. Les deux matières sont sombres et proches, et
+  l'aluminium varie davantage entre le haut, le bas et le couvercle qu'il ne diffère de la poignée.
+- **Vue unique en d8** : sur `s02c_bande`, la bande n'apparaît dans aucune tranche d'angle, sauf une tache de quelques pixels.
+  Sur `s03_croisement`, deux petites zones seulement montrent un reflet. La cible de 0,70 en moyenne sur ces six scènes
+  suppose une information que la vue ne contient pas.
+- **Matériau minoritaire presque invisible** : 55 pixels en bord rasant pour `s01` pose 40, 134 pour `s02b` pose 0.
+
 ### E009. Peinture grise à l'entraînement, couleurs par face et par pièce
 
 - **Hypothèse** : un réseau qui voit aussi des objets repeints (35 % des scènes) devient assez invariant à la
