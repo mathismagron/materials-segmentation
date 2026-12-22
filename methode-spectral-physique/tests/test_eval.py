@@ -193,6 +193,9 @@ def test_modal_bench_garde_fous(monkeypatch: pytest.MonkeyPatch) -> None:
             modal_bench._verifier_profil_modal(profil)
     modal_bench._verifier_profil_modal("xelema")
 
+    specs_cal = modal_bench.construire_specs_calibration()
+    assert {s["nom"] for s in specs_cal} == {"rock", "sphere_lambertian", "sphere_specular"}
+
     # Plafond dur 27,00 $
     payload = json.dumps({"metered_cost": "28.50", "adjustments": {"credits": "-27.10"}})
     monkeypatch.setattr(

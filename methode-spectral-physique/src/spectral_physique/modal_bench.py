@@ -121,6 +121,22 @@ def _verifier_profil_modal(profile: str) -> None:
         )
 
 
+def construire_specs_calibration() -> list[dict[str, Any]]:
+    """Specs strictement autorisees pour la calibration hors banc (rock + 2 spheres)."""
+    from spectral_physique.calibration import verifier_scene_calibration
+
+    specs = [
+        {"nom": "rock", "jeu": "martine", "objet": "rock", "tier": "d8", "pose_cible": 0},
+        {"nom": "sphere_lambertian", "jeu": "martine", "objet": "sphere_lambertian", "tier": "d4", "pose_cible": 0},
+        {"nom": "sphere_specular", "jeu": "martine", "objet": "sphere_specular", "tier": "d4", "pose_cible": 0},
+    ]
+    for s in specs:
+        verifier_scene_calibration(s["nom"])
+        verifier_scene_autorisee(s["jeu"])
+        verifier_scene_autorisee(s["objet"])
+    return specs
+
+
 def _ajouter_taches_exr_v1(taches: list[TacheBench], jeu: str, objet: str, tier: str) -> None:
     cpu, mem = _ressources(objet, tier)
     for mode in eval_runner.MODES_EXR_V1:
@@ -588,6 +604,7 @@ def lancer_batch_modal(
     profile: str = MODAL_PROFILE_AUTORISE,
     plafond_usd: float = BUDGET_PLAFOND_USD,
     cal_json: Path | None = None,
+    cal_vues: int = 8,
     sortie_racine: Path = Path("runs"),
 ) -> dict[str, Any]:
     """Execute un batch Modal CPU `xelema` (aucun GPU, aucune `verite/` envoyee)."""
@@ -675,6 +692,93 @@ def lancer_batch_modal(
         }
         return {"npz_bytes": buf.getvalue(), "meta": meta}
 
+    def _exec_calibration_body(specs: list[dict[str, Any]], n_vues: int) -> dict[str, Any]:
+        from dataclasses import asdict
+        import os
+        import sys
+
+        sys.path.insert(0, "/app/src")
+        sys.path.insert(0, "/app")
+        os.environ["MATERIALS_SEG_DATA"] = "/data"
+        os.environ["OMP_NUM_THREADS"] = str(int(DEFAULT_CPU))
+        os.environ["OPENBLAS_NUM_THREADS"] = str(int(DEFAULT_CPU))
+        os.environ["MKL_NUM_THREADS"] = str(int(DEFAULT_CPU))
+
+        from spectral_physique import calibration as sp_cal
+        from spectral_physique import pipeline as sp_pipeline
+        from spectral_physique.garde import GARDE_VERITE, verifier_scene_autorisee
+
+        for s in specs:
+            sp_cal.verifier_scene_calibration(s["nom"])
+            verifier_scene_autorisee(s["jeu"])
+            verifier_scene_autorisee(s["objet"])
+
+        t0 = time.perf_counter()
+        with GARDE_VERITE:
+            GARDE_VERITE.reset()
+            if hasattr(sp_pipeline, "calibrer_hors_banc_spec"):
+                cal_obj = sp_pipeline.calibrer_hors_banc_spec(specs, n_vues=int(n_vues))
+            elif hasattr(sp_pipeline, "calibrer_depuis_specs"):
+                cal_obj = sp_pipeline.calibrer_depuis_specs(specs, n_vues=int(n_vues))
+            else:
+                from spectral_physique import decoupage as sp_dec
+                from spectral_physique import descripteurs as sp_desc
+                from spectral_physique import io_scene as sp_io
+                from spectral_physique.types import ConfigDecoupage
+
+                jeux: dict[str, tuple[Any, Any]] = {}
+                for s in specs:
+                    obj = s["objet"]
+                    if obj.startswith("sphere_"):
+                        cas = obj.split("_", 1)[1]
+                        scene = sp_io.charger_sphere_calibration(cas, facteur_reduction=4)
+                    else:
+                        scene = sp_io.charger_scene(obj, s["tier"], jeu=s["jeu"])
+                    dec, geom = sp_dec.decouper_scene(
+                        scene,
+                        pose_cible=int(s.get("pose_cible", 0)),
+                        config=ConfigDecoupage(),
+                        verifier_ombres=True,
+                    )
+                    if hasattr(sp_pipeline, "construire_observations_multivues"):
+                        obs_list = sp_pipeline.construire_observations_multivues(
+                            scene,
+                            geom,
+                            pose_cible=int(s.get("pose_cible", 0)),
+                            n_vues=int(n_vues),
+                        )
+                    else:
+                        raise RuntimeError(
+                            "API multi-vues absente dans `spectral_physique.pipeline` "
+                            "(attendu `calibrer_hors_banc_spec`, `calibrer_depuis_specs` ou "
+                            "`construire_observations_multivues`)."
+                        )
+                    desc = sp_desc.calculer_descripteurs_regions(
+                        obs_list, dec, sp_desc.ConfigDescripteurs()
+                    )
+                    jeux[s["nom"]] = (dec, desc)
+                cal_obj = sp_cal.calibrer_hors_banc(jeux)
+            voc = GARDE_VERITE.verite_open_count
+            if voc != 0:
+                raise RuntimeError(
+                    f"Lecture de verite interdite pendant la calibration Modal : {GARDE_VERITE.chemins_bloques}"
+                )
+
+        cal_dict = cal_obj if isinstance(cal_obj, dict) else asdict(cal_obj)
+        return {
+            "calibration": cal_dict,
+            "verite_open_count": int(voc),
+            "duree_s": float(time.perf_counter() - t0),
+        }
+
+    exec_cal = app.function(
+        image=image,
+        volumes={"/data": volume},
+        cpu=DEFAULT_CPU,
+        memory=HEAVY_MEMORY_MIB,
+        timeout=3600,
+    )(_exec_calibration_body)
+
     exec_std = app.function(
         image=image,
         volumes={"/data": volume},
@@ -692,6 +796,11 @@ def lancer_batch_modal(
     )(_exec_tache_body)
 
     calibration_cfg = json.loads(cal_json.read_text(encoding="utf-8")) if cal_json else None
+    cal_meta: dict[str, Any] = {
+        "source": str(cal_json) if cal_json else "modal_hors_banc",
+        "verite_open_count": 0,
+        "duree_s": None,
+    }
     out_dir = sortie_racine / run_id
     pred_dir = out_dir / "predictions"
     pred_dir.mkdir(parents=True, exist_ok=True)
@@ -701,6 +810,14 @@ def lancer_batch_modal(
 
     try:
         with app.run():
+            if calibration_cfg is None:
+                cal_out = exec_cal.remote(construire_specs_calibration(), int(cal_vues))
+                calibration_cfg = cal_out["calibration"]
+                cal_meta["verite_open_count"] = int(cal_out["verite_open_count"])
+                cal_meta["duree_s"] = float(cal_out["duree_s"])
+                eval_runner.ecrire_json(out_dir / "calibration.json", calibration_cfg)
+                if cal_meta["verite_open_count"] != 0:
+                    raise RuntimeError("Audit anti-triche echoue pendant la calibration Modal")
             if taches_std:
                 for t, out in zip(
                     taches_std,
@@ -724,6 +841,7 @@ def lancer_batch_modal(
         billing_apres = lire_billing_xelema(profile)
 
     rapport = noter_predictions_locales(taches, pred_dir, out_dir)
+    rapport["calibration"] = cal_meta
     rapport["modal"] = {
         "profile": profile,
         "volume": VOLUME_NAME,
@@ -750,6 +868,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--profile", default=MODAL_PROFILE_AUTORISE)
     parser.add_argument("--plafond-usd", type=float, default=BUDGET_PLAFOND_USD)
     parser.add_argument("--calibration", type=Path, default=None)
+    parser.add_argument("--cal-vues", type=int, default=8)
     parser.add_argument("--sortie", type=Path, default=Path("runs"))
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--noter-seulement", action="store_true")
@@ -786,6 +905,7 @@ def main(argv: list[str] | None = None) -> int:
         profile=args.profile,
         plafond_usd=args.plafond_usd,
         cal_json=args.calibration,
+        cal_vues=args.cal_vues,
         sortie_racine=args.sortie,
     )
     print(json.dumps(rapport["synthese"], indent=2, ensure_ascii=False))
