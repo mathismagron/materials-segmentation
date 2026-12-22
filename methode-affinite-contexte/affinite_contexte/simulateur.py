@@ -601,6 +601,30 @@ def habiller(decor, graine, n_vues=None, palette_autre=None):
         rho = rho * mat["fond"][:, None]
         return e, mat, rho, f0
 
+    # Rayures, coutures d'impression, plis : des traits fins qui restent la même matière
+    defauts = []
+    if alea.random() < 0.4:
+        for _ in range(alea.randint(1, 5)):
+            c = P[alea.randrange(len(P))]
+            d = normer(torch.randn(3, generator=g, device=dev))
+            defauts.append((c, d, alea.uniform(0.3, 1.5), alea.uniform(4, 40), alea.uniform(-0.5, 0.5), alea.uniform(-0.4, 0.2),
+                            alea.uniform(-0.4, 0.4)))
+
+    def trait(X, defaut):
+        c, d, largeur, longueur = defaut[:4]
+        return (((X - c) @ d).abs() < largeur / 2) & ((X - c).norm(dim=-1) < longueur)
+
+    sans_defaut = matiere
+
+    def matiere(X, i):
+        e, mat, rho, f0 = sans_defaut(X, i)
+        for defaut in defauts:
+            ici = trait(X, defaut)
+            for nom in ("alpha", "alpha2"):
+                mat[nom] = torch.where(ici, (mat[nom] * math.exp(2 * defaut[4])).clamp(0.003, 1.0), mat[nom])
+            rho = torch.where(ici[..., None], rho * math.exp(defaut[5]), rho)
+        return e, mat, rho, f0
+
     k_rvb = torch.tensor(echelle_rvb(), dtype=torch.float32, device=dev)
     n_px, n_c, L = len(P), len(lot.grille), len(lot.mu)
     e_px, mat, rho, f0 = matiere(P, piece)
@@ -636,6 +660,10 @@ def habiller(decor, graine, n_vues=None, palette_autre=None):
     if bool((grains > 0).any()):
         n_vrai = normer(n_vrai + grains[:, None] * torch.randn(P.shape, generator=g, device=dev))
         var_pente = var_pente + grains[lot.rep] ** 2
+
+    for defaut in defauts:
+        ici = trait(P, defaut)
+        n_vrai = torch.where(ici[:, None], normer(n_vrai + defaut[6] * defaut[1]), n_vrai)
 
     # Lumière indirecte : un rebond diffus depuis les points secondaires
     Pg, Ng_ = decor.P_g.reshape(-1, 3), decor.N_g.reshape(-1, 3)

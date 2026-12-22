@@ -262,6 +262,21 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 - **Conclusion** : conditions minimales remplies de justesse, mais les gains sont dans le bruit et la moyenne ne corrige
   aucun des échecs visés. **t09 seul est gardé** : un seul réseau, et de meilleurs scores en vue unique.
 
+### E012. Défauts de surface dans la même matière
+
+- **Constat** : le décalage de 1,5 (2,0 pour t10) est imposé par 228 cellules de la sphère mate. Ce n'est pas une erreur, c'est
+  une vraie couture d'impression, visible dans le résidu de la stéréophotométrie. Le simulateur ne tirait jamais de
+  rayure ni de couture appartenant à la même matière.
+- **Changement** : dans 40 % des scènes simulées, 1 à 5 traits fins (0,3 à 1,5 mm) changent la rugosité, la couleur et la normale,
+  sans changer d'étiquette. Le reste du simulateur est celui d'E010.
+- **Hypothèse** : le décalage calé sur les objets de calibration descend à 1,25 ou moins, ce qui préserve mieux les petits
+  matériaux.
+- **Règle fixée d'avance** : t11 remplace t09 seulement si aucun critère atteint du bilan n'est perdu, et si l'ARI de `banc_poses` et le
+  mSym des scènes réalistes sont au moins égaux.
+- **Budget** : 26,03 $ avant lancement, environ 1,5 $ prévus, plafond de 28 $. Porte complète sur le PC.
+- **Commande** : `python modal_app.py t11 '{"minutes":36,"reserve":300,"eval_toutes":18,"depart":"t09","graine":9,"lr":0.0002,"n_val":20,"n_regle":2}' ''`
+- **Résultat** : à venir.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible
