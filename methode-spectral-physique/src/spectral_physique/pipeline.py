@@ -200,6 +200,21 @@ def extraire_decoupage_et_descripteurs_scene_data(
             poses_eff = [int(pose_cible)] + [p for p in poses_eff if p != int(pose_cible)]
 
     pose_c = int(poses_eff[0])
+    recol_delta_rel: float | None = 0.0 if mode_exr_v1 is None else None
+    if mode_exr_v1 is not None:
+        pile_o, m_o, _ = io_scene.charger_pile_exr(scene, pose_c, soustraire_noir=True, mode_exr_v1=None)
+        pile_r, _, _ = io_scene.charger_pile_exr(
+            scene, pose_c, soustraire_noir=True, mode_exr_v1=mode_exr_v1, graine_exr_v1=graine_exr_v1
+        )
+        m_b = np.asarray(m_o, dtype=bool)
+        if m_b.any():
+            po = np.asarray(pile_o[:, m_b, :], dtype=np.float64)
+            pr = np.asarray(pile_r[:, m_b, :], dtype=np.float64)
+            denom = float(np.linalg.norm(po))
+            recol_delta_rel = float(np.linalg.norm(pr - po) / max(denom, 1e-12))
+        else:
+            recol_delta_rel = 0.0
+        del pile_o, pile_r, m_o
 
     # 1) Decoupage invariant exr_v1 + lancer embreex + mesures de la pose cible
     t_et0 = time.perf_counter()
@@ -266,6 +281,8 @@ def extraire_decoupage_et_descripteurs_scene_data(
 
     t_fin0 = time.perf_counter()
     desc = finaliser_descripteurs_regions(accum)
+    if recol_delta_rel is not None:
+        desc.diagnostics["recol_delta_rel"] = float(recol_delta_rel)
     t_fin = time.perf_counter() - t_fin0
     print(
         f"[extract] {getattr(scene, 'objet', '?')} R={dec.n_regions} E={dec.aretes.shape[0]} "
@@ -391,7 +408,11 @@ def segmenter_scene_spec(
     res.diagnostics["n_vues"] = n_v
     res.diagnostics["poses_utilisees"] = poses_eff
     res.diagnostics["recoloration_exr"] = recoloration_exr
-    res.diagnostics["recol_delta_rel"] = 0.0 if recoloration_exr is None else None
+    res.diagnostics["recol_delta_rel"] = (
+        0.0
+        if recoloration_exr is None
+        else desc.diagnostics.get("recol_delta_rel")
+    )
     res.diagnostics["verite_open_count"] = 0
     return res
 

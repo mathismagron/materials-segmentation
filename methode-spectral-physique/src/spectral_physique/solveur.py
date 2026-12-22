@@ -44,7 +44,8 @@ Q15_SMOOTH_CUT_MIN: int = 6
 Q15_SMOOTH_FRAC_MIN: float = 0.35
 Q15_SPEC_CUT_MAX: float = 0.20
 Q15_SPEC_RATIO_MAX: float = 1.80
-Q15_REL_CUT_MAX: float = 0.35
+Q15_REL_CUT_MAX: float = 0.16
+Q15_REL_RATIO_MAX: float = 1.65
 GAMMA_CORE_E002: float = 40.0
 BETA_GEOM_E002: float = 14.0
 BETA_SPEC_E002: float = 1.5
@@ -888,6 +889,7 @@ def resoudre_segmentation(
     for _ in range(3):
         inter_b, intra_b = _collecter_aretes_inter_et_intra()
         med_in_cache: dict[int, float] = {}
+        med_rel_in_cache: dict[int, float] = {}
         merged_any = False
         for (ra, rb), (smooth_cut, n_tot_cut) in inter_b.items():
             if len(smooth_cut) < Q15_SMOOTH_CUT_MIN:
@@ -898,9 +900,20 @@ def resoudre_segmentation(
             rb_c = find(rb)
             if ra_c == rb_c or not (alive[ra_c] and alive[rb_c]):
                 continue
-            # Garde Q14 : ne jamais fusionner deux chromaticites speculaires distinctes
-            _, _, _, dq_ab, _ = _dist_roots(ra_c, rb_c)
+            # Garde Q14 + garde relief symetrique (preserve `s09_relief` et `s15`!)
+            _, _, _, dq_ab, dr_ab = _dist_roots(ra_c, rb_c)
             if dq_ab >= tau_merge:
+                continue
+            dr_cut = _mediane_d_rel_aretes(smooth_cut)
+            if dr_ab >= tau_merge:
+                if ra not in med_rel_in_cache:
+                    med_rel_in_cache[ra] = _mediane_d_rel_aretes(intra_b.get(ra, []))
+                if rb not in med_rel_in_cache:
+                    med_rel_in_cache[rb] = _mediane_d_rel_aretes(intra_b.get(rb, []))
+                dr_in = max(med_rel_in_cache[ra], med_rel_in_cache[rb], 0.03)
+                if dr_cut >= Q15_REL_CUT_MAX or dr_cut > Q15_REL_RATIO_MAX * dr_in:
+                    continue
+            elif dr_cut >= 0.35:
                 continue
             ds_cut = _mediane_d_spec_aretes(smooth_cut)
             if ds_cut >= Q15_SPEC_CUT_MAX:
@@ -911,9 +924,6 @@ def resoudre_segmentation(
                 med_in_cache[rb] = _mediane_d_spec_aretes(intra_b.get(rb, []))
             ds_in = max(med_in_cache[ra], med_in_cache[rb], 0.03)
             if ds_cut > Q15_SPEC_RATIO_MAX * ds_in:
-                continue
-            dr_cut = _mediane_d_rel_aretes(smooth_cut)
-            if dr_cut >= Q15_REL_CUT_MAX:
                 continue
             _merge_roots(ra_c, rb_c)
             n_merges_1b += 1
