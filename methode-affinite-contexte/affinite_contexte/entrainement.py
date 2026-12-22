@@ -15,7 +15,7 @@ from .modele import CELLULES_MIN, Reseau, perte, rasteriser, transformer
 from .partition import affinites, partitionner, plongements
 from .simulateur import creer_decor, habiller
 
-VUES = ([1, 2, 4, 8], [0.28, 0.1, 0.17, 0.45])
+VUES = ([1, 2, 4, 8], [0.25, 0.1, 0.15, 0.5])
 
 
 class Chrono:
@@ -132,12 +132,12 @@ def reprendre(reseau, poids):
 
 
 def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserve=300, depart=None, appareil=None,
-              eval_toutes=5.0, config=None, n_val=60, n_regle=160):
+              eval_toutes=5.0, config=None, n_val=60, n_regle=160, deja=0.0):
     dev = appareil or ("cuda" if torch.cuda.is_available() else "cpu")
     sortie = Path(sortie)
     sortie.mkdir(parents=True, exist_ok=True)
-    debut = time.time()
-    alea = random.Random(graine)
+    debut = time.time() - 60 * deja  # minutes déjà faites avant une interruption
+    alea = random.Random(graine + int(1000 * deja))
     torch.manual_seed(graine)
     reseau = Reseau(**(config or {})).to(dev)
     if depart:
@@ -201,7 +201,7 @@ def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserv
                 a.lerp_(b, 1 - d)
         cumul.append(p.detach())
         tic("reseau")
-        if pas % 2 == 0:  # renouvelle la réserve de décors en continu
+        if pas % 3 == 0:  # renouvelle la réserve de décors en continu
             decors[alea.randrange(len(decors))] = creer_decor(suivant, dev, taille)
             suivant += 1
         tic("decor")
@@ -213,7 +213,8 @@ def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserv
             cumul = []
         if (time.time() - derniere) / 60 > eval_toutes:
             derniere = time.time()
-            torch.save({"config": ema.config, "ema": ema.state_dict(), "pas": pas}, sortie / "dernier.pt")
+            torch.save({"config": ema.config, "ema": ema.state_dict(), "pas": pas,
+                        "minutes": (time.time() - debut) / 60}, sortie / "dernier.pt")
             noter(pas=pas, **evaluer(ema, validation)[0.0])
     del decors, validation, opt
     decalage = regler(ema, dev, taille, noter, n_regle)

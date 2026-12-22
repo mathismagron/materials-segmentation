@@ -228,7 +228,7 @@ def _zone(alea, g, dev, decor, pieces=True):
         genres, poids = genres + ["pieces"], poids + [0.9]
     tour = decor.forme.pieces[0]
     if tour[0] == "tour" and tour[3][2]:
-        genres, poids = genres + ["interieur"], poids + [1.5]
+        genres, poids = genres + ["interieur"], poids + [4.0]
     genre = alea.choices(genres, poids)[0]
     if genre == "pieces":
         garde = torch.rand(n_pieces, generator=g, device=dev) < alea.uniform(0.15, 0.5)
@@ -280,14 +280,15 @@ METAUX = [(0.56, 0.57, 0.58), (0.91, 0.92, 0.92), (0.95, 0.64, 0.54), (1.0, 0.78
 
 def _relief(alea):
     """Genre, période (mm), pente quadratique moyenne, assombrissement des creux."""
-    genre = alea.choice(["toile", "serge", "bosses", "bosses", "cuir", "maille", "cotes", "damier", "damier", "trous", "stries"])
+    genre = alea.choice(["toile", "serge", "bosses", "bosses", "cuir", "maille", "cotes", "damier", "damier", "damier", "trous",
+                         "stries"])
     grand = genre == "damier" or alea.random() < 0.1
     periode = math.exp(alea.uniform(math.log(3), math.log(15)) if grand else alea.uniform(math.log(0.6), math.log(4.5)))
     return genre, periode, math.exp(alea.uniform(math.log(0.025), math.log(0.5))), alea.uniform(0, 0.5)
 
 
-def _materiau(alea, tissu=False):
-    m = {"metal": alea.random() < (0.05 if tissu else 0.3), "aniso": 0.0, "sheen": 0.0, "vernis": 0.0, "w2": 0.0, "sigma": 0.0, "enveloppe": 0.0}
+def _materiau(alea, tissu=False, propre=False):
+    m = {"metal": alea.random() < (0.05 if tissu else 0.12 if propre else 0.3), "aniso": 0.0, "sheen": 0.0, "vernis": 0.0, "w2": 0.0, "sigma": 0.0, "enveloppe": 0.0}
     if m["metal"]:
         c = alea.choice(METAUX)
         k = math.exp(alea.uniform(math.log(0.18), math.log(1.05)))  # du métal terne ou oxydé au métal poli
@@ -314,9 +315,14 @@ def _materiau(alea, tissu=False):
         m["w2"], m["alpha2"] = alea.uniform(0.15, 0.6), min(1.0, m["alpha"] * alea.uniform(2, 6))
     m.setdefault("alpha2", m["alpha"])
     # Micro-relief : genre, période (mm), pente quadratique moyenne
-    m["relief"] = _relief(alea) if alea.random() < (0.85 if tissu else 0.3 if m["metal"] else 0.5 if r > 0.35 else 0.25) else None
+    m["relief"] = _relief(alea) if alea.random() < (0.85 if tissu else 0.3 if m["metal"] else 0.5 if r > 0.35 else 0.35) else None
     m["grain"] = math.exp(alea.uniform(math.log(0.01), math.log(0.1))) if alea.random() < (0.5 if m["metal"] else 0.15) else 0.0
     m["usure"] = alea.uniform(0.1, 1.0 if m["metal"] else 0.6) if alea.random() < (0.7 if m["metal"] else 0.45) else 0.0
+    m["finition"] = alea.uniform(0.1, 0.45) if m["metal"] and alea.random() < 0.5 else 0.0  # poli différent selon la pièce
+    if propre:
+        m.update(usure=0.0, grain=0.0, finition=0.0, enveloppe=0.0)
+        if alea.random() < 0.75:
+            m["relief"] = None
     return m
 
 
@@ -488,10 +494,14 @@ def habiller(decor, graine, n_vues=None):
     assemble = alea.random() < 0.1  # assemblage de nombreuses matières mates et texturées : chaussure, sac, vêtement
     if assemble:
         K = alea.randint(5, 14)
+    # Un quart de scènes propres, comme en laboratoire : peu de matériaux unis, aucune erreur de calibration
+    propre = not assemble and alea.random() < 0.25
+    if propre:
+        K = alea.choices([1, 2, 3, 4, 5], [0.25, 0.37, 0.22, 0.1, 0.06])[0]
     mats = []
     while len(mats) < K:
         for _ in range(12):
-            m = _materiau(alea, assemble)
+            m = _materiau(alea, assemble, propre)
             if mats and alea.random() < 0.35:  # paire difficile : un voisin d'un matériau déjà tiré
                 m = dict(alea.choice(mats))
                 change = alea.random()
@@ -538,11 +548,12 @@ def habiller(decor, graine, n_vues=None):
             motifs.append((_zone(alea, g, dev, decor), len(palette) - 1))
     palette = torch.tensor(palette, device=dev)
     taches = [(Bruit(alea, g, dev, alea.uniform(4, 60), 3, alea.choice([1, 1, 1, 6])), alea.uniform(0.05, 0.45)) for _ in range(2)]
-    texture = [alea.random() < 0.45 for _ in mats]
+    texture = [not propre and alea.random() < 0.45 for _ in mats]
     choix_t = [alea.randrange(2) for _ in mats]
     usures = [Bruit(alea, g, dev, math.exp(alea.uniform(1.6, 5.0)), 3, alea.choice([1, 1, 1, 5])) for _ in mats]
     reliefs = [Relief(*m["relief"][:3], g, dev) if m["relief"] else None for m in mats]
     direction = normer(torch.randn(3, generator=g, device=dev))
+    polis = torch.randn(len(forme.pieces), generator=g, device=dev).clamp(-1.5, 1.5)
     cles = ("alpha", "alpha2", "w2", "sigma", "sheen", "vernis", "aniso", "enveloppe", "fond")
     colonnes = {k: torch.tensor([m[k] for m in mats], dtype=torch.float32, device=dev) for k in cles}
     f0s = torch.tensor([m["f0"] for m in mats], dtype=torch.float32, device=dev)
@@ -556,8 +567,12 @@ def habiller(decor, graine, n_vues=None):
         f0 = f0s[e]
         for k, m in enumerate(mats):
             ici = e == k
-            if not (texture[k] or m["usure"]) or not bool(ici.any()):
+            if not (texture[k] or m["usure"] or m["finition"]) or not bool(ici.any()):
                 continue
+            if m["finition"]:
+                for nom in ("alpha", "alpha2"):
+                    mat[nom][ici] = (mat[nom][ici] * torch.exp(1.5 * m["finition"] * polis[i[ici]])).clamp(0.003, 1.0)
+                f0[ici] = (f0[ici] * torch.exp(0.5 * m["finition"] * polis[i[ici]])[:, None]).clamp(0.02, 0.98)
             if texture[k]:
                 b, a = taches[choix_t[k]]
                 f = torch.exp(a * b(X[ici]).clamp(-2.5, 2.5))[:, None]
@@ -626,7 +641,7 @@ def habiller(decor, graine, n_vues=None):
     recu_c = (recu.view(n_g, S, V, L)[:, ::2] * cachee[..., None, None]).mean(1)
 
     # Erreurs de calibration : gain et teinte des LED, échelle du capteur
-    gain_led = torch.exp(alea.choice([0.0, 0.02, 0.06]) * torch.randn(L, generator=g, device=dev))
+    gain_led = torch.exp((0.0 if propre else alea.choice([0.0, 0.02, 0.06])) * torch.randn(L, generator=g, device=dev))
     teinte = torch.exp(0.05 * torch.randn(3, generator=g, device=dev) + 0.08 * (alea.random() - 0.5))
     bruit_a, bruit_b = 10 ** alea.uniform(-9.5, -8), 10 ** alea.uniform(-5.6, -4.3)
 
@@ -687,7 +702,7 @@ def habiller(decor, graine, n_vues=None):
     oka &= ~morte[None, 1:]
     # Normale du maillage : exacte, bruitée au pixel, ou légèrement fausse à grande échelle
     Ng = lot.Ng
-    erreur = alea.choice([0.0, 0.0, 0.02, 0.05])
+    erreur = 0.0 if propre else alea.choice([0.0, 0.0, 0.02, 0.05])
     if erreur:
         lent = torch.stack([Bruit(alea, g, dev, alea.uniform(8, 40), 2)(P) for _ in range(3)], 1)
         Ng = normer(Ng + erreur * (lent + torch.randn(P.shape, generator=g, device=dev)))

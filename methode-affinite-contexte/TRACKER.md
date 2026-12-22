@@ -136,6 +136,19 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
   surfaces cachées gardent l'albédo moyen.
 - **Commande** : `modal deploy modal_app.py`, puis
   `python modal_app.py t07 '{"minutes":120,"reserve":450,"eval_toutes":20,"depart":"t06","graine":5,"lr":0.0004}'`
+- **Résultat partiel** : arrêtée à 42 min sur 120 (4 424 pas gardés, 1,7 $), après contrôle local d'un point intermédiaire. ARI :
+  `s02c` 0,777 (contre 0,621), `s11` 0,511 (0,443), `s14` 0,886 (0,760), mais `s07` −0,008 et `moka_pot` 0,529.
+- **Conclusion** : le signal du bol est propre, mais son extérieur mat n'est jamais exposé au miroir. Seul le bord montre le
+  lobe large, et le réseau n'a pas appris à propager cet indice, faute de récipients à l'entraînement (4 % des scènes).
+  Hypothèse ni confirmée ni réfutée. Continuer avec le même simulateur aurait été du calcul perdu.
+
+### E008. Entraînement long, simulateur complété
+
+- **Changements** : un quart de scènes propres (matériaux unis, calibration exacte), récipients plus fréquents avec un
+  intérieur souvent différent, métaux polis différemment d'une pièce à l'autre, tissages brillants à grandes mèches.
+- **Hypothèse** : ces situations absentes expliquent les échecs de `s07`, `s12` et `moka_pot`.
+- **Réfutée si** : `s07_bol` reste sous 0,8 d'ARI moyen, ou `moka_pot` sous 0,7, ou si un homogène du palier 0 se divise.
+- **Commande** : `python modal_app.py t08 '{"minutes":200,"reserve":450,"eval_toutes":20,"depart":"t07","graine":6,"lr":0.0004,"n_regle":240}'`
 - **Résultat** : à venir.
 
 ## Journal
