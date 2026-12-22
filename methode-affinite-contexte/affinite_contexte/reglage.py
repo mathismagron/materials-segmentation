@@ -20,7 +20,7 @@ from .partition import affinites, partitionner, plongements
 from .simulateur import _recolorer, creer_decor, habiller
 
 LECTURES = {"brut": (None,), "gris": (GRIS,), "moyenne": (None, GRIS)}
-DECALAGES = (0.0, 0.5, 1.0, 1.5, 2.0)
+DECALAGES = (0.5, 1.0, 1.5)
 
 
 def lire(reseau, lot, regle, essais=8):
