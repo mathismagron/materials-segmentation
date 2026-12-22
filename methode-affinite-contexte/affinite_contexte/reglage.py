@@ -47,17 +47,23 @@ def _recolorer_lot(lot, alea):
 
 @torch.no_grad()
 def comparer(reseau, dev, taille=176, n=200, essais=4, depart=5 * 10**6):
-    """Scores de chaque règle et de chaque décalage sur `n` scènes simulées, avec leur variante recolorée."""
+    """Scores de chaque règle et de chaque décalage sur `n` scènes simulées.
+
+    Deux contrôles de couleur : les images recolorées à la façon de `exr_v1`, et un vrai nouveau rendu avec d'autres
+    peintures, que la règle grise n'efface pas par construction.
+    """
     from donnees.evaluation import ari, miou_symetrique
 
     lignes = []
     for i in range(n):
         v = (8, 8, 1)[i % 3]
-        lot, _, e = habiller(creer_decor(depart + i, dev, taille), depart + i, v)
+        decor = creer_decor(depart + i, dev, taille)
+        lot, _, e = habiller(decor, depart + i, v)
+        repeint, _, _ = habiller(decor, depart + i, v, palette_autre=i)
         e = torch.where(torch.bincount(e)[e] < CELLULES_MIN, -1, e).cpu().numpy()
         g = e >= 0
         kt = len(np.unique(e[g]))
-        for recolore, x in ((False, lot), (True, _recolorer_lot(lot, random.Random(i)))):
+        for recolore, x in ((None, lot), ("images", _recolorer_lot(lot, random.Random(i))), ("rendu", repeint)):
             for regle in LECTURES:
                 zs, masque = lire(reseau, x, regle, essais)
                 pret = affinites(zs, reseau.biais.detach())
@@ -70,19 +76,21 @@ def comparer(reseau, dev, taille=176, n=200, essais=4, depart=5 * 10**6):
             x = [l for l in lignes if l[0] == regle and l[1] == d]
             a = {(l[3], l[4]): l for l in x}
             multi = [i for (i, r), l in a.items() if not r and l[5] > 1]
-            huit = [i for i in multi if a[i, False][2] == 8]
-            m = lambda ids, c: round(float(np.mean([a[i, False][c] for i in ids])), 3)
+            huit = [i for i in multi if a[i, None][2] == 8]
+            m = lambda ids, c: round(float(np.mean([a[i, None][c] for i in ids])), 3)
+            ecart = lambda r: round(float(np.mean([abs(a[i, r][6] - a[i, None][6]) for i in huit])), 3)
             table[f"{regle}/{d}"] = {
                 "ari_v8": m(huit, 6), "msym_v8": m(huit, 7), "ari_v1": m([i for i in multi if i not in huit], 6),
                 "k_exact": round(float(np.mean([l[8] == l[5] for (i, r), l in a.items() if not r])), 3),
                 "homogene": round(float(np.mean([l[8] == 1 for (i, r), l in a.items() if not r and l[5] == 1])), 3),
-                "ecart_recolore": round(float(np.mean([abs(a[i, True][6] - a[i, False][6]) for i in huit])), 3)}
+                "ecart_recolore": ecart("images"), "ecart_nouveau_rendu": ecart("rendu")}
     return table
 
 
 def note(b):
-    """Précision, nombre exact et homogènes, moins l'écart sous recoloration."""
-    return b["ari_v8"] + 0.5 * b["ari_v1"] + b["msym_v8"] + b["k_exact"] + 0.5 * b["homogene"] - b["ecart_recolore"]
+    """Précision, nombre exact et homogènes, moins les écarts sous changement de couleur."""
+    return (b["ari_v8"] + 0.5 * b["ari_v1"] + b["msym_v8"] + b["k_exact"] + 0.5 * b["homogene"]
+            - b["ecart_recolore"] - b["ecart_nouveau_rendu"])
 
 
 def regler_fichier(chemin, n=200, regle=None):

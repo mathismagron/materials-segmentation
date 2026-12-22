@@ -479,8 +479,11 @@ def _recolorer(I, alea):
 
 
 @torch.no_grad()
-def habiller(decor, graine, n_vues=None):
-    """Rend (Lot complet, étiquettes par pixel [Np], étiquettes par cellule [Nc])."""
+def habiller(decor, graine, n_vues=None, palette_autre=None):
+    """Rend (Lot complet, étiquettes par pixel [Np], étiquettes par cellule [Nc]).
+
+    `palette_autre` : graine d'autres couleurs diffuses, toutes choses égales par ailleurs (nouveau rendu du même objet).
+    """
     alea = random.Random(graine)
     dev = decor.lot.P.device
     g = torch.Generator(dev).manual_seed(graine)
@@ -553,6 +556,9 @@ def habiller(decor, graine, n_vues=None):
         for _ in range(alea.randint(1, 3)):
             palette.append(_couleur(alea))
             motifs.append((_zone(alea, g, dev, decor), len(palette) - 1))
+    if palette_autre is not None:
+        autre = random.Random(palette_autre)
+        palette = [_couleur(autre) for _ in palette]
     palette = torch.tensor(palette, device=dev)
     taches = [(Bruit(alea, g, dev, alea.uniform(4, 60), 3, alea.choice([1, 1, 1, 6])), alea.uniform(0.05, 0.45)) for _ in range(2)]
     texture = [not propre and alea.random() < 0.45 for _ in mats]

@@ -67,3 +67,10 @@ def test_bords_autour_des_frontieres_seulement():
     b = _bords(e)
     assert b[5, 9] and b[5, 11] and not b[5, 4] and not b[5, 16] and not b[0, 0]
     assert not _bords(torch.where(e >= 0, 0, -1)).any()
+
+
+def test_nouveau_rendu_garde_les_materiaux():
+    d = creer_decor(7, "cpu", 48, n_vues=2)
+    a, _, ea = habiller(d, 11)
+    b, _, eb = habiller(d, 11, palette_autre=3)
+    assert torch.equal(ea, eb) and torch.equal(a.ok, b.ok) and not torch.equal(a.Y, b.Y)
