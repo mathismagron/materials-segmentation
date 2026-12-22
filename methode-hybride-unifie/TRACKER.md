@@ -66,7 +66,8 @@ Socle de reference : `PROJET.md` et `AGENTS.md`.
 - 2026-12-22, Mathis, `exp/E019-tete-comparaison` puis `exp/E020-morceaux`. Tête de comparaison réentraînée sur simulateur (E019),
   puis deux règles sans entraînement (E020), toutes rejetées. Le défaut restant vient d'angles non mesurés. Reste à essayer
   l'ajout de quelques vues choisies pour les reflets, ce qui demande d'accepter plus de huit images. Outils de diagnostic
-  mis au propre dans `outils/diagnostics/`. Branche poussée, pas encore fusionnée dans `methode/hybride-unifie`.
+  mis au propre dans `outils/diagnostics/`. Branche fusionnée dans `methode/hybride-unifie`
+  avec E015 à E018, sans changement de la chaîne par défaut.
 - 2026-12-22, Mathis, `exp/E018-coupures`, partie de `exp/E015-decision-3d`. Cause des coupures de `s11` et `s14` trouvée par
   intervention sur les images (E018), elle est dans le résumé des groupes et dans l'entraînement. Trois correctifs sans
   réentraînement essayés et rejetés. Reste à réentraîner la tête de comparaison.
