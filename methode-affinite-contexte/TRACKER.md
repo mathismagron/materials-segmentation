@@ -47,6 +47,29 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
   transfèrent.
 - **Réfutée si** : ARI de `moka_pot` (pose 0) sous 0,5 et ARI de `s03_croisement` sous 0,5 après cet essai et un second.
 - **Commande** : `modal run modal_app.py::train --nom t01 --options '{"minutes":13,"reserve":160,"eval_toutes":4}'`
+- **Résultat** (commit `018bee1`, 778 pas, 0,5 $) : porte rapide à huit vues. K = 1 sur `rock`, `s04` et `s06b`, mais 2 et
+  3 sur les sphères. ARI : `s15` 0,975, `s03` 0,445, `s12` 0,361, `moka_pot` 0,160, `s09` 0,000. `exr_v1` : |ΔARI| de 0,07 à
+  0,46.
+- **Conclusion** : le transfert existe dès 13 minutes. `s15` évite le piège de la couleur. Second essai.
+
+### E002. Entraînement plus long, usure des métaux renforcée
+
+- **Hypothèse** : les défauts d'E001 viennent surtout du manque d'entraînement.
+- **Réfutée si** : ni `s03` ni `exr_v1` ne progressent en doublant la durée.
+- **Commande** : `modal run modal_app.py::train --nom t02 --options '{"minutes":26,"reserve":300,"eval_toutes":5}'`
+- **Résultat** (2 840 pas, 1,1 $) : `s03` 0,941, `s15` 0,873, `s12` 0,381, `s09` 0,221, `moka_pot` 0,137. `exr_v1` : |ΔARI| de
+  0,001 à 0,006 sur `s15`, et 0,004, 0,050 et 0,203 sur `s03`. Homogènes : `s04` passe à K = 2, les sphères aussi.
+- **Conclusion** : hypothèse à moitié juste. L'invariance à la couleur s'apprend avec la durée. Les erreurs restantes sont
+  des découpages en trop de matériaux homogènes, selon l'exposition au reflet ou l'usure, donc un défaut de décision.
+  Le simulateur ignorait aussi les reliefs faibles : les pentes mesurées valent 0,02 à 0,15 sur `s09`, `s10` et `s15`,
+  avec un bruit de fond de 0,005, alors qu'il tirait entre 0,08 et 0,5.
+
+### E003. Loi de K prédite par un jeton de scène, reliefs faibles
+
+- **Hypothèse** : un jeton qui prédit la loi du nombre de matériaux, combiné à l'accord entre paires, supprime les
+  découpages en trop. Idée proche de « Transformers can do Bayesian Clustering » (https://arxiv.org/abs/2510.24318).
+- **Réfutée si** : un homogène du palier 0 garde K > 1, ou si le poids réglé en simulation ignore la loi de K.
+- **Commande** : `modal run modal_app.py::train --nom t03 --options '{"minutes":45,"reserve":400,"eval_toutes":7}'`
 - **Résultat** : à venir.
 
 ## Journal

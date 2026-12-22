@@ -267,7 +267,7 @@ def _materiau(alea):
     m = {"metal": alea.random() < 0.3, "aniso": 0.0, "sheen": 0.0, "vernis": 0.0, "w2": 0.0, "sigma": 0.0, "enveloppe": 0.0}
     if m["metal"]:
         c = alea.choice(METAUX)
-        k = alea.uniform(0.55, 1.05)
+        k = math.exp(alea.uniform(math.log(0.18), math.log(1.05)))  # du métal terne ou oxydé au métal poli
         m["f0"] = [min(0.98, max(0.04, k * x * alea.uniform(0.95, 1.05))) for x in c]
         r = alea.uniform(0.1, 0.6)
         m["aniso"] = alea.uniform(0.2, 0.8) if alea.random() < 0.25 else 0.0
@@ -295,9 +295,17 @@ def _materiau(alea):
     return m
 
 
-def _profil(m):
+def _resolu(m, pas):
+    """Part des pentes du relief que l'image résout. Le reste ne fait qu'élargir le reflet."""
+    return min(1.0, max(0.0, (m["relief"][1] / pas - 1) / 2)) if m["relief"] else 0.0
+
+
+def _profil(m, pas):
     """Profil du reflet en échelle logarithmique, à quelques angles, pour juger si deux matériaux se distinguent."""
     s = []
+    if m["relief"]:
+        fin = m["relief"][2] ** 2 * (1 - _resolu(m, pas) ** 2)
+        m = dict(m, alpha=min(1.0, math.sqrt(m["alpha"] ** 2 + fin)), alpha2=min(1.0, math.sqrt(m["alpha2"] ** 2 + fin)))
     for t in (0, 3, 6, 10, 15, 21, 28, 38):
         c2 = math.cos(math.radians(t)) ** 2
         D = lambda a: a * a / (math.pi * (c2 * (a * a - 1) + 1) ** 2)
@@ -307,25 +315,27 @@ def _profil(m):
     return s
 
 
-def distincts(a, b):
+def distincts(a, b, pas):
+    """Vrai si les images à `pas` mm par pixel permettent en principe de séparer les deux matériaux."""
     if a["metal"] != b["metal"]:
-        return True
+        f, g = (a, b) if a["metal"] else (b, a)
+        if sum(f["f0"]) > 6 * sum(g["f0"]):
+            return True
     if a["metal"]:
         la, lb = sum(a["f0"]), sum(b["f0"])
         teinte = max(abs(x / la - y / lb) for x, y in zip(a["f0"], b["f0"]))
         if teinte > 0.045 or max(la / lb, lb / la) > 1.9:
             return True
-    ra, rb = a["relief"], b["relief"]
-    if (ra is None) != (rb is None):
-        if (ra or rb)[2] > 0.05:
+    pa, pb = (m["relief"][2] * _resolu(m, pas) if m["relief"] else 0.0 for m in (a, b))  # pentes visibles
+    if max(pa, pb) > 0.05:
+        if min(pa, pb) < 0.02 or max(pa, pb) > 3 * min(pa, pb):
             return True
-    elif ra:
-        autre = ra[0] != rb[0] or max(ra[1] / rb[1], rb[1] / ra[1]) > 1.7
-        if (autre and min(ra[2], rb[2]) > 0.05) or max(ra[2] / rb[2], rb[2] / ra[2]) > 3:
+        ra, rb = a["relief"], b["relief"]
+        if min(pa, pb) > 0.05 and (ra[0] != rb[0] or max(ra[1] / rb[1], rb[1] / ra[1]) > 1.7):
             return True
     if abs(a["sheen"] - b["sheen"]) > 0.35:
         return True
-    return max(abs(x - y) for x, y in zip(_profil(a), _profil(b))) > 0.6
+    return max(abs(x - y) for x, y in zip(_profil(a, pas), _profil(b, pas))) > 0.6
 
 
 class Relief:
@@ -460,7 +470,7 @@ def habiller(decor, graine, n_vues=None):
                     m["alpha"], m["w2"] = r * r, 0.0
                 if change > 0.45:
                     m["relief"] = _relief(alea) if m["relief"] is None or alea.random() < 0.5 else None
-            if all(distincts(m, x) for x in mats):
+            if all(distincts(m, x, lot.pas) for x in mats):
                 mats.append(m)
                 break
         else:
@@ -484,7 +494,7 @@ def habiller(decor, graine, n_vues=None):
         return e
 
     # Couleurs : liées au matériau, indépendantes de lui, ou uniques
-    mode = alea.choices(["liee", "libre", "unique"], [0.5, 0.3, 0.2])[0]
+    mode = alea.choices(["liee", "libre", "unique"], [0.27, 0.48, 0.25])[0]
     palette = [_couleur(alea) for _ in range(K if mode == "liee" else 1)]
     zones_c = []
     if mode == "libre":
@@ -492,7 +502,7 @@ def habiller(decor, graine, n_vues=None):
         palette += [_couleur(alea) for _ in range(alea.randint(1, 4))]
         zones_c = [(_zone(alea, g, dev, decor), alea.randrange(len(palette))) for _ in range(alea.randint(n0, 5))]
     motifs = []
-    if alea.random() < 0.3:  # imprimés, décalcomanies
+    if alea.random() < 0.4:  # imprimés, décalcomanies
         for _ in range(alea.randint(1, 3)):
             palette.append(_couleur(alea))
             motifs.append((_zone(alea, g, dev, decor), len(palette) - 1))

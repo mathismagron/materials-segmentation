@@ -84,6 +84,18 @@ def eclairement(P, Lp, La, mu, I0):
     return l, e.clamp_min(1e-9)
 
 
+def luminance(x):
+    """Moyenne des canaux bruts du capteur : une permutation des canaux ne la change pas."""
+    p = x.new_tensor(echelle_rvb())
+    return (x * (p / p.sum())).sum(-1)
+
+
+def _exces_colore(ex3, ex, m, base, ok):
+    """Somme RVB des reflets nets devant le diffus. Un excès faible garde la teinte du diffus, donc il compte peu."""
+    p = ok * (m > 1.0) * (ex / (ex + base).clamp_min(1e-6)).clamp(0, 1) ** 3
+    return torch.cat([(p[..., None] * ex3).sum(1), p.sum(1, keepdim=True)], 1)
+
+
 def normer(v):
     return v / v.norm(dim=-1, keepdim=True).clamp_min(1e-8)
 
@@ -190,7 +202,7 @@ def descripteurs(lot, bloc=40_000):
         t = slice(d, min(d + bloc, n_px))
         l, e = eclairement(lot.P[t], lot.Lp[0], lot.La[0], lot.mu, lot.I0)
         y3 = lot.Y[t] / e[..., None]
-        y = y3.mean(-1)
+        y = luminance(y3)
         ok = lot.ok[t] & ((l * ng[t][:, None]).sum(-1) > 0.05)
         b, w, r = stereophotometrie(y, l, ok, ng[t])
         amp = b.norm(dim=-1)
@@ -204,16 +216,14 @@ def descripteurs(lot, bloc=40_000):
         den = (w * nl * nl).sum(-1).clamp_min(1e-6)
         rho3 = ((w * nl)[..., None] * y3).sum(1) / den[:, None]
         ex3 = y3 - rho3[:, None] * nl[..., None]
-        ex = ex3.mean(-1)
+        ex = luminance(ex3)
         nv = (n * vue[t]).sum(-1).clamp_min(0.05)
         h = normer(l + vue[t][:, None])
         angle = torch.rad2deg(torch.acos((h * n[:, None]).sum(-1).clamp(-1, 1)))
         m = ex * 4 * nv[:, None] / F0
         s_, t_ = _tranches(angle, m, ok.float())
         base[t], nu[t], residu[t], confiance[t], rgb[t], somme[t], total[t] = b, n, r, c, rho3, s_, t_
-        fort = (ok & (m > 1.0)).float()
-        exces[t, :3] = (fort[..., None] * ex3).sum(1)
-        exces[t, 3] = fort.sum(1)
+        exces[t] = _exces_colore(ex3, ex, m, luminance(rho3)[:, None] * nl, ok)
 
     # Micro-relief : pentes dans le plan tangent, axes de l'image
     t1 = normer(lot.axes[:, 0] - (lisse @ lot.axes[:, 0])[:, None] * lisse)
@@ -235,7 +245,7 @@ def descripteurs(lot, bloc=40_000):
     n_v = len(lot.C)
     niveaux = rgb_c.new_full((n_c, n_v), 1e-4)
     pv, cv = torch.zeros_like(niveaux), torch.zeros_like(niveaux)
-    niveaux[:, 0], pv[:, 0] = rgb_c.mean(-1), (t_ref.sum(-1) > 4).float()
+    niveaux[:, 0], pv[:, 0] = luminance(rgb_c), (t_ref.sum(-1) > 4).float()
     cv[:, 0] = (nc * normer(lot.C[0] - pc)).sum(-1)
     if n_v > 1:
         # Toutes les autres vues d'un coup : une ligne par couple (cellule, vue) utile
@@ -247,7 +257,7 @@ def descripteurs(lot, bloc=40_000):
             nv = (n_i * vv).sum(-1)
             l, e = eclairement(p_i, lot.Lp[v + 1], lot.La[v + 1], lot.mu, lot.I0)
             y3 = lot.Ya[i, v] / e[..., None]
-            y = y3.mean(-1)
+            y = luminance(y3)
             nl = (l * n_i[:, None]).sum(-1).clamp_min(0)
             ok = lot.oka[i, v] & (nl > 0.05)
             w0 = ok.float()
@@ -260,13 +270,13 @@ def descripteurs(lot, bloc=40_000):
             ex3 = y3 - rho3[:, None] * nl[..., None]
             h = normer(l + vv[:, None])
             angle = torch.rad2deg(torch.acos((h * n_i[:, None]).sum(-1).clamp(-1, 1)))
-            m = ex3.mean(-1) * 4 * nv.clamp_min(0.05)[:, None] / F0
+            ex = luminance(ex3)
+            m = ex * 4 * nv.clamp_min(0.05)[:, None] / F0
             s_, t_ = _tranches(angle, m, w0)
             s_tot.index_add_(0, i, s_)
             t_tot.index_add_(0, i, t_)
-            fort = (ok & (m > 1.0)).float()
-            ex_tot.index_add_(0, i, torch.cat([(fort[..., None] * ex3).sum(1), fort.sum(1, keepdim=True)], 1))
-            niveaux[i, v + 1] = rho3.mean(-1)
+            ex_tot.index_add_(0, i, _exces_colore(ex3, ex, m, luminance(rho3)[:, None] * nl, ok))
+            niveaux[i, v + 1] = luminance(rho3)
             pv[i, v + 1] = (w0.sum(-1) > 4).float()
             cv[i, v + 1] = nv
 
@@ -280,7 +290,7 @@ def descripteurs(lot, bloc=40_000):
     cmoy = (cv * pv).sum(1) / nb
     pente = ((lv - moy[:, None]) * (cv - cmoy[:, None]) * pv).sum(1) / (((cv - cmoy[:, None]) ** 2 * pv).sum(1) + 0.05)
     log_rgb = torch.log(rgb_c.clamp_min(1e-4))
-    force = ex_tot[:, :3].mean(-1)
+    force = luminance(ex_tot[:, :3])
     teinte = torch.log(ex_tot[:, :3].clamp_min(1e-5)) - torch.log(force.clamp_min(1e-5))[:, None]
     sur = (force / (force + 0.02))[:, None]
     vc = normer(lot.C[0] - pc)
