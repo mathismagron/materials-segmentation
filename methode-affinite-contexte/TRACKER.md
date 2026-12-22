@@ -276,7 +276,7 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 - **Budget** : 26,03 $ avant lancement, environ 1,5 $ prévus, plafond de 28 $. Porte complète sur le PC.
 - **Commande** : `python modal_app.py t11
   '{"minutes":36,"reserve":300,"eval_toutes":18,"depart":"t09","graine":9,"lr":0.0002,"n_val":20,"n_regle":2}' ''`
-- **Résultat** (4 038 pas, 1,7 $) : la sphère mate est à K = 1 dès un décalage de 0,5, contre 1,5 avec t09. Mais `rock`
+- **Résultat** (4 038 pas, 1,5 $) : la sphère mate est à K = 1 dès un décalage de 0,5, contre 1,5 avec t09. Mais `rock`
   à la pose 40 reste à K = 2 jusqu'à 1,75, et à partir de 2,0 les deux sphères ne se séparent plus. Aucun décalage entre
   0,5 et 3 ne satisfait tous les objets de calibration.
 - **Conclusion** : la couture est apprise, mais **l'hypothèse sur le décalage est réfutée**. t11 est rejeté par la règle
@@ -314,7 +314,7 @@ Lecture brute, huit essais, décalage de 1,5, poids t09. Chiffres dans `resultat
 | 2 | `lego` : briques opaques en un seul groupe | K = 2 sur 2, ARI 0,883 | atteint |
 | 2 | Verre, pose 24 (surface, sous verre) | `s11` 0,708 et 0,689, `s12` 0,493 et 0,487, `s14` 0,938 et 0,917 | mesuré |
 
-Le travail s'est arrêté au plafond de calcul (27,73 $ sur 28 $), pas parce que tous les critères étaient atteints.
+Le travail s'est arrêté au plafond de calcul (27,56 $ sur 28 $), pas parce que tous les critères étaient atteints.
 
 **Ce que valent ces chiffres.** Aucune image du banc ni de MARTINE n'a servi à l'entraînement, et le seul réglage final
 vient de `rock` et des sphères. Mais les scores du banc ont guidé les choix d'une version à l'autre : ce sont des scores
@@ -323,10 +323,10 @@ comparaison à armes égales demande des scènes neuves.
 
 ## Coût
 
-27,73 $ sur Modal (`modal billing summary`, profil dédié), pour un objectif de 26 $ et un plafond dur de 28 $. Les 1,7 $
-au-delà de l'objectif sont ceux d'E012. Environ 1 $ perdu (estimé d'après les durées) : une coupure réseau, et un
-conteneur relancé en double. Application Modal arrêtée, aucun conteneur actif, Volume `affinite-contexte` gardé.
-Extraction des scènes réalistes, réglages et portes d'E011 et E012 faits sur le PC.
+27,56 $ sur Modal (`modal billing summary`, profil dédié, relevé stabilisé après l'arrêt), pour un objectif de 26 $ et
+un plafond dur de 28 $. Les 1,7 $ au-delà de l'objectif sont ceux d'E012. Environ 1 $ perdu (estimé d'après les durées)
+: une coupure réseau, et un conteneur relancé en double. Application Modal arrêtée, aucun conteneur actif, Volume
+`affinite-contexte` gardé. Extraction des scènes réalistes, réglages et portes d'E011 et E012 faits sur le PC.
 
 ## Prochaines étapes
 
