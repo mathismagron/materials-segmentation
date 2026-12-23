@@ -21,9 +21,8 @@ Au 2026-12-23 : piste en cours, non validée. Poids retenus : t09 (15,6 M de par
 | `moka_pot` réel, 7 poses | 0,374 | |
 | `sneakers` réel | 0,281 | |
 
-Une autre version, la moyenne de deux réseaux (E019, `resultats/t09_t13_moyenne.json`), est meilleure sur `moka_pot`
-(0,604) et sur le mSym réaliste (0,652 contre 0,611). Elle n'est pas retenue, car elle découpe `lego` en 5 matériaux et
-devient sensible aux gains de couleur sur `s03`.
+Trois autres versions en sont proches et font mieux sur certains points, comme `moka_pot` (jusqu'à 0,604). Le
+[bilan du tracker](TRACKER.md#bilan-face-aux-critères) dit ce que chacune gagne et pourquoi elle n'est pas retenue.
 
 Ce sont des scores de développement : aucune de ces scènes n'a servi à l'entraînement, mais elles ont guidé les choix
 entre versions.
@@ -45,7 +44,7 @@ matériaux de même couleur (`s02` à toutes les poses, `s01` à 6 poses sur 7, 
 ![Scènes réalistes](figures/realistes.png)
 
 Autres planches : [couleur et recoloration](figures/couleur.png), [banc d8](figures/banc_d8.png),
-[échecs](figures/echecs.png).
+[échecs](figures/echecs.png), [t09, t13 et leur moyenne](figures/candidats.png).
 
 ## Étapes
 
@@ -140,19 +139,33 @@ NOM=essai MINUTES=10 sbatch --time=00:30:00 --gres=gpu:l40s:2 cluster/entrainer_
     --depart runs/t13/poids.pt --rejeu 8 --regions 0.5
 ```
 
-4. Si l'essai finit par une ligne `"fin": true` dans `$SCRATCH/affinite-contexte/essai/journal.jsonl`, lancer la
-   première tâche du vrai entraînement, 12 heures prévues en tout sur 4 GPU (2 jours-GPU) :
+4. Lire `$SCRATCH/affinite-contexte/essai/journal.jsonl`. L'essai est bon s'il finit par une ligne `"fin": true`, avec
+   plusieurs centaines de pas (environ 700 à la vitesse d'une L40S sur Modal) et une `perte` qui reste un nombre. Lancer
+   alors la première tâche du vrai entraînement, prévu pour 12 heures sur 4 GPU en tout (2 jours-GPU) :
 
 ```bash
 NOM=v01 MINUTES=720 sbatch --array=1-1 --gres=gpu:l40s:4 --cpus-per-task=16 --mem=128G \
     cluster/entrainer_vulcan.sbatch --depart runs/t13/poids.pt --rejeu 8 --regions 0.5
 ```
 
-5. Point d'arrêt : rapatrier `$SCRATCH/affinite-contexte/v01/dernier.pt`, puis caler. Continuer seulement si le décalage
-   reste à 1,0 ou moins. Le taux d'apprentissage est encore haut à ce stade, donc les scores du banc sont pessimistes.
-6. Relancer la même commande avec `--array=1-4%1`. Chaque tâche reprend l'état de la précédente, et une tâche en trop
-   s'arrête aussitôt.
-7. À la fin, caler, passer la porte complète et décider selon la règle d'E012 (tracker).
+5. Point d'arrêt, depuis le PC, avec les mesures de calibration et de `lego` dans `runs/caches` :
+
+```powershell
+mkdir runs/v01
+scp <compte>@vulcan.alliancecan.ca:/scratch/<compte>/affinite-contexte/v01/dernier.pt runs/v01/poids.pt
+uv run python -m affinite_contexte.reglage runs/v01/poids.pt --caler brut
+uv run python -m affinite_contexte.prediction --poids runs/v01/poids.pt --sortie runs/v01/pred --porte complet
+uv run python -m affinite_contexte.notation runs/v01/pred
+```
+
+   Continuer seulement si le décalage reste à 1,0 ou moins **et** si `lego` revient vers K = 2. Le taux d'apprentissage
+   est encore haut à ce stade, donc les autres scores sont pessimistes.
+6. Relancer la commande de l'étape 4 avec `--array=1-4%1`. Chaque tâche reprend l'état de la précédente, et une tâche en
+   trop s'arrête aussitôt.
+7. À la fin, refaire l'étape 5 et décider selon la règle d'E012 (tracker).
+
+Les mesures de calibration s'extraient avec `python -m affinite_contexte.extraction martine rock d8 --poses 0 24 40 60`,
+puis `... extraction sphere lambertian d4` et `... extraction sphere specular d4`.
 
 ## Règles tenues par le code
 
