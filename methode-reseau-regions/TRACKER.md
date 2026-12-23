@@ -18,6 +18,9 @@ Ce fichier suit les questions, decisions, experiences, journal et prochaines eta
 - [x] **S8.** Les deux écarts retenus en E005 passent-ils encore le critère à huit vues sur de
   nouveaux tirages en oblique ? Seul le plus grand écart passe (E007).
 
+- [ ] **S9.** Le nombre de mesures transmis au réseau explique-t-il la baisse de sensibilité
+  aux finitions de rugosités 0,50 et 0,70 à huit vues ? Voir E008.
+
 ## Decisions
 
 | Date | Decision | Raison |
@@ -36,8 +39,12 @@ Ce fichier suit les questions, decisions, experiences, journal et prochaines eta
 | 2026-12-21 | Isoler l'effet de la rugosité avec des graphes simulés appariés et le réseau V4.5 gelé (E005). Garder les seuils publiés en mode `geo`. | Comparer ruptures et variations continues à bruit et géométrie identiques, sans ajustement sur les scènes du banc. |
 | 2026-12-21 | Garder la file de priorité complète en option dans E006. | Le cas à trois sommets révèle une perte de voisins. La correction peut aussi déclencher des fusions irréversibles sur les scènes déjà évaluées. |
 | 2026-12-21 | Reprendre le solveur d'E005 pour E007 sur de nouvelles graines. | Isoler l'effet de l'orientation sans le confondre avec celui de la file de fusion. |
+| 2026-12-23 | E008 modifie uniquement les entrées de la première inférence du réseau sur une copie des statistiques. | Mesurer son effet en gardant les observations physiques originales pour le solveur et la fusion non locale. |
 
 ## Journal
+
+- **2026-12-23** (Codex, `exp/E008-poids-vues`, départ `0e4a8d5`). Préparation du contrôle
+  des comptages et des angles demandé par le bilan E005. Restent la mesure et l'analyse.
 
 - **2026-12-23** (Codex, `exp/E005-contraste-rugosite`). Reprise après interruption.
   Le bilan et le script d'analyse sont dans `142ee2c`. Intégration de la mise à jour
@@ -475,6 +482,33 @@ encore le critère de 20/24 en verticale. En oblique, le couple 0,20 et 0,30 tom
 tirages et une grille régulière, il serait prématuré d'attribuer une différence
 générale à l'orientation. Il reste à séparer les effets de la discrétisation de la
 frontière, de la pente de la rampe et de la répartition des reflets (S7).
+
+### E008 - Nombre de mesures et diversité des vues
+
+**Question fixée le 2026-12-23 avant exécution.** Sur le couple 0,50 et 0,70, la
+baisse du score de frontière observée en E005 vient-elle de l'échelle des comptages
+et des précisions fournis au réseau lorsque l'on ajoute des vues ?
+
+Comparer les mêmes 24 graines qu'E005, les trois profils (marche, rampe, témoin
+constant à 0,50) et le même réseau V4.5 gelé. Une vue de face (F), huit vues distinctes
+(V) et huit répétitions de face à bruit de capteur et ombres renouvelés (R). Pour
+chaque profil, tester aussi V et R ramenés au total de F, et F porté au total de V.
+Le total est la somme sur le graphe des comptes saturés et non saturés. Multiplier
+les comptes, les précisions angulaires et les poids chromatiques par le même rapport.
+Les moyennes, masques de présence angulaire, proportions de saturation et poids des
+régions sont conservés. Les valeurs obtenues sont des effectifs simulés. L'inférence
+locale les reçoit, le solveur garde les mesures originales. Tous les seuils locaux
+et globaux sont fixés à 0,248 pour isoler l'effet des entrées.
+
+**Critères.** Retenir une contribution importante du poids des mesures si le score
+moyen du réseau sur la frontière remonte d'au moins 0,10 sur V ramené à F et baisse
+d'au moins 0,10 sur F porté à V, par rapport aux références respectives. Pour poursuivre
+vers une variante utilisable, exiger au moins 6 succès appariés supplémentaires sur
+24 pour V ramené à F, avec au plus une rampe et un témoin constant découpés. La réussite
+appariée suit E005. R sert à contrôler l'effet de la répétition à direction fixe.
+
+**Budget.** 216 simulations de graphes, 432 segmentations, processeur local à deux
+fils, 15 minutes au maximum pour la campagne. Aucun calcul distant.
 
 ## Bibliographie
 
