@@ -39,6 +39,19 @@ Ce fichier suit les questions, decisions, experiences, journal et prochaines eta
 
 ## Journal
 
+- **2026-12-23** (Codex, `exp/E005-contraste-rugosite`). Reprise après interruption.
+  Le bilan et le script d'analyse sont dans `142ee2c`. Intégration de la mise à jour
+  `cd06b2c` de la méthode. Le tableau de `PROJET.md` inclut désormais cette piste.
+  Vérification de la comparaison E005 et E006 sur les rapports conservés. Les 15 tests
+  de la méthode, les 38 tests des données et les 3 tests du banc passent. Restent S7
+  et la validation de la file complète hors simulation.
+
+  La nouvelle règle de budget préalable est arrivée sur cette branche après les mesures.
+  Les protocoles fixaient le nombre de tirages et de configurations, sans plafond horaire.
+  Les campagnes ont exécuté 864, 864 et 336 segmentations sur processeur local, sans
+  entraînement ni calcul sur le cluster. E006 est une comparaison exploratoire à seuils
+  gelés, sans objectif de gain chiffré fixé pour remplacer le solveur.
+
 - **2026-12-22** (Codex, `exp/E005-contraste-rugosite`). Exécution d'E007 et vérification
   des rapports locaux. Ajout de `outils/comparer_files.py` pour reproduire le bilan E006.
   Les quinze tests passent. Une seconde exécution de la première graine de chaque expérience
