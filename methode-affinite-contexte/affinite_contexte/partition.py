@@ -158,8 +158,8 @@ def partitionner(zs, masque, decalage=DECALAGE, prepare=None):
     return nettoyer(M.argmax(1).cpu().numpy(), masque), confiance
 
 
-def nettoyer(etiquettes, masque):
-    """Rattache les îlots de moins de quelques cellules au matériau qui les entoure."""
+def absorber(etiquettes, masque):
+    """Rattache les îlots de moins de quelques cellules au matériau qui les entoure. Les numéros ne changent pas."""
     m = np.asarray(masque.cpu() if torch.is_tensor(masque) else masque) > 0
     carte = np.full(m.shape, -1)
     carte[m] = etiquettes
@@ -178,4 +178,9 @@ def nettoyer(etiquettes, masque):
             break
         _, (i, j) = ndimage.distance_transform_edt(~sources, return_indices=True)
         carte = np.where(ilots, carte[i, j], carte)
-    return np.unique(carte[m], return_inverse=True)[1]
+    return carte[m]
+
+
+def nettoyer(etiquettes, masque):
+    """`absorber`, puis numéros de 0 à K-1."""
+    return np.unique(absorber(etiquettes, masque), return_inverse=True)[1]

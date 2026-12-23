@@ -2,6 +2,7 @@
 
 import argparse
 import copy
+import hashlib
 import json
 import math
 import os
@@ -152,8 +153,8 @@ def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserv
     etat = sortie / "etat.pt"
     avant = torch.load(etat, map_location=dev, weights_only=False) if etat.exists() else None
     deja = avant["minutes"] if avant else 0.0
-    if deja >= minutes:
-        return avant.get("decalage")
+    if deja >= minutes and "decalage" in avant:
+        return avant["decalage"]
     lance = time.time()
     debut = lance - 60 * deja  # minutes déjà faites par les tâches précédentes
     alea = random.Random(graine + int(1000 * deja) + 7717 * rang)
@@ -268,6 +269,7 @@ def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserv
             sauver(fait)
             if rang == 0:
                 noter(pas=pas, **evaluer(ema, validation)[0.0])
+    sauver(minutes)  # une coupure pendant le réglage ne perd rien : la relance ne refait que lui
     del decors, validation, recentes
     if rang:
         return None
@@ -281,6 +283,15 @@ class Ensemble(list):
     """Un ou plusieurs réseaux dont on moyenne les log-cotes, avec leurs réglages communs."""
 
     regle, decalage = "brut", 0.0
+
+
+def empreinte(chemin):
+    """Empreinte des poids seuls : elle ne change pas quand on recale le décalage."""
+    etat, h = torch.load(chemin, map_location="cpu", weights_only=False), hashlib.sha256()
+    for m in etat.get("membres", [etat]):
+        for k in sorted(m["ema"]):
+            h.update(k.encode() + m["ema"][k].float().numpy().tobytes())
+    return h.hexdigest()[:12]
 
 
 def charger_reseau(chemin, appareil="cpu"):

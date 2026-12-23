@@ -48,7 +48,7 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 | 2026-12-22 | Loi de K retirée. Partition cherchée par déplacements, scissions et fusions sur la somme des log-cotes | E003 réfutée, et l'ancienne recherche perdait les petites classes |
 | 2026-12-22 | Rebonds lus dans les images au point touché, et retirés avant l'analyse du reflet | E007. Un albédo moyen se trompe près d'une surface claire |
 | 2026-12-22 | Décalage des log-cotes calé sur `rock` et les deux sphères, plus petite valeur qui les laisse entiers et les sépare entre elles | Règle hors banc, fixée avant de voir les scores |
-| 2026-12-22 | Poids retenus : t09 | Règles d'E010, d'E011 et d'E012. t10 perd `s12`, la moyenne n'apporte rien de net, t11 ne se cale pas |
+| 2026-12-22 | Poids retenus : t09 | Règles d'E010, d'E011 et d'E012. t10 perd `s12`, la moyenne n'apporte rien de net, t11 n'a pas été noté (rejeté par un critère de calage trop strict, voir E012) |
 | 2026-12-22 | La vérité ne quitte pas le PC : cartes prédites sur Modal, notées en local | Aucune fuite possible pendant la prédiction |
 
 ## Expériences
@@ -284,7 +284,8 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 - **Correction du 2026-12-22** : « les deux sphères ne se séparent plus » était faux. Le calage exigeait qu'aucune
   cellule ne soit partagée, et 29 cellules sur 60 299 étaient mal rangées. Le critère est maintenant celui de l'audit
   (deux groupes, ARI d'au moins 0,99 entre groupes et sphères). Avec lui, t11 se cale à 2,0. L'hypothèse reste réfutée,
-  mais t11 n'aurait pas dû être rejeté par le calage. Les décalages de t09 et t10 ne changent pas.
+  mais t11 n'aurait pas dû être rejeté par le calage. Sa porte complète n'a jamais été passée, donc sa comparaison à t09
+  reste ouverte. Les décalages de t09 et t10 ne changent pas.
 
 ### E013. Second étage : fusionner des régions sur preuves cumulées
 
@@ -308,8 +309,8 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 
 ### E014. Moyenne des poids de t10 et t11
 
-- **Constat** : t10 garde `rock` à la pose 40 en un seul matériau dès un décalage de 1,0, mais coupe la sphère mate. t11
-  fait l'inverse. Les deux partent de t09, donc leurs poids peuvent se moyenner sans allonger la prédiction. La zone
+- **Constat** : t10 garde `rock` à la pose 40 en un seul matériau dès un décalage de 1,0 (lecture à quatre essais, 1,25 au
+  calage à huit essais), mais coupe la sphère mate. t11 fait l'inverse. Les deux partent de t09, donc leurs poids peuvent se moyenner sans allonger la prédiction. La zone
   isolée sur `rock` est un vrai coin plus luisant de la pierre, pas une erreur de mesure.
 - **Hypothèse** : la moyenne satisfait tous les objets de calibration avec un décalage plus bas que 1,5, ce qui préserve
   mieux les petits matériaux.
@@ -319,6 +320,9 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 - **Coût** : nul, tout sur le PC.
 - **Commandes** : moyenne des clés `ema` des deux fichiers de poids, puis `python -m affinite_contexte.reglage ... --caler
   brut` et `python -m affinite_contexte.prediction ... --porte complet`, sur processeur.
+- **Critère changé en cours d'expérience** : le calage exigeait d'abord qu'aucune cellule ne soit partagée entre les deux
+  sphères. Avec ce critère, (t10, t11) échouait déjà à 1,5 et au-delà, et (t09, t10, t11) à tous les décalages. Il a été
+  ramené à celui de l'audit (voir la correction d'E012), avant toute lecture du banc.
 - **Résultat** (`resultats/t10_t11_poids.json`) : les deux moyennes se calent à 1,5. (t10, t11) est retenue pour la porte,
   sa perte simulée étant un peu plus basse (0,317 contre 0,322 sur 16 scènes).
 
@@ -342,9 +346,10 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 
 - **Cadre** : le propriétaire du projet a autorisé le 2026-12-22 l'usage du compte Modal `xelema`, 10 $ au plus. Cela
   lève pour ce compte la règle de départ, qui limitait le travail à un seul compte.
-- **Constat** : la perte baisse encore à chaque prolongement (0,345 pour t09, 0,330 pour t10, environ 0,31 pour t11), et
-  l'erreur sur le bol diminue avec elle (log-cote moyenne de +1,8 puis +1,0).
-- **Changements** : départ du meilleur point connu en simulation, simulateur d'E012 inchangé, et deux ajouts.
+- **Constat au lancement** : la perte semblait baisser à chaque prolongement (0,345 pour t09, 0,330 pour t10, environ 0,31
+  pour t11), et l'erreur sur le bol diminuait (log-cote moyenne de +1,8 puis +1,0). **Corrigé depuis** : ces pertes
+  étaient lues sur des scènes différentes. Sur les 40 mêmes scènes, elle était plate de t09 à t11 (tableau ci-dessous).
+- **Changements** : départ de la moyenne (t10, t11), qui a vu les deux dernières corrections du simulateur, simulateur d'E012 inchangé, et deux ajouts.
   - Chaque pas revoit 8 scènes récentes sous une autre symétrie, en plus des 8 nouvelles. La simulation prend les deux
     tiers du temps, donc une scène revue coûte moitié moins.
   - Une perte sur la log-cote moyenne entre morceaux purs de surface, de poids 0,5. C'est la quantité que la partition
@@ -353,12 +358,28 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 - **Règle fixée d'avance** : même règle d'adoption qu'E014, face au meilleur des deux entre t09 et le résultat d'E014.
 - **Budget** : 225 minutes de L40S, environ 8,7 $. Relevé avant lancement : 22,29 $ déjà consommés sur ce compte par
   d'autres travaux, donc arrêt au plus tard à 32,29 $. Calage et porte complète sur le PC.
-- **Résultat** : à venir.
+- **Commande** : `python modal_app.py t12 '{"minutes":225,"reserve":400,"eval_toutes":25,"depart":"t10_t11","graine":12,
+  "lr":0.0004,"n_val":40,"n_regle":6,"rejeu":8,"regions":0.5}' ''`, code au commit `3a62510`.
+- **Résultat en simulation** (19 505 pas de 16 scènes, 8,84 $), sur 40 scènes fixes jamais vues :
+
+  | | perte | perte entre régions | ARI, huit vues | ARI, une vue |
+  |---|---|---|---|---|
+  | t09 | 0,300 | 0,193 | 0,838 | 0,795 |
+  | t10 (45 min) | 0,303 | 0,192 | 0,807 | 0,791 |
+  | t11 (36 min) | 0,296 | 0,194 | 0,810 | 0,800 |
+  | t12 (225 min) | **0,220** | **0,126** | **0,891** | 0,803 |
+
+  Un affinage court ne change rien, un entraînement long fait baisser la perte d'un quart. En vue unique, l'ARI ne bouge
+  presque plus : l'information manque dans l'image.
+- **Calage** : 2,75 à une pose, contre 1,5 pour t09. Les deux sphères tiennent dès 0,5, mais `rock` se coupe davantage aux
+  poses 40 et 60. Le réseau est plus sûr de lui, y compris sur des effets réels que le simulateur ne montre pas (E017).
+- **Résultat sur le banc** : à venir.
 
 ### E016. Une seule partition pour toutes les poses
 
 - **Constat** : chaque pose est partitionnée seule, alors que deux poses voisines partagent 75 à 90 % de leur surface.
-  `rock` n'est coupé qu'à la pose 40, sur un coin vu de biais, et c'est lui qui impose le décalage. Au point
+  Avec la moyenne (t10, t11), `rock` n'est coupé qu'à la pose 40, sur un coin vu de biais, et c'est lui qui impose le
+  décalage. Avec t09, la sphère mate et `rock` à la pose 60 le bloquent aussi. Au point
   intermédiaire de t12, `s07_bol` se sépare aux poses 0 et 20 mais pas aux poses 40 et 60.
 - **Méthode** (`fusion.py`) : le réseau lit chaque pose comme avant. La log-cote de deux points de surface est la moyenne
   de celles des poses qui les voient tous les deux. Une seule partition est cherchée sur la surface, puis reportée dans
@@ -373,6 +394,30 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 - **À dire avec les chiffres** : ce mode lit 7 poses de référence et leurs voisines, donc plus de 8 vues. Les scores à une
   pose restent donnés à côté, et ce sont eux qui se comparent aux autres méthodes.
 - **Coût** : nul, tout sur le PC.
+- **Mise au point, sur les sphères et `rock` seulement** (2026-12-23, après l'écriture de la règle) : une vue de face pèse
+  plus qu'une vue rasante (carré du cosinus), une cellule vue à plus de 78° par toutes les poses ne peut pas fonder un
+  matériau, et deux points jamais vus ensemble se comparent à travers ceux qui leur ressemblent.
+- **Premier essai, avec t09** : **hypothèse réfutée**. Décalage de 1,25 au lieu de 1,5 (0,5 de baisse exigé). ARI de
+  `banc_poses` de 0,755 contre 0,748 (0,03 de gain exigé), K exact 33 dans les deux cas. `s03` passe à 7 poses justes sur
+  7 et `s05` aussi, mais `s04` perd la pose 40. `s07_bol` reste à zéro, `moka_pot` à 0,358.
+- **Défaut trouvé ensuite par relecture** : après nettoyage, les numéros de groupe pouvaient se décaler d'une pose à
+  l'autre, donc le K compté au calage pouvait être trop grand. Corrigé et testé (`tests/test_fusion.py`), avec une densité
+  d'appuis égale à celle d'une pose. Les chiffres de ce premier essai viennent du code d'avant la correction.
+- **Second essai, avec le code corrigé et t12 ou son affinage** : décidé après cet échec, donc à lire comme tel. À venir.
+
+### E017. Deux effets réels absents du simulateur
+
+- **Constat, sur `rock` seulement** : t12 isole deux zones de la pierre. L'une est une auréole un peu plus luisante (0,15
+  contre 0,10 au profil vers 13°). L'autre est le bas de la pierre, où le reflet mesuré est nul ou négatif. Le simulateur
+  n'a ni l'un ni l'autre : aucune zone d'une même matière n'y change d'intensité de reflet, et le support n'y renvoie
+  aucune lumière. Que le bas de `rock` soit dû au support est une supposition, pas une mesure.
+- **Changements** : dans 60 % des scènes, un support gris (albédo de 0,02 à 0,6) renvoie la lumière des LED sur l'objet,
+  sans que les descripteurs le sachent, comme en réel. Dans 40 % des scènes, 1 à 3 auréoles changent l'intensité du reflet
+  de 45 % au plus et la rugosité de 15 % au plus, sous le seuil où deux matériaux sont jugés distincts.
+- **Hypothèse** : le décalage calé à une pose descend à 1,5 ou moins, avec les deux sphères toujours séparées.
+- **Règle fixée d'avance** : si l'hypothèse tient, t13 passe la porte complète et remplace le réseau retenu selon la règle
+  d'E012. Sinon, il est abandonné sans être noté.
+- **Budget** : 22 minutes de L40S, environ 0,95 $, soit 9,8 $ en tout sur les 10 $ autorisés.
 - **Résultat** : à venir.
 
 ## Pièges relevés

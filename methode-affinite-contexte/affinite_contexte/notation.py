@@ -28,9 +28,12 @@ def verite(objet, pose, sous_verre=False):
     return None
 
 
-def noter(dossier, objet, pose=0, vues=8, recoloration=None, sous_verre=False):
+def noter(dossier, objet, pose=0, vues=8, recoloration=None, sous_verre=False, fusion=None):
+    """`fusion` : dossier de cartes tirées de plusieurs poses, préférées à celles du premier dossier quand elles existent."""
     nom, v = cas(objet, pose, vues, recoloration)
     chemin = Path(dossier) / f"{nom}__v{v}.npz"
+    if fusion and (Path(fusion) / chemin.name).exists():
+        chemin = Path(fusion) / chemin.name
     if not chemin.exists():
         return None
     with np.load(chemin) as z:
@@ -48,10 +51,10 @@ def noter(dossier, objet, pose=0, vues=8, recoloration=None, sous_verre=False):
             "miou": miou_hongrois(a, b)[0], "f1": f["f1"], "couverture": float((p[dedans] > 0).mean())}
 
 
-def tableau(dossier):
+def tableau(dossier, fusion=None):
     """Tous les critères du projet, calculés sur les cartes présentes."""
     s = {}
-    lire = lambda *a, **k: noter(dossier, *a, **k)
+    lire = lambda *a, **k: noter(dossier, *a, fusion=fusion, **k)
     moy = lambda x, c: float(np.mean([l[c] for l in x])) if x and all(x) else None
     s["homogenes"] = {o: lire(o) for o in HOMOGENES}
     s["recoloration"] = {}
@@ -112,10 +115,16 @@ def imprimer(s):
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("dossier", type=Path)
+    p.add_argument("--fusion", type=Path, help="cartes à plusieurs poses, prises à la place des autres là où elles existent")
     a = p.parse_args()
     origine = verifier_origine(a.dossier)
+    if a.fusion:
+        autre = verifier_origine(a.fusion)
+        if json.loads(autre)["poids"] != json.loads(origine)["poids"]:
+            raise RuntimeError(f"poids différents : {origine} et {autre}")
+        origine += " + " + autre
     print(origine)
-    s = tableau(a.dossier)
+    s = tableau(a.dossier, a.fusion)
     s["origine"] = origine
     imprimer({k: v for k, v in s.items() if k != "origine"})
-    (a.dossier / "scores.json").write_text(json.dumps(s, indent=1, default=float), encoding="utf-8")
+    ((a.fusion or a.dossier) / "scores.json").write_text(json.dumps(s, indent=1, default=float), encoding="utf-8")

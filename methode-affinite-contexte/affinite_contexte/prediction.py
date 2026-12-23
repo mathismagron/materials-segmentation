@@ -1,7 +1,6 @@
 """Carte de matériaux d'un cache, sous garde : aucune lecture de `verite/` n'est possible ici."""
 
 import argparse
-import hashlib
 import json
 import time
 from pathlib import Path
@@ -10,7 +9,7 @@ import numpy as np
 import torch
 
 from .descripteurs import depuis_cache
-from .entrainement import charger_reseau
+from .entrainement import charger_reseau, empreinte
 from .garde import GARDE_VERITE
 from .modele import cote_a_cote
 from .partition import partitionner
@@ -53,7 +52,7 @@ def principal(poids, caches, sortie, cas, essais=8, regle=None):
     sortie.mkdir(parents=True, exist_ok=True)
     reseau = charger_reseau(poids, dev)
     reseau.regle = regle or reseau.regle
-    origine = {"poids": hashlib.sha256(Path(poids).read_bytes()).hexdigest()[:12], "regle": reseau.regle,
+    origine = {"poids": empreinte(poids), "regle": reseau.regle,
                "decalage": reseau.decalage, "essais": essais}
     bilan = {}
     for nom, vues in cas:
