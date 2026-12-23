@@ -17,8 +17,8 @@ leur téléchargement sont décrits dans `docs/donnees-partagees.md`.
 Le dépôt sépare le socle du projet et les méthodes.
 
 - **Le socle**, sur `main`, à la racine. C'est ce qui est acté et commun à toutes les méthodes. Il change rarement.
-  - `PROJET.md` : problématique, entrées, sortie, définition d'un matériau, données, évaluation, décisions actées,
-    points encore ouverts. Il fait foi.
+  - `PROJET.md` : problématique, entrées, sortie, définition d'un matériau, données, évaluation, points encore
+    ouverts. Il fait foi. L'historique des décisions est dans `docs/decisions.md`.
   - `AGENTS.md` : règles de travail communes, pour les membres du groupe et les agents (branches, commits, mise à
     jour de la doc).
   - `docs/` : documentation commune (données MARTINE, partage des données, banc de synthèse, annotation des objets
@@ -29,9 +29,7 @@ Le dépôt sépare le socle du projet et les méthodes.
   (`TRACKER.md`), ses documents et son code. Une méthode rejoint `main` par une demande de fusion qui n'apporte que
   son dossier.
 
-| Méthode | Branche | Dossier | État |
-|---|---|---|---|
-| Ajustement physique | `methode/ajustement-physique` | `methode-ajustement-physique/` | En cours, non validée par les encadrants |
+La liste des méthodes et leur état sont dans `PROJET.md` (« Méthodes »).
 
 Tant qu'une méthode n'est pas fusionnée dans `main`, son dossier ne se trouve que sur sa branche.
 
