@@ -1,7 +1,6 @@
 """Carte de matériaux d'un cache, sous garde : aucune lecture de `verite/` n'est possible ici."""
 
 import argparse
-import hashlib
 import json
 import time
 from pathlib import Path
@@ -10,7 +9,7 @@ import numpy as np
 import torch
 
 from .descripteurs import depuis_cache
-from .entrainement import charger_reseau
+from .entrainement import charger_reseau, empreinte
 from .garde import GARDE_VERITE
 from .modele import cote_a_cote
 from .partition import partitionner
@@ -30,8 +29,8 @@ def image_entiere(chemin, etiquettes):
 
 def predire(reseau, chemin, vues, appareil, essais=8):
     with GARDE_VERITE:
-        zs, masque = lire(reseau, depuis_cache(chemin, vues, appareil), reseau.regle, essais)
-        e, confiance = partitionner(zs, masque, reseau.decalage)
+        zs, masque, fiable = lire(reseau, depuis_cache(chemin, vues, appareil), reseau.regle, essais)
+        e, confiance = partitionner(zs, masque, reseau.decalage, fiable=fiable)
         carte = image_entiere(chemin, e)
     return carte, e, confiance
 
@@ -41,8 +40,8 @@ def predire_paire(reseau, chemins, appareil, essais=8):
     with GARDE_VERITE:
         lots = [depuis_cache(c, None, appareil) for c in chemins]
         paires = [cote_a_cote(lots, gris) for gris in LECTURES[reseau.regle]]
-        zs, masque = lire(reseau, None, reseau.regle, essais, [r for r, _ in paires])
-        e, _ = partitionner(zs, masque, reseau.decalage)
+        zs, masque, fiable = lire(reseau, None, reseau.regle, essais, [r for r, _ in paires])
+        e, _ = partitionner(zs, masque, reseau.decalage, fiable=fiable)
         objet = paires[0][1]
     return e, objet.cpu().numpy()
 
@@ -53,8 +52,8 @@ def principal(poids, caches, sortie, cas, essais=8, regle=None):
     sortie.mkdir(parents=True, exist_ok=True)
     reseau = charger_reseau(poids, dev)
     reseau.regle = regle or reseau.regle
-    origine = {"poids": hashlib.sha256(Path(poids).read_bytes()).hexdigest()[:12], "regle": reseau.regle,
-               "decalage": reseau.decalage, "essais": essais}
+    origine = {"poids": empreinte(poids), "regle": reseau.regle,
+               "decalage": reseau.decalage, "essais": essais, "aretes": reseau.aretes}
     bilan = {}
     for nom, vues in cas:
         t = time.time()
@@ -85,5 +84,7 @@ if __name__ == "__main__":
     p.add_argument("--porte", choices=["rapide", "complet"], default="rapide")
     p.add_argument("--essais", type=int, default=8)
     p.add_argument("--regle", choices=list(LECTURES), help="lecture des images, par défaut celle réglée avec les poids")
+    p.add_argument("--part", default="0/1", help="i/n : ne calcule que la part i sur n, pour répartir la porte")
     a = p.parse_args()
-    principal(a.poids, a.caches, a.sortie, getattr(plan, a.porte)(), a.essais, a.regle)
+    i, n = map(int, a.part.split("/"))
+    principal(a.poids, a.caches, a.sortie, getattr(plan, a.porte)()[i::n], a.essais, a.regle)

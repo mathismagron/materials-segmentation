@@ -48,7 +48,9 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 | 2026-12-22 | Loi de K retirée. Partition cherchée par déplacements, scissions et fusions sur la somme des log-cotes | E003 réfutée, et l'ancienne recherche perdait les petites classes |
 | 2026-12-22 | Rebonds lus dans les images au point touché, et retirés avant l'analyse du reflet | E007. Un albédo moyen se trompe près d'une surface claire |
 | 2026-12-22 | Décalage des log-cotes calé sur `rock` et les deux sphères, plus petite valeur qui les laisse entiers et les sépare entre elles | Règle hors banc, fixée avant de voir les scores |
-| 2026-12-22 | Poids retenus : t09 | Règles d'E010, d'E011 et d'E012. t10 perd `s12`, la moyenne n'apporte rien de net, t11 ne se cale pas |
+| 2026-12-22 | Poids retenus : t09 | Règles d'E010, d'E011 et d'E012. t10 perd `s12`, la moyenne n'apporte rien de net, t11 n'a pas été noté (rejeté par un critère de calage trop strict, voir E012) |
+| 2026-12-23 | Poids retenus : toujours t09 | Règles d'E014 à E019. La moyenne de t09 et t13 est meilleure en moyenne, mais perd `lego` et les gains d'`exr_v1` |
+| 2026-12-23 | Le simulateur garde le support qui renvoie la lumière et les auréoles | E017. Le décalage calé passe de 2,75 à 0,75 |
 | 2026-12-22 | La vérité ne quitte pas le PC : cartes prédites sur Modal, notées en local | Aucune fuite possible pendant la prédiction |
 
 ## Expériences
@@ -281,6 +283,238 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
   0,5 et 3 ne satisfait tous les objets de calibration.
 - **Conclusion** : la couture est apprise, mais **l'hypothèse sur le décalage est réfutée**. t11 est rejeté par la règle
   de calage, sans passer la porte complète. t09 reste retenu.
+- **Correction du 2026-12-22** : « les deux sphères ne se séparent plus » était faux. Le calage exigeait qu'aucune
+  cellule ne soit partagée, et 29 cellules sur 60 299 étaient mal rangées. Le critère est maintenant celui de l'audit
+  (deux groupes, ARI d'au moins 0,99 entre groupes et sphères). Avec lui, t11 se cale à 2,0. L'hypothèse reste réfutée,
+  mais t11 n'aurait pas dû être rejeté par le calage. Sa porte complète n'a jamais été passée, donc sa comparaison à t09
+  reste ouverte. Les décalages de t09 et t10 ne changent pas.
+
+### E013. Second étage : fusionner des régions sur preuves cumulées
+
+- **Constat** : sur `s07_bol`, intérieur et extérieur diffèrent nettement en moyenne sur des milliers de cellules
+  (E009), mais le réseau note des paires de cellules et n'accumule pas cette preuve. En simulation (24 scènes),
+  sur-découper avec un décalage de −2 donne 12,5 régions en moyenne, et leur fusion parfaite vaudrait 0,823 d'ARI,
+  contre 0,738 pour la partition actuelle.
+- **Hypothèse** : un petit second étage, qui lit des moyennes et des erreurs types par région et corrige la log-cote
+  moyenne entre régions, récupère une partie de cet écart. Appris sur processeur, en simulation seulement, à coût nul.
+- **Règle fixée d'avance, étape 1** : sur des scènes simulées jamais vues, l'ARI doit gagner au moins 0,02 sans perdre
+  de K exact. Sinon la piste est abandonnée sans toucher au banc.
+- **Étape 2** : calage sur `rock` et les sphères, puis une seule porte complète. Adoptée si aucun critère atteint du
+  bilan n'est perdu et si `banc_poses` et la moyenne réaliste ne baissent pas.
+- **Commandes** : `python -m affinite_contexte.regions generer runs/final/poids.pt runs/regions <graine> 500` en cinq
+  processus, puis `... apprendre runs/regions runs/arbitre.pt --epoques 10`. Code au commit `9745892`, retiré ensuite.
+- **Résultat** (860 scènes simulées, dont 570 pour apprendre, 86 pour choisir et 172 pour juger) : ARI de **0,759** avec
+  le second étage contre **0,786** sans, K exact 0,663 contre 0,645. Avec plus d'époques, la perte d'apprentissage
+  baisse mais l'ARI de validation ne remonte pas.
+- **Conclusion** : **hypothèse réfutée** à cette échelle, piste abandonnée à l'étape 1 sans toucher au banc. Le petit
+  réseau apprend par cœur quelques centaines de scènes. La même idée est reprise en E015 dans la perte du réseau
+  principal, qui voit une infinité de scènes.
+
+### E014. Moyenne des poids de t10 et t11
+
+- **Constat** : t10 garde `rock` à la pose 40 en un seul matériau dès un décalage de 1,0 (lecture à quatre essais, 1,25
+  au calage à huit essais), mais coupe la sphère mate. t11 fait l'inverse. Les deux partent de t09, donc leurs poids
+  peuvent se moyenner sans allonger la prédiction. La zone isolée sur `rock` est un vrai coin plus luisant de la pierre,
+  pas une erreur de mesure.
+- **Hypothèse** : la moyenne satisfait tous les objets de calibration avec un décalage plus bas que 1,5, ce qui préserve
+  mieux les petits matériaux.
+- **Règle fixée d'avance** : le candidat est choisi sans le banc, au décalage calé le plus bas entre (t10, t11) et
+  (t09, t10, t11). Il passe une seule porte complète. Adopté si aucun critère atteint du bilan n'est perdu, et si l'ARI
+  de `banc_poses` et le mSym des scènes réalistes sont au moins égaux à ceux de t09.
+- **Coût** : nul, tout sur le PC.
+- **Commandes** : moyenne des clés `ema` des deux fichiers de poids, puis `python -m affinite_contexte.reglage ...
+  --caler brut` et `python -m affinite_contexte.prediction ... --porte complet`, sur processeur.
+- **Critère changé en cours d'expérience** : le calage exigeait d'abord qu'aucune cellule ne soit partagée entre les
+  deux sphères. Avec ce critère, (t10, t11) échouait déjà à 1,5 et au-delà, et (t09, t10, t11) à tous les décalages. Il
+  a été ramené à celui de l'audit (voir la correction d'E012), avant toute lecture du banc.
+- **Résultat** (`resultats/t10_t11_poids.json`) : les deux moyennes se calent à 1,5. (t10, t11) est retenue pour la
+  porte, sa perte simulée étant un peu plus basse (0,317 contre 0,322 sur 16 scènes).
+
+  | | t09 | moyenne des poids |
+  |---|---|---|
+  | `s09` à `s15`, huit vues : ARI, mSym | 0,7847, 0,6109 | 0,7881, 0,6106 |
+  | `s09` à `s15`, vue unique : ARI | 0,738 | 0,760 |
+  | `banc_poses` : ARI, mSym, K exact | 0,748, 0,823, 33 | 0,749, 0,824, 33 |
+  | `moka_pot`, 7 poses : ARI | 0,374 | 0,497 |
+  | Témoins homogènes à K = 1 | 22 sur 26 | 24 sur 26 |
+  | `lego` : ARI | 0,883 | 0,931 |
+  | Vue unique en d8 : ARI | 0,487 | 0,408 |
+  | `sneakers` : ARI | 0,281 | 0,236 |
+  | `exr_v1`, transformation forte (`s03`, `s15`) | 0,241 et 0,098 | 0,222 et 0,084 |
+
+- **Conclusion** : **hypothèse réfutée**, le décalage reste à 1,5. La moyenne est un peu meilleure sur la plupart des
+  lignes, mais son mSym réaliste est plus bas de 0,0003, donc la règle fixée d'avance garde **t09**. `s07_bol` reste à
+  zéro aux 7 poses. La moyenne sert de point de départ à E015.
+
+### E015. Entraînement long sur le second compte
+
+- **Cadre** : le propriétaire du projet a autorisé le 2026-12-22 l'usage du compte Modal `xelema`, 10 $ au plus. Cela
+  lève pour ce compte la règle de départ, qui limitait le travail à un seul compte.
+- **Constat au lancement** : la perte semblait baisser à chaque prolongement (0,345 pour t09, 0,330 pour t10, environ
+  0,31 pour t11), et l'erreur sur le bol diminuait (log-cote moyenne de +1,8 puis +1,0). **Corrigé depuis** : ces pertes
+  étaient lues sur des scènes différentes. Sur les 40 mêmes scènes, elle était plate de t09 à t11 (tableau ci-dessous).
+- **Changements** : départ de la moyenne (t10, t11), qui a vu les deux dernières corrections du simulateur, simulateur
+  d'E012 inchangé, et deux ajouts.
+  - Chaque pas revoit 8 scènes récentes sous une autre symétrie, en plus des 8 nouvelles. La simulation prend les deux
+    tiers du temps, donc une scène revue coûte moitié moins.
+  - Une perte sur la log-cote moyenne entre morceaux purs de surface, de poids 0,5. C'est la quantité que la partition
+    compare à zéro pour réunir deux groupes.
+- **Hypothèse** : `s07_bol` se sépare enfin à la plupart des poses, et l'ARI de `banc_poses` dépasse 0,85.
+- **Règle fixée d'avance** : même règle d'adoption qu'E014, face au meilleur des deux entre t09 et le résultat d'E014.
+- **Budget** : 225 minutes de L40S, environ 8,7 $. Relevé avant lancement : 22,29 $ déjà consommés sur ce compte par
+  d'autres travaux, donc arrêt au plus tard à 32,29 $. Calage et porte complète sur le PC.
+- **Commande** : `python modal_app.py t12 '{"minutes":225,"reserve":400,"eval_toutes":25,"depart":"t10_t11","graine":12,
+  "lr":0.0004,"n_val":40,"n_regle":6,"rejeu":8,"regions":0.5}' ''`, code au commit `3a62510`.
+- **Résultat en simulation** (19 505 pas de 16 scènes, 8,88 $), sur 40 scènes fixes jamais vues, dont 21 à huit vues et
+  7 à une vue ont plusieurs matériaux :
+
+  | | perte | perte entre régions | ARI huit vues, décalage 0,5 | ARI huit vues, décalage calé | ARI une vue, décalage 0,5 |
+  |---|---|---|---|---|---|
+  | t09 | 0,300 | 0,193 | 0,838 | 0,807 (1,5) | 0,795 |
+  | t10 (45 min) | 0,303 | 0,192 | 0,807 | non mesuré (2,0) | 0,791 |
+  | t11 (36 min) | 0,296 | 0,194 | 0,810 | non mesuré (2,0) | 0,800 |
+  | t12 (225 min) | **0,220** | **0,126** | **0,891** | 0,808 (2,75) | 0,803 |
+  | t13 (E017) | 0,240 | 0,136 | 0,877 | **0,875** (0,75) | 0,797 |
+
+  Un affinage court ne change pas la perte, un entraînement long la baisse d'un quart. Mais **au décalage calé, t12
+  n'est pas meilleur que t09**, même en simulation : son décalage de 2,75 efface le gain. t13, au même ordre de perte,
+  le garde. En vue unique, six scènes sur sept sont déjà presque justes, et la même échoue avec tous les réseaux.
+- **Calage** : 2,75 à une pose, contre 1,5 pour t09. Les deux sphères tiennent dès 0,5, mais `rock` se coupe davantage
+  aux poses 40 et 60. Le réseau est plus sûr de lui, y compris sur des effets réels que le simulateur ne montre pas
+  (E017).
+- **Résultat sur le banc** (`resultats/t12.json`, décalage de 2,75) : **hypothèse réfutée**. `s07_bol` reste entier aux
+  7 poses. ARI de `banc_poses` de 0,754 (t09 : 0,748), mais 0,668 sur les scènes réalistes (0,785) et 0,617 en vue
+  unique (0,738). Le décalage élevé fusionne des matériaux entiers, dont les deux plus grands de `s12`. t09 reste
+  retenu.
+- **Leçon** : un entraînement plus long baisse la perte, mais ce gain est perdu au calage tant que le simulateur ignore
+  des effets réels. C'est ce que corrige E017.
+
+### E016. Une seule partition pour toutes les poses
+
+- **Constat** : chaque pose est partitionnée seule, alors que deux poses voisines partagent 75 à 90 % de leur surface.
+  Avec la moyenne (t10, t11), `rock` n'est coupé qu'à la pose 40, sur un coin vu de biais, et c'est lui qui impose le
+  décalage. Avec t09, la sphère mate et `rock` à la pose 60 le bloquent aussi. Au point
+  intermédiaire de t12, `s07_bol` se sépare aux poses 0 et 20 mais pas aux poses 40 et 60.
+- **Méthode** (`fusion.py`) : le réseau lit chaque pose comme avant. La log-cote de deux points de surface est la
+  moyenne de celles des poses qui les voient tous les deux. Une seule partition est cherchée sur la surface, puis
+  reportée dans chaque pose. C'est le palier visé par `PROJET.md` : une segmentation en 3D, cohérente entre les vues.
+- **Hypothèse** : le décalage calé descend d'au moins 0,5, et l'ARI de `banc_poses` gagne au moins 0,03 avec le même
+  réseau, sans perdre de K exact.
+- **Calage** : même critère qu'à une pose, avec `rock` (poses 0, 24, 40, 60) et chaque sphère (poses 0, 5, 10, 15)
+  fusionnés. La paire de sphères reste jugée à la pose 0.
+- **Règle fixée d'avance** : le mode à plusieurs poses est adopté pour les objets photographiés sous plusieurs poses si
+  l'hypothèse tient, sans qu'aucun témoin homogène soit perdu. Les scènes réalistes et la vue unique gardent la lecture
+  à une pose et son décalage.
+- **À dire avec les chiffres** : ce mode lit 7 poses de référence et leurs voisines, donc plus de 8 vues. Les scores à
+  une pose restent donnés à côté, et ce sont eux qui se comparent aux autres méthodes.
+- **Coût** : aucun GPU. PC pour les deux premiers calages, processeurs de `xelemasmurf` ensuite.
+- **Mise au point, sur les sphères et `rock` seulement** (2026-12-23, après l'écriture de la règle) : une vue de face
+  pèse plus qu'une vue rasante (carré du cosinus), une cellule vue à plus de 78° par toutes les poses ne peut pas fonder
+  un matériau, et deux points jamais vus ensemble se comparent à travers ceux qui leur ressemblent.
+- **Premier essai, avec t09** : **hypothèse réfutée**. Décalage de 1,25 au lieu de 1,5 (0,5 de baisse exigé). ARI de
+  `banc_poses` de 0,755 contre 0,748 (0,03 de gain exigé), K exact 33 dans les deux cas. `s03` passe à 7 poses justes
+  sur 7 et `s05` aussi, mais `s04` perd la pose 40. `s07_bol` reste à zéro, `moka_pot` à 0,358.
+- **Défaut trouvé ensuite par relecture** : après nettoyage, les numéros de groupe pouvaient se décaler d'une pose à
+  l'autre, donc le K compté au calage pouvait être trop grand. Corrigé et testé (`tests/test_fusion.py`), avec une
+  densité d'appuis égale à celle d'une pose. Les chiffres de ce premier essai viennent du code d'avant la correction.
+- **Avec t12** : décalage de 1,5 à plusieurs poses contre 2,75 à une pose, avant la correction du code. Non noté.
+- **Second essai, avec le code corrigé et t13** (`resultats/t13_plusieurs_poses.json`), décidé après cet échec :
+  décalage de 0,5 contre 0,75 à une pose. ARI de `banc_poses` de 0,770 contre 0,745, mais K exact de 18 contre 31 sur
+  43 : de petits groupes en trop, sur les bords rasants et les arêtes, se propagent à toutes les poses. `s04` perd ses 4
+  poses justes. **Hypothèse réfutée une seconde fois**, le mode n'est pas adopté.
+- **Troisième essai, avec t09 et le code corrigé** (`resultats/t09_plusieurs_poses.json`), demandé par la règle d'E018 :
+  décalage de 1,75, donc plus haut qu'à une pose. ARI de `banc_poses` de 0,755 contre 0,748, K exact 33 dans les deux
+  cas, `s04` perd la pose 40. **Hypothèse réfutée**, sans l'erreur de code. Le mode reste une option.
+
+### E017. Deux effets réels absents du simulateur
+
+- **Constat, sur `rock` seulement** : t12 isole deux zones de la pierre. L'une est une auréole un peu plus luisante
+  (0,15 contre 0,10 au profil vers 13°). L'autre est le bas de la pierre, où le reflet mesuré est nul ou négatif. Le
+  simulateur n'a ni l'un ni l'autre : aucune zone d'une même matière n'y change d'intensité de reflet, et le support n'y
+  renvoie aucune lumière. Que le bas de `rock` soit dû au support est une supposition, pas une mesure.
+- **Changements** : dans 60 % des scènes, un support gris (albédo de 0,02 à 0,6) renvoie la lumière des LED sur l'objet,
+  sans que les descripteurs le sachent, comme en réel. Dans 40 % des scènes, 1 à 3 auréoles changent l'intensité du
+  reflet de 45 % au plus et la rugosité de 15 % au plus, sous le seuil où deux matériaux sont jugés distincts.
+- **Hypothèse** : le décalage calé à une pose descend à 1,5 ou moins, avec les deux sphères toujours séparées.
+- **Règle fixée d'avance** : si l'hypothèse tient, t13 passe la porte complète et remplace le réseau retenu selon la
+  règle d'E012. Sinon, il est abandonné sans être noté.
+- **Budget** : 22 minutes de L40S, environ 0,95 $, soit 9,8 $ en tout sur les 10 $ autorisés.
+- **Commande** : `python modal_app.py t13
+  '{"minutes":22,"reserve":300,"eval_toutes":10,"depart":"t12","graine":13,"lr":0.0002,
+  "n_val":12,"n_regle":2,"rejeu":8,"regions":0.5}' ''`, code du commit qui prépare cette fiche.
+- **Calage** (1 824 pas, 1,06 $) : **hypothèse confirmée**. Le décalage à une pose passe de 2,75 à **0,75**, le plus bas
+  de tous les réseaux, avec les deux sphères séparées. Tous les objets de calibration tiennent en un seul matériau dès
+  0,5, sauf `rock` à la pose 40.
+- **Résultat sur le banc** (`resultats/t13.json`) :
+
+  | | t09 (1,5) | t12 (2,75) | t13 (0,75) |
+  |---|---|---|---|
+  | `s09` à `s15`, huit vues : ARI, mSym | 0,785, 0,611 | 0,668, 0,555 | 0,772, 0,576 |
+  | `s09` à `s15`, vue unique : ARI | 0,738 | 0,617 | 0,752 |
+  | `banc_poses` : ARI, mSym, K exact | 0,748, 0,823, 33 | 0,754, 0,823, 32 | 0,745, 0,809, 31 |
+  | `moka_pot`, 7 poses : ARI | 0,374 | 0,361 | 0,599 |
+  | Vue unique en d8 : ARI | 0,487 | 0,346 | 0,560 |
+  | `sneakers` : ARI | 0,281 | 0,207 | 0,427 |
+  | `lego` : ARI, K | 0,883, 2 | 0,543, 3 | 0,180, 7 |
+
+- **Conclusion** : l'hypothèse sur le calage est confirmée, mais la règle garde **t09**. t13 perd trois critères
+  atteints : 0,772 sur les scènes réalistes pour 0,78 exigés, `lego` à K = 7, et un écart de 0,050 sur les gains
+  d'`exr_v1` (`s03`). En mieux, il sépare enfin le corps et la poignée de `moka_pot`, et `s03` est à K = 3 à toutes les
+  poses et dans les trois recolorations.
+
+### E018. Une cellule peu fiable ne fonde pas de matériau
+
+- **Constat, sur les cartes du banc** : les groupes en trop de t13 sont des filaments ou des liserés. Arêtes du corps de
+  `moka_pot`, gravures de `s13`, joints entre les briques de `lego`, bas et bords rasants de `s02b` et `s04`. Une
+  cellule y mélange deux orientations.
+- **Changement** (`fiables` dans `partition.py`) : une cellule à moins de 12° près d'une arête du maillage lissé, au
+  bord de la silhouette ou vue à plus de 78° reçoit une étiquette, mais ne sert pas d'appui à la partition. Seule la
+  géométrie compte. Même règle à une et à plusieurs poses.
+- **En simulation** (40 scènes, t13, seuil de 8°) : neutre, ARI de 0,874 contre 0,875. Donner à ces cellules l'étiquette
+  du voisin est nuisible (0,846) et n'est pas retenu. Le gain attendu n'est donc suggéré que par le banc. Le seuil de
+  12° est fixé avant tout essai sur le banc.
+- **Règle fixée d'avance** : recalage sur `rock` et les sphères, puis une seule porte complète par candidat, t13
+  d'abord, t09 ensuite pour séparer l'effet de la règle de celui du réseau. Adopté selon la règle d'E012. Le mode à
+  plusieurs poses est rejugé selon la règle d'E016 avec le réseau retenu.
+- **Calcul** : processeurs du compte Modal `xelemasmurf`, autorisé le 2026-12-23 pour du calcul sans GPU, 5 $ au plus.
+- **Résultat** (`resultats/t13_aretes.json`, `resultats/t09_aretes.json`) : décalages de 0,5 pour t13 et 1,5 pour t09.
+  - t13 : ARI réaliste de 0,777 et mSym de 0,603 (0,772 et 0,576 sans la règle), mais `banc_poses` à 0,737 et 27 K
+    exacts (0,745 et 31). `lego` reste à K = 7.
+  - t09 : `s02b` perd une pose (`banc_poses` à 0,727 au lieu de 0,748). En vue unique, le mSym réaliste baisse de 0,622
+    à 0,582, car `s14` perd un matériau.
+- **Conclusion** : **hypothèse réfutée**, comme la simulation le laissait penser. Les groupes en trop se reforment à
+  côté des arêtes. La règle reste dans le code comme une option éteinte (`aretes`), et t09 reste retenu.
+
+### E019. Moyenne des affinités de t09 et t13
+
+- **Constat** : les deux réseaux se trompent sur des scènes différentes. t13 réussit mieux `moka_pot`, `s03`, `s12` et
+  `sneakers`, t09 réussit `lego`, `s13` et `s10`. E011 avait moyenné t09 et t10, deux réseaux trop proches. t13 a 250
+  minutes d'entraînement de plus et un autre simulateur.
+- **Hypothèse** : la moyenne garde les critères atteints par t09 et améliore `moka_pot` d'au moins 0,1.
+- **Règle fixée d'avance** : un seul candidat, à une pose, huit essais en tout (quatre par réseau). Calage habituel, une
+  seule porte complète, adoption selon la règle d'E012.
+- **Limite** : ce candidat est choisi après avoir vu les scores de t09 et de t13 sur le banc.
+- **Résultat** (`resultats/t09_t13_moyenne.json`), décalage de 1,0 :
+
+  | | t09 | moyenne t09 et t13 |
+  |---|---|---|
+  | `s09` à `s15`, huit vues : ARI, mSym | 0,785, 0,611 | 0,788, **0,652** |
+  | `s09` à `s15`, vue unique : ARI, mSym | 0,738, 0,622 | 0,749, 0,571 |
+  | `banc_poses` : ARI, mSym, K exact | 0,748, 0,823, 33 | 0,761, 0,828, 33 |
+  | `banc_poses` sans le bol : ARI, mSym | 0,894, 0,916 | 0,909, 0,922 |
+  | `moka_pot`, 7 poses : ARI, K exact | 0,374, 1 sur 7 | **0,604**, 0 sur 7 |
+  | Vue unique en d8 : ARI | 0,487 | 0,559 |
+  | `sneakers` : ARI | 0,281 | 0,355 |
+  | Témoins homogènes à K = 1 | 22 sur 26 | 23 sur 26 |
+  | `lego` : ARI, K | **0,883, 2** | 0,311, 5 |
+  | `exr_v1`, gains sur `s03` (0,03 au plus) | **0,007** | 0,046 |
+  | `exr_v1`, transformation forte (`s03`, `s15`) | 0,241 et 0,098 | 0,232 et 0,090 |
+
+- **Conclusion** : l'hypothèse tient sur `moka_pot` (+0,23), mais pas sur les critères déjà atteints : `lego` passe à K
+  = 5 et les gains d'`exr_v1` dépassent le seuil sur `s03`. La règle fixée d'avance garde **t09**. Face à t09, cette
+  moyenne est meilleure presque partout, sauf en mSym à une vue (0,571 contre 0,622). De toutes les versions à une pose,
+  elle n'est première que sur `moka_pot`, le mSym réaliste et l'ARI de `banc_poses`. `s07_bol` reste entier dans toutes
+  les versions.
 
 ## Pièges relevés
 
@@ -289,6 +523,13 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 - Arrêter un conteneur Modal relance l'appel sur un autre conteneur, qui consomme en double (environ 0,3 $ perdus). Il
   faut annuler l'appel lui-même.
 - Un point intermédiaire à fort taux d'apprentissage est pessimiste et bruité : juger sur la fin du recuit.
+
+- Une perte lue sur les scènes d'entraînement ne se compare pas d'un entraînement à l'autre. Il faut les mêmes scènes de
+  contrôle pour tous.
+- Un entraînement plus long rend le réseau plus sûr de lui, y compris sur les effets réels que le simulateur ignore.
+  Les objets de calibration le montrent sans regarder le banc : le décalage monte.
+- L'empreinte des poids a changé de définition au commit `c1c48de` : hachage du fichier entier avant, des seuls poids
+  ensuite. `f1ed1c853fb6` (`resultats/final.json`) et `df4a2412a1c1` désignent tous deux t09.
 
 ## Bilan face aux critères
 
@@ -314,7 +555,16 @@ Lecture brute, huit essais, décalage de 1,5, poids t09. Chiffres dans `resultat
 | 2 | `lego` : briques opaques en un seul groupe | K = 2 sur 2, ARI 0,883 | atteint |
 | 2 | Verre, pose 24 (surface, sous verre) | `s11` 0,708 et 0,689, `s12` 0,493 et 0,487, `s14` 0,938 et 0,917 | mesuré |
 
-Le travail s'est arrêté au plafond de calcul (27,56 $ sur 28 $), pas parce que tous les critères étaient atteints.
+Les critères ne sont **pas tous atteints**. E013 à E019 ont ensuite cherché mieux. Aucune version ne remplace t09 selon
+les règles fixées d'avance, mais trois sont assez proches pour que le groupe puisse en décider autrement :
+
+| Version | Ce qu'elle gagne sur t09 | Pourquoi elle n'est pas retenue |
+|---|---|---|
+| E014, moyenne des poids de t10 et t11 | `moka_pot` 0,497, `lego` 0,931 à K = 2, vue unique 0,760, témoins 24 sur 26 | mSym réaliste plus bas de 0,0003. Aucun critère perdu. En recul sur `sneakers` (0,236) et la vue unique en d8 (0,408) |
+| E011, moyenne des affinités de t09 et t10 | mSym réaliste 0,612, `moka_pot` 0,421 | remplit les conditions minimales, mais gains dans le bruit et vue unique en d8 à 0,246 |
+| E019, moyenne des affinités de t09 et t13 | mSym réaliste 0,652, `moka_pot` 0,604 | perd `lego` (K = 5) et les gains d'`exr_v1` (0,046) |
+
+Le travail s'arrête au plafond de calcul GPU autorisé.
 
 **Ce que valent ces chiffres.** Aucune image du banc ni de MARTINE n'a servi à l'entraînement, et le seul réglage final
 vient de `rock` et des sphères. Mais les scores du banc ont guidé les choix d'une version à l'autre : ce sont des scores
@@ -323,20 +573,35 @@ comparaison à armes égales demande des scènes neuves.
 
 ## Coût
 
-27,56 $ sur Modal (`modal billing summary`, profil dédié, relevé stabilisé après l'arrêt), pour un objectif de 26 $ et
-un plafond dur de 28 $. Les 1,7 $ au-delà de l'objectif sont ceux d'E012. Environ 1 $ perdu (estimé d'après les durées)
-: une coupure réseau, et un conteneur relancé en double. Application Modal arrêtée, aucun conteneur actif, Volume
-`affinite-contexte` gardé. Extraction des scènes réalistes, réglages et portes d'E011 et E012 faits sur le PC.
+| Compte Modal | Usage | Dépense | Plafond |
+|---|---|---|---|
+| `xelemasmurf2` | E001 à E012, GPU et CPU | 27,56 $ | 28 $ |
+| `xelema` | E015 et E017, GPU | 9,94 $ | 10 $ |
+| `xelemasmurf` | E016 à E019, processeur seulement | 2,24 $ | 5 $ |
+
+Relevés par `modal billing summary`. Les deux derniers comptes ont été autorisés par le propriétaire du projet les
+2026-12-22 et 2026-12-23. Environ 1 $ perdu sur le premier (estimé d'après les durées) : une coupure réseau, et un
+conteneur relancé en double. Une porte complète coûte environ 0,3 $ et six minutes sur huit conteneurs sans GPU, contre
+une heure et demie sur le PC. Aucun conteneur actif.
 
 ## Prochaines étapes
 
-1. Noter t09 gelé sur des scènes jamais vues (nouvelles scènes du banc, ou objets fermés par décision du groupe).
-2. Prolonger l'entraînement sur Vulcan (`cluster/entrainer_vulcan.sbatch`, départ de t09) : la perte baissait encore, et
-   des bols et cafetières simulés ne sont pas encore bien résolus.
-3. S4, l'ablation sans contexte, pour savoir ce que le transformeur apporte vraiment.
-4. Mesurer sur un second dispositif (OpenIllumination ou DiLiGenT-MV) : P8 n'est garanti que par la construction et la
+1. **Entraînement long sur Vulcan, avec le simulateur d'E017** (commandes dans le `README.md`).
+   - Ce qui est mesuré, en simulation : un entraînement long baisse la perte d'un quart là où les affinages courts ne
+     changent rien (E015). Le simulateur corrigé ramène le décalage de 2,75 à 0,75, ce qui garde ce gain : ARI simulé de
+     0,875 au décalage calé, contre 0,807 pour t09 (E017). t13 n'a vu ce simulateur que 22 minutes.
+   - Ce qui n'est pas acquis : le gain sur le banc. t13 est meilleur que t09 en simulation, mais pas sur
+     les critères déjà atteints : il découpe trop `lego` et `s13`.
+   - Pour ne pas consommer pour rien : caler et noter après la première tâche de trois heures, et n'aller au bout que si
+     le décalage reste à 1,0 ou moins et si `lego` revient vers K = 2.
+2. Avant ou en parallèle, sans GPU : chercher ce que `lego`, `s13` et le bol ont de différent des scènes simulées, comme
+   `rock` pour E017. Pistes : joints et gravures plus fins qu'une cellule, plusieurs rebonds dans une cavité claire.
+3. Noter une version gelée sur des scènes jamais vues (nouvelles scènes du banc, ou objets fermés par décision du
+   groupe).
+4. S4, l'ablation sans contexte, pour savoir ce que le transformeur apporte vraiment.
+5. Mesurer sur un second dispositif (OpenIllumination ou DiLiGenT-MV) : P8 n'est garanti que par la construction et la
    simulation.
-5. Décider avec le groupe si la transformation forte d'`exr_v1` est un bon contrôle : un vrai nouveau rendu simulé
+6. Décider avec le groupe si la transformation forte d'`exr_v1` est un bon contrôle : un vrai nouveau rendu simulé
    laisse l'ARI inchangé (0,890 contre 0,897 sur 24 objets, écart médian de 0,004, contrôle `palette_autre` de
    `simulateur.py`, sans fichier de résultat).
 
@@ -361,3 +626,8 @@ Résumés lus, pas les articles entiers.
   partition, relecture indépendante et corrections, évaluation complète, audit indépendant et corrections, planches dans
   `figures/`. Reste : les prochaines étapes ci-dessus, et l'ajout de la méthode au tableau de `PROJET.md` par une
   modification du socle.
+- **2026-12-23** (branche `exp/E013-regions`) : E013 à E019. Second étage appris, moyennes de réseaux, entraînement long
+  (t12), partition commune à plusieurs poses, support et auréoles dans le simulateur (t13), cellules d'arête. Aucune
+  version ne remplace t09 selon les règles fixées d'avance. Relecture indépendante du code et des chiffres, défauts
+  corrigés et testés. Entraînement reprenable et à plusieurs GPU, évaluation dans le nuage sans GPU. Reste :
+  l'entraînement long sur Vulcan, et l'ajout de la méthode au tableau de `PROJET.md` par une modification du socle.

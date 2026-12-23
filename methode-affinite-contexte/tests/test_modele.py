@@ -92,3 +92,37 @@ def test_les_recipients_ont_un_fond():
         assert d[0] > 0 and d[1] < 0 and d[2] > 0, s
         trouves += 1
     assert trouves > 5
+
+
+def test_la_perte_entre_regions_juge_la_moyenne():
+    """Une erreur commune à toute une région coûte. Quelques cellules isolées qui se trompent ne coûtent presque rien."""
+    from affinite_contexte.modele import _perte_regions
+
+    pos = torch.stack(torch.meshgrid(torch.arange(40.0), torch.arange(40.0), indexing="ij"), -1).view(-1, 2)
+    e = (pos[:, 1] >= 20).long()
+    z = torch.zeros(len(e), 4)
+    z[:, 0] = 3.0 * e
+    biais, g = torch.tensor(3.0), torch.Generator().manual_seed(0)
+    juste = float(_perte_regions(z, e, pos, biais, g))
+    bruite = z.clone()
+    bruite[torch.randperm(len(e), generator=g)[:80], 0] = 1.5
+    assert juste < 0.1
+    assert float(_perte_regions(bruite, e, pos, biais, g)) < 2 * juste + 0.05
+    assert float(_perte_regions(torch.zeros_like(z), e, pos, biais, g)) > 1.0
+    assert float(_perte_regions(z, torch.zeros_like(e), pos, biais, g)) > 0.5
+
+
+def test_une_arete_ne_fonde_pas_de_materiau():
+    """Deux faces d'équerre : les cellules de l'arête et de la silhouette ne sont pas fiables, le reste l'est."""
+    from affinite_contexte.descripteurs import N_CANAUX
+    from affinite_contexte.modele import I_NORMALE
+    from affinite_contexte.partition import fiables
+
+    x = torch.zeros(N_ENTREE, 24, 24)
+    x[N_CANAUX - 9] = 0.8
+    x[I_NORMALE, :, :12] = 1.0
+    x[I_NORMALE + 1, :, 12:] = 1.0
+    x[N_CANAUX - 9, :, 20:] = 0.1  # vue rasante
+    b = fiables(Rasters(x, None, torch.ones(24, 24), None, 1)).reshape(24, 24)
+    assert not b[:, 11:13].any() and not b[:, 20:].any()
+    assert b[1:23, 1:11].all() and b[1:23, 13:19].all()

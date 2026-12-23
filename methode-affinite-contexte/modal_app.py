@@ -103,16 +103,10 @@ def entrainer(nom, options, porte="rapide"):
         return "déjà fini"
     if options.get("depart"):
         options["depart"] = f"/vol/runs/{options['depart']}/dernier.pt"
-    if (sortie / "dernier.pt").exists():  # conteneur relancé par Modal : on reprend où il en était
-        import torch
-
-        options["depart"] = str(sortie / "dernier.pt")
-        options["deja"] = torch.load(options["depart"], map_location="cpu", weights_only=False).get("minutes", 0.0)
-    if options.get("deja", 0.0) < options["minutes"]:  # sinon, seule la prédiction reste à faire
-        fini = _sauver_souvent()
-        boucle(sortie, **options)
-        fini.set()
-        volume.commit()
+    fini = _sauver_souvent()
+    boucle(sortie, **options)  # reprend tout seul où il en était si Modal a relancé le conteneur
+    fini.set()
+    volume.commit()
     if porte:
         volume.reload()
         cas = [c for c in getattr(plan, porte)() if (Path("/vol/caches") / f"{c[0]}.npz").exists()]
@@ -129,6 +123,30 @@ def predire(nom, cas, essais=8, regle=None, dossier="pred"):
     b = principal(f"/vol/runs/{nom}/dernier.pt", "/vol/caches", f"/vol/runs/{nom}/{dossier}", cas, essais, regle)
     volume.commit()
     return b
+
+
+@app.function(image=image_gpu, cpu=8, memory=16384, timeout=3600, volumes={"/vol": volume},
+              env={"PYTHONPATH": "/app", "OMP_NUM_THREADS": "8"})
+def sans_gpu(module, arguments):
+    """Lance un module de la méthode sur processeur, avec le Volume comme dossier de travail."""
+    r = subprocess.run(["python", "-m", f"affinite_contexte.{module}", *arguments], cwd="/vol", capture_output=True, text=True)
+    volume.commit()
+    if r.returncode:
+        raise RuntimeError(r.stderr[-2000:])
+    return r.stdout[-4000:]
+
+
+@app.local_entrypoint()
+def fusion(nom: str, objets: str = ""):
+    """Calage puis cartes à plusieurs poses, un conteneur par objet, sur processeur."""
+    from affinite_contexte.plan import OBJETS, REALISTES
+
+    poids = f"runs/{nom}/poids.pt"
+    print(sans_gpu.remote("fusion", [poids, "--caler"]))
+    liste = objets.split(",") if objets else [o for o, v in OBJETS.items() if len(v[2]) > 1 and o not in REALISTES]
+    taches = [("fusion", [poids, "--sortie", f"runs/{nom}/pred_poses", "--objets", o]) for o in liste]
+    for r in sans_gpu.starmap(taches, return_exceptions=True):
+        print(r, flush=True)
 
 
 def lancer(nom, options, porte="rapide"):

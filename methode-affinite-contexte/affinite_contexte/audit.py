@@ -18,7 +18,7 @@ from .plan import MODES, OBJETS
 
 RACINE = Path(__file__).resolve().parents[1]
 METHODE = ("descripteurs", "modele", "partition", "prediction", "simulateur", "geometrie_sim", "entrainement", "reglage", "extraction",
-           "lecture", "calibration", "recoloration")
+           "lecture", "calibration", "recoloration", "fusion")
 
 
 def _memes(a, b):
@@ -43,7 +43,7 @@ def _recoloration_reelle(caches, nom, mode):
     return bool(np.abs(x - y).max() > 0.1 and min(vues) > 0.1)
 
 
-def controles(dossier=None, caches=RACINE / "runs/caches"):
+def controles(dossier=None, caches=RACINE / "runs/caches", fusion=None):
     codes = {n: (RACINE / "affinite_contexte" / f"{n}.py").read_text(encoding="utf-8") for n in METHODE}
     tout = "\n".join(codes.values())
     noms = [o for o in OBJETS if o not in ("lambertian", "specular", "rock")]
@@ -65,12 +65,12 @@ def controles(dossier=None, caches=RACINE / "runs/caches"):
         f.startswith("methode-affinite-contexte/") for f in autres)
     if dossier is None:
         return
-    dossier = Path(dossier)
-    bilans = [json.loads(p.read_text()) for p in dossier.glob("bilan_*.json")]
+    dossiers = [Path(d) for d in (dossier, fusion) if d]
+    bilans = [json.loads(p.read_text()) for d in dossiers for p in d.glob("bilan_*.json")]
     lignes = {k: v for b in bilans for k, v in b.items() if k != "paire_spheres"}
     yield f"aucune tentative de lecture de la vérité sur {len(lignes)} prédictions", bool(lignes) and all(
         v["verite_open_count"] == 0 for v in lignes.values())
-    cartes = sorted(dossier.glob("*__v*.npz"))
+    cartes = sorted(c for d in dossiers for c in d.glob("*__v*.npz"))
     yield "aucune prédiction sur un objet fermé", bool(cartes) and not [c for c in cartes if scene_fermee(c.stem)]
     trous, vues = [], 0
     for c in cartes:  # le cache donne tous les pixels du masque d'entrée
@@ -82,8 +82,8 @@ def controles(dossier=None, caches=RACINE / "runs/caches"):
                 if not (p["carte"][y, x] > 0).all():
                     trous.append(c.stem)
     yield f"tout pixel du masque a une étiquette, sur {vues} cartes parmi {len(cartes)}", vues == len(cartes) and not trous
-    s = json.loads((dossier / "scores.json").read_text(encoding="utf-8"))
-    refait = json.loads(json.dumps(tableau(dossier), default=float))
+    s = json.loads((dossiers[-1] / "scores.json").read_text(encoding="utf-8"))
+    refait = json.loads(json.dumps(tableau(*dossiers), default=float))
     yield "scores.json refait à l'identique depuis les cartes", all(_memes(refait[k], s[k]) for k in refait)
     yield "homogènes à K = 1 à la pose 0", all(v and v["K"] == 1 for v in s["homogenes"].values())
     paires = [b["paire_spheres"] for b in bilans if "paire_spheres" in b]
@@ -99,9 +99,10 @@ def controles(dossier=None, caches=RACINE / "runs/caches"):
 def principal():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("dossier", type=Path, nargs="?", help="dossier de prédictions déjà noté")
+    p.add_argument("--fusion", type=Path, help="cartes à plusieurs poses, auditées avec les autres")
     a = p.parse_args()
     echecs = 0
-    for nom, ok in controles(a.dossier):
+    for nom, ok in controles(a.dossier, fusion=a.fusion):
         print(("OK    " if ok else "ÉCHEC ") + nom)
         echecs += not ok
     print(f"{echecs} échec(s)")

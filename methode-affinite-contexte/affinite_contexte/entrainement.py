@@ -2,14 +2,18 @@
 
 import argparse
 import copy
+import hashlib
 import json
 import math
+import os
 import random
 import time
+from collections import deque
 from pathlib import Path
 
 import numpy as np
 import torch
+import torch.distributed as dist
 
 from .modele import CELLULES_MIN, Reseau, perte, rasteriser, transformer
 from .partition import affinites, partitionner, plongements
@@ -111,7 +115,8 @@ def evaluer(reseau, controle, essais=2, decalages=(0.0,)):
 def regler(reseau, dev, taille, noter, n=160):
     """Choisit en simulation le décalage des log-cotes : somme de l'ARI, du mSym et du taux de K exact."""
     bilans = evaluer(reseau, scenes_de_controle(4 * 10**6, n, dev, taille), 4, DECALAGES)
-    note = {w: sum(x for k, x in b.items() if not k.startswith("homogene")) for w, b in bilans.items()}
+    # Une moyenne sans aucune scène vaut NaN : elle ne compte pas, au lieu d'effacer les autres
+    note = {w: sum(x for k, x in b.items() if not k.startswith("homogene") and x == x) for w, b in bilans.items()}
     for w, b in bilans.items():
         noter(reglage=w, note=round(note[w], 3), **b)
     return max(note, key=note.get)
@@ -131,32 +136,53 @@ def reprendre(reseau, poids):
 
 
 def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserve=300, depart=None, appareil=None,
-              eval_toutes=5.0, config=None, n_val=60, n_regle=160, deja=0.0):
+              eval_toutes=5.0, config=None, n_val=60, n_regle=160, rejeu=0, regions=0.0, arret=None):
+    """Entraîne pendant `minutes` au total, en une ou plusieurs tâches : relancée, la même commande reprend son état.
+
+    `rejeu` : scènes récentes revues à chaque pas, sous une autre symétrie. Une scène revue coûte moitié moins.
+    `arret` : minutes de calcul au plus pour cette tâche. Rend le décalage réglé, ou None s'il reste à faire.
+    Lancé par `torchrun`, chaque GPU tire ses propres scènes et les gradients sont moyennés.
+    """
+    rang, monde = int(os.environ.get("RANK", 0)), int(os.environ.get("WORLD_SIZE", 1))
     dev = appareil or ("cuda" if torch.cuda.is_available() else "cpu")
+    if monde > 1:
+        if dev == "cuda":
+            torch.cuda.set_device(int(os.environ["LOCAL_RANK"]))
+        dist.init_process_group("nccl" if dev == "cuda" else "gloo")
     sortie = Path(sortie)
     sortie.mkdir(parents=True, exist_ok=True)
-    debut = time.time() - 60 * deja  # minutes déjà faites avant une interruption
-    alea = random.Random(graine + int(1000 * deja))
+    etat = sortie / "etat.pt"
+    avant = torch.load(etat, map_location=dev, weights_only=False) if etat.exists() else None
+    deja = avant["minutes"] if avant else 0.0
+    if deja >= minutes and "decalage" in avant:
+        return avant["decalage"]
+    lance = time.time()
+    debut = lance - 60 * deja  # minutes déjà faites par les tâches précédentes
+    alea = random.Random(graine + int(1000 * deja) + 7717 * rang)
     torch.manual_seed(graine)
-    reseau = Reseau(**(config or {})).to(dev)
-    if depart:
-        etat = torch.load(depart, map_location=dev, weights_only=False)
-        reseau = Reseau(**etat["config"]).to(dev)
-        nouveaux = reprendre(reseau, etat["ema"])
-    journal = open(sortie / "journal.jsonl", "a", encoding="utf-8")
+    reseau = Reseau(**(avant["config"] if avant else config or {})).to(dev)
+    if avant:
+        reseau.load_state_dict(avant["reseau"])
+    elif depart:
+        lu = torch.load(depart, map_location=dev, weights_only=False)
+        reseau = Reseau(**lu["config"]).to(dev)
+        nouveaux = reprendre(reseau, lu["ema"])
+    journal = open(sortie / "journal.jsonl", "a", encoding="utf-8") if rang == 0 else None
 
     def noter(**k):
+        if rang:
+            return
         k["min"] = round((time.time() - debut) / 60, 2)
         print(json.dumps(k), flush=True)
         journal.write(json.dumps(k) + "\n")
         journal.flush()
 
-    base = 2 * 10**6 + graine * 10**5
+    base = 2 * 10**6 + graine * 10**5 + rang * 10**7 + int(1000 * deja)
     validation = scenes_de_controle(10**6, n_val, dev, taille)
     decors = [creer_decor(base + i, dev, taille) for i in range(reserve)]
     suivant = base + reserve
     x = torch.cat([r.x[:, r.masque > 0][:, ::7] for _, r, _ in validation], 1)
-    n = nouveaux if depart else len(x)
+    n = 0 if avant else nouveaux if depart else len(x)
     reseau.moyenne[:n] = x[:n].mean(1)
     reseau.ecart[:n] = x[:n].std(1).clamp_min(0.05)
     noter(etape="prêt", parametres=sum(p.numel() for p in reseau.parameters()), decors=len(decors))
@@ -165,31 +191,60 @@ def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserv
     libre = [p for n, p in reseau.named_parameters() if p.ndim <= 1]
     opt = torch.optim.AdamW([{"params": decroit, "weight_decay": 0.05}, {"params": libre, "weight_decay": 0}], lr=lr,
                             betas=(0.9, 0.98))
-    g = torch.Generator(dev).manual_seed(graine)
-    pas, t0, derniere, cumul = 0, time.time(), time.time(), []
+    g = torch.Generator(dev).manual_seed(graine + rang)
+    pas = 0
+    if avant:
+        ema.load_state_dict(avant["ema"])
+        opt.load_state_dict(avant["opt"])
+        pas = avant["pas"]
+    pas0, t0, derniere, cumul = pas, time.time(), time.time(), []
+    recentes = deque(maxlen=32 * max(rejeu, 1))
     chrono = Chrono(dev)
     muet = lambda nom=None: None
+
+    def sauver(fait, **plus):
+        """Poids lissés dans `dernier.pt`, et tout ce qu'il faut pour reprendre dans `etat.pt`."""
+        if rang:
+            return
+        commun = {"config": ema.config, "ema": ema.state_dict(), "pas": pas, "minutes": fait, **plus}
+        torch.save(commun, sortie / "dernier.pt")
+        torch.save({**commun, "reseau": reseau.state_dict(), "opt": opt.state_dict()}, sortie / "etat.tmp")
+        os.replace(sortie / "etat.tmp", etat)
+
     while True:
-        avance = (time.time() - debut) / 60 / minutes
+        horloge = torch.tensor([time.time() - debut, time.time() - lance], dtype=torch.float64, device=dev) / 60
+        if monde > 1:
+            dist.broadcast(horloge, 0)  # tous les GPU suivent la même heure, donc s'arrêtent au même pas
+        fait, ici = horloge.tolist()
+        avance = fait / minutes
         if avance >= 1:
             break
+        if arret and ici >= arret:
+            sauver(fait)
+            noter(pas=pas, a_suivre=True)
+            return None
         chauffe = min(1.0, pas / 300)
         taux = lr * chauffe * (0.02 + 0.98 * 0.5 * (1 + math.cos(math.pi * avance)))
         for x in opt.param_groups:
             x["lr"] = taux
-        tic = chrono if pas < 40 else muet
-        rasters, cartes = [], []
-        while len(rasters) < lot:
-            r, c = scene(alea.choice(decors), alea.randrange(2**31), alea, tic)
-            r, c = tourner(r, c, alea.randrange(8), alea.sample(range(3), 3))
-            rasters.append(r)
-            cartes.append(c)
+        tic = chrono if pas - pas0 < 40 else muet
+        neuves = [scene(alea.choice(decors), alea.randrange(2**31), alea, tic) for _ in range(lot)]
+        vues = neuves + (alea.sample(recentes, rejeu) if len(recentes) >= 4 * rejeu else [])
+        if rejeu:
+            recentes.extend(neuves)
+        rasters, cartes = zip(*[tourner(r, c, alea.randrange(8), alea.sample(range(3), 3)) for r, c in vues])
         tic()
         with torch.autocast(dev, dtype=torch.bfloat16, enabled=dev == "cuda"):
             s = reseau(rasters)
-        p = perte(s, cartes, reseau, g)
+        p = perte(s, cartes, reseau, g, regions=regions)
         opt.zero_grad(set_to_none=True)
         p.backward()
+        if monde > 1:
+            grads = [q.grad for q in reseau.parameters()]
+            plat = torch.cat([q.flatten() for q in grads])
+            dist.all_reduce(plat)
+            for q, x in zip(grads, plat.div_(monde).split([q.numel() for q in grads])):
+                q.copy_(x.view_as(q))
         norme = torch.nn.utils.clip_grad_norm_(reseau.parameters(), 1.0)
         if torch.isfinite(norme):
             opt.step()
@@ -204,22 +259,24 @@ def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserv
             decors[alea.randrange(len(decors))] = creer_decor(suivant, dev, taille)
             suivant += 1
         tic("decor")
-        if pas == 40:
+        if pas - pas0 == 40:
             noter(chrono=chrono.total)
         if pas % 100 == 0:
             noter(pas=pas, perte=round(float(torch.stack(cumul).mean()), 4), lr=round(taux, 6),
-                  s_par_pas=round((time.time() - t0) / pas, 3))
+                  s_par_pas=round((time.time() - t0) / (pas - pas0), 3))
             cumul = []
         if (time.time() - derniere) / 60 > eval_toutes:
             derniere = time.time()
-            torch.save({"config": ema.config, "ema": ema.state_dict(), "pas": pas,
-                        "minutes": (time.time() - debut) / 60}, sortie / "dernier.pt")
-            noter(pas=pas, **evaluer(ema, validation)[0.0])
-    del decors, validation, opt
+            sauver(fait)
+            if rang == 0:
+                noter(pas=pas, **evaluer(ema, validation)[0.0])
+    sauver(minutes)  # une coupure pendant le réglage ne perd rien : la relance ne refait que lui
+    del decors, validation, recentes
+    if rang:
+        return None
     decalage = regler(ema, dev, taille, noter, n_regle)
     noter(pas=pas, fin=True, decalage=decalage)
-    torch.save({"config": ema.config, "ema": ema.state_dict(), "pas": pas, "decalage": decalage,
-                "minutes": minutes}, sortie / "dernier.pt")
+    sauver(minutes, decalage=decalage)
     return decalage
 
 
@@ -227,6 +284,16 @@ class Ensemble(list):
     """Un ou plusieurs réseaux dont on moyenne les log-cotes, avec leurs réglages communs."""
 
     regle, decalage = "brut", 0.0
+    aretes = False  # option d'E018, non retenue : les cellules d'arête ne servent pas d'appui
+
+
+def empreinte(chemin):
+    """Empreinte des poids seuls : elle ne change pas quand on recale le décalage."""
+    etat, h = torch.load(chemin, map_location="cpu", weights_only=False), hashlib.sha256()
+    for m in etat.get("membres", [etat]):
+        for k in sorted(m["ema"]):
+            h.update(k.encode() + m["ema"][k].float().numpy().tobytes())
+    return h.hexdigest()[:12]
 
 
 def charger_reseau(chemin, appareil="cpu"):
@@ -238,6 +305,7 @@ def charger_reseau(chemin, appareil="cpu"):
         reprendre(reseau, m["ema"])
         ensemble.append(reseau)
     ensemble.decalage, ensemble.regle = etat.get("decalage", 0.0), etat.get("regle", "brut")
+    ensemble.aretes = etat.get("aretes", False)
     return ensemble
 
 
@@ -256,5 +324,10 @@ if __name__ == "__main__":
     p.add_argument("--lr", type=float, default=4e-4)
     p.add_argument("--graine", type=int, default=1)
     p.add_argument("--reserve", type=int, default=300)
+    p.add_argument("--rejeu", type=int, default=0, help="scènes récentes revues à chaque pas")
+    p.add_argument("--regions", type=float, default=0.0, help="poids de la perte sur les log-cotes entre régions")
+    p.add_argument("--n_val", type=int, default=60)
+    p.add_argument("--eval_toutes", type=float, default=5.0, help="minutes entre deux sauvegardes")
+    p.add_argument("--arret", type=float, help="minutes au plus pour cette tâche, l'état est gardé pour la suivante")
     p.add_argument("--depart", type=Path, help="poids d'un entraînement précédent, à prolonger")
     entrainer(**vars(p.parse_args()))

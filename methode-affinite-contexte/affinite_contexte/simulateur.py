@@ -34,6 +34,7 @@ class Decor:
     piece_g: torch.Tensor   # [Ng, S]
     lum_g: torch.Tensor     # [Ng, S, V, L] LED vue par le point touché
     cel_g: torch.Tensor     # [Ng, S] cellule de la vue de référence qui montre ce point, -1 sinon
+    sol_g: torch.Tensor     # [Ng, S] le rayon atteint le support posé sous l'objet, que l'extraction ne connaît pas
 
 
 def _direction(alea, dev, bas, haut):
@@ -161,6 +162,10 @@ def creer_decor(graine, dev="cpu", R=176, n_vues=8, leds_max=36, secondaires=24)
     o = (Pc[rep_g] + 0.35 * ng)[:, None].expand(-1, secondaires, 3).reshape(-1, 3)
     tg = forme.tracer(o, dir_g, o.new_full((len(o),), 1e4), 40, 0.05)
     hit = torch.isfinite(tg)
+    # Support : un disque horizontal sous l'objet, atteint par les rayons descendants qui ne rencontrent rien d'autre
+    P_sol = o + dir_g * ((sol - o[:, 2]) / dir_g[:, 2].clamp(max=-0.02))[:, None]
+    rayon_sol = forme.taille * random.Random(graine + 0.5).uniform(1.2, 6)
+    au_sol = ~hit & (dir_g[:, 2] < -0.02) & (P_sol[:, :2].norm(dim=-1) < rayon_sol)
     P_g, N_g, piece_g = torch.zeros_like(o), torch.zeros_like(o), torch.zeros(len(o), dtype=torch.long, device=dev)
     lum_g = torch.zeros(len(o), n_vues * len(mu), dtype=torch.bool, device=dev)
     if hit.any():
@@ -169,6 +174,10 @@ def creer_decor(graine, dev="cpu", R=176, n_vues=8, leds_max=36, secondaires=24)
         ni = forme.normales(P_g[i])
         N_g[i] = torch.where((ni * dir_g[i]).sum(-1, keepdim=True) > 0, -ni, ni)
         piece_g[i] = forme.distances(P_g[i])[1]
+    if (hit | au_sol).any():
+        P_g = torch.where(au_sol[:, None], P_sol, P_g)
+        N_g[au_sol] = torch.tensor([0.0, 0.0, 1.0], device=dev)
+        i = torch.nonzero(hit | au_sol)[:, 0]
         sources = Lp.reshape(-1, 3)
         l = sources[None] - P_g[i, None]
         r = l.norm(dim=-1)
@@ -191,7 +200,8 @@ def creer_decor(graine, dev="cpu", R=176, n_vues=8, leds_max=36, secondaires=24)
     lot = Lot(H=R, W=R, q=q, pas=pas, px=px, cellule=cellule, grille=grille, rep=rep, P=P, Ng=N, Y=None, ok=None,
               Ya=None, oka=None, C=C, Lp=Lp, La=La, mu=mu, I0=I0, axes=axes, cases=ug, recu=None, ferme=None, touchees=None)
     return Decor(forme, lot, piece, lum, vis, ug, hit.view(forme_g), P_g.view(*forme_g, 3), N_g.view(*forme_g, 3),
-                 piece_g.view(forme_g), lum_g.view(*forme_g, n_vues, len(mu)), cel_g.view(forme_g))
+                 piece_g.view(forme_g), lum_g.view(*forme_g, n_vues, len(mu)), cel_g.view(forme_g),
+                 au_sol.view(forme_g))
 
 
 # ------------------------------------------------------------------------------------------------ habillage
@@ -625,6 +635,25 @@ def habiller(decor, graine, n_vues=None, palette_autre=None):
             rho = torch.where(ici[..., None], rho * math.exp(defaut[5]), rho)
         return e, mat, rho, f0
 
+    # Auréoles : la même matière luit un peu plus ou un peu moins par endroits (frottement, dépôt). L'écart reste sous le
+    # seuil à partir duquel `distincts` accepte deux matériaux
+    alea2, aureoles = random.Random(graine + 0.5), []
+    if alea2.random() < 0.4:
+        for _ in range(alea2.randint(1, 3)):
+            aureoles.append((P[alea2.randrange(len(P))], math.exp(alea2.uniform(math.log(3), math.log(35))),
+                             math.exp(alea2.uniform(math.log(0.3), math.log(6))), alea2.uniform(-0.45, 0.45),
+                             alea2.uniform(-0.15, 0.15)))
+    sans_aureole = matiere
+
+    def matiere(X, i):
+        e, mat, rho, f0 = sans_aureole(X, i)
+        for c, rayon, bord, luit, rugueux in aureoles:
+            w = torch.sigmoid((rayon - (X - c).norm(dim=-1)) / bord)
+            for nom in ("alpha", "alpha2"):
+                mat[nom] = (mat[nom] * torch.exp(rugueux * w)).clamp(0.003, 1.0)
+            f0 = (f0 * torch.exp(luit * w)[:, None]).clamp(0.01, 0.98)
+        return e, mat, rho, f0
+
     k_rvb = torch.tensor(echelle_rvb(), dtype=torch.float32, device=dev)
     n_px, n_c, L = len(P), len(lot.grille), len(lot.mu)
     e_px, mat, rho, f0 = matiere(P, piece)
@@ -672,6 +701,8 @@ def habiller(decor, graine, n_vues=None, palette_autre=None):
     if touche.any():
         _, mg, rg, fg = matiere(Pg[touche], decor.piece_g.reshape(-1)[touche])
         rho_g[touche] = rg + 0.6 * fg * metal[peindre(Pg[touche], decor.piece_g.reshape(-1)[touche], peints, 0)][:, None]
+    if alea2.random() < 0.6:  # support gris, du noir mat au clair. Sinon, un fond qui ne renvoie rien
+        rho_g[decor.sol_g.reshape(-1)] = math.exp(alea2.uniform(math.log(0.02), math.log(0.6)))
     gain = 1 / (1 - (rho_g.view(*decor.hit_g.shape, 3).mean(1) * 0.7).clamp(max=0.75))
     l, e = eclairement(Pg, lot.Lp[:V].reshape(-1, 3), lot.La[:V].reshape(-1, 3), lot.mu.repeat(V), lot.I0.repeat(V))
     recu = (Ng_[:, None] * l).sum(-1).clamp_min(0) * e * decor.lum_g[:, :, :V].reshape(len(Pg), -1) / math.pi
@@ -680,7 +711,7 @@ def habiller(decor, graine, n_vues=None, palette_autre=None):
     ind_c = etaler(((recu[..., None] * rho_g[:, None]).view(n_g, S, V * L, 3).mean(1) * gain[:, None]).view(n_g, V, L, 3),
                    decor.hit_g.float().mean(1), decor.cases, lot.grille, lot.H, lot.W, PAS_REBOND)[0]
     # Ce que l'extraction sait calculer, avec moitié moins de rayons : cellules touchées, et le reste pour un albédo de 1
-    cachee = decor.cel_g[:, ::2] < 0
+    cachee = decor.hit_g[:, ::2] & (decor.cel_g[:, ::2] < 0)
     recu_c = (recu.view(n_g, S, V, L)[:, ::2] * cachee[..., None, None]).mean(1)
 
     # Erreurs de calibration : gain et teinte des LED, échelle du capteur

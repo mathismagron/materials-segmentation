@@ -10,7 +10,7 @@ suivi et les expériences dans [`TRACKER.md`](TRACKER.md).
 
 ## État
 
-Au 2026-12-22 : piste en cours, non validée. Poids retenus : t09 (15,6 M de paramètres). Détail et critères dans le
+Au 2026-12-23 : piste en cours, non validée. Poids retenus : t09 (15,6 M de paramètres). Détail et critères dans le
 [bilan du tracker](TRACKER.md#bilan-face-aux-critères), chiffres complets dans `resultats/final.json`.
 
 | Jeu | Huit vues | Une vue |
@@ -20,6 +20,9 @@ Au 2026-12-22 : piste en cours, non validée. Poids retenus : t09 (15,6 M de par
 | `lego` réel | 0,883, K = 2 sur 2 | |
 | `moka_pot` réel, 7 poses | 0,374 | |
 | `sneakers` réel | 0,281 | |
+
+Trois autres versions en sont proches et font mieux sur certains points, comme `moka_pot` (jusqu'à 0,604). Le
+[bilan du tracker](TRACKER.md#bilan-face-aux-critères) dit ce que chacune gagne et pourquoi elle n'est pas retenue.
 
 Ce sont des scores de développement : aucune de ces scènes n'a servi à l'entraînement, mais elles ont guidé les choix
 entre versions.
@@ -41,7 +44,7 @@ matériaux de même couleur (`s02` à toutes les poses, `s01` à 6 poses sur 7, 
 ![Scènes réalistes](figures/realistes.png)
 
 Autres planches : [couleur et recoloration](figures/couleur.png), [banc d8](figures/banc_d8.png),
-[échecs](figures/echecs.png).
+[échecs](figures/echecs.png), [t09, t13 et leur moyenne](figures/candidats.png).
 
 ## Étapes
 
@@ -99,19 +102,70 @@ uv run python -m affinite_contexte.notation runs/final/pred
 uv run python -m affinite_contexte.audit runs/final/pred
 ```
 
-Deux options servent aux expériences et ne font pas partie de la méthode retenue : la lecture grise (E009) et la moyenne
-de plusieurs réseaux (E011).
+Quatre options servent aux expériences et ne font pas partie de la méthode retenue : la lecture grise (E009), la moyenne
+de plusieurs réseaux (E011, E019), une seule partition pour toutes les poses d'un objet (`fusion.py`, E016) et la mise à
+l'écart des cellules d'arête (E018).
 
-Sur Vulcan (scripts écrits d'après `docs/cluster.md`, pas encore exécutés sur le cluster), depuis
-`methode-affinite-contexte/` :
+Une porte complète peut se répartir sur plusieurs machines sans GPU avec `--part i/n` (`prediction.py`). Sur Modal, la
+fonction `sans_gpu` de `modal_app.py` lance n'importe quel module de la méthode sur huit cœurs.
+
+## Entraînement long sur Vulcan
+
+Les scripts sont écrits d'après `docs/cluster.md` et **n'ont jamais tourné sur le cluster**. La reprise entre deux
+tâches et le calcul à plusieurs processus ont été testés sur processeur seulement. Aucune donnée n'est à copier : les
+scènes sont simulées sur place. Il faut seulement les poids de départ, t13, qui ont vu le simulateur corrigé.
+
+1. Sur le nœud de connexion, récupérer le code et préparer l'environnement :
 
 ```bash
+git clone -b methode/affinite-contexte https://github.com/mathismagron/materials-segmentation.git
+cd materials-segmentation/methode-affinite-contexte
+mkdir -p runs/t13
 module load python/3.13
 virtualenv --no-download .venv && source .venv/bin/activate
 pip install --no-index torch numpy scipy pillow
-sbatch cluster/entrainer_vulcan.sbatch
-POIDS=runs/final/poids.pt sbatch cluster/predire_vulcan.sbatch
 ```
+
+2. Depuis le PC, envoyer les poids (62 Mo, `<compte>` est le compte Alliance) :
+
+```powershell
+scp runs/t13/poids.pt <compte>@vulcan.alliancecan.ca:materials-segmentation/methode-affinite-contexte/runs/t13/
+```
+
+3. Sur le cluster, depuis `methode-affinite-contexte/`, faire un essai de dix minutes sur 2 GPU :
+
+```bash
+NOM=essai MINUTES=10 sbatch --time=00:30:00 --gres=gpu:l40s:2 cluster/entrainer_vulcan.sbatch \
+    --depart runs/t13/poids.pt --rejeu 8 --regions 0.5
+```
+
+4. Lire `$SCRATCH/affinite-contexte/essai/journal.jsonl`. L'essai est bon s'il finit par une ligne `"fin": true`, avec
+   plusieurs centaines de pas (environ 700 à la vitesse d'une L40S sur Modal) et une `perte` qui reste un nombre. Lancer
+   alors la première tâche du vrai entraînement, prévu pour 12 heures sur 4 GPU en tout (2 jours-GPU) :
+
+```bash
+NOM=v01 MINUTES=720 sbatch --array=1-1 --gres=gpu:l40s:4 --cpus-per-task=16 --mem=128G \
+    cluster/entrainer_vulcan.sbatch --depart runs/t13/poids.pt --rejeu 8 --regions 0.5
+```
+
+5. Point d'arrêt, depuis le PC, avec les mesures de calibration et de `lego` dans `runs/caches` :
+
+```powershell
+mkdir runs/v01
+scp <compte>@vulcan.alliancecan.ca:/scratch/<compte>/affinite-contexte/v01/dernier.pt runs/v01/poids.pt
+uv run python -m affinite_contexte.reglage runs/v01/poids.pt --caler brut
+uv run python -m affinite_contexte.prediction --poids runs/v01/poids.pt --sortie runs/v01/pred --porte complet
+uv run python -m affinite_contexte.notation runs/v01/pred
+```
+
+   Continuer seulement si le décalage reste à 1,0 ou moins **et** si `lego` revient vers K = 2. Le taux d'apprentissage
+   est encore haut à ce stade, donc les autres scores sont pessimistes.
+6. Relancer la commande de l'étape 4 avec `--array=1-4%1`. Chaque tâche reprend l'état de la précédente, et une tâche en
+   trop s'arrête aussitôt.
+7. À la fin, refaire l'étape 5 et décider selon la règle d'E012 (tracker).
+
+Les mesures de calibration s'extraient avec `python -m affinite_contexte.extraction martine rock d8 --poses 0 24 40 60`,
+puis `... extraction sphere lambertian d4` et `... extraction sphere specular d4`.
 
 ## Règles tenues par le code
 
