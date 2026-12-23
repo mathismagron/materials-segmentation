@@ -1,4 +1,4 @@
-"""E008, dissocier le poids des mesures et la diversité des directions de vue."""
+"""E008 et E009, poids des mesures et tranches angulaires à plusieurs vues."""
 
 from __future__ import annotations
 
@@ -48,6 +48,29 @@ def variantes(face: DonneesRegions, vues: DonneesRegions, repetitions: DonneesRe
     yield "F_vers_V", face, ponderer(face, v / f)
 
 
+def masquer_tranches(d: DonneesRegions, garder: np.ndarray) -> DonneesRegions:
+    """Masque [région, tranche] identique pour les deux plis de l'inférence locale."""
+    if garder.shape != (d.n_regions, d.n_tranches) or garder.dtype != np.bool_:
+        raise ValueError("Masque booléen par région et par tranche attendu")
+    ok = garder[:, None, :]
+    return replace(
+        d, compte_ang=np.where(ok, d.compte_ang, 0), compte_sature=np.where(ok, d.compte_sature, 0),
+        taux_sature=np.where(ok, d.taux_sature, 0), poids_ang=np.where(ok, d.poids_ang, 0),
+        exces_rvb=np.where(ok[..., None], d.exces_rvb, 0),
+        exces_brut_rvb=np.where(ok[..., None], d.exces_brut_rvb, 0),
+    )
+
+
+def variantes_angulaires(face: DonneesRegions, vues: DonneesRegions):
+    yield "V", vues, vues
+    for borne in (44, 29):
+        garder = vues.tranches_bornes_deg[:, 1] <= borne
+        masque = np.broadcast_to(garder, (vues.n_regions, vues.n_tranches))
+        yield f"sous_{borne}", vues, masquer_tranches(vues, masque)
+    observe = ((face.poids_ang > 0) | (face.compte_sature > 0)).any(axis=1)
+    yield "support_F", vues, masquer_tranches(vues, observe)
+
+
 def par_tranche(d: DonneesRegions, verite: np.ndarray) -> dict:
     """Diagnostic après prédiction sur les seules arêtes de la frontière réelle."""
     u, v = d.aretes.T
@@ -66,7 +89,7 @@ def par_tranche(d: DonneesRegions, verite: np.ndarray) -> dict:
     }
 
 
-def essai(modele: RegionPhysGNN, graine: int) -> dict:
+def essai(modele: RegionPhysGNN, graine: int, angles: bool) -> dict:
     scene = dispositif(graine)
     fixe = dict(scene)
     for cle in ("cam_pos", "cam_rot"):
@@ -77,8 +100,11 @@ def essai(modele: RegionPhysGNN, graine: int) -> dict:
         alpha, verite = profil(nom, 0.50, 0.20)
         face = simuler(scene, alpha, 1, graine)
         vues = simuler(scene, alpha, 8, graine)
-        repetitions = simuler(fixe, alpha, 8, graine)
-        for cle, physique, entree in variantes(face, vues, repetitions):
+        if angles:
+            cas = variantes_angulaires(face, vues)
+        else:
+            cas = variantes(face, vues, simuler(fixe, alpha, 8, graine))
+        for cle, physique, entree in cas:
             preds = inferer_reseau(modele, entree)
             scores = mesurer(modele, physique, cfg, verite, preds_cache=preds)
             scores["effectif"] = effectif(entree)
@@ -88,12 +114,23 @@ def essai(modele: RegionPhysGNN, graine: int) -> dict:
     return mesures
 
 
-def resumer(essais: list[dict]) -> dict:
+def resumer(essais: list[dict], angles: bool) -> dict:
     resume = {}
     for cle in essais[0]:
         groupe = [e[cle] for e in essais]
         marches = [e["marche"] for e in groupe]
         resume[cle] = dict(bilan(groupe), effectif=mean(m["effectif"] for m in marches))
+    if angles:
+        ref = resume["V"]
+        for cle in ("sous_44", "sous_29", "support_F"):
+            ligne = resume[cle]
+            ligne["admissible"] = (
+                ligne["p_bord"] - ref["p_bord"] >= 0.10
+                and ligne["succes"] - ref["succes"] >= 6
+                and min(ligne["rampe_ok"], ligne["constant_ok"]) >= len(essais) - 1
+            )
+        retenue = next((k for k, v in resume.items() if v.get("admissible")), None)
+        return dict(resume=resume, retenue=retenue)
     augmentation = resume["V_vers_F"]["p_bord"] - resume["V"]["p_bord"]
     baisse = resume["F"]["p_bord"] - resume["F_vers_V"]["p_bord"]
     candidat = resume["V_vers_F"]
@@ -109,6 +146,7 @@ def resumer(essais: list[dict]) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--telecharger", action="store_true", help="Récupérer les poids V4.5 si absents.")
+    parser.add_argument("--angles", action="store_true", help="Masquer des tranches angulaires (E009).")
     args = parser.parse_args()
     torch.set_num_threads(2)
     debut = perf_counter()
@@ -116,12 +154,12 @@ def main() -> None:
         modele = charger_modele(args.telecharger)
         mesures = {}
         for graine in range(40001, 40025):
-            mesures[graine] = essai(modele, graine)
+            mesures[graine] = essai(modele, graine, args.angles)
             print(f"Graine {graine} terminée", flush=True)
-    rapport = resumer(list(mesures.values()))
+    rapport = resumer(list(mesures.values()), args.angles)
     rapport.update(essais=mesures, sha256=SHA256, torch=torch.__version__, seuil=SEUILS[8],
                    verite_open_count=len(GARDE_VERITE.ouvertures), secondes=perf_counter() - debut)
-    sortie = Path("runs/E008/poids_vues.json")
+    sortie = Path("runs") / ("E009" if args.angles else "E008") / "poids_vues.json"
     sortie.parent.mkdir(parents=True, exist_ok=True)
     sortie.write_text(json.dumps(rapport, indent=2, allow_nan=False), encoding="utf-8")
     print(f"Résultats dans {sortie}")

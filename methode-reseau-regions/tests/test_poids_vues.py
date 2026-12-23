@@ -8,7 +8,7 @@ import torch
 
 from reseau_regions.contraste import dispositif, mesurer, profil, simuler
 from reseau_regions.modele import RegionPhysGNN, donnees_vers_entrees_torch
-from reseau_regions.poids_vues import effectif, par_tranche, ponderer, variantes
+from reseau_regions.poids_vues import effectif, par_tranche, ponderer, variantes, variantes_angulaires
 from reseau_regions.solveur import inferer_reseau
 from reseau_regions.types import ConfigSolveur
 
@@ -46,6 +46,30 @@ def test_refus_effectif_nul(graphe):
     vide = replace(d, compte_ang=np.zeros_like(d.compte_ang), compte_sature=np.zeros_like(d.compte_sature))
     with pytest.raises(ValueError, match="sans observation"):
         list(variantes(d, vide, d))
+
+
+def test_masquage_angulaire_et_saturation(graphe):
+    vues, _ = graphe
+    poids = np.zeros_like(vues.poids_ang)
+    sat = np.zeros_like(vues.compte_sature)
+    sat[:, 1, 0] = 1  # seule une mesure saturée dans le second pli
+    poids[::2, 0, 1] = 1
+    face = replace(vues, poids_ang=poids, compte_sature=sat)
+    avant = donnees_vers_entrees_torch(vues)["bin_obs"].numpy()
+    cas = list(variantes_angulaires(face, vues))
+    for cle, physique, entree in cas:
+        assert physique is vues
+        assert entree.poids_chi is vues.poids_chi
+        attendu = avant.copy()
+        if cle.startswith("sous_"):
+            attendu[:, vues.tranches_bornes_deg[:, 1] > int(cle[5:])] = False
+        elif cle == "support_F":
+            attendu[:, 2:] = False
+            attendu[1::2, 1] = False
+        apres = donnees_vers_entrees_torch(entree)
+        np.testing.assert_array_equal(apres["bin_obs"].numpy(), attendu)
+        assert torch.isfinite(apres["edge_feat"]).all()
+    np.testing.assert_array_equal(donnees_vers_entrees_torch(vues)["bin_obs"].numpy(), avant)
 
 
 def test_cache_sans_intervention_reproduit_le_solveur(graphe):

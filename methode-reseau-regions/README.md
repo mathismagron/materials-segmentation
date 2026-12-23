@@ -73,6 +73,10 @@ graphes. Les résultats par graine et par tranche angulaire vont dans
 `runs/E008/poids_vues.json`. Ramener les comptages de huit vues au total d'une seule
 laisse le couple 0,50 et 0,70 à deux succès sur 24. Le solveur par défaut reste inchangé.
 
+L'option `--angles` lance E009. Elle masque certaines tranches angulaires uniquement
+pour la première inférence du réseau. Les mesures physiques d'origine alimentent les
+étapes suivantes. Le rapport est dans `runs/E009/poids_vues.json`.
+
 ### Chaîne complète
 
 Toutes les commandes se lancent depuis `methode-reseau-regions/` avec `MATERIALS_SEG_DATA` defini.
