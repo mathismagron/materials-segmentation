@@ -63,6 +63,15 @@ deux protocoles distincts et ne se combinent pas. Le couple de rugosités 0,20 e
 passe sous le critère en oblique (19/24). Le couple 0,50 et 0,90 reste à 24/24.
 La vérification sur images reste à faire.
 
+### Expérience E008 sur les comptages par vue
+
+Avec le même environnement et le même cache que pour E005, lancer
+`uv run --no-sync python -m reseau_regions.poids_vues`. L'option `--telecharger` est
+disponible si les poids manquent. Le [protocole E008](TRACKER.md#e008---nombre-de-mesures-et-diversité-des-vues)
+compare une vue, huit vues distinctes et huit répétitions à pose fixe sur les mêmes
+graphes. Les résultats par graine et par tranche angulaire vont dans
+`runs/E008/poids_vues.json`. Le solveur par défaut reste inchangé.
+
 ### Chaîne complète
 
 Toutes les commandes se lancent depuis `methode-reseau-regions/` avec `MATERIALS_SEG_DATA` defini.

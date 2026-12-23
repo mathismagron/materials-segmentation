@@ -123,8 +123,11 @@ def simuler(scene: dict, alpha: torch.Tensor, vues: int, graine: int) -> Donnees
     )
 
 
-def mesurer(modele: RegionPhysGNN, donnees: DonneesRegions, cfg: ConfigSolveur, verite: np.ndarray) -> dict:
-    resultat = segmenter_regions(modele, donnees, cfg)
+def mesurer(
+    modele: RegionPhysGNN, donnees: DonneesRegions, cfg: ConfigSolveur, verite: np.ndarray,
+    *, preds_cache: dict[str, np.ndarray] | None = None,
+) -> dict:
+    resultat = segmenter_regions(modele, donnees, cfg, preds_cache=preds_cache)
     labels = resultat.labels_regions
     if labels.shape != verite.shape or (labels < 0).any():
         raise ValueError("Couverture incomplète des régions")

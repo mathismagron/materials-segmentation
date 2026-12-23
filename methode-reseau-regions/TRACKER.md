@@ -44,7 +44,8 @@ Ce fichier suit les questions, decisions, experiences, journal et prochaines eta
 ## Journal
 
 - **2026-12-23** (Codex, `exp/E008-poids-vues`, départ `0e4a8d5`). Préparation du contrôle
-  des comptages et des angles demandé par le bilan E005. Restent la mesure et l'analyse.
+  des comptages et des angles demandé par le bilan E005. Code et trois tests ajoutés,
+  18 tests de la méthode réussis. Restent la mesure et l'analyse.
 
 - **2026-12-23** (Codex, `exp/E005-contraste-rugosite`). Reprise après interruption.
   Le bilan et le script d'analyse sont dans `142ee2c`. Intégration de la mise à jour
