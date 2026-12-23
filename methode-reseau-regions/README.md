@@ -75,7 +75,8 @@ laisse le couple 0,50 et 0,70 à deux succès sur 24. Le solveur par défaut res
 
 L'option `--angles` lance E009. Elle masque certaines tranches angulaires uniquement
 pour la première inférence du réseau. Les mesures physiques d'origine alimentent les
-étapes suivantes. Le rapport est dans `runs/E009/poids_vues.json`.
+étapes suivantes. Le rapport est dans `runs/E009/poids_vues.json`. Sur les graines de
+diagnostic d'E008, conserver les angles inférieurs à 29° donne 22 succès sur 24.
 
 ### Chaîne complète
 

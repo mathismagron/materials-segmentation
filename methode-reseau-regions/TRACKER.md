@@ -21,8 +21,11 @@ Ce fichier suit les questions, decisions, experiences, journal et prochaines eta
 - [x] **S9.** Le nombre de mesures transmis au réseau explique-t-il la baisse de sensibilité
   aux finitions de rugosités 0,50 et 0,70 à huit vues ? La remise à échelle globale ne
   rétablit pas la séparation à huit vues (E008).
-- [ ] **S10.** Les tranches angulaires nouvellement observées à huit vues contribuent-elles
-  à la baisse du score de frontière ? Voir E009.
+- [x] **S10.** Les tranches angulaires nouvellement observées à huit vues contribuent-elles
+  à la baisse du score de frontière ? Sur les graines d'E008, le masquage à partir de
+  29° satisfait les critères, celui à partir de 44° échoue (E009).
+- [ ] **S11.** Le masquage à partir de 29° améliore-t-il aussi la séparation sur de
+  nouveaux tirages sans dégrader les couples témoins (E010) ?
 
 ## Decisions
 
@@ -44,12 +47,13 @@ Ce fichier suit les questions, decisions, experiences, journal et prochaines eta
 | 2026-12-21 | Reprendre le solveur d'E005 pour E007 sur de nouvelles graines. | Isoler l'effet de l'orientation sans le confondre avec celui de la file de fusion. |
 | 2026-12-23 | E008 modifie uniquement les entrées de la première inférence du réseau sur une copie des statistiques. | Mesurer son effet en gardant les observations physiques originales pour le solveur et la fusion non locale. |
 | 2026-12-23 | Masquer des tranches dans le réseau local en E009, sans recalculer la photométrie. | Isoler l'effet de leur présence dans les entrées du réseau, en conservant la même estimation du diffus. |
+| 2026-12-23 | Figer le masque à 29° pour E010. | Seule variante passant le critère annoncé en E009. Vérifier son transfert sur des tirages indépendants avant toute proposition d'intégration. |
 
 ## Journal
 
 - **2026-12-23** (Codex, `exp/E008-poids-vues`, départ `0e4a8d5`). Préparation du contrôle
   des comptages et des angles demandé par le bilan E005. Code et trois tests ajoutés,
-  18 tests de la méthode réussis. E008 terminée. Préparation du contrôle angulaire E009.
+  18 tests de la méthode réussis. E008 et E009 terminées. Préparation de la confirmation E010.
 
 - **2026-12-23** (Codex, `exp/E005-contraste-rugosite`). Reprise après interruption.
   Le bilan et le script d'analyse sont dans `142ee2c`. Intégration de la mise à jour
@@ -574,6 +578,53 @@ variante admissible dans l'ordre 44°, 29°, présence dans F. Les graines sont 
 du diagnostic, une confirmation indépendante sera nécessaire.
 
 **Budget.** 144 simulations de graphes, 288 segmentations au maximum, 10 minutes
+sur processeur local à deux fils. Aucun calcul distant.
+
+**Exécution du 2026-12-23.** Protocole `8f9dd47`, code `7005fd6`, mêmes variables,
+poids et environnement qu'E008. 30,1 s sur processeur local, 288 segmentations,
+couverture complète, `verite_open_count = 0`.
+
+```powershell
+.venv/Scripts/python.exe -m reseau_regions.poids_vues --angles
+```
+
+Les mesures V de chaque graine reproduisent exactement E008. Les 24 rampes et les
+24 témoins constants restent à un groupe dans chaque variante. Gains et pertes de
+succès appariés sont calculés par rapport à V sur les mêmes graines.
+
+| Tranches conservées | Score de frontière | ARI | mSym | Ensemble /24 | Gains | Pertes |
+|---|---:|---:|---:|---:|---:|---:|
+| V complet | 0,059 | 0,083 | 0,313 | 2 | 0 | 0 |
+| Moins de 44° | 0,092 | 0,083 | 0,313 | 2 | 2 | 2 |
+| Moins de 29° | 0,384 | 0,917 | 0,938 | 22 | 21 | 1 |
+| Présentes dans F | 0,102 | 0,292 | 0,469 | 7 | 6 | 1 |
+
+**Conclusion.** Seul le masque à 29° passe les critères. Le score de frontière gagne
+0,325 et les fusions en un groupe dès l'étape locale passent de 20 à 2. L'effet observé
+porte sur la représentation donnée au réseau. Il ne justifie pas d'éliminer des LED à
+l'acquisition. La tranche 29 à 44° n'a pas été retirée seule. E010 vérifie le transfert.
+
+### E010 - Confirmation indépendante du masque à 29°
+
+**Question fixée le 2026-12-23 avant exécution.** Le gain sur le couple 0,50 et 0,70
+résiste-t-il à de nouveaux tirages, à la rotation de la frontière et à un autre nombre
+de LED ? Le masque conserve-t-il les performances sur 0,20 et 0,30 et sur 0,50 et 0,90 ?
+
+Comparer uniquement V complet et la variante à 29° d'E009, sans nouveau réglage.
+Utiliser huit vues, la géométrie et les profils d'E007. Deux séries distinctes de
+24 graines, 43001 à 43024 pour 24 LED et 44001 à 44024 pour 40 LED. Les deux séries
+emploient la même loi de placement des LED. Pour chaque graine, tester les trois
+couples en verticale et en oblique (20 à 70°). Réutiliser les mêmes photométries pour
+les deux modes. Les deux témoins constants par graine sont partagés entre les couples
+et orientations. Garder le critère de succès apparié d'E005.
+
+**Critères.** Dans chacune des quatre configurations (nombre de LED et orientation),
+exiger sur 0,50 et 0,70 un gain d'au moins 6 succès sur 24 par rapport à V et au moins
+20 succès sur 24 avec le masque. Pour chaque autre couple et chaque configuration,
+tolérer au plus deux succès de moins que V. Rapporter séparément chaque échec.
+La conclusion reste limitée au simulateur.
+
+**Budget.** 672 simulations de graphes et 1 344 segmentations. 15 minutes au maximum
 sur processeur local à deux fils. Aucun calcul distant.
 
 ## Bibliographie
