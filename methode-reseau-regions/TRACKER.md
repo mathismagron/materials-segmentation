@@ -18,8 +18,11 @@ Ce fichier suit les questions, decisions, experiences, journal et prochaines eta
 - [x] **S8.** Les deux écarts retenus en E005 passent-ils encore le critère à huit vues sur de
   nouveaux tirages en oblique ? Seul le plus grand écart passe (E007).
 
-- [ ] **S9.** Le nombre de mesures transmis au réseau explique-t-il la baisse de sensibilité
-  aux finitions de rugosités 0,50 et 0,70 à huit vues ? Voir E008.
+- [x] **S9.** Le nombre de mesures transmis au réseau explique-t-il la baisse de sensibilité
+  aux finitions de rugosités 0,50 et 0,70 à huit vues ? La remise à échelle globale ne
+  rétablit pas la séparation à huit vues (E008).
+- [ ] **S10.** Les tranches angulaires nouvellement observées à huit vues contribuent-elles
+  à la baisse du score de frontière ? Voir E009.
 
 ## Decisions
 
@@ -40,12 +43,13 @@ Ce fichier suit les questions, decisions, experiences, journal et prochaines eta
 | 2026-12-21 | Garder la file de priorité complète en option dans E006. | Le cas à trois sommets révèle une perte de voisins. La correction peut aussi déclencher des fusions irréversibles sur les scènes déjà évaluées. |
 | 2026-12-21 | Reprendre le solveur d'E005 pour E007 sur de nouvelles graines. | Isoler l'effet de l'orientation sans le confondre avec celui de la file de fusion. |
 | 2026-12-23 | E008 modifie uniquement les entrées de la première inférence du réseau sur une copie des statistiques. | Mesurer son effet en gardant les observations physiques originales pour le solveur et la fusion non locale. |
+| 2026-12-23 | Masquer des tranches dans le réseau local en E009, sans recalculer la photométrie. | Isoler l'effet de leur présence dans les entrées du réseau, en conservant la même estimation du diffus. |
 
 ## Journal
 
 - **2026-12-23** (Codex, `exp/E008-poids-vues`, départ `0e4a8d5`). Préparation du contrôle
   des comptages et des angles demandé par le bilan E005. Code et trois tests ajoutés,
-  18 tests de la méthode réussis. Restent la mesure et l'analyse.
+  18 tests de la méthode réussis. E008 terminée. Préparation du contrôle angulaire E009.
 
 - **2026-12-23** (Codex, `exp/E005-contraste-rugosite`). Reprise après interruption.
   Le bilan et le script d'analyse sont dans `142ee2c`. Intégration de la mise à jour
@@ -510,6 +514,67 @@ appariée suit E005. R sert à contrôler l'effet de la répétition à directio
 
 **Budget.** 216 simulations de graphes, 432 segmentations, processeur local à deux
 fils, 15 minutes au maximum pour la campagne. Aucun calcul distant.
+
+**Exécution du 2026-12-23.** Protocole `502fa99`, code `8e94bab`, environnement de la
+méthode installé avec `uv sync --frozen` et poids d'E005. 49,3 s sur processeur local,
+432 segmentations, couverture complète, `verite_open_count = 0`. Commande exacte
+depuis le dossier de la méthode.
+
+```powershell
+$env:MATERIALS_SEG_DATA = Join-Path $env:TEMP 'materials-seg-data'
+$env:PYTHONUTF8='1'
+$env:OMP_NUM_THREADS='2'
+$env:MKL_NUM_THREADS='2'
+.venv/Scripts/python.exe -m reseau_regions.poids_vues
+```
+
+Le tableau donne les moyennes sur les marches et les réussites sur 24 graines.
+Le score est la moyenne des probabilités de séparation des 16 arêtes de frontière.
+Les 24 sorties V reproduisent toutes les métriques d'E005 sur les trois profils.
+Pour F, le seuil est passé de 0,250 à 0,248 et les scores du réseau sont identiques.
+
+| Entrée locale | Score | ARI | mSym | Marche | Rampe | Constant | Ensemble |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| F | 0,31783 | 0,666 | 0,742 | 15 | 21 | 24 | 13 |
+| F au total de V | 0,26277 | 0,594 | 0,702 | 14 | 23 | 24 | 14 |
+| V | 0,05897 | 0,083 | 0,313 | 2 | 24 | 24 | 2 |
+| V au total de F | 0,05913 | 0,083 | 0,313 | 2 | 24 | 24 | 2 |
+| R | 0,23825 | 0,609 | 0,718 | 14 | 21 | 24 | 12 |
+| R au total de F | 0,30757 | 0,792 | 0,844 | 19 | 23 | 24 | 18 |
+
+**Conclusion.** Les deux critères échouent. Le score de V gagne seulement 0,00016
+et celui de F perd 0,05506. Aucun succès supplémentaire sur V. Le gain de six sur R
+concerne la répétition de face, qui ne reproduit pas la diversité des directions de V.
+Le score de V reste inférieur à celui de R sur les 24 graines. Le simulateur alterne
+aussi la répartition des LED entre les deux plis d'estimation à chaque répétition.
+
+**Observation pour la suite.** Sur les 384 arêtes de frontière cumulées, la tranche
+44 à 65° a des mesures non saturées des deux côtés sur 36 arêtes en F, 38 en R et
+384 en V. Dans la tranche 0 à 3,5°, l'écart absolu moyen d'excès spéculaire brut
+sur les arêtes observées reste proche (0,03784 en F et 0,03786 en V). Les arêtes
+retenues diffèrent entre les deux cas. Ces constats motivent E009.
+
+### E009 - Effet des tranches angulaires sur le score de frontière
+
+**Question fixée le 2026-12-23 avant exécution.** Sur le couple 0,50 et 0,70 à huit
+vues, masquer les tranches les plus éloignées du reflet dans les entrées du réseau
+local suffit-il à mieux séparer les deux finitions ?
+
+Reprendre les 24 graines d'E008, les profils et le seuil 0,248. Comparer V complet
+à trois variantes. Masquer les angles à partir de 44°, à partir de 29°, ou les tranches
+absentes de F pour chaque région (présence dans au moins un pli, saturation incluse).
+Les résumés chromatiques et l'estimation du diffus restent ceux de V. Les tranches
+restantes gardent leurs effectifs. Les calculs du solveur après le réseau local
+conservent toutes les mesures. Ces interventions ne simulent pas un retrait de LED.
+
+**Critère de sélection.** Gain moyen d'au moins 0,10 sur le score de frontière et au
+moins 6 succès appariés supplémentaires sur 24 face à V, avec au plus une rampe et un
+témoin constant découpés. En cas de succès, retenir pour confirmation la première
+variante admissible dans l'ordre 44°, 29°, présence dans F. Les graines sont celles
+du diagnostic, une confirmation indépendante sera nécessaire.
+
+**Budget.** 144 simulations de graphes, 288 segmentations au maximum, 10 minutes
+sur processeur local à deux fils. Aucun calcul distant.
 
 ## Bibliographie
 

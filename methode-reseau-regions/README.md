@@ -70,7 +70,8 @@ Avec le même environnement et le même cache que pour E005, lancer
 disponible si les poids manquent. Le [protocole E008](TRACKER.md#e008---nombre-de-mesures-et-diversité-des-vues)
 compare une vue, huit vues distinctes et huit répétitions à pose fixe sur les mêmes
 graphes. Les résultats par graine et par tranche angulaire vont dans
-`runs/E008/poids_vues.json`. Le solveur par défaut reste inchangé.
+`runs/E008/poids_vues.json`. Ramener les comptages de huit vues au total d'une seule
+laisse le couple 0,50 et 0,70 à deux succès sur 24. Le solveur par défaut reste inchangé.
 
 ### Chaîne complète
 
