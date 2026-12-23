@@ -84,6 +84,11 @@ sur deux séries de graines distinctes, lancer
 `runs/E010/confirmation.json` contient les résultats par graine et les douze
 comparaisons avec le solveur complet.
 
+Pour le couple 0,50 et 0,70, la variante passe de 6 à 90 succès sur 96 comparaisons
+à huit vues (48 nouvelles graines, deux orientations). Les deux couples témoins
+respectent aussi les critères. Ce gain concerne des régions simulées sans mélange
+de matériaux. La validation sur images reste ouverte.
+
 ### Chaîne complète
 
 Toutes les commandes se lancent depuis `methode-reseau-regions/` avec `MATERIALS_SEG_DATA` defini.

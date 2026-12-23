@@ -24,8 +24,9 @@ Ce fichier suit les questions, decisions, experiences, journal et prochaines eta
 - [x] **S10.** Les tranches angulaires nouvellement observées à huit vues contribuent-elles
   à la baisse du score de frontière ? Sur les graines d'E008, le masquage à partir de
   29° satisfait les critères, celui à partir de 44° échoue (E009).
-- [ ] **S11.** Le masquage à partir de 29° améliore-t-il aussi la séparation sur de
-  nouveaux tirages sans dégrader les couples témoins (E010) ?
+- [x] **S11.** Le masquage à partir de 29° améliore-t-il aussi la séparation sur de
+  nouveaux tirages sans dégrader les couples témoins ? Les douze critères passent
+  en simulation (E010). Reste à vérifier le transfert sur images (S7).
 
 ## Decisions
 
@@ -53,7 +54,10 @@ Ce fichier suit les questions, decisions, experiences, journal et prochaines eta
 
 - **2026-12-23** (Codex, `exp/E008-poids-vues`, départ `0e4a8d5`). Préparation du contrôle
   des comptages et des angles demandé par le bilan E005. Code et trois tests ajoutés,
-  18 tests de la méthode réussis. E008 et E009 terminées. Préparation de la confirmation E010.
+  18 tests de la méthode réussis. E008, E009 et confirmation E010 terminées. Avec les
+  tests des angles et des dispositifs, 21 tests de la méthode et 41 tests communs passent.
+  La première graine d'E008 et d'E009 reproduit exactement les mesures avec le code d'E010.
+  Reste le passage aux images.
 
 - **2026-12-23** (Codex, `exp/E005-contraste-rugosite`). Reprise après interruption.
   Le bilan et le script d'analyse sont dans `142ee2c`. Intégration de la mise à jour
@@ -627,6 +631,46 @@ La conclusion reste limitée au simulateur.
 **Budget.** 672 simulations de graphes et 1 344 segmentations. 15 minutes au maximum
 sur processeur local à deux fils. Aucun calcul distant.
 
+**Exécution du 2026-12-23.** Protocole `532bd08`, code `4eb5659`. Même environnement,
+poids et variables qu'E008. Les 1 344 segmentations ont pris 191,5 s sur processeur
+local, avec une couverture complète et `verite_open_count = 0`.
+
+```powershell
+.venv/Scripts/python.exe -m reseau_regions.confirmation
+```
+
+Le tableau donne le réseau complet puis la variante sous 29° dans chaque paire de
+colonnes. L'ARI et la mIoU symétrique portent sur les marches. Les succès sont ceux
+d'E005 sur 24 graines par ligne. Le gain est la différence des nombres de succès.
+
+| LED | Frontière | Rugosités | ARI | mSym | Succès | Gain | Critère atteint |
+|---:|---|---|---:|---:|---:|---:|---|
+| 24 | verticale | 0,20 et 0,30 | 0,958 / 1,000 | 0,969 / 1,000 | 23 / 24 | 1 | oui |
+| 24 | oblique | 0,20 et 0,30 | 0,622 / 0,973 | 0,717 / 0,986 | 15 / 23 | 8 | oui |
+| 24 | verticale | 0,50 et 0,70 | 0,125 / 0,833 | 0,344 / 0,875 | 3 / 20 | 17 | oui |
+| 24 | oblique | 0,50 et 0,70 | 0,000 / 0,958 | 0,250 / 0,969 | 0 / 23 | 23 | oui |
+| 24 | verticale | 0,50 et 0,90 | 1,000 / 1,000 | 1,000 / 1,000 | 24 / 24 | 0 | oui |
+| 24 | oblique | 0,50 et 0,90 | 1,000 / 1,000 | 1,000 / 1,000 | 24 / 24 | 0 | oui |
+| 40 | verticale | 0,20 et 0,30 | 1,000 / 1,000 | 1,000 / 1,000 | 24 / 24 | 0 | oui |
+| 40 | oblique | 0,20 et 0,30 | 0,956 / 1,000 | 0,968 / 1,000 | 23 / 24 | 1 | oui |
+| 40 | verticale | 0,50 et 0,70 | 0,125 / 0,958 | 0,344 / 0,969 | 3 / 23 | 20 | oui |
+| 40 | oblique | 0,50 et 0,70 | 0,000 / 1,000 | 0,250 / 1,000 | 0 / 24 | 24 | oui |
+| 40 | verticale | 0,50 et 0,90 | 1,000 / 1,000 | 1,000 / 1,000 | 24 / 24 | 0 | oui |
+| 40 | oblique | 0,50 et 0,90 | 1,000 / 1,000 | 1,000 / 1,000 | 24 / 24 | 0 | oui |
+
+**Conclusion.** Les douze critères passent. Pour 0,50 et 0,70, les succès passent de
+6 à 90 sur 96 comparaisons appariées (84 gains et aucune perte). L'ARI moyen passe
+de 0,0625 à 0,9375. Pour 0,20 et 0,30, les succès passent de 85 à 95 (11 gains et une
+perte). Pour 0,50 et 0,90, les deux modes réussissent 96 fois. Chaque mode conserve un
+groupe sur les 288 rampes et les 96 témoins constants distincts.
+
+**Limites.** Chaque couple utilise 48 graines avec deux orientations par graine.
+Les 96 comparaisons ne sont donc pas 96 tirages indépendants. Les séries à 24 et
+40 LED ont des graines différentes et ne permettent pas d'isoler l'effet du nombre
+de LED. Le masque agit uniquement sur les données du réseau local. Le découpage
+initial, le mélange de matériaux dans un pixel, les métaux et les scènes réelles
+restent à vérifier avant de modifier le comportement par défaut.
+
 ## Bibliographie
 
 - [x] `autopsie-v1.md` (`methode/reseau-voisinage`, commit `c562f01`) : liste des defauts V1 a ne pas repeter.
@@ -637,8 +681,9 @@ sur processeur local à deux fils. Aucun calcul distant.
 
 1. Rejouer les trois couples d'E007 avec Blender, en faisant varier l'orientation et
    le décalage entre la frontière et les régions. Inclure le témoin couleur (S7).
-2. Examiner pourquoi les scores de frontière du couple 0,50 et 0,70 baissent en ajoutant
-   des vues. Comparer les tranches angulaires à nombre égal de mesures.
+2. Comparer le masque d'E010 et le réseau complet sur les images d'E004e après
+   calibration hors banc de chaque variante. Vérifier les métaux et les témoins
+   homogènes, puis tester séparément la suppression de la seule tranche 29 à 44°.
 3. Recalibrer la variante E006 sur les témoins hors banc et la comparer à E004e sur
    images avant de proposer au groupe un changement du solveur par défaut.
 4. Le code E004e est déjà sur `methode/reseau-regions` (`323d036`). Le statut de l'audit
