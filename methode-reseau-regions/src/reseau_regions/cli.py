@@ -175,6 +175,7 @@ def cmd_evaluer(
     poids_varpro_list: tuple[float, ...] = (0.0, 0.35),
     device_str: str = "cpu",
     inclure_sneakers: bool = False,
+    masque_29: bool = False,
 ) -> dict[str, Any]:
     """Calibration hors banc + prediction gelee (`verite_open_count == 0`) + notation exacte `donnees.evaluation`."""
     cache_dir = Path(cache_dir)
@@ -211,19 +212,19 @@ def cmd_evaluer(
                 for jeu, objet, tier in cibles:
                     d_obj = _charger_depuis_index(cache_dir, index, jeu, objet, tier, v, mode)
                     cache_d[objet] = d_obj
-                    cache_preds[objet] = inferer_reseau(modele, d_obj, device=device)
+                    cache_preds[objet] = inferer_reseau(modele, d_obj, device=device, masque_29=masque_29)
                     if objet == "s03_croisement":
                         d_rec = _charger_depuis_index(cache_dir, index, jeu, objet, tier, v, f"{mode}_recol")
                         cache_d[f"{objet}_recol"] = d_rec
-                        cache_preds[f"{objet}_recol"] = inferer_reseau(modele, d_rec, device=device)
+                        cache_preds[f"{objet}_recol"] = inferer_reseau(modele, d_rec, device=device, masque_29=masque_29)
                 if inclure_mr:
                     d_rock_mr = _charger_depuis_index(cache_dir, index, "martine", "rock", "d8", 8, f"{mode}_mr")
                     cache_d["rock_mr"] = d_rock_mr
-                    cache_preds["rock_mr"] = inferer_reseau(modele, d_rock_mr, device=device)
+                    cache_preds["rock_mr"] = inferer_reseau(modele, d_rock_mr, device=device, masque_29=masque_29)
 
                 for pvp in poids_varpro_list:
                     tag = f"v{v}_{mode}_vp{int(round(pvp * 100)):02d}"
-                    cfg_base = ConfigSolveur(poids_varpro=float(pvp))
+                    cfg_base = ConfigSolveur(poids_varpro=float(pvp), masque_29=masque_29)
                     cal = calibrer_seuils_hors_banc(
                         modele, d_rock, donnees_sphere_lamb=d_sl, donnees_sphere_spec=d_ss,
                         cfg_base=cfg_base, device=device,
@@ -281,6 +282,7 @@ def cmd_evaluer(
     rapport: dict[str, Any] = {
         "checkpoint": str(ckpt_path),
         "ckpt_step": int(st.get("step", -1)),
+        "masque_local_deg": 29 if masque_29 else None,
         "verite_open_count": verite_open_count,
         "calibrations": calibrations,
         "spheres": spheres_resultats,
@@ -385,6 +387,8 @@ def main(argv: list[str] | None = None) -> int:
     p_ev.add_argument("--poids-varpro", type=float, nargs="+", default=[0.0, 0.35])
     p_ev.add_argument("--device", type=str, default="cpu")
     p_ev.add_argument("--sneakers", action="store_true")
+    p_ev.add_argument("--masque-29", action="store_true",
+                      help="E010, limiter la première inférence locale aux tranches sous 29° en calibration et prédiction")
 
     args = ap.parse_args(argv)
     if args.cmd == "extraire-caches":
@@ -402,7 +406,7 @@ def main(argv: list[str] | None = None) -> int:
         cmd_evaluer(
             ckpt_path=args.ckpt, cache_dir=args.cache_dir, out_dir=args.out_dir,
             vues=tuple(args.vues), modes=tuple(args.modes), poids_varpro_list=tuple(args.poids_varpro),
-            device_str=args.device, inclure_sneakers=args.sneakers,
+            device_str=args.device, inclure_sneakers=args.sneakers, masque_29=args.masque_29,
         )
     return 0
 

@@ -89,6 +89,29 @@ Pour le couple 0,50 et 0,70, la variante passe de 6 à 90 succès sur 96 compara
 respectent aussi les critères. Ce gain concerne des régions simulées sans mélange
 de matériaux. La validation sur images reste ouverte.
 
+### Masque à 29° dans la commande d'évaluation
+
+L'option expérimentale `evaluer --masque-29` conserve les tranches dont la borne
+supérieure est au plus 29° lors de l'inférence locale. Elle concerne toutes les vues
+demandées, en calibration et en prédiction. Le calcul du diffus, les données fournies
+au regroupement non local et les caches photométriques restent complets. Sans cette
+option, la commande garde toutes les tranches. La validation E010 porte sur huit vues.
+
+Après l'extraction des caches décrite ci-dessous et le téléchargement des poids d'E005,
+utiliser deux dossiers de sortie distincts pour conserver les deux rapports.
+
+```powershell
+$poids = Join-Path $env:MATERIALS_SEG_DATA 'poids/hybride-unifie/phase4b_l40s_v45/best.pt'
+uv run python -m reseau_regions evaluer --ckpt $poids --cache-dir runs/caches_d8_v4d --out-dir runs/eval_complet --vues 8 --modes geo --poids-varpro 0 --device cpu
+uv run python -m reseau_regions evaluer --ckpt $poids --cache-dir runs/caches_d8_v4d --out-dir runs/eval_masque29 --vues 8 --modes geo --poids-varpro 0 --device cpu --masque-29
+```
+
+Le champ `masque_local_deg` de `rapport_eval.json` vaut `null` ou `29`. Chaque
+commande recalcule ses seuils hors banc. En Python, utiliser
+`ConfigSolveur(masque_29=True)` et, en cas de précalcul, le même réglage dans
+`inferer_reseau`. La commande a été testée sur des caches simulés. Les scores sur les
+images du banc et de MARTINE restent à mesurer avant tout changement par défaut.
+
 ### Chaîne complète
 
 Toutes les commandes se lancent depuis `methode-reseau-regions/` avec `MATERIALS_SEG_DATA` defini.

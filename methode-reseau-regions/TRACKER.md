@@ -49,8 +49,21 @@ Ce fichier suit les questions, decisions, experiences, journal et prochaines eta
 | 2026-12-23 | E008 modifie uniquement les entrées de la première inférence du réseau sur une copie des statistiques. | Mesurer son effet en gardant les observations physiques originales pour le solveur et la fusion non locale. |
 | 2026-12-23 | Masquer des tranches dans le réseau local en E009, sans recalculer la photométrie. | Isoler l'effet de leur présence dans les entrées du réseau, en conservant la même estimation du diffus. |
 | 2026-12-23 | Figer le masque à 29° pour E010. | Seule variante passant le critère annoncé en E009. Vérifier son transfert sur des tirages indépendants avant toute proposition d'intégration. |
+| 2026-12-23 | Proposer le masque local via `evaluer --masque-29`, désactivé par défaut. | Pouvoir recalibrer et évaluer sur les caches existants. E010 valide des graphes simulés, le transfert sur images reste ouvert. |
 
 ## Journal
+
+- **2026-12-23** (Codex, `feat/regions-masque-angulaire`, départ `1382ba3`). Ajout
+  de l'[option d'évaluation](README.md#masque-à-29-dans-la-commande-dévaluation)
+  et du contrôle de cohérence des prédictions en cache. Tests de la commande sur un
+  graphe simulé réutilisé pour tous les objets, avec et sans masque, y compris les
+  deux calibrations, la recoloration et les entrées de microrelief. Vérification du
+  solveur direct sur les graines 43001 et 44001 avec les poids d'E010 et les seuils
+  d'origine. Les 72 comparaisons de métriques correspondent exactement au rapport
+  (trois profils par couple, témoins constants réutilisés, deux orientations et deux
+  modes). Aucune ouverture de vérité terrain. Les 24 tests de la méthode passent.
+  Reste à exécuter les deux évaluations
+  sur les vrais caches photométriques.
 
 - **2026-12-23** (Codex, `exp/E008-poids-vues`, départ `0e4a8d5`). Préparation du contrôle
   des comptages et des angles demandé par le bilan E005. Code et trois tests ajoutés,

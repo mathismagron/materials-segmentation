@@ -25,7 +25,10 @@ import torch
 import torch.nn.functional as F
 from scipy import ndimage
 
-from reseau_regions.modele import RegionPhysGNN, calculer_features_paires, donnees_vers_entrees_torch, preparer_entrees_graphe_torch
+from reseau_regions.modele import (
+    RegionPhysGNN, calculer_features_paires, donnees_vers_entrees_torch,
+    preparer_entrees_graphe_torch, sous_angle,
+)
 from reseau_regions.types import ConfigSolveur, DonneesRegions, ResultatSegmentation
 from reseau_regions.varpro import divergence_varpro_paires
 
@@ -148,9 +151,13 @@ def inferer_reseau(
     modele: RegionPhysGNN,
     donnees: DonneesRegions,
     device: torch.device | str = "cpu",
+    *,
+    masque_29: bool = False,
 ) -> dict[str, np.ndarray]:
     """Execute `RegionPhysGNN` en mode `eval()` pur (zero dropout, zero albedo diffus)."""
     modele.eval()
+    if masque_29:
+        donnees = sous_angle(donnees, 29)
     entrees = donnees_vers_entrees_torch(donnees, device=device)
     out = modele(entrees)
     return {
@@ -159,6 +166,7 @@ def inferer_reseau(
         "p_blind": torch.sigmoid(out["logit_blind"]).cpu().numpy().astype(np.float64),
         "z": out["z"].cpu().numpy().astype(np.float64),
         "h": out["h"].cpu().numpy().astype(np.float64),
+        **({"masque_29": np.array(True)} if masque_29 else {}),
     }
 
 
@@ -1451,7 +1459,11 @@ def segmenter_regions(
     preds_cache: dict[str, np.ndarray] | None = None,
 ) -> ResultatSegmentation:
     """Chaine complete : inference `RegionPhysGNN` -> RAG-1 -> absorption micro-eclats -> RAG-2 -> projection Q16."""
-    preds = preds_cache if preds_cache is not None else inferer_reseau(modele, donnees, device=device)
+    if preds_cache is not None and bool(preds_cache.get("masque_29", False)) != cfg.masque_29:
+        raise ValueError("Masque angulaire incompatible avec les prédictions en cache")
+    preds = preds_cache if preds_cache is not None else inferer_reseau(
+        modele, donnees, device=device, masque_29=cfg.masque_29,
+    )
     p_diff = preds["p_diff"]
     p_drift = preds["p_drift"]
     p_blind = preds["p_blind"]
@@ -1513,7 +1525,10 @@ def calibrer_seuils_hors_banc(
         objets_null.append(("sphere_specular", donnees_sphere_spec))
 
     # Pre-calculer les predictions reseau sur les objets nulls reels
-    preds_null = {nom: inferer_reseau(modele, d, device=device) for nom, d in objets_null}
+    preds_null = {
+        nom: inferer_reseau(modele, d, device=device, masque_29=cfg0.masque_29)
+        for nom, d in objets_null
+    }
 
     # Distance inter-spheres (matte vs brillante) via RAG-2 regroupe pour borne superieure physique
     sep_spheres = 0.95

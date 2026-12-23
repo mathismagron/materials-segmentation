@@ -100,6 +100,7 @@ class ConfigSolveur:
     raffiner_corridor_px: bool = True
     corridor_mm: float = 3.0
     file_locale_complete: bool = False  # E006, en attente de validation sur le banc
+    masque_29: bool = False  # E010, première inférence locale uniquement
 
 
 @dataclass

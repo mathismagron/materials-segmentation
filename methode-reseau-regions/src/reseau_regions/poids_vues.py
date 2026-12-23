@@ -16,7 +16,7 @@ from reseau_regions.contraste import (
     SEUILS, SHA256, bilan, charger_modele, dispositif, mesurer, profil, simuler,
 )
 from reseau_regions.garde import GARDE_VERITE
-from reseau_regions.modele import RegionPhysGNN
+from reseau_regions.modele import RegionPhysGNN, masquer_tranches, sous_angle
 from reseau_regions.solveur import inferer_reseau
 from reseau_regions.types import ConfigSolveur, DonneesRegions
 
@@ -46,25 +46,6 @@ def variantes(face: DonneesRegions, vues: DonneesRegions, repetitions: DonneesRe
     yield "V_vers_F", vues, ponderer(vues, f / v)
     yield "R_vers_F", repetitions, ponderer(repetitions, f / r)
     yield "F_vers_V", face, ponderer(face, v / f)
-
-
-def masquer_tranches(d: DonneesRegions, garder: np.ndarray) -> DonneesRegions:
-    """Masque [région, tranche] identique pour les deux plis de l'inférence locale."""
-    if garder.shape != (d.n_regions, d.n_tranches) or garder.dtype != np.bool_:
-        raise ValueError("Masque booléen par région et par tranche attendu")
-    ok = garder[:, None, :]
-    return replace(
-        d, compte_ang=np.where(ok, d.compte_ang, 0), compte_sature=np.where(ok, d.compte_sature, 0),
-        taux_sature=np.where(ok, d.taux_sature, 0), poids_ang=np.where(ok, d.poids_ang, 0),
-        exces_rvb=np.where(ok[..., None], d.exces_rvb, 0),
-        exces_brut_rvb=np.where(ok[..., None], d.exces_brut_rvb, 0),
-    )
-
-
-def sous_angle(vues: DonneesRegions, borne: float) -> DonneesRegions:
-    """Conserve les tranches entièrement contenues sous la borne en degrés."""
-    garder = vues.tranches_bornes_deg[:, 1] <= borne
-    return masquer_tranches(vues, np.broadcast_to(garder, (vues.n_regions, vues.n_tranches)))
 
 
 def variantes_angulaires(face: DonneesRegions, vues: DonneesRegions):

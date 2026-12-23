@@ -14,8 +14,7 @@ from reseau_regions.contraste import (
     SEUILS, SHA256, bilan, charger_modele, dispositif, mesurer, profil, simuler,
 )
 from reseau_regions.garde import GARDE_VERITE
-from reseau_regions.modele import RegionPhysGNN
-from reseau_regions.poids_vues import sous_angle
+from reseau_regions.modele import RegionPhysGNN, sous_angle
 from reseau_regions.solveur import inferer_reseau
 from reseau_regions.types import ConfigSolveur
 

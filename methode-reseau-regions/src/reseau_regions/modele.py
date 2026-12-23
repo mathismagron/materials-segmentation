@@ -11,6 +11,7 @@ Proprietes structurelles garanties :
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 from typing import Any
 
 import numpy as np
@@ -431,6 +432,25 @@ def calculer_features_paires(
     max_curv = torch.maximum(stats["courbure_locale"][u], stats["courbure_locale"][v]) * 5.0
     geo = torch.stack([dist_3d.clamp(0.0, 5.0), ang_n, lg, max_curv.clamp(0.0, 5.0)], dim=-1)  # [E, 4]
     return torch.nan_to_num(torch.cat([phys, geo], dim=-1), nan=0.0, posinf=0.0, neginf=0.0).clamp(-20.0, 20.0)
+
+
+def masquer_tranches(d: DonneesRegions, garder: np.ndarray) -> DonneesRegions:
+    """Masque [région, tranche] identique pour les deux plis de l'inférence locale."""
+    if garder.shape != (d.n_regions, d.n_tranches) or garder.dtype != np.bool_:
+        raise ValueError("Masque booléen par région et par tranche attendu")
+    ok = garder[:, None, :]
+    return replace(
+        d, compte_ang=np.where(ok, d.compte_ang, 0), compte_sature=np.where(ok, d.compte_sature, 0),
+        taux_sature=np.where(ok, d.taux_sature, 0), poids_ang=np.where(ok, d.poids_ang, 0),
+        exces_rvb=np.where(ok[..., None], d.exces_rvb, 0),
+        exces_brut_rvb=np.where(ok[..., None], d.exces_brut_rvb, 0),
+    )
+
+
+def sous_angle(vues: DonneesRegions, borne: float) -> DonneesRegions:
+    """Conserve les tranches entièrement contenues sous la borne en degrés."""
+    garder = vues.tranches_bornes_deg[:, 1] <= borne
+    return masquer_tranches(vues, np.broadcast_to(garder, (vues.n_regions, vues.n_tranches)))
 
 
 def donnees_vers_entrees_torch(donnees: DonneesRegions, device: torch.device | str = "cpu") -> dict[str, torch.Tensor]:
