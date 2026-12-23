@@ -12,8 +12,9 @@
 # moins de trois heures qui se suivent (`--array=1-N%1`) : chacune reprend l'état laissé par la précédente.
 # Une tâche en trop se termine aussitôt. Avec plusieurs GPU, chacun tire ses scènes et les gradients sont moyennés.
 # Depuis methode-affinite-contexte/ :
-#   MINUTES=720 sbatch --array=1-5%1 --gres=gpu:l40s:4 --cpus-per-task=16 --mem=128G cluster/entrainer_vulcan.sbatch \
-#       --depart runs/final/poids.pt --rejeu 8 --regions 0.5
+#   NOM=v01 MINUTES=720 sbatch --array=1-5%1 --gres=gpu:l40s:4 --cpus-per-task=16 --mem=128G \
+#       cluster/entrainer_vulcan.sbatch --depart runs/t13/poids.pt --rejeu 8 --regions 0.5
+# NOM est obligatoire pour prolonger un entraînement avec une autre soumission.
 set -euo pipefail
 
 cd "${SLURM_SUBMIT_DIR:?}"

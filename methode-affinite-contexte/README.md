@@ -10,7 +10,7 @@ suivi et les expériences dans [`TRACKER.md`](TRACKER.md).
 
 ## État
 
-Au 2026-12-22 : piste en cours, non validée. Poids retenus : t09 (15,6 M de paramètres). Détail et critères dans le
+Au 2026-12-23 : piste en cours, non validée. Poids retenus : t09 (15,6 M de paramètres). Détail et critères dans le
 [bilan du tracker](TRACKER.md#bilan-face-aux-critères), chiffres complets dans `resultats/final.json`.
 
 | Jeu | Huit vues | Une vue |
@@ -20,6 +20,10 @@ Au 2026-12-22 : piste en cours, non validée. Poids retenus : t09 (15,6 M de par
 | `lego` réel | 0,883, K = 2 sur 2 | |
 | `moka_pot` réel, 7 poses | 0,374 | |
 | `sneakers` réel | 0,281 | |
+
+Une autre version, la moyenne de deux réseaux (E019, `resultats/t09_t13_moyenne.json`), est meilleure sur `moka_pot`
+(0,604) et sur le mSym réaliste (0,652 contre 0,611). Elle n'est pas retenue, car elle découpe `lego` en 5 matériaux et
+devient sensible aux gains de couleur sur `s03`.
 
 Ce sont des scores de développement : aucune de ces scènes n'a servi à l'entraînement, mais elles ont guidé les choix
 entre versions.
@@ -99,19 +103,56 @@ uv run python -m affinite_contexte.notation runs/final/pred
 uv run python -m affinite_contexte.audit runs/final/pred
 ```
 
-Deux options servent aux expériences et ne font pas partie de la méthode retenue : la lecture grise (E009) et la moyenne
-de plusieurs réseaux (E011).
+Quatre options servent aux expériences et ne font pas partie de la méthode retenue : la lecture grise (E009), la moyenne
+de plusieurs réseaux (E011, E019), une seule partition pour toutes les poses d'un objet (`fusion.py`, E016) et la mise à
+l'écart des cellules d'arête (E018).
 
-Sur Vulcan (scripts écrits d'après `docs/cluster.md`, pas encore exécutés sur le cluster), depuis
-`methode-affinite-contexte/` :
+Une porte complète peut se répartir sur plusieurs machines sans GPU avec `--part i/n` (`prediction.py`). Sur Modal, la
+fonction `sans_gpu` de `modal_app.py` lance n'importe quel module de la méthode sur huit cœurs.
+
+## Entraînement long sur Vulcan
+
+Les scripts sont écrits d'après `docs/cluster.md` et **n'ont jamais tourné sur le cluster**. La reprise entre deux
+tâches et le calcul à plusieurs processus ont été testés sur processeur seulement. Aucune donnée n'est à copier : les
+scènes sont simulées sur place. Il faut seulement les poids de départ, t13, qui ont vu le simulateur corrigé.
+
+1. Sur le nœud de connexion, récupérer le code et préparer l'environnement :
 
 ```bash
+git clone -b methode/affinite-contexte https://github.com/mathismagron/materials-segmentation.git
+cd materials-segmentation/methode-affinite-contexte
+mkdir -p runs/t13
 module load python/3.13
 virtualenv --no-download .venv && source .venv/bin/activate
 pip install --no-index torch numpy scipy pillow
-sbatch cluster/entrainer_vulcan.sbatch
-POIDS=runs/final/poids.pt sbatch cluster/predire_vulcan.sbatch
 ```
+
+2. Depuis le PC, envoyer les poids (62 Mo, `<compte>` est le compte Alliance) :
+
+```powershell
+scp runs/t13/poids.pt <compte>@vulcan.alliancecan.ca:materials-segmentation/methode-affinite-contexte/runs/t13/
+```
+
+3. Sur le cluster, depuis `methode-affinite-contexte/`, faire un essai de dix minutes sur 2 GPU :
+
+```bash
+NOM=essai MINUTES=10 sbatch --time=00:30:00 --gres=gpu:l40s:2 cluster/entrainer_vulcan.sbatch \
+    --depart runs/t13/poids.pt --rejeu 8 --regions 0.5
+```
+
+4. Si l'essai finit par une ligne `"fin": true` dans `$SCRATCH/affinite-contexte/essai/journal.jsonl`, lancer la
+   première tâche du vrai entraînement, 12 heures prévues en tout sur 4 GPU (2 jours-GPU) :
+
+```bash
+NOM=v01 MINUTES=720 sbatch --array=1-1 --gres=gpu:l40s:4 --cpus-per-task=16 --mem=128G \
+    cluster/entrainer_vulcan.sbatch --depart runs/t13/poids.pt --rejeu 8 --regions 0.5
+```
+
+5. Point d'arrêt : rapatrier `$SCRATCH/affinite-contexte/v01/dernier.pt`, puis caler. Continuer seulement si le décalage
+   reste à 1,0 ou moins. Le taux d'apprentissage est encore haut à ce stade, donc les scores du banc sont pessimistes.
+6. Relancer la même commande avec `--array=1-4%1`. Chaque tâche reprend l'état de la précédente, et une tâche en trop
+   s'arrête aussitôt.
+7. À la fin, caler, passer la porte complète et décider selon la règle d'E012 (tracker).
 
 ## Règles tenues par le code
 
