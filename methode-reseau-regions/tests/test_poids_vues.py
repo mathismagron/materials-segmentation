@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 import torch
 
+from reseau_regions.confirmation import CIBLE, SERIES, critere, resumer
 from reseau_regions.contraste import dispositif, mesurer, profil, simuler
 from reseau_regions.modele import RegionPhysGNN, donnees_vers_entrees_torch
 from reseau_regions.poids_vues import effectif, par_tranche, ponderer, variantes, variantes_angulaires
@@ -81,3 +82,24 @@ def test_cache_sans_intervention_reproduit_le_solveur(graphe):
         scores = mesurer(modele, d, cfg, verite)
         preds = inferer_reseau(modele, ponderer(d, 1.0))
         assert mesurer(modele, d, cfg, verite, preds_cache=preds) == scores
+
+
+def test_criteres_confirmation_et_graines():
+    assert critere(CIBLE, 14, 20)
+    assert not critere(CIBLE, 10, 19)
+    assert not critere(CIBLE, 15, 20)
+    assert critere((0.2, 0.1), 22, 20)
+    assert not critere((0.5, 0.4), 24, 21)
+    graines = [g for serie in SERIES.values() for g in serie]
+    assert len(set(graines)) == len(graines) == 48
+    with pytest.raises(ValueError, match="incomplète"):
+        resumer([])
+
+
+def test_dispositif_nombre_led():
+    scene = dispositif(42000, n_led=40)
+    alpha, _ = profil("constant", 0.5, 0)
+    d = simuler(scene, alpha, 8, 42000)
+    assert scene["led_local"].shape == (40, 3)
+    assert len(d.gains_led) == 40
+    assert np.isfinite(d.exces_brut_rvb).all()

@@ -604,7 +604,7 @@ succès appariés sont calculés par rapport à V sur les mêmes graines.
 porte sur la représentation donnée au réseau. Il ne justifie pas d'éliminer des LED à
 l'acquisition. La tranche 29 à 44° n'a pas été retirée seule. E010 vérifie le transfert.
 
-### E010 - Confirmation indépendante du masque à 29°
+### E010 - Confirmation indépendante du masque à 29 degrés
 
 **Question fixée le 2026-12-23 avant exécution.** Le gain sur le couple 0,50 et 0,70
 résiste-t-il à de nouveaux tirages, à la rotation de la frontière et à un autre nombre

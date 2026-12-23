@@ -65,7 +65,7 @@ def profil(nom: str, base: float, ecart: float, angle_deg: float = 0.0) -> tuple
     return (base + ecart * fraction).square(), verite
 
 
-def dispositif(graine: int) -> dict:
+def dispositif(graine: int, n_led: int = 24) -> dict:
     """Grille de pas 2 mm sur un paraboloïde convexe, caméras et LED fixes dans le monde."""
     gen = torch.Generator().manual_seed(graine)
     n = COTE**2
@@ -84,7 +84,7 @@ def dispositif(graine: int) -> dict:
         return 500 * torch.stack((angle.sin() * az.cos(), angle.sin() * az.sin(), angle.cos()), 1)
 
     cameras = torch.cat((torch.tensor([[0., 0., 500.]]), couronne(7, 20, 55)))
-    m = 24
+    m = n_led
     return dict(
         pts=torch.stack((x, y, z), 1), normals=normales,
         courbure=torch.full((n,), 0.002), poids_px=torch.full((n,), 25.0),

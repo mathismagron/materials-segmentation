@@ -78,6 +78,12 @@ pour la première inférence du réseau. Les mesures physiques d'origine aliment
 étapes suivantes. Le rapport est dans `runs/E009/poids_vues.json`. Sur les graines de
 diagnostic d'E008, conserver les angles inférieurs à 29° donne 22 succès sur 24.
 
+Pour la [confirmation E010](TRACKER.md#e010---confirmation-indépendante-du-masque-à-29-degrés)
+sur deux séries de graines distinctes, lancer
+`uv run --no-sync python -m reseau_regions.confirmation`. Le fichier local
+`runs/E010/confirmation.json` contient les résultats par graine et les douze
+comparaisons avec le solveur complet.
+
 ### Chaîne complète
 
 Toutes les commandes se lancent depuis `methode-reseau-regions/` avec `MATERIALS_SEG_DATA` defini.

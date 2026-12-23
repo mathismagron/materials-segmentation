@@ -61,12 +61,16 @@ def masquer_tranches(d: DonneesRegions, garder: np.ndarray) -> DonneesRegions:
     )
 
 
+def sous_angle(vues: DonneesRegions, borne: float) -> DonneesRegions:
+    """Conserve les tranches entièrement contenues sous la borne en degrés."""
+    garder = vues.tranches_bornes_deg[:, 1] <= borne
+    return masquer_tranches(vues, np.broadcast_to(garder, (vues.n_regions, vues.n_tranches)))
+
+
 def variantes_angulaires(face: DonneesRegions, vues: DonneesRegions):
     yield "V", vues, vues
     for borne in (44, 29):
-        garder = vues.tranches_bornes_deg[:, 1] <= borne
-        masque = np.broadcast_to(garder, (vues.n_regions, vues.n_tranches))
-        yield f"sous_{borne}", vues, masquer_tranches(vues, masque)
+        yield f"sous_{borne}", vues, sous_angle(vues, borne)
     observe = ((face.poids_ang > 0) | (face.compte_sature > 0)).any(axis=1)
     yield "support_F", vues, masquer_tranches(vues, observe)
 
