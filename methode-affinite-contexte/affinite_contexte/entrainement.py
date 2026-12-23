@@ -115,7 +115,8 @@ def evaluer(reseau, controle, essais=2, decalages=(0.0,)):
 def regler(reseau, dev, taille, noter, n=160):
     """Choisit en simulation le décalage des log-cotes : somme de l'ARI, du mSym et du taux de K exact."""
     bilans = evaluer(reseau, scenes_de_controle(4 * 10**6, n, dev, taille), 4, DECALAGES)
-    note = {w: sum(x for k, x in b.items() if not k.startswith("homogene")) for w, b in bilans.items()}
+    # Une moyenne sans aucune scène vaut NaN : elle ne compte pas, au lieu d'effacer les autres
+    note = {w: sum(x for k, x in b.items() if not k.startswith("homogene") and x == x) for w, b in bilans.items()}
     for w, b in bilans.items():
         noter(reglage=w, note=round(note[w], 3), **b)
     return max(note, key=note.get)

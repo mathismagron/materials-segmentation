@@ -1,4 +1,6 @@
-"""Partition commune à plusieurs poses d'un même objet : une étiquette par point de surface, la même dans chaque vue.
+"""Partition commune à plusieurs poses d'un même objet : les mêmes matériaux, avec les mêmes numéros, dans chaque vue.
+
+L'étiquette est décidée cellule par cellule, donc deux poses peuvent différer de quelques pour cent près des frontières.
 
 Le réseau lit chaque pose séparément. Un point de surface vu par plusieurs poses a donc plusieurs vecteurs `z`. La
 log-cote de deux points est la moyenne de celles des poses qui les voient tous les deux, et une vue de face y pèse plus

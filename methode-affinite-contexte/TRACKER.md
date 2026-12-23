@@ -418,7 +418,12 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 - **Règle fixée d'avance** : si l'hypothèse tient, t13 passe la porte complète et remplace le réseau retenu selon la règle
   d'E012. Sinon, il est abandonné sans être noté.
 - **Budget** : 22 minutes de L40S, environ 0,95 $, soit 9,8 $ en tout sur les 10 $ autorisés.
-- **Résultat** : à venir.
+- **Commande** : `python modal_app.py t13 '{"minutes":22,"reserve":300,"eval_toutes":10,"depart":"t12","graine":13,"lr":0.0002,
+  "n_val":12,"n_regle":2,"rejeu":8,"regions":0.5}' ''`, code du commit qui prépare cette fiche.
+- **Calage** (1 824 pas, 1,06 $) : **hypothèse confirmée**. Le décalage à une pose passe de 2,75 à **0,75**, le plus bas de tous
+  les réseaux, avec les deux sphères séparées. Tous les objets de calibration tiennent en un seul matériau dès 0,5, sauf
+  `rock` à la pose 40.
+- **Résultat sur le banc** : à venir.
 
 ## Pièges relevés
 
