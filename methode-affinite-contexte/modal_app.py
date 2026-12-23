@@ -125,6 +125,30 @@ def predire(nom, cas, essais=8, regle=None, dossier="pred"):
     return b
 
 
+@app.function(image=image_gpu, cpu=8, memory=16384, timeout=3600, volumes={"/vol": volume},
+              env={"PYTHONPATH": "/app", "OMP_NUM_THREADS": "8"})
+def sans_gpu(module, arguments):
+    """Lance un module de la méthode sur processeur, avec le Volume comme dossier de travail."""
+    r = subprocess.run(["python", "-m", f"affinite_contexte.{module}", *arguments], cwd="/vol", capture_output=True, text=True)
+    volume.commit()
+    if r.returncode:
+        raise RuntimeError(r.stderr[-2000:])
+    return r.stdout[-4000:]
+
+
+@app.local_entrypoint()
+def fusion(nom: str, objets: str = ""):
+    """Calage puis cartes à plusieurs poses, un conteneur par objet, sur processeur."""
+    from affinite_contexte.plan import OBJETS, REALISTES
+
+    poids = f"runs/{nom}/poids.pt"
+    print(sans_gpu.remote("fusion", [poids, "--caler"]))
+    liste = objets.split(",") if objets else [o for o, v in OBJETS.items() if len(v[2]) > 1 and o not in REALISTES]
+    taches = [("fusion", [poids, "--sortie", f"runs/{nom}/pred_poses", "--objets", o]) for o in liste]
+    for r in sans_gpu.starmap(taches, return_exceptions=True):
+        print(r, flush=True)
+
+
 def lancer(nom, options, porte="rapide"):
     """Lance un entraînement sur l'application déployée : il survit à une coupure de la connexion locale."""
     appel = modal.Function.from_name("affinite-contexte", "entrainer").spawn(nom, options, porte)

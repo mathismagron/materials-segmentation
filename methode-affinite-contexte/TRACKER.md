@@ -373,7 +373,11 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
   presque plus : l'information manque dans l'image.
 - **Calage** : 2,75 à une pose, contre 1,5 pour t09. Les deux sphères tiennent dès 0,5, mais `rock` se coupe davantage aux
   poses 40 et 60. Le réseau est plus sûr de lui, y compris sur des effets réels que le simulateur ne montre pas (E017).
-- **Résultat sur le banc** : à venir.
+- **Résultat sur le banc** (`resultats/t12.json`, décalage de 2,75) : **hypothèse réfutée**. `s07_bol` reste entier aux 7
+  poses. ARI de `banc_poses` de 0,754 (t09 : 0,748), mais 0,668 sur les scènes réalistes (0,785) et 0,617 en vue unique
+  (0,738). Le décalage élevé fait disparaître les petits matériaux. t09 reste retenu.
+- **Leçon** : prolonger l'entraînement améliore la simulation, mais pas le banc tant que le simulateur ignore des effets
+  réels. C'est ce que corrige E017.
 
 ### E016. Une seule partition pour toutes les poses
 
@@ -403,7 +407,10 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 - **Défaut trouvé ensuite par relecture** : après nettoyage, les numéros de groupe pouvaient se décaler d'une pose à
   l'autre, donc le K compté au calage pouvait être trop grand. Corrigé et testé (`tests/test_fusion.py`), avec une densité
   d'appuis égale à celle d'une pose. Les chiffres de ce premier essai viennent du code d'avant la correction.
-- **Second essai, avec le code corrigé et t12 ou son affinage** : décidé après cet échec, donc à lire comme tel. À venir.
+- **Second essai, avec le code corrigé et t13** (`resultats/t13_plusieurs_poses.json`), décidé après cet échec : décalage
+  de 0,5 contre 0,75 à une pose. ARI de `banc_poses` de 0,770 contre 0,745, mais K exact de 18 contre 31 sur 43 : de
+  petits groupes en trop, sur les bords rasants et les arêtes, se propagent à toutes les poses. `s04` perd ses 4 poses
+  justes. **Hypothèse réfutée une seconde fois**, le mode n'est pas adopté.
 
 ### E017. Deux effets réels absents du simulateur
 
@@ -423,7 +430,39 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 - **Calage** (1 824 pas, 1,06 $) : **hypothèse confirmée**. Le décalage à une pose passe de 2,75 à **0,75**, le plus bas de tous
   les réseaux, avec les deux sphères séparées. Tous les objets de calibration tiennent en un seul matériau dès 0,5, sauf
   `rock` à la pose 40.
-- **Résultat sur le banc** : à venir.
+- **Résultat sur le banc** (`resultats/t13.json`) :
+
+  | | t09 (1,5) | t12 (2,75) | t13 (0,75) |
+  |---|---|---|---|
+  | `s09` à `s15`, huit vues : ARI, mSym | 0,785, 0,611 | 0,668, 0,555 | 0,772, 0,576 |
+  | `s09` à `s15`, vue unique : ARI | 0,738 | 0,617 | 0,752 |
+  | `banc_poses` : ARI, mSym, K exact | 0,748, 0,823, 33 | 0,754, 0,823, 32 | 0,745, 0,809, 31 |
+  | `moka_pot`, 7 poses : ARI | 0,374 | 0,361 | 0,599 |
+  | Vue unique en d8 : ARI | 0,487 | 0,346 | 0,560 |
+  | `sneakers` : ARI | 0,281 | non repris ici | 0,427 |
+  | `lego` : ARI, K | 0,883, 2 | non repris ici | 0,180, 7 |
+
+- **Conclusion** : l'hypothèse sur le calage est confirmée, mais la règle garde **t09**. t13 perd trois critères atteints :
+  0,772 sur les scènes réalistes pour 0,78 exigés, `lego` à K = 7, et un écart de 0,050 sur les gains d'`exr_v1` (`s03`).
+  En mieux, il sépare enfin le corps et la poignée de `moka_pot`, et `s03` est à K = 3 à toutes les poses et dans les
+  trois recolorations.
+
+### E018. Une cellule peu fiable ne fonde pas de matériau
+
+- **Constat, sur les cartes du banc** : les groupes en trop de t13 sont des filaments ou des liserés. Arêtes du corps de
+  `moka_pot`, gravures de `s13`, joints entre les briques de `lego`, bas et bords rasants de `s02b` et `s04`. Une cellule
+  y mélange deux orientations.
+- **Changement** (`fiables` dans `partition.py`) : une cellule à moins de 12° près d'une arête du maillage lissé, au bord de
+  la silhouette ou vue à plus de 78° reçoit une étiquette, mais ne sert pas d'appui à la partition. Seule la géométrie
+  compte. Même règle à une et à plusieurs poses.
+- **En simulation** (40 scènes, t13, seuil de 8°) : neutre, ARI de 0,874 contre 0,875. Donner à ces cellules l'étiquette du
+  voisin est nuisible (0,846) et n'est pas retenu. Le gain attendu n'est donc suggéré que par le banc. Le seuil de 12° est
+  fixé avant tout essai sur le banc.
+- **Règle fixée d'avance** : recalage sur `rock` et les sphères, puis une seule porte complète par candidat, t13 d'abord,
+  t09 ensuite pour séparer l'effet de la règle de celui du réseau. Adopté selon la règle d'E012. Le mode à plusieurs poses
+  est rejugé selon la règle d'E016 avec le réseau retenu.
+- **Calcul** : processeurs du compte Modal `xelemasmurf`, autorisé le 2026-12-23 pour du calcul sans GPU, 5 $ au plus.
+- **Résultat** : à venir.
 
 ## Pièges relevés
 

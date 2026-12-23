@@ -19,7 +19,7 @@ def _poses(etiquette, bruit=0.0, taille=60, decalage=20):
         e = etiquette(P[:, 0], P[:, 1], k)
         z = torch.zeros(len(P), 4)
         z[torch.arange(len(P)), e] = 3.0
-        lus.append(([(z + bruit * torch.randn(z.shape, generator=g), torch.tensor(3.0))], torch.ones(taille, taille)))
+        lus.append(([(z + bruit * torch.randn(z.shape, generator=g), torch.tensor(3.0))], torch.ones(taille, taille), np.ones(len(P), bool)))
     return lots, lus
 
 

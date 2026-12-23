@@ -11,12 +11,33 @@ from scipy import ndimage
 from scipy.cluster.hierarchy import fcluster, linkage
 from scipy.spatial.distance import squareform
 
-from .modele import CELLULES_MIN, log_cotes, reduire, transformer
+from .descripteurs import N_CANAUX
+from .modele import CELLULES_MIN, I_NORMALE, log_cotes, reduire, transformer
 
 APPUIS = 3000
 BORNE = 8.0
 SEUILS = (4.0, 2.0, 1.0, 0.0, -1.0, -2.0, -4.0)
 DECALAGE = 0.0  # ajouté aux log-cotes. Valeur de départ, remplacée par celle que `entrainement.regler` mesure
+
+
+RASANT = 0.2  # cosinus en dessous duquel une vue est rasante, soit plus de 78 degrés
+ARETE = 12.0  # degrés entre les normales lissées de deux cellules voisines, au-delà desquels une arête passe entre elles
+
+
+def fiables(raster):
+    """Cellules vues d'assez face, loin d'une arête et de la silhouette, d'après la seule géométrie.
+
+    Ailleurs, une cellule mélange deux orientations : elle recevra une étiquette, mais ne peut pas fonder un matériau.
+    """
+    m = raster.masque > 0
+    n = torch.nn.functional.normalize(raster.x[I_NORMALE:I_NORMALE + 3], dim=0)
+    b = m & (raster.x[N_CANAUX - 9] > RASANT)
+    for axe in (1, 2):
+        for pas in (1, -1):
+            v = torch.roll(m, pas, axe - 1)
+            b &= v & ((n * torch.roll(n, pas, axe)).sum(0) > np.cos(np.radians(ARETE)))
+    b = b[m].cpu().numpy()
+    return b if b.mean() > 0.2 else np.ones(len(b), bool)
 
 
 @torch.no_grad()
@@ -135,20 +156,20 @@ def optimiser(S, mini):
     return e
 
 
-def affinites(zs, graine=0):
-    """Cellules d'appui tirées au hasard, et leurs log-cotes deux à deux."""
-    n = len(zs[0][0])
-    ia = torch.as_tensor(np.sort(np.random.default_rng(graine).permutation(n)[:APPUIS]), device=zs[0][0].device)
+def affinites(zs, graine=0, fiable=None):
+    """Cellules d'appui tirées au hasard parmi les cellules fiables, et leurs log-cotes deux à deux."""
+    libres = np.arange(len(zs[0][0])) if fiable is None else np.flatnonzero(fiable)
+    ia = torch.as_tensor(np.sort(np.random.default_rng(graine).permutation(libres)[:APPUIS]), device=zs[0][0].device)
     S = _affinite(zs, ia, ia)
     return ia, (S + S.T) / 2
 
 
 @torch.no_grad()
-def partitionner(zs, masque, decalage=DECALAGE, prepare=None):
+def partitionner(zs, masque, decalage=DECALAGE, prepare=None, fiable=None):
     """Étiquette de chaque cellule de l'objet, dans l'ordre du masque. Rend aussi la confiance par cellule."""
     n = len(zs[0][0])
-    ia, S = prepare or affinites(zs)
-    e = optimiser(S + decalage, max(3, round(CELLULES_MIN * len(ia) / n)))
+    ia, S = prepare or affinites(zs, fiable=fiable)
+    e = optimiser(S + decalage, max(3, round(CELLULES_MIN * len(ia) / (n if fiable is None else fiable.sum()))))
     u = _appartenance(e, ia.device)
     u = u / u.sum(0)
     toutes = torch.arange(n, device=ia.device)

@@ -24,7 +24,6 @@ from .partition import APPUIS, _affinite, _appartenance, absorber, optimiser
 from .reglage import CALIBRATION, ecrire, lire
 
 APPUIS_MAX = 5000
-RASANT = 0.2  # cosinus en dessous duquel une vue est rasante, soit plus de 78 degrés
 
 
 def correspondances(lots):
@@ -70,14 +69,12 @@ class Scene:
     @torch.no_grad()
     def __init__(self, reseau, lots, essais=8, graine=0):
         lus = [lire(reseau, lot, reseau.regle, essais) for lot in lots]
-        self.zs, self.masques = [z for z, _ in lus], [m for _, m in lus]
+        self.zs, self.masques, bonnes = zip(*lus)
         self.c = correspondances(lots)
         dev = self.zs[0][0][0].device
         # Poids d'une cellule dans sa pose : carré du cosinus entre la normale et la direction de la caméra
         self.faces = [((lot.Ng[lot.rep] * normer(lot.C[0] - lot.P[lot.rep])).sum(-1).clamp_min(0.05) ** 2).float() for lot in lots]
-        # Appuis répartis sur la surface : une cellule vue de face par trois poses compte trois fois moins. Une cellule que
-        # toutes les poses voient en biais recevra une étiquette, mais ne peut pas fonder un matériau
-        bonnes = [f.cpu().numpy() > RASANT**2 for f in self.faces]
+        # Appuis répartis sur la surface : un point fiable dans trois poses compte trois fois moins dans chacune
         poids = [np.where(b, 1 / np.maximum(sum((x >= 0) & bonnes[j][x] for j, x in enumerate(ligne)), 1), 0.0)
                  for ligne, b in zip(self.c, bonnes)]
         self.n = float(sum(p.sum() for p in poids))
@@ -205,4 +202,4 @@ if __name__ == "__main__":
         bilan = {}
         for o in a.objets:
             bilan.update(predire_objet(reseau, o, a.caches, a.sortie, d, origine, dev))
-        (a.sortie / f"bilan_poses_{len(bilan)}.json").write_text(json.dumps(bilan, indent=1))
+        (a.sortie / f"bilan_poses_{a.objets[0]}_{len(bilan)}.json").write_text(json.dumps(bilan, indent=1))
