@@ -15,6 +15,8 @@ Ce fichier suit les questions, decisions, experiences, journal et prochaines eta
   En partie sur les témoins à une vue. La difficulté entre 0,50 et 0,70 persiste (E006).
 - [ ] **S7.** Retrouve-t-on l'effet de la finition initiale sur des images Blender avec des
   frontières obliques et des régions chevauchant deux finitions ?
+- [x] **S8.** Les deux écarts retenus en E005 passent-ils encore le critère à huit vues sur de
+  nouveaux tirages en oblique ? Seul le plus grand écart passe (E007).
 
 ## Decisions
 
@@ -36,6 +38,12 @@ Ce fichier suit les questions, decisions, experiences, journal et prochaines eta
 | 2026-12-21 | Reprendre le solveur d'E005 pour E007 sur de nouvelles graines. | Isoler l'effet de l'orientation sans le confondre avec celui de la file de fusion. |
 
 ## Journal
+
+- **2026-12-22** (Codex, `exp/E005-contraste-rugosite`). Exécution d'E007 et vérification
+  des rapports locaux. Ajout de `outils/comparer_files.py` pour reproduire le bilan E006.
+  Les quinze tests passent. Une seconde exécution de la première graine de chaque expérience
+  reproduit exactement les mesures locales avec le code de `034c802`. Restent la validation
+  sur images et l'étude de la fusion des finitions mates.
 
 - **2026-12-21** (Codex, `exp/E005-contraste-rugosite`, départ `323d036`). Après lecture des pistes
   du groupe et de `docs/eval-realistes-s09-s15.md`, choix du réseau de régions pour étudier Q15.
@@ -378,6 +386,12 @@ Commande exacte après les mêmes définitions de variables.
 runs/E005/env/Scripts/python.exe -m reseau_regions.contraste --file-complete
 ```
 
+Le bilan apparié se recalcule après les deux campagnes avec le script ajouté le 2026-12-22.
+
+```powershell
+runs/E005/env/Scripts/python.exe outils/comparer_files.py
+```
+
 **Mécanisme vérifié.** Sur trois sommets, les arêtes 0-1 et 0-2 ont des scores de 0,05
 et 0,10 avec un seuil de 0,25. La version d'E005 absorbe 1 dans 0, oublie 0-2 et laisse
 deux groupes. La variante E006 garde la comparaison valide et obtient un groupe.
@@ -420,6 +434,35 @@ normaliser sur les deux extrêmes atteints. Même critère de succès qu'E005.
 Les étiquettes restent discrètes au centre de chaque région. Ce test ne simule pas
 les pixels mixtes.
 
+**Exécution du 2026-12-22.** Commit `034c802`. Poids, environnement et variables d'E005.
+Commande exacte depuis le dossier de la méthode.
+
+```powershell
+runs/E005/env/Scripts/python.exe -m reseau_regions.contraste --oblique
+```
+
+**Résultats.** 336 segmentations, dont 48 témoins constants partagés entre les orientations
+et les écarts. Couverture complète, `verite_open_count = 0`. Les 144 rampes et les 48 témoins
+constants gardent un seul groupe. Toutes les marches ratées sont fusionnées en un seul groupe.
+Les colonnes ARI et mSym concernent les marches.
+
+| Rugosités | Frontière | ARI | mSym | K = 1 sur la marche | Ensemble /24 |
+|---|---|---:|---:|---:|---:|
+| 0,20 et 0,30 | verticale | 0,916 | 0,937 | 2 | 22 |
+| 0,20 et 0,30 | oblique | 0,791 | 0,843 | 5 | 19 |
+| 0,50 et 0,70 | verticale | 0,208 | 0,406 | 19 | 5 |
+| 0,50 et 0,70 | oblique | 0,000 | 0,250 | 24 | 0 |
+| 0,50 et 0,90 | verticale | 1,000 | 1,000 | 0 | 24 |
+| 0,50 et 0,90 | oblique | 1,000 | 1,000 | 0 | 24 |
+
+**Conclusion.** Sur les nouvelles graines, les deux écarts retenus en E005 passent
+encore le critère de 20/24 en verticale. En oblique, le couple 0,20 et 0,30 tombe à
+19/24 (quatre pertes et un gain à graines appariées). Le couple 0,50 et 0,90 reste
+à 24/24. Le couple 0,50 et 0,70 échoue souvent dans les deux orientations. Avec 24
+tirages et une grille régulière, il serait prématuré d'attribuer une différence
+générale à l'orientation. Il reste à séparer les effets de la discrétisation de la
+frontière, de la pente de la rampe et de la répartition des reflets (S7).
+
 ## Bibliographie
 
 - [x] `autopsie-v1.md` (`methode/reseau-voisinage`, commit `c562f01`) : liste des defauts V1 a ne pas repeter.
@@ -428,6 +471,11 @@ les pixels mixtes.
 
 ## Prochaines etapes
 
-1. Soumettre E004e (Phase 4d, `feat/v4d-s06a-s02c`) a l'audit critique (`@critic`).
-2. Apres validation PASS, fusionner `feat/v4d-s06a-s02c` dans `methode/reseau-regions`, pousser `methode/reseau-regions` sur `origin` et supprimer `feat/v4d-s06a-s02c`.
-3. Partager les trois briques gagnantes (`pix_phot` corridor 3 mm MAP aveugle a l'albedo, test binomial exact `bin 0` sous garde `ex0_lo, ex1_lo < 8 sigma`, garde macro bien observe) avec `@surf-nbrdf` pour la grande unification (`methode/hybride-unifie`).
+1. Rejouer les trois couples d'E007 avec Blender, en faisant varier l'orientation et
+   le décalage entre la frontière et les régions. Inclure le témoin couleur (S7).
+2. Examiner pourquoi les scores de frontière du couple 0,50 et 0,70 baissent en ajoutant
+   des vues. Comparer les tranches angulaires à nombre égal de mesures.
+3. Recalibrer la variante E006 sur les témoins hors banc et la comparer à E004e sur
+   images avant de proposer au groupe un changement du solveur par défaut.
+4. Le code E004e est déjà sur `methode/reseau-regions` (`323d036`). Le statut de l'audit
+   E004e et du partage des trois ajouts avec la méthode hybride reste à confirmer.
