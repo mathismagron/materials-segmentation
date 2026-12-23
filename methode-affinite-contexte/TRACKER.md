@@ -439,8 +439,8 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
   | `banc_poses` : ARI, mSym, K exact | 0,748, 0,823, 33 | 0,754, 0,823, 32 | 0,745, 0,809, 31 |
   | `moka_pot`, 7 poses : ARI | 0,374 | 0,361 | 0,599 |
   | Vue unique en d8 : ARI | 0,487 | 0,346 | 0,560 |
-  | `sneakers` : ARI | 0,281 | non repris ici | 0,427 |
-  | `lego` : ARI, K | 0,883, 2 | non repris ici | 0,180, 7 |
+  | `sneakers` : ARI | 0,281 | 0,207 | 0,427 |
+  | `lego` : ARI, K | 0,883, 2 | 0,543, 3 | 0,180, 7 |
 
 - **Conclusion** : l'hypothèse sur le calage est confirmée, mais la règle garde **t09**. t13 perd trois critères atteints :
   0,772 sur les scènes réalistes pour 0,78 exigés, `lego` à K = 7, et un écart de 0,050 sur les gains d'`exr_v1` (`s03`).
@@ -462,6 +462,22 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
   t09 ensuite pour séparer l'effet de la règle de celui du réseau. Adopté selon la règle d'E012. Le mode à plusieurs poses
   est rejugé selon la règle d'E016 avec le réseau retenu.
 - **Calcul** : processeurs du compte Modal `xelemasmurf`, autorisé le 2026-12-23 pour du calcul sans GPU, 5 $ au plus.
+- **Résultat** (`resultats/t13_aretes.json`, `resultats/t09_aretes.json`) : décalages de 0,5 pour t13 et 1,5 pour t09.
+  - t13 : ARI réaliste de 0,777 et mSym de 0,603 (0,772 et 0,576 sans la règle), mais `banc_poses` à 0,737 et 27 K exacts
+    (0,745 et 31). `lego` reste à K = 7.
+  - t09 : presque rien ne change, sauf `s02b` qui perd une pose (`banc_poses` à 0,727 au lieu de 0,748).
+- **Conclusion** : **hypothèse réfutée**, comme la simulation le laissait penser. Les groupes en trop se reforment à côté des
+  arêtes. La règle reste dans le code comme une option éteinte (`aretes`), et t09 reste retenu.
+
+### E019. Moyenne des affinités de t09 et t13
+
+- **Constat** : les deux réseaux se trompent sur des scènes différentes. t13 réussit mieux `moka_pot`, `s03`, `s12` et
+  `sneakers`, t09 réussit `lego`, `s13` et `s10`. E011 avait moyenné t09 et t10, deux réseaux trop proches. t13 a 250
+  minutes d'entraînement de plus et un autre simulateur.
+- **Hypothèse** : la moyenne garde les critères atteints par t09 et améliore `moka_pot` d'au moins 0,1.
+- **Règle fixée d'avance** : un seul candidat, à une pose, huit essais en tout (quatre par réseau). Calage habituel, une
+  seule porte complète, adoption selon la règle d'E012.
+- **Limite** : ce candidat est choisi après avoir vu les scores de t09 et de t13 sur le banc.
 - **Résultat** : à venir.
 
 ## Pièges relevés

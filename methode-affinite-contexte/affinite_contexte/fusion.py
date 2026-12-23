@@ -20,7 +20,7 @@ from .descripteurs import depuis_cache, normer
 from .entrainement import charger_reseau, empreinte
 from .garde import GARDE_VERITE
 from .modele import CELLULES_MIN
-from .partition import APPUIS, _affinite, _appartenance, absorber, optimiser
+from .partition import APPUIS, RASANT, _affinite, _appartenance, absorber, optimiser
 from .reglage import CALIBRATION, ecrire, lire
 
 APPUIS_MAX = 5000
@@ -74,7 +74,9 @@ class Scene:
         dev = self.zs[0][0][0].device
         # Poids d'une cellule dans sa pose : carré du cosinus entre la normale et la direction de la caméra
         self.faces = [((lot.Ng[lot.rep] * normer(lot.C[0] - lot.P[lot.rep])).sum(-1).clamp_min(0.05) ** 2).float() for lot in lots]
-        # Appuis répartis sur la surface : un point fiable dans trois poses compte trois fois moins dans chacune
+        # Appuis répartis sur la surface : un point bien vu dans trois poses compte trois fois moins dans chacune. Une
+        # cellule vue de biais par toutes les poses recevra une étiquette, mais ne peut pas fonder un matériau
+        bonnes = [f.cpu().numpy() > RASANT**2 if b is None else b for f, b in zip(self.faces, bonnes)]
         poids = [np.where(b, 1 / np.maximum(sum((x >= 0) & bonnes[j][x] for j, x in enumerate(ligne)), 1), 0.0)
                  for ligne, b in zip(self.c, bonnes)]
         self.n = float(sum(p.sum() for p in poids))

@@ -284,6 +284,7 @@ class Ensemble(list):
     """Un ou plusieurs réseaux dont on moyenne les log-cotes, avec leurs réglages communs."""
 
     regle, decalage = "brut", 0.0
+    aretes = False  # option d'E018, non retenue : les cellules d'arête ne servent pas d'appui
 
 
 def empreinte(chemin):
@@ -304,6 +305,7 @@ def charger_reseau(chemin, appareil="cpu"):
         reprendre(reseau, m["ema"])
         ensemble.append(reseau)
     ensemble.decalage, ensemble.regle = etat.get("decalage", 0.0), etat.get("regle", "brut")
+    ensemble.aretes = etat.get("aretes", False)
     return ensemble
 
 

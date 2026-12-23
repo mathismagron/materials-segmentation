@@ -28,7 +28,7 @@ DECALAGES = (0.5, 1.0, 1.5)
 
 
 def lire(reseau, lot, regle, essais=8, rasters=None):
-    """Plongements de chaque cellule selon la règle de lecture, masque de l'objet, et cellules fiables.
+    """Plongements de chaque cellule selon la règle de lecture, masque de l'objet, et cellules fiables (option, ou None).
 
     Les essais sont partagés entre les réseaux et les lectures : le calcul total ne change pas.
     """
@@ -37,7 +37,7 @@ def lire(reseau, lot, regle, essais=8, rasters=None):
     for r in rasters:
         for membre in reseau:
             zs += plongements(membre, r, n, debut=len(zs))
-    return zs, rasters[0].masque, fiables(rasters[0])
+    return zs, rasters[0].masque, fiables(rasters[0]) if reseau.aretes else None
 
 
 def _recolorer_lot(lot, alea):

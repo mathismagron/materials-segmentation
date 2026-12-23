@@ -53,7 +53,7 @@ def principal(poids, caches, sortie, cas, essais=8, regle=None):
     reseau = charger_reseau(poids, dev)
     reseau.regle = regle or reseau.regle
     origine = {"poids": empreinte(poids), "regle": reseau.regle,
-               "decalage": reseau.decalage, "essais": essais}
+               "decalage": reseau.decalage, "essais": essais, "aretes": reseau.aretes}
     bilan = {}
     for nom, vues in cas:
         t = time.time()
