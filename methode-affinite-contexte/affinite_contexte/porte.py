@@ -8,7 +8,8 @@ Une lecture est un dictionnaire : `poids` (noms de réseaux moyennés), `positio
 lues, None pour la grille pleine), `essais`, `rattache` (part des essais lus en grille pleine, qui ne décident pas des
 matières mais rattachent chaque cellule à l'une d'elles, E024), `deux_temps` (E029), `phases` (blocs décalés
 d'un essai à l'autre, E031), `moyenne` (rattachement d'avant E030, pour refaire t09 tel que publié),
-`natif` (cellules regroupées avant les descripteurs, E034).
+`natif` (cellules regroupées avant les descripteurs, E034), `debut` (numéro du premier essai de symétrie, pour refaire une note
+avec d'autres essais).
 """
 
 import hashlib
@@ -34,7 +35,8 @@ DECALAGES = (0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0)
 SPHERES = ("lambertian_d4_p00_v8", "specular_d4_p00_v8")
 CALAGE = (*SPHERES, "rock_d8_p00_v8", "rock_d8_p24_v8", "rock_d8_p40_v8", "rock_d8_p60_v8")
 LECTURE = {"positions": False, "attention": 0.0, "cotes": [None], "essais": 8, "rattache": 0, "deux_temps": False,
-           "phases": False, "moyenne": False, "natif": False}
+           "phases": False, "moyenne": False, "natif": False,
+           "debut": 0}
 
 
 COTE = 176  # côté de grille vu à l'entraînement
@@ -87,7 +89,7 @@ def lire(reseaux, r, lecture):
         reseau = reseaux[nom]
         reseau.positions, reseau.attention = l["positions"], l["attention"]
         for cote in l["cotes"]:
-            zs += plongements(reseau, r, n, debut=len(zs), cote=cote, tous=True, phases=l["phases"])
+            zs += plongements(reseau, r, n, debut=l["debut"] + len(zs), cote=cote, tous=True, phases=l["phases"])
     return zs, zs
 
 
