@@ -69,6 +69,26 @@ def distance_aretes(v, f, angle=30.0):
     return lambda X: torch.as_tensor(arbre.query(X.numpy(), distance_upper_bound=8.0)[0], dtype=torch.float32)
 
 
+def cavites(v, f, g, n=30_000, rayons=32):
+    """Part de l'hémisphère bouchée par l'objet en tout point de la surface, lue au centre de face le plus proche. Sert à poser une matière à l'intérieur."""
+    from scipy.spatial import cKDTree
+
+    from affinite_contexte.lecture import Rayons
+
+    ray = Rayons(v.astype(np.float32), f.astype(np.int32), fils=2)
+    i = torch.randperm(len(f), generator=g)[:n].numpy()
+    p, m = v[f[i]].mean(1), ray.normales(i)
+    d = torch.randn(len(i), rayons, 3, generator=g).numpy()
+    d = m[:, None] + 0.999 * d / np.linalg.norm(d, axis=2, keepdims=True)
+    d = (d / np.linalg.norm(d, axis=2, keepdims=True)).reshape(-1, 3)
+    touche = (ray.premier(np.repeat(p + 0.1 * m, rayons, 0), d)[0] >= 0).reshape(-1, rayons).mean(1)
+    arbre = cKDTree(p)
+    _, k = arbre.query(p, 12)  # lissé sur les voisins de même orientation
+    meme = (m[k] * m[:, None]).sum(2) > 0.5
+    part = (touche[k] * meme).sum(1) / meme.sum(1).clip(1)
+    return part, lambda X: torch.as_tensor(part[arbre.query(X.numpy())[1]], dtype=torch.float32)
+
+
 def zone_fine(alea, g, P, taille, pas, aretes):
     """Une zone mince ou éparse, large de 1 à 8 cellules lues : liseré d'arête, treillis, anneaux ou visserie. Les simples coupes n'en donnent presque pas."""
     w = math.exp(alea.uniform(math.log(1.5), math.log(12))) * pas
@@ -106,7 +126,11 @@ def geometrie(alea, g, glb, origine=False, part=0.72):
             return None
         forme = FormeGardee(taille, int(piece.max() + 1))
         return v, f, nn, piece, forme, Path(chemin).stem
-    forme = Forme(alea, g, "cpu")
+    creux = alea.random() < 0.4  # récipients : bols, vases, pots, au fond et à la paroi visibles
+    for _ in range(60):
+        forme = Forme(alea, g, "cpu")
+        if not creux or forme.genre == "revolution" and forme.pieces[0][3][2] > 0:
+            break
     m = mailler(forme)
     if m is None:
         return None
@@ -166,9 +190,17 @@ def scene(n, glb):
     decor = SimpleNamespace(forme=forme, lot=SimpleNamespace(P=centre[torch.randperm(len(centre), generator=g)[:20000]],
                                                              pas=dist / focale))
     graine = GRAINE + 31 * n
+    dedans = None
+    if alea_l.random() < 0.4:
+        part, ouverture = cavites(v, f, g)
+        if 0.06 < (part > 0.5).mean() < 0.7:
+            seuil = alea_l.uniform(0.4, 0.65)
+            dedans = lambda X, i: ouverture(X) > seuil
     alea_h, g_h = random.Random(graine), torch.Generator().manual_seed(graine)
     maille = isinstance(forme, FormeGardee)
     h = tirer_matieres(decor, alea_h, g_h, graine, par_piece=origine and maille)
+    if dedans is not None and len(h.mats) > 1:
+        h.peints.append((dedans, alea_l.randrange(len(h.mats))))
     if fines and len(h.mats) > 1:  # une fois sur quatre, la zone fine ne change que la couleur
         aretes = distance_aretes(v, f)
         for _ in range(alea_l.randint(1, 3)):
@@ -208,7 +240,8 @@ def scene(n, glb):
                "albedo": math.exp(alea.uniform(math.log(0.015), math.log(0.6)))} if alea.random() < 0.75 else None
     desc = {"n": n, "source": source, "taille": forme.taille, "cote": cote, "focale": focale, "cible": cible.tolist(),
             "R": axes.tolist(), "C": (C + cible).tolist(), "led_pos": pos.tolist(), "led_axe": axe.tolist(), "mu": mu.tolist(),
-            "I0": I0.tolist(), "support": support, "mats": mats, "propre": bool(h.propre), "graine": graine % 2**31, "origine": origine and maille, "fines": fines and len(h.mats) > 1}
+            "I0": I0.tolist(), "support": support, "mats": mats, "propre": bool(h.propre), "graine": graine % 2**31, "origine": origine and maille, "fines": fines and len(h.mats) > 1,
+            "dedans": dedans is not None and len(h.mats) > 1}
     rang = torch.full((int(e.max()) + 1,), -1)
     rang[presents] = torch.arange(len(presents))
     geo = {"v": v.astype(np.float32), "f": f.astype(np.int32), "e": rang[e].numpy().astype(np.uint8), "rho": rho.numpy().astype(np.float16),

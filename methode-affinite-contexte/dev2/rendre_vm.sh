@@ -2,7 +2,6 @@
 # Rend le lot dev2 sur une machine Linux louée (Ubuntu ou Debian, carte NVIDIA, pilote déjà installé), avec OptiX.
 # À lancer dans le dossier extrait de `envoi.tar` : bash rendre_vm.sh [scenes...]
 # Relancer la même commande après un arrêt : une pose finie est sautée. Chaque scène finie donne `retour/<scene>.tar`.
-# Plus vite et un peu plus bruité : ECHANTILLONS=1024 bash rendre_vm.sh (2048 par LED au plus sinon).
 set -euo pipefail
 cd "$(dirname "$0")"
 VERSION=5.2.6
@@ -29,12 +28,9 @@ toutes=$(ls -d d[01]*/ | tr -d /)
 echecs=
 for scene in "$@"; do
     if [ -f "retour/$scene.tar" ]; then echo "$scene : déjà rendue"; continue; fi
-    debut=$(date +%s) en_plus=
-    if [ -n "${ECHANTILLONS:-}" ] && grep -q '"par_led": true' "$scene/verite/scene.json"; then
-        en_plus="--echantillons $ECHANTILLONS"
-    fi
+    debut=$(date +%s)
     if "$ARCHIVE/blender" -b --factory-startup --python-exit-code 1 -P rendre_dev2.py -- "$scene/verite" --gpu \
-        --poses $POSES $en_plus > "journaux/$scene.log" 2>&1; then
+        --poses $POSES > "journaux/$scene.log" 2>&1; then
         tar -cf "retour/$scene.partiel" "$scene/verite/brut" && mv "retour/$scene.partiel" "retour/$scene.tar"
         echo "$scene : $(grep -m1 '^GPU' "journaux/$scene.log"), $(( $(date +%s) - debut )) s, $(du -h "retour/$scene.tar" | cut -f1)"
     else
