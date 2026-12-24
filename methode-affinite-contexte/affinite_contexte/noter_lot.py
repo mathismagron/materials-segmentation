@@ -2,7 +2,7 @@
 
 Un cas à une seule matière vaut 1 si K = 1, 0 sinon. Références : la constante (un seul groupe partout) et la couleur seule,
 c'est-à-dire la même partition sur la couleur diffuse de chaque cellule, avec un seuil calé comme les réseaux, sur `rock` et les
-deux sphères. Le lot `verdict` ne se note qu'une fois, à la fin : le module l'exige par `--une-seule-fois`.
+deux sphères. On donne aussi son meilleur seuil commun, choisi avec la vérité, comme borne haute. Le lot `verdict` ne se note qu'une fois, à la fin : le module l'exige par `--une-seule-fois`.
 """
 
 import argparse
@@ -76,6 +76,25 @@ def caler_couleur(caches):
     raise RuntimeError("aucun seuil de couleur ne garde les objets de calibration entiers")
 
 
+SEUILS_COULEUR = (0.08, 0.15, 0.25, 0.4, 0.6, 0.9, 1.4)
+
+
+def _couleurs(cache):
+    return [carte_couleur(cache, s) for s in SEUILS_COULEUR]
+
+
+def plafond_couleur(cas, caches, vrais, fils=5):
+    """La couleur seule à son meilleur seuil commun, choisi avec la vérité : une borne haute, pas une méthode."""
+    from concurrent.futures import ProcessPoolExecutor
+
+    chemins = [Path(caches) / f"{n}.npz" for n in cas]
+    with ProcessPoolExecutor(fils) as ex:
+        cartes = list(ex.map(_couleurs, chemins))
+    notes = [{n: noter_carte(image_entiere(c, e[i]), *vrais[n]) for n, c, e in zip(cas, chemins, cartes)} for i in range(len(SEUILS_COULEUR))]
+    i = int(np.argmax([np.mean([l["ari"] for l in x.values()]) for x in notes]))
+    return {"seuil": SEUILS_COULEUR[i], "cas": notes[i]}
+
+
 def principal(lot, dossiers, caches, calibration, references):
     cas = [n for n, _ in getattr(plan, lot)()]
     vrais = {n: verite_et_masque(n, lot) for n in cas}
@@ -94,6 +113,7 @@ def principal(lot, dossiers, caches, calibration, references):
         s = caler_couleur(calibration)
         notes["couleur seule"] = {"seuil": s, "cas": {
             n: noter_carte(image_entiere(Path(caches) / f"{n}.npz", carte_couleur(Path(caches) / f"{n}.npz", s)), *vrais[n]) for n in cas}}
+        notes["couleur, seuil oracle"] = plafond_couleur(cas, caches, vrais)
     for k, v in notes.items():
         x = list(v["cas"].values())
         v["ari"], v["msym"] = float(np.mean([l["ari"] for l in x])), float(np.mean([l["msym"] for l in x]))
