@@ -111,16 +111,20 @@ fonction `sans_gpu` de `modal_app.py` lance n'importe quel module de la méthode
 
 ## Entraînement long sur Vulcan
 
+**À ne pas lancer pour l'instant.** [`DIRECTIONS.md`](DIRECTIONS.md) (section 4) demande d'abord un essai court qui batte
+t09 sur deux graines. L'entraînement long partira de ce réseau, noté `<depart>` dans les commandes. Le départ prévu à
+l'origine était t13, seul à avoir vu le simulateur corrigé d'E017, mais il découpe trop `lego` et `s13`.
+
 Les scripts sont écrits d'après `docs/cluster.md` et **n'ont jamais tourné sur le cluster**. La reprise entre deux
 tâches et le calcul à plusieurs processus ont été testés sur processeur seulement. Aucune donnée n'est à copier : les
-scènes sont simulées sur place. Il faut seulement les poids de départ, t13, qui ont vu le simulateur corrigé.
+scènes sont simulées sur place. Il faut seulement les poids de départ.
 
 1. Sur le nœud de connexion, récupérer le code et préparer l'environnement :
 
 ```bash
 git clone -b methode/affinite-contexte https://github.com/mathismagron/materials-segmentation.git
 cd materials-segmentation/methode-affinite-contexte
-mkdir -p runs/t13
+mkdir -p runs/<depart>
 module load python/3.13
 virtualenv --no-download .venv && source .venv/bin/activate
 pip install --no-index torch numpy scipy pillow
@@ -129,14 +133,14 @@ pip install --no-index torch numpy scipy pillow
 2. Depuis le PC, envoyer les poids (62 Mo, `<compte>` est le compte Alliance) :
 
 ```powershell
-scp runs/t13/poids.pt <compte>@vulcan.alliancecan.ca:materials-segmentation/methode-affinite-contexte/runs/t13/
+scp runs/<depart>/poids.pt <compte>@vulcan.alliancecan.ca:materials-segmentation/methode-affinite-contexte/runs/<depart>/
 ```
 
 3. Sur le cluster, depuis `methode-affinite-contexte/`, faire un essai de dix minutes sur 2 GPU :
 
 ```bash
 NOM=essai MINUTES=10 sbatch --time=00:30:00 --gres=gpu:l40s:2 cluster/entrainer_vulcan.sbatch \
-    --depart runs/t13/poids.pt --rejeu 8 --regions 0.5
+    --depart runs/<depart>/poids.pt --rejeu 8 --regions 0.5
 ```
 
 4. Lire `$SCRATCH/affinite-contexte/essai/journal.jsonl`. L'essai est bon s'il finit par une ligne `"fin": true`, avec
@@ -145,7 +149,7 @@ NOM=essai MINUTES=10 sbatch --time=00:30:00 --gres=gpu:l40s:2 cluster/entrainer_
 
 ```bash
 NOM=v01 MINUTES=720 sbatch --array=1-1 --gres=gpu:l40s:4 --cpus-per-task=16 --mem=128G \
-    cluster/entrainer_vulcan.sbatch --depart runs/t13/poids.pt --rejeu 8 --regions 0.5
+    cluster/entrainer_vulcan.sbatch --depart runs/<depart>/poids.pt --rejeu 8 --regions 0.5
 ```
 
 5. Point d'arrêt, depuis le PC, avec les mesures de calibration et de `lego` dans `runs/caches` :

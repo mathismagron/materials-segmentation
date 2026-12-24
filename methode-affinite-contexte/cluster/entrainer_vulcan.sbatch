@@ -14,7 +14,7 @@
 # Première tâche, depuis methode-affinite-contexte/. Caler le résultat avant de lancer la suite avec `--array=1-4%1`
 # (README.md, « Entraînement long sur Vulcan ») :
 #   NOM=v01 MINUTES=720 sbatch --array=1-1 --gres=gpu:l40s:4 --cpus-per-task=16 --mem=128G \
-#       cluster/entrainer_vulcan.sbatch --depart runs/t13/poids.pt --rejeu 8 --regions 0.5
+#       cluster/entrainer_vulcan.sbatch --depart runs/<depart>/poids.pt --rejeu 8 --regions 0.5
 # NOM est obligatoire pour prolonger un entraînement avec une autre soumission.
 set -euo pipefail
 

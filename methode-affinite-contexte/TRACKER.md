@@ -603,8 +603,8 @@ le propriétaire du projet. Elles remplacent l'entraînement long sur Vulcan dep
    paire.
 4. Scènes neuves gelées, références (constante, couleur seule, SAMa) et second dispositif (OpenIllumination ou
    DiLiGenT-MV), avant tout entraînement long. P8 n'est garanti aujourd'hui que par la construction et la simulation.
-5. Entraînement long sur Vulcan, seulement si un bras court bat t09 lui-même sur deux graines. Les commandes du
-   `README.md` partent encore de t13 : à revoir avant de les lancer.
+5. Entraînement long sur Vulcan, seulement si un bras court bat t09 lui-même sur deux graines, et depuis ce bras
+   (commandes dans le `README.md`).
 6. S4, l'ablation sans contexte, pour savoir ce que le transformeur apporte vraiment.
 7. Décider avec le groupe si la transformation forte d'`exr_v1` est un bon contrôle. Un vrai nouveau rendu simulé laisse
    l'ARI inchangé (0,890 contre 0,897 sur 24 objets, écart médian de 0,004, contrôle `palette_autre` de `simulateur.py`,
