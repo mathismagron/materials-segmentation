@@ -3,7 +3,7 @@
 Lancer depuis `banc-synthese/`, avec MATERIALS_SEG_DATA posée :
     uv run python ../methode-affinite-contexte/dev2/fabriquer.py preparer [scenes]
     uv run python ../methode-affinite-contexte/dev2/fabriquer.py azimuts <scenes>
-    uv run python ../methode-affinite-contexte/dev2/fabriquer.py planche <scenes> --pose 0 --brut <dossier des bruts>
+    uv run python ../methode-affinite-contexte/dev2/fabriquer.py planche <scenes> [--pose 0] [--brut <dossier d'essais>]
     uv run python ../methode-affinite-contexte/dev2/fabriquer.py emballer
     uv run python ../methode-affinite-contexte/dev2/fabriquer.py finaliser [scenes]
 Sans nom de scène, les douze scènes en d8 et les quatre en d4 (suffixe `_d4`) sont traitées. Les données vont dans
@@ -172,13 +172,13 @@ if __name__ == "__main__":
     ap.add_argument("etape", choices=["preparer", "azimuts", "planche", "emballer", "finaliser"])
     ap.add_argument("scenes", nargs="*", help="par défaut toutes")
     ap.add_argument("--pose", type=int, default=0)
-    ap.add_argument("--brut", type=Path, help="dossier des rendus d'essai, un sous-dossier par scène")
+    ap.add_argument("--brut", type=Path, help="dossier d'essais, un sous-dossier par scène, sinon le rendu final")
     a = ap.parse_args()
     if set(a.scenes) - set(SCENES):
         ap.error(f"scènes inconnues : {sorted(set(a.scenes) - set(SCENES))}")
     choisies = a.scenes or list(SCENES)
     if a.etape == "planche":
         for nom in choisies:
-            planche(nom, a.brut / nom, a.pose)
+            planche(nom, a.brut / nom if a.brut else synthetique() / nom / "verite" / "brut", a.pose)
     else:
         {"preparer": preparer, "azimuts": azimuts, "emballer": emballer, "finaliser": mettre_au_format}[a.etape](choisies)
