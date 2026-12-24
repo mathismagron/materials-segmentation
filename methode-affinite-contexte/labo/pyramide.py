@@ -102,3 +102,28 @@ def reprendre(chemin):
 def appuis(n, graine=0, nombre=3000):
     """Les mêmes cellules d'appui que `partition.affinites`."""
     return np.sort(np.random.default_rng(graine).permutation(np.arange(n))[:nombre])
+
+
+def purete(S, vu, base, yx, f, mini):
+    """Part des appuis voisins (à moins de deux blocs) qui sont dans la même région fine. Faible là où un bloc mélange deux pièces.
+
+    `S`, `vu` : niveau des tuiles. `base` : log-cotes prises où deux appuis ne partagent aucune tuile. `f` : cellules par bloc de `entier`."""
+    from scipy.spatial import cKDTree
+
+    from affinite_contexte.partition import SURDECOUPE, optimiser
+
+    X = torch.where(vu, S, base)
+    X = (X + X.T) / 2
+    e = optimiser(X, mini, SURDECOUPE, _arbre(X.numpy()))
+    v = cKDTree(yx).query_ball_point(yx, 2 * f + 0.5)
+    return np.array([np.mean(e[i] == e[k]) for k, i in enumerate(v)]), X
+
+
+def choisir_echelle(niv, poids, yx, f, mini):
+    """Log-cotes grossières entre cellules dont le bloc est pur, tuiles ailleurs (E042). `poids` : mélange des niveaux grossiers."""
+    G = melanger(niv, poids)
+    if "tuiles" not in niv or f == 1:
+        return G
+    h, X = purete(*niv["tuiles"], G, yx, f, mini)
+    a = torch.as_tensor(h[:, None] * h[None], dtype=torch.float32)
+    return a * G + (1 - a) * X

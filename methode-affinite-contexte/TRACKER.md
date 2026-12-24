@@ -1231,6 +1231,22 @@ exclus), une sur quatre d'une forme simple, toutes avec les défauts d'une prise
   baisse.
 - **Durée** : 20 minutes pour la simulation, 30 à 40 minutes par jeu d'essais sur le banc.
 
+### E042. Croire la tuile là où le bloc grossier mélange deux pièces
+
+- **Constat** : la tuile à pleine résolution voit les pièces fines (`s11`, `s02c`), mais perd le bol. La lecture entière fait l'inverse. Une
+  moyenne uniforme garde donc les deux défauts.
+- **Hypothèse** : un bloc de la lecture entière qui recouvre deux pièces donne une valeur fausse, un bloc pur donne une valeur juste. Il suffit de
+  lire chaque paire à l'échelle où ses deux cellules sont dans des blocs purs. C'est l'idée de la sélection d'échelle en vision, appliquée à
+  des log-cotes.
+- **Méthode** (`choisir_echelle` dans `labo/pyramide.py`) : une sur-découpe des tuiles donne des régions fines. La pureté d'une cellule est la
+  part de ses voisines, à moins de deux blocs, qui sont dans la même région fine. La log-cote d'une paire vaut `a G + (1 - a) T`, où `a` est le
+  produit des deux puretés, `G` la lecture grossière et `T` les tuiles.
+- **Origine** : essai exploratoire d'un agent sur 17 vrais cas (`s11` à 0,66, `s10` à 0,82, bol pose 40 perdu). Ces cas ne prouvent rien, d'où la
+  simulation.
+- **Réfutée si** : sur le banc simulé, la sélection ne fait pas au moins 0,01 de mieux que le meilleur mélange uniforme d'E041, au même décalage de
+  0,5. Deux variantes seulement : `G` = entier, ou `G` = moyenne d'entier et gros.
+- **Durée** : 10 minutes, sur les lectures d'E041.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible
