@@ -882,6 +882,19 @@ même un choix parfait reste loin de 0,90, et aucun moyen de choisir sans la vé
 - **Nuance ajoutée après critique** : sur huit répliques, le mélange à 75 % vaut 0,724 en moyenne et celui à 50 % 0,731, contre
   0,730 pour la moyenne d'affinités de t13 et u03, avec un écart-type de 0,01 à 0,02. Le gain n'est **pas établi**.
 
+### E036. Seconde graine d'E025, et moyenne des deux
+
+- **Constat** : m75, m50, la moyenne d'affinités de t13 et u03 et un ensemble de quatre réseaux valent tous environ 0,73, dans le
+  bruit. Choisir le meilleur tirage serait se mentir. La recette d'u03 n'a été entraînée qu'une fois.
+- **Plan** : u07, même commande qu'u03 avec la graine 31. Puis la version candidate **fixée d'avance** : poids moyens de t13 (25 %),
+  u03 (37,5 %) et u07 (37,5 %), donc le dosage d'E032 avec les deux graines. Aucun autre dosage ne sera essayé.
+- **Mesures** : S sur trois jeux d'essais de symétrie, et moyenne sur huit répliques. Comparaison avec le même mélange fait d'une
+  seule graine (m75, et son jumeau avec u07).
+- **La recette passe la seconde graine si** : le jumeau avec u07 est à 0,03 près de m75 en S moyen sur répliques.
+- **La candidate est retenue pour le verdict si** : son S moyen dépasse celui de t13 en même lecture (0,693) d'au moins 0,03. Sinon,
+  t13 avec la nouvelle lecture, sans nouvel entraînement, va au verdict.
+- **Budget** : 3,8 $.
+
 ### Critique du diagnostic par un agent neuf (2026-12-24)
 
 Scripts et journaux dans `runs/essais/critique/`. Ses constats, vérifiés quand c'est dit :
@@ -942,6 +955,23 @@ Scripts et journaux dans `runs/essais/critique/`. Ses constats, vérifiés quand
 - **Hypothèse** : à 320, le réseau se cale à 1,5 ou moins, garde le bol, et S dépasse 0,743 d'au moins 0,03.
 - **Réfutée si** : aucune des lectures à 320 ou aux deux tailles n'atteint 0,773, et si `s11` reste sous 0,5 en validation.
 - **Budget** : 1,9 $. Seconde graine seulement en cas de succès.
+- **Commande** : `python modal_app.py u06 '{"minutes":45,"reserve":250,"eval_toutes":14,"depart":"m75","graine":23,"lr":0.0003,
+  "n_val":24,"n_regle":2,"rejeu":8,"regions":0.5,"photo":0.7,"p_recolore":0.25,"banque":"/vol/decors","part_banque":0.6,
+  "part_fine":0.1,"grande":320,"part_grande":0.6,"lot_grand":3}' ''`.
+- **Résultat** (deux temps, huit essais) :
+
+  | Lecture | décalage | S | réalistes | banc | bol | `moka` | `sneakers` | `lego` | témoins |
+  |---|---|---|---|---|---|---|---|---|---|
+  | u06 à 320 | 1,25 | 0,564 | 0,722 | 0,908 | 0 | 0,493 | 0,366 | 0,572 | 0,885 |
+  | u06 à 176 | 0,5 | 0,682 | 0,721 | 0,894 | 0,689 | 0,591 | 0,355 | 0,601 | 0,923 |
+  | u06 aux deux tailles | 0,75 | 0,535 | 0,734 | 0,908 | 0 | 0,598 | 0,173 | 0,450 | 0,885 |
+  | mélange d'E032 et u06, deux tailles | 0,75 | 0,603 | 0,734 | 0,910 | 0 | 0,791 | 0,377 | 0,525 | 0,885 |
+
+- **Conclusion** : **réfutée**. Aucune lecture n'approche 0,773, et `s11` vaut -0,02 à la pose 0 dans toutes. Voir 1 360 décors à 320
+  cellules pendant 45 minutes ne suffit pas à lire fin : le bol reste perdu hors de la taille 176. `s11` échoue avec tous les
+  réseaux qui ont vu la loi des maillages (0,12 pour t13, 0,62 pour t09 en pleine grille), donc cette loi a un coût : elle
+  apprend à ignorer les cadres fins.
+- **Pas de lot de validation pour u06** : la version n'est pas candidate.
 
 ## Pièges relevés
 
