@@ -150,8 +150,8 @@ if __name__ == "__main__":
                 (x / "extrait").touch()
                 print(f"ECHEC {x.name} {type(err).__name__} {err}", flush=True)
             if a.effacer:
-                for f in x.glob("pose_*.exr"):
-                    f.unlink()
+                for f in [*x.glob("pose_*.exr"), x / "geo.npz"]:
+                    f.unlink(missing_ok=True)
         if not a.attendre or (a.dossier / "fini").exists() and not faire:
             break
         if not faire:

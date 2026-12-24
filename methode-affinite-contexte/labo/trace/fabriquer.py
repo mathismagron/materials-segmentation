@@ -9,6 +9,7 @@ import argparse
 import json
 import math
 import random
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -169,10 +170,10 @@ def scene(n, glb):
     return desc, geo
 
 
-def modeles(dossier, exclus=()):
+def modeles(dossier, exclus=(), controle=False):
     """Modèles d'entraînement : ni ceux des scènes d'évaluation, ni ceux gardés à part pour le contrôle en simulation."""
     hors = EXCLUS | set(exclus)
-    return [str(c) for c in sorted(Path(dossier).rglob("*.glb")) if c.stem not in hors and not a_part(c.stem)]
+    return [str(c) for c in sorted(Path(dossier).rglob("*.glb")) if c.stem not in hors and a_part(c.stem) == controle]
 
 
 if __name__ == "__main__":
@@ -182,10 +183,18 @@ if __name__ == "__main__":
     p.add_argument("fin", type=int)
     p.add_argument("--glb", type=Path)
     p.add_argument("--exclus", type=Path, help="liste JSON d'identifiants à ne pas utiliser")
+    p.add_argument("--part", default="0/1")
+    p.add_argument("--avance", type=int, default=10**9, help="attend tant que plus de scènes ne sont pas encore rendues")
     a = p.parse_args()
-    glb = modeles(a.glb, json.loads(a.exclus.read_text()) if a.exclus else ()) if a.glb else []
-    for n in range(a.debut, a.fin):
+    torch.set_num_threads(1 if a.part != "0/1" else 8)
+    glb = modeles(a.glb, json.loads(a.exclus.read_text()) if a.exclus else (), a.debut >= 90000) if a.glb else []
+    i, parts = map(int, a.part.split("/"))
+    for n in range(a.debut + i, a.fin, parts):
         d = a.sortie / f"{n:05d}"
+        if d.exists():
+            continue
+        while sum(not (x.parent / "rendu").exists() for x in a.sortie.glob("*/scene.json")) > a.avance:
+            time.sleep(3)
         try:
             s = scene(n, glb)
         except Exception as x:
@@ -195,5 +204,6 @@ if __name__ == "__main__":
             continue
         d.mkdir(parents=True, exist_ok=True)
         np.savez(d / "geo.npz", **s[1])
-        (d / "scene.json").write_text(json.dumps(s[0]))
+        (d / "scene.tmp").write_text(json.dumps(s[0]))
+        (d / "scene.tmp").rename(d / "scene.json")
         print(n, s[0]["source"][:10], "faces", len(s[1]["f"]), "K", len(s[0]["mats"]), flush=True)

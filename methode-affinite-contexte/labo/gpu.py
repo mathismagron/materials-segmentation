@@ -161,20 +161,23 @@ def principal(a):
     sortie = Path(a.sortie)
     sortie.mkdir(parents=True, exist_ok=True)
     trouver = lambda n: next(Path(d) / f"{n}.npz" for d in a.caches if (Path(d) / f"{n}.npz").exists())
-    noms = a.cas.split(",") if a.cas else cas_de_s() if a.lot == "s" else Path(a.lot).read_text().split()
+    if a.traces:  # scènes tracées de contrôle, lues à huit vues, avec leurs étiquettes
+        noms = [f.stem for f in sorted(Path(a.traces).glob("9*_*.pt"))][:: a.pas]
+    else:
+        noms = a.cas.split(",") if a.cas else cas_de_s() if a.lot == "s" else Path(a.lot).read_text().split()
     res = charger(a.poids, dev)
     if "globales" in getattr(res, "config", {}) and a.lecture not in ("cadres", "fin"):
         res = ParCadre(res)
     t0, attente = time.time(), deque()
     with ProcessPoolExecutor(a.fils, mp_context=multiprocessing.get_context("spawn")) as ex, GARDE_VERITE:
         def recolter():
-            nom, futur, ls, la, ia, n, m, objet = attente.popleft()
+            nom, futur, ls, la, ia, n, m, objet, vrai = attente.popleft()
             e, groupes = futur.result()
             r = rattacher(ls, la, n, e, REGIONS[a.lecture])
             tous = np.stack([nettoyer(g[r], m) for g in groupes]).astype(np.uint8)
             i = a.decalages.index(0.5) if 0.5 in a.decalages else 0
             np.savez_compressed(sortie / f"{nom}.npz", e=tous[i], tous=tous, decalages=np.array(a.decalages),
-                                objet=np.zeros(0) if objet is None else objet.cpu().numpy())
+                                objet=np.zeros(0) if objet is None else objet.cpu().numpy(), vrai=vrai)
             if a.garder:
                 garder(sortie / "lectures" / f"{nom}.pt", la, ia, n)
 
@@ -182,17 +185,29 @@ def principal(a):
             if (sortie / f"{nom}.npz").exists():
                 continue
             assert not scene_fermee(nom), nom
-            chemins = [trouver(c) for c in (PAIRE if nom == "paire" else (nom,))]
-            r, objet = raster_de(chemins, a.vues, a.rasters, dev)[:2]
+            objet, vrai, cs = None, np.zeros(0), None
+            if a.traces:
+                from labo.apprendre import cadres_de
+
+                autres = [f for f in sorted(Path(a.traces).glob(f"{nom.split('_')[0]}_*.pt")) if f.stem != nom][: a.refs]
+                ds = [torch.load(f, weights_only=False) for f in [Path(a.traces) / f"{nom}.pt", *autres]]
+                if ds[0]["vues"] != 8:
+                    continue
+                cs = cadres_de(ds, dev, 20)
+                r = cs[0].r
+                vrai = cs[0].e[r.masque > 0].cpu().numpy().astype(np.int16)
+            else:
+                chemins = [trouver(c) for c in (PAIRE if nom == "paire" else (nom,))]
+                r, objet = raster_de(chemins, a.vues, a.rasters, dev)[:2]
             m = (r.masque > 0).cpu().numpy()
             n, f = int(m.sum()), max(1, -(-max(m.shape) // COTE))
-            ls = lire_cadres(res, [cadre_de_raster(r)], a.essais, a.jeu * 8) if a.lecture in ("cadres", "fin") else \
+            ls = lire_cadres(res, cs or [cadre_de_raster(r)], a.essais, a.jeu * 8) if a.lecture in ("cadres", "fin") else \
                 lectures(res, r, a.jeu, NIVEAUX[a.lecture])
             ia = appuis(n)
             la = aux_appuis(ls, ia)
             niv = {k: (x.half().cpu().numpy(), y.half().cpu().numpy() if torch.is_tensor(y) else y) for k, (x, y) in par_niveau(la, len(ia)).items()}
             niv = {k: (x.astype(np.float32), np.asarray(y, np.float32)) for k, (x, y) in niv.items()}
-            attente.append((nom, ex.submit(decider, a.lecture, niv, np.argwhere(m)[ia], m, f, appuis_min(len(ia), n), a.decalages), ls, la, ia, n, m, objet))
+            attente.append((nom, ex.submit(decider, a.lecture, niv, np.argwhere(m)[ia], m, f, appuis_min(len(ia), n), a.decalages), ls, la, ia, n, m, objet, vrai))
             while len(attente) > 3 * a.fils or attente and attente[0][1].done():
                 recolter()
         while attente:
@@ -200,12 +215,34 @@ def principal(a):
     assert GARDE_VERITE.verite_open_count == 0
     (sortie / "lecture.json").write_text(json.dumps({"poids": str(a.poids), "lecture": a.lecture, "jeu": a.jeu, "essais": a.essais, "vues": a.vues}))
     print(len(noms), "cas en", round(time.time() - t0), "s", flush=True)
+    if a.traces:
+        resumer(sortie)
+
+
+def resumer(dossier):
+    """ARI des scènes tracées de contrôle, un homogène valant 1 s'il reste entier. Écart type de la moyenne entre scènes."""
+    from donnees.evaluation import ari
+
+    R = []
+    for f in sorted(Path(dossier).glob("9*.npz")):
+        with np.load(f) as z:
+            v, tous, d = z["vrai"], z["tous"], z["decalages"]
+        m = v >= 0
+        K = len(np.unique(v[m]))
+        R.append([K, *(float(ari(e[m], v[m])) if K > 1 else float(len(np.unique(e)) == 1) for e in tous), *(len(np.unique(e[m])) == K for e in tous)])
+    R, n = np.array(R, float), len(d)
+    for nom, m in (("tout", R[:, 0] > 0), ("plusieurs", R[:, 0] > 1), ("homogenes", R[:, 0] == 1)):
+        print(f"  {nom:10s} {int(m.sum()):4d}", "ARI", R[m, 1:1 + n].mean(0).round(3), "K juste", R[m, 1 + n:].mean(0).round(2),
+              "erreur type", (R[m, 1:1 + n].std(0) / max(1, m.sum()) ** 0.5).round(3), flush=True)
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("sortie")
-    p.add_argument("--caches", nargs="+", required=True)
+    p.add_argument("--caches", nargs="+", default=[])
+    p.add_argument("--traces", help="dossier de rasters tracés, au lieu de caches")
+    p.add_argument("--pas", type=int, default=1, help="une scène tracée sur `pas`")
+    p.add_argument("--refs", type=int, default=0, help="autres vues de référence lues en plus")
     p.add_argument("--poids", required=True)
     p.add_argument("--lecture", default="seul")
     p.add_argument("--jeu", type=int, default=0)
