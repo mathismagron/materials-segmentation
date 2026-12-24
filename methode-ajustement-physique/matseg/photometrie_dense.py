@@ -469,7 +469,7 @@ def _absorber_petits_eclats(
     comp: np.ndarray,
     aretes_px: np.ndarray,
     min_px: int = 4,
-    lab_pt: np.ndarray | None = None,
+    couleur_pt: np.ndarray | None = None,
 ) -> np.ndarray:
     """Fusionne les eclats connexes de moins de `min_px` pixels dans le voisin adjacent le plus proche (SLIC).
 
@@ -492,16 +492,16 @@ def _absorber_petits_eclats(
             break
         u, v = ra[diff], rb[diff]
         est_petit = (tailles > 0) & (tailles < min_px)
-        # Sommes Lab par region pour departager les voisins en mode geo_albedo
-        lab_reg = None
-        if lab_pt is not None:
-            fini = np.isfinite(lab_pt).all(axis=1)
+        # Même espace couleur que le découpage pour départager les voisins.
+        couleur_reg = None
+        if couleur_pt is not None:
+            fini = np.isfinite(couleur_pt).all(axis=1)
             cnt_l = np.bincount(comp[fini], minlength=n_reg).astype(np.float64)
-            lab_reg = np.full((n_reg, 3), np.nan, dtype=np.float64)
+            couleur_reg = np.full((n_reg, 3), np.nan, dtype=np.float64)
             ok_l = cnt_l > 0
             for c in range(3):
-                s_c = np.bincount(comp[fini], weights=lab_pt[fini, c], minlength=n_reg)
-                lab_reg[ok_l, c] = s_c[ok_l] / cnt_l[ok_l]
+                s_c = np.bincount(comp[fini], weights=couleur_pt[fini, c], minlength=n_reg)
+                couleur_reg[ok_l, c] = s_c[ok_l] / cnt_l[ok_l]
 
         # Collecte des voisins adjacents pour chaque petit eclat (u -> v et v -> u)
         src = np.concatenate([u[est_petit[u]], v[est_petit[v]]])
@@ -511,12 +511,12 @@ def _absorber_petits_eclats(
         cles = src.astype(np.int64) * n_reg + dst.astype(np.int64)
         uniq, cnts = np.unique(cles, return_counts=True)
         us, vs = uniq // n_reg, uniq % n_reg
-        # Pour chaque petit eclat, choisir le meilleur voisin (grand de preference, plus proche en Lab sinon plus long bord)
+        # Priorité aux grands voisins, puis à la couleur et à la longueur du bord.
         meilleur: dict[int, tuple[tuple[int, float, int, int], int]] = {}
         for ui, vi, cnt in zip(us.tolist(), vs.tolist(), cnts.tolist()):
             grand = 1 if not est_petit[vi] else 0
-            if lab_reg is not None and np.isfinite(lab_reg[ui]).all() and np.isfinite(lab_reg[vi]).all():
-                dlab = -float(np.linalg.norm(lab_reg[ui] - lab_reg[vi]))
+            if couleur_reg is not None and np.isfinite(couleur_reg[[ui, vi]]).all():
+                dlab = -float(np.linalg.norm(couleur_reg[ui] - couleur_reg[vi]))
             else:
                 dlab = 0.0
             score = (grand, dlab, cnt, int(tailles[vi]))
@@ -548,6 +548,23 @@ def _absorber_petits_eclats(
         racines = np.array([trouver(i) for i in range(n_reg)], dtype=np.int32)
         comp = np.unique(racines[comp], return_inverse=True)[1].astype(np.int32)
     return comp.astype(np.int32)
+
+
+def _couleur_rvb_symetrique(rho: np.ndarray) -> np.ndarray:
+    """E086. Même compression sur chaque canal du diffus, avant balance des blancs.
+
+    Une permutation globale des canaux permute les colonnes. Elle conserve donc
+    les distances, y compris après la normalisation robuste colonne par colonne.
+    """
+    valides = np.isfinite(rho).all(axis=1)
+    couleur = np.full_like(rho, np.nan, dtype=np.float64)
+    if valides.any():
+        valeurs = rho[valides]
+        blanc = float(np.quantile(valeurs.max(axis=1), 0.98))
+        couleur[valides] = 100.0 * np.cbrt(np.clip(valeurs / (blanc if blanc > 0 else 1.0), 0.0, 1.0))
+    return couleur
+
+
 def _normaliser_robuste(x: np.ndarray, plancher: float) -> np.ndarray:
     """Centre sur la mediane, divise par l'ecart-type robuste (MAD), borne par `plancher` contre l'explosion des surfaces unies."""
     x = np.where(np.isfinite(x), x, np.nan)
@@ -975,6 +992,7 @@ def construire_regions_depuis_table(
     hit_x: np.ndarray | None = None,
     masque_2d: np.ndarray | None = None,
     meta: dict[str, Any] | None = None,
+    regions_fixes: np.ndarray | None = None,
 ) -> DonneesRegions:
     """Statistiques suffisantes a 2 plis par region compacte, a partir des observations de plusieurs vues.
 
@@ -982,9 +1000,9 @@ def construire_regions_depuis_table(
     `theta_h` (deg), `drapeaux`, `led_ids [M_v]`, et `l [N_vis, M_v, 3]` pour les micro-pentes. Aucune hypothese sur
     `n_leds` (P8). Un pli est `(rang_vue + led) % 2` : les deux plis couvrent tous deux les anneaux et les vues.
     Les poids sont unitaires par observation, donc `exces_rvb * sqrt(poids_ang)` est centre et de variance 1.
-    L'albedo en Lab est calcule apres division par le 98e centile du gris (l'echelle absolue de `I / E` est inconnue).
+    L'albedo en Lab est calcule apres division par le 98e centile du maximum des trois canaux.
     """
-    if cfg.mode_decoupage not in ("geo", "geo_albedo"):
+    if cfg.mode_decoupage not in ("geo", "geo_albedo", "geo_rvb"):
         raise ValueError(f"mode_decoupage inconnu : {cfg.mode_decoupage!r}")
     points = np.asarray(points, dtype=np.float64)
     normales = np.asarray(normales, dtype=np.float64)
@@ -1040,7 +1058,14 @@ def construire_regions_depuis_table(
 
     # ---- decoupage
     x3 = points / float(cfg.taille_region_mm)
-    if n == 0:
+    couleur_pt = None
+    if regions_fixes is not None:
+        # Contre-épreuve P1 uniquement. Les mesures sont réestimées sur les mêmes groupes de points.
+        ids = np.asarray(regions_fixes)
+        if ids.shape != (n,) or ids.dtype.kind not in "iu" or (ids < 0).any():
+            raise ValueError("regions_fixes doit donner un identifiant entier positif ou nul par point")
+        comp = np.unique(ids, return_inverse=True)[1].astype(np.int32)
+    elif n == 0:
         z = np.zeros(0, dtype=np.int64)
     elif cfg.mode_decoupage == "geo":
         z = _kmeans_compact(x3, None)
@@ -1055,15 +1080,15 @@ def construire_regions_depuis_table(
         positifs = spec[spec > 0]
         echelle_sat = float(np.quantile(positifs, 0.9)) if len(positifs) else sigma_min_spec
         spec = spec + taux_sat * max(echelle_sat, sigma_min_spec)
-        lab_norm = _normaliser_robuste(lab_pt, SIGMA_MIN_LAB)
+        couleur_pt = _couleur_rvb_symetrique(rho_pt) if cfg.mode_decoupage == "geo_rvb" else lab_pt
+        couleur_norm = _normaliser_robuste(couleur_pt, SIGMA_MIN_LAB)
         spec_norm = np.log1p(np.maximum(_normaliser_robuste(spec[:, None], sigma_min_spec)[:, 0], 0.0))
-        extras = np.hstack([cfg.poids_albedo_decoupage * lab_norm, cfg.poids_spec_decoupage * spec_norm[:, None]])
+        extras = np.hstack([cfg.poids_albedo_decoupage * couleur_norm, cfg.poids_spec_decoupage * spec_norm[:, None]])
         z = _kmeans_compact(x3, extras)
-    comp = _composantes(z, aretes_px) if n else np.zeros(0, dtype=np.int32)
-    if n and len(aretes_px):
-        comp = _absorber_petits_eclats(
-            comp, aretes_px, min_px=4, lab_pt=lab_pt if cfg.mode_decoupage == "geo_albedo" else None
-        )
+    if regions_fixes is None:
+        comp = _composantes(z, aretes_px) if n else np.zeros(0, dtype=np.int32)
+        if n and len(aretes_px):
+            comp = _absorber_petits_eclats(comp, aretes_px, min_px=4, couleur_pt=couleur_pt)
     n_reg = int(comp.max()) + 1 if n else 0
 
     carte_regions = None

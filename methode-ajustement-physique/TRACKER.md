@@ -230,6 +230,11 @@ signature du vernis et le choix des centres. Aucun filtre testé ne tient tous l
 
 ## Questions ouvertes
 
+- [x] E086. Stabiliser les bords des régions suffit-il à stabiliser les matériaux après permutation ?
+  Non sur `s03` à huit vues sous calibration `rock` seule. Voir la contre-épreuve à régions fixes.
+- [ ] E086. À découpage fixé, quelle part du changement vient de la photométrie réestimée,
+  de la fusion locale, du regroupement global et de l'affinage des bords ?
+
 ### Validation de la méthode et points du socle
 
 Les choix P1 à P8 et les questions Q2 à Q17 appartiennent au socle. Ils sont dans `PROJET.md`, sections « Choix qui
@@ -622,6 +627,9 @@ qui sont propres à cette méthode.
 | 2026-12-21 | Dans la voie dense E084 (`matseg/photometrie_dense.py` et `matseg/fusion_rag_dense.py`) : absorption des éclats SLIC `< 4 px`, moyenne non biaisée par tranche avec précision exacte, plancher de bruit diffus (`i_bruit = max(rvb, rho E nl)`), variance hétéroscédastique séparée (`lam[b]` calme et `gamma[b]` sur pics `< 15°`) avec plancher diffus spatial, redécoupe bornée des régions de bord, priorité retardée des contacts en coin, dissolution des coutures mixtes par mélange convexe, et seuil calibré sur `rock` à `1,5 max_local` (avec garde `GARDE_VERITE` couvrant aussi `OpenEXR.File` et `lire_exr`). La chaîne reste expérimentale, E016 demeure la chaîne par défaut | E084a à E084c (`fd7884b`, `7f00574`, `3983e53`) : supprime le biais de poids signal-dépendant et le détournement par les ombres non modélisées, élimine le gonflement de `tau_loc` par le rétro-diffuseur Oren-Nayar de `rock` (`19,33` vers `8,04`), et lève les trois verrous d'E083 (`s02c_bande`, `s04_facettes`, `moka_pot` avec laiton `1,000`). Les limites résiduelles (`s01` à `V = 8` et `s04` fragments de bord) sont à régler avant toute promotion |
 
 | 2026-12-21 | Dans E085 (`matseg/photometrie_dense.py`, `matseg/fusion_rag_dense.py`, `matseg/mesures.py`, `matseg/e080_fusion_regions.py`) : échelle RVB dynamique sur sphères MARTINE, plafond additif `lam[b]` sur tranches étroites, divergence linéaire symétrique invariante en taille, absorption des lambeaux rasants de silhouette, calibration hors banc avec critère strict `spheres_separees` sans repli `ratio_pic`, lecture EXR en flux basse RAM, descripteur de micro-relief multi-échelles `O(2)` à 12 dimensions (F1-4) avec plancher systématique non décroissant et porte d'énergie sur les canaux directionnels (`DOF_RELIEF_MULTI = 5,0`), et sous-commande `coherence3d` P7. E016 reste la chaîne par défaut jusqu'à validation en groupe | E085 jalons 1 à 3 (`E085_m1b`, `E085_m1f`, `E085_m2d`) : gain `+0,226` ARI à `V = 8` (`0,537 -> 0,763`, plancher `0,644`, `5/5` homogènes `K = 1/1`), `+0,209` ARI à `V = 1` (`0,480`), `12/12` `spheres_separees = 1,0` strict, `sneakers` d4 sans albédo `K = 15/15, ARI = 0,183` (contre `0,010`), cohérence 3D P7 validée jusqu'à `61 deg` et scripts Vulcan hors ligne prêts |
+
+**2026-12-21, E086.** Garder le découpage RVB en option. Le gain sur une cafetière ne compense pas
+la perte de la bande et l'instabilité de la partition sur `s03`. E016 reste la chaîne par défaut.
 
 ## Journal
 
@@ -1871,6 +1879,12 @@ qui sont propres à cette méthode.
 - Test P8 multi-bancs (`16` LED, `48` LED, `20` sources directionnelles), test 12D porte directionnelle et tests SLURM
   Vulcan (`cluster/.gitattributes`, `cluster/e080_vulcan.sbatch`, `cluster/e085_sneakers_vulcan.sbatch`) : `67/67` tests
   verts. Rapport complet écrit dans [e085-photometrie-dense-relief.md](e085-photometrie-dense-relief.md).
+
+### 2026-12-21. E086, stabilité du découpage et de la fusion
+
+Mathis avec Codex, branche `exp/E086-invariance-rvb`. Comparaison à huit vues, régions fixes
+et échange des seuils. Les deux contrôles homogènes ne sont pas tous réussis. Il faut revoir
+la stabilité de la fusion et répliquer avec la calibration complète. Aucun accès au lot réservé.
 
 ## Expériences
 
@@ -6851,6 +6865,97 @@ les plaques, graine + 1 sur les surfaces). Aucune chaîne ne reçoit K.
   `ARI = 0,763` à `V = 8` et `0,480` à `V = 1` sur d8 avec `0,00` USD GPU et une forte cohérence 3D P7, et démontre la
   frontière physique exacte du micro-relief F1-4 sans VFM sur `sneakers` d4 (`0,183`).
 
+### E086. Robustesse à la permutation des canaux diffus
+
+2026-12-21, Mathis avec Codex, branche `exp/E086-invariance-rvb`, départ `455f2b5`.
+
+- Question. Un découpage dont la distance couleur est symétrique en R, V, B réduit-il la perte sur
+  `s03_croisement` sans renoncer à séparer les trois matériaux et sans dégrader les autres scènes ?
+- Protocole. Garder la recoloration d'E085, d8, huit vues, pose 0. Comparer à code et calibration appariés
+  les variantes B et D avant et après. Mesurer K, ARI original et recoloré, accord entre cartes et entre
+  découpages. Cible historique de trois groupes et écart d'ARI au plus 0,02. Vérifier aussi la qualité
+  absolue, la bande fine, les témoins homogènes et la cafetière. Calibration locale sur `rock` seul
+  (sphères réduites absentes), sans réglage sur les annotations. Garder les lots réservés fermés.
+- Contre-épreuve après la première comparaison. Refaire la fusion sur les images recolorées en imposant
+  les régions de l'original. Ce diagnostic distingue la sensibilité en aval du découpage de l'effet
+  supplémentaire d'un nouveau découpage. Il ne contribue pas au score P1.
+- Contrôle des seuils. Les deux calibrations sur `rock` donnent des seuils différents. Sur les cinq
+  scènes de contrôle, le gain de D persiste-t-il si on échange leurs seuils, à régions inchangées ?
+  Utiliser les caches existants, sans retenir le meilleur seuil par scène.
+
+**Reproduction.** Code `0c81462`, référence Lab d'E085 inchangée (premier calibrage sur `455f2b5`).
+Python 3.13, CPU Windows, `MATERIALS_SEG_DATA` défini, `OPENBLAS_NUM_THREADS=1` et `OMP_NUM_THREADS=1`.
+Les sphères d4 étaient absentes. Aucune échelle RVB issue des sphères, aucune vérification de leur séparation.
+Les seuils locaux et globaux valent `2,775 / 3,083` pour Lab et `3,084 / 3,084` pour RVB.
+Ce protocole n'est pas comparable directement à E085. Données locales `synthetic-cluster` et
+`martine/moka_pot` v1. Pour `s06a`, les deux PNG manquants de la pose 0 viennent de
+[`verite.tar`](https://huggingface.co/datasets/Xelema/materials-segmentation/blob/f992e9943dc04357f55fa4117e4117cb4c908a3f/synthetic/s06a_reflets/verite.tar),
+après vérification de l'égalité des étiquettes par face. Commandes PowerShell depuis la méthode,
+avec l'environnement Python activé et sans sphères réduites dans la racine des données.
+
+```powershell
+foreach ($nom in 'reference','rvb') {
+    $sortie = "runs/E086/$nom"
+    $option = @()
+    if ($nom -eq 'rvb') { $option = @('--decoupage-rvb') }
+    python -u -m matseg.e080_fusion_regions calibrer --sortie $sortie --vues 8 --variantes B D --cache-dir runs/E086/cache @option
+    python -u -m matseg.e080_fusion_regions recoloration --sortie $sortie --vues 8 --variantes B D
+    python -u -m matseg.e080_fusion_regions predire --sortie $sortie --vues 8 --variantes B D --cache-dir runs/E086/cache --scenes s02c_bande s04_facettes moka_pot s06b_rugosite_variable s06a_reflets
+    python -u -m matseg.e080_fusion_regions noter --sortie $sortie
+}
+python -m pytest tests/test_photometrie_dense.py tests/test_fusion_rag_dense.py tests/test_e080_eval.py tests/test_e080_integration.py tests/test_vulcan_scripts.py -q
+```
+
+Contrôle croisé, à exécuter ensuite dans Python.
+
+```python
+from pathlib import Path
+import json
+from matseg.e080_fusion_regions import predire, noter
+base = Path("runs/E086")
+scenes = ["s02c_bande", "s04_facettes", "moka_pot", "s06b_rugosite_variable", "s06a_reflets"]
+for nom, autre in [("rvb", "reference"), ("reference", "rvb")]:
+    sortie = base / (nom + "_seuils_" + autre)
+    sortie.mkdir(exist_ok=True)
+    cal = json.loads((base / autre / "calibration.json").read_text())
+    cal["decoupage_rvb"] = nom == "rvb"
+    cal["seuils_de"] = autre
+    (sortie / "calibration.json").write_text(json.dumps(cal))
+    predire(sortie, vues=[8], variantes=["D"], scenes=scenes, cache_dir=base / "cache")
+    noter(sortie)
+```
+
+**Résultats.** 70 tests ciblés réussis. Aucune ouverture de `verite/` enregistrée en prédiction,
+recoloration ou calibration. Tous les pixels du masque sont étiquetés. Sur `s03`, la permutation
+agit sur le diffus estimé avant balance des blancs. La moyenne des trois canaux est conservée avant
+écrêtage, sans garantie sur la luminance pondérée. L'IoU des arêtes coupées entre les deux découpages
+passe de 0,878 à 0,983. L'accord entre cartes finales est l'ARI entre prédictions sur les pixels annotés.
+La dernière colonne refait cette mesure en imposant les régions initiales sur l'entrée recolorée.
+
+| Découpage et fusion | K original puis recoloré | ARI original | ARI recoloré | Accord des cartes | Accord à régions fixes |
+|---|---|---:|---:|---:|---:|
+| Lab B | 3 puis 4 | 0,646 | 0,613 | 0,882 | 0,802 |
+| RVB B | 4 puis 4 | 0,645 | 0,784 | 0,499 | 0,484 |
+| Lab D | 3 puis 4 | 0,627 | 0,766 | 0,704 | 0,773 |
+| RVB D | 3 puis 4 | 0,626 | 0,792 | 0,496 | 0,477 |
+
+Aucune ligne ne tient la cible. La variation persiste à régions fixes, même en B qui n'emploie
+pas l'albédo dans la fusion. L'expérience ne permet pas de l'attribuer à l'ordre de fusion seul.
+
+| Scène | K vrai | D Lab, K / ARI / mSym | D RVB, K / ARI / mSym | B Lab puis RVB, ARI | D Lab avec seuils RVB, ARI | D RVB avec seuils Lab, ARI |
+|---|---:|---|---|---|---:|---:|
+| s02c | 2 | 4 / 0,652 / 0,379 | 4 / 0,684 / 0,338 | 0,699 puis 0,693 | 0,531 | 0,710 |
+| s04 | 1 | 2 / 0 / 0,500 | 2 / 0 / 0,500 | 0 puis 0 | 0 | 0 |
+| s06a | 5 | 10 / 0,776 / 0,400 | 9 / 0,816 / 0,463 | 0,875 puis 0,814 | 0,451 | 0,815 |
+| s06b | 1 | 1 / 1 / 1 | 1 / 1 / 1 | 1 puis 1 | 1 | 1 |
+| moka_pot | 3 | 13 / 0,218 / 0,166 | 9 / 0,586 / 0,290 | 0,254 puis 0,177 | 0,205 | 0,579 |
+
+Sur `moka_pot`, D réunit mieux les deux parties en aluminium. L'IoU du laiton passe de 0,697
+à 0,910. Le gain d'ARI persiste aux deux seuils mais neuf groupes restent excessifs et le F1
+des frontières à un pixel reste faible (0,069 puis 0,075). Sur `s02c`, l'ARI masque la chute
+de l'IoU de la bande (0,529 puis 0,364). Les gains ne se retrouvent pas en B. La commande
+`noter` fournit les valeurs par classe et les témoins. Pas de sélection par objet ni de promotion.
+
 ## Bibliographie
 
 Références à vérifier avant usage. Cocher une fois lue, avec une ligne de résumé. Le premier rapport d'état de l'art
@@ -7011,6 +7116,10 @@ ou des extraits, sauf mention :
   (https://doi.org/10.1109/TPAMI.2016.2623613). BRDF de chaque pixel dans un dictionnaire.
 
 ## Prochaines étapes
+
+**Après E086.** Refaire la comparaison avec les deux sphères. À régions fixes, relever l'accord après
+chaque étage de la fusion et comparer les signatures avant toute fusion. Vérifier la bande et les objets
+homogènes avant de retenir un changement. Les lots réservés restent fermés.
 
 **E085 fait (jalons 1 à 3, `E085_m1b` `d13177e`, `E085_m1f` `29c9d90`, `E085_m2d`)** ([bilan](e085-photometrie-dense-relief.md)) :
 la voie purement analytique atteint `V = 8 D` `ARI = 0,763`, `mIoU = 0,829`, `mSym = 0,645` (`5/5` homogènes `K = 1/1`,
