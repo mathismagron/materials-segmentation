@@ -35,6 +35,7 @@ class Decor:
     lum_g: torch.Tensor     # [Ng, S, V, L] LED vue par le point touché
     cel_g: torch.Tensor     # [Ng, S] cellule de la vue de référence qui montre ce point, -1 sinon
     sol_g: torch.Tensor     # [Ng, S] le rayon atteint le support posé sous l'objet, que l'extraction ne connaît pas
+    Ng_donnee: torch.Tensor = None  # [Np, 3] normale du maillage donné, si elle diffère de celle qui fait l'image
 
 
 def _direction(alea, dev, bas, haut):
@@ -75,11 +76,15 @@ def _dispositif(alea, g, dev, dist, leds_max):
 
 
 @torch.no_grad()
-def creer_decor(graine, dev="cpu", R=176, n_vues=8, leds_max=36, secondaires=24):
+def creer_decor(graine, dev="cpu", R=176, n_vues=8, leds_max=36, secondaires=24, forme_fixe=None, essais_max=10**6):
+    """`forme_fixe` : une forme déjà construite (`maillages.py`) au lieu d'une forme tirée au hasard. None si elle ne se
+    cadre pas en `essais_max` tirages."""
     alea = random.Random(graine)
     g = torch.Generator(dev).manual_seed(graine)
-    while True:
-        forme = Forme(alea, g, dev)
+    for essai in range(essais_max + 1):
+        if essai == essais_max:
+            return None
+        forme = forme_fixe or Forme(alea, g, dev)
         q = alea.choice([1, 1, 2, 2, 2])
         dist = alea.uniform(450, 1000) + forme.taille
         C = [dist * _direction(alea, dev, 8, 72)]
@@ -106,15 +111,21 @@ def creer_decor(graine, dev="cpu", R=176, n_vues=8, leds_max=36, secondaires=24)
         u = (torch.arange(n, device=dev) + 0.5) / n - 0.5
         yy, xx = torch.meshgrid(my + cote * u, mx + cote * u, indexing="ij")
         d = normer(torch.stack([xx, yy, torch.ones_like(xx)], -1).reshape(-1, 3) @ axes.T)
-        t = forme.tracer(C[0].expand_as(d), d, d.new_full((len(d),), 2 * dist))
+        t, contact = forme.toucher(C[0].expand_as(d), d, d.new_full((len(d),), 2 * dist))
         px = torch.nonzero(torch.isfinite(t))[:, 0]
         if len(px) >= 0.06 * n * n:
             break
     P = C[0] + d[px] * t[px, None]
-    N = forme.normales(P)
+    contact = None if contact is None else contact[px]
+    N = forme.normales(P, contact)
     dos = (N * d[px]).sum(-1, keepdim=True) > 0
     N = torch.where(dos, -N, N)
-    piece = forme.distances(P)[1]
+    Ng_donnee = None
+    if contact is not None:  # maillage : l'image est lissée entre les sommets, l'extraction lit la normale de la face
+        Ng_donnee = forme.normales_faces(contact)
+        Ng_donnee = torch.where((Ng_donnee * d[px]).sum(-1, keepdim=True) > 0, -Ng_donnee, Ng_donnee)
+        N = torch.where((N * Ng_donnee).sum(-1, keepdim=True) < 0, -N, N)
+    piece = forme.piece(P, contact)
     py, pxx = px // n, px % n
     brut = (py // q) * R + pxx // q
     grille, cellule = brut.unique(return_inverse=True)
@@ -160,7 +171,7 @@ def creer_decor(graine, dev="cpu", R=176, n_vues=8, leds_max=36, secondaires=24)
     alt = normer(torch.randn(len(ug), secondaires, 3, generator=g, device=dev))
     dir_g = normer(ng[:, None] + 0.999 * alt).reshape(-1, 3)
     o = (Pc[rep_g] + 0.35 * ng)[:, None].expand(-1, secondaires, 3).reshape(-1, 3)
-    tg = forme.tracer(o, dir_g, o.new_full((len(o),), 1e4), 40, 0.05)
+    tg, contact_g = forme.toucher(o, dir_g, o.new_full((len(o),), 1e4), 40, 0.05)
     hit = torch.isfinite(tg)
     # Support : un disque horizontal sous l'objet, atteint par les rayons descendants qui ne rencontrent rien d'autre
     P_sol = o + dir_g * ((sol - o[:, 2]) / dir_g[:, 2].clamp(max=-0.02))[:, None]
@@ -171,9 +182,10 @@ def creer_decor(graine, dev="cpu", R=176, n_vues=8, leds_max=36, secondaires=24)
     if hit.any():
         i = torch.nonzero(hit)[:, 0]
         P_g[i] = o[i] + dir_g[i] * tg[i, None]
-        ni = forme.normales(P_g[i])
+        ci = None if contact_g is None else contact_g[i]
+        ni = forme.normales(P_g[i], ci)
         N_g[i] = torch.where((ni * dir_g[i]).sum(-1, keepdim=True) > 0, -ni, ni)
-        piece_g[i] = forme.distances(P_g[i])[1]
+        piece_g[i] = forme.piece(P_g[i], ci)
     if (hit | au_sol).any():
         P_g = torch.where(au_sol[:, None], P_sol, P_g)
         N_g[au_sol] = torch.tensor([0.0, 0.0, 1.0], device=dev)
@@ -201,7 +213,7 @@ def creer_decor(graine, dev="cpu", R=176, n_vues=8, leds_max=36, secondaires=24)
               Ya=None, oka=None, C=C, Lp=Lp, La=La, mu=mu, I0=I0, axes=axes, cases=ug, recu=None, ferme=None, touchees=None)
     return Decor(forme, lot, piece, lum, vis, ug, hit.view(forme_g), P_g.view(*forme_g, 3), N_g.view(*forme_g, 3),
                  piece_g.view(forme_g), lum_g.view(*forme_g, n_vues, len(mu)), cel_g.view(forme_g),
-                 au_sol.view(forme_g))
+                 au_sol.view(forme_g), Ng_donnee)
 
 
 # ------------------------------------------------------------------------------------------------ habillage
@@ -775,7 +787,7 @@ def habiller(decor, graine, n_vues=None, palette_autre=None):
     ok_ref = ((ok | oublie) & sain) & ~morte[0]
     oka &= ~morte[None, 1:]
     # Normale du maillage : exacte, bruitée au pixel, ou légèrement fausse à grande échelle
-    Ng = lot.Ng
+    Ng = lot.Ng if decor.Ng_donnee is None else decor.Ng_donnee
     erreur = 0.0 if propre else alea.choice([0.0, 0.0, 0.02, 0.05])
     if erreur:
         lent = torch.stack([Bruit(alea, g, dev, alea.uniform(8, 40), 2)(P) for _ in range(3)], 1)

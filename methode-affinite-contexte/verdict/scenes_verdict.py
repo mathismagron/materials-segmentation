@@ -110,7 +110,7 @@ def tirer_azimut(h, v, f, matiere, n_matieres, base, haut, essais=200):
     raise RuntimeError(f"aucun azimut ne montre toutes les matières en {essais} essais")
 
 
-def scene(h, nom, piege, notes, v, f, matiere, couleur, materiaux, base, haut, donne=None, normales=None, **options):
+def scene(h, nom, piege, notes, v, f, matiere, couleur, materiaux, base, haut, donne=None, **options):
     """Pose l'objet sur le plateau à un azimut tiré au hasard. `donne` : sommets sans relief, mêmes faces."""
     matiere = np.asarray(matiere, int)
     couleur = np.array(couleur, float)
@@ -119,9 +119,8 @@ def scene(h, nom, piege, notes, v, f, matiere, couleur, materiaux, base, haut, d
             couleur[matiere == i] = m.couleur_metal
     angle, axes = tirer_azimut(h, v, f, matiere, len(materiaux), base, haut)
     decalage = base - v[:, 2].min() * haut
-    normales = (normales_sommets(v, f) if normales is None else normales) @ axes
     return Scene(nom=nom, piege=piege, sommets=v @ axes + decalage, faces=f, materiau_face=matiere,
-                 couleur_face=couleur, materiaux=materiaux, normales_sommets=normales,
+                 couleur_face=couleur, materiaux=materiaux, normales_sommets=normales_sommets(v, f) @ axes,
                  notes=[*notes, f"graine {GRAINE}, azimut {np.degrees(angle):.1f} degrés"],
                  maillage_donne=None if donne is None else (donne @ axes + decalage, f), **options)
 
@@ -301,7 +300,8 @@ def v05_berlingot(base, haut):
     libre = longueur - 2 * bout - part * longueur - 16
     x0 = bout + 8 + h.uniform(0, 1) * libre
     x1 = x0 + part * longueur
-    milieu = np.concatenate([fo.ligne([[bout, 0], [x0, 0]], 1.2)[:, 0], fo.ligne([[x0, 0], [x1, 0]], PAS_RELIEF_MM)[1:, 0],
+    milieu = np.concatenate([fo.ligne([[bout, 0], [x0, 0]], 1.2)[:, 0],
+                             fo.ligne([[x0, 0], [x1, 0]], PAS_RELIEF_MM)[1:, 0],
                              fo.ligne([[x1, 0], [longueur - bout, 0]], 1.2)[1:, 0]])
     angles = np.radians(np.linspace(0, 90, 10))
     e_bout, x_bout = 1 - bout * (1 - np.sin(angles)) / apotheme, bout * (1 - np.cos(angles))
@@ -436,7 +436,8 @@ def v08_flacon(base, haut):
 
     def monter(h_bague):
         a = Assemblage()
-        profil = np.vstack([fo.ligne([[1, 0], [r_socle, 0]], 2.0), fo.ligne([[r_socle, 0], [r_socle, h_socle - 4]], 1.0)[1:],
+        profil = np.vstack([fo.ligne([[1, 0], [r_socle, 0]], 2.0),
+                            fo.ligne([[r_socle, 0], [r_socle, h_socle - 4]], 1.0)[1:],
                             fo.conge((r_socle - 4, h_socle - 4), 4, 0, 90)[1:]])
         a.ajouter(fo.coque(fo.tourner(profil, c), [0, 0, 0]), 0, 0)
         a.ajouter(fo.plan_perce((r_socle - 4) * c, [contour], h_socle), 0, 0)
@@ -488,7 +489,8 @@ def v09_jeu(base, haut):
     lisses = h.permutation(3)
     a, places = Assemblage(), h.permutation(5)
     phase = h.uniform(0, 2 * np.pi)
-    centres = [r_place * np.array([np.cos(x), np.sin(x)]) for x in phase + 2 * np.pi * places / 5 + h.uniform(-0.06, 0.06, 5)]
+    azimuts = phase + 2 * np.pi * places / 5 + h.uniform(-0.06, 0.06, 5)
+    centres = r_place * np.c_[np.cos(azimuts), np.sin(azimuts)]
     trous = []
 
     def poser(profil, section, k, matiere, piece, pole):

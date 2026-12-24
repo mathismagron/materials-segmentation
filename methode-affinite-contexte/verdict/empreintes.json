@@ -1,0 +1,24 @@
+{
+ "dossier": "MATERIALS_SEG_DATA/verdict-affinite",
+ "poses": [
+  0,
+  8,
+  10,
+  13,
+  24,
+  73,
+  77,
+  83
+ ],
+ "sha256": {
+  "v01_corne/verite/geometrie.npz": "24e6ae1d4422639d0e21856ca3c1bfe3256b087cd19f102b3c5afc605f9e50a3",
+  "v02_etoile/verite/geometrie.npz": "1f517ac536f18d935d400070e83ada7cad2f4baf4b730961694555c348ae01c0",
+  "v03_noeud/verite/geometrie.npz": "4c591453588d95cdce1caabc1aecf90c2a47526a8eddd013eebd823e263b0a91",
+  "v04_colonne/verite/geometrie.npz": "ee261be9c11fc64601e21ff6e10a8a9bc4842b69289c5f91376857d5b9b301a0",
+  "v05_berlingot/verite/geometrie.npz": "df272638f532b0c8119adf1aea53b90b800645987a6bd3ffa4e2c7cf8dbd08b6",
+  "v06_ramequin/verite/geometrie.npz": "8193897204ab5e6bc1f51bd2406f9ddf1ccfafe1c7cab6baaf6cd17f1bc84649",
+  "v07_arche/verite/geometrie.npz": "fe5ccf6368edb0ed91f94f2f127a24c021c243920e07b3042aa0dd20c8361b85",
+  "v08_flacon/verite/geometrie.npz": "c5e918fb148c79061f36f71bcbbfa47fba3be97ca50f28a0a820e1b2461157e0",
+  "v09_jeu/verite/geometrie.npz": "5cd4616ccb5ddc6906de3379a3e071cd2b4c179415c6d836d573a7535cf6b440"
+ }
+}

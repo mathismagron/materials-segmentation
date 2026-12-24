@@ -14,6 +14,7 @@ dit pas qu'une méthode la trouve. Donnée en médiane et en 90e centile des pix
 
 import argparse
 import json
+import sys
 from itertools import combinations
 
 import fabriquer  # pose MATSEG_BANC et les chemins, à importer en premier
@@ -207,6 +208,7 @@ def controler(nom, sortie):
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("scenes", nargs="*", help="par défaut les neuf")
     choisies = ap.parse_args().scenes or list(SCENES_VERDICT)

@@ -187,6 +187,13 @@ class Forme:
             d = 0.8 * (d + creux * ((torch.cos(6.2832 * (p @ n) / pas) - 0.7) * 5).clamp(0, 1))
         return d, i
 
+    def toucher(self, o, d, tmax, pas_max=72, eps=0.04):
+        """Distance au premier contact, et de quoi y lire la normale et la pièce (rien ici : elles viennent du champ)."""
+        return self.tracer(o, d, tmax, pas_max, eps), None
+
+    def piece(self, p, contact=None):
+        return self.distances(p)[1]
+
     def faces(self, p, i):
         """Numéro de face plane de chaque point, par pièce : pans d'un polyèdre, côtés d'une boîte ou d'une tour."""
         f = torch.zeros_like(i)
@@ -206,7 +213,7 @@ class Forme:
             f[ici] = n + 97 * k
         return f
 
-    def normales(self, p, e=0.06):
+    def normales(self, p, contact=None, e=0.06):
         s = torch.tensor([[1, -1, -1], [-1, -1, 1], [-1, 1, -1], [1, 1, 1]], dtype=p.dtype, device=p.device)
         return normer(sum(v * self.distances(p + e * v)[0][:, None] for v in s))
 
