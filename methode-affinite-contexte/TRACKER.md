@@ -519,6 +519,47 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
   elle n'est première que sur `moka_pot`, le mSym réaliste et l'ARI de `banc_poses`. `s07_bol` reste entier dans toutes
   les versions.
 
+## Mission du 2026-12-24 : score global S
+
+Cadre donné par le propriétaire du projet. Début à 03:41 le 2026-12-24, 12 heures au plus. Compte Modal
+`methodistovershoot` seul, 28 $ au plus au compteur total du compte (0,16 $ au départ). Pas de Vulcan.
+
+**S** est la moyenne de sept termes, notés à huit essais avec un seul réseau (ou un seul ensemble), une seule lecture et un
+seul calage : ARI de `s09` à `s15` à huit vues, ARI de `banc_poses` sans `s07` (36 cas), ARI de `s07_bol` (7 poses), ARI de
+`moka_pot` (7 poses), ARI de `sneakers`, ARI de `lego`, part des 26 témoins homogènes à K = 1. Calcul :
+`python -m affinite_contexte.score_global <dossier noté> --cote`. Départ : t09 à 0,580, moyenne des poids de t10 et t11 à
+0,610, moyenne de t09 et t13 à 0,550, t13 à 0,530. Cible : 0,90.
+
+**Lots.** Développement : les cas de `plan.py`. Validation : `s09` à `s15` aux poses 8, 10, 13, 73, 77 et 83, une fois par
+version candidate. Verdict gelé : scènes neuves de `verdict/`, notées une seule fois à la fin.
+
+**Règle commune aux fiches.** Un gain compte s'il dépasse deux fois l'écart entre graines ou entre symétries. Trois essais et
+3 $ au plus par hypothèse. Tout est recalé sur `rock` et les deux sphères, jamais sur le banc.
+
+### E020. Lectures sans réentraînement : positions à l'échelle, attention, deux tailles
+
+- **Question** : que gagne S si on ne change que la façon de lire une grande grille, à poids inchangés ?
+- **Hypothèses** : (a) positions rotatives ramenées à l'échelle d'entraînement, 0,804 sur `s09` à `s15` mesuré à deux essais
+  par le débat. (b) Un transformeur entraîné sur environ 1 000 jetons et lu sur 5 000 à 10 000 a une attention trop
+  diluée : multiplier les produits par le rapport des logarithmes du nombre de jetons corrige ce défaut. (c) Moyenne des
+  log-cotes entre pleine grille et grille regroupée.
+- **Réfutée si** : après recalage et à huit essais, S ne gagne pas 0,03 sur la lecture publiée du même réseau.
+- **Témoin** : lecture publiée de t09, refaite par la même chaîne. Elle doit redonner 0,580 à 0,01 près.
+- **Budget** : 1 $.
+
+### E021. Le décalage entre maillage et photo explique-t-il les filets et l'effet de grille ?
+
+- **Constat, sur les cartes** : les groupes en trop suivent les détails géométriques fins d'une même matière. Nervures du
+  couvercle de `moka_pot`, joints de `lego`, gravures de `s13`. Regrouper les cellules les efface.
+- **Hypothèse** (absente de `DIRECTIONS.md`) : sur une vraie photo, le maillage est décalé d'une fraction de pixel, propre à
+  chaque vue. Les normales sont donc fausses juste sur les arêtes, et le réseau y voit une autre matière. Le simulateur
+  aligne la vue de référence exactement et ne décale jamais les normales des autres vues.
+- **Test** : le jumeau de `moka_pot` (matières uniformes, donc facile quand tout est aligné), re-rendu avec la géométrie
+  décalée de 0, 0,5 et 1 pixel par vue. Sur processeur, sans GPU. La vérité sert à comprendre, pas à régler.
+- **Réfutée si** : à 1 pixel, l'ARI en pleine grille ne baisse pas d'au moins 0,15 pour t09 ou t13, ou si la lecture regroupée
+  ne récupère pas au moins la moitié de la baisse.
+- **Budget** : 0 $.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible
