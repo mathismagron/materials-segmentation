@@ -705,6 +705,21 @@ même un choix parfait reste loin de 0,90, et aucun moyen de choisir sans la vé
 - **Hypothèse** : à nombre de pas égal, le grand réseau a une perte plus basse que le moyen d'au moins 5 %.
 - **Réfutée si** : l'écart entre grand et moyen reste sous 5 % à la fin. Vulcan garde alors la taille actuelle.
 - **Budget** : 2,5 $.
+- **Commande** : `loi_echelle.spawn("echelle", {"minutes": 60})` sur l'application déployée, code `affinite_contexte/echelle.py`.
+- **Résultat** (2 676 pas de 16 scènes), perte sur 24 scènes de contrôle par loi, huit vues :
+
+  | Pas | maillages : 3,9 M | 15,6 M | 62,6 M | formes : 3,9 M | 15,6 M | 62,6 M |
+  |---|---|---|---|---|---|---|
+  | 200 | 0,838 | 0,825 | 0,814 | 0,729 | 0,694 | 0,680 |
+  | 491 | 0,803 | 0,783 | 0,782 | 0,653 | 0,625 | 0,622 |
+  | 1 205 | 0,794 | 0,776 | 0,774 | 0,580 | 0,563 | 0,563 |
+  | 2 676 | 0,714 | 0,719 | 0,710 | 0,522 | 0,518 | 0,527 |
+
+  Temps par pas du réseau seul, sur L40S : 0,17 s, 0,26 s et 0,46 s. La simulation en prend 0,45.
+- **Conclusion** : **hypothèse réfutée**. À la fin, le grand réseau a 1,3 % de perte en moins sur les maillages et 1,7 % en plus sur
+  les formes. Seize fois plus de paramètres ne changent rien à cet horizon, alors que la perte baisse encore avec les pas
+  (environ en pas^-0,11 entre 491 et 2 676 sur les formes). **Le temps compte, pas la taille.** Limite : ces réseaux sont
+  encore loin de la perte de t13, et l'avantage d'un grand réseau peut n'apparaître que plus tard.
 
 ### E027. Caler le décalage en simulation, sur la loi des maillages
 
@@ -748,6 +763,20 @@ même un choix parfait reste loin de 0,90, et aucun moyen de choisir sans la vé
   recalée sur `rock` et les sphères. S se lit aux 3 000 cellules d'appui.
 - **Réfutée si** : aucune variante ne gagne 0,02 en moyenne sur les quatre réseaux sans en faire perdre plus de 0,02 à l'un d'eux.
 - **Budget** : 0 $.
+- **Résultat** (`runs/essais/e029.py`), S calé aux cellules d'appui, puis S au meilleur décalage unique :
+
+  | Décision | t09 | t13 | u01 | u02 |
+  |---|---|---|---|---|
+  | somme (actuelle) | 0,640, 0,641 | 0,703, 0,709 | 0,502, 0,635 | 0,520, 0,624 |
+  | **deux temps** | 0,622, 0,671 | **0,718, 0,751** | 0,606, 0,643 | 0,631, 0,635 |
+  | deux temps, bornes à 3 | 0,622, 0,667 | 0,687, 0,712 | 0,623, 0,644 | 0,606, 0,636 |
+  | bornes à 3 | 0,639, 0,639 | 0,692, 0,702 | aucun calage, 0,619 | 0,559, 0,625 |
+  | bornes à 1,5 | 0,637, 0,637 | 0,693, 0,693 | aucun calage, 0,612 | aucun calage, 0,607 |
+  | moyenne des probabilités | 0,640, 0,640 | 0,679, 0,707 | 0,497, 0,633 | 0,504, 0,626 |
+
+- **Conclusion** : **la décision en deux temps passe le critère** : +0,053 en moyenne, et -0,018 au pire (t09). Elle gagne aussi au
+  meilleur décalage pour les quatre réseaux. Elle devient la décision de la mission. Borner les log-cotes ou moyenner des
+  probabilités n'aide pas.
 
 ### E030. Rattacher les cellules par le même critère que la partition
 
@@ -761,6 +790,22 @@ même un choix parfait reste loin de 0,90, et aucun moyen de choisir sans la vé
 - **Réfutée si** : ce gain n'est pas atteint. Les deux modes de décision (directe, deux temps) sont notés ensemble, et E029 se
   juge sur les mêmes cartes.
 - **Budget** : 0,3 $.
+- **Résultat** (porte `e030`, huit essais, toutes les cellules, lecture regroupée) :
+
+  | Version | décalage | S | réalistes | banc | bol | `moka` | `sneakers` | `lego` | témoins | K exacts sur 43 |
+  |---|---|---|---|---|---|---|---|---|---|---|
+  | t09, avant | 1,5 | 0,638 | 0,752 | 0,863 | 0,269 | 0,874 | 0,091 | 0,651 | 0,962 | 34 |
+  | t09, corrigé | 1,5 | 0,635 | 0,691 | 0,875 | 0,260 | 0,908 | 0,061 | 0,689 | 0,962 | 34 |
+  | t09, corrigé, deux temps | 0,5 | 0,618 | 0,696 | 0,871 | 0,268 | 0,828 | 0,087 | 0,614 | 0,962 | 34 |
+  | t13, avant | 0,5 | 0,645 | 0,760 | 0,868 | 0,818 | 0,629 | 0,449 | 0,107 | 0,885 | 38 |
+  | t13, corrigé | 0,5 | 0,702 | 0,767 | 0,887 | 0,803 | 0,841 | 0,401 | 0,332 | 0,885 | 38 |
+  | **t13, corrigé, deux temps** | 0,5 | **0,714** | 0,734 | 0,882 | 0,812 | 0,882 | 0,403 | 0,359 | 0,923 | **40** |
+
+  Avec u02, S passe de 0,567 à 0,522 en décision directe : son décalage calé de 3,0 fusionne tout, et la somme suit ce
+  décalage, ce que la moyenne ignorait.
+- **Conclusion** : **réfutée telle qu'écrite** (+0,003 en moyenne sur les trois réseaux, tirée en bas par u02), mais le défaut est réel et
+  la correction reste : elle rend le rattachement conforme au critère de la partition et gagne 0,057 sur t13. Le rattachement
+  fin d'E024, essayé une troisième fois ici avec t13, tombe à 0,587 (bol à 0,02). **E024 est abandonnée.**
 
 ## Pièges relevés
 
