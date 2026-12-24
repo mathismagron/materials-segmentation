@@ -1489,6 +1489,19 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
   si elle passe.
 - **Budget** : 1 h de GPU pour les rendus, 1 h pour le bras.
 
+### E051. Moyenner des réseaux affinés sur des lois différentes
+
+- **Essai exploratoire, sans critère écrit d'avance** : t13, T1 et S1, log-cotes moyennées niveau par niveau, lecture E045 (note 40).
+
+  | | S_synth | S | réalistes | banc | bol | témoins | `moka` | `sneakers` | `lego` | `dev2` |
+  |---|---|---|---|---|---|---|---|---|---|---|
+  | t13 seul | **0,879** | 0,748 | 0,799 | 0,931 | 0,824 | 0,962 | 0,904 | 0,396 | 0,421 | 0,779 |
+  | les trois | 0,788 | 0,742 | **0,856** | 0,915 | 0,417 | 0,962 | 0,828 | 0,487 | 0,731 | **0,813** |
+
+- **Ce que cela change face à E011, E019 et E033** : ces moyennes réunissaient des réseaux de la même loi, ou des poids. Ici les lois diffèrent, et les erreurs aussi. Tout monte sauf le bol.
+- **Critère fixé maintenant, avant T3 et M3** : la moyenne de t13, S1 et des deux nouveaux réseaux tracés est candidate si S_synth dépasse 0,879 **et** `dev2` dépasse 0,799. Sinon elle est réfutée. Une seule
+  composition est notée.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible

@@ -43,6 +43,7 @@ if __name__ == "__main__":
     p.add_argument("--lot", default="s", help="s, validation, ou jeu:tier:poses:objet1,objet2 pour un autre lot")
     p.add_argument("--rangs", type=lambda x: [int(y) for y in x.split(",")], default=list(range(8)))
     p.add_argument("--dev", default="cpu")
+    p.add_argument("--vues", type=int, default=8)
     a = p.parse_args()
     i, n = map(int, a.part.split("/"))
     torch.set_num_threads(1 if n > 1 else 8)
@@ -70,7 +71,7 @@ if __name__ == "__main__":
             for pose, c in poses:
                 t = time.time()
                 scene.poses = toutes
-                vues = choisir_vues(scene, pose, 8)
+                vues = choisir_vues(scene, pose, a.vues)
                 for rang in a.rangs:
                     torch.save(cadre(scene, vues[rang], [vues[rang], *(k for k in vues if k != vues[rang])], a.dev), a.sortie / f"{c}__{rang}.pt")
                 torch.cuda.empty_cache()

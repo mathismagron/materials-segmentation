@@ -166,9 +166,9 @@ def principal(a):
     else:
         noms = a.cas.split(",") if a.cas else cas_de_s() if a.lot == "s" else \
             sorted({f.stem.rsplit("__", 1)[0] for f in Path(a.vues_de).glob("*__0.pt")}) if a.lot == "tout" else Path(a.lot).read_text().split()
-    res = charger(a.poids, dev)
-    if "globales" in getattr(res, "config", {}) and a.lecture not in ("cadres", "fin"):
-        res = ParCadre(res)
+    reseaux = [charger(p, dev) for p in a.poids.split(",")]  # plusieurs réseaux : leurs log-cotes se moyennent, niveau par niveau
+    if a.lecture not in ("cadres", "fin"):
+        reseaux = [ParCadre(r) if "globales" in getattr(r, "config", {}) else r for r in reseaux]
     t0, attente = time.time(), deque()
     with ProcessPoolExecutor(a.fils, mp_context=multiprocessing.get_context("spawn")) as ex, GARDE_VERITE:
         def recolter():
@@ -211,8 +211,8 @@ def principal(a):
                 r, objet = raster_de(chemins, a.vues, a.rasters, dev)[:2]
             m = (r.masque > 0).cpu().numpy()
             n, f = int(m.sum()), max(1, -(-max(m.shape) // COTE))
-            ls = lire_cadres(res, cs or [cadre_de_raster(r)], a.essais, a.jeu * 8) if a.lecture in ("cadres", "fin") else \
-                lectures(res, r, a.jeu, NIVEAUX[a.lecture])
+            ls = [x for res in reseaux for x in (lire_cadres(res, cs or [cadre_de_raster(r)], a.essais, a.jeu * 8) if a.lecture in ("cadres", "fin")
+                                                 else lectures(res, r, a.jeu, NIVEAUX[a.lecture]))]
             ia = appuis(n)
             la = aux_appuis(ls, ia)
             niv = {k: (x.half().cpu().numpy(), y.half().cpu().numpy() if torch.is_tensor(y) else y) for k, (x, y) in par_niveau(la, len(ia)).items()}
