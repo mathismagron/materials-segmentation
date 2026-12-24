@@ -1182,6 +1182,31 @@ descripteurs 3 à 6 s par cas. Relire un objet autrement est donc bon marché.
 - **Trouvé en route** : `moka_pot` pose 0 vaut 0,58 ici et 0,88 à 0,90 dans les autres lectures du même réseau avec les mêmes essais. Seuls
   changent les arrondis du recentrage. Une fusion s'y joue donc à presque rien. Ce genre de bascule explique une part du bruit de S.
 
+### Essais exploratoires du premier cycle d'agents (2026-12-24, 14:56 à 16:50)
+
+Quatre agents ont cherché à l'aveugle des hypothèses. Un redémarrage du serveur les a arrêtés avant leurs conclusions, leurs sorties sont
+restées dans `runs/essais/`. **Ces essais n'avaient pas de fiche écrite d'avance** : ils donnent des idées, pas des preuves. Dix notes complètes
+du banc y ont été faites, toutes comptées. Aux appuis, contre 0,717 (0,701 sans le bol, 0,777 sans `lego`) pour la version actuelle :
+
+| Essai | S | sans le bol | sans `lego` | Ce qu'on en retient |
+|---|---|---|---|---|
+| Fusion où chaque région compte par la racine de sa taille | 0,676 | 0,676 | 0,752 | le bol perd une pose |
+| Fusion où chaque région a une voix | 0,590 | 0,642 | 0,581 | réunit trop |
+| Fusion par le meilleur chemin | 0,694 | 0,742 | 0,655 | `lego` à 0,93, mais bol et `sneakers` perdus |
+| Moyenne de partitions tirées au hasard (Gibbs) | 0,640 | 0,701 | 0,665 | réunit trop |
+| Chaque région recoupée par la lecture en pleine grille | 0,706 | 0,688 | 0,764 | dans le bruit |
+| Moyenne de t13 et t09, huit essais chacun | 0,724 | 0,731 | 0,756 | dans le bruit, comme E011 et E019 |
+| Ponts sûrs entre régions, trois jeux | 0,781, 0,766, 0,735 | 0,777, 0,758, 0,723 | 0,766, 0,748, 0,745 | gagne par `lego` seul, perd 0,02 sans lui. **Écarté** |
+| Régions lues à 176, fusion sur la moyenne de deux grosseurs de blocs | **0,769** | **0,760** | **0,783** | un des mélanges d'E041. Un seul jeu, à confirmer |
+
+Autres observations, sur quelques cas :
+
+- **Les tuiles perdent le bol** (poses 0 et 40), alors qu'elles réparent `s11`, `s10`, `s02b` et `s02c`.
+- **Un jumeau homogène de l'objet n'explique pas les fausses coupures.** Re-rendu par notre simulateur en une seule matière, `rock`, `s03` ou
+  `moka_pot` reste entier (log-cotes de 2 à 3 là où la vraie image donne -1 à -3). L'écart vient donc d'effets réels que le simulateur ignore.
+- **Tirer 24 découpages et garder le plus vraisemblable ne choisit pas le bon** : corrélation entre vraisemblance et note de signe changeant.
+- **Poser les deux sphères de calibration à côté de l'objet** déplace peu les log-cotes et ne répare ni `lego` ni `s11`.
+
 ### Banc simulé de grande taille (outil, pas une hypothèse)
 
 Pour ne plus rien régler en regardant le vrai banc, `labo/sim.py` fabrique des scènes simulées de 352 cellules de côté, donc lues avec
