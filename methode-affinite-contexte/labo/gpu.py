@@ -196,6 +196,14 @@ def principal(a):
                 cs = cadres_de(ds, dev, 20)
                 r = cs[0].r
                 vrai = cs[0].e[r.masque > 0].cpu().numpy().astype(np.int16)
+            elif a.vues_de and nom != "paire":  # rasters de `labo.refs` : la vue à noter, puis les autres photos du cas
+                from labo.apprendre import cadres_de, deplier
+
+                ds = [torch.load(Path(a.vues_de) / f"{nom}__{k}.pt", weights_only=False) for k in range(a.refs + 1)]
+                for d in ds:
+                    d["e"] = torch.full((len(d["P"]),), -1)
+                cs = cadres_de(ds, dev) if a.lecture in ("cadres", "fin") else None
+                r = cs[0].r if cs else deplier(ds[0], dev)
             else:
                 chemins = [trouver(c) for c in (PAIRE if nom == "paire" else (nom,))]
                 r, objet = raster_de(chemins, a.vues, a.rasters, dev)[:2]
@@ -240,6 +248,7 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("sortie")
     p.add_argument("--caches", nargs="+", default=[])
+    p.add_argument("--vues_de", help="dossier de rasters de `labo.refs`, au lieu de caches")
     p.add_argument("--traces", help="dossier de rasters tracés, au lieu de caches")
     p.add_argument("--pas", type=int, default=1, help="une scène tracée sur `pas`")
     p.add_argument("--refs", type=int, default=0, help="autres vues de référence lues en plus")

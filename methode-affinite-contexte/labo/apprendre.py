@@ -11,6 +11,7 @@ import math
 import os
 import random
 import time
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -136,7 +137,7 @@ class Simulees:
         self.suivant = 2 * 10**6 + graine * 10**5
         self.decors = [creer_decor(self.suivant + i, dev, 176) for i in range(reserve)]
         self.suivant += reserve
-        self.n = 0
+        self.n, self.recentes = 0, deque(maxlen=256)
 
     def lot(self, dev):
         """Une scène habillée : mesures et étiquette par cellule, -1 pour les traces invisibles."""
@@ -155,6 +156,12 @@ class Simulees:
         return lot, torch.where(compte[e] < 6, -1, e)
 
     def tirer(self, dev):
+        if len(self.recentes) >= 64 and self.alea.random() < 0.5:  # une scène récente, sous une autre symétrie : elle ne coûte rien
+            return self.recentes[self.alea.randrange(len(self.recentes))]
+        self.recentes.append(self.neuve(dev))
+        return self.recentes[-1]
+
+    def neuve(self, dev):
         lot, e = self.lot(dev)
         r = rasteriser(lot)
         carte = torch.full(r.masque.shape, -1, dtype=torch.long, device=dev)
@@ -183,7 +190,7 @@ def entrainer(a):
     etat = sortie / "etat.pt"
     avant = torch.load(etat, map_location=dev, weights_only=False) if etat.exists() else None
     deja = avant["minutes"] if avant else 0.0
-    if deja >= a.minutes:
+    if not a.pas_total and deja >= a.minutes or a.pas_total and avant and avant["pas"] >= a.pas_total:
         return
     debut = time.time() - 60 * deja
     alea = random.Random(a.graine + int(1000 * deja))
@@ -234,7 +241,7 @@ def entrainer(a):
         os.replace(sortie / "etat.tmp", etat)
 
     while True:
-        avance = (time.time() - debut) / 60 / a.minutes
+        avance = pas / a.pas_total if a.pas_total else (time.time() - debut) / 60 / a.minutes
         if avance >= 1:
             break
         taux = a.lr * min(1.0, pas / a.chauffe) * (0.02 + 0.98 * 0.5 * (1 + math.cos(math.pi * avance)))
@@ -274,8 +281,8 @@ def entrainer(a):
             cumul = []
         if time.time() - derniere > 60 * a.eval_toutes:
             derniere = time.time()
-            sauver(avance * a.minutes)
-    sauver(a.minutes)
+            sauver((time.time() - debut) / 60)
+    sauver((time.time() - debut) / 60 if a.pas_total else a.minutes)
     noter(pas=pas, fin=True)
 
 
@@ -284,6 +291,7 @@ def options():
     p.add_argument("sortie")
     p.add_argument("--depart", type=Path)
     p.add_argument("--minutes", type=float, default=30)
+    p.add_argument("--pas_total", type=int, default=0, help="arrêt au nombre de pas et non à la durée : deux bras restent comparables sur un GPU partagé")
     p.add_argument("--graine", type=int, default=1)
     p.add_argument("--lot", type=int, default=16, help="cadres par pas")
     p.add_argument("--lr", type=float, default=3e-4)

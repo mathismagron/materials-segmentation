@@ -196,15 +196,16 @@ class Scene:
 
 
 def axe_vertical(R, C, centre):
-    """Verticale du support, d'après les seules caméras : tenues droites, leurs axes horizontaux lui sont tous perpendiculaires.
+    """Verticale du support, d'après les seules caméras : tenues à peu près droites, leurs axes horizontaux lui sont perpendiculaires en moyenne.
 
     La direction de l'objet vers la moyenne des caméras, prise avant, penchait de 1,5 à 7 degrés. Des LED cachées sous le support étaient alors
-    annoncées allumées (E049). Elle ne sert plus que si les caméras tournent sur elles-mêmes, donc sans horizontale commune.
+    annoncées allumées (E049). Elle ne sert plus que si les caméras tournent sur elles-mêmes, donc sans horizontale commune. Le seuil laisse
+    passer un roulis d'une quinzaine de degrés : celles de MARTINE en ont 8, et l'axe trouvé y est juste à 0,3 degré.
     """
     moyen = C.mean(axis=0) - centre
     moyen /= np.linalg.norm(moyen)
     _, s, v = np.linalg.svd(R[:, :, 0])
-    return v[2] * np.sign(v[2] @ moyen) if len(R) > 2 and s[2] < 0.1 * s[1] else moyen
+    return v[2] * np.sign(v[2] @ moyen) if len(R) > 2 and s[2] < 0.4 * s[1] else moyen
 
 
 def charger_scene(jeu, nom, tier):

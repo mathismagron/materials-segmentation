@@ -1,6 +1,6 @@
 """Chacune des huit photos d'un cas devient une vue de référence, avec les sept autres pour l'aider : aucune photo de plus que la lecture ordinaire.
 
-python -m labo.refs <sortie> [--part i/n] [--cas a,b]
+python -m labo.refs <sortie> [--part i/n] [--lot s|validation|<objet>:<jeu>:<tier>:<poses>...] [--rangs 0,1,2] [--dev cuda]
 Écrit `<sortie>/<cas>__<rang>.pt`, au format des scènes tracées, sans étiquette. Le rang 0 est la vue à noter. Aucune vérité n'est lue.
 """
 
@@ -15,7 +15,7 @@ from affinite_contexte.extraction import extraire
 from affinite_contexte.garde import GARDE_VERITE
 from affinite_contexte.lecture import charger_scene, charger_sphere, choisir_vues
 from affinite_contexte.modele import rasteriser
-from affinite_contexte.plan import OBJETS
+from affinite_contexte.plan import OBJETS, validation
 from labo.trace.extraire import compacter
 
 
@@ -38,29 +38,39 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("sortie", type=Path)
     p.add_argument("--part", default="0/1")
-    p.add_argument("--cas")
+    p.add_argument("--lot", default="s", help="s, validation, ou jeu:tier:poses:objet1,objet2 pour un autre lot")
+    p.add_argument("--rangs", type=lambda x: [int(y) for y in x.split(",")], default=list(range(8)))
     p.add_argument("--dev", default="cpu")
     a = p.parse_args()
     i, n = map(int, a.part.split("/"))
     torch.set_num_threads(1 if n > 1 else 8)
     a.sortie.mkdir(parents=True, exist_ok=True)
-    noms = a.cas.split(",") if a.cas else [c for c in cas_de_s() if c != "paire"]
+    jeu_du_lot = None
+    if a.lot == "s":
+        noms = [c for c in cas_de_s() if c != "paire"]
+    elif a.lot == "validation":
+        noms = [c for c, _ in validation()]
+    else:
+        jeu_du_lot, tier, poses, objs = a.lot.split(":")
+        noms = [f"{o}_{tier}_p{int(k):02d}_v8" for o in objs.split(",") for k in poses.split(",")]
     objets = {}
     for c in noms:
         objet, tier, pose, _ = c.rsplit("_", 3)
         objets.setdefault((objet, tier), []).append((int(pose[1:]), c))
     with GARDE_VERITE:
         for (objet, tier), poses in sorted(objets.items())[i::n]:
-            poses = [x for x in poses if not (a.sortie / f"{x[1]}__7.pt").exists()]
+            poses = [x for x in poses if not all((a.sortie / f"{x[1]}__{k}.pt").exists() for k in a.rangs)]
             if not poses:
                 continue
-            scene = charger_sphere(objet) if objet in ("lambertian", "specular") else charger_scene(OBJETS.get(objet, ("synthetic",))[0], objet, tier)
+            scene = charger_sphere(objet) if objet in ("lambertian", "specular") else \
+                charger_scene(jeu_du_lot or OBJETS.get(objet, ("synthetic",))[0], objet, tier)
             toutes = list(scene.poses)
             for pose, c in poses:
                 t = time.time()
                 scene.poses = toutes
                 vues = choisir_vues(scene, pose, 8)
-                for rang, ref in enumerate(vues):
-                    torch.save(cadre(scene, ref, vues, a.dev), a.sortie / f"{c}__{rang}.pt")
+                for rang in a.rangs:
+                    torch.save(cadre(scene, vues[rang], [vues[rang], *(k for k in vues if k != vues[rang])], a.dev), a.sortie / f"{c}__{rang}.pt")
+                torch.cuda.empty_cache()
                 print(c, vues, f"{time.time() - t:.0f} s", flush=True)
     assert GARDE_VERITE.verite_open_count == 0

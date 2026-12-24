@@ -26,17 +26,22 @@ ICI = Path(__file__).resolve().parent
 os.environ["MATSEG_BANC"] = "dev2-affinite"
 sys.path[:0] = [str(ICI), str(ICI.parents[1] / "banc-synthese")]
 
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.patches import Patch
 from trimesh import Trimesh
 from trimesh.ray.ray_pyembree import RayMeshIntersector
 
 from banc import preparer as preparation
-from banc.apercu import planche
-from banc.commun import racine, sources, synthetique
+from banc.apercu import COULEURS_MATERIAUX, tonal
+from banc.commun import lire_exr, racine, sources, synthetique
 from banc.finaliser import finaliser
 from banc.modele import repere
 from banc.sources_3d import telecharger
-from banc.verifier import Cam, rayons_pixels
+from banc.verifier import Cam, rayons_pixels, verite_pose
 from scenes_dev2 import MODELES, SCENES_DEV2
 
 POSES = [0, 8, 10, 13, 24, 73, 77, 83]
@@ -88,6 +93,9 @@ def preparer(scenes):
         if (synthetique() / nom / "mvps").exists():
             raise SystemExit(f"{nom} est déjà rendue et finalisée : la préparer à nouveau fausserait sa vérité")
         preparation.preparer(nom, 0, 1)
+        cadres = json.loads((synthetique() / nom / "verite" / "scene.json").read_text(encoding="utf-8"))["cadres"]
+        if not all(cadres[k]["objet_entier"] for k in POSES):
+            raise SystemExit(f"{nom} sort du cadre à une pose rendue, réduire sa taille")
         parts, noms = parts_visibles(nom)
         for k, p in zip(REFERENCES, parts[0]):
             print(f"  pose {k:2d} : " + ", ".join(f"{m} {x:.1%}" for m, x in zip(noms, p)), flush=True)
@@ -104,6 +112,30 @@ def azimuts(scenes):
         for a, p in zip(angles, parts):
             print(f"  +{a:3d} : pose 0 {p[0].min():.2%} ({noms[p[0].argmin()]}), trois poses {p.min():.2%} | "
                   + " ".join(f"{x:.3f}" for x in p[0]))
+
+
+def planche(nom, brut, k):
+    """Aperçu d'un rendu brut : toutes les LED, deux LED seules, matières, couleur, rugosité. Il montre la vérité."""
+    desc = json.loads((synthetique() / nom / "verite" / "scene.json").read_text(encoding="utf-8"))
+    d, v = brut / f"pose_{k:02d}", verite_pose(brut, k)
+    matiere = np.rint(v["materiau"]).astype(int)
+    ys, xs = np.nonzero(matiere)
+    cadre = np.s_[max(ys.min() - 10, 0):ys.max() + 10, max(xs.min() - 10, 0):xs.max() + 10]
+    vues = [("toutes les LED", tonal(lire_exr(d / "toutes.exr"), 98.5)), ("LED 0", tonal(lire_exr(d / "led_00.exr"), 99)),
+            ("LED 19", tonal(lire_exr(d / "led_19.exr"), 99)), ("matière", COULEURS_MATERIAUX[matiere]),
+            ("couleur", np.clip(v["albedo"][..., :3], 0, 1) ** (1 / 2.2)), ("rugosité", np.dstack([v["rugosite"]] * 3))]
+    fig, axes = plt.subplots(2, 3, figsize=(18, 12))
+    for ax, (titre, image) in zip(axes.ravel(), vues):
+        ax.imshow(np.clip(image[cadre], 0, 1), interpolation="nearest")
+        ax.set_title(titre)
+        ax.axis("off")
+    axes[1, 0].legend(handles=[Patch(color=COULEURS_MATERIAUX[i + 1], label=f"{m['nom']} {(matiere == i + 1).sum() / len(ys):.1%}")
+                               for i, m in enumerate(desc["materiaux"])], loc="lower left", fontsize=9)
+    fig.suptitle(f"{nom}, pose {k} : {desc['piege']}")
+    fig.tight_layout()
+    (synthetique() / "apercus").mkdir(exist_ok=True)
+    fig.savefig(synthetique() / "apercus" / f"{nom}{f'_p{k:02d}' if k else ''}.png", dpi=70)
+    plt.close(fig)
 
 
 def emballer(scenes):
@@ -145,9 +177,7 @@ if __name__ == "__main__":
         ap.error(f"scènes inconnues : {sorted(set(a.scenes) - set(SCENES))}")
     choisies = a.scenes or list(SCENES)
     if a.etape == "planche":
-        dossier = synthetique() / "apercus"
-        dossier.mkdir(exist_ok=True)
         for nom in choisies:
-            planche(a.brut / nom, a.pose, dossier / f"{nom}.png", f"{nom}, pose {a.pose}")
+            planche(nom, a.brut / nom, a.pose)
     else:
         {"preparer": preparer, "azimuts": azimuts, "emballer": emballer, "finaliser": mettre_au_format}[a.etape](choisies)

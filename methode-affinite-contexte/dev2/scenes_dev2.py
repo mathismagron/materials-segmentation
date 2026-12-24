@@ -27,6 +27,7 @@ MODELES = json.loads((Path(__file__).parent / "modeles.json").read_text(encoding
 REGLAGES = dict(blender="5.2", verite_par_tier=True, echantillons=4096, flou_brillant=1.0, ecretage_indirect=10.0)
 FACE_EN_L_AIR = np.array([[1.0, 0, 0], [0, 0, 1.0], [0, -1.0, 0]])  # la direction -y du modèle passe vers le haut
 BORD_RELIEF_MM = 1.0
+TAILLE_BOUGEOIR = 195
 
 NOIR = (0.030, 0.029, 0.028)
 OR, LAITON, CUIVRE = (1.00, 0.71, 0.29), (0.89, 0.69, 0.33), (0.95, 0.64, 0.54)
@@ -214,13 +215,13 @@ def grumeau(longueur, amplitude, graine):
 
 def d01_masque(base, haut):
     t = veines((0.15, 1, 0.1), 9.0, 11)
-    peau = Peau("bois_cire", melange(t, (0.46, 0.26, 0.12), (0.17, 0.075, 0.03)), arete=0.7,
+    peau = Peau("bois_cire", melange(t, (0.46, 0.26, 0.12), (0.17, 0.075, 0.03)), arete=0.9,
                 rugosite=melange(t, 0.60, 0.38))
     return assembler("d01_masque", "une seule matière qui varie : bois sculpté dont les veines changent teinte et brillant",
                      ["masque de bois ciré posé face en l'air, rugosité de 0,38 à 0,60 selon les veines (Q15)"],
                      [(p, peau) for p in lire_modele("masque")],
                      [Matiere("bois_cire", rugosite=0.49, rugosite_variable=True, rugosite_diffuse=0.3)], base, haut, 200,
-                     20, FACE_EN_L_AIR)
+                     290, FACE_EN_L_AIR)
 
 
 def decor_theiere(p):
@@ -244,7 +245,7 @@ def decor_theiere(p):
 
 
 def d02_theiere(base, haut):
-    peau = Peau("porcelaine_emaillee", decor_theiere, arete=0.7,
+    peau = Peau("porcelaine_emaillee", decor_theiere, arete=0.8,
                 rugosite=lambda p: np.clip(0.14 + 0.05 * bruit_3d(p, 5, (18.0, 45.0)), 0.06, 0.26))
     return assembler("d02_theiere", "une seule matière qui varie : porcelaine émaillée à décor imprimé, émail usé par endroits",
                      ["décor de cobalt et de rouge sur blanc, rugosité de 0,06 à 0,26 par plaques d'usure (Q15)"],
@@ -279,7 +280,7 @@ def d03_perceuse(base, haut):
                               rugosite_diffuse=0.5),
                       Matiere("acier", metal=1.0, couleur_metal=ACIER, rugosite=0.28, anisotropie=0.4),
                       Matiere("titane_dore", metal=1.0, couleur_metal=(0.95, 0.68, 0.28), rugosite=0.22)],
-                     base, haut, 220, 60)
+                     base, haut, 195, 95)
 
 
 def d04_sac(base, haut):
@@ -291,9 +292,9 @@ def d04_sac(base, haut):
         if p["slot"] == "metal":
             return None if "logo" in p["noeud"] else Peau("dore_poli", arete=1.0)
         if p["noeud"].startswith("zipper_") and p["slot"] == "straps":
-            return Peau("nylon_tisse", NOIR, 0.35, toile)
+            return Peau("nylon_tisse", NOIR, 0.4, toile)
         if p["slot"] in ("body", "zipper1", "straps"):
-            return Peau("cuir_graine", NOIR if p["slot"] == "straps" else bordeaux, 0.55, grain)
+            return Peau("cuir_graine", NOIR if p["slot"] == "straps" else bordeaux, 0.8, grain)
     return assembler("d04_sac", "petites pièces éparses : clous dorés sur cuir, et deux matières du même noir",
                      ["cuir bordeaux et anses de cuir noir : une seule matière",
                       "bandes de fermeture en nylon tissé du même noir que les anses : une autre matière"],
@@ -301,24 +302,24 @@ def d04_sac(base, haut):
                      [Matiere("cuir_graine", rugosite=0.42, plage_rugosite=(0.35, 0.49), usure=0.6, rugosite_diffuse=0.25),
                       Matiere("nylon_tisse", rugosite=0.62, rugosite_diffuse=0.5, sheen=0.5, sheen_rugosite=0.4),
                       Matiere("dore_poli", metal=1.0, couleur_metal=OR, rugosite=0.17, plage_rugosite=(0.12, 0.22),
-                              usure=0.5)], base, haut, 220, 200)
+                              usure=0.5)], base, haut, 200, 330)
 
 
 def d05_bouilloire(base, haut):
     peaux = {"Body": Peau("laque_vernie", (0.015, 0.10, 0.36)), "Metal": Peau("acier_brosse"),
              "Hard_Rough_Plastic_Black": Peau("plastique_mat", NOIR), "Rubber": Peau("caoutchouc", NOIR),
-             "Glass_Basic_White": Peau("plastique_translucide", (0.80, 0.80, 0.76)),
-             "Glass_Basic_Red": Peau("plastique_translucide", (0.55, 0.03, 0.02))}
-    return assembler("d05_bouilloire", "laque vernie, acier brossé, plastique translucide, plastique et caoutchouc du même noir",
+             "Glass_Basic_White": Peau("plastique_depoli", (0.80, 0.80, 0.76)),
+             "Glass_Basic_Red": Peau("plastique_depoli", (0.55, 0.03, 0.02))}
+    return assembler("d05_bouilloire", "laque vernie, acier brossé, jauge en plastique dépoli, plastique et caoutchouc du même noir",
                      ["corps laqué sous vernis brillant, métal brossé au tour (reflet étiré)",
                       "poignée en plastique mat et joints en caoutchouc, de la même couleur"],
                      [(p, peaux[p["slot"]]) for p in lire_modele("bouilloire")],
                      [Matiere("laque_vernie", rugosite=0.35, vernis=1.0, vernis_rugosite=0.04),
                       Matiere("acier_brosse", metal=1.0, couleur_metal=ACIER, rugosite=0.30, anisotropie=0.75),
-                      Matiere("plastique_mat", rugosite=0.45, plage_rugosite=(0.40, 0.50), usure=0.4, micro_grain=0.05),
+                      Matiere("plastique_mat", rugosite=0.55, plage_rugosite=(0.50, 0.60), usure=0.4, micro_grain=0.05),
                       Matiere("caoutchouc", rugosite=0.82, rugosite_diffuse=0.5),
-                      Matiere("plastique_translucide", rugosite=0.18, sss=1.0, sss_rayon_mm=(2.5, 2.2, 1.8))],
-                     base, haut, 225, 0)
+                      Matiere("plastique_depoli", rugosite=0.28)],
+                     base, haut, 205, 220)
 
 
 def d06_lanterne(base, haut):
@@ -342,87 +343,90 @@ def d06_lanterne(base, haut):
                      ["tôle émaillée en deux couleurs : une seule matière", "cuivre martelé, laiton et nickel (Q14)",
                       "poignée arrière en cuir, lentille en verre opalin, joint de pied en caoutchouc"],
                      [(p, peau(p)) for p in lire_modele("lanterne")],
-                     [Matiere("email_peint", rugosite=0.24, plage_rugosite=(0.17, 0.31), usure=0.7),
+                     [Matiere("email_peint", rugosite=0.30, plage_rugosite=(0.23, 0.37), usure=0.7),
                       Matiere("nickel", metal=1.0, couleur_metal=NICKEL, rugosite=0.24, plage_rugosite=(0.18, 0.30), usure=0.5),
                       Matiere("cuivre_martele", metal=1.0, couleur_metal=CUIVRE, rugosite=0.27),
                       Matiere("laiton", metal=1.0, couleur_metal=LAITON, rugosite=0.35, plage_rugosite=(0.29, 0.41), usure=0.5),
-                      Matiere("verre_opalin", rugosite=0.10, sss=1.0, sss_rayon_mm=(3.0, 2.8, 2.4)),
+                      Matiere("verre_opalin", rugosite=0.07),
                       Matiere("cuir", rugosite=0.55, plage_rugosite=(0.48, 0.62), usure=0.5, rugosite_diffuse=0.3),
-                      Matiere("caoutchouc", rugosite=0.80, rugosite_diffuse=0.5)], base, haut, 235, 100)
+                      Matiere("caoutchouc", rugosite=0.80, rugosite_diffuse=0.5)], base, haut, 200, 240)
 
 
-def cadran(centre, rayon):
+def cadran(p):
     """Heures, minutes et liseré imprimés en noir sur un émail blanc."""
-    def fonction(p):
-        d = (p[:, :2] - centre) / rayon
-        r, t = np.linalg.norm(d, axis=1), np.degrees(np.arctan2(d[:, 1], d[:, 0]))
-        ecart = lambda pas: np.abs(np.mod(t + pas / 2, pas) - pas / 2)
-        noir = (((r > 0.62) & (r < 0.84) & (ecart(30) < 2.4)) | ((r > 0.88) & (r < 0.94) & (ecart(6) < 0.8))
-                | (np.abs(r - 0.87) < 0.008) | (np.abs(r - 0.95) < 0.008))
-        return np.where(noir[:, None], (0.03, 0.03, 0.035), (0.80, 0.78, 0.72))
-    return fonction
+    d = (p[:, [0, 2]] - [0.0, 78.5]) / 53.2
+    r, t = np.linalg.norm(d, axis=1), np.degrees(np.arctan2(d[:, 1], d[:, 0]))
+    ecart = lambda pas: np.abs(np.mod(t + pas / 2, pas) - pas / 2)
+    noir = (((r > 0.62) & (r < 0.84) & (ecart(30) < 2.4)) | ((r > 0.88) & (r < 0.94) & (ecart(6) < 0.8))
+            | (np.abs(r - 0.87) < 0.008) | (np.abs(r - 0.95) < 0.008))
+    return np.where(noir[:, None], (0.03, 0.03, 0.035), (0.80, 0.78, 0.72))
 
 
 def d07_montre(base, haut):
-    peaux = {"puszka": Peau("or_use", arete=1.5), "wskazowki": Peau("acier"), "brak": Peau("acier"),
-             "cyferblat": Peau("email", cadran((0.3, -8.2), 54.0), 0.5), "detale": Peau("acier_bleui", arete=1.0)}
-    pieces = [(p, peaux[p["slot"]]) for p in lire_modele("montre") if p["slot"] in peaux]
-    return assembler("d07_montre", "petites pièces : trois métaux de couleurs différentes sur un cadran imprimé",
-                     ["montre de gousset sans son verre, posée cadran en l'air", "boîtier en or, anneau et poussoirs en acier, "
-                      "aiguilles en acier bleui : trois matières (Q14)", "chiffres imprimés sur l'émail : de la couleur"],
-                     pieces,
+    def peau(p):
+        if p["slot"] == "Watch_Base_Metal":
+            return Peau("acier" if p["bas"][2] > 320 else "or_use")
+        return Peau("email", cadran, 0.5) if p["slot"] == "Watch_Face" else Peau("acier_bleui", arete=1.0)
+    return assembler("d07_montre", "petites pièces : trois métaux de couleurs différentes et un cadran imprimé",
+                     ["montre de gousset sans son verre, debout sur son couvercle ouvert", "boîtier en or, anneau et couronne "
+                      "en acier, aiguilles en acier bleui : trois matières (Q14)", "heures imprimées sur l'émail : de la couleur"],
+                     [(p, peau(p)) for p in lire_modele("montre", separer=True) if p["slot"] != "Glass"],
                      [Matiere("or_use", metal=1.0, couleur_metal=OR, rugosite=0.24, plage_rugosite=(0.17, 0.31), usure=0.8),
                       Matiere("acier", metal=1.0, couleur_metal=ACIER, rugosite=0.18),
                       Matiere("acier_bleui", metal=1.0, couleur_metal=(0.05, 0.09, 0.36), rugosite=0.25),
-                      Matiere("email", rugosite=0.12)], base, haut, 160, 0, FACE_EN_L_AIR)
+                      Matiere("email", rugosite=0.12)], base, haut, 175, 330)
 
 
 def d08_tambour(base, haut):
     laque, brut, baguette = veines((0.05, 0, 1), 14.0, 21), veines((1, 0.3, 0), 7.0, 22), veines((0, 1, 0), 6.0, 23)
     miel = ((0.62, 0.42, 0.22), (0.40, 0.23, 0.10))
-    peaux = {"base": Peau("bois_laque", melange(laque, (0.42, 0.10, 0.035), (0.13, 0.022, 0.010)), 0.8),
-             "cross": Peau("peau_tendue", (0.70, 0.57, 0.38), 1.0, grumeau(3.0, 0.03, 8)), "black": Peau("fer_noirci"),
-             "gold": Peau("laiton"), "stand": Peau("bois_brut", melange(brut, *miel), 0.8, rond=0.0),
-             "stick": Peau("bois_brut", melange(baguette, *miel), 0.8)}
+    peaux = {"base": Peau("bois_laque", melange(laque, (0.42, 0.10, 0.035), (0.13, 0.022, 0.010)), 1.0),
+             "cross": Peau("peau_tendue", (0.70, 0.57, 0.38), 1.2, grumeau(4.0, 0.04, 8)), "black": Peau("fer_noirci"),
+             "gold": Peau("laiton"), "stand": Peau("bois_brut", melange(brut, *miel), 1.0, rond=0.0),
+             "stick": Peau("bois_brut", melange(baguette, *miel), 1.0)}
+    pieces = lire_modele("tambour")
+    caisse = next(p for p in pieces if p["slot"] == "base")  # ses deux fonds plats, cachés, crèveraient la peau
+    normale = relief.normer(np.cross(*np.diff(caisse["v"][caisse["f"]], axis=1).transpose(1, 0, 2)))
+    caisse["f"] = caisse["f"][np.abs(normale[:, 2]) < 0.95]
     return assembler("d08_tambour", "bois laqué contre bois brut, peau tendue, clous et ferrures éparses",
                      ["caisse en bois sous laque brillante, pied et baguettes en bois brut : deux matières",
                       "clous et rosace en fer noirci, anneau en laiton (Q14)"],
-                     [(p, peaux[p["slot"]]) for p in lire_modele("tambour")],
+                     [(p, peaux[p["slot"]]) for p in pieces],
                      [Matiere("bois_laque", rugosite=0.45, vernis=1.0, vernis_rugosite=0.07),
                       Matiere("bois_brut", rugosite=0.72, rugosite_diffuse=0.4),
                       Matiere("peau_tendue", rugosite=0.52, sss=0.4, sss_rayon_mm=(2.0, 1.2, 0.7), rugosite_diffuse=0.3),
                       Matiere("fer_noirci", metal=1.0, couleur_metal=FER_NOIR, rugosite=0.42, plage_rugosite=(0.36, 0.48),
                               usure=0.6),
-                      Matiere("laiton", metal=1.0, couleur_metal=LAITON, rugosite=0.18)], base, haut, 235, 0)
+                      Matiere("laiton", metal=1.0, couleur_metal=LAITON, rugosite=0.18)], base, haut, 235, 335)
 
 
 def d09_radio(base, haut):
     bois, ivoire = veines((1, 0.05, 0.08), 11.0, 31), (0.66, 0.58, 0.42)
     toile = lambda p, n, uv: relief.toile(p[:, 0], p[:, 2], 2.0, 0.55)
-    peaux = {"Wood": Peau("noyer_verni", melange(bois, (0.27, 0.12, 0.045), (0.075, 0.028, 0.012)), 0.8, rond=0.0),
+    peaux = {"Wood": Peau("noyer_cire", melange(bois, (0.27, 0.12, 0.045), (0.075, 0.028, 0.012)), 1.0, rond=0.0),
              "Speaker": Peau("tissu", (0.52, 0.44, 0.30), 0.4, toile, rond=0.0), "Copper": Peau("laiton_poli"),
              "Channels": Peau("plastique_brillant", ivoire, rond=0.0), "Buttons": Peau("plastique_satine", (0.35, 0.02, 0.02)),
              "Back": Peau("plastique_satine", (0.09, 0.05, 0.03), 6.0, rond=0.0),
              "Normal": Peau("plastique_satine", ivoire), "White-Plastic": Peau("plastique_satine", ivoire)}
     return assembler("d09_radio", "grandes zones et cadres fins, deux plastiques du même ivoire, tissu de haut-parleur",
                      ["cadre et boutons satinés, façade de réglage brillante : même ivoire, deux matières",
-                      "caisse en noyer sous vernis, toile de haut-parleur en vrai relief, filets de laiton",
+                      "caisse en noyer ciré, toile de haut-parleur en vrai relief, filets de laiton",
                       "grille de métal du modèle retirée devant la toile"],
                      [(p, peaux[p["slot"]]) for p in lire_modele("radio") if p["slot"] in peaux],
-                     [Matiere("noyer_verni", rugosite=0.45, vernis=1.0, vernis_rugosite=0.09),
+                     [Matiere("noyer_cire", rugosite=0.60, rugosite_diffuse=0.2),
                       Matiere("tissu", rugosite=0.80, rugosite_diffuse=0.6, sheen=0.4, sheen_rugosite=0.5),
                       Matiere("laiton_poli", metal=1.0, couleur_metal=LAITON, rugosite=0.18, plage_rugosite=(0.13, 0.23),
                               usure=0.4),
-                      Matiere("plastique_brillant", rugosite=0.09),
-                      Matiere("plastique_satine", rugosite=0.38, plage_rugosite=(0.33, 0.43), usure=0.4, micro_grain=0.03)],
-                     base, haut, 230, 0)
+                      Matiere("plastique_brillant", rugosite=0.08),
+                      Matiere("plastique_satine", rugosite=0.34, plage_rugosite=(0.29, 0.39), usure=0.4, micro_grain=0.03)],
+                     base, haut, 210, 340)
 
 
 def d10_manette(base, haut):
     rouge = (0.52, 0.018, 0.018)
     peau = lambda p: Peau("plastique_graine" if "Pitted" in p["slot"] else "plastique_lisse",
                           rouge if "Red" in p["slot"] else NOIR, 0.7 if "Pitted" in p["slot"] else 1.5,
-                          grumeau(2.6, 0.07, 9) if "Pitted" in p["slot"] else None)
+                          grumeau(1.8, 0.035, 9) if "Pitted" in p["slot"] else None)
     return assembler("d10_manette", "deux matières et deux couleurs qui se croisent : grainé ou lisse, noir ou rouge",
                      ["socle noir et boule rouge en plastique grainé, plaque noire et boutons rouges en plastique lisse",
                       "la couleur seule donne deux groupes faux"],
@@ -432,26 +436,25 @@ def d10_manette(base, haut):
 
 
 def d11_bougeoir(base, haut):
-    """Trois bougies : chaque point de cire prend la teinte de la bougie la plus proche."""
-    pieces = lire_modele("bougeoir")
-    meches = [(p["bas"] + p["haut"])[:2] / 2 for p in lire_modele("bougeoir", separer=True)
-              if p["slot"] == "Composite_Rubber"]
-    garde = [p for p in pieces if p["slot"] in ("candles", "candlestick", "Coated_Glossy")]
-    tout = np.vstack([p["v"] for p in garde])
-    centre, echelle = (tout.min(0) + tout.max(0))[:2] / 2, 230 / np.ptp(tout, axis=0).max()
-    axes = (np.array(meches) - centre) * echelle
+    pieces = [p for p in lire_modele("bougeoir") if p["slot"] in ("candles", "candlestick", "Coated_Glossy")]
+    tout = np.vstack([p["v"] for p in pieces])
+    centre = np.r_[(tout.min(0) + tout.max(0))[:2] / 2, tout[:, 2].min()]
+    meches = [(p["bas"] + p["haut"]) / 2 for p in lire_modele("bougeoir", separer=True) if p["slot"] == "Composite_Rubber"]
+    meches = (np.array(meches) - centre) * TAILLE_BOUGEOIR / np.ptp(tout, axis=0).max()
     teintes = np.array([(0.80, 0.70, 0.50), (0.42, 0.025, 0.020), (0.80, 0.70, 0.50)])
-    cire = lambda p: teintes[np.linalg.norm(p[:, None, :2] - axes, axis=-1).argmin(1)]
-    peaux = {"candles": Peau("cire", cire, 0.8), "candlestick": Peau("laiton_patine"),
-             "Coated_Glossy": Peau("cabochon", (0.35, 0.01, 0.015))}
-    return assembler("d11_bougeoir", "cire translucide en deux couleurs, laiton, petits cabochons du même rouge que la cire",
+
+    def cire(p):
+        """Teinte de la bougie la plus proche, parmi celles qui montent assez haut."""
+        ecart = np.linalg.norm(p[:, None, :2] - meches[:, :2], axis=-1) + 1e3 * (p[:, 2:] > meches[:, 2] + 3)
+        return teintes[ecart.argmin(1)]
+    peaux = {"candles": Peau("cire", cire, 0.8), "candlestick": Peau("laiton_patine"), "Coated_Glossy": Peau("laiton_patine")}
+    return assembler("d11_bougeoir", "cire translucide en deux couleurs sur un laiton patiné",
                      ["deux bougies ivoire et une rouge : une seule cire, avec diffusion sous la surface"],
-                     [(p, peaux[p["slot"]]) for p in garde],
+                     [(p, peaux[p["slot"]]) for p in pieces],
                      [Matiere("cire", rugosite=0.42, plage_rugosite=(0.36, 0.48), usure=0.4, sss=1.0,
                               sss_rayon_mm=(4.0, 2.4, 1.4)),
                       Matiere("laiton_patine", metal=1.0, couleur_metal=LAITON, rugosite=0.30, plage_rugosite=(0.22, 0.38),
-                              usure=0.9),
-                      Matiere("cabochon", rugosite=0.05)], base, haut, 230, 0)
+                              usure=0.9)], base, haut, TAILLE_BOUGEOIR, 0)
 
 
 def d12_jarre(base, haut):

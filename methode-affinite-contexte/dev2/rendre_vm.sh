@@ -12,12 +12,14 @@ ARCHIVE=blender-$VERSION-linux-x64
 if [ ! -x "$ARCHIVE/blender" ]; then
     $SUDO apt-get update -qq
     $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq wget xz-utils libxrender1 libxi6 libxkbcommon0 \
-        libsm6 libice6 libxxf86vm1 libxfixes3 libgl1 libegl1 libx11-6 libxext6 >/dev/null
+        libsm6 libxxf86vm1 libxfixes3 libgl1 libegl1 libglib2.0-0 libx11-6 libxext6 \
+        libwayland-client0 libwayland-cursor0 libwayland-egl1 >/dev/null
     wget -q "https://download.blender.org/release/Blender5.2/$ARCHIVE.tar.xz" -O blender.tar.xz
     echo "$SHA256  blender.tar.xz" | sha256sum -c -
-    tar -xJf blender.tar.xz && rm blender.tar.xz
+    rm -rf extrait && mkdir extrait && tar -xJf blender.tar.xz -C extrait
+    mv "extrait/$ARCHIVE" . && rm -r extrait blender.tar.xz
 fi
-"$ARCHIVE/blender" -b --factory-startup --version | head -1
+"$ARCHIVE/blender" -b --factory-startup --version | sed -n 1p
 nvidia-smi --query-gpu=name,driver_version --format=csv,noheader
 ldconfig -p | grep -q libnvoptix || echo "attention : libnvoptix absente du pilote, Cycles passera par CUDA, plus lent"
 mkdir -p retour journaux

@@ -13,7 +13,6 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from scipy import ndimage
 
 from affinite_contexte.calibration import echelle_rvb
 from affinite_contexte.descripteurs import depuis_cache
@@ -30,8 +29,7 @@ class SceneTracee(Scene):
 
     def pile(self, k, cadre):
         y0, y1, x0, x1 = cadre
-        p = self.images[k][:, y0:y1, x0:x1].astype(np.float32)
-        return p, p.max(-1)
+        return self.images[k][:, y0:y1, x0:x1].astype(np.float32), self.maxima[k][:, y0:y1, x0:x1].astype(np.float32)
 
 
 def lire_pose(chemin, L):
@@ -50,7 +48,19 @@ def bruit_lisse(v, h, echelle):
     return np.cos(v @ k.T + h.uniform(0, 2 * math.pi, 12)).sum(1) / math.sqrt(6)
 
 
-def charger(dossier):
+def flouter(im, sigma):
+    """Flou gaussien de [L, H, W, 3] sur l'image."""
+    r = 3
+    x = torch.arange(-r, r + 1, device=im.device, dtype=im.dtype)
+    g = torch.exp(-0.5 * (x / sigma) ** 2)
+    g = g / g.sum()
+    c = im.permute(0, 3, 1, 2).flatten(0, 1)[:, None]
+    c = torch.nn.functional.conv2d(c, g.view(1, 1, 1, -1), padding=(0, r))
+    c = torch.nn.functional.conv2d(c, g.view(1, 1, -1, 1), padding=(r, 0))
+    return c[:, 0].unflatten(0, (len(im), 3)).permute(0, 2, 3, 1)
+
+
+def charger(dossier, dev="cpu"):
     d = json.loads((dossier / "scene.json").read_text())
     with np.load(dossier / "geo.npz") as z:
         v, f, e = z["v"], z["f"], z["e"]
@@ -60,18 +70,20 @@ def charger(dossier):
     a, b = 10 ** alea.uniform(-9.5, -8), 10 ** alea.uniform(-5.6, -4.3)
     gain = np.exp((0.0 if propre else alea.choice([0.0, 0.02, 0.06])) * h.normal(size=L)).astype(np.float32)
     echelle = np.asarray(echelle_rvb(), np.float32) * np.exp(0.05 * h.normal(size=3) + 0.08 * (alea.random() - 0.5)).astype(np.float32)
-    images, masques = [], []
+    images, maxima, masques, p99 = [], [], [], []
+    g, t = torch.Generator(dev).manual_seed(d["graine"]), lambda x: torch.as_tensor(x, device=dev)
     flou = alea.uniform(0.3, 0.7) if not propre and alea.random() < 0.4 else 0.0
     for k in range(V):
         im, m = lire_pose(dossier / f"pose_{k}.exr", L)
-        im = np.maximum(im.astype(np.float32), 0) * gain[:, None, None, None] * echelle
+        im = t(im).float().clamp_min(0) * t(gain)[:, None, None, None] * t(echelle)
         if flou:
-            im = ndimage.gaussian_filter(im, (0, flou, flou, 0))
-        im = np.minimum(im + np.sqrt(a + b * im) * h.standard_normal(im.shape, np.float32), 1.0)
-        images.append(im.astype(np.float16))
+            im = flouter(im, flou)
+        im = (im + (a + b * im).sqrt() * torch.randn(im.shape, generator=g, device=dev)).clamp(max=1.0)
+        images.append(im.half().cpu().numpy()), maxima.append(im.amax(-1).half().cpu().numpy())
+        p99.append(im[:, t(m)][:, ::7].flatten(1).quantile(0.99, 1).cpu().numpy() if m.sum() > 100 else np.zeros(L))
         masques.append(m)
     # Images noires écartées comme dans MARTINE : 99e centile sous 2 % de la médiane des LED de la pose
-    p99 = np.stack([[np.percentile(im[j][m], 99) if m.any() else 0 for j in range(L)] for im, m in zip(images, masques)])
+    p99 = np.stack(p99)
     exclues = p99 < 0.02 * np.median(p99, 1, keepdims=True)
     R, C = np.array(d["R"]), np.array(d["C"])
     if not propre and alea.random() < 0.6:  # recalage : quelques dixièmes de pixel, propres à chaque vue
@@ -89,7 +101,7 @@ def charger(dossier):
     s = SceneTracee(nom=dossier.name, R=R, C=C, f=d["focale"], cx=n / 2 - 0.5, cy=n / 2 - 0.5, largeur=n, hauteur=n, leds=leds,
                     exclues=exclues, rayons=Rayons(v, f, fils=2), poses=list(range(V)), centre=v.mean(0, dtype=np.float64),
                     haut=np.array([0.0, 0, 1]), sol=float(v[:, 2].min()))
-    s.images, s.masques, s.etiquettes, s.desc = images, masques, e, d
+    s.images, s.maxima, s.masques, s.etiquettes, s.desc = images, maxima, masques, e, d
     return s
 
 
@@ -136,7 +148,7 @@ if __name__ == "__main__":
         for x in faire:
             t = time.time()
             try:
-                s = charger(x)
+                s = charger(x, a.dev)
                 alea = random.Random(int(x.name))
                 refs = [0] + sorted(alea.sample(range(1, len(s.C)), a.refs - 1))
                 for j, ref in enumerate(refs):
@@ -147,9 +159,15 @@ if __name__ == "__main__":
                         (a.sortie / f"{x.name}_{ref}.tmp").rename(a.sortie / f"{x.name}_{ref}.pt")
                 (x / "extrait").touch()
                 print(f"EXTRAIT {x.name} {time.time() - t:.1f} s", flush=True)
+            except torch.OutOfMemoryError:  # GPU partagé : la scène sera reprise plus tard
+                torch.cuda.empty_cache()
+                time.sleep(15)
+                continue
             except Exception as err:
                 (x / "extrait").touch()
                 print(f"ECHEC {x.name} {type(err).__name__} {err}", flush=True)
+            if a.dev != "cpu":
+                torch.cuda.empty_cache()
             if a.effacer:
                 for f in [*x.glob("pose_*.exr"), x / "geo.npz"]:
                     f.unlink(missing_ok=True)

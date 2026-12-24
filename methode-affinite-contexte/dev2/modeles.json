@@ -7,7 +7,7 @@
   "53992e31e2ad46faa881b6c1490d8f1d",
   "5cd13916f89e4552a25efa27e03170b7",
   "8ba0d24f3a1d43ffa5410d45406dea57",
-  "943e853db20f46f7a413be424b6158bc",
+  "acb7d4569b52426a8f0cd9266814ae9c",
   "b03a0664c7e34b91b93d617fd08cc3f2",
   "b8b2168c2ec24e28b588657580faba2a",
   "e3f411a7470a4ae4af6b6279bba85463",
@@ -75,14 +75,14 @@
    "licence_url": "http://creativecommons.org/licenses/by/4.0/"
   },
   "montre": {
-   "uid": "943e853db20f46f7a413be424b6158bc",
-   "chemin_objaverse": "glbs/000-115/943e853db20f46f7a413be424b6158bc.glb",
-   "sha256": "eeb7728171bd15bfe31c7a1b87aa8a7c5535ccf5c143c788eda1106c08f3a40e",
-   "titre": "Pocket chronometer watch",
-   "auteur": "Virtual Museums of Małopolska",
-   "page": "https://sketchfab.com/3d-models/pocket-chronometer-watch-943e853db20f46f7a413be424b6158bc",
-   "licence": "CC0-1.0",
-   "licence_url": "http://creativecommons.org/publicdomain/zero/1.0/"
+   "uid": "acb7d4569b52426a8f0cd9266814ae9c",
+   "chemin_objaverse": "glbs/000-095/acb7d4569b52426a8f0cd9266814ae9c.glb",
+   "sha256": "1eaa1ac0c4b2929ee1a99a464b9be1bffb264efb401efa47c1fb522f23bceffd",
+   "titre": "Pocket Watch",
+   "auteur": "Smoggybeard",
+   "page": "https://sketchfab.com/3d-models/pocket-watch-acb7d4569b52426a8f0cd9266814ae9c",
+   "licence": "CC-BY-4.0",
+   "licence_url": "http://creativecommons.org/licenses/by/4.0/"
   },
   "tambour": {
    "uid": "b8b2168c2ec24e28b588657580faba2a",

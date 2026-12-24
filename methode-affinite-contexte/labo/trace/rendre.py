@@ -280,6 +280,7 @@ def rendre(dossier, s, args):
     n = d["cote"]
     s.render.resolution_x = s.render.resolution_y = n
     s.cycles.seed = d["graine"] % 2**31
+    s.cycles.samples = max(192, round(args.echantillons * min(1.0, (380 / n) ** 2)))  # grande image : une cellule moyenne plusieurs pixels
     cam = bpy.data.cameras.new("cam")
     cam.sensor_width, cam.lens, cam.clip_start, cam.clip_end = 36.0, 36.0 * d["focale"] / n, 20.0, 5000.0
     oc = bpy.data.objects.new("cam", cam)

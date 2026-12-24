@@ -52,7 +52,8 @@ def bruit_de_rendu(nom, k):
     rapports = []
     for j in range(N_LED):
         propre, variance = image_rendue(d, d / "b", j)
-        rapports.append(np.sqrt(variance[objet] / (np.array(bruit["a"]) + np.array(bruit["b"]) * propre[objet])))
+        capteur = np.array(bruit["a"]) + np.array(bruit["b"]) * propre[objet]
+        rapports.append(np.sqrt(np.maximum(variance[objet], 0) / capteur))  # le filtre rend des zéros à -1e-21
     r = np.concatenate(rapports)
     return {
         "q50": float(np.median(r)),

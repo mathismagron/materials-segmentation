@@ -30,6 +30,8 @@ def test_axe_vertical_tire_des_cameras():
     assert axe_vertical(R, C, np.zeros(3)) @ axe > 1 - 1e-9
     moyen = C.mean(0) / np.linalg.norm(C.mean(0))
     assert np.degrees(np.arccos(moyen @ axe)) > 5  # l'ancienne règle se trompe ici
+    R, C, axe = _cameras(roulis=0.25)  # jusqu'à 14 degrés de roulis, comme sur un vrai bras
+    assert np.degrees(np.arccos(axe_vertical(R, C, np.zeros(3)) @ axe)) < 3
 
 
 def test_cameras_qui_tournent_sur_elles_memes():

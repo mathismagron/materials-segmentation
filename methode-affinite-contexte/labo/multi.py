@@ -12,7 +12,8 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-from affinite_contexte.modele import Couche, Rasters, Reseau, _bords, _entropie, _perte_regions, _reduire, log_cotes, reduire, transformer
+from affinite_contexte.descripteurs import N_CANAUX, centrer
+from affinite_contexte.modele import I_POSITION, Couche, Rasters, Reseau, _bords, _entropie, _perte_regions, _reduire, log_cotes, reduire, transformer
 
 COTE = 176
 
@@ -60,11 +61,25 @@ def reduire_cadre(c, f, dy=0, dx=0):
     return Cadre(r, g, e)
 
 
+def recentrer(x):
+    """Refait les canaux qui dépendent de la scène (écarts à la médiane, couleur, position) sur les seules cellules données [N, C]."""
+    x = torch.cat([centrer([x[:, :N_CANAUX].clone()])[0], x[:, N_CANAUX:]], 1)
+    x[:, N_CANAUX:] = (x[:, N_CANAUX:] - x[:, N_CANAUX:].median(0).values).clamp(-4, 4)
+    p = x[:, I_POSITION:I_POSITION + 3]
+    p = p - p.mean(0)
+    x[:, I_POSITION:I_POSITION + 3] = p / p.norm(dim=-1).quantile(0.9).clamp_min(1e-3)
+    return x
+
+
 def decouper(c, y0, x0, h=COTE, w=COTE):
-    """Tuile de `h` x `w` cellules. Les canaux gardent leur centrage sur l'objet entier."""
+    """Tuile de `h` x `w` cellules, aux canaux recentrés sur elle-même : c'est ainsi que t13 la lit le mieux (0,57 contre 0,11 sur `s11`). Sa
+    place dans l'objet reste dans `geo`."""
     r, q = c.r, c.r.q
     s, sq = (slice(y0, y0 + h), slice(x0, x0 + w)), (slice(y0 * q, (y0 + h) * q), slice(x0 * q, (x0 + w) * q))
-    t = Rasters(r.x[:, s[0], s[1]], r.relief[:, sq[0], sq[1]], r.masque[s], r.masque_px[sq], q)
+    x, m = r.x[:, s[0], s[1]].clone(), r.masque[s] > 0
+    if int(m.sum()) > 50:
+        x[:, m] = recentrer(x[:, m].T).T
+    t = Rasters(x, r.relief[:, sq[0], sq[1]], r.masque[s], r.masque_px[sq], q)
     return Cadre(t, c.geo[:, s[0], s[1]], None if c.e is None else c.e[s])
 
 
