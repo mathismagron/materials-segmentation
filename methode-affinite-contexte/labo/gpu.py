@@ -1,0 +1,220 @@
+"""Lit et décide tous les cas d'un lot sur GPU. Aucune vérité n'est lue ici : les étiquettes se notent sur le PC (`labo.note`, `labo.noter_lot2`).
+
+python -m labo.gpu <sortie> --caches <dossiers> --poids <fichier> --lecture seul|e045|cadres [--jeu 0] [--cas a,b] [--lot s|liste.txt] [--essais 8]
+Écrit `<sortie>/<cas>.npz` : étiquette de chaque cellule, dans l'ordre du cache.
+"""
+
+import argparse
+import json
+import multiprocessing
+import time
+from collections import deque
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+import numpy as np
+import torch
+
+from affinite_contexte.garde import GARDE_VERITE, scene_fermee
+from affinite_contexte.partition import SURDECOUPE, _arbre, appuis_min, nettoyer
+from affinite_contexte.porte import COTE, raster_de
+
+PAIRE = ("lambertian_d4_p00_v8", "specular_d4_p00_v8")
+SEUL, GROS = {"entier": 1}, {"entier": 1, "gros": 1}
+
+
+def decider(genre, niv, yx, masque, f, mini, decalages):
+    """Région de chaque appui et groupe de chaque région, sur processeur."""
+    torch.set_num_threads(1)
+    from labo.epaisseur import par_epaisseur
+    from labo.pyramide import deux_matrices, melanger
+
+    niv = {k: (torch.as_tensor(a), torch.as_tensor(b)) for k, (a, b) in niv.items()}
+    if genre == "e045":
+        e, g, _ = par_epaisseur(niv, yx, masque, f, mini, decalages)
+        return e, g
+    r, u = {"seul": (SEUL, SEUL), "deux": (SEUL, GROS), "cadres": ({"entier": 1, "fin": 1},) * 2, "fin": ({"fin": 1},) * 2}[genre]
+    return deux_matrices(melanger(niv, r), melanger(niv, u), mini, decalages)
+
+
+NIVEAUX = {"seul": ("entier",), "deux": ("entier", "gros"), "e045": ("entier", "gros", "tuiles")}
+REGIONS = {"seul": SEUL, "deux": SEUL, "e045": {"entier": 1, "tuiles": 1}, "cadres": {"entier": 1, "fin": 1}, "fin": {"fin": 1}}
+
+
+@torch.no_grad()
+def lire_cadres(res, cs, essais, debut=0, taille_max=COTE):
+    """Lecture d'un réseau à cadres. `cs` : cadres à pleine grille, le premier est la vue à noter. Rend le format de `labo.pyramide.lectures`."""
+    from labo.apprendre import bloc, entier
+    from labo.multi import decouper, tourner_cadre
+    from labo.pyramide import departs
+
+    c0, dev = cs[0], cs[0].geo.device
+    m = c0.r.masque > 0
+    H, W = m.shape
+    n, f = int(m.sum()), bloc(c0)
+    cadres, places = [entier(c) for c in cs], []
+    if f > 1:
+        for y0 in departs(H):
+            for x0 in departs(W):
+                if int(m[y0:y0 + COTE, x0:x0 + COTE].sum()):
+                    places.append((y0, x0))
+                    cadres.append(decouper(c0, y0, x0))
+    y, x = torch.nonzero(m, as_tuple=True)
+    # Chaque cellule se lit dans la tuile où elle est la plus loin du bord
+    if places:
+        P = torch.tensor(places, device=dev)
+        marge = torch.minimum(torch.minimum(y[None] - P[:, :1], P[:, :1] + COTE - 1 - y[None]),
+                              torch.minimum(x[None] - P[:, 1:], P[:, 1:] + COTE - 1 - x[None]))
+        choix = marge.argmax(0)
+    perms = [(0, 1, 2), (1, 2, 0), (2, 0, 1), (0, 2, 1), (2, 1, 0), (1, 0, 2)]
+    gros, fins, biais = [], [], []
+    for t in range(debut, debut + essais):
+        k = (t * 3) % 8
+        g = torch.Generator(dev).manual_seed(t)
+        Q = torch.linalg.qr(torch.randn(3, 3, generator=g, device=dev))[0]
+        tr = []
+        for c in cadres:
+            d = tourner_cadre(c, k, perms[t % 6])
+            geo = d.geo.clone()
+            geo[:3], geo[3:6] = torch.einsum("ij,jhw->ihw", Q, d.geo[:3]), torch.einsum("ij,jhw->ihw", Q, d.geo[3:6])
+            d.geo = geo
+            tr.append(d)
+        with torch.autocast(dev.type, dtype=torch.bfloat16, enabled=dev.type == "cuda"):
+            z = res(tr, [0] * len(tr))[0]
+        z = z.float()
+
+        def redresser(i):
+            h, w = tr[i].r.masque.shape
+            v = z[i][:, :h, :w]
+            v = v.transpose(-1, -2) if k & 4 else v
+            v = v.flip(-2) if k & 2 else v
+            return v.flip(-1) if k & 1 else v
+
+        v = redresser(0)
+        gros.append(v[:, y // f, x // f].T)
+        if places:
+            s = torch.stack([redresser(len(cs) + i) for i in range(len(places))])
+            fins.append(s[choix, :, y - P[choix, 0], x - P[choix, 1]])
+        biais.append(float(res.biais))
+    s = [("entier", None, torch.stack(gros), biais)]
+    s.append(("fin", None, torch.stack(fins) if places else s[0][2], biais))
+    return s
+
+
+def charger(poids, dev):
+    lu = torch.load(poids, map_location="cpu", weights_only=False)
+    lu = lu["membres"][0] if "membres" in lu else lu
+    if "globales" in lu["config"]:
+        from labo.multi import depuis
+
+        return depuis(poids, dev).eval()
+    from affinite_contexte.entrainement import charger_reseau
+
+    return charger_reseau(poids, dev)[0]
+
+
+class ParCadre(torch.nn.Module):
+    """Un réseau à cadres lu comme un `Reseau` ordinaire : un raster, une scène."""
+
+    def __init__(self, res):
+        super().__init__()
+        self.res, self.biais = res, res.biais
+
+    def forward(self, rs):
+        from affinite_contexte.modele import I_NORMALE, I_POSITION
+        from labo.multi import Cadre
+
+        cs = []
+        for r in rs:
+            m = r.masque > 0
+            p = r.x[I_POSITION:I_POSITION + 3]
+            pas = 1.0 / max(1.0, float(m.sum()) ** 0.5)
+            geo = torch.cat([p, r.x[I_NORMALE:I_NORMALE + 3], torch.full_like(p[:1], np.log(2.2 * pas) + 4.5) * m])
+            cs.append(Cadre(r, geo))
+        return self.res(cs)[:4]
+
+
+def cadre_de_raster(r):
+    """Cadre à pleine grille d'une seule vue, d'après les canaux de position et de normale du raster."""
+    from affinite_contexte.modele import I_NORMALE, I_POSITION
+    from labo.multi import Cadre, geo_de
+
+    m = r.masque > 0
+    P, N = r.x[I_POSITION:I_POSITION + 3][:, m].T, r.x[I_NORMALE:I_NORMALE + 3][:, m].T
+    return Cadre(r, geo_de(r, P, N, P.mean(0), (P - P.mean(0)).norm(dim=1).quantile(0.9)))
+
+
+def cas_de_s():
+    from affinite_contexte.plan import BANC_POSES, POSES, REALISTES, cas
+
+    l = [(o, 0) for o in REALISTES] + list(BANC_POSES) + [("moka_pot", p) for p in POSES] + [("sneakers", 0), ("lego", 0)]
+    l += [(o, p) for o in ("s04_facettes", "s05_rock", "s06b_rugosite_variable") for p in POSES] + [("s02a_tache_3", 0)]
+    l += [("rock", p) for p in (0, 24, 40, 60)]
+    return list(dict.fromkeys(cas(o, p)[0] for o, p in l)) + list(PAIRE) + ["paire"]
+
+
+def principal(a):
+    from labo.pyramide import appuis, aux_appuis, garder, lectures, par_niveau
+    from labo.version import rattacher
+
+    dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    sortie = Path(a.sortie)
+    sortie.mkdir(parents=True, exist_ok=True)
+    trouver = lambda n: next(Path(d) / f"{n}.npz" for d in a.caches if (Path(d) / f"{n}.npz").exists())
+    noms = a.cas.split(",") if a.cas else cas_de_s() if a.lot == "s" else Path(a.lot).read_text().split()
+    res = charger(a.poids, dev)
+    if "globales" in getattr(res, "config", {}) and a.lecture not in ("cadres", "fin"):
+        res = ParCadre(res)
+    t0, attente = time.time(), deque()
+    with ProcessPoolExecutor(a.fils, mp_context=multiprocessing.get_context("spawn")) as ex, GARDE_VERITE:
+        def recolter():
+            nom, futur, ls, la, ia, n, m, objet = attente.popleft()
+            e, groupes = futur.result()
+            r = rattacher(ls, la, n, e, REGIONS[a.lecture])
+            tous = np.stack([nettoyer(g[r], m) for g in groupes]).astype(np.uint8)
+            i = a.decalages.index(0.5) if 0.5 in a.decalages else 0
+            np.savez_compressed(sortie / f"{nom}.npz", e=tous[i], tous=tous, decalages=np.array(a.decalages),
+                                objet=np.zeros(0) if objet is None else objet.cpu().numpy())
+            if a.garder:
+                garder(sortie / "lectures" / f"{nom}.pt", la, ia, n)
+
+        for nom in noms:
+            if (sortie / f"{nom}.npz").exists():
+                continue
+            assert not scene_fermee(nom), nom
+            chemins = [trouver(c) for c in (PAIRE if nom == "paire" else (nom,))]
+            r, objet = raster_de(chemins, a.vues, a.rasters, dev)[:2]
+            m = (r.masque > 0).cpu().numpy()
+            n, f = int(m.sum()), max(1, -(-max(m.shape) // COTE))
+            ls = lire_cadres(res, [cadre_de_raster(r)], a.essais, a.jeu * 8) if a.lecture in ("cadres", "fin") else \
+                lectures(res, r, a.jeu, NIVEAUX[a.lecture])
+            ia = appuis(n)
+            la = aux_appuis(ls, ia)
+            niv = {k: (x.half().cpu().numpy(), y.half().cpu().numpy() if torch.is_tensor(y) else y) for k, (x, y) in par_niveau(la, len(ia)).items()}
+            niv = {k: (x.astype(np.float32), np.asarray(y, np.float32)) for k, (x, y) in niv.items()}
+            attente.append((nom, ex.submit(decider, a.lecture, niv, np.argwhere(m)[ia], m, f, appuis_min(len(ia), n), a.decalages), ls, la, ia, n, m, objet))
+            while len(attente) > 3 * a.fils or attente and attente[0][1].done():
+                recolter()
+        while attente:
+            recolter()
+    assert GARDE_VERITE.verite_open_count == 0
+    (sortie / "lecture.json").write_text(json.dumps({"poids": str(a.poids), "lecture": a.lecture, "jeu": a.jeu, "essais": a.essais, "vues": a.vues}))
+    print(len(noms), "cas en", round(time.time() - t0), "s", flush=True)
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("sortie")
+    p.add_argument("--caches", nargs="+", required=True)
+    p.add_argument("--poids", required=True)
+    p.add_argument("--lecture", default="seul")
+    p.add_argument("--jeu", type=int, default=0)
+    p.add_argument("--cas")
+    p.add_argument("--lot", default="s")
+    p.add_argument("--essais", type=int, default=8)
+    p.add_argument("--vues", type=int, default=8)
+    p.add_argument("--fils", type=int, default=12)
+    p.add_argument("--rasters", default="runs/rasters_gpu")
+    p.add_argument("--garder", action="store_true")
+    p.add_argument("--decalages", type=lambda x: [float(y) for y in x.split(",")], default=[0.0, 0.5, 1.0, 1.5])
+    principal(p.parse_args())

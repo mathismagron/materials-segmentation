@@ -30,7 +30,7 @@ def tuiles(r, cote=COTE):
         for x0 in departs(m.shape[1], cote):
             g = (y >= y0) & (y < y0 + cote) & (x >= x0) & (x < x0 + cote)
             if int(g.sum()) >= CELLULES_TUILE:
-                s.append(g.numpy())
+                s.append(g.cpu().numpy())
     return s
 
 
@@ -68,9 +68,9 @@ def par_niveau(la, n):
     s = {}
     for niv, v, z, b in la:
         if niv not in s:
-            s[niv] = (torch.zeros(n, n), torch.zeros(n, n))
+            s[niv] = (torch.zeros(n, n, device=z.device), torch.zeros(n, n, device=z.device))
         if len(v):
-            i = torch.as_tensor(np.asarray(v, dtype=np.int64))
+            i = torch.as_tensor(np.asarray(v, dtype=np.int64), device=z.device)
             s[niv][0][i[:, None], i] += cotes(z, b)
             s[niv][1][i[:, None], i] += 1
     return {k: (a / c.clamp_min(1), c > 0) for k, (a, c) in s.items()}
@@ -88,7 +88,7 @@ def melanger(niv, poids):
 def garder(chemin, la, ia, n):
     """Écrit les lectures aux appuis, pour rejouer mélanges et décisions sans le réseau."""
     chemin.parent.mkdir(parents=True, exist_ok=True)
-    torch.save({"lectures": [(k, v.astype(np.int32), z.half(), b) for k, v, z, b in la], "appuis": np.asarray(ia), "cellules": n}, chemin)
+    torch.save({"lectures": [(k, v.astype(np.int32), z.half().cpu(), b) for k, v, z, b in la], "appuis": np.asarray(ia), "cellules": n}, chemin)
 
 
 def reprendre(chemin):

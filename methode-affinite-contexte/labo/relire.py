@@ -44,7 +44,7 @@ def restreindre(r, garde):
     """Raster des seules cellules gardées (booléen par cellule, dans l'ordre du masque), recadré. Rend aussi le recadrage."""
     m = r.masque > 0
     g = torch.zeros_like(m)
-    g[m] = torch.as_tensor(garde)
+    g[m] = torch.as_tensor(garde, device=m.device)
     y, x = torch.nonzero(g, as_tuple=True)
     y0, x0 = int(y.min()) // 4 * 4, int(x.min()) // 4 * 4
     y1, x1 = -(-(int(y.max()) + 1) // 4) * 4, -(-(int(x.max()) + 1) // 4) * 4
@@ -52,7 +52,7 @@ def restreindre(r, garde):
     q = r.q
     cq = (slice(y0 * q, y1 * q), slice(x0 * q, x1 * q))
     ici = g[c]
-    canaux = torch.zeros(r.x.shape[0], *ici.shape)
+    canaux = r.x.new_zeros(r.x.shape[0], *ici.shape)
     canaux[:, ici] = recentrer(r.x[:, c[0], c[1]][:, ici].T).T
     fin = ici.repeat_interleave(q, 0).repeat_interleave(q, 1).float()
     mp = r.masque_px[cq] * fin

@@ -138,7 +138,8 @@ class Simulees:
         self.suivant += reserve
         self.n = 0
 
-    def tirer(self, dev):
+    def lot(self, dev):
+        """Une scène habillée : mesures et étiquette par cellule, -1 pour les traces invisibles."""
         a = self.alea
         self.n += 1
         if self.n % 24 == 0:
@@ -151,9 +152,13 @@ class Simulees:
             compte = torch.bincount(e)
             if (compte > 0).sum() > 1 or a.random() < 0.45:
                 break
+        return lot, torch.where(compte[e] < 6, -1, e)
+
+    def tirer(self, dev):
+        lot, e = self.lot(dev)
         r = rasteriser(lot)
         carte = torch.full(r.masque.shape, -1, dtype=torch.long, device=dev)
-        carte[lot.grille // lot.W, lot.grille % lot.W] = torch.where(compte[e] < 6, -1, e)
+        carte[lot.grille // lot.W, lot.grille % lot.W] = e
         geo = torch.cat([r.x[I_POSITION:I_POSITION + 3], r.x[I_NORMALE:I_NORMALE + 3], torch.zeros_like(r.x[:1])])
         geo[6] = (math.log(1 / 80) + 4.5) * r.masque
         return [Cadre(r, geo, carte)]
