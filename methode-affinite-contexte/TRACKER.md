@@ -1166,6 +1166,21 @@ descripteurs 3 à 6 s par cas. Relire un objet autrement est donc bon marché.
   Si l'idée passe, elle doit être refaite avec les huit mêmes photos avant d'être notée sur S.
 - **Réfutée si** : la note moyenne des dix cas ne gagne pas 0,10 sur la lecture actuelle, faite par le même code.
 - **Durée** : 10 minutes.
+- **Résultat** (`python -m labo.ensemble`, huit essais, note aux appuis de la vue à noter) :
+
+  | Cas | seule | deux vues | trois vues |
+  |---|---|---|---|
+  | `s04` poses 50 et 60 | 0, 0 | 0, 0 | 0, 0 |
+  | `moka_pot` poses 0, 50, 60 | 0,58, 0,85, 0,86 | 0,61, 0,88, 0,86 | 0,93, 0,88, 0,86 |
+  | bol poses 0, 50 | 0,95, 0 | **0**, 0 | **0**, 0 |
+  | `s01` pose 40 | 0 | 0 | 0 |
+  | moyenne des dix cas | **0,450** | 0,365 | 0,398 |
+
+  Partition cherchée sur toutes les vues : 0,406 et 0,440.
+- **Conclusion** : **réfutée**. Aucune fausse coupure de `s04` ne disparaît, même quand la zone est vue de face ailleurs, et le bol se perd. Le
+  réseau ne sait pas relier deux vues d'un même objet : il ne l'a jamais appris.
+- **Trouvé en route** : `moka_pot` pose 0 vaut 0,58 ici et 0,88 à 0,90 dans les autres lectures du même réseau avec les mêmes essais. Seuls
+  changent les arrondis du recentrage. Une fusion s'y joue donc à presque rien. Ce genre de bascule explique une part du bruit de S.
 
 ## Pièges relevés
 
