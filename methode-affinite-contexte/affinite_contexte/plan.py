@@ -51,8 +51,13 @@ def rapide():
     return liste + [cas(o) for o in ("s09_relief", "s12_montre")]
 
 
-def moka():
-    return [cas("moka_pot", p) for p in (0, 10, 20)]
+def pour_s():
+    """Les cas qui entrent dans S, et les recolorations. La porte complète ajoute la vue unique et le verre."""
+    liste = [cas(o) for o in REALISTES] + [cas(o, p) for o, p in BANC_POSES] + [cas("moka_pot", p) for p in POSES]
+    liste += [cas(o, p) for o in ("s04_facettes", "s05_rock", "s06b_rugosite_variable") for p in POSES] + [cas("s02a_tache_3", 0)]
+    liste += [cas("rock", p) for p in OBJETS["rock"][2]] + [cas("sneakers"), cas("lego")]
+    liste += [cas(o, recoloration=m) for o in ("s03_croisement", "s15_tore_croisement") for m in MODES]
+    return list(dict.fromkeys(liste))
 
 
 def complet():

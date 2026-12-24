@@ -546,6 +546,29 @@ version candidate. Verdict gelé : scènes neuves de `verdict/`, notées une seu
 - **Réfutée si** : après recalage et à huit essais, S ne gagne pas 0,03 sur la lecture publiée du même réseau.
 - **Témoin** : lecture publiée de t09, refaite par la même chaîne. Elle doit redonner 0,580 à 0,01 près.
 - **Budget** : 1 $.
+- **Commande** : `modal run modal_app.py::porte --nom e020 --lectures runs/lectures/e020.json`, puis `python -m
+  affinite_contexte.noter_porte runs/portes/e020/<lecture>`. Une porte de onze lectures prend 13 minutes et 0,4 $.
+- **Résultat** (huit essais, chaque lecture recalée). Le témoin redonne t09 à l'identique, 0,580 et ses sept termes.
+
+  | Lecture | décalage | S | réalistes | banc | bol | `moka` | `sneakers` | `lego` | témoins |
+  |---|---|---|---|---|---|---|---|---|---|
+  | t09 publiée | 1,5 | 0,580 | 0,785 | 0,894 | 0 | 0,374 | 0,280 | 0,883 | 0,846 |
+  | t09, positions | 1,25 | 0,592 | 0,784 | 0,906 | 0 | 0,581 | 0,237 | 0,791 | 0,846 |
+  | t09, attention | 2,0 | 0,542 | 0,776 | 0,890 | 0 | 0,379 | 0,153 | 0,750 | 0,846 |
+  | t09, positions et attention | 1,75 | 0,595 | 0,780 | 0,900 | 0 | 0,641 | 0,063 | 0,933 | 0,846 |
+  | **t09, regroupée à 176** | 1,5 | **0,638** | 0,752 | 0,863 | 0,269 | 0,874 | 0,091 | 0,651 | 0,962 |
+  | t09, deux tailles | 1,0 | 0,600 | 0,776 | 0,902 | 0 | 0,721 | 0,205 | 0,670 | 0,923 |
+  | t13 publiée | 0,75 | 0,530 | 0,772 | 0,890 | 0 | 0,598 | 0,427 | 0,179 | 0,846 |
+  | t13, positions | 0,5 | 0,538 | 0,785 | 0,883 | 0 | 0,649 | 0,359 | 0,240 | 0,846 |
+  | **t13, regroupée à 176** | 0,5 | **0,645** | 0,760 | 0,868 | 0,818 | 0,629 | 0,449 | 0,107 | 0,885 |
+  | t13, deux tailles | 0,5 | 0,538 | 0,793 | 0,875 | 0 | 0,673 | 0,422 | 0,160 | 0,846 |
+  | t09 et t13, deux tailles | 0,5 | 0,561 | 0,775 | 0,903 | 0 | 0,678 | 0,381 | 0,302 | 0,885 |
+
+- **Conclusion** : (a), (b) et (c) sont **réfutées**. Les positions à l'échelle, première piste de `DIRECTIONS.md`, ne donnent que
+  0,012 à huit essais : le 0,804 du débat venait de deux essais. Seule la lecture à la taille d'entraînement passe le critère.
+  Elle devient la lecture de référence de la mission.
+- **Plafond du décalage** (`runs/essais/fenetre.py`, la vérité choisit le décalage de chaque cas) : S = 0,80 pour t13 et 0,72
+  pour t09 en lecture regroupée. Régler le niveau objet par objet ne peut donc pas suffire. Les affinités doivent progresser.
 
 ### E021. Le décalage entre maillage et photo explique-t-il les filets et l'effet de grille ?
 
@@ -605,6 +628,16 @@ même un choix parfait reste loin de 0,90, et aucun moyen de choisir sans la vé
 - **Réfutée si** : le bras avec maillages (E022 plus une moitié de scènes tirées de la banque) ne dépasse pas le bras E022 de
   0,03 en S, à durée et graine égales.
 - **Budget** : 1,9 $, plus 0,2 $ de processeur pour la banque.
+
+### E024. La grille grossière décide, la grille fine rattache
+
+- **Constat** : la lecture regroupée trouve les bonnes matières, mais perd les bords et les pièces fines (`s02c` de 0,64 à
+  0,89, `s11` à 0,30).
+- **Hypothèse** : prendre les groupes de la grille regroupée, puis donner à chaque cellule de la pleine grille le groupe auquel
+  elle ressemble le plus dans la lecture fine, garde les deux avantages. Une source proche : la sélection de matériaux à deux
+  résolutions de Guerrero-Viu et al. (https://arxiv.org/abs/2506.09023), où la fusion est apprise.
+- **Réfutée si** : S ne gagne pas 0,02 sur la lecture regroupée du même réseau, à huit essais en tout (quatre et quatre).
+- **Budget** : 0,3 $.
 
 ## Pièges relevés
 

@@ -5,7 +5,8 @@ ses étiquettes à plusieurs décalages, pour connaître la fenêtre où une ver
 d'appui, pour étudier la décision sans GPU. Aucune vérité n'est lue ici.
 
 Une lecture est un dictionnaire : `poids` (noms de réseaux moyennés), `positions`, `attention`, `cotes` (tailles de grille
-lues, None pour la grille pleine), `essais`.
+lues, None pour la grille pleine), `essais`, `rattache` (part des essais lus en grille pleine, qui ne décident pas des
+matières mais rattachent chaque cellule à l'une d'elles, E024).
 """
 
 import hashlib
@@ -29,7 +30,7 @@ from .partition import _affinite, _appartenance, _arbre, affinites, appuis_min, 
 DECALAGES = (0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0)
 SPHERES = ("lambertian_d4_p00_v8", "specular_d4_p00_v8")
 CALAGE = (*SPHERES, "rock_d8_p00_v8", "rock_d8_p24_v8", "rock_d8_p40_v8", "rock_d8_p60_v8")
-LECTURE = {"positions": False, "attention": 0.0, "cotes": [None], "essais": 8}
+LECTURE = {"positions": False, "attention": 0.0, "cotes": [None], "essais": 8, "rattache": 0}
 
 
 def raster_de(chemins, vues, dossier, dev):
@@ -52,15 +53,21 @@ def raster_de(chemins, vues, dossier, dev):
 
 
 def lire(reseaux, r, lecture):
-    """Plongements d'un cas : les essais se partagent entre les réseaux et les tailles de grille."""
+    """Plongements d'un cas : les essais se partagent entre les réseaux et les tailles de grille.
+
+    Rend ceux qui décident des matières, puis ceux qui rattachent les cellules (les mêmes sans `rattache`).
+    """
     l = {**LECTURE, **lecture}
+    if l["rattache"]:
+        return (lire(reseaux, r, {**l, "essais": l["essais"] - l["rattache"], "rattache": 0})[0],
+                lire(reseaux, r, {**l, "essais": l["rattache"], "rattache": 0, "cotes": [None], "positions": True})[0])
     n, zs = max(1, l["essais"] // (len(l["poids"]) * len(l["cotes"]))), []
     for nom in l["poids"]:
         reseau = reseaux[nom]
         reseau.positions, reseau.attention = l["positions"], l["attention"]
         for cote in l["cotes"]:
             zs += plongements(reseau, r, n, debut=len(zs), cote=cote, tous=True)
-    return zs
+    return zs, zs
 
 
 def partitions(S, cellules, decalages):
@@ -99,9 +106,8 @@ def principal(dossier_poids, caches, sortie, lectures, cas, decalages=DECALAGES,
     faire = [(SPHERES, None)] + [((n,), None) for n in CALAGE] + [((n,), v) for n, v in cas if not scene_fermee(n)]
 
     def recolter(ex):
-        k, cle, futur, zs, ia, masque, objet = attente.popleft()
-        finis[k, cle] = (ex.submit(nettoyees, rattacher(zs, ia, futur.result()), masque), objet,
-                         torch.stack([z[ia] for z, _ in zs]).half().cpu().numpy(), np.array([float(b) for _, b in zs]),
+        k, cle, futur, fins, ia, masque, objet, z, biais = attente.popleft()
+        finis[k, cle] = (ex.submit(nettoyees, rattacher(fins, ia, futur.result()), masque), objet, z, biais,
                          ia.cpu().numpy().astype(np.int32))
 
     with ProcessPoolExecutor(fils, mp_context=multiprocessing.get_context("spawn")) as ex, GARDE_VERITE:
@@ -114,10 +120,11 @@ def principal(dossier_poids, caches, sortie, lectures, cas, decalages=DECALAGES,
             r, objet = raster_de([caches / f"{n}.npz" for n in noms_c], vues or 8, rasters, dev)
             masque = r.masque.cpu().numpy()
             for k, l in lectures.items():
-                zs = lire(reseaux, r, l)
+                zs, fins = lire(reseaux, r, l)
                 ia, S = affinites(zs)
-                zs = [(z.half(), b) for z, b in zs]
-                attente.append((k, cle, ex.submit(partitions, S.half().cpu().numpy(), len(zs[0][0]), decalages), zs, ia, masque, objet))
+                z = torch.stack([z[ia] for z, _ in zs]).half().cpu().numpy()
+                attente.append((k, cle, ex.submit(partitions, S.half().cpu().numpy(), len(zs[0][0]), decalages),
+                                [(x.half(), b) for x, b in fins], ia, masque, objet, z, np.array([float(b) for _, b in zs])))
             lu += time.time() - t
             while attente and (attente[0][2].done() or len(attente) > 90):
                 recolter(ex)
