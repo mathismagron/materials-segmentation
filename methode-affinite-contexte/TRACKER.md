@@ -1077,6 +1077,40 @@ Scripts et journaux dans `runs/essais/critique/`. Ses constats, vérifiés quand
   apprend à ignorer les cadres fins.
 - **Pas de lot de validation pour u06** : la version n'est pas candidate.
 
+## Mission sans GPU du 2026-12-24
+
+Cadre donné par le propriétaire du projet. Début à 14:51 le 2026-12-24. Aucun GPU, aucun appel à Modal, aucune dépense : tout tourne sur le
+processeur du PC, un seul calcul lourd à la fois. Branche `exp/E038-sans-gpu`.
+
+**Départ** : la version de la mission précédente (t13, 176 cellules, deux temps, décalage 0,5). Aux 3 000 cellules d'appui, le labo
+(`python -m labo.base`) redonne S = 0,717, 0,711 et 0,712 sur les trois jeux d'essais de symétrie, contre 0,714, 0,706 et 0,716 publiés sur
+toutes les cellules. En choisissant avec la vérité le niveau de coupe de chaque cas (oracle), S vaudrait 0,838, 0,845 et 0,845.
+
+**Mesure utile** : lu à 176 cellules, le réseau ne prend que 0,3 à 0,5 s par essai sur le processeur du PC, et la préparation des
+descripteurs 3 à 6 s par cas. Relire un objet autrement est donc bon marché.
+
+**Règles de la mission**
+
+- Chaque fiche est écrite et versionnée avant son résultat. Un gain compte à partir de 0,03 en S sur trois jeux d'essais, sans perte sans le
+  bol ni sans `lego`.
+- Chaque note complète du banc est comptée dans `runs/lectures_notees.jsonl`. Le total est écrit dans le bilan final.
+- Lot de validation : une fois par candidate, trois candidates au plus.
+- **Second verdict gelé** : des scènes `w01`, `w02`... écrites par un agent qui n'a lu ni ce suivi ni les résultats, rendues avec Blender 4.2.8 sur
+  le processeur (`verdict2/`), vérités scellées par SHA-256. Elles se notent une seule fois, à la fin, aux poses de référence 0, 24 et 77, pour
+  trois versions : t09 publié, la version actuelle et la version finale. La note est la moyenne des cas, un cas homogène valant 1 si K = 1 et
+  0 sinon. Ces choix sont fixés ici, avant de connaître les scènes.
+
+### E038. Plus d'essais de symétrie
+
+- **Constat** : S varie de 0,01 à 0,02 d'un jeu de huit essais à l'autre, et les répliques avec remise (donc moins d'essais distincts) valent
+  0,02 de moins que les jeux complets (E036). Il existe 48 essais distincts (8 symétries, 6 permutations de couleur), chacun coûte 0,4 s.
+- **Hypothèse** : une partie du bruit des affinités est propre à chaque essai. En passant de 8 à 24 essais, S monte.
+- **Test** : les trois jeux déjà gardés de t13 réunis, soit 24 essais, aux appuis. Aucun nouveau passage du réseau. On lit aussi 2, 4 et 16
+  essais pour la forme de la courbe.
+- **Réfutée si** : S à 24 essais dépasse la moyenne des trois jeux de 8 de moins de 0,015.
+- **Témoin** : les trois jeux séparés, 0,713 en moyenne.
+- **Durée** : 3 minutes.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible
