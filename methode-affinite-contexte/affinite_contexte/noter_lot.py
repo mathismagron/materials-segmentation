@@ -108,7 +108,7 @@ def plafond_couleur(cas, caches, vrais, fils=5):
     return {"seuil": SEUILS_COULEUR[i], "cas": notes[i]}
 
 
-def principal(lot, dossiers, caches, calibration, references):
+def principal(lot, dossiers, caches, calibration, references, cartes=()):
     cas = [n for n, _ in getattr(plan, lot)()]
     vrais = {n: verite_et_masque(n, lot) for n in cas}
     notes = {}
@@ -121,6 +121,12 @@ def principal(lot, dossiers, caches, calibration, references):
                 e = z["e"][int(np.argmin(np.abs(z["decalages"] - dec)))]
             lignes[n] = noter_carte(image_entiere(Path(caches) / f"{n}.npz", e), *vrais[n])
         notes[f"{Path(d).parent.name}/{Path(d).name}"] = {"decalage": dec, "cas": lignes}
+    for nom, d in cartes:
+        lignes = {}
+        for n in cas:
+            with np.load(Path(d) / f"{n}__v8.npz") as z:
+                lignes[n] = noter_carte(z["carte"], *vrais[n])
+        notes[nom] = {"cas": lignes}
     if references:
         notes["constante"] = {"cas": {n: noter_carte(m.astype(np.uint8), t, m) for n, (t, m) in vrais.items()}}
         s = caler_couleur(calibration)
@@ -148,6 +154,7 @@ if __name__ == "__main__":
     p.add_argument("--caches", required=True)
     p.add_argument("--calibration", required=True, help="dossier des caches de `rock` et des sphères")
     p.add_argument("--references", action="store_true")
+    p.add_argument("--cartes", nargs="*", default=[], help="nom=dossier : cartes entières d'une autre méthode")
     p.add_argument("--une-seule-fois", action="store_true", help="accord explicite pour ouvrir le verdict gelé")
     p.add_argument("--sortie", type=Path, help="fichier de notes du lot de validation")
     a = p.parse_args()
@@ -157,7 +164,7 @@ if __name__ == "__main__":
             raise SystemExit(f"verdict gelé : il se note une seule fois, avec --une-seule-fois. Notes : {VERDICT_NOTE}")
     elif a.sortie is None:
         raise SystemExit("--sortie manque")
-    n = principal(a.lot, a.dossiers, a.caches, a.calibration, a.references)
+    n = principal(a.lot, a.dossiers, a.caches, a.calibration, a.references, [x.split("=", 1) for x in a.cartes])
     a.sortie.parent.mkdir(parents=True, exist_ok=True)
     a.sortie.write_text(json.dumps(n, indent=1), encoding="utf-8")
     imprimer(n)
