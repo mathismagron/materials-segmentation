@@ -738,6 +738,17 @@ même un choix parfait reste loin de 0,90, et aucun moyen de choisir sans la vé
 - **Départ** : u03 s'il passe son critère, sinon t13. Deux bras de 30 à 45 minutes.
 - **Budget** : 3 $.
 
+### E029. D'autres façons de décider, à plongements égaux
+
+- **Question** : la somme des log-cotes est-elle le bon critère quand les affinités sont trop sûres d'elles ? Le débat avait vu
+  qu'une fusion en deux temps fait passer t13 de 0,58 à 0,86 sur trois poses de `moka_pot`.
+- **Variantes** : moyenne des probabilités au lieu des log-cotes entre essais, log-cotes bornées à 3 puis à 1,5 au lieu de 8,
+  sur-découpe à -2 puis fusion des régions par leur log-cote moyenne, et la même avec bornes.
+- **Test** : sans GPU, sur les plongements d'appui gardés de quatre réseaux regroupés (t09, t13, u01, u02), chaque variante
+  recalée sur `rock` et les sphères. S se lit aux 3 000 cellules d'appui.
+- **Réfutée si** : aucune variante ne gagne 0,02 en moyenne sur les quatre réseaux sans en faire perdre plus de 0,02 à l'un d'eux.
+- **Budget** : 0 $.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible
