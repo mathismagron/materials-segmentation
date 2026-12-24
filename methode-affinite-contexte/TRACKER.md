@@ -894,6 +894,20 @@ même un choix parfait reste loin de 0,90, et aucun moyen de choisir sans la vé
 - **La candidate est retenue pour le verdict si** : son S moyen dépasse celui de t13 en même lecture (0,693) d'au moins 0,03. Sinon,
   t13 avec la nouvelle lecture, sans nouvel entraînement, va au verdict.
 - **Budget** : 3,8 $.
+- **Résultat** (u07 : même commande qu'u03, graine 31, 90 minutes). S sur trois jeux de huit essais, puis moyenne sur huit répliques
+  au décalage 0,5 :
+
+  | Version | S | moyenne | répliques | décalage calé |
+  |---|---|---|---|---|
+  | m75, avec u03 | 0,743, 0,735, 0,740 | 0,739 | 0,724 | 0,5 |
+  | son jumeau, avec u07 | 0,680, 0,658, 0,709 | 0,682 | 0,692 | 1,5, 1,25, 0,75 |
+  | candidate, avec les deux | 0,718, 0,720, 0,715 | 0,718 | 0,719 | 0,5 |
+  | t13, sans nouvel entraînement | 0,714, 0,706, 0,716 | 0,712 | 0,693 | 0,5 |
+
+- **Conclusion** : **la recette ne passe pas la seconde graine** : 0,032 d'écart sur répliques pour 0,03 permis, et 0,057 sur les trois
+  jeux. `rock` à la pose 40 redevient coupé avec u07. **La candidate n'est pas retenue** : +0,026 sur t13 pour 0,03 exigés. Selon la
+  règle fixée d'avance, la version de la mission est **t13, lu à 176 cellules, décidé en deux temps, rattachement corrigé**. Aucun des
+  sept entraînements de la mission n'améliore S de façon établie.
 
 ### E037. Un autre dispositif : DiLiGenT-MV (P8), observation sans étiquettes
 
