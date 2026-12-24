@@ -33,6 +33,9 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
   désigne la clarté de la surface combinée à la cavité (E010).
 - [ ] S7. Un matériau brut comme l'aluminium de `moka_pot` peut-il se séparer d'un plastique noir sans étiquette réelle
   ?
+- [ ] S8. Pourquoi la taille de la grille de lecture change-t-elle autant les scores du banc et du réel, et presque pas
+  ceux des scènes simulées ? À poids inchangés, ramener la grille à 176 cellules fait passer t09 de 0,374 à 0,888 sur
+  `moka_pot` et t13 de 0 à 0,818 sur `s07_bol`, mais fait chuter `s11` et `s02b` (`DIRECTIONS.md`, section 2).
 - [x] S5. Les LED de MARTINE s'écartent-elles de leur calibration ? Non : 1 % au plus sur la sphère mate, contre 5 à 15
   % sur `rock`. L'écart vu sur `rock` ne vient donc sans doute pas des LED, sauf dérive entre les deux séances
   (`affinite_contexte/calibration.json`).
@@ -586,24 +589,27 @@ une heure et demie sur le PC. Aucun conteneur actif.
 
 ## Prochaines étapes
 
-1. **Entraînement long sur Vulcan, avec le simulateur d'E017** (commandes dans le `README.md`).
-   - Ce qui est mesuré, en simulation : un entraînement long baisse la perte d'un quart là où les affinages courts ne
-     changent rien (E015). Le simulateur corrigé ramène le décalage de 2,75 à 0,75, ce qui garde ce gain : ARI simulé de
-     0,875 au décalage calé, contre 0,807 pour t09 (E017). t13 n'a vu ce simulateur que 22 minutes.
-   - Ce qui n'est pas acquis : le gain sur le banc. t13 est meilleur que t09 en simulation, mais pas sur
-     les critères déjà atteints : il découpe trop `lego` et `s13`.
-   - Pour ne pas consommer pour rien : caler et noter après la première tâche de trois heures, et n'aller au bout que si
-     le décalage reste à 1,0 ou moins et si `lego` revient vers K = 2.
-2. Avant ou en parallèle, sans GPU : chercher ce que `lego`, `s13` et le bol ont de différent des scènes simulées, comme
-   `rock` pour E017. Pistes : joints et gravures plus fins qu'une cellule, plusieurs rebonds dans une cavité claire.
-3. Noter une version gelée sur des scènes jamais vues (nouvelles scènes du banc, ou objets fermés par décision du
-   groupe).
-4. S4, l'ablation sans contexte, pour savoir ce que le transformeur apporte vraiment.
-5. Mesurer sur un second dispositif (OpenIllumination ou DiLiGenT-MV) : P8 n'est garanti que par la construction et la
-   simulation.
-6. Décider avec le groupe si la transformation forte d'`exr_v1` est un bon contrôle : un vrai nouveau rendu simulé
-   laisse l'ARI inchangé (0,890 contre 0,897 sur 24 objets, écart médian de 0,004, contrôle `palette_autre` de
-   `simulateur.py`, sans fichier de résultat).
+Proposées le 2026-12-24 dans [`DIRECTIONS.md`](DIRECTIONS.md), avec preuves, critères et points d'arrêt. À valider par
+le propriétaire du projet. Elles remplacent l'entraînement long sur Vulcan depuis t13, prévu jusque-là en première
+étape.
+
+1. Sans GPU : porte officielle de t09 avec les positions rotatives remises à l'échelle d'entraînement (mesure du débat,
+   à deux essais : 0,804 sur `s09` à `s15`, 0,600 sur `moka_pot`, mais `lego` à K = 3). Ensuite, porte des 24 vues sur
+   les 36 cas de `banc_poses` hors du bol, sonde du relief de `moka_pot` en d4, et recherche de la cause de l'effet de
+   la taille de grille (S8).
+2. Retirer du simulateur la recoloration plafonnée à 1,25 fois la médiane, qui crée de faux reflets, et la remplacer par
+   un vrai re-rendu.
+3. Premier essai de GPU : deux bras de 45 minutes depuis t09, avec et sans les auréoles et le support d'E017, 3,6 $ la
+   paire.
+4. Scènes neuves gelées, références (constante, couleur seule, SAMa) et second dispositif (OpenIllumination ou
+   DiLiGenT-MV), avant tout entraînement long. P8 n'est garanti aujourd'hui que par la construction et la simulation.
+5. Entraînement long sur Vulcan, seulement si un bras court bat t09 lui-même sur deux graines. Les commandes du
+   `README.md` partent encore de t13 : à revoir avant de les lancer.
+6. S4, l'ablation sans contexte, pour savoir ce que le transformeur apporte vraiment.
+7. Décider avec le groupe si la transformation forte d'`exr_v1` est un bon contrôle. Un vrai nouveau rendu simulé laisse
+   l'ARI inchangé (0,890 contre 0,897 sur 24 objets, écart médian de 0,004, contrôle `palette_autre` de `simulateur.py`,
+   sans fichier de résultat). Le plafond de 1,25 y crée aussi de faux reflets, mais l'échec reste avec une recoloration
+   juste sur `s03` (détail dans `DIRECTIONS.md`).
 
 ## Bibliographie
 
@@ -631,3 +637,9 @@ Résumés lus, pas les articles entiers.
   version ne remplace t09 selon les règles fixées d'avance. Relecture indépendante du code et des chiffres, défauts
   corrigés et testés. Entraînement reprenable et à plusieurs GPU, évaluation dans le nuage sans GPU. Reste :
   l'entraînement long sur Vulcan, et l'ajout de la méthode au tableau de `PROJET.md` par une modification du socle.
+- **2026-12-24** (branche `docs/directions-modele`) : débat de sept tours entre quatre agents relecteurs, puis
+  contre-expertise par un cinquième, à la demande du propriétaire du projet. Résultat dans `DIRECTIONS.md` : liste
+  classée de six idées, idées écartées avec leur argument, ordre des expériences. Trouvés en route : l'effet de la
+  taille de grille (S8), le plafond de recoloration du simulateur, et les 84 poses de `s09` à `s15` déjà publiées.
+  Mesures courtes sur processeur, aucun GPU, code de la méthode inchangé. Reste : la validation par le propriétaire,
+  puis l'étape 1 ci-dessus.
