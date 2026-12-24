@@ -176,6 +176,17 @@ def entrainer(nom, options, porte="rapide"):
     volume.commit()
 
 
+@app.function(image=image_gpu, gpu="L40S", cpu=4, memory=(16384, 49152), timeout=3 * 3600, volumes={"/vol": volume}, env=GPU_ENV)
+def loi_echelle(nom, options):
+    from affinite_contexte.echelle import comparer
+
+    fini = _sauver_souvent()
+    r = comparer(f"/vol/runs/{nom}", "/vol/decors", **options)
+    fini.set()
+    volume.commit()
+    return r[-1]
+
+
 @app.function(image=image_gpu, gpu="T4", cpu=2, memory=12288, timeout=3600, volumes={"/vol": volume}, env=GPU_ENV)
 def predire(nom, cas, essais=8, regle=None, dossier="pred"):
     from affinite_contexte.prediction import principal

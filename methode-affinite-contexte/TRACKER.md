@@ -672,8 +672,11 @@ même un choix parfait reste loin de 0,90, et aucun moyen de choisir sans la vé
 - **Budget** : 0,3 $.
 - **Premier essai** (quatre essais pour décider, quatre pour rattacher) : S de 0,637 avec t09 et de 0,620 avec t13, contre 0,638
   et 0,645. Les scènes réalistes gagnent (0,797 et 0,801, contre 0,752 et 0,760), `banc` aussi (0,884 et 0,882, contre 0,863
-  et 0,868), `lego` aussi. `moka_pot` et le bol perdent, faute d'assez d'essais pour décider. Second essai à faire avec six et
-  deux.
+  et 0,868), `lego` aussi. `moka_pot` et le bol perdent, faute d'assez d'essais pour décider.
+- **Second essai** (six et deux) : gain de 0,009 avec t09 (0,647), 0,018 avec u01, 0,014 avec u02. Toujours positif, toujours
+  sous le seuil.
+- **Conclusion** : **réfutée** par son critère. La lecture reste une option (`rattache`), à rejuger une fois sur la version
+  finale.
 
 ### E025. Loi complète depuis t13
 
@@ -691,6 +694,17 @@ même un choix parfait reste loin de 0,90, et aucun moyen de choisir sans la vé
   des maillages, sur des modèles à part. Si la seconde règle est plus stable d'un réseau à l'autre, elle la remplacera pour
   toutes les versions, t09 compris.
 - **Budget** : 3,8 $.
+
+### E026. Loi d'échelle : trois tailles de réseau sur les mêmes scènes
+
+- **Question** : pour Vulcan, faut-il un réseau plus grand, plus de temps, ou les deux ?
+- **Plan** : trois réseaux partis de zéro, de 4, 16 et 60 millions de paramètres environ, apprennent ensemble sur exactement les
+  mêmes lots de la loi d'E025. La simulation, qui prend la moitié du temps, n'est donc payée qu'une fois. Taux constant après la
+  chauffe, poids lissés, perte lue sur les mêmes 48 scènes de contrôle à des nombres de pas en progression géométrique. La durée
+  se lit sur la courbe.
+- **Hypothèse** : à nombre de pas égal, le grand réseau a une perte plus basse que le moyen d'au moins 5 %.
+- **Réfutée si** : l'écart entre grand et moyen reste sous 5 % à la fin. Vulcan garde alors la taille actuelle.
+- **Budget** : 2,5 $.
 
 ## Pièges relevés
 
