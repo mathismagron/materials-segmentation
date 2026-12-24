@@ -128,7 +128,7 @@ Le 2026-12-24, sur deux L40S chez Modal, avec le même `torchrun` et le même mo
 
 ## Risques
 
-- Le lot de validation a servi trois fois à la mission. Pour l'étape 4, rendre de nouvelles scènes.
+- Le lot de validation a servi à deux versions de la mission. Pour l'étape 4, rendre de nouvelles scènes.
 - Le verdict gelé de `verdict/` a été noté : il ne peut plus juger une nouvelle version sans biais.
 - La banque vient d'Objaverse, dont chaque modèle a sa licence. Elle sert à entraîner et ne doit pas être redistribuée.
 - Le calage dépend de `rock` et de deux sphères de MARTINE. Aucun autre appareil n'a été essayé (P8).
