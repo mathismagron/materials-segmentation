@@ -4,7 +4,7 @@ import torch
 
 from affinite_contexte.descripteurs import N_CANAUX
 from affinite_contexte.modele import N_ENTREE, Rasters, Reseau, _bords, reduire, transformer
-from affinite_contexte.partition import partitionner, plongements
+from affinite_contexte.partition import _arbre, optimiser, partitionner, plongements
 from affinite_contexte.geometrie_sim import Forme
 from affinite_contexte.simulateur import creer_decor, habiller
 
@@ -131,3 +131,12 @@ def test_une_arete_ne_fonde_pas_de_materiau():
     b = fiables(Rasters(x, None, torch.ones(24, 24), None, 1)).reshape(24, 24)
     assert not b[:, 11:13].any() and not b[:, 20:].any()
     assert b[1:23, 1:11].all() and b[1:23, 13:19].all()
+
+
+def test_arbre_partage_entre_decalages():
+    """Un arbre calculé une fois donne la même partition qu'un calcul complet à chaque décalage."""
+    g = torch.Generator().manual_seed(3)
+    z = torch.randn(400, 6, generator=g) * 0.9 + torch.eye(6)[torch.arange(400) % 4] * 2
+    S = (4 - torch.cdist(z, z) ** 2).clamp(-8, 8)
+    for d in (0.0, 1.25, 2.5):
+        assert (optimiser(S, 3, d, _arbre(S.numpy())) == optimiser(S + d, 3)).all()

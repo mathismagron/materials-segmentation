@@ -82,11 +82,15 @@ def _appartenance(e, dev):
     return u
 
 
-def _coupes(S, seuils=SEUILS):
-    """Partitions par liaison moyenne d'une matrice de log-cotes (numpy), une par seuil."""
+def _arbre(S):
     d = BORNE * 2 - S.astype(np.float64)
     np.fill_diagonal(d, 0)
-    arbre = linkage(squareform(d, checks=False), "average")
+    return linkage(squareform(d, checks=False), "average")
+
+
+def _coupes(S, seuils=SEUILS, arbre=None):
+    """Partitions par liaison moyenne d'une matrice de log-cotes (numpy), une par seuil."""
+    arbre = _arbre(S) if arbre is None else arbre
     return [fcluster(arbre, BORNE * 2 - s, "distance") - 1 for s in seuils]
 
 
@@ -142,9 +146,14 @@ def _scinder(S, e, mini):
     return e
 
 
-def optimiser(S, mini):
-    """Partition des appuis qui maximise la somme des log-cotes internes, par recherche locale."""
-    departs = [_deplacer(S, c, mini) for c in _coupes(S.cpu().numpy()) if c.max() < 200]
+def optimiser(S, mini, decalage=0.0, arbre=None):
+    """Partition des appuis qui maximise la somme des log-cotes internes, par recherche locale.
+
+    `arbre` : liaison moyenne de `S` déjà calculée. Ajouter un décalage ne change que la hauteur des coupes.
+    """
+    arbre = _arbre(S.cpu().numpy()) if arbre is None else arbre
+    S = S + decalage if decalage else S
+    departs = [_deplacer(S, c, mini) for c in _coupes(None, [s - decalage for s in SEUILS], arbre) if c.max() < 200]
     departs.append(np.zeros(len(S), np.int64))
     e = max(departs, key=lambda c: _somme(S, c))
     note = _somme(S, e)
@@ -165,12 +174,16 @@ def affinites(zs, graine=0, fiable=None):
     return ia, (S + S.T) / 2
 
 
+def appuis_min(appuis, cellules):
+    return max(3, round(CELLULES_MIN * appuis / cellules))
+
+
 @torch.no_grad()
 def partitionner(zs, masque, decalage=DECALAGE, prepare=None, fiable=None):
     """Étiquette de chaque cellule de l'objet, dans l'ordre du masque. Rend aussi la confiance par cellule."""
     n = len(zs[0][0])
     ia, S = prepare or affinites(zs, fiable=fiable)
-    e = optimiser(S + decalage, max(3, round(CELLULES_MIN * len(ia) / (n if fiable is None else fiable.sum()))))
+    e = optimiser(S + decalage, appuis_min(len(ia), n if fiable is None else fiable.sum()))
     u = _appartenance(e, ia.device)
     u = u / u.sum(0)
     toutes = torch.arange(n, device=ia.device)

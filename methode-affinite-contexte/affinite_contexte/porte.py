@@ -12,6 +12,7 @@ import hashlib
 import json
 import multiprocessing
 import time
+from collections import deque
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -23,9 +24,9 @@ from .descripteurs import depuis_cache
 from .entrainement import charger_reseau, empreinte
 from .garde import GARDE_VERITE, scene_fermee
 from .modele import Rasters, cote_a_cote, rasteriser
-from .partition import affinites, partitionner, plongements
+from .partition import _affinite, _appartenance, _arbre, affinites, appuis_min, nettoyer, optimiser, plongements
 
-DECALAGES = tuple(np.arange(0.0, 3.01, 0.25).tolist())
+DECALAGES = (0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0)
 SPHERES = ("lambertian_d4_p00_v8", "specular_d4_p00_v8")
 CALAGE = (*SPHERES, "rock_d8_p00_v8", "rock_d8_p24_v8", "rock_d8_p40_v8", "rock_d8_p60_v8")
 LECTURE = {"positions": False, "attention": 0.0, "cotes": [None], "essais": 8}
@@ -62,16 +63,30 @@ def lire(reseaux, r, lecture):
     return zs
 
 
-def partitions(zs, masque, decalages):
-    """Étiquettes par cellule à chaque décalage [D, Nc], et cellules d'appui."""
+def partitions(S, cellules, decalages):
+    """Partition des appuis à chaque décalage. Un seul arbre de liaison pour tous."""
     torch.set_num_threads(1)
-    zs = [(torch.as_tensor(z).float(), torch.tensor(b)) for z, b in zs]
-    ia, S = affinites(zs)
-    e = np.stack([partitionner(zs, masque, d, (ia, S))[0] for d in decalages])
-    return e.astype(np.uint8), ia.numpy().astype(np.int32)
+    S = torch.as_tensor(S).float()
+    arbre = _arbre(S.numpy())
+    return [optimiser(S, appuis_min(len(S), cellules), d, arbre) for d in decalages]
 
 
-def principal(dossier_poids, caches, sortie, lectures, cas, decalages=DECALAGES, rasters="/vol/rasters", fils=8):
+def nettoyees(etiquettes, masque):
+    return np.stack([nettoyer(e, masque) for e in etiquettes]).astype(np.uint8)
+
+
+@torch.no_grad()
+def rattacher(zs, ia, coupes):
+    """Groupe de chaque cellule, pour toutes les partitions d'un coup : les affinités aux appuis ne se calculent qu'une fois."""
+    u = [_appartenance(e, ia.device) for e in coupes]
+    u = [x / x.sum(0) for x in u]
+    tout, bornes = torch.cat(u, 1), np.cumsum([0] + [x.shape[1] for x in u])
+    toutes = torch.arange(len(zs[0][0]), device=ia.device)
+    M = torch.cat([_affinite(zs, t, ia) @ tout for t in toutes.split(8192)])
+    return [M[:, a:b].argmax(1).cpu().numpy() for a, b in zip(bornes, bornes[1:])]
+
+
+def principal(dossier_poids, caches, sortie, lectures, cas, decalages=DECALAGES, rasters="/vol/rasters", fils=15):
     """`cas` : liste de (nom de cache, vues). Rend le décalage calé de chaque lecture, écrit un fichier par cas."""
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     caches, sortie = Path(caches), Path(sortie)
@@ -79,35 +94,47 @@ def principal(dossier_poids, caches, sortie, lectures, cas, decalages=DECALAGES,
     reseaux = {n: charger_reseau(Path(dossier_poids) / n / "dernier.pt", dev)[0] for n in noms}
     bilan = {k: {"lecture": {**LECTURE, **l}, "empreintes": [empreinte(Path(dossier_poids) / n / "dernier.pt") for n in l["poids"]]}
              for k, l in lectures.items()}
-    travaux, t0 = {}, time.time()
-    faire = [((SPHERES), None)] + [((n,), None) for n in CALAGE] + [((n,), v) for n, v in cas if not scene_fermee(n)]
-    vus = set()
+    t0, lu = time.time(), 0.0
+    attente, finis, vus = deque(), {}, set()
+    faire = [(SPHERES, None)] + [((n,), None) for n in CALAGE] + [((n,), v) for n, v in cas if not scene_fermee(n)]
+
+    def recolter(ex):
+        k, cle, futur, zs, ia, masque, objet = attente.popleft()
+        finis[k, cle] = (ex.submit(nettoyees, rattacher(zs, ia, futur.result()), masque), objet,
+                         torch.stack([z[ia] for z, _ in zs]).half().cpu().numpy(), np.array([float(b) for _, b in zs]),
+                         ia.cpu().numpy().astype(np.int32))
+
     with ProcessPoolExecutor(fils, mp_context=multiprocessing.get_context("spawn")) as ex, GARDE_VERITE:
         for noms_c, vues in faire:
             cle = "+".join(noms_c) + f"__v{vues or 8}"
             if cle in vus:
                 continue
             vus.add(cle)
+            t = time.time()
             r, objet = raster_de([caches / f"{n}.npz" for n in noms_c], vues or 8, rasters, dev)
             masque = r.masque.cpu().numpy()
             for k, l in lectures.items():
-                zs = [(z.half().cpu().numpy(), float(b)) for z, b in lire(reseaux, r, l)]
-                travaux[k, cle] = (ex.submit(partitions, zs, masque, decalages), zs, objet)
-        fait = time.time() - t0
-        for (k, cle), (f, zs, objet) in travaux.items():
-            e, ia = f.result()
-            d = sortie / k
+                zs = lire(reseaux, r, l)
+                ia, S = affinites(zs)
+                zs = [(z.half(), b) for z, b in zs]
+                attente.append((k, cle, ex.submit(partitions, S.half().cpu().numpy(), len(zs[0][0]), decalages), zs, ia, masque, objet))
+            lu += time.time() - t
+            while attente and (attente[0][2].done() or len(attente) > 90):
+                recolter(ex)
+        while attente:
+            recolter(ex)
+        for (k, cle), (futur, objet, z, biais, ia) in finis.items():
+            d, e = sortie / k, futur.result()
             d.mkdir(parents=True, exist_ok=True)
-            np.savez_compressed(d / f"{cle}.npz", e=e, decalages=np.array(decalages), appuis=ia,
-                                z=np.stack([z[ia] for z, _ in zs]), biais=np.array([b for _, b in zs]),
+            np.savez_compressed(d / f"{cle}.npz", e=e, decalages=np.array(decalages), appuis=ia, z=z, biais=biais,
                                 objet=np.zeros(0) if objet is None else objet.cpu().numpy())
-            travaux[k, cle] = (e, objet)
+            finis[k, cle] = (e, objet)
     assert GARDE_VERITE.verite_open_count == 0
     for k in lectures:
-        bilan[k]["decalage"], bilan[k]["K_calage"] = caler({c: v for (l, c), v in travaux.items() if l == k}, decalages)
-        bilan[k]["K"] = {c: (v[0].max(1) + 1).tolist() for (l, c), v in travaux.items() if l == k}
+        bilan[k]["decalage"], bilan[k]["K_calage"] = caler({c: v for (l, c), v in finis.items() if l == k}, decalages)
+        bilan[k]["K"] = {c: (v[0].max(1) + 1).tolist() for (l, c), v in finis.items() if l == k}
         (sortie / k / "bilan.json").write_text(json.dumps(bilan[k]), encoding="utf-8")
-    print("lecture", round(fait), "s, tout", round(time.time() - t0), "s", {k: b["decalage"] for k, b in bilan.items()}, flush=True)
+    print("lecture", round(lu), "s, tout", round(time.time() - t0), "s", {k: b["decalage"] for k, b in bilan.items()}, flush=True)
     return {k: {"decalage": b["decalage"], "K_calage": b["K_calage"]} for k, b in bilan.items()}
 
 

@@ -51,6 +51,10 @@ def rapide():
     return liste + [cas(o) for o in ("s09_relief", "s12_montre")]
 
 
+def moka():
+    return [cas("moka_pot", p) for p in (0, 10, 20)]
+
+
 def complet():
     liste = rapide()
     liste += [cas(o, p) for o, p in BANC_POSES] + [cas("moka_pot", p) for p in POSES]
