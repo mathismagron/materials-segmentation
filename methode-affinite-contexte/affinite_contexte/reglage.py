@@ -18,7 +18,7 @@ import torch
 
 from .calibration import echelle_rvb
 from .descripteurs import GRIS, depuis_cache
-from .entrainement import charger_reseau
+from .entrainement import charger_reseau, options_partition
 from .modele import CELLULES_MIN, rasteriser
 from .partition import affinites, fiables, partitionner, plongements
 from .simulateur import _recolorer, creer_decor, habiller
@@ -36,7 +36,7 @@ def lire(reseau, lot, regle, essais=8, rasters=None):
     n, zs = max(1, essais // (len(rasters) * len(reseau))), []
     for r in rasters:
         for membre in reseau:
-            zs += plongements(membre, r, n, debut=len(zs))
+            zs += plongements(membre, r, n, debut=len(zs), cote=reseau.cote, tous=True)
     return zs, rasters[0].masque, fiables(rasters[0]) if reseau.aretes else None
 
 
@@ -76,7 +76,7 @@ def comparer(reseau, dev, taille=176, n=200, essais=4, depart=5 * 10**6):
                 zs, masque, fiable = lire(reseau, x, regle, essais)
                 pret = affinites(zs, fiable=fiable)
                 for d in DECALAGES:
-                    p, _ = partitionner(zs, masque, d, pret, fiable)
+                    p, _ = partitionner(zs, masque, d, pret, fiable, **options_partition(reseau))
                     lignes.append((regle, d, v, i, recolore, kt, ari(p[g], e[g]), miou_symetrique(p[g], e[g]), len(np.unique(p))))
     table = {}
     for regle in LECTURES:
@@ -114,7 +114,7 @@ def caler(reseau, caches, dev, regle, grille=np.arange(0.5, 3.01, 0.25)):
             lus.append((nom, zs, masque, affinites(zs, fiable=fiable), fiable))
     reseau.regle = regle
     for d in grille:
-        k = {n: int(partitionner(zs, m, float(d), pret, f)[0].max()) + 1 for n, zs, m, pret, f in lus}
+        k = {n: int(partitionner(zs, m, float(d), pret, f, **options_partition(reseau))[0].max()) + 1 for n, zs, m, pret, f in lus}
         ok = all(v == 1 for v in k.values())
         if ok:
             reseau.decalage = float(d)
@@ -143,9 +143,13 @@ if __name__ == "__main__":
     p.add_argument("--comparer", type=int, default=0, help="nombre de scènes simulées pour comparer les règles")
     p.add_argument("--decalages", type=float, nargs="+", default=list(DECALAGES))
     p.add_argument("--caler", choices=list(LECTURES), help="cale le décalage de cette règle et l'écrit avec les poids")
+    p.add_argument("--cote", type=int, help="plus grand côté de grille lu, écrit avec les poids")
+    p.add_argument("--decision", choices=["ancienne", "deux_temps"], help="façon de décider, écrite avec les poids")
     p.add_argument("--caches", type=Path, default=Path("runs/caches"))
     a = p.parse_args()
     dev = "cuda" if torch.cuda.is_available() else "cpu"
+    if a.cote or a.decision:
+        ecrire(a.poids, **{k: v for k, v in (("cote", a.cote), ("decision", a.decision)) if v})
     reseau = charger_reseau(a.poids, dev)
     if a.comparer:
         DECALAGES = tuple(a.decalages)

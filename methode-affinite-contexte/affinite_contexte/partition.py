@@ -262,19 +262,23 @@ def appuis_min(appuis, cellules):
 
 
 @torch.no_grad()
-def partitionner(zs, masque, decalage=DECALAGE, prepare=None, fiable=None, deux_temps=False):
-    """Étiquette de chaque cellule de l'objet, dans l'ordre du masque. Rend aussi la confiance par cellule."""
+def partitionner(zs, masque, decalage=DECALAGE, prepare=None, fiable=None, deux_temps=False,
+                moyenne=False):
+    """Étiquette de chaque cellule de l'objet, dans l'ordre du masque. Rend aussi la confiance par cellule.
+
+    `deux_temps` : voir `en_deux_temps`. `moyenne` : voir `rattacher`.
+    """
     n = len(zs[0][0])
     ia, S = prepare or affinites(zs, fiable=fiable)
     mini = appuis_min(len(ia), n if fiable is None else fiable.sum())
     if deux_temps:
         regions, (groupe,) = en_deux_temps(S, mini, [decalage])
-        (e,), M = rattacher(zs, ia, [(regions, SURDECOUPE)])
+        (e,), M = rattacher(zs, ia, [(regions, SURDECOUPE)], moyenne)
         e = groupe[e]
     else:
-        (e,), M = rattacher(zs, ia, [(optimiser(S + decalage, mini), decalage)])
+        (e,), M = rattacher(zs, ia, [(optimiser(S + decalage, mini), decalage)], moyenne)
     haut = M.topk(min(2, M.shape[1]), dim=1).values
-    confiance = (haut[:, 0] - haut[:, 1]).cpu().numpy() / len(ia) if M.shape[1] > 1 else np.full(n, 2 * BORNE)
+    confiance = (haut[:, 0] - haut[:, 1]).cpu().numpy() / (1 if moyenne else len(ia)) if M.shape[1] > 1 else np.full(n, 2 * BORNE)
     return nettoyer(e, masque), confiance
 
 

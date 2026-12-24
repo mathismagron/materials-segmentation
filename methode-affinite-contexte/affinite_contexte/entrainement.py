@@ -341,6 +341,8 @@ class Ensemble(list):
     """Un ou plusieurs réseaux dont on moyenne les log-cotes, avec leurs réglages communs."""
 
     regle, decalage = "brut", 0.0
+    cote = None  # plus grand côté de grille lu, en cellules. Au-delà, elles sont regroupées par blocs (E020)
+    decision = "ancienne"  # ou "deux_temps" (E029, E030). L'ancienne garde le rattachement par moyenne des versions publiées
     aretes = False  # option d'E018, non retenue : les cellules d'arête ne servent pas d'appui
 
 
@@ -362,8 +364,13 @@ def charger_reseau(chemin, appareil="cpu"):
         reprendre(reseau, m["ema"])
         ensemble.append(reseau)
     ensemble.decalage, ensemble.regle = etat.get("decalage", 0.0), etat.get("regle", "brut")
-    ensemble.aretes = etat.get("aretes", False)
+    ensemble.aretes, ensemble.cote = etat.get("aretes", False), etat.get("cote")
+    ensemble.decision = etat.get("decision", "ancienne")
     return ensemble
+
+
+def options_partition(ensemble):
+    return {"deux_temps": ensemble.decision == "deux_temps", "moyenne": ensemble.decision == "ancienne"}
 
 
 def reunir(chemins, sortie):

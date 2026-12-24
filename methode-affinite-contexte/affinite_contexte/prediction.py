@@ -9,7 +9,7 @@ import numpy as np
 import torch
 
 from .descripteurs import depuis_cache
-from .entrainement import charger_reseau, empreinte
+from .entrainement import charger_reseau, empreinte, options_partition
 from .garde import GARDE_VERITE
 from .modele import cote_a_cote
 from .partition import partitionner
@@ -30,7 +30,7 @@ def image_entiere(chemin, etiquettes):
 def predire(reseau, chemin, vues, appareil, essais=8):
     with GARDE_VERITE:
         zs, masque, fiable = lire(reseau, depuis_cache(chemin, vues, appareil), reseau.regle, essais)
-        e, confiance = partitionner(zs, masque, reseau.decalage, fiable=fiable)
+        e, confiance = partitionner(zs, masque, reseau.decalage, fiable=fiable, **options_partition(reseau))
         carte = image_entiere(chemin, e)
     return carte, e, confiance
 
@@ -41,7 +41,7 @@ def predire_paire(reseau, chemins, appareil, essais=8):
         lots = [depuis_cache(c, None, appareil) for c in chemins]
         paires = [cote_a_cote(lots, gris) for gris in LECTURES[reseau.regle]]
         zs, masque, fiable = lire(reseau, None, reseau.regle, essais, [r for r, _ in paires])
-        e, _ = partitionner(zs, masque, reseau.decalage, fiable=fiable)
+        e, _ = partitionner(zs, masque, reseau.decalage, fiable=fiable, **options_partition(reseau))
         objet = paires[0][1]
     return e, objet.cpu().numpy()
 
@@ -53,7 +53,8 @@ def principal(poids, caches, sortie, cas, essais=8, regle=None):
     reseau = charger_reseau(poids, dev)
     reseau.regle = regle or reseau.regle
     origine = {"poids": empreinte(poids), "regle": reseau.regle,
-               "decalage": reseau.decalage, "essais": essais, "aretes": reseau.aretes}
+               "decalage": reseau.decalage, "essais": essais, "aretes": reseau.aretes, "cote": reseau.cote,
+               "decision": reseau.decision}
     bilan = {}
     for nom, vues in cas:
         t = time.time()
