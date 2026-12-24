@@ -1531,6 +1531,21 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
   compte comme partiel et le réseau entre dans la moyenne d'E051.
 - **Budget** : 3 à 4 h de GPU.
 
+### E054. Lire 24 photos au lieu de 8, à côté de S
+
+- **Statut** : S et S_synth se définissent à huit vues, le verdict gelé 2 aussi. Ces notes ne les remplacent pas. Elles disent ce que la méthode vaut quand les photos existent, comme dans MARTINE (84 poses). Protocole
+  écrit d'avance : mêmes cas, même règle de choix des vues (`choisir_vues`, 24 au lieu de 8), aucun réglage, aucun entraînement. Les scènes `s09` à `s15` ont aussi 24 vues ici, contrairement à la mesure de la mission
+  précédente.
+- **Résultat** (`python -m labo.refs ... --vues 24`, lecture E045, notes 44 et 45) :
+
+  | Version | vues | S_synth | S | réalistes | banc | bol | témoins | `moka` | `sneakers` | `lego` |
+  |---|---|---|---|---|---|---|---|---|---|---|
+  | t13 | 8 | 0,879 | 0,748 | 0,799 | 0,931 | 0,824 | 0,962 | 0,904 | 0,396 | 0,421 |
+  | **t13** | 24 | **0,927** | 0,801 | 0,818 | 0,927 | 0,961 | **1,000** | 0,900 | 0,400 | 0,603 |
+  | t13, T1 et S1 moyennés | 24 | 0,909 | **0,816** | 0,873 | 0,923 | 0,839 | 1,000 | 0,927 | 0,235 | 0,914 |
+
+- **Conclusion** : le bol passe à toutes les poses et les 26 témoins homogènes restent entiers. **À recommander pour tout usage réel.** La log-cote du bol descend de -1,28 à -2,21 : la marge vient du nombre de photos.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible
