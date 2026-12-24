@@ -136,6 +136,27 @@ def sans_gpu(module, arguments):
     return r.stdout[-4000:]
 
 
+@app.function(image=image_gpu, gpu="A10", cpu=8, memory=24576, timeout=2400, volumes={"/vol": volume}, env=GPU_ENV)
+def porte_gpu(nom, lectures, cas, decalages=None):
+    """Plusieurs lectures notées d'un coup (`porte.py`). Les cartes se notent ensuite sur le PC (`noter_porte.py`)."""
+    from affinite_contexte.porte import DECALAGES, principal
+
+    presents = [tuple(c) for c in cas if (Path("/vol/caches") / f"{c[0]}.npz").exists()]
+    b = principal("/vol/runs", "/vol/caches", f"/vol/portes/{nom}", lectures, presents, decalages or DECALAGES)
+    volume.commit()
+    return {"cas": len(presents), "manquants": [c[0] for c in cas if tuple(c) not in presents], **b}
+
+
+@app.local_entrypoint()
+def porte(nom: str, lectures: str, lot: str = "complet"):
+    """`lectures` : fichier JSON {nom de lecture: réglages}. `lot` : fonction de `plan.py` qui liste les cas."""
+    import json
+
+    from affinite_contexte import plan
+
+    print(json.dumps(porte_gpu.remote(nom, json.loads(Path(lectures).read_text(encoding="utf-8")), getattr(plan, lot)())))
+
+
 @app.local_entrypoint()
 def fusion(nom: str, objets: str = ""):
     """Calage puis cartes à plusieurs poses, un conteneur par objet, sur processeur."""

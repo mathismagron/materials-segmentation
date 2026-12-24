@@ -41,11 +41,12 @@ def fiables(raster):
 
 
 @torch.no_grad()
-def plongements(reseau, raster, essais=8, debut=0, cote=None):
+def plongements(reseau, raster, essais=8, debut=0, cote=None, tous=False):
     """Plongements sous plusieurs symétries et permutations de couleur : liste de (`z` [Nc, D], biais).
 
     `debut` : numéro du premier essai, pour que deux réseaux ne voient pas les mêmes symétries.
-    `cote` : plus grand côté accepté, en cellules. Au-delà, les cellules sont regroupées, un essai sur deux.
+    `cote` : plus grand côté accepté, en cellules. Au-delà, les cellules sont regroupées, un essai sur deux, ou à tous
+    les essais avec `tous`.
     """
     perms = [(0, 1, 2), (1, 2, 0), (2, 0, 1), (0, 2, 1), (2, 1, 0), (1, 0, 2)]
     H, W = raster.masque.shape
@@ -54,7 +55,7 @@ def plongements(reseau, raster, essais=8, debut=0, cote=None):
     grossier = reduire(raster, f)
     for t in range(debut, debut + essais):
         k = (t * 3) % 8
-        reduit = f > 1 and t % 2 == 0
+        reduit = f > 1 and (tous or t % 2 == 0)
         r = transformer(grossier if reduit else raster, k, perms[t % 6])
         with torch.autocast(r.x.device.type, dtype=torch.bfloat16, enabled=r.x.device.type == "cuda"):
             z = reseau([r])[0][0]

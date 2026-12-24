@@ -74,6 +74,8 @@ def reduire(r, f):
     m = bord(r.masque, 1)[None, None]
     s = F.avg_pool2d(m, f)
     x = F.avg_pool2d(bord(r.x, 1)[None] * m, f) / s.clamp_min(1e-6)
+    taille = x[0, N_CANAUX - 1]  # logarithme de la taille d'une cellule, qui vient de grandir de `f`
+    x[0, N_CANAUX - 1] = torch.where(s[0, 0] > 0, (taille + math.log(f)).clamp(-1, 1), taille)
     return Rasters(x[0], bord(r.relief, r.q), (s[0, 0] > 0).float(), bord(r.masque_px, r.q), r.q * f)
 
 
@@ -122,6 +124,10 @@ def _reduire(x, m):
     return F.avg_pool2d(x, 2) / s.clamp_min(0.25), (s > 0).float()
 
 
+JETONS_COTE = 44  # côté de la grille de jetons à l'entraînement (176 cellules)
+JETONS_OBJET = 900  # nombre courant de jetons d'un objet à l'entraînement
+
+
 def _rope(q, pos):
     """Encodage rotatif : une moitié des canaux pour la ligne, l'autre pour la colonne."""
     d = q.shape[-1] // 4
@@ -142,16 +148,24 @@ class Couche(nn.Module):
         self.mlp = nn.Sequential(nn.Linear(d, 4 * d), nn.GELU(), nn.Linear(4 * d, d))
         self.e1, self.e2 = nn.Parameter(torch.full((d,), 0.1)), nn.Parameter(torch.full((d,), 0.1))
 
-    def forward(self, x, pos, masque):
+    def forward(self, x, pos, masque, gain=1.0):
         B, N, D = x.shape
         q, k, v = self.qkv(self.n1(x)).view(B, N, 3, self.tetes, -1).permute(2, 0, 3, 1, 4)
-        q, k = _rope(self.nq(q), pos), _rope(self.nk(k), pos)
+        q, k = _rope(self.nq(q), pos) * gain, _rope(self.nk(k), pos)
         y = F.scaled_dot_product_attention(q, k, v, attn_mask=masque)
         x = x + self.e1 * self.sortie(y.transpose(1, 2).reshape(B, N, D))
         return x + self.e2 * self.mlp(self.n2(x))
 
 
 class Reseau(nn.Module):
+    """`positions` et `attention` ne changent que la lecture d'une grille plus grande qu'à l'entraînement (E020).
+
+    `positions` : ramène les positions rotatives à l'étendue vue à l'entraînement. `attention` : exposant du rapport des
+    logarithmes du nombre de jetons, qui resserre une attention diluée par trop de jetons.
+    """
+
+    positions, attention = False, 0.0
+
     def __init__(self, c1=128, c2=192, d=384, couches=8, tetes=6, dim_z=32, c_relief=32):
         super().__init__()
         self.config = dict(c1=c1, c2=c2, d=d, couches=couches, tetes=tetes, dim_z=dim_z, c_relief=c_relief)
@@ -209,8 +223,11 @@ class Reseau(nn.Module):
         f = (rel / taille)[..., None] * (2.0 ** torch.arange(6, device=x.device)) * math.pi / 4
         t = t + self.place(torch.cat([f.sin().flatten(2), f.cos().flatten(2)], -1))
         masque = garde[:, None, None, :] if not bool(garde.all()) else None
+        if self.positions:
+            pos = pos * min(1.0, JETONS_COTE / max(h, w))
+        gain = max(1.0, math.log(n) / math.log(JETONS_OBJET)) ** self.attention if self.attention else 1.0
         for c in self.couches:
-            t = c(t, pos, masque)
+            t = c(t, pos, masque, gain)
         t = self.norme(t)
         zj = self.z_jeton(t)
         x3 = x3.new_zeros(B, h * w, D).to(t.dtype).scatter(1, ordre[..., None].expand(-1, -1, D), t * garde[..., None])

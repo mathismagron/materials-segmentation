@@ -1,5 +1,8 @@
+import math
+
 import torch
 
+from affinite_contexte.descripteurs import N_CANAUX
 from affinite_contexte.modele import N_ENTREE, Rasters, Reseau, _bords, reduire, transformer
 from affinite_contexte.partition import partitionner, plongements
 from affinite_contexte.geometrie_sim import Forme
@@ -34,7 +37,9 @@ def test_echelle_reduite_couvre_toutes_les_cellules():
     r = _raster()
     petit = reduire(r, 2)
     assert petit.masque.shape == (16, 20) and petit.q == 2 * r.q
-    assert torch.allclose(petit.x[:, 5, 5], r.x[:, 10:12, 10:12].mean((1, 2)), atol=1e-5)
+    attendu = r.x[:, 10:12, 10:12].mean((1, 2))
+    attendu[N_CANAUX - 1] += math.log(2)  # une cellule deux fois plus grande
+    assert torch.allclose(petit.x[:, 5, 5], attendu.clamp(max=1) if attendu[N_CANAUX - 1] > 1 else attendu, atol=1e-5)
     reseau = Reseau(c1=16, c2=16, d=48, couches=1, tetes=3, dim_z=4).eval()
     zs = plongements(reseau, r, essais=2, cote=20)
     assert all(z.shape == (int(r.masque.sum()), 4) for z, _ in zs)
