@@ -1267,6 +1267,26 @@ exclus), une sur quatre d'une forme simple, toutes avec les défauts d'une prise
   entière sur les grandes pièces en simulation : il n'y a rien à y choisir. Le bol, que les tuiles perdent, est un échec que le simulateur
   ne montre pas (S8).
 
+### E043. Retirer les mesures annoncées éclairées alors que l'image est noire
+
+- **Constat** (trouvé par un agent du cycle 2, vérifié par deux relecteurs neufs) : à `s04` poses 50 et 60, la LED 23 de la pose 52 est annoncée
+  éclairante sur 13 195 et 16 725 cellules, alors que l'image y est noire (rapport médian à la lumière attendue de 0,00). L'extraction croit la
+  géométrie : `sol` est le point le plus bas de l'objet, alors que le banc pose le plateau plus haut [cause supposée]. L'ajustement du diffus est
+  robuste à ces manques, mais les profils de reflet additionnent toutes les mesures avec un poids de 1. Un point à l'ombre y gagne donc un reflet
+  négatif, que le réseau lit comme une autre matière. `lego` a aussi trois LED d'une vue sous la moitié du niveau attendu.
+- **Hypothèse** : une part des fausses coupures vient de ces mesures, pas du réseau. Les retirer rend `s04` et aide `lego`, sans toucher au reste.
+- **Méthode** (`sans_ombres` dans `labo/mesures.py`) : pour chaque cellule et chaque vue, l'albédo apparent de chaque LED est comparé à sa médiane sur
+  les LED bien placées. Sous 0,5, à mi-chemin entre l'ombre et la lumière, la mesure est retirée. Pour la vue de référence, le test se fait par
+  cellule et non par pixel, pour garder les ombres du micro-relief. Une seule variante, un seul seuil, fixés ici par la physique.
+- **Contrôle en simulation, d'abord** : 40 scènes de vrais maillages, telles quelles, puis avec une à trois LED masquées sur un demi-objet sans que
+  les drapeaux le disent. **Réfutée si** l'ARI moyen des scènes saines perd plus de 0,01, ou si moins de la moitié de la perte causée par les LED
+  masquées est récupérée.
+- **Puis S complet**, trois jeux, face à la même chaîne sans la correction. **Réfutée comme gain si** S monte de moins de 0,03, ou baisse sans le bol
+  ou sans `lego`. **Gardée comme correction de mesure si** S ne baisse sur aucun des trois jeux et si `rock` et les sphères restent entiers. Elle
+  vaut alors aussi pour t09.
+- **Gain attendu, dit d'avance** : 0,011 par `s04`, le reste par `lego` seulement.
+- **Durée** : 10 minutes de simulation, 30 minutes pour S, autant pour le témoin.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible
