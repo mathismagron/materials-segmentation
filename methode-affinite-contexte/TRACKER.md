@@ -1245,6 +1245,18 @@ exclus), une sur quatre d'une forme simple, toutes avec les défauts d'une prise
   plus d'homogènes entiers.
 - **Choix fait en simulation, avant toute note sur le vrai banc** : les trois niveaux à poids égaux, décalage 0,5. Gain de 0,041, le critère de
   0,02 passe. Réserve : ce gain vient de trois homogènes de plus restés entiers, pas des scènes à plusieurs matières.
+- **Vrai banc, jeu 0, à toutes les cellules** (`bash labo/lancer.sh moi e041/trois_0 0 trois 0.5`, puis `python -m labo.note E041 e041/trois_0`) :
+
+  | | S | sans le bol | sans `lego` | réalistes | banc | bol | `moka` | `sneakers` | `lego` | témoins |
+  |---|---|---|---|---|---|---|---|---|---|---|
+  | version actuelle (aux appuis) | 0,717 | 0,701 | 0,777 | 0,744 | 0,891 | 0,810 | 0,883 | 0,409 | 0,355 | 0,923 |
+  | trois niveaux | 0,738 | 0,770 | 0,758 | **0,856** | **0,917** | 0,547 | 0,907 | 0,395 | 0,624 | 0,923 |
+
+  Gains : `s09` de 0,61 à 0,94, `s11` de 0,13 à 0,54, `s10` de 0,74 à 0,81, `s02b` pose 0 de 0,33 à 0,94, `s02c` pose 0 de 0,70 à 0,96. Pertes : le bol
+  aux poses 0 et 40 (0,93 et 0,96 à 0), `s06a` de 0,96 à 0,62.
+- **Conclusion** : **réfutée par sa règle** sur ce jeu (+0,021 pour 0,03, et -0,019 sans `lego`). Les jeux 1 et 2 seront notés avec les lectures d'E045.
+  Mais 0,856 sur les scènes réalistes est le meilleur chiffre jamais vu ici, et seul le bol fait échouer la version : ses deux matières sont plus
+  grandes qu'une tuile.
 
 ### E042. Croire la tuile là où le bloc grossier mélange deux pièces
 
@@ -1318,6 +1330,26 @@ exclus), une sur quatre d'une forme simple, toutes avec les défauts d'une prise
 - **Simulation** (`python -m labo.e044_sim lectures_0`, 68 scènes) : 0,759 contre 0,730 pour la version actuelle au décalage 0,5, soit +0,029 (erreur type
   0,027). Les homogènes entiers passent de 0,76 à 0,90, les scènes à plusieurs matières baissent de 0,716 à 0,694. Au décalage 1,0 la version
   actuelle vaut 0,758 : en simulation, E044 ne se distingue donc pas d'un simple changement de niveau. Elle passe la première étape, sans force.
+
+### E045. La tuile ne vote que pour les pièces trop fines pour la lecture entière
+
+- **Constat** : dans E041, les tuiles réparent les pièces fines et cassent le bol, dont les deux matières sont larges. En simulation, leur avantage se
+  concentre sur les pièces de moins de 16 cellules d'épaisseur, soit 8 blocs de la lecture entière (E041).
+- **Hypothèse** : le transformeur lit des jetons de 4 blocs. Une pièce de moins de deux jetons, donc de 8 blocs, n'y est pas résolue : là, la tuile en
+  sait plus. Au-delà, la lecture entière voit la pièce et son contexte, et la tuile n'apporte qu'une vue tronquée.
+- **Méthode** (`labo/epaisseur.py`) : la sur-découpe lit la moyenne de la lecture entière et des tuiles, pour garder les bords fins. Pour réunir deux
+  régions, la log-cote est la moyenne des trois niveaux si la plus mince des deux fait moins de 8 blocs d'épaisseur, et la moyenne d'entier et gros
+  sinon. L'épaisseur d'une région vaut quatre fois la distance moyenne de ses cellules à son bord (exact pour une bande), sur la carte où chaque
+  cellule prend la région de l'appui le plus proche.
+- **Ce qui change face à E042** : E042 décidait par la fragmentation locale des tuiles, donc croyait leurs fausses coupures. Ici, seule la taille de
+  la pièce décide, et le seuil vient de l'architecture du réseau (deux jetons), pas d'un réglage.
+- **Une seule variante.** Le seuil de 8 blocs ne sera pas changé.
+- **Honnêteté** : l'idée vient de l'échec du bol, vu sur le vrai banc. S n'est donc plus une épreuve aveugle pour elle. La validation et le second verdict
+  le sont.
+- **Simulation d'abord** (lectures d'E041) : **réfutée si** elle fait moins bien que la version actuelle au décalage 0,5.
+- **Puis S à toutes les cellules, trois jeux.** **Réfutée si** le gain moyen sur la version actuelle reste sous 0,03, si celui sur E044 est négatif, ou si
+  S baisse sans le bol ou sans `lego`.
+- **Durée** : 5 minutes de simulation, 40 minutes par jeu.
 
 ## Pièges relevés
 
