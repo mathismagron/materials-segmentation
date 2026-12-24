@@ -1350,6 +1350,11 @@ exclus), une sur quatre d'une forme simple, toutes avec les défauts d'une prise
 - **Puis S à toutes les cellules, trois jeux.** **Réfutée si** le gain moyen sur la version actuelle reste sous 0,03, si celui sur E044 est négatif, ou si
   S baisse sans le bol ou sans `lego`.
 - **Durée** : 5 minutes de simulation, 40 minutes par jeu.
+- **Simulation** (`python -m labo.e045 sim lectures_0`) : 0,776 contre 0,730 au décalage 0,5, soit +0,046 (erreur type 0,026). Homogènes entiers de 0,76 à
+  0,90, scènes à plusieurs matières de 0,716 à 0,718. C'est la première variante qui ne perd rien sur ces dernières. Étape passée.
+- **Jeu 0, aux appuis** (`python -m labo.e045 banc e041/trois_0/lectures`) : S = 0,766, 0,756 sans le bol, 0,794 sans `lego`, contre 0,717, 0,701 et 0,777.
+  Réalistes 0,803, banc 0,915, bol 0,821, `moka_pot` 0,911, `sneakers` 0,389, `lego` 0,595, témoins 0,923. `s11` retombe à 0,14 : ses cadres se
+  réunissent avec le corps, qui est large.
 
 ## Pièges relevés
 

@@ -3,7 +3,7 @@
 from scipy import ndimage
 from scipy.spatial import cKDTree
 
-from affinite_contexte.partition import SURDECOUPE, optimiser
+from affinite_contexte.partition import SURDECOUPE, _arbre, optimiser
 from labo.pyramide import *
 
 BLOCS_FINS = 8  # deux jetons du transformeur : en dessous, une pièce n'est pas résolue par la lecture entière
