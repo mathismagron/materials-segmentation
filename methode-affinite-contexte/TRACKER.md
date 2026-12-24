@@ -1286,6 +1286,19 @@ exclus), une sur quatre d'une forme simple, toutes avec les défauts d'une prise
   vaut alors aussi pour t09.
 - **Gain attendu, dit d'avance** : 0,011 par `s04`, le reste par `lego` seulement.
 - **Durée** : 10 minutes de simulation, 30 minutes pour S, autant pour le témoin.
+- **Contrôle en simulation** (`python -m labo.e043_sim 40`, 27 scènes à plusieurs matières, 13 homogènes, quatre essais) :
+
+  | | saines | saines corrigées | masquées | masquées corrigées |
+  |---|---|---|---|---|
+  | toutes | 0,652 | 0,655 | 0,632 | 0,631 |
+  | homogènes entiers | 10 sur 13 | 10 sur 13 | 9 sur 13 | 9 sur 13 |
+
+- **Conclusion** : **réfutée à cette étape, par sa propre règle** : la correction ne coûte rien aux scènes saines, mais elle ne récupère pas la perte. Dans
+  le détail, elle répare une scène homogène masquée (la 24) et en casse une autre (la 26), où elle retire 9,5 % des mesures. Elle n'est donc pas
+  notée sur S. Réserve : la perte causée par le masquage n'est que de 0,02, soit une scène, donc ce contrôle a peu de force.
+- **Ce qui reste vrai** : le défaut de mesure de `s04` est réel et vient des données, pas de la méthode. Le retirer à la main rend `s04` pose 50 entier. **À
+  signaler au socle** : sur le banc, la LED 23 de la pose 52 de `s04_facettes` est noire sur plus de la moitié de l'objet et n'est pas dans la
+  liste des images à écarter (`mvps_led_exclusions.json`). Ces deux témoins perdus valent 0,011 de S.
 
 ### E044. Découper à 176 cellules, réunir en lisant aussi plus gros
 
