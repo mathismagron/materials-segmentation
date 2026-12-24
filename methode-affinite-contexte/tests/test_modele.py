@@ -2,8 +2,8 @@ import math
 
 import torch
 
-from affinite_contexte.descripteurs import N_CANAUX
-from affinite_contexte.modele import N_ENTREE, Rasters, Reseau, _bords, _perte_partition, reduire, transformer
+from affinite_contexte.descripteurs import N_CANAUX, regrouper
+from affinite_contexte.modele import N_ENTREE, Rasters, Reseau, _bords, _perte_partition, rasteriser, reduire, transformer
 from affinite_contexte.partition import _arbre, en_deux_temps, optimiser, partitionner, plongements, rattacher
 from affinite_contexte.geometrie_sim import Forme
 from affinite_contexte.simulateur import _photographier, creer_decor, habiller
@@ -213,3 +213,16 @@ def test_blocs_decales_restent_alignes_sur_les_cellules():
     decales = torch.stack([z for z, _ in plongements(Copie(), r, 4, cote=20, tous=True, phases=True)])
     ecart = lambda z: float((z.mean(0) - seul).pow(2).mean())
     assert ecart(decales) < 0.9 * ecart(fixes)  # chaque cellule pèse plus dans sa propre moyenne que ses voisines
+
+
+def test_regrouper_somme_les_mesures_avant_les_descripteurs():
+    d = creer_decor(5, "cpu", 48, n_vues=3)
+    lot, _, e = habiller(d, 3)
+    gros, vers = regrouper(lot, 2)
+    assert gros.H == 24 and gros.q == 2 * lot.q and len(vers) == len(lot.grille)
+    assert torch.equal(vers[lot.cellule], gros.cellule)  # un pixel reste dans la même nouvelle cellule par les deux chemins
+    assert torch.equal(gros.cellule[gros.rep], torch.arange(len(gros.grille)))
+    assert int(gros.touchees.max()) < len(gros.grille) and gros.touchees.shape[1] == lot.touchees.shape[1]
+    assert torch.isfinite(rasteriser(gros).x).all()
+    meme, v = regrouper(lot, 1)
+    assert meme is lot and torch.equal(v, torch.arange(len(lot.grille)))

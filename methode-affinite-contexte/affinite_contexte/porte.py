@@ -7,7 +7,8 @@ d'appui, pour étudier la décision sans GPU. Aucune vérité n'est lue ici.
 Une lecture est un dictionnaire : `poids` (noms de réseaux moyennés), `positions`, `attention`, `cotes` (tailles de grille
 lues, None pour la grille pleine), `essais`, `rattache` (part des essais lus en grille pleine, qui ne décident pas des
 matières mais rattachent chaque cellule à l'une d'elles, E024), `deux_temps` (E029), `phases` (blocs décalés
-d'un essai à l'autre, E031), `moyenne` (rattachement d'avant E030, pour refaire t09 tel que publié).
+d'un essai à l'autre, E031), `moyenne` (rattachement d'avant E030, pour refaire t09 tel que publié),
+`natif` (cellules regroupées avant les descripteurs, E034).
 """
 
 import hashlib
@@ -22,7 +23,7 @@ import numpy as np
 import torch
 
 from . import descripteurs
-from .descripteurs import depuis_cache
+from .descripteurs import depuis_cache, regrouper
 from .entrainement import charger_reseau, empreinte
 from .garde import GARDE_VERITE, scene_fermee
 from .modele import Rasters, cote_a_cote, rasteriser
@@ -33,26 +34,43 @@ DECALAGES = (0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0)
 SPHERES = ("lambertian_d4_p00_v8", "specular_d4_p00_v8")
 CALAGE = (*SPHERES, "rock_d8_p00_v8", "rock_d8_p24_v8", "rock_d8_p40_v8", "rock_d8_p60_v8")
 LECTURE = {"positions": False, "attention": 0.0, "cotes": [None], "essais": 8, "rattache": 0, "deux_temps": False,
-           "phases": False, "moyenne": False}
+           "phases": False, "moyenne": False, "natif": False}
 
 
-def raster_de(chemins, vues, dossier, dev):
-    """Raster d'un cas, ou de deux objets côte à côte. Gardé sur disque tant que les descripteurs ne changent pas."""
+COTE = 176  # côté de grille vu à l'entraînement
+
+
+def facteur(lots, cote=COTE):
+    """Regroupement qui ramène la plus grande grille à `cote` cellules."""
+    quatre = lambda x: -(-x // 4) * 4  # `rasteriser` complète aux multiples de 4
+    return max(-(-max(quatre(l.H), quatre(l.W)) // cote) for l in lots)
+
+
+def raster_de(chemins, vues, dossier, dev, natif=False):
+    """Raster d'un cas, ou de deux objets côte à côte, avec la cellule lue pour chaque cellule du cache.
+
+    `natif` : les cellules se regroupent avant le calcul des descripteurs (E034). Gardé sur disque tant que ceux-ci ne changent
+    pas.
+    """
     cle = hashlib.sha256(Path(descripteurs.__file__).read_bytes().replace(b"\r", b"")).hexdigest()[:8]
-    f = Path(dossier) / cle / ("+".join(c.stem for c in chemins) + f"__v{vues}.pt")
+    f = Path(dossier) / cle / ("+".join(c.stem for c in chemins) + f"__v{vues}{'n' if natif else ''}.pt")
     if f.exists():
         d = torch.load(f, map_location=dev, weights_only=False)
         x = torch.zeros(d["x"].shape[0], *d["masque"].shape, device=dev)
         x[:, d["masque"] > 0] = d["x"].float()
         rel = torch.zeros(d["relief"].shape[0], *d["masque_px"].shape, device=dev)
         rel[:, d["masque_px"] > 0] = d["relief"].float()
-        return Rasters(x, rel, d["masque"].float(), d["masque_px"].float(), d["q"]), d["objet"]
-    lots = [depuis_cache(c, vues, dev) for c in chemins]
+        return Rasters(x, rel, d["masque"].float(), d["masque_px"].float(), d["q"]), d["objet"], d.get("vers")
+    lots, vers = [depuis_cache(c, vues, dev) for c in chemins], None
+    if natif:
+        k = facteur(lots)
+        lots, vers = zip(*[regrouper(l, k) for l in lots])
+        vers = vers[0].cpu().numpy() if len(vers) == 1 else None  # la paire de sphères ne sert qu'au calage
     r, objet = cote_a_cote(lots) if len(lots) > 1 else (rasteriser(lots[0]), None)
     f.parent.mkdir(parents=True, exist_ok=True)
     torch.save({"x": r.x[:, r.masque > 0].half().cpu(), "relief": r.relief[:, r.masque_px > 0].half().cpu(), "q": r.q,
-                "masque": r.masque.bool().cpu(), "masque_px": r.masque_px.bool().cpu(), "objet": objet}, f)
-    return r, objet
+                "masque": r.masque.bool().cpu(), "masque_px": r.masque_px.bool().cpu(), "objet": objet, "vers": vers}, f)
+    return r, objet, vers
 
 
 def lire(reseaux, r, lecture):
@@ -89,8 +107,10 @@ def etiquettes(coupes, groupes):
     return [g[coupes[0]] for g in groupes] if groupes is not None else coupes
 
 
-def nettoyees(etiquettes, masque):
-    return np.stack([nettoyer(e, masque) for e in etiquettes]).astype(np.uint8)
+def nettoyees(etiquettes, masque, vers=None):
+    """Cartes sans îlots, rendues aux cellules du cache quand la lecture en a regroupé."""
+    e = np.stack([nettoyer(e, masque) for e in etiquettes]).astype(np.uint8)
+    return e if vers is None else e[:, vers]
 
 
 def principal(dossier_poids, caches, sortie, lectures, cas, decalages=DECALAGES, rasters="/vol/rasters", fils=15):
@@ -106,10 +126,10 @@ def principal(dossier_poids, caches, sortie, lectures, cas, decalages=DECALAGES,
     faire = [(SPHERES, None)] + [((n,), None) for n in CALAGE] + [((n,), v) for n, v in cas if not scene_fermee(n)]
 
     def recolter(ex):
-        k, cle, futur, fins, ia, masque, objet, z, biais = attente.popleft()
+        k, cle, futur, fins, ia, masque, objet, z, biais, vers = attente.popleft()
         coupes, groupes = futur.result()
         toutes = etiquettes(rattacher(fins, ia, coupes, lectures[k].get("moyenne", False))[0], groupes)
-        finis[k, cle] = ex.submit(nettoyees, toutes, masque), objet, z, biais, ia.cpu().numpy().astype(np.int32)
+        finis[k, cle] = ex.submit(nettoyees, toutes, masque, vers), objet, z, biais, ia.cpu().numpy().astype(np.int32)
 
     with ProcessPoolExecutor(fils, mp_context=multiprocessing.get_context("spawn")) as ex, GARDE_VERITE:
         for noms_c, vues in faire:
@@ -118,14 +138,16 @@ def principal(dossier_poids, caches, sortie, lectures, cas, decalages=DECALAGES,
                 continue
             vus.add(cle)
             t = time.time()
-            r, objet = raster_de([caches / f"{n}.npz" for n in noms_c], vues or 8, rasters, dev)
-            masque = r.masque.cpu().numpy()
+            lus = {n: raster_de([caches / f"{c}.npz" for c in noms_c], vues or 8, rasters, dev, n)
+                   for n in {bool(l.get("natif")) for l in lectures.values()}}
             for k, l in lectures.items():
+                r, objet, vers = lus[bool(l.get("natif"))]
+                masque = r.masque.cpu().numpy()
                 zs, fins = lire(reseaux, r, l)
                 ia, S = affinites(zs)
                 z = torch.stack([z[ia] for z, _ in zs]).half().cpu().numpy()
                 attente.append((k, cle, ex.submit(partitions, S.half().cpu().numpy(), len(zs[0][0]), decalages, l.get("deux_temps", False)),
-                                [(x.half(), b) for x, b in fins], ia, masque, objet, z, np.array([float(b) for _, b in zs])))
+                                [(x.half(), b) for x, b in fins], ia, masque, objet, z, np.array([float(b) for _, b in zs]), vers))
             lu += time.time() - t
             while attente and (attente[0][2].done() or len(attente) > 90):
                 recolter(ex)

@@ -881,6 +881,21 @@ même un choix parfait reste loin de 0,90, et aucun moyen de choisir sans la vé
   sans aucun dosage choisi : (a) t13, u03, u04 et u05, (b) les mêmes avec u01 et u02, qui viennent de t09.
 - **Réfutée si** : aucune des deux n'atteint 0,743, le score du mélange choisi en E032.
 - **Budget** : 0,15 $.
+- **Résultat** : S de 0,701 pour (a) et de 0,676 pour (b), qui perd la moitié du bol.
+- **Conclusion** : **réfutée**.
+
+### E034. Regrouper les cellules avant les descripteurs, pas après
+
+- **Origine** : essai d'un agent neuf, chargé le 2026-12-24 de démolir le diagnostic (`runs/essais/critique/j_natif.py`).
+- **Constat** : la lecture regroupée moyenne des descripteurs déjà calculés, donc des rapports et des logarithmes, y compris
+  l'écart à la médiane de la scène. À l'entraînement, une cellule somme d'abord ses mesures. Le réseau lit donc des valeurs
+  qu'il n'a jamais vues. Avec une extraction refaite à la bonne taille, t13 passe `moka_pot` à 0,90 ou plus sur les poses
+  essayées et `s09` à 0,94, et `rock` reste entier dès le décalage 0.
+- **Méthode** (`regrouper` dans `descripteurs.py`) : les mesures des caches s'ajoutent par blocs avant tout calcul. Vérifié sur sept
+  cas contre l'extraction native de l'agent : mêmes notes à 0,02 près, sauf `lego`.
+- **Hypothèse** : c'est une cause de l'effet de grille (S8), et S monte pour tous les réseaux.
+- **Réfutée si** : S ne gagne pas 0,02 en moyenne sur t13, u03 et le mélange à 75 % d'E032.
+- **Budget** : 0,2 $.
 
 ## Pièges relevés
 

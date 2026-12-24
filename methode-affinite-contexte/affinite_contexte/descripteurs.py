@@ -84,6 +84,50 @@ def depuis_cache(chemin, n_vues=None, appareil="cpu"):
                touchees=t(c["indirect_touchees"], torch.long))
 
 
+def regrouper(lot, f):
+    """Le même objet avec des cellules `f` fois plus grandes : les mesures s'ajoutent avant tout descripteur (E034).
+
+    Moyenner des descripteurs déjà calculés moyenne des rapports et des logarithmes, ce que l'entraînement ne montre jamais.
+    Rend le lot et, pour chaque ancienne cellule, le numéro de la nouvelle.
+    """
+    n_c = len(lot.grille)
+    if f == 1:
+        return lot, torch.arange(n_c, device=lot.grille.device)
+    H, W, q = -(-lot.H // f), -(-lot.W // f), lot.q * f
+    ligne, colonne = lot.px // (lot.W * lot.q), lot.px % (lot.W * lot.q)
+    grille, cellule = ((ligne // q) * W + colonne // q).unique(return_inverse=True)
+    vers = torch.searchsorted(grille, (lot.grille // lot.W // f) * W + lot.grille % lot.W // f)
+    n = len(grille)
+    # Pixel représentant : le plus proche du centre parmi ceux qui touchent le maillage
+    c = (q - 1) / 2
+    ecart = (ligne % q - c) ** 2 + (colonne % q - c) ** 2 + 1e6 * (lot.Ng.abs().sum(-1) == 0)
+    ordre = torch.argsort(ecart, stable=True)
+    ordre = ordre[torch.argsort(cellule[ordre], stable=True)]
+    premier = torch.cat([ordre.new_zeros(1), torch.bincount(cellule, minlength=n).cumsum(0)[:-1]])
+    rep = ordre[premier]
+    # Autres vues : moyenne des mesures éclairées, LED par LED. Les drapeaux sont ceux du représentant, comme à l'extraction
+    poids = lot.oka.float()
+    somme = lot.Ya.new_zeros(n, *lot.Ya.shape[1:]).index_add_(0, vers, lot.Ya * poids[..., None])
+    nombre = poids.new_zeros(n, *poids.shape[1:]).index_add_(0, vers, poids)
+    # Rebonds : les points de calcul de chaque grand bloc se réunissent, et `S` de leurs rayons sont gardés
+    pas = lambda x: -(-x // PAS_REBOND)
+    y, x = lot.cases // pas(lot.W), lot.cases % pas(lot.W)
+    cases, bloc = ((y // f) * pas(W) + x // f).unique(return_inverse=True)
+    m = torch.bincount(bloc, minlength=len(cases)).float()
+    moyenne = lambda v: v.new_zeros(len(cases), *v.shape[1:]).index_add_(0, bloc, v) / m.view(-1, *[1] * (v.dim() - 1))
+    S = lot.touchees.shape[1]
+    g = torch.Generator(lot.P.device).manual_seed(0)
+    hasard = torch.argsort(torch.rand(lot.touchees.numel(), generator=g, device=lot.P.device))
+    du_bloc = bloc[:, None].expand(-1, S).reshape(-1)[hasard]
+    hasard = hasard[torch.argsort(du_bloc, stable=True)]
+    debut = torch.cat([m.new_zeros(1), (m * S).cumsum(0)[:-1]]).long()
+    rayons = lot.touchees.reshape(-1)[hasard[debut[:, None] + torch.arange(S, device=lot.P.device)]]
+    return replace(lot, H=H, W=W, q=q, px=ligne * W * q + colonne, cellule=cellule, grille=grille, rep=rep,
+                   Ya=somme / nombre.clamp_min(1)[..., None], oka=lot.oka[lot.cellule[rep]] & (nombre > 0), cases=cases,
+                   recu=moyenne(lot.recu), ferme=moyenne(lot.ferme),
+                   touchees=torch.where(rayons >= 0, vers[rayons.clamp_min(0)], -1)), vers
+
+
 def eclairement(P, Lp, La, mu, I0):
     """Direction vers chaque LED [N, L, 3] et éclairement sans le cosinus [N, L]. `Lp` : [L, 3] ou [N, L, 3]."""
     l = Lp - P[:, None]
