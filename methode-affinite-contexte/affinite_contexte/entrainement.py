@@ -72,12 +72,16 @@ def tourner(r, carte, k, perm):
     return r, carte
 
 
-def scenes_de_controle(depart, n, dev, taille):
-    """Scènes simulées fixes, une vue et huit vues en alternance, jamais vues à l'entraînement."""
+def scenes_de_controle(depart, n, dev, taille, vues=(1, 8), fond=None, **loi):
+    """Scènes simulées fixes, une vue et huit vues en alternance, jamais vues à l'entraînement.
+
+    `fond` : banque de décors à part (`Banque(..., controle=True)`). `loi` : options de `habiller`.
+    """
     liste = []
     for i in range(n):
-        v = (1, 8)[i % 2]
-        lot, _, e = habiller(creer_decor(depart + i, dev, taille), depart + i, v)
+        v = vues[i % len(vues)]
+        decor = creer_decor(depart + i, dev, taille) if fond is None else fond.tirer(random.Random(depart + i))
+        lot, _, e = habiller(decor, depart + i, v, **loi)
         r = rasteriser(lot)
         carte = torch.full(r.masque.shape, -1, dtype=torch.long, device=dev)
         carte[lot.grille // lot.W, lot.grille % lot.W] = torch.where(torch.bincount(e)[e] < CELLULES_MIN, -1, e)
@@ -115,6 +119,25 @@ def evaluer(reseau, controle, essais=2, decalages=(0.0,)):
                       f"homogene_v{v}": np.mean([l[4] == 1 for l in un]) if un else 1.0})
         bilans[w] = {k: round(float(x), 3) for k, x in b.items()}
     return bilans
+
+
+@torch.no_grad()
+def mesurer(reseaux, dev, banque=None, n=40, taille=176, essais=2, decalages=(0.0, 0.5, 1.0, 1.5)):
+    """Perte et scores de plusieurs réseaux sur les mêmes scènes de trois lois : l'ancienne, avec défauts de photo, et vrais
+    maillages. Huit vues, 40 scènes par loi : assez pour classer deux réseaux, pas pour un écart de 0,01."""
+    lois = {"ancienne": {}, "photo": dict(photo=True, p_recolore=0.0)}
+    if banque:
+        lois["maillages"] = dict(photo=True, p_recolore=0.0, fond=Banque(banque, dev, taille, controle=True))
+    sortie = {}
+    for loi, options in lois.items():
+        scenes = scenes_de_controle(7 * 10**6, n, dev, taille, (8,), **options)
+        for nom, reseau in reseaux.items():
+            g, pertes = torch.Generator(dev).manual_seed(0), []
+            for _, r, carte in scenes:
+                pertes.append(float(perte(reseau([r]), [carte], reseau, g)))
+            b = evaluer(reseau, scenes, essais, decalages)
+            sortie[f"{loi}/{nom}"] = {"perte": round(float(np.mean(pertes)), 3), **{str(w): b[w] for w in decalages}}
+    return sortie
 
 
 def regler(reseau, dev, taille, noter, n=160):

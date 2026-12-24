@@ -533,6 +533,11 @@ seul calage : ARI de `s09` à `s15` à huit vues, ARI de `banc_poses` sans `s07`
 **Lots.** Développement : les cas de `plan.py`. Validation : `s09` à `s15` aux poses 8, 10, 13, 73, 77 et 83, une fois par
 version candidate. Verdict gelé : scènes neuves de `verdict/`, notées une seule fois à la fin.
 
+Le verdict gelé compte neuf scènes d8 de huit poses, écrites par un agent qui n'a lu ni ce suivi ni `DIRECTIONS.md`, rendues le
+2026-12-24 avant tout entraînement (0,8 $ environ). Deux ont K = 1. Les empreintes SHA-256 des 72 cartes de vérité et des 9
+géométries sont dans `verdict/empreintes.json`. Il se note aux poses de référence 0, 24 et 77, soit 27 cas, fixées ici
+d'avance. Son ARI est la moyenne des 27 cas, un cas homogène valant 1 si K = 1 et 0 sinon.
+
 **Règle commune aux fiches.** Un gain compte s'il dépasse deux fois l'écart entre graines ou entre symétries. Trois essais et
 3 $ au plus par hypothèse. Tout est recalé sur `rock` et les deux sphères, jamais sur le banc.
 
@@ -638,6 +643,10 @@ même un choix parfait reste loin de 0,90, et aucun moyen de choisir sans la vé
   résolutions de Guerrero-Viu et al. (https://arxiv.org/abs/2506.09023), où la fusion est apprise.
 - **Réfutée si** : S ne gagne pas 0,02 sur la lecture regroupée du même réseau, à huit essais en tout (quatre et quatre).
 - **Budget** : 0,3 $.
+- **Premier essai** (quatre essais pour décider, quatre pour rattacher) : S de 0,637 avec t09 et de 0,620 avec t13, contre 0,638
+  et 0,645. Les scènes réalistes gagnent (0,797 et 0,801, contre 0,752 et 0,760), `banc` aussi (0,884 et 0,882, contre 0,863
+  et 0,868), `lego` aussi. `moka_pot` et le bol perdent, faute d'assez d'essais pour décider. Second essai à faire avec six et
+  deux.
 
 ## Pièges relevés
 

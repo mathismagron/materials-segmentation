@@ -33,6 +33,12 @@ REALISTES = ("s09_relief", "s10_sneaker", "s11_camera_cinema", "s12_montre", "s1
 SIX_D8 = ("s01_sphere_coupee", "s02c_bande", "s03_croisement", "s06a_reflets", "s07_bol", "moka_pot")
 HOMOGENES = ("rock", "lambertian", "specular", "s04_facettes", "s06b_rugosite_variable")
 
+# Lots de la mission du 2026-12-24, notés à part : une fois par version candidate, et une seule fois à la fin
+POSES_VALIDATION = (8, 10, 13, 73, 77, 83)
+VERDICT = ("v01_corne", "v02_etoile", "v03_noeud", "v04_colonne", "v05_berlingot", "v06_ramequin", "v07_arche", "v08_flacon",
+           "v09_jeu")
+POSES_VERDICT = (0, 24, 77)
+
 
 def nom_cache(nom, tier, reference, n_vues, recoloration=None):
     return f"{nom}_{tier}_p{reference:02d}_v{n_vues}" + (f"_{recoloration}" if recoloration else "")
@@ -41,6 +47,14 @@ def nom_cache(nom, tier, reference, n_vues, recoloration=None):
 def cas(objet, pose=0, vues=8, recoloration=None):
     """Nom du cache et nombre de vues à en lire. La vue unique relit le cache à huit vues."""
     return nom_cache(objet, OBJETS[objet][1], pose, 8, recoloration), vues
+
+
+def validation():
+    return [cas(o, p) for o in REALISTES for p in POSES_VALIDATION]
+
+
+def verdict():
+    return [(nom_cache(o, "d8", p, 8), 8) for o in VERDICT for p in POSES_VERDICT]
 
 
 def rapide():

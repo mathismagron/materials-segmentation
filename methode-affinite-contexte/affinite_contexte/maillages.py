@@ -160,17 +160,29 @@ def deballer(b, dev):
     return Decor(forme=FormeGardee(b["taille"], b["n_pieces"]), lot=lot, **autres)
 
 
+def a_part(nom):
+    """Un modèle sur seize ne sert jamais à l'entraînement : il sert au contrôle."""
+    return nom.startswith("f")
+
+
+def reunir(dossier, R):
+    """Un seul fichier pour tous les décors d'une taille : mille petits fichiers prennent plusieurs minutes à lire."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    chemins = sorted(Path(dossier).glob(f"R{R}/*.pt"))
+    with ThreadPoolExecutor(32) as ex:
+        lus = list(ex.map(lambda c: torch.load(c, map_location="cpu", weights_only=False), chemins))
+    torch.save({c.stem: d for c, d in zip(chemins, lus)}, Path(dossier) / f"R{R}.pt")
+    return len(lus)
+
+
 class Banque:
     """Décors gardés, chargés en mémoire vive et envoyés sur le GPU à la demande."""
 
-    def __init__(self, dossier, dev, R, n_max=None):
-        from concurrent.futures import ThreadPoolExecutor
-
-        chemins = sorted(Path(dossier).glob(f"R{R}/*.pt"))[:n_max]
-        with ThreadPoolExecutor(16) as ex:
-            self.decors = list(ex.map(lambda c: torch.load(c, map_location="cpu", weights_only=False), chemins))
-        self.dev = dev
-        assert self.decors, f"aucun décor dans {dossier}/R{R}"
+    def __init__(self, dossier, dev, R, controle=False):
+        lus = torch.load(Path(dossier) / f"R{R}.pt", map_location="cpu", weights_only=False)
+        self.decors, self.dev = [d for n, d in sorted(lus.items()) if a_part(n) == controle], dev
+        assert self.decors, f"aucun décor dans {dossier}/R{R}.pt"
 
     def tirer(self, alea):
         return deballer(alea.choice(self.decors), self.dev)

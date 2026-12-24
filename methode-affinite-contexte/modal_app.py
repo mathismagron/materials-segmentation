@@ -108,6 +108,15 @@ def choisir_modeles(n, graine):
     return choisir(n, graine)
 
 
+@app.function(image=image, cpu=8, memory=(8192, 32768), timeout=1800, volumes={"/vol": volume}, env={"PYTHONPATH": "/app"})
+def reunir_banque(R):
+    from affinite_contexte.maillages import reunir
+
+    n = reunir("/vol/decors", R)
+    volume.commit()
+    return R, n
+
+
 @app.local_entrypoint()
 def banque(n: int = 40, graine: int = 0, par_lot: int = 20, tailles: str = "176:2"):
     """`tailles` : côté de grille et nombre de points de vue par modèle, par exemple 176:2,320:1."""
@@ -121,6 +130,7 @@ def banque(n: int = 40, graine: int = 0, par_lot: int = 20, tailles: str = "176:
     bons = {k: v for k, v in faits.items() if isinstance(v, int) and v}
     print(len(bons), "modèles utiles sur", n, "décors", sum(bons.values()))
     print("échecs", json.dumps([v for v in faits.values() if not isinstance(v, int)][:8]))
+    print("réunis", list(reunir_banque.map([x[0] for x in t])))
     Path("runs/banque").mkdir(parents=True, exist_ok=True)
     Path(f"runs/banque/modeles_{graine}_{n}.json").write_text(json.dumps(faits, indent=0), encoding="utf-8")
 
@@ -192,6 +202,22 @@ def porte_gpu(nom, lectures, cas, decalages=None):
     b = principal("/vol/runs", "/vol/caches", f"/vol/portes/{nom}", lectures, presents, decalages or DECALAGES)
     volume.commit()
     return {"cas": len(presents), "manquants": [c[0] for c in cas if tuple(c) not in presents], **b}
+
+
+@app.function(image=image_gpu, gpu="A10", cpu=4, memory=24576, timeout=2400, volumes={"/vol": volume}, env=GPU_ENV)
+def mesurer_gpu(noms, n=40, taille=176, essais=2):
+    from affinite_contexte.entrainement import charger_reseau, mesurer
+
+    reseaux = {x: charger_reseau(f"/vol/runs/{x}/dernier.pt", "cuda")[0] for x in noms}
+    return mesurer(reseaux, "cuda", "/vol/decors", n, taille, essais)
+
+
+@app.local_entrypoint()
+def lois(noms: str, n: int = 40, taille: int = 176):
+    """Perte et scores en simulation, sur les trois lois."""
+    for k, v in mesurer_gpu.remote(noms.split(","), n, taille).items():
+        d = {w: (x["ari_v8"], x["k_exact_v8"], x["homogene_v8"]) for w, x in v.items() if w != "perte"}
+        print(f"{k:28s} perte {v['perte']:.3f}  (ARI, K exact, homogènes) {d}")
 
 
 @app.local_entrypoint()
