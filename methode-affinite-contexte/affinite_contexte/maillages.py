@@ -226,3 +226,67 @@ def fabriquer(uid, chemin_glb, sortie, tailles=((176, None, 2),)):
             torch.save(emballer(decor), d / f"{uid}_{k}.pt")
             faits += 1
     return faits
+
+
+def lire_tailles(texte):
+    """« 176:2,176q4:1 » donne (côté, pixels par cellule ou None, points de vue) pour chaque taille."""
+    t = []
+    for x in texte.split(","):
+        cote, k = x.split(":")
+        R, _, q = cote.partition("q")
+        t.append((int(R), int(q) if q else None, int(k)))
+    return t
+
+
+def telecharger(n, graine, dossier, limite=25e6):
+    """Copie `n` modèles au plus sur le disque. À lancer là où Internet répond (nœud de connexion du cluster)."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from huggingface_hub import get_hf_file_metadata, hf_hub_download, hf_hub_url
+
+    def un(m):
+        uid, chemin = m
+        try:
+            if (get_hf_file_metadata(hf_hub_url(DEPOT, chemin, repo_type="dataset")).size or 0) > limite:
+                return False
+            hf_hub_download(DEPOT, chemin, repo_type="dataset", local_dir=dossier)
+            return True
+        except Exception as e:  # un modèle qui manque ne doit pas arrêter les autres
+            print(uid, type(e).__name__, flush=True)
+            return False
+
+    with ThreadPoolExecutor(8) as ex:
+        return sum(ex.map(un, choisir(n, graine)))
+
+
+if __name__ == "__main__":
+    import argparse
+
+    p = argparse.ArgumentParser(description=__doc__)
+    s = p.add_subparsers(dest="action", required=True)
+    a = s.add_parser("telecharger", help="copie les modèles, là où Internet répond")
+    a.add_argument("glb", type=Path)
+    a.add_argument("--n", type=int, default=2000)
+    a.add_argument("--graine", type=int, default=2)
+    a = s.add_parser("fabriquer", help="calcule les décors sur processeur")
+    a.add_argument("glb", type=Path)
+    a.add_argument("sortie", type=Path)
+    a.add_argument("--tailles", default="176:2,176q4:1,320:1")
+    a.add_argument("--part", default="0/1", help="i/n : une tâche sur n")
+    a = s.add_parser("reunir", help="un fichier par taille")
+    a.add_argument("sortie", type=Path)
+    a = p.parse_args()
+    if a.action == "telecharger":
+        print(telecharger(a.n, a.graine, a.glb), "modèles copiés dans", a.glb)
+    elif a.action == "fabriquer":
+        i, n = map(int, a.part.split("/"))
+        faits = 0
+        for f in sorted(a.glb.rglob("*.glb"))[i::n]:
+            try:
+                faits += fabriquer(f.stem, f, a.sortie, lire_tailles(a.tailles))
+            except Exception as e:
+                print(f.stem, type(e).__name__, e, flush=True)
+        print(faits, "décors")
+    else:
+        for d in sorted(x for x in a.sortie.iterdir() if x.is_dir()):
+            print(d.name, reunir(a.sortie, d.name))
