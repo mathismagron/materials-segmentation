@@ -6,7 +6,8 @@ d'appui, pour étudier la décision sans GPU. Aucune vérité n'est lue ici.
 
 Une lecture est un dictionnaire : `poids` (noms de réseaux moyennés), `positions`, `attention`, `cotes` (tailles de grille
 lues, None pour la grille pleine), `essais`, `rattache` (part des essais lus en grille pleine, qui ne décident pas des
-matières mais rattachent chaque cellule à l'une d'elles, E024), `deux_temps` (E029).
+matières mais rattachent chaque cellule à l'une d'elles, E024), `deux_temps` (E029), `phases` (blocs décalés
+d'un essai à l'autre, E031).
 """
 
 import hashlib
@@ -31,7 +32,8 @@ from .partition import (SURDECOUPE, _arbre, affinites, appuis_min, en_deux_temps
 DECALAGES = (0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0)
 SPHERES = ("lambertian_d4_p00_v8", "specular_d4_p00_v8")
 CALAGE = (*SPHERES, "rock_d8_p00_v8", "rock_d8_p24_v8", "rock_d8_p40_v8", "rock_d8_p60_v8")
-LECTURE = {"positions": False, "attention": 0.0, "cotes": [None], "essais": 8, "rattache": 0, "deux_temps": False}
+LECTURE = {"positions": False, "attention": 0.0, "cotes": [None], "essais": 8, "rattache": 0, "deux_temps": False,
+           "phases": False}
 
 
 def raster_de(chemins, vues, dossier, dev):
@@ -67,7 +69,7 @@ def lire(reseaux, r, lecture):
         reseau = reseaux[nom]
         reseau.positions, reseau.attention = l["positions"], l["attention"]
         for cote in l["cotes"]:
-            zs += plongements(reseau, r, n, debut=len(zs), cote=cote, tous=True)
+            zs += plongements(reseau, r, n, debut=len(zs), cote=cote, tous=True, phases=l["phases"])
     return zs, zs
 
 

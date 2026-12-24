@@ -196,3 +196,20 @@ def test_rattachement_coherent_avec_la_partition():
     e = optimiser(S, 3, 0.5)
     (f,), _ = rattacher(zs, ia, [(e, 0.5)])
     assert (f == e).mean() > 0.995
+
+
+def test_blocs_decales_restent_alignes_sur_les_cellules():
+    """Un réseau qui recopie un canal : la moyenne par bloc décalé doit revenir aux bonnes cellules."""
+    r = _raster()
+
+    class Copie(torch.nn.Module):
+        biais = torch.tensor(1.0)
+
+        def forward(self, rs):
+            return (torch.stack([x.x[:3] for x in rs]),)
+
+    seul = r.x[:3, r.masque > 0].T
+    fixes = torch.stack([z for z, _ in plongements(Copie(), r, 4, cote=20, tous=True)])
+    decales = torch.stack([z for z, _ in plongements(Copie(), r, 4, cote=20, tous=True, phases=True)])
+    ecart = lambda z: float((z.mean(0) - seul).pow(2).mean())
+    assert ecart(decales) < 0.9 * ecart(fixes)  # chaque cellule pèse plus dans sa propre moyenne que ses voisines

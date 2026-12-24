@@ -694,6 +694,24 @@ même un choix parfait reste loin de 0,90, et aucun moyen de choisir sans la vé
   des maillages, sur des modèles à part. Si la seconde règle est plus stable d'un réseau à l'autre, elle la remplacera pour
   toutes les versions, t09 compris.
 - **Budget** : 3,8 $.
+- **Commande** : `python modal_app.py u03 '{"minutes":90,"reserve":300,"eval_toutes":15,"depart":"t13","graine":21,"lr":0.0004,
+  "n_val":32,"n_regle":2,"rejeu":8,"regions":0.5,"photo":0.7,"p_recolore":0.25,"banque":"/vol/decors","part_banque":0.6,
+  "part_fine":0.2}' ''`, code au commit `d5e600e`, 5 975 pas.
+- **Point d'arrêt** : à 47 minutes, perte de 0,383 sur les maillages (t13 : 0,575 sur les mêmes scènes, u02 : 0,431). Poursuivi.
+- **Résultat en simulation** (32 scènes) : ARI de 0,832 sur les maillages contre 0,735 pour t13, et 0,953 contre 0,929 sur les
+  formes avec défauts de photo.
+- **Résultat sur le banc** (huit essais, regroupé, deux temps, décalage calé de 0,5) :
+
+  | Version | S | réalistes | banc | bol | `moka` | `sneakers` | `lego` | témoins |
+  |---|---|---|---|---|---|---|---|---|
+  | t13 | 0,714 | 0,734 | 0,882 | 0,812 | 0,882 | 0,403 | 0,359 | 0,923 |
+  | u03 | 0,724 | 0,754 | 0,876 | 0,829 | 0,816 | 0,343 | 0,528 | 0,923 |
+  | t13 et u03 (quatre essais chacun) | **0,727** | 0,765 | 0,865 | 0,823 | 0,906 | 0,278 | 0,529 | 0,923 |
+
+  En décision directe, u03 vaut 0,677. En pleine grille avec positions, il ne se cale qu'à 2,5 et vaut 0,435.
+- **Conclusion** : **critère passé** (0,724 pour 0,675), mais le gain dû à l'entraînement est petit : +0,010 à décision égale. Un gros
+  progrès sur la loi des maillages ne se transfère que faiblement. En mieux, S ne varie plus que de 0,005 entre les décalages
+  0,25 et 1,25 : le niveau n'est plus le problème. Prolonger cette loi sans rien changer n'est donc pas la priorité.
 
 ### E026. Loi d'échelle : trois tailles de réseau sur les mêmes scènes
 
@@ -806,6 +824,15 @@ même un choix parfait reste loin de 0,90, et aucun moyen de choisir sans la vé
 - **Conclusion** : **réfutée telle qu'écrite** (+0,003 en moyenne sur les trois réseaux, tirée en bas par u02), mais le défaut est réel et
   la correction reste : elle rend le rattachement conforme au critère de la partition et gagne 0,057 sur t13. Le rattachement
   fin d'E024, essayé une troisième fois ici avec t13, tombe à 0,587 (bol à 0,02). **E024 est abandonnée.**
+
+### E031. Blocs de cellules décalés d'un essai à l'autre
+
+- **Constat** : en lecture regroupée, les blocs tombent toujours au même endroit. Les bords et les pièces fines y perdent :
+  `s02c`, une bande de 6 pixels, vaut 0,54 à 0,89, et `moka_pot` plafonne à 0,86 avec K juste.
+- **Hypothèse** : décaler les blocs à chaque essai de symétrie donne à la moyenne une résolution plus fine qu'un bloc, à calcul
+  égal et sans changer la taille lue par le réseau.
+- **Réfutée si** : S ne gagne pas 0,01 en moyenne sur t13, u03 et leur moyenne, ou si l'un d'eux perd plus de 0,01.
+- **Budget** : 0,2 $.
 
 ## Pièges relevés
 

@@ -41,22 +41,24 @@ def fiables(raster):
 
 
 @torch.no_grad()
-def plongements(reseau, raster, essais=8, debut=0, cote=None, tous=False):
+def plongements(reseau, raster, essais=8, debut=0, cote=None, tous=False, phases=False):
     """Plongements sous plusieurs symétries et permutations de couleur : liste de (`z` [Nc, D], biais).
 
     `debut` : numéro du premier essai, pour que deux réseaux ne voient pas les mêmes symétries.
     `cote` : plus grand côté accepté, en cellules. Au-delà, les cellules sont regroupées, un essai sur deux, ou à tous
-    les essais avec `tous`.
+    les essais avec `tous`. `phases` : les blocs changent de place à chaque essai. Deux cellules voisines ne partagent alors
+    plus toujours le même bloc, et la moyenne des essais retrouve des bords plus fins (E031).
     """
     perms = [(0, 1, 2), (1, 2, 0), (2, 0, 1), (0, 2, 1), (2, 1, 0), (1, 0, 2)]
     H, W = raster.masque.shape
     sorties = []
     f = max(1, -(-max(H, W) // cote)) if cote else 1
-    grossier = reduire(raster, f)
+    ordre = [(p % f, p // f) for p in np.random.default_rng(f).permutation(f * f)] if phases else [(0, 0)]
     for t in range(debut, debut + essais):
         k = (t * 3) % 8
         reduit = f > 1 and (tous or t % 2 == 0)
-        r = transformer(grossier if reduit else raster, k, perms[t % 6])
+        dy, dx = ordre[t % len(ordre)]
+        r = transformer(reduire(raster, f, dy, dx) if reduit else raster, k, perms[t % 6])
         with torch.autocast(r.x.device.type, dtype=torch.bfloat16, enabled=r.x.device.type == "cuda"):
             z = reseau([r])[0][0]
         z = z.float()
@@ -67,7 +69,7 @@ def plongements(reseau, raster, essais=8, debut=0, cote=None, tous=False):
         if k & 1:
             z = z.flip(-1)
         if reduit:
-            z = z.repeat_interleave(f, -2).repeat_interleave(f, -1)[:, :H, :W]
+            z = z.repeat_interleave(f, -2).repeat_interleave(f, -1)[:, dy:dy + H, dx:dx + W]
         sorties.append((z.reshape(z.shape[0], H * W)[:, raster.masque.flatten() > 0].T, reseau.biais.detach()))
     return sorties
 

@@ -64,13 +64,16 @@ def _raster(lot, canaux, relief, log_rgb):
     return Rasters(x, r, m, mp, q)
 
 
-def reduire(r, f):
-    """Regroupe les cellules par blocs de `f` x `f`, en moyenne sur l'objet. Le relief garde sa résolution."""
+def reduire(r, f, dy=0, dx=0):
+    """Regroupe les cellules par blocs de `f` x `f`, en moyenne sur l'objet. Le relief garde sa résolution.
+
+    `dy`, `dx` : décalage des blocs, de 0 à `f` - 1 cellules (E031).
+    """
     if f == 1:
         return r
     H, W = r.masque.shape
-    h, w = (-(-n // (4 * f)) * 4 * f for n in (H, W))
-    bord = lambda t, k: F.pad(t, (0, (w - W) * k, 0, (h - H) * k))
+    h, w = (-(-(n + d) // (4 * f)) * 4 * f for n, d in ((H, dy), (W, dx)))
+    bord = lambda t, k: F.pad(t, (dx * k, (w - W - dx) * k, dy * k, (h - H - dy) * k))
     m = bord(r.masque, 1)[None, None]
     s = F.avg_pool2d(m, f)
     x = F.avg_pool2d(bord(r.x, 1)[None] * m, f) / s.clamp_min(1e-6)
