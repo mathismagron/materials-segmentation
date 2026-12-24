@@ -131,9 +131,10 @@ class Traces:
 class Simulees:
     """Scènes du simulateur, calculées à la volée. Une seule vue de référence, déjà à 176 cellules."""
 
-    def __init__(self, alea, dev, banque, part_banque, reserve, graine, photo, p_recolore):
+    def __init__(self, alea, dev, banque, part_banque, reserve, graine, photo, p_recolore, part_fine=0.0):
         self.alea, self.dev, self.photo, self.p_recolore = alea, dev, photo, p_recolore
-        self.fond, self.part = (Banque(banque, dev, "R176"), part_banque) if banque else (None, 0.0)
+        self.fond, self.part = (Banque(banque, dev, "R176"), part_banque) if banque and part_banque else (None, 0.0)
+        self.fin, self.part_fine = (Banque(banque, dev, "R176q4"), part_fine) if banque and part_fine else (None, 0.0)
         self.suivant = 2 * 10**6 + graine * 10**5
         self.decors = [creer_decor(self.suivant + i, dev, 176) for i in range(reserve)]
         self.suivant += reserve
@@ -146,7 +147,10 @@ class Simulees:
         if self.n % 24 == 0:
             self.decors[a.randrange(len(self.decors))] = creer_decor(self.suivant, dev, 176)
             self.suivant += 1
-        decor = self.fond.tirer(a) if self.fond and a.random() < self.part else a.choice(self.decors)
+        if self.fin and a.random() < self.part_fine:  # 3 ou 4 pixels de relief par côté de cellule, comme une photo d4 lue par blocs
+            decor = self.fin.tirer(a)
+        else:
+            decor = self.fond.tirer(a) if self.fond and a.random() < self.part else a.choice(self.decors)
         v, avec, g = a.choices(*VUES)[0], a.random() < self.photo, a.randrange(2**31)
         for essai in range(3):
             lot, _, e = habiller(decor, g + 7919 * essai, v, photo=avec, p_recolore=self.p_recolore)
@@ -215,7 +219,10 @@ def entrainer(a):
         sources.append(Traces(a.traces, alea, [float(x) for x in a.plan.split(",")], a.max_scenes)), parts.append(a.part_trace)
         noter(scenes_tracees=len(sources[0].scenes))
     if a.part_trace < 1:
-        sources.append(Simulees(alea, dev, a.banque, a.part_banque, a.reserve, a.graine, a.photo, a.p_recolore)), parts.append(1 - a.part_trace)
+        sources.append(Simulees(alea, dev, a.banque, a.part_banque, a.reserve, a.graine, a.photo, a.p_recolore, a.part_fine))
+        parts.append(1 - a.part_trace - a.part_rejeu)
+    if a.part_rejeu > 0:  # la loi que t13 avait apprise : formes simples, photo parfaite, recoloration fréquente
+        sources.append(Simulees(alea, dev, None, 0.0, a.reserve, a.graine + 50, 0.0, 0.5)), parts.append(a.part_rejeu)
     if not a.depart and not avant:  # de zéro : statistiques d'entrée lues sur quelques scènes
         x = torch.cat([c.r.x[:, c.r.masque > 0][:, ::7] for _ in range(48) for c in alea.choices(sources, parts)[0].tirer(dev)], 1)
         reseau.moyenne[:], reseau.ecart[:] = x.mean(1), x.std(1).clamp_min(0.05)
@@ -279,6 +286,8 @@ def entrainer(a):
             noter(pas=pas, perte=round(float(torch.stack(cumul).mean()), 4), lr=round(taux, 6), s_par_pas=round((time.time() - t0) / (pas - pas0), 3),
                   go=round(torch.cuda.max_memory_allocated() / 1e9, 1) if dev == "cuda" else 0)
             cumul = []
+        if pas in a.instantanes:
+            torch.save({"config": ema.config, "ema": ema.state_dict(), "pas": pas, "minutes": 0}, sortie / f"pas{pas}.pt")
         if time.time() - derniere > 60 * a.eval_toutes:
             derniere = time.time()
             sauver((time.time() - debut) / 60)
@@ -306,6 +315,9 @@ def options():
     p.add_argument("--banque", type=Path)
     p.add_argument("--part_banque", type=float, default=0.6)
     p.add_argument("--reserve", type=int, default=200)
+    p.add_argument("--part_rejeu", type=float, default=0.0, help="part des scènes tirées de l'ancienne loi, celle de t13")
+    p.add_argument("--part_fine", type=float, default=0.0)
+    p.add_argument("--instantanes", type=lambda x: [int(y) for y in x.split(",")], default=[])
     p.add_argument("--photo", type=float, default=0.7)
     p.add_argument("--p_recolore", type=float, default=0.25)
     p.add_argument("--eval_toutes", type=float, default=5.0)

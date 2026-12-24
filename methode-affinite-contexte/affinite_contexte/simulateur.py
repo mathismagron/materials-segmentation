@@ -343,7 +343,7 @@ def _materiau(alea, tissu=False, propre=False):
     # Micro-relief : genre, période (mm), pente quadratique moyenne
     m["relief"] = _relief(alea) if alea.random() < (0.85 if tissu else 0.3 if m["metal"] else 0.5 if r > 0.35 else 0.35) else None
     m["grain"] = math.exp(alea.uniform(math.log(0.01), math.log(0.1))) if alea.random() < (0.5 if m["metal"] else 0.15) else 0.0
-    m["usure"] = alea.uniform(0.1, 1.0 if m["metal"] else 0.6) if alea.random() < (0.7 if m["metal"] else 0.45) else 0.0
+    m["usure"] = alea.uniform(0.1, 1.0) if alea.random() < (0.7 if m["metal"] else 0.45) else 0.0
     m["finition"] = alea.uniform(0.1, 0.45) if m["metal"] and alea.random() < 0.5 else 0.0  # poli différent selon la pièce
     if propre:
         m.update(usure=0.0, grain=0.0, finition=0.0, enveloppe=0.0)
@@ -687,6 +687,29 @@ def tirer_matieres(decor, alea, g, graine, palette_autre=None, par_piece=False):
                            couleurs=len(palette))
 
 
+def _par_cellule_moyenne(x, lot):
+    n = len(lot.grille)
+    return x.new_zeros(n).index_add_(0, lot.cellule, x) / torch.bincount(lot.cellule, minlength=n).clamp_min(1)
+
+
+def _courbure(lot):
+    """Variance de pente due à la courbure de la forme dans un pixel : sur un petit rayon, la normale tourne et le reflet s'élargit (E052)."""
+    h, w = lot.H * lot.q, lot.W * lot.q
+    carte, m = lot.Ng.new_zeros(3, h * w), lot.Ng.new_zeros(h * w)
+    carte[:, lot.px], m[lot.px] = lot.Ng.T, 1
+    carte, m = carte.view(3, h, w), m.view(h, w)
+    total = torch.zeros_like(m)
+    for axe in (0, 1):
+        ecart, nombre = torch.zeros_like(m), torch.zeros_like(m)
+        for pas in (1, -1):
+            v, mv = torch.roll(carte, pas, axe + 1), torch.roll(m, pas, axe) * m
+            d = ((v - carte) ** 2).sum(0)
+            ici = mv * (d < 0.25)  # au-delà de 29 degrés d'un pixel à l'autre : une arête, pas une courbure
+            ecart, nombre = ecart + d * ici, nombre + ici
+        total = total + ecart / nombre.clamp_min(1) / 12
+    return total.clamp(max=0.05).flatten()[lot.px]  # alpha^2 vaut deux fois la variance par axe, donc la somme des deux
+
+
 @torch.no_grad()
 def habiller(decor, graine, n_vues=None, palette_autre=None, photo=False, p_recolore=0.5):
     """Rend (Lot complet, étiquettes par pixel [Np], étiquettes par cellule [Nc]).
@@ -735,6 +758,10 @@ def habiller(decor, graine, n_vues=None, palette_autre=None, photo=False, p_reco
         lo, hi = h.quantile(0.02) if len(h) < 1e6 else h.min(), h.quantile(0.98) if len(h) < 1e6 else h.max()
         cavite[i] = 1 - mats[k]["relief"][3] * ((hi - h) / (hi - lo).clamp_min(1e-6)).clamp(0, 1)
         var_pente[e_c == k] = mats[k]["relief"][2] ** 2
+
+    courbe = _courbure(lot)
+    var_px = var_px + courbe
+    var_pente = var_pente + _par_cellule_moyenne(courbe, lot) * (lot.q**2 + 1)
 
     grains = torch.tensor([m["grain"] for m in mats], device=dev)[e_px]  # fonte, sablage : pentes au hasard par pixel
     if bool((grains > 0).any()):

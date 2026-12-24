@@ -1489,6 +1489,12 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
   si elle passe.
 - **Budget** : 1 h de GPU pour les rendus, 1 h pour le bras.
 
+- **Résultat** (T3, 1 261 puis 1 690 scènes, 3 000 pas, notes 42 et 43) : S_synth de 0,665 et 0,676 en lectures actuelle et E045. Bol à 0,131 et log-cote dedans-dehors de **+2,23**, pire que T1. `rock` pose 40
+  coupé, comme avec S1 et T1. Contrôle tracé : 0,762 sur 174 lectures.
+- **Conclusion** : **réfutée**. Montrer des récipients à deux matières ne suffit pas. Deux causes mesurées ou plausibles viennent des critiques du cycle 2 : ces bras sont lus « dans le creux », car après une remontée
+  du taux la perte ne repasse sous son départ qu'après 3 000 à 8 000 pas (douze journaux relus), et leur rejeu ne contient que 3,6 % de la loi de t13. Suite en E053. La famille « loi tracée, affinage
+  court » a deux échecs : elle est fermée sous cette forme.
+
 ### E051. Moyenner des réseaux affinés sur des lois différentes
 
 - **Essai exploratoire, sans critère écrit d'avance** : t13, T1 et S1, log-cotes moyennées niveau par niveau, lecture E045 (note 40).
@@ -1501,6 +1507,29 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
 - **Ce que cela change face à E011, E019 et E033** : ces moyennes réunissaient des réseaux de la même loi, ou des poids. Ici les lois diffèrent, et les erreurs aussi. Tout monte sauf le bol.
 - **Critère fixé maintenant, avant T3 et M3** : la moyenne de t13, S1 et des deux nouveaux réseaux tracés est candidate si S_synth dépasse 0,879 **et** `dev2` dépasse 0,799. Sinon elle est réfutée. Une seule
   composition est notée.
+
+### E052. Trois défauts de nos propres scènes, trouvés sur la théière de `dev2`
+
+- **Constat** (agents du cycle 2, doubles en une seule matière lus par t13, `scratchpad/cas` et `scratchpad/preuve2`). `d02` est en émail partout, et toutes nos versions en coupent les pieds, les anneaux et le bouton. Trois
+  causes, chacune suffisante :
+  1. **Normales d'auteur.** Les modèles d'Objaverse portent des normales qui ne collent pas à leur géométrie : plus de 15 degrés d'écart sur 10 % de la surface en moyenne, sur 14 scènes tracées. Le défaut touche nos
+     scènes tracées, la banque du simulateur, `dev2` et un peu `s11`, pas le verdict gelé 2 (contrôlé par son agent). Log-cote corps contre pieds : +3,2 sans lui, -3,1 avec.
+  2. **Courbure.** Sur un petit rayon, la normale tourne à l'intérieur d'un pixel et le reflet s'élargit. Cycles le fait, notre simulateur non. Corps contre anneaux : +2,4 sans, -4,2 avec. Rien sur `moka_pot` ni `lego`.
+  3. **Usure des non-métaux** bridée à 0,6 dans la loi, contre 1 pour les métaux. La vraie usure de `d02` est au-dessus (écart type de 0,47 sur le logarithme de la rugosité, 0,30 au plus dans la loi).
+- **Corrections** : `accorder` dans `maillages.py` (un coin à plus de 25 degrés de sa face prend la normale de la face), `_courbure` dans `simulateur.py`, usure jusqu'à 1 pour tous. Banque refaite. Anciennes scènes
+  tracées à plus de 5 % de surface fausse écartées. `dev2` corrigé par la même règle (version 2), toutes les versions y sont renotées.
+- **Ce n'est pas un gain de méthode**, et aucun bras ne lui est réservé : ces corrections entrent dans la loi d'E053.
+
+### E053. Un entraînement long, sur trois lois à la fois
+
+- **Constat** : E047 et E050 affinent 3 000 pas et perdent ce que t13 savait. u03, 5 975 pas, l'avait gardé.
+- **Hypothèse** : plus long, avec un vrai rejeu, le réseau garde les acquis de t13 et prend ceux du tracé.
+- **Recette** : départ t13, 10 000 pas, taux 3e-4 en cosinus. Par pas : 50 % de scènes tracées (anciennes filtrées et nouvelles, E052), 25 % du simulateur corrigé avec vrais modèles, défauts de photo et 20 % de grilles
+  fines, 25 % de la loi exacte de t13 (formes simples, photo parfaite, 50 % de recoloration). Instantanés à 3 000 et 6 000 pas. Architecture : celle que retient E048.
+- **Témoin** : ses propres instantanés, et t13 dans la même lecture.
+- **Réfutée si** : à 10 000 pas, S_synth en lecture E045 reste sous 0,879, ou `dev2` version 2 ne dépasse pas t13 de 0,02, ou la log-cote moyenne du bol reste au-dessus de -1,0. Si l'un seul des deux scores passe, le résultat
+  compte comme partiel et le réseau entre dans la moyenne d'E051.
+- **Budget** : 3 à 4 h de GPU.
 
 ## Pièges relevés
 

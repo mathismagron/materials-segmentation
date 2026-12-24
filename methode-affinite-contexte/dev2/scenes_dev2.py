@@ -27,7 +27,7 @@ MODELES = json.loads((Path(__file__).parent / "modeles.json").read_text(encoding
 # Un seul rendu pour les 30 LED : sur la L40S, 2 à 3 fois plus rapide qu'une LED par rendu à 512 échantillons adaptatifs,
 # pour un bruit médian plus faible sur les diélectriques. Le métal et la cire en demandent plus, les objets noirs moins.
 REGLAGES = dict(blender="5.2", verite_par_tier=True, flou_brillant=1.0, ecretage_indirect=10.0)
-ECHANTILLONS = dict(d06_lanterne=16384, d07_montre=16384, d11_bougeoir=16384, d10_manette=4096, d12_jarre=4096)
+ECHANTILLONS = dict(d06_lanterne=16384, d07_montre=32768, d11_bougeoir=32768, d10_manette=4096, d12_jarre=4096)
 ECHANTILLONS_DEFAUT = 8192
 FACE_EN_L_AIR = np.array([[1.0, 0, 0], [0, 0, 1.0], [0, -1.0, 0]])  # la direction -y du modèle passe vers le haut
 BORD_RELIEF_MM = 1.0
@@ -125,17 +125,33 @@ def nettoyer(v, f, uv):
     return f[garde], uv[garde]
 
 
+def accorder(v, f, n, angle=25.0):
+    """Même règle que `accorder` dans `affinite_contexte/maillages.py`, recopiée car ce module demande torch : un coin dont la
+    normale s'écarte de sa face de plus de `angle` degrés prend celle de la face, sur un sommet dédoublé. Rend aussi
+    l'aire corrigée et l'aire totale."""
+    g = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
+    aire = np.linalg.norm(g, axis=1)
+    g = g / aire[:, None].clip(1e-20)
+    faux = np.abs((n[f] * g[:, None]).sum(2)) < np.cos(np.radians(angle))
+    i, j = np.nonzero(faux)
+    neufs, f = v[f[i, j]], f.copy()
+    f[i, j] = len(v) + np.arange(len(i))
+    return np.vstack([v, neufs]), f, np.vstack([n, g[i]]), np.array([(aire * faux.mean(1)).sum(), aire.sum()]) / 2
+
+
 def assembler(nom, piege, notes, pieces, matieres, base, haut, taille, azimut, rotation=np.eye(3)):
     """Scène posée sur le plateau à partir de couples (pièce, Peau) : mise à l'échelle, affinage, relief, étiquettes."""
     tout = np.vstack([p["v"] for p, _ in pieces]) @ rotation.T
     bas, etendue = tout.min(0), np.ptp(tout, axis=0)
     centre, echelle = np.r_[(bas + etendue / 2)[:2], bas[2]], taille / etendue.max()
     noms = [m.nom for m in matieres]
-    lots, decal = [], 0
+    lots, decal, corrige = [], 0, np.zeros(2)
     for p, peau in pieces:
         v, f, n, uv = souder_avec_normales((p["v"] @ rotation.T - centre) * echelle, p["f"], p["n"] @ rotation.T, p["uv"],
                                            tolerance=1e-3)
         f, uv = nettoyer(v, f, uv)
+        v, f, n, aires = accorder(v, f, n)  # les normales de l'auteur du modèle, avant qu'elles arrondissent la forme
+        corrige += aires
         v, f, n, uv = affiner(v, f, n, uv, peau.arete, peau.rond)
         exact = v
         if peau.relief:
@@ -143,6 +159,10 @@ def assembler(nom, piege, notes, pieces, matieres, base, haut, taille, azimut, r
             poids = relief.rampe(distance_au_bord(v, f, BORD_RELIEF_MM), BORD_RELIEF_MM)
             exact = v + (peau.relief(v, n, metrique) * poids)[:, None] * n
             n = relief.normales_sommets(exact, f)
+        ecart = len(v)
+        exact, fr, n, _ = accorder(exact, f, n)  # rien ne doit dépasser l'angle dans ce qui est rendu
+        v = np.vstack([v, v[f[fr >= ecart]]])
+        f = fr
         i = noms.index(peau.matiere)
         c = peau.couleur(v[f].mean(1)) if callable(peau.couleur) else np.tile(peau.couleur, (len(f), 1))
         if matieres[i].metal:
@@ -160,7 +180,8 @@ def assembler(nom, piege, notes, pieces, matieres, base, haut, taille, azimut, r
                  materiaux=matieres, normales_sommets=n @ tour.T @ np.stack([*repere(haut), haut]), uv_coin=uv,
                  rugosite_coin=rugosite if any(m.rugosite_variable for m in matieres) else None,
                  maillage_donne=(donne + ((monde - donne) @ haut).mean() * haut, f), variantes=variantes,
-                 variante_face=matiere, notes=[*notes, f"taille {taille:g} mm, azimut {azimut:g} degrés, {len(f)} faces"],
+                 variante_face=matiere, notes=[*notes, f"taille {taille:g} mm, azimut {azimut:g} degrés, {len(f)} faces",
+                               f"normales du modèle remises d'accord avec la forme sur {corrige[0] / corrige[1]:.1%} de l'aire"],
                  echantillons=ECHANTILLONS.get(nom, ECHANTILLONS_DEFAUT), **REGLAGES)
 
 
