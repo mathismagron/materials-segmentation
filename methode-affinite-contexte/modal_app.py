@@ -109,20 +109,24 @@ def choisir_modeles(n, graine):
 
 
 @app.function(image=image, cpu=8, memory=(8192, 32768), timeout=1800, volumes={"/vol": volume}, env={"PYTHONPATH": "/app"})
-def reunir_banque(R):
+def reunir_banque(taille):
     from affinite_contexte.maillages import reunir
 
-    n = reunir("/vol/decors", R)
+    n = reunir("/vol/decors", taille)
     volume.commit()
-    return R, n
+    return taille, n
 
 
 @app.local_entrypoint()
 def banque(n: int = 40, graine: int = 0, par_lot: int = 20, tailles: str = "176:2"):
-    """`tailles` : côté de grille et nombre de points de vue par modèle, par exemple 176:2,320:1."""
+    """`tailles` : côté de grille, pixels par cellule s'ils sont imposés, et points de vue par modèle (176:2,176q4:1)."""
     import json
 
-    t = tuple(tuple(map(int, x.split(":"))) for x in tailles.split(","))
+    t = []
+    for x in tailles.split(","):
+        cote, k = x.split(":")
+        R, _, q = cote.partition("q")
+        t.append((int(R), int(q) if q else None, int(k)))
     modeles = choisir_modeles.remote(n, graine)
     faits = {}
     for r in decors.map([modeles[i:i + par_lot] for i in range(0, n, par_lot)], kwargs={"tailles": t}, return_exceptions=True):
@@ -130,7 +134,7 @@ def banque(n: int = 40, graine: int = 0, par_lot: int = 20, tailles: str = "176:
     bons = {k: v for k, v in faits.items() if isinstance(v, int) and v}
     print(len(bons), "modèles utiles sur", n, "décors", sum(bons.values()))
     print("échecs", json.dumps([v for v in faits.values() if not isinstance(v, int)][:8]))
-    print("réunis", list(reunir_banque.map([x[0] for x in t])))
+    print("réunis", list(reunir_banque.map([f"R{R}" + (f"q{q}" if q else "") for R, q, _ in t])))
     Path("runs/banque").mkdir(parents=True, exist_ok=True)
     Path(f"runs/banque/modeles_{graine}_{n}.json").write_text(json.dumps(faits, indent=0), encoding="utf-8")
 

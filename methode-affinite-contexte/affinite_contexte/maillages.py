@@ -165,24 +165,28 @@ def a_part(nom):
     return nom.startswith("f")
 
 
-def reunir(dossier, R):
+def nom_taille(R, q=None):
+    return f"R{R}" + (f"q{q}" if q else "")
+
+
+def reunir(dossier, taille):
     """Un seul fichier pour tous les décors d'une taille : mille petits fichiers prennent plusieurs minutes à lire."""
     from concurrent.futures import ThreadPoolExecutor
 
-    chemins = sorted(Path(dossier).glob(f"R{R}/*.pt"))
+    chemins = sorted(Path(dossier).glob(f"{taille}/*.pt"))
     with ThreadPoolExecutor(32) as ex:
         lus = list(ex.map(lambda c: torch.load(c, map_location="cpu", weights_only=False), chemins))
-    torch.save({c.stem: d for c, d in zip(chemins, lus)}, Path(dossier) / f"R{R}.pt")
+    torch.save({c.stem: d for c, d in zip(chemins, lus)}, Path(dossier) / f"{taille}.pt")
     return len(lus)
 
 
 class Banque:
     """Décors gardés, chargés en mémoire vive et envoyés sur le GPU à la demande."""
 
-    def __init__(self, dossier, dev, R, controle=False):
-        lus = torch.load(Path(dossier) / f"R{R}.pt", map_location="cpu", weights_only=False)
+    def __init__(self, dossier, dev, taille, controle=False):
+        lus = torch.load(Path(dossier) / f"{taille}.pt", map_location="cpu", weights_only=False)
         self.decors, self.dev = [d for n, d in sorted(lus.items()) if a_part(n) == controle], dev
-        assert self.decors, f"aucun décor dans {dossier}/R{R}.pt"
+        assert self.decors, f"aucun décor dans {dossier}/{taille}.pt"
 
     def tirer(self, alea):
         return deballer(alea.choice(self.decors), self.dev)
@@ -204,20 +208,20 @@ def choisir(n, graine=0):
     return sorted(pris.items())
 
 
-def fabriquer(uid, chemin_glb, sortie, tailles=((176, 2),)):
-    """Écrit les décors d'un modèle : `tailles` donne le nombre de points de vue par côté de grille. Rend leur nombre."""
-    alea = random.Random(uid)
+def fabriquer(uid, chemin_glb, sortie, tailles=((176, None, 2),)):
+    """Écrit les décors d'un modèle. `tailles` : (côté de grille, pixels par cellule ou None, nombre de points de vue)."""
     faits = 0
-    for R, n in tailles:
+    for R, q, n in tailles:
+        alea = random.Random(f"{uid} {R} {q}")
         for k in range(n):
             v, f, nn, piece = lire_glb(chemin_glb, alea)
             if not 200 <= len(f) <= 1_500_000 or not np.isfinite(v).all():
                 return faits
             forme = FormeMaille(v, f, nn, piece, alea)
-            decor = creer_decor(alea.randrange(2**31), "cpu", R, forme_fixe=forme, essais_max=4)
+            decor = creer_decor(alea.randrange(2**31), "cpu", R, forme_fixe=forme, essais_max=4, q_fixe=q)
             if decor is None or not decor.lum[:, 0].any():
                 continue
-            d = Path(sortie) / f"R{R}"
+            d = Path(sortie) / nom_taille(R, q)
             d.mkdir(parents=True, exist_ok=True)
             torch.save(emballer(decor), d / f"{uid}_{k}.pt")
             faits += 1

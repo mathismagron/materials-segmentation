@@ -77,9 +77,9 @@ def _dispositif(alea, g, dev, dist, leds_max):
 
 
 @torch.no_grad()
-def creer_decor(graine, dev="cpu", R=176, n_vues=8, leds_max=36, secondaires=24, forme_fixe=None, essais_max=10**6):
+def creer_decor(graine, dev="cpu", R=176, n_vues=8, leds_max=36, secondaires=24, forme_fixe=None, essais_max=10**6, q_fixe=None):
     """`forme_fixe` : une forme déjà construite (`maillages.py`) au lieu d'une forme tirée au hasard. None si elle ne se
-    cadre pas en `essais_max` tirages."""
+    cadre pas en `essais_max` tirages. `q_fixe` : pixels de relief par côté de cellule (1 ou 2 au hasard sinon)."""
     alea = random.Random(graine)
     g = torch.Generator(dev).manual_seed(graine)
     for essai in range(essais_max + 1):
@@ -87,6 +87,7 @@ def creer_decor(graine, dev="cpu", R=176, n_vues=8, leds_max=36, secondaires=24,
             return None
         forme = forme_fixe or Forme(alea, g, dev)
         q = alea.choice([1, 1, 2, 2, 2])
+        q = q_fixe or q
         dist = alea.uniform(450, 1000) + forme.taille
         C = [dist * _direction(alea, dev, 8, 72)]
         ref = normer(C[0])

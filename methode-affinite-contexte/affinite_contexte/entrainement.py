@@ -127,7 +127,7 @@ def mesurer(reseaux, dev, banque=None, n=40, taille=176, essais=2, decalages=(0.
     maillages. Huit vues, 40 scènes par loi : assez pour classer deux réseaux, pas pour un écart de 0,01."""
     lois = {"ancienne": {}, "photo": dict(photo=True, p_recolore=0.0)}
     if banque:
-        lois["maillages"] = dict(photo=True, p_recolore=0.0, fond=Banque(banque, dev, taille, controle=True))
+        lois["maillages"] = dict(photo=True, p_recolore=0.0, fond=Banque(banque, dev, f"R{taille}", controle=True))
     sortie = {}
     for loi, options in lois.items():
         scenes = scenes_de_controle(7 * 10**6, n, dev, taille, (8,), **options)
@@ -165,14 +165,15 @@ def reprendre(reseau, poids):
 
 def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserve=300, depart=None, appareil=None,
               eval_toutes=5.0, config=None, n_val=60, n_regle=160, rejeu=0, regions=0.0, arret=None, photo=0.0,
-              p_recolore=0.5, banque=None, part_banque=0.5, grande=0, part_grande=0.0, lot_grand=2):
+              p_recolore=0.5, banque=None, part_banque=0.5, grande=0, part_grande=0.0, lot_grand=2,
+              part_fine=0.0):
     """Entraîne pendant `minutes` au total, en une ou plusieurs tâches : relancée, la même commande reprend son état.
 
     `rejeu` : scènes récentes revues à chaque pas, sous une autre symétrie. Une scène revue coûte moitié moins.
     `arret` : minutes de calcul au plus pour cette tâche. Rend le décalage réglé, ou None s'il reste à faire.
     `photo`, `p_recolore` : voir `scene`. `banque` : dossier de décors tirés de vrais maillages (`maillages.py`), pris dans
     une part `part_banque` des scènes. `grande` : côté d'une grille plus fine, lue dans une part `part_grande` des pas, avec
-    `lot_grand` scènes.
+    `lot_grand` scènes. `part_fine` : part des scènes vues à 3 ou 4 pixels de relief par côté de cellule.
     Lancé par `torchrun`, chaque GPU tire ses propres scènes et les gradients sont moyennés.
     """
     rang, monde = int(os.environ.get("RANK", 0)), int(os.environ.get("WORLD_SIZE", 1))
@@ -218,7 +219,10 @@ def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserv
     reseau.moyenne[:n] = x[:n].mean(1)
     reseau.ecart[:n] = x[:n].std(1).clamp_min(0.05)
     noter(etape="prêt", parametres=sum(p.numel() for p in reseau.parameters()), decors=len(decors))
-    fonds = {R: Banque(banque, dev, R) for R in {taille, *([grande] if part_grande else [])}} if banque else {}
+    fonds = {R: Banque(banque, dev, f"R{R}") for R in {taille, *([grande] if part_grande else [])}} if banque else {}
+    if banque and part_fine:
+        fonds["fin"] = Banque(banque, dev, f"R{taille}q4")
+    fins = [creer_decor(base + 6 * 10**6 + i, dev, taille, q_fixe=3 + i % 2) for i in range(reserve // 4)] if part_fine else []
     grands = [creer_decor(base + 5 * 10**6 + i, dev, grande) for i in range(reserve // 6)] if part_grande else []
     ema = copy.deepcopy(reseau).eval()
     decroit = [p for n, p in reseau.named_parameters() if p.ndim > 1]
@@ -263,9 +267,16 @@ def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserv
             x["lr"] = taux
         tic = chrono if pas - pas0 < 40 else muet
         fin = part_grande > 0 and alea.random() < part_grande
-        fond, tirage = fonds.get(grande if fin else taille), grands if fin else decors
-        neuves = [scene(fond.tirer(alea) if fond and alea.random() < part_banque else alea.choice(tirage),
-                        alea.randrange(2**31), alea, tic, photo, p_recolore) for _ in range(lot_grand if fin else lot)]
+
+        def decor_au_hasard():
+            dense = not fin and alea.random() < part_fine
+            fond = fonds.get("fin" if dense else grande if fin else taille)
+            if fond and alea.random() < part_banque:
+                return fond.tirer(alea)
+            return alea.choice(fins if dense else grands if fin else decors)
+
+        neuves = [scene(decor_au_hasard(), alea.randrange(2**31), alea, tic, photo, p_recolore)
+                  for _ in range(lot_grand if fin else lot)]
         vues = neuves + (alea.sample(recentes, rejeu) if not fin and len(recentes) >= 4 * rejeu else [])
         if rejeu and not fin:
             recentes.extend(neuves)
@@ -295,6 +306,8 @@ def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserv
         if pas % 3 == 0:  # renouvelle la réserve de décors en continu
             decors[alea.randrange(len(decors))] = creer_decor(suivant, dev, taille)
             suivant += 1
+            if fins and pas % 9 == 0:
+                fins[alea.randrange(len(fins))] = creer_decor(suivant + 6 * 10**6, dev, taille, q_fixe=3 + suivant % 2)
             if grands and pas % 12 == 0:
                 grands[alea.randrange(len(grands))] = creer_decor(suivant + 5 * 10**6, dev, grande)
         tic("decor")
@@ -375,5 +388,6 @@ if __name__ == "__main__":
     p.add_argument("--grande", type=int, default=0, help="côté d'une grille plus fine, lue dans une part des pas")
     p.add_argument("--part_grande", type=float, default=0.0)
     p.add_argument("--lot_grand", type=int, default=2)
+    p.add_argument("--part_fine", type=float, default=0.0, help="part des scènes à 3 ou 4 pixels par côté de cellule")
     p.add_argument("--depart", type=Path, help="poids d'un entraînement précédent, à prolonger")
     entrainer(**vars(p.parse_args()))
