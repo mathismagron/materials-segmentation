@@ -4,6 +4,7 @@ Niveaux : `entier` (objet ramené à 176 cellules au plus, la lecture actuelle),
 cellules prises dans la grille pleine, recouvertes de moitié). Deux cellules jamais vues dans la même tuile n'ont pas ce niveau.
 """
 
+from affinite_contexte.partition import _arbre
 from labo.commun import *
 from labo.relire import *
 

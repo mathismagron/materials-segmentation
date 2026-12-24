@@ -1230,6 +1230,21 @@ exclus), une sur quatre d'une forme simple, toutes avec les défauts d'une prise
   un mélange passe, il est noté une fois sur S, trois jeux d'essais : réfuté si le gain moyen reste sous 0,03 ou si S sans le bol ou sans `lego`
   baisse.
 - **Durée** : 20 minutes pour la simulation, 30 à 40 minutes par jeu d'essais sur le banc.
+- **Simulation** (`python -m labo.sim fabriquer 0 72`, `python -m labo.e041_sim lire 0` puis `juger 0`, 68 scènes de 352 cellules dont 21
+  homogènes, un homogène valant 1 s'il reste entier) :
+
+  | Mélange | tout, à 0 | 0,5 | 1,0 | 1,5 | plusieurs matières, à 0,5 | homogènes entiers, à 0,5 |
+  |---|---|---|---|---|---|---|
+  | 176 seul (actuelle) | 0,712 | 0,730 | 0,758 | 0,758 | 0,716 | 0,76 |
+  | 176 et gros | 0,737 | 0,758 | 0,757 | 0,735 | 0,693 | 0,90 |
+  | 176 et tuiles | 0,736 | 0,752 | 0,754 | 0,767 | **0,747** | 0,76 |
+  | **les trois** | 0,750 | **0,771** | 0,769 | 0,758 | 0,711 | 0,90 |
+
+  Par épaisseur vraie de la pièce (`python -m labo.echelle_sim 0`), les tuiles ordonnent mieux les paires à toutes les tailles : 0,62 contre 0,47
+  sous 4 cellules, 0,83 contre 0,76 de 4 à 8, 0,96 contre 0,96 au-delà de 32. Le niveau gros les ordonne moins bien (0,39 à 0,94), mais il garde
+  plus d'homogènes entiers.
+- **Choix fait en simulation, avant toute note sur le vrai banc** : les trois niveaux à poids égaux, décalage 0,5. Gain de 0,041, le critère de
+  0,02 passe. Réserve : ce gain vient de trois homogènes de plus restés entiers, pas des scènes à plusieurs matières.
 
 ### E042. Croire la tuile là où le bloc grossier mélange deux pièces
 
@@ -1246,6 +1261,11 @@ exclus), une sur quatre d'une forme simple, toutes avec les défauts d'une prise
 - **Réfutée si** : sur le banc simulé, la sélection ne fait pas au moins 0,01 de mieux que le meilleur mélange uniforme d'E041, au même décalage de
   0,5. Deux variantes seulement : `G` = entier, ou `G` = moyenne d'entier et gros.
 - **Durée** : 10 minutes, sur les lectures d'E041.
+- **Résultat** (`python -m labo.e041_sim juger 0`, décalage 0,5) : 0,740 avec le niveau entier, 0,771 avec entier et gros, contre 0,771 pour la
+  moyenne uniforme des trois niveaux.
+- **Conclusion** : **réfutée**. Choisir l'échelle cellule par cellule ne fait pas mieux que la moyenne. Les tuiles sont aussi bonnes que la lecture
+  entière sur les grandes pièces en simulation : il n'y a rien à y choisir. Le bol, que les tuiles perdent, est un échec que le simulateur
+  ne montre pas (S8).
 
 ## Pièges relevés
 
