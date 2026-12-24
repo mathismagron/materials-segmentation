@@ -1,6 +1,7 @@
 # Banc de synthèse : cahier des charges
 
-Écrit le 2026-12-13, mis à jour le 2026-12-19. Le code est dans `banc-synthese/`. Le savoir-faire Blender général
+Écrit le 2026-12-13, mis à jour le 2026-12-19 (scènes réalistes en d4, section « Scènes réalistes en d4 »). Le code
+est dans `banc-synthese/`. Le savoir-faire Blender général
 (réglages de Cycles, light groups, pièges) est dans `docs/generation-blender.md`, les conventions de MARTINE dans
 `docs/martine.md`, et le partage des archives sur Hugging Face dans `docs/donnees-partagees.md`.
 
@@ -95,8 +96,10 @@ synthetic/
 - `gt/gt.ply` est le maillage exact, sauf dans les variantes à géométrie dégradée (piège 8), où `verite/` garde
   l'exact.
 - Publication et téléchargement : les 12 scènes en d8 et leur vérité terrain (sans `verite/brut/`) sont archivées et
-  partagées sur le dépôt Hugging Face via le paquet `donnees/` (`docs/donnees-partagees.md`). Le rangement des cartes
-  par vue devra passer à `verite/<tier>/pose_KK/` lors d'un passage en d4, pour s'aligner sur les labels de MARTINE.
+  partagées sur le dépôt Hugging Face via le paquet `donnees/` (`docs/donnees-partagees.md`).
+- Rangement des cartes par vue : `verite/pose_KK/` pour les 12 scènes d8 déjà publiées, `verite/<tier>/pose_KK/` pour
+  les scènes réalistes, comme les labels de MARTINE (`scene.json` : `verite_par_tier`). `banc.commun.dossier_vue`
+  donne le bon dossier.
 
 ## Scènes
 
@@ -125,6 +128,186 @@ Les diélectriques ont un IOR de 1,5 (F0 = 0,04). Les métaux ont pour couleur d
 (cours SIGGRAPH 2013), non revérifiées en ligne. Une forme bosselée est un ellipsoïde déformé par 8 ondes lentes sur la
 sphère (amplitude 5 %), maillé en 81 920 triangles avant découpe. Les frontières de matériau sont des coupes exactes
 par des plans : aucune face n'est à cheval sur deux matériaux.
+
+## Scènes réalistes en d4
+
+Ajoutées le 2026-12-19 et complétées le 2026-12-20 sur la branche `feat/banc-scenes-realistes`. Elles complètent les
+scènes paramétriques par un vrai relief fin et cinq objets réels multi-matières, en d4 (2 392 × 1 594, environ
+0,25 mm par pixel sur l'objet). Code : `banc/scenes_realistes.py`, `banc/scenes_objets.py`, `banc/relief.py`,
+`banc/sources_3d.py`.
+
+### Décisions du 2026-12-19
+
+| Décision | Raison |
+|---|---|
+| Résolution d4 pour les scènes réalistes. Les caméras sont celles de `rock` en d8, passées en d4 : mêmes poses, taille doublée, point principal `2 pp + 0,5` | Relation vérifiée à l'identique sur les sfm.json de `lego` en d8 et en d4. Rien à télécharger |
+| Blender 5.2.6 LTS pour les scènes réalistes, 4.2.8 garde les 12 scènes d8. `scene.json` dit la version (`blender`), `rendre.py` refuse un autre Blender | Choix de l'utilisateur, pour le réalisme : rugosité diffuse d'Oren-Nayar (4.3), diffusion sous la surface plus juste (5.0 et 5.2), lus dans les notes de version de Cycles. Radiométrie et somme des LED identiques à 4.2.8 (mesuré, voir les contrôles) |
+| Relief fin en vrai déplacement géométrique, calculé une fois en numpy avant le rendu | Géométrie identique aux 84 poses, maillage exact exportable. Le manuel de Blender 4.2 signale des incohérences entre vues avec la subdivision adaptative |
+| Le maillage donné aux méthodes (`gt/gt.ply`) est le maillage sans relief, le maillage exact déplacé reste dans `verite/maillage_exact.ply`. Mêmes faces, donc mêmes étiquettes | P2 : un modèle 3D approximatif. Le relief ne se lit que dans les images |
+| Matériau = paramètres Principled constants + un générateur de relief. Seule la carte de hauteur des textures téléchargées sert, jamais leur couleur ni leur occlusion | Vérité exacte, pas d'ombrage cuit |
+| Sheen sur les tissus de `s10` | Choix de l'utilisateur : plus réaliste. Les scènes paramétriques gardent un Sheen nul |
+| Blanc des scènes réalistes : albédo 0,90 | La sphère mate de calibration de MARTINE vaut 0,96 à 0,98 avec l'exposition du banc (voir plus bas), les blancs de `sneakers` sont aussi clairs |
+| Rendu 1 LED à la fois avec échantillonnage adaptatif (option C+ adaptative, 2026-12-20) pour les scènes réalistes en d4 : plancher de 256 échantillons/LED, plafond de 4 096 échantillons/LED, seuil adaptatif `0,005`, `use_persistent_data = True`, `filter_glossy = 1,0`, `sample_clamp_indirect = 10,0`, `sample_clamp_direct = 0,0`, sans débruitage | En light groups à 16 384 échantillons, l'arbre des 30 LED sous-échantillonne les LED secondaires dans les reflets métalliques concaves (`s12_montre`, `q90` à 3,83 fois le bruit capteur, `q99` à 42,75). En 1 LED à la fois (`filter_glossy = 1,0`, `clamp_indirect = 10`), le `q90` tombe à 1,23 à 512 éch./LED, puis l'échantillonnage adaptatif (`256..4096`, seuil `0,005`) concentre les rayons supplémentaires sur les seuls reflets brillants et fait tomber le `q99` de 19,48 à 7,43 (5,7 fois moins qu'à l'origine) sans aucun biais sur l'éclairage direct, pour 92 s/pose sur L40S (`s12_montre`) |
+| Rendus d'essai sur Modal (1 à 3 poses), rendus complets sur Vulcan | Crédits Modal limités. `modal_rendre.py` refuse plus de 3 poses pour une scène réaliste |
+
+### Dispositif en d4
+
+- Caméras : `banc.commun.cameras_banc("d4")`. Marge de fond de MARTINE en d4 : 37 px.
+- Bruit de capteur en d4 : pas d'images de `rock` en d4 sur le disque. Le rapport d4 / d8 de `a`, `b` et du décalage
+  noir est mesuré sur `lego`, présent aux deux résolutions, puis appliqué aux valeurs de `rock` en d8
+  (`uv run python -m banc.mesurer_martine --bruit-tier d4 --objet lego`, écrit `bruit_par_tier` dans
+  `reglages_martine.json`). Rapports mesurés le 2026-12-19 : `a` × 2,3, 2,3 et 2,0, `b` × 1,36, 1,31 et 1,29, décalage
+  × 0,92. En bruit indépendant, on attendrait × 4 : le bruit de MARTINE est corrélé entre pixels voisins.
+- Exposition vérifiée le 2026-12-19 sur la sphère mate de calibration (géométrie connue, même exposition et même
+  balance des blancs que `rock` et `sneakers`, 7 vues × 30 LED) : albédo 0,96, 0,98 et 0,98 avec `k` = 3,729 et la
+  couleur des LED du banc. Les trois canaux égaux confirment la couleur des LED déduite du plateau. `k` ne peut pas
+  être plus bas (la sphère dépasserait 1). Il peut être plus haut d'environ 15 % si la sphère est un blanc à 0,85,
+  ce qui n'est pas vérifiable. `k` est gardé.
+- Teinte : sur la maille blanche de `sneakers`, les images brutes donnent R/V = 1,22 et B/V = 0,71, la couleur des LED
+  du banc 1,23 et 0,71.
+
+### Relief fin (`banc/relief.py`)
+
+- Subdivision conforme (chaque face en 4, milieux partagés) avec tessellation de Phong (Boubekeur et Alexa 2008) :
+  la surface s'arrondit au lieu de garder les facettes du modèle. Les UV sont gardées par coin de face.
+- Hauteur par sommet, déplacement selon la normale lissée, relief ramené à zéro sur 0,5 à 1 mm près des bords ouverts
+  et des frontières de secteurs (pas de fissure).
+- Toile procédurale (armure unie, fils elliptiques, ondulation dessus-dessous), relief isotrope de même spectre radial
+  (phases au hasard), cartes de hauteur EXR de Poly Haven remises à l'échelle métrique par l'échelle des UV du modèle.
+
+### `s09_relief`
+
+Galet de révolution de 140 × 140 × 90 mm, flanc en 5 secteurs de 72 degrés (a, b, c, e, d), dessus, dessous et congés
+en (a). Même blanc partout, même rugosité de base (0,65, rugosité diffuse 0,5) pour a, b, c, d.
+
+| Secteur | Contenu | Étiquette |
+|---|---|---|
+| a | caoutchouc mat lisse | 1 |
+| b | toile en vrai déplacement, fils espacés de 1 mm, 0,35 mm crête à creux | 2 |
+| c | relief isotrope de même spectre radial et même pente quadratique moyenne que b (0,67 mesuré) | 3 |
+| d | rayures imprimées sur le caoutchouc de a : de la couleur seulement | 1 |
+| e | mêmes rayures sur un satiné (rugosité 0,35) | 4 |
+
+8 millions de faces (maillage du flanc au pas de 0,1 mm). Poses qui montrent bien les secteurs : 18 (d et e), 74 (b et
+c), 70.
+
+### `s10_sneaker`
+
+Modèle « BlueHills » de tr3vix (https://sketchfab.com/3d-models/bluehills-9b2d0dcb628e4457a709d52817eda679, CC BY 4.0),
+pris dans Objaverse 1.0 sans compte (`uv run python -m banc.sources_3d`, empreinte SHA-256 figée, licence et
+attribution écrites à côté du fichier, sous `MATERIALS_SEG_DATA/sources/`). Matériaux d'origine remplacés.
+Mis à 300 mm de long et posé comme la vraie `sneakers` de MARTINE : les poses de MARTINE sont les mêmes d'un objet à
+l'autre (similitude entre les centres des caméras de `sneakers` et de `rock` : résidu médian 3 mm, orientations à
+1,4 degré près, mesuré le 2026-12-19), si bien que la pose k du banc se compare à la pose k de `sneakers`.
+
+| # | Matériau | Pièces du modèle | Couleur | Rugosité et relief |
+|---|---|---|---|---|
+| 1 | cuir lisse | panneaux de l'empeigne, renforts, disque du smiley | blanc, renforts verts et jaunes | 0,45, grain `leather_white` 0,12 mm |
+| 2 | caoutchouc de semelle | flanc de semelle, semelle extérieure | blanc, gris foncé | 0,6, rugosité diffuse 0,5, diffusion sous la surface (0,3 mm) |
+| 3 | nylon tissé | languette | blanc | 0,45, toile de 0,6 mm, Sheen 0,3 |
+| 4 | textile de doublure | doublure, semelle intérieure | jaune pâle | 0,8, maille `cotton_jersey`, Sheen 0,5 |
+| 5 | fil polyester | lacets, coutures | blanc | 0,55, tresse `bi_stretch` 0,3 mm sur les lacets, Sheen 0,4 |
+| 6 | plastique noir | yeux et bouche du smiley | noir | 0,3 |
+
+Pièges : cuir, caoutchouc et nylon du même blanc (trois matériaux), un même cuir en trois couleurs, un même caoutchouc
+en deux couleurs, une matière noire très minoritaire. 19 millions de faces.
+
+### Objets multi-matières `s11` à `s14` (2026-12-20)
+
+Quatre objets réels issus de modèles 3D à **slots matériaux déjà séparés par pièce** (Objaverse 1.0 / Sketchfab et
+Khronos `glTF-Sample-Assets`, tous sous licence CC BY 4.0, téléchargés par `uv run python -m banc.sources_3d` avec
+empreinte SHA-256 figée et fichier `.licence.json`). Comme sur `s10_sneaker`, chaque slot correspond à une seule
+matière physique, sans seuillage de texture ni retouche manuelle, ce qui garantit des frontières géométriques exactes.
+Les modèles Poly Haven à atlas unique (plusieurs matières fondues dans une même texture) ont été écartés pour cette
+raison.
+
+Au rendu (`blender/rendre.py`, fonction `materiau_texture`), chaque matériau garde une métallicité strictement
+constante et une rugosité bornée dans une plage propre (`plage_rugosite`, autorisée par Q15). Les couleurs imprimées
+(cadran de montre, décors du moulin à café) et les cartes de normales utiles (fibre de carbone, grain moulé du
+Polaroid, bois et laiton du moulin) sont conservées, enrichies d'une usure 3D procédurale en coordonnées objet
+(traces de manipulation, micro-rayures, léger lustrage des arêtes et fine poussière de creux via la courbure
+`Pointiness`, sans rayon secondaire ni ombrage directionnel cuit). Les passes AOV `albedo` et `rugosite` lisent
+directement les entrées évaluées du Principled BSDF.
+
+| Scène | Modèle et source (CC BY 4.0) | Faces | Matériaux (étiquettes 1 à K) | Pièges principaux |
+|---|---|---|---|---|
+| `s11_camera_cinema` | « 1930's Movie Camera » (Objaverse `9310aa5c...`) | 154 448 | `acier_vieilli`, `bakelite`, `bois_poignee`, `metal_noir`, `verre_optique` | Bakélite en deux couleurs (sombre et crème), acier clair contre métal noir (Q14), verre optique |
+| `s12_montre` | « ChronographWatch » (Khronos `glTF-Sample-Assets`) | 100 002 | `acier`, `cadran`, `caoutchouc_noir`, `fibre_carbone`, `or_brosse`, `verre` | Fibre de carbone noire contre caoutchouc noir, acier contre or brossé (Q14), cadran et aiguilles sous verre plat |
+| `s13_moulin_cafe` | « Coffee Grinder, PBR » (Objaverse `2aff2683...`) | 76 645 | `acier_sombre`, `bois_verni`, `laiton`, `plastique_brillant` | Bois verni décoré à motif doré contre vrai laiton, deux métaux (laiton contre acier sombre), 4 jeux PBR séparés |
+| `s14_polaroid` | « Polaroid Camera » (Objaverse `920ad62f...`) | 271 187 | `chrome`, `plastique_brillant_noir`, `plastique_mat_noir`, `plastique_satine`, `verre` | Même plastique satiné en 8 couleurs (P1), deux plastiques noirs de même couleur (mat grainé contre brillant lisse), fenêtres en verre |
+
+### `s15_tore_croisement` (2026-12-20)
+
+Tore réaliste posé à plat (grand rayon 65 mm, petit rayon 25 mm, diamètre 180 mm, hauteur 50 mm, 2 160 000 faces) qui
+reprend en d4 le piège de croisement 3 matériaux × 3 couleurs (`PROJET.md`) :
+
+- 3 secteurs de 120 degrés autour de l'anneau donnent les 3 matériaux, bien distincts :
+  1. `vernis_brillant` (rugosité `[0,06, 0,11]`, reflets nets des 30 LED)
+  2. `plastique_satine` (rugosité `[0,33, 0,43]`, léger grain moulé)
+  3. `tissu_mat_tisse` (rugosité `[0,76, 0,88]`, rugosité diffuse 0,60, Sheen 0,40, toile en vrai déplacement
+     géométrique de période 1,4 mm et hauteur 0,28 mm, ramené à zéro aux frontières sur 1,5 mm)
+- Les 2 moitiés extérieur et intérieur de l'anneau (séparées le long de la crête supérieure pour rester également
+  visibles aux élévations de MARTINE, 20° à 70°) donnent 3 couleurs réalistes (brique, bleu pétrole, ivoire) par
+  `couleur = (matériau + moitié) mod 3`. Chaque matériau porte exactement 2 couleurs, et chaque couleur apparaît sur
+  exactement 2 matériaux. Le maillage lisse sans relief est donné dans `gt/gt.ply`.
+
+### Cas particulier du verre : `materiau_sous_verre.png`
+
+Pour les scènes qui contiennent du verre (`s11_camera_cinema`, `s12_montre`, `s14_polaroid`), `banc.finaliser` écrit
+une seconde carte par pose, `materiau_sous_verre.png`, à côté de `materiau.png`. Elle vaut `materiau.png` hors verre,
+et le premier matériau non vitré rencontré le long du rayon droit caméra sur les pixels de verre (`0` si aucune
+surface opaque ne se trouve derrière).
+
+Points délicats à garder en tête lors de l'évaluation sur ces scènes :
+
+- **Superposition optique.** Sur un pixel de verre, l'image sous LED mélange le reflet spéculaire du verre (Fresnel) et
+  la lumière transmise par le matériau derrière (cadran, aiguilles, intérieur d'objectif). Ni `materiau.png` (surface
+  externe = verre) ni `materiau_sous_verre.png` (matériau opaque derrière) ne décrit seul tout le signal optique : les
+  deux cartes servent selon que l'on évalue la détection de la surface vitrée ou celle des matériaux visibles à travers.
+- **Approximation sans réfraction.** `materiau_sous_verre.png` est calculée par lancer de rayon en ligne droite après
+  retrait des faces de verre. Sur une vitre fine et plane (`s12_montre`, fenêtres plates de `s14_polaroid`), le décalage
+  est négligeable. Sur une lentille courbe ou épaisse (`verre_optique` de `s11_camera_cinema`, objectif de
+  `s14_polaroid`), le rayon réfracté par Cycles est dévié et le point vu à travers la lentille peut être légèrement
+  décalé par rapport à la projection droite.
+- **Ombres à travers les vitres fines.** Avec des LED ponctuelles, un verre purement réfractant bloquerait la lumière
+  directe dans Cycles. Les verres fins (`ombre_transparente = True`) laissent passer les rayons d'ombre avec une
+  transmission constante (0,92 à 0,94), ce qui ignore la déviation de l'éclairage direct à travers la vitre.
+- **Fond derrière le verre.** Si un rayon de verre ne rencontre aucune face opaque derrière lui (par exemple à travers
+  un viseur traversant), `materiau_sous_verre.png` vaut `0` (fond), tandis que `materiau.png` garde l'identifiant du
+  verre.
+
+### Contrôles des essais (Modal, L40S, 4 096 échantillons)
+
+| Contrôle | `s09_relief` (poses 18, 74) | `s10_sneaker` (poses 8, 70) | `s11_camera_cinema` (pose 40) | `s12_montre` (pose 40) | `s13_moulin_cafe` (pose 40) | `s14_polaroid` (pose 40) | `s15_tore_croisement` (pose 40) |
+|---|---|---|---|---|---|---|---|
+| Somme des 30 LED (q99) | 4,6e-4 | 4,6e-4 | 4,6e-4 | 4,8e-4 | 4,7e-4 | 4,6e-4 | 4,5e-4 |
+| IoU de la silhouette | 0,9996 | 0,9995 | 0,9994 | 0,9995 | 0,9998 | 0,9996 | 0,9995 |
+| Décalage max du centre | 0,0014 px | 0,0033 px | 0,0005 px | 0,0016 px | 0,0022 px | 0,0019 px | 0,0022 px |
+| Matériau juste, pixels purs | 100,00 % | 99,99 % | 100,00 % | 100,00 % | 100,00 % | 100,00 % | 100,00 % |
+| Temps par pose sur L40S (4 096 éch.) | 19 s | 30 s | 24 s | 19 s | 23 s | 22 s | 24 s |
+
+Radiométrie avec Blender 5.2.6 (`s00_sphere_mate`, pose 40) : rapport rendu sur formule 1,0018, comme en 4.2.8.
+En mode 1 LED à la fois avec échantillonnage adaptatif (256 à 4 096 échantillons par LED, seuil 0,005,
+`filter_glossy = 1,0`, `sample_clamp_indirect = 10,0`), une pose de `s12_montre` prend 92 s sur L40S (`somme` q99 =
+4,4e-4, bruit MC / capteur `q50` = 0,24, `q90` = 1,20, `q99` = 7,43 contre 42,75 en 30 LED à 16 384 échantillons et
+19,48 en C+ fixe à 512 échantillons/LED). Sur Vulcan, compter environ 2 h de GPU pour `s12_montre` (environ 32 min par
+tâche de 21 poses pour une limite SLURM de 3 h), et environ 1,5 à 3 h par scène selon la géométrie, chaque scène étant
+découpée en 4 tâches parallèles de 21 poses.
+
+### Rendre sur Vulcan
+
+Sur le PC, depuis `banc-synthese/` : `uv run python -m banc.preparer <scene>` pour chaque scène, puis
+`uv run python -m banc.paquet s09_relief s10_sneaker s11_camera_cinema s12_montre s13_moulin_cafe s14_polaroid s15_tore_croisement`. L'archive `synthetic/cluster/banc.tar` contient le code, les
+scripts, les scènes préparées et ce que lit la finalisation. Sur le cluster, depuis le dossier extrait :
+
+```
+bash code/cluster/installer.sh                          # nœud de connexion : Blender 5.2.6 portable, uv, jeton HF
+nohup bash code/cluster/lancer.sh > lancer.log 2>&1 &   # essai d'une pose, rendus, finalisation, publication HF
+```
+
+`lancer.sh` attend la fin des tâches sur le nœud de connexion (une vérification toutes les 5 minutes), puis publie
+`commun`, `d4` et `verite` de chaque scène sur le dépôt Hugging Face. Les scènes réalistes sont rendues en 4 tâches
+de 21 poses (`--morceaux`).
 
 ## Vérifications
 
@@ -165,12 +348,11 @@ Le contrôle `lecteur` demande le `mesures.py` de la méthode « ajustement phys
 
 ### Sur le cluster Vulcan
 
-`uv run python -m banc.paquet` écrit `synthetic/cluster/banc.tar` : `rendre.py`, le script SLURM
-`cluster/rendre.sbatch` (une scène par tâche d'un tableau, une L40S chacune, compte `aip-hervete`), la liste des
-scènes et leurs `scene.json` et `geometrie.npz`. Sur le cluster, depuis le dossier extrait :
-`mkdir -p journaux && sbatch rendre.sbatch`. Chaque tâche laisse `<scene>.tar` (le dossier `brut/`) et un journal
-avec le nœud, le GPU et la durée. On rapatrie les archives dans `synthetic/cluster/`, on les extrait dans
-`<scene>/verite/`, puis `banc.finaliser` et `banc.verifier` sur le PC.
+Les 12 scènes d8 ont été rendues le 2026-12-13 avec une première version de `banc.paquet` : une scène par tâche,
+archives du dossier `brut/` rapatriées, puis finalisation sur le PC. Depuis le 2026-12-19, tout se fait sur place,
+publication comprise (section « Rendre sur Vulcan » des scènes réalistes). `taches.txt` dit pour chaque tâche GPU la
+scène, les poses et la version de Blender (le module `blender/4.2.8` pour les scènes d8, le Blender 5.2.6 portable
+installé par `installer.sh` pour les scènes réalistes).
 
 ## Réglages tirés de MARTINE
 
@@ -261,6 +443,10 @@ Mesuré ou supposé le 2026-12-13. Une méthode qui réussit sur le banc peut é
   (relief de `rock` à 2 px).
 - **Plateau** : disque mat et gris de 350 mm, ajusté sur les images noires de `rock`. Le vrai plateau n'a pas été
   regardé de près.
+- **Scènes réalistes (2026-12-19)** : le bruit de capteur en d4 reste indépendant d'un pixel à l'autre, alors que celui
+  de MARTINE est corrélé (dématriçage puis réduction). Les reliefs sont des cartes ou des motifs procéduraux plaqués
+  sur les UV du modèle : leur motif saute aux coutures d'UV. Les matériaux de `s10` sont des modèles physiques à
+  paramètres constants, sans usure ni salissure.
 
 ## Décisions qui attendent le groupe
 
@@ -272,6 +458,8 @@ Mesuré ou supposé le 2026-12-13. Une méthode qui réussit sur le banc peut é
 
 ## Points encore à valider pour le socle
 
+- `PROJET.md`, « Contraintes et outils » : Blender 5.2.6 pour les scènes réalistes (décision du 2026-12-19), en plus
+  de 4.2.8.
 - `PROJET.md`, Q6 : échéance du BE (2027-01-26 évoqué le 2026-12-13, à confirmer avec les encadrants).
 - `PROJET.md`, Q5 : temps de rendu mesuré sur une L40S (Modal), à comparer avec une L40S sur Vulcan.
 - `PROJET.md`, « Contraintes et outils » : préciser si Modal reste utilisé en complément du cluster Vulcan.

@@ -16,7 +16,7 @@ from scipy.optimize import least_squares
 from trimesh.ray.ray_pyembree import RayMeshIntersector
 
 from banc.commun import (MARGE_FOND_PX, N_LED, OBJET_MODELE, TIER, eclairement, lire_exr, lire_leds, lire_sfm,
-                         martine, normer, projeter, sources)
+                         marge_fond, martine, normer, projeter, sources)
 
 ALBEDO_REFERENCE = 0.3
 DECALAGE_RAYON = 0.05
@@ -70,8 +70,8 @@ def bilineaire(image, xy):
             + (image[y0 + 1, x0] * (1 - a) + image[y0 + 1, x0 + 1] * a) * b)
 
 
-def masque(k):
-    m = mpimg.imread(dossier_objet() / "masks" / f"pose_{k:02d}.png")
+def masque(k, dossier=None):
+    m = mpimg.imread((dossier or dossier_objet()) / "masks" / f"pose_{k:02d}.png")
     return (m[..., 0] if m.ndim == 3 else m) > 0.5
 
 
@@ -134,13 +134,15 @@ def exposition_et_plateau(cam, leds, maillage, u, hauteur, poses, n_points=20000
     }
 
 
-def bruit(poses, paires):
+def bruit(poses, paires, dossier=None, marge=MARGE_FOND_PX):
     """Modèle σ² = a + b I par canal. `a` et le décalage sur les images noires, `b` sur des paires de LED voisines :
-    le rapport de deux LED proches efface la couleur de la surface, le résidu garde le bruit."""
+    le rapport de deux LED proches efface la couleur de la surface, le résidu garde le bruit. `dossier` : un dossier
+    `mvps/<tier>` de MARTINE, rock à la résolution du banc par défaut."""
+    dossier = dossier or dossier_objet()
     noires = []
     for k in poses:
-        noire = lire_exr(dossier_objet() / "dark" / f"pose_{k:02d}.exr")
-        zone = (distance_transform_edt(~masque(k)) < MARGE_FOND_PX - 2) & np.all(noire != 0, -1)
+        noire = lire_exr(dossier / "dark" / f"pose_{k:02d}.exr")
+        zone = (distance_transform_edt(~masque(k, dossier)) < marge - 2) & np.all(noire != 0, -1)
         noires.append((noire, zone))
     decalage = np.median(np.concatenate([n[z] for n, z in noires]), 0)
     residus_noirs = []
@@ -153,11 +155,11 @@ def bruit(poses, paires):
 
     lignes_x, lignes_r, lignes_d1, lignes_d2 = [], [], [], []
     for k in poses:
-        m = binary_erosion(masque(k), iterations=4)
-        noire = lire_exr(dossier_objet() / "dark" / f"pose_{k:02d}.exr")
+        m = binary_erosion(masque(k, dossier), iterations=4)
+        noire = lire_exr(dossier / "dark" / f"pose_{k:02d}.exr")
         for i, j in paires:
-            Ii = lire_exr(dossier_objet() / "images" / f"pose_{k:02d}" / f"lighting_{i:02d}.exr") - noire
-            Ij = lire_exr(dossier_objet() / "images" / f"pose_{k:02d}" / f"lighting_{j:02d}.exr") - noire
+            Ii = lire_exr(dossier / "images" / f"pose_{k:02d}" / f"lighting_{i:02d}.exr") - noire
+            Ij = lire_exr(dossier / "images" / f"pose_{k:02d}" / f"lighting_{j:02d}.exr") - noire
             q = uniform_filter(Ii, (5, 5, 1)) / np.maximum(uniform_filter(Ij, (5, 5, 1)), 1e-6)
             d = Ii - q * Ij
             r = d - uniform_filter(d, (3, 3, 1))
@@ -200,11 +202,40 @@ def bruit(poses, paires):
     }
 
 
+PAIRES_LED = [(i, i + 1) for i in range(0, 9, 2)] + [(i, i + 1) for i in range(10, 19, 2)]
+
+
+def bruit_par_tier(tier, objet, poses):
+    """Bruit de capteur à la résolution `tier`, sans les images de rock à cette résolution : le rapport tier / d8 de a,
+    b et du décalage noir est mesuré sur un objet présent aux deux résolutions, puis appliqué aux valeurs de rock en
+    d8. Ajoute `bruit_par_tier[tier]` à reglages_martine.json."""
+    chemin = sources() / "reglages_martine.json"
+    reglages = json.loads(chemin.read_text(encoding="utf-8"))
+    d8 = bruit(poses, PAIRES_LED, martine() / objet / "mvps" / "d8", marge_fond("d8"))
+    dt = bruit(poses, PAIRES_LED, martine() / objet / "mvps" / tier, marge_fond(tier))
+    rapports = {c: (np.array(dt[c]) / np.array(d8[c])).tolist() for c in ("a", "b", "decalage_noir")}
+    reference = reglages["bruit"]
+    reglages.setdefault("bruit_par_tier", {})[tier] = {
+        **{c: (np.array(reference[c]) * np.array(rapports[c])).tolist() for c in ("a", "b", "decalage_noir")},
+        "methode": f"rapport {tier} / d8 mesuré sur {objet} (mêmes poses, mêmes paires de LED), appliqué aux valeurs "
+                   f"de {OBJET_MODELE} en d8",
+        "objet_mesure": objet, "poses_mesurees": poses, "rapports": rapports,
+        f"{objet}_d8": d8, f"{objet}_{tier}": dt,
+    }
+    chemin.write_text(json.dumps(reglages, indent=1), encoding="utf-8")
+    print(json.dumps(reglages["bruit_par_tier"][tier], indent=1))
+
+
 def principal():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--faces-rock", type=int, default=300000)
     ap.add_argument("--poses", type=int, nargs="*", default=[2, 8, 15, 22, 31, 40, 47, 55, 60, 68, 75, 83])
+    ap.add_argument("--bruit-tier", help="seulement le bruit à cette résolution (d4), par rapport à d8 sur --objet")
+    ap.add_argument("--objet", default="lego", help="objet de MARTINE présent en d8 et à --bruit-tier")
     a = ap.parse_args()
+    if a.bruit_tier:
+        bruit_par_tier(a.bruit_tier, a.objet, a.poses)
+        return
     debut = time.time()
     cam = lire_sfm(dossier_objet() / "sfm.json")
     leds = lire_leds()
@@ -216,7 +247,7 @@ def principal():
     hauteur = float(np.min(hauteurs))
     print(f"axe {u.round(4)}, résidu d'élévation médian {np.median(residu_deg):.3f} deg, max {residu_deg.max():.3f}")
     expo = exposition_et_plateau(cam, leds, maillage, u, hauteur, a.poses)
-    paires = [(i, i + 1) for i in range(0, 9, 2)] + [(i, i + 1) for i in range(10, 19, 2)]
+    paires = PAIRES_LED
     reglages = {
         "objet_modele": OBJET_MODELE,
         "tier": TIER,
