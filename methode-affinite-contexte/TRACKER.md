@@ -1153,7 +1153,10 @@ une heure et demie sur le PC. Aucun conteneur actif.
 1. **Au groupe de choisir la version d'usage.** La nouvelle est bien meilleure sur les scènes neuves, le bol et `moka_pot`. t09 reste meilleur
    sur `lego`, `s11` et les scènes réalistes à la pose 0.
 2. **Annoter deux ou trois vrais objets de plus.** Aucun progrès sur le réel ne peut être prouvé sans eux.
-3. **Lire 24 vues.** Bol de 0,812 à 0,950 et banc de 0,882 à 0,900 avec t13, sans entraînement. S fixe huit vues, donc à noter à part.
+3. **Lire 24 vues.** Mesuré avec la version finale sur tous les cas d8, `lego` et `sneakers`, `s09` à `s15` restant à huit
+   (`runs/essais/critique/m_bloc24.py`, processeur, décalage 0,5) : bol de 0,812 à 0,950, banc de 0,882 à 0,900, `lego` de 0,359 à 0,709,
+   `moka_pot` de 0,882 à 0,845, `sneakers` de 0,408 à 0,399, témoins inchangés à 0,923. La moyenne des sept termes gagne 0,066, dont 0,050 par
+   `lego`, très bruité, et 0,016 sans lui. S est défini à huit vues : ce chiffre ne le remplace pas.
 4. **Vulcan** : au plus l'étape 2 de `VULCAN.md`, un demi jour-GPU, avec son point d'arrêt.
 5. **Changer la loi, une chose à la fois** : moins de maillages, matières translucides, cadres fins faits d'une autre matière.
 6. **Rendre un nouveau lot gelé**, avec des vrais objets si possible. Celui de `verdict/` a servi.

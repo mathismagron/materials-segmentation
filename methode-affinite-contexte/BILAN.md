@@ -75,8 +75,8 @@ version précédente, et 0,409 pour SAMa. Ces scènes ont des formes simples et 
 
 1. **Pas de long entraînement d'un bloc sur Vulcan.** Au plus un demi jour-GPU pour huit graines courtes, et on s'arrête si leur moyenne ne
    gagne rien ([`VULCAN.md`](VULCAN.md)).
-2. **Lire plus de vues.** À 24 vues au lieu de 8, le bol passe de 0,81 à 0,95 et le banc de 0,88 à 0,90, sans entraînement (mesuré avec t13).
-   S impose huit vues, donc ce gain n'y entre pas.
+2. **Lire plus de vues.** À 24 vues au lieu de 8, le bol passe de 0,81 à 0,95, le banc de 0,88 à 0,90 et `lego` de 0,36 à 0,71, sans
+   entraînement. `moka_pot` recule de 0,88 à 0,85. S est défini à huit vues, donc ce gain n'y entre pas.
 3. **Annoter deux ou trois vrais objets de plus.** Sans eux, on ne peut ni vérifier un progrès sur le réel, ni séparer le bruit du gain.
 4. **Changer la loi avant la durée** : matières translucides, cadres fins, bruit de vraies photos. Une chose à la fois.
 
