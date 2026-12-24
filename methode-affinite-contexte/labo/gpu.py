@@ -164,20 +164,21 @@ def principal(a):
     if a.traces:  # scènes tracées de contrôle, lues à huit vues, avec leurs étiquettes
         noms = [f.stem for f in sorted(Path(a.traces).glob("9*_*.pt"))][:: a.pas]
     else:
-        noms = a.cas.split(",") if a.cas else cas_de_s() if a.lot == "s" else Path(a.lot).read_text().split()
+        noms = a.cas.split(",") if a.cas else cas_de_s() if a.lot == "s" else \
+            sorted({f.stem.rsplit("__", 1)[0] for f in Path(a.vues_de).glob("*__0.pt")}) if a.lot == "tout" else Path(a.lot).read_text().split()
     res = charger(a.poids, dev)
     if "globales" in getattr(res, "config", {}) and a.lecture not in ("cadres", "fin"):
         res = ParCadre(res)
     t0, attente = time.time(), deque()
     with ProcessPoolExecutor(a.fils, mp_context=multiprocessing.get_context("spawn")) as ex, GARDE_VERITE:
         def recolter():
-            nom, futur, ls, la, ia, n, m, objet, vrai = attente.popleft()
+            nom, futur, ls, la, ia, n, m, objet, vrai, place = attente.popleft()
             e, groupes = futur.result()
             r = rattacher(ls, la, n, e, REGIONS[a.lecture])
             tous = np.stack([nettoyer(g[r], m) for g in groupes]).astype(np.uint8)
             i = a.decalages.index(0.5) if 0.5 in a.decalages else 0
             np.savez_compressed(sortie / f"{nom}.npz", e=tous[i], tous=tous, decalages=np.array(a.decalages),
-                                objet=np.zeros(0) if objet is None else objet.cpu().numpy(), vrai=vrai)
+                                objet=np.zeros(0) if objet is None else objet.cpu().numpy(), vrai=vrai, **place)
             if a.garder:
                 garder(sortie / "lectures" / f"{nom}.pt", la, ia, n)
 
@@ -185,7 +186,7 @@ def principal(a):
             if (sortie / f"{nom}.npz").exists():
                 continue
             assert not scene_fermee(nom), nom
-            objet, vrai, cs = None, np.zeros(0), None
+            objet, vrai, cs, place = None, np.zeros(0), None, {}
             if a.traces:
                 from labo.apprendre import cadres_de
 
@@ -200,6 +201,7 @@ def principal(a):
                 from labo.apprendre import cadres_de, deplier
 
                 ds = [torch.load(Path(a.vues_de) / f"{nom}__{k}.pt", weights_only=False) for k in range(a.refs + 1)]
+                place = ds[0].get("place", {})
                 for d in ds:
                     d["e"] = torch.full((len(d["P"]),), -1)
                 cs = cadres_de(ds, dev) if a.lecture in ("cadres", "fin") else None
@@ -215,7 +217,7 @@ def principal(a):
             la = aux_appuis(ls, ia)
             niv = {k: (x.half().cpu().numpy(), y.half().cpu().numpy() if torch.is_tensor(y) else y) for k, (x, y) in par_niveau(la, len(ia)).items()}
             niv = {k: (x.astype(np.float32), np.asarray(y, np.float32)) for k, (x, y) in niv.items()}
-            attente.append((nom, ex.submit(decider, a.lecture, niv, np.argwhere(m)[ia], m, f, appuis_min(len(ia), n), a.decalages), ls, la, ia, n, m, objet, vrai))
+            attente.append((nom, ex.submit(decider, a.lecture, niv, np.argwhere(m)[ia], m, f, appuis_min(len(ia), n), a.decalages), ls, la, ia, n, m, objet, vrai, place))
             while len(attente) > 3 * a.fils or attente and attente[0][1].done():
                 recolter()
         while attente:

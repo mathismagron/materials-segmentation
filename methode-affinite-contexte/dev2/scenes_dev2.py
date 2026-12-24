@@ -274,7 +274,7 @@ def d03_perceuse(base, haut):
             return Peau("caoutchouc", noir)
         teinte = {"02": vert, "03": (0.012, 0.09, 0.045), "09": (0.7, 0.7, 0.68), "14": (0.75, 0.42, 0.02)}
         return Peau("plastique_satine", teinte.get(p["slot"][:2], noir))
-    return assembler("d03_perceuse", "même plastique en quatre couleurs, caoutchouc et plastique du même noir, deux métaux",
+    return assembler("d03_perceuse", "même plastique en six couleurs, caoutchouc et plastique du même noir, deux métaux",
                      ["coque verte, batterie noire, gâchette rouge et étiquettes : un seul plastique satiné",
                       "poignée et dos en caoutchouc du même noir que la batterie",
                       "mandrin en acier, foret doré au nitrure de titane : deux métaux (Q14)"],
@@ -432,11 +432,11 @@ def d10_manette(base, haut):
                           rouge if "Red" in p["slot"] else NOIR, 0.7 if "Pitted" in p["slot"] else 1.5,
                           grumeau(1.8, 0.035, 9) if "Pitted" in p["slot"] else None)
     scene = assembler("d10_manette", "deux matières et deux couleurs qui se croisent : grainé ou lisse, noir ou rouge",
-                     ["socle noir et boule rouge en plastique grainé, plaque noire et boutons rouges en plastique lisse",
-                      "la couleur seule donne deux groupes faux"],
-                     [(p, peau(p)) for p in lire_modele("manette")],
-                     [Matiere("plastique_graine", rugosite=0.50, plage_rugosite=(0.44, 0.56), usure=0.4),
-                      Matiere("plastique_lisse", rugosite=0.12, plage_rugosite=(0.08, 0.16), usure=0.3)], base, haut, 190, 0)
+                      ["socle noir et boule rouge en plastique grainé, plaque noire et boutons rouges en plastique lisse",
+                       "la couleur seule donne deux groupes faux"],
+                      [(p, peau(p)) for p in lire_modele("manette")],
+                      [Matiere("plastique_graine", rugosite=0.50, plage_rugosite=(0.44, 0.56), usure=0.4),
+                       Matiere("plastique_lisse", rugosite=0.12, plage_rugosite=(0.08, 0.16), usure=0.3)], base, haut, 190, 0)
     return replace(scene, **EN_UN_RENDU)
 
 
@@ -454,12 +454,12 @@ def d11_bougeoir(base, haut):
         return teintes[ecart.argmin(1)]
     peaux = {"candles": Peau("cire", cire, 0.8), "candlestick": Peau("laiton_patine"), "Coated_Glossy": Peau("laiton_patine")}
     scene = assembler("d11_bougeoir", "cire translucide en deux couleurs sur un laiton patiné",
-                     ["deux bougies ivoire et une rouge : une seule cire, avec diffusion sous la surface"],
-                     [(p, peaux[p["slot"]]) for p in pieces],
-                     [Matiere("cire", rugosite=0.42, plage_rugosite=(0.36, 0.48), usure=0.4, sss=0.7,
-                              sss_rayon_mm=(4.0, 2.4, 1.4)),
-                      Matiere("laiton_patine", metal=1.0, couleur_metal=LAITON, rugosite=0.30, plage_rugosite=(0.22, 0.38),
-                              usure=0.9)], base, haut, TAILLE_BOUGEOIR, 0)
+                      ["deux bougies ivoire et une rouge : une seule cire, avec diffusion sous la surface"],
+                      [(p, peaux[p["slot"]]) for p in pieces],
+                      [Matiere("cire", rugosite=0.42, plage_rugosite=(0.36, 0.48), usure=0.4, sss=0.7,
+                               sss_rayon_mm=(4.0, 2.4, 1.4)),
+                       Matiere("laiton_patine", metal=1.0, couleur_metal=LAITON, rugosite=0.30, plage_rugosite=(0.22, 0.38),
+                               usure=0.9)], base, haut, TAILLE_BOUGEOIR, 0)
     return replace(scene, echantillons=4096)  # la diffusion sous la surface est la plus bruitée
 
 

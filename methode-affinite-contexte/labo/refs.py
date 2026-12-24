@@ -23,13 +23,15 @@ from labo.trace.extraire import compacter
 def cadre(scene, ref, vues, dev):
     """Raster compact d'une vue de référence, avec le point et la normale de chaque cellule."""
     scene.poses = list(vues)
-    lot = depuis_cache(extraire(scene, ref, len(vues)), None, dev)
+    c = extraire(scene, ref, len(vues))
+    lot = depuis_cache(c, None, dev)
     r = rasteriser(lot)
     carte = torch.full(r.masque.shape, -1, dtype=torch.long)
     g = lot.grille.cpu()
     carte[g // lot.W, g % lot.W] = torch.arange(len(g))
     o = carte[r.masque.cpu() > 0]
-    return {**compacter(r), "P": lot.P[lot.rep].cpu()[o].half(), "N": lot.Ng[lot.rep].cpu()[o].half(), "ref": ref, "vues": len(vues)}
+    return {**compacter(r), "P": lot.P[lot.rep].cpu()[o].half(), "N": lot.Ng[lot.rep].cpu()[o].half(), "ref": ref, "vues": len(vues),
+            "place": {"forme": c["forme"], "origine": c["origine"], "cellules": c["cellules"]}}
 
 
 if __name__ == "__main__":
