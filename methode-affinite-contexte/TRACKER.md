@@ -1364,6 +1364,51 @@ exclus), une sur quatre d'une forme simple, toutes avec les défauts d'une prise
 - **Test, en simulation seulement** : ces deux variantes face à E045, écarts scène par scène.
 - **Réfutée si** : aucune des deux ne dépasse E045 d'une erreur type au décalage 0,5. Si l'une passe, elle va sur le vrai banc une fois, sinon E045 reste.
 - **Durée** : 5 minutes, aucun passage du réseau.
+- **Résultat** (`python -m labo.e046_sim lectures_0`, 68 scènes, décalage 0,5) : 0,738 pour la lecture entière et les tuiles, 0,751 pour les tuiles seules,
+  contre 0,776 pour E045. Écarts de -0,038 (erreur type 0,028) et -0,025 (0,032). Les homogènes entiers retombent de 0,90 à 0,76.
+- **Conclusion** : **réfutée**. E045 reste.
+
+## Mission GPU du 2026-12-24
+
+Cadre donné par le propriétaire du projet. Début le 2026-12-24 à 19:11, 16 heures au moins, 36 au plus. Une machine virtuelle L40S chez OVHcloud à la fois,
+60 € HT au plus en tout. Branche `exp/E047-gpu`.
+
+**Score principal** : **S_synth**, moyenne des quatre termes de synthèse de S (réalistes, banc sans bol, bol, témoins). Version actuelle 0,838, t09 0,631, E045
+0,866 sur un jeu. S se donne à côté. Les annotations de `moka_pot`, `sneakers` et `lego` sont imparfaites : elles servent de contrôle de bon sens, jamais seules
+à garder ou à rejeter.
+
+**Lots.** Développement : le banc, et un nouveau lot `dev2/` de douze scènes jamais vues. Validation (42 cas) : quatre candidates au plus. Verdict gelé 2
+(`verdict2/`) : une seule note à la fin, pour t09, la version actuelle et la finale.
+
+**Règles.** Fiche avec critère chiffré avant chaque résultat. Un gain d'entraînement compte s'il tient sur deux graines, face à un témoin de même durée. La
+vérité d'évaluation reste sur le PC. Chaque note complète du banc est comptée (20 au départ de cette mission). Deux échecs ferment une famille pour deux cycles.
+
+### E047. Entraîner sur des scènes rendues par un vrai lancer de rayons
+
+- **Constat** : re-rendu en une seule matière par le simulateur, un objet reste entier là où la vraie image, ou l'image de Cycles, est coupée à tort. Il manque donc
+  au simulateur des effets de lumière, et la chercher effet par effet a échoué (E022, E043). `s04` montre un exemple : un support plus large que ne le croit
+  l'extraction.
+- **Hypothèse** : les mêmes formes et la même loi de matières, rendues par Cycles puis lues par la vraie extraction, apprennent ces effets d'un coup : rebonds
+  brillants, translucidité, diffus rugueux, support, drapeaux d'ombre faux, descripteurs regroupés par blocs comme à la lecture.
+- **Méthode** (`labo/trace/`) : `fabriquer.py` tire la forme, les matières (`tirer_matieres`, sorti du simulateur sans changer un tirage), huit caméras et des LED au
+  hasard. `rendre.py` rend une image par LED dans Blender 5.2.6. `extraire.py` passe par `extraction.py` et `descripteurs.py`. Aucune scène, aucun modèle ni aucune matière
+  du banc, et le dispositif est tiré au hasard, pas celui de MARTINE.
+- **Bras**, tous depuis t13, 40 minutes, même taux, même perte : (T) 70 % de scènes tracées et 30 % de simulées, (S) 100 % de simulées, avec la loi d'E025. Deux
+  graines chacun.
+- **Mesures** : 60 scènes tracées gardées à part, le banc, puis `dev2`. Lecture : 176 cellules, deux temps, comme la version actuelle.
+- **Réfutée si** : T ne dépasse pas S de 0,02 en S_synth en moyenne sur les deux graines, ou si l'une des graines de T est sous t13 (0,838).
+- **Budget** : 3 h de GPU pour les bras, 4 à 6 h de rendu en parallèle.
+
+### E048. Plusieurs cadres dans le même transformeur
+
+- **Constat** : les tuiles à pleine résolution voient les pièces fines et perdent le contexte (le bol). La lecture entière fait l'inverse. Moyenner leurs log-cotes (E041, E045)
+  bricole ce qu'un réseau pourrait apprendre. E040 a montré qu'il ne sait pas relier deux vues, faute de l'avoir appris.
+- **Hypothèse** : un réseau qui lit ensemble l'objet entier et ses tuiles garde les deux, et peut aussi réunir plusieurs vues de référence.
+- **Méthode** (`labo/multi.py`) : chaque cadre (objet entier, tuile, autre vue) passe par les couches de t13. Après chacune, une couche d'attention globale réunit les jetons de tous
+  les cadres d'une scène, placés par leur point 3D. Ces couches partent de zéro : au départ la sortie est celle de t13, à 1e-6 près (vérifié).
+- **Ce qui change face à E035 et E040** : la tuile garde l'objet entier sous les yeux, et les vues se relient par leur place en 3D, apprise.
+- **Bras** : même départ, mêmes scènes tracées et même durée qu'un témoin sans couche globale. 45 minutes, deux graines si la première passe.
+- **Réfutée si** : sur les scènes tracées de contrôle, la lecture à plusieurs cadres ne dépasse pas de 0,02 d'ARI le témoin lu selon E045, ou si S_synth ne gagne pas 0,02 sur ce témoin.
 
 ## Pièges relevés
 

@@ -1,0 +1,199 @@
+"""Scènes d'entraînement à rendre par Cycles : les formes et la loi des matières du simulateur, avec un vrai transport de lumière.
+
+python -m labo.trace.fabriquer <dossier> <debut> <fin> [--glb <dossier de modèles>]
+Écrit `<dossier>/<n>/geo.npz` (maillage, réflectance aux coins, matière par face) et `scene.json` (caméras, LED, matières, support).
+Rien ne vient du banc ni de MARTINE. Les modèles d'Objaverse repris par une scène d'évaluation sont exclus.
+"""
+
+import argparse
+import json
+import math
+import random
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+import torch
+
+from affinite_contexte.descripteurs import normer
+from affinite_contexte.geometrie_sim import Forme
+from affinite_contexte.maillages import EXCLUS, FormeGardee, a_part, lire_glb
+from affinite_contexte.simulateur import _direction, _dispositif, _regard, tirer_matieres
+
+GRAINE = 5 * 10**8
+FACES_MAX = 700_000
+
+
+def mailler(forme, n=176):
+    """Maillage d'une forme du simulateur : isosurface, puis sommets ramenés sur la surface."""
+    from skimage.measure import marching_cubes
+
+    r = forme.rayon
+    u = torch.linspace(-r, r, n)
+    d = torch.cat([forme.distances(torch.stack(torch.meshgrid(x, u, u, indexing="ij"), -1).reshape(-1, 3))[0]
+                   for x in u.split(8)]).view(n, n, n)
+    if not (d.min() < 0 < d.max()):
+        return None
+    v, f, _, _ = marching_cubes(d.numpy(), 0.0, spacing=(2 * r / (n - 1),) * 3)
+    v = torch.as_tensor(v.copy(), dtype=torch.float32) - r
+    for _ in range(3):
+        v = v - forme.distances(v)[0][:, None] * forme.normales(v)
+    return v.numpy(), f[:, ::-1].copy(), None
+
+
+def decouper(v, f, nn, piece, cote):
+    """Coupe les grands triangles, pour poser des zones de matière et des variations lisses sur les faces."""
+    from trimesh.remesh import subdivide_to_size
+
+    x = np.hstack([v, 1e-4 * nn])
+    x, f2, i = subdivide_to_size(x, f, cote, max_iter=12, return_index=True)
+    return x[:, :3], f2, x[:, 3:] * 1e4, piece[i]
+
+
+def geometrie(alea, g, glb):
+    """Sommets (mm, axe z vers le haut), faces, normales de sommets ou rien, pièce par face, forme pour la loi des matières."""
+    if glb and alea.random() < 0.72:
+        chemin = alea.choice(glb)
+        v, f, nn, piece = lire_glb(chemin, alea)
+        if not 200 <= len(f) <= FACES_MAX or not np.isfinite(v).all():
+            return None
+        taille = math.exp(alea.uniform(math.log(30), math.log(110)))
+        c = (v.min(0) + v.max(0)) / 2
+        v = (v - c) * (1.25 * taille / np.linalg.norm(v - c, axis=1).max())
+        a = alea.uniform(0, 2 * math.pi)
+        R = np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1.0]])
+        v, nn = v @ R.T, nn @ R.T
+        v, f, nn, piece = decouper(v, f, nn, piece, max(0.9, taille / 60))
+        if len(f) > 2 * FACES_MAX:
+            return None
+        forme = FormeGardee(taille, int(piece.max() + 1))
+        return v, f, nn, piece, forme, Path(chemin).stem
+    forme = Forme(alea, g, "cpu")
+    m = mailler(forme)
+    if m is None:
+        return None
+    v, f, _ = m
+    centre = torch.as_tensor(v[f].mean(1), dtype=torch.float32)
+    # Arêtes vives : la normale de face, sauf si la surface est lisse à cet endroit
+    return v, f, None, forme.piece(centre).numpy(), forme, forme.genre
+
+
+def tuile_relief(r, k, g):
+    """Carte de hauteur (mm) qui se répète, et son côté en mm. Mêmes motifs que `Relief`."""
+    cotes = 16 if r.genre in ("bosses", "cuir", "stries") else 8
+    n = 1024 if cotes == 16 else 512
+    L = cotes * r.p
+    u = torch.arange(n) / n * L
+    x = torch.stack(torch.meshgrid(u, u, indexing="ij"), -1).reshape(-1, 2)
+    if cotes == 16:  # ondes ramenées aux fréquences entières de la tuile
+        pas = 2 * math.pi / L
+        r = SimpleNamespace(genre=r.genre, p=r.p, a=r.a, k=(r.k / pas).round() * pas, phi=r.phi, R=r.R)
+        from affinite_contexte.simulateur import Relief
+
+        h = Relief.hauteur(r, x)
+    else:
+        h = r.hauteur(x @ r.R.T)
+    return h.view(n, n).numpy().astype(np.float32), L
+
+
+def cameras(alea, dist, n=8):
+    """Une première direction, puis des vues à moins de 62 degrés d'elle, comme les choisit l'extraction."""
+    d = [_direction(alea, "cpu", 10, 72)]
+    while len(d) < n:
+        c = _direction(alea, "cpu", 8, 80)
+        a = [math.degrees(math.acos(max(-1.0, min(1.0, float(c @ x))))) for x in d]
+        if 10 < a[0] < 62 and min(a) > (12 if len(d) < 5 else 7):
+            d.append(c)
+    return torch.stack([dist * alea.uniform(0.97, 1.03) * x for x in d])
+
+
+def scene(n, glb):
+    alea = random.Random(f"trace {n}")
+    g = torch.Generator().manual_seed(GRAINE + n)
+    geo = geometrie(alea, g, glb)
+    if geo is None:
+        return None
+    v, f, nn, piece, forme, source = geo
+    tri = torch.as_tensor(v[f], dtype=torch.float32)
+    centre = tri.mean(1)
+    piece_t = torch.as_tensor(piece, dtype=torch.long)
+    dist = alea.uniform(480, 950) + forme.taille
+    C = cameras(alea, dist)
+    cote = alea.randint(270, 410) if alea.random() < 0.7 else alea.randint(480, 800)  # pixels. Au-delà de 80 000 vus, une cellule en couvre plusieurs
+    rayon = float(np.linalg.norm(v - v.mean(0), axis=1).max())
+    cible = torch.as_tensor(v.mean(0), dtype=torch.float32)
+    focale = cote / 2 / math.tan(math.asin(min(0.9, 1.03 * rayon / float(C.norm(dim=1).min()))))
+    decor = SimpleNamespace(forme=forme, lot=SimpleNamespace(P=centre[torch.randperm(len(centre), generator=g)[:20000]],
+                                                             pas=dist / focale))
+    graine = GRAINE + 31 * n
+    alea_h, g_h = random.Random(graine), torch.Generator().manual_seed(graine)
+    h = tirer_matieres(decor, alea_h, g_h, graine)
+    e, _, rho_c, f0_c = h.matiere(centre, piece_t)
+    # Réflectance aux coins, lue un peu à l'intérieur de la face. Un coin qui tombe dans une autre matière prend la valeur du centre
+    coins = (0.75 * tri + 0.25 * centre[:, None]).reshape(-1, 3)
+    pc = piece_t.repeat_interleave(3)
+    ec, mc, rho, f0 = h.matiere(coins, pc)
+    _, m0, _, _ = h.matiere(centre, piece_t)
+    ailleurs = ec != e.repeat_interleave(3)
+    tri3 = lambda x: x.repeat_interleave(3, 0)
+    rho = torch.where(ailleurs[:, None], tri3(rho_c), rho)
+    f0 = torch.where(ailleurs[:, None], tri3(f0_c), f0)
+    a1, a2 = (torch.where(ailleurs, tri3(m0[k]), mc[k]) for k in ("alpha", "alpha2"))
+    presents = torch.unique(e)
+    mats = []
+    tuiles = {}
+    for k in presents.tolist():
+        m = h.mats[k]
+        d = {c: (float(m[c]) if not isinstance(m[c], (list, tuple)) else m[c]) for c in
+             ("metal", "w2", "sigma", "sheen", "vernis", "aniso", "enveloppe", "fond", "grain")}
+        d["creux"] = float(m["relief"][3]) if m["relief"] else 0.0
+        if m["enveloppe"] > 0:  # matière translucide : libre parcours moyen en mm
+            d["sss_mm"] = math.exp(alea.uniform(math.log(0.3), math.log(5)))
+        if h.reliefs[k] is not None:
+            tuiles[f"relief{len(mats)}"], d["relief_mm"] = tuile_relief(h.reliefs[k], k, g)
+        mats.append(d)
+    pos, axe, mu, I0 = _dispositif(alea, g, "cpu", dist, 36)
+    axes = torch.stack([_regard(c) for c in C])
+    sol = float(v[:, 2].min()) - (alea.uniform(0, 3) if alea.random() < 0.5 else alea.uniform(0, 14))
+    support = {"z": sol, "rayon": alea.choice([350.0, forme.taille * alea.uniform(1.2, 6)]),
+               "albedo": math.exp(alea.uniform(math.log(0.015), math.log(0.6)))} if alea.random() < 0.75 else None
+    desc = {"n": n, "source": source, "taille": forme.taille, "cote": cote, "focale": focale, "cible": cible.tolist(),
+            "R": axes.tolist(), "C": (C + cible).tolist(), "led_pos": pos.tolist(), "led_axe": axe.tolist(), "mu": mu.tolist(),
+            "I0": I0.tolist(), "support": support, "mats": mats, "propre": bool(h.propre), "graine": graine % 2**31}
+    rang = torch.full((int(e.max()) + 1,), -1)
+    rang[presents] = torch.arange(len(presents))
+    geo = {"v": v.astype(np.float32), "f": f.astype(np.int32), "e": rang[e].numpy().astype(np.uint8), "rho": rho.numpy().astype(np.float16),
+           "f0": f0.numpy().astype(np.float16), "r1": a1.sqrt().numpy().astype(np.float16), "r2": a2.sqrt().numpy().astype(np.float16), **tuiles}
+    if nn is not None:
+        geo["n"] = nn.astype(np.float32)
+    return desc, geo
+
+
+def modeles(dossier, exclus=()):
+    """Modèles d'entraînement : ni ceux des scènes d'évaluation, ni ceux gardés à part pour le contrôle en simulation."""
+    hors = EXCLUS | set(exclus)
+    return [str(c) for c in sorted(Path(dossier).rglob("*.glb")) if c.stem not in hors and not a_part(c.stem)]
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("sortie", type=Path)
+    p.add_argument("debut", type=int)
+    p.add_argument("fin", type=int)
+    p.add_argument("--glb", type=Path)
+    p.add_argument("--exclus", type=Path, help="liste JSON d'identifiants à ne pas utiliser")
+    a = p.parse_args()
+    glb = modeles(a.glb, json.loads(a.exclus.read_text()) if a.exclus else ()) if a.glb else []
+    for n in range(a.debut, a.fin):
+        d = a.sortie / f"{n:05d}"
+        try:
+            s = scene(n, glb)
+        except Exception as x:
+            print(n, type(x).__name__, x, flush=True)
+            continue
+        if s is None:
+            continue
+        d.mkdir(parents=True, exist_ok=True)
+        np.savez(d / "geo.npz", **s[1])
+        (d / "scene.json").write_text(json.dumps(s[0]))
+        print(n, s[0]["source"][:10], "faces", len(s[1]["f"]), "K", len(s[0]["mats"]), flush=True)

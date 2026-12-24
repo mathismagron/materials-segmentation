@@ -62,9 +62,12 @@ class Lot:
 
 
 def depuis_cache(chemin, n_vues=None, appareil="cpu"):
-    """Lit un cache de `extraction.py`. `n_vues` garde seulement les premières vues (1 : la référence seule)."""
-    with np.load(chemin) as z:
-        c = {k: z[k] for k in z.files}
+    """Lit un cache de `extraction.py`, ou le dictionnaire que rend `extraire`. `n_vues` garde seulement les premières vues (1 : la référence seule)."""
+    if isinstance(chemin, dict):
+        c = chemin
+    else:
+        with np.load(chemin) as z:
+            c = {k: z[k] for k in z.files}
     h, w, q = (int(x) for x in c["forme"])
     n_led = int(c["n_led"])
     v = c["autres"].shape[1] + 1 if n_vues is None else min(n_vues, c["autres"].shape[1] + 1)

@@ -9,6 +9,7 @@ La géométrie et les ombres (`Decor`) coûtent cher et se gardent. L'habillage 
 import math
 import random
 from dataclasses import dataclass
+from types import SimpleNamespace
 
 import torch
 import torch.nn.functional as F
@@ -520,20 +521,14 @@ def _photographier(valeurs, vu, cases, H, W, dy, dx, sigma):
     return torch.where((vu & (carte[-1] > 0.05))[:, None, None], lu, valeurs)
 
 
-@torch.no_grad()
-def habiller(decor, graine, n_vues=None, palette_autre=None, photo=False, p_recolore=0.5):
-    """Rend (Lot complet, étiquettes par pixel [Np], étiquettes par cellule [Nc]).
+def tirer_matieres(decor, alea, g, graine, palette_autre=None):
+    """Loi des matières d'une scène : nombre, réflectances, découpage, couleurs, usure, traits et auréoles.
 
-    `palette_autre` : graine d'autres couleurs diffuses, toutes choses égales par ailleurs (nouveau rendu du même objet).
-    `photo` : défauts d'une vraie prise de vue (E022). `p_recolore` : part des scènes recolorées dans l'image.
+    `matiere(X, i)` rend l'étiquette, la réflectance, la couleur diffuse et F0 de points quelconques. `labo/trace` s'en sert aussi
+    pour habiller des scènes rendues par Cycles. L'ordre des tirages fixe chaque scène : ne pas le changer.
     """
-    alea = random.Random(graine)
-    dev = decor.lot.P.device
-    g = torch.Generator(dev).manual_seed(graine)
-    lot, forme = decor.lot, decor.forme
-    P, piece = lot.P, decor.piece
-    V = len(lot.C) if n_vues is None else min(n_vues, len(lot.C))
-    s = forme.taille
+    lot, forme, P = decor.lot, decor.forme, decor.lot.P
+    dev, s = P.device, forme.taille
 
     # Matériaux distincts deux à deux, à une séparabilité minimale près
     K = alea.choices(range(1, 13), [0.22, 0.2, 0.19, 0.14, 0.1, 0.05, 0.03, 0.03, 0.01, 0.01, 0.01, 0.01])[0]
@@ -685,6 +680,28 @@ def habiller(decor, graine, n_vues=None, palette_autre=None, photo=False, p_reco
                 mat[nom] = (mat[nom] * torch.exp(rugueux * w)).clamp(0.003, 1.0)
             f0 = (f0 * torch.exp(luit * w)[:, None]).clamp(0.01, 0.98)
         return e, mat, rho, f0
+
+    return SimpleNamespace(mats=mats, propre=propre, matiere=matiere, peindre=peindre, peints=peints, reliefs=reliefs,
+                           defauts=defauts, trait=trait, metal=metal, direction=direction, alea2=alea2)
+
+
+@torch.no_grad()
+def habiller(decor, graine, n_vues=None, palette_autre=None, photo=False, p_recolore=0.5):
+    """Rend (Lot complet, étiquettes par pixel [Np], étiquettes par cellule [Nc]).
+
+    `palette_autre` : graine d'autres couleurs diffuses, toutes choses égales par ailleurs (nouveau rendu du même objet).
+    `photo` : défauts d'une vraie prise de vue (E022). `p_recolore` : part des scènes recolorées dans l'image.
+    """
+    alea = random.Random(graine)
+    dev = decor.lot.P.device
+    g = torch.Generator(dev).manual_seed(graine)
+    lot, forme = decor.lot, decor.forme
+    P, piece = lot.P, decor.piece
+    V = len(lot.C) if n_vues is None else min(n_vues, len(lot.C))
+
+    h = tirer_matieres(decor, alea, g, graine, palette_autre)
+    mats, propre, matiere, peindre, peints = h.mats, h.propre, h.matiere, h.peindre, h.peints
+    reliefs, defauts, trait, metal, direction, alea2 = h.reliefs, h.defauts, h.trait, h.metal, h.direction, h.alea2
 
     k_rvb = torch.tensor(echelle_rvb(), dtype=torch.float32, device=dev)
     n_px, n_c, L = len(P), len(lot.grille), len(lot.mu)

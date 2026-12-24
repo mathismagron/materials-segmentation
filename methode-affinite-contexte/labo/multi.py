@@ -1,0 +1,263 @@
+"""Réseau à plusieurs cadres : l'objet entier, des tuiles à pleine résolution et d'autres vues de référence dans un même transformeur.
+
+Un cadre est un raster (`modele.Rasters`) avec, pour chaque cellule, son point et sa normale dans le repère de l'objet. Chaque cadre passe par les
+couches de `Reseau`. Après chacune, une couche globale réunit les jetons de tous les cadres d'une même scène, placés par leur point 3D.
+Ces couches partent de zéro : au début, le réseau rend exactement ce que rend celui dont il part.
+"""
+
+import math
+from dataclasses import dataclass
+
+import torch
+import torch.nn.functional as F
+from torch import nn
+
+from affinite_contexte.modele import Couche, Rasters, Reseau, _bords, _entropie, _perte_regions, _reduire, log_cotes, reduire, transformer
+
+COTE = 176
+
+
+@dataclass
+class Cadre:
+    """`geo` : [7, H, W], point centré et réduit (3), normale (3), logarithme de la taille d'une cellule sur le rayon de l'objet."""
+    r: Rasters
+    geo: torch.Tensor
+    e: torch.Tensor = None  # étiquettes [H, W], -1 : aucune
+
+
+def geo_de(r, P, N, centre, rayon):
+    """Carte des points et des normales, aux cellules du raster. `P`, `N` : dans l'ordre du masque."""
+    m = r.masque > 0
+    g = r.x.new_zeros(7, *m.shape)
+    g[:3, m] = ((P - centre) / rayon).T
+    g[3:6, m] = N.T
+    pas = float((P[1:] - P[:-1]).norm(dim=1).median())  # deux cellules voisines sur une ligne
+    g[6, m] = math.log(max(pas / rayon, 1e-4)) + 4.5
+    return g
+
+
+def reduire_cadre(c, f, dy=0, dx=0):
+    """Blocs de `f` x `f` cellules. L'étiquette d'un bloc est celle de la majorité de ses cellules."""
+    if f == 1 and not dy and not dx:
+        return c
+    r = reduire(c.r, f, dy, dx)
+    H, W = c.r.masque.shape
+    h, w = (s * f for s in r.masque.shape)
+    bord = lambda t, v=0.0: F.pad(t, (dx, w - W - dx, dy, h - H - dy), value=v)
+    m = bord(c.r.masque)[None, None]
+    s = F.avg_pool2d(m, f).clamp_min(1e-6)
+    g = (F.avg_pool2d(bord(c.geo)[None] * m, f) / s)[0]
+    g[3:6] = F.normalize(g[3:6], dim=0)
+    g[6] = torch.where(r.masque > 0, g[6] + math.log(f), 0)
+    e = None
+    if c.e is not None:
+        b = bord(c.e.float(), -1.0).long().view(h // f, f, w // f, f).permute(0, 2, 1, 3).reshape(h // f, w // f, f * f)
+        k = int(b.max()) + 1
+        votes = torch.zeros(*b.shape[:2], k + 1, device=b.device).scatter_add_(2, b + 1, torch.ones_like(b, dtype=torch.float32))
+        votes[..., 0] *= 0.5  # une cellule sans étiquette compte moins
+        e = votes.argmax(-1) - 1
+        e = torch.where(r.masque > 0, e, -1)
+    return Cadre(r, g, e)
+
+
+def decouper(c, y0, x0, h=COTE, w=COTE):
+    """Tuile de `h` x `w` cellules. Les canaux gardent leur centrage sur l'objet entier."""
+    r, q = c.r, c.r.q
+    s, sq = (slice(y0, y0 + h), slice(x0, x0 + w)), (slice(y0 * q, (y0 + h) * q), slice(x0 * q, (x0 + w) * q))
+    t = Rasters(r.x[:, s[0], s[1]], r.relief[:, sq[0], sq[1]], r.masque[s], r.masque_px[sq], q)
+    return Cadre(t, c.geo[:, s[0], s[1]], None if c.e is None else c.e[s])
+
+
+def tourner_cadre(c, k, perm):
+    """Une symétrie de l'image et une permutation des couleurs. La géométrie 3D ne bouge pas : seules ses cellules changent de place."""
+    g, e = c.geo, c.e
+    if k & 1:
+        g, e = g.flip(-1), None if e is None else e.flip(-1)
+    if k & 2:
+        g, e = g.flip(-2), None if e is None else e.flip(-2)
+    if k & 4:
+        g, e = g.transpose(-1, -2), None if e is None else e.T
+    return Cadre(transformer(c.r, k, perm), g, e)
+
+
+def remplir(c, H, W):
+    """Complète un cadre par du vide jusqu'à `H` x `W` cellules."""
+    h, w = c.r.masque.shape
+    if (h, w) == (H, W):
+        return c
+    p, q = (0, W - w, 0, H - h), c.r.q
+    r = Rasters(F.pad(c.r.x, p), F.pad(c.r.relief, tuple(x * q for x in p)), F.pad(c.r.masque, p), F.pad(c.r.masque_px, tuple(x * q for x in p)), q)
+    return Cadre(r, F.pad(c.geo, p), None if c.e is None else F.pad(c.e, p, value=-1))
+
+
+def _rope3(q, pos):
+    """Encodage rotatif sur trois axes : un tiers des canaux par axe, le reste sans position."""
+    d = q.shape[-1] // 6
+    f = 40.0 * 100.0 ** (-torch.arange(d, device=q.device, dtype=torch.float32) / d)
+    a = torch.cat([pos[..., i:i + 1] * f for i in range(3)], -1)[:, None]
+    c, s = a.cos().to(q.dtype), a.sin().to(q.dtype)
+    u, v, reste = q[..., :3 * d], q[..., 3 * d:6 * d], q[..., 6 * d:]
+    return torch.cat([u * c - v * s, u * s + v * c, reste], -1)
+
+
+class Globale(Couche):
+    """Attention entre tous les jetons d'une scène, quels que soient leur cadre et leur taille."""
+
+    def __init__(self, d, tetes):
+        super().__init__(d, tetes)
+        self.e1, self.e2 = nn.Parameter(torch.zeros(d)), nn.Parameter(torch.zeros(d))
+
+    def forward(self, x, pos, masque):
+        B, N, D = x.shape
+        q, k, v = self.qkv(self.n1(x)).view(B, N, 3, self.tetes, -1).permute(2, 0, 3, 1, 4)
+        q, k = _rope3(self.nq(q), pos), _rope3(self.nk(k), pos)
+        y = F.scaled_dot_product_attention(q, k, v, attn_mask=masque)
+        x = x + self.e1 * self.sortie(y.transpose(1, 2).reshape(B, N, D))
+        return x + self.e2 * self.mlp(self.n2(x))
+
+
+class ReseauCadres(Reseau):
+    def __init__(self, c1=128, c2=192, d=384, couches=8, tetes=6, dim_z=32, c_relief=32, globales=8):
+        super().__init__(c1, c2, d, couches, tetes, dim_z, c_relief)
+        self.config["globales"] = globales
+        self.globales = nn.ModuleList([Globale(d, tetes) for _ in range(globales)])
+        self.place3 = nn.Sequential(nn.Linear(7 + 36, d), nn.GELU(), nn.Linear(d, d))
+        nn.init.zeros_(self.place3[2].weight), nn.init.zeros_(self.place3[2].bias)
+
+    def forward(self, cadres, scene=None):
+        """`cadres` : liste de `Cadre`. `scene` : numéro de scène de chaque cadre, croissant. Sans lui, chaque cadre est une scène.
+
+        Rend `z` par cellule de chaque cadre [B, D, H, W], puis par jeton, avec le masque et la place des jetons."""
+        H, W = (max(c.r.masque.shape[i] for c in cadres) for i in (0, 1))
+        cadres = [remplir(c, H, W) for c in cadres]
+        lots = [c.r for c in cadres]
+        dev = lots[0].x.device
+        scene = torch.arange(len(cadres), device=dev) if scene is None else torch.as_tensor(scene, device=dev)
+        m = torch.stack([r.masque for r in lots])[:, None]
+        x = torch.stack([r.x for r in lots])
+        x = ((x - self.moyenne[None, :, None, None]) / self.ecart[None, :, None, None]).clamp(-6, 6) * m
+        textures = []
+        for r in lots:
+            mp = r.masque_px[None, None]
+            t = self.relief(torch.cat([r.relief[None], mp], 1)) * mp
+            textures.append(F.avg_pool2d(t, r.q) / F.avg_pool2d(mp, r.q).clamp_min(0.1) if r.q > 1 else t)
+        x1 = self.entree(torch.cat([x, torch.cat(textures) * m, m], 1)) * m
+        for b in self.b1:
+            x1 = b(x1, m)
+        x2, m2 = _reduire(x1, m)
+        x2 = self.v2(x2) * m2
+        for b in self.b2:
+            x2 = b(x2, m2)
+        x3, m3 = _reduire(x2, m2)
+        x3 = self.v3(x3)
+        B, D, h, w = x3.shape
+        plein = m3[:, 0].flatten(1) > 0
+        n = int(plein.sum(1).max())
+        ordre = torch.argsort(~plein, dim=1, stable=True)[:, :n]
+        garde = plein.gather(1, ordre)
+        prendre = lambda y: y.flatten(2).transpose(1, 2).gather(1, ordre[..., None].expand(-1, -1, y.shape[1]))
+        t = prendre(x3)
+        pos = torch.stack([ordre // w, ordre % w], -1).float()
+        centre = (pos * garde[..., None]).sum(1, keepdim=True) / garde.sum(1)[:, None, None]
+        rel = pos - centre
+        taille = ((rel**2).sum(-1) * garde).sum(1).div(garde.sum(1)).sqrt().clamp_min(1)[:, None, None]
+        f = (rel / taille)[..., None] * (2.0 ** torch.arange(6, device=dev)) * math.pi / 4
+        t = t + self.place(torch.cat([f.sin().flatten(2), f.cos().flatten(2)], -1))
+        # Place de chaque jeton dans l'objet : moyenne des cellules qu'il couvre
+        geo = torch.stack([c.geo for c in cadres])
+        s = F.avg_pool2d(m, 4)
+        g = prendre(F.avg_pool2d(geo * m, 4) / s.clamp_min(1e-3))
+        f = g[..., :3, None] * (2.0 ** torch.arange(6, device=dev)) * math.pi / 2
+        if len(self.globales):
+            t = t + self.place3(torch.cat([g, f.sin().flatten(2), f.cos().flatten(2)], -1)) * garde[..., None]
+        masque = garde[:, None, None, :] if not bool(garde.all()) else None
+        # Rangement des jetons par scène : [S, M, D]
+        S = int(scene.max()) + 1
+        b_, j_ = torch.nonzero(garde, as_tuple=True)
+        sc = scene[b_]
+        compte = torch.bincount(sc, minlength=S)
+        rang = torch.arange(len(sc), device=dev) - torch.cat([compte.new_zeros(1), compte.cumsum(0)[:-1]])[sc]
+        M = int(compte.max())
+        la = torch.zeros(S, M, dtype=torch.bool, device=dev)
+        la[sc, rang] = True
+        p3 = g.new_zeros(S, M, 3)
+        p3[sc, rang] = g[b_, j_, :3]
+        ms = la[:, None, None, :] if not bool(la.all()) else None
+        for i, c in enumerate(self.couches):
+            t = c(t, pos, masque)
+            if i >= len(self.couches) - len(self.globales):
+                u = t.new_zeros(S, M, D)
+                u[sc, rang] = t[b_, j_]
+                u = self.globales[i - len(self.couches) + len(self.globales)](u, p3, ms)
+                t = t.clone()
+                t[b_, j_] = u[sc, rang].to(t.dtype)
+        t = self.norme(t)
+        zj = self.z_jeton(t)
+        x3 = x3.new_zeros(B, h * w, D).to(t.dtype).scatter(1, ordre[..., None].expand(-1, -1, D), t * garde[..., None])
+        x3 = x3.transpose(1, 2).view(B, D, h, w)
+        y = self.r2(F.interpolate(x3, scale_factor=2, mode="nearest")) * m2 + x2
+        for b in self.d2:
+            y = b(y, m2)
+        y = self.r1(F.interpolate(y, scale_factor=2, mode="nearest")) * m + x1
+        for b in self.d1:
+            y = b(y, m)
+        return self.z(y), zj, garde, ordre, [c.e for c in cadres], scene
+
+
+def depuis(poids, dev="cpu", **plus):
+    """Réseau à cadres qui part des poids d'un `Reseau` (ou d'un autre réseau à cadres)."""
+    lu = torch.load(poids, map_location=dev, weights_only=False)
+    lu = lu["membres"][0] if "membres" in lu else lu
+    r = ReseauCadres(**{**lu["config"], **plus}).to(dev)
+    manque = r.load_state_dict(lu["ema"], strict=False)
+    assert not manque.unexpected_keys, manque.unexpected_keys[:3]
+    return r
+
+
+def _tirer(e, n, g):
+    """Cellules d'un cadre : un tiers au hasard, un tiers équilibré entre matières, un tiers près des frontières."""
+    v = e.flatten()
+    i = torch.nonzero(v >= 0)[:, 0]
+    if not len(i):
+        return i
+    poids = 1 / torch.bincount(v[i]).float()[v[i]]
+    s = [i[torch.randint(len(i), (n,), generator=g, device=i.device)], i[torch.multinomial(poids, n, replacement=True, generator=g)]]
+    bord = torch.nonzero(_bords(e).flatten())[:, 0]
+    if len(bord):
+        s.append(bord[torch.randint(len(bord), (n,), generator=g, device=i.device)])
+    return torch.cat(s)
+
+
+def perte_cadres(sortie, reseau, g, m_max=1500, regions=0.5):
+    """Entropie sur les paires de cellules d'une même scène, cadres mélangés, puis sur les jetons. Les régions se comparent dans chaque cadre."""
+    z, zj, garde, ordre, cartes, scene = sortie
+    S = int(scene.max()) + 1
+    total = z.new_zeros((), dtype=torch.float32)
+    h, l = cartes[0].shape[0] // 4, cartes[0].shape[1] // 4
+    for s in range(S):
+        ici = torch.nonzero(scene == s)[:, 0].tolist()
+        zs, es, js, ej = [], [], [], []
+        for b in ici:
+            e = cartes[b]
+            i = _tirer(e, max(150, m_max // 3 // len(ici)), g)
+            if not len(i):
+                continue
+            zc = z[b].flatten(1)
+            zs.append(zc[:, i].T), es.append(e.flatten()[i])
+            blocs = e.reshape(h, 4, l, 4).permute(0, 2, 1, 3).reshape(h * l, 16)
+            vote = torch.where(blocs[:, 5] >= 0, blocs[:, 5], blocs.amax(1))[ordre[b][garde[b]]]
+            ok = vote >= 0
+            js.append(zj[b][garde[b]][ok]), ej.append(vote[ok])
+            if regions:
+                j = torch.nonzero(e.flatten() >= 0)[:, 0]
+                pos = torch.stack([j // e.shape[1], j % e.shape[1]], 1).float()
+                total = total + regions / len(ici) * _perte_regions(zc[:, j].T, e.flatten()[j], pos, reseau.biais, g)
+        if not zs:
+            continue
+        total = total + _entropie(log_cotes(torch.cat(zs), torch.cat(zs), reseau.biais), torch.cat(es), 1.0)
+        zt, et = torch.cat(js), torch.cat(ej)
+        if len(zt) > 2500:
+            k = torch.randperm(len(zt), generator=g, device=zt.device)[:2500]
+            zt, et = zt[k], et[k]
+        total = total + 0.3 * _entropie(log_cotes(zt, zt, reseau.biais_jeton), et, 1.0)
+    return total / S
