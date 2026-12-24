@@ -1,0 +1,118 @@
+# Entraînement sur Vulcan : que lancer, et quand s'arrêter
+
+Écrit le 2026-12-24, à la fin de la mission du même jour. Les fiches citées sont dans [`TRACKER.md`](TRACKER.md).
+**[mesuré]** vient d'une commande de la mission, **[supposé]** n'a pas été vérifié. Rien n'a tourné sur Vulcan même.
+
+## La réponse courte
+
+**Ne pas lancer un long entraînement d'un seul bloc.** Prolonger la même loi améliore la simulation et dégrade les vrais
+objets : c'est arrivé à chaque fois (t10, t12, u04) [mesuré]. Lancer plutôt **plusieurs entraînements courts et indépendants**,
+faire la moyenne de leurs poids, et garder à chaque étape ce qui passe sur des objets que l'entraînement n'a pas vus.
+
+| Question | Réponse | Preuve |
+|---|---|---|
+| Un réseau plus gros ? | Non, garder 15,6 millions de paramètres | E026 : à pas égaux, 3,9 M, 15,6 M et 62,6 M finissent à 0,714, 0,719 et 0,710 de perte sur les maillages |
+| Plus longtemps ? | Pas sur une seule trajectoire | u04 : 40 minutes de plus font passer S de 0,724 à 0,659, alors que la perte simulée baisse |
+| Quelle loi ? | Celle d'E025 : vrais maillages et défauts de prise de vue | E023 : c'est la seule loi simulée où nos réseaux échouent comme sur le réel |
+| Quel départ ? | Le réseau retenu dans le `README.md` | E032 : le mélange de poids dépasse ses deux parents |
+
+## Ce que dit la loi d'échelle
+
+Trois réseaux partis de zéro ont appris sur exactement les mêmes scènes (E026, 2 676 pas de 16 scènes) [mesuré].
+
+- **La taille ne change rien à cet horizon** : l'écart entre 15,6 et 62,6 millions reste sous 2 %, dans les deux sens.
+- **La perte baisse lentement avec les pas**, environ en pas^-0,11 sur les formes simples. Doubler les pas fait donc gagner 7 à
+  8 % de perte. C'est une droite ajustée sur moins d'un facteur dix, à ne pas prolonger loin.
+- **La perte simulée ne prédit pas S.** D'u03 à u04 elle baisse et S perd 0,065. Le gain attendu d'un long entraînement en S est
+  donc **inconnu**, et pas seulement petit. C'est la raison du plan par étapes.
+
+## Le plan, par étapes
+
+Budget total de 6 jours-GPU au plus, sur les 10 à 20 de `PROJET.md`. Chaque étape a son point d'arrêt.
+
+| Étape | Contenu | Calcul | On continue si |
+|---|---|---|---|
+| 0 | Essai de dix minutes sur 2 GPU, coupé puis repris | 0,02 jour-GPU | le journal finit par `"fin": true` et les pertes sont des nombres |
+| 1 | Banque de 5 000 modèles | 16 tâches d'une heure au plus | au moins 80 % des modèles donnent un décor |
+| 2 | Huit graines de 90 minutes, un GPU chacune, depuis le réseau retenu | 0,5 jour-GPU | la moyenne des poids des huit dépasse le départ de 0,02 en S, et ne baisse pas en validation |
+| 3 | Même chose en changeant **une** chose dans la loi à la fois, trois lois | 1,5 jour-GPU | une loi dépasse l'étape 2 de 0,02 en S sur la moyenne de ses huit graines |
+| 4 | Deux tours de plus depuis la moyenne gagnante | 1 à 3 jours-GPU | chaque tour gagne encore 0,01 en S et en validation |
+
+Pourquoi huit graines : S varie de 0,012 à 0,015 par le seul tirage des essais de symétrie [mesuré], et bien plus d'un entraînement à
+l'autre. Une seule graine ne permet pas de conclure à 0,02 près.
+
+## Commandes
+
+Depuis `methode-affinite-contexte/`, sauf indication contraire. `<compte>` est le compte Alliance.
+
+1. **Environnement, sur le nœud de connexion.** `trimesh`, `embreex` et `huggingface_hub` ne servent qu'à la banque. Leur
+   présence dans les roues de l'Alliance n'est pas vérifiée : sans `--no-index`, `pip` les prend sur Internet.
+
+```bash
+git clone -b methode/affinite-contexte https://github.com/mathismagron/materials-segmentation.git
+cd materials-segmentation/methode-affinite-contexte
+module load python/3.13
+virtualenv --no-download .venv && source .venv/bin/activate
+pip install --no-index torch numpy scipy pillow
+pip install trimesh embreex huggingface_hub
+mkdir -p $SCRATCH/affinite-contexte/depart logs
+```
+
+2. **Modèles 3D, sur le nœud de connexion** (Internet y répond, pas sur les nœuds de calcul). Compter 1,5 Mo par modèle en
+   moyenne [supposé].
+
+```bash
+python -m affinite_contexte.maillages telecharger $SCRATCH/affinite-contexte/glb --n 5000 --graine 2
+```
+
+3. **Banque de décors**, puis un fichier par taille :
+
+```bash
+sbatch cluster/banque_vulcan.sbatch
+python -m affinite_contexte.maillages reunir $SCRATCH/affinite-contexte/decors
+```
+
+4. **Poids de départ**, depuis le PC :
+
+```powershell
+scp runs/retenu/poids.pt <compte>@vulcan.alliancecan.ca:/scratch/<compte>/affinite-contexte/depart/poids.pt
+```
+
+5. **Étape 0**, deux GPU, dix minutes, en deux tâches qui se suivent (`ARRET=5` coupe la première) :
+
+```bash
+LOI="--depart $SCRATCH/affinite-contexte/depart/poids.pt --rejeu 8 --regions 0.5 --photo 0.7 --p_recolore 0.25 \
+  --banque $SCRATCH/affinite-contexte/decors --part_banque 0.6"
+NOM=essai MINUTES=10 ARRET=5 sbatch --array=1-2%1 --time=00:30:00 --gres=gpu:l40s:2 --mem=96G \
+  cluster/entrainer_vulcan.sbatch $LOI
+```
+
+6. **Étape 2**, huit graines, un GPU chacune :
+
+```bash
+for g in 1 2 3 4 5 6 7 8; do
+  NOM=v1_g$g MINUTES=90 GRAINE=$g sbatch --array=1-1 --time=02:30:00 --gres=gpu:l40s:1 --mem=64G \
+    cluster/entrainer_vulcan.sbatch $LOI --part_fine 0.2 --lr 4e-4 --n_val 32
+done
+```
+
+7. **Moyenne des poids, calage et notation**, depuis le PC, après avoir copié les huit `dernier.pt` dans `runs/v1/` :
+
+```powershell
+uv run python -m affinite_contexte.melange runs/v1/poids.pt runs/v1/g1.pt runs/v1/g2.pt runs/v1/g3.pt runs/v1/g4.pt runs/v1/g5.pt runs/v1/g6.pt runs/v1/g7.pt runs/v1/g8.pt
+uv run python -m affinite_contexte.reglage runs/v1/poids.pt --cote 176 --decision deux_temps --caler brut
+uv run python -m affinite_contexte.prediction --poids runs/v1/poids.pt --sortie runs/v1/pred --porte complet
+uv run python -m affinite_contexte.notation runs/v1/pred
+uv run python -m affinite_contexte.score_global runs/v1/pred --cote
+```
+
+## Ce qui a tourné pour de vrai
+
+À COMPLETER
+
+## Risques
+
+- Le lot de validation a déjà servi à la mission. Pour l'étape 4, rendre de nouvelles scènes.
+- Le verdict gelé de `verdict/` a été noté : il ne peut plus juger une nouvelle version sans biais.
+- La banque vient d'Objaverse, dont chaque modèle a sa licence. Elle sert à entraîner et ne doit pas être redistribuée.
+- Le calage dépend de `rock` et de deux sphères de MARTINE. Aucun autre appareil n'a été essayé (P8).

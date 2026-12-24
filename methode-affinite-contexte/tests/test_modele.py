@@ -6,6 +6,7 @@ from affinite_contexte.descripteurs import N_CANAUX, regrouper
 from affinite_contexte.modele import N_ENTREE, Rasters, Reseau, _bords, _perte_partition, rasteriser, reduire, transformer
 from affinite_contexte.partition import _arbre, en_deux_temps, optimiser, partitionner, plongements, rattacher
 from affinite_contexte.geometrie_sim import Forme
+from affinite_contexte.melange import melanger
 from affinite_contexte.simulateur import _photographier, creer_decor, habiller
 
 
@@ -226,3 +227,13 @@ def test_regrouper_somme_les_mesures_avant_les_descripteurs():
     assert torch.isfinite(rasteriser(gros).x).all()
     meme, v = regrouper(lot, 1)
     assert meme is lot and torch.equal(v, torch.arange(len(lot.grille)))
+
+
+def test_melange_de_poids(tmp_path):
+    petit = dict(c1=8, c2=8, d=24, couches=1, tetes=3, dim_z=4, c_relief=4)
+    rs = [Reseau(**petit) for _ in range(2)]
+    for i, r in enumerate(rs):
+        torch.save({"config": r.config, "ema": r.state_dict(), "pas": i}, tmp_path / f"{i}.pt")
+    m = melanger([tmp_path / "0.pt", tmp_path / "1.pt"], [0.25, 0.75])
+    k = "entree.weight"
+    assert torch.allclose(m["ema"][k], 0.25 * rs[0].state_dict()[k] + 0.75 * rs[1].state_dict()[k])

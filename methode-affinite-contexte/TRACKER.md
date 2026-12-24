@@ -900,7 +900,7 @@ même un choix parfait reste loin de 0,90, et aucun moyen de choisir sans la vé
   0,720 pour la moyenne de quatre (+0,019) et 0,608 pour t09 (-0,010).
 - **Conclusion** : **réfutée**. L'écart de calcul existe, mais il n'explique ni S8 ni les pertes. L'option `natif` reste
   disponible.
-- **Bruit de S**, mesuré par le même agent en retirant un essai sur neuf (`runs/essais/critique/d_bruit.py`) : écart-type de 0,012
+- **Bruit de S**, mesuré par le même agent en retirant huit essais avec remise, huit fois (`runs/essais/critique/d_bruit.py`) : écart-type de 0,012
   à 0,015 sur S, 0,08 à 0,11 sur `lego`, 0,07 sur le bol, 0,02 à 0,03 sur `sneakers`. Un écart de S sous 0,03 entre deux
   versions ne prouve donc rien à lui seul.
 

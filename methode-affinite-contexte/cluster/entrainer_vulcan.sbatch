@@ -11,10 +11,7 @@
 # Entraînement sur scènes simulées, sans aucune donnée à copier. MINUTES est la durée totale, découpée en tâches de
 # moins de trois heures qui se suivent (`--array=1-N%1`) : chacune reprend l'état laissé par la précédente.
 # Une tâche en trop se termine aussitôt. Avec plusieurs GPU, chacun tire ses scènes et les gradients sont moyennés.
-# Première tâche, depuis methode-affinite-contexte/. Caler le résultat avant de lancer la suite avec `--array=1-4%1`
-# (README.md, « Entraînement long sur Vulcan ») :
-#   NOM=v01 MINUTES=720 sbatch --array=1-1 --gres=gpu:l40s:4 --cpus-per-task=16 --mem=128G \
-#       cluster/entrainer_vulcan.sbatch --depart runs/<depart>/poids.pt --rejeu 8 --regions 0.5
+# Plan, commandes et points d'arrêt : VULCAN.md. ARRET coupe une tâche plus tôt, pour essayer la reprise.
 # NOM est obligatoire pour prolonger un entraînement avec une autre soumission.
 set -euo pipefail
 
@@ -39,7 +36,7 @@ nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader
 exec torchrun --standalone --nproc_per_node="${GPUS}" -m affinite_contexte.entrainement \
     --sortie "${SORTIE}" \
     --minutes "${MINUTES:-165}" \
-    --arret 165 \
+    --arret "${ARRET:-165}" \
     --eval_toutes 20 \
     --graine "${GRAINE:-1}" \
     "$@"
