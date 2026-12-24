@@ -6,19 +6,21 @@
 #   bash verdict2/rendre_vm.sh etat <ip>        poses finies, échecs, appareil
 #   bash verdict2/rendre_vm.sh rapatrier <ip>   ramène les bruts, vérifie chaque fichier, puis efface la machine
 #   bash verdict2/rendre_vm.sh effacer <ip>     efface sans rapatrier
-# Variables : PARALLELE (scènes rendues en même temps, 3), POSES, UTILISATEUR (ubuntu), CLE.
+# Variables : PARALLELE (scènes rendues en même temps, 2), POSES, UTILISATEUR (ubuntu), CLE, CONNUS (fichier d'hôtes
+# connus), DOSSIER (sur la machine, seul dossier écrit et effacé), BLENDER (sur la machine, téléchargé s'il manque).
 # Le nombre d'échantillons et le mode de rendu sont dans scene.json. Une demi-pose finie (fichier `fait`) est sautée.
 set -o pipefail
 POSES=${POSES:-0 8 10 13 24 73 77 83}
-PARALLELE=${PARALLELE:-3}
+PARALLELE=${PARALLELE:-2}
+V=${DOSSIER:-/travail/verdict2}
 
-# --- Sur la machine louée, dans ~/.v2 ---
-V=$HOME/.v2
+# --- Sur la machine louée, dans $V ---
 ARCHIVE=blender-4.2.8-linux-x64
 SHA=238812c5be9ac53e69c833eaf8b6d78990a6d6b1e50a5300db20782581015167
-BLENDER=${BLENDER:-$V/$ARCHIVE/blender}
+export BLENDER=${BLENDER:-/travail/$ARCHIVE/blender}
 
 installer() {
+  if "$BLENDER" -b --factory-startup --version | head -1 && ldconfig -p | grep -q libnvoptix.so.1; then return 0; fi
   local apt="sudo DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l apt-get -qq -o DPkg::Lock::Timeout=600"
   $apt update && $apt install -y --no-install-recommends wget xz-utils libxrender1 libxi6 libxkbcommon0 libsm6 \
     libxxf86vm1 libxfixes3 libgl1 libegl1 libglib2.0-0 libx11-6 libxext6 || return 1
@@ -28,6 +30,7 @@ installer() {
     [ -n "$v" ] && $apt install -y --no-install-recommends --no-upgrade "${p/compute/gl}=$v" || {
       echo "OptiX absent et pas installable sans toucher au pilote"; return 1; }
   fi
+  BLENDER=$V/$ARCHIVE/blender
   if [ ! -x "$BLENDER" ]; then
     wget -q "https://download.blender.org/release/Blender4.2/$ARCHIVE.tar.xz" -O "$V/b.tar.xz" &&
       echo "$SHA  $V/b.tar.xz" | sha256sum -c --quiet - && tar -xJf "$V/b.tar.xz" -C "$V" && rm "$V/b.tar.xz" || return 1
@@ -77,7 +80,8 @@ esac
 cd "$(dirname "$0")/.." || exit 1
 DONNEES=$(cygpath -u "${MATERIALS_SEG_DATA:-D:/materials-seg-data}")/verdict2-affinite
 ICI=$DONNEES/vm
-distant() { ssh -i "${CLE:-$HOME/.ssh/ovh_gpu}" -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 \
+distant() { ssh -i "${CLE:-$HOME/.ssh/ovh_gpu}" -o UserKnownHostsFile="${CONNUS:-$HOME/.ssh/known_hosts}" \
+  -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 -o LogLevel=ERROR \
   "${UTILISATEUR:-ubuntu}@$IP" "$@"; }
 IP=$2
 
@@ -95,12 +99,15 @@ paquet() {
   echo "paquet : $(find "$DONNEES"/w0? -maxdepth 0 | wc -l) scènes, $(du -m "$ICI/paquet.tgz" | cut -f1) Mo"
 }
 
-effacer() { distant 'pkill -f "[.]v2/" ; sleep 2; rm -rf ~/.v2; [ ! -e ~/.v2 ] && echo "machine effacée"'; }
+effacer() {
+  [[ $V == */verdict2 ]] || { echo "dossier inattendu, rien effacé"; return 1; }
+  distant "pkill -f '[/]${V#/}/'; sleep 2; rm -rf '$V'; [ ! -e '$V' ] && echo 'machine effacée'"
+}
 
 rapatrier() {
-  distant 'cat ~/.v2/fini' | grep "code 0" || { echo "rendu pas fini ou manqué, rien rapatrié"; return 1; }
+  distant "cat $V/fini" | grep "code 0" || { echo "rendu pas fini ou manqué, rien rapatrié"; return 1; }
   rm -rf "$ICI/recu" && mkdir -p "$ICI/recu" || return 1
-  distant 'cd ~/.v2 && tar -cf - sommes.txt w0?/brut w0?/journal.txt' | tar -C "$ICI/recu" -xf - || return 1
+  distant "cd $V && tar -cf - sommes.txt w0?/brut w0?/journal.txt" | tar -C "$ICI/recu" -xf - || return 1
   (cd "$ICI/recu" && sha256sum -c --quiet sommes.txt) || { echo "fichiers abîmés, machine gardée"; return 1; }
   for d in "$ICI"/recu/w0?; do
     verite=$DONNEES/$(basename "$d")/verite
@@ -117,10 +124,10 @@ rapatrier() {
 case $1 in
   paquet) paquet ;;
   lancer)
-    paquet && distant 'umask 077; mkdir -p ~/.v2 && tar -C ~/.v2 -xzf -' < "$ICI/paquet.tgz" && rm "$ICI/paquet.tgz" &&
-      distant "cd ~/.v2 && PARALLELE=$PARALLELE POSES='$POSES' setsid nohup bash ~/.v2/rendre_vm.sh _travailler \
-        >> ~/.v2/journal.txt 2>&1 < /dev/null & sleep 1; echo lancé" ;;
-  etat) distant "POSES='$POSES' bash ~/.v2/rendre_vm.sh _compter" ;;
+    paquet && distant "umask 077; mkdir -p $V && tar -C $V -xzf -" < "$ICI/paquet.tgz" && rm "$ICI/paquet.tgz" &&
+      distant "PARALLELE=$PARALLELE POSES='$POSES' DOSSIER=$V setsid nohup bash $V/rendre_vm.sh _travailler \
+        >> $V/journal.txt 2>&1 < /dev/null & sleep 1; echo lancé" ;;
+  etat) distant "POSES='$POSES' DOSSIER=$V bash $V/rendre_vm.sh _compter" ;;
   rapatrier) rapatrier ;;
   effacer) effacer ;;
   *) sed -n '4,9p' "$0"; exit 1 ;;

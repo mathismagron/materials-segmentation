@@ -114,7 +114,8 @@ def exemple(scene, ref, vues=8, dev="cpu"):
     o = carte[r.masque.cpu() > 0]
     rep = lot.rep
     return {**compacter(r), "e": e[o].to(torch.int8), "P": lot.P[rep].cpu()[o].half(), "N": lot.Ng[rep].cpu()[o].half(), "ref": ref,
-            "vues": vues, "source": scene.desc["source"], "K": len(scene.desc["mats"]), "axes": lot.axes.cpu()}
+            "vues": vues, "source": scene.desc["source"], "K": len(scene.desc["mats"]), "axes": lot.axes.cpu(),
+            "origine": scene.desc.get("origine", False), "fines": scene.desc.get("fines", False)}
 
 
 if __name__ == "__main__":

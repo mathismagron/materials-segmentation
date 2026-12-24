@@ -1355,6 +1355,16 @@ exclus), une sur quatre d'une forme simple, toutes avec les défauts d'une prise
 - **Jeu 0, aux appuis** (`python -m labo.e045 banc e041/trois_0/lectures`) : S = 0,766, 0,756 sans le bol, 0,794 sans `lego`, contre 0,717, 0,701 et 0,777.
   Réalistes 0,803, banc 0,915, bol 0,821, `moka_pot` 0,911, `sneakers` 0,389, `lego` 0,595, témoins 0,923. `s11` retombe à 0,14 : ses cadres se
   réunissent avec le corps, qui est large.
+- **Trois jeux, à toutes les cellules** (`python -m labo.gpu ... --lecture e045`, 2026-12-24, 20:15, notes 21 à 26) :
+
+  | | S_synth | S | sans le bol | sans `lego` | réalistes | banc | bol | `moka` | `sneakers` | `lego` | témoins |
+  |---|---|---|---|---|---|---|---|---|---|---|---|
+  | actuelle, jeux 0, 1, 2 | 0,839, 0,840, 0,841 | 0,714, 0,709, 0,710 | 0,694 | 0,770 | 0,744 | 0,880 | 0,812 | 0,878 | 0,378 | 0,362 | 0,923 |
+  | E045, jeux 0, 1, 2 | **0,866, 0,868, 0,866** | 0,767, 0,759, 0,758 | 0,751 | 0,796 | 0,799 | 0,922 | 0,823 | 0,910 | 0,399 | 0,554 | 0,923 |
+
+  `rock` et les sphères restent entiers, la paire de sphères reste séparée.
+- **Conclusion** : **critère passé** : +0,050 en S (0,03 exigé), +0,027 en S_synth, sans baisse sans le bol ni sans `lego`. Première candidate de la mission. Reste la
+  validation, avec les mesures corrigées d'E049.
 
 ### E046. Pour une pièce fine, écarter aussi le niveau gros
 
@@ -1397,6 +1407,13 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
   graines chacun.
 - **Mesures** : 60 scènes tracées gardées à part, le banc, puis `dev2`. Lecture : 176 cellules, deux temps, comme la version actuelle.
 - **Réfutée si** : T ne dépasse pas S de 0,02 en S_synth en moyenne sur les deux graines, ou si l'une des graines de T est sous t13 (0,838).
+- **Précisions ajoutées avant tout résultat, après la critique du premier cycle** : (1) les bases sont celles d'E049. (2) S_synth avance par marches (une pose du bol y vaut
+  0,036), donc on lit aussi un juge continu : la log-cote moyenne entre intérieur et extérieur du bol aux sept poses, et l'aire sous la courbe des paires de `s11`. (3) Les scènes
+  tracées portent deux changements de loi, demandés par les critiques et marqués scène par scène : matière d'origine du modèle dans 40 % des cas, zones fines dans 35 %. Si T gagne,
+  un bras sans ces scènes dira d'où vient le gain. (4) Contrairement à ce qui est écrit plus haut, les drapeaux d'ombre y sont justes : l'axe du support y est exact.
+- **Mesure qui motive l'essai** (agent du premier cycle, `scratchpad/simu`) : sur un objet convexe, le simulateur donne les mêmes profils que Cycles à quelques centièmes. Dans le bol, il
+  lui manque la réflexion de l'objet sur lui-même : l'ajouter au jumeau de la pose 50 fait revenir l'échec.
+- **Débit mesuré** : 5 s de GPU par scène de huit poses à 1 024 échantillons, 27 à 80 s d'extraction sur un cœur.
 - **Budget** : 3 h de GPU pour les bras, 4 à 6 h de rendu en parallèle.
 
 ### E048. Plusieurs cadres dans le même transformeur
@@ -1409,6 +1426,19 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
 - **Ce qui change face à E035 et E040** : la tuile garde l'objet entier sous les yeux, et les vues se relient par leur place en 3D, apprise.
 - **Bras** : même départ, mêmes scènes tracées et même durée qu'un témoin sans couche globale. 45 minutes, deux graines si la première passe.
 - **Réfutée si** : sur les scènes tracées de contrôle, la lecture à plusieurs cadres ne dépasse pas de 0,02 d'ARI le témoin lu selon E045, ou si S_synth ne gagne pas 0,02 sur ce témoin.
+
+### E049. L'axe du support est faux dans l'extraction
+
+- **Constat** (trouvé par deux critiques neufs du premier cycle, chacun de son côté, puis relu dans le code) : `charger_scene` prenait pour verticale la direction de l'objet
+  vers la moyenne des caméras. Elle penche de 1,5 à 7 degrés selon la scène. Des LED cachées sous le support sont donc annoncées allumées, et d'autres écartées à tort. À
+  `s04`, la LED 23 de la pose 52 est 25,6 mm sous le support et annoncée 1 mm au-dessus. **La cause écrite en E043 est fausse** : la hauteur du support n'y est pour presque
+  rien, c'est l'inclinaison.
+- **Correction** (`axe_vertical` dans `lecture.py`) : la verticale est perpendiculaire aux axes horizontaux de toutes les caméras. Juste à 0,03 à 0,3 degré près d'après les deux
+  critiques, sans élévation publiée ni nombre de LED. Si les caméras tournent sur elles-mêmes, l'ancienne règle reste.
+- **Hypothèse** : `s04` aux poses 50 et 60 redevient entier (+0,019 en S_synth), sans rien perdre ailleurs. Tous les caches sont refaits, pour toutes les versions, t09
+  compris.
+- **Gardée si** : S_synth ne baisse ni pour t09, ni pour t13, ni pour E045, et `rock` et les sphères restent entiers. C'est une correction de mesure : elle ne compte pas comme un
+  gain de méthode, et les seuils d'E047 et E048 se lisent face aux nouvelles bases.
 
 ## Pièges relevés
 

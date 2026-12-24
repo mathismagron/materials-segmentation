@@ -84,12 +84,12 @@ def termes(notes):
 
 def resume(t):
     s = lambda sauf: float(np.mean([v for g, v in t.items() if g not in sauf]))
-    return {"S": s(()), "sans_bol": s(("bol",)), "sans_lego": s(("lego",)), "sans_les_deux": s(("bol", "lego"))}
+    return {"S_synth": s(("moka", "sneakers", "lego")), "S": s(()), "sans_bol": s(("bol",)), "sans_lego": s(("lego",)), "sans_les_deux": s(("bol", "lego"))}
 
 
 def ligne(nom, t):
     r = resume(t)
-    return (f"{nom:34s} S {r['S']:.3f} sans bol {r['sans_bol']:.3f} sans lego {r['sans_lego']:.3f} | "
+    return (f"{nom:34s} S_synth {r['S_synth']:.3f} S {r['S']:.3f} sans bol {r['sans_bol']:.3f} sans lego {r['sans_lego']:.3f} | "
             + " ".join(f"{g[:6]} {v:.3f}" for g, v in t.items()))
 
 

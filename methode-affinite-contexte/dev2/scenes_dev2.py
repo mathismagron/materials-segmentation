@@ -82,36 +82,33 @@ def parties(v, f):
     return np.unique(groupe[s[:, 0]], return_inverse=True)[1]
 
 
-DECOUPES = {0: [(0, 1, 2)], 1: [(0, 3, 2), (3, 1, 2)], 2: [(0, 1, 4), (0, 4, 2)], 4: [(0, 1, 5), (5, 1, 2)],
-            3: [(3, 1, 4), (0, 3, 4), (0, 4, 2)], 6: [(4, 2, 5), (0, 1, 4), (0, 4, 5)],
-            5: [(0, 3, 5), (3, 1, 2), (3, 2, 5)], 7: [(0, 3, 5), (3, 1, 4), (5, 4, 2), (3, 4, 5)]}
-
-
 def affiner(v, f, n, uv, arete, rond):
-    """Coupe en deux toute arête plus longue que `arete`, sans sommet pendant, avec l'arrondi de Phong de
-    `relief.subdiviser`. Les bords ouverts et les arêtes vives (sommets dédoublés) restent droits, donc jointifs."""
+    """Coupe en deux les arêtes plus longues que `arete`, sans sommet pendant : à chaque tour, celles qui sont les plus
+    longues de toutes leurs faces. Arrondi de Phong de `relief.subdiviser`, sauf sur les bords ouverts et les arêtes
+    vives (sommets dédoublés), qui restent donc jointifs."""
     while True:
         e, ef = relief.aretes(f)
         a, b = v[e[:, 0]], v[e[:, 1]]
-        coupe = np.linalg.norm(a - b, axis=1) > arete
-        if not coupe.any():
+        longueur, voisines = np.linalg.norm(a - b, axis=1), np.bincount(ef.ravel(), minlength=len(e))
+        ordre = (longueur + 1e-9 * np.arange(len(e)))[ef].argmax(1)
+        votes = np.bincount(ef[np.arange(len(f)), ordre], minlength=len(e))
+        if not (longueur > arete).any():
             return v, f, n, uv
-        na, nb, m = n[e[:, 0]], n[e[:, 1]], (a + b) / 2
+        coupe = (longueur > arete) & (votes == voisines)
+        a, b, na, nb, m = a[coupe], b[coupe], n[e[coupe, 0]], n[e[coupe, 1]], (a[coupe] + b[coupe]) / 2
         arrondi = m - (((m - a) * na).sum(1, keepdims=True) * na + ((m - b) * nb).sum(1, keepdims=True) * nb) / 2
-        interieur = (np.bincount(ef.ravel(), minlength=len(e)) > 1)[:, None]
-        m = np.where(interieur, (1 - rond) * m + rond * arrondi, m)
+        m = np.where(voisines[coupe, None] > 1, (1 - rond) * m + rond * arrondi, m)
         numero = len(v) + np.cumsum(coupe) - 1
-        v, n = np.vstack([v, m[coupe]]), np.vstack([n, relief.normer(na + nb)[coupe]])
-        six = np.c_[f, numero[ef]]
-        uv6 = np.concatenate([uv, (uv + np.roll(uv, -1, 1)) / 2], 1)
-        code = coupe[ef] @ [1, 2, 4]
-        nf, nuv = [], []
-        for c, triangles in DECOUPES.items():
-            i = np.flatnonzero(code == c)
-            for t in triangles:
-                nf.append(six[i][:, t])
-                nuv.append(uv6[i][:, t])
-        f, uv = np.vstack(nf), np.vstack(nuv)
+        v, n = np.vstack([v, m]), np.vstack([n, relief.normer(na + nb)])
+        nf, nuv = [f[~coupe[ef].any(1)]], [uv[~coupe[ef].any(1)]]
+        for i in range(3):  # la face (p, q, r) coupée sur p-q donne (p, m, r) et (m, q, r)
+            k = np.flatnonzero(coupe[ef[:, i]])
+            tour = [i, (i + 1) % 3, (i + 2) % 3]
+            (p, q, r), (up, uq, ur) = f[k][:, tour].T, uv[k][:, tour].transpose(1, 0, 2)
+            milieu, um = numero[ef[k, i]], (up + uq) / 2
+            nf += [np.c_[p, milieu, r], np.c_[milieu, q, r]]
+            nuv += [np.stack([up, um, ur], 1), np.stack([um, uq, ur], 1)]
+        f, uv = np.vstack(nf), np.concatenate(nuv)
 
 
 def nettoyer(v, f, uv):

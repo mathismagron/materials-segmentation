@@ -4,16 +4,21 @@ Lancer depuis `banc-synthese/`, avec MATERIALS_SEG_DATA posée :
     uv run python ../methode-affinite-contexte/dev2/fabriquer.py preparer [scenes]
     uv run python ../methode-affinite-contexte/dev2/fabriquer.py azimuts <scenes>
     uv run python ../methode-affinite-contexte/dev2/fabriquer.py planche <scenes> --pose 0 --brut <dossier des bruts>
+    uv run python ../methode-affinite-contexte/dev2/fabriquer.py emballer
     uv run python ../methode-affinite-contexte/dev2/fabriquer.py finaliser [scenes]
 Sans nom de scène, les douze scènes en d8 et les quatre en d4 (suffixe `_d4`) sont traitées. Les données vont dans
 MATERIALS_SEG_DATA/dev2-affinite/. Le code du banc est appelé tel quel, les scènes sont ajoutées à son dictionnaire.
+`emballer` écrit `envoi.tar`, à copier sur la machine de rendu (`rendre_vm.sh`). `finaliser` lit les archives rapatriées
+dans `dev2-affinite/retour/` et supprime le rendu brut de chaque scène une fois mis au format.
 """
 
 import argparse
+import io
 import json
 import os
 import shutil
 import sys
+import tarfile
 from dataclasses import replace
 from pathlib import Path
 
@@ -101,8 +106,27 @@ def azimuts(scenes):
                   + " ".join(f"{x:.3f}" for x in p[0]))
 
 
+def emballer(scenes):
+    """Tout ce que la machine louée doit recevoir, en une archive : scènes préparées et scripts de rendu."""
+    archive = synthetique() / "envoi.tar"
+    with tarfile.open(archive, "w") as t:
+        for script in (ICI.parents[1] / "banc-synthese/blender/rendre.py", ICI / "rendre_dev2.py", ICI / "rendre_vm.sh"):
+            contenu = script.read_bytes().replace(b"\r\n", b"\n")
+            fiche = tarfile.TarInfo(script.name)
+            fiche.size = len(contenu)
+            t.addfile(fiche, io.BytesIO(contenu))
+        for nom in scenes:
+            for f in ("scene.json", "geometrie.npz"):
+                t.add(synthetique() / nom / "verite" / f, f"{nom}/verite/{f}")
+    print(f"{archive} : {archive.stat().st_size / 1e6:.0f} Mo, {len(scenes)} scènes")
+
+
 def mettre_au_format(scenes):
     for nom in scenes:
+        retour = synthetique() / "retour" / f"{nom}.tar"
+        if retour.exists() and not (synthetique() / nom / "verite" / "brut").exists():
+            with tarfile.open(retour) as t:
+                t.extractall(synthetique(), filter="data")
         if not (synthetique() / nom / "verite" / "brut").exists():
             print(f"{nom} : pas de rendu brut, scène sautée")
             continue
@@ -112,7 +136,7 @@ def mettre_au_format(scenes):
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("etape", choices=["preparer", "azimuts", "planche", "finaliser"])
+    ap.add_argument("etape", choices=["preparer", "azimuts", "planche", "emballer", "finaliser"])
     ap.add_argument("scenes", nargs="*", help="par défaut toutes")
     ap.add_argument("--pose", type=int, default=0)
     ap.add_argument("--brut", type=Path, help="dossier des rendus d'essai, un sous-dossier par scène")
@@ -126,4 +150,4 @@ if __name__ == "__main__":
         for nom in choisies:
             planche(a.brut / nom, a.pose, dossier / f"{nom}.png", f"{nom}, pose {a.pose}")
     else:
-        {"preparer": preparer, "azimuts": azimuts, "finaliser": mettre_au_format}[a.etape](choisies)
+        {"preparer": preparer, "azimuts": azimuts, "emballer": emballer, "finaliser": mettre_au_format}[a.etape](choisies)

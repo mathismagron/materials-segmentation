@@ -195,6 +195,18 @@ class Scene:
         return toile
 
 
+def axe_vertical(R, C, centre):
+    """Verticale du support, d'après les seules caméras : tenues droites, leurs axes horizontaux lui sont tous perpendiculaires.
+
+    La direction de l'objet vers la moyenne des caméras, prise avant, penchait de 1,5 à 7 degrés. Des LED cachées sous le support étaient alors
+    annoncées allumées (E049). Elle ne sert plus que si les caméras tournent sur elles-mêmes, donc sans horizontale commune.
+    """
+    moyen = C.mean(axis=0) - centre
+    moyen /= np.linalg.norm(moyen)
+    _, s, v = np.linalg.svd(R[:, :, 0])
+    return v[2] * np.sign(v[2] @ moyen) if len(R) > 2 and s[2] < 0.1 * s[1] else moyen
+
+
 def charger_scene(jeu, nom, tier):
     if scene_fermee(nom):
         raise ValueError(f"objet fermé : {nom}")
@@ -223,8 +235,7 @@ def charger_scene(jeu, nom, tier):
     poses = sorted(int(p.name[5:]) for p in (dossier / "images").iterdir() if p.name.startswith("pose_"))
     sommets, faces = lire_ply(base / nom / "gt/gt.ply")
     centre = sommets.mean(axis=0, dtype=np.float64)
-    haut = C.mean(axis=0) - centre  # axe du plateau tournant : les caméras sont réparties autour
-    haut /= np.linalg.norm(haut)
+    haut = axe_vertical(R, C, centre)
     return Scene(nom=nom, R=R, C=C, f=float(intr["focalLength"]) * largeur / float(intr["sensorWidth"]),
                  cx=largeur / 2 + float(intr["principalPoint"][0]), cy=hauteur / 2 + float(intr["principalPoint"][1]),
                  largeur=largeur, hauteur=hauteur, leds=leds, exclues=exclues, rayons=Rayons(sommets, faces),
