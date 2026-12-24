@@ -153,7 +153,7 @@ def _sauver_souvent(secondes=180):
     return fini
 
 
-@app.function(image=image_gpu, gpu="L40S", cpu=4, memory=16384, timeout=4 * 3600, volumes={"/vol": volume}, env=GPU_ENV)
+@app.function(image=image_gpu, gpu="L40S", cpu=4, memory=(16384, 49152), timeout=4 * 3600, volumes={"/vol": volume}, env=GPU_ENV)
 def entrainer(nom, options, porte="rapide"):
     from affinite_contexte import plan
     from affinite_contexte.entrainement import entrainer as boucle

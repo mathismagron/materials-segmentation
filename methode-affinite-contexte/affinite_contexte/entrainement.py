@@ -122,6 +122,12 @@ def evaluer(reseau, controle, essais=2, decalages=(0.0,)):
 
 
 @torch.no_grad()
+def perte_moyenne(reseau, scenes, dev):
+    g = torch.Generator(dev).manual_seed(0)
+    return round(float(np.mean([float(perte(reseau([r]), [carte], reseau, g)) for _, r, carte in scenes])), 3)
+
+
+@torch.no_grad()
 def mesurer(reseaux, dev, banque=None, n=40, taille=176, essais=2, decalages=(0.0, 0.5, 1.0, 1.5)):
     """Perte et scores de plusieurs réseaux sur les mêmes scènes de trois lois : l'ancienne, avec défauts de photo, et vrais
     maillages. Huit vues, 40 scènes par loi : assez pour classer deux réseaux, pas pour un écart de 0,01."""
@@ -132,11 +138,8 @@ def mesurer(reseaux, dev, banque=None, n=40, taille=176, essais=2, decalages=(0.
     for loi, options in lois.items():
         scenes = scenes_de_controle(7 * 10**6, n, dev, taille, (8,), **options)
         for nom, reseau in reseaux.items():
-            g, pertes = torch.Generator(dev).manual_seed(0), []
-            for _, r, carte in scenes:
-                pertes.append(float(perte(reseau([r]), [carte], reseau, g)))
             b = evaluer(reseau, scenes, essais, decalages)
-            sortie[f"{loi}/{nom}"] = {"perte": round(float(np.mean(pertes)), 3), **{str(w): b[w] for w in decalages}}
+            sortie[f"{loi}/{nom}"] = {"perte": perte_moyenne(reseau, scenes, dev), **{str(w): b[w] for w in decalages}}
     return sortie
 
 
@@ -211,7 +214,8 @@ def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserv
         journal.flush()
 
     base = 2 * 10**6 + graine * 10**5 + rang * 10**7 + int(1000 * deja)
-    validation = scenes_de_controle(10**6, n_val, dev, taille)
+    controle = dict(fond=Banque(banque, dev, f"R{taille}", controle=True), photo=True, p_recolore=0.0) if banque else {}
+    validation = scenes_de_controle(10**6, n_val, dev, taille, **controle)
     decors = [creer_decor(base + i, dev, taille) for i in range(reserve)]
     suivant = base + reserve
     x = torch.cat([r.x[:, r.masque > 0][:, ::7] for _, r, _ in validation], 1)
@@ -321,7 +325,7 @@ def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserv
             derniere = time.time()
             sauver(fait)
             if rang == 0:
-                noter(pas=pas, **evaluer(ema, validation)[0.0])
+                noter(pas=pas, perte_controle=perte_moyenne(ema, validation, dev), **evaluer(ema, validation, 2, (1.0,))[1.0])
     sauver(minutes)  # une coupure pendant le réglage ne perd rien : la relance ne refait que lui
     del decors, validation, recentes
     if rang:

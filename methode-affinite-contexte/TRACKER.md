@@ -621,6 +621,12 @@ même un choix parfait reste loin de 0,90, et aucun moyen de choisir sans la vé
 - **Réfutée si** : à sa meilleure lecture calée, S gagne moins de 0,03 sur le témoin.
 - **Témoins** : t10, 45 minutes depuis t09 sur l'ancienne loi (S = 0,582 publié), et t09 lui-même, dans la même lecture.
 - **Budget** : 1,9 $.
+- **Commande** : `python modal_app.py u01 '{"minutes":45,"reserve":400,"eval_toutes":10,"depart":"t09","graine":20,"lr":0.0003,
+  "n_val":24,"n_regle":2,"rejeu":8,"regions":0.5,"photo":0.7,"p_recolore":0.25}' ''`, code au commit `e883a61`.
+- **Résultat** (3 800 pas environ) : S = 0,536 en lecture regroupée, décalage calé de 3,0, et 0,630 en pleine grille avec les
+  positions à l'échelle, décalage de 1,75. Moyenne des poids de t10 et t11, regroupée : 0,621. `lego` passe à 0,94 à 0,96
+  avec K = 2, mais les scènes réalistes tombent à 0,55 et 0,70.
+- **Conclusion** : **hypothèse réfutée** comme bras isolé (0,630 contre 0,638 pour t09 regroupé).
 
 ### E023. Géométrie de vrais modèles 3D à l'entraînement
 
@@ -633,6 +639,27 @@ même un choix parfait reste loin de 0,90, et aucun moyen de choisir sans la vé
 - **Réfutée si** : le bras avec maillages (E022 plus une moitié de scènes tirées de la banque) ne dépasse pas le bras E022 de
   0,03 en S, à durée et graine égales.
 - **Budget** : 1,9 $, plus 0,2 $ de processeur pour la banque.
+- **Banque** : 531 modèles utiles sur 640 tirés, 1 121 décors à 176 cellules (`modal run modal_app.py::banque --n 640 --graine 2
+  --tailles 176:2,320:1`). Un décor coûte 0,3 s de processeur. Liste des modèles dans `runs/banque/`.
+- **Commande** : celle d'u01 avec `"banque":"/vol/decors","part_banque":0.5`, nom u02. Environ 2 700 pas seulement : lire mille
+  petits fichiers a pris six minutes de GPU (corrigé, la banque tient maintenant en un fichier).
+- **Résultat sur le banc** : S = 0,567 en lecture regroupée (décalage calé de 3,0) et 0,606 en pleine grille avec positions
+  (2,5). `banc_poses` sans le bol à 0,923, le meilleur vu. Le bol reste à zéro, comme t09 dont il part.
+- **Résultat en simulation** (32 scènes par loi, huit vues, deux essais, modèles jamais vus), ARI au meilleur de quatre
+  décalages :
+
+  | Loi | t09 | t13 | u01 | u02 |
+  |---|---|---|---|---|
+  | ancienne | | | 0,937 | 0,940 |
+  | ancienne avec défauts de photo | 0,914 | 0,924 | 0,939 | 0,931 |
+  | **vrais maillages** | **0,670** | **0,703** | 0,697 | 0,734 |
+
+- **Conclusion** : comme bras isolé, **hypothèse réfutée** par son critère (0,606 contre 0,630 pour u01). Mais la mesure en
+  simulation répond à une question restée ouverte dans `DIRECTIONS.md` : tous les réseaux réussissent les formes simples et
+  échouent sur de vrais maillages, avec les mêmes symptômes que sur le réel (homogènes coupés, ARI de 0,67 à 0,70). La loi
+  des maillages est la première qui reproduit l'échec. **Décision : garder la piste et changer le départ et la durée** (E025).
+- **Calage** : u01 et u02 ont un décalage de 2,5 à 3,0, imposé par une seule pose de `rock` (24 ou 40). Un coin luisant de la
+  pierre et son bas, éclairé par le plateau, en sont la cause (`runs/essais/p1.png`).
 
 ### E024. La grille grossière décide, la grille fine rattache
 
@@ -647,6 +674,23 @@ même un choix parfait reste loin de 0,90, et aucun moyen de choisir sans la vé
   et 0,645. Les scènes réalistes gagnent (0,797 et 0,801, contre 0,752 et 0,760), `banc` aussi (0,884 et 0,882, contre 0,863
   et 0,868), `lego` aussi. `moka_pot` et le bol perdent, faute d'assez d'essais pour décider. Second essai à faire avec six et
   deux.
+
+### E025. Loi complète depuis t13
+
+- **Constat** : u02 part de t09, qui ne sépare pas le bol, alors que t13, issu d'un long entraînement, le sépare (0,818 regroupé)
+  et lit mieux `sneakers`. t13 échoue surtout par des groupes en trop le long de détails fins, ce que la loi des maillages
+  apprend à réunir.
+- **Changements** : départ t13, 90 minutes, 60 % de scènes tirées de la banque agrandie (1 640 modèles tirés), défauts de photo,
+  et 20 % de scènes à 3 ou 4 pixels de relief par côté de cellule. Ce dernier point corrige un autre écart : à l'entraînement
+  une cellule contient 1 à 4 pixels, contre 16 à 36 pour les scènes d4 lues à 176.
+- **Hypothèse** : en lecture regroupée, le bol et `sneakers` restent au niveau de t13, `lego` et `moka_pot` remontent, et S
+  dépasse 0,70.
+- **Réfutée si** : S calé reste sous 0,675, soit 0,03 de plus que t13 regroupé.
+- **Point d'arrêt à 45 minutes** : on coupe si la perte sur la loi des maillages n'est pas passée sous 0,40 (0,446 pour t13).
+- **Calage** : on donne S avec la règle habituelle (`rock` et sphères), et à côté S avec un décalage réglé en simulation sur la loi
+  des maillages, sur des modèles à part. Si la seconde règle est plus stable d'un réseau à l'autre, elle la remplacera pour
+  toutes les versions, t09 compris.
+- **Budget** : 3,8 $.
 
 ## Pièges relevés
 
