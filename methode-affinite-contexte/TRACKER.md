@@ -1356,6 +1356,15 @@ exclus), une sur quatre d'une forme simple, toutes avec les défauts d'une prise
   Réalistes 0,803, banc 0,915, bol 0,821, `moka_pot` 0,911, `sneakers` 0,389, `lego` 0,595, témoins 0,923. `s11` retombe à 0,14 : ses cadres se
   réunissent avec le corps, qui est large.
 
+### E046. Pour une pièce fine, écarter aussi le niveau gros
+
+- **Constat** : E045 laisse voter les trois niveaux sur les pièces de moins de 8 blocs. Or le niveau gros les voit encore plus mal que la lecture entière
+  (aire sous la courbe de 0,39 sous 4 cellules et 0,71 de 4 à 8, contre 0,47 et 0,76, E041). La règle d'E045 devrait l'écarter aussi.
+- **Hypothèse** : pour les pièces fines, la moyenne de la lecture entière et des tuiles, ou les tuiles seules, font mieux que les trois niveaux.
+- **Test, en simulation seulement** : ces deux variantes face à E045, écarts scène par scène.
+- **Réfutée si** : aucune des deux ne dépasse E045 d'une erreur type au décalage 0,5. Si l'une passe, elle va sur le vrai banc une fois, sinon E045 reste.
+- **Durée** : 5 minutes, aucun passage du réseau.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible

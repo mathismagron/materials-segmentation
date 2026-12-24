@@ -53,7 +53,7 @@ def fusionner(R, n, decalages):
     return s
 
 
-def par_epaisseur(niv, yx, masque, f, mini, decalages):
+def par_epaisseur(niv, yx, masque, f, mini, decalages, u_fine=U_FINE):
     """Région de chaque appui, groupe de chaque région à chaque décalage, épaisseur de chaque région en blocs."""
     S1 = melanger(niv, U_REGIONS)
     e = optimiser(S1, mini, SURDECOUPE, _arbre(S1.numpy()))
@@ -62,5 +62,5 @@ def par_epaisseur(niv, yx, masque, f, mini, decalages):
     n = u.sum(0)
     ep = epaisseurs(e, yx, masque) / f
     fine = np.minimum(ep[:, None], ep[None]) < BLOCS_FINS
-    R = np.where(fine, moyennes_regions(melanger(niv, U_FINE), u, n), moyennes_regions(melanger(niv, U_LARGE), u, n))
+    R = np.where(fine, moyennes_regions(melanger(niv, u_fine), u, n), moyennes_regions(melanger(niv, U_LARGE), u, n))
     return e, fusionner(R, n.numpy(), decalages), ep
