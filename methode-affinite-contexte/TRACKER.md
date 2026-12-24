@@ -749,6 +749,19 @@ même un choix parfait reste loin de 0,90, et aucun moyen de choisir sans la vé
 - **Réfutée si** : aucune variante ne gagne 0,02 en moyenne sur les quatre réseaux sans en faire perdre plus de 0,02 à l'un d'eux.
 - **Budget** : 0 $.
 
+### E030. Rattacher les cellules par le même critère que la partition
+
+- **Constat** (trouvé en dépouillant E029) : la partition des 3 000 appuis maximise la somme des log-cotes, décalage compris. Mais
+  `partitionner` range ensuite toutes les cellules, appuis compris, par la **moyenne** des log-cotes à chaque groupe, sans le
+  décalage. Un petit groupe très sûr attire alors des cellules que la partition avait placées ailleurs. Aux appuis, t13
+  regroupé tombe de 0,703 à 0,648 par cette seule étape, et `lego` de 0,32 à 0,11.
+- **Correction** : une cellule va là où elle augmente le plus la somme, décalage compris. En deux temps, elle rejoint d'abord une
+  région, puis suit la fusion de cette région.
+- **Hypothèse** : S monte d'au moins 0,02 en moyenne sur t09, t13 et u02 regroupés, notés à toutes les cellules.
+- **Réfutée si** : ce gain n'est pas atteint. Les deux modes de décision (directe, deux temps) sont notés ensemble, et E029 se
+  juge sur les mêmes cartes.
+- **Budget** : 0,3 $.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible

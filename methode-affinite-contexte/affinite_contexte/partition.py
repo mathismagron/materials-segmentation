@@ -166,6 +166,42 @@ def optimiser(S, mini, decalage=0.0, arbre=None):
     return e
 
 
+SURDECOUPE = -2.0
+
+
+def en_deux_temps(S, mini, decalages, arbre=None):
+    """Sur-découpe, puis réunit les régions dont la log-cote moyenne dépasse l'opposé du décalage.
+
+    Rend la région de chaque appui, et le groupe de chaque région à chaque décalage. Une petite zone très sûre d'elle ne peut plus attirer des cellules une à une : seules des régions entières se comparent,
+    et chacune compte par sa moyenne et non par sa somme (E029).
+    """
+    e = optimiser(S, mini, SURDECOUPE, arbre)
+    u = _appartenance(e, S.device)
+    n = u.sum(0)
+    M = ((u.T @ S @ u) / n[:, None] / n[None]).cpu().numpy().astype(np.float64)
+    n, groupes = n.cpu().numpy().astype(np.float64), np.arange(len(M))
+    actifs, etapes = list(range(len(M))), []  # ordre des fusions : il ne dépend pas du décalage, seul l'arrêt en dépend
+    while len(actifs) > 1:
+        x = M[np.ix_(actifs, actifs)].copy()
+        np.fill_diagonal(x, -np.inf)
+        i, j = sorted(divmod(int(x.argmax()), len(x)))
+        a, b = actifs[i], actifs[j]
+        etapes.append((M[a, b], a, b))
+        ligne = (n[a] * M[a] + n[b] * M[b]) / (n[a] + n[b])
+        M[a], M[:, a] = ligne, ligne
+        n[a] += n[b]
+        actifs.remove(b)
+    sorties = []
+    for d in decalages:
+        g = groupes.copy()
+        for cote, a, b in etapes:
+            if cote + d <= 0:
+                break
+            g[g == b] = a
+        sorties.append(np.unique(g, return_inverse=True)[1])
+    return e, sorties
+
+
 def optimiser_petit(M, seuils=(4.0, 2.0, 1.0, 0.0, -1.0, -2.0)):
     """Même but qu'`optimiser`, pour quelques dizaines de morceaux : coupes de la liaison moyenne, puis déplacements et
     fusions. Environ 1 ms, assez rapide pour servir dans une perte."""
@@ -201,23 +237,40 @@ def affinites(zs, graine=0, fiable=None):
     return ia, (S + S.T) / 2
 
 
+@torch.no_grad()
+def rattacher(zs, ia, coupes):
+    """Groupe de chaque cellule pour plusieurs partitions des appuis, données avec leur décalage.
+
+    Une cellule va là où elle augmente le plus la somme des log-cotes, décalage compris : le même critère que la partition.
+    La ranger par moyenne défaisait une partie de la partition (E030). Les affinités aux appuis ne se calculent qu'une fois.
+    """
+    u = [_appartenance(e, ia.device) for e, _ in coupes]
+    ajout = torch.cat([d * x.sum(0) for (_, d), x in zip(coupes, u)])
+    tout, bornes = torch.cat(u, 1), np.cumsum([0] + [x.shape[1] for x in u])
+    toutes = torch.arange(len(zs[0][0]), device=ia.device)
+    M = torch.cat([_affinite(zs, t, ia) @ tout + ajout for t in toutes.split(8192)])
+    return [M[:, a:b].argmax(1).cpu().numpy() for a, b in zip(bornes, bornes[1:])], M
+
+
 def appuis_min(appuis, cellules):
     return max(3, round(CELLULES_MIN * appuis / cellules))
 
 
 @torch.no_grad()
-def partitionner(zs, masque, decalage=DECALAGE, prepare=None, fiable=None):
+def partitionner(zs, masque, decalage=DECALAGE, prepare=None, fiable=None, deux_temps=False):
     """Étiquette de chaque cellule de l'objet, dans l'ordre du masque. Rend aussi la confiance par cellule."""
     n = len(zs[0][0])
     ia, S = prepare or affinites(zs, fiable=fiable)
-    e = optimiser(S + decalage, appuis_min(len(ia), n if fiable is None else fiable.sum()))
-    u = _appartenance(e, ia.device)
-    u = u / u.sum(0)
-    toutes = torch.arange(n, device=ia.device)
-    M = torch.cat([_affinite(zs, toutes[a:a + 8192], ia) @ u for a in range(0, n, 8192)])
+    mini = appuis_min(len(ia), n if fiable is None else fiable.sum())
+    if deux_temps:
+        regions, (groupe,) = en_deux_temps(S, mini, [decalage])
+        (e,), M = rattacher(zs, ia, [(regions, SURDECOUPE)])
+        e = groupe[e]
+    else:
+        (e,), M = rattacher(zs, ia, [(optimiser(S + decalage, mini), decalage)])
     haut = M.topk(min(2, M.shape[1]), dim=1).values
-    confiance = (haut[:, 0] - haut[:, 1]).cpu().numpy() if M.shape[1] > 1 else np.full(n, 2 * BORNE)
-    return nettoyer(M.argmax(1).cpu().numpy(), masque), confiance
+    confiance = (haut[:, 0] - haut[:, 1]).cpu().numpy() / len(ia) if M.shape[1] > 1 else np.full(n, 2 * BORNE)
+    return nettoyer(e, masque), confiance
 
 
 def absorber(etiquettes, masque):

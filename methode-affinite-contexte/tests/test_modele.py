@@ -4,7 +4,7 @@ import torch
 
 from affinite_contexte.descripteurs import N_CANAUX
 from affinite_contexte.modele import N_ENTREE, Rasters, Reseau, _bords, _perte_partition, reduire, transformer
-from affinite_contexte.partition import _arbre, optimiser, partitionner, plongements
+from affinite_contexte.partition import _arbre, en_deux_temps, optimiser, partitionner, plongements, rattacher
 from affinite_contexte.geometrie_sim import Forme
 from affinite_contexte.simulateur import _photographier, creer_decor, habiller
 
@@ -173,3 +173,26 @@ def test_perte_de_partition_vise_le_niveau():
     p = _perte_partition(z, e, pos, peu, g)
     p.backward()
     assert float(p) > 0.1 and float(peu.grad) < 0
+
+
+def test_deux_temps_retrouve_des_groupes_et_garde_un_objet_entier():
+    g = torch.Generator().manual_seed(4)
+    vrai = torch.arange(600) % 3
+    z = torch.eye(3)[vrai] * 3 + 0.3 * torch.randn(600, 3, generator=g)
+    S = (5 - torch.cdist(z, z) ** 2).clamp(-8, 8)
+    regions, (un, trois) = en_deux_temps(S, 3, [40.0, 0.0])
+    un, trois = un[regions], trois[regions]
+    assert un.max() == 0 and trois.max() == 2
+    assert all(len(set(trois[(vrai == k).numpy()])) == 1 for k in range(3))
+
+
+def test_rattachement_coherent_avec_la_partition():
+    """Reclasser les appuis eux-mêmes ne change pas une partition optimale, à une et à deux étapes."""
+    g = torch.Generator().manual_seed(5)
+    vrai = torch.multinomial(torch.tensor([0.8, 0.15, 0.05]), 500, replacement=True, generator=g)
+    zs = [(torch.eye(3)[vrai] * 1.6 + 0.45 * torch.randn(500, 3, generator=g), torch.tensor(2.0)) for _ in range(2)]
+    ia = torch.arange(500)
+    S = sum((b - torch.cdist(z, z) ** 2).clamp(-8, 8) for z, b in zs) / 2
+    e = optimiser(S, 3, 0.5)
+    (f,), _ = rattacher(zs, ia, [(e, 0.5)])
+    assert (f == e).mean() > 0.995

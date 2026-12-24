@@ -6,7 +6,7 @@ d'appui, pour étudier la décision sans GPU. Aucune vérité n'est lue ici.
 
 Une lecture est un dictionnaire : `poids` (noms de réseaux moyennés), `positions`, `attention`, `cotes` (tailles de grille
 lues, None pour la grille pleine), `essais`, `rattache` (part des essais lus en grille pleine, qui ne décident pas des
-matières mais rattachent chaque cellule à l'une d'elles, E024).
+matières mais rattachent chaque cellule à l'une d'elles, E024), `deux_temps` (E029).
 """
 
 import hashlib
@@ -25,12 +25,13 @@ from .descripteurs import depuis_cache
 from .entrainement import charger_reseau, empreinte
 from .garde import GARDE_VERITE, scene_fermee
 from .modele import Rasters, cote_a_cote, rasteriser
-from .partition import _affinite, _appartenance, _arbre, affinites, appuis_min, nettoyer, optimiser, plongements
+from .partition import (SURDECOUPE, _arbre, affinites, appuis_min, en_deux_temps, nettoyer, optimiser, plongements,
+                        rattacher)
 
 DECALAGES = (0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0)
 SPHERES = ("lambertian_d4_p00_v8", "specular_d4_p00_v8")
 CALAGE = (*SPHERES, "rock_d8_p00_v8", "rock_d8_p24_v8", "rock_d8_p40_v8", "rock_d8_p60_v8")
-LECTURE = {"positions": False, "attention": 0.0, "cotes": [None], "essais": 8, "rattache": 0}
+LECTURE = {"positions": False, "attention": 0.0, "cotes": [None], "essais": 8, "rattache": 0, "deux_temps": False}
 
 
 def raster_de(chemins, vues, dossier, dev):
@@ -70,27 +71,24 @@ def lire(reseaux, r, lecture):
     return zs, zs
 
 
-def partitions(S, cellules, decalages):
-    """Partition des appuis à chaque décalage. Un seul arbre de liaison pour tous."""
+def partitions(S, cellules, decalages, deux_temps=False):
+    """Partition des appuis à chaque décalage, un seul arbre de liaison pour tous : [(étiquettes, décalage)], et la fusion des
+    régions à chaque décalage en deux temps."""
     torch.set_num_threads(1)
     S = torch.as_tensor(S).float()
-    arbre = _arbre(S.numpy())
-    return [optimiser(S, appuis_min(len(S), cellules), d, arbre) for d in decalages]
+    arbre, mini = _arbre(S.numpy()), appuis_min(len(S), cellules)
+    if deux_temps:
+        regions, groupes = en_deux_temps(S, mini, decalages, arbre)
+        return [(regions, SURDECOUPE)], groupes
+    return [(optimiser(S, mini, d, arbre), d) for d in decalages], None
+
+
+def etiquettes(coupes, groupes):
+    return [g[coupes[0]] for g in groupes] if groupes is not None else coupes
 
 
 def nettoyees(etiquettes, masque):
     return np.stack([nettoyer(e, masque) for e in etiquettes]).astype(np.uint8)
-
-
-@torch.no_grad()
-def rattacher(zs, ia, coupes):
-    """Groupe de chaque cellule, pour toutes les partitions d'un coup : les affinités aux appuis ne se calculent qu'une fois."""
-    u = [_appartenance(e, ia.device) for e in coupes]
-    u = [x / x.sum(0) for x in u]
-    tout, bornes = torch.cat(u, 1), np.cumsum([0] + [x.shape[1] for x in u])
-    toutes = torch.arange(len(zs[0][0]), device=ia.device)
-    M = torch.cat([_affinite(zs, t, ia) @ tout for t in toutes.split(8192)])
-    return [M[:, a:b].argmax(1).cpu().numpy() for a, b in zip(bornes, bornes[1:])]
 
 
 def principal(dossier_poids, caches, sortie, lectures, cas, decalages=DECALAGES, rasters="/vol/rasters", fils=15):
@@ -107,8 +105,9 @@ def principal(dossier_poids, caches, sortie, lectures, cas, decalages=DECALAGES,
 
     def recolter(ex):
         k, cle, futur, fins, ia, masque, objet, z, biais = attente.popleft()
-        finis[k, cle] = (ex.submit(nettoyees, rattacher(fins, ia, futur.result()), masque), objet, z, biais,
-                         ia.cpu().numpy().astype(np.int32))
+        coupes, groupes = futur.result()
+        toutes = etiquettes(rattacher(fins, ia, coupes)[0], groupes)
+        finis[k, cle] = ex.submit(nettoyees, toutes, masque), objet, z, biais, ia.cpu().numpy().astype(np.int32)
 
     with ProcessPoolExecutor(fils, mp_context=multiprocessing.get_context("spawn")) as ex, GARDE_VERITE:
         for noms_c, vues in faire:
@@ -123,7 +122,7 @@ def principal(dossier_poids, caches, sortie, lectures, cas, decalages=DECALAGES,
                 zs, fins = lire(reseaux, r, l)
                 ia, S = affinites(zs)
                 z = torch.stack([z[ia] for z, _ in zs]).half().cpu().numpy()
-                attente.append((k, cle, ex.submit(partitions, S.half().cpu().numpy(), len(zs[0][0]), decalages),
+                attente.append((k, cle, ex.submit(partitions, S.half().cpu().numpy(), len(zs[0][0]), decalages, l.get("deux_temps", False)),
                                 [(x.half(), b) for x, b in fins], ia, masque, objet, z, np.array([float(b) for _, b in zs])))
             lu += time.time() - t
             while attente and (attente[0][2].done() or len(attente) > 90):
@@ -145,11 +144,12 @@ def principal(dossier_poids, caches, sortie, lectures, cas, decalages=DECALAGES,
     return {k: {"decalage": b["decalage"], "K_calage": b["K_calage"]} for k, b in bilan.items()}
 
 
-def _noter_appuis(S, cellules, vrai, decalages):
+def _noter_appuis(S, cellules, vrai, decalages, deux_temps=False):
     from donnees.evaluation import ari
 
     m, k = vrai >= 0, len(np.unique(vrai[vrai >= 0]))
-    return [float(ari(e[m], vrai[m])) if k > 1 else float(e.max() == 0) for e in partitions(S, cellules, decalages)], k
+    coupes, groupes = partitions(S, cellules, decalages, deux_temps)
+    return [float(ari(e[m], vrai[m])) if k > 1 else float(e.max() == 0) for e in etiquettes([c for c, _ in coupes], groupes)], k
 
 
 @torch.no_grad()
@@ -172,7 +172,8 @@ def caler_en_simulation(dossier_poids, lectures, banque, n=120, taille=176, deca
             for k, l in lectures.items():
                 zs, _ = lire(reseaux, r, l)
                 ia, S = affinites(zs)
-                notes[k].append(ex.submit(_noter_appuis, S.half().cpu().numpy(), len(vrai), vrai[ia.cpu().numpy()], decalages))
+                notes[k].append(ex.submit(_noter_appuis, S.half().cpu().numpy(), len(vrai), vrai[ia.cpu().numpy()], decalages,
+                                          l.get("deux_temps", False)))
         notes = {k: [f.result() for f in v] for k, v in notes.items()}
     bilan = {}
     for k, v in notes.items():

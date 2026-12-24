@@ -187,6 +187,19 @@ def loi_echelle(nom, options):
     return r[-1]
 
 
+@app.function(image=image_gpu, gpu="L40S:2", cpu=8, memory=(32768, 98304), timeout=1800, volumes={"/vol": volume}, env=GPU_ENV)
+def deux_gpu(nom, arguments, coupures=(5.0, None)):
+    """Répète l'entraînement de Vulcan sur deux L40S : même `torchrun`, coupé une première fois, puis repris."""
+    sorties = []
+    for arret in coupures:
+        commande = ["torchrun", "--standalone", "--nproc_per_node=2", "-m", "affinite_contexte.entrainement", "--sortie",
+                    f"/vol/runs/{nom}", *arguments] + (["--arret", str(arret)] if arret else [])
+        r = subprocess.run(commande, capture_output=True, text=True, cwd="/app")
+        sorties.append(r.stdout[-1500:] if r.returncode == 0 else "ECHEC " + r.stderr[-3000:])
+        volume.commit()
+    return sorties
+
+
 @app.function(image=image_gpu, gpu="T4", cpu=2, memory=12288, timeout=3600, volumes={"/vol": volume}, env=GPU_ENV)
 def predire(nom, cas, essais=8, regle=None, dossier="pred"):
     from affinite_contexte.prediction import principal
