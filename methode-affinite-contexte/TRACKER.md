@@ -771,6 +771,18 @@ même un choix parfait reste loin de 0,90, et aucun moyen de choisir sans la vé
 - **Départ** : u03 s'il passe son critère, sinon t13. Deux bras de 30 à 45 minutes.
 - **Bras lancés le 2026-12-24 à 07:30** : u04 (témoin, même loi qu'u03) et u05 (poids 1 sur la perte de partition), 40 minutes
   chacun depuis u03, graine 22, taux 3e-4.
+- **Résultat** (deux temps, regroupé) :
+
+  | | u03 (départ) | u04, témoin | u05, avec la perte |
+  |---|---|---|---|
+  | ARI moyen en simulation, 120 scènes d'E027, au meilleur décalage | | 0,749 (à 1,75) | 0,754 (à 1,0) |
+  | même mesure au décalage 0 | | 0,715 | 0,708 |
+  | S | 0,724 | 0,659 | 0,599 |
+  | bol, `moka`, `lego` | 0,829, 0,816, 0,528 | 0,828, 0,766, 0,183 | 0,409, 0,708, 0,192 |
+
+- **Conclusion** : **réfutée**. +0,005 en simulation pour 0,015 exigés, et S baisse. Le meilleur décalage passe bien de 1,75 à 1,0,
+  comme prévu, mais cela n'apporte rien. **Le témoin apprend autant** : 40 minutes de plus sur la même loi font perdre 0,065 de S
+  à u03. C'est la troisième fois (t10, t12, u04) qu'un prolongement améliore la simulation et dégrade le réel.
 - **Budget** : 3 $.
 
 ### E029. D'autres façons de décider, à plongements égaux
@@ -860,6 +872,15 @@ même un choix parfait reste loin de 0,90, et aucun moyen de choisir sans la vé
 
 - **Conclusion** : **critère passé de justesse** à 75 % (0,743 pour 0,737). Les trois mélanges dépassent les deux réseaux de départ,
   ce qui rend l'effet crédible, mais le dosage est choisi sur le banc.
+
+### E033. Moyenne uniforme des poids de tous les descendants de t13
+
+- **Constat** : chaque prolongement gagne en simulation et perd au hasard sur un ou deux objets réels (`lego`, le bol). Les trois
+  mélanges d'E032 ont tous dépassé leurs deux parents.
+- **Hypothèse** : ces pertes sont propres à chaque entraînement, donc la moyenne uniforme des poids les efface. Deux moyennes
+  sans aucun dosage choisi : (a) t13, u03, u04 et u05, (b) les mêmes avec u01 et u02, qui viennent de t09.
+- **Réfutée si** : aucune des deux n'atteint 0,743, le score du mélange choisi en E032.
+- **Budget** : 0,15 $.
 
 ## Pièges relevés
 
