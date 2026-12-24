@@ -50,11 +50,13 @@ def couleur(cache):
     l, e = eclairement(lot.P[r], lot.Lp[0], lot.La[0], lot.mu, lot.I0)
     nl = (l * lot.Ng[r][:, None]).sum(-1)
     q = torch.where((lot.ok[r] & (nl > 0.2))[..., None], lot.Y[r] / (e * nl.clamp_min(0.2))[..., None], torch.nan)
-    return torch.log(q.nanmedian(1).values.nan_to_num(1e-3).clamp_min(1e-3))
+    c = torch.log(q.nanmedian(1).values.clamp_min(1e-3))
+    return torch.where(c.isnan(), c.nanmedian(0).values, c)  # une cellule sans mesure prend la couleur médiane de l'objet
 
 
 def carte_couleur(cache, seuil):
-    """Partition sur la couleur : log-cote = 1 - (écart de couleur / seuil)^2, puis la même recherche que la méthode."""
+    """Partition sur la couleur : log-cote = 8 (1 - (écart de couleur / seuil)^2), bornée comme celles des réseaux, puis la même
+    recherche que la méthode."""
     import torch
 
     from .partition import partitionner
@@ -63,20 +65,31 @@ def carte_couleur(cache, seuil):
         h, w = int(z["forme"][0]), int(z["forme"][1])
         masque = np.zeros(h * w)
         masque[z["cellules"]] = 1
-    z = couleur(cache) / seuil
-    e, _ = partitionner([(z, torch.tensor(1.0))], torch.as_tensor(masque.reshape(h, w)), 0.0, deux_temps=True)
+    z = couleur(cache) / seuil * 8**0.5
+    e, _ = partitionner([(z, torch.tensor(8.0))], torch.as_tensor(masque.reshape(h, w)), 0.0, deux_temps=True)
     return e
 
 
 def caler_couleur(caches):
-    """Plus petit seuil qui laisse `rock` (pose 0) et les deux sphères entiers."""
-    for s in np.geomspace(0.05, 3, 25):
-        if all(carte_couleur(Path(caches) / f"{n}.npz", s).max() == 0 for n in ("rock_d8_p00_v8", "lambertian_d4_p00_v8", "specular_d4_p00_v8")):
-            return float(s)
-    raise RuntimeError("aucun seuil de couleur ne garde les objets de calibration entiers")
+    """Plus petit seuil qui laisse `rock` (pose 0) et les deux sphères entiers, cherché depuis les grands seuils.
+
+    On s'arrête au premier échec : à un seuil minuscule, toutes les paires se repoussent, aucun groupe ne tient et la recherche rend
+    un seul groupe, ce qui passerait à tort pour un objet entier.
+    """
+    entiers = lambda s: all(carte_couleur(Path(caches) / f"{n}.npz", s).max() == 0
+                            for n in ("rock_d8_p00_v8", "lambertian_d4_p00_v8", "specular_d4_p00_v8"))
+    bon = None
+    for s in np.geomspace(3, 0.05, 25):
+        if not entiers(s):
+            break
+        bon = float(s)
+    if bon is None:
+        raise RuntimeError("aucun seuil de couleur ne garde les objets de calibration entiers")
+    return bon
 
 
-SEUILS_COULEUR = (0.08, 0.15, 0.25, 0.4, 0.6, 0.9, 1.4)
+VERDICT_NOTE = Path(__file__).resolve().parents[1] / "resultats/verdict.json"
+SEUILS_COULEUR = (0.3, 0.6, 1.0, 1.5, 2.2, 3.2, 4.5)
 
 
 def _couleurs(cache):
@@ -136,10 +149,14 @@ if __name__ == "__main__":
     p.add_argument("--calibration", required=True, help="dossier des caches de `rock` et des sphères")
     p.add_argument("--references", action="store_true")
     p.add_argument("--une-seule-fois", action="store_true", help="accord explicite pour ouvrir le verdict gelé")
-    p.add_argument("--sortie", type=Path, required=True)
+    p.add_argument("--sortie", type=Path, help="fichier de notes du lot de validation")
     a = p.parse_args()
-    if a.lot == "verdict" and (not a.une_seule_fois or a.sortie.exists()):
-        raise SystemExit("verdict gelé : il se note une seule fois, avec --une-seule-fois, et jamais par-dessus un résultat")
+    if a.lot == "verdict":
+        a.sortie = VERDICT_NOTE  # un seul endroit possible : changer de nom de fichier ne permet pas de renoter
+        if not a.une_seule_fois or a.sortie.exists():
+            raise SystemExit(f"verdict gelé : il se note une seule fois, avec --une-seule-fois. Notes : {VERDICT_NOTE}")
+    elif a.sortie is None:
+        raise SystemExit("--sortie manque")
     n = principal(a.lot, a.dossiers, a.caches, a.calibration, a.references)
     a.sortie.parent.mkdir(parents=True, exist_ok=True)
     a.sortie.write_text(json.dumps(n, indent=1), encoding="utf-8")

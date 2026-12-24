@@ -31,8 +31,10 @@ réseau t13 (15,6 M de paramètres) et change la façon de le lire et de décide
 | **Lot de validation**, 42 cas jamais lus avant : ARI, K exacts | 0,790, 12 | 0,795, 17 |
 | **Verdict gelé**, 27 cas neufs, noté une fois : ARI | VERDICT_T09 | VERDICT_FINAL |
 
-**À lire avec ce tableau.** Des 0,135 de gain, le bol en apporte 0,116 à lui seul et `moka_pot` 0,074, tandis que `lego` en retire 0,075.
-Sur le lot de validation, les deux versions font jeu égal. Selon l'ancienne règle d'adoption (E012), la nouvelle ne remplacerait pas t09 : elle perd `lego`, l'ARI réaliste à 0,78 et les gains de couleur
+**À lire avec ce tableau.** Ce gain a été obtenu sur le banc qui a servi à choisir cette version, parmi 68 lectures notées. t13 a aussi été
+entraîné plus longtemps que t09, qui vaut 0,618 avec la même lecture. Des 0,135 de gain, le bol en apporte 0,116 à lui seul et `moka_pot` 0,074, tandis que `lego` en retire 0,075.
+Sans le bol, S ne passe que de
+0,677 à 0,699. Sur le lot de validation, aucun gain n'est détecté. Selon l'ancienne règle d'adoption (E012), la nouvelle ne remplacerait pas t09 : elle perd `lego`, l'ARI réaliste à 0,78 et les gains de couleur
 sur `s03` (écart de 0,218 pour 0,03 permis). Au groupe de choisir selon l'usage.
 
 **Ce qui marche** : le même matériau en plusieurs couleurs (`s04` à 5 poses sur 7, cuir de `s10`), deux matériaux de même couleur (`s02`,
@@ -115,8 +117,10 @@ uv run python -m affinite_contexte.audit runs/retenu/pred
 
 Sans `--cote` ni `--decision`, un fichier de poids garde l'ancienne lecture : t09 redonne ses notes publiées.
 
-Une porte complète prend une heure et demie sur le PC, ou deux à trois minutes et moins de 0,1 $ [estimé] sur un GPU A10 chez Modal, avec les mêmes cartes à
-l'arrondi près (`porte.py`). Une lecture se décrit dans un fichier JSON :
+Une porte complète prend une heure et demie sur le PC, ou deux à trois minutes et moins de 0,1 $ [estimé] sur un GPU A10 chez Modal
+(`porte.py`). Les deux calculs ne donnent pas exactement les mêmes cartes : le GPU lit en précision réduite. Sur huit cas comparés, quatre
+sont identiques et `lego`, `sneakers` et `s10` diffèrent (accord de 0,85 à 0,90), avec des ARI proches (0,325 contre 0,358 pour `lego`). Les
+notes de ce document viennent du GPU. Une lecture se décrit dans un fichier JSON :
 
 ```powershell
 modal run modal_app.py::porte --nom essai --lectures lectures.json   # {"final": {"poids": ["t13"], "cotes": [176], "deux_temps": true}}

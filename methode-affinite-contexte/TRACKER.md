@@ -934,6 +934,35 @@ même un choix parfait reste loin de 0,90, et aucun moyen de choisir sans la vé
   d'avance, et cinq objets assez simples.
 - **Coût** : 0,2 $.
 
+### Critique de la version finale par un second agent neuf (2026-12-24)
+
+Avant l'ouverture du verdict. Scripts dans `runs/essais/critique2/`. S se recalcule à l'identique (0,580, 0,715, 0,706, 0,716) et la
+définition de S n'a pas bougé depuis le commit `a03d84d`. Ce qu'il a trouvé, et ce qui en a été fait :
+
+- **Le bol fait 86 % du gain** : sans lui, S passe de 0,677 à 0,699. Sans le bol ni `moka_pot`, S baisse de 0,737 à 0,660. Écrit dans le
+  `README.md`.
+- **68 lectures ont été notées sur le banc** pendant la mission. La taille, la décision et le choix de t13 y ont été faits en le regardant.
+- **t13 n'est pas t09 relu** : il a eu plus d'entraînement. Avec la même lecture, t09 vaut 0,618.
+- **Validation** : 13 cas gagnés et 13 perdus sur 42, intervalle à 95 % par scène de -0,09 à +0,09. Aucun gain détecté.
+- **Porte GPU et prédiction sur processeur diffèrent un peu** (précision réduite) : corrigé dans le `README.md`.
+- **La référence « couleur seule » était dégénérée** : à un seuil minuscule, toutes les paires se repoussent et la recherche rend un seul
+  groupe. Le calage choisissait ce cas. Corrigé avant le verdict. Sur la validation, elle passe de 0,000 à **0,377**.
+- **Le verrou du verdict se contournait** en changeant de nom de fichier. Corrigé : un seul fichier possible, `resultats/verdict.json`.
+
+### Lot de validation
+
+Scènes `s09` à `s15` aux poses 8, 10, 13, 73, 77 et 83, soit 42 cas, notées une fois par version candidate (`resultats/validation.json`) :
+
+| Version | ARI | mSym | K exacts | `s09` | `s10` | `s11` | `s12` | `s13` | `s14` | `s15` |
+|---|---|---|---|---|---|---|---|---|---|---|
+| t09, publié | 0,790 | 0,626 | 12 | 0,62 | 0,71 | 0,66 | 0,67 | 0,92 | 0,94 | 0,99 |
+| m75 (E032) | 0,783 | 0,627 | 12 | 0,83 | 0,71 | 0,27 | 0,77 | 0,96 | 0,95 | 0,99 |
+| **version finale** | **0,795** | 0,641 | 17 | 0,83 | 0,71 | 0,44 | 0,69 | 0,96 | 0,93 | 0,99 |
+| couleur seule | 0,377 | 0,324 | 13 | 0,10 | -0,03 | 0,30 | 0,38 | 0,60 | 0,89 | 0,40 |
+| constante | 0 | 0,161 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+Cible de la mission : 0,10 de mieux que t09. **Manquée** (+0,005).
+
 ### Critique du diagnostic par un agent neuf (2026-12-24)
 
 Scripts et journaux dans `runs/essais/critique/`. Ses constats, vérifiés quand c'est dit :
