@@ -710,8 +710,12 @@ même un choix parfait reste loin de 0,90, et aucun moyen de choisir sans la vé
 
   En décision directe, u03 vaut 0,677. En pleine grille avec positions, il ne se cale qu'à 2,5 et vaut 0,435.
 - **Conclusion** : **critère passé** (0,724 pour 0,675), mais le gain dû à l'entraînement est petit : +0,010 à décision égale. Un gros
-  progrès sur la loi des maillages ne se transfère que faiblement. En mieux, S ne varie plus que de 0,005 entre les décalages
-  0,25 et 1,25 : le niveau n'est plus le problème. Prolonger cette loi sans rien changer n'est donc pas la priorité.
+  progrès sur la loi des maillages ne se transfère que faiblement. Prolonger cette loi sans rien changer n'est donc pas la
+  priorité.
+- **Corrections du 2026-12-24, après la critique d'un agent neuf** : (1) j'avais écrit que S ne variait que de 0,005 entre les
+  décalages 0,25 et 1,25. C'est faux : l'écart va de 0,025 à 0,046 selon le réseau. (2) Le seuil de 0,675 datait de t13 avant la
+  correction d'E030. Face à t13 corrigé, le gain d'u03 est de 0,010 en deux temps et négatif en décision directe (0,677 contre
+  0,702). E025 n'a donc pas montré que l'entraînement améliore S.
 
 ### E026. Loi d'échelle : trois tailles de réseau sur les mêmes scènes
 
@@ -810,6 +814,8 @@ même un choix parfait reste loin de 0,90, et aucun moyen de choisir sans la vé
 - **Conclusion** : **la décision en deux temps passe le critère** : +0,053 en moyenne, et -0,018 au pire (t09). Elle gagne aussi au
   meilleur décalage pour les quatre réseaux. Elle devient la décision de la mission. Borner les log-cotes ou moyenner des
   probabilités n'aide pas.
+- **Nuance ajoutée après critique** : ce gain moyen vient d'u01 et d'u02, abandonnés depuis. Au décalage calé, t13 gagne 0,015 et
+  t09 perd 0,018, donc rien en moyenne sur ces deux-là.
 
 ### E030. Rattacher les cellules par le même critère que la partition
 
@@ -873,6 +879,24 @@ même un choix parfait reste loin de 0,90, et aucun moyen de choisir sans la vé
 
 - **Conclusion** : **critère passé de justesse** à 75 % (0,743 pour 0,737). Les trois mélanges dépassent les deux réseaux de départ,
   ce qui rend l'effet crédible, mais le dosage est choisi sur le banc.
+- **Nuance ajoutée après critique** : sur huit répliques, le mélange à 75 % vaut 0,724 en moyenne et celui à 50 % 0,731, contre
+  0,730 pour la moyenne d'affinités de t13 et u03, avec un écart-type de 0,01 à 0,02. Le gain n'est **pas établi**.
+
+### Critique du diagnostic par un agent neuf (2026-12-24)
+
+Scripts et journaux dans `runs/essais/critique/`. Ses constats, vérifiés quand c'est dit :
+
+- **Le calage est inactif pour les versions de la mission** [vérifié] : `rock` et les sphères passent dès le décalage 0 pour t13, u03
+  et leurs mélanges en deux temps. Le 0,5 est le plancher de la règle, hérité de `reglage.py`. S vaut 0,02 à 0,05 de moins à
+  0,25. La valeur 0,5 est donc une constante de la méthode, fixée avant la mission, et non un calage.
+- **Où sont les points manquants** (t13 et u03, S de 0,736 aux appuis) : 0,136 de niveau de coupe, propre à chaque objet et dans des sens
+  opposés (`lego` veut +1,5, le bol pose 50 veut -1,5), 0,086 d'affinités fausses, 0,043 de grille. Même une fusion parfaite des
+  régions donnerait 0,907. Plafond réaliste estimé à 0,83 [supposé].
+- **Fuite** : aucune trouvée entre le banc et l'entraînement.
+- **Verdict gelé** : il ne contient aucun objet réel, alors que `sneakers`, `lego` et `moka_pot` portent les deux tiers des points
+  manquants.
+- **24 vues** (sans entraînement, t13, `s09` à `s15` gardées à 8) : le bol passe de 0,812 à 0,950 et le banc de 0,882 à 0,900. S fixe huit
+  vues, donc ce gain se donne à côté.
 
 ### E033. Moyenne uniforme des poids de tous les descendants de t13
 
