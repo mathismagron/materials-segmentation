@@ -1415,6 +1415,20 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
   lui manque la réflexion de l'objet sur lui-même : l'ajouter au jumeau de la pose 50 fait revenir l'échec.
 - **Débit mesuré** : 5 s de GPU par scène de huit poses à 1 024 échantillons, 27 à 80 s d'extraction sur un cœur.
 - **Budget** : 3 h de GPU pour les bras, 4 à 6 h de rendu en parallèle.
+- **Résultat du bras tracé, graine 1** (599 scènes, 3 000 pas, 50 minutes, notes 35 à 37) :
+
+  | Version | lecture | S_synth | S | réalistes | banc | bol | témoins | `moka` | `sneakers` | `lego` | `dev2`, 6 premières scènes |
+  |---|---|---|---|---|---|---|---|---|---|---|---|
+  | t13 | actuelle | 0,853 | 0,714 | 0,742 | 0,891 | 0,817 | 0,962 | 0,887 | 0,391 | 0,305 | 0,697 |
+  | T1 | actuelle | 0,658 | 0,600 | 0,723 | 0,893 | 0,131 | 0,885 | 0,794 | 0,372 | 0,403 | 0,712 |
+  | T1 | E045 | 0,680 | 0,639 | 0,745 | 0,914 | 0,138 | 0,923 | 0,773 | 0,191 | 0,789 | 0,713 (t13 : 0,735) |
+  | moitié t13, moitié T1 | actuelle | 0,760 | 0,688 | 0,787 | 0,886 | 0,406 | 0,962 | 0,894 | 0,376 | 0,503 | |
+
+  Juge continu : la log-cote entre l'intérieur et l'extérieur du bol passe de -1,28 à **+0,98** en moyenne sur sept poses. Sur les scènes tracées de contrôle (117 lectures), l'ARI passe de
+  0,761 à 0,792.
+- **Conclusion** : **réfutée** par sa règle, dès la première graine (0,658 pour 0,838 exigés). Les graines 2 ne sont pas payées. T1 apprend bien sa loi et gagne `s02b`, `s01` et `s12`, mais il
+  apprend aussi à excuser tout écart entre l'intérieur et l'extérieur d'un récipient. Cause probable [supposé] : dans une cavité, le vrai transport de lumière crée de grands écarts dans une même
+  matière, et la loi ne montrait presque jamais deux matières différentes dedans et dehors (5 % de récipients, 600 scènes). Suite en E050.
 
 ### E048. Plusieurs cadres dans le même transformeur
 
@@ -1451,6 +1465,17 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
 
 - **Conclusion** : **gardée**. `s04` redevient entier aux poses 50 et 60. La pose 20, juste avant, se coupe sans qu'aucune LED fausse n'y reste : elle bascule d'elle-même. `s02c`
   gagne à deux poses. **Nouvelles bases : 0,853 pour la version actuelle, 0,879 pour E045.** Les seuils d'E047 et E048 se comptent depuis elles.
+
+### E050. Scènes tracées avec de vrais récipients et des intérieurs d'une autre matière
+
+- **Constat** : E047. Le bras tracé gagne partout sauf dans les cavités, où il réunit tout.
+- **Changements dans la loi tracée** : (1) 40 % des formes simples sont des récipients creux. (2) Sur n'importe quel modèle, une fois sur 2,5, les zones dont l'hémisphère est bouché à plus de 40 à 65 %
+  reçoivent une autre matière. (3) Deux fois plus de scènes, et toutes les anciennes restent.
+- **Hypothèse** : le réseau apprend alors à distinguer un vrai changement de matière d'un effet de cavité. Le bol revient, et les gains de T1 restent.
+- **Bras** : T3, même recette que T1 (départ t13, 3 000 pas, 70 % de tracé), sur toutes les scènes. Témoin : S1.
+- **Réfutée si** : la log-cote moyenne du bol reste au-dessus de -1,0 (t13 : -1,28, T1 : +0,98), ou si S_synth reste sous 0,853, ou si `dev2` ne gagne pas 0,02 sur t13 dans la même lecture. Seconde graine
+  si elle passe.
+- **Budget** : 1 h de GPU pour les rendus, 1 h pour le bras.
 
 ## Pièges relevés
 

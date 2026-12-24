@@ -308,7 +308,7 @@ def main():
     s = cycles(args)
     i, n = map(int, args.part.split("/"))
     while True:
-        faire = [x for x in sorted(args.dossier.glob("[0-9]*")) if int(x.name) % n == i and (x / "scene.json").exists()
+        faire = [x for x in sorted(args.dossier.glob("[0-9]*"), key=lambda x: (int(x.name) < 90000, x.name)) if int(x.name) % n == i and (x / "scene.json").exists()
                  and not (x / "rendu").exists()]
         for x in faire:
             while args.attendre and sum(not (y.parent / "extrait").exists() for y in args.dossier.glob("*/rendu")) > 40:
