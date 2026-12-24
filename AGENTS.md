@@ -15,7 +15,8 @@ Le dépôt sépare deux choses.
 
 | Fichier | Contenu | Où |
 |---|---|---|
-| `PROJET.md` | Le socle : problématique, entrées, sortie, définition d'un matériau, données, évaluation, décisions actées, points encore ouverts. **Fait foi** | racine |
+| `PROJET.md` | Le socle : problématique, entrées, sortie, définition d'un matériau, données, évaluation, points encore ouverts. **Fait foi** | racine |
+| `docs/decisions.md` | Historique daté des décisions du socle et questions closes | `docs/` |
 | `AGENTS.md` | Ces règles | racine |
 | `docs/` | Documentation commune : données (MARTINE), outils (Blender, cluster), état de l'art du problème | racine |
 | `methode-<nom>/README.md` | Ce qu'est la méthode, son état, comment la lancer | dossier de la méthode |
@@ -54,7 +55,10 @@ Une branche dont la doc n'est pas à jour n'est pas prête à être fusionnée.
 
 ## 3. Règles propres aux agents
 
-- En début de session : lire `AGENTS.md`, `PROJET.md`, puis le `README.md` et le `TRACKER.md` de la méthode.
+- En début de session : lire `AGENTS.md`, `PROJET.md`, puis le `README.md` et le `TRACKER.md` de la méthode. Claude Code
+  charge déjà les deux premiers par `CLAUDE.md`, inutile de les relire.
+- Juger par soi-même les retours des autres agents. Une objection se vérifie dans le code ou les mesures avant d'être
+  suivie.
 - Mettre à jour la doc au fil du travail, sans attendre qu'on le demande (section 2).
 - Ne jamais modifier le socle depuis une branche de méthode ou de tâche. Signaler ce qui devrait y changer.
 - Signaler toute incohérence entre la doc, le code et la demande reçue, plutôt que de trancher seul. Une décision de
@@ -109,13 +113,24 @@ Commits et fusions :
 
 - Chaque méthode numérote ses expériences à la suite de son tracker : E011, E012... Hors de son dossier, on précise
   la méthode.
-- Avant de lancer : créer la fiche avec la question posée.
+- Avant de lancer : créer la fiche avec la question posée, le critère de réussite chiffré (par exemple un ARI à dépasser
+  sur une scène donnée, face à quelle référence) et le budget de calcul. Fixé après coup, un critère ne prouve rien.
 - Après : commande exacte, commit, données utilisées, chiffres obtenus, conclusion et suite.
 - Les sorties vont dans `methode-<nom>/runs/<ID>/`, qui n'est pas versionné. Les chiffres et les figures utiles sont
   résumés dans la fiche.
 - Une expérience sans commande ni commit n'est pas reproductible, donc ne compte pas.
 
-## 6. Données, chemins et confidentialité
+## 6. Tests
+
+- Tests du code commun, à lancer depuis la racine. Ils n'ont besoin ni des données ni d'un GPU :
+  - `uv run --directory donnees pytest`
+  - `uv run --directory banc-synthese pytest`
+- La CI (`.github/workflows/tests.yml`) les relance sur chaque demande de fusion vers `main`. On ne fusionne pas si elle
+  échoue.
+- Les tests d'une méthode se lancent depuis son dossier, avec la commande donnée dans son `README.md`.
+- Un test qui échoue se corrige dans le code. Si c'est le test qui est faux, le dire dans la demande de fusion.
+
+## 7. Données, chemins et confidentialité
 
 - **Le dépôt est public.** Rien de personnel ni de confidentiel : identifiants de compte, mots de passe, liens de
   téléchargement signés, articles en relecture, données sous licence restrictive.
@@ -129,7 +144,7 @@ Commits et fusions :
   bibliothèques d'une autre.
 - Comptes du cluster : personnels, jamais partagés (`docs/cluster.md`).
 
-## 7. Rédaction
+## 8. Rédaction
 
 - En français, avec des phrases simples. Pas d'émojis.
 - Dates au format AAAA-MM-JJ.
