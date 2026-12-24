@@ -174,5 +174,5 @@ puis `... extraction sphere lambertian d4` et `... extraction sphere specular d4
 - Les cartes portent l'empreinte des poids et la règle de lecture. La notation refuse un dossier mélangé.
 - Aucun objet du banc et aucun nombre de LED n'apparaissent dans la méthode. Seuls les objets de calibration (`rock` et
   les deux sphères) y sont nommés, pour le calage. `plan.py` ne liste que les cas à évaluer.
-- Le contrôle de recoloration `exr_v1` est identique au bit près à celui de `fix/hybride-controle-permutation`
+- Le contrôle de recoloration `exr_v1` est identique au bit près à celui de `methode/hybride-unifie`
   (`tests/test_recoloration.py`).

@@ -1,4 +1,4 @@
-"""`exr_v1` doit rester celui de la branche `fix/hybride-controle-permutation`, au bit près."""
+"""`exr_v1` doit rester celui de `methode/hybride-unifie`, au bit près."""
 
 import subprocess
 import types
@@ -8,13 +8,14 @@ import pytest
 
 from affinite_contexte.recoloration import MODES, recolorer_exr
 
-REF = "origin/fix/hybride-controle-permutation:methode-hybride-unifie/src/hybride_unifie/"
+# Correction du contrôle de recoloration, fusionnée dans `methode/hybride-unifie`
+REF = "6cbe4b61539b0a20e1d1af68bf53940670f23940:methode-hybride-unifie/src/hybride_unifie/"
 
 
 def _source(nom):
     r = subprocess.run(["git", "show", REF + nom], capture_output=True)
     if r.returncode:
-        pytest.skip("branche de référence absente")
+        pytest.skip("commit de référence absent : git fetch origin methode/hybride-unifie")
     return r.stdout.decode("utf-8")
 
 

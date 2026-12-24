@@ -1,4 +1,4 @@
-"""Contrôle de recoloration `exr_v1`, repris à l'identique de `origin/fix/hybride-controle-permutation`.
+"""Contrôle de recoloration `exr_v1`, repris à l'identique de `methode/hybride-unifie` (`6cbe4b6`).
 
 La transformation s'applique aux EXR linéaires d'une pose, après soustraction de l'image noire et avant toute autre
 étape. Elle remplace la couleur diffuse de chaque pixel (médiane sur les LED) et garde l'excès spéculaire.
