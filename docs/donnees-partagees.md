@@ -249,11 +249,32 @@ martine/<objet>/verite/
   descriptif et une description de ce qui le distingue sous les LED.
 - Les étiquettes par point (`materiau_pcd.npy`) se reportent depuis les faces par la face la plus proche :
   `gt_pcd.npy` vient d'un maillage un peu différent de `gt.ply` (`docs/martine.md`).
-- Différence avec le banc : les cartes par vue sont rangées par résolution (`<tier>/pose_KK/`), parce que MARTINE en a
-  plusieurs. Le banc range aujourd'hui les siennes dans `verite/pose_KK/`, en d8 seulement. Il devra passer au même
-  rangement quand il rendra en d4.
+- Rangement des cartes par vue : par résolution (`<tier>/pose_KK/`), parce que MARTINE en a plusieurs. Les scènes
+  réalistes du banc en d4 (`s09_relief`, `s10_sneaker`, `s11_camera_cinema`, `s12_montre`, `s13_moulin_cafe`,
+  `s14_polaroid`, `s15_tore_croisement`) suivent ce rangement. Les 12 scènes d8 publiées avant gardent
+  `verite/pose_KK/` (`verite_par_tier` absent de leur `scene.json`). Les scènes réalistes qui contiennent du verre
+  (`s11`, `s12`, `s14`) ajoutent aussi `materiau_sous_verre.png` dans chaque `verite/d4/pose_KK/` (premier matériau
+  non vitré le long du rayon droit, voir les réserves physiques dans `docs/banc-synthese.md`).
 
 Comment produire ces labels : `docs/annotation.md`.
+
+## Scènes réalistes du banc (2026-12-19, complété le 2026-12-20)
+
+- Publiées depuis le nœud de connexion de Vulcan par `banc-synthese/cluster/lancer.sh` : `synthetic/<scene>/d4.tar`
+  (images, masques, `sfm.json`, `gt/`) et `synthetic/<scene>/verite.tar`, plus `synthetic/commun.tar` (sources du
+  banc avec le bruit en d4, exclusions des 12 scènes d8 et des nouvelles).
+- Volume estimé : environ 3 Go d'images par scène en d4. La vérité est plus lourde sur `s09` (8 millions de faces) et
+  `s10` (19 millions de faces) à cause du maillage exact déplacé, et plus légère sur `s11` à `s14` (76 000 à 271 000
+  faces).
+- Attribution à reporter sur la fiche du jeu sur Hugging Face (tous sous licence CC BY 4.0, fiches `.licence.json`
+  générées par `banc/sources_3d.py`) :
+  - `s10_sneaker` : « BlueHills » de tr3vix (Objaverse / Sketchfab)
+  - `s11_camera_cinema` : « 1930's Movie Camera » (Objaverse `9310aa5c...` / Sketchfab)
+  - `s12_montre` : « ChronographWatch » de Darmstadt Graphics Group GmbH d'après graphiccompressor (Khronos
+    `glTF-Sample-Assets`)
+  - `s13_moulin_cafe` : « Coffee Grinder, PBR » (Objaverse `2aff2683...` / Sketchfab)
+  - `s14_polaroid` : « Polaroid Camera » (Objaverse `920ad62f...` / Sketchfab)
+  - Les cartes de hauteur Poly Haven de `s10` sont en CC0.
 
 ## Points à trancher
 
