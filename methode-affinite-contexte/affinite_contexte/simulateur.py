@@ -11,9 +11,10 @@ import random
 from dataclasses import dataclass
 
 import torch
+import torch.nn.functional as F
 
 from .calibration import echelle_rvb
-from .descripteurs import F0, PAS_REBOND, Lot, eclairement, etaler, normer
+from .descripteurs import F0, PAS_REBOND, Lot, eclairement, etaler, lisser, normer
 from .geometrie_sim import Forme, _interp, rotation
 
 
@@ -501,11 +502,29 @@ def _recolorer(I, alea):
     return (I + (cible - med)[..., None, :] * poids[..., None]).clamp_min(0)
 
 
+def _photographier(valeurs, vu, cases, H, W, dy, dx, sigma):
+    """Image [N, L, 3] relue `dy`, `dx` pixels plus loin et floutée, sur les seuls points vus de l'objet.
+
+    Un noyau gaussien décentré fait le décalage et le flou à la fois. C'est ce que donne un maillage mal recalé sur la photo.
+    """
+    x = torch.arange(-3, 4, device=valeurs.device, dtype=torch.float32)
+    noyau = lambda d: (k := torch.exp(-0.5 * ((x - d) / sigma) ** 2)) / k.sum()
+    n = len(valeurs)
+    carte = valeurs.new_zeros(valeurs[0].numel() + 1, H * W)
+    carte[:-1, cases] = (valeurs * vu[:, None, None]).reshape(n, -1).T
+    carte[-1, cases] = vu.float()
+    carte = F.conv2d(carte.view(-1, 1, H, W), noyau(dx).view(1, 1, 1, -1), padding=(0, 3))
+    carte = F.conv2d(carte, noyau(dy).view(1, 1, -1, 1), padding=(3, 0)).view(-1, H * W)[:, cases]
+    lu = (carte[:-1] / carte[-1:].clamp_min(1e-3)).T.view_as(valeurs)
+    return torch.where((vu & (carte[-1] > 0.05))[:, None, None], lu, valeurs)
+
+
 @torch.no_grad()
-def habiller(decor, graine, n_vues=None, palette_autre=None):
+def habiller(decor, graine, n_vues=None, palette_autre=None, photo=False, p_recolore=0.5):
     """Rend (Lot complet, étiquettes par pixel [Np], étiquettes par cellule [Nc]).
 
     `palette_autre` : graine d'autres couleurs diffuses, toutes choses égales par ailleurs (nouveau rendu du même objet).
+    `photo` : défauts d'une vraie prise de vue (E022). `p_recolore` : part des scènes recolorées dans l'image.
     """
     alea = random.Random(graine)
     dev = decor.lot.P.device
@@ -738,7 +757,7 @@ def habiller(decor, graine, n_vues=None, palette_autre=None):
         return I, I.amax(-1) < 0.9
 
     recolor = None
-    if alea.random() < 0.5:
+    if alea.random() < p_recolore:
         recolor = {"perm": alea.sample(range(3), 3), "gains": [math.exp(alea.uniform(-0.8, 0.65)) for _ in range(3)],
                    "courbe": (alea.uniform(0.35, 0.6), alea.uniform(0.5, 2.5), alea.uniform(1.0, 2.2)) if alea.random() < 0.75 else None}
 
@@ -781,6 +800,22 @@ def habiller(decor, graine, n_vues=None, palette_autre=None):
             I, bon = capteur(I, float(lot.q**2))
             Ya[i, v - 1] = _recolorer(I, recolor) if recolor else I
             oka[i, v - 1] = bon & decor.lum[i, v]
+    if photo:  # tirages à part, pour ne pas changer le reste de la scène
+        alea3 = random.Random(graine + 0.25)
+        decale = alea3.uniform(0.1, 0.7) if alea3.random() < 0.7 else 0.0
+        sigma = alea3.uniform(0.4, 0.9) if alea3.random() < 0.6 else 0.35
+        voile = math.exp(alea3.uniform(math.log(0.002), math.log(0.03))) if alea3.random() < 0.35 else 0.0
+        vers = [2 * math.pi * alea3.random() for _ in range(V)]
+        if voile:  # lumière parasite de l'objectif : une petite part de l'image entière, LED par LED
+            Y = Y + voile * Y.mean(0, keepdim=True)
+            Ya = Ya + voile * Ya.mean(0, keepdim=True) * decor.vis[:, 1:V, None, None]
+        if decale or sigma > 0.35:
+            Y = _photographier(Y, torch.ones(n_px, dtype=torch.bool, device=dev), lot.px, lot.H * lot.q, lot.W * lot.q,
+                               decale * math.sin(vers[0]), decale * math.cos(vers[0]), sigma)
+            for v in range(1, V):
+                Ya[:, v - 1] = _photographier(Ya[:, v - 1], decor.vis[:, v], lot.grille, lot.H, lot.W,
+                                              decale / lot.q * math.sin(vers[v]), decale / lot.q * math.cos(vers[v]),
+                                              max(0.35, sigma / lot.q))
     # Drapeaux imparfaits : quelques ombres non signalées, quelques LED en panne
     morte = torch.rand(V, L, generator=g, device=dev) < alea.choice([0.0, 0.0, 0.04, 0.12])
     oublie = torch.rand(ok.shape, generator=g, device=dev) < alea.choice([0.0, 0.004])
@@ -792,6 +827,8 @@ def habiller(decor, graine, n_vues=None, palette_autre=None):
     if erreur:
         lent = torch.stack([Bruit(alea, g, dev, alea.uniform(8, 40), 2)(P) for _ in range(3)], 1)
         Ng = normer(Ng + erreur * (lent + torch.randn(P.shape, generator=g, device=dev)))
+    if photo and alea3.random() < 0.35:  # maillage scanné : les arêtes sont un peu arrondies
+        Ng = normer(lisser(Ng, lot, alea3.uniform(0.5, 2.0)))
     if alea.random() < 0.3:  # maillage qui porte lui-même le relief
         Ng = normer(Ng + (n_vrai - lot.Ng) * alea.uniform(0.3, 1))
     sortie = Lot(H=lot.H, W=lot.W, q=lot.q, pas=lot.pas, px=lot.px, cellule=lot.cellule, grille=lot.grille, rep=lot.rep,

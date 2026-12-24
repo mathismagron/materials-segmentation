@@ -78,6 +78,53 @@ image_gpu = base.add_local_dir(str(ICI / "affinite_contexte"), "/app/affinite_co
                 .add_local_dir(str(ICI.parent / "donnees" / "donnees"), "/app/donnees", ignore=["__pycache__"])
 
 
+@app.function(image=image, cpu=4, memory=(4096, 16384), timeout=1800, volumes={"/vol": volume}, max_containers=30,
+              env={"PYTHONPATH": "/app", "HF_HUB_DISABLE_PROGRESS_BARS": "1"})
+def decors(lot, tailles):
+    """Décors de quelques modèles d'Objaverse. Rend, par modèle, le nombre de décors écrits ou l'erreur."""
+    from affinite_contexte.maillages import DEPOT as OBJAVERSE
+    from affinite_contexte.maillages import fabriquer
+    from huggingface_hub import get_hf_file_metadata, hf_hub_download, hf_hub_url
+
+    faits = {}
+    for uid, chemin in lot:
+        try:
+            if (get_hf_file_metadata(hf_hub_url(OBJAVERSE, chemin, repo_type="dataset")).size or 0) > 25e6:
+                faits[uid] = "trop gros"
+                continue
+            f = hf_hub_download(OBJAVERSE, chemin, repo_type="dataset", local_dir="/tmp/glb")
+            faits[uid] = fabriquer(uid, f, "/vol/decors", tailles)
+            Path(f).unlink()
+        except Exception as e:  # un modèle illisible ne doit pas arrêter le lot
+            faits[uid] = f"{type(e).__name__} : {e}"[:120]
+    volume.commit()
+    return faits
+
+
+@app.function(image=image, cpu=1, memory=4096, timeout=600, env={"PYTHONPATH": "/app"})
+def choisir_modeles(n, graine):
+    from affinite_contexte.maillages import choisir
+
+    return choisir(n, graine)
+
+
+@app.local_entrypoint()
+def banque(n: int = 40, graine: int = 0, par_lot: int = 20, tailles: str = "176:2"):
+    """`tailles` : côté de grille et nombre de points de vue par modèle, par exemple 176:2,320:1."""
+    import json
+
+    t = tuple(tuple(map(int, x.split(":"))) for x in tailles.split(","))
+    modeles = choisir_modeles.remote(n, graine)
+    faits = {}
+    for r in decors.map([modeles[i:i + par_lot] for i in range(0, n, par_lot)], kwargs={"tailles": t}, return_exceptions=True):
+        faits.update(r if isinstance(r, dict) else {str(len(faits)): repr(r)[:200]})
+    bons = {k: v for k, v in faits.items() if isinstance(v, int) and v}
+    print(len(bons), "modèles utiles sur", n, "décors", sum(bons.values()))
+    print("échecs", json.dumps([v for v in faits.values() if not isinstance(v, int)][:8]))
+    Path("runs/banque").mkdir(parents=True, exist_ok=True)
+    Path(f"runs/banque/modeles_{graine}_{n}.json").write_text(json.dumps(faits, indent=0), encoding="utf-8")
+
+
 def _sauver_souvent(secondes=180):
     """Valide le Volume à intervalles réguliers, pour ne rien perdre si le conteneur s'arrête."""
     import threading

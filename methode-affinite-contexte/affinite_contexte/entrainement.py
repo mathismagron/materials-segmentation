@@ -15,6 +15,7 @@ import numpy as np
 import torch
 import torch.distributed as dist
 
+from .maillages import Banque
 from .modele import CELLULES_MIN, Reseau, perte, rasteriser, transformer
 from .partition import affinites, partitionner, plongements
 from .simulateur import creer_decor, habiller
@@ -37,12 +38,16 @@ class Chrono:
         self.t = t
 
 
-def scene(decor, graine, alea, chrono=lambda nom=None: None):
-    """Habille un décor. Réessaie quand un seul matériau reste visible, pour garder des scènes utiles."""
+def scene(decor, graine, alea, chrono=lambda nom=None: None, photo=0.0, p_recolore=0.5):
+    """Habille un décor. Réessaie quand un seul matériau reste visible, pour garder des scènes utiles.
+
+    `photo` : part des scènes qui reçoivent les défauts d'une vraie prise de vue (E022).
+    """
     chrono()
     v = alea.choices(*VUES)[0]
+    avec = photo > 0 and alea.random() < photo
     for essai in range(3):
-        lot, _, e = habiller(decor, graine + 7919 * essai, v)
+        lot, _, e = habiller(decor, graine + 7919 * essai, v, photo=avec, p_recolore=p_recolore)
         compte = torch.bincount(e)
         if (compte > 0).sum() > 1 or alea.random() < 0.45:
             break
@@ -136,11 +141,15 @@ def reprendre(reseau, poids):
 
 
 def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserve=300, depart=None, appareil=None,
-              eval_toutes=5.0, config=None, n_val=60, n_regle=160, rejeu=0, regions=0.0, arret=None):
+              eval_toutes=5.0, config=None, n_val=60, n_regle=160, rejeu=0, regions=0.0, arret=None, photo=0.0,
+              p_recolore=0.5, banque=None, part_banque=0.5, grande=0, part_grande=0.0, lot_grand=2):
     """Entraîne pendant `minutes` au total, en une ou plusieurs tâches : relancée, la même commande reprend son état.
 
     `rejeu` : scènes récentes revues à chaque pas, sous une autre symétrie. Une scène revue coûte moitié moins.
     `arret` : minutes de calcul au plus pour cette tâche. Rend le décalage réglé, ou None s'il reste à faire.
+    `photo`, `p_recolore` : voir `scene`. `banque` : dossier de décors tirés de vrais maillages (`maillages.py`), pris dans
+    une part `part_banque` des scènes. `grande` : côté d'une grille plus fine, lue dans une part `part_grande` des pas, avec
+    `lot_grand` scènes.
     Lancé par `torchrun`, chaque GPU tire ses propres scènes et les gradients sont moyennés.
     """
     rang, monde = int(os.environ.get("RANK", 0)), int(os.environ.get("WORLD_SIZE", 1))
@@ -186,6 +195,8 @@ def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserv
     reseau.moyenne[:n] = x[:n].mean(1)
     reseau.ecart[:n] = x[:n].std(1).clamp_min(0.05)
     noter(etape="prêt", parametres=sum(p.numel() for p in reseau.parameters()), decors=len(decors))
+    fonds = {R: Banque(banque, dev, R) for R in {taille, *([grande] if part_grande else [])}} if banque else {}
+    grands = [creer_decor(base + 5 * 10**6 + i, dev, grande) for i in range(reserve // 6)] if part_grande else []
     ema = copy.deepcopy(reseau).eval()
     decroit = [p for n, p in reseau.named_parameters() if p.ndim > 1]
     libre = [p for n, p in reseau.named_parameters() if p.ndim <= 1]
@@ -228,9 +239,12 @@ def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserv
         for x in opt.param_groups:
             x["lr"] = taux
         tic = chrono if pas - pas0 < 40 else muet
-        neuves = [scene(alea.choice(decors), alea.randrange(2**31), alea, tic) for _ in range(lot)]
-        vues = neuves + (alea.sample(recentes, rejeu) if len(recentes) >= 4 * rejeu else [])
-        if rejeu:
+        fin = part_grande > 0 and alea.random() < part_grande
+        fond, tirage = fonds.get(grande if fin else taille), grands if fin else decors
+        neuves = [scene(fond.tirer(alea) if fond and alea.random() < part_banque else alea.choice(tirage),
+                        alea.randrange(2**31), alea, tic, photo, p_recolore) for _ in range(lot_grand if fin else lot)]
+        vues = neuves + (alea.sample(recentes, rejeu) if not fin and len(recentes) >= 4 * rejeu else [])
+        if rejeu and not fin:
             recentes.extend(neuves)
         rasters, cartes = zip(*[tourner(r, c, alea.randrange(8), alea.sample(range(3), 3)) for r, c in vues])
         tic()
@@ -258,6 +272,8 @@ def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserv
         if pas % 3 == 0:  # renouvelle la réserve de décors en continu
             decors[alea.randrange(len(decors))] = creer_decor(suivant, dev, taille)
             suivant += 1
+            if grands and pas % 12 == 0:
+                grands[alea.randrange(len(grands))] = creer_decor(suivant + 5 * 10**6, dev, grande)
         tic("decor")
         if pas - pas0 == 40:
             noter(chrono=chrono.total)
@@ -329,5 +345,12 @@ if __name__ == "__main__":
     p.add_argument("--n_val", type=int, default=60)
     p.add_argument("--eval_toutes", type=float, default=5.0, help="minutes entre deux sauvegardes")
     p.add_argument("--arret", type=float, help="minutes au plus pour cette tâche, l'état est gardé pour la suivante")
+    p.add_argument("--photo", type=float, default=0.0, help="part des scènes avec les défauts d'une vraie prise de vue")
+    p.add_argument("--p_recolore", type=float, default=0.5, help="part des scènes recolorées dans l'image")
+    p.add_argument("--banque", type=Path, help="décors tirés de vrais maillages")
+    p.add_argument("--part_banque", type=float, default=0.5)
+    p.add_argument("--grande", type=int, default=0, help="côté d'une grille plus fine, lue dans une part des pas")
+    p.add_argument("--part_grande", type=float, default=0.0)
+    p.add_argument("--lot_grand", type=int, default=2)
     p.add_argument("--depart", type=Path, help="poids d'un entraînement précédent, à prolonger")
     entrainer(**vars(p.parse_args()))

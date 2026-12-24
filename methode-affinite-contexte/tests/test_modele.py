@@ -6,7 +6,7 @@ from affinite_contexte.descripteurs import N_CANAUX
 from affinite_contexte.modele import N_ENTREE, Rasters, Reseau, _bords, reduire, transformer
 from affinite_contexte.partition import _arbre, optimiser, partitionner, plongements
 from affinite_contexte.geometrie_sim import Forme
-from affinite_contexte.simulateur import creer_decor, habiller
+from affinite_contexte.simulateur import _photographier, creer_decor, habiller
 
 
 def _raster(H=32, W=40, q=2):
@@ -140,3 +140,19 @@ def test_arbre_partage_entre_decalages():
     S = (4 - torch.cdist(z, z) ** 2).clamp(-8, 8)
     for d in (0.0, 1.25, 2.5):
         assert (optimiser(S, 3, d, _arbre(S.numpy())) == optimiser(S + d, 3)).all()
+
+
+def test_defauts_de_photo_decalent_sans_changer_la_scene():
+    """Les défauts de prise de vue gardent la scène et ses étiquettes, et restent éteints par défaut."""
+    d = creer_decor(5, "cpu", 48, n_vues=2)
+    x, _, ex = habiller(d, 3)
+    y, _, ey = habiller(d, 3, photo=True)
+    assert torch.equal(ex, ey) and torch.isfinite(y.Y).all() and torch.isfinite(y.Ya).all()
+    assert not torch.equal(x.Y, y.Y) and float((x.Y - y.Y).abs().median()) < 0.2 * float(x.Y.abs().median())
+
+
+def test_photographier_decale_du_bon_cote():
+    H = W = 20
+    rampe = torch.arange(H * W, dtype=torch.float32) % W  # vaut la colonne
+    v = _photographier(rampe[:, None, None].expand(-1, 1, 3), torch.ones(H * W, dtype=torch.bool), torch.arange(H * W), H, W, 0.0, 0.5, 0.5)
+    assert torch.allclose(v.view(H, W, 3)[5:15, 5:15, 0], rampe.view(H, W)[5:15, 5:15] + 0.5, atol=0.02)

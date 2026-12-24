@@ -559,6 +559,52 @@ version candidate. Verdict gelé : scènes neuves de `verdict/`, notées une seu
 - **Réfutée si** : à 1 pixel, l'ARI en pleine grille ne baisse pas d'au moins 0,15 pour t09 ou t13, ou si la lecture regroupée
   ne récupère pas au moins la moitié de la baisse.
 - **Budget** : 0 $.
+- **Résultat** (`moka_pot` pose 0, 2 essais, décalage publié de chaque réseau) :
+
+  | Décalage photo-maillage | t09 pleine | t09 regroupée | t13 pleine | t13 regroupée |
+  |---|---|---|---|---|
+  | 0 px | 0,968 | 0,982 | 0,975 | 0,986 |
+  | 0,5 px | 0,960 | 0,975 | 0,470 | 0,691 |
+  | 1 px | 0,765 | 0,917 | 0,579 | 0,559 |
+  | vraies photos | 0,395 | 0,885 | 0,545 | 0,543 |
+
+- **Le décalage réel** se mesure sans étiquette, en alignant les pentes lues dans les photos sur celles du maillage : environ
+  0,25 pixel sur `moka_pot`, `rock`, `lego` et `sneakers`, 0,5 au plus par quart d'image. `s05_rock`, exact par
+  construction, donne aussi 0,25 : une part de ce chiffre vient de l'interpolation.
+- **Conclusion** : **hypothèse confirmée en partie**. Un décalage crée bien des filets, et regrouper les cellules les efface pour
+  t09, pas pour t13. t13 s'effondre dès un demi-pixel, donc le simulateur a un vrai trou. Mais à l'amplitude réelle, t09
+  tient (0,960) alors qu'il échoue sur les vraies photos (0,395) : le recalage n'est pas la cause principale.
+
+### Plafond d'un choix parfait entre les méthodes du groupe
+
+Sans GPU, à partir des cartes et des scores déjà publiés (une carte manquante garde la valeur de t09). Avec un choix fait par
+la vérité pour chaque cas, S vaut 0,580 pour t09 seul, 0,625 avec `hybride-unifie`, 0,654 avec `spectral-physique`, 0,713
+avec les six autres méthodes, et 0,765 en ajoutant aussi t13 et la moyenne de t10 et t11. **Piste close** comme voie principale :
+même un choix parfait reste loin de 0,90, et aucun moyen de choisir sans la vérité n'a marché jusqu'ici.
+
+### E022. Défauts d'une vraie prise de vue dans le simulateur
+
+- **Question** : la fragilité vue en E021 se corrige-t-elle en montrant ces défauts à l'entraînement, et le gain passe-t-il au
+  réel ?
+- **Changements** (`photo`, 70 % des scènes) : décalage de 0,1 à 0,7 pixel propre à chaque vue, flou de 0,4 à 0,9 pixel, voile
+  de 0,2 à 3 % de l'image, normales de maillage arrondies aux arêtes. Recoloration dans l'image ramenée de 50 à 25 % des
+  scènes, à cause de ses faux reflets.
+- **Hypothèse** : le décalage calé descend, `moka_pot` et `lego` gagnent, sans perdre les scènes du banc.
+- **Réfutée si** : à sa meilleure lecture calée, S gagne moins de 0,03 sur le témoin.
+- **Témoins** : t10, 45 minutes depuis t09 sur l'ancienne loi (S = 0,582 publié), et t09 lui-même, dans la même lecture.
+- **Budget** : 1,9 $.
+
+### E023. Géométrie de vrais modèles 3D à l'entraînement
+
+- **Constat** : le simulateur ne montre que des unions de quelques formes simples. Les filets du réseau suivent des nervures, des
+  joints, des vis et des gravures qu'il n'a jamais vus appartenir à une seule matière.
+- **Idée** (absente de `DIRECTIONS.md`) : des décors tirés d'Objaverse (catégories LVIS), géométrie seulement. Matières posées par
+  pièce du modèle ou par zone, comme avant. Les modèles du banc sont exclus par leur identifiant. Une source la soutient : le
+  passage de formes simples à des maillages d'Objaverse fait gagner la stéréophotométrie universelle (LINO-UniPS, ICLR 2026).
+- **Hypothèse** : les groupes en trop le long des détails fins disparaissent, et S gagne plus qu'avec E022 seul.
+- **Réfutée si** : le bras avec maillages (E022 plus une moitié de scènes tirées de la banque) ne dépasse pas le bras E022 de
+  0,03 en S, à durée et graine égales.
+- **Budget** : 1,9 $, plus 0,2 $ de processeur pour la banque.
 
 ## Pièges relevés
 
