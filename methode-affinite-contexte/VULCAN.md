@@ -6,15 +6,18 @@
 ## La réponse courte
 
 **Ne pas lancer un long entraînement d'un seul bloc.** Prolonger la même loi n'a jamais aidé les vrais objets : ni t10, ni t12, ni
-u04 [mesuré]. Lancer plutôt **plusieurs entraînements courts et indépendants**,
-faire la moyenne de leurs poids, et garder à chaque étape ce qui passe sur des objets que l'entraînement n'a pas vus.
+u04 [mesuré]. Et une seule graine ne prouve rien : la même recette donne S = 0,739 avec une graine et 0,682 avec l'autre (E036).
+
+Si le groupe veut quand même utiliser Vulcan, lancer **plusieurs entraînements courts et indépendants**, faire la moyenne de leurs
+poids, et s'arrêter dès qu'une étape ne gagne rien. L'étape 2 coûte un demi jour-GPU et suffit à savoir s'il faut continuer.
 
 | Question | Réponse | Preuve |
 |---|---|---|
 | Un réseau plus gros ? | Non, garder 15,6 millions de paramètres | E026 : à pas égaux, 3,9 M, 15,6 M et 62,6 M finissent à 0,714, 0,719 et 0,710 de perte sur les maillages |
 | Plus longtemps ? | Pas sur une seule trajectoire | u04 : 40 minutes de plus font passer S de 0,724 à 0,659, sans rien gagner en simulation (0,385 contre 0,386) |
 | Quelle loi ? | Celle d'E025 : vrais maillages et défauts de prise de vue | E023 : c'est la seule loi simulée où nos réseaux échouent comme sur le réel |
-| Quel départ ? | Le réseau retenu dans le `README.md` | E032 : le mélange de poids dépasse ses deux parents |
+| Quel départ ? | t13, le réseau retenu | Aucun des sept entraînements de la mission ne le dépasse de façon établie (E036) |
+| Quel gain attendre ? | Inconnu, sans doute petit avec cette loi | La moyenne de deux graines gagne 0,006 en S sur t13 (0,718 contre 0,712) |
 
 ## Ce que dit la loi d'échelle
 
@@ -35,12 +38,15 @@ Budget total de 6 jours-GPU au plus, sur les 10 à 20 de `PROJET.md`. Chaque ét
 |---|---|---|---|
 | 0 | Essai de dix minutes sur 2 GPU, coupé puis repris | 0,02 jour-GPU | le journal finit par `"fin": true` et les pertes sont des nombres |
 | 1 | Banque de 5 000 modèles | 16 tâches d'une heure au plus | au moins 80 % des modèles donnent un décor |
-| 2 | Huit graines de 90 minutes, un GPU chacune, depuis le réseau retenu | 0,5 jour-GPU | la moyenne des poids des huit dépasse le départ de 0,02 en S, et ne baisse pas en validation |
+| 2 | Huit graines de 90 minutes, un GPU chacune, depuis t13 | 0,5 jour-GPU | la moyenne des poids des huit dépasse t13 de 0,03 en S sur trois jeux d'essais, et ne baisse pas en validation. **Sinon, tout s'arrête là** |
 | 3 | Même chose en changeant **une** chose dans la loi à la fois, trois lois | 1,5 jour-GPU | une loi dépasse l'étape 2 de 0,02 en S sur la moyenne de ses huit graines |
 | 4 | Deux tours de plus depuis la moyenne gagnante | 1 à 3 jours-GPU | chaque tour gagne encore 0,01 en S et en validation |
 
-Pourquoi huit graines : S varie de 0,012 à 0,015 par le seul tirage des essais de symétrie [mesuré], et bien plus d'un entraînement à
-l'autre. Une seule graine ne permet pas de conclure à 0,02 près.
+Pourquoi huit graines : S varie d'environ 0,01 à 0,02 par le seul tirage des essais de symétrie, et de 0,057 entre deux graines de la même
+recette [mesuré]. Avec huit graines, l'incertitude sur leur moyenne descend vers 0,02 [estimé].
+
+**Les lois à essayer à l'étape 3**, une à la fois : moins de maillages (20 % au lieu de 60 %, car `s11` se perd avec cette loi), matières
+translucides pour `lego`, cadres et liserés fins faits exprès d'une autre matière.
 
 ## Commandes
 
@@ -73,7 +79,7 @@ sbatch cluster/banque_vulcan.sbatch
 python -m affinite_contexte.maillages reunir $SCRATCH/affinite-contexte/decors
 ```
 
-4. **Poids de départ**, depuis le PC :
+4. **Poids de départ** (t13, préparé comme dans le `README.md`), depuis le PC :
 
 ```powershell
 scp runs/retenu/poids.pt <compte>@vulcan.alliancecan.ca:/scratch/<compte>/affinite-contexte/depart/poids.pt
@@ -122,7 +128,7 @@ Le 2026-12-24, sur deux L40S chez Modal, avec le même `torchrun` et le même mo
 
 ## Risques
 
-- Le lot de validation a déjà servi à la mission. Pour l'étape 4, rendre de nouvelles scènes.
+- Le lot de validation a servi trois fois à la mission. Pour l'étape 4, rendre de nouvelles scènes.
 - Le verdict gelé de `verdict/` a été noté : il ne peut plus juger une nouvelle version sans biais.
 - La banque vient d'Objaverse, dont chaque modèle a sa licence. Elle sert à entraîner et ne doit pas être redistribuée.
 - Le calage dépend de `rock` et de deux sphères de MARTINE. Aucun autre appareil n'a été essayé (P8).

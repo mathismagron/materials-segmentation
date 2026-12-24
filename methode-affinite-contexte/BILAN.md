@@ -34,8 +34,10 @@ RESULTAT_VERDICT
 - **Mais combler ce trou aide peu le réel** (E025). L'entraînement sur ces modèles fait monter la simulation de 0,73 à 0,83, et S de 0,01
   seulement. Il apprend même à ignorer les cadres fins de `s11`, que l'ancien réseau voyait.
 - **Un réseau seize fois plus gros ne fait pas mieux** (E026), à nombre de pas égal et sur les mêmes scènes.
-- **S est bruité.** Changer les essais de symétrie le fait varier de 0,01 à 0,02, et un seul objet comme `lego` de 0,1. Plusieurs de mes
-  « gains » n'en étaient pas. Le suivi dit lesquels.
+- **Aucun entraînement n'a été retenu** (E036). La meilleure recette donnait S = 0,739. Refaite avec une autre graine, elle donne 0,682. La
+  moyenne des deux vaut 0,718, à peine plus que le réseau de départ (0,712).
+- **S est bruité.** Changer les essais de symétrie le fait varier de 0,01 à 0,02, et un seul objet comme `lego` de 0,1. Plusieurs « gains »
+  annoncés en cours de route n'en étaient pas. Le suivi dit lesquels.
 
 ## Ce qui est mort, et pourquoi
 
@@ -53,8 +55,8 @@ RESULTAT_VERDICT
 
 ## Les limites
 
-- **Deux objets portent un tiers du manque** : `lego`, où quelques briques brillantes sont mises à part, et `sneakers`, dont 15 matières
-  presque toutes blanches se distinguent mal.
+- **Deux objets portent les deux tiers du manque** : `lego`, où quelques briques à tenons sont mises à part, et `sneakers`, dont les 15
+  matières, presque toutes blanches, se distinguent mal.
 - **Le niveau de coupe reste propre à chaque objet.** `lego` voudrait réunir plus, le bol moins. Aucun réglage commun ne sert les deux.
 - **Plafond estimé de cette lecture : S autour de 0,83** [supposé, critique d'un agent neuf].
 - **S est un score de développement.** Ses objets ont guidé tous les choix, avant et pendant la mission.
@@ -62,8 +64,8 @@ RESULTAT_VERDICT
 
 ## La suite
 
-1. **Pas de long entraînement d'un bloc sur Vulcan.** Lancer huit entraînements courts et indépendants, moyenner leurs poids, et ne
-   continuer que si la moyenne gagne ([`VULCAN.md`](VULCAN.md)).
+1. **Pas de long entraînement d'un bloc sur Vulcan.** Au plus un demi jour-GPU pour huit graines courtes, et on s'arrête si leur moyenne ne
+   gagne rien ([`VULCAN.md`](VULCAN.md)).
 2. **Lire plus de vues.** À 24 vues au lieu de 8, le bol passe de 0,81 à 0,95 et le banc de 0,88 à 0,90, sans entraînement (mesuré avec t13).
    S impose huit vues, donc ce gain n'y entre pas.
 3. **Annoter deux ou trois vrais objets de plus.** Sans eux, on ne peut ni vérifier un progrès sur le réel, ni séparer le bruit du gain.
