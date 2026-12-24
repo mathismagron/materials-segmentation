@@ -109,7 +109,16 @@ uv run python -m affinite_contexte.score_global runs/v1/pred --cote
 
 ## Ce qui a tourné pour de vrai
 
-À COMPLETER
+Le 2026-12-24, sur deux L40S chez Modal, avec le même `torchrun` et le même module que `cluster/entrainer_vulcan.sbatch` [mesuré] :
+
+- Première tâche arrêtée d'elle-même à 5,01 minutes, au pas 343, avec son état écrit. Seconde tâche repartie du pas 343 et menée
+  à 10 minutes, jusqu'à `"fin": true`. Les pertes restent des nombres, entre 0,47 et 0,54.
+- 0,74 s par pas avec deux GPU de 16 scènes chacun, contre 0,70 s sur un seul GPU : deux GPU voient donc 1,9 fois plus de scènes
+  par seconde.
+- Reprendre coûte environ une demi-minute, plus la lecture de la banque (6,5 Go à 176 cellules, 9,8 Go à relief dense).
+- La fabrication de la banque sans Modal (`maillages telecharger`, `fabriquer`, `reunir`) a été essayée sur le PC avec quatre modèles.
+
+**Jamais essayé** : les scripts `sbatch` eux-mêmes sur le cluster, l'installation de `embreex` et `trimesh` sur Vulcan, plus de deux GPU.
 
 ## Risques
 
