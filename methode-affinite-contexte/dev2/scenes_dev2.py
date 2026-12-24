@@ -8,7 +8,7 @@ Longueurs en mm. Le relief fin est un vrai déplacement, absent du maillage donn
 """
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -24,7 +24,11 @@ from banc.scenes import bruit_3d
 from banc.scenes_realistes import GLTF_VERS_LOCAL, distance_au_bord, grille_revolution, souder_avec_normales
 
 MODELES = json.loads((Path(__file__).parent / "modeles.json").read_text(encoding="utf-8"))["modeles"]
-REGLAGES = dict(blender="5.2", verite_par_tier=True, echantillons=4096, flou_brillant=1.0, ecretage_indirect=10.0)
+# Une LED par rendu et échantillonnage adaptatif, comme les scènes réalistes du banc : sur le métal, la cire et le blanc, un
+# seul rendu pour les 30 LED laisse plus de bruit que le capteur. Les objets sombres et mats s'en passent.
+REGLAGES = dict(blender="5.2", verite_par_tier=True, flou_brillant=1.0, ecretage_indirect=10.0, par_led=True,
+                echantillons=2048, adaptatif_seuil=0.005, adaptatif_min=128)
+EN_UN_RENDU = dict(par_led=False, echantillons=4096, adaptatif_seuil=0.0, adaptatif_min=0)
 FACE_EN_L_AIR = np.array([[1.0, 0, 0], [0, 0, 1.0], [0, -1.0, 0]])  # la direction -y du modèle passe vers le haut
 BORD_RELIEF_MM = 1.0
 TAILLE_BOUGEOIR = 195
@@ -427,12 +431,13 @@ def d10_manette(base, haut):
     peau = lambda p: Peau("plastique_graine" if "Pitted" in p["slot"] else "plastique_lisse",
                           rouge if "Red" in p["slot"] else NOIR, 0.7 if "Pitted" in p["slot"] else 1.5,
                           grumeau(1.8, 0.035, 9) if "Pitted" in p["slot"] else None)
-    return assembler("d10_manette", "deux matières et deux couleurs qui se croisent : grainé ou lisse, noir ou rouge",
+    scene = assembler("d10_manette", "deux matières et deux couleurs qui se croisent : grainé ou lisse, noir ou rouge",
                      ["socle noir et boule rouge en plastique grainé, plaque noire et boutons rouges en plastique lisse",
                       "la couleur seule donne deux groupes faux"],
                      [(p, peau(p)) for p in lire_modele("manette")],
                      [Matiere("plastique_graine", rugosite=0.50, plage_rugosite=(0.44, 0.56), usure=0.4),
                       Matiere("plastique_lisse", rugosite=0.12, plage_rugosite=(0.08, 0.16), usure=0.3)], base, haut, 190, 0)
+    return replace(scene, **EN_UN_RENDU)
 
 
 def d11_bougeoir(base, haut):
@@ -448,13 +453,14 @@ def d11_bougeoir(base, haut):
         ecart = np.linalg.norm(p[:, None, :2] - meches[:, :2], axis=-1) + 1e3 * (p[:, 2:] > meches[:, 2] + 3)
         return teintes[ecart.argmin(1)]
     peaux = {"candles": Peau("cire", cire, 0.8), "candlestick": Peau("laiton_patine"), "Coated_Glossy": Peau("laiton_patine")}
-    return assembler("d11_bougeoir", "cire translucide en deux couleurs sur un laiton patiné",
+    scene = assembler("d11_bougeoir", "cire translucide en deux couleurs sur un laiton patiné",
                      ["deux bougies ivoire et une rouge : une seule cire, avec diffusion sous la surface"],
                      [(p, peaux[p["slot"]]) for p in pieces],
-                     [Matiere("cire", rugosite=0.42, plage_rugosite=(0.36, 0.48), usure=0.4, sss=1.0,
+                     [Matiere("cire", rugosite=0.42, plage_rugosite=(0.36, 0.48), usure=0.4, sss=0.7,
                               sss_rayon_mm=(4.0, 2.4, 1.4)),
                       Matiere("laiton_patine", metal=1.0, couleur_metal=LAITON, rugosite=0.30, plage_rugosite=(0.22, 0.38),
                               usure=0.9)], base, haut, TAILLE_BOUGEOIR, 0)
+    return replace(scene, echantillons=4096)  # la diffusion sous la surface est la plus bruitée
 
 
 def d12_jarre(base, haut):
@@ -490,7 +496,7 @@ def d12_jarre(base, haut):
                  uv_coin=np.zeros((len(f), 3, 2)), variantes=[{"materiau": i, "textures": {}} for i in range(3)],
                  variante_face=matiere, notes=["motif mat sur fond poli, pied et intérieur en terre brute, même noir",
                                                "bande d'ocre sur la terre polie : de la couleur, pas une matière",
-                                               f"jarre de révolution de 130 mm, {len(f)} faces"], **REGLAGES)
+                                               f"jarre de révolution de 130 mm, {len(f)} faces"], **{**REGLAGES, **EN_UN_RENDU})
 
 
 SCENES_DEV2 = {s.__name__: s for s in (d01_masque, d02_theiere, d03_perceuse, d04_sac, d05_bouilloire, d06_lanterne,

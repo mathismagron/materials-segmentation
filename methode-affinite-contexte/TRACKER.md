@@ -1439,6 +1439,18 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
   compris.
 - **Gardée si** : S_synth ne baisse ni pour t09, ni pour t13, ni pour E045, et `rock` et les sphères restent entiers. C'est une correction de mesure : elle ne compte pas comme un
   gain de méthode, et les seuils d'E047 et E048 se lisent face aux nouvelles bases.
+- **Une première version ne faisait rien** : son seuil prenait le roulis des caméras de MARTINE (8 degrés) pour une absence d'horizontale et gardait l'ancien axe. Elle a pourtant
+  fait passer `s09` de 0,61 à 0,94 avec t13, par la seule ré-extraction. Ce cas bascule donc à presque rien. Seuil corrigé et testé (`tests/test_lecture.py`).
+- **Résultat** (tous les cas ré-extraits, jeu 0, toutes les cellules, notes 31 à 34) :
+
+  | Version, lecture | S_synth avant | après | S avant | après | réalistes | banc | bol | témoins | `moka` | `sneakers` | `lego` |
+  |---|---|---|---|---|---|---|---|---|---|---|---|
+  | t13, actuelle | 0,839 | **0,853** | 0,714 | 0,714 | 0,742 | 0,891 | 0,817 | 0,962 | 0,887 | 0,391 | 0,305 |
+  | t13, E045 | 0,866 | **0,879** | 0,767 | 0,748 | 0,799 | 0,931 | 0,824 | 0,962 | 0,904 | 0,396 | 0,421 |
+  | t09, lecture actuelle | 0,699 (E030) | 0,733 | 0,618 | 0,635 | 0,701 | 0,866 | 0,405 | 0,962 | 0,810 | 0,085 | 0,620 |
+
+- **Conclusion** : **gardée**. `s04` redevient entier aux poses 50 et 60. La pose 20, juste avant, se coupe sans qu'aucune LED fausse n'y reste : elle bascule d'elle-même. `s02c`
+  gagne à deux poses. **Nouvelles bases : 0,853 pour la version actuelle, 0,879 pour E045.** Les seuils d'E047 et E048 se comptent depuis elles.
 
 ## Pièges relevés
 

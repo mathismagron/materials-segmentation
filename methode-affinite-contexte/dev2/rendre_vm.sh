@@ -23,7 +23,8 @@ fi
 nvidia-smi --query-gpu=name,driver_version --format=csv,noheader
 ldconfig -p | grep -q libnvoptix || echo "attention : libnvoptix absente du pilote, Cycles passera par CUDA, plus lent"
 mkdir -p retour journaux
-[ $# -gt 0 ] || set -- $(ls -d d[01]*/ | tr -d /)
+toutes=$(ls -d d[01]*/ | tr -d /)
+[ $# -gt 0 ] || set -- $(grep -v _d4 <<< "$toutes") $(grep _d4 <<< "$toutes")  # les scènes en d8 d'abord
 echecs=
 for scene in "$@"; do
     if [ -f "retour/$scene.tar" ]; then echo "$scene : déjà rendue"; continue; fi
