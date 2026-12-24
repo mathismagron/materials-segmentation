@@ -1315,6 +1315,9 @@ exclus), une sur quatre d'une forme simple, toutes avec les défauts d'une prise
 - **Puis S à toutes les cellules, trois jeux.** **Réfutée si** le gain moyen sur la version actuelle, refaite par la même chaîne, reste sous 0,03, si le
   gain sur le témoin à 1,0 reste sous 0,02, ou si S baisse sans le bol ou sans `lego`.
 - **Durée** : 3 minutes de simulation, 10 minutes par jeu sur le banc.
+- **Simulation** (`python -m labo.e044_sim lectures_0`, 68 scènes) : 0,759 contre 0,730 pour la version actuelle au décalage 0,5, soit +0,029 (erreur type
+  0,027). Les homogènes entiers passent de 0,76 à 0,90, les scènes à plusieurs matières baissent de 0,716 à 0,694. Au décalage 1,0 la version
+  actuelle vaut 0,758 : en simulation, E044 ne se distingue donc pas d'un simple changement de niveau. Elle passe la première étape, sans force.
 
 ## Pièges relevés
 
