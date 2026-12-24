@@ -848,6 +848,18 @@ même un choix parfait reste loin de 0,90, et aucun moyen de choisir sans la vé
 - **Réfutée si** : aucun des trois n'atteint 0,737.
 - **Risque de choix sur le banc** : trois dosages, un seul gardé. Le lot de validation tranchera.
 - **Budget** : 0,2 $.
+- **Résultat** (huit essais, regroupé, deux temps, décalage calé de 0,5) :
+
+  | Part d'u03 | S | réalistes | banc | bol | `moka` | `sneakers` | `lego` | témoins |
+  |---|---|---|---|---|---|---|---|---|
+  | 0 (t13) | 0,714 | 0,734 | 0,882 | 0,812 | 0,882 | 0,403 | 0,359 | 0,923 |
+  | 25 % | 0,730 | 0,832 | 0,872 | 0,820 | 0,903 | 0,325 | 0,434 | 0,923 |
+  | 50 % | 0,731 | 0,769 | 0,859 | 0,820 | 0,842 | 0,428 | 0,474 | 0,923 |
+  | **75 %** | **0,743** | 0,768 | 0,873 | 0,828 | 0,863 | 0,425 | 0,521 | 0,923 |
+  | 100 % (u03) | 0,724 | 0,754 | 0,876 | 0,829 | 0,816 | 0,343 | 0,528 | 0,923 |
+
+- **Conclusion** : **critère passé de justesse** à 75 % (0,743 pour 0,737). Les trois mélanges dépassent les deux réseaux de départ,
+  ce qui rend l'effet crédible, mais le dosage est choisi sur le banc.
 
 ## Pièges relevés
 

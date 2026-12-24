@@ -7,7 +7,7 @@ d'appui, pour étudier la décision sans GPU. Aucune vérité n'est lue ici.
 Une lecture est un dictionnaire : `poids` (noms de réseaux moyennés), `positions`, `attention`, `cotes` (tailles de grille
 lues, None pour la grille pleine), `essais`, `rattache` (part des essais lus en grille pleine, qui ne décident pas des
 matières mais rattachent chaque cellule à l'une d'elles, E024), `deux_temps` (E029), `phases` (blocs décalés
-d'un essai à l'autre, E031).
+d'un essai à l'autre, E031), `moyenne` (rattachement d'avant E030, pour refaire t09 tel que publié).
 """
 
 import hashlib
@@ -33,7 +33,7 @@ DECALAGES = (0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0)
 SPHERES = ("lambertian_d4_p00_v8", "specular_d4_p00_v8")
 CALAGE = (*SPHERES, "rock_d8_p00_v8", "rock_d8_p24_v8", "rock_d8_p40_v8", "rock_d8_p60_v8")
 LECTURE = {"positions": False, "attention": 0.0, "cotes": [None], "essais": 8, "rattache": 0, "deux_temps": False,
-           "phases": False}
+           "phases": False, "moyenne": False}
 
 
 def raster_de(chemins, vues, dossier, dev):
@@ -108,7 +108,7 @@ def principal(dossier_poids, caches, sortie, lectures, cas, decalages=DECALAGES,
     def recolter(ex):
         k, cle, futur, fins, ia, masque, objet, z, biais = attente.popleft()
         coupes, groupes = futur.result()
-        toutes = etiquettes(rattacher(fins, ia, coupes)[0], groupes)
+        toutes = etiquettes(rattacher(fins, ia, coupes, lectures[k].get("moyenne", False))[0], groupes)
         finis[k, cle] = ex.submit(nettoyees, toutes, masque), objet, z, biais, ia.cpu().numpy().astype(np.int32)
 
     with ProcessPoolExecutor(fils, mp_context=multiprocessing.get_context("spawn")) as ex, GARDE_VERITE:

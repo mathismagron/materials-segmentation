@@ -240,14 +240,17 @@ def affinites(zs, graine=0, fiable=None):
 
 
 @torch.no_grad()
-def rattacher(zs, ia, coupes):
+def rattacher(zs, ia, coupes, moyenne=False):
     """Groupe de chaque cellule pour plusieurs partitions des appuis, données avec leur décalage.
 
     Une cellule va là où elle augmente le plus la somme des log-cotes, décalage compris : le même critère que la partition.
-    La ranger par moyenne défaisait une partie de la partition (E030). Les affinités aux appuis ne se calculent qu'une fois.
+    La ranger par moyenne défaisait une partie de la partition (E030). `moyenne` garde cet ancien calcul, pour refaire les
+    versions publiées avant. Les affinités aux appuis ne se calculent qu'une fois.
     """
     u = [_appartenance(e, ia.device) for e, _ in coupes]
     ajout = torch.cat([d * x.sum(0) for (_, d), x in zip(coupes, u)])
+    if moyenne:
+        u, ajout = [x / x.sum(0) for x in u], 0.0
     tout, bornes = torch.cat(u, 1), np.cumsum([0] + [x.shape[1] for x in u])
     toutes = torch.arange(len(zs[0][0]), device=ia.device)
     M = torch.cat([_affinite(zs, t, ia) @ tout + ajout for t in toutes.split(8192)])
