@@ -293,8 +293,10 @@ Métriques proposées par le groupe, pas encore validées par les encadrants (po
   partage équitable de l'allocation, et ce qu'on consomme fait baisser la priorité de tout le groupe de l'encadrant
   (`docs/cluster.md`, Q17). Cela exclut toujours de ré-entraîner un très gros modèle, tout en laissant de la marge
   pour les rendus et des entraînements de taille raisonnable.
-- Blender 4.2.8 (version portable sur PC, module `blender/4.2.8` sur le cluster, même commit). Ne pas utiliser une
-  autre version, Cycles change d'une version à l'autre.
+- Blender 4.2.8 (version portable sur PC, module `blender/4.2.8` sur le cluster, même commit) pour les scènes
+  paramétriques du banc. Blender 5.2.6 LTS (archive officielle portable, sur le PC et sur le cluster) pour les scènes
+  réalistes, depuis le 2026-12-19. Chaque scène dit sa version dans son `scene.json`, et une scène ne se rend qu'avec
+  sa version : Cycles change d'une version à l'autre.
 - Python 3.13 et `uv`. Les scripts Blender tournent dans le Python de Blender, séparés de l'environnement `uv`.
 - Les données restent hors dépôt (voir `AGENTS.md`). Sur le PC de développement actuel, elles sont dans
   `D:/materials-seg-data/` : MARTINE (`lego` en d4 et d8, `sneakers` en d4, `rock` et `moka_pot` en d8, calibration des
