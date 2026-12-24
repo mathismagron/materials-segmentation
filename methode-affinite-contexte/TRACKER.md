@@ -1430,6 +1430,18 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
   apprend aussi à excuser tout écart entre l'intérieur et l'extérieur d'un récipient. Cause probable [supposé] : dans une cavité, le vrai transport de lumière crée de grands écarts dans une même
   matière, et la loi ne montrait presque jamais deux matières différentes dedans et dehors (5 % de récipients, 600 scènes). Suite en E050.
 
+- **Témoin S1** (simulateur seul, 3 000 pas, 106 minutes sur un GPU partagé, notes 38 et 39) et lot `dev2` complet (36 cas) :
+
+  | Version | S_synth, lecture actuelle, E045 | bol | `moka` | log-cote dedans-dehors du bol | `dev2`, lecture actuelle, E045 |
+  |---|---|---|---|---|---|
+  | t09 | 0,733, 0,696 | 0,405 | 0,810 | | 0,772 |
+  | t13 | 0,853, **0,879** | 0,817 | 0,887 | -1,28 | 0,763, 0,779 |
+  | S1, simulé | 0,722, 0,709 | 0,411 | 0,536 | -0,31 | 0,774, 0,795 |
+  | T1, tracé | 0,658, 0,680 | 0,131 | 0,794 | +0,98 | 0,790, **0,806** |
+
+  **Les deux bras perdent le bol et gagnent sur les objets neufs.** Une part de la perte vient donc de l'affinage lui-même, comme en E028 et E036, et le tracé l'aggrave. Le vieux banc et `dev2` classent les
+  versions à l'envers l'un de l'autre : le bol pèse un quart de S_synth à lui seul.
+
 ### E048. Plusieurs cadres dans le même transformeur
 
 - **Constat** : les tuiles à pleine résolution voient les pièces fines et perdent le contexte (le bol). La lecture entière fait l'inverse. Moyenner leurs log-cotes (E041, E045)
