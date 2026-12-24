@@ -1139,6 +1139,18 @@ descripteurs 3 à 6 s par cas. Relire un objet autrement est donc bon marché.
 - **Réfutée si** : sur ces neuf cas, l'aire sous la courbe (paires de régions de même matière contre différentes) ne monte pas de 0,03, ou si
   la note moyenne au décalage 0,5 ne monte pas de 0,10. Si elle passe : S complet, 0,03 exigé.
 - **Durée** : 10 minutes pour les neuf cas, une à deux heures pour S.
+- **Résultat** (`python -m labo.paires e039 ...` puis `python -m labo.e039_bilan e039`, huit des neuf cas, la neuvième, `s02b`, ne
+  pouvait plus changer la conclusion) :
+
+  | Lecture | aire sous la courbe | note moyenne à 0,5 | `lego` | `moka_pot` poses 0, 50, 60 | bol poses 0, 20 | `s04` |
+  |---|---|---|---|---|---|---|
+  | objet entier (actuelle) | **0,894** | **0,604** | 0,36 | 0,90, 0,80, 0,87 | 0,95, 0,95 | 0, 0 |
+  | contextes au hasard | 0,841 | 0,506 | 0,10 | 0,53, 0,65, 0,87 | 0,95, 0,95 | 0, 0 |
+  | paires seules | 0,726 | 0,390 | 0,08 | 0,55, 0,66, 0,87 | 0, 0,96 | 0, 0 |
+
+- **Conclusion** : **réfutée**. Moins le réseau voit d'objet, plus il coupe à tort : 35 % des paires de même matière sont sous le seuil dans
+  l'objet entier, 44 % avec la moitié des régions, 60 % à deux régions. C'est aussi une première réponse à S4 : **le contexte aide**, il ne
+  crée pas les fausses coupures. Relire une région plus finement en la sortant de son objet n'a donc pas de sens avec ce réseau.
 
 ## Pièges relevés
 
