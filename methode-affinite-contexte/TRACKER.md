@@ -782,7 +782,8 @@ même un choix parfait reste loin de 0,90, et aucun moyen de choisir sans la vé
 
 - **Conclusion** : **réfutée**. +0,005 en simulation pour 0,015 exigés, et S baisse. Le meilleur décalage passe bien de 1,75 à 1,0,
   comme prévu, mais cela n'apporte rien. **Le témoin apprend autant** : 40 minutes de plus sur la même loi font perdre 0,065 de S
-  à u03. C'est la troisième fois (t10, t12, u04) qu'un prolongement améliore la simulation et dégrade le réel.
+  à u03, sans rien gagner en simulation (perte de 0,385 contre 0,386 sur les maillages, ARI de 0,844 contre 0,832, 32 scènes).
+  Après t10 (scènes réalistes de 0,785 à 0,724) et t12, c'est le troisième prolongement de la même loi qui n'aide pas le réel.
 - **Budget** : 3 $.
 
 ### E029. D'autres façons de décider, à plongements égaux

@@ -5,14 +5,14 @@
 
 ## La réponse courte
 
-**Ne pas lancer un long entraînement d'un seul bloc.** Prolonger la même loi améliore la simulation et dégrade les vrais
-objets : c'est arrivé à chaque fois (t10, t12, u04) [mesuré]. Lancer plutôt **plusieurs entraînements courts et indépendants**,
+**Ne pas lancer un long entraînement d'un seul bloc.** Prolonger la même loi n'a jamais aidé les vrais objets : ni t10, ni t12, ni
+u04 [mesuré]. Lancer plutôt **plusieurs entraînements courts et indépendants**,
 faire la moyenne de leurs poids, et garder à chaque étape ce qui passe sur des objets que l'entraînement n'a pas vus.
 
 | Question | Réponse | Preuve |
 |---|---|---|
 | Un réseau plus gros ? | Non, garder 15,6 millions de paramètres | E026 : à pas égaux, 3,9 M, 15,6 M et 62,6 M finissent à 0,714, 0,719 et 0,710 de perte sur les maillages |
-| Plus longtemps ? | Pas sur une seule trajectoire | u04 : 40 minutes de plus font passer S de 0,724 à 0,659, alors que la perte simulée baisse |
+| Plus longtemps ? | Pas sur une seule trajectoire | u04 : 40 minutes de plus font passer S de 0,724 à 0,659, sans rien gagner en simulation (0,385 contre 0,386) |
 | Quelle loi ? | Celle d'E025 : vrais maillages et défauts de prise de vue | E023 : c'est la seule loi simulée où nos réseaux échouent comme sur le réel |
 | Quel départ ? | Le réseau retenu dans le `README.md` | E032 : le mélange de poids dépasse ses deux parents |
 
@@ -23,7 +23,8 @@ Trois réseaux partis de zéro ont appris sur exactement les mêmes scènes (E02
 - **La taille ne change rien à cet horizon** : l'écart entre 15,6 et 62,6 millions reste sous 2 %, dans les deux sens.
 - **La perte baisse lentement avec les pas**, environ en pas^-0,11 sur les formes simples. Doubler les pas fait donc gagner 7 à
   8 % de perte. C'est une droite ajustée sur moins d'un facteur dix, à ne pas prolonger loin.
-- **La perte simulée ne prédit pas S.** D'u03 à u04 elle baisse et S perd 0,065. Le gain attendu d'un long entraînement en S est
+- **La perte simulée ne prédit pas S.** De t13 à u03 elle passe de 0,575 à 0,386 sur les maillages et S ne gagne que 0,010. D'u03
+  à u04 elle ne bouge pas et S perd 0,065. Le gain attendu d'un long entraînement en S est
   donc **inconnu**, et pas seulement petit. C'est la raison du plan par étapes.
 
 ## Le plan, par étapes
