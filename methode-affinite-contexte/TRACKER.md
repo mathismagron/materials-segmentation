@@ -896,6 +896,27 @@ même un choix parfait reste loin de 0,90, et aucun moyen de choisir sans la vé
 - **Hypothèse** : c'est une cause de l'effet de grille (S8), et S monte pour tous les réseaux.
 - **Réfutée si** : S ne gagne pas 0,02 en moyenne sur t13, u03 et le mélange à 75 % d'E032.
 - **Budget** : 0,2 $.
+- **Résultat** (deux temps, huit essais) : S de 0,669 pour t13 (-0,045), 0,722 pour u03 (-0,002), 0,720 pour le mélange (-0,023),
+  0,720 pour la moyenne de quatre (+0,019) et 0,608 pour t09 (-0,010).
+- **Conclusion** : **réfutée**. L'écart de calcul existe, mais il n'explique ni S8 ni les pertes. L'option `natif` reste
+  disponible.
+- **Bruit de S**, mesuré par le même agent en retirant un essai sur neuf (`runs/essais/critique/d_bruit.py`) : écart-type de 0,012
+  à 0,015 sur S, 0,08 à 0,11 sur `lego`, 0,07 sur le bol, 0,02 à 0,03 sur `sneakers`. Un écart de S sous 0,03 entre deux
+  versions ne prouve donc rien à lui seul.
+
+### E035. Apprendre aussi à 320 cellules, pour lire plus fin
+
+- **Constat** : la vérité ramenée aux blocs lus à 176 ne vaut elle-même que 0,73 d'ARI sur `s11`, et les bords coûtent à
+  `moka_pot`, `s02c` et `s10`. Sur le lot de validation, `s11` suffit à annuler tous les gains de la candidate. Or aucun réseau
+  n'a jamais été entraîné au-delà de 176 cellules, et la lecture fine échoue sur le bol et se cale mal.
+- **Ce qui change face à l'idée écartée dans `DIRECTIONS.md`** (« entraîner à des tailles variées, rien à corriger en
+  simulation ») : le plafond des blocs montre une perte réelle, que la simulation ne pouvait pas montrer puisqu'elle notait
+  chaque taille contre sa propre vérité.
+- **Plan** : 45 minutes depuis le mélange d'E032, loi d'E025, avec 60 % des pas à 320 cellules (trois scènes) et 40 % à 176.
+  Lecture à 320 : pleine grille jusqu'à 320 cellules, blocs de 2 au-delà.
+- **Hypothèse** : à 320, le réseau se cale à 1,5 ou moins, garde le bol, et S dépasse 0,743 d'au moins 0,03.
+- **Réfutée si** : aucune des lectures à 320 ou aux deux tailles n'atteint 0,773, et si `s11` reste sous 0,5 en validation.
+- **Budget** : 1,9 $. Seconde graine seulement en cas de succès.
 
 ## Pièges relevés
 
