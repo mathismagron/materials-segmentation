@@ -769,6 +769,8 @@ même un choix parfait reste loin de 0,90, et aucun moyen de choisir sans la vé
 - **Réfutée si** : à durée, départ, graine et loi égaux, l'ARI moyen de la mesure d'E027 gagne moins de 0,015 sur le témoin sans
   cette perte, ou si S ne gagne rien.
 - **Départ** : u03 s'il passe son critère, sinon t13. Deux bras de 30 à 45 minutes.
+- **Bras lancés le 2026-12-24 à 07:30** : u04 (témoin, même loi qu'u03) et u05 (poids 1 sur la perte de partition), 40 minutes
+  chacun depuis u03, graine 22, taux 3e-4.
 - **Budget** : 3 $.
 
 ### E029. D'autres façons de décider, à plongements égaux
@@ -833,6 +835,9 @@ même un choix parfait reste loin de 0,90, et aucun moyen de choisir sans la vé
   égal et sans changer la taille lue par le réseau.
 - **Réfutée si** : S ne gagne pas 0,01 en moyenne sur t13, u03 et leur moyenne, ou si l'un d'eux perd plus de 0,01.
 - **Budget** : 0,2 $.
+- **Résultat** : S de 0,699 (t13, -0,015), 0,724 (u03, 0) et 0,699 (les deux, -0,028). Les bords gagnent (`s09` à `s15` : 0,781 et
+  0,775 avec t13 et u03, contre 0,734 et 0,754), mais t13 perd une pose du bol et les deux réseaux ensemble perdent `lego`.
+- **Conclusion** : **réfutée**. L'option `phases` reste éteinte.
 
 ## Pièges relevés
 
