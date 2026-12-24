@@ -1152,6 +1152,21 @@ descripteurs 3 à 6 s par cas. Relire un objet autrement est donc bon marché.
   l'objet entier, 44 % avec la moitié des régions, 60 % à deux régions. C'est aussi une première réponse à S4 : **le contexte aide**, il ne
   crée pas les fausses coupures. Relire une région plus finement en la sortant de son objet n'a donc pas de sens avec ce réseau.
 
+### E040. Plusieurs vues de référence dans une même scène
+
+- **Constat** : le contexte aide (E039). Or le réseau ne voit de l'objet que ce que montre une seule vue de référence. Une zone rasante y est
+  mal vue, alors qu'une autre photo la montre de face. E016 lisait chaque pose à part, puis moyennait : le réseau n'a jamais comparé deux
+  poses entre elles.
+- **Hypothèse** : poser côte à côte, dans la même scène, l'objet vu depuis plusieurs poses de référence permet à l'attention de reconnaître la
+  même matière d'une vue à l'autre. Les fausses coupures de bord disparaissent, et les vraies restent.
+- **Méthode** (`labo/ensemble.py`) : chaque vue de référence est ramenée à 176 cellules, puis les vues sont posées côte à côte, leurs canaux
+  centrés en commun. Les affinités se lisent entre cellules de la vue à noter seulement. Variante : la partition se cherche sur toutes les vues.
+- **Test qui tue l'idée** : dix cas à plusieurs poses (`s04` 50 et 60, `moka_pot` 0, 50 et 60, bol 0 et 50, `s01` 40, `s02b` 0 et 10), avec deux
+  autres poses du même objet, prises à 20 et 40 de distance. **Attention** : ces autres poses apportent des photos de plus que les huit d'un cas.
+  Si l'idée passe, elle doit être refaite avec les huit mêmes photos avant d'être notée sur S.
+- **Réfutée si** : la note moyenne des dix cas ne gagne pas 0,10 sur la lecture actuelle, faite par le même code.
+- **Durée** : 10 minutes.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible
