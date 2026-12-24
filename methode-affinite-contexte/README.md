@@ -29,12 +29,13 @@ réseau t13 (15,6 M de paramètres) et change la façon de le lire et de décide
 | `banc_poses`, 43 cas : K exacts | 33 | **40** |
 | Vue unique, `s09` à `s15` : ARI | 0,736 | **0,761** |
 | **Lot de validation**, 42 cas jamais lus avant : ARI, K exacts | 0,790, 12 | 0,795, 17 |
-| **Verdict gelé**, 27 cas neufs, noté une fois : ARI | VERDICT_T09 | VERDICT_FINAL |
+| **Verdict gelé**, 27 cas neufs, noté une seule fois : ARI, K exacts | 0,831, 19 | **0,959, 27** |
 
 **À lire avec ce tableau.** Ce gain a été obtenu sur le banc qui a servi à choisir cette version, parmi 68 lectures notées. t13 a aussi été
 entraîné plus longtemps que t09, qui vaut 0,618 avec la même lecture. Des 0,135 de gain, le bol en apporte 0,116 à lui seul et `moka_pot` 0,074, tandis que `lego` en retire 0,075.
 Sans le bol, S ne passe que de
-0,677 à 0,699. Sur le lot de validation, aucun gain n'est détecté. Selon l'ancienne règle d'adoption (E012), la nouvelle ne remplacerait pas t09 : elle perd `lego`, l'ARI réaliste à 0,78 et les gains de couleur
+0,677 à 0,699. Sur le lot de validation, aucun gain n'est détecté. Sur le verdict gelé, neuf scènes neuves à formes simples et matières franches,
+l'avantage est net (SAMa y fait 0,409, la couleur seule 0,293), mais ce lot ne contient aucun objet réel. Selon l'ancienne règle d'adoption (E012), la nouvelle ne remplacerait pas t09 : elle perd `lego`, l'ARI réaliste à 0,78 et les gains de couleur
 sur `s03` (écart de 0,218 pour 0,03 permis). Au groupe de choisir selon l'usage.
 
 **Ce qui marche** : le même matériau en plusieurs couleurs (`s04` à 5 poses sur 7, cuir de `s10`), deux matériaux de même couleur (`s02`,
@@ -50,6 +51,10 @@ sur `s03` (écart de 0,218 pour 0,03 permis). Au groupe de choisir selon l'usage
 - la transformation de couleur la plus forte d'`exr_v1` sur `s03`
 
 ![Avant et après la mission](figures/mission.png)
+
+Les neuf scènes du verdict gelé, pose 0 :
+
+![Verdict gelé](figures/verdict.png)
 
 Planches de la version t09 : [scènes réalistes](figures/realistes.png), [couleur et recoloration](figures/couleur.png), [banc d8](figures/banc_d8.png),
 [échecs](figures/echecs.png), [t09, t13 et leur moyenne](figures/candidats.png).

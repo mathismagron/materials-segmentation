@@ -35,7 +35,13 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
   ?
 - [ ] S8. Pourquoi la taille de la grille de lecture change-t-elle autant les scores du banc et du réel, et presque pas
   ceux des scènes simulées ? À poids inchangés, ramener la grille à 176 cellules fait passer t09 de 0,374 à 0,888 sur
-  `moka_pot` et t13 de 0 à 0,818 sur `s07_bol`, mais fait chuter `s11` et `s02b` (`DIRECTIONS.md`, section 2).
+  `moka_pot` et t13 de 0 à 0,818 sur `s07_bol`, mais fait chuter `s11` et `s02b` (`DIRECTIONS.md`, section 2). En partie répondu le
+  2026-12-24 : ni les positions, ni l'attention (E020), ni le recalage des photos (E021), ni la moyenne des descripteurs (E034) ne
+  l'expliquent, et entraîner aussi à 320 cellules ne le corrige pas (E035).
+- [x] S9. Le simulateur montre-t-il l'échec du réel ? Oui, avec de vrais modèles 3D au lieu de formes simples (E023). Mais l'apprendre
+  aide peu le réel (E025, E036).
+- [x] S10. Faut-il un réseau plus gros ? Non à cet horizon : de 3,9 à 62,6 millions de paramètres, même perte à pas égaux (E026).
+- [ ] S11. Pourquoi les réseaux qui voient de vrais modèles 3D perdent-ils les cadres fins de `s11` ?
 - [x] S5. Les LED de MARTINE s'écartent-elles de leur calibration ? Non : 1 % au plus sur la sphère mate, contre 5 à 15
   % sur `rock`. L'écart vu sur `rock` ne vient donc sans doute pas des LED, sauf dérive entre les deux séances
   (`affinite_contexte/calibration.json`).
@@ -54,6 +60,9 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 | 2026-12-22 | Poids retenus : t09 | Règles d'E010, d'E011 et d'E012. t10 perd `s12`, la moyenne n'apporte rien de net, t11 n'a pas été noté (rejeté par un critère de calage trop strict, voir E012) |
 | 2026-12-23 | Poids retenus : toujours t09 | Règles d'E014 à E019. La moyenne de t09 et t13 est meilleure en moyenne, mais perd `lego` et les gains d'`exr_v1` |
 | 2026-12-23 | Le simulateur garde le support qui renvoie la lumière et les auréoles | E017. Le décalage calé passe de 2,75 à 0,75 |
+| 2026-12-24 | Lecture à 176 cellules de côté au plus, décision en deux temps, rattachement par la somme des log-cotes | E020, E029, E030. S de t13 passe de 0,530 à 0,715 sans entraînement |
+| 2026-12-24 | Version de la mission : t13 avec cette lecture. Aucun des sept entraînements n'est gardé | Règle fixée avant la seconde graine (E036). Remplace t09 pour le score S seulement : selon la règle d'E012, elle perd trois critères atteints. Le groupe tranche |
+| 2026-12-24 | Pas de long entraînement d'un seul bloc sur Vulcan | E028, E036, `VULCAN.md` |
 | 2026-12-22 | La vérité ne quitte pas le PC : cartes prédites sur Modal, notées en local | Aucune fuite possible pendant la prédiction |
 
 ## Expériences
@@ -934,6 +943,33 @@ même un choix parfait reste loin de 0,90, et aucun moyen de choisir sans la vé
   d'avance, et cinq objets assez simples.
 - **Coût** : 0,2 $.
 
+### Verdict gelé, noté une seule fois (2026-12-24, 12:03)
+
+Neuf scènes neuves, 27 cas, notes dans `resultats/verdict.json`, cartes dans `figures/verdict.png`. Empreintes vérifiées juste avant : 81 sur
+81. Version figée par la règle d'E036, au commit `fe5b435`. Commande : `python -m affinite_contexte.noter_lot verdict ... --une-seule-fois`.
+
+| Version | ARI | mSym | K exacts | `v01` | `v02` | `v03` | `v04` | `v05` | `v06` | `v07` | `v08` | `v09` |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **version finale** | **0,959** | 0,966 | **27 sur 27** | 0,98 | 1,00 | 0,91 | 0,96 | 0,97 | 0,96 | 1,00 | 0,98 | 0,88 |
+| t09, publié | 0,831 | 0,837 | 19 | 0,99 | 0,67 | 0,92 | 0,95 | 0,96 | 0,92 | 0,67 | 0,51 | 0,90 |
+| SAMa (3DV 2026) | 0,409 | 0,432 | 7 | 0 | 0 | 0,04 | 0,69 | 0,93 | 0 | 1,00 | 0,48 | 0,54 |
+| couleur seule, meilleur seuil choisi avec la vérité | 0,393 | 0,139 | 0 | 0,71 | 0 | 0,15 | 0,59 | 0,24 | 0,79 | 0 | 0,45 | 0,62 |
+| couleur seule, calée | 0,293 | 0,350 | 7 | 0 | 0 | 0 | 0,68 | 0 | 0 | 1,00 | 0,36 | 0,59 |
+| constante | 0,222 | 0,364 | 6 | 0 | 1,00 | 0 | 0 | 0 | 0 | 1,00 | 0 | 0 |
+
+- **Les deux cibles du verdict sont atteintes** : 0,85 au moins, et 0,10 de mieux que t09 (+0,128).
+- **Solidité** : intervalle à 95 % de l'écart, en retirant les scènes au hasard, de 0,01 à 0,25. L'écart vient de cinq cas : les trois poses
+  de `v08`, où t09 réunit deux matières, et deux homogènes qu'il coupe (`v02` pose 24, `v07` pose 0). Ailleurs t09 a souvent 0,01 à
+  0,04 de plus, à cause des bords plus grossiers de la nouvelle lecture. Sans les homogènes : 0,948 contre 0,878.
+- **Portée** : ce sont des formes simples, à matières franches (écart de rugosité d'au moins 0,25), rendues au dispositif de MARTINE. Le lot
+  ressemble à `banc_poses`, pas à `sneakers` ni à `lego`. Il montre que la version finale généralise à des scènes propres. Il ne dit rien des
+  vrais objets.
+- **SAMa** (https://github.com/adobe-research/sama, code et poids publics) sélectionne une matière par clic sur des images ordinaires. Ses
+  cartes viennent d'un enchaînement automatique de clics décrit dans `runs/sama/` : 20 clics au plus, arrêt à 98 % de couverture, seuil de 0,5,
+  huit vues, moyenne des 30 LED. Ces choix sont les nôtres, et sa définition d'une matière inclut la couleur. La comparaison lui est donc
+  défavorable par construction.
+- **Ce lot ne peut plus juger une nouvelle version.**
+
 ### Critique de la version finale par un second agent neuf (2026-12-24)
 
 Avant l'ouverture du verdict. Scripts dans `runs/essais/critique2/`. S se recalcule à l'identique (0,580, 0,715, 0,706, 0,716) et la
@@ -1103,6 +1139,7 @@ comparaison à armes égales demande des scènes neuves.
 | `xelemasmurf2` | E001 à E012, GPU et CPU | 27,56 $ | 28 $ |
 | `xelema` | E015 et E017, GPU | 9,94 $ | 10 $ |
 | `xelemasmurf` | E016 à E019, processeur seulement | 2,24 $ | 5 $ |
+| `methodistovershoot` | E020 à E037, GPU et processeur | 25,65 $ au compteur du compte, dont environ 1 $ d'un autre projet [estimé] | 28 $ |
 
 Relevés par `modal billing summary`. Les deux derniers comptes ont été autorisés par le propriétaire du projet les
 2026-12-22 et 2026-12-23. Environ 1 $ perdu sur le premier (estimé d'après les durées) : une coupure réseau, et un
@@ -1111,27 +1148,19 @@ une heure et demie sur le PC. Aucun conteneur actif.
 
 ## Prochaines étapes
 
-Proposées le 2026-12-24 dans [`DIRECTIONS.md`](DIRECTIONS.md), avec preuves, critères et points d'arrêt. À valider par
-le propriétaire du projet. Elles remplacent l'entraînement long sur Vulcan depuis t13, prévu jusque-là en première
-étape.
+Écrites le 2026-12-24 en fin de mission. Elles remplacent celles tirées de `DIRECTIONS.md`, essayées depuis.
 
-1. Sans GPU : porte officielle de t09 avec les positions rotatives remises à l'échelle d'entraînement (mesure du débat,
-   à deux essais : 0,804 sur `s09` à `s15`, 0,600 sur `moka_pot`, mais `lego` à K = 3). Ensuite, porte des 24 vues sur
-   les 36 cas de `banc_poses` hors du bol, sonde du relief de `moka_pot` en d4, et recherche de la cause de l'effet de
-   la taille de grille (S8).
-2. Retirer du simulateur la recoloration plafonnée à 1,25 fois la médiane, qui crée de faux reflets, et la remplacer par
-   un vrai re-rendu.
-3. Premier essai de GPU : deux bras de 45 minutes depuis t09, avec et sans les auréoles et le support d'E017, 3,6 $ la
-   paire.
-4. Scènes neuves gelées, références (constante, couleur seule, SAMa) et second dispositif (OpenIllumination ou
-   DiLiGenT-MV), avant tout entraînement long. P8 n'est garanti aujourd'hui que par la construction et la simulation.
-5. Entraînement long sur Vulcan, seulement si un bras court bat t09 lui-même sur deux graines, et depuis ce bras
-   (commandes dans le `README.md`).
-6. S4, l'ablation sans contexte, pour savoir ce que le transformeur apporte vraiment.
-7. Décider avec le groupe si la transformation forte d'`exr_v1` est un bon contrôle. Un vrai nouveau rendu simulé laisse
-   l'ARI inchangé (0,890 contre 0,897 sur 24 objets, écart médian de 0,004, contrôle `palette_autre` de `simulateur.py`,
-   sans fichier de résultat). Le plafond de 1,25 y crée aussi de faux reflets, mais l'échec reste avec une recoloration
-   juste sur `s03` (détail dans `DIRECTIONS.md`).
+1. **Au groupe de choisir la version d'usage.** La nouvelle est bien meilleure sur les scènes neuves, le bol et `moka_pot`. t09 reste meilleur
+   sur `lego`, `s11` et les scènes réalistes à la pose 0.
+2. **Annoter deux ou trois vrais objets de plus.** Aucun progrès sur le réel ne peut être prouvé sans eux.
+3. **Lire 24 vues.** Bol de 0,812 à 0,950 et banc de 0,882 à 0,900 avec t13, sans entraînement. S fixe huit vues, donc à noter à part.
+4. **Vulcan** : au plus l'étape 2 de `VULCAN.md`, un demi jour-GPU, avec son point d'arrêt.
+5. **Changer la loi, une chose à la fois** : moins de maillages, matières translucides, cadres fins faits d'une autre matière.
+6. **Rendre un nouveau lot gelé**, avec des vrais objets si possible. Celui de `verdict/` a servi.
+7. **S4**, l'ablation sans contexte, reste à faire.
+8. **Socle** : mettre à jour la ligne de cette méthode dans le tableau de `PROJET.md`, par une demande de fusion séparée.
+9. `fusion.py` (partition commune à plusieurs poses, non retenue) range encore les cellules par moyenne. La critique a refait E016 avec la
+   correction : elle reste réfutée.
 
 ## Bibliographie
 
@@ -1175,3 +1204,8 @@ Résumés lus, pas les articles entiers.
   taille de grille (S8), le plafond de recoloration du simulateur, et les 84 poses de `s09` à `s15` déjà publiées.
   Mesures courtes sur processeur, aucun GPU, code de la méthode inchangé. Reste : la validation par le propriétaire,
   puis l'étape 1 ci-dessus.
+- **2026-12-24** (branche `exp/E020-score-et-verdict`) : mission de douze heures sur le score global S, fiches E020 à E037. Score S et son test,
+  porte complète sur GPU, verdict gelé de neuf scènes, simulateur avec de vrais modèles 3D et défauts de photo, sept entraînements, loi
+  d'échelle, décision en deux temps et rattachement corrigé, essai sur DiLiGenT-MV, références SAMa et couleur seule, essai à deux GPU. Deux
+  critiques par des agents neufs, dont les objections ont corrigé plusieurs conclusions. S de 0,580 à 0,715, validation à égalité (0,795),
+  verdict gelé à 0,959 contre 0,831. Cible de 0,90 manquée. Reste : les prochaines étapes ci-dessus.

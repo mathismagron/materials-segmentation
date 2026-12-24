@@ -8,9 +8,17 @@ cluster est dans [`VULCAN.md`](VULCAN.md).
 La méthode reçoit les photos d'un objet sous plusieurs éclairages et rend une carte de ses matières, sans connaître leur nombre.
 Le but était de porter son score global S de 0,58 à 0,90. S est la moyenne de sept notes sur des objets de développement.
 
-**La cible n'est pas atteinte.** RESULTAT_S
+**La cible n'est pas atteinte.** S passe de 0,580 à **0,715** sans nouvel entraînement, en changeant la façon de lire et de décider du réseau
+t13. Ce gain vient surtout d'un objet, le bol, et `lego` y perd beaucoup. Sur d'autres poses des scènes réalistes, aucun gain n'est détecté
+(0,795 contre 0,790).
 
-RESULTAT_VERDICT
+**Sur des scènes neuves, le résultat est net.** Neuf scènes de synthèse ont été fabriquées et scellées avant tout essai, puis notées une seule
+fois à la fin. La version finale y obtient **0,959 d'ARI et trouve le bon nombre de matières 27 fois sur 27**, contre 0,831 et 19 pour la
+version précédente, et 0,409 pour SAMa. Ces scènes ont des formes simples et des matières franches. Elles ne disent rien des vrais objets.
+
+![Verdict gelé](figures/verdict.png)
+
+*De gauche à droite : photo, vérité, ancienne version, version finale, SAMa.*
 
 ## Ce qui marche
 
@@ -60,7 +68,8 @@ RESULTAT_VERDICT
 - **Le niveau de coupe reste propre à chaque objet.** `lego` voudrait réunir plus, le bol moins. Aucun réglage commun ne sert les deux.
 - **Plafond estimé de cette lecture : S autour de 0,83** [supposé, critique d'un agent neuf].
 - **S est un score de développement.** Ses objets ont guidé tous les choix, avant et pendant la mission.
-- **Le verdict gelé n'a que des scènes de synthèse**, donc rien n'y juge les vrais objets.
+- **Le verdict gelé n'a que des scènes de synthèse**, donc rien n'y juge les vrais objets. Son écart avec l'ancienne version va de 0,01 à 0,25
+  selon les scènes retirées, et vient de cinq cas sur 27.
 
 ## La suite
 
