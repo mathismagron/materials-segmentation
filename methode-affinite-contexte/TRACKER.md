@@ -1182,6 +1182,30 @@ descripteurs 3 à 6 s par cas. Relire un objet autrement est donc bon marché.
 - **Trouvé en route** : `moka_pot` pose 0 vaut 0,58 ici et 0,88 à 0,90 dans les autres lectures du même réseau avec les mêmes essais. Seuls
   changent les arrondis du recentrage. Une fusion s'y joue donc à presque rien. Ce genre de bascule explique une part du bruit de S.
 
+### Banc simulé de grande taille (outil, pas une hypothèse)
+
+Pour ne plus rien régler en regardant le vrai banc, `labo/sim.py` fabrique des scènes simulées de 352 cellules de côté, donc lues avec
+regroupement comme les vraies : trois sur quatre viennent de 77 modèles 3D d'Objaverse jamais vus par t13 (tirage de graine 77, modèles du banc
+exclus), une sur quatre d'une forme simple, toutes avec les défauts d'une prise de vue d'E022.
+
+### E041. Lire à plusieurs tailles, toutes connues du réseau
+
+- **Constat** : E039 montre que le réseau a besoin de contexte, mais des essais partiels d'un agent (cycle 1) montrent qu'une **tuile** de 176
+  cellules prise dans la pleine grille en garde assez. Sur `s11`, `s02c` et `s02b` à la pose 0, les tuiles ordonnent mieux les paires proches
+  (0,92 contre 0,79 sur `s11`). Dans l'autre sens, regrouper une cellule de plus répare `s09` (0,61 à 0,94) et aide `lego`. Ces quelques cas
+  ont été regardés avec la vérité : ils donnent l'idée, ils ne la prouvent pas.
+- **Ce qui change face à E020 et E024** : la pleine grille lue d'un bloc a 220 à 502 cellules de côté, une taille que le réseau n'a jamais vue
+  (le bol y vaut 0). Une tuile de 176 cellules à pleine résolution est à la taille d'entraînement.
+- **Hypothèse** : les erreurs d'une taille de lecture ne sont pas celles d'une autre. La moyenne des log-cotes de trois niveaux (objet entier à
+  176 cellules, objet entier regroupé une fois de plus, tuiles de 176 cellules à pleine résolution qui se recouvrent de moitié) corrige à la
+  fois les pièces fines et les fausses coupures.
+- **Réglages** : choisis sur le banc simulé seulement, parmi quatre mélanges à poids égaux (176 seul, 176 et gros, 176 et tuiles, les trois) et le
+  décalage. Aucune autre combinaison ne sera essayée sur le vrai banc.
+- **Réfutée si** : sur le banc simulé, aucun mélange ne gagne 0,02 d'ARI moyen sur la lecture actuelle (un homogène vaut 1 s'il reste entier). Si
+  un mélange passe, il est noté une fois sur S, trois jeux d'essais : réfuté si le gain moyen reste sous 0,03 ou si S sans le bol ou sans `lego`
+  baisse.
+- **Durée** : 20 minutes pour la simulation, 30 à 40 minutes par jeu d'essais sur le banc.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible
