@@ -51,6 +51,9 @@ def fabriquer(n, glb):
         source = f.stem
     if decor is None or not decor.lum[:, 0].any():
         return None
+    from affinite_contexte.maillages import deballer, emballer
+    if source != "forme":
+        decor = deballer(emballer(decor), "cpu")  # comme à l'entraînement : la forme gardée sait poser des taches de couleur
     lot, _, e = habiller(decor, 10**7 + n, 8, photo=True, p_recolore=0.0)
     r = rasteriser(lot)
     ordre = torch.full(r.masque.shape, -1, dtype=torch.long)  # étiquettes dans l'ordre du masque
