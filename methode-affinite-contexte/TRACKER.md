@@ -1197,7 +1197,7 @@ du banc y ont été faites, toutes comptées. Aux appuis, contre 0,717 (0,701 sa
 | Chaque région recoupée par la lecture en pleine grille | 0,706 | 0,688 | 0,764 | dans le bruit |
 | Moyenne de t13 et t09, huit essais chacun | 0,724 | 0,731 | 0,756 | dans le bruit, comme E011 et E019 |
 | Ponts sûrs entre régions, trois jeux | 0,781, 0,766, 0,735 | 0,777, 0,758, 0,723 | 0,766, 0,748, 0,745 | gagne par `lego` seul, perd 0,02 sans lui. **Écarté** |
-| Régions lues à 176, fusion sur la moyenne de deux grosseurs de blocs | **0,769** | **0,760** | **0,783** | un des mélanges d'E041. Un seul jeu, à confirmer |
+| Régions lues à 176, fusion sur la moyenne de deux grosseurs de blocs | **0,769** | **0,760** | **0,783** | un seul jeu, à confirmer (E044) |
 
 Autres observations, sur quelques cas :
 
@@ -1286,6 +1286,22 @@ exclus), une sur quatre d'une forme simple, toutes avec les défauts d'une prise
   vaut alors aussi pour t09.
 - **Gain attendu, dit d'avance** : 0,011 par `s04`, le reste par `lego` seulement.
 - **Durée** : 10 minutes de simulation, 30 minutes pour S, autant pour le témoin.
+
+### E044. Découper à 176 cellules, réunir en lisant aussi plus gros
+
+- **Constat** : l'essai exploratoire d'un agent (S = 0,769 sur le jeu 0, 0,783 sans `lego`) n'est pas un mélange d'E041, comme je l'avais écrit à
+  tort. La sur-découpe y vient de la lecture à 176 cellules seule. Le niveau gros ne sert qu'à décider quelles régions réunir.
+- **Hypothèse** : les deux étapes demandent deux choses différentes. Découper demande des bords justes, donc la lecture la plus fine qui soit sûre.
+  Réunir demande un jugement sur de grandes surfaces, où deux tailles de lecture se corrigent l'une l'autre.
+- **Ce qui n'est plus aveugle** : cette variante a déjà une note sur le jeu 0 du vrai banc. Les jeux 1 et 2 n'ont pas été lus, mais ils ne changent que
+  les symétries (E038). La vraie épreuve sera la validation et le second verdict gelé.
+- **Témoin exigé par la critique** : la version actuelle au décalage 1,0. Elle vaut déjà 0,733, 0,733 et 0,739, parce qu'elle réunit plus (`lego` à 0,65),
+  mais elle perd 0,03 sans `lego`. Un gain qui ne dépasse pas ce témoin n'est qu'un changement de niveau.
+- **Simulation d'abord**, sur les lectures d'E041, avec l'erreur type de l'écart scène par scène. **Réfutée si** la variante fait moins bien que la
+  version actuelle au même décalage, homogènes et scènes à plusieurs matières confondus.
+- **Puis S à toutes les cellules, trois jeux.** **Réfutée si** le gain moyen sur la version actuelle, refaite par la même chaîne, reste sous 0,03, si le
+  gain sur le témoin à 1,0 reste sous 0,02, ou si S baisse sans le bol ou sans `lego`.
+- **Durée** : 3 minutes de simulation, 10 minutes par jeu sur le banc.
 
 ## Pièges relevés
 

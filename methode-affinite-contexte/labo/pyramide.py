@@ -67,17 +67,13 @@ def par_niveau(la, n):
     """{niveau: (log-cotes moyennes [n, n], vu [n, n])} à partir de lectures aux appuis."""
     s = {}
     for niv, v, z, b in la:
-        if len(v) == n:
-            S = cotes(z, b)
-            a, k = s.get(niv, (0, 0))
-            s[niv] = (a + S, k + 1)
-        elif len(v):
-            if niv not in s:
-                s[niv] = (torch.zeros(n, n), torch.zeros(n, n))
-            i = torch.as_tensor(v)
+        if niv not in s:
+            s[niv] = (torch.zeros(n, n), torch.zeros(n, n))
+        if len(v):
+            i = torch.as_tensor(np.asarray(v, dtype=np.int64))
             s[niv][0][i[:, None], i] += cotes(z, b)
             s[niv][1][i[:, None], i] += 1
-    return {k: ((a / c.clamp_min(1), c > 0) if torch.is_tensor(c) else (a / c, torch.ones(n, n, dtype=torch.bool))) for k, (a, c) in s.items()}
+    return {k: (a / c.clamp_min(1), c > 0) for k, (a, c) in s.items()}
 
 
 def melanger(niv, poids):
@@ -128,3 +124,34 @@ def choisir_echelle(niv, poids, yx, f, mini):
     h, X = purete(*niv["tuiles"], G, yx, f, mini)
     a = torch.as_tensor(h[:, None] * h[None], dtype=torch.float32)
     return a * G + (1 - a) * X
+
+
+def deux_matrices(S_regions, S_fusion, mini, decalages):
+    """Comme `en_deux_temps`, mais la sur-découpe lit une matrice et la fusion des régions une autre (E044)."""
+    from affinite_contexte.partition import SURDECOUPE, optimiser
+
+    e = optimiser(S_regions, mini, SURDECOUPE, _arbre(S_regions.numpy()))
+    u = torch.zeros(len(e), int(e.max()) + 1)
+    u[torch.arange(len(e)), torch.as_tensor(e)] = 1
+    n = u.sum(0)
+    R = ((u.T @ S_fusion @ u) / n[:, None] / n[None]).numpy().astype(np.float64)
+    n, actifs, etapes = n.numpy().astype(np.float64), list(range(len(R))), []
+    while len(actifs) > 1:
+        x = R[np.ix_(actifs, actifs)].copy()
+        np.fill_diagonal(x, -np.inf)
+        i, j = sorted(divmod(int(x.argmax()), len(x)))
+        a, b = actifs[i], actifs[j]
+        etapes.append((R[a, b], a, b))
+        ligne = (n[a] * R[a] + n[b] * R[b]) / (n[a] + n[b])
+        R[a], R[:, a] = ligne, ligne
+        n[a] += n[b]
+        actifs.remove(b)
+    sorties = []
+    for d in decalages:
+        g = np.arange(len(R))
+        for cote, a, b in etapes:
+            if cote + d <= 0:
+                break
+            g[g == b] = a
+        sorties.append(np.unique(g, return_inverse=True)[1])
+    return e, sorties
