@@ -1139,7 +1139,7 @@ comparaison à armes égales demande des scènes neuves.
 | `xelemasmurf2` | E001 à E012, GPU et CPU | 27,56 $ | 28 $ |
 | `xelema` | E015 et E017, GPU | 9,94 $ | 10 $ |
 | `xelemasmurf` | E016 à E019, processeur seulement | 2,24 $ | 5 $ |
-| `methodistovershoot` | E020 à E037, GPU et processeur | 25,65 $ au compteur du compte, dont environ 1 $ d'un autre projet [estimé] | 28 $ |
+| `methodistovershoot` | E020 à E037, GPU et processeur | 25,65 $ au compteur du compte, dont 0,83 $ d'un autre projet | 28 $ |
 
 Relevés par `modal billing summary`. Les deux derniers comptes ont été autorisés par le propriétaire du projet les
 2026-12-22 et 2026-12-23. Environ 1 $ perdu sur le premier (estimé d'après les durées) : une coupure réseau, et un
