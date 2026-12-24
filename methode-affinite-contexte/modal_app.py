@@ -268,6 +268,24 @@ def lois(noms: str, n: int = 40, taille: int = 176):
         print(f"{k:28s} perte {v['perte']:.3f}  (ARI, K exact, homogènes) {d}")
 
 
+@app.function(image=image_gpu, cpu=2, memory=4096, timeout=600, volumes={"/vol": volume}, env=GPU_ENV)
+def melanger(sortie, noms, parts):
+    """Moyenne pondérée des poids de réseaux issus les uns des autres (E032)."""
+    import torch
+
+    lus = [torch.load(f"/vol/runs/{n}/dernier.pt", map_location="cpu", weights_only=False) for n in noms]
+    ema = {k: sum(p * e["ema"][k].float() for p, e in zip(parts, lus)) for k in lus[0]["ema"]}
+    Path(f"/vol/runs/{sortie}").mkdir(parents=True, exist_ok=True)
+    torch.save({"config": lus[0]["config"], "ema": ema, "pas": lus[-1]["pas"], "melange": dict(zip(noms, parts))},
+               f"/vol/runs/{sortie}/dernier.pt")
+    volume.commit()
+
+
+@app.local_entrypoint()
+def soupe(sortie: str, noms: str, parts: str):
+    melanger.remote(sortie, noms.split(","), [float(x) for x in parts.split(",")])
+
+
 @app.local_entrypoint()
 def porte(nom: str, lectures: str, lot: str = "complet"):
     """`lectures` : fichier JSON {nom de lecture: réglages}. `lot` : fonction de `plan.py` qui liste les cas."""

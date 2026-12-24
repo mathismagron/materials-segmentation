@@ -839,6 +839,16 @@ même un choix parfait reste loin de 0,90, et aucun moyen de choisir sans la vé
   0,775 avec t13 et u03, contre 0,734 et 0,754), mais t13 perd une pose du bol et les deux réseaux ensemble perdent `lego`.
 - **Conclusion** : **réfutée**. L'option `phases` reste éteinte.
 
+### E032. Interpoler les poids de t13 et d'u03
+
+- **Constat** : u03 gagne `s09` (0,95 contre 0,61) et perd `s06a` (0,62 contre 0,96) et `s11` face à t13. u03 part de t13, donc
+  leurs poids peuvent se moyenner en un seul réseau. L'interpolation entre un modèle et sa version affinée est connue pour
+  garder les acquis des deux hors du domaine d'entraînement (WiSE-FT, https://arxiv.org/abs/2109.01903, cité de mémoire).
+- **Hypothèse** : un mélange à 25, 50 ou 75 % d'u03 dépasse les deux réseaux et leur moyenne d'affinités (0,727).
+- **Réfutée si** : aucun des trois n'atteint 0,737.
+- **Risque de choix sur le banc** : trois dosages, un seul gardé. Le lot de validation tranchera.
+- **Budget** : 0,2 $.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible
