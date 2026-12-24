@@ -1110,6 +1110,35 @@ descripteurs 3 à 6 s par cas. Relire un objet autrement est donc bon marché.
 - **Réfutée si** : S à 24 essais dépasse la moyenne des trois jeux de 8 de moins de 0,015.
 - **Témoin** : les trois jeux séparés, 0,713 en moyenne.
 - **Durée** : 3 minutes.
+- **Résultat** (`python -m labo.essais_sym`, commit `docs: ouvre la mission`) :
+
+  | Essais réunis | S | sans le bol | sans `lego` | bol | `sneakers` | `lego` |
+  |---|---|---|---|---|---|---|
+  | 2 | 0,691 | 0,693 | 0,748 | 0,676 | 0,387 | 0,345 |
+  | 4 | 0,714 | 0,698 | 0,765 | 0,810 | 0,303 | 0,410 |
+  | 8 | 0,717 | 0,701 | 0,777 | 0,810 | 0,409 | 0,355 |
+  | 16 | 0,710 | 0,694 | 0,771 | 0,810 | 0,361 | 0,348 |
+  | 24 | 0,701 | 0,683 | 0,762 | 0,811 | 0,314 | 0,338 |
+
+- **Conclusion** : **réfutée** (-0,012 au lieu de +0,015). Dès quatre essais, S ne bouge plus. Les erreurs de `lego`, de `s04`, de `s09` ou de `s11`
+  sont donc **les mêmes à chaque essai** : ce sont des erreurs du réseau devant cette image, pas du bruit. Moyenner davantage la même lecture
+  ne sert à rien. Il faut changer ce que le réseau lit, ou la décision.
+
+### E039. Relire deux régions sans le reste de l'objet
+
+- **Constat** : les erreurs sont les mêmes à chaque essai (E038). Le réseau lit tout l'objet d'un coup, avec des canaux centrés sur la médiane
+  de la scène et une attention entre toutes les zones. Une région peut donc sembler à part à cause du reste. Rien n'a jamais relu une partie
+  d'un objet.
+- **Hypothèse** : relue seule avec sa voisine, une fausse coupure disparaît (tenons de `lego`, bord de `s04`) et une vraie reste (bol,
+  `moka_pot`). La comparaison par paire a donc un niveau de coupe plus stable d'un objet à l'autre.
+- **Méthode** (`labo/relire.py`) : sur-découpe actuelle à -2. (a) Contextes au hasard : 16 passages, chaque région gardée une fois sur deux,
+  log-cote moyenne d'une paire sur les passages où elle est entière. (b) Paires seules : l'union de deux régions relue à 4 essais, recadrée,
+  donc souvent plus finement. Les canaux centrés sur la scène se recentrent sur ce qui reste. Même fusion et même décalage de 0,5 qu'avant.
+- **Test qui tue l'idée** : neuf cas d'abord, cinq fausses coupures (`lego`, `s04` aux poses 50 et 60, `moka_pot` aux poses 50 et 60) et quatre
+  vraies à garder (`s07_bol` aux poses 0 et 20, `moka_pot` pose 0, `s02b` pose 10). La vérité sert ici à trier les paires, pas à régler.
+- **Réfutée si** : sur ces neuf cas, l'aire sous la courbe (paires de régions de même matière contre différentes) ne monte pas de 0,03, ou si
+  la note moyenne au décalage 0,5 ne monte pas de 0,10. Si elle passe : S complet, 0,03 exigé.
+- **Durée** : 10 minutes pour les neuf cas, une à deux heures pour S.
 
 ## Pièges relevés
 
