@@ -151,14 +151,18 @@ qui n'apporte que son dossier. Tant qu'une méthode n'est pas fusionnée, son do
 
 | Dossier | Branche | Principe | État |
 |---|---|---|---|
-| `methode-ajustement-physique/` | `methode/ajustement-physique` | Mesures de chaque point de surface sur toutes ses vues. Ajustement physique par objet : quelques lobes de reflet partagés, couleur de chaque point éliminée par le calcul. Un encodeur appris par point est prévu en complément | Au 2026-12-12 : piste en cours, non validée (choix des encadrants du 2026-12-12). Chaîne de mesures vérifiée sur trois objets, séparation montrée en simulation seulement |
+| `methode-ajustement-physique/` | `methode/ajustement-physique` | Mesures de chaque point de surface sur toutes ses vues. Ajustement physique par objet : quelques lobes de reflet partagés, couleur de chaque point éliminée par le calcul. Un encodeur appris reste hors de la chaîne | Au 2026-12-21 : piste en cours, non validée (choix des encadrants du 2026-12-12). ARI moyen de 0,763 à huit vues sur les six scènes de développement (E085), 0,496 sur les scènes réalistes, avec beaucoup trop de groupes |
 | `methode-reseau-voisinage/` | `methode/reseau-voisinage` | Réseau de voisinage multi-échelles (`Shared-PyrStencil-Multicut`) entraîné sur micro-simulateur GPU 2,5D, garde d'albédo et Multicut | Au 2026-12-20 : V1 arrêtée, résultat négatif documenté en évaluation gelée (E004, E005, tag `reseau-voisinage-v1-arret`) |
-| `methode-reseau-regions/` | `methode/reseau-regions` | Surface découpée en petites régions. Réseau sur leur graphe (`RegionPhysGNN`), aveugle à l'albédo et entraîné sur simulateur GPU, puis regroupement hiérarchique | Au 2026-12-21 : piste en cours, non validée. ARI moyen de 0,596 à huit vues sur les sept scènes réalistes, le meilleur des méthodes évaluées, mais le nombre de matériaux n'est exact que sur une scène |
-| `methode-dino-microrelief/` | `methode/dino-microrelief` | Micro-relief mesuré sans la couleur, décrit par un DINOv2 adapté, puis fusion avec la réflectance angulaire et la couleur du reflet | Au 2026-12-21 : piste en cours, non validée. Meilleur ARI moyen à une vue sur les scènes réalistes (0,414), mais trop de groupes sur les objets complexes à huit vues |
-| `methode-hybride-unifie/` | `methode/hybride-unifie` | Fusion de trois briques : photométrie par tranches angulaires, `RegionPhysGNN` et micro-relief DINOv2 | Au 2026-12-21 : piste en cours, non validée. ARI moyen de 0,950 à huit vues sur les six scènes de développement, 0,526 sur les scènes réalistes. Le contrôle de recoloration corrigé échoue (E004, branche `fix/hybride-controle-permutation`, pas encore fusionnée dans la méthode) |
+| `methode-reseau-regions/` | `methode/reseau-regions` | Surface découpée en petites régions. Réseau sur leur graphe (`RegionPhysGNN`), aveugle à l'albédo et entraîné sur simulateur GPU, puis regroupement hiérarchique | Au 2026-12-23 : piste en cours, non validée. ARI moyen de 0,596 à huit vues sur les scènes réalistes, le meilleur de l'évaluation gelée, mais le nombre de matériaux n'est exact que sur une scène. Un masque angulaire à 29° aide en simulation (E010), éteint par défaut tant qu'il n'est pas vérifié sur des images |
+| `methode-dino-microrelief/` | `methode/dino-microrelief` | Micro-relief mesuré sans la couleur, décrit par un DINOv2 adapté, puis fusion avec la réflectance angulaire et la couleur du reflet | Au 2026-12-21 : piste en cours, non validée. Meilleur ARI moyen à une vue de l'évaluation gelée (0,414), mais trop de groupes sur les objets complexes à huit vues |
+| `methode-hybride-unifie/` | `methode/hybride-unifie` | Fusion de trois briques : photométrie par tranches angulaires, `RegionPhysGNN` et micro-relief DINOv2 | Au 2026-12-22 : piste en cours, non validée. ARI moyen de 0,838 à huit vues sur 43 cas et sept poses du banc (E012), 0,526 sur les scènes réalistes. Le contrôle de recoloration corrigé échoue toujours. Les essais E015 à E020 n'ont pas changé la chaîne par défaut |
 | `methode-champ-neuronal-brdf/` | `methode/champ-neuronal-brdf` | Inversion par objet, sans données d'entraînement : BRDF à plusieurs lobes, albédo éliminé par le calcul et champ de rugosité lisse | Au 2026-12-21 : piste gelée, ARI moyen plafonné à 0,535 à huit vues sur les six scènes de développement. Non évaluée sur les scènes réalistes |
+| `methode-spectral-physique/` | `methode/spectral-physique` | Régions décrites par leur reflet et leur relief, puis regroupement spectral sur leur graphe. Sans réseau entraîné, sur processeur seulement | Au 2026-12-22 : piste en cours, non validée. ARI moyen de 0,566 à huit vues sur les scènes réalistes (E007), score de développement. `moka_pot` et certaines recolorations restent difficiles |
+| `methode-affinite-contexte/` | `methode/affinite-contexte` | Un réseau lit toute la scène et prédit, pour chaque paire de cellules, si c'est le même matériau. La partition la plus vraisemblable donne les matériaux et leur nombre. Entraîné sur des scènes simulées seulement | Au 2026-12-24 : piste en cours, non validée. ARI moyen de 0,785 à huit vues et 0,738 à une vue sur les scènes réalistes (t09), scores de développement. Échoue sur `s07_bol`, `sneakers` et `moka_pot`. Suites proposées dans son `DIRECTIONS.md` |
 
-Les scores sur les scènes réalistes `s09` à `s15` viennent de l'évaluation gelée de `docs/eval-realistes-s09-s15.md`.
+Les scores sur les scènes réalistes `s09` à `s15` viennent de l'évaluation gelée de `docs/eval-realistes-s09-s15.md`,
+sauf ceux de `spectral-physique` et d'`affinite-contexte`, mesurés ensuite. Ces scènes ont guidé le développement de ces
+deux méthodes, donc leurs scores ne se comparent pas à armes égales aux autres.
 Le détail, les résultats et les réserves de chaque méthode sont dans son dossier, jamais ici.
 
 ## Données et leur rôle
@@ -177,6 +181,9 @@ Le détail, les résultats et les réserves de chaque méthode sont dans son dos
 - Le jeu de synthèse doit être calibré sur MARTINE pour être au plus près des entrées réelles :
   - le dispositif : dôme de 30 LED calibrées, 84 poses, caméra, résolution, exposition, bruit
   - la physique des matériaux : plages réalistes de réflectance, matériaux courants des objets réels
+- Scènes publiées, 84 poses chacune : douze scènes paramétriques en d8 (`s00` à `s07`) et sept scènes réalistes en d4
+  (`s09` à `s15`). L'évaluation gelée du 2026-12-21 n'en a lu que huit poses. Une nouvelle évaluation aveugle demande des
+  scènes neuves.
 - Savoir-faire Blender (réglages de Cycles, une image par LED en un seul rendu, vérité terrain, conventions de caméra,
   pièges) et sources d'objets 3D : `docs/generation-blender.md`. Cahier des charges et code du banc de synthèse :
   `docs/banc-synthese.md` et `banc-synthese/`. Sources de matériaux : le rapport
@@ -311,8 +318,9 @@ Métriques proposées par le groupe, pas encore validées par les encadrants (po
 
 Les règles complètes sont dans `AGENTS.md`.
 
-- `main` contient le socle : ce document, `AGENTS.md`, `README.md` et `docs/`, la documentation commune à toutes
-  les méthodes (données, outils, état de l'art du problème). On y fusionne rarement.
+- `main` contient le socle : ce document, `AGENTS.md`, `README.md`, `docs/`, la documentation commune à toutes les
+  méthodes (données, outils, état de l'art du problème), et le code commun : `donnees/` (téléchargement, annotation,
+  mesures) et `banc-synthese/` (générateur des scènes). On y fusionne rarement.
 - Chaque méthode a une branche `methode/<nom>` et un dossier `methode-<nom>/`. Tout ce qui lui est propre y vit : son
   `TRACKER.md`, ses documents, son code. Le travail courant se fait sur des branches de tâche, fusionnées dans la
   branche de la méthode.
@@ -340,7 +348,9 @@ Rien de ce qui suit n'est acté. Un point tranché passe dans le texte du socle 
   charge, ou DyNSR), ou dégrader le maillage (bruit, lissage, décimation). Pour le groupe.
 - **Q5. Calcul.** Cluster Vulcan relevé le 2026-12-08 (`docs/cluster.md`) : environ 250 nœuds de 4 L40S 48 Go,
   home 50 Gio, scratch 5 Tio, Internet sur le nœud de connexion seulement, PyTorch 2.14.1 en roue. `blender/4.2.8` y
-  voit la L40S en CUDA et en OptiX. Reste à mesurer le temps d'un rendu sur L40S.
+  voit la L40S en CUDA et en OptiX. Temps de rendu mesurés sur une L40S louée chez Modal : 2 à 3,5 s par pose en d8
+  (`docs/banc-synthese.md`), environ 2 à 6 min par pose en d4 pour les scènes réalistes
+  (`docs/eval-realistes-s09-s15.md`). Reste à les comparer à une L40S de Vulcan.
 - **Q6. Échéance, livrables** (rapport, soutenance, code) **et composition du groupe.** Pour les encadrants.
 - **Q12. MARTINE a-t-il assez d'objets à plusieurs matériaux ?** Sinon, tester aussi sur OpenIllumination ou un autre
   jeu. Observé sur les images par un membre du groupe le 2026-12-11 : `lego` est fait presque d'un seul plastique, en
@@ -369,9 +379,6 @@ Rien de ce qui suit n'est acté. Un point tranché passe dans le texte du socle 
   ses éventuelles limites, avec les commandes données dans `docs/cluster.md`. Pour le groupe.
 - **Métriques d'évaluation.** La liste de la section « Évaluation » est une proposition du groupe, à valider. Sur les
   objets annotés, faut-il n'évaluer que les pixels purs (`purete.png`), comme sur le banc ?
-- **Code commun des données.** Où vivent le téléchargement automatique, l'outil d'annotation et la projection des
-  labels ? Proposition : un dossier `donnees/` à la racine de `main`, avec son propre `pyproject.toml`, comme
-  `banc-synthese/`. Aujourd'hui, le socle ne prévoit du code que dans les méthodes. Pour le groupe.
 - **Dépôt Hugging Face.** Créé le 2026-12-14 sur le compte d'un membre (`Xelema/materials-segmentation`). Reste à
   décider quand le déplacer dans une organisation du groupe, pour que d'autres puissent publier, et à valider la
   licence du banc (CC BY 4.0 proposée). Pour le groupe.
