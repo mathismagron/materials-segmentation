@@ -29,24 +29,46 @@ l'objet aux poses 0, 24 et 77 (`fabriquer.py preparer` le contrôle à la pose 0
 
 Rendu : les 8 poses du premier verdict (0, 8, 10, 13, 24, 73, 77, 83), en d8, notées aux poses 0, 24 et 77. Pour chacune
 des trois, au moins quatre autres poses rendues sont entre 12 et 62 degrés, ce que demande `lecture.choisir_vues`. Quatre
-scènes de petites pièces sont aussi rendues en d4 (`d04_sac_d4`, `d06_lanterne_d4`, `d07_montre_d4`, `d08_tambour_d4`).
+scènes de petites pièces sont aussi prévues en d4 (`d04_sac_d4`, `d06_lanterne_d4`, `d07_montre_d4`, `d08_tambour_d4`).
 Blender 5.2.6, à cause de la rugosité diffuse des tissus, du cuir et du bois. `scene.json` le dit, et `rendre.py` refuse
 une autre version. `rendre_dev2.py` ajoute aux matières du banc le vernis, le métal brossé et la rugosité par sommet.
-Une LED par rendu, 128 à 2 048 échantillons adaptatifs, sauf `d10` et `d12`, plus sombres (un rendu pour les 30 LED, 4 096
-échantillons) et `d11` (4 096 à cause de la cire).
+
+Les 12 scènes en d8 sont rendues et finalisées (2026-12-24, L40S partagée avec deux entraînements). Les 4 scènes en d4 sont
+préparées, pas rendues. Bruit de rendu sur bruit de capteur, par LED, poses 0, 24 et 77, une LED sur trois :
+
+| Scène | Échantillons | Temps par pose | Médiane | 90e centile |
+|---|---|---|---|---|
+| `d01_masque` | 2 048 au plus par LED | 76 s | 0,18 | 0,51 |
+| `d02_theiere` | 2 048 puis 512 au plus par LED | 107 s | 0,59 | 2,01 |
+| `d03_perceuse` | 512 au plus par LED | 52 s | 0,61 | 1,65 |
+| `d04_sac` | 8 192 pour les 30 LED | 21 s | 0,27 | 0,89 |
+| `d05_bouilloire` | 8 192 pour les 30 LED | 19 s | 0,12 | 0,71 |
+| `d06_lanterne` | 16 384 pour les 30 LED | 34 s | 0,39 | 2,31 |
+| `d07_montre` | 16 384 pour les 30 LED | 39 s | 1,12 | 3,53 |
+| `d08_tambour` | 8 192 pour les 30 LED | 37 s | 0,23 | 1,66 |
+| `d09_radio` | 8 192 pour les 30 LED | 36 s | 0,24 | 1,57 |
+| `d10_manette` | 4 096 pour les 30 LED | 14 s | 0,17 | 0,55 |
+| `d11_bougeoir` | 16 384 pour les 30 LED | 46 s | 1,19 | 2,57 |
+| `d12_jarre` | 4 096 pour les 30 LED | 10 s | 0,12 | 0,32 |
+
+Deux scènes dépassent le bruit de capteur en médiane : la montre (l'or, 1,45) et le bougeoir (la cire, 1,44). Les petites
+pièces de métal ont des pixels isolés bien plus bruités : 90e centile de 37 sur les clous du sac, 23 sur l'acier de la
+montre. `finaliser` ajoute d'autant moins de bruit de capteur, donc une image a au moins le bruit de MARTINE, et plus dans
+ces zones. Le `scene.json` de chaque scène donne ses réglages. Pour `d02_theiere`, les poses 0, 8, 10 et 13 ont été rendues
+à 2 048 échantillons, avant la baisse à 512.
 
 Données dans `MATERIALS_SEG_DATA/dev2-affinite/`, au format du banc (`MATSEG_BANC=dev2-affinite`). Depuis
 `banc-synthese/` :
 
 ```
 uv run python ../methode-affinite-contexte/dev2/fabriquer.py preparer     # modèles, scènes, contrôles
-uv run python ../methode-affinite-contexte/dev2/fabriquer.py emballer     # écrit envoi.tar
+uv run python ../methode-affinite-contexte/dev2/fabriquer.py emballer     # écrit envoi.tar (0,5 Go)
 # sur la machine louée : tar -xf envoi.tar && bash rendre_vm.sh, puis rapatrier retour/ dans dev2-affinite/
 uv run python ../methode-affinite-contexte/dev2/fabriquer.py finaliser    # images, masques, vérité
 ```
 
-`apercus/` montre chaque scène à la pose 0 (essai à 512 échantillons pour les 30 LED, plus bruité que le rendu final). Ces
-images montrent la vérité, une méthode ne doit pas les lire.
+`apercus/` montre chaque scène à la pose 0, tirée du rendu final. Ces images montrent la vérité, une méthode ne doit pas
+les lire.
 
 Limites connues :
 

@@ -24,8 +24,8 @@ from banc.scenes import bruit_3d
 from banc.scenes_realistes import GLTF_VERS_LOCAL, distance_au_bord, grille_revolution, souder_avec_normales
 
 MODELES = json.loads((Path(__file__).parent / "modeles.json").read_text(encoding="utf-8"))["modeles"]
-# Un seul rendu pour les 30 LED. Mesuré sur la L40S : à 8 192 échantillons, 2,5 fois plus rapide qu'une LED par rendu à 512
-# échantillons adaptatifs, et deux fois moins de bruit en médiane. Le métal et la cire en demandent plus, les objets noirs moins.
+# Un seul rendu pour les 30 LED : sur la L40S, 2 à 3 fois plus rapide qu'une LED par rendu à 512 échantillons adaptatifs,
+# pour un bruit médian plus faible sur les diélectriques. Le métal et la cire en demandent plus, les objets noirs moins.
 REGLAGES = dict(blender="5.2", verite_par_tier=True, flou_brillant=1.0, ecretage_indirect=10.0)
 ECHANTILLONS = dict(d06_lanterne=16384, d07_montre=16384, d11_bougeoir=16384, d10_manette=4096, d12_jarre=4096)
 ECHANTILLONS_DEFAUT = 8192
