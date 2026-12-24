@@ -169,7 +169,7 @@ def reprendre(reseau, poids):
 def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserve=300, depart=None, appareil=None,
               eval_toutes=5.0, config=None, n_val=60, n_regle=160, rejeu=0, regions=0.0, arret=None, photo=0.0,
               p_recolore=0.5, banque=None, part_banque=0.5, grande=0, part_grande=0.0, lot_grand=2,
-              part_fine=0.0):
+              part_fine=0.0, partition=0.0):
     """Entraîne pendant `minutes` au total, en une ou plusieurs tâches : relancée, la même commande reprend son état.
 
     `rejeu` : scènes récentes revues à chaque pas, sous une autre symétrie. Une scène revue coûte moitié moins.
@@ -177,6 +177,7 @@ def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserv
     `photo`, `p_recolore` : voir `scene`. `banque` : dossier de décors tirés de vrais maillages (`maillages.py`), pris dans
     une part `part_banque` des scènes. `grande` : côté d'une grille plus fine, lue dans une part `part_grande` des pas, avec
     `lot_grand` scènes. `part_fine` : part des scènes vues à 3 ou 4 pixels de relief par côté de cellule.
+    `partition` : poids de la perte structurée sur la partition (E028).
     Lancé par `torchrun`, chaque GPU tire ses propres scènes et les gradients sont moyennés.
     """
     rang, monde = int(os.environ.get("RANK", 0)), int(os.environ.get("WORLD_SIZE", 1))
@@ -288,7 +289,7 @@ def entrainer(sortie, minutes=20.0, lot=8, taille=176, lr=4e-4, graine=1, reserv
         tic()
         with torch.autocast(dev, dtype=torch.bfloat16, enabled=dev == "cuda"):
             s = reseau(rasters)
-        p = perte(s, cartes, reseau, g, regions=regions)
+        p = perte(s, cartes, reseau, g, regions=regions, partition=partition)
         opt.zero_grad(set_to_none=True)
         p.backward()
         if monde > 1:
@@ -382,6 +383,7 @@ if __name__ == "__main__":
     p.add_argument("--reserve", type=int, default=300)
     p.add_argument("--rejeu", type=int, default=0, help="scènes récentes revues à chaque pas")
     p.add_argument("--regions", type=float, default=0.0, help="poids de la perte sur les log-cotes entre régions")
+    p.add_argument("--partition", type=float, default=0.0, help="poids de la perte structurée sur la partition")
     p.add_argument("--n_val", type=int, default=60)
     p.add_argument("--eval_toutes", type=float, default=5.0, help="minutes entre deux sauvegardes")
     p.add_argument("--arret", type=float, help="minutes au plus pour cette tâche, l'état est gardé pour la suivante")

@@ -166,6 +166,33 @@ def optimiser(S, mini, decalage=0.0, arbre=None):
     return e
 
 
+def optimiser_petit(M, seuils=(4.0, 2.0, 1.0, 0.0, -1.0, -2.0)):
+    """Même but qu'`optimiser`, pour quelques dizaines de morceaux : coupes de la liaison moyenne, puis déplacements et
+    fusions. Environ 1 ms, assez rapide pour servir dans une perte."""
+    M = np.asarray(M, np.float64)
+    n = len(M)
+
+    def ameliorer(e):
+        for _ in range(6):
+            u = np.eye(e.max() + 1)[e]
+            f = (M @ u).argmax(1)
+            f = np.unique(f, return_inverse=True)[1]
+            u = np.eye(f.max() + 1)[f]
+            entre = u.T @ M @ u
+            np.fill_diagonal(entre, -1)
+            i, j = divmod(int(entre.argmax()), len(entre))
+            if entre[i, j] > 0:
+                f = np.unique(np.where(f == j, i, f), return_inverse=True)[1]
+            if len(f) == len(e) and (f == e).all():
+                break
+            e = f
+        return e
+
+    arbre = _arbre(M)
+    candidats = [np.zeros(n, np.int64)] + [ameliorer(e) for e in _coupes(None, seuils, arbre)]
+    return max(candidats, key=lambda e: float((M * (e[:, None] == e[None])).sum()))
+
+
 def affinites(zs, graine=0, fiable=None):
     """Cellules d'appui tirées au hasard parmi les cellules fiables, et leurs log-cotes deux à deux."""
     libres = np.arange(len(zs[0][0])) if fiable is None else np.flatnonzero(fiable)

@@ -277,6 +277,30 @@ def _perte_regions(z, e, pos, biais, g, germes=24, tirages=48):
     return _entropie(paires.mean((1, 3)), e[s], 1 - torch.eye(germes, device=e.device))
 
 
+def _perte_partition(z, e, pos, biais, g, germes=64, tirages=20, marge=0.5):
+    """Perte structurée : la vraie partition doit avoir une somme de log-cotes plus haute que toute autre, avec une marge.
+
+    On cherche la partition préférée du réseau entre morceaux purs de surface, chaque paire mal rangée valant `marge` de
+    bonus. La perte est ce qu'elle gagne sur la vraie. Elle vise donc le niveau de coupe, là où la perte par paires ne vise
+    que l'ordre. Principe : Finley et Joachims, Supervised clustering with support vector machines, ICML 2005.
+    """
+    from .partition import optimiser_petit
+
+    s = torch.multinomial(torch.bincount(e).float()[e] ** -0.5, germes, replacement=True, generator=g)
+    d = torch.cdist(pos[s], pos).masked_fill(e[s][:, None] != e[None], math.inf)
+    proche = (d.argmin(0)[None] == torch.arange(germes, device=e.device)[:, None]) & d.isfinite()
+    proche[torch.arange(germes, device=e.device), s] = True
+    j = torch.multinomial(proche.float(), tirages, replacement=True, generator=g).flatten()
+    M = log_cotes(z[j], z[j], biais).clamp(-8, 8).view(germes, tirages, germes, tirages).mean((1, 3))
+    meme = e[s][:, None] == e[s][None]
+    M = (M + M.T) / 2 + marge * (1 - 2 * meme.float())
+    M = M * (1 - torch.eye(germes, device=e.device))
+    with torch.no_grad():
+        p = torch.as_tensor(optimiser_petit(M.detach().float().cpu().numpy()), device=e.device)
+    ecart = (p[:, None] == p[None]).float() - meme.float()
+    return ((M * ecart).sum() / (germes * (germes - 1))).clamp_min(0)
+
+
 def _bords(e, r=2):
     """Cellules à moins de `r` cellules d'un autre matériau."""
     x = e.float()[None, None]
@@ -285,8 +309,9 @@ def _bords(e, r=2):
     return ((haut != x) | (bas != x))[0, 0] & (e >= 0)
 
 
-def perte(sortie, etiquettes, reseau, g, m_max=1500, regions=0.0):
-    """`etiquettes` : liste de cartes [H, W] de matériau, -1 hors de l'objet. `regions` : poids de `_perte_regions`."""
+def perte(sortie, etiquettes, reseau, g, m_max=1500, regions=0.0, partition=0.0):
+    """`etiquettes` : liste de cartes [H, W] de matériau, -1 hors de l'objet. `regions` : poids de `_perte_regions`,
+    `partition` : poids de `_perte_partition`."""
     z, zj, garde, ordre = sortie
     total = z.new_zeros((), dtype=torch.float32)
     for b, e in enumerate(etiquettes):
@@ -306,6 +331,9 @@ def perte(sortie, etiquettes, reseau, g, m_max=1500, regions=0.0):
         if regions:
             pos = torch.stack([i // e.shape[1], i % e.shape[1]], 1).float()
             total = total + regions * _perte_regions(zc[:, i].T, v, pos, reseau.biais, g)
+        if partition:
+            pos = torch.stack([i // e.shape[1], i % e.shape[1]], 1).float()
+            total = total + partition * _perte_partition(zc[:, i].T, v, pos, reseau.biais, g)
         # Jetons : étiquette de la première cellule de l'objet dans la case, au centre si possible
         h, l = e.shape[0] // 4, e.shape[1] // 4
         blocs = e.view(h, 4, l, 4).permute(0, 2, 1, 3).reshape(h * l, 16)

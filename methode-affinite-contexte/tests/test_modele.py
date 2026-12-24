@@ -3,7 +3,7 @@ import math
 import torch
 
 from affinite_contexte.descripteurs import N_CANAUX
-from affinite_contexte.modele import N_ENTREE, Rasters, Reseau, _bords, reduire, transformer
+from affinite_contexte.modele import N_ENTREE, Rasters, Reseau, _bords, _perte_partition, reduire, transformer
 from affinite_contexte.partition import _arbre, optimiser, partitionner, plongements
 from affinite_contexte.geometrie_sim import Forme
 from affinite_contexte.simulateur import _photographier, creer_decor, habiller
@@ -156,3 +156,20 @@ def test_photographier_decale_du_bon_cote():
     rampe = torch.arange(H * W, dtype=torch.float32) % W  # vaut la colonne
     v = _photographier(rampe[:, None, None].expand(-1, 1, 3), torch.ones(H * W, dtype=torch.bool), torch.arange(H * W), H, W, 0.0, 0.5, 0.5)
     assert torch.allclose(v.view(H, W, 3)[5:15, 5:15, 0], rampe.view(H, W)[5:15, 5:15] + 0.5, atol=0.02)
+
+
+def test_perte_de_partition_vise_le_niveau():
+    """Nulle quand la vraie partition gagne avec la marge. Positive, et corrigée par le biais, quand le niveau est faux."""
+    g = torch.Generator().manual_seed(1)
+    e = torch.arange(900) % 30 // 10
+    pos = torch.stack([torch.arange(900) // 30, torch.arange(900) % 30], 1).float()
+    z = torch.eye(3)[e] * 3 + 0.05 * torch.randn(900, 3, generator=g)  # écart au carré de 18 entre matières
+    assert float(_perte_partition(z, e, pos, torch.tensor(5.0), g)) == 0
+    trop = torch.tensor(24.0, requires_grad=True)  # tout fusionne
+    p = _perte_partition(z, e, pos, trop, g)
+    p.backward()
+    assert float(p) > 0.5 and float(trop.grad) > 0
+    peu = torch.tensor(-3.0, requires_grad=True)  # tout se coupe
+    p = _perte_partition(z, e, pos, peu, g)
+    p.backward()
+    assert float(p) > 0.1 and float(peu.grad) < 0

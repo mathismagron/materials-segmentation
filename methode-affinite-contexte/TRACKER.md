@@ -717,6 +717,26 @@ même un choix parfait reste loin de 0,90, et aucun moyen de choisir sans la vé
 - **Biais assumé** : je connais déjà la forme des courbes S selon le décalage pour ces quatre réseaux. Le réglage lui-même ne lit
   ni le banc ni aucun objet réel.
 - **Budget** : 0,2 $.
+- **Commande** : `modal run modal_app.py::calage --lectures runs/lectures/e027.json`, 120 scènes dont 33 homogènes.
+- **Résultat** : décalages de 1,5 (t09), 1,75 (t13), 1,5 (u01) et 2,0 (u02), donc plus stables que 1,5, 0,5, 3,0 et 3,0. S y change
+  de 0, -0,032, +0,052 et +0,073 (lu aux cellules), soit +0,023 en moyenne.
+- **Conclusion** : **réfutée par la règle**, qui interdisait une baisse de plus de 0,02 : t13 perd deux poses du bol. L'ancienne
+  règle reste.
+- **Trouvé en route** : sur cette loi, au meilleur décalage, un homogène sur trois est encore coupé et l'ARI des scènes à
+  plusieurs matières ne dépasse pas 0,67. Le meilleur décalage vaut 1,5 à 2 et non 0 : la perte par paires n'apprend pas la
+  bonne coupe, même en simulation. C'est ce que vise E028.
+
+### E028. Perte sur la partition entière
+
+- **Question** : apprendre directement la coupe corrige-t-il le niveau, au lieu de seulement ordonner les paires ?
+- **Méthode** (`_perte_partition`) : entre 64 morceaux purs de surface, on cherche la partition que préfère le réseau, chaque
+  paire mal rangée recevant un bonus de 0,5. La perte est l'avance de cette partition sur la vraie. C'est une perte
+  structurée, au sens de Finley et Joachims (ICML 2005). Aucun solveur n'est dérivé, le coût est d'environ 1 ms par scène.
+- **Hypothèse** : en simulation, le meilleur décalage se rapproche de 0, et l'ARI au meilleur décalage monte.
+- **Réfutée si** : à durée, départ, graine et loi égaux, l'ARI moyen de la mesure d'E027 gagne moins de 0,015 sur le témoin sans
+  cette perte, ou si S ne gagne rien.
+- **Départ** : u03 s'il passe son critère, sinon t13. Deux bras de 30 à 45 minutes.
+- **Budget** : 3 $.
 
 ## Pièges relevés
 
@@ -818,6 +838,16 @@ Résumés lus, pas les articles entiers.
   (https://arxiv.org/abs/1909.13433) : regrouper en apprenant sur des problèmes simulés. Base de l'hypothèse principale.
 - [x] Transformers can do Bayesian Clustering (https://arxiv.org/abs/2510.24318) : jeton qui prédit la loi de K. Essayé
   en E003, sans gain.
+- [x] Finley et Joachims, Supervised clustering with support vector machines (ICML 2005) : apprendre une partition par une
+  perte structurée, avec le regroupement par corrélation comme inférence. Connu de mémoire, non relu. Utilisé en E028.
+- [x] Win-Win (https://arxiv.org/abs/2310.00632), DINOv3 (https://arxiv.org/abs/2508.10104) et Spread Too Thin
+  (https://arxiv.org/abs/2611.18680) : lire une grille plus grande qu'à l'entraînement. Corrections au test essayées en
+  E020, sans gain utile.
+- [x] Guerrero-Viu et al., sélection de matériaux à deux résolutions (https://arxiv.org/abs/2506.09023) : base d'E024.
+- [x] LINO-UniPS, PX-Net et LRM-Zero (https://arxiv.org/abs/2406.09371) : vrais maillages, défauts de prise de vue, champs de
+  hauteur à l'entraînement. Base d'E022 et E023.
+- [x] Calibration de scores en vérification de locuteurs (https://arxiv.org/abs/1311.0707) et seuil transductif d'OpenGCN
+  (CVPR 2024) : recaler le niveau objet par objet. Écarté par le plafond mesuré en E020.
 - [x] LEAN mapping (https://userpages.cs.umbc.edu/olano/papers/lean/lean.pdf) : les pentes non résolues élargissent le
   reflet. Utilisé dans le simulateur.
 - [x] Ngan et al., Experimental Analysis of BRDF Models (https://merl.com/publications/docs/TR2005-151.pdf) : beaucoup
