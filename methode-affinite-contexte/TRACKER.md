@@ -895,6 +895,31 @@ même un choix parfait reste loin de 0,90, et aucun moyen de choisir sans la vé
   t13 avec la nouvelle lecture, sans nouvel entraînement, va au verdict.
 - **Budget** : 3,8 $.
 
+### E037. Un autre dispositif : DiLiGenT-MV (P8), observation sans étiquettes
+
+- **Question** : la méthode, calée sur MARTINE seulement, tient-elle sur un autre appareil ? Aucun n'avait été essayé.
+- **Données** : DiLiGenT-MV (https://sites.google.com/site/photometricstereodata/mv, article https://arxiv.org/abs/2001.06659, copie
+  https://www.kaggle.com/datasets/zaiyanyang/diligentmv sous CC BY-SA 4.0). Cinq objets réels, 20 vues, 96 lumières lointaines
+  calibrées, maillages scannés, images de 612 x 512. Le jeu n'a pas d'étiquettes de matière : on juge à l'œil.
+- **Adaptation** (`runs/p8/extraire.py`) : lumières placées à 100 m, images divisées par l'intensité de chaque lumière. Le sens des axes
+  de lumière est vérifié par l'accord entre images et normales du maillage (0,87 à 0,96, contre 0,49 au plus pour les autres
+  sens). Rien d'autre ne change, ni réseau ni décalage.
+- **Observé** (poses 0 et 10, `figures/autre_dispositif.png`), part de la plus grande matière :
+
+  | Objet | t09 publié | t13 | u03 | mélange d'E032 |
+  |---|---|---|---|---|
+  | ours | 0,99 et 0,99 | 1 et 0,99 | 1 et 0,99 | 1 et 0,99 |
+  | bouddha | 0,99 et 0,96 | 0,97 et 0,96 | 1 et 1 | 1 et 0,98 |
+  | vache | 0,92 et 0,95 | 0,96 et 0,99 | 0,96 et 0,99 | 0,96 et 0,99 |
+  | théière | 0,65 et 0,79 | 0,69 et 1 | 1 et 1 | 1 et 1 |
+  | lecteur | 0,81 et 0,79 | 0,80 et 0,86 | 0,86 et 0,82 | 0,86 et 0,82 |
+
+  Les objets qui paraissent d'une seule matière restent entiers. Le visage mat du lecteur se sépare de l'émail, l'oreille et le nez
+  peints de la vache aussi. Pour la théière, émail brun contre terre cuite, on ne peut pas dire qui a raison sans étiquettes.
+- **Conclusion** : premier signe que P8 tient au-delà de la construction. Ce n'est **pas une mesure** : ni vérité, ni critère fixé
+  d'avance, et cinq objets assez simples.
+- **Coût** : 0,2 $.
+
 ### Critique du diagnostic par un agent neuf (2026-12-24)
 
 Scripts et journaux dans `runs/essais/critique/`. Ses constats, vérifiés quand c'est dit :
