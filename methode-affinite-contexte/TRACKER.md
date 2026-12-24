@@ -706,6 +706,18 @@ même un choix parfait reste loin de 0,90, et aucun moyen de choisir sans la vé
 - **Réfutée si** : l'écart entre grand et moyen reste sous 5 % à la fin. Vulcan garde alors la taille actuelle.
 - **Budget** : 2,5 $.
 
+### E027. Caler le décalage en simulation, sur la loi des maillages
+
+- **Constat** : la règle actuelle (le plus petit décalage qui laisse `rock` et les sphères entiers) dépend de son pire cas. Une
+  pose de `rock` suffit à imposer 3,0 à u01 et u02.
+- **Hypothèse** : le décalage qui maximise l'ARI moyen sur 120 scènes de vrais maillages jamais vus (un homogène valant 1 s'il
+  reste entier) est plus stable d'un réseau à l'autre, et S y est meilleur.
+- **Règle fixée d'avance** : elle remplace l'ancienne pour toutes les versions, t09 compris, si S monte en moyenne d'au moins 0,02
+  sur quatre réseaux (t09, t13, u01, u02 regroupés) et ne baisse pour aucun de plus de 0,02. Sinon l'ancienne reste.
+- **Biais assumé** : je connais déjà la forme des courbes S selon le décalage pour ces quatre réseaux. Le réglage lui-même ne lit
+  ni le banc ni aucun objet réel.
+- **Budget** : 0,2 $.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible

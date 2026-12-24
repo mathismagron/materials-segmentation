@@ -227,6 +227,26 @@ def mesurer_gpu(noms, n=40, taille=176, essais=2):
     return mesurer(reseaux, "cuda", "/vol/decors", n, taille, essais)
 
 
+@app.function(image=image_gpu, gpu="A10", cpu=8, memory=24576, timeout=2400, volumes={"/vol": volume}, env=GPU_ENV)
+def caler_gpu(lectures, n=120):
+    from affinite_contexte.porte import caler_en_simulation
+
+    return caler_en_simulation("/vol/runs", lectures, "/vol/decors", n)
+
+
+@app.local_entrypoint()
+def calage(lectures: str, n: int = 120, noms: str = ""):
+    """Décalage réglé en simulation, sur de vrais maillages jamais vus. Écrit `runs/calage/<lecture>.json`."""
+    import json
+
+    l = json.loads(Path(lectures).read_text(encoding="utf-8"))
+    l = {k: v for k, v in l.items() if not noms or k in noms.split(",")}
+    Path("runs/calage").mkdir(parents=True, exist_ok=True)
+    for k, b in caler_gpu.remote(l, n).items():
+        Path(f"runs/calage/{k}.json").write_text(json.dumps(b), encoding="utf-8")
+        print(f"{k:14s} décalage {b['decalage']}  ARI {b['ari']}  multi {b['multi']}  homogènes ({b['n_homogenes']}) {b['homogenes']}")
+
+
 @app.local_entrypoint()
 def lois(noms: str, n: int = 40, taille: int = 176):
     """Perte et scores en simulation, sur les trois lois."""

@@ -145,6 +145,45 @@ def principal(dossier_poids, caches, sortie, lectures, cas, decalages=DECALAGES,
     return {k: {"decalage": b["decalage"], "K_calage": b["K_calage"]} for k, b in bilan.items()}
 
 
+def _noter_appuis(S, cellules, vrai, decalages):
+    from donnees.evaluation import ari
+
+    m, k = vrai >= 0, len(np.unique(vrai[vrai >= 0]))
+    return [float(ari(e[m], vrai[m])) if k > 1 else float(e.max() == 0) for e in partitions(S, cellules, decalages)], k
+
+
+@torch.no_grad()
+def caler_en_simulation(dossier_poids, lectures, banque, n=120, taille=176, decalages=DECALAGES, fils=15, depart=9 * 10**6):
+    """Décalage qui donne le meilleur ARI moyen sur `n` scènes de vrais maillages jamais vus, défauts de photo compris.
+
+    Un objet homogène vaut 1 s'il reste entier, 0 sinon. Ni le banc ni aucun objet réel n'est lu. L'ARI se lit aux cellules
+    d'appui. À égalité, à 0,002 près, on prend le plus petit décalage.
+    """
+    from .entrainement import scenes_de_controle
+    from .maillages import Banque
+
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    reseaux = {x: charger_reseau(Path(dossier_poids) / x / "dernier.pt", dev)[0] for l in lectures.values() for x in l["poids"]}
+    fond, notes = Banque(banque, dev, f"R{taille}", controle=True), {k: [] for k in lectures}
+    with ProcessPoolExecutor(fils, mp_context=multiprocessing.get_context("spawn")) as ex:
+        for i in range(n):
+            _, r, carte = scenes_de_controle(depart + i, 1, dev, taille, (8,), fond, photo=True, p_recolore=0.0)[0]
+            vrai = carte[r.masque > 0].cpu().numpy()
+            for k, l in lectures.items():
+                zs, _ = lire(reseaux, r, l)
+                ia, S = affinites(zs)
+                notes[k].append(ex.submit(_noter_appuis, S.half().cpu().numpy(), len(vrai), vrai[ia.cpu().numpy()], decalages))
+        notes = {k: [f.result() for f in v] for k, v in notes.items()}
+    bilan = {}
+    for k, v in notes.items():
+        a, ks = np.array([x[0] for x in v]), np.array([x[1] for x in v])
+        moyenne = a.mean(0)
+        i = int(np.flatnonzero(moyenne >= moyenne.max() - 0.002)[0])
+        bilan[k] = {"decalage": float(decalages[i]), "ari": moyenne.round(3).tolist(), "multi": a[ks > 1].mean(0).round(3).tolist(),
+                    "homogenes": a[ks == 1].mean(0).round(3).tolist(), "n_homogenes": int((ks == 1).sum())}
+    return bilan
+
+
 def caler(partitions_par_cas, decalages):
     """Plus petit décalage non nul qui laisse les objets de calibration entiers et sépare les deux sphères (règle de `reglage`)."""
     from donnees.evaluation import ari
