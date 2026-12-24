@@ -9,7 +9,7 @@ Lancer depuis `banc-synthese/`, avec MATERIALS_SEG_DATA posée :
 Sans nom de scène, les douze scènes en d8 et les quatre en d4 (suffixe `_d4`) sont traitées. Les données vont dans
 MATERIALS_SEG_DATA/dev2-affinite/. Le code du banc est appelé tel quel, les scènes sont ajoutées à son dictionnaire.
 `emballer` écrit `envoi.tar`, à copier sur la machine de rendu (`rendre_vm.sh`). `finaliser` lit les archives rapatriées
-dans `dev2-affinite/retour/` et supprime le rendu brut de chaque scène une fois mis au format.
+dans `dev2-affinite/retour/`, puis supprime l'archive et le rendu brut de chaque scène une fois mis au format.
 """
 
 import argparse
@@ -163,6 +163,7 @@ def mettre_au_format(scenes):
             print(f"{nom} : pas de rendu brut, scène sautée")
             continue
         finaliser(nom, supprimer_brut=True, processus=6, poses=POSES)
+        retour.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

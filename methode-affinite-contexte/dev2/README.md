@@ -32,6 +32,8 @@ des trois, au moins quatre autres poses rendues sont entre 12 et 62 degrés, ce 
 scènes de petites pièces sont aussi rendues en d4 (`d04_sac_d4`, `d06_lanterne_d4`, `d07_montre_d4`, `d08_tambour_d4`).
 Blender 5.2.6, à cause de la rugosité diffuse des tissus, du cuir et du bois. `scene.json` le dit, et `rendre.py` refuse
 une autre version. `rendre_dev2.py` ajoute aux matières du banc le vernis, le métal brossé et la rugosité par sommet.
+Une LED par rendu, 128 à 2 048 échantillons adaptatifs, sauf `d10` et `d12`, plus sombres (un rendu pour les 30 LED, 4 096
+échantillons) et `d11` (4 096 à cause de la cire).
 
 Données dans `MATERIALS_SEG_DATA/dev2-affinite/`, au format du banc (`MATSEG_BANC=dev2-affinite`). Depuis
 `banc-synthese/` :
@@ -43,7 +45,8 @@ uv run python ../methode-affinite-contexte/dev2/fabriquer.py emballer     # écr
 uv run python ../methode-affinite-contexte/dev2/fabriquer.py finaliser    # images, masques, vérité
 ```
 
-`apercus/` montre chaque scène à la pose 0 (128 échantillons, donc bruitée). Ces images montrent la vérité.
+`apercus/` montre chaque scène à la pose 0 (essai à 512 échantillons pour les 30 LED, plus bruité que le rendu final). Ces
+images montrent la vérité, une méthode ne doit pas les lire.
 
 Limites connues :
 

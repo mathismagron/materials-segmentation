@@ -88,9 +88,9 @@ def zone_fine(alea, g, P, taille, pas, aretes):
     return lambda X, i: torch.cdist(X, C).amin(-1) < 1.5 * w
 
 
-def geometrie(alea, g, glb, origine=False):
+def geometrie(alea, g, glb, origine=False, part=0.72):
     """Sommets (mm, axe z vers le haut), faces, normales de sommets ou rien, pièce par face, forme pour la loi des matières."""
-    if glb and alea.random() < 0.72:
+    if glb and alea.random() < part:
         chemin = alea.choice(glb)
         v, f, nn, piece = lire_glb(chemin, alea, origine)
         if not 200 <= len(f) <= FACES_MAX or not np.isfinite(v).all():
@@ -150,7 +150,7 @@ def scene(n, glb):
     g = torch.Generator().manual_seed(GRAINE + n)
     alea_l = random.Random(f"loi {n}")  # à part, pour garder les autres tirages
     origine, fines = alea_l.random() < 0.4, alea_l.random() < 0.35
-    geo = geometrie(alea, g, glb, origine)
+    geo = geometrie(alea, g, glb, origine, 1.0 if n >= 90100 else 0.72)  # contrôle : de 90000 à 90099 des formes, ensuite de vrais modèles
     if geo is None:
         return None
     v, f, nn, piece, forme, source = geo
