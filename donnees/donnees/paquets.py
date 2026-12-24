@@ -9,6 +9,8 @@ import tarfile
 from . import commun
 
 EXCLUS = {"brut", "__pycache__", "controle"}
+# Lots de test tenus à part du banc : leur dossier local est aussi leur dossier sur le dépôt.
+LOTS_A_PART = {"verdict-affinite"}
 
 
 def element_martine(jeu, objet):
@@ -18,7 +20,7 @@ def element_martine(jeu, objet):
 def chemin_hub(jeu, objet, quoi):
     """`quoi` : une résolution (`d8`), `verite` ou `commun`. Pour une copie de MARTINE (`objet` absent), `quoi` est un
     élément de Dataverse (`rock/mvps/d8`, `rock/gt`, `calibration/lights`, `docs`), archivé tel quel."""
-    prefixe = "martine" if jeu == "martine" else "synthetic"
+    prefixe = jeu if jeu == "martine" or jeu in LOTS_A_PART else "synthetic"
     if element_martine(jeu, objet):
         return f"martine/{quoi}.tar"
     if quoi == "commun":

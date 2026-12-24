@@ -61,6 +61,8 @@ def test_archive_sans_brut(racine):
     assert noms == ["s01/verite/materiaux.json", "s01/verite/pose_00/materiau.png"]
     assert paquets.chemin_hub("synthetic-cluster", "s01", "d8") == "synthetic/s01/d8.tar"
     assert paquets.chemin_hub("martine", "rock", "verite") == "martine/rock/verite.tar"
+    assert paquets.chemin_hub("verdict-affinite", "v01_corne", "verite") == "verdict-affinite/v01_corne/verite.tar"
+    assert paquets.chemin_hub("verdict-affinite", None, "commun") == "verdict-affinite/commun.tar"
 
 
 def test_publier_puis_assurer_puis_vider(racine, faux_hub):

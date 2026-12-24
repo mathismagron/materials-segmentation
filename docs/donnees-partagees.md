@@ -139,6 +139,11 @@ synthetic/
 └── <scene>/
     ├── <tier>.tar        mvps/<tier>/ et gt/ de la scène
     └── verite.tar        verite/ sans brut/, avec les cartes par vue de chaque résolution rendue
+verdict-affinite/         lot de test à part, avec sa fiche README.md
+├── commun.tar
+└── <scene>/
+    ├── d8.tar            images, masques, caméras et maillage, sans étiquette
+    └── verite.tar        la réponse
 martine/
 └── <objet>/
     └── verite.tar        labels de l'objet (format plus bas)
@@ -225,6 +230,24 @@ Essais de bout en bout du 2026-12-14, sur le PC de développement :
 | `assurer synthetic s07_bol --tiers d8` depuis Hugging Face, dans une racine vide | 0,82 Go | 30 s, extraction comprise | 3 212 fichiers identiques à l'original, rendus bruts exclus. `charger_scene("s07_bol", jeu="synthetic")` les lit |
 | Second appel de `assurer` | | immédiat | rien n'est retéléchargé |
 | `vider martine rock` | | | 2 780 fichiers supprimés, calibration et docs partagées gardées |
+
+## Lot de test `verdict-affinite` (2026-12-24)
+
+Neuf scènes de synthèse neuves (`v01_corne` à `v09_jeu`), en d8 et à 8 poses, faites pour une seule notation finale de la
+méthode `affinite-contexte`. **Elles ne font pas partie du banc de développement.** Rien ne s'entraîne ni ne se règle dessus.
+
+- **Où** : dossier `verdict-affinite/` du dépôt Hugging Face, à côté de `synthetic/` et jamais dedans. En local,
+  `MATERIALS_SEG_DATA/verdict-affinite/`. Volume : 0,94 Go, dont 0,30 Go de vérité.
+- **Contenu, règles d'usage et limites** : la fiche du lot,
+  https://huggingface.co/datasets/Xelema/materials-segmentation/blob/main/verdict-affinite/README.md.
+- **Code et empreintes** : `methode-affinite-contexte/verdict/`, sur la branche `methode/affinite-contexte`.
+- **Télécharger les images sans la réponse** :
+  `uv run python -m donnees assurer verdict-affinite v01_corne --sans-verite`. Sans cette option, la vérité vient aussi.
+- **Statut** : déjà lu par `affinite-contexte`, donc inutilisable pour départager ses prochaines versions. Neuf pour une
+  méthode qui ne l'a jamais lu, à condition de figer la version avant de noter, une seule fois.
+
+`LOTS_A_PART` (`donnees/donnees/paquets.py`) liste les jeux rangés ainsi. Un jeu absent de cette liste est publié dans
+`synthetic/`, et son `commun.tar` y remplacerait celui du banc.
 
 ## Format des labels des objets réels
 
