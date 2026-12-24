@@ -78,8 +78,8 @@ class FormeGardee:
         return torch.remainder(c[..., 0] * 31 + c[..., 1] * 17 + c[..., 2] * 7, 97) + 97 * i
 
 
-def lire_glb(chemin, alea):
-    """Sommets, faces, normales de sommets et pièce de chaque face, axe Z vers le haut."""
+def lire_glb(chemin, alea, origine=False):
+    """Sommets, faces, normales de sommets et pièce de chaque face, axe Z vers le haut. `origine` : la pièce est la matière d'origine du modèle."""
     import trimesh
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
@@ -105,7 +105,7 @@ def lire_glb(chemin, alea):
     aire = np.linalg.norm(np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]), axis=1)
     ok = aire > 1e-14
     f, slot, aire = f[ok], slot[ok], aire[ok]
-    if alea.random() < 0.7:  # pièces : parties connexes de chaque matière du modèle. Sinon, ces matières elles-mêmes
+    if alea.random() < 0.7 and not origine:  # pièces : parties connexes de chaque matière du modèle. Sinon, ces matières elles-mêmes
         pas = np.ptp(v, axis=0).max() * 1e-5
         soude = np.unique(np.round(v / pas).astype(np.int64), axis=0, return_inverse=True)[1].reshape(-1)
         s = soude[f]

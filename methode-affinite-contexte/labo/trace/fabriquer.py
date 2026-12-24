@@ -51,11 +51,48 @@ def decouper(v, f, nn, piece, cote):
     return x[:, :3], f2, x[:, 3:] * 1e4, piece[i]
 
 
-def geometrie(alea, g, glb):
+def distance_aretes(v, f, angle=30.0):
+    """Distance d'un point à l'arête vive ou à la limite de pièce la plus proche, d'après des points posés sur ces arêtes. Rien s'il n'y en a pas."""
+    import trimesh
+    from scipy.spatial import cKDTree
+
+    m = trimesh.Trimesh(v, f, process=False)
+    m.merge_vertices(merge_tex=True, merge_norm=True)
+    vives = m.face_adjacency_edges[m.face_adjacency_angles > math.radians(angle)]
+    if len(vives) < 8:
+        return None
+    a, b = m.vertices[vives[:, 0]], m.vertices[vives[:, 1]]
+    k = np.minimum(np.ceil(np.linalg.norm(b - a, axis=1) / 0.7).astype(int) + 1, 60)
+    i = np.repeat(np.arange(len(a)), k)
+    u = np.concatenate([np.linspace(0, 1, n) for n in k])[:, None]
+    arbre = cKDTree(a[i] * (1 - u) + b[i] * u)
+    return lambda X: torch.as_tensor(arbre.query(X.numpy(), distance_upper_bound=8.0)[0], dtype=torch.float32)
+
+
+def zone_fine(alea, g, P, taille, pas, aretes):
+    """Une zone mince ou éparse, large de 1 à 8 cellules lues : liseré d'arête, treillis, anneaux ou visserie. Les simples coupes n'en donnent presque pas."""
+    w = math.exp(alea.uniform(math.log(1.5), math.log(12))) * pas
+    centre = P[alea.randrange(len(P))]
+    genre = alea.choices(["lisere", "treillis", "anneaux", "visserie"], [0.45 if aretes else 0.0, 0.2, 0.15, 0.2])[0]
+    boite = taille * alea.uniform(0.4, 2.0)
+    if genre == "lisere":
+        return lambda X, i: (aretes(X) < w / 2) & ((X - centre).norm(dim=-1) < boite)
+    n = normer(torch.randn(2, 3, generator=g))
+    if genre == "treillis":
+        espace, k = w * alea.uniform(3, 9), alea.choice([1, 1, 2])
+        return lambda X, i: ((torch.remainder((X - centre) @ n[:k].T, espace) < w).any(-1)) & ((X - centre).norm(dim=-1) < boite)
+    if genre == "anneaux":
+        rayons = taille * (0.15 + 0.9 * torch.rand(alea.randint(1, 4), generator=g))
+        return lambda X, i: (((X - centre).norm(dim=-1)[..., None] - rayons).abs() < w / 2).any(-1)
+    C = P[torch.randint(len(P), (alea.randint(5, 30),), generator=g)]
+    return lambda X, i: torch.cdist(X, C).amin(-1) < 1.5 * w
+
+
+def geometrie(alea, g, glb, origine=False):
     """Sommets (mm, axe z vers le haut), faces, normales de sommets ou rien, pièce par face, forme pour la loi des matières."""
     if glb and alea.random() < 0.72:
         chemin = alea.choice(glb)
-        v, f, nn, piece = lire_glb(chemin, alea)
+        v, f, nn, piece = lire_glb(chemin, alea, origine)
         if not 200 <= len(f) <= FACES_MAX or not np.isfinite(v).all():
             return None
         taille = math.exp(alea.uniform(math.log(30), math.log(110)))
@@ -111,7 +148,9 @@ def cameras(alea, dist, n=8):
 def scene(n, glb):
     alea = random.Random(f"trace {n}")
     g = torch.Generator().manual_seed(GRAINE + n)
-    geo = geometrie(alea, g, glb)
+    alea_l = random.Random(f"loi {n}")  # à part, pour garder les autres tirages
+    origine, fines = alea_l.random() < 0.4, alea_l.random() < 0.35
+    geo = geometrie(alea, g, glb, origine)
     if geo is None:
         return None
     v, f, nn, piece, forme, source = geo
@@ -128,7 +167,16 @@ def scene(n, glb):
                                                              pas=dist / focale))
     graine = GRAINE + 31 * n
     alea_h, g_h = random.Random(graine), torch.Generator().manual_seed(graine)
-    h = tirer_matieres(decor, alea_h, g_h, graine)
+    maille = isinstance(forme, FormeGardee)
+    h = tirer_matieres(decor, alea_h, g_h, graine, par_piece=origine and maille)
+    if fines and len(h.mats) > 1:  # une fois sur quatre, la zone fine ne change que la couleur
+        aretes = distance_aretes(v, f)
+        for _ in range(alea_l.randint(1, 3)):
+            z = zone_fine(alea_l, g_h, decor.lot.P, forme.taille, decor.lot.pas, aretes)
+            if alea_l.random() < 0.25:
+                h.motifs.append((z, alea_l.randrange(h.couleurs)))
+            else:
+                h.peints.append((z, alea_l.randrange(len(h.mats))))
     e, _, rho_c, f0_c = h.matiere(centre, piece_t)
     # Réflectance aux coins, lue un peu à l'intérieur de la face. Un coin qui tombe dans une autre matière prend la valeur du centre
     coins = (0.75 * tri + 0.25 * centre[:, None]).reshape(-1, 3)
@@ -160,7 +208,7 @@ def scene(n, glb):
                "albedo": math.exp(alea.uniform(math.log(0.015), math.log(0.6)))} if alea.random() < 0.75 else None
     desc = {"n": n, "source": source, "taille": forme.taille, "cote": cote, "focale": focale, "cible": cible.tolist(),
             "R": axes.tolist(), "C": (C + cible).tolist(), "led_pos": pos.tolist(), "led_axe": axe.tolist(), "mu": mu.tolist(),
-            "I0": I0.tolist(), "support": support, "mats": mats, "propre": bool(h.propre), "graine": graine % 2**31}
+            "I0": I0.tolist(), "support": support, "mats": mats, "propre": bool(h.propre), "graine": graine % 2**31, "origine": origine and maille, "fines": fines and len(h.mats) > 1}
     rang = torch.full((int(e.max()) + 1,), -1)
     rang[presents] = torch.arange(len(presents))
     geo = {"v": v.astype(np.float32), "f": f.astype(np.int32), "e": rang[e].numpy().astype(np.uint8), "rho": rho.numpy().astype(np.float16),

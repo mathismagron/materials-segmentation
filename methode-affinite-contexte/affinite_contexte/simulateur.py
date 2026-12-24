@@ -521,11 +521,12 @@ def _photographier(valeurs, vu, cases, H, W, dy, dx, sigma):
     return torch.where((vu & (carte[-1] > 0.05))[:, None, None], lu, valeurs)
 
 
-def tirer_matieres(decor, alea, g, graine, palette_autre=None):
+def tirer_matieres(decor, alea, g, graine, palette_autre=None, par_piece=False):
     """Loi des matières d'une scène : nombre, réflectances, découpage, couleurs, usure, traits et auréoles.
 
     `matiere(X, i)` rend l'étiquette, la réflectance, la couleur diffuse et F0 de points quelconques. `labo/trace` s'en sert aussi
-    pour habiller des scènes rendues par Cycles. L'ordre des tirages fixe chaque scène : ne pas le changer.
+    pour habiller des scènes rendues par Cycles. L'ordre des tirages fixe chaque scène : ne pas le changer. `par_piece` : une matière par pièce, jamais
+    de découpage libre. `peints` et `motifs` sont relus à chaque appel de `matiere` : on peut leur ajouter des zones.
     """
     lot, forme, P = decor.lot, decor.forme, decor.lot.P
     dev, s = P.device, forme.taille
@@ -559,7 +560,7 @@ def tirer_matieres(decor, alea, g, graine, palette_autre=None):
     K = len(mats)
 
     # Découpage : pièces entières, puis zones peintes les unes sur les autres
-    if len(forme.pieces) > 1 and not assemble and alea.random() < 0.55:
+    if len(forme.pieces) > 1 and not assemble and (alea.random() < 0.55 or par_piece):
         table = torch.randint(K, (len(forme.pieces),), generator=g, device=dev)
         peints = [(lambda X, i, k=k, t=table: t[i] == k, k) for k in range(1, K)]
         if alea.random() < 0.4:
@@ -682,7 +683,8 @@ def tirer_matieres(decor, alea, g, graine, palette_autre=None):
         return e, mat, rho, f0
 
     return SimpleNamespace(mats=mats, propre=propre, matiere=matiere, peindre=peindre, peints=peints, reliefs=reliefs,
-                           defauts=defauts, trait=trait, metal=metal, direction=direction, alea2=alea2)
+                           defauts=defauts, trait=trait, metal=metal, direction=direction, alea2=alea2, motifs=motifs,
+                           couleurs=len(palette))
 
 
 @torch.no_grad()

@@ -1,0 +1,37 @@
+#!/bin/bash
+# Rend le lot dev2 sur une machine Linux louée (Ubuntu ou Debian, carte NVIDIA, pilote déjà installé), avec OptiX.
+# À lancer dans le dossier extrait de `envoi.tar` : bash rendre_vm.sh [scenes...]
+# Relancer la même commande après un arrêt : une pose finie est sautée. Chaque scène finie donne `retour/<scene>.tar`.
+set -euo pipefail
+cd "$(dirname "$0")"
+VERSION=5.2.6
+SHA256=cb46b4a3f2cb033e4a1813d024ca5b184bd8738194e5aca8e6d313cd8a4cde4e
+POSES="0 8 10 13 24 73 77 83"
+ARCHIVE=blender-$VERSION-linux-x64
+[ "$(id -u)" = 0 ] && SUDO= || SUDO=sudo
+if [ ! -x "$ARCHIVE/blender" ]; then
+    $SUDO apt-get update -qq
+    $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq wget xz-utils libxrender1 libxi6 libxkbcommon0 \
+        libsm6 libice6 libxxf86vm1 libxfixes3 libgl1 libegl1 libx11-6 libxext6 >/dev/null
+    wget -q "https://download.blender.org/release/Blender5.2/$ARCHIVE.tar.xz" -O blender.tar.xz
+    echo "$SHA256  blender.tar.xz" | sha256sum -c -
+    tar -xJf blender.tar.xz && rm blender.tar.xz
+fi
+"$ARCHIVE/blender" -b --factory-startup --version | head -1
+nvidia-smi --query-gpu=name,driver_version --format=csv,noheader
+ldconfig -p | grep -q libnvoptix || echo "attention : libnvoptix absente du pilote, Cycles passera par CUDA, plus lent"
+mkdir -p retour journaux
+[ $# -gt 0 ] || set -- $(ls -d d[01]*/ | tr -d /)
+echecs=
+for scene in "$@"; do
+    if [ -f "retour/$scene.tar" ]; then echo "$scene : déjà rendue"; continue; fi
+    debut=$(date +%s)
+    if "$ARCHIVE/blender" -b --factory-startup --python-exit-code 1 -P rendre_dev2.py -- "$scene/verite" --gpu \
+        --poses $POSES > "journaux/$scene.log" 2>&1; then
+        tar -cf "retour/$scene.partiel" "$scene/verite/brut" && mv "retour/$scene.partiel" "retour/$scene.tar"
+        echo "$scene : $(grep -m1 '^GPU' "journaux/$scene.log"), $(( $(date +%s) - debut )) s, $(du -h "retour/$scene.tar" | cut -f1)"
+    else
+        echo "$scene : échec, voir journaux/$scene.log"; tail -3 "journaux/$scene.log"; echecs="$echecs $scene"
+    fi
+done
+[ -z "$echecs" ] && echo "tout est rendu" || { echo "à relancer :$echecs"; exit 1; }

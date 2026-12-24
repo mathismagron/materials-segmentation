@@ -424,7 +424,7 @@ def d09_radio(base, haut):
 def d10_manette(base, haut):
     rouge = (0.52, 0.018, 0.018)
     peau = lambda p: Peau("plastique_graine" if "Pitted" in p["slot"] else "plastique_lisse",
-                          rouge if "Red" in p["slot"] else NOIR, 0.5 if "Pitted" in p["slot"] else 1.5,
+                          rouge if "Red" in p["slot"] else NOIR, 0.7 if "Pitted" in p["slot"] else 1.5,
                           grumeau(2.6, 0.07, 9) if "Pitted" in p["slot"] else None)
     return assembler("d10_manette", "deux matières et deux couleurs qui se croisent : grainé ou lisse, noir ou rouge",
                      ["socle noir et boule rouge en plastique grainé, plaque noire et boutons rouges en plastique lisse",
