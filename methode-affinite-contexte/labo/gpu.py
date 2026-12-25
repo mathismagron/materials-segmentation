@@ -193,6 +193,7 @@ def principal(a):
             tous = np.stack([nettoyer(g[r], m) for g in groupes]).astype(np.uint8)
             if propres is not None:
                 place = {**place, "propres": np.stack([nettoyer(g[r], m) for g in propres]).astype(np.uint8)}
+            place = {**place, "regions": r.astype(np.uint16), "reg_appuis": np.asarray(e).astype(np.uint16)}  # pour `labo.surface`
             i = a.decalages.index(0.5) if 0.5 in a.decalages else 0
             np.savez_compressed(sortie / f"{nom}.npz", e=tous[i], tous=tous, decalages=np.array(a.decalages),
                                 objet=np.zeros(0) if objet is None else objet.cpu().numpy(), vrai=vrai, **place)

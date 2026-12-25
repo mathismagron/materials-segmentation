@@ -1656,6 +1656,10 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
 - **Réfutée si** : l'ARI moyen sur les 60 scènes ne dépasse pas celui du témoin de 0,03, ou si la méthode perd sur `dev2`. Au-delà de cette marge, une prolongation à 3 h au plus.
 - **Budget** : 45 minutes, plus 45 minutes pour le témoin, partagé avec E060.
 
+- **Résultat** (45 minutes chacun, GPU partagé avec les rendus) : P1 3 100 pas, Z1 (le réseau actuel, de zéro) 1 600 pas. Sur les 60 scènes simulées, P1 fait **0,248** d'ARI et Z1 **0,498**. Homogènes entiers : 0,08 contre 0,69. K juste : 0,28 contre 0,33.
+- **Conclusion : réfutée, arrêtée.** La perte des requêtes ne descend presque pas (2,62 à 2,12). Les requêtes coupent presque tous les objets homogènes : une matière unique doit être prise par une seule requête, et rien ne l'y pousse en si peu de pas. Les tranches d'angle et les
+  affinités par paires apprennent beaucoup plus vite. `dev2` n'a pas été lu, la première clause suffisait. Un essai de 45 minutes ne dit pas ce que cette méthode vaudrait après 10 heures.
+
 ### E060. Méthode différente nº 2 : prédire les photos, et compter par la longueur de description (`labo/code/`)
 
 - **Ce qui change** : aucune comparaison de paires et aucune étiquette dans la perte. Un encodeur lit quelques points d'une matière et prédit les mesures d'autres points de la même matière. Une partition est bonne si elle prédit bien les photos,
