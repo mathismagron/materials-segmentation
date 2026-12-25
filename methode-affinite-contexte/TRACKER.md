@@ -1466,8 +1466,11 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
   | **M3, cadres ensemble** | 0,670 | **0,832** | 0,924 | 0 | 0,923 | **0,903** | 0,39 |
   | M3, cadres et huit vues de référence | | | | | | 0,896 | 0,42 |
 
-- **Conclusion** : **partielle**. Sur `dev2`, lire l'objet entier et ses tuiles ensemble gagne 0,035 sur le témoin et 0,125 sur la version actuelle. `d02` reste enfin entière aux trois poses. Sur S_synth, le critère de 0,02 n'est pas
-  atteint, à cause du seul bol : les scènes réalistes gagnent 0,10. Lire les huit photos comme autant de vues de référence n'ajoute rien : la partie « plusieurs vues » de l'hypothèse est **réfutée**.
+- **Conclusion** (corrigée le 2026-12-25 par un vérificateur neuf, qui reproduit tous les chiffres avec son propre code) : **réfutée par sa règle**, qui exigeait 0,02 en S_synth : 0,670 contre 0,676 pour le témoin, avec un bol à 0.
+  Je l'avais d'abord écrite « partielle ». Sur `dev2`, M3 gagne 0,125 sur la version actuelle, intervalle à 95 % par objet de 0,017 à 0,300 (0,046 sans `d02`, de 0,008 à 0,090). L'écart avec son témoin T3 est moins solide : +0,035, de
+  0,001 à 0,093, dont 0,028 par la seule pose 24 de `d02`. Sur 100 scènes tracées neuves : 0,636 contre 0,597 et 0,478 pour t13, écart de 0,033 (de -0,023 à +0,089). M3 trouve aussi moins souvent le bon nombre de matières. **M3 reste la
+  meilleure base pour un entraînement long**, c'est tout ce que cet essai permet de dire. Il n'a qu'une graine. T3 et M3 n'ont pas vu tout à fait les mêmes scènes (70 et 80 % de tracé).
+  Lire les huit photos comme autant de vues de référence n'ajoute rien : la partie « plusieurs vues » de l'hypothèse est **réfutée**.
 - **Pourquoi le bol se perd** (lu sur des bols d'une seule matière rendus pour E056) : avec nos huit photos, l'extérieur ne montre jamais son reflet. Rien ne dit s'il est de la même matière que l'intérieur, et « même matière » est la
   réponse la plus probable. C'est le choix des photos qui manque, pas le réseau (E055).
 
@@ -1588,8 +1591,9 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
   | au hasard, tirage 2 | 0,845 | 0,759 | 0,801 | 0,897 | 0,683 | 1,000 | 0,912 | 0,442 | 0,576 |
   | **par les reflets** | **0,923** | **0,785** | 0,808 | 0,920 | **0,965** | **1,000** | 0,898 | 0,413 | 0,489 |
 
-- **Conclusion** : **critère passé** : +0,044 sur la règle actuelle et +0,059 sur la moyenne des deux tirages au hasard, sans entraînement. Le bol passe aux sept poses et les 26 témoins restent entiers. Cas perdus de plus de 0,1 : `s02c` pose 0
-  (0,97 à 0,76) et `s06a` (0,96 à 0,62), tous deux encore à plus de deux matières justes. **Adoptée quand plus de huit poses existent.** Entre deux tirages au hasard, S_synth varie de 0,038 : c'est plus que la plupart des « gains » de
+- **Conclusion** (corrigée le 2026-12-25 par un vérificateur neuf, qui reproduit les chiffres) : **réfutée par sa troisième clause** : deux cas justes se perdent, `s02c` pose 0 (0,97 à 0,76) et `s06a` (0,96 à 0,62). Les deux premières
+  clauses passent (+0,044 et +0,059), mais deux cas portent tout le gain, le bol pose 50 et `s04` pose 20, et l'agent qui a conçu la règle les avait regardés avant de l'écrire. En tirant les objets avec remise, l'écart va de -0,005 à +0,086.
+  Ce banc ne peut donc pas trancher. **Épreuve neuve en E058** : `dev2` avec plus de poses, et la validation. Ce qui est établi : entre deux tirages de huit photos au hasard, S_synth varie de 0,038, soit plus que la plupart des « gains » de
   cette branche.
 - **Avec les réseaux affinés**, le bol remonte en partie : S1 de 0,279 à 0,696, T1 de 0,138 à 0,418. M3 le réunit toujours (voir E057).
 
@@ -1603,6 +1607,14 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
 - **Essai** : `s07_bol`, `s11`, `d05` et `d12`, 600 scènes, recette de T1 (départ t13, 3 000 pas). Témoin déjà payé : T1, 599 scènes d'autres objets.
 - **Réfutée si** : sur 30 habillages gardés à part par objet, le gain sur T1 reste sous 0,08 d'ARI, ou si les vraies images des quatre objets ne gagnent pas 0,05 en moyenne sur T1 et sur t13 (lecture E045).
 - **Budget** : 1 h 30 de GPU.
+
+### E058. Le choix des photos, jugé sur des objets que la règle n'a jamais vus
+
+- **Question** : E055 aide-t-elle ailleurs que sur les deux cas qui l'ont inspirée ?
+- **Données** : (1) `dev2` avec 16 poses de plus par scène, rendues pour cet essai, soit 24 en tout. (2) Les 42 cas de validation (`s09` à `s15` à d'autres poses), une fois.
+- **Bras**, huit photos chacun, mêmes réseau et lecture : les plus éloignées, par les reflets, deux tirages au hasard. Réseau : le meilleur de la mission à ce moment-là, et t13.
+- **Réfutée si** : sur les 36 cas de `dev2`, la règle des reflets ne fait pas mieux que la moyenne des trois autres d'au moins 0,015 pour les deux réseaux, ou si elle perd sur la validation.
+- **Budget** : environ 1 h 30 de GPU pour les poses, à côté d'un entraînement.
 
 ## Pièges relevés
 

@@ -11,7 +11,7 @@ from PIL import Image
 from scipy.optimize import linear_sum_assignment
 
 from affinite_contexte.lecture import lire_exr, racine
-from labo.noter_lot2 import BASE, RUNS, noter
+from labo.noter_lot2 import RUNS, base_de, noter
 
 COULEURS = np.array([[0, 0, 0], *(np.array(plt.get_cmap("tab20").colors)[[0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 1, 3, 5, 7, 9, 11, 13, 15, 17, 19]])])
 
@@ -21,9 +21,9 @@ if __name__ == "__main__":
     fig, ax = plt.subplots(len(cas), 2 + len(dossiers), figsize=(2.6 * (2 + len(dossiers)), 2.5 * len(cas)), squeeze=False)
     for l, c in zip(ax, cas):
         objet, tier, pose, _ = c.rsplit("_", 3)
-        k, d = int(pose[1:]), racine() / BASE[lot] / objet
+        k, d = int(pose[1:]), racine() / base_de(lot, objet) / objet
         v = next(x for x in (d / "verite" / tier / f"pose_{k:02d}", d / "verite" / f"pose_{k:02d}") if (x / "materiau.png").exists())
-        t = np.asarray(Image.open(v / "materiau.png")).astype(int)
+        t = np.asarray(Image.open(v / "materiau.png")).astype(int) % 255
         im = sum(lire_exr(d / "mvps" / tier / "images" / f"pose_{k:02d}" / f"lighting_{j:02d}.exr") for j in range(0, 24, 4))
         y, x = np.nonzero(t)
         cadre = (slice(y.min(), y.max() + 1), slice(x.min(), x.max() + 1))
@@ -49,7 +49,7 @@ if __name__ == "__main__":
             table = {a_ + 1: b_ + 1 for a_, b_ in zip(i, j)}
             q_ = np.array([0] + [table.get(n, 20) for n in range(1, p.max() + 1)])[p] * (t > 0)
             a.imshow(COULEURS[q_[cadre]], interpolation="nearest")
-            K, notes, dec = noter(f, BASE[lot])
+            K, notes, dec = noter(f, base_de(lot, objet))
             n = notes[list(dec).index(0.5)]
             a.set_title(f"{n[0]:.2f}, K {n[1]} sur {K}", fontsize=8)
         for a in l:

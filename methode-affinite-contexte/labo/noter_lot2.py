@@ -18,8 +18,15 @@ RUNS = Path(__file__).resolve().parents[1] / "runs"
 BASE = {"dev2": "dev2-affinite", "validation": "synthetic-cluster", "verdict2": "verdict2-affinite"}
 
 
+def base_de(lot, objet):
+    if lot != "banc":
+        return BASE[lot]
+    return "martine" if objet in ("moka_pot", "lego", "sneakers", "rock") else "synthetic-cluster"
+
+
 def noter(f, base):
     objet, tier, pose, _ = f.stem.rsplit("_", 3)
+    base = base_de(base, objet) if base == "banc" else base
     assert not scene_fermee(objet)
     k, d = int(pose[1:]), racine() / base / objet
     v = next(x for x in (d / "verite" / tier / f"pose_{k:02d}", d / "verite" / f"pose_{k:02d}") if (x / "materiau.png").exists())
