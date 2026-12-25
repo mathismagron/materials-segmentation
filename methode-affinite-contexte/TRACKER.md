@@ -1973,7 +1973,7 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
 - **Trois issues, écrites avant la lecture de R2** : *avance* si l'intervalle à 95 % de l'écart entre la version finale et la version **actuelle**, par tirage de scènes, exclut zéro en faveur de la finale, *recul* s'il l'exclut dans l'autre sens, *égalité* sinon. Avec huit scènes, l'égalité est l'issue la plus probable.
 - **Portée** : ce sont des rendus de Cycles. Le verdict ne juge que la synthèse, pas les vraies photos, où la version finale est la plus faible. La version actuelle est lue à une seule taille, la finale avec des tuiles : une part de l'écart vient de la lecture (0,026 pour t13 sur le banc).
 - **Vérifié par leur agent le 2026-12-25** : empreintes des vérités 72 sur 72, aucun modèle ni géométrie de `w01` à `w08` dans l'entraînement. Rasters, lecture de t09 et de la version actuelle prêts, non notés.
-- **Poids figés** (SHA-256 des fichiers) : t09 `f1ed1c853fb6af05847645390b2bdf9f7a895cb89377760a6be8b6568ef61e91`, version actuelle `e3b3dbf25b1e54a816671c0d9cbb69d46dfbc0b61cd85f5fff3f242aea15f3a2`.
+- **Poids figés** (SHA-256 des fichiers) : t09 `f1ed1c853fb6af05847645390b2bdf9f7a895cb89377760a6be8b6568ef61e91`, version actuelle `e3b3dbf25b1e54a816671c0d9cbb69d46dfbc0b61cd85f5fff3f242aea15f3a2`, version finale R1 `ae44c2ddcae7321acfb67cd57ef3dfa423e9dca5facdc8028cac99dfd6caa2b2` et R2 `938443e4ecdb047f84f5e95f5cd6d963b8ede374d14082b6f22287fbaaec525b`, décalage 1,0. Écrit avant la validation et le verdict.
 
 ### E072. Moyenner des réseaux de même force
 
