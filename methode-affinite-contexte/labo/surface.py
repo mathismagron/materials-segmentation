@@ -95,6 +95,6 @@ if __name__ == "__main__":
         for c, v in zip(cas, V):
             sur = e[arbre.query(np.c_[v["P"], 3 * pas * v["N"]])[1]]
             t = voter(v["f"]["reg_appuis"], sur, K)[v["f"]["regions"]].astype(np.uint8)
-            np.savez_compressed(a.sortie / f"{c}.npz", e=t, tous=t[None], decalages=np.array([0.5]), **{k: v["f"][k] for k in ("forme", "origine", "cellules") if k in v["f"]})
+            np.savez_compressed(a.sortie / f"{c}.npz", e=t, tous=t[None], decalages=np.array([a.decalage]), **{k: v["f"][k] for k in ("forme", "origine", "cellules") if k in v["f"]})
         np.savez_compressed(a.sortie / f"{objet}_surface.npz", points=P, normales=N, matiere=e.astype(np.uint8))
         print(objet, len(cas), "poses", K, "matières", flush=True)

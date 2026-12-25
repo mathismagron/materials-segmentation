@@ -17,15 +17,15 @@ d'une commande de la mission, **[supposé]** n'a pas été vérifié.
 - **Le banc récompense une méthode qui coupe toute cavité** (E061) [mesuré]. Son seul récipient, `s07_bol`, a deux matières, et aucun de ses témoins homogènes n'est creux. t13 le réussit, mais coupe aussi un tiers des bols d'une seule matière (neuf
   lectures seulement). Une paire de récipients identiques, une matière puis deux, tranche mieux.
 
-- **Le blanc des reflets de MARTINE est faux** (E066) [mesuré]. Les images sont divisées par la couleur de la sphère mate. Un reflet de vernis ou de plastique, qui devrait être neutre, y sort trop bleu de 0,14 à
-  0,20 en logarithme. À savoir pour toute méthode qui lit la couleur d'un reflet, par exemple pour séparer deux métaux.
+- **Le blanc des reflets de MARTINE est faux** (E066) [mesuré]. Les images sont divisées par la couleur de la sphère mate. Un reflet de vernis, qui devrait être neutre, y sort trop bleu de 0,14 et trop peu rouge de 0,11 en logarithme. À savoir pour toute méthode qui lit la couleur
+  d'un reflet, par exemple pour séparer deux métaux.
 - **Cycles rend noire une face opposée à ses normales** (cycle 4) [mesuré]. Environ 2 modèles d'Objaverse sur 60 sont touchés. `orienter` dans `maillages.py` les remet d'accord.
 
 ## Sur la lecture
 
 - **Le choix des photos est un tirage au sort que nous n'avions jamais mesuré** (E054, E055) [mesuré]. 24 photos au lieu de 8 font passer S_synth de 0,879 à 0,927, mais deux cas en font 93 %, et huit autres photos
   suffisent à les réparer.
-- **Lire à trois tailles aide sans entraînement** (E045) [mesuré] : +0,027 en S_synth et +0,050 en S sur trois jeux d'essais.
+- **Lire à trois tailles aide t13 sans entraînement** (E045) [mesuré] : +0,027 en S_synth et +0,050 en S sur trois jeux d'essais. Le gain dépend du réseau : t09 y perd 0,037 et S1 0,013 en S_synth.
 - **Un cas peut basculer pour un arrondi** (E040, E049) [mesuré]. La même scène `s09`, ré-extraite à l'identique, passe de 0,61 à 0,94. Un écart sur un seul cas ne prouve rien.
 
 ## Sur le simulateur et l'entraînement
@@ -33,12 +33,16 @@ d'une commande de la mission, **[supposé]** n'a pas été vérifié.
 - **Sur un objet convexe, notre simulateur vaut Cycles** à quelques centièmes [mesuré, cycle 1]. Dans une cavité brillante, il lui manque le reflet de l'objet sur lui-même. Sur un petit rayon, il lui manquait
   l'élargissement du reflet par la courbure (E052).
 - **Reprendre un réseau à fort taux le défait d'abord** [mesuré sur douze journaux] : la perte ne repasse sous son départ qu'après 3 000 à 8 000 pas. Un essai court après une remontée du taux se lit dans le creux.
-- **Le vieux banc et des objets neufs classent les versions à l'envers** (E047) [mesuré]. t13, choisi sur le banc, y est loin devant, et dernier ou presque sur `dev2`.
-- **Un réseau excuse ce qu'il voit par la forme** (E057) [mesuré]. Il distingue l'intérieur et l'extérieur du bol, mais les réunit parce que l'un est creux. Sans les canaux de forme, quatre réseaux sur quatre les séparent.
+- **Le vieux banc et des objets neufs peuvent classer les versions à l'envers** (E047) [mesuré] : c'était le cas de t09, t13, S1 et T1. L2 est ensuite premier sur les deux, avec les photos par reflets. Aucun des deux lots ne suffit seul.
+- **Un réseau excuse ce qu'il voit par la forme** (E057) [mesuré]. Il distingue l'intérieur et l'extérieur du bol, mais les réunit parce que l'un est creux. Sans les canaux de forme, il les sépare (M3 aux sept poses, trois autres réseaux à deux poses). Retirer la forme à la lecture ne
+  sert qu'à ce bol (E061).
 - **Vérifier le sens des faces d'un maillage fabriqué** (E057) [mesuré]. Nos formes de synthèse étaient à l'envers. Le rendu n'en montrait rien, mais tout ce qui lisait l'orientation (cavités, choix des caméras) échouait sans erreur.
-- **Une seule partition de la surface vaut mieux que chaque pose seule** (E069) [mesuré] : `dev2` de 0,889 à 0,917 sur 96 poses, `moka_pot` de 0,608 à 0,925. Il faut au moins cinq vues de référence, et réunir sur la lecture entière, pas
-  sur les tuiles.
-- **Demander la réflectance au réseau ne change pas le partage** (E064) [mesuré]. L'erreur sur la réflectance baisse de 40 %, l'ARI ne bouge pas.
-- **Faire voter un réseau plus faible à côté du meilleur nuit** (E051, E067) [mesuré], même s'il répare les objets qui ont donné l'idée.
-- **Un réseau de la même recette peut perdre 0,14 en S_synth après 6 000 pas de plus** (E064) [mesuré]. Un seul réseau, noté une fois, ne prouve pas une recette.
+- **Une seule partition de la surface répare les poses isolées** (E069) [mesuré] : `moka_pot` de 0,608 à 0,925, `dev2` de 0,889 à 0,917. **Elle grave l'erreur quand la majorité se trompe** (`lego` de 0,595 à 0,465, `d09` de 0,910 à 0,814) et trouve souvent
+  trop de matières. Premier essai, sans critère d'avance, avec jusqu'à 56 photos. Réunir sur la lecture entière, pas sur les tuiles.
+- **Demander la réflectance au réseau n'a pas aidé** (E064) [mesuré]. L'erreur sur la réflectance baisse de 40 %, `dev2` et les paires ne gagnent pas assez. Le témoin n'a pas été entraîné, donc l'effet propre reste inconnu.
+- **Faire voter un réseau nettement plus faible n'aide pas** (E067, et E051 avec M3) [mesuré], même s'il répare les objets qui ont donné l'idée. Entre réseaux de même force, la moyenne stabilise sans rien créer (E072). Sur `moka_pot`, elle a fait moins bien que
+  chacun de ses membres.
+- **Un seul réseau, noté une fois, ne prouve pas une recette** (E064, E068) [mesuré]. Reprendre un réseau 6 000 pas avec une loi un peu changée lui a fait perdre 0,14 en S_synth. Une recette refaite d'un seul tenant donne 0,847 là où la première version
+  donnait 0,949, avec les mêmes notes sur les lots larges.
 - **Quand le GPU est partagé avec Blender, un entraînement va deux à trois fois moins vite** et saute des lots faute de mémoire [mesuré]. Rendre et entraîner l'un après l'autre.
+- **Nos progrès sur la synthèse ne passent pas aux vraies photos** (E072) [mesuré]. Sur `moka_pot`, `sneakers` et `lego`, t13 garde 0,600 en moyenne quand trois réseaux récents moyennés tombent à 0,444.

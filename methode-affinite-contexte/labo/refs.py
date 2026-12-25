@@ -49,6 +49,7 @@ if __name__ == "__main__":
     p.add_argument("--regle", default="loin", help="loin, reflet, ou hasard1, hasard2...")
     p.add_argument("--gains", type=Path, help="un facteur par LED du dispositif, appliqué à son intensité calibrée")
     a = p.parse_args()
+    assert a.regle in ("loin", "reflet") or a.regle[:6] == "hasard" and a.regle[6:].isdigit(), a.regle
     i, n = map(int, a.part.split("/"))
     torch.set_num_threads(1 if n > 1 else 8)
     a.sortie.mkdir(parents=True, exist_ok=True)
@@ -83,8 +84,8 @@ if __name__ == "__main__":
                     vues = au_hasard(scene, pose, a.vues, int(a.regle[6:]))
                 else:
                     vues = choisir_vues(scene, pose, a.vues)
-                for rang in a.rangs:
-                    torch.save(cadre(scene, vues[rang], [vues[rang], *(k for k in vues if k != vues[rang])], a.dev), a.sortie / f"{c}__{rang}.pt")
+                for rang in [r for r in a.rangs if r < len(vues)]:
+                    torch.save(cadre(scene, vues[rang], [vues[rang], *(k for k in vues if k != vues[rang])], a.dev) | {"regle": a.regle}, a.sortie / f"{c}__{rang}.pt")
                 torch.cuda.empty_cache()
                 print(c, vues, f"{time.time() - t:.0f} s", flush=True)
     assert GARDE_VERITE.verite_open_count == 0

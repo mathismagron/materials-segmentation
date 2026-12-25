@@ -5,6 +5,7 @@ python -m labo.gpu <sortie> --caches <dossiers> --poids <fichier> --lecture seul
 """
 
 import argparse
+import hashlib
 import json
 import multiprocessing
 import time
@@ -113,6 +114,12 @@ def lire_cadres(res, cs, essais, debut=0, taille_max=COTE, aveugle=False):
     return s
 
 
+def empreinte(poids):
+    """Nombre de pas et somme SHA-256 d'un fichier de poids : un réseau encore à l'entraînement se lit sans erreur."""
+    lu = torch.load(poids, map_location="cpu", weights_only=False)
+    return {"poids": str(poids), "pas": lu.get("pas"), "sha256": hashlib.sha256(Path(poids).read_bytes()).hexdigest()}
+
+
 def charger(poids, dev):
     lu = torch.load(poids, map_location="cpu", weights_only=False)
     lu = lu["membres"][0] if "membres" in lu else lu
@@ -173,6 +180,15 @@ def principal(a):
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     sortie = Path(a.sortie)
     sortie.mkdir(parents=True, exist_ok=True)
+    fichiers = [empreinte(p) for p in [*a.poids.split(","), *([a.appui] if a.appui else [])]]
+    if a.pas_attendus:
+        assert all(f["pas"] == a.pas_attendus for f in fichiers), fichiers
+    reglage = {"poids": fichiers, "lecture": a.lecture, "jeu": a.jeu, "essais": a.essais, "vues": a.vues, "refs": a.refs, "double": a.double, "blanc": a.blanc,
+               "photos": str(a.vues_de or a.traces or a.caches), "decalages": a.decalages}
+    f = sortie / "lecture.json"
+    if f.exists():  # un dossier ne mélange jamais deux réglages : les sorties déjà là ne sont pas refaites
+        assert json.loads(f.read_text()) == json.loads(json.dumps(reglage)), f"{sortie} vient d'un autre réglage"
+    f.write_text(json.dumps(reglage))
     trouver = lambda n: next(Path(d) / f"{n}.npz" for d in a.caches if (Path(d) / f"{n}.npz").exists())
     if a.traces:  # scènes tracées de contrôle, lues à huit vues, avec leurs étiquettes
         noms = [f.stem for f in sorted(Path(a.traces).glob("9*_*.pt"))][:: a.pas]
@@ -254,8 +270,6 @@ def principal(a):
         while attente:
             recolter()
     assert GARDE_VERITE.verite_open_count == 0
-    (sortie / "lecture.json").write_text(json.dumps({"poids": str(a.poids), "appui": a.appui, "lecture": a.lecture, "jeu": a.jeu, "essais": a.essais, "vues": a.vues, "double": a.double, "blanc": a.blanc,
-                                                    "photos": str(a.vues_de or a.traces or a.caches), "decalages": a.decalages}))
     print(len(noms), "cas en", round(time.time() - t0), "s", flush=True)
     if a.traces:
         resumer(sortie)
@@ -291,6 +305,7 @@ if __name__ == "__main__":
     p.add_argument("--appui", help="poids du réseau ordinaire de la lecture `mixte`")
     p.add_argument("--double", default="", help="min : la plus petite log-cote de la lecture et d'une lecture sans la forme. aveugle : cette dernière seule")
     p.add_argument("--blanc", type=lambda x: [float(y) for y in x.split(",")], help="décalage de teinte des reflets, à retirer (E066)")
+    p.add_argument("--pas_attendus", type=int, default=0, help="refuse un réseau qui n'a pas fini ce nombre de pas")
     p.add_argument("--jeu", type=int, default=0)
     p.add_argument("--cas")
     p.add_argument("--lot", default="s")

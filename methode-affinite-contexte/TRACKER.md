@@ -41,10 +41,10 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 - [x] S9. Le simulateur montre-t-il l'échec du réel ? Oui, avec de vrais modèles 3D au lieu de formes simples (E023). Mais l'apprendre
   aide peu le réel (E025, E036).
 - [x] S10. Faut-il un réseau plus gros ? Non à cet horizon : de 3,9 à 62,6 millions de paramètres, même perte à pas égaux (E026).
-- [x] S11. Pourquoi les réseaux qui voient de vrais modèles 3D perdent-ils les cadres fins de `s11` ? Faute de résolution : à 176 cellules, un cadre
-  fait moins de deux jetons. Lire aussi des tuiles à pleine résolution dans le même transformeur les rend (E048, `s11` de 0,16 à 0,6).
-- [ ] S12. Pourquoi les réseaux affinés sur des scènes tracées lisent-ils `moka_pot` moins bien que t13 ? Ni la couleur, ni le blanc des reflets, ni les gains du
-  dôme, ni une consigne physique ne l'expliquent (E063, E064, E066, cycle 5). Une partition commune à sept poses le répare (E069).
+- [ ] S11. Pourquoi les réseaux qui voient de vrais modèles 3D perdent-ils les cadres fins de `s11` ? En partie faute de résolution : à 176 cellules, un cadre
+  fait moins de deux jetons. Lire aussi des tuiles à pleine résolution dans le même transformeur les rend pour M3, L2 et F1 (0,64 à 0,67), mais pas pour R1, de même architecture (-0,02). Lire les tuiles ne suffit donc pas (E048, E068).
+- [ ] S12. Pourquoi les réseaux à couches globales (M3, L2, F1, R1) lisent-ils `moka_pot` moins bien que t13 (0,47 à 0,66 contre 0,90), alors que T1 et T3, affinés sur les mêmes scènes sans ces couches, y font 0,91 avec les photos par reflets ? Ni la couleur, ni le blanc des
+  reflets, ni les gains du dôme ne l'expliquent (E063, E066, cycle 5). Une partition commune à sept poses le répare (E069).
 - [ ] S13. Deux récipients identiques, une matière puis deux : pourquoi plus de la moitié des paires sont-elles ratées, même vues à l'entraînement (E062) ?
 - [x] S5. Les LED de MARTINE s'écartent-elles de leur calibration ? **Réponse changée le 2026-12-25** : oui, sur les objets. Les LED du bas y donnent 8 à 15 % de
   moins que leur calibration, avec le même motif sur `rock`, `lego` et `sneakers`, stable d'une pose à l'autre (E063). Sur la sphère mate, l'écart reste de 1 %, car la
@@ -364,7 +364,7 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 
 ### E015. Entraînement long sur le second compte
 
-- **Cadre** : le propriétaire du projet a autorisé le 2026-12-22 l'usage du compte Modal `xelema`, 10 $ au plus. Cela
+- **Cadre** : le propriétaire du projet a autorisé le 2026-12-22 l'usage du compte Modal `compte-4`, 10 $ au plus. Cela
   lève pour ce compte la règle de départ, qui limitait le travail à un seul compte.
 - **Constat au lancement** : la perte semblait baisser à chaque prolongement (0,345 pour t09, 0,330 pour t10, environ
   0,31 pour t11), et l'erreur sur le bol diminuait (log-cote moyenne de +1,8 puis +1,0). **Corrigé depuis** : ces pertes
@@ -423,7 +423,7 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
   à une pose et son décalage.
 - **À dire avec les chiffres** : ce mode lit 7 poses de référence et leurs voisines, donc plus de 8 vues. Les scores à
   une pose restent donnés à côté, et ce sont eux qui se comparent aux autres méthodes.
-- **Coût** : aucun GPU. PC pour les deux premiers calages, processeurs de `xelemasmurf` ensuite.
+- **Coût** : aucun GPU. PC pour les deux premiers calages, processeurs de `compte-2` ensuite.
 - **Mise au point, sur les sphères et `rock` seulement** (2026-12-23, après l'écriture de la règle) : une vue de face
   pèse plus qu'une vue rasante (carré du cosinus), une cellule vue à plus de 78° par toutes les poses ne peut pas fonder
   un matériau, et deux points jamais vus ensemble se comparent à travers ceux qui leur ressemblent.
@@ -492,7 +492,7 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 - **Règle fixée d'avance** : recalage sur `rock` et les sphères, puis une seule porte complète par candidat, t13
   d'abord, t09 ensuite pour séparer l'effet de la règle de celui du réseau. Adopté selon la règle d'E012. Le mode à
   plusieurs poses est rejugé selon la règle d'E016 avec le réseau retenu.
-- **Calcul** : processeurs du compte Modal `xelemasmurf`, autorisé le 2026-12-23 pour du calcul sans GPU, 5 $ au plus.
+- **Calcul** : processeurs du compte Modal `compte-2`, autorisé le 2026-12-23 pour du calcul sans GPU, 5 $ au plus.
 - **Résultat** (`resultats/t13_aretes.json`, `resultats/t09_aretes.json`) : décalages de 0,5 pour t13 et 1,5 pour t09.
   - t13 : ARI réaliste de 0,777 et mSym de 0,603 (0,772 et 0,576 sans la règle), mais `banc_poses` à 0,737 et 27 K
     exacts (0,745 et 31). `lego` reste à K = 7.
@@ -535,7 +535,7 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 ## Mission du 2026-12-24 : score global S
 
 Cadre donné par le propriétaire du projet. Début à 03:41 le 2026-12-24, 12 heures au plus. Compte Modal
-`methodistovershoot` seul, 28 $ au plus au compteur total du compte (0,16 $ au départ). Pas de Vulcan.
+`compte-3` seul, 28 $ au plus au compteur total du compte (0,16 $ au départ). Pas de Vulcan.
 
 **S** est la moyenne de sept termes, notés à huit essais avec un seul réseau (ou un seul ensemble), une seule lecture et un
 seul calage : ARI de `s09` à `s15` à huit vues, ARI de `banc_poses` sans `s07` (36 cas), ARI de `s07_bol` (7 poses), ARI de
@@ -1430,7 +1430,7 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
 
   Juge continu : la log-cote entre l'intérieur et l'extérieur du bol passe de -1,28 à **+0,98** en moyenne sur sept poses. Sur les scènes tracées de contrôle (117 lectures), l'ARI passe de
   0,761 à 0,792.
-- **Conclusion** : **réfutée** par sa règle, dès la première graine (0,658 pour 0,838 exigés). Les graines 2 ne sont pas payées. T1 apprend bien sa loi et gagne `s02b`, `s01` et `s12`, mais il
+- **Conclusion** : **réfutée** par sa règle, dès la première graine (0,658 pour 0,853 exigés (base d'E049)). Les graines 2 ne sont pas payées. T1 apprend bien sa loi et gagne `s02b`, `s01` et `s12`, mais il
   apprend aussi à excuser tout écart entre l'intérieur et l'extérieur d'un récipient. Cause probable [supposé] : dans une cavité, le vrai transport de lumière crée de grands écarts dans une même
   matière, et la loi ne montrait presque jamais deux matières différentes dedans et dehors (5 % de récipients, 600 scènes). Suite en E050.
 
@@ -1471,12 +1471,13 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
   | M3, cadres et huit vues de référence | | | | | | 0,896 | 0,42 |
 
 - **Conclusion** (corrigée le 2026-12-25 par un vérificateur neuf, qui reproduit tous les chiffres avec son propre code) : **réfutée par sa règle**, qui exigeait 0,02 en S_synth : 0,670 contre 0,676 pour le témoin, avec un bol à 0.
-  Je l'avais d'abord écrite « partielle ». Sur `dev2`, M3 gagne 0,125 sur la version actuelle, intervalle à 95 % par objet de 0,017 à 0,300 (0,046 sans `d02`, de 0,008 à 0,090). L'écart avec son témoin T3 est moins solide : +0,035, de
+  Je l'avais d'abord écrite « partielle ». Sur `dev2`, M3 gagne 0,125 sur t13 en lecture E045, intervalle à 95 % par objet de 0,017 à 0,300 (0,046 sans `d02`, de 0,008 à 0,090). L'écart avec son témoin T3 est moins solide : +0,035, de
   0,001 à 0,093, dont 0,028 par la seule pose 24 de `d02`. Sur 100 scènes tracées neuves : 0,636 contre 0,597 et 0,478 pour t13, écart de 0,033 (de -0,023 à +0,089). M3 trouve aussi moins souvent le bon nombre de matières. **M3 reste la
   meilleure base pour un entraînement long**, c'est tout ce que cet essai permet de dire. Il n'a qu'une graine. T3 et M3 n'ont pas vu tout à fait les mêmes scènes (70 et 80 % de tracé).
   Lire les huit photos comme autant de vues de référence n'ajoute rien : la partie « plusieurs vues » de l'hypothèse est **réfutée**.
 - **Pourquoi le bol se perd** (lu sur des bols d'une seule matière rendus pour E056) : avec nos huit photos, l'extérieur ne montre jamais son reflet. Rien ne dit s'il est de la même matière que l'intérieur, et « même matière » est la
   réponse la plus probable. C'est le choix des photos qui manque, pas le réseau (E055).
+- **Précision** : T3 est noté sur 35 lectures de `dev2`, il manque `d12` pose 77. Sur les lectures communes, l'écart tient (0,902 contre 0,868). Les scènes des deux bras sont presque les mêmes, pas exactement.
 
 ### E049. L'axe du support est faux dans l'extraction
 
@@ -1519,6 +1520,8 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
 - **Conclusion** : **réfutée**. Montrer des récipients à deux matières ne suffit pas. Deux causes mesurées ou plausibles viennent des critiques du cycle 2 : ces bras sont lus « dans le creux », car après une remontée
   du taux la perte ne repasse sous son départ qu'après 3 000 à 8 000 pas (douze journaux relus), et leur rejeu ne contient que 3,6 % de la loi de t13. Suite en E053. La famille « loi tracée, affinage
   court » a deux échecs : elle est fermée sous cette forme.
+- **Correction du 2026-12-25, après E057** : l'hypothèse n'a pas été testée. L'usine fabriquait les formes avec leurs faces à l'envers et n'a jamais posé d'autre matière à l'intérieur d'un récipient. La phrase « montrer des récipients à deux matières ne suffit pas » ne tient donc pas. La troisième clause, elle,
+  est passée : `dev2` version 2 à 0,868 contre 0,778 pour t13. L'idée est reprise en E062.
 
 ### E051. Moyenner des réseaux affinés sur des lois différentes
 
@@ -1529,7 +1532,7 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
   | t13 seul | **0,879** | 0,748 | 0,799 | 0,931 | 0,824 | 0,962 | 0,904 | 0,396 | 0,421 | 0,779 |
   | les trois | 0,788 | 0,742 | **0,856** | 0,915 | 0,417 | 0,962 | 0,828 | 0,487 | 0,731 | **0,813** |
 
-- **Ce que cela change face à E011, E019 et E033** : ces moyennes réunissaient des réseaux de la même loi, ou des poids. Ici les lois diffèrent, et les erreurs aussi. Tout monte sauf le bol.
+- **Ce que cela change face à E011, E019 et E033** : ces moyennes réunissaient des réseaux de la même loi, ou des poids. Ici les lois diffèrent, et les erreurs aussi. Les réalistes, `sneakers`, `lego` et `dev2` montent. Le bol, le banc et `moka_pot` baissent.
 - **Critère fixé maintenant, avant T3 et M3** : la moyenne de t13, S1 et des deux nouveaux réseaux tracés est candidate si S_synth dépasse 0,879 **et** `dev2` dépasse 0,799. Sinon elle est réfutée. Une seule
   composition est notée.
 - **Résultat** (t13, S1, T3 et M3, photos choisies par reflet, note 53) : S_synth 0,802 (réalistes 0,867, banc 0,927, bol 0,416, témoins 1,000), `dev2` version 2 à 0,883.
@@ -1557,6 +1560,7 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
 - **Réfutée si** : à 10 000 pas, S_synth en lecture E045 reste sous 0,879, ou `dev2` version 2 ne dépasse pas t13 de 0,02, ou la log-cote moyenne du bol reste au-dessus de -1,0. Si l'un seul des deux scores passe, le résultat
   compte comme partiel et le réseau entre dans la moyenne d'E051.
 - **Budget** : 3 à 4 h de GPU.
+- **Statut : arrêtée au pas 4 100 le 2026-12-25 à 03:33**, non jugée. L'usine avait ses faces à l'envers (E057) et la lecture au pas 3 000 donnait encore +3,5 sur le bol. Reprise en E062 avec la loi réparée.
 
 ### E054. Lire 24 photos au lieu de 8, à côté de S
 
@@ -1599,7 +1603,7 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
   clauses passent (+0,044 et +0,059), mais deux cas portent tout le gain, le bol pose 50 et `s04` pose 20, et l'agent qui a conçu la règle les avait regardés avant de l'écrire. En tirant les objets avec remise, l'écart va de -0,005 à +0,086.
   Ce banc ne peut donc pas trancher. **Épreuve neuve en E058** : `dev2` avec plus de poses, et la validation. Ce qui est établi : entre deux tirages de huit photos au hasard, S_synth varie de 0,038, soit plus que la plupart des « gains » de
   cette branche.
-- **Avec les réseaux affinés**, le bol remonte en partie : S1 de 0,279 à 0,696, T1 de 0,138 à 0,418. M3 le réunit toujours (voir E057).
+- **Avec les réseaux affinés**, le bol remonte en partie : S1 de 0,279 à 0,696, T1 de 0,138 à 0,418. T3 et M3 le réunissent toujours (voir E057).
 
 ### E056. Spécialiser le réseau sur la géométrie des objets à segmenter
 
@@ -1609,7 +1613,7 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
   Ici tout le réseau s'affine, sur 150 rendus de Cycles par objet, avec les vraies poses.
 - **Garde-fous** : ni photo ni étiquette de l'objet n'est lue. Les pièces du fichier 3D ne guident aucun découpage, car dans nos scènes de synthèse elles suivent la vérité : seulement des zones au hasard, des cavités et des arêtes vives.
 - **Essai** : `s07_bol`, `s11`, `d05` et `d12`, 600 scènes, recette de T1 (départ t13, 3 000 pas). Témoin déjà payé : T1, 599 scènes d'autres objets.
-- **Protocole revu le 2026-12-25 à 07:05, avant l'entraînement** : depuis L2 et non t13, puisque L2 est meilleur partout. Le témoin devient L2 lui-même, dans la même lecture (`cadres`, décalage 0,5). 3 000 pas à 1,5e-4, 80 % de scènes des quatre objets (589), 10 % du
+- **Protocole revu le 2026-12-25 à 06:59 (commit `8f9459a`), avant l'entraînement** : depuis L2 et non t13, puisque L2 est meilleur sur `dev2`, les réalistes et les récipients. Le témoin devient L2 lui-même, dans la même lecture (`cadres`, décalage 0,5). 3 000 pas à 1,5e-4, 80 % de scènes des quatre objets (589), 10 % du
   simulateur, 10 % de la loi de t13.
 - **Réfutée si** : sur 30 habillages gardés à part par objet (95000 à 95119), le gain sur L2 reste sous 0,08 d'ARI, ou si les vraies images des quatre objets ne gagnent pas 0,05 en moyenne sur L2.
 - **Budget** : 1 h de GPU.
@@ -1643,9 +1647,9 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
 
 - **Conclusion : réfutée.** La règle des reflets ne dépasse la moyenne des trois autres que de 0,002 avec L2 et de 0,001 avec t13. Sur `dev2`, L2 est presque insensible au choix des photos (0,007 d'écart entre quatre
   choix, contre 0,030 pour t13).
-- **Mais pas sur le banc** (note 64, L2 avec les photos les plus éloignées) : S_synth **0,757** au lieu de 0,949, bol 0,283 (deux poses sur sept), `moka_pot` 0,221, `sneakers` 0,148, `lego` 0,347. Réalistes 0,880, inchangés. Le bol et les trois vrais objets dépendent donc
+- **Mais pas sur le banc** (note 64, L2 avec les photos les plus éloignées) : S_synth **0,757** au lieu de 0,949 (0,915 sans le bol), bol 0,283 (deux poses sur sept), `moka_pot` 0,221, `sneakers` 0,148, `lego` 0,347. Réalistes 0,880, inchangés. Le bol et les trois vrais objets dépendent donc
   encore du choix. J'avais d'abord écrit ici que la règle ne comptait plus : c'était faux, `dev2` n'a ni récipient à deux matières ni vraie photo.
-- **Ce qu'on en tire** : sur le banc, la règle des reflets ne fait moins bien que la règle habituelle pour aucun des cinq réseaux lus avec les deux (t13 +0,044, S1 +0,139, T1 +0,072, M3 +0,026, L2 +0,192), et elle fait jeu égal sur `dev2`. Elle ne tient pas les seuils fixés d'avance, donc
+- **Ce qu'on en tire** : sur le banc, la règle des reflets ne fait moins bien que la règle habituelle pour aucun des sept réseaux lus avec les deux (t13 +0,044, S1 +0,139, T1 +0,072, T3 +0,031, M3 +0,026, L2 +0,192, R1 +0,125), et elle fait jeu égal sur `dev2`. Elle ne tient pas les seuils fixés d'avance, donc
   elle n'est pas un gain établi. À trancher sur la validation, une fois, avec le réseau final.
 - **Mélanger les deux jeux de photos n'aide pas** (L2, aux appuis, sans GPU) : habituelles 0,757, reflets 0,950, moyenne des log-cotes 0,845, plus petite des deux 0,940, plus grande 0,770. Une photo qui montre le reflet vaut mieux que deux jeux mêlés.
 - **Effondrement à signaler** : L2 lit mal `moka_pot` avec les photos habituelles, là où t13 reste à 0,904. Les vraies photos sont devenues le point faible du réseau.
@@ -1674,6 +1678,7 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
 - **Budget** : 45 minutes.
 
 - **Résultat** (45 minutes, 6 800 pas) : sur 30 des 60 scènes de contrôle, **0,195** d'ARI au meilleur des deux poids de la preuve, contre 0,498 pour Z1 sur les 60. K juste 0,07, homogènes entiers 0,17.
+- **Écarts au protocole** : 30 scènes au lieu de 60, et poids de la preuve choisi sur le juge, ce qui avantage la méthode. Elle perd quand même de 0,30.
 - **Ce qui marche** : l'encodeur prédit bien mieux une mesure quand on lui montre des points de la même matière (coût de 0,17 contre 0,39 sans exemple). L'idée physique tient.
 - **Ce qui casse** : une matière varie d'un endroit à l'autre (usure, cavité, relief), et la description la plus courte coupe chaque variation en matières (cinq à sept groupes pour deux). C'est le cas du bois du socle (Q15), que la perte par paires apprend et que la longueur de code ignore. La recherche du
   partage prend aussi 25 s par scène sur GPU.
@@ -1691,7 +1696,7 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
 
 - **Résultat, première partie** : décalage choisi sur les scènes tracées, 1,0 (0,613 contre 0,600 à 0,5, et 0,636 pour la lecture simple). Au décalage 1,0, note 56 : S_synth 0,939, S 0,798, réalistes 0,849, banc 0,924, bol 0,983, témoins 1,000, `moka`
   0,696, `sneakers` 0,304, `lego` 0,827. `dev2` 0,905 (0,903 en lecture simple). Toutes les clauses passent.
-- **Clause ajoutée le 2026-12-25 à 03:50, après cette note et avant toute lecture de récipients homogènes** : un critique neuf montre, sur trois bols rendus par lui, que la double lecture coupe aussi un bol d'**une seule** matière. Le banc ne peut pas le voir : ses 26
+- **Clause ajoutée le 2026-12-25 à 03:45 (commit `de2ad27`), après cette note et avant toute lecture de récipients homogènes** : un critique neuf montre, sur trois bols rendus par lui, que la double lecture coupe aussi un bol d'**une seule** matière. Le banc ne peut pas le voir : ses 26
   témoins homogènes ne contiennent aucun récipient, et son seul récipient a deux matières. Une règle qui coupe toute cavité y gagnerait 0,23 sans rien comprendre. Épreuve : les bols habillés gardés à part pour E056 (95000 à 95029). **Rejetée si** la double lecture
   coupe plus de 10 % des récipients homogènes de plus que la lecture simple.
 - **Première lecture, bols habillés d'E056** (décalage 1,0, neuf lectures de trois bols homogènes, trop peu pour conclure) : lecture simple de M3 9 sur 9 entiers, double 8 sur 9, t13 (E045, 0,5) 6 sur 9. Sur les 97 lectures de bols à plusieurs matières : M3 simple
@@ -1712,7 +1717,7 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
   - la comparaison qui a fixé le décalage ne portait pas sur les mêmes scènes (100 en lecture simple, 176 en double, le dossier avait grossi). Sur les 59 lectures communes, la double lecture perd 0,041 et le meilleur décalage devient 0,5
   - avec les photos habituelles, les réalistes passent de 0,832 à 0,736 (tout vient de `s11`). La clause en permettait 0,03
   - le 0,939 dépend des photos par reflets, une règle qu'E055 déclare réfutée
-- **Conclusion : réfutée comme progrès de méthode.** C'est au mieux une réparation propre à `s07_bol`. M3 en lecture simple reste la référence. On ne cite plus 0,939 sans le score sans bol (0,918 contre 0,922 en lecture simple).
+- **Conclusion : réfutée comme progrès de méthode.** C'est au mieux une réparation propre à `s07_bol`. M3 en lecture simple reste la référence. On ne cite plus 0,939 sans le score sans bol (0,924 contre 0,928 en lecture simple).
 
 ### E062. L2 : la loi réparée, avec des jumeaux de récipients
 
@@ -1726,15 +1731,15 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
 - **Réfutée si** : la part de paires justes ne dépasse pas de 0,10 le meilleur témoin, ou le bol reste sous 0,90, ou `dev2` tombe sous 0,893, ou les réalistes sous 0,82.
 - **Budget** : 2 h de GPU, plus les rendus.
 
-- **Résultat** (décalage 0,5, choisi sur les 88 scènes de contrôle : 0,629, **0,651**, 0,646, 0,625 pour 0, 0,5, 1,0 et 1,5 ; M3 0,642, 0,654, 0,653, 0,678) :
+- **Résultat** (décalage 0,5, choisi sur les 88 scènes de contrôle : 0,629, **0,651**, 0,646, 0,625 pour 0, 0,5, 1,0 et 1,5. Pour M3 : 0,642, 0,654, 0,653, 0,678) :
 
   | Lecture simple, photos par reflets | S_synth | sans bol | réalistes | banc | bol | témoins | `moka` | `sneakers` | `lego` | `dev2` |
   |---|---|---|---|---|---|---|---|---|---|---|
-  | t13, E045 | 0,923 | 0,909 | 0,808 | 0,920 | 0,965 | 1,000 | 0,898 | 0,413 | 0,489 | 0,778 |
+  | t13, E045 | 0,923 | 0,910 | 0,808 | 0,920 | 0,965 | 1,000 | 0,898 | 0,413 | 0,489 | 0,778 |
   | M3 | 0,696 | 0,928 | 0,851 | 0,933 | 0 | 1,000 | 0,655 | 0,435 | 0,299 | 0,903 |
   | **L2** | **0,949** | **0,937** | **0,885** | 0,926 | **0,987** | 1,000 | 0,608 | 0,294 | 0,965 | **0,915** |
 
-  Le bol se sépare aux sept poses **sans** la double lecture, avec une log-cote de -1,1 à -2,1 (M3 : +0,9 à +3,6).
+  Le bol se sépare aux sept poses **sans** la double lecture, avec une log-cote de -1,1 à -2,1 (M3 : +0,9 à +3,6). M3 est lu ici à 0,5 et non au décalage que lui donne la règle (1,5). À 1,5 il fait 0,678 sur les 88 scènes, plus que L2, et 0,880 sur `dev2`, moins que L2.
 - **Paires de récipients** (décalage 0,5) :
 
   | | L2 | M3 | écart |
@@ -1742,18 +1747,18 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
   | neuves, 103 lectures : homogène entier, ARI à deux matières, paires justes | 0,93, 0,58, **0,42** | 0,87, 0,47, 0,36 | +0,06 |
   | apprises par L2, 97 lectures | 0,99, 0,63, **0,46** | 0,89, 0,39, 0,27 | +0,19 |
 
-- **Conclusion** : la première clause échoue (+0,06 de paires justes pour 0,10 demandés), les trois autres passent. **Réfutée par sa règle, mais L2 devient le réseau de référence** : il est le meilleur sur les réalistes, le bol et `dev2` à la fois. Ce n'est qu'une graine.
+- **Conclusion** : la première clause échoue (+0,06 de paires justes pour 0,10 demandés), les trois autres passent. **Réfutée par sa règle, mais L2 devient le réseau de référence** : il est le meilleur sur les réalistes, le bol et `dev2` à la fois. **Tout cela vaut avec les photos par reflets, une règle qu'E055 et E058 déclarent réfutée. Avec les photos habituelles, L2 tombe à 0,757, sous t13 (0,879), et ne sépare le bol qu'à deux poses sur sept (E058).** Ce n'est qu'une graine.
   `moka_pot` et `sneakers` restent sous t13.
 - **Par cœur ou preuve absente ?** L'avance de L2 sur ses propres paires dépasse celle sur les paires neuves de 0,13, sous le seuil de 0,20 : il y a un peu de par cœur, mais L2 rate aussi plus de la moitié des paires qu'il a vues. Sur 203 récipients, l'ARI suit mal l'écart vrai
   des matières (rang 0,16), un peu mieux l'écart mesuré dans les canaux (0,46 quand il est sous 0,3, 0,73 au-dessus de 0,6). La sonde linéaire ne trouve aucun étage du réseau où la réflectance s'efface.
-- **À corriger dans E057** : le bol n'était donc pas perdu faute de photos.
+- **Pour E057, les deux causes comptent** : une loi réparée ne suffit pas. Avec les photos habituelles, L2 perd encore cinq poses sur sept (log-cote moyenne de +0,66, contre -1,52 avec les reflets). J'avais d'abord écrit ici que le bol n'était pas perdu faute de photos, c'était faux.
 - **Contrôle par un agent neuf** (son propre code, 20 000 tirages d'objets) : tous les chiffres sont exacts, aucune fuite de vérité, ni dans la lecture ni dans l'entraînement. Mais il corrige ce qu'on peut en dire :
 
   | Écart, intervalle à 95 % | L2 - t13 | L2 - M3 |
   |---|---|---|
   | S_synth sans bol | +0,027 (-0,002 à +0,076) | +0,009 (-0,020 à +0,049) |
   | `dev2` | **+0,136 (+0,029 à +0,309)** | +0,011 (-0,003 à +0,028) |
-  | paires justes | **+0,255 (+0,140 à +0,378)** | +0,058 (-0,010 à +0,136) |
+  | paires justes, 47 lectures communes aux trois | **+0,255 (+0,140 à +0,378)** | +0,058 (-0,010 à +0,136) |
   | 88 scènes de contrôle | pas lu | -0,003 (-0,058 à +0,046) |
 
   - **Ce qui est établi** : L2 répare le bol de M3 sans perte mesurable ailleurs en synthèse, et dépasse t13 sur `dev2` et sur les récipients.
@@ -1771,10 +1776,9 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
 - **Résultat** (décalage 0,5, sans puis avec les gains) : t13 0,600 puis 0,600 (`moka` 0,898 à 0,927, `lego` 0,489 à 0,448, `sneakers` 0,413 à 0,424). M3 0,463 puis 0,348 (`moka` 0,655 à 0,585, `lego` 0,299 à 0,171, `sneakers` 0,435 à 0,289).
 - **Conclusion : réfutée.** L'écart du dôme existe, sa correction baisse le résidu photométrique, mais elle n'aide aucune lecture. Elle n'entre pas dans la méthode. Le motif lisse reste dans la loi tracée, où il ne coûte rien.
 
-### Règle de calage, écrite le 2026-12-25 à 06:15, valable pour toute lecture à partir de L2
+### Règle de calage, écrite le 2026-12-25 à 06:07 (commit `982aa29`), valable pour toute lecture à partir de L2
 
-Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une fois**, avant toute lecture de `dev2` ou du banc : celui de 0, 0,5, 1,0 ou 1,5 qui donne la meilleure moyenne d'ARI sur 88 scènes tracées de contrôle (une vue chacune, liste fixe,
-`runs/ovh/jum_liens.py`, vrais modèles jamais vus). À égalité à 0,005 près, on garde 0,5. Le bol compte désormais par paires : S_synth est toujours donné avec le score sans bol et la part de paires de récipients justes.
+Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une fois**, avant toute lecture de `dev2` ou du banc : celui de 0, 0,5, 1,0 ou 1,5 qui donne la meilleure moyenne d'ARI sur 88 scènes tracées de contrôle (numéros 90300 à 90399 du second dossier de scènes tracées, 88 présentes, une vue chacune, la première, vrais modèles jamais vus). À égalité à 0,005 près, on garde 0,5. Le bol compte désormais par paires : S_synth est toujours donné avec le score sans bol et la part de paires de récipients justes.
 
 ### E064. Demander au réseau la réflectance de chaque cellule, en plus de « même matière ou non »
 
@@ -1799,8 +1803,8 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
   | `moka`, `sneakers`, `lego` | 0,608, 0,294, 0,965 | 0,469, 0,131, 0,365 |
 
   L'erreur sur la réflectance baisse de 0,43 à 0,25 pendant l'entraînement : la consigne s'apprend, mais elle ne change pas le partage.
-- **Conclusion : arrêtée.** F1 ne bat L2 ni sur `dev2` (+0,01 demandé) ni sur les paires (+0,07 pour 0,10). W1 ne changerait aucune décision, il est annulé. La consigne physique n'entre pas dans E068. La teinte permutée et l'erreur de blanc, elles, n'ont pas protégé `moka_pot`.
-- **Leçon** : 6 000 pas de plus depuis L2 ont fait perdre trois poses du bol et 0,07 aux réalistes. Le 0,949 de L2 est donc en partie un tirage heureux, et un seul réseau ne vaut pas preuve.
+- **Conclusion : arrêtée, faute de gain sur L2** : `dev2` (+0,01 demandé) et les paires (+0,07 pour 0,10). W1 est annulé, donc **l'effet propre de la consigne n'est pas mesuré** : F1 change aussi la teinte permutée et l'erreur de blanc. La consigne physique n'entre pas dans E068. S_synth sans bol : 0,898.
+- **Leçon** : F1, qui part de L2 avec 6 000 pas de plus et trois changements de loi, perd trois poses du bol et `s09` (0,96 à 0,51). Le 0,949 de L2 est en partie un tirage heureux, et un seul réseau ne vaut pas preuve.
 
 ### E065. Un petit groupe doit apporter plus de preuves pour rester seul
 
@@ -1808,7 +1812,7 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
 - **Méthode** (`labo/pyramide.py`, `reunir_petits`) : après la décision, un groupe de moins de 5 % rejoint celui qui fait le plus baisser la variation d'information attendue. Seuil fixé par l'agent sur 68 scènes simulées, jamais réglé ensuite.
 - **Statut** : nettoyage des cartes, pas un progrès de segmentation. Jugé sur L2.
 - **Réfutée si** : sur `dev2`, K juste ne gagne pas 3 lectures sur 36, ou l'ARI perd plus de 0,003, ou plus d'une vraie petite matière se perd. Ou si l'ARI des scènes tracées baisse de plus d'une erreur type, ou si `s02b` perd sa tache.
-- **Résultat avec L2** : sur `dev2`, K juste passe de 0,36 à 0,56 (7 lectures gagnées sur 36), ARI inchangé (0,915). Avec M3, 0,39 à 0,53 et 0,903 à 0,910. Sur le banc (note 62), S_synth passe de 0,949 à 0,944 : `s02b` perd sa tache de 0,36 % à la pose 0.
+- **Résultat avec L2** : sur `dev2`, K juste passe de 0,36 à 0,56 (7 lectures gagnées sur 36), ARI inchangé (0,915). Avec M3, 0,39 à 0,53 et 0,903 à 0,910. Sur le banc (note 62), S_synth passe de 0,949 à 0,944 (0,930 sans le bol) : `s02b` perd sa tache de 0,36 % à la pose 0.
 - **Conclusion : réfutée par sa dernière clause**, à une pose sur sept. La règle n'entre pas dans la lecture par défaut. Elle reste une option utile pour montrer des cartes plus propres.
 
 ### E066. Le blanc des reflets de MARTINE
@@ -1832,7 +1836,7 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
 - **Réfutée si** : `dev2` passe sous 0,905 (L2 : 0,915), ou les 88 scènes perdent plus de 0,01 (0,651), ou un témoin homogène de plus se coupe, ou l'accord sans vérité reste sous 0,65.
 - **À savoir** : l'idée vient d'un essai fait après coup sur le banc. Seuls `dev2` et les 88 scènes la jugent.
 
-- **Résultat** (décalage 0,5, lecture `mixte`) : 88 scènes de contrôle 0,610 contre 0,651 pour L2 seul (-0,041, erreur type 0,020). `dev2` 0,903 contre 0,915 (`d04` 0,87 à 0,79, `d10` 0,96 à 0,86).
+- **Résultat** (lecture `mixte`, 0,608, 0,610, 0,620, 0,622 sur les 88 scènes) : la règle donnerait le décalage 1,5, à 0,029 sous L2 (erreur type 0,023). À 0,5, l'écart est de -0,041. `dev2` 0,903 à 0,5 et 0,884 à 1,0, contre 0,915 pour L2 (`d04` 0,87 à 0,79, `d10` 0,96 à 0,86). Il n'a pas été noté à 1,5.
 - **Conclusion : réfutée** par ses deux premières clauses. Le reste (paires, banc) n'a pas été lu. Le gain n'existait que sur les objets qui avaient donné l'idée. E051 l'annonçait : un réseau plus faible dilue le meilleur. t13 n'entre pas dans la version finale.
 
 ### E068. La recette finale, d'un seul tenant, sur deux graines
@@ -1860,8 +1864,11 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
   | S_synth, photos habituelles (note 70) | 0,757 | 0,722 |
   | `moka`, `sneakers`, `lego` (reflets) | 0,608, 0,294, 0,965 | 0,530, 0,103, 0,869 |
 
-  Les trois juges larges montent un peu, le banc descend : `s11` tombe de 0,65 à -0,02, `s09` de 0,96 à 0,60, le bol perd deux poses. **R1 échoue sur la clause du bol** (0,90 demandé). S_synth est fait de quelques cas qui basculent : c'est un mauvais juge entre deux graines.
-- **Amendement, écrit le 2026-12-25 à 13:15, avant toute lecture de R2** : une troisième graine R3 (43) s'ajoute après le témoin, si elle finit avant 23:00. La version finale est alors la moyenne des log-cotes de **toutes** les graines de R, sans choix. Les clauses ne changent pas. Raison : l'écart entre L2
+  `dev2` ne bouge pas. Les 88 scènes gagnent 0,030 (erreur type 0,021, et elles ont servi à choisir le décalage), les paires 0,06. Aucun de ces écarts n'est établi. Le banc descend : `s11` tombe de 0,65 à -0,02, `s09` de 0,96 à 0,60, le bol perd deux poses. Sans le bol,
+  S_synth vaut 0,894 (0,870 avec les photos habituelles), sous L2 (0,937), M3 (0,928) et t13 (0,910).
+- **Conséquence, écrite avant la lecture de R2** : R1 garde le bol à 0,705 et non à 0,90. **Par la règle écrite avant le premier pas, la recette n'est donc plus défendue, quel que soit le résultat de R2, de R3 et de V.** Sur le score principal de la mission, R1 reste sous t13 avec les deux choix de
+  photos (0,847 contre 0,923, 0,722 contre 0,879). Elle ne le dépasse que sur `dev2` et sur les récipients. La version finale va quand même à la validation et au verdict, pour mesurer, pas pour être adoptée d'office.
+- **Amendement, écrit avant toute lecture de R2 (commit `d7b49fb`, 2026-12-25 à 13:05)** : une troisième graine R3 (43) s'ajoute après le témoin, si elle finit avant 23:00. La version finale est alors la moyenne des log-cotes de **toutes** les graines de R, sans choix. Les clauses ne changent pas. Raison : l'écart entre L2
   et R1 sur des cas isolés demande plus de votants, pas un meilleur votant.
 
 ### E069. Une seule partition de la surface (palier 3D du socle)
@@ -1871,13 +1878,14 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
 
 - **Méthode** (`labo/surface.py`) : la lecture se fait à chaque pose (`labo.gpu --garder`). 3 000 points tirés sur la surface, log-cote de deux points moyennée sur les vues qui voient les deux, lecture entière seule, une partition, puis vote des régions de chaque pose. Aucun entraînement, aucune
   vérité lue. Le décalage reste 0,5.
-- **Premier essai, avec L2** (photos par reflets, huit poses par scène de `dev2` dont sept jamais lues, sept poses pour les autres) :
+- **Premier essai, avec L2** (photos par reflets, huit poses par scène de `dev2` dont six jamais lues, sept poses pour les autres) :
 
   | Objet | poses | chaque pose seule | une seule surface |
   |---|---|---|---|
   | **`dev2`, 12 scènes** | 96 | 0,889 | **0,917** |
   | `d12` (trois terres noires) | 8 | 0,793 | 0,929 |
   | `d02` (théière d'une matière) | 8 | 0,875 | 1,000 |
+  | `d01` (masque d'une matière) | 8 | 0,625 | 0,750 |
   | `d09` (radio) | 8 | 0,910 | 0,814 |
   | `moka_pot` | 7 | 0,608 (pire pose -0,08) | **0,925** (pire pose 0,83) |
   | `lego` | 7 | 0,595 | 0,465 |
@@ -1885,24 +1893,29 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
   | `s01`, `s02b`, `s02c`, `s03` | 28 | 0,927 | 0,928 |
 
 - **Lecture** : le consensus répare les poses isolées et donne les mêmes numéros de matière à toutes les vues. Il grave aussi l'erreur quand la majorité se trompe (`d09`, `lego`). Il trouve en général trop de matières (huit pour cinq sur `d08` et `d09`). À refaire avec le réseau final.
+- **Réserves, après relecture** : aucun critère n'était écrit d'avance. Sur les 12 objets, l'écart de `dev2` va de -0,008 à +0,066, et tombe à +0,008 sans `d02` ni `d12`. K juste baisse (0,42 à 0,36). Sur huit poses au lieu de trois, L2 passe de 0,927 à 0,889, surtout parce qu'il coupe `d01` trois fois. t13 n'a
+  pas été lu de la même façon, alors qu'il fait déjà 0,898 sur `moka_pot` pose par pose : il manque comme témoin. `sneakers` n'a pas été fait.
+- **Suite, critère écrit avant** : version finale et t13 (E045), mêmes poses et mêmes photos. La surface est défendue si la finale dépasse t13 en surface de 0,03 sur `dev2` par objet, ne passe pas sous lui sur `moka_pot`, et si K juste ne baisse pas. À huit photos strictes, la famille est fermée (E048).
 
-### E070. Validation, 42 cas, une seule fois (protocole écrit le 2026-12-25 à 09:45)
+### E070. Validation, 42 cas, une seule fois (protocole écrit le 2026-12-25 à 09:28, commit `0d09687`)
 
 - **Lot** : `s09` à `s15` à six autres poses, jamais lues par la mission. Aucune des quatre candidates permises n'a été consommée jusqu'ici.
-- **Candidate 1** : la version finale d'E068 (moyenne des log-cotes de R1 et R2, lecture `cadres` simple), avec les photos habituelles. **Candidate 2** : la même, avec les photos par reflets. Témoin, dans la même séance : la version actuelle (t13, lecture entière) et t13 en E045, photos
+- **Candidate 1** : la version finale d'E068 (moyenne des log-cotes de toutes les graines de R finies avant 23:00, lecture `cadres` simple), avec les photos habituelles. **Candidate 2** : la même, avec les photos par reflets. Témoin, dans la même séance : la version actuelle (t13, lecture entière) et t13 en E045, photos
   habituelles.
-- **Règle** : la règle des reflets est retenue pour la version finale si elle ne perd pas plus de 0,005 sur la validation. Ses gains sur le bol et les vraies photos sont connus (E055, E058), il faut seulement qu'elle ne coûte rien ailleurs. Sinon on garde les photos habituelles.
+- **Règle** : la règle des reflets est retenue pour la version finale si elle ne perd pas plus de 0,005 sur la validation. Cette règle a échoué à ses deux critères (E055, E058). Elle répare surtout le bol, `s04` à la pose 20, et `moka_pot` pour certains réseaux. Si elle est retenue, c'est un choix de prudence, pas un gain établi. Sinon on garde les photos habituelles. Le seuil de 0,005 couvre l'écart entre deux jeux de symétries.
 - **La version finale est défendue si** elle dépasse la version actuelle de 0,03 sur ces 42 cas. Sinon le verdict gelé se note quand même, et le bilan dit que l'avance ne tient pas sur la validation.
-- **Réserve** : mêmes objets que le terme « réalistes » du banc, d'autres poses. Ce ne sont pas des objets neufs.
+- **Réserve** : mêmes objets que le terme « réalistes » du banc, d'autres poses. Ce ne sont pas des objets neufs. Ce lot a déjà été noté par une mission précédente, avec l'ancienne extraction : 0,790 pour t09, 0,795 pour t13.
 
-### E071. Verdict gelé 2, une seule fois (protocole écrit le 2026-12-25 à 09:45)
+### E071. Verdict gelé 2, une seule fois (protocole écrit le 2026-12-25 à 09:28, commit `0d09687`)
 
 - **Lot** : `w01` à `w08`, poses de référence 0, 24 et 77, soit 24 cas. Huit poses rendues par scène, donc les mêmes huit photos pour toutes les versions : le choix des photos ne joue pas. Ni moi ni les agents de recherche n'avons ouvert ces scènes ni leur code. Leur agent les extrait, les lit et les
   note.
 - **Trois versions, fixées ici** : (1) t09 avec la lecture de sa publication, (2) la version actuelle, t13 avec la lecture entière en deux temps au décalage 0,5, (3) la version finale d'E068, au décalage que la règle de calage lui donne. Aucune autre.
 - **Note** : moyenne des ARI par cas, au pixel. Un cas homogène vaut 1 si K = 1, 0 sinon. On donne aussi le nombre de K exacts, le détail par scène et l'intervalle par tirage de scènes.
 - **Avant la note** : empreintes des vérités vérifiées contre `verdict2/empreintes.json`, poids figés et leurs sommes SHA-256 écrites ici.
-- **Cible** : la version finale au moins égale à la version actuelle. Avec huit scènes, un écart sous 0,05 ne voudra rien dire.
+- **Trois issues, écrites avant la lecture de R2** : *avance* si l'intervalle à 95 % de l'écart, par tirage de scènes, exclut zéro en faveur de la finale, *recul* s'il l'exclut dans l'autre sens, *égalité* sinon. Avec huit scènes, l'égalité est l'issue la plus probable.
+- **Portée** : ce sont des rendus de Cycles. Le verdict ne juge que la synthèse, pas les vraies photos, où la version finale est la plus faible. La version actuelle est lue à une seule taille, la finale avec des tuiles : une part de l'écart vient de la lecture (0,026 pour t13 sur le banc).
+- **À vérifier par leur agent avant la note** : aucun modèle 3D de `w01` à `w08` n'est dans les scènes d'entraînement.
 
 ### E072. Moyenner des réseaux de même force
 
@@ -1917,12 +1930,24 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
   | `dev2` | 0,915 | 0,910 | 0,917 | **0,921** |
   | paires de récipients justes | 0,42 | 0,49 | 0,48 | **0,50** |
   | S_synth, photos par reflets | **0,949** | 0,813 | 0,847 | 0,868 |
+  | S_synth sans bol | **0,937** | 0,898 | 0,894 | 0,922 |
   | réalistes | **0,885** | 0,818 | 0,757 | 0,831 |
   | bol | **0,987** | 0,560 | 0,705 | 0,703 |
   | témoins | 1,000 | 0,962 | 1,000 | 1,000 |
+  | `moka` (t13 : 0,898) | **0,608** | 0,469 | 0,530 | **0,382** |
+  | `sneakers` (t13 : 0,413) | **0,294** | 0,131 | 0,103 | 0,081 |
+  | `lego` (t13 : 0,489) | **0,965** | 0,365 | 0,869 | 0,868 |
 
-- **Conclusion : réfutée, de 0,002** (0,868 pour 0,870 demandés). La moyenne est la meilleure ou la seconde sur les trois juges larges, et ordinaire sur le banc. Elle stabilise, elle ne crée rien. La règle d'E068 ne change pas : elle dit de moyenner toutes les graines parce que c'est honnête, pas parce que
-  c'est un gain.
+- **Conclusion : réfutée, de 0,002** (0,868 pour 0,870 demandés), un écart qui ne veut rien dire : passer du décalage 1,0 à 0,5 déplace le bol de 0,703 à 0,843, soit 0,035 en S_synth. La moyenne est la meilleure ou la seconde sur les trois juges larges, et ordinaire sur le banc. Elle stabilise, elle
+  ne crée rien. La règle d'E068 ne change pas : elle dit de moyenner toutes les graines parce que c'est honnête, pas parce que c'est un gain.
+- **Le point le plus grave** : sur `moka_pot`, la moyenne fait **moins bien que chacun de ses trois réseaux**, avec quatre poses sur sept sous 0,5, contre aucune pour t13. Sur les trois vrais objets, par reflets : t13 0,600, L2 0,622, R1 0,501, moyenne 0,444.
+- **Voter les partitions au lieu de moyenner les log-cotes** (proposé au cycle 6, jeté par un critique) : 0,672 contre 0,670 sur les 88 scènes, 0,926 contre 0,921 sur `dev2`, même part de paires justes. Dans le bruit. La règle de la version finale ne change pas après avoir vu le banc.
+
+### E073. Un panneau de vraies photos (critère écrit avant la lecture de R2)
+
+- **Question** : la version finale vaut-elle t13 sur de vraies photos ? S_synth, `dev2`, la validation et le verdict n'en contiennent presque aucune.
+- **Essai** : t13 en E045 et la version finale, photos par reflets, mêmes photos pour les deux. `moka_pot` et `lego` aux sept poses, `sneakers` aux sept poses, `rock` à quatre poses. Note : moyenne des ARI par objet.
+- **Règle** : si la finale est sous t13 de plus de 0,05 en moyenne sur `moka_pot`, `lego` et `sneakers`, le bilan dit que **t13 reste la version conseillée sur de vraies photos**. Les annotations sont imparfaites, donc ce panneau conseille, il n'adopte pas.
 
 ## Pièges relevés
 
@@ -1983,10 +2008,10 @@ comparaison à armes égales demande des scènes neuves.
 
 | Compte Modal | Usage | Dépense | Plafond |
 |---|---|---|---|
-| `xelemasmurf2` | E001 à E012, GPU et CPU | 27,56 $ | 28 $ |
-| `xelema` | E015 et E017, GPU | 9,94 $ | 10 $ |
-| `xelemasmurf` | E016 à E019, processeur seulement | 2,24 $ | 5 $ |
-| `methodistovershoot` | E020 à E037, GPU et processeur | 25,65 $ au compteur du compte, dont 0,83 $ d'un autre projet | 28 $ |
+| `compte-1` | E001 à E012, GPU et CPU | 27,56 $ | 28 $ |
+| `compte-4` | E015 et E017, GPU | 9,94 $ | 10 $ |
+| `compte-2` | E016 à E019, processeur seulement | 2,24 $ | 5 $ |
+| `compte-3` | E020 à E037, GPU et processeur | 25,65 $ au compteur du compte, dont 0,83 $ d'un autre projet | 28 $ |
 
 Relevés par `modal billing summary`. Les deux derniers comptes ont été autorisés par le propriétaire du projet les
 2026-12-22 et 2026-12-23. Environ 1 $ perdu sur le premier (estimé d'après les durées) : une coupure réseau, et un

@@ -45,10 +45,12 @@ def noter(f, base, cle="tous"):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("lot", choices=["dev2", "validation"])
+    p.add_argument("lot", choices=["dev2", "validation", "verdict2"])
     p.add_argument("dossiers", nargs="+")
     p.add_argument("--detail", action="store_true")
     a = p.parse_args()
+    if a.lot == "verdict2":  # une seule note, toutes versions à la fois : le fichier des notes ne se réécrit pas
+        assert not (RUNS / "notes_verdict2.jsonl").exists(), "verdict déjà noté"
     for d in a.dossiers:  # un dossier peut porter son décalage, et `p` pour la règle des petits groupes : dev2_L2@0.5p
         nom, _, dec = d.partition("@")
         fs = [f for f in sorted((RUNS / nom).glob("*.npz")) if f.stem != "paire"]
