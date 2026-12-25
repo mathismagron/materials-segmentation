@@ -8,6 +8,7 @@ import argparse
 import time
 from pathlib import Path
 
+import numpy as np
 import torch
 
 from affinite_contexte.descripteurs import depuis_cache
@@ -46,6 +47,7 @@ if __name__ == "__main__":
     p.add_argument("--dev", default="cpu")
     p.add_argument("--vues", type=int, default=8)
     p.add_argument("--regle", default="loin", help="loin, reflet, ou hasard1, hasard2...")
+    p.add_argument("--gains", type=Path, help="un facteur par LED du dispositif, appliqué à son intensité calibrée")
     a = p.parse_args()
     i, n = map(int, a.part.split("/"))
     torch.set_num_threads(1 if n > 1 else 8)
@@ -69,6 +71,8 @@ if __name__ == "__main__":
                 continue
             scene = charger_sphere(objet) if objet in ("lambertian", "specular") else \
                 charger_scene(jeu_du_lot or OBJETS.get(objet, ("synthetic",))[0], objet, tier)
+            if a.gains:
+                scene.leds["I0"] = scene.leds["I0"] * np.load(a.gains)
             toutes = list(scene.poses)
             for pose, c in poses:
                 t = time.time()

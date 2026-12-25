@@ -1662,6 +1662,26 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
   témoins homogènes ne contiennent aucun récipient, et son seul récipient a deux matières. Une règle qui coupe toute cavité y gagnerait 0,23 sans rien comprendre. Épreuve : les bols habillés gardés à part pour E056 (95000 à 95029). **Rejetée si** la double lecture
   coupe plus de 10 % des récipients homogènes de plus que la lecture simple.
 
+### E062. L2 : la loi réparée, avec des jumeaux de récipients
+
+- **Constat** : le bol est réuni à cause d'un avis de départ (« une cavité a la même matière »), jamais contredit par nos scènes : l'usine ne posait aucune matière différente à l'intérieur des récipients. La double lecture d'E061 le retourne en un avis inverse.
+  Seul un réseau qui a vu les deux cas dans la même forme peut trancher par la réflectance.
+- **Ce qui entre dans la loi** : faces à l'endroit, 150 paires de récipients (même forme, mêmes caméras, mêmes LED, une matière puis deux), paires de métaux de même poli et de teintes différentes, gains de LED au motif lisse mesuré sur `rock`, et 12 % de scènes
+  lues sans la forme.
+- **Recette** : L1 arrêté au pas 4 100 (E053), repris tel quel jusqu'à 10 000 pas. Dossiers de scènes pesés 0,35, 0,2, 0,25 et 0,2 (anciennes, E052, réparées, jumeaux).
+- **Juge neuf** : 60 paires de contrôle (96000 à 96119). Une paire est juste si le récipient homogène reste entier **et** si l'autre dépasse 0,8 d'ARI. Puis `dev2`, puis le banc avec les photos par reflets, en lecture simple `cadres`.
+- **Témoins** : M3 en lecture simple et double, L1 au pas 4 100, t13.
+- **Réfutée si** : la part de paires justes ne dépasse pas de 0,10 le meilleur témoin, ou le bol reste sous 0,90, ou `dev2` tombe sous 0,893, ou les réalistes sous 0,82.
+- **Budget** : 2 h de GPU, plus les rendus.
+
+### E063. Un vecteur de gains unique pour le dôme de MARTINE
+
+- **Constat** (cycle 3) : hors reflet, `rock`, `lego` et `sneakers` donnent le même écart par LED (corrélations de 0,86 à 0,87). Sur `rock`, il est stable à 0,01 près d'une pose à l'autre. Les LED du bas donnent 8 à 15 % de moins que leur calibration. La réponse
+  « non » à S5 est donc à rouvrir. Un critique montre qu'un gain estimé objet par objet s'invente un motif sur une surface brillante ou creuse (9 % d'erreur sur `s07_bol`, dont les gains valent 1).
+- **Essai** : un seul vecteur, appris sur `rock` hors reflet, appliqué à l'intensité des LED (`labo.refs --gains`). Jugé sur `moka_pot` (sept poses), `lego` et `sneakers`, qui n'ont pas servi à l'estimer. t13 en lecture E045, M3 en `cadres` simple, décalage 0,5.
+- **Statut** : correction de mesure propre à MARTINE, jamais comptée comme un gain de la méthode. S_synth n'en dépend pas.
+- **Réfutée si** : la moyenne des trois objets baisse pour l'un des deux réseaux, ou gagne moins de 0,01 pour les deux.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible
