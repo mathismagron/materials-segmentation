@@ -23,6 +23,8 @@ from affinite_contexte.simulateur import _direction, _dispositif, _regard, tirer
 
 GRAINE = 5 * 10**8
 FACES_MAX = 700_000
+# Paires de récipients, même forme et même dispositif : le numéro pair n'a qu'une matière, le numéro impair en a une autre à l'intérieur
+JUMEAUX = ((60000, 70000), (96000, 97000))
 
 
 def mailler(forme, n=176):
@@ -169,12 +171,25 @@ def cameras(alea, dist, n=8):
     return torch.stack([dist * alea.uniform(0.97, 1.03) * x for x in d])
 
 
+def recipient(alea, g, glb):
+    """Une forme creuse, dont l'intérieur se voit et ne fait ni moins de 6 %, ni plus de 70 % de la surface."""
+    for _ in range(40):
+        geo = geometrie(alea, g, glb, False, 0.4)
+        if geo is not None and 0.06 < (cavites(geo[0], geo[1], g)[0] > 0.5).mean() < 0.7:
+            return geo
+
+
 def scene(n, glb):
+    jumeau = n % 2 if any(a <= n < b for a, b in JUMEAUX) else None
+    n0, n = n, n if jumeau is None else n // 2 * 2
     alea = random.Random(f"trace {n}")
     g = torch.Generator().manual_seed(GRAINE + n)
     alea_l = random.Random(f"loi {n}")  # à part, pour garder les autres tirages
     origine, fines = alea_l.random() < 0.4, alea_l.random() < 0.35
-    geo = geometrie(alea, g, glb, origine, 1.0 if n >= 90100 else 0.72)  # contrôle : de 90000 à 90099 des formes, ensuite de vrais modèles
+    if jumeau is None:
+        geo = geometrie(alea, g, glb, origine, 1.0 if n >= 90100 else 0.72)  # contrôle : de 90000 à 90099 des formes, ensuite de vrais modèles
+    else:
+        geo = recipient(alea, g, glb)
     if geo is None:
         return None
     v, f, nn, piece, forme, source = geo
@@ -194,7 +209,8 @@ def scene(n, glb):
                "albedo": math.exp(alea.uniform(math.log(0.015), math.log(0.6)))} if alea.random() < 0.75 else None
     disp = {"R": np.stack([_regard(c).numpy() for c in C]), "C": (C + cible).numpy(), "focale": focale, "led_pos": pos.numpy(), "led_axe": axe.numpy(),
             "mu": mu.numpy(), "I0": I0.numpy(), "support": support}
-    return habiller_geometrie(n, v, f, nn, piece, forme, source, disp, alea, cote, origine, fines, 0.4)
+    desc, geo = habiller_geometrie(n, v, f, nn, piece, forme, source, disp, alea, cote, origine, fines, 0.4, jumeau)
+    return {**desc, "n": n0, "jumeau": jumeau}, geo
 
 
 def cameras_par_reflet(alea, g, v, f, cible, C0, leds, n=8, reserve=36, points=500):
@@ -241,7 +257,7 @@ def cameras_par_reflet(alea, g, v, f, cible, C0, leds, n=8, reserve=36, points=5
     return torch.as_tensor(np.stack([pool[k] for k in q]), dtype=torch.float32)
 
 
-def habiller_geometrie(n, v, f, nn, piece, forme, source, disp, alea, cote, origine=False, fines=False, part_dedans=0.4):
+def habiller_geometrie(n, v, f, nn, piece, forme, source, disp, alea, cote, origine=False, fines=False, part_dedans=0.4, jumeau=None):
     """Tire les matières d'une géométrie posée devant un dispositif donné. Rend la description et les tableaux que lit `rendre.py`."""
     alea_l, g = random.Random(f"zones {n}"), torch.Generator().manual_seed(GRAINE + n + 1)
     tri = torch.as_tensor(v[f], dtype=torch.float32)
@@ -251,7 +267,7 @@ def habiller_geometrie(n, v, f, nn, piece, forme, source, disp, alea, cote, orig
     decor = SimpleNamespace(forme=forme, lot=SimpleNamespace(P=centre[torch.randperm(len(centre), generator=g)[:20000]], pas=pas))
     graine = GRAINE + 31 * n
     dedans = None
-    if alea_l.random() < part_dedans:
+    if alea_l.random() < part_dedans or jumeau is not None:
         part, ouverture = cavites(v, f, g)
         if 0.06 < (part > 0.5).mean() < 0.7:
             seuil = alea_l.uniform(0.4, 0.65)
@@ -259,7 +275,14 @@ def habiller_geometrie(n, v, f, nn, piece, forme, source, disp, alea, cote, orig
     alea_h, g_h = random.Random(graine), torch.Generator().manual_seed(graine)
     maille = isinstance(forme, FormeGardee)
     h = tirer_matieres(decor, alea_h, g_h, graine, par_piece=origine and maille)
-    if dedans is not None and len(h.mats) > 1:
+    if jumeau is not None:
+        while len(h.mats) < 2:
+            graine += 1
+            alea_h, g_h = random.Random(graine), torch.Generator().manual_seed(graine)
+            h = tirer_matieres(decor, alea_h, g_h, graine)
+        dehors, fines = alea_l.randrange(2), False
+        h.peints[:] = [(lambda X, i: torch.ones(X.shape[:-1], dtype=torch.bool), dehors)] + [(dedans, 1 - dehors)] * jumeau
+    elif dedans is not None and len(h.mats) > 1:
         h.peints.append((dedans, alea_l.randrange(len(h.mats))))
     if fines and len(h.mats) > 1:  # une fois sur quatre, la zone fine ne change que la couleur
         aretes = distance_aretes(v, f)

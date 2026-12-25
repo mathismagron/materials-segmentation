@@ -83,8 +83,8 @@ def tuile(c, alea):
 class Traces:
     """Scènes tracées, lues d'avance par quelques fils. Relit le dossier de temps en temps : de nouvelles scènes arrivent pendant le calcul."""
 
-    def __init__(self, dossiers, alea, plan, max_scenes=0, avance=24):
-        self.dossiers, self.alea, self.plan, self.max = [Path(d) for d in dossiers], alea, plan, max_scenes
+    def __init__(self, dossiers, alea, plan, max_scenes=0, avance=24, poids=None):
+        self.dossiers, self.alea, self.plan, self.max, self.poids = [Path(d) for d in dossiers], alea, plan, max_scenes, poids
         self.ex, self.attente, self.avance, self.vu = ThreadPoolExecutor(6), [], avance, 0.0
         self.relire()
 
@@ -100,11 +100,13 @@ class Traces:
         self.scenes = [sorted(v) for _, v in sorted(s.items())]
         if self.max:
             self.scenes = self.scenes[:self.max]
+        if self.poids:  # chaque dossier pèse sa part, quel que soit son nombre de scènes
+            self.par_dossier = [[s for s in self.scenes if s[0].parent.name == d.name] for d in self.dossiers]
         self.vu = time.time()
 
     def demander(self):
         genre = self.alea.choices(["seul", "tuiles", "vues", "mixte"], self.plan)[0]
-        fs = self.alea.choice(self.scenes)
+        fs = self.alea.choice(self.alea.choices(self.par_dossier, self.poids)[0] if self.poids else self.scenes)
         k = 1 if genre in ("seul", "tuiles") else min(len(fs), self.alea.randint(2, 4) if genre == "vues" else 2)
         choix = self.alea.sample(fs, k)
         return genre, self.ex.submit(lambda: [torch.load(f, weights_only=False) for f in choix])
@@ -216,7 +218,7 @@ def entrainer(a):
     noter(options={k: str(v) for k, v in vars(a).items()})
     sources, parts = [], []
     if a.part_trace > 0:
-        sources.append(Traces(a.traces, alea, [float(x) for x in a.plan.split(",")], a.max_scenes)), parts.append(a.part_trace)
+        sources.append(Traces(a.traces, alea, [float(x) for x in a.plan.split(",")], a.max_scenes, poids=a.poids_traces)), parts.append(a.part_trace)
         noter(scenes_tracees=len(sources[0].scenes))
     if a.part_trace < 1:
         sources.append(Simulees(alea, dev, a.banque, a.part_banque, a.reserve, a.graine, a.photo, a.p_recolore, a.part_fine))
@@ -324,6 +326,7 @@ def options():
     p.add_argument("--sobre", action="store_true", help="recalcule les blocs les plus lourds au lieu de les garder")
     p.add_argument("--traces", type=Path, nargs="*", default=[])
     p.add_argument("--part_trace", type=float, default=0.0)
+    p.add_argument("--poids_traces", type=lambda x: [float(y) for y in x.split(",")], help="poids de chaque dossier de scènes tracées. Sans lui, chaque scène compte autant")
     p.add_argument("--plan", default="1,0,0,0", help="parts des scènes seules, avec tuiles, à plusieurs vues, mixtes")
     p.add_argument("--max_scenes", type=int, default=0)
     p.add_argument("--banque", type=Path)
