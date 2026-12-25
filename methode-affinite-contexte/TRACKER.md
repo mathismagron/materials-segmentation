@@ -1975,6 +1975,16 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
   - **t13** ne voit jamais les nervures et coupe parfois le bouton ou le haut de la poignée. C'est la version la plus proche de l'annotation
   - la **partition de surface** de L2 est propre aux quatre poses, sans les nervures
   - `sneakers` : aucune version ne retrouve les 15 matières. t13 coupe plus, les nouvelles réunissent le mesh, le cuir et la semelle avant
+- **Mesure sans aucune annotation** (`labo/accord.py`) : ARI entre les cartes de deux poses, sur les points de surface qu'elles voient toutes les deux, photos par reflets. K moyen entre parenthèses.
+
+  | | t13, E045 | M3 | L2 | F1 | R1 | R2 | t13 en surface | L2 en surface |
+  |---|---|---|---|---|---|---|---|---|
+  | `moka_pot`, 7 poses | **0,85** (3,7) | 0,49 (3,1) | 0,39 (3,1) | 0,48 (4,0) | 0,36 (3,0) | 0,20 (2,4) | **0,95** (4,0) | 0,86 (3,0) |
+  | `sneakers`, 7 poses | 0,53 (5,7) | pas lu | 0,23 (4,1) | pas lu | pas lu | pas lu | pas lu | 0,71 (4,1) |
+  | `lego`, 7 poses | 0,49 (5,9) | pas lu | 0,45 (5,0) | pas lu | pas lu | pas lu | 0,81 (6,0) | 0,61 (4,3) |
+  | `s07_bol`, 7 poses | 0,93 (2,0) | 1,00 (1,0, réuni) | 0,97 (2,0) | 0,49 (1,6) | 0,60 (1,7) | 1,00 (1,0, réuni) | pas fait | 0,99 (2,0) |
+
+  Quoi qu'on pense de l'annotation, les réseaux récents changent d'avis d'une vue à l'autre sur `moka_pot`, surtout sur la poignée, et t13 non. Les nervures de R2 sont stables, le reste de sa carte ne l'est pas. Un bon accord ne prouve rien seul : une erreur répétée l'obtient aussi.
 - **Règle, remplace celle fixée le même jour avant la lecture de R2** : aucun seuil sur ces deux scores. Le bilan montre les cartes et dit ce qui est cohérent, ce qui ne l'est pas. Les phrases du suivi qui s'appuient sur `moka_pot` ou `sneakers` seuls sont à lire avec cette réserve (E058, E062, E067, E072, S12).
 - **À faire par le groupe** : trancher les nervures sur l'objet lui-même, et corriger l'annotation s'il le faut (Q11 du socle).
 
