@@ -14,8 +14,8 @@ d'une commande de la mission, **[supposé]** n'a pas été vérifié.
 
 ## Sur la lecture
 
-- **Le nombre de photos compte plus que le réseau** (E054) [mesuré]. Sans rien réentraîner, 24 photos au lieu de 8 font passer S_synth de 0,879 à 0,927 et le bol de 0,82 à 0,96. Montrer les huit mêmes photos comme huit
-  vues de référence ne suffit pas : c'est bien l'information nouvelle qui aide.
+- **Le choix des photos est un tirage au sort que nous n'avions jamais mesuré** (E054, E055) [mesuré]. 24 photos au lieu de 8 font passer S_synth de 0,879 à 0,927, mais deux cas en font 93 %, et huit autres photos
+  suffisent à les réparer.
 - **Lire à trois tailles aide sans entraînement** (E045) [mesuré] : +0,027 en S_synth et +0,050 en S sur trois jeux d'essais.
 - **Un cas peut basculer pour un arrondi** (E040, E049) [mesuré]. La même scène `s09`, ré-extraite à l'identique, passe de 0,61 à 0,94. Un écart sur un seul cas ne prouve rien.
 

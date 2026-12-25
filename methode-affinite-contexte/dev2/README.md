@@ -1,6 +1,6 @@
 # Lot de développement dev2
 
-Écrit le 2026-12-24. Douze scènes neuves pour juger la méthode sur des objets plus proches du réel que `s00` à `s15`, qui
+Écrit le 2026-12-24, version 2 du lot le 2026-12-25. Douze scènes neuves pour juger la méthode sur des objets plus proches du réel que `s00` à `s15`, qui
 ont trop servi. C'est un lot de développement : on peut le regarder et le noter autant qu'on veut, mais jamais
 s'entraîner dessus. Onze scènes viennent de vrais modèles d'Objaverse 1.0 et une est fabriquée ici. Les identifiants à
 exclure de l'entraînement sont dans `modeles.json` (`a_exclure`), avec l'auteur, la licence et la page de chaque modèle.
@@ -33,29 +33,38 @@ scènes de petites pièces sont aussi prévues en d4 (`d04_sac_d4`, `d06_lantern
 Blender 5.2.6, à cause de la rugosité diffuse des tissus, du cuir et du bois. `scene.json` le dit, et `rendre.py` refuse
 une autre version. `rendre_dev2.py` ajoute aux matières du banc le vernis, le métal brossé et la rugosité par sommet.
 
-Les 12 scènes en d8 sont rendues et finalisées (2026-12-24, L40S partagée avec deux entraînements). Les 4 scènes en d4 sont
-préparées, pas rendues. Bruit de rendu sur bruit de capteur, par LED, poses 0, 24 et 77, une LED sur trois :
+**Version 2.** Les modèles portent les normales écrites par leur auteur, parfois loin de la forme : l'image montrait alors
+un relief qu'aucun objet réel n'a. Un coin dont la normale s'écarte de sa face de plus de 25 degrés prend désormais celle de
+la face, sur un sommet dédoublé, comme dans `accorder` de `affinite_contexte/maillages.py`. La règle s'applique au modèle,
+avant qu'il soit arrondi et affiné, puis au maillage rendu. La forme change donc un peu : les pieds de `d02_theiere` ne sont
+plus gonflés. Les huit scènes corrigées sur plus de 1 % de l'aire sont rendues à nouveau. Les quatre autres (`d01`, `d05`,
+`d10`, `d12`) gardent les images de la version 1. La version 1 entière, vérité comprise, est dans
+`MATERIALS_SEG_DATA/dev2-affinite-v1/`.
 
-| Scène | Échantillons | Temps par pose | Médiane | 90e centile |
-|---|---|---|---|---|
-| `d01_masque` | 2 048 au plus par LED | 76 s | 0,18 | 0,51 |
-| `d02_theiere` | 2 048 puis 512 au plus par LED | 107 s | 0,59 | 2,01 |
-| `d03_perceuse` | 512 au plus par LED | 52 s | 0,61 | 1,65 |
-| `d04_sac` | 8 192 pour les 30 LED | 21 s | 0,27 | 0,89 |
-| `d05_bouilloire` | 8 192 pour les 30 LED | 19 s | 0,12 | 0,71 |
-| `d06_lanterne` | 16 384 pour les 30 LED | 34 s | 0,39 | 2,31 |
-| `d07_montre` | 16 384 pour les 30 LED | 39 s | 1,12 | 3,53 |
-| `d08_tambour` | 8 192 pour les 30 LED | 37 s | 0,23 | 1,66 |
-| `d09_radio` | 8 192 pour les 30 LED | 36 s | 0,24 | 1,57 |
-| `d10_manette` | 4 096 pour les 30 LED | 14 s | 0,17 | 0,55 |
-| `d11_bougeoir` | 16 384 pour les 30 LED | 46 s | 1,19 | 2,57 |
-| `d12_jarre` | 4 096 pour les 30 LED | 10 s | 0,12 | 0,32 |
+Aire corrigée du modèle, aire du maillage rendu à plus de 15 degrés avant et après, puis bruit de rendu sur bruit de capteur
+(par LED, poses 0, 24 et 77, une LED sur trois) :
 
-Deux scènes dépassent le bruit de capteur en médiane : la montre (l'or, 1,45) et le bougeoir (la cire, 1,44). Les petites
-pièces de métal ont des pixels isolés bien plus bruités : 90e centile de 37 sur les clous du sac, 23 sur l'acier de la
-montre. `finaliser` ajoute d'autant moins de bruit de capteur, donc une image a au moins le bruit de MARTINE, et plus dans
-ces zones. Le `scene.json` de chaque scène donne ses réglages. Pour `d02_theiere`, les poses 0, 8, 10 et 13 ont été rendues
-à 2 048 échantillons, avant la baisse à 512.
+| Scène | Aire corrigée | Plus de 15° avant, après | Échantillons (30 LED) | Temps par pose | Bruit médian | 90e centile |
+|---|---|---|---|---|---|---|
+| `d01_masque` | 0,3 % | 1,8 %, inchangé | 2 048 au plus par LED | 76 s | 0,18 | 0,51 |
+| `d02_theiere` | 12,6 % | 8,1 %, 1,2 % | 8 192 | 19 s | 0,51 | 2,07 |
+| `d03_perceuse` | 4,6 % | 9,3 %, 2,0 % | 8 192 | 17 s | 0,15 | 0,88 |
+| `d04_sac` | 6,6 % | 27,2 %, 16,9 % | 8 192 | 25 s | 0,34 | 0,94 |
+| `d05_bouilloire` | 0,1 % | 0,9 %, inchangé | 8 192 | 19 s | 0,12 | 0,71 |
+| `d06_lanterne` | 1,4 % | 5,0 %, 2,9 % | 16 384 | 38 s | 0,39 | 2,35 |
+| `d07_montre` | 6,8 % | 10,0 %, 0,4 % | 32 768 | 79 s | 0,63 | 1,93 |
+| `d08_tambour` | 2,0 % | 3,6 %, 2,3 % | 8 192 | 40 s | 0,23 | 1,66 |
+| `d09_radio` | 0,0 % | 2,4 %, 1,0 % | 8 192 | 32 s | 0,24 | 1,58 |
+| `d10_manette` | 0,8 % | 1,5 %, inchangé | 4 096 | 14 s | 0,17 | 0,55 |
+| `d11_bougeoir` | 2,4 % | 3,8 %, 1,0 % | 32 768 | 65 s | 0,85 | 1,82 |
+| `d12_jarre` | 0,0 % | 0,1 %, inchangé | 4 096 | 10 s | 0,12 | 0,32 |
+
+Ce qui reste sur `d04_sac` vient de notre relief (grain du cuir, toile), dont les normales sont calculées sur la forme.
+`d09_radio` n'a rien à corriger dans le modèle, mais 1,4 % de l'aire rendue l'était dans la toile en relief : elle est donc
+rendue à nouveau. Le bruit de rendu reste sous celui du capteur en médiane sur toutes les scènes. Il le dépasse sur la cire
+(1,02 en médiane), sur la peau du tambour (1,27) et sur certains métaux, dont le nickel de la lanterne (1,35), le laiton de
+la radio (1,72) et le foret de la perceuse (1,66). `finaliser` ajoute d'autant moins de bruit de capteur. Le `scene.json` de
+chaque scène donne ses réglages. Les 4 scènes en d4 sont préparées en version 2, pas rendues.
 
 Données dans `MATERIALS_SEG_DATA/dev2-affinite/`, au format du banc (`MATSEG_BANC=dev2-affinite`). Depuis
 `banc-synthese/` :

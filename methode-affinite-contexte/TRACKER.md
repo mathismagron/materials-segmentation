@@ -1544,7 +1544,32 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
   | **t13** | 24 | **0,927** | 0,801 | 0,818 | 0,927 | 0,961 | **1,000** | 0,900 | 0,400 | 0,603 |
   | t13, T1 et S1 moyennés | 24 | 0,909 | **0,816** | 0,873 | 0,923 | 0,839 | 1,000 | 0,927 | 0,235 | 0,914 |
 
-- **Conclusion** : le bol passe à toutes les poses et les 26 témoins homogènes restent entiers. **À recommander pour tout usage réel.** La log-cote du bol descend de -1,28 à -2,21 : la marge vient du nombre de photos.
+- **Conclusion** : le bol passe à toutes les poses et les 26 témoins homogènes restent entiers.
+- **Correction du 2026-12-25, après la relecture d'un agent neuf** : j'avais écrit que le nombre de photos expliquait ce gain. C'est faux. Deux cas en font 93 % : le bol pose 50 (+0,035) et `s04` pose 20 (+0,010). Les 74 autres
+  apportent 0,003. Avec huit photos tirées au hasard, trois fois, le bol pose 50 passe deux fois sur trois et `s04` pose 20 trois fois sur trois. Nos huit photos actuelles y sont donc un mauvais tirage. Suite en E055.
+
+### E055. Choisir les huit photos par les reflets qu'elles montrent
+
+- **Constat** (agent neuf, scripts `scratchpad/habitudes`) : `choisir_vues` prend les poses les plus éloignées entre elles. Or le dôme est fixé à la caméra : un point ne montre son reflet que sur une photo qui le regarde presque de
+  face. On a mesuré le bruit des symétries et des graines, jamais celui du choix des photos.
+- **Hypothèse** : à nombre de photos égal, prendre celles qui exposent le plus de surface à son miroir répare des cas perdus et renforce les autres.
+- **Méthode** (`labo/photos.py`) : sur 700 points vus par la référence, plus petit angle au miroir par pose, par la géométrie seule. Choix glouton : part de surface sous 7 degrés, plus 0,3 fois celle sous 13. Règle et seuils de l'agent,
+  gardés tels quels : aucun autre réglage ne sera essayé.
+- **Ce n'est pas un changement de S** : mêmes cas, huit photos. Le choix des photos fait partie de la méthode. Le verdict gelé 2 et `dev2` n'ont que huit poses rendues, donc l'idée n'y change rien.
+- **Test** : t13 et E045, sur le banc entier, avec deux tirages au hasard comme témoins (même zone de 12 à 62 degrés).
+- **Réfutée si** : S_synth ne gagne pas 0,02 sur la règle actuelle (0,879) **et** sur la moyenne des deux tirages au hasard, ou si plus d'un cas juste se perd.
+- **Budget** : 10 minutes de processeur, 6 minutes de GPU.
+
+### E056. Spécialiser le réseau sur la géométrie des objets à segmenter
+
+- **Constat** (pari ignoré, même agent) : à loi de matières égale, t13 passe de 0,92 sur des formes simples à 0,70 sur de vrais modèles (E023). La géométrie coûte donc cher à un réseau généraliste. Or le maillage, les caméras et les LED de
+  l'objet sont des **entrées** : on peut fabriquer des centaines de scènes de cet objet-là, habillé au hasard, et affiner le réseau dessus.
+- **Ce qui change face à l'idée écartée dans `DIRECTIONS.md`** (« adapter le réseau à chaque objet sur ses propres jumeaux ») : elle réapprenait la dernière couche sur 24 scènes du simulateur maison, sans reflet de l'objet sur lui-même.
+  Ici tout le réseau s'affine, sur 150 rendus de Cycles par objet, avec les vraies poses.
+- **Garde-fous** : ni photo ni étiquette de l'objet n'est lue. Les pièces du fichier 3D ne guident aucun découpage, car dans nos scènes de synthèse elles suivent la vérité : seulement des zones au hasard, des cavités et des arêtes vives.
+- **Essai** : `s07_bol`, `s11`, `d05` et `d12`, 600 scènes, recette de T1 (départ t13, 3 000 pas). Témoin déjà payé : T1, 599 scènes d'autres objets.
+- **Réfutée si** : sur 30 habillages gardés à part par objet, le gain sur T1 reste sous 0,08 d'ARI, ou si les vraies images des quatre objets ne gagnent pas 0,05 en moyenne sur T1 et sur t13 (lecture E045).
+- **Budget** : 1 h 30 de GPU.
 
 ## Pièges relevés
 
