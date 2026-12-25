@@ -178,20 +178,32 @@ def scene(n, glb):
     if geo is None:
         return None
     v, f, nn, piece, forme, source = geo
-    tri = torch.as_tensor(v[f], dtype=torch.float32)
-    centre = tri.mean(1)
-    piece_t = torch.as_tensor(piece, dtype=torch.long)
     dist = alea.uniform(480, 950) + forme.taille
     C = cameras(alea, dist)
     cote = alea.randint(270, 410) if alea.random() < 0.7 else alea.randint(480, 800)  # pixels. Au-delà de 80 000 vus, une cellule en couvre plusieurs
     rayon = float(np.linalg.norm(v - v.mean(0), axis=1).max())
     cible = torch.as_tensor(v.mean(0), dtype=torch.float32)
     focale = cote / 2 / math.tan(math.asin(min(0.9, 1.03 * rayon / float(C.norm(dim=1).min()))))
-    decor = SimpleNamespace(forme=forme, lot=SimpleNamespace(P=centre[torch.randperm(len(centre), generator=g)[:20000]],
-                                                             pas=dist / focale))
+    pos, axe, mu, I0 = _dispositif(alea, g, "cpu", dist, 36)
+    sol = float(v[:, 2].min()) - (alea.uniform(0, 3) if alea.random() < 0.5 else alea.uniform(0, 14))
+    support = {"z": sol, "rayon": alea.choice([350.0, forme.taille * alea.uniform(1.2, 6)]),
+               "albedo": math.exp(alea.uniform(math.log(0.015), math.log(0.6)))} if alea.random() < 0.75 else None
+    disp = {"R": np.stack([_regard(c).numpy() for c in C]), "C": (C + cible).numpy(), "focale": focale, "led_pos": pos.numpy(), "led_axe": axe.numpy(),
+            "mu": mu.numpy(), "I0": I0.numpy(), "support": support}
+    return habiller_geometrie(n, v, f, nn, piece, forme, source, disp, alea, cote, origine, fines, 0.4)
+
+
+def habiller_geometrie(n, v, f, nn, piece, forme, source, disp, alea, cote, origine=False, fines=False, part_dedans=0.4):
+    """Tire les matières d'une géométrie posée devant un dispositif donné. Rend la description et les tableaux que lit `rendre.py`."""
+    alea_l, g = random.Random(f"zones {n}"), torch.Generator().manual_seed(GRAINE + n + 1)
+    tri = torch.as_tensor(v[f], dtype=torch.float32)
+    centre = tri.mean(1)
+    piece_t = torch.as_tensor(piece, dtype=torch.long)
+    pas = float(np.linalg.norm(disp["C"][0] - v.mean(0))) / disp["focale"]
+    decor = SimpleNamespace(forme=forme, lot=SimpleNamespace(P=centre[torch.randperm(len(centre), generator=g)[:20000]], pas=pas))
     graine = GRAINE + 31 * n
     dedans = None
-    if alea_l.random() < 0.4:
+    if alea_l.random() < part_dedans:
         part, ouverture = cavites(v, f, g)
         if 0.06 < (part > 0.5).mean() < 0.7:
             seuil = alea_l.uniform(0.4, 0.65)
@@ -233,14 +245,10 @@ def scene(n, glb):
         if h.reliefs[k] is not None:
             tuiles[f"relief{len(mats)}"], d["relief_mm"] = tuile_relief(h.reliefs[k], k, g)
         mats.append(d)
-    pos, axe, mu, I0 = _dispositif(alea, g, "cpu", dist, 36)
-    axes = torch.stack([_regard(c) for c in C])
-    sol = float(v[:, 2].min()) - (alea.uniform(0, 3) if alea.random() < 0.5 else alea.uniform(0, 14))
-    support = {"z": sol, "rayon": alea.choice([350.0, forme.taille * alea.uniform(1.2, 6)]),
-               "albedo": math.exp(alea.uniform(math.log(0.015), math.log(0.6)))} if alea.random() < 0.75 else None
-    desc = {"n": n, "source": source, "taille": forme.taille, "cote": cote, "focale": focale, "cible": cible.tolist(),
-            "R": axes.tolist(), "C": (C + cible).tolist(), "led_pos": pos.tolist(), "led_axe": axe.tolist(), "mu": mu.tolist(),
-            "I0": I0.tolist(), "support": support, "mats": mats, "propre": bool(h.propre), "graine": graine % 2**31, "origine": origine and maille, "fines": fines and len(h.mats) > 1,
+    liste = lambda x: np.asarray(x, float).tolist()
+    desc = {"n": n, "source": source, "taille": forme.taille, "cote": int(cote), "focale": float(disp["focale"]), "cible": liste(v.mean(0)),
+            **{c: liste(disp[c]) for c in ("R", "C", "led_pos", "led_axe", "mu", "I0")}, "support": disp["support"],
+            **{c: disp[c] for c in ("taille_image", "centre_image", "cadres") if c in disp}, "mats": mats, "propre": bool(h.propre), "graine": graine % 2**31, "origine": origine and maille, "fines": fines and len(h.mats) > 1,
             "dedans": dedans is not None and len(h.mats) > 1}
     rang = torch.full((int(e.max()) + 1,), -1)
     rang[presents] = torch.arange(len(presents))

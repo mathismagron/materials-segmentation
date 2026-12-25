@@ -1453,6 +1453,24 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
 - **Bras** : même départ, mêmes scènes tracées et même durée qu'un témoin sans couche globale. 45 minutes, deux graines si la première passe.
 - **Réfutée si** : sur les scènes tracées de contrôle, la lecture à plusieurs cadres ne dépasse pas de 0,02 d'ARI le témoin lu selon E045, ou si S_synth ne gagne pas 0,02 sur ce témoin.
 
+- **M1 et un premier M3** ont manqué de mémoire à côté des rendus. **M3** (lots de 12 cadres et 4 000 pas, soit autant de cadres vus que T3, mêmes scènes, même départ, même graine, 62 minutes) :
+
+  | Réseau, lecture | S_synth | réalistes | banc | bol | témoins | `dev2` version 2 | K justes sur `dev2` |
+  |---|---|---|---|---|---|---|---|
+  | t09, E045 | 0,696 | 0,715 | 0,877 | 0,269 | 0,923 | 0,786 | 0,42 |
+  | t13, E045 | **0,879** | 0,799 | 0,931 | 0,824 | 0,962 | 0,778 | 0,47 |
+  | S1, simulé, E045 | 0,709 | 0,729 | 0,905 | 0,279 | 0,923 | 0,842 | 0,50 |
+  | T1, tracé, E045 | 0,680 | 0,745 | 0,914 | 0,138 | 0,923 | 0,867 | 0,44 |
+  | T3, tracé, E045 (témoin) | 0,676 | 0,729 | 0,914 | 0,137 | 0,923 | 0,868 | **0,66** |
+  | M3, E045 | 0,677 | 0,734 | 0,916 | 0,135 | 0,923 | 0,894 | 0,58 |
+  | **M3, cadres ensemble** | 0,670 | **0,832** | 0,924 | 0 | 0,923 | **0,903** | 0,39 |
+  | M3, cadres et huit vues de référence | | | | | | 0,896 | 0,42 |
+
+- **Conclusion** : **partielle**. Sur `dev2`, lire l'objet entier et ses tuiles ensemble gagne 0,035 sur le témoin et 0,125 sur la version actuelle. `d02` reste enfin entière aux trois poses. Sur S_synth, le critère de 0,02 n'est pas
+  atteint, à cause du seul bol : les scènes réalistes gagnent 0,10. Lire les huit photos comme autant de vues de référence n'ajoute rien : la partie « plusieurs vues » de l'hypothèse est **réfutée**.
+- **Pourquoi le bol se perd** (lu sur des bols d'une seule matière rendus pour E056) : avec nos huit photos, l'extérieur ne montre jamais son reflet. Rien ne dit s'il est de la même matière que l'intérieur, et « même matière » est la
+  réponse la plus probable. C'est le choix des photos qui manque, pas le réseau (E055).
+
 ### E049. L'axe du support est faux dans l'extraction
 
 - **Constat** (trouvé par deux critiques neufs du premier cycle, chacun de son côté, puis relu dans le code) : `charger_scene` prenait pour verticale la direction de l'objet

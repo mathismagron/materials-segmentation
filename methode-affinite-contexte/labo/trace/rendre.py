@@ -278,11 +278,15 @@ def rendre(dossier, s, args):
     if d["support"]:
         support(d["support"], d["cible"])
     n = d["cote"]
-    s.render.resolution_x = s.render.resolution_y = n
+    W, H = d.get("taille_image", [n, n])
+    cx, cy = d.get("centre_image", [n / 2 - 0.5, n / 2 - 0.5])
+    s.render.resolution_x, s.render.resolution_y = W, H
+    s.render.use_crop_to_border = "taille_image" in d
     s.cycles.seed = d["graine"] % 2**31
     s.cycles.samples = max(192, round(args.echantillons * min(1.0, (380 / n) ** 2)))  # grande image : une cellule moyenne plusieurs pixels
     cam = bpy.data.cameras.new("cam")
-    cam.sensor_width, cam.lens, cam.clip_start, cam.clip_end = 36.0, 36.0 * d["focale"] / n, 20.0, 5000.0
+    cam.sensor_fit, cam.sensor_width, cam.lens, cam.clip_start, cam.clip_end = "HORIZONTAL", 36.0, 36.0 * d["focale"] / W, 20.0, 5000.0
+    cam.shift_x, cam.shift_y = -(cx - W / 2 + 0.5) / W, (cy - H / 2 + 0.5) / W
     oc = bpy.data.objects.new("cam", cam)
     s.collection.objects.link(oc)
     s.camera = oc
@@ -293,11 +297,15 @@ def rendre(dossier, s, args):
         poser(oc, R @ np.diag([1.0, -1.0, -1.0]), C)
         for ob, p, a in zip(lampes, P, A):
             poser(ob, repere(-(R @ a)), C + R @ p)  # la lampe éclaire vers son -z
-        q = (geo["v"] - C) @ R
-        u = d["focale"] * q[:, :2] / q[:, 2:] / n + 0.5
-        (x0, y0), (x1, y1) = np.clip(u.min(0) - 4 / n, 0, 1), np.clip(u.max(0) + 4 / n, 0, 1)
         r = s.render
-        r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = x0, x1, 1 - y1, 1 - y0
+        if "cadres" in d:  # fenêtre exacte, en pixels : l'image écrite se réduit à elle
+            x0, y0, x1, y1 = d["cadres"][k]
+            r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = (x0 + 1e-3) / W, (x1 + 1e-3) / W, 1 - (y1 - 1e-3) / H, 1 - (y0 - 1e-3) / H
+        else:
+            q = (geo["v"] - C) @ R
+            u = d["focale"] * q[:, :2] / q[:, 2:] / n + 0.5
+            (x0, y0), (x1, y1) = np.clip(u.min(0) - 4 / n, 0, 1), np.clip(u.max(0) + 4 / n, 0, 1)
+            r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = x0, x1, 1 - y1, 1 - y0
         r.filepath = str(dossier / f"pose_{k}.exr")
         bpy.ops.render.render(write_still=True)
     (dossier / "rendu").touch()

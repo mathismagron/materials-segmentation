@@ -43,3 +43,13 @@ def choisir_par_reflet(s, ref, n=8):
         q.append(int(np.argmax(g)))
         m = np.minimum(m, H[q[-1]])
     return q
+
+
+def au_hasard(s, ref, n=8, graine=1):
+    """La référence et des photos tirées au hasard entre 12 et 62 degrés d'elle, la même zone que `choisir_vues`."""
+    d = s.C - s.centre
+    d = d / np.linalg.norm(d, axis=1, keepdims=True)
+    a = np.degrees(np.arccos(np.clip(d @ d[ref], -1, 1)))
+    c = [k for k in s.poses if k != ref and 12 <= a[k] <= 62]
+    c = c if len(c) >= n - 1 else [k for k in s.poses if k != ref]
+    return [ref] + [int(k) for k in np.random.default_rng([graine, ref]).permutation(c)[: n - 1]]

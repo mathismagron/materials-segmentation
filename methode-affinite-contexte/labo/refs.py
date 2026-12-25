@@ -16,7 +16,7 @@ from affinite_contexte.garde import GARDE_VERITE
 from affinite_contexte.lecture import charger_scene, charger_sphere, choisir_vues
 from affinite_contexte.modele import rasteriser
 from affinite_contexte.plan import OBJETS, validation
-from labo.photos import choisir_par_reflet
+from labo.photos import au_hasard, choisir_par_reflet
 from labo.trace.extraire import compacter
 
 
@@ -45,7 +45,7 @@ if __name__ == "__main__":
     p.add_argument("--rangs", type=lambda x: [int(y) for y in x.split(",")], default=list(range(8)))
     p.add_argument("--dev", default="cpu")
     p.add_argument("--vues", type=int, default=8)
-    p.add_argument("--regle", choices=["loin", "reflet"], default="loin", help="photos les plus éloignées, ou celles qui montrent le plus de reflets")
+    p.add_argument("--regle", default="loin", help="loin, reflet, ou hasard1, hasard2...")
     a = p.parse_args()
     i, n = map(int, a.part.split("/"))
     torch.set_num_threads(1 if n > 1 else 8)
@@ -73,7 +73,12 @@ if __name__ == "__main__":
             for pose, c in poses:
                 t = time.time()
                 scene.poses = toutes
-                vues = choisir_par_reflet(scene, pose, a.vues) if a.regle == "reflet" else choisir_vues(scene, pose, a.vues)
+                if a.regle == "reflet":
+                    vues = choisir_par_reflet(scene, pose, a.vues)
+                elif a.regle.startswith("hasard"):
+                    vues = au_hasard(scene, pose, a.vues, int(a.regle[6:]))
+                else:
+                    vues = choisir_vues(scene, pose, a.vues)
                 for rang in a.rangs:
                     torch.save(cadre(scene, vues[rang], [vues[rang], *(k for k in vues if k != vues[rang])], a.dev), a.sortie / f"{c}__{rang}.pt")
                 torch.cuda.empty_cache()

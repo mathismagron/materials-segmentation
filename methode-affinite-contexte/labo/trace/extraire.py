@@ -28,7 +28,9 @@ class SceneTracee(Scene):
         return self.masques[k]
 
     def pile(self, k, cadre):
-        y0, y1, x0, x1 = cadre
+        a, b = self.coins[k]
+        y0, y1, x0, x1 = cadre[0] - a, cadre[1] - a, cadre[2] - b, cadre[3] - b
+        assert min(y0, x0) >= 0 and y1 <= self.images[k].shape[1] and x1 <= self.images[k].shape[2], "cadre hors de la fenêtre rendue"
         return self.images[k][:, y0:y1, x0:x1].astype(np.float32), self.maxima[k][:, y0:y1, x0:x1].astype(np.float32)
 
 
@@ -70,7 +72,8 @@ def charger(dossier, dev="cpu"):
     a, b = 10 ** alea.uniform(-9.5, -8), 10 ** alea.uniform(-5.6, -4.3)
     gain = np.exp((0.0 if propre else alea.choice([0.0, 0.02, 0.06])) * h.normal(size=L)).astype(np.float32)
     echelle = np.asarray(echelle_rvb(), np.float32) * np.exp(0.05 * h.normal(size=3) + 0.08 * (alea.random() - 0.5)).astype(np.float32)
-    images, maxima, masques, p99 = [], [], [], []
+    images, maxima, masques, p99, coins = [], [], [], [], []
+    (W, H), cadres = d.get("taille_image", [n, n]), d.get("cadres")
     g, t = torch.Generator(dev).manual_seed(d["graine"]), lambda x: torch.as_tensor(x, device=dev)
     flou = alea.uniform(0.3, 0.7) if not propre and alea.random() < 0.4 else 0.0
     for k in range(V):
@@ -81,6 +84,15 @@ def charger(dossier, dev="cpu"):
         im = (im + (a + b * im).sqrt() * torch.randn(im.shape, generator=g, device=dev)).clamp(max=1.0)
         images.append(im.half().cpu().numpy()), maxima.append(im.amax(-1).half().cpu().numpy())
         p99.append(im[:, t(m)][:, ::7].flatten(1).quantile(0.99, 1).cpu().numpy() if m.sum() > 100 else np.zeros(L))
+        if cadres:  # la fenêtre rendue, replacée dans l'image entière
+            x0, y0, x1, y1 = cadres[k]
+            assert m.shape == (y1 - y0, x1 - x0), (m.shape, cadres[k])
+            coins.append((y0, x0))
+            grand = np.zeros((H, W), bool)
+            grand[y0:y1, x0:x1] = m
+            m = grand
+        else:
+            coins.append((0, 0))
         masques.append(m)
     # Images noires écartées comme dans MARTINE : 99e centile sous 2 % de la médiane des LED de la pose
     p99 = np.stack(p99)
@@ -98,9 +110,11 @@ def charger(dossier, dev="cpu"):
         nv = np.asarray(trimesh.Trimesh(v, f, process=False).vertex_normals)
         v = (v + nv * (alea.uniform(0.01, 0.06) * bruit_lisse(v, h, alea.uniform(4, 15)))[:, None]).astype(np.float32)
     leds = {"pos": np.array(d["led_pos"]), "axe": np.array(d["led_axe"]), "mu": np.array(d["mu"]), "I0": np.array(d["I0"])}
-    s = SceneTracee(nom=dossier.name, R=R, C=C, f=d["focale"], cx=n / 2 - 0.5, cy=n / 2 - 0.5, largeur=n, hauteur=n, leds=leds,
+    s = SceneTracee(nom=dossier.name, R=R, C=C, f=d["focale"], cx=d.get("centre_image", [n / 2 - 0.5])[0],
+                    cy=d.get("centre_image", [n / 2 - 0.5])[-1], largeur=W, hauteur=H, leds=leds,
                     exclues=exclues, rayons=Rayons(v, f, fils=2), poses=list(range(V)), centre=v.mean(0, dtype=np.float64),
                     haut=np.array([0.0, 0, 1]), sol=float(v[:, 2].min()))
+    s.coins = coins
     s.images, s.maxima, s.masques, s.etiquettes, s.desc = images, maxima, masques, e, d
     return s
 
