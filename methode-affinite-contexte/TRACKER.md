@@ -1871,6 +1871,24 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
 - **Amendement, écrit avant toute lecture de R2 (commit `d7b49fb`, 2026-12-25 à 13:05)** : une troisième graine R3 (43) s'ajoute après le témoin, si elle finit avant 23:00. La version finale est alors la moyenne des log-cotes de **toutes** les graines de R, sans choix. Les clauses ne changent pas. Raison : l'écart entre L2
   et R1 sur des cas isolés demande plus de votants, pas un meilleur votant.
 
+- **Résultat de R2** (graine 42). Décalage de la règle : **1,0** (0,619, 0,632, **0,679**, 0,665).
+
+  | Décalage de la règle | t13, E045 | L2 | R1 | R2 |
+  |---|---|---|---|---|
+  | 88 scènes de contrôle | pas lu ainsi | 0,651 | 0,681 | 0,679 |
+  | `dev2` | 0,778 | 0,915 | 0,917 | **0,923** |
+  | paires de récipients justes | 0,15 (47 paires) | 0,42 | **0,48** | 0,46 |
+  | S_synth, photos par reflets (notes 69 et 73) | 0,923 | **0,949** | 0,847 | 0,670 |
+  | S_synth sans bol | 0,910 | **0,937** | 0,894 | 0,894 |
+  | bol, réalistes | 0,965, 0,808 | **0,987**, **0,885** | 0,705, 0,757 | 0, 0,757 |
+  | S_synth, photos habituelles (notes 70 et 74) | **0,879** | 0,757 | 0,722 | 0,652 |
+
+- **Ce que disent les deux graines ensemble** : sur les juges larges, elles sont presque égales (0,002 d'écart sur les 88 scènes, 0,006 sur `dev2`, 0,02 sur les paires). La recette est donc stable. Mais elle perd `s11` (-0,02) et `s09` (0,60) **de la même façon** dans les deux graines, là où M3, L2 et F1 gardent
+  `s11` (0,64 à 0,67). Ce n'est pas du hasard, c'est la recette. Le bol, lui, change d'une graine à l'autre (0,705 et 0).
+- **Conclusion provisoire : la recette R échoue** pour les deux graines sur la clause du bol. Reste V, pour savoir ce que le tracé apporte.
+- **Second amendement, écrit après la lecture de R2 et avant celle de V, de Tl, de la validation et du verdict** : R3 est retirée. Une troisième graine d'une recette qui échoue n'apprend rien. À sa place, E075 refait la recette de L2 avec une autre graine. **Version finale** : si L2 et sa réplique passent toutes
+  les deux les clauses de cette fiche (0,02 de plus que V sur `dev2`, bol à 0,90 avec les photos par reflets, pas de témoin coupé de plus que V), la version finale est la moyenne de ces deux réseaux. Sinon, elle reste la moyenne de R1 et R2, comme prévu, et le bilan dit que l'avance n'est pas établie.
+
 ### E069. Une seule partition de la surface (palier 3D du socle)
 
 - **Constat** (cycle 5, sur le PC, lectures existantes) : en moyennant les log-cotes de sept vues de référence par point 3D, puis en réunissant sur le niveau entier seul, `moka_pot` passe de 0,60 à 0,91 avec les photos par reflets et de 0,23 à 0,84 avec les autres. Chaque pose garde ses propres bords.
@@ -1913,9 +1931,10 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
 - **Trois versions, fixées ici** : (1) t09 avec la lecture de sa publication, (2) la version actuelle, t13 avec la lecture entière en deux temps au décalage 0,5, (3) la version finale d'E068, au décalage que la règle de calage lui donne. Aucune autre.
 - **Note** : moyenne des ARI par cas, au pixel. Un cas homogène vaut 1 si K = 1, 0 sinon. On donne aussi le nombre de K exacts, le détail par scène et l'intervalle par tirage de scènes.
 - **Avant la note** : empreintes des vérités vérifiées contre `verdict2/empreintes.json`, poids figés et leurs sommes SHA-256 écrites ici.
-- **Trois issues, écrites avant la lecture de R2** : *avance* si l'intervalle à 95 % de l'écart, par tirage de scènes, exclut zéro en faveur de la finale, *recul* s'il l'exclut dans l'autre sens, *égalité* sinon. Avec huit scènes, l'égalité est l'issue la plus probable.
+- **Trois issues, écrites avant la lecture de R2** : *avance* si l'intervalle à 95 % de l'écart entre la version finale et la version **actuelle**, par tirage de scènes, exclut zéro en faveur de la finale, *recul* s'il l'exclut dans l'autre sens, *égalité* sinon. Avec huit scènes, l'égalité est l'issue la plus probable.
 - **Portée** : ce sont des rendus de Cycles. Le verdict ne juge que la synthèse, pas les vraies photos, où la version finale est la plus faible. La version actuelle est lue à une seule taille, la finale avec des tuiles : une part de l'écart vient de la lecture (0,026 pour t13 sur le banc).
-- **À vérifier par leur agent avant la note** : aucun modèle 3D de `w01` à `w08` n'est dans les scènes d'entraînement.
+- **Vérifié par leur agent le 2026-12-25** : empreintes des vérités 72 sur 72, aucun modèle ni géométrie de `w01` à `w08` dans l'entraînement. Rasters, lecture de t09 et de la version actuelle prêts, non notés.
+- **Poids figés** (SHA-256 des fichiers) : t09 `f1ed1c853fb6af05847645390b2bdf9f7a895cb89377760a6be8b6568ef61e91`, version actuelle `e3b3dbf25b1e54a816671c0d9cbb69d46dfbc0b61cd85f5fff3f242aea15f3a2`.
 
 ### E072. Moyenner des réseaux de même force
 
@@ -1958,6 +1977,15 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
 - **L'hypothèse est réfutée si** `moka_pot` reste sous 0,85 avec les photos par reflets, ou si la moyenne des trois vrais objets ne dépasse pas celle de R1 (0,501) de 0,05.
 - **Le bras est utile si**, en plus, `dev2` atteint 0,86 et le bol 0,90 : ce serait la version à conseiller sur de vraies photos. Il n'entre ni dans la version finale d'E068, ni dans le verdict, dont les trois versions sont fixées.
 - **Ordre** : après V et avant R3. E056 (réseau spécialisé sur la géométrie) n'aura pas le temps de tourner avant le gel, ses 720 scènes sont rendues et gardées.
+
+### E075. Le 0,949 de L2 se reproduit-il ?
+
+- **Question** : L2 est le meilleur réseau sur le score principal, mais il n'a qu'une graine, et son parcours est fait de morceaux. La recette R, plus propre, ne le retrouve pas. Est-ce la recette de L2 qui compte, ou un tirage heureux ?
+- **Essai** (Lb) : le même parcours avec d'autres graines. 4 000 pas depuis t13 comme M3 (3e-4, 80 % de la première loi tracée, recoloration 0,25), puis 10 000 pas à 2e-4 : les 4 100 premiers avec la loi de L1, la suite avec celle de L2 (scènes réparées, paires de récipients, 12 % de scènes sans la
+  forme, aucune recoloration).
+- **Ce qui diffère malgré tout** : l'ancienne banque de décors est effacée, la nouvelle sert partout. La première loi compte 1 493 scènes au lieu de 1 609. Les scènes réparées sont figées à 612 au lieu de 346.
+- **Reproduit si** : bol à 0,90 avec les photos par reflets, `dev2` à 0,905, S_synth à 0,92, témoins entiers. Réfuté sinon.
+- **Budget** : 2 h 30 de GPU, fin prévue avant le gel de 23:00.
 
 ## Pièges relevés
 
