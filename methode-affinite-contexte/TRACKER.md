@@ -1628,6 +1628,17 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
 - **Bras**, huit photos chacun, mêmes réseau et lecture : les plus éloignées, par les reflets, deux tirages au hasard. Réseau : le meilleur de la mission à ce moment-là, et t13.
 - **Réfutée si** : sur les 36 cas de `dev2`, la règle des reflets ne fait pas mieux que la moyenne des trois autres d'au moins 0,015 pour les deux réseaux, ou si elle perd sur la validation.
 - **Budget** : environ 1 h 30 de GPU pour les poses, à côté d'un entraînement.
+- **Résultat sur `dev2`, 24 poses, 36 cas, huit photos** (décalage 0,5) :
+
+  | Choix des photos | L2 | t13 |
+  |---|---|---|
+  | les plus éloignées | 0,923 | 0,780 |
+  | par les reflets | 0,927 | 0,789 |
+  | au hasard, tirage 1 | 0,929 | 0,807 |
+  | au hasard, tirage 2 | 0,922 | 0,777 |
+
+- **Conclusion : réfutée.** La règle des reflets ne dépasse la moyenne des trois autres que de 0,002 avec L2 et de 0,001 avec t13. La validation n'est donc pas payée pour cette question. **Fait utile : L2 est presque insensible au choix des photos** (0,007 d'écart entre quatre choix, contre 0,030 pour
+  t13). La version finale garde la règle habituelle, les photos les plus éloignées.
 
 ### E059. Méthode différente nº 1 : observations brutes et requêtes (`labo/points/`)
 
@@ -1716,6 +1727,19 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
 - **Par cœur ou preuve absente ?** L'avance de L2 sur ses propres paires dépasse celle sur les paires neuves de 0,13, sous le seuil de 0,20 : il y a un peu de par cœur, mais L2 rate aussi plus de la moitié des paires qu'il a vues. Sur 203 récipients, l'ARI suit mal l'écart vrai
   des matières (rang 0,16), un peu mieux l'écart mesuré dans les canaux (0,46 quand il est sous 0,3, 0,73 au-dessus de 0,6). La sonde linéaire ne trouve aucun étage du réseau où la réflectance s'efface.
 - **À corriger dans E057** : le bol n'était donc pas perdu faute de photos.
+- **Contrôle par un agent neuf** (son propre code, 20 000 tirages d'objets) : tous les chiffres sont exacts, aucune fuite de vérité, ni dans la lecture ni dans l'entraînement. Mais il corrige ce qu'on peut en dire :
+
+  | Écart, intervalle à 95 % | L2 - t13 | L2 - M3 |
+  |---|---|---|
+  | S_synth sans bol | +0,027 (-0,002 à +0,076) | +0,009 (-0,020 à +0,049) |
+  | `dev2` | **+0,136 (+0,029 à +0,309)** | +0,011 (-0,003 à +0,028) |
+  | paires justes | **+0,255 (+0,140 à +0,378)** | +0,058 (-0,010 à +0,136) |
+  | 88 scènes de contrôle | pas lu | -0,003 (-0,058 à +0,046) |
+
+  - **Ce qui est établi** : L2 répare le bol de M3 sans perte mesurable ailleurs en synthèse, et dépasse t13 sur `dev2` et sur les récipients.
+  - **Ce qui ne l'est pas** : l'avance sur t13 au banc (les deux tiers viennent de la seule image de `s11`), et tout gain sur les 88 scènes de contrôle, le jeu le plus neutre. Une seule graine.
+  - **Ce qui recule** : `moka_pot` (0,608 contre 0,898) et `sneakers` (0,294 contre 0,413), les vraies photos à plusieurs matières. S_synth ne le montre pas.
+  - Une lecture partielle du bol et de `moka_pot` au pas 6 000 a précédé de quelques minutes la règle de calage. Elle est désormais inscrite.
 
 ### E063. Un vecteur de gains unique pour le dôme de MARTINE
 
