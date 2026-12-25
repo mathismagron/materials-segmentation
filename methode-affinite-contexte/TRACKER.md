@@ -1669,6 +1669,12 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
 - **Réfutée si** : mêmes seuils qu'E059.
 - **Budget** : 45 minutes.
 
+- **Résultat** (45 minutes, 6 800 pas) : sur 30 des 60 scènes de contrôle, **0,195** d'ARI au meilleur des deux poids de la preuve, contre 0,498 pour Z1 sur les 60. K juste 0,07, homogènes entiers 0,17.
+- **Ce qui marche** : l'encodeur prédit bien mieux une mesure quand on lui montre des points de la même matière (coût de 0,17 contre 0,39 sans exemple). L'idée physique tient.
+- **Ce qui casse** : une matière varie d'un endroit à l'autre (usure, cavité, relief), et la description la plus courte coupe chaque variation en matières (cinq à sept groupes pour deux). C'est le cas du bois du socle (Q15), que la perte par paires apprend et que la longueur de code ignore. La recherche du
+  partage prend aussi 25 s par scène sur GPU.
+- **Conclusion : réfutée, arrêtée.** Les deux méthodes différentes ont coûté 1 h 30 de GPU partagé, témoin compris 2 h 15.
+
 ### E061. Double lecture : même matière seulement si le réseau le dit aussi sans connaître la forme
 
 - **Constat** : E057, seconde cause. Le réseau prend la forme pour excuse.
@@ -1843,6 +1849,23 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
 
 - **Constat** (cycle 5, sur le PC, lectures existantes) : en moyennant les log-cotes de sept vues de référence par point 3D, puis en réunissant sur le niveau entier seul, `moka_pot` passe de 0,60 à 0,91 avec les photos par reflets et de 0,23 à 0,84 avec les autres. Chaque pose garde ses propres bords.
 - **Statut** : jusqu'à 56 photos au lieu de 8, donc à côté de S, comme E054. t13 seul fait déjà 0,90 sur cet objet. C'est le livrable 3D visé par le socle, pas un gain de segmentation. À faire en fin de mission avec le réseau final, sur `lego`, `sneakers` et `dev2` à 24 poses, jamais lus ainsi.
+
+- **Méthode** (`labo/surface.py`) : la lecture se fait à chaque pose (`labo.gpu --garder`). 3 000 points tirés sur la surface, log-cote de deux points moyennée sur les vues qui voient les deux, lecture entière seule, une partition, puis vote des régions de chaque pose. Aucun entraînement, aucune
+  vérité lue. Le décalage reste 0,5.
+- **Premier essai, avec L2** (photos par reflets, huit poses par scène de `dev2` dont sept jamais lues, sept poses pour les autres) :
+
+  | Objet | poses | chaque pose seule | une seule surface |
+  |---|---|---|---|
+  | **`dev2`, 12 scènes** | 96 | 0,889 | **0,917** |
+  | `d12` (trois terres noires) | 8 | 0,793 | 0,929 |
+  | `d02` (théière d'une matière) | 8 | 0,875 | 1,000 |
+  | `d09` (radio) | 8 | 0,910 | 0,814 |
+  | `moka_pot` | 7 | 0,608 (pire pose -0,08) | **0,925** (pire pose 0,83) |
+  | `lego` | 7 | 0,595 | 0,465 |
+  | `rock`, `s04` | 11 | 1,000 | 1,000 |
+  | `s01`, `s02b`, `s02c`, `s03` | 28 | 0,927 | 0,928 |
+
+- **Lecture** : le consensus répare les poses isolées et donne les mêmes numéros de matière à toutes les vues. Il grave aussi l'erreur quand la majorité se trompe (`d09`, `lego`). Il trouve en général trop de matières (huit pour cinq sur `d08` et `d09`). À refaire avec le réseau final.
 
 ### E070. Validation, 42 cas, une seule fois (protocole écrit le 2026-12-25 à 09:45)
 
