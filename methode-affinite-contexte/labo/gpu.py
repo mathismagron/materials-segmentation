@@ -34,6 +34,10 @@ def decider(genre, niv, yx, masque, f, mini, decalages, niv2=None):
     if genre == "e045":
         e, g, _ = par_epaisseur(niv, yx, masque, f, mini, decalages)
         return e, g, None
+    if genre == "mixte":  # E067 : les tuiles ne votent pour réunir deux régions que si l'une est mince, comme en E045
+        tout = REGIONS["mixte"]
+        e, g, _ = par_epaisseur(niv, yx, masque, f, mini, decalages, tout, tout, {"entier": 1, "appui": 1})
+        return e, g, None
     r, u = {"seul": (SEUL, SEUL), "deux": (SEUL, GROS), "cadres": ({"entier": 1, "fin": 1},) * 2, "fin": ({"fin": 1},) * 2}[genre]
     S = [melanger(niv, x) for x in (r, u)]
     if niv2 is not None:
@@ -43,7 +47,8 @@ def decider(genre, niv, yx, masque, f, mini, decalages, niv2=None):
 
 
 NIVEAUX = {"seul": ("entier",), "deux": ("entier", "gros"), "e045": ("entier", "gros", "tuiles")}
-REGIONS = {"seul": SEUL, "deux": SEUL, "e045": {"entier": 1, "tuiles": 1}, "cadres": {"entier": 1, "fin": 1}, "fin": {"fin": 1}}
+REGIONS = {"seul": SEUL, "deux": SEUL, "e045": {"entier": 1, "tuiles": 1}, "cadres": {"entier": 1, "fin": 1}, "fin": {"fin": 1}, "mixte": {"entier": 1, "fin": 1, "appui": 1}}
+A_CADRES = ("cadres", "fin", "mixte")
 
 
 @torch.no_grad()
@@ -175,7 +180,9 @@ def principal(a):
         noms = a.cas.split(",") if a.cas else cas_de_s() if a.lot == "s" else \
             sorted({f.stem.rsplit("__", 1)[0] for f in Path(a.vues_de).glob("*__0.pt")}) if a.lot == "tout" else Path(a.lot).read_text().split()
     reseaux = [charger(p, dev) for p in a.poids.split(",")]  # plusieurs réseaux : leurs log-cotes se moyennent, niveau par niveau
-    if a.lecture not in ("cadres", "fin"):
+    appui = charger(a.appui, dev) if a.appui else None  # E067 : un réseau ordinaire, lu sur l'objet entier, qui vote à côté des réseaux à cadres
+    assert (a.lecture == "mixte") == bool(appui)
+    if a.lecture not in A_CADRES:
         reseaux = [ParCadre(r) if "globales" in getattr(r, "config", {}) else r for r in reseaux]
     t0, attente = time.time(), deque()
     with ProcessPoolExecutor(a.fils, mp_context=multiprocessing.get_context("spawn")) as ex, GARDE_VERITE:
@@ -214,7 +221,7 @@ def principal(a):
                 place = ds[0].get("place", {})
                 for d in ds:
                     d["e"] = torch.full((len(d["P"]),), -1)
-                cs = cadres_de(ds, dev) if a.lecture in ("cadres", "fin") else None
+                cs = cadres_de(ds, dev) if a.lecture in A_CADRES else None
                 r = cs[0].r if cs else deplier(ds[0], dev)
             else:
                 chemins = [trouver(c) for c in (PAIRE if nom == "paire" else (nom,))]
@@ -224,8 +231,10 @@ def principal(a):
                     x[I_TEINTE:I_TEINTE + 3] -= torch.tensor(a.blanc, device=dev)[:, None, None] * x[I_TEINTE + 3]
             m = (r.masque > 0).cpu().numpy()
             n, f = int(m.sum()), max(1, -(-max(m.shape) // COTE))
-            ls = [x for res in reseaux for x in (lire_cadres(res, cs or [cadre_de_raster(r)], a.essais, a.jeu * 8) if a.lecture in ("cadres", "fin")
+            ls = [x for res in reseaux for x in (lire_cadres(res, cs or [cadre_de_raster(r)], a.essais, a.jeu * 8) if a.lecture in A_CADRES
                                                  else lectures(res, r, a.jeu, NIVEAUX[a.lecture]))]
+            if appui:
+                ls += [("appui", *x[1:]) for x in lectures(appui, r, a.jeu, ("entier",))]
             ia = appuis(n)
             la = aux_appuis(ls, ia)
             alleger = lambda v: {k: (x.half().cpu().numpy().astype(np.float32), y.cpu().numpy().astype(np.float32)) for k, (x, y) in v.items()}
@@ -244,7 +253,7 @@ def principal(a):
         while attente:
             recolter()
     assert GARDE_VERITE.verite_open_count == 0
-    (sortie / "lecture.json").write_text(json.dumps({"poids": str(a.poids), "lecture": a.lecture, "jeu": a.jeu, "essais": a.essais, "vues": a.vues, "double": a.double, "blanc": a.blanc,
+    (sortie / "lecture.json").write_text(json.dumps({"poids": str(a.poids), "appui": a.appui, "lecture": a.lecture, "jeu": a.jeu, "essais": a.essais, "vues": a.vues, "double": a.double, "blanc": a.blanc,
                                                     "photos": str(a.vues_de or a.traces or a.caches), "decalages": a.decalages}))
     print(len(noms), "cas en", round(time.time() - t0), "s", flush=True)
     if a.traces:
@@ -278,6 +287,7 @@ if __name__ == "__main__":
     p.add_argument("--refs", type=int, default=0, help="autres vues de référence lues en plus")
     p.add_argument("--poids", required=True)
     p.add_argument("--lecture", default="seul")
+    p.add_argument("--appui", help="poids du réseau ordinaire de la lecture `mixte`")
     p.add_argument("--double", default="", help="min : la plus petite log-cote de la lecture et d'une lecture sans la forme. aveugle : cette dernière seule")
     p.add_argument("--blanc", type=lambda x: [float(y) for y in x.split(",")], help="décalage de teinte des reflets, à retirer (E066)")
     p.add_argument("--jeu", type=int, default=0)

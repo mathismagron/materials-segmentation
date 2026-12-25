@@ -1794,6 +1794,35 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
 - **Résultat** (moyenne des trois objets au décalage 0,5, sans, avec, en sens inverse) : L2 0,622, 0,405, 0,254. t13 0,600, 0,579, 0,601. Avec la correction, `moka_pot` gagne (0,608 à 0,668, et sa pose 60 passe de -0,08 à 0,52), mais `lego` tombe de 0,965 à 0,392.
 - **Conclusion : réfutée.** Le décalage est réel, le corriger n'aide pas les réseaux actuels. Il entre comme augmentation dans E064, pour que le prochain réseau n'en dépende plus.
 
+### E067. Faire voter t13 à côté du réseau à cadres
+
+- **Constat** (deux critiques du cinquième cycle, sans se concerter) : L2 et t13 se trompent à des endroits différents. t13 garde `moka_pot` avec les deux choix de photos (0,89 et 0,90), L2 non. Sur le PC, aux appuis, la moyenne des deux réseaux fait passer `moka_pot` de 0,227 à 0,705 avec les
+  photos habituelles et de 0,608 à 0,829 avec les reflets, le bol habituel de 0,283 à 0,694, sans toucher aux réalistes ni aux témoins. L'accord entre les cartes tirées des deux choix de photos, qui se mesure **sans aucune annotation**, monte de 0,371 à 0,789 sur neuf vraies
+  photos. Contre-exemple : `lego` par reflets tombe de 0,98 à 0,33.
+- **Méthode** (`labo/gpu.py --lecture mixte --appui <t13>`), une seule composition, figée par le critique : la sur-découpe moyenne l'entier, les tuiles et t13. Deux régions se réunissent sur l'entier et t13, les tuiles ne votent en plus que si la plus mince fait moins de 8 blocs (E045).
+- **Réglage** : décalage choisi une fois sur les 88 scènes de contrôle.
+- **Réfutée si** : `dev2` passe sous 0,905 (L2 : 0,915), ou les 88 scènes perdent plus de 0,01 (0,651), ou un témoin homogène de plus se coupe, ou l'accord sans vérité reste sous 0,65.
+- **À savoir** : l'idée vient d'un essai fait après coup sur le banc. Seuls `dev2` et les 88 scènes la jugent.
+
+### E068. La recette finale, d'un seul tenant, sur deux graines
+
+- **Pourquoi** : L2 est fait de trois morceaux (M3, puis L1 avec une usine fausse, puis la loi réparée) et n'a qu'une graine. F1 et W1 en partent, donc ne sont pas de secondes graines.
+- **Recette R** : départ t13, huit couches globales, 10 000 pas en un seul cosinus à 3e-4, lots de 12 cadres. 60 % de scènes tracées (toutes celles qui existent, figées, moins celles dont plus de 2 % de la surface s'est rendue noire), 25 % du simulateur avec vrais modèles, 15 % de la loi de t13. Jumeaux
+  de récipients dès le premier pas, teinte permutée, erreur de blanc de 0,12, recoloration de 0,25, 12 % de scènes lues sans la forme. La consigne physique d'E064 entre seulement si F1 bat L2 sur `dev2` (+0,01) ou sur les paires (+0,10).
+- **Graines** : R1 (41) et R2 (42). Elles tirent des scènes et des couches globales différentes, mais partagent t13. **Témoin V** : même départ, même durée, même architecture, sans aucune scène tracée.
+- **Lecture** : décalage choisi une fois par réseau sur les 88 scènes, puis `dev2`, les paires de récipients, le banc avec les deux choix de photos.
+- **Règle écrite avant le premier pas** :
+  - la recette est défendue si **chacune** des deux graines dépasse V de 0,02 sur `dev2`, garde le bol à 0,90 avec les photos par reflets et ne coupe pas de témoin de plus que V
+  - la version finale est la moyenne des log-cotes de R1 et R2, plus t13 si E067 passe. On ne choisit pas la meilleure graine
+  - si une graine échoue, L2 ne la remplace pas : on publie l'écart entre graines et on écrit que l'avance n'est pas établie
+- **Gel** : plus aucun nouvel entraînement après le 2026-12-25 à 23:00. Validation une fois, puis verdict gelé 2 une fois.
+- **Budget** : 9 h de GPU.
+
+### E069. Une seule partition de la surface (palier 3D du socle)
+
+- **Constat** (cycle 5, sur le PC, lectures existantes) : en moyennant les log-cotes de sept vues de référence par point 3D, puis en réunissant sur le niveau entier seul, `moka_pot` passe de 0,60 à 0,91 avec les photos par reflets et de 0,23 à 0,84 avec les autres. Chaque pose garde ses propres bords.
+- **Statut** : jusqu'à 56 photos au lieu de 8, donc à côté de S, comme E054. t13 seul fait déjà 0,90 sur cet objet. C'est le livrable 3D visé par le socle, pas un gain de segmentation. À faire en fin de mission avec le réseau final, sur `lego`, `sneakers` et `dev2` à 24 poses, jamais lus ainsi.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible

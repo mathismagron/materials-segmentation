@@ -53,14 +53,14 @@ def fusionner(R, n, decalages):
     return s
 
 
-def par_epaisseur(niv, yx, masque, f, mini, decalages, u_fine=U_FINE):
+def par_epaisseur(niv, yx, masque, f, mini, decalages, u_fine=U_FINE, u_regions=U_REGIONS, u_large=U_LARGE):
     """Région de chaque appui, groupe de chaque région à chaque décalage, épaisseur de chaque région en blocs."""
-    S1 = melanger(niv, U_REGIONS)
+    S1 = melanger(niv, u_regions)
     e = optimiser(S1, mini, SURDECOUPE, _arbre(S1.numpy()))
     u = torch.zeros(len(e), int(e.max()) + 1)
     u[torch.arange(len(e)), torch.as_tensor(e)] = 1
     n = u.sum(0)
     ep = epaisseurs(e, yx, masque) / f
     fine = np.minimum(ep[:, None], ep[None]) < BLOCS_FINS
-    R = np.where(fine, moyennes_regions(melanger(niv, u_fine), u, n), moyennes_regions(melanger(niv, U_LARGE), u, n))
+    R = np.where(fine, moyennes_regions(melanger(niv, u_fine), u, n), moyennes_regions(melanger(niv, u_large), u, n))
     return e, fusionner(R, n.numpy(), decalages), ep
