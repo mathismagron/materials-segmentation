@@ -1964,14 +1964,14 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
 
 ### E073. Un panneau de vraies photos, jugé à l'œil
 
-- **Consigne du propriétaire du projet, 2026-12-25 à 16:45** : `moka_pot` lui semble mal annoté. Les rainures du couvercle sont peut-être une autre matière que le corps, c'est difficile à savoir. Les scores de `moka_pot` et de `sneakers` ne doivent donc pas servir à juger. Il faut regarder si les cartes
+- **Consigne du propriétaire du projet, 2026-12-25 vers 16:33** : `moka_pot` lui semble mal annoté. Les rainures du couvercle sont peut-être une autre matière que le corps, c'est difficile à savoir. Les scores de `moka_pot` et de `sneakers` ne doivent donc pas servir à juger. Il faut regarder si les cartes
   sont cohérentes.
 - **Ce que la mesure disait déjà** (cycle 3) : à la pose 60, les nervures sont 2,2 à 3 fois plus brillantes que le reste de l'aluminium, avec une base trois fois plus claire. Une finition usinée à côté d'une fonte brute donne cela.
 - **Ce que montrent les cartes** (`figures/vraies_photos_gpu.png`, photos par reflets, quatre poses) :
   - **R2** isole les mêmes nervures, le bord du couvercle et l'anneau de jonction aux quatre poses, et garde poignée et bouton ensemble à trois poses sur quatre. C'est une carte cohérente, que l'annotation actuelle punit
-  - **R1** fait de même aux poses 0 et 60, pas aux poses 20 et 40
+  - **R1** isole les nervures aux poses 0, 40 et 60, pas à la pose 20, et réunit la poignée et le corps aux poses 40 et 60
   - **L2** colle le couvercle entier à la poignée aux poses 20 et 40. Aucune lecture de l'objet ne justifie cela
-  - **les trois** réunissent la poignée noire et le corps à la pose 60. C'est une vraie faute, que t13 ne fait pas
+  - **les trois** réunissent la poignée noire et le corps à la pose 60. C'est une vraie faute, que ni t13 ni la partition de surface ne font
   - **t13** ne voit jamais les nervures et coupe parfois le bouton ou le haut de la poignée. C'est la version la plus proche de l'annotation
   - la **partition de surface** de L2 est propre aux quatre poses, sans les nervures
   - `sneakers` : aucune version ne retrouve les 15 matières. t13 coupe plus, les nouvelles réunissent le mesh, le cuir et la semelle avant
@@ -1984,7 +1984,7 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
 - **Hypothèse** : apprendre à trancher dans une tuile, sans voir l'objet, abîme le jugement sur les vraies photos. Un réseau qui ne lit que des objets entiers garderait `moka_pot`, et la loi réparée lui rendrait le bol.
 - **Bras** : Tl, la recette d'E068 à l'identique (départ t13, 14 000 pas, mêmes scènes figées, graine 41), avec zéro couche globale et des scènes lues seules, sans tuile. Lecture E045, comme T1 et T3, avec le décalage de la règle.
 - **Témoins** : R1 (mêmes scènes, même durée, même graine) et t13.
-- **Jugement** (revu le 2026-12-25 à 16:50, avant tout résultat, après E073) : à l'œil, sur les cartes de `moka_pot` aux sept poses. L'hypothèse est réfutée si Tl réunit encore la poignée et le corps à une pose, ou colle le couvercle à la poignée. Les scores sont donnés à titre indicatif.
+- **Jugement** (revu le 2026-12-25 à 16:37, avant tout résultat, après E073) : à l'œil, sur les cartes de `moka_pot` aux sept poses. L'hypothèse est réfutée si Tl réunit encore la poignée et le corps à une pose, ou colle le couvercle à la poignée. Les scores sont donnés à titre indicatif.
 - **Le bras est utile si**, en plus, `dev2` atteint 0,86 et le bol 0,90 : ce serait la version à conseiller sur de vraies photos. Il n'entre ni dans la version finale d'E068, ni dans le verdict, dont les trois versions sont fixées.
 - **Ordre** : après V et avant R3. E056 (réseau spécialisé sur la géométrie) n'aura pas le temps de tourner avant le gel, ses 720 scènes sont rendues et gardées.
 
