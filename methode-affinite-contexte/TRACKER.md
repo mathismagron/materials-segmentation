@@ -1739,7 +1739,9 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
 - **Méthode** (`labo/multi.py`, `perte_physique`) : une couche posée sur la sortie du décodeur rend, par cellule, le reflet à huit angles (relief fin compris), la teinte du reflet, et une incertitude. Elle ne sert qu'à l'entraînement, poids 0,2. Aucune carte de
   réflectance ne sort de la méthode.
 - **Entre avec elle, sans essai réservé** : teinte du reflet permutée avec la couleur de base (drapeau dans les poids, éteint pour les réseaux existants), erreur de blanc de 0,12 par scène, sens des faces des modèles corrigé.
-- **À décider après la lecture de L2** sur des paires apprises et des paires neuves : si L2 échoue sur les deux alors que la preuve est dans l'entrée, ce bras part. S'il a appris ses paires par coeur, il faut d'abord plus de formes.
+- **Décidé le 2026-12-25 à 07:10, après la lecture de L2** : L2 rate plus de la moitié des paires, qu'il les ait vues (0,46) ou non (0,42), donc plus de formes ne suffira pas. Réserve : la sonde ne montre aucun étage qui efface la réflectance, l'argument le plus fort
+  de l'agent tombe. Restent deux raisons d'essayer : une cible plus riche qu'un bit, et une erreur de réflectance encore grande à la sortie (0,39 contre 0,72 pour une réponse constante, à 6 degrés).
+- **Bras** : F1 (consigne physique, poids 0,2) et W1 (sans elle), départ L2, graine 31, 6 000 pas à 2e-4, mêmes scènes figées au premier appel (`runs/ovh/bras.sh`). Les deux portent la teinte permutée et l'erreur de blanc.
 - **Réfutée si**, face à un témoin de même durée, de même départ et de mêmes scènes : ni les paires justes (+0,10) ni `dev2` (+0,01) ne montent, ou un témoin homogène de plus se coupe, ou les réalistes perdent plus de 0,02. Seconde graine avant de garder.
 
 ### E065. Un petit groupe doit apporter plus de preuves pour rester seul
