@@ -1840,6 +1840,24 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
 - **Constat** (cycle 5, sur le PC, lectures existantes) : en moyennant les log-cotes de sept vues de référence par point 3D, puis en réunissant sur le niveau entier seul, `moka_pot` passe de 0,60 à 0,91 avec les photos par reflets et de 0,23 à 0,84 avec les autres. Chaque pose garde ses propres bords.
 - **Statut** : jusqu'à 56 photos au lieu de 8, donc à côté de S, comme E054. t13 seul fait déjà 0,90 sur cet objet. C'est le livrable 3D visé par le socle, pas un gain de segmentation. À faire en fin de mission avec le réseau final, sur `lego`, `sneakers` et `dev2` à 24 poses, jamais lus ainsi.
 
+### E070. Validation, 42 cas, une seule fois (protocole écrit le 2026-12-25 à 09:45)
+
+- **Lot** : `s09` à `s15` à six autres poses, jamais lues par la mission. Aucune des quatre candidates permises n'a été consommée jusqu'ici.
+- **Candidate 1** : la version finale d'E068 (moyenne des log-cotes de R1 et R2, lecture `cadres` simple), avec les photos habituelles. **Candidate 2** : la même, avec les photos par reflets. Témoin, dans la même séance : la version actuelle (t13, lecture entière) et t13 en E045, photos
+  habituelles.
+- **Règle** : la règle des reflets est retenue pour la version finale si elle ne perd pas plus de 0,005 sur la validation. Ses gains sur le bol et les vraies photos sont connus (E055, E058), il faut seulement qu'elle ne coûte rien ailleurs. Sinon on garde les photos habituelles.
+- **La version finale est défendue si** elle dépasse la version actuelle de 0,03 sur ces 42 cas. Sinon le verdict gelé se note quand même, et le bilan dit que l'avance ne tient pas sur la validation.
+- **Réserve** : mêmes objets que le terme « réalistes » du banc, d'autres poses. Ce ne sont pas des objets neufs.
+
+### E071. Verdict gelé 2, une seule fois (protocole écrit le 2026-12-25 à 09:45)
+
+- **Lot** : `w01` à `w08`, poses de référence 0, 24 et 77, soit 24 cas. Huit poses rendues par scène, donc les mêmes huit photos pour toutes les versions : le choix des photos ne joue pas. Ni moi ni les agents de recherche n'avons ouvert ces scènes ni leur code. Leur agent les extrait, les lit et les
+  note.
+- **Trois versions, fixées ici** : (1) t09 avec la lecture de sa publication, (2) la version actuelle, t13 avec la lecture entière en deux temps au décalage 0,5, (3) la version finale d'E068, au décalage que la règle de calage lui donne. Aucune autre.
+- **Note** : moyenne des ARI par cas, au pixel. Un cas homogène vaut 1 si K = 1, 0 sinon. On donne aussi le nombre de K exacts, le détail par scène et l'intervalle par tirage de scènes.
+- **Avant la note** : empreintes des vérités vérifiées contre `verdict2/empreintes.json`, poids figés et leurs sommes SHA-256 écrites ici.
+- **Cible** : la version finale au moins égale à la version actuelle. Avec huit scènes, un écart sous 0,05 ne voudra rien dire.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible
