@@ -2152,8 +2152,8 @@ Depuis `methode-affinite-contexte/`, avec `MATERIALS_SEG_DATA` défini. `$S` est
 | Surface | `python -m labo.surface <lecture> $S/refs <sortie>` |
 | Notes, sur le PC | `python -m labo.note <fiche> <dossier>@<décalage>`, `python -m labo.noter_lot2 dev2 <dossier>@<décalage>`, `python -m labo.accord noter ...` |
 
-Les 3 948 scènes tracées extraites sont sur un dépôt Hugging Face privé du projet (`Xelema/materials-segmentation-scenes-tracees`, 94 Go). `dev2-affinite` est sur le dépôt public de base, sans `d11`, dont la licence du modèle est à vérifier. Les 720 scènes d'E056 n'ont pas pu y être ajoutées, la place
-privée est épuisée : elles disparaissent avec la machine et se refont en deux heures par `labo/trace/objet.py`.
+Les 3 948 scènes tracées extraites sont sur un dépôt Hugging Face privé du projet (`Xelema/materials-segmentation-scenes-tracees`, 94 Go). `dev2-affinite` est sur le dépôt public de base, sans `d11`, dont la licence du modèle est à vérifier. Les 717 scènes extraites d'E056 n'ont pas pu y être ajoutées, la place
+privée est épuisée. Une vue par scène est gardée sur le PC de développement (`e047/e056_une_vue.tar.zst`, 8 Go). Le reste se refait en deux heures par `labo/trace/objet.py`.
 
 ## Pièges relevés
 
