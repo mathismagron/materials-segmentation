@@ -1849,6 +1849,21 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
 - **Gel** : plus aucun nouvel entraînement après le 2026-12-25 à 23:00. Validation une fois, puis verdict gelé 2 une fois.
 - **Budget** : 8 h de GPU.
 
+- **Résultat de R1** (graine 41, 14 000 pas en 2 h 24). Décalage de la règle : **1,0** (0,620, 0,662, **0,681**, 0,672 sur les 88 scènes).
+
+  | | L2 (0,5) | R1 (1,0) |
+  |---|---|---|
+  | 88 scènes de contrôle | 0,651 | **0,681** |
+  | `dev2` | 0,915 | 0,917 (0,924 à 0,5) |
+  | paires de récipients justes, 103 lectures | 0,42 | **0,48** |
+  | S_synth, photos par reflets (note 69) | 0,949 | 0,847 : réalistes 0,757, banc 0,925, bol 0,705, témoins 1,000 |
+  | S_synth, photos habituelles (note 70) | 0,757 | 0,722 |
+  | `moka`, `sneakers`, `lego` (reflets) | 0,608, 0,294, 0,965 | 0,530, 0,103, 0,869 |
+
+  Les trois juges larges montent un peu, le banc descend : `s11` tombe de 0,65 à -0,02, `s09` de 0,96 à 0,60, le bol perd deux poses. **R1 échoue sur la clause du bol** (0,90 demandé). S_synth est fait de quelques cas qui basculent : c'est un mauvais juge entre deux graines.
+- **Amendement, écrit le 2026-12-25 à 13:15, avant toute lecture de R2** : une troisième graine R3 (43) s'ajoute après le témoin, si elle finit avant 23:00. La version finale est alors la moyenne des log-cotes de **toutes** les graines de R, sans choix. Les clauses ne changent pas. Raison : l'écart entre L2
+  et R1 sur des cas isolés demande plus de votants, pas un meilleur votant.
+
 ### E069. Une seule partition de la surface (palier 3D du socle)
 
 - **Constat** (cycle 5, sur le PC, lectures existantes) : en moyennant les log-cotes de sept vues de référence par point 3D, puis en réunissant sur le niveau entier seul, `moka_pot` passe de 0,60 à 0,91 avec les photos par reflets et de 0,23 à 0,84 avec les autres. Chaque pose garde ses propres bords.
