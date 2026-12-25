@@ -1774,6 +1774,20 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
 - **Bras** : F1 (consigne physique, poids 0,2) et W1 (sans elle), départ L2, graine 31, 6 000 pas à 2e-4, mêmes scènes figées au premier appel (`runs/ovh/bras.sh`). Les deux portent la teinte permutée et l'erreur de blanc.
 - **Réfutée si**, face à un témoin de même durée, de même départ et de mêmes scènes : ni les paires justes (+0,10) ni `dev2` (+0,01) ne montent, ou un témoin homogène de plus se coupe, ou les réalistes perdent plus de 0,02. Seconde graine avant de garder.
 
+- **Résultat de F1** (décalage 0,5 : 0,628, 0,667, 0,669, 0,653 sur les 88 scènes, égalité à 0,002) :
+
+  | | L2 | F1 |
+  |---|---|---|
+  | 88 scènes de contrôle | 0,651 | 0,667 (+0,017, erreur type 0,023) |
+  | `dev2` | 0,915 | 0,910 |
+  | paires de récipients neuves, justes | 0,42 | 0,49 |
+  | S_synth, photos par reflets (note 68) | 0,949 | 0,813 (bol 0,560, réalistes 0,818, témoins 0,962) |
+  | `moka`, `sneakers`, `lego` | 0,608, 0,294, 0,965 | 0,469, 0,131, 0,365 |
+
+  L'erreur sur la réflectance baisse de 0,43 à 0,25 pendant l'entraînement : la consigne s'apprend, mais elle ne change pas le partage.
+- **Conclusion : arrêtée.** F1 ne bat L2 ni sur `dev2` (+0,01 demandé) ni sur les paires (+0,07 pour 0,10). W1 ne changerait aucune décision, il est annulé. La consigne physique n'entre pas dans E068. La teinte permutée et l'erreur de blanc, elles, n'ont pas protégé `moka_pot`.
+- **Leçon** : 6 000 pas de plus depuis L2 ont fait perdre trois poses du bol et 0,07 aux réalistes. Le 0,949 de L2 est donc en partie un tirage heureux, et un seul réseau ne vaut pas preuve.
+
 ### E065. Un petit groupe doit apporter plus de preuves pour rester seul
 
 - **Constat** : sur `dev2`, 14 morceaux en trop font 0,1 à 3,7 % de l'objet. Les retirer tous ferait passer K juste de 14 à 23 lectures sur 36, et l'ARI de 0,903 à 0,911.
