@@ -2041,6 +2041,34 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
 - **Reproduit si** : bol à 0,90 avec les photos par reflets, `dev2` à 0,905, S_synth à 0,92, témoins entiers. Réfuté sinon.
 - **Budget** : 2 h 30 de GPU, fin prévue avant le gel de 23:00.
 
+### Commandes et commits de la mission GPU
+
+Depuis `methode-affinite-contexte/`, avec `MATERIALS_SEG_DATA` défini. `$S` est le dossier de travail de la machine de calcul. Chaque entraînement écrit ses options exactes en première ligne de `journal.jsonl`. Les options non citées gardent leur valeur par défaut. Commun à tous :
+`python -m labo.apprendre <sortie> --part_banque 0.6 --photo 0.7 --reserve 120`.
+
+| Entraînement | Commit du code | Options propres |
+|---|---|---|
+| T1, T3 (E047, E050) | `7d0121d`, `fe73f1a` | `--depart t13 --pas_total 3000 --lot 16 --lr 3e-4 --chauffe 300 --p_recolore 0.25 --traces $S/rasters --part_trace 0.7`. T3 : après l'ajout des récipients |
+| S1, témoin | `7d0121d` | les mêmes, sans `--traces`, `--part_trace 0` |
+| M3 (E048) | `fe73f1a` | `--depart t13 --globales 8 --pas_total 4000 --lot 12 --lr 3e-4 --chauffe 300 --p_recolore 0.25 --traces $S/rasters --part_trace 0.8 --plan 0.2,0.45,0.2,0.15 --graine 1` |
+| L1 puis L2 (E053, E062) | `1f936b6`, `0b7edd0` | `--depart M3 --globales 8 --pas_total 10000 --lot 12 --lr 2e-4 --chauffe 500 --p_recolore 0 --part_fine 0.2 --part_rejeu 0.15 --part_trace 0.6 --plan 0.2,0.45,0.2,0.15 --graine 11 --sobre`. Dès le pas 4 100 : `--traces rasters rasters2 rasters3 rasters4 --poids_traces 0.35,0.2,0.25,0.2 --p_aveugle 0.12` |
+| F1 (E064) | `ae31780` | `--depart L2 --pas_total 6000 --lr 2e-4 --chauffe 300 --graine 31 --poids_traces 0.3,0.2,0.3,0.2 --p_aveugle 0.12 --teinte --blanc 0.12 --physique 0.2`, le reste comme L2 |
+| R1, R2 (E068) | `0d09687` | `--depart t13 --globales 8 --pas_total 14000 --lot 12 --lr 3e-4 --chauffe 500 --p_recolore 0.25 --part_fine 0.2 --part_rejeu 0.15 --p_aveugle 0.12 --teinte --blanc 0.12 --sobre --part_trace 0.6 --poids_traces 0.35,0.25,0.25,0.15 --plan 0.2,0.45,0.2,0.15`, graines 41 et 42 |
+| V, témoin | `0363527` | les mêmes, sans `--traces`, `--part_trace 0`, graine 41 |
+| Lb (E075) | `0363527` | le parcours de M3, L1 et L2, graines 2 et 12 |
+
+| Étape | Commande |
+|---|---|
+| Banque de modèles | `python -m affinite_contexte.maillages telecharger $S/glb --n 3000 --graine 2`, puis `fabriquer` et `reunir` |
+| Scènes tracées | `python -m labo.trace.fabriquer $S/trace3 50000 51400 --glb $S/glb --exclus exclus.json`, puis `blender -b -P labo/trace/rendre.py -- $S/trace3 --gpu --echantillons 1024`, puis `python -m labo.trace.extraire $S/trace3 $S/rasters3 --effacer --dev cuda`. Paires de récipients : numéros 60000 à 60299, contrôle 96200 à 96319 |
+| Photos d'un objet | `python -m labo.refs $S/refs --lot s --rangs 0 --regle reflet` (ou `loin`) |
+| Lecture | `python -m labo.gpu <sortie> --vues_de $S/refs --poids a.pt,b.pt --lecture cadres --garder` (réseaux à cadres) ou `--lecture e045` (les autres) |
+| Surface | `python -m labo.surface <lecture> $S/refs <sortie>` |
+| Notes, sur le PC | `python -m labo.note <fiche> <dossier>@<décalage>`, `python -m labo.noter_lot2 dev2 <dossier>@<décalage>`, `python -m labo.accord noter ...` |
+
+Les 3 948 scènes tracées extraites sont sur un dépôt Hugging Face privé du projet (`Xelema/materials-segmentation-scenes-tracees`, 94 Go). `dev2-affinite` est sur le dépôt public de base, sans `d11`, dont la licence du modèle est à vérifier. Les 720 scènes d'E056 n'ont pas pu y être ajoutées, la place
+privée est épuisée : elles disparaissent avec la machine et se refont en deux heures par `labo/trace/objet.py`.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible
