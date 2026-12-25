@@ -64,10 +64,10 @@ def reduire_cadre(c, f, dy=0, dx=0):
         e = torch.where(r.masque > 0, e, -1)
     p = None
     if c.p is not None and e is not None:  # moyenne des cellules du bloc qui portent son étiquette
-        w = (bord(c.e.float(), -1.0).long() == e.repeat_interleave(f, 0).repeat_interleave(f, 1)) & ~bord(c.p[0], float("nan")).isnan()
-        w = w.float()[None, None]
-        n = F.avg_pool2d(w, f)
-        p = (F.avg_pool2d(bord(c.p).nan_to_num(0)[None] * w, f) / n.clamp_min(1e-6))[0]
+        sien = (bord(c.e.float(), -1.0).long() == e.repeat_interleave(f, 0).repeat_interleave(f, 1)) & ~bord(c.p[0], float("nan")).isnan()
+        sien = sien.float()[None, None]
+        n = F.avg_pool2d(sien, f)
+        p = (F.avg_pool2d(bord(c.p).nan_to_num(0)[None] * sien, f) / n.clamp_min(1e-6))[0]
         p = torch.where(n[0] > 0, p, torch.nan)
     return Cadre(r, g, e, p)
 
