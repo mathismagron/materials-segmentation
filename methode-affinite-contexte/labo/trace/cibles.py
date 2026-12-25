@@ -11,8 +11,26 @@ import numpy as np
 import torch
 from scipy.spatial import cKDTree
 
+from affinite_contexte import maillages
 from labo.trace.extraire import reflectance_faces
 from labo.trace.fabriquer import modeles, scene
+
+def completer(f, n, desc, geo, avant):
+    """Écrit la réflectance vraie dans une vue si la scène refaite est bien la même."""
+    d = torch.load(f, weights_only=False)
+    if len(avant["mats"]) != len(desc["mats"]):
+        return False
+    arbre, vrai = cKDTree(geo["v"][geo["f"]].mean(1)), reflectance_faces(geo, desc["mats"])
+    j = arbre.query(d["P"].float().numpy())[1]
+    e = d["e"].numpy()
+    if (geo["e"][j] == e)[e >= 0].mean() <= 0.97 or (len(desc["mats"]) == 1 and abs(np.asarray(avant["cible"]) - desc["cible"]).max() > 0.05):
+        return False
+    d["refait"] = 2
+    d["vrai"] = torch.where(torch.as_tensor((geo["e"][j] != e) | (e < 0))[:, None], torch.nan, vrai[j]).half()
+    torch.save(d, f.with_suffix(".tmp"))
+    f.with_suffix(".tmp").rename(f)
+    return True
+
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
@@ -30,23 +48,14 @@ if __name__ == "__main__":
         par.setdefault(int(f.stem.split("_")[0]), []).append(f)
     i, k = map(int, a.part.split("/"))
     for n in sorted(par)[i::k]:
-        faire = [f for f in par[n] if "vrai" not in torch.load(f, weights_only=False, mmap=True)]
+        faire = [f for f in par[n] if torch.load(f, weights_only=False, mmap=True).get("refait") != 2]
         if not faire:
             continue
-        s = scene(n, listes[n >= 90000])
         avant = json.loads((a.scenes / f"{n:05d}" / "scene.json").read_text())
-        if s is None:
-            continue
-        desc, geo = s
-        arbre, vrai = cKDTree(geo["v"][geo["f"]].mean(1)), reflectance_faces(geo, desc["mats"])
-        accords = []
-        for f in faire:
-            d = torch.load(f, weights_only=False)
-            j = arbre.query(d["P"].float().numpy() + np.asarray(avant["cible"], np.float32))[1]
-            e = d["e"].numpy()
-            accords.append(float((geo["e"][j] == e)[e >= 0].mean()))
-            if accords[-1] > 0.97 and len(avant["mats"]) == len(desc["mats"]):
-                d["vrai"] = torch.where(torch.as_tensor((geo["e"][j] != e) | (e < 0))[:, None], torch.nan, vrai[j]).half()
-                torch.save(d, f.with_suffix(".tmp"))
-                f.with_suffix(".tmp").rename(f)
-        print(n, [round(x, 3) for x in accords], flush=True)
+        for maillages.ANCIEN_SENS in (False, True):
+            s = scene(n, listes[n >= 90000])
+            if s is not None:
+                faire = [f for f in faire if not completer(f, n, *s, avant)]
+            if not faire:
+                break
+        print(n, len(par[n]) - len(faire), "sur", len(par[n]), flush=True)

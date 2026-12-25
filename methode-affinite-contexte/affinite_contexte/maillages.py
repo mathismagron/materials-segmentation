@@ -78,6 +78,9 @@ class FormeGardee:
         return torch.remainder(c[..., 0] * 31 + c[..., 1] * 17 + c[..., 2] * 7, 97) + 97 * i
 
 
+ANCIEN_SENS = False  # vrai : refait une scène d'avant la correction du sens des faces (`labo.trace.cibles`)
+
+
 def accorder(v, f, n, angle=25.0):
     """Normales de sommet compatibles avec la géométrie : un coin dont la normale s'écarte de sa face de plus de `angle` degrés prend celle de la face.
 
@@ -87,7 +90,8 @@ def accorder(v, f, n, angle=25.0):
     g = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
     aire = np.linalg.norm(g, axis=1)
     g = g / aire[:, None].clip(1e-20)
-    faux = (n[f] * g[:, None]).sum(2) < math.cos(math.radians(angle))
+    accord = (n[f] * g[:, None]).sum(2)
+    faux = (np.abs(accord) if ANCIEN_SENS else accord) < math.cos(math.radians(angle))
     i, j = np.nonzero(faux)
     neufs, g_neufs = v[f[i, j]], g[i]
     f = f.copy()
@@ -159,7 +163,8 @@ def lire_glb(chemin, alea, origine=False):
         piece = np.unique(np.stack([slot, comp], 1), axis=0, return_inverse=True)[1].reshape(-1)
     else:
         piece = np.unique(slot, return_inverse=True)[1]
-    f, n, *_ = orienter(v, f, n, piece)
+    if not ANCIEN_SENS:
+        f, n, *_ = orienter(v, f, n, piece)
     v, f, n, _ = accorder(v, f, n)
     ordre = np.argsort(-np.bincount(piece, aire))
     rang = np.empty(len(ordre), int)

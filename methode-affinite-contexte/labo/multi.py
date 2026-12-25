@@ -16,6 +16,8 @@ from torch.utils.checkpoint import checkpoint
 from affinite_contexte.descripteurs import N_CANAUX, centrer
 from affinite_contexte.modele import I_NORMALE, I_POSITION, Couche, Rasters, Reseau, _bords, _entropie, _perte_regions, _reduire, log_cotes, reduire, transformer
 
+from affinite_contexte.simulateur import N_REFLECTANCE
+
 COTE = 176
 
 
@@ -25,7 +27,7 @@ class Cadre:
     r: Rasters
     geo: torch.Tensor
     e: torch.Tensor = None  # étiquettes [H, W], -1 : aucune
-    p: torch.Tensor = None  # réflectance vraie [11, H, W], NaN : inconnue. À l'entraînement seulement
+    p: torch.Tensor = None  # réflectance vraie [13, H, W], NaN : inconnue. À l'entraînement seulement
 
 
 def geo_de(r, P, N, centre, rayon):
@@ -103,7 +105,7 @@ def tourner_cadre(c, k, perm, teinte=False):
     """Une symétrie de l'image et une permutation des couleurs. La géométrie 3D ne bouge pas : seules ses cellules changent de place."""
     g, e, p = c.geo, c.e, c.p
     if p is not None and teinte:
-        p = p[[*range(8), *(8 + i for i in perm)]]
+        p = p[[*range(8), *(8 + i for i in perm), 11, 12]]
     for bit, geste in ((1, lambda x: x.flip(-1)), (2, lambda x: x.flip(-2)), (4, lambda x: x.transpose(-1, -2))):
         if k & bit:
             g, e, p = (None if x is None else geste(x) for x in (g, e, p))
@@ -152,7 +154,7 @@ class ReseauCadres(Reseau):
     def __init__(self, c1=128, c2=192, d=384, couches=8, tetes=6, dim_z=32, c_relief=32, globales=8, teinte=False, physique=False):
         super().__init__(c1, c2, d, couches, tetes, dim_z, c_relief)
         self.config.update(globales=globales, teinte=teinte, physique=physique)
-        self.tete = nn.Conv2d(c1, 22, 1) if physique else None  # réflectance et son incertitude, demandées à l'entraînement seulement
+        self.tete = nn.Conv2d(c1, 2 * N_REFLECTANCE, 1) if physique else None  # réflectance et son incertitude, demandées à l'entraînement seulement
         self.globales = nn.ModuleList([Globale(d, tetes) for _ in range(globales)])
         self.place3 = nn.Sequential(nn.Linear(7 + 36, d), nn.GELU(), nn.Linear(d, d))
         nn.init.zeros_(self.place3[2].weight), nn.init.zeros_(self.place3[2].bias)
@@ -261,8 +263,8 @@ def perte_physique(reseau):
         p = reseau.vrai[b]
         ici = ~p[0].isnan()
         v, lu = p[:, ici].float(), reseau.lu[b][:, ici].float()
-        moy, log_s = lu[:11], (lu[11:].clamp(-3, 2))
-        poids = v.new_tensor([1.0] * 8 + [3.0] * 3)[:, None]  # une teinte varie bien moins qu'un reflet
+        moy, log_s = lu[:N_REFLECTANCE], lu[N_REFLECTANCE:].clamp(-3, 2)
+        poids = v.new_tensor([1.0] * 8 + [3.0] * 3 + [1.0] * 2)[:, None]  # une teinte varie bien moins qu'un reflet
         d = (moy - v) * poids
         s = s + (0.5 * (d * torch.exp(-log_s)) ** 2 + log_s).clamp(max=50).mean()
         ecarts.append(d.detach().abs().mean())

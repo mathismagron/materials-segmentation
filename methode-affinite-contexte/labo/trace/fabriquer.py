@@ -329,6 +329,7 @@ def habiller_geometrie(n, v, f, nn, piece, forme, source, disp, alea, cote, orig
         d = {c: (float(m[c]) if not isinstance(m[c], (list, tuple)) else m[c]) for c in
              ("metal", "w2", "sigma", "sheen", "vernis", "aniso", "enveloppe", "fond", "grain")}
         d["creux"] = float(m["relief"][3]) if m["relief"] else 0.0
+        d["pente"] = m["relief"][2] * _resolu(m, pas) if m["relief"] else 0.0
         d["fin"] = m["relief"][2] ** 2 * (1 - _resolu(m, pas) ** 2) if m["relief"] else 0.0
         if m["enveloppe"] > 0:  # matière translucide : libre parcours moyen en mm
             d["sss_mm"] = math.exp(alea.uniform(math.log(0.3), math.log(5)))

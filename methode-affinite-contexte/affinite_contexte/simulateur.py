@@ -375,10 +375,13 @@ def _profil(m, pas):
 ANGLES = (0, 3, 6, 10, 15, 21, 28, 38)
 
 
-def reflectance(alpha, alpha2, w2, vernis, f0, fin):
-    """Réflectance de surface point par point, dans l'unité de `_profil` : reflet à huit angles, puis teinte du reflet sur trois couleurs [n, 11].
+N_REFLECTANCE = len(ANGLES) + 5
 
-    `fin` : variance de pente du relief que l'image ne résout pas. Elle élargit le reflet."""
+
+def reflectance(alpha, alpha2, w2, vernis, f0, fin, pente, lustre):
+    """Réflectance de surface point par point : reflet à huit angles dans l'unité de `_profil`, teinte du reflet sur trois couleurs, relief visible, lustre.
+
+    `fin` : variance de pente du relief que l'image ne résout pas. Elle élargit le reflet. `pente` : pente du relief qu'elle résout."""
     a1, a2 = (alpha**2 + fin).sqrt().clamp(max=1.0), (alpha2**2 + fin).sqrt().clamp(max=1.0)
     s, moy = [], f0.mean(1)
     for t in ANGLES:
@@ -387,7 +390,7 @@ def reflectance(alpha, alpha2, w2, vernis, f0, fin):
         d = (1 - w2) * D(a1) + w2 * D(a2) + vernis * 0.04 / f0[:, 1] * D(torch.full_like(a1, 0.004))
         s.append(torch.log1p(moy / F0 * d.clamp(max=400)))
     teinte = torch.log(f0.clamp_min(1e-3))
-    return torch.cat([torch.stack(s, 1), teinte - teinte.mean(1, keepdim=True)], 1)
+    return torch.cat([torch.stack(s, 1), teinte - teinte.mean(1, keepdim=True), torch.log1p(20 * pente)[:, None], 3 * lustre[:, None]], 1)
 
 
 def distincts(a, b, pas):
@@ -904,8 +907,9 @@ def habiller(decor, graine, n_vues=None, palette_autre=None, photo=False, p_reco
     if alea.random() < 0.3:  # maillage qui porte lui-même le relief
         Ng = normer(Ng + (n_vrai - lot.Ng) * alea.uniform(0.3, 1))
     fin = torch.tensor([m["relief"][2] ** 2 * (1 - _resolu(m, lot.pas) ** 2) if m["relief"] else 0.0 for m in mats], device=dev)[e_c]
+    pente = torch.tensor([m["relief"][2] * _resolu(m, lot.pas) if m["relief"] else 0.0 for m in mats], device=dev)[e_c]
     r_ = lot.rep
-    vrai = reflectance(mat["alpha"][r_], mat["alpha2"][r_], mat["w2"][r_], mat["vernis"][r_], f0[r_], fin)
+    vrai = reflectance(mat["alpha"][r_], mat["alpha2"][r_], mat["w2"][r_], mat["vernis"][r_], f0[r_], fin, pente, mat["sheen"][r_])
     sortie = Lot(vrai=vrai, H=lot.H, W=lot.W, q=lot.q, pas=lot.pas, px=lot.px, cellule=lot.cellule, grille=lot.grille, rep=lot.rep,
                  P=P, Ng=Ng, Y=Y / k_rvb, ok=ok_ref, Ya=Ya / k_rvb, oka=oka, C=lot.C[:V], Lp=lot.Lp[:V], La=lot.La[:V],
                  mu=lot.mu, I0=lot.I0, axes=lot.axes, cases=decor.cases,

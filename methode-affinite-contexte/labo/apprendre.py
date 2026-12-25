@@ -52,7 +52,7 @@ def cadres_de(ds, dev, rare=6):
         carte[r.masque > 0] = torch.where(compte[e + 1] < rare, -1, e)
         vrai = None
         if "vrai" in d:
-            vrai = torch.full((11, *r.masque.shape), torch.nan, device=dev)
+            vrai = torch.full((13, *r.masque.shape), torch.nan, device=dev)
             vrai[:, r.masque > 0] = d["vrai"].to(dev).float().T
         s.append(Cadre(r, geo_de(r, p, d["N"].to(dev).float(), centre, rayon), carte, vrai))
     return s
@@ -178,7 +178,7 @@ class Simulees:
         carte[lot.grille // lot.W, lot.grille % lot.W] = e
         geo = torch.cat([r.x[I_POSITION:I_POSITION + 3], r.x[I_NORMALE:I_NORMALE + 3], torch.zeros_like(r.x[:1])])
         geo[6] = (math.log(1 / 80) + 4.5) * r.masque
-        vrai = torch.full((11, *r.masque.shape), torch.nan, device=dev)
+        vrai = torch.full((13, *r.masque.shape), torch.nan, device=dev)
         vrai[:, lot.grille // lot.W, lot.grille % lot.W] = lot.vrai.T
         return [Cadre(r, geo, carte, vrai)]
 
