@@ -1892,6 +1892,24 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
 - **Moyenne de R1 et R2**, au décalage de la règle, 1,0 (0,622, 0,651, **0,669**, 0,662 sur les 88 scènes, notes 75 et 76) : `dev2` 0,919, paires justes 0,50, S_synth 0,741 avec les photos par reflets (réalistes 0,756, banc 0,927, bol 0,283, témoins 1,000), 0,659 avec les photos habituelles.
 - **Sur les 96 poses de `dev2` lues en E069**, un lot trois fois plus large que les 36 cas : la moyenne de R1 et R2 fait **0,913**, L2 0,889 et t13 0,803, chaque pose lue seule.
 
+- **Témoin V** (graine 41, 14 000 pas, aucune scène tracée). Décalage de la règle : **1,0** (0,572, 0,593, **0,611**, 0,607).
+
+  | Au décalage de la règle | V, sans tracé | R1 | R2 | L2 |
+  |---|---|---|---|---|
+  | 88 scènes de contrôle (même usine que l'entraînement de R) | 0,611 | **0,681** | **0,679** | 0,651 |
+  | paires de récipients justes (même usine) | 0,36 | **0,48** | **0,46** | 0,42 |
+  | `dev2` | 0,877 | **0,917** | **0,923** | 0,915 |
+  | écart à V sur `dev2`, intervalle à 95 % par tirage d'objets | | +0,040 (+0,002 à +0,100) | +0,046 (+0,010 à +0,105) | +0,038 (-0,003 à +0,100) |
+  | le même sans `d02` | | +0,014 | +0,020 | +0,011 |
+  | S_synth, reflets (notes 69, 73, 77) | 0,736 | 0,847 | 0,670 | 0,949 |
+  | S_synth sans bol | 0,887 | 0,894 | 0,894 | 0,937 |
+
+- **Conclusion d'E068** :
+  - **Gain établi au sens de la mission** : entraîner sur des scènes rendues par un vrai lancer de rayons bat le témoin de même durée sur `dev2`, pour les deux graines (+0,040 et +0,046, seuil de 0,02), et les intervalles excluent zéro. Plus de la moitié vient de la théière `d02`. Les récipients et les
+    scènes de contrôle montent aussi, mais elles sortent de la même usine
+  - **Aucun gain sur le vieux banc** : S_synth vaut 0,736 pour V et 0,759 en moyenne pour R1 et R2
+  - **La recette R reste non défendue**, à cause de la clause du bol. Même V, sans tracé, bat largement t13 sur `dev2` (0,877 contre 0,778) : l'architecture à plusieurs cadres et le simulateur corrigé font donc les deux tiers du chemin
+
 ### E069. Une seule partition de la surface (palier 3D du socle)
 
 - **Constat** (cycle 5, sur le PC, lectures existantes) : en moyennant les log-cotes de sept vues de référence par point 3D, puis en réunissant sur le niveau entier seul, `moka_pot` passe de 0,60 à 0,91 avec les photos par reflets et de 0,23 à 0,84 avec les autres. Chaque pose garde ses propres bords.
