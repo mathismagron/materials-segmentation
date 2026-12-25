@@ -1643,6 +1643,7 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
   encore du choix. J'avais d'abord écrit ici que la règle ne comptait plus : c'était faux, `dev2` n'a ni récipient à deux matières ni vraie photo.
 - **Ce qu'on en tire** : sur le banc, la règle des reflets ne fait moins bien que la règle habituelle pour aucun des cinq réseaux lus avec les deux (t13 +0,044, S1 +0,139, T1 +0,072, M3 +0,026, L2 +0,192), et elle fait jeu égal sur `dev2`. Elle ne tient pas les seuils fixés d'avance, donc
   elle n'est pas un gain établi. À trancher sur la validation, une fois, avec le réseau final.
+- **Mélanger les deux jeux de photos n'aide pas** (L2, aux appuis, sans GPU) : habituelles 0,757, reflets 0,950, moyenne des log-cotes 0,845, plus petite des deux 0,940, plus grande 0,770. Une photo qui montre le reflet vaut mieux que deux jeux mêlés.
 - **Effondrement à signaler** : L2 lit mal `moka_pot` avec les photos habituelles, là où t13 reste à 0,904. Les vraies photos sont devenues le point faible du réseau.
 
 ### E059. Méthode différente nº 1 : observations brutes et requêtes (`labo/points/`)
