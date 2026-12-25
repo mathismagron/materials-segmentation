@@ -1904,6 +1904,12 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
 - **Avant la note** : empreintes des vérités vérifiées contre `verdict2/empreintes.json`, poids figés et leurs sommes SHA-256 écrites ici.
 - **Cible** : la version finale au moins égale à la version actuelle. Avec huit scènes, un écart sous 0,05 ne voudra rien dire.
 
+### E072. Moyenner des réseaux de même force
+
+- **Question** : E051 et E067 disent qu'un réseau plus faible dilue le meilleur. Qu'en est-il de réseaux de même architecture et de même force, qui ne se trompent pas sur les mêmes cas (L2, F1 et R1) ?
+- **Essai** : moyenne des log-cotes de L2, F1 et R1, lecture `cadres`, décalage choisi sur les 88 scènes. C'est une répétition générale de la version finale, qui moyennera R1, R2 et R3.
+- **Réfutée si** : la moyenne fait moins bien que le meilleur des trois de plus de 0,01 sur les 88 scènes **et** sur `dev2`, ou si S_synth (photos par reflets) reste sous la moyenne des trois notes (0,870).
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible
