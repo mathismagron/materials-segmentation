@@ -1818,16 +1818,19 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
 - **Réfutée si** : `dev2` passe sous 0,905 (L2 : 0,915), ou les 88 scènes perdent plus de 0,01 (0,651), ou un témoin homogène de plus se coupe, ou l'accord sans vérité reste sous 0,65.
 - **À savoir** : l'idée vient d'un essai fait après coup sur le banc. Seuls `dev2` et les 88 scènes la jugent.
 
+- **Résultat** (décalage 0,5, lecture `mixte`) : 88 scènes de contrôle 0,610 contre 0,651 pour L2 seul (-0,041, erreur type 0,020). `dev2` 0,903 contre 0,915 (`d04` 0,87 à 0,79, `d10` 0,96 à 0,86).
+- **Conclusion : réfutée** par ses deux premières clauses. Le reste (paires, banc) n'a pas été lu. Le gain n'existait que sur les objets qui avaient donné l'idée. E051 l'annonçait : un réseau plus faible dilue le meilleur. t13 n'entre pas dans la version finale.
+
 ### E068. La recette finale, d'un seul tenant, sur deux graines
 
 - **Pourquoi** : L2 est fait de trois morceaux (M3, puis L1 avec une usine fausse, puis la loi réparée) et n'a qu'une graine. F1 et W1 en partent, donc ne sont pas de secondes graines.
 - **Recette R** : départ t13, huit couches globales, 14 000 pas en un seul cosinus à 3e-4, lots de 12 cadres (10 000 dans la première version de cette fiche, portés à 14 000 avant le premier pas : c'est la durée cumulée de M3, L1 et L2, et un pas ne prend que 0,65 s quand rien d'autre ne tourne). 60 % de scènes tracées (toutes celles qui existent, figées, moins celles dont plus de 2 % de la surface s'est rendue noire), 25 % du simulateur avec vrais modèles, 15 % de la loi de t13. Jumeaux
-  de récipients dès le premier pas, teinte permutée, erreur de blanc de 0,12, recoloration de 0,25, 12 % de scènes lues sans la forme. La consigne physique d'E064 entre seulement si F1 bat L2 sur `dev2` (+0,01) ou sur les paires (+0,10).
+  de récipients dès le premier pas, teinte permutée, erreur de blanc de 0,12, recoloration de 0,25, 12 % de scènes lues sans la forme. La consigne physique d'E064 devait entrer si F1 battait L2 : ce n'est pas le cas.
 - **Graines** : R1 (41) et R2 (42). Elles tirent des scènes et des couches globales différentes, mais partagent t13. **Témoin V** : même départ, même durée, même architecture, sans aucune scène tracée.
 - **Lecture** : décalage choisi une fois par réseau sur les 88 scènes, puis `dev2`, les paires de récipients, le banc avec les deux choix de photos.
 - **Règle écrite avant le premier pas** :
   - la recette est défendue si **chacune** des deux graines dépasse V de 0,02 sur `dev2`, garde le bol à 0,90 avec les photos par reflets et ne coupe pas de témoin de plus que V
-  - la version finale est la moyenne des log-cotes de R1 et R2, plus t13 si E067 passe. On ne choisit pas la meilleure graine
+  - la version finale est la moyenne des log-cotes de R1 et R2, plus t13 si E067 passe (elle ne passe pas). On ne choisit pas la meilleure graine
   - si une graine échoue, L2 ne la remplace pas : on publie l'écart entre graines et on écrit que l'avance n'est pas établie
 - **Gel** : plus aucun nouvel entraînement après le 2026-12-25 à 23:00. Validation une fois, puis verdict gelé 2 une fois.
 - **Budget** : 8 h de GPU.
