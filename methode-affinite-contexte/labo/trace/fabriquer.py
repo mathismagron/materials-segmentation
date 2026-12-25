@@ -185,12 +185,60 @@ def scene(n, glb):
     cible = torch.as_tensor(v.mean(0), dtype=torch.float32)
     focale = cote / 2 / math.tan(math.asin(min(0.9, 1.03 * rayon / float(C.norm(dim=1).min()))))
     pos, axe, mu, I0 = _dispositif(alea, g, "cpu", dist, 36)
+    par_reflet = alea_l.random() < 0.5
+    if par_reflet:
+        C2 = cameras_par_reflet(alea, g, v, f, v.mean(0), C[0].numpy(), pos.numpy())
+        C = C if C2 is None else C2
     sol = float(v[:, 2].min()) - (alea.uniform(0, 3) if alea.random() < 0.5 else alea.uniform(0, 14))
     support = {"z": sol, "rayon": alea.choice([350.0, forme.taille * alea.uniform(1.2, 6)]),
                "albedo": math.exp(alea.uniform(math.log(0.015), math.log(0.6)))} if alea.random() < 0.75 else None
     disp = {"R": np.stack([_regard(c).numpy() for c in C]), "C": (C + cible).numpy(), "focale": focale, "led_pos": pos.numpy(), "led_axe": axe.numpy(),
             "mu": mu.numpy(), "I0": I0.numpy(), "support": support}
     return habiller_geometrie(n, v, f, nn, piece, forme, source, disp, alea, cote, origine, fines, 0.4)
+
+
+def cameras_par_reflet(alea, g, v, f, cible, C0, leds, n=8, reserve=36, points=500):
+    """La première caméra, puis celles d'une réserve qui montrent le plus de reflets nouveaux sur ce qu'elle voit : la règle de `labo/photos.py` (E055)."""
+    from affinite_contexte.lecture import Rayons
+
+    ray = Rayons((v - cible).astype(np.float32), f.astype(np.int32), fils=2)
+    d0 = np.linalg.norm(C0)
+    pool = [C0]
+    while len(pool) < reserve:
+        c = _direction(alea, "cpu", 8, 80).numpy()
+        if np.degrees(np.arccos(np.clip(c @ C0 / d0, -1, 1))) < 78:
+            pool.append(c * d0 * alea.uniform(0.97, 1.03))
+    i = torch.randperm(len(f), generator=g)[: 6 * points].numpy()
+    P, N = (v[f[i]].mean(1) - cible), ray.normales(i)
+
+    def vu(c):
+        w = c - P
+        r = np.linalg.norm(w, axis=1)
+        w = w / r[:, None]
+        ok = (w * N).sum(1) > 0.05
+        ok[ok] = ~ray.occulte(P[ok] + 0.05 * N[ok], w[ok], r[ok] - 0.5)
+        return ok, w
+
+    ici, _ = vu(C0)
+    P, N = P[ici][:points], N[ici][:points]
+    if len(P) < 50:
+        return None
+    H = []
+    for c in pool:
+        ok, w = vu(c)
+        A = _regard(torch.as_tensor(c, dtype=torch.float32)).numpy()
+        L = c + leds @ A.T - P[:, None]
+        h = L / np.linalg.norm(L, axis=2, keepdims=True) + w[:, None]
+        h /= np.linalg.norm(h, axis=2, keepdims=True)
+        a = np.degrees(np.arccos(np.clip((h * N[:, None]).sum(2), -1, 1))).min(1)
+        H.append(np.where(ok, a, 90))
+    H, q = np.stack(H), [0]
+    m = H[0].copy()
+    while len(q) < n:
+        s = [-1.0 if k in q else (np.minimum(m, H[k]) < 7).mean() + 0.3 * (np.minimum(m, H[k]) < 13).mean() for k in range(len(H))]
+        q.append(int(np.argmax(s)))
+        m = np.minimum(m, H[q[-1]])
+    return torch.as_tensor(np.stack([pool[k] for k in q]), dtype=torch.float32)
 
 
 def habiller_geometrie(n, v, f, nn, piece, forme, source, disp, alea, cote, origine=False, fines=False, part_dedans=0.4):
