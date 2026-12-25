@@ -10,54 +10,38 @@ suivi et les expériences dans [`TRACKER.md`](TRACKER.md).
 
 ## État
 
-Au 2026-12-24 : piste en cours, non validée. Aucun nouvel entraînement n'a été retenu. La version de la mission du 2026-12-24 garde le
-réseau t13 (15,6 M de paramètres) et change la façon de le lire et de décider. Résumé dans [`BILAN.md`](BILAN.md), détail dans le
-[suivi](TRACKER.md) (fiches E020 à E037), plan pour le cluster dans [`VULCAN.md`](VULCAN.md).
+Au 2026-12-26 : piste en cours, non validée. Une mission de recherche sur une carte L40S louée (24 et 25 décembre, fiches E045 à E075) a refait la lecture, l'architecture et les données d'entraînement. Résumé dans [`BILAN.md`](BILAN.md), détail dans le [suivi](TRACKER.md), faits utiles aux autres méthodes dans
+[`DECOUVERTES.md`](DECOUVERTES.md).
 
-**S** est la moyenne de sept notes de développement (`score_global.py`). Tout est noté à huit essais de symétrie.
+| Juge | version d'avant (t13, une taille) | **t13, trois tailles** (E045) | **version finale** (R1 et R2) |
+|---|---|---|---|
+| Objets neufs, `dev2`, 96 poses de 12 objets | pas lu | 0,803 | **0,932** |
+| Objets neufs, `dev2`, 36 cas | pas lu | 0,778 | **0,919** |
+| Récipients jumeaux, paires justes | pas lu | 0,15 (47 paires) | **0,50** (103 paires) |
+| Validation, 42 cas, scènes réalistes à d'autres poses, notée une fois | 0,763 | **0,789** | 0,752 |
+| S_synth, vieux banc, photos habituelles | 0,853 | **0,879** | 0,659 |
+| S_synth, vieux banc, photos par reflets | pas lu | **0,923** | 0,741 |
+| Accord entre poses sur `moka_pot`, sans annotation | pas lu | **0,85** | 0,33 |
+| **Verdict gelé 2**, 24 cas de huit scènes neuves, noté une fois : ARI, K exacts | 0,818, 10 | pas lu | **0,850, 15** |
 
-| Mesure | t09, publié avant | t13, nouvelle lecture |
-|---|---|---|
-| **S** | 0,580 | **0,715** (0,706 à 0,716 selon les essais) |
-| Scènes réalistes `s09` à `s15`, huit vues : ARI, mSym | **0,785**, 0,611 | 0,733, **0,643** |
-| `banc_poses` sans le bol, 36 cas : ARI | **0,894** | 0,883 |
-| `s07_bol`, 7 poses : ARI | 0 | **0,812** |
-| `moka_pot` réel, 7 poses : ARI | 0,374 | **0,892** |
-| `sneakers` réel : ARI | 0,280 | **0,403** |
-| `lego` réel : ARI, K (vrai 2) | **0,882, 2** | 0,358, 4 |
-| Témoins homogènes à K = 1 | 22 sur 26 | **24 sur 26** |
-| `banc_poses`, 43 cas : K exacts | 33 | **40** |
-| Vue unique, `s09` à `s15` : ARI | 0,736 | **0,761** |
-| **Lot de validation**, 42 cas jamais lus avant : ARI, K exacts | 0,790, 12 | 0,795, 17 |
-| **Verdict gelé**, 27 cas neufs, noté une seule fois : ARI, K exacts | 0,831, 19 | **0,959, 27** |
+**Aucune version ne gagne partout.** La version finale est nettement meilleure sur des objets de synthèse neufs, et elle avance un peu sur le verdict gelé (+0,031, de +0,010 à +0,059). t13 lu à trois tailles reste devant sur le vieux banc et sur les vraies photos, et légèrement sur la validation. Au groupe de choisir selon l'usage : la version finale pour des objets de synthèse
+variés, **t13 en lecture E045 avec les photos par reflets pour de vraies photos**.
 
-**À lire avec ce tableau.** Ce gain a été obtenu sur le banc qui a servi à choisir cette version, parmi 68 lectures notées. t13 a aussi été
-entraîné plus longtemps que t09, qui vaut 0,618 avec la même lecture. Des 0,135 de gain, le bol en apporte 0,116 à lui seul et `moka_pot` 0,074, tandis que `lego` en retire 0,075.
-Sans le bol, S ne passe que de
-0,677 à 0,699. Sur le lot de validation, aucun gain n'est détecté. Sur le verdict gelé, neuf scènes neuves à formes simples et matières franches,
-l'avantage est net (SAMa y fait 0,409, la couleur seule 0,293), mais ce lot ne contient aucun objet réel. Selon l'ancienne règle d'adoption (E012), la nouvelle ne remplacerait pas t09 : elle perd `lego`, l'ARI réaliste à 0,78 et les gains de couleur
-sur `s03` (écart de 0,218 pour 0,03 permis). Au groupe de choisir selon l'usage.
-
-**Ce qui marche** : le même matériau en plusieurs couleurs (`s04` à 5 poses sur 7, cuir de `s10`), deux matériaux de même couleur (`s02`,
-`s01`, `s14`, le bol), l'aluminium brut face à la poignée noire de `moka_pot`, et des cartes plausibles sur un autre appareil
-([DiLiGenT-MV](figures/autre_dispositif.png), 96 lumières lointaines, sans aucun réglage).
+**Ce qui marche** : le même plastique en six couleurs, deux bois séparés par la laque, une porcelaine décorée qui reste entière, les clous d'un sac, les pièces fines grâce aux tuiles, une carte unique pour toute la surface (`labo/surface.py`).
 
 **Ce qui ne marche pas** :
 
-- `lego` : quelques briques à tenons sont mises à part
-- `s11` : les cadres d'acier fins se perdent, l'ARI tombe à 0,12
-- les tissus de `sneakers`, presque tous blancs, et les petites matières de `s10`
-- le bol à la pose 50, `s04_facettes` aux poses 50 et 60
-- la transformation de couleur la plus forte d'`exr_v1` sur `s03`
+- le bol `s07` : juste ou réuni selon la graine et les photos
+- les cadres fins de `s11` et la face peinte de `s09`, perdus par la recette finale
+- `moka_pot` : à certaines poses, la poignée noire et l'aluminium se réunissent. Les annotations de `moka_pot` et de `sneakers` sont elles-mêmes douteuses, regarder les [cartes](figures/vraies_photos_gpu.png) plutôt que les scores
+- deux métaux que seule la teinte sépare, comme le cuivre et le nickel de `d06`
+- le nombre de matières, juste dans une petite moitié des cas
 
-![Avant et après la mission](figures/mission.png)
+![Objets neufs](figures/objets_neufs.png)
 
-Les neuf scènes du verdict gelé, pose 0 :
+*De gauche à droite : photo, vérité, t13 à trois tailles, réseau sans scène tracée, L2, version finale. Modèles 3D : voir `dev2/README_donnees.md`.*
 
-![Verdict gelé](figures/verdict.png)
-
-Planches de la version t09 : [scènes réalistes](figures/realistes.png), [couleur et recoloration](figures/couleur.png), [banc d8](figures/banc_d8.png),
-[échecs](figures/echecs.png), [t09, t13 et leur moyenne](figures/candidats.png).
+Les notes d'avant le 2026-12-25 (S = 0,715 pour t13, 0,580 pour t09, verdict gelé de neuf scènes à 0,959) viennent d'une extraction qui avait un défaut d'axe du support (E049). Elles restent dans le suivi.
 
 ## Étapes
 
@@ -80,9 +64,13 @@ Planches de la version t09 : [scènes réalistes](figures/realistes.png), [coule
    passent dès 0 : c'est le plancher de 0,5 qui fixe la valeur.
 
 L'entraînement (`entrainement.py`) tire à chaque pas huit scènes du simulateur (`simulateur.py`, `geometrie_sim.py`) :
-formes, caméras, nombre et place des LED, matériaux, usure, micro-relief, imprimés et recolorations au hasard. La mission y a ajouté, en
-option, de vrais modèles 3D (`maillages.py`), les défauts d'une prise de vue et une perte sur la partition. Aucun réseau entraîné avec
-ces options n'a été retenu.
+formes, caméras, nombre et place des LED, matériaux, usure, micro-relief, imprimés et recolorations au hasard.
+
+La version finale de la mission GPU ajoute trois étages, dans `labo/` :
+
+- **des scènes rendues par Cycles** (`labo/trace/`) : mêmes formes et mêmes matières que le simulateur, vrais modèles 3D, une image par LED, puis la vraie extraction
+- **un réseau à plusieurs cadres** (`labo/multi.py`) : l'objet entier et des tuiles à pleine résolution passent ensemble dans le transformeur, reliés par leur place en 3D. Entraînement par `labo/apprendre.py`
+- **la lecture** (`labo/refs.py`, `labo/gpu.py`) : huit photos, choisies par leurs reflets (`labo/photos.py`), moyenne des log-cotes de deux réseaux, puis la même décision en deux temps
 
 ## Installation et commandes
 
@@ -96,7 +84,18 @@ uv run python -m affinite_contexte.prediction --poids runs/<nom>/dernier.pt --so
 uv run python -m affinite_contexte.notation runs/<nom>/pred
 ```
 
-Entraînement et évaluation complète sur Modal :
+Lire un objet avec la version finale (poids `R1.pt` et `R2.pt`, voir plus bas), puis réunir ses poses en une seule carte de la surface :
+
+```powershell
+uv run python -m labo.refs runs/refs --lot martine:d8:0,10,20,30,40,50,60:moka_pot --rangs 0 --regle reflet
+uv run python -m labo.gpu runs/lecture --vues_de runs/refs --lot tout --poids R1.pt,R2.pt --lecture cadres --garder --decalages 0.5,1.0
+uv run python -m labo.surface runs/lecture runs/refs runs/surface --decalage 1.0
+```
+
+La version pour de vraies photos se lit avec `--poids t13.pt --lecture e045`, au décalage 0,5. Compter 2 à 5 minutes par pose sur le processeur du PC, 3 secondes sur une L40S. Les poids sont sur le dépôt de données du groupe, dans `poids/affinite-contexte/` : `t13/`, `R1/`, `R2/`. Les commandes
+d'entraînement sont dans le suivi, « Commandes et commits de la mission GPU ».
+
+Entraînement et évaluation complète sur Modal, pour l'ancienne chaîne :
 
 ```powershell
 modal run modal_app.py::caches
@@ -120,7 +119,7 @@ uv run python -m affinite_contexte.score_global runs/retenu/pred --cote
 uv run python -m affinite_contexte.audit runs/retenu/pred
 ```
 
-Sans `--cote` ni `--decision`, un fichier de poids garde l'ancienne lecture : t09 redonne ses notes publiées.
+Sans `--cote` ni `--decision`, un fichier de poids garde l'ancienne lecture. t09 redonne ses cartes publiées sur les anciens caches, vérifié sur trois cas le 2026-12-25. Les caches refaits avec le bon axe (E049) donnent des notes un peu différentes.
 
 Une porte complète prend une heure et demie sur le PC, ou deux à trois minutes et moins de 0,1 $ [estimé] sur un GPU A10 chez Modal
 (`porte.py`). Les deux calculs ne donnent pas exactement les mêmes cartes : le GPU lit en précision réduite. Sur huit cas comparés, quatre

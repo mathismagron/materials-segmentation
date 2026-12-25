@@ -68,6 +68,13 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 | 2026-12-24 | Version de la mission : t13 avec cette lecture. Aucun des sept entraînements n'est gardé | Règle fixée avant la seconde graine (E036). Remplace t09 pour le score S seulement : selon la règle d'E012, elle perd trois critères atteints. Le groupe tranche |
 | 2026-12-24 | Pas de long entraînement d'un seul bloc sur Vulcan | E028, E036, `VULCAN.md` |
 | 2026-12-22 | La vérité ne quitte pas le PC : cartes prédites sur Modal, notées en local | Aucune fuite possible pendant la prédiction |
+| 2026-12-24 | La verticale du support se tire des axes des caméras. Tous les caches sont refaits | E049. L'ancienne direction penchait de 1,5 à 7 degrés |
+| 2026-12-24 | Lecture à trois tailles pour les réseaux sans tuiles (E045) | +0,027 en S_synth sur trois jeux d'essais |
+| 2026-12-25 | Le décalage se choisit une fois par réseau, sur 88 scènes tracées de contrôle. Remplace le calage sur `rock` et les deux sphères pour les réseaux de la mission GPU | Règle écrite au commit `982aa29`, avant la lecture de L2. Elle ne convient pas aux scènes réalistes (E070) |
+| 2026-12-25 | S_synth se donne toujours avec le score sans bol et la part de paires de récipients justes | E061. Le seul récipient du banc récompense une version qui coupe toute cavité |
+| 2026-12-25 | `moka_pot` et `sneakers` se jugent sur les cartes, jamais au score | Demande du propriétaire du projet (E073). Les nervures du couvercle sont peut-être une autre matière |
+| 2026-12-25 | Version finale de la mission : moyenne de R1 et R2, lecture `cadres`, décalage 1,0, photos par reflets | Règle du second amendement d'E068. Meilleure sur les objets neufs, pas d'avance sur la validation ni sur le banc |
+| 2026-12-25 | Pour de vraies photos, version conseillée : t13 en lecture E045, photos par reflets | E073. Le meilleur accord entre poses, sans annotation. Au groupe de confirmer |
 
 ## Expériences
 
@@ -1962,7 +1969,7 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
 - **Règle** : la règle des reflets est retenue pour la version finale si elle ne perd pas plus de 0,005 sur la validation. Cette règle a échoué à ses deux critères (E055, E058). Elle répare surtout le bol, `s04` à la pose 20, et `moka_pot` pour certains réseaux. Si elle est retenue, c'est un choix de prudence, pas un gain établi. Sinon on garde les photos habituelles. Le seuil de 0,005 couvre l'écart entre deux jeux de symétries.
 - **La version finale est défendue si** elle dépasse la version actuelle de 0,03 sur ces 42 cas. Sinon le verdict gelé se note quand même, et le bilan dit que l'avance ne tient pas sur la validation.
 - **Réserve** : mêmes objets que le terme « réalistes » du banc, d'autres poses. Ce ne sont pas des objets neufs. Ce lot a déjà été noté par une mission précédente, avec l'ancienne extraction : 0,790 pour t09, 0,795 pour t13.
-- **Résultat, noté une seule fois le 2026-12-25 à 22:10** :
+- **Résultat, noté une seule fois le 2026-12-25 vers 22:00** :
 
   | Version | ARI | K exacts | `s09` | `s10` | `s11` | `s12` | `s13` | `s14` | `s15` |
   |---|---|---|---|---|---|---|---|---|---|
@@ -1987,6 +1994,31 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
 - **Portée** : ce sont des rendus de Cycles. Le verdict ne juge que la synthèse, pas les vraies photos, où la version finale est la plus faible. La version actuelle est lue à une seule taille, la finale avec des tuiles : une part de l'écart vient de la lecture (0,026 pour t13 sur le banc).
 - **Vérifié par leur agent le 2026-12-25** : empreintes des vérités 72 sur 72, aucun modèle ni géométrie de `w01` à `w08` dans l'entraînement. Rasters, lecture de t09 et de la version actuelle prêts, non notés.
 - **Poids figés** (SHA-256 des fichiers) : t09 `f1ed1c853fb6af05847645390b2bdf9f7a895cb89377760a6be8b6568ef61e91`, version actuelle `e3b3dbf25b1e54a816671c0d9cbb69d46dfbc0b61cd85f5fff3f242aea15f3a2`, version finale R1 `ae44c2ddcae7321acfb67cd57ef3dfa423e9dca5facdc8028cac99dfd6caa2b2` et R2 `938443e4ecdb047f84f5e95f5cd6d963b8ede374d14082b6f22287fbaaec525b`, décalage 1,0. Écrit avant la validation et le verdict.
+- **Résultat, noté une seule fois le 2026-12-25 vers 22:25 par leur agent** (`verdict2/note.json`, planche `figures/verdict2.png`). Empreintes des vérités 72 sur 72, empreintes des poids conformes. Les 24 cas de la finale ont été lus sur la machine louée, en 52 s, à partir des seuls rasters, effacés ensuite.
+
+  | | t09, publié | version actuelle | **version finale** |
+  |---|---|---|---|
+  | **ARI moyen, 24 cas** | 0,814 | 0,818 | **0,850** |
+  | **K exacts** | 7 | 10 | **15** |
+  | `w01` réveil, 6 matières | 0,810 | 0,802 | 0,809 |
+  | `w02` coffret, relief contre lisse, 2 matières | 0,822 | 0,840 | 0,859 |
+  | `w03` pupitre à grille fine, 5 matières | 0,841 | 0,828 | **0,944** |
+  | `w04` lanterne de bronze, une matière | 1,000 | 1,000 | 1,000 |
+  | `w05` panier de fil et boules, 3 matières | 0,917 | 0,926 | 0,978 |
+  | `w06` lampe de poche, 5 matières | 0,914 | 0,902 | 0,946 |
+  | `w07` jouet de six couleurs, une matière | 0,667 | 0,667 | 0,667 |
+  | `w08` pot à crayons, 4 matières | 0,538 | 0,582 | 0,595 |
+
+  | Écart | moyenne | intervalle à 95 %, tirage de scènes | issue |
+  |---|---|---|---|
+  | **finale - actuelle** (référence) | +0,031 | +0,010 à +0,059 | **avance** |
+  | finale - t09 | +0,036 | +0,013 à +0,061 | avance |
+  | actuelle - t09 | +0,005 | -0,006 à +0,018 | égalité |
+
+- **Conclusion : avance, au sens fixé d'avance.** Aucune scène ne recule face à la version actuelle, deux sont à égalité.
+- **Réserves** : avec huit scènes, un intervalle de Student calculé après coup va de -0,001 à +0,064. Sans `w03`, l'écart tombe à +0,019. La finale lit avec des tuiles et l'actuelle non, donc une part vient de la lecture. Échecs communs : `w07` coupé à tort à la pose 24, le dehors et le dedans du pot `w08`
+  réunis à la pose 0, les chiffres fins de `w01`.
+- **Ce lot ne peut plus juger une nouvelle version.**
 
 ### E072. Moyenner des réseaux de même force
 
@@ -2170,24 +2202,28 @@ Relevés par `modal billing summary`. Les deux derniers comptes ont été autori
 conteneur relancé en double. Une porte complète coûte environ 0,3 $ et six minutes sur huit conteneurs sans GPU, contre
 une heure et demie sur le PC. Aucun conteneur actif.
 
+### Mission GPU des 24 et 25 décembre 2026
+
+| Poste | Dépense |
+|---|---|
+| OVHcloud, une L40S 90 Go (`l40s-90`, GRA11), à l'heure | @@EUROS € HT pour @@HEURES heures, 60 € permis |
+| Modal, Vulcan | 0 |
+
+Partage approximatif du temps de GPU : entraînements 65 % (dont 1 h 30 pour les deux méthodes différentes et 45 minutes pour leur témoin), rendus Blender 25 %, lectures 10 %. Les recettes de la famille « tracé et cadres » (M3 à Lb) ont pris environ la moitié du temps, au-dessus des 30 % permis par famille : c'est le prix de deux
+graines, d'un témoin et d'une réplique.
+
 ## Prochaines étapes
 
-Écrites le 2026-12-24 en fin de mission. Elles remplacent celles tirées de `DIRECTIONS.md`, essayées depuis.
+Écrites le 2026-12-26, en fin de mission GPU. Elles remplacent les précédentes.
 
-1. **Au groupe de choisir la version d'usage.** La nouvelle est bien meilleure sur les scènes neuves, le bol et `moka_pot`. t09 reste meilleur
-   sur `lego`, `s11` et les scènes réalistes à la pose 0.
-2. **Annoter deux ou trois vrais objets de plus.** Aucun progrès sur le réel ne peut être prouvé sans eux.
-3. **Lire 24 vues.** Mesuré avec la version finale sur tous les cas d8, `lego` et `sneakers`, `s09` à `s15` restant à huit
-   (`runs/essais/critique/m_bloc24.py`, processeur, décalage 0,5) : bol de 0,812 à 0,950, banc de 0,882 à 0,900, `lego` de 0,359 à 0,709,
-   `moka_pot` de 0,882 à 0,845, `sneakers` de 0,408 à 0,399, témoins inchangés à 0,923. La moyenne des sept termes gagne 0,066, dont 0,050 par
-   `lego`, très bruité, et 0,016 sans lui. S est défini à huit vues : ce chiffre ne le remplace pas.
-4. **Vulcan** : au plus l'étape 2 de `VULCAN.md`, un demi jour-GPU, avec son point d'arrêt.
-5. **Changer la loi, une chose à la fois** : moins de maillages, matières translucides, cadres fins faits d'une autre matière.
-6. **Rendre un nouveau lot gelé**, avec des vrais objets si possible. Celui de `verdict/` a servi.
-7. **S4**, l'ablation sans contexte, reste à faire.
-8. **Socle** : mettre à jour la ligne de cette méthode dans le tableau de `PROJET.md`, par une demande de fusion séparée.
-9. `fusion.py` (partition commune à plusieurs poses, non retenue) range encore les cellules par moyenne. La critique a refait E016 avec la
-   correction : elle reste réfutée.
+1. **Au groupe de choisir la version d'usage** : la version finale pour des objets de synthèse variés, t13 en lecture E045 pour de vraies photos (E070, E073).
+2. **Trancher les nervures de `moka_pot` sur l'objet**, corriger l'annotation, et annoter deux ou trois vrais objets de plus.
+3. **Séparer les ingrédients de la recette** : le même entraînement sans lancer de rayons, mais avec tuiles et plusieurs vues, sur deux graines. Le simulateur doit d'abord savoir rendre une grille plus grande que 176 cellules.
+4. **Un meilleur juge** : 300 scènes de contrôle dont la vérité est lisible (18 des 88 actuelles ne le sont pas), les paires de récipients, et un score par objet.
+5. **Caler le niveau de coupe sur des scènes réalistes** réservées à cela. Au décalage 0, la version finale gagnerait 0,06 sur la validation.
+6. **Comprendre `s11` et `s09`** : la recette R les perd à chaque graine, M3 et L2 non.
+7. **E056**, le réseau spécialisé sur la géométrie des objets à lire : les scènes ont été rendues, l'entraînement n'a pas été lancé, faute de temps avant le gel.
+8. **Socle**, par une demande de fusion séparée : la ligne de cette méthode dans `PROJET.md`, `dev2-affinite` dans `docs/donnees-partagees.md` et dans le paquet `donnees/`, l'axe du support, les gains et le blanc de MARTINE dans `docs/martine.md`.
 
 ## Bibliographie
 
@@ -2250,3 +2286,6 @@ Mission GPU du 2026-12-24, lus en résumé ou en extraits, sauf mention :
   d'échelle, décision en deux temps et rattachement corrigé, essai sur DiLiGenT-MV, références SAMa et couleur seule, essai à deux GPU. Deux
   critiques par des agents neufs, dont les objections ont corrigé plusieurs conclusions. S de 0,580 à 0,715, validation à égalité (0,795),
   verdict gelé à 0,959 contre 0,831. Cible de 0,90 manquée. Reste : les prochaines étapes ci-dessus.
+- **2026-12-24** (branche `exp/E038-sans-gpu`) : mission sans GPU, fiches E038 à E046. Essais de lecture et de décision sur le PC, second verdict gelé écrit par un agent dédié.
+- **2026-12-24 et 2026-12-25** (branche `exp/E047-gpu`) : mission GPU, fiches E045 à E075. Correction de l'axe du support, lot `dev2` (12 scènes, 24 poses), usine de 3 948 scènes tracées, réseau à plusieurs cadres, sept entraînements longs et une réplique, deux méthodes différentes, partition de surface, accord entre
+  poses. Six cycles d'agents, quatre contrôles par des agents neufs, qui ont corrigé plusieurs de mes conclusions (E048, E055, E061, E062, E068). Validation et verdict gelé 2 notés une fois. Reste : les prochaines étapes ci-dessus.

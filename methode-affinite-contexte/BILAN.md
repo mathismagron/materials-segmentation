@@ -1,84 +1,83 @@
-# Bilan de la mission du 2026-12-24
+# Bilan de la mission GPU des 24 et 25 décembre 2026
 
-Lisible sans avoir rien suivi. Le détail, échecs compris, est dans [`TRACKER.md`](TRACKER.md), fiches E020 à E037. Le plan pour le
-cluster est dans [`VULCAN.md`](VULCAN.md).
+Lisible sans avoir rien suivi. Le détail, échecs compris, est dans [`TRACKER.md`](TRACKER.md), fiches E045 à E075. Les faits utiles à toutes les méthodes du groupe sont dans [`DECOUVERTES.md`](DECOUVERTES.md). Le bilan de la mission précédente reste dans l'historique git de ce fichier.
 
 ## En bref
 
-La méthode reçoit les photos d'un objet sous plusieurs éclairages et rend une carte de ses matières, sans connaître leur nombre.
-Le but était de porter son score global S de 0,58 à 0,90. S est la moyenne de sept notes sur des objets de développement.
+La méthode reçoit les photos d'un objet sous plusieurs éclairages et rend une carte de ses matières, sans connaître leur nombre. Une carte graphique L40S a été louée @@HEURES heures (@@EUROS € HT sur 60 permis) pour chercher la meilleure segmentation possible.
 
-**La cible n'est pas atteinte.** S passe de 0,580 à **0,715** sans nouvel entraînement, en changeant la façon de lire et de décider du réseau
-t13. Ce gain vient surtout d'un objet, le bol, et `lego` y perd beaucoup. Sur d'autres poses des scènes réalistes, aucun gain n'est détecté
-(0,795 contre 0,790).
+**Le verdict gelé donne une avance, petite mais nette.** Huit scènes neuves, scellées avant tout essai et notées une seule fois : la version finale fait **0,850** d'ARI contre 0,818 pour la version d'avant (+0,031, intervalle de +0,010 à +0,059). Elle trouve le bon nombre de matières 15 fois sur 24, contre 10.
 
-**Sur des scènes neuves, le résultat est net.** Neuf scènes de synthèse ont été fabriquées et scellées avant tout essai, puis notées une seule
-fois à la fin. La version finale y obtient **0,959 d'ARI et trouve le bon nombre de matières 27 fois sur 27**, contre 0,831 et 19 pour la
-version précédente, et 0,409 pour SAMa. Ces scènes ont des formes simples et des matières franches. Elles ne disent rien des vrais objets.
+**Sur les objets neufs de la mission, le progrès est plus grand.** Douze objets réalistes ont été fabriqués pour elle. Sur 96 poses, l'ARI passe de 0,803 à **0,932** entre l'ancien réseau (t13) et la version finale.
 
-![Verdict gelé](figures/verdict.png)
+**Ailleurs, l'avance ne tient pas.** Sur la validation, notée une seule fois, la version finale fait 0,752 contre 0,763 pour la version d'avant. Sur le score principal, S_synth, elle fait 0,741 contre 0,923 pour t13 lu avec la nouvelle lecture et les mêmes photos.
 
-*De gauche à droite : photo, vérité, ancienne version, version finale, SAMa.*
+**Sur les vraies photos, l'ancien réseau reste le plus sûr.** Ses cartes de `moka_pot` changent peu d'une pose à l'autre, celles des nouveaux réseaux beaucoup.
+
+![Objets neufs](figures/objets_neufs.png)
+
+*De gauche à droite : photo, vérité, t13, réseau sans scène tracée, meilleur réseau du vieux banc (L2), version finale.*
+
+![Verdict gelé 2](figures/verdict2.png)
+
+*Les huit scènes du verdict : photo, vérité, t09, version d'avant, version finale.*
+
+## Que choisir
+
+| Usage | Version conseillée |
+|---|---|
+| Objets de synthèse variés, vrais modèles 3D | version finale (R1 et R2 moyennés, décalage 1,0) |
+| Vraies photos | t13, lecture à trois tailles, photos choisies par les reflets |
+| Une seule carte cohérente pour tout l'objet | partition de surface (`labo/surface.py`), avec l'une ou l'autre |
 
 ## Ce qui marche
 
-1. **Décider en deux temps** (E029). Au lieu de chercher la meilleure partition cellule par cellule, on découpe trop, puis on réunit
-   les régions selon leur ressemblance moyenne. Une petite zone très sûre d'elle n'attire plus ses voisines une à une.
-2. **Ranger les cellules selon le critère de la partition** (E030). Le code défaisait une partie du travail à la dernière étape. Avec
-   t13, cette correction fait passer S de 0,645 à 0,702, sans rien réentraîner.
-3. **Lire à la taille d'entraînement** (E020). La grille est ramenée à 176 cellules de côté. Des trois corrections essayées pour lire
-   plus fin, aucune ne la remplace.
-4. **Un autre appareil** (E037). Sur cinq objets de DiLiGenT-MV (96 lumières lointaines au lieu de 30 LED proches), la méthode donne des
-   cartes plausibles sans aucun réglage. C'est un jugement à l'œil, ce jeu n'a pas d'étiquettes de matière.
-
-![Un autre dispositif](figures/autre_dispositif.png)
-
-*Photos : DiLiGenT-MV, Li et al. 2020, CC BY-SA 4.0. Cartes : quatre versions de la méthode.*
+1. **Une recette d'entraînement plus riche** (E062, E068). Des scènes rendues par un vrai lancer de rayons, des tuiles à pleine résolution et des récipients en double, une matière puis deux. Deux graines battent un entraînement au simulateur seul, de même durée, de 0,07 sur 88 scènes de contrôle. On ne sait pas dire quelle part
+   revient à chaque ingrédient.
+2. **Lire l'objet entier et ses détails ensemble** (E048). Les clous, les anneaux et les cadres fins reviennent.
+3. **Lire à trois tailles** (E045), sans aucun entraînement : +0,027 en S_synth pour t13 sur trois jeux d'essais.
+4. **Une seule carte pour toute la surface** (E069). Une même matière porte le même numéro dans toutes les vues, et les vues ratées se corrigent : `moka_pot` passe de 0,41 à 0,95. Si la majorité des vues se trompe, l'erreur est gravée partout.
+5. **Ouvrir les données plutôt que chercher des idées.** Les corrections les plus utiles viennent d'erreurs trouvées en regardant : une verticale fausse de 1,5 à 7 degrés dans l'extraction, des normales fausses sur les modèles 3D, des formes de synthèse aux faces à l'envers.
 
 ## Ce qui surprend
 
-- **Le simulateur était trop simple, et c'était sa géométrie** (E023). Sur des formes simples, tous nos réseaux atteignent 0,91 à 0,95. Sur
-  de vrais modèles 3D habillés des mêmes matières, ils tombent à 0,67 à 0,73, avec les mêmes erreurs que sur les vraies photos.
-- **Mais combler ce trou aide peu le réel** (E025). L'entraînement sur ces modèles fait monter la simulation de 0,73 à 0,83, et S de 0,01
-  seulement. Il apprend même à ignorer les cadres fins de `s11`, que l'ancien réseau voyait.
-- **Un réseau seize fois plus gros ne fait pas mieux** (E026), à nombre de pas égal et sur les mêmes scènes.
-- **Aucun entraînement n'a été retenu** (E036). La meilleure recette donnait S = 0,739. Refaite avec une autre graine, elle donne 0,682. La
-  moyenne des deux vaut 0,718, à peine plus que le réseau de départ (0,712).
-- **S est bruité.** Changer les essais de symétrie le fait varier de 0,01 à 0,02, et un seul objet comme `lego` de 0,1. Plusieurs « gains »
-  annoncés en cours de route n'en étaient pas. Le suivi dit lesquels.
+- **Le meilleur score de la mission était un tirage heureux.** L2 fait 0,949 en S_synth. La même recette avec d'autres graines donne 0,772 (E075). Sur les lots larges, les deux se valent.
+- **Le score principal est fait de quelques cas qui basculent.** Un seul bol y pèse un quart. Deux graines à 0,002 l'une de l'autre sur 88 scènes sont à 0,18 l'une de l'autre en S_synth.
+- **Il récompensait un mauvais réflexe.** Son seul récipient a deux matières. Une version qui coupe toute cavité y gagne sans rien comprendre. t13 réussit ce bol, mais coupe un tiers des bols d'une seule matière.
+- **Le réseau excuse ce qu'il voit par la forme** (E057). Il distingue l'intérieur brillant du bol de son extérieur mat, puis les réunit parce que l'un est creux.
+- **`moka_pot` est peut-être mal annoté.** Les nervures du couvercle sont 2 à 3 fois plus brillantes que le corps, et certains réseaux les isolent à chaque pose. À trancher sur l'objet lui-même.
+
+![Vraies photos](figures/vraies_photos_gpu.png)
+
+*Photo, annotation, t13, L2, R1, R2, puis les cartes de surface de t13 et de L2.*
 
 ## Ce qui est mort, et pourquoi
 
 | Idée | Résultat |
 |---|---|
-| Positions ou attention remises à l'échelle (E020) | +0,012 et -0,038 de S à huit essais. Le débat avait vu mieux avec deux essais |
-| Recalage entre maillage et photo comme cause principale (E021) | Un demi-pixel casse t13 en simulation, mais les vraies photos ne sont décalées que d'environ un quart de pixel |
-| Choisir la meilleure méthode du groupe pour chaque objet | Même un choix parfait ne donne que 0,765 |
-| Grille grossière qui décide, grille fine qui range (E024) | Trois essais, jamais au-dessus du seuil |
-| Caler le décalage en simulation (E027) | Gain moyen de 0,023, mais t13 perd deux poses du bol |
-| Perte directe sur la partition (E028) | +0,005 en simulation, S en baisse |
-| Blocs décalés d'un essai à l'autre (E031), regroupement avant les descripteurs (E034) | Dans le bruit ou en baisse |
-| Moyenne uniforme de tous les réseaux (E033) | 0,70 et 0,68 |
-| Entraîner aussi à 320 cellules (E035) | S de 0,564, le bol retombe à zéro |
+| Observations brutes et requêtes, sans tranches d'angle ni paires (E059) | 0,248 contre 0,498 pour un réseau actuel entraîné aussi longtemps |
+| Prédire les photos, compter les matières par la longueur de description (E060) | 0,195. Chaque variation d'une matière devient une matière de plus |
+| Lire deux fois, dont une sans la forme (E061) | Répare le bol du banc, rien d'autre |
+| Demander au réseau la réflectance de chaque cellule (E064) | Il l'apprend, le partage ne s'améliore pas |
+| Choisir les photos par les reflets (E055, E058, E070) | Aide le bol et les vraies photos, rien sur les objets neufs ni sur la validation. Gardé par prudence, car il ne coûte rien |
+| Corriger les gains des LED (E063) et le blanc des reflets (E066) de MARTINE | Les deux erreurs sont réelles, les corriger n'aide pas |
+| Faire voter t13 à côté du meilleur réseau (E067) | -0,041 sur 88 scènes |
+| Réunir les petits groupes (E065) | Nombre de matières juste de 36 à 56 %, mais une petite tache du banc se perd |
+| Moyenner des réseaux (E051, E072) | Stabilise, ne crée rien |
 
 ## Les limites
 
-- **Deux objets portent les deux tiers du manque** : `lego`, où quelques briques à tenons sont mises à part, et `sneakers`, dont les 15
-  matières, presque toutes blanches, se distinguent mal.
-- **Le niveau de coupe reste propre à chaque objet.** `lego` voudrait réunir plus, le bol moins. Aucun réglage commun ne sert les deux.
-- **Plafond estimé de cette lecture : S autour de 0,83** [supposé, critique d'un agent neuf].
-- **S est un score de développement.** Ses objets ont guidé tous les choix, avant et pendant la mission.
-- **Le verdict gelé n'a que des scènes de synthèse**, donc rien n'y juge les vrais objets. Son écart avec l'ancienne version va de 0,01 à 0,25
-  selon les scènes retirées, et vient de cinq cas sur 27.
+- **La part propre au lancer de rayons n'est pas mesurée.** Le témoin n'avait ni tuile ni plusieurs vues.
+- **`dev2` a guidé la mission.** Il a servi une cinquantaine de fois, et la loi des matières a été corrigée en regardant sa théière. Sans elle, l'avance sur t13 reste nette (+0,06), l'avance sur le témoin non (+0,01).
+- **Le niveau de coupe choisi sur les scènes tracées ne convient pas aux scènes réalistes du banc.** Au décalage 0, la version finale ferait 0,809 sur la validation au lieu de 0,752. On ne le choisit pas après coup.
+- **Le nombre de matières reste juste dans une petite moitié des cas.**
+- **80 notes complètes ou partielles du banc** ont été faites depuis le début de son compteur.
 
 ## La suite
 
-1. **Pas de long entraînement d'un bloc sur Vulcan.** Au plus un demi jour-GPU pour huit graines courtes, et on s'arrête si leur moyenne ne
-   gagne rien ([`VULCAN.md`](VULCAN.md)).
-2. **Lire plus de vues.** À 24 vues au lieu de 8, le bol passe de 0,81 à 0,95, le banc de 0,88 à 0,90 et `lego` de 0,36 à 0,71, sans
-   entraînement. `moka_pot` recule de 0,88 à 0,85. S est défini à huit vues, donc ce gain n'y entre pas.
-3. **Annoter deux ou trois vrais objets de plus.** Sans eux, on ne peut ni vérifier un progrès sur le réel, ni séparer le bruit du gain.
-4. **Changer la loi avant la durée** : matières translucides, cadres fins, bruit de vraies photos. Une chose à la fois.
-
-**Pour le socle** : le tableau « Méthodes » de `PROJET.md` donne encore les scores de t09 pour cette méthode. À mettre à jour par une demande
-de fusion séparée.
+1. **Annoter à nouveau `moka_pot`** après avoir tranché les nervures, et deux ou trois vrais objets de plus. Aucun progrès sur le réel ne peut être prouvé sans eux.
+2. **Séparer les ingrédients** : un entraînement sans lancer de rayons mais avec tuiles, sur deux graines. Environ 5 heures de L40S.
+3. **Un meilleur juge que S_synth** : 300 scènes de contrôle lisibles, des récipients en double, et un score par objet et non par cas.
+4. **Caler le niveau de coupe sur des scènes réalistes** qui ne servent à rien d'autre.
+5. **Lire plusieurs poses par défaut** quand elles existent. MARTINE en a 84.
+6. **Au socle** : signaler l'axe du support, les gains et le blanc de MARTINE aux autres méthodes, et mettre à jour la ligne de cette méthode dans `PROJET.md`.
