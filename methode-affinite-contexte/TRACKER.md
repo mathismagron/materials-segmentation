@@ -1889,6 +1889,9 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
 - **Second amendement, écrit après la lecture de R2 et avant celle de V, de Tl, de la validation et du verdict** : R3 est retirée. Une troisième graine d'une recette qui échoue n'apprend rien. À sa place, E075 refait la recette de L2 avec une autre graine. **Version finale** : si L2 et sa réplique passent toutes
   les deux les clauses de cette fiche (0,02 de plus que V sur `dev2`, bol à 0,90 avec les photos par reflets, pas de témoin coupé de plus que V), la version finale est la moyenne de ces deux réseaux. Sinon, elle reste la moyenne de R1 et R2, comme prévu, et le bilan dit que l'avance n'est pas établie.
 
+- **Moyenne de R1 et R2**, au décalage de la règle, 1,0 (0,622, 0,651, **0,669**, 0,662 sur les 88 scènes, notes 75 et 76) : `dev2` 0,919, paires justes 0,50, S_synth 0,741 avec les photos par reflets (réalistes 0,756, banc 0,927, bol 0,283, témoins 1,000), 0,659 avec les photos habituelles.
+- **Sur les 96 poses de `dev2` lues en E069**, un lot trois fois plus large que les 36 cas : la moyenne de R1 et R2 fait **0,913**, L2 0,889 et t13 0,803, chaque pose lue seule.
+
 ### E069. Une seule partition de la surface (palier 3D du socle)
 
 - **Constat** (cycle 5, sur le PC, lectures existantes) : en moyennant les log-cotes de sept vues de référence par point 3D, puis en réunissant sur le niveau entier seul, `moka_pot` passe de 0,60 à 0,91 avec les photos par reflets et de 0,23 à 0,84 avec les autres. Chaque pose garde ses propres bords.
@@ -1914,6 +1917,19 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
 - **Réserves, après relecture** : aucun critère n'était écrit d'avance. Sur les 12 objets, l'écart de `dev2` va de -0,008 à +0,066, et tombe à +0,008 sans `d02` ni `d12`. K juste baisse (0,42 à 0,36). Sur huit poses au lieu de trois, L2 passe de 0,927 à 0,889, surtout parce qu'il coupe `d01` trois fois. t13 n'a
   pas été lu de la même façon, alors qu'il fait déjà 0,898 sur `moka_pot` pose par pose : il manque comme témoin. `sneakers` n'a pas été fait.
 - **Suite, critère écrit avant** : version finale et t13 (E045), mêmes poses et mêmes photos. La surface est défendue si la finale dépasse t13 en surface de 0,03 sur `dev2` par objet, ne passe pas sous lui sur `moka_pot`, et si K juste ne baisse pas. À huit photos strictes, la famille est fermée (E048).
+
+- **Avec le témoin t13 et la moyenne de R1 et R2** (photos par reflets, décalage 0,5) :
+
+  | Objet | poses | t13 seule, surface | L2 seule, surface | R1 et R2 seule, surface |
+  |---|---|---|---|---|
+  | **`dev2`, 12 scènes** | 96 | 0,803, 0,834 | 0,889, **0,917** | **0,913**, 0,914 |
+  | `moka_pot` | 7 | 0,898, 0,938 | 0,608, 0,925 | 0,411, **0,951** |
+  | `lego` | 7 | 0,383, 0,525 | 0,595, 0,465 | 0,668, **0,802** |
+  | `s07_bol` | 7 | pas lu en surface | 0,987, 0,992 | 0,283, 0 |
+  | accord entre poses, `moka_pot`, sans annotation | 7 | 0,85, 0,95 | 0,39, 0,86 | 0,37, 0,93 |
+
+- **Jugement sur le critère** : en surface, la moyenne de R1 et R2 dépasse t13 de 0,080 sur `dev2` et ne passe pas sous lui sur `moka_pot`. K juste ne monte pas (huit matières pour cinq sur `d08` et `d09`). Deux clauses sur trois. La surface n'ajoute rien à la moyenne de deux réseaux sur `dev2` (0,913 à 0,914) :
+  les deux remèdes corrigent les mêmes fautes isolées. Elle reste le seul moyen d'avoir des cartes cohérentes entre vues, et elle grave toujours l'erreur de la majorité (bol).
 
 ### E070. Validation, 42 cas, une seule fois (protocole écrit le 2026-12-25 à 09:28, commit `0d09687`)
 
