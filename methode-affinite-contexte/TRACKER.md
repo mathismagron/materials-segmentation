@@ -1661,6 +1661,9 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
 - **Clause ajoutée le 2026-12-25 à 03:50, après cette note et avant toute lecture de récipients homogènes** : un critique neuf montre, sur trois bols rendus par lui, que la double lecture coupe aussi un bol d'**une seule** matière. Le banc ne peut pas le voir : ses 26
   témoins homogènes ne contiennent aucun récipient, et son seul récipient a deux matières. Une règle qui coupe toute cavité y gagnerait 0,23 sans rien comprendre. Épreuve : les bols habillés gardés à part pour E056 (95000 à 95029). **Rejetée si** la double lecture
   coupe plus de 10 % des récipients homogènes de plus que la lecture simple.
+- **Première lecture, bols habillés d'E056** (décalage 1,0, neuf lectures de trois bols homogènes, trop peu pour conclure) : lecture simple de M3 9 sur 9 entiers, double 8 sur 9, t13 (E045, 0,5) 6 sur 9. Sur les 97 lectures de bols à plusieurs matières : M3 simple
+  0,626, double 0,628, t13 0,510. **t13 coupe donc un tiers des bols homogènes : son succès sur `s07_bol` tient à un avis de départ, pas à une meilleure lecture.** Le terme « bol » de S_synth récompense cet avis. Jugement final sur les 60 paires d'E062.
+- **Avec les photos habituelles** (note 57, décalage 1,0) : S_synth 0,898, bol 0,986, réalistes 0,736.
 
 ### E062. L2 : la loi réparée, avec des jumeaux de récipients
 
@@ -1681,6 +1684,8 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
 - **Essai** : un seul vecteur, appris sur `rock` hors reflet, appliqué à l'intensité des LED (`labo.refs --gains`). Jugé sur `moka_pot` (sept poses), `lego` et `sneakers`, qui n'ont pas servi à l'estimer. t13 en lecture E045, M3 en `cadres` simple, décalage 0,5.
 - **Statut** : correction de mesure propre à MARTINE, jamais comptée comme un gain de la méthode. S_synth n'en dépend pas.
 - **Réfutée si** : la moyenne des trois objets baisse pour l'un des deux réseaux, ou gagne moins de 0,01 pour les deux.
+- **Résultat** (décalage 0,5, sans puis avec les gains) : t13 0,600 puis 0,600 (`moka` 0,898 à 0,927, `lego` 0,489 à 0,448, `sneakers` 0,413 à 0,424). M3 0,463 puis 0,348 (`moka` 0,655 à 0,585, `lego` 0,299 à 0,171, `sneakers` 0,435 à 0,289).
+- **Conclusion : réfutée.** L'écart du dôme existe, sa correction baisse le résidu photométrique, mais elle n'aide aucune lecture. Elle n'entre pas dans la méthode. Le motif lisse reste dans la loi tracée, où il ne coûte rien.
 
 ## Pièges relevés
 
