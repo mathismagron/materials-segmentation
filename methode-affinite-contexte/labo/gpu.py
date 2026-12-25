@@ -23,18 +23,23 @@ PAIRE = ("lambertian_d4_p00_v8", "specular_d4_p00_v8")
 SEUL, GROS = {"entier": 1}, {"entier": 1, "gros": 1}
 
 
-def decider(genre, niv, yx, masque, f, mini, decalages):
-    """Région de chaque appui et groupe de chaque région, sur processeur."""
+def decider(genre, niv, yx, masque, f, mini, decalages, niv2=None):
+    """Région de chaque appui et groupe de chaque région, sur processeur. `niv2` : seconde lecture, on garde la plus petite log-cote de chaque paire."""
     torch.set_num_threads(1)
     from labo.epaisseur import par_epaisseur
     from labo.pyramide import deux_matrices, melanger
 
-    niv = {k: (torch.as_tensor(a), torch.as_tensor(b)) for k, (a, b) in niv.items()}
+    lire = lambda v: {k: (torch.as_tensor(a), torch.as_tensor(b)) for k, (a, b) in v.items()}
+    niv = lire(niv)
     if genre == "e045":
         e, g, _ = par_epaisseur(niv, yx, masque, f, mini, decalages)
         return e, g
     r, u = {"seul": (SEUL, SEUL), "deux": (SEUL, GROS), "cadres": ({"entier": 1, "fin": 1},) * 2, "fin": ({"fin": 1},) * 2}[genre]
-    return deux_matrices(melanger(niv, r), melanger(niv, u), mini, decalages)
+    S = [melanger(niv, x) for x in (r, u)]
+    if niv2 is not None:
+        niv2 = lire(niv2)
+        S = [torch.minimum(s, melanger(niv2, x)) for s, x in zip(S, (r, u))]
+    return deux_matrices(*S, mini, decalages)
 
 
 NIVEAUX = {"seul": ("entier",), "deux": ("entier", "gros"), "e045": ("entier", "gros", "tuiles")}
@@ -42,10 +47,10 @@ REGIONS = {"seul": SEUL, "deux": SEUL, "e045": {"entier": 1, "tuiles": 1}, "cadr
 
 
 @torch.no_grad()
-def lire_cadres(res, cs, essais, debut=0, taille_max=COTE):
+def lire_cadres(res, cs, essais, debut=0, taille_max=COTE, aveugle=False):
     """Lecture d'un réseau à cadres. `cs` : cadres à pleine grille, le premier est la vue à noter. Rend le format de `labo.pyramide.lectures`."""
     from labo.apprendre import bloc, entier
-    from labo.multi import decouper, tourner_cadre
+    from labo.multi import aveugler, decouper, tourner_cadre
     from labo.pyramide import departs
 
     c0, dev = cs[0], cs[0].geo.device
@@ -59,6 +64,8 @@ def lire_cadres(res, cs, essais, debut=0, taille_max=COTE):
                 if int(m[y0:y0 + COTE, x0:x0 + COTE].sum()):
                     places.append((y0, x0))
                     cadres.append(decouper(c0, y0, x0))
+    if aveugle:
+        cadres = [aveugler(c) for c in cadres]
     y, x = torch.nonzero(m, as_tuple=True)
     # Chaque cellule se lit dans la tuile où elle est la plus loin du bord
     if places:
@@ -172,9 +179,9 @@ def principal(a):
     t0, attente = time.time(), deque()
     with ProcessPoolExecutor(a.fils, mp_context=multiprocessing.get_context("spawn")) as ex, GARDE_VERITE:
         def recolter():
-            nom, futur, ls, la, ia, n, m, objet, vrai, place = attente.popleft()
+            nom, futur, ls, la, double, ia, n, m, objet, vrai, place = attente.popleft()
             e, groupes = futur.result()
-            r = rattacher(ls, la, n, e, REGIONS[a.lecture])
+            r = rattacher(ls, la, n, e, REGIONS[a.lecture], double=double)
             tous = np.stack([nettoyer(g[r], m) for g in groupes]).astype(np.uint8)
             i = a.decalages.index(0.5) if 0.5 in a.decalages else 0
             np.savez_compressed(sortie / f"{nom}.npz", e=tous[i], tous=tous, decalages=np.array(a.decalages),
@@ -215,15 +222,23 @@ def principal(a):
                                                  else lectures(res, r, a.jeu, NIVEAUX[a.lecture]))]
             ia = appuis(n)
             la = aux_appuis(ls, ia)
-            niv = {k: (x.half().cpu().numpy(), y.half().cpu().numpy() if torch.is_tensor(y) else y) for k, (x, y) in par_niveau(la, len(ia)).items()}
-            niv = {k: (x.astype(np.float32), np.asarray(y, np.float32)) for k, (x, y) in niv.items()}
-            attente.append((nom, ex.submit(decider, a.lecture, niv, np.argwhere(m)[ia], m, f, appuis_min(len(ia), n), a.decalages), ls, la, ia, n, m, objet, vrai, place))
+            alleger = lambda v: {k: (x.half().cpu().numpy().astype(np.float32), y.cpu().numpy().astype(np.float32)) for k, (x, y) in v.items()}
+            double, niv2 = None, None
+            if a.double:  # même matière seulement si le réseau le dit aussi sans connaître la forme
+                l2 = [x for res in reseaux for x in lire_cadres(res, cs or [cadre_de_raster(r)], a.essais, a.jeu * 8, aveugle=True)]
+                double = (l2, aux_appuis(l2, ia))
+                if a.double == "aveugle":
+                    ls, la, double = *double, None
+                else:
+                    niv2 = alleger(par_niveau(double[1], len(ia)))
+            niv = alleger(par_niveau(la, len(ia)))
+            attente.append((nom, ex.submit(decider, a.lecture, niv, np.argwhere(m)[ia], m, f, appuis_min(len(ia), n), a.decalages, niv2), ls, la, double, ia, n, m, objet, vrai, place))
             while len(attente) > 3 * a.fils or attente and attente[0][1].done():
                 recolter()
         while attente:
             recolter()
     assert GARDE_VERITE.verite_open_count == 0
-    (sortie / "lecture.json").write_text(json.dumps({"poids": str(a.poids), "lecture": a.lecture, "jeu": a.jeu, "essais": a.essais, "vues": a.vues}))
+    (sortie / "lecture.json").write_text(json.dumps({"poids": str(a.poids), "lecture": a.lecture, "jeu": a.jeu, "essais": a.essais, "vues": a.vues, "double": a.double}))
     print(len(noms), "cas en", round(time.time() - t0), "s", flush=True)
     if a.traces:
         resumer(sortie)
@@ -256,6 +271,7 @@ if __name__ == "__main__":
     p.add_argument("--refs", type=int, default=0, help="autres vues de référence lues en plus")
     p.add_argument("--poids", required=True)
     p.add_argument("--lecture", default="seul")
+    p.add_argument("--double", default="", help="min : la plus petite log-cote de la lecture et d'une lecture sans la forme. aveugle : cette dernière seule")
     p.add_argument("--jeu", type=int, default=0)
     p.add_argument("--cas")
     p.add_argument("--lot", default="s")

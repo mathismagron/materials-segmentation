@@ -39,7 +39,7 @@ def mailler(forme, n=176):
     v = torch.as_tensor(v.copy(), dtype=torch.float32) - r
     for _ in range(3):
         v = v - forme.distances(v)[0][:, None] * forme.normales(v)
-    return v.numpy(), f[:, ::-1].copy(), None
+    return v.numpy(), f.copy(), None  # faces vers l'extérieur, comme les vrais modèles
 
 
 def decouper(v, f, nn, piece, cote):

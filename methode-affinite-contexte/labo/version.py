@@ -18,39 +18,47 @@ PAIRE = ("lambertian_d4_p00_v8", "specular_d4_p00_v8")
 
 
 @torch.no_grad()
-def rattacher(ls, la, n, regions, poids, decalage=SURDECOUPE, bloc=6000):
-    """Région de chaque cellule : celle qui augmente le plus la somme des log-cotes mélangées, décalage compris."""
+def _sommes(ls, la, t, na, poids, dev):
+    """Log-cotes mélangées entre les cellules `t` et tous les appuis."""
+    num, den = torch.zeros(len(t), na, device=dev), torch.zeros(len(t), na, device=dev)
+    for niv, w in poids.items():
+        a, c = torch.zeros_like(num), torch.zeros_like(num)
+        for (nv, cel, z, b), (_, v, za, _) in zip(ls, la):
+            if nv != niv or not len(v):
+                continue
+            if cel is None:
+                lignes, z1 = np.arange(len(t)), z[:, t]
+            else:
+                p = np.searchsorted(cel, t).clip(max=len(cel) - 1)
+                lignes = np.flatnonzero(cel[p] == t)
+                z1 = z[:, p[lignes]]
+            if not len(lignes):
+                continue
+            s = sum((float(x) - torch.cdist(p1, p2).pow(2)).clamp(-BORNE, BORNE) for p1, p2, x in zip(z1, za, b)) / len(b)
+            if len(v) == na and len(lignes) == len(t):
+                a += s
+                c += 1
+            else:
+                i, j = torch.as_tensor(lignes, device=dev)[:, None], torch.as_tensor(v, device=dev)
+                a[i, j] += s
+                c[i, j] += 1
+        num += w * a / c.clamp_min(1)
+        den += w * (c > 0)
+    return num / den.clamp_min(1e-9)
+
+
+def rattacher(ls, la, n, regions, poids, decalage=SURDECOUPE, bloc=6000, double=None):
+    """Région de chaque cellule : celle qui augmente le plus la somme des log-cotes mélangées, décalage compris. `double` : lectures et appuis
+    d'une seconde lecture. Une paire garde alors la plus petite de ses deux log-cotes."""
     na, k = len(regions), int(regions.max() + 1)
     dev = ls[0][2].device
     u = torch.zeros(na, k, device=dev)
     u[torch.arange(na, device=dev), torch.as_tensor(regions, device=dev)] = 1
     sortie = []
     for t in np.array_split(np.arange(n), max(1, -(-n // bloc))):
-        num, den = torch.zeros(len(t), na, device=dev), torch.zeros(len(t), na, device=dev)
-        for niv, w in poids.items():
-            a, c = torch.zeros_like(num), torch.zeros_like(num)
-            for (nv, cel, z, b), (_, v, za, _) in zip(ls, la):
-                if nv != niv or not len(v):
-                    continue
-                if cel is None:
-                    lignes, z1 = np.arange(len(t)), z[:, t]
-                else:
-                    p = np.searchsorted(cel, t).clip(max=len(cel) - 1)
-                    lignes = np.flatnonzero(cel[p] == t)
-                    z1 = z[:, p[lignes]]
-                if not len(lignes):
-                    continue
-                s = sum((float(x) - torch.cdist(p1, p2).pow(2)).clamp(-BORNE, BORNE) for p1, p2, x in zip(z1, za, b)) / len(b)
-                if len(v) == na and len(lignes) == len(t):
-                    a += s
-                    c += 1
-                else:
-                    i, j = torch.as_tensor(lignes, device=dev)[:, None], torch.as_tensor(v, device=dev)
-                    a[i, j] += s
-                    c[i, j] += 1
-            num += w * a / c.clamp_min(1)
-            den += w * (c > 0)
-        S = num / den.clamp_min(1e-9)
+        S = _sommes(ls, la, t, na, poids, dev)
+        if double:
+            S = torch.minimum(S, _sommes(*double, t, na, poids, dev))
         sortie.append(((S + decalage) @ u).argmax(1).cpu().numpy())
     return np.concatenate(sortie)
 

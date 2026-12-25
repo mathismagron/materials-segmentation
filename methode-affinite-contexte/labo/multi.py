@@ -6,7 +6,7 @@ Ces couches partent de zéro : au début, le réseau rend exactement ce que rend
 """
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import torch
 import torch.nn.functional as F
@@ -14,7 +14,7 @@ from torch import nn
 from torch.utils.checkpoint import checkpoint
 
 from affinite_contexte.descripteurs import N_CANAUX, centrer
-from affinite_contexte.modele import I_POSITION, Couche, Rasters, Reseau, _bords, _entropie, _perte_regions, _reduire, log_cotes, reduire, transformer
+from affinite_contexte.modele import I_NORMALE, I_POSITION, Couche, Rasters, Reseau, _bords, _entropie, _perte_regions, _reduire, log_cotes, reduire, transformer
 
 COTE = 176
 
@@ -82,6 +82,13 @@ def decouper(c, y0, x0, h=COTE, w=COTE):
         x[:, m] = recentrer(x[:, m].T).T
     t = Rasters(x, r.relief[:, sq[0], sq[1]], r.masque[s], r.masque_px[sq], q)
     return Cadre(t, c.geo[:, s[0], s[1]], None if c.e is None else c.e[s])
+
+
+def aveugler(c):
+    """Le même cadre sans rien qui dise la forme : ni cavité, ni normale, ni position. Il reste ce que la matière fait de la lumière."""
+    x, geo = c.r.x.clone(), c.geo.clone()
+    x[:2], x[I_NORMALE:I_POSITION + 3], geo[:6] = 0, 0, 0
+    return Cadre(replace(c.r, x=x), geo, c.e)
 
 
 def tourner_cadre(c, k, perm):

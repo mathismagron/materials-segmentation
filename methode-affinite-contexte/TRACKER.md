@@ -1614,7 +1614,10 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
   log-cote de +3 entre l'intérieur et l'extérieur.
 - **Première cause, mesurée** : sur des bols d'une seule matière rendus pour E056, l'extérieur ne montre jamais son reflet avec les huit photos habituelles. Rien ne le distingue alors de l'intérieur, et « même matière » est la réponse la plus
   probable. t13 répond autre chose parce que sa loi (formes simples, photo parfaite) lui donne un autre avis de départ, pas parce qu'il voit mieux.
-- **Reste ouvert** : pourquoi M3 insiste quand le reflet est visible. Pistes : écarts de rugosité trop petits dans la loi, usure, erreur dans la loi des récipients. Un agent du troisième cycle cherche.
+- **Seconde cause, trouvée par un agent du troisième cycle** : les canaux distinguent bien l'intérieur de l'extérieur, mais le réseau excuse l'écart par la forme. Si on met à zéro les canaux de forme (cavité, normale, position), la log-cote de
+  M3 entre les deux passe de +3,5 à -3,9 (pose 0) et M3 sépare le bol aux sept poses, 0,94 à 0,98, même avec les photos habituelles. S1, T3 et t13 aussi, aux deux poses essayées. Suite en E061.
+- **Une erreur de l'usine, vérifiée** : `mailler` rendait les faces à l'envers sur toutes les formes simples (5 formes sur 5 relues par moi, 9 sur 9 par l'agent), soit 28 % des scènes tracées. Avec ce sens, `cavites` trouve toute la surface bouchée et
+  `cameras_par_reflet` ne voit rien. Donc la zone « dedans » d'E050 n'a jamais été posée sur un récipient, et les photos par reflets jamais choisies sur ces scènes. T3, M3 et L1 ont appris sans elles. Le verdict d'E050 porte sur une loi qui n'existait pas.
 
 ### E058. Le choix des photos, jugé sur des objets que la règle n'a jamais vus
 
@@ -1642,6 +1645,16 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
 - **Essai, témoin, juge** : les mêmes qu'E059 (`labo.code.juger`, mêmes 60 scènes). Le poids de la preuve se choisit sur 20 autres scènes simulées.
 - **Réfutée si** : mêmes seuils qu'E059.
 - **Budget** : 45 minutes.
+
+### E061. Double lecture : même matière seulement si le réseau le dit aussi sans connaître la forme
+
+- **Constat** : E057, seconde cause. Le réseau prend la forme pour excuse.
+- **Méthode** (`labo/gpu.py --double min`) : le même réseau lit l'objet deux fois. La seconde lecture ne reçoit ni la cavité, ni les normales, ni les positions. La log-cote d'une paire est la plus petite des deux. Aucun entraînement.
+- **Réglage** : le minimum baisse toutes les log-cotes, donc le décalage se choisit entre 0,5 et 1,0 sur les 100 scènes tracées de contrôle, et nulle part ailleurs.
+- **Réseau** : M3, lecture `cadres`. Banc avec les photos habituelles et avec celles choisies par les reflets, `dev2` avec ses huit photos.
+- **Réfutée si**, au décalage choisi : le bol reste sous 0,90 avec les photos par reflets, ou `dev2` perd plus de 0,01 sur la lecture simple (0,903), ou plus d'un témoin homogène de plus se coupe, ou les réalistes perdent plus de 0,03.
+- **À savoir** : l'agent qui propose l'idée a vu `dev2` et 37 cas du banc aux deux décalages, sans tuiles, avant d'écrire la règle.
+- **Budget** : 25 minutes de GPU.
 
 ## Pièges relevés
 
