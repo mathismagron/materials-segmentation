@@ -17,6 +17,10 @@ d'une commande de la mission, **[supposé]** n'a pas été vérifié.
 - **Le banc récompense une méthode qui coupe toute cavité** (E061) [mesuré]. Son seul récipient, `s07_bol`, a deux matières, et aucun de ses témoins homogènes n'est creux. t13 le réussit, mais coupe aussi un tiers des bols d'une seule matière (neuf
   lectures seulement). Une paire de récipients identiques, une matière puis deux, tranche mieux.
 
+- **Le blanc des reflets de MARTINE est faux** (E066) [mesuré]. Les images sont divisées par la couleur de la sphère mate. Un reflet de vernis ou de plastique, qui devrait être neutre, y sort trop bleu de 0,14 à
+  0,20 en logarithme. À savoir pour toute méthode qui lit la couleur d'un reflet, par exemple pour séparer deux métaux.
+- **Cycles rend noire une face opposée à ses normales** (cycle 4) [mesuré]. Environ 2 modèles d'Objaverse sur 60 sont touchés. `orienter` dans `maillages.py` les remet d'accord.
+
 ## Sur la lecture
 
 - **Le choix des photos est un tirage au sort que nous n'avions jamais mesuré** (E054, E055) [mesuré]. 24 photos au lieu de 8 font passer S_synth de 0,879 à 0,927, mais deux cas en font 93 %, et huit autres photos
@@ -32,3 +36,9 @@ d'une commande de la mission, **[supposé]** n'a pas été vérifié.
 - **Le vieux banc et des objets neufs classent les versions à l'envers** (E047) [mesuré]. t13, choisi sur le banc, y est loin devant, et dernier ou presque sur `dev2`.
 - **Un réseau excuse ce qu'il voit par la forme** (E057) [mesuré]. Il distingue l'intérieur et l'extérieur du bol, mais les réunit parce que l'un est creux. Sans les canaux de forme, quatre réseaux sur quatre les séparent.
 - **Vérifier le sens des faces d'un maillage fabriqué** (E057) [mesuré]. Nos formes de synthèse étaient à l'envers. Le rendu n'en montrait rien, mais tout ce qui lisait l'orientation (cavités, choix des caméras) échouait sans erreur.
+- **Une seule partition de la surface vaut mieux que chaque pose seule** (E069) [mesuré] : `dev2` de 0,889 à 0,917 sur 96 poses, `moka_pot` de 0,608 à 0,925. Il faut au moins cinq vues de référence, et réunir sur la lecture entière, pas
+  sur les tuiles.
+- **Demander la réflectance au réseau ne change pas le partage** (E064) [mesuré]. L'erreur sur la réflectance baisse de 40 %, l'ARI ne bouge pas.
+- **Faire voter un réseau plus faible à côté du meilleur nuit** (E051, E067) [mesuré], même s'il répare les objets qui ont donné l'idée.
+- **Un réseau de la même recette peut perdre 0,14 en S_synth après 6 000 pas de plus** (E064) [mesuré]. Un seul réseau, noté une fois, ne prouve pas une recette.
+- **Quand le GPU est partagé avec Blender, un entraînement va deux à trois fois moins vite** et saute des lots faute de mémoire [mesuré]. Rendre et entraîner l'un après l'autre.

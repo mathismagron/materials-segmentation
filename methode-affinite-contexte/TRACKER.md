@@ -29,8 +29,8 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
   surtout : 33 cas sur 43 de `banc_poses`, mais 3 scènes réalistes sur 7. Il est en général trop petit.
 - [ ] S4. Que gagne le contexte de scène sur des affinités calculées paire par paire ? Non mesuré, faute de budget : il
   faudrait entraîner le même réseau sans transformeur.
-- [ ] S6. Pourquoi le bol `s07` échoue-t-il alors que des bols simulés semblables réussissent ? L'étude par occlusion
-  désigne la clarté de la surface combinée à la cavité (E010).
+- [x] S6. Pourquoi le bol `s07` échoue-t-il alors que des bols simulés semblables réussissent ? Le réseau voit l'écart entre l'intérieur et
+  l'extérieur, mais l'excuse par la forme creuse (E057). Des scènes tracées où l'intérieur porte parfois une autre matière le corrigent en partie (E062).
 - [ ] S7. Un matériau brut comme l'aluminium de `moka_pot` peut-il se séparer d'un plastique noir sans étiquette réelle
   ?
 - [ ] S8. Pourquoi la taille de la grille de lecture change-t-elle autant les scores du banc et du réel, et presque pas
@@ -41,10 +41,14 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 - [x] S9. Le simulateur montre-t-il l'échec du réel ? Oui, avec de vrais modèles 3D au lieu de formes simples (E023). Mais l'apprendre
   aide peu le réel (E025, E036).
 - [x] S10. Faut-il un réseau plus gros ? Non à cet horizon : de 3,9 à 62,6 millions de paramètres, même perte à pas égaux (E026).
-- [ ] S11. Pourquoi les réseaux qui voient de vrais modèles 3D perdent-ils les cadres fins de `s11` ?
-- [x] S5. Les LED de MARTINE s'écartent-elles de leur calibration ? Non : 1 % au plus sur la sphère mate, contre 5 à 15
-  % sur `rock`. L'écart vu sur `rock` ne vient donc sans doute pas des LED, sauf dérive entre les deux séances
-  (`affinite_contexte/calibration.json`).
+- [x] S11. Pourquoi les réseaux qui voient de vrais modèles 3D perdent-ils les cadres fins de `s11` ? Faute de résolution : à 176 cellules, un cadre
+  fait moins de deux jetons. Lire aussi des tuiles à pleine résolution dans le même transformeur les rend (E048, `s11` de 0,16 à 0,6).
+- [ ] S12. Pourquoi les réseaux affinés sur des scènes tracées lisent-ils `moka_pot` moins bien que t13 ? Ni la couleur, ni le blanc des reflets, ni les gains du
+  dôme, ni une consigne physique ne l'expliquent (E063, E064, E066, cycle 5). Une partition commune à sept poses le répare (E069).
+- [ ] S13. Deux récipients identiques, une matière puis deux : pourquoi plus de la moitié des paires sont-elles ratées, même vues à l'entraînement (E062) ?
+- [x] S5. Les LED de MARTINE s'écartent-elles de leur calibration ? **Réponse changée le 2026-12-25** : oui, sur les objets. Les LED du bas y donnent 8 à 15 % de
+  moins que leur calibration, avec le même motif sur `rock`, `lego` et `sneakers`, stable d'une pose à l'autre (E063). Sur la sphère mate, l'écart reste de 1 %, car la
+  calibration vient d'elle. Le corriger n'améliore aucune lecture.
 
 ## Décisions
 
@@ -1995,6 +1999,20 @@ Résumés lus, pas les articles entiers.
   reflet. Utilisé dans le simulateur.
 - [x] Ngan et al., Experimental Analysis of BRDF Models (https://merl.com/publications/docs/TR2005-151.pdf) : beaucoup
   de métaux mesurés demandent deux lobes. Utilisé dans le simulateur.
+
+Mission GPU du 2026-12-24, lus en résumé ou en extraits, sauf mention :
+
+- [x] Pair-DPO (https://arxiv.org/abs/2609.32185, lu), PairCFR (https://aclanthology.org/2024.acl-long.646.pdf, lu), SDRS (https://arxiv.org/html/2605.00832, lu) : corriger un
+  raccourci par des paires jumelles. Idée des paires de récipients (E062).
+- [x] Wade et Ghahramani (https://arxiv.org/abs/1505.03339), Franzolini et Rebaudo (https://arxiv.org/abs/2307.10065) : la perte par paires laisse de petits groupes en trop. Base
+  d'E065.
+- [x] Mask2Former (https://arxiv.org/abs/2112.01527) : principe d'E059. TabClustPFN (https://arxiv.org/html/2601.21656v6) : même sur des nuages gaussiens, K n'est juste que dans 42 % des
+  cas.
+- [x] LINO-UniPS (https://arxiv.org/html/2506.18882v5) et SPIGAN (https://arxiv.org/abs/1810.03756) : demander au réseau une grandeur que seul le simulateur connaît. Base d'E064. OpenRooms (CVPR
+  2021) n'y trouvait aucun gain pour une segmentation, nous non plus.
+- [x] IDArb (ICLR 2025) : l'erreur de rugosité ne baisse presque plus après huit vues. GeoUniPS (https://arxiv.org/abs/2511.13015) : un réseau appris à peu de photos fait parfois moins bien
+  avec davantage.
+- [x] SAI3D (CVPR 2024) : affinités moyennées entre vues, puis réunion de régions. Proche d'E069.
 
 ## Journal
 
