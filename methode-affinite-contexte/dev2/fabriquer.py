@@ -170,7 +170,7 @@ def mettre_au_format(scenes):
 
 def completer(scenes):
     """Met au format les 16 poses de plus dans `dev2-affinite-24/`, sans toucher au lot à 8 poses, puis range leurs masques et
-    leur vérité à côté des anciens. Les images restent dans `dev2-affinite-24/`, à publier puis à effacer."""
+    leur vérité à côté des anciens. Les images et le rendu brut restent dans `dev2-affinite-24/`."""
     lot = synthetique()
     os.environ["MATSEG_BANC"] = "dev2-affinite-24"
     plus = synthetique()
@@ -180,7 +180,7 @@ def completer(scenes):
         for f in ("scene.json", "geometrie.npz", "maillage_donne.npz"):
             if (lot / nom / "verite" / f).exists() and not (verite / f).exists():
                 os.link(lot / nom / "verite" / f, verite / f)
-        finaliser(nom, supprimer_brut=True, processus=6, poses=POSES_PLUS)
+        finaliser(nom, processus=6, poses=POSES_PLUS)
         for k in POSES_PLUS:
             (verite / "d8" / f"pose_{k:02d}").rename(lot / nom / "verite" / "d8" / f"pose_{k:02d}")
             shutil.copyfile(plus / nom / "mvps/d8/masks" / f"pose_{k:02d}.png", lot / nom / "mvps/d8/masks" / f"pose_{k:02d}.png")

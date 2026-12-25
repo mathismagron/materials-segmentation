@@ -20,7 +20,7 @@ matières sont écrites dans `scenes_dev2.py`, selon la définition de `PROJET.m
 | `d08_tambour` | tambour, tsutomu.saito, CC BY 4.0 | bois laqué, bois brut, peau tendue, fer noirci, laiton | deux bois séparés par la laque, clous épars | 5 |
 | `d09_radio` | radio, nsadoun, CC BY 4.0 | noyer ciré, tissu, laiton poli, plastique brillant, plastique satiné | deux plastiques du même ivoire, filets fins, toile en relief | 5 |
 | `d10_manette` | manette, contraryk, CC BY 4.0 | plastique grainé, plastique lisse | deux couleurs et deux matières qui se croisent | 2 |
-| `d11_bougeoir` | bougeoir, Leon_dp, CC BY 4.0 | cire, laiton patiné | cire translucide en deux couleurs | 2 |
+| `d11_bougeoir` | bougeoir, Leon_dp, CC BY 4.0 dans Objaverse, retirée depuis de Sketchfab | cire, laiton patiné | cire translucide en deux couleurs | 2 |
 | `d12_jarre` | jarre fabriquée ici | terre polie, terre mate, terre brute | même noir partout, rugosités proches (0,24, 0,44, 0,66), bande d'ocre | 3 |
 
 La bonne réponse est toujours le nombre K de matières du tableau. Vu d'une seule pose, une matière peut être cachée :
@@ -73,6 +73,15 @@ toutes les poses déjà prises. Les 8 premières ne couvrent qu'une moitié du t
 au plus d'une pose rendue. Un seul rendu pour les 30 LED, aux échantillons du tableau. `d01_masque`, rendue une LED à la fois
 pour ses 8 premières poses, passe ici à 8 192 échantillons pour les 30 LED. Le lot à 8 poses ne change pas, pour garder les
 notes déjà faites : `choisir_vues` choisit parmi les images présentes.
+
+Fait le 2026-12-25. Images des 16 poses dans `MATERIALS_SEG_DATA/dev2-affinite-24/`, masques et vérité rangés avec les 8
+premières dans `dev2-affinite/`. Bruit de rendu sur bruit de capteur sur ces poses (2, 35 et 60) : de 0,13 à 0,50 en médiane,
+sauf `d11_bougeoir`, à 1,01 à cause de la cire.
+
+`archiver.py` prépare les archives à publier, au rangement de `verdict-affinite/`, avec `README_donnees.md` comme fiche. Les
+licences ont été relues sur Sketchfab le 2026-12-25 : 10 modèles sur 11 y sont sous CC BY 4.0. Celui de `d11_bougeoir` n'est
+plus téléchargeable et sa page n'affiche plus de licence, alors que le fichier et les métadonnées d'Objaverse disent CC BY
+4.0. Cette scène reste à part (`a_decider/`) tant que le groupe n'a pas tranché.
 
 Données dans `MATERIALS_SEG_DATA/dev2-affinite/`, au format du banc (`MATSEG_BANC=dev2-affinite`). Depuis
 `banc-synthese/` :
