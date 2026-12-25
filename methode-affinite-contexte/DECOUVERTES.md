@@ -12,6 +12,11 @@ d'une commande de la mission, **[supposé]** n'a pas été vérifié.
 - **Les modèles d'Objaverse ont des normales qui ne collent pas à leur géométrie** (E052) [mesuré] : plus de 15 degrés d'écart sur 10 % de la surface en moyenne. Un rendu fait avec ces normales montre un relief qu'aucun
   objet réel n'a. À corriger avant de rendre (`accorder` dans `maillages.py`). `s11` est un peu touchée (1 % de sa surface).
 
+- **Les LED du bas du dôme de MARTINE éclairent 8 à 15 % de moins que leur calibration** (E063) [mesuré]. Même motif sur `rock`, `lego` et `sneakers`, stable d'une pose à l'autre. La calibration, faite sur les sphères, est juste sur elles. La
+  corriger baisse le résidu photométrique mais n'améliore aucune de nos lectures. **Ne jamais estimer ce gain objet par objet** : sur `s07_bol`, dont les gains valent 1, l'ajustement en invente jusqu'à 9 %.
+- **Le banc récompense une méthode qui coupe toute cavité** (E061) [mesuré]. Son seul récipient, `s07_bol`, a deux matières, et aucun de ses témoins homogènes n'est creux. t13 le réussit, mais coupe aussi un tiers des bols d'une seule matière (neuf
+  lectures seulement). Une paire de récipients identiques, une matière puis deux, tranche mieux.
+
 ## Sur la lecture
 
 - **Le choix des photos est un tirage au sort que nous n'avions jamais mesuré** (E054, E055) [mesuré]. 24 photos au lieu de 8 font passer S_synth de 0,879 à 0,927, mais deux cas en font 93 %, et huit autres photos
@@ -25,3 +30,5 @@ d'une commande de la mission, **[supposé]** n'a pas été vérifié.
   l'élargissement du reflet par la courbure (E052).
 - **Reprendre un réseau à fort taux le défait d'abord** [mesuré sur douze journaux] : la perte ne repasse sous son départ qu'après 3 000 à 8 000 pas. Un essai court après une remontée du taux se lit dans le creux.
 - **Le vieux banc et des objets neufs classent les versions à l'envers** (E047) [mesuré]. t13, choisi sur le banc, y est loin devant, et dernier ou presque sur `dev2`.
+- **Un réseau excuse ce qu'il voit par la forme** (E057) [mesuré]. Il distingue l'intérieur et l'extérieur du bol, mais les réunit parce que l'un est creux. Sans les canaux de forme, quatre réseaux sur quatre les séparent.
+- **Vérifier le sens des faces d'un maillage fabriqué** (E057) [mesuré]. Nos formes de synthèse étaient à l'envers. Le rendu n'en montrait rien, mais tout ce qui lisait l'orientation (cavités, choix des caméras) échouait sans erreur.
