@@ -43,8 +43,8 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 - [x] S10. Faut-il un réseau plus gros ? Non à cet horizon : de 3,9 à 62,6 millions de paramètres, même perte à pas égaux (E026).
 - [ ] S11. Pourquoi les réseaux qui voient de vrais modèles 3D perdent-ils les cadres fins de `s11` ? En partie faute de résolution : à 176 cellules, un cadre
   fait moins de deux jetons. Lire aussi des tuiles à pleine résolution dans le même transformeur les rend pour M3, L2 et F1 (0,64 à 0,67), mais pas pour R1, de même architecture (-0,02). Lire les tuiles ne suffit donc pas (E048, E068).
-- [ ] S12. Pourquoi les réseaux à couches globales (M3, L2, F1, R1) lisent-ils `moka_pot` moins bien que t13 (0,47 à 0,66 contre 0,90), alors que T1 et T3, affinés sur les mêmes scènes sans ces couches, y font 0,91 avec les photos par reflets ? Ni la couleur, ni le blanc des
-  reflets, ni les gains du dôme ne l'expliquent (E063, E066, cycle 5). Une partition commune à sept poses le répare (E069).
+- [ ] S12. Pourquoi les réseaux à couches globales et à tuiles (M3, L2, F1, R1, R2) lisent-ils `moka_pot` moins bien que t13 ? En grande partie à cause d'elles : la même recette sans tuiles ni couches globales est bien plus stable d'une pose à l'autre (accord de 0,65 à 0,73 contre 0,36, t13 0,85), et
+  sépare la poignée à six poses sur sept au lieu de quatre (E074). Ni la couleur, ni le blanc des reflets, ni les gains du dôme ne l'expliquent (E063, E066, cycle 5). Une partition commune à sept poses le répare aussi (E069). Reste la pose 60.
 - [ ] S13. Deux récipients identiques, une matière puis deux : pourquoi plus de la moitié des paires sont-elles ratées, même vues à l'entraînement (E062) ?
 - [x] S5. Les LED de MARTINE s'écartent-elles de leur calibration ? **Réponse changée le 2026-12-25** : oui, sur les objets. Les LED du bas y donnent 8 à 15 % de
   moins que leur calibration, avec le même motif sur `rock`, `lego` et `sneakers`, stable d'une pose à l'autre (E063). Sur la sphère mate, l'écart reste de 1 %, car la
@@ -1919,7 +1919,7 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
   - **Établi** : à départ et durée égaux, la recette R bat un entraînement au simulateur seul sur les scènes de sa propre usine, avec deux graines : +0,070 et +0,068 d'ARI sur les 88 scènes, +0,117 et +0,097 de paires de récipients justes, intervalles hors de zéro
   - **Porté par un seul objet** : +0,040 et +0,046 sur les 36 cas de `dev2`, +0,072 sur 96 poses. Sans la théière `d02`, +0,010 à +0,020
   - **Absent** : aucun gain sur le vieux banc. S_synth vaut 0,736 pour V et 0,759 en moyenne pour R1 et R2
-  - **Non mesuré** : la part propre au lancer de rayons. T1 contre S1 (E047), l'essai le plus propre, donne +0,012 sur `dev2`, dans le bruit
+  - **Mal mesuré** : la part propre au lancer de rayons. Tl (E074), sans tuiles, garde tout le gain de `dev2`, ce qui la désigne, sur une seule graine. T1 contre S1 (E047), l'essai le plus propre, donne +0,012 sur `dev2`, dans le bruit
   - **La recette R reste non défendue**, à cause de la clause du bol
 
 ### E069. Une seule partition de la surface (palier 3D du socle)
@@ -2084,6 +2084,25 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
 - **Jugement** (revu le 2026-12-25 à 16:37, avant tout résultat, après E073) : à l'œil, sur les cartes de `moka_pot` aux sept poses. L'hypothèse est réfutée si Tl réunit encore la poignée et le corps à une pose, ou colle le couvercle à la poignée. Les scores sont donnés à titre indicatif.
 - **Le bras est utile si**, en plus, `dev2` atteint 0,86 et le bol 0,90 : ce serait la version à conseiller sur de vraies photos. Il n'entre ni dans la version finale d'E068, ni dans le verdict, dont les trois versions sont fixées.
 - **Ordre** : après V et avant R3. E056 (réseau spécialisé sur la géométrie) n'aura pas le temps de tourner avant le gel, ses 720 scènes sont rendues et gardées.
+- **Résultat de Tl** (décalage de la règle : **1,5**, avec 0,573, 0,611, 0,621, **0,627** sur les 88 scènes), notes 81 et 82 :
+
+  | | R1 (1,0) | V (1,0) | **Tl (1,5)** | Tl à 0,5, pour comprendre |
+  |---|---|---|---|---|
+  | tuiles et couches globales, scènes tracées | oui, oui | oui, non | **non, oui** | non, oui |
+  | 88 scènes de contrôle | **0,681** | 0,611 | 0,627 | 0,611 |
+  | `dev2` | 0,917 | 0,877 | **0,916** | 0,913 |
+  | paires de récipients justes | 0,48 | 0,36 | 0,45 (à 1,0) | 0,45 |
+  | S_synth, photos par reflets | 0,847 | 0,736 | 0,657 | 0,747 |
+  | bol, réalistes, banc | 0,705, 0,757, 0,925 | 0,282, 0,735, 0,927 | 0, 0,756, 0,872 | 0,275, 0,820, 0,893 |
+  | accord entre poses sur `moka_pot`, sans annotation (t13 : 0,85) | 0,36 | pas lu | **0,65** | **0,73** |
+  | score de `moka_pot`, à titre indicatif | 0,530 | 0,600 | 0,792 | 0,734 |
+
+- **Jugement à l'œil** (`figures/vraies_photos_sans_tuiles.png` : photo, annotation, t13, R1, Tl à 1,5, Tl à 0,5) : à 1,5, Tl tient la poignée et le bouton séparés du corps à six poses sur sept, contre quatre pour R1. À la pose 60, il réunit encore la poignée et le corps. À 0,5, il ne les réunit à aucune pose, et il isole les
+  nervures du couvercle comme une matière à part à cinq poses.
+- **Conclusion** : au décalage de la règle, une pose sur sept échoue, donc **l'hypothèse est réfutée au sens strict**. Mais l'essentiel de l'écart est là : sans tuiles ni couches globales, le réseau redevient bien plus stable sur la vraie photo. La question S12 a une réponse partielle. Le bras n'est pas la version à conseiller,
+  car il perd le bol (0 pour 0,90 demandés).
+- **Ce que Tl dit d'E068** : il fait 0,916 sur `dev2` **sans aucune tuile**, comme R1 (0,917) et loin de V (0,877). Le gain sur les objets neufs vient donc surtout des scènes tracées, pas des tuiles. Ce n'est qu'une graine, et Tl diffère aussi de V par l'absence de couches globales. Les tuiles et les couches globales,
+  elles, apportent sur les 88 scènes de contrôle (0,627 contre 0,681).
 
 ### E075. Le 0,949 de L2 se reproduit-il ?
 
@@ -2221,7 +2240,7 @@ graines, d'un témoin et d'une réplique.
 
 1. **Au groupe de choisir la version d'usage** : la version finale pour des objets de synthèse variés, t13 en lecture E045 pour de vraies photos (E070, E073).
 2. **Trancher les nervures de `moka_pot` sur l'objet**, corriger l'annotation, et annoter deux ou trois vrais objets de plus.
-3. **Séparer les ingrédients de la recette** : le même entraînement sans lancer de rayons, mais avec tuiles et plusieurs vues, sur deux graines. Le simulateur doit d'abord savoir rendre une grille plus grande que 176 cellules.
+3. **Séparer les ingrédients de la recette**, en partant de Tl (E074), qui garde le gain de `dev2` sans tuiles et lit mieux les vraies photos : une seconde graine de Tl, puis le même entraînement sans lancer de rayons, mais avec tuiles et plusieurs vues, sur deux graines. Le simulateur doit d'abord savoir rendre une grille plus grande que 176 cellules.
 4. **Un meilleur juge** : 300 scènes de contrôle dont la vérité est lisible (18 des 88 actuelles ne le sont pas), les paires de récipients, et un score par objet.
 5. **Caler le niveau de coupe sur des scènes réalistes** réservées à cela. Au décalage 0, la version finale gagnerait 0,06 sur la validation.
 6. **Comprendre `s11` et `s09`** : la recette R les perd à chaque graine, M3 et L2 non.
