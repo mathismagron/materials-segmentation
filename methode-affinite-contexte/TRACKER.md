@@ -1949,6 +1949,16 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
 - **Essai** : t13 en E045 et la version finale, photos par reflets, mêmes photos pour les deux. `moka_pot` et `lego` aux sept poses, `sneakers` aux sept poses, `rock` à quatre poses. Note : moyenne des ARI par objet.
 - **Règle** : si la finale est sous t13 de plus de 0,05 en moyenne sur `moka_pot`, `lego` et `sneakers`, le bilan dit que **t13 reste la version conseillée sur de vraies photos**. Les annotations sont imparfaites, donc ce panneau conseille, il n'adopte pas.
 
+### E074. La même recette sans tuiles ni couches globales (question S12, écrite avant la lecture de R2)
+
+- **Constat** : T1 et T3, affinés sur du tracé mais sans tuiles ni couches globales, gardent `moka_pot` à 0,91 avec les photos par reflets. M3, L2, F1 et R1, qui en ont, tombent entre 0,47 et 0,66. T3 perdait le bol, mais il avait appris avec l'usine aux faces à l'envers.
+- **Hypothèse** : apprendre à trancher dans une tuile, sans voir l'objet, abîme le jugement sur les vraies photos. Un réseau qui ne lit que des objets entiers garderait `moka_pot`, et la loi réparée lui rendrait le bol.
+- **Bras** : Tl, la recette d'E068 à l'identique (départ t13, 14 000 pas, mêmes scènes figées, graine 41), avec zéro couche globale et des scènes lues seules, sans tuile. Lecture E045, comme T1 et T3, avec le décalage de la règle.
+- **Témoins** : R1 (mêmes scènes, même durée, même graine) et t13.
+- **L'hypothèse est réfutée si** `moka_pot` reste sous 0,85 avec les photos par reflets, ou si la moyenne des trois vrais objets ne dépasse pas celle de R1 (0,501) de 0,05.
+- **Le bras est utile si**, en plus, `dev2` atteint 0,86 et le bol 0,90 : ce serait la version à conseiller sur de vraies photos. Il n'entre ni dans la version finale d'E068, ni dans le verdict, dont les trois versions sont fixées.
+- **Ordre** : après V et avant R3. E056 (réseau spécialisé sur la géométrie) n'aura pas le temps de tourner avant le gel, ses 720 scènes sont rendues et gardées.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible
