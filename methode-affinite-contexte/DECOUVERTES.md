@@ -45,4 +45,5 @@ d'une commande de la mission, **[supposé]** n'a pas été vérifié.
 - **Un seul réseau, noté une fois, ne prouve pas une recette** (E064, E068) [mesuré]. Reprendre un réseau 6 000 pas avec une loi un peu changée lui a fait perdre 0,14 en S_synth. Une recette refaite d'un seul tenant donne 0,847 là où la première version
   donnait 0,949, avec les mêmes notes sur les lots larges.
 - **Quand le GPU est partagé avec Blender, un entraînement va deux à trois fois moins vite** et saute des lots faute de mémoire [mesuré]. Rendre et entraîner l'un après l'autre.
-- **Nos progrès sur la synthèse ne passent pas aux vraies photos** (E072) [mesuré]. Sur `moka_pot`, `sneakers` et `lego`, t13 garde 0,600 en moyenne quand trois réseaux récents moyennés tombent à 0,444.
+- **Les annotations de `moka_pot` et de `sneakers` ne suffisent pas à juger** (E073) [mesuré et regardé]. Les nervures du couvercle de `moka_pot` sont 2 à 3 fois plus brillantes que le corps, et certaines versions les isolent de la même façon à chaque pose. L'annotation les punit. Regarder les
+  cartes, pas les scores. Une faute reste certaine : à la pose 60, les réseaux récents réunissent la poignée noire et l'aluminium, t13 non.

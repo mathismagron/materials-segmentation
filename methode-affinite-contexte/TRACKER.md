@@ -1959,14 +1959,24 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
 
 - **Conclusion : réfutée, de 0,002** (0,868 pour 0,870 demandés), un écart qui ne veut rien dire : passer du décalage 1,0 à 0,5 déplace le bol de 0,703 à 0,843, soit 0,035 en S_synth. La moyenne est la meilleure ou la seconde sur les trois juges larges, et ordinaire sur le banc. Elle stabilise, elle
   ne crée rien. La règle d'E068 ne change pas : elle dit de moyenner toutes les graines parce que c'est honnête, pas parce que c'est un gain.
-- **Le point le plus grave** : sur `moka_pot`, la moyenne fait **moins bien que chacun de ses trois réseaux**, avec quatre poses sur sept sous 0,5, contre aucune pour t13. Sur les trois vrais objets, par reflets : t13 0,600, L2 0,622, R1 0,501, moyenne 0,444.
+- **Sur les vraies photos** (à lire avec la réserve d'E073) : sur `moka_pot`, la moyenne fait moins bien que chacun de ses trois réseaux, avec quatre poses sur sept sous 0,5, contre aucune pour t13. Sur les trois vrais objets, par reflets : t13 0,600, L2 0,622, R1 0,501, moyenne 0,444.
 - **Voter les partitions au lieu de moyenner les log-cotes** (proposé au cycle 6, jeté par un critique) : 0,672 contre 0,670 sur les 88 scènes, 0,926 contre 0,921 sur `dev2`, même part de paires justes. Dans le bruit. La règle de la version finale ne change pas après avoir vu le banc.
 
-### E073. Un panneau de vraies photos (critère écrit avant la lecture de R2)
+### E073. Un panneau de vraies photos, jugé à l'œil
 
-- **Question** : la version finale vaut-elle t13 sur de vraies photos ? S_synth, `dev2`, la validation et le verdict n'en contiennent presque aucune.
-- **Essai** : t13 en E045 et la version finale, photos par reflets, mêmes photos pour les deux. `moka_pot` et `lego` aux sept poses, `sneakers` aux sept poses, `rock` à quatre poses. Note : moyenne des ARI par objet.
-- **Règle** : si la finale est sous t13 de plus de 0,05 en moyenne sur `moka_pot`, `lego` et `sneakers`, le bilan dit que **t13 reste la version conseillée sur de vraies photos**. Les annotations sont imparfaites, donc ce panneau conseille, il n'adopte pas.
+- **Consigne du propriétaire du projet, 2026-12-25 à 16:45** : `moka_pot` lui semble mal annoté. Les rainures du couvercle sont peut-être une autre matière que le corps, c'est difficile à savoir. Les scores de `moka_pot` et de `sneakers` ne doivent donc pas servir à juger. Il faut regarder si les cartes
+  sont cohérentes.
+- **Ce que la mesure disait déjà** (cycle 3) : à la pose 60, les nervures sont 2,2 à 3 fois plus brillantes que le reste de l'aluminium, avec une base trois fois plus claire. Une finition usinée à côté d'une fonte brute donne cela.
+- **Ce que montrent les cartes** (`figures/vraies_photos_gpu.png`, photos par reflets, quatre poses) :
+  - **R2** isole les mêmes nervures, le bord du couvercle et l'anneau de jonction aux quatre poses, et garde poignée et bouton ensemble à trois poses sur quatre. C'est une carte cohérente, que l'annotation actuelle punit
+  - **R1** fait de même aux poses 0 et 60, pas aux poses 20 et 40
+  - **L2** colle le couvercle entier à la poignée aux poses 20 et 40. Aucune lecture de l'objet ne justifie cela
+  - **les trois** réunissent la poignée noire et le corps à la pose 60. C'est une vraie faute, que t13 ne fait pas
+  - **t13** ne voit jamais les nervures et coupe parfois le bouton ou le haut de la poignée. C'est la version la plus proche de l'annotation
+  - la **partition de surface** de L2 est propre aux quatre poses, sans les nervures
+  - `sneakers` : aucune version ne retrouve les 15 matières. t13 coupe plus, les nouvelles réunissent le mesh, le cuir et la semelle avant
+- **Règle, remplace celle fixée le même jour avant la lecture de R2** : aucun seuil sur ces deux scores. Le bilan montre les cartes et dit ce qui est cohérent, ce qui ne l'est pas. Les phrases du suivi qui s'appuient sur `moka_pot` ou `sneakers` seuls sont à lire avec cette réserve (E058, E062, E067, E072, S12).
+- **À faire par le groupe** : trancher les nervures sur l'objet lui-même, et corriger l'annotation s'il le faut (Q11 du socle).
 
 ### E074. La même recette sans tuiles ni couches globales (question S12, écrite avant la lecture de R2)
 
@@ -1974,7 +1984,7 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
 - **Hypothèse** : apprendre à trancher dans une tuile, sans voir l'objet, abîme le jugement sur les vraies photos. Un réseau qui ne lit que des objets entiers garderait `moka_pot`, et la loi réparée lui rendrait le bol.
 - **Bras** : Tl, la recette d'E068 à l'identique (départ t13, 14 000 pas, mêmes scènes figées, graine 41), avec zéro couche globale et des scènes lues seules, sans tuile. Lecture E045, comme T1 et T3, avec le décalage de la règle.
 - **Témoins** : R1 (mêmes scènes, même durée, même graine) et t13.
-- **L'hypothèse est réfutée si** `moka_pot` reste sous 0,85 avec les photos par reflets, ou si la moyenne des trois vrais objets ne dépasse pas celle de R1 (0,501) de 0,05.
+- **Jugement** (revu le 2026-12-25 à 16:50, avant tout résultat, après E073) : à l'œil, sur les cartes de `moka_pot` aux sept poses. L'hypothèse est réfutée si Tl réunit encore la poignée et le corps à une pose, ou colle le couvercle à la poignée. Les scores sont donnés à titre indicatif.
 - **Le bras est utile si**, en plus, `dev2` atteint 0,86 et le bol 0,90 : ce serait la version à conseiller sur de vraies photos. Il n'entre ni dans la version finale d'E068, ni dans le verdict, dont les trois versions sont fixées.
 - **Ordre** : après V et avant R3. E056 (réseau spécialisé sur la géométrie) n'aura pas le temps de tourner avant le gel, ses 720 scènes sont rendues et gardées.
 
