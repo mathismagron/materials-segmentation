@@ -1909,6 +1909,20 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
 - **Question** : E051 et E067 disent qu'un réseau plus faible dilue le meilleur. Qu'en est-il de réseaux de même architecture et de même force, qui ne se trompent pas sur les mêmes cas (L2, F1 et R1) ?
 - **Essai** : moyenne des log-cotes de L2, F1 et R1, lecture `cadres`, décalage choisi sur les 88 scènes. C'est une répétition générale de la version finale, qui moyennera R1, R2 et R3.
 - **Réfutée si** : la moyenne fait moins bien que le meilleur des trois de plus de 0,01 sur les 88 scènes **et** sur `dev2`, ou si S_synth (photos par reflets) reste sous la moyenne des trois notes (0,870).
+- **Résultat** (décalage de la règle : 1,0 : 0, 0,5, 1,0 et 1,5 donnent 0,640, 0,661, **0,670**, 0,655) :
+
+  | | L2 | F1 | R1 | moyenne |
+  |---|---|---|---|---|
+  | 88 scènes de contrôle | 0,651 | 0,667 | **0,681** | 0,670 |
+  | `dev2` | 0,915 | 0,910 | 0,917 | **0,921** |
+  | paires de récipients justes | 0,42 | 0,49 | 0,48 | **0,50** |
+  | S_synth, photos par reflets | **0,949** | 0,813 | 0,847 | 0,868 |
+  | réalistes | **0,885** | 0,818 | 0,757 | 0,831 |
+  | bol | **0,987** | 0,560 | 0,705 | 0,703 |
+  | témoins | 1,000 | 0,962 | 1,000 | 1,000 |
+
+- **Conclusion : réfutée, de 0,002** (0,868 pour 0,870 demandés). La moyenne est la meilleure ou la seconde sur les trois juges larges, et ordinaire sur le banc. Elle stabilise, elle ne crée rien. La règle d'E068 ne change pas : elle dit de moyenner toutes les graines parce que c'est honnête, pas parce que
+  c'est un gain.
 
 ## Pièges relevés
 
