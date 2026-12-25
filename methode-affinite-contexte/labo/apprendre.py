@@ -20,8 +20,8 @@ import torch
 
 from affinite_contexte.entrainement import VUES, creer_decor, habiller
 from affinite_contexte.maillages import Banque
-from affinite_contexte.modele import I_NORMALE, I_POSITION, Rasters, rasteriser
-from labo.multi import aveugler, COTE, Cadre, decouper, depuis, geo_de, perte_cadres, reduire_cadre, tourner_cadre
+from affinite_contexte.modele import I_NORMALE, I_POSITION, I_TEINTE, Rasters, rasteriser
+from labo.multi import COTE, Cadre, aveugler, decouper, depuis, geo_de, perte_cadres, perte_physique, reduire_cadre, tourner_cadre
 
 CONTROLE = 90000
 
@@ -50,7 +50,11 @@ def cadres_de(ds, dev, rare=6):
         compte = torch.bincount(e + 1)
         carte = torch.full(r.masque.shape, -1, dtype=torch.long, device=dev)
         carte[r.masque > 0] = torch.where(compte[e + 1] < rare, -1, e)
-        s.append(Cadre(r, geo_de(r, p, d["N"].to(dev).float(), centre, rayon), carte))
+        vrai = None
+        if "vrai" in d:
+            vrai = torch.full((11, *r.masque.shape), torch.nan, device=dev)
+            vrai[:, r.masque > 0] = d["vrai"].to(dev).float().T
+        s.append(Cadre(r, geo_de(r, p, d["N"].to(dev).float(), centre, rayon), carte, vrai))
     return s
 
 
@@ -174,18 +178,24 @@ class Simulees:
         carte[lot.grille // lot.W, lot.grille % lot.W] = e
         geo = torch.cat([r.x[I_POSITION:I_POSITION + 3], r.x[I_NORMALE:I_NORMALE + 3], torch.zeros_like(r.x[:1])])
         geo[6] = (math.log(1 / 80) + 4.5) * r.masque
-        return [Cadre(r, geo, carte)]
+        vrai = torch.full((11, *r.masque.shape), torch.nan, device=dev)
+        vrai[:, lot.grille // lot.W, lot.grille % lot.W] = lot.vrai.T
+        return [Cadre(r, geo, carte, vrai)]
 
 
-def melanger_scene(cs, alea, dev, g):
-    """Symétrie propre à chaque cadre, couleurs permutées et repère 3D tourné en commun."""
+def melanger_scene(cs, alea, dev, g, teinte=False, blanc=0.0):
+    """Symétrie propre à chaque cadre, couleurs permutées et repère 3D tourné en commun. `blanc` : erreur de blanc commune à la scène, sur la teinte des reflets."""
+    faute = torch.tensor([alea.gauss(0, blanc) for _ in range(3)], device=dev)
     Q = torch.linalg.qr(torch.randn(3, 3, generator=g, device=dev))[0]
     perm = alea.sample(range(3), 3)
     s = []
     for c in cs:
         geo = c.geo.clone()
         geo[:3], geo[3:6] = torch.einsum("ij,jhw->ihw", Q, c.geo[:3]), torch.einsum("ij,jhw->ihw", Q, c.geo[3:6])
-        s.append(tourner_cadre(Cadre(c.r, geo, c.e), alea.randrange(8), perm))
+        d = tourner_cadre(Cadre(c.r, geo, c.e, c.p), alea.randrange(8), perm, teinte)
+        if blanc:  # `transformer` a déjà copié les canaux
+            d.r.x[I_TEINTE:I_TEINTE + 3] += (faute - faute.mean())[:, None, None] * d.r.x[I_TEINTE + 3]
+        s.append(d)
     return s
 
 
@@ -204,9 +214,9 @@ def entrainer(a):
     g = torch.Generator(dev).manual_seed(a.graine + int(1000 * deja))
     from labo.multi import ReseauCadres
     if a.depart:
-        reseau = depuis(a.depart, dev, globales=a.globales)
+        reseau = depuis(a.depart, dev, globales=a.globales, teinte=a.teinte, physique=a.physique > 0)
     else:
-        reseau = ReseauCadres(globales=a.globales).to(dev)
+        reseau = ReseauCadres(globales=a.globales, teinte=a.teinte, physique=a.physique > 0).to(dev)
     journal = open(sortie / "journal.jsonl", "a", encoding="utf-8")
 
     def noter(**k):
@@ -229,7 +239,7 @@ def entrainer(a):
         x = torch.cat([c.r.x[:, c.r.masque > 0][:, ::7] for _ in range(48) for c in alea.choices(sources, parts)[0].tirer(dev)], 1)
         reseau.moyenne[:], reseau.ecart[:] = x.mean(1), x.std(1).clamp_min(0.05)
     ema = copy.deepcopy(reseau).eval()
-    neufs = [p for n, p in reseau.named_parameters() if n.startswith(("globales", "place3"))]
+    neufs = [p for n, p in reseau.named_parameters() if n.startswith(("globales", "place3", "tete"))]
     ids = {id(p) for p in neufs}
     groupes = []
     for ps, mult in ((neufs, a.lr_neuf), ([p for p in reseau.parameters() if id(p) not in ids], 1.0)):
@@ -240,7 +250,7 @@ def entrainer(a):
     if avant:
         reseau.load_state_dict(avant["reseau"]), ema.load_state_dict(avant["ema"]), opt.load_state_dict(avant["opt"])
         pas = avant["pas"]
-    pas0, t0, derniere, cumul = pas, time.time(), time.time(), []
+    pas0, t0, derniere, cumul, suivi = pas, time.time(), time.time(), [], []
 
     def sauver(fait):
         commun = {"config": ema.config, "ema": ema.state_dict(), "pas": pas, "minutes": fait}
@@ -260,7 +270,7 @@ def entrainer(a):
         cadres, scene, s = [], [], 0
         while len(cadres) < a.lot:
             try:
-                cs = melanger_scene(alea.choices(sources, parts)[0].tirer(dev), alea, dev, g)
+                cs = melanger_scene(alea.choices(sources, parts)[0].tirer(dev), alea, dev, g, a.teinte, a.blanc)
                 if alea.random() < a.p_aveugle:
                     cs = [aveugler(c) for c in cs]
             except (RuntimeError, IndexError, OSError) as x:  # une scène illisible ne doit pas arrêter l'entraînement
@@ -274,6 +284,10 @@ def entrainer(a):
             with torch.autocast(dev, dtype=torch.bfloat16, enabled=dev == "cuda"):
                 sorties = reseau(cadres, scene)
             p = perte_cadres(sorties, reseau, g, regions=a.regions)
+            if a.physique:
+                p2, ecart = perte_physique(reseau)
+                suivi.append(torch.stack([p.detach(), ecart if ecart is not None else p.new_tensor(torch.nan)]))
+                p = p + a.physique * p2
             opt.zero_grad(set_to_none=True)
             p.backward()
         except torch.OutOfMemoryError:  # GPU partagé : ce lot est perdu, pas l'entraînement
@@ -298,6 +312,10 @@ def entrainer(a):
                 x.lerp_(y, 1 - d)
         cumul.append(p.detach())
         if pas % 100 == 0:
+            if suivi:  # perte des paires seule, puis écart moyen à la réflectance vraie
+                q = torch.stack(suivi).nanmean(0)
+                noter(paires=round(float(q[0]), 4), reflectance=round(float(q[1]), 3))
+                suivi = []
             noter(pas=pas, perte=round(float(torch.stack(cumul).mean()), 4), lr=round(taux, 6), s_par_pas=round((time.time() - t0) / (pas - pas0), 3),
                   go=round(torch.cuda.max_memory_allocated() / 1e9, 1) if dev == "cuda" else 0)
             cumul = []
@@ -334,6 +352,9 @@ def options():
     p.add_argument("--reserve", type=int, default=200)
     p.add_argument("--part_rejeu", type=float, default=0.0, help="part des scènes tirées de l'ancienne loi, celle de t13")
     p.add_argument("--part_fine", type=float, default=0.0)
+    p.add_argument("--physique", type=float, default=0.0, help="poids de la réflectance vraie demandée à chaque cellule (E064)")
+    p.add_argument("--teinte", action="store_true", help="la couleur du reflet se permute avec celle de la base")
+    p.add_argument("--blanc", type=float, default=0.0, help="écart type d'une erreur de blanc sur la teinte des reflets, par scène")
     p.add_argument("--p_aveugle", type=float, default=0.0, help="part des scènes lues sans la forme : ni cavité, ni normale, ni position")
     p.add_argument("--instantanes", type=lambda x: [int(y) for y in x.split(",")], default=[])
     p.add_argument("--photo", type=float, default=0.7)

@@ -1674,7 +1674,12 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
   | M3 simple, décalage 1,0 | 0,97 | 0,49 | 0,44 |
   | M3 double, décalage 1,0 | 0,95 | 0,49 | 0,44 |
 
-- **Conclusion** : la clause passe, 2 % de coupes de plus. Toutes les clauses d'E061 sont donc remplies et la double lecture reste candidate. Mais elle ne lit pas mieux les récipients en général : son gain en S_synth vient de `s07_bol` seul. Le banc surestime ce qu'elle apporte.
+- **Contrôle par un agent neuf (2026-12-25)**, qui recalcule tout avec son propre code : les notes sont exactes et aucune vérité n'entre dans la lecture. Mais **le gain est le bol, et lui seul**. Face à M3 simple : +0,243 en S_synth, -0,004 (-0,009 à -0,001) sans le bol,
+  +0,001 (-0,011 à +0,015) sur `dev2`. Face à t13 avec les mêmes photos : +0,014 (-0,027 à +0,054). Trois fautes de ma part :
+  - la comparaison qui a fixé le décalage ne portait pas sur les mêmes scènes (100 en lecture simple, 176 en double, le dossier avait grossi). Sur les 59 lectures communes, la double lecture perd 0,041 et le meilleur décalage devient 0,5
+  - avec les photos habituelles, les réalistes passent de 0,832 à 0,736 (tout vient de `s11`). La clause en permettait 0,03
+  - le 0,939 dépend des photos par reflets, une règle qu'E055 déclare réfutée
+- **Conclusion : réfutée comme progrès de méthode.** C'est au mieux une réparation propre à `s07_bol`. M3 en lecture simple reste la référence. On ne cite plus 0,939 sans le score sans bol (0,918 contre 0,922 en lecture simple).
 
 ### E062. L2 : la loi réparée, avec des jumeaux de récipients
 
@@ -1697,6 +1702,37 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
 - **Réfutée si** : la moyenne des trois objets baisse pour l'un des deux réseaux, ou gagne moins de 0,01 pour les deux.
 - **Résultat** (décalage 0,5, sans puis avec les gains) : t13 0,600 puis 0,600 (`moka` 0,898 à 0,927, `lego` 0,489 à 0,448, `sneakers` 0,413 à 0,424). M3 0,463 puis 0,348 (`moka` 0,655 à 0,585, `lego` 0,299 à 0,171, `sneakers` 0,435 à 0,289).
 - **Conclusion : réfutée.** L'écart du dôme existe, sa correction baisse le résidu photométrique, mais elle n'aide aucune lecture. Elle n'entre pas dans la méthode. Le motif lisse reste dans la loi tracée, où il ne coûte rien.
+
+### Règle de calage, écrite le 2026-12-25 à 06:15, valable pour toute lecture à partir de L2
+
+Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une fois**, avant toute lecture de `dev2` ou du banc : celui de 0, 0,5, 1,0 ou 1,5 qui donne la meilleure moyenne d'ARI sur 88 scènes tracées de contrôle (une vue chacune, liste fixe,
+`runs/ovh/jum_liens.py`, vrais modèles jamais vus). À égalité à 0,005 près, on garde 0,5. Le bol compte désormais par paires : S_synth est toujours donné avec le score sans bol et la part de paires de récipients justes.
+
+### E064. Demander au réseau la réflectance de chaque cellule, en plus de « même matière ou non »
+
+- **Origine** : deux agents du quatrième cycle, chacun de leur côté. L'usine connaît toute la réflectance, le réseau n'en apprend qu'un bit par paire. Un oracle qui la connaît à 10 % près, relief et lustre compris, a une AUC de 0,988, contre 0,927 pour t13. Un critique
+  précise que sans relief ni lustre le même oracle tombe à 0,932 : ces deux grandeurs comptent autant que la rugosité.
+- **Méthode** (`labo/multi.py`, `perte_physique`) : une couche posée sur la sortie du décodeur rend, par cellule, le reflet à huit angles (relief fin compris), la teinte du reflet, et une incertitude. Elle ne sert qu'à l'entraînement, poids 0,2. Aucune carte de
+  réflectance ne sort de la méthode.
+- **Entre avec elle, sans essai réservé** : teinte du reflet permutée avec la couleur de base (drapeau dans les poids, éteint pour les réseaux existants), erreur de blanc de 0,12 par scène, sens des faces des modèles corrigé.
+- **À décider après la lecture de L2** sur des paires apprises et des paires neuves : si L2 échoue sur les deux alors que la preuve est dans l'entrée, ce bras part. S'il a appris ses paires par coeur, il faut d'abord plus de formes.
+- **Réfutée si**, face à un témoin de même durée, de même départ et de mêmes scènes : ni les paires justes (+0,10) ni `dev2` (+0,01) ne montent, ou un témoin homogène de plus se coupe, ou les réalistes perdent plus de 0,02. Seconde graine avant de garder.
+
+### E065. Un petit groupe doit apporter plus de preuves pour rester seul
+
+- **Constat** : sur `dev2`, 14 morceaux en trop font 0,1 à 3,7 % de l'objet. Les retirer tous ferait passer K juste de 14 à 23 lectures sur 36, et l'ARI de 0,903 à 0,911.
+- **Méthode** (`labo/pyramide.py`, `reunir_petits`) : après la décision, un groupe de moins de 5 % rejoint celui qui fait le plus baisser la variation d'information attendue. Seuil fixé par l'agent sur 68 scènes simulées, jamais réglé ensuite.
+- **Statut** : nettoyage des cartes, pas un progrès de segmentation. Jugé sur L2.
+- **Réfutée si** : sur `dev2`, K juste ne gagne pas 3 lectures sur 36, ou l'ARI perd plus de 0,003, ou plus d'une vraie petite matière se perd. Ou si l'ARI des scènes tracées baisse de plus d'une erreur type, ou si `s02b` perd sa tache.
+
+### E066. Le blanc des reflets de MARTINE
+
+- **Constat** (audit du quatrième cycle) : nos images sont divisées par la couleur de la sphère **mate**. Un reflet de diélectrique devrait alors être neutre. Il est trop bleu : -0,11, -0,01, +0,14 (logarithme, R, V, B) sur la boule vernie, autant sur le plastique de
+  `lego` et l'aluminium de `moka_pot`, et 0 en synthèse.
+- **Essai** (`labo/gpu.py --blanc`) : retirer le décalage mesuré sur la **seule** boule de calibration (-0,11, -0,02, +0,13). Sans entraînement, avec L2 et t13, et la correction en sens inverse comme placebo. `moka_pot` (sept poses), `lego`, `sneakers`, puis `rock` et les
+  sphères comme garde-fous.
+- **Statut** : calibration de MARTINE, jamais un gain de la méthode. S_synth et `dev2` n'en dépendent pas.
+- **Réfutée si** : la moyenne des trois objets gagne moins de 0,03 pour L2, ou le placebo fait aussi bien, ou `rock` ou une sphère se coupe.
 
 ## Pièges relevés
 

@@ -24,7 +24,7 @@ def base_de(lot, objet):
     return "martine" if objet in ("moka_pot", "lego", "sneakers", "rock") else "synthetic-cluster"
 
 
-def noter(f, base):
+def noter(f, base, cle="tous"):
     objet, tier, pose, _ = f.stem.rsplit("_", 3)
     base = base_de(base, objet) if base == "banc" else base
     assert not scene_fermee(objet)
@@ -33,7 +33,7 @@ def noter(f, base):
     t = np.asarray(Image.open(v / "materiau.png"))
     dedans = np.asarray(Image.open(d / "mvps" / tier / f"masks/pose_{k:02d}.png").convert("L")) > 127
     with np.load(f) as z:
-        tous, dec, (h, w, q), (y0, x0), cel = z["tous"], z["decalages"], z["forme"], z["origine"], z["cellules"]
+        tous, dec, (h, w, q), (y0, x0), cel = z[cle], z["decalages"], z["forme"], z["origine"], z["cellules"]
     y, x = np.nonzero(dedans)
     i = np.searchsorted(cel, ((y - y0) // q) * w + (x - x0) // q)
     vrai = t[y, x]
@@ -49,10 +49,11 @@ if __name__ == "__main__":
     p.add_argument("dossiers", nargs="+")
     p.add_argument("--detail", action="store_true")
     a = p.parse_args()
-    for d in a.dossiers:
-        fs = [f for f in sorted((RUNS / d).glob("*.npz")) if f.stem != "paire"]
-        R = {f.stem: noter(f, BASE[a.lot]) for f in fs}
-        j = list(next(iter(R.values()))[2]).index(0.5)
+    for d in a.dossiers:  # un dossier peut porter son décalage, et `p` pour la règle des petits groupes : dev2_L2@0.5p
+        nom, _, dec = d.partition("@")
+        fs = [f for f in sorted((RUNS / nom).glob("*.npz")) if f.stem != "paire"]
+        R = {f.stem: noter(f, BASE[a.lot], "propres" if dec.endswith("p") else "tous") for f in fs}
+        j = list(next(iter(R.values()))[2]).index(float(dec.rstrip("p") or 0.5))
         scenes = sorted({n.rsplit("_p", 1)[0] for n in R})
         note = {s: float(np.mean([r[1][j][0] for n, r in R.items() if n.rsplit("_p", 1)[0] == s])) for s in scenes}
         moy, exact = float(np.mean(list(note.values()))), float(np.mean([r[1][j][1] == r[0] for r in R.values()]))

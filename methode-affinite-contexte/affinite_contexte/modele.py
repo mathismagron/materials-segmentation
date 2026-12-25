@@ -15,6 +15,7 @@ from torch import nn
 from .descripteurs import N_CANAUX, N_RELIEF, centrer, descripteurs
 
 I_NORMALE, I_POSITION = N_CANAUX - 7, N_CANAUX - 4  # x, y, z de la normale lissée, puis de la position
+I_TEINTE = N_CANAUX - 20  # teinte du reflet sur trois couleurs, puis sa force
 N_ENTREE = N_CANAUX + 3
 CELLULES_MIN = 20  # un matériau visible sur moins de cellules n'est pas compté
 
@@ -82,10 +83,13 @@ def reduire(r, f, dy=0, dx=0):
     return Rasters(x[0], bord(r.relief, r.q), (s[0, 0] > 0).float(), bord(r.masque_px, r.q), r.q * f)
 
 
-def transformer(r, k, perm=(0, 1, 2)):
-    """Une des 8 symétries du carré et une permutation des canaux de couleur, vecteurs compris."""
+def transformer(r, k, perm=(0, 1, 2), teinte=False):
+    """Une des 8 symétries du carré et une permutation des canaux de couleur, vecteurs compris. `teinte` : la couleur du reflet suit celle de la base,
+    ce qu'aucun réseau n'avait appris avant E064."""
     x, rel, m, mp = r.x.clone(), r.relief.clone(), r.masque, r.masque_px
     x[-3:] = r.x[[N_CANAUX + p for p in perm]]
+    if teinte:
+        x[I_TEINTE:I_TEINTE + 3] = r.x[[I_TEINTE + p for p in perm]]
     if k & 1:  # miroir gauche-droite
         x, rel, m, mp = x.flip(-1), rel.flip(-1), m.flip(-1), mp.flip(-1)
         for i in (I_NORMALE, I_POSITION):

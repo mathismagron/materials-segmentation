@@ -8,7 +8,7 @@ import os
 import re
 import sys
 
-_VERITE = re.compile(r"(?:^|/)verite(?:/|$)")
+_VERITE = re.compile(r"(?:^|/)verites?(?:[./]|$)")
 _S30 = re.compile(r"(?<!\d)30(?:00[1-9]|0[1-9]\d|[1-9]\d\d)(?!\d)")
 _FERMES = re.compile(r"(?:^|/)(?:plate|straw_hat)(?:[/_.]|$)")
 _DONNEES = re.compile(r"(?:materials-seg-data|synthetic|martine|banc-synthese)")

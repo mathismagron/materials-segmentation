@@ -87,12 +87,40 @@ def accorder(v, f, n, angle=25.0):
     g = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
     aire = np.linalg.norm(g, axis=1)
     g = g / aire[:, None].clip(1e-20)
-    faux = np.abs((n[f] * g[:, None]).sum(2)) < math.cos(math.radians(angle))
+    faux = (n[f] * g[:, None]).sum(2) < math.cos(math.radians(angle))
     i, j = np.nonzero(faux)
     neufs, g_neufs = v[f[i, j]], g[i]
     f = f.copy()
     f[i, j] = len(v) + np.arange(len(i))
     return np.vstack([v, neufs]), f, np.vstack([n, g_neufs]), float((aire * faux.mean(1)).sum() / aire.sum())
+
+
+def orienter(v, f, n, piece, rayons=20_000):
+    """Faces tournées vers l'extérieur. Une face opposée à ses normales se rend noire dans Cycles, et une pièce à l'envers fausse les cavités.
+
+    D'abord chaque face suit ses normales de sommet. Puis une pièce dont des rayons venus de tous côtés touchent surtout le dos est retournée."""
+    from .lecture import Rayons
+
+    croix = lambda f: np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
+    f, n = f.copy(), n.copy()
+    contre = (n[f].sum(1) * croix(f)).sum(1) < 0
+    f[contre] = f[contre][:, ::-1]
+    h = np.random.default_rng(0)
+    centre, taille = (v.min(0) + v.max(0)) / 2, np.linalg.norm(np.ptp(v, axis=0))
+    u, w = h.normal(size=(rayons, 3)), h.uniform(-0.5, 0.5, (rayons, 3)) * np.ptp(v, axis=0)
+    o = centre + taille * u / np.linalg.norm(u, axis=1, keepdims=True)
+    d = centre + w - o
+    d /= np.linalg.norm(d, axis=1, keepdims=True)
+    echelle = 100 / taille  # `Rayons` compte en mm
+    i, _ = Rayons((v * echelle).astype(np.float32), f.astype(np.int32), fils=2).premier(o * echelle, d)
+    d, i = d[i >= 0], i[i >= 0]
+    dos = (croix(f[i]) * d).sum(1) > 0
+    touches = np.bincount(piece[i], minlength=piece.max() + 1)
+    retourner = (np.bincount(piece[i], dos, minlength=piece.max() + 1) > 0.6 * touches) & (touches > 20)
+    ici = retourner[piece]
+    f[ici] = f[ici][:, ::-1]
+    n[np.unique(f[ici])] *= -1
+    return f, n, float(contre.mean()), float(retourner[piece].mean())
 
 
 def lire_glb(chemin, alea, origine=False):
@@ -131,6 +159,7 @@ def lire_glb(chemin, alea, origine=False):
         piece = np.unique(np.stack([slot, comp], 1), axis=0, return_inverse=True)[1].reshape(-1)
     else:
         piece = np.unique(slot, return_inverse=True)[1]
+    f, n, *_ = orienter(v, f, n, piece)
     v, f, n, _ = accorder(v, f, n)
     ordre = np.argsort(-np.bincount(piece, aire))
     rang = np.empty(len(ordre), int)

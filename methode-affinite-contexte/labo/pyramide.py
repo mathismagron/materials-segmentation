@@ -126,7 +126,33 @@ def choisir_echelle(niv, poids, yx, f, mini):
     return a * G + (1 - a) * X
 
 
-def deux_matrices(S_regions, S_fusion, mini, decalages):
+def reunir_petits(R, n, base, part=0.05):
+    """Un groupe de moins de `part` de l'objet rejoint celui qui fait le plus baisser la variation d'information attendue, s'il y en a un (E065).
+
+    La perte par paires laisse de petits groupes en trop (https://arxiv.org/abs/1505.03339). Un petit groupe très différent reste seul."""
+    n, p = n.astype(float), 1 / (1 + np.exp(-R))
+    np.fill_diagonal(p, np.maximum(np.diag(p), 0.5))
+    F = lambda c: float((n[c] * (2 * np.log(p[np.ix_(c, c)] @ n[c]) - np.log(n[c].sum()))).sum())
+    g = [list(np.flatnonzero(base == k)) for k in range(base.max() + 1)]
+    while len(g) > 1:
+        mieux = (1e-9, 0, 0)
+        for i in range(len(g)):
+            if n[g[i]].sum() < part * n.sum():
+                for j in range(len(g)):
+                    if j != i:
+                        mieux = max(mieux, (F(g[i] + g[j]) - F(g[i]) - F(g[j]), i, j))
+        if mieux[0] <= 1e-9:
+            break
+        _, i, j = mieux
+        g[j] = g[j] + g[i]
+        del g[i]
+    e = np.zeros(len(n), int)
+    for a, c in enumerate(g):
+        e[c] = a
+    return e
+
+
+def deux_matrices(S_regions, S_fusion, mini, decalages, petits=False):
     """Comme `en_deux_temps`, mais la sur-découpe lit une matrice et la fusion des régions une autre (E044)."""
     from affinite_contexte.partition import SURDECOUPE, optimiser
 
@@ -136,6 +162,7 @@ def deux_matrices(S_regions, S_fusion, mini, decalages):
     n = u.sum(0)
     R = ((u.T @ S_fusion @ u) / n[:, None] / n[None]).numpy().astype(np.float64)
     n, actifs, etapes = n.numpy().astype(np.float64), list(range(len(R))), []
+    R0, n0 = R.copy(), n.copy()
     while len(actifs) > 1:
         x = R[np.ix_(actifs, actifs)].copy()
         np.fill_diagonal(x, -np.inf)
@@ -154,4 +181,6 @@ def deux_matrices(S_regions, S_fusion, mini, decalages):
                 break
             g[g == b] = a
         sorties.append(np.unique(g, return_inverse=True)[1])
+    if petits:
+        return e, sorties, [reunir_petits(R0, n0, g) for g in sorties]
     return e, sorties

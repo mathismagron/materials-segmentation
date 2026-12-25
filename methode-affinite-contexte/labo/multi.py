@@ -25,6 +25,7 @@ class Cadre:
     r: Rasters
     geo: torch.Tensor
     e: torch.Tensor = None  # étiquettes [H, W], -1 : aucune
+    p: torch.Tensor = None  # réflectance vraie [11, H, W], NaN : inconnue. À l'entraînement seulement
 
 
 def geo_de(r, P, N, centre, rayon):
@@ -59,7 +60,14 @@ def reduire_cadre(c, f, dy=0, dx=0):
         votes[..., 0] *= 0.5  # une cellule sans étiquette compte moins
         e = votes.argmax(-1) - 1
         e = torch.where(r.masque > 0, e, -1)
-    return Cadre(r, g, e)
+    p = None
+    if c.p is not None and e is not None:  # moyenne des cellules du bloc qui portent son étiquette
+        w = (bord(c.e.float(), -1.0).long() == e.repeat_interleave(f, 0).repeat_interleave(f, 1)) & ~bord(c.p[0], float("nan")).isnan()
+        w = w.float()[None, None]
+        n = F.avg_pool2d(w, f)
+        p = (F.avg_pool2d(bord(c.p).nan_to_num(0)[None] * w, f) / n.clamp_min(1e-6))[0]
+        p = torch.where(n[0] > 0, p, torch.nan)
+    return Cadre(r, g, e, p)
 
 
 def recentrer(x):
@@ -81,26 +89,25 @@ def decouper(c, y0, x0, h=COTE, w=COTE):
     if int(m.sum()) > 50:
         x[:, m] = recentrer(x[:, m].T).T
     t = Rasters(x, r.relief[:, sq[0], sq[1]], r.masque[s], r.masque_px[sq], q)
-    return Cadre(t, c.geo[:, s[0], s[1]], None if c.e is None else c.e[s])
+    return Cadre(t, c.geo[:, s[0], s[1]], None if c.e is None else c.e[s], None if c.p is None else c.p[:, s[0], s[1]])
 
 
 def aveugler(c):
     """Le même cadre sans rien qui dise la forme : ni cavité, ni normale, ni position. Il reste ce que la matière fait de la lumière."""
     x, geo = c.r.x.clone(), c.geo.clone()
     x[:2], x[I_NORMALE:I_POSITION + 3], geo[:6] = 0, 0, 0
-    return Cadre(replace(c.r, x=x), geo, c.e)
+    return Cadre(replace(c.r, x=x), geo, c.e, c.p)
 
 
-def tourner_cadre(c, k, perm):
+def tourner_cadre(c, k, perm, teinte=False):
     """Une symétrie de l'image et une permutation des couleurs. La géométrie 3D ne bouge pas : seules ses cellules changent de place."""
-    g, e = c.geo, c.e
-    if k & 1:
-        g, e = g.flip(-1), None if e is None else e.flip(-1)
-    if k & 2:
-        g, e = g.flip(-2), None if e is None else e.flip(-2)
-    if k & 4:
-        g, e = g.transpose(-1, -2), None if e is None else e.T
-    return Cadre(transformer(c.r, k, perm), g, e)
+    g, e, p = c.geo, c.e, c.p
+    if p is not None and teinte:
+        p = p[[*range(8), *(8 + i for i in perm)]]
+    for bit, geste in ((1, lambda x: x.flip(-1)), (2, lambda x: x.flip(-2)), (4, lambda x: x.transpose(-1, -2))):
+        if k & bit:
+            g, e, p = (None if x is None else geste(x) for x in (g, e, p))
+    return Cadre(transformer(c.r, k, perm, teinte), g, e, p)
 
 
 def remplir(c, H, W):
@@ -110,7 +117,7 @@ def remplir(c, H, W):
         return c
     p, q = (0, W - w, 0, H - h), c.r.q
     r = Rasters(F.pad(c.r.x, p), F.pad(c.r.relief, tuple(x * q for x in p)), F.pad(c.r.masque, p), F.pad(c.r.masque_px, tuple(x * q for x in p)), q)
-    return Cadre(r, F.pad(c.geo, p), None if c.e is None else F.pad(c.e, p, value=-1))
+    return Cadre(r, F.pad(c.geo, p), None if c.e is None else F.pad(c.e, p, value=-1), None if c.p is None else F.pad(c.p, p, value=float("nan")))
 
 
 def _rope3(q, pos):
@@ -142,9 +149,10 @@ class Globale(Couche):
 class ReseauCadres(Reseau):
     sobre = False
 
-    def __init__(self, c1=128, c2=192, d=384, couches=8, tetes=6, dim_z=32, c_relief=32, globales=8):
+    def __init__(self, c1=128, c2=192, d=384, couches=8, tetes=6, dim_z=32, c_relief=32, globales=8, teinte=False, physique=False):
         super().__init__(c1, c2, d, couches, tetes, dim_z, c_relief)
-        self.config["globales"] = globales
+        self.config.update(globales=globales, teinte=teinte, physique=physique)
+        self.tete = nn.Conv2d(c1, 22, 1) if physique else None  # réflectance et son incertitude, demandées à l'entraînement seulement
         self.globales = nn.ModuleList([Globale(d, tetes) for _ in range(globales)])
         self.place3 = nn.Sequential(nn.Linear(7 + 36, d), nn.GELU(), nn.Linear(d, d))
         nn.init.zeros_(self.place3[2].weight), nn.init.zeros_(self.place3[2].bias)
@@ -228,6 +236,8 @@ class ReseauCadres(Reseau):
         y = self.r1(F.interpolate(y, scale_factor=2, mode="nearest")) * m + x1
         for b in self.d1:
             y = sobre(b, y, m)
+        self.lu = self.tete(y) if self.tete is not None and torch.is_grad_enabled() else None
+        self.vrai = [c.p for c in cadres]
         return self.z(y), zj, garde, ordre, [c.e for c in cadres], scene
 
 
@@ -239,6 +249,24 @@ def depuis(poids, dev="cpu", **plus):
     manque = r.load_state_dict(lu["ema"], strict=False)
     assert not manque.unexpected_keys, manque.unexpected_keys[:3]
     return r
+
+
+def perte_physique(reseau):
+    """Vraisemblance de la réflectance vraie sous une loi normale par cellule. Une rugosité qu'aucun reflet ne montre peut rester incertaine."""
+    connus = [b for b, p in enumerate(reseau.vrai) if p is not None and bool((~p[0].isnan()).any())]
+    if not connus:
+        return reseau.lu.sum() * 0, None
+    s, ecarts = 0, []
+    for b in connus:
+        p = reseau.vrai[b]
+        ici = ~p[0].isnan()
+        v, lu = p[:, ici].float(), reseau.lu[b][:, ici].float()
+        moy, log_s = lu[:11], (lu[11:].clamp(-3, 2))
+        poids = v.new_tensor([1.0] * 8 + [3.0] * 3)[:, None]  # une teinte varie bien moins qu'un reflet
+        d = (moy - v) * poids
+        s = s + (0.5 * (d * torch.exp(-log_s)) ** 2 + log_s).clamp(max=50).mean()
+        ecarts.append(d.detach().abs().mean())
+    return s / len(connus), torch.stack(ecarts).mean()
 
 
 def _tirer(e, n, g):

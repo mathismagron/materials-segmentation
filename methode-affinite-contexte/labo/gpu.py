@@ -33,13 +33,13 @@ def decider(genre, niv, yx, masque, f, mini, decalages, niv2=None):
     niv = lire(niv)
     if genre == "e045":
         e, g, _ = par_epaisseur(niv, yx, masque, f, mini, decalages)
-        return e, g
+        return e, g, None
     r, u = {"seul": (SEUL, SEUL), "deux": (SEUL, GROS), "cadres": ({"entier": 1, "fin": 1},) * 2, "fin": ({"fin": 1},) * 2}[genre]
     S = [melanger(niv, x) for x in (r, u)]
     if niv2 is not None:
         niv2 = lire(niv2)
         S = [torch.minimum(s, melanger(niv2, x)) for s, x in zip(S, (r, u))]
-    return deux_matrices(*S, mini, decalages)
+    return deux_matrices(*S, mini, decalages, petits=True)
 
 
 NIVEAUX = {"seul": ("entier",), "deux": ("entier", "gros"), "e045": ("entier", "gros", "tuiles")}
@@ -81,7 +81,7 @@ def lire_cadres(res, cs, essais, debut=0, taille_max=COTE, aveugle=False):
         Q = torch.linalg.qr(torch.randn(3, 3, generator=g, device=dev))[0]
         tr = []
         for c in cadres:
-            d = tourner_cadre(c, k, perms[t % 6])
+            d = tourner_cadre(c, k, perms[t % 6], res.config.get("teinte", False))
             geo = d.geo.clone()
             geo[:3], geo[3:6] = torch.einsum("ij,jhw->ihw", Q, d.geo[:3]), torch.einsum("ij,jhw->ihw", Q, d.geo[3:6])
             d.geo = geo
@@ -161,6 +161,7 @@ def cas_de_s():
 
 
 def principal(a):
+    from affinite_contexte.modele import I_TEINTE
     from labo.pyramide import appuis, aux_appuis, garder, lectures, par_niveau
     from labo.version import rattacher
 
@@ -180,9 +181,11 @@ def principal(a):
     with ProcessPoolExecutor(a.fils, mp_context=multiprocessing.get_context("spawn")) as ex, GARDE_VERITE:
         def recolter():
             nom, futur, ls, la, double, ia, n, m, objet, vrai, place = attente.popleft()
-            e, groupes = futur.result()
+            e, groupes, propres = futur.result()
             r = rattacher(ls, la, n, e, REGIONS[a.lecture], double=double)
             tous = np.stack([nettoyer(g[r], m) for g in groupes]).astype(np.uint8)
+            if propres is not None:
+                place = {**place, "propres": np.stack([nettoyer(g[r], m) for g in propres]).astype(np.uint8)}
             i = a.decalages.index(0.5) if 0.5 in a.decalages else 0
             np.savez_compressed(sortie / f"{nom}.npz", e=tous[i], tous=tous, decalages=np.array(a.decalages),
                                 objet=np.zeros(0) if objet is None else objet.cpu().numpy(), vrai=vrai, **place)
@@ -216,6 +219,9 @@ def principal(a):
             else:
                 chemins = [trouver(c) for c in (PAIRE if nom == "paire" else (nom,))]
                 r, objet = raster_de(chemins, a.vues, a.rasters, dev)[:2]
+            if a.blanc:  # couleur de la lumière sur les reflets, quand le blanc du jeu vient d'une surface mate (E066)
+                for x in ([c.r.x for c in cs] if cs else [r.x]):
+                    x[I_TEINTE:I_TEINTE + 3] -= torch.tensor(a.blanc, device=dev)[:, None, None] * x[I_TEINTE + 3]
             m = (r.masque > 0).cpu().numpy()
             n, f = int(m.sum()), max(1, -(-max(m.shape) // COTE))
             ls = [x for res in reseaux for x in (lire_cadres(res, cs or [cadre_de_raster(r)], a.essais, a.jeu * 8) if a.lecture in ("cadres", "fin")
@@ -238,7 +244,8 @@ def principal(a):
         while attente:
             recolter()
     assert GARDE_VERITE.verite_open_count == 0
-    (sortie / "lecture.json").write_text(json.dumps({"poids": str(a.poids), "lecture": a.lecture, "jeu": a.jeu, "essais": a.essais, "vues": a.vues, "double": a.double}))
+    (sortie / "lecture.json").write_text(json.dumps({"poids": str(a.poids), "lecture": a.lecture, "jeu": a.jeu, "essais": a.essais, "vues": a.vues, "double": a.double, "blanc": a.blanc,
+                                                    "photos": str(a.vues_de or a.traces or a.caches), "decalages": a.decalages}))
     print(len(noms), "cas en", round(time.time() - t0), "s", flush=True)
     if a.traces:
         resumer(sortie)
@@ -272,6 +279,7 @@ if __name__ == "__main__":
     p.add_argument("--poids", required=True)
     p.add_argument("--lecture", default="seul")
     p.add_argument("--double", default="", help="min : la plus petite log-cote de la lecture et d'une lecture sans la forme. aveugle : cette dernière seule")
+    p.add_argument("--blanc", type=lambda x: [float(y) for y in x.split(",")], help="décalage de teinte des reflets, à retirer (E066)")
     p.add_argument("--jeu", type=int, default=0)
     p.add_argument("--cas")
     p.add_argument("--lot", default="s")

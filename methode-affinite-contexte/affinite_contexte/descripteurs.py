@@ -55,6 +55,7 @@ class Lot:
     recu: torch.Tensor         # [Ng, V, L] irradiance sur pi des rebonds invisibles de la référence, pour un albédo de 1
     ferme: torch.Tensor        # [Ng] part de l'hémisphère bouchée par l'objet
     touchees: torch.Tensor     # [Ng, S] cellule touchée par chaque rayon, -1 si aucune ou invisible
+    vrai: torch.Tensor = None  # [Nc, 11] réflectance vraie de chaque cellule, connue du simulateur seul (`simulateur.reflectance`)
 
     def vers(self, appareil):
         return Lot(**{c.name: (v.to(appareil) if torch.is_tensor(v := getattr(self, c.name)) else v)

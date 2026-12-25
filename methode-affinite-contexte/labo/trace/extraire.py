@@ -66,6 +66,7 @@ def charger(dossier, dev="cpu"):
     d = json.loads((dossier / "scene.json").read_text())
     with np.load(dossier / "geo.npz") as z:
         v, f, e = z["v"], z["f"], z["e"]
+        vrai = reflectance_faces(z, d["mats"])
     alea, h = random.Random(d["graine"] + 1), np.random.default_rng(d["graine"] + 1)
     L, V, n = len(d["I0"]), len(d["C"]), d["cote"]
     propre = d["propre"]
@@ -121,8 +122,20 @@ def charger(dossier, dev="cpu"):
                     exclues=exclues, rayons=Rayons(v, f, fils=2), poses=list(range(V)), centre=v.mean(0, dtype=np.float64),
                     haut=np.array([0.0, 0, 1]), sol=float(v[:, 2].min()))
     s.coins = coins
-    s.images, s.maxima, s.masques, s.etiquettes, s.desc = images, maxima, masques, e, d
+    s.images, s.maxima, s.masques, s.etiquettes, s.desc, s.vrai = images, maxima, masques, e, d, vrai
     return s
+
+
+def reflectance_faces(geo, mats):
+    """Réflectance vraie de chaque face, dans l'unité du simulateur [F, 11]. Rien si la scène date d'avant `fin`."""
+    if "fin" not in mats[0]:
+        return None
+    from affinite_contexte.simulateur import reflectance
+
+    e = torch.as_tensor(geo["e"].astype(np.int64))
+    par = lambda c: torch.tensor([m[c] for m in mats], dtype=torch.float32)[e]
+    coins = lambda c: torch.as_tensor(geo[c].astype(np.float32)).view(len(e), 3, -1).mean(1)
+    return reflectance(coins("r1")[:, 0] ** 2, coins("r2")[:, 0] ** 2, par("w2"), par("vernis"), coins("f0"), par("fin"))
 
 
 def compacter(r):
@@ -145,7 +158,8 @@ def exemple(scene, ref, vues=8, dev="cpu"):
     carte[g // lot.W, g % lot.W] = torch.arange(len(g))
     o = carte[r.masque.cpu() > 0]
     rep = lot.rep
-    return {**compacter(r), "e": e[o].to(torch.int8), "P": lot.P[rep].cpu()[o].half(), "N": lot.Ng[rep].cpu()[o].half(), "ref": ref,
+    vrai = {} if scene.vrai is None else {"vrai": torch.where(face[:, None] < 0, torch.nan, scene.vrai[face.clamp_min(0)])[o].half()}
+    return {**compacter(r), **vrai, "e": e[o].to(torch.int8), "P": lot.P[rep].cpu()[o].half(), "N": lot.Ng[rep].cpu()[o].half(), "ref": ref,
             "vues": vues, "source": scene.desc["source"], "K": len(scene.desc["mats"]), "axes": lot.axes.cpu(),
             "origine": scene.desc.get("origine", False), "fines": scene.desc.get("fines", False)}
 

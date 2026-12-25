@@ -5,13 +5,13 @@ import sys
 from labo.commun import *
 
 if __name__ == "__main__":
-    fiche, *dossiers = sys.argv[1:]  # un dossier peut porter son décalage : M3_dbl@1.0
+    fiche, *dossiers = sys.argv[1:]  # un dossier peut porter son décalage, et `p` pour la règle des petits groupes : M3_dbl@1.0, L2r@0.5p
     for d in dossiers:
         nom, notes, ks = d, {}, {}
         d, _, dec = d.partition("@")
         for n in TOUS:
             with np.load(RUNS / d / f"{n}.npz") as f:
-                e = f["tous"][list(f["decalages"]).index(float(dec))] if dec else f["e"]
+                e = f["propres" if dec.endswith("p") else "tous"][list(f["decalages"]).index(float(dec.rstrip("p")))] if dec else f["e"]
             notes[n], ks[n] = noter(e, verites()[n]), int(e.max() + 1)
         t = termes(notes)
         f = RUNS / d / "paire.npz"

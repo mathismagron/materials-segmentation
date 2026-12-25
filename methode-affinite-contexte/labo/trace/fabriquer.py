@@ -19,7 +19,7 @@ import torch
 from affinite_contexte.descripteurs import normer
 from affinite_contexte.geometrie_sim import Forme
 from affinite_contexte.maillages import EXCLUS, FormeGardee, a_part, lire_glb
-from affinite_contexte.simulateur import _direction, _dispositif, _regard, tirer_matieres
+from affinite_contexte.simulateur import _direction, _dispositif, _regard, _resolu, tirer_matieres
 
 GRAINE = 5 * 10**8
 FACES_MAX = 700_000
@@ -329,6 +329,7 @@ def habiller_geometrie(n, v, f, nn, piece, forme, source, disp, alea, cote, orig
         d = {c: (float(m[c]) if not isinstance(m[c], (list, tuple)) else m[c]) for c in
              ("metal", "w2", "sigma", "sheen", "vernis", "aniso", "enveloppe", "fond", "grain")}
         d["creux"] = float(m["relief"][3]) if m["relief"] else 0.0
+        d["fin"] = m["relief"][2] ** 2 * (1 - _resolu(m, pas) ** 2) if m["relief"] else 0.0
         if m["enveloppe"] > 0:  # matière translucide : libre parcours moyen en mm
             d["sss_mm"] = math.exp(alea.uniform(math.log(0.3), math.log(5)))
         if h.reliefs[k] is not None:
