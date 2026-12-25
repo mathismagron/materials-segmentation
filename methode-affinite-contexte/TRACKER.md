@@ -1962,6 +1962,19 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
 - **Règle** : la règle des reflets est retenue pour la version finale si elle ne perd pas plus de 0,005 sur la validation. Cette règle a échoué à ses deux critères (E055, E058). Elle répare surtout le bol, `s04` à la pose 20, et `moka_pot` pour certains réseaux. Si elle est retenue, c'est un choix de prudence, pas un gain établi. Sinon on garde les photos habituelles. Le seuil de 0,005 couvre l'écart entre deux jeux de symétries.
 - **La version finale est défendue si** elle dépasse la version actuelle de 0,03 sur ces 42 cas. Sinon le verdict gelé se note quand même, et le bilan dit que l'avance ne tient pas sur la validation.
 - **Réserve** : mêmes objets que le terme « réalistes » du banc, d'autres poses. Ce ne sont pas des objets neufs. Ce lot a déjà été noté par une mission précédente, avec l'ancienne extraction : 0,790 pour t09, 0,795 pour t13.
+- **Résultat, noté une seule fois le 2026-12-25 à 22:10** :
+
+  | Version | ARI | K exacts | `s09` | `s10` | `s11` | `s12` | `s13` | `s14` | `s15` |
+  |---|---|---|---|---|---|---|---|---|---|
+  | version actuelle (t13, une taille) | 0,763 | **0,48** | 0,75 | 0,70 | 0,32 | 0,67 | 0,96 | 0,95 | 0,99 |
+  | t13, trois tailles (E045) | **0,789** | 0,38 | **0,82** | 0,69 | **0,41** | 0,69 | 0,97 | 0,96 | 0,99 |
+  | version finale, photos habituelles | 0,752 | 0,31 | 0,61 | 0,71 | 0,15 | **0,87** | 0,97 | 0,96 | 0,99 |
+  | version finale, photos par reflets | 0,754 | 0,31 | 0,62 | 0,71 | 0,15 | 0,85 | 0,98 | 0,97 | 0,99 |
+
+- **Conclusion** : la version finale **ne dépasse pas la version actuelle** (-0,011 pour +0,03 demandés). Son avance ne tient pas sur la validation. Quatre objets sur sept sont au plafond pour tous, `s12` monte de 0,20, `s11` et `s09` descendent de 0,17 et 0,14, comme sur le banc. Au décalage 0, la même version ferait 0,809 : le
+  décalage choisi sur les scènes tracées ne convient pas à ces objets. Ce chiffre est donné pour comprendre, il n'est pas choisi après coup.
+- **Photos** : la règle des reflets fait 0,002 de mieux, elle ne coûte donc rien ici. Elle est retenue par la règle écrite plus haut, comme choix de prudence.
+- Deux candidates notées sur les quatre permises.
 
 ### E071. Verdict gelé 2, une seule fois (protocole écrit le 2026-12-25 à 09:28, commit `0d09687`)
 
