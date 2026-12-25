@@ -1608,6 +1608,14 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
 - **Réfutée si** : sur 30 habillages gardés à part par objet, le gain sur T1 reste sous 0,08 d'ARI, ou si les vraies images des quatre objets ne gagnent pas 0,05 en moyenne sur T1 et sur t13 (lecture E045).
 - **Budget** : 1 h 30 de GPU.
 
+### E057. Pourquoi les réseaux affinés sur du tracé réunissent le bol
+
+- **Constat** : sur `s07_bol`, t13 (E045) obtient 0,824 avec les huit photos habituelles et 0,965 avec celles choisies par les reflets. T1, T3, S1 et M3 tombent entre 0 et 0,28, et M3 reste à 0 même quand les reflets se voient, avec une
+  log-cote de +3 entre l'intérieur et l'extérieur.
+- **Première cause, mesurée** : sur des bols d'une seule matière rendus pour E056, l'extérieur ne montre jamais son reflet avec les huit photos habituelles. Rien ne le distingue alors de l'intérieur, et « même matière » est la réponse la plus
+  probable. t13 répond autre chose parce que sa loi (formes simples, photo parfaite) lui donne un autre avis de départ, pas parce qu'il voit mieux.
+- **Reste ouvert** : pourquoi M3 insiste quand le reflet est visible. Pistes : écarts de rugosité trop petits dans la loi, usure, erreur dans la loi des récipients. Un agent du troisième cycle cherche.
+
 ### E058. Le choix des photos, jugé sur des objets que la règle n'a jamais vus
 
 - **Question** : E055 aide-t-elle ailleurs que sur les deux cas qui l'ont inspirée ?
@@ -1615,6 +1623,25 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
 - **Bras**, huit photos chacun, mêmes réseau et lecture : les plus éloignées, par les reflets, deux tirages au hasard. Réseau : le meilleur de la mission à ce moment-là, et t13.
 - **Réfutée si** : sur les 36 cas de `dev2`, la règle des reflets ne fait pas mieux que la moyenne des trois autres d'au moins 0,015 pour les deux réseaux, ou si elle perd sur la validation.
 - **Budget** : environ 1 h 30 de GPU pour les poses, à côté d'un entraînement.
+
+### E059. Méthode différente nº 1 : observations brutes et requêtes (`labo/points/`)
+
+- **Ce qui change** : ni les 13 tranches d'angle, ni les affinités par paires. Chaque point garde jusqu'à 64 mesures brutes (directions, intensité). Une attention les résume, un transformeur 3D relie les points, puis des requêtes rendent chacune
+  une existence et un masque, à la manière de Mask2Former. Le nombre de matières est le nombre de requêtes retenues.
+- **Hypothèse** : les tranches d'angle effacent la forme du lobe et la direction de l'anisotropie, et un partage direct évite la décision en deux temps.
+- **Essai** : 45 minutes de GPU depuis zéro, simulateur corrigé et vrais modèles. **Témoin** : le réseau actuel, de zéro, mêmes scènes, même durée, lu une fois par objet avec sa décision actuelle.
+- **Juge** : 60 scènes simulées de contrôle (`labo.points.juger sim`), jamais vues par aucun des deux, puis les 36 cas de `dev2`.
+- **Réfutée si** : l'ARI moyen sur les 60 scènes ne dépasse pas celui du témoin de 0,03, ou si la méthode perd sur `dev2`. Au-delà de cette marge, une prolongation à 3 h au plus.
+- **Budget** : 45 minutes, plus 45 minutes pour le témoin, partagé avec E060.
+
+### E060. Méthode différente nº 2 : prédire les photos, et compter par la longueur de description (`labo/code/`)
+
+- **Ce qui change** : aucune comparaison de paires et aucune étiquette dans la perte. Un encodeur lit quelques points d'une matière et prédit les mesures d'autres points de la même matière. Une partition est bonne si elle prédit bien les photos,
+  et chaque matière en plus se paie. Le nombre de matières est celui qui rend la description la plus courte.
+- **Hypothèse** : le critère de regroupement devient physique et vérifiable sur l'objet testé, sans vérité.
+- **Essai, témoin, juge** : les mêmes qu'E059 (`labo.code.juger`, mêmes 60 scènes). Le poids de la preuve se choisit sur 20 autres scènes simulées.
+- **Réfutée si** : mêmes seuils qu'E059.
+- **Budget** : 45 minutes.
 
 ## Pièges relevés
 
