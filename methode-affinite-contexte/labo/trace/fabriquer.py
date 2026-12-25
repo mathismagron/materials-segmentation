@@ -172,11 +172,27 @@ def cameras(alea, dist, n=8):
 
 
 def recipient(alea, g, glb):
-    """Une forme creuse, dont l'intérieur se voit et ne fait ni moins de 6 %, ni plus de 70 % de la surface."""
-    for _ in range(40):
+    """Une forme creuse et ses caméras. L'intérieur fait 12 à 75 % de ce que voit la photo à découper."""
+    from affinite_contexte.lecture import Rayons
+
+    for _ in range(60):
         geo = geometrie(alea, g, glb, False, 0.4)
-        if geo is not None and 0.06 < (cavites(geo[0], geo[1], g)[0] > 0.5).mean() < 0.7:
-            return geo
+        if geo is None:
+            continue
+        v, f = geo[:2]
+        part, ouverture = cavites(v, f, g, 8000)
+        if not 0.06 < (part > 0.5).mean() < 0.7:
+            continue
+        dist = alea.uniform(480, 950) + geo[4].taille
+        C = cameras(alea, dist)
+        ray, i = Rayons(v.astype(np.float32), f.astype(np.int32), fils=2), torch.randperm(len(f), generator=g)[:3000].numpy()
+        P, N, w = v[f[i]].mean(1), ray.normales(i), C[0].numpy() + v.mean(0) - v[f[i]].mean(1)
+        r = np.linalg.norm(w, axis=1)
+        w = w / r[:, None]
+        poids = (w * N).sum(1).clip(0) * np.linalg.norm(np.cross(v[f[i, 1]] - v[f[i, 0]], v[f[i, 2]] - v[f[i, 0]]), axis=1)  # aire vue sur l'image
+        poids[ray.occulte(P + 0.05 * N, w, r - 0.5)] = 0
+        if 0.12 < (poids * (ouverture(torch.as_tensor(P, dtype=torch.float32)).numpy() > 0.5)).sum() / poids.sum().clip(1e-9) < 0.75:
+            return geo, dist, C
 
 
 def scene(n, glb):
@@ -192,9 +208,11 @@ def scene(n, glb):
         geo = recipient(alea, g, glb)
     if geo is None:
         return None
+    geo, dist, C = geo if jumeau is not None else (geo, None, None)
     v, f, nn, piece, forme, source = geo
-    dist = alea.uniform(480, 950) + forme.taille
-    C = cameras(alea, dist)
+    if dist is None:
+        dist = alea.uniform(480, 950) + forme.taille
+        C = cameras(alea, dist)
     cote = alea.randint(270, 410) if alea.random() < 0.7 else alea.randint(480, 800)  # pixels. Au-delà de 80 000 vus, une cellule en couvre plusieurs
     rayon = float(np.linalg.norm(v - v.mean(0), axis=1).max())
     cible = torch.as_tensor(v.mean(0), dtype=torch.float32)
@@ -270,7 +288,7 @@ def habiller_geometrie(n, v, f, nn, piece, forme, source, disp, alea, cote, orig
     if alea_l.random() < part_dedans or jumeau is not None:
         part, ouverture = cavites(v, f, g)
         if 0.06 < (part > 0.5).mean() < 0.7:
-            seuil = alea_l.uniform(0.4, 0.65)
+            seuil = alea_l.uniform(0.4, 0.65) if jumeau is None else alea_l.uniform(0.42, 0.55)
             dedans = lambda X, i: ouverture(X) > seuil
     alea_h, g_h = random.Random(graine), torch.Generator().manual_seed(graine)
     maille = isinstance(forme, FormeGardee)
