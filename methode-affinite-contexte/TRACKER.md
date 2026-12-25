@@ -2015,9 +2015,12 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
   | finale - t09 | +0,036 | +0,013 à +0,061 | avance |
   | actuelle - t09 | +0,005 | -0,006 à +0,018 | égalité |
 
-- **Conclusion : avance, au sens fixé d'avance.** Aucune scène ne recule face à la version actuelle, deux sont à égalité.
+- **Conclusion : avance, au sens fixé d'avance, mais petite et fragile.** Six scènes montent, deux sont à égalité, aucune ne recule. Par cas, 15 montent, 6 sont égaux et 3 baissent. Le pire est `w01` à la pose 24 (-0,139), où la finale réunit quatre matières.
 - **Réserves** : avec huit scènes, un intervalle de Student calculé après coup va de -0,001 à +0,064. Sans `w03`, l'écart tombe à +0,019. La finale lit avec des tuiles et l'actuelle non, donc une part vient de la lecture. Échecs communs : `w07` coupé à tort à la pose 24, le dehors et le dedans du pot `w08`
   réunis à la pose 0, les chiffres fins de `w01`.
+- **Le protocole a changé une fois, avant la note** : sa première version (commit `0d09687`, 09:28) disait qu'avec huit scènes un écart sous 0,05 ne voudrait rien dire. La règle des trois issues l'a remplacée à 13:54 (commit `338d9ce`), avant la lecture de R2. L'écart mesuré, 0,031, est sous ce premier seuil.
+- **Contrôle par un agent neuf** : les 72 notes et les K sont identiques avec son propre code. Test exact par changement de signe : p = 0,031 sur huit scènes, 0,0625 sans `w03`, qui porte 46 % du gain. Mêmes huit photos pour les trois versions, poids conformes, vérités conformes, ordre des heures correct (gel à 21:59, note à 22:25).
+- **Ce qu'on a le droit d'écrire** : sur huit scènes de synthèse neuves, réseaux et lecture en tuiles ensemble dépassent la version actuelle de 0,031 et trouvent plus souvent le bon nombre de matières. Cela ne vaut ni pour les vraies photos, ni pour les scènes réalistes de la validation.
 - **Ce lot ne peut plus juger une nouvelle version.**
 
 ### E072. Moyenner des réseaux de même force

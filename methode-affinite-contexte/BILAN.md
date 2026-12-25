@@ -6,7 +6,7 @@ Lisible sans avoir rien suivi. Le détail, échecs compris, est dans [`TRACKER.m
 
 La méthode reçoit les photos d'un objet sous plusieurs éclairages et rend une carte de ses matières, sans connaître leur nombre. Une carte graphique L40S a été louée @@HEURES heures (@@EUROS € HT sur 60 permis) pour chercher la meilleure segmentation possible.
 
-**Le verdict gelé donne une avance, petite mais nette.** Huit scènes neuves, scellées avant tout essai et notées une seule fois : la version finale fait **0,850** d'ARI contre 0,818 pour la version d'avant (+0,031, intervalle de +0,010 à +0,059). Elle trouve le bon nombre de matières 15 fois sur 24, contre 10.
+**Le verdict gelé donne une avance, petite et fragile.** Huit scènes neuves, scellées avant tout essai et notées une seule fois : la version finale fait **0,850** d'ARI contre 0,818 pour la version d'avant (+0,031, intervalle de +0,010 à +0,059). Elle trouve le bon nombre de matières 15 fois sur 24, contre 10. Une scène porte presque la moitié du gain, et on ne sait pas quelle part vient des réseaux ou de la nouvelle lecture.
 
 **Sur les objets neufs de la mission, le progrès est plus grand.** Douze objets réalistes ont été fabriqués pour elle. Sur 96 poses, l'ARI passe de 0,803 à **0,932** entre l'ancien réseau (t13) et la version finale.
 
