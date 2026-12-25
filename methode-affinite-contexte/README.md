@@ -89,10 +89,10 @@ Lire un objet avec la version finale (poids `R1.pt` et `R2.pt`, voir plus bas), 
 ```powershell
 uv run python -m labo.refs runs/refs --lot martine:d8:0,10,20,30,40,50,60:moka_pot --rangs 0 --regle reflet
 uv run python -m labo.gpu runs/lecture --vues_de runs/refs --lot tout --poids R1.pt,R2.pt --lecture cadres --garder --decalages 0.5,1.0
-uv run python -m labo.surface runs/lecture runs/refs runs/surface --decalage 1.0
+uv run python -m labo.surface runs/lecture runs/refs runs/surface
 ```
 
-La version pour de vraies photos se lit avec `--poids t13.pt --lecture e045`, au décalage 0,5. Compter 2 à 5 minutes par pose sur le processeur du PC, 3 secondes sur une L40S. Les poids sont sur le dépôt de données du groupe, dans `poids/affinite-contexte/` : `t13/`, `R1/`, `R2/`. Les commandes
+La partition de surface se lit au décalage 0,5, le seul mesuré (E069). La version pour de vraies photos se lit avec `--poids t13.pt --lecture e045`, au décalage 0,5. Compter 2 à 5 minutes par pose sur le processeur du PC, 3 secondes sur une L40S. Les poids sont sur le dépôt de données du groupe, dans `poids/affinite-contexte/` : `t13/`, `R1/`, `R2/`. Les commandes
 d'entraînement sont dans le suivi, « Commandes et commits de la mission GPU ».
 
 Entraînement et évaluation complète sur Modal, pour l'ancienne chaîne :

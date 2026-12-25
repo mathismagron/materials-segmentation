@@ -45,5 +45,7 @@ d'une commande de la mission, **[supposé]** n'a pas été vérifié.
 - **Un seul réseau, noté une fois, ne prouve pas une recette** (E064, E068) [mesuré]. Reprendre un réseau 6 000 pas avec une loi un peu changée lui a fait perdre 0,14 en S_synth. Une recette refaite d'un seul tenant donne 0,847 là où la première version
   donnait 0,949, avec les mêmes notes sur les lots larges.
 - **Quand le GPU est partagé avec Blender, un entraînement va deux à trois fois moins vite** et saute des lots faute de mémoire [mesuré]. Rendre et entraîner l'un après l'autre.
+- **Un niveau de coupe calé sur des scènes de synthèse ne va pas partout** (E070) [mesuré]. Nos trois réseaux y prennent 1,0. Sur les scènes réalistes de validation, 0 ferait 0,06 de mieux.
+- **Le vieux banc et trois autres juges ne racontent pas la même histoire** (E068 à E075) [mesuré]. Cinq réseaux de même famille tiennent entre 0,910 et 0,923 sur douze objets neufs, et entre 0,670 et 0,949 en S_synth. Avec un cas qui pèse 3 %, un score mesure surtout la chance.
 - **Les annotations de `moka_pot` et de `sneakers` ne suffisent pas à juger** (E073) [mesuré et regardé]. Les nervures du couvercle de `moka_pot` sont 2 à 3 fois plus brillantes que le corps, et certaines versions les isolent de la même façon à chaque pose. L'annotation les punit. Regarder les
   cartes, pas les scores. Une faute reste certaine : à la pose 60, les réseaux récents réunissent la poignée noire et l'aluminium, t13 non.
