@@ -2228,7 +2228,7 @@ une heure et demie sur le PC. Aucun conteneur actif.
 
 | Poste | Dépense |
 |---|---|
-| OVHcloud, une L40S 90 Go (`l40s-90`, GRA11), à l'heure | @@EUROS € HT pour @@HEURES heures, 60 € permis |
+| OVHcloud, une L40S 90 Go (`l40s-90`, GRA11), à l'heure | 39,44 € HT pour 28,2 heures, 60 € permis |
 | Modal, Vulcan | 0 |
 
 Partage approximatif du temps de GPU : entraînements 65 % (dont 1 h 30 pour les deux méthodes différentes et 45 minutes pour leur témoin), rendus Blender 25 %, lectures 10 %. Les recettes de la famille « tracé et cadres » (M3 à Lb) ont pris environ la moitié du temps, au-dessus des 30 % permis par famille : c'est le prix de deux

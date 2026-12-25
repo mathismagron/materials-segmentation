@@ -4,7 +4,7 @@ Lisible sans avoir rien suivi. Le détail, échecs compris, est dans [`TRACKER.m
 
 ## En bref
 
-La méthode reçoit les photos d'un objet sous plusieurs éclairages et rend une carte de ses matières, sans connaître leur nombre. Une carte graphique L40S a été louée @@HEURES heures (@@EUROS € HT sur 60 permis) pour chercher la meilleure segmentation possible.
+La méthode reçoit les photos d'un objet sous plusieurs éclairages et rend une carte de ses matières, sans connaître leur nombre. Une carte graphique L40S a été louée 28,2 heures (39,44 € HT sur 60 permis) pour chercher la meilleure segmentation possible.
 
 **Le verdict gelé donne une avance, petite et fragile.** Huit scènes neuves, scellées avant tout essai et notées une seule fois : la version finale fait **0,850** d'ARI contre 0,818 pour la version d'avant (+0,031, intervalle de +0,010 à +0,059). Elle trouve le bon nombre de matières 15 fois sur 24, contre 10. Une scène porte presque la moitié du gain, et on ne sait pas quelle part vient des réseaux ou de la nouvelle lecture.
 
@@ -51,7 +51,7 @@ La méthode reçoit les photos d'un objet sous plusieurs éclairages et rend une
 
 *Photo, annotation, t13, L2, R1, R2, puis les cartes de surface de t13 et de L2.*
 
-- **Les tuiles coûtent cher sur la vraie photo** (E074). La même recette sans tuiles sépare la poignée de `moka_pot` du corps à six poses sur sept, contre quatre avec, et ses cartes changent deux fois moins d'une pose à l'autre. Elle perd en revanche le bol.
+- **Les tuiles coûtent cher sur la vraie photo** (E074). La même recette sans tuiles sépare la poignée de `moka_pot` du corps à six poses sur sept, contre quatre avec, et ses cartes sont bien plus stables d'une pose à l'autre (accord de 0,65 contre 0,36). Elle perd en revanche le bol.
 
 ## Ce qui est mort, et pourquoi
 
@@ -73,7 +73,7 @@ La méthode reçoit les photos d'un objet sous plusieurs éclairages et rend une
 - **`dev2` a guidé la mission.** Il a servi une cinquantaine de fois, et la loi des matières a été corrigée en regardant sa théière. Sans elle, l'avance sur t13 reste nette (+0,06), l'avance sur le témoin non (+0,01).
 - **Le niveau de coupe choisi sur les scènes tracées ne convient pas aux scènes réalistes du banc.** Au décalage 0, la version finale ferait 0,809 sur la validation au lieu de 0,752. On ne le choisit pas après coup.
 - **Le nombre de matières reste juste dans une petite moitié des cas.**
-- **80 notes complètes ou partielles du banc** ont été faites depuis le début de son compteur.
+- **82 notes complètes ou partielles du banc** ont été faites depuis le début de son compteur.
 
 ## La suite
 

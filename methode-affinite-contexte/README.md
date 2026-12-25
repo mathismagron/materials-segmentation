@@ -3,7 +3,7 @@
 Segmentation par matériau d'un objet photographié sous plusieurs vues et plusieurs éclairages. Un réseau lit toute la
 scène et prédit, pour chaque paire de cellules, si c'est le même matériau. La partition la plus vraisemblable donne les
 matériaux et leur nombre. Le réseau n'a jamais vu d'image réelle ni de scène du banc : il s'entraîne sur des scènes 3D
-procédurales calculées à la volée.
+de synthèse, calculées à la volée ou rendues d'avance par Blender.
 
 Le problème est défini dans `PROJET.md`. Les idées de départ sont dans [`IDEES_RECHERCHE.md`](IDEES_RECHERCHE.md), le
 suivi et les expériences dans [`TRACKER.md`](TRACKER.md).
@@ -33,7 +33,7 @@ variés, **t13 en lecture E045 avec les photos par reflets pour de vraies photos
 
 - le bol `s07` : juste ou réuni selon la graine et les photos
 - les cadres fins de `s11` et la face peinte de `s09`, perdus par la recette finale
-- `moka_pot` : à certaines poses, la poignée noire et l'aluminium se réunissent. Les annotations de `moka_pot` et de `sneakers` sont elles-mêmes douteuses, regarder les [cartes](figures/vraies_photos_gpu.png) plutôt que les scores
+- `moka_pot` : à trois poses sur sept, la poignée noire et l'aluminium se réunissent. La même recette sans tuiles (réseau Tl, E074) n'échoue qu'à une pose, c'est la piste à suivre pour les vraies photos. Les annotations de `moka_pot` et de `sneakers` sont elles-mêmes douteuses, regarder les [cartes](figures/vraies_photos_gpu.png) plutôt que les scores
 - deux métaux que seule la teinte sépare, comme le cuivre et le nickel de `d06`
 - le nombre de matières, juste dans une petite moitié des cas
 
@@ -92,7 +92,7 @@ uv run python -m labo.gpu runs/lecture --vues_de runs/refs --lot tout --poids R1
 uv run python -m labo.surface runs/lecture runs/refs runs/surface
 ```
 
-La partition de surface se lit au décalage 0,5, le seul mesuré (E069). La version pour de vraies photos se lit avec `--poids t13.pt --lecture e045`, au décalage 0,5. Compter 2 à 5 minutes par pose sur le processeur du PC, 3 secondes sur une L40S. Les poids sont sur le dépôt de données du groupe, dans `poids/affinite-contexte/` : `t13/`, `R1/`, `R2/`. Les commandes
+La partition de surface se lit au décalage 0,5, le seul mesuré (E069). La version pour de vraies photos se lit avec `--poids t13.pt --lecture e045`, au décalage 0,5. Compter 2 à 5 minutes par pose sur le processeur du PC, 3 secondes sur une L40S. Les poids sont sur le dépôt de données du groupe, dans `poids/affinite-contexte/` : `t13/`, `R1/`, `R2/`, `Tl/` (lecture `e045`, décalage 1,5). Les commandes
 d'entraînement sont dans le suivi, « Commandes et commits de la mission GPU ».
 
 Entraînement et évaluation complète sur Modal, pour l'ancienne chaîne :
