@@ -1605,8 +1605,10 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
   Ici tout le réseau s'affine, sur 150 rendus de Cycles par objet, avec les vraies poses.
 - **Garde-fous** : ni photo ni étiquette de l'objet n'est lue. Les pièces du fichier 3D ne guident aucun découpage, car dans nos scènes de synthèse elles suivent la vérité : seulement des zones au hasard, des cavités et des arêtes vives.
 - **Essai** : `s07_bol`, `s11`, `d05` et `d12`, 600 scènes, recette de T1 (départ t13, 3 000 pas). Témoin déjà payé : T1, 599 scènes d'autres objets.
-- **Réfutée si** : sur 30 habillages gardés à part par objet, le gain sur T1 reste sous 0,08 d'ARI, ou si les vraies images des quatre objets ne gagnent pas 0,05 en moyenne sur T1 et sur t13 (lecture E045).
-- **Budget** : 1 h 30 de GPU.
+- **Protocole revu le 2026-12-25 à 07:05, avant l'entraînement** : depuis L2 et non t13, puisque L2 est meilleur partout. Le témoin devient L2 lui-même, dans la même lecture (`cadres`, décalage 0,5). 3 000 pas à 1,5e-4, 80 % de scènes des quatre objets (589), 10 % du
+  simulateur, 10 % de la loi de t13.
+- **Réfutée si** : sur 30 habillages gardés à part par objet (95000 à 95119), le gain sur L2 reste sous 0,08 d'ARI, ou si les vraies images des quatre objets ne gagnent pas 0,05 en moyenne sur L2.
+- **Budget** : 1 h de GPU.
 
 ### E057. Pourquoi les réseaux affinés sur du tracé réunissent le bol
 
