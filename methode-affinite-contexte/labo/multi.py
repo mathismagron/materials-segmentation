@@ -11,6 +11,7 @@ from dataclasses import dataclass
 import torch
 import torch.nn.functional as F
 from torch import nn
+from torch.utils.checkpoint import checkpoint
 
 from affinite_contexte.descripteurs import N_CANAUX, centrer
 from affinite_contexte.modele import I_POSITION, Couche, Rasters, Reseau, _bords, _entropie, _perte_regions, _reduire, log_cotes, reduire, transformer
@@ -132,6 +133,8 @@ class Globale(Couche):
 
 
 class ReseauCadres(Reseau):
+    sobre = False
+
     def __init__(self, c1=128, c2=192, d=384, couches=8, tetes=6, dim_z=32, c_relief=32, globales=8):
         super().__init__(c1, c2, d, couches, tetes, dim_z, c_relief)
         self.config["globales"] = globales
@@ -151,14 +154,16 @@ class ReseauCadres(Reseau):
         m = torch.stack([r.masque for r in lots])[:, None]
         x = torch.stack([r.x for r in lots])
         x = ((x - self.moyenne[None, :, None, None]) / self.ecart[None, :, None, None]).clamp(-6, 6) * m
+        # À l'entraînement, les blocs à pleine grille se recalculent au retour : un tiers de temps en plus, moitié moins de mémoire
+        sobre = (lambda f, *a: checkpoint(f, *a, use_reentrant=False)) if self.sobre and torch.is_grad_enabled() else lambda f, *a: f(*a)
         textures = []
         for r in lots:
             mp = r.masque_px[None, None]
-            t = self.relief(torch.cat([r.relief[None], mp], 1)) * mp
+            t = sobre(self.relief, torch.cat([r.relief[None], mp], 1)) * mp
             textures.append(F.avg_pool2d(t, r.q) / F.avg_pool2d(mp, r.q).clamp_min(0.1) if r.q > 1 else t)
         x1 = self.entree(torch.cat([x, torch.cat(textures) * m, m], 1)) * m
         for b in self.b1:
-            x1 = b(x1, m)
+            x1 = sobre(b, x1, m)
         x2, m2 = _reduire(x1, m)
         x2 = self.v2(x2) * m2
         for b in self.b2:
@@ -215,7 +220,7 @@ class ReseauCadres(Reseau):
             y = b(y, m2)
         y = self.r1(F.interpolate(y, scale_factor=2, mode="nearest")) * m + x1
         for b in self.d1:
-            y = b(y, m)
+            y = sobre(b, y, m)
         return self.z(y), zj, garde, ordre, [c.e for c in cadres], scene
 
 

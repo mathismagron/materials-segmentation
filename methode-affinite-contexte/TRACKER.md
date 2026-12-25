@@ -1525,6 +1525,8 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
 - **Ce que cela change face à E011, E019 et E033** : ces moyennes réunissaient des réseaux de la même loi, ou des poids. Ici les lois diffèrent, et les erreurs aussi. Tout monte sauf le bol.
 - **Critère fixé maintenant, avant T3 et M3** : la moyenne de t13, S1 et des deux nouveaux réseaux tracés est candidate si S_synth dépasse 0,879 **et** `dev2` dépasse 0,799. Sinon elle est réfutée. Une seule
   composition est notée.
+- **Résultat** (t13, S1, T3 et M3, photos choisies par reflet, note 53) : S_synth 0,802 (réalistes 0,867, banc 0,927, bol 0,416, témoins 1,000), `dev2` version 2 à 0,883.
+- **Conclusion** : **réfutée** par sa règle (0,879 exigé en S_synth, et la base est maintenant 0,923). Sur `dev2`, la moyenne reste sous M3 seul (0,903). Moyenner des réseaux inégaux dilue le meilleur.
 
 ### E052. Trois défauts de nos propres scènes, trouvés sur la théière de `dev2`
 
@@ -1577,6 +1579,19 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
 - **Test** : t13 et E045, sur le banc entier, avec deux tirages au hasard comme témoins (même zone de 12 à 62 degrés).
 - **Réfutée si** : S_synth ne gagne pas 0,02 sur la règle actuelle (0,879) **et** sur la moyenne des deux tirages au hasard, ou si plus d'un cas juste se perd.
 - **Budget** : 10 minutes de processeur, 6 minutes de GPU.
+- **Résultat** (toutes les cellules, lecture E045, notes 46, 52 et 54 pour t13) :
+
+  | Huit photos, t13 | S_synth | S | réalistes | banc | bol | témoins | `moka` | `sneakers` | `lego` |
+  |---|---|---|---|---|---|---|---|---|---|
+  | les plus éloignées (règle actuelle) | 0,879 | 0,748 | 0,799 | 0,931 | 0,824 | 0,962 | 0,904 | 0,396 | 0,421 |
+  | au hasard, tirage 1 | 0,883 | 0,751 | 0,811 | 0,906 | 0,816 | 1,000 | 0,799 | 0,425 | 0,497 |
+  | au hasard, tirage 2 | 0,845 | 0,759 | 0,801 | 0,897 | 0,683 | 1,000 | 0,912 | 0,442 | 0,576 |
+  | **par les reflets** | **0,923** | **0,785** | 0,808 | 0,920 | **0,965** | **1,000** | 0,898 | 0,413 | 0,489 |
+
+- **Conclusion** : **critère passé** : +0,044 sur la règle actuelle et +0,059 sur la moyenne des deux tirages au hasard, sans entraînement. Le bol passe aux sept poses et les 26 témoins restent entiers. Cas perdus de plus de 0,1 : `s02c` pose 0
+  (0,97 à 0,76) et `s06a` (0,96 à 0,62), tous deux encore à plus de deux matières justes. **Adoptée quand plus de huit poses existent.** Entre deux tirages au hasard, S_synth varie de 0,038 : c'est plus que la plupart des « gains » de
+  cette branche.
+- **Avec les réseaux affinés**, le bol remonte en partie : S1 de 0,279 à 0,696, T1 de 0,138 à 0,418. M3 le réunit toujours (voir E057).
 
 ### E056. Spécialiser le réseau sur la géométrie des objets à segmenter
 

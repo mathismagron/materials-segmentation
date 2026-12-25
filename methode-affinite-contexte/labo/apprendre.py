@@ -247,6 +247,7 @@ def entrainer(a):
         torch.save({**commun, "reseau": reseau.state_dict(), "opt": opt.state_dict()}, sortie / "etat.tmp")
         os.replace(sortie / "etat.tmp", etat)
 
+    manques, reseau.sobre = 0, a.sobre
     while True:
         avance = pas / a.pas_total if a.pas_total else (time.time() - debut) / 60 / a.minutes
         if avance >= 1:
@@ -265,11 +266,21 @@ def entrainer(a):
                 cadres += cs
                 scene += [s] * len(cs)
                 s += 1
-        with torch.autocast(dev, dtype=torch.bfloat16, enabled=dev == "cuda"):
-            sorties = reseau(cadres, scene)
-        p = perte_cadres(sorties, reseau, g, regions=a.regions)
-        opt.zero_grad(set_to_none=True)
-        p.backward()
+        try:
+            with torch.autocast(dev, dtype=torch.bfloat16, enabled=dev == "cuda"):
+                sorties = reseau(cadres, scene)
+            p = perte_cadres(sorties, reseau, g, regions=a.regions)
+            opt.zero_grad(set_to_none=True)
+            p.backward()
+        except torch.OutOfMemoryError:  # GPU partagé : ce lot est perdu, pas l'entraînement
+            sorties = p = None
+            opt.zero_grad(set_to_none=True)
+            torch.cuda.empty_cache()
+            manques += 1
+            if manques % 10 == 1:
+                noter(memoire="lot sauté", fois=manques)
+            time.sleep(2)
+            continue
         for q in reseau.parameters():
             if q.grad is None:
                 q.grad = torch.zeros_like(q)
@@ -308,6 +319,7 @@ def options():
     p.add_argument("--chauffe", type=int, default=300)
     p.add_argument("--regions", type=float, default=0.5)
     p.add_argument("--globales", type=int, default=0)
+    p.add_argument("--sobre", action="store_true", help="recalcule les blocs les plus lourds au lieu de les garder")
     p.add_argument("--traces", type=Path, nargs="*", default=[])
     p.add_argument("--part_trace", type=float, default=0.0)
     p.add_argument("--plan", default="1,0,0,0", help="parts des scènes seules, avec tuiles, à plusieurs vues, mixtes")
