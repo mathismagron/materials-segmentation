@@ -1695,6 +1695,28 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
 - **Réfutée si** : la part de paires justes ne dépasse pas de 0,10 le meilleur témoin, ou le bol reste sous 0,90, ou `dev2` tombe sous 0,893, ou les réalistes sous 0,82.
 - **Budget** : 2 h de GPU, plus les rendus.
 
+- **Résultat** (décalage 0,5, choisi sur les 88 scènes de contrôle : 0,629, **0,651**, 0,646, 0,625 pour 0, 0,5, 1,0 et 1,5 ; M3 0,642, 0,654, 0,653, 0,678) :
+
+  | Lecture simple, photos par reflets | S_synth | sans bol | réalistes | banc | bol | témoins | `moka` | `sneakers` | `lego` | `dev2` |
+  |---|---|---|---|---|---|---|---|---|---|---|
+  | t13, E045 | 0,923 | 0,909 | 0,808 | 0,920 | 0,965 | 1,000 | 0,898 | 0,413 | 0,489 | 0,778 |
+  | M3 | 0,696 | 0,928 | 0,851 | 0,933 | 0 | 1,000 | 0,655 | 0,435 | 0,299 | 0,903 |
+  | **L2** | **0,949** | **0,937** | **0,885** | 0,926 | **0,987** | 1,000 | 0,608 | 0,294 | 0,965 | **0,915** |
+
+  Le bol se sépare aux sept poses **sans** la double lecture, avec une log-cote de -1,1 à -2,1 (M3 : +0,9 à +3,6).
+- **Paires de récipients** (décalage 0,5) :
+
+  | | L2 | M3 | écart |
+  |---|---|---|---|
+  | neuves, 103 lectures : homogène entier, ARI à deux matières, paires justes | 0,93, 0,58, **0,42** | 0,87, 0,47, 0,36 | +0,06 |
+  | apprises par L2, 97 lectures | 0,99, 0,63, **0,46** | 0,89, 0,39, 0,27 | +0,19 |
+
+- **Conclusion** : la première clause échoue (+0,06 de paires justes pour 0,10 demandés), les trois autres passent. **Réfutée par sa règle, mais L2 devient le réseau de référence** : il est le meilleur sur les réalistes, le bol et `dev2` à la fois. Ce n'est qu'une graine.
+  `moka_pot` et `sneakers` restent sous t13.
+- **Par cœur ou preuve absente ?** L'avance de L2 sur ses propres paires dépasse celle sur les paires neuves de 0,13, sous le seuil de 0,20 : il y a un peu de par cœur, mais L2 rate aussi plus de la moitié des paires qu'il a vues. Sur 203 récipients, l'ARI suit mal l'écart vrai
+  des matières (rang 0,16), un peu mieux l'écart mesuré dans les canaux (0,46 quand il est sous 0,3, 0,73 au-dessus de 0,6). La sonde linéaire ne trouve aucun étage du réseau où la réflectance s'efface.
+- **À corriger dans E057** : le bol n'était donc pas perdu faute de photos.
+
 ### E063. Un vecteur de gains unique pour le dôme de MARTINE
 
 - **Constat** (cycle 3) : hors reflet, `rock`, `lego` et `sneakers` donnent le même écart par LED (corrélations de 0,86 à 0,87). Sur `rock`, il est stable à 0,01 près d'une pose à l'autre. Les LED du bas donnent 8 à 15 % de moins que leur calibration. La réponse
@@ -1726,6 +1748,8 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
 - **Méthode** (`labo/pyramide.py`, `reunir_petits`) : après la décision, un groupe de moins de 5 % rejoint celui qui fait le plus baisser la variation d'information attendue. Seuil fixé par l'agent sur 68 scènes simulées, jamais réglé ensuite.
 - **Statut** : nettoyage des cartes, pas un progrès de segmentation. Jugé sur L2.
 - **Réfutée si** : sur `dev2`, K juste ne gagne pas 3 lectures sur 36, ou l'ARI perd plus de 0,003, ou plus d'une vraie petite matière se perd. Ou si l'ARI des scènes tracées baisse de plus d'une erreur type, ou si `s02b` perd sa tache.
+- **Résultat avec L2** : sur `dev2`, K juste passe de 0,36 à 0,56 (7 lectures gagnées sur 36), ARI inchangé (0,915). Avec M3, 0,39 à 0,53 et 0,903 à 0,910. Sur le banc (note 62), S_synth passe de 0,949 à 0,944 : `s02b` perd sa tache de 0,36 % à la pose 0.
+- **Conclusion : réfutée par sa dernière clause**, à une pose sur sept. La règle n'entre pas dans la lecture par défaut. Elle reste une option utile pour montrer des cartes plus propres.
 
 ### E066. Le blanc des reflets de MARTINE
 
@@ -1735,6 +1759,8 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
   sphères comme garde-fous.
 - **Statut** : calibration de MARTINE, jamais un gain de la méthode. S_synth et `dev2` n'en dépendent pas.
 - **Réfutée si** : la moyenne des trois objets gagne moins de 0,03 pour L2, ou le placebo fait aussi bien, ou `rock` ou une sphère se coupe.
+- **Résultat** (moyenne des trois objets au décalage 0,5, sans, avec, en sens inverse) : L2 0,622, 0,405, 0,254. t13 0,600, 0,579, 0,601. Avec la correction, `moka_pot` gagne (0,608 à 0,668, et sa pose 60 passe de -0,08 à 0,52), mais `lego` tombe de 0,965 à 0,392.
+- **Conclusion : réfutée.** Le décalage est réel, le corriger n'aide pas les réseaux actuels. Il entre comme augmentation dans E064, pour que le prochain réseau n'en dépende plus.
 
 ## Pièges relevés
 
