@@ -1637,8 +1637,13 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
   | au hasard, tirage 1 | 0,929 | 0,807 |
   | au hasard, tirage 2 | 0,922 | 0,777 |
 
-- **Conclusion : réfutée.** La règle des reflets ne dépasse la moyenne des trois autres que de 0,002 avec L2 et de 0,001 avec t13. La validation n'est donc pas payée pour cette question. **Fait utile : L2 est presque insensible au choix des photos** (0,007 d'écart entre quatre choix, contre 0,030 pour
-  t13). La version finale garde la règle habituelle, les photos les plus éloignées.
+- **Conclusion : réfutée.** La règle des reflets ne dépasse la moyenne des trois autres que de 0,002 avec L2 et de 0,001 avec t13. Sur `dev2`, L2 est presque insensible au choix des photos (0,007 d'écart entre quatre
+  choix, contre 0,030 pour t13).
+- **Mais pas sur le banc** (note 64, L2 avec les photos les plus éloignées) : S_synth **0,757** au lieu de 0,949, bol 0,283 (deux poses sur sept), `moka_pot` 0,221, `sneakers` 0,148, `lego` 0,347. Réalistes 0,880, inchangés. Le bol et les trois vrais objets dépendent donc
+  encore du choix. J'avais d'abord écrit ici que la règle ne comptait plus : c'était faux, `dev2` n'a ni récipient à deux matières ni vraie photo.
+- **Ce qu'on en tire** : sur le banc, la règle des reflets ne fait moins bien que la règle habituelle pour aucun des cinq réseaux lus avec les deux (t13 +0,044, S1 +0,139, T1 +0,072, M3 +0,026, L2 +0,192), et elle fait jeu égal sur `dev2`. Elle ne tient pas les seuils fixés d'avance, donc
+  elle n'est pas un gain établi. À trancher sur la validation, une fois, avec le réseau final.
+- **Effondrement à signaler** : L2 lit mal `moka_pot` avec les photos habituelles, là où t13 reste à 0,904. Les vraies photos sont devenues le point faible du réseau.
 
 ### E059. Méthode différente nº 1 : observations brutes et requêtes (`labo/points/`)
 
