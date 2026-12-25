@@ -1906,9 +1906,11 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
 
 - **Contrôle par un agent neuf** : tous les chiffres sont exacts. Mais **V n'est pas un témoin du tracé seul** : le simulateur ne rend qu'un cadre par scène, donc V n'a jamais appris ni tuile à pleine grille, ni plusieurs vues, alors qu'on le lit avec des tuiles. L'écart mesure la recette entière (tracé, tuiles, vues,
   récipients jumeaux). Sur `dev2`, une seule image (`d02` pose 0) fait 69 % et 60 % du gain, et l'écart est nul au décalage 1,5. Avec 12 objets, le test exact donne p = 0,085 pour R1 et 0,012 pour R2. V n'a qu'une graine.
+- **Sur 96 poses de `dev2`** (huit par scène, photos par reflets, chaque version à son décalage), pour diluer cette image : R1 et la moyenne de R1 et R2 **0,932**, L2 0,889, V 0,860, t13 0,803 (0,834 à 1,0). Écart de R1 à V : +0,072 (-0,003 à +0,202), mais +0,010 seulement sans `d02`. Ce n'est donc pas une image, c'est un
+  objet : V coupe la théière à six poses sur huit, les réseaux qui ont vu des scènes tracées la gardent entière. Partout ailleurs, V et R se valent. Écart de la moyenne de R1 et R2 à t13 : +0,129.
 - **Conclusion d'E068**, réécrite après ce contrôle :
   - **Établi** : à départ et durée égaux, la recette R bat un entraînement au simulateur seul sur les scènes de sa propre usine, avec deux graines : +0,070 et +0,068 d'ARI sur les 88 scènes, +0,117 et +0,097 de paires de récipients justes, intervalles hors de zéro
-  - **Fragile** : +0,040 et +0,046 sur les 36 cas de `dev2`. Sans `d02`, +0,014 et +0,020
+  - **Porté par un seul objet** : +0,040 et +0,046 sur les 36 cas de `dev2`, +0,072 sur 96 poses. Sans la théière `d02`, +0,010 à +0,020
   - **Absent** : aucun gain sur le vieux banc. S_synth vaut 0,736 pour V et 0,759 en moyenne pour R1 et R2
   - **Non mesuré** : la part propre au lancer de rayons. T1 contre S1 (E047), l'essai le plus propre, donne +0,012 sur `dev2`, dans le bruit
   - **La recette R reste non défendue**, à cause de la clause du bol
