@@ -2231,6 +2231,12 @@ une heure et demie sur le PC. Aucun conteneur actif.
 | OVHcloud, une L40S 90 Go (`l40s-90`, GRA11), à l'heure | 39,44 € HT pour 28,2 heures, 60 € permis |
 | Modal, Vulcan | 0 |
 
+**Garde et fermeture de la machine.** Une suppression automatique a été installée sur la machine et essayée avant tout calcul (2026-12-24 à 19:56) : échéance repoussée à la main, plafond absolu, et 90 minutes sans activité. L'essai a vérifié le droit de supprimer sur un numéro inexistant, pas une vraie suppression, et la garde n'a jamais eu à
+servir. Machine supprimée le 2026-12-26 à 00:00, absence vérifiée trois fois par l'API, sans volume, image ni adresse restante. Les trois identifiants temporaires n'ont pas pu être révoqués à la main, faute du mot de passe : ils expirent seuls le 2026-12-31 à 20:30, et leurs secrets sont effacés.
+
+**Écarts à la consigne.** La copie vers le PC devait se faire toutes les 30 minutes. Elle tournait toutes les 25, mais s'est arrêtée deux fois sans que je le voie aussitôt, de 06:47 à 07:53 et après 22:07 le 2026-12-25. Les copies d'après 22:07 ont été faites à la main, et rien n'a été perdu. La famille « tracé et cadres » a dépassé les 30 % de temps
+de GPU permis.
+
 Partage approximatif du temps de GPU : entraînements 65 % (dont 1 h 30 pour les deux méthodes différentes et 45 minutes pour leur témoin), rendus Blender 25 %, lectures 10 %. Les recettes de la famille « tracé et cadres » (M3 à Lb) ont pris environ la moitié du temps, au-dessus des 30 % permis par famille : c'est le prix de deux
 graines, d'un témoin et d'une réplique.
 
