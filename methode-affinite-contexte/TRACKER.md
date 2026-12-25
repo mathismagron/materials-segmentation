@@ -2045,6 +2045,20 @@ Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une
 - **Ce qui diffère malgré tout** : l'ancienne banque de décors est effacée, la nouvelle sert partout. La première loi compte 1 493 scènes au lieu de 1 609. Les scènes réparées sont figées à 612 au lieu de 346.
 - **Reproduit si** : bol à 0,90 avec les photos par reflets, `dev2` à 0,905, S_synth à 0,92, témoins entiers. Réfuté sinon.
 - **Budget** : 2 h 30 de GPU, fin prévue avant le gel de 23:00.
+- **Résultat de Lb** (décalage de la règle : **1,0**, avec 0,606, 0,662, **0,693**, 0,678 sur les 88 scènes) :
+
+  | | L2 (0,5) | Lb (1,0) |
+  |---|---|---|
+  | 88 scènes de contrôle | 0,651 | **0,693** |
+  | `dev2` | 0,915 | 0,917 |
+  | paires de récipients justes | 0,42 | 0,44 |
+  | S_synth, photos par reflets (note 79) | **0,949** | 0,772 (sans le bol 0,888) |
+  | bol, réalistes, banc, témoins | 0,987, 0,885, 0,926, 1,000 | 0,425, 0,755, 0,908, 1,000 |
+  | S_synth, photos habituelles (note 80) | 0,757 | 0,644 |
+
+- **Conclusion : réfutée.** Le bol (0,425 pour 0,90) et S_synth (0,772 pour 0,92) ne se reproduisent pas. Le 0,949 de L2 est un tirage heureux, choisi parmi plusieurs réseaux avec le banc sous les yeux. Sur les juges larges, au contraire, les cinq réseaux appris avec des scènes tracées et des tuiles se tiennent
+  tous : `dev2` de 0,910 à 0,923.
+- **Version finale**, par la règle du second amendement d'E068 : la moyenne de R1 et R2, lecture `cadres`, décalage 1,0. L'avance sur t13 n'est pas établie sur le score principal.
 
 ### Commandes et commits de la mission GPU
 
