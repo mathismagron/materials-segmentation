@@ -59,6 +59,9 @@ def points_de(lot, n, m, g, e=None):
     f = torch.cat([prendre(l) @ B, prendre(v) @ B, *(prendre(x[..., None]) for x in
                    (rel, torch.sign(exces) * torch.log1p(exces.abs()), torch.log1p(angle), nl, nv, nh.clamp_min(0) ** 32, vh)),
                    prendre(torch.log((q / lum[..., None]).clamp_min(1e-2))), torch.ones_like(oks)], -1) * oks
+    if f.shape[1] < m:  # peu de photos ou de LED : on complète par des mesures vides, pour empiler des scènes
+        vide = m - f.shape[1]
+        f, oks = F.pad(f, (0, 0, 0, vide)), F.pad(oks, (0, 0, 0, vide))
     P = p - p.mean(0)
     P = P / P.norm(dim=1).quantile(0.9).clamp_min(1e-3)
     couleur = (log_rgb[i] - log_rgb.median(0).values).clamp(-4, 4)

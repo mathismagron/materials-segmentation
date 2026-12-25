@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 VERSION=5.2.6
 SHA256=cb46b4a3f2cb033e4a1813d024ca5b184bd8738194e5aca8e6d313cd8a4cde4e
-POSES="0 8 10 13 24 73 77 83"
+POSES="${POSES:-0 8 10 13 24 73 77 83}"
 ARCHIVE=blender-$VERSION-linux-x64
 [ "$(id -u)" = 0 ] && SUDO= || SUDO=sudo
 if [ ! -x "$ARCHIVE/blender" ]; then

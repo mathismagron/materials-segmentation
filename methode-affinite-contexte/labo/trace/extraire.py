@@ -71,6 +71,12 @@ def charger(dossier, dev="cpu"):
     propre = d["propre"]
     a, b = 10 ** alea.uniform(-9.5, -8), 10 ** alea.uniform(-5.6, -4.3)
     gain = np.exp((0.0 if propre else alea.choice([0.0, 0.02, 0.06])) * h.normal(size=L)).astype(np.float32)
+    if not propre and (alea_g := random.Random(f"gains {d['graine']}")).random() < 0.5:  # comme sur les vrais objets : un écart lisse le long du dôme
+        u = np.array(d["led_pos"])
+        u = u[:, :2] / np.linalg.norm(u, axis=1).max()
+        phi = alea_g.uniform(0, 2 * math.pi)
+        c = u @ [math.cos(phi), math.sin(phi)]
+        gain *= np.exp(-alea_g.uniform(0.02, 0.16) * (c - c.min()) / max(np.ptp(c), 1e-6)).astype(np.float32)
     echelle = np.asarray(echelle_rvb(), np.float32) * np.exp(0.05 * h.normal(size=3) + 0.08 * (alea.random() - 0.5)).astype(np.float32)
     images, maxima, masques, p99, coins = [], [], [], [], []
     (W, H), cadres = d.get("taille_image", [n, n]), d.get("cadres")

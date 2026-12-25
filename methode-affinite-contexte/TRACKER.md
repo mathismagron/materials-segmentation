@@ -1656,6 +1656,12 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
 - **À savoir** : l'agent qui propose l'idée a vu `dev2` et 37 cas du banc aux deux décalages, sans tuiles, avant d'écrire la règle.
 - **Budget** : 25 minutes de GPU.
 
+- **Résultat, première partie** : décalage choisi sur les scènes tracées, 1,0 (0,613 contre 0,600 à 0,5, et 0,636 pour la lecture simple). Au décalage 1,0, note 56 : S_synth 0,939, S 0,798, réalistes 0,849, banc 0,924, bol 0,983, témoins 1,000, `moka`
+  0,696, `sneakers` 0,304, `lego` 0,827. `dev2` 0,905 (0,903 en lecture simple). Toutes les clauses passent.
+- **Clause ajoutée le 2026-12-25 à 03:50, après cette note et avant toute lecture de récipients homogènes** : un critique neuf montre, sur trois bols rendus par lui, que la double lecture coupe aussi un bol d'**une seule** matière. Le banc ne peut pas le voir : ses 26
+  témoins homogènes ne contiennent aucun récipient, et son seul récipient a deux matières. Une règle qui coupe toute cavité y gagnerait 0,23 sans rien comprendre. Épreuve : les bols habillés gardés à part pour E056 (95000 à 95029). **Rejetée si** la double lecture
+  coupe plus de 10 % des récipients homogènes de plus que la lecture simple.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible

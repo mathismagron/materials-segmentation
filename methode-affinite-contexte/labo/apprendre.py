@@ -21,7 +21,7 @@ import torch
 from affinite_contexte.entrainement import VUES, creer_decor, habiller
 from affinite_contexte.maillages import Banque
 from affinite_contexte.modele import I_NORMALE, I_POSITION, Rasters, rasteriser
-from labo.multi import COTE, Cadre, decouper, depuis, geo_de, perte_cadres, reduire_cadre, tourner_cadre
+from labo.multi import aveugler, COTE, Cadre, decouper, depuis, geo_de, perte_cadres, reduire_cadre, tourner_cadre
 
 CONTROLE = 90000
 
@@ -259,6 +259,8 @@ def entrainer(a):
         while len(cadres) < a.lot:
             try:
                 cs = melanger_scene(alea.choices(sources, parts)[0].tirer(dev), alea, dev, g)
+                if alea.random() < a.p_aveugle:
+                    cs = [aveugler(c) for c in cs]
             except (RuntimeError, IndexError, OSError) as x:  # une scène illisible ne doit pas arrêter l'entraînement
                 noter(rate=f"{type(x).__name__} {str(x)[:100]}")
                 continue
@@ -329,6 +331,7 @@ def options():
     p.add_argument("--reserve", type=int, default=200)
     p.add_argument("--part_rejeu", type=float, default=0.0, help="part des scènes tirées de l'ancienne loi, celle de t13")
     p.add_argument("--part_fine", type=float, default=0.0)
+    p.add_argument("--p_aveugle", type=float, default=0.0, help="part des scènes lues sans la forme : ni cavité, ni normale, ni position")
     p.add_argument("--instantanes", type=lambda x: [int(y) for y in x.split(",")], default=[])
     p.add_argument("--photo", type=float, default=0.7)
     p.add_argument("--p_recolore", type=float, default=0.25)

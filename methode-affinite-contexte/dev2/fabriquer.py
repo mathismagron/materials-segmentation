@@ -6,6 +6,7 @@ Lancer depuis `banc-synthese/`, avec MATERIALS_SEG_DATA posée :
     uv run python ../methode-affinite-contexte/dev2/fabriquer.py planche <scenes> [--pose 0] [--brut <dossier d'essais>]
     uv run python ../methode-affinite-contexte/dev2/fabriquer.py emballer
     uv run python ../methode-affinite-contexte/dev2/fabriquer.py finaliser [scenes]
+    uv run python ../methode-affinite-contexte/dev2/fabriquer.py completer <scenes>
 Sans nom de scène, les douze scènes en d8 et les quatre en d4 (suffixe `_d4`) sont traitées. Les données vont dans
 MATERIALS_SEG_DATA/dev2-affinite/. Le code du banc est appelé tel quel, les scènes sont ajoutées à son dictionnaire.
 `emballer` écrit `envoi.tar`, à copier sur la machine de rendu (`rendre_vm.sh`). `finaliser` lit les archives rapatriées
@@ -23,7 +24,7 @@ from dataclasses import replace
 from pathlib import Path
 
 ICI = Path(__file__).resolve().parent
-os.environ["MATSEG_BANC"] = "dev2-affinite"
+os.environ.setdefault("MATSEG_BANC", "dev2-affinite")
 sys.path[:0] = [str(ICI), str(ICI.parents[1] / "banc-synthese")]
 
 import matplotlib
@@ -45,6 +46,7 @@ from banc.verifier import Cam, rayons_pixels, verite_pose
 from scenes_dev2 import MODELES, SCENES_DEV2
 
 POSES = [0, 8, 10, 13, 24, 73, 77, 83]
+POSES_PLUS = [2, 20, 26, 28, 35, 38, 42, 43, 52, 55, 58, 60, 61, 67, 69, 76]  # à part, voir `completer`
 REFERENCES = (0, 24, 77)
 EN_D4 = ("d04_sac", "d06_lanterne", "d07_montre", "d08_tambour")
 PART_MIN = 0.005
@@ -166,10 +168,36 @@ def mettre_au_format(scenes):
         retour.unlink(missing_ok=True)
 
 
+def completer(scenes):
+    """Met au format les 16 poses de plus dans `dev2-affinite-24/`, sans toucher au lot à 8 poses, puis range leurs masques et
+    leur vérité à côté des anciens. Les images restent dans `dev2-affinite-24/`, à publier puis à effacer."""
+    lot = synthetique()
+    os.environ["MATSEG_BANC"] = "dev2-affinite-24"
+    plus = synthetique()
+    shutil.copytree(lot / "sources", sources(), dirs_exist_ok=True)
+    for nom in scenes:
+        verite = plus / nom / "verite"
+        for f in ("scene.json", "geometrie.npz", "maillage_donne.npz"):
+            if (lot / nom / "verite" / f).exists() and not (verite / f).exists():
+                os.link(lot / nom / "verite" / f, verite / f)
+        finaliser(nom, supprimer_brut=True, processus=6, poses=POSES_PLUS)
+        for k in POSES_PLUS:
+            (verite / "d8" / f"pose_{k:02d}").rename(lot / nom / "verite" / "d8" / f"pose_{k:02d}")
+            shutil.copyfile(plus / nom / "mvps/d8/masks" / f"pose_{k:02d}.png", lot / nom / "mvps/d8/masks" / f"pose_{k:02d}.png")
+        for f in ("mvps/d8/sfm.json", "gt/gt.ply", "gt/gt_pcd.npy"):
+            if (plus / nom / f).read_bytes() != (lot / nom / f).read_bytes():
+                raise SystemExit(f"{nom} : {f} n'est plus celui du lot à 8 poses")
+        table = plus / "docs/mvps_led_exclusions.json"
+        toutes, avant = (json.loads((d / "docs/mvps_led_exclusions.json").read_text(encoding="utf-8")) for d in (plus, lot))
+        a, b = (x["per_object"]["objects"].get(nom, {}) for x in (toutes, avant))
+        toutes["per_object"]["objects"][nom] = {j: sorted({*a.get(j, []), *b.get(j, [])}) for j in sorted({*a, *b})}
+        table.write_text(json.dumps(toutes, indent=1, ensure_ascii=False), encoding="utf-8")
+
+
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("etape", choices=["preparer", "azimuts", "planche", "emballer", "finaliser"])
+    ap.add_argument("etape", choices=["preparer", "azimuts", "planche", "emballer", "finaliser", "completer"])
     ap.add_argument("scenes", nargs="*", help="par défaut toutes")
     ap.add_argument("--pose", type=int, default=0)
     ap.add_argument("--brut", type=Path, help="dossier d'essais, un sous-dossier par scène, sinon le rendu final")
@@ -181,4 +209,4 @@ if __name__ == "__main__":
         for nom in choisies:
             planche(nom, a.brut / nom if a.brut else synthetique() / nom / "verite" / "brut", a.pose)
     else:
-        {"preparer": preparer, "azimuts": azimuts, "emballer": emballer, "finaliser": mettre_au_format}[a.etape](choisies)
+        {"preparer": preparer, "azimuts": azimuts, "emballer": emballer, "completer": completer, "finaliser": mettre_au_format}[a.etape](choisies)

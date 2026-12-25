@@ -66,6 +66,14 @@ rendue à nouveau. Le bruit de rendu reste sous celui du capteur en médiane sur
 la radio (1,72) et le foret de la perceuse (1,66). `finaliser` ajoute d'autant moins de bruit de capteur. Le `scene.json` de
 chaque scène donne ses réglages. Les 4 scènes en d4 sont préparées en version 2, pas rendues.
 
+**Lot à 24 poses.** Pour juger le choix des photos, 16 poses s'ajoutent aux 8 premières, les mêmes pour les 12 scènes en d8.
+Liste écrite le 2026-12-25, avant tout rendu et sans regarder de score : 2, 20, 26, 28, 35, 38, 42, 43, 52, 55, 58, 60, 61,
+67, 69, 76. Règle : partir des 8 poses rendues et ajouter à chaque fois la pose de MARTINE la plus éloignée, en angle, de
+toutes les poses déjà prises. Les 8 premières ne couvrent qu'une moitié du tour. À 24, toute pose de MARTINE est à 17 degrés
+au plus d'une pose rendue. Un seul rendu pour les 30 LED, aux échantillons du tableau. `d01_masque`, rendue une LED à la fois
+pour ses 8 premières poses, passe ici à 8 192 échantillons pour les 30 LED. Le lot à 8 poses ne change pas, pour garder les
+notes déjà faites : `choisir_vues` choisit parmi les images présentes.
+
 Données dans `MATERIALS_SEG_DATA/dev2-affinite/`, au format du banc (`MATSEG_BANC=dev2-affinite`). Depuis
 `banc-synthese/` :
 

@@ -541,6 +541,7 @@ def tirer_matieres(decor, alea, g, graine, palette_autre=None, par_piece=False):
     if propre:
         K = alea.choices([1, 2, 3, 4, 5], [0.25, 0.37, 0.22, 0.1, 0.06])[0]
     mats = []
+    alea_m = random.Random(f"metaux {graine}")  # à part, pour garder les autres tirages
     while len(mats) < K:
         for _ in range(12):
             m = _materiau(alea, assemble, propre)
@@ -552,6 +553,12 @@ def tirer_matieres(decor, alea, g, graine, palette_autre=None, par_piece=False):
                     m["alpha"], m["w2"] = r * r, 0.0
                 if change > 0.45:
                     m["relief"] = _relief(alea) if m["relief"] is None or alea.random() < 0.5 else None
+            metaux = [x for x in mats if x["metal"]]
+            if metaux and alea_m.random() < 0.35:  # même poli, autre teinte : cuivre et laiton, acier et acier bleui
+                m = dict(alea_m.choice(metaux))
+                c = alea_m.choice(METAUX)
+                k = sum(m["f0"]) / sum(c)
+                m["f0"] = [min(0.98, max(0.04, k * x)) for x in c]
             if all(distincts(m, x, lot.pas) for x in mats):
                 mats.append(m)
                 break
