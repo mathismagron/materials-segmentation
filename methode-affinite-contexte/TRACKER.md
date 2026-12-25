@@ -1665,6 +1665,17 @@ vérité d'évaluation reste sur le PC. Chaque note complète du banc est compt�
   0,626, double 0,628, t13 0,510. **t13 coupe donc un tiers des bols homogènes : son succès sur `s07_bol` tient à un avis de départ, pas à une meilleure lecture.** Le terme « bol » de S_synth récompense cet avis. Jugement final sur les 60 paires d'E062.
 - **Avec les photos habituelles** (note 57, décalage 1,0) : S_synth 0,898, bol 0,986, réalistes 0,736.
 
+- **Jugement sur les paires de récipients** (39 paires de lectures, 23 formes, l'autre matière fait 21 % de la surface en médiane) :
+
+  | Lecture | Homogène entier | ARI à deux matières | Paires justes |
+  |---|---|---|---|
+  | t13, E045, décalage 0,5 | 0,67 | 0,43 | 0,15 |
+  | M3 simple, décalage 0,5 | 0,90 | 0,50 | 0,38 |
+  | M3 simple, décalage 1,0 | 0,97 | 0,49 | 0,44 |
+  | M3 double, décalage 1,0 | 0,95 | 0,49 | 0,44 |
+
+- **Conclusion** : la clause passe, 2 % de coupes de plus. Toutes les clauses d'E061 sont donc remplies et la double lecture reste candidate. Mais elle ne lit pas mieux les récipients en général : son gain en S_synth vient de `s07_bol` seul. Le banc surestime ce qu'elle apporte.
+
 ### E062. L2 : la loi réparée, avec des jumeaux de récipients
 
 - **Constat** : le bol est réuni à cause d'un avis de départ (« une cavité a la même matière »), jamais contredit par nos scènes : l'usine ne posait aucune matière différente à l'intérieur des récipients. La double lecture d'E061 le retourne en un avis inverse.
