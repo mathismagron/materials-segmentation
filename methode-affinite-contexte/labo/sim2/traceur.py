@@ -525,9 +525,11 @@ def suivre(scene, sc, tab, ray, slot, base_led, rng, acc, touche_objet, n_objet,
     beta, actif, k_rebond, premier = C3(1), M(True), U(0), M(True)
     min_pdf, n_diff, n_bril = F(dr.inf), U(0), U(0)
     dehors, prim_s, b_s = M(False), U(0), V2(0)   # sortie d'une marche sous la surface : le point est déjà connu
+    etapes = U(0)
     while dr.hint(actif, label="chemin"):
         pi = scene.ray_intersect_preliminary(ray, coherent=False, active=actif & ~dehors)
-        actif &= dehors | pi.is_valid()
+        actif &= (dehors | pi.is_valid()) & (etapes < 40)  # borne sûre : ni le verre ni la marche sous la surface ne comptent comme rebonds
+        etapes += 1
         prim, b = dr.select(dehors, prim_s, pi.prim_index), dr.select(dehors, b_s, V2(pi.prim_uv))
         dr.scatter_add(touche_objet, F(1), slot, actif & premier & (prim < n_objet))
         premier = M(False)
@@ -579,7 +581,7 @@ def suivre(scene, sc, tab, ray, slot, base_led, rng, acc, touche_objet, n_objet,
             traverse = actif & (q.verre > 0) & (rng.next_float32() < 0.9)
             c = dr.clip(dr.abs(q.nv), 0, 1)
             f = dr.select(traverse, C3(q.verre * (1 - fresnel(c, F(1.5))) / 0.9), dr.select(q.verre > 0, f * 10, f))
-            pdf, L, o = dr.select(traverse, 1, pdf), dr.select(traverse, -q.V, L), dr.select(traverse, q.P - q.Ng * ECART, o)
+            pdf, L, o = dr.select(traverse, 1, pdf), dr.select(traverse, -q.V, L), dr.select(traverse, q.P - q.V * 10 * ECART, o)  # avance le long du rayon : de biais, un pas selon la normale retrouverait la même paroi
         brillant = ~(diffus | entre | traverse)
         diffus &= ~traverse
         n_diff, n_bril = n_diff + dr.select(diffus, U(1), U(0)), n_bril + dr.select(brillant, U(1), U(0))

@@ -1,4 +1,4 @@
-"""Figures du bilan : python -m labo.sim2.figures jumelles|reel|cartes <sortie.jpg> [--scenes 0,12] [--cmp ~/s/cmp] [--reel ~/s/reel]"""
+"""Figures du bilan : python -m labo.sim2.figures jumelles|reel|cartes|separer <sortie> [--scenes 0,12] [--cmp ~/s/cmp] [--reel ~/s/reel]"""
 
 import argparse
 from pathlib import Path
@@ -99,6 +99,42 @@ def reel(a):
     tableau(lignes, ["avant, toutes les LED", "après", "vraie photo", "avant, une LED", "après", "vraie photo"], a.sortie)
 
 
+def separer(a):
+    """Une image par moteur et par scène, au même cadrage, pour comparer en glissant."""
+    from affinite_contexte.calibration import echelle_rvb
+
+    d = Path(a.sortie)
+    d.mkdir(parents=True, exist_ok=True)
+
+    def ecrire(nom, px, Y, ref, H, W, leds):
+        for tag, pris in (("tout", None), ("une", leds)):
+            z = {v: (y.mean(1) if pris is None else y[:, pris]) for v, y in Y.items()}
+            blanc = max(1e-6, float(np.quantile(z[ref].max(-1), 0.985)))
+            for v, y in z.items():
+                im = Image.fromarray(tons(poser(px, y, H, W), blanc))
+                k = 640 / max(im.size)
+                im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS).save(d / f"{nom}_{tag}_{v}.jpg", quality=88)
+
+    for n in a.scenes:
+        cas = cas_de(n, a.ref)
+        c = torch.load(a.cmp / "lots" / f"{cas}.cache", weights_only=False)
+        h, w, q = (int(x) for x in c["forme"])
+        Y = {"reference": c["mesures"].astype(np.float32) / (np.asarray(echelle_rvb(), np.float32) * 64)}
+        for v, nom in (("avant", "ancien"), ("apres", a.version)):
+            Y[v] = torch.load(a.cmp / "lots" / f"{cas}.{nom}", weights_only=False)["Y"].float().numpy()
+        niveau = [np.median(Y["reference"][:, j].mean(-1)) for j in range(Y["reference"].shape[1])]
+        ecrire(f"scene{n:02d}", c["px"], Y, "reference", h * q, w * q, int(np.argsort(niveau)[int(0.6 * len(niveau))]))
+    for x in a.cas:
+        o, p, j = x.split(":")
+        z = torch.load(a.reel / f"{o}_p{int(p):02d}.vrai", weights_only=False)
+        c = z["cache"]
+        h, w, q = (int(x) for x in c["forme"])
+        Y = {"reference": z["Y"].float().numpy()} | {t: torch.load(a.reel / f"{o}_p{int(p):02d}.{v}", weights_only=False)["Y"].float().numpy() for t, v in (("avant", "ancien"), ("apres", "neuf"))}
+        sains = [k for k in range(Y["reference"].shape[1]) if k not in (24, 25)]
+        leds = sains.index(int(j))
+        ecrire(f"{o}{p}", c["px"], {v: y[:, sains] for v, y in Y.items()}, "reference", h * q, w * q, leds)
+
+
 def cartes(a):
     """Cartes du réseau sur les trois versions d'une même scène, et la vérité."""
     from scipy.optimize import linear_sum_assignment
@@ -128,7 +164,7 @@ def cartes(a):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("quoi", choices=["jumelles", "reel", "cartes"])
+    p.add_argument("quoi", choices=["jumelles", "reel", "cartes", "separer"])
     p.add_argument("sortie")
     p.add_argument("--scenes", type=lambda x: [int(y) for y in x.split(",")], default=[12, 5, 34, 20, 23, 30])
     p.add_argument("--ref", type=int, default=0)
@@ -138,4 +174,4 @@ if __name__ == "__main__":
     p.add_argument("--version", default="neuf128")
     p.add_argument("--reseau", default="t13")
     a = p.parse_args()
-    {"jumelles": jumelles, "reel": reel, "cartes": cartes}[a.quoi](a)
+    {"jumelles": jumelles, "reel": reel, "cartes": cartes, "separer": separer}[a.quoi](a)
