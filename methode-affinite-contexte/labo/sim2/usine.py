@@ -387,11 +387,12 @@ def prise_de_vue(alea, h, desc, propre):
         gain = gain - alea.uniform(0.02, 0.16) * (c - c.min()) / max(np.ptp(c), 1e-6)
     if alea.random() < 0.15:
         gain[alea.randrange(L)] -= alea.uniform(0.2, 0.7)  # une LED faible que la calibration ignore
-    couleur_led = alea.choice([0.01, 0.03]) * h.normal(size=(L, 3))  # chaque LED a sa teinte, et parfois l'une d'elles est franchement jaune
+    couleur_led = alea.choice([0.008, 0.02]) * h.normal(size=(L, 3))  # chaque LED a sa teinte, et parfois l'une d'elles est franchement jaune
     if alea.random() < 0.3:
-        couleur_led[alea.randrange(L)] += np.array([0.05, 0.05, -0.35]) * alea.uniform(0.3, 1.2)
+        couleur_led[alea.randrange(L)] += np.array([0.14, 0.11, -0.26]) * alea.uniform(0.4, 1.4)  # la LED 24 de MARTINE, mesurée sur la sphère mate
     p["gain"] = np.exp(gain[:, None] + couleur_led).tolist()
-    p["teinte"] = np.exp(alea.choice([0.03, 0.12]) * h.normal(size=3)).tolist()
+    # Blanc faux : une faute commune à toute la scène, le long de l'axe du jaune au bleu. MARTINE en a une de (-0,11, 0, +0,14) sur ses reflets (E066)
+    p["teinte"] = np.exp(alea.gauss(0.03, 0.11) * np.array([-0.85, -0.1, 1.0]) + 0.03 * h.normal(size=3)).tolist()
     if alea.random() < 0.6:
         p["flou"] = alea.uniform(0.4, 1.3)
     if alea.random() < 0.35:
@@ -413,7 +414,7 @@ def prise_de_vue(alea, h, desc, propre):
 
 
 def dispositif(alea, g, dist):
-    if alea.random() < 0.25:  # trois anneaux serrés autour de l'axe, comme beaucoup de dômes fixés à la caméra
+    if alea.random() < 0.35:  # trois anneaux serrés autour de l'axe, comme beaucoup de dômes fixés à la caméra
         k = [alea.randint(4, 9), alea.randint(6, 12), alea.randint(8, 14)]
         t = np.radians([alea.uniform(12, 22), alea.uniform(26, 38), alea.uniform(40, 56)])
         P = []
@@ -705,9 +706,14 @@ def attributs(m, mats, etats, palette, h, alea, mode, taille, bas, g):
         r = r * np.exp(e["derive"] * q)
         r1[ici], r2[ici] = np.clip(r, 0.03, 1), np.clip(r * x["ratio2"], 0.03, 1)
         f0[ici] = np.clip(np.array(x["f0"]) * np.exp(niveau)[:, None], 0.005, 0.98)
+        if e["irise"]:  # taches d'oxyde : le reflet d'un même métal tire vers le bleu ici, vers le jaune là
+            t = bruit(h, e["echelle"], 3, alea.choice([1, 1, 4]))(P)[:, None] * e["irise"] * (np.array([-0.8, -0.15, 1.0]) if alea.random() < 0.75 else h.normal(size=3) * 0.7)
+            f0[ici] = np.clip(f0[ici] * np.exp(np.clip(t, -0.3, 0.3)), 0.005, 0.98)
         mk[ici] = q * e["dose"]
         d = {c: float(x[c]) for c in ("metal", "w2", "sigma", "sheen", "sheen_r", "vernis", "vernis_r", "aniso", "fond")} | {"creux": 0.0, "nom": x["nom"], "sorte": x["sorte"], "substance": x["sur"],
              "f0_ref": list(map(float, x["f0"])), "r_ref": float(x["r"]), "ratio2": x["ratio2"], "A": x["A"], "etat": {c: v for c, v in e.items() if c != "echelle"}, "finitions": x["finitions"]}
+        if x.get("verre"):
+            d["verre"], rho[ici] = x["verre"], 0.003
         if x["sss_mm"]:
             d["sss_mm"] = x["sss_mm"]
         if x["metal"] and x["fond"]:
@@ -761,7 +767,7 @@ def imprimer(m, geo, fiches, mats, alea, taille):
     if not motifs or alea.random() > 0.25:
         return
     for k in alea.sample(range(len(mats)), min(len(mats), alea.choice([1, 1, 2]))):
-        if mats[k] is None or mats[k]["metal"]:
+        if mats[k] is None or mats[k]["metal"] or mats[k].get("verre"):
             continue
         ref = alea.choice(motifs)
         fiches[k]["tuileC"], fiches[k]["coteC"] = list(ref), alea.uniform(0.8, 3) * taille

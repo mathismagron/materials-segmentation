@@ -57,17 +57,20 @@ SORTES = {
     "pierre_polie": dict(sur="pierre", r=(0.1, 0.35), f0=(0.035, 0.055), tuiles=("pierre_grenue",), lisse=0.4),
     "pierre_brute": dict(sur="pierre", r=(0.55, 1.0), f0=(0.03, 0.045), sigma=(0.3, 0.9), tuiles=("pierre_grenue", "beton"), lisse=0.0),
     "laque": dict(sur="plastique", r=(0.05, 0.3), f0=(0.038, 0.055), vernis=(0.0, 1.0), tuiles=("peau_orange",), lisse=0.5),
+    "verre": dict(sur="verre", r=(0.03, 0.09), f0=(0.038, 0.05), tuiles=(), lisse=1.0),
+    "ecorce": dict(sur="ecorce", r=(0.6, 1.0), f0=(0.028, 0.042), sigma=(0.3, 0.9), tuiles=(), lisse=0.0),
+    "terre": dict(sur="terre", r=(0.8, 1.0), f0=(0.025, 0.04), sigma=(0.4, 1.0), tuiles=(), lisse=0.0),
     "cire": dict(sur="plastique", r=(0.2, 0.5), f0=(0.032, 0.042), tuiles=("plastique_lisse", "soft_touch"), lisse=0.5, sss=1.0),
 }
 PAR_THEME = {  # poids des substances selon le genre d'objet
-    "usage": dict(metal=3.0, plastique_brillant=2, plastique_satine=2, plastique_mat=2, caoutchouc=1.5, laque=1.5, bois_verni=0.5, bois_cire=0.5, email=0.7, cuir_lisse=0.4, tissu=0.5, mousse=0.3, cire=0.2),
+    "usage": dict(metal=3.0, plastique_brillant=2, plastique_satine=2, plastique_mat=2, caoutchouc=1.5, laque=1.5, bois_verni=0.5, bois_cire=0.5, email=0.7, cuir_lisse=0.4, tissu=0.5, mousse=0.3, cire=0.2, verre=0.25),
     "metal": dict(metal=8.0, plastique_mat=1, caoutchouc=0.8, laque=0.7, bois_cire=0.4, email=0.3),
-    "cuisine": dict(metal=2.5, email=2.5, terre_cuite=1.5, plastique_brillant=1, plastique_satine=0.8, bois_cire=0.8, bois_brut=0.6, pierre_polie=0.6, laque=0.5, cire=0.2),
+    "cuisine": dict(metal=2.5, email=2.5, terre_cuite=1.5, plastique_brillant=1, plastique_satine=0.8, bois_cire=0.8, bois_brut=0.6, pierre_polie=0.6, laque=0.5, cire=0.2, verre=0.7),
     "textile": dict(tissu=5, tissu_duveteux=2, satin=1, cuir_lisse=1, cuir_graine=1.2, daim=0.8, metal=0.8, plastique_satine=0.6, caoutchouc=0.3, mousse=0.3, cuir_verni=0.3),
     "jouet": dict(plastique_brillant=3, plastique_satine=2.5, plastique_mat=1.5, laque=1, bois_verni=0.7, bois_brut=0.6, caoutchouc=1, tissu_duveteux=0.8, tissu=0.5, metal=0.6, mousse=0.5, cire=0.3),
-    "bois": dict(bois_brut=2, bois_cire=2, bois_verni=1.5, metal=1.2, laque=0.8, cuir_lisse=0.5, tissu=0.6, plastique_satine=0.4),
-    "pierre": dict(pierre_polie=2, pierre_brute=2.5, terre_cuite=1.5, email=0.8, metal=0.8, bois_brut=0.3, laque=0.3),
-    "tout": dict(metal=2.5, **{k: 1.0 for k in SORTES}),
+    "bois": dict(ecorce=0.6, bois_brut=2, bois_cire=2, bois_verni=1.5, metal=1.2, laque=0.8, cuir_lisse=0.5, tissu=0.6, plastique_satine=0.4),
+    "pierre": dict(ecorce=0.7, terre=0.9, pierre_polie=2, pierre_brute=2.5, terre_cuite=1.5, email=0.8, metal=0.8, bois_brut=0.3, laque=0.3),
+    "tout": dict(metal=2.5, **{k: 0.4 if k in ("verre", "terre", "ecorce") else 1.0 for k in SORTES}),
 }
 RELIEFS_METAL = {"brosse_droit": 0.3, "brosse_circulaire": 0.5, "tourne": 0.3, "fraise": 0.35, "sable": 0.35, "martele": 0.25, "fonderie": 0.45, "tole_gaufree": 0.25, "guilloche": 0.2, "moletage_croise": 0.3,
                  "moletage_droit": 0.3}
@@ -112,7 +115,7 @@ def tirer_tuile(alea, sur, choix=None, part_texture=0.45):
     from labo.sim2.reliefs import NOMS
 
     vraies = _textures(sur, "relief")
-    if vraies and alea.random() < part_texture:
+    if vraies and (alea.random() < part_texture or not _reliefs(sur, "relief")):
         return ("texture", alea.choice(vraies), 0)
     choix = [c for c in (choix or _reliefs(sur, "relief")) if c in NOMS] or _reliefs(sur, "relief")
     return ("relief", alea.choice(choix), alea.randrange(VARIANTES))
@@ -123,8 +126,8 @@ def substance(alea, sorte, pas):
     m = {"sorte": sorte, "w2": 0.0, "ratio2": 1.0, "sigma": 0.0, "sheen": 0.0, "sheen_r": 0.4, "vernis": 0.0, "vernis_r": 0.06, "aniso": 0.0, "fond": 0.0, "sss_mm": 0.0, "A": None, "finitions": 0}
     if sorte == "metal":
         nom = alea.choices(list(POIDS_METAUX), list(POIDS_METAUX.values()))[0]
-        k = alea.uniform(0.75, 1.02)  # du métal un peu terni au métal net
-        m |= {"nom": nom, "sur": "metal", "metal": 1.0, "f0": [min(0.98, max(0.04, k * x * alea.uniform(0.97, 1.03))) for x in METAUX[nom]], "r": math.exp(alea.uniform(math.log(0.08), math.log(0.6)))}
+        k = alea.uniform(0.35, 1.02)  # du métal terni au métal net. L'aluminium de `moka_pot` renvoie 0,36 à 0,56, pas 0,9 (E079)
+        m |= {"nom": nom, "sur": "metal", "metal": 1.0, "f0": [min(0.98, max(0.04, k * x * alea.uniform(0.94, 1.06))) for x in METAUX[nom]], "r": math.exp(alea.uniform(math.log(0.08), math.log(0.6)))}
         if alea.random() < 0.6:
             g = alea.choices(sorted(RELIEFS_METAL), [1.0] * len(RELIEFS_METAL))[0]
             m["A"] = ("relief", g, alea.randrange(VARIANTES)) if alea.random() < 0.6 else tirer_tuile(alea, "metal")
@@ -133,11 +136,11 @@ def substance(alea, sorte, pas):
         elif alea.random() < 0.25:
             m["aniso"] = alea.uniform(0.2, 0.7)
         if alea.random() < 0.3 and METAUX[nom][0] > 0.25:
-            m["fond"] = alea.uniform(0.02, 0.4)  # fonte, sablage, oxyde : une part repart dans toutes les directions
+            m["fond"] = math.exp(alea.uniform(math.log(0.015), math.log(0.4)))  # fonte, sablage, oxyde : une part repart dans toutes les directions
         if alea.random() < 0.35:
             m["finitions"] = alea.choice([2, 2, 3])  # le même métal poli ici, brossé ou mat là, avec une limite nette
-        if alea.random() < 0.4:
-            m["w2"], m["ratio2"] = alea.uniform(0.15, 0.5), alea.uniform(1.4, 2.4)
+        if alea.random() < 0.65:  # un pic et une large base : c'est ce que donnent les vraies photos de `moka_pot`
+            m["w2"], m["ratio2"] = alea.uniform(0.1, 0.6), alea.uniform(1.4, 4.0)
         return m
     s = SORTES[sorte]
     u = lambda c, d=0.0: alea.uniform(*s[c]) if c in s else d
@@ -152,8 +155,10 @@ def substance(alea, sorte, pas):
         m["A"] = tirer_tuile(alea, s["sur"], s["tuiles"], 0.0 if sorte in ("caoutchouc",) and alea.random() < 0.5 else 0.45)
         if m["A"][1] == "stries":
             m["A"] = ("relief", "strie", m["A"][2])
-    if alea.random() < 0.2:
-        m["w2"], m["ratio2"] = alea.uniform(0.1, 0.45), alea.uniform(1.4, 2.2)
+    if sorte == "verre":
+        m["verre"] = alea.uniform(0.8, 0.96)
+    if alea.random() < 0.45:  # `rock` et les deux sphères de MARTINE ont aussi deux lobes, de rugosités dans un rapport de 1,2 à 3
+        m["w2"], m["ratio2"] = alea.uniform(0.1, 0.7), alea.uniform(1.4, 3.2)
     if m["A"] and m["sur"] in NATURELLES and pente_vue(m["A"], pas)[0] > 0.05 and alea.random() < 0.3:
         m["finitions"] = 2  # même grain, lustré ici et mat là
     return m
@@ -182,7 +187,7 @@ def teinte(f0):
     return [x - k for x in l], k
 
 
-NATURELLES = {"bois", "pierre", "cuir", "ceramique"}  # une même substance s'y reconnaît sous tous ses polis
+NATURELLES = {"bois", "pierre", "cuir", "ceramique", "verre", "terre", "ecorce"}  # une même substance s'y reconnaît sous tous ses polis
 SEUIL_PROFIL = 1.3      # écart de reflet en logarithme : un facteur 1,4 sur la rugosité. En dessous, rien ne distingue deux plastiques à huit vues
 SEUIL_TEINTE = 0.2      # sous ce seuil, le reflet d'un voisin coloré suffit à changer la teinte d'un métal
 
@@ -195,6 +200,8 @@ def separables(a, b, pas):
     if a["metal"] != b["metal"]:
         f, g = (a, b) if a["metal"] else (b, a)
         return sum(f["f0"]) / 3 > 3.5 * sum(g["f0"]) / 3
+    if bool(a.get("verre")) != bool(b.get("verre")):
+        return True  # on voit à travers l'un, pas à travers l'autre
     va, vb = (pente_vue(m["A"], pas)[0] if m["A"] else 0.0 for m in (a, b))
     couche = lambda m: m["vernis"] > 0.5 or m["sorte"] == "email"
     duvet = lambda m: m["sheen"] > 0.1
@@ -232,7 +239,7 @@ ETATS_FORTS = {"rouille", "calcaire", "salete_incrustee"}  # dépôts : dose ré
 
 def tirer_etat(alea, m, proba=0.6):
     """Un état pour cette matière, ou rien : tuile d'état, dose, masque, usure lente et arêtes polies."""
-    e = {"tuile": None, "dose": 0.0, "masque": "partout", "usure": 0.0, "echelle": 30.0, "aretes": 0.0, "creux": 0.0, "derive": 0.0}
+    e = {"tuile": None, "dose": 0.0, "masque": "partout", "usure": 0.0, "echelle": 30.0, "aretes": 0.0, "creux": 0.0, "derive": 0.0, "irise": 0.0}
     if alea.random() > proba:
         return e
     if alea.random() < 0.75:
@@ -248,6 +255,8 @@ def tirer_etat(alea, m, proba=0.6):
             e["masque"] = alea.choices(["partout", "taches", "aretes", "creux", "dessus", "contact"], [0.35, 0.25, 0.1, 0.1, 0.1, 0.1])[0]
     if alea.random() < 0.5:
         e["usure"], e["echelle"] = alea.uniform(0.05, 0.4 if m["metal"] else 0.16), math.exp(alea.uniform(math.log(6), math.log(120)))
+    if m["metal"] and alea.random() < 0.55:
+        e["irise"], e["echelle"] = alea.uniform(0.02, 0.1), math.exp(alea.uniform(math.log(5), math.log(80)))
     if alea.random() < 0.3:
         e["aretes"] = alea.uniform(0.15, 0.6 if m["metal"] else 0.35)  # arêtes polies par le frottement
     if alea.random() < 0.3:

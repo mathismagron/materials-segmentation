@@ -170,12 +170,13 @@ GROUPES = {
     "ecaille": (0.06, 0.20, 0.0), "boisv": (0.02, 0.06, 0.0), "boisb": (0.04, 0.18, 0.05), "boisvieux": (0.12, 0.35, 0.15), "argile": (0.05, 0.25, 0.05),
     "email": (0.02, 0.05, 0.0), "ivoire": (0.02, 0.05, 0.0), "polie": (0.0, 0.0, 0.0), "pierre": (0.05, 0.20, 0.0), "platre": (0.08, 0.30, 0.05),
     "papier": (0.03, 0.12, 0.0), "carton": (0.05, 0.20, 0.05), "liege": (0.08, 0.30, 0.10), "osier": (0.35, 0.70, 0.30), "corde": (0.35, 0.60, 0.30),
+    "ecorce": (0.25, 0.65, 0.30), "terre": (0.25, 0.60, 0.25),
 }
 # Couche d'état : le masque M (0 à 1) de la photo donne le relief (signe), la rugosité, le voile sur F0 et l'éclaircissement du diffus.
 ETATS = {"rayures": dict(h=-1, pente=0.05, r=0.55, s=0.0, c=0.0), "doigts": dict(h=0, r=0.65, s=-0.15, c=0.0), "essuye": dict(h=0, r=0.55, s=-0.15, c=0.0),
          "gouttes": dict(h=0, r=0.50, s=-0.25, c=0.10), "poussiere": dict(h=0, r=0.55, s=-0.60, c=0.45)}
 METAUX = {"brosse", "metal", "martele", "maille"}
-ONDULE = {"matelasse", "mousse", "martele", "froisse", "email", "osier", "tresse", "maille", "corde"}     # les grandes ondulations y sont le matériau
+ONDULE = {"matelasse", "mousse", "martele", "froisse", "email", "osier", "tresse", "maille", "corde", "ecorce", "terre"}     # les grandes ondulations y sont le matériau
 # Un écart de teinte mesuré autour d'une couleur saturée serait faux sur une autre (écaille grise sur peinture rouge : cyan). On ne garde donc la teinte qu'à mesure que la
 # couleur médiane est neutre. Exceptions : tissus de plusieurs fils, et rouille, dont la couleur de fond est toujours la même
 FILS = {"tricot", "toile", "serge", "satin", "poil", "feutre", "tresse"}

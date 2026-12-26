@@ -28,8 +28,8 @@ PI = math.pi
 ECART = 1e-3        # mm, départ d'un rayon hors de sa surface
 FLOU_BRILLANT = 0.3  # `blur_glossy` de `rendre.py`
 ECRETAGE = 300.0    # somme RVB au-delà de laquelle une contribution indirecte est bornée. Cycles : 30 (`sample_clamp_indirect` = 10), à remettre pour s'y comparer
-N_MAT = 24
-SUR = {k: i for i, k in enumerate(("metal", "w2", "sigma", "sheen", "sheen_r", "vernis", "vernis_r", "aniso", "fond", "sss", "tA", "nA", "cA", "tB", "nB", "cB", "lambert", "tC", "nC", "cC"))}
+N_MAT = 28
+SUR = {k: i for i, k in enumerate(("metal", "w2", "sigma", "sheen", "sheen_r", "vernis", "vernis_r", "aniso", "fond", "sss", "tA", "nA", "cA", "tB", "nB", "cB", "lambert", "tC", "nC", "cC", "verre"))}
 
 
 def _t(x):
@@ -142,7 +142,7 @@ class Scene:
         table, tuiles, decal = torch.zeros(len(mats) + 1, N_MAT), [], 0
         for i, m in enumerate(mats):
             l = {"metal": m["metal"], "w2": m["w2"], "sigma": min(1.0, m["sigma"]), "sheen": m["sheen"], "sheen_r": m.get("sheen_r", 0.4), "vernis": m["vernis"],
-                 "vernis_r": m.get("vernis_r", 0.06), "aniso": m["aniso"] if "tan" in geo else 0.0, "fond": float(m["metal"] and m["fond"] > 0), "sss": m.get("sss_mm", 0.0)}
+                 "vernis_r": m.get("vernis_r", 0.06), "aniso": m["aniso"] if "tan" in geo else 0.0, "fond": float(m["metal"] and m["fond"] > 0), "sss": m.get("sss_mm", 0.0), "verre": m.get("verre", 0.0)}
             for couche in "ABC":
                 x = self.gpu(tuple(m["tuile" + couche])) if "tuile" + couche in m else paquet_tuile(geo, m, i, couche)
                 if x is not None:
@@ -154,9 +154,10 @@ class Scene:
         table[len(mats), SUR["lambert"]] = 1
         self.table = tampon(table)
         self.tuiles = dr.cuda.ad.Float16(torch.cat(tuiles) if tuiles else torch.zeros(8, device="cuda", dtype=torch.float16))
+        self.verre = any(m.get("verre") for m in mats)
         self.sss, self.metal = any(m.get("sss_mm") for m in mats), any(m["metal"] for m in mats)
         self.matiere = e[: self.n_objet]
-        self.bruyante = torch.tensor([bool(m.get("sss_mm") or m["metal"]) for m in mats], device="cuda")
+        self.bruyante = torch.tensor([bool(m.get("sss_mm") or m["metal"] or m.get("verre")) for m in mats], device="cuda")
         if Scene.tables is None:
             with np.load(Path(__file__).with_name("tables_cycles.npz")) as z:
                 Scene.tables = {k: tampon(z[k]) for k in z.files}
@@ -212,7 +213,7 @@ class Point:
     """Ce qu'il faut savoir d'un point de surface pour l'éclairer. Structure lue par Dr.Jit."""
 
     DRJIT_STRUCT = {"P": V3, "Ng": V3, "Ns": V3, "N": V3, "Nd": V3, "Nc": V3, "T": V3, "V": V3, "rho": C3, "f0": C3, "a1": F, "a2": F, "w2": F, "sigma": F, "metal": M, "fond": F, "sheen": F, "sheen_r": F,
-                    "vernis": F, "vernis_r": F, "ac": F, "aniso": F, "sss": F, "nv": F, "nvc": F, "wd1": F, "wd2": F, "ws": F, "wsheen": F, "wcoat": F, "ecoat": F, "ab1": F, "ab2": F, "acoat": F, "asheen": F,
+                    "vernis": F, "vernis_r": F, "ac": F, "aniso": F, "sss": F, "nv": F, "nvc": F, "wd1": F, "wd2": F, "ws": F, "wsheen": F, "wcoat": F, "ecoat": F, "ab1": F, "ab2": F, "acoat": F, "asheen": F, "verre": F,
                     "lambert": M, "prim": U, "b": V2}
 
 
@@ -289,7 +290,7 @@ def surface(sc, tab, prim, b, V, actif, min_pdf):
     q.w2, q.sigma, q.fond, q.aniso, q.sss = par("w2"), par("sigma"), par("fond"), par("aniso"), par("sss")
     q.sheen, q.sheen_r, q.vernis, q.vernis_r = par("sheen"), par("sheen_r"), par("vernis"), par("vernis_r")
     q.ac = dr.maximum(q.vernis_r**2, flou)
-    q.lambert = par("lambert") > 0.5
+    q.lambert, q.verre = par("lambert") > 0.5, par("verre")
     T = V3(A[3].x, A[3].y, A[3].z)
     Y = dr.cross(q.N, T)
     q.T = dr.cross(dr.select(dr.squared_norm(Y) > 1e-12, dr.normalize(Y), mi.coordinate_system(q.N)[0]), q.N)
@@ -501,7 +502,25 @@ def marcher(scene, P, D, rho, libre, rng, actif, pas_max=256):
 
 
 @dr.syntax
-def suivre(scene, sc, tab, ray, slot, base_led, rng, acc, touche_objet, n_objet, n_led, prof, avec_sss):
+def passer(scene, sc, r, actif, parois=8):
+    """Vrai si une surface opaque coupe le rayon : la lumière d'une LED traverse les parois de verre, sans déviation."""
+    cache, vif, k, o, reste = M(False), M(actif), U(0), mi.Point3f(r.o), F(r.maxt)
+    while dr.hint(vif, label="verre"):
+        s = mi.Ray3f(o, r.d)
+        s.maxt = reste
+        pi = scene.ray_intersect_preliminary(s, coherent=False, active=vif)
+        touche = vif & pi.is_valid()
+        clair = dr.gather(F, sc["table"], dr.gather(U, sc["e"], pi.prim_index, touche) * N_MAT + SUR["verre"], touche) > 0
+        cache |= touche & (~clair | (k >= parois))
+        t = pi.t + 10 * ECART
+        o, reste = dr.select(touche, o + r.d * t, o), dr.select(touche, reste - t, reste)
+        k += 1
+        vif &= touche & clair & ~cache & (reste > 0)
+    return cache
+
+
+@dr.syntax
+def suivre(scene, sc, tab, ray, slot, base_led, rng, acc, touche_objet, n_objet, n_led, prof, avec_sss, avec_verre):
     """Suit un lot de chemins partis des caméras et ajoute dans `acc` [slot, LED, 3] ce que chaque LED y envoie. `touche_objet` compte les échantillons qui voient l'objet."""
     beta, actif, k_rebond, premier = C3(1), M(True), U(0), M(True)
     min_pdf, n_diff, n_bril = F(dr.inf), U(0), U(0)
@@ -537,7 +556,10 @@ def suivre(scene, sc, tab, ray, slot, base_led, rng, acc, touche_objet, n_objet,
             ro = mi.Ray3f(mi.Point3f(o), d / r)
             ro.maxt = r * 0.9999
             utile = somme > 0
-            cache = scene.ray_test(ro, coherent=False, active=utile)
+            if avec_verre:
+                cache = passer(scene, sc, ro, utile)
+            else:
+                cache = scene.ray_test(ro, coherent=False, active=utile)
             dr.scatter_add(acc, dr.select(cache, 0, c), slot * n_led + j, utile)
             j += 1
         # Rebond
@@ -552,12 +574,19 @@ def suivre(scene, sc, tab, ray, slot, base_led, rng, acc, touche_objet, n_objet,
             actif &= ~entre | sorti
             dehors = entre & sorti
             prim_s, b_s, L = dr.select(dehors, prim_n, prim_s), dr.select(dehors, b_n, b_s), dr.select(dehors, D, L)
-        brillant = ~(diffus | entre)
+        traverse = M(False)
+        if avec_verre:  # paroi transparente : tout droit, neuf fois sur dix. Le reflet garde le reste
+            traverse = actif & (q.verre > 0) & (rng.next_float32() < 0.9)
+            c = dr.clip(dr.abs(q.nv), 0, 1)
+            f = dr.select(traverse, C3(q.verre * (1 - fresnel(c, F(1.5))) / 0.9), dr.select(q.verre > 0, f * 10, f))
+            pdf, L, o = dr.select(traverse, 1, pdf), dr.select(traverse, -q.V, L), dr.select(traverse, q.P - q.Ng * ECART, o)
+        brillant = ~(diffus | entre | traverse)
+        diffus &= ~traverse
         n_diff, n_bril = n_diff + dr.select(diffus, U(1), U(0)), n_bril + dr.select(brillant, U(1), U(0))
-        actif &= (pdf > 1e-9) & (n_diff <= 3) & (n_bril <= 4) & (dehors | (dr.dot(q.Ng, L) > 0))
+        actif &= (pdf > 1e-9) & (n_diff <= 3) & (n_bril <= 4) & (dehors | traverse | (dr.dot(q.Ng, L) > 0))
         beta = beta * f / dr.maximum(pdf, 1e-9)
-        min_pdf = dr.select(dehors, 0.3, dr.minimum(min_pdf, pdf))
-        k_rebond += dr.select(entre, U(0), U(1))  # comme Cycles, un passage sous la surface ne compte pas comme un rebond
+        min_pdf = dr.select(dehors, 0.3, dr.select(traverse, min_pdf, dr.minimum(min_pdf, pdf)))
+        k_rebond += dr.select(entre | traverse, U(0), U(1))  # comme Cycles, un passage sous la surface ne compte pas comme un rebond
         # Roulette russe : l'objet est isolé, la plupart des chemins ne rapportent plus rien
         garde = dr.clip(dr.max(beta), 0.05, 1)
         actif &= (rng.next_float32() < garde) & (k_rebond < prof)
@@ -614,7 +643,7 @@ def tracer(sc, R, C, focale, centre, led_p, led_a, mu, I0, pixels, vue, spp=32, 
         m = [dr.gather(V3, cam, 3 * v + r) for r in range(3)]
         d = dr.normalize(V3(dr.dot(m[0], d), dr.dot(m[1], d), dr.dot(m[2], d)))
         ray = mi.Ray3f(mi.Point3f(dr.gather(V3, cen, v)), d)
-        suivre(sc.maillage.scene, buf, Scene.tables, ray, slot, v * dr.opaque(U, L), rng, acc, vus, dr.opaque(U, sc.n_objet), dr.opaque(U, L), dr.opaque(U, prof), sc.sss)
+        suivre(sc.maillage.scene, buf, Scene.tables, ray, slot, v * dr.opaque(U, L), rng, acc, vus, dr.opaque(U, sc.n_objet), dr.opaque(U, L), dr.opaque(U, prof), sc.sss, sc.verre)
         dr.eval(acc, vus)
         fait += k
     dr.sync_thread()
@@ -624,7 +653,7 @@ def tracer(sc, R, C, focale, centre, led_p, led_a, mu, I0, pixels, vue, spp=32, 
 def tracer_net(sc, spp=32, graine=0, fois=3, **k):
     """`tracer`, avec `fois` fois plus d'échantillons là où la surface est du métal ou laisse entrer la lumière : leur grain dépasserait celui d'un vrai capteur et trahirait la matière."""
     y, vu = tracer(sc, spp=spp, graine=graine, **k)
-    if fois <= 1 or not (sc.sss or sc.metal):
+    if fois <= 1 or not (sc.sss or sc.metal or sc.verre):
         return y, vu
     R, C, (cx, cy) = k["R"], k["C"], k["centre"]
     p, v = k["pixels"], torch.as_tensor(k["vue"], device="cuda")

@@ -198,9 +198,10 @@ if __name__ == "__main__":
         T.update(r)
         (RACINE / "banque" / "fiches.json").write_text(json.dumps(T), encoding="utf-8")
         raise SystemExit(f"{len(r)} motifs")
-    refs = references()
+    f = RACINE / "banque" / "fiches.json"
+    avant = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
     with ProcessPoolExecutor(a.coeurs) as ex:
-        T = dict(ex.map(_un, refs, chunksize=4))
+        T = avant | dict(ex.map(_un, [r for r in references() if nom(r) not in avant], chunksize=4))
     rates = {k: v for k, v in T.items() if "echec" in v}
     (RACINE / "banque" / "fiches.json").write_text(json.dumps({k: v for k, v in T.items() if k not in rates}), encoding="utf-8")
     print(len(T) - len(rates), "tuiles", len(rates), "échecs", list(rates.items())[:3])
