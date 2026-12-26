@@ -86,6 +86,10 @@ Les matières reprennent les formules de Blender : reflet, diffus, vernis, velou
 Une analyse ajoutée après coup aide à le lire. Les six objets réels tombent à l'intérieur de nos scènes : `rock` et les sphères près du centre, `lego` un peu plus loin, `moka_pot` et `sneakers` au bord, comme une de nos scènes sur dix. Ce qui les éloigne : la teinte des reflets, et la lumière qui
 rebondit dans les tissus blancs.
 
+![Les 105 familles](figures/sim2_familles.jpg)
+
+*Les 105 familles fabriquées par le calcul, à 0,3 mm par pixel. 82 laissent une trace nette à cette taille. Les autres sont locales, comme des rayures fines, ou presque lisses par nature.*
+
 ![Scènes au hasard](figures/sim2_hasard.jpg)
 
 *Trente scènes tirées au hasard, sans tri. Pour chacune : toutes les LED, deux LED seules, et la vérité.*

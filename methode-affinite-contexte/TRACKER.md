@@ -2280,7 +2280,7 @@ d'un objet réel. Règle tranchée : un même matériau brut, poli, rayé, usé 
 ### E080. L'usine à scènes
 
 - **But** : des scènes très variées, une vérité exacte, et jamais deux vérités opposées pour la même mesure.
-- **Textures** (`textures.py`, `reliefs.py`) : 476 textures réelles sous licence CC0, d'ambientCG et de Poly Haven, en 105 familles (428 en 101 familles avant E083), mises à l'échelle en millimètres. 77 familles de reliefs et 28 d'états fabriquées par le calcul. 500 imprimés tirés
+- **Textures** (`textures.py`, `reliefs.py`) : 476 textures réelles sous licence CC0, d'ambientCG et de Poly Haven, en 105 familles (428 en 101 familles avant E083), mises à l'échelle en millimètres. 77 familles de reliefs et 28 d'états fabriquées par le calcul. Toutes regardées sur une planche (`figures/sim2_familles.jpg`). À 0,3 mm par pixel, 82 des 105 laissent une trace nette dans l'image (pente vue de 0,05, ou brillance de 0,1). Les 23 autres sont locales, comme les rayures fines, ou presque lisses par nature, comme le nubuck. 500 imprimés tirés
   des images de modèles libres : que de la couleur, jamais une frontière.
 - **Chaussures** (`chaussures.py`) : 162 scans de Google Scanned Objects (CC BY 4.0) découpés en pièces, ou couverts de panneaux de cordonnerie tracés sans regarder la couleur, ou formes entièrement inventées. Piqûres, oeillets, perforations et lacets. 34
   matières de chaussure posées selon le rôle de la pièce.
