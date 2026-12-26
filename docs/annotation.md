@@ -41,6 +41,15 @@ part, et la variante `finitions_separees` les compte séparément.
 Deux tissus différents, comme les lacets et la maille ajourée de la languette, restent deux matériaux : leur relief fin n'est
 pas le même (P1). Quand on ne sait pas si deux zones sont le même tissu, elles sont incertaines ou font l'objet d'une paire.
 
+### Règle des états
+
+Choix d'un membre du groupe, le 2026-12-26 : **une matière reste la même quelle que soit sa couleur, et quel que soit son état :
+sale, rayée, usée ou ternie.** Une salissure ou une rayure prend donc la matière qu'elle couvre, sans zone à part.
+
+La règle ne vaut que pour l'état d'une même matière. Une couche posée sur une autre matière, comme une peinture sur du métal, reste
+une matière à part, et le métal mis à nu par l'usure en est une autre. C'est l'interprétation de l'annotateur, à confirmer sur
+`minotaur`. Quand on ne sait pas si une trace est une salissure ou une autre matière (colle, mastic), la zone est incertaine.
+
 ### Format
 
 Tout tient dans le dossier de l'annotateur, `verite/annotation/<nom>/` :
@@ -117,6 +126,10 @@ L'atelier ne dépend pas de MARTINE. Un fichier `<jeu>/<objet>/objet.json` décr
 maillage, sans copier les images (`ObjetLibre`, dans `donnees/donnees/geometrie.py`). Il faut un maillage dans le repère des
 caméras. Puis `python -m donnees relire <objet> --jeu <jeu>`.
 
+Si `objet.json` donne aussi la position des lampes (`lumieres`, dans le repère du maillage), `python -m donnees.photometrie
+<objet> --jeu <jeu>` mesure la réflectance et la couleur de chaque point de la surface selon l'angle au reflet, en lumière directe.
+Cela marche aussi pour MARTINE. C'est la mesure physique simple dont parle la procédure ci-dessous.
+
 ### Procédure d'une proposition
 
 1. Regarder les photos sous plusieurs lampes et plusieurs poses, avec le maximum, la médiane et l'écart entre lampes.
@@ -145,6 +158,24 @@ incertaines, 99,7 % des faces ont la même matière qu'en version 1.
 Essai des outils de bout en bout le 2026-12-26, sur cet objet, dans une copie à part : relecture dans Firefox (réponses, paires,
 peinture, coupure du serveur, reprise, validation), `finaliser` en d8 (1 min 34 s), puis `notation.noter` sur six poses. Une
 sortie constante obtient 0 d'ARI et 0,5 aux paires.
+
+### `minotaur` (Bonn), proposition du 2026-12-26
+
+Une statuette de 10 cm, hors de MARTINE (`docs/autres-jeux.md`). Dossier `bonn2011/minotaur/verite/annotation/claude/`, refait par
+`python -m donnees.proposition_minotaur`. **À relire, pas encore une vérité.**
+
+```
+uv run python -m donnees relire minotaur --jeu bonn2011
+```
+
+- Trois matières sûres : la couche verte qui recouvre le métal, le bronze mis à nu par l'usure, le marbre du socle. 15 zones, dont 10
+  incertaines qui font 15 % de la surface, surtout l'intérieur creux de la tête. 35 paires.
+- La limite entre le bronze et la couche est une usure en dégradé : elle est tracée par la couleur du reflet et celle du fond, et
+  devient une zone incertaine là où les deux mesures hésitent.
+- Deux annotateurs indépendants (des agents) s'accordent sur 99,8 % de la surface que chacun juge sûre. Trois zones d'abord proposées
+  comme sûres sont devenues incertaines, parce qu'ils en doutaient tous les deux.
+- Intérêt pour P1 : une même couche du vert vif au noir, une même pierre blanche, noire et brune, et le reflet du bronze dans le
+  marbre. Mais la couleur y suit en partie la matière.
 
 ## But
 

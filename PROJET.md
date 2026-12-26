@@ -102,6 +102,8 @@ Précisions des encadrants du 2026-12-12 :
   couvercle de `moka_pot`. Comme ce cas est difficile, une seconde note, où les finitions comptent à part, accompagne
   toujours la note principale (« Évaluation »). De même, un tissu dont le motif de tissage change reste un seul matériau.
   Deux tissus différents restent deux matériaux.
+- **Une matière reste la même quel que soit son état** : sale, rayée, usée ou ternie (choix d'un membre du groupe du
+  2026-12-26). Une salissure prend la matière qu'elle couvre.
 - **L'écart minimal entre deux matériaux** (de combien deux brillances doivent différer pour faire deux matériaux)
   n'est pas fixé. Il est à mesurer : on cherche le plus petit écart que les données permettent de séparer
   correctement (Q15, point ouvert).
