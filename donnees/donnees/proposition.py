@@ -45,6 +45,29 @@ def remplir(texte, valeurs):
     return re.sub(r"@([A-Z][\w:]*)@", lambda m: valeurs[m[1]], texte)
 
 
+def nombre(x, chiffres=2):
+    return f"{x:.{chiffres}f}".replace(".", ",")
+
+
+def couleurs(surface, zone, liste, reflet, fond):
+    """Chiffres cités par les textes. `R:zone` : couleur médiane du reflet. `M:zone` : part de la zone où il se mesure. `F:zone` : couleur
+    loin du reflet. `P:zone` : part de la surface. `INCERTAIN` : part des zones incertaines. Rouge et bleu pour un vert de 1."""
+    valeurs, aire = {}, surface.aire
+    for z in liste:
+        ici = zone == z["id"]
+        valeurs[f"P:{z['nom']}"] = nombre(100 * aire[ici].sum() / aire.sum(), 1)
+        for lettre, rvb in (("R", reflet), ("F", fond)):
+            ok = ici & ~np.isnan(rvb[:, 1])
+            if ok.sum() > 50:
+                rouge, bleu = (np.median(rvb[ok, c] / np.maximum(rvb[ok, 1], 1e-9)) for c in (0, 2))
+                valeurs[f"{lettre}:{z['nom']}"] = f"{nombre(rouge)} et {nombre(bleu)}"
+                if lettre == "R":
+                    valeurs[f"M:{z['nom']}"] = nombre(100 * aire[ok].sum() / aire[ici].sum(), 0)
+    incertaines = [z["id"] for z in liste if z["statut"] == "incertain"]
+    valeurs["INCERTAIN"] = nombre(100 * aire[np.isin(zone, incertaines)].sum() / aire.sum(), 0)
+    return valeurs
+
+
 def taches(surface, genre, voisines=9):
     """Numéro de la tache d'un seul tenant à laquelle appartient chaque cellule : même `genre`, de proche en proche.
 

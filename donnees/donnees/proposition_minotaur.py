@@ -371,23 +371,13 @@ qui ne prouve pas qu'il n'y ait qu'un métal. Un annotateur sépare le métal ja
 
 
 def chiffres(surface, zone, m):
-    """Ce que citent les textes : couleur médiane du reflet de chaque zone et part de la zone où elle se mesure."""
-    francais = lambda x, n=2: f"{x:.{n}f}".replace(".", ",")
-    aire, valeurs = surface.aire, {}
-    vu = ~np.isnan(m["reflet"][:, 0])
-    for nom, numero in NUMERO.items():
-        ici = zone == numero
-        ok = ici & vu
-        if ok.sum() > 50:
-            rouge, bleu = (np.median(m["reflet"][ok, c] / m["reflet"][ok, 1]) for c in (0, 2))
-            valeurs[f"R:{nom}"] = f"{francais(rouge)} et {francais(bleu)}"
-            valeurs[f"M:{nom}"] = francais(100 * aire[ok].sum() / aire[ici].sum(), 0)
-    incertaines = [z["id"] for z in ZONES if z["statut"] == "incertain"]
-    valeurs["INCERTAIN"] = francais(100 * aire[np.isin(zone, incertaines)].sum() / aire.sum(), 0)
-    creux = [NUMERO["interieur_du_creux"], NUMERO["fond_du_creux"]]
-    valeurs["CREUX"] = francais(100 * aire[np.isin(zone, creux)].sum() / aire.sum(), 0)
-    metal = vu & np.isin(zone, [NUMERO["bronze"], NUMERO["metal_jaune"]])
-    valeurs["ETENDUE"] = " à ".join(francais(x) for x in np.percentile(m["reflet"][metal, 0] / m["reflet"][metal, 1], [2, 98]))
+    """Ce que citent les textes : les couleurs communes à toutes les propositions, le creux de la tête, l'étendue du métal nu."""
+    valeurs = proposition.couleurs(surface, zone, ZONES, m["reflet"], m["fond"])
+    creux = np.isin(zone, [NUMERO["interieur_du_creux"], NUMERO["fond_du_creux"]])
+    valeurs["CREUX"] = proposition.nombre(100 * surface.aire[creux].sum() / surface.aire.sum(), 0)
+    metal = ~np.isnan(m["reflet"][:, 0]) & np.isin(zone, [NUMERO["bronze"], NUMERO["metal_jaune"]])
+    bornes = np.percentile(m["reflet"][metal, 0] / m["reflet"][metal, 1], [2, 98])
+    valeurs["ETENDUE"] = " à ".join(proposition.nombre(x) for x in bornes)
     return valeurs
 
 
