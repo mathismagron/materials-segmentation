@@ -77,7 +77,8 @@ def tracer(a):
         niveaux.append((nom, tuple(map(int, spp.split(","))), int(reste[0]) if reste and reste[0] else 3, reste[1] if len(reste) > 1 else ""))
     fichiers = sorted((a.dossier / "scenes").glob("*.pt"))[: a.n]
     base = T.tracer_net
-    ref_nom = niveaux[0][0]
+    cibles = a.dossier / "cibles"  # le contraste de la référence, gardé pour les essais suivants
+    cibles.mkdir(exist_ok=True)
     for rang, f in enumerate([fichiers[0], *fichiers]):  # la première passe, jetée, compile les noyaux
         n = int(f.stem)
         x = torch.load(f, weights_only=False)
@@ -108,7 +109,7 @@ def tracer(a):
                 h, loin = passe_haut(lot)
                 niveau = float(loin[loin > 0].mean())
                 h = h / niveau
-                if nom == ref_nom:
+                if nom == "ref":
                     ref.append(h)
                 # Contraste fin par cellule, et part de métal de sa matière
                 c = (h.abs() / (loin / niveau + 0.05)).clamp(max=2).mean(1).flatten(1)[:, lot.px].T
@@ -126,14 +127,20 @@ def tracer(a):
                 continue
             break
         T.tracer_net = base
-        if len(ref) < 2 or rang == 0:
+        if rang == 0 or not bilan:
             continue
         # Gain de contraste : projection sur la référence, débarrassée de son bruit par le produit de ses deux graines
-        cible, denom = (ref[0] + ref[1]) / 2, (ref[0] * ref[1]).sum((1, 2, 3)).clamp_min(1e-12)
+        if ref:
+            cible, denom = (ref[0] + ref[1]) / 2, (ref[0] * ref[1]).sum((1, 2, 3)).clamp_min(1e-12)
+            torch.save({"cible": cible.half(), "denom": denom}, cibles / f"{n}.pt")
+        else:
+            x = torch.load(cibles / f"{n}.pt", map_location="cuda", weights_only=False)
+            cible, denom = x["cible"].float(), x["denom"]
         sortie = {k: {"trace": v["trace"], "tout": v["tout"], "gain": ((v["h"] * cible).sum((1, 2, 3)) / denom).tolist(), "rms": ((v["h"] ** 2).sum((1, 2, 3)) / denom).sqrt().tolist()}
                   for k, v in bilan.items()}
-        for g in "ab":  # la référence ne se projette pas sur elle-même : son gain vaut 1, son rapport quadratique montre son propre grain
-            sortie[f"{ref_nom}_{g}"]["gain"] = [1.0] * 3
+        for k in ("ref_a", "ref_b"):  # la référence ne se projette pas sur elle-même : son gain vaut 1, son rapport quadratique montre son propre grain
+            if k in sortie:
+                sortie[k]["gain"] = [1.0] * 3
         j = a.dossier / "temps.jsonl"
         with open(j, "a") as h_:
             h_.write(json.dumps({"n": n, "famille": desc["famille"], "niveaux": sortie}) + "\n")
@@ -195,11 +202,15 @@ def _mesures(d):
 
 
 def bilan(a):
-    T = [json.loads(l) for l in (a.dossier / "temps.jsonl").read_text().splitlines()]
-    T = {t["n"]: t for t in T}
+    T = {}
+    for l in (a.dossier / "temps.jsonl").read_text().splitlines():  # plusieurs passes s'ajoutent
+        t = json.loads(l)
+        T.setdefault(t["n"], {"niveaux": {}})["niveaux"].update(t["niveaux"])
     niveaux = list(dict.fromkeys(k.rsplit("_", 1)[0] for t in T.values() for k in t["niveaux"]))
-    ref = niveaux[0]
-    noms = sorted(n for n in T if all((a.dossier / "cartes" / f"{v}_{g}" / f"{n}_0.npz").exists() for v in niveaux for g in "ab"))
+    if a.seulement:
+        niveaux = ["ref", *(v for v in a.seulement.split(",") if v != "ref")]
+    ref = "ref"
+    noms = sorted(n for n in T if all((a.dossier / "cartes" / f"{v}_{g}" / f"{n}_0.npz").exists() and f"{v}_{g}" in T[n]["niveaux"] for v in niveaux for g in "ab"))
     carte = lambda v, g, n: np.load(a.dossier / "cartes" / f"{v}_{g}" / f"{n}_0.npz")
     brut = {}
 
