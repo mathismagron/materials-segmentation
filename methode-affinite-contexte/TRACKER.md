@@ -46,6 +46,8 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 - [ ] S12. Pourquoi les réseaux à couches globales et à tuiles (M3, L2, F1, R1, R2) lisent-ils `moka_pot` moins bien que t13 ? En grande partie à cause d'elles : la même recette sans tuiles ni couches globales est bien plus stable d'une pose à l'autre (accord de 0,65 à 0,73 contre 0,36, t13 0,85), et
   sépare la poignée à six poses sur sept au lieu de quatre (E074). Ni la couleur, ni le blanc des reflets, ni les gains du dôme ne l'expliquent (E063, E066, cycle 5). Une partition commune à sept poses le répare aussi (E069). Reste la pose 60.
 - [ ] S13. Deux récipients identiques, une matière puis deux : pourquoi plus de la moitié des paires sont-elles ratées, même vues à l'entraînement (E062) ?
+- [x] S14. Un simulateur rapide peut-il remplacer Blender ? Oui pour fabriquer les mesures et pour entraîner (E078, E084). Non pour le verre épais et les reliefs qui déplacent la surface.
+- [ ] S15. Pourquoi les cartes de `moka_pot` et de `sneakers` changent-elles d'une pose à l'autre, même avec N et N2 (accord de 0,31 à 0,58) ?
 - [x] S5. Les LED de MARTINE s'écartent-elles de leur calibration ? **Réponse changée le 2026-12-25** : oui, sur les objets. Les LED du bas y donnent 8 à 15 % de
   moins que leur calibration, avec le même motif sur `rock`, `lego` et `sneakers`, stable d'une pose à l'autre (E063). Sur la sphère mate, l'écart reste de 1 %, car la
   calibration vient d'elle. Le corriger n'améliore aucune lecture.
@@ -75,6 +77,10 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 | 2026-12-25 | `moka_pot` et `sneakers` se jugent sur les cartes, jamais au score | Demande du propriétaire du projet (E073). Les nervures du couvercle sont peut-être une autre matière |
 | 2026-12-25 | Version finale de la mission : moyenne de R1 et R2, lecture `cadres`, décalage 1,0, photos par reflets | Règle du second amendement d'E068. Meilleure sur les objets neufs, pas d'avance sur la validation ni sur le banc |
 | 2026-12-25 | Pour de vraies photos, version conseillée : t13 en lecture E045, photos par reflets | E073. Le meilleur accord entre poses, sans annotation. Au groupe de confirmer |
+| 2026-12-26 | Les scènes d'entraînement viennent du nouveau simulateur (`labo/sim2/`). Blender ne sert plus qu'à le contrôler | E078, E082, E084. Mêmes cartes que sur Blender, 6,6 fois plus vite, et deux réseaux nourris par lui seul valent ceux nourris par Blender |
+| 2026-12-26 | Règle de vérité : une matière est une substance. Métal, bois, cuir, pierre et céramique gardent leur étiquette sous toutes leurs finitions, et deux métaux ne se séparent que par la teinte de leur reflet | Consigne du propriétaire, et `moka_pot` : le même aluminium renvoie de 0,38 à 0,98 (E079, E081) |
+| 2026-12-26 | Garder les recettes des scènes, pas les scènes | E082 : 0,8 Ko contre 26 Mo compressés, et 20 scènes sur 20 refaites à l'identique |
+| 2026-12-26 | Version conseillée pour la suite : moyenne de N et N2, décalage 0, lecture `cadres`. Remplace celles du 2026-12-25, sauf pour `moka_pot` où t13 reste plus propre | E084. Choix fait après lecture, à confirmer sur de vrais objets annotés |
 
 ## Expériences
 
@@ -2406,7 +2412,7 @@ Chacun a travaillé 35 minutes sur le code et la machine, sans voir l'avis des a
 - **Le décalage ne compte presque plus** pour N (0,911, 0,911, 0,911, 0,920). Il tranche plus nettement que les autres.
 - **Réserves** : une seule graine, 32 % de pas de plus que V, et 0,018 seulement de mieux que V sans `d02` ni `d12`. `d12` a une vérité écrite avant la règle des finitions.
 - **Vraies photos, regardées** (`figures/sim2_vrais.jpg`), chaque réseau à son décalage. `sneakers` et `lego` sont lus une seule fois, sans que rien n'ait été réglé dessus :
-  - **`sneakers`** : t13, V et R1 n'y voient presque qu'une matière. **N sépare les lacets, la toile, le bout, la semelle, la doublure noire et la languette** aux quatre poses regardées. Les limites suivent les pièces, pas les couleurs. Il en trouve 7,4 en moyenne, l'annotation en compte 16. C'est la première fois qu'un de nos réseaux
+  - **`sneakers`** : t13, V et R1 n'y voient presque qu'une matière. **N sépare la toile, les renforts autour des lacets, la bande lisse de la languette, la semelle et la doublure noire** aux quatre poses regardées. Les limites suivent les pièces, pas les couleurs. Les lacets eux-mêmes restent avec la toile qu'ils recouvrent. Il en trouve 7,4 en moyenne, l'annotation en compte 16. C'est la première fois qu'un de nos réseaux
     découpe la chaussure
   - **`lego`** : N garde toutes les briques opaques ensemble et isole les vitres transparentes, avec moins d'erreurs que t13 et V
   - **`moka_pot`** : N sépare la poignée et le bouton à six poses sur sept, V et R1 à deux. Mais il coupe l'aluminium en deux ou trois finitions (nervures, corps rugueux, couvercle), et range le couvercle sombre avec le plastique noir à trois poses (0, 50, 60). t13 reste le plus propre sur cet objet
@@ -2428,6 +2434,28 @@ Chacun a travaillé 35 minutes sur le code et la machine, sans voir l'avis des a
 - **Le gain est confirmé si** N2 dépasse aussi V de 0,02 sur `dev2`, avec un écart positif sans `d02`.
 - **Hypothèse sur `moka_pot`** : un même aluminium brillant ici et sombre là existe maintenant dans les scènes. N2 devrait ranger moins de panneaux avec le plastique noir. Jugé à l'œil sur les sept poses, sans score.
 
+**Résultat de N2, 2026-12-26 à 15:26** (décalage de la règle : 1,0). Même tableau, même lecture.
+
+  | | V | R1 | R1 et R2 | N | **N2** | N et N2 ensemble |
+  |---|---|---|---|---|---|---|
+  | `dev2`, décalage de la règle | 0,857 | 0,890 | 0,902 | 0,911 | **0,874** | 0,915 |
+  | `dev2`, décalage de 1,5 pour tous | 0,857 | 0,890 | 0,902 | 0,920 | **0,900** | 0,926 |
+  | `dev2` sans la théière `d02`, décalage de la règle | 0,878 | 0,880 | 0,893 | 0,915 | **0,908** | 0,930 |
+  | nombre de matières juste | 0,39 | 0,48 | 0,49 | 0,50 | **0,57** | 0,45 |
+  | 95 lectures de contrôle | 0,713 | 0,750 | 0,752 | 0,808 | **0,797** | 0,837 |
+
+- **Le gain n'est pas confirmé au sens du critère** : N2 dépasse V de 0,017 pour 0,02 demandés (de -0,022 à +0,061). L'écart sans `d02` est positif (0,029). Toute la différence entre N et N2 vient de cette théière, que N2 réunit à quatre poses sur huit et N à une. Sur les onze autres objets, les deux graines sont à 0,007 l'une de l'autre.
+- **Ce qu'on peut dire** : sans une image de Blender, les deux graines valent au moins V et, sans la théière, au moins R1 et R2. **Le nouveau simulateur remplace donc Blender à l'entraînement, sans qu'un avantage sur Blender soit établi.**
+- **L'hypothèse sur `moka_pot` est confirmée à l'œil** (sept poses). Avec la règle corrigée, N2 ne coupe plus l'aluminium en finitions à six poses sur sept, et ne range presque plus de panneaux avec le plastique noir (un peu à la pose 30). La poignée est séparée à cinq poses, réunie au corps aux poses 10 et 60. La graine change aussi, donc la cause n'est
+  pas prouvée.
+- **`sneakers`** : N2 découpe aux poses 0, 20, 30, 40 et 60, moins finement que N (4 matières en moyenne contre 7,4), et presque pas aux poses 10 et 50.
+- **La moyenne de N et N2**, lue après coup et sans critère, donne la meilleure note sur `dev2` et sur les scènes de contrôle, et les 26 lectures de contrôle à une seule matière justes. Sur les vraies photos, elle laisse `rock` et les sphères entiers (15 sur 15), découpe `sneakers` aux sept poses (8 matières), et sépare
+  la poignée de `moka_pot` à six poses sur sept, avec un liseré sur les nervures. Accord entre poses : `moka_pot` 0,58 (t13 0,83), `sneakers` 0,41, `lego` 0,66. À la pose 60, elle coupe encore `lego` en plaques, à tort.
+- **Conclusion** : version conseillée pour la suite, la moyenne de N et N2 au décalage 0 (`simulateur-e076/poids/` sur le dépôt de données). t13 garde l'avantage sur la seule `moka_pot`. À confirmer sur de vrais objets annotés, que personne n'a encore.
+- **Commandes** : `labo.sim2.produire` (graines 1000 à 1999, puis 2000 à 2999, `--refs 4`, `OMP_NUM_THREADS=1`), `labo.apprendre` avec `--depart t13.pt --globales 8 --pas_total 18500 --lot 12 --lr 3e-4 --chauffe 500 --p_recolore 0.25 --p_aveugle 0.12 --teinte --blanc 0.12 --sobre --plan 0.2,0.45,0.2,0.15 --photo 0.7 --part_trace 1.0`,
+  graines 41 et 42, puis `labo.gpu --lecture cadres --garder` et `labo.noter_lot2`. N : 2 h 40 sur une carte partagée. N2 : 2 h 19 sur une carte presque libre, 11 minutes sous la consigne de 2 h 30.
+
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible
@@ -2442,6 +2470,11 @@ Chacun a travaillé 35 minutes sur le code et la machine, sans voir l'avis des a
   Les objets de calibration le montrent sans regarder le banc : le décalage monte.
 - L'empreinte des poids a changé de définition au commit `c1c48de` : hachage du fichier entier avant, des seuls poids
   ensuite. `f1ed1c853fb6` (`resultats/final.json`) et `df4a2412a1c1` désignent tous deux t09.
+
+- **Vérifier qu'un moteur de rendu ne garde rien d'une scène à l'autre** (E077), en refaisant une scène dans un processus neuf.
+- **Mesurer la fidélité et la vitesse avec les mêmes réglages** (E078, E081). Un relecteur neuf a vu que ce n'était pas le cas.
+- **Une matière se définit avant les scènes, et la règle se vérifie sur les scènes sorties**, pas seulement sur la fonction (E081).
+- Un entraînement et une mesure sur la même carte se volent la mémoire : deux scènes sur 200 perdues ainsi. Le programme note l'échec et continue.
 
 ## Bilan face aux critères
 
@@ -2513,18 +2546,28 @@ de GPU permis.
 Partage approximatif du temps de GPU : entraînements 65 % (dont 1 h 30 pour les deux méthodes différentes et 45 minutes pour leur témoin), rendus Blender 25 %, lectures 10 %. Les recettes de la famille « tracé et cadres » (M3 à Lb) ont pris environ la moitié du temps, au-dessus des 30 % permis par famille : c'est le prix de deux
 graines, d'un témoin et d'une réplique.
 
+### Mission du 2026-12-26 : le simulateur
+
+| Poste | Dépense |
+|---|---|
+| OVHcloud, une L40S 90 Go (`l40s-90`, GRA11), à l'heure | **13,95 € HT** pour 9,97 heures, 40 € permis [calculé sur la durée, facture non lue] |
+| Modal | 0 |
+
+Partage approximatif : entraînements 50 %, mise au point et mesures du moteur 30 %, production de scènes 10 %, lectures 10 %. Machine créée à 05:39, supprimée à 15:38, absence vérifiée par l'API, sans volume, image ni adresse restante. Deux gardes automatiques étaient actives et n'ont pas servi. Les deux identifiants temporaires de la mission sont
+révoqués. Ceux de la mission précédente (`e047-*`) existent encore et expirent seuls le 2026-12-31.
+
 ## Prochaines étapes
 
-Écrites le 2026-12-26, en fin de mission GPU. Elles remplacent les précédentes.
+Écrites le 2026-12-26, à la fin de la mission sur le simulateur. Elles remplacent les précédentes. Les points encore ouverts de celles-ci sont repris en fin de liste.
 
-1. **Au groupe de choisir la version d'usage** : la version finale pour des objets de synthèse variés, t13 en lecture E045 pour de vraies photos (E070, E073).
-2. **Trancher les nervures de `moka_pot` sur l'objet**, corriger l'annotation, et annoter deux ou trois vrais objets de plus.
-3. **Séparer les ingrédients de la recette**, en partant de Tl (E074), qui garde le gain de `dev2` sans tuiles et lit mieux les vraies photos : une seconde graine de Tl, puis le même entraînement sans lancer de rayons, mais avec tuiles et plusieurs vues, sur deux graines. Le simulateur doit d'abord savoir rendre une grille plus grande que 176 cellules.
-4. **Un meilleur juge** : 300 scènes de contrôle dont la vérité est lisible (18 des 88 actuelles ne le sont pas), les paires de récipients, et un score par objet.
-5. **Caler le niveau de coupe sur des scènes réalistes** réservées à cela. Au décalage 0, la version finale gagnerait 0,06 sur la validation.
-6. **Comprendre `s11` et `s09`** : la recette R les perd à chaque graine, M3 et L2 non.
-7. **E056**, le réseau spécialisé sur la géométrie des objets à lire : les scènes ont été rendues, l'entraînement n'a pas été lancé, faute de temps avant le gel.
-8. **Socle**, par une demande de fusion séparée : la ligne de cette méthode dans `PROJET.md`, `dev2-affinite` dans `docs/donnees-partagees.md` et dans le paquet `donnees/`, l'axe du support, les gains et le blanc de MARTINE dans `docs/martine.md`.
+1. **Annoter deux ou trois vrais objets** (`minotaur`, `buddha`, puis `sneakers`). C'est ce qui manque le plus : N et N2 découpent enfin `sneakers`, et personne ne peut dire à quel point c'est juste.
+2. **Beaucoup plus de scènes.** N a relu 55 fois chacune de ses 1 000 scènes. Fabriquer 10 000 à 30 000 scènes sur Vulcan (3 h 30 à 10 h 30 d'une L40S, `cluster/simulateur_vulcan.sbatch`), puis entraîner trois graines plus longtemps. Critère proposé : gagner 0,02 sur `dev2` face à la moyenne de N et N2, et de vraies cartes plus stables d'une pose à l'autre.
+3. **Rendre les cartes stables d'une pose à l'autre** : une seule partition pour toute la surface (`labo/surface.py`, E069) avec N et N2, et des lots où la même scène est lue depuis plusieurs poses.
+4. **Rapprocher encore la loi du réel** (E083) : métaux coulés tachés, lumière qui rebondit dans les tissus blancs, teintes de reflet. Mesurer à nouveau la couverture, sur d'autres objets que `moka_pot` et `rock`.
+5. **Faire valider la règle de vérité** par le propriétaire du projet : deux plastiques, l'un poli et l'autre mat, comptent pour deux matières. Deux métaux gris n'en font qu'une.
+6. **Compléter le moteur** : verre épais qui dévie la lumière, relief qui déplace vraiment la surface, feuilles.
+7. **Socle**, par une demande de fusion séparée : la ligne de cette méthode dans `PROJET.md`, `dev2-affinite` dans `docs/donnees-partagees.md` et dans `donnees/`, l'axe du support, les gains et le blanc de MARTINE dans `docs/martine.md`, et le piège de `use_persistent_data` dans `docs/generation-blender.md`, qui le recommande sans réserve.
+8. **Repris de la liste d'avant** : trancher les nervures de `moka_pot` sur l'objet, un meilleur juge que S_synth, caler le niveau de coupe sur des scènes réalistes réservées à cela, comprendre `s11` et `s09`.
 
 ## Bibliographie
 
@@ -2590,3 +2633,5 @@ Mission GPU du 2026-12-24, lus en résumé ou en extraits, sauf mention :
 - **2026-12-24** (branche `exp/E038-sans-gpu`) : mission sans GPU, fiches E038 à E046. Essais de lecture et de décision sur le PC, second verdict gelé écrit par un agent dédié.
 - **2026-12-24 et 2026-12-25** (branche `exp/E047-gpu`) : mission GPU, fiches E045 à E075. Correction de l'axe du support, lot `dev2` (12 scènes, 24 poses), usine de 3 948 scènes tracées, réseau à plusieurs cadres, sept entraînements longs et une réplique, deux méthodes différentes, partition de surface, accord entre
   poses. Six cycles d'agents, quatre contrôles par des agents neufs, qui ont corrigé plusieurs de mes conclusions (E048, E055, E061, E062, E068). Validation et verdict gelé 2 notés une fois. Reste : les prochaines étapes ci-dessus.
+- **2026-12-26** (branche `exp/E076-simulateur`) : mission de nuit sur le simulateur, fiches E076 à E084, résumé dans `SIMULATEUR.md`. Quarante scènes jumelles, fuite de Blender trouvée et corrigée, traceur sur GPU aux seuls points utiles, extraction refaite sur GPU, épreuve sur de vraies photos, usine de 16 familles de scènes, deux lots de
+  1 000 scènes, deux réseaux de 2 h 20 à 2 h 40. Quatre critiques par des agents neufs, dont le dernier a trouvé une règle de vérité fausse. Objectifs 2, 3 et 5 atteints, 1 et 4 en partie. 13,95 € HT. Reste : les prochaines étapes ci-dessus, et la fusion, non faite.

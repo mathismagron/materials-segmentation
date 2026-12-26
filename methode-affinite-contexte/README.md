@@ -13,6 +13,11 @@ suivi et les expériences dans [`TRACKER.md`](TRACKER.md).
 Au 2026-12-26 : piste en cours, non validée. Une mission de recherche sur une carte L40S louée (24 et 25 décembre, fiches E045 à E075) a refait la lecture, l'architecture et les données d'entraînement. Résumé dans [`BILAN.md`](BILAN.md), détail dans le [suivi](TRACKER.md), faits utiles aux autres méthodes dans
 [`DECOUVERTES.md`](DECOUVERTES.md).
 
+**Nouveau simulateur, 2026-12-26** (fiches E076 à E084, résumé dans [`SIMULATEUR.md`](SIMULATEUR.md)). Un traceur sur carte graphique remplace Blender pour fabriquer les scènes d'entraînement, 6,6 fois plus vite, avec 16 familles de scènes, 105 familles de reliefs et d'états, 476 vraies textures et des chaussures.
+Deux réseaux entraînés sur ses seules scènes, N et N2, font 0,911 et 0,874 sur `dev2` (96 poses, décalage de la règle, photos ordinaires), et 0,915 ensemble, contre 0,857 pour l'ancien simulateur seul et 0,902 pour R1 et R2. Ils commencent à découper `sneakers`, où tous les autres ne voyaient presque qu'une matière. L'avantage n'est pas encore
+établi : le second réseau manque de peu le seuil fixé d'avance, et aucune annotation sûre ne juge les vraies photos. **Version conseillée pour la suite : la moyenne de N et N2** (`--poids N.pt,N2.pt --lecture cadres`, décalage 0, poids dans `simulateur-e076/poids/` sur le dépôt de données), sauf pour `moka_pot`, où t13 reste plus propre. Le tableau
+ci-dessous date de la mission d'avant.
+
 | Juge | version d'avant (t13, une taille) | **t13, trois tailles** (E045) | **version finale** (R1 et R2) |
 |---|---|---|---|
 | Objets neufs, `dev2`, 96 poses de 12 objets | pas lu | 0,803 | **0,932** |
@@ -71,6 +76,14 @@ La version finale de la mission GPU ajoute trois étages, dans `labo/` :
 - **des scènes rendues par Cycles** (`labo/trace/`) : mêmes formes et mêmes matières que le simulateur, vrais modèles 3D, une image par LED, puis la vraie extraction
 - **un réseau à plusieurs cadres** (`labo/multi.py`) : l'objet entier et des tuiles à pleine résolution passent ensemble dans le transformeur, reliés par leur place en 3D. Entraînement par `labo/apprendre.py`
 - **la lecture** (`labo/refs.py`, `labo/gpu.py`) : huit photos, choisies par leurs reflets (`labo/photos.py`), moyenne des log-cotes de deux réseaux, puis la même décision en deux temps
+
+Le nouveau simulateur est dans `labo/sim2/` : `traceur.py` (la lumière), `mesurer.py` (l'extraction sur la carte), `matieres.py` (la règle de vérité), `usine.py` (les scènes), `produire.py` (les lots). Il lui faut une carte NVIDIA et le groupe de dépendances `simulateur` :
+
+```bash
+uv sync --group simulateur
+python -m labo.sim2.produire ~/s/lot --graines 3000-3099 --refs 4 --coeurs 12     # OMP_NUM_THREADS=1
+python -m labo.apprendre runs/<nom> --depart t13.pt --globales 8 --pas_total 18500 --lot 12 --chauffe 500 --p_recolore 0.25 --p_aveugle 0.12 --teinte --blanc 0.12 --sobre --plan 0.2,0.45,0.2,0.15 --traces ~/s/lot/rasters --part_trace 1.0
+```
 
 ## Installation et commandes
 

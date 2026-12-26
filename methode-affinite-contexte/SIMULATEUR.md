@@ -6,6 +6,7 @@ Lisible sans avoir rien suivi. Mission du 2026-12-26, fiches E076 à E084 de [`T
 
 Nous avons remplacé l'ancien simulateur par un vrai lancer de rayons sur carte graphique, et construit une usine à scènes autour.
 
+- **Il peut remplacer Blender pour l'entraînement.** Deux réseaux nourris par lui seul valent ceux nourris par Blender, et commencent à découper `sneakers`, ce qu'aucun ne faisait.
 - **Ses mesures valent celles de Blender.** Sur 15 scènes de contrôle, le réseau dessine les mêmes cartes sur notre scène que sur celle de Blender, aussi bien que si on refaisait le rendu Blender avec un autre tirage du hasard.
 - **Il est 6,6 fois plus rapide** que la chaîne Blender sur les mêmes scènes, mesures comprises. En production, avec plus de vues, 2 900 scènes par heure.
 - **Il est beaucoup plus varié** : 16 familles de scènes, 72 matières, 105 familles de reliefs et d'états fabriqués, 476 vraies textures libres, des chaussures.
@@ -149,11 +150,41 @@ Rien ne dépend d'un chemin fixe : `SIM2` et `TEXTURES` donnent les dossiers. Su
 
 ## Le nouveau réseau
 
-@@RESEAU@@
+Deux réseaux ont été entraînés 2 h 40 et 2 h 19 sur les seules scènes du nouveau simulateur, 1 000 chacun, sans une image de Blender ni de l'ancien simulateur. N2 diffère de N par le tirage au sort, par le lot, et par la règle corrigée des métaux.
+
+| Accord avec la vérité, 1 est parfait | 12 objets de synthèse jamais vus | les mêmes sans la théière | nombre de matières juste |
+|---|---|---|---|
+| t13, le point de départ | 0,822 | 0,829 | 49 % |
+| V, ancien simulateur seul | 0,857 | 0,878 | 39 % |
+| R1 et R2 ensemble, avec 3 948 scènes de Blender | 0,902 | 0,893 | 49 % |
+| **N**, nouveau simulateur seul | 0,911 | 0,915 | 50 % |
+| **N2**, nouveau simulateur seul | 0,874 | 0,908 | 57 % |
+| **N et N2 ensemble** | **0,915** | **0,930** | 45 % |
+
+**Ce que cela prouve, et ce que cela ne prouve pas.**
+
+- Le nouveau simulateur suffit à entraîner un réseau aussi bon que ceux nourris par Blender.
+- Un avantage sur l'ancien simulateur est probable, pas établi. N le dépasse de 0,054, au-dessus du seuil de 0,02 fixé d'avance. N2 de 0,017, juste en dessous. Une seule théière, que chaque réseau coupe ou réunit au hasard, fait toute la différence entre les deux.
+- La moyenne des deux n'était pas prévue au départ. Elle est donnée après coup.
+
+![Vraies photos](figures/sim2_vrais.jpg)
+
+*De vraies photos. `sneakers` et `lego` n'ont servi à rien régler. Une couleur est une matière trouvée.*
+
+- **`sneakers`** : les réseaux d'avant n'y voyaient presque qu'une matière. N, et les deux ensemble, y séparent la toile, les renforts autour des lacets, la bande lisse de la languette, la semelle et la doublure. Les lacets restent avec la toile. C'est la première fois qu'un de nos réseaux découpe cette chaussure. Personne ne peut encore dire à quel point c'est juste, faute d'annotation sûre.
+- **`lego`** : un seul plastique en vingt couleurs et des vitres, à presque toutes les poses.
+- **`moka_pot`** : la poignée noire se sépare enfin de l'aluminium, à cinq ou six poses sur sept, contre deux pour V et R1. La règle corrigée semble avoir servi : N2 ne coupe presque plus l'aluminium. t13 reste le plus stable sur cet objet.
+- **Le défaut qui reste** : les cartes changent beaucoup d'une pose à l'autre.
 
 ## La suite proposée
 
-@@SUITE@@
+Pour le but de départ, segmenter seul un objet réel :
+
+1. **Annoter deux ou trois vrais objets**, dont `sneakers`. Sans cela, plus aucun progrès sur le réel ne peut être mesuré.
+2. **Fabriquer 10 000 à 30 000 scènes sur Vulcan** (3 h 30 à 10 h 30 d'une carte) et entraîner trois réseaux plus longtemps. Nos deux réseaux ont relu 55 fois les mêmes 1 000 scènes : c'est le frein le plus probable.
+3. **Une seule carte par objet**, en réunissant les poses, puisque les cartes changent encore d'une vue à l'autre.
+4. **Rapprocher encore les scènes du réel** : métaux tachés, lumière dans les tissus blancs, teinte des reflets.
+5. **Valider la règle** : un plastique poli et un plastique mat comptent pour deux matières, deux métaux gris pour une seule. Est-ce bien ce que veut le groupe ?
 
 ## Sources et licences
 
@@ -166,4 +197,4 @@ Rien ne dépend d'un chemin fixe : `SIM2` et `TEXTURES` donnent les dossiers. Su
 
 ## Coût
 
-@@COUT@@
+13,95 € HT sur 40 permis : une L40S d'OVHcloud pendant 9,97 heures, calculé sur la durée. Rien sur Modal. La machine est supprimée, vérifié par l'API.
