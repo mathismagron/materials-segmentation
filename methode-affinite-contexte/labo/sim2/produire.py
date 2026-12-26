@@ -235,8 +235,11 @@ def principal(a):
             noter(j)
             if bons % 20 == 0 or i + 1 == len(a_faire):
                 T.dr.flush_malloc_cache()
+                reserve = torch.cuda.memory_reserved() / 2**30
+                torch.cuda.empty_cache()  # la carte se partage : on rend ce que torch garde en cache
                 e = time.time() - t0
-                print(f"{bons} scènes en {e:.0f} s, {3600 * bons / e:.0f} par heure | GPU {gpu / bons:.2f} s, usine {cpu / (i + 1):.1f} s de cœur, GPU à attendre {100 * attendu / e:.0f} %", flush=True)
+                print(f"{bons} scènes en {e:.0f} s, {3600 * bons / e:.0f} par heure | GPU {gpu / bons:.2f} s, usine {cpu / (i + 1):.1f} s de cœur, GPU à attendre {100 * attendu / e:.0f} %"
+                      f" | torch {reserve:.1f} Go puis {torch.cuda.memory_reserved() / 2**30:.1f}", flush=True)
         noter(j, 0)
 
 
