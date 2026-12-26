@@ -17,6 +17,7 @@ if __name__ == "__main__":
     a = p.parse_args()
     from labo.sim2 import traceur as T
     from labo.sim2.mesurer import prise_de
+    from labo.sim2.stockage import lire_lecture
     from labo.sim2.produire import choisir_refs, empreinte_code, exemple
     from labo.sim2.usine import Ressources, fabriquer
 
@@ -37,7 +38,7 @@ if __name__ == "__main__":
             if d is None or not f.exists():
                 identique &= d is None and not f.exists()
                 continue
-            v = torch.load(f, weights_only=False)
+            v = lire_lecture(f)
             meme = torch.equal(v["e"], d[0]["e"]) and torch.equal(v["masque"], d[0]["masque"]) and torch.equal(v["P"], d[0]["P"])
             identique &= meme
             ecart = max(ecart, float((v["x"].float() - d[0]["x"].float()).abs().max()) if meme else np.inf)

@@ -23,6 +23,7 @@ from affinite_contexte.entrainement import VUES, creer_decor, habiller
 from affinite_contexte.maillages import Banque
 from affinite_contexte.modele import I_NORMALE, I_POSITION, I_TEINTE, Rasters, rasteriser
 from labo.mesures2 import K as K_PLUS, RETENUES, depuis_fichier
+from labo.sim2.stockage import lire_lecture
 from labo.multi import COTE, Cadre, aveugler, decouper, depuis, geo_de, perte_cadres, perte_physique, reduire_cadre, tourner_cadre
 
 CONTROLE = 90000
@@ -116,7 +117,7 @@ class Traces:
         fs = self.alea.choice(self.alea.choices(self.par_dossier, self.poids)[0] if self.poids else self.scenes)
         k = 1 if genre in ("seul", "tuiles") else min(len(fs), self.alea.randint(2, 4) if genre == "vues" else 2)
         choix = self.alea.sample(fs, k)
-        return genre, self.ex.submit(lambda: [torch.load(f, weights_only=False) for f in choix])
+        return genre, self.ex.submit(lambda: [lire_lecture(f) for f in choix])
 
     def tirer(self, dev):
         self.relire()

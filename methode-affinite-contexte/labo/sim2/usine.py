@@ -555,11 +555,14 @@ def _choisir_famille(alea, familles=FAMILLES):
 def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
     """Rend (description, tableaux). `jumeau` 0 ou 1 : pour un récipient, une seule matière, ou une autre à l'intérieur, toutes choses égales par ailleurs.
 
-    `loi` « v1 » : celle des lots d'E083 et E084, refaite à l'identique. « v2 » : vraies pièces assemblées et états qui varient dans une même pièce.
+    `loi` « v1 » : celle des lots d'E083 et E084, refaite à l'identique. « v2 » : vraies pièces assemblées, métaux à leur vrai niveau, états qui varient dans
+    une même pièce et lueur de la pièce. « v2-etats-metaux-lueur » : la même scène sans ce qui est nommé, pour mesurer ce que chacun apporte.
     `tour` : les caméras font le tour de l'objet (`cameras_tour`) au lieu de se serrer autour d'une direction. Même graine, même objet et mêmes matières."""
     alea, h, g = random.Random(f"usine {graine}"), np.random.default_rng([2076, graine]), torch.Generator().manual_seed(graine % 2**31)
     alea_f = random.Random(f"famille {graine}")
-    familles = FAMILLES_V2 if loi == "v2" else FAMILLES
+    base, *sans = loi.split("-")
+    assert base in ("v1", "v2") and set(sans) <= {"etats", "metaux", "lueur"}, loi
+    familles = FAMILLES_V2 if base == "v2" else FAMILLES
     famille = famille or _choisir_famille(alea_f, familles)
     _, theme, origine = familles[famille]
     if famille == "recipient" and jumeau is None:
@@ -675,16 +678,12 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
     presents, m.mat = np.unique(m.mat, return_inverse=True)
     trou = roles is not None and mats[int(presents[-1])] is None  # perforations : ni matière ni étiquette
     mats = [mats[k] for k in presents]
-    if loi == "v2":  # polis en coeur et halo (`etats.py`), tirés à part pour ne rien déplacer d'autre
+    if base == "v2":  # tiré à part, pour ne rien déplacer d'autre
         from labo.sim2 import etats as E
 
         alea_e = random.Random(f"etats {graine}")
-        for k, x in enumerate(mats):
-            if x is None or x["metal"] and x["nom"] not in M.METAUX:  # les métaux des chaussures ont leurs propres noms
-                continue
-            y, autres = E.poli(alea_e, x), [(j, z) for j, z in enumerate(mats) if z is not None and j != k]
-            if all(M.separables(*((y, z) if k > j else (z, y)), pas) for j, z in autres):
-                mats[k] = y
+        if "metaux" not in sans:
+            corriger_metaux(mats, alea_e, pas, E)
     assert not (deux := M.verifier_scene([x for x in mats if x], pas)), f"matières indiscernables {deux}"
 
     # Couleurs, sans lien avec la matière sauf une fois sur quatre
@@ -722,14 +721,14 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
     propre = alea.random() < 0.25
     etats = [M.tirer_etat(alea, x, 0.15 if propre else 0.7) if x else None for x in mats]
     lent = None
-    if loi == "v2" and not propre:  # tuiles d'état mesurées sur le réel, et variation lente dans une même pièce
+    if base == "v2" and "etats" not in sans and not propre:  # tuiles d'état mesurées sur le réel, et variation lente dans une même pièce
         for x, e in zip(mats, etats):
             if x is not None and alea_e.random() < 0.35 and (ref := E.etat(alea_e, x["sur"])) and e["masque"] != "finition":
-                e["tuile"], e["dose"] = ref, min(alea_e.uniform(0.6, 1.2), 0.4 / max(1e-3, -M.Fiches.lire(ref, "s_moyen")))
+                e["tuile"], e["dose"] = ref, min(alea_e.uniform(0.6, 1.2) * ampleur(x), 0.4 / max(1e-3, -M.Fiches.lire(ref, "s_moyen")))
                 e["masque"] = alea_e.choices(["partout", "taches", "aretes", "contact"], [0.65, 0.2, 0.05, 0.1])[0]
         if alea_e.random() < 0.8:
             lent = (alea_e, np.random.default_rng([2085, graine]))
-    geo, fiches = attributs(m, mats, etats, np.array(palette), h, alea, mode, taille, bas, g, lent)
+    geo, fiches = attributs(m, mats, etats, np.array(palette), h, alea, mode, taille, bas, g, lent, base == "v2" and "metaux" not in sans)
     imprimer(m, geo, fiches, mats, alea, taille)
     n = np.linalg.norm(m.n, axis=1)
     m.n = np.where(n[:, None] > 0.5, m.n, [0, 0, 1.0])
@@ -744,6 +743,8 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
         desc["tour"] = True
     if loi != "v1":
         desc["loi"] = loi
+        if "lueur" not in sans:  # la pièce n'est pas tout à fait noire
+            desc["lueur"] = E.lueur(random.Random(f"lueur {graine}"))
     desc["prise"] = prise_de_vue(alea, h, desc, propre)
     return desc, geo
 
@@ -815,7 +816,7 @@ def habiller_chaussure(alea, h, roles, pas, uniforme):
     return mats, affecte
 
 
-def attributs(m, mats, etats, palette, h, alea, mode, taille, bas, g, lent=None):
+def attributs(m, mats, etats, palette, h, alea, mode, taille, bas, g, lent=None, clairs=False):
     """Réflectance, masque d'état et tangente aux coins des faces, et la fiche de chaque matière."""
     F = len(m.f)
     e3, coin = np.repeat(m.mat, 3), m.f.reshape(-1)
@@ -857,7 +858,7 @@ def attributs(m, mats, etats, palette, h, alea, mode, taille, bas, g, lent=None)
                 z = np.digitize(b(P), np.linspace(-0.6, 0.6, len(t) - 1) if len(t) > 2 else [0.0])
             r = np.clip(r * t[z], 0.06, 0.95)
             if x["metal"] and alea.random() < 0.6:  # usiné ici, brut de fonte là : le même métal renvoie jusqu'à 2,6 fois plus
-                niveau += np.array([alea.uniform(-0.8, 0.2) for _ in t])[z]
+                niveau += np.array([alea.uniform(-0.8, 0.2) for _ in t])[z] * (0.2 if clairs else 1.0)  # loi v2 : un métal reste clair
             if x["metal"] and e["tuile"] is None and alea.random() < 0.55:  # moleté, brossé ou martelé sur une zone nette, lisse ailleurs : toujours le même métal
                 e["tuile"], e["dose"] = ("relief", alea.choice(["brosse_droit", "brosse_circulaire", "sable", "moletage_croise", "moletage_droit", "martele", "tole_gaufree"]), alea.randrange(M.VARIANTES)), 1.0
                 e["masque"], zone_relief = "finition", (z == 0).astype(float)
@@ -894,8 +895,8 @@ def attributs(m, mats, etats, palette, h, alea, mode, taille, bas, g, lent=None)
             from labo.sim2 import etats as E
 
             v = E.lent(lent[0], lent[1], P, m.n[coin][ici], None if arete is None else arete[ici], taille)
-            halo[ici] = v["halo"]
-            r1[ici], r2[ici] = (np.clip(x_[ici] * np.exp(v["r"]), 0.03, 1) for x_ in (r1, r2))
+            halo[ici] = np.clip(v["halo"] * ampleur(x), -0.9, 0.9)
+            r1[ici], r2[ici] = (np.clip(x_[ici] * np.exp(v["r"] * ampleur(x)), 0.03, 1) for x_ in (r1, r2))
             f0[ici] = np.clip(f0[ici] * np.exp(v["f0"])[:, None], 0.005, 0.98)
         d = {c: float(x[c]) for c in ("metal", "w2", "sigma", "sheen", "sheen_r", "vernis", "vernis_r", "aniso", "fond")} | ({"halo_n": float(x["halo_n"])} if "halo_n" in x else {}) | {"creux": 0.0, "nom": x["nom"], "sorte": x["sorte"], "substance": x["sur"],
              "f0_ref": list(map(float, x["f0"])), "r_ref": float(x["r"]), "ratio2": x["ratio2"], "A": x["A"], "etat": {c: v for c, v in e.items() if c != "echelle"}, "finitions": x["finitions"]}
@@ -961,6 +962,30 @@ def imprimer(m, geo, fiches, mats, alea, taille):
         ref = alea.choice(motifs)
         fiches[k]["tuileC"], fiches[k]["coteC"] = list(ref), alea.uniform(0.8, 3) * taille
         geo["rho"][np.repeat(m.mat == k, 3)] = np.clip(M.Fiches.lire(ref, "moyenne"), 0.003, 0.95)
+
+
+def ampleur(x):
+    """Les états au hasard donnaient un grain trop faible sur le poli et trop fort sur le mat (E085) : on les recentre."""
+    return 1.3 if x["metal"] or x["r"] < 0.3 else 0.7 if x["r"] > 0.45 else 1.0
+
+
+def corriger_metaux(mats, alea, pas, E):
+    """Loi v2 : un métal gris renvoie ce que renvoie ce métal (il paraît sombre parce qu'il reflète du noir), puis une partie des polis prend un coeur et un halo.
+
+    Seuls l'acier, l'étain et le fer noirci restent parfois sombres : bruni, fonte, oxyde. La teinte ne change pas, donc la règle de séparation non plus."""
+    def garder(k, y):
+        if all(M.separables(*((y, z) if k > j else (z, y)), pas) for j, z in enumerate(mats) if z is not None and j != k):
+            mats[k] = y
+
+    for k, x in enumerate(mats):
+        if x is None or x["metal"] and x["nom"] not in M.METAUX:  # les métaux des chaussures ont leurs propres noms
+            continue
+        if x["metal"]:
+            avant = sum(x["f0"]) / sum(M.METAUX[x["nom"]])
+            sombre = x["nom"] in ("acier", "etain", "fer_noirci") and alea.random() < 0.12
+            niveau = alea.uniform(0.35, 0.7) if sombre else alea.uniform(0.85, 1.02)
+            garder(k, x | {"f0": [min(0.98, f * niveau / avant) for f in x["f0"]]})
+        garder(k, E.poli(alea, mats[k]))
 
 
 def recette(desc, commit=""):

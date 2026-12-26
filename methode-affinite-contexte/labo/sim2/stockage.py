@@ -89,3 +89,36 @@ def lire(chemin, dev="cpu"):
     return Lot(H=H, W=W, q=q, pas=float(d["pas"]), px=t(px, torch.long), cellule=t(cellule.reshape(-1), torch.long), grille=t(grille, torch.long), rep=t(d["rep"], torch.long), P=t(d["P"]) / 100, Ng=t(d["N"]) / 32000,
                Y=decoder(_entier(d["Y"])).to(dev) / k, ok=deplier(d["ok"], (len(px), L)), Ya=Ya, oka=oka, cases=t(d["cases"], torch.long), recu=t(d["recu"]), ferme=t(d["ferme"]),
                touchees=t(d["touchees"], torch.long), **{c: t(d[c]) for c in ("C", "Lp", "La", "mu", "I0", "axes")}), t(d["e"], torch.long)
+
+
+# ------------------------------------------------------------------------------------------------ lectures d'entraînement tassées
+
+ARRONDIS = ("x", "plus", "relief")  # descripteurs : 7 bits de mantisse suffisent (écart relatif sous 0,4 %). Les points et les normales restent exacts
+
+
+def tasser(d):
+    """Une lecture dont les tableaux float16 sont rangés octet par octet puis passés à zstd : environ 39 % de la place."""
+    import zstandard
+
+    z, s = zstandard.ZstdCompressor(level=1), dict(d)
+    for c, v in d.items():
+        if torch.is_tensor(v) and v.dtype == torch.float16:
+            u = np.ascontiguousarray(v.numpy()).reshape(-1).view(np.uint16)
+            if c in ARRONDIS:
+                u = np.where((u & 0x7FFF) < 0x7BF8, (u + np.uint16(4)) & np.uint16(0xFFF8), u)
+            octets = np.ascontiguousarray(u.view(np.uint8).reshape(-1, 2).T)
+            paquet = torch.frombuffer(bytearray(z.compress(octets.tobytes())), dtype=torch.uint8)  # un `bytes` serait gonflé de moitié par `torch.save`
+            s[c] = {"zstd16": paquet, "forme": tuple(v.shape)}
+    return s
+
+
+def lire_lecture(chemin):
+    """Une lecture, tassée ou non."""
+    d = torch.load(chemin, weights_only=False)
+    for c, v in d.items():
+        if isinstance(v, dict) and "zstd16" in v:
+            import zstandard
+
+            o = np.frombuffer(zstandard.ZstdDecompressor().decompress(v["zstd16"].numpy()), np.uint8).reshape(2, -1)
+            d[c] = torch.from_numpy(np.ascontiguousarray(o.T).view(np.float16).reshape(v["forme"]))
+    return d

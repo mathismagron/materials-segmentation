@@ -47,7 +47,7 @@ def principal():
     p.add_argument("sortie")
     p.add_argument("--graines", default="0-23")
     p.add_argument("--famille")
-    p.add_argument("--loi", default="v2", choices=["v1", "v2"])
+    p.add_argument("--loi", default="v2")
     p.add_argument("--liste", help="graines à montrer, séparées par des virgules, à la place de l'intervalle")
     p.add_argument("--racine", default="~/s")
     p.add_argument("--colonnes", type=int, default=3)

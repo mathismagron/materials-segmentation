@@ -70,7 +70,7 @@ def empreinte_code():
     import hashlib
 
     ici = Path(__file__).parent
-    fichiers = [ici.parent / "mesures2.py"] + [ici / f"{x}.py" for x in ("banque", "chaussures", "debruit", "etats", "habillage", "matieres", "mesurer", "pieces", "reliefs", "textures", "traceur", "tuile", "usine")] + [ici / "chaussures.json", ici / "textures.json", ici / "tables_cycles.npz"]
+    fichiers = [ici.parent / "mesures2.py"] + [ici / f"{x}.py" for x in ("banque", "chaussures", "debruit", "etats", "habillage", "matieres", "mesurer", "pieces", "reliefs", "stockage", "textures", "traceur", "tuile", "usine")] + [ici / "chaussures.json", ici / "textures.json", ici / "tables_cycles.npz"]
     return hashlib.sha256(b"".join(f.read_bytes().replace(b"\r\n", b"\n") for f in fichiers)).hexdigest()[:12]
 
 
@@ -89,7 +89,7 @@ def vues_du_tour(alea, desc, ref):
 def principal(a):
     from labo.sim2 import traceur as T
     from labo.sim2.mesurer import prise_de
-    from labo.sim2.stockage import ecrire
+    from labo.sim2.stockage import ecrire, tasser
     from labo.sim2.usine import poses_reparties, recette
 
     (a.sortie / "rasters").mkdir(parents=True, exist_ok=True)
@@ -120,30 +120,39 @@ def principal(a):
                 j.write(json.dumps({"n": n, "echec": geo.strip().splitlines()[-1]}) + "\n")
                 continue
             t = time.time()
-            try:
-                sc = T.Scene(desc, geo)
-                prise = prise_de(desc, sc, geo)
-                alea, V, lus = random.Random(n), len(desc["C"]), []
-                tour = desc.get("tour", False)
-                for ref in poses_reparties(desc["C"], a.refs) if tour else choisir_refs(alea, V, a.refs):
-                    if tour:
-                        vues = vues_du_tour(alea, desc, ref)
-                    else:  # toutes les vues, ou moins : le réseau doit savoir lire peu de photos
-                        k = V if alea.random() < 0.8 else alea.choice([1, 2, 4, max(2, V // 2)])
-                        autres = [v for v in range(V) if v != ref]
-                        vues = [ref, *(autres if k >= V else sorted(alea.sample(autres, min(k - 1, len(autres)))))]
-                    r = exemple(sc, desc, prise, ref, vues, spp, n, a.remede)
-                    if r is None:
-                        continue
-                    lus.append(ref)
-                    attente.append(ecrivains.submit(torch.save, r[0], a.sortie / "rasters" / f"{n:05d}_{ref}.pt"))
-                    if bons < a.brut:
-                        ecrire(a.sortie / "brut" / f"{n:05d}_{ref}.npz", r[1], r[2], desc)
-                del sc
-            except Exception as x:
-                print("ECHEC gpu", n, type(x).__name__, str(x)[:300], flush=True)
-                torch.cuda.empty_cache()
-                j.write(json.dumps({"n": n, "echec": f"{type(x).__name__}"}) + "\n")
+            for essai in range(3):  # la carte est parfois partagée : une mémoire pleine se retente après une attente
+                try:
+                    sc = T.Scene(desc, geo)
+                    prise = prise_de(desc, sc, geo)
+                    alea, V, lus = random.Random(n), len(desc["C"]), []
+                    tour = desc.get("tour", False)
+                    for ref in poses_reparties(desc["C"], a.refs) if tour else choisir_refs(alea, V, a.refs):
+                        if tour:
+                            vues = vues_du_tour(alea, desc, ref)
+                        else:  # toutes les vues, ou moins : le réseau doit savoir lire peu de photos
+                            k = V if alea.random() < 0.8 else alea.choice([1, 2, 4, max(2, V // 2)])
+                            autres = [v for v in range(V) if v != ref]
+                            vues = [ref, *(autres if k >= V else sorted(alea.sample(autres, min(k - 1, len(autres)))))]
+                        r = exemple(sc, desc, prise, ref, vues, spp, n, a.remede)
+                        if r is None:
+                            continue
+                        lus.append(ref)
+                        attente.append(ecrivains.submit(lambda d, f: torch.save(tasser(d) if a.tasser else d, f), r[0], a.sortie / "rasters" / f"{n:05d}_{ref}.pt"))
+                        if bons < a.brut:
+                            ecrire(a.sortie / "brut" / f"{n:05d}_{ref}.npz", r[1], r[2], desc)
+                    del sc
+                    erreur = None
+                    break
+                except Exception as x:
+                    erreur, sc = (type(x).__name__, str(x)[:300]), None
+                    torch.cuda.empty_cache()
+                    T.dr.flush_malloc_cache()
+                    if "out of memory" not in erreur[1].lower():
+                        break
+                    time.sleep(30 * (essai + 1))
+            if erreur:
+                print("ECHEC gpu", n, *erreur, flush=True)
+                j.write(json.dumps({"n": n, "echec": erreur[0]}) + "\n")
                 continue
             gpu += time.time() - t
             bons += 1
@@ -171,6 +180,7 @@ if __name__ == "__main__":
     p.add_argument("--spp", default="64,48")
     p.add_argument("--brut", type=int, default=0)
     p.add_argument("--part_tour", type=float, default=0.0, help="part des scènes dont les caméras font le tour : les poses de référence s'y répartissent, chacune aidée de ses voisines")
-    p.add_argument("--loi", default="v2", choices=["v1", "v2"], help="v1 : la loi d'E083, refaite à l'identique. v2 : vraies pièces et états dans une même pièce")
+    p.add_argument("--loi", default="v2", help="v1 : la loi d'E083, refaite à l'identique. v2 : vraies pièces, métaux corrigés, états et lueur. v2-etats-metaux-lueur : sans eux")
+    p.add_argument("--tasser", action="store_true", help="compresse les lectures (`stockage.lire_lecture`), pour les lots d'entraînement")
     p.add_argument("--remede", default=REMEDE, help="contre le grain, voir `mesurer.mesurer`. Vide : aucun")
     principal(p.parse_args())

@@ -14,6 +14,7 @@ import numpy as np
 import torch
 
 from affinite_contexte.descripteurs import N_CANAUX
+from labo.sim2.stockage import lire_lecture
 
 LUS = [i for i in range(N_CANAUX) if i < N_CANAUX - 7]  # sans normale, position ni taille de cellule : elles disent la pose, pas la matière
 
@@ -22,7 +23,7 @@ def lire(chemins, par_vue, h):
     """[N, C] : des cellules tirées au hasard dans chaque raster, et le relief moyen de la cellule."""
     X = []
     for c in chemins:
-        d = torch.load(c, weights_only=False)
+        d = lire_lecture(c)
         x = d["x"].float()
         i = torch.as_tensor(h.choice(x.shape[1], min(par_vue, x.shape[1]), replace=False))
         X.append(x[LUS][:, i].T)
