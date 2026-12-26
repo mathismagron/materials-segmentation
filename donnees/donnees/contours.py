@@ -6,6 +6,54 @@ sur la rupture la plus nette entre deux cœurs (ligne de partage des eaux). Sans
 """
 
 import numpy as np
+from PIL import Image, ImageDraw
+
+SURECHANTILLON = 3
+
+
+def carte(masque, formes, noms):
+    """Zone (1, 2...) de chaque pixel d'un cadre, d'après les formes d'un dessin. 0 : rien. La dernière forme recouvre les autres.
+
+    Une forme : `{"zone": nom, "points": [[u, v], ...]}`, `{"zone": nom, "ligne": [...], "largeur": 3}` ou `{"zone": nom, "reste": true}`.
+    """
+    h, w = masque.shape
+    e = SURECHANTILLON
+    image = Image.new("L", (w * e, h * e))
+    dessin = ImageDraw.Draw(image)
+    for forme in formes:
+        numero = noms.index(forme["zone"]) + 1
+        if forme.get("reste"):
+            dessin.rectangle((0, 0, image.width, image.height), fill=numero)
+            continue
+        points = [((x + 0.5) * e, (y + 0.5) * e) for x, y in forme.get("ligne") or forme["points"]]
+        if "ligne" in forme:
+            dessin.line(points, fill=numero, width=max(1, round(forme.get("largeur", 2) * e)), joint="curve")
+        elif len(points) > 2:
+            dessin.polygon(points, fill=numero)
+    sortie = np.asarray(image.resize((w, h), Image.NEAREST)).copy()
+    sortie[~masque] = 0
+    return sortie
+
+
+def poser(surface, dessin, noms):
+    """Zone de chaque cellule d'après un dessin fait sur plusieurs poses (`{pose: formes}`). Les vues de face pèsent plus."""
+    votes = np.zeros((len(noms) + 1, len(surface)), np.float32)
+    for k, formes in dessin.items():
+        k = int(k)
+        image = carte(surface.obj.masque(k)[surface.zone(k)], formes, noms)
+        ids, v, u = surface.visibles(k)
+        vers = surface.obj.C[k] - surface.position[ids]
+        cos = np.einsum("ij,ij->i", vers, surface.normale[ids]) / np.linalg.norm(vers, axis=1)
+        dessine = image[v, u] > 0
+        np.add.at(votes, (image[v, u][dessine], ids[dessine]), np.maximum(cos, 0.05)[dessine])
+    return np.where(votes.max(0) > 0, votes.argmax(0), 0).astype(np.uint8)
+
+
+def unanimes(dessins, minimum=2):
+    """Zone des cellules que `minimum` dessins au moins disent, sans qu'aucun ne dise autre chose. 0 ailleurs."""
+    dessins = np.asarray(dessins)
+    zone = dessins.max(0)
+    return np.where(((dessins == zone) | (dessins == 0)).all(0) & ((dessins > 0).sum(0) >= minimum), zone, 0).astype(np.uint8)
 
 
 def voisines(surface, nombre=9, accord=0.0):
@@ -72,3 +120,39 @@ def ajuster(surface, liens, graines, traits, force=4.0):
     depart = np.flatnonzero(graines)
     d, _, source = dijkstra(_graphe(surface, liens, cout), indices=depart, min_only=True, return_predecessors=True)
     return np.where(np.isfinite(d), graines[np.maximum(source, 0)], 0)
+
+
+def marche(surface, liens, zone, dessous, dessus, rayon=2.6, points=300):
+    """Hauteur dont la zone `dessus` dépasse la zone `dessous` le long de leur limite : médiane et part des points où elle dépasse.
+
+    À chaque point, la surface est décrite par une forme courbe commune plus une marche. Une pièce rapportée donne une marche positive
+    partout. Un même tissu qui change de couleur ou de motif n'en donne aucune. Unités du maillage. `None` si le contact est trop court.
+    """
+    from scipy.spatial import cKDTree
+
+    a, b = liens
+    contact = ((zone[a] == dessous) & (zone[b] == dessus)) | ((zone[a] == dessus) & (zone[b] == dessous))
+    bord = np.random.default_rng(0).permutation(np.unique(a[contact]))[:points]
+    position = surface.position.astype(float)
+    arbre, marches = cKDTree(position), []
+    for c in bord:
+        v = np.array(arbre.query_ball_point(position[c], rayon))
+        v = v[(surface.normale[v] @ surface.normale[c] > 0.5) & np.isin(zone[v], (dessous, dessus))]
+        haut = zone[v] == dessus
+        if min(haut.sum(), (~haut).sum()) < 25:
+            continue
+        normale = surface.normale[v].mean(0)
+        normale = normale / np.linalg.norm(normale)
+        d = position[v] - position[c]
+        sens = d[haut].mean(0) - d[~haut].mean(0)
+        sens -= (sens @ normale) * normale
+        sens /= np.linalg.norm(sens) + 1e-9
+        x, y, h = d @ sens, d @ np.cross(normale, sens), d @ normale
+        loin = np.abs(x) > 1.3 * surface.taille  # la limite elle-même est arrondie par la découpe en cellules
+        if loin.sum() < 40:
+            continue
+        base = np.column_stack([np.ones(len(x)), x, y, x**2, x * y, y**2, haut])[loin]
+        marches.append(np.linalg.lstsq(base, h[loin], rcond=None)[0][-1])
+    if len(marches) < 20:
+        return None
+    return float(np.median(marches)), float(np.mean(np.array(marches) > 0))

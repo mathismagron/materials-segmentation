@@ -198,6 +198,24 @@ uv run python -m donnees relire buddha --jeu bonn2011
 - Deux annotateurs s'accordent à 99,4 % là où les deux sont sûrs. Deux autres agents ont cherché les erreurs.
 - Intérêt pour P1 : une même peinture, mate et brillante. Mais l'or et le rouge se séparent très bien par la couleur seule.
 
+### `sneakers`, proposition du 2026-12-26
+
+Repartie de zéro, en d4 et avec le scan. Dossier `annotation/claude/`, refait par `python -m donnees.proposition_sneakers` à partir de
+`dessins.json`. **À relire, pas encore une vérité.** La vérité publiée reste l'ancienne (18 matières), dont il ne faut pas se servir pour juger une
+méthode.
+
+```
+uv run python -m donnees relire sneakers --tier d4
+```
+
+- 14 matières sûres au lieu de 18, 43 paires. Trois annotateurs indépendants (des agents) ont dessiné les pièces.
+- Trois mesures sur le scan ou les photos ont tranché ce que l'œil laissait douteux : la hauteur de la marche au bord de chaque pièce
+  (`contours.marche`), le relief fin (`relief.py`) et le reflet selon l'angle (`photometrie.py`).
+- **Trois variantes fixées avant toute note** : `finitions_separees` (pièces blanches moulées à part du film), `tissus_reunis` (tous les tissus ne
+  font qu'une matière) et `plastiques_reunis` (film, pièces blanches et coque ensemble).
+- Intérêt pour P1 : c'est l'objet où la couleur aide le moins. Le même tissu y est blanc et jaune, la même maille noire et jaune, et au
+  moins sept matières différentes y sont blanches.
+
 ## But
 
 - Une vérité terrain des matériaux pour quelques objets de MARTINE, faite une seule fois, relue, publiée et la même

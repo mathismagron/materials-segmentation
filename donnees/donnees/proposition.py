@@ -101,8 +101,10 @@ def jamais_vues(surface, rayon):
     return (vues[i] & ok).sum(1) / np.maximum(ok.sum(1), 1) < 0.25
 
 
-def paires(surface, zone, numeros, liste, auteur, marges=(0.8, 0.5, 0.3), ecart=2.0):
+def paires(surface, zone, numeros, liste, auteur, marges=(0.8, 0.5, 0.3), ecart=2.0, dans_cadre=False):
     """Paires de points à partir de pixels : (zone, pose, colonne, ligne) deux fois, réponse, confiance, raison.
+
+    `dans_cadre` : les pixels sont ceux de la photo recadrée sur l'objet (`cellules.cadre`), et non de la photo entière.
 
     Chaque point est la cellule vue par ce pixel, déplacée au besoin vers la plus proche loin d'un bord de sa zone. Une erreur
     dit quelle paire est mal visée, plutôt que de poser un point ailleurs. Longueurs en unités du maillage.
@@ -115,7 +117,7 @@ def paires(surface, zone, numeros, liste, auteur, marges=(0.8, 0.5, 0.3), ecart=
         bouts = []
         for nom, pose, colonne, ligne in (a, b):
             cadre, carte = surface.zone(pose), surface.carte(pose)
-            v, u = ligne - cadre[0].start, colonne - cadre[1].start
+            v, u = (ligne, colonne) if dans_cadre else (ligne - cadre[0].start, colonne - cadre[1].start)
             vise = carte[v, u] if 0 <= v < carte.shape[0] and 0 <= u < carte.shape[1] else -1
             if vise < 0:
                 raise ValueError(f"paire {i} : le pixel ({colonne}, {ligne}) de la pose {pose} n'est pas sur l'objet")
