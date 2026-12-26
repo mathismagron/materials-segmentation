@@ -51,10 +51,12 @@ def creuser(t):
 
 
 def references():
+    from labo.sim2.etats import NOMS as ETATS
+    from labo.sim2.etats import NOMS as ETATS
     from labo.sim2.reliefs import NOMS
     from labo.sim2.textures import noms
 
-    return [("relief", k, g) for k in NOMS for g in range(VARIANTES)] + [("texture", k, 0) for k in noms()]
+    return [("relief", k, g) for k in NOMS for g in range(VARIANTES)] + [("etat", k, g) for k in ETATS for g in range(VARIANTES)] + [("etat", k, g) for k in ETATS for g in range(VARIANTES)] + [("texture", k, 0) for k in noms()]
 
 
 def _un(ref):

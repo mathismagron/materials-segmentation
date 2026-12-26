@@ -28,6 +28,7 @@ PI = math.pi
 ECART = 1e-3        # mm, départ d'un rayon hors de sa surface
 FLOU_BRILLANT = 0.3  # `blur_glossy` de `rendre.py`
 ECRETAGE = 300.0    # somme RVB au-delà de laquelle une contribution indirecte est bornée. Cycles : 30 (`sample_clamp_indirect` = 10), à remettre pour s'y comparer
+ROULETTE = 20.0     # survie d'un chemin de poids w : w * ROULETTE. À 1, un reflet sur du plastique noir (0,05) passait une fois sur 20, 20 fois trop clair : des points blancs
 N_MAT = 28
 SUR = {k: i for i, k in enumerate(("metal", "w2", "sigma", "sheen", "sheen_r", "vernis", "vernis_r", "aniso", "fond", "sss", "tA", "nA", "cA", "tB", "nB", "cB", "lambert", "tC", "nC", "cC", "verre", "halo_n"))}
 LONGUEURS = (0.61, 0.54, 0.465)  # micromètres, centres des trois canaux : le halo d'un poli fin diffuse plus le bleu
@@ -111,6 +112,7 @@ class Scene:
 
     def __init__(self, desc, geo):
         self.desc, self.masques = desc, {}
+        self.lueur = float(desc.get("lueur", 0.0))  # la pièce n'est jamais tout à fait noire : part de l'éclairement que chaque direction libre renvoie
         v, f = np.asarray(geo["v"], np.float32), np.asarray(geo["f"], np.int64)
         n = np.asarray(geo["n"], np.float32)
         nf, mats = len(f), desc["mats"]
@@ -539,7 +541,9 @@ def suivre(scene, sc, tab, ray, slot, base_led, rng, acc, touche_objet, n_objet,
     etapes = U(0)
     while dr.hint(actif, label="chemin"):
         pi = scene.ray_intersect_preliminary(ray, coherent=False, active=actif & ~dehors)
+        actif_avant = M(actif)
         actif &= (dehors | pi.is_valid()) & (etapes < 40)  # borne sûre : ni le verre ni la marche sous la surface ne comptent comme rebonds
+        libre, beta_libre = actif_avant & ~actif & ~premier, C3(beta)
         etapes += 1
         prim, b = dr.select(dehors, prim_s, pi.prim_index), dr.select(dehors, b_s, V2(pi.prim_uv))
         dr.scatter_add(touche_objet, F(1), slot, actif & premier & (prim < n_objet))
@@ -608,10 +612,11 @@ def suivre(scene, sc, tab, ray, slot, base_led, rng, acc, touche_objet, n_objet,
         min_pdf = dr.select(dehors, 0.3, dr.select(traverse, min_pdf, dr.minimum(min_pdf, pdf)))
         k_rebond += dr.select(entre | traverse, U(0), U(1))  # comme Cycles, un passage sous la surface ne compte pas comme un rebond
         # Roulette russe : l'objet est isolé, la plupart des chemins ne rapportent plus rien
-        garde = dr.clip(dr.max(beta), 0.05, 1)
+        garde = dr.clip(dr.max(beta) * sc["roulette"], 0.05, 1)
         actif &= (rng.next_float32() < garde) & (k_rebond < prof)
         beta = beta / garde
         ray = mi.Ray3f(mi.Point3f(o), L)
+        dr.scatter_add(sc["fuite"], beta_libre, slot, libre)  # après la boucle des LED, qui lit `sc`
 
 
 def r2(k):
@@ -636,6 +641,9 @@ def tracer(sc, R, C, focale, centre, led_p, led_a, mu, I0, pixels, vue, spp=32, 
     buf = {"V": sc.V, "N": sc.N, "f": sc.f, "coins": sc.coins, "e": sc.e, "table": sc.table, "tuiles": sc.tuiles, "led_p": tampon(t(led_p)), "led_a": tampon(t(led_a)),
            "led_i": tampon(torch.stack([t(mu), t(I0)], 1).repeat(led_p.shape[0], 1))}
     buf["ecretage"], buf["flou_brillant"] = dr.opaque(F, ecretage or ECRETAGE), dr.opaque(F, FLOU_BRILLANT)
+    buf["roulette"] = dr.opaque(F, ROULETTE)
+    buf["fuite"] = dr.zeros(F, N * 3)
+    dr.make_opaque(buf["fuite"])
     cam, cen, pix, vu = tampon(t(R)), tampon(t(C)), tampon(t(pixels)), tampon(vue, U)
     acc, vus = dr.zeros(F, N * L * 3 * (3 if separer else 1)), dr.zeros(F, N)
     alb = dr.zeros(F, N * 3 if separer else 3)
@@ -682,13 +690,17 @@ def tracer(sc, R, C, focale, centre, led_p, led_a, mu, I0, pixels, vue, spp=32, 
         ray = mi.Ray3f(mi.Point3f(dr.gather(V3, cen, v)), d)
         suivre(sc.maillage.scene, buf, Scene.tables, ray, slot, v * dr.opaque(U, L), rng, acc, vus, dr.opaque(U, sc.n_objet), dr.opaque(U, L), dr.opaque(U, prof), sc.sss, sc.verre,
                separer, dr.opaque(U, N * L), ech & 1, alb, strate, tirs[:3])
-        dr.eval(acc, vus, alb)
+        dr.eval(acc, vus, alb, buf["fuite"])
         fait += k
     dr.sync_thread()
+    lueur = 0.0
+    if sc.lueur:  # la même pour toutes les directions, à l'échelle de chaque LED
+        e = t(I0)[None] / ((t(led_p) - t(sc.desc["cible"])) ** 2).sum(-1)
+        lueur = sc.lueur * buf["fuite"].torch().view(N, 1, 3) / spp * e[torch.as_tensor(vue, device=dev).long()][..., None]
     if not separer:
-        return acc.torch().view(N, L, 3) / spp, vus.torch() / spp
+        return acc.torch().view(N, L, 3) / spp + lueur, vus.torch() / spp
     x, vu = acc.torch().view(3, N, L, 3), vus.torch()
-    return x[0] / spp, x[1] / ((spp + 1) // 2), x[2] / max(1, spp // 2), alb.torch().view(N, 3) / vu.clamp_min(1)[:, None], vu / spp
+    return x[0] / spp, x[1] / ((spp + 1) // 2) + lueur, x[2] / max(1, spp // 2) + lueur, alb.torch().view(N, 3) / vu.clamp_min(1)[:, None], vu / spp
 
 
 def tracer_net(sc, spp=32, graine=0, fois=3, adapte=0.0, **k):

@@ -27,12 +27,13 @@ from labo.sim2.tuile import Tuile
 COEUR = (0.05, 0.16)         # rugosité du coeur
 HALO = (0.42, 0.75)          # rugosité du halo
 POIDS = (0.03, 0.55)         # part du halo
-TEINTE = (0.5, 3.2)          # exposant : le halo suit la longueur d'onde à la puissance opposée. Mesuré : 1,5 à 3 sur les métaux
+TEINTE = (0.5, 4.0)          # exposant : le halo suit la longueur d'onde à la puissance opposée. Mesuré : de 1 à 4 selon la pièce
 BASE = (0.01, 0.09)          # part diffuse, rapportée à F0
 ONDULATION = (0.2, 2.2)      # degrés
-FIN = (0.05, 0.2)            # écart-type du ln du halo sous un demi-millimètre
+FIN = (0.04, 0.17)           # écart-type du ln du halo sous un demi-millimètre
 OCTAVE = (0.02, 0.1)         # et par octave, de 0,5 à 8 mm
 LENT = (0.08, 0.35)          # et au-delà
+LUEUR = (5e-5, 1.2e-3)       # `desc["lueur"]` : part de l'éclairement que renvoie la pièce. Mesuré : 2e-4 à 7e-4 dans la chambre noire de MARTINE
 NOMS, _FABRIQUES = {}, {}
 POLIS = "metal plastique ceramique pierre"
 
@@ -105,7 +106,7 @@ def rayures_usage(a):
     a.grille(a.u(60, 110))
     s = a.cote**2 / 80**2
     sens = a.un(None, None, a.u(0, 3.1))
-    m = F(a.u(0.2, 0.6)) * _rayures(a, int(a.lu(120, 900) * s), a.u(4, 14), a.u(0.04, 0.09), sens) + F(a.u(0.7, 1.8)) * _rayures(a, int(a.lu(6, 60) * s), a.u(5, 25), a.u(0.06, 0.18))
+    m = F(a.u(0.2, 0.6)) * _rayures(a, int(a.lu(120, 900) * s), a.u(4, 14), a.u(0.04, 0.09), sens) + F(a.u(0.5, 1.4)) * _rayures(a, int(a.lu(6, 60) * s), a.u(5, 25), a.u(0.06, 0.18))
     return dict(w=_grain(a) + m, h=_onde(a, 2, 14, a.u(0.2, 1.2)), periode=5)
 
 
@@ -122,10 +123,10 @@ def chocs(a):
 @_etat(POLIS, "taches mates et lustrées")
 def taches_voile(a):
     a.grille(a.u(70, 120))
-    q = a.bruit(3, 30, 1) + F(a.u(0.1, 0.4)) * a.bruit(0.5, 3, 0.4)
+    q = a.bruit(5, 45, 1.2) + F(a.u(0.1, 0.35)) * a.bruit(0.5, 3, 0.4)
     b = a.u(0.2, 1.2)
-    m = _marche(q, b, b + a.lu(0.4, 2))
-    return dict(w=_grain(a) + F(a.un(1, 1, -1) * a.u(0.3, 1.1)) * m, h=_onde(a, 3, 15, a.u(0.2, 1.2)), s=F(-a.u(0, 0.12)) * m, periode=12)
+    m = _marche(q, b, b + a.lu(0.7, 2.5))
+    return dict(w=_grain(a) + F(a.un(1, 1, -1) * a.u(0.1, 0.55)) * m, h=_onde(a, 3, 15, a.u(0.2, 1.2)), s=F(-a.u(0, 0.12)) * m, periode=12)
 
 
 @_etat(POLIS, "coulures séchées sur poli")
@@ -195,6 +196,11 @@ def etat(alea, sur):
 
     k = [n for n, (_, s, _) in NOMS.items() if sur in s]
     return ("etat", alea.choice(k), alea.randrange(VARIANTES)) if k else None
+
+
+def lueur(alea):
+    """Lueur de la pièce pour une scène : à mettre dans `desc["lueur"]`. Un métal poli la montre là où aucune LED ne s'y reflète."""
+    return math.exp(alea.uniform(*map(math.log, LUEUR))) if alea.random() < 0.8 else 0.0
 
 
 def lent(alea, h, P, N, arete, taille):
