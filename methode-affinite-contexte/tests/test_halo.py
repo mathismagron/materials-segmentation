@@ -46,3 +46,26 @@ def test_teinte_du_halo():
     bleu = y[:, 2] / y[:, 0]
     assert bleu[2] > 1.8 and bleu[0] < 1.1 and bleu[2] > bleu[0]
     assert torch.allclose(y[:, 1], lire(plaque()).mean(0)[:, 1], rtol=1e-5)  # le vert, au milieu, ne bouge pas
+
+
+def test_halo_par_tuile():
+    """Une tuile d'état uniforme et une valeur aux coins disent la même chose."""
+    sc = plaque(1.0)
+    geo_tuile = plaque(None, coteB=20.0)
+    q = torch.zeros(8, 8, 8, device="cuda")
+    q[..., 7] = 1
+    t = geo_tuile.table.torch().view(-1, T.N_MAT).clone()
+    t[0, T.SUR["nB"]], t[0, T.SUR["cB"]] = 8, 1 / 20
+    geo_tuile.table, geo_tuile.tuiles = T.tampon(t), T.dr.cuda.ad.Float16(q.half().reshape(-1))
+    geo_tuile.coins_t[:2, :, 10] = 1  # masque plein
+    geo_tuile.coins = T.tampon(geo_tuile.coins_t)
+    assert torch.allclose(lire(sc), lire(geo_tuile), rtol=1e-3)
+
+
+def test_lueur():
+    """La pièce se voit dans le métal, au niveau demandé, et rien ne change sans elle."""
+    a, sc = lire(plaque()), plaque()
+    sc.lueur = 1e-3
+    d = (lire(sc) - a).mean((0, 2))
+    e = 1e6 / torch.tensor([60.0**2 + 600**2, 150.0**2 + 600**2, 330.0**2 + 520**2], device="cuda")
+    assert torch.allclose(d / e, torch.full((3,), 0.8e-3, device="cuda"), rtol=0.1)

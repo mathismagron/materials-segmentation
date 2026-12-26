@@ -262,13 +262,15 @@ def regler(b, Z, tab, sn, support, poses, leds, essais=420, graine=0, points=0.3
         Y, tt, s = ecrire(q)
         b.poser(Y, tt, support, normales=b.onduler(s))
         S = {k: b.rendre(k, spp, graine=g) * ECH for k in poses}
-        c, n = np.zeros(K), np.full(K, 1e-9)
+        c, n, notes_ = np.zeros(K), np.full(K, 1e-9), []
         for k, a, i, l, y, yq, clair in M:
             x = torch.log((S[k][i][:, l].clamp(max=0.9) / ECH).mean(-1) + EPS)
             r = (x.sort(0).values[(torch.tensor(QS, device="cuda") * (len(i) - 1)).long()] - yq).abs().clamp(max=2).mean() + points * (x - y).abs().clamp(max=1.5).mean()
             teinte = lambda X: (lambda s: (s[:, [0, 2]] / s[:, 1:2].clamp_min(1e-9)).clamp_min(1e-3).log())((X[i][:, l] / ECH * clair[..., None]).sum(0))
             r = r + 0.7 * (teinte(S[k]) - teinte(b.vue(k)["I"])).abs().mean()  # couleur de la pièce sous chaque LED
-            c[a] += float(r) * len(i)
+            notes_.append(r)
+        for (_, a, i, *_), r in zip(M, torch.stack(notes_).tolist()):  # un seul aller-retour vers le processeur
+            c[a] += r * len(i)
             n[a] += len(i)
         return np.where(n > 1, c / n, 0)
 

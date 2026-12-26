@@ -2,9 +2,9 @@
 
 Mesuré sur la cafetière de MARTINE (E085, chantier moka), poses et LED de réglage. Un poli réel se décrit par trois termes, pas par une rugosité :
 
-- un **coeur** presque miroir (rugosité de 0,06 à 0,13), clair (F0 de 0,8 à 0,97 pour l'aluminium) et presque neutre, qui reflète les pièces voisines
-- un **halo** large (rugosité de 0,5 à 0,6), de 5 à 50 % du reflet, plus bleu que le coeur : rayures, oxyde et grain trop fins pour l'image
-- une **ondulation** de 0,2 à 2 degrés, qui étale et brise le reflet sans l'éteindre
+- un **coeur** étroit (rugosité de 0,05 à 0,2), clair (F0 de 0,8 à 0,95 pour l'aluminium) et presque neutre, qui reflète les pièces voisines
+- un **halo** large (rugosité de 0,42 à 0,54), de 4 à 47 % du reflet, plus bleu que le coeur : rayures, oxyde et grain trop fins pour l'image
+- une **ondulation** de 0,2 à 1 degré, qui déforme le reflet sans l'éteindre
 
 D'un point à l'autre, c'est surtout le poids du halo qui change : écart-type de 0,25 à 0,55 en logarithme. Le traceur le lit dans le huitième canal des tuiles et dans `geo["halo"]`.
 
@@ -24,10 +24,10 @@ from labo.sim2.reliefs import F, _Atelier, _marche
 from labo.sim2.tuile import Tuile
 
 # Plages mesurées, élargies d'environ un tiers de chaque côté pour ne pas viser un seul objet
-COEUR = (0.05, 0.16)         # rugosité du coeur
-HALO = (0.42, 0.75)          # rugosité du halo
+COEUR = (0.04, 0.22)         # rugosité du coeur
+HALO = (0.36, 0.7)          # rugosité du halo
 POIDS = (0.03, 0.55)         # part du halo
-TEINTE = (0.5, 4.0)          # exposant : le halo suit la longueur d'onde à la puissance opposée. Mesuré : de 1 à 4 selon la pièce
+TEINTE = (0.5, 4.0)          # exposant : le halo suit la longueur d'onde à la puissance opposée. Mesuré : de 0,3 à 3,5 selon la pièce
 BASE = (0.01, 0.09)          # part diffuse, rapportée à F0
 ONDULATION = (0.2, 2.2)      # degrés
 FIN = (0.04, 0.17)           # écart-type du ln du halo sous un demi-millimètre
