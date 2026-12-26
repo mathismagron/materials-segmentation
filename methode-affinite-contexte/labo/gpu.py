@@ -224,9 +224,10 @@ def principal(a):
             objet, vrai, cs, place = None, np.zeros(0), None, {}
             if a.traces:
                 from labo.apprendre import cadres_de
+                from labo.sim2.stockage import lire_lecture
 
                 autres = [f for f in sorted(Path(a.traces).glob(f"{nom.split('_')[0]}_*.pt")) if f.stem != nom][: a.refs]
-                ds = [torch.load(f, weights_only=False) for f in [Path(a.traces) / f"{nom}.pt", *autres]]
+                ds = [lire_lecture(f) for f in [Path(a.traces) / f"{nom}.pt", *autres]]  # tassées ou non
                 if ds[0]["vues"] != 8:
                     continue
                 cs = cadres_de(ds, dev, 20)
