@@ -1,6 +1,6 @@
 """Fabrique des scènes en série : l'usine sur les cœurs, la lumière et les mesures sur le GPU.
 
-python -m labo.sim2.produire <sortie> --graines 0-999 [--refs 4] [--tour] [--coeurs 14] [--spp 128,96] [--brut 20]
+python -m labo.sim2.produire <sortie> --graines 0-999 [--refs 4] [--loi v2] [--part_tour 0.5] [--coeurs 14] [--spp 128,96] [--brut 20]
 Écrit `<sortie>/rasters/<n>_<ref>.pt`, au format que lit `labo.apprendre`, `<sortie>/recettes.jsonl` (une ligne par scène, assez pour la refaire) et, pour les `--brut` premières scènes,
 `<sortie>/brut/<n>.npz` : les mesures avant tout descripteur (`stockage.py`). Numéros : 90000 et plus servent au contrôle, avec des modèles 3D à part.
 """
@@ -19,7 +19,12 @@ import numpy as np
 import torch
 
 
-def _ouvrier(entree, sortie, racine, tour=False):
+def fait_le_tour(n, part):
+    """Vrai pour une part `part` des scènes, choisies par leur seul numéro."""
+    return random.Random(f"part tour {n}").random() < part
+
+
+def _ouvrier(entree, sortie, racine, part_tour=0.0, loi="v1"):
     import traceback
 
     torch.set_num_threads(1)
@@ -32,19 +37,19 @@ def _ouvrier(entree, sortie, racine, tour=False):
         c = n >= 90000
         try:
             res[c] = res.get(c) or Ressources(racine, controle=c)
-            sortie.put((n, *fabriquer(n, res[c], famille, jumeau, tour), time.time() - t))
+            sortie.put((n, *fabriquer(n, res[c], famille, jumeau, fait_le_tour(n, part_tour), loi), time.time() - t))
         except Exception:
             sortie.put((n, None, traceback.format_exc()[-700:], time.time() - t))
 
 
-def exemple(sc, desc, prise, ref, vues, spp, graine):
+def exemple(sc, desc, prise, ref, vues, spp, graine, remede=""):
     """Une lecture au format des scènes tracées (`labo.trace.extraire.exemple`), et le lot de mesures."""
     from affinite_contexte.modele import rasteriser
     from labo.mesures2 import mesures2
     from labo.sim2.mesurer import mesurer
     from labo.trace.extraire import compacter
 
-    r = mesurer(sc, ref, vues, spp, prise, graine=graine)
+    r = mesurer(sc, ref, vues, spp, prise, graine=graine, remede=remede)
     if r is None or len(r[0].grille) < 1500:
         return None
     lot, e, face, place = r
@@ -62,7 +67,7 @@ def empreinte_code():
     import hashlib
 
     ici = Path(__file__).parent
-    fichiers = [ici.parent / "mesures2.py"] + [ici / f"{x}.py" for x in ("banque", "chaussures", "matieres", "mesurer", "reliefs", "textures", "traceur", "tuile", "usine")] + [ici / "chaussures.json", ici / "textures.json", ici / "tables_cycles.npz"]
+    fichiers = [ici.parent / "mesures2.py"] + [ici / f"{x}.py" for x in ("banque", "chaussures", "debruit", "etats", "habillage", "matieres", "mesurer", "pieces", "reliefs", "textures", "traceur", "tuile", "usine")] + [ici / "chaussures.json", ici / "textures.json", ici / "tables_cycles.npz"]
     return hashlib.sha256(b"".join(f.read_bytes().replace(b"\r\n", b"\n") for f in fichiers)).hexdigest()[:12]
 
 
@@ -97,7 +102,7 @@ def principal(a):
         entree.put((n, a.famille, None))
     for _ in range(a.coeurs):
         entree.put(None)
-    ouvriers = [ctx.Process(target=_ouvrier, args=(entree, sortie, a.racine, a.tour), daemon=True) for _ in range(a.coeurs)]
+    ouvriers = [ctx.Process(target=_ouvrier, args=(entree, sortie, a.racine, a.part_tour, a.loi), daemon=True) for _ in range(a.coeurs)]
     [o.start() for o in ouvriers]
     spp, t0, gpu, cpu, bons = tuple(int(x) for x in a.spp.split(",")), time.time(), 0.0, 0.0, 0
     ecrivains, attente, attendu = ThreadPoolExecutor(3), [], 0.0
@@ -116,14 +121,15 @@ def principal(a):
                 sc = T.Scene(desc, geo)
                 prise = prise_de(desc, sc, geo)
                 alea, V, lus = random.Random(n), len(desc["C"]), []
-                for ref in poses_reparties(desc["C"], a.refs) if a.tour else choisir_refs(alea, V, a.refs):
-                    if a.tour:
+                tour = desc.get("tour", False)
+                for ref in poses_reparties(desc["C"], a.refs) if tour else choisir_refs(alea, V, a.refs):
+                    if tour:
                         vues = vues_du_tour(alea, desc, ref)
                     else:  # toutes les vues, ou moins : le réseau doit savoir lire peu de photos
                         k = V if alea.random() < 0.8 else alea.choice([1, 2, 4, max(2, V // 2)])
                         autres = [v for v in range(V) if v != ref]
                         vues = [ref, *(autres if k >= V else sorted(alea.sample(autres, min(k - 1, len(autres)))))]
-                    r = exemple(sc, desc, prise, ref, vues, spp, n)
+                    r = exemple(sc, desc, prise, ref, vues, spp, n, a.remede)
                     if r is None:
                         continue
                     lus.append(ref)
@@ -161,5 +167,7 @@ if __name__ == "__main__":
     p.add_argument("--coeurs", type=int, default=14)
     p.add_argument("--spp", default="64,48")
     p.add_argument("--brut", type=int, default=0)
-    p.add_argument("--tour", action="store_true", help="les poses de référence font le tour de l'objet, chacune aidée de ses voisines")
+    p.add_argument("--part_tour", type=float, default=0.0, help="part des scènes dont les caméras font le tour : les poses de référence s'y répartissent, chacune aidée de ses voisines")
+    p.add_argument("--loi", default="v2", choices=["v1", "v2"], help="v1 : la loi d'E083, refaite à l'identique. v2 : vraies pièces et états dans une même pièce")
+    p.add_argument("--remede", default="", help="contre le grain, voir `mesurer.mesurer`")
     principal(p.parse_args())

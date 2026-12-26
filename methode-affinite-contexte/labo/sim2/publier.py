@@ -80,7 +80,11 @@ if __name__ == "__main__":
         with open(d / "ATTRIBUTIONS.csv", "w", newline="", encoding="utf-8") as f:
             w = csv.writer(f)
             w.writerow(["type", "identifiant", "titre", "auteur", "licence", "page"])
-            for u, m in json.loads((r / "glb/modeles.json").read_text(encoding="utf-8")).items():
+            modeles = {}
+            for f_ in (r / "glb/modeles.json", r / "pieces/modeles.json"):
+                if f_.exists():
+                    modeles |= json.loads(f_.read_text(encoding="utf-8"))
+            for u, m in modeles.items():
                 w.writerow(["modele", u, m["titre"], m["auteur"], {"by": "CC BY 4.0", "cc0": "CC0 1.0"}[m["licence"]], m["page"]])
             for n in scans(r / "chaussures"):
                 w.writerow(["scan", n, n.replace("_", " "), "Google LLC (Google Scanned Objects)", "CC BY 4.0", TABLE["page"]])

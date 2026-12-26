@@ -47,6 +47,8 @@ def principal():
     p.add_argument("sortie")
     p.add_argument("--graines", default="0-23")
     p.add_argument("--famille")
+    p.add_argument("--loi", default="v2", choices=["v1", "v2"])
+    p.add_argument("--liste", help="graines à montrer, séparées par des virgules, à la place de l'intervalle")
     p.add_argument("--racine", default="~/s")
     p.add_argument("--colonnes", type=int, default=3)
     p.add_argument("--fils", type=int, default=6)
@@ -57,8 +59,9 @@ def principal():
 
     lo, hi = map(int, a.graines.split("-"))
     cote, lignes = 230, []
+    graines = [int(x) for x in a.liste.split(",")] if a.liste else list(range(lo, hi + 1))
     with ProcessPoolExecutor(a.fils, mp_context=get_context("spawn")) as ex:
-        for g, r in zip(range(lo, hi + 1), ex.map(_fabriquer, [(g, a.racine, a.famille) for g in range(lo, hi + 1)])):
+        for g, r in zip(graines, ex.map(_fabriquer, [(g, a.racine, a.famille, a.loi) for g in graines])):
             if isinstance(r, str):
                 print(g, r, flush=True)
                 continue
@@ -97,7 +100,7 @@ def _fabriquer(x):
 
     t = time.time()
     try:
-        d, g = fabriquer(x[0], Ressources(x[1]), x[2])
+        d, g = fabriquer(x[0], Ressources(x[1]), x[2], loi=x[3])
         return d, g, time.time() - t
     except Exception:
         return traceback.format_exc()[-900:]
