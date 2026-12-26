@@ -66,7 +66,16 @@ function styles() {
   }
 }
 dessinerEtiquettes = function (ctx, E, contours) {
-  const w = S.w, h = S.h, img = ctx.createImageData(w, h), d = img.data, pas = Math.max(6, Math.round(w / 70)), doute = R.mode === "doutes" ? question()?.id : null;
+  // Limites fines : quatre morceaux par pixel, sauf là où la carte a changé depuis le chargement de la pose.
+  const n = S.fines && E === S.etiquettes ? 2 : 1;
+  if (n > 1) {
+    const F = S.fines.slice(), l = 2 * S.w;
+    for (let i = 0; i < E.length; i++) if (E[i] !== S.initiales[i]) { const x = i % S.w, p = 2 * ((i - x) / S.w) * l + 2 * x; F[p] = F[p + 1] = F[p + l] = F[p + l + 1] = E[i]; }
+    E = F;
+  }
+  if (ctx.canvas.width !== n * S.w || ctx.canvas.height !== n * S.h) { ctx.canvas.width = n * S.w; ctx.canvas.height = n * S.h; }
+  ctx.canvas.style.width = S.w + "px"; ctx.canvas.style.height = S.h + "px";
+  const w = n * S.w, h = n * S.h, img = ctx.createImageData(w, h), d = img.data, pas = Math.max(6, Math.round(w / 70)), doute = R.mode === "doutes" ? question()?.id : null;
   for (let i = 0, p = 0; i < E.length; i++, p += 4) {
     const e = E[i], s = R.style[e]; if (!s) continue; const x = i % w, y = (i - x) / w;
     const bord = (x < w - 1 && E[i + 1] !== e) || (y < h - 1 && E[i + w] !== e);
@@ -100,9 +109,10 @@ chargerImage = (img, nom) => image(S.poses[S.index], nom).then(i => { img.src = 
 allerA = async function (k, vue = {}) {
   const numero = ++R.chargement; abandonnerTrait(); R.charge = true; const preparation = setTimeout(() => { if (numero !== R.chargement) return; $("chargement").style.display = "flex"; $("chargement").textContent = `Préparation de la pose ${k}…`; }, 250);
   try {
-    const [info, zones] = await Promise.all([json(`/api/pose/${k}/info`), lireZones(k), image(k, S.vue === "led" ? "led" + S.led : S.vue)]);
+    const [info, zones, fines] = await Promise.all([json(`/api/pose/${k}/info`), lireZones(k), lireZones(k, "fines"), image(k, S.vue === "led" ? "led" + S.led : S.vue)]);
     if (numero !== R.chargement) return;
     S.index = k; S.info = info; S.w = info.largeur; S.h = info.hauteur; S.etiquettes = zones; S.polygone = [];
+    S.initiales = zones.slice(); S.fines = fines.length === 4 * zones.length ? fines : null;
     S.masque = zones.map(z => z > 0 ? 1 : 0); S.touche = null;
     for (const c of [calque, trace, hors]) { c.width = S.w; c.height = S.h; }
     await Promise.all([changerVue(S.vue), $("voirFond2").checked ? changerVue2(S.vue2) : null]);
@@ -114,7 +124,7 @@ allerA = async function (k, vue = {}) {
 // Un trait commencé sur une photo ne doit jamais finir sur une autre.
 function abandonnerTrait() { if (S.trace || S.polygone.length) toast("Trait abandonné : la pose change."); S.trace = null; S.polygone = []; cHors.clearRect(0, 0, S.w, S.h); }
 toile.addEventListener("mousedown", ev => { if (R.charge && R.mode === "peindre") { ev.stopImmediatePropagation(); toast("La pose se charge, un instant."); } }, true);
-const lireZones = k => fetch(`/api/pose/${k}/zones`).then(r => r.arrayBuffer()).then(b => new Uint8Array(b));
+const lireZones = (k, quoi = "zones") => fetch(`/api/pose/${k}/${quoi}`).then(r => r.arrayBuffer()).then(b => new Uint8Array(b));
 async function rafraichir() { const k = S.poses[S.index], z = await lireZones(k); if (k === S.poses[S.index] && z.length === S.w * S.h) { S.etiquettes = z; rendre(); } }
 function cadrer([u0, v0, u1, v1]) {
   const r = toile.getBoundingClientRect(), l = Math.max(u1 - u0, S.w * .12), h = Math.max(v1 - v0, S.h * .12), marge = 1.7;

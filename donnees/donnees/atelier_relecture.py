@@ -225,6 +225,9 @@ def gestionnaire(atelier):
                         return self.repondre({"erreur": "en préparation"}, code=404)
                     chemin = atelier.photos.attendre(k) / f"{nom}.jpg"
                     return self.repondre(chemin.read_bytes(), "image/jpeg", garder=True)
+                if quoi == "fines":
+                    fine = atelier.relu.carte_fine(k)
+                    return self.repondre(b"" if fine is None else fine.tobytes(), "application/octet-stream")
                 if quoi == "zones":
                     return self.repondre(atelier.relu.carte(k).tobytes(), "application/octet-stream")
             self.repondre({"erreur": "introuvable"}, code=404)

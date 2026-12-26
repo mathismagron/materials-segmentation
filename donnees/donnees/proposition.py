@@ -157,8 +157,11 @@ def relectures(jeu, objet, nom):
     return [p.parent.name for p in sorted(parent.glob(f"{nom}_relu_*/journal.jsonl")) if p.stat().st_size]
 
 
-def ecrire(jeu, objet, nom, legende, faces, liste_paires, fiche):
-    """Écrit la proposition entière, ou rien. Refuse de changer une proposition dont la relecture a commencé."""
+def ecrire(jeu, objet, nom, legende, faces, liste_paires, fiche, limites=None):
+    """Écrit la proposition entière, ou rien. Refuse de changer une proposition dont la relecture a commencé.
+
+    `limites` : grains de surface près des limites et zone de chacun (`frontieres.py`), pour que l'atelier les montre au plus fin.
+    """
     legende = zones.verifier(legende)
     oubliees = sorted(set(CITATION.findall(json.dumps([legende, liste_paires], ensure_ascii=False) + fiche)))
     if oubliees:
@@ -176,6 +179,11 @@ def ecrire(jeu, objet, nom, legende, faces, liste_paires, fiche):
         "zone_faces.npy": npy(faces), "materiau_faces.npy": npy(zones.materiau_faces(legende, faces)),
         "materiaux.json": texte(legende), "paires.json": texte({"format": 1, "paires": liste_paires}), "fiche.md": fiche.encode("utf-8"),
     }
+    if limites is not None:
+        grains, zone_grains = limites
+        tampon = io.BytesIO()
+        np.savez(tampon, position=grains.position, cellule=grains.cellule.astype(np.int32), zone=zone_grains.astype(np.uint8))
+        fichiers["limites.npz"] = tampon.getvalue()
     base = annotation.dossier(jeu, objet, nom)
 
     def normal(octets):  # une ancienne proposition a pu être écrite avec les fins de ligne de Windows
@@ -188,6 +196,8 @@ def ecrire(jeu, objet, nom, legende, faces, liste_paires, fiche):
         raise ValueError(f"{objet} : la proposition « {nom} » est en cours de relecture ({', '.join(commencees)}). Écrire la nouvelle "
                          "sous un autre nom.")
     base.mkdir(parents=True, exist_ok=True)
+    if limites is None:
+        (base / "limites.npz").unlink(missing_ok=True)
     for f in changes:
         commun.remplacer(base / f, lambda sortie, f=f: sortie.write(fichiers[f]))
     return base, changes

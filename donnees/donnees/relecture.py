@@ -22,7 +22,7 @@ import zipfile
 
 import numpy as np
 
-from . import annotation, cellules, commun, zones
+from . import annotation, cellules, commun, frontieres, zones
 
 ZONE_OUBLIEE = "sans_avis"
 RAISON_PAR_DEFAUT = "Doute du relecteur, raison à préciser."
@@ -78,6 +78,8 @@ class Relecture:
         self._verifier_proposition()
         self.surface = cellules.ouvrir(jeu, objet, tier, avancement)
         self.zone_depart, self.presentes_depart = self._cellules_depart(source / "zone_faces.npy")
+        fines = source / "limites.npz"
+        self.fines = frontieres.Fines(self.surface, fines) if fines.exists() else None
         if 0 in self.presentes_depart:
             numero = max((z["id"] for z in self.legende_depart["zones"]), default=0) + 1
             self.legende_depart["zones"].append({"id": numero, "nom": ZONE_OUBLIEE, "statut": "incertain", "matiere": None,
@@ -374,6 +376,14 @@ class Relecture:
             carte[vues] = self.zone[cellule[vues]]
         carte[~vues & self.surface.obj.masque(k)[self.surface.zone(k)]] = zones.HORS_NOTE
         return carte
+
+    def carte_fine(self, k):
+        """Comme `carte`, deux fois plus fine, avec les limites de la proposition là où personne n'a repeint. `None` si elle n'en a pas."""
+        if self.fines is None:
+            return None
+        with self.verrou:
+            zone = self.zone.copy()
+        return self.fines.carte(k, zone, zone != self.zone_depart)
 
     def parts(self):
         """Part de l'aire de chaque zone."""
