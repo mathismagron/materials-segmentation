@@ -1,8 +1,9 @@
 {
  "page": "https://huggingface.co/datasets/hugging-3d/gso-footwear-meshes",
- "ecarter": ["Tieks", "Granimals", "Teddy_Bear", "Kiernan_Riding_Boot", "UGG_Bailey_Bow", "UGG_Bailey_Button_W", "NAPA_VALLEY"],
+ "ecarter": ["Tieks", "Granimals", "Teddy_Bear", "Kiernan_Riding_Boot", "UGG_Bailey_Bow", "UGG_Bailey_Button_W", "NAPA_VALLEY", "adiZero_Slide"],
+ "imprimes": ["Chelsea_BlkHeel", "GELDirt_Dog", "FS_HI_INT", "Capetown", "UGG_Bailey_Button_Triplet", "UGG_Jena", "Teva", "PUMP_OMNI"],
  "ouvertes": ["NAPA_VALLEY", "REEF_BRAIDED", "REEF_ZENFUN", "COMFORT_REEFRESH", "Reef_Star", "adiZero_Slide"],
- "sans_lacets": ["Slip_On_in_(Tan|Taupe)", "Slip_On_in_Coffee_e8", "SlipOn", "Loafer", "Chelsea", "Rayna", "UGG_(Bailey|Cambridge|Classic)", "Sperry_TopSider", "Sabe", "Kaitlin", "Reva", "Teva", "_2V", "DIBELLO", "ZIGSTORM", "NAPA_VALLEY", "REEF_BRAIDED", "REEF_ZENFUN", "COMFORT_REEFRESH", "Reef_Star", "adiZero_Slide"],
+ "sans_lacets": ["Slip_On_in_(Tan|Taupe)", "Slip_On_in_Coffee_e8", "SlipOn", "Loafer", "Chelsea", "Rayna", "UGG_(Bailey|Cambridge|Classic)", "Sperry_TopSider", "Sabe", "Kaitlin", "Reva", "Teva", "_2V", "adizero_F50", "DIBELLO", "ZIGSTORM", "NAPA_VALLEY", "REEF_BRAIDED", "REEF_ZENFUN", "COMFORT_REEFRESH", "Reef_Star", "adiZero_Slide"],
  "genres": {
   "sandale": ["NAPA_VALLEY", "REEF_BRAIDED", "REEF_ZENFUN", "COMFORT_REEFRESH", "Reef_Star", "adiZero_Slide"],
   "ballerine": ["Kaitlin", "Reva", "Chelsea"],

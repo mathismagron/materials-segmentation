@@ -18,6 +18,8 @@ import mitsuba as mi
 import numpy as np
 import torch
 
+from labo.sim2.banque import SurGPU
+
 mi.set_variant("cuda_ad_rgb")
 
 F, U, M, V3, V2, C3 = mi.Float, mi.UInt32, mi.Mask, mi.Vector3f, mi.Vector2f, mi.Color3f
@@ -104,7 +106,7 @@ def paquet_tuile(geo, m, i, couche):
 class Scene:
     """Une scène au format 2, prête à tracer."""
 
-    tables = None
+    tables, gpu = None, SurGPU()
 
     def __init__(self, desc, geo):
         self.desc = desc
@@ -122,7 +124,7 @@ class Scene:
         if "tan" in geo:
             coins[..., 12:15] = c("tan", 3)
         e = torch.as_tensor(np.asarray(geo["e"]).astype(np.int64), device="cuda")
-        self.etiquettes = e
+        self.etiquettes = torch.as_tensor(np.asarray(geo["e_vrai"]).astype(np.int64), device="cuda") if "e_vrai" in geo else e
         if s:  # le support : un disque, purement diffus
             k = 96
             a = np.linspace(0, 2 * np.pi, k, endpoint=False)
@@ -141,7 +143,7 @@ class Scene:
             l = {"metal": m["metal"], "w2": m["w2"], "sigma": min(1.0, m["sigma"]), "sheen": m["sheen"], "sheen_r": m.get("sheen_r", 0.4), "vernis": m["vernis"],
                  "vernis_r": m.get("vernis_r", 0.06), "aniso": m["aniso"] if "tan" in geo else 0.0, "fond": float(m["metal"] and m["fond"] > 0), "sss": m.get("sss_mm", 0.0)}
             for couche in "AB":
-                x = paquet_tuile(geo, m, i, couche)
+                x = self.gpu(tuple(m["tuile" + couche])) if "tuile" + couche in m else paquet_tuile(geo, m, i, couche)
                 if x is not None:
                     l["t" + couche], l["n" + couche], l["c" + couche] = decal, x.shape[0], 1 / m["cote" + couche]
                     tuiles.append(x.half().reshape(-1))

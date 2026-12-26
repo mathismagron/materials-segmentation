@@ -112,7 +112,6 @@ def couper_etiquettes(m, P, zone):
     touche = np.zeros(len(E), bool)
     touche[fe[zone].ravel()] = True
     marque = touche & (la != lb)
-    i = np.arange(len(P))
     da = P[E[:, 0], la] - P[E[:, 0], lb]
     db = P[E[:, 1], lb] - P[E[:, 1], la]
     t = np.clip(da / (da + db + 1e-12), 0.12, 0.88)
@@ -124,9 +123,7 @@ def couper_etiquettes(m, P, zone):
     e = x.max(1)
     seul = e < 0
     if seul.any():
-        e[seul] = P[np.clip(m["f"][seul, 0], 0, S - 1)].argmax(1) if False else x.max()
-        vus = np.unique(e[~seul & z]) if (~seul & z).any() else np.array([0])
-        e[seul] = vus[0]
+        e[seul] = e[~seul & z][0] if (~seul & z).any() else 0  # miette de moins d'un mm2, absorbée ensuite par `nettoyer`
     return m, np.where(z, e, -1)
 
 
@@ -791,10 +788,10 @@ def semelles(at, a):
         at.poser(lambda s, v: w - np.abs(s["semelle"] - d), "filet", 0, (INTERCALAIRE,), lisse=2)
 
 
-def interieur(at):
+def interieur(at, ouverte):
     """Sépare la première de propreté (le fond) de la doublure (les parois)."""
     fond = at.nouvelle(at.m["p"]["zone"] == INTERIEUR, "doublure")
-    at.poser(lambda s, v: np.minimum(at.m["n"][:, 2] - 0.6, (0.45 * at.m["H"] + 10 - v[:, 2]) / 20), "premiere", 0, (INTERIEUR,), mini=1500, lisse=12)
+    at.poser(lambda s, v: np.minimum(at.m["n"][:, 2] - 0.6, 1.0 if ouverte else (0.45 * at.m["H"] + 10 - v[:, 2]) / 20), "premiere", 0, (INTERIEUR,), mini=1500, lisse=12)
     return fond
 
 
@@ -1006,7 +1003,7 @@ def assembler(at, a, echelle, piqures=True):
             net[net == i] = max(o)[1]
     m["p"]["piece"] = np.where(trous & np.isin(np.array(at.porteur)[e], np.unique(net)), e, net)
     A = aires(m)
-    bon = A > 1e-5
+    bon = A > 1e-4
     m = {**m, "f": m["f"][bon], "uv": m["uv"][bon], "p": {c: x[bon] for c, x in m["p"].items()}}
     e = m["p"]["piece"]
     niv = np.array(at.niveau) * 1.0
@@ -1093,7 +1090,7 @@ def nommer(m, e, genre):
     A, k, L, s = aires(m), m["L"] / 290, m["L"], m["s"]
     c = m["v"][m["f"]].mean(1)
     g = lambda x: s[x][m["f"]].mean(1)
-    dcol, dsem, hsem, ec = g("dcol"), g("dsem"), g("hsem"), g("ecart")
+    dcol, dsem, ec = g("dcol"), g("dsem"), g("ecart")
     tot = A[e >= 0].sum()
     r = {}
     for j in np.unique(e[e >= 0]):
@@ -1238,6 +1235,7 @@ def forme(a, sorte=None):
     grilles, bas_g, ouvre = [], [], u(0.55, 0.78) if sorte != "ballerine" else 0.97
     if sorte == "botte":
         ouvre = u(0.8, 1.1)
+    creux = u(4, 14)
     for g, e in zip((1, -1), moit):
         l = np.linspace(0, 1, N)
         ic = np.searchsorted(e[:, 1], pc * L) / N
@@ -1247,7 +1245,6 @@ def forme(a, sorte=None):
         wc = 0.105 * L * lt * ouvre
         rx = np.sin(ang) ** (0.8 if sorte != "ballerine" else 0.6) * wc
         yc = 4 + (avc - 4) * (1 - np.cos(ang)) / 2
-        creux = u(4, 14) if g == 1 else creux
         zc_ = har + sem + tal + (zc - har - sem - tal) * w ** 1.5 - creux * np.sin(np.pi * w) ** 2
         col = np.stack([xc(yc) + g * rx, yc, zc_], 1)
         r = reprendre(np.c_[xc(crete[:, 0]), crete], 1500)
@@ -1328,14 +1325,13 @@ def forme(a, sorte=None):
     n = normales(V, F)
     V = V + ((bruit + pli) * np.minimum(1, (V[:, 2] - hb(V[:, 1])) / 10))[:, None] * n
     n = normales(V, F)
-    m = {"v": V, "n": n, "f": F, "uv": uvf, "s": {"i": np.tile(np.repeat(np.arange(N), T), 2) / N, "ligne": np.tile(np.tile(np.arange(T), N), 2) / (T - 1.0)}, "p": {}}
+    m = {"v": V, "n": n, "f": F, "uv": uvf, "s": {"ligne": np.tile(np.tile(np.arange(T), N), 2) / (T - 1.0)}, "p": {}}
     # gorge ou découpe en brides : on enlève de la matière
     ec = lambda v: v[:, 0] - xc(v[:, 1])
     larg = u(9, 15)
     if gor > 5:
         o = _onde(a, 1.5)
         ferme = u(0.6, 1.0)
-        haute = zc > 125
 
         def trou(v):
             av = v[:, 1] - avc
@@ -1347,16 +1343,16 @@ def forme(a, sorte=None):
         m = {**m, "f": m["f"][~q], "uv": m["uv"][~q], "p": {}}
     if sorte == "sandale":
         nb, ph = a.integers(1, 5), []
-        y0, y1 = 0.42 * L, 0.90 * L
+        y0, y1 = avc + 4, 0.90 * L  # derrière, le dessus est ouvert : une bride y pendrait dans le vide
         for j in range(nb):
             y, w, pe = y0 + (y1 - y0) * (j + 0.5 + u(-0.2, 0.2)) / nb, u(7, 0.36 * (y1 - y0) / nb + 5), u(-0.6, 0.6)
-            ph.append(lambda v, y=y, w=w, pe=pe: w - np.abs(v[:, 1] - y - pe * ec(v)))
+            ph.append(lambda v, y=y, w=w, pe=pe: np.minimum(w - np.abs(v[:, 1] - y - pe * ec(v)), v[:, 1] - avc - 1))
         if a.random() < 0.45:  # entre-doigt
-            w, y = u(5, 9), u(0.82, 0.88) * L
-            ph.append(lambda v: np.min([w - np.abs(ec(v) + 6), v[:, 1] - 0.5 * L, y - v[:, 1]], 0))
+            l_, yl = u(5, 9), u(0.82, 0.88) * L
+            ph.append(lambda v: np.min([l_ - np.abs(ec(v) + 6), v[:, 1] - avc - 1, yl - v[:, 1]], 0))
         if a.random() < 0.6:  # bride de talon
-            z, w = u(38, 52) + sem + tal, u(6, 11)
-            ph.append(lambda v: np.min([w - np.abs(v[:, 2] - z - 0.12 * v[:, 1]), 0.5 * L - v[:, 1]], 0))
+            z, lz = u(38, 52) + sem + tal, u(6, 11)
+            ph.append(lambda v: np.min([lz - np.abs(v[:, 2] - z - 0.12 * v[:, 1]), 0.5 * L - v[:, 1]], 0))
             ph.append(lambda v: np.min([9 - np.abs(v[:, 1] - 0.42 * L - 0.2 * (v[:, 2] - z)), z + 0.05 * L + 10 - v[:, 2]], 0))
         m, q = couper(m, np.max([p(m["v"]) for p in ph], 0))
         m = {**m, "f": m["f"][q], "uv": m["uv"][q], "p": {}}
@@ -1396,11 +1392,14 @@ def forme(a, sorte=None):
         y0 = m["v"][pt_, 1]
         uvr += [np.stack([np.stack([y0 + lb, 0 * lb], 1), np.stack([y0, 0 * lb], 1), np.stack([y0, 0 * lb + 0.8], 1)], 1), np.stack([np.stack([y0 + lb, 0 * lb], 1), np.stack([y0, 0 * lb + 0.8], 1), np.stack([y0 + lb, 0 * lb + 0.8], 1)], 1)]
         zr += [np.full(2 * len(bd), z_)]
+    v = np.concatenate([m["v"], vi, r1, r2])
+    x = np.concatenate(rubans[2:4])  # le milieu de l'ourlet doit regarder dehors
+    if (np.cross(v[x[:, 1]] - v[x[:, 0]], v[x[:, 2]] - v[x[:, 0]]) * np.tile(dehors[pt_], (2, 1))).sum() < 0:
+        rubans, uvr = [x[:, ::-1] for x in rubans], [x[:, ::-1] for x in uvr]
     nt = len(m["f"])
     f = np.concatenate([m["f"], m["f"][:, ::-1] + S] + rubans)
     uv = np.concatenate([m["uv"], m["uv"][:, ::-1]] + uvr)
     zone = np.concatenate([np.full(nt, TIGE), np.full(nt, INTERIEUR)] + zr)
-    v = np.concatenate([m["v"], vi, r1, r2])
     # semelle : anneaux empilés autour de l'empreinte, dessous à crampons, dessus plat
     cot = np.concatenate([bas_g[0], bas_g[1][-2:0:-1]])
     M = len(cot)
@@ -1431,7 +1430,7 @@ def forme(a, sorte=None):
     # lèvre du haut, vers la tige
     lev = np.concatenate([np.c_[cot + (0.45 * welt + 0.2) * nor, ztop + leve + 0.25][None], np.c_[cot - 2.2 * nor, ztop + leve - 0.8][None], np.c_[cot - 4.0 * nor, ztop - 2][None]])
     Rm, Rn = np.concatenate([Rm, lev]), np.concatenate([Rn, lev])
-    fs = grille(Rm, True)
+    fs = grille(Rm, True, retourner=True)
     ln = np.concatenate([np.zeros((1, M)), np.cumsum(np.linalg.norm(np.diff(Rn, axis=0), axis=2), 0)])
     st = np.r_[s_, s_[-1] + np.linalg.norm(cot[0] - cot[-1])]
     a_, b_ = np.divmod(fs, M)
@@ -1579,7 +1578,7 @@ def fiche_scan(nom):
     import re
     vrai = lambda c: any(re.search(x, nom) for x in TABLE[c])
     genre = next((g for g, l in TABLE["genres"].items() if any(re.search(x, nom) for x in l)), "basket")
-    return {"genre": genre, "lacets": not vrai("sans_lacets"), "ouverte": vrai("ouvertes"), "ecarter": vrai("ecarter"), "semelle": TABLE["semelle"].get(nom)}
+    return {"genre": genre, "lacets": not vrai("sans_lacets"), "ouverte": vrai("ouvertes"), "imprime": vrai("imprimes"), "ecarter": vrai("ecarter"), "semelle": TABLE["semelle"].get(nom)}
 
 
 def scans(dossier):
@@ -1624,8 +1623,10 @@ def chaussure(graine, dossier, echelle=None, mode=None, nom=None, piqures=None):
     else:
         noms = scans(dossier)
         nom = nom or noms[a.integers(len(noms))]
-        m = en_cache(nom, dossier)
-        at, genre = Atelier(m), fiche_scan(nom)["genre"]
+        m, fi = en_cache(nom, dossier), fiche_scan(nom)
+        at, genre = Atelier(m), fi["genre"]
+        if fi["imprime"]:  # léopard, éclaboussures : la couleur n'y dessine pas des pièces
+            mode = "patron"
         source, page, licence = f"Google Scanned Objects, {nom}, Copyright 2020 Google LLC", TABLE["page"], "CC-BY-4.0"
         if mode == "patron" and genre != "sandale" and a.random() < 0.3:
             genre = str(a.choice(GENRES))
@@ -1635,7 +1636,7 @@ def chaussure(graine, dossier, echelle=None, mode=None, nom=None, piqures=None):
     emp = at.nouvelle(z == TIGE, "empeigne" if genre != "sandale" else "bride")
     if a.random() < 0.25:  # semelle d'une seule pièce
         m["p"]["piece"][z == INTERCALAIRE] = i_sem
-    interieur(at)
+    interieur(at, genre == "sandale")
     if "lacet" in m["p"] and at.m["p"]["lacet"].any():
         l = at.m["p"]["lacet"] & (at.m["p"]["zone"] == TIGE)
         at.nouvelle(l, "lacets", fixe=True)

@@ -1,0 +1,733 @@
+"""L'usine à scènes : une graine donne une scène complète au format 2, avec sa vérité exacte. Le traceur et Blender lisent la même.
+
+    from labo.sim2.usine import Ressources, fabriquer
+    desc, geo = fabriquer(graine, Ressources("~/s"))
+
+Une scène, c'est une famille (`FAMILLES`), une géométrie découpée en pièces, des substances séparables deux à deux (`matieres.py`), un état par matière, des couleurs qui ne disent rien de la
+matière, un dispositif et une prise de vue. Tout sort de la graine, des fichiers de `Ressources` et du code : une scène se garde donc en une ligne (`recette`).
+"""
+
+import json
+import math
+import random
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+import torch
+
+from affinite_contexte.geometrie_sim import Forme
+from affinite_contexte.maillages import lire_glb
+from affinite_contexte.simulateur import _dispositif, _regard
+from labo.sim2 import matieres as M
+from labo.trace.fabriquer import cavites, decouper, distance_aretes, mailler
+
+# Famille : (poids, thème des substances, d'où vient la forme)
+FAMILLES = {
+    "chaussure_scan": (9, None, "chaussure"),       # pièces suivies sur la couleur du scan
+    "chaussure_patron": (11, None, "chaussure"),    # panneaux de cordonnerie tracés sans regarder la couleur
+    "chaussure_neuve": (10, None, "chaussure"),     # forme entièrement procédurale
+    "objet_usage": (12, "usage", "modele"),
+    "metal_assemble": (8, "metal", "modele"),       # le métal qui se reflète dans son voisin
+    "cuisine": (8, "cuisine", "modele"),
+    "recipient": (7, "cuisine", "recipient"),       # une matière, ou une autre à l'intérieur : paires jumelles
+    "textile": (8, "textile", "modele"),
+    "jouet": (6, "jouet", "modele"),                # une matière en plusieurs couleurs
+    "petites_pieces": (6, "usage", "modele"),       # visserie, liserés, treillis
+    "bibelot": (6, "tout", "modele"),               # une seule matière décorée, usée ou salie
+    "bois_meuble": (4, "bois", "modele"),
+    "pierre_galet": (4, "pierre", "forme"),
+    "nature_morte": (6, "tout", "groupe"),          # plusieurs objets qui se touchent et s'éclairent
+    "echantillons": (5, "tout", "plaque"),          # des matières côte à côte sur une surface bombée
+    "forme_abstraite": (5, "tout", "forme"),
+}
+CATEGORIES = {
+    "usage": "camera binoculars lamp telephone headset microphone clock alarm_clock flashlight iron_(for_clothing) hair_dryer remote_control calculator stapler_(stapling_machine) tape_(sticky_cloth_or_paper) "
+             "tape_measure screwdriver hammer power_shovel drill padlock key wallet lighter pen pencil scissors toothbrush razorblade comb hairbrush bottle thermos_bottle water_bottle can fan radio_receiver "
+             "speaker_(stero_equipment) television_camera typewriter sewing_machine vacuum_cleaner toaster coffee_maker kettle blender mouse_(computer_equipment) joystick gun helmet goggles sunglasses watch".split(),
+    "metal": "wrench faucet padlock trophy_cup candlestick bell teakettle kettle corkscrew lantern chalice doorknob key knife fork spoon ladle can_opener pan_(for_cooking) saucepan frying_pan sword dagger axe anvil "
+             "kitchen_sink bolt nut_(hardware) gear bullet_train medal coin crown ring bracelet necklace belt_buckle hinge pliers handcuff cylinder fire_hydrant propeller motor".split(),
+    "cuisine": "bowl mug cup teacup teapot plate saucer pitcher_(vessel_for_liquid) vase pot jar bottle cooking_utensil salad_plate saltshaker pepper_mill sugar_bowl coffeepot wineglass tray egg_cup cruet butter "
+               "tankard cookie_jar flowerpot urn ashtray sauce_boat".split(),
+    "textile": "backpack handbag suitcase hat cap_(headwear) cushion pillow teddy_bear doll glove mitten sock scarf tote_bag beanbag pouch wallet purse jacket coat shirt sweater boxing_glove baseball_glove cowboy_hat "
+               "helmet saddlebag slipper_(footwear) sofa armchair ottoman blanket towel".split(),
+    "jouet": "toy figurine doll teddy_bear car_(automobile) toy train_(railroad_vehicle) dinosaur robot boat airplane truck duck penguin elephant horse lion rubber_duck domino checkerboard dice game_board puppet gnome "
+             "snowman pinwheel yo-yo tricycle kite".split(),
+    "bois": "chair stool table desk cabinet drawer dresser rocking_chair bookcase violin guitar drum_(musical_instrument) banjo clock wooden_spoon rolling_pin chopping_board birdhouse barrel crate basket wagon_wheel "
+            "mallet baseball_bat pipe chess_board ladle".split(),
+    "tout": "figurine statue_(sculpture) mask owl cat dog frog shell seashell skull pumpkin apple pear bust_(sculpture) vase bird fish turtle gargoyle pinecone egg lemon mushroom pineapple bell_pepper crab snail".split(),
+}
+VUES = ([4, 5, 6, 8, 12, 16, 24, 32], [0.06, 0.05, 0.09, 0.5, 0.12, 0.08, 0.06, 0.04])
+
+
+class Ressources:
+    """Où trouver les modèles, les chaussures et les textures. Les listes sont triées : le tirage ne dépend pas du disque."""
+
+    def __init__(self, racine="~/s", controle=False):
+        self.racine = Path(racine).expanduser()
+        self.glb, self.chaussures = self.racine / "glb", self.racine / "chaussures"
+        fiches = json.loads((self.glb / "modeles.json").read_text(encoding="utf-8"))
+        self.fiches = {u: m for u, m in sorted(fiches.items()) if u.startswith("f") == controle}  # un modèle sur seize ne sert qu'au contrôle
+        self.par_categorie = {}
+        for u, m in self.fiches.items():
+            self.par_categorie.setdefault(m["categorie"], []).append(u)
+
+    def modele(self, alea, theme):
+        cats = [c for c in dict.fromkeys(CATEGORIES.get(theme, ())) if c in self.par_categorie]
+        if not cats or alea.random() < 0.3:  # une part vient de n'importe où : 1 100 catégories
+            cats = sorted(self.par_categorie)
+        return alea.choice(self.par_categorie[alea.choice(cats)])
+
+
+# ------------------------------------------------------------------------------------------------ géométrie
+
+def normales(v, f):
+    n = np.zeros_like(v, dtype=np.float64)
+    c = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
+    for j in range(3):
+        for k in range(3):
+            n[:, k] += np.bincount(f[:, j], c[:, k], len(v))
+    return n / np.linalg.norm(n, axis=1, keepdims=True).clip(1e-20)
+
+
+def de_modele(alea, res, theme, taille, faces_max=260_000):
+    for _ in range(40):
+        u = res.modele(alea, theme)
+        try:
+            v, f, n, piece = lire_glb(res.glb / res.fiches[u]["chemin"], alea, alea.random() < 0.5)
+        except Exception:
+            continue
+        if not 300 <= len(f) <= 220_000 or not np.isfinite(v).all():
+            continue
+        c = (v.min(0) + v.max(0)) / 2
+        r = np.linalg.norm(v - c, axis=1).max()
+        if not r > 0:
+            continue
+        v = (v - c) * (1.25 * taille / r)
+        a = alea.uniform(0, 2 * math.pi)
+        R = np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1.0]])
+        v, n = v @ R.T, n @ R.T
+        v, f, n, piece = decouper(v, f, n, piece, max(2.0, taille / 28))  # les limites se coupent à part : ces faces ne portent que des variations lentes
+        if len(f) <= faces_max:
+            return SimpleNamespace(v=v, f=f, n=n, piece=piece, source=u, licence=res.fiches[u]["licence"], forme=None)
+    raise RuntimeError("aucun modèle")
+
+
+def de_forme(alea, g, creux=False, galet=False, n=150):
+    for _ in range(200):
+        forme = Forme(alea, g, "cpu")
+        if creux and not (forme.genre == "revolution" and forme.pieces[0][3][2] > 0):
+            continue
+        if galet and forme.genre not in ("bosse", "polyedre", "plat"):
+            continue
+        m = mailler(forme, n)
+        if m is None or len(m[1]) > 260_000:
+            continue
+        v, f, _ = m
+        v = v.astype(np.float64)
+        return SimpleNamespace(v=v, f=f, n=normales(v, f), piece=forme.piece(torch.as_tensor(v[f].mean(1), dtype=torch.float32)).numpy(), source=forme.genre, licence="CC0-1.0", forme=forme)
+    raise RuntimeError("aucune forme")
+
+
+def de_plaque(alea, h):
+    """Une plaque bombée ou ondulée, découpée en échantillons : grille, bandes ou cellules."""
+    n, L = 330, alea.uniform(90, 200)
+    u = np.linspace(-0.5, 0.5, n) * L
+    X, Y = np.meshgrid(u, u * alea.uniform(0.6, 1.0), indexing="ij")
+    z = -((X / L) ** 2 + (Y / L) ** 2) * L * alea.uniform(0.2, 1.3)
+    for _ in range(alea.randint(0, 4)):
+        k = h.normal(size=2) * 2 * math.pi / L * alea.uniform(0.8, 3)
+        z = z + alea.uniform(0.01, 0.045) * L * np.cos(k[0] * X + k[1] * Y + alea.uniform(0, 6.28))
+    v = np.stack([X, Y, z], -1).reshape(-1, 3)
+    i = np.arange(n * n).reshape(n, n)
+    a, b, c, d = i[:-1, :-1].ravel(), i[1:, :-1].ravel(), i[1:, 1:].ravel(), i[:-1, 1:].ravel()
+    f = np.concatenate([np.stack([a, b, c], 1), np.stack([a, c, d], 1)])
+    m = SimpleNamespace(v=v, f=f, n=normales(v, f), piece=np.zeros(len(f), int), source="plaque", licence="CC0-1.0", forme=None)
+    return couper_en_cellules(m, alea, h, L)
+
+
+def couper_en_cellules(m, alea, h, L):
+    genre = alea.choice(["grille", "bandes", "cellules", "cellules"])
+    k = alea.randint(2, 4)
+    if genre == "cellules":
+        S = h.uniform(-0.5, 0.5, (alea.randint(4, 14), 2)) * L
+        for i in range(len(S)):
+            for j in range(i):
+                w = S[i] - S[j]
+                couper(m, lambda x: (x[:, :2] - (S[i] + S[j]) / 2) @ w / np.linalg.norm(w))
+        c = m.v[m.f].mean(1)
+        m.piece = np.linalg.norm(c[:, None, :2] - S[None], axis=2).argmin(1)
+    else:
+        t = np.linspace(-0.5, 0.5, k + 1)[1:-1] * L * 0.9
+        axes = (0,) if genre == "bandes" else (0, 1)
+        for ax in axes:
+            for x0 in t:
+                couper(m, lambda x: x[:, ax] - x0)
+        c = m.v[m.f].mean(1)
+        m.piece = sum(np.searchsorted(t, c[:, ax]) * (k + 1) ** i for i, ax in enumerate(axes))
+    m.piece = np.unique(m.piece, return_inverse=True)[1]
+    return m
+
+
+def de_groupe(alea, g, res, h):
+    """Deux à quatre objets posés sur le même plan, assez près pour s'éclairer."""
+    parts, places = [], []
+    for k in range(alea.choice([2, 2, 3, 3, 4])):
+        t = alea.uniform(28, 60)
+        o = de_modele(alea, res, alea.choice(["usage", "cuisine", "metal", "jouet", "tout"]), t, 110_000) if alea.random() < 0.65 else de_forme(alea, g, n=110)
+        if o.forme is not None:
+            s = t / o.forme.taille
+            o.v = o.v * s
+        o.v = o.v - np.array([0, 0, o.v[:, 2].min()])
+        r = np.linalg.norm(o.v[:, :2], axis=1).max()
+        for essai in range(200):  # au plus près des autres sans les traverser
+            d = 0 if not places else essai * 1.5
+            a = alea.uniform(0, 2 * math.pi)
+            p = np.array([d * math.cos(a), d * math.sin(a)])
+            if all(np.linalg.norm(p - q) > 0.86 * (r + s_) for q, s_ in places):
+                break
+        places.append((p, r))
+        o.v[:, :2] += p
+        parts.append(o)
+    v, f, n, piece, dv, dp = [], [], [], [], 0, 0
+    for o in parts:
+        v.append(o.v), f.append(o.f + dv), n.append(o.n), piece.append(o.piece + dp)
+        dv, dp = dv + len(o.v), dp + int(o.piece.max()) + 1
+    return SimpleNamespace(v=np.vstack(v), f=np.vstack(f), n=np.vstack(n), piece=np.concatenate(piece), source=" + ".join(o.source for o in parts), licence="by" if any(o.licence == "by" for o in parts) else "cc0",
+                           forme=None, objet=np.concatenate([np.full(len(o.f), i) for i, o in enumerate(parts)]))
+
+
+def couper(m, champ, garde=None):
+    """Coupe les triangles le long de la ligne où `champ` (fonction des points) s'annule : une frontière lisse, pas un escalier. Les tableaux par face suivent."""
+    d = champ(m.v)
+    d = np.where(np.abs(d) < 1e-5, 1e-5, d)
+    s = d[m.f] > 0
+    k = s.sum(1)
+    i = np.flatnonzero((k == 1) | (k == 2)) if garde is None else np.flatnonzero(((k == 1) | (k == 2)) & garde)
+    if not len(i):
+        return
+    seul = np.where(k[i, None] == 1, s[i], ~s[i]).argmax(1)
+    a, b, c = (m.f[i, (seul + j) % 3] for j in range(3))
+    cote = np.sort(np.concatenate([np.stack([a, b], 1), np.stack([a, c], 1)]), 1)
+    u, inv = np.unique(cote, axis=0, return_inverse=True)
+    t = (d[u[:, 0]] / (d[u[:, 0]] - d[u[:, 1]]))[:, None]
+    inv = inv.reshape(-1) + len(m.v)
+    p, q = inv[:len(i)], inv[len(i):]
+    m.v = np.vstack([m.v, m.v[u[:, 0]] * (1 - t) + m.v[u[:, 1]] * t])
+    nn = m.n[u[:, 0]] * (1 - t) + m.n[u[:, 1]] * t
+    m.n = np.vstack([m.n, nn / np.linalg.norm(nn, axis=1, keepdims=True).clip(1e-9)])
+    n0 = len(m.f)
+    f = m.f.copy()
+    f[i] = np.stack([a, p, q], 1)
+    m.f = np.vstack([f, np.stack([p, b, c], 1), np.stack([p, c, q], 1)])
+    if getattr(m, "uv", None) is not None:  # coordonnées de texture par coin : interpolées sur les mêmes arêtes
+        U = m.uv.reshape(n0, 3, 2)
+        ua, ub, uc = (U[i, (seul + j) % 3] for j in range(3))
+        tab = np.where(cote[:len(i), :1] == a[:, None], t[inv[:len(i)] - len(d)], 1 - t[inv[:len(i)] - len(d)])
+        tac = np.where(cote[len(i):, :1] == a[:, None], t[inv[len(i):] - len(d)], 1 - t[inv[len(i):] - len(d)])
+        up, uq = ua * (1 - tab) + ub * tab, ua * (1 - tac) + uc * tac
+        U = U.copy()
+        U[i] = np.stack([ua, up, uq], 1)
+        m.uv = np.concatenate([U, np.stack([up, ub, uc], 1), np.stack([up, uc, uq], 1)]).reshape(-1, 2)
+    for nom in ("piece", "objet", "couleur", "bord", "mat", "teinte", "axe"):
+        x = getattr(m, nom, None)
+        if x is not None:
+            setattr(m, nom, np.concatenate([x, x[i], x[i]]))
+
+
+# ------------------------------------------------------------------------------------------------ champs et zones
+
+def bruit(h, echelle, octaves=3, etirement=1.0):
+    """Bruit lisse d'écart-type 1 dans l'espace."""
+    k, a, ax = [], [], h.normal(size=3)
+    ax /= np.linalg.norm(ax)
+    for o in range(octaves):
+        w = h.normal(size=(8, 3))
+        w -= (1 - 1 / etirement) * (w @ ax)[:, None] * ax
+        k.append(w * 2.2**o / echelle * 3), a.append(np.full(8, 0.62**o))
+    k, a = np.vstack(k), np.concatenate(a)
+    a, phi = a / math.sqrt((a**2).sum() / 2), h.uniform(0, 2 * math.pi, len(a))
+    return lambda x: (np.cos(x @ k.T + phi) * a).sum(1)
+
+
+def zone(alea, h, m, taille, fin=False, pas=0.3):
+    """Un champ dont le signe découpe la surface : positif dedans."""
+    P = m.v[m.f[alea.randrange(len(m.f))]].mean(0)
+    w = h.normal(size=(2, 3))
+    w /= np.linalg.norm(w, axis=1, keepdims=True)
+    if fin:
+        e = math.exp(alea.uniform(math.log(1.5), math.log(10))) * pas
+        boite = taille * alea.uniform(0.5, 2.0)
+        genre = alea.choice(["lisere", "treillis", "anneaux", "pastilles"])
+        if genre == "lisere" and (d := distance_aretes(m.v, m.f)) is not None:
+            return genre, lambda x: np.minimum(e / 2 - d(torch.as_tensor(x)).numpy().clip(0, 50), boite - np.linalg.norm(x - P, axis=1))
+        if genre == "treillis":
+            T, k = e * alea.uniform(3, 9), alea.choice([1, 2])
+            tri = lambda y: np.abs(np.remainder(y, T) - T / 2)
+            return genre, lambda x: np.minimum(np.max([tri((x - P) @ w[j]) - (T - e) / 2 for j in range(k)], 0), boite - np.linalg.norm(x - P, axis=1))
+        if genre == "anneaux":
+            R = taille * (0.15 + 0.9 * h.random(alea.randint(1, 4)))
+            return genre, lambda x: e / 2 - np.abs(np.linalg.norm(x - P, axis=1)[:, None] - R).min(1)
+        from scipy.spatial import cKDTree
+
+        C = cKDTree(m.v[m.f[h.integers(0, len(m.f), alea.randint(5, 30))]].mean(1))
+        return "pastilles", lambda x: 1.5 * e - C.query(x)[0]
+    genre = alea.choices(["demi", "bande", "boule", "secteur", "bruit", "pastille", "pave", "raies", "ondes"], [0.17, 0.17, 0.13, 0.08, 0.14, 0.08, 0.1, 0.06, 0.07])[0]
+    if genre == "demi":
+        return genre, lambda x: (x - P) @ w[0]
+    if genre == "bande":
+        e = math.exp(alea.uniform(math.log(2.5), math.log(max(6.0, 0.6 * taille))))
+        return genre, lambda x: e / 2 - np.abs((x - P) @ w[0])
+    if genre in ("boule", "pastille"):
+        r = taille * alea.uniform(0.15, 0.7) if genre == "boule" else alea.uniform(2.5, 14)
+        return genre, lambda x: r - np.linalg.norm(x - P, axis=1)
+    if genre == "secteur":
+        a0, o = alea.uniform(-math.pi, math.pi), alea.uniform(0.3, 1.5)
+        return genre, lambda x: (o - np.abs(np.angle(np.exp(1j * (np.arctan2(x[:, 1], x[:, 0]) - a0))))) * np.linalg.norm(x[:, :2], axis=1).clip(1e-3)
+    if genre == "bruit":
+        b, s, e = bruit(h, taille * alea.uniform(0.3, 1.8), alea.choice([1, 1, 2])), alea.uniform(-0.3, 0.9), taille
+        return genre, lambda x: (b(x) - s) * 0.2 * e
+    if genre == "pave":
+        Q, a = np.linalg.qr(h.normal(size=(3, 3)))[0], taille * h.uniform(0.08, 0.6, 3)
+        return genre, lambda x: (a - np.abs((x - P) @ Q)).min(1)
+    T, part, ampl = alea.uniform(5, 40), alea.uniform(0.2, 0.7), alea.uniform(0, 0.3) * (genre == "ondes")
+    return genre, lambda x: part * T / 2 - np.abs(np.remainder((x - P) @ w[0] + ampl * T * np.sin(6.28 * (x - P) @ w[1] / T / 2), T) - T / 2)
+
+
+def courbure(m):
+    """Courbure moyenne signée par sommet (1/mm), positive sur une arête sortante, lue sur les faces voisines."""
+    p = m.v[m.f]
+    nc = m.n[m.f]
+    s, w = np.zeros(len(m.v)), np.zeros(len(m.v))
+    for a, b in ((0, 1), (1, 2), (2, 0)):
+        d = p[:, b] - p[:, a]
+        l2 = (d * d).sum(1).clip(1e-6)
+        k = ((nc[:, b] - nc[:, a]) * d).sum(1) / l2
+        for j in (a, b):
+            s += np.bincount(m.f[:, j], k, len(s))
+            w += np.bincount(m.f[:, j], minlength=len(s))
+    return s / w.clip(1)
+
+
+def coordonnees(m, alea, taille):
+    """Texture en millimètres sur chaque pièce : projection par axe, ou enroulée autour de la verticale, avec une rotation et un décalage par pièce."""
+    tri = m.v[m.f]
+    fn = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    fn /= np.linalg.norm(fn, axis=1, keepdims=True).clip(1e-20)
+    axe = np.abs(fn).argmax(1)
+    autres = np.array([[1, 2], [0, 2], [0, 1]])[axe]
+    uv = np.take_along_axis(tri, np.repeat(autres[:, None], 3, 1), 2)
+    if alea.random() < 0.35:  # objet tourné : la texture fait le tour
+        c = tri.mean(1)
+        a = np.arctan2(tri[..., 1], tri[..., 0])
+        a0 = np.arctan2(c[:, 1], c[:, 0])[:, None]
+        a = a0 + np.angle(np.exp(1j * (a - a0)))
+        r = np.linalg.norm(c[:, :2], axis=1)[:, None]
+        cote = np.abs(fn[:, 2]) < 0.75
+        uv = np.stack([a * np.maximum(np.where(cote[:, None], np.median(r[cote]) if cote.any() else 1.0, r), 1.0), np.where(cote[:, None], tri[..., 2], np.linalg.norm(tri[..., :2], axis=2))], -1)
+    n = int(m.piece.max()) + 1
+    h = np.random.default_rng(alea.randrange(2**32))
+    b = np.where(h.random(n) < 0.6, 0.0, h.uniform(0, math.pi, n))[m.piece][:, None]
+    d = h.uniform(0, 300, (n, 2))[m.piece][:, None]
+    c, s = np.cos(b), np.sin(b)
+    return (np.stack([c * uv[..., 0] - s * uv[..., 1], s * uv[..., 0] + c * uv[..., 1]], -1) + d).reshape(-1, 2)
+
+
+def couleur(alea):
+    """Couleur diffuse : beaucoup de blancs, de noirs et de gris, comme les vrais objets."""
+    import colorsys
+
+    t = alea.random()
+    if t < 0.2:
+        l, s = alea.uniform(0.6, 0.88), alea.uniform(0, 0.08)
+    elif t < 0.38:
+        l, s = math.exp(alea.uniform(math.log(0.012), math.log(0.07))), alea.uniform(0, 0.35)
+    elif t < 0.5:
+        l, s = alea.uniform(0.08, 0.5), alea.uniform(0, 0.08)
+    else:
+        l, s = alea.uniform(0.08, 0.75), alea.uniform(0.2, 0.92)
+    c = np.array(colorsys.hsv_to_rgb(alea.random(), s, 1.0)) + 0.02
+    return np.minimum(0.92, l * c / c.mean())
+
+
+# ------------------------------------------------------------------------------------------------ dispositif et prise de vue
+
+def cameras(alea, dist, n):
+    """Une première direction, puis des vues autour d'elle, comme les choisit l'extraction : de plus en plus serrées quand elles sont nombreuses."""
+    from affinite_contexte.simulateur import _direction
+
+    d, proche = [_direction(alea, "cpu", 8, 74)], 11.0 if n <= 8 else 8.0 if n <= 16 else 5.0
+    for essai in range(20_000):
+        if len(d) == n:
+            break
+        c = _direction(alea, "cpu", 6, 82)
+        a = [math.degrees(math.acos(max(-1.0, min(1.0, float(c @ x))))) for x in d]
+        if a[0] < 74 and min(a) > proche * (0.9995**essai):
+            d.append(c)
+    return torch.stack([dist * alea.uniform(0.96, 1.04) * x for x in d])
+
+
+def prise_de_vue(alea, h, desc, propre):
+    """Défauts tirés au hasard, au format JSON : `mesurer.Prise` les applique. Ordres de grandeur : `docs/martine.md`, E063, E066."""
+    L, V = len(desc["I0"]), len(desc["C"])
+    p = {"graine": alea.randrange(2**31), "bruit": [10 ** alea.uniform(-9.5, -8), 10 ** alea.uniform(-5.6, -4.3)], "flou": alea.uniform(0.35, 0.6)}
+    if propre:
+        return p
+    u = np.array(desc["led_pos"])
+    u = u[:, :2] / np.linalg.norm(u, axis=1).max()
+    gain = alea.choice([0.0, 0.02, 0.05]) * h.normal(size=L)
+    if alea.random() < 0.5:  # écart lisse le long du dôme, vu sur tous les objets de MARTINE
+        c = u @ [math.cos(a := alea.uniform(0, 6.28)), math.sin(a)]
+        gain = gain - alea.uniform(0.02, 0.16) * (c - c.min()) / max(np.ptp(c), 1e-6)
+    if alea.random() < 0.15:
+        gain[alea.randrange(L)] -= alea.uniform(0.2, 0.7)  # une LED faible que la calibration ignore
+    p["gain"] = np.exp(gain).tolist()
+    p["teinte"] = np.exp(alea.choice([0.03, 0.12]) * h.normal(size=3)).tolist()
+    if alea.random() < 0.6:
+        p["flou"] = alea.uniform(0.4, 1.3)
+    if alea.random() < 0.35:
+        p["voile"] = math.exp(alea.uniform(math.log(0.001), math.log(0.02)))
+    if alea.random() < 0.6:
+        p["recalage_px"] = alea.uniform(0.05, 0.7)
+    if alea.random() < 0.5:
+        p["led_mm"], p["led_deg"] = alea.uniform(0.3, 4), alea.uniform(0.1, 1.5)
+    if alea.random() < 0.45:
+        p["maillage_mm"], p["maillage_echelle"] = alea.uniform(0.01, 0.08), alea.uniform(4, 20)
+    if alea.random() < 0.3:
+        p["arrondi"] = alea.randint(1, 4)
+    if alea.random() < 0.4:  # images noires : quelques LED sur certaines poses, comme les 24 et 25 de MARTINE
+        p["pannes"] = sorted({(alea.randrange(V), alea.randrange(L)) for _ in range(alea.randint(1, max(1, V * L // 25)))})
+        if alea.random() < 0.4:
+            j = alea.randrange(L)
+            p["pannes"] = sorted(set(p["pannes"]) | {(v, j) for v in range(V) if alea.random() < 0.6})
+    return p
+
+
+def dispositif(alea, g, dist):
+    if alea.random() < 0.25:  # trois anneaux serrés autour de l'axe, comme beaucoup de dômes fixés à la caméra
+        k = [alea.randint(4, 9), alea.randint(6, 12), alea.randint(8, 14)]
+        t = np.radians([alea.uniform(12, 22), alea.uniform(26, 38), alea.uniform(40, 56)])
+        P = []
+        for n, a in zip(k, t):
+            f = alea.uniform(0, 6.28) + 2 * math.pi * np.arange(n) / n
+            P.append(np.stack([np.sin(a) * np.cos(f), np.sin(a) * np.sin(f), np.full(n, -np.cos(a))], 1))
+        P = np.concatenate(P)
+        r = dist * alea.uniform(0.85, 1.1)
+        pos = torch.as_tensor(np.array([0, 0, dist]) + r * P, dtype=torch.float32)
+        return pos, torch.as_tensor(-P, dtype=torch.float32), torch.full((len(P),), alea.choice([0.0, 1.0, 1.0])), torch.full((len(P),), r**2 * 0.07 * alea.uniform(0.7, 1.4))
+    return _dispositif(alea, g, "cpu", dist, 40)
+
+
+# ------------------------------------------------------------------------------------------------ la scène
+
+def _choisir_famille(alea):
+    return alea.choices(list(FAMILLES), [p for p, *_ in FAMILLES.values()])[0]
+
+
+def fabriquer(graine, res, famille=None, jumeau=None):
+    """Rend (description, tableaux). `jumeau` 0 ou 1 : pour un récipient, une seule matière, ou une autre à l'intérieur, toutes choses égales par ailleurs."""
+    alea, h, g = random.Random(f"usine {graine}"), np.random.default_rng([2076, graine]), torch.Generator().manual_seed(graine % 2**31)
+    alea_f = random.Random(f"famille {graine}")
+    famille = famille or _choisir_famille(alea_f)
+    _, theme, origine = FAMILLES[famille]
+    if famille == "recipient" and jumeau is None:
+        jumeau = alea_f.randrange(2)
+    taille = math.exp(alea.uniform(math.log(32), math.log(115)))
+    roles, dedans = None, None
+    if origine == "chaussure":
+        from labo.sim2.chaussures import chaussure
+
+        L = alea.uniform(120, 290)
+        mode = {"chaussure_scan": alea.choice(["scan", "scan", "mixte"]), "chaussure_patron": "patron", "chaussure_neuve": "procedural"}[famille]
+        c = chaussure(graine, res.chaussures, echelle=L, mode=mode)
+        m = SimpleNamespace(v=c["v"].astype(np.float64), f=c["f"].astype(np.int64), n=c["n"].astype(np.float64), piece=np.asarray(c["piece"], int), uv=np.asarray(c["uv"], np.float64), source=c["id"], licence=c["licence"],
+                            forme=None, couleur=c.get("couleur"))
+        roles, taille = c["noms"], L / 2.5
+    elif origine == "modele":
+        m = de_modele(alea, res, theme, taille)
+    elif origine == "forme":
+        m = de_forme(alea, g, galet=famille == "pierre_galet")
+        taille = m.forme.taille
+    elif origine == "recipient":
+        for _ in range(12):
+            m = de_forme(alea, g, creux=True) if alea.random() < 0.55 else de_modele(alea, res, "cuisine", taille)
+            part, ouverture = cavites(m.v, m.f, g, 12_000)
+            if 0.06 < (part > 0.5).mean() < 0.7:
+                break
+        s = alea.uniform(0.42, 0.55)
+        dedans = lambda x: (ouverture(torch.as_tensor(x, dtype=torch.float32)).numpy() - s) * 10
+        taille = m.forme.taille if m.forme else taille
+    elif origine == "groupe":
+        m = de_groupe(alea, g, res, h)
+    else:
+        m = de_plaque(alea, h)
+        taille = float(np.ptp(m.v[:, 0])) / 2
+    centre = (m.v.min(0) + m.v.max(0)) / 2
+    m.v = m.v - centre
+    if dedans is not None:
+        dedans_ = dedans
+        dedans = lambda x: dedans_(x + centre)
+    rayon = float(np.linalg.norm(m.v, axis=1).max())
+
+    # Dispositif et cadrage : le pixel fait 0,12 à 0,6 mm sur l'objet
+    V = alea.choices(*VUES)[0]
+    dist = alea.uniform(450, 950) + rayon
+    C = cameras(alea, dist, V)
+    pas = min(max(math.exp(alea.uniform(math.log(0.14), math.log(0.6))), 2 * rayon / 760), 2 * rayon / 190)
+    cote = int(2.06 * rayon / pas)
+    focale = cote / 2 / math.tan(math.asin(min(0.9, 1.03 * rayon / float(C.norm(dim=1).min()))))
+    pas = dist / focale
+    pos, axe, mu, I0 = dispositif(alea, g, dist)
+    bas = float(m.v[:, 2].min())
+    support = {"z": bas - alea.choice([0.0, 0.0, alea.uniform(0, 3), alea.uniform(0, 14)]) - 0.02, "rayon": alea.choice([350.0, rayon * alea.uniform(1.1, 5)]),
+               "albedo": math.exp(alea.uniform(math.log(0.015), math.log(0.7)))} if alea.random() < 0.75 else None
+
+    # Substances et leur place
+    uniforme = famille == "bibelot" or alea.random() < 0.08
+    if roles is not None:
+        mats, affecte = habiller_chaussure(alea, h, roles, pas, uniforme)
+        m.mat = affecte[m.piece]
+    else:
+        n_pieces = int(m.piece.max()) + 1
+        K = 1 if uniforme else alea.choices(range(1, 13), [0.1, 0.24, 0.22, 0.16, 0.1, 0.07, 0.04, 0.03, 0.01, 0.01, 0.01, 0.01])[0]
+        if famille in ("nature_morte", "echantillons", "petites_pieces"):
+            K = max(K, 2)
+        if origine == "recipient":
+            K = 2
+        mats = M.assortiment(alea, K, theme, pas)
+        K = len(mats)
+        aire = np.bincount(m.piece, np.linalg.norm(np.cross(m.v[m.f[:, 1]] - m.v[m.f[:, 0]], m.v[m.f[:, 2]] - m.v[m.f[:, 0]]), axis=1), n_pieces)
+        if origine == "recipient":
+            m.mat = np.full(len(m.f), alea.randrange(2))
+            if jumeau:
+                couper(m, dedans)
+                m.mat = np.where(dedans(m.v[m.f].mean(1)) > 0, 1 - m.mat, m.mat)
+        elif n_pieces > 1 and alea.random() < 0.8:
+            t = np.empty(n_pieces, int)
+            for r, p in enumerate(np.argsort(-aire)):  # les plus grandes pièces portent d'abord toutes les matières
+                t[p] = r if r < K and alea.random() < 0.75 else alea.randrange(K)
+            m.mat = t[m.piece]
+        else:
+            m.mat = np.zeros(len(m.f), int)
+            for k in range(1, K):
+                poser(m, "mat", zone(alea, h, m, taille)[1], k)
+        for _ in range(alea.choice([0, 0, 0, 1]) if K > 1 and origine != "recipient" else 0):
+            poser(m, "mat", zone(alea, h, m, taille)[1], alea.randrange(K))
+        if K > 1 and (famille == "petites_pieces" or alea.random() < 0.12 and origine != "recipient"):
+            for _ in range(alea.randint(1, 3)):
+                poser(m, "mat", zone(alea, h, m, taille, True, pas)[1], alea.randrange(K))
+    presents, m.mat = np.unique(m.mat, return_inverse=True)
+    trou = roles is not None and mats[int(presents[-1])] is None  # perforations : ni matière ni étiquette
+    mats = [mats[k] for k in presents]
+
+    # Couleurs, sans lien avec la matière sauf une fois sur quatre
+    mode = alea.choices(["liee", "libre", "unique", "origine"], [0.22, 0.4, 0.28, 0.0 if getattr(m, "couleur", None) is None else 0.6])[0]
+    if famille == "jouet":
+        mode = "libre"
+    n_pieces, palette = int(m.piece.max()) + 1, [couleur(alea)]
+    m.teinte = np.zeros(len(m.f), int)
+    if mode == "liee":
+        palette = [couleur(alea) for _ in mats]
+        m.teinte = m.mat.copy()
+    elif mode == "libre":
+        palette = [couleur(alea) for _ in range(alea.randint(2, 6))]
+        if n_pieces > 1 and alea.random() < 0.6:
+            m.teinte = h.integers(0, len(palette), n_pieces)[m.piece]
+        else:
+            for k in range(1, len(palette)):
+                poser(m, "teinte", zone(alea, h, m, taille)[1], k)
+    if alea.random() < (0.55 if famille == "bibelot" else 0.25):  # imprimés et décors : que de la couleur
+        for _ in range(alea.randint(1, 4)):
+            palette.append(couleur(alea))
+            poser(m, "teinte", zone(alea, h, m, taille, alea.random() < 0.35, pas)[1], len(palette) - 1)
+
+    # État et réflectance aux coins
+    if getattr(m, "uv", None) is None:
+        m.uv = coordonnees(m, alea, taille)
+    propre = alea.random() < 0.25
+    etats = [M.tirer_etat(alea, x, 0.15 if propre else 0.7) if x else None for x in mats]
+    geo, fiches = attributs(m, mats, etats, np.array(palette), h, alea, mode, taille, bas, g)
+    n = np.linalg.norm(m.n, axis=1)
+    m.n = np.where(n[:, None] > 0.5, m.n, [0, 0, 1.0])
+    geo |= {"v": m.v.astype(np.float32), "f": m.f.astype(np.int32), "n": m.n.astype(np.float32), "e": m.mat.astype(np.uint8), "uv": m.uv.astype(np.float32)}
+    if trou:
+        geo["e_vrai"] = np.where(m.mat == len(mats) - 1, -1, m.mat).astype(np.int8)
+    liste = lambda x: np.asarray(x, float).tolist()
+    desc = {"format": 2, "graine_usine": graine, "famille": famille, "jumeau": jumeau, "source": m.source, "licence": m.licence, "taille": taille, "cote": cote, "focale": focale, "cible": [0.0, 0.0, 0.0],
+            "R": liste(np.stack([_regard(c).numpy() for c in C])), "C": liste(C), "led_pos": liste(pos), "led_axe": liste(axe), "mu": liste(mu), "I0": liste(I0), "support": support,
+            "mats": fiches, "couleurs": mode, "propre": propre, "graine": graine % 2**31, "pas": pas, "n": graine}
+    desc["prise"] = prise_de_vue(alea, h, desc, propre)
+    return desc, geo
+
+
+def poser(m, nom, champ, valeur):
+    """Donne `valeur` aux faces où `champ` est positif, après les avoir coupées le long de la limite."""
+    if len(m.f) < 420_000:
+        couper(m, champ)
+    x = getattr(m, nom)
+    setattr(m, nom, np.where(champ(m.v[m.f].mean(1)) > 0, valeur, x))
+
+
+def habiller_chaussure(alea, h, roles, pas, uniforme):
+    """Une matière plausible par rôle. Les rôles voisins peuvent partager la leur : une paire de chaussures a 3 à 10 matières, pas une par pièce."""
+    from labo.sim2.chaussures import TABLE, tirer_matiere
+
+    SORTE = {"tissu": "tissu", "cuir": "cuir_lisse", "caoutchouc": "caoutchouc", "mousse": "mousse", "plastique": "plastique_satine", "metal": "metal", "bois": "bois_cire", "papier": "papier"}
+    mats, noms, affecte = [], [], np.zeros(len(roles), int)
+    r_h = np.random.default_rng(alea.randrange(2**32))
+    libre = alea.random() < 0.12  # chaussure de fantaisie : n'importe quelle matière partout
+    trou = False
+    for i in alea.sample(range(len(roles)), len(roles)):
+        if TABLE["matieres_par_role"].get(roles[i], True) in ({}, None, []):
+            affecte[i], trou = -1, True
+            continue
+        if mats and (uniforme or alea.random() < 0.3):
+            affecte[i] = alea.randrange(len(mats))
+            continue
+        for _ in range(25):
+            t = tirer_matiere(roles[i], r_h)
+            if t is None:
+                affecte[i], trou = -1, True
+                break
+            if t["matiere"] in noms:
+                affecte[i] = noms.index(t["matiere"])
+                break
+            if libre:
+                x = M.substance(alea, alea.choice(["metal", *M.SORTES]), pas)
+            else:
+                x = M.substance(alea, SORTE.get(t["substance"], "plastique_satine"), pas)
+                x["r"] = min(1.0, max(0.05, t["rugosite"]))
+                x["nom"] = t["matiere"]
+                vraies = M._textures(t["substance"], "relief")
+                if t["tuile"]:
+                    x["A"] = ("relief", t["tuile"], alea.randrange(M.VARIANTES)) if alea.random() < 0.72 or not vraies else ("texture", alea.choice(vraies), 0)
+                else:
+                    x["A"] = None
+                if "verni" in t["matiere"]:
+                    x["vernis"] = alea.uniform(0.7, 1.0)
+                if t["matiere"] in ("daim", "nubuck", "velours", "feutre", "fourrure_doublure"):
+                    x["sheen"], x["sheen_r"] = alea.uniform(0.15, 0.6), alea.uniform(0.3, 0.6)
+            if all(M.separables(x, y, pas) for y in mats):
+                affecte[i] = len(mats)
+                mats.append(x), noms.append(t["matiere"])
+                break
+        else:
+            affecte[i] = alea.randrange(len(mats)) if mats else 0
+    if not mats:
+        mats = [M.substance(alea, "cuir_lisse", pas)]
+    if trou:
+        affecte[affecte < 0] = len(mats)
+        mats.append(None)
+    return mats, affecte
+
+
+def attributs(m, mats, etats, palette, h, alea, mode, taille, bas, g):
+    """Réflectance, masque d'état et tangente aux coins des faces, et la fiche de chaque matière."""
+    F = len(m.f)
+    e3, coin = np.repeat(m.mat, 3), m.f.reshape(-1)
+    X = m.v[coin]
+    besoin = any(e and (e["aretes"] or e["creux"] or e["masque"] in ("aretes", "creux")) for e in etats)
+    arete = creux = None
+    if besoin:
+        k = courbure(m)
+        lisse = np.clip(k * 2.0, -1, 1)  # rayon de 2 mm : arête franche
+        arete = np.clip(lisse, 0, 1)[coin]
+        _, ouv = cavites(m.v, m.f, g, 6000)
+        creux = np.clip((ouv(torch.as_tensor(m.v, dtype=torch.float32)).numpy() - 0.15) / 0.5, 0, 1)[coin]
+    rho = palette[np.repeat(m.teinte, 3)]
+    if mode == "origine":  # les vraies couleurs du scan, avec un léger changement de ton
+        o = np.repeat(np.asarray(m.couleur, float), 3, 0)
+        rho = np.where((np.repeat(m.teinte, 3) > 0)[:, None], rho, np.clip(o ** alea.uniform(0.8, 1.3), 0.01, 0.92))
+    if alea.random() < 0.5:  # décoloration lente
+        rho = rho * np.exp(alea.uniform(0.03, 0.25) * bruit(h, alea.uniform(8, 90))(X))[:, None]
+    f0, r1, r2, mk = np.zeros((3 * F, 3)), np.zeros(3 * F), np.zeros(3 * F), np.zeros(3 * F)
+    geo, fiches = {}, []
+    n_pieces = int(m.piece.max()) + 1
+    piece3 = np.repeat(m.piece, 3)
+    for k, (x, e) in enumerate(zip(mats, etats)):
+        ici = e3 == k
+        if x is None:  # fond d'une perforation
+            rho[ici], f0[ici], r1[ici], r2[ici] = 0.02, 0.03, 0.9, 0.9
+            fiches.append({"nom": "trou", "sorte": "trou", "substance": "trou", "metal": 0.0, "w2": 0.0, "sigma": 0.0, "sheen": 0.0, "vernis": 0.0, "aniso": 0.0, "fond": 1.0, "creux": 0.0})
+            continue
+        r = np.full(int(ici.sum()), x["r"])
+        niveau = np.zeros(len(r))
+        P = X[ici]
+        if x["finitions"]:  # même métal, finitions différentes d'une pièce ou d'une zone à l'autre
+            t = np.array([math.exp(alea.uniform(-1.1, 0.7)) for _ in range(x["finitions"])])
+            if n_pieces > 1:
+                z = h.integers(0, len(t), n_pieces)[piece3[ici]]
+            else:
+                b = bruit(h, taille * alea.uniform(0.5, 1.5), 1)
+                z = np.digitize(b(P), np.linspace(-0.6, 0.6, len(t) - 1) if len(t) > 2 else [0.0])
+            r = np.clip(r * t[z], 0.06, 0.8)
+        if e["usure"]:
+            r = r * np.exp(np.clip(e["usure"] * bruit(h, e["echelle"], 3, alea.choice([1, 1, 5]))(P), -0.8, 0.8))
+        if e["aretes"]:
+            r = r * np.exp(-e["aretes"] * arete[ici])
+        if e["creux"]:
+            r = r * np.exp(0.35 * e["creux"] * creux[ici])
+            rho[ici] *= np.exp(-1.2 * e["creux"] * creux[ici])[:, None]
+            niveau -= 0.5 * e["creux"] * creux[ici]
+        q = np.ones(len(r))
+        if e["masque"] == "taches":
+            q = 1 / (1 + np.exp(-(bruit(h, taille * alea.uniform(0.2, 0.8), 2)(P) - alea.uniform(-0.2, 0.6)) * 6))
+        elif e["masque"] == "aretes":
+            q = np.clip(2 * arete[ici], 0, 1)
+        elif e["masque"] == "creux":
+            q = creux[ici]
+        elif e["masque"] == "dessus":
+            q = np.clip(m.n[coin][ici][:, 2], 0, 1) ** 2
+        elif e["masque"] == "contact":
+            c = P[h.integers(0, len(P))]
+            q = np.exp(-((np.linalg.norm(P - c, axis=1) / (taille * alea.uniform(0.25, 0.8))) ** 2))
+        r1[ici], r2[ici] = np.clip(r, 0.03, 1), np.clip(r * x["ratio2"], 0.03, 1)
+        f0[ici] = np.clip(np.array(x["f0"]) * np.exp(niveau)[:, None], 0.005, 0.98)
+        mk[ici] = q * e["dose"]
+        d = {c: float(x[c]) for c in ("metal", "w2", "sigma", "sheen", "sheen_r", "vernis", "vernis_r", "aniso", "fond")} | {"creux": 0.0, "nom": x["nom"], "sorte": x["sorte"], "substance": x["sur"],
+             "f0_ref": list(map(float, x["f0"])), "r_ref": float(x["r"]), "ratio2": x["ratio2"], "A": x["A"], "etat": {c: v for c, v in e.items() if c != "echelle"}, "finitions": x["finitions"]}
+        if x["sss_mm"]:
+            d["sss_mm"] = x["sss_mm"]
+        if x["metal"] and x["fond"]:
+            rho[ici] = np.array(x["f0"]) * x["fond"] * 0.8
+        for couche, ref in (("A", x["A"]), ("B", e["tuile"])):
+            if ref is None:
+                continue
+            d["tuile" + couche] = list(ref)
+            d["cote" + couche] = M.Fiches.lire(ref, "cote") * alea.uniform(0.75, 1.35)  # un même tissu existe en fil plus fin ou plus gros
+        fiches.append(d)
+    # Tangente : en travers des stries, qui courent le long de u
+    U, p = m.uv.reshape(F, 3, 2), m.v[m.f]
+    e1, e2, d1, d2 = p[:, 1] - p[:, 0], p[:, 2] - p[:, 0], U[:, 1] - U[:, 0], U[:, 2] - U[:, 0]
+    det = d1[:, 0] * d2[:, 1] - d2[:, 0] * d1[:, 1]
+    t = (e2 * d1[:, :1] - e1 * d2[:, :1]) * np.sign(det)[:, None]
+    t = np.where(np.linalg.norm(t, axis=1, keepdims=True) > 1e-9, t, e1)
+    t /= np.linalg.norm(t, axis=1, keepdims=True).clip(1e-12)
+    geo |= {"rho": np.clip(rho, 0.003, 0.95).astype(np.float16), "f0": f0.astype(np.float16), "r1": r1.astype(np.float16), "r2": r2.astype(np.float16), "m": mk.astype(np.float16),
+            "tan": np.repeat(t, 3, 0).astype(np.float16)}
+    return geo, fiches
+
+
+def developper(desc, geo):
+    """Ajoute à une scène les tableaux de ses tuiles, que Blender ne sait pas lire dans la banque."""
+    from labo.sim2.banque import creuser
+
+    geo = dict(geo)
+    for k, m in enumerate(desc["mats"]):
+        for couche in "AB":
+            if "tuile" + couche not in m:
+                continue
+            t = M.tuile(tuple(m["tuile" + couche]))
+            zoom = m["cote" + couche] / t.cote
+            for c in "hrcs":
+                y = getattr(t, c)
+                if y is not None and np.abs(y).max() > 1e-6:
+                    geo[f"t{couche}{k}_{c}"] = y * np.float32(zoom) if c == "h" else y
+            if couche == "A" and t.creux and t.h is not None:
+                geo[f"tA{k}_c"] = (geo.get(f"tA{k}_c", 0) + creuser(t) * np.ones(3, np.float32)).astype(np.float32)
+    return geo
+
+
+def recette(desc, commit=""):
+    """Tout ce qu'il faut garder d'une scène pour la refaire."""
+    return {"graine": desc["graine_usine"], "famille": desc["famille"], "jumeau": desc["jumeau"], "commit": commit}

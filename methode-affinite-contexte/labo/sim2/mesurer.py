@@ -37,6 +37,48 @@ class Prise:
     notes: dict = field(default_factory=dict)
 
 
+def prise_de(desc, sc, geo):
+    """La prise de vue imparfaite décrite par l'usine (`usine.prise_de_vue`)."""
+    d = desc.get("prise") or {}
+    h = np.random.default_rng(d.get("graine", 0))
+    p = Prise(bruit=tuple(d.get("bruit", (0, 0))), flou=d.get("flou", 0.0), voile=d.get("voile", 0.0), graine=d.get("graine", 0), gain=d.get("gain"), teinte=d.get("teinte"))
+    R, V, L = np.array(desc["R"]), len(desc["C"]), len(desc["I0"])
+    if d.get("recalage_px"):
+        for k in range(V):
+            w = h.normal(size=3) * d["recalage_px"] / desc["focale"]
+            Q, T_ = np.linalg.qr(np.eye(3) + np.array([[0, -w[2], w[1]], [w[2], 0, -w[0]], [-w[1], w[0], 0]]))
+            R[k] = R[k] @ Q @ np.diag(np.sign(np.diag(T_)))
+        p.R = R
+    if d.get("led_mm"):
+        p.led_pos = np.array(desc["led_pos"]) + h.normal(size=(L, 3)) * d["led_mm"] / 3**0.5
+        a = np.array(desc["led_axe"]) + h.normal(size=(L, 3)) * np.radians(d["led_deg"])
+        p.led_axe = a / np.linalg.norm(a, axis=1, keepdims=True)
+    if d.get("maillage_mm") or d.get("arrondi"):
+        v, f, n = (np.asarray(geo[k]) for k in ("v", "f", "n"))
+        v = v.astype(np.float64)
+        if d.get("arrondi"):  # un scan arrondit les arêtes vives
+            i = np.unique(np.round(v, 3), axis=0, return_inverse=True)[1].reshape(-1)
+            for _ in range(d["arrondi"]):
+                s, m = np.zeros((i.max() + 1, 3)), np.zeros(i.max() + 1)
+                for a, b in ((0, 1), (1, 2), (2, 0)):
+                    for x, y in ((a, b), (b, a)):
+                        for c in range(3):
+                            s[:, c] += np.bincount(i[f[:, x]], v[f[:, y], c], len(m))
+                        m += np.bincount(i[f[:, x]], minlength=len(m))
+                q = s / m[:, None].clip(1)
+                d_ = np.clip(q[i] - v, -0.15, 0.15)
+                v = v + 0.5 * d_
+        if d.get("maillage_mm"):
+            k = h.normal(size=(12, 3)) * 2 * math.pi / d["maillage_echelle"] / 1.7
+            v = v + n * (d["maillage_mm"] * np.cos(v @ k.T + h.uniform(0, 2 * math.pi, 12)).sum(1) / math.sqrt(6))[:, None]
+        p.v = v.astype(np.float32)
+    if d.get("pannes"):
+        p.eteintes = np.zeros((V, L), bool)
+        for v_, l in d["pannes"]:
+            p.eteintes[v_, l] = True
+    return p
+
+
 def _t(x, dtype=torch.float32):
     return torch.as_tensor(np.asarray(x), dtype=dtype, device=DEV)
 
@@ -86,7 +128,7 @@ def mesurer(sc, reference=0, vues=None, spp=(48, 32), prise=None, brut=False, gr
     Lp, La = _monde(R, C, pos, axe)
     Lpd, Lad = _monde(Rd, C, pos if pr.led_pos is None else _t(pr.led_pos), axe if pr.led_axe is None else _t(pr.led_axe))
     L = len(mu)
-    donne = sc.maillage_objet if pr.v is None else T.Maillage(np.asarray(pr.v, np.float32), sc.faces_objet)
+    donne = sc.maillage_objet if pr.v is None else T.Maillage(np.asarray(pr.v, np.float32)[: len(pr.v)], sc.faces_objet)
     haut_sol = float(donne.v[:, 2].min()) if desc.get("sol_connu", True) else -1e9
     masques = [couverture(sc, R[k], C[k], focale, (cx, cy), W, H) for k in range(len(vues))]
 
