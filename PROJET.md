@@ -100,7 +100,8 @@ Précisions des encadrants du 2026-12-12 :
 - **Un même métal, brut à un endroit et poli à un autre avec une limite nette, fait un seul matériau** (choix d'un membre du
   groupe du 2026-12-26, précise Q15). Une finition seule ne sépare pas deux matières. Exemple : les nervures polies du
   couvercle de `moka_pot`. Comme ce cas est difficile, une seconde note, où les finitions comptent à part, accompagne
-  toujours la note principale (« Évaluation »).
+  toujours la note principale (« Évaluation »). De même, un tissu dont le motif de tissage change reste un seul matériau.
+  Deux tissus différents restent deux matériaux.
 - **L'écart minimal entre deux matériaux** (de combien deux brillances doivent différer pour faire deux matériaux)
   n'est pas fixé. Il est à mesurer : on cherche le plus petit écart que les données permettent de séparer
   correctement (Q15, point ouvert).

@@ -10,7 +10,7 @@ maillage, une licence qui permet de publier nos annotations, et des objets à **
 
 | Rang | Jeu | Vues et lumières | Maillage | Licence et annotations | Un seul objet |
 |---|---|---|---|---|---|
-| 1 | [Bonn, OBJECTS2011](https://cg.cs.uni-bonn.de/btf/OBJECTS2011/README.txt) | 151 caméras sur un dôme (138 à 147 vues utiles), 137 à 142 flashs un par un, photos HDR linéaires. Position des flashs approchée, intensité calibrée | oui, dans le repère des caméras, en cm | recherche seulement, modification et redistribution permises | 144 à 350 Go, mais chaque photo (7,7 Mo) se prend à part, sans compte |
+| 1 | [Bonn, OBJECTS2011](https://cg.cs.uni-bonn.de/btf/OBJECTS2011/README.txt) | 151 caméras sur un dôme (138 à 147 vues utiles), 137 à 142 flashs un par un, photos HDR linéaires. Position des flashs approchée, intensité calibrée | oui, dans le repère des caméras, en cm | recherche seulement, modification et redistribution permises | 144 à 350 Go, mais chaque photo (7,7 Mo pour Minotaur, 16,7 Mo pour Buddha) se prend à part, sans compte |
 | 2 | [OpenIllumination](https://huggingface.co/datasets/OpenIllumination/OpenIllumination) | 48 vues, 13 motifs de 23 à 142 LED allumées ensemble, JPEG 8 bits. Positions des LED connues, intensité supposée égale | **non**, à reconstruire | CC BY 4.0 | environ 180 Mo utiles, sans compte |
 | 3 | [LUCES-MV](https://arxiv.org/abs/2412.16737) | 12 vues, 15 LED proches calibrées comme celles de MARTINE | oui | recherche non commerciale, publication d'annotations pas clairement permise | non vérifié |
 | 4 | [OpenSubstance](https://opensubstance.github.io/) | 270 vues, 36 petites sources par vue. Positions calibrées, intensités non trouvées | oui, scan, pour environ 140 objets sur 187 | **redistribution interdite**, accès sur demande pour chaque partie | 20 à 107 Go parmi les objets regardés |
@@ -35,7 +35,24 @@ maillage, une licence qui permet de publier nos annotations, et des objets à **
 conviennent, pour vérifier qu'une méthode marche sur un autre dispositif.
 
 **Recommandation :** Buddha puis Minotaur. Ce sont les seuls à remplir toutes les conditions, avec de vraies photos linéaires, une
-lumière à la fois et un maillage aligné. Prendre 30 vues et 30 flashs d'un objet ferait environ 7 Go.
+lumière à la fois et un maillage aligné. Prendre 30 vues et 30 flashs ferait environ 7 Go pour Minotaur et 15 Go pour Buddha.
 
-L'atelier d'annotation lit un objet d'un autre jeu par un fichier `objet.json` (`docs/annotation.md`). Il restera à écrire le petit
-convertisseur de chaque jeu.
+## Buddha, téléchargé le 2026-12-26
+
+```
+uv run python -m donnees.bonn2011 Buddha --plan
+uv run python -m donnees.bonn2011 Buddha
+```
+
+- 15 vues, 28 flashs par vue, soit 7,4 Go lus. Les vues sont choisies pour couvrir la surface (99,1 % vue), les flashs pour bien
+  entourer l'axe de chaque vue, à moins de 80 degrés. Les appareils que les auteurs disent mal calibrés sont écartés.
+- Chaque photo est réduite de moitié (2 000 × 1 500) et recadrée sur l'objet. Un pixel fait environ 0,17 mm. L'original n'est pas
+  gardé.
+- Rangé sous `MATERIALS_SEG_DATA/bonn2011/buddha/`, avec un `objet.json` que lit l'atelier. Il donne aussi la position de chaque
+  flash dans le repère du maillage, en mm (`lumieres`).
+- Silhouette du maillage comparée aux photos sur deux vues : juste au pixel près.
+- Limites : le masque est la silhouette du maillage, la profondeur du flash (2,5 cm devant l'appareil) n'est qu'une estimation des auteurs, et
+  les flashs ne sont pas les mêmes d'une vue à l'autre.
+
+L'atelier d'annotation lit un objet d'un autre jeu par un fichier `objet.json` (`docs/annotation.md`). Le convertisseur de Bonn est
+`donnees/donnees/bonn2011.py`. Un autre jeu demanderait le sien.
