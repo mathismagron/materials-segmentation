@@ -154,7 +154,7 @@ def cartes(a):
                 np.add.at(M, (x[sur >= 0], sur[sur >= 0]), 1)
                 i, j = linear_sum_assignment(-M)
                 x = np.array([dict(zip(i, j))[v] for v in range(k)])[x]
-            t = np.full((*m.shape, 3), 235, np.uint8)
+            t = np.full((*m.shape, 3), 0 if a.nuit else 235, np.uint8)
             t[m] = np.where(x[:, None] >= 0, TEINTES[x % len(TEINTES)], 200)
             return t
 
@@ -168,10 +168,13 @@ if __name__ == "__main__":
     p.add_argument("sortie")
     p.add_argument("--scenes", type=lambda x: [int(y) for y in x.split(",")], default=[12, 5, 34, 20, 23, 30])
     p.add_argument("--ref", type=int, default=0)
+    p.add_argument("--nuit", action="store_true", help="fond noir, pour la page")
     p.add_argument("--cas", nargs="+", default=["moka_pot:10:2", "moka_pot:50:20", "rock:12:15", "specular:3:12"])
     p.add_argument("--cmp", type=Path, default=Path.home() / "s/cmp")
     p.add_argument("--reel", type=Path, default=Path.home() / "s/reel")
     p.add_argument("--version", default="neuf128")
     p.add_argument("--reseau", default="t13")
     a = p.parse_args()
+    if a.nuit:
+        FOND, ENCRE = (0, 0, 0), (243, 241, 234)
     {"jumelles": jumelles, "reel": reel, "cartes": cartes, "separer": separer}[a.quoi](a)

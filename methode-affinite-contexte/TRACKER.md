@@ -2276,7 +2276,7 @@ Chacun a travaillé 35 minutes sur le code et la machine, sans voir l'avis des a
 
 ### E084. Que vaut un réseau nourri par le nouveau simulateur ?
 
-**Protocole écrit le 2026-12-26 à 09:15, avant le début des deux entraînements.**
+**Protocole écrit le 2026-12-26 à 09:05, avant le début des deux entraînements.**
 
 - **Question** : l'ancien et le nouveau simulateur, sans aucune scène de Blender, donnent-ils des réseaux de même valeur sur `dev2` ?
 - **Bras** :
