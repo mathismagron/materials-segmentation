@@ -2191,6 +2191,89 @@ d'un objet réel. Règle tranchée : un même matériau brut, poli, rayé, usé 
      qu'à la fin, sans rien régler dessus.
   5. **Réponse** : dire où le nouveau moteur remplace Blender, et où non.
 
+- **Correction du 2026-12-26 à 07:00, avant toute mesure sur le contrôle** : les références de Blender étaient fausses sur deux scènes de réglage au moins (E077). Toutes les scènes ont été rendues à nouveau et le point de
+  départ mesuré à nouveau : écart 1,425 et biais 0,833 pour l'ancien simulateur, 0,774 et 0,174 pour le plancher, accords de 0,633 et 0,703 pour l'ancien, 0,915 et 0,850 pour le plancher. Les seuils n'ont pas changé.
+
+### E077. Blender gardait des lampes et des matières d'une scène à l'autre
+
+- **Constat** : deux rendus de la même scène, l'un à 1 024 échantillons et l'autre à 4 096, différaient de 25 % en énergie sur la scène 17, et de 27 et 36 % sur deux LED seulement de la scène 2. Ce n'est pas du grain.
+- **Preuve** : les mêmes scènes dans un Blender neuf donnent raison à l'un des deux rendus et tort à l'autre. En cause, `use_persistent_data` dans `labo/trace/rendre.py` : quand un même processus enchaîne des scènes, Cycles garde parfois une
+  lampe ou une matière de la précédente.
+- **Correction** : la scène reste en mémoire entre ses poses, puis elle est oubliée à la dernière. Les 40 scènes refaites ne montrent plus d'écart de ce genre (plancher de 0,254 à 0,174).
+- **Conséquence à ne pas oublier** : les 3 948 scènes tracées d'E047 à E068 viennent de cet enchaînement. Une part inconnue a des LED ou des matières fausses, avec des étiquettes justes. R1, R2, L2 et Tl ont appris dessus. Le nombre de scènes
+  touchées n'est pas mesuré, les images ayant été effacées.
+
+### E078. Un traceur aux seuls points utiles
+
+- **Constat** : Cycles tire une seule LED à chaque rebond. Avec 30 LED, 1 024 échantillons ne font que 34 mesures par LED. Et l'extraction ne lit qu'une petite partie des huit images.
+- **Hypothèse** : un traceur qui ne suit que les pixels et les cellules lus, et qui éclaire chaque point touché par **toutes** les LED, donne la même physique pour une fraction du temps.
+- **Approches comparées, en petit** :
+
+  | Approche | Essai | Résultat | Verdict |
+  |---|---|---|---|
+  | Garder Blender, accélérer l'extraction | 6 scènes à 1 024, 256 et 64 échantillons | 3,7, 1,9 et 1,8 s de GPU par scène : le reste est un coût fixe (préparation, écriture de 36 couches) | 3 fois plus vite au mieux, avec quatre fois plus de variance. Insuffisant |
+  | Correction apprise sur l'ancien simulateur (`approches.py`) | un réseau corrige les canaux, validé sur des scènes qu'il n'a pas vues | biais de 0,833 à 0,805, et 9 scènes sur 25 empirent | réfutée |
+  | Tracer deux couleurs, déduire les autres | diffus noir et clair, puis combinaison | 0,6 à 6 % d'erreur, les pires cas étant les creux blancs | marche, utile pour recolorer des scènes gardées. Ne corrige pas le moteur |
+  | **Traceur aux points utiles** (`traceur.py`) | OptiX par Mitsuba 3 et Dr.Jit, matières de Cycles réécrites | voir plus bas | **retenue** |
+
+- **Méthode** : GGX, diffus EON, vernis, sheen, poids des couches par les tables d'albédo de Cycles 5.2, marche aléatoire sous la surface, tuiles de relief et d'état, mêmes règles de rebond. `mesurer.py` refait l'extraction des vraies photos sur
+  GPU : mêmes cellules, points à 0,0003 mm près, drapeaux d'ombre identiques à 99,3 % au moins sur 13 scènes.
+- **Ce qui manquait à la première version, trouvé sur les scènes de réglage** : le vernis suivait le relief qu'il couvre, un passage sous la surface comptait comme un rebond, le filtre des reflets indirects oubliait le vernis.
+- **Résultat sur les 15 scènes de contrôle**, lues à 128 échantillons, moteur figé au commit `8f47985` :
+
+  | | écart | biais | accord t13 | accord R1 et R2 |
+  |---|---|---|---|---|
+  | ancien simulateur | 1,323 | 0,666 | 0,752 | 0,789 |
+  | **nouveau** | **0,692** | **0,155** | **0,903** | **0,889** |
+  | Blender, 1 024 échantillons, autre graine | 0,772 | 0,179 | 0,871 | 0,907 |
+
+  Aucune des 15 scènes n'a un écart ou un biais plus grand qu'avant.
+- **Jugement** : le biais est divisé par 4,3, l'accord moyen vaut 0,896 pour 0,80 demandés. **L'écart brut est divisé par 1,91 et non par 2** : la première clause échoue de peu sur ce nombre. Il contient le grain de la référence de Blender, que rien
+  de notre côté ne peut retirer. Lecture finale du moteur livré plus bas.
+
+### E079. Le moteur face à de vraies photos
+
+- **Question** : la physique vaut-elle hors de Blender ?
+- **Méthode** (`labo/sim2/reel.py`) : géométrie, caméras et LED de MARTINE. On règle quelques nombres par zone (niveau et couleur du reflet, rugosité, second lobe, part diffuse, albédo du support) sur trois ou quatre poses et une LED sur deux. On
+  juge sur d'autres poses et les autres LED. L'ancien simulateur est jugé avec ce réglage, puis avec un réglage fait pour lui, en lumière directe seule. On garde ici le meilleur des deux.
+- **Erreur relative médiane sur les poses et les LED de jugement** :
+
+  | | nouveau | ancien |
+  |---|---|---|
+  | sphère mate (3 poses) | 0,031 à 0,039 | 0,031 à 0,046 |
+  | sphère brillante, un plastique jaune lisse (3 poses) | 0,034 à 0,042 | 0,034 à 0,038 |
+  | `rock` (3 poses, couleur propre à chaque point) | **0,033 à 0,058** | 0,059 à 0,096 |
+  | `moka_pot` (4 poses, 19 zones de l'annotation version 2) | **0,200 à 0,221** | 0,368 à 0,438 |
+
+- **Conclusion** : à égalité sur une boule, comme prévu, puisqu'une boule ne s'éclaire pas elle-même. Près de deux fois moins d'erreur dès que l'objet a du relief ou se reflète sur lui-même. Le support de `moka_pot` compte beaucoup : sans lui, le coût passe
+  de 0,32 à 0,43.
+- **Ce qui manque encore à notre cafetière** : les coulures et les taches de la fonte. Chaque panneau y est uniforme. Les états de l'usine (E080) servent à cela.
+- **Vu sur les vraies photos et ajouté à l'usine** : chaque LED a sa teinte, l'une d'elles est franchement jaune.
+
+### E080. L'usine à scènes
+
+- **But** : des scènes très variées, une vérité exacte, et jamais deux vérités opposées pour la même mesure.
+- **Textures** (`textures.py`, `reliefs.py`) : 428 textures réelles sous licence CC0 (392 d'ambientCG, 36 de Poly Haven), en 101 familles, mises à l'échelle en millimètres. 77 familles de reliefs et 28 d'états fabriquées par le calcul. 500 imprimés tirés
+  des images de modèles libres : que de la couleur, jamais une frontière.
+- **Chaussures** (`chaussures.py`) : 162 scans de Google Scanned Objects (CC BY 4.0) découpés en pièces, ou couverts de panneaux de cordonnerie tracés sans regarder la couleur, ou formes entièrement inventées. Piqûres, oeillets, perforations et lacets. 34
+  matières de chaussure posées selon le rôle de la pièce.
+- **Autres objets** : 3 000 modèles d'Objaverse sous licence CC BY ou CC0, formes simples, récipients jumeaux, natures mortes, plaques d'échantillons. **16 familles de scènes**, dont trois de chaussures (30 % des scènes).
+- **Frontières** : les triangles sont coupés le long de la limite, sans escalier.
+- **Prises de vue** : de 4 à 32 vues, 14 à 40 LED, dispositif tiré au hasard. Gain et teinte par LED, bruit, flou, voile, recalage, LED mal placées, maillage déformé ou arrondi, normales grenues comme celles d'un scan, images manquantes.
+- **Règle de vérité** (`matieres.py`, contrôlée par `tests/test_usine.py`) : une matière est une substance. Un métal, un bois, un cuir, une pierre ou une céramique garde son étiquette sous tous ses polis, même avec une limite nette. Deux substances ne
+  cohabitent que si leur reflet ou leur trame diffère plus que ce qu'un état peut changer.
+
+### E081. Trois critiques neufs, et ce qu'ils ont changé
+
+Chacun a travaillé 35 minutes sur le code et la machine, sans voir l'avis des autres.
+
+- **Règle de vérité** : bois brut et bois ciré comptaient pour deux matières (12 % des scènes hors chaussures), contre la consigne. Le seuil entre deux plastiques séparait des mesures que rien ne distingue. Les états des non-métaux ne changeaient presque
+  rien aux canaux. Un métal n'avait jamais deux reliefs. Huit constats, huit corrections.
+- **Moteur** : aucun bogue qui fausse une scène. Mais le grain du rendu dépassait celui du capteur sur le métal et les translucides, donc le réseau aurait pu apprendre « ça grésille, c'est du métal » : trois fois plus d'échantillons y sont tracés, et un
+  décalage mal posé est réparé. Les normales données avaient des facettes, un vrai scan a du grain. L'écrêtage copié de Blender effaçait jusqu'à 40 % du métal qui se reflète dans le métal.
+- **Variété** : trop peu d'objets d'une seule matière, 300 modèles faisaient 63 % des tirages, trop de vues plongeantes, aucun imprimé fin, métaux trop colorés. Corrigés.
+- **Relevé et pas fait** : aucun objet transparent (un essai sans réfraction existe), ni écorce, ni terre, ni feuille.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible
