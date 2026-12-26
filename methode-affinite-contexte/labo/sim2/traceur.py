@@ -625,7 +625,7 @@ def r2(k):
     return np.stack([(0.5 + k * 0.7548776662466927) % 1, (0.5 + k * 0.5698402909980532) % 1], 1).astype(np.float32)
 
 
-PAS_SUITE = tuple(int((p**0.5 % 1) * 2**32) | 1 for p in (2, 3, 5, 7, 11, 13, 17))
+PAS_SUITE = tuple(int((p**0.5 % 1) * 2**32) | 1 for p in (2, 3, 5, 7, 11, 13, 17, 19, 23))
 
 
 def tracer(sc, R, C, focale, centre, led_p, led_a, mu, I0, pixels, vue, spp=32, prof=7, graine=0, flou=0.0, voies=24_000_000, bilineaire=False, bloc=1, ecretage=None, separer=False, strate=False):
@@ -634,7 +634,7 @@ def tracer(sc, R, C, focale, centre, led_p, led_a, mu, I0, pixels, vue, spp=32, 
     `R`, `C` : caméras [V, 3, 3], [V, 3]. `led_p`, `led_a` : LED dans le repère du monde [V, L, 3]. `pixels` : [N, 2] colonne et ligne (centre du premier pixel en 0), `vue` : [N].
     `bilineaire` : position quelconque, lue comme une interpolation entre quatre pixels, moyennés d'abord par blocs de `bloc` pixels. C'est la lecture des autres vues.
     `flou` : écart-type en pixels du flou de l'image.
-    `strate` : lobe, direction du premier rebond et place lue dans le bloc suivent une suite bien répartie, décalée au hasard pour chaque pixel.
+    `strate` : flou de l'image, lobe, direction du premier rebond et place lue dans le bloc suivent une suite bien répartie, décalée au hasard pour chaque pixel.
     `separer` : rend (direct, indirect A, indirect B, albédo du premier point [N, 3], vus), les deux indirects venant d'une moitié des échantillons chacun."""
     N, L, dev = len(pixels), led_p.shape[1], "cuda"
     t = lambda x: torch.as_tensor(x, dtype=torch.float32, device=dev)
@@ -682,7 +682,10 @@ def tracer(sc, R, C, focale, centre, led_p, led_a, mu, I0, pixels, vue, spp=32, 
                 p = p + dr.floor(o * bloc) - bloc // 2
         p = p + j - 0.5
         if flou:
-            p = p + dr.opaque(F, flou) * V2(mi.warp.square_to_std_normal(mi.Point2f(rng.next_float32(), rng.next_float32())))
+            z = mi.Point2f(rng.next_float32(), rng.next_float32())
+            if strate:
+                z = mi.Point2f(tirs[7], tirs[8])
+            p = p + dr.opaque(F, flou) * V2(mi.warp.square_to_std_normal(z))
         v = dr.gather(U, vu, slot)
         d = V3((p.x - dr.opaque(F, centre[0])) / dr.opaque(F, focale), (p.y - dr.opaque(F, centre[1])) / dr.opaque(F, focale), 1)
         m = [dr.gather(V3, cam, 3 * v + r) for r in range(3)]

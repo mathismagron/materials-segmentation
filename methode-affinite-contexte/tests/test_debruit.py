@@ -56,7 +56,7 @@ def test_separer_ne_change_que_le_rangement():
     sc = T.Scene({"mats": [mat], "support": None}, geo)
     R = np.array([[[1.0, 0, 0], [0, -1, 0], [0, 0, -1]]])
     k = dict(R=R, C=np.array([[0.0, 0, 200]]), focale=400.0, centre=(31.5, 31.5), led_p=np.array([[[-50.0, 0, 150], [-60, 40, 120]]]), led_a=np.array([[[0.0, 0, -1]] * 2]), mu=[1.0, 1.0], I0=[2e4, 2e4],
-             pixels=np.stack(np.meshgrid(np.arange(8, 56, 3), np.arange(8, 56, 3)), -1).reshape(-1, 2).astype(np.float32), vue=np.zeros(256, int), spp=32)
+             pixels=np.stack(np.meshgrid(np.arange(8, 56, 3), np.arange(8, 56, 3)), -1).reshape(-1, 2).astype(np.float32), vue=np.zeros(256, int), spp=32, flou=0.5)
     y, vu = T.tracer(sc, **k)
     D, A, B, alb, vu2 = T.tracer(sc, separer=True, **k)
     assert torch.allclose(y, D + (A + B) / 2, rtol=1e-3, atol=1e-6) and torch.equal(vu, vu2)

@@ -148,6 +148,61 @@ def tracer(a):
         print(n, desc["famille"], len(lot.grille), " ".join(f"{k} {v['tout']:.2f}" for k, v in sortie.items() if k.endswith("_a")), flush=True)
 
 
+def sources(a):
+    """D'où vient le grain de la vue de référence : lumière directe, indirecte, indirecte filtrée, en métal et ailleurs. Écart des deux graines, rapporté à l'intensité."""
+    from labo.sim2 import debruit
+    from labo.sim2 import traceur as T
+    from labo.sim2.mesurer import mesurer, prise_de
+
+    base, filtre, lu, attend = T.tracer_net, debruit.indirect, [], [False]
+
+    def tracer_net(sc, **k):
+        r = base(sc, **k)
+        if attend[0]:  # le premier appel de `mesurer` est la vue de référence
+            attend[0] = False
+            lu.append([x.clone() for x in r[:3]])
+        return r
+
+    def indirect(*x, **k):
+        r = filtre(*x, **k)
+        if x[0].shape[1] == 1:
+            lu[-1] += [r[:, 0].clone(), x[3], x[4], x[7]]  # indirect filtré, place, forme, matière
+        return r
+
+    T.tracer_net, debruit.indirect = tracer_net, indirect
+    somme = {}
+    for f in sorted((a.dossier / "scenes").glob("*.pt"))[: a.n]:
+        x = torch.load(f, weights_only=False)
+        sc = T.Scene(x["desc"], x["geo"])
+        prise, n, lu = prise_de(x["desc"], sc, x["geo"]), int(f.stem), []
+        V = len(x["desc"]["C"])
+        for g in (n, n + 500_000):
+            attend[0] = True
+            mesurer(sc, 0, [0, *range(1, min(V, 2))], (64, 48), prise, graine=g, remede="debruit")
+        (Da, Aa, Ba, Fa, place, forme, mat), (Db, Ab, Bb, Fb, *_) = lu
+        metal = torch.tensor([bool(m["metal"]) for m in x["desc"]["mats"]], device="cuda")[mat.clamp_min(0)]
+        total = (Da + (Aa + Ba) / 2).mean(-1)
+        H, W = forme
+
+        def fin(v):  # la part à l'échelle du pixel : écart au voisin de droite
+            g = v.new_zeros(H * W, v.shape[1])
+            g[place] = v
+            return (g[place] - g[(place + 1).clamp_max(H * W - 1)]) / 2**0.5
+
+        for nom, m in (("métal", (mat >= 0) & metal), ("autre", (mat >= 0) & ~metal)):
+            if m.sum() < 500:
+                continue
+            I = float(total[m].mean()) ** 2
+            for quoi, u, v in (("direct", Da, Db), ("indirect", (Aa + Ba) / 2, (Ab + Bb) / 2), ("indirect filtré", Fa, Fb), ("tout", Da + (Aa + Ba) / 2, Db + (Ab + Bb) / 2),
+                               ("tout filtré", Da + Fa, Db + Fb)):
+                d = u.mean(-1) - v.mean(-1)
+                somme.setdefault((nom, quoi), []).append((float((d[m] ** 2).mean()) / 2 / I, float((fin(d)[m] ** 2).mean()) / 2 / I, float(u.mean(-1)[m].mean() / total[m].mean())))
+    print("grain relatif (écart type / intensité moyenne) | à l'échelle du pixel | part de la lumière, médiane des scènes")
+    for (nom, quoi), l in somme.items():
+        v = np.array(l)
+        print(f"  {nom:6s} {quoi:16s} {np.median(v[:, 0]) ** 0.5:.4f}  {np.median(v[:, 1]) ** 0.5:.4f}  {np.median(v[:, 2]):.2f}  ({len(l)} scènes)")
+
+
 def lire(a):
     for d in sorted((a.dossier / "r").iterdir()):
         if a.seulement and d.name.rsplit("_", 1)[0] not in a.seulement.split(","):
@@ -307,7 +362,7 @@ def bilan(a):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("action", choices=["scenes", "tracer", "lire", "bilan"])
+    p.add_argument("action", choices=["scenes", "tracer", "sources", "lire", "bilan"])
     p.add_argument("dossier", type=Path)
     p.add_argument("niveaux", nargs="*")
     p.add_argument("--n", type=int, default=60)
@@ -316,4 +371,4 @@ if __name__ == "__main__":
     p.add_argument("--poids")
     p.add_argument("--seulement")
     a = p.parse_args()
-    {"scenes": scenes, "tracer": tracer, "lire": lire, "bilan": bilan}[a.action](a)
+    {"scenes": scenes, "tracer": tracer, "sources": sources, "lire": lire, "bilan": bilan}[a.action](a)
