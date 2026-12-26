@@ -62,29 +62,39 @@ def informations(x):
                         torch.log1p(t.sum(0)) / 5, torch.log1p(ref.sum(0)) / 3, x[0], x[109] / 2, x[104], x[103] / 3], 1)
 
 
-def correspondre(P, N, pool_P, pool_N, pas):
+def arbres_de(P, N):
+    """Arbre des cellules de chaque pose qui touchent le maillage, et leurs numéros. Les autres ont toutes le point (0, 0, 0) : des milliers de
+    doublons rendraient la recherche linéaire."""
+    ici = [np.flatnonzero((n * n).sum(1) > 0.25) for n in N]
+    return [(cKDTree(p[i]), i) for p, i in zip(P, ici)]
+
+
+def correspondre(arbres, N, pool_P, pool_N, pas):
     """Pour chaque point, la cellule de chaque pose qui le montre, ou -1. [L, K]"""
-    idx = np.full((len(pool_P), len(P)), -1)
-    for j, (p, n, h) in enumerate(zip(P, N, pas)):
-        d, i = cKDTree(p).query(pool_P)
-        idx[:, j] = np.where((d < 2.5 * h) & ((pool_N * n[i]).sum(1) > 0.7), i, -1)
+    idx = np.full((len(pool_P), len(N)), -1)
+    for j, ((arbre, ici), n, h) in enumerate(zip(arbres, N, pas)):
+        d, i = arbre.query(pool_P, distance_upper_bound=2.5 * h)
+        i = ici[np.minimum(i, len(ici) - 1)]
+        idx[:, j] = np.where(np.isfinite(d) & ((pool_N * n[i]).sum(1) > 0.7), i, -1)
     return idx
 
 
 def tirer_points(P, N, cos, points=POINTS, graine=0):
     """Points tirés sur la surface. Un point vu par m poses compte m fois moins dans chacune. Rend pose d'origine, cellule et correspondances."""
     h, K = np.random.default_rng(graine), len(P)
-    pas = [float(np.median(cKDTree(p).query(p, k=2)[0][:, 1])) for p in P]
+    arbres = arbres_de(P, N)
+    pas = [float(np.median(a.query(a.data[:: max(1, a.n // 3000)], k=2)[0][:, 1])) for a, _ in arbres]
     pose, cel = [], []
     for k in range(K):
-        m = (correspondre(P, N, P[k], N[k], pas) >= 0).sum(1)
-        w = (cos[k] > 0.2) / np.maximum(m, 1)
-        n = min(points // K, int((w > 0).sum()))
-        cel += list(h.choice(len(w), n, replace=False, p=w / w.sum()))
+        candidats = np.flatnonzero((cos[k] > 0.2) & ((N[k] * N[k]).sum(1) > 0.25))
+        candidats = h.choice(candidats, min(len(candidats), 5000), replace=False)  # la multiplicité ne se calcule que sur eux
+        w = 1 / np.maximum((correspondre(arbres, N, P[k][candidats], N[k][candidats], pas) >= 0).sum(1), 1)
+        n = min(points // K, len(candidats))
+        cel += list(h.choice(candidats, n, replace=False, p=w / w.sum()))
         pose += [k] * n
     pose, cel = np.array(pose), np.array(cel)
     pP, pN = (np.stack([V[k][c] for k, c in zip(pose, cel)]) for V in (P, N))
-    idx = correspondre(P, N, pP, pN, pas)
+    idx = correspondre(arbres, N, pP, pN, pas)
     idx[np.arange(len(pose)), pose] = cel
     return pose, cel, pP, pN, idx, pas
 
@@ -475,13 +485,20 @@ def approches(reseaux, essais, agregateurs=()):
 
 # ------------------------------------------------------------------------------------------------ partition et report
 
-def partager(o, S, ok, decalages=DECALAGES):
-    """Matière de chaque point, à chaque décalage [D, L]."""
-    S = S.float().cpu()
-    S, _ = completer(S, ok.cpu())
+def partager(S, ok, mini, decalages=DECALAGES):
+    """Matière de chaque point, à chaque décalage [D, L]. Sur processeur, pour tourner dans un ouvrier."""
+    torch.set_num_threads(1)
+    S, _ = completer(S.float(), ok)
     S = (S + S.T) / 2
-    r, groupes = deux_matrices(S, S, appuis_min(o.L, int(np.mean([len(p) for p in o.P]))), list(decalages))
+    r, groupes = deux_matrices(S, S, mini, list(decalages))
     return np.stack([g[r] for g in groupes]).astype(np.int64)
+
+
+def lancer(o, fonction, ex=None, decalages=DECALAGES):
+    """Log-cotes de l'approche sur GPU, puis partition chez un ouvrier. Rend un appel qui donne la matière des points."""
+    S, ok = fonction(o)
+    x = S.float().cpu(), ok.cpu(), appuis_min(o.L, int(np.mean([len(p) for p in o.P]))), tuple(decalages)
+    return ex.submit(partager, *x).result if ex else lambda: partager(*x)
 
 
 def voter(regions, etiquettes, K):
@@ -495,7 +512,8 @@ def reporter(o, matiere):
     regions, proche = [], []
     for j, v in enumerate(o.vues):
         h = 3 * o.pas[j]
-        sur = cKDTree(np.c_[o.pP, h * o.pN]).query(np.c_[o.P[j], h * o.N[j]])[1]
+        sur, touche = np.zeros(len(o.P[j]), np.int64), (o.N[j] * o.N[j]).sum(1) > 0.25
+        sur[touche] = cKDTree(np.c_[o.pP, h * o.pN]).query(np.c_[o.P[j][touche], h * o.N[j][touche]])[1]
         r, p = [], []
         for e in matiere:
             K = int(e.max()) + 1
@@ -513,16 +531,14 @@ def ecrire(dossier, o, cartes, decalages=DECALAGES):
         np.savez_compressed(dossier / f"{c}.npz", e=t[i], tous=t, decalages=np.array(decalages), **{k: np.asarray(v) for k, v in place.items()})
 
 
-def traiter(o, nom, fonction, sortie, decalages=DECALAGES):
-    t = time.time()
-    matiere = partager(o, *fonction(o), decalages)
+def traiter(o, nom, matiere, sortie, decalages=DECALAGES):
+    """Reporte la matière des points dans les poses et écrit tout. Rend le nombre de matières à chaque décalage."""
     regions, proche = reporter(o, matiere)
-    t = time.time() - t
     ecrire(sortie / nom, o, regions, decalages)
     ecrire(sortie / f"{nom}_proche", o, proche, decalages)
     for d in (sortie / nom, sortie / f"{nom}_proche"):
         garder_surface(d, o, matiere, decalages)
-    return t, [int(e.max()) + 1 for e in matiere]
+    return [int(e.max()) + 1 for e in matiere]
 
 
 def garder_surface(dossier, o, matiere, decalages):
@@ -559,11 +575,9 @@ def principal(a):
                 if "vue" in noms:
                     ecrire(sortie / "vue", o, [v["cartes"].astype(np.uint8) for v in o.vues])
                     garder_surface(sortie / "vue", o, np.zeros((len(DECALAGES), o.L), np.uint8), DECALAGES)
-                suite = []
-                for n in noms:
-                    if n != "vue":
-                        t, K = traiter(o, n, tout[n], sortie)
-                        suite.append(f"{n} {t:.0f} s K {K[DECALAGES.index(0.5)]}")
+                t2, travaux = time.time(), [(n, lancer(o, tout[n], ex)) for n in noms if n != "vue"]
+                suite = [f"{n} K {traiter(o, n, matiere(), sortie)[DECALAGES.index(0.5)]}" for n, matiere in travaux]
+                suite.append(f"approches {time.time() - t2:.0f} s")
                 if a.garder and not gardee.exists():
                     sortie.mkdir(parents=True, exist_ok=True)
                     garder_lecture(gardee, o, reseaux, a.essais)

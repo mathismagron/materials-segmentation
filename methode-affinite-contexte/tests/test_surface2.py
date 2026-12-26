@@ -113,7 +113,7 @@ def test_chaque_approche_rend_une_partition_et_des_cartes(objet, tmp_path):
             assert S.shape == (o.L, o.L) and torch.isfinite(S).all() and torch.allclose(S, S.T, atol=1e-4), nom
         S2.ecrire(tmp_path / "vue", o, [v["cartes"].astype(np.uint8) for v in o.vues])
         for nom in ("a1", "a3g4", "a5"):
-            S2.traiter(o, nom, tout[nom], tmp_path)
+            S2.traiter(o, nom, S2.lancer(o, tout[nom], Ici() if nom == "a1" else None)(), tmp_path)
     for c, f in S2.objets_de(d)["96000"]:
         with np.load(tmp_path / "a1" / f"{c}.npz") as z:
             assert z["tous"].shape == (len(S2.DECALAGES), len(torch.load(f, weights_only=False)["P"]))
