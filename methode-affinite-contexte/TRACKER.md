@@ -2392,6 +2392,28 @@ Chacun a travaillé 35 minutes sur le code et la machine, sans voir l'avis des a
 - **Il remplace Blender à l'entraînement si** M ne fait pas moins que la moyenne des notes de R1 et de R2 moins 0,02.
 - **Réserve écrite d'avance** : deux graines d'une même recette s'écartent d'environ 0,006 sur `dev2` et bien plus sur un objet donné. Avec une seule graine et 12 objets, un écart de moins de 0,03 ne prouve rien.
 
+**Résultat de N, 2026-12-26 à 12:36** (décalage de la règle : 0 pour N, 1,5 pour les autres. ARI moyen par objet, 96 poses, part de lectures au bon nombre de matières).
+
+  | | t13 | V | R1 | R2 | R1 et R2 | **N** |
+  |---|---|---|---|---|---|---|
+  | `dev2`, décalage de la règle | 0,822 | 0,857 | 0,890 | 0,898 | 0,902 | **0,911** |
+  | `dev2`, décalage de 1,0 pour tous | 0,785 | 0,843 | 0,904 | 0,899 | 0,910 | **0,911** |
+  | nombre de matières juste | 0,49 | 0,39 | 0,48 | 0,46 | 0,49 | **0,60 à 0,64** |
+  | 95 lectures de contrôle de la nouvelle loi | 0,708 | 0,713 | 0,750 | | 0,752 | **0,808** |
+
+- **Le critère est rempli** : N dépasse V de 0,054 (de +0,012 à +0,106 par tirage d'objets), et de 0,036 sans la théière `d02`. Huit objets gagnent, un perd.
+- **Sans une seule scène de Blender, N fait au moins aussi bien que R1 et R2**, qui en ont vu 3 948. L'avance de 0,009 à 0,021 sur eux est dans le bruit.
+- **Le décalage ne compte presque plus** pour N (0,911, 0,911, 0,911, 0,920). Il tranche plus nettement que les autres.
+- **Réserves** : une seule graine, 32 % de pas de plus que V, et 0,018 seulement de mieux que V sans `d02` ni `d12`. `d12` a une vérité écrite avant la règle des finitions.
+- **Vraies photos, regardées** (`figures/sim2_vrais.jpg`). Sur `moka_pot`, N sépare la poignée noire de l'aluminium à six poses sur sept. V et R1 les réunissent à cinq et quatre poses. Mais N range avec le plastique noir des panneaux d'aluminium sombres, à quatre poses (0, 40, 50, 60). t13 reste le plus propre sur cet objet.
+
+**Changement de plan, écrit le 2026-12-26 à 12:42, avant toute lecture de M.** M a été arrêté après deux minutes. N, sans aucune scène de Blender ni de l'ancien simulateur, répond déjà à la question posée par M, et plus durement. Le temps va à une question plus utile :
+
+- **Question** : le résultat tient-il avec une autre graine, un autre lot, et la règle des métaux corrigée (E081) ?
+- **Bras N2** : la même recette que N, graine 42, sur un lot refait de 1 000 scènes de la version corrigée (graines 2000 à 2999, commit `4e31054`). Trois choses changent donc à la fois. Un écart entre N et N2 ne dira pas laquelle.
+- **Le gain est confirmé si** N2 dépasse aussi V de 0,02 sur `dev2`, avec un écart positif sans `d02`.
+- **Hypothèse sur `moka_pot`** : un même aluminium brillant ici et sombre là existe maintenant dans les scènes. N2 devrait ranger moins de panneaux avec le plastique noir. Jugé à l'œil sur les sept poses, sans score.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible
