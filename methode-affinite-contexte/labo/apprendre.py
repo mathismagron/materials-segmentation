@@ -22,7 +22,7 @@ import torch
 from affinite_contexte.entrainement import VUES, creer_decor, habiller
 from affinite_contexte.maillages import Banque
 from affinite_contexte.modele import I_NORMALE, I_POSITION, I_TEINTE, Rasters, rasteriser
-from labo.mesures2 import K as K_PLUS, RETENUES
+from labo.mesures2 import K as K_PLUS, RETENUES, depuis_fichier
 from labo.multi import COTE, Cadre, aveugler, decouper, depuis, geo_de, perte_cadres, perte_physique, reduire_cadre, tourner_cadre
 
 CONTROLE = 90000
@@ -56,10 +56,7 @@ def cadres_de(ds, dev, rare=6):
         if "vrai" in d:
             vrai = torch.full((13, *r.masque.shape), torch.nan, device=dev)
             vrai[:, r.masque > 0] = d["vrai"].to(dev).float().T
-        plus = None
-        if "plus" in d:
-            plus = r.x.new_zeros(2 * K_PLUS, *r.masque.shape)
-            plus[:, r.masque > 0] = d["plus"].to(dev).float()
+        plus = depuis_fichier(d, r.masque > 0) if "plus" in d else None
         s.append(Cadre(r, geo_de(r, p, d["N"].to(dev).float(), centre, rayon), carte, vrai, plus))
     return s
 
@@ -215,6 +212,7 @@ def statistiques_plus(reseau, sources, parts, alea, n=48):
                 v.append(c.plus[reseau.plus][:, m][:, ::5]), k.append(c.plus[[K_PLUS + i for i in reseau.plus]][:, m][:, ::5])
     assert v, "--plus : aucune scène lue n'a les mesures en plus"
     v, k = torch.cat(v, 1), (torch.cat(k, 1) > 0.3).float()
+    assert bool((k.sum(1) > 0).all()), f"--plus : des mesures ne sont vues nulle part, fichiers sans elles ? {reseau.config['plus']}"
     n_ = k.sum(1).clamp_min(1)
     moy = (v * k).sum(1) / n_
     reseau.moyenne_plus[:], reseau.ecart_plus[:] = moy, (((v - moy[:, None]) ** 2 * k).sum(1) / n_).sqrt().clamp_min(0.03)

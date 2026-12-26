@@ -48,7 +48,7 @@ def _ouvrier(entree, sortie, racine, part_tour=0.0, loi="v1"):
 def exemple(sc, desc, prise, ref, vues, spp, graine, remede=REMEDE):
     """Une lecture au format des scènes tracées (`labo.trace.extraire.exemple`), et le lot de mesures."""
     from affinite_contexte.modele import rasteriser
-    from labo.mesures2 import mesures2
+    from labo.mesures2 import RETENUES, mesures2
     from labo.sim2.mesurer import mesurer
     from labo.trace.extraire import compacter
 
@@ -60,7 +60,7 @@ def exemple(sc, desc, prise, ref, vues, spp, graine, remede=REMEDE):
     carte = torch.full(q.masque.shape, -1, dtype=torch.long, device="cuda")
     carte[lot.grille // lot.W, lot.grille % lot.W] = torch.arange(len(lot.grille), device="cuda")
     o = carte[q.masque > 0]
-    d = {**compacter(q), "plus": mesures2(lot)[o].T.half().cpu(), "e": e[o].to(torch.int8).cpu(), "P": lot.P[lot.rep][o].half().cpu(), "N": lot.Ng[lot.rep][o].half().cpu(), "ref": ref, "vues": len(lot.C), "source": desc["source"],
+    d = {**compacter(q), "plus": mesures2(lot, RETENUES)[o].T.half().cpu(), "plus_noms": RETENUES, "e": e[o].to(torch.int8).cpu(), "P": lot.P[lot.rep][o].half().cpu(), "N": lot.Ng[lot.rep][o].half().cpu(), "ref": ref, "vues": len(lot.C), "source": desc["source"],
          "famille": desc["famille"], "K": len(desc["mats"]), "axes": lot.axes.cpu(), "origine": False, "fines": desc["famille"] == "petites_pieces"}
     return d, lot, e
 

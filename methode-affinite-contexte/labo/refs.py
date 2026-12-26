@@ -17,7 +17,7 @@ from affinite_contexte.garde import GARDE_VERITE
 from affinite_contexte.lecture import charger_scene, charger_sphere, choisir_vues
 from affinite_contexte.modele import rasteriser
 from affinite_contexte.plan import OBJETS, validation
-from labo.mesures2 import mesures2
+from labo.mesures2 import RETENUES, mesures2
 from labo.photos import au_hasard, choisir_par_reflet
 from labo.trace.extraire import compacter
 
@@ -33,7 +33,7 @@ def cadre(scene, ref, vues, dev):
     g = lot.grille.cpu()
     carte[g // lot.W, g % lot.W] = torch.arange(len(g))
     o = carte[r.masque.cpu() > 0]
-    return {**compacter(r), "plus": mesures2(lot).cpu()[o].T.half(), "P": lot.P[lot.rep].cpu()[o].half(), "N": lot.Ng[lot.rep].cpu()[o].half(), "ref": ref, "vues": len(vues),
+    return {**compacter(r), "plus": mesures2(lot, RETENUES).cpu()[o].T.half(), "plus_noms": RETENUES, "P": lot.P[lot.rep].cpu()[o].half(), "N": lot.Ng[lot.rep].cpu()[o].half(), "ref": ref, "vues": len(vues),
             "place": {"forme": c["forme"], "origine": c["origine"], "cellules": c["cellules"]}}
 
 

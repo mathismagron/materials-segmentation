@@ -11,6 +11,7 @@ hors échantillon (objets réels laissés de côté un par un, scènes simulées
 import argparse
 import json
 import random
+import time
 from pathlib import Path
 
 import numpy as np
@@ -118,6 +119,18 @@ def lire_scene(d, reseaux, essais, n_paires, g):
             "vi": plus[:K, i].T.half(), "vj": plus[:K, j].T.half(), "ki": plus[K:, i].T.half(), "kj": plus[K:, j].T.half()}, plus[:, ::7].half()
 
 
+def _patient(f, essais=40):
+    """La carte est partagée : une lecture qui manque de mémoire attend et recommence."""
+    for k in range(essais):
+        try:
+            return f()
+        except torch.OutOfMemoryError:
+            if k == essais - 1:
+                raise
+            torch.cuda.empty_cache()
+            time.sleep(15)
+
+
 def _auc(score, different):
     """Probabilité qu'une paire de matières différentes ait une plus grande différence de mesure qu'une paire de même matière."""
     if len(score) < 100 or different.sum() in (0, len(different)):
@@ -166,16 +179,18 @@ def _empiler(paquets, cles):
 CLES = ("logit", "meme", "dx", "vi", "vj", "ki", "kj")
 
 
-def tri(a):
+def paires(a):
+    """Les paires de toutes les scènes, simulées puis réelles, avec la réponse du réseau et les mesures."""
     from labo.gpu import charger
 
     dev = "cuda"
-    reseaux = [charger(x, dev) for x in a.poids.split(",")]
+    reseaux = _patient(lambda: [charger(x, dev) for x in a.poids.split(",")])
     g = torch.Generator(dev).manual_seed(0)
     fichiers = sorted(a.sim.glob("9*.pt"))[: a.scenes]
     sim, val_sim, groupes = [], [], []
     for n, f in enumerate(fichiers):
-        r = lire_scene(torch.load(f, weights_only=False), reseaux, a.essais, 1500, g)
+        d = torch.load(f, weights_only=False)
+        r = _patient(lambda: lire_scene(d, reseaux, a.essais, 1500, g))
         if r:
             sim.append(r[0]), val_sim.append(r[1]), groupes.append(n % 5)
     print(len(sim), "scènes simulées lues", flush=True)
@@ -184,11 +199,22 @@ def tri(a):
         d = torch.load(f, weights_only=False)
         d["e"] = torch.as_tensor(np.load(a.etiquettes / f"{f.stem}.e.npy"))
         objet = f.stem.rsplit("_", 1)[0]
-        r = lire_scene(d, reseaux, a.essais, 6000, g)
+        r = _patient(lambda: lire_scene(d, reseaux, a.essais, 6000, g))
         if r:
             reel.setdefault(objet, []).append(r[0]), val_reel.setdefault(objet, []).append(r[1])
     print({k: len(v) for k, v in reel.items()}, "vues réelles lues", flush=True)
 
+    return sim, val_sim, groupes, reel, val_reel
+
+
+def tri(a):
+    dev = "cuda"
+    if a.cache and a.cache.exists():  # les paires et les réponses du réseau, lues une fois : changer le tri ne coûte alors que les régressions
+        sim, val_sim, groupes, reel, val_reel = torch.load(a.cache, map_location=dev, weights_only=False)
+    else:
+        sim, val_sim, groupes, reel, val_reel = paires(a)
+        if a.cache:
+            torch.save((sim, val_sim, groupes, reel, val_reel), a.cache)
     objets = list(reel)
     par_objet = {o: _empiler(reel[o], CLES) for o in objets}
     par_groupe = [_empiler([p for p, q in zip(sim, groupes) if q == k], CLES) for k in range(5)]
@@ -216,6 +242,7 @@ def tri(a):
             autres = [q for q in objets if q != o]
             beta = apprendre([(tout_sim, 1.0)] + [(par_objet[q], 1.0 / len(autres)) for q in autres], idx)
             sortie[o] = erreur(beta, par_objet[o], idx)
+            sortie[f"{o}/vues"] = [erreur(beta, p, idx) for p in reel[o]]
         s = []
         for k in range(5):
             beta = apprendre([(par_groupe[j], 1.0) for j in range(5) if j != k], idx)
@@ -224,7 +251,7 @@ def tri(a):
         return sortie
 
     reference = plis(None)
-    print("perte de base", {k: round(v, 4) for k, v in reference.items()}, flush=True)
+    print("perte de base", {k: round(v, 4) for k, v in reference.items() if "/" not in k}, flush=True)
 
     def mauvaises(p):  # paires que le réseau classe mal
         return (p["logit"] > 0) != (p["meme"] > 0)
@@ -234,7 +261,8 @@ def tri(a):
     resultat = {}
     for nom, idx in CANDIDATES:
         pertes = plis(idx)
-        ligne = {"gain": {k: round(reference[k] - pertes[k], 5) for k in pertes}}
+        ligne = {"gain": {k: round(reference[k] - pertes[k], 5) for k in pertes if "/" not in k},
+                 "vues_en_gain": {o: round(float(np.mean([x > y for x, y in zip(reference[f"{o}/vues"], pertes[f"{o}/vues"])])), 2) for o in objets}}
         auc, vu = {}, {}
         for o, p in [("sim", tout_sim), *par_objet.items()]:
             d = differences(p, ecarts, idx)
@@ -281,6 +309,7 @@ def options():
     t.add_argument("--sortie", type=Path, default=Path("tri.json"))
     t.add_argument("--scenes", type=int, default=150)
     t.add_argument("--essais", type=int, default=4)
+    t.add_argument("--cache", type=Path)
     return p
 
 

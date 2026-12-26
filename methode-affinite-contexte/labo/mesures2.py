@@ -1,6 +1,7 @@
 """Mesures en plus des 119 canaux, lues sur le même `Lot` que `affinite_contexte/descripteurs.py` : une vraie photo et une scène simulée se traitent pareil.
 
-`mesures2(lot)` rend [Nc, 2 K] : `K` valeurs, puis leurs `K` confiances entre 0 et 1. Une confiance de 0 veut dire « rien n'a été vu », la valeur vaut alors 0.
+`mesures2(lot, noms)` rend [Nc, 2 n] : les `n` valeurs demandées, puis leurs `n` confiances entre 0 et 1. Une confiance de 0 veut dire « rien n'a été
+vu », la valeur vaut alors 0. Seul ce qui sert aux noms demandés est calculé. Les fichiers de scènes ne portent que `RETENUES`, avec leurs noms.
 Toutes les valeurs sont bornées. Aucune ne dépend du nombre ni de la place des LED : seuls comptent les angles.
 
 Groupes (les noms sont dans `NOMS`) :
@@ -26,8 +27,27 @@ NOMS = ("chroma", "chroma_centre", "ecart_base", "pic_lobe", "teinte_r", "teinte
         "anisotropie", "decalage")
 K = len(NOMS)
 N_PLUS = 2 * K
-RETENUES = NOMS  # celles que lit le réseau avec `--plus` sans noms (le tri est dans `labo/trier_mesures.py`)
-TEINTE_PLUS = tuple(NOMS.index(f"teinte_{c}") for c in "rvb")  # suivent la permutation des couleurs et l'erreur de blanc
+# Celles qui passent le tri de `labo/trier_mesures.py` : écrites dans les fichiers de scènes, et lues par le réseau avec `--plus` sans noms
+RETENUES = ("chroma", "ecart_base", "largeur", "frequence", "eclairage_rasant")
+TEINTE_PLUS = tuple(NOMS.index(f"teinte_{c}") for c in "rvb")  # suivent la permutation des couleurs. Centrées, un blanc faux ne les change pas
+# Les sommes dont chaque valeur a besoin
+SOMMES = {"chroma": ("fin",), "chroma_centre": ("fin",), "ecart_base": ("fin",), "pic_lobe": ("pic", "lobe"), "teinte_r": ("fin",), "teinte_v": ("fin",),
+          "teinte_b": ("fin",), "pic_alentour": ("a", "b"), "largeur": ("m2", "u2"), "spec_diffus": ("sd",), "frequence": ("freq",), "pente_d": ("fh", "fl"),
+          "retour": ("rh", "rl"), "rasant": ("gh", "gl"), "eclairage_rasant": ("eh", "el"), "micro_ombre": ("mo",), "grain_fin": (), "grain_large": (),
+          "grain_reflet": (), "grain_reflet_large": (), "anisotropie": ("ani",), "decalage": ("dec",)}
+VOISINAGE = ("grain_fin", "grain_large", "grain_reflet", "grain_reflet_large")
+
+
+def depuis_fichier(d, masque):
+    """[2 K, H, W] à partir d'un fichier de scène : les valeurs qu'il porte à leur place, les autres sans confiance."""
+    noms = list(d.get("plus_noms", NOMS))
+    x = d["plus"].to(masque.device).float()
+    places = [NOMS.index(n) for n in noms]
+    plus = x.new_zeros(N_PLUS, *masque.shape)
+    carte = x.new_zeros(N_PLUS, int(masque.sum()))
+    carte[places + [K + i for i in places]] = x
+    plus[:, masque] = carte
+    return plus
 
 
 def _log_teinte(x):
@@ -39,44 +59,55 @@ def _mediane(v, ok):
     return torch.where(ok[:, None], v, torch.nan).nanmedian(0).values.nan_to_num(0.0)
 
 
-def _sommes(w, th, thd, nl, nv, y, s, S3, lumD, ht, cp, sp):
-    """Sommes d'un paquet de mesures [M, L] : une ligne par pixel ou par couple (cellule, vue), à ajouter ensuite à sa cellule."""
+def _sommes(veut, w, th, thd, nl, nv, y, s, S3, lumD, ht, cp, sp):
+    """Sommes d'un paquet de mesures [M, L] : une ligne par pixel ou par couple (cellule, vue), à ajouter ensuite à sa cellule. `veut` : lesquelles."""
     mp = (s * 4 * nv / F0).clamp(0, 60)
-    exc = (s / (s + lumD * nl + 1e-4)).clamp(0, 1)
-    brille = (s * 4 * nv / F0 > 1) * exc**3
-    q = (y / (nl.clamp_min(0.1) * lumD.clamp_min(1e-3))).clamp(0, 4)  # rapport à la base de la vue : 1 pour une surface mate
-    seul = w * (nl > 0.2)
     d = {}
     somme = lambda nom, p, *v: d.update({nom: p.sum(1), **{f"{nom}{i}": (p * x).sum(1) for i, x in enumerate(v)}})
-    for nom, p in (("fin", th < 10), ("pic", th < 4), ("lobe", (th >= 8) & (th < 25))):
-        wt = w * p * brille
-        d[nom] = wt.sum(1)
-        d[f"{nom}_rvb"] = (wt[..., None] * S3).sum(1)
-    somme("a", w * (th < 2.5), mp)
-    somme("b", w * ((th >= 5) & (th < 15)), mp)
-    large = w * (th < 35)
-    somme("m2", large * mp, th * th)
-    somme("u2", large, th * th)
-    p8 = w * (th < 8)
-    d["sd_s"], d["sd_d"], d["sd_n"], d["sd_k"] = (p8 * s.clamp_min(0)).sum(1), (p8 * lumD * nl).sum(1), (p8 * nl).sum(1), p8.sum(1)
-    p10 = w * (th < 10)
-    d["freq_n"], d["freq_m"] = p10.sum(1), (p10 * (mp > 1)).sum(1)
-    somme("fh", w * (th < 15) * (thd > 12), mp)
-    somme("fl", w * (th < 15) * (thd < 6), mp)
-    loin = seul * (th > 20)
-    somme("rh", loin * (thd < 6), q)
-    somme("rl", loin * (thd > 12), q)
-    brut = (y / nl.clamp_min(0.1)).clamp(0, 10)  # sans la base : l'albédo est le même pour la cellule, la vue change
-    somme("gh", loin * (th > 25) * (nv < 0.5), brut)
-    somme("gl", loin * (th > 25) * (nv > 0.8), brut)
-    somme("eh", loin * (nl < 0.5), q)
-    somme("el", loin * (nl > 0.75), q)
-    somme("mo", loin, (1 - q).clamp(0, 1))
-    pa = w * ((th > 5) & (th < 35))
-    d["ani"], d["ani0"], d["ani1"] = (pa * mp).sum(1), (pa * mp * cp).sum(1), (pa * mp * sp).sum(1)
-    d["uni"], d["uni0"], d["uni1"] = pa.sum(1), (pa * cp).sum(1), (pa * sp).sum(1)
-    pd = w * (th < 30)
-    d["dec"], d["dec_h"], d["dnu"], d["dnu_h"] = (pd * mp).sum(1), ((pd * mp)[..., None] * ht).sum(1), pd.sum(1), (pd[..., None] * ht).sum(1)
+    if veut & {"fin", "pic", "lobe"}:
+        brille = (s * 4 * nv / F0 > 1) * (s / (s + lumD * nl + 1e-4)).clamp(0, 1) ** 3
+        for nom, p in (("fin", th < 10), ("pic", th < 4), ("lobe", (th >= 8) & (th < 25))):
+            if nom in veut:
+                wt = w * p * brille
+                d[nom] = wt.sum(1)
+                d[f"{nom}_rvb"] = (wt[..., None] * S3).sum(1)
+    if "a" in veut:
+        somme("a", w * (th < 2.5), mp)
+        somme("b", w * ((th >= 5) & (th < 15)), mp)
+    if "m2" in veut:
+        large = w * (th < 35)
+        somme("m2", large * mp, th * th)
+        somme("u2", large, th * th)
+    if "sd" in veut:
+        p8 = w * (th < 8)
+        d["sd_s"], d["sd_d"], d["sd_n"], d["sd_k"] = (p8 * s.clamp_min(0)).sum(1), (p8 * lumD * nl).sum(1), (p8 * nl).sum(1), p8.sum(1)
+    if "freq" in veut:
+        p10 = w * (th < 10)
+        d["freq_n"], d["freq_m"] = p10.sum(1), (p10 * (mp > 1)).sum(1)
+    if "fh" in veut:
+        somme("fh", w * (th < 15) * (thd > 12), mp)
+        somme("fl", w * (th < 15) * (thd < 6), mp)
+    q = (y / (nl.clamp_min(0.1) * lumD.clamp_min(1e-3))).clamp(0, 4)  # rapport à la base de la vue : 1 pour une surface mate
+    loin = w * (nl > 0.2) * (th > 20)
+    if "rh" in veut:
+        somme("rh", loin * (thd < 6), q)
+        somme("rl", loin * (thd > 12), q)
+    if "gh" in veut:
+        brut = (y / nl.clamp_min(0.1)).clamp(0, 10)  # sans la base : l'albédo est le même pour la cellule, la vue change
+        somme("gh", loin * (th > 25) * (nv < 0.5), brut)
+        somme("gl", loin * (th > 25) * (nv > 0.8), brut)
+    if "eh" in veut:
+        somme("eh", loin * (nl < 0.5), q)
+        somme("el", loin * (nl > 0.75), q)
+    if "mo" in veut:
+        somme("mo", loin, (1 - q).clamp(0, 1))
+    if "ani" in veut:
+        pa = w * ((th > 5) & (th < 35))
+        d["ani"], d["ani0"], d["ani1"] = (pa * mp).sum(1), (pa * mp * cp).sum(1), (pa * mp * sp).sum(1)
+        d["uni"], d["uni0"], d["uni1"] = pa.sum(1), (pa * cp).sum(1), (pa * sp).sum(1)
+    if "dec" in veut:
+        pd = w * (th < 30)
+        d["dec"], d["dec_h"], d["dnu"], d["dnu_h"] = (pd * mp).sum(1), ((pd * mp)[..., None] * ht).sum(1), pd.sum(1), (pd[..., None] * ht).sum(1)
     return d
 
 
@@ -124,8 +155,10 @@ def _voisinage(lot, e, ok, m, pres):
 
 
 @torch.no_grad()
-def mesures2(lot: Lot, bloc=40_000):
-    """[Nc, N_PLUS] : les `K` valeurs de `NOMS`, puis leurs confiances."""
+def mesures2(lot: Lot, noms=NOMS, bloc=40_000):
+    """[Nc, 2 n] : les valeurs des `noms` demandés, puis leurs confiances."""
+    veut = {s for n in noms for s in SOMMES[n]}
+    voisinage = bool(set(noms) & set(VOISINAGE))
     n_px, n_c, L = len(lot.px), len(lot.grille), len(lot.mu)
     dev, P = lot.P.device, lot.P
     sigma = max(RAYON_LISSAGE_MM / lot.pas, 1.0)
@@ -151,7 +184,7 @@ def mesures2(lot: Lot, bloc=40_000):
 
     nu = P.new_zeros(n_px, 3)
     base_c = P.new_zeros(n_c, 3)
-    ecart_px, ok_px, m_px, pres_px = (P.new_zeros(n_px, L) for _ in range(4))
+    ecart_px, ok_px, m_px, pres_px = (P.new_zeros(n_px if voisinage else 1, L) for _ in range(4))
     for d in range(0, n_px, bloc):
         t = slice(d, min(d + bloc, n_px))
         l, e = eclairement(P[t], lot.Lp[0], lot.La[0], lot.mu, lot.I0)
@@ -175,7 +208,9 @@ def mesures2(lot: Lot, bloc=40_000):
         th, thd, ht, cp, sp = _angles(l, vue[t], n, *_repere(lot, n))
         nu[t] = b
         base_c.index_add_(0, lot.cellule[t], rho3)
-        ajouter(lot.cellule[t], _sommes(ok.float(), th, thd, nl, nv[:, None], y, s, S3, lumD, ht, cp, sp))
+        ajouter(lot.cellule[t], _sommes(veut, ok.float(), th, thd, nl, nv[:, None], y, s, S3, lumD, ht, cp, sp))
+        if not voisinage:
+            continue
         hors = ok & (th > 20) & (nl > 0.2)
         rho = luminance(rho3).clamp_min(1e-3)[:, None]
         ecart_px[t] = ((y - rho * nl) / rho).clamp(-2, 2)
@@ -209,59 +244,79 @@ def mesures2(lot: Lot, bloc=40_000):
             rho3 = ((w * nl)[..., None] * y3).sum(1) / (w * nl * nl).sum(-1).clamp_min(1e-6)[:, None]
             S3 = y3 - rho3[:, None] * nl[..., None]
             th, thd, ht, cp, sp = _angles(l, vv, n_i, *_repere(lot, n_i))
-            ajouter(i, _sommes(w0, th, thd, nl, nv.clamp_min(0.05)[:, None], y, luminance(S3), S3, luminance(rho3).clamp_min(0)[:, None], ht, cp, sp))
+            ajouter(i, _sommes(veut, w0, th, thd, nl, nv.clamp_min(0.05)[:, None], y, luminance(S3), S3, luminance(rho3).clamp_min(0)[:, None], ht, cp, sp))
 
-    # Voisinage, sur la vue de référence
-    vois, vois_c = _voisinage(lot, ecart_px, ok_px > 0, m_px, pres_px > 0)
-    par_cellule = lambda x: x.new_zeros(n_c, x.shape[1]).index_add_(0, lot.cellule, x) / poids[:, None].clamp_min(1)
-    vois, vois_c = par_cellule(vois * vois_c), par_cellule(vois_c)
-    vois = vois / vois_c.clamp_min(1e-4)
+    vois = vois_c = None
+    if voisinage:  # à pleine résolution, sur la vue de référence
+        v, k = _voisinage(lot, ecart_px, ok_px > 0, m_px, pres_px > 0)
+        par_cellule = lambda x: x.new_zeros(n_c, x.shape[1]).index_add_(0, lot.cellule, x) / poids[:, None].clamp_min(1)
+        v, vois_c = par_cellule(v * k), par_cellule(k)
+        vois = v / vois_c.clamp_min(1e-4)
+    return _valeurs(noms, cumul, base_c, vois, vois_c)
 
-    return _valeurs(cumul, base_c, vois, vois_c)
 
-
-def _valeurs(c, base, vois, vois_c):
+def _valeurs(noms, c, base, vois, vois_c):
     """Des sommes aux valeurs bornées et à leurs confiances."""
-    zero = base.new_zeros(len(base))
-    val, conf = {}, {}
-
-    def poser(nom, v, k):
-        k = torch.where(k > 1e-6, k, 0)
-        val[nom], conf[nom] = torch.where(k > 0, v, 0).nan_to_num(0), k.nan_to_num(0)
-
     assez = lambda n, a=3.0: n / (n + a)
-    teinte = {}
-    for nom in ("fin", "pic", "lobe"):
-        x = c[f"{nom}_rvb"]
-        force = luminance(x).clamp_min(0)
-        teinte[nom] = (_log_teinte(x), force / (force + 0.02) * (c[nom] > 1e-6))
-    t, k = teinte["fin"]
-    med = _mediane(t, k > 0.5)
-    poser("chroma", t.norm(dim=1).clamp(max=3), k)
-    poser("chroma_centre", (t - med).norm(dim=1).clamp(max=3), k)
-    lumD = luminance(base).clamp_min(0)
-    poser("ecart_base", (t - _log_teinte(base)).norm(dim=1).clamp(max=3), k * lumD / (lumD + 0.01))
-    (tp, kp), (tl, kl) = teinte["pic"], teinte["lobe"]
-    poser("pic_lobe", (tp - tl).norm(dim=1).clamp(max=3), torch.minimum(kp, kl))
-    for j, nom in enumerate(("teinte_r", "teinte_v", "teinte_b")):
-        poser(nom, (t - med)[:, j].clamp(-2, 2), k)
+    moy = lambda nom: c[f"{nom}0"] / c[nom].clamp_min(1e-6)
+    teintes = {}
 
-    moy = lambda nom, i=0: c[f"{nom}{i}"] / c[nom].clamp_min(1e-6)
-    poser("pic_alentour", torch.log1p(moy("a")) - torch.log1p(moy("b")), torch.minimum(assez(c["a"]), assez(c["b"])))
-    poser("largeur", (moy("m2") / moy("u2").clamp_min(1)).clamp(max=3), assez(c["m2"]) * assez(c["u2"], 10))
-    plancher = 1e-3 * c["sd_n"] + 1e-9
-    poser("spec_diffus", torch.log((c["sd_s"] + plancher) / (c["sd_d"] + plancher)).clamp(-4, 4), assez(c["sd_k"]))
-    poser("frequence", c["freq_m"] / c["freq_n"].clamp_min(1e-6), assez(c["freq_n"]))
-    poser("pente_d", torch.log1p(moy("fh")) - torch.log1p(moy("fl")), torch.minimum(assez(c["fh"]), assez(c["fl"])))
-    for nom, a, b in (("retour", "rh", "rl"), ("rasant", "gh", "gl"), ("eclairage_rasant", "eh", "el")):
-        poser(nom, torch.log((moy(a) + 0.02) / (moy(b) + 0.02)).clamp(-2, 2), torch.minimum(assez(c[a]), assez(c[b])))
-    poser("micro_ombre", moy("mo"), assez(c["mo"]))
-    for j, nom in enumerate(("grain_fin", "grain_large", "grain_reflet", "grain_reflet_large")):
-        poser(nom, vois[:, j].clamp(max=2), vois_c[:, j])
-    a = torch.stack([c["ani0"] / c["ani"].clamp_min(1e-6) - c["uni0"] / c["uni"].clamp_min(1e-6),
-                     c["ani1"] / c["ani"].clamp_min(1e-6) - c["uni1"] / c["uni"].clamp_min(1e-6)], 1)
-    poser("anisotropie", a.norm(dim=1).clamp(max=1.5), assez(c["ani"]) * assez(c["uni"], 10))
-    h = c["dec_h"] / c["dec"].clamp_min(1e-6)[:, None] - c["dnu_h"] / c["dnu"].clamp_min(1e-6)[:, None]
-    poser("decalage", (10 * h.norm(dim=1)).clamp(max=3), assez(c["dec"]) * assez(c["dnu"], 10))
-    assert set(val) == set(NOMS), set(NOMS) ^ set(val)
-    return torch.stack([val[n] for n in NOMS] + [conf.get(n, zero) for n in NOMS], 1)
+    def teinte(nom):
+        """Couleur du reflet moyen d'un groupe de mesures, et sa confiance."""
+        if nom not in teintes:
+            force = luminance(c[f"{nom}_rvb"]).clamp_min(0)
+            teintes[nom] = (_log_teinte(c[f"{nom}_rvb"]), force / (force + 0.02) * (c[nom] > 1e-6))
+        return teintes[nom]
+
+    def centree():
+        t, k = teinte("fin")
+        return t - _mediane(t, k > 0.5), k
+
+    def ecart_base():
+        t, k = teinte("fin")
+        lumD = luminance(base).clamp_min(0)
+        return (t - _log_teinte(base)).norm(dim=1).clamp(max=3), k * lumD / (lumD + 0.01)
+
+    def rapport(a, b):
+        return torch.log((moy(a) + 0.02) / (moy(b) + 0.02)).clamp(-2, 2), torch.minimum(assez(c[a]), assez(c[b]))
+
+    def differences(a, b):
+        return torch.log1p(moy(a)) - torch.log1p(moy(b)), torch.minimum(assez(c[a]), assez(c[b]))
+
+    def spec_diffus():
+        plancher = 1e-3 * c["sd_n"] + 1e-9
+        return torch.log((c["sd_s"] + plancher) / (c["sd_d"] + plancher)).clamp(-4, 4), assez(c["sd_k"])
+
+    def anisotropie():
+        a = torch.stack([c[f"ani{i}"] / c["ani"].clamp_min(1e-6) - c[f"uni{i}"] / c["uni"].clamp_min(1e-6) for i in (0, 1)], 1)
+        return a.norm(dim=1).clamp(max=1.5), assez(c["ani"]) * assez(c["uni"], 10)
+
+    def decalage():
+        h = c["dec_h"] / c["dec"].clamp_min(1e-6)[:, None] - c["dnu_h"] / c["dnu"].clamp_min(1e-6)[:, None]
+        return (10 * h.norm(dim=1)).clamp(max=3), assez(c["dec"]) * assez(c["dnu"], 10)
+
+    faire = {
+        "chroma": lambda: (teinte("fin")[0].norm(dim=1).clamp(max=3), teinte("fin")[1]),
+        "chroma_centre": lambda: (centree()[0].norm(dim=1).clamp(max=3), centree()[1]),
+        "ecart_base": ecart_base,
+        "pic_lobe": lambda: ((teinte("pic")[0] - teinte("lobe")[0]).norm(dim=1).clamp(max=3), torch.minimum(teinte("pic")[1], teinte("lobe")[1])),
+        **{f"teinte_{x}": (lambda j=j: (centree()[0][:, j].clamp(-2, 2), centree()[1])) for j, x in enumerate("rvb")},
+        "pic_alentour": lambda: differences("a", "b"),
+        "largeur": lambda: ((moy("m2") / moy("u2").clamp_min(1)).clamp(max=3), assez(c["m2"]) * assez(c["u2"], 10)),
+        "spec_diffus": spec_diffus,
+        "frequence": lambda: (c["freq_m"] / c["freq_n"].clamp_min(1e-6), assez(c["freq_n"])),
+        "pente_d": lambda: differences("fh", "fl"),
+        "retour": lambda: rapport("rh", "rl"),
+        "rasant": lambda: rapport("gh", "gl"),
+        "eclairage_rasant": lambda: rapport("eh", "el"),
+        "micro_ombre": lambda: (moy("mo"), assez(c["mo"])),
+        **{n: (lambda j=j: (vois[:, j].clamp(max=2), vois_c[:, j])) for j, n in enumerate(VOISINAGE)},
+        "anisotropie": anisotropie,
+        "decalage": decalage,
+    }
+    val, conf = [], []
+    for nom in noms:
+        v, k = faire[nom]()
+        k = torch.where(k > 1e-6, k, 0).nan_to_num(0)
+        val.append(torch.where(k > 0, v, 0).nan_to_num(0)), conf.append(k)
+    return torch.stack(val + conf, 1)

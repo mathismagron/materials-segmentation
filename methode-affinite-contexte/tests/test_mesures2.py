@@ -9,7 +9,7 @@ import torch
 from affinite_contexte.calibration import echelle_rvb
 from affinite_contexte.modele import N_ENTREE, Rasters
 from labo.apprendre import melanger_scene
-from labo.mesures2 import K, NOMS, TEINTE_PLUS, _log_teinte, mesures2
+from labo.mesures2 import K, NOMS, RETENUES, TEINTE_PLUS, _log_teinte, depuis_fichier, mesures2
 from labo.multi import Cadre, ReseauCadres, decouper, depuis, reduire_cadre, remplir, tourner_cadre
 from test_descripteurs import _sphere
 
@@ -135,3 +135,16 @@ def test_depuis(tmp_path):
     torch.save({"config": neuf.config, "ema": neuf.state_dict()}, tmp_path / "b.pt")
     assert depuis(tmp_path / "b.pt").plus == [0, 1, 2]
     assert depuis(tmp_path / "a.pt").plus is None
+
+
+def test_les_retenues_seules_valent_le_calcul_complet_et_se_relisent():
+    lot = _sphere(0.1, n=64)
+    tout, peu = mesures2(lot), mesures2(lot, RETENUES)
+    n = len(RETENUES)
+    places = [NOMS.index(x) for x in RETENUES]
+    assert torch.allclose(peu[:, :n], tout[:, places]) and torch.allclose(peu[:, n:], tout[:, [K + i for i in places]])
+    masque = torch.zeros(80, 80, dtype=torch.bool)
+    masque.view(-1)[: len(peu)] = True
+    lu = depuis_fichier({"plus": peu.T.half(), "plus_noms": RETENUES}, masque)
+    assert lu.shape == (2 * K, 80, 80) and torch.allclose(lu[places][:, masque], peu[:, :n].T, atol=2e-3)
+    assert not lu[[K + i for i in range(K) if i not in places]].any()
