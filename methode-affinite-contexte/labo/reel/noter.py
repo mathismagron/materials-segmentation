@@ -19,6 +19,7 @@ Il faut le paquet `donnees` à jour (`notation`) : mettre son dossier dans `PYTH
 import argparse
 import json
 import os
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -129,7 +130,9 @@ def noter_cartes(jeu, objet, tier, cartes, couvert, coherentes):
 
 
 def noter_objet(objet, jeu, tier, poses, dossier, decalage, points=None):
-    scene = charger_scene(jeu, objet, tier)
+    from donnees import geometrie
+
+    masques = geometrie.charger(jeu, objet, tier)  # la taille des images, sans construire l'arbre de rayons de la scène
     noms = [f"{objet}_{tier}_p{k:02d}_v8" for k in poses]
     sortie = {"poses": len(poses)}
     surface = None
@@ -137,7 +140,7 @@ def noter_objet(objet, jeu, tier, poses, dossier, decalage, points=None):
         fichiers = [dossier / mode / f"{n}.npz" for n in noms]
         if not all(f.exists() for f in fichiers):
             continue
-        lues = [carte_pleine(f, scene.taille(k), decalage if mode == "vue" else None) for f, k in zip(fichiers, poses)]
+        lues = [carte_pleine(f, masques.masque(k).shape, decalage if mode == "vue" else None) for f, k in zip(fichiers, poses)]
         cartes = {k: c for k, (c, _) in zip(poses, lues)}
         note = noter_cartes(jeu, objet, tier, cartes, {k: c for k, (_, c) in zip(poses, lues)}, mode == "3d")
         if mode == "3d":
@@ -147,9 +150,11 @@ def noter_objet(objet, jeu, tier, poses, dossier, decalage, points=None):
                     with np.load(cache) as z:
                         surface = dict(z)
                 else:
-                    surface = points_surface(scene, poses)
+                    surface = points_surface(charger_scene(jeu, objet, tier), poses)
                     cache.parent.mkdir(parents=True, exist_ok=True)
-                    np.savez_compressed(cache, **surface)
+                    provisoire = cache.with_name(f"{cache.stem}.{os.getpid()}.npz")  # plusieurs notes peuvent tourner à la fois
+                    np.savez_compressed(provisoire, **surface)
+                    provisoire.replace(cache)
             e = voter_points(list(cartes.values()), surface["lignes"], surface["colonnes"])
             note["surface"] = noter_surface(jeu, objet, e, surface["faces"])
             note["part_surface_vue"] = float((e > 0).mean())
@@ -218,9 +223,11 @@ def principal():
     f = sorties / f"{a.nom}.json"
     contenu = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {"objets": {}}
     contenu |= {"dossier": str(a.dossier), "decalage": a.decalage}
-    for objet in a.objets.split(",") if a.objets else table:
-        d = table[objet]
-        r = noter_objet(objet, d["jeu"], d["tier"], d["poses"], a.dossier, a.decalage, points)
+    objets = a.objets.split(",") if a.objets else list(table)
+    with ProcessPoolExecutor(len(objets)) as ex:  # un objet par processus
+        futurs = {o: ex.submit(noter_objet, o, table[o]["jeu"], table[o]["tier"], table[o]["poses"], a.dossier, a.decalage, points) for o in objets}
+    for objet, futur in futurs.items():
+        r = futur.result()
         if len(r) == 1:
             print(objet, "pas de carte, objet sauté")
             continue

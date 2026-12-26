@@ -21,7 +21,7 @@ def accord(P, N, e, pas):
         for b in range(len(P)):
             if a == b:
                 continue
-            d, i = arbres[b].query(P[a][::7])
+            d, i = arbres[b].query(P[a][::7], workers=-1)
             ok = (d < 2 * pas[b]) & ((N[a][::7] * N[b][i]).sum(1) > 0.8)
             if ok.sum() < 200:
                 continue
