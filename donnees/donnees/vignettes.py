@@ -44,7 +44,7 @@ class Exemple:
 
 EXEMPLES = [
     Exemple("martine", "sneakers", "d4", "sneakers",
-            "MARTINE, objet réel. Matières toutes blanches, séparées par leur réponse aux LED (version 1)", pose=8),
+            "MARTINE, objet réel. Beaucoup de matières blanches. Rayé : incertain, hors de la note (version 2)", pose=8),
     Exemple("martine", "lego", "d4", "lego",
             "MARTINE, objet réel. Toutes les couleurs, un seul plastique opaque (version 0, non relue)"),
     Exemple("synthetic-cluster", "s03_croisement", "d8", "s03_croisement",

@@ -111,13 +111,15 @@ déplacé vers une organisation Hugging Face du groupe, qui garde l'historique. 
 le dépôt de code. La fiche du jeu sur Hugging Face donne les licences et l'attribution de MARTINE.
 
 Contenu au 2026-12-14 : `README.md`, `synthetic/commun.tar` et, pour les 12 scènes du banc, `d8.tar` et
-`verite.tar`, soit 25 archives et 9,6 Go (vérifié sur le dépôt). Labels de MARTINE, étiquette `labels-v5`
+`verite.tar`, soit 25 archives et 9,6 Go (vérifié sur le dépôt). Labels des objets réels, étiquette `labels-v6`
 depuis le 2026-12-26 (`docs/annotation.md`) :
 
 | Objet | Résolutions | Version | Statut |
 |---|---|---|---|
 | `moka_pot` | d8 | 2 | proposition par zones, relue et validée par un membre du groupe. Avec zones incertaines, paires et variante |
-| `sneakers` | d4 | 1 | préannotation V4, reprise à partir de 2 vues peintes, revue sans correction |
+| `sneakers` | d4 | 2 | proposition par zones, relue et validée par un membre du groupe. Avec zones incertaines, paires et quatre variantes. La version 1 reste à l'étiquette `labels-v5` |
+| `minotaur` (Bonn) | d8 | 1 | proposition par zones, relue et validée par un membre du groupe. Avec zones incertaines et paires |
+| `buddha` (Bonn) | d8 | 1 | proposition par zones, relue et validée par un membre du groupe. Avec zones incertaines et paires |
 | `lego` | d8, d4 | 0 | préannotation automatique non relue |
 | `plate` | d8 | 1 | préannotation automatique relue par un membre du groupe, gardée sans correction |
 | `rock` | d8 | 0 | préannotation automatique non relue |
@@ -147,6 +149,10 @@ verdict-affinite/         lot de test à part, avec sa fiche README.md
 martine/
 └── <objet>/
     └── verite.tar        labels de l'objet (format plus bas)
+bonn2011/                 objets de Bonn, avec leur fiche README.md et une licence à part
+└── <objet>/
+    ├── calibration.tar   objet.json (caméras recalées, lampes) et masques, sans étiquette
+    └── verite.tar        labels de l'objet
 LICENSE.md, README.md     licences, attribution de MARTINE, version du banc et des labels
 ```
 
@@ -199,6 +205,8 @@ uv run python -m donnees etat
 uv run python -m donnees vider martine rock
 uv run python -m donnees publier synthetic-cluster --quoi commun d8 verite
 uv run python -m donnees publier martine moka_pot --quoi verite
+uv run python -m donnees assurer bonn2011 minotaur buddha
+uv run python -m donnees publier bonn2011 minotaur buddha --quoi calibration verite
 uv run python -m donnees vignettes --sortie vignettes
 ```
 
@@ -248,6 +256,18 @@ méthode `affinite-contexte`. **Elles ne font pas partie du banc de développeme
 
 `LOTS_A_PART` (`donnees/donnees/paquets.py`) liste les jeux rangés ainsi. Un jeu absent de cette liste est publié dans
 `synthetic/`, et son `commun.tar` y remplacerait celui du banc.
+
+## Objets de Bonn (2026-12-26)
+
+`minotaur` et `buddha` viennent de la base « OBJECTS 2011 » de l'université de Bonn (`docs/autres-jeux.md`).
+
+- **Licence à part.** Les auteurs permettent d'utiliser, de modifier et de redistribuer leurs données pour la recherche et l'enseignement, en
+  citant la base de l'université de Bonn. Un usage commercial demande leur accord (page
+  https://cg.cs.uni-bonn.de/data/btfdbb-btf-database-bonn-and-measurement-lab, lue le 2026-12-26). Nos labels de ces objets suivent les mêmes
+  conditions, pas la CC BY 4.0 du reste du dépôt. Les auteurs demandent aussi d'éviter tout usage offensant de `buddha`, objet religieux.
+- **Ni leurs photos ni leur maillage ne sont sur notre dépôt.** Le dépôt porte les labels et la calibration recalée. `assurer bonn2011 minotaur` les
+  télécharge, puis donne la commande qui prend les photos chez leurs auteurs. Cette commande garde la calibration recalée et les masques déjà
+  présents, donc les cartes tombent sur les mêmes pixels.
 
 ## Format des labels des objets réels
 

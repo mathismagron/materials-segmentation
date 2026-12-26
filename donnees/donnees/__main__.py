@@ -85,6 +85,7 @@ def main():
     p.add_argument("--tiers", nargs="+", default=["d8"])
     p.add_argument("--relecteur")
     p.add_argument("--version", type=int, default=1)
+    p.add_argument("--complement", help="réponses données après la validation (`cloture.py`), par exemple donnees/complements/sneakers.json")
     p = objet_annotateur("accord", "compare deux annotateurs, ou un annotateur à la vérité déjà écrite")
     p.add_argument("--autre", help="second annotateur. Sans lui, comparaison à la vérité")
 
@@ -190,7 +191,11 @@ def annoter(args):
     elif args.commande == "controle":
         print(annotation.controle(args.jeu, args.objet, args.annotateur, args.tier, args.poses))
     elif args.commande == "finaliser":
-        print(annotation.finaliser(args.jeu, args.objet, args.annotateur, args.tiers, args.relecteur, args.version))
+        complement = None
+        if args.complement:
+            with open(args.complement, encoding="utf-8") as f:
+                complement = json.load(f)
+        print(annotation.finaliser(args.jeu, args.objet, args.annotateur, args.tiers, args.relecteur, args.version, complement))
     elif args.commande == "accord":
         if args.autre:
             resultat = annotation.accord(args.jeu, args.objet, args.annotateur, args.autre, args.tier)

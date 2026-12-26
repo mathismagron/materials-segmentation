@@ -78,7 +78,9 @@ uv run python -m donnees.bonn2011 Buddha
   des auteurs, et les flashs ne sont pas les mêmes d'une vue à l'autre. Au fond du creux de la tête de Minotaur, les triangles
   du maillage sont environ six fois plus grands qu'ailleurs.
 
-Les deux ont une proposition d'annotation, à relire (`docs/annotation.md`).
+Les deux sont annotés, relus et validés (`docs/annotation.md`), et leurs labels publiés (`docs/donnees-partagees.md`). `assurer bonn2011
+minotaur` prend les labels et la calibration recalée sur notre dépôt. Relancer ensuite la commande de téléchargement ci-dessus prend les
+photos sans toucher à cette calibration.
 
 L'atelier d'annotation lit un objet d'un autre jeu par un fichier `objet.json` (`docs/annotation.md`). Le convertisseur de Bonn est
 `donnees/donnees/bonn2011.py`. Un autre jeu demanderait le sien.

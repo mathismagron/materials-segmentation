@@ -252,7 +252,8 @@ def test_finaliser_refuse_une_validation_depassee(boite):
     r.repondre_doute(4, "sur", "vert")
     r.valider()
     assert r.valide and annotation.finaliser(JEU, OBJET, "claude_relu_alice", ["d8"])
-    assert (annotation.dossier_verite(JEU, OBJET) / "fiche.md").read_text(encoding="utf-8") == "fiche"
+    fiche = (annotation.dossier_verite(JEU, OBJET) / "fiche.md").read_text(encoding="utf-8")
+    assert fiche.startswith("fiche\n\n**Version 1, relue et validée par alice") and "laissé incertain" not in fiche
     r.annuler()
     assert r.valide is None and r.doutes == {}
     with pytest.raises(ValueError, match="changé depuis"):

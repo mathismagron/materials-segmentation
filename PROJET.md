@@ -251,8 +251,9 @@ Détail, chiffres et sources : `docs/donnees-partagees.md`.
 - Le paquet commun `donnees/` télécharge ce qui manque au moment où une méthode en a besoin, et publie sur le dépôt
   Hugging Face.
 - Un dépôt de données public sur Hugging Face porte ce qui est à nous : le banc de synthèse, en une archive par scène
-  et par résolution, et les labels des objets réels. Ces labels sont des données dérivées de MARTINE, publiées sous sa
-  licence CC BY 4.0, avec attribution.
+  et par résolution, et les labels des objets réels. Les labels des objets de MARTINE sont des données dérivées, publiées sous sa
+  licence CC BY 4.0, avec attribution. Ceux des deux objets de Bonn suivent les conditions de leurs auteurs (recherche et
+  enseignement).
 - Chaque membre garde un cache local sous `MATERIALS_SEG_DATA`, rempli à la demande par le code et vidable sans
   risque. Sur le cluster, le téléchargement se fait sur le nœud de connexion.
 - Résolutions : d8 et d4, d2 sur quelques objets et scènes, pas de d1.
@@ -371,9 +372,10 @@ Rien de ce qui suit n'est acté. Un point tranché passe dans le texte du socle 
   blanches, avec quelques parties vertes, jaunes et noires (`docs/annotation.md`). Chacun des deux pièges a donc un
   objet réel. Les objets retenus le 2026-12-12 d'après les vignettes du site sont téléchargés et annotés. Labels en
   version 1 au 2026-12-16 : `moka_pot` (aluminium, plastique noir, laiton), `plate` (une seule céramique émaillée sous
-  un décor multicolore), `straw_hat` (tressage et ruban de tissu) et `sneakers` (16 matières). Trois objets
-  labellisés ont donc plusieurs matériaux. Versions et statuts : `docs/donnees-partagees.md`. Les autres objets restent
-  à regarder.
+  un décor multicolore), `straw_hat` (tressage et ruban de tissu) et `sneakers`. Au 2026-12-26, `moka_pot` et `sneakers`
+  (14 matières) sont refaits avec leurs zones incertaines, relus et validés. S'y ajoutent `minotaur` et `buddha`, trois matières chacun,
+  pris dans un autre jeu (Bonn, `docs/autres-jeux.md`). Cinq objets labellisés ont donc plusieurs matériaux. Versions et statuts :
+  `docs/donnees-partagees.md`. Les autres objets restent à regarder.
 - **Q13. Peut-on utiliser un segmenteur d'images pré-entraîné pour découper une photo en régions ?** Question
   reformulée le 2026-12-12. L'usage de l'albédo est permis. La question porte sur l'emploi d'un modèle
   pré-entraîné. Un segmenteur d'images comme SAM 2 (Meta) découpe une photo en régions, sans savoir de quel

@@ -18,7 +18,7 @@ import time
 import numpy as np
 from PIL import Image
 
-from . import commun, evaluation, geometrie, labels, zones
+from . import cloture, commun, evaluation, geometrie, labels, zones
 
 COULEURS = np.array([
     [0, 0, 0], [230, 25, 75], [60, 180, 75], [255, 225, 25], [0, 130, 200], [245, 130, 48], [145, 30, 180],
@@ -134,12 +134,13 @@ def faces_annotateur(jeu, objet, annotateur):
     return np.load(dossier(jeu, objet, annotateur) / "materiau_faces.npy")
 
 
-def finaliser(jeu, objet, annotateur, tiers, relecteur=None, version=1):
+def finaliser(jeu, objet, annotateur, tiers, relecteur=None, version=1, complement=None):
     """Écrit la vérité publiable de l'objet à partir des étiquettes par face d'un annotateur.
 
     Une annotation à zones (`zones.py`) ajoute `zone_faces.npy`, `zone_pcd.npy`, une carte `zone.png` par vue, les paires
     et la fiche. Ses zones incertaines valent 255 dans les cartes notées, comme les pixels sans maillage. Elle doit avoir
-    été validée par un relecteur (`relecture.py`) : une proposition non relue ne remplace jamais la vérité.
+    été validée par un relecteur (`relecture.py`) : une proposition non relue ne remplace jamais la vérité. `complement` :
+    ce que le relecteur a répondu après sa validation (`cloture.py`).
     """
     base = dossier(jeu, objet, annotateur)
     contenu = materiaux(jeu, objet, annotateur)
@@ -153,6 +154,10 @@ def finaliser(jeu, objet, annotateur, tiers, relecteur=None, version=1):
         if (base / "journal.jsonl").exists() and relecture.validation_en_vigueur(base) != contenu.get("validation"):
             raise ValueError(f"« {annotateur} » a changé depuis sa dernière validation : la rouvrir et la valider de nouveau")
         zones.verifier(contenu)
+        paires = zones.lire_paires(base / "paires.json")["paires"] if (base / "paires.json").exists() else []
+        if complement:
+            contenu, paires = cloture.completer(contenu, paires, complement)
+        contenu["zones"], paires = cloture.sans_notes(contenu["zones"]), cloture.sans_notes(paires)
         zone_faces = np.load(base / "zone_faces.npy")
         inconnues = set(np.unique(zone_faces).tolist()) - {0} - {z["id"] for z in contenu["zones"]}
         if inconnues:
@@ -170,13 +175,17 @@ def finaliser(jeu, objet, annotateur, tiers, relecteur=None, version=1):
             ancien.unlink()
     if a_zones:
         np.save(verite / "zone_faces.npy", zone_faces)
-        for nom in ("paires.json", "fiche.md"):
-            if (base / nom).exists():
-                (verite / nom).write_bytes((base / nom).read_bytes())
+        if paires:
+            (verite / "paires.json").write_text(json.dumps({"format": 1, "paires": paires}, indent=1, ensure_ascii=False),
+                                                encoding="utf-8")
     gt_pcd = commun.racine() / jeu / objet / "gt" / "gt_pcd.npy"
     controles = {}
     for tier in tiers:
         obj = geometrie.charger(jeu, objet, tier)
+        if tier == tiers[0] and a_zones and (base / "fiche.md").exists():
+            texte = cloture.fiche((base / "fiche.md").read_text(encoding="utf-8"), contenu, paires, zone_faces,
+                                  obj.maillage.area_faces, version)
+            (verite / "fiche.md").write_text(texte, encoding="utf-8")
         if tier == tiers[0] and gt_pcd.exists():
             if a_zones:
                 zone_pcd = labels.reporter_points(obj.maillage, zone_faces, np.load(gt_pcd))

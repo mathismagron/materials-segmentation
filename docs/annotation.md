@@ -47,8 +47,8 @@ Choix d'un membre du groupe, le 2026-12-26 : **une matière reste la même quell
 sale, rayée, usée ou ternie.** Une salissure ou une rayure prend donc la matière qu'elle couvre, sans zone à part.
 
 La règle ne vaut que pour l'état d'une même matière. Une couche posée sur une autre matière, comme une peinture sur du métal, reste
-une matière à part, et le métal mis à nu par l'usure en est une autre. C'est l'interprétation de l'annotateur, à confirmer sur
-`minotaur`. Quand on ne sait pas si une trace est une salissure ou une autre matière (colle, mastic), la zone est incertaine.
+une matière à part, et le métal mis à nu par l'usure en est une autre. C'était l'interprétation de l'annotateur. Le relecteur l'a suivie en
+validant `minotaur`, où la couche verte et le bronze nu font deux matières. Quand on ne sait pas si une trace est une salissure ou une autre matière (colle, mastic), la zone est incertaine.
 
 ### Format
 
@@ -117,11 +117,18 @@ La page s'ouvre dans le navigateur, avec trois onglets. L'aide (`?`) redonne tou
 - « Valider l'objet » écrit l'annotation relue dans ce même dossier, avec qui a décidé quoi (`decide_par` par zone, `auteur`
   par paire, `modifiees_faces.npy` pour les faces repeintes). Rien n'est publié.
 - La vérité ne change qu'ensuite, par `python -m donnees finaliser <objet> <proposition>_relu_<relecteur>`. Cette commande
-  refuse une proposition que personne n'a validée.
+  refuse une proposition que personne n'a validée. Elle réécrit aussi la fiche : l'état final et les réponses du relecteur d'abord, la
+  fiche de la proposition ensuite.
+- Avant de finaliser, croiser les réponses aux paires avec la carte. Une paire « même matière » entre deux zones sûres de matières
+  différentes est une contradiction : on repose la question, on ne tranche pas à la place du relecteur.
+- Une réponse donnée après la validation, par message par exemple, ne modifie pas la relecture. Elle va dans un fichier de
+  `donnees/donnees/complements/`, appliqué par `finaliser --complement` (`cloture.py`). Il ne peut changer ni le statut ni la matière d'une
+  zone : cela demande une relecture.
 - Un seul atelier peut écrire dans une relecture. Le lancer deux fois rouvre le premier.
 - Les gestes désignent les zones et les paires par leur numéro. Une proposition refaite sous le même nom est donc refusée si une
   relecture a commencé : lui donner un autre nom.
-- Le journal porte le nom du relecteur, ses horaires et ses commentaires. Il reste local et n'entre jamais dans l'archive publiée.
+- Le journal porte le nom du relecteur, ses horaires et ses commentaires. Il reste local et n'entre jamais dans l'archive publiée. Le reste
+  du dossier de la relecture non plus, depuis le 2026-12-26 : la vérité finale en reprend tout, sauf les commentaires.
 - Première ouverture d'un objet : une à deux minutes de préparation, gardées sous `MATERIALS_SEG_DATA/.donnees/cache/`.
   La découpe de la surface ne dépend que du maillage : une relecture commencée en d8 se reprend en d4.
 
@@ -168,53 +175,62 @@ Essai des outils de bout en bout le 2026-12-26, sur cet objet, dans une copie à
 peinture, coupure du serveur, reprise, validation), `finaliser` en d8 (1 min 34 s), puis `notation.noter` sur six poses. Une
 sortie constante obtient 0 d'ARI et 0,5 aux paires.
 
-### `minotaur` (Bonn), proposition du 2026-12-26
+### `minotaur` (Bonn), version 1 du 2026-12-26
 
 Une statuette de 10 cm, hors de MARTINE (`docs/autres-jeux.md`). Dossier `bonn2011/minotaur/verite/annotation/claude/`, refait par
-`python -m donnees.proposition_minotaur`. **À relire, pas encore une vérité.**
+`python -m donnees.proposition_minotaur`.
 
-```
-uv run python -m donnees relire minotaur --jeu bonn2011
-```
+**Relu et validé par xelema le 2026-12-26**, sans rien repeindre, puis finalisé en d8 (`finaliser minotaur claude_relu_xelema --jeu bonn2011`).
+Les poils, la marche brune et le dos du cou sont confirmés comme la même couche. Les 11 zones incertaines le restent : 16 % de la surface, 11 % des
+pixels. Sur 37 paires, 27 sont notées. Aucune ne contredit la carte.
 
 - Trois matières sûres : la couche verte qui recouvre le métal, le bronze mis à nu par l'usure, le marbre du socle. 17 zones, dont 11
   incertaines qui font 16 % de la surface, surtout l'intérieur creux de la tête. 37 paires.
 - La limite entre le bronze et la couche est une usure en dégradé : elle est tracée par la couleur du reflet et celle du fond, et
   devient une zone incertaine là où les mesures hésitent.
 - Deux annotateurs indépendants (des agents) s'accordent sur 99,8 % de la surface que chacun juge sûre, si l'on compte le métal cuivré et
-  le métal jaune comme un seul. L'un des deux les sépare : c'est la question principale à trancher.
+  le métal jaune comme un seul. L'un des deux les sépare. Le relecteur laisse le métal jaune incertain, donc hors de la note.
 - Trois autres agents ont cherché les erreurs, sur les photos, dans les textes et dans le code.
 - Intérêt pour P1 : une même couche du vert vif au noir, une même pierre blanche, noire et brune, et le reflet du bronze dans le
   marbre. Mais la couleur y suit en partie la matière.
 
-### `buddha` (Bonn), proposition du 2026-12-26
+### `buddha` (Bonn), version 1 du 2026-12-26
 
 Une statuette de 13 cm en bois peint et doré. Dossier `bonn2011/buddha/verite/annotation/claude/`, refait par
-`python -m donnees.proposition_buddha`. **À relire, pas encore une vérité.**
+`python -m donnees.proposition_buddha`.
 
-```
-uv run python -m donnees relire buddha --jeu bonn2011
-```
+**Relu et validé par xelema le 2026-12-26**, sans rien repeindre, puis finalisé en d8 (`finaliser buddha claude_relu_xelema --jeu bonn2011`).
+Tous les rouges sont confirmés comme une seule peinture, et l'éclat du crâne comme du bois. Les 5 zones incertaines le restent : 7 % de la surface,
+5 % des pixels. Sur 29 paires, 24 sont notées. Aucune ne contredit la carte.
 
 - Trois matières sûres : la dorure, la peinture rouge, et le bois dans un éclat de 5 mm. 10 zones, dont 5 incertaines qui font 7 % de la
   surface, surtout là où l'or s'écaille plus finement que les photos. 29 paires.
-- Point supposé, à trancher : tous les rouges sont une seule peinture. Le rouge brillant du genou et de l'arrière de la tête est un peu
+- Point supposé, puis confirmé par le relecteur : tous les rouges sont une seule peinture. Le rouge brillant du genou et de l'arrière de la tête est un peu
   moins bleu que celui du visage.
 - Deux annotateurs s'accordent à 99,4 % là où les deux sont sûrs. Deux autres agents ont cherché les erreurs.
 - Intérêt pour P1 : une même peinture, mate et brillante. Mais l'or et le rouge se séparent très bien par la couleur seule.
 
-### `sneakers`, proposition du 2026-12-26
+### `sneakers`, version 2 du 2026-12-26
 
 Repartie de zéro, en d4 et avec le scan. Dossier `annotation/claude/`, refait par `python -m donnees.proposition_sneakers` à partir de
-`donnees/donnees/dessins/sneakers.json`. **À relire, pas encore une vérité.** La vérité publiée reste l'ancienne (18 matières), dont il ne faut
-pas se servir pour juger une méthode.
+`donnees/donnees/dessins/sneakers.json`. Elle remplace la version 1, dont il ne faut pas se servir pour juger une méthode et qui reste à
+l'étiquette `labels-v5`.
+
+**Relu et validé par xelema le 2026-12-26**, sans rien repeindre, puis finalisé en d4 :
 
 ```
-uv run python -m donnees relire sneakers --tier d4
+uv run python -m donnees finaliser sneakers claude_relu_xelema --tiers d4 --version 2 --complement donnees/complements/sneakers.json
 ```
 
-- 14 matières proposées au lieu de 18. 31 zones, dont 14 incertaines qui font 7 % de la surface, 49 paires et 20 questions. Une zone sûre sur
-  trois environ garde une question : sa limite est sûre, sa matière est à confirmer.
+- **89,7 % de la surface compte dans la note, en 14 matières.** 15 zones incertaines font le reste. Sur 49 paires, 35 sont notées.
+- Un seul statut change : **les panneaux jaunes des flancs (3,5 % de la surface) passent en incertain**. Le relecteur y voit sans doute le tissu de la
+  pointe, mais peut-être sous une couche de peinture. C'est dommage pour P1, car c'était le même tissu en deux couleurs. Il reste la maille de
+  doublure, noire au col et jaune à la languette, que le relecteur confirme.
+- **Une contradiction, reposée au relecteur.** La paire 40 disait « même matière » pour le col noir et la semelle intérieure, que la carte sépare. Il
+  répond « je ne sais pas ». La carte garde donc deux matières, la paire sort de la note, et une quatrième variante les réunit
+  (`doublures_et_semelle`, `donnees/donnees/complements/sneakers.json`).
+- La proposition avait 14 matières au lieu de 18 dans la version 1, 31 zones, dont 14 incertaines qui faisaient 7 % de la surface, 49 paires et 20
+  questions.
 - Trois annotateurs indépendants (des agents) ont dessiné les pièces dans 9 ou 10 poses. Deux dessins coïncident sur 93 % de ce qu'ils couvrent
   tous les deux. Les limites se calent ensuite sur les ruptures de couleur et de relief.
 - **Coque du talon, crochet et renfort du premier œillet : une seule matière.** Décision de xelema, le 2026-12-26. Les mesures ne le
@@ -231,10 +247,10 @@ uv run python -m donnees relire sneakers --tier d4
   regardé à part, et mis hors de la note quand on n'y voit rien.
 - Trois mesures aident là où l'œil hésite : la hauteur de la marche au bord de chaque pièce (`contours.marche`), le relief fin
   (`relief.py`) et le reflet selon l'angle (`photometrie.py`). Elles ne disent pas si le film et le plastique blanc sont un seul plastique.
-- **Trois variantes fixées avant toute note** : `talon_et_pointe` (les deux tissus blancs n'en font qu'un), `tissus_reunis` (tous les tissus ne font
-  qu'une matière) et `plastiques_reunis` (film et plastique blanc ensemble).
-- Intérêt pour P1 : c'est l'objet où la couleur aide le moins. Le même tissu y est blanc et jaune, la même maille noire et jaune, et au
-  moins sept matières différentes y sont blanches.
+- **Quatre variantes fixées avant toute note** : `talon_et_pointe` (les deux tissus blancs n'en font qu'un), `tissus_reunis` (tous les tissus ne font
+  qu'une matière), `plastiques_reunis` (film et plastique blanc ensemble) et `doublures_et_semelle` (les deux tissus noirs ensemble).
+- Intérêt pour P1 : c'est l'objet où la couleur aide le moins. La même maille y est noire et jaune, et au moins sept matières différentes y
+  sont blanches.
 
 ## But
 
