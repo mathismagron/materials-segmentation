@@ -24,6 +24,9 @@ def fait_le_tour(n, part):
     return random.Random(f"part tour {n}").random() < part
 
 
+REMEDE = "strate+debruit"  # contre le grain (E085) : tirages mieux répartis et lumière indirecte filtrée, +20 % de temps de carte
+
+
 def _ouvrier(entree, sortie, racine, part_tour=0.0, loi="v1"):
     import traceback
 
@@ -42,7 +45,7 @@ def _ouvrier(entree, sortie, racine, part_tour=0.0, loi="v1"):
             sortie.put((n, None, traceback.format_exc()[-700:], time.time() - t))
 
 
-def exemple(sc, desc, prise, ref, vues, spp, graine, remede=""):
+def exemple(sc, desc, prise, ref, vues, spp, graine, remede=REMEDE):
     """Une lecture au format des scènes tracées (`labo.trace.extraire.exemple`), et le lot de mesures."""
     from affinite_contexte.modele import rasteriser
     from labo.mesures2 import mesures2
@@ -144,7 +147,7 @@ def principal(a):
                 continue
             gpu += time.time() - t
             bons += 1
-            j.write(json.dumps({"n": n, **recette(desc, commit), "source": desc["source"], "licence": desc["licence"], "K": len(desc["mats"]), "vues": V, "pas": round(desc["pas"], 3), "refs": lus,
+            j.write(json.dumps({"n": n, **recette(desc, commit), "remede": a.remede, "source": desc["source"], "licence": desc["licence"], "K": len(desc["mats"]), "vues": V, "pas": round(desc["pas"], 3), "refs": lus,
                                 "mats": [{c: m.get(c) for c in ("nom", "sorte", "substance", "tuileA", "tuileB", "finitions")} for m in desc["mats"]], "couleurs": desc["couleurs"], "leds": len(desc["I0"])},
                                ensure_ascii=False) + "\n")
             j.flush()
@@ -169,5 +172,5 @@ if __name__ == "__main__":
     p.add_argument("--brut", type=int, default=0)
     p.add_argument("--part_tour", type=float, default=0.0, help="part des scènes dont les caméras font le tour : les poses de référence s'y répartissent, chacune aidée de ses voisines")
     p.add_argument("--loi", default="v2", choices=["v1", "v2"], help="v1 : la loi d'E083, refaite à l'identique. v2 : vraies pièces et états dans une même pièce")
-    p.add_argument("--remede", default="", help="contre le grain, voir `mesurer.mesurer`")
+    p.add_argument("--remede", default=REMEDE, help="contre le grain, voir `mesurer.mesurer`. Vide : aucun")
     principal(p.parse_args())

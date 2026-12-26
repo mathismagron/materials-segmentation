@@ -1,5 +1,7 @@
 """Le filtre de la lumière indirecte enlève le grain, garde la trame de l'albédo et ne mélange pas deux matières."""
 
+import inspect
+
 import numpy as np
 import pytest
 import torch
@@ -33,6 +35,13 @@ def test_sans_grain_rien_ne_change():
     place, P, N, mat, albedo, vrai = scene()
     x = debruit.indirect(vrai.clone(), vrai.clone(), albedo, place, (48, 48), P, N, mat, 1.0)
     assert torch.allclose(x, vrai, rtol=1e-4)
+
+
+def test_la_production_prend_le_remede():
+    """Sans option, `produire` et `refaire` passent le même remède à `mesurer`."""
+    from labo.sim2 import produire
+
+    assert produire.REMEDE == "strate+debruit" == inspect.signature(produire.exemple).parameters["remede"].default
 
 
 def _traceur():
