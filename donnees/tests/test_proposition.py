@@ -64,3 +64,6 @@ def test_remplir():
     assert zones[0]["raison"].endswith("@R:or@")
     with pytest.raises(ValueError, match="pas mesurés"):
         proposition.remplir("@R:bois@", {})
+    assert proposition.remplir("marche de @H:a/b_c@, 3 % (@P:a@)", {"H:a/b_c": "0,2 mm", "P:a": "5"}) == "marche de 0,2 mm, 3 % (5)"
+    with pytest.raises(ValueError, match="pas mesurés"):
+        proposition.remplir("marche de @H:a/b@", {})

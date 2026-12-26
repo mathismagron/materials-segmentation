@@ -13,6 +13,9 @@ import numpy as np
 from . import annotation, commun, zones
 
 
+CITATION = re.compile(r"@([^@\s]+)@")
+
+
 def vue(pose, note, led=None, vue=None):
     """Une photo à montrer pour une question : sa pose, ce qu'il faut y voir, et la lampe ou la vue (`mediane`...)."""
     contenu = {"pose": pose, "note": note}
@@ -39,10 +42,10 @@ def remplir(texte, valeurs):
         return [remplir(v, valeurs) for v in texte]
     if not isinstance(texte, str):
         return texte
-    manquantes = [c for c in re.findall(r"@([A-Z][\w:]*)@", texte) if c not in valeurs]
+    manquantes = [c for c in CITATION.findall(texte) if c not in valeurs]
     if manquantes:
         raise ValueError(f"chiffres cités mais pas mesurés : {manquantes}")
-    return re.sub(r"@([A-Z][\w:]*)@", lambda m: valeurs[m[1]], texte)
+    return CITATION.sub(lambda m: valeurs[m[1]], texte)
 
 
 def nombre(x, chiffres=2):
