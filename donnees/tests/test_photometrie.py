@@ -75,6 +75,17 @@ def test_un_mur_mat_rend_la_meme_reflectance_partout(tmp_path, monkeypatch):
     simple, n_simple = photometrie.mesurer("essai", "mur", processus=1)
     assert (surface.dossier / "ombres.npz").exists()
     assert np.isclose(np.nanmedian(simple[..., 1]), 2 * BLANC, atol=0.02) and abs(n_simple.sum() / nombre.sum() - 1) < 0.05
+    # Le maillage change, pas le nombre de cellules ni les photos : ni la mesure ni les ombres ne doivent resservir.
+    avant = photometrie.marque(surface)
+    with np.load(surface.dossier / "ombres.npz") as z:
+        ombres = str(z["marque"])
+    maillage.apply_translation([0.5, 0, 0])
+    maillage.export(base / "m.ply")
+    neuve = cellules.ouvrir("essai", "mur")
+    photometrie.preparer_ombres(neuve)
+    with np.load(neuve.dossier / "ombres.npz") as z:
+        assert str(z["marque"]) != ombres and np.isclose(z["sommets"][:, 0].min(), maillage.bounds[0, 0], atol=0.1)
+    assert photometrie.marque(neuve) != avant
 
 
 def test_simplifier_garde_la_forme():

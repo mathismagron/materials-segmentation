@@ -68,3 +68,14 @@ def test_dessins():
     c = contours.carte(masque, formes, ["a", "b"])
     assert c[20, 2] == 0 and c[20, 10] == 1 and c[20, 24] == 2 and c[20, 30] == 1 and c[20, 36] == 2
     assert contours.unanimes([[1, 1, 2, 0, 0], [1, 2, 0, 0, 3], [1, 1, 2, 3, 0]]).tolist() == [1, 0, 2, 0, 0]
+
+
+def test_un_trait_presque_constant_ne_fait_pas_la_limite(tmp_path, monkeypatch):
+    """Un trait bloqué à son plancher, sauf un écart infime, ne doit pas l'emporter sur un vrai bord de couleur."""
+    s = plaque(tmp_path, monkeypatch, lambda x, y: 0 * x)
+    x = s.position[:, 0]
+    vrai = np.where(x > 20, 2, 1)
+    graines = np.where(x < 14, 1, np.where(x > 26, 2, 0))
+    plancher = np.where((x > 22) & (x < 23), 1.000001, 1.0)
+    traits = np.stack([(vrai == 2) + np.random.default_rng(0).normal(0, 0.02, len(s)), plancher], 1)
+    assert (contours.ajuster(s, contours.voisines(s), graines, traits) != vrai).mean() < 0.01

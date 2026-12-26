@@ -4,8 +4,9 @@
 
 Les couleurs vues par toutes les autres poses sont posées sur la surface, puis projetées dans la pose à recaler. Le décalage
 (colonne, ligne) qui les fait le mieux coïncider avec la photo corrige le centre optique `K` de cette pose. Trois passages
-suffisent : les couleurs deviennent plus nettes à chaque fois. Seul `objet.json` change, avec les masques si ce sont des
-silhouettes du maillage. Le décalage appliqué est gardé dans chaque pose (`recalage`, en pixels) et la calibration d'origine dans
+suffisent : les couleurs deviennent plus nettes à chaque fois. Une pose reste telle quelle si sa photo a trop peu de détails pour
+trancher (objet de couleur unie), ou si le décalage trouvé dépasse `PORTEE`. Seul `objet.json` change, avec les masques si on le
+demande (`--silhouettes`, quand ce sont des silhouettes du maillage). Les masques d'origine sont alors copiés à côté. Le décalage appliqué est gardé dans chaque pose (`recalage`, en pixels) et la calibration d'origine dans
 `objet_origine.json`.
 """
 
@@ -20,6 +21,7 @@ from scipy import ndimage
 from . import annotation, cellules, commun, geometrie
 
 PORTEE = 4  # décalage le plus grand cherché, en pixels
+RESSEMBLANCE = 0.25  # corrélation minimale entre la photo et les couleurs des autres poses pour croire au décalage
 
 
 def traits(image, masque):
@@ -39,7 +41,10 @@ def sans_reflets(obj, k, zone, lampes=12):
 
 
 def decalage(photo, rendu, valide, portee=PORTEE):
-    """Décalage (colonne, ligne) de la photo par rapport au rendu, au dixième de pixel, et gain de ressemblance."""
+    """Décalage (colonne, ligne) de la photo par rapport au rendu, au dixième de pixel, et gain de ressemblance.
+
+    Zéro si la photo ne ressemble pas assez au rendu, ou si le meilleur décalage est au bord de la portée.
+    """
     dedans = ndimage.binary_erosion(valide, iterations=portee + 1)
     v, u = np.nonzero(dedans)
     if len(v) < 500:
@@ -54,6 +59,8 @@ def decalage(photo, rendu, valide, portee=PORTEE):
             for j in range(-portee, portee + 1):
                 note[i + portee, j + portee] += (r * b[v + i, u + j]).mean() / force
     i, j = np.unravel_index(note.argmax(), note.shape)
+    if note[i, j] / len(gradients) < RESSEMBLANCE or 0 in (i, j) or 2 * portee in (i, j):
+        return np.zeros(2), 0.0
     sommet = [float(j), float(i)]
     for axe, (p, ligne) in enumerate(((j, note[i]), (i, note[:, j]))):  # sommet de la parabole qui passe par trois points
         if 0 < p < len(ligne) - 1:
@@ -91,12 +98,12 @@ def _passage(surface, images):
     return sortie
 
 
-def recaler(jeu, objet, passages=3, silhouettes=True):
+def recaler(jeu, objet, passages=3, silhouettes=False):
     """Corrige `objet.json`. Rend le décalage total de chaque pose et la ressemblance gagnée à chaque passage."""
     base = commun.racine() / jeu / objet
-    if not (base / "objet_origine.json").exists():
+    contenu = json.loads((base / "objet.json").read_text(encoding="utf-8"))
+    if not any("recalage" in pose for pose in contenu["poses"]):  # calibration d'origine, ou objet téléchargé de nouveau
         shutil.copy2(base / "objet.json", base / "objet_origine.json")
-    contenu = json.loads((base / "objet.json").read_text())
     images, gains = None, []
     for _ in range(passages):
         surface = cellules.ouvrir(jeu, objet)
@@ -108,19 +115,26 @@ def recaler(jeu, objet, passages=3, silhouettes=True):
         resultats = _passage(surface, [images[k][surface.zone(k)] for k in range(obj.n_poses)])
         gains.append(float(np.mean([g for _, g in resultats])))
         for pose, (d, _) in zip(contenu["poses"], resultats, strict=True):
+            if np.abs(np.add(pose.get("recalage", [0, 0]), d)).max() > PORTEE:
+                continue
             pose["K"][0][2] += float(d[0])
             pose["K"][1][2] += float(d[1])
             pose["recalage"] = [round(a + float(b), 2) for a, b in zip(pose.get("recalage", [0, 0]), d, strict=True)]
-        commun.remplacer(base / "objet.json", lambda f: f.write(json.dumps(contenu).encode()))
+        commun.remplacer(base / "objet.json", lambda f: f.write(json.dumps(contenu, ensure_ascii=False).encode("utf-8")))
         if silhouettes:
             refaire_masques(geometrie.charger(jeu, objet, "d8"), base)
         if max(np.abs(d).max() for d, _ in resultats) < 0.15:
             break
-    return [pose["recalage"] for pose in contenu["poses"]], gains
+    return [pose.get("recalage", [0.0, 0.0]) for pose in contenu["poses"]], gains
 
 
 def refaire_masques(obj, base):
+    """Remplace chaque masque par la silhouette du maillage. Le premier est gardé à côté, sous `masques_origine/`."""
     for k, pose in enumerate(obj.contenu["poses"]):
+        copie = base / "masques_origine" / pose["masque"]
+        if not copie.exists():
+            copie.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(base / pose["masque"], copie)
         v, u = np.mgrid[:obj.masque(k).shape[0], :obj.masque(k).shape[1]]
         faces = obj.lancer(k, v.ravel(), u.ravel())
         Image.fromarray((faces.reshape(v.shape) >= 0).astype(np.uint8) * 255).save(base / pose["masque"])
@@ -130,10 +144,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("objet")
     parser.add_argument("--jeu", default="bonn2011")
+    parser.add_argument("--silhouettes", action="store_true", help="refait aussi les masques, si ce sont des silhouettes du maillage")
     args = parser.parse_args()
     if any(annotation.dossier_verite(args.jeu, args.objet).glob("d*/pose_*")):
         raise SystemExit("cet objet a déjà une vérité par vue : la refaire (finaliser) après le recalage")
-    decalages, gains = recaler(args.jeu, args.objet)
+    decalages, gains = recaler(args.jeu, args.objet, silhouettes=args.silhouettes)
     for k, d in enumerate(decalages):
         print(f"pose {k:2} : {d[0]:+.2f} colonne, {d[1]:+.2f} ligne")
     print("ressemblance gagnée à chaque passage :", [round(g, 3) for g in gains])

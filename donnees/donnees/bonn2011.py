@@ -258,14 +258,20 @@ def preparer(objet, n_vues=15, n_flashs=28, plan=False, fils=4):
         return choix
     if not (base / "maillage.ply").exists():
         mesh.export(base / "maillage.ply")
+    ancien = json.loads((base / "objet.json").read_text(encoding="utf-8"))["poses"] if (base / "objet.json").exists() else []
+    recalees = {p["masque"]: p for p in ancien if "recalage" in p}  # une vue déjà recalée garde sa calibration et son masque
     poses, taches = [], []
     for k in vues:
         masque, cadre, K = decrire(mesh, cams[k])
         (base / "masques").mkdir(exist_ok=True)
-        Image.fromarray(masque.astype(np.uint8) * 255).save(base / "masques" / f"vue_{k:03d}.png")
+        nom_masque = f"masques/vue_{k:03d}.png"
+        if nom_masque not in recalees:
+            Image.fromarray(masque.astype(np.uint8) * 255).save(base / nom_masque)
         noms = [f"images/vue_{k:03d}/flash_{f:03d}.exr" for f in choix[k]]
         poses.append({"K": K.tolist(), "R": cams[k]["R"].tolist(), "C": cams[k]["C"].tolist(), "images": noms,
-                      "masque": f"masques/vue_{k:03d}.png", "lumieres": [cams[f]["flash"].tolist() for f in choix[k]]})
+                      "masque": nom_masque, "lumieres": [cams[f]["flash"].tolist() for f in choix[k]]})
+        if nom_masque in recalees:
+            poses[-1] |= {c: recalees[nom_masque][c] for c in ("K", "recalage")}
         taches += [(k, f, base / nom, cadre) for f, nom in zip(choix[k], noms, strict=True) if not (base / nom).exists()]
     debut, faits = time.time(), []
 

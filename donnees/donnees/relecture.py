@@ -172,7 +172,9 @@ class Relecture:
             z.clear()
             z.update(copy.deepcopy(origine), statut=geste["statut"], decide_par=geste["auteur"], decide_le=geste["date"])
             if geste["statut"] == "sur":
-                z["matiere"], z["finition"] = self._matiere(geste["matiere"]), geste.get("finition")
+                # « La même matière » garde la finition proposée : la perdre effacerait la zone de la variante des finitions.
+                gardee = origine.get("finition") if geste["matiere"] == origine.get("matiere") else None
+                z["matiere"], z["finition"] = self._matiere(geste["matiere"]), geste.get("finition") or gardee
             elif origine["statut"] == "sur" or not origine.get("raison"):
                 self._douter(z, geste.get("commentaire"))
             if geste.get("commentaire"):

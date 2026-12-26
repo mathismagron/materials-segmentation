@@ -25,7 +25,7 @@ import numpy as np
 
 from . import cellules, commun, geometrie
 
-VERSION = 2
+VERSION = 3
 FACES_MAX = 3_000_000  # au-delà, les ombres se calculent sur un maillage simplifié : l'original demande plusieurs Go par processus
 ANGLES = np.array([0.0, 3, 6, 10, 15, 22, 32, 50, 90])
 COS_MIN = 0.15
@@ -78,6 +78,11 @@ def simplifier(sommets, faces, cote):
     return sommets[premier].astype(np.float32), reunies.astype(np.int32)
 
 
+def geometrie_actuelle(surface):
+    """Empreinte des caméras, du maillage et des masques qui ont servi à découper la surface."""
+    return json.loads((surface.dossier / "pret.json").read_text())["empreinte"]
+
+
 def ombres(surface):
     """Lanceur de rayons pour les ombres, et distance à laisser au départ d'un rayon."""
     import trimesh
@@ -94,8 +99,13 @@ def ombres(surface):
 def preparer_ombres(surface):
     """Écrit le maillage simplifié d'un grand objet, une seule fois. Le cube grandit jusqu'à passer sous `FACES_MAX`."""
     fichier = surface.dossier / "ombres.npz"
-    if surface.n_faces <= FACES_MAX or fichier.exists():
+    if surface.n_faces <= FACES_MAX:
         return
+    actuelle = geometrie_actuelle(surface)
+    if fichier.exists():
+        with np.load(fichier) as z:
+            if "marque" in z.files and str(z["marque"]) == actuelle:
+                return
     maillage = surface.obj.maillage
     cote = 2 * surface.taille
     while True:
@@ -103,7 +113,7 @@ def preparer_ombres(surface):
         if len(faces) <= FACES_MAX:
             break
         cote *= 1.4
-    commun.remplacer(fichier, lambda f: np.savez(f, sommets=sommets, faces=faces, cote=cote))
+    commun.remplacer(fichier, lambda f: np.savez(f, sommets=sommets, faces=faces, cote=cote, marque=actuelle))
 
 
 def normales_lissees(surface, voisins=16):
@@ -173,7 +183,7 @@ def marque(surface):
     obj = surface.obj
     images = commun.empreinte(p for k in range(obj.n_poses) for p in obj.fichiers_images(k) if p.exists())
     lumieres = commun.empreinte(p for p in fichiers_lampes(obj) if p.exists())
-    return f"{VERSION}_{cellules.VERSION}_{len(surface)}_{ANGLES.tolist()}_{COS_MIN}_{images}_{lumieres}"
+    return f"{VERSION}_{cellules.VERSION}_{len(surface)}_{ANGLES.tolist()}_{COS_MIN}_{images}_{lumieres}_{geometrie_actuelle(surface)}"
 
 
 def mesurer(jeu, objet, tier="d8", processus=2):

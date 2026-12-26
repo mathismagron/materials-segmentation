@@ -40,6 +40,9 @@ def rugosite(position, normale, rayon, taille, bloc=100_000):
     """Écart type au plan local dans `rayon`, et sens privilégié du relief. NaN si trop peu de voisines."""
     from scipy.spatial import cKDTree
 
+    etendue = float(np.ptp(position, axis=0).max())
+    if rayon > etendue / 2:
+        raise ValueError(f"rayon {rayon:g} trop grand pour un objet de {etendue:.3g} : donner des rayons dans l'unité du maillage")
     attendues = np.pi * rayon**2 / taille**2
     hasard = np.random.default_rng(0)
     choix = np.arange(len(position)) if attendues <= VOISINS else hasard.permutation(len(position))[: int(len(position) * VOISINS / attendues)]
@@ -92,8 +95,9 @@ def main():
     parser.add_argument("objet")
     parser.add_argument("--jeu", default="martine")
     parser.add_argument("--tier", default="d8")
+    parser.add_argument("--rayons", type=float, nargs="+", default=[1.0, 2.5], help="dans l'unité du maillage")
     args = parser.parse_args()
-    for nom, v in mesurer(args.jeu, args.objet, args.tier).items():
+    for nom, v in mesurer(args.jeu, args.objet, args.tier, tuple(args.rayons)).items():
         print(f"{nom:14} centiles 5, 50, 95 : {np.nanpercentile(v, [5, 50, 95]).round(4)}")
 
 

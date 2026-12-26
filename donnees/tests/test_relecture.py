@@ -335,3 +335,12 @@ def test_rien_de_prive_dans_l_archive(boite):
 
 def test_nom_du_relecteur():
     assert [nom_simple(n) for n in ("Élodie Martin", "xelema", "Iñigo", "李")] == ["elodie-martin", "xelema", "inigo", ""]
+
+
+def test_la_meme_matiere_garde_sa_finition(boite):
+    r = relecture.Relecture(JEU, OBJET, "d8", "claude", "moi")
+    polie = next(z for z in r.legende["zones"] if z.get("finition"))
+    r.repondre_doute(polie["id"], "sur", polie["matiere"])
+    assert r.zone_nommee(polie["id"])["finition"] == polie["finition"]
+    r.repondre_doute(polie["id"], "sur", "autre_chose")
+    assert r.zone_nommee(polie["id"])["finition"] is None

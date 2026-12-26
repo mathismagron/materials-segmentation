@@ -1,6 +1,7 @@
 import json
 
 import numpy as np
+import pytest
 import trimesh
 from PIL import Image
 
@@ -42,3 +43,9 @@ def test_lisse_cotes_et_tissu(tmp_path, monkeypatch):
     assert 0.6 < mesures["tissu"]["rugosite_1.5"] / 0.05 < 1.05
     assert mesures["cotes"]["sens_1.5"] > 0.9
     assert mesures["tissu"]["sens_1.5"] < 0.3
+
+
+def test_rayon_plus_grand_que_l_objet():
+    points = np.random.default_rng(0).uniform(0, 0.1, (500, 3)) * [1, 1, 0]
+    with pytest.raises(ValueError, match="trop grand"):
+        relief.rugosite(points, np.tile([0.0, 0, 1], (500, 1)), 1.0, 0.004)

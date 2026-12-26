@@ -187,7 +187,8 @@ async function voirConseil(v) {
 }
 function options(z) {
   const o = (z.reponses || []).map(r => typeof r === "string" ? { texte: "C'est : " + lisible(r), matiere: r } : r);
-  return o.map((r, i) => ({ ...r, statut: "sur", cle: String(i + 1) })).concat([{ texte: "Je laisse incertain", detail: "la zone ne sera pas notée", statut: "incertain", cle: "0" }]);
+  // « La même matière » garde la finition proposée : la perdre effacerait la zone de la variante des finitions.
+  return o.map((r, i) => ({ ...r, finition: r.finition ?? (r.matiere === z.matiere ? z.finition : null), statut: "sur", cle: String(i + 1) })).concat([{ texte: "Je laisse incertain", detail: "la zone ne sera pas notée", statut: "incertain", cle: "0" }]);
 }
 const estProposee = (z, o) => z.statut === "incertain" ? o.statut === "incertain" : o.statut === "sur" && o.matiere === z.matiere && (o.finition || null) === (z.finition || null);
 function panneauDoute() {

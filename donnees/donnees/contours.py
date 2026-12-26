@@ -98,13 +98,21 @@ def coeurs(surface, liens, zone, marge):
 
 
 def rupture(liens, traits):
-    """Écart entre les deux cellules de chaque lien, chaque trait étant ramené à l'écart courant sur l'objet. NaN ignorés."""
+    """Écart entre les deux cellules de chaque lien, chaque trait étant ramené à l'écart courant sur l'objet. NaN ignorés.
+
+    L'écart courant se prend là où le trait varie : bloqué à un plancher sur presque tout l'objet, il serait nul, et la moindre
+    différence l'emporterait sur un vrai bord.
+    """
     a, b = liens
     total = np.zeros(len(a), np.float32)
     for trait in np.asarray(traits, np.float32).T:
         ecart = np.abs(trait[a] - trait[b])
         connu = np.isfinite(ecart)
-        total += np.where(connu, ecart / max(float(np.median(ecart[connu])), 1e-9), 1.0)
+        varie = ecart[connu & (ecart > 0)]
+        if not len(varie):
+            continue
+        courant = float(np.median(varie))
+        total += np.where(connu, ecart / courant, 1.0)
     return total / np.shape(traits)[1]
 
 
