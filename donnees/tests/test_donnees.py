@@ -63,6 +63,7 @@ def test_archive_sans_brut(racine):
     assert paquets.chemin_hub("martine", "rock", "verite") == "martine/rock/verite.tar"
     assert paquets.chemin_hub("verdict-affinite", "v01_corne", "verite") == "verdict-affinite/v01_corne/verite.tar"
     assert paquets.chemin_hub("verdict-affinite", None, "commun") == "verdict-affinite/commun.tar"
+    assert paquets.chemin_hub("bonn2011", "minotaur", "verite") == "bonn2011/minotaur/verite.tar"
 
 
 def test_publier_puis_assurer_puis_vider(racine, faux_hub):
@@ -87,6 +88,28 @@ def test_publier_puis_assurer_puis_vider(racine, faux_hub):
     assert (racine / "synthetic/s01/verite/notes_locales.txt").exists()
     assert not (racine / "synthetic/s01/mvps").exists()
     assert (racine / "synthetic/calibration/lights/anisotropic.json").exists()
+
+
+def test_objet_de_bonn_sans_ses_photos(racine, faux_hub, capsys):
+    """Nos labels et la calibration recalée voyagent, pas les photos ni le maillage des auteurs."""
+    base = racine / "bonn2011/statue"
+    for nom in ("masques/vue_001.png", "images/vue_001/flash_002.exr", "maillage.ply", "verite/materiaux.json",
+                "verite/annotation/claude_relu_alice/materiaux.json", "verite/annotation/claude/fiche.md"):
+        (base / nom).parent.mkdir(parents=True, exist_ok=True)
+        (base / nom).write_text(nom)
+    pose = {"images": ["images/vue_001/flash_002.exr"], "masque": "masques/vue_001.png"}
+    (base / "objet.json").write_text(json.dumps({"source": "https://exemple/Statue", "maillage": "maillage.ply", "poses": [pose]}))
+    for quoi in ("calibration", "verite"):
+        acces.publier("bonn2011", "statue", quoi)
+    acces.assurer("bonn2011", "statue")
+    assert "absents" not in capsys.readouterr().out
+    shutil.rmtree(racine / "bonn2011")
+    acces.assurer("bonn2011", "statue", verite=False)
+    assert not (base / "verite").exists()
+    acces.assurer("bonn2011", "statue")
+    assert sorted(p.relative_to(base).as_posix() for p in base.rglob("*") if p.is_file()) == [
+        "masques/vue_001.png", "objet.json", "verite/annotation/claude/fiche.md", "verite/materiaux.json"]
+    assert "bonn2011 Statue --vues 1 --flashs 1" in capsys.readouterr().out
 
 
 def test_donnees_locales_reconnues(racine, faux_hub):

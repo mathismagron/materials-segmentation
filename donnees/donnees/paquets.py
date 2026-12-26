@@ -8,9 +8,13 @@ import tarfile
 
 from . import commun
 
-EXCLUS = {"brut", "__pycache__", "controle"}
-# Lots de test tenus à part du banc : leur dossier local est aussi leur dossier sur le dépôt.
-LOTS_A_PART = {"verdict-affinite"}
+# Le journal d'une relecture porte le nom du relecteur, ses horaires et ses commentaires : il reste local.
+EXCLUS = {"brut", "__pycache__", "controle", "journal.jsonl", "coups", "atelier_ouvert.json", "verrou", "proposition.json"}
+# Le reste d'une relecture se retrouve dans la vérité finale, sans les notes libres du relecteur (`cloture.sans_notes`).
+RELECTURE = "_relu_"
+# Jeux tenus à part du banc : leur dossier local est aussi leur dossier sur le dépôt.
+BONN = "bonn2011"
+LOTS_A_PART = {"verdict-affinite", BONN}
 
 
 def element_martine(jeu, objet):
@@ -18,7 +22,7 @@ def element_martine(jeu, objet):
 
 
 def chemin_hub(jeu, objet, quoi):
-    """`quoi` : une résolution (`d8`), `verite` ou `commun`. Pour une copie de MARTINE (`objet` absent), `quoi` est un
+    """`quoi` : une résolution (`d8`), `verite`, `calibration` (objet décrit par `objet.json`) ou `commun`. Pour une copie de MARTINE (`objet` absent), `quoi` est un
     élément de Dataverse (`rock/mvps/d8`, `rock/gt`, `calibration/lights`, `docs`), archivé tel quel."""
     prefixe = jeu if jeu == "martine" or jeu in LOTS_A_PART else "synthetic"
     if element_martine(jeu, objet):
@@ -36,6 +40,8 @@ def contenu(jeu, objet, quoi):
         return ["calibration", "docs", "sources"]
     if quoi == "verite":
         return [f"{objet}/verite"]
+    if quoi == "calibration":
+        return [f"{objet}/objet.json", f"{objet}/masques"]
     return [f"{objet}/mvps/{quoi}", f"{objet}/gt"]
 
 
@@ -44,9 +50,10 @@ def fichiers(jeu, objet, quoi):
     exclus = EXCLUS | {"verite"} if element_martine(jeu, objet) else EXCLUS
     liste = []
     for dossier in contenu(jeu, objet, quoi):
-        for chemin in sorted((base / dossier).rglob("*")):
+        racine = base / dossier
+        for chemin in [racine] if racine.is_file() else sorted(racine.rglob("*")):
             relatif = chemin.relative_to(base)
-            if chemin.is_file() and not exclus & set(relatif.parts):
+            if chemin.is_file() and not exclus & set(relatif.parts) and not any(RELECTURE in p for p in relatif.parts):
                 liste.append(relatif)
     return liste
 

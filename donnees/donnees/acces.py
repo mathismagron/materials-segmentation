@@ -1,5 +1,7 @@
 """Point d'entrée des méthodes : `assurer` avant de lire un objet. Publication et vidage du cache."""
 
+import json
+
 from . import commun, hub, martine, paquets
 
 
@@ -21,7 +23,7 @@ def _assurer_hub(jeu, objet, quoi, temoin, obligatoire=True):
 def assurer(jeu, objet, tier="d8", verite=True):
     """Rend disponible sous `MATERIALS_SEG_DATA/<jeu>/` tout ce qu'il faut pour lire `objet` à la résolution `tier`.
 
-    `jeu` : `martine`, ou le dossier du banc de synthèse (`synthetic`, `synthetic-cluster`...). Ne télécharge que ce
+    `jeu` : `martine`, `bonn2011`, ou le dossier du banc de synthèse (`synthetic`, `synthetic-cluster`...). Ne télécharge que ce
     qui manque. Les données déjà présentes avant ce module sont reconnues et gardées. `verite` : labels des
     matériaux, à ne pas lire par une méthode, seulement par l'évaluation.
     """
@@ -33,10 +35,25 @@ def assurer(jeu, objet, tier="d8", verite=True):
         elif verite and not _assurer_hub(jeu, objet, "verite", base / objet / "verite/materiaux.json", obligatoire=False):
             print(f"Hugging Face : pas encore de labels pour {objet}")
         return base
+    if jeu == paquets.BONN:
+        return _assurer_bonn(base, objet, verite)
     _assurer_hub(jeu, None, "commun", base / "calibration/lights/anisotropic.json")
     _assurer_hub(jeu, objet, tier, base / objet / "mvps" / tier / "sfm.json")
     if verite:
         _assurer_hub(jeu, objet, "verite", base / objet / "verite/materiaux.json")
+    return base
+
+
+def _assurer_bonn(base, objet, verite):
+    """Calibration recalée et masques, puis labels, depuis notre dépôt. Les photos et le maillage restent chez leurs auteurs."""
+    _assurer_hub(paquets.BONN, objet, "calibration", base / objet / "objet.json")
+    if verite:
+        _assurer_hub(paquets.BONN, objet, "verite", base / objet / "verite/materiaux.json")
+    contenu = json.loads((base / objet / "objet.json").read_text(encoding="utf-8"))
+    poses = contenu["poses"]
+    if not all((base / objet / nom).exists() for nom in [contenu["maillage"], *(n for p in poses for n in p["images"])]):
+        print(f"{objet} : photos ou maillage absents. Ils se prennent chez leurs auteurs, au même cadrage que les labels :\n"
+              f"  python -m donnees.bonn2011 {contenu['source'].rsplit('/', 1)[-1]} --vues {len(poses)} --flashs {len(poses[0]['images'])}")
     return base
 
 

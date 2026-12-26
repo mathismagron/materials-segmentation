@@ -1,0 +1,19 @@
+{
+ "validation": 72,
+ "date": "2026-12-26",
+ "pourquoi": "Dans l'atelier, la réponse à la paire 40 contredisait la carte validée. Question posée de nouveau au relecteur, qui répond « je ne sais pas ».",
+ "raisons": {
+  "panneaux_jaunes": "Sans doute le même tissu que la pointe, qui change de couleur sans couture. Mais le relecteur se demande si le jaune n'est pas une couche de peinture posée dessus, donc peut-être une autre matière.",
+  "logo_du_renfort": "Sans doute la même encre que sur le flanc, posée ici sur le plastique blanc du renfort.",
+  "logo_de_la_languette": "Sans doute la même encre que sur le flanc, posée ici sur le daim très mat de la languette. Si c'est de la couleur, le logo est fait de ce daim, lui aussi incertain.",
+  "logo_de_la_semelle": "L'encre jaune est fine : on voit encore la trame du tissu noir à travers. Peu de lampes éclairent le fond de la chaussure, donc son reflet est mal connu."
+ },
+ "descriptions": {"tissu_de_la_tige": "tissu tricoté de l'avant (Flexweave d'après Reebok)"},
+ "paires": [
+  {"id": 40, "reponse": "ne_sait_pas", "confiance": "sure", "raison": "Le motif change, le relief a la même hauteur. La carte garde deux matières, et la variante `doublures_et_semelle` les réunit."}
+ ],
+ "variantes": [
+  {"nom": "doublures_et_semelle", "fixee_le": "2026-12-26", "matieres": {"maille_de_doublure": "tissu_interieur", "tissu_de_semelle": "tissu_interieur"},
+   "description": "Le col noir, le dos jaune de la languette et la semelle intérieure ne font qu'une matière, tissée autrement. Le relecteur hésite : même hauteur de relief, mais un autre motif."}
+ ]
+}

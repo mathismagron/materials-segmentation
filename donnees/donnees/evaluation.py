@@ -1,14 +1,22 @@
 """Comparaison de deux segmentations dont les étiquettes sont arbitraires (`PROJET.md`, « Évaluation »).
 
 Les deux entrées sont des tableaux d'étiquettes de même forme. On ne compte que les positions de `garder`.
+La seconde entrée est la vérité : ses positions à 255 (non couvertes par le maillage, ou de matière incertaine) ne
+comptent jamais, même si l'appelant a oublié de les écarter.
 """
 
 import numpy as np
 from scipy import ndimage
 from scipy.optimize import linear_sum_assignment
 
+from .labels import NON_COUVERT
+
 
 def contingence(a, b):
+    a, b = np.ravel(a), np.ravel(b)
+    note = b != NON_COUVERT
+    if not note.all():
+        a, b = a[note], b[note]
     ia, a = np.unique(a, return_inverse=True)
     ib, b = np.unique(b, return_inverse=True)
     table = np.zeros((len(ia), len(ib)), np.int64)
@@ -81,6 +89,9 @@ def f1_frontieres(a, b, garder=None, tolerance=1):
     scores `precision`, `rappel` et `f1` valent `NaN` (non applicables) et `densite_fausses` mesure les fausses
     frontières prédites par arête valide.
     """
+    note = np.asarray(b) != NON_COUVERT
+    if not note.all():
+        garder = note if garder is None else np.asarray(garder, dtype=bool) & note
     b_pred, n_aretes = _transitions_4(a, garder)
     b_vrai, _ = _transitions_4(b, garder)
     n_pred = int(b_pred.sum())
@@ -129,6 +140,8 @@ def comparer(a, b, garder=None):
     if garder is not None:
         a, b = a[garder], b[garder]
     a, b = np.ravel(a), np.ravel(b)
+    note = b != NON_COUVERT
+    a, b = a[note], b[note]
     miou, par_groupe, appariement = miou_hongrois(a, b)
     return {"miou": miou, "ari": ari(a, b), "iou_par_groupe": par_groupe, "appariement": appariement,
             "n": int(a.size), "groupes_a": int(len(np.unique(a))), "groupes_b": int(len(np.unique(b)))}
