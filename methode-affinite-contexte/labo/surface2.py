@@ -311,6 +311,45 @@ def joint(o, reseaux, essais, taille=10**6, paires=False, poids=None):
     return num / den.clamp_min(1e-12), den > 0
 
 
+def a6conf(o):
+    """Les avis tranchés pèsent plus : une pose qui hésite sur une paire compte peu."""
+    num, den = torch.zeros(o.L, o.L, device=o.dev), torch.zeros(o.L, o.L, device=o.dev)
+    w = poids_cos(o)
+    for j in range(o.K):
+        s = o.sv[j].float()
+        p = w[:, j, None] * w[None, :, j] * (0.05 + (s.abs() / BORNE) ** 2)
+        num += s * p
+        den += p
+    return num / den.clamp_min(1e-12), den > 0
+
+
+def a6em(o, tours=3):
+    """Dawid et Skene : chaque pose a son gain, son biais et son bruit, estimés contre le consensus, qui est refait avec eux."""
+    S, ok = a1(o)
+    w = poids_cos(o)
+    i, j = torch.triu_indices(o.L, o.L, 1, device=o.dev)
+    garde = ok[i, j]
+    i, j = i[garde][::3], j[garde][::3]  # un tiers des paires suffit à trois nombres par pose
+    for _ in range(tours):
+        y = torch.tanh(S[i, j] / 2)
+        num, den = torch.zeros_like(S), torch.zeros_like(S)
+        for k in range(o.K):
+            vu = o.vu[i, k] & o.vu[j, k]
+            if int(vu.sum()) < 100:
+                continue
+            s, t = o.sv[k, i[vu], j[vu]].float(), y[vu]
+            gain = ((s - s.mean()) * (t - t.mean())).mean() / t.var().clamp_min(1e-3)
+            biais = s.mean() - gain * t.mean()
+            bruit = (s - biais - gain * t).var().clamp_min(0.25)
+            p = w[:, k, None] * w[None, :, k]
+            num += p * (gain.clamp_min(0) / bruit) * (o.sv[k].float() - biais)
+            den += p * (gain.clamp_min(0) ** 2 / bruit)
+        x = num / den.clamp_min(1e-12)  # estimation de la vérité, -1 à 1
+        echelle = float((S[i, j] * y).sum() / (y * y).sum().clamp_min(1e-6))
+        S = torch.where(den > 0, (echelle * x).clamp(-BORNE, BORNE), S)
+    return S, ok
+
+
 # ------------------------------------------------------------------------------------------------ A5, agrégation apprise
 
 class Agregateur(nn.Module):
@@ -377,7 +416,7 @@ def a5(o, agr, sjoint=None):
 
 def approches(reseaux, essais, agregateurs=()):
     """Nom -> fonction d'un objet déjà lu pose par pose, qui rend (log-cotes [L, L], paires connues)."""
-    s = {"a1": a1, "a1med": a1med, "a1tronq": a1tronq, "a1bas": a1bas, "a2": a2, "a2b": a2b}
+    s = {"a1": a1, "a1med": a1med, "a1tronq": a1tronq, "a1bas": a1bas, "a2": a2, "a2b": a2b, "a6conf": a6conf, "a6em": a6em}
     s["a3"] = lambda o: joint(o, reseaux, essais)
     s["a3p"] = lambda o: joint(o, reseaux, essais, paires=True)
     s["a3w"] = lambda o: joint(o, reseaux, essais, poids=poids_information(o))
@@ -489,7 +528,7 @@ if __name__ == "__main__":
     p.add_argument("rasters", type=Path)
     p.add_argument("sortie", type=Path)
     p.add_argument("--poids", required=True)
-    p.add_argument("--approches", default="vue,a1,a1med,a1tronq,a1bas,a2,a2b,a3,a3p,a3w,a3g4,a3g8,a13")
+    p.add_argument("--approches", default="vue,a1,a1med,a1tronq,a1bas,a2,a2b,a6conf,a6em,a3,a3p,a3w,a3g4,a3g8,a13")
     p.add_argument("--agregateur", default="")
     p.add_argument("--objets")
     p.add_argument("--essais", type=int, default=8)
