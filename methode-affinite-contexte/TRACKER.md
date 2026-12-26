@@ -2228,8 +2228,21 @@ d'un objet réel. Règle tranchée : un même matériau brut, poli, rayé, usé 
   | Blender, 1 024 échantillons, autre graine | 0,772 | 0,179 | 0,871 | 0,907 |
 
   Aucune des 15 scènes n'a un écart ou un biais plus grand qu'avant.
-- **Jugement** : le biais est divisé par 4,3, l'accord moyen vaut 0,896 pour 0,80 demandés. **L'écart brut est divisé par 1,91 et non par 2** : la première clause échoue de peu sur ce nombre. Il contient le grain de la référence de Blender, que rien
-  de notre côté ne peut retirer. Lecture finale du moteur livré plus bas.
+- **Jugement sur cette première lecture** : le biais est divisé par 4,3, l'accord moyen vaut 0,896 pour 0,80 demandés. **L'écart brut est divisé par 1,91 et non par 2.** Il contient le grain de la référence de Blender et le nôtre.
+- **Seconde lecture, moteur livré (commit `5957259`)**, à trois nombres d'échantillons, sur les mêmes 15 scènes. Le moteur n'a pas été réglé sur elles entre les deux :
+
+  | | échantillons | écart | biais | écart de l'ancien, divisé par |
+  |---|---|---|---|---|
+  | ancien simulateur | | 1,323 | 0,666 | |
+  | nouveau, réglage de production | 64 | 0,737 | 0,174 | 1,80 |
+  | nouveau | 128 | 0,676 | 0,153 | 1,96 |
+  | nouveau | 256 | **0,633** | **0,140** | **2,09** |
+  | Blender, chaîne d'E047, autre graine | 1 024 | 0,772 | 0,179 | 1,71 |
+
+  Accord des cartes à 128 échantillons : 0,906 pour t13, 0,847 pour R1 et R2, soit 0,877 en moyenne. Aucune scène n'est moins bonne qu'avant, à aucun des trois réglages.
+- **Jugement final** : la clause « deux fois moins d'écart » n'est tenue qu'à 256 échantillons, où la vitesse n'est plus cinq fois celle de Blender (E082). Au réglage de production elle est manquée (1,80). **À tous les réglages, le nouveau moteur est plus près de la
+  référence qu'un second rendu de Blender à la qualité de nos anciennes scènes.** L'erreur qui reste est donc surtout du grain, et l'erreur moyenne sans grain est divisée par 3,8 à 4,8.
+- **Contre-épreuve sur la nouvelle loi** (`vers_blender.py`) : douze scènes neuves de l'usine, avec leurs textures, leurs états et leurs vernis, tracées puis rendues par Blender à 1 024 échantillons. Énergie de 0,992 à 1,008 fois celle de Blender, écart de l'image toutes LED de 1 à 9 %.
 
 ### E079. Le moteur face à de vraies photos
 
@@ -2272,7 +2285,54 @@ Chacun a travaillé 35 minutes sur le code et la machine, sans voir l'avis des a
 - **Moteur** : aucun bogue qui fausse une scène. Mais le grain du rendu dépassait celui du capteur sur le métal et les translucides, donc le réseau aurait pu apprendre « ça grésille, c'est du métal » : trois fois plus d'échantillons y sont tracés, et un
   décalage mal posé est réparé. Les normales données avaient des facettes, un vrai scan a du grain. L'écrêtage copié de Blender effaçait jusqu'à 40 % du métal qui se reflète dans le métal.
 - **Variété** : trop peu d'objets d'une seule matière, 300 modèles faisaient 63 % des tirages, trop de vues plongeantes, aucun imprimé fin, métaux trop colorés. Corrigés.
-- **Relevé et pas fait** : aucun objet transparent (un essai sans réfraction existe), ni écorce, ni terre, ni feuille.
+- **Relevé et pas fait** : aucun objet transparent (un essai sans réfraction existe), ni écorce, ni terre, ni feuille. Le verre fin, l'écorce et la terre ont été ajoutés après (E083). Le verre épais, qui dévie la lumière, et les feuilles manquent toujours.
+
+### E082. Vitesse, stockage et reproduction
+
+- **Question** : la chaîne entière est-elle cinq fois plus rapide, et une scène se refait-elle depuis sa recette ?
+- **Vitesse**, sur la même L40S et les mêmes 40 scènes jumelles, quatre vues de référence chacune, mesures comprises :
+
+  | Chaîne | Scènes par heure | Rapport |
+  |---|---|---|
+  | Blender à 1 024 échantillons, puis extraction sur quinze cœurs (E047) | 506 | 1 |
+  | nouveau, 64 échantillons, un processus | 3 107 | 6,1 |
+  | nouveau, 64 échantillons, deux processus | 3 350 | **6,6** |
+  | nouveau, 128 échantillons, un ou deux processus | 1 650 à 1 710 | 3,3 à 3,4 |
+  | nouveau, 256 échantillons, un processus | 923 | 1,8 |
+
+  Une scène seule prend 1,2 s, contre 5,6 s de rendu puis 12,3 s d'extraction. Le métal et les translucides reçoivent trois fois plus d'échantillons que le nombre annoncé.
+- **Production réelle** : le lot témoin de 1 000 scènes (4 à 32 vues, quatre références) a pris 20 min 38 s, soit **2 900 scènes par heure**, sans un seul échec. Les cœurs suivent : le GPU n'attend que 1 à 2 % du temps. Pour 30 000 scènes, compter 10,3 heures d'une L40S.
+- **Goulots corrigés en route** : un noyau recompilé à chaque scène, puis des bibliothèques de calcul qui ouvraient quinze fils par ouvrier. `OMP_NUM_THREADS=1` est nécessaire.
+- **Reproduction** : 20 scènes tirées au hasard et refaites depuis leur seule recette (`refaire.py`). **20 sur 20 ont les mêmes étiquettes, le même masque et les mêmes points.** Les canaux diffèrent de moins de 0,01, sauf sur quelques cellules isolées (1 à 100 sur 60 000) où
+  un seuil bascule : l'ordre des additions change sur un GPU. Sans `OMP_NUM_THREADS=1`, une scène sur vingt a des points déplacés d'un arrondi.
+- **Taille d'une scène**, par vue de référence :
+
+  | Forme | Taille | Ce qu'on peut encore changer |
+  |---|---|---|
+  | recette (graine, famille, commit) | 0,8 Ko par scène | tout |
+  | mesures avant descripteurs (`brut`) | 19 Mo | descripteurs, choix des photos, réseau |
+  | lecture d'entraînement (`rasters`) | 10,5 Mo, 6,6 Mo compressée | réseau seulement |
+
+  30 000 scènes à deux références feraient 390 Go de lectures compressées. **Conseil : garder les recettes, 25 Mo, et refaire les scènes.**
+- **Vulcan** : `cluster/simulateur_vulcan.sbatch` et `VULCAN.md`. Jamais essayé là-bas.
+
+### E083. Les vraies mesures sont-elles mieux couvertes ?
+
+- **Critère figé en E076** : distance de chaque vraie cellule à la cellule de synthèse la plus proche, médiane en baisse de 10 % et neuvième décile de 20 %.
+- **Une correction de la loi avant la mesure finale** : les réglages d'E079 ont montré deux lobes par matière, des métaux ternes, une erreur de blanc vers le bleu, une LED jaune. La loi en tirait trop peu. Ajoutés avec le verre fin, les écorces et les terres (commit `9451d34`).
+- **Résultat**, 420 scènes et 168 000 cellules de chaque loi, trois tirages :
+
+  | | ancienne loi, médiane et neuvième décile | nouvelle loi | gain | part couverte |
+  |---|---|---|---|---|
+  | `moka_pot` | 1,267 et 1,770 | 1,200 et 1,734 | 5 % et 2 % | 0,32 à 0,37 |
+  | `rock` | 0,622 et 0,839 | 0,569 et 0,764 | 9 % et 9 % | 0,46 à 0,60 |
+  | sphère mate | 0,658 et 0,980 | 0,576 et 0,865 | 12 % et 12 % | 0,35 à 0,47 |
+  | sphère brillante | 0,747 et 1,359 | 0,717 et 1,262 | 4 % et 7 % | 0,33 à 0,37 |
+
+- **Jugement : manqué.** Les quatre objets sont mieux couverts, mais d'environ 7 % et non de 10 et 20 %. Une loi plus étendue (0,82 contre 0,65 entre voisins) met aussi moins de cellules à chaque endroit, à nombre égal, donc la mesure la pénalise. Cela n'excuse pas l'échec : le seuil était figé.
+- **Ce qui manque, canal par canal** : la teinte du reflet de `moka_pot`, plus bleue que 99 % de nos scènes pour 27 % de ses cellules (54 % avec l'ancienne loi). Et les surfaces parfaitement lisses des deux sphères, devenues plus rares car nos maillages imitent un scan.
+- **Variété de la loi** (lot témoin) : 16 familles de scènes, 73 matières de 14 substances, 104 familles de reliefs et d'états fabriqués et 344 vraies textures présentes, 686 modèles 3D, 1 à 11 matières par scène dont 26 % d'objets d'une seule, 4 à 32 vues, 14 à 40 LED. Planches au hasard
+  regardées : `figures/sim2_hasard.jpg`.
 
 ### E084. Que vaut un réseau nourri par le nouveau simulateur ?
 
