@@ -204,6 +204,7 @@ def finaliser(jeu, objet, annotateur, tiers, relecteur=None, version=1):
     contenu.update({"relecteur": relecteur or contenu.get("relecteur"), "date": time.strftime("%Y-%m-%d"),
                     "version": version, "tiers": list(tiers), "controles": controles})
     if a_zones:
+        contenu["statut"] = f"relu et validé par {contenu['relecteur']}"
         contenu["identifiants"] = ("0 = fond et plateau, k = materiaux[k - 1], 255 = hors de la note : zone.png dit si "
                                    "c'est une zone incertaine (son numéro) ou un pixel sans maillage (0)")
     (verite / "materiaux.json").write_text(json.dumps(contenu, indent=1, ensure_ascii=False), encoding="utf-8")

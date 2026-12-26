@@ -118,12 +118,19 @@ caméras. Puis `python -m donnees relire <objet> --jeu <jeu>`.
    physique simple est permise (réflectance selon l'angle, couleur du reflet, relief du scan), si la fiche dit laquelle.
 5. Relire, valider, finaliser.
 
-### `moka_pot`, proposition du 2026-12-26
+### `moka_pot`, version 2 du 2026-12-26
 
 Dossier `annotation/claude/`, refait par `python -m donnees.proposition_moka_pot`. 19 zones : 10 sûres (aluminium,
-plastique noir, laiton) et 9 incertaines, qui font 5 % de la surface du scan. 34 paires. **À relire, la vérité publiée n'a pas
-changé.** Deux annotateurs indépendants (des agents) s'accordent entre eux sur 99,7 % de la surface que chacun juge sûre. Un
+plastique noir, laiton) et 9 incertaines, qui font 5 % de la surface du scan. 34 paires. Deux annotateurs indépendants (des agents) s'accordent entre eux sur 99,7 % de la surface que chacun juge sûre. Un
 troisième a cherché les erreurs, et ses vingt constats ont été corrigés. Détail, mesures et questions dans sa `fiche.md`.
+
+**Relu et validé par xelema le 2026-12-26**, puis finalisé en d8 comme version 2, **en local seulement**. Le dépôt Hugging Face
+porte encore la version 1. Aucune zone n'est repeinte et les 14 questions sont confirmées, donc les 9 zones incertaines le
+restent (1,3 % des pixels). Sur les paires, où l'avis de la proposition était caché, l'accord sur « même matière ou non » est de
+33 sur 34. Le seul écart est la paire 19 (deux points de la bague, l'un sur le reflet jaune de la soupape), laissée à « je ne sais
+pas », donc hors de la note. Cinq paires passent de « finition différente » à « pareil » (corps, bague, couvercle, bouton) :
+seules les nervures gardent une finition à part, et la variante `finitions_separees` reste la seule. Hors des zones
+incertaines, 99,7 % des faces ont la même matière qu'en version 1.
 
 Essai des outils de bout en bout le 2026-12-26, sur cet objet, dans une copie à part : relecture dans Firefox (réponses, paires,
 peinture, coupure du serveur, reprise, validation), `finaliser` en d8 (1 min 34 s), puis `notation.noter` sur six poses. Une

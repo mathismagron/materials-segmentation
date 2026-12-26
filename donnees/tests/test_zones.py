@@ -85,6 +85,7 @@ def test_finaliser_et_noter(tmp_path, monkeypatch):
     note = notation.noter(JEU, OBJET, "d8", vraies)
     assert note["moyenne"]["finitions_separees"]["ari"] == 1 and note["moyenne"]["principale"]["ari"] < 1
     assert json.loads((base / "materiaux.json").read_text(encoding="utf-8"))["relecteur"] == "alice"
+    assert json.loads((base / "materiaux.json").read_text(encoding="utf-8"))["statut"] == "relu et validé par alice"
     # Des étiquettes numérotées à partir de 0 seraient lues comme « sans avis » par les paires : refusées.
     with pytest.raises(ValueError, match="à partir de 1"):
         notation.noter(JEU, OBJET, "d8", {k: carte - 1 for k, carte in reunies.items()})

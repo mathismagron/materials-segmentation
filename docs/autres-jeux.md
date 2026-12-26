@@ -31,9 +31,11 @@ maillage, une licence qui permet de publier nos annotations, et des objets à **
 | **obj_28_metal_bucket** | OpenIllumination | tôle peinte à décor imprimé, tôle nue à l'intérieur, poignée en bois | décor collé ou peint |
 | **obj_14_red_bucket** | OpenIllumination | métal laqué rouge, fruits en plastique vert, bande noire | matière des fruits supposée |
 
+**Avis d'un membre du groupe le 2026-12-26 :** OpenIllumination est écarté, faute de maillage. Bonn est retenu si ses objets
+conviennent, pour vérifier qu'une méthode marche sur un autre dispositif.
+
 **Recommandation :** Buddha puis Minotaur. Ce sont les seuls à remplir toutes les conditions, avec de vraies photos linéaires, une
-lumière à la fois et un maillage aligné. Prendre 30 vues et 30 flashs d'un objet ferait environ 7 Go. Le sac d'OpenIllumination vient
-ensuite, pour un dispositif très différent, mais il faut d'abord en reconstruire le maillage.
+lumière à la fois et un maillage aligné. Prendre 30 vues et 30 flashs d'un objet ferait environ 7 Go.
 
 L'atelier d'annotation lit un objet d'un autre jeu par un fichier `objet.json` (`docs/annotation.md`). Il restera à écrire le petit
 convertisseur de chaque jeu.

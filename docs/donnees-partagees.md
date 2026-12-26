@@ -116,7 +116,7 @@ depuis le 2026-12-16 (`docs/annotation.md`) :
 
 | Objet | Résolutions | Version | Statut |
 |---|---|---|---|
-| `moka_pot` | d8 | 1 | peint sur 3 vues par un membre du groupe, désaccords revus |
+| `moka_pot` | d8 | 1 | peint sur 3 vues par un membre du groupe, désaccords revus. Une version 2, avec zones incertaines et paires, est validée en local depuis le 2026-12-26 et pas encore publiée |
 | `sneakers` | d4 | 1 | préannotation V4, reprise à partir de 2 vues peintes, revue sans correction |
 | `lego` | d8, d4 | 0 | préannotation automatique non relue |
 | `plate` | d8 | 1 | préannotation automatique relue par un membre du groupe, gardée sans correction |
