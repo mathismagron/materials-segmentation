@@ -3,6 +3,123 @@
 Proposition du 2026-12-14, à valider par la demande de fusion qui l'apporte. Le format des labels et leur publication
 sont décrits dans `docs/donnees-partagees.md`. La définition d'un matériau est celle de `PROJET.md` (P1), qui fait foi.
 
+## Annotation avec incertitude (2026-12-26)
+
+Proposition à valider par la demande de fusion qui l'apporte. Elle remplace la procédure plus bas pour les objets à venir.
+Les annotations déjà publiées gardent leur format et restent lisibles.
+
+**Pourquoi.** Les annotations rangeaient tout, même ce dont l'annotateur doutait. On ne peut alors rien prouver sur le
+réel. Une annotation dit maintenant ce qui est sûr, ce qui ne l'est pas et pourquoi. Mieux vaut une annotation incomplète et
+juste qu'une annotation complète et fausse.
+
+### Ce que contient une annotation
+
+- **Des zones sûres**, avec leur matière.
+- **Des zones incertaines**, avec la raison du doute et les réponses possibles. Elles sortent de la note.
+- **Des finitions** : une zone sûre peut avoir une finition à part (« polie »), dans la même matière.
+- **Des variantes admises** : une autre lecture nette de l'objet, fixée avant toute note, la même pour toutes les méthodes.
+- **Des paires de points** sur la surface : même matière, même matière mais finition différente, matières différentes, ou je
+  ne sais pas. Chacune a un niveau de confiance (`sure` ou `moyenne`).
+- **Une fiche courte** (`fiche.md`) : ce qui est sûr, ce qui ne l'est pas, les indices vus et mesurés, les questions.
+
+### Règle des finitions
+
+Choix d'un membre du groupe, le 2026-12-26 : **un même métal, brut à un endroit et poli à un autre avec une limite nette,
+fait un seul matériau.** Une différence de finition seule ne sépare donc pas deux matières. La zone polie garde son contour
+et sa finition, dans la même matière.
+
+Ce cas sera difficile pour une méthode. La variante admise `finitions_separees` compte chaque finition à part. **Les deux
+scores, principal et variante, se donnent toujours ensemble.** « Même métal » reste une supposition quand rien dans les images
+ne le prouve, et la fiche le dit. Un vrai doute sur le métal lui-même reste une zone incertaine.
+
+### Format
+
+Tout tient dans le dossier de l'annotateur, `verite/annotation/<nom>/` :
+
+| Fichier | Contenu |
+|---|---|
+| `zone_faces.npy` | uint8, le numéro de la zone de chaque face. 0 : sans avis |
+| `materiaux.json` | la légende d'avant (`materiaux`), plus `zones` et `variantes` |
+| `materiau_faces.npy` | déduit des zones, au format d'avant : le numéro de la matière, 255 hors de la note |
+| `paires.json` | les paires : point 3D, normale, zone et poses qui voient chaque point, réponse, confiance, auteur, raison |
+| `fiche.md` | la fiche |
+
+```
+{"id": 4, "nom": "nervures", "statut": "sur", "matiere": "aluminium", "finition": "polie", "raison": "..."}
+{"id": 16, "nom": "axe_de_charniere", "statut": "incertain", "matiere": null, "raison": "...",
+ "reponses": [{"texte": "De l'acier", "matiere": "acier"}], "vues": [{"pose": 0, "led": 0, "note": "..."}]}
+{"nom": "finitions_separees", "fixee_le": "2026-12-26", "par_finition": true}
+```
+
+Dans la vérité publiée, `materiau.png` vaut 255 sur une zone incertaine comme sur un pixel sans maillage. Une carte de plus,
+`zone.png`, fait la différence : elle donne le numéro de la zone incertaine, et 0 sur un pixel sans maillage. **Pourquoi
+255 dans les deux cas :** les lecteurs de cartes des méthodes gardent `0 < étiquette < 255` (relevé sur leurs branches le
+2026-12-26). Une autre valeur, 254 par exemple, passerait pour une matière. `evaluation.py` écarte aussi 255 de lui-même côté
+vérité, au cas où un appelant l'oublierait.
+
+### Noter
+
+```
+from donnees import notation
+notation.noter("martine", "moka_pot", "d8", {pose: carte_predite, ...})
+```
+
+Rend, pour la lecture principale et pour chaque variante, l'ARI, le mIoU symétrique, le nombre de groupes, le F-score des
+frontières et la part de l'objet notée, puis les paires. Pour les paires, le score est la moyenne de deux taux, paires à
+réunir et paires à séparer : une sortie constante obtient 0,5. Une paire se juge dans chaque pose qui montre ses deux points,
+ou une seule fois avec `coherentes=True` si les étiquettes prédites sont les mêmes d'une pose à l'autre.
+
+### Relire une proposition
+
+Une seule commande, depuis `donnees/`, avec `MATERIALS_SEG_DATA` défini :
+
+```
+uv run python -m donnees relire moka_pot
+```
+
+La page s'ouvre dans le navigateur, avec trois onglets. L'aide (`?`) redonne tout ce qui suit.
+
+1. **Doutes.** Une question à la fois, sur la bonne photo, avec la raison du doute. Un chiffre répond, `0` laisse incertain,
+   `Entrée` suit la proposition. La question suivante vient toute seule.
+2. **Paires.** Les points A et B sur les photos, et leur couleur sous chaque lampe. `1` pareil, `2` pareil mais finition
+   différente, `3` différent, `4` je ne sais pas, avec `Maj` si on n'est pas très sûr. L'avis de la proposition ne s'affiche
+   qu'après la réponse, pour ne pas l'influencer.
+3. **Peindre.** On choisit une zone et on peint sur la photo. Le trait se pose sur la surface 3D : il se voit aussitôt dans
+   toutes les poses. La gomme remet la proposition. On peut créer une zone sûre ou incertaine.
+
+- La proposition n'est jamais modifiée. Chaque geste s'ajoute à `annotation/<proposition>_relu_<relecteur>/journal.jsonl`,
+  avec son auteur et sa date, et il est sur le disque avant que la page ne dise « Enregistré ». La même commande reprend là
+  où on s'est arrêté.
+- « Valider l'objet » écrit l'annotation relue dans ce même dossier, avec qui a décidé quoi (`decide_par` par zone, `auteur`
+  par paire, `modifiees_faces.npy` pour les faces repeintes). Rien n'est publié.
+- La vérité ne change qu'ensuite, par `python -m donnees finaliser <objet> <proposition>_relu_<relecteur>`. Cette commande
+  refuse une proposition que personne n'a validée.
+- Première ouverture d'un objet : une à deux minutes de préparation, gardées sous `MATERIALS_SEG_DATA/.donnees/cache/`.
+  La découpe de la surface ne dépend que du maillage : une relecture commencée en d8 se reprend en d4.
+
+### Annoter un objet d'un autre jeu
+
+L'atelier ne dépend pas de MARTINE. Un fichier `<jeu>/<objet>/objet.json` décrit les caméras, les images de chaque lumière et le
+maillage, sans copier les images (`ObjetLibre`, dans `donnees/donnees/geometrie.py`). Il faut un maillage dans le repère des
+caméras. Puis `python -m donnees relire <objet> --jeu <jeu>`.
+
+### Procédure d'une proposition
+
+1. Regarder les photos sous plusieurs lampes et plusieurs poses, avec le maximum, la médiane et l'écart entre lampes.
+2. Faire annoter l'objet séparément par deux annotateurs qui ne voient ni l'annotation existante ni celle de l'autre. Leurs
+   désaccords deviennent des mesures à faire, des zones incertaines ou des questions, jamais un vote.
+3. Faire chercher les erreurs par un troisième.
+4. Ne jamais utiliser les cartes de nos méthodes pour décider : on les noterait avec leurs propres réponses. Une mesure
+   physique simple est permise (réflectance selon l'angle, couleur du reflet, relief du scan), si la fiche dit laquelle.
+5. Relire, valider, finaliser.
+
+### `moka_pot`, proposition du 2026-12-26
+
+Dossier `annotation/claude/`, refait par `python -m donnees.proposition_moka_pot`. 18 zones : 9 sûres (aluminium,
+plastique noir, laiton) et 9 incertaines, qui font 6 % de la surface du scan. 34 paires. **À relire, la vérité publiée n'a pas
+changé.** Deux annotateurs indépendants (des agents) s'accordent entre eux sur 99,7 % de la surface que chacun juge sûre, et sur
+99,8 % et 99,7 % avec la proposition. Détail, mesures et questions dans sa `fiche.md`.
+
 ## But
 
 - Une vérité terrain des matériaux pour quelques objets de MARTINE, faite une seule fois, relue, publiée et la même
@@ -94,10 +211,13 @@ Elles appliquent P1. En cas de désaccord, `PROJET.md` gagne.
 - Un relief fin différent (trame d'un tissu contre caoutchouc lisse) fait deux matériaux, même si aucun ne brille.
 - Deux métaux dont le reflet a une couleur différente font deux matériaux.
 - Une rugosité qui varie dans l'espace, comme les veines du bois, reste un seul matériau.
+- Un même métal, brut ici et poli là, reste un seul matériau, même avec une limite nette. On garde deux zones et deux
+  finitions (« Règle des finitions »).
+- Le reflet d'une pièce dans une autre n'est pas une matière. Il glisse sur la surface quand la caméra tourne.
 - Une partie transparente ou translucide est un matériau à part entière.
 - On annote d'après ce qu'on voit sous les LED, pas d'après ce qu'on sait de l'objet. Une différence qu'on soupçonne
   sans la voir dans aucune image n'est pas séparée : elle est notée dans les doutes de `materiaux.json`.
-- Tout cas douteux est noté dans `materiaux.json` et tranché par le groupe, jamais par l'annotateur seul.
+- Tout cas douteux devient une zone incertaine, avec sa raison, et le groupe le tranche, jamais l'annotateur seul.
 
 ## Procédure
 
@@ -284,6 +404,8 @@ uv run python -m donnees uniforme rock regle galet_mat
   sur un objet brillant.
 - **Frontières.** Une erreur d'un ou deux pixels y est inévitable. `purete.png` permet d'évaluer seulement les pixels
   purs, comme sur le banc.
+- **Taille des retouches.** Une retouche se pose sur des cellules de la surface, de 0,2 mm sur `moka_pot`. Les limites que
+  personne ne repeint gardent la précision du maillage.
 - **Zones jamais vues.** Environ 0,36 % de la surface de `lego` n'est vue dans aucune pose (`docs/martine.md`). Leurs
   étiquettes viennent des voisines et ne comptent pas dans l'évaluation 2D.
 - **Pixels sans maillage.** Un pixel du masque de l'objet que le maillage ne couvre pas reçoit 255 et sort de

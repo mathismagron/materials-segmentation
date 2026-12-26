@@ -264,6 +264,9 @@ martine/<objet>/verite/
 
 - Étiquettes : 0 pour le fond et le plateau, `k` pour le matériau `k`, à partir de 1, comme dans le banc. 255 pour un
   pixel du masque de l'objet que le maillage ne couvre pas : il est exclu de l'évaluation.
+- Un objet annoté avec incertitude a en plus `zone_faces.npy`, `zone_pcd.npy`, `paires.json`, `fiche.md` et une carte `zone.png`
+  par vue. Ses zones incertaines valent aussi 255 dans les étiquettes, et `zone.png` les distingue des pixels sans maillage.
+  Format : `docs/annotation.md`, « Annotation avec incertitude ».
 - `materiau.png` et `purete.png` se calculent par projection du maillage étiqueté, au centre de chaque pixel, avec les
   caméras de `sfm.json` et la convention `W = diag(1, −1, −1)` (`docs/martine.md`). Ils ne sont jamais peints à la
   main. Une seule annotation 3D donne donc les cartes des 84 vues à toutes les résolutions.
