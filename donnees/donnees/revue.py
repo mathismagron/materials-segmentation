@@ -159,7 +159,7 @@ def vignette(jeu, objet, annotateur, identifiant, marge=40, zoom=4):
     regions = np.load(base / tier / f"regions_{k:02d}.npy")
     numero = int(identifiant.split("-")[1])
     noire = obj.noire(k)
-    leds = np.maximum(np.stack([obj.image(k, led) - noire for led in range(geometrie.N_LED)]), 0)
+    leds = np.maximum(np.stack([obj.image(k, led) - noire for led in range(obj.n_led)]), 0)
     echelle = np.percentile(leds.max(0)[obj.masque(k)], 99.5)
     ton = lambda x: (np.clip(x / echelle, 0, 1) ** (1 / 2.2) * 255)
     maximum, minimum = ton(leds.max(0)), ton(leds.min(0) * 4)
@@ -242,7 +242,7 @@ def _apparence(obj, noeud, n, voxel):
         ok = faces >= 0
         v, u, faces = v[ok], u[ok], faces[ok]
         noire = obj.noire(k)[v, u]
-        valeurs = np.maximum(np.stack([obj.image(k, led)[v, u] - noire for led in range(geometrie.N_LED)]), 0)
+        valeurs = np.maximum(np.stack([obj.image(k, led)[v, u] - noire for led in range(obj.n_led)]), 0)
         mediane = np.median(valeurs, 0)
         lum_max = np.log10(valeurs.mean(2).max(0) + 1e-5)
         chroma = mediane / np.maximum(mediane.sum(1, keepdims=True), 1e-9)

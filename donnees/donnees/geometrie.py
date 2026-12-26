@@ -2,6 +2,8 @@
 
 Conventions : `sfm.json` d'AliceVision, centre du premier pixel en (0, 0), maillage dans le repère des caméras à
 `W = diag(1, -1, -1)` près. Un point du maillage `X` se voit dans la pose `k` en `pc = (X - C[k]) @ R[k]`.
+
+Un objet d'un autre jeu se décrit par un fichier `objet.json` dans son dossier (`ObjetLibre`), sans copier ses images.
 """
 
 import json
@@ -37,6 +39,10 @@ class Objet:
     @property
     def n_poses(self):
         return len(self.R)
+
+    @property
+    def n_led(self):
+        return N_LED
 
     @property
     def racine_objet(self):
@@ -86,6 +92,16 @@ class Objet:
                 faces[tranche] = self.rayons.intersects_first(o, d)
         return (faces, lieux) if points else faces
 
+    def projeter(self, k, points):
+        """Ligne, colonne (réelles) et profondeur des points du maillage dans la pose `k`."""
+        pc = (np.asarray(points, np.float64) - self.C[k]) @ self.R[k]
+        z = np.where(np.abs(pc[:, 2]) < 1e-9, 1e-9, pc[:, 2])
+        return self.f * pc[:, 1] / z + self.cy, self.f * pc[:, 0] / z + self.cx, pc[:, 2]
+
+    def focales(self):
+        """Focale de chaque pose, en pixels."""
+        return np.full(self.n_poses, float(self.f))
+
     def pixels_masque(self, k, pas=1):
         masque = self.masque(k)
         if pas > 1:
@@ -96,6 +112,84 @@ class Objet:
         return v, u
 
 
+class ObjetLibre(Objet):
+    """Objet d'un jeu quelconque, décrit par `<jeu>/<objet>/objet.json` :
+
+        {"maillage": "mesh.ply", "gamma": 1.0, "poses": [
+            {"K": [[fx, 0, cx], [0, fy, cy], [0, 0, 1]], "R": 3 x 3, "C": [x, y, z],
+             "images": ["une par lumière"], "masque": "...", "noire": "facultative"}]}
+
+    `R` va du repère de la caméra (x à droite, y vers le bas, z vers l'avant) à celui du maillage, `C` est le centre de
+    la caméra dans celui du maillage. Chaque pose peut avoir ses propres paramètres. Les chemins partent du dossier de
+    l'objet. `gamma` vaut 1 pour des images linéaires, 2.2 pour des PNG ou des JPEG ordinaires.
+    """
+
+    @classmethod
+    def lire(cls, jeu, nom, tier):
+        base = commun.racine() / jeu / nom
+        contenu = json.loads((base / "objet.json").read_text(encoding="utf-8"))
+        poses = contenu["poses"]
+        if len({len(p["images"]) for p in poses}) != 1:
+            raise ValueError(f"{nom} : toutes les poses doivent avoir le même nombre d'images")
+        K = np.array([p["K"] for p in poses], float)
+        with Image.open(base / poses[0]["masque"]) as masque:
+            largeur, hauteur = masque.size
+        obj = cls(jeu=jeu, nom=nom, tier=tier, dossier=base, R=np.array([p["R"] for p in poses], float),
+                  C=np.array([p["C"] for p in poses], float), f=float(K[0, 0, 0]), cx=float(K[0, 0, 2]),
+                  cy=float(K[0, 1, 2]), largeur=largeur, hauteur=hauteur)
+        obj.contenu, obj.K = contenu, K
+        return obj
+
+    @property
+    def n_led(self):
+        return len(self.contenu["poses"][0]["images"])
+
+    @cached_property
+    def maillage(self):
+        import trimesh
+
+        return trimesh.load(self.dossier / self.contenu["maillage"], process=False, force="mesh")
+
+    def masque(self, k):
+        return np.asarray(Image.open(self.dossier / self.contenu["poses"][k]["masque"]).convert("L")) > 127
+
+    def image(self, k, led):
+        return lire_image(self.dossier / self.contenu["poses"][k]["images"][led], self.contenu.get("gamma", 1.0))
+
+    def noire(self, k):
+        chemin = self.contenu["poses"][k].get("noire")
+        if not chemin:
+            return np.zeros((*self.masque(k).shape, 3), np.float32)
+        return lire_image(self.dossier / chemin, self.contenu.get("gamma", 1.0))
+
+    def directions(self, k, v, u):
+        K = self.K[k]
+        locales = np.stack([(u - K[0, 2]) / K[0, 0], (v - K[1, 2]) / K[1, 1], np.ones(len(u))], axis=1)
+        return locales @ self.R[k].T
+
+    def projeter(self, k, points):
+        K = self.K[k]
+        pc = (np.asarray(points, np.float64) - self.C[k]) @ self.R[k]
+        z = np.where(np.abs(pc[:, 2]) < 1e-9, 1e-9, pc[:, 2])
+        return K[1, 1] * pc[:, 1] / z + K[1, 2], K[0, 0] * pc[:, 0] / z + K[0, 2], pc[:, 2]
+
+    def focales(self):
+        return self.K[:, 0, 0]
+
+
+def lire_image(chemin, gamma=1.0):
+    """Image linéaire, 3 canaux, en float32. EXR, ou PNG, JPEG et TIFF en 8 ou 16 bits."""
+    if str(chemin).lower().endswith(".exr"):
+        return lire_exr(chemin)
+    with Image.open(chemin) as image:
+        valeurs = np.asarray(image)
+    maximum = 65535.0 if valeurs.dtype.itemsize > 1 else 255.0
+    valeurs = valeurs.astype(np.float32) / maximum
+    if valeurs.ndim == 2:
+        valeurs = np.repeat(valeurs[..., None], 3, axis=2)
+    return valeurs[..., :3] ** gamma
+
+
 def lire_exr(chemin):
     import OpenEXR
 
@@ -103,6 +197,8 @@ def lire_exr(chemin):
 
 
 def charger(jeu, nom, tier="d8"):
+    if (commun.racine() / jeu / nom / "objet.json").exists():
+        return ObjetLibre.lire(jeu, nom, tier)
     dossier = commun.racine() / jeu / nom / "mvps" / tier
     sfm = json.loads((dossier / "sfm.json").read_text())
     transformations = {p["poseId"]: p["pose"]["transform"] for p in sfm["poses"]}

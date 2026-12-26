@@ -37,7 +37,7 @@ def charger_pose(obj, k, carte_depart):
     masque = obj.masque(k)
     zone = recadrage(masque)
     noire = obj.noire(k)[zone]
-    leds = np.stack([obj.image(k, led)[zone] - noire for led in range(geometrie.N_LED)])
+    leds = np.stack([obj.image(k, led)[zone] - noire for led in range(obj.n_led)])
     leds = ton(leds, masque[zone])
     peinture = carte_depart[zone].copy() if carte_depart is not None else np.zeros(masque[zone].shape, np.uint8)
     return {"zone": zone, "masque": masque[zone], "leds": leds, "maximum": leds.max(0), "minimum": leds.min(0),
