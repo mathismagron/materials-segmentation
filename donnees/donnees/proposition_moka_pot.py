@@ -24,7 +24,7 @@ CHEVRONS = [
 OUVERTURE_BEC = [(-71.1, -1.2), (-72.2, 2.4), (-73.4, 3.8), (-78.7, 1.1), (-78.7, -2.7), (-74.5, -4.7), (-73.3, -5.1),
                  (-71.8, -3.3)]
 CHAPEAU = [(26.8, -0.7), (28.5, 4.5), (30.8, 8.0), (32.4, 10.0), (33.4, 12.5), (47.4, 12.5), (47.4, 5.6), (48.35, 5.6),
-           (48.35, -5.3), (47.4, -5.3), (47.4, -13.0), (33.6, -13.0), (31.6, -9.3), (29.3, -5.8)]
+           (48.35, -5.95), (47.4, -5.95), (47.4, -13.0), (33.6, -13.0), (31.6, -9.3), (29.3, -5.8)]
 DEMI_NERVURE, DEMI_CHEVRON = 1.05, 1.15
 
 
@@ -39,19 +39,20 @@ def _vue(pose, note, led=None, vue=None):
 
 ALU = {"texte": "Le même aluminium que le corps", "matiere": "aluminium"}
 ZONES = [
-    {"nom": "corps_du_bas", "matiere": "aluminium", "raison": "Métal nu : reflet net, sombre hors du reflet."},
+    {"nom": "corps_du_bas", "matiere": "aluminium", "raison": "Métal nu : reflet net, sombre hors du reflet. Ses dix facettes ont un reflet un peu plus bleuté que les autres pièces, sans explication sûre."},
     {"nom": "corps_du_haut", "matiere": "aluminium",
      "raison": "Métal nu, un peu plus satiné que le corps du bas. Le bec en fait partie."},
     {"nom": "couvercle", "matiere": "aluminium", "raison": "Métal nu, le plus lisse des panneaux."},
     {"nom": "nervures", "matiere": "aluminium", "finition": "polie",
-     "raison": "Filets en relief de 0,5 mm, coulés avec le couvercle. Reflet neutre, sans teinte propre. « Même métal » "
-               "reste supposé, mais rien dans les images ne dit le contraire."},
+     "raison": "Filets bombés d'environ 0,3 mm de haut, et marches aux chevrons du bec et de la charnière. Reflet neutre. « Même "
+               "métal » et « polie » restent supposés : rien dans les images ne dit le contraire."},
     {"nom": "bague", "matiere": "aluminium", "ordre": 1, "question": "La bague est-elle du même aluminium que le corps ?",
      "raison": "Le scan ne montre aucun joint entre elle et le corps du haut, et son reflet est aussi neutre que le sien. "
                "La tache jaune est le reflet de la soupape : elle glisse quand la caméra tourne.",
-     "indices": "couleur du reflet rapportée aux lampes, rouge et bleu : bague 0,95 et 1,1, corps du haut 0,93 et 1,1",
+     "indices": "couleur du reflet rapportée aux lampes, rouge et bleu : bague 0,95 et 1,1, corps du haut 0,93 et 1,1, corps "
+                "du bas 0,89 et 1,4. Un reflet neutre vaut 1 et 1",
      "reponses": [{"texte": "Oui, même aluminium", "matiere": "aluminium"}, {"texte": "Non, un autre métal (acier)", "matiere": "acier"}],
-     "vues": [_vue(21, "traînées de reflet", 23), _vue(43, "contre les deux corps", 26), _vue(80, "sans reflet direct", vue="mediane")]},
+     "vues": [_vue(21, "traînées de reflet", 23), _vue(43, "entre les deux corps", 5), _vue(80, "sans reflet direct", vue="mediane")]},
     {"nom": "charniere", "matiere": "aluminium", "ordre": 2, "question": "Les pièces métalliques de la charnière sont-elles du même aluminium ?",
      "raison": "Le chapeau prolonge le couvercle sans joint et répond comme le dessus du bec. Le bloc du bas tient au corps. "
                "L'axe est à part, dans une zone incertaine.",
@@ -59,11 +60,12 @@ ZONES = [
      "reponses": [{"texte": "Oui, même aluminium", "matiere": "aluminium"}, {"texte": "Non, un autre métal (acier)", "matiere": "acier"}],
      "vues": [_vue(0, "de côté"), _vue(25, "de dessus", 2), _vue(6, "de trois quarts")]},
     {"nom": "poignee", "matiere": "plastique_noir",
-     "raison": "Reflet 50 fois plus faible que celui du métal, à la couleur des lampes : un plastique noir, au grain visible."},
+     "raison": "Reflet 25 à 70 fois plus faible que celui du métal, à la couleur des lampes : un plastique noir, au grain visible."},
     {"nom": "bouton", "matiere": "plastique_noir", "ordre": 3, "question": "Le bouton est-il du même plastique que la poignée ?",
      "raison": "Il paraît gris, mais il répond comme la poignée, avec un grain plus fin. Le bas de son flanc est éclairé "
                "par le couvercle, qui fait miroir.",
-     "indices": "réflectance de 0 à 3, 10 à 15 et 22 à 32 degrés : bouton 0,30, 0,11 et 0,032, poignée 0,20, 0,10 et 0,034",
+     "indices": "réflectance de 0 à 3, 10 à 15 et 22 à 32 degrés du reflet : dessus du bouton 0,30, 0,11 et 0,032, poignée 0,20, "
+                "0,10 et 0,034, couvercle 8,0, 0,16 et 0,038",
      "reponses": [{"texte": "Oui, même plastique", "matiere": "plastique_noir"},
                   {"texte": "Non, un autre plastique", "matiere": "plastique_du_bouton"}, {"texte": "Non, du métal", "matiere": "aluminium"}],
      "vues": [_vue(50, "reflet large et faible", 1), _vue(6, "de dessus"), _vue(21, "à côté de la poignée")]},
@@ -79,19 +81,23 @@ ZONES = [
                "partie du reflet du métal, donc la réaction change. La zone contient aussi le métal nu entre les lettres.",
      "reponses": [{"texte": "Même aluminium, la marque ne compte pas", "matiere": "aluminium"},
                   {"texte": "Une encre ou une peinture, à part", "matiere": "encre_noire"}],
-     "vues": [_vue(80, "bien de face", 7), _vue(80, "sous toutes les lampes"), _vue(81, "un peu de biais")]},
+     "vues": [_vue(1, "bien de face"), _vue(0, "une lampe", 7), _vue(80, "de l'autre bout")]},
     {"nom": "rainure_du_joint", "statut": "incertain", "matiere": None, "ordre": 6,
-     "raison": "Creux d'un demi-millimètre entre la bague et le corps du bas. Son fond renvoie autant de lumière à tous les "
+     "raison": "Ligne claire entre la bague et le corps du bas, au fond d'un creux. Elle renvoie autant de lumière à tous les "
                "angles, comme une matière mate. C'est le joint, ou du métal éclairé par des rebonds dans le creux.",
      "reponses": [{"texte": "Un joint en caoutchouc ou en silicone", "matiere": "joint"}, ALU],
-     "vues": [_vue(43, "ligne claire sous la bague", vue="mediane"), _vue(43, "une lampe", 5), _vue(68, "de dessus", 5)]},
-    {"nom": "rebord_sous_la_charniere", "statut": "incertain", "matiere": "plastique_noir", "ordre": 7,
-     "raison": "Petit rebord plat sous les oreilles de la charnière. Le scan le montre d'un seul tenant avec la poignée, "
-               "mais il brille sur les photos, peut-être par le reflet du métal juste au-dessus.",
-     "reponses": [{"texte": "Le plastique de la poignée", "matiere": "plastique_noir"}, {"texte": "Le métal de la charnière", "matiere": "aluminium"}],
+     "vues": [_vue(43, "ligne claire sous la bague", vue="mediane"), _vue(43, "une lampe", 5), _vue(61, "d'un autre côté", vue="mediane")]},
+    {"nom": "rebord_sous_la_charniere", "matiere": "plastique_noir", "ordre": 7,
+     "question": "Le petit rebord clair sous la charnière est-il en plastique, comme la poignée ?",
+     "raison": "Il brille sur les photos et les deux autres annotateurs hésitaient. Mais le scan le montre d'un seul tenant avec la "
+               "poignée, et il répond comme elle quand une lampe l'éclaire directement. Sa clarté vient du métal juste au-dessus.",
+     "indices": "réflectance en lumière directe, de 0 à 3 et de 10 à 15 degrés : rebord 0,17 et 0,09, poignée 0,20 et 0,11, métal "
+                "voisin 8 à 10",
+     "reponses": [{"texte": "Oui, le plastique de la poignée", "matiere": "plastique_noir"},
+                  {"texte": "Non, le métal de la charnière", "matiere": "aluminium"}],
      "vues": [_vue(21, "très clair", 17), _vue(6, "de dessus"), _vue(81, "deux éclats")]},
     {"nom": "bord_du_pied", "statut": "incertain", "matiere": "aluminium", "ordre": 8,
-     "raison": "Bord rentrant sous les facettes du bas. Toutes les caméras sont au-dessus : on ne le voit que de biais et "
+     "raison": "Bord rentrant tout en bas, sans aucun reflet net. Toutes les caméras sont au-dessus : on ne le voit que de biais et "
                "presque sans lumière. Le support de prise de vue commence juste en dessous.",
      "reponses": [ALU, {"texte": "Autre chose (dessous noirci, support)", "matiere": "dessous_noirci"}],
      "vues": [_vue(43, "bande sombre tout en bas", 6), _vue(17, "de l'autre côté")]},
@@ -105,7 +111,8 @@ ZONES = [
      "reponses": [ALU, {"texte": "De l'acier", "matiere": "acier"}],
      "vues": [_vue(0, "petit rond au milieu", 0), _vue(0, "sans les reflets", vue="mediane"), _vue(44, "l'autre côté")]},
     {"nom": "goupille", "statut": "incertain", "matiere": None, "ordre": 11,
-     "raison": "Point clair de 1 à 2 mm entre la charnière et la poignée. Une goupille ou un reste de colle d'un côté, un simple trou de l'autre.",
+     "raison": "Point clair de 1 à 2 mm entre la charnière et la poignée, du côté du logo. Une goupille, ou un reste de colle. De "
+               "l'autre côté, au même endroit, on ne voit qu'un trou sombre.",
      "reponses": [{"texte": "Une goupille en acier", "matiere": "acier"}, {"texte": "Le plastique de la poignée", "matiere": "plastique_noir"}],
      "vues": [_vue(0, "point clair à droite", vue="mediane"), _vue(6, "de trois quarts")]},
     {"nom": "coeur_de_soupape", "statut": "incertain", "matiere": "laiton", "ordre": 12,
@@ -113,13 +120,23 @@ ZONES = [
      "reponses": [{"texte": "Le laiton de la soupape", "matiere": "laiton"}, {"texte": "Une tige en acier", "matiere": "acier"}],
      "vues": [_vue(21, "anneau pâle au centre", 23), _vue(21, "sous toutes les lampes")]},
     {"nom": "recoins_mal_vus", "statut": "incertain", "matiere": None, "ordre": 13,
-     "raison": "Surfaces qu'aucune pose ne montre, et fond de la fente de la charnière, toujours dans l'ombre.",
+     "raison": "Surfaces qu'aucune pose ne montre, et fente de la charnière : un fond sombre entre des parois très brillantes.",
      "reponses": [ALU, {"texte": "Le plastique de la poignée", "matiere": "plastique_noir"}],
      "vues": [_vue(25, "fente de la charnière")]},
+    {"nom": "tache_claire", "statut": "incertain", "matiere": "aluminium", "ordre": 14,
+     "raison": "Tache mate de 4 à 5 mm en bas d'une facette, 2 à 3 fois plus claire que le métal autour. Un dépôt collé, ou un éclat du métal.",
+     "reponses": [ALU, {"texte": "Un dépôt (colle, calcaire)", "matiere": "depot"}],
+     "vues": [_vue(45, "en bas"), _vue(43, "en bas, sans les reflets", vue="mediane")]},
 ]
+TITRES = {
+    "charniere": "charnière", "poignee": "poignée", "interieur_du_bec": "intérieur du bec", "axe_de_charniere": "axe de la charnière",
+    "coeur_de_soupape": "cœur de la soupape", "rebord_sous_la_charniere": "rebord sous la charnière",
+}
 for _i, _z in enumerate(ZONES):
     _z["id"] = _i + 1
     _z.setdefault("statut", "sur")
+    if _z["nom"] in TITRES:
+        _z["titre"] = TITRES[_z["nom"]]
 NUMERO = {z["nom"]: z["id"] for z in ZONES}
 VARIANTES = [{
     "nom": zones.FINITIONS_SEPAREES, "fixee_le": DATE, "par_finition": True,
@@ -140,14 +157,15 @@ téléchargeable ce jour-là. Lampes et poses sont numérotées à partir de 0.
 
 | Matière | Zones | Vu | Mesuré |
 |---|---|---|---|
-| aluminium | corps du bas et du haut, bague, couvercle, nervures, charnière | reflet net et blanc, presque noir hors du reflet | reflet 25 à 70 fois plus fort que celui du plastique, sans teinte jaune |
-| plastique noir | poignée, bouton | reflet large et faible | reflet à la couleur des lampes. Bouton et poignée se suivent à tous les angles |
-| laiton | soupape | jaune sous toutes les lampes | bleu renvoyé trois fois moins que le rouge et le vert |
+| aluminium | corps du bas et du haut, bague, couvercle, nervures, charnière | reflet net et blanc, presque noir hors du reflet | au plein reflet, 25 à 70 fois la poignée. Nervures à part : environ 11 fois, car bombées |
+| plastique noir | poignée, bouton, rebord sous la charnière | reflet large et faible | reflet à la couleur des lampes. Le dessus du bouton suit la poignée au-delà de 6 degrés |
+| laiton | soupape | jaune sous toutes les lampes | bleu renvoyé trois fois moins que le vert, quatre fois moins que le rouge |
 
 « Aluminium » vient du fabricant (la marque Orbegozo se lit sur la bague, ses cafetières de ce type sont vendues en
 aluminium : https://orbegozo.com/productos/cocina/desayuno/cafe/cafeteras-italianas/cafetera-italiana-kf-600/, modèle
-exact non vérifié). Que toutes ces pièces soient du même alliage est **supposé** : les images montrent des reflets de même
-teinte, elles ne prouvent pas l'alliage.
+exact non vérifié). Que toutes ces pièces soient du même alliage est **supposé**. Leurs reflets vont du neutre au légèrement
+bleuté : bleu rapporté aux lampes de 1,0 pour les nervures, 1,1 pour la bague et le corps du haut, 1,2 pour le couvercle et la
+charnière, 1,4 pour le corps du bas. Cet écart n'est pas expliqué (finition, oxyde ou alliage). Aucune pièce n'est jaune.
 
 ## Finitions
 
@@ -155,32 +173,34 @@ Règle du groupe : un même métal, brut ici et poli là, fait une seule matièr
 la finition « polie ». Variante admise, fixée le 2026-12-26 avant toute note : `finitions_separees`, où elles comptent à part.
 Les deux scores se donnent toujours ensemble.
 
-Les nervures renvoient 9 fois plus de lumière que les panneaux loin du reflet. Leur forme bombée y contribue sûrement, sans
-qu'on sache pour combien à cette résolution. Les trois annotateurs voient aussi le corps du haut plus satiné que le corps du
-bas, la bague tournée et le couvercle plus lisse. Ces écarts-là ne sont pas dans la variante : à décider.
+Les nervures renvoient 7 à 9 fois plus de lumière que les panneaux loin du reflet, mais 3 fois moins au plein reflet. Leur
+forme bombée y contribue sûrement. « Polie » est donc une supposition. Aucun des deux autres annotateurs ne les a séparées du
+couvercle. Eux donnent des finitions différentes à d'autres pièces : corps du haut « brossée » ou « brute », corps du bas
+« satinée », bague « mate » ou « tournée », couvercle « polie ». Ces écarts ne sont pas dans la variante : à décider.
 
 ## Incertain, hors de la note
 
-Logo (encre ou métal noirci), fond de la rainure sous la bague (joint ou métal), rebord sous la charnière (plastique ou
-métal), bord du pied, intérieur du bec (dépôt de café ou rebonds de lumière), axe de la charnière, goupille, cœur de la
-soupape, recoins jamais vus. En tout, 6 % de la surface du scan, et moins sur les photos. Raisons et vues dans
-`materiaux.json`.
+Logo (encre ou métal noirci), rainure sous la bague (joint ou métal), bord du pied, intérieur du bec (dépôt de café ou rebonds
+de lumière), axe de la charnière, goupille, cœur de la soupape, tache claire en bas d'une facette, recoins jamais vus. Raisons
+et vues dans `materiaux.json`.
 
 ## Pièges vérifiés
 
-- Le jaune sur la paroi à côté de la soupape, et la petite tache jaune sur la bague, sont des reflets de la soupape. La tache
-  glisse de 12 mm quand la caméra tourne. Pour la paroi, 59 à 83 % des pixels jaunes renvoient un rayon vers la soupape,
-  contre 0,2 à 2,5 % des pixels voisins (poses 9, 13, 21, 29 et 40).
+- Le jaune sur la paroi à côté de la soupape, et la petite tache jaune en haut de la bague, sont des reflets de la soupape. La
+  tache glisse quand la caméra tourne. Pour la paroi, 59 à 83 % des pixels jaunes renvoient un rayon vers la soupape, contre
+  0,2 à 2,5 % des pixels voisins (poses 9, 13, 21, 29 et 40).
 - Le bas du bouton paraît métallique parce que le couvercle s'y reflète, et l'inverse.
 - Les taches bleues, jaunes ou ternes du métal suivent la surface. Elles restent de l'aluminium.
 
 ## Comment
 
-- Deux annotateurs neufs ont dessiné l'objet séparément (11 à 15 poses chacun), sans voir ni l'annotation existante ni celle
-  de l'autre. Sur les zones que chacun juge sûres, ils s'accordent sur 99,7 % de la surface. Avec cette proposition : 99,8 % et
-  99,7 %. Leurs doutes sont presque les mêmes et sont tous repris ici, sauf une tache claire de 2 mm en bas du pied, laissée
-  au corps.
-- Écart tranché par la mesure : fin du métal de la charnière, 2 mm plus tôt que leurs dessins. La réflectance y chute de 8 fois.
+- Deux annotateurs neufs ont dessiné l'objet séparément (15 et 13 poses), sans voir ni l'annotation existante ni celle de
+  l'autre. Sur les zones que chacun juge sûres, ils s'accordent sur 99,7 % de la surface. Leurs doutes sont presque les mêmes et
+  sont tous repris ici.
+- Un troisième a cherché les erreurs de cette proposition. Vingt constats, tous vérifiés ou corrigés : limites de la rainure, du
+  bloc de la charnière et du pied, trois paires mal placées, phrases trop affirmatives.
+- Écarts tranchés par la mesure : fin du métal de la charnière, 2 mm plus tôt que les dessins de A et B (la réflectance y chute
+  de 8 fois). Rebord sous la charnière, plastique en lumière directe.
 - Limites posées sur la géométrie du scan (`donnees/proposition_moka_pot.py`). Mesures : réflectance selon l'angle au reflet,
   avec les lampes calibrées de MARTINE. Aucune carte de nos réseaux n'a servi.
 
@@ -255,17 +275,21 @@ def decouper(points, normales, nervures):
     poser("poignee", saillie & (z > 17) & (z <= 43.35) & (np.abs(y + 1) < 13) & (x > 26))
     poser("poignee", (x > 47.4) & (z > -46) & ~(chapeau & (z > 43.35)))
     poser("charniere", saillie & chapeau & (z > 43.35) & ~dessus & (np.abs(y + 1) < 12.4))
+    poser("charniere", saillie & chapeau & (z > 42.65) & (z <= 43.35) & (normales[:, 1] > 0.6) & (y < 6))
     poser("bouton", ((r < 10.5) & (z > 66.65 - 0.244 * r)) | ((r < 6.4) & (z > 65.1)))
     a, b, c, d = FACETTE_SOUPAPE
     hauteur = a * x + b * y + c * z - d
     poser("soupape", (hauteur > 0.3) & (x < 36) & (np.hypot(y - 1.2, z + 52.3) < 6))
-    poser("rainure_du_joint", (r < 36.75) & (z > -39.15) & (z < -37.55))
+    poser("rainure_du_joint", (r < 37.1) & (z > -39.85) & (z < -37.55))
     poser("rebord_sous_la_charniere", saillie & (x > 32.6) & (x < 47.4) & (z > 41.8) & (z < 43.7) & (nz > 0.6) & (np.abs(y + 1) < 12.4))
-    poser("axe_de_charniere", (np.abs(y + 1) > 8.6) & (np.abs(normales[:, 1]) > 0.6) & (np.hypot(x - 41.6, z - 50.2) < 1.35))
-    poser("goupille", (np.abs(x - 48.7) < 1.1) & (np.abs(z - 49) < 1.2) & (np.abs(y + 0.3) > 4.6) & (np.abs(y + 1) < 11))
-    poser("recoins_mal_vus", (x > 34.1) & (x < 37.5) & (np.abs(y - 0.3) < 5.3) & (z > 43.4) & (z < 55.2))
+    flanc = (np.abs(y + 1) > 8.6) & (np.abs(normales[:, 1]) > 0.6)
+    poser("axe_de_charniere", flanc & np.where(y < 0, np.hypot(x - 41.6, z - 50.2) < 1.35, np.hypot(x - 41.5, z - 49.6) < 1.45))
+    poser("goupille", (x > 48.4) & (x < 49.8) & (np.abs(z - 49) < 1.2) & (np.abs(y + 0.3) > 4.6) & (np.abs(y + 1) < 11))
+    poser("recoins_mal_vus", (x > 34.1) & (x < 37.5) & (z > 43.4) & (z < 55.2)
+          & (np.abs(y - 0.3) < np.where(z < 47.5, 3.7, 5.3)))
     poser("interieur_du_bec", _dans(OUVERTURE_BEC, x, y) & (z > 45) & (z < 52.3) & (nz > -0.2))
-    poser("bord_du_pied", z < -104.7)
+    poser("tache_claire", (np.hypot((tour - 76.0) * 0.785, z + 102.6) < 2.3) & (r > 40))
+    poser("bord_du_pied", z < -106.3)
     e1 = np.array([0, 1, 0]) - np.multiply((a, b, c), b)
     e1 /= np.linalg.norm(e1)
     e2 = np.cross((a, b, c), e1)
@@ -296,24 +320,24 @@ def haut(x, y):
 # (zone A, cible A, zone B, cible B, réponse, confiance, pose conseillée, raison)
 PAIRES = [
     ("corps_du_bas", cote(108, -75), "corps_du_bas", cote(-72, -75), "meme", "sure", None, "Deux facettes opposées de la même pièce."),
-    ("corps_du_bas", cote(108, -70), "corps_du_haut", cote(90, 5), "meme_finition_differente", "sure", None, "Même reflet neutre de métal nu. Le haut est plus satiné."),
+    ("corps_du_bas", cote(108, -70), "corps_du_haut", cote(90, 5), "meme_finition_differente", "sure", None, "Métal nu des deux côtés. Le haut est plus satiné, le bas un peu plus bleuté."),
     ("corps_du_haut", cote(-55, 10), "couvercle", haut(-10, -28), "meme_finition_differente", "sure", None, "Métal nu des deux côtés. Le couvercle est plus lisse."),
     ("bague", cote(100, -31), "corps_du_haut", cote(100, -14), "meme_finition_differente", "moyenne", None, "Aucun joint entre les deux sur le scan, reflet aussi neutre. La bague est tournée."),
     ("bague", cote(-150, -31), "corps_du_bas", cote(-145, -55), "meme_finition_differente", "moyenne", None, "Reflets nets et neutres des deux côtés du joint."),
     ("nervures", haut(-4.4, 32), "couvercle", haut(-10, 32), "meme_finition_differente", "sure", None, "La nervure est coulée avec le panneau. Elle est polie et bombée."),
     ("nervures", haut(-4.4, 32), "nervures", haut(-25.5, -33), "meme", "sure", None, "Deux nervures opposées."),
-    ("nervures", haut(-57, -8.2), "nervures", haut(18.5, 23), "meme", "sure", None, "Le chevron du bec et une nervure : mêmes filets polis."),
-    ("poignee", ("cote", 0, 30), "poignee", ("bas", 0, 0), "meme", "sure", None, "Le dos et le bout de la poignée, une seule pièce."),
+    ("nervures", haut(-57, -8.2), "nervures", haut(18.5, 23), "meme", "sure", None, "Le chevron du bec est une marche, la nervure un filet : même bord bombé du couvercle."),
+    ("poignee", ("cote", 0, 30), "poignee", ("bout", 0, 0), "meme", "sure", None, "Le dos et le bout de la poignée, une seule pièce."),
     ("poignee", haut(60, -1), "bouton", haut(-15, -8), "meme_finition_differente", "moyenne", None, "Même reflet faible et large. La poignée a un grain plus gros."),
     ("bouton", haut(-15, -0.4), "bouton", ("flanc", 90, 74), "meme", "sure", None, "Dessus et flanc du bouton."),
     ("bouton", ("flanc", -90, 68), "couvercle", haut(-15, -15), "differente", "sure", None, "Plastique contre métal, de part et d'autre du pied du bouton."),
     ("poignee", ("patte", 38, 30), "corps_du_haut", cote(35, 28), "differente", "sure", None, "La patte de la poignée contre la paroi. Mêmes gris sous beaucoup de lampes."),
     ("poignee", haut(70, -1), "corps_du_bas", cote(36, -70), "differente", "sure", None, "Plastique noir contre métal sombre hors de son reflet."),
     ("soupape", ("soupape", 3.6, 90), "corps_du_bas", cote(12, -56), "differente", "sure", 21, "Laiton jaune vissé dans le corps."),
-    ("soupape", ("soupape", 3.2, 200), "poignee", ("bas", 0, 0), "differente", "sure", 21, "Laiton contre plastique."),
+    ("soupape", ("soupape", 3.2, 200), "poignee", ("bout", 0, 0), "differente", "sure", None, "Laiton contre plastique."),
     ("corps_du_bas", cote(-6, -49.3), "soupape", ("soupape", 3.4, 150), "differente", "sure", 21, "Le jaune de la paroi est l'image de la soupape dans le métal poli."),
-    ("bague", cote(-9, -25), "soupape", ("soupape", 3.4, 150), "differente", "sure", 13, "Le jaune de la bague à cet endroit est le reflet de la soupape."),
-    ("bague", cote(-9, -25), "bague", cote(60, -31), "meme", "sure", 13, "Le reflet jaune ne change pas la matière de la bague."),
+    ("bague", ("pres", -12.9, -25.0), "soupape", ("soupape", 3.4, 150), "differente", "sure", 14, "Le jaune de la bague à cet endroit est le reflet de la soupape."),
+    ("bague", ("pres", -12.9, -25.0), "bague", cote(60, -31), "meme", "sure", 14, "Le reflet jaune ne change pas la matière de la bague."),
     ("charniere", haut(31, 0), "couvercle", haut(16, 7), "meme", "sure", None, "Le chapeau de la charnière prolonge le couvercle."),
     ("charniere", haut(42, -1), "couvercle", haut(-30, 25), "meme", "moyenne", None, "Le bloc central répond comme le couvercle. Même métal supposé."),
     ("charniere", haut(44, -9), "poignee", haut(55, -8), "differente", "sure", None, "Métal contre plastique, de part et d'autre de la fente."),
@@ -323,9 +347,9 @@ PAIRES = [
     ("corps_du_bas", cote(54, -90), "couvercle", haut(10, 25), "meme_finition_differente", "sure", None, "Deux pièces éloignées, même métal nu."),
     ("bouton", ("flanc", 60, 76), "corps_du_haut", cote(60, 25), "differente", "sure", None, "Gris voisins sans reflet, mais le métal a un reflet net et le bouton non."),
     ("poignee", ("arche", 0, 0), "poignee", haut(74, -1), "meme", "sure", None, "L'intérieur sombre de l'arche et le dos, une seule pièce."),
-    ("logo", cote(-114, -31), "bague", cote(-135, -31), "ne_sait_pas", "sure", 80, "Encre ou métal noirci : question ouverte."),
-    ("rainure_du_joint", cote(120, -38.7), "bague", cote(120, -31), "ne_sait_pas", "sure", None, "Joint ou fond de rainure en métal."),
-    ("rebord_sous_la_charniere", haut(40, -10), "poignee", ("patte", 38, 30), "ne_sait_pas", "sure", 6, "Même pièce sur le scan, mais trop brillant sur les photos."),
+    ("logo", ("pres", -98.0, -30.3), "bague", cote(-135, -31), "ne_sait_pas", "sure", 1, "Encre ou métal noirci : question ouverte."),
+    ("rainure_du_joint", ("pres", 120, -39.4), "bague", cote(120, -31), "ne_sait_pas", "sure", None, "Joint ou fond de rainure en métal."),
+    ("rebord_sous_la_charniere", haut(40, -10), "poignee", ("patte", 38, 30), "meme", "moyenne", 6, "Même pièce sur le scan, et même réponse en lumière directe. Le rebord paraît clair à cause du métal au-dessus."),
     ("interieur_du_bec", haut(-73.5, -1), "corps_du_haut", cote(172, 20), "ne_sait_pas", "sure", 76, "Dépôt de café, ou métal éclairé par des rebonds."),
     ("axe_de_charniere", ("axe", 41.6, 50.2), "charniere", haut(44, -9), "ne_sait_pas", "sure", 0, "Acier ou aluminium, trop petit pour trancher."),
     ("coeur_de_soupape", ("soupape", 0, 0), "soupape", ("soupape", 3.4, 150), "ne_sait_pas", "sure", 21, "Le fond du trou est peut-être un autre métal."),
@@ -338,13 +362,13 @@ def _cibler(points, cible):
     dx, dy = x - CENTRE[0], y - CENTRE[1]
     r = np.hypot(dx, dy)
     genre, a, b = cible
-    if genre in ("cote", "flanc"):
+    if genre in ("cote", "pres", "flanc"):
         ecart = np.radians((np.degrees(np.arctan2(dy, dx)) - a + 180) % 360 - 180)
-        return np.hypot(ecart * (r if genre == "cote" else 8.0), z - b)
+        return np.hypot(ecart * (8.0 if genre == "flanc" else r), z - b)
     if genre == "haut":
         return np.hypot(x - a, y - b) + 0.05 * np.maximum(z.max() - z, 0)
-    if genre == "bas":
-        return np.hypot(z + 38, y + 1)
+    if genre == "bout":
+        return np.hypot(np.hypot(x - 56, z + 32), np.minimum(np.abs(y - 6.5), np.abs(y + 12.2)))
     if genre == "patte":
         return np.hypot(np.hypot(x - a, z - b), np.minimum(np.abs(y - 10.2), np.abs(y + 12.2)))
     if genre == "arche":
@@ -368,7 +392,7 @@ def paires(surface, zone, points, vues):
             candidates = np.flatnonzero((zone == NUMERO[nom]) & (vues >= min(8, vues[zone == NUMERO[nom]].max())))
             ordre = candidates[np.argsort(_cibler(points[candidates], cible))[:400]]
             choix = ordre[0]
-            for marge in (0.9, 0.6, 0.35):
+            for marge in (0.35,) if cible[0] == "pres" else (0.9, 0.6, 0.35):
                 purs = [c for c in ordre if (zone[arbre.query_ball_point(points[c], marge)] == zone[c]).all()]
                 if purs:
                     choix = purs[0]
