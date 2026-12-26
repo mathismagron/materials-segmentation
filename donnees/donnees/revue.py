@@ -39,6 +39,8 @@ def dossier(jeu, objet, annotateur):
 
 
 def _source(jeu, objet, depuis):
+    if (annotation.dossier(jeu, objet, depuis) / "zone_faces.npy").exists():
+        raise ValueError(f"« {depuis} » est une annotation à zones : la relire avec `python -m donnees relire {objet}`")
     faces = annotation.faces_annotateur(jeu, objet, depuis)
     ignorer_dos = annotation.materiaux(jeu, objet, depuis).get("ignorer_dos", False)
     return faces, ignorer_dos

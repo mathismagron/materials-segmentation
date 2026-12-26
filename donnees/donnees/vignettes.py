@@ -271,7 +271,7 @@ def vignette(ex, taille=360):
     visibles = [e for e in np.unique(c) if 0 < e < labels.NON_COUVERT]
     entrees = [(couleurs[e], noms[e - 1]) for e in visibles]
     if (c == labels.NON_COUVERT).any():
-        entrees.append(((78, 82, 95), "non couvert par le scan (255)"))
+        entrees.append(((78, 82, 95), "hors de la note (255)"))
     h_legende = legende(mesure, 0, 0, largeur - 2 * marge, entrees, sous)
     hauteur = haut + taille + 56 + h_legende + marge
 
