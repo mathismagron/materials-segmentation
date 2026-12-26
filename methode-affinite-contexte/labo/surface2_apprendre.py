@@ -13,7 +13,7 @@ import torch
 import torch.nn.functional as F
 
 from labo.gpu import charger
-from labo.surface2 import BORNE, N_INFO, RASANT, Agregateur, Objet, joint, lire_vues, objets_de
+from labo.surface2 import BORNE, RASANT, Agregateur, Objet, cotes_seules, joint, objets_de
 
 PAIRES = 20_000
 
@@ -50,7 +50,7 @@ def cache(a):
             brut = [torch.load(f, weights_only=False)["e"].long() for _, f in cas]
             o = Objet([c for c, _ in cas], [f for _, f in cas], dev, a.points)
             e = torch.as_tensor(np.array([int(brut[k][c]) for k, c in zip(o.pose, o.cel)]), device=dev)
-            lire_vues(o, reseaux, a.essais, None)
+            cotes_seules(o, reseaux, a.essais)
             i, j, meme, pese = tirer_paires(o, e, g=g)
             geo = torch.stack([(o.geo[i, :3] - o.geo[j, :3]).norm(dim=1), (o.geo[i, 3:] * o.geo[j, 3:]).sum(1)], 1)
             sj = joint(o, reseaux, a.essais)[0][i, j]

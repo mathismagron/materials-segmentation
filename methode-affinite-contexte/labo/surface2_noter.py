@@ -2,7 +2,7 @@
 
 python -m labo.surface2_noter sim <rasters> <sortie> [--choix choix.json]      # scènes simulées, vérité dans les rasters. Sans `--choix`, choisit
                                                                                # le décalage de chaque approche et l'écrit dans `<sortie>/choix.json`
-python -m labo.surface2_noter pc <base> <sortie> --choix choix.json            # sur le PC, vérité en images (`dev2-affinite-24`, `martine`)
+python -m labo.surface2_noter pc <base> <sortie> --choix choix.json            # sur le PC, vérité en images (`dev2-affinite`, `martine`)
 
 Note d'un objet : moyenne sur ses poses de l'ARI au pixel (à la cellule pour le simulé). Une seule matière : 1 si K = 1, 0 sinon.
 Majorité fausse : paires de points que plus de la moitié des poses qui voient les deux décident à tort, chacune lue seule (`vue`). On donne la part
@@ -43,7 +43,9 @@ def verite_pc(base, cas, npz):
     k, d = int(pose[1:]), racine() / base / objet
     v = next(x for x in (d / "verite" / tier / f"pose_{k:02d}", d / "verite" / f"pose_{k:02d}") if (x / "materiau.png").exists())
     t = np.asarray(Image.open(v / "materiau.png"))
-    dedans = np.asarray(Image.open(d / "mvps" / tier / f"masks/pose_{k:02d}.png").convert("L")) > 127
+    masque = f"mvps/{tier}/masks/pose_{k:02d}.png"  # `dev2` à 24 poses : la vérité est dans `dev2-affinite`, 16 masques dans `dev2-affinite-24`
+    masque = d / masque if (d / masque).exists() else racine() / f"{base}-24" / objet / masque
+    dedans = np.asarray(Image.open(masque).convert("L")) > 127
     (h, w, q), (y0, x0), cel = npz["forme"], npz["origine"], npz["cellules"]
     y, x = np.nonzero(dedans)
     i = np.searchsorted(cel, ((y - y0) // q) * w + (x - x0) // q)
@@ -80,6 +82,22 @@ def resumer(R, decalages):
         notes = np.array([x[0] for x in r.values()]).mean(0)
         juste = np.array([[abs(k - x[2]) < 0.5 for k in x[1]] for x in r.values()]).mean(0)
         print(f"  {n:14s}", " ".join(f"{d:g}:{v:.3f}" for d, v in zip(decalages, notes)), "| K juste", " ".join(f"{v:.2f}" for v in juste))
+
+
+def exporter(a):
+    """Au format de `labo.reel.noter` : `<dest>/<approche>/vue` (les cartes vue par vue) et `<dest>/<approche>/3d`, `e` au décalage choisi."""
+    choix = json.loads(a.choix.read_text())
+    for d in sorted(x for x in a.sortie.iterdir() if x.is_dir() and x.name != "vue" and any(x.glob("*.npz"))):
+        for mode, source, nom in (("vue", a.sortie / "vue", "vue"), ("3d", d, d.name)):
+            (a.dest / d.name / mode).mkdir(parents=True, exist_ok=True)
+            dec = choix.get(nom, choix.get(nom.removesuffix("_proche"), 0.5))
+            for f in source.glob("*.npz"):
+                if f.name.endswith("_surface.npz"):
+                    continue
+                with np.load(f) as z:
+                    c = {k: z[k] for k in z.files}
+                c["e"] = c["tous"][list(c["decalages"]).index(dec)]
+                np.savez_compressed(a.dest / d.name / mode / f.name, **c)
 
 
 def principal(a):
@@ -156,4 +174,9 @@ if __name__ == "__main__":
         c.add_argument("sortie", type=Path)
         c.add_argument("--choix", type=Path)
         c.add_argument("--objets")
-    principal(p.parse_args())
+    c = q.add_parser("exporter")
+    c.add_argument("sortie", type=Path)
+    c.add_argument("dest", type=Path)
+    c.add_argument("--choix", type=Path, required=True)
+    a = p.parse_args()
+    exporter(a) if a.quoi == "exporter" else principal(a)

@@ -110,7 +110,14 @@ class Objet:
             self.infos[v, j] = torch.as_tensor(self.info[j][self.idx[v, j]], device=dev)
         r = np.quantile(np.linalg.norm(self.pP - self.pP.mean(0), axis=1), 0.9)
         self.geo = torch.as_tensor(np.c_[(self.pP - self.pP.mean(0)) / r, self.pN], dtype=torch.float32, device=dev)
-        self.sv, self.joint = None, {}
+        self.sv, self.joint, self.lues = None, {}, {}
+
+
+def lire_une(o, res, j, essais):
+    """La lecture d'une pose par un réseau, gardée sur le processeur : plusieurs ensembles s'en servent."""
+    if (id(res), j) not in o.lues:
+        o.lues[id(res), j] = [(n, c, z.half().cpu(), b) for n, c, z, b in lire_cadres(res, [o.cs[j]], essais)]
+    return [(n, c, z.to(o.dev).float(), b) for n, c, z, b in o.lues[id(res), j]]
 
 
 def lire_vues(o, reseaux, essais, ex, decalages=DECALAGES):
@@ -120,7 +127,7 @@ def lire_vues(o, reseaux, essais, ex, decalages=DECALAGES):
     attente, o.sv = [], torch.zeros(o.K, o.L, o.L, dtype=torch.float16, device=o.dev)
     o.vues = []
     for j, c in enumerate(o.cs):
-        ls = [x for res in reseaux for x in lire_cadres(res, [c], essais)]
+        ls = [x for res in reseaux for x in lire_une(o, res, j, essais)]
         m = (c.r.masque > 0).cpu().numpy()
         n, f = int(m.sum()), bloc(c)
         ia = appuis(n)
@@ -144,8 +151,10 @@ def lire_vues(o, reseaux, essais, ex, decalages=DECALAGES):
 
 
 @torch.no_grad()
-def lire_joint(res, cs, essais, voulues):
-    """Tous les cadres de `cs`, objet entier, dans un seul passage comme une seule scène. Rend `z` [essais, cellules voulues, D] par cadre, et les biais."""
+def lire_joint(res, cs, essais, voulues, seules=False):
+    """Tous les cadres de `cs`, objet entier, dans un seul passage comme une seule scène. Rend `z` [essais, cellules voulues, D] par cadre, et les biais.
+
+    `seules` : un seul passage aussi, mais chaque cadre est sa propre scène, donc lu comme s'il était seul."""
     dev = cs[0].geo.device
     cadres = [entier(c) for c in cs]
     places = [torch.nonzero(c.r.masque > 0)[i] // bloc(c) for c, i in zip(cs, voulues)]
@@ -162,7 +171,7 @@ def lire_joint(res, cs, essais, voulues):
             d.geo = geo
             tr.append(d)
         with torch.autocast(dev.type, dtype=torch.bfloat16, enabled=dev.type == "cuda"):
-            z = res(tr, [0] * len(tr))[0]
+            z = res(tr, list(range(len(tr))) if seules else [0] * len(tr))[0]
         z = z.float()
         for j, p in enumerate(places):
             h, w = tr[j].r.masque.shape
@@ -175,20 +184,35 @@ def lire_joint(res, cs, essais, voulues):
     return [torch.stack(s) for s in sorties], biais
 
 
+def aux_points(o, res, essais, paquet, seules=False):
+    """z [poses du paquet, essais, L, D], nul où la pose ne voit pas le point, et les biais."""
+    vis = [np.flatnonzero(o.idx[:, j] >= 0) for j in paquet]
+    zs, biais = lire_joint(res, [o.cs[j] for j in paquet], essais, [torch.as_tensor(o.idx[v, j], device=o.dev) for v, j in zip(vis, paquet)], seules)
+    z = torch.zeros(len(paquet), essais, o.L, zs[0].shape[-1], device=o.dev)
+    for a, v in enumerate(vis):
+        z[a][:, v] = zs[a]
+    return z, biais
+
+
 def lire_paquet(o, reseaux, essais, paquet):
-    """z [essais, L, D] de chaque pose du paquet, par réseau. Gardé pour les approches qui repassent sur le même paquet."""
-    cle = (tuple(paquet), essais)
-    if cle not in o.joint:
-        vis = [np.flatnonzero(o.idx[:, j] >= 0) for j in paquet]
-        sortie = []
-        for res in reseaux:
-            zs, biais = lire_joint(res, [o.cs[j] for j in paquet], essais, [torch.as_tensor(o.idx[v, j], device=o.dev) for v, j in zip(vis, paquet)])
-            z = torch.zeros(len(paquet), essais, o.L, zs[0].shape[-1], device=o.dev)
-            for a, v in enumerate(vis):
-                z[a][:, v] = zs[a]
-            sortie.append((z, biais))
-        o.joint[cle] = sortie
-    return o.joint[cle]
+    """`aux_points` par réseau, gardé pour les approches qui repassent sur le même paquet."""
+    for res in reseaux:
+        if (id(res), tuple(paquet), essais) not in o.joint:
+            o.joint[id(res), tuple(paquet), essais] = aux_points(o, res, essais, paquet)
+    return [o.joint[id(res), tuple(paquet), essais] for res in reseaux]
+
+
+def cotes_seules(o, reseaux, essais, paquet=12):
+    """`o.sv` sans les cartes de chaque pose : les poses passent par lots, chacune seule. Pour apprendre A5, bien plus vite que `lire_vues`."""
+    somme = torch.zeros(o.K, o.L, o.L, device=o.dev)
+    for res in reseaux:
+        for d in range(0, o.K, paquet):
+            z, biais = aux_points(o, res, essais, list(range(d, min(d + paquet, o.K))), seules=True)
+            for a in range(len(z)):
+                for zt, b in zip(z[a], biais):
+                    somme[d + a] += (b - torch.cdist(zt, zt).pow(2)).clamp(-BORNE, BORNE)
+    vu = o.vu.T.float()
+    o.sv = (somme / (essais * len(reseaux)) * vu[:, :, None] * vu[:, None]).half()
 
 
 def paquets(recouvrement, taille):
@@ -494,30 +518,35 @@ def principal(a):
     from affinite_contexte.garde import GARDE_VERITE
 
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    reseaux = [charger(p, dev) for p in a.poids.split(",")]
+    charges = [charger(p, dev) for p in a.poids.split(",")]
+    # `--ensembles N=0;N2=1;NN2=0,1` : un sous-dossier par ensemble de réseaux, chaque réseau n'étant lu qu'une fois
+    ensembles = [(n, [charges[int(i)] for i in r.split(",")]) for n, r in (x.split("=") for x in a.ensembles.split(";"))] if a.ensembles else [("", charges)]
     agr = [(Path(f).stem, charger_agregateur(f, dev)) for f in (a.agregateur.split(",") if a.agregateur else [])]
-    tout = approches(reseaux, a.essais, agr)
     noms = a.approches.split(",") + [n for n, _ in agr if n not in a.approches.split(",")]
-    assert all(n in tout or n == "vue" for n in noms), [n for n in noms if n not in tout]
+    assert all(n in approches(charges, a.essais, agr) or n == "vue" for n in noms), noms
     a.sortie.mkdir(parents=True, exist_ok=True)
     with ProcessPoolExecutor(a.fils, mp_context=multiprocessing.get_context("spawn")) as ex, GARDE_VERITE, torch.no_grad():
         for objet, cas in objets_de(a.rasters, a.objets and a.objets.split(",")).items():
-            if len(cas) < 2 or all((a.sortie / n / f"{cas[-1][0]}.npz").exists() for n in noms):
+            if len(cas) < 2 or all((a.sortie / e / n / f"{cas[-1][0]}.npz").exists() for e, _ in ensembles for n in noms):
                 continue
             t0 = time.time()
             o = Objet([c for c, _ in cas], [f for _, f in cas], dev, a.points)
             o.nom = objet
-            lire_vues(o, reseaux, a.essais, ex)
-            lecture = time.time() - t0
-            if "vue" in noms:
-                ecrire(a.sortie / "vue", o, [v["cartes"].astype(np.uint8) for v in o.vues])
-                garder_surface(a.sortie / "vue", o, np.zeros((len(DECALAGES), o.L), np.uint8), DECALAGES)
-            suite = []
-            for n in noms:
-                if n != "vue":
-                    t, K = traiter(o, n, tout[n], a.sortie)
-                    suite.append(f"{n} {t:.0f} s K {K[DECALAGES.index(0.5)]}")
-            print(f"{objet} {o.K} poses, {o.L} points, lecture {lecture:.0f} s |", " | ".join(suite), flush=True)
+            for e, reseaux in ensembles:
+                t1, sortie, tout = time.time(), a.sortie / e, approches(reseaux, a.essais, agr)
+                lire_vues(o, reseaux, a.essais, ex)
+                lecture = time.time() - t1
+                if "vue" in noms:
+                    ecrire(sortie / "vue", o, [v["cartes"].astype(np.uint8) for v in o.vues])
+                    garder_surface(sortie / "vue", o, np.zeros((len(DECALAGES), o.L), np.uint8), DECALAGES)
+                suite = []
+                for n in noms:
+                    if n != "vue":
+                        t, K = traiter(o, n, tout[n], sortie)
+                        suite.append(f"{n} {t:.0f} s K {K[DECALAGES.index(0.5)]}")
+                print(f"{objet} {e} {o.K} poses, {o.L} points, lecture {lecture:.0f} s |", " | ".join(suite), flush=True)
+            giga = torch.cuda.max_memory_allocated() / 2**30 if dev.type == "cuda" else 0
+            print(f"{objet} en {time.time() - t0:.0f} s, mémoire GPU au plus {giga:.1f} Go", flush=True)
             del o
             torch.cuda.empty_cache()
     assert GARDE_VERITE.verite_open_count == 0
@@ -530,6 +559,7 @@ if __name__ == "__main__":
     p.add_argument("--poids", required=True)
     p.add_argument("--approches", default="vue,a1,a1med,a1tronq,a1bas,a2,a2b,a6conf,a6em,a3,a3p,a3w,a3g4,a3g8,a13")
     p.add_argument("--agregateur", default="")
+    p.add_argument("--ensembles", default="")
     p.add_argument("--objets")
     p.add_argument("--essais", type=int, default=8)
     p.add_argument("--points", type=int, default=POINTS)

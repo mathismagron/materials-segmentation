@@ -162,3 +162,13 @@ def test_note_d_un_cas():
     s, K = noter_cas(np.array([[0, 0, 1, 1, 0], [0, 0, 0, 0, 0]]), vrai)
     assert K == 2 and s[0] == (1.0, 2) and s[1] == (0.0, 1)
     assert noter_cas(np.array([[0, 0, 0]]), np.array([3, 3, 3]))[0] == [(1.0, 1)]
+
+
+def test_cotes_seules_comme_pose_par_pose(objet):
+    """Les poses lues en un lot, chacune seule, donnent les log-cotes de `lire_vues`."""
+    _, o, res = objet
+    avant = o.sv.clone()
+    with torch.no_grad():
+        S2.cotes_seules(o, [res], 2, paquet=4)
+    neuf, o.sv = o.sv, avant
+    assert torch.allclose(neuf.float(), avant.float(), atol=0.05)
