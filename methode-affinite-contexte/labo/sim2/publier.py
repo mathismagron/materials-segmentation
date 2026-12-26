@@ -12,18 +12,19 @@ from pathlib import Path
 FICHE = """---
 license: cc-by-4.0
 ---
-# Simulateur E076 : scènes, matières et point de départ
+# Simulateur E076 : scènes, matières, réseaux et point de départ
 
 Produit par `methode-affinite-contexte/labo/sim2/` du dépôt https://github.com/mathismagron/materials-segmentation (fiches E076 à E084 de `TRACKER.md`, résumé dans `SIMULATEUR.md`).
 
 | Élément | Contenu |
 |---|---|
 | `jumelles/` | 40 scènes identiques dans Blender, l'ancien simulateur et le nouveau : maillage, matières, caméras, LED, rendus de Blender (4 096 et 1 024 échantillons), mesures des deux simulateurs. C'est le « avant » |
-| `temoin/` | lot témoin de 1 000 scènes : une recette par ligne (`recettes.jsonl`), les lectures d'entraînement (`rasters`), quelques scènes avant descripteurs (`brut`) |
+| `temoin_corrige/` | **le lot à utiliser** : 998 scènes, graines 2000 à 2999, commit `4e31054`. Une recette par ligne (`recettes.jsonl`), les lectures d'entraînement (`rasters`), quelques scènes avant descripteurs (`brut`) |
+| `temoin/` | premier lot témoin de 1 000 scènes, graines 1000 à 1999, commit `5957259`. La règle des métaux y était fausse : une scène touchée (1547) |
 | `controle/` | scènes de contrôle, faites sur des modèles 3D absents du lot témoin |
 | `textures/` | 476 textures libres à l'échelle, au format `Tuile` |
 | `chaussures/` | 162 scans de chaussures de Google, réorientés et découpés |
-| `poids/` | réseaux entraînés dessus |
+| `poids/` | réseaux entraînés dessus : `N.pt` sur `temoin/`, `N2.pt` sur `temoin_corrige/` (fiche E084) |
 | `ATTRIBUTIONS.csv` | auteur, page et licence de chaque modèle, scan et texture |
 
 Une scène se refait à l'identique depuis sa recette avec `python -m labo.sim2.refaire`. **Ne pas entraîner sur `controle/`.** Aucun objet du banc, de `dev2` ni des verdicts n'y figure.
@@ -43,6 +44,7 @@ if __name__ == "__main__":
     p.add_argument("dossier", type=Path)
     p.add_argument("--racine", type=Path, default=Path.home() / "s")
     p.add_argument("--quoi", default="jumelles,temoin,textures,chaussures,attributions")
+    p.add_argument("--lots", help="pour `temoin` : seulement ces dossiers")
     a = p.parse_args()
     r, d, quoi = a.racine, a.dossier, a.quoi.split(",")
     d.mkdir(parents=True, exist_ok=True)
@@ -54,8 +56,8 @@ if __name__ == "__main__":
         tar(d / "jumelles/mesures.tar.zst", r / "cmp/lots", *lots)
         tar(d / "jumelles/cartes.tar.zst", r / "cmp", "echelle.json", *sorted(x.name for x in (r / "cmp").glob("lu_*")))
     if "temoin" in quoi:
-        for nom, src in (("temoin", r / "final"), ("controle", r / "final_controle")):
-            if not src.exists():
+        for nom, src in (("temoin", r / "final"), ("controle", r / "final_controle"), ("temoin_corrige", r / "livre")):
+            if not src.exists() or (a.lots and nom not in a.lots.split(",")):
                 continue
             (d / nom).mkdir(exist_ok=True)
             for part in sorted(src.iterdir()):
