@@ -2456,6 +2456,40 @@ Chacun a travaillé 35 minutes sur le code et la machine, sans voir l'avis des a
   graines 41 et 42, puis `labo.gpu --lecture cadres --garder` et `labo.noter_lot2`. N : 2 h 40 sur une carte partagée. N2 : 2 h 19 sur une carte presque libre, 11 minutes sous la consigne de 2 h 30.
 
 
+## Mission du 2026-12-26 au soir : le réel annoté et une seule carte par objet
+
+Branche `exp/E085-reel-et-surface`, partie de `exp/E076-simulateur`. Vérités des objets réels : `labels-v6`, lues avec `donnees` de `main`.
+
+### E085. Point de départ sur quatre vrais objets, et les seuils
+
+- **Question** : que valent nos réseaux sur des objets réels dont la vérité est relue ? C'est la première fois qu'on peut le dire.
+- **Lecture** : 24 poses de référence fixes (`labo/reel/poses.json`, les 15 poses de `buddha`), huit photos par pose, les mêmes pour tous (règle `loin`). Zones incertaines hors de la note. `moka_pot`, `minotaur` et `buddha` servent au développement. `sneakers` est noté au départ et à la fin, sans aucune image regardée ni aucun choix.
+- **Lecteur de Bonn** (`labo/reel/bonn.py`) : l'éclairement prédit explique les photos aussi bien que sur MARTINE (corrélation de 0,91 et 0,83, contre 0,70 à 0,95), et les ombres tombent juste (5 à 7 % de lumière dedans).
+- **Résultat**, ARI vue par vue puis une seule carte 3D (`labo.surface`, notée dans les mêmes vues) :
+
+  | | `moka_pot` | `minotaur` | `buddha` | `sneakers` | moyenne |
+  |---|---|---|---|---|---|
+  | couleur seule | 0,02, 0,12 | 0,42, 0,36 | 0,30, 0,34 | 0,29, 0,38 | 0,25, 0,30 |
+  | t13 (E045) | 0,79, 0,87 | 0,14, 0,12 | 0,97, 0,98 | 0,39, 0,41 | **0,57, 0,60** |
+  | R1 et R2 | 0,43, 0,77 | 0,15, 0,07 | 0,98, 0,98 | 0,15, 0,15 | 0,43, 0,49 |
+  | N | 0,26, 0,29 | 0,17, 0,13 | 0,93, 0,97 | 0,36, 0,43 | 0,43, 0,46 |
+  | N2 | 0,54, 0,73 | 0,08, 0,05 | 0,98, 0,98 | 0,17, 0,17 | 0,44, 0,48 |
+  | N et N2 | 0,47, 0,61 | 0,14, 0,13 | 0,98, 0,98 | 0,30, 0,26 | 0,47, 0,50 |
+
+  Accord entre poses de la lecture vue par vue : `moka_pot` 0,65 pour t13, 0,41 pour N et N2. `sneakers` 0,47 et 0,39.
+- **Lecture** : la version conseillée par E084 (N et N2) ne se confirme pas sur le réel annoté. t13 reste devant, surtout grâce à `moka_pot`. `buddha` est presque résolu par tous. Sur `minotaur`, les réseaux trouvent le bronze nu au bout des cornes mais réunissent le marbre du socle et la patine verte,
+  que la couleur seule sépare mieux.
+
+**Seuils figés le 2026-12-26 à 22:15, avant tout entraînement de la nuit.**
+
+1. Réseaux : moyenne des notes `dev2` des deux nouvelles graines, lues seules, d'au moins 0,913 (N et N2 seuls : 0,911 et 0,874, soit 0,893, plus 0,02). Moyenne des quatre objets réels vue par vue d'au moins 0,435 (N et N2 seuls), aucun objet en baisse de plus de 0,05. À côté, l'écart à t13 (0,57).
+2. Accord entre poses, vue par vue, du réseau conseillé : au moins 0,75 sur `moka_pot` et 0,60 sur `sneakers`, avec au moins deux matières trouvées.
+3. Carte 3D : sur la moyenne des quatre objets, elle bat la lecture vue par vue du même réseau ET t13 (0,57 vue par vue, 0,60 en carte 3D).
+4. Couverture du réel : distance médiane de `moka_pot` en baisse d'au moins 10 % face à la loi d'hier, aucun objet dégradé de plus de 3 %.
+
+- **Décalage** : choisi sur des scènes simulées de contrôle, jamais sur un objet réel.
+- **D'où vient le gain** : Q (1 000 premières scènes de la nouvelle loi) contre N et N2 (1 000 scènes de l'ancienne) dit l'effet de la nature des scènes. P1 (environ 10 000 scènes) contre Q dit l'effet du nombre. Les nouveaux réseaux lus avec et sans les mesures ajoutées disent l'effet des mesures. Même recette, même nombre de pas (18 500) pour tous.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible
