@@ -8,6 +8,8 @@ Rangement, sous `MATERIALS_SEG_DATA/<jeu>/<objet>/verite/` :
     annotation/<annotateur>/faces_eloignees.npy    faces qu'aucune vue peinte ne voit
     annotation/<annotateur>/controle/              superpositions pour la relecture, non publiées
     materiaux.json, materiau_faces.npy, materiau_pcd.npy, <tier>/pose_KK/materiau.png, purete.png   après `finaliser`
+
+Une annotation à zones (`zones.py`) a en plus `zone_faces.npy`, `paires.json` et `fiche.md`, et `zone.png` par pose.
 """
 
 import json
@@ -16,7 +18,7 @@ import time
 import numpy as np
 from PIL import Image
 
-from . import commun, evaluation, geometrie, labels
+from . import commun, evaluation, geometrie, labels, zones
 
 COULEURS = np.array([
     [0, 0, 0], [230, 25, 75], [60, 180, 75], [255, 225, 25], [0, 130, 200], [245, 130, 48], [145, 30, 180],
@@ -76,7 +78,7 @@ def cartes_peintes(jeu, objet, annotateur, tier):
 def apercu(obj, k):
     """Image de la pose `k` pour l'œil : maximum sur les LED, image noire soustraite, gamma 2,2, en uint8."""
     noire = obj.noire(k)
-    maximum = np.max([obj.image(k, led) for led in range(geometrie.N_LED)], axis=0) - noire
+    maximum = np.max([obj.image(k, led) for led in range(obj.n_led)], axis=0) - noire
     echelle = np.percentile(maximum[obj.masque(k)], 99.5) if obj.masque(k).any() else maximum.max()
     return (np.clip(np.maximum(maximum, 0) / max(echelle, 1e-9), 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)
 
@@ -133,28 +135,64 @@ def faces_annotateur(jeu, objet, annotateur):
 
 
 def finaliser(jeu, objet, annotateur, tiers, relecteur=None, version=1):
-    """Écrit la vérité publiable de l'objet à partir des étiquettes par face d'un annotateur."""
-    faces = faces_annotateur(jeu, objet, annotateur)
-    ignorer_dos = materiaux(jeu, objet, annotateur).get("ignorer_dos", False)
+    """Écrit la vérité publiable de l'objet à partir des étiquettes par face d'un annotateur.
+
+    Une annotation à zones (`zones.py`) ajoute `zone_faces.npy`, `zone_pcd.npy`, une carte `zone.png` par vue, les paires
+    et la fiche. Ses zones incertaines valent 255 dans les cartes notées, comme les pixels sans maillage. Elle doit avoir
+    été validée par un relecteur (`relecture.py`) : une proposition non relue ne remplace jamais la vérité.
+    """
+    base = dossier(jeu, objet, annotateur)
+    contenu = materiaux(jeu, objet, annotateur)
+    ignorer_dos = contenu.get("ignorer_dos", False)
+    a_zones = (base / "zone_faces.npy").exists()
+    if a_zones:
+        if not contenu.get("proposition") or not contenu.get("relecteur"):
+            raise ValueError(f"« {annotateur} » n'a pas été validée par un relecteur : `python -m donnees relire {objet}`")
+        zones.verifier(contenu)
+        zone_faces = np.load(base / "zone_faces.npy")
+        faces = zones.materiau_faces(contenu, zone_faces)
+    else:
+        faces = faces_annotateur(jeu, objet, annotateur)
     verite = dossier_verite(jeu, objet)
     np.save(verite / "materiau_faces.npy", faces)
+    if a_zones:
+        np.save(verite / "zone_faces.npy", zone_faces)
+        for nom in ("paires.json", "fiche.md"):
+            if (base / nom).exists():
+                (verite / nom).write_bytes((base / nom).read_bytes())
     gt_pcd = commun.racine() / jeu / objet / "gt" / "gt_pcd.npy"
     controles = {}
     for tier in tiers:
         obj = geometrie.charger(jeu, objet, tier)
         if tier == tiers[0] and gt_pcd.exists():
-            np.save(verite / "materiau_pcd.npy", labels.reporter_points(obj.maillage, faces, np.load(gt_pcd)))
-        non_couverts, masque_total = 0, 0
+            if a_zones:
+                zone_pcd = labels.reporter_points(obj.maillage, zone_faces, np.load(gt_pcd))
+                np.save(verite / "zone_pcd.npy", zone_pcd)
+                np.save(verite / "materiau_pcd.npy", zones.materiau_faces(contenu, zone_pcd))
+            else:
+                np.save(verite / "materiau_pcd.npy", labels.reporter_points(obj.maillage, faces, np.load(gt_pcd)))
+        non_couverts, incertains, masque_total = 0, 0, 0
         for k in range(obj.n_poses):
-            carte = labels.projeter(obj, faces, k, ignorer_dos=ignorer_dos)
-            ecrire_carte(verite / tier / f"pose_{k:02d}" / "materiau.png", carte)
-            ecrire_carte(verite / tier / f"pose_{k:02d}" / "purete.png", labels.purete(carte))
-            non_couverts += int((carte == labels.NON_COUVERT).sum())
-            masque_total += int((carte > 0).sum())
+            vus = labels.faces_vues(obj, k, ignorer_dos=ignorer_dos)
+            carte = labels.carte_depuis_faces(obj.masque(k).shape, *vus, faces)
+            sortie = verite / tier / f"pose_{k:02d}"
+            ecrire_carte(sortie / "materiau.png", carte)
+            ecrire_carte(sortie / "purete.png", labels.purete(carte))
+            if a_zones:
+                # 0 : hors de l'objet, ou pixel du masque sans maillage. Sinon, le numéro de la zone.
+                ecrire_carte(sortie / "zone.png", labels.carte_depuis_faces(carte.shape, *vus, zone_faces, sans_face=0))
+            sans_face = int((vus[2] < 0).sum())
+            non_couverts += sans_face
+            incertains += int((carte == labels.NON_COUVERT).sum()) - sans_face
+            masque_total += len(vus[2])
         controles[tier] = {"part_masque_non_couverte": non_couverts / max(masque_total, 1)}
-    contenu = materiaux(jeu, objet, annotateur)
-    contenu.update({"relecteur": relecteur, "date": time.strftime("%Y-%m-%d"), "version": version,
-                    "tiers": list(tiers), "controles": controles})
+        if a_zones:
+            controles[tier]["part_masque_incertaine"] = incertains / max(masque_total, 1)
+    contenu.update({"relecteur": relecteur or contenu.get("relecteur"), "date": time.strftime("%Y-%m-%d"),
+                    "version": version, "tiers": list(tiers), "controles": controles})
+    if a_zones:
+        contenu["identifiants"] = ("0 = fond et plateau, k = materiaux[k - 1], 255 = hors de la note : zone.png dit si "
+                                   "c'est une zone incertaine (son numéro) ou un pixel sans maillage (0)")
     (verite / "materiaux.json").write_text(json.dumps(contenu, indent=1, ensure_ascii=False), encoding="utf-8")
     return controles
 
