@@ -48,6 +48,7 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 - [ ] S13. Deux récipients identiques, une matière puis deux : pourquoi plus de la moitié des paires sont-elles ratées, même vues à l'entraînement (E062) ?
 - [x] S14. Un simulateur rapide peut-il remplacer Blender ? Oui pour fabriquer les mesures et pour entraîner (E078, E084). Non pour le verre épais et les reliefs qui déplacent la surface.
 - [ ] S15. Pourquoi les cartes de `moka_pot` et de `sneakers` changent-elles d'une pose à l'autre, même avec N et N2 (accord de 0,31 à 0,58) ?
+- [ ] S16. Le relief lu dans une photo penchée explique-t-il S15 ? Porte et essai écrits dans E085, pas encore lancés.
 - [x] S5. Les LED de MARTINE s'écartent-elles de leur calibration ? **Réponse changée le 2026-12-25** : oui, sur les objets. Les LED du bas y donnent 8 à 15 % de
   moins que leur calibration, avec le même motif sur `rock`, `lego` et `sneakers`, stable d'une pose à l'autre (E063). Sur la sphère mate, l'écart reste de 1 %, car la
   calibration vient d'elle. Le corriger n'améliore aucune lecture.
@@ -2456,6 +2457,33 @@ Chacun a travaillé 35 minutes sur le code et la machine, sans voir l'avis des a
   graines 41 et 42, puis `labo.gpu --lecture cadres --garder` et `labo.noter_lot2`. N : 2 h 40 sur une carte partagée. N2 : 2 h 19 sur une carte presque libre, 11 minutes sous la consigne de 2 h 30.
 
 
+### E085. Le relief lu dans la photo la plus de face, en bandes de fréquence
+
+**Fiche écrite le 2026-12-26, avant tout calcul sur carte graphique. Code prêt et répété sur de fausses données, rien n'a été lancé.**
+
+- **Origine** : proposition de Mathis sur les fréquences spatiales, et revue de `docs/pistes-2026-12-26/`. `texture()` lit déjà trois bandes, mais en pixels et dans la seule vue de référence. Dans un mini-essai idéal, pencher un tissu de 55 degrés change ces canaux autant que changer de tissu (1,82 contre 1,67 écart type en d4).
+- **Question** : les cartes changent-elles d'une pose à l'autre (S15) parce que le relief y est lu sous un autre angle ? Et le lire dans la photo la plus de face les rend-il plus stables ?
+- **Méthode** (`labo/face.py`) : pour chaque cellule, on cherche le même point dans les autres vues lues, et on garde le relief de celle qui le voit le plus de face. Huit bandes, de périodes 0,45 à 9 mm, puis la confiance de la normale, l'inclinaison, ce qu'on y gagne et la taille du pixel. Ces douze canaux entrent par une petite couche
+  neuve (9 216 paramètres) qui part de zéro : au premier pas, le réseau rend exactement ce que rend son témoin (testé).
+- **Aucune scène à refaire** : les lots publiés gardent les pentes de quatre vues par scène, au pixel. Aucune photo de plus non plus : une cellule ne consulte jamais plus de photos que la lecture n'en a (testé).
+- **Bras appariés** : B41 refait N, et B42 refait N2, avec la même graine, le même lot, la même recette et le même tirage de scènes (testé). Seuls les douze canaux changent. N et N2 sont déjà payés.
+- **Porte, à passer avant d'entraîner** (`labo/inclinaison.py`, lecture de N et N2 ensemble sur sept poses de `sneakers`, `moka_pot`, `lego` et `rock`) : les points en désaccord d'une pose à l'autre doivent être au moins 1,5 fois plus nombreux dans le tiers où l'inclinaison change le plus que dans celui où elle change le moins, **et** plus nombreux, à inclinaison
+  comparable, là où les canaux de texture diffèrent le plus. Sur `sneakers` ou sur `moka_pot`. Sinon la porte est fermée, l'hypothèse sur S15 tombe et rien n'est entraîné.
+- **Juges**, chaque réseau à son décalage, choisi une fois sur les scènes de contrôle :
+  1. l'accord entre poses, sans étiquette, moyenné sur 14 objets (`sneakers`, `moka_pot`, `lego` et les onze de `dev2`), apparié objet par objet. C'est le juge principal
+  2. les scènes de contrôle du simulateur, `dev2` sans la théière `d02`, et le nombre de lectures de `rock` coupées
+- **Gardé si** l'accord monte de 0,03 en moyenne, avec un intervalle à 95 % par tirage d'objets au-dessus de zéro, dans le même sens pour les deux graines, sans perdre plus d'une matière par carte (une carte d'une seule matière est toujours d'accord avec elle-même). **Et** si rien ne se perd : pas plus de 0,01 sur le contrôle ni sur `dev2` sans `d02`, aucune lecture de
+  `rock` coupée en plus.
+- **À refaire avec une autre graine si** seul `dev2` gagne, de 0,015 au moins : l'hypothèse ne l'annonçait pas. **Réfuté** dans les autres cas.
+- **Pourquoi pas les trois vrais objets seuls** : l'accord de `moka_pot` va de 0,24 à 0,46 entre R1 et R2, deux graines de la même recette. Un seuil sur trois objets mesurerait le hasard.
+- **Réserves écrites d'avance** : deux graines seulement. Un entraînement sur carte graphique ne se refait pas au bit près, donc l'écart entre un bras et son témoin contient aussi ce hasard. `dev2` a servi une cinquantaine de fois. Le lot de contrôle n'a sans doute que deux vues lues par scène [supposé], donc une seule autre photo à consulter : il sous-estime
+  l'effet, il ne sert ici que de garde-fou. Le relief vient des pentes d'une surface supposée mate : sur un métal, il n'est pas fiable.
+- **Risque de fond** : un descripteur plus fin peut couper un même tissu dont le tissage change, que la règle proposée le 2026-12-26 compte pour un seul matériau. À regarder sur les cartes de `sneakers`.
+- **Budget** : 1 h pour la porte [estimé], puis 6 à 7 h dont 4 h 40 à 5 h 20 d'entraînement [d'après E084]. Environ 10 € HT à 1,40 € de l'heure. Le script refuse de démarrer quoi que ce soit après 9 h, soit 12,60 € au plus si la machine est supprimée aussitôt.
+- **Commandes**, sur une L40S : `bash labo/e085.sh porte`, puis `bash labo/e085.sh lots faces bras lire juger emballer`. Sur le PC : `python -m labo.comparer_bras <lectures> --dev2`. Mode d'emploi complet dans [`labo/E085.md`](labo/E085.md).
+- **Suite si gardé** : 10 000 scènes avec ces canaux, puis E069 (une seule carte de surface). Si réfuté : 10 000 scènes sans eux.
+
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible
@@ -2558,6 +2586,8 @@ révoqués. Ceux de la mission précédente (`e047-*`) existent encore et expire
 
 ## Prochaines étapes
 
+**D'abord E085**, prêt à lancer : une porte d'environ une heure, puis deux entraînements appariés à N et N2. Son résultat dit avec quels canaux faire le point 2.
+
 Écrites le 2026-12-26, à la fin de la mission sur le simulateur. Elles remplacent les précédentes. Les points encore ouverts de celles-ci sont repris en fin de liste.
 
 1. **Annoter deux ou trois vrais objets** (`minotaur`, `buddha`, puis `sneakers`). C'est ce qui manque le plus : N et N2 découpent enfin `sneakers`, et personne ne peut dire à quel point c'est juste.
@@ -2635,3 +2665,5 @@ Mission GPU du 2026-12-24, lus en résumé ou en extraits, sauf mention :
   poses. Six cycles d'agents, quatre contrôles par des agents neufs, qui ont corrigé plusieurs de mes conclusions (E048, E055, E061, E062, E068). Validation et verdict gelé 2 notés une fois. Reste : les prochaines étapes ci-dessus.
 - **2026-12-26** (branche `exp/E076-simulateur`) : mission de nuit sur le simulateur, fiches E076 à E084, résumé dans `SIMULATEUR.md`. Quarante scènes jumelles, fuite de Blender trouvée et corrigée, traceur sur GPU aux seuls points utiles, extraction refaite sur GPU, épreuve sur de vraies photos, usine de 16 familles de scènes, deux lots de
   1 000 scènes, deux réseaux de 2 h 20 à 2 h 40. Quatre critiques par des agents neufs, dont le dernier a trouvé une règle de vérité fausse. Objectifs 2, 3 et 5 atteints, 1 et 4 en partie. 13,95 € HT. Reste : les prochaines étapes ci-dessus, et la fusion, non faite.
+- **2026-12-26** (branche `claude/cool-sagan-9xgnl6`, partie de `main` et de `exp/E076-simulateur`) : préparation d'E085, à la demande de Mathis, sans aucun calcul sur carte graphique. `labo/face.py`, `labo/inclinaison.py`, `labo/comparer_bras.py`, `labo/e085.sh`, 17 tests, et une répétition complète du script sur de fausses données. Trouvé en route : `labo.gpu` exige les
+  variables `W` et `M` de `labo.commun`, même sans s'en servir. Reste : louer la machine, lancer la porte.

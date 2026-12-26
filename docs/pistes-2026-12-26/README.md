@@ -73,7 +73,7 @@ missions précédentes (39,44 € pour 28,2 h). Les durées non mesurées sont m
 | 1 | Relire et valider les annotations de `moka_pot`, `minotaur`, `buddha` et `sneakers` | Sans elles, aucun progrès sur le réel ne se mesure. Propositions prêtes sur `feat/annotation-incertitude` | Aucun | Pas de GPU |
 | 2 | Une seule carte de surface avec N et N2 | E069 l'a faite avec R1 et R2 : accord entre poses de 0,37 à 0,93 sur `moka_pot`. Jamais refaite avec N et N2 | Grave l'erreur quand la majorité des vues se trompe | 1 à 2 h [estimé], moins de 3 € |
 | 3 | 10 000 scènes au lieu de 1 000, à nombre de pas égal | N a relu 55 fois chaque scène. La variété n'a jamais été variée seule | Prolonger une même loi n'a rien donné (u04, E026) | 3 h 30 de production, 5 €, puis 2 h 30 par réseau |
-| 4 | Relief lu dans la photo la plus de face, avec huit bandes en millimètres | Section 2. À tester comme un bras de la piste 3, sur les mêmes scènes | Peut couper un même tissu | Deux graines, 7 € |
+| 4 | Relief lu dans la photo la plus de face, avec huit bandes en millimètres | Section 2. **Préparé : fiche E085 de `methode-affinite-contexte/`** | Peut couper un même tissu | Porte puis deux graines, environ 10 € |
 | 5 | Apprendre sans étiquettes sur de vraies photos, par accord entre poses et entre LED | `moka_pot` et `sneakers` restent au bord de la loi simulée (E083) | Tout réunir satisfait l'accord. Décision du groupe | [non estimé] |
 | 6 | Variation fine du reflet d'une LED à l'autre, par tranche d'angle | Les pentes supposent une surface mate. E077a montre un signal sur l'intensité brute, sensible à la saturation et aux reflets | Un métal brossé et un métal poli comptent pour un seul matériau dans la règle proposée | Processeur d'abord |
 | 7 | Flou des bords d'ombre portée, pour les matières translucides | Aucune trace dans les suivis. Peut servir à `lego` | Forme et matière peuvent donner le même bord ([CVPR 2015](https://ri.cmu.edu/publications/on-the-appearance-of-translucent-edges)) | Processeur d'abord |
@@ -82,10 +82,10 @@ Hors classement : donner au réseau d'affinités le relief lu par DINOv2 n'a jam
 domaine des angles ([Wiersma et al., SIGGRAPH 2025](https://arxiv.org/abs/2406.17774)) donne une incertitude par point. Elle viserait surtout la vue
 unique, où les log-cotes sont trop sûres.
 
-**Essai proposé pour les pistes 3 et 4 ensemble.** Mêmes 10 000 scènes, même recette et même nombre de pas que N, deux bras (descripteurs actuels, puis relief
-de face), deux graines par bras : 13 h 30, environ 19 € HT. Critère à écrire avant : chaque graine du second bras dépasse le premier de 0,02 sur des
-objets neufs, sans couper un objet homogène de plus. `dev2` a déjà servi une cinquantaine de fois, il ne peut plus juger seul. Fixer les descripteurs avant de
-produire : garder les mesures brutes prendrait 380 Go, sur un disque de 400 Go.
+**Ordre proposé, corrigé le même jour.** Une première version de cette page testait les pistes 3 et 4 ensemble, sur 10 000 scènes neuves, pour 19 €. La lecture du code montre
+mieux : les deux lots de 1 000 scènes de N et N2 sont publiés avec les pentes de quatre vues par scène, au pixel. La piste 4 se juge donc d'abord seule, contre N et N2 déjà entraînés,
+sans refaire une scène. La piste 3 vient après, avec les canaux qui auront gagné. Une porte d'environ une heure vérifie avant tout entraînement que l'inclinaison est bien en cause.
+Critères, budget et réserves : fiche E085 de `methode-affinite-contexte/TRACKER.md`.
 
 ## 4. Incohérences à trancher
 

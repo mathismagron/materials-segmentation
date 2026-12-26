@@ -18,6 +18,8 @@ Deux réseaux entraînés sur ses seules scènes, N et N2, font 0,911 et 0,874 s
 établi : le second réseau manque de peu le seuil fixé d'avance, et aucune annotation sûre ne juge les vraies photos. **Version conseillée pour la suite : la moyenne de N et N2** (`--poids N.pt,N2.pt --lecture cadres`, décalage 0, poids dans `simulateur-e076/poids/` sur le dépôt de données), sauf pour `moka_pot`, où t13 reste plus propre. Le tableau
 ci-dessous date de la mission d'avant.
 
+**Prêt à lancer : E085**, le relief fin lu dans la photo la plus de face. Code testé, aucun calcul fait. Critères dans la fiche du [suivi](TRACKER.md), mode d'emploi dans [`labo/E085.md`](labo/E085.md).
+
 | Juge | version d'avant (t13, une taille) | **t13, trois tailles** (E045) | **version finale** (R1 et R2) |
 |---|---|---|---|
 | Objets neufs, `dev2`, 96 poses de 12 objets | pas lu | 0,803 | **0,932** |
