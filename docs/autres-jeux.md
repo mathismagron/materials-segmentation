@@ -71,12 +71,14 @@ uv run python -m donnees.bonn2011 Buddha
 - Chaque photo est réduite de moitié (2 000 × 1 500) et recadrée sur l'objet. L'original n'est pas gardé.
 - Rangé sous `MATERIALS_SEG_DATA/bonn2011/<objet>/`, avec un `objet.json` que lit l'atelier. Il donne aussi la position de chaque
   flash dans le repère du maillage, en mm (`lumieres`), et la distance où un diffuseur blanc vaut 1 (`distance_reference`).
-- Silhouette du maillage comparée aux photos : juste au pixel près sur deux vues de Buddha et quatre de Minotaur.
+- **Recalage.** La calibration des auteurs est fausse de 0,1 à 1,3 pixel selon l'appareil. `python -m donnees.recalage <objet>` compare
+  chaque photo aux couleurs que les autres poses donnent à la surface, et corrige le centre optique dans `objet.json` (l'original reste
+  dans `objet_origine.json`). Fait le 2026-12-26 sur les deux objets.
 - Limites : le masque est la silhouette du maillage, la profondeur du flash (2,5 cm devant l'appareil) n'est qu'une estimation
   des auteurs, et les flashs ne sont pas les mêmes d'une vue à l'autre. Au fond du creux de la tête de Minotaur, les triangles
   du maillage sont environ six fois plus grands qu'ailleurs.
 
-Minotaur est annoté (`docs/annotation.md`). Buddha ne l'est pas encore.
+Les deux ont une proposition d'annotation, à relire (`docs/annotation.md`).
 
 L'atelier d'annotation lit un objet d'un autre jeu par un fichier `objet.json` (`docs/annotation.md`). Le convertisseur de Bonn est
 `donnees/donnees/bonn2011.py`. Un autre jeu demanderait le sien.

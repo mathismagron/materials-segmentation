@@ -130,6 +130,10 @@ Si `objet.json` donne aussi la position des lampes (`lumieres`, dans le repère 
 <objet> --jeu <jeu>` mesure la réflectance et la couleur de chaque point de la surface selon l'angle au reflet, en lumière directe.
 Cela marche aussi pour MARTINE. C'est la mesure physique simple dont parle la procédure ci-dessous.
 
+Deux autres outils n'utilisent que le scan ou le dessin, sans aucun réseau. `python -m donnees.relief <objet>` mesure le relief fin
+(un film lisse, un tissu et un daim s'y distinguent sans couleur). `donnees/contours.py` cale les limites d'un dessin grossier sur les
+vraies ruptures de couleur ou de relief.
+
 ### Procédure d'une proposition
 
 1. Regarder les photos sous plusieurs lampes et plusieurs poses, avec le maximum, la médiane et l'écart entre lampes.
@@ -168,14 +172,31 @@ Une statuette de 10 cm, hors de MARTINE (`docs/autres-jeux.md`). Dossier `bonn20
 uv run python -m donnees relire minotaur --jeu bonn2011
 ```
 
-- Trois matières sûres : la couche verte qui recouvre le métal, le bronze mis à nu par l'usure, le marbre du socle. 15 zones, dont 10
-  incertaines qui font 15 % de la surface, surtout l'intérieur creux de la tête. 35 paires.
+- Trois matières sûres : la couche verte qui recouvre le métal, le bronze mis à nu par l'usure, le marbre du socle. 17 zones, dont 11
+  incertaines qui font 16 % de la surface, surtout l'intérieur creux de la tête. 37 paires.
 - La limite entre le bronze et la couche est une usure en dégradé : elle est tracée par la couleur du reflet et celle du fond, et
-  devient une zone incertaine là où les deux mesures hésitent.
-- Deux annotateurs indépendants (des agents) s'accordent sur 99,8 % de la surface que chacun juge sûre. Trois zones d'abord proposées
-  comme sûres sont devenues incertaines, parce qu'ils en doutaient tous les deux.
+  devient une zone incertaine là où les mesures hésitent.
+- Deux annotateurs indépendants (des agents) s'accordent sur 99,8 % de la surface que chacun juge sûre, si l'on compte le métal cuivré et
+  le métal jaune comme un seul. L'un des deux les sépare : c'est la question principale à trancher.
+- Trois autres agents ont cherché les erreurs, sur les photos, dans les textes et dans le code.
 - Intérêt pour P1 : une même couche du vert vif au noir, une même pierre blanche, noire et brune, et le reflet du bronze dans le
   marbre. Mais la couleur y suit en partie la matière.
+
+### `buddha` (Bonn), proposition du 2026-12-26
+
+Une statuette de 13 cm en bois peint et doré. Dossier `bonn2011/buddha/verite/annotation/claude/`, refait par
+`python -m donnees.proposition_buddha`. **À relire, pas encore une vérité.**
+
+```
+uv run python -m donnees relire buddha --jeu bonn2011
+```
+
+- Trois matières sûres : la dorure, la peinture rouge, et le bois dans un éclat de 5 mm. 10 zones, dont 5 incertaines qui font 7 % de la
+  surface, surtout là où l'or s'écaille plus finement que les photos. 29 paires.
+- Point supposé, à trancher : tous les rouges sont une seule peinture. Le rouge brillant du genou et de l'arrière de la tête est un peu
+  moins bleu que celui du visage.
+- Deux annotateurs s'accordent à 99,4 % là où les deux sont sûrs. Deux autres agents ont cherché les erreurs.
+- Intérêt pour P1 : une même peinture, mate et brillante. Mais l'or et le rouge se séparent très bien par la couleur seule.
 
 ## But
 
