@@ -1,0 +1,2637 @@
+# Suivi de la méthode « affinités en contexte »
+
+Règles communes dans `AGENTS.md`, socle dans `PROJET.md`. Idées et risques dans `IDEES_RECHERCHE.md`. Les commandes se
+lancent depuis `methode-affinite-contexte/`.
+
+## Critères visés
+
+Fixés par la demande du 2026-12-22, avant tout entraînement.
+
+| Palier | Critère |
+|---|---|
+| 0 | `verite_open_count = 0`, couverture 100 %, aucune constante de dispositif ni nom d'objet dans la méthode |
+| 0 | K = 1 sur `rock`, les deux sphères, `s04_facettes`, `s06b_rugosite_variable`. Les deux sphères séparées entre elles |
+| 0 | `exr_v1` sur `s03_croisement` et `s15_tore_croisement` : \|ΔARI\| ≤ 0,03 et K = 3 dans les trois modes |
+| 1 | `moka_pot` à plusieurs poses : ARI et mSym ≥ 0,94, K = 3 |
+| 1 | `banc_poses` (43 cas) : ARI et mSym ≥ 0,90, K exact sur au moins 41 cas |
+| 1 | `s09` à `s15`, huit vues : ARI moyen ≥ 0,78, mSym moyen ≥ 0,70, et planchers par scène (0,70, 0,70, 0,45, 0,65, 0,93, 0,93, 0,93) |
+| 1 | Vue unique : ARI moyen ≥ 0,55 sur `s09` à `s15`, ≥ 0,70 en d8 |
+| 1 | `sneakers`, huit vues : ARI ≥ 0,55 |
+| 2 | `lego` : briques opaques en un seul groupe. Verre à la pose 24 : double notation |
+
+## Questions
+
+- [x] S1. Un réseau entraîné sur des scènes simulées seulement se transfère-t-il aux vraies photos ? En partie. `lego`
+  0,883 avec K juste, `rock` et les sphères justes, mais `moka_pot` 0,374 et `sneakers` 0,281 (E009).
+- [x] S2. L'invariance à la recoloration tient-elle sur `s03` et `s15` sans découpage par la couleur ? Oui pour la
+  permutation et les gains (au plus 0,007), non pour la transformation forte (0,241 et 0,098).
+- [x] S3. K sort-il juste du regroupement par corrélation, sans pénalité ni seuil par scène ? Sur les scènes simples
+  surtout : 33 cas sur 43 de `banc_poses`, mais 3 scènes réalistes sur 7. Il est en général trop petit.
+- [ ] S4. Que gagne le contexte de scène sur des affinités calculées paire par paire ? Non mesuré, faute de budget : il
+  faudrait entraîner le même réseau sans transformeur.
+- [x] S6. Pourquoi le bol `s07` échoue-t-il alors que des bols simulés semblables réussissent ? Le réseau voit l'écart entre l'intérieur et
+  l'extérieur, mais l'excuse par la forme creuse (E057). Des scènes tracées où l'intérieur porte parfois une autre matière le corrigent en partie (E062).
+- [ ] S7. Un matériau brut comme l'aluminium de `moka_pot` peut-il se séparer d'un plastique noir sans étiquette réelle
+  ?
+- [ ] S8. Pourquoi la taille de la grille de lecture change-t-elle autant les scores du banc et du réel, et presque pas
+  ceux des scènes simulées ? À poids inchangés, ramener la grille à 176 cellules fait passer t09 de 0,374 à 0,888 sur
+  `moka_pot` et t13 de 0 à 0,818 sur `s07_bol`, mais fait chuter `s11` et `s02b` (`DIRECTIONS.md`, section 2). En partie répondu le
+  2026-12-24 : ni les positions, ni l'attention (E020), ni le recalage des photos (E021), ni la moyenne des descripteurs (E034) ne
+  l'expliquent, et entraîner aussi à 320 cellules ne le corrige pas (E035).
+- [x] S9. Le simulateur montre-t-il l'échec du réel ? Oui, avec de vrais modèles 3D au lieu de formes simples (E023). Mais l'apprendre
+  aide peu le réel (E025, E036).
+- [x] S10. Faut-il un réseau plus gros ? Non à cet horizon : de 3,9 à 62,6 millions de paramètres, même perte à pas égaux (E026).
+- [ ] S11. Pourquoi les réseaux qui voient de vrais modèles 3D perdent-ils les cadres fins de `s11` ? En partie faute de résolution : à 176 cellules, un cadre
+  fait moins de deux jetons. Lire aussi des tuiles à pleine résolution dans le même transformeur les rend pour M3, L2 et F1 (0,64 à 0,67), mais pas pour R1, de même architecture (-0,02). Lire les tuiles ne suffit donc pas (E048, E068).
+- [ ] S12. Pourquoi les réseaux à couches globales et à tuiles (M3, L2, F1, R1, R2) lisent-ils `moka_pot` moins bien que t13 ? En grande partie à cause d'elles : la même recette sans tuiles ni couches globales est bien plus stable d'une pose à l'autre (accord de 0,65 à 0,73 contre 0,36, t13 0,85), et
+  sépare la poignée à six poses sur sept au lieu de quatre (E074). Ni la couleur, ni le blanc des reflets, ni les gains du dôme ne l'expliquent (E063, E066, cycle 5). Une partition commune à sept poses le répare aussi (E069). Reste la pose 60.
+- [ ] S13. Deux récipients identiques, une matière puis deux : pourquoi plus de la moitié des paires sont-elles ratées, même vues à l'entraînement (E062) ?
+- [x] S14. Un simulateur rapide peut-il remplacer Blender ? Oui pour fabriquer les mesures et pour entraîner (E078, E084). Non pour le verre épais et les reliefs qui déplacent la surface.
+- [ ] S15. Pourquoi les cartes de `moka_pot` et de `sneakers` changent-elles d'une pose à l'autre, même avec N et N2 (accord de 0,31 à 0,58) ?
+- [x] S5. Les LED de MARTINE s'écartent-elles de leur calibration ? **Réponse changée le 2026-12-25** : oui, sur les objets. Les LED du bas y donnent 8 à 15 % de
+  moins que leur calibration, avec le même motif sur `rock`, `lego` et `sneakers`, stable d'une pose à l'autre (E063). Sur la sphère mate, l'écart reste de 1 %, car la
+  calibration vient d'elle. Le corriger n'améliore aucune lecture.
+
+## Décisions
+
+| Date | Décision | Raison |
+|---|---|---|
+| 2026-12-22 | Affinités prédites en contexte de scène, puis regroupement par corrélation dense | Les méthodes précédentes échouent sur la décision, pas sur la mesure |
+| 2026-12-22 | Un seul code de descripteurs pour les vraies images et le simulateur | Un écart de calcul entre les deux serait un écart simulateur-réel de plus |
+| 2026-12-22 | Grille fixe de cellules, sans découpage par la couleur | Une recoloration ne doit pas changer les régions |
+| 2026-12-22 | Gains de LED laissés à 1, échelle RVB lue sur la sphère mate (albédo supposé 0,95) | S5. La teinte trouvée est celle que le banc avait supposée |
+| 2026-12-22 | Loi de K retirée. Partition cherchée par déplacements, scissions et fusions sur la somme des log-cotes | E003 réfutée, et l'ancienne recherche perdait les petites classes |
+| 2026-12-22 | Rebonds lus dans les images au point touché, et retirés avant l'analyse du reflet | E007. Un albédo moyen se trompe près d'une surface claire |
+| 2026-12-22 | Décalage des log-cotes calé sur `rock` et les deux sphères, plus petite valeur qui les laisse entiers et les sépare entre elles | Règle hors banc, fixée avant de voir les scores |
+| 2026-12-22 | Poids retenus : t09 | Règles d'E010, d'E011 et d'E012. t10 perd `s12`, la moyenne n'apporte rien de net, t11 n'a pas été noté (rejeté par un critère de calage trop strict, voir E012) |
+| 2026-12-23 | Poids retenus : toujours t09 | Règles d'E014 à E019. La moyenne de t09 et t13 est meilleure en moyenne, mais perd `lego` et les gains d'`exr_v1` |
+| 2026-12-23 | Le simulateur garde le support qui renvoie la lumière et les auréoles | E017. Le décalage calé passe de 2,75 à 0,75 |
+| 2026-12-24 | Lecture à 176 cellules de côté au plus, décision en deux temps, rattachement par la somme des log-cotes | E020, E029, E030. S de t13 passe de 0,530 à 0,715 sans entraînement |
+| 2026-12-24 | Version de la mission : t13 avec cette lecture. Aucun des sept entraînements n'est gardé | Règle fixée avant la seconde graine (E036). Remplace t09 pour le score S seulement : selon la règle d'E012, elle perd trois critères atteints. Le groupe tranche |
+| 2026-12-24 | Pas de long entraînement d'un seul bloc sur Vulcan | E028, E036, `VULCAN.md` |
+| 2026-12-22 | La vérité ne quitte pas le PC : cartes prédites sur Modal, notées en local | Aucune fuite possible pendant la prédiction |
+| 2026-12-24 | La verticale du support se tire des axes des caméras. Tous les caches sont refaits | E049. L'ancienne direction penchait de 1,5 à 7 degrés |
+| 2026-12-24 | Lecture à trois tailles pour les réseaux sans tuiles (E045) | +0,027 en S_synth sur trois jeux d'essais |
+| 2026-12-25 | Le décalage se choisit une fois par réseau, sur 88 scènes tracées de contrôle. Remplace le calage sur `rock` et les deux sphères pour les réseaux de la mission GPU | Règle écrite au commit `982aa29`, avant la lecture de L2. Elle ne convient pas aux scènes réalistes (E070) |
+| 2026-12-25 | S_synth se donne toujours avec le score sans bol et la part de paires de récipients justes | E061. Le seul récipient du banc récompense une version qui coupe toute cavité |
+| 2026-12-25 | `moka_pot` et `sneakers` se jugent sur les cartes, jamais au score | Demande du propriétaire du projet (E073). Les nervures du couvercle sont peut-être une autre matière |
+| 2026-12-25 | Version finale de la mission : moyenne de R1 et R2, lecture `cadres`, décalage 1,0, photos par reflets | Règle du second amendement d'E068. Meilleure sur les objets neufs, pas d'avance sur la validation ni sur le banc |
+| 2026-12-25 | Pour de vraies photos, version conseillée : t13 en lecture E045, photos par reflets | E073. Le meilleur accord entre poses, sans annotation. Au groupe de confirmer |
+| 2026-12-26 | Les scènes d'entraînement viennent du nouveau simulateur (`labo/sim2/`). Blender ne sert plus qu'à le contrôler | E078, E082, E084. Mêmes cartes que sur Blender, 6,6 fois plus vite, et deux réseaux nourris par lui seul valent ceux nourris par Blender |
+| 2026-12-26 | Règle de vérité : une matière est une substance. Métal, bois, cuir, pierre et céramique gardent leur étiquette sous toutes leurs finitions, et deux métaux ne se séparent que par la teinte de leur reflet | Consigne du propriétaire, et `moka_pot` : le même aluminium renvoie de 0,38 à 0,98 (E079, E081) |
+| 2026-12-26 | Garder les recettes des scènes, pas les scènes | E082 : 0,8 Ko contre 26 Mo compressés, et 20 scènes sur 20 refaites à l'identique |
+| 2026-12-26 | Version conseillée pour la suite : moyenne de N et N2, décalage 0, lecture `cadres`. Remplace celles du 2026-12-25, sauf pour `moka_pot` où t13 reste plus propre | E084. Choix fait après lecture, à confirmer sur de vrais objets annotés |
+
+## Expériences
+
+### E001. Première version, entraînement court
+
+- **Hypothèse** : 13 min d'entraînement sur L40S suffisent pour voir si les affinités apprises en simulation se
+  transfèrent.
+- **Réfutée si** : ARI de `moka_pot` (pose 0) sous 0,5 et ARI de `s03_croisement` sous 0,5 après cet essai et un second.
+- **Commande** : `modal run modal_app.py::train --nom t01 --options '{"minutes":13,"reserve":160,"eval_toutes":4}'`
+- **Résultat** (commit `018bee1`, 778 pas, 0,5 $) : porte rapide à huit vues. K = 1 sur `rock`, `s04` et `s06b`, mais 2
+  et 3 sur les sphères. ARI : `s15` 0,975, `s03` 0,445, `s12` 0,361, `moka_pot` 0,160, `s09` 0,000. `exr_v1` : |ΔARI| de
+  0,07 à 0,46.
+- **Conclusion** : le transfert existe dès 13 minutes. `s15` évite le piège de la couleur. Second essai.
+
+### E002. Entraînement plus long, usure des métaux renforcée
+
+- **Hypothèse** : les défauts d'E001 viennent surtout du manque d'entraînement.
+- **Réfutée si** : ni `s03` ni `exr_v1` ne progressent en doublant la durée.
+- **Commande** : `modal run modal_app.py::train --nom t02 --options '{"minutes":26,"reserve":300,"eval_toutes":5}'`
+- **Résultat** (2 840 pas, 1,1 $) : `s03` 0,941, `s15` 0,873, `s12` 0,381, `s09` 0,221, `moka_pot` 0,137. `exr_v1` :
+  |ΔARI| de 0,001 à 0,006 sur `s15`, et 0,004, 0,050 et 0,203 sur `s03`. Homogènes : `s04` passe à K = 2, les sphères
+  aussi.
+- **Conclusion** : hypothèse à moitié juste. L'invariance à la couleur s'apprend avec la durée. Les erreurs restantes
+  sont des découpages en trop de matériaux homogènes, selon l'exposition au reflet ou l'usure, donc un défaut de
+  décision. Le simulateur ignorait aussi les reliefs faibles : les pentes mesurées valent 0,02 à 0,15 sur `s09`, `s10`
+  et `s15`, avec un bruit de fond de 0,005, alors qu'il tirait entre 0,08 et 0,5.
+
+### E003. Loi de K prédite par un jeton de scène, reliefs faibles
+
+- **Hypothèse** : un jeton qui prédit la loi du nombre de matériaux, combiné à l'accord entre paires, supprime les
+  découpages en trop. Idée proche de « Transformers can do Bayesian Clustering » (https://arxiv.org/abs/2510.24318).
+- **Réfutée si** : un homogène du palier 0 garde K > 1, ou si le poids réglé en simulation ignore la loi de K.
+- **Commande** : `modal run modal_app.py::train --nom t03 --options '{"minutes":45,"reserve":400,"eval_toutes":7}'`
+- **Résultat** (4 545 pas, 1,8 $) : le réglage en simulation donne un poids infini aux paires, donc ignore la loi de K.
+  Homogènes : 4 sur 5 (`s04` à K = 3, découpé par la couleur des faces). `s15` 0,963, `s03` 0,736, `s12` 0,416, `s09`
+  0,105, `moka_pot` 0,062.
+- **Conclusion** : **hypothèse réfutée**. Le gain sur les homogènes vient de la recherche de la partition la plus
+  vraisemblable parmi plusieurs seuils, pas du jeton. Ablation sur les entrées : sans couleur, `s04` repasse à K = 1,
+  donc le réseau se fie trop à la couleur. Sans relief, rien ne change, donc la branche de convolution sur les pentes
+  n'a rien appris.
+- **Causes trouvées dans le simulateur** : couleur liée au matériau une fois sur deux, métaux tous brillants alors que
+  l'aluminium de `moka_pot` réfléchit peu (pic à 13 fois un diélectrique, contre 2,8 pour le plastique), reliefs plus
+  fins que le pixel déclarés distincts.
+
+### E004. Corrections du simulateur seules
+
+- Arrêtée après 4 minutes (0,3 $) : l'ablation d'E003 venait de montrer que le relief n'était pas exploité.
+
+### E005. Statistiques de texture explicites et réflectance totale
+
+- **Hypothèse** : l'énergie des pentes par échelle, donnée directement, débloque les scènes à micro-relief. La
+  réflectance totale selon l'angle débloque les métaux à lobe large.
+- **Réfutée si** : `s09` reste sous 0,5 et `moka_pot` sous 0,5, ou si l'ablation du relief ne change toujours rien.
+- **Commande** : `modal run modal_app.py::train --nom t05 --options
+  '{"minutes":60,"reserve":400,"eval_toutes":10,"depart":"t03","graine":3,"lr":0.0004}'`
+- **Résultat** (commit `7b601e1`, 5 810 pas, 2,3 $, porte complète dans `resultats/t05.json`) :
+  - Homogènes : 5 sur 5 à K = 1, témoins 25 sur 26 (`rock` pose 40 à K = 2), les deux sphères séparées.
+  - `exr_v1` : |ΔARI| de 0,000 à 0,011 en permutation et gains, 0,069 (`s03`) et 0,098 (`s15`) en transformation forte.
+  - `s09` à `s15` : ARI moyen **0,698** à huit vues et **0,670** en vue unique, contre 0,596 et 0,414 pour les
+    meilleures méthodes publiées dans le dépôt. La comparaison n'est pas à armes égales : ces méthodes ont été notées
+    gelées, alors que ces scènes guident ici le développement. mSym 0,563 et 0,544. K exact sur 2 scènes sur 7.
+  - `banc_poses` : ARI 0,466, K exact 27 sur 43. `s01` et `s02c` restent souvent à K = 1. `moka_pot` 0,153, `sneakers`
+    0,070.
+- **Conclusion** : hypothèse confirmée pour `s09` (0,497, et 0 sans relief), réfutée pour `moka_pot`. Sur `s01` et
+  `s02c`, la frontière est bien visible entre 13° et 22° du miroir, mais avec un écart faible devant l'écart-type des
+  canaux, que les métaux dominent. Le réseau l'ignore.
+
+### E006. Canaux fins centrés sur la scène, intérieurs de récipients
+
+- **Hypothèse** : recentrer les profils sur la médiane de la scène et dilater les petits écarts débloque les scènes à
+  deux diélectriques de même couleur.
+- **Réfutée si** : `s02c_bande` reste à K = 1 à la majorité des poses, ou si `banc_poses` reste sous 0,7.
+- **Commande** : `modal run modal_app.py::train --nom t06 --options
+  '{"minutes":90,"reserve":450,"eval_toutes":15,"depart":"t05","graine":4,"lr":0.0004}'`
+- **Résultat** (9 049 pas, 3,4 $, `resultats/t06.json`, avec la recherche locale de partition et un décalage de 0,5
+  réglé sur 240 scènes simulées) :
+  - `banc_poses` : ARI **0,624**, mSym 0,734, K exact 33 sur 43. `s02c_bande` trouvée aux 7 poses, `s03` à 0,94 ou plus
+    aux 7 poses avec K = 3.
+  - `s09` à `s15` : ARI 0,699 à huit vues, 0,619 en vue unique. `s15` 0,991, `s10` 0,743, `s11` 0,443.
+  - `exr_v1` : permutation et gains ≤ 0,012. Transformation forte 0,095 et 0,082, avec K = 4.
+  - `s07_bol` ≈ 0 aux 7 poses, `moka_pot` 0,458 (aluminium en morceaux), `sneakers` 0,243.
+- **Conclusion** : **hypothèse confirmée** sur `s02c` et `s01`, mais `banc_poses` reste sous 0,7 à cause du bol.
+- **Contrôle d'oracle** (`t05`) : la meilleure partition possible parmi les candidates ne fait guère mieux que la
+  choisie. Le goulot est l'affinité, pas la décision. Exception, les petites classes, que l'ancienne recherche perdait.
+
+### E007. Lumière indirecte calculée sur le maillage et retirée
+
+- **Hypothèse** : dans une cavité claire, la lumière renvoyée par les parois noie le reflet. On la calcule par lancer de
+  rayons pour un albédo de 1, on la met à l'échelle avec l'albédo moyen mesuré, et on la soustrait. Même calcul, plus
+  grossier que la vérité, dans le simulateur.
+- **Contrôle avant entraînement** : sur `s07_bol`, les reflets de l'émail deviennent visibles sur tout l'intérieur, et
+  la base diffuse devient égale dedans et dehors.
+- **Aussi** : métaux à poli variable et à deux lobes (https://merl.com/publications/docs/TR2005-151.pdf), grain,
+  patchworks de tissus, frontières échantillonnées dans la perte, jeton de K retiré.
+- **Réfutée si** : `s07_bol` reste sous 0,8 d'ARI en moyenne, ou si `moka_pot` ne dépasse pas 0,6.
+- **Premier lancement perdu** : coupure réseau du PC après 15 min, application arrêtée avant la première sauvegarde
+  (environ 0,5 $). Depuis, l'entraînement tourne sur une application déployée et se sauvegarde toutes les 3 minutes.
+- **Version relancée** : l'albédo moyen est faux près d'un panneau blanc (`s14`). Une surface mate renvoie dans toutes
+  les directions ce que la caméra y voit sous la même LED, donc le rebond se lit dans les images au point touché. Seules
+  les surfaces cachées gardent l'albédo moyen.
+- **Commande** : `modal deploy modal_app.py`, puis `python modal_app.py t07
+  '{"minutes":120,"reserve":450,"eval_toutes":20,"depart":"t06","graine":5,"lr":0.0004}'`
+- **Résultat partiel** : arrêtée à 42 min sur 120 (4 424 pas gardés, 1,7 $), après contrôle local d'un point
+  intermédiaire. ARI : `s02c` 0,777 (contre 0,621), `s11` 0,511 (0,443), `s14` 0,886 (0,760), mais `s07` −0,008 et
+  `moka_pot` 0,529.
+- **Conclusion** : le signal du bol est propre, mais son extérieur mat n'est jamais exposé au miroir. Seul le bord
+  montre le lobe large, et le réseau n'a pas appris à propager cet indice, faute de récipients à l'entraînement (4 % des
+  scènes). Hypothèse ni confirmée ni réfutée. Continuer avec le même simulateur aurait été du calcul perdu.
+
+### E008. Entraînement long, simulateur complété
+
+- **Changements** : un quart de scènes propres (matériaux unis, calibration exacte), récipients plus fréquents avec un
+  intérieur souvent différent, métaux polis différemment d'une pièce à l'autre, tissages brillants à grandes mèches.
+- **Hypothèse** : ces situations absentes expliquent les échecs de `s07`, `s12` et `moka_pot`.
+- **Réfutée si** : `s07_bol` reste sous 0,8 d'ARI moyen, ou `moka_pot` sous 0,7, ou si un homogène du palier 0 se
+  divise.
+- **Commande** : `python modal_app.py t08
+  '{"minutes":200,"reserve":450,"eval_toutes":20,"depart":"t07","graine":6,"lr":0.0004,"n_regle":240}'`
+- **Résultat partiel** : arrêtée à environ 65 min sur 200 (2,4 $), poids gardés. Aux points 22 et 42 min : `s07_bol`
+  pose 40 à 0,966 puis 0,565, `s14` 0,920 puis 0,878, `s11` 0,59 puis 0,57, `s02c` 0,80 puis 0,84. Mais `s04_facettes`
+  se divise à nouveau (K = 2 puis 3) et la transformation forte reste entre 0,08 et 0,23 sur `s03` et `s15`.
+- **Conclusion** : les récipients étaient bien en cause pour la pose 40, pas encore pour la pose 0. Hypothèse ouverte,
+  reprise en E009. `s04` montre un autre manque : les couleurs simulées ne suivaient jamais les faces ni les pièces.
+
+### Contrôles faits sans entraînement pendant E008
+
+- **Écart simulation-réel ou manque d'apprentissage ?** Sur 14 objets simulés en métal terne et plastique noir, dont les
+  profils ressemblent à ceux de `moka_pot`, l'ARI n'est que de 0,74. Le réseau n'a donc pas fini d'apprendre.
+- **Piste B, consensus entre sous-ensembles de vues et de LED : réfutée.** Sur 8 cas, moyenne égale ou un peu plus basse
+  que les vues complètes.
+- **Peinture grise** : `exr_v1` remplace la couleur diffuse et garde l'excès au-delà de 1,25 fois la médiane. Deux
+  remplacements de suite n'en font qu'un, le dernier. C'est une propriété de cet opérateur, pas une invariance à toute
+  nouvelle peinture réelle. Repeindre l'objet en gris, à partir de la seule géométrie, efface donc exactement toute
+  recoloration de cette famille (écart d'image de 1e-8, `tests/test_descripteurs.py`). Sans réentraînement, |ΔARI| tombe
+  de 0,108 à 0,001 sur `s15` et de 0,231 à 0,004 sur `s03`. En contrepartie, les reflets larges deviennent relatifs à
+  l'albédo, et l'ARI baisse sur les autres scènes tant que le réseau n'y est pas entraîné.
+
+### Mesures de diagnostic (la vérité ne sert ici qu'à comprendre, jamais à régler)
+
+- **`moka_pot`** : une fois la base diffuse retirée, le lobe de l'aluminium brut correspond à alpha ≈ 0,2 et F ≈ 0,065,
+  celui du plastique noir à alpha ≈ 0,29 et F ≈ 0,03. Un métal poli dépasserait 0,5. Les deux matières sont sombres et
+  proches, et l'aluminium varie davantage entre le haut, le bas et le couvercle qu'il ne diffère de la poignée.
+- **Vue unique en d8** : sur `s02c_bande`, la bande n'apparaît dans aucune tranche d'angle, sauf une tache de quelques
+  pixels. Sur `s03_croisement`, deux petites zones seulement montrent un reflet. La cible de 0,70 en moyenne sur ces six
+  scènes suppose une information que la vue ne contient pas.
+- **Matériau minoritaire presque invisible** : 55 pixels en bord rasant pour `s01` pose 40, 134 pour `s02b` pose 0.
+
+### E009. Peinture grise à l'entraînement, couleurs par face et par pièce
+
+- **Hypothèse** : un réseau qui voit aussi des objets repeints (35 % des scènes) devient assez invariant à la
+  transformation forte, sans perdre sur les scènes réalistes.
+- **Réfutée si** : aucune règle unique (images brutes, grises, ou moyenne des affinités) ne tient |ΔARI| ≤ 0,03 sur
+  `s03` et `s15`, ou si l'ARI moyen sur `s09` à `s15` passe sous 0,70.
+- **Règle fixée d'avance** : le choix entre brut, gris et moyenne se fait une seule fois, pour toutes les scènes.
+- **Relecture indépendante du code pendant l'entraînement**, dont les points ont été vérifiés un par un. Corrigés, avec
+  reprise de l'entraînement au point de 42 minutes :
+  - la peinture grise vidait les cellules à l'ombre de la moitié des LED (26 % des cellules de `s07`, 6,7 % après
+    correction).
+  - un rebond dont la cible n'est pas vue dans une pose comptait pour zéro.
+  - 5 % des formes simulées dépassaient leur sphère englobante et se voyaient de l'intérieur.
+  - une relance de Modal après la fin aurait refait tout l'entraînement.
+  - les cartes portent maintenant l'empreinte des poids et la règle de lecture, et la notation refuse un mélange.
+- **Commande** : `python modal_app.py t09
+  '{"minutes":205,"reserve":450,"eval_toutes":20,"depart":"t08","graine":7,"lr":0.0004,"n_regle":240}'`
+- **Résultat** (17 988 pas, 7,9 $, `resultats/final.json`), lecture brute, décalage de 1,5 calé sur `rock` et les
+  sphères :
+  - `s09` à `s15` : ARI **0,785** et mSym 0,611 à huit vues, ARI **0,738** en vue unique. Planchers tenus sauf `s09`
+    (0,499) et `s13` (0,853). `s12` 0,800, `s10` 0,787, `s11` 0,618, `s14` 0,941, `s15` 0,994.
+  - `banc_poses` : ARI 0,748, mSym 0,823, K exact 33 sur 43. Hors `s07_bol` (zéro aux 7 poses), l'ARI moyen vaut 0,894.
+  - Homogènes du palier 0 (pose 0) : 5 sur 5 à K = 1, sphères parfaitement séparées. Témoins à toutes les poses : 22 sur
+    26. Les quatre échecs sont `s04_facettes` et `s05_rock` aux poses 50 et 60. `lego` : K = 2 sur 2, ARI 0,883.
+  - `exr_v1` : au plus 0,007 en permutation et gains, mais 0,241 (`s03`) et 0,098 (`s15`) en transformation forte.
+  - `moka_pot` 0,374, `sneakers` 0,281, vue unique en d8 0,487.
+- **Conclusion** : **hypothèse réfutée sur la recoloration forte**. La lecture grise est exactement invariante, mais
+  trop pauvre pour les scènes réalistes (à 42 minutes, ARI moyen de 0,375 contre 0,651 pour la lecture brute). La
+  lecture brute est gardée.
+- **Cause trouvée pour le bol** : l'extérieur et l'intérieur diffèrent nettement dans les mesures (0,41 ± 0,17 contre
+  0,11 ± 0,11 à 17° du miroir). Mais tous les récipients simulés avaient le fond percé, par une erreur de signe dans la
+  soustraction de l'intérieur. Corrigé et testé (`test_les_recipients_ont_un_fond`).
+- **Essai sans effet** : borner chaque canal à la plage vue en simulation ne change aucun score.
+
+### E010. Affinage court avec des récipients corrects
+
+- **Changements** : fond des récipients, métaux bruts qui diffusent une part de la lumière (cas mesuré sur `moka_pot`),
+  scènes propres à 35 %, recolorations fortes plus fréquentes, peinture grise retirée de l'entraînement.
+- **Règle fixée d'avance** : t10 remplace t09 seulement si les objets de calibration restent justes, si l'ARI réaliste à
+  huit vues reste au moins à 0,77 et si celui de `banc_poses` dépasse 0,80. Sinon t09 est gardé.
+- **Commande** : `python modal_app.py t10
+  '{"minutes":45,"reserve":400,"eval_toutes":15,"depart":"t09","graine":8,"lr":0.0003,"n_val":30,"n_regle":6}' ''`
+- **Résultat** (5 079 pas, 1,8 $, `resultats/t10.json`), décalage de 2,0 calé sur les objets de calibration : ARI de
+  0,724 sur les scènes réalistes, 0,755 sur `banc_poses`. La règle fixée d'avance garde donc **t09**. En mieux :
+  transformation forte sur `s15` à 0,023 avec K = 3, `moka_pot` 0,484, `lego` 0,926. En moins bien : `s12` 0,391.
+- **`s07_bol` reste à zéro : le fond percé n'était pas la cause.** Étude par occlusion : la log-cote moyenne entre
+  intérieur et extérieur vaut +1,8 avec t09 et +1,0 avec t10. Elle devient négative (−0,9) si on cache le niveau de
+  clarté, et baisse si on cache la cavité. Sur une surface claire en cavité, le réseau juge l'indice peu fiable, ce qui
+  est vrai en général mais pas ici.
+
+### E011. Moyenne des affinités de t09 et t10
+
+- **Hypothèse** : les deux points d'entraînement se trompent sur des scènes différentes, donc la moyenne de leurs
+  log-cotes garde le meilleur des deux. Calcul total inchangé : huit essais, quatre par réseau.
+- **Règle fixée d'avance** : adoptée seulement si l'ARI à huit vues sur `s09` à `s15` et celui de `banc_poses` sont au
+  moins égaux à ceux de t09 à 0,005 près, sans perdre un critère du palier 0.
+- **Calage** : décalage de 1,75 sur `rock` et les sphères.
+- **Commandes** : `reunir([t09, t10])` d'`entrainement.py`, puis `python -m affinite_contexte.reglage ... --caler brut`
+  et `python -m affinite_contexte.prediction ... --porte complet`, sur processeur.
+- **Résultat** (`resultats/t09_t10_moyenne.json`) : `s09` à `s15` 0,789 (t09 : 0,785), `banc_poses` 0,753 (0,748),
+  `moka_pot` 0,421 (0,374), mais vue unique en d8 0,246 (0,487) et `sneakers` 0,174 (0,281). Transformation forte
+  inchangée.
+- **Conclusion** : conditions minimales remplies de justesse, mais les gains sont dans le bruit et la moyenne ne corrige
+  aucun des échecs visés. **t09 seul est gardé** : un seul réseau, et de meilleurs scores en vue unique.
+
+### E012. Défauts de surface dans la même matière
+
+- **Constat** : le décalage de 1,5 (2,0 pour t10) est imposé par 228 cellules de la sphère mate. Ce n'est pas une
+  erreur, c'est une vraie couture d'impression, visible dans le résidu de la stéréophotométrie. Le simulateur ne tirait
+  jamais de rayure ni de couture appartenant à la même matière.
+- **Changement** : dans 40 % des scènes simulées, 1 à 5 traits fins (0,3 à 1,5 mm) changent la rugosité, la couleur et
+  la normale, sans changer d'étiquette. Le reste du simulateur est celui d'E010.
+- **Hypothèse** : le décalage calé sur les objets de calibration descend à 1,25 ou moins, ce qui préserve mieux les
+  petits matériaux.
+- **Règle fixée d'avance** : t11 remplace t09 seulement si aucun critère atteint du bilan n'est perdu, et si l'ARI de
+  `banc_poses` et le mSym des scènes réalistes sont au moins égaux.
+- **Budget** : 26,03 $ avant lancement, environ 1,5 $ prévus, plafond de 28 $. Porte complète sur le PC.
+- **Commande** : `python modal_app.py t11
+  '{"minutes":36,"reserve":300,"eval_toutes":18,"depart":"t09","graine":9,"lr":0.0002,"n_val":20,"n_regle":2}' ''`
+- **Résultat** (4 038 pas, 1,5 $) : la sphère mate est à K = 1 dès un décalage de 0,5, contre 1,5 avec t09. Mais `rock`
+  à la pose 40 reste à K = 2 jusqu'à 1,75, et à partir de 2,0 les deux sphères ne se séparent plus. Aucun décalage entre
+  0,5 et 3 ne satisfait tous les objets de calibration.
+- **Conclusion** : la couture est apprise, mais **l'hypothèse sur le décalage est réfutée**. t11 est rejeté par la règle
+  de calage, sans passer la porte complète. t09 reste retenu.
+- **Correction du 2026-12-22** : « les deux sphères ne se séparent plus » était faux. Le calage exigeait qu'aucune
+  cellule ne soit partagée, et 29 cellules sur 60 299 étaient mal rangées. Le critère est maintenant celui de l'audit
+  (deux groupes, ARI d'au moins 0,99 entre groupes et sphères). Avec lui, t11 se cale à 2,0. L'hypothèse reste réfutée,
+  mais t11 n'aurait pas dû être rejeté par le calage. Sa porte complète n'a jamais été passée, donc sa comparaison à t09
+  reste ouverte. Les décalages de t09 et t10 ne changent pas.
+
+### E013. Second étage : fusionner des régions sur preuves cumulées
+
+- **Constat** : sur `s07_bol`, intérieur et extérieur diffèrent nettement en moyenne sur des milliers de cellules
+  (E009), mais le réseau note des paires de cellules et n'accumule pas cette preuve. En simulation (24 scènes),
+  sur-découper avec un décalage de −2 donne 12,5 régions en moyenne, et leur fusion parfaite vaudrait 0,823 d'ARI,
+  contre 0,738 pour la partition actuelle.
+- **Hypothèse** : un petit second étage, qui lit des moyennes et des erreurs types par région et corrige la log-cote
+  moyenne entre régions, récupère une partie de cet écart. Appris sur processeur, en simulation seulement, à coût nul.
+- **Règle fixée d'avance, étape 1** : sur des scènes simulées jamais vues, l'ARI doit gagner au moins 0,02 sans perdre
+  de K exact. Sinon la piste est abandonnée sans toucher au banc.
+- **Étape 2** : calage sur `rock` et les sphères, puis une seule porte complète. Adoptée si aucun critère atteint du
+  bilan n'est perdu et si `banc_poses` et la moyenne réaliste ne baissent pas.
+- **Commandes** : `python -m affinite_contexte.regions generer runs/final/poids.pt runs/regions <graine> 500` en cinq
+  processus, puis `... apprendre runs/regions runs/arbitre.pt --epoques 10`. Code au commit `9745892`, retiré ensuite.
+- **Résultat** (860 scènes simulées, dont 570 pour apprendre, 86 pour choisir et 172 pour juger) : ARI de **0,759** avec
+  le second étage contre **0,786** sans, K exact 0,663 contre 0,645. Avec plus d'époques, la perte d'apprentissage
+  baisse mais l'ARI de validation ne remonte pas.
+- **Conclusion** : **hypothèse réfutée** à cette échelle, piste abandonnée à l'étape 1 sans toucher au banc. Le petit
+  réseau apprend par cœur quelques centaines de scènes. La même idée est reprise en E015 dans la perte du réseau
+  principal, qui voit une infinité de scènes.
+
+### E014. Moyenne des poids de t10 et t11
+
+- **Constat** : t10 garde `rock` à la pose 40 en un seul matériau dès un décalage de 1,0 (lecture à quatre essais, 1,25
+  au calage à huit essais), mais coupe la sphère mate. t11 fait l'inverse. Les deux partent de t09, donc leurs poids
+  peuvent se moyenner sans allonger la prédiction. La zone isolée sur `rock` est un vrai coin plus luisant de la pierre,
+  pas une erreur de mesure.
+- **Hypothèse** : la moyenne satisfait tous les objets de calibration avec un décalage plus bas que 1,5, ce qui préserve
+  mieux les petits matériaux.
+- **Règle fixée d'avance** : le candidat est choisi sans le banc, au décalage calé le plus bas entre (t10, t11) et
+  (t09, t10, t11). Il passe une seule porte complète. Adopté si aucun critère atteint du bilan n'est perdu, et si l'ARI
+  de `banc_poses` et le mSym des scènes réalistes sont au moins égaux à ceux de t09.
+- **Coût** : nul, tout sur le PC.
+- **Commandes** : moyenne des clés `ema` des deux fichiers de poids, puis `python -m affinite_contexte.reglage ...
+  --caler brut` et `python -m affinite_contexte.prediction ... --porte complet`, sur processeur.
+- **Critère changé en cours d'expérience** : le calage exigeait d'abord qu'aucune cellule ne soit partagée entre les
+  deux sphères. Avec ce critère, (t10, t11) échouait déjà à 1,5 et au-delà, et (t09, t10, t11) à tous les décalages. Il
+  a été ramené à celui de l'audit (voir la correction d'E012), avant toute lecture du banc.
+- **Résultat** (`resultats/t10_t11_poids.json`) : les deux moyennes se calent à 1,5. (t10, t11) est retenue pour la
+  porte, sa perte simulée étant un peu plus basse (0,317 contre 0,322 sur 16 scènes).
+
+  | | t09 | moyenne des poids |
+  |---|---|---|
+  | `s09` à `s15`, huit vues : ARI, mSym | 0,7847, 0,6109 | 0,7881, 0,6106 |
+  | `s09` à `s15`, vue unique : ARI | 0,738 | 0,760 |
+  | `banc_poses` : ARI, mSym, K exact | 0,748, 0,823, 33 | 0,749, 0,824, 33 |
+  | `moka_pot`, 7 poses : ARI | 0,374 | 0,497 |
+  | Témoins homogènes à K = 1 | 22 sur 26 | 24 sur 26 |
+  | `lego` : ARI | 0,883 | 0,931 |
+  | Vue unique en d8 : ARI | 0,487 | 0,408 |
+  | `sneakers` : ARI | 0,281 | 0,236 |
+  | `exr_v1`, transformation forte (`s03`, `s15`) | 0,241 et 0,098 | 0,222 et 0,084 |
+
+- **Conclusion** : **hypothèse réfutée**, le décalage reste à 1,5. La moyenne est un peu meilleure sur la plupart des
+  lignes, mais son mSym réaliste est plus bas de 0,0003, donc la règle fixée d'avance garde **t09**. `s07_bol` reste à
+  zéro aux 7 poses. La moyenne sert de point de départ à E015.
+
+### E015. Entraînement long sur le second compte
+
+- **Cadre** : le propriétaire du projet a autorisé le 2026-12-22 l'usage du compte Modal `compte-4`, 10 $ au plus. Cela
+  lève pour ce compte la règle de départ, qui limitait le travail à un seul compte.
+- **Constat au lancement** : la perte semblait baisser à chaque prolongement (0,345 pour t09, 0,330 pour t10, environ
+  0,31 pour t11), et l'erreur sur le bol diminuait (log-cote moyenne de +1,8 puis +1,0). **Corrigé depuis** : ces pertes
+  étaient lues sur des scènes différentes. Sur les 40 mêmes scènes, elle était plate de t09 à t11 (tableau ci-dessous).
+- **Changements** : départ de la moyenne (t10, t11), qui a vu les deux dernières corrections du simulateur, simulateur
+  d'E012 inchangé, et deux ajouts.
+  - Chaque pas revoit 8 scènes récentes sous une autre symétrie, en plus des 8 nouvelles. La simulation prend les deux
+    tiers du temps, donc une scène revue coûte moitié moins.
+  - Une perte sur la log-cote moyenne entre morceaux purs de surface, de poids 0,5. C'est la quantité que la partition
+    compare à zéro pour réunir deux groupes.
+- **Hypothèse** : `s07_bol` se sépare enfin à la plupart des poses, et l'ARI de `banc_poses` dépasse 0,85.
+- **Règle fixée d'avance** : même règle d'adoption qu'E014, face au meilleur des deux entre t09 et le résultat d'E014.
+- **Budget** : 225 minutes de L40S, environ 8,7 $. Relevé avant lancement : 22,29 $ déjà consommés sur ce compte par
+  d'autres travaux, donc arrêt au plus tard à 32,29 $. Calage et porte complète sur le PC.
+- **Commande** : `python modal_app.py t12 '{"minutes":225,"reserve":400,"eval_toutes":25,"depart":"t10_t11","graine":12,
+  "lr":0.0004,"n_val":40,"n_regle":6,"rejeu":8,"regions":0.5}' ''`, code au commit `3a62510`.
+- **Résultat en simulation** (19 505 pas de 16 scènes, 8,88 $), sur 40 scènes fixes jamais vues, dont 21 à huit vues et
+  7 à une vue ont plusieurs matériaux :
+
+  | | perte | perte entre régions | ARI huit vues, décalage 0,5 | ARI huit vues, décalage calé | ARI une vue, décalage 0,5 |
+  |---|---|---|---|---|---|
+  | t09 | 0,300 | 0,193 | 0,838 | 0,807 (1,5) | 0,795 |
+  | t10 (45 min) | 0,303 | 0,192 | 0,807 | non mesuré (2,0) | 0,791 |
+  | t11 (36 min) | 0,296 | 0,194 | 0,810 | non mesuré (2,0) | 0,800 |
+  | t12 (225 min) | **0,220** | **0,126** | **0,891** | 0,808 (2,75) | 0,803 |
+  | t13 (E017) | 0,240 | 0,136 | 0,877 | **0,875** (0,75) | 0,797 |
+
+  Un affinage court ne change pas la perte, un entraînement long la baisse d'un quart. Mais **au décalage calé, t12
+  n'est pas meilleur que t09**, même en simulation : son décalage de 2,75 efface le gain. t13, au même ordre de perte,
+  le garde. En vue unique, six scènes sur sept sont déjà presque justes, et la même échoue avec tous les réseaux.
+- **Calage** : 2,75 à une pose, contre 1,5 pour t09. Les deux sphères tiennent dès 0,5, mais `rock` se coupe davantage
+  aux poses 40 et 60. Le réseau est plus sûr de lui, y compris sur des effets réels que le simulateur ne montre pas
+  (E017).
+- **Résultat sur le banc** (`resultats/t12.json`, décalage de 2,75) : **hypothèse réfutée**. `s07_bol` reste entier aux
+  7 poses. ARI de `banc_poses` de 0,754 (t09 : 0,748), mais 0,668 sur les scènes réalistes (0,785) et 0,617 en vue
+  unique (0,738). Le décalage élevé fusionne des matériaux entiers, dont les deux plus grands de `s12`. t09 reste
+  retenu.
+- **Leçon** : un entraînement plus long baisse la perte, mais ce gain est perdu au calage tant que le simulateur ignore
+  des effets réels. C'est ce que corrige E017.
+
+### E016. Une seule partition pour toutes les poses
+
+- **Constat** : chaque pose est partitionnée seule, alors que deux poses voisines partagent 75 à 90 % de leur surface.
+  Avec la moyenne (t10, t11), `rock` n'est coupé qu'à la pose 40, sur un coin vu de biais, et c'est lui qui impose le
+  décalage. Avec t09, la sphère mate et `rock` à la pose 60 le bloquent aussi. Au point
+  intermédiaire de t12, `s07_bol` se sépare aux poses 0 et 20 mais pas aux poses 40 et 60.
+- **Méthode** (`fusion.py`) : le réseau lit chaque pose comme avant. La log-cote de deux points de surface est la
+  moyenne de celles des poses qui les voient tous les deux. Une seule partition est cherchée sur la surface, puis
+  reportée dans chaque pose. C'est le palier visé par `PROJET.md` : une segmentation en 3D, cohérente entre les vues.
+- **Hypothèse** : le décalage calé descend d'au moins 0,5, et l'ARI de `banc_poses` gagne au moins 0,03 avec le même
+  réseau, sans perdre de K exact.
+- **Calage** : même critère qu'à une pose, avec `rock` (poses 0, 24, 40, 60) et chaque sphère (poses 0, 5, 10, 15)
+  fusionnés. La paire de sphères reste jugée à la pose 0.
+- **Règle fixée d'avance** : le mode à plusieurs poses est adopté pour les objets photographiés sous plusieurs poses si
+  l'hypothèse tient, sans qu'aucun témoin homogène soit perdu. Les scènes réalistes et la vue unique gardent la lecture
+  à une pose et son décalage.
+- **À dire avec les chiffres** : ce mode lit 7 poses de référence et leurs voisines, donc plus de 8 vues. Les scores à
+  une pose restent donnés à côté, et ce sont eux qui se comparent aux autres méthodes.
+- **Coût** : aucun GPU. PC pour les deux premiers calages, processeurs de `compte-2` ensuite.
+- **Mise au point, sur les sphères et `rock` seulement** (2026-12-23, après l'écriture de la règle) : une vue de face
+  pèse plus qu'une vue rasante (carré du cosinus), une cellule vue à plus de 78° par toutes les poses ne peut pas fonder
+  un matériau, et deux points jamais vus ensemble se comparent à travers ceux qui leur ressemblent.
+- **Premier essai, avec t09** : **hypothèse réfutée**. Décalage de 1,25 au lieu de 1,5 (0,5 de baisse exigé). ARI de
+  `banc_poses` de 0,755 contre 0,748 (0,03 de gain exigé), K exact 33 dans les deux cas. `s03` passe à 7 poses justes
+  sur 7 et `s05` aussi, mais `s04` perd la pose 40. `s07_bol` reste à zéro, `moka_pot` à 0,358.
+- **Défaut trouvé ensuite par relecture** : après nettoyage, les numéros de groupe pouvaient se décaler d'une pose à
+  l'autre, donc le K compté au calage pouvait être trop grand. Corrigé et testé (`tests/test_fusion.py`), avec une
+  densité d'appuis égale à celle d'une pose. Les chiffres de ce premier essai viennent du code d'avant la correction.
+- **Avec t12** : décalage de 1,5 à plusieurs poses contre 2,75 à une pose, avant la correction du code. Non noté.
+- **Second essai, avec le code corrigé et t13** (`resultats/t13_plusieurs_poses.json`), décidé après cet échec :
+  décalage de 0,5 contre 0,75 à une pose. ARI de `banc_poses` de 0,770 contre 0,745, mais K exact de 18 contre 31 sur
+  43 : de petits groupes en trop, sur les bords rasants et les arêtes, se propagent à toutes les poses. `s04` perd ses 4
+  poses justes. **Hypothèse réfutée une seconde fois**, le mode n'est pas adopté.
+- **Troisième essai, avec t09 et le code corrigé** (`resultats/t09_plusieurs_poses.json`), demandé par la règle d'E018 :
+  décalage de 1,75, donc plus haut qu'à une pose. ARI de `banc_poses` de 0,755 contre 0,748, K exact 33 dans les deux
+  cas, `s04` perd la pose 40. **Hypothèse réfutée**, sans l'erreur de code. Le mode reste une option.
+
+### E017. Deux effets réels absents du simulateur
+
+- **Constat, sur `rock` seulement** : t12 isole deux zones de la pierre. L'une est une auréole un peu plus luisante
+  (0,15 contre 0,10 au profil vers 13°). L'autre est le bas de la pierre, où le reflet mesuré est nul ou négatif. Le
+  simulateur n'a ni l'un ni l'autre : aucune zone d'une même matière n'y change d'intensité de reflet, et le support n'y
+  renvoie aucune lumière. Que le bas de `rock` soit dû au support est une supposition, pas une mesure.
+- **Changements** : dans 60 % des scènes, un support gris (albédo de 0,02 à 0,6) renvoie la lumière des LED sur l'objet,
+  sans que les descripteurs le sachent, comme en réel. Dans 40 % des scènes, 1 à 3 auréoles changent l'intensité du
+  reflet de 45 % au plus et la rugosité de 15 % au plus, sous le seuil où deux matériaux sont jugés distincts.
+- **Hypothèse** : le décalage calé à une pose descend à 1,5 ou moins, avec les deux sphères toujours séparées.
+- **Règle fixée d'avance** : si l'hypothèse tient, t13 passe la porte complète et remplace le réseau retenu selon la
+  règle d'E012. Sinon, il est abandonné sans être noté.
+- **Budget** : 22 minutes de L40S, environ 0,95 $, soit 9,8 $ en tout sur les 10 $ autorisés.
+- **Commande** : `python modal_app.py t13
+  '{"minutes":22,"reserve":300,"eval_toutes":10,"depart":"t12","graine":13,"lr":0.0002,
+  "n_val":12,"n_regle":2,"rejeu":8,"regions":0.5}' ''`, code du commit qui prépare cette fiche.
+- **Calage** (1 824 pas, 1,06 $) : **hypothèse confirmée**. Le décalage à une pose passe de 2,75 à **0,75**, le plus bas
+  de tous les réseaux, avec les deux sphères séparées. Tous les objets de calibration tiennent en un seul matériau dès
+  0,5, sauf `rock` à la pose 40.
+- **Résultat sur le banc** (`resultats/t13.json`) :
+
+  | | t09 (1,5) | t12 (2,75) | t13 (0,75) |
+  |---|---|---|---|
+  | `s09` à `s15`, huit vues : ARI, mSym | 0,785, 0,611 | 0,668, 0,555 | 0,772, 0,576 |
+  | `s09` à `s15`, vue unique : ARI | 0,738 | 0,617 | 0,752 |
+  | `banc_poses` : ARI, mSym, K exact | 0,748, 0,823, 33 | 0,754, 0,823, 32 | 0,745, 0,809, 31 |
+  | `moka_pot`, 7 poses : ARI | 0,374 | 0,361 | 0,599 |
+  | Vue unique en d8 : ARI | 0,487 | 0,346 | 0,560 |
+  | `sneakers` : ARI | 0,281 | 0,207 | 0,427 |
+  | `lego` : ARI, K | 0,883, 2 | 0,543, 3 | 0,180, 7 |
+
+- **Conclusion** : l'hypothèse sur le calage est confirmée, mais la règle garde **t09**. t13 perd trois critères
+  atteints : 0,772 sur les scènes réalistes pour 0,78 exigés, `lego` à K = 7, et un écart de 0,050 sur les gains
+  d'`exr_v1` (`s03`). En mieux, il sépare enfin le corps et la poignée de `moka_pot`, et `s03` est à K = 3 à toutes les
+  poses et dans les trois recolorations.
+
+### E018. Une cellule peu fiable ne fonde pas de matériau
+
+- **Constat, sur les cartes du banc** : les groupes en trop de t13 sont des filaments ou des liserés. Arêtes du corps de
+  `moka_pot`, gravures de `s13`, joints entre les briques de `lego`, bas et bords rasants de `s02b` et `s04`. Une
+  cellule y mélange deux orientations.
+- **Changement** (`fiables` dans `partition.py`) : une cellule à moins de 12° près d'une arête du maillage lissé, au
+  bord de la silhouette ou vue à plus de 78° reçoit une étiquette, mais ne sert pas d'appui à la partition. Seule la
+  géométrie compte. Même règle à une et à plusieurs poses.
+- **En simulation** (40 scènes, t13, seuil de 8°) : neutre, ARI de 0,874 contre 0,875. Donner à ces cellules l'étiquette
+  du voisin est nuisible (0,846) et n'est pas retenu. Le gain attendu n'est donc suggéré que par le banc. Le seuil de
+  12° est fixé avant tout essai sur le banc.
+- **Règle fixée d'avance** : recalage sur `rock` et les sphères, puis une seule porte complète par candidat, t13
+  d'abord, t09 ensuite pour séparer l'effet de la règle de celui du réseau. Adopté selon la règle d'E012. Le mode à
+  plusieurs poses est rejugé selon la règle d'E016 avec le réseau retenu.
+- **Calcul** : processeurs du compte Modal `compte-2`, autorisé le 2026-12-23 pour du calcul sans GPU, 5 $ au plus.
+- **Résultat** (`resultats/t13_aretes.json`, `resultats/t09_aretes.json`) : décalages de 0,5 pour t13 et 1,5 pour t09.
+  - t13 : ARI réaliste de 0,777 et mSym de 0,603 (0,772 et 0,576 sans la règle), mais `banc_poses` à 0,737 et 27 K
+    exacts (0,745 et 31). `lego` reste à K = 7.
+  - t09 : `s02b` perd une pose (`banc_poses` à 0,727 au lieu de 0,748). En vue unique, le mSym réaliste baisse de 0,622
+    à 0,582, car `s14` perd un matériau.
+- **Conclusion** : **hypothèse réfutée**, comme la simulation le laissait penser. Les groupes en trop se reforment à
+  côté des arêtes. La règle reste dans le code comme une option éteinte (`aretes`), et t09 reste retenu.
+
+### E019. Moyenne des affinités de t09 et t13
+
+- **Constat** : les deux réseaux se trompent sur des scènes différentes. t13 réussit mieux `moka_pot`, `s03`, `s12` et
+  `sneakers`, t09 réussit `lego`, `s13` et `s10`. E011 avait moyenné t09 et t10, deux réseaux trop proches. t13 a 250
+  minutes d'entraînement de plus et un autre simulateur.
+- **Hypothèse** : la moyenne garde les critères atteints par t09 et améliore `moka_pot` d'au moins 0,1.
+- **Règle fixée d'avance** : un seul candidat, à une pose, huit essais en tout (quatre par réseau). Calage habituel, une
+  seule porte complète, adoption selon la règle d'E012.
+- **Limite** : ce candidat est choisi après avoir vu les scores de t09 et de t13 sur le banc.
+- **Résultat** (`resultats/t09_t13_moyenne.json`), décalage de 1,0 :
+
+  | | t09 | moyenne t09 et t13 |
+  |---|---|---|
+  | `s09` à `s15`, huit vues : ARI, mSym | 0,785, 0,611 | 0,788, **0,652** |
+  | `s09` à `s15`, vue unique : ARI, mSym | 0,738, 0,622 | 0,749, 0,571 |
+  | `banc_poses` : ARI, mSym, K exact | 0,748, 0,823, 33 | 0,761, 0,828, 33 |
+  | `banc_poses` sans le bol : ARI, mSym | 0,894, 0,916 | 0,909, 0,922 |
+  | `moka_pot`, 7 poses : ARI, K exact | 0,374, 1 sur 7 | **0,604**, 0 sur 7 |
+  | Vue unique en d8 : ARI | 0,487 | 0,559 |
+  | `sneakers` : ARI | 0,281 | 0,355 |
+  | Témoins homogènes à K = 1 | 22 sur 26 | 23 sur 26 |
+  | `lego` : ARI, K | **0,883, 2** | 0,311, 5 |
+  | `exr_v1`, gains sur `s03` (0,03 au plus) | **0,007** | 0,046 |
+  | `exr_v1`, transformation forte (`s03`, `s15`) | 0,241 et 0,098 | 0,232 et 0,090 |
+
+- **Conclusion** : l'hypothèse tient sur `moka_pot` (+0,23), mais pas sur les critères déjà atteints : `lego` passe à K
+  = 5 et les gains d'`exr_v1` dépassent le seuil sur `s03`. La règle fixée d'avance garde **t09**. Face à t09, cette
+  moyenne est meilleure presque partout, sauf en mSym à une vue (0,571 contre 0,622). De toutes les versions à une pose,
+  elle n'est première que sur `moka_pot`, le mSym réaliste et l'ARI de `banc_poses`. `s07_bol` reste entier dans toutes
+  les versions.
+
+## Mission du 2026-12-24 : score global S
+
+Cadre donné par le propriétaire du projet. Début à 03:41 le 2026-12-24, 12 heures au plus. Compte Modal
+`compte-3` seul, 28 $ au plus au compteur total du compte (0,16 $ au départ). Pas de Vulcan.
+
+**S** est la moyenne de sept termes, notés à huit essais avec un seul réseau (ou un seul ensemble), une seule lecture et un
+seul calage : ARI de `s09` à `s15` à huit vues, ARI de `banc_poses` sans `s07` (36 cas), ARI de `s07_bol` (7 poses), ARI de
+`moka_pot` (7 poses), ARI de `sneakers`, ARI de `lego`, part des 26 témoins homogènes à K = 1. Calcul :
+`python -m affinite_contexte.score_global <dossier noté> --cote`. Départ : t09 à 0,580, moyenne des poids de t10 et t11 à
+0,610, moyenne de t09 et t13 à 0,550, t13 à 0,530. Cible : 0,90.
+
+**Lots.** Développement : les cas de `plan.py`. Validation : `s09` à `s15` aux poses 8, 10, 13, 73, 77 et 83, une fois par
+version candidate. Verdict gelé : scènes neuves de `verdict/`, notées une seule fois à la fin.
+
+Le verdict gelé compte neuf scènes d8 de huit poses, écrites par un agent qui n'a lu ni ce suivi ni `DIRECTIONS.md`, rendues le
+2026-12-24 avant tout entraînement (0,8 $ environ). Deux ont K = 1. Les empreintes SHA-256 des 72 cartes de vérité et des 9
+géométries sont dans `verdict/empreintes.json`. Il se note aux poses de référence 0, 24 et 77, soit 27 cas, fixées ici
+d'avance. Son ARI est la moyenne des 27 cas, un cas homogène valant 1 si K = 1 et 0 sinon.
+
+**Règle commune aux fiches.** Un gain compte s'il dépasse deux fois l'écart entre graines ou entre symétries. Trois essais et
+3 $ au plus par hypothèse. Tout est recalé sur `rock` et les deux sphères, jamais sur le banc.
+
+### E020. Lectures sans réentraînement : positions à l'échelle, attention, deux tailles
+
+- **Question** : que gagne S si on ne change que la façon de lire une grande grille, à poids inchangés ?
+- **Hypothèses** : (a) positions rotatives ramenées à l'échelle d'entraînement, 0,804 sur `s09` à `s15` mesuré à deux essais
+  par le débat. (b) Un transformeur entraîné sur environ 1 000 jetons et lu sur 5 000 à 10 000 a une attention trop
+  diluée : multiplier les produits par le rapport des logarithmes du nombre de jetons corrige ce défaut. (c) Moyenne des
+  log-cotes entre pleine grille et grille regroupée.
+- **Réfutée si** : après recalage et à huit essais, S ne gagne pas 0,03 sur la lecture publiée du même réseau.
+- **Témoin** : lecture publiée de t09, refaite par la même chaîne. Elle doit redonner 0,580 à 0,01 près.
+- **Budget** : 1 $.
+- **Commande** : `modal run modal_app.py::porte --nom e020 --lectures runs/lectures/e020.json`, puis `python -m
+  affinite_contexte.noter_porte runs/portes/e020/<lecture>`. Une porte de onze lectures prend 13 minutes et 0,4 $.
+- **Résultat** (huit essais, chaque lecture recalée). Le témoin redonne t09 à l'identique, 0,580 et ses sept termes.
+
+  | Lecture | décalage | S | réalistes | banc | bol | `moka` | `sneakers` | `lego` | témoins |
+  |---|---|---|---|---|---|---|---|---|---|
+  | t09 publiée | 1,5 | 0,580 | 0,785 | 0,894 | 0 | 0,374 | 0,280 | 0,883 | 0,846 |
+  | t09, positions | 1,25 | 0,592 | 0,784 | 0,906 | 0 | 0,581 | 0,237 | 0,791 | 0,846 |
+  | t09, attention | 2,0 | 0,542 | 0,776 | 0,890 | 0 | 0,379 | 0,153 | 0,750 | 0,846 |
+  | t09, positions et attention | 1,75 | 0,595 | 0,780 | 0,900 | 0 | 0,641 | 0,063 | 0,933 | 0,846 |
+  | **t09, regroupée à 176** | 1,5 | **0,638** | 0,752 | 0,863 | 0,269 | 0,874 | 0,091 | 0,651 | 0,962 |
+  | t09, deux tailles | 1,0 | 0,600 | 0,776 | 0,902 | 0 | 0,721 | 0,205 | 0,670 | 0,923 |
+  | t13 publiée | 0,75 | 0,530 | 0,772 | 0,890 | 0 | 0,598 | 0,427 | 0,179 | 0,846 |
+  | t13, positions | 0,5 | 0,538 | 0,785 | 0,883 | 0 | 0,649 | 0,359 | 0,240 | 0,846 |
+  | **t13, regroupée à 176** | 0,5 | **0,645** | 0,760 | 0,868 | 0,818 | 0,629 | 0,449 | 0,107 | 0,885 |
+  | t13, deux tailles | 0,5 | 0,538 | 0,793 | 0,875 | 0 | 0,673 | 0,422 | 0,160 | 0,846 |
+  | t09 et t13, deux tailles | 0,5 | 0,561 | 0,775 | 0,903 | 0 | 0,678 | 0,381 | 0,302 | 0,885 |
+
+- **Conclusion** : (a), (b) et (c) sont **réfutées**. Les positions à l'échelle, première piste de `DIRECTIONS.md`, ne donnent que
+  0,012 à huit essais : le 0,804 du débat venait de deux essais. Seule la lecture à la taille d'entraînement passe le critère.
+  Elle devient la lecture de référence de la mission.
+- **Plafond du décalage** (`runs/essais/fenetre.py`, la vérité choisit le décalage de chaque cas) : S = 0,80 pour t13 et 0,72
+  pour t09 en lecture regroupée. Régler le niveau objet par objet ne peut donc pas suffire. Les affinités doivent progresser.
+
+### E021. Le décalage entre maillage et photo explique-t-il les filets et l'effet de grille ?
+
+- **Constat, sur les cartes** : les groupes en trop suivent les détails géométriques fins d'une même matière. Nervures du
+  couvercle de `moka_pot`, joints de `lego`, gravures de `s13`. Regrouper les cellules les efface.
+- **Hypothèse** (absente de `DIRECTIONS.md`) : sur une vraie photo, le maillage est décalé d'une fraction de pixel, propre à
+  chaque vue. Les normales sont donc fausses juste sur les arêtes, et le réseau y voit une autre matière. Le simulateur
+  aligne la vue de référence exactement et ne décale jamais les normales des autres vues.
+- **Test** : le jumeau de `moka_pot` (matières uniformes, donc facile quand tout est aligné), re-rendu avec la géométrie
+  décalée de 0, 0,5 et 1 pixel par vue. Sur processeur, sans GPU. La vérité sert à comprendre, pas à régler.
+- **Réfutée si** : à 1 pixel, l'ARI en pleine grille ne baisse pas d'au moins 0,15 pour t09 ou t13, ou si la lecture regroupée
+  ne récupère pas au moins la moitié de la baisse.
+- **Budget** : 0 $.
+- **Résultat** (`moka_pot` pose 0, 2 essais, décalage publié de chaque réseau) :
+
+  | Décalage photo-maillage | t09 pleine | t09 regroupée | t13 pleine | t13 regroupée |
+  |---|---|---|---|---|
+  | 0 px | 0,968 | 0,982 | 0,975 | 0,986 |
+  | 0,5 px | 0,960 | 0,975 | 0,470 | 0,691 |
+  | 1 px | 0,765 | 0,917 | 0,579 | 0,559 |
+  | vraies photos | 0,395 | 0,885 | 0,545 | 0,543 |
+
+- **Le décalage réel** se mesure sans étiquette, en alignant les pentes lues dans les photos sur celles du maillage : environ
+  0,25 pixel sur `moka_pot`, `rock`, `lego` et `sneakers`, 0,5 au plus par quart d'image. `s05_rock`, exact par
+  construction, donne aussi 0,25 : une part de ce chiffre vient de l'interpolation.
+- **Conclusion** : **hypothèse confirmée en partie**. Un décalage crée bien des filets, et regrouper les cellules les efface pour
+  t09, pas pour t13. t13 s'effondre dès un demi-pixel, donc le simulateur a un vrai trou. Mais à l'amplitude réelle, t09
+  tient (0,960) alors qu'il échoue sur les vraies photos (0,395) : le recalage n'est pas la cause principale.
+
+### Plafond d'un choix parfait entre les méthodes du groupe
+
+Sans GPU, à partir des cartes et des scores déjà publiés (une carte manquante garde la valeur de t09). Avec un choix fait par
+la vérité pour chaque cas, S vaut 0,580 pour t09 seul, 0,625 avec `hybride-unifie`, 0,654 avec `spectral-physique`, 0,713
+avec les six autres méthodes, et 0,765 en ajoutant aussi t13 et la moyenne de t10 et t11. **Piste close** comme voie principale :
+même un choix parfait reste loin de 0,90, et aucun moyen de choisir sans la vérité n'a marché jusqu'ici.
+
+### E022. Défauts d'une vraie prise de vue dans le simulateur
+
+- **Question** : la fragilité vue en E021 se corrige-t-elle en montrant ces défauts à l'entraînement, et le gain passe-t-il au
+  réel ?
+- **Changements** (`photo`, 70 % des scènes) : décalage de 0,1 à 0,7 pixel propre à chaque vue, flou de 0,4 à 0,9 pixel, voile
+  de 0,2 à 3 % de l'image, normales de maillage arrondies aux arêtes. Recoloration dans l'image ramenée de 50 à 25 % des
+  scènes, à cause de ses faux reflets.
+- **Hypothèse** : le décalage calé descend, `moka_pot` et `lego` gagnent, sans perdre les scènes du banc.
+- **Réfutée si** : à sa meilleure lecture calée, S gagne moins de 0,03 sur le témoin.
+- **Témoins** : t10, 45 minutes depuis t09 sur l'ancienne loi (S = 0,582 publié), et t09 lui-même, dans la même lecture.
+- **Budget** : 1,9 $.
+- **Commande** : `python modal_app.py u01 '{"minutes":45,"reserve":400,"eval_toutes":10,"depart":"t09","graine":20,"lr":0.0003,
+  "n_val":24,"n_regle":2,"rejeu":8,"regions":0.5,"photo":0.7,"p_recolore":0.25}' ''`, code au commit `e883a61`.
+- **Résultat** (3 800 pas environ) : S = 0,536 en lecture regroupée, décalage calé de 3,0, et 0,630 en pleine grille avec les
+  positions à l'échelle, décalage de 1,75. Moyenne des poids de t10 et t11, regroupée : 0,621. `lego` passe à 0,94 à 0,96
+  avec K = 2, mais les scènes réalistes tombent à 0,55 et 0,70.
+- **Conclusion** : **hypothèse réfutée** comme bras isolé (0,630 contre 0,638 pour t09 regroupé).
+
+### E023. Géométrie de vrais modèles 3D à l'entraînement
+
+- **Constat** : le simulateur ne montre que des unions de quelques formes simples. Les filets du réseau suivent des nervures, des
+  joints, des vis et des gravures qu'il n'a jamais vus appartenir à une seule matière.
+- **Idée** (absente de `DIRECTIONS.md`) : des décors tirés d'Objaverse (catégories LVIS), géométrie seulement. Matières posées par
+  pièce du modèle ou par zone, comme avant. Les modèles du banc sont exclus par leur identifiant. Une source la soutient : le
+  passage de formes simples à des maillages d'Objaverse fait gagner la stéréophotométrie universelle (LINO-UniPS, ICLR 2026).
+- **Hypothèse** : les groupes en trop le long des détails fins disparaissent, et S gagne plus qu'avec E022 seul.
+- **Réfutée si** : le bras avec maillages (E022 plus une moitié de scènes tirées de la banque) ne dépasse pas le bras E022 de
+  0,03 en S, à durée et graine égales.
+- **Budget** : 1,9 $, plus 0,2 $ de processeur pour la banque.
+- **Banque** : 531 modèles utiles sur 640 tirés, 1 121 décors à 176 cellules (`modal run modal_app.py::banque --n 640 --graine 2
+  --tailles 176:2,320:1`). Un décor coûte 0,3 s de processeur. Liste des modèles dans `runs/banque/`.
+- **Commande** : celle d'u01 avec `"banque":"/vol/decors","part_banque":0.5`, nom u02. Environ 2 700 pas seulement : lire mille
+  petits fichiers a pris six minutes de GPU (corrigé, la banque tient maintenant en un fichier).
+- **Résultat sur le banc** : S = 0,567 en lecture regroupée (décalage calé de 3,0) et 0,606 en pleine grille avec positions
+  (2,5). `banc_poses` sans le bol à 0,923, le meilleur vu. Le bol reste à zéro, comme t09 dont il part.
+- **Résultat en simulation** (32 scènes par loi, huit vues, deux essais, modèles jamais vus), ARI au meilleur de quatre
+  décalages :
+
+  | Loi | t09 | t13 | u01 | u02 |
+  |---|---|---|---|---|
+  | ancienne | | | 0,937 | 0,940 |
+  | ancienne avec défauts de photo | 0,914 | 0,924 | 0,939 | 0,931 |
+  | **vrais maillages** | **0,670** | **0,703** | 0,697 | 0,734 |
+
+- **Conclusion** : comme bras isolé, **hypothèse réfutée** par son critère (0,606 contre 0,630 pour u01). Mais la mesure en
+  simulation répond à une question restée ouverte dans `DIRECTIONS.md` : tous les réseaux réussissent les formes simples et
+  échouent sur de vrais maillages, avec les mêmes symptômes que sur le réel (homogènes coupés, ARI de 0,67 à 0,70). La loi
+  des maillages est la première qui reproduit l'échec. **Décision : garder la piste et changer le départ et la durée** (E025).
+- **Calage** : u01 et u02 ont un décalage de 2,5 à 3,0, imposé par une seule pose de `rock` (24 ou 40). Un coin luisant de la
+  pierre et son bas, éclairé par le plateau, en sont la cause (`runs/essais/p1.png`).
+
+### E024. La grille grossière décide, la grille fine rattache
+
+- **Constat** : la lecture regroupée trouve les bonnes matières, mais perd les bords et les pièces fines (`s02c` de 0,64 à
+  0,89, `s11` à 0,30).
+- **Hypothèse** : prendre les groupes de la grille regroupée, puis donner à chaque cellule de la pleine grille le groupe auquel
+  elle ressemble le plus dans la lecture fine, garde les deux avantages. Une source proche : la sélection de matériaux à deux
+  résolutions de Guerrero-Viu et al. (https://arxiv.org/abs/2506.09023), où la fusion est apprise.
+- **Réfutée si** : S ne gagne pas 0,02 sur la lecture regroupée du même réseau, à huit essais en tout (quatre et quatre).
+- **Budget** : 0,3 $.
+- **Premier essai** (quatre essais pour décider, quatre pour rattacher) : S de 0,637 avec t09 et de 0,620 avec t13, contre 0,638
+  et 0,645. Les scènes réalistes gagnent (0,797 et 0,801, contre 0,752 et 0,760), `banc` aussi (0,884 et 0,882, contre 0,863
+  et 0,868), `lego` aussi. `moka_pot` et le bol perdent, faute d'assez d'essais pour décider.
+- **Second essai** (six et deux) : gain de 0,009 avec t09 (0,647), 0,018 avec u01, 0,014 avec u02. Toujours positif, toujours
+  sous le seuil.
+- **Conclusion** : **réfutée** par son critère. La lecture reste une option (`rattache`), à rejuger une fois sur la version
+  finale.
+
+### E025. Loi complète depuis t13
+
+- **Constat** : u02 part de t09, qui ne sépare pas le bol, alors que t13, issu d'un long entraînement, le sépare (0,818 regroupé)
+  et lit mieux `sneakers`. t13 échoue surtout par des groupes en trop le long de détails fins, ce que la loi des maillages
+  apprend à réunir.
+- **Changements** : départ t13, 90 minutes, 60 % de scènes tirées de la banque agrandie (1 640 modèles tirés), défauts de photo,
+  et 20 % de scènes à 3 ou 4 pixels de relief par côté de cellule. Ce dernier point corrige un autre écart : à l'entraînement
+  une cellule contient 1 à 4 pixels, contre 16 à 36 pour les scènes d4 lues à 176.
+- **Hypothèse** : en lecture regroupée, le bol et `sneakers` restent au niveau de t13, `lego` et `moka_pot` remontent, et S
+  dépasse 0,70.
+- **Réfutée si** : S calé reste sous 0,675, soit 0,03 de plus que t13 regroupé.
+- **Point d'arrêt à 45 minutes** : on coupe si la perte sur la loi des maillages n'est pas passée sous 0,40 (0,446 pour t13).
+- **Calage** : on donne S avec la règle habituelle (`rock` et sphères), et à côté S avec un décalage réglé en simulation sur la loi
+  des maillages, sur des modèles à part. Si la seconde règle est plus stable d'un réseau à l'autre, elle la remplacera pour
+  toutes les versions, t09 compris.
+- **Budget** : 3,8 $.
+- **Commande** : `python modal_app.py u03 '{"minutes":90,"reserve":300,"eval_toutes":15,"depart":"t13","graine":21,"lr":0.0004,
+  "n_val":32,"n_regle":2,"rejeu":8,"regions":0.5,"photo":0.7,"p_recolore":0.25,"banque":"/vol/decors","part_banque":0.6,
+  "part_fine":0.2}' ''`, code au commit `d5e600e`, 5 975 pas.
+- **Point d'arrêt** : à 47 minutes, perte de 0,383 sur les maillages (t13 : 0,575 sur les mêmes scènes, u02 : 0,431). Poursuivi.
+- **Résultat en simulation** (32 scènes) : ARI de 0,832 sur les maillages contre 0,735 pour t13, et 0,953 contre 0,929 sur les
+  formes avec défauts de photo.
+- **Résultat sur le banc** (huit essais, regroupé, deux temps, décalage calé de 0,5) :
+
+  | Version | S | réalistes | banc | bol | `moka` | `sneakers` | `lego` | témoins |
+  |---|---|---|---|---|---|---|---|---|
+  | t13 | 0,714 | 0,734 | 0,882 | 0,812 | 0,882 | 0,403 | 0,359 | 0,923 |
+  | u03 | 0,724 | 0,754 | 0,876 | 0,829 | 0,816 | 0,343 | 0,528 | 0,923 |
+  | t13 et u03 (quatre essais chacun) | **0,727** | 0,765 | 0,865 | 0,823 | 0,906 | 0,278 | 0,529 | 0,923 |
+
+  En décision directe, u03 vaut 0,677. En pleine grille avec positions, il ne se cale qu'à 2,5 et vaut 0,435.
+- **Conclusion** : **critère passé** (0,724 pour 0,675), mais le gain dû à l'entraînement est petit : +0,010 à décision égale. Un gros
+  progrès sur la loi des maillages ne se transfère que faiblement. Prolonger cette loi sans rien changer n'est donc pas la
+  priorité.
+- **Corrections du 2026-12-24, après la critique d'un agent neuf** : (1) j'avais écrit que S ne variait que de 0,005 entre les
+  décalages 0,25 et 1,25. C'est faux : l'écart va de 0,025 à 0,046 selon le réseau. (2) Le seuil de 0,675 datait de t13 avant la
+  correction d'E030. Face à t13 corrigé, le gain d'u03 est de 0,010 en deux temps et négatif en décision directe (0,677 contre
+  0,702). E025 n'a donc pas montré que l'entraînement améliore S.
+
+### E026. Loi d'échelle : trois tailles de réseau sur les mêmes scènes
+
+- **Question** : pour Vulcan, faut-il un réseau plus grand, plus de temps, ou les deux ?
+- **Plan** : trois réseaux partis de zéro, de 4, 16 et 60 millions de paramètres environ, apprennent ensemble sur exactement les
+  mêmes lots de la loi d'E025. La simulation, qui prend la moitié du temps, n'est donc payée qu'une fois. Taux constant après la
+  chauffe, poids lissés, perte lue sur les mêmes 48 scènes de contrôle à des nombres de pas en progression géométrique. La durée
+  se lit sur la courbe.
+- **Hypothèse** : à nombre de pas égal, le grand réseau a une perte plus basse que le moyen d'au moins 5 %.
+- **Réfutée si** : l'écart entre grand et moyen reste sous 5 % à la fin. Vulcan garde alors la taille actuelle.
+- **Budget** : 2,5 $.
+- **Commande** : `loi_echelle.spawn("echelle", {"minutes": 60})` sur l'application déployée, code `affinite_contexte/echelle.py`.
+- **Résultat** (2 676 pas de 16 scènes), perte sur 24 scènes de contrôle par loi, huit vues :
+
+  | Pas | maillages : 3,9 M | 15,6 M | 62,6 M | formes : 3,9 M | 15,6 M | 62,6 M |
+  |---|---|---|---|---|---|---|
+  | 200 | 0,838 | 0,825 | 0,814 | 0,729 | 0,694 | 0,680 |
+  | 491 | 0,803 | 0,783 | 0,782 | 0,653 | 0,625 | 0,622 |
+  | 1 205 | 0,794 | 0,776 | 0,774 | 0,580 | 0,563 | 0,563 |
+  | 2 676 | 0,714 | 0,719 | 0,710 | 0,522 | 0,518 | 0,527 |
+
+  Temps par pas du réseau seul, sur L40S : 0,17 s, 0,26 s et 0,46 s. La simulation en prend 0,45.
+- **Conclusion** : **hypothèse réfutée**. À la fin, le grand réseau a 1,3 % de perte en moins sur les maillages et 1,7 % en plus sur
+  les formes. Seize fois plus de paramètres ne changent rien à cet horizon, alors que la perte baisse encore avec les pas
+  (environ en pas^-0,11 entre 491 et 2 676 sur les formes). **Le temps compte, pas la taille.** Limite : ces réseaux sont
+  encore loin de la perte de t13, et l'avantage d'un grand réseau peut n'apparaître que plus tard.
+
+### E027. Caler le décalage en simulation, sur la loi des maillages
+
+- **Constat** : la règle actuelle (le plus petit décalage qui laisse `rock` et les sphères entiers) dépend de son pire cas. Une
+  pose de `rock` suffit à imposer 3,0 à u01 et u02.
+- **Hypothèse** : le décalage qui maximise l'ARI moyen sur 120 scènes de vrais maillages jamais vus (un homogène valant 1 s'il
+  reste entier) est plus stable d'un réseau à l'autre, et S y est meilleur.
+- **Règle fixée d'avance** : elle remplace l'ancienne pour toutes les versions, t09 compris, si S monte en moyenne d'au moins 0,02
+  sur quatre réseaux (t09, t13, u01, u02 regroupés) et ne baisse pour aucun de plus de 0,02. Sinon l'ancienne reste.
+- **Biais assumé** : je connais déjà la forme des courbes S selon le décalage pour ces quatre réseaux. Le réglage lui-même ne lit
+  ni le banc ni aucun objet réel.
+- **Budget** : 0,2 $.
+- **Commande** : `modal run modal_app.py::calage --lectures runs/lectures/e027.json`, 120 scènes dont 33 homogènes.
+- **Résultat** : décalages de 1,5 (t09), 1,75 (t13), 1,5 (u01) et 2,0 (u02), donc plus stables que 1,5, 0,5, 3,0 et 3,0. S y change
+  de 0, -0,032, +0,052 et +0,073 (lu aux cellules), soit +0,023 en moyenne.
+- **Conclusion** : **réfutée par la règle**, qui interdisait une baisse de plus de 0,02 : t13 perd deux poses du bol. L'ancienne
+  règle reste.
+- **Trouvé en route** : sur cette loi, au meilleur décalage, un homogène sur trois est encore coupé et l'ARI des scènes à
+  plusieurs matières ne dépasse pas 0,67. Le meilleur décalage vaut 1,5 à 2 et non 0 : la perte par paires n'apprend pas la
+  bonne coupe, même en simulation. C'est ce que vise E028.
+
+### E028. Perte sur la partition entière
+
+- **Question** : apprendre directement la coupe corrige-t-il le niveau, au lieu de seulement ordonner les paires ?
+- **Méthode** (`_perte_partition`) : entre 64 morceaux purs de surface, on cherche la partition que préfère le réseau, chaque
+  paire mal rangée recevant un bonus de 0,5. La perte est l'avance de cette partition sur la vraie. C'est une perte
+  structurée, au sens de Finley et Joachims (ICML 2005). Aucun solveur n'est dérivé, le coût est d'environ 1 ms par scène.
+- **Hypothèse** : en simulation, le meilleur décalage se rapproche de 0, et l'ARI au meilleur décalage monte.
+- **Réfutée si** : à durée, départ, graine et loi égaux, l'ARI moyen de la mesure d'E027 gagne moins de 0,015 sur le témoin sans
+  cette perte, ou si S ne gagne rien.
+- **Départ** : u03 s'il passe son critère, sinon t13. Deux bras de 30 à 45 minutes.
+- **Bras lancés le 2026-12-24 à 07:30** : u04 (témoin, même loi qu'u03) et u05 (poids 1 sur la perte de partition), 40 minutes
+  chacun depuis u03, graine 22, taux 3e-4.
+- **Résultat** (deux temps, regroupé) :
+
+  | | u03 (départ) | u04, témoin | u05, avec la perte |
+  |---|---|---|---|
+  | ARI moyen en simulation, 120 scènes d'E027, au meilleur décalage | | 0,749 (à 1,75) | 0,754 (à 1,0) |
+  | même mesure au décalage 0 | | 0,715 | 0,708 |
+  | S | 0,724 | 0,659 | 0,599 |
+  | bol, `moka`, `lego` | 0,829, 0,816, 0,528 | 0,828, 0,766, 0,183 | 0,409, 0,708, 0,192 |
+
+- **Conclusion** : **réfutée**. +0,005 en simulation pour 0,015 exigés, et S baisse. Le meilleur décalage passe bien de 1,75 à 1,0,
+  comme prévu, mais cela n'apporte rien. **Le témoin apprend autant** : 40 minutes de plus sur la même loi font perdre 0,065 de S
+  à u03, sans rien gagner en simulation (perte de 0,385 contre 0,386 sur les maillages, ARI de 0,844 contre 0,832, 32 scènes).
+  Après t10 (scènes réalistes de 0,785 à 0,724) et t12, c'est le troisième prolongement de la même loi qui n'aide pas le réel.
+- **Budget** : 3 $.
+
+### E029. D'autres façons de décider, à plongements égaux
+
+- **Question** : la somme des log-cotes est-elle le bon critère quand les affinités sont trop sûres d'elles ? Le débat avait vu
+  qu'une fusion en deux temps fait passer t13 de 0,58 à 0,86 sur trois poses de `moka_pot`.
+- **Variantes** : moyenne des probabilités au lieu des log-cotes entre essais, log-cotes bornées à 3 puis à 1,5 au lieu de 8,
+  sur-découpe à -2 puis fusion des régions par leur log-cote moyenne, et la même avec bornes.
+- **Test** : sans GPU, sur les plongements d'appui gardés de quatre réseaux regroupés (t09, t13, u01, u02), chaque variante
+  recalée sur `rock` et les sphères. S se lit aux 3 000 cellules d'appui.
+- **Réfutée si** : aucune variante ne gagne 0,02 en moyenne sur les quatre réseaux sans en faire perdre plus de 0,02 à l'un d'eux.
+- **Budget** : 0 $.
+- **Résultat** (`runs/essais/e029.py`), S calé aux cellules d'appui, puis S au meilleur décalage unique :
+
+  | Décision | t09 | t13 | u01 | u02 |
+  |---|---|---|---|---|
+  | somme (actuelle) | 0,640, 0,641 | 0,703, 0,709 | 0,502, 0,635 | 0,520, 0,624 |
+  | **deux temps** | 0,622, 0,671 | **0,718, 0,751** | 0,606, 0,643 | 0,631, 0,635 |
+  | deux temps, bornes à 3 | 0,622, 0,667 | 0,687, 0,712 | 0,623, 0,644 | 0,606, 0,636 |
+  | bornes à 3 | 0,639, 0,639 | 0,692, 0,702 | aucun calage, 0,619 | 0,559, 0,625 |
+  | bornes à 1,5 | 0,637, 0,637 | 0,693, 0,693 | aucun calage, 0,612 | aucun calage, 0,607 |
+  | moyenne des probabilités | 0,640, 0,640 | 0,679, 0,707 | 0,497, 0,633 | 0,504, 0,626 |
+
+- **Conclusion** : **la décision en deux temps passe le critère** : +0,053 en moyenne, et -0,018 au pire (t09). Elle gagne aussi au
+  meilleur décalage pour les quatre réseaux. Elle devient la décision de la mission. Borner les log-cotes ou moyenner des
+  probabilités n'aide pas.
+- **Nuance ajoutée après critique** : ce gain moyen vient d'u01 et d'u02, abandonnés depuis. Au décalage calé, t13 gagne 0,015 et
+  t09 perd 0,018, donc rien en moyenne sur ces deux-là.
+
+### E030. Rattacher les cellules par le même critère que la partition
+
+- **Constat** (trouvé en dépouillant E029) : la partition des 3 000 appuis maximise la somme des log-cotes, décalage compris. Mais
+  `partitionner` range ensuite toutes les cellules, appuis compris, par la **moyenne** des log-cotes à chaque groupe, sans le
+  décalage. Un petit groupe très sûr attire alors des cellules que la partition avait placées ailleurs. Aux appuis, t13
+  regroupé tombe de 0,703 à 0,648 par cette seule étape, et `lego` de 0,32 à 0,11.
+- **Correction** : une cellule va là où elle augmente le plus la somme, décalage compris. En deux temps, elle rejoint d'abord une
+  région, puis suit la fusion de cette région.
+- **Hypothèse** : S monte d'au moins 0,02 en moyenne sur t09, t13 et u02 regroupés, notés à toutes les cellules.
+- **Réfutée si** : ce gain n'est pas atteint. Les deux modes de décision (directe, deux temps) sont notés ensemble, et E029 se
+  juge sur les mêmes cartes.
+- **Budget** : 0,3 $.
+- **Résultat** (porte `e030`, huit essais, toutes les cellules, lecture regroupée) :
+
+  | Version | décalage | S | réalistes | banc | bol | `moka` | `sneakers` | `lego` | témoins | K exacts sur 43 |
+  |---|---|---|---|---|---|---|---|---|---|---|
+  | t09, avant | 1,5 | 0,638 | 0,752 | 0,863 | 0,269 | 0,874 | 0,091 | 0,651 | 0,962 | 34 |
+  | t09, corrigé | 1,5 | 0,635 | 0,691 | 0,875 | 0,260 | 0,908 | 0,061 | 0,689 | 0,962 | 34 |
+  | t09, corrigé, deux temps | 0,5 | 0,618 | 0,696 | 0,871 | 0,268 | 0,828 | 0,087 | 0,614 | 0,962 | 34 |
+  | t13, avant | 0,5 | 0,645 | 0,760 | 0,868 | 0,818 | 0,629 | 0,449 | 0,107 | 0,885 | 38 |
+  | t13, corrigé | 0,5 | 0,702 | 0,767 | 0,887 | 0,803 | 0,841 | 0,401 | 0,332 | 0,885 | 38 |
+  | **t13, corrigé, deux temps** | 0,5 | **0,714** | 0,734 | 0,882 | 0,812 | 0,882 | 0,403 | 0,359 | 0,923 | **40** |
+
+  Avec u02, S passe de 0,567 à 0,522 en décision directe : son décalage calé de 3,0 fusionne tout, et la somme suit ce
+  décalage, ce que la moyenne ignorait.
+- **Conclusion** : **réfutée telle qu'écrite** (+0,003 en moyenne sur les trois réseaux, tirée en bas par u02), mais le défaut est réel et
+  la correction reste : elle rend le rattachement conforme au critère de la partition et gagne 0,057 sur t13. Le rattachement
+  fin d'E024, essayé une troisième fois ici avec t13, tombe à 0,587 (bol à 0,02). **E024 est abandonnée.**
+
+### E031. Blocs de cellules décalés d'un essai à l'autre
+
+- **Constat** : en lecture regroupée, les blocs tombent toujours au même endroit. Les bords et les pièces fines y perdent :
+  `s02c`, une bande de 6 pixels, vaut 0,54 à 0,89, et `moka_pot` plafonne à 0,86 avec K juste.
+- **Hypothèse** : décaler les blocs à chaque essai de symétrie donne à la moyenne une résolution plus fine qu'un bloc, à calcul
+  égal et sans changer la taille lue par le réseau.
+- **Réfutée si** : S ne gagne pas 0,01 en moyenne sur t13, u03 et leur moyenne, ou si l'un d'eux perd plus de 0,01.
+- **Budget** : 0,2 $.
+- **Résultat** : S de 0,699 (t13, -0,015), 0,724 (u03, 0) et 0,699 (les deux, -0,028). Les bords gagnent (`s09` à `s15` : 0,781 et
+  0,775 avec t13 et u03, contre 0,734 et 0,754), mais t13 perd une pose du bol et les deux réseaux ensemble perdent `lego`.
+- **Conclusion** : **réfutée**. L'option `phases` reste éteinte.
+
+### E032. Interpoler les poids de t13 et d'u03
+
+- **Constat** : u03 gagne `s09` (0,95 contre 0,61) et perd `s06a` (0,62 contre 0,96) et `s11` face à t13. u03 part de t13, donc
+  leurs poids peuvent se moyenner en un seul réseau. L'interpolation entre un modèle et sa version affinée est connue pour
+  garder les acquis des deux hors du domaine d'entraînement (WiSE-FT, https://arxiv.org/abs/2109.01903, cité de mémoire).
+- **Hypothèse** : un mélange à 25, 50 ou 75 % d'u03 dépasse les deux réseaux et leur moyenne d'affinités (0,727).
+- **Réfutée si** : aucun des trois n'atteint 0,737.
+- **Risque de choix sur le banc** : trois dosages, un seul gardé. Le lot de validation tranchera.
+- **Budget** : 0,2 $.
+- **Résultat** (huit essais, regroupé, deux temps, décalage calé de 0,5) :
+
+  | Part d'u03 | S | réalistes | banc | bol | `moka` | `sneakers` | `lego` | témoins |
+  |---|---|---|---|---|---|---|---|---|
+  | 0 (t13) | 0,714 | 0,734 | 0,882 | 0,812 | 0,882 | 0,403 | 0,359 | 0,923 |
+  | 25 % | 0,730 | 0,832 | 0,872 | 0,820 | 0,903 | 0,325 | 0,434 | 0,923 |
+  | 50 % | 0,731 | 0,769 | 0,859 | 0,820 | 0,842 | 0,428 | 0,474 | 0,923 |
+  | **75 %** | **0,743** | 0,768 | 0,873 | 0,828 | 0,863 | 0,425 | 0,521 | 0,923 |
+  | 100 % (u03) | 0,724 | 0,754 | 0,876 | 0,829 | 0,816 | 0,343 | 0,528 | 0,923 |
+
+- **Conclusion** : **critère passé de justesse** à 75 % (0,743 pour 0,737). Les trois mélanges dépassent les deux réseaux de départ,
+  ce qui rend l'effet crédible, mais le dosage est choisi sur le banc.
+- **Nuance ajoutée après critique** : sur huit répliques, le mélange à 75 % vaut 0,724 en moyenne et celui à 50 % 0,731, contre
+  0,730 pour la moyenne d'affinités de t13 et u03, avec un écart-type de 0,01 à 0,02. Le gain n'est **pas établi**.
+
+### E036. Seconde graine d'E025, et moyenne des deux
+
+- **Constat** : m75, m50, la moyenne d'affinités de t13 et u03 et un ensemble de quatre réseaux valent tous environ 0,73, dans le
+  bruit. Choisir le meilleur tirage serait se mentir. La recette d'u03 n'a été entraînée qu'une fois.
+- **Plan** : u07, même commande qu'u03 avec la graine 31. Puis la version candidate **fixée d'avance** : poids moyens de t13 (25 %),
+  u03 (37,5 %) et u07 (37,5 %), donc le dosage d'E032 avec les deux graines. Aucun autre dosage ne sera essayé.
+- **Mesures** : S sur trois jeux d'essais de symétrie, et moyenne sur huit répliques. Comparaison avec le même mélange fait d'une
+  seule graine (m75, et son jumeau avec u07).
+- **La recette passe la seconde graine si** : le jumeau avec u07 est à 0,03 près de m75 en S moyen sur répliques.
+- **La candidate est retenue pour le verdict si** : son S moyen dépasse celui de t13 en même lecture (0,693) d'au moins 0,03. Sinon,
+  t13 avec la nouvelle lecture, sans nouvel entraînement, va au verdict.
+- **Budget** : 3,8 $.
+- **Résultat** (u07 : même commande qu'u03, graine 31, 90 minutes). S sur trois jeux de huit essais, puis moyenne sur huit répliques
+  au décalage 0,5 :
+
+  | Version | S | moyenne | répliques | décalage calé |
+  |---|---|---|---|---|
+  | m75, avec u03 | 0,743, 0,735, 0,740 | 0,739 | 0,724 | 0,5 |
+  | son jumeau, avec u07 | 0,680, 0,658, 0,709 | 0,682 | 0,692 | 1,5, 1,25, 0,75 |
+  | candidate, avec les deux | 0,718, 0,720, 0,715 | 0,718 | 0,719 | 0,5 |
+  | t13, sans nouvel entraînement | 0,714, 0,706, 0,716 | 0,712 | 0,693 | 0,5 |
+
+- **Conclusion** : **la recette ne passe pas la seconde graine** : 0,032 d'écart sur répliques pour 0,03 permis, et 0,057 sur les trois
+  jeux. `rock` à la pose 40 redevient coupé avec u07. **La candidate n'est pas retenue** : +0,026 sur t13 pour 0,03 exigés. Selon la
+  règle fixée d'avance, la version de la mission est **t13, lu à 176 cellules, décidé en deux temps, rattachement corrigé**. Aucun des
+  sept entraînements de la mission n'améliore S de façon établie.
+
+### E037. Un autre dispositif : DiLiGenT-MV (P8), observation sans étiquettes
+
+- **Question** : la méthode, calée sur MARTINE seulement, tient-elle sur un autre appareil ? Aucun n'avait été essayé.
+- **Données** : DiLiGenT-MV (https://sites.google.com/site/photometricstereodata/mv, article https://arxiv.org/abs/2001.06659, copie
+  https://www.kaggle.com/datasets/zaiyanyang/diligentmv sous CC BY-SA 4.0). Cinq objets réels, 20 vues, 96 lumières lointaines
+  calibrées, maillages scannés, images de 612 x 512. Le jeu n'a pas d'étiquettes de matière : on juge à l'œil.
+- **Adaptation** (`runs/p8/extraire.py`) : lumières placées à 100 m, images divisées par l'intensité de chaque lumière. Le sens des axes
+  de lumière est vérifié par l'accord entre images et normales du maillage (0,87 à 0,96, contre 0,49 au plus pour les autres
+  sens). Rien d'autre ne change, ni réseau ni décalage.
+- **Observé** (poses 0 et 10, `figures/autre_dispositif.png`), part de la plus grande matière :
+
+  | Objet | t09 publié | t13 | u03 | mélange d'E032 |
+  |---|---|---|---|---|
+  | ours | 0,99 et 0,99 | 1 et 0,99 | 1 et 0,99 | 1 et 0,99 |
+  | bouddha | 0,99 et 0,96 | 0,97 et 0,96 | 1 et 1 | 1 et 0,98 |
+  | vache | 0,92 et 0,95 | 0,96 et 0,99 | 0,96 et 0,99 | 0,96 et 0,99 |
+  | théière | 0,65 et 0,79 | 0,69 et 1 | 1 et 1 | 1 et 1 |
+  | lecteur | 0,81 et 0,79 | 0,80 et 0,86 | 0,86 et 0,82 | 0,86 et 0,82 |
+
+  Les objets qui paraissent d'une seule matière restent entiers. Le visage mat du lecteur se sépare de l'émail, l'oreille et le nez
+  peints de la vache aussi. Pour la théière, émail brun contre terre cuite, on ne peut pas dire qui a raison sans étiquettes.
+- **Conclusion** : premier signe que P8 tient au-delà de la construction. Ce n'est **pas une mesure** : ni vérité, ni critère fixé
+  d'avance, et cinq objets assez simples.
+- **Coût** : 0,2 $.
+
+### Verdict gelé, noté une seule fois (2026-12-24, 12:03)
+
+Neuf scènes neuves, 27 cas, notes dans `resultats/verdict.json`, cartes dans `figures/verdict.png`. Empreintes vérifiées juste avant : 81 sur
+81. Version figée par la règle d'E036, au commit `fe5b435`. Commande : `python -m affinite_contexte.noter_lot verdict ... --une-seule-fois`.
+
+| Version | ARI | mSym | K exacts | `v01` | `v02` | `v03` | `v04` | `v05` | `v06` | `v07` | `v08` | `v09` |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **version finale** | **0,959** | 0,966 | **27 sur 27** | 0,98 | 1,00 | 0,91 | 0,96 | 0,97 | 0,96 | 1,00 | 0,98 | 0,88 |
+| t09, publié | 0,831 | 0,837 | 19 | 0,99 | 0,67 | 0,92 | 0,95 | 0,96 | 0,92 | 0,67 | 0,51 | 0,90 |
+| SAMa (3DV 2026) | 0,409 | 0,432 | 7 | 0 | 0 | 0,04 | 0,69 | 0,93 | 0 | 1,00 | 0,48 | 0,54 |
+| couleur seule, meilleur seuil choisi avec la vérité | 0,393 | 0,139 | 0 | 0,71 | 0 | 0,15 | 0,59 | 0,24 | 0,79 | 0 | 0,45 | 0,62 |
+| couleur seule, calée | 0,293 | 0,350 | 7 | 0 | 0 | 0 | 0,68 | 0 | 0 | 1,00 | 0,36 | 0,59 |
+| constante | 0,222 | 0,364 | 6 | 0 | 1,00 | 0 | 0 | 0 | 0 | 1,00 | 0 | 0 |
+
+- **Les deux cibles du verdict sont atteintes** : 0,85 au moins, et 0,10 de mieux que t09 (+0,128).
+- **Solidité** : intervalle à 95 % de l'écart, en retirant les scènes au hasard, de 0,01 à 0,25. L'écart vient de cinq cas : les trois poses
+  de `v08`, où t09 réunit deux matières, et deux homogènes qu'il coupe (`v02` pose 24, `v07` pose 0). Ailleurs t09 a souvent 0,01 à
+  0,04 de plus, à cause des bords plus grossiers de la nouvelle lecture. Sans les homogènes : 0,948 contre 0,878.
+- **Portée** : ce sont des formes simples, à matières franches (écart de rugosité d'au moins 0,25), rendues au dispositif de MARTINE. Le lot
+  ressemble à `banc_poses`, pas à `sneakers` ni à `lego`. Il montre que la version finale généralise à des scènes propres. Il ne dit rien des
+  vrais objets.
+- **SAMa** (https://github.com/adobe-research/sama, code et poids publics) sélectionne une matière par clic sur des images ordinaires. Ses
+  cartes viennent d'un enchaînement automatique de clics décrit dans `runs/sama/` : 20 clics au plus, arrêt à 98 % de couverture, seuil de 0,5,
+  huit vues, moyenne des 30 LED. Ces choix sont les nôtres, et sa définition d'une matière inclut la couleur. La comparaison lui est donc
+  défavorable par construction.
+- **Ce lot ne peut plus juger une nouvelle version.**
+
+### Critique de la version finale par un second agent neuf (2026-12-24)
+
+Avant l'ouverture du verdict. Scripts dans `runs/essais/critique2/`. S se recalcule à l'identique (0,580, 0,715, 0,706, 0,716) et la
+définition de S n'a pas bougé depuis le commit `a03d84d`. Ce qu'il a trouvé, et ce qui en a été fait :
+
+- **Le bol fait 86 % du gain** : sans lui, S passe de 0,677 à 0,699. Sans le bol ni `moka_pot`, S baisse de 0,737 à 0,660. Écrit dans le
+  `README.md`.
+- **68 lectures ont été notées sur le banc** pendant la mission. La taille, la décision et le choix de t13 y ont été faits en le regardant.
+- **t13 n'est pas t09 relu** : il a eu plus d'entraînement. Avec la même lecture, t09 vaut 0,618.
+- **Validation** : 13 cas gagnés et 13 perdus sur 42, intervalle à 95 % par scène de -0,09 à +0,09. Aucun gain détecté.
+- **Porte GPU et prédiction sur processeur diffèrent un peu** (précision réduite) : corrigé dans le `README.md`.
+- **La référence « couleur seule » était dégénérée** : à un seuil minuscule, toutes les paires se repoussent et la recherche rend un seul
+  groupe. Le calage choisissait ce cas. Corrigé avant le verdict. Sur la validation, elle passe de 0,000 à **0,377**.
+- **Le verrou du verdict se contournait** en changeant de nom de fichier. Corrigé : un seul fichier possible, `resultats/verdict.json`.
+
+### Lot de validation
+
+Scènes `s09` à `s15` aux poses 8, 10, 13, 73, 77 et 83, soit 42 cas, notées une fois par version candidate (`resultats/validation.json`) :
+
+| Version | ARI | mSym | K exacts | `s09` | `s10` | `s11` | `s12` | `s13` | `s14` | `s15` |
+|---|---|---|---|---|---|---|---|---|---|---|
+| t09, publié | 0,790 | 0,626 | 12 | 0,62 | 0,71 | 0,66 | 0,67 | 0,92 | 0,94 | 0,99 |
+| m75 (E032) | 0,783 | 0,627 | 12 | 0,83 | 0,71 | 0,27 | 0,77 | 0,96 | 0,95 | 0,99 |
+| **version finale** | **0,795** | 0,641 | 17 | 0,83 | 0,71 | 0,44 | 0,69 | 0,96 | 0,93 | 0,99 |
+| couleur seule | 0,377 | 0,324 | 13 | 0,10 | -0,03 | 0,30 | 0,38 | 0,60 | 0,89 | 0,40 |
+| constante | 0 | 0,161 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+Cible de la mission : 0,10 de mieux que t09. **Manquée** (+0,005).
+
+### Critique du diagnostic par un agent neuf (2026-12-24)
+
+Scripts et journaux dans `runs/essais/critique/`. Ses constats, vérifiés quand c'est dit :
+
+- **Le calage est inactif pour les versions de la mission** [vérifié] : `rock` et les sphères passent dès le décalage 0 pour t13, u03
+  et leurs mélanges en deux temps. Le 0,5 est le plancher de la règle, hérité de `reglage.py`. S vaut 0,02 à 0,05 de moins à
+  0,25. La valeur 0,5 est donc une constante de la méthode, fixée avant la mission, et non un calage.
+- **Où sont les points manquants** (t13 et u03, S de 0,736 aux appuis) : 0,136 de niveau de coupe, propre à chaque objet et dans des sens
+  opposés (`lego` veut +1,5, le bol pose 50 veut -1,5), 0,086 d'affinités fausses, 0,043 de grille. Même une fusion parfaite des
+  régions donnerait 0,907. Plafond réaliste estimé à 0,83 [supposé].
+- **Fuite** : aucune trouvée entre le banc et l'entraînement.
+- **Verdict gelé** : il ne contient aucun objet réel, alors que `sneakers`, `lego` et `moka_pot` portent les deux tiers des points
+  manquants.
+- **24 vues** (sans entraînement, t13, `s09` à `s15` gardées à 8) : le bol passe de 0,812 à 0,950 et le banc de 0,882 à 0,900. S fixe huit
+  vues, donc ce gain se donne à côté.
+
+### E033. Moyenne uniforme des poids de tous les descendants de t13
+
+- **Constat** : chaque prolongement gagne en simulation et perd au hasard sur un ou deux objets réels (`lego`, le bol). Les trois
+  mélanges d'E032 ont tous dépassé leurs deux parents.
+- **Hypothèse** : ces pertes sont propres à chaque entraînement, donc la moyenne uniforme des poids les efface. Deux moyennes
+  sans aucun dosage choisi : (a) t13, u03, u04 et u05, (b) les mêmes avec u01 et u02, qui viennent de t09.
+- **Réfutée si** : aucune des deux n'atteint 0,743, le score du mélange choisi en E032.
+- **Budget** : 0,15 $.
+- **Résultat** : S de 0,701 pour (a) et de 0,676 pour (b), qui perd la moitié du bol.
+- **Conclusion** : **réfutée**.
+
+### E034. Regrouper les cellules avant les descripteurs, pas après
+
+- **Origine** : essai d'un agent neuf, chargé le 2026-12-24 de démolir le diagnostic (`runs/essais/critique/j_natif.py`).
+- **Constat** : la lecture regroupée moyenne des descripteurs déjà calculés, donc des rapports et des logarithmes, y compris
+  l'écart à la médiane de la scène. À l'entraînement, une cellule somme d'abord ses mesures. Le réseau lit donc des valeurs
+  qu'il n'a jamais vues. Avec une extraction refaite à la bonne taille, t13 passe `moka_pot` à 0,90 ou plus sur les poses
+  essayées et `s09` à 0,94, et `rock` reste entier dès le décalage 0.
+- **Méthode** (`regrouper` dans `descripteurs.py`) : les mesures des caches s'ajoutent par blocs avant tout calcul. Vérifié sur sept
+  cas contre l'extraction native de l'agent : mêmes notes à 0,02 près, sauf `lego`.
+- **Hypothèse** : c'est une cause de l'effet de grille (S8), et S monte pour tous les réseaux.
+- **Réfutée si** : S ne gagne pas 0,02 en moyenne sur t13, u03 et le mélange à 75 % d'E032.
+- **Budget** : 0,2 $.
+- **Résultat** (deux temps, huit essais) : S de 0,669 pour t13 (-0,045), 0,722 pour u03 (-0,002), 0,720 pour le mélange (-0,023),
+  0,720 pour la moyenne de quatre (+0,019) et 0,608 pour t09 (-0,010).
+- **Conclusion** : **réfutée**. L'écart de calcul existe, mais il n'explique ni S8 ni les pertes. L'option `natif` reste
+  disponible.
+- **Bruit de S**, mesuré par le même agent en retirant huit essais avec remise, huit fois (`runs/essais/critique/d_bruit.py`) : écart-type de 0,012
+  à 0,015 sur S, 0,08 à 0,11 sur `lego`, 0,07 sur le bol, 0,02 à 0,03 sur `sneakers`. Un écart de S sous 0,03 entre deux
+  versions ne prouve donc rien à lui seul.
+
+### E035. Apprendre aussi à 320 cellules, pour lire plus fin
+
+- **Constat** : la vérité ramenée aux blocs lus à 176 ne vaut elle-même que 0,73 d'ARI sur `s11`, et les bords coûtent à
+  `moka_pot`, `s02c` et `s10`. Sur le lot de validation, `s11` suffit à annuler tous les gains de la candidate. Or aucun réseau
+  n'a jamais été entraîné au-delà de 176 cellules, et la lecture fine échoue sur le bol et se cale mal.
+- **Ce qui change face à l'idée écartée dans `DIRECTIONS.md`** (« entraîner à des tailles variées, rien à corriger en
+  simulation ») : le plafond des blocs montre une perte réelle, que la simulation ne pouvait pas montrer puisqu'elle notait
+  chaque taille contre sa propre vérité.
+- **Plan** : 45 minutes depuis le mélange d'E032, loi d'E025, avec 60 % des pas à 320 cellules (trois scènes) et 40 % à 176.
+  Lecture à 320 : pleine grille jusqu'à 320 cellules, blocs de 2 au-delà.
+- **Hypothèse** : à 320, le réseau se cale à 1,5 ou moins, garde le bol, et S dépasse 0,743 d'au moins 0,03.
+- **Réfutée si** : aucune des lectures à 320 ou aux deux tailles n'atteint 0,773, et si `s11` reste sous 0,5 en validation.
+- **Budget** : 1,9 $. Seconde graine seulement en cas de succès.
+- **Commande** : `python modal_app.py u06 '{"minutes":45,"reserve":250,"eval_toutes":14,"depart":"m75","graine":23,"lr":0.0003,
+  "n_val":24,"n_regle":2,"rejeu":8,"regions":0.5,"photo":0.7,"p_recolore":0.25,"banque":"/vol/decors","part_banque":0.6,
+  "part_fine":0.1,"grande":320,"part_grande":0.6,"lot_grand":3}' ''`.
+- **Résultat** (deux temps, huit essais) :
+
+  | Lecture | décalage | S | réalistes | banc | bol | `moka` | `sneakers` | `lego` | témoins |
+  |---|---|---|---|---|---|---|---|---|---|
+  | u06 à 320 | 1,25 | 0,564 | 0,722 | 0,908 | 0 | 0,493 | 0,366 | 0,572 | 0,885 |
+  | u06 à 176 | 0,5 | 0,682 | 0,721 | 0,894 | 0,689 | 0,591 | 0,355 | 0,601 | 0,923 |
+  | u06 aux deux tailles | 0,75 | 0,535 | 0,734 | 0,908 | 0 | 0,598 | 0,173 | 0,450 | 0,885 |
+  | mélange d'E032 et u06, deux tailles | 0,75 | 0,603 | 0,734 | 0,910 | 0 | 0,791 | 0,377 | 0,525 | 0,885 |
+
+- **Conclusion** : **réfutée**. Aucune lecture n'approche 0,773, et `s11` vaut -0,02 à la pose 0 dans toutes. Voir 1 360 décors à 320
+  cellules pendant 45 minutes ne suffit pas à lire fin : le bol reste perdu hors de la taille 176. `s11` échoue avec tous les
+  réseaux qui ont vu la loi des maillages (0,12 pour t13, 0,62 pour t09 en pleine grille), donc cette loi a un coût : elle
+  apprend à ignorer les cadres fins.
+- **Pas de lot de validation pour u06** : la version n'est pas candidate.
+
+## Mission sans GPU du 2026-12-24
+
+Cadre donné par le propriétaire du projet. Début à 14:51 le 2026-12-24. Aucun GPU, aucun appel à Modal, aucune dépense : tout tourne sur le
+processeur du PC, un seul calcul lourd à la fois. Branche `exp/E038-sans-gpu`.
+
+**Départ** : la version de la mission précédente (t13, 176 cellules, deux temps, décalage 0,5). Aux 3 000 cellules d'appui, le labo
+(`python -m labo.base`) redonne S = 0,717, 0,711 et 0,712 sur les trois jeux d'essais de symétrie, contre 0,714, 0,706 et 0,716 publiés sur
+toutes les cellules. En choisissant avec la vérité le niveau de coupe de chaque cas (oracle), S vaudrait 0,838, 0,845 et 0,845.
+
+**Mesure utile** : lu à 176 cellules, le réseau ne prend que 0,3 à 0,5 s par essai sur le processeur du PC, et la préparation des
+descripteurs 3 à 6 s par cas. Relire un objet autrement est donc bon marché.
+
+**Règles de la mission**
+
+- Chaque fiche est écrite et versionnée avant son résultat. Un gain compte à partir de 0,03 en S sur trois jeux d'essais, sans perte sans le
+  bol ni sans `lego`.
+- Chaque note complète du banc est comptée dans `runs/lectures_notees.jsonl`. Le total est écrit dans le bilan final.
+- Lot de validation : une fois par candidate, trois candidates au plus.
+- **Second verdict gelé** : des scènes `w01`, `w02`... écrites par un agent qui n'a lu ni ce suivi ni les résultats, rendues avec Blender 4.2.8 sur
+  le processeur (`verdict2/`), vérités scellées par SHA-256. Elles se notent une seule fois, à la fin, aux poses de référence 0, 24 et 77, pour
+  trois versions : t09 publié, la version actuelle et la version finale. La note est la moyenne des cas, un cas homogène valant 1 si K = 1 et
+  0 sinon. Ces choix sont fixés ici, avant de connaître les scènes.
+
+### E038. Plus d'essais de symétrie
+
+- **Constat** : S varie de 0,01 à 0,02 d'un jeu de huit essais à l'autre, et les répliques avec remise (donc moins d'essais distincts) valent
+  0,02 de moins que les jeux complets (E036). Il existe 48 essais distincts (8 symétries, 6 permutations de couleur), chacun coûte 0,4 s.
+- **Hypothèse** : une partie du bruit des affinités est propre à chaque essai. En passant de 8 à 24 essais, S monte.
+- **Test** : les trois jeux déjà gardés de t13 réunis, soit 24 essais, aux appuis. Aucun nouveau passage du réseau. On lit aussi 2, 4 et 16
+  essais pour la forme de la courbe.
+- **Réfutée si** : S à 24 essais dépasse la moyenne des trois jeux de 8 de moins de 0,015.
+- **Témoin** : les trois jeux séparés, 0,713 en moyenne.
+- **Durée** : 3 minutes.
+- **Résultat** (`python -m labo.essais_sym`, commit `docs: ouvre la mission`) :
+
+  | Essais réunis | S | sans le bol | sans `lego` | bol | `sneakers` | `lego` |
+  |---|---|---|---|---|---|---|
+  | 2 | 0,691 | 0,693 | 0,748 | 0,676 | 0,387 | 0,345 |
+  | 4 | 0,714 | 0,698 | 0,765 | 0,810 | 0,303 | 0,410 |
+  | 8 | 0,717 | 0,701 | 0,777 | 0,810 | 0,409 | 0,355 |
+  | 16 | 0,710 | 0,694 | 0,771 | 0,810 | 0,361 | 0,348 |
+  | 24 | 0,701 | 0,683 | 0,762 | 0,811 | 0,314 | 0,338 |
+
+- **Conclusion** : **réfutée** (-0,012 au lieu de +0,015). Dès quatre essais, S ne bouge plus. Les erreurs de `lego`, de `s04`, de `s09` ou de `s11`
+  sont donc **les mêmes à chaque essai** : ce sont des erreurs du réseau devant cette image, pas du bruit. Moyenner davantage la même lecture
+  ne sert à rien. Il faut changer ce que le réseau lit, ou la décision.
+
+### E039. Relire deux régions sans le reste de l'objet
+
+- **Constat** : les erreurs sont les mêmes à chaque essai (E038). Le réseau lit tout l'objet d'un coup, avec des canaux centrés sur la médiane
+  de la scène et une attention entre toutes les zones. Une région peut donc sembler à part à cause du reste. Rien n'a jamais relu une partie
+  d'un objet.
+- **Hypothèse** : relue seule avec sa voisine, une fausse coupure disparaît (tenons de `lego`, bord de `s04`) et une vraie reste (bol,
+  `moka_pot`). La comparaison par paire a donc un niveau de coupe plus stable d'un objet à l'autre.
+- **Méthode** (`labo/relire.py`) : sur-découpe actuelle à -2. (a) Contextes au hasard : 16 passages, chaque région gardée une fois sur deux,
+  log-cote moyenne d'une paire sur les passages où elle est entière. (b) Paires seules : l'union de deux régions relue à 4 essais, recadrée,
+  donc souvent plus finement. Les canaux centrés sur la scène se recentrent sur ce qui reste. Même fusion et même décalage de 0,5 qu'avant.
+- **Test qui tue l'idée** : neuf cas d'abord, cinq fausses coupures (`lego`, `s04` aux poses 50 et 60, `moka_pot` aux poses 50 et 60) et quatre
+  vraies à garder (`s07_bol` aux poses 0 et 20, `moka_pot` pose 0, `s02b` pose 10). La vérité sert ici à trier les paires, pas à régler.
+- **Réfutée si** : sur ces neuf cas, l'aire sous la courbe (paires de régions de même matière contre différentes) ne monte pas de 0,03, ou si
+  la note moyenne au décalage 0,5 ne monte pas de 0,10. Si elle passe : S complet, 0,03 exigé.
+- **Durée** : 10 minutes pour les neuf cas, une à deux heures pour S.
+- **Résultat** (`python -m labo.paires e039 ...` puis `python -m labo.e039_bilan e039`, huit des neuf cas, la neuvième, `s02b`, ne
+  pouvait plus changer la conclusion) :
+
+  | Lecture | aire sous la courbe | note moyenne à 0,5 | `lego` | `moka_pot` poses 0, 50, 60 | bol poses 0, 20 | `s04` |
+  |---|---|---|---|---|---|---|
+  | objet entier (actuelle) | **0,894** | **0,604** | 0,36 | 0,90, 0,80, 0,87 | 0,95, 0,95 | 0, 0 |
+  | contextes au hasard | 0,841 | 0,506 | 0,10 | 0,53, 0,65, 0,87 | 0,95, 0,95 | 0, 0 |
+  | paires seules | 0,726 | 0,390 | 0,08 | 0,55, 0,66, 0,87 | 0, 0,96 | 0, 0 |
+
+- **Conclusion** : **réfutée**. Moins le réseau voit d'objet, plus il coupe à tort : 35 % des paires de même matière sont sous le seuil dans
+  l'objet entier, 44 % avec la moitié des régions, 60 % à deux régions. C'est aussi une première réponse à S4 : **le contexte aide**, il ne
+  crée pas les fausses coupures. Relire une région plus finement en la sortant de son objet n'a donc pas de sens avec ce réseau.
+
+### E040. Plusieurs vues de référence dans une même scène
+
+- **Constat** : le contexte aide (E039). Or le réseau ne voit de l'objet que ce que montre une seule vue de référence. Une zone rasante y est
+  mal vue, alors qu'une autre photo la montre de face. E016 lisait chaque pose à part, puis moyennait : le réseau n'a jamais comparé deux
+  poses entre elles.
+- **Hypothèse** : poser côte à côte, dans la même scène, l'objet vu depuis plusieurs poses de référence permet à l'attention de reconnaître la
+  même matière d'une vue à l'autre. Les fausses coupures de bord disparaissent, et les vraies restent.
+- **Méthode** (`labo/ensemble.py`) : chaque vue de référence est ramenée à 176 cellules, puis les vues sont posées côte à côte, leurs canaux
+  centrés en commun. Les affinités se lisent entre cellules de la vue à noter seulement. Variante : la partition se cherche sur toutes les vues.
+- **Test qui tue l'idée** : dix cas à plusieurs poses (`s04` 50 et 60, `moka_pot` 0, 50 et 60, bol 0 et 50, `s01` 40, `s02b` 0 et 10), avec deux
+  autres poses du même objet, prises à 20 et 40 de distance. **Attention** : ces autres poses apportent des photos de plus que les huit d'un cas.
+  Si l'idée passe, elle doit être refaite avec les huit mêmes photos avant d'être notée sur S.
+- **Réfutée si** : la note moyenne des dix cas ne gagne pas 0,10 sur la lecture actuelle, faite par le même code.
+- **Durée** : 10 minutes.
+- **Résultat** (`python -m labo.ensemble`, huit essais, note aux appuis de la vue à noter) :
+
+  | Cas | seule | deux vues | trois vues |
+  |---|---|---|---|
+  | `s04` poses 50 et 60 | 0, 0 | 0, 0 | 0, 0 |
+  | `moka_pot` poses 0, 50, 60 | 0,58, 0,85, 0,86 | 0,61, 0,88, 0,86 | 0,93, 0,88, 0,86 |
+  | bol poses 0, 50 | 0,95, 0 | **0**, 0 | **0**, 0 |
+  | `s01` pose 40 | 0 | 0 | 0 |
+  | moyenne des dix cas | **0,450** | 0,365 | 0,398 |
+
+  Partition cherchée sur toutes les vues : 0,406 et 0,440.
+- **Conclusion** : **réfutée**. Aucune fausse coupure de `s04` ne disparaît, même quand la zone est vue de face ailleurs, et le bol se perd. Le
+  réseau ne sait pas relier deux vues d'un même objet : il ne l'a jamais appris.
+- **Trouvé en route** : `moka_pot` pose 0 vaut 0,58 ici et 0,88 à 0,90 dans les autres lectures du même réseau avec les mêmes essais. Seuls
+  changent les arrondis du recentrage. Une fusion s'y joue donc à presque rien. Ce genre de bascule explique une part du bruit de S.
+
+### Essais exploratoires du premier cycle d'agents (2026-12-24, 14:56 à 16:50)
+
+Quatre agents ont cherché à l'aveugle des hypothèses. Un redémarrage du serveur les a arrêtés avant leurs conclusions, leurs sorties sont
+restées dans `runs/essais/`. **Ces essais n'avaient pas de fiche écrite d'avance** : ils donnent des idées, pas des preuves. Dix notes complètes
+du banc y ont été faites, toutes comptées. Aux appuis, contre 0,717 (0,701 sans le bol, 0,777 sans `lego`) pour la version actuelle :
+
+| Essai | S | sans le bol | sans `lego` | Ce qu'on en retient |
+|---|---|---|---|---|
+| Fusion où chaque région compte par la racine de sa taille | 0,676 | 0,676 | 0,752 | le bol perd une pose |
+| Fusion où chaque région a une voix | 0,590 | 0,642 | 0,581 | réunit trop |
+| Fusion par le meilleur chemin | 0,694 | 0,742 | 0,655 | `lego` à 0,93, mais bol et `sneakers` perdus |
+| Moyenne de partitions tirées au hasard (Gibbs) | 0,640 | 0,701 | 0,665 | réunit trop |
+| Chaque région recoupée par la lecture en pleine grille | 0,706 | 0,688 | 0,764 | dans le bruit |
+| Moyenne de t13 et t09, huit essais chacun | 0,724 | 0,731 | 0,756 | dans le bruit, comme E011 et E019 |
+| Ponts sûrs entre régions, trois jeux | 0,781, 0,766, 0,735 | 0,777, 0,758, 0,723 | 0,766, 0,748, 0,745 | gagne par `lego` seul, perd 0,02 sans lui. **Écarté** |
+| Régions lues à 176, fusion sur la moyenne de deux grosseurs de blocs | **0,769** | **0,760** | **0,783** | un seul jeu, à confirmer (E044) |
+
+Autres observations, sur quelques cas :
+
+- **Les tuiles perdent le bol** (poses 0 et 40), alors qu'elles réparent `s11`, `s10`, `s02b` et `s02c`.
+- **Un jumeau homogène de l'objet n'explique pas les fausses coupures.** Re-rendu par notre simulateur en une seule matière, `rock`, `s03` ou
+  `moka_pot` reste entier (log-cotes de 2 à 3 là où la vraie image donne -1 à -3). L'écart vient donc d'effets réels que le simulateur ignore.
+- **Tirer 24 découpages et garder le plus vraisemblable ne choisit pas le bon** : corrélation entre vraisemblance et note de signe changeant.
+- **Poser les deux sphères de calibration à côté de l'objet** déplace peu les log-cotes et ne répare ni `lego` ni `s11`.
+
+### Banc simulé de grande taille (outil, pas une hypothèse)
+
+Pour ne plus rien régler en regardant le vrai banc, `labo/sim.py` fabrique des scènes simulées de 352 cellules de côté, donc lues avec
+regroupement comme les vraies : trois sur quatre viennent de 77 modèles 3D d'Objaverse jamais vus par t13 (tirage de graine 77, modèles du banc
+exclus), une sur quatre d'une forme simple, toutes avec les défauts d'une prise de vue d'E022.
+
+### E041. Lire à plusieurs tailles, toutes connues du réseau
+
+- **Constat** : E039 montre que le réseau a besoin de contexte, mais des essais partiels d'un agent (cycle 1) montrent qu'une **tuile** de 176
+  cellules prise dans la pleine grille en garde assez. Sur `s11`, `s02c` et `s02b` à la pose 0, les tuiles ordonnent mieux les paires proches
+  (0,92 contre 0,79 sur `s11`). Dans l'autre sens, regrouper une cellule de plus répare `s09` (0,61 à 0,94) et aide `lego`. Ces quelques cas
+  ont été regardés avec la vérité : ils donnent l'idée, ils ne la prouvent pas.
+- **Ce qui change face à E020 et E024** : la pleine grille lue d'un bloc a 220 à 502 cellules de côté, une taille que le réseau n'a jamais vue
+  (le bol y vaut 0). Une tuile de 176 cellules à pleine résolution est à la taille d'entraînement.
+- **Hypothèse** : les erreurs d'une taille de lecture ne sont pas celles d'une autre. La moyenne des log-cotes de trois niveaux (objet entier à
+  176 cellules, objet entier regroupé une fois de plus, tuiles de 176 cellules à pleine résolution qui se recouvrent de moitié) corrige à la
+  fois les pièces fines et les fausses coupures.
+- **Réglages** : choisis sur le banc simulé seulement, parmi quatre mélanges à poids égaux (176 seul, 176 et gros, 176 et tuiles, les trois) et le
+  décalage. Aucune autre combinaison ne sera essayée sur le vrai banc.
+- **Réfutée si** : sur le banc simulé, aucun mélange ne gagne 0,02 d'ARI moyen sur la lecture actuelle (un homogène vaut 1 s'il reste entier). Si
+  un mélange passe, il est noté une fois sur S, trois jeux d'essais : réfuté si le gain moyen reste sous 0,03 ou si S sans le bol ou sans `lego`
+  baisse.
+- **Durée** : 20 minutes pour la simulation, 30 à 40 minutes par jeu d'essais sur le banc.
+- **Simulation** (`python -m labo.sim fabriquer 0 72`, `python -m labo.e041_sim lire 0` puis `juger 0`, 68 scènes de 352 cellules dont 21
+  homogènes, un homogène valant 1 s'il reste entier) :
+
+  | Mélange | tout, à 0 | 0,5 | 1,0 | 1,5 | plusieurs matières, à 0,5 | homogènes entiers, à 0,5 |
+  |---|---|---|---|---|---|---|
+  | 176 seul (actuelle) | 0,712 | 0,730 | 0,758 | 0,758 | 0,716 | 0,76 |
+  | 176 et gros | 0,737 | 0,758 | 0,757 | 0,735 | 0,693 | 0,90 |
+  | 176 et tuiles | 0,736 | 0,752 | 0,754 | 0,767 | **0,747** | 0,76 |
+  | **les trois** | 0,750 | **0,771** | 0,769 | 0,758 | 0,711 | 0,90 |
+
+  Par épaisseur vraie de la pièce (`python -m labo.echelle_sim 0`), les tuiles ordonnent mieux les paires à toutes les tailles : 0,62 contre 0,47
+  sous 4 cellules, 0,83 contre 0,76 de 4 à 8, 0,96 contre 0,96 au-delà de 32. Le niveau gros les ordonne moins bien (0,39 à 0,94), mais il garde
+  plus d'homogènes entiers.
+- **Choix fait en simulation, avant toute note sur le vrai banc** : les trois niveaux à poids égaux, décalage 0,5. Gain de 0,041, le critère de
+  0,02 passe. Réserve : ce gain vient de trois homogènes de plus restés entiers, pas des scènes à plusieurs matières.
+- **Vrai banc, jeu 0, à toutes les cellules** (`bash labo/lancer.sh moi e041/trois_0 0 trois 0.5`, puis `python -m labo.note E041 e041/trois_0`) :
+
+  | | S | sans le bol | sans `lego` | réalistes | banc | bol | `moka` | `sneakers` | `lego` | témoins |
+  |---|---|---|---|---|---|---|---|---|---|---|
+  | version actuelle (aux appuis) | 0,717 | 0,701 | 0,777 | 0,744 | 0,891 | 0,810 | 0,883 | 0,409 | 0,355 | 0,923 |
+  | trois niveaux | 0,738 | 0,770 | 0,758 | **0,856** | **0,917** | 0,547 | 0,907 | 0,395 | 0,624 | 0,923 |
+
+  Gains : `s09` de 0,61 à 0,94, `s11` de 0,13 à 0,54, `s10` de 0,74 à 0,81, `s02b` pose 0 de 0,33 à 0,94, `s02c` pose 0 de 0,70 à 0,96. Pertes : le bol
+  aux poses 0 et 40 (0,93 et 0,96 à 0), `s06a` de 0,96 à 0,62.
+- **Conclusion** : **réfutée par sa règle** sur ce jeu (+0,021 pour 0,03, et -0,019 sans `lego`). Les jeux 1 et 2 seront notés avec les lectures d'E045.
+  Mais 0,856 sur les scènes réalistes est le meilleur chiffre jamais vu ici, et seul le bol fait échouer la version : ses deux matières sont plus
+  grandes qu'une tuile.
+
+### E042. Croire la tuile là où le bloc grossier mélange deux pièces
+
+- **Constat** : la tuile à pleine résolution voit les pièces fines (`s11`, `s02c`), mais perd le bol. La lecture entière fait l'inverse. Une
+  moyenne uniforme garde donc les deux défauts.
+- **Hypothèse** : un bloc de la lecture entière qui recouvre deux pièces donne une valeur fausse, un bloc pur donne une valeur juste. Il suffit de
+  lire chaque paire à l'échelle où ses deux cellules sont dans des blocs purs. C'est l'idée de la sélection d'échelle en vision, appliquée à
+  des log-cotes.
+- **Méthode** (`choisir_echelle` dans `labo/pyramide.py`) : une sur-découpe des tuiles donne des régions fines. La pureté d'une cellule est la
+  part de ses voisines, à moins de deux blocs, qui sont dans la même région fine. La log-cote d'une paire vaut `a G + (1 - a) T`, où `a` est le
+  produit des deux puretés, `G` la lecture grossière et `T` les tuiles.
+- **Origine** : essai exploratoire d'un agent sur 17 vrais cas (`s11` à 0,66, `s10` à 0,82, bol pose 40 perdu). Ces cas ne prouvent rien, d'où la
+  simulation.
+- **Réfutée si** : sur le banc simulé, la sélection ne fait pas au moins 0,01 de mieux que le meilleur mélange uniforme d'E041, au même décalage de
+  0,5. Deux variantes seulement : `G` = entier, ou `G` = moyenne d'entier et gros.
+- **Durée** : 10 minutes, sur les lectures d'E041.
+- **Résultat** (`python -m labo.e041_sim juger 0`, décalage 0,5) : 0,740 avec le niveau entier, 0,771 avec entier et gros, contre 0,771 pour la
+  moyenne uniforme des trois niveaux.
+- **Conclusion** : **réfutée**. Choisir l'échelle cellule par cellule ne fait pas mieux que la moyenne. Les tuiles sont aussi bonnes que la lecture
+  entière sur les grandes pièces en simulation : il n'y a rien à y choisir. Le bol, que les tuiles perdent, est un échec que le simulateur
+  ne montre pas (S8).
+
+### E043. Retirer les mesures annoncées éclairées alors que l'image est noire
+
+- **Constat** (trouvé par un agent du cycle 2, vérifié par deux relecteurs neufs) : à `s04` poses 50 et 60, la LED 23 de la pose 52 est annoncée
+  éclairante sur 13 195 et 16 725 cellules, alors que l'image y est noire (rapport médian à la lumière attendue de 0,00). L'extraction croit la
+  géométrie : `sol` est le point le plus bas de l'objet, alors que le banc pose le plateau plus haut [cause supposée]. L'ajustement du diffus est
+  robuste à ces manques, mais les profils de reflet additionnent toutes les mesures avec un poids de 1. Un point à l'ombre y gagne donc un reflet
+  négatif, que le réseau lit comme une autre matière. `lego` a aussi trois LED d'une vue sous la moitié du niveau attendu.
+- **Hypothèse** : une part des fausses coupures vient de ces mesures, pas du réseau. Les retirer rend `s04` et aide `lego`, sans toucher au reste.
+- **Méthode** (`sans_ombres` dans `labo/mesures.py`) : pour chaque cellule et chaque vue, l'albédo apparent de chaque LED est comparé à sa médiane sur
+  les LED bien placées. Sous 0,5, à mi-chemin entre l'ombre et la lumière, la mesure est retirée. Pour la vue de référence, le test se fait par
+  cellule et non par pixel, pour garder les ombres du micro-relief. Une seule variante, un seul seuil, fixés ici par la physique.
+- **Contrôle en simulation, d'abord** : 40 scènes de vrais maillages, telles quelles, puis avec une à trois LED masquées sur un demi-objet sans que
+  les drapeaux le disent. **Réfutée si** l'ARI moyen des scènes saines perd plus de 0,01, ou si moins de la moitié de la perte causée par les LED
+  masquées est récupérée.
+- **Puis S complet**, trois jeux, face à la même chaîne sans la correction. **Réfutée comme gain si** S monte de moins de 0,03, ou baisse sans le bol
+  ou sans `lego`. **Gardée comme correction de mesure si** S ne baisse sur aucun des trois jeux et si `rock` et les sphères restent entiers. Elle
+  vaut alors aussi pour t09.
+- **Gain attendu, dit d'avance** : 0,011 par `s04`, le reste par `lego` seulement.
+- **Durée** : 10 minutes de simulation, 30 minutes pour S, autant pour le témoin.
+- **Contrôle en simulation** (`python -m labo.e043_sim 40`, 27 scènes à plusieurs matières, 13 homogènes, quatre essais) :
+
+  | | saines | saines corrigées | masquées | masquées corrigées |
+  |---|---|---|---|---|
+  | toutes | 0,652 | 0,655 | 0,632 | 0,631 |
+  | homogènes entiers | 10 sur 13 | 10 sur 13 | 9 sur 13 | 9 sur 13 |
+
+- **Conclusion** : **réfutée à cette étape, par sa propre règle** : la correction ne coûte rien aux scènes saines, mais elle ne récupère pas la perte. Dans
+  le détail, elle répare une scène homogène masquée (la 24) et en casse une autre (la 26), où elle retire 9,5 % des mesures. Elle n'est donc pas
+  notée sur S. Réserve : la perte causée par le masquage n'est que de 0,02, soit une scène, donc ce contrôle a peu de force.
+- **Ce qui reste vrai** : le défaut de mesure de `s04` est réel et vient des données, pas de la méthode. Le retirer à la main rend `s04` pose 50 entier. **À
+  signaler au socle** : sur le banc, la LED 23 de la pose 52 de `s04_facettes` est noire sur plus de la moitié de l'objet et n'est pas dans la
+  liste des images à écarter (`mvps_led_exclusions.json`). Ces deux témoins perdus valent 0,011 de S.
+
+### E044. Découper à 176 cellules, réunir en lisant aussi plus gros
+
+- **Constat** : l'essai exploratoire d'un agent (S = 0,769 sur le jeu 0, 0,783 sans `lego`) n'est pas un mélange d'E041, comme je l'avais écrit à
+  tort. La sur-découpe y vient de la lecture à 176 cellules seule. Le niveau gros ne sert qu'à décider quelles régions réunir.
+- **Hypothèse** : les deux étapes demandent deux choses différentes. Découper demande des bords justes, donc la lecture la plus fine qui soit sûre.
+  Réunir demande un jugement sur de grandes surfaces, où deux tailles de lecture se corrigent l'une l'autre.
+- **Ce qui n'est plus aveugle** : cette variante a déjà une note sur le jeu 0 du vrai banc. Les jeux 1 et 2 n'ont pas été lus, mais ils ne changent que
+  les symétries (E038). La vraie épreuve sera la validation et le second verdict gelé.
+- **Témoin exigé par la critique** : la version actuelle au décalage 1,0. Elle vaut déjà 0,733, 0,733 et 0,739, parce qu'elle réunit plus (`lego` à 0,65),
+  mais elle perd 0,03 sans `lego`. Un gain qui ne dépasse pas ce témoin n'est qu'un changement de niveau.
+- **Simulation d'abord**, sur les lectures d'E041, avec l'erreur type de l'écart scène par scène. **Réfutée si** la variante fait moins bien que la
+  version actuelle au même décalage, homogènes et scènes à plusieurs matières confondus.
+- **Puis S à toutes les cellules, trois jeux.** **Réfutée si** le gain moyen sur la version actuelle, refaite par la même chaîne, reste sous 0,03, si le
+  gain sur le témoin à 1,0 reste sous 0,02, ou si S baisse sans le bol ou sans `lego`.
+- **Durée** : 3 minutes de simulation, 10 minutes par jeu sur le banc.
+- **Simulation** (`python -m labo.e044_sim lectures_0`, 68 scènes) : 0,759 contre 0,730 pour la version actuelle au décalage 0,5, soit +0,029 (erreur type
+  0,027). Les homogènes entiers passent de 0,76 à 0,90, les scènes à plusieurs matières baissent de 0,716 à 0,694. Au décalage 1,0 la version
+  actuelle vaut 0,758 : en simulation, E044 ne se distingue donc pas d'un simple changement de niveau. Elle passe la première étape, sans force.
+
+### E045. La tuile ne vote que pour les pièces trop fines pour la lecture entière
+
+- **Constat** : dans E041, les tuiles réparent les pièces fines et cassent le bol, dont les deux matières sont larges. En simulation, leur avantage se
+  concentre sur les pièces de moins de 16 cellules d'épaisseur, soit 8 blocs de la lecture entière (E041).
+- **Hypothèse** : le transformeur lit des jetons de 4 blocs. Une pièce de moins de deux jetons, donc de 8 blocs, n'y est pas résolue : là, la tuile en
+  sait plus. Au-delà, la lecture entière voit la pièce et son contexte, et la tuile n'apporte qu'une vue tronquée.
+- **Méthode** (`labo/epaisseur.py`) : la sur-découpe lit la moyenne de la lecture entière et des tuiles, pour garder les bords fins. Pour réunir deux
+  régions, la log-cote est la moyenne des trois niveaux si la plus mince des deux fait moins de 8 blocs d'épaisseur, et la moyenne d'entier et gros
+  sinon. L'épaisseur d'une région vaut quatre fois la distance moyenne de ses cellules à son bord (exact pour une bande), sur la carte où chaque
+  cellule prend la région de l'appui le plus proche.
+- **Ce qui change face à E042** : E042 décidait par la fragmentation locale des tuiles, donc croyait leurs fausses coupures. Ici, seule la taille de
+  la pièce décide, et le seuil vient de l'architecture du réseau (deux jetons), pas d'un réglage.
+- **Une seule variante.** Le seuil de 8 blocs ne sera pas changé.
+- **Honnêteté** : l'idée vient de l'échec du bol, vu sur le vrai banc. S n'est donc plus une épreuve aveugle pour elle. La validation et le second verdict
+  le sont.
+- **Simulation d'abord** (lectures d'E041) : **réfutée si** elle fait moins bien que la version actuelle au décalage 0,5.
+- **Puis S à toutes les cellules, trois jeux.** **Réfutée si** le gain moyen sur la version actuelle reste sous 0,03, si celui sur E044 est négatif, ou si
+  S baisse sans le bol ou sans `lego`.
+- **Durée** : 5 minutes de simulation, 40 minutes par jeu.
+- **Simulation** (`python -m labo.e045 sim lectures_0`) : 0,776 contre 0,730 au décalage 0,5, soit +0,046 (erreur type 0,026). Homogènes entiers de 0,76 à
+  0,90, scènes à plusieurs matières de 0,716 à 0,718. C'est la première variante qui ne perd rien sur ces dernières. Étape passée.
+- **Jeu 0, aux appuis** (`python -m labo.e045 banc e041/trois_0/lectures`) : S = 0,766, 0,756 sans le bol, 0,794 sans `lego`, contre 0,717, 0,701 et 0,777.
+  Réalistes 0,803, banc 0,915, bol 0,821, `moka_pot` 0,911, `sneakers` 0,389, `lego` 0,595, témoins 0,923. `s11` retombe à 0,14 : ses cadres se
+  réunissent avec le corps, qui est large.
+- **Trois jeux, à toutes les cellules** (`python -m labo.gpu ... --lecture e045`, 2026-12-24, 20:15, notes 21 à 26) :
+
+  | | S_synth | S | sans le bol | sans `lego` | réalistes | banc | bol | `moka` | `sneakers` | `lego` | témoins |
+  |---|---|---|---|---|---|---|---|---|---|---|---|
+  | actuelle, jeux 0, 1, 2 | 0,839, 0,840, 0,841 | 0,714, 0,709, 0,710 | 0,694 | 0,770 | 0,744 | 0,880 | 0,812 | 0,878 | 0,378 | 0,362 | 0,923 |
+  | E045, jeux 0, 1, 2 | **0,866, 0,868, 0,866** | 0,767, 0,759, 0,758 | 0,751 | 0,796 | 0,799 | 0,922 | 0,823 | 0,910 | 0,399 | 0,554 | 0,923 |
+
+  `rock` et les sphères restent entiers, la paire de sphères reste séparée.
+- **Conclusion** : **critère passé** : +0,050 en S (0,03 exigé), +0,027 en S_synth, sans baisse sans le bol ni sans `lego`. Première candidate de la mission. Reste la
+  validation, avec les mesures corrigées d'E049.
+
+### E046. Pour une pièce fine, écarter aussi le niveau gros
+
+- **Constat** : E045 laisse voter les trois niveaux sur les pièces de moins de 8 blocs. Or le niveau gros les voit encore plus mal que la lecture entière
+  (aire sous la courbe de 0,39 sous 4 cellules et 0,71 de 4 à 8, contre 0,47 et 0,76, E041). La règle d'E045 devrait l'écarter aussi.
+- **Hypothèse** : pour les pièces fines, la moyenne de la lecture entière et des tuiles, ou les tuiles seules, font mieux que les trois niveaux.
+- **Test, en simulation seulement** : ces deux variantes face à E045, écarts scène par scène.
+- **Réfutée si** : aucune des deux ne dépasse E045 d'une erreur type au décalage 0,5. Si l'une passe, elle va sur le vrai banc une fois, sinon E045 reste.
+- **Durée** : 5 minutes, aucun passage du réseau.
+- **Résultat** (`python -m labo.e046_sim lectures_0`, 68 scènes, décalage 0,5) : 0,738 pour la lecture entière et les tuiles, 0,751 pour les tuiles seules,
+  contre 0,776 pour E045. Écarts de -0,038 (erreur type 0,028) et -0,025 (0,032). Les homogènes entiers retombent de 0,90 à 0,76.
+- **Conclusion** : **réfutée**. E045 reste.
+
+## Mission GPU du 2026-12-24
+
+Cadre donné par le propriétaire du projet. Début le 2026-12-24 à 19:11, 16 heures au moins, 36 au plus. Une machine virtuelle L40S chez OVHcloud à la fois,
+60 € HT au plus en tout. Branche `exp/E047-gpu`.
+
+**Score principal** : **S_synth**, moyenne des quatre termes de synthèse de S (réalistes, banc sans bol, bol, témoins). Version actuelle 0,838, t09 0,631, E045
+0,866 sur un jeu. S se donne à côté. Les annotations de `moka_pot`, `sneakers` et `lego` sont imparfaites : elles servent de contrôle de bon sens, jamais seules
+à garder ou à rejeter.
+
+**Lots.** Développement : le banc, et un nouveau lot `dev2/` de douze scènes jamais vues. Validation (42 cas) : quatre candidates au plus. Verdict gelé 2
+(`verdict2/`) : une seule note à la fin, pour t09, la version actuelle et la finale.
+
+**Règles.** Fiche avec critère chiffré avant chaque résultat. Un gain d'entraînement compte s'il tient sur deux graines, face à un témoin de même durée. La
+vérité d'évaluation reste sur le PC. Chaque note complète du banc est comptée (20 au départ de cette mission). Deux échecs ferment une famille pour deux cycles.
+
+### E047. Entraîner sur des scènes rendues par un vrai lancer de rayons
+
+- **Constat** : re-rendu en une seule matière par le simulateur, un objet reste entier là où la vraie image, ou l'image de Cycles, est coupée à tort. Il manque donc
+  au simulateur des effets de lumière, et la chercher effet par effet a échoué (E022, E043). `s04` montre un exemple : un support plus large que ne le croit
+  l'extraction.
+- **Hypothèse** : les mêmes formes et la même loi de matières, rendues par Cycles puis lues par la vraie extraction, apprennent ces effets d'un coup : rebonds
+  brillants, translucidité, diffus rugueux, support, drapeaux d'ombre faux, descripteurs regroupés par blocs comme à la lecture.
+- **Méthode** (`labo/trace/`) : `fabriquer.py` tire la forme, les matières (`tirer_matieres`, sorti du simulateur sans changer un tirage), huit caméras et des LED au
+  hasard. `rendre.py` rend une image par LED dans Blender 5.2.6. `extraire.py` passe par `extraction.py` et `descripteurs.py`. Aucune scène, aucun modèle ni aucune matière
+  du banc, et le dispositif est tiré au hasard, pas celui de MARTINE.
+- **Bras**, tous depuis t13, 40 minutes, même taux, même perte : (T) 70 % de scènes tracées et 30 % de simulées, (S) 100 % de simulées, avec la loi d'E025. Deux
+  graines chacun.
+- **Mesures** : 60 scènes tracées gardées à part, le banc, puis `dev2`. Lecture : 176 cellules, deux temps, comme la version actuelle.
+- **Réfutée si** : T ne dépasse pas S de 0,02 en S_synth en moyenne sur les deux graines, ou si l'une des graines de T est sous t13 (0,838).
+- **Précisions ajoutées avant tout résultat, après la critique du premier cycle** : (1) les bases sont celles d'E049. (2) S_synth avance par marches (une pose du bol y vaut
+  0,036), donc on lit aussi un juge continu : la log-cote moyenne entre intérieur et extérieur du bol aux sept poses, et l'aire sous la courbe des paires de `s11`. (3) Les scènes
+  tracées portent deux changements de loi, demandés par les critiques et marqués scène par scène : matière d'origine du modèle dans 40 % des cas, zones fines dans 35 %. Si T gagne,
+  un bras sans ces scènes dira d'où vient le gain. (4) Contrairement à ce qui est écrit plus haut, les drapeaux d'ombre y sont justes : l'axe du support y est exact.
+- **Mesure qui motive l'essai** (agent du premier cycle, `scratchpad/simu`) : sur un objet convexe, le simulateur donne les mêmes profils que Cycles à quelques centièmes. Dans le bol, il
+  lui manque la réflexion de l'objet sur lui-même : l'ajouter au jumeau de la pose 50 fait revenir l'échec.
+- **Débit mesuré** : 5 s de GPU par scène de huit poses à 1 024 échantillons, 27 à 80 s d'extraction sur un cœur.
+- **Budget** : 3 h de GPU pour les bras, 4 à 6 h de rendu en parallèle.
+- **Résultat du bras tracé, graine 1** (599 scènes, 3 000 pas, 50 minutes, notes 35 à 37) :
+
+  | Version | lecture | S_synth | S | réalistes | banc | bol | témoins | `moka` | `sneakers` | `lego` | `dev2`, 6 premières scènes |
+  |---|---|---|---|---|---|---|---|---|---|---|---|
+  | t13 | actuelle | 0,853 | 0,714 | 0,742 | 0,891 | 0,817 | 0,962 | 0,887 | 0,391 | 0,305 | 0,697 |
+  | T1 | actuelle | 0,658 | 0,600 | 0,723 | 0,893 | 0,131 | 0,885 | 0,794 | 0,372 | 0,403 | 0,712 |
+  | T1 | E045 | 0,680 | 0,639 | 0,745 | 0,914 | 0,138 | 0,923 | 0,773 | 0,191 | 0,789 | 0,713 (t13 : 0,735) |
+  | moitié t13, moitié T1 | actuelle | 0,760 | 0,688 | 0,787 | 0,886 | 0,406 | 0,962 | 0,894 | 0,376 | 0,503 | |
+
+  Juge continu : la log-cote entre l'intérieur et l'extérieur du bol passe de -1,28 à **+0,98** en moyenne sur sept poses. Sur les scènes tracées de contrôle (117 lectures), l'ARI passe de
+  0,761 à 0,792.
+- **Conclusion** : **réfutée** par sa règle, dès la première graine (0,658 pour 0,853 exigés (base d'E049)). Les graines 2 ne sont pas payées. T1 apprend bien sa loi et gagne `s02b`, `s01` et `s12`, mais il
+  apprend aussi à excuser tout écart entre l'intérieur et l'extérieur d'un récipient. Cause probable [supposé] : dans une cavité, le vrai transport de lumière crée de grands écarts dans une même
+  matière, et la loi ne montrait presque jamais deux matières différentes dedans et dehors (5 % de récipients, 600 scènes). Suite en E050.
+
+- **Témoin S1** (simulateur seul, 3 000 pas, 106 minutes sur un GPU partagé, notes 38 et 39) et lot `dev2` complet (36 cas) :
+
+  | Version | S_synth, lecture actuelle, E045 | bol | `moka` | log-cote dedans-dehors du bol | `dev2`, lecture actuelle, E045 |
+  |---|---|---|---|---|---|
+  | t09 | 0,733, 0,696 | 0,405 | 0,810 | | 0,772 |
+  | t13 | 0,853, **0,879** | 0,817 | 0,887 | -1,28 | 0,763, 0,779 |
+  | S1, simulé | 0,722, 0,709 | 0,411 | 0,536 | -0,31 | 0,774, 0,795 |
+  | T1, tracé | 0,658, 0,680 | 0,131 | 0,794 | +0,98 | 0,790, **0,806** |
+
+  **Les deux bras perdent le bol et gagnent sur les objets neufs.** Une part de la perte vient donc de l'affinage lui-même, comme en E028 et E036, et le tracé l'aggrave. Le vieux banc et `dev2` classent les
+  versions à l'envers l'un de l'autre : le bol pèse un quart de S_synth à lui seul.
+
+### E048. Plusieurs cadres dans le même transformeur
+
+- **Constat** : les tuiles à pleine résolution voient les pièces fines et perdent le contexte (le bol). La lecture entière fait l'inverse. Moyenner leurs log-cotes (E041, E045)
+  bricole ce qu'un réseau pourrait apprendre. E040 a montré qu'il ne sait pas relier deux vues, faute de l'avoir appris.
+- **Hypothèse** : un réseau qui lit ensemble l'objet entier et ses tuiles garde les deux, et peut aussi réunir plusieurs vues de référence.
+- **Méthode** (`labo/multi.py`) : chaque cadre (objet entier, tuile, autre vue) passe par les couches de t13. Après chacune, une couche d'attention globale réunit les jetons de tous
+  les cadres d'une scène, placés par leur point 3D. Ces couches partent de zéro : au départ la sortie est celle de t13, à 1e-6 près (vérifié).
+- **Ce qui change face à E035 et E040** : la tuile garde l'objet entier sous les yeux, et les vues se relient par leur place en 3D, apprise.
+- **Bras** : même départ, mêmes scènes tracées et même durée qu'un témoin sans couche globale. 45 minutes, deux graines si la première passe.
+- **Réfutée si** : sur les scènes tracées de contrôle, la lecture à plusieurs cadres ne dépasse pas de 0,02 d'ARI le témoin lu selon E045, ou si S_synth ne gagne pas 0,02 sur ce témoin.
+
+- **M1 et un premier M3** ont manqué de mémoire à côté des rendus. **M3** (lots de 12 cadres et 4 000 pas, soit autant de cadres vus que T3, mêmes scènes, même départ, même graine, 62 minutes) :
+
+  | Réseau, lecture | S_synth | réalistes | banc | bol | témoins | `dev2` version 2 | K justes sur `dev2` |
+  |---|---|---|---|---|---|---|---|
+  | t09, E045 | 0,696 | 0,715 | 0,877 | 0,269 | 0,923 | 0,786 | 0,42 |
+  | t13, E045 | **0,879** | 0,799 | 0,931 | 0,824 | 0,962 | 0,778 | 0,47 |
+  | S1, simulé, E045 | 0,709 | 0,729 | 0,905 | 0,279 | 0,923 | 0,842 | 0,50 |
+  | T1, tracé, E045 | 0,680 | 0,745 | 0,914 | 0,138 | 0,923 | 0,867 | 0,44 |
+  | T3, tracé, E045 (témoin) | 0,676 | 0,729 | 0,914 | 0,137 | 0,923 | 0,868 | **0,66** |
+  | M3, E045 | 0,677 | 0,734 | 0,916 | 0,135 | 0,923 | 0,894 | 0,58 |
+  | **M3, cadres ensemble** | 0,670 | **0,832** | 0,924 | 0 | 0,923 | **0,903** | 0,39 |
+  | M3, cadres et huit vues de référence | | | | | | 0,896 | 0,42 |
+
+- **Conclusion** (corrigée le 2026-12-25 par un vérificateur neuf, qui reproduit tous les chiffres avec son propre code) : **réfutée par sa règle**, qui exigeait 0,02 en S_synth : 0,670 contre 0,676 pour le témoin, avec un bol à 0.
+  Je l'avais d'abord écrite « partielle ». Sur `dev2`, M3 gagne 0,125 sur t13 en lecture E045, intervalle à 95 % par objet de 0,017 à 0,300 (0,046 sans `d02`, de 0,008 à 0,090). L'écart avec son témoin T3 est moins solide : +0,035, de
+  0,001 à 0,093, dont 0,028 par la seule pose 24 de `d02`. Sur 100 scènes tracées neuves : 0,636 contre 0,597 et 0,478 pour t13, écart de 0,033 (de -0,023 à +0,089). M3 trouve aussi moins souvent le bon nombre de matières. **M3 reste la
+  meilleure base pour un entraînement long**, c'est tout ce que cet essai permet de dire. Il n'a qu'une graine. T3 et M3 n'ont pas vu tout à fait les mêmes scènes (70 et 80 % de tracé).
+  Lire les huit photos comme autant de vues de référence n'ajoute rien : la partie « plusieurs vues » de l'hypothèse est **réfutée**.
+- **Pourquoi le bol se perd** (lu sur des bols d'une seule matière rendus pour E056) : avec nos huit photos, l'extérieur ne montre jamais son reflet. Rien ne dit s'il est de la même matière que l'intérieur, et « même matière » est la
+  réponse la plus probable. C'est le choix des photos qui manque, pas le réseau (E055).
+- **Précision** : T3 est noté sur 35 lectures de `dev2`, il manque `d12` pose 77. Sur les lectures communes, l'écart tient (0,902 contre 0,868). Les scènes des deux bras sont presque les mêmes, pas exactement.
+
+### E049. L'axe du support est faux dans l'extraction
+
+- **Constat** (trouvé par deux critiques neufs du premier cycle, chacun de son côté, puis relu dans le code) : `charger_scene` prenait pour verticale la direction de l'objet
+  vers la moyenne des caméras. Elle penche de 1,5 à 7 degrés selon la scène. Des LED cachées sous le support sont donc annoncées allumées, et d'autres écartées à tort. À
+  `s04`, la LED 23 de la pose 52 est 25,6 mm sous le support et annoncée 1 mm au-dessus. **La cause écrite en E043 est fausse** : la hauteur du support n'y est pour presque
+  rien, c'est l'inclinaison.
+- **Correction** (`axe_vertical` dans `lecture.py`) : la verticale est perpendiculaire aux axes horizontaux de toutes les caméras. Juste à 0,03 à 0,3 degré près d'après les deux
+  critiques, sans élévation publiée ni nombre de LED. Si les caméras tournent sur elles-mêmes, l'ancienne règle reste.
+- **Hypothèse** : `s04` aux poses 50 et 60 redevient entier (+0,019 en S_synth), sans rien perdre ailleurs. Tous les caches sont refaits, pour toutes les versions, t09
+  compris.
+- **Gardée si** : S_synth ne baisse ni pour t09, ni pour t13, ni pour E045, et `rock` et les sphères restent entiers. C'est une correction de mesure : elle ne compte pas comme un
+  gain de méthode, et les seuils d'E047 et E048 se lisent face aux nouvelles bases.
+- **Une première version ne faisait rien** : son seuil prenait le roulis des caméras de MARTINE (8 degrés) pour une absence d'horizontale et gardait l'ancien axe. Elle a pourtant
+  fait passer `s09` de 0,61 à 0,94 avec t13, par la seule ré-extraction. Ce cas bascule donc à presque rien. Seuil corrigé et testé (`tests/test_lecture.py`).
+- **Résultat** (tous les cas ré-extraits, jeu 0, toutes les cellules, notes 31 à 34) :
+
+  | Version, lecture | S_synth avant | après | S avant | après | réalistes | banc | bol | témoins | `moka` | `sneakers` | `lego` |
+  |---|---|---|---|---|---|---|---|---|---|---|---|
+  | t13, actuelle | 0,839 | **0,853** | 0,714 | 0,714 | 0,742 | 0,891 | 0,817 | 0,962 | 0,887 | 0,391 | 0,305 |
+  | t13, E045 | 0,866 | **0,879** | 0,767 | 0,748 | 0,799 | 0,931 | 0,824 | 0,962 | 0,904 | 0,396 | 0,421 |
+  | t09, lecture actuelle | 0,699 (E030) | 0,733 | 0,618 | 0,635 | 0,701 | 0,866 | 0,405 | 0,962 | 0,810 | 0,085 | 0,620 |
+
+- **Conclusion** : **gardée**. `s04` redevient entier aux poses 50 et 60. La pose 20, juste avant, se coupe sans qu'aucune LED fausse n'y reste : elle bascule d'elle-même. `s02c`
+  gagne à deux poses. **Nouvelles bases : 0,853 pour la version actuelle, 0,879 pour E045.** Les seuils d'E047 et E048 se comptent depuis elles.
+
+### E050. Scènes tracées avec de vrais récipients et des intérieurs d'une autre matière
+
+- **Constat** : E047. Le bras tracé gagne partout sauf dans les cavités, où il réunit tout.
+- **Changements dans la loi tracée** : (1) 40 % des formes simples sont des récipients creux. (2) Sur n'importe quel modèle, une fois sur 2,5, les zones dont l'hémisphère est bouché à plus de 40 à 65 %
+  reçoivent une autre matière. (3) Deux fois plus de scènes, et toutes les anciennes restent.
+- **Hypothèse** : le réseau apprend alors à distinguer un vrai changement de matière d'un effet de cavité. Le bol revient, et les gains de T1 restent.
+- **Bras** : T3, même recette que T1 (départ t13, 3 000 pas, 70 % de tracé), sur toutes les scènes. Témoin : S1.
+- **Réfutée si** : la log-cote moyenne du bol reste au-dessus de -1,0 (t13 : -1,28, T1 : +0,98), ou si S_synth reste sous 0,853, ou si `dev2` ne gagne pas 0,02 sur t13 dans la même lecture. Seconde graine
+  si elle passe.
+- **Budget** : 1 h de GPU pour les rendus, 1 h pour le bras.
+
+- **Résultat** (T3, 1 261 puis 1 690 scènes, 3 000 pas, notes 42 et 43) : S_synth de 0,665 et 0,676 en lectures actuelle et E045. Bol à 0,131 et log-cote dedans-dehors de **+2,23**, pire que T1. `rock` pose 40
+  coupé, comme avec S1 et T1. Contrôle tracé : 0,762 sur 174 lectures.
+- **Conclusion** : **réfutée**. Montrer des récipients à deux matières ne suffit pas. Deux causes mesurées ou plausibles viennent des critiques du cycle 2 : ces bras sont lus « dans le creux », car après une remontée
+  du taux la perte ne repasse sous son départ qu'après 3 000 à 8 000 pas (douze journaux relus), et leur rejeu ne contient que 3,6 % de la loi de t13. Suite en E053. La famille « loi tracée, affinage
+  court » a deux échecs : elle est fermée sous cette forme.
+- **Correction du 2026-12-25, après E057** : l'hypothèse n'a pas été testée. L'usine fabriquait les formes avec leurs faces à l'envers et n'a jamais posé d'autre matière à l'intérieur d'un récipient. La phrase « montrer des récipients à deux matières ne suffit pas » ne tient donc pas. La troisième clause, elle,
+  est passée : `dev2` version 2 à 0,868 contre 0,778 pour t13. L'idée est reprise en E062.
+
+### E051. Moyenner des réseaux affinés sur des lois différentes
+
+- **Essai exploratoire, sans critère écrit d'avance** : t13, T1 et S1, log-cotes moyennées niveau par niveau, lecture E045 (note 40).
+
+  | | S_synth | S | réalistes | banc | bol | témoins | `moka` | `sneakers` | `lego` | `dev2` |
+  |---|---|---|---|---|---|---|---|---|---|---|
+  | t13 seul | **0,879** | 0,748 | 0,799 | 0,931 | 0,824 | 0,962 | 0,904 | 0,396 | 0,421 | 0,779 |
+  | les trois | 0,788 | 0,742 | **0,856** | 0,915 | 0,417 | 0,962 | 0,828 | 0,487 | 0,731 | **0,813** |
+
+- **Ce que cela change face à E011, E019 et E033** : ces moyennes réunissaient des réseaux de la même loi, ou des poids. Ici les lois diffèrent, et les erreurs aussi. Les réalistes, `sneakers`, `lego` et `dev2` montent. Le bol, le banc et `moka_pot` baissent.
+- **Critère fixé maintenant, avant T3 et M3** : la moyenne de t13, S1 et des deux nouveaux réseaux tracés est candidate si S_synth dépasse 0,879 **et** `dev2` dépasse 0,799. Sinon elle est réfutée. Une seule
+  composition est notée.
+- **Résultat** (t13, S1, T3 et M3, photos choisies par reflet, note 53) : S_synth 0,802 (réalistes 0,867, banc 0,927, bol 0,416, témoins 1,000), `dev2` version 2 à 0,883.
+- **Conclusion** : **réfutée** par sa règle (0,879 exigé en S_synth, et la base est maintenant 0,923). Sur `dev2`, la moyenne reste sous M3 seul (0,903). Moyenner des réseaux inégaux dilue le meilleur.
+
+### E052. Trois défauts de nos propres scènes, trouvés sur la théière de `dev2`
+
+- **Constat** (agents du cycle 2, doubles en une seule matière lus par t13, `scratchpad/cas` et `scratchpad/preuve2`). `d02` est en émail partout, et toutes nos versions en coupent les pieds, les anneaux et le bouton. Trois
+  causes, chacune suffisante :
+  1. **Normales d'auteur.** Les modèles d'Objaverse portent des normales qui ne collent pas à leur géométrie : plus de 15 degrés d'écart sur 10 % de la surface en moyenne, sur 14 scènes tracées. Le défaut touche nos
+     scènes tracées, la banque du simulateur, `dev2` et un peu `s11`, pas le verdict gelé 2 (contrôlé par son agent). Log-cote corps contre pieds : +3,2 sans lui, -3,1 avec.
+  2. **Courbure.** Sur un petit rayon, la normale tourne à l'intérieur d'un pixel et le reflet s'élargit. Cycles le fait, notre simulateur non. Corps contre anneaux : +2,4 sans, -4,2 avec. Rien sur `moka_pot` ni `lego`.
+  3. **Usure des non-métaux** bridée à 0,6 dans la loi, contre 1 pour les métaux. La vraie usure de `d02` est au-dessus (écart type de 0,47 sur le logarithme de la rugosité, 0,30 au plus dans la loi).
+- **Corrections** : `accorder` dans `maillages.py` (un coin à plus de 25 degrés de sa face prend la normale de la face), `_courbure` dans `simulateur.py`, usure jusqu'à 1 pour tous. Banque refaite. Anciennes scènes
+  tracées à plus de 5 % de surface fausse écartées. `dev2` corrigé par la même règle (version 2), toutes les versions y sont renotées.
+- **Ce n'est pas un gain de méthode**, et aucun bras ne lui est réservé : ces corrections entrent dans la loi d'E053.
+
+### E053. Un entraînement long, sur trois lois à la fois
+
+- **Constat** : E047 et E050 affinent 3 000 pas et perdent ce que t13 savait. u03, 5 975 pas, l'avait gardé.
+- **Hypothèse** : plus long, avec un vrai rejeu, le réseau garde les acquis de t13 et prend ceux du tracé.
+- **Recette** : départ t13, 10 000 pas, taux 3e-4 en cosinus. Par pas : 50 % de scènes tracées (anciennes filtrées et nouvelles, E052), 25 % du simulateur corrigé avec vrais modèles, défauts de photo et 20 % de grilles
+  fines, 25 % de la loi exacte de t13 (formes simples, photo parfaite, 50 % de recoloration). Instantanés à 3 000 et 6 000 pas. Architecture : celle que retient E048.
+- **Témoin** : ses propres instantanés, et t13 dans la même lecture.
+- **Réfutée si** : à 10 000 pas, S_synth en lecture E045 reste sous 0,879, ou `dev2` version 2 ne dépasse pas t13 de 0,02, ou la log-cote moyenne du bol reste au-dessus de -1,0. Si l'un seul des deux scores passe, le résultat
+  compte comme partiel et le réseau entre dans la moyenne d'E051.
+- **Budget** : 3 à 4 h de GPU.
+- **Statut : arrêtée au pas 4 100 le 2026-12-25 à 03:33**, non jugée. L'usine avait ses faces à l'envers (E057) et la lecture au pas 3 000 donnait encore +3,5 sur le bol. Reprise en E062 avec la loi réparée.
+
+### E054. Lire 24 photos au lieu de 8, à côté de S
+
+- **Statut** : S et S_synth se définissent à huit vues, le verdict gelé 2 aussi. Ces notes ne les remplacent pas. Elles disent ce que la méthode vaut quand les photos existent, comme dans MARTINE (84 poses). Protocole
+  écrit d'avance : mêmes cas, même règle de choix des vues (`choisir_vues`, 24 au lieu de 8), aucun réglage, aucun entraînement. Les scènes `s09` à `s15` ont aussi 24 vues ici, contrairement à la mesure de la mission
+  précédente.
+- **Résultat** (`python -m labo.refs ... --vues 24`, lecture E045, notes 44 et 45) :
+
+  | Version | vues | S_synth | S | réalistes | banc | bol | témoins | `moka` | `sneakers` | `lego` |
+  |---|---|---|---|---|---|---|---|---|---|---|
+  | t13 | 8 | 0,879 | 0,748 | 0,799 | 0,931 | 0,824 | 0,962 | 0,904 | 0,396 | 0,421 |
+  | **t13** | 24 | **0,927** | 0,801 | 0,818 | 0,927 | 0,961 | **1,000** | 0,900 | 0,400 | 0,603 |
+  | t13, T1 et S1 moyennés | 24 | 0,909 | **0,816** | 0,873 | 0,923 | 0,839 | 1,000 | 0,927 | 0,235 | 0,914 |
+
+- **Conclusion** : le bol passe à toutes les poses et les 26 témoins homogènes restent entiers.
+- **Correction du 2026-12-25, après la relecture d'un agent neuf** : j'avais écrit que le nombre de photos expliquait ce gain. C'est faux. Deux cas en font 93 % : le bol pose 50 (+0,035) et `s04` pose 20 (+0,010). Les 74 autres
+  apportent 0,003. Avec huit photos tirées au hasard, trois fois, le bol pose 50 passe deux fois sur trois et `s04` pose 20 trois fois sur trois. Nos huit photos actuelles y sont donc un mauvais tirage. Suite en E055.
+
+### E055. Choisir les huit photos par les reflets qu'elles montrent
+
+- **Constat** (agent neuf, scripts `scratchpad/habitudes`) : `choisir_vues` prend les poses les plus éloignées entre elles. Or le dôme est fixé à la caméra : un point ne montre son reflet que sur une photo qui le regarde presque de
+  face. On a mesuré le bruit des symétries et des graines, jamais celui du choix des photos.
+- **Hypothèse** : à nombre de photos égal, prendre celles qui exposent le plus de surface à son miroir répare des cas perdus et renforce les autres.
+- **Méthode** (`labo/photos.py`) : sur 700 points vus par la référence, plus petit angle au miroir par pose, par la géométrie seule. Choix glouton : part de surface sous 7 degrés, plus 0,3 fois celle sous 13. Règle et seuils de l'agent,
+  gardés tels quels : aucun autre réglage ne sera essayé.
+- **Ce n'est pas un changement de S** : mêmes cas, huit photos. Le choix des photos fait partie de la méthode. Le verdict gelé 2 et `dev2` n'ont que huit poses rendues, donc l'idée n'y change rien.
+- **Test** : t13 et E045, sur le banc entier, avec deux tirages au hasard comme témoins (même zone de 12 à 62 degrés).
+- **Réfutée si** : S_synth ne gagne pas 0,02 sur la règle actuelle (0,879) **et** sur la moyenne des deux tirages au hasard, ou si plus d'un cas juste se perd.
+- **Budget** : 10 minutes de processeur, 6 minutes de GPU.
+- **Résultat** (toutes les cellules, lecture E045, notes 46, 52 et 54 pour t13) :
+
+  | Huit photos, t13 | S_synth | S | réalistes | banc | bol | témoins | `moka` | `sneakers` | `lego` |
+  |---|---|---|---|---|---|---|---|---|---|
+  | les plus éloignées (règle actuelle) | 0,879 | 0,748 | 0,799 | 0,931 | 0,824 | 0,962 | 0,904 | 0,396 | 0,421 |
+  | au hasard, tirage 1 | 0,883 | 0,751 | 0,811 | 0,906 | 0,816 | 1,000 | 0,799 | 0,425 | 0,497 |
+  | au hasard, tirage 2 | 0,845 | 0,759 | 0,801 | 0,897 | 0,683 | 1,000 | 0,912 | 0,442 | 0,576 |
+  | **par les reflets** | **0,923** | **0,785** | 0,808 | 0,920 | **0,965** | **1,000** | 0,898 | 0,413 | 0,489 |
+
+- **Conclusion** (corrigée le 2026-12-25 par un vérificateur neuf, qui reproduit les chiffres) : **réfutée par sa troisième clause** : deux cas justes se perdent, `s02c` pose 0 (0,97 à 0,76) et `s06a` (0,96 à 0,62). Les deux premières
+  clauses passent (+0,044 et +0,059), mais deux cas portent tout le gain, le bol pose 50 et `s04` pose 20, et l'agent qui a conçu la règle les avait regardés avant de l'écrire. En tirant les objets avec remise, l'écart va de -0,005 à +0,086.
+  Ce banc ne peut donc pas trancher. **Épreuve neuve en E058** : `dev2` avec plus de poses, et la validation. Ce qui est établi : entre deux tirages de huit photos au hasard, S_synth varie de 0,038, soit plus que la plupart des « gains » de
+  cette branche.
+- **Avec les réseaux affinés**, le bol remonte en partie : S1 de 0,279 à 0,696, T1 de 0,138 à 0,418. T3 et M3 le réunissent toujours (voir E057).
+
+### E056. Spécialiser le réseau sur la géométrie des objets à segmenter
+
+- **Constat** (pari ignoré, même agent) : à loi de matières égale, t13 passe de 0,92 sur des formes simples à 0,70 sur de vrais modèles (E023). La géométrie coûte donc cher à un réseau généraliste. Or le maillage, les caméras et les LED de
+  l'objet sont des **entrées** : on peut fabriquer des centaines de scènes de cet objet-là, habillé au hasard, et affiner le réseau dessus.
+- **Ce qui change face à l'idée écartée dans `DIRECTIONS.md`** (« adapter le réseau à chaque objet sur ses propres jumeaux ») : elle réapprenait la dernière couche sur 24 scènes du simulateur maison, sans reflet de l'objet sur lui-même.
+  Ici tout le réseau s'affine, sur 150 rendus de Cycles par objet, avec les vraies poses.
+- **Garde-fous** : ni photo ni étiquette de l'objet n'est lue. Les pièces du fichier 3D ne guident aucun découpage, car dans nos scènes de synthèse elles suivent la vérité : seulement des zones au hasard, des cavités et des arêtes vives.
+- **Essai** : `s07_bol`, `s11`, `d05` et `d12`, 600 scènes, recette de T1 (départ t13, 3 000 pas). Témoin déjà payé : T1, 599 scènes d'autres objets.
+- **Protocole revu le 2026-12-25 à 06:59 (commit `8f9459a`), avant l'entraînement** : depuis L2 et non t13, puisque L2 est meilleur sur `dev2`, les réalistes et les récipients. Le témoin devient L2 lui-même, dans la même lecture (`cadres`, décalage 0,5). 3 000 pas à 1,5e-4, 80 % de scènes des quatre objets (589), 10 % du
+  simulateur, 10 % de la loi de t13.
+- **Réfutée si** : sur 30 habillages gardés à part par objet (95000 à 95119), le gain sur L2 reste sous 0,08 d'ARI, ou si les vraies images des quatre objets ne gagnent pas 0,05 en moyenne sur L2.
+- **Budget** : 1 h de GPU.
+
+### E057. Pourquoi les réseaux affinés sur du tracé réunissent le bol
+
+- **Constat** : sur `s07_bol`, t13 (E045) obtient 0,824 avec les huit photos habituelles et 0,965 avec celles choisies par les reflets. T1, T3, S1 et M3 tombent entre 0 et 0,28, et M3 reste à 0 même quand les reflets se voient, avec une
+  log-cote de +3 entre l'intérieur et l'extérieur.
+- **Première cause, mesurée** : sur des bols d'une seule matière rendus pour E056, l'extérieur ne montre jamais son reflet avec les huit photos habituelles. Rien ne le distingue alors de l'intérieur, et « même matière » est la réponse la plus
+  probable. t13 répond autre chose parce que sa loi (formes simples, photo parfaite) lui donne un autre avis de départ, pas parce qu'il voit mieux.
+- **Seconde cause, trouvée par un agent du troisième cycle** : les canaux distinguent bien l'intérieur de l'extérieur, mais le réseau excuse l'écart par la forme. Si on met à zéro les canaux de forme (cavité, normale, position), la log-cote de
+  M3 entre les deux passe de +3,5 à -3,9 (pose 0) et M3 sépare le bol aux sept poses, 0,94 à 0,98, même avec les photos habituelles. S1, T3 et t13 aussi, aux deux poses essayées. Suite en E061.
+- **Une erreur de l'usine, vérifiée** : `mailler` rendait les faces à l'envers sur toutes les formes simples (5 formes sur 5 relues par moi, 9 sur 9 par l'agent), soit 28 % des scènes tracées. Avec ce sens, `cavites` trouve toute la surface bouchée et
+  `cameras_par_reflet` ne voit rien. Donc la zone « dedans » d'E050 n'a jamais été posée sur un récipient, et les photos par reflets jamais choisies sur ces scènes. T3, M3 et L1 ont appris sans elles. Le verdict d'E050 porte sur une loi qui n'existait pas.
+
+### E058. Le choix des photos, jugé sur des objets que la règle n'a jamais vus
+
+- **Question** : E055 aide-t-elle ailleurs que sur les deux cas qui l'ont inspirée ?
+- **Données** : (1) `dev2` avec 16 poses de plus par scène, rendues pour cet essai, soit 24 en tout. (2) Les 42 cas de validation (`s09` à `s15` à d'autres poses), une fois.
+- **Bras**, huit photos chacun, mêmes réseau et lecture : les plus éloignées, par les reflets, deux tirages au hasard. Réseau : le meilleur de la mission à ce moment-là, et t13.
+- **Réfutée si** : sur les 36 cas de `dev2`, la règle des reflets ne fait pas mieux que la moyenne des trois autres d'au moins 0,015 pour les deux réseaux, ou si elle perd sur la validation.
+- **Budget** : environ 1 h 30 de GPU pour les poses, à côté d'un entraînement.
+- **Résultat sur `dev2`, 24 poses, 36 cas, huit photos** (décalage 0,5) :
+
+  | Choix des photos | L2 | t13 |
+  |---|---|---|
+  | les plus éloignées | 0,923 | 0,780 |
+  | par les reflets | 0,927 | 0,789 |
+  | au hasard, tirage 1 | 0,929 | 0,807 |
+  | au hasard, tirage 2 | 0,922 | 0,777 |
+
+- **Conclusion : réfutée.** La règle des reflets ne dépasse la moyenne des trois autres que de 0,002 avec L2 et de 0,001 avec t13. Sur `dev2`, L2 est presque insensible au choix des photos (0,007 d'écart entre quatre
+  choix, contre 0,030 pour t13).
+- **Mais pas sur le banc** (note 64, L2 avec les photos les plus éloignées) : S_synth **0,757** au lieu de 0,949 (0,915 sans le bol), bol 0,283 (deux poses sur sept), `moka_pot` 0,221, `sneakers` 0,148, `lego` 0,347. Réalistes 0,880, inchangés. Le bol et les trois vrais objets dépendent donc
+  encore du choix. J'avais d'abord écrit ici que la règle ne comptait plus : c'était faux, `dev2` n'a ni récipient à deux matières ni vraie photo.
+- **Ce qu'on en tire** : sur le banc, la règle des reflets ne fait moins bien que la règle habituelle pour aucun des sept réseaux lus avec les deux (t13 +0,044, S1 +0,139, T1 +0,072, T3 +0,031, M3 +0,026, L2 +0,192, R1 +0,125), et elle fait jeu égal sur `dev2`. Elle ne tient pas les seuils fixés d'avance, donc
+  elle n'est pas un gain établi. À trancher sur la validation, une fois, avec le réseau final.
+- **Mélanger les deux jeux de photos n'aide pas** (L2, aux appuis, sans GPU) : habituelles 0,757, reflets 0,950, moyenne des log-cotes 0,845, plus petite des deux 0,940, plus grande 0,770. Une photo qui montre le reflet vaut mieux que deux jeux mêlés.
+- **Effondrement à signaler** : L2 lit mal `moka_pot` avec les photos habituelles, là où t13 reste à 0,904. Les vraies photos sont devenues le point faible du réseau.
+
+### E059. Méthode différente nº 1 : observations brutes et requêtes (`labo/points/`)
+
+- **Ce qui change** : ni les 13 tranches d'angle, ni les affinités par paires. Chaque point garde jusqu'à 64 mesures brutes (directions, intensité). Une attention les résume, un transformeur 3D relie les points, puis des requêtes rendent chacune
+  une existence et un masque, à la manière de Mask2Former. Le nombre de matières est le nombre de requêtes retenues.
+- **Hypothèse** : les tranches d'angle effacent la forme du lobe et la direction de l'anisotropie, et un partage direct évite la décision en deux temps.
+- **Essai** : 45 minutes de GPU depuis zéro, simulateur corrigé et vrais modèles. **Témoin** : le réseau actuel, de zéro, mêmes scènes, même durée, lu une fois par objet avec sa décision actuelle.
+- **Juge** : 60 scènes simulées de contrôle (`labo.points.juger sim`), jamais vues par aucun des deux, puis les 36 cas de `dev2`.
+- **Réfutée si** : l'ARI moyen sur les 60 scènes ne dépasse pas celui du témoin de 0,03, ou si la méthode perd sur `dev2`. Au-delà de cette marge, une prolongation à 3 h au plus.
+- **Budget** : 45 minutes, plus 45 minutes pour le témoin, partagé avec E060.
+
+- **Résultat** (45 minutes chacun, GPU partagé avec les rendus) : P1 3 100 pas, Z1 (le réseau actuel, de zéro) 1 600 pas. Sur les 60 scènes simulées, P1 fait **0,248** d'ARI et Z1 **0,498**. Homogènes entiers : 0,08 contre 0,69. K juste : 0,28 contre 0,33.
+- **Conclusion : réfutée, arrêtée.** La perte des requêtes ne descend presque pas (2,62 à 2,12). Les requêtes coupent presque tous les objets homogènes : une matière unique doit être prise par une seule requête, et rien ne l'y pousse en si peu de pas. Les tranches d'angle et les
+  affinités par paires apprennent beaucoup plus vite. `dev2` n'a pas été lu, la première clause suffisait. Un essai de 45 minutes ne dit pas ce que cette méthode vaudrait après 10 heures.
+
+### E060. Méthode différente nº 2 : prédire les photos, et compter par la longueur de description (`labo/code/`)
+
+- **Ce qui change** : aucune comparaison de paires et aucune étiquette dans la perte. Un encodeur lit quelques points d'une matière et prédit les mesures d'autres points de la même matière. Une partition est bonne si elle prédit bien les photos,
+  et chaque matière en plus se paie. Le nombre de matières est celui qui rend la description la plus courte.
+- **Hypothèse** : le critère de regroupement devient physique et vérifiable sur l'objet testé, sans vérité.
+- **Essai, témoin, juge** : les mêmes qu'E059 (`labo.code.juger`, mêmes 60 scènes). Le poids de la preuve se choisit sur 20 autres scènes simulées.
+- **Réfutée si** : mêmes seuils qu'E059.
+- **Budget** : 45 minutes.
+
+- **Résultat** (45 minutes, 6 800 pas) : sur 30 des 60 scènes de contrôle, **0,195** d'ARI au meilleur des deux poids de la preuve, contre 0,498 pour Z1 sur les 60. K juste 0,07, homogènes entiers 0,17.
+- **Écarts au protocole** : 30 scènes au lieu de 60, et poids de la preuve choisi sur le juge, ce qui avantage la méthode. Elle perd quand même de 0,30.
+- **Ce qui marche** : l'encodeur prédit bien mieux une mesure quand on lui montre des points de la même matière (coût de 0,17 contre 0,39 sans exemple). L'idée physique tient.
+- **Ce qui casse** : une matière varie d'un endroit à l'autre (usure, cavité, relief), et la description la plus courte coupe chaque variation en matières (cinq à sept groupes pour deux). C'est le cas du bois du socle (Q15), que la perte par paires apprend et que la longueur de code ignore. La recherche du
+  partage prend aussi 25 s par scène sur GPU.
+- **Conclusion : réfutée, arrêtée.** Les deux méthodes différentes ont coûté 1 h 30 de GPU partagé, témoin compris 2 h 15.
+
+### E061. Double lecture : même matière seulement si le réseau le dit aussi sans connaître la forme
+
+- **Constat** : E057, seconde cause. Le réseau prend la forme pour excuse.
+- **Méthode** (`labo/gpu.py --double min`) : le même réseau lit l'objet deux fois. La seconde lecture ne reçoit ni la cavité, ni les normales, ni les positions. La log-cote d'une paire est la plus petite des deux. Aucun entraînement.
+- **Réglage** : le minimum baisse toutes les log-cotes, donc le décalage se choisit entre 0,5 et 1,0 sur les 100 scènes tracées de contrôle, et nulle part ailleurs.
+- **Réseau** : M3, lecture `cadres`. Banc avec les photos habituelles et avec celles choisies par les reflets, `dev2` avec ses huit photos.
+- **Réfutée si**, au décalage choisi : le bol reste sous 0,90 avec les photos par reflets, ou `dev2` perd plus de 0,01 sur la lecture simple (0,903), ou plus d'un témoin homogène de plus se coupe, ou les réalistes perdent plus de 0,03.
+- **À savoir** : l'agent qui propose l'idée a vu `dev2` et 37 cas du banc aux deux décalages, sans tuiles, avant d'écrire la règle.
+- **Budget** : 25 minutes de GPU.
+
+- **Résultat, première partie** : décalage choisi sur les scènes tracées, 1,0 (0,613 contre 0,600 à 0,5, et 0,636 pour la lecture simple). Au décalage 1,0, note 56 : S_synth 0,939, S 0,798, réalistes 0,849, banc 0,924, bol 0,983, témoins 1,000, `moka`
+  0,696, `sneakers` 0,304, `lego` 0,827. `dev2` 0,905 (0,903 en lecture simple). Toutes les clauses passent.
+- **Clause ajoutée le 2026-12-25 à 03:45 (commit `de2ad27`), après cette note et avant toute lecture de récipients homogènes** : un critique neuf montre, sur trois bols rendus par lui, que la double lecture coupe aussi un bol d'**une seule** matière. Le banc ne peut pas le voir : ses 26
+  témoins homogènes ne contiennent aucun récipient, et son seul récipient a deux matières. Une règle qui coupe toute cavité y gagnerait 0,23 sans rien comprendre. Épreuve : les bols habillés gardés à part pour E056 (95000 à 95029). **Rejetée si** la double lecture
+  coupe plus de 10 % des récipients homogènes de plus que la lecture simple.
+- **Première lecture, bols habillés d'E056** (décalage 1,0, neuf lectures de trois bols homogènes, trop peu pour conclure) : lecture simple de M3 9 sur 9 entiers, double 8 sur 9, t13 (E045, 0,5) 6 sur 9. Sur les 97 lectures de bols à plusieurs matières : M3 simple
+  0,626, double 0,628, t13 0,510. **t13 coupe donc un tiers des bols homogènes : son succès sur `s07_bol` tient à un avis de départ, pas à une meilleure lecture.** Le terme « bol » de S_synth récompense cet avis. Jugement final sur les 60 paires d'E062.
+- **Avec les photos habituelles** (note 57, décalage 1,0) : S_synth 0,898, bol 0,986, réalistes 0,736.
+
+- **Jugement sur les paires de récipients** (39 paires de lectures, 23 formes, l'autre matière fait 21 % de la surface en médiane) :
+
+  | Lecture | Homogène entier | ARI à deux matières | Paires justes |
+  |---|---|---|---|
+  | t13, E045, décalage 0,5 | 0,67 | 0,43 | 0,15 |
+  | M3 simple, décalage 0,5 | 0,90 | 0,50 | 0,38 |
+  | M3 simple, décalage 1,0 | 0,97 | 0,49 | 0,44 |
+  | M3 double, décalage 1,0 | 0,95 | 0,49 | 0,44 |
+
+- **Contrôle par un agent neuf (2026-12-25)**, qui recalcule tout avec son propre code : les notes sont exactes et aucune vérité n'entre dans la lecture. Mais **le gain est le bol, et lui seul**. Face à M3 simple : +0,243 en S_synth, -0,004 (-0,009 à -0,001) sans le bol,
+  +0,001 (-0,011 à +0,015) sur `dev2`. Face à t13 avec les mêmes photos : +0,014 (-0,027 à +0,054). Trois fautes de ma part :
+  - la comparaison qui a fixé le décalage ne portait pas sur les mêmes scènes (100 en lecture simple, 176 en double, le dossier avait grossi). Sur les 59 lectures communes, la double lecture perd 0,041 et le meilleur décalage devient 0,5
+  - avec les photos habituelles, les réalistes passent de 0,832 à 0,736 (tout vient de `s11`). La clause en permettait 0,03
+  - le 0,939 dépend des photos par reflets, une règle qu'E055 déclare réfutée
+- **Conclusion : réfutée comme progrès de méthode.** C'est au mieux une réparation propre à `s07_bol`. M3 en lecture simple reste la référence. On ne cite plus 0,939 sans le score sans bol (0,924 contre 0,928 en lecture simple).
+
+### E062. L2 : la loi réparée, avec des jumeaux de récipients
+
+- **Constat** : le bol est réuni à cause d'un avis de départ (« une cavité a la même matière »), jamais contredit par nos scènes : l'usine ne posait aucune matière différente à l'intérieur des récipients. La double lecture d'E061 le retourne en un avis inverse.
+  Seul un réseau qui a vu les deux cas dans la même forme peut trancher par la réflectance.
+- **Ce qui entre dans la loi** : faces à l'endroit, 150 paires de récipients (même forme, mêmes caméras, mêmes LED, une matière puis deux), paires de métaux de même poli et de teintes différentes, gains de LED au motif lisse mesuré sur `rock`, et 12 % de scènes
+  lues sans la forme.
+- **Recette** : L1 arrêté au pas 4 100 (E053), repris tel quel jusqu'à 10 000 pas. Dossiers de scènes pesés 0,35, 0,2, 0,25 et 0,2 (anciennes, E052, réparées, jumeaux).
+- **Juge neuf** : 60 paires de contrôle (96000 à 96119). Une paire est juste si le récipient homogène reste entier **et** si l'autre dépasse 0,8 d'ARI. Puis `dev2`, puis le banc avec les photos par reflets, en lecture simple `cadres`.
+- **Témoins** : M3 en lecture simple et double, L1 au pas 4 100, t13.
+- **Réfutée si** : la part de paires justes ne dépasse pas de 0,10 le meilleur témoin, ou le bol reste sous 0,90, ou `dev2` tombe sous 0,893, ou les réalistes sous 0,82.
+- **Budget** : 2 h de GPU, plus les rendus.
+
+- **Résultat** (décalage 0,5, choisi sur les 88 scènes de contrôle : 0,629, **0,651**, 0,646, 0,625 pour 0, 0,5, 1,0 et 1,5. Pour M3 : 0,642, 0,654, 0,653, 0,678) :
+
+  | Lecture simple, photos par reflets | S_synth | sans bol | réalistes | banc | bol | témoins | `moka` | `sneakers` | `lego` | `dev2` |
+  |---|---|---|---|---|---|---|---|---|---|---|
+  | t13, E045 | 0,923 | 0,910 | 0,808 | 0,920 | 0,965 | 1,000 | 0,898 | 0,413 | 0,489 | 0,778 |
+  | M3 | 0,696 | 0,928 | 0,851 | 0,933 | 0 | 1,000 | 0,655 | 0,435 | 0,299 | 0,903 |
+  | **L2** | **0,949** | **0,937** | **0,885** | 0,926 | **0,987** | 1,000 | 0,608 | 0,294 | 0,965 | **0,915** |
+
+  Le bol se sépare aux sept poses **sans** la double lecture, avec une log-cote de -1,1 à -2,1 (M3 : +0,9 à +3,6). M3 est lu ici à 0,5 et non au décalage que lui donne la règle (1,5). À 1,5 il fait 0,678 sur les 88 scènes, plus que L2, et 0,880 sur `dev2`, moins que L2.
+- **Paires de récipients** (décalage 0,5) :
+
+  | | L2 | M3 | écart |
+  |---|---|---|---|
+  | neuves, 103 lectures : homogène entier, ARI à deux matières, paires justes | 0,93, 0,58, **0,42** | 0,87, 0,47, 0,36 | +0,06 |
+  | apprises par L2, 97 lectures | 0,99, 0,63, **0,46** | 0,89, 0,39, 0,27 | +0,19 |
+
+- **Conclusion** : la première clause échoue (+0,06 de paires justes pour 0,10 demandés), les trois autres passent. **Réfutée par sa règle, mais L2 devient le réseau de référence** : il est le meilleur sur les réalistes, le bol et `dev2` à la fois. **Tout cela vaut avec les photos par reflets, une règle qu'E055 et E058 déclarent réfutée. Avec les photos habituelles, L2 tombe à 0,757, sous t13 (0,879), et ne sépare le bol qu'à deux poses sur sept (E058).** Ce n'est qu'une graine.
+  `moka_pot` et `sneakers` restent sous t13.
+- **Par cœur ou preuve absente ?** L'avance de L2 sur ses propres paires dépasse celle sur les paires neuves de 0,13, sous le seuil de 0,20 : il y a un peu de par cœur, mais L2 rate aussi plus de la moitié des paires qu'il a vues. Sur 203 récipients, l'ARI suit mal l'écart vrai
+  des matières (rang 0,16), un peu mieux l'écart mesuré dans les canaux (0,46 quand il est sous 0,3, 0,73 au-dessus de 0,6). La sonde linéaire ne trouve aucun étage du réseau où la réflectance s'efface.
+- **Pour E057, les deux causes comptent** : une loi réparée ne suffit pas. Avec les photos habituelles, L2 perd encore cinq poses sur sept (log-cote moyenne de +0,66, contre -1,52 avec les reflets). J'avais d'abord écrit ici que le bol n'était pas perdu faute de photos, c'était faux.
+- **Contrôle par un agent neuf** (son propre code, 20 000 tirages d'objets) : tous les chiffres sont exacts, aucune fuite de vérité, ni dans la lecture ni dans l'entraînement. Mais il corrige ce qu'on peut en dire :
+
+  | Écart, intervalle à 95 % | L2 - t13 | L2 - M3 |
+  |---|---|---|
+  | S_synth sans bol | +0,027 (-0,002 à +0,076) | +0,009 (-0,020 à +0,049) |
+  | `dev2` | **+0,136 (+0,029 à +0,309)** | +0,011 (-0,003 à +0,028) |
+  | paires justes, 47 lectures communes aux trois | **+0,255 (+0,140 à +0,378)** | +0,058 (-0,010 à +0,136) |
+  | 88 scènes de contrôle | pas lu | -0,003 (-0,058 à +0,046) |
+
+  - **Ce qui est établi** : L2 répare le bol de M3 sans perte mesurable ailleurs en synthèse, et dépasse t13 sur `dev2` et sur les récipients.
+  - **Ce qui ne l'est pas** : l'avance sur t13 au banc (les deux tiers viennent de la seule image de `s11`), et tout gain sur les 88 scènes de contrôle, le jeu le plus neutre. Une seule graine.
+  - **Ce qui recule** : `moka_pot` (0,608 contre 0,898) et `sneakers` (0,294 contre 0,413), les vraies photos à plusieurs matières. S_synth ne le montre pas.
+  - Une lecture partielle du bol et de `moka_pot` au pas 6 000 a précédé de quelques minutes la règle de calage. Elle est désormais inscrite.
+
+### E063. Un vecteur de gains unique pour le dôme de MARTINE
+
+- **Constat** (cycle 3) : hors reflet, `rock`, `lego` et `sneakers` donnent le même écart par LED (corrélations de 0,86 à 0,87). Sur `rock`, il est stable à 0,01 près d'une pose à l'autre. Les LED du bas donnent 8 à 15 % de moins que leur calibration. La réponse
+  « non » à S5 est donc à rouvrir. Un critique montre qu'un gain estimé objet par objet s'invente un motif sur une surface brillante ou creuse (9 % d'erreur sur `s07_bol`, dont les gains valent 1).
+- **Essai** : un seul vecteur, appris sur `rock` hors reflet, appliqué à l'intensité des LED (`labo.refs --gains`). Jugé sur `moka_pot` (sept poses), `lego` et `sneakers`, qui n'ont pas servi à l'estimer. t13 en lecture E045, M3 en `cadres` simple, décalage 0,5.
+- **Statut** : correction de mesure propre à MARTINE, jamais comptée comme un gain de la méthode. S_synth n'en dépend pas.
+- **Réfutée si** : la moyenne des trois objets baisse pour l'un des deux réseaux, ou gagne moins de 0,01 pour les deux.
+- **Résultat** (décalage 0,5, sans puis avec les gains) : t13 0,600 puis 0,600 (`moka` 0,898 à 0,927, `lego` 0,489 à 0,448, `sneakers` 0,413 à 0,424). M3 0,463 puis 0,348 (`moka` 0,655 à 0,585, `lego` 0,299 à 0,171, `sneakers` 0,435 à 0,289).
+- **Conclusion : réfutée.** L'écart du dôme existe, sa correction baisse le résidu photométrique, mais elle n'aide aucune lecture. Elle n'entre pas dans la méthode. Le motif lisse reste dans la loi tracée, où il ne coûte rien.
+
+### Règle de calage, écrite le 2026-12-25 à 06:07 (commit `982aa29`), valable pour toute lecture à partir de L2
+
+Le décalage 0,5 vient de t13. Chaque réseau a désormais le sien, choisi **une fois**, avant toute lecture de `dev2` ou du banc : celui de 0, 0,5, 1,0 ou 1,5 qui donne la meilleure moyenne d'ARI sur 88 scènes tracées de contrôle (numéros 90300 à 90399 du second dossier de scènes tracées, 88 présentes, une vue chacune, la première, vrais modèles jamais vus). À égalité à 0,005 près, on garde 0,5. Le bol compte désormais par paires : S_synth est toujours donné avec le score sans bol et la part de paires de récipients justes.
+
+### E064. Demander au réseau la réflectance de chaque cellule, en plus de « même matière ou non »
+
+- **Origine** : deux agents du quatrième cycle, chacun de leur côté. L'usine connaît toute la réflectance, le réseau n'en apprend qu'un bit par paire. Un oracle qui la connaît à 10 % près, relief et lustre compris, a une AUC de 0,988, contre 0,927 pour t13. Un critique
+  précise que sans relief ni lustre le même oracle tombe à 0,932 : ces deux grandeurs comptent autant que la rugosité.
+- **Méthode** (`labo/multi.py`, `perte_physique`) : une couche posée sur la sortie du décodeur rend, par cellule, le reflet à huit angles (relief fin compris), la teinte du reflet, et une incertitude. Elle ne sert qu'à l'entraînement, poids 0,2. Aucune carte de
+  réflectance ne sort de la méthode.
+- **Entre avec elle, sans essai réservé** : teinte du reflet permutée avec la couleur de base (drapeau dans les poids, éteint pour les réseaux existants), erreur de blanc de 0,12 par scène, sens des faces des modèles corrigé.
+- **Décidé le 2026-12-25 à 07:10, après la lecture de L2** : L2 rate plus de la moitié des paires, qu'il les ait vues (0,46) ou non (0,42), donc plus de formes ne suffira pas. Réserve : la sonde ne montre aucun étage qui efface la réflectance, l'argument le plus fort
+  de l'agent tombe. Restent deux raisons d'essayer : une cible plus riche qu'un bit, et une erreur de réflectance encore grande à la sortie (0,39 contre 0,72 pour une réponse constante, à 6 degrés).
+- **Bras** : F1 (consigne physique, poids 0,2) et W1 (sans elle), départ L2, graine 31, 6 000 pas à 2e-4, mêmes scènes figées au premier appel (`runs/ovh/bras.sh`). Les deux portent la teinte permutée et l'erreur de blanc.
+- **Réfutée si**, face à un témoin de même durée, de même départ et de mêmes scènes : ni les paires justes (+0,10) ni `dev2` (+0,01) ne montent, ou un témoin homogène de plus se coupe, ou les réalistes perdent plus de 0,02. Seconde graine avant de garder.
+
+- **Résultat de F1** (décalage 0,5 : 0,628, 0,667, 0,669, 0,653 sur les 88 scènes, égalité à 0,002) :
+
+  | | L2 | F1 |
+  |---|---|---|
+  | 88 scènes de contrôle | 0,651 | 0,667 (+0,017, erreur type 0,023) |
+  | `dev2` | 0,915 | 0,910 |
+  | paires de récipients neuves, justes | 0,42 | 0,49 |
+  | S_synth, photos par reflets (note 68) | 0,949 | 0,813 (bol 0,560, réalistes 0,818, témoins 0,962) |
+  | `moka`, `sneakers`, `lego` | 0,608, 0,294, 0,965 | 0,469, 0,131, 0,365 |
+
+  L'erreur sur la réflectance baisse de 0,43 à 0,25 pendant l'entraînement : la consigne s'apprend, mais elle ne change pas le partage.
+- **Conclusion : arrêtée, faute de gain sur L2** : `dev2` (+0,01 demandé) et les paires (+0,07 pour 0,10). W1 est annulé, donc **l'effet propre de la consigne n'est pas mesuré** : F1 change aussi la teinte permutée et l'erreur de blanc. La consigne physique n'entre pas dans E068. S_synth sans bol : 0,898.
+- **Leçon** : F1, qui part de L2 avec 6 000 pas de plus et trois changements de loi, perd trois poses du bol et `s09` (0,96 à 0,51). Le 0,949 de L2 est en partie un tirage heureux, et un seul réseau ne vaut pas preuve.
+
+### E065. Un petit groupe doit apporter plus de preuves pour rester seul
+
+- **Constat** : sur `dev2`, 14 morceaux en trop font 0,1 à 3,7 % de l'objet. Les retirer tous ferait passer K juste de 14 à 23 lectures sur 36, et l'ARI de 0,903 à 0,911.
+- **Méthode** (`labo/pyramide.py`, `reunir_petits`) : après la décision, un groupe de moins de 5 % rejoint celui qui fait le plus baisser la variation d'information attendue. Seuil fixé par l'agent sur 68 scènes simulées, jamais réglé ensuite.
+- **Statut** : nettoyage des cartes, pas un progrès de segmentation. Jugé sur L2.
+- **Réfutée si** : sur `dev2`, K juste ne gagne pas 3 lectures sur 36, ou l'ARI perd plus de 0,003, ou plus d'une vraie petite matière se perd. Ou si l'ARI des scènes tracées baisse de plus d'une erreur type, ou si `s02b` perd sa tache.
+- **Résultat avec L2** : sur `dev2`, K juste passe de 0,36 à 0,56 (7 lectures gagnées sur 36), ARI inchangé (0,915). Avec M3, 0,39 à 0,53 et 0,903 à 0,910. Sur le banc (note 62), S_synth passe de 0,949 à 0,944 (0,930 sans le bol) : `s02b` perd sa tache de 0,36 % à la pose 0.
+- **Conclusion : réfutée par sa dernière clause**, à une pose sur sept. La règle n'entre pas dans la lecture par défaut. Elle reste une option utile pour montrer des cartes plus propres.
+
+### E066. Le blanc des reflets de MARTINE
+
+- **Constat** (audit du quatrième cycle) : nos images sont divisées par la couleur de la sphère **mate**. Un reflet de diélectrique devrait alors être neutre. Il est trop bleu : -0,11, -0,01, +0,14 (logarithme, R, V, B) sur la boule vernie, autant sur le plastique de
+  `lego` et l'aluminium de `moka_pot`, et 0 en synthèse.
+- **Essai** (`labo/gpu.py --blanc`) : retirer le décalage mesuré sur la **seule** boule de calibration (-0,11, -0,02, +0,13). Sans entraînement, avec L2 et t13, et la correction en sens inverse comme placebo. `moka_pot` (sept poses), `lego`, `sneakers`, puis `rock` et les
+  sphères comme garde-fous.
+- **Statut** : calibration de MARTINE, jamais un gain de la méthode. S_synth et `dev2` n'en dépendent pas.
+- **Réfutée si** : la moyenne des trois objets gagne moins de 0,03 pour L2, ou le placebo fait aussi bien, ou `rock` ou une sphère se coupe.
+- **Résultat** (moyenne des trois objets au décalage 0,5, sans, avec, en sens inverse) : L2 0,622, 0,405, 0,254. t13 0,600, 0,579, 0,601. Avec la correction, `moka_pot` gagne (0,608 à 0,668, et sa pose 60 passe de -0,08 à 0,52), mais `lego` tombe de 0,965 à 0,392.
+- **Conclusion : réfutée.** Le décalage est réel, le corriger n'aide pas les réseaux actuels. Il entre comme augmentation dans E064, pour que le prochain réseau n'en dépende plus.
+
+### E067. Faire voter t13 à côté du réseau à cadres
+
+- **Constat** (deux critiques du cinquième cycle, sans se concerter) : L2 et t13 se trompent à des endroits différents. t13 garde `moka_pot` avec les deux choix de photos (0,89 et 0,90), L2 non. Sur le PC, aux appuis, la moyenne des deux réseaux fait passer `moka_pot` de 0,227 à 0,705 avec les
+  photos habituelles et de 0,608 à 0,829 avec les reflets, le bol habituel de 0,283 à 0,694, sans toucher aux réalistes ni aux témoins. L'accord entre les cartes tirées des deux choix de photos, qui se mesure **sans aucune annotation**, monte de 0,371 à 0,789 sur neuf vraies
+  photos. Contre-exemple : `lego` par reflets tombe de 0,98 à 0,33.
+- **Méthode** (`labo/gpu.py --lecture mixte --appui <t13>`), une seule composition, figée par le critique : la sur-découpe moyenne l'entier, les tuiles et t13. Deux régions se réunissent sur l'entier et t13, les tuiles ne votent en plus que si la plus mince fait moins de 8 blocs (E045).
+- **Réglage** : décalage choisi une fois sur les 88 scènes de contrôle.
+- **Réfutée si** : `dev2` passe sous 0,905 (L2 : 0,915), ou les 88 scènes perdent plus de 0,01 (0,651), ou un témoin homogène de plus se coupe, ou l'accord sans vérité reste sous 0,65.
+- **À savoir** : l'idée vient d'un essai fait après coup sur le banc. Seuls `dev2` et les 88 scènes la jugent.
+
+- **Résultat** (lecture `mixte`, 0,608, 0,610, 0,620, 0,622 sur les 88 scènes) : la règle donnerait le décalage 1,5, à 0,029 sous L2 (erreur type 0,023). À 0,5, l'écart est de -0,041. `dev2` 0,903 à 0,5 et 0,884 à 1,0, contre 0,915 pour L2 (`d04` 0,87 à 0,79, `d10` 0,96 à 0,86). Il n'a pas été noté à 1,5.
+- **Conclusion : réfutée** par ses deux premières clauses. Le reste (paires, banc) n'a pas été lu. Le gain n'existait que sur les objets qui avaient donné l'idée. E051 l'annonçait : un réseau plus faible dilue le meilleur. t13 n'entre pas dans la version finale.
+
+### E068. La recette finale, d'un seul tenant, sur deux graines
+
+- **Pourquoi** : L2 est fait de trois morceaux (M3, puis L1 avec une usine fausse, puis la loi réparée) et n'a qu'une graine. F1 et W1 en partent, donc ne sont pas de secondes graines.
+- **Recette R** : départ t13, huit couches globales, 14 000 pas en un seul cosinus à 3e-4, lots de 12 cadres (10 000 dans la première version de cette fiche, portés à 14 000 avant le premier pas : c'est la durée cumulée de M3, L1 et L2, et un pas ne prend que 0,65 s quand rien d'autre ne tourne). 60 % de scènes tracées (toutes celles qui existent, figées, moins celles dont plus de 2 % de la surface s'est rendue noire), 25 % du simulateur avec vrais modèles, 15 % de la loi de t13. Jumeaux
+  de récipients dès le premier pas, teinte permutée, erreur de blanc de 0,12, recoloration de 0,25, 12 % de scènes lues sans la forme. La consigne physique d'E064 devait entrer si F1 battait L2 : ce n'est pas le cas.
+- **Graines** : R1 (41) et R2 (42). Elles tirent des scènes et des couches globales différentes, mais partagent t13. **Témoin V** : même départ, même durée, même architecture, sans aucune scène tracée.
+- **Lecture** : décalage choisi une fois par réseau sur les 88 scènes, puis `dev2`, les paires de récipients, le banc avec les deux choix de photos.
+- **Règle écrite avant le premier pas** :
+  - la recette est défendue si **chacune** des deux graines dépasse V de 0,02 sur `dev2`, garde le bol à 0,90 avec les photos par reflets et ne coupe pas de témoin de plus que V
+  - la version finale est la moyenne des log-cotes de R1 et R2, plus t13 si E067 passe (elle ne passe pas). On ne choisit pas la meilleure graine
+  - si une graine échoue, L2 ne la remplace pas : on publie l'écart entre graines et on écrit que l'avance n'est pas établie
+- **Gel** : plus aucun nouvel entraînement après le 2026-12-25 à 23:00. Validation une fois, puis verdict gelé 2 une fois.
+- **Budget** : 8 h de GPU.
+
+- **Résultat de R1** (graine 41, 14 000 pas en 2 h 24). Décalage de la règle : **1,0** (0,620, 0,662, **0,681**, 0,672 sur les 88 scènes).
+
+  | | L2 (0,5) | R1 (1,0) |
+  |---|---|---|
+  | 88 scènes de contrôle | 0,651 | **0,681** |
+  | `dev2` | 0,915 | 0,917 (0,924 à 0,5) |
+  | paires de récipients justes, 103 lectures | 0,42 | **0,48** |
+  | S_synth, photos par reflets (note 69) | 0,949 | 0,847 : réalistes 0,757, banc 0,925, bol 0,705, témoins 1,000 |
+  | S_synth, photos habituelles (note 70) | 0,757 | 0,722 |
+  | `moka`, `sneakers`, `lego` (reflets) | 0,608, 0,294, 0,965 | 0,530, 0,103, 0,869 |
+
+  `dev2` ne bouge pas. Les 88 scènes gagnent 0,030 (erreur type 0,021, et elles ont servi à choisir le décalage), les paires 0,06. Aucun de ces écarts n'est établi. Le banc descend : `s11` tombe de 0,65 à -0,02, `s09` de 0,96 à 0,60, le bol perd deux poses. Sans le bol,
+  S_synth vaut 0,894 (0,870 avec les photos habituelles), sous L2 (0,937), M3 (0,928) et t13 (0,910).
+- **Conséquence, écrite avant la lecture de R2** : R1 garde le bol à 0,705 et non à 0,90. **Par la règle écrite avant le premier pas, la recette n'est donc plus défendue, quel que soit le résultat de R2, de R3 et de V.** Sur le score principal de la mission, R1 reste sous t13 avec les deux choix de
+  photos (0,847 contre 0,923, 0,722 contre 0,879). Elle ne le dépasse que sur `dev2` et sur les récipients. La version finale va quand même à la validation et au verdict, pour mesurer, pas pour être adoptée d'office.
+- **Amendement, écrit avant toute lecture de R2 (commit `d7b49fb`, 2026-12-25 à 13:05)** : une troisième graine R3 (43) s'ajoute après le témoin, si elle finit avant 23:00. La version finale est alors la moyenne des log-cotes de **toutes** les graines de R, sans choix. Les clauses ne changent pas. Raison : l'écart entre L2
+  et R1 sur des cas isolés demande plus de votants, pas un meilleur votant.
+
+- **Résultat de R2** (graine 42). Décalage de la règle : **1,0** (0,619, 0,632, **0,679**, 0,665).
+
+  | Décalage de la règle | t13, E045 | L2 | R1 | R2 |
+  |---|---|---|---|---|
+  | 88 scènes de contrôle | pas lu ainsi | 0,651 | 0,681 | 0,679 |
+  | `dev2` | 0,778 | 0,915 | 0,917 | **0,923** |
+  | paires de récipients justes | 0,15 (47 paires) | 0,42 | **0,48** | 0,46 |
+  | S_synth, photos par reflets (notes 69 et 73) | 0,923 | **0,949** | 0,847 | 0,670 |
+  | S_synth sans bol | 0,910 | **0,937** | 0,894 | 0,894 |
+  | bol, réalistes | 0,965, 0,808 | **0,987**, **0,885** | 0,705, 0,757 | 0, 0,757 |
+  | S_synth, photos habituelles (notes 70 et 74) | **0,879** | 0,757 | 0,722 | 0,652 |
+
+- **Ce que disent les deux graines ensemble** : sur les juges larges, elles sont presque égales (0,002 d'écart sur les 88 scènes, 0,006 sur `dev2`, 0,02 sur les paires). La recette est donc stable. Mais elle perd `s11` (-0,02) et `s09` (0,60) **de la même façon** dans les deux graines, là où M3, L2 et F1 gardent
+  `s11` (0,64 à 0,67). Ce n'est pas du hasard, c'est la recette. Le bol, lui, change d'une graine à l'autre (0,705 et 0).
+- **Conclusion provisoire : la recette R échoue** pour les deux graines sur la clause du bol. Reste V, pour savoir ce que le tracé apporte.
+- **Second amendement, écrit après la lecture de R2 et avant celle de V, de Tl, de la validation et du verdict** : R3 est retirée. Une troisième graine d'une recette qui échoue n'apprend rien. À sa place, E075 refait la recette de L2 avec une autre graine. **Version finale** : si L2 et sa réplique passent toutes
+  les deux les clauses de cette fiche (0,02 de plus que V sur `dev2`, bol à 0,90 avec les photos par reflets, pas de témoin coupé de plus que V), la version finale est la moyenne de ces deux réseaux. Sinon, elle reste la moyenne de R1 et R2, comme prévu, et le bilan dit que l'avance n'est pas établie.
+
+- **Moyenne de R1 et R2**, au décalage de la règle, 1,0 (0,622, 0,651, **0,669**, 0,662 sur les 88 scènes, notes 75 et 76) : `dev2` 0,919, paires justes 0,50, S_synth 0,741 avec les photos par reflets (réalistes 0,756, banc 0,927, bol 0,283, témoins 1,000), 0,659 avec les photos habituelles.
+- **Sur les 96 poses de `dev2` lues en E069**, un lot trois fois plus large que les 36 cas : la moyenne de R1 et R2 fait **0,913**, L2 0,889 et t13 0,803, chaque pose lue seule.
+
+- **Témoin V** (graine 41, 14 000 pas, aucune scène tracée). Décalage de la règle : **1,0** (0,572, 0,593, **0,611**, 0,607).
+
+  | Au décalage de la règle | V, sans tracé | R1 | R2 | L2 |
+  |---|---|---|---|---|
+  | 88 scènes de contrôle (même usine que l'entraînement de R) | 0,611 | **0,681** | **0,679** | 0,651 |
+  | paires de récipients justes (même usine) | 0,36 | **0,48** | **0,46** | 0,42 |
+  | `dev2` | 0,877 | **0,917** | **0,923** | 0,915 |
+  | écart à V sur `dev2`, intervalle à 95 % par tirage d'objets | | +0,040 (+0,002 à +0,100) | +0,046 (+0,010 à +0,105) | +0,038 (-0,003 à +0,100) |
+  | le même sans `d02` | | +0,014 | +0,020 | +0,011 |
+  | S_synth, reflets (notes 69, 73, 77) | 0,736 | 0,847 | 0,670 | 0,949 |
+  | S_synth sans bol | 0,887 | 0,894 | 0,894 | 0,937 |
+
+- **Contrôle par un agent neuf** : tous les chiffres sont exacts. Mais **V n'est pas un témoin du tracé seul** : le simulateur ne rend qu'un cadre par scène, donc V n'a jamais appris ni tuile à pleine grille, ni plusieurs vues, alors qu'on le lit avec des tuiles. L'écart mesure la recette entière (tracé, tuiles, vues,
+  récipients jumeaux). Sur `dev2`, une seule image (`d02` pose 0) fait 69 % et 60 % du gain, et l'écart est nul au décalage 1,5. Avec 12 objets, le test exact donne p = 0,085 pour R1 et 0,012 pour R2. V n'a qu'une graine.
+- **Sur 96 poses de `dev2`** (huit par scène, photos par reflets, chaque version à son décalage), pour diluer cette image : R1 et la moyenne de R1 et R2 **0,932**, L2 0,889, V 0,860, t13 0,803 (0,834 à 1,0). Écart de R1 à V : +0,072 (-0,003 à +0,202), mais +0,010 seulement sans `d02`. Ce n'est donc pas une image, c'est un
+  objet : V coupe la théière à six poses sur huit, les réseaux qui ont vu des scènes tracées la gardent entière. Partout ailleurs, V et R se valent. Écart de la moyenne de R1 et R2 à t13 : +0,129.
+- **Conclusion d'E068**, réécrite après ce contrôle :
+  - **Établi** : à départ et durée égaux, la recette R bat un entraînement au simulateur seul sur les scènes de sa propre usine, avec deux graines : +0,070 et +0,068 d'ARI sur les 88 scènes, +0,117 et +0,097 de paires de récipients justes, intervalles hors de zéro
+  - **Porté par un seul objet** : +0,040 et +0,046 sur les 36 cas de `dev2`, +0,072 sur 96 poses. Sans la théière `d02`, +0,010 à +0,020
+  - **Absent** : aucun gain sur le vieux banc. S_synth vaut 0,736 pour V et 0,759 en moyenne pour R1 et R2
+  - **Mal mesuré** : la part propre au lancer de rayons. Tl (E074), sans tuiles, garde tout le gain de `dev2`, ce qui la désigne, sur une seule graine. T1 contre S1 (E047), l'essai le plus propre, donne +0,012 sur `dev2`, dans le bruit
+  - **La recette R reste non défendue**, à cause de la clause du bol
+
+### E069. Une seule partition de la surface (palier 3D du socle)
+
+- **Constat** (cycle 5, sur le PC, lectures existantes) : en moyennant les log-cotes de sept vues de référence par point 3D, puis en réunissant sur le niveau entier seul, `moka_pot` passe de 0,60 à 0,91 avec les photos par reflets et de 0,23 à 0,84 avec les autres. Chaque pose garde ses propres bords.
+- **Statut** : jusqu'à 56 photos au lieu de 8, donc à côté de S, comme E054. t13 seul fait déjà 0,90 sur cet objet. C'est le livrable 3D visé par le socle, pas un gain de segmentation. À faire en fin de mission avec le réseau final, sur `lego`, `sneakers` et `dev2` à 24 poses, jamais lus ainsi.
+
+- **Méthode** (`labo/surface.py`) : la lecture se fait à chaque pose (`labo.gpu --garder`). 3 000 points tirés sur la surface, log-cote de deux points moyennée sur les vues qui voient les deux, lecture entière seule, une partition, puis vote des régions de chaque pose. Aucun entraînement, aucune
+  vérité lue. Le décalage reste 0,5.
+- **Premier essai, avec L2** (photos par reflets, huit poses par scène de `dev2` dont six jamais lues, sept poses pour les autres) :
+
+  | Objet | poses | chaque pose seule | une seule surface |
+  |---|---|---|---|
+  | **`dev2`, 12 scènes** | 96 | 0,889 | **0,917** |
+  | `d12` (trois terres noires) | 8 | 0,793 | 0,929 |
+  | `d02` (théière d'une matière) | 8 | 0,875 | 1,000 |
+  | `d01` (masque d'une matière) | 8 | 0,625 | 0,750 |
+  | `d09` (radio) | 8 | 0,910 | 0,814 |
+  | `moka_pot` | 7 | 0,608 (pire pose -0,08) | **0,925** (pire pose 0,83) |
+  | `lego` | 7 | 0,595 | 0,465 |
+  | `rock`, `s04` | 11 | 1,000 | 1,000 |
+  | `s01`, `s02b`, `s02c`, `s03` | 28 | 0,927 | 0,928 |
+
+- **Lecture** : le consensus répare les poses isolées et donne les mêmes numéros de matière à toutes les vues. Il grave aussi l'erreur quand la majorité se trompe (`d09`, `lego`). Il trouve en général trop de matières (huit pour cinq sur `d08` et `d09`). À refaire avec le réseau final.
+- **Réserves, après relecture** : aucun critère n'était écrit d'avance. Sur les 12 objets, l'écart de `dev2` va de -0,008 à +0,066, et tombe à +0,008 sans `d02` ni `d12`. K juste baisse (0,42 à 0,36). Sur huit poses au lieu de trois, L2 passe de 0,927 à 0,889, surtout parce qu'il coupe `d01` trois fois. t13 n'a
+  pas été lu de la même façon, alors qu'il fait déjà 0,898 sur `moka_pot` pose par pose : il manque comme témoin. `sneakers` n'a pas été fait.
+- **Suite, critère écrit avant** : version finale et t13 (E045), mêmes poses et mêmes photos. La surface est défendue si la finale dépasse t13 en surface de 0,03 sur `dev2` par objet, ne passe pas sous lui sur `moka_pot`, et si K juste ne baisse pas. À huit photos strictes, la famille est fermée (E048).
+
+- **Avec le témoin t13 et la moyenne de R1 et R2** (photos par reflets, décalage 0,5) :
+
+  | Objet | poses | t13 seule, surface | L2 seule, surface | R1 et R2 seule, surface |
+  |---|---|---|---|---|
+  | **`dev2`, 12 scènes** | 96 | 0,803, 0,834 | 0,889, **0,917** | **0,913**, 0,914 |
+  | `moka_pot` | 7 | 0,898, 0,938 | 0,608, 0,925 | 0,411, **0,951** |
+  | `lego` | 7 | 0,383, 0,525 | 0,595, 0,465 | 0,668, **0,802** |
+  | `s07_bol` | 7 | 0,965, 0,966 | 0,987, **0,992** | 0,283, 0 |
+  | accord entre poses, `moka_pot`, sans annotation | 7 | 0,85, 0,95 | 0,39, 0,86 | 0,37, 0,93 |
+
+- **Jugement sur le critère** : en surface, la moyenne de R1 et R2 dépasse t13 de 0,080 sur `dev2` et ne passe pas sous lui sur `moka_pot`. K juste ne monte pas (huit matières pour cinq sur `d08` et `d09`). Deux clauses sur trois. La surface n'ajoute rien à la moyenne de deux réseaux sur `dev2` (0,913 à 0,914) :
+  les deux remèdes corrigent les mêmes fautes isolées. Elle reste le seul moyen d'avoir des cartes cohérentes entre vues, et elle grave toujours l'erreur de la majorité (bol).
+
+### E070. Validation, 42 cas, une seule fois (protocole écrit le 2026-12-25 à 09:28, commit `0d09687`)
+
+- **Lot** : `s09` à `s15` à six autres poses, jamais lues par la mission. Aucune des quatre candidates permises n'a été consommée jusqu'ici.
+- **Candidate 1** : la version finale d'E068 (moyenne des log-cotes de toutes les graines de R finies avant 23:00, lecture `cadres` simple), avec les photos habituelles. **Candidate 2** : la même, avec les photos par reflets. Témoin, dans la même séance : la version actuelle (t13, lecture entière) et t13 en E045, photos
+  habituelles.
+- **Règle** : la règle des reflets est retenue pour la version finale si elle ne perd pas plus de 0,005 sur la validation. Cette règle a échoué à ses deux critères (E055, E058). Elle répare surtout le bol, `s04` à la pose 20, et `moka_pot` pour certains réseaux. Si elle est retenue, c'est un choix de prudence, pas un gain établi. Sinon on garde les photos habituelles. Le seuil de 0,005 couvre l'écart entre deux jeux de symétries.
+- **La version finale est défendue si** elle dépasse la version actuelle de 0,03 sur ces 42 cas. Sinon le verdict gelé se note quand même, et le bilan dit que l'avance ne tient pas sur la validation.
+- **Réserve** : mêmes objets que le terme « réalistes » du banc, d'autres poses. Ce ne sont pas des objets neufs. Ce lot a déjà été noté par une mission précédente, avec l'ancienne extraction : 0,790 pour t09, 0,795 pour t13.
+- **Résultat, noté une seule fois le 2026-12-25 vers 22:00** :
+
+  | Version | ARI | K exacts | `s09` | `s10` | `s11` | `s12` | `s13` | `s14` | `s15` |
+  |---|---|---|---|---|---|---|---|---|---|
+  | version actuelle (t13, une taille) | 0,763 | **0,48** | 0,75 | 0,70 | 0,32 | 0,67 | 0,96 | 0,95 | 0,99 |
+  | t13, trois tailles (E045) | **0,789** | 0,38 | **0,82** | 0,69 | **0,41** | 0,69 | 0,97 | 0,96 | 0,99 |
+  | version finale, photos habituelles | 0,752 | 0,31 | 0,61 | 0,71 | 0,15 | **0,87** | 0,97 | 0,96 | 0,99 |
+  | version finale, photos par reflets | 0,754 | 0,31 | 0,62 | 0,71 | 0,15 | 0,85 | 0,98 | 0,97 | 0,99 |
+
+- **Conclusion** : la version finale **ne dépasse pas la version actuelle** (-0,011 pour +0,03 demandés). Son avance ne tient pas sur la validation. Quatre objets sur sept sont au plafond pour tous, `s12` monte de 0,20, `s11` et `s09` descendent de 0,17 et 0,14, comme sur le banc. Au décalage 0, la même version ferait 0,809 : le
+  décalage choisi sur les scènes tracées ne convient pas à ces objets. Ce chiffre est donné pour comprendre, il n'est pas choisi après coup.
+- **Photos** : la règle des reflets fait 0,002 de mieux, elle ne coûte donc rien ici. Elle est retenue par la règle écrite plus haut, comme choix de prudence.
+- Deux candidates notées sur les quatre permises.
+
+### E071. Verdict gelé 2, une seule fois (protocole écrit le 2026-12-25 à 09:28, commit `0d09687`)
+
+- **Lot** : `w01` à `w08`, poses de référence 0, 24 et 77, soit 24 cas. Huit poses rendues par scène, donc les mêmes huit photos pour toutes les versions : le choix des photos ne joue pas. Ni moi ni les agents de recherche n'avons ouvert ces scènes ni leur code. Leur agent les extrait, les lit et les
+  note.
+- **Trois versions, fixées ici** : (1) t09 avec la lecture de sa publication, (2) la version actuelle, t13 avec la lecture entière en deux temps au décalage 0,5, (3) la version finale d'E068, au décalage que la règle de calage lui donne. Aucune autre.
+- **Note** : moyenne des ARI par cas, au pixel. Un cas homogène vaut 1 si K = 1, 0 sinon. On donne aussi le nombre de K exacts, le détail par scène et l'intervalle par tirage de scènes.
+- **Avant la note** : empreintes des vérités vérifiées contre `verdict2/empreintes.json`, poids figés et leurs sommes SHA-256 écrites ici.
+- **Trois issues, écrites avant la lecture de R2** : *avance* si l'intervalle à 95 % de l'écart entre la version finale et la version **actuelle**, par tirage de scènes, exclut zéro en faveur de la finale, *recul* s'il l'exclut dans l'autre sens, *égalité* sinon. Avec huit scènes, l'égalité est l'issue la plus probable.
+- **Portée** : ce sont des rendus de Cycles. Le verdict ne juge que la synthèse, pas les vraies photos, où la version finale est la plus faible. La version actuelle est lue à une seule taille, la finale avec des tuiles : une part de l'écart vient de la lecture (0,026 pour t13 sur le banc).
+- **Vérifié par leur agent le 2026-12-25** : empreintes des vérités 72 sur 72, aucun modèle ni géométrie de `w01` à `w08` dans l'entraînement. Rasters, lecture de t09 et de la version actuelle prêts, non notés.
+- **Poids figés** (SHA-256 des fichiers) : t09 `f1ed1c853fb6af05847645390b2bdf9f7a895cb89377760a6be8b6568ef61e91`, version actuelle `e3b3dbf25b1e54a816671c0d9cbb69d46dfbc0b61cd85f5fff3f242aea15f3a2`, version finale R1 `ae44c2ddcae7321acfb67cd57ef3dfa423e9dca5facdc8028cac99dfd6caa2b2` et R2 `938443e4ecdb047f84f5e95f5cd6d963b8ede374d14082b6f22287fbaaec525b`, décalage 1,0. Écrit avant la validation et le verdict.
+- **Résultat, noté une seule fois le 2026-12-25 vers 22:25 par leur agent** (`verdict2/note.json`, planche `figures/verdict2.png`). Empreintes des vérités 72 sur 72, empreintes des poids conformes. Les 24 cas de la finale ont été lus sur la machine louée, en 52 s, à partir des seuls rasters, effacés ensuite.
+
+  | | t09, publié | version actuelle | **version finale** |
+  |---|---|---|---|
+  | **ARI moyen, 24 cas** | 0,814 | 0,818 | **0,850** |
+  | **K exacts** | 7 | 10 | **15** |
+  | `w01` réveil, 6 matières | 0,810 | 0,802 | 0,809 |
+  | `w02` coffret, relief contre lisse, 2 matières | 0,822 | 0,840 | 0,859 |
+  | `w03` pupitre à grille fine, 5 matières | 0,841 | 0,828 | **0,944** |
+  | `w04` lanterne de bronze, une matière | 1,000 | 1,000 | 1,000 |
+  | `w05` panier de fil et boules, 3 matières | 0,917 | 0,926 | 0,978 |
+  | `w06` lampe de poche, 5 matières | 0,914 | 0,902 | 0,946 |
+  | `w07` jouet de six couleurs, une matière | 0,667 | 0,667 | 0,667 |
+  | `w08` pot à crayons, 4 matières | 0,538 | 0,582 | 0,595 |
+
+  | Écart | moyenne | intervalle à 95 %, tirage de scènes | issue |
+  |---|---|---|---|
+  | **finale - actuelle** (référence) | +0,031 | +0,010 à +0,059 | **avance** |
+  | finale - t09 | +0,036 | +0,013 à +0,061 | avance |
+  | actuelle - t09 | +0,005 | -0,006 à +0,018 | égalité |
+
+- **Conclusion : avance, au sens fixé d'avance, mais petite et fragile.** Six scènes montent, deux sont à égalité, aucune ne recule. Par cas, 15 montent, 6 sont égaux et 3 baissent. Le pire est `w01` à la pose 24 (-0,139), où la finale réunit quatre matières.
+- **Réserves** : avec huit scènes, un intervalle de Student calculé après coup va de -0,001 à +0,064. Sans `w03`, l'écart tombe à +0,019. La finale lit avec des tuiles et l'actuelle non, donc une part vient de la lecture. Échecs communs : `w07` coupé à tort à la pose 24, le dehors et le dedans du pot `w08`
+  réunis à la pose 0, les chiffres fins de `w01`.
+- **Le protocole a changé une fois, avant la note** : sa première version (commit `0d09687`, 09:28) disait qu'avec huit scènes un écart sous 0,05 ne voudrait rien dire. La règle des trois issues l'a remplacée à 13:54 (commit `338d9ce`), avant la lecture de R2. L'écart mesuré, 0,031, est sous ce premier seuil.
+- **Contrôle par un agent neuf** : les 72 notes et les K sont identiques avec son propre code. Test exact par changement de signe : p = 0,031 sur huit scènes, 0,0625 sans `w03`, qui porte 46 % du gain. Mêmes huit photos pour les trois versions, poids conformes, vérités conformes, ordre des heures correct (gel à 21:59, note à 22:25).
+- **Ce qu'on a le droit d'écrire** : sur huit scènes de synthèse neuves, réseaux et lecture en tuiles ensemble dépassent la version actuelle de 0,031 et trouvent plus souvent le bon nombre de matières. Cela ne vaut ni pour les vraies photos, ni pour les scènes réalistes de la validation.
+- **Ce lot ne peut plus juger une nouvelle version.**
+
+### E072. Moyenner des réseaux de même force
+
+- **Question** : E051 et E067 disent qu'un réseau plus faible dilue le meilleur. Qu'en est-il de réseaux de même architecture et de même force, qui ne se trompent pas sur les mêmes cas (L2, F1 et R1) ?
+- **Essai** : moyenne des log-cotes de L2, F1 et R1, lecture `cadres`, décalage choisi sur les 88 scènes. C'est une répétition générale de la version finale, qui moyennera R1, R2 et R3.
+- **Réfutée si** : la moyenne fait moins bien que le meilleur des trois de plus de 0,01 sur les 88 scènes **et** sur `dev2`, ou si S_synth (photos par reflets) reste sous la moyenne des trois notes (0,870).
+- **Résultat** (décalage de la règle : 1,0 : 0, 0,5, 1,0 et 1,5 donnent 0,640, 0,661, **0,670**, 0,655) :
+
+  | | L2 | F1 | R1 | moyenne |
+  |---|---|---|---|---|
+  | 88 scènes de contrôle | 0,651 | 0,667 | **0,681** | 0,670 |
+  | `dev2` | 0,915 | 0,910 | 0,917 | **0,921** |
+  | paires de récipients justes | 0,42 | 0,49 | 0,48 | **0,50** |
+  | S_synth, photos par reflets | **0,949** | 0,813 | 0,847 | 0,868 |
+  | S_synth sans bol | **0,937** | 0,898 | 0,894 | 0,922 |
+  | réalistes | **0,885** | 0,818 | 0,757 | 0,831 |
+  | bol | **0,987** | 0,560 | 0,705 | 0,703 |
+  | témoins | 1,000 | 0,962 | 1,000 | 1,000 |
+  | `moka` (t13 : 0,898) | **0,608** | 0,469 | 0,530 | **0,382** |
+  | `sneakers` (t13 : 0,413) | **0,294** | 0,131 | 0,103 | 0,081 |
+  | `lego` (t13 : 0,489) | **0,965** | 0,365 | 0,869 | 0,868 |
+
+- **Conclusion : réfutée, de 0,002** (0,868 pour 0,870 demandés), un écart qui ne veut rien dire : passer du décalage 1,0 à 0,5 déplace le bol de 0,703 à 0,843, soit 0,035 en S_synth. La moyenne est la meilleure ou la seconde sur les trois juges larges, et ordinaire sur le banc. Elle stabilise, elle
+  ne crée rien. La règle d'E068 ne change pas : elle dit de moyenner toutes les graines parce que c'est honnête, pas parce que c'est un gain.
+- **Sur les vraies photos** (à lire avec la réserve d'E073) : sur `moka_pot`, la moyenne fait moins bien que chacun de ses trois réseaux, avec quatre poses sur sept sous 0,5, contre aucune pour t13. Sur les trois vrais objets, par reflets : t13 0,600, L2 0,622, R1 0,501, moyenne 0,444.
+- **Voter les partitions au lieu de moyenner les log-cotes** (proposé au cycle 6, jeté par un critique) : 0,672 contre 0,670 sur les 88 scènes, 0,926 contre 0,921 sur `dev2`, même part de paires justes. Dans le bruit. La règle de la version finale ne change pas après avoir vu le banc.
+
+### E073. Un panneau de vraies photos, jugé à l'œil
+
+- **Consigne du propriétaire du projet, 2026-12-25 vers 16:33** : `moka_pot` lui semble mal annoté. Les rainures du couvercle sont peut-être une autre matière que le corps, c'est difficile à savoir. Les scores de `moka_pot` et de `sneakers` ne doivent donc pas servir à juger. Il faut regarder si les cartes
+  sont cohérentes.
+- **Ce que la mesure disait déjà** (cycle 3) : à la pose 60, les nervures sont 2,2 à 3 fois plus brillantes que le reste de l'aluminium, avec une base trois fois plus claire. Une finition usinée à côté d'une fonte brute donne cela.
+- **Ce que montrent les cartes** (`figures/vraies_photos_gpu.png`, photos par reflets, quatre poses) :
+  - **R2** isole les mêmes nervures, le bord du couvercle et l'anneau de jonction aux quatre poses, et garde poignée et bouton ensemble à trois poses sur quatre. C'est une carte cohérente, que l'annotation actuelle punit
+  - **R1** isole les nervures aux poses 0, 40 et 60, pas à la pose 20, et réunit la poignée et le corps aux poses 40 et 60
+  - **L2** colle le couvercle entier à la poignée aux poses 20 et 40. Aucune lecture de l'objet ne justifie cela
+  - **les trois** réunissent la poignée noire et le corps à la pose 60. C'est une vraie faute, que ni t13 ni la partition de surface ne font
+  - **t13** ne voit jamais les nervures et coupe parfois le bouton ou le haut de la poignée. C'est la version la plus proche de l'annotation
+  - la **partition de surface** de L2 est propre aux quatre poses, sans les nervures
+  - `sneakers` : aucune version ne retrouve les 15 matières. t13 coupe plus, les nouvelles réunissent le mesh, le cuir et la semelle avant
+- **Mesure sans aucune annotation** (`labo/accord.py`) : ARI entre les cartes de deux poses, sur les points de surface qu'elles voient toutes les deux, photos par reflets. K moyen entre parenthèses.
+
+  | | t13, E045 | M3 | L2 | F1 | R1 | R2 | t13 en surface | L2 en surface |
+  |---|---|---|---|---|---|---|---|---|
+  | `moka_pot`, 7 poses | **0,85** (3,7) | 0,49 (3,1) | 0,39 (3,1) | 0,48 (4,0) | 0,36 (3,0) | 0,20 (2,4) | **0,95** (4,0) | 0,86 (3,0) |
+  | `sneakers`, 7 poses | 0,53 (5,7) | pas lu | 0,23 (4,1) | pas lu | pas lu | pas lu | 0,76 (6,3) | 0,71 (4,1) |
+  | `lego`, 7 poses | 0,49 (5,9) | pas lu | 0,45 (5,0) | pas lu | pas lu | pas lu | 0,81 (6,0) | 0,61 (4,3) |
+  | `s07_bol`, 7 poses | 0,93 (2,0) | 1,00 (1,0, réuni) | 0,97 (2,0) | 0,49 (1,6) | 0,60 (1,7) | 1,00 (1,0, réuni) | 0,93 (2,0) | 0,99 (2,0) |
+
+  Quoi qu'on pense de l'annotation, les réseaux récents changent d'avis d'une vue à l'autre sur `moka_pot`, surtout sur la poignée, et t13 non. Les nervures de R2 sont stables, le reste de sa carte ne l'est pas. Un bon accord ne prouve rien seul : une erreur répétée l'obtient aussi.
+- **Règle, remplace celle fixée le même jour avant la lecture de R2** : aucun seuil sur ces deux scores. Le bilan montre les cartes et dit ce qui est cohérent, ce qui ne l'est pas. Les phrases du suivi qui s'appuient sur `moka_pot` ou `sneakers` seuls sont à lire avec cette réserve (E058, E062, E067, E072, S12).
+- **À faire par le groupe** : trancher les nervures sur l'objet lui-même, et corriger l'annotation s'il le faut (Q11 du socle).
+
+### E074. La même recette sans tuiles ni couches globales (question S12, écrite avant la lecture de R2)
+
+- **Constat** : T1 et T3, affinés sur du tracé mais sans tuiles ni couches globales, gardent `moka_pot` à 0,91 avec les photos par reflets. M3, L2, F1 et R1, qui en ont, tombent entre 0,47 et 0,66. T3 perdait le bol, mais il avait appris avec l'usine aux faces à l'envers.
+- **Hypothèse** : apprendre à trancher dans une tuile, sans voir l'objet, abîme le jugement sur les vraies photos. Un réseau qui ne lit que des objets entiers garderait `moka_pot`, et la loi réparée lui rendrait le bol.
+- **Bras** : Tl, la recette d'E068 à l'identique (départ t13, 14 000 pas, mêmes scènes figées, graine 41), avec zéro couche globale et des scènes lues seules, sans tuile. Lecture E045, comme T1 et T3, avec le décalage de la règle.
+- **Témoins** : R1 (mêmes scènes, même durée, même graine) et t13.
+- **Jugement** (revu le 2026-12-25 à 16:37, avant tout résultat, après E073) : à l'œil, sur les cartes de `moka_pot` aux sept poses. L'hypothèse est réfutée si Tl réunit encore la poignée et le corps à une pose, ou colle le couvercle à la poignée. Les scores sont donnés à titre indicatif.
+- **Le bras est utile si**, en plus, `dev2` atteint 0,86 et le bol 0,90 : ce serait la version à conseiller sur de vraies photos. Il n'entre ni dans la version finale d'E068, ni dans le verdict, dont les trois versions sont fixées.
+- **Ordre** : après V et avant R3. E056 (réseau spécialisé sur la géométrie) n'aura pas le temps de tourner avant le gel, ses 720 scènes sont rendues et gardées.
+- **Résultat de Tl** (décalage de la règle : **1,5**, avec 0,573, 0,611, 0,621, **0,627** sur les 88 scènes), notes 81 et 82 :
+
+  | | R1 (1,0) | V (1,0) | **Tl (1,5)** | Tl à 0,5, pour comprendre |
+  |---|---|---|---|---|
+  | tuiles et couches globales, scènes tracées | oui, oui | oui, non | **non, oui** | non, oui |
+  | 88 scènes de contrôle | **0,681** | 0,611 | 0,627 | 0,611 |
+  | `dev2` | 0,917 | 0,877 | **0,916** | 0,913 |
+  | paires de récipients justes | 0,48 | 0,36 | 0,45 (à 1,0) | 0,45 |
+  | S_synth, photos par reflets | 0,847 | 0,736 | 0,657 | 0,747 |
+  | bol, réalistes, banc | 0,705, 0,757, 0,925 | 0,282, 0,735, 0,927 | 0, 0,756, 0,872 | 0,275, 0,820, 0,893 |
+  | accord entre poses sur `moka_pot`, sans annotation (t13 : 0,85) | 0,36 | pas lu | **0,65** | **0,73** |
+  | score de `moka_pot`, à titre indicatif | 0,530 | 0,600 | 0,792 | 0,734 |
+
+- **Jugement à l'œil** (`figures/vraies_photos_sans_tuiles.png` : photo, annotation, t13, R1, Tl à 1,5, Tl à 0,5) : à 1,5, Tl tient la poignée et le bouton séparés du corps à six poses sur sept, contre quatre pour R1. À la pose 60, il réunit encore la poignée et le corps. À 0,5, il ne les réunit à aucune pose, et il isole les
+  nervures du couvercle comme une matière à part à cinq poses.
+- **Conclusion** : au décalage de la règle, une pose sur sept échoue, donc **l'hypothèse est réfutée au sens strict**. Mais l'essentiel de l'écart est là : sans tuiles ni couches globales, le réseau redevient bien plus stable sur la vraie photo. La question S12 a une réponse partielle. Le bras n'est pas la version à conseiller,
+  car il perd le bol (0 pour 0,90 demandés).
+- **Ce que Tl dit d'E068** : il fait 0,916 sur `dev2` **sans aucune tuile**, comme R1 (0,917) et loin de V (0,877). Le gain sur les objets neufs vient donc surtout des scènes tracées, pas des tuiles. Ce n'est qu'une graine, et Tl diffère aussi de V par l'absence de couches globales. Les tuiles et les couches globales,
+  elles, apportent sur les 88 scènes de contrôle (0,627 contre 0,681).
+
+### E075. Le 0,949 de L2 se reproduit-il ?
+
+- **Question** : L2 est le meilleur réseau sur le score principal, mais il n'a qu'une graine, et son parcours est fait de morceaux. La recette R, plus propre, ne le retrouve pas. Est-ce la recette de L2 qui compte, ou un tirage heureux ?
+- **Essai** (Lb) : le même parcours avec d'autres graines. 4 000 pas depuis t13 comme M3 (3e-4, 80 % de la première loi tracée, recoloration 0,25), puis 10 000 pas à 2e-4 : les 4 100 premiers avec la loi de L1, la suite avec celle de L2 (scènes réparées, paires de récipients, 12 % de scènes sans la
+  forme, aucune recoloration).
+- **Ce qui diffère malgré tout** : l'ancienne banque de décors est effacée, la nouvelle sert partout. La première loi compte 1 493 scènes au lieu de 1 609. Les scènes réparées sont figées à 612 au lieu de 346.
+- **Reproduit si** : bol à 0,90 avec les photos par reflets, `dev2` à 0,905, S_synth à 0,92, témoins entiers. Réfuté sinon.
+- **Budget** : 2 h 30 de GPU, fin prévue avant le gel de 23:00.
+- **Résultat de Lb** (décalage de la règle : **1,0**, avec 0,606, 0,662, **0,693**, 0,678 sur les 88 scènes) :
+
+  | | L2 (0,5) | Lb (1,0) |
+  |---|---|---|
+  | 88 scènes de contrôle | 0,651 | **0,693** |
+  | `dev2` | 0,915 | 0,917 |
+  | paires de récipients justes | 0,42 | 0,44 |
+  | S_synth, photos par reflets (note 79) | **0,949** | 0,772 (sans le bol 0,888) |
+  | bol, réalistes, banc, témoins | 0,987, 0,885, 0,926, 1,000 | 0,425, 0,755, 0,908, 1,000 |
+  | S_synth, photos habituelles (note 80) | 0,757 | 0,644 |
+
+- **Conclusion : réfutée.** Le bol (0,425 pour 0,90) et S_synth (0,772 pour 0,92) ne se reproduisent pas. Le 0,949 de L2 est un tirage heureux, choisi parmi plusieurs réseaux avec le banc sous les yeux. Sur les juges larges, au contraire, les cinq réseaux appris avec des scènes tracées et des tuiles se tiennent
+  tous : `dev2` de 0,910 à 0,923.
+- **Version finale**, par la règle du second amendement d'E068 : la moyenne de R1 et R2, lecture `cadres`, décalage 1,0. L'avance sur t13 n'est pas établie sur le score principal.
+
+### Commandes et commits de la mission GPU
+
+Depuis `methode-affinite-contexte/`, avec `MATERIALS_SEG_DATA` défini. `$S` est le dossier de travail de la machine de calcul. Chaque entraînement écrit ses options exactes en première ligne de `journal.jsonl`. Les options non citées gardent leur valeur par défaut. Commun à tous :
+`python -m labo.apprendre <sortie> --part_banque 0.6 --photo 0.7 --reserve 120`.
+
+| Entraînement | Commit du code | Options propres |
+|---|---|---|
+| T1, T3 (E047, E050) | `7d0121d`, `fe73f1a` | `--depart t13 --pas_total 3000 --lot 16 --lr 3e-4 --chauffe 300 --p_recolore 0.25 --traces $S/rasters --part_trace 0.7`. T3 : après l'ajout des récipients |
+| S1, témoin | `7d0121d` | les mêmes, sans `--traces`, `--part_trace 0` |
+| M3 (E048) | `fe73f1a` | `--depart t13 --globales 8 --pas_total 4000 --lot 12 --lr 3e-4 --chauffe 300 --p_recolore 0.25 --traces $S/rasters --part_trace 0.8 --plan 0.2,0.45,0.2,0.15 --graine 1` |
+| L1 puis L2 (E053, E062) | `1f936b6`, `0b7edd0` | `--depart M3 --globales 8 --pas_total 10000 --lot 12 --lr 2e-4 --chauffe 500 --p_recolore 0 --part_fine 0.2 --part_rejeu 0.15 --part_trace 0.6 --plan 0.2,0.45,0.2,0.15 --graine 11 --sobre`. Dès le pas 4 100 : `--traces rasters rasters2 rasters3 rasters4 --poids_traces 0.35,0.2,0.25,0.2 --p_aveugle 0.12` |
+| F1 (E064) | `ae31780` | `--depart L2 --pas_total 6000 --lr 2e-4 --chauffe 300 --graine 31 --poids_traces 0.3,0.2,0.3,0.2 --p_aveugle 0.12 --teinte --blanc 0.12 --physique 0.2`, le reste comme L2 |
+| R1, R2 (E068) | `0d09687` | `--depart t13 --globales 8 --pas_total 14000 --lot 12 --lr 3e-4 --chauffe 500 --p_recolore 0.25 --part_fine 0.2 --part_rejeu 0.15 --p_aveugle 0.12 --teinte --blanc 0.12 --sobre --part_trace 0.6 --poids_traces 0.35,0.25,0.25,0.15 --plan 0.2,0.45,0.2,0.15`, graines 41 et 42 |
+| V, témoin | `0363527` | les mêmes, sans `--traces`, `--part_trace 0`, graine 41 |
+| Lb (E075) | `0363527` | le parcours de M3, L1 et L2, graines 2 et 12 |
+
+| Étape | Commande |
+|---|---|
+| Banque de modèles | `python -m affinite_contexte.maillages telecharger $S/glb --n 3000 --graine 2`, puis `fabriquer` et `reunir` |
+| Scènes tracées | `python -m labo.trace.fabriquer $S/trace3 50000 51400 --glb $S/glb --exclus exclus.json`, puis `blender -b -P labo/trace/rendre.py -- $S/trace3 --gpu --echantillons 1024`, puis `python -m labo.trace.extraire $S/trace3 $S/rasters3 --effacer --dev cuda`. Paires de récipients : numéros 60000 à 60299, contrôle 96200 à 96319 |
+| Photos d'un objet | `python -m labo.refs $S/refs --lot s --rangs 0 --regle reflet` (ou `loin`) |
+| Lecture | `python -m labo.gpu <sortie> --vues_de $S/refs --poids a.pt,b.pt --lecture cadres --garder` (réseaux à cadres) ou `--lecture e045` (les autres) |
+| Surface | `python -m labo.surface <lecture> $S/refs <sortie>` |
+| Notes, sur le PC | `python -m labo.note <fiche> <dossier>@<décalage>`, `python -m labo.noter_lot2 dev2 <dossier>@<décalage>`, `python -m labo.accord noter ...` |
+
+Les 3 948 scènes tracées extraites sont sur un dépôt Hugging Face privé du projet (`Xelema/materials-segmentation-scenes-tracees`, 94 Go). `dev2-affinite` est sur le dépôt public de base, sans `d11`, dont la licence du modèle est à vérifier. Les 717 scènes extraites d'E056 n'ont pas pu y être ajoutées, la place
+privée est épuisée. Une vue par scène est gardée sur le PC de développement (`e047/e056_une_vue.tar.zst`, 8 Go). Le reste se refait en deux heures par `labo/trace/objet.py`.
+
+## Mission du 2026-12-26 : un simulateur fidèle, rapide et varié
+
+Cadre donné par le propriétaire du projet : une nuit de 8 à 12 h, une L40S d'OVHcloud, 40 € HT au plus. Branche `exp/E076-simulateur`. But final : entraîner un réseau qui segmente seul les matières
+d'un objet réel. Règle tranchée : un même matériau brut, poli, rayé, usé ou sale reste un matériau, même avec une limite nette. Bilan dans [`SIMULATEUR.md`](SIMULATEUR.md).
+
+### E076. Point de départ : quarante scènes jumelles, et les seuils
+
+- **Question** : de combien l'ancien simulateur s'écarte-t-il de Blender, là où cela compte pour le réseau ?
+- **Méthode** (`labo/sim2/jumelles.py`, `ancien.py`, `comparer.py`, `cartes.py`) : quarante scènes écrites dans un seul format, rendues par Blender 5.2.6 et rejouées par l'ancien simulateur, avec les mêmes pixels, les mêmes
+  cellules, les mêmes matières et une prise de vue parfaite. Huit creux, huit objets de métal, six à petites pièces, six tissus, six blancs proches, six chaussures scannées. Les matières suivent l'ancienne loi, la seule que
+  l'ancien simulateur connaisse. Deux vues de référence par scène, huit photos chacune.
+- **Lots** : 25 scènes de réglage et 15 de contrôle (3, 6 à 10, 16, 18, 25, 26, 31, 32, 35 à 37), tirées par le code avant tout rendu. **Écart au protocole** : une planche de vérification a montré l'image Blender de trois scènes de
+  contrôle (10, 18, 26), sans aucune mesure ni image du simulateur. Le modèle 3D de la scène 3 sert aussi à la scène 28, avec d'autres matières et d'autres caméras.
+- **Mesure** : distance quadratique moyenne entre les 125 canaux lus par le réseau aux mêmes cellules, chaque canal ramené à son écart-type, divisée par la distance médiane entre deux matières d'une même scène (142 paires, 1,003).
+  `biais` : la même distance après moyenne par blocs de 8 x 8 cellules, donc sans le grain du rendu. Référence : Blender à 4 096 échantillons. **Plancher** : Blender à 1 024 échantillons avec une autre graine, soit la chaîne d'E047.
+- **Résultat sur les 25 scènes de réglage** :
+
+  | | écart | biais | accord des cartes de t13 | accord des cartes de R1 et R2 |
+  |---|---|---|---|---|
+  | ancien simulateur | **1,434** | **0,842** | **0,618** | **0,723** |
+  | Blender, 1 024 échantillons, autre graine (plancher) | 0,872 | 0,254 | 0,828 | 0,822 |
+
+  Biais par famille, ancien puis plancher : métaux 1,22 et 0,18, petites pièces 0,91 et 0,48, creux 0,85 et 0,30, tissus 0,74 et 0,18, blancs 0,60 et 0,18, chaussures 0,57 et 0,20.
+- **Ce que cela dit** : l'ancien simulateur se trompe, sur le métal, de plus que la distance entre deux matières. Et deux rendus de Blender à 1 024 échantillons donnent déjà des cartes qui ne s'accordent qu'à 0,83 : une part de
+  l'instabilité du réseau vient du seul grain du rendu.
+- **Seuils figés le 2026-12-26 à 06:25, avant toute mesure du nouveau moteur** (seules trois images de scènes de réglage ont été regardées, pour vérifier que le traceur marche) :
+  1. **Fidélité** : sur les 15 scènes de contrôle, l'écart moyen **et** le biais moyen du nouveau moteur valent au plus la moitié de ceux de l'ancien, mesurés dans la même séance. Aucune scène de contrôle n'a un écart ou un biais
+     plus grand qu'avec l'ancien.
+  2. **Cartes** : accord moyen des deux réseaux d'au moins **0,80** sur les 15 scènes de contrôle. L'accord du plancher sur les mêmes scènes est donné à côté.
+  3. **Vitesse** : sur la même machine et les mêmes 40 scènes, quatre vues de référence chacune, au moins 5 fois plus de scènes par heure que la chaîne d'E047 (`rendre.py` à 1 024 échantillons puis `extraire.py`), machine saturée dans les
+     deux cas. Le temps d'une scène seule est donné aussi.
+  4. **Variété** : au moins 40 familles de textures ou d'états et 12 familles de scènes, regardées sur des planches tirées au hasard. Couverture du réel : pour chaque cellule de `rock`, des deux sphères et de `moka_pot`, distance à la cellule
+     de synthèse la plus proche dans l'espace des 125 canaux, avec autant de scènes et de cellules de l'ancienne et de la nouvelle loi. Réussi si la médiane baisse de 10 % et le neuvième décile de 20 %. `lego` et `sneakers` ne sont lus
+     qu'à la fin, sans rien régler dessus.
+  5. **Réponse** : dire où le nouveau moteur remplace Blender, et où non.
+
+- **Correction du 2026-12-26 à 07:00, avant toute mesure sur le contrôle** : les références de Blender étaient fausses sur deux scènes de réglage au moins (E077). Toutes les scènes ont été rendues à nouveau et le point de
+  départ mesuré à nouveau : écart 1,425 et biais 0,833 pour l'ancien simulateur, 0,774 et 0,174 pour le plancher, accords de 0,633 et 0,703 pour l'ancien, 0,915 et 0,850 pour le plancher. Les seuils n'ont pas changé.
+
+### E077. Blender gardait des lampes et des matières d'une scène à l'autre
+
+- **Constat** : deux rendus de la même scène, l'un à 1 024 échantillons et l'autre à 4 096, différaient de 25 % en énergie sur la scène 17, et de 27 et 36 % sur deux LED seulement de la scène 2. Ce n'est pas du grain.
+- **Preuve** : les mêmes scènes dans un Blender neuf donnent raison à l'un des deux rendus et tort à l'autre. En cause, `use_persistent_data` dans `labo/trace/rendre.py` : quand un même processus enchaîne des scènes, Cycles garde parfois une
+  lampe ou une matière de la précédente.
+- **Correction** : la scène reste en mémoire entre ses poses, puis elle est oubliée à la dernière. Les 40 scènes refaites ne montrent plus d'écart de ce genre (plancher de 0,254 à 0,174).
+- **Conséquence à ne pas oublier** : les 3 948 scènes tracées d'E047 à E068 viennent de cet enchaînement. Une part inconnue a des LED ou des matières fausses, avec des étiquettes justes. R1, R2, L2 et Tl ont appris dessus. Le nombre de scènes
+  touchées n'est pas mesuré, les images ayant été effacées.
+
+### E078. Un traceur aux seuls points utiles
+
+- **Constat** : Cycles tire une seule LED à chaque rebond. Avec 30 LED, 1 024 échantillons ne font que 34 mesures par LED. Et l'extraction ne lit qu'une petite partie des huit images.
+- **Hypothèse** : un traceur qui ne suit que les pixels et les cellules lus, et qui éclaire chaque point touché par **toutes** les LED, donne la même physique pour une fraction du temps.
+- **Approches comparées, en petit** :
+
+  | Approche | Essai | Résultat | Verdict |
+  |---|---|---|---|
+  | Garder Blender, accélérer l'extraction | 6 scènes à 1 024, 256 et 64 échantillons | 3,7, 1,9 et 1,8 s de GPU par scène : le reste est un coût fixe (préparation, écriture de 36 couches) | 3 fois plus vite au mieux, avec quatre fois plus de variance. Insuffisant |
+  | Correction apprise sur l'ancien simulateur (`approches.py`) | un réseau corrige les canaux, validé sur des scènes qu'il n'a pas vues | biais de 0,833 à 0,805, et 9 scènes sur 25 empirent | réfutée |
+  | Tracer deux couleurs, déduire les autres | diffus noir et clair, puis combinaison | 0,6 à 6 % d'erreur, les pires cas étant les creux blancs | marche, utile pour recolorer des scènes gardées. Ne corrige pas le moteur |
+  | **Traceur aux points utiles** (`traceur.py`) | OptiX par Mitsuba 3 et Dr.Jit, matières de Cycles réécrites | voir plus bas | **retenue** |
+
+- **Méthode** : GGX, diffus EON, vernis, sheen, poids des couches par les tables d'albédo de Cycles 5.2, marche aléatoire sous la surface, tuiles de relief et d'état, mêmes règles de rebond. `mesurer.py` refait l'extraction des vraies photos sur
+  GPU : mêmes cellules, points à 0,0003 mm près, drapeaux d'ombre identiques à 99,3 % au moins sur 13 scènes.
+- **Ce qui manquait à la première version, trouvé sur les scènes de réglage** : le vernis suivait le relief qu'il couvre, un passage sous la surface comptait comme un rebond, le filtre des reflets indirects oubliait le vernis.
+- **Résultat sur les 15 scènes de contrôle**, lues à 128 échantillons, moteur figé au commit `8f47985` :
+
+  | | écart | biais | accord t13 | accord R1 et R2 |
+  |---|---|---|---|---|
+  | ancien simulateur | 1,323 | 0,666 | 0,752 | 0,789 |
+  | **nouveau** | **0,692** | **0,155** | **0,903** | **0,889** |
+  | Blender, 1 024 échantillons, autre graine | 0,772 | 0,179 | 0,871 | 0,907 |
+
+  Aucune des 15 scènes n'a un écart ou un biais plus grand qu'avant.
+- **Jugement sur cette première lecture** : le biais est divisé par 4,3, l'accord moyen vaut 0,896 pour 0,80 demandés. **L'écart brut est divisé par 1,91 et non par 2.** Il contient le grain de la référence de Blender et le nôtre.
+- **Lectures suivantes, moteur livré (commit `5957259`)**, sur les mêmes 15 scènes. Le moteur n'a pas été réglé sur elles entre les lectures, mais le contrôle a donc été lu plusieurs fois, et le réglage à 256 échantillons n'a été essayé sur lui qu'après l'échec à 128 :
+
+  | | échantillons | écart | biais | écart de l'ancien, divisé par |
+  |---|---|---|---|---|
+  | ancien simulateur | | 1,323 | 0,666 | |
+  | **nouveau, réglage exact de la production** | 64 et 48, triplés sur le métal, écrêtage de 300 | **0,708** | **0,163** | **1,87** |
+  | nouveau, écrêtage de Blender | 128 | 0,676 | 0,153 | 1,96 |
+  | nouveau, écrêtage de Blender | 256 | 0,633 | 0,140 | 2,09 |
+  | Blender, chaîne d'E047, autre graine | 1 024 | 0,772 | 0,179 | 1,71 |
+
+  Accord des cartes au réglage de la production : **0,891 pour t13, 0,888 pour R1 et R2, soit 0,889 en moyenne**, exactement celui d'un second rendu de Blender (0,871 et 0,907). L'ancien simulateur : 0,752 et 0,789. Aucune scène n'est moins bonne qu'avec l'ancien, à aucun réglage.
+- **Jugement final** : la première clause demandait l'écart **et** le biais divisés par deux. Le biais l'est largement (4,1 fois). L'écart ne l'est qu'à 256 échantillons, où la vitesse n'est plus cinq fois celle de Blender (E082). **Au réglage de la production, l'objectif 1 est donc manqué, à 1,87.**
+- **Face à un second rendu de Blender** : le nouveau moteur est plus près de la référence en moyenne et sur 30 scènes sur 40. Il fait un peu moins bien sur 3 scènes de contrôle sur 15 et 7 de réglage sur 25, dont trois des cinq métaux du réglage.
+- **Par famille, l'accord peut baisser** : 0,76 contre 0,92 avec l'ancien pour t13 sur les trois creux du contrôle. Partout ailleurs il monte ou ne bouge pas. Trois scènes par famille, donc un chiffre bruité.
+- **Un écart voulu avec Blender** : Blender borne les reflets indirects très forts, ce qui efface jusqu'à 40 % du métal qui se reflète dans du métal (E081). La production ne le fait pas. Les scènes tracées par Blender avaient ce défaut.
+- **Contre-épreuve sur la nouvelle loi** (`vers_blender.py`) : douze scènes neuves de l'usine, avec leurs textures, leurs états et leurs vernis, tracées puis rendues par Blender à 1 024 échantillons. Énergie de 0,992 à 1,008 fois celle de Blender, écart de l'image toutes LED de 1 à 9 %.
+
+### E079. Le moteur face à de vraies photos
+
+- **Question** : la physique vaut-elle hors de Blender ?
+- **Méthode** (`labo/sim2/reel.py`) : géométrie, caméras et LED de MARTINE. On règle quelques nombres par zone (niveau et couleur du reflet, rugosité, second lobe, part diffuse, albédo du support) sur trois ou quatre poses et une LED sur deux. On
+  juge sur d'autres poses et les autres LED. L'ancien simulateur est jugé avec ce réglage, puis avec un réglage fait pour lui, en lumière directe seule. On garde ici le meilleur des deux.
+- **Erreur relative médiane sur les poses et les LED de jugement** :
+
+  | | nouveau | ancien |
+  |---|---|---|
+  | sphère mate (3 poses) | 0,031 à 0,039 | 0,031 à 0,046 |
+  | sphère brillante, un plastique jaune lisse (3 poses) | 0,034 à 0,042 | 0,034 à 0,038 |
+  | `rock` (3 poses, couleur propre à chaque point) | **0,033 à 0,058** | 0,059 à 0,096 |
+  | `moka_pot` (4 poses, 19 zones de l'annotation version 2) | **0,200 à 0,221** | 0,368 à 0,438 |
+
+  Pour `rock`, la couleur de chaque cellule est lue sur la photo jugée elle-même, avec la moitié des LED. L'ancien simulateur a le même avantage.
+- **Dans les canaux que lit le réseau**, la même comparaison est bien moins flatteuse (écart et biais d'E076, moyenne sur les poses de jugement) :
+
+  | | écart, nouveau et ancien | biais, nouveau et ancien |
+  |---|---|---|
+  | sphère mate | 1,06 et 1,07 | 0,81 et 0,82 |
+  | sphère brillante | 1,33 et 1,37 | 0,81 et 0,84 |
+  | `rock` | **0,84** et 1,20 | **0,39** et 0,54 |
+  | `moka_pot` | 1,66 et 1,78 | 0,92 et 1,02 |
+
+  Contre Blender, le biais n'est que de 0,16. Une réplique d'un vrai objet reste donc loin de sa photo, même pour une boule mate à 3 % près en intensité : ces canaux amplifient de petites erreurs, surtout le profil du reflet à grand angle (canaux 53 à 55 et 79 à 85, la moitié du biais sur les boules).
+  Capteur, calibration des LED et matière s'y mêlent, et aucune réplique ne peut les suivre une par une. C'est aux défauts de prise de vue tirés au hasard de les couvrir (E083).
+- **Conclusion** : à égalité sur une boule, comme prévu, puisqu'une boule ne s'éclaire pas elle-même. En intensité, près de deux fois moins d'erreur dès que l'objet a du relief ou se reflète sur lui-même. Dans les canaux du réseau, 30 % de mieux sur `rock`, 7 à 10 % sur `moka_pot`. Le support de `moka_pot` compte beaucoup : sans lui, le coût passe
+  de 0,32 à 0,43.
+- **Ce qui manque encore à notre cafetière** : les coulures et les taches de la fonte. Chaque panneau y est uniforme. Les états de l'usine (E080) servent à cela.
+- **Vu sur les vraies photos et ajouté à l'usine** : chaque LED a sa teinte, l'une d'elles est franchement jaune.
+
+### E080. L'usine à scènes
+
+- **But** : des scènes très variées, une vérité exacte, et jamais deux vérités opposées pour la même mesure.
+- **Textures** (`textures.py`, `reliefs.py`) : 476 textures réelles sous licence CC0, d'ambientCG et de Poly Haven, en 105 familles (428 en 101 familles avant E083), mises à l'échelle en millimètres. 77 familles de reliefs et 28 d'états fabriquées par le calcul. Toutes regardées sur une planche (`figures/sim2_familles.jpg`). À 0,3 mm par pixel, 82 des 105 laissent une trace nette dans l'image (pente vue de 0,05, ou brillance de 0,1). Les 23 autres sont locales, comme les rayures fines, ou presque lisses par nature, comme le nubuck. 500 imprimés tirés
+  des images de modèles libres : que de la couleur, jamais une frontière.
+- **Chaussures** (`chaussures.py`) : 162 scans de Google Scanned Objects (CC BY 4.0) découpés en pièces, ou couverts de panneaux de cordonnerie tracés sans regarder la couleur, ou formes entièrement inventées. Piqûres, oeillets, perforations et lacets. 34
+  matières de chaussure posées selon le rôle de la pièce.
+- **Autres objets** : 3 000 modèles d'Objaverse sous licence CC BY ou CC0, formes simples, récipients jumeaux, natures mortes, plaques d'échantillons. **16 familles de scènes**, dont trois de chaussures (26 % des scènes).
+- **Frontières** : les triangles sont coupés le long de la limite, sans escalier.
+- **Prises de vue** : de 4 à 32 vues, 14 à 40 LED, dispositif tiré au hasard. Gain et teinte par LED, bruit, flou, voile, recalage, LED mal placées, maillage déformé ou arrondi, normales grenues comme celles d'un scan, images manquantes.
+- **Règle de vérité** (`matieres.py`, contrôlée par `tests/test_usine.py`) : une matière est une substance. Un métal, un bois, un cuir, une pierre ou une céramique garde son étiquette sous tous ses polis, même avec une limite nette. Deux substances ne
+  cohabitent que si leur reflet ou leur trame diffère plus que ce qu'un état peut changer.
+
+### E081. Trois critiques neufs, et ce qu'ils ont changé
+
+Chacun a travaillé 35 minutes sur le code et la machine, sans voir l'avis des autres.
+
+- **Règle de vérité** : bois brut et bois ciré comptaient pour deux matières (12 % des scènes hors chaussures), contre la consigne. Le seuil entre deux plastiques séparait des mesures que rien ne distingue. Les états des non-métaux ne changeaient presque
+  rien aux canaux. Un métal n'avait jamais deux reliefs. Huit constats, huit corrections.
+- **Moteur** : aucun bogue qui fausse une scène. Mais le grain du rendu dépassait celui du capteur sur le métal et les translucides, donc le réseau aurait pu apprendre « ça grésille, c'est du métal » : trois fois plus d'échantillons y sont tracés, et un
+  décalage mal posé est réparé. Les normales données avaient des facettes, un vrai scan a du grain. L'écrêtage copié de Blender effaçait jusqu'à 40 % du métal qui se reflète dans le métal.
+- **Variété** : trop peu d'objets d'une seule matière, 300 modèles faisaient 63 % des tirages, trop de vues plongeantes, aucun imprimé fin, métaux trop colorés. Corrigés.
+- **Relevé et pas fait** : aucun objet transparent (un essai sans réfraction existe), ni écorce, ni terre, ni feuille. Le verre fin, l'écorce et la terre ont été ajoutés après (E083). Le verre épais, qui dévie la lumière, et les feuilles manquent toujours.
+- **Quatrième critique, sur ce bilan, après la production** (quinze points, presque tous suivis) :
+  - une vérité fausse : depuis E083, deux morceaux du même métal pouvaient recevoir deux étiquettes si l'un renvoyait 2,2 fois plus que l'autre. C'est le cas d'une scène du lot témoin sur 1 000 (1547, deux aciers), et ce serait celui de `moka_pot`, dont les nervures renvoient 0,98 et le corps 0,38. **Corrigé au commit `4e31054`** :
+    seule la teinte sépare deux métaux, le niveau change maintenant d'une finition à l'autre d'un même métal, et l'usine refuse toute scène à deux matières indiscernables
+  - la fidélité était lue avec d'autres réglages que ceux de la production. Relue avec les vrais (E078)
+  - les écarts au réel dans les canaux du réseau n'étaient écrits nulle part (E079), et l'analyse de rang d'E083 était trop flatteuse
+- **Contrôle de la version corrigée** : 200 scènes neuves (2000 à 2199), aucune refusée par la règle, deux perdues faute de mémoire car la carte servait aussi à un entraînement. Vingt scènes refaites depuis leur recette, vingt identiques. **Le lot témoin et les réseaux d'E084 datent d'avant cette correction** (commit `5957259`).
+- **À valider par le propriétaire** : la consigne « brut, poli, rayé, usé ou sale reste un matériau » est appliquée telle quelle aux métaux, bois, cuirs, pierres et céramiques. Deux plastiques, deux caoutchoucs ou deux tissus de brillance ou de trame nettement différentes comptent, eux, pour deux matières, comme dans `PROJET.md` (P1). C'est le
+  cas de 199 scènes du lot sur 727 à plusieurs matières.
+
+### E082. Vitesse, stockage et reproduction
+
+- **Question** : la chaîne entière est-elle cinq fois plus rapide, et une scène se refait-elle depuis sa recette ?
+- **Vitesse**, sur la même L40S et les mêmes 40 scènes jumelles, quatre vues de référence chacune, mesures comprises :
+
+  | Chaîne | Scènes par heure | Rapport |
+  |---|---|---|
+  | Blender à 1 024 échantillons, puis extraction sur quinze cœurs (E047) | 506 | 1 |
+  | nouveau, 64 échantillons, un processus | 3 107 | 6,1 |
+  | nouveau, 64 échantillons, deux processus | 3 350 | **6,6** |
+  | nouveau, 128 échantillons, un ou deux processus | 1 570 à 1 650 | 3,1 à 3,3 |
+  | nouveau, 256 échantillons, un processus | 923 | 1,8 |
+
+  Une scène seule prend 1,2 s, contre 5,6 s de rendu puis 12,3 s d'extraction. Le métal et les translucides reçoivent trois fois plus d'échantillons que le nombre annoncé.
+- **Production réelle** : le lot témoin de 1 000 scènes (4 à 32 vues, quatre références) a pris 20 min 38 s, soit **2 900 scènes par heure**, sans un seul échec, donc 5,7 fois la chaîne Blender. Les scènes y ont jusqu'à 32 vues, contre huit pour les jumelles. Les cœurs suivent : le GPU n'attend que 1 à 2 % du temps. Pour 30 000 scènes, compter 10,3 heures d'une L40S.
+- **Goulots corrigés en route** : un noyau recompilé à chaque scène, puis des bibliothèques de calcul qui ouvraient quinze fils par ouvrier. `OMP_NUM_THREADS=1` est nécessaire.
+- **Reproduction** : 20 scènes tirées au hasard et refaites depuis leur seule recette (`refaire.py`). **20 sur 20 ont les mêmes étiquettes, le même masque et les mêmes points.** Les canaux, eux, ne sont pas identiques au bit : la moitié des scènes ont un plus grand écart sous 0,02, les autres jusqu'à 7 sur quelques
+  cellules isolées (moins de 130 sur 60 000 dans les deux scènes regardées de près) où un seuil bascule, car l'ordre des additions change sur un GPU. Un premier essai sans `OMP_NUM_THREADS=1` n'en donnait que 19 sur 20 : une scène avait des points déplacés d'un arrondi.
+- **Taille d'une scène**, par vue de référence :
+
+  | Forme | Taille | Ce qu'on peut encore changer |
+  |---|---|---|
+  | recette (graine, famille, commit) | 0,8 Ko par scène | tout |
+  | mesures avant descripteurs (`brut`) | 19 Mo | descripteurs, choix des photos, réseau |
+  | lecture d'entraînement (`rasters`) | 10,5 Mo, 6,6 Mo compressée | réseau seulement |
+
+  30 000 scènes à deux références feraient 390 Go de lectures compressées. **Conseil : garder les recettes, 25 Mo, et refaire les scènes.**
+- **Vulcan** : `cluster/simulateur_vulcan.sbatch` et `VULCAN.md`. Jamais essayé là-bas.
+
+### E083. Les vraies mesures sont-elles mieux couvertes ?
+
+- **Critère figé en E076** : distance de chaque vraie cellule à la cellule de synthèse la plus proche, médiane en baisse de 10 % et neuvième décile de 20 %.
+- **Lectures d'avant** : deux versions de la loi ont été mesurées sur les mêmes objets avant celle-ci (`couverture1.json`, `couverture2.json`), avec 0 à 12 % de gain en médiane. Seuls `lego` et `sneakers` n'ont servi à rien.
+- **Une correction de la loi avant la mesure finale** : les réglages d'E079 ont montré deux lobes par matière, des métaux ternes, une erreur de blanc vers le bleu, une LED jaune. La loi en tirait trop peu. Ajoutés avec le verre fin, les écorces et les terres (commit `9451d34`).
+- **Résultat**, 420 scènes et 168 000 cellules de chaque loi, trois tirages :
+
+  | | ancienne loi, médiane et neuvième décile | nouvelle loi | gain | part couverte |
+  |---|---|---|---|---|
+  | `moka_pot` | 1,267 et 1,770 | 1,200 et 1,734 | 5 % et 2 % | 0,32 à 0,37 |
+  | `rock` | 0,622 et 0,839 | 0,569 et 0,764 | 9 % et 9 % | 0,46 à 0,60 |
+  | sphère mate | 0,658 et 0,980 | 0,576 et 0,865 | 12 % et 12 % | 0,35 à 0,47 |
+  | sphère brillante | 0,747 et 1,359 | 0,717 et 1,262 | 4 % et 7 % | 0,33 à 0,37 |
+
+- **Jugement : manqué.** Les quatre objets sont mieux couverts, mais d'environ 7 % et non de 10 et 20 %. Une loi plus étendue (0,82 contre 0,65 entre voisins) met aussi moins de cellules à chaque endroit, à nombre égal, donc la mesure la pénalise. Cela n'excuse pas l'échec : le seuil était figé.
+- **`lego` et `sneakers`, lus une seule fois, la loi et les réseaux déjà figés** : même tableau. `lego` 0,838 à 0,791 en médiane et 1,686 à 1,602 au neuvième décile, `sneakers` 1,220 à 1,140 et 1,693 à 1,608. Soit 5 à 7 % de mieux.
+- **Analyse faite après coup, qui ne change pas le jugement** : un objet réel est-il plus loin de la loi que ne l'est une scène de la loi elle-même, laissée de côté ? On donne le rang de sa distance médiane parmi 200 scènes de la même loi (0 % au centre, 100 % en dehors) :
+
+  | | `rock` | sphère mate | sphère brillante | `lego` | `moka_pot` | `sneakers` |
+  |---|---|---|---|---|---|---|
+  | ancienne loi | 45 % | 48 % | 57 % | 71 % | 95 % | 98 % |
+  | nouvelle loi | **17 %** | **19 %** | **38 %** | **64 %** | **90 %** | **93 %** |
+
+  Les six objets réels sont donc à l'intérieur de la nouvelle loi. `moka_pot` et `sneakers` restent au bord : une scène sur dix environ y est aussi excentrée. **À lire avec prudence** : la nouvelle loi est plus étalée, ce qui fait baisser le rang à lui seul. Une partie du gain vient de là, et non d'un vrai rapprochement.
+- **Ce qui éloigne encore le réel**, groupe de canaux par groupe : la teinte du reflet pour `moka_pot`, `lego` et la sphère brillante (deux à quatre fois l'écart habituel). Pour `sneakers`, la lumière renvoyée aux grands angles et par les creux, sur des tissus blancs. Ce dernier constat n'a
+  servi à rien régler.
+
+- **Variété de la loi** (lot témoin) : 16 familles de scènes, 72 matières de 13 substances, 104 familles de reliefs et d'états fabriqués et 344 vraies textures présentes, 686 modèles 3D, 1 à 11 matières par scène dont 26 % d'objets d'une seule, 4 à 32 vues, 14 à 40 LED. Planches au hasard
+  regardées : `figures/sim2_hasard.jpg`.
+
+### E084. Que vaut un réseau nourri par le nouveau simulateur ?
+
+**Protocole écrit le 2026-12-26 à 09:05, avant le début des deux entraînements.**
+
+- **Question** : l'ancien et le nouveau simulateur, sans aucune scène de Blender, donnent-ils des réseaux de même valeur sur `dev2` ?
+- **Bras** :
+
+  | Réseau | Scènes | Pas |
+  |---|---|---|
+  | V (E068, déjà entraîné) | ancien simulateur seul, tirées à la volée, donc jamais deux fois la même | 14 000 |
+  | **N** | les 1 000 scènes du lot témoin du nouveau simulateur, et rien d'autre | 18 500, soit 2 h 30 |
+  | R1, R2 (E068, déjà entraînés) | 60 % de scènes tracées par Blender, 40 % d'ancien simulateur | 14 000 |
+  | **M** | la recette de R1, où les 1 000 scènes du lot témoin prennent la place de celles de Blender | 15 000 |
+
+  Départ de t13, huit couches globales, taux de 3e-4, lots de 12 cadres, mêmes permutations de couleur. Une graine par bras (41).
+- **Durée** : 2 h 30 au moins par entraînement, consigne de la mission. Un pas de N coûte moins cher qu'un pas de V, d'où 4 500 pas de plus : changé trois minutes après le départ de N, qui a été relancé, sans avoir rien lu. C'est un avantage possible
+  pour N, sans doute petit (allonger un entraînement n'a rien donné jusqu'ici, voir u04 et E026).
+- **Handicap connu de N** : 1 000 scènes relues environ 55 fois chacune, contre des scènes toujours neuves pour V, et 3 948 scènes tracées pour R1 et R2.
+- **Lecture** : `dev2`, 12 objets, huit poses chacun, toutes les photos de la pose et de ses voisines, décalage choisi une fois par réseau sur les 120 scènes de contrôle de la nouvelle loi. La note au décalage 1,0 est donnée à côté pour tous, car
+  cette règle avantage peut-être les réseaux du nouveau simulateur. Vraies photos (`moka_pot`, `rock`, deux sphères) regardées, et comptées seulement par le nombre de matières sur les trois objets d'une seule matière.
+- **Le nouveau simulateur aide si** N dépasse V de 0,02 sur `dev2`, et garde un écart positif sans la théière `d02`, qui portait à elle seule les gains d'E068.
+- **Il remplace Blender à l'entraînement si** M ne fait pas moins que la moyenne des notes de R1 et de R2 moins 0,02.
+- **Réserve écrite d'avance** : deux graines d'une même recette s'écartent d'environ 0,006 sur `dev2` et bien plus sur un objet donné. Avec une seule graine et 12 objets, un écart de moins de 0,03 ne prouve rien.
+
+**Résultat de N, 2026-12-26 à 12:36** (décalage de la règle : 0 pour N, 1,5 pour les autres. ARI moyen par objet, 96 poses, part de lectures au bon nombre de matières).
+
+  | | t13 | V | R1 | R2 | R1 et R2 | **N** |
+  |---|---|---|---|---|---|---|
+  | `dev2`, décalage de la règle | 0,822 | 0,857 | 0,890 | 0,898 | 0,902 | **0,911** |
+  | `dev2`, décalage de 1,0 pour tous | 0,785 | 0,843 | 0,904 | 0,899 | 0,910 | **0,911** |
+  | nombre de matières juste | 0,49 | 0,39 | 0,48 | 0,46 | 0,49 | 0,50 (0,60 à 0,64 aux trois autres décalages) |
+  | 95 lectures de contrôle de la nouvelle loi | 0,708 | 0,713 | 0,750 | | 0,752 | **0,808** |
+
+- **Le critère est rempli** : N dépasse V de 0,054 (de +0,012 à +0,106 par tirage d'objets), et de 0,036 sans la théière `d02`. Huit objets gagnent, un perd.
+- **Sans une seule scène de Blender, N fait au moins aussi bien que R1 et R2**, qui en ont vu 3 948. L'avance de 0,009 à 0,021 sur eux est dans le bruit.
+- **Le décalage ne compte presque plus** pour N (0,911, 0,911, 0,911, 0,920). Il tranche plus nettement que les autres.
+- **Réserves** : une seule graine, 32 % de pas de plus que V, et 0,018 seulement de mieux que V sans `d02` ni `d12`. `d12` a une vérité écrite avant la règle des finitions.
+- **Vraies photos, regardées** (`figures/sim2_vrais.jpg`), chaque réseau à son décalage. `sneakers` et `lego` sont lus une seule fois, sans que rien n'ait été réglé dessus :
+  - **`sneakers`** : t13, V et R1 n'y voient presque qu'une matière. **N sépare la toile, les renforts autour des lacets, la bande lisse de la languette, la semelle et la doublure noire** aux quatre poses regardées. Les limites suivent les pièces, pas les couleurs. Les lacets eux-mêmes restent avec la toile qu'ils recouvrent. Il en trouve 7,4 en moyenne, l'annotation en compte 16. C'est la première fois qu'un de nos réseaux
+    découpe la chaussure
+  - **`lego`** : N garde toutes les briques opaques ensemble et isole les vitres transparentes, avec moins d'erreurs que t13 et V
+  - **`moka_pot`** : N sépare la poignée et le bouton à six poses sur sept, V et R1 à deux. Mais il coupe l'aluminium en deux ou trois finitions (nervures, corps rugueux, couvercle), et range le couvercle sombre avec le plastique noir à trois poses (0, 50, 60). t13 reste le plus propre sur cet objet
+  - **`rock` et les sphères** : 15 lectures d'une seule matière sur 15 pour t13, V et R1. N en coupe deux, une par sphère, au décalage 0, et aucune à 1,5
+- **Accord entre poses, sans annotation** (`labo/accord.py`, 7 poses, K moyen entre parenthèses) :
+
+  | | t13 | V | R1 | R2 | N à 0 | N à 1,5 |
+  |---|---|---|---|---|---|---|
+  | `moka_pot` | **0,83** (3,0) | 0,30 (2,3) | 0,24 (2,4) | 0,46 (2,0) | 0,35 (5,0) | 0,31 (3,1) |
+  | `lego` | 0,50 (2,9) | 0,53 (3,4) | 0,81 (2,6) | 0,44 (2,1) | 0,73 (3,1) | **0,83** (2,0) |
+  | `sneakers` | 0,19 (2,9) | 0,56 (2,0) | 0,31 (2,6) | 0,28 (2,3) | 0,34 (7,4) | 0,20 (2,6) |
+
+  N voit bien plus de choses sur `sneakers`, mais ses cartes changent encore beaucoup d'une pose à l'autre.
+
+**Changement de plan, écrit le 2026-12-26 à 12:39, avant toute lecture de M.** M a été arrêté après deux minutes. N, sans aucune scène de Blender ni de l'ancien simulateur, répond déjà à la question posée par M, et plus durement. Le temps va à une question plus utile :
+
+- **Question** : le résultat tient-il avec une autre graine, un autre lot, et la règle des métaux corrigée (E081) ?
+- **Bras N2** : la même recette que N, graine 42, sur un lot refait de 1 000 scènes de la version corrigée (graines 2000 à 2999, commit `4e31054`). Trois choses changent donc à la fois. Un écart entre N et N2 ne dira pas laquelle.
+- **Le gain est confirmé si** N2 dépasse aussi V de 0,02 sur `dev2`, avec un écart positif sans `d02`.
+- **Hypothèse sur `moka_pot`** : un même aluminium brillant ici et sombre là existe maintenant dans les scènes. N2 devrait ranger moins de panneaux avec le plastique noir. Jugé à l'œil sur les sept poses, sans score.
+
+**Résultat de N2, 2026-12-26 à 15:26** (décalage de la règle : 1,0). Même tableau, même lecture.
+
+  | | V | R1 | R1 et R2 | N | **N2** | N et N2 ensemble |
+  |---|---|---|---|---|---|---|
+  | `dev2`, décalage de la règle | 0,857 | 0,890 | 0,902 | 0,911 | **0,874** | 0,915 |
+  | `dev2`, décalage de 1,5 pour tous | 0,857 | 0,890 | 0,902 | 0,920 | **0,900** | 0,926 |
+  | `dev2` sans la théière `d02`, décalage de la règle | 0,878 | 0,880 | 0,893 | 0,915 | **0,908** | 0,930 |
+  | nombre de matières juste | 0,39 | 0,48 | 0,49 | 0,50 | **0,57** | 0,45 |
+  | 95 lectures de contrôle | 0,713 | 0,750 | 0,752 | 0,808 | **0,797** | 0,837 |
+
+- **Le gain n'est pas confirmé au sens du critère** : N2 dépasse V de 0,017 pour 0,02 demandés (de -0,022 à +0,061). L'écart sans `d02` est positif (0,029). Toute la différence entre N et N2 vient de cette théière, que N2 réunit à quatre poses sur huit et N à une. Sur les onze autres objets, les deux graines sont à 0,007 l'une de l'autre.
+- **Ce qu'on peut dire** : sans une image de Blender, les deux graines valent au moins V et, sans la théière, au moins R1 et R2. **Le nouveau simulateur remplace donc Blender à l'entraînement, sans qu'un avantage sur Blender soit établi.**
+- **L'hypothèse sur `moka_pot` est confirmée à l'œil** (sept poses). Avec la règle corrigée, N2 ne coupe plus l'aluminium en finitions à six poses sur sept, et ne range presque plus de panneaux avec le plastique noir (un peu à la pose 30). La poignée est séparée à cinq poses, réunie au corps aux poses 10 et 60. La graine change aussi, donc la cause n'est
+  pas prouvée.
+- **`sneakers`** : N2 découpe aux poses 0, 20, 30, 40 et 60, moins finement que N (4 matières en moyenne contre 7,4), et presque pas aux poses 10 et 50.
+- **La moyenne de N et N2**, lue après coup et sans critère, donne la meilleure note sur `dev2` et sur les scènes de contrôle, et les 26 lectures de contrôle à une seule matière justes. Sur les vraies photos, elle laisse `rock` et les sphères entiers (15 sur 15), découpe `sneakers` aux sept poses (8 matières), et sépare
+  la poignée de `moka_pot` à six poses sur sept, avec un liseré sur les nervures. Accord entre poses : `moka_pot` 0,58 (t13 0,83), `sneakers` 0,41, `lego` 0,66. À la pose 60, elle coupe encore `lego` en plaques, à tort.
+- **Conclusion** : version conseillée pour la suite, la moyenne de N et N2 au décalage 0 (`simulateur-e076/poids/` sur le dépôt de données). t13 garde l'avantage sur la seule `moka_pot`. À confirmer sur de vrais objets annotés, que personne n'a encore.
+- **Commandes** : `labo.sim2.produire` (graines 1000 à 1999, puis 2000 à 2999, `--refs 4`, `OMP_NUM_THREADS=1`), `labo.apprendre` avec `--depart t13.pt --globales 8 --pas_total 18500 --lot 12 --lr 3e-4 --chauffe 500 --p_recolore 0.25 --p_aveugle 0.12 --teinte --blanc 0.12 --sobre --plan 0.2,0.45,0.2,0.15 --photo 0.7 --part_trace 1.0`,
+  graines 41 et 42, puis `labo.gpu --lecture cadres --garder` et `labo.noter_lot2`. N : 2 h 40 sur une carte partagée. N2 : 2 h 19 sur une carte presque libre, 11 minutes sous la consigne de 2 h 30.
+
+
+## Pièges relevés
+
+- Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible
+  pendant quatre entraînements.
+- Arrêter un conteneur Modal relance l'appel sur un autre conteneur, qui consomme en double (environ 0,3 $ perdus). Il
+  faut annuler l'appel lui-même.
+- Un point intermédiaire à fort taux d'apprentissage est pessimiste et bruité : juger sur la fin du recuit.
+
+- Une perte lue sur les scènes d'entraînement ne se compare pas d'un entraînement à l'autre. Il faut les mêmes scènes de
+  contrôle pour tous.
+- Un entraînement plus long rend le réseau plus sûr de lui, y compris sur les effets réels que le simulateur ignore.
+  Les objets de calibration le montrent sans regarder le banc : le décalage monte.
+- L'empreinte des poids a changé de définition au commit `c1c48de` : hachage du fichier entier avant, des seuls poids
+  ensuite. `f1ed1c853fb6` (`resultats/final.json`) et `df4a2412a1c1` désignent tous deux t09.
+
+- **Vérifier qu'un moteur de rendu ne garde rien d'une scène à l'autre** (E077), en refaisant une scène dans un processus neuf.
+- **Mesurer la fidélité et la vitesse avec les mêmes réglages** (E078, E081). Un relecteur neuf a vu que ce n'était pas le cas.
+- **Une matière se définit avant les scènes, et la règle se vérifie sur les scènes sorties**, pas seulement sur la fonction (E081).
+- Un entraînement et une mesure sur la même carte se volent la mémoire : deux scènes sur 200 perdues ainsi. Le programme note l'échec et continue.
+
+## Bilan face aux critères
+
+Lecture brute, huit essais, décalage de 1,5, poids t09. Chiffres dans `resultats/final.json`, commande dans le
+`README.md`.
+
+| Palier | Critère | Obtenu | |
+|---|---|---|---|
+| 0 | `verite_open_count = 0`, couverture 100 %, ni objet du banc ni constante de dispositif dans la méthode | 0, 100 % | atteint |
+| 0 | K = 1 sur `rock` et les deux sphères, sphères séparées entre elles | oui | atteint, **mais par calage** : le décalage est choisi pour cela |
+| 0 | K = 1 sur `s04_facettes` et `s06b_rugosite_variable` | oui à la pose 0. Aux 7 poses, `s06b` 7 sur 7 et `s04` 5 sur 7 | atteint à la pose 0 seulement |
+| 0 | `exr_v1`, permutation et gains : écart ≤ 0,03 | 0,007 au plus | atteint |
+| 0 | `exr_v1`, transformation forte : écart ≤ 0,03 | 0,241 et 0,098 | **manqué** |
+| 0 | K = 3 dans les trois modes | `s15` 2 modes sur 3, `s03` aucun (K = 2) | **manqué** |
+| 1 | `moka_pot`, 7 poses : ARI et mSym ≥ 0,94, K = 3 | 0,374 et 0,389, K juste à 1 pose | **manqué** |
+| 1 | `banc_poses` : ARI et mSym ≥ 0,90, K exact ≥ 41 | 0,748 et 0,823, 33 sur 43 | **manqué** (0,894 et 0,916 sans le bol) |
+| 1 | `s09` à `s15`, huit vues : ARI moyen ≥ 0,78 | 0,785 | atteint |
+| 1 | `s09` à `s15`, huit vues : mSym moyen ≥ 0,70 | 0,611 | **manqué** |
+| 1 | Planchers par scène | `s10`, `s11`, `s12`, `s14`, `s15` tenus. `s09` 0,499 et `s13` 0,853 | **manqué** pour 2 sur 7 |
+| 1 | Vue unique, `s09` à `s15` : ARI ≥ 0,55 | 0,738 | atteint |
+| 1 | Vue unique, six scènes d8 : ARI ≥ 0,70 | 0,487 | **manqué** |
+| 1 | `sneakers` : ARI ≥ 0,55 | 0,281 | **manqué** |
+| 2 | `lego` : briques opaques en un seul groupe | K = 2 sur 2, ARI 0,883 | atteint |
+| 2 | Verre, pose 24 (surface, sous verre) | `s11` 0,708 et 0,689, `s12` 0,493 et 0,487, `s14` 0,938 et 0,917 | mesuré |
+
+Les critères ne sont **pas tous atteints**. E013 à E019 ont ensuite cherché mieux. Aucune version ne remplace t09 selon
+les règles fixées d'avance, mais trois sont assez proches pour que le groupe puisse en décider autrement :
+
+| Version | Ce qu'elle gagne sur t09 | Pourquoi elle n'est pas retenue |
+|---|---|---|
+| E014, moyenne des poids de t10 et t11 | `moka_pot` 0,497, `lego` 0,931 à K = 2, vue unique 0,760, témoins 24 sur 26 | mSym réaliste plus bas de 0,0003. Aucun critère perdu. En recul sur `sneakers` (0,236) et la vue unique en d8 (0,408) |
+| E011, moyenne des affinités de t09 et t10 | mSym réaliste 0,612, `moka_pot` 0,421 | remplit les conditions minimales, mais gains dans le bruit et vue unique en d8 à 0,246 |
+| E019, moyenne des affinités de t09 et t13 | mSym réaliste 0,652, `moka_pot` 0,604 | perd `lego` (K = 5) et les gains d'`exr_v1` (0,046) |
+
+Le travail s'arrête au plafond de calcul GPU autorisé.
+
+**Ce que valent ces chiffres.** Aucune image du banc ni de MARTINE n'a servi à l'entraînement, et le seul réglage final
+vient de `rock` et des sphères. Mais les scores du banc ont guidé les choix d'une version à l'autre : ce sont des scores
+de développement. Les 0,596 et 0,414 des autres méthodes ont été mesurés gelés, sur des scènes jamais vues. Une
+comparaison à armes égales demande des scènes neuves.
+
+## Coût
+
+| Compte Modal | Usage | Dépense | Plafond |
+|---|---|---|---|
+| `compte-1` | E001 à E012, GPU et CPU | 27,56 $ | 28 $ |
+| `compte-4` | E015 et E017, GPU | 9,94 $ | 10 $ |
+| `compte-2` | E016 à E019, processeur seulement | 2,24 $ | 5 $ |
+| `compte-3` | E020 à E037, GPU et processeur | 25,65 $ au compteur du compte, dont 0,83 $ d'un autre projet | 28 $ |
+
+Relevés par `modal billing summary`. Les deux derniers comptes ont été autorisés par le propriétaire du projet les
+2026-12-22 et 2026-12-23. Environ 1 $ perdu sur le premier (estimé d'après les durées) : une coupure réseau, et un
+conteneur relancé en double. Une porte complète coûte environ 0,3 $ et six minutes sur huit conteneurs sans GPU, contre
+une heure et demie sur le PC. Aucun conteneur actif.
+
+### Mission GPU des 24 et 25 décembre 2026
+
+| Poste | Dépense |
+|---|---|
+| OVHcloud, une L40S 90 Go (`l40s-90`, GRA11), à l'heure | 39,44 € HT pour 28,2 heures, 60 € permis |
+| Modal, Vulcan | 0 |
+
+**Garde et fermeture de la machine.** Une suppression automatique a été installée sur la machine et essayée avant tout calcul (2026-12-24 à 19:56) : échéance repoussée à la main, plafond absolu, et 90 minutes sans activité. L'essai a vérifié le droit de supprimer sur un numéro inexistant, pas une vraie suppression, et la garde n'a jamais eu à
+servir. Machine supprimée le 2026-12-26 à 00:00, absence vérifiée trois fois par l'API, sans volume, image ni adresse restante. Les trois identifiants temporaires n'ont pas pu être révoqués à la main, faute du mot de passe : ils expirent seuls le 2026-12-31 à 20:30, et leurs secrets sont effacés.
+
+**Écarts à la consigne.** La copie vers le PC devait se faire toutes les 30 minutes. Elle tournait toutes les 25, mais s'est arrêtée deux fois sans que je le voie aussitôt, de 06:47 à 07:53 et après 22:07 le 2026-12-25. Les copies d'après 22:07 ont été faites à la main, et rien n'a été perdu. La famille « tracé et cadres » a dépassé les 30 % de temps
+de GPU permis.
+
+Partage approximatif du temps de GPU : entraînements 65 % (dont 1 h 30 pour les deux méthodes différentes et 45 minutes pour leur témoin), rendus Blender 25 %, lectures 10 %. Les recettes de la famille « tracé et cadres » (M3 à Lb) ont pris environ la moitié du temps, au-dessus des 30 % permis par famille : c'est le prix de deux
+graines, d'un témoin et d'une réplique.
+
+### Mission du 2026-12-26 : le simulateur
+
+| Poste | Dépense |
+|---|---|
+| OVHcloud, une L40S 90 Go (`l40s-90`, GRA11), à l'heure | **13,95 € HT** pour 9,97 heures, 40 € permis [calculé sur la durée, facture non lue] |
+| Modal | 0 |
+
+Partage approximatif : entraînements 50 %, mise au point et mesures du moteur 30 %, production de scènes 10 %, lectures 10 %. Machine créée à 05:39, supprimée à 15:38, absence vérifiée par l'API, sans volume, image ni adresse restante. Deux gardes automatiques étaient actives et n'ont pas servi. Les deux identifiants temporaires de la mission sont
+révoqués. Ceux de la mission précédente (`e047-*`) existent encore et expirent seuls le 2026-12-31.
+
+## Prochaines étapes
+
+Écrites le 2026-12-26, à la fin de la mission sur le simulateur. Elles remplacent les précédentes. Les points encore ouverts de celles-ci sont repris en fin de liste.
+
+1. **Annoter deux ou trois vrais objets** (`minotaur`, `buddha`, puis `sneakers`). C'est ce qui manque le plus : N et N2 découpent enfin `sneakers`, et personne ne peut dire à quel point c'est juste.
+2. **Beaucoup plus de scènes.** N a relu 55 fois chacune de ses 1 000 scènes. Fabriquer 10 000 à 30 000 scènes sur Vulcan (3 h 30 à 10 h 30 d'une L40S, `cluster/simulateur_vulcan.sbatch`), puis entraîner trois graines plus longtemps. Critère proposé : gagner 0,02 sur `dev2` face à la moyenne de N et N2, et de vraies cartes plus stables d'une pose à l'autre.
+3. **Rendre les cartes stables d'une pose à l'autre** : une seule partition pour toute la surface (`labo/surface.py`, E069) avec N et N2, et des lots où la même scène est lue depuis plusieurs poses.
+4. **Rapprocher encore la loi du réel** (E083) : métaux coulés tachés, lumière qui rebondit dans les tissus blancs, teintes de reflet. Mesurer à nouveau la couverture, sur d'autres objets que `moka_pot` et `rock`.
+5. **Faire valider la règle de vérité** par le propriétaire du projet : deux plastiques, l'un poli et l'autre mat, comptent pour deux matières. Deux métaux gris n'en font qu'une.
+6. **Compléter le moteur** : verre épais qui dévie la lumière, relief qui déplace vraiment la surface, feuilles.
+7. **Socle**, par une demande de fusion séparée : la ligne de cette méthode dans `PROJET.md`, `dev2-affinite` dans `docs/donnees-partagees.md` et dans `donnees/`, l'axe du support, les gains et le blanc de MARTINE dans `docs/martine.md`, et le piège de `use_persistent_data` dans `docs/generation-blender.md`, qui le recommande sans réserve.
+8. **Repris de la liste d'avant** : trancher les nervures de `moka_pot` sur l'objet, un meilleur juge que S_synth, caler le niveau de coupe sur des scènes réalistes réservées à cela, comprendre `s11` et `s09`.
+
+## Bibliographie
+
+Résumés lus, pas les articles entiers.
+
+- [x] Set Transformer (http://proceedings.mlr.press/v97/lee19d/lee19d.pdf) et Deep Amortized Clustering
+  (https://arxiv.org/abs/1909.13433) : regrouper en apprenant sur des problèmes simulés. Base de l'hypothèse principale.
+- [x] Transformers can do Bayesian Clustering (https://arxiv.org/abs/2510.24318) : jeton qui prédit la loi de K. Essayé
+  en E003, sans gain.
+- [x] Finley et Joachims, Supervised clustering with support vector machines (ICML 2005) : apprendre une partition par une
+  perte structurée, avec le regroupement par corrélation comme inférence. Connu de mémoire, non relu. Utilisé en E028.
+- [x] Win-Win (https://arxiv.org/abs/2310.00632), DINOv3 (https://arxiv.org/abs/2508.10104) et Spread Too Thin
+  (https://arxiv.org/abs/2611.18680) : lire une grille plus grande qu'à l'entraînement. Corrections au test essayées en
+  E020, sans gain utile.
+- [x] Guerrero-Viu et al., sélection de matériaux à deux résolutions (https://arxiv.org/abs/2506.09023) : base d'E024.
+- [x] LINO-UniPS, PX-Net et LRM-Zero (https://arxiv.org/abs/2406.09371) : vrais maillages, défauts de prise de vue, champs de
+  hauteur à l'entraînement. Base d'E022 et E023.
+- [x] Calibration de scores en vérification de locuteurs (https://arxiv.org/abs/1311.0707) et seuil transductif d'OpenGCN
+  (CVPR 2024) : recaler le niveau objet par objet. Écarté par le plafond mesuré en E020.
+- [x] LEAN mapping (https://userpages.cs.umbc.edu/olano/papers/lean/lean.pdf) : les pentes non résolues élargissent le
+  reflet. Utilisé dans le simulateur.
+- [x] Ngan et al., Experimental Analysis of BRDF Models (https://merl.com/publications/docs/TR2005-151.pdf) : beaucoup
+  de métaux mesurés demandent deux lobes. Utilisé dans le simulateur.
+
+Mission GPU du 2026-12-24, lus en résumé ou en extraits, sauf mention :
+
+- [x] Pair-DPO (https://arxiv.org/abs/2609.32185, lu), PairCFR (https://aclanthology.org/2024.acl-long.646.pdf, lu), SDRS (https://arxiv.org/html/2605.00832, lu) : corriger un
+  raccourci par des paires jumelles. Idée des paires de récipients (E062).
+- [x] Wade et Ghahramani (https://arxiv.org/abs/1505.03339), Franzolini et Rebaudo (https://arxiv.org/abs/2307.10065) : la perte par paires laisse de petits groupes en trop. Base
+  d'E065.
+- [x] Mask2Former (https://arxiv.org/abs/2112.01527) : principe d'E059. TabClustPFN (https://arxiv.org/html/2601.21656v6) : même sur des nuages gaussiens, K n'est juste que dans 42 % des
+  cas.
+- [x] LINO-UniPS (https://arxiv.org/html/2506.18882v5) et SPIGAN (https://arxiv.org/abs/1810.03756) : demander au réseau une grandeur que seul le simulateur connaît. Base d'E064. OpenRooms (CVPR
+  2021) n'y trouvait aucun gain pour une segmentation, nous non plus.
+- [x] IDArb (ICLR 2025) : l'erreur de rugosité ne baisse presque plus après huit vues. GeoUniPS (https://arxiv.org/abs/2511.13015) : un réseau appris à peu de photos fait parfois moins bien
+  avec davantage.
+- [x] SAI3D (CVPR 2024) : affinités moyennées entre vues, puis réunion de régions. Proche d'E069.
+
+## Journal
+
+- **2026-12-22** (branche `feat/affinite-contexte-socle`) : lecture, caches, `exr_v1` contrôlé au bit près contre la
+  branche d'origine, descripteurs, simulateur, réseau, partition, lanceur Modal, tests.
+- **2026-12-22** (branche `feat/affinite-contexte-socle`) : E001 à E012, rebonds lus dans les images, recherche de
+  partition, relecture indépendante et corrections, évaluation complète, audit indépendant et corrections, planches dans
+  `figures/`. Reste : les prochaines étapes ci-dessus, et l'ajout de la méthode au tableau de `PROJET.md` par une
+  modification du socle.
+- **2026-12-23** (branche `exp/E013-regions`) : E013 à E019. Second étage appris, moyennes de réseaux, entraînement long
+  (t12), partition commune à plusieurs poses, support et auréoles dans le simulateur (t13), cellules d'arête. Aucune
+  version ne remplace t09 selon les règles fixées d'avance. Relecture indépendante du code et des chiffres, défauts
+  corrigés et testés. Entraînement reprenable et à plusieurs GPU, évaluation dans le nuage sans GPU. Reste :
+  l'entraînement long sur Vulcan, et l'ajout de la méthode au tableau de `PROJET.md` par une modification du socle.
+- **2026-12-24** (branche `docs/directions-modele`) : débat de sept tours entre quatre agents relecteurs, puis
+  contre-expertise par un cinquième, à la demande du propriétaire du projet. Résultat dans `DIRECTIONS.md` : liste
+  classée de six idées, idées écartées avec leur argument, ordre des expériences. Trouvés en route : l'effet de la
+  taille de grille (S8), le plafond de recoloration du simulateur, et les 84 poses de `s09` à `s15` déjà publiées.
+  Mesures courtes sur processeur, aucun GPU, code de la méthode inchangé. Reste : la validation par le propriétaire,
+  puis l'étape 1 ci-dessus.
+- **2026-12-24** (branche `exp/E020-score-et-verdict`) : mission de douze heures sur le score global S, fiches E020 à E037. Score S et son test,
+  porte complète sur GPU, verdict gelé de neuf scènes, simulateur avec de vrais modèles 3D et défauts de photo, sept entraînements, loi
+  d'échelle, décision en deux temps et rattachement corrigé, essai sur DiLiGenT-MV, références SAMa et couleur seule, essai à deux GPU. Deux
+  critiques par des agents neufs, dont les objections ont corrigé plusieurs conclusions. S de 0,580 à 0,715, validation à égalité (0,795),
+  verdict gelé à 0,959 contre 0,831. Cible de 0,90 manquée. Reste : les prochaines étapes ci-dessus.
+- **2026-12-24** (branche `exp/E038-sans-gpu`) : mission sans GPU, fiches E038 à E046. Essais de lecture et de décision sur le PC, second verdict gelé écrit par un agent dédié.
+- **2026-12-24 et 2026-12-25** (branche `exp/E047-gpu`) : mission GPU, fiches E045 à E075. Correction de l'axe du support, lot `dev2` (12 scènes, 24 poses), usine de 3 948 scènes tracées, réseau à plusieurs cadres, sept entraînements longs et une réplique, deux méthodes différentes, partition de surface, accord entre
+  poses. Six cycles d'agents, quatre contrôles par des agents neufs, qui ont corrigé plusieurs de mes conclusions (E048, E055, E061, E062, E068). Validation et verdict gelé 2 notés une fois. Reste : les prochaines étapes ci-dessus.
+- **2026-12-26** (branche `exp/E076-simulateur`) : mission de nuit sur le simulateur, fiches E076 à E084, résumé dans `SIMULATEUR.md`. Quarante scènes jumelles, fuite de Blender trouvée et corrigée, traceur sur GPU aux seuls points utiles, extraction refaite sur GPU, épreuve sur de vraies photos, usine de 16 familles de scènes, deux lots de
+  1 000 scènes, deux réseaux de 2 h 20 à 2 h 40. Quatre critiques par des agents neufs, dont le dernier a trouvé une règle de vérité fausse. Objectifs 2, 3 et 5 atteints, 1 et 4 en partie. 13,95 € HT. Reste : les prochaines étapes ci-dessus, et la fusion, non faite.

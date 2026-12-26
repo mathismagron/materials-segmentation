@@ -1,0 +1,100 @@
+"""E069 : une seule partition de la surface, à partir de lectures faites depuis plusieurs vues de référence d'un même objet.
+
+python -m labo.surface <lecture> <rasters> <sortie> [--objets a,b] [--decalage 0.5]
+`lecture` : dossier de `labo.gpu --garder`, un cas par pose. `rasters` : dossier de `labo.refs`, pour le point et la normale de chaque cellule.
+Écrit `<sortie>/<cas>.npz` au format de `labo.gpu`, avec les mêmes numéros de matière dans toutes les poses, et `<sortie>/<objet>_surface.npz`
+(points, normales, matière). Aucune vérité n'est lue.
+
+La log-cote de deux points est la moyenne des vues qui voient les deux, pesée par l'inclinaison. Elle vient de la lecture entière seule : les tuiles
+gravent leurs erreurs dans le consensus. Chaque pose garde ses propres régions, donc ses bords. La surface ne décide que des réunions."""
+
+import argparse
+from pathlib import Path
+
+import numpy as np
+import torch
+from scipy.spatial import cKDTree
+
+from affinite_contexte.fusion import completer
+from affinite_contexte.partition import appuis_min
+from labo.pyramide import deux_matrices, melanger, par_niveau, reprendre
+
+RASANT = 0.05
+
+
+def vue(lecture, raster, cas):
+    """Log-cotes entières entre appuis, points, normales, poids de vue, et de quoi étiqueter toutes les cellules."""
+    la, ia, n = reprendre(lecture / "lectures" / f"{cas}.pt")
+    d = torch.load(raster / f"{cas}__0.pt", weights_only=False)
+    S = melanger(par_niveau(la, len(ia)), {"entier": 1})
+    with np.load(lecture / f"{cas}.npz") as z:
+        assert len(d["P"]) == n == len(z["regions"]), cas
+        f = {k: z[k] for k in z.files}
+    i = torch.as_tensor(ia)
+    cos = d["x"][110].float()[i].clamp(RASANT, 1).numpy()  # inclinaison de la surface face à la caméra
+    return {"S": (S + S.T) / 2, "P": d["P"].float()[i].numpy(), "N": d["N"].float()[i].numpy(), "F": cos**2, "n": n, "f": f, "ia": ia}
+
+
+def partager(V, decalage, points=3000, graine=0):
+    """Points tirés sur la surface et leur matière. Un point vu par m poses compte m fois moins dans chacune."""
+    h, K = np.random.default_rng(graine), len(V)
+    arbres = [cKDTree(v["P"]) for v in V]
+    pas = [np.median(a.query(v["P"], k=2)[0][:, 1]) for a, v in zip(arbres, V)]
+    corr = [[None] * K for _ in V]
+    for k in range(K):
+        for j in range(K):
+            d, i = arbres[j].query(V[k]["P"])
+            corr[k][j] = np.where((d < 2.5 * pas[j]) & ((V[k]["N"] * V[j]["N"][i]).sum(1) > 0.7), i, -1)
+    pool = []
+    for k in range(K):
+        m = sum(c >= 0 for c in corr[k])
+        w = (V[k]["F"] > 1.05 * RASANT**2) / np.maximum(m, 1)
+        pool += [(k, i) for i in h.choice(len(w), min(points // K, int((w > 0).sum())), replace=False, p=w / w.sum())]
+    L = len(pool)
+    num, den = torch.zeros(L, L), torch.zeros(L, L)
+    for j in range(K):
+        idx = np.array([corr[k][j][i] for k, i in pool])
+        vus = np.flatnonzero(idx >= 0)
+        w = torch.as_tensor(V[j]["F"][idx[vus]], dtype=torch.float32)
+        a, b = torch.as_tensor(vus), torch.as_tensor(idx[vus])
+        num[a[:, None], a] += V[j]["S"][b[:, None], b] * w[:, None] * w
+        den[a[:, None], a] += w[:, None] * w
+    S, _ = completer(num / den.clamp_min(1e-9), den > 0)
+    S = (S + S.T) / 2
+    r, (g,) = deux_matrices(S, S, appuis_min(L, int(np.mean([v["n"] for v in V]))), [decalage])
+    P, N = (np.array([V[k][c][i] for k, i in pool]) for c in ("P", "N"))
+    return P, N, g[r], np.mean(pas)
+
+
+def voter(regions, etiquettes, K):
+    """Chaque région d'une pose prend la matière que la surface donne au plus grand nombre de ses appuis."""
+    s = np.zeros((int(regions.max()) + 1, K))
+    np.add.at(s, (regions, etiquettes), 1)
+    return s.argmax(1)
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("lecture", type=Path)
+    p.add_argument("rasters", type=Path)
+    p.add_argument("sortie", type=Path)
+    p.add_argument("--objets")
+    p.add_argument("--decalage", type=float, default=0.5)
+    a = p.parse_args()
+    a.sortie.mkdir(parents=True, exist_ok=True)
+    par = {}
+    for f in sorted((a.lecture / "lectures").glob("*_p*_v8.pt")):
+        par.setdefault(f.stem.rsplit("_", 2)[0], []).append(f.stem)
+    for objet, cas in par.items():
+        if len(cas) < 2 or a.objets and not any(objet.startswith(o) for o in a.objets.split(",")):
+            continue
+        V = [vue(a.lecture, a.rasters, c) for c in cas]
+        P, N, e, pas = partager(V, a.decalage)
+        K = int(e.max()) + 1
+        arbre = cKDTree(np.c_[P, 3 * pas * N])
+        for c, v in zip(cas, V):
+            sur = e[arbre.query(np.c_[v["P"], 3 * pas * v["N"]])[1]]
+            t = voter(v["f"]["reg_appuis"], sur, K)[v["f"]["regions"]].astype(np.uint8)
+            np.savez_compressed(a.sortie / f"{c}.npz", e=t, tous=t[None], decalages=np.array([a.decalage]), **{k: v["f"][k] for k in ("forme", "origine", "cellules") if k in v["f"]})
+        np.savez_compressed(a.sortie / f"{objet}_surface.npz", points=P, normales=N, matiere=e.astype(np.uint8))
+        print(objet, len(cas), "poses", K, "matières", flush=True)

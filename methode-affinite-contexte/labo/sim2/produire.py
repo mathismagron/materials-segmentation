@@ -1,0 +1,151 @@
+"""Fabrique des scènes en série : l'usine sur les cœurs, la lumière et les mesures sur le GPU.
+
+python -m labo.sim2.produire <sortie> --graines 0-999 [--refs 4] [--coeurs 14] [--spp 128,96] [--brut 20]
+Écrit `<sortie>/rasters/<n>_<ref>.pt`, au format que lit `labo.apprendre`, `<sortie>/recettes.jsonl` (une ligne par scène, assez pour la refaire) et, pour les `--brut` premières scènes,
+`<sortie>/brut/<n>.npz` : les mesures avant tout descripteur (`stockage.py`). Numéros : 90000 et plus servent au contrôle, avec des modèles 3D à part.
+"""
+
+import argparse
+import json
+import random
+import subprocess
+import time
+from concurrent.futures import ThreadPoolExecutor
+from multiprocessing import get_context
+from pathlib import Path
+
+import numpy as np
+import torch
+
+
+def _ouvrier(entree, sortie, racine):
+    import traceback
+
+    torch.set_num_threads(1)
+    from labo.sim2.usine import Ressources, fabriquer
+
+    res = {}
+    while (x := entree.get()) is not None:
+        n, famille, jumeau = x
+        t = time.time()
+        c = n >= 90000
+        try:
+            res[c] = res.get(c) or Ressources(racine, controle=c)
+            sortie.put((n, *fabriquer(n, res[c], famille, jumeau), time.time() - t))
+        except Exception:
+            sortie.put((n, None, traceback.format_exc()[-700:], time.time() - t))
+
+
+def exemple(sc, desc, prise, ref, vues, spp, graine):
+    """Une lecture au format des scènes tracées (`labo.trace.extraire.exemple`), et le lot de mesures."""
+    from affinite_contexte.modele import rasteriser
+    from labo.sim2.mesurer import mesurer
+    from labo.trace.extraire import compacter
+
+    r = mesurer(sc, ref, vues, spp, prise, graine=graine)
+    if r is None or len(r[0].grille) < 1500:
+        return None
+    lot, e, face, place = r
+    q = rasteriser(lot)
+    carte = torch.full(q.masque.shape, -1, dtype=torch.long, device="cuda")
+    carte[lot.grille // lot.W, lot.grille % lot.W] = torch.arange(len(lot.grille), device="cuda")
+    o = carte[q.masque > 0]
+    d = {**compacter(q), "e": e[o].to(torch.int8).cpu(), "P": lot.P[lot.rep][o].half().cpu(), "N": lot.Ng[lot.rep][o].half().cpu(), "ref": ref, "vues": len(lot.C), "source": desc["source"],
+         "famille": desc["famille"], "K": len(desc["mats"]), "axes": lot.axes.cpu(), "origine": False, "fines": desc["famille"] == "petites_pieces"}
+    return d, lot, e
+
+
+def empreinte_code():
+    """Somme de tout ce qui décide d'une scène : le même code, les mêmes tables, la même banque."""
+    import hashlib
+
+    ici = Path(__file__).parent
+    fichiers = [ici / f"{x}.py" for x in ("banque", "chaussures", "matieres", "mesurer", "reliefs", "textures", "traceur", "tuile", "usine")] + [ici / "chaussures.json", ici / "textures.json", ici / "tables_cycles.npz"]
+    return hashlib.sha256(b"".join(f.read_bytes().replace(b"\r\n", b"\n") for f in fichiers)).hexdigest()[:12]
+
+
+def choisir_refs(alea, V, n):
+    return [0] + sorted(alea.sample(range(1, V), min(n, V) - 1))
+
+
+def principal(a):
+    from labo.sim2 import traceur as T
+    from labo.sim2.mesurer import prise_de
+    from labo.sim2.stockage import ecrire
+    from labo.sim2.usine import recette
+
+    (a.sortie / "rasters").mkdir(parents=True, exist_ok=True)
+    (a.sortie / "brut").mkdir(exist_ok=True)
+    lo, hi = map(int, a.graines.split("-"))
+    journal = a.sortie / "recettes.jsonl"
+    faites = {json.loads(l)["n"] for l in journal.read_text().splitlines()} if journal.exists() else set()
+    a_faire = [n for n in range(lo, hi + 1) if n not in faites]
+    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip() + "+" + empreinte_code()
+    ctx = get_context("spawn")
+    entree, sortie = ctx.Queue(), ctx.Queue(a.coeurs + 4)
+    for n in a_faire:
+        entree.put((n, a.famille, None))
+    for _ in range(a.coeurs):
+        entree.put(None)
+    ouvriers = [ctx.Process(target=_ouvrier, args=(entree, sortie, a.racine), daemon=True) for _ in range(a.coeurs)]
+    [o.start() for o in ouvriers]
+    spp, t0, gpu, cpu, bons = tuple(int(x) for x in a.spp.split(",")), time.time(), 0.0, 0.0, 0
+    ecrivains, attente, attendu = ThreadPoolExecutor(3), [], 0.0
+    with open(journal, "a", encoding="utf-8") as j:
+        for i in range(len(a_faire)):
+            t = time.time()
+            n, desc, geo, dt = sortie.get()
+            attendu += time.time() - t
+            cpu += dt
+            if desc is None:
+                print("ECHEC", n, geo.strip().splitlines()[-1], flush=True)
+                j.write(json.dumps({"n": n, "echec": geo.strip().splitlines()[-1]}) + "\n")
+                continue
+            t = time.time()
+            try:
+                sc = T.Scene(desc, geo)
+                prise = prise_de(desc, sc, geo)
+                alea, V, lus = random.Random(n), len(desc["C"]), []
+                for ref in choisir_refs(alea, V, a.refs):
+                    # Toutes les vues, ou moins : le réseau doit savoir lire peu de photos
+                    k = V if alea.random() < 0.8 else alea.choice([1, 2, 4, max(2, V // 2)])
+                    autres = [v for v in range(V) if v != ref]
+                    r = exemple(sc, desc, prise, ref, [ref, *(autres if k >= V else sorted(alea.sample(autres, min(k - 1, len(autres)))))], spp, n)
+                    if r is None:
+                        continue
+                    lus.append(ref)
+                    attente.append(ecrivains.submit(torch.save, r[0], a.sortie / "rasters" / f"{n:05d}_{ref}.pt"))
+                    if bons < a.brut:
+                        ecrire(a.sortie / "brut" / f"{n:05d}_{ref}.npz", r[1], r[2], desc)
+                del sc
+            except Exception as x:
+                print("ECHEC gpu", n, type(x).__name__, str(x)[:300], flush=True)
+                torch.cuda.empty_cache()
+                j.write(json.dumps({"n": n, "echec": f"{type(x).__name__}"}) + "\n")
+                continue
+            gpu += time.time() - t
+            bons += 1
+            j.write(json.dumps({"n": n, **recette(desc, commit), "source": desc["source"], "licence": desc["licence"], "K": len(desc["mats"]), "vues": V, "pas": round(desc["pas"], 3), "refs": lus,
+                                "mats": [{c: m.get(c) for c in ("nom", "sorte", "substance", "tuileA", "tuileB", "finitions")} for m in desc["mats"]], "couleurs": desc["couleurs"], "leds": len(desc["I0"])},
+                               ensure_ascii=False) + "\n")
+            j.flush()
+            while len(attente) > 24:
+                attente.pop(0).result()
+            if bons % 20 == 0 or i + 1 == len(a_faire):
+                T.dr.flush_malloc_cache()
+                e = time.time() - t0
+                print(f"{bons} scènes en {e:.0f} s, {3600 * bons / e:.0f} par heure | GPU {gpu / bons:.2f} s, usine {cpu / (i + 1):.1f} s de cœur, GPU à attendre {100 * attendu / e:.0f} %", flush=True)
+    [x.result() for x in attente]
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("sortie", type=Path)
+    p.add_argument("--graines", default="0-19")
+    p.add_argument("--famille")
+    p.add_argument("--racine", default="~/s")
+    p.add_argument("--refs", type=int, default=4)
+    p.add_argument("--coeurs", type=int, default=14)
+    p.add_argument("--spp", default="64,48")
+    p.add_argument("--brut", type=int, default=0)
+    principal(p.parse_args())

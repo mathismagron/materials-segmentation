@@ -1,0 +1,129 @@
+{
+ "note": "Modèles Objaverse 1.0 du lot dev2, à exclure de l'entraînement. Titre, auteur et licence lus dans chaque fichier.",
+ "a_exclure": [
+  "296893c411fe46dcac6df974b6093161",
+  "3a39f00e440148efb8b8d08730758ab1",
+  "46617e30864a45eba268c756cf53c52f",
+  "53992e31e2ad46faa881b6c1490d8f1d",
+  "5cd13916f89e4552a25efa27e03170b7",
+  "8ba0d24f3a1d43ffa5410d45406dea57",
+  "acb7d4569b52426a8f0cd9266814ae9c",
+  "b03a0664c7e34b91b93d617fd08cc3f2",
+  "b8b2168c2ec24e28b588657580faba2a",
+  "e3f411a7470a4ae4af6b6279bba85463",
+  "eead548258ef4a149d486c810a0a8885"
+ ],
+ "modeles": {
+  "masque": {
+   "uid": "e3f411a7470a4ae4af6b6279bba85463",
+   "chemin_objaverse": "glbs/000-018/e3f411a7470a4ae4af6b6279bba85463.glb",
+   "sha256": "83d775b1c4b678c2dec1740473dc9800fd299a7b41556cb324f8f6d0b5723952",
+   "titre": "Máscara Danza de los Viejitos",
+   "auteur": "luis.rod.ag",
+   "page": "https://sketchfab.com/3d-models/mascara-danza-de-los-viejitos-e3f411a7470a4ae4af6b6279bba85463",
+   "licence": "CC-BY-4.0",
+   "licence_url": "http://creativecommons.org/licenses/by/4.0/"
+  },
+  "theiere": {
+   "uid": "eead548258ef4a149d486c810a0a8885",
+   "chemin_objaverse": "glbs/000-061/eead548258ef4a149d486c810a0a8885.glb",
+   "sha256": "6d02ed3aef45aa540c3aee1374331babd78dd681441c9ea3c72e8ec1cbf7a86a",
+   "titre": "9f1c35080efa66f5194a844473bacf99c59e839a",
+   "auteur": "newfields-3dprinting",
+   "page": "https://sketchfab.com/3d-models/9f1c35080efa66f5194a844473bacf99c59e839a-eead548258ef4a149d486c810a0a8885",
+   "licence": "CC-BY-4.0",
+   "licence_url": "http://creativecommons.org/licenses/by/4.0/"
+  },
+  "perceuse": {
+   "uid": "3a39f00e440148efb8b8d08730758ab1",
+   "chemin_objaverse": "glbs/000-148/3a39f00e440148efb8b8d08730758ab1.glb",
+   "sha256": "b2e315111ba66a0f039dd62badcd69103c7fdc73711dffbabe8415decd45b290",
+   "titre": "Electric Drill",
+   "auteur": "K Wang",
+   "page": "https://sketchfab.com/3d-models/electric-drill-3a39f00e440148efb8b8d08730758ab1",
+   "licence": "CC-BY-4.0",
+   "licence_url": "http://creativecommons.org/licenses/by/4.0/"
+  },
+  "sac": {
+   "uid": "5cd13916f89e4552a25efa27e03170b7",
+   "chemin_objaverse": "glbs/000-093/5cd13916f89e4552a25efa27e03170b7.glb",
+   "sha256": "52ce13e9d8093f837d2886c99db02656c719726a9ac1a33101f63b85a1dfd891",
+   "titre": "abbey_backpack",
+   "auteur": "suningDEMO",
+   "page": "https://sketchfab.com/3d-models/abbey-backpack-5cd13916f89e4552a25efa27e03170b7",
+   "licence": "CC-BY-4.0",
+   "licence_url": "http://creativecommons.org/licenses/by/4.0/"
+  },
+  "bouilloire": {
+   "uid": "46617e30864a45eba268c756cf53c52f",
+   "chemin_objaverse": "glbs/000-138/46617e30864a45eba268c756cf53c52f.glb",
+   "sha256": "719e895a98c1f03c1bec81ba0da3624c351f5de0f9b97d0d3b0bc49a631fb6b7",
+   "titre": "Teapot",
+   "auteur": "19brian16",
+   "page": "https://sketchfab.com/3d-models/teapot-46617e30864a45eba268c756cf53c52f",
+   "licence": "CC-BY-4.0",
+   "licence_url": "http://creativecommons.org/licenses/by/4.0/"
+  },
+  "lanterne": {
+   "uid": "53992e31e2ad46faa881b6c1490d8f1d",
+   "chemin_objaverse": "glbs/000-093/53992e31e2ad46faa881b6c1490d8f1d.glb",
+   "sha256": "dff80e824577c645eb3f90c7cee9514ecdb0b5ae52e1cadd7822af5ba3cf081d",
+   "titre": "CGT 116 - Final Lamp Render",
+   "auteur": "emjen17",
+   "page": "https://sketchfab.com/3d-models/cgt-116-final-lamp-render-53992e31e2ad46faa881b6c1490d8f1d",
+   "licence": "CC-BY-4.0",
+   "licence_url": "http://creativecommons.org/licenses/by/4.0/"
+  },
+  "montre": {
+   "uid": "acb7d4569b52426a8f0cd9266814ae9c",
+   "chemin_objaverse": "glbs/000-095/acb7d4569b52426a8f0cd9266814ae9c.glb",
+   "sha256": "1eaa1ac0c4b2929ee1a99a464b9be1bffb264efb401efa47c1fb522f23bceffd",
+   "titre": "Pocket Watch",
+   "auteur": "Smoggybeard",
+   "page": "https://sketchfab.com/3d-models/pocket-watch-acb7d4569b52426a8f0cd9266814ae9c",
+   "licence": "CC-BY-4.0",
+   "licence_url": "http://creativecommons.org/licenses/by/4.0/"
+  },
+  "tambour": {
+   "uid": "b8b2168c2ec24e28b588657580faba2a",
+   "chemin_objaverse": "glbs/000-013/b8b2168c2ec24e28b588657580faba2a.glb",
+   "sha256": "0a84090dff8c0c77d8588fb5d48b73344511186649f014e4b308417264486947",
+   "titre": "Drum",
+   "auteur": "tsutomu.saito",
+   "page": "https://sketchfab.com/3d-models/drum-b8b2168c2ec24e28b588657580faba2a",
+   "licence": "CC-BY-4.0",
+   "licence_url": "http://creativecommons.org/licenses/by/4.0/"
+  },
+  "radio": {
+   "uid": "296893c411fe46dcac6df974b6093161",
+   "chemin_objaverse": "glbs/000-073/296893c411fe46dcac6df974b6093161.glb",
+   "sha256": "c4b2918033266f301cb2886919b45ee5357bb090d76c98d27225f6633d199e8c",
+   "titre": "Vintage Graetz Radio",
+   "auteur": "nsadoun",
+   "page": "https://sketchfab.com/3d-models/vintage-graetz-radio-296893c411fe46dcac6df974b6093161",
+   "licence": "CC-BY-4.0",
+   "licence_url": "http://creativecommons.org/licenses/by/4.0/"
+  },
+  "manette": {
+   "uid": "8ba0d24f3a1d43ffa5410d45406dea57",
+   "chemin_objaverse": "glbs/000-156/8ba0d24f3a1d43ffa5410d45406dea57.glb",
+   "sha256": "49c7205bbca29a013e54d0d08b3a3bcc64791d239c24725d9988e1a863149a05",
+   "titre": "Competition Pro Joystick",
+   "auteur": "contraryk",
+   "page": "https://sketchfab.com/3d-models/competition-pro-joystick-8ba0d24f3a1d43ffa5410d45406dea57",
+   "licence": "CC-BY-4.0",
+   "licence_url": "http://creativecommons.org/licenses/by/4.0/"
+  },
+  "bougeoir": {
+   "uid": "b03a0664c7e34b91b93d617fd08cc3f2",
+   "chemin_objaverse": "glbs/000-005/b03a0664c7e34b91b93d617fd08cc3f2.glb",
+   "sha256": "2291a19945168057ad52c2a1b645a4a29b31cf7027bb7e40703ac5c8e1771ec1",
+   "titre": "Three candles (inlay ruby in golden candlestick)",
+   "auteur": "Leon_dp",
+   "page": "https://sketchfab.com/3d-models/three-candles-inlay-ruby-in-golden-candlestick-b03a0664c7e34b91b93d617fd08cc3f2",
+   "licence": "CC-BY-4.0",
+   "licence_url": "http://creativecommons.org/licenses/by/4.0/",
+   "remarque": "Licence CC BY 4.0 dans le fichier et dans les métadonnées d'Objaverse, mais relue à la source le 2026-12-25 : le modèle n'est plus téléchargeable sur Sketchfab et sa page n'affiche plus de licence."
+  }
+ }
+}

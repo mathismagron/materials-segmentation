@@ -1,0 +1,367 @@
+"""Entraînement du labo : scènes tracées par Cycles et scènes du simulateur, avec un ou plusieurs cadres par scène (`multi.py`).
+
+python -m labo.apprendre <sortie> --depart poids.pt --minutes 45 --traces dossier --part_trace 0.7 [--globales 8] [--plan 0.3,0.35,0.2,0.15]
+Reprend son état s'il existe. Les scènes tracées de numéro 90000 et plus servent au contrôle, jamais à l'entraînement.
+"""
+
+import argparse
+import copy
+import json
+import math
+import os
+import random
+import time
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import numpy as np
+import torch
+
+from affinite_contexte.entrainement import VUES, creer_decor, habiller
+from affinite_contexte.maillages import Banque
+from affinite_contexte.modele import I_NORMALE, I_POSITION, I_TEINTE, Rasters, rasteriser
+from labo.multi import COTE, Cadre, aveugler, decouper, depuis, geo_de, perte_cadres, perte_physique, reduire_cadre, tourner_cadre
+
+CONTROLE = 90000
+
+
+def deplier(d, dev):
+    """Raster complet à partir d'un fichier de `labo.trace.extraire`."""
+    m, mp = d["masque"].to(dev), d["masque_px"].to(dev)
+    x = torch.zeros(d["x"].shape[0], *m.shape, device=dev)
+    x[:, m] = d["x"].to(dev).float()
+    rel = torch.zeros(d["relief"].shape[0], *mp.shape, device=dev)
+    rel[:, mp] = d["relief"].to(dev).float()
+    return Rasters(x, rel, m.float(), mp.float(), d["q"])
+
+
+def cadres_de(ds, dev, rare=6):
+    """Un cadre à pleine grille par vue de référence, dans un repère commun à la scène."""
+    P = [d["P"].to(dev).float() for d in ds]
+    tout = torch.cat([p[:: max(1, len(p) // 3000)] for p in P])
+    centre = tout.mean(0)
+    rayon = (tout - centre).norm(dim=1).quantile(0.9)
+    s = []
+    for d, p in zip(ds, P):
+        r = deplier(d, dev)
+        e = d["e"].to(dev).long()
+        e = torch.where(e < 0, -1, e)
+        compte = torch.bincount(e + 1)
+        carte = torch.full(r.masque.shape, -1, dtype=torch.long, device=dev)
+        carte[r.masque > 0] = torch.where(compte[e + 1] < rare, -1, e)
+        vrai = None
+        if "vrai" in d:
+            vrai = torch.full((13, *r.masque.shape), torch.nan, device=dev)
+            vrai[:, r.masque > 0] = d["vrai"].to(dev).float().T
+        s.append(Cadre(r, geo_de(r, p, d["N"].to(dev).float(), centre, rayon), carte, vrai))
+    return s
+
+
+def bloc(c, cote=COTE):
+    return max(1, -(-max(c.r.masque.shape) // cote))
+
+
+def entier(c, alea=None):
+    """L'objet entier ramené à 176 cellules au plus, comme à la lecture. Parfois un cran plus gros à l'entraînement."""
+    f = bloc(c)
+    if alea is not None and alea.random() < 0.2:
+        f += 1
+    return reduire_cadre(c, f)
+
+
+def tuile(c, alea):
+    """Fenêtre de 176 cellules à pleine résolution, centrée près d'une cellule de l'objet, plutôt près d'une frontière."""
+    H, W = c.r.masque.shape
+    y, x = torch.nonzero(c.r.masque > 0, as_tuple=True)
+    for _ in range(4):
+        i = alea.randrange(len(y))
+        a = max(0, min(H - COTE, int(y[i]) - COTE // 2 + alea.randint(-40, 40))) // 4 * 4
+        b = max(0, min(W - COTE, int(x[i]) - COTE // 2 + alea.randint(-40, 40))) // 4 * 4
+        t = decouper(c, a, b)
+        if float(t.r.masque.sum()) > 1500:
+            break
+    return t
+
+
+class Traces:
+    """Scènes tracées, lues d'avance par quelques fils. Relit le dossier de temps en temps : de nouvelles scènes arrivent pendant le calcul."""
+
+    def __init__(self, dossiers, alea, plan, max_scenes=0, avance=24, poids=None):
+        self.dossiers, self.alea, self.plan, self.max, self.poids = [Path(d) for d in dossiers], alea, plan, max_scenes, poids
+        self.ex, self.attente, self.avance, self.vu = ThreadPoolExecutor(6), [], avance, 0.0
+        self.relire()
+
+    def relire(self):
+        if time.time() - self.vu < 120:
+            return
+        s = {}
+        for d in self.dossiers:
+            for f in d.glob("*_*.pt"):
+                n = int(f.stem.split("_")[0])
+                if n < CONTROLE:
+                    s.setdefault((d.name, n), []).append(f)
+        self.scenes = [sorted(v) for _, v in sorted(s.items())]
+        if self.max:
+            self.scenes = self.scenes[:self.max]
+        if self.poids:  # chaque dossier pèse sa part, quel que soit son nombre de scènes
+            self.par_dossier = [[s for s in self.scenes if s[0].parent.name == d.name] for d in self.dossiers]
+        self.vu = time.time()
+
+    def demander(self):
+        genre = self.alea.choices(["seul", "tuiles", "vues", "mixte"], self.plan)[0]
+        fs = self.alea.choice(self.alea.choices(self.par_dossier, self.poids)[0] if self.poids else self.scenes)
+        k = 1 if genre in ("seul", "tuiles") else min(len(fs), self.alea.randint(2, 4) if genre == "vues" else 2)
+        choix = self.alea.sample(fs, k)
+        return genre, self.ex.submit(lambda: [torch.load(f, weights_only=False) for f in choix])
+
+    def tirer(self, dev):
+        self.relire()
+        while len(self.attente) < self.avance:
+            self.attente.append(self.demander())
+        genre, futur = self.attente.pop(0)
+        ds = futur.result()
+        cs = cadres_de(ds, dev)
+        if genre == "seul":  # une fois sur quatre, une tuile seule ou un objet lu à pleine grille s'il est petit
+            c = cs[0]
+            return [tuile(c, self.alea) if bloc(c) > 1 and self.alea.random() < 0.25 else entier(c, self.alea)]
+        s = [entier(c, self.alea) for c in cs]
+        if genre in ("tuiles", "mixte"):
+            for _ in range(self.alea.randint(1, 3)):
+                c = self.alea.choice(cs)
+                if bloc(c) > 1:
+                    s.append(tuile(c, self.alea))
+        return s
+
+
+class Simulees:
+    """Scènes du simulateur, calculées à la volée. Une seule vue de référence, déjà à 176 cellules."""
+
+    def __init__(self, alea, dev, banque, part_banque, reserve, graine, photo, p_recolore, part_fine=0.0):
+        self.alea, self.dev, self.photo, self.p_recolore = alea, dev, photo, p_recolore
+        self.fond, self.part = (Banque(banque, dev, "R176"), part_banque) if banque and part_banque else (None, 0.0)
+        self.fin, self.part_fine = (Banque(banque, dev, "R176q4"), part_fine) if banque and part_fine else (None, 0.0)
+        self.suivant = 2 * 10**6 + graine * 10**5
+        self.decors = [creer_decor(self.suivant + i, dev, 176) for i in range(reserve)]
+        self.suivant += reserve
+        self.n, self.recentes = 0, deque(maxlen=256)
+
+    def lot(self, dev):
+        """Une scène habillée : mesures et étiquette par cellule, -1 pour les traces invisibles."""
+        a = self.alea
+        self.n += 1
+        if self.n % 24 == 0:
+            self.decors[a.randrange(len(self.decors))] = creer_decor(self.suivant, dev, 176)
+            self.suivant += 1
+        if self.fin and a.random() < self.part_fine:  # 3 ou 4 pixels de relief par côté de cellule, comme une photo d4 lue par blocs
+            decor = self.fin.tirer(a)
+        else:
+            decor = self.fond.tirer(a) if self.fond and a.random() < self.part else a.choice(self.decors)
+        v, avec, g = a.choices(*VUES)[0], a.random() < self.photo, a.randrange(2**31)
+        for essai in range(3):
+            lot, _, e = habiller(decor, g + 7919 * essai, v, photo=avec, p_recolore=self.p_recolore)
+            compte = torch.bincount(e)
+            if (compte > 0).sum() > 1 or a.random() < 0.45:
+                break
+        return lot, torch.where(compte[e] < 6, -1, e)
+
+    def tirer(self, dev):
+        if len(self.recentes) >= 64 and self.alea.random() < 0.5:  # une scène récente, sous une autre symétrie : elle ne coûte rien
+            return self.recentes[self.alea.randrange(len(self.recentes))]
+        self.recentes.append(self.neuve(dev))
+        return self.recentes[-1]
+
+    def neuve(self, dev):
+        lot, e = self.lot(dev)
+        r = rasteriser(lot)
+        carte = torch.full(r.masque.shape, -1, dtype=torch.long, device=dev)
+        carte[lot.grille // lot.W, lot.grille % lot.W] = e
+        geo = torch.cat([r.x[I_POSITION:I_POSITION + 3], r.x[I_NORMALE:I_NORMALE + 3], torch.zeros_like(r.x[:1])])
+        geo[6] = (math.log(1 / 80) + 4.5) * r.masque
+        vrai = torch.full((13, *r.masque.shape), torch.nan, device=dev)
+        vrai[:, lot.grille // lot.W, lot.grille % lot.W] = lot.vrai.T
+        return [Cadre(r, geo, carte, vrai)]
+
+
+def melanger_scene(cs, alea, dev, g, teinte=False, blanc=0.0):
+    """Symétrie propre à chaque cadre, couleurs permutées et repère 3D tourné en commun. `blanc` : erreur de blanc commune à la scène, sur la teinte des reflets."""
+    faute = torch.tensor([alea.gauss(0, blanc) for _ in range(3)], device=dev)
+    Q = torch.linalg.qr(torch.randn(3, 3, generator=g, device=dev))[0]
+    perm = alea.sample(range(3), 3)
+    s = []
+    for c in cs:
+        geo = c.geo.clone()
+        geo[:3], geo[3:6] = torch.einsum("ij,jhw->ihw", Q, c.geo[:3]), torch.einsum("ij,jhw->ihw", Q, c.geo[3:6])
+        d = tourner_cadre(Cadre(c.r, geo, c.e, c.p), alea.randrange(8), perm, teinte)
+        if blanc:  # `transformer` a déjà copié les canaux
+            d.r.x[I_TEINTE:I_TEINTE + 3] += (faute - faute.mean())[:, None, None] * d.r.x[I_TEINTE + 3]
+        s.append(d)
+    return s
+
+
+def entrainer(a):
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    sortie = Path(a.sortie)
+    sortie.mkdir(parents=True, exist_ok=True)
+    etat = sortie / "etat.pt"
+    avant = torch.load(etat, map_location=dev, weights_only=False) if etat.exists() else None
+    deja = avant["minutes"] if avant else 0.0
+    if not a.pas_total and deja >= a.minutes or a.pas_total and avant and avant["pas"] >= a.pas_total:
+        return
+    debut = time.time() - 60 * deja
+    alea = random.Random(a.graine + int(1000 * deja))
+    torch.manual_seed(a.graine + int(1000 * deja))
+    g = torch.Generator(dev).manual_seed(a.graine + int(1000 * deja))
+    from labo.multi import ReseauCadres
+    if a.depart:
+        reseau = depuis(a.depart, dev, globales=a.globales, teinte=a.teinte, physique=a.physique > 0)
+    else:
+        reseau = ReseauCadres(globales=a.globales, teinte=a.teinte, physique=a.physique > 0).to(dev)
+    journal = open(sortie / "journal.jsonl", "a", encoding="utf-8")
+
+    def noter(**k):
+        k["min"] = round((time.time() - debut) / 60, 2)
+        print(json.dumps(k), flush=True)
+        journal.write(json.dumps(k) + "\n")
+        journal.flush()
+
+    noter(options={k: str(v) for k, v in vars(a).items()})
+    sources, parts = [], []
+    if a.part_trace > 0:
+        sources.append(Traces(a.traces, alea, [float(x) for x in a.plan.split(",")], a.max_scenes, poids=a.poids_traces)), parts.append(a.part_trace)
+        noter(scenes_tracees=len(sources[0].scenes))
+    if a.part_trace < 1:
+        sources.append(Simulees(alea, dev, a.banque, a.part_banque, a.reserve, a.graine, a.photo, a.p_recolore, a.part_fine))
+        parts.append(1 - a.part_trace - a.part_rejeu)
+    if a.part_rejeu > 0:  # la loi que t13 avait apprise : formes simples, photo parfaite, recoloration fréquente
+        sources.append(Simulees(alea, dev, None, 0.0, a.reserve, a.graine + 50, 0.0, 0.5)), parts.append(a.part_rejeu)
+    if not a.depart and not avant:  # de zéro : statistiques d'entrée lues sur quelques scènes
+        x = torch.cat([c.r.x[:, c.r.masque > 0][:, ::7] for _ in range(48) for c in alea.choices(sources, parts)[0].tirer(dev)], 1)
+        reseau.moyenne[:], reseau.ecart[:] = x.mean(1), x.std(1).clamp_min(0.05)
+    ema = copy.deepcopy(reseau).eval()
+    neufs = [p for n, p in reseau.named_parameters() if n.startswith(("globales", "place3", "tete"))]
+    ids = {id(p) for p in neufs}
+    groupes = []
+    for ps, mult in ((neufs, a.lr_neuf), ([p for p in reseau.parameters() if id(p) not in ids], 1.0)):
+        groupes += [{"params": [p for p in ps if p.ndim > 1], "weight_decay": 0.05, "mult": mult},
+                    {"params": [p for p in ps if p.ndim <= 1], "weight_decay": 0.0, "mult": mult}]
+    opt = torch.optim.AdamW([x for x in groupes if x["params"]], lr=a.lr, betas=(0.9, 0.98))
+    pas = 0
+    if avant:
+        reseau.load_state_dict(avant["reseau"]), ema.load_state_dict(avant["ema"]), opt.load_state_dict(avant["opt"])
+        pas = avant["pas"]
+    pas0, t0, derniere, cumul, suivi = pas, time.time(), time.time(), [], []
+
+    def sauver(fait):
+        commun = {"config": ema.config, "ema": ema.state_dict(), "pas": pas, "minutes": fait}
+        torch.save(commun, sortie / "dernier.tmp")
+        os.replace(sortie / "dernier.tmp", sortie / "dernier.pt")
+        torch.save({**commun, "reseau": reseau.state_dict(), "opt": opt.state_dict()}, sortie / "etat.tmp")
+        os.replace(sortie / "etat.tmp", etat)
+
+    manques, reseau.sobre = 0, a.sobre
+    while True:
+        avance = pas / a.pas_total if a.pas_total else (time.time() - debut) / 60 / a.minutes
+        if avance >= 1:
+            break
+        taux = a.lr * min(1.0, pas / a.chauffe) * (0.02 + 0.98 * 0.5 * (1 + math.cos(math.pi * avance)))
+        for x in opt.param_groups:
+            x["lr"] = taux * x["mult"]
+        cadres, scene, s = [], [], 0
+        while len(cadres) < a.lot:
+            try:
+                cs = melanger_scene(alea.choices(sources, parts)[0].tirer(dev), alea, dev, g, a.teinte, a.blanc)
+                if alea.random() < a.p_aveugle:
+                    cs = [aveugler(c) for c in cs]
+            except (RuntimeError, IndexError, OSError) as x:  # une scène illisible ne doit pas arrêter l'entraînement
+                noter(rate=f"{type(x).__name__} {str(x)[:100]}")
+                continue
+            if all(int((c.e >= 0).sum()) > 100 for c in cs):
+                cadres += cs
+                scene += [s] * len(cs)
+                s += 1
+        try:
+            with torch.autocast(dev, dtype=torch.bfloat16, enabled=dev == "cuda"):
+                sorties = reseau(cadres, scene)
+            p = perte_cadres(sorties, reseau, g, regions=a.regions)
+            if a.physique:
+                p2, ecart = perte_physique(reseau)
+                suivi.append(torch.stack([p.detach(), ecart if ecart is not None else p.new_tensor(torch.nan)]))
+                p = p + a.physique * p2
+            opt.zero_grad(set_to_none=True)
+            p.backward()
+        except torch.OutOfMemoryError:  # GPU partagé : ce lot est perdu, pas l'entraînement
+            sorties = p = None
+            opt.zero_grad(set_to_none=True)
+            torch.cuda.empty_cache()
+            manques += 1
+            if manques % 10 == 1:
+                noter(memoire="lot sauté", fois=manques)
+            time.sleep(2)
+            continue
+        for q in reseau.parameters():
+            if q.grad is None:
+                q.grad = torch.zeros_like(q)
+        norme = torch.nn.utils.clip_grad_norm_(reseau.parameters(), 1.0)
+        if torch.isfinite(norme):
+            opt.step()
+        pas += 1
+        with torch.no_grad():
+            d = min(0.999, (1 + pas) / (10 + pas))
+            for x, y in zip(ema.parameters(), reseau.parameters()):
+                x.lerp_(y, 1 - d)
+        cumul.append(p.detach())
+        if pas % 100 == 0:
+            if suivi:  # perte des paires seule, puis écart moyen à la réflectance vraie
+                q = torch.stack(suivi).nanmean(0)
+                noter(paires=round(float(q[0]), 4), reflectance=round(float(q[1]), 3))
+                suivi = []
+            noter(pas=pas, perte=round(float(torch.stack(cumul).mean()), 4), lr=round(taux, 6), s_par_pas=round((time.time() - t0) / (pas - pas0), 3),
+                  go=round(torch.cuda.max_memory_allocated() / 1e9, 1) if dev == "cuda" else 0)
+            cumul = []
+        if pas in a.instantanes:
+            torch.save({"config": ema.config, "ema": ema.state_dict(), "pas": pas, "minutes": 0}, sortie / f"pas{pas}.pt")
+        if time.time() - derniere > 60 * a.eval_toutes:
+            derniere = time.time()
+            sauver((time.time() - debut) / 60)
+    sauver((time.time() - debut) / 60 if a.pas_total else a.minutes)
+    noter(pas=pas, fin=True)
+
+
+def options():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("sortie")
+    p.add_argument("--depart", type=Path)
+    p.add_argument("--minutes", type=float, default=30)
+    p.add_argument("--pas_total", type=int, default=0, help="arrêt au nombre de pas et non à la durée : deux bras restent comparables sur un GPU partagé")
+    p.add_argument("--graine", type=int, default=1)
+    p.add_argument("--lot", type=int, default=16, help="cadres par pas")
+    p.add_argument("--lr", type=float, default=3e-4)
+    p.add_argument("--lr_neuf", type=float, default=2.0, help="multiplie le taux des couches globales")
+    p.add_argument("--chauffe", type=int, default=300)
+    p.add_argument("--regions", type=float, default=0.5)
+    p.add_argument("--globales", type=int, default=0)
+    p.add_argument("--sobre", action="store_true", help="recalcule les blocs les plus lourds au lieu de les garder")
+    p.add_argument("--traces", type=Path, nargs="*", default=[])
+    p.add_argument("--part_trace", type=float, default=0.0)
+    p.add_argument("--poids_traces", type=lambda x: [float(y) for y in x.split(",")], help="poids de chaque dossier de scènes tracées. Sans lui, chaque scène compte autant")
+    p.add_argument("--plan", default="1,0,0,0", help="parts des scènes seules, avec tuiles, à plusieurs vues, mixtes")
+    p.add_argument("--max_scenes", type=int, default=0)
+    p.add_argument("--banque", type=Path)
+    p.add_argument("--part_banque", type=float, default=0.6)
+    p.add_argument("--reserve", type=int, default=200)
+    p.add_argument("--part_rejeu", type=float, default=0.0, help="part des scènes tirées de l'ancienne loi, celle de t13")
+    p.add_argument("--part_fine", type=float, default=0.0)
+    p.add_argument("--physique", type=float, default=0.0, help="poids de la réflectance vraie demandée à chaque cellule (E064)")
+    p.add_argument("--teinte", action="store_true", help="la couleur du reflet se permute avec celle de la base")
+    p.add_argument("--blanc", type=float, default=0.0, help="écart type d'une erreur de blanc sur la teinte des reflets, par scène")
+    p.add_argument("--p_aveugle", type=float, default=0.0, help="part des scènes lues sans la forme : ni cavité, ni normale, ni position")
+    p.add_argument("--instantanes", type=lambda x: [int(y) for y in x.split(",")], default=[])
+    p.add_argument("--photo", type=float, default=0.7)
+    p.add_argument("--p_recolore", type=float, default=0.25)
+    p.add_argument("--eval_toutes", type=float, default=5.0)
+    return p
+
+
+if __name__ == "__main__":
+    entrainer(options().parse_args())
