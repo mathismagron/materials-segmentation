@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from objet_fabrique import JEU, OBJET, fabriquer, proposer
 
-from donnees import annotation, atelier_relecture, cellules, relecture
+from donnees import annotation, atelier, atelier_relecture, cellules, relecture
 
 
 @pytest.fixture
@@ -167,3 +167,14 @@ def test_serveur(boite):
         atelier.photos.arret.set()
         serveur.shutdown()
         serveur.server_close()
+
+
+def test_ancien_atelier_au_bord_de_la_photo(boite):
+    # La marge autour de l'objet dépasse ici de la photo : l'atelier de peinture doit quand même enregistrer.
+    a = atelier.Atelier(JEU, OBJET, "bob", "d8", [0], "claude")
+    info = a.info(0)
+    etiquettes, touche = a.depart(0)
+    assert etiquettes.shape == (info["hauteur"], info["largeur"])
+    # La zone incertaine de la proposition arrive sans avis, jamais comme une matière.
+    assert set(np.unique(etiquettes)) == {0, 1, 2}
+    assert a.enregistrer(0, etiquettes.tobytes() + touche.tobytes())["enregistre"]

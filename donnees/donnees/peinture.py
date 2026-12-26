@@ -8,7 +8,7 @@ aussi la pose.
 
 import numpy as np
 
-from . import annotation, geometrie, labels
+from . import annotation, cellules, geometrie, labels
 
 MARGE = 20
 AIDE = ("Page suiv. / Page préc. : pose suivante / précédente (enregistre)\n"
@@ -21,10 +21,7 @@ AIDE = ("Page suiv. / Page préc. : pose suivante / précédente (enregistre)\n"
 
 
 def recadrage(masque):
-    v, u = np.nonzero(masque)
-    if not len(v):
-        return slice(0, masque.shape[0]), slice(0, masque.shape[1])
-    return (slice(max(v.min() - MARGE, 0), v.max() + MARGE + 1), slice(max(u.min() - MARGE, 0), u.max() + MARGE + 1))
+    return cellules.cadre(masque, MARGE)
 
 
 def ton(images, masque):
