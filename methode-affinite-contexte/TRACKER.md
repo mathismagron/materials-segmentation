@@ -2488,6 +2488,8 @@ Branche `exp/E085-reel-et-surface`, partie de `exp/E076-simulateur`. Vérités d
 4. Couverture du réel : distance médiane de `moka_pot` en baisse d'au moins 10 % face à la loi d'hier, aucun objet dégradé de plus de 3 %.
 
 - **Décalage** : choisi sur des scènes simulées de contrôle, jamais sur un objet réel.
+- **Précision ajoutée le 2026-12-26 à 23:50, avant tout entraînement** : relus par la chaîne de cette nuit (`labo/reel/evaluer.sh`), N et N2 font 0,898 et 0,850 sur `dev2`, et non 0,911 et 0,874. Le code d'hier relancé cette nuit redonne les notes de cette nuit : l'écart vient de la machine d'avant, sans cause trouvée, et
+  se concentre sur `d02` et `d12`, que chaque lecture coupe ou réunit au hasard. Le seuil de 0,913 reste celui du verdict. L'écart à N et N2 lus par la même chaîne (0,874 en moyenne) est donné à côté.
 - **D'où vient le gain** : Q (1 000 premières scènes de la nouvelle loi) contre N et N2 (1 000 scènes de l'ancienne) dit l'effet de la nature des scènes. P1 (environ 10 000 scènes) contre Q dit l'effet du nombre. Les nouveaux réseaux lus avec et sans les mesures ajoutées disent l'effet des mesures. Même recette, même nombre de pas (18 500) pour tous.
 
 ## Pièges relevés
