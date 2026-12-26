@@ -2284,12 +2284,14 @@ Chacun a travaillé 35 minutes sur le code et la machine, sans voir l'avis des a
   | Réseau | Scènes | Pas |
   |---|---|---|
   | V (E068, déjà entraîné) | ancien simulateur seul, tirées à la volée, donc jamais deux fois la même | 14 000 |
-  | **N** | les 1 000 scènes du lot témoin du nouveau simulateur, et rien d'autre | 15 000 |
+  | **N** | les 1 000 scènes du lot témoin du nouveau simulateur, et rien d'autre | 18 500, soit 2 h 30 |
   | R1, R2 (E068, déjà entraînés) | 60 % de scènes tracées par Blender, 40 % d'ancien simulateur | 14 000 |
   | **M** | la recette de R1, où les 1 000 scènes du lot témoin prennent la place de celles de Blender | 15 000 |
 
   Départ de t13, huit couches globales, taux de 3e-4, lots de 12 cadres, mêmes permutations de couleur. Une graine par bras (41).
-- **Handicap connu de N** : 1 000 scènes relues environ 45 fois chacune, contre des scènes toujours neuves pour V, et 3 948 scènes tracées pour R1 et R2.
+- **Durée** : 2 h 30 au moins par entraînement, consigne de la mission. Un pas de N coûte moins cher qu'un pas de V, d'où 4 500 pas de plus : changé trois minutes après le départ de N, qui a été relancé, sans avoir rien lu. C'est un avantage possible
+  pour N, sans doute petit (allonger un entraînement n'a rien donné jusqu'ici, voir u04 et E026).
+- **Handicap connu de N** : 1 000 scènes relues environ 55 fois chacune, contre des scènes toujours neuves pour V, et 3 948 scènes tracées pour R1 et R2.
 - **Lecture** : `dev2`, 12 objets, huit poses chacun, toutes les photos de la pose et de ses voisines, décalage choisi une fois par réseau sur les 120 scènes de contrôle de la nouvelle loi. La note au décalage 1,0 est donnée à côté pour tous, car
   cette règle avantage peut-être les réseaux du nouveau simulateur. Vraies photos (`moka_pot`, `rock`, deux sphères) regardées, et comptées seulement par le nombre de matières sur les trois objets d'une seule matière.
 - **Le nouveau simulateur aide si** N dépasse V de 0,02 sur `dev2`, et garde un écart positif sans la théière `d02`, qui portait à elle seule les gains d'E068.
