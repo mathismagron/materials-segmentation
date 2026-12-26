@@ -153,6 +153,12 @@ def test_serveur(boite):
         r = json.loads(lire(f"/api/pose/0/peindre?zone=2&boite={','.join(map(str, boite_uv))}", b"\x01" * 25))
         assert r["peintes"] > 0 and r["etat"]["annulable"] == "peindre"
         assert json.loads(lire("/api/geste/annuler", b"{}"))["geste"]["pose"] == 0
+        # Un geste renvoyé après une coupure (même clé) rend la même réponse sans compter deux fois.
+        coup, cle = f"/api/pose/0/peindre?zone=2&boite={','.join(map(str, boite_uv))}", {"X-Geste": "abc"}
+        premier, second = (json.loads(lire(coup, b"\x01" * 25, **cle)) for _ in range(2))
+        assert premier["peintes"] == second["peintes"] > 0 and premier["etat"]["gestes"] == second["etat"]["gestes"] == 1
+        premier, second = (json.loads(lire("/api/geste/annuler", b"{}", **{"X-Geste": "def"})) for _ in range(2))
+        assert premier["geste"]["n"] == second["geste"]["n"] and second["etat"]["gestes"] == 0
         poses = json.loads(lire("/api/zone/4"))
         assert len(poses) == 4 and poses[0]["pixels"] >= poses[-1]["pixels"]
         assert set(json.loads(lire("/api/suivre?pose=0&v=40&u=60&vers=1"))) == {"v", "u"}

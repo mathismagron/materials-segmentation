@@ -130,6 +130,15 @@ class AtelierRelecture:
             raise ValueError(f"geste inconnu : {nom}")
         return {"etat": r.etat()}
 
+    def une_fois(self, cle, action):
+        """Comme `Relecture.une_fois`, avec la même réponse pour un geste renvoyé que pour un geste neuf."""
+        reponse, deja = self.relu.une_fois(cle, action)
+        if deja is None:
+            return reponse
+        cible = next((g for g in self.relu.journal if g["n"] == deja.get("cible")), None)
+        return {"etat": self.relu.etat(), "geste": cible, "peintes": deja.get("peintes", 0), "bilan": deja.get("bilan"),
+                "dossier": str(self.relu.dossier)}
+
     def peindre(self, k, numero, boite, corps):
         v0, u0, h, w = boite
         masque = np.zeros(self.surface.carte(k).shape, bool)
@@ -217,11 +226,13 @@ def gestionnaire(atelier):
                 return self.repondre({"erreur": "origine refusée"}, code=403)
             adresse = urlsplit(self.path)
             parties, d = adresse.path.strip("/").split("/"), parse_qs(adresse.query)
+            cle = self.headers.get("X-Geste")
             if parties[:2] == ["api", "geste"]:
-                return self.repondre(atelier.geste(parties[2], json.loads(corps or b"{}")))
+                return self.repondre(atelier.une_fois(cle, lambda: atelier.geste(parties[2], json.loads(corps or b"{}"))))
             if parties[:2] == ["api", "pose"] and parties[3] == "peindre":
                 boite = [int(x) for x in d["boite"][0].split(",")]
-                return self.repondre(atelier.peindre(int(parties[2]), int(d["zone"][0]), boite, corps))
+                return self.repondre(atelier.une_fois(cle, lambda: atelier.peindre(int(parties[2]), int(d["zone"][0]), boite,
+                                                                                  corps)))
             self.repondre({"erreur": "introuvable"}, code=404)
 
     return Gestionnaire

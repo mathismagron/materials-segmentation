@@ -49,6 +49,7 @@ class Relecture:
         self.dossier = annotation.dossier(jeu, objet, nom_dossier(proposition, relecteur))
         (self.dossier / "coups").mkdir(parents=True, exist_ok=True)
         self.journal = self._lire_journal()
+        self._cle = None
         self._coups = {}
         self._rejouer()
 
@@ -161,10 +162,28 @@ class Relecture:
 
     # Gestes
 
+    def une_fois(self, cle, action):
+        """Exécute `action`, sauf si le geste de clé `cle` est déjà au journal.
+
+        Quand la connexion coupe après l'écriture et avant la réponse, la page renvoie le même geste : il ne doit pas
+        compter deux fois. Rend le résultat de `action`, ou le geste déjà écrit.
+        """
+        with self.verrou:
+            deja = next((g for g in reversed(self.journal) if cle and g.get("cle") == cle), None)
+            if deja is not None:
+                return None, deja
+            self._cle = cle
+            try:
+                return action(), None
+            finally:
+                self._cle = None
+
     def _ecrire(self, action, coup=None, **details):
         with self.verrou:
             geste = {"n": len(self.journal) + 1, "date": time.strftime("%Y-%m-%d %H:%M:%S"), "auteur": self.relecteur,
                      "action": action, **details}
+            if self._cle:
+                geste["cle"] = self._cle
             if coup is not None:
                 chemin = self.dossier / "coups" / f"{geste['n']:06d}.npy"
                 with open(chemin, "wb") as f:

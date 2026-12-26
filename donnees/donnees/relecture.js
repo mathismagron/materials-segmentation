@@ -18,11 +18,12 @@ const IMAGES = [["maximum", "Toutes les lampes"], ["mediane", "Sans les reflets"
 // ---------- Échanges avec le serveur : un geste à la fois, jamais perdu en silence ----------
 const pause = ms => new Promise(ok => setTimeout(ok, ms));
 function envoyer(url, corps) {
+  const cle = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;  // un geste renvoyé après une coupure ne compte qu'une fois
   R.enCours++; afficherSauvegarde();
   const suite = R.file.then(async () => {
     for (;;) {
       let reponse;
-      try { reponse = await fetch(url, { method: "POST", body: corps }); }
+      try { reponse = await fetch(url, { method: "POST", body: corps, headers: { "X-Geste": cle } }); }
       catch { $("panne").style.display = "block"; await pause(1500); continue; }
       $("panne").style.display = "none";
       const r = await reponse.json();
