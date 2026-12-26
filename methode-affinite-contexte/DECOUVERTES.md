@@ -21,6 +21,17 @@ d'une commande de la mission, **[supposé]** n'a pas été vérifié.
   d'un reflet, par exemple pour séparer deux métaux.
 - **Cycles rend noire une face opposée à ses normales** (cycle 4) [mesuré]. Environ 2 modèles d'Objaverse sur 60 sont touchés. `orienter` dans `maillages.py` les remet d'accord.
 
+## Sur le rendu et les scènes de synthèse (mission du 2026-12-26)
+
+- **Un même Blender qui enchaîne des scènes peut les mélanger** (E077) [mesuré]. Avec `use_persistent_data`, Cycles garde parfois une lampe ou une matière de la scène d'avant : 25 % d'énergie perdue sur une scène, 27 et 36 % en trop sur deux LED d'une autre. À vérifier dans toute usine de rendu : rendre
+  une scène dans un Blender neuf et comparer. Le banc commun l'utilise aussi pour les scènes réalistes (`banc-synthese/blender/rendre.py`), mais dans une seule scène à la fois. Nous n'avons pas vérifié s'il est touché.
+- **Le grain du rendu change les cartes à lui seul** (E076) [mesuré]. Deux rendus à 1 024 échantillons de la même scène donnent des cartes qui ne s'accordent qu'à 0,85 à 0,92.
+- **Le grain d'un rendu peut trahir la matière** (E081) [mesuré]. Le métal et les translucides grésillent plus que le reste, davantage que ne le ferait un vrai capteur. Un réseau peut l'apprendre. Leur donner plus d'échantillons.
+- **Cycles ne regarde qu'une LED par rebond** (E078) [lu dans le code et mesuré]. Avec 30 LED, 1 024 échantillons ne font que 34 mesures par LED. Éclairer chaque point touché par toutes les LED donne le même résultat bien plus vite. Le traceur est dans `labo/sim2/traceur.py`, au même format de scène que Blender.
+- **Borner les reflets indirects, réglage courant de Cycles, efface jusqu'à 40 % du métal qui se reflète dans du métal** (E081) [mesuré].
+- **Le même aluminium renvoie 0,38 sur le corps de `moka_pot` et 0,98 sur ses nervures** (E079) [ajusté sur les photos]. Le niveau d'un reflet ne suffit donc pas à séparer deux métaux gris.
+- **Une réplique juste à 3 % en intensité reste loin dans nos canaux** (E079) [mesuré]. Sur la sphère mate, l'écart moyen vaut 0,8 fois la distance entre deux matières. Ce qui compte n'est pas de copier un objet, mais de tirer assez de défauts de prise de vue.
+
 ## Sur la lecture
 
 - **Le choix des photos est un tirage au sort que nous n'avions jamais mesuré** (E054, E055) [mesuré]. 24 photos au lieu de 8 font passer S_synth de 0,879 à 0,927, mais deux cas en font 93 %, et huit autres photos
