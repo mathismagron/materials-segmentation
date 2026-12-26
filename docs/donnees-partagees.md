@@ -267,7 +267,8 @@ méthode `affinite-contexte`. **Elles ne font pas partie du banc de développeme
   conditions, pas la CC BY 4.0 du reste du dépôt. Les auteurs demandent aussi d'éviter tout usage offensant de `buddha`, objet religieux.
 - **Ni leurs photos ni leur maillage ne sont sur notre dépôt.** Le dépôt porte les labels et la calibration recalée. `assurer bonn2011 minotaur` les
   télécharge, puis donne la commande qui prend les photos chez leurs auteurs. Cette commande garde la calibration recalée et les masques déjà
-  présents, donc les cartes tombent sur les mêmes pixels.
+  présents, donc les cartes tombent sur les mêmes pixels. Vérifié le 2026-12-26 dans une racine vide, en y remettant les photos déjà prises :
+  calibration, masques et maillage refaits sont identiques à ceux de l'annotation.
 
 ## Format des labels des objets réels
 

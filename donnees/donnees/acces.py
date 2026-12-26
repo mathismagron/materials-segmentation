@@ -2,7 +2,7 @@
 
 import json
 
-from . import bonn2011, commun, hub, martine, paquets
+from . import commun, hub, martine, paquets
 
 
 def _assurer_hub(jeu, objet, quoi, temoin, obligatoire=True):
@@ -35,7 +35,7 @@ def assurer(jeu, objet, tier="d8", verite=True):
         elif verite and not _assurer_hub(jeu, objet, "verite", base / objet / "verite/materiaux.json", obligatoire=False):
             print(f"Hugging Face : pas encore de labels pour {objet}")
         return base
-    if jeu == bonn2011.JEU:
+    if jeu == paquets.BONN:
         return _assurer_bonn(base, objet, verite)
     _assurer_hub(jeu, None, "commun", base / "calibration/lights/anisotropic.json")
     _assurer_hub(jeu, objet, tier, base / objet / "mvps" / tier / "sfm.json")
@@ -46,9 +46,9 @@ def assurer(jeu, objet, tier="d8", verite=True):
 
 def _assurer_bonn(base, objet, verite):
     """Calibration recalée et masques, puis labels, depuis notre dépôt. Les photos et le maillage restent chez leurs auteurs."""
-    _assurer_hub(bonn2011.JEU, objet, "calibration", base / objet / "objet.json")
+    _assurer_hub(paquets.BONN, objet, "calibration", base / objet / "objet.json")
     if verite:
-        _assurer_hub(bonn2011.JEU, objet, "verite", base / objet / "verite/materiaux.json")
+        _assurer_hub(paquets.BONN, objet, "verite", base / objet / "verite/materiaux.json")
     contenu = json.loads((base / objet / "objet.json").read_text(encoding="utf-8"))
     poses = contenu["poses"]
     if not all((base / objet / nom).exists() for nom in [contenu["maillage"], *(n for p in poses for n in p["images"])]):

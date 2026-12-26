@@ -13,7 +13,8 @@ EXCLUS = {"brut", "__pycache__", "controle", "journal.jsonl", "coups", "atelier_
 # Le reste d'une relecture se retrouve dans la vérité finale, sans les notes libres du relecteur (`cloture.sans_notes`).
 RELECTURE = "_relu_"
 # Jeux tenus à part du banc : leur dossier local est aussi leur dossier sur le dépôt.
-LOTS_A_PART = {"verdict-affinite", "bonn2011"}
+BONN = "bonn2011"
+LOTS_A_PART = {"verdict-affinite", BONN}
 
 
 def element_martine(jeu, objet):

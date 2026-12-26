@@ -182,7 +182,7 @@ Une statuette de 10 cm, hors de MARTINE (`docs/autres-jeux.md`). Dossier `bonn20
 
 **Relu et validé par xelema le 2026-12-26**, sans rien repeindre, puis finalisé en d8 (`finaliser minotaur claude_relu_xelema --jeu bonn2011`).
 Les poils, la marche brune et le dos du cou sont confirmés comme la même couche. Les 11 zones incertaines le restent : 16 % de la surface, 11 % des
-pixels. Sur 37 paires, 27 sont notées. Aucune ne contredit la carte.
+pixels. Sur 37 paires, 27 sont notées. Aucune ne contredit la carte. Publié le même jour dans `bonn2011/`, étiquette `labels-v6`.
 
 - Trois matières sûres : la couche verte qui recouvre le métal, le bronze mis à nu par l'usure, le marbre du socle. 17 zones, dont 11
   incertaines qui font 16 % de la surface, surtout l'intérieur creux de la tête. 37 paires.
@@ -201,7 +201,7 @@ Une statuette de 13 cm en bois peint et doré. Dossier `bonn2011/buddha/verite/a
 
 **Relu et validé par xelema le 2026-12-26**, sans rien repeindre, puis finalisé en d8 (`finaliser buddha claude_relu_xelema --jeu bonn2011`).
 Tous les rouges sont confirmés comme une seule peinture, et l'éclat du crâne comme du bois. Les 5 zones incertaines le restent : 7 % de la surface,
-5 % des pixels. Sur 29 paires, 24 sont notées. Aucune ne contredit la carte.
+5 % des pixels. Sur 29 paires, 24 sont notées. Aucune ne contredit la carte. Publié le même jour dans `bonn2011/`, étiquette `labels-v6`.
 
 - Trois matières sûres : la dorure, la peinture rouge, et le bois dans un éclat de 5 mm. 10 zones, dont 5 incertaines qui font 7 % de la
   surface, surtout là où l'or s'écaille plus finement que les photos. 29 paires.
@@ -222,6 +222,7 @@ l'étiquette `labels-v5`.
 uv run python -m donnees finaliser sneakers claude_relu_xelema --tiers d4 --version 2 --complement donnees/complements/sneakers.json
 ```
 
+- Publié le même jour, étiquette `labels-v6`. Archive retéléchargée et comparée à la copie locale : 1 139 fichiers identiques.
 - **89,7 % de la surface compte dans la note, en 14 matières.** 15 zones incertaines font le reste. Sur 49 paires, 35 sont notées.
 - Un seul statut change : **les panneaux jaunes des flancs (3,5 % de la surface) passent en incertain**. Le relecteur y voit sans doute le tissu de la
   pointe, mais peut-être sous une couche de peinture. C'est dommage pour P1, car c'était le même tissu en deux couleurs. Il reste la maille de
