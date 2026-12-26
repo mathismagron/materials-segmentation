@@ -120,7 +120,7 @@ def principal(a):
                 j.write(json.dumps({"n": n, "echec": geo.strip().splitlines()[-1]}) + "\n")
                 continue
             t = time.time()
-            for essai in range(3):  # la carte est parfois partagée : une mémoire pleine se retente après une attente
+            for essai in range(3):  # la carte est parfois partagée : on retente, après une attente si sa mémoire est pleine
                 try:
                     sc = T.Scene(desc, geo)
                     prise = prise_de(desc, sc, geo)
@@ -147,9 +147,10 @@ def principal(a):
                     erreur, sc = (type(x).__name__, str(x)[:300]), None
                     torch.cuda.empty_cache()
                     T.dr.flush_malloc_cache()
-                    if "out of memory" not in erreur[1].lower():
+                    pleine = "out of memory" in erreur[1].lower()
+                    if essai and not pleine:  # une autre erreur de la carte est parfois passagère : une seule reprise
                         break
-                    time.sleep(30 * (essai + 1))
+                    time.sleep(30 * (essai + 1) if pleine else 2)
             if erreur:
                 print("ECHEC gpu", n, *erreur, flush=True)
                 j.write(json.dumps({"n": n, "echec": erreur[0]}) + "\n")
