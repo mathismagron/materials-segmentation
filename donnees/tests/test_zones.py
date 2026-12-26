@@ -53,6 +53,14 @@ def test_paires_notees():
     assert np.isnan(zones.noter_paires(paires, [-1] * 4, [1] * 4)["score"])
 
 
+def test_variante_qui_nomme_une_zone():
+    legende = copy.deepcopy(LEGENDE)
+    legende["variantes"].append({"nom": "bandeau_a_part", "zones": {"bandeau": "bleu_du_bandeau"}})
+    paire = {"reponse": "meme", "a": {"zone": 2}, "b": {"zone": 3}}
+    assert zones.attendu(paire, legende) is True and zones.attendu(paire, legende, "bandeau_a_part") is False
+    assert zones.attendu({**paire, "b": {"zone": 1}, "reponse": "differente"}, legende, "bandeau_a_part") is False
+
+
 def test_finaliser_et_noter(tmp_path, monkeypatch):
     monkeypatch.setenv("MATERIALS_SEG_DATA", str(tmp_path))
     obj = fabriquer(tmp_path)
@@ -77,6 +85,9 @@ def test_finaliser_et_noter(tmp_path, monkeypatch):
     note = notation.noter(JEU, OBJET, "d8", vraies)
     assert note["moyenne"]["finitions_separees"]["ari"] == 1 and note["moyenne"]["principale"]["ari"] < 1
     assert json.loads((base / "materiaux.json").read_text(encoding="utf-8"))["relecteur"] == "alice"
+    # Des étiquettes numérotées à partir de 0 seraient lues comme « sans avis » par les paires : refusées.
+    with pytest.raises(ValueError, match="à partir de 1"):
+        notation.noter(JEU, OBJET, "d8", {k: carte - 1 for k, carte in reunies.items()})
 
 
 def test_objet_libre(tmp_path, monkeypatch):

@@ -34,6 +34,8 @@ def noter_carte(legende, materiau, zone, prediction):
         note = {"n": int(garder.sum()), "part_notee": float(garder.sum() / max((materiau > 0).sum(), 1))}
         if garder.any():
             p, v = prediction[garder], vraie[garder]
+            if p.min() <= 0:
+                raise ValueError("la prédiction doit donner une étiquette, à partir de 1, à tout pixel de l'objet (Q16)")
             note |= {"ari": evaluation.ari(p, v), "miou_symetrique": evaluation.miou_symetrique(p, v),
                      "k_predit": len(np.unique(p)), "k_vrai": len(np.unique(v)),
                      "f1_frontieres": evaluation.f1_frontieres(prediction, vraie, garder)["f1"]}

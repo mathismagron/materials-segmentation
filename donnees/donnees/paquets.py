@@ -8,7 +8,8 @@ import tarfile
 
 from . import commun
 
-EXCLUS = {"brut", "__pycache__", "controle"}
+# Le journal d'une relecture porte le nom du relecteur, ses horaires et ses commentaires : il reste local.
+EXCLUS = {"brut", "__pycache__", "controle", "journal.jsonl", "coups", "atelier_ouvert.json", "verrou", "proposition.json"}
 # Lots de test tenus à part du banc : leur dossier local est aussi leur dossier sur le dépôt.
 LOTS_A_PART = {"verdict-affinite"}
 

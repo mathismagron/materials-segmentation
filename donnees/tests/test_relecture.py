@@ -7,7 +7,8 @@ import numpy as np
 import pytest
 from objet_fabrique import JEU, OBJET, fabriquer, proposer
 
-from donnees import annotation, atelier, atelier_relecture, cellules, relecture
+from donnees import annotation, atelier, atelier_relecture, cellules, commun, paquets, photos, relecture
+from donnees.__main__ import nom_simple
 
 
 @pytest.fixture
@@ -133,7 +134,9 @@ def test_serveur(boite):
     base = f"http://127.0.0.1:{serveur.server_address[1]}"
 
     def lire(chemin, corps=None, **entetes):
-        with urllib.request.urlopen(urllib.request.Request(base + chemin, data=corps, headers=entetes)) as reponse:
+        entetes = {"X-Relecture": "essai/boite/claude/alice", **entetes}
+        requete = urllib.request.Request(base + chemin, data=corps, headers=entetes)
+        with urllib.request.urlopen(requete) as reponse:
             return reponse.read()
 
     try:
@@ -164,7 +167,8 @@ def test_serveur(boite):
         assert set(json.loads(lire("/api/suivre?pose=0&v=40&u=60&vers=1"))) == {"v", "u"}
         for chemin, corps, entetes, code in (("/api/pose/9/info", None, {}, 400), ("/api/pose/0/vue/../x.jpg", None, {}, 400),
                                              ("/rien", None, {}, 404), ("/api/geste/paire", b'{"paire": 9, "reponse": "meme"}', {}, 400),
-                                             ("/api/geste/valider", b"{}", {"Origin": "http://ailleurs.example"}, 403)):
+                                             ("/api/geste/valider", b"{}", {"Origin": "http://ailleurs.example"}, 403),
+                                             ("/api/geste/valider", b"{}", {"X-Relecture": "essai/autre/claude/alice"}, 409)):
             with pytest.raises(urllib.error.HTTPError) as erreur:
                 lire(chemin, corps, **entetes)
             assert erreur.value.code == code
@@ -184,3 +188,145 @@ def test_ancien_atelier_au_bord_de_la_photo(boite):
     # La zone incertaine de la proposition arrive sans avis, jamais comme une matière.
     assert set(np.unique(etiquettes)) == {0, 1, 2}
     assert a.enregistrer(0, etiquettes.tobytes() + touche.tobytes())["enregistre"]
+
+
+def test_journal_repare(boite):
+    r = ouvrir()
+    r.repondre_paire(1, "meme", commentaire="vu de très près")
+    chemin = r.dossier / "journal.jsonl"
+    entier = chemin.read_bytes()
+    # Coupure juste avant le retour à la ligne : le geste compte, et le suivant ne se colle pas derrière.
+    chemin.write_bytes(entier[:-1])
+    ouvrir().repondre_paire(2, "meme")
+    assert [g["n"] for g in ouvrir().journal] == [1, 2]
+    # Coupure au milieu d'un accent.
+    chemin.write_bytes(entier + entier[: entier.index("è".encode()) + 1])
+    assert len(ouvrir().journal) == 1 and chemin.read_bytes() == entier
+
+
+def test_ecriture_ratee_ne_salit_pas_le_journal(boite, monkeypatch):
+    r = ouvrir()
+    r.repondre_paire(1, "meme")
+    avant = (r.dossier / "journal.jsonl").read_bytes()
+    with monkeypatch.context() as m:
+        m.setattr(relecture.os, "fsync", lambda f: (_ for _ in ()).throw(OSError("disque plein")))
+        for action in (lambda: r.repondre_paire(2, "meme"), lambda: r.peindre(0, 4, carre(r, 0))):
+            with pytest.raises(OSError):
+                action()
+    assert (r.dossier / "journal.jsonl").read_bytes() == avant and len(r.journal) == 1
+    r.peindre(0, 4, carre(r, 0))
+    assert np.array_equal(ouvrir().zone, r.zone)
+
+
+def test_meme_reponse_une_seule_fois(boite):
+    r = ouvrir()
+    assert r.repondre_paire(1, "meme") and r.repondre_paire(1, "meme") is None
+    assert r.repondre_paire(1, "meme", "moyenne")
+    assert r.repondre_doute(4, "sur", "vert") and r.repondre_doute(4, "sur", "vert") is None
+    assert len(r.journal) == 3
+
+
+def test_changer_d_avis_ne_laisse_pas_de_trace(boite):
+    r = ouvrir()
+    r.repondre_doute(4, "sur", "vrt", commentaire="faute")
+    r.repondre_doute(4, "sur", "vert")
+    r.repondre_doute(4, "incertain")
+    zone = r.zone_nommee(4)
+    assert zone["matiere"] == "rouge" and zone["raison"] == "trop sombre" and "commentaire" not in zone
+    # Une zone proposée sûre et rendue incertaine prend la raison du relecteur, pas celle qui la disait sûre.
+    r.repondre_doute(3, "incertain", commentaire="trait net")
+    assert r.zone_nommee(3)["raison"] == "trait net"
+    r.modifier_zone(1, statut="incertain")
+    assert r.zone_nommee(1)["raison"] == relecture.RAISON_PAR_DEFAUT
+    r.repondre_paire(1, "ne_sait_pas")
+    r.valider()
+    legende = json.loads((r.dossier / "materiaux.json").read_text(encoding="utf-8"))
+    assert [m["nom"] for m in legende["materiaux"]] == ["rouge", "bleu"]
+    paire = r.paires_finales()[0]
+    assert paire["raison"] == "" and paire["proposition"]["raison"] == "couleur"
+
+
+def test_finaliser_refuse_une_validation_depassee(boite):
+    (annotation.dossier(JEU, OBJET, "claude") / "fiche.md").write_text("fiche", encoding="utf-8")
+    r = ouvrir()
+    r.repondre_doute(4, "sur", "vert")
+    r.valider()
+    assert r.valide and annotation.finaliser(JEU, OBJET, "claude_relu_alice", ["d8"])
+    assert (annotation.dossier_verite(JEU, OBJET) / "fiche.md").read_text(encoding="utf-8") == "fiche"
+    r.annuler()
+    assert r.valide is None and r.doutes == {}
+    with pytest.raises(ValueError, match="changé depuis"):
+        annotation.finaliser(JEU, OBJET, "claude_relu_alice", ["d8"])
+    # Une vérité à l'ancien format ne garde rien de la version à zones.
+    base = annotation.dossier(JEU, OBJET, "bob")
+    base.mkdir()
+    np.save(base / "materiau_faces.npy", np.ones(len(boite.maillage.faces), np.uint8))
+    annotation.materiaux(JEU, OBJET, "bob", ["carton"])
+    annotation.finaliser(JEU, OBJET, "bob", ["d8"])
+    verite = annotation.dossier_verite(JEU, OBJET)
+    assert not [p for p in verite.rglob("zone*") if "annotation" not in p.parts] and not (verite / "paires.json").exists()
+
+
+def test_proposition_refaite_refusee(boite):
+    r = ouvrir()
+    legende = annotation.dossier(JEU, OBJET, "claude") / "materiaux.json"
+    legende.write_text(legende.read_text(encoding="utf-8").replace("trop sombre", "trop clair"), encoding="utf-8")
+    r = ouvrir()  # aucun geste encore : rien à protéger
+    r.repondre_paire(1, "meme")
+    legende.write_text(legende.read_text(encoding="utf-8").replace("trop clair", "ombre"), encoding="utf-8")
+    with pytest.raises(ValueError, match="a changé"):
+        ouvrir()
+
+
+def test_caches_refaits_quand_les_donnees_changent(boite):
+    s = cellules.ouvrir(JEU, OBJET, "d8")
+    avant = [s.carte(k) for k in (0, 1)]
+    photos.preparer_pose(JEU, OBJET, "d8", 0)
+    photos.verifier_cache(boite)
+    assert photos.prete(JEU, OBJET, "d8", 0)
+    chemin = boite.dossier / "objet.json"
+    contenu = json.loads(chemin.read_text())
+    contenu["poses"][0], contenu["poses"][1] = contenu["poses"][1], contenu["poses"][0]
+    chemin.write_text(json.dumps(contenu, indent=2))
+    neuf = cellules.ouvrir(JEU, OBJET, "d8")
+    assert np.array_equal(neuf.carte(0), avant[1]) and not np.array_equal(neuf.carte(0), avant[0])
+    photos.verifier_cache(neuf.obj)
+    assert not photos.prete(JEU, OBJET, "d8", 0)
+
+
+def test_zone_plus_fine_qu_une_cellule(boite, monkeypatch):
+    monkeypatch.setattr(cellules, "FINESSE", 400)
+    base = annotation.dossier(JEU, OBJET, "claude")
+    faces, legende = np.load(base / "zone_faces.npy"), json.loads((base / "materiaux.json").read_text(encoding="utf-8"))
+    faces[np.flatnonzero(faces == 1)[::40]] = 5
+    legende["zones"].append({"id": 5, "nom": "lisere", "statut": "incertain", "matiere": None, "raison": "trop fin"})
+    np.save(base / "zone_faces.npy", faces)
+    (base / "materiaux.json").write_text(json.dumps(legende), encoding="utf-8")
+    r = ouvrir()
+    assert not (r.zone_depart == 5).any() and "lisere" in [z["nom"] for z in r.questions()]
+    r.valider()
+    assert np.array_equal(np.load(r.dossier / "zone_faces.npy"), faces)
+    assert "lisere" in [z["nom"] for z in json.loads((r.dossier / "materiaux.json").read_text(encoding="utf-8"))["zones"]]
+
+
+def test_un_seul_atelier_par_relecture(boite, capsys):
+    dossier = annotation.dossier(JEU, OBJET, relecture.nom_dossier("claude", "alice"))
+    premier, second = commun.Verrou(dossier / "verrou"), commun.Verrou(dossier / "verrou")
+    assert premier.prendre() and not second.prendre()
+    atelier_relecture.lancer(JEU, OBJET, "claude", "alice", ouvrir=False)
+    assert "se prépare déjà" in capsys.readouterr().out
+    premier.rendre()
+    assert second.prendre()
+    second.rendre()
+
+
+def test_rien_de_prive_dans_l_archive(boite):
+    r = ouvrir()
+    r.peindre(0, 4, carre(r, 0))
+    r.valider()
+    noms = {p.name for p in paquets.fichiers(JEU, OBJET, "verite")}
+    assert "zone_faces.npy" in noms and not noms & {"journal.jsonl", "000001.npy", "proposition.json", "verrou"}
+
+
+def test_nom_du_relecteur():
+    assert [nom_simple(n) for n in ("Élodie Martin", "xelema", "Iñigo", "李")] == ["elodie-martin", "xelema", "inigo", ""]

@@ -50,3 +50,6 @@ body.mode-paires #paire { display: grid; } body.mode-paires #scene { display: no
 #voile { position: fixed; inset: 0; background: #000a; z-index: 30; display: none; align-items: center; justify-content: center; }
 #voile > div { background: var(--panneau); border: 1px solid var(--bord); border-radius: 10px; padding: 20px 26px; max-width: 620px; line-height: 1.55; max-height: 86vh; overflow: auto; }
 #voile h2 { margin-top: 0; } #voile kbd { background: #444; border-radius: 3px; padding: 0 6px; font: 12px monospace; }
+.nav { align-items: center; margin-bottom: 6px; } .nav b { font-size: 13px; color: var(--texte); } .nav button { width: 54px; font-size: 17px; line-height: 1; padding: 5px; }
+.marque.petite { width: 16px; height: 16px; margin: -8px 0 0 -8px; } .badge { display: inline-block; margin-bottom: 2px; }
+body:not(.mode-doutes) .liste-doutes, body:not(.mode-paires) .liste-paires, body.mode-paires #bZones { display: none; } #zoneChoisie { border-top: 1px solid var(--bord); margin-top: 6px; } #zoneChoisie select { max-width: 150px; }

@@ -10,6 +10,8 @@ const el = (balise, attributs = {}, ...enfants) => { const e = document.createEl
   e.append(...enfants.filter(x => x !== null && x !== undefined)); return e; };
 const remplir = (e, ...enfants) => e.replaceChildren(...enfants.filter(x => x !== null && x !== undefined));
 const lisible = nom => (nom || "").replace(/_/g, " ");
+const titre = z => z.titre || lisible(z.nom);
+const RAISON_VIDE = "Doute du relecteur, raison à préciser.";
 const REPONSES = [["meme", "Pareil", "même matière"], ["meme_finition_differente", "Pareil, finition différente", "même matière, l'une plus polie ou plus lisse"],
   ["differente", "Différent", "deux matières"], ["ne_sait_pas", "Je ne sais pas", "la paire ne comptera pas"]];
 const nomReponse = r => (REPONSES.find(x => x[0] === r) || [0, "?"])[1];
@@ -22,11 +24,11 @@ function envoyer(url, corps) {
   R.enCours++; afficherSauvegarde();
   const suite = R.file.then(async () => {
     for (;;) {
-      let reponse;
-      try { reponse = await fetch(url, { method: "POST", body: corps, headers: { "X-Geste": cle } }); }
+      let reponse, r;
+      try { reponse = await fetch(url, { method: "POST", body: corps, headers: { "X-Geste": cle, "X-Relecture": encodeURIComponent(S.session.identite) } }); r = await reponse.json(); }
       catch { $("panne").style.display = "block"; await pause(1500); continue; }
       $("panne").style.display = "none";
-      const r = await reponse.json();
+      if (reponse.status === 409) { voile(el("h2", {}, "Cette page n'est plus la bonne"), el("p", {}, `Elle montre ${S.session.objet}, mais ${r.erreur}. Votre dernier geste n'a pas été enregistré.`), el("p", {}, `Fermez-la, puis relancez la commande pour ${S.session.objet}.`)); throw new Error(r.erreur); }
       if (!reponse.ok) throw new Error(r.erreur);
       R.derniere = new Date(); if (r.etat) recevoir(r.etat); return r;
     }
@@ -43,6 +45,12 @@ function recevoir(etat) {
   S.etat = etat; R.zones = new Map(etat.zones.map(z => [z.id, z])); styles();
   $("bAnnuler").disabled = !etat.annulable; $("bRetablir").disabled = !etat.retablissable; compteurs();
 }
+window.addEventListener("beforeunload", ev => { if (R.enCours > 0) { ev.preventDefault(); ev.returnValue = ""; } });
+document.addEventListener("visibilitychange", async () => {  // un autre onglet a pu avancer pendant ce temps
+  if (document.hidden || R.enCours) return; const s = await json("/api/session").catch(() => null);
+  if (s && s.identite === S.session.identite && s.etat.gestes !== S.etat.gestes) { recevoir(s.etat); if (S.info) await rafraichir(); redessiner(); }
+});
+const redessiner = () => ({ doutes: panneauDoute, paires: () => paire() && panneauPaire(), peindre: () => { matieres(); dessinerMateriaux(); } })[R.mode]?.();
 let minuterie;
 function toast(texte, duree = 2200) { const t = $("toast"); t.textContent = texte; t.style.display = "block"; clearTimeout(minuterie); minuterie = setTimeout(() => t.style.display = "none", duree); }
 
@@ -86,7 +94,7 @@ const precharger = k => { for (let i = 0; i < S.session.n_led; i++) image(k, "le
 chargerImage = (img, nom) => image(S.poses[S.index], nom).then(i => { img.src = i.src; return img.decode().catch(() => {}); });
 
 allerA = async function (k, vue = {}) {
-  const numero = ++R.chargement; R.preparation = setTimeout(() => { $("chargement").style.display = "flex"; $("chargement").textContent = `Préparation de la pose ${k}…`; }, 250);
+  const numero = ++R.chargement; abandonnerTrait(); R.charge = true; const preparation = setTimeout(() => { if (numero !== R.chargement) return; $("chargement").style.display = "flex"; $("chargement").textContent = `Préparation de la pose ${k}…`; }, 250);
   try {
     const [info, zones] = await Promise.all([json(`/api/pose/${k}/info`), lireZones(k), image(k, S.vue === "led" ? "led" + S.led : S.vue)]);
     if (numero !== R.chargement) return;
@@ -97,8 +105,11 @@ allerA = async function (k, vue = {}) {
     if (numero !== R.chargement) return;
     if (vue.cadre) cadrer(vue.cadre); else if (vue.point) centrer(vue.point, vue.zoom || S.zoom); else ajuster();
     rendre(); affichage(); film(); precharger(k); $("infoPose").textContent = `Pose ${k}, ${S.w} × ${S.h} pixels`;
-  } finally { clearTimeout(R.preparation); if (numero === R.chargement) $("chargement").style.display = "none"; }
+  } finally { clearTimeout(preparation); if (numero === R.chargement) { R.charge = false; $("chargement").style.display = "none"; } }
 };
+// Un trait commencé sur une photo ne doit jamais finir sur une autre.
+function abandonnerTrait() { if (S.trace || S.polygone.length) toast("Trait abandonné : la pose change."); S.trace = null; S.polygone = []; cHors.clearRect(0, 0, S.w, S.h); }
+toile.addEventListener("mousedown", ev => { if (R.charge && R.mode === "peindre") { ev.stopImmediatePropagation(); toast("La pose se charge, un instant."); } }, true);
 const lireZones = k => fetch(`/api/pose/${k}/zones`).then(r => r.arrayBuffer()).then(b => new Uint8Array(b));
 async function rafraichir() { const k = S.poses[S.index], z = await lireZones(k); if (k === S.poses[S.index] && z.length === S.w * S.h) { S.etiquettes = z; rendre(); } }
 function cadrer([u0, v0, u1, v1]) {
@@ -121,12 +132,12 @@ const cadres = async id => R.cadres[id] ??= await json(`/api/zone/${id}`);
 
 function film() {
   const f = $("film"); if (!f.children.length) for (const k of S.poses) {
-    const img = el("img", { alt: "" }); f.append(el("div", { class: "vue", title: `Pose ${k}`, "data-k": k, onclick: () => changerPose(k) }, img, el("span", {}, k)));
+    const img = el("img", { alt: "" }); f.append(el("div", { class: "vue", "data-k": k, onclick: () => changerPose(k) }, img, el("span", {}, k)));
   }
   let actives = [S.poses[S.index]], bonnes = null, premieres = [];
   if (R.mode === "doutes" && question()) { const c = R.cadres[question().id]; if (c?.length) { const seuil = c[0].pixels * .25; bonnes = new Set(c.filter(x => x.pixels > seuil).map(x => x.pose)); premieres = c.slice(0, 4).map(x => x.pose); } }
   if (R.mode === "paires" && paire()) { const c = paire().choix; bonnes = new Set(c.flatMap(x => [x.a.pose, x.b.pose])); actives = c[R.choix] ? [c[R.choix].a.pose, c[R.choix].b.pose] : []; }
-  for (const v of f.children) { const k = +v.dataset.k; v.classList.toggle("actif", actives.includes(k)); v.classList.toggle("loin", !!bonnes && !bonnes.has(k)); v.classList.toggle("bonne", premieres.includes(k)); }
+  for (const v of f.children) { const k = +v.dataset.k; v.classList.toggle("actif", actives.includes(k)); v.classList.toggle("loin", !!bonnes && !bonnes.has(k)); v.classList.toggle("bonne", premieres.includes(k)); v.title = `Pose ${k}` + (premieres.includes(k) ? " : une des meilleures pour cette zone" : bonnes && !bonnes.has(k) ? (R.mode === "paires" ? " : ne montre pas cette paire" : " : montre mal cette zone") : ""); }
   const a = f.querySelector(".actif"); if (a && (a.offsetLeft < f.scrollLeft || a.offsetLeft + 80 > f.scrollLeft + f.clientWidth)) f.scrollLeft = a.offsetLeft - f.clientWidth / 2;
 }
 async function vignettes() {
@@ -160,7 +171,7 @@ async function changerMode(mode) {
 // ---------- Doutes ----------
 async function montrerDoute(i) {
   const n = S.session.questions.length; if (!n) { $("panneau-doutes").replaceChildren(el("p", {}, "Aucun doute à trancher.")); return S.info || allerA(0); }
-  R.q = (i + n) % n; const z = question(); panneauDoute();
+  R.q = (i + n) % n; const z = question(); panneauDoute(); $("droite").scrollTop = 0; if (!$("voirEtiquettes").checked) cacherZones(false);
   const v = (z.vues || [])[0], liste = await cadres(z.id); if (z !== question()) return;
   if (v) return voirConseil(v); if (liste.length) return allerA(liste[0].pose, { cadre: liste[0].cadre });
 }
@@ -176,23 +187,24 @@ const estProposee = (z, o) => z.statut === "incertain" ? o.statut === "incertain
 function panneauDoute() {
   const z = question(), fait = douteFait(z), p = $("panneau-doutes"), n = S.session.questions.length, commentaire = el("textarea", { id: "commentaire", rows: 1, placeholder: "Commentaire (facultatif), à écrire avant de répondre" });
   commentaire.value = fait?.commentaire || "";
-  remplir(p, el("div", { class: "rang" }, `${z.statut === "incertain" ? "Doute" : "À confirmer"} ${R.q + 1} sur ${n}`, el("span", { class: "badge" + (z.statut === "sur" ? " sur" : "") }, z.statut === "sur" ? "proposé sûr : " + lisible(z.matiere) : "proposé incertain")),
-    el("h2", {}, lisible(z.nom)), el("p", {}, z.question || z.raison), z.question && z.raison ? el("p", {}, z.raison) : null, z.indices ? el("p", { style: "color:var(--doux)" }, "Indices : " + z.indices) : null,
+  commentaire.onchange = async () => { const f = douteFait(z), c = commentaire.value.trim(); if (f && c !== (f.commentaire || "") && !R.bloque) { await geste("doute", { zone: z.id, statut: f.statut, matiere: f.matiere || null, finition: f.finition || null, texte: f.texte, commentaire: c }).catch(() => {}); toast("Commentaire enregistré"); } };
+  remplir(p, navigation(`${z.statut === "incertain" ? "Doute" : "À confirmer"} ${R.q + 1} sur ${n}`, () => montrerDoute(R.q - 1), () => montrerDoute(R.q + 1)), el("span", { class: "badge" + (z.statut === "sur" ? " sur" : "") }, z.statut === "sur" ? "proposé sûr : " + lisible(z.matiere) : "proposé incertain"),
+    el("h2", {}, titre(z)), el("p", {}, z.question || z.raison), z.question && z.raison ? el("p", {}, z.raison) : null, z.indices ? el("p", { style: "color:var(--doux)" }, "Indices : " + z.indices) : null,
     z.vues?.length ? el("div", { class: "conseils" }, ...z.vues.map(v => el("span", { class: "conseil", title: v.note || "", onclick: () => voirConseil(v) }, `Pose ${v.pose}` + (v.led !== undefined && v.led !== null ? `, lampe ${v.led}` : "") + (v.note ? ` : ${v.note}` : "")))) : null,
     ...options(z).map(o => el("button", { class: "reponse" + (fait && (fait.texte === o.texte) ? " choisie" : ""), "data-cle": o.cle, onclick: () => repondreDoute(o) }, el("kbd", {}, o.cle),
       el("span", {}, o.texte, estProposee(z, o) ? el("small", {}, `avis de ${S.session.auteur_proposition} (Entrée)`) : null, o.detail ? el("small", {}, o.detail) : null))),
     el("div", { class: "deux" }, el("input", { type: "text", id: "autreMatiere", placeholder: "Autre matière…", onkeydown: ev => { if (ev.key === "Enter" && ev.target.value.trim()) autreMatiere(ev.target.value); } }), el("button", { onclick: () => autreMatiere($("autreMatiere").value) }, "C'est celle-ci")),
-    commentaire, el("div", { class: "deux" }, el("button", { onclick: () => montrerDoute(R.q - 1) }, "‹ Précédent"), el("button", { onclick: () => montrerDoute(R.q + 1) }, "Suivant ›")),
-    el("button", { style: "width:100%", onclick: () => { S.materiau = z.id; changerMode("peindre"); } }, "Repeindre cette zone (P)"),
-    el("div", { class: "liste" }, ...S.session.questions.map((x, i) => el("div", { class: "item" + (i === R.q ? " actif" : "") + (douteFait(x) ? " fait" : ""), onclick: () => montrerDoute(i) }, pastille(R.zones.get(x.id) || x), lisible(x.nom),
-      el("span", { class: "etatrep" }, douteFait(x) ? "✓ " + (douteFait(x).statut === "incertain" ? "incertain" : lisible(douteFait(x).matiere)) : "à voir")))));
+    commentaire, el("button", { style: "width:100%", onclick: () => { S.materiau = z.id; changerMode("peindre"); } }, "Repeindre cette zone (P)"));
+  remplir($("liste-doutes"), ...S.session.questions.map((x, i) => el("div", { class: "item" + (i === R.q ? " actif" : "") + (douteFait(x) ? " fait" : ""), onclick: () => montrerDoute(i) }, pastille(R.zones.get(x.id) || x), titre(x),
+      el("span", { class: "etatrep" }, douteFait(x) ? "✓ " + (douteFait(x).statut === "incertain" ? "incertain" : lisible(douteFait(x).matiere)) : "à voir"))));
 }
-function autreMatiere(texte) { const nom = texte.trim().toLowerCase().replace(/\s+/g, "_"); if (nom) repondreDoute({ texte: "Autre : " + lisible(nom), matiere: nom, statut: "sur" }); }
+const navigation = (texte, avant, apres) => el("div", { class: "rang nav" }, el("button", { onclick: avant, title: "Page préc." }, "‹"), el("b", {}, texte), el("button", { onclick: apres, title: "Page suiv." }, "›"));
+function autreMatiere(texte) { const nom = texte.trim().toLowerCase().replace(/\s+/g, "_"); if (!nom) { $("autreMatiere").focus(); return toast("Écrivez d'abord le nom de la matière."); } repondreDoute({ texte: "Autre : " + lisible(nom), matiere: nom, statut: "sur" }); }
 async function repondreDoute(o) {
   if (R.bloque) return; R.bloque = true; const z = question();
   try {
     await geste("doute", { zone: z.id, statut: o.statut, matiere: o.matiere || null, finition: o.finition || null, texte: o.texte, commentaire: $("commentaire").value.trim() });
-    toast(`Enregistré. ${lisible(z.nom)} : ${o.statut === "incertain" ? "reste incertain" : lisible(o.matiere)}`); panneauDoute(); await rafraichir();
+    toast(`Enregistré. ${titre(z)} : ${o.statut === "incertain" ? "reste incertain" : lisible(o.matiere)}`); panneauDoute(); await rafraichir();
     const reste = suivant(S.session.questions, R.q, x => !douteFait(x));
     if (reste >= 0) { await pause(350); await montrerDoute(reste); } else toast("Tous les doutes ont une réponse. Il reste les paires, puis la validation.", 5000);
   } catch { /* le message est déjà affiché */ } finally { R.bloque = false; }
@@ -201,7 +213,7 @@ function suivant(liste, depart, garder) { for (let i = 1; i <= liste.length; i++
 
 // ---------- Paires ----------
 async function montrerPaire(choix = 0) {
-  const p = paire(); if (!p) { $("panneau-paires").replaceChildren(el("p", {}, "Aucune paire pour cet objet.")); return; }
+  $("toast").style.display = "none"; const p = paire(); if (!p) { $("panneau-paires").replaceChildren(el("p", {}, "Aucune paire pour cet objet.")); return; }
   const n = p.choix.length; R.choix = n ? (choix + n) % n : 0; panneauPaire(); film(); if (!n) return toast("Aucune pose ne montre ces deux points.");
   const c = p.choix[R.choix]; await dessinerPaire(); if (p !== paire()) return; await bandes(); precharger(c.a.pose); if (c.b.pose !== c.a.pose) precharger(c.b.pose);
 }
@@ -211,7 +223,7 @@ async function dessinerPaire() {
   if (numero !== R.dessin) return; $("paire").classList.toggle("ensemble", ensemble);
   const gros = Math.max(ia.width / 95, 2.5) * (R.grossir || 1), t = `pose ${c.a.pose}`;
   if (ensemble) photo("photoTout", ia, null, [["A", c.a], ["B", c.b]], `Pose ${c.a.pose} (↑ ↓ : autre pose)`);
-  photo("photoA", ia, [c.a, gros], [["A", c.a]].concat(ensemble ? [["B", c.b]] : []), `Point A, ${t}`); photo("photoB", ib, [c.b, gros], [["B", c.b]].concat(ensemble ? [["A", c.a]] : []), `Point B, pose ${c.b.pose}`);
+  photo("photoA", ia, [c.a, gros], [["A", c.a]].concat(ensemble ? [["B", c.b]] : []), `Point A, ${t}`); photo("photoB", ib, [c.b, gros], [["B", c.b]].concat(ensemble ? [["A", c.a]] : []), `Point B, pose ${c.b.pose}` + (ensemble ? "" : " (aucune photo ne montre A et B ensemble. ↑ ↓ : autres poses)"));
   document.querySelectorAll(".bande i").forEach(e => e.classList.toggle("actif", S.vue === "led" && +e.dataset.led === S.led));
 }
 function photo(id, img, centre, marques, titre) {
@@ -220,6 +232,11 @@ function photo(id, img, centre, marques, titre) {
   if (centre) { const base = z; z = base * centre[1]; dx = r.width / 2 - centre[0].u * z; dy = r.height / 2 - centre[0].v * z; }
   x.imageSmoothingEnabled = z < 6; x.drawImage(img, dx, dy, img.width * z, img.height * z); d.querySelectorAll(".marque").forEach(m => m.remove()); d.querySelector(".titre").textContent = titre;
   for (const [nom, p] of marques) { const m = el("div", { class: "marque " + nom, style: `left:${dx + (p.u + .5) * z}px;top:${dy + (p.v + .5) * z}px` }, el("span", {}, nom)); d.append(m); }
+  if (centre && !$("paire").classList.contains("ensemble")) {  // pas de photo commune : la pose entière en médaillon, pour situer le point
+    const e = Math.min(r.width * .32 / img.width, r.height * .42 / img.height), w = img.width * e, h = img.height * e, x0 = 8, y0 = r.height - h - 8;
+    x.fillStyle = "#000"; x.fillRect(x0 - 2, y0 - 2, w + 4, h + 4); x.drawImage(img, x0, y0, w, h); x.strokeStyle = "#888"; x.strokeRect(x0 - 1, y0 - 1, w + 2, h + 2);
+    const [nom, p] = marques[0]; d.append(el("div", { class: "marque petite " + nom, style: `left:${x0 + (p.u + .5) * e}px;top:${y0 + (p.v + .5) * e}px` }));
+  }
 }
 async function bandes() {
   const p = paire(), c = p.choix[R.choix], petit = el("canvas", { width: 3, height: 3 }).getContext("2d", { willReadFrequently: true }), lampes = [...Array(S.session.n_led).keys()];
@@ -230,24 +247,25 @@ async function bandes() {
 }
 function panneauPaire() {
   const p = paire(), fait = paireFaite(p), avis = p.proposition, d = $("panneau-paires"), n = S.session.paires.length, desaccord = fait && fait.reponse !== avis.reponse;
-  remplir(d, el("div", { class: "rang" }, `Paire ${R.p + 1} sur ${n}`, el("span", {}, `vue ${p.choix.length ? R.choix + 1 : 0} sur ${p.choix.length}`)), el("h2", {}, "A et B sont-ils faits de la même matière ?"),
-    ...REPONSES.map(([r, texte, detail], i) => el("button", { class: "reponse" + (fait?.reponse === r ? " choisie" : ""), "data-cle": i + 1, onclick: ev => repondrePaire(r, ev.shiftKey) }, el("kbd", {}, i + 1), el("span", {}, texte + (fait?.reponse === r && fait.confiance === "moyenne" ? " (pas très sûr)" : ""), el("small", {}, detail)))),
-    el("p", { class: "note" }, "Majuscule + chiffre : « je crois, mais pas très sûr ». La bande sous les photos montre la couleur de A et de B sous chaque lampe."),
+  remplir(d, navigation(`Paire ${R.p + 1} sur ${n}`, () => allerPaire(R.p - 1), () => allerPaire(R.p + 1)), el("h2", {}, "A et B sont-ils faits de la même matière ?"),
+    ...REPONSES.map(([r, texte, detail], i) => el("button", { class: "reponse" + (fait?.reponse === r ? " choisie" : ""), "data-cle": i + 1, onclick: () => repondrePaire(r) }, el("kbd", {}, i + 1), el("span", {}, texte + (fait?.reponse === r && fait.confiance === "moyenne" ? " (pas très sûr)" : ""), el("small", {}, detail)))),
+    el("label", { class: "ligne", title: "Vaut pour la prochaine réponse" }, el("input", { type: "checkbox", id: "pasSur", ...(R.pasSur ? { checked: "" } : {}), onchange: ev => { R.pasSur = ev.target.checked; ev.target.blur(); } }), el("span", { style: "flex:1" }, "Pas très sûr de ma prochaine réponse (D)")),
+    el("p", { class: "note" }, `Vue ${p.choix.length ? R.choix + 1 : 0} sur ${p.choix.length} (↑ ↓). La bande sous les photos montre la couleur de A et de B sous chaque lampe.`),
     fait || R.avis ? el("p", { style: desaccord ? "border-left:3px solid #ffb02e;padding-left:8px" : "" }, `Avis de ${avis.auteur || S.session.auteur_proposition} : ${nomReponse(avis.reponse)}${avis.confiance === "moyenne" ? " (pas très sûr)" : ""}. ${avis.raison || ""}`)
       : el("button", { style: "width:100%", onclick: () => { R.avis = true; panneauPaire(); } }, `Voir l'avis de ${S.session.auteur_proposition} (T)`),
-    el("div", { class: "deux" }, el("button", { onclick: () => allerPaire(R.p - 1) }, "‹ Précédente"), el("button", { onclick: () => allerPaire(R.p + 1) }, "Suivante ›")),
-    el("div", { class: "liste", style: "display:flex;flex-wrap:wrap;gap:3px" }, ...S.session.paires.map((x, i) => { const f = paireFaite(x); return el("span", { class: "conseil", style: `min-width:30px;text-align:center;${i === R.p ? "border-color:var(--accent);" : ""}${f ? (f.reponse === x.proposition.reponse ? "background:#1f4630" : "background:#5c4212") : ""}`, title: f ? nomReponse(f.reponse) : "sans réponse", onclick: () => allerPaire(i) }, i + 1); })),
-    el("p", { class: "note" }, "Vert : même avis que la proposition. Orange : avis différent."));
+);
+  remplir($("liste-paires"), el("div", { style: "display:flex;flex-wrap:wrap;gap:3px" }, ...S.session.paires.map((x, i) => { const f = paireFaite(x); return el("span", { class: "conseil", style: `min-width:30px;text-align:center;${i === R.p ? "border-color:var(--accent);" : ""}${f ? (f.reponse === x.proposition.reponse ? "background:#1f4630" : "background:#5c4212") : ""}`, title: f ? nomReponse(f.reponse) + (f.confiance === "moyenne" ? " (pas très sûr)" : "") : "sans réponse", onclick: () => allerPaire(i) }, i + 1 + (f?.confiance === "moyenne" ? "~" : "")); })),
+    el("p", { class: "note" }, "Vert : même avis que la proposition. Orange : avis différent, un clic montre sa raison. ~ : pas très sûr."));
 }
 function allerPaire(i) { const n = S.session.paires.length; if (!n) return; R.p = (i + n) % n; R.avis = false; return montrerPaire(0); }
-async function repondrePaire(reponse, doute) {
+async function repondrePaire(reponse) {
   if (R.bloque) return; R.bloque = true; const p = paire();
   try {
-    await geste("paire", { paire: p.id, reponse, confiance: doute ? "moyenne" : "sure" }); const accord = reponse === p.proposition.reponse; panneauPaire();
-    const reste = suivant(S.session.paires, R.p, x => !paireFaite(x));
-    if (reste < 0) toast("Toutes les paires ont une réponse. Vous pouvez valider l'objet.", 5000);
-    else if (accord) { toast(`Enregistré : ${nomReponse(reponse).toLowerCase()}`); await pause(250); allerPaire(reste); }
-    else toast("Enregistré. Votre avis diffère de la proposition, sa raison est à droite. Entrée : paire suivante.", 6000);
+    const doute = R.pasSur, numero = R.p + 1; R.pasSur = false; await geste("paire", { paire: p.id, reponse, confiance: doute ? "moyenne" : "sure" }); panneauPaire();
+    const reste = suivant(S.session.paires, R.p, x => !paireFaite(x)), avis = reponse === p.proposition.reponse ? "" : `. La proposition disait « ${nomReponse(p.proposition.reponse).toLowerCase()} »`;
+    const texte = `Paire ${numero} : ${nomReponse(reponse).toLowerCase()}${doute ? ", pas très sûr" : ""}${avis}`;
+    if (reste >= 0) { await pause(250); allerPaire(reste); toast(texte, avis ? 4000 : 1800); }
+    else { const n = S.session.paires.filter(x => paireFaite(x).reponse !== x.proposition.reponse).length; toast(`${texte}. Toutes les paires ont une réponse` + (n ? `, dont ${n} différentes de la proposition, en orange.` : "."), 7000); }
   } catch { /* le message est déjà affiché */ } finally { R.bloque = false; }
 }
 
@@ -258,16 +276,20 @@ dessinerMateriaux = function () {
   zones.forEach((z, i) => {
     const g = z.statut === "incertain" ? "Incertain (hachuré, hors de la note)" : lisible(z.matiere); if (g !== groupe) { liste.append(el("div", { class: "groupe" }, g)); groupe = g; }
     liste.append(el("div", { class: "materiau" + (z.id === S.materiau && S.outil !== "gomme" ? " actif" : ""), title: z.raison || "", onclick: () => prendre(z.id) }, el("span", { class: "num" }, i < 9 ? i + 1 : ""), pastille(z),
-      el("span", { class: "nom" }, lisible(z.nom), z.finition ? el("small", {}, "finition " + lisible(z.finition)) : null), el("span", { class: "part" }, (100 * (S.etat.parts[z.id] || 0)).toFixed(1) + " %")));
+      el("span", { class: "nom" }, titre(z), z.finition ? el("small", {}, "finition " + lisible(z.finition)) : null), el("span", { class: "part" }, (100 * (S.etat.parts[z.id] || 0)).toFixed(1) + " %")));
   });
-  const z = R.zones.get(S.materiau), d = $("zoneChoisie"); d.replaceChildren();
-  if (z.statut === "incertain") { const t = el("textarea", { rows: 2, placeholder: "Pourquoi ce doute ?" }); t.value = z.raison || ""; t.onchange = () => t.value.trim() && geste("modifier_zone", { zone: z.id, changements: { raison: t.value.trim() } }).then(() => toast("Raison enregistrée")); d.append(el("div", { class: "note" }, `Raison du doute, « ${lisible(z.nom)} »`), t); }
+  if ($("zoneChoisie").contains(document.activeElement)) return; const z = R.zones.get(S.materiau), t = el("textarea", { rows: 2, placeholder: "Pourquoi ce doute ?" }); t.value = z.raison === RAISON_VIDE ? "" : z.raison || "";
+  const changer = changements => geste("modifier_zone", { zone: z.id, changements }).then(async () => { document.activeElement?.blur(); matieres(); dessinerMateriaux(); await rafraichir(); toast(`« ${titre(z)} » : ${changements.statut === "incertain" ? "incertaine" : changements.matiere ? lisible(changements.matiere) : "raison enregistrée"}`); }).catch(() => {});
+  t.onchange = () => t.value.trim() && changer({ raison: t.value.trim() });
+  const choix = el("select", { onchange: ev => ev.target.value === "?" ? changer({ statut: "incertain" }) : changer({ statut: "sur", matiere: ev.target.value }) }, ...S.etat.materiaux.map(m => el("option", { value: m.nom }, lisible(m.nom))), el("option", { value: "?" }, "incertaine")); choix.value = z.statut === "incertain" ? "?" : z.matiere;
+  remplir($("zoneChoisie"), el("div", { class: "ligne", title: "Change toute la zone, dans toutes les poses" }, el("label", {}, `Toute la zone « ${titre(z)} »`), choix), z.statut === "incertain" ? t : null);
 };
+const choisirOutilAtelier = choisirOutil; choisirOutil = function (o) { choisirOutilAtelier(o); if (R.mode === "peindre") dessinerMateriaux(); };
 function prendre(id) { S.materiau = id; if (["gomme", "pipette", "main"].includes(S.outil)) choisirOutil("pinceau"); dessinerMateriaux(); }
 async function nouvelleZone(statut) {
   const nom = $("nomZone").value.trim().toLowerCase().replace(/\s+/g, "_"); if (!nom) { $("nomZone").focus(); return toast("Donnez d'abord un nom à la zone."); }
   const connue = S.etat.materiaux.some(m => m.nom === $("matiereZone").value), matiere = $("matiereZone").value === "+" ? nom : $("matiereZone").value;
-  await geste("nouvelle_zone", { nom, statut, matiere: statut === "sur" ? matiere : null, raison: statut === "incertain" ? "Doute du relecteur, raison à préciser." : "" });
+  await geste("nouvelle_zone", { nom, statut, matiere: statut === "sur" ? matiere : null, raison: "" });
   S.materiau = [...R.zones.values()].find(z => z.nom === nom).id; $("nomZone").value = ""; choisirOutil("pinceau"); dessinerMateriaux(); matieres(); toast(`Zone « ${lisible(nom)} » créée${connue || statut !== "sur" ? "" : ", avec sa nouvelle matière"}. Peignez-la.`);
 }
 function matieres() { $("matiereZone").replaceChildren(...S.etat.materiaux.map(m => el("option", { value: m.nom }, lisible(m.nom))), el("option", { value: "+" }, "nouvelle matière, du même nom")); }
@@ -291,18 +313,19 @@ seau = function (x, y) {
   while (pile.length) { const i = pile.pop(), xi = i % w; for (const j of [xi > 0 ? i - 1 : -1, xi < w - 1 ? i + 1 : -1, i - w, i + w]) if (j >= 0 && j < E.length && !vu[j] && E[j] === depart) { vu[j] = 1; pile.push(j); } }
   return peindre(vu, S.materiau);
 };
-pipette = function (x, y) { const e = S.etiquettes[Math.floor(y) * S.w + Math.floor(x)]; if (R.zones.has(e)) { prendre(e); toast("Zone : " + lisible(R.zones.get(e).nom)); } };
+pipette = function (x, y) { const e = S.etiquettes[Math.floor(y) * S.w + Math.floor(x)]; if (R.zones.has(e)) { prendre(e); toast("Zone : " + titre(R.zones.get(e))); } };
 enregistrer = async function () { await R.file; toast("Tout est déjà enregistré, au fur et à mesure."); };
 async function reculer(nom) {
   const r = await geste(nom).catch(() => null), g = r?.geste; if (!g) return toast(nom === "annuler" ? "Rien à annuler." : "Rien à rétablir."); R.cadres = {}; const verbe = nom === "annuler" ? "Annulé" : "Rétabli";
   if (g.action === "paire") { R.p = S.session.paires.findIndex(p => p.id === g.paire); toast(`${verbe} : paire ${R.p + 1}`); if (R.mode !== "paires") await changerMode("paires"); else await montrerPaire(0); }
-  else if (g.action === "doute") { const i = S.session.questions.findIndex(z => z.id === g.zone); toast(`${verbe} : réponse sur « ${lisible(S.session.questions[i].nom)} »`); R.q = i; if (R.mode !== "doutes") await changerMode("doutes"); else await montrerDoute(i); }
+  else if (g.action === "doute") { const i = S.session.questions.findIndex(z => z.id === g.zone); toast(`${verbe} : réponse sur « ${titre(S.session.questions[i])} »`); R.q = i; if (R.mode !== "doutes") await changerMode("doutes"); else await montrerDoute(i); }
   else { toast(`${verbe} : ${g.action === "peindre" ? "trait en pose " + g.pose : lisible(g.action)}`); if (g.action === "peindre" && R.mode !== "paires" && g.pose !== S.poses[S.index]) await memePoint(g.pose); }
   if (S.info) await rafraichir(); if (R.mode === "peindre") { matieres(); dessinerMateriaux(); }
 }
 annuler = () => reculer("annuler"); retablir = () => reculer("retablir");
 
 // ---------- Image affichée ----------
+function cacherZones(caches) { $("voirEtiquettes").checked = !caches; affichage(); $("bZones").textContent = caches ? "Montrer les zones (X)" : "Cacher les zones (X)"; }
 const filtre = () => `brightness(${$("lumi").value / 100}) contrast(${$("contraste").value / 100})`;
 async function choisirVue(v) { S.vue = v; boutonsImage(); if (R.mode === "paires") return dessinerPaire(); await changerVue(v); }
 function choisirLampe(i, garder) { if (!garder) arreterLecture(); S.led = (i + S.session.n_led) % S.session.n_led; $("led").value = S.led; return choisirVue("led"); }
@@ -315,7 +338,7 @@ function voile(...contenu) { $("voile").firstChild.replaceChildren(...contenu); 
 const fermerVoile = () => { $("voile").style.display = "none"; };
 function demanderValidation() {
   const q = S.session.questions.filter(z => !douteFait(z)), p = S.session.paires.filter(x => !paireFaite(x));
-  voile(el("h2", {}, `Valider ${S.session.objet} ?`), q.length ? el("p", {}, `${q.length} question(s) sans réponse : ${q.map(z => lisible(z.nom)).join(", ")}. La proposition sera gardée telle quelle pour elles.`) : el("p", {}, "Toutes les zones douteuses ont une réponse."),
+  voile(el("h2", {}, `Valider ${S.session.objet} ?`), q.length ? el("p", {}, `${q.length} question(s) sans réponse : ${q.map(titre).join(", ")}. La proposition sera gardée telle quelle pour elles.`) : el("p", {}, "Toutes les zones douteuses ont une réponse."),
     p.length ? el("p", {}, `${p.length} paire(s) sans réponse : l'avis de la proposition sera gardé, à son nom.`) : el("p", {}, "Toutes les paires ont une réponse."), el("p", {}, "Rien n'est publié. Vous pourrez encore corriger, puis valider de nouveau."),
     el("div", { class: "deux" }, el("button", { onclick: fermerVoile }, "Continuer la relecture"), el("button", { class: "principal", id: "bOui", onclick: valider }, "Valider l'objet")));
 }
@@ -327,9 +350,9 @@ basculerAide = function () {
   if ($("voile").style.display === "flex") return fermerVoile(); const k = t => `<kbd>${t}</kbd>`, d = el("div");
   d.innerHTML = `<h2>Relire ${S.session.objet}</h2><p>Une zone pleine est sûre. Une zone <b style="color:#ff6fe0">hachurée</b> est incertaine et sort de la note. Tout s'enregistre à chaque geste. Vous pouvez fermer et reprendre plus tard.</p>
   <p><b>1. Doutes.</b> Une question par zone. ${k("1")} ${k("2")}… répondent, ${k("0")} laisse incertain, ${k("Entrée")} suit la proposition. La question suivante vient toute seule. ${k("↑")} ${k("↓")} : autre pose qui voit la zone.</p>
-  <p><b>2. Paires.</b> A et B, même matière ou non : ${k("1")} pareil, ${k("2")} pareil mais finition différente, ${k("3")} différent, ${k("4")} je ne sais pas. Avec ${k("Maj")} : pas très sûr.</p>
-  <p><b>3. Peindre.</b> Choisir une zone à droite, puis peindre sur la photo : ${k("B")} pinceau, ${k("[")} ${k("]")} taille, ${k("L")} lasso, ${k("G")} pot, ${k("E")} gomme (remet la proposition), ${k("I")} pipette. La retouche se voit dans toutes les poses.</p>
-  <p><b>Partout.</b> Molette : zoom. ${k("Espace")} ou glisser : déplacer. ${k("0")} en mode Peindre, ou double-clic : tout voir. ${k("←")} ${k("→")} : lampe. ${k("V")} : autre image. ${k("X")} : cacher les zones. ${k("Ctrl Z")} ${k("Ctrl Y")}. ${k("Page suiv.")} : pose suivante.</p>`;
+  <p><b>2. Paires.</b> A et B, même matière ou non : ${k("1")} pareil, ${k("2")} pareil mais finition différente, ${k("3")} différent, ${k("4")} je ne sais pas. ${k("D")} avant de répondre : pas très sûr. Sur un clavier français, les touches du haut marchent sans Maj.</p>
+  <p><b>3. Peindre.</b> Choisir une zone à droite, puis peindre sur la photo : ${k("B")} pinceau, ${k(",")} ${k(";")} taille, ${k("L")} lasso, ${k("G")} pot, ${k("E")} gomme (remet la proposition), ${k("I")} pipette. La retouche se voit dans toutes les poses. La liste sous les zones change la matière de toute une zone, ou la rend incertaine.</p>
+  <p><b>Partout.</b> Molette : zoom. ${k("Espace")} ou glisser : déplacer. ${k("0")} en mode Peindre, ou double-clic : tout voir. ${k("←")} ${k("→")} : lampe. ${k("V")} : autre image. ${k("X")} : cacher les zones. ${k("Ctrl Z")} ${k("Ctrl Y")} : annuler, rétablir. ${k("Page suiv.")} : question, paire ou pose suivante. Dans la bande du bas, un point rose marque les poses qui montrent le mieux la zone, les pâles la montrent mal.</p>`;
   voile(d, el("button", { class: "principal", onclick: fermerVoile }, "Commencer"));
 };
 
@@ -339,11 +362,18 @@ window.addEventListener("unhandledrejection", ev => toast("Erreur : " + (ev.reas
 window.addEventListener("keydown", ev => {
   const k = ev.key, texte = /^(TEXTAREA|SELECT)$/.test(ev.target.tagName) || (ev.target.tagName === "INPUT" && ev.target.type === "text"), pris = f => { ev.preventDefault(); ev.stopImmediatePropagation(); f(); };
   if ($("voile").style.display === "flex") { if (k === "Escape") pris(fermerVoile); else if (k !== "Enter" && k !== "Tab") pris(() => {}); return; }
-  if (texte) { ev.stopImmediatePropagation(); if (k === "Escape") ev.target.blur(); return; }
-  if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if (texte) {
+    ev.stopImmediatePropagation(); if (k === "Escape") ev.target.blur();
+    if (k === "Enter" && ev.target.id === "autreMatiere") { ev.preventDefault(); autreMatiere(ev.target.value); }
+    return;
+  }
+  if (R.mode === "peindre" && (k === "[" || k === "]")) return;  // AltGr + 5 et AltGr + ) sur un clavier français : la taille, pas la zone 5
+  if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.getModifierState("AltGraph")) return;
+  if (k.toLowerCase() === "x") return pris(() => cacherZones($("voirEtiquettes").checked));
   if (k === "?") return pris(basculerAide); if (k === "ArrowRight") return pris(() => choisirLampe(S.led + 1)); if (k === "ArrowLeft") return pris(() => choisirLampe(S.led - 1));
   if (k.toLowerCase() === "v") return pris(() => { const v = IMAGES.map(x => x[0]); choisirVue(v[(v.indexOf(S.vue) + 1) % v.length]); });
   const chiffre = /^(Digit|Numpad)([0-9])$/.exec(ev.code)?.[2] ?? (/^[0-9]$/.test(k) ? k : null);
+  if (ev.repeat && R.mode !== "peindre" && (chiffre !== null || k === "Enter")) return pris(() => {});  // touche tenue : une seule réponse
   if (R.mode === "doutes") {
     if (chiffre !== null) return pris(() => { const o = options(question()).find(x => x.cle === chiffre); if (o) repondreDoute(o); });
     if (k === "Enter") return pris(() => { const z = question(), o = options(z).find(x => estProposee(z, x)); if (o) repondreDoute(o); });
@@ -351,10 +381,12 @@ window.addEventListener("keydown", ev => {
     if (k === "PageDown") return pris(() => montrerDoute(R.q + 1)); if (k === "PageUp") return pris(() => montrerDoute(R.q - 1));
     if (k.toLowerCase() === "p") return pris(() => { S.materiau = question().id; changerMode("peindre"); }); if (k.toLowerCase() === "l") return pris(lire); if ("beogihr".includes(k.toLowerCase())) return pris(() => {});
   } else if (R.mode === "paires") {
-    if (chiffre >= "1" && chiffre <= "4") return pris(() => repondrePaire(REPONSES[chiffre - 1][0], ev.shiftKey)); if (k === "Enter" || k === "PageDown") return pris(() => allerPaire(R.p + 1)); if (k === "PageUp") return pris(() => allerPaire(R.p - 1));
+    if (chiffre >= "1" && chiffre <= "4") return pris(() => repondrePaire(REPONSES[chiffre - 1][0])); if (k.toLowerCase() === "d") return pris(() => { R.pasSur = !R.pasSur; panneauPaire(); });
+    if (k === "Enter" || k === "PageDown") return pris(() => { const vide = !paireFaite(paire()); allerPaire(R.p + 1); if (vide) toast("Paire passée sans réponse."); }); if (k === "PageUp") return pris(() => allerPaire(R.p - 1));
     if (k === "ArrowDown") return pris(() => montrerPaire(R.choix + 1)); if (k === "ArrowUp") return pris(() => montrerPaire(R.choix - 1)); if (k.toLowerCase() === "t") return pris(() => { R.avis = !R.avis; panneauPaire(); });
     if (k.toLowerCase() === "l") return pris(lire); if (k !== "Tab") return pris(() => {});
   } else if (R.mode === "peindre") {
+    if (k === "," || k === ";") return pris(() => { S.taille = Math.min(80, Math.max(1, S.taille + (k === ";" ? 1 : -1) * (S.taille > 10 ? 3 : 1))); $("taille").value = S.taille; $("tailleNum").textContent = S.taille; dessinerTrace(); });
     if (chiffre !== null) return pris(() => { if (chiffre === "0") return ajuster(); const z = ordreZones()[chiffre - 1]; if (z) prendre(z.id); });
     if (k === "PageDown" || k === "ArrowDown") return pris(() => changerPose(S.poses[(S.index + 1) % S.poses.length])); if (k === "PageUp" || k === "ArrowUp") return pris(() => changerPose(S.poses[(S.index + S.poses.length - 1) % S.poses.length]));
   }
@@ -366,15 +398,16 @@ async function demarrerRelecture() {
   const barre = el("div", { class: "modes" }, ...[["doutes", "1. Doutes", "cDoutes"], ["paires", "2. Paires", "cPaires"], ["peindre", "3. Peindre", null]].map(([m, t, c]) => el("div", { class: "mode", id: "m-" + m, onclick: () => changerMode(m) }, t, c ? el("span", { class: "fait", id: c }) : null)));
   $("titre").after(barre); $("enregistrer").remove(); $("aideBouton").before(el("span", { id: "sauve" }), el("button", { id: "bAnnuler", title: "Ctrl+Z", onclick: () => annuler() }, "↶ Annuler"), el("button", { id: "bRetablir", title: "Ctrl+Y", onclick: () => retablir() }, "↷"));
   $("aideBouton").onclick = basculerAide; $("aideBouton").after(el("button", { class: "principal", id: "bValider", onclick: demanderValidation }));
-  document.body.append(el("div", { id: "toast" }), el("div", { id: "panne" }, "L'atelier ne répond plus : votre dernier geste n'est pas encore enregistré. Relancez la commande dans le terminal, cette page réessaie toute seule."), el("div", { id: "voile" }, el("div")));
+  document.body.append(el("div", { id: "toast" }), el("div", { id: "panne" }, "L'atelier ne répond plus : votre dernier geste n'est pas encore enregistré. Ne fermez pas cette page. Relancez la commande dans le terminal, elle réessaie toute seule."), el("div", { id: "voile" }, el("div")));
   toile.append(el("div", { id: "bulle" }), el("div", { id: "paire" }, ...["photoTout", "photoA", "photoB"].map(i => el("div", { class: "photo", id: i }, el("canvas"), el("span", { class: "titre" }))), el("div", { id: "reaction" }))); $("droite").before(el("div", { id: "film" }));
   $("voirTouche").closest(".ligne").remove();
   const d = $("droite"), anciens = [...d.children], reglages = el("details", {}, el("summary", {}, "Plus de réglages")); reglages.append(...anciens.filter(e => e.classList.contains("calque") && e.id !== "calqueRef"), $("infoPose"));
   const taille = $("taille").closest(".ligne"), materiaux = $("materiaux"); for (const e of anciens) if (e.parentNode === d) e.style.display = "none";
   d.prepend(el("section", { class: "panneau", id: "panneau-doutes" }), el("section", { class: "panneau", id: "panneau-paires" }), el("section", { class: "panneau", id: "panneau-peindre" }, el("div", { class: "note" }, "Choisir une zone, puis peindre sur la photo."), materiaux, el("div", { id: "zoneChoisie" }), taille,
     el("details", {}, el("summary", {}, "Créer une zone"), el("input", { type: "text", id: "nomZone", placeholder: "nom de la zone", style: "width:100%" }), el("div", { class: "deux" }, el("select", { id: "matiereZone" }), el("button", { onclick: () => nouvelleZone("sur") }, "Zone sûre")), el("button", { style: "width:100%", onclick: () => nouvelleZone("incertain") }, "Zone incertaine"))));
-  d.append(el("section", { id: "image" }, el("h3", {}, "Image affichée"), el("div", { class: "boutons" }, ...IMAGES.map(([v, t]) => el("button", { "data-vue": v, onclick: () => choisirVue(v) }, t))),
-    el("div", { class: "ligne" }, el("input", { type: "range", id: "lampe", min: 0, max: s.n_led - 1, style: "flex:1", oninput: ev => choisirLampe(+ev.target.value) }), el("span", { id: "lampeNum", style: "width:60px" })), el("button", { id: "bLire", style: "width:100%", onclick: lire }), el("div", { class: "ligne", id: "ligneLumi" }, el("label", {}, "Luminosité")), reglages));
+  document.querySelector('[data-outil="gomme"]').title = "Gomme : remet la proposition (E)"; const liste = (m, t) => el("section", { class: "liste-" + m }, el("h3", {}, t), el("div", { id: "liste-" + m }));
+  d.append(el("section", { id: "image" }, el("h3", {}, "Image affichée"), el("button", { id: "bZones", style: "width:100%;margin-bottom:4px", onclick: () => cacherZones($("voirEtiquettes").checked) }, "Cacher les zones (X)"), el("div", { class: "boutons" }, ...IMAGES.map(([v, t]) => el("button", { "data-vue": v, onclick: () => choisirVue(v) }, t))),
+    el("div", { class: "ligne" }, el("input", { type: "range", id: "lampe", min: 0, max: s.n_led - 1, style: "flex:1", oninput: ev => choisirLampe(+ev.target.value) }), el("span", { id: "lampeNum", style: "width:60px" })), el("button", { id: "bLire", style: "width:100%", onclick: lire }), el("div", { class: "ligne", id: "ligneLumi" }, el("label", {}, "Luminosité")), reglages), liste("doutes", "Toutes les questions"), liste("paires", "Toutes les paires"));
   materiaux.style.display = taille.style.display = ""; $("ligneLumi").append($("lumi")); $("lumi").value = s.reglages.luminosite; $("led").max = $("led2").max = s.n_led - 1; $("opacite").value = 45;
   $("lumi").oninput = () => { affichage(); if (R.mode === "paires") { dessinerPaire(); clearTimeout(R.retard); R.retard = setTimeout(bandes, 200); } };
   $("vue").onchange = () => choisirVue($("vue").value === "led" ? "led" : $("vue").value); $("led").oninput = () => choisirLampe(+$("led").value);
@@ -383,8 +416,9 @@ async function demarrerRelecture() {
   toile.addEventListener("dblclick", () => { if (R.mode !== "paires" && S.outil === "main") ajuster(); });
   toile.addEventListener("mousemove", ev => { if (R.mode === "paires" || !S.etiquettes) return; const [x, y] = point(ev).map(Math.floor), e = x >= 0 && y >= 0 && x < S.w && y < S.h ? S.etiquettes[y * S.w + x] : 0, z = R.zones.get(e), b = $("bulle"); $("message").textContent = e === 255 ? "trou du scan : pixel hors de la note" : "";
     if (!z || S.trace || glisse || (z.statut === "sur" && R.mode === "peindre" && S.outil !== "main")) { b.style.display = "none"; return; }
-    b.textContent = `${lisible(z.nom)} : ${z.statut === "incertain" ? "incertain. " + (z.raison || "") : lisible(z.matiere) + (z.finition ? ", finition " + lisible(z.finition) : "")}`; const r = toile.getBoundingClientRect(); b.style.display = "block"; b.style.left = Math.min(ev.clientX - r.left + 16, r.width - 330) + "px"; b.style.top = Math.min(ev.clientY - r.top + 18, r.height - 90) + "px"; });
-  toile.addEventListener("mouseleave", () => $("bulle").style.display = "none"); window.addEventListener("resize", () => R.mode === "paires" && dessinerPaire());
+    b.textContent = `${titre(z)} : ${z.statut === "incertain" ? "incertain. " + (z.raison || "") : lisible(z.matiere) + (z.finition ? ", finition " + lisible(z.finition) : "")}`; const r = toile.getBoundingClientRect(); b.style.display = "block"; b.style.left = Math.min(ev.clientX - r.left + 16, r.width - 330) + "px"; b.style.top = Math.min(ev.clientY - r.top + 18, r.height - 90) + "px"; });
+  toile.addEventListener("mouseleave", () => $("bulle").style.display = "none"); window.addEventListener("resize", ev => {  // garde le zoom et le point du milieu, au lieu de tout recadrer
+    ev.stopImmediatePropagation(); const r = toile.getBoundingClientRect(); if (R.taille && S.info) { S.dx += (r.width - R.taille[0]) / 2; S.dy += (r.height - R.taille[1]) / 2; transformer(); } R.taille = [r.width, r.height]; if (R.mode === "paires") dessinerPaire(); }, true); { const r = toile.getBoundingClientRect(); R.taille = [r.width, r.height]; }
   const q = s.questions.findIndex(z => !douteFait(z)), p = s.paires.findIndex(x => !paireFaite(x)); R.q = Math.max(q, 0); R.p = Math.max(p, 0);
   await changerMode(q >= 0 || p < 0 ? (s.questions.length ? "doutes" : "peindre") : "paires"); if (!s.etat.gestes) basculerAide(); else toast(`Reprise : ${s.etat.gestes} gestes déjà enregistrés.`, 4000);
 }

@@ -151,17 +151,22 @@ def dossier_cache(jeu, objet, tier):
     return commun.interne("cache", "cellules", f"{jeu}_{objet}_{tier}", "x").parent
 
 
-def pret(jeu, objet, tier):
-    chemin = dossier_cache(jeu, objet, tier) / "pret.json"
-    return chemin.exists() and json.loads(chemin.read_text())["version"] == VERSION
+def pret(obj):
+    """Vrai si le cache existe et date des caméras, du maillage et des masques actuels."""
+    chemin = dossier_cache(obj.jeu, obj.nom, obj.tier) / "pret.json"
+    if not chemin.exists():
+        return False
+    contenu = json.loads(chemin.read_text())
+    return contenu["version"] == VERSION and contenu.get("empreinte") == commun.empreinte(obj.fichiers_geometrie())
 
 
 def preparer(obj, avancement=lambda part, texte: None):
     """Calcule les cellules et les cartes des poses, si elles manquent. Environ une minute pour 16 millions de faces."""
     base = dossier_cache(obj.jeu, obj.nom, obj.tier)
-    if pret(obj.jeu, obj.nom, obj.tier):
+    if pret(obj):
         return base
     base.mkdir(parents=True, exist_ok=True)
+    (base / "pret.json").unlink(missing_ok=True)
     avancement(0.0, "lecture du maillage")
     sommets = np.asarray(obj.maillage.vertices, np.float64)
     faces = np.asarray(obj.maillage.faces)
@@ -191,7 +196,9 @@ def preparer(obj, avancement=lambda part, texte: None):
         avancement(0.4 + 0.6 * (k + 1) / obj.n_poses, f"pose {k + 1} sur {obj.n_poses}")
     np.savez(base / "surface.npz", position=position, normale=normale, aire=aires, taille=taille, pixel=pixel,
              n_faces=len(faces), cadres=np.array(cadres))
-    (base / "pret.json").write_text(json.dumps({"version": VERSION, "cellules": len(aires), "taille_mm": taille}))
+    (base / "pret.json").write_text(json.dumps({
+        "version": VERSION, "cellules": len(aires), "taille_mm": taille,
+        "empreinte": commun.empreinte(obj.fichiers_geometrie())}))
     return base
 
 

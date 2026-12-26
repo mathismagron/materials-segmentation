@@ -114,14 +114,20 @@ def attendu(paire, legende=None, variante=None):
     """Vrai si les deux points doivent avoir la même étiquette, faux s'ils doivent différer, `None` si non notée.
 
     Deux finitions d'une même matière sont à réunir dans la lecture principale. Dans une variante, elles sont à séparer
-    si la variante met les zones des deux points dans deux groupes, et à réunir sinon.
+    si la variante met les zones des deux points dans deux groupes, et à réunir sinon. De même, quand la variante cite la
+    zone d'un des points, ce sont ses groupes qui décident.
     """
     reponse = paire["reponse"]
-    if reponse == "meme_finition_differente" and variante is not None:
-        etiquettes, _ = table(legende, variante)
-        groupes = [int(etiquettes[paire[c].get("zone", 0)]) for c in "ab"]
-        return HORS_NOTE in groupes or groupes[0] == groupes[1]
-    return {"meme": True, "meme_finition_differente": True, "differente": False}.get(reponse)
+    if reponse not in ("meme", "meme_finition_differente", "differente"):
+        return None
+    if variante is not None:
+        numeros = [paire[c].get("zone", 0) for c in "ab"]
+        citees = next(v for v in legende["variantes"] if v["nom"] == variante).get("zones", {})
+        if reponse == "meme_finition_differente" or {z["nom"] for z in legende["zones"] if z["id"] in numeros} & set(citees):
+            groupes = [int(g) for g in table(legende, variante)[0][numeros]]
+            if HORS_NOTE not in groupes:
+                return groupes[0] == groupes[1]
+    return reponse != "differente"
 
 
 def noter_paires(paires, etiquettes_a, etiquettes_b, legende=None, variante=None):

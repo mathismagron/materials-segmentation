@@ -13,11 +13,11 @@ import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 import numpy as np
 
-from . import annotation, cellules, photos, relecture
+from . import annotation, cellules, commun, geometrie, photos, relecture
 
 POSES_CONSEILLEES = 12
 
@@ -27,6 +27,8 @@ class AtelierRelecture:
         self.relu = relu
         self.obj, self.surface = relu.surface.obj, relu.surface
         self.jeton = f"{relu.objet}-{int(time.time())}"
+        # Une page laissée ouverte sur un autre objet ne doit pas écrire ici : chaque geste dit à quelle relecture il va.
+        self.identite = "/".join((relu.jeu, relu.objet, relu.proposition, relu.relecteur))
         self.poses = list(range(self.obj.n_poses))
         self.paires = [self._paire(p) for p in relu.paires]
         self.photos = photos.Preparation(relu.jeu, relu.objet, relu.tier, self._ordre(), processus)
@@ -73,7 +75,7 @@ class AtelierRelecture:
     def session(self):
         r = self.relu
         annotateur = r.legende_depart.get("annotateur", r.proposition)
-        return {"relecture": True, "jeton": self.jeton, "objet": r.objet, "annotateur": r.relecteur, "tier": r.tier,
+        return {"relecture": True, "jeton": self.jeton, "identite": self.identite, "objet": r.objet, "annotateur": r.relecteur, "tier": r.tier,
                 "poses": self.poses, "depuis": r.proposition, "materiaux": [], "n_led": self.obj.n_led,
                 "auteur_proposition": annotateur, "questions": r.questions(), "paires": self.paires,
                 "reglages": self.reglages, "etat": r.etat(), "resume": r.legende_depart.get("resume", "")}
@@ -224,6 +226,9 @@ def gestionnaire(atelier):
             origine = self.headers.get("Origin")
             if origine and urlsplit(origine).netloc != self.headers.get("Host"):
                 return self.repondre({"erreur": "origine refusée"}, code=403)
+            if unquote(self.headers.get("X-Relecture", "")) != atelier.identite:
+                return self.repondre({"erreur": f"l'atelier ouvert ici est celui de {atelier.relu.objet}, relu par "
+                                                f"{atelier.relu.relecteur}"}, code=409)
             adresse = urlsplit(self.path)
             parties, d = adresse.path.strip("/").split("/"), parse_qs(adresse.query)
             cle = self.headers.get("X-Geste")
@@ -238,10 +243,10 @@ def gestionnaire(atelier):
     return Gestionnaire
 
 
-def _deja_ouverte(verrou):
+def _deja_ouverte(ouvert):
     """Adresse d'un atelier déjà lancé sur cette relecture, s'il répond encore."""
     try:
-        contenu = json.loads(verrou.read_text())
+        contenu = json.loads(ouvert.read_text())
         with urllib.request.urlopen(contenu["adresse"] + "api/session", timeout=2) as reponse:
             return contenu["adresse"] if json.load(reponse)["jeton"] == contenu["jeton"] else None
     except (OSError, ValueError, KeyError, urllib.error.URLError):
@@ -277,14 +282,32 @@ def tier_proposition(jeu, objet, proposition):
 
 def lancer(jeu, objet, proposition, relecteur, tier=None, port=8765, ouvrir=True):
     tier = tier or tier_proposition(jeu, objet, proposition)
-    verrou = annotation.dossier(jeu, objet, relecture.nom_dossier(proposition, relecteur)) / "atelier_ouvert.json"
-    adresse = _deja_ouverte(verrou)
-    if adresse:
+    dossier = annotation.dossier(jeu, objet, relecture.nom_dossier(proposition, relecteur))
+    ouvert = dossier / "atelier_ouvert.json"
+    # Deux ateliers sur le même journal s'écraseraient : le second s'arrête, même pendant la préparation du premier.
+    verrou = commun.Verrou(dossier / "verrou")
+    if not verrou.prendre():
+        adresse = _deja_ouverte(ouvert)
+        if not adresse:
+            print("Cette relecture se prépare déjà dans une autre fenêtre : la page s'y ouvrira toute seule.")
+            return
         print(f"La relecture est déjà ouverte : {adresse}")
         if ouvrir:
             webbrowser.open(adresse)
         return
-    if not cellules.pret(jeu, objet, tier):
+    try:
+        _servir(jeu, objet, proposition, relecteur, tier, port, ouvrir, ouvert)
+    except FileNotFoundError as erreur:
+        conseil = f" Pour la télécharger : python -m donnees assurer martine {objet} --tiers {tier}" if jeu == "martine" else ""
+        raise SystemExit(f"\nDonnée manquante : {erreur.filename or erreur}.{conseil}") from erreur
+    except ValueError as erreur:
+        raise SystemExit(f"\nImpossible d'ouvrir la relecture : {erreur}") from erreur
+    finally:
+        verrou.rendre()
+
+
+def _servir(jeu, objet, proposition, relecteur, tier, port, ouvrir, ouvert):
+    if not cellules.pret(geometrie.charger(jeu, objet, tier)):
         print("Première ouverture de cet objet : préparation du maillage, une à deux minutes, une seule fois.")
 
     def avancement(part, texte):
@@ -292,7 +315,7 @@ def lancer(jeu, objet, proposition, relecteur, tier=None, port=8765, ouvrir=True
 
     atelier, serveur = creer(jeu, objet, proposition, relecteur, tier, port, avancement)
     adresse = f"http://127.0.0.1:{serveur.server_address[1]}/"
-    verrou.write_text(json.dumps({"adresse": adresse, "jeton": atelier.jeton}))
+    ouvert.write_text(json.dumps({"adresse": adresse, "jeton": atelier.jeton}))
     faits = len(atelier.relu.gestes()[0])
     print(f"\n{objet}, proposition « {proposition} », relecteur {relecteur}. "
           + (f"Reprise : {faits} gestes déjà enregistrés." if faits else "Nouvelle relecture."))
@@ -306,7 +329,7 @@ def lancer(jeu, objet, proposition, relecteur, tier=None, port=8765, ouvrir=True
     finally:
         atelier.photos.arret.set()
         serveur.server_close()
-        verrou.unlink(missing_ok=True)
+        ouvert.unlink(missing_ok=True)
 
 
 def proposition_par_defaut(jeu, objet):

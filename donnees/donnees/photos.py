@@ -8,6 +8,7 @@ import json
 import os
 import threading
 from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures.process import BrokenProcessPool
 
 import numpy as np
 from PIL import Image
@@ -48,6 +49,19 @@ def echelle(obj):
     contenu = {"blanc": blanc, "luminosite": int(np.clip(round(luminosite * 100, -1), 100, 400))}
     chemin.write_text(json.dumps(contenu))
     return contenu
+
+
+def verifier_cache(obj):
+    """Efface les images préparées à partir de photos qui ont changé depuis."""
+    base = dossier(obj.jeu, obj.nom, obj.tier)
+    actuelles = {str(k): commun.empreinte(p for p in obj.fichiers_images(k) if p.exists()) for k in range(obj.n_poses)}
+    chemin = base / "empreintes.json"
+    anciennes = json.loads(chemin.read_text()) if chemin.exists() else None
+    if anciennes is not None and anciennes != actuelles:
+        (base / "echelle.json").unlink(missing_ok=True)
+        for vignette in base.glob("pose_*/vignette.jpg"):
+            vignette.unlink()
+    chemin.write_text(json.dumps(actuelles))
 
 
 def prete(jeu, objet, tier, k):
@@ -93,6 +107,7 @@ class Preparation:
 
     def __init__(self, jeu, objet, tier, ordre, processus=3):
         self.cle = (jeu, objet, tier)
+        verifier_cache(geometrie.charger(jeu, objet, tier))
         self.verrous = {k: threading.Lock() for k in ordre}
         self.restantes = [k for k in ordre if not prete(*self.cle, k)]
         self.total = len(ordre)
@@ -110,7 +125,15 @@ class Preparation:
                     if self.arret.is_set():
                         return
                     lot = self.restantes[debut:debut + self.processus]
-                    list(executeur.map(preparer_pose, *zip(*[(*self.cle, k) for k in lot], strict=True)))
+                    taches = {k: executeur.submit(preparer_pose, *self.cle, k) for k in lot}
+                    for k, tache in taches.items():
+                        # Une photo illisible ne prive que sa pose, pas les suivantes.
+                        try:
+                            tache.result()
+                        except BrokenProcessPool:
+                            raise
+                        except Exception as erreur:
+                            self.erreur = f"pose {k} : {getattr(erreur, 'filename', None) or erreur}"
         except Exception as erreur:
             self.erreur = repr(erreur)
 

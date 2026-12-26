@@ -148,13 +148,26 @@ def finaliser(jeu, objet, annotateur, tiers, relecteur=None, version=1):
     if a_zones:
         if not contenu.get("proposition") or not contenu.get("relecteur"):
             raise ValueError(f"« {annotateur} » n'a pas été validée par un relecteur : `python -m donnees relire {objet}`")
+        from . import relecture
+
+        if (base / "journal.jsonl").exists() and relecture.validation_en_vigueur(base) != contenu.get("validation"):
+            raise ValueError(f"« {annotateur} » a changé depuis sa dernière validation : la rouvrir et la valider de nouveau")
         zones.verifier(contenu)
         zone_faces = np.load(base / "zone_faces.npy")
+        inconnues = set(np.unique(zone_faces).tolist()) - {0} - {z["id"] for z in contenu["zones"]}
+        if inconnues:
+            raise ValueError(f"« {annotateur} » : zones sans légende {sorted(inconnues)}, valider de nouveau")
         faces = zones.materiau_faces(contenu, zone_faces)
     else:
         faces = faces_annotateur(jeu, objet, annotateur)
     verite = dossier_verite(jeu, objet)
     np.save(verite / "materiau_faces.npy", faces)
+    # Rien d'une version précédente ne doit rester à côté de la nouvelle : `notation.py` le lirait.
+    for ancien in ("zone_faces.npy", "zone_pcd.npy", "paires.json", "fiche.md"):
+        (verite / ancien).unlink(missing_ok=True)
+    for tier in tiers:
+        for ancien in (verite / tier).glob("pose_*/zone.png"):
+            ancien.unlink()
     if a_zones:
         np.save(verite / "zone_faces.npy", zone_faces)
         for nom in ("paires.json", "fiche.md"):

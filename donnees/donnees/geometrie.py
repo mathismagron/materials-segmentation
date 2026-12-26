@@ -60,6 +60,15 @@ class Objet:
 
         return RayMeshIntersector(self.maillage)
 
+    def fichiers_geometrie(self):
+        """Fichiers qui décident de ce que voit chaque pose : caméras, maillage, masques."""
+        return [self.dossier / "sfm.json", self.racine_objet / "gt" / "gt.ply",
+                *(self.dossier / "masks" / f"pose_{k:02d}.png" for k in range(self.n_poses))]
+
+    def fichiers_images(self, k):
+        return [self.dossier / "dark" / f"pose_{k:02d}.exr", self.dossier / "masks" / f"pose_{k:02d}.png",
+                *(self.dossier / "images" / f"pose_{k:02d}" / f"lighting_{led:02d}.exr" for led in range(self.n_led))]
+
     def masque(self, k):
         return np.asarray(Image.open(self.dossier / "masks" / f"pose_{k:02d}.png").convert("L")) > 127
 
@@ -149,6 +158,15 @@ class ObjetLibre(Objet):
         import trimesh
 
         return trimesh.load(self.dossier / self.contenu["maillage"], process=False, force="mesh")
+
+    def fichiers_geometrie(self):
+        return [self.dossier / "objet.json", self.dossier / self.contenu["maillage"],
+                *(self.dossier / p["masque"] for p in self.contenu["poses"])]
+
+    def fichiers_images(self, k):
+        p = self.contenu["poses"][k]
+        noms = [p["masque"], *p["images"], *([p["noire"]] if p.get("noire") else [])]
+        return [self.dossier / "objet.json", *(self.dossier / n for n in noms)]
 
     def masque(self, k):
         return np.asarray(Image.open(self.dossier / self.contenu["poses"][k]["masque"]).convert("L")) > 127

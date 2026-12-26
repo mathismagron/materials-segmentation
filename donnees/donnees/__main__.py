@@ -102,7 +102,7 @@ def main():
         from . import atelier_relecture
 
         proposition = args.proposition or atelier_relecture.proposition_par_defaut(args.jeu, args.objet)
-        return atelier_relecture.lancer(args.jeu, args.objet, proposition, args.relecteur or nom_relecteur(), args.tier,
+        return atelier_relecture.lancer(args.jeu, args.objet, proposition, nom_simple(args.relecteur or "") or nom_relecteur(), args.tier,
                                         args.port, not args.sans_navigateur)
     if args.commande.startswith("revue-"):
         import json
@@ -149,14 +149,23 @@ def main():
 
 def nom_relecteur():
     import getpass
-    import re
     import subprocess
 
     try:
-        nom = subprocess.run(["git", "config", "user.name"], capture_output=True, text=True, check=True).stdout.strip()
+        sortie = subprocess.run(["git", "config", "user.name"], capture_output=True, check=True).stdout
+        nom = sortie.decode("utf-8", errors="replace").strip()
     except (OSError, subprocess.CalledProcessError):
         nom = ""
-    return re.sub(r"[^a-z0-9]+", "-", (nom or getpass.getuser()).lower()).strip("-")
+    return nom_simple(nom) or nom_simple(getpass.getuser()) or "relecteur"
+
+
+def nom_simple(nom):
+    """Nom utilisable comme dossier : minuscules sans accents, chiffres et tirets."""
+    import re
+    import unicodedata
+
+    sans_accents = unicodedata.normalize("NFKD", nom).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", sans_accents.lower()).strip("-")
 
 
 def annoter(args):
