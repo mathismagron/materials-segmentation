@@ -116,15 +116,31 @@ def normales_scan(sc, maille, P, face, deg, graine):
     return torch.nn.functional.normalize(n + math.radians(deg) / 1.177 * torch.randn(n.shape, generator=g, device=DEV), dim=1)
 
 
+def boite(sc, R, C, focale, c, W, H):
+    """Rectangle de l'image qui contient l'objet (x0, x1, y0, y1) : aucun rayon ne le touche ailleurs."""
+    x = (sc.maillage_objet.v - C) @ R
+    if not bool((x[:, 2] > 1e-3).all()):
+        return 0, W, 0, H
+    p = focale * x[:, :2] / x[:, 2:]
+    (u0, v0), (u1, v1) = p.amin(0).tolist(), p.amax(0).tolist()
+    return (max(int(math.floor(u0 + c[0])) - 2, 0), min(int(math.ceil(u1 + c[0])) + 3, W),
+            max(int(math.floor(v0 + c[1])) - 2, 0), min(int(math.ceil(v1 + c[1])) + 3, H))
+
+
 def couverture(sc, R, C, focale, c, W, H, ech=9):
     """Masque de l'objet dans une vue : plus de la moitié du pixel le montre."""
-    y, x = torch.meshgrid(torch.arange(H, device=DEV), torch.arange(W, device=DEV), indexing="ij")
+    x0, x1, y0, y1 = boite(sc, R, C, focale, c, W, H)
+    masque = torch.zeros(H, W, dtype=torch.bool, device=DEV)
+    if x1 <= x0 or y1 <= y0:
+        return masque
+    y, x = torch.meshgrid(torch.arange(y0, y1, device=DEV), torch.arange(x0, x1, device=DEV), indexing="ij")
     k = torch.as_tensor(T.r2(ech), device=DEV) - 0.5
     p = torch.stack([x.reshape(-1), y.reshape(-1)], 1)[None].float() + k[:, None]
     d = torch.cat([(p - torch.tensor(c, device=DEV)) / focale, torch.ones_like(p[..., :1])], -1).reshape(-1, 3) @ R.T
     d = d / d.norm(dim=1, keepdim=True)
     i, _ = sc.maillage.premier(C.expand_as(d), d)
-    return (((i >= 0) & (i < sc.n_objet)).view(ech, H, W).float().mean(0)) > 0.5
+    masque[y0:y1, x0:x1] = (((i >= 0) & (i < sc.n_objet)).view(ech, y1 - y0, x1 - x0).float().mean(0)) > 0.5
+    return masque
 
 
 @torch.no_grad()

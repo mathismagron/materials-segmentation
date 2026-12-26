@@ -7,6 +7,7 @@ import pytest
 import torch
 
 from affinite_contexte.calibration import echelle_rvb
+from affinite_contexte.descripteurs import descripteurs
 from affinite_contexte.modele import N_ENTREE, Rasters
 from labo.apprendre import melanger_scene
 from labo.mesures2 import K, NOMS, RETENUES, TEINTE_PLUS, _log_teinte, depuis_fichier, mesures2
@@ -148,3 +149,10 @@ def test_les_retenues_seules_valent_le_calcul_complet_et_se_relisent():
     lu = depuis_fichier({"plus": peu.T.half(), "plus_noms": RETENUES}, masque)
     assert lu.shape == (2 * K, 80, 80) and torch.allclose(lu[places][:, masque], peu[:, :n].T, atol=2e-3)
     assert not lu[[K + i for i in range(K) if i not in places]].any()
+
+
+def test_reprendre_les_calculs_de_descripteurs_ne_change_rien():
+    """La production passe à `mesures2` les rebonds et la stéréophotométrie de `descripteurs`, sur le même lot."""
+    lot, deja = _sphere(0.1, n=64), {}
+    descripteurs(lot, garder=deja)
+    assert deja["pixels"] and torch.allclose(mesures2(lot, RETENUES, deja=deja), mesures2(lot, RETENUES))

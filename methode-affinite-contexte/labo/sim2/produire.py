@@ -7,6 +7,7 @@ python -m labo.sim2.produire <sortie> --graines 0-999 [--refs 4] [--loi v2] [--p
 
 import argparse
 import json
+import os
 import random
 import subprocess
 import time
@@ -47,22 +48,74 @@ def _ouvrier(entree, sortie, racine, part_tour=0.0, loi="v1"):
 
 def exemple(sc, desc, prise, ref, vues, spp, graine, remede=REMEDE):
     """Une lecture au format des scènes tracées (`labo.trace.extraire.exemple`), et le lot de mesures."""
-    from affinite_contexte.modele import rasteriser
-    from labo.mesures2 import RETENUES, mesures2
+    r = lire(sc, prise, ref, vues, spp, graine, remede)
+    return None if r is None else mettre_en_forme(r, desc, ref)
+
+
+def lire(sc, prise, ref, vues, spp, graine, remede=REMEDE):
+    """La lumière : ce que rend `mesurer`, ou rien si l'objet est trop petit dans cette vue."""
     from labo.sim2.mesurer import mesurer
-    from labo.trace.extraire import compacter
 
     r = mesurer(sc, ref, vues, spp, prise, graine=graine, remede=remede)
-    if r is None or len(r[0].grille) < 1500:
-        return None
+    return None if r is None or len(r[0].grille) < 1500 else r
+
+
+def mettre_en_forme(r, desc, ref):
+    """Les descripteurs d'une lecture. Du torch seul : peut tourner pendant que la carte trace la lecture suivante."""
+    from affinite_contexte.modele import rasteriser
+    from labo.mesures2 import RETENUES, mesures2
+    from labo.trace.extraire import compacter
+
     lot, e, face, place = r
-    q = rasteriser(lot)
+    deja = {}
+    q = rasteriser(lot, garder=deja)
     carte = torch.full(q.masque.shape, -1, dtype=torch.long, device="cuda")
     carte[lot.grille // lot.W, lot.grille % lot.W] = torch.arange(len(lot.grille), device="cuda")
     o = carte[q.masque > 0]
-    d = {**compacter(q), "plus": mesures2(lot, RETENUES)[o].T.half().cpu(), "plus_noms": RETENUES, "e": e[o].to(torch.int8).cpu(), "P": lot.P[lot.rep][o].half().cpu(), "N": lot.Ng[lot.rep][o].half().cpu(), "ref": ref, "vues": len(lot.C), "source": desc["source"],
+    d = {**compacter(q), "plus": mesures2(lot, RETENUES, deja=deja)[o].T.half().cpu(), "plus_noms": RETENUES, "e": e[o].to(torch.int8).cpu(), "P": lot.P[lot.rep][o].half().cpu(), "N": lot.Ng[lot.rep][o].half().cpu(), "ref": ref, "vues": len(lot.C), "source": desc["source"],
          "famille": desc["famille"], "K": len(desc["mats"]), "axes": lot.axes.cpu(), "origine": False, "fines": desc["famille"] == "petites_pieces"}
     return d, lot, e
+
+
+class Aval:
+    """Les descripteurs et l'écriture dans un second fil, sur une file de la carte à part : ils occupent ses creux pendant le tracé."""
+
+    def __init__(self, ecrivains):
+        self.fil, self.ecrivains = ThreadPoolExecutor(1), ecrivains
+        self.file = torch.cuda.Stream()
+
+    def __call__(self, r, desc, ref, dossier, nom, tasse, brut):
+        return self.fil.submit(self._faire, r, desc, ref, dossier, nom, tasse, brut)
+
+    def _faire(self, r, desc, ref, dossier, nom, tasse, brut):
+        from labo.sim2.stockage import ecrire, tasser
+
+        for essai in range(3):
+            try:
+                self.file.wait_stream(torch.cuda.default_stream())  # les mesures viennent de la file du fil principal
+                with torch.cuda.stream(self.file):
+                    d, lot, e = mettre_en_forme(r, desc, ref)
+                    if brut:
+                        ecrire(dossier / "brut" / f"{nom}.npz", lot, e, desc)
+                break
+            except torch.cuda.OutOfMemoryError:
+                if essai == 2:
+                    raise
+                torch.cuda.empty_cache()
+                time.sleep(30 * (essai + 1))
+        return self.ecrivains.submit(_deposer, d, dossier / "rasters" / f"{nom}.pt", tasser if tasse else None)
+
+
+def finir(taches):
+    """Attend la mise en forme puis l'écriture de chaque lecture. Une erreur ressort ici."""
+    for t in taches:
+        t.result().result()
+
+
+def _deposer(d, chemin, tasser):
+    """Écrit sous un autre nom puis renomme : un arrêt ne laisse pas de lecture à moitié écrite."""
+    torch.save(tasser(d) if tasser else d, chemin.with_suffix(".tmp"))
+    os.replace(chemin.with_suffix(".tmp"), chemin)
 
 
 def empreinte_code():
@@ -89,7 +142,6 @@ def vues_du_tour(alea, desc, ref):
 def principal(a):
     from labo.sim2 import traceur as T
     from labo.sim2.mesurer import prise_de
-    from labo.sim2.stockage import ecrire, tasser
     from labo.sim2.usine import poses_reparties, recette
 
     (a.sortie / "rasters").mkdir(parents=True, exist_ok=True)
@@ -108,7 +160,21 @@ def principal(a):
     ouvriers = [ctx.Process(target=_ouvrier, args=(entree, sortie, a.racine, a.part_tour, a.loi), daemon=True) for _ in range(a.coeurs)]
     [o.start() for o in ouvriers]
     spp, t0, gpu, cpu, bons = tuple(int(x) for x in a.spp.split(",")), time.time(), 0.0, 0.0, 0
-    ecrivains, attente, attendu = ThreadPoolExecutor(3), [], 0.0
+    ecrivains, attendu = ThreadPoolExecutor(3), 0.0
+    aval, en_vol = Aval(ecrivains), []
+
+    def noter(j, garde=1):
+        """Une scène n'entre au journal qu'une fois ses fichiers écrits. La dernière reste en vol : la suivante se trace pendant sa mise en forme."""
+        while len(en_vol) > garde:
+            n, ligne, taches = en_vol.pop(0)
+            try:
+                finir(taches)
+            except Exception as x:
+                print("ECHEC aval", n, type(x).__name__, str(x)[:300], flush=True)
+                ligne = {"n": n, "echec": type(x).__name__}
+            j.write(json.dumps(ligne, ensure_ascii=False) + "\n")
+            j.flush()
+
     with open(journal, "a", encoding="utf-8") as j:
         for i in range(len(a_faire)):
             t = time.time()
@@ -121,6 +187,7 @@ def principal(a):
                 continue
             t = time.time()
             for essai in range(3):  # la carte est parfois partagée : on retente, après une attente si sa mémoire est pleine
+                taches = []
                 try:
                     sc = T.Scene(desc, geo)
                     prise = prise_de(desc, sc, geo)
@@ -133,18 +200,23 @@ def principal(a):
                             k = V if alea.random() < 0.8 else alea.choice([1, 2, 4, max(2, V // 2)])
                             autres = [v for v in range(V) if v != ref]
                             vues = [ref, *(autres if k >= V else sorted(alea.sample(autres, min(k - 1, len(autres)))))]
-                        r = exemple(sc, desc, prise, ref, vues, spp, n, a.remede)
+                        r = lire(sc, prise, ref, vues, spp, n, a.remede)
                         if r is None:
                             continue
                         lus.append(ref)
-                        attente.append(ecrivains.submit(lambda d, f: torch.save(tasser(d) if a.tasser else d, f), r[0], a.sortie / "rasters" / f"{n:05d}_{ref}.pt"))
-                        if bons < a.brut:
-                            ecrire(a.sortie / "brut" / f"{n:05d}_{ref}.npz", r[1], r[2], desc)
+                        if len(taches) > 1:  # au plus deux lectures en attente, pour la mémoire
+                            taches[-2].result()
+                        taches.append(aval(r, desc, ref, a.sortie, f"{n:05d}_{ref}", a.tasser, bons < a.brut))
+                        del r
                     del sc
                     erreur = None
                     break
                 except Exception as x:
                     erreur, sc = (type(x).__name__, str(x)[:300]), None
+                    try:
+                        finir(taches)  # avant de retenter : deux écritures du même fichier se marcheraient dessus
+                    except Exception:
+                        pass
                     torch.cuda.empty_cache()
                     T.dr.flush_malloc_cache()
                     pleine = "out of memory" in erreur[1].lower()
@@ -157,17 +229,15 @@ def principal(a):
                 continue
             gpu += time.time() - t
             bons += 1
-            j.write(json.dumps({"n": n, **recette(desc, commit), "remede": a.remede, "source": desc["source"], "licence": desc["licence"], "K": len(desc["mats"]), "vues": V, "pas": round(desc["pas"], 3), "refs": lus,
-                                "mats": [{c: m.get(c) for c in ("nom", "sorte", "substance", "tuileA", "tuileB", "finitions")} for m in desc["mats"]], "couleurs": desc["couleurs"], "leds": len(desc["I0"])},
-                               ensure_ascii=False) + "\n")
-            j.flush()
-            while len(attente) > 24:
-                attente.pop(0).result()
+            en_vol.append((n, {"n": n, **recette(desc, commit), "remede": a.remede, "source": desc["source"], "licence": desc["licence"], "K": len(desc["mats"]), "vues": V, "pas": round(desc["pas"], 3), "refs": lus,
+                               "mats": [{c: m.get(c) for c in ("nom", "sorte", "substance", "tuileA", "tuileB", "finitions")} for m in desc["mats"]], "couleurs": desc["couleurs"], "leds": len(desc["I0"])},
+                           taches))
+            noter(j)
             if bons % 20 == 0 or i + 1 == len(a_faire):
                 T.dr.flush_malloc_cache()
                 e = time.time() - t0
                 print(f"{bons} scènes en {e:.0f} s, {3600 * bons / e:.0f} par heure | GPU {gpu / bons:.2f} s, usine {cpu / (i + 1):.1f} s de cœur, GPU à attendre {100 * attendu / e:.0f} %", flush=True)
-    [x.result() for x in attente]
+        noter(j, 0)
 
 
 if __name__ == "__main__":

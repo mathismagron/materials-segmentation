@@ -30,8 +30,8 @@ class Rasters:
     q: int
 
 
-def rasteriser(lot, gris=None):
-    canaux, relief, log_rgb = descripteurs(lot, gris)
+def rasteriser(lot, gris=None, garder=None):
+    canaux, relief, log_rgb = descripteurs(lot, gris, garder=garder)
     return _raster(lot, canaux, relief, log_rgb - log_rgb.median(0).values)
 
 

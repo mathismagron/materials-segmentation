@@ -155,7 +155,7 @@ def _voisinage(lot, e, ok, m, pres):
 
 
 @torch.no_grad()
-def mesures2(lot: Lot, noms=NOMS, bloc=40_000):
+def mesures2(lot: Lot, noms=NOMS, bloc=40_000, deja=None):
     """[Nc, 2 n] : les valeurs des `noms` demandés, puis leurs confiances."""
     veut = {s for n in noms for s in SOMMES[n]}
     voisinage = bool(set(noms) & set(VOISINAGE))
@@ -172,7 +172,8 @@ def mesures2(lot: Lot, noms=NOMS, bloc=40_000):
     nl = (l * ng[i][:, None]).sum(-1)
     q = torch.where((lot.ok[i] & (nl > 0.2))[..., None], lot.Y[i] / (e * nl.clamp_min(0.2))[..., None], torch.nan)
     albedo = (math.pi * q.nanmedian(1).values.nanmedian(0).values).nan_to_num(0.3).clamp(0.02, 0.9)
-    retour, _ = rebonds(lot, albedo)
+    retour = deja["retour"] if deja else rebonds(lot, albedo)[0]  # `deja` : ce que `descripteurs` a calculé sur ce même lot
+    assert not deja or deja["bloc"] == bloc
 
     cumul = {}
 
@@ -192,7 +193,7 @@ def mesures2(lot: Lot, noms=NOMS, bloc=40_000):
         ok = lot.ok[t] & (nl0 > 0.05)
         y3 = _sans_rebond(lot.Y[t] / e[..., None], retour[lot.cellule[t], 0] / e[..., None], nl0.clamp_min(0), ok)
         y = luminance(y3)
-        b, w, r = stereophotometrie(y, l, ok, ng[t])
+        b, w, r = deja["pixels"][d] if deja else stereophotometrie(y, l, ok, ng[t])
         n_ps = b / b.norm(dim=-1).clamp_min(1e-8)[:, None]
         cos = (n_ps * ng[t]).sum(-1)
         c = torch.sigmoid((0.12 - r) / 0.03) * torch.sigmoid((cos - 0.82) / 0.03) * (ok.sum(-1) >= 6)

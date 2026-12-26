@@ -143,8 +143,19 @@ def eclairement(P, Lp, La, mu, I0):
 
 def luminance(x):
     """Moyenne des canaux bruts du capteur : une permutation des canaux ne la change pas."""
-    p = x.new_tensor(echelle_rvb())
-    return (x * (p / p.sum())).sum(-1)
+    return (x * _constante(x, "luminance")).sum(-1)
+
+
+_CONSTANTES = {}
+
+
+def _constante(x, nom):
+    """Une constante sur le GPU de `x`, copiée une seule fois : chaque copie attendait la carte, et le blanc se relisait dans son fichier."""
+    cle = nom, x.device, x.dtype
+    if cle not in _CONSTANTES:
+        v = x.new_tensor(echelle_rvb() if nom == "luminance" else TRANCHES)
+        _CONSTANTES[cle] = v / v.sum() if nom == "luminance" else v
+    return _CONSTANTES[cle]
 
 
 def _exces_colore(ex3, ex, m, base, ok):
@@ -327,7 +338,7 @@ def _par_cellule(valeurs, lot, n):
 
 def _tranches(angle, poids, *valeurs):
     """Répartit [N, M] mesures sur les tranches d'angle, par interpolation linéaire : poids [N, B] puis sommes [N, B]."""
-    bornes = angle.new_tensor(TRANCHES)
+    bornes = _constante(angle, "tranches")
     i = torch.searchsorted(bornes, angle.contiguous(), right=True).clamp(1, len(TRANCHES) - 1)
     a = ((angle - bornes[i - 1]) / (bornes[i] - bornes[i - 1])).clamp(0, 1)
     sorties = [angle.new_zeros(len(angle), len(TRANCHES)) for _ in range(1 + len(valeurs))]
@@ -384,7 +395,7 @@ def centrer(liste):
 
 
 @torch.no_grad()
-def descripteurs(lot, gris=None, bloc=40_000):
+def descripteurs(lot, gris=None, bloc=40_000, garder=None):
     """Rend (canaux [Nc, N_CANAUX], relief [Np, N_RELIEF], logs de base diffuse [Nc, 3]).
 
     `gris` : albédo d'une peinture uniforme posée avant tout calcul, ou rien pour garder les images telles quelles.
@@ -402,6 +413,9 @@ def descripteurs(lot, gris=None, bloc=40_000):
     q = torch.where((lot.ok[i] & (nl > 0.2))[..., None], lot.Y[i] / (e * nl.clamp_min(0.2))[..., None], torch.nan)
     albedo = (math.pi * q.nanmedian(1).values.nanmedian(0).values).nan_to_num(0.3).clamp(0.02, 0.9)
     retour, ferme = rebonds(lot, albedo)  # lus dans les images d'origine : ce sont elles qui contiennent les rebonds
+    if garder is not None:  # pour qui refait les mêmes calculs sur le même lot (`labo.mesures2`)
+        assert not gris
+        garder.update(retour=retour, bloc=bloc, pixels={})
     if gris:
         lot = repeindre(lot, gris)
 
@@ -420,6 +434,8 @@ def descripteurs(lot, gris=None, bloc=40_000):
         y3 = _sans_rebond(y3, retour[lot.cellule[t], 0] / e[..., None], (l * ng[t][:, None]).sum(-1).clamp_min(0), ok)
         y = luminance(y3)
         b, w, r = stereophotometrie(y, l, ok, ng[t])
+        if garder is not None:
+            garder["pixels"][d] = b, w, r
         amp = b.norm(dim=-1)
         n_ps = b / amp.clamp_min(1e-8)[:, None]
         cos = (n_ps * ng[t]).sum(-1)
