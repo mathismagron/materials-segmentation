@@ -149,7 +149,7 @@ ZONES = [
      "raison": "Les fils jaunes se fondent dans le blanc, sans couture. Seules la couleur et la taille des mailles changent.",
      "indices": "aucune marche au passage du blanc au jaune (@H:tige_blanche/tige_jaune@). Reebok dit avoir tricoté cette aération dans la tige",
      "reponses": [{"texte": "Oui, le même tissu", "matiere": TIGE}, {"texte": "Non, un autre tissu", "matiere": "tissu_jaune"}],
-     "vues": [vue(0, "le passage du jaune au blanc", vue="mediane"), vue(0, "une lampe", 9), vue(38, "l'autre flanc", vue="mediane")]},
+     "vues": [vue(0, "le passage du jaune au blanc", vue="mediane", cadre=(740, 450, 960, 620)), vue(0, "sous une seule lampe", 9, cadre=(740, 450, 960, 620)), vue(38, "l'autre flanc", vue="mediane")]},
     {"nom": "tissu_du_talon", "pieces": ["tissu_talon"], "matiere": TALON, "ordre": 2,
      "question": "Le tissu blanc du talon est-il un autre tissu que celui de la pointe ?",
      "raison": "Une petite maille régulière, au relief presque trois fois plus faible que celui de la pointe, qui brille un peu plus. Le film cache l'endroit où les "
@@ -157,7 +157,7 @@ ZONES = [
                "certitude.",
      "indices": "relief dans un rayon de 1 mm : @G:tissu_talon@ µm au talon, @G:tige_blanche@ µm à la pointe",
      "reponses": [{"texte": "Oui, un autre tissu", "matiere": TALON}, {"texte": "Non, le même, tissé autrement", "matiere": TIGE}],
-     "vues": [vue(62, "le talon", vue="mediane"), vue(0, "talon et pointe", vue="mediane"), vue(62, "les fils qui brillent", 9)]},
+     "vues": [vue(62, "le tissu du talon, de près", vue="mediane", cadre=(440, 380, 640, 540)), vue(0, "la pointe, de près", vue="mediane", cadre=(860, 540, 1160, 720)), vue(0, "les deux ensemble", vue="mediane")]},
     {"nom": "bande_jaune", "titre": "bande jaune vif du talon", "pieces": ["bande_jaune"], "matiere": BANDE, "ordre": 3,
      "question": "La bande jaune vif du talon est-elle une matière à part ?",
      "raison": "Une pièce posée sur le tissu du talon : fines côtes, aucun reflet, bord net. Un tissu rapporté ou un film très mat. Elle est plus "
@@ -166,7 +166,7 @@ ZONES = [
                 "pour le film du flanc",
      "reponses": [{"texte": "Oui, une matière à part", "matiere": BANDE}, {"texte": "Non, le tissu du talon en jaune", "matiere": TALON},
                   {"texte": "Non, le même film que le flanc", "matiere": FILM}],
-     "vues": [vue(62, "de près", vue="mediane"), vue(62, "une lampe", 9), vue(0, "l'autre côté", vue="mediane")]},
+     "vues": [vue(62, "de près", vue="mediane", cadre=(480, 540, 660, 660)), vue(62, "sous une seule lampe", 9, cadre=(480, 540, 660, 660)), vue(0, "l'autre côté", vue="mediane", cadre=(60, 280, 480, 440))]},
     {"nom": "film_du_flanc", "pieces": ["film"], "matiere": FILM,
      "raison": "Un film de plastique translucide collé sur le tissu, satiné. On voit au travers le jaune, le vert et la trame du dessous. Les "
                "rayures blanches imprimées dessus en font partie."},
@@ -185,8 +185,9 @@ ZONES = [
      "indices": "dépassent le film de @H:film/crochet@ et @H:film/renfort@",
      "reponses": [{"texte": "Oui, le même plastique, blanchi", "matiere": FILM}, {"texte": "Non, un plastique blanc à part", "matiere": "plastique_blanc"},
                   {"texte": "Le même que la coque du talon", "matiere": COQUE}],
-     "vues": [vue(38, "le crochet, bras du haut translucide", vue="mediane"), vue(28, "le blanc écaillé du renfort", vue="mediane"),
-              vue(38, "les reflets", vue="ecart")]},
+     "vues": [vue(38, "le crochet : bras du haut translucide, bras du bas blanc", vue="mediane", cadre=(770, 315, 1000, 500)),
+              vue(38, "le renfort : le blanc s'écaille", vue="mediane", cadre=(370, 300, 560, 410)),
+              vue(38, "les deux bras brillent pareil", vue="ecart", cadre=(770, 315, 1000, 500))]},
     {"nom": "coque_du_talon", "pieces": ["coque"], "matiere": COQUE, "ordre": 6,
      "question": "La coque du talon est-elle un autre plastique que le film et les pièces blanches ?",
      "raison": "Une pièce rigide, injectée, très lisse, au reflet plus étroit. Le fabricant dit TPU. Les pièces blanches ont la même teinte et un "
@@ -219,12 +220,12 @@ ZONES = [
      "raison": "Une bande vert vif dépasse du film, des deux côtés du laçage. Son relief est irrégulier, comme celui du daim, et sans fil visible. "
                "Mais elle est très mate, et les trois annotateurs y ont vu un ruban. Le vert voilé juste à côté est la même bande sous le film.",
      "reponses": [{"texte": "Le même daim, teint en vert", "matiere": DAIM}, {"texte": "Un ruban textile à part", "matiere": "ruban_vert"}],
-     "vues": [vue(38, "de près", vue="mediane"), vue(28, "à côté du daim blanc", vue="mediane"), vue(19, "de dessus", vue="mediane")]},
+     "vues": [vue(38, "de près", vue="mediane", cadre=(500, 250, 700, 350)), vue(28, "à côté du daim blanc", vue="mediane", cadre=(600, 330, 860, 460)), vue(19, "de dessus", vue="mediane")]},
     {"nom": "bords_creme", "titre": "bords crème sous les lacets", "pieces": ["bord_creme"], "statut": "incertain", "matiere": None, "ordre": 10,
      "raison": "Dans le prolongement des bandes vertes, vers l'avant, un petit bord crème et lisse dépasse lui aussi du film. Une couche "
                "inférieure du même plastique, ou la suite de la bande verte dans une autre couleur.",
      "reponses": [{"texte": "Le même plastique que le film", "matiere": FILM}, {"texte": "Une autre couche", "matiere": "sous_couche"}],
-     "vues": [vue(38, "à gauche du vert", vue="mediane"), vue(28, "de près", vue="mediane")]},
+     "vues": [vue(38, "à gauche du vert", vue="mediane", cadre=(390, 260, 560, 350)), vue(28, "de près", vue="mediane", cadre=(470, 430, 620, 530))]},
     {"nom": "maille_de_la_languette", "pieces": ["maille_languette"], "matiere": AJOUREE,
      "raison": "Une grosse maille ajourée, avec des trous noirs et quelques fils jaunes. Une pièce à part, bien plus épaisse que les autres tissus."},
     {"nom": "doublure_du_col", "pieces": ["col"], "matiere": DOUBLURE,
@@ -235,7 +236,7 @@ ZONES = [
                "rendent la comparaison des reflets difficile.",
      "indices": "relief dans un rayon de 1 mm : @G:doublure_languette@ µm ici, @G:col@ µm au col",
      "reponses": [{"texte": "Oui, la même maille", "matiere": DOUBLURE}, {"texte": "Non, une autre maille", "matiere": "maille_jaune"}],
-     "vues": [vue(62, "la languette et le col", vue="mediane"), vue(56, "un autre angle", vue="mediane"), vue(66, "le col", vue="maximum")]},
+     "vues": [vue(62, "la maille jaune, de près", vue="mediane", cadre=(340, 30, 460, 180)), vue(66, "la maille noire du col, éclaircie", vue="maximum", cadre=(480, 440, 660, 600)), vue(62, "les deux ensemble", vue="mediane", cadre=(150, 20, 640, 340))]},
     {"nom": "semelle_interieure", "pieces": ["semelle_int"], "matiere": SEMELLE,
      "raison": "Un tissu noir plat, en damier serré, avec un logo jaune imprimé. Ses fils brillent plus que ceux du col."},
     {"nom": "lacets", "pieces": ["lacets"], "matiere": LACET, "raison": "Une tresse plate et serrée, avec un reflet large et franc."},
@@ -260,7 +261,7 @@ ZONES = [
      "indices": "ce que le plein reflet ajoute : @S:logo_flanc@ sur le logo du flanc, @S:logo_languette@ sur celui de la languette, @S:film@ sur "
                 "le film. Épaisseur : @H:film/logo_flanc@ et @H:daim_languette/logo_languette@",
      "reponses": [{"texte": "Une encre brillante, matière à part", "matiere": ENCRE}, {"texte": "De la couleur : le plastique dessous", "matiere": FILM}],
-     "vues": [vue(0, "Reebok", vue="ecart"), vue(0, "sans les reflets", vue="mediane"), vue(80, "sous un autre angle", vue="ecart")]},
+     "vues": [vue(0, "les reflets du logo", vue="ecart", cadre=(510, 340, 670, 460)), vue(0, "sans les reflets", vue="mediane", cadre=(510, 340, 670, 460)), vue(80, "sous un autre angle", vue="ecart")]},
     {"nom": "logo_de_la_languette", "pieces": ["logo_languette"], "statut": "incertain", "matiere": ENCRE, "ordre": 15,
      "raison": "La même encre verte et brillante que sur le flanc, posée sur le daim, qui est très mat. La réponse devrait être la même que pour le "
                "logo du flanc.",

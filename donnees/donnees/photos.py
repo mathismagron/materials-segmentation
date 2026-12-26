@@ -40,23 +40,30 @@ def echelle(obj):
     chemin = dossier(obj.jeu, obj.nom, obj.tier) / "echelle.json"
     if chemin.exists():
         contenu = json.loads(chemin.read_text())
-        if "gain_mediane" in contenu:
+        if contenu.get("version") == 2:
             return contenu
-    niveaux, milieux, sans_reflet = [], [], []
+    niveaux, milieux, sans_reflet, clairs, clairs_median = [], [], [], [], []
     for k in np.unique(np.linspace(0, obj.n_poses - 1, 6).round().astype(int)):
         masque = obj.masque(k)
         zone = cellules.cadre(masque)
         leds = _lire(obj, k, zone)
         maximum = leds[:: max(obj.n_led // 10, 1)].max(0).mean(-1)[masque[zone]]
-        sans_reflet.append(np.median(np.median(leds, 0).mean(-1)[masque[zone]]))
+        mediane = np.median(leds, 0).mean(-1)[masque[zone]]
+        sans_reflet.append(np.median(mediane))
+        clairs.append(np.percentile(maximum, 85))
+        clairs_median.append(np.percentile(mediane, 97))
         niveaux.append(np.percentile(maximum, CENTILE))
         milieux.append(np.median(maximum))
     blanc = max(float(np.median(niveaux)), 1e-9)
     # Réglage de départ de la luminosité : le milieu de l'objet passe à un gris moyen sombre, les reflets saturent.
-    luminosite = 0.34 / max((float(np.median(milieux)) / blanc) ** (1 / GAMMA), 1e-3)
-    gain = (max(float(np.median(milieux)), 1e-9) / max(float(np.median(sans_reflet)), 1e-9)) ** (1 / GAMMA)
-    contenu = {"blanc": blanc, "luminosite": int(np.clip(round(luminosite * 100, -1), 100, 400)),
-               "gain_mediane": round(float(np.clip(gain, 1, 3)), 2)}
+    # Un objet presque blanc ne doit pas être brûlé pour autant : ses parties claires restent sous le blanc de l'écran.
+    def ton(valeurs):
+        return max((float(np.median(valeurs)) / blanc) ** (1 / GAMMA), 1e-3)
+
+    luminosite = float(np.clip(min(max(0.34 / ton(milieux), 1), 0.95 / ton(clairs)), 0.5, 4))
+    luminosite = round(luminosite * 100 / 5) * 5
+    gain = min(ton(milieux) / ton(sans_reflet), 0.92 / (ton(clairs_median) * luminosite / 100))
+    contenu = {"version": 2, "blanc": blanc, "luminosite": luminosite, "gain_mediane": round(float(np.clip(gain, 0.5, 3)), 2)}
     chemin.write_text(json.dumps(contenu))
     return contenu
 

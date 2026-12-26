@@ -75,7 +75,8 @@ dessinerEtiquettes = function (ctx, E, contours) {
     else if (contours) continue;
     else if (s.hachure) a = (x + y) % pas < pas * .45 ? 255 : 0;
     else a = 170;
-    if (doute && e !== doute && !(bord && E[i + 1] === doute)) a *= s.hachure ? .55 : .3;
+    // Pendant une question, les autres zones gardent leurs vraies couleurs : seul leur contour reste, en léger.
+    if (doute && e !== doute && !(bord && E[i + 1] === doute)) a *= bord ? .35 : s.hachure ? .4 : 0;
     d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2]; d[p + 3] = a;
   }
   ctx.putImageData(img, 0, 0);
@@ -175,7 +176,9 @@ async function changerMode(mode) {
 async function montrerDoute(i) {
   const n = S.session.questions.length; if (!n) { $("panneau-doutes").replaceChildren(el("p", {}, "Aucun doute à trancher.")); return S.info || allerA(0); }
   R.q = (i + n) % n; const z = question(); panneauDoute(); $("droite").scrollTop = 0; if (!$("voirEtiquettes").checked) cacherZones(false);
-  const v = (z.vues || [])[0], liste = await cadres(z.id); if (z !== question()) return;
+  // La photo d'avant ne montre pas forcément cette zone : la voiler tant que la bonne n'est pas là.
+  if (S.info) rendre(); const attente = setTimeout(() => { if (z === question()) { $("chargement").style.display = "flex"; $("chargement").textContent = "Recherche de la zone…"; } }, 120);
+  const v = (z.vues || [])[0], liste = await cadres(z.id).finally(() => { clearTimeout(attente); $("chargement").style.display = "none"; }); if (z !== question()) return;
   if (v) return voirConseil(v); if (liste.length) return allerA(liste[0].pose, { cadre: liste[0].cadre });
 }
 async function voirConseil(v) {

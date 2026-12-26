@@ -11,6 +11,7 @@ import time
 import urllib.error
 import urllib.request
 import webbrowser
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from urllib.parse import parse_qs, unquote, urlsplit
@@ -33,7 +34,9 @@ class AtelierRelecture:
         self.paires = [self._paire(p) for p in relu.paires]
         self.photos = photos.Preparation(relu.jeu, relu.objet, relu.tier, self._ordre(), processus)
         self.reglages = photos.echelle(self.obj)
-        self._poses_zone = {}
+        self._cadres, self._verrou_cadres = (None, {}), threading.Lock()
+        # Fait d'avance : sur un grand objet, chercher une zone dans toutes les poses prend plusieurs secondes.
+        threading.Thread(target=self.poses_zone, args=(0,), daemon=True).start()
 
     def _ordre(self):
         """Poses utiles aux doutes et aux paires d'abord."""
@@ -87,17 +90,26 @@ class AtelierRelecture:
                 "largeur": zone[1].stop - zone[1].start, "pleine": [self.obj.hauteur, self.obj.largeur]}
 
     def poses_zone(self, numero):
-        """Poses qui voient le mieux une zone, avec son cadre dans chacune."""
-        trouvees = []
-        for k in self.poses:
-            carte = self.surface.carte(k)
-            ici = np.zeros(carte.shape, bool)
-            ici[carte >= 0] = self.relu.zone[carte[carte >= 0]] == numero
-            if ici.any():
-                v, u = np.nonzero(ici)
-                trouvees.append({"pose": k, "pixels": len(v), "cadre": [int(np.percentile(u, 1)), int(np.percentile(v, 1)),
-                                                                         int(np.percentile(u, 99)), int(np.percentile(v, 99))]})
-        return sorted(trouvees, key=lambda t: -t["pixels"])
+        """Poses qui voient le mieux une zone, avec son cadre dans chacune. Calculé pour toutes les zones à la fois, puis gardé."""
+        with self._verrou_cadres:
+            zone = self.relu.zone.copy()
+            cle = zlib.crc32(zone.tobytes())
+            if self._cadres[0] != cle:
+                trouvees = {}
+                for k in self.poses:
+                    carte = self.surface.carte(k)
+                    pas = 2 if carte.size > 400_000 else 1
+                    carte = carte[::pas, ::pas]
+                    lignes, colonnes = np.nonzero(carte >= 0)
+                    numeros = zone[carte[lignes, colonnes]]
+                    ordre = np.argsort(numeros, kind="stable")
+                    presents, debuts = np.unique(numeros[ordre], return_index=True)
+                    for n, ici in zip(presents, np.split(ordre, debuts[1:]), strict=True):
+                        v, u = pas * lignes[ici], pas * colonnes[ici]
+                        cadre = [int(np.percentile(x, q)) for q in (1, 99) for x in (u, v)]
+                        trouvees.setdefault(int(n), []).append({"pose": k, "pixels": pas**2 * len(ici), "cadre": cadre})
+                self._cadres = cle, {n: sorted(t, key=lambda x: -x["pixels"]) for n, t in trouvees.items()}
+            return self._cadres[1].get(numero, [])
 
     def suivre(self, k, v, u, vers):
         """Pixel de la pose `vers` qui montre le même point que le pixel (v, u) de la pose `k`."""

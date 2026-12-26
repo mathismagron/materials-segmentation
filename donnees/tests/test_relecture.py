@@ -284,7 +284,7 @@ def test_caches_refaits_quand_les_donnees_changent(boite):
     photos.preparer_pose(JEU, OBJET, "d8", 0)
     chemin = photos.dossier(JEU, OBJET, "d8") / "echelle.json"
     reglages = photos.echelle(boite)
-    assert 1 <= reglages["gain_mediane"] <= 3
+    assert 0.5 <= reglages["gain_mediane"] <= 3 and 50 <= reglages["luminosite"] <= 400
     chemin.write_text(json.dumps({"blanc": reglages["blanc"], "luminosite": 100}))  # cache d'avant ce réglage
     assert photos.echelle(boite) == reglages
     photos.verifier_cache(boite)

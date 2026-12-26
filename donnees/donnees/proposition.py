@@ -12,17 +12,21 @@ import numpy as np
 
 from . import annotation, commun, zones
 
-
 CITATION = re.compile(r"@([^@\s]+)@")
 
 
-def vue(pose, note, led=None, vue=None):
-    """Une photo à montrer pour une question : sa pose, ce qu'il faut y voir, et la lampe ou la vue (`mediane`...)."""
+def vue(pose, note, led=None, vue=None, cadre=None):
+    """Une photo à montrer pour une question : sa pose, ce qu'il faut y voir, et la lampe ou la vue (`mediane`...).
+
+    `cadre` : partie à montrer de près, (gauche, haut, droite, bas) en pixels de la photo recadrée. Sinon, toute la zone.
+    """
     contenu = {"pose": pose, "note": note}
     if led is not None:
         contenu["led"] = led
     if vue is not None:
         contenu["vue"] = vue
+    if cadre is not None:
+        contenu["cadre"] = list(cadre)
     return contenu
 
 
