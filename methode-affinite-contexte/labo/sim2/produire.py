@@ -25,6 +25,7 @@ def fait_le_tour(n, part):
     return random.Random(f"part tour {n}").random() < part
 
 
+PART_TORCH = 0.4  # part de la carte que torch peut garder : deux files ont chacune leur cache, qui montait à 35 Go. Au plafond, il le vide lui-même
 REMEDE = "strate"  # contre le grain (E085) : tirages mieux répartis, gratuit. `strate+debruit` filtre aussi l'indirect, mais double le temps et la mémoire en production
 
 
@@ -83,6 +84,7 @@ class Aval:
     def __init__(self, ecrivains):
         self.fil, self.ecrivains = ThreadPoolExecutor(1), ecrivains
         self.file = torch.cuda.Stream()
+        torch.cuda.set_per_process_memory_fraction(PART_TORCH)
 
     def __call__(self, r, desc, ref, dossier, nom, tasse, brut):
         return self.fil.submit(self._faire, r, desc, ref, dossier, nom, tasse, brut)
