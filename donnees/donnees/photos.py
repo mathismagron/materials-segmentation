@@ -80,7 +80,7 @@ def preparer_pose(jeu, objet, tier, k):
     ecrire("minimum", minimum)
     ecrire("mediane", np.median(leds, 0))
     ecrire("ecart", maximum - minimum)
-    petite = Image.fromarray(np.clip(ton.astype(np.float32) * echelle(obj)["luminosite"] / 100, 0, 255).astype(np.uint8))
+    petite = Image.fromarray(np.clip(ton.astype(np.float32) * (echelle(obj)["luminosite"] + 100) / 200, 0, 255).astype(np.uint8))
     petite.thumbnail((COTE_VIGNETTE, COTE_VIGNETTE))
     provisoire = base / f"vignette.{os.getpid()}.{threading.get_ident()}.tmp"
     petite.save(provisoire, format="JPEG", quality=85)

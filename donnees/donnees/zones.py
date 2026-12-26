@@ -20,7 +20,8 @@ Une variante admise est une autre lecture de l'objet, fixée avant toute note, q
 
 La première donne son propre groupe à chaque finition d'une matière. La seconde nomme les zones qui changent de groupe.
 
-Les paires de points sont dans `paires.json`. Format et règles : `docs/annotation.md`.
+Les paires de points sont dans `paires.json`, avec le numéro de la zone de chaque point. Format et règles :
+`docs/annotation.md`.
 """
 
 import json
@@ -109,22 +110,21 @@ def lire_paires(chemin):
     return contenu
 
 
-def attendu(reponse, variante=None):
+def attendu(paire, legende=None, variante=None):
     """Vrai si les deux points doivent avoir la même étiquette, faux s'ils doivent différer, `None` si non notée.
 
-    Deux finitions d'une même matière sont « pareilles » dans la lecture principale, et « différentes » dans la variante
-    qui sépare les finitions.
+    Deux finitions d'une même matière sont à réunir dans la lecture principale. Dans une variante, elles sont à séparer
+    si la variante met les zones des deux points dans deux groupes, et à réunir sinon.
     """
-    if reponse == "meme":
-        return True
-    if reponse == "differente":
-        return False
-    if reponse == "meme_finition_differente":
-        return variante != FINITIONS_SEPAREES
-    return None
+    reponse = paire["reponse"]
+    if reponse == "meme_finition_differente" and variante is not None:
+        etiquettes, _ = table(legende, variante)
+        groupes = [int(etiquettes[paire[c].get("zone", 0)]) for c in "ab"]
+        return HORS_NOTE in groupes or groupes[0] == groupes[1]
+    return {"meme": True, "meme_finition_differente": True, "differente": False}.get(reponse)
 
 
-def noter_paires(paires, etiquettes_a, etiquettes_b, variante=None):
+def noter_paires(paires, etiquettes_a, etiquettes_b, legende=None, variante=None):
     """Part des paires bien classées. `etiquettes_a` et `_b` : étiquette prédite de chaque point, négative si aucune.
 
     La moyenne des deux taux (paires à réunir, paires à séparer) évite qu'une sortie constante, qui réunit tout, soit
@@ -132,7 +132,7 @@ def noter_paires(paires, etiquettes_a, etiquettes_b, variante=None):
     """
     bons = {True: [], False: []}
     for paire, a, b in zip(paires, etiquettes_a, etiquettes_b, strict=True):
-        voulu = attendu(paire["reponse"], variante)
+        voulu = attendu(paire, legende, variante)
         if voulu is None or a < 0 or b < 0:
             continue
         bons[voulu].append((a == b) == voulu)

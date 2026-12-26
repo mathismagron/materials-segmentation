@@ -40,12 +40,16 @@ def test_evaluation_ne_compte_jamais_255():
 
 
 def test_paires_notees():
-    paires = [{"reponse": r} for r in zones.REPONSES_PAIRE]
+    # Zones 2 et 3 : bas et bandeau, même bleu, l'un poli.
+    paires = [{"reponse": r, "a": {"zone": 2}, "b": {"zone": 3}} for r in zones.REPONSES_PAIRE]
     # Une sortie constante réunit tout : juste sur « pareil », fausse sur « différent », 0,5 en tout.
     constante = zones.noter_paires(paires, [1, 1, 1, 1], [1, 1, 1, 1])
     assert constante["score"] == 0.5 and constante["n_a_reunir"] == 2 and constante["n_a_separer"] == 1
-    variante = zones.noter_paires(paires, [1, 1, 1, 1], [1, 2, 2, 1], zones.FINITIONS_SEPAREES)
+    variante = zones.noter_paires(paires, [1, 1, 1, 1], [1, 2, 2, 1], LEGENDE, zones.FINITIONS_SEPAREES)
     assert variante["score"] == 1 and variante["n_a_separer"] == 2
+    # Une variante qui ne sépare pas ces deux zones garde la paire à réunir.
+    autre = [{"reponse": "meme_finition_differente", "a": {"zone": 1}, "b": {"zone": 1}}]
+    assert zones.noter_paires(autre, [1], [1], LEGENDE, zones.FINITIONS_SEPAREES)["reunies"] == 1
     assert np.isnan(zones.noter_paires(paires, [-1] * 4, [1] * 4)["score"])
 
 

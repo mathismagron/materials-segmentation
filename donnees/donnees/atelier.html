@@ -439,7 +439,7 @@ $("contoursRef").oninput = rendreReference;
 for (const id of ["opacite", "voirEtiquettes", "voirRef", "opRef", "voirFond", "opFond", "voirFond2", "opFond2", "mode2", "lumi", "contraste", "opTrace"])
   $(id).oninput = affichage;
 window.addEventListener("resize", () => S.w && ajuster());
-demarrer().catch(e => { $("chargement").textContent = "Erreur : " + e.message; });
+demarrer().catch(e => { console.error(e); $("chargement").style.display = "flex"; $("chargement").textContent = "Erreur : " + e.message; });
 </script>
 </body>
 </html>

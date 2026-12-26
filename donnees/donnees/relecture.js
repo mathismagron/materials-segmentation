@@ -8,6 +8,7 @@ const R = { mode: null, q: 0, p: 0, choix: 0, zones: new Map(), cadres: {}, file
 const el = (balise, attributs = {}, ...enfants) => { const e = document.createElement(balise);
   for (const [c, v] of Object.entries(attributs)) c.startsWith("on") ? e[c] = v : (c === "class" ? e.className = v : e.setAttribute(c, v));
   e.append(...enfants.filter(x => x !== null && x !== undefined)); return e; };
+const remplir = (e, ...enfants) => e.replaceChildren(...enfants.filter(x => x !== null && x !== undefined));
 const lisible = nom => (nom || "").replace(/_/g, " ");
 const REPONSES = [["meme", "Pareil", "même matière"], ["meme_finition_differente", "Pareil, finition différente", "même matière, l'une plus polie ou plus lisse"],
   ["differente", "Différent", "deux matières"], ["ne_sait_pas", "Je ne sais pas", "la paire ne comptera pas"]];
@@ -61,12 +62,13 @@ dessinerEtiquettes = function (ctx, E, contours) {
     if (bord) { a = 255; if (e === doute) c = [255, 255, 0]; }
     else if (contours) continue;
     else if (s.hachure) a = (x + y) % pas < pas * .45 ? 255 : 0;
-    else a = 150;
+    else a = 170;
     if (doute && e !== doute && !(bord && E[i + 1] === doute)) a *= s.hachure ? .55 : .3;
     d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2]; d[p + 3] = a;
   }
   ctx.putImageData(img, 0, 0);
 };
+rendre = () => { if (S.etiquettes) dessinerEtiquettes(cCalque, S.etiquettes, $("contours").checked); };
 function pastille(z) { const s = R.style[z.id]; const c = `rgb(${s.c})`; return el("span", { class: "pastille", style: s.hachure ? `background:repeating-linear-gradient(135deg,${c} 0 3px,#222 3px 6px)` : `background:${c}` }); }
 
 // ---------- Poses et images ----------
@@ -148,7 +150,7 @@ function compteurs() {
 async function changerMode(mode) {
   arreterLecture(); R.mode = mode; document.body.classList.remove("mode-doutes", "mode-paires", "mode-peindre"); document.body.classList.add("mode-" + mode);
   for (const m of ["doutes", "paires", "peindre"]) { $("m-" + m).classList.toggle("actif", m === mode); $("panneau-" + m).style.display = m === mode ? "" : "none"; }
-  $("bulle").style.display = "none"; choisirOutil(mode === "peindre" ? "pinceau" : "main");
+  $("bulle").style.display = $("toast").style.display = "none"; choisirOutil(mode === "peindre" ? "pinceau" : "main");
   if (mode === "doutes") return montrerDoute(R.q);
   if (mode === "paires") return montrerPaire(0);
   dessinerMateriaux(); if (S.info) { rendre(); film(); } else await allerA(S.poses[S.index]);
@@ -173,7 +175,7 @@ const estProposee = (z, o) => z.statut === "incertain" ? o.statut === "incertain
 function panneauDoute() {
   const z = question(), fait = douteFait(z), p = $("panneau-doutes"), n = S.session.questions.length, commentaire = el("textarea", { id: "commentaire", rows: 1, placeholder: "Commentaire (facultatif), à écrire avant de répondre" });
   commentaire.value = fait?.commentaire || "";
-  p.replaceChildren(el("div", { class: "rang" }, `${z.statut === "incertain" ? "Doute" : "À confirmer"} ${R.q + 1} sur ${n}`, el("span", { class: "badge" + (z.statut === "sur" ? " sur" : "") }, z.statut === "sur" ? "proposé sûr : " + lisible(z.matiere) : "proposé incertain")),
+  remplir(p, el("div", { class: "rang" }, `${z.statut === "incertain" ? "Doute" : "À confirmer"} ${R.q + 1} sur ${n}`, el("span", { class: "badge" + (z.statut === "sur" ? " sur" : "") }, z.statut === "sur" ? "proposé sûr : " + lisible(z.matiere) : "proposé incertain")),
     el("h2", {}, lisible(z.nom)), el("p", {}, z.question || z.raison), z.question && z.raison ? el("p", {}, z.raison) : null, z.indices ? el("p", { style: "color:var(--doux)" }, "Indices : " + z.indices) : null,
     z.vues?.length ? el("div", { class: "conseils" }, ...z.vues.map(v => el("span", { class: "conseil", title: v.note || "", onclick: () => voirConseil(v) }, `Pose ${v.pose}` + (v.led !== undefined && v.led !== null ? `, lampe ${v.led}` : "") + (v.note ? ` : ${v.note}` : "")))) : null,
     ...options(z).map(o => el("button", { class: "reponse" + (fait && (fait.texte === o.texte) ? " choisie" : ""), "data-cle": o.cle, onclick: () => repondreDoute(o) }, el("kbd", {}, o.cle),
@@ -227,7 +229,7 @@ async function bandes() {
 }
 function panneauPaire() {
   const p = paire(), fait = paireFaite(p), avis = p.proposition, d = $("panneau-paires"), n = S.session.paires.length, desaccord = fait && fait.reponse !== avis.reponse;
-  d.replaceChildren(el("div", { class: "rang" }, `Paire ${R.p + 1} sur ${n}`, el("span", {}, `vue ${p.choix.length ? R.choix + 1 : 0} sur ${p.choix.length}`)), el("h2", {}, "A et B sont-ils faits de la même matière ?"),
+  remplir(d, el("div", { class: "rang" }, `Paire ${R.p + 1} sur ${n}`, el("span", {}, `vue ${p.choix.length ? R.choix + 1 : 0} sur ${p.choix.length}`)), el("h2", {}, "A et B sont-ils faits de la même matière ?"),
     ...REPONSES.map(([r, texte, detail], i) => el("button", { class: "reponse" + (fait?.reponse === r ? " choisie" : ""), "data-cle": i + 1, onclick: ev => repondrePaire(r, ev.shiftKey) }, el("kbd", {}, i + 1), el("span", {}, texte + (fait?.reponse === r && fait.confiance === "moyenne" ? " (pas très sûr)" : ""), el("small", {}, detail)))),
     el("p", { class: "note" }, "Majuscule + chiffre : « je crois, mais pas très sûr ». La bande sous les photos montre la couleur de A et de B sous chaque lampe."),
     fait || R.avis ? el("p", { style: desaccord ? "border-left:3px solid #ffb02e;padding-left:8px" : "" }, `Avis de ${avis.auteur || S.session.auteur_proposition} : ${nomReponse(avis.reponse)}${avis.confiance === "moyenne" ? " (pas très sûr)" : ""}. ${avis.raison || ""}`)
@@ -330,6 +332,8 @@ basculerAide = function () {
   voile(d, el("button", { class: "principal", onclick: fermerVoile }, "Commencer"));
 };
 
+window.addEventListener("unhandledrejection", ev => toast("Erreur : " + (ev.reason?.message || ev.reason), 8000));
+
 // ---------- Clavier : passe avant celui de l'atelier ----------
 window.addEventListener("keydown", ev => {
   const k = ev.key, texte = /^(TEXTAREA|SELECT)$/.test(ev.target.tagName) || (ev.target.tagName === "INPUT" && ev.target.type === "text"), pris = f => { ev.preventDefault(); ev.stopImmediatePropagation(); f(); };
@@ -363,14 +367,14 @@ async function demarrerRelecture() {
   $("aideBouton").onclick = basculerAide; $("aideBouton").after(el("button", { class: "principal", id: "bValider", onclick: demanderValidation }));
   document.body.append(el("div", { id: "toast" }), el("div", { id: "panne" }, "L'atelier ne répond plus : votre dernier geste n'est pas encore enregistré. Relancez la commande dans le terminal, cette page réessaie toute seule."), el("div", { id: "voile" }, el("div")));
   toile.append(el("div", { id: "bulle" }), el("div", { id: "paire" }, ...["photoTout", "photoA", "photoB"].map(i => el("div", { class: "photo", id: i }, el("canvas"), el("span", { class: "titre" }))), el("div", { id: "reaction" }))); $("droite").before(el("div", { id: "film" }));
-  const d = $("droite"), anciens = [...d.children], reglages = el("details", {}, el("summary", {}, "Plus de réglages")); reglages.append(...anciens.filter(e => e.classList.contains("calque") && e.id !== "calqueRef"), el("div", { id: "infoPose2" }), $("infoPose"));
+  $("voirTouche").closest(".ligne").remove();
+  const d = $("droite"), anciens = [...d.children], reglages = el("details", {}, el("summary", {}, "Plus de réglages")); reglages.append(...anciens.filter(e => e.classList.contains("calque") && e.id !== "calqueRef"), $("infoPose"));
   const taille = $("taille").closest(".ligne"), materiaux = $("materiaux"); for (const e of anciens) if (e.parentNode === d) e.style.display = "none";
-  $("contours").parentNode.after(el("div")); $("voirTouche").closest(".ligne").remove();
   d.prepend(el("section", { class: "panneau", id: "panneau-doutes" }), el("section", { class: "panneau", id: "panneau-paires" }), el("section", { class: "panneau", id: "panneau-peindre" }, el("div", { class: "note" }, "Choisir une zone, puis peindre sur la photo."), materiaux, el("div", { id: "zoneChoisie" }), taille,
     el("details", {}, el("summary", {}, "Créer une zone"), el("input", { type: "text", id: "nomZone", placeholder: "nom de la zone", style: "width:100%" }), el("div", { class: "deux" }, el("select", { id: "matiereZone" }), el("button", { onclick: () => nouvelleZone("sur") }, "Zone sûre")), el("button", { style: "width:100%", onclick: () => nouvelleZone("incertain") }, "Zone incertaine"))));
   d.append(el("section", { id: "image" }, el("h3", {}, "Image affichée"), el("div", { class: "boutons" }, ...IMAGES.map(([v, t]) => el("button", { "data-vue": v, onclick: () => choisirVue(v) }, t))),
     el("div", { class: "ligne" }, el("input", { type: "range", id: "lampe", min: 0, max: s.n_led - 1, style: "flex:1", oninput: ev => choisirLampe(+ev.target.value) }), el("span", { id: "lampeNum", style: "width:60px" })), el("button", { id: "bLire", style: "width:100%", onclick: lire }), el("div", { class: "ligne", id: "ligneLumi" }, el("label", {}, "Luminosité")), reglages));
-  materiaux.style.display = taille.style.display = ""; $("ligneLumi").append($("lumi")); $("lumi").value = s.reglages.luminosite; $("led").max = $("led2").max = s.n_led - 1; $("opacite").value = 60;
+  materiaux.style.display = taille.style.display = ""; $("ligneLumi").append($("lumi")); $("lumi").value = s.reglages.luminosite; $("led").max = $("led2").max = s.n_led - 1; $("opacite").value = 45;
   $("lumi").oninput = () => { affichage(); if (R.mode === "paires") { dessinerPaire(); clearTimeout(R.retard); R.retard = setTimeout(bandes, 200); } };
   $("vue").onchange = () => choisirVue($("vue").value === "led" ? "led" : $("vue").value); $("led").oninput = () => choisirLampe(+$("led").value);
   recevoir(s.etat); arreterLecture(); matieres(); boutonsImage(); afficherSauvegarde(); film(); vignettes();

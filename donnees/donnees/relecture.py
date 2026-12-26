@@ -292,6 +292,8 @@ class Relecture:
         finales = []
         for p in self.paires:
             p = copy.deepcopy(p)
+            for c in "ab":
+                p[c]["zone"] = int(self.zone[np.argmin(((self.surface.position - p[c]["point"]) ** 2).sum(1))])
             geste = self.reponses.get(p["id"])
             if geste:
                 p["proposition"] = {c: p.get(c) for c in ("reponse", "confiance", "auteur")}

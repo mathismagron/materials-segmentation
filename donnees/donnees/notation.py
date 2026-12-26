@@ -65,7 +65,7 @@ def noter_paires(obj, legende, paires, cartes, coherentes=False):
             communes = [k for k in p["a"]["poses"] if k in p["b"]["poses"] and k in cartes]
             observations += [(p, valeur(p["a"], k), valeur(p["b"], k)) for k in communes]
     colonnes = list(zip(*observations, strict=True)) if observations else [[], [], []]
-    return {variante or PRINCIPALE: zones.noter_paires(*colonnes, variante=variante)
+    return {variante or PRINCIPALE: zones.noter_paires(*colonnes, legende, variante)
             for variante in [None, *zones.variantes(legende)]}
 
 
