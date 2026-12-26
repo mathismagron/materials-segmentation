@@ -56,3 +56,11 @@ def test_taches(surface):
         assert aire[genre == g].max() <= surface.aire[genre == g].sum() * 1.001
     tache = proposition.taches(surface, genre)
     assert not set(tache[genre == 1]) & set(tache[genre == 2])
+
+
+def test_remplir():
+    zones = [{"id": 1, "raison": "reflet de @R:or@", "vues": [{"pose": 2}]}]
+    assert proposition.remplir(zones, {"R:or": "1,3 et 0,5"})[0] == {"id": 1, "raison": "reflet de 1,3 et 0,5", "vues": [{"pose": 2}]}
+    assert zones[0]["raison"].endswith("@R:or@")
+    with pytest.raises(ValueError, match="pas mesurés"):
+        proposition.remplir("@R:bois@", {})

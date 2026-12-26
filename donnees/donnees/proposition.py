@@ -6,6 +6,7 @@ quelqu'un a commencé à la relire : ses gestes désignent les zones et les pair
 
 import io
 import json
+import re
 
 import numpy as np
 
@@ -28,6 +29,20 @@ def numeroter(liste):
         zone["id"] = i + 1
         zone.setdefault("statut", "sur")
     return {z["nom"]: z["id"] for z in liste}
+
+
+def remplir(texte, valeurs):
+    """Remplace chaque `@CLE@` par son chiffre mesuré, dans un texte ou dans tous ceux d'une liste ou d'un dictionnaire."""
+    if isinstance(texte, dict):
+        return {k: remplir(v, valeurs) for k, v in texte.items()}
+    if isinstance(texte, list):
+        return [remplir(v, valeurs) for v in texte]
+    if not isinstance(texte, str):
+        return texte
+    manquantes = [c for c in re.findall(r"@([A-Z][\w:]*)@", texte) if c not in valeurs]
+    if manquantes:
+        raise ValueError(f"chiffres cités mais pas mesurés : {manquantes}")
+    return re.sub(r"@([A-Z][\w:]*)@", lambda m: valeurs[m[1]], texte)
 
 
 def taches(surface, genre, voisines=9):
