@@ -3,6 +3,7 @@
 Pour chaque scène : la photo sous toutes les LED, sous deux LED seules, et la vérité."""
 
 import argparse
+import json
 import time
 from pathlib import Path
 
@@ -49,6 +50,7 @@ def principal():
     p.add_argument("--racine", default="~/s")
     p.add_argument("--colonnes", type=int, default=3)
     p.add_argument("--fils", type=int, default=6)
+    p.add_argument("--separer", type=Path, help="dossier où écrire aussi chaque vignette seule, pour une page")
     a = p.parse_args()
     from concurrent.futures import ProcessPoolExecutor
     from multiprocessing import get_context
@@ -65,6 +67,12 @@ def principal():
             v = vignettes(desc, geo, cote=cote)
             print(g, desc["famille"], desc["source"][:30], "faces", len(geo["f"]), "K", len(desc["mats"]), "vues", len(desc["C"]), "pas", round(desc["pas"], 2), f"usine {t:.1f} s, tracé {time.time() - t1:.1f} s |",
                   ", ".join(m["nom"] + (":" + m["A"][1] if m.get("A") else "") + ("+" + m["etat"]["tuile"][1] if m.get("etat", {}).get("tuile") else "") for m in desc["mats"]), flush=True)
+            if a.separer:
+                a.separer.mkdir(parents=True, exist_ok=True)
+                for x, quoi in zip(v, ("tout", "une", "autre", "verite")):
+                    Image.fromarray(x).save(a.separer / f"{g}_{quoi}.jpg", quality=86)
+                with open(a.separer / "fiches.jsonl", "a", encoding="utf-8") as j:
+                    j.write(json.dumps({"g": g, "famille": desc["famille"], "K": len(desc["mats"]), "vues": len(desc["C"]), "couleurs": desc["couleurs"], "mats": [m["nom"] for m in desc["mats"]]}, ensure_ascii=False) + "\n")
             t = Image.new("RGB", (4 * cote, cote + 26), (15, 15, 15))
             for i, x in enumerate(v):
                 im = Image.fromarray(x)

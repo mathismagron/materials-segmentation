@@ -2274,6 +2274,28 @@ Chacun a travaillé 35 minutes sur le code et la machine, sans voir l'avis des a
 - **Variété** : trop peu d'objets d'une seule matière, 300 modèles faisaient 63 % des tirages, trop de vues plongeantes, aucun imprimé fin, métaux trop colorés. Corrigés.
 - **Relevé et pas fait** : aucun objet transparent (un essai sans réfraction existe), ni écorce, ni terre, ni feuille.
 
+### E084. Que vaut un réseau nourri par le nouveau simulateur ?
+
+**Protocole écrit le 2026-12-26 à 09:15, avant le début des deux entraînements.**
+
+- **Question** : l'ancien et le nouveau simulateur, sans aucune scène de Blender, donnent-ils des réseaux de même valeur sur `dev2` ?
+- **Bras** :
+
+  | Réseau | Scènes | Pas |
+  |---|---|---|
+  | V (E068, déjà entraîné) | ancien simulateur seul, tirées à la volée, donc jamais deux fois la même | 14 000 |
+  | **N** | les 1 000 scènes du lot témoin du nouveau simulateur, et rien d'autre | 15 000 |
+  | R1, R2 (E068, déjà entraînés) | 60 % de scènes tracées par Blender, 40 % d'ancien simulateur | 14 000 |
+  | **M** | la recette de R1, où les 1 000 scènes du lot témoin prennent la place de celles de Blender | 15 000 |
+
+  Départ de t13, huit couches globales, taux de 3e-4, lots de 12 cadres, mêmes permutations de couleur. Une graine par bras (41).
+- **Handicap connu de N** : 1 000 scènes relues environ 45 fois chacune, contre des scènes toujours neuves pour V, et 3 948 scènes tracées pour R1 et R2.
+- **Lecture** : `dev2`, 12 objets, huit poses chacun, toutes les photos de la pose et de ses voisines, décalage choisi une fois par réseau sur les 120 scènes de contrôle de la nouvelle loi. La note au décalage 1,0 est donnée à côté pour tous, car
+  cette règle avantage peut-être les réseaux du nouveau simulateur. Vraies photos (`moka_pot`, `rock`, deux sphères) regardées, et comptées seulement par le nombre de matières sur les trois objets d'une seule matière.
+- **Le nouveau simulateur aide si** N dépasse V de 0,02 sur `dev2`, et garde un écart positif sans la théière `d02`, qui portait à elle seule les gains d'E068.
+- **Il remplace Blender à l'entraînement si** M ne fait pas moins que la moyenne des notes de R1 et de R2 moins 0,02.
+- **Réserve écrite d'avance** : deux graines d'une même recette s'écartent d'environ 0,006 sur `dev2` et bien plus sur un objet donné. Avec une seule graine et 12 objets, un écart de moins de 0,03 ne prouve rien.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible
