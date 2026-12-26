@@ -22,6 +22,14 @@ matseg-donnees = { path = "../donnees", editable = true }
 dev = [
     "pytest>=9.2.0",
 ]
+# Le nouveau simulateur (SIMULATEUR.md). Il lui faut une carte NVIDIA avec OptiX
+simulateur = [
+    "drjit==1.6.0",
+    "huggingface-hub>=1.0",
+    "mitsuba==3.10.0",
+    "opencv-python-headless>=4.12",
+    "zstandard>=0.23",
+]
 
 [build-system]
 requires = ["hatchling"]

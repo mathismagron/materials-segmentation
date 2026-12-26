@@ -126,6 +126,45 @@ Le 2026-12-24, sur deux L40S chez Modal, avec le même `torchrun` et le même mo
 
 **Jamais essayé** : les scripts `sbatch` eux-mêmes sur le cluster, l'installation de `embreex` et `trimesh` sur Vulcan, plus de deux GPU.
 
+## Fabriquer des scènes avec le nouveau simulateur
+
+Écrit le 2026-12-26. Ce que fait ce simulateur est dans [`SIMULATEUR.md`](SIMULATEUR.md). **Rien n'a tourné sur Vulcan** : les chiffres
+viennent d'une L40S d'OVHcloud avec 15 cœurs.
+
+1. **Bibliothèques, sur le nœud de connexion.** Le traceur demande OptiX, donc une L40S, et le pilote NVIDIA de Vulcan. La présence de Mitsuba dans
+   les roues de l'Alliance n'est pas vérifiée.
+
+```bash
+source .venv/bin/activate
+pip install mitsuba==3.10.0 drjit==1.6.0 opencv-python-headless zstandard huggingface_hub trimesh embreex
+```
+
+2. **Données, sur le nœud de connexion** (les nœuds de calcul n'ont pas Internet) : environ 20 Go.
+
+```bash
+export SIM2=$SCRATCH/affinite-contexte/s TEXTURES=$SCRATCH/affinite-contexte/s/textures PYTHONPATH=.:../donnees
+python -m labo.sim2.modeles $SIM2/glb --n 3000
+hf download Xelema/materials-segmentation --repo-type dataset --include "simulateur-e076/textures/*" "simulateur-e076/chaussures/*" --local-dir $SCRATCH/affinite-contexte/hf
+mkdir -p $SIM2/textures $SIM2/chaussures
+tar -I zstd -C $SIM2/textures -xf $SCRATCH/affinite-contexte/hf/simulateur-e076/textures/tuiles.tar.zst
+tar -I zstd -C $SIM2/chaussures -xf $SCRATCH/affinite-contexte/hf/simulateur-e076/chaussures/cache.tar.zst
+```
+
+3. **Banque de tuiles**, une fois, sur un nœud de calcul (processeur seul, 38 Go) :
+
+```bash
+OMP_NUM_THREADS=1 python -m labo.sim2.banque $SIM2 --coeurs 12 && OMP_NUM_THREADS=1 python -m labo.sim2.banque $SIM2 --imprimes 500
+```
+
+4. **Cinq scènes d'abord, puis le lot** :
+
+```bash
+PAR=5 sbatch --array=0-0 --time=00:15:00 cluster/simulateur_vulcan.sbatch
+sbatch cluster/simulateur_vulcan.sbatch        # 15 tâches de 2 000 scènes, 2 références chacune
+```
+
+Une tâche coupée se relance telle quelle et saute ce qui est fait. Pour garder peu de place, ne garder que `recettes.jsonl` et refaire les scènes au besoin.
+
 ## Risques
 
 - Le lot de validation a servi à deux versions de la mission. Pour l'étape 4, rendre de nouvelles scènes.

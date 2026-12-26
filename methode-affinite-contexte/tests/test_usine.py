@@ -5,7 +5,10 @@ import random
 from types import SimpleNamespace
 
 import numpy as np
+import pytest
 import torch
+
+pytest.importorskip("cv2")  # groupe de dépendances `simulateur`
 
 from labo.sim2 import matieres as M
 from labo.sim2.banque import Fiches
