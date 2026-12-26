@@ -23,7 +23,7 @@ BLOC_REBOND, RAYONS_REBOND = 4, 24
 class Prise:
     """Une prise de vue. Les valeurs par défaut sont parfaites."""
 
-    gain: np.ndarray = None         # [L] facteur vrai de chaque LED, inconnu de la calibration
+    gain: np.ndarray = None         # [L] ou [L, 3] facteur vrai de chaque LED, inconnu de la calibration
     teinte: np.ndarray = None       # [3] erreur de blanc
     bruit: tuple = (0.0, 0.0)       # variance = a + b I, comme le capteur de MARTINE
     flou: float = 0.0               # écart-type en pixels
@@ -33,6 +33,7 @@ class Prise:
     led_pos: np.ndarray = None      # [L, 3] LED données, dans le repère de la caméra
     led_axe: np.ndarray = None
     eteintes: np.ndarray = None     # [V, L] images manquantes
+    grain_deg: float = None         # normales données lissées puis grenues, comme celles d'un scan fin. Rien : celles des facettes
     graine: int = 0
     notes: dict = field(default_factory=dict)
 
@@ -72,6 +73,7 @@ def prise_de(desc, sc, geo):
             k = h.normal(size=(12, 3)) * 2 * math.pi / d["maillage_echelle"] / 1.7
             v = v + n * (d["maillage_mm"] * np.cos(v @ k.T + h.uniform(0, 2 * math.pi, 12)).sum(1) / math.sqrt(6))[:, None]
         p.v = v.astype(np.float32)
+    p.grain_deg = d.get("grain_deg")
     if d.get("pannes"):
         p.eteintes = np.zeros((V, L), bool)
         for v_, l in d["pannes"]:
@@ -101,6 +103,18 @@ def eclaires(maille, sources, haut_sol, points, normales, bloc=4_000_000):
     return ok
 
 
+def normales_scan(sc, maille, P, face, deg, graine):
+    """Ce que donne un scan fin : la vraie courbure entre les sommets, et un grain de quelques degrés d'un pixel à l'autre (5 à 10 sur `rock` et `moka_pot`)."""
+    g = torch.Generator(DEV).manual_seed(graine + 5)
+    s = maille.v[maille.f[face]]
+    n = sc.N.torch().view(-1, 3)[maille.f[face]]
+    w = torch.stack([torch.linalg.cross(s[:, (j + 1) % 3] - P, s[:, (j + 2) % 3] - P).norm(dim=1) for j in range(3)], 1)
+    n = torch.nn.functional.normalize((n * w[..., None]).sum(1), dim=1)
+    plat = maille.normales(face)
+    n = torch.where((n * plat).sum(1, keepdim=True) < 0.3, plat, n)
+    return torch.nn.functional.normalize(n + math.radians(deg) / 1.177 * torch.randn(n.shape, generator=g, device=DEV), dim=1)
+
+
 def couverture(sc, R, C, focale, c, W, H, ech=9):
     """Masque de l'objet dans une vue : plus de la moitié du pixel le montre."""
     y, x = torch.meshgrid(torch.arange(H, device=DEV), torch.arange(W, device=DEV), indexing="ij")
@@ -128,9 +142,17 @@ def mesurer(sc, reference=0, vues=None, spp=(48, 32), prise=None, brut=False, gr
     Lp, La = _monde(R, C, pos, axe)
     Lpd, Lad = _monde(Rd, C, pos if pr.led_pos is None else _t(pr.led_pos), axe if pr.led_axe is None else _t(pr.led_axe))
     L = len(mu)
-    donne = sc.maillage_objet if pr.v is None else T.Maillage(np.asarray(pr.v, np.float32)[: len(pr.v)], sc.faces_objet)
+    if pr.v is None:
+        donne = sc.maillage_objet
+    else:  # un seul arbre par scène, pas un par vue de référence
+        donne = pr.notes.setdefault("maillage", None) or T.Maillage(np.asarray(pr.v, np.float32), sc.faces_objet)
+        pr.notes["maillage"] = donne
     haut_sol = float(donne.v[:, 2].min()) if desc.get("sol_connu", True) else -1e9
-    masques = [couverture(sc, R[k], C[k], focale, (cx, cy), W, H) for k in range(len(vues))]
+    masques = []
+    for k, vue in enumerate(vues):
+        if vue not in sc.masques:
+            sc.masques[vue] = couverture(sc, R[k], C[k], focale, (cx, cy), W, H)
+        masques.append(sc.masques[vue])
 
     # Pixels de la vue de référence
     m = masques[0]
@@ -148,25 +170,27 @@ def mesurer(sc, reference=0, vues=None, spp=(48, 32), prise=None, brut=False, gr
     face, t = donne.premier(C[0].expand_as(d), d)
     touche = face >= 0
     P = torch.where(touche[:, None], C[0] + d * torch.where(touche, t, 0.0)[:, None], 0.0)
-    N = torch.where(touche[:, None], donne.normales(face.clamp_min(0)), 0.0)
+    N = donne.normales(face.clamp_min(0)) if pr.grain_deg is None else normales_scan(sc, donne, P, face.clamp_min(0), pr.grain_deg, pr.graine)
+    N = torch.where(touche[:, None], N, 0.0)
     N = torch.where((N * d).sum(1, keepdim=True) > 0, -N, N)
 
     echelle = _t(echelle_rvb())
     vrai = echelle * (_t(pr.teinte) if pr.teinte is not None else 1.0)
     gain = _t(pr.gain) if pr.gain is not None else torch.ones(L, device=DEV)
+    gain = gain if gain.dim() == 2 else gain[:, None]
     a, b = pr.bruit
     g = torch.Generator(DEV).manual_seed(pr.graine)
 
     def capteur(rad, variance):
         """De la radiance à la valeur lue, et le drapeau « non saturé »."""
-        I = rad * gain[:, None] * vrai
+        I = rad * gain * vrai
         if a or b:
             I = I + ((a + b * I.clamp_min(0)) * variance).sqrt() * torch.randn(I.shape, generator=g, device=DEV)
         I = I.clamp(max=1.0)
         return I, I.amax(-1) < SATURATION
 
     camera = dict(R=R, C=C, focale=focale, centre=(cx, cy), led_p=Lp, led_a=La, mu=mu, I0=I0, flou=pr.flou)
-    rad, _ = T.tracer(sc, pixels=pix, vue=torch.zeros(n_px, dtype=torch.long), spp=spp[0], graine=graine, **camera)
+    rad, _ = T.tracer_net(sc, pixels=pix, vue=torch.zeros(n_px, dtype=torch.long), spp=spp[0], graine=graine, **camera)
     if pr.voile:
         rad = rad + pr.voile * rad.sum(0) / (W * H) * 4  # la lumière parasite vient d'une zone large autour de l'objet, pas du cadre entier
     mes, sain = capteur(rad, 1.0)
@@ -198,17 +222,19 @@ def mesurer(sc, reference=0, vues=None, spp=(48, 32), prise=None, brut=False, gr
         i = i[z[ri, ui] & z[ri, ui + 1] & z[ri + 1, ui] & z[ri + 1, ui + 1]]
         i = i[~donne.occulte(pc[i] + 0.05 * nc[i], vers[i], dist[i] - 0.5)]
         ci.append(i), vi.append(torch.full_like(i, k)), uv.append(torch.stack([u[i], r[i]], 1))
-    ci, vi, uv = torch.cat(ci), torch.cat(vi), torch.cat(uv)
+    vide = torch.zeros(0, dtype=torch.long, device=DEV)
+    ci, vi, uv = torch.cat([vide, *ci]), torch.cat([vide, *vi]), torch.cat([torch.zeros(0, 2, device=DEV), *uv])
     Ya = torch.zeros(len(rep), A, L, 3, device=DEV, dtype=torch.float16)
     oka = torch.zeros(len(rep), A, L, dtype=torch.bool, device=DEV)
     if len(ci):
-        rad, _ = T.tracer(sc, pixels=uv, vue=vi, spp=spp[1], graine=graine + 1, bilineaire=True, bloc=q, **camera)
-        if pr.voile:
-            somme = rad.new_zeros(len(vues), L, 3).index_add_(0, vi, rad)
-            rad = rad + (pr.voile * 4 * q * q / (W * H) * somme)[vi]
-        f = uv - uv.floor()
-        moyenne = ((1 - f) ** 2 + f**2).prod(1)[:, None, None] / q**2
-        I, sain = capteur(rad, moyenne)
+        f, I, sain = uv - uv.floor(), 0.0, True
+        for dx, dy in ((0, 0), (1, 0), (0, 1), (1, 1)):  # les quatre pixels voisins un par un : une mesure est rejetée dès que l'un d'eux sature
+            rad, _ = T.tracer_net(sc, pixels=uv.floor() + uv.new_tensor([dx, dy]), vue=vi, spp=max(1, spp[1] // 4), graine=graine + 1 + dx + 2 * dy, bilineaire=q > 1, bloc=q, **camera)
+            if pr.voile:
+                somme = rad.new_zeros(len(vues), L, 3).index_add_(0, vi, rad)
+                rad = rad + (pr.voile * 4 * q * q / (W * H) * somme)[vi]
+            x, s = capteur(rad, 1 / q**2)
+            I, sain = I + x * ((1 - dx - f[:, 0]).abs() * (1 - dy - f[:, 1]).abs())[:, None, None], sain & s
         Ya[ci, vi - 1] = (I / echelle).half()
         okv = eclaires(donne, Lpd[vi], haut_sol, pc[ci], nc[ci]) & sain
         oka[ci, vi - 1] = okv

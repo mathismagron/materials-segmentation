@@ -27,9 +27,9 @@ V4 = mi.Vector4f
 PI = math.pi
 ECART = 1e-3        # mm, départ d'un rayon hors de sa surface
 FLOU_BRILLANT = 0.3  # `blur_glossy` de `rendre.py`
-ECRETAGE = 30.0     # somme RVB d'une contribution indirecte dans Cycles (`sample_clamp_indirect` = 10)
+ECRETAGE = 300.0    # somme RVB au-delà de laquelle une contribution indirecte est bornée. Cycles : 30 (`sample_clamp_indirect` = 10), à remettre pour s'y comparer
 N_MAT = 24
-SUR = {k: i for i, k in enumerate(("metal", "w2", "sigma", "sheen", "sheen_r", "vernis", "vernis_r", "aniso", "fond", "sss", "tA", "nA", "cA", "tB", "nB", "cB", "lambert"))}
+SUR = {k: i for i, k in enumerate(("metal", "w2", "sigma", "sheen", "sheen_r", "vernis", "vernis_r", "aniso", "fond", "sss", "tA", "nA", "cA", "tB", "nB", "cB", "lambert", "tC", "nC", "cC"))}
 
 
 def _t(x):
@@ -109,7 +109,7 @@ class Scene:
     tables, gpu = None, SurGPU()
 
     def __init__(self, desc, geo):
-        self.desc = desc
+        self.desc, self.masques = desc, {}
         v, f = np.asarray(geo["v"], np.float32), np.asarray(geo["f"], np.int64)
         n = np.asarray(geo["n"], np.float32)
         nf, mats = len(f), desc["mats"]
@@ -137,12 +137,13 @@ class Scene:
             coins, e = torch.cat([coins, sol]), torch.cat([e, torch.full((len(fs),), len(mats), device="cuda")])
         self.maillage = Maillage(v, f)
         self.V, self.N, self.f = tampon(v), tampon(n), tampon(f, U)
+        self.coins_t = coins
         self.coins, self.e = tampon(coins), tampon(e, U)
         table, tuiles, decal = torch.zeros(len(mats) + 1, N_MAT), [], 0
         for i, m in enumerate(mats):
             l = {"metal": m["metal"], "w2": m["w2"], "sigma": min(1.0, m["sigma"]), "sheen": m["sheen"], "sheen_r": m.get("sheen_r", 0.4), "vernis": m["vernis"],
                  "vernis_r": m.get("vernis_r", 0.06), "aniso": m["aniso"] if "tan" in geo else 0.0, "fond": float(m["metal"] and m["fond"] > 0), "sss": m.get("sss_mm", 0.0)}
-            for couche in "AB":
+            for couche in "ABC":
                 x = self.gpu(tuple(m["tuile" + couche])) if "tuile" + couche in m else paquet_tuile(geo, m, i, couche)
                 if x is not None:
                     l["t" + couche], l["n" + couche], l["c" + couche] = decal, x.shape[0], 1 / m["cote" + couche]
@@ -153,7 +154,9 @@ class Scene:
         table[len(mats), SUR["lambert"]] = 1
         self.table = tampon(table)
         self.tuiles = dr.cuda.ad.Float16(torch.cat(tuiles) if tuiles else torch.zeros(8, device="cuda", dtype=torch.float16))
-        self.sss = any(m.get("sss_mm") for m in mats)
+        self.sss, self.metal = any(m.get("sss_mm") for m in mats), any(m["metal"] for m in mats)
+        self.matiere = e[: self.n_objet]
+        self.bruyante = torch.tensor([bool(m.get("sss_mm") or m["metal"]) for m in mats], device="cuda")
         if Scene.tables is None:
             with np.load(Path(__file__).with_name("tables_cycles.npz")) as z:
                 Scene.tables = {k: tampon(z[k]) for k in z.files}
@@ -256,11 +259,11 @@ def surface(sc, tab, prim, b, V, actif, min_pdf):
     rho, f0, r1, r2, masque = C3(A[0].x, A[0].y, A[0].z), C3(A[1].x, A[1].y, A[1].z), A[0].w, A[1].w, A[2].z
     # Tuiles : pentes, rugosité, F0, couleur
     s = [F(0)] * 7
-    for couche in "AB":
+    for couche in "ABC":  # C : un imprimé, que de la couleur
         n = par("n" + couche)
         ici = actif & (n > 0.5)
         x = lire_tuile(sc, U(par("t" + couche)), dr.maximum(n, 1), A[2].x * par("c" + couche), A[2].y * par("c" + couche), ici)
-        poids = dr.select(ici, F(1) if couche == "A" else masque, 0)
+        poids = dr.select(ici, F(1) if couche != "B" else masque, 0)
         s = [a + poids * c for a, c in zip(s, x)]
     du = [k[c][2].x - k[0][2].x for c in (1, 2)]
     dv = [k[c][2].y - k[0][2].y for c in (1, 2)]
@@ -519,7 +522,7 @@ def suivre(scene, sc, tab, ray, slot, base_led, rng, acc, touche_objet, n_objet,
             e = mu_i.y * dr.power(dr.maximum(-dr.dot(L, axe), 1e-9), mu_i.x) / r2
             c = beta * eclairer(sc, tab, q, L) * e
             somme = c.x + c.y + c.z
-            limite = ECRETAGE / F(n_led)
+            limite = sc["ecretage"] / F(n_led)
             c = dr.select((k_rebond > 0) & (somme > limite), c * limite / dr.maximum(somme, 1e-9), c)
             ngl, nsl = dr.dot(q.Ng, L), dr.dot(q.Ns, L)
             part = dr.select(nsl < 0.1, dr.clip(2 - (ngl + nsl) / 0.1, 0, 1), dr.clip(1 - ngl / 0.1, 0, 1))
@@ -563,7 +566,7 @@ def r2(k):
     return np.stack([(0.5 + k * 0.7548776662466927) % 1, (0.5 + k * 0.5698402909980532) % 1], 1).astype(np.float32)
 
 
-def tracer(sc, R, C, focale, centre, led_p, led_a, mu, I0, pixels, vue, spp=32, prof=7, graine=0, flou=0.0, voies=24_000_000, bilineaire=False, bloc=1):
+def tracer(sc, R, C, focale, centre, led_p, led_a, mu, I0, pixels, vue, spp=32, prof=7, graine=0, flou=0.0, voies=24_000_000, bilineaire=False, bloc=1, ecretage=None):
     """Radiance [N, L, 3] de pixels sous chaque LED, et part des échantillons qui voient l'objet [N].
 
     `R`, `C` : caméras [V, 3, 3], [V, 3]. `led_p`, `led_a` : LED dans le repère du monde [V, L, 3]. `pixels` : [N, 2] colonne et ligne (centre du premier pixel en 0), `vue` : [N].
@@ -573,10 +576,14 @@ def tracer(sc, R, C, focale, centre, led_p, led_a, mu, I0, pixels, vue, spp=32, 
     t = lambda x: torch.as_tensor(x, dtype=torch.float32, device=dev)
     buf = {"V": sc.V, "N": sc.N, "f": sc.f, "coins": sc.coins, "e": sc.e, "table": sc.table, "tuiles": sc.tuiles, "led_p": tampon(t(led_p)), "led_a": tampon(t(led_a)),
            "led_i": tampon(torch.stack([t(mu), t(I0)], 1).repeat(led_p.shape[0], 1))}
+    buf["ecretage"] = dr.opaque(F, ecretage or ECRETAGE)
     cam, cen, pix, vu = tampon(t(R)), tampon(t(C)), tampon(t(pixels)), tampon(vue, U)
     acc, vus = dr.zeros(F, N * L * 3), dr.zeros(F, N)
     par_lot = max(1, min(spp, voies // max(N, 1)))
     decal = tampon(r2(spp))
+    fixe = mi.PCG32(size=N, initstate=dr.opaque(mi.UInt64, graine + 1))  # un décalage par pixel, commun à tous ses échantillons
+    g0, g1 = fixe.next_float32(), fixe.next_float32()
+    dr.eval(g0, g1)
     dr.make_opaque(acc, vus)
     fait = 0
     while fait < spp:
@@ -584,8 +591,7 @@ def tracer(sc, R, C, focale, centre, led_p, led_a, mu, I0, pixels, vue, spp=32, 
         i = dr.arange(U, N * k)
         slot, ech = i % dr.opaque(U, N), i // dr.opaque(U, N) + dr.opaque(U, fait)
         rng = mi.PCG32(size=N * k, initstate=dr.opaque(mi.UInt64, graine * 1009 + fait))
-        fixe = mi.PCG32(size=N * k, initstate=mi.UInt64(slot), initseq=dr.opaque(mi.UInt64, graine + 1))  # même décalage pour tous les échantillons d'un pixel
-        j = dr.gather(V2, decal, ech) + V2(fixe.next_float32(), fixe.next_float32())
+        j = dr.gather(V2, decal, ech) + V2(dr.gather(F, g0, slot), dr.gather(F, g1, slot))
         j = j - dr.floor(j)
         p = dr.gather(V2, pix, slot)
         if bilineaire:  # un des quatre pixels, avec la probabilité de son poids, puis un pixel du bloc moyenné
@@ -608,3 +614,19 @@ def tracer(sc, R, C, focale, centre, led_p, led_a, mu, I0, pixels, vue, spp=32, 
         fait += k
     dr.sync_thread()
     return acc.torch().view(N, L, 3) / spp, vus.torch() / spp
+
+
+def tracer_net(sc, spp=32, graine=0, fois=3, **k):
+    """`tracer`, avec `fois` fois plus d'échantillons là où la surface est du métal ou laisse entrer la lumière : leur grain dépasserait celui d'un vrai capteur et trahirait la matière."""
+    y, vu = tracer(sc, spp=spp, graine=graine, **k)
+    if fois <= 1 or not (sc.sss or sc.metal):
+        return y, vu
+    R, C, (cx, cy) = k["R"], k["C"], k["centre"]
+    p, v = k["pixels"], torch.as_tensor(k["vue"], device="cuda")
+    d = torch.einsum("nij,nj->ni", R[v], torch.stack([(p[:, 0] - cx) / k["focale"], (p[:, 1] - cy) / k["focale"], torch.ones(len(p), device="cuda")], 1))
+    f, _ = sc.maillage_objet.premier(C[v], d / d.norm(dim=1, keepdim=True))
+    i = torch.nonzero((f >= 0) & sc.bruyante[sc.matiere[f.clamp_min(0)]])[:, 0]
+    if len(i) > 50:
+        z, _ = tracer(sc, spp=(fois - 1) * spp, graine=graine + 7919, **{**k, "pixels": p[i], "vue": v[i]})
+        y[i] = (y[i] + (fois - 1) * z) / fois
+    return y, vu

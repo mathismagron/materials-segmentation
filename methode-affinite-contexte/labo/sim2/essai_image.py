@@ -33,7 +33,7 @@ pix = np.stack([xx.ravel() + x0, yy.ravel() + y0], 1).astype(np.float32)
 for passe in range(3):
     torch.cuda.synchronize()
     t1 = time.time()
-    y, vu = T.tracer(sc, R, C, desc["focale"], (n / 2 - 0.5, n / 2 - 0.5), P, A, desc["mu"], desc["I0"], pix, torch.full((len(pix),), k), spp=spp, graine=passe)
+    y, vu = T.tracer(sc, R, C, desc["focale"], (n / 2 - 0.5, n / 2 - 0.5), P, A, desc["mu"], desc["I0"], pix, torch.full((len(pix),), k), spp=spp, graine=passe, ecretage=30.0)
     y.sum().item()
     print(f"passe {passe} : {time.time() - t1:.2f} s pour {len(pix)} pixels, {spp} échantillons", flush=True)
 print(f"scène {t1 - t:.2f} s")

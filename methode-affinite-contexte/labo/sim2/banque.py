@@ -7,6 +7,7 @@ python -m labo.sim2.banque <racine> [--coeurs 14]
 import argparse
 import json
 import os
+import zlib
 from collections import OrderedDict
 from pathlib import Path
 
@@ -75,10 +76,82 @@ def _un(ref):
         return nom(ref), {"echec": repr(e)}
 
 
+def _images(chemin):
+    """Images de couleur d'un modèle GLB."""
+    import io
+    import struct
+
+    from PIL import Image
+
+    Image.MAX_IMAGE_PIXELS = None
+    with open(chemin, "rb") as f:
+        f.read(12)
+        n, _ = struct.unpack("<II", f.read(8))
+        j = json.loads(f.read(n))
+        f.read(8)
+        d = f.tell()
+        for m in j.get("materials", []):
+            t = m.get("pbrMetallicRoughness", {}).get("baseColorTexture")
+            if t is None or m.get("alphaMode") == "BLEND":
+                continue
+            i = j["images"][j["textures"][t["index"]].get("source", 0)]
+            if "bufferView" in i:
+                b = j["bufferViews"][i["bufferView"]]
+                f.seek(d + b.get("byteOffset", 0))
+                yield Image.open(io.BytesIO(f.read(b["byteLength"])))
+
+
+def _imprime(x):
+    """Le morceau le plus varié des images d'un modèle, rendu périodique par symétrie. Rien si elles sont unies ou trop sombres."""
+    from PIL import Image
+
+    uid, chemin = x
+    f, h = RACINE / "banque" / f"imprime-{uid}-0.npy", np.random.default_rng(zlib.crc32(uid.encode()))
+    try:
+        mieux = (0.6, None)
+        for im in _images(chemin):
+            if min(im.size) < 256:
+                continue
+            im = im.convert("RGB")
+            im.thumbnail((2048, 2048))
+            y = (np.asarray(im, np.float32) / 255) ** 2.2
+            c = min(512, *y.shape[:2])
+            for _ in range(12):
+                a, b = h.integers(0, y.shape[0] - c + 1), h.integers(0, y.shape[1] - c + 1)
+                z = y[a:a + c, b:b + c].clip(0.012, 0.92)
+                l = np.log(z[::4, ::4]).reshape(-1, 3)
+                lum = l.mean(1)
+                plat = (np.abs(np.diff(lum.reshape(-(-c // 4), -1), axis=0)) < 1e-3).mean()
+                note = min(lum.std(), 0.8) + 1.5 * min((l - lum[:, None]).std(), 0.6) - 0.5 * (lum < np.log(0.02)).mean() - 0.5 * (plat > 0.6)
+                if note > mieux[0]:
+                    mieux = (note, z)
+        if mieux[1] is None:
+            return None
+        z = np.concatenate([mieux[1], mieux[1][::-1]])
+        z = np.concatenate([z, z[:, ::-1]], 1)
+        z = np.log(np.stack([np.asarray(Image.fromarray(z[..., k]).resize((512, 512), Image.BOX)) for k in range(3)], -1))
+        m = z.reshape(-1, 3).mean(0)
+        p = np.zeros((512, 512, 8), np.float16)
+        p[..., 4:7] = z - m
+        np.save(f, p)
+        return nom(("imprime", uid, 0)), {"cote": 100.0, "famille": "imprimé", "genre": "imprime", "moyenne": np.exp(m).tolist()}
+    except Exception:
+        return None
+
+
+def imprimes():
+    """Références des motifs de couleur disponibles, triées."""
+    if Fiches.table is None:
+        Fiches.table = json.loads((RACINE / "banque" / "fiches.json").read_text(encoding="utf-8"))
+    if Fiches.motifs is None:
+        Fiches.motifs = sorted(("imprime", k.split("-")[1], 0) for k, d in Fiches.table.items() if d.get("genre") == "imprime")
+    return Fiches.motifs
+
+
 class Fiches:
     """Mesures des tuiles, lues une fois."""
 
-    table = None
+    table = motifs = None
 
     @classmethod
     def lire(cls, ref, quoi, pas=None):
@@ -112,10 +185,19 @@ class SurGPU:
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--coeurs", type=int, default=14)
+    p.add_argument("--imprimes", type=int, default=0, help="ajoute seulement des motifs tirés des images des modèles libres")
     a = p.parse_args()
     from concurrent.futures import ProcessPoolExecutor
 
     (RACINE / "banque").mkdir(parents=True, exist_ok=True)
+    if a.imprimes:
+        T = json.loads((RACINE / "banque" / "fiches.json").read_text(encoding="utf-8"))
+        g = json.loads((RACINE / "glb/modeles.json").read_text(encoding="utf-8"))
+        with ProcessPoolExecutor(a.coeurs) as ex:
+            r = [x for x in ex.map(_imprime, [(u, RACINE / "glb" / m["chemin"]) for u, m in sorted(g.items()) if not u.startswith("f")][: 4 * a.imprimes], chunksize=8) if x][: a.imprimes]
+        T.update(r)
+        (RACINE / "banque" / "fiches.json").write_text(json.dumps(T), encoding="utf-8")
+        raise SystemExit(f"{len(r)} motifs")
     refs = references()
     with ProcessPoolExecutor(a.coeurs) as ex:
         T = dict(ex.map(_un, refs, chunksize=4))

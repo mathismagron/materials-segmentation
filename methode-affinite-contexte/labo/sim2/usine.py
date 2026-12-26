@@ -68,14 +68,14 @@ class Ressources:
         self.glb, self.chaussures = self.racine / "glb", self.racine / "chaussures"
         fiches = json.loads((self.glb / "modeles.json").read_text(encoding="utf-8"))
         self.fiches = {u: m for u, m in sorted(fiches.items()) if u.startswith("f") == controle}  # un modèle sur seize ne sert qu'au contrôle
-        self.par_categorie = {}
+        self.par_categorie, self.tous = {}, list(self.fiches)
         for u, m in self.fiches.items():
             self.par_categorie.setdefault(m["categorie"], []).append(u)
 
     def modele(self, alea, theme):
         cats = [c for c in dict.fromkeys(CATEGORIES.get(theme, ())) if c in self.par_categorie]
-        if not cats or alea.random() < 0.3:  # une part vient de n'importe où : 1 100 catégories
-            cats = sorted(self.par_categorie)
+        if not cats or alea.random() < 0.65:  # le plus souvent n'importe quel modèle, sinon quelques centaines de formes reviendraient sans cesse
+            return alea.choice(self.tous)
         return alea.choice(self.par_categorie[alea.choice(cats)])
 
 
@@ -106,7 +106,12 @@ def de_modele(alea, res, theme, taille, faces_max=260_000):
         v = (v - c) * (1.25 * taille / r)
         a = alea.uniform(0, 2 * math.pi)
         R = np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1.0]])
-        v, n = v @ R.T, n @ R.T
+        if alea.random() < 0.3:  # couché ou penché
+            b = alea.choice([math.pi / 2, math.pi / 2, alea.uniform(0.2, 1.4)])
+            R = np.array([[1, 0, 0], [0, math.cos(b), -math.sin(b)], [0, math.sin(b), math.cos(b)]]) @ R
+        e = np.array([math.exp(alea.uniform(-0.3, 0.3)) for _ in range(3)])  # étiré : le même modèle ne revient jamais deux fois pareil
+        v, n = (v * e) @ R.T, (n / e) @ R.T
+        n /= np.linalg.norm(n, axis=1, keepdims=True).clip(1e-9)
         v, f, n, piece = decouper(v, f, n, piece, max(2.0, taille / 28))  # les limites se coupent à part : ces faces ne portent que des variations lentes
         if len(f) <= faces_max:
             return SimpleNamespace(v=v, f=f, n=n, piece=piece, source=u, licence=res.fiches[u]["licence"], forme=None)
@@ -356,11 +361,12 @@ def cameras(alea, dist, n):
     """Une première direction, puis des vues autour d'elle, comme les choisit l'extraction : de plus en plus serrées quand elles sont nombreuses."""
     from affinite_contexte.simulateur import _direction
 
-    d, proche = [_direction(alea, "cpu", 8, 74)], 11.0 if n <= 8 else 8.0 if n <= 16 else 5.0
+    bas, haut = (14, 62) if alea.random() < 0.6 else (6, 82)  # les vraies prises voient surtout des flancs
+    d, proche = [_direction(alea, "cpu", bas, min(haut, 74))], 11.0 if n <= 8 else 8.0 if n <= 16 else 5.0
     for essai in range(20_000):
         if len(d) == n:
             break
-        c = _direction(alea, "cpu", 6, 82)
+        c = _direction(alea, "cpu", bas, haut)
         a = [math.degrees(math.acos(max(-1.0, min(1.0, float(c @ x))))) for x in d]
         if a[0] < 74 and min(a) > proche * (0.9995**essai):
             d.append(c)
@@ -370,7 +376,7 @@ def cameras(alea, dist, n):
 def prise_de_vue(alea, h, desc, propre):
     """Défauts tirés au hasard, au format JSON : `mesurer.Prise` les applique. Ordres de grandeur : `docs/martine.md`, E063, E066."""
     L, V = len(desc["I0"]), len(desc["C"])
-    p = {"graine": alea.randrange(2**31), "bruit": [10 ** alea.uniform(-9.5, -8), 10 ** alea.uniform(-5.6, -4.3)], "flou": alea.uniform(0.35, 0.6)}
+    p = {"grain_deg": math.exp(alea.uniform(math.log(1.5), math.log(12))) if alea.random() < 0.75 else None, "graine": alea.randrange(2**31), "bruit": [10 ** alea.uniform(-9.5, -8), 10 ** alea.uniform(-5.6, -4.3)], "flou": alea.uniform(0.35, 0.6)}
     if propre:
         return p
     u = np.array(desc["led_pos"])
@@ -381,7 +387,10 @@ def prise_de_vue(alea, h, desc, propre):
         gain = gain - alea.uniform(0.02, 0.16) * (c - c.min()) / max(np.ptp(c), 1e-6)
     if alea.random() < 0.15:
         gain[alea.randrange(L)] -= alea.uniform(0.2, 0.7)  # une LED faible que la calibration ignore
-    p["gain"] = np.exp(gain).tolist()
+    couleur_led = alea.choice([0.01, 0.03]) * h.normal(size=(L, 3))  # chaque LED a sa teinte, et parfois l'une d'elles est franchement jaune
+    if alea.random() < 0.3:
+        couleur_led[alea.randrange(L)] += np.array([0.05, 0.05, -0.35]) * alea.uniform(0.3, 1.2)
+    p["gain"] = np.exp(gain[:, None] + couleur_led).tolist()
     p["teinte"] = np.exp(alea.choice([0.03, 0.12]) * h.normal(size=3)).tolist()
     if alea.random() < 0.6:
         p["flou"] = alea.uniform(0.4, 1.3)
@@ -483,7 +492,7 @@ def fabriquer(graine, res, famille=None, jumeau=None):
                "albedo": math.exp(alea.uniform(math.log(0.015), math.log(0.7)))} if alea.random() < 0.75 else None
 
     # Substances et leur place
-    uniforme = famille == "bibelot" or alea.random() < 0.08
+    uniforme = famille == "bibelot" or alea.random() < (0.08 if roles is not None else 0.25)  # un vrai objet n'a souvent qu'une matière
     if roles is not None:
         mats, affecte = habiller_chaussure(alea, h, roles, pas, uniforme)
         m.mat = affecte[m.piece]
@@ -521,7 +530,7 @@ def fabriquer(graine, res, famille=None, jumeau=None):
     mats = [mats[k] for k in presents]
 
     # Couleurs, sans lien avec la matière sauf une fois sur quatre
-    mode = alea.choices(["liee", "libre", "unique", "origine"], [0.22, 0.4, 0.28, 0.0 if getattr(m, "couleur", None) is None else 0.6])[0]
+    mode = alea.choices(["liee", "libre", "unique", "origine"], [0.22, 0.4, 0.28, 0.0 if getattr(m, "couleur", None) is None or famille == "chaussure_neuve" else 0.6])[0]
     if famille == "jouet":
         mode = "libre"
     n_pieces, palette = int(m.piece.max()) + 1, [couleur(alea)]
@@ -547,6 +556,7 @@ def fabriquer(graine, res, famille=None, jumeau=None):
     propre = alea.random() < 0.25
     etats = [M.tirer_etat(alea, x, 0.15 if propre else 0.7) if x else None for x in mats]
     geo, fiches = attributs(m, mats, etats, np.array(palette), h, alea, mode, taille, bas, g)
+    imprimer(m, geo, fiches, mats, alea, taille)
     n = np.linalg.norm(m.n, axis=1)
     m.n = np.where(n[:, None] > 0.5, m.n, [0, 0, 1.0])
     geo |= {"v": m.v.astype(np.float32), "f": m.f.astype(np.int32), "n": m.n.astype(np.float32), "e": m.mat.astype(np.uint8), "uv": m.uv.astype(np.float32)}
@@ -566,6 +576,9 @@ def poser(m, nom, champ, valeur):
         couper(m, champ)
     x = getattr(m, nom)
     setattr(m, nom, np.where(champ(m.v[m.f].mean(1)) > 0, valeur, x))
+
+
+CUIRS = {"cuir_lisse", "cuir_graine", "cuir_perfore", "cuir_use"}
 
 
 def habiller_chaussure(alea, h, roles, pas, uniforme):
@@ -591,6 +604,9 @@ def habiller_chaussure(alea, h, roles, pas, uniforme):
                 break
             if t["matiere"] in noms:
                 affecte[i] = noms.index(t["matiere"])
+                break
+            if t["matiere"] in CUIRS and (deja := [k for k, n in enumerate(noms) if n in CUIRS]):  # cuir plein, grainé, perforé ou usé : du cuir
+                affecte[i] = deja[0]
                 break
             if libre:
                 x = M.substance(alea, alea.choice(["metal", *M.SORTES]), pas)
@@ -654,13 +670,16 @@ def attributs(m, mats, etats, palette, h, alea, mode, taille, bas, g):
         niveau = np.zeros(len(r))
         P = X[ici]
         if x["finitions"]:  # même métal, finitions différentes d'une pièce ou d'une zone à l'autre
-            t = np.array([math.exp(alea.uniform(-1.1, 0.7)) for _ in range(x["finitions"])])
+            t = np.array([math.exp(alea.uniform(-1.1, 0.7) if x["metal"] else alea.uniform(-0.5, 0.35)) for _ in range(x["finitions"])])
             if n_pieces > 1:
                 z = h.integers(0, len(t), n_pieces)[piece3[ici]]
             else:
                 b = bruit(h, taille * alea.uniform(0.5, 1.5), 1)
                 z = np.digitize(b(P), np.linspace(-0.6, 0.6, len(t) - 1) if len(t) > 2 else [0.0])
-            r = np.clip(r * t[z], 0.06, 0.8)
+            r = np.clip(r * t[z], 0.06, 0.95)
+            if x["metal"] and e["tuile"] is None and alea.random() < 0.55:  # moleté, brossé ou martelé sur une zone nette, lisse ailleurs : toujours le même métal
+                e["tuile"], e["dose"] = ("relief", alea.choice(["brosse_droit", "brosse_circulaire", "sable", "moletage_croise", "moletage_droit", "martele", "tole_gaufree"]), alea.randrange(M.VARIANTES)), 1.0
+                e["masque"], zone_relief = "finition", (z == 0).astype(float)
         if e["usure"]:
             r = r * np.exp(np.clip(e["usure"] * bruit(h, e["echelle"], 3, alea.choice([1, 1, 5]))(P), -0.8, 0.8))
         if e["aretes"]:
@@ -681,6 +700,9 @@ def attributs(m, mats, etats, palette, h, alea, mode, taille, bas, g):
         elif e["masque"] == "contact":
             c = P[h.integers(0, len(P))]
             q = np.exp(-((np.linalg.norm(P - c, axis=1) / (taille * alea.uniform(0.25, 0.8))) ** 2))
+        elif e["masque"] == "finition":
+            q = zone_relief
+        r = r * np.exp(e["derive"] * q)
         r1[ici], r2[ici] = np.clip(r, 0.03, 1), np.clip(r * x["ratio2"], 0.03, 1)
         f0[ici] = np.clip(np.array(x["f0"]) * np.exp(niveau)[:, None], 0.005, 0.98)
         mk[ici] = q * e["dose"]
@@ -710,12 +732,15 @@ def attributs(m, mats, etats, palette, h, alea, mode, taille, bas, g):
 
 def developper(desc, geo):
     """Ajoute à une scène les tableaux de ses tuiles, que Blender ne sait pas lire dans la banque."""
-    from labo.sim2.banque import creuser
+    from labo.sim2.banque import RACINE, creuser, nom
 
     geo = dict(geo)
     for k, m in enumerate(desc["mats"]):
-        for couche in "AB":
+        for couche in "ABC":
             if "tuile" + couche not in m:
+                continue
+            if couche == "C":
+                geo[f"tC{k}_c"] = np.load(RACINE / "banque" / f"{nom(tuple(m['tuileC']))}.npy")[..., 4:7].astype(np.float32)
                 continue
             t = M.tuile(tuple(m["tuile" + couche]))
             zoom = m["cote" + couche] / t.cote
@@ -726,6 +751,21 @@ def developper(desc, geo):
             if couche == "A" and t.creux and t.h is not None:
                 geo[f"tA{k}_c"] = (geo.get(f"tA{k}_c", 0) + creuser(t) * np.ones(3, np.float32)).astype(np.float32)
     return geo
+
+
+def imprimer(m, geo, fiches, mats, alea, taille):
+    """Sur une scène sur quatre, un motif de couleur fin (morceau d'une vraie image) couvre une matière ou une pièce : que de la couleur, jamais une frontière."""
+    from labo.sim2.banque import imprimes
+
+    motifs = imprimes()
+    if not motifs or alea.random() > 0.25:
+        return
+    for k in alea.sample(range(len(mats)), min(len(mats), alea.choice([1, 1, 2]))):
+        if mats[k] is None or mats[k]["metal"]:
+            continue
+        ref = alea.choice(motifs)
+        fiches[k]["tuileC"], fiches[k]["coteC"] = list(ref), alea.uniform(0.8, 3) * taille
+        geo["rho"][np.repeat(m.mat == k, 3)] = np.clip(M.Fiches.lire(ref, "moyenne"), 0.003, 0.95)
 
 
 def recette(desc, commit=""):

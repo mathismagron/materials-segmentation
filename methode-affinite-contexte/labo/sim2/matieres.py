@@ -5,8 +5,8 @@ Règle de vérité (consignes du propriétaire du projet du 2026-12-26, `PROJET.
 1. Une matière est une **substance** : elle garde la même étiquette brute, polie, brossée, rayée, usée ou sale, et dans toutes ses couleurs.
 2. **Métaux** : la substance est la couleur de son reflet. Deux finitions d'un même métal sont une matière, même avec une limite nette. Deux métaux ne cohabitent dans une scène que si la
    teinte ou le niveau de leur reflet diffère plus que ce qu'un état peut changer.
-3. **Non-métaux** : leur reflet a presque toujours la même force, donc seules la brillance et la trame les distinguent. Deux non-métaux ne cohabitent que si leur profil de reflet ou leur
-   relief visible diffère nettement (`separables`). Un état garde la même étiquette, mais il se reconnaît : il est local, progressif, filaire ou taché. Une grande plage nette et uniforme
+3. **Non-métaux** : leur reflet a presque toujours la même force, donc seules la brillance et la trame les distinguent. Bois, pierre, cuir et céramique gardent une étiquette sous tous
+   leurs polis. Les autres ne cohabitent que si leur profil de reflet ou leur relief visible diffère nettement (`separables`). Un état garde la même étiquette, mais il se reconnaît : il est local, progressif, filaire ou taché. Une grande plage nette et uniforme
    d'une autre brillance n'est jamais un état d'un non-métal lisse, car la même mesure serait alors deux plastiques.
 4. Exception à 3 : une limite nette de brillance reste la même matière si la **même trame visible** passe des deux côtés (cuir ciré par endroits, bois à moitié verni d'huile).
 5. Ce qui cache la substance (peinture écaillée, rouille épaisse) n'est pas fabriqué comme un état. Une couche posée à dessein, comme une laque, est une autre substance.
@@ -28,6 +28,9 @@ METAUX = {
     "fer_noirci": (0.17, 0.17, 0.18), "etain": (0.72, 0.70, 0.66), "or": (1.0, 0.78, 0.34), "or_rose": (0.98, 0.70, 0.55), "laiton": (0.89, 0.69, 0.33), "laiton_pale": (0.89, 0.79, 0.45),
     "bronze": (0.71, 0.49, 0.32), "cuivre": (0.95, 0.64, 0.54), "acier_bleui": (0.20, 0.25, 0.42), "titane_dore": (0.80, 0.62, 0.30),
 }
+
+POIDS_METAUX = {"acier": 4, "aluminium": 4, "chrome": 2, "nickel": 1.5, "etain": 1, "argent": 1, "titane": 1, "fer_noirci": 1.5, "laiton": 1.5, "laiton_pale": 0.7, "cuivre": 1, "bronze": 1, "or": 1, "or_rose": 0.5,
+                "acier_bleui": 0.5, "titane_dore": 0.5}  # les vrais objets sont surtout en métal gris
 
 # Pour chaque sorte de non-métal : substance des tuiles, rugosité, F0, sheen, vernis, translucidité, tuiles possibles (rien : lisse), part sans tuile
 SORTES = {
@@ -119,7 +122,7 @@ def substance(alea, sorte, pas):
     """Une matière neuve, avant tout état. `sorte` : « metal » ou une clé de `SORTES`."""
     m = {"sorte": sorte, "w2": 0.0, "ratio2": 1.0, "sigma": 0.0, "sheen": 0.0, "sheen_r": 0.4, "vernis": 0.0, "vernis_r": 0.06, "aniso": 0.0, "fond": 0.0, "sss_mm": 0.0, "A": None, "finitions": 0}
     if sorte == "metal":
-        nom = alea.choice(sorted(METAUX))
+        nom = alea.choices(list(POIDS_METAUX), list(POIDS_METAUX.values()))[0]
         k = alea.uniform(0.75, 1.02)  # du métal un peu terni au métal net
         m |= {"nom": nom, "sur": "metal", "metal": 1.0, "f0": [min(0.98, max(0.04, k * x * alea.uniform(0.97, 1.03))) for x in METAUX[nom]], "r": math.exp(alea.uniform(math.log(0.08), math.log(0.6)))}
         if alea.random() < 0.6:
@@ -129,7 +132,7 @@ def substance(alea, sorte, pas):
                 m["aniso"], m["r"] = alea.uniform(0.3, 0.8), max(m["r"], 0.2)
         elif alea.random() < 0.25:
             m["aniso"] = alea.uniform(0.2, 0.7)
-        if alea.random() < 0.3:
+        if alea.random() < 0.3 and METAUX[nom][0] > 0.25:
             m["fond"] = alea.uniform(0.02, 0.4)  # fonte, sablage, oxyde : une part repart dans toutes les directions
         if alea.random() < 0.35:
             m["finitions"] = alea.choice([2, 2, 3])  # le même métal poli ici, brossé ou mat là, avec une limite nette
@@ -151,6 +154,8 @@ def substance(alea, sorte, pas):
             m["A"] = ("relief", "strie", m["A"][2])
     if alea.random() < 0.2:
         m["w2"], m["ratio2"] = alea.uniform(0.1, 0.45), alea.uniform(1.4, 2.2)
+    if m["A"] and m["sur"] in NATURELLES and pente_vue(m["A"], pas)[0] > 0.05 and alea.random() < 0.3:
+        m["finitions"] = 2  # même grain, lustré ici et mat là
     return m
 
 
@@ -177,23 +182,31 @@ def teinte(f0):
     return [x - k for x in l], k
 
 
+NATURELLES = {"bois", "pierre", "cuir", "ceramique"}  # une même substance s'y reconnaît sous tous ses polis
+SEUIL_PROFIL = 1.3      # écart de reflet en logarithme : un facteur 1,4 sur la rugosité. En dessous, rien ne distingue deux plastiques à huit vues
+SEUIL_TEINTE = 0.2      # sous ce seuil, le reflet d'un voisin coloré suffit à changer la teinte d'un métal
+
+
 def separables(a, b, pas):
-    """Deux substances peuvent-elles porter deux étiquettes dans une même scène ? Non si un état de l'une peut donner les mesures de l'autre."""
+    """Deux substances peuvent-elles porter deux étiquettes dans une même scène ? Non si une finition ou un état de l'une peut donner les mesures de l'autre."""
     if a["metal"] and b["metal"]:
         (ta, ka), (tb, kb) = teinte(a["f0"]), teinte(b["f0"])
-        return max(abs(x - y) for x, y in zip(ta, tb)) > 0.12 or abs(ka - kb) > 0.8
+        return max(abs(x - y) for x, y in zip(ta, tb)) > SEUIL_TEINTE or abs(ka - kb) > 0.8
     if a["metal"] != b["metal"]:
         f, g = (a, b) if a["metal"] else (b, a)
         return sum(f["f0"]) / 3 > 3.5 * sum(g["f0"]) / 3
     va, vb = (pente_vue(m["A"], pas)[0] if m["A"] else 0.0 for m in (a, b))
-    if max(va, vb) > 0.07:  # trames visibles : il en faut deux familles, ou une seule qui en porte une
-        if min(va, vb) < 0.35 * max(va, vb):
-            return True
-        if a["A"][:2] != b["A"][:2] and min(va, vb) > 0.05 and a["sur"] != b["sur"]:
-            return True
+    couche = lambda m: m["vernis"] > 0.5 or m["sorte"] == "email"
+    duvet = lambda m: m["sheen"] > 0.1
+    if a["sur"] == b["sur"] and a["sur"] in NATURELLES and couche(a) == couche(b) and duvet(a) == duvet(b):
+        return False  # bois brut et ciré, pierre brute et polie, cuir mat et lustré, grainé et lisse
+    if min(va, vb) > 0.05 and a["A"][:2] == b["A"][:2]:
+        return False  # même trame visible : même matière, quel que soit le poli
+    if max(va, vb) > 0.07 and (min(va, vb) < 0.35 * max(va, vb) or min(va, vb) > 0.05 and a["sur"] != b["sur"]):
+        return True
     if abs(a["sheen"] - b["sheen"]) > 0.35:
         return True
-    return max(abs(x - y) for x, y in zip(profil(a, pas), profil(b, pas))) > 0.75
+    return max(abs(x - y) for x, y in zip(profil(a, pas), profil(b, pas))) > SEUIL_PROFIL
 
 
 def assortiment(alea, K, theme, pas, sortes=None, essais=60):
@@ -219,7 +232,7 @@ ETATS_FORTS = {"rouille", "calcaire", "salete_incrustee"}  # dépôts : dose ré
 
 def tirer_etat(alea, m, proba=0.6):
     """Un état pour cette matière, ou rien : tuile d'état, dose, masque, usure lente et arêtes polies."""
-    e = {"tuile": None, "dose": 0.0, "masque": "partout", "usure": 0.0, "echelle": 30.0, "aretes": 0.0, "creux": 0.0}
+    e = {"tuile": None, "dose": 0.0, "masque": "partout", "usure": 0.0, "echelle": 30.0, "aretes": 0.0, "creux": 0.0, "derive": 0.0}
     if alea.random() > proba:
         return e
     if alea.random() < 0.75:
@@ -231,6 +244,7 @@ def tirer_etat(alea, m, proba=0.6):
         if e["tuile"]:
             fort = e["tuile"][1] in ETATS_FORTS or "ouille" in Fiches.lire(e["tuile"], "famille")
             e["dose"] = alea.uniform(0.3, 0.7) if fort else alea.uniform(0.5, 1.2)
+            e["dose"] = min(e["dose"], 0.4 / max(1e-3, -Fiches.lire(e["tuile"], "s_moyen")))  # une patine ne fait pas d'un acier un autre métal
             e["masque"] = alea.choices(["partout", "taches", "aretes", "creux", "dessus", "contact"], [0.35, 0.25, 0.1, 0.1, 0.1, 0.1])[0]
     if alea.random() < 0.5:
         e["usure"], e["echelle"] = alea.uniform(0.05, 0.4 if m["metal"] else 0.16), math.exp(alea.uniform(math.log(6), math.log(120)))
@@ -238,6 +252,11 @@ def tirer_etat(alea, m, proba=0.6):
         e["aretes"] = alea.uniform(0.15, 0.6 if m["metal"] else 0.35)  # arêtes polies par le frottement
     if alea.random() < 0.3:
         e["creux"] = alea.uniform(0.1, 0.5)  # creux plus sombres et plus mats
+    if not m["metal"] and alea.random() < 0.5:  # zone lustrée ou matie par l'usage, toujours à bord progressif
+        if not e["tuile"]:
+            e["masque"] = alea.choice(["contact", "dessus", "taches"])
+        if e["masque"] != "partout":
+            e["derive"] = alea.uniform(-0.3, 0.3)
     return e
 
 

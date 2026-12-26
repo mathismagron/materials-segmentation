@@ -54,7 +54,7 @@ def tracer_lot(dossier, c, lot, ref, version):
     spp = int(version[4:] or 64)
     vues, (y0, x0), n = [int(k) for k in c["vues"]], c["origine"], d["cote"]
     R, C = np.array(d["R"])[vues], np.array(d["C"])[vues]
-    camera = dict(R=R, C=C, focale=d["focale"], centre=(n / 2 - 0.5,) * 2, led_p=lot.Lp, led_a=lot.La, mu=lot.mu, I0=lot.I0)
+    camera = dict(R=R, C=C, focale=d["focale"], centre=(n / 2 - 0.5,) * 2, led_p=lot.Lp, led_a=lot.La, mu=lot.mu, I0=lot.I0, ecretage=30.0)
     pix = np.stack([c["px"][:, 1] + x0, c["px"][:, 0] + y0], 1).astype(np.float32)
     Y, _ = T.tracer(sc, pixels=pix, vue=torch.zeros(len(pix), dtype=torch.long), spp=spp, **camera)
     vu = lot.Ya.abs().sum((2, 3)) > 0
