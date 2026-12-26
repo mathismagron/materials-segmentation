@@ -232,6 +232,22 @@ def recouvrement(o):
     return ((v.T @ v) / v.sum(0).clamp_min(1)[:, None]).cpu().numpy()
 
 
+def garder_lecture(f, o, reseaux, essais):
+    """Ce que les réseaux ont lu, pour rejouer des approches sans les relire : log-cotes par pose, régions de chaque pose, lecture jointe entière."""
+    tout = tuple(range(o.K))
+    jointe = [o.joint.get((id(r), tout, essais)) for r in reseaux]
+    jointe = None if any(x is None for x in jointe) else [(z.half().cpu(), b) for z, b in jointe]
+    torch.save({"sv": o.sv.cpu(), "vues": o.vues, "jointe": jointe, "cas": o.cas, "cel": o.cel, "essais": essais}, f)
+
+
+def reprendre_lecture(f, o, reseaux, essais):
+    d = torch.load(f, weights_only=False)
+    assert d["cas"] == o.cas and np.array_equal(d["cel"], o.cel) and d["essais"] == essais, f"{f} vient d'un autre réglage"
+    o.sv, o.vues = d["sv"].to(o.dev), d["vues"]
+    for r, x in zip(reseaux, d["jointe"] or []):
+        o.joint[id(r), tuple(range(o.K)), essais] = (x[0].float().to(o.dev), x[1])
+
+
 # ------------------------------------------------------------------------------------------------ approches
 
 def moyenne_ponderee(o, w):
@@ -534,7 +550,11 @@ def principal(a):
             o.nom = objet
             for e, reseaux in ensembles:
                 t1, sortie, tout = time.time(), a.sortie / e, approches(reseaux, a.essais, agr)
-                lire_vues(o, reseaux, a.essais, ex)
+                gardee = sortie / f"{objet}_lecture.pt"
+                if gardee.exists():
+                    reprendre_lecture(gardee, o, reseaux, a.essais)
+                else:
+                    lire_vues(o, reseaux, a.essais, ex)
                 lecture = time.time() - t1
                 if "vue" in noms:
                     ecrire(sortie / "vue", o, [v["cartes"].astype(np.uint8) for v in o.vues])
@@ -544,6 +564,9 @@ def principal(a):
                     if n != "vue":
                         t, K = traiter(o, n, tout[n], sortie)
                         suite.append(f"{n} {t:.0f} s K {K[DECALAGES.index(0.5)]}")
+                if a.garder and not gardee.exists():
+                    sortie.mkdir(parents=True, exist_ok=True)
+                    garder_lecture(gardee, o, reseaux, a.essais)
                 print(f"{objet} {e} {o.K} poses, {o.L} points, lecture {lecture:.0f} s |", " | ".join(suite), flush=True)
             giga = torch.cuda.max_memory_allocated() / 2**30 if dev.type == "cuda" else 0
             print(f"{objet} en {time.time() - t0:.0f} s, mémoire GPU au plus {giga:.1f} Go", flush=True)
@@ -560,6 +583,7 @@ if __name__ == "__main__":
     p.add_argument("--approches", default="vue,a1,a1med,a1tronq,a1bas,a2,a2b,a6conf,a6em,a3,a3p,a3w,a3g4,a3g8,a13")
     p.add_argument("--agregateur", default="")
     p.add_argument("--ensembles", default="")
+    p.add_argument("--garder", action="store_true", help="écrit ce que les réseaux ont lu, pour ajouter des approches sans les relire")
     p.add_argument("--objets")
     p.add_argument("--essais", type=int, default=8)
     p.add_argument("--points", type=int, default=POINTS)

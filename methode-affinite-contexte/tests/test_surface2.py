@@ -172,3 +172,14 @@ def test_cotes_seules_comme_pose_par_pose(objet):
         S2.cotes_seules(o, [res], 2, paquet=4)
     neuf, o.sv = o.sv, avant
     assert torch.allclose(neuf.float(), avant.float(), atol=0.05)
+
+
+def test_lecture_gardee_et_reprise(objet, tmp_path):
+    _, o, res = objet
+    with torch.no_grad():
+        S, _ = S2.joint(o, [res], 2)
+        a, _ = S2.a1(o)
+        S2.garder_lecture(tmp_path / "l.pt", o, [res], 2)
+        o.joint, o.sv = {}, None
+        S2.reprendre_lecture(tmp_path / "l.pt", o, [res], 2)
+        assert torch.allclose(S2.a1(o)[0], a) and torch.allclose(S2.joint(o, [res], 2)[0], S, atol=0.1)

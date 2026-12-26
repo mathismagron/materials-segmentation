@@ -2,7 +2,8 @@
 
 python -m labo.surface2_noter sim <rasters> <sortie> [--choix choix.json]      # scènes simulées, vérité dans les rasters. Sans `--choix`, choisit
                                                                                # le décalage de chaque approche et l'écrit dans `<sortie>/choix.json`
-python -m labo.surface2_noter pc <base> <sortie> --choix choix.json            # sur le PC, vérité en images (`dev2-affinite`, `martine`)
+python -m labo.surface2_noter pc <base> <sortie> --choix choix.json            # sur le PC, vérité en images (`dev2-affinite`)
+python -m labo.surface2_noter reel <sortie> <notes.json> --choix choix.json    # sur le PC, objets réels de développement
 
 Note d'un objet : moyenne sur ses poses de l'ARI au pixel (à la cellule pour le simulé). Une seule matière : 1 si K = 1, 0 sinon.
 Majorité fausse : paires de points que plus de la moitié des poses qui voient les deux décident à tort, chacune lue seule (`vue`). On donne la part
@@ -19,7 +20,7 @@ from donnees.evaluation import ari
 from PIL import Image
 
 from affinite_contexte.garde import scene_fermee
-from affinite_contexte.lecture import racine
+from affinite_contexte.lecture import charger_scene, racine
 from labo.surface2 import objets_de
 
 PAIRES, VUES_MIN = 300_000, 3
@@ -84,20 +85,68 @@ def resumer(R, decalages):
         print(f"  {n:14s}", " ".join(f"{d:g}:{v:.3f}" for d, v in zip(decalages, notes)), "| K juste", " ".join(f"{v:.2f}" for v in juste))
 
 
-def exporter(a):
-    """Au format de `labo.reel.noter` : `<dest>/<approche>/vue` (les cartes vue par vue) et `<dest>/<approche>/3d`, `e` au décalage choisi."""
+REELS = ("moka_pot", "minotaur", "buddha")  # jamais `sneakers`, preuve finale
+
+
+def cellules_vraies(materiau, npz):
+    """Étiquette majoritaire de chaque cellule d'après la carte annotée en pixels (0 et 255 : non notés)."""
+    (h, w, q), (y0, x0), cel = npz["forme"], npz["origine"], npz["cellules"]
+    y, x = np.nonzero((materiau > 0) & (materiau != 255))
+    code = ((y - y0) // q) * w + (x - x0) // q
+    i = np.searchsorted(cel, code).clip(max=len(cel) - 1)
+    bon = (y >= y0) & (x >= x0) & (cel[i] == code)
+    votes = np.zeros((len(cel), 256), np.int32)
+    np.add.at(votes, (i[bon], materiau[y[bon], x[bon]]), 1)
+    return np.where(votes.sum(1) > 0, votes.argmax(1), -1)
+
+
+def reel(a):
+    """Objets réels : les notes au pixel de `labo.reel.noter` (paquet `donnees` à jour dans PYTHONPATH), puis les majorités fausses."""
+    from donnees import notation
+
+    from labo.reel.noter import ICI, carte_pleine, noter_cartes
+
     choix = json.loads(a.choix.read_text())
-    for d in sorted(x for x in a.sortie.iterdir() if x.is_dir() and x.name != "vue" and any(x.glob("*.npz"))):
-        for mode, source, nom in (("vue", a.sortie / "vue", "vue"), ("3d", d, d.name)):
-            (a.dest / d.name / mode).mkdir(parents=True, exist_ok=True)
-            dec = choix.get(nom, choix.get(nom.removesuffix("_proche"), 0.5))
-            for f in source.glob("*.npz"):
-                if f.name.endswith("_surface.npz"):
-                    continue
-                with np.load(f) as z:
-                    c = {k: z[k] for k in z.files}
-                c["e"] = c["tous"][list(c["decalages"]).index(dec)]
-                np.savez_compressed(a.dest / d.name / mode / f.name, **c)
+    table = json.loads((ICI / "poses.json").read_text(encoding="utf-8"))["objets"]
+    dossiers = sorted(d for d in a.sortie.iterdir() if d.is_dir() and any(d.glob("*.npz")))
+    resultats, total = {}, {}
+    for objet in a.objets.split(",") if a.objets else REELS:
+        assert objet in REELS
+        jeu, tier = table[objet]["jeu"], table[objet]["tier"]
+        scene = charger_scene(jeu, objet, tier)
+        with np.load(a.sortie / "a1" / f"{objet}_{tier}_surface.npz") as z:
+            cas, idx, pose, cel = [str(c) for c in z["cas"]], z["idx"], z["pose"], z["cellule"]
+        poses = [int(c.rsplit("_", 2)[1][1:]) for c in cas]
+        vrais = []
+        for c, k in zip(cas, poses):
+            with np.load(a.sortie / "a1" / f"{c}.npz") as z:
+                vrais.append(cellules_vraies(np.asarray(notation.verite(jeu, objet, tier, k)[1]), z))
+        vrai_points = np.array([vrais[k][c] for k, c in zip(pose, cel)])
+        ia, ib, meme, faux = majorite(cas, a.sortie / "vue", idx, vrai_points, choix.get("vue", 0.5))
+        for d in dossiers:
+            n = d.name
+            dec = choix.get(n, choix.get(n.removesuffix("_proche"), 0.5))
+            lues = [carte_pleine(d / f"{c}.npz", scene.taille(k), dec) for c, k in zip(cas, poses)]
+            note = noter_cartes(jeu, objet, tier, {k: x for k, (x, _) in zip(poses, lues)}, {k: y for k, (_, y) in zip(poses, lues)}, n != "vue")["principale"]
+            resultats.setdefault(n, {})[objet] = {"ari": note["ari"], "k": note["k_predit"], "k_vrai": note["k_vrai"], "decalage": dec}
+            if n == "vue":
+                continue
+            with np.load(d / f"{objet}_{tier}_surface.npz") as z:
+                e = z["matiere"][list(z["decalages"]).index(dec)]
+            resultats[n][objet]["k_surface"] = int(e.max()) + 1
+            juste = (e[ia] == e[ib]) == meme
+            t = total.setdefault(n, np.zeros(4))
+            t += [(juste & faux).sum(), faux.sum(), (~juste & ~faux).sum(), (~faux).sum()]
+        print(objet, "majorités fausses :", f"{faux.mean():.3f} des paires", flush=True)
+    for n, r in resultats.items():
+        t = total.get(n)
+        r["moyenne"] = float(np.mean([x["ari"] for o, x in r.items() if o in REELS]))
+        if t is not None:
+            r["majorites"] = {"part": t[1] / (t[1] + t[3]), "corrigees": t[0] / max(t[1], 1), "cassees": t[2] / max(t[3], 1)}
+        m = r.get("majorites")
+        print(f"  {n:14s} {r['moyenne']:.3f} |", " | ".join(f"{o} {x['ari']:.3f} {x['k']:.1f}/{x['k_vrai']:.0f}" for o, x in r.items() if o in REELS),
+              f"| corrigées {m['corrigees']:.3f} cassées {m['cassees']:.3f}" if m else "")
+    a.dest.write_text(json.dumps(resultats, indent=1), encoding="utf-8")
 
 
 def principal(a):
@@ -174,9 +223,10 @@ if __name__ == "__main__":
         c.add_argument("sortie", type=Path)
         c.add_argument("--choix", type=Path)
         c.add_argument("--objets")
-    c = q.add_parser("exporter")
+    c = q.add_parser("reel")
     c.add_argument("sortie", type=Path)
     c.add_argument("dest", type=Path)
     c.add_argument("--choix", type=Path, required=True)
+    c.add_argument("--objets")
     a = p.parse_args()
-    exporter(a) if a.quoi == "exporter" else principal(a)
+    reel(a) if a.quoi == "reel" else principal(a)
