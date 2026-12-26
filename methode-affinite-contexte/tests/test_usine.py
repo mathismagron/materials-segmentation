@@ -44,6 +44,8 @@ def test_un_metal_garde_son_etiquette_sous_toutes_ses_finitions():
     assert not M.separables(metal("aluminium", 0.1), metal("aluminium", 0.3, ("relief", "toile", 0)), PAS)
     assert M.separables(metal("acier"), metal("cuivre"), PAS) and M.separables(metal("nickel"), metal("or"), PAS)
     assert not M.separables(metal("acier"), metal("chrome"), PAS)  # deux gris que rien ne distingue
+    terne = metal("aluminium") | {"f0": [0.38 * x for x in M.METAUX["aluminium"]]}
+    assert not M.separables(metal("aluminium"), terne, PAS)  # nervures usinées et corps brut de `moka_pot`
 
 
 def test_bois_cuir_pierre_et_ceramique_gardent_la_leur_brute_ou_polie():

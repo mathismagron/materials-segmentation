@@ -45,24 +45,26 @@ def garder(sortie, version, cas, lot, c, e):
 
 
 def tracer_lot(dossier, c, lot, ref, version):
-    """Le nouveau moteur aux pixels et cellules de l'extraction de Blender. `version` : « neuf » ou « neuf<échantillons> »."""
+    """Le nouveau moteur aux pixels et cellules de l'extraction de Blender. `version` : « neuf », « neuf<échantillons> », ou « prod » : les réglages exacts de la production, sans l'écrêtage de Blender."""
     from labo.sim2 import traceur as T
 
     d = json.loads((dossier / "scene.json").read_text())
     with np.load(dossier / "geo.npz") as z:
         sc = T.Scene(d, {k: z[k] for k in z.files})
-    spp = int(version[4:] or 64)
+    prod = version == "prod"
+    spp = 64 if prod else int(version[4:] or 64)
+    suivre = T.tracer_net if prod else T.tracer  # la production triple les échantillons sur le métal et les translucides
     vues, (y0, x0), n = [int(k) for k in c["vues"]], c["origine"], d["cote"]
     R, C = np.array(d["R"])[vues], np.array(d["C"])[vues]
-    camera = dict(R=R, C=C, focale=d["focale"], centre=(n / 2 - 0.5,) * 2, led_p=lot.Lp, led_a=lot.La, mu=lot.mu, I0=lot.I0, ecretage=30.0)
+    camera = dict(R=R, C=C, focale=d["focale"], centre=(n / 2 - 0.5,) * 2, led_p=lot.Lp, led_a=lot.La, mu=lot.mu, I0=lot.I0, ecretage=None if prod else 30.0)
     pix = np.stack([c["px"][:, 1] + x0, c["px"][:, 0] + y0], 1).astype(np.float32)
-    Y, _ = T.tracer(sc, pixels=pix, vue=torch.zeros(len(pix), dtype=torch.long), spp=spp, **camera)
+    Y, _ = suivre(sc, pixels=pix, vue=torch.zeros(len(pix), dtype=torch.long), spp=spp, **camera)
     vu = lot.Ya.abs().sum((2, 3)) > 0
     i, v = torch.nonzero(vu, as_tuple=True)
     x = torch.einsum("nj,njk->nk", lot.P[lot.rep[i]] - lot.C[v + 1], torch.as_tensor(R, dtype=torch.float32, device="cuda")[v + 1])
     uv = d["focale"] * x[:, :2] / x[:, 2:] + n / 2 - 0.5
     Ya = torch.zeros_like(lot.Ya)
-    Ya[i, v] = T.tracer(sc, pixels=uv, vue=v + 1, spp=spp, graine=1, bilineaire=True, bloc=lot.q, **camera)[0]
+    Ya[i, v] = suivre(sc, pixels=uv, vue=v + 1, spp=48 if prod else spp, graine=1, bilineaire=True, bloc=lot.q, **camera)[0]
     return replace(lot, Y=Y, Ya=Ya)
 
 

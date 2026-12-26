@@ -126,7 +126,7 @@ def substance(alea, sorte, pas):
     m = {"sorte": sorte, "w2": 0.0, "ratio2": 1.0, "sigma": 0.0, "sheen": 0.0, "sheen_r": 0.4, "vernis": 0.0, "vernis_r": 0.06, "aniso": 0.0, "fond": 0.0, "sss_mm": 0.0, "A": None, "finitions": 0}
     if sorte == "metal":
         nom = alea.choices(list(POIDS_METAUX), list(POIDS_METAUX.values()))[0]
-        k = alea.uniform(0.35, 1.02)  # du métal terni au métal net. L'aluminium de `moka_pot` renvoie 0,36 à 0,56, pas 0,9 (E079)
+        k = alea.uniform(0.35, 1.02)  # du métal terni au métal net. Le corps de `moka_pot` renvoie 0,36 à 0,57, ses nervures 0,98 (E079)
         m |= {"nom": nom, "sur": "metal", "metal": 1.0, "f0": [min(0.98, max(0.04, k * x * alea.uniform(0.94, 1.06))) for x in METAUX[nom]], "r": math.exp(alea.uniform(math.log(0.08), math.log(0.6)))}
         if alea.random() < 0.6:
             g = alea.choices(sorted(RELIEFS_METAL), [1.0] * len(RELIEFS_METAL))[0]
@@ -139,7 +139,7 @@ def substance(alea, sorte, pas):
             m["fond"] = math.exp(alea.uniform(math.log(0.015), math.log(0.4)))  # fonte, sablage, oxyde : une part repart dans toutes les directions
         if alea.random() < 0.35:
             m["finitions"] = alea.choice([2, 2, 3])  # le même métal poli ici, brossé ou mat là, avec une limite nette
-        if alea.random() < 0.65:  # un pic et une large base : c'est ce que donnent les vraies photos de `moka_pot`
+        if alea.random() < 0.65:  # un pic et une large base, comme sur les vraies photos de `moka_pot`
             m["w2"], m["ratio2"] = alea.uniform(0.1, 0.6), alea.uniform(1.4, 4.0)
         return m
     s = SORTES[sorte]
@@ -183,8 +183,7 @@ def profil(m, pas, r=None):
 
 def teinte(f0):
     l = [math.log(max(x, 1e-3)) for x in f0]
-    k = sum(l) / 3
-    return [x - k for x in l], k
+    return [x - sum(l) / 3 for x in l]
 
 
 NATURELLES = {"bois", "pierre", "cuir", "ceramique", "verre", "terre", "ecorce"}  # une même substance s'y reconnaît sous tous ses polis
@@ -194,9 +193,8 @@ SEUIL_TEINTE = 0.2      # sous ce seuil, le reflet d'un voisin coloré suffit à
 
 def separables(a, b, pas):
     """Deux substances peuvent-elles porter deux étiquettes dans une même scène ? Non si une finition ou un état de l'une peut donner les mesures de l'autre."""
-    if a["metal"] and b["metal"]:
-        (ta, ka), (tb, kb) = teinte(a["f0"]), teinte(b["f0"])
-        return max(abs(x - y) for x, y in zip(ta, tb)) > SEUIL_TEINTE or abs(ka - kb) > 0.8
+    if a["metal"] and b["metal"]:  # la teinte seule. Le niveau change avec la finition : 0,98 sur les nervures de `moka_pot`, 0,38 sur son corps (E079)
+        return max(abs(x - y) for x, y in zip(teinte(a["f0"]), teinte(b["f0"]))) > SEUIL_TEINTE
     if a["metal"] != b["metal"]:
         f, g = (a, b) if a["metal"] else (b, a)
         return sum(f["f0"]) / 3 > 3.5 * sum(g["f0"]) / 3

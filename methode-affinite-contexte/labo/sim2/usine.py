@@ -529,6 +529,7 @@ def fabriquer(graine, res, famille=None, jumeau=None):
     presents, m.mat = np.unique(m.mat, return_inverse=True)
     trou = roles is not None and mats[int(presents[-1])] is None  # perforations : ni matière ni étiquette
     mats = [mats[k] for k in presents]
+    assert not (deux := M.verifier_scene([x for x in mats if x], pas)), f"matières indiscernables {deux}"
 
     # Couleurs, sans lien avec la matière sauf une fois sur quatre
     mode = alea.choices(["liee", "libre", "unique", "origine"], [0.22, 0.4, 0.28, 0.0 if getattr(m, "couleur", None) is None or famille == "chaussure_neuve" else 0.6])[0]
@@ -678,6 +679,8 @@ def attributs(m, mats, etats, palette, h, alea, mode, taille, bas, g):
                 b = bruit(h, taille * alea.uniform(0.5, 1.5), 1)
                 z = np.digitize(b(P), np.linspace(-0.6, 0.6, len(t) - 1) if len(t) > 2 else [0.0])
             r = np.clip(r * t[z], 0.06, 0.95)
+            if x["metal"] and alea.random() < 0.6:  # usiné ici, brut de fonte là : le même métal renvoie jusqu'à 2,6 fois plus
+                niveau += np.array([alea.uniform(-0.8, 0.2) for _ in t])[z]
             if x["metal"] and e["tuile"] is None and alea.random() < 0.55:  # moleté, brossé ou martelé sur une zone nette, lisse ailleurs : toujours le même métal
                 e["tuile"], e["dose"] = ("relief", alea.choice(["brosse_droit", "brosse_circulaire", "sable", "moletage_croise", "moletage_droit", "martele", "tole_gaufree"]), alea.randrange(M.VARIANTES)), 1.0
                 e["masque"], zone_relief = "finition", (z == 0).astype(float)
