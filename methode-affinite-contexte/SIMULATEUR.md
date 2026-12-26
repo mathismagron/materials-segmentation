@@ -79,7 +79,10 @@ Les matières reprennent les formules de Blender : reflet, diffus, vernis, velou
 | Prise de vue | parfaite, ou presque | 4 à 32 vues, 14 à 40 LED, LED décalées et teintées, flou, bruit, maillage abîmé, photos manquantes |
 | Pièges | recoloration | même matière en plusieurs couleurs, matières différentes de même couleur, damiers imprimés, métaux ternes, métaux qui se reflètent l'un dans l'autre |
 
-**La preuve par les mesures est mitigée.** Pour chaque point de quatre objets réels, on cherche le point le plus proche dans nos scènes. Il est plus proche qu'avant sur les quatre, mais de 4 à 12 % seulement. Ce qui manque surtout : le reflet bleuté de `moka_pot`.
+**La preuve par les mesures est mitigée.** Pour chaque point de quatre objets réels, on cherche le point le plus proche dans nos scènes. Il est plus proche qu'avant sur les quatre, mais de 4 à 12 % seulement. Même chose pour `lego` et `sneakers`, regardés une seule fois à la fin (5 à 7 %).
+
+Une analyse ajoutée après coup nuance ce résultat. On compare chaque objet réel à nos propres scènes : `rock`, les sphères et `lego` sont bien au milieu de la nouvelle loi. `moka_pot` et `sneakers` sont au bord, comme une de nos scènes sur dix. Ce qui les éloigne : la teinte des reflets, et la
+lumière qui rebondit dans les tissus blancs.
 
 ![Scènes au hasard](figures/sim2_hasard.jpg)
 

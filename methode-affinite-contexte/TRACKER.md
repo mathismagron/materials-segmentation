@@ -2330,7 +2330,18 @@ Chacun a travaillé 35 minutes sur le code et la machine, sans voir l'avis des a
   | sphère brillante | 0,747 et 1,359 | 0,717 et 1,262 | 4 % et 7 % | 0,33 à 0,37 |
 
 - **Jugement : manqué.** Les quatre objets sont mieux couverts, mais d'environ 7 % et non de 10 et 20 %. Une loi plus étendue (0,82 contre 0,65 entre voisins) met aussi moins de cellules à chaque endroit, à nombre égal, donc la mesure la pénalise. Cela n'excuse pas l'échec : le seuil était figé.
-- **Ce qui manque, canal par canal** : la teinte du reflet de `moka_pot`, plus bleue que 99 % de nos scènes pour 27 % de ses cellules (54 % avec l'ancienne loi). Et les surfaces parfaitement lisses des deux sphères, devenues plus rares car nos maillages imitent un scan.
+- **`lego` et `sneakers`, lus une seule fois, la loi et les réseaux déjà figés** : même tableau. `lego` 0,838 à 0,791 en médiane et 1,686 à 1,602 au neuvième décile, `sneakers` 1,220 à 1,140 et 1,693 à 1,608. Soit 5 à 7 % de mieux.
+- **Analyse faite après coup, qui ne change pas le jugement** : un objet réel est-il plus loin de la loi que ne l'est une scène de la loi elle-même, laissée de côté ? On donne le rang de sa distance médiane parmi 200 scènes de la même loi (0 % au centre, 100 % en dehors) :
+
+  | | `rock` | sphère mate | sphère brillante | `lego` | `moka_pot` | `sneakers` |
+  |---|---|---|---|---|---|---|
+  | ancienne loi | 45 % | 48 % | 57 % | 71 % | 95 % | 98 % |
+  | nouvelle loi | **17 %** | **19 %** | **38 %** | **64 %** | **90 %** | **93 %** |
+
+  Les six objets réels sont donc à l'intérieur de la nouvelle loi, et tous plus près du centre qu'avant. `moka_pot` et `sneakers` restent au bord : une scène sur dix environ y est aussi excentrée.
+- **Ce qui éloigne encore le réel**, groupe de canaux par groupe : la teinte du reflet pour `moka_pot`, `lego` et la sphère brillante (deux à quatre fois l'écart habituel). Pour `sneakers`, la lumière renvoyée aux grands angles et par les creux, sur des tissus blancs. Ce dernier constat n'a
+  servi à rien régler.
+
 - **Variété de la loi** (lot témoin) : 16 familles de scènes, 73 matières de 14 substances, 104 familles de reliefs et d'états fabriqués et 344 vraies textures présentes, 686 modèles 3D, 1 à 11 matières par scène dont 26 % d'objets d'une seule, 4 à 32 vues, 14 à 40 LED. Planches au hasard
   regardées : `figures/sim2_hasard.jpg`.
 
