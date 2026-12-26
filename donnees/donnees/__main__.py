@@ -60,6 +60,15 @@ def main():
     p.add_argument("--depuis", help="pré-annotation 3D projetée au départ des poses jamais enregistrées")
     p.add_argument("--port", type=int, default=8765)
 
+    p = commandes.add_parser("relire", help="ouvre l'atelier de relecture d'une proposition : doutes, paires, retouches")
+    p.add_argument("objet")
+    p.add_argument("--jeu", default="martine")
+    p.add_argument("--proposition", help="dossier de la proposition, par défaut la plus récente")
+    p.add_argument("--relecteur", help="par défaut, le nom d'utilisateur de git, sinon celui de la session")
+    p.add_argument("--tier", help="par défaut, la résolution de la proposition")
+    p.add_argument("--port", type=int, default=8765)
+    p.add_argument("--sans-navigateur", action="store_true")
+
     p = objet_annotateur("revue-preparer", "découpe les désaccords entre la peinture et la pré-annotation")
     p.add_argument("--depuis", required=True, help="pré-annotation 3D à comparer")
     p = objet_annotateur("revue-vignette", "agrandit une région de désaccord, sous plusieurs éclairages")
@@ -89,6 +98,12 @@ def main():
 
         poses = args.poses or annotation.choisir_vues(args.jeu, args.objet, args.tier, 4)[0]
         return atelier.lancer(args.jeu, args.objet, args.annotateur, args.tier, poses, args.depuis, args.port)
+    if args.commande == "relire":
+        from . import atelier_relecture
+
+        proposition = args.proposition or atelier_relecture.proposition_par_defaut(args.jeu, args.objet)
+        return atelier_relecture.lancer(args.jeu, args.objet, proposition, args.relecteur or nom_relecteur(), args.tier,
+                                        args.port, not args.sans_navigateur)
     if args.commande.startswith("revue-"):
         import json
 
@@ -130,6 +145,18 @@ def main():
     elif args.commande == "etat":
         for cle, source, origine, n, octets in acces.etat():
             print(f"{cle:45} {source:12} {origine:12} {n:6d} fichiers {octets / 1e9:7.2f} Go")
+
+
+def nom_relecteur():
+    import getpass
+    import re
+    import subprocess
+
+    try:
+        nom = subprocess.run(["git", "config", "user.name"], capture_output=True, text=True, check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        nom = ""
+    return re.sub(r"[^a-z0-9]+", "-", (nom or getpass.getuser()).lower()).strip("-")
 
 
 def annoter(args):

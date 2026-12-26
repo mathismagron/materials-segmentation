@@ -164,7 +164,13 @@ function message(t) { $("message").textContent = t; }
 
 async function demarrer() {
   S.session = await json("/api/session");
+  if (S.session.relecture) {
+    document.head.insertAdjacentHTML("beforeend", '<link rel="stylesheet" href="/relecture.css">');
+    await new Promise((ok, non) => { const j = document.createElement("script"); j.src = "/relecture.js"; j.onload = ok; j.onerror = non; document.head.append(j); });
+    return demarrerRelecture();
+  }
   S.poses = S.session.poses;
+  $("led").max = $("led2").max = S.session.n_led - 1;
   $("titre").textContent = `${S.session.objet} · ${S.session.annotateur} · ${S.session.tier}` + (S.session.depuis ? ` · depuis ${S.session.depuis}` : "");
   if (!S.session.depuis) $("calqueRef").style.display = "none";
   dessinerOnglets(); dessinerMateriaux(); choisirOutil("pinceau");
@@ -411,7 +417,7 @@ window.addEventListener("keydown", async ev => {
   if (k.toLowerCase() === "r" && S.session.depuis) { $("voirRef").checked = !$("voirRef").checked; return affichage(); }
   if (k.toLowerCase() === "c") { $("contours").checked = !$("contours").checked; return rendre(); }
   if (k.toLowerCase() === "v") { const v = ["maximum", "minimum", "ecart", "led"]; return changerVue(v[(v.indexOf(S.vue) + 1) % 4]); }
-  if (k === "ArrowRight" || k === "ArrowLeft") { S.led = (S.led + (k === "ArrowRight" ? 1 : 29)) % 30; $("led").value = S.led; return changerVue("led"); }
+  if (k === "ArrowRight" || k === "ArrowLeft") { S.led = (S.led + (k === "ArrowRight" ? 1 : S.session.n_led - 1)) % S.session.n_led; $("led").value = S.led; return changerVue("led"); }
   if (k === "PageDown") return allerA((S.index + 1) % S.poses.length);
   if (k === "PageUp") return allerA((S.index + S.poses.length - 1) % S.poses.length);
   if (k === "?") return basculerAide();
