@@ -67,7 +67,11 @@ Tout tient dans le dossier de l'annotateur, `verite/annotation/<nom>/` :
 {"id": 16, "nom": "axe_de_charniere", "statut": "incertain", "matiere": null, "raison": "...",
  "reponses": [{"texte": "De l'acier", "matiere": "acier"}], "vues": [{"pose": 0, "led": 0, "note": "..."}]}
 {"nom": "finitions_separees", "fixee_le": "2026-12-26", "par_finition": true}
+{"nom": "plastiques_reunis", "fixee_le": "2026-12-26", "matieres": {"film_plastique": "plastique", "plastique_de_la_coque": "plastique"}}
 ```
+
+Une variante peut séparer les finitions (`par_finition`), renommer des matières (`matieres`) ou des zones (`zones`). Préférer `matieres` :
+la variante reste juste quand la relecture change la matière d'une zone. Une zone incertaine y reste hors de la note.
 
 Dans la vérité publiée, `materiau.png` vaut 255 sur une zone incertaine comme sur un pixel sans maillage. Une carte de plus,
 `zone.png`, fait la différence : elle donne le numéro de la zone incertaine, et 0 sur un pixel sans maillage. **Pourquoi
@@ -208,11 +212,13 @@ pas se servir pour juger une méthode.
 uv run python -m donnees relire sneakers --tier d4
 ```
 
-- 14 matières proposées au lieu de 18. 30 zones, dont 13 incertaines qui font 9 % de la surface, 49 paires et 19 questions. Une zone sûre sur
+- 14 matières proposées au lieu de 18. 31 zones, dont 14 incertaines qui font 9 % de la surface, 49 paires et 20 questions. Une zone sûre sur
   trois environ garde une question : sa limite est sûre, sa matière est à confirmer.
 - Trois annotateurs indépendants (des agents) ont dessiné les pièces dans 9 ou 10 poses. Deux dessins coïncident sur 93 % de ce qu'ils couvrent
   tous les deux. Les limites se calent ensuite sur les ruptures de couleur et de relief.
-- Quatre autres agents ont cherché les erreurs, dans les limites, les matières, les textes et le code. Cinq zones dites sûres sont
+- Quatre agents neufs ont cherché les erreurs, dans les limites, les matières, les textes et le code, puis trois autres sur la version
+  corrigée. Exemple trouvé au second passage : la coque se prolonge en une fine languette sous la mousse, que tous avaient prise pour de la
+  mousse. Chaque remarque a été revue sur les photos avant d'être suivie. Cinq zones dites sûres sont
   devenues incertaines (pièces moulées, rayures, logo de la semelle, blocs jaunes, daim de la languette). Ce que personne n'avait dessiné a été
   regardé à part, et mis hors de la note quand on n'y voit rien.
 - Trois mesures aident là où l'œil hésite : la hauteur de la marche au bord de chaque pièce (`contours.marche`), le relief fin

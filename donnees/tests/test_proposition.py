@@ -29,6 +29,8 @@ def test_ecrire_tout_ou_rien(surface):
     base, ecrits = proposition.ecrire(JEU, OBJET, "auto", LEGENDE, faces, [], "# fiche\n")
     assert set(ecrits) == {"zone_faces.npy", "materiau_faces.npy", "materiaux.json", "paires.json", "fiche.md"}
     assert proposition.ecrire(JEU, OBJET, "auto", LEGENDE, faces, [], "# fiche\n")[1] == []
+    with pytest.raises(ValueError, match="jamais remplis"):
+        proposition.ecrire(JEU, OBJET, "auto", LEGENDE, faces, [{"id": 1, "raison": "dépasse de @H:a/b@"}], "# fiche\n")
     r = relecture.Relecture(JEU, OBJET, "d8", "auto", "moi")
     r.peindre(0, LEGENDE["zones"][0]["id"], np.ones(surface.carte(0).shape, bool))
     autre = faces.copy()
@@ -86,7 +88,10 @@ def test_textes_coherents(module):
     """Paires et variantes citent des zones qui existent, et chaque matière proposée est dans la légende."""
     zones_connues, materiaux = {z["nom"] for z in module.ZONES}, {m["nom"] for m in module.MATERIAUX}
     assert {bout[0] for p in module.PAIRES for bout in p[:2]} <= zones_connues
-    assert {n for v in getattr(module, "VARIANTES", []) for n in v.get("zones", {})} <= zones_connues
+    variantes = getattr(module, "VARIANTES", [])
+    assert {n for v in variantes for n in v.get("zones", {})} <= zones_connues
+    proposees = {r["matiere"] for z in module.ZONES for r in z.get("reponses", []) if isinstance(r, dict)}
+    assert {n for v in variantes for n in v.get("matieres", {})} <= materiaux | proposees
     assert {z["matiere"] for z in module.ZONES if z["statut"] == "sur"} <= materiaux
     ordres = [z["ordre"] for z in module.ZONES if "ordre" in z]
     assert len(ordres) == len(set(ordres))
