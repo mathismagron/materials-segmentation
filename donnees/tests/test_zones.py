@@ -71,6 +71,20 @@ def test_variante_qui_nomme_une_zone():
     assert zones.attendu({**paire, "b": {"zone": 1}, "reponse": "differente"}, legende, "bandeau_a_part") is False
 
 
+def test_variante_qui_renomme_une_matiere():
+    """La variante suit la matière d'une zone, même si la relecture l'a changée, et ne touche pas aux zones incertaines."""
+    legende = copy.deepcopy(LEGENDE)
+    legende["variantes"].append({"nom": "tout_rouge", "matieres": {"bleu": "rouge"}})
+    assert zones.table(zones.verifier(legende), "tout_rouge")[0][[1, 2, 3, 4]].tolist() == [1, 1, 1, 255]
+    paire = {"reponse": "differente", "a": {"zone": 1}, "b": {"zone": 2}}
+    assert zones.attendu(paire, legende) is False and zones.attendu(paire, legende, "tout_rouge") is True
+    legende["zones"][3].update(statut="sur", matiere="bleu")
+    assert zones.table(legende, "tout_rouge")[0][4] == 1
+    legende["variantes"][-1]["matieres"] = {"mauve": "rouge"}
+    with pytest.raises(ValueError, match="matières inconnues"):
+        zones.verifier(legende)
+
+
 def test_finaliser_et_noter(tmp_path, monkeypatch):
     monkeypatch.setenv("MATERIALS_SEG_DATA", str(tmp_path))
     obj = fabriquer(tmp_path)

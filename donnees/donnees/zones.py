@@ -20,7 +20,10 @@ Une variante admise est une autre lecture de l'objet, fixée avant toute note, q
     {"nom": "finitions_separees", "description": "...", "fixee_le": "2026-12-26", "par_finition": true}
     {"nom": "bouton_a_part", "description": "...", "fixee_le": "2026-12-26", "zones": {"bouton": "plastique_du_bouton"}}
 
-La première donne son propre groupe à chaque finition d'une matière. La seconde nomme les zones qui changent de groupe.
+    {"nom": "plastiques_reunis", "fixee_le": "2026-12-26", "matieres": {"film": "plastique", "coque": "plastique"}}
+
+La première donne son propre groupe à chaque finition d'une matière. La seconde nomme les zones qui changent de groupe. La
+troisième renomme des matières, donc elle reste juste quand la relecture change la matière d'une zone. À préférer.
 
 Les paires de points sont dans `paires.json`, avec le numéro de la zone de chaque point. Format et règles :
 `docs/annotation.md`.
@@ -65,14 +68,19 @@ def verifier(legende):
         inconnues = set(v.get("zones", {})) - set(noms_zones)
         if inconnues:
             raise ValueError(f"variante {v['nom']} : zones inconnues {sorted(inconnues)}")
+        # Une matière peut n'exister que dans une réponse proposée : elle servira si le relecteur la choisit.
+        possibles = {r["matiere"] if isinstance(r, dict) else r for z in zones for r in z.get("reponses") or []} | set(noms)
+        inconnues = set(v.get("matieres", {})) - possibles
+        if inconnues:
+            raise ValueError(f"variante {v['nom']} : matières inconnues {sorted(inconnues)}")
     return legende
 
 
 def table(legende, variante=None):
     """Étiquette de chaque numéro de zone (256 cases) et nom de chaque étiquette. 255 pour ce qui sort de la note.
 
-    Sans `variante`, c'est la lecture principale. Une variante donne un autre groupe aux zones qu'elle cite. Les autres
-    zones gardent la lecture principale, une zone incertaine non citée reste donc hors de la note.
+    Sans `variante`, c'est la lecture principale. Une variante donne un autre groupe aux zones ou aux matières qu'elle cite.
+    Les autres gardent la lecture principale, une zone incertaine non citée reste donc hors de la note.
     """
     noms = [m["nom"] for m in legende["materiaux"]]
     etiquettes = np.full(256, HORS_NOTE, np.uint8)
@@ -81,6 +89,7 @@ def table(legende, variante=None):
         choix = next(v for v in legende.get("variantes", []) if v["nom"] == variante)
     for z in legende.get("zones", []):
         nom = z["matiere"] if z["statut"] == "sur" else None
+        nom = choix.get("matieres", {}).get(nom, nom)
         if nom and z.get("finition") and choix.get("par_finition"):
             nom = f"{nom}_{z['finition']}"
         nom = choix.get("zones", {}).get(z["nom"], nom)
@@ -121,15 +130,17 @@ def attendu(paire, legende=None, variante=None):
 
     Deux finitions d'une même matière sont à réunir dans la lecture principale. Dans une variante, elles sont à séparer
     si la variante met les zones des deux points dans deux groupes, et à réunir sinon. De même, quand la variante cite la
-    zone d'un des points, ce sont ses groupes qui décident.
+    zone d'un des points, ou sa matière, ce sont ses groupes qui décident.
     """
     reponse = paire["reponse"]
     if reponse not in ("meme", "meme_finition_differente", "differente"):
         return None
     if variante is not None:
         numeros = [paire[c].get("zone", 0) for c in "ab"]
-        citees = next(v for v in legende["variantes"] if v["nom"] == variante).get("zones", {})
-        if reponse == "meme_finition_differente" or {z["nom"] for z in legende["zones"] if z["id"] in numeros} & set(citees):
+        choix = next(v for v in legende["variantes"] if v["nom"] == variante)
+        citee = any(z["nom"] in choix.get("zones", {}) or (z["statut"] == "sur" and z["matiere"] in choix.get("matieres", {}))
+                    for z in legende["zones"] if z["id"] in numeros)
+        if citee or reponse == "meme_finition_differente":
             groupes = [int(g) for g in table(legende, variante)[0][numeros]]
             if HORS_NOTE not in groupes:
                 return groupes[0] == groupes[1]

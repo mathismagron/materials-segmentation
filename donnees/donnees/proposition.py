@@ -160,6 +160,9 @@ def relectures(jeu, objet, nom):
 def ecrire(jeu, objet, nom, legende, faces, liste_paires, fiche):
     """Écrit la proposition entière, ou rien. Refuse de changer une proposition dont la relecture a commencé."""
     legende = zones.verifier(legende)
+    oubliees = sorted(set(CITATION.findall(json.dumps([legende, liste_paires], ensure_ascii=False) + fiche)))
+    if oubliees:
+        raise ValueError(f"chiffres cités mais jamais remplis : {oubliees}")
 
     def npy(tableau):
         tampon = io.BytesIO()
