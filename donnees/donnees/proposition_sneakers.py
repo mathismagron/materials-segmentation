@@ -3,7 +3,7 @@
 Trois agents ont dessiné les pièces de la chaussure à l'aveugle (`dessins/sneakers.json`). Là où ils sont unanimes, on garde le cœur
 de chaque pièce. Les limites se calent ensuite sur les ruptures de couleur et de relief de la surface (`contours.py`). Quelques règles de
 couleur séparent ce qu'un dessin ne peut pas suivre (logos, films noirs, maille entre les lacets), et quelques retouches corrigent le
-reste. Aucun réseau. Quelle pièce est faite de quelle matière est décidé ici, avec les raisons dans la légende et dans la fiche.
+reste. Enfin, chaque limite est recalée au milieu de la transition vue sur les photos, puis lissée (`frontieres.py`). Aucun réseau. Quelle pièce est faite de quelle matière est décidé ici, avec les raisons dans la légende et dans la fiche.
 """
 
 import json
@@ -11,7 +11,7 @@ from importlib.resources import files
 
 import numpy as np
 
-from . import cellules, contours, photometrie, proposition, relief, zones
+from . import cellules, contours, frontieres, photometrie, proposition, relief
 from .proposition import vue
 
 JEU, OBJET, TIER, NOM = "martine", "sneakers", "d4", "claude"
@@ -23,7 +23,7 @@ PIECES = {
     "gomme_jaune": 0.6, "daim_oeillet": 1.0, "daim_talon": 1.0, "daim_languette": 1.0, "logo_flanc": 0.25, "logo_languette": 0.25,
     "logo_renfort": 0.2, "maille_languette": 1.0, "doublure_languette": 1.0, "col": 1.0, "semelle_int": 1.0, "lacets": 0.8,
     "bande_verte": 0.5, "etiquette_noire": 0.8, "etiquette_blanche": 1.0, "etiquette_taille": 1.0, "bord_creme": 1.0, "recoins": 1.0,
-    "rayures": 0.2, "logo_semelle": 0.4,
+    "rayures": 0.2, "logo_semelle": 0.4, "translucide_nu": 1.0,
 }
 NOMS = list(PIECES)
 P = {n: i + 1 for i, n in enumerate(NOMS)}
@@ -171,7 +171,27 @@ RETOUCHES_FINALES = [
 ]
 # Une surface que personne n'a dessinée, à plus de 3 mm de tout cœur, n'est gardée que dans ces pièces, regardées une à une sur les photos
 VERIFIEES = ("tige_blanche", "semelle_int", "col", "film", "crochet", "bande_verte", "maille_languette")
-REGLES = ("logo_flanc", "logo_languette", "logo_renfort", "lettres_nano", "rayures", "logo_semelle", "bord_creme", "recoins")  # pièces sans dessin
+REGLES = ("logo_flanc", "logo_languette", "logo_renfort", "lettres_nano", "rayures", "logo_semelle", "bord_creme", "recoins", "translucide_nu")  # pièces sans dessin
+
+
+# Endroits où les relecteurs des limites se contredisent, tranchés sur les photos : pose, pixel, rayon en pixels, pièce. Ailleurs, un
+# désaccord reste incertain.
+DESACCORDS = [
+    (59, 224, 266, 60, "lacets"), (60, 423, 118, 45, "lacets"), (76, 509, 336, 45, "lacets"), (17, 180, 273, 30, "daim_oeillet"),
+    (83, 676, 238, 35, "lacets"), (26, 295, 410, 30, "lacets"), (68, 117, 242, 25, "lacets"), (24, 463, 431, 30, "daim_oeillet"),
+    (28, 640, 181, 25, "daim_oeillet"), (68, 428, 572, 25, "film"),
+]
+# Fente entre deux lacets : maille vue en pose 8, lacet blanc en pose 60. On ne sait pas.
+FENTES = [
+    {"pose": 60, "contour": [(420, 236), (428, 236), (457, 200), (453, 195), (445, 197)], "vers": "recoins", "depuis": ["maille_languette"]},
+    # Le plastique translucide et brillant se voit aussi le long du crochet, et dans deux manques du blanc sur le renfort.
+    {"pose": 38, "contour": [(846, 349), (858, 352), (852, 360), (846, 372), (846, 385), (856, 397), (880, 412), (902, 427), (912, 436), (908, 441),
+                             (898, 434), (878, 424), (856, 410), (838, 394), (828, 376), (832, 360)], "vers": "translucide_nu", "depuis": ["film"]},
+    {"pose": 38, "contour": [(447, 353), (446, 340), (450, 328), (456, 318), (464, 316), (463, 322), (456, 332), (453, 342), (453, 353)],
+     "vers": "translucide_nu", "depuis": ["film"]},
+    {"pose": 38, "contour": [(422, 362), (470, 362), (474, 384), (450, 380), (424, 378)], "vers": "translucide_nu", "depuis": ["film"]},
+]
+ANCRE = 5.0  # ce que coûte à la seconde passe de défaire une correction (une preuve de couleur franche vaut 12)
 
 
 def _moyenne(voisins, x):
@@ -291,6 +311,38 @@ def demeler(surface, piece, m, poses, graines):
     return piece
 
 
+def _vues(surface, k, memoire):
+    if k not in memoire:
+        ids, v, u = surface.visibles(k)
+        memoire[k] = ids.astype(np.int32), v.astype(np.int16), u.astype(np.int16), surface.obj.masque(k)[surface.zone(k)]
+    return memoire[k]
+
+
+def appliquer(surface, piece, corrections, memoire):
+    """Applique des corrections de limites (`dessins/sneakers_limites.json`) dans l'ordre, sur une copie."""
+    piece = piece.copy()
+    for c in corrections:
+        ids, v, u, masque = _vues(surface, c["pose"], memoire)
+        ici = ids[contours.carte(masque, [{"zone": "x", "points": c["contour"]}], ["x"])[v, u] > 0]
+        piece[ici[np.isin(piece[ici], [P[x] for x in c["depuis"]])]] = P[c["vers"]]
+    return piece
+
+
+def reunir(surface, piece, relectures, memoire):
+    """Réunit les corrections de plusieurs relecteurs. Là où deux se contredisent, `DESACCORDS` tranche, sinon c'est un recoin."""
+    avis = np.stack([appliquer(surface, piece, liste, memoire) for liste in relectures.values()])
+    change = avis != piece
+    haut, bas = np.where(change, avis, 0).max(0), np.where(change, avis, 255).min(0)
+    sortie = np.where(change.any(0), haut, piece).astype(piece.dtype)
+    desaccord = change.any(0) & (haut != bas)
+    sortie[desaccord] = P["recoins"]
+    for k, colonne, ligne, rayon, nom in DESACCORDS:
+        ids, v, u, _ = _vues(surface, k, memoire)
+        ici = ids[(np.hypot(u - float(colonne), v - float(ligne)) < rayon) & desaccord[ids]]
+        sortie[ici] = P[nom]
+    return sortie
+
+
 def retoucher(surface, piece, poses, retouches):
     """Corrections à la main, dans l'ordre. Avec `True` en fin de retouche, ce que les dessins donnent d'accord ne change pas."""
     accord = contours.unanimes(poses)
@@ -336,7 +388,7 @@ MOUSSE, GOMME, NOIR, DAIM = "mousse", "caoutchouc", "film_noir", "daim_synthetiq
 AJOUREE, DOUBLURE, SEMELLE, LACET, RUBAN = "maille_ajouree", "maille_de_doublure", "tissu_de_semelle", "lacet", "ruban_d_etiquette"
 ENCRE = "encre_brillante"
 R_ENCRE = {"texte": "Une encre brillante, matière à part", "matiere": ENCRE}
-MOULE, MICROFIBRE = "plastique_moule", "microfibre_mate"
+MICROFIBRE = "microfibre_mate"
 # Chaque zone réunit des pièces du dessin.
 ZONES = [
     {"nom": "pointe", "pieces": ["tige_blanche"], "matiere": TIGE,
@@ -346,7 +398,7 @@ ZONES = [
      "question": "Les panneaux jaunes, autour des grands logos noirs, sont-ils le même tissu que la pointe blanche ?",
      "raison": "La même maille passe du jaune au blanc, fil par fil, sans couture. Seules la couleur et la taille des mailles changent. Les trois "
                "annotateurs répondent oui.",
-     "indices": "aucune marche au passage du blanc au jaune (@H:tige_blanche/tige_jaune@). Le jaune paraît plus brillant (@S:tige_jaune@ contre "
+     "indices": "presque aucune marche au passage du blanc au jaune (@H:tige_blanche/tige_jaune@). Le jaune paraît plus brillant (@S:tige_jaune@ contre "
                 "@S:tige_blanche@), mais ce surplus est jaune lui aussi : ce n'est pas un reflet",
      "reponses": [{"texte": "Oui, le même tissu", "matiere": TIGE}, {"texte": "Non, un autre tissu", "matiere": "tissu_jaune"}],
      "vues": [vue(0, "le passage du jaune au blanc", vue="mediane", cadre=(740, 450, 960, 620)),
@@ -374,7 +426,7 @@ ZONES = [
     {"nom": "film_du_flanc", "titre": "film plastique du flanc", "pieces": ["film"], "matiere": FILM,
      "raison": "La couche translucide et satinée collée sur les deux flancs. On voit au travers le jaune, le vert et la trame du dessous : la couleur "
                "change, pas la matière."},
-    {"nom": "bande_vert_pale", "titre": "bande vert pâle devant les lacets", "pieces": ["vert_pale"], "matiere": FILM, "ordre": 4,
+    {"nom": "bande_vert_pale", "titre": "bande vert pâle devant les lacets", "pieces": ["vert_pale"], "matiere": FILM, "ordre": 6,
      "question": "La bande vert pâle, devant les lacets, est-elle le même film que celui du flanc ?",
      "raison": "Lisse et translucide elle aussi, avec la trame du tissu visible dessous. Une pièce séparée, un peu plus brillante et un peu plus "
                "épaisse. Les trois annotateurs penchent pour le même film.",
@@ -382,32 +434,18 @@ ZONES = [
                 "@H:tige_blanche/vert_pale@, contre @H:bande_jaune/film@ pour le film sur la bande jaune",
      "reponses": [{"texte": "Oui, le même film", "matiere": FILM}, {"texte": "Non, une autre matière", "matiere": "film_vert"}],
      "vues": [vue(19, "devant les lacets", vue="mediane"), vue(19, "ses reflets", vue="ecart"), vue(28, "de côté", vue="mediane")]},
-    {"nom": "pieces_moulees", "titre": "pièces blanches moulées", "pieces": ["crochet", "renfort"], "statut": "incertain", "matiere": FILM,
-     "finition": "moulée", "ordre": 5,
-     "question": "Les pièces blanches en relief (le crochet en V du talon, et le renfort du premier œillet) sont-elles le même plastique que le film ?",
-     "raison": "Côté intérieur, le bras du haut du crochet est translucide, et il est moulé d'un seul tenant avec le bras blanc. Le blanc s'arrête "
-               "sur un bord irrégulier, avec le plastique translucide à côté : c'est une couche posée dessus. Reste à savoir si elle est du même "
-               "plastique, blanchi, ou d'une peinture. Deux annotateurs sur trois y voient une autre matière que le film.",
-     "indices": "ce que le plein reflet ajoute : @S:crochet@ sur le crochet, @S:renfort@ sur le renfort, @S:film@ sur le film, @S:coque@ sur la coque du "
-                "talon. Elles dépassent le film de @H:film/crochet@ et @H:film/renfort@",
-     "reponses": [{"texte": "Oui, le même plastique que le film", "matiere": FILM, "finition": "moulée"},
-                  {"texte": "Non, un plastique à part", "matiere": MOULE}, {"texte": "Le même que la coque du talon", "matiere": COQUE},
-                  {"texte": "Une peinture blanche, posée sur le plastique", "matiere": "peinture_blanche"}],
-     "vues": [vue(38, "le crochet : bras du haut translucide, bras du bas blanc", vue="mediane", cadre=(770, 315, 1000, 500)),
-              vue(38, "le renfort : le bord irrégulier du blanc", vue="mediane", cadre=(420, 305, 520, 395)),
-              vue(38, "les reflets du crochet", vue="ecart", cadre=(770, 315, 1000, 500))]},
-    {"nom": "rayures_blanches", "titre": "rayures blanches du film", "pieces": ["rayures"], "statut": "incertain", "matiere": None, "ordre": 6,
+    {"nom": "rayures_blanches", "titre": "rayures blanches du film", "pieces": ["rayures"], "statut": "incertain", "matiere": None, "ordre": 7,
      "question": "Les rayures blanches du film sont-elles une matière à part, ou seulement de la couleur ?",
      "raison": "Elles sont posées sur le film, à peine en relief, et brillent bien plus que lui. D'après la règle, un motif imprimé n'est que de la "
-               "couleur, sauf s'il change le reflet. Ici il le change. Une encre, le film pressé plus lisse, ou le même blanc que les pièces "
-               "moulées.",
-     "indices": "ce que le plein reflet ajoute : @S:rayures@ sur les rayures, @S:film@ sur le film entre elles, @S:crochet@ sur les pièces moulées",
+               "couleur, sauf s'il change le reflet. Ici il le change. Une encre, le film pressé plus lisse, ou le même plastique blanc que "
+               "le crochet et le renfort.",
+     "indices": "ce que le plein reflet ajoute : @S:rayures@ sur les rayures, @S:film@ sur le film entre elles, @S:crochet@ sur le crochet",
      "reponses": [{"texte": "De la couleur : le film dessous", "matiere": FILM}, R_ENCRE,
-                  {"texte": "Le même blanc que les pièces moulées, matière à part", "matiere": MOULE}],
+                  {"texte": "Le plastique blanc du crochet et de la coque", "matiere": COQUE}],
      "vues": [vue(0, "leurs reflets", vue="ecart", cadre=(300, 360, 640, 500)), vue(0, "sans les reflets", vue="mediane", cadre=(300, 360, 640, 500)),
               vue(38, "l'autre flanc", vue="ecart", cadre=(520, 340, 940, 500))]},
     {"nom": "logos_du_flanc", "titre": "logo vert du flanc", "pieces": ["logo_flanc"], "statut": "incertain", "matiere": None,
-     "ordre": 7,
+     "ordre": 8,
      "question": "L'encre verte du logo du flanc est-elle une matière à part, ou seulement de la couleur ?",
      "raison": "Elle brille bien plus que le plastique dessous et dépasse d'un vingtième de millimètre. Un motif imprimé n'est que de la couleur, sauf "
                "s'il change le reflet. Ici il le change.",
@@ -415,15 +453,14 @@ ZONES = [
      "reponses": [{"texte": "De la couleur : le film dessous", "matiere": FILM}, R_ENCRE],
      "vues": [vue(0, "les reflets du logo", vue="ecart", cadre=(510, 340, 670, 460)),
               vue(0, "sans les reflets", vue="mediane", cadre=(510, 340, 670, 460)), vue(80, "sous un autre angle", vue="ecart")]},
-    {"nom": "logo_du_renfort", "titre": "petit logo vert du renfort", "pieces": ["logo_renfort"], "statut": "incertain", "matiere": None, "ordre": 8,
+    {"nom": "logo_du_renfort", "titre": "petit logo vert du renfort", "pieces": ["logo_renfort"], "statut": "incertain", "matiere": None, "ordre": 9,
      "question": "Le petit logo vert, sur le renfort du premier œillet, est-il une matière à part, ou seulement de la couleur ?",
-     "raison": "Sans doute la même encre que sur le flanc, posée ici sur une pièce blanche moulée. La réponse dépend de celles du logo du flanc et des "
-               "pièces moulées.",
+     "raison": "Sans doute la même encre que sur le flanc, posée ici sur le plastique blanc du renfort. La réponse devrait être la même que pour le logo "
+               "du flanc.",
      "indices": "ce que le plein reflet ajoute : @S:logo_renfort@ sur le logo, @S:renfort@ sur le renfort",
-     "reponses": [{"texte": "De la couleur, sur le même plastique que le film", "matiere": FILM},
-                  {"texte": "De la couleur, sur un plastique à part", "matiere": MOULE}, R_ENCRE],
+     "reponses": [{"texte": "De la couleur : le renfort dessous", "matiere": COQUE}, R_ENCRE],
      "vues": [vue(0, "de près", vue="mediane", cadre=(800, 470, 910, 550)), vue(0, "ses reflets", vue="ecart", cadre=(800, 470, 910, 550))]},
-    {"nom": "logo_de_la_languette", "pieces": ["logo_languette"], "statut": "incertain", "matiere": None, "ordre": 10,
+    {"nom": "logo_de_la_languette", "pieces": ["logo_languette"], "statut": "incertain", "matiere": None, "ordre": 11,
      "question": "L'encre verte du logo de la languette est-elle une matière à part, ou seulement de la couleur ?",
      "raison": "Sans doute la même encre que sur le flanc, posée ici sur le daim très mat de la languette. Si c'est de la couleur, le logo prend la "
                "matière que vous avez donnée à ce daim, à la question précédente.",
@@ -432,20 +469,35 @@ ZONES = [
                   {"texte": "De la couleur, sur une autre microfibre", "matiere": MICROFIBRE}, R_ENCRE],
      "vues": [vue(19, "ses reflets", vue="ecart", cadre=(400, 110, 560, 240)), vue(19, "sans les reflets", vue="mediane", cadre=(400, 110, 560, 240))]},
     {"nom": "logo_de_la_semelle", "titre": "logo jaune de la semelle intérieure", "pieces": ["logo_semelle"], "statut": "incertain", "matiere": None,
-     "ordre": 11,
+     "ordre": 12,
      "question": "Le logo jaune, au fond de la chaussure, est-il une matière à part, ou seulement de la couleur ?",
      "raison": "L'encre jaune est fine : on voit encore la trame du tissu noir à travers. Peu de lampes éclairent le fond de la chaussure, donc son "
                "reflet est mal connu. Même question que pour les autres logos.",
      "indices": "relief dans un rayon de 1 mm : @G:logo_semelle@ µm sur le logo, @G:semelle_int@ µm sur le tissu",
      "reponses": [{"texte": "De la couleur : le tissu dessous", "matiere": SEMELLE}, R_ENCRE],
      "vues": [vue(68, "au fond de la chaussure", vue="maximum", cadre=(230, 670, 400, 810)), vue(60, "un autre angle", vue="maximum")]},
-    {"nom": "coque_du_talon", "pieces": ["coque"], "matiere": COQUE, "ordre": 12,
-     "question": "La coque du talon (la pièce rigide avec les lettres NANO) est-elle un autre plastique que le film du flanc ?",
-     "raison": "Une pièce épaisse et rigide, moulée, en TPU d'après Reebok. Elle est satinée, et polie sur son bord du haut. Le reflet ne tranche pas "
-               "avec les pièces blanches moulées. Deux annotateurs la disent différente du film, le troisième ne s'est pas prononcé.",
-     "indices": "ce que le plein reflet ajoute : @S:coque@ sur la coque, @S:renfort@ et @S:crochet@ sur les pièces moulées, @S:film@ sur le film",
+    {"nom": "coque_et_pieces_blanches", "titre": "coque du talon, crochet et renfort", "pieces": ["coque", "crochet", "renfort"], "matiere": COQUE,
+     "ordre": 4,
+     "question": "Ce plastique blanc et rigide (coque du talon, crochet en V, renfort du premier œillet) est-il une autre matière que le film du flanc ?",
+     "raison": "Les trois pièces sont une seule matière : c'est la décision de xelema, le 2026-12-26. Les mesures ne le prouvent "
+               "pas, sans le contredire : le crochet et le renfort ont un reflet plus large que la coque, mais ce sont de petites pièces bombées, ce qui "
+               "étale un reflet. Reste à dire si le film translucide du flanc en est aussi. Il est plus terne.",
+     "indices": "ce que le plein reflet ajoute : @S:coque@ sur la coque, @S:crochet@ sur le crochet, @S:renfort@ sur le renfort, @S:film@ sur le film. Le "
+                "crochet et le renfort dépassent le film de @H:film/crochet@ et @H:film/renfort@",
      "reponses": [{"texte": "Oui, un plastique à part", "matiere": COQUE}, {"texte": "Non, le même que le film", "matiere": FILM}],
-     "vues": [vue(62, "la coque", vue="ecart"), vue(56, "coque, mousse et film", vue="mediane"), vue(0, "de côté", vue="mediane")]},
+     "vues": [vue(62, "la coque, ses reflets", vue="ecart"), vue(0, "les trois pièces et le film", vue="mediane"),
+              vue(38, "le renfort : le translucide se voit dans les manques du blanc", vue="mediane", cadre=(420, 305, 520, 395))]},
+    {"nom": "translucide_sans_blanc", "titre": "plastique translucide, là où le blanc s'arrête", "pieces": ["translucide_nu"], "statut": "incertain",
+     "matiere": None, "ordre": 5,
+     "question": "Côté intérieur, le bras du haut du crochet est translucide, sans blanc. De quel plastique est-il fait ?",
+     "raison": "Il a la même forme en relief que de l'autre côté, moulée d'un seul tenant avec le bras blanc. Mais il brille bien plus que le blanc, et bien "
+               "plus que le film autour. Le même plastique se voit dans les petits manques du blanc, le long du crochet et sur le renfort.",
+     "indices": "ce que le plein reflet ajoute : @S:translucide_nu@ ici, @S:film@ sur le film, @S:crochet@ sur le crochet blanc",
+     "reponses": [{"texte": "Le plastique du crochet, sans son blanc", "matiere": COQUE}, {"texte": "Le film du flanc", "matiere": FILM},
+                  {"texte": "Un plastique translucide à part", "matiere": "plastique_translucide"}],
+     "vues": [vue(38, "ses reflets, à droite du blanc", vue="ecart", cadre=(790, 310, 950, 410)),
+              vue(38, "sans les reflets", vue="mediane", cadre=(790, 310, 950, 410)),
+              vue(0, "le même bras, blanc, de l'autre côté", vue="mediane", cadre=(380, 270, 540, 370))]},
     {"nom": "lettres_nano", "titre": "lettres NANO de la coque", "pieces": ["lettres_nano"], "statut": "incertain", "matiere": COQUE, "ordre": 13,
      "question": "La peinture noire des lettres NANO est-elle une matière à part, ou seulement de la couleur ?",
      "raison": "Une peinture au fond de lettres moulées dans la coque. Elle est usée par endroits et montre le blanc de la coque. Trop fine pour "
@@ -470,7 +522,7 @@ ZONES = [
     {"nom": "daim", "titre": "daim du talon et des œillets", "pieces": ["daim_oeillet", "daim_talon"], "matiere": DAIM,
      "raison": "Une microfibre duveteuse, sans aucun fil visible : l'arrière du talon et le tour des œillets du haut. Le trait bleu et les salissures "
                "ne changent pas la matière."},
-    {"nom": "daim_de_la_languette", "pieces": ["daim_languette"], "statut": "incertain", "matiere": DAIM, "ordre": 9,
+    {"nom": "daim_de_la_languette", "pieces": ["daim_languette"], "statut": "incertain", "matiere": DAIM, "ordre": 10,
      "question": "Le milieu de la languette et ses passants de lacet sont-ils le même daim que le talon ?",
      "raison": "Pour : le même blanc, le même relief duveteux sans fil, et l'avis des trois annotateurs. Contre : il brille trois à quatre fois moins "
                "en moyenne, avec de grands écarts d'un endroit à l'autre. De l'usure, la courbure, ou une autre microfibre.",
@@ -538,24 +590,21 @@ ZONES = [
 PIECES_DE = {z["nom"]: z.pop("pieces") for z in ZONES}
 NUMERO = proposition.numeroter(ZONES)
 VARIANTES = [
-    {"nom": zones.FINITIONS_SEPAREES, "fixee_le": DATE, "par_finition": True,
-     "description": "Les pièces blanches moulées comptent à part du film, si la relecture dit que c'est le même plastique. C'est la règle du groupe "
-                    "pour toute finition. Sans cela, cette variante est la lecture principale."},
     {"nom": "talon_et_pointe", "fixee_le": DATE, "matieres": {TALON: TIGE},
      "description": "Le tissu du talon et celui de la pointe ne font qu'un, tissé autrement : l'endroit où ils se rejoignent est caché."},
     {"nom": "tissus_reunis", "fixee_le": DATE,
      "matieres": dict.fromkeys((TIGE, TALON, BANDE, AJOUREE, DOUBLURE, SEMELLE, LACET, "tissu_jaune", "maille_jaune"), "tissu"),
      "description": "Tout ce qui est tricoté ou tissé, lacets compris, ne fait qu'une matière. La bande jaune y est comptée comme un tissu, ce qui est "
                     "supposé. Le daim, sans fil, et les étiquettes restent à part. C'est l'autre lecture possible de la consigne sur les tissus."},
-    {"nom": "plastiques_reunis", "fixee_le": DATE, "matieres": dict.fromkeys((FILM, COQUE, MOULE), "plastique"),
-     "description": "Le film, les pièces moulées et la coque du talon ne font qu'un plastique : les images ne l'excluent pas."},
+    {"nom": "plastiques_reunis", "fixee_le": DATE, "matieres": dict.fromkeys((FILM, COQUE), "plastique"),
+     "description": "Le film et le plastique blanc de la coque, du crochet et du renfort ne font qu'un : les images ne l'excluent pas."},
 ]
 MATERIAUX = [
     {"nom": TIGE, "couleur": [250, 120, 110], "description": "tissu tricoté de l'avant et des panneaux jaunes (Flexweave d'après Reebok)"},
     {"nom": TALON, "couleur": [70, 200, 235], "description": "tissu à petite maille du talon"},
     {"nom": BANDE, "couleur": [200, 215, 0], "description": "bande jaune vif à fines stries, sans reflet"},
     {"nom": FILM, "couleur": [120, 230, 90], "description": "film translucide des flancs et bande vert pâle"},
-    {"nom": COQUE, "couleur": [225, 60, 220], "description": "plastique rigide de la coque du talon (TPU d'après Reebok)"},
+    {"nom": COQUE, "couleur": [225, 60, 220], "description": "plastique blanc et rigide : coque du talon (TPU d'après Reebok), crochet et renfort"},
     {"nom": MOUSSE, "couleur": [120, 160, 255], "description": "mousse blanche de la semelle"},
     {"nom": GOMME, "couleur": [190, 30, 50], "description": "caoutchouc vert de la semelle, à points clairs"},
     {"nom": NOIR, "couleur": [130, 60, 230], "description": "film noir satiné des bandes et des logos"},
@@ -580,15 +629,15 @@ PAIRES = [
     (("bande_jaune", 62, 560, 610), ("doublure_de_la_languette", 62, 400, 110), "differente", "moyenne", "Le même jaune vif, mais de fines stries d'un côté et des creux en nid d'abeille de l'autre."),
     (("film_du_flanc", 0, 575, 365), ("film_du_flanc", 0, 690, 405), "meme", "sure", "Partie jaune et partie crème du même film : la couleur est dessous."),
     (("film_du_flanc", 0, 575, 365), ("bande_jaune", 0, 160, 392), "differente", "sure", "Jaune sous un film satiné, et bande jaune mate."),
-    (("film_du_flanc", 0, 690, 405), ("pieces_moulees", 0, 830, 505), "ne_sait_pas", "sure", "Le film et le renfort blanc : un seul plastique blanchi, ou deux."),
-    (("pieces_moulees", 0, 504, 327), ("pieces_moulees", 0, 830, 505), "meme", "moyenne", "Le crochet et le renfort du premier œillet : même blanc, même relief, même reflet."),
-    (("pieces_moulees", 38, 884, 348), ("pieces_moulees", 38, 822, 372), "ne_sait_pas", "sure", "Une seule pièce moulée, mais le bras blanc porte une couche blanche que l'autre n'a pas : de la couleur, ou une matière."),
-    (("pieces_moulees", 38, 884, 348), ("film_du_flanc", 38, 557, 335), "ne_sait_pas", "sure", "Le bras translucide du crochet et le film : deux plastiques translucides, le même ou deux."),
+    (("film_du_flanc", 0, 690, 405), ("coque_et_pieces_blanches", 0, 830, 505), "differente", "moyenne", "Le film translucide et le renfort blanc : le renfort brille plus."),
+    (("coque_et_pieces_blanches", 0, 504, 327), ("coque_et_pieces_blanches", 0, 830, 505), "meme", "sure", "Le crochet et le renfort du premier œillet : même blanc en relief, même reflet large."),
+    (("translucide_sans_blanc", 38, 884, 348), ("coque_et_pieces_blanches", 38, 822, 372), "ne_sait_pas", "sure", "Les deux bras du même crochet, moulés d'un seul tenant, mais l'un est blanc et satiné, l'autre translucide et brillant."),
+    (("translucide_sans_blanc", 38, 884, 348), ("film_du_flanc", 38, 557, 335), "ne_sait_pas", "sure", "Le bras translucide du crochet et le film : deux plastiques translucides, mais le bras brille bien plus."),
     (("bande_vert_pale", 19, 320, 685), ("film_du_flanc", 0, 690, 405), "meme", "moyenne", "Deux films lisses et translucides. Le vert dépasse un peu plus (@H:tige_blanche/vert_pale@ contre @H:bande_jaune/film@)."),
     (("bande_vert_pale", 19, 320, 685), ("pointe", 19, 330, 735), "differente", "sure", "Le film vert pâle et le tissu qu'il recouvre."),
-    (("coque_du_talon", 0, 199, 438), ("pieces_moulees", 0, 504, 327), "ne_sait_pas", "sure", "Coque et crochet : deux plastiques blancs très proches, le même ou deux."),
-    (("coque_du_talon", 0, 199, 438), ("semelle_blanche", 0, 110, 520), "differente", "sure", "Deux blancs lisses : plastique satiné et mousse rosée."),
-    (("coque_du_talon", 62, 700, 560), ("semelle_blanche", 62, 600, 700), "differente", "sure", "Coque et mousse, côte à côte à l'arrière."),
+    (("coque_et_pieces_blanches", 0, 199, 438), ("coque_et_pieces_blanches", 0, 504, 327), "meme", "sure", "Coque et crochet : un seul plastique blanc, d'après xelema."),
+    (("coque_et_pieces_blanches", 0, 199, 438), ("semelle_blanche", 0, 110, 520), "differente", "sure", "Deux blancs lisses : plastique satiné et mousse rosée."),
+    (("coque_et_pieces_blanches", 62, 700, 560), ("semelle_blanche", 62, 600, 700), "differente", "sure", "Coque et mousse, côte à côte à l'arrière."),
     (("semelle_blanche", 0, 110, 520), ("semelle_blanche", 0, 900, 720), "meme", "moyenne", "Mousse du talon et mousse de l'avant : même aspect et même mesure, mais deux morceaux séparés à l'œil."),
     (("semelle_blanche", 0, 900, 720), ("pointe", 0, 900, 640), "differente", "sure", "Mousse et tissu, deux blancs voisins."),
     (("semelle_verte", 13, 179, 519), ("semelle_verte", 13, 1090, 749), "meme", "sure", "Le caoutchouc sous la voûte et sur la pointe."),
@@ -617,7 +666,7 @@ PAIRES = [
     (("logos_du_flanc", 0, 626, 431), ("logo_de_la_languette", 19, 442, 189), "ne_sait_pas", "sure", "Le même vert brillant sur du plastique et sur du daim : la même encre, ou deux couleurs sans matière."),
     (("logos_du_flanc", 0, 626, 431), ("film_du_flanc", 0, 575, 365), "ne_sait_pas", "sure", "L'encre brillante compte-t-elle comme une matière, ou comme de la couleur ?"),
     (("rayures_blanches", 0, 546, 432), ("film_du_flanc", 0, 575, 365), "ne_sait_pas", "sure", "Les rayures brillent plus que le film qui les porte : une matière, ou de la couleur ?"),
-    (("lettres_nano", 62, 757, 689), ("coque_du_talon", 62, 700, 560), "ne_sait_pas", "sure", "La peinture noire des lettres et la coque dessous : une matière, ou de la couleur ?"),
+    (("lettres_nano", 62, 757, 689), ("coque_et_pieces_blanches", 62, 700, 560), "ne_sait_pas", "sure", "La peinture noire des lettres et la coque dessous : une matière, ou de la couleur ?"),
     (("bords_creme", 38, 455, 303), ("film_du_flanc", 0, 690, 405), "ne_sait_pas", "sure", "Le petit bord crème : le même plastique, ou une autre couche."),
 ]
 FICHE = """# Fiche d'annotation : sneakers (MARTINE)
@@ -639,11 +688,11 @@ Deux mesures reviennent partout :
 
 | Matière | Où | Ce qui le montre |
 |---|---|---|
-| tissu de la tige | pointe blanche et panneaux jaunes | vu : la même maille change de couleur, sans couture. Mesuré : aucune marche (@H:tige_blanche/tige_jaune@) |
+| tissu de la tige | pointe blanche et panneaux jaunes | vu : la même maille change de couleur, sans couture. Mesuré : presque aucune marche (@H:tige_blanche/tige_jaune@) |
 | tissu du talon | les deux côtés du talon | vu : petite maille plate. Mesuré : relief de @G:tissu_talon@ µm, contre @G:tige_blanche@ à la pointe |
 | bande jaune | bas du talon et sous le crochet | vu : fines stries, bord net. Mesuré : dépasse le tissu de @H:tissu_talon/bande_jaune@, aucun reflet |
-| film plastique | flancs et bande vert pâle | vu : translucide. Mesuré : dépasse la bande jaune de @H:bande_jaune/film@, les panneaux jaunes de @H:tige_jaune/film@ et le tissu du talon de @H:tissu_talon/film@ |
-| plastique de la coque | tour du talon, et une fine languette sous la mousse de l'avant | vu : pièce rigide, satinée, polie sur son bord du haut. Mesuré : reflet @S:coque@ |
+| film plastique | flancs et bande vert pâle | vu : translucide. Mesuré : reflet faible (@S:film@), dépasse la bande jaune de @H:bande_jaune/film@. Presque aucune marche avec les panneaux jaunes et le tissu du talon (@H:tige_jaune/film@ et @H:tissu_talon/film@) |
+| plastique blanc rigide | coque du talon et sa fine languette sous la mousse de l'avant, crochet, renfort du premier œillet | décidé par xelema : une seule matière. Mesuré : reflet @S:coque@ sur la coque, @S:crochet@ et @S:renfort@ sur le crochet et le renfort, où il est plus large. Cela ne prouve rien, car ces deux pièces sont petites et bombées |
 | mousse | semelle blanche | vu : blanc rosé, petits plis. Mesuré : reflet faible (@S:mousse@) |
 | caoutchouc | semelle verte | vu : points clairs dans la masse. Mesuré : reflet fort (@S:gomme_verte@) |
 | film noir | bandes du talon, logos des flancs | vu : même grain de près. Mesuré : reflet @S:noir_talon@ et @S:noir_flanc@. Le relief diffère (@G:noir_talon@ et @G:noir_flanc@ µm), car les grosses côtes du panneau jaune se sentent à travers |
@@ -656,12 +705,13 @@ Deux mesures reviennent partout :
 
 ## Incertain, hors de la note (@INCERTAIN@ % de la surface)
 
-- **Plastiques :** pièces blanches moulées (crochet et renfort), petits bords crème.
+- **Plastiques :** le plastique translucide et brillant là où le blanc s'arrête (bras du crochet côté intérieur, petits manques), et les petits bords crème.
 - **Encres :** rayures blanches du film, logos verts du flanc, du renfort et de la languette, logo jaune de la semelle intérieure, lettres NANO. Matière ou simple
   couleur ?
 - **Textiles :** daim de la languette (en moyenne trois à quatre fois moins brillant que l'autre daim), bandes vertes, étiquette noire, étiquette de taille.
 - **Blocs jaunes de la semelle :** leur place, et un point clair sur celui du talon, les rapprochent du caoutchouc vert. Rien ne le mesure.
-- **Recoins (@RECOINS@ %) :** ce que les photos ne montrent pas, ou si mal que personne n'a pu le dessiner.
+- **Recoins (@RECOINS@ %) :** ce que les photos ne montrent pas, ou si mal que personne n'a pu le dessiner. S'y ajoute un morceau de tissu noir au fond
+  du premier œillet, sans doute la doublure du col, mais on ne les voit pas se rejoindre.
 
 Raisons, réponses possibles et vues de chacune dans `materiaux.json`.
 
@@ -672,21 +722,21 @@ Raisons, réponses possibles et vues de chacune dans `materiaux.json`.
   talon ou la maille de la languette, en plus tendu.
 - **Mousse blanche :** l'avant et le talon sont deux morceaux séparés à l'œil. Même aspect et même mesure, donc une seule matière.
 - **Maille de la languette :** une pièce à part, d'après ses trous et son relief. Son reflet est presque celui de la pointe, il ne prouve rien.
-- **Coque, film et pièces moulées :** peut-être le même plastique. Reebok parle de TPU pour la coque, et ne dit rien du film.
+- **Plastique blanc et film :** deux matières, car le film est translucide et plus terne. Mais le blanc est une couche posée sur un plastique
+  translucide, qu'on voit dans ses manques. Reebok parle de TPU pour la coque, et ne dit rien du film.
 - **Doublures noire et jaune :** même maille d'après le motif. Leur reflet est trop faible pour le prouver.
 - **Le scanner exagère sans doute le grain des surfaces noires et jaune vif.** On ne l'a pas mesuré. Aucune décision entre deux couleurs ne repose
   donc sur ce seul chiffre.
 
 ## Variantes, fixées le 2026-12-26 avant toute note
 
-1. `finitions_separees` : les pièces blanches moulées comptent à part du film. Elle ne change rien tant qu'elles sont incertaines.
-2. `talon_et_pointe` : le tissu du talon et celui de la pointe ne font qu'un.
-3. `tissus_reunis` : tous les tissus et les lacets ne font qu'une matière. La consigne reçue était « une seule matière pour les tissus ». Elle est lue
+1. `talon_et_pointe` : le tissu du talon et celui de la pointe ne font qu'un.
+2. `tissus_reunis` : tous les tissus et les lacets ne font qu'une matière. La consigne reçue était « une seule matière pour les tissus ». Elle est lue
    ici comme la règle écrite dans `PROJET.md` : un même tissu reste une matière quand son tissage change, deux tissus différents en font deux.
    Cette variante donne l'autre lecture.
-4. `plastiques_reunis` : film, pièces moulées et coque ne font qu'un plastique.
+3. `plastiques_reunis` : le film et le plastique blanc ne font qu'un.
 
-Le score principal et ceux des variantes se donnent toujours ensemble.
+Pas de variante `finitions_separees` : aucune matière n'a ici deux finitions. Le score principal et ceux des variantes se donnent toujours ensemble.
 
 ## Pièges vérifiés
 
@@ -704,8 +754,12 @@ Le score principal et ceux des variantes se donnent toujours ensemble.
   (`donnees/contours.py`).
 - Quatre relecteurs neufs, puis trois autres, ont cherché des erreurs dans les limites, les matières, les textes et le code. Leurs remarques ont été
   revues une à une sur les photos. Elles ont déplacé des limites (languette de la coque sous la mousse, dernière rangée de mailles de la pointe,
-  haut du crochet, bord de la semelle intérieure, lacets à l'ombre) et rendu incertaines cinq zones dites sûres : pièces moulées, rayures, logo de la semelle, blocs jaunes, daim de la
-  languette.
+  haut du crochet, bord de la semelle intérieure, lacets à l'ombre) et rendu incertaines quatre zones dites sûres : rayures, logo de la semelle, blocs
+  jaunes, daim de la languette.
+- **Netteté des limites.** Chaque limite est posée au milieu de la transition de couleur vue sur les photos sans reflets, puis lissée
+  (`donnees/frontieres.py`). Six autres relecteurs ont ensuite contrôlé toutes les limites et corrigé 2 % de la surface, surtout entre les lacets. Là
+  où deux se contredisent, l'endroit a été tranché sur les photos ou laissé incertain. Leurs contours sont dans
+  `donnees/dessins/sneakers_limites.json`.
 - Le nom des pièces vient du fabricant et d'un test qui a coupé la chaussure en deux (https://runrepeat.com/reebok-nano-x4,
   https://news.reebok.com/latest-news/reebok-introduces-the-nano-x4-training-shoes/s/1fc3951e-ee04-449f-86fd-2b806b2e19df). Le modèle se lit sur
   la chaussure. Ces pages ne donnent pas la matière de chaque pièce.
@@ -721,10 +775,39 @@ Le score principal et ceux des variantes se donnent toujours ensemble.
 
 1. Tissu du talon et tissu de la pointe : un ou deux ?
 2. Bande jaune vif : une matière à part ?
-3. Film, pièces moulées, coque : un, deux ou trois plastiques ?
+3. Film du flanc et plastique blanc de la coque, du crochet et du renfort : un ou deux plastiques ?
 4. Encres, logos et rayures : une matière quand elles brillent, ou toujours de la couleur ?
 5. « Une seule matière pour les tissus » : la lecture principale, ou la variante `tissus_reunis` ?
 """
+
+
+def limites(surface, piece):
+    """Recale et lisse toutes les limites, en deux passes, avec entre les deux les corrections des relecteurs. Rend la pièce de chaque cellule,
+    les grains de surface qui bordent les limites et la pièce de chacun."""
+    from scipy.spatial import cKDTree
+
+    corrections, memoire = json.loads(files("donnees").joinpath("dessins/sneakers_limites.json").read_text(encoding="utf-8")), {}
+    # Les vraies rayures s'arrêtent avant le crochet : celles qui le touchent sont son bord clair.
+    raie, crochet = np.flatnonzero(piece == P["rayures"]), piece == P["crochet"]
+    proche = np.isfinite(cKDTree(surface.position[crochet]).query(surface.position[raie], distance_upper_bound=0.8, workers=-1)[0])
+    piece = piece.copy()
+    piece[raie[proche]] = P["film"]
+    piece = appliquer(surface, piece, corrections["preliminaires"], memoire)
+    petites = np.array([0.0, *(min(ILOTS.get(x, 1.5), 1.5) for x in NOMS)])
+    ancre = None
+    for passe, portee in enumerate((0.6, 0.35)):
+        grains, fine = frontieres.affiner(surface, piece, muettes=(P["recoins"],), portee=portee, ancre=ancre,
+                                          garder=surface.dossier / f"couleurs_fines_{passe}.npz")
+        fine = frontieres.nettoyer(grains, fine, petites)
+        piece = frontieres.vers_cellules(surface, piece, grains, fine)
+        if passe == 0:
+            avant, piece = piece, reunir(surface, piece, corrections["relectures"], memoire)
+            # Un contour tracé sur une photo peut déborder sur une surface cachée dans cette photo.
+            debord = frontieres.trop_clair(surface, avant, piece, grains.couleur_cellules, grains.poids_cellules)
+            piece[debord] = avant[debord]
+            piece = appliquer(surface, piece, FENTES, memoire)
+            ancre = np.where((piece != avant) & (piece != P["recoins"]), ANCRE, 0)
+    return piece, grains, fine
 
 
 def chiffres(surface, piece, liens):
@@ -760,6 +843,8 @@ def generer(paires=True):
     vers = np.zeros(len(NOMS) + 1, np.uint8)
     for nom, morceaux in PIECES_DE.items():
         vers[[P[m] for m in morceaux]] = NUMERO[nom]
+    piece, grains, fine = limites(surface, piece)
+    faces = vers[frontieres.vers_faces(surface, piece, grains, fine)]
     zone = vers[piece]
     aires = np.bincount(zone, surface.aire, len(ZONES) + 1) / surface.aire.sum()
     valeurs = chiffres(surface, piece, liens)
@@ -778,7 +863,7 @@ def generer(paires=True):
                    "photos d4 et sur le relief du scan, voir fiche.md", "statut": "proposition à relire",
     }
     liste = proposition.remplir(proposition.paires(surface, zone, NUMERO, PAIRES if paires else [], NOM, dans_cadre=True), valeurs)
-    base, changes = proposition.ecrire(JEU, OBJET, NOM, legende, surface.vers_faces(zone), liste, fiche)
+    base, changes = proposition.ecrire(JEU, OBJET, NOM, legende, faces, liste, fiche, limites=(grains, vers[fine]))
     return base, changes, {z["nom"]: round(100 * float(aires[z["id"]]), 2) for z in ZONES}, valeurs
 
 

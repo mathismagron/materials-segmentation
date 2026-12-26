@@ -106,3 +106,29 @@ def test_pieces_de_sneakers():
     assert {n for bloc in re.findall(r"@[SGH]:([^@\s]+)@", textes) for n in bloc.split("/")} <= set(module.NOMS)
     dessins = json.loads(files("donnees").joinpath("dessins/sneakers.json").read_text(encoding="utf-8"))["dessins"]
     assert len(dessins) == 3
+
+
+def test_corrections_de_limites_de_sneakers():
+    """Chaque correction cite des pièces connues, et deux relecteurs qui se contredisent donnent un recoin."""
+    module = proposition_sneakers
+    contenu = json.loads(files("donnees").joinpath("dessins/sneakers_limites.json").read_text(encoding="utf-8"))
+    corrections = [*contenu["preliminaires"], *module.FENTES, *(c for liste in contenu["relectures"].values() for c in liste)]
+    assert {c["vers"] for c in corrections} | {x for c in corrections for x in c["depuis"]} <= set(module.NOMS)
+    assert all(len(c["contour"]) >= 3 for c in corrections)
+    assert {d[4] for d in module.DESACCORDS} <= set(module.NOMS)
+
+
+def test_reunir_les_relecteurs(surface, monkeypatch):
+    module = proposition_sneakers
+    monkeypatch.setattr(module, "DESACCORDS", [])
+    h, w = surface.carte(0).shape
+    tout, gauche = [[-1, -1], [w, -1], [w, h], [-1, h]], [[-1, -1], [w // 2, -1], [w // 2, h], [-1, h]]
+    piece = np.full(len(surface), module.P["film"], np.uint8)
+
+    def correction(contour, vers):
+        return [{"pose": 0, "contour": contour, "vers": vers, "depuis": ["film"]}]
+
+    sortie = module.reunir(surface, piece, {"a": correction(tout, "lacets"), "b": correction(gauche, "mousse")}, {})
+    ids, _, u = surface.visibles(0)
+    assert (sortie[ids[u < w // 2 - 1]] == module.P["recoins"]).all() and (sortie[ids[u > w // 2 + 1]] == module.P["lacets"]).all()
+    assert (sortie[np.setdiff1d(np.arange(len(surface)), ids)] == module.P["film"]).all()

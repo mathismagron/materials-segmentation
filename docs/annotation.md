@@ -61,6 +61,7 @@ Tout tient dans le dossier de l'annotateur, `verite/annotation/<nom>/` :
 | `materiau_faces.npy` | déduit des zones, au format d'avant : le numéro de la matière, 255 hors de la note |
 | `paires.json` | les paires : point 3D, normale, zone et poses qui voient chaque point, réponse, confiance, auteur, raison |
 | `fiche.md` | la fiche |
+| `limites.npz` | facultatif : les limites plus fines que le pixel, pour l'affichage de l'atelier (`frontieres.py`) |
 
 ```
 {"id": 4, "nom": "nervures", "statut": "sur", "matiere": "aluminium", "finition": "polie", "raison": "..."}
@@ -212,20 +213,26 @@ pas se servir pour juger une méthode.
 uv run python -m donnees relire sneakers --tier d4
 ```
 
-- 14 matières proposées au lieu de 18. 31 zones, dont 14 incertaines qui font 9 % de la surface, 49 paires et 20 questions. Une zone sûre sur
+- 14 matières proposées au lieu de 18. 31 zones, dont 14 incertaines qui font 7 % de la surface, 49 paires et 20 questions. Une zone sûre sur
   trois environ garde une question : sa limite est sûre, sa matière est à confirmer.
 - Trois annotateurs indépendants (des agents) ont dessiné les pièces dans 9 ou 10 poses. Deux dessins coïncident sur 93 % de ce qu'ils couvrent
   tous les deux. Les limites se calent ensuite sur les ruptures de couleur et de relief.
+- **Coque du talon, crochet et renfort du premier œillet : une seule matière.** Décision de xelema, le 2026-12-26. Les mesures ne le
+  prouvent pas, sans le contredire. Là où le blanc s'arrête, côté intérieur, le plastique translucide dessous brille bien plus : il a sa propre question.
+- **Limites recalées** le même jour, à la demande de xelema (`frontieres.py`). Chaque limite se pose au milieu de la transition de couleur vue sur les
+  photos, en lumière linéaire, puis se lisse. Avant, elle tombait souvent un pixel trop loin du côté sombre. Six agents ont ensuite contrôlé toutes
+  les limites, et leurs corrections sont dans `donnees/donnees/dessins/sneakers_limites.json`. Écart médian entre
+  la limite et la couleur vue : 0,09 mm, contre 0,26 avant (un pixel fait 0,24 mm). Il est mesuré sur les photos qui ont servi au recalage, donc il
+  dit que le calcul a marché, pas que tout est juste.
 - Quatre agents neufs ont cherché les erreurs, dans les limites, les matières, les textes et le code, puis trois autres sur la version
   corrigée. Exemple trouvé au second passage : la coque se prolonge en une fine languette sous la mousse, que tous avaient prise pour de la
-  mousse. Chaque remarque a été revue sur les photos avant d'être suivie. Cinq zones dites sûres sont
-  devenues incertaines (pièces moulées, rayures, logo de la semelle, blocs jaunes, daim de la languette). Ce que personne n'avait dessiné a été
+  mousse. Chaque remarque a été revue sur les photos avant d'être suivie. Quatre zones dites sûres sont
+  devenues incertaines (rayures, logo de la semelle, blocs jaunes, daim de la languette). Ce que personne n'avait dessiné a été
   regardé à part, et mis hors de la note quand on n'y voit rien.
 - Trois mesures aident là où l'œil hésite : la hauteur de la marche au bord de chaque pièce (`contours.marche`), le relief fin
-  (`relief.py`) et le reflet selon l'angle (`photometrie.py`). Elles ne tranchent pas entre le film, les pièces moulées et la coque.
-- **Quatre variantes fixées avant toute note** : `finitions_separees` (pièces blanches moulées à part du film), `talon_et_pointe` (les deux tissus
-  blancs n'en font qu'un), `tissus_reunis` (tous les tissus ne font qu'une matière) et `plastiques_reunis` (film, pièces moulées et coque
-  ensemble).
+  (`relief.py`) et le reflet selon l'angle (`photometrie.py`). Elles ne disent pas si le film et le plastique blanc sont un seul plastique.
+- **Trois variantes fixées avant toute note** : `talon_et_pointe` (les deux tissus blancs n'en font qu'un), `tissus_reunis` (tous les tissus ne font
+  qu'une matière) et `plastiques_reunis` (film et plastique blanc ensemble).
 - Intérêt pour P1 : c'est l'objet où la couleur aide le moins. Le même tissu y est blanc et jaune, la même maille noire et jaune, et au
   moins sept matières différentes y sont blanches.
 

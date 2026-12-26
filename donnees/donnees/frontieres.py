@@ -39,6 +39,7 @@ class Grains:
     def __init__(self, position, normale, aire, cellule, faces, grain_de_face):
         self.position, self.normale, self.aire, self.cellule = position, normale, aire, cellule
         self.faces, self.grain_de_face = faces, grain_de_face
+        self.couleur_cellules = self.poids_cellules = None  # couleur de toutes les cellules, remplie par `affiner`
 
     def __len__(self):
         return len(self.aire)
@@ -147,12 +148,13 @@ def coeurs_locaux(surface, liens, zone, profondeur=0.55, part=0.6, rayon=1.2):
     return (fond >= np.minimum(profondeur, part * axe)) & ~bord | ((fond >= part * axe) & (axe < 2 * surface.taille)), fond
 
 
-def affiner(surface, zone, muettes=(), portee=0.6, lissage=0.3, raideur=3.0, moyennage=0.7, tours=15, garder=None):
+def affiner(surface, zone, muettes=(), portee=0.6, lissage=0.3, raideur=3.0, moyennage=0.7, tours=15, ancre=None, garder=None):
     """Grains de la bande autour des limites de `zone` (une valeur par cellule) et zone de chacun, limites recalées et lissées.
 
     `muettes` : zones sans couleur propre (surfaces mal vues), dont les limites sont seulement lissées. `portee` : déplacement le plus grand.
     `lissage` : rayon du lissage. `raideur` : poids du lissage face à la couleur.
-    `moyennage` : part de la preuve qui vient des voisins.
+    `moyennage` : part de la preuve qui vient des voisins. `ancre` : pour chaque cellule, ce qu'il en coûte à un de ses grains de changer de
+    zone, là où quelqu'un a vérifié sur la photo.
     """
     zone = np.asarray(zone)
     liens = contours.voisines(surface)
@@ -161,6 +163,7 @@ def affiner(surface, zone, muettes=(), portee=0.6, lissage=0.3, raideur=3.0, moy
     grains = decouper(surface, bande)
     couleur, poids = _couleurs_gardees(surface, grains, garder)
     n = len(grains)
+    grains.couleur_cellules, grains.poids_cellules = couleur[n:], poids[n:]
     traits = np.column_stack([couleur, _relief(surface, grains)])
     traits_cellule, poids_cellule, traits, poids = traits[n:], poids[n:], traits[:n], poids[:n]
     # Candidates : pour chaque grain, les zones présentes à moins de `portee`. Une ligne par couple (grain, zone).
@@ -208,6 +211,8 @@ def affiner(surface, zone, muettes=(), portee=0.6, lissage=0.3, raideur=3.0, moy
         cout[ligne] = (1 - moyennage) * cout[ligne] + moyennage * (voisinage @ somme)[qui[ligne]] / np.maximum((voisinage @ present)[qui[ligne]], 1e-6)
     cout += _posee(hauteur, qui, debuts)
     cout += 0.6 * loin / portee  # sans preuve, la limite ne bouge pas
+    if ancre is not None:
+        cout += np.where(zone[grains.cellule[qui]] == noms[laquelle], 0, np.asarray(ancre, np.float32)[grains.cellule[qui]])
     for _ in range(tours):
         total = cout.copy()
         for c, ligne in enumerate(lignes):
@@ -258,6 +263,26 @@ def _relief(surface, grains, rayon=0.25, voisins=12):
     i[~pris] = 0
     w = np.where(pris, np.exp(-0.5 * (np.where(pris, d, 0) / rayon) ** 2), 0).astype(np.float32)
     return ((fin[i] * w).sum(1) / np.maximum(w.sum(1), 1e-9)).astype(np.float32)
+
+
+def trop_clair(surface, avant, apres, couleur, poids, exces=1.3, ecart=15.0):
+    """Cellules passées de `avant` à `apres` alors que les photos s'y opposent : leur couleur est celle de l'ancienne zone, et bien plus claire
+    que la nouvelle. Le contraire ne prouve rien : une ombre assombrit une surface, rien ne l'éclaircit."""
+    coeur = coeurs_locaux(surface, contours.voisines(surface), avant)[0] & (avant == apres) & (poids > 0.3)
+    change = np.flatnonzero((avant != apres) & (poids > 0.3))
+    distance, clarte = np.full((2, len(change)), np.nan), np.full(len(change), np.inf)
+    for c, zone in enumerate((avant[change], apres[change])):
+        for nom in np.unique(zone):
+            ici, source = np.flatnonzero(zone == nom), np.flatnonzero(coeur & (avant == nom))
+            if len(source) < 12:
+                continue
+            m, v = _voisinage_moyen(surface.position[source], couleur[source], surface.position[change[ici]], voisins=60, rayon=8.0)
+            distance[c, ici] = ((couleur[change[ici]] - m) ** 2 / (v + 0.04**2)).sum(1)
+            if c:
+                clarte[ici] = m.mean(1)
+    refus = np.zeros(len(surface), bool)
+    refus[change] = (distance[1] - distance[0] > ecart) & (couleur[change].mean(1) > exces * np.nan_to_num(clarte, nan=np.inf) + 0.02)
+    return refus
 
 
 def nettoyer(grains, zone, minimum=1.0):

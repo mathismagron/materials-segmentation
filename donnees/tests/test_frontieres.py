@@ -88,3 +88,25 @@ def test_flanc_d_une_piece_posee():
     assert (cout.argmin(1) == [0, 1, 1]).all()
     # Deux films presque au même niveau : la hauteur ne dit rien.
     assert (frontieres._posee(np.stack([h, h - 0.3], 1).ravel().astype(np.float32), qui, debuts) == 0).all()
+
+
+def test_correction_ancree_et_debord_refuse(tmp_path, monkeypatch):
+    """Une correction vérifiée coûte cher à défaire. Mais un débord sur une surface claire, donné à une pièce sombre, est refusé."""
+    s = plaque(tmp_path, monkeypatch, lambda x, y: y > 20)
+    y = s.position[:, 1]
+    depart = np.where(y > 20.8, 2, 1).astype(np.uint8)
+    corrigee = (y > 20.4) & (y <= 20.8)  # la rangée d'avant touche le bord, elle peut aller des deux côtés
+
+    def rendu(ancre):
+        grains, zone = frontieres.affiner(s, depart, portee=1.0, lissage=0.5, ancre=ancre)
+        return grains, frontieres.vers_cellules(s, depart, grains, zone)
+
+    grains, libre = rendu(None)
+    assert (libre[corrigee] == 2).mean() > 0.8  # sans ancre, la couleur l'emporte
+    assert (rendu(np.where(corrigee, 100, 0))[1][corrigee] == 1).mean() > 0.9
+    # Zone 1 : orange, claire. Zone 2 : verte, sombre. Trois unités d'orange passent à la verte, puis l'inverse.
+    vraie = np.where(y > 20, 2, 1).astype(np.uint8)
+    for bande, sens in (((y > 15) & (y < 18), 1.0), ((y > 22) & (y < 25), 0.0)):
+        apres = np.where(bande, 3 - vraie, vraie).astype(np.uint8)
+        refus = frontieres.trop_clair(s, vraie, apres, grains.couleur_cellules, grains.poids_cellules, exces=1.05)
+        assert np.isclose(refus[bande].mean(), sens, atol=0.05) and not refus[~bande].any()
