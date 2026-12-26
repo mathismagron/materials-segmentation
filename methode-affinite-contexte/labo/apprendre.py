@@ -267,7 +267,7 @@ def entrainer(a):
         taux = a.lr * min(1.0, pas / a.chauffe) * (0.02 + 0.98 * 0.5 * (1 + math.cos(math.pi * avance)))
         for x in opt.param_groups:
             x["lr"] = taux * x["mult"]
-        cadres, scene, s = [], [], 0
+        cadres, scene, lus, s = [], [], [], 0  # `scene` : ce que la perte compare. `lus` : ce que les couches globales réunissent
         while len(cadres) < a.lot:
             try:
                 cs = melanger_scene(alea.choices(sources, parts)[0].tirer(dev), alea, dev, g, a.teinte, a.blanc)
@@ -279,11 +279,13 @@ def entrainer(a):
             if all(int((c.e >= 0).sum()) > 100 for c in cs):
                 cadres += cs
                 scene += [s] * len(cs)
+                a_part = len(cs) > 1 and alea.random() < a.p_separe
+                lus += [(lus[-1] + 1 if lus else 0) + (i if a_part else 0) for i in range(len(cs))]
                 s += 1
         try:
             with torch.autocast(dev, dtype=torch.bfloat16, enabled=dev == "cuda"):
-                sorties = reseau(cadres, scene)
-            p = perte_cadres(sorties, reseau, g, regions=a.regions)
+                sorties = reseau(cadres, lus)
+            p = perte_cadres((*sorties[:5], torch.as_tensor(scene, device=dev)), reseau, g, regions=a.regions)
             if a.physique:
                 p2, ecart = perte_physique(reseau)
                 suivi.append(torch.stack([p.detach(), ecart if ecart is not None else p.new_tensor(torch.nan)]))
@@ -356,6 +358,7 @@ def options():
     p.add_argument("--teinte", action="store_true", help="la couleur du reflet se permute avec celle de la base")
     p.add_argument("--blanc", type=float, default=0.0, help="écart type d'une erreur de blanc sur la teinte des reflets, par scène")
     p.add_argument("--p_aveugle", type=float, default=0.0, help="part des scènes lues sans la forme : ni cavité, ni normale, ni position")
+    p.add_argument("--p_separe", type=float, default=0.0, help="part des scènes à plusieurs cadres dont chaque cadre est lu seul, mais comparé aux autres dans la perte : la réponse ne doit pas dépendre de la pose")
     p.add_argument("--instantanes", type=lambda x: [int(y) for y in x.split(",")], default=[])
     p.add_argument("--photo", type=float, default=0.7)
     p.add_argument("--p_recolore", type=float, default=0.25)
