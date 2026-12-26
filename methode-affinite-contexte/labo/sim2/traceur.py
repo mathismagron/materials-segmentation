@@ -165,6 +165,11 @@ class Scene:
 
 # ------------------------------------------------------------------------------------------------ lectures
 
+def moyenne(c):
+    """Moyenne des trois couleurs. `dr.mean` écrirait la taille du lot dans le noyau, qui se recompilerait à chaque scène."""
+    return (c.x + c.y + c.z) * (1 / 3)
+
+
 def table1(t, x, n, debut=0):
     x = dr.clip(x, 0, 1) * (n - 1)
     i = dr.minimum(U(x), n - 2)
@@ -313,7 +318,7 @@ def surface(sc, tab, prim, b, V, actif, min_pdf):
     F0 = q.f0.x
     z = dr.sqrt(dr.safe_sqrt(F0))  # sqrt(|(eta-1)/(eta+1)|), avec F0 = ((eta-1)/(eta+1))^2
     s1, s2 = (dr.lerp(F0, 1, table3(tab["schlick"], dr.sqrt(a), nv, z)) for a in (a1, a2))
-    m0 = dr.mean(q.f0)
+    m0 = moyenne(q.f0)
     q.ab1, q.ab2 = dr.select(q.metal, m0, s1) * W, dr.select(q.metal, m0, s2) * W
     q.wd1, q.wd2 = dr.select(q.metal, 0, W * dr.clip(1 - s1, 0, 1)), dr.select(q.metal, 0, W * dr.clip(1 - s2, 0, 1))
     return q
@@ -442,8 +447,8 @@ def normale_visible(q, a, aniso, u, vern):
 def rebondir(q, u0, u):
     """Tire une direction. Rend (L, probabilités des lobes, vrai si diffus, vrai si la lumière entre sous la surface, sa probabilité)."""
     wd = dr.lerp(q.wd1, q.wd2, q.w2)
-    dessous = dr.select(q.sss > 0, dr.mean(q.rho) * wd, 0)
-    pd = dr.mean(q.rho) * wd * dr.select(q.sss > 0, 0, 1) + dr.select(q.fond > 0, dr.mean(q.rho), 0) + q.asheen + 1e-4
+    dessous = dr.select(q.sss > 0, moyenne(q.rho) * wd, 0)
+    pd = moyenne(q.rho) * wd * dr.select(q.sss > 0, 0, 1) + dr.select(q.fond > 0, moyenne(q.rho), 0) + q.asheen + 1e-4
     p1, p2, pc = (1 - q.w2) * q.ab1, q.w2 * q.ab2, q.acoat
     total = pd + p1 + p2 + pc + dessous
     p = [dr.select(q.lambert, F(1 if k == 0 else 0), x / total) for k, x in enumerate((pd, p1, p2, pc, dessous))]
