@@ -24,7 +24,7 @@ def fait_le_tour(n, part):
     return random.Random(f"part tour {n}").random() < part
 
 
-REMEDE = "strate+debruit"  # contre le grain (E085) : tirages mieux répartis et lumière indirecte filtrée, +20 % de temps de carte
+REMEDE = "strate"  # contre le grain (E085) : tirages mieux répartis, gratuit. `strate+debruit` filtre aussi l'indirect, mais double le temps et la mémoire en production
 
 
 def _ouvrier(entree, sortie, racine, part_tour=0.0, loi="v1"):

@@ -41,7 +41,7 @@ def test_la_production_prend_le_remede():
     """Sans option, `produire` et `refaire` passent le même remède à `mesurer`."""
     from labo.sim2 import produire
 
-    assert produire.REMEDE == "strate+debruit" == inspect.signature(produire.exemple).parameters["remede"].default
+    assert produire.REMEDE == "strate" == inspect.signature(produire.exemple).parameters["remede"].default
 
 
 def _traceur():
