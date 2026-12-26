@@ -51,3 +51,7 @@ for j in [None, *L]:
     blanc = max(1e-6, float(np.quantile(a.max(-1), 0.985)))
     v += [tons(a, blanc), tons(b, blanc), (np.clip(0.5 + 2 * (b - a) / blanc, 0, 1) * 255).astype(np.uint8)]
 ranger(v, 6, 300).save(d / "essai.png")
+a, b = im[:, m].sum((0, 2)), y[:, m].sum((0, 2))
+r = b / a.clip(1e-6)
+print("rapport par pixel, quantiles 5 25 50 75 95 :", np.quantile(r, [0.05, 0.25, 0.5, 0.75, 0.95]).round(4), "| part de l'écart d'énergie dans les 5 % de pixels les plus clairs",
+      round(float((a - b)[a > np.quantile(a, 0.95)].sum() / (a - b).sum()), 2))

@@ -1,6 +1,8 @@
 """Textures réelles libres (ambientCG et Poly Haven, CC0) ramenées au format Tuile, à l'échelle vraie en millimètres.
 
-La table `textures.json` dit tout ce qui a été choisi à la main (famille, côté, pente). Les images brutes sont téléchargées dans ~/s/textures/brut et les
+La table `textures.json` dit tout ce qui a été choisi à la main (famille, côté). Son champ `echelle` dit ce que vaut le côté : « api » (donné par la source),
+« motif répété » (période mesurée en texels, mise en mm par une taille de fil supposée, champ `motif_suppose`), ou « jugement » (rien ne permet de le vérifier, côté
+choisi pour la famille : à faire varier d'un facteur 1,5). Le champ `souche` nomme la texture dont une autre reprend le relief. Les images brutes sont téléchargées dans ~/s/textures/brut et les
 tuiles prêtes dans ~/s/textures/tuiles, en float16. `python -m labo.sim2.textures cataloguer` refait le cache, `planche <motif>` le montre.
 """
 
@@ -119,6 +121,16 @@ def integrer(su, sv):
     return fft.ifft2((np.conj(dx) * fft.fft2(su) + np.conj(dy) * fft.fft2(sv)) / q).real.astype(np.float32)
 
 
+def integrable(su, sv):
+    """Part de l'énergie des pentes qu'une surface peut expliquer : 1 pour une vraie normale, nettement moins si l'axe y est retourné."""
+    ky, kx = _k(su.shape[0])
+    dx, dy = np.sin(2 * np.pi * kx), np.sin(2 * np.pi * ky)
+    q = dx**2 + dy**2
+    q[q < 1e-9] = np.inf
+    U, V = fft.fft2(su), fft.fft2(sv)
+    return float((np.abs(dx * U + dy * V) ** 2 / q).sum() / ((np.abs(U) ** 2 + np.abs(V) ** 2).sum() + 1e-20))
+
+
 def caler(disp, su, sv):
     """Amplitude a = somme g.s / somme |g|^2 et corrélation entre la carte de hauteur et la normale."""
     gu, gv = _grad(disp)
@@ -164,9 +176,9 @@ ETATS = {"rayures": dict(h=-1, pente=0.05, r=0.55, s=0.0, c=0.0), "doigts": dict
          "gouttes": dict(h=0, r=0.50, s=-0.25, c=0.10), "poussiere": dict(h=0, r=0.55, s=-0.60, c=0.45)}
 METAUX = {"brosse", "metal", "martele", "maille"}
 ONDULE = {"matelasse", "mousse", "martele", "froisse", "email", "osier", "tresse", "maille", "corde"}     # les grandes ondulations y sont le matériau
-# Matières teintes d'une seule couleur : la photo ne dit que clair et foncé, l'écart de teinte vient de la couleur d'origine et serait faux sur une autre
-TEINTS = {"tricot", "toile", "serge", "satin", "poil", "feutre", "matelasse", "cuir", "daim", "caoutchouc", "mousse", "polystyrene", "grain", "raye", "tresse", "peinture",
-          "papier", "email", "ivoire", "platre"}
+# Un écart de teinte mesuré autour d'une couleur saturée serait faux sur une autre (écaille grise sur peinture rouge : cyan). On ne garde donc la teinte qu'à mesure que la
+# couleur médiane est neutre. Exceptions : tissus de plusieurs fils, et rouille, dont la couleur de fond est toujours la même
+FILS = {"tricot", "toile", "serge", "satin", "poil", "feutre", "tresse"}
 SANS_COULEUR = METAUX | {"froisse", "poudre", "pastille", "carbone"}
 
 
@@ -206,7 +218,7 @@ def passe_haut(x, periodes):
 
 def recoller(cartes):
     """Décale (en boucle) toutes les cartes pour que le bord ne tombe pas sur une arête du motif. Rend aussi le saut au bord rapporté au 99e centile des sauts
-    intérieurs : au-delà de 1,5 environ, l'image d'origine n'est pas vraiment périodique."""
+    intérieurs : au-delà de 1,5 environ, regarder la couture de l'image d'origine."""
     xs, saut, dec = [x for x in cartes.values() if x is not None], 0.0, []
     for a in (0, 1):
         D = []
@@ -254,8 +266,11 @@ def convertir(e):
             med = np.median(C, (0, 1))
             sol = 0.01 + 0.15 * med.mean()
             c = [np.log((C[..., k] + sol) / (med[k] + sol)) for k in range(3)]
-            if g in TEINTS and np.corrcoef([x[::4, ::4].ravel() for x in c]).min() > 0.8:
-                c = [np.log((C.mean(2) + sol) / (med.mean() + sol))] * 3
+            w = 1 - (med.max() - med.min()) / (med.max() + 1e-3)
+            if g in FILS or g == "rouille":
+                w = float(g == "rouille" or np.corrcoef([x[::4, ::4].ravel() for x in c]).min() < 0.8)
+            gris = np.log((C.mean(2) + sol) / (med.mean() + sol))
+            c = [gris + w * (x - gris) for x in c]
             t["c"] = np.stack([_centrer(x, 1.2) for x in c], 2)
             if t["c"].std() < 0.025:
                 t["c"] = None
@@ -265,7 +280,7 @@ def convertir(e):
     cartes, couture = recoller({k: None if t[k] is None else t[k].astype(np.float32) for k in "hrcs"})
     t |= cartes
     mes["couture"] = round(couture, 2)
-    T = Tuile(e["id"], e["famille"], cote, periode=e.get("periode") or mes["periode_repetee"] or mes["taille_dominante"], genre=e["genre"], sur=tuple(e["sur"]),
+    T = Tuile(e["id"], e["famille"], cote, periode=mes["periode_repetee"] or mes["taille_dominante"], genre=e["genre"], sur=tuple(e["sur"]),
               source=e["source"], licence=e["licence"], page=e["page"], **t)
     mes["cartes"] = [k for k in "hrcs" if t[k] is not None]
     return T.verifier(), mes
@@ -273,13 +288,21 @@ def convertir(e):
 
 def _relief(d, e, lo, hi, pas, mes):
     su, sv = d["su"], d["sv"]
+    q, q_ = integrable(su, sv), integrable(su, -sv)
     a, rho = caler(d["Displacement"], su, sv) if "Displacement" in d else (0.0, 0.0)
-    # Hauteur donnée si elle suit la normale, sinon hauteur déduite de la normale
-    h = d["Displacement"] * a if rho > 0.8 else integrer(su, sv)
+    if q_ > q + 0.05:                   # normale de convention DirectX malgré son nom ? Il faut que la hauteur le confirme (les tressages peints trompent `integrable`)
+        a_, rho_ = caler(d["Displacement"], su, -sv) if "Displacement" in d else (0.0, 1.0)
+        if rho_ > rho + 0.1:
+            sv, q, a, rho, mes["y_retourne"] = -sv, q_, a_, rho_, True
+    # Hauteur donnée si elle suit la normale, ou si la normale n'est pas celle d'une surface. Sinon, hauteur déduite de la normale
+    donnee = "Displacement" in d and (rho > 0.8 or q < 0.6)
+    if donnee and rho < 0.5:
+        a = float(np.sqrt((su**2 + sv**2).sum() / sum((v**2).sum() for v in _grad(d["Displacement"]))))
+    h = d["Displacement"] * a if donnee else integrer(su, sv)
     h = h - h.mean() if e["groupe"] in ONDULE or e.get("ondule") else passe_haut(h, 3.0)
     p = float(np.sqrt(sum(v.var() for v in _grad(h))))
     cible = float(e.get("pente_voulue") or np.clip(p, lo, hi))
-    mes |= {"rho": round(rho, 3), "relief_de": "displacement" if rho > 0.8 else "normale", "pente_normale": round(p, 4), "pente": round(cible, 4)}
+    mes |= {"rho": round(rho, 3), "integrable": round(q, 3), "relief_de": "displacement" if donnee else "normale", "pente_normale": round(p, 4), "pente": round(cible, 4)}
     return (h * (cible / p) * pas).astype(np.float32) if hi > 0 and p > 1e-5 else None
 
 
@@ -377,13 +400,34 @@ def cataloguer(ids=None, refaire=False, coeurs=5):
     for i, m in faits.items():
         if "echec" not in m:
             T[i]["cartes"], T[i]["mesures"] = m.pop("cartes"), m
+            if T[i]["echelle"] != "api":
+                T[i]["echelle"] = "motif répété" if m["periode_repetee"] and T[i]["genre"] == "relief" else "jugement"
     TABLE.write_text("[\n" + ",\n".join(json.dumps(e, ensure_ascii=False) for e in T.values()) + "\n]\n", encoding="utf-8")
     return {i: m["echec"] for i, m in faits.items() if "echec" in m}
 
 
+def emballer():
+    """Archive redistribuable ~/s/textures/tuiles.tar.zst : les tuiles, la table et LICENCES.md."""
+    import subprocess
+    T, sources = table(), {"ambientcg": ("ambientCG", "https://docs.ambientcg.com/license/"), "polyhaven": ("Poly Haven", "https://polyhaven.com/license")}
+    l = ["# Licences des textures", "", "Toutes les tuiles sont dérivées de textures publiées en CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). Aucune attribution n'est",
+         "exigée, les sources sont citées par correction. Modifications : mise à l'échelle en millimètres, relief recalé, rugosité et couleur en écarts à la médiane.", ""]
+    for k, (nom, url) in sources.items():
+        E = [e for e in T.values() if e["source"] == k]
+        l += [f"## {nom} ({len(E)} textures, licence : {url})", "", "| identifiant | famille | auteurs | page |", "|---|---|---|---|"]
+        l += [f"| {e['id']} | {e['famille']} | {e['auteur']} | {e['page']} |" for e in E] + [""]
+    (RACINE / "LICENCES.md").write_text("\n".join(l), encoding="utf-8")
+    (RACINE / "textures.json").write_bytes(TABLE.read_bytes())
+    for f in (RACINE / "tuiles").glob("*.npz"):
+        if f.stem not in T:
+            f.unlink()
+    subprocess.run(["tar", "--zstd", "-cf", "tuiles.tar.zst", "LICENCES.md", "textures.json", "tuiles"], cwd=RACINE, check=True)
+    return RACINE / "tuiles.tar.zst"
+
+
 # Planches
 
-ASPECT = {"metal": dict(metal=True, f0=0.6, rugosite=0.3), "cuir": dict(rugosite=0.45, albedo=0.2), "tissu": dict(rugosite=0.8), "plastique": dict(rugosite=0.35, albedo=0.25),
+ASPECT = {"metal": dict(metal=True, f0=0.35, rugosite=0.38), "cuir": dict(rugosite=0.45, albedo=0.2), "tissu": dict(rugosite=0.8), "plastique": dict(rugosite=0.35, albedo=0.25),
           "ceramique": dict(rugosite=0.3), "peinture": dict(rugosite=0.35), "pierre": dict(rugosite=0.35), "bois": dict(rugosite=0.45, albedo=0.3), "rouille": dict(rugosite=0.8, albedo=0.15)}
 
 
@@ -414,7 +458,7 @@ def planche(ids, chemin, colonnes=4, pas=0.3, cote_px=160):
 
 if __name__ == "__main__":
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    a.add_argument("action", choices=("cataloguer", "planche", "noms"))
+    a.add_argument("action", choices=("cataloguer", "planche", "noms", "emballer"))
     a.add_argument("motif", nargs="?", default="")
     a.add_argument("--refaire", action="store_true")
     a = a.parse_args()
@@ -427,5 +471,8 @@ if __name__ == "__main__":
         for k in range(0, len(choisis), 32):
             planche(choisis[k:k + 32], RACINE / "planches" / f"{a.motif or 'tout'}_{k // 32:02d}.png")
         print(len(choisis))
+    elif a.action == "emballer":
+        f = emballer()
+        print(f, round(f.stat().st_size / 1e6), "Mo")
     else:
         print(len(choisis), *choisis)

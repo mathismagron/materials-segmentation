@@ -1,6 +1,6 @@
 {
  "page": "https://huggingface.co/datasets/hugging-3d/gso-footwear-meshes",
- "ecarter": ["Tieks", "Granimals", "Teddy_Bear", "Kiernan_Riding_Boot", "UGG_Bailey_Bow", "UGG_Bailey_Button_W"],
+ "ecarter": ["Tieks", "Granimals", "Teddy_Bear", "Kiernan_Riding_Boot", "UGG_Bailey_Bow", "UGG_Bailey_Button_W", "NAPA_VALLEY"],
  "ouvertes": ["NAPA_VALLEY", "REEF_BRAIDED", "REEF_ZENFUN", "COMFORT_REEFRESH", "Reef_Star", "adiZero_Slide"],
  "sans_lacets": ["Slip_On_in_(Tan|Taupe)", "Slip_On_in_Coffee_e8", "SlipOn", "Loafer", "Chelsea", "Rayna", "UGG_(Bailey|Cambridge|Classic)", "Sperry_TopSider", "Sabe", "Kaitlin", "Reva", "Teva", "_2V", "DIBELLO", "ZIGSTORM", "NAPA_VALLEY", "REEF_BRAIDED", "REEF_ZENFUN", "COMFORT_REEFRESH", "Reef_Star", "adiZero_Slide"],
  "genres": {
@@ -14,5 +14,234 @@
   "basket": ["."]
  },
  "semelle": {"Reebok_CLASSIC_JOGGER": 0.65, "Reebok_RETRO_RUSH_2V": 0.6, "Tory_Burch_Kaitlin_Ballet_Mestico_in_BlackGold": 0.3, "Tory_Burch_Reva_Metal_Logo_Litus_Snake_Print_in_dark_BranchGold": 0.3, "Womens_Bluefish_2Eye_Boat_Shoe_in_Linen_Oat_IbrSyJdpT3h": 0.75, "Womens_Bluefish_2Eye_Boat_Shoe_in_White_Tumbled_YG44xIePRHw": 0.75, "Womens_Betty_Chukka_Boot_in_Grey_Jersey_Sequin": 0.8, "Womens_Betty_Chukka_Boot_in_Navy_Jersey_Sequin_y0SsHk7dKUX": 0.8, "Womens_Betty_Chukka_Boot_in_Navy_aEE8OqvMII4": 0.8},
- "matieres_par_role": {}
+ "matieres_par_role": {
+  "semelle": {"caoutchouc_motif": 0.45, "caoutchouc": 0.35, "mousse_eva": 0.08, "cuir_semelle": 0.07, "plastique_moule": 0.05},
+  "intercalaire": {"mousse_eva": 0.52, "caoutchouc": 0.26, "caoutchouc_motif": 0.06, "plastique_moule": 0.05, "cuir_semelle": 0.06, "liege": 0.03, "bois": 0.02},
+  "cale": {"mousse_eva": 0.35, "plastique_moule": 0.2, "tpu_lisse": 0.2, "caoutchouc": 0.2, "caoutchouc_brillant": 0.05},
+  "cale_talon": {"mousse_eva": 0.3, "plastique_moule": 0.18, "tpu_lisse": 0.16, "caoutchouc": 0.2, "bois": 0.09, "cuir_semelle": 0.07},
+  "pare_pierre": {"caoutchouc": 0.5, "caoutchouc_motif": 0.25, "tpu_mat": 0.15, "caoutchouc_brillant": 0.1},
+  "filet": {"caoutchouc": 0.35, "impression": 0.3, "caoutchouc_brillant": 0.15, "tpu_lisse": 0.2},
+  "empeigne": {"mesh": 0.14, "maille": 0.12, "toile": 0.1, "nylon": 0.05, "daim": 0.11, "nubuck": 0.07, "cuir_lisse": 0.14, "cuir_graine": 0.09, "cuir_verni": 0.03, "cuir_exotique": 0.02, "cuir_perfore": 0.03, "cuir_use": 0.01, "simili": 0.06, "velours": 0.02, "feutre": 0.01},
+  "plateau": {"mesh": 0.14, "maille": 0.12, "toile": 0.1, "nylon": 0.05, "daim": 0.11, "nubuck": 0.07, "cuir_lisse": 0.14, "cuir_graine": 0.09, "cuir_verni": 0.03, "cuir_exotique": 0.02, "cuir_perfore": 0.03, "cuir_use": 0.01, "simili": 0.06, "velours": 0.02, "feutre": 0.01},
+  "quartier": {"mesh": 0.133, "maille": 0.114, "toile": 0.095, "nylon": 0.048, "daim": 0.105, "nubuck": 0.067, "cuir_lisse": 0.133, "cuir_graine": 0.086, "cuir_verni": 0.029, "cuir_exotique": 0.019, "cuir_perfore": 0.029, "cuir_use": 0.01, "simili": 0.086, "velours": 0.019, "feutre": 0.01, "tpu_mat": 0.019},
+  "mesh_lateral": {"mesh": 0.5, "maille": 0.14, "nylon": 0.12, "cuir_perfore": 0.08, "toile": 0.06, "daim": 0.05, "tpu_lisse": 0.05},
+  "embout": {"cuir_lisse": 0.147, "cuir_graine": 0.083, "daim": 0.128, "nubuck": 0.064, "simili": 0.101, "tpu_lisse": 0.092, "tpu_mat": 0.064, "cuir_verni": 0.037, "toile": 0.037, "nylon": 0.037, "caoutchouc": 0.128, "plastique_moule": 0.028, "cuir_exotique": 0.018, "mesh": 0.037},
+  "garde_boue": {"cuir_lisse": 0.165, "cuir_graine": 0.093, "daim": 0.144, "nubuck": 0.072, "simili": 0.113, "tpu_lisse": 0.103, "tpu_mat": 0.072, "cuir_verni": 0.041, "toile": 0.041, "nylon": 0.041, "caoutchouc": 0.062, "plastique_moule": 0.031, "cuir_exotique": 0.021},
+  "contrefort": {"cuir_lisse": 0.16, "cuir_graine": 0.09, "daim": 0.14, "nubuck": 0.07, "simili": 0.11, "tpu_lisse": 0.1, "tpu_mat": 0.07, "cuir_verni": 0.04, "toile": 0.04, "nylon": 0.04, "caoutchouc": 0.03, "plastique_moule": 0.09, "cuir_exotique": 0.02},
+  "garant": {"cuir_lisse": 0.17, "cuir_graine": 0.096, "daim": 0.149, "nubuck": 0.074, "simili": 0.117, "tpu_lisse": 0.106, "tpu_mat": 0.074, "cuir_verni": 0.043, "toile": 0.043, "nylon": 0.043, "caoutchouc": 0.032, "plastique_moule": 0.032, "cuir_exotique": 0.021},
+  "bande_arriere": {"cuir_lisse": 0.16, "cuir_graine": 0.09, "daim": 0.14, "nubuck": 0.07, "simili": 0.11, "tpu_lisse": 0.1, "tpu_mat": 0.07, "cuir_verni": 0.04, "toile": 0.04, "nylon": 0.04, "caoutchouc": 0.03, "plastique_moule": 0.03, "cuir_exotique": 0.02, "sangle_tissee": 0.06},
+  "sangle": {"sangle_tissee": 0.3, "cuir_lisse": 0.16, "simili": 0.18, "cuir_graine": 0.08, "daim": 0.08, "tpu_mat": 0.08, "tpu_lisse": 0.06, "cuir_verni": 0.04, "elastique": 0.02},
+  "bride": {"cuir_lisse": 0.22, "cuir_graine": 0.1, "daim": 0.12, "simili": 0.14, "sangle_tissee": 0.16, "caoutchouc": 0.1, "cuir_verni": 0.06, "cuir_exotique": 0.04, "toile": 0.04, "liege": 0.01, "tpu_lisse": 0.01},
+  "col": {"doublure_textile": 0.3, "cuir_lisse": 0.16, "mesh": 0.12, "maille": 0.12, "simili": 0.08, "daim": 0.07, "nylon": 0.06, "cuir_graine": 0.05, "fourrure_doublure": 0.04},
+  "languette": {"mesh": 0.26, "doublure_textile": 0.14, "maille": 0.12, "cuir_lisse": 0.14, "nylon": 0.08, "simili": 0.08, "daim": 0.06, "toile": 0.08, "cuir_perfore": 0.04},
+  "bandes": {"tpu_lisse": 0.186, "simili": 0.144, "cuir_lisse": 0.124, "impression": 0.165, "broderie": 0.093, "daim": 0.062, "cuir_verni": 0.052, "caoutchouc_brillant": 0.041, "tpu_mat": 0.082, "feutre": 0.021, "metal_poli": 0.021, "metal_mat": 0.01},
+  "logo": {"tpu_lisse": 0.186, "simili": 0.144, "cuir_lisse": 0.124, "impression": 0.165, "broderie": 0.093, "daim": 0.062, "cuir_verni": 0.052, "caoutchouc_brillant": 0.041, "tpu_mat": 0.082, "feutre": 0.021, "metal_poli": 0.021, "metal_mat": 0.01},
+  "virgule": {"tpu_lisse": 0.186, "simili": 0.144, "cuir_lisse": 0.124, "impression": 0.165, "broderie": 0.093, "daim": 0.062, "cuir_verni": 0.052, "caoutchouc_brillant": 0.041, "tpu_mat": 0.082, "feutre": 0.021, "metal_poli": 0.021, "metal_mat": 0.01},
+  "tpu_soude": {"tpu_lisse": 0.6, "tpu_mat": 0.25, "impression": 0.15},
+  "elastique": {"elastique": 1.0},
+  "tirant": {"sangle_tissee": 0.55, "cuir_lisse": 0.18, "daim": 0.09, "tpu_mat": 0.08, "simili": 0.1},
+  "lisere": {"caoutchouc": 0.3, "cuir_lisse": 0.2, "simili": 0.15, "tpu_lisse": 0.15, "sangle_tissee": 0.2},
+  "doublure": {"doublure_textile": 0.62, "cuir_lisse": 0.18, "mesh": 0.08, "fourrure_doublure": 0.08, "simili": 0.04},
+  "premiere": {"doublure_textile": 0.48, "mousse_eva": 0.16, "mousse_ouverte": 0.06, "cuir_lisse": 0.18, "liege": 0.04, "feutre": 0.08},
+  "lacets": {"lacet_tresse": 0.84, "lacet_cire": 0.12, "cuir_lisse": 0.04},
+  "oeillets": {"metal_poli": 0.55, "metal_mat": 0.25, "plastique_moule": 0.2},
+  "piqures": {"fil": 1.0},
+  "perforations": {}
+ },
+ "matieres": {
+  "mesh": {
+   "substance": "tissu",
+   "tuiles": ["mesh_trous", "mesh_losange", "maille_chaine", "resille"],
+   "rugosite": [0.55, 0.9]
+  },
+  "maille": {
+   "substance": "tissu",
+   "tuiles": ["knit_jacquard", "jersey", "maille_envers", "cote_1x1"],
+   "rugosite": [0.65, 0.95]
+  },
+  "toile": {
+   "substance": "tissu",
+   "tuiles": ["toile", "natte", "serge", "denim", "chevron_tisse", "deux_couleurs"],
+   "rugosite": [0.7, 0.95]
+  },
+  "nylon": {
+   "substance": "tissu",
+   "tuiles": ["cordura", "ripstop", "satin_tisse"],
+   "rugosite": [0.35, 0.7]
+  },
+  "velours": {
+   "substance": "tissu",
+   "tuiles": ["velours", "velours_cotele"],
+   "rugosite": [0.8, 1.0]
+  },
+  "broderie": {
+   "substance": "tissu",
+   "tuiles": ["broderie", "point_couture"],
+   "rugosite": [0.35, 0.65]
+  },
+  "feutre": {
+   "substance": "tissu",
+   "tuiles": ["feutre"],
+   "rugosite": [0.85, 1.0]
+  },
+  "fourrure_doublure": {
+   "substance": "tissu",
+   "tuiles": ["polaire", "eponge"],
+   "rugosite": [0.85, 1.0]
+  },
+  "doublure_textile": {
+   "substance": "tissu",
+   "tuiles": ["jersey", "maille_chaine", "mesh_losange", "satin_tisse", "feutre"],
+   "rugosite": [0.6, 0.95]
+  },
+  "sangle_tissee": {
+   "substance": "tissu",
+   "tuiles": ["sangle", "gros_grain"],
+   "rugosite": [0.5, 0.85]
+  },
+  "elastique": {
+   "substance": "tissu",
+   "tuiles": ["cote_1x1", "gros_grain", "cote_2x2"],
+   "rugosite": [0.6, 0.9]
+  },
+  "lacet_tresse": {
+   "substance": "tissu",
+   "tuiles": ["galon_tresse", "corde", "toile"],
+   "rugosite": [0.45, 0.85]
+  },
+  "lacet_cire": {
+   "substance": "tissu",
+   "tuiles": ["galon_tresse"],
+   "rugosite": [0.25, 0.45]
+  },
+  "fil": {
+   "substance": "tissu",
+   "tuiles": [null, "corde"],
+   "rugosite": [0.35, 0.6]
+  },
+  "daim": {
+   "substance": "cuir",
+   "tuiles": ["daim"],
+   "rugosite": [0.85, 1.0]
+  },
+  "nubuck": {
+   "substance": "cuir",
+   "tuiles": ["nubuck"],
+   "rugosite": [0.75, 0.95]
+  },
+  "cuir_lisse": {
+   "substance": "cuir",
+   "tuiles": ["cuir_lisse", "cuir_grain_fin"],
+   "rugosite": [0.3, 0.55]
+  },
+  "cuir_graine": {
+   "substance": "cuir",
+   "tuiles": ["cuir_grain_fin", "cuir_grain_gros"],
+   "rugosite": [0.35, 0.6]
+  },
+  "cuir_verni": {
+   "substance": "cuir",
+   "tuiles": [null, "cuir_lisse"],
+   "rugosite": [0.05, 0.15]
+  },
+  "cuir_exotique": {
+   "substance": "cuir",
+   "tuiles": ["crocodile", "ecailles"],
+   "rugosite": [0.15, 0.5]
+  },
+  "cuir_perfore": {
+   "substance": "cuir",
+   "tuiles": ["cuir_perfore"],
+   "rugosite": [0.35, 0.6]
+  },
+  "cuir_use": {
+   "substance": "cuir",
+   "tuiles": ["cuir_craquele"],
+   "rugosite": [0.4, 0.7]
+  },
+  "simili": {
+   "substance": "plastique",
+   "tuiles": ["simili", "cuir_lisse"],
+   "rugosite": [0.25, 0.5]
+  },
+  "tpu_lisse": {
+   "substance": "plastique",
+   "tuiles": [null, "plastique_lisse"],
+   "rugosite": [0.18, 0.4]
+  },
+  "tpu_mat": {
+   "substance": "plastique",
+   "tuiles": ["soft_touch", "plastique_vdi"],
+   "rugosite": [0.45, 0.7]
+  },
+  "plastique_moule": {
+   "substance": "plastique",
+   "tuiles": ["plastique_lisse", "plastique_vdi", "strie"],
+   "rugosite": [0.2, 0.55]
+  },
+  "impression": {
+   "substance": "plastique",
+   "tuiles": [null],
+   "rugosite": [0.3, 0.65]
+  },
+  "mousse_eva": {
+   "substance": "mousse",
+   "tuiles": ["mousse_eva"],
+   "rugosite": [0.55, 0.8]
+  },
+  "mousse_ouverte": {
+   "substance": "mousse",
+   "tuiles": ["mousse_cellules"],
+   "rugosite": [0.75, 0.95]
+  },
+  "caoutchouc": {
+   "substance": "caoutchouc",
+   "tuiles": ["soft_touch", "plastique_vdi"],
+   "rugosite": [0.45, 0.8]
+  },
+  "caoutchouc_motif": {
+   "substance": "caoutchouc",
+   "tuiles": ["picots_caoutchouc", "chevrons_caoutchouc", "strie", "gaufre"],
+   "rugosite": [0.45, 0.8]
+  },
+  "caoutchouc_brillant": {
+   "substance": "caoutchouc",
+   "tuiles": [null],
+   "rugosite": [0.15, 0.35]
+  },
+  "cuir_semelle": {
+   "substance": "cuir",
+   "tuiles": ["cuir_lisse"],
+   "rugosite": [0.3, 0.6]
+  },
+  "bois": {
+   "substance": "bois",
+   "tuiles": ["bois_pores", "bois_brosse"],
+   "rugosite": [0.35, 0.65]
+  },
+  "liege": {
+   "substance": "bois",
+   "tuiles": ["liege"],
+   "rugosite": [0.7, 0.9]
+  },
+  "metal_poli": {
+   "substance": "metal",
+   "tuiles": [null],
+   "rugosite": [0.08, 0.25]
+  },
+  "metal_mat": {
+   "substance": "metal",
+   "tuiles": [null, "sable", "brosse_droit"],
+   "rugosite": [0.3, 0.5]
+  }
+ },
+ "etats_par_substance": {
+  "cuir": ["plis_cuir", "traces_doigts", "traces_gras", "delavage", "bosses", "gouttelettes"],
+  "tissu": ["bouloches", "peluches", "fils_tires", "delavage"],
+  "plastique": ["traces_doigts", "traces_gras", "lustrage_circulaire", "eclats", "taches_eau"],
+  "caoutchouc": ["traces_gras", "peluches", "coulures", "gouttelettes"],
+  "mousse": ["peluches"],
+  "metal": ["lustrage_circulaire", "voile_oxyde", "traces_doigts"],
+  "bois": ["traces_gras", "taches_eau", "bosses"]
+ }
 }

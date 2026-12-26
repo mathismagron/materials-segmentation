@@ -10,6 +10,7 @@ Toutes les frontières sont des lignes lisses qui coupent vraiment les triangles
 
 import argparse
 import json
+import os
 from pathlib import Path
 
 import numpy as np
@@ -220,7 +221,7 @@ def lab(c):
     return cv2.cvtColor(np.asarray(c, np.float32).reshape(-1, 1, 3), cv2.COLOR_RGB2LAB).reshape(-1, 3)
 
 
-def charger(d, cible=120_000):
+def charger(d, cible=105_000):
     """Maillage d'un scan, pointe vers +y, subdivisé, avec sa couleur (RVB 0..1, lissée à 0,5 mm) et ses coordonnées d'atlas en mm."""
     import cv2
     v, vt, f, ft = lire_obj(d)
@@ -345,7 +346,7 @@ def lignes_semelle(m, s, c, n, voute, part=None):
     return h1, gaussian_filter1d(z[h2], 4, mode="wrap"), f1, f2
 
 
-def preparer(d, cible=120_000, part=None, ouverte=False):
+def preparer(d, cible=105_000, part=None, ouverte=False):
     """Tout ce qui ne dépend pas de la graine : maillage subdivisé, intérieur, lignes de semelle, champs de cordonnerie."""
     m = charger(d, cible)
     v, n = m["v"], m["n"]
@@ -370,7 +371,8 @@ def preparer(d, cible=120_000, part=None, ouverte=False):
     m["s"]["usure"] = diffuser(W, np.where(dessous & (n[:, 2] < -0.6), 6.0, np.clip(h2[t] - v[:, 2], -25, 25)), 3)
     if ouverte:  # sandale : la tige est ce qui a du vide dessous, le dessus de la semelle est la première
         bas = v[:, 2] - 0.5 - tirer(s, v - [0, 0, 0.5], np.tile([0, 0, -1.0], (len(v), 1)), "DISTANCE")
-        tige = bas > 11
+        haut = n[:, 2] > 0.2                                    # une bride est mince, ou laisse du vide au-dessus de la première
+        tige = np.isfinite(bas) & (bas > 0) & np.where(haut, (v[:, 2] - bas < 9) & (bas > 9), bas > 11)
         m["s"]["inter"] = diffuser(W, np.where(~tige & (n[:, 2] > 0.5) & (v[:, 2] > 8), 1.0, -1.0), 8)
         m["s"]["semelle"] = diffuser(W, np.where(tige, -5.0, 5.0), 4)
     m["force"] = (f1, f2)
@@ -670,12 +672,12 @@ class Atelier:
 GENRES = ("basket", "course", "derby", "bateau", "bottine", "ballerine", "enfiler")
 
 
-def tracer(at, a, genre):
+def tracer(at, a, genre, part=1.0):
     """Pose les panneaux d'un genre de chaussure, du dessous vers le dessus. Chaque genre tire ses pièces et leurs courbes au hasard."""
     m, k = at.m, at.k
     L, av, demi = m["L"], m["avant"], m["demi"]
     y_ = lambda v: v[:, 1]
-    oui = lambda p: a.random() < p
+    oui = lambda p: a.random() < p * part
     e = lambda: a.uniform(0.5, 1.4) * k
     haute = m["H"] > 135 * k
     sport = genre in ("basket", "course")
@@ -805,12 +807,30 @@ def gorge(at, l, a):
     d2 = distance(m, d1 > 8 * k, 40 * k)
     s = m["s"]
     creux = d2 - 12.5 * k
-    dessus = np.min([0.40 * m["demi"] - np.abs(s["ecart"]), 26 * k - s["dcol"], m["v"][:, 1] - m["avant"] + 28 * k], 0)
-    m["s"]["_g"] = diffuser(voisinage(m), np.maximum(np.clip(creux, -6 * k, 6 * k), np.clip(dessus, -6 * k, 6 * k)), 30)
+    dessus = np.min([0.40 * m["demi"] - np.abs(s["ecart"]), 26 * k - s["dcol"], m["v"][:, 1] - m["avant"] + 28 * k, np.percentile(m["v"][m["f"][l]][..., 1], 45) - m["v"][:, 1]], 0)
+    # bande tendue entre les bouts des lacets, rang par rang : elle tient même quand des lacets ont échappé à la détection
+    c = m["v"][m["f"][l]].mean(1)
+    ec, y = s["ecart"][m["f"][l]].mean(1), c[:, 1]
+    q = np.floor((y - y.min()) / (7 * k)).astype(int)
+    r = [(j, *np.percentile(ec[q == j], [4, 96])) for j in np.unique(q) if (q == j).sum() > 15]
+    bande = np.full(len(m["v"]), -6.0 * k)
+    if len(r) > 2:
+        j, bg, bd = np.array(r).T
+        yy = y.min() + (j + 0.5) * 7 * k
+        bg, bd = gaussian_filter1d(np.minimum(bg, -4 * k), 1.5, mode="nearest"), gaussian_filter1d(np.maximum(bd, 4 * k), 1.5, mode="nearest")
+        yv = m["v"][:, 1]
+        bande = np.min([s["ecart"] - np.interp(yv, yy, bg) - 6 * k, np.interp(yv, yy, bd) - 6 * k - s["ecart"], yv - yy[0], np.percentile(y, 98) - 3 * k - yv, s["hsem"] - 22 * k], 0)
+    m["s"]["_g"] = diffuser(voisinage(m), np.max([np.clip(x, -6 * k, 6 * k) for x in (creux, dessus, bande)], 0), 30)
     i = at.poser(lambda s, v: s["_g"], "languette", 0, mini=150, fixe=True)
     m = at.m
-    dans = m["s"].pop("_g") > 0
-    if i >= 0:
+    m["s"].pop("_g")
+    if i >= 0:  # les îlots enfermés entre les lacets et la languette sont de la languette
+        p = m["p"]["piece"]
+        g = np.isin(p, list(at.fixe))
+        plein = garder_grandes(m, g, 2500 * k * k) | g
+        p[plein & ~g & (m["p"]["zone"] == TIGE)] = i
+        dans = np.zeros(len(m["v"]), bool)
+        dans[m["f"][plein & (p >= 0) & (m["p"]["zone"] == TIGE)].ravel()] = True
         m["s"]["dgor"] = diffuser(voisinage(m), distance(m, dans), 20)
 
 
@@ -921,13 +941,14 @@ def coutures(m, faces, retrait, pas, r, a, double=0.0):
     """Points de piqûre en relief, parallèles au bord des pièces : petits fuseaux de fil. Rend une liste de morceaux de maillage."""
     P, N, T = [], [], []
     for d in (retrait, retrait + double) if double else (retrait,):
-        for c in courbes(m, m["s"]["bord"] - d, faces):
+        for c in courbes(m, m["s"]["_couture"] - d, faces):
             p, n, t = jalons(c, pas, a.random())
             if len(p) > 2:
                 P.append(p), N.append(n), T.append(t)
     if not P:
         return []
-    P, N, T = np.concatenate(P)[:2600], np.concatenate(N)[:2600], np.concatenate(T)[:2600]
+    n = min(1800, max(0, (385_000 - len(m["f"])) // 60))
+    P, N, T = np.concatenate(P)[:n], np.concatenate(N)[:n], np.concatenate(T)[:n]
     x = np.array([-0.5, -0.38, 0.0, 0.38, 0.5]) * 0.74 * pas
     h = np.array([-0.35, 0.25, 0.55, 0.25, -0.35]) * r
     g = np.stack([x, np.zeros(5), h], 1)
@@ -989,12 +1010,27 @@ def assembler(at, a, echelle, piqures=True):
     m = {**m, "f": m["f"][bon], "uv": m["uv"][bon], "p": {c: x[bon] for c, x in m["p"].items()}}
     e = m["p"]["piece"]
     niv = np.array(at.niveau) * 1.0
+    if (niv != 0).any():  # maille plus fine le long des bords en relief, sinon la marche d'épaisseur fait des dents de scie
+        for _ in range(2):
+            E, fe = aretes(m["f"])
+            b, lo, hi = bords(m, e)
+            b &= niv[np.minimum(lo, len(niv) - 1)] != niv[hi]
+            q = m["v"][b]
+            if not len(q):
+                break
+            pres = cKDTree(q).query(m["v"], distance_upper_bound=1.3 * k)[0] < 1.3 * k
+            long = np.linalg.norm(m["v"][E[:, 0]] - m["v"][E[:, 1]], axis=1) > 0.8 * k
+            if len(m["f"]) + 2 * (long & pres[E].any(1)).sum() > 330_000:
+                break
+            m = fendre(m, long & pres[E].any(1), None, E, fe)
+            e = m["p"]["piece"]
     # distance euclidienne au bord de pièce, mesurée sur des points serrés de la frontière
     E, fe = aretes(m["f"])
     lo, hi = np.full(len(E), 1 << 30), np.full(len(E), -1)
     np.minimum.at(lo, fe.ravel(), np.repeat(e, 3))
     np.maximum.at(hi, fe.ravel(), np.repeat(e, 3))
     b = np.nonzero(lo < hi)[0]
+    per = [i for i, x in enumerate(at.noms) if x == "perforations"]
     v, S = m["v"], len(m["v"])
     if len(b):
         w = np.array([0.0, 0.33, 0.67])
@@ -1005,6 +1041,8 @@ def assembler(at, a, echelle, piqures=True):
         bas = np.minimum(niv[lo[b]], niv[hi[b]])[np.where(loin, 0, i) // 3]
         np.minimum.at(bas_v := np.full(S, 1e9), m["f"].ravel(), np.repeat(niv[e], 3))  # au bord, la plus basse des pièces
         h = np.where(bas < bas_v, bas + (bas_v - bas) * _marche(d, 0, 0.9 * k), bas_v)
+        o = ~(np.isin(lo[b], per) | np.isin(hi[b], per))
+        m["s"]["_couture"] = cKDTree(q.reshape(-1, 3, 3)[o].reshape(-1, 3)).query(v, distance_upper_bound=9 * k)[0].clip(0, 9 * k) if o.any() else np.full(S, 9 * k)
         n0 = normales(v, m["f"])
         m["v"] = v + h[:, None] * m["n"]
         n = m["n"] + normales(m["v"], m["f"]) - n0
@@ -1232,6 +1270,7 @@ def forme(a, sorte=None):
         demi = np.abs(B[:, 0] - haut[:, 0])[:, None]
         t = np.linspace(0, 1, 160)[None, :, None]
         c1, c2 = B + 0.42 * np.minimum(D, 90) * t0, haut + ((1 - vers) * 0.33 * D + vers * np.minimum(0.62 * demi, D)) * t1
+        c1, c2 = (gaussian_filter1d(c, 5, axis=0, mode="nearest") for c in (c1, c2))  # sinon la surface se replie là où le col rejoint la crête
         X = (1 - t) ** 3 * B[:, None] + 3 * (1 - t) ** 2 * t * c1[:, None] + 3 * (1 - t) * t**2 * c2[:, None] + t**3 * haut[:, None]
         if zc > 125:  # cheville plus fine
             X[..., 0] -= xc(X[..., 1])
@@ -1384,7 +1423,7 @@ def forme(a, sorte=None):
     H_ = (ztop + leve - zbot)[None]
     zz = zbot[None] + h_ * H_
     dd = welt + evase * (1 - h_) + bombe * 4 * h_ * (1 - h_) - 1.2 * _marche(-h_, -0.08, 0) * 1.0 + vag[0] * np.sin(2 * np.pi * (s_[None] / vag[1] + 0.8 * h_)) * np.sin(np.pi * h_)
-    rain = creneaux * (np.abs(((zz / u(4.5, 9)) % 1) - 0.5) < 0.12) * (h_ > 0.25) * (h_ < 0.9)
+    rain = creneaux * (np.arange(K)[:, None] % a.integers(3, 8) == 0) * (h_ > 0.25) * (h_ < 0.9)
     dents = prof * ((s_[None] / per) % 1 < 0.35) * (h_ < min(0.3, 4.5 / max(H_.mean(), 5)))
     Rn = np.concatenate([cot[None] + dd[..., None] * nor[None], zz[..., None]], 2)
     dd = dd - rain - dents
@@ -1423,7 +1462,7 @@ def forme(a, sorte=None):
     langue = 0
     if gor > 5:  # languette : bande glissée sous la gorge, qui dépasse au-dessus du col
         top = crete[(crete[:, 0] > avc) & (crete[:, 0] < avc + gor + 12)]
-        t = top[0] - top[min(25, len(top) - 1)]
+        t = top[0] - top[min(int(u(160, 330)), len(top) - 1)]
         t = t / np.linalg.norm(t)
         dep = u(6, 32)
         lig = np.concatenate([top[0] + t * np.linspace(dep, 1, 40)[:, None], top])
@@ -1432,7 +1471,7 @@ def forme(a, sorte=None):
         tg /= np.linalg.norm(tg, axis=1, keepdims=True)
         nl = np.cross(np.tile([[1.0, 0, 0]], (90, 1)), tg)
         nl *= np.sign(nl[:, 1:2] + nl[:, 2:3] + 1e-9)
-        wl = (larg + 9) * np.minimum(1, (np.arange(90) / 5 + 0.25) ** 0.4)
+        wl = (larg + 9) * (1 - 0.75 * np.maximum(1 - (np.arange(90) + 0.3) / u(5, 14), 0) ** 2.2) ** 0.5
         x = np.linspace(-1, 1, 22)
         fl = lambda c_, e: lig[:, None] + (wl[:, None] * x[None])[..., None] * [[[1.0, 0, 0]]] - (c_ + e + (0.012 + 0.05 / larg * 4) * (wl[:, None] * x[None]) ** 2)[..., None] * nl[:, None]
         el = u(1.5, 5)
@@ -1548,7 +1587,7 @@ def scans(dossier):
     return [d.name for d in sorted((Path(dossier).expanduser() / "brut/objects").iterdir()) if not fiche_scan(d.name)["ecarter"]]
 
 
-def en_cache(nom, dossier, cible=120_000):
+def en_cache(nom, dossier, cible=105_000):
     """Préparation d'un scan, lue ou écrite dans `cache/<nom>.npz` : zones de base, lacets et repères compris."""
     d = Path(dossier).expanduser()
     c = d / "cache" / f"{nom}.npz"
@@ -1565,8 +1604,10 @@ def en_cache(nom, dossier, cible=120_000):
         if aires(m)[l].sum() > 250 * (m["L"] / 290) ** 2:
             m["p"]["lacet"] = l
     c.parent.mkdir(exist_ok=True)
-    np.savez(c, **{q: m[q].astype(np.float32) if m[q].dtype.kind == "f" else m[q] for q in ("v", "n", "f", "uv")}, **{q: m[q] for q in ("avant", "L", "H", "demi")},
+    prov = c.with_name(f"{nom}.{os.getpid()}.tmp.npz")  # écrit à part puis renommé : plusieurs processus peuvent préparer le même scan
+    np.savez(prov, **{q: m[q].astype(np.float32) if m[q].dtype.kind == "f" else m[q] for q in ("v", "n", "f", "uv")}, **{q: m[q] for q in ("avant", "L", "H", "demi")},
              **{"s_" + q: x.astype(np.float32) for q, x in m["s"].items() if q in ("dsem", "dcol", "ecart", "hsem", "semelle", "relief", "rvb", "inter")}, **{"p_" + q: x for q, x in m["p"].items()})
+    os.replace(prov, c)
     return en_cache(nom, dossier, cible)
 
 
@@ -1604,15 +1645,25 @@ def chaussure(graine, dossier, echelle=None, mode=None, nom=None, piqures=None):
     if "oeillets" in m:
         at.oeillets = m["oeillets"]
     if mode in ("scan", "mixte"):
-        colorier(at, a, genre, emp, TIGE, 13)
+        colorier(at, a, genre, emp, TIGE, 10 if mode == "scan" else 6)
         colorier(at, a, genre, 1, INTERCALAIRE, 3)
     if genre != "sandale" and (mode in ("patron", "procedural") or mode == "mixte" or len(np.unique(at.m["p"]["piece"])) < 6):
-        tracer(at, a, genre)
+        tracer(at, a, genre, 0.5 if mode == "mixte" else 1.0)
     if mode != "scan":
         semelles(at, a)
     percements(at, a, genre)
     d = assembler(at, a, echelle, a.random() < 0.7 if piqures is None else piqures)
     return d | {"source": source, "page": page, "licence": licence, "mode": str(mode), "genre": genre, "id": nom or f"procedural_{graine}"}
+
+
+def tirer_matiere(role, a):
+    """Une matière plausible pour ce rôle : nom, substance, tuile de relief (nom pour `reliefs.fabriquer`, ou rien) et rugosité. Rien pour un simple trou."""
+    p = TABLE["matieres_par_role"].get(role, TABLE["matieres_par_role"]["empeigne"])
+    if not p:
+        return None
+    nom = str(a.choice(list(p), p=np.array(list(p.values())) / sum(p.values())))
+    x = TABLE["matieres"][nom]
+    return {"matiere": nom, "substance": x["substance"], "tuile": x["tuiles"][a.integers(len(x["tuiles"]))], "rugosite": float(a.uniform(*x["rugosite"]))}
 
 
 def colorier(at, a, genre, piece, zone, combien):
@@ -1730,3 +1781,50 @@ def vue(m, couleur, az, el, L=300, H=220, ombre=True, zoom=1.0, centre=None):
 
 TEINTES = np.array([[31, 119, 180], [255, 127, 14], [44, 160, 44], [214, 39, 40], [148, 103, 189], [140, 86, 75], [227, 119, 194], [127, 127, 127], [188, 189, 34],
                     [23, 190, 207], [255, 215, 90], [20, 60, 60], [170, 220, 255], [255, 180, 200], [80, 255, 160], [90, 0, 90], [200, 120, 40], [0, 90, 255]]) / 255
+
+
+def planche(ds, chemin, colonnes=3, L=260, H=190):
+    """Planche : à gauche la couleur d'origine, puis une couleur par pièce sous deux angles."""
+    import cv2
+    I = []
+    for d in ds:
+        m, t = {"v": d["v"].astype(float), "f": d["f"]}, TEINTES[d["piece"] % len(TEINTES)]
+        im = np.concatenate([vue(m, d["couleur"], 180, 12, L, H), vue(m, t, 180, 12, L, H), vue(m, t, 50, 40, L, H)], 1).copy()
+        cv2.putText(im, f"{d['id'][:44]} {d['mode']} {len(d['noms'])}", (3, 11), 0, 0.38, (200, 0, 0), 1, cv2.LINE_AA)
+        I.append(im)
+    I += [np.full_like(I[0], 255)] * (-len(I) % colonnes)
+    cv2.imwrite(str(chemin), np.concatenate([np.concatenate(I[k:k + colonnes], 1) for k in range(0, len(I), colonnes)], 0)[..., ::-1])
+
+
+def _preparer(x):
+    try:
+        en_cache(*x)
+        return None
+    except Exception as e:
+        return f"{x[0]} {e!r}"
+
+
+def _une(x):
+    return chaussure(*x[:2], mode=x[2], nom=x[3], echelle=290)
+
+
+def principal():
+    from multiprocessing import Pool
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("quoi", choices=["preparer", "planche"])
+    p.add_argument("dossier")
+    p.add_argument("sortie", nargs="?")
+    p.add_argument("--coeurs", type=int, default=5)
+    p.add_argument("--n", type=int, default=24)
+    p.add_argument("--graine", type=int, default=0)
+    p.add_argument("--mode")
+    a = p.parse_args()
+    with Pool(a.coeurs) as q:
+        if a.quoi == "preparer":
+            print("échecs :", [r for r in q.imap_unordered(_preparer, [(n, a.dossier) for n in scans(a.dossier)]) if r], flush=True)
+        else:
+            planche(q.map(_une, [(a.graine + i, a.dossier, a.mode, None) for i in range(a.n)], chunksize=1), a.sortie)
+
+
+if __name__ == "__main__":
+    principal()

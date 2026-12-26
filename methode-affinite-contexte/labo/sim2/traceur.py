@@ -201,8 +201,8 @@ def lire_tuile(sc, base, n, u, v, actif):
 class Point:
     """Ce qu'il faut savoir d'un point de surface pour l'éclairer. Structure lue par Dr.Jit."""
 
-    DRJIT_STRUCT = {"P": V3, "Ng": V3, "Ns": V3, "N": V3, "Nd": V3, "T": V3, "V": V3, "rho": C3, "f0": C3, "a1": F, "a2": F, "w2": F, "sigma": F, "metal": M, "fond": F, "sheen": F, "sheen_r": F,
-                    "vernis": F, "vernis_r": F, "aniso": F, "sss": F, "nv": F, "wd1": F, "wd2": F, "ws": F, "wsheen": F, "wcoat": F, "ecoat": F, "ab1": F, "ab2": F, "acoat": F, "asheen": F,
+    DRJIT_STRUCT = {"P": V3, "Ng": V3, "Ns": V3, "N": V3, "Nd": V3, "Nc": V3, "T": V3, "V": V3, "rho": C3, "f0": C3, "a1": F, "a2": F, "w2": F, "sigma": F, "metal": M, "fond": F, "sheen": F, "sheen_r": F,
+                    "vernis": F, "vernis_r": F, "ac": F, "aniso": F, "sss": F, "nv": F, "nvc": F, "wd1": F, "wd2": F, "ws": F, "wsheen": F, "wcoat": F, "ecoat": F, "ab1": F, "ab2": F, "acoat": F, "asheen": F,
                     "lambert": M, "prim": U, "b": V2}
 
 
@@ -278,6 +278,7 @@ def surface(sc, tab, prim, b, V, actif, min_pdf):
     q.rho, q.f0, q.metal = dr.clip(rho, 0, 1), dr.clip(f0, 0, 1), par("metal") > 0.5
     q.w2, q.sigma, q.fond, q.aniso, q.sss = par("w2"), par("sigma"), par("fond"), par("aniso"), par("sss")
     q.sheen, q.sheen_r, q.vernis, q.vernis_r = par("sheen"), par("sheen_r"), par("vernis"), par("vernis_r")
+    q.ac = dr.maximum(q.vernis_r**2, flou)
     q.lambert = par("lambert") > 0.5
     T = V3(A[3].x, A[3].y, A[3].z)
     Y = dr.cross(q.N, T)
@@ -285,18 +286,21 @@ def surface(sc, tab, prim, b, V, actif, min_pdf):
     # Poids des couches (tables d'albédo)
     q.nv = dr.dot(q.N, V)
     nv = dr.clip(q.nv, 0, 1)
+    q.Nc = valide(q.Ng, V, q.Ns)  # le vernis est lisse : il ne suit pas le relief qu'il couvre
+    q.nvc = dr.dot(q.Nc, V)
+    nvc = dr.clip(q.nvc, 0, 1)
     nvd = dr.clip(dr.dot(q.Nd, V), 0, 1)
     R = dr.select(q.sheen > 0, table2(tab["sheen"], nvd, q.sheen_r, 32, 2048), 0)
     q.asheen = q.sheen * R
     W = dr.clip(1 - q.asheen, 0, 1)
     q.wsheen = q.sheen
     # Vernis d'indice 1,5
-    E = dr.maximum(table2(tab["E"], q.vernis_r, nv, 32), 1e-3)
+    E = dr.maximum(table2(tab["E"], q.vernis_r, nvc, 32), 1e-3)
     moy = table1(tab["Eavg"], q.vernis_r, 32)
     fss = 0.5 / (4.08567 + 1.00071 * 1.5)
     fms = fss * moy / (1 - fss * (1 - moy))
     sombre = E + fms * (1 - E)
-    Ac = dr.lerp(0.04, 1, table3(tab["schlick"], q.vernis_r, nv, F(math.sqrt(0.2))))
+    Ac = dr.lerp(0.04, 1, table3(tab["schlick"], q.vernis_r, nvc, F(math.sqrt(0.2))))
     q.acoat = q.vernis * sombre * Ac * W
     q.wcoat, q.ecoat = q.vernis * sombre * W, 1 / E
     W = W * dr.clip(1 - q.vernis * sombre * Ac, 0, 1)
@@ -341,6 +345,16 @@ def _ggx(q, a, L, H, nl, nh, aniso):
     return base / (1 + lv + ll), base / (1 + lv)
 
 
+def _ggx_rond(N, V, nv, a, L, H):
+    # Le même lobe, sans direction privilégiée, autour d'une autre normale
+    nl, nh = dr.dot(N, L), dr.clip(dr.dot(N, H), 0, 1)
+    D = a * a / (PI * dr.maximum((nh * nh * (a * a - 1) + 1) ** 2, 1e-20))
+    lam = lambda c: 0.5 * (dr.sqrt(1 + a * a * (1 / dr.maximum(c * c, 1e-12) - 1)) - 1)
+    base = D / dr.maximum(4 * nv, 1e-6)
+    ok = (nl > 0) & (nv > 0)
+    return dr.select(ok, base / (1 + lam(nv) + lam(nl)), 0), dr.select(ok, base / (1 + lam(nv)), 0)
+
+
 def eclairer(sc, tab, q, L, pdfs=None):
     """Réflectance fois cosinus vers `L`. `pdfs` : probabilités des lobes (diffus, brillant 1, brillant 2, vernis), pour rendre aussi la densité du tirage."""
     H = dr.normalize(q.V + L)
@@ -369,9 +383,8 @@ def eclairer(sc, tab, q, L, pdfs=None):
     Fr = dr.select(q.metal, q.f0 + (1 - q.f0) * c5, C3(dr.lerp(F0, 1, reel)))
     f1, p1 = _ggx(q, q.a1, L, H, nl, nh, q.aniso)
     f2, p2 = _ggx(q, q.a2, L, H, nl, nh, q.aniso)
-    fc, pc = _ggx(q, q.vernis_r**2, L, H, nl, nh, F(0))
-    brillant = Fr * q.ws * dr.lerp(f1, f2, q.w2) + q.wcoat * q.ecoat * fresnel(vh, F(1.5)) * fc
-    s += dr.select(devant & (signe >= 0), brillant, 0)
+    fc, pc = _ggx_rond(q.Nc, q.V, q.nvc, q.ac, L, H)
+    s += dr.select(devant & (signe >= 0), Fr * q.ws * dr.lerp(f1, f2, q.w2), 0) + dr.select(q.lambert, 0, q.wcoat * q.ecoat * fresnel(vh, F(1.5)) * fc)
     # Sheen
     B = dr.cross(q.Nd, q.V)
     B = dr.select(dr.squared_norm(B) > 1e-10, dr.normalize(B), mi.coordinate_system(q.Nd)[0])
@@ -383,33 +396,8 @@ def eclairer(sc, tab, q, L, pdfs=None):
     s = dr.select(q.lambert, q.rho * lambert, s)
     if pdfs is None:
         return s
-    p = pdfs[0] * lambert + dr.select(devant, pdfs[1] * p1 + pdfs[2] * p2 + pdfs[3] * pc, 0)
+    p = pdfs[0] * lambert + dr.select(devant, pdfs[1] * p1 + pdfs[2] * p2, 0) + pdfs[3] * pc
     return s, p
-
-
-def rebondir(q, u0, u):
-    """Tire une direction. Rend (L, probabilités des lobes, vrai si diffus)."""
-    pd = dr.mean(q.rho) * dr.lerp(q.wd1, q.wd2, q.w2) * dr.select(q.sss > 0, 0, 1) + dr.select(q.fond > 0, dr.mean(q.rho), 0) + q.asheen + 1e-4
-    p1, p2, pc = (1 - q.w2) * q.ab1, q.w2 * q.ab2, q.acoat
-    total = pd + p1 + p2 + pc
-    p = [dr.select(q.lambert, 1 if k == 0 else 0, x / total) for k, x in enumerate((pd, p1, p2, pc))]
-    diffus = u0 < p[0]
-    a = dr.select(u0 < p[0] + p[1], q.a1, dr.select(u0 < p[0] + p[1] + p[2], q.a2, q.vernis_r**2))
-    vern = u0 >= p[0] + p[1] + p[2]
-    asp = dr.sqrt(1 - 0.9 * dr.select(vern, 0, q.aniso))
-    ax, ay = dr.clip(a / asp, 1e-4, 1), dr.clip(a * asp, 1e-4, 1)
-    # Normale visible, par la calotte de Dupuy et Benyoub (2023)
-    B = dr.cross(q.N, q.T)
-    v = dr.normalize(V3(ax * dr.dot(q.V, q.T), ay * dr.dot(q.V, B), dr.maximum(q.nv, 1e-4)))
-    phi = 2 * PI * u.x
-    z = dr.fma(1 - u.y, 1 + v.z, -v.z)
-    st = dr.safe_sqrt(1 - z * z)
-    h = V3(st * dr.cos(phi), st * dr.sin(phi), z) + v
-    h = dr.normalize(V3(ax * h.x, ay * h.y, dr.maximum(h.z, 1e-6)))
-    H = h.x * q.T + h.y * B + h.z * q.N
-    Lb = 2 * dr.dot(q.V, H) * H - q.V
-    Ld = mi.Frame3f(q.Nd).to_world(mi.warp.square_to_cosine_hemisphere(mi.Point2f(u)))
-    return dr.normalize(dr.select(diffus, Ld, Lb)), p, diffus
 
 
 def decalage_ombre(sc, q, actif):
@@ -430,18 +418,20 @@ def decalage_ombre(sc, q, actif):
     return s * n * dr.maximum(dr.minimum(dr.minimum(h0, h1), h2), 0.5 * s * h)
 
 
-def normale_visible(q, a, aniso, u):
-    """Normale de microfacette visible depuis `q.V`, par la calotte de Dupuy et Benyoub (2023)."""
+def normale_visible(q, a, aniso, u, vern):
+    # Normale de microfacette visible depuis `q.V`, par la calotte de Dupuy et Benyoub (2023). `vern` : autour de la normale lisse du vernis
     asp = dr.sqrt(1 - 0.9 * aniso)
     ax, ay = dr.clip(a / asp, 1e-4, 1), dr.clip(a * asp, 1e-4, 1)
-    B = dr.cross(q.N, q.T)
-    v = dr.normalize(V3(ax * dr.dot(q.V, q.T), ay * dr.dot(q.V, B), dr.maximum(q.nv, 1e-4)))
+    N = dr.select(vern, q.Nc, q.N)
+    T = dr.select(vern, mi.coordinate_system(q.Nc)[0], q.T)
+    B = dr.cross(N, T)
+    v = dr.normalize(V3(ax * dr.dot(q.V, T), ay * dr.dot(q.V, B), dr.maximum(dr.dot(N, q.V), 1e-4)))
     phi = 2 * PI * u.x
     z = dr.fma(1 - u.y, 1 + v.z, -v.z)
     st = dr.safe_sqrt(1 - z * z)
     h = V3(st * dr.cos(phi), st * dr.sin(phi), z) + v
     h = dr.normalize(V3(ax * h.x, ay * h.y, dr.maximum(h.z, 1e-6)))
-    return h.x * q.T + h.y * B + h.z * q.N
+    return h.x * T + h.y * B + h.z * N
 
 
 def rebondir(q, u0, u):
@@ -454,8 +444,8 @@ def rebondir(q, u0, u):
     p = [dr.select(q.lambert, F(1 if k == 0 else 0), x / total) for k, x in enumerate((pd, p1, p2, pc, dessous))]
     c = [p[0], p[0] + p[1], p[0] + p[1] + p[2], p[0] + p[1] + p[2] + p[3]]
     diffus, vern, entre = u0 < c[0], (u0 >= c[2]) & (u0 < c[3]), ~q.lambert & (u0 >= c[3]) & (p[4] > 0)
-    a = dr.select(u0 < c[1], q.a1, dr.select(u0 < c[2], q.a2, q.vernis_r**2))
-    H = normale_visible(q, dr.select(entre, q.a1, a), dr.select(vern, 0, q.aniso), u)
+    a = dr.select(u0 < c[1], q.a1, dr.select(u0 < c[2], q.a2, q.ac))
+    H = normale_visible(q, dr.select(entre, q.a1, a), dr.select(vern, 0, q.aniso), u, vern)
     Lb = 2 * dr.dot(q.V, H) * H - q.V
     # Réfraction, pour la lumière qui entre
     r0 = dr.sqrt(dr.clip(q.f0.x, 0, 0.99))
@@ -467,7 +457,7 @@ def rebondir(q, u0, u):
 
 
 @dr.syntax
-def marcher(scene, P, D, rho, libre, rng, actif, pas_max=96):
+def marcher(scene, P, D, rho, libre, rng, actif, pas_max=256):
     """Marche aléatoire sous la surface, sans direction privilégiée (`subsurface_random_walk.h`, conversion de van de Hulst). `libre` : libre parcours moyen en mm."""
     rho = dr.clip(rho, 1e-3, 1)
     s2 = (4.20863 * rho - dr.sqrt(9.59217 + 41.6808 * rho + 17.7126 * rho * rho) + 4.09712) ** 2
@@ -503,14 +493,15 @@ def marcher(scene, P, D, rho, libre, rng, actif, pas_max=96):
 @dr.syntax
 def suivre(scene, sc, tab, ray, slot, base_led, rng, acc, touche_objet, n_objet, n_led, prof, avec_sss):
     """Suit un lot de chemins partis des caméras et ajoute dans `acc` [slot, LED, 3] ce que chaque LED y envoie. `touche_objet` compte les échantillons qui voient l'objet."""
-    beta, actif, k_rebond = C3(1), M(True), U(0)
+    beta, actif, k_rebond, premier = C3(1), M(True), U(0), M(True)
     min_pdf, n_diff, n_bril = F(dr.inf), U(0), U(0)
     dehors, prim_s, b_s = M(False), U(0), V2(0)   # sortie d'une marche sous la surface : le point est déjà connu
     while dr.hint(actif, label="chemin"):
         pi = scene.ray_intersect_preliminary(ray, coherent=False, active=actif & ~dehors)
         actif &= dehors | pi.is_valid()
         prim, b = dr.select(dehors, prim_s, pi.prim_index), dr.select(dehors, b_s, V2(pi.prim_uv))
-        dr.scatter_add(touche_objet, F(1), slot, actif & (k_rebond == 0) & (prim < n_objet))
+        dr.scatter_add(touche_objet, F(1), slot, actif & premier & (prim < n_objet))
+        premier = M(False)
         q = surface(sc, tab, prim, b, dr.select(dehors, ray.d, -ray.d), actif, min_pdf)
         q.lambert |= dehors
         q.rho = dr.select(dehors, 1, q.rho)
@@ -552,11 +543,11 @@ def suivre(scene, sc, tab, ray, slot, base_led, rng, acc, touche_objet, n_objet,
             dehors = entre & sorti
             prim_s, b_s, L = dr.select(dehors, prim_n, prim_s), dr.select(dehors, b_n, b_s), dr.select(dehors, D, L)
         brillant = ~(diffus | entre)
-        n_diff, n_bril = n_diff + dr.select(brillant, U(0), U(1)), n_bril + dr.select(brillant, U(1), U(0))
+        n_diff, n_bril = n_diff + dr.select(diffus, U(1), U(0)), n_bril + dr.select(brillant, U(1), U(0))
         actif &= (pdf > 1e-9) & (n_diff <= 3) & (n_bril <= 4) & (dehors | (dr.dot(q.Ng, L) > 0))
         beta = beta * f / dr.maximum(pdf, 1e-9)
         min_pdf = dr.select(dehors, 0.3, dr.minimum(min_pdf, pdf))
-        k_rebond += 1
+        k_rebond += dr.select(entre, U(0), U(1))  # comme Cycles, un passage sous la surface ne compte pas comme un rebond
         # Roulette russe : l'objet est isolé, la plupart des chemins ne rapportent plus rien
         garde = dr.clip(dr.max(beta), 0.05, 1)
         actif &= (rng.next_float32() < garde) & (k_rebond < prof)
@@ -570,7 +561,7 @@ def r2(k):
     return np.stack([(0.5 + k * 0.7548776662466927) % 1, (0.5 + k * 0.5698402909980532) % 1], 1).astype(np.float32)
 
 
-def tracer(sc, R, C, focale, centre, led_p, led_a, mu, I0, pixels, vue, spp=32, prof=6, graine=0, flou=0.0, voies=24_000_000, bilineaire=False, bloc=1):
+def tracer(sc, R, C, focale, centre, led_p, led_a, mu, I0, pixels, vue, spp=32, prof=7, graine=0, flou=0.0, voies=24_000_000, bilineaire=False, bloc=1):
     """Radiance [N, L, 3] de pixels sous chaque LED, et part des échantillons qui voient l'objet [N].
 
     `R`, `C` : caméras [V, 3, 3], [V, 3]. `led_p`, `led_a` : LED dans le repère du monde [V, L, 3]. `pixels` : [N, 2] colonne et ligne (centre du premier pixel en 0), `vue` : [N].

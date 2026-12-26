@@ -410,6 +410,8 @@ def rendre(dossier, s, args):
             (x0, y0), (x1, y1) = np.clip(u.min(0) - 4 / n, 0, 1), np.clip(u.max(0) + 4 / n, 0, 1)
             r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = x0, x1, 1 - y1, 1 - y0
         r.filepath = str(dossier / f"{args.prefixe}_{k}.exr")
+        # Cycles garde la scène entre les poses, puis l'oublie : sinon des lampes ou des matières passent d'une scène à la suivante (E077)
+        r.use_persistent_data = k + 1 < min(args.poses, len(d["C"]))
         bpy.ops.render.render(write_still=True)
     (dossier / ("rendu" if args.prefixe == "pose" else f"rendu_{args.prefixe}")).touch()
 
