@@ -159,6 +159,26 @@ class Scene:
     sol: float = -np.inf
     _cache: dict = field(default_factory=dict)
 
+    # La caméra et les lampes passent par ces méthodes : `labo/reel/bonn.py` les remplace pour un autre dispositif
+    def taille(self, k):
+        return self.hauteur, self.largeur
+
+    def focale(self, k):
+        return self.f
+
+    def directions(self, k, x, y):
+        """Rayons non normés, dans le repère du maillage, des pixels de colonne `x` et de ligne `y`."""
+        return np.stack([(x - self.cx) / self.f, (y - self.cy) / self.f, np.ones(len(x))], 1) @ self.R[k].T
+
+    def projeter(self, k, points):
+        """Colonne, ligne et profondeur des points du maillage."""
+        c = (points - self.C[k]) @ self.R[k]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            return self.f * c[:, 0] / c[:, 2] + self.cx, self.f * c[:, 1] / c[:, 2] + self.cy, c[:, 2]
+
+    def leds_monde(self, k):
+        return self.C[k] + self.leds["pos"] @ self.R[k].T, self.leds["axe"] @ self.R[k].T
+
     def masque(self, k):
         if self.sphere:
             return self._coller(self._vue(k)["masque"], k)
@@ -212,6 +232,10 @@ def charger_scene(jeu, nom, tier):
     if scene_fermee(nom):
         raise ValueError(f"objet fermé : {nom}")
     base = racine() / jeu
+    if (base / nom / "objet.json").exists():  # jeu au format libre (Bonn)
+        from labo.reel.bonn import charger_libre
+
+        return charger_libre(base / nom)
     dossier = base / nom / "mvps" / tier
     sfm = json.loads((dossier / "sfm.json").read_text(encoding="utf-8"))
     transfos = {p["poseId"]: p["pose"]["transform"] for p in sfm["poses"]}

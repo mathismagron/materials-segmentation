@@ -34,7 +34,7 @@ def _cadre(masque, marge):
 
 
 def _leds_monde(scene, k):
-    return scene.C[k] + scene.leds["pos"] @ scene.R[k].T, scene.leds["axe"] @ scene.R[k].T
+    return scene.leds_monde(k)
 
 
 def _eclaires(scene, k, points, normales):
@@ -74,15 +74,15 @@ def _indirect(scene, vues, points, normales, grille, h, w, origine, q_px, pas=4,
     m = scene.rayons.normales(face[i])
     m[(m * d[i]).sum(1) > 0] *= -1
     # Cellule de la vue de référence qui montre le point touché
-    c = (q - scene.C[vues[0]]) @ scene.R[vues[0]]
-    u = np.floor((scene.f * c[:, 0] / c[:, 2] + scene.cx + 0.5 - origine[1]) / q_px).astype(int)
-    r = np.floor((scene.f * c[:, 1] / c[:, 2] + scene.cy + 0.5 - origine[0]) / q_px).astype(int)
+    x, y, z = scene.projeter(vues[0], q)
+    u = np.floor((x + 0.5 - origine[1]) / q_px).astype(int)
+    r = np.floor((y + 0.5 - origine[0]) / q_px).astype(int)
     dedans = (u >= 0) & (u < w) & (r >= 0) & (r < h)
     table = np.full(h * w, -1)
     table[grille] = np.arange(len(grille))
     cel = np.where(dedans, table[np.where(dedans, r * w + u, 0)], -1)
     ecart = np.linalg.norm(points[cel] - q, axis=1)
-    cel = np.where((cel >= 0) & (ecart < 5 * q_px * c[:, 2] / scene.f), cel, -1)
+    cel = np.where((cel >= 0) & (ecart < 5 * q_px * z / scene.focale(vues[0])), cel, -1)
     touchees = np.full(len(o), -1, np.int32)
     touchees[i] = cel
     i, q, m = i[cel < 0], q[cel < 0], m[cel < 0]
@@ -121,7 +121,7 @@ def extraire(scene, reference, n_vues=8, recoloration=None):
 
     # Points de surface vus par chaque pixel
     py, px = np.nonzero(toile)
-    d = np.stack([(px + x0 - scene.cx) / scene.f, (py + y0 - scene.cy) / scene.f, np.ones(len(px))], 1) @ scene.R[reference].T
+    d = scene.directions(reference, px + x0, py + y0)
     d /= np.linalg.norm(d, axis=1, keepdims=True)
     face, t = scene.rayons.premier(np.broadcast_to(scene.C[reference], d.shape), d)
     touche = face >= 0
@@ -132,7 +132,8 @@ def extraire(scene, reference, n_vues=8, recoloration=None):
         normales[touche] = (points[touche] - scene.sphere[0]) / scene.sphere[1]
     normales[(normales * d).sum(1) > 0] *= -1
 
-    pile, brut = scene.pile(reference, (y0, min(y1, scene.hauteur), x0, min(x1, scene.largeur)))
+    hauteur, largeur = scene.taille(reference)
+    pile, brut = scene.pile(reference, (y0, min(y1, hauteur), x0, min(x1, largeur)))
     if recoloration:
         pile = recolorer_exr(pile, toile[:pile.shape[1], :pile.shape[2]], recoloration)
         brut = pile.max(axis=-1)
@@ -155,16 +156,13 @@ def extraire(scene, reference, n_vues=8, recoloration=None):
     autres = np.zeros((len(rep), len(vues) - 1, n_led, 3), np.float16)
     ok_autres = np.zeros((len(rep), len(vues) - 1, n_led), bool)
     for v, k in enumerate(vues[1:]):
-        c = (pc - scene.C[k]) @ scene.R[k]
-        with np.errstate(divide="ignore", invalid="ignore"):
-            u = scene.f * c[:, 0] / c[:, 2] + scene.cx
-            r = scene.f * c[:, 1] / c[:, 2] + scene.cy
+        u, r, z = scene.projeter(k, pc)
         m = scene.masque(k)
         vers = scene.C[k] - pc
         dist = np.linalg.norm(vers, axis=1)
         vers /= dist[:, None]
-        vis = tc & (c[:, 2] > 0) & ((vers * nc).sum(1) > 0.05)
-        vis &= (u >= 1) & (u < scene.largeur - 2) & (r >= 1) & (r < scene.hauteur - 2)
+        vis = tc & (z > 0) & ((vers * nc).sum(1) > 0.05)
+        vis &= (u >= 1) & (u < scene.taille(k)[1] - 2) & (r >= 1) & (r < scene.taille(k)[0] - 2)
         i = np.flatnonzero(vis)
         ui, ri = np.floor(u[i]).astype(int), np.floor(r[i]).astype(int)
         i = i[m[ri, ui] & m[ri, ui + 1] & m[ri + 1, ui] & m[ri + 1, ui + 1]]
@@ -194,7 +192,7 @@ def extraire(scene, reference, n_vues=8, recoloration=None):
         "indirect_cases": cases.astype(np.int32), "indirect_ferme": ferme.astype(np.float32), "indirect": recu,
         "indirect_touchees": touchees,
         "forme": np.array([h, w, q]), "origine": np.array([y0, x0]), "vues": np.array(vues),
-        "image": np.array([scene.hauteur, scene.largeur]),
+        "image": np.array(scene.taille(reference)),
         "px": np.stack([py, px], 1).astype(np.int32), "touche": touche,
         "points": points.astype(np.float32), "normales": normales.astype(np.float32),
         "mesures": (mesures * ECHELLE).astype(np.float16), "ok": np.packbits(ok, axis=1),
@@ -202,7 +200,7 @@ def extraire(scene, reference, n_vues=8, recoloration=None):
         "autres": autres, "ok_autres": np.packbits(ok_autres.reshape(len(rep), -1), axis=1),
         "cameras": scene.C[vues], "led_pos": np.stack([a for a, _ in leds]), "led_axe": np.stack([b for _, b in leds]),
         "led_mu": scene.leds["mu"], "led_I0": scene.leds["I0"], "Rref": scene.R[reference],
-        "pas_mm": np.array(np.median(t[touche]) / scene.f), "n_led": np.array(n_led), "face": face[rep].astype(np.int32), "face_px": face.astype(np.int32),
+        "pas_mm": np.array(np.median(t[touche]) / scene.focale(reference)), "n_led": np.array(n_led), "face": face[rep].astype(np.int32), "face_px": face.astype(np.int32),
     }
 
 

@@ -12,7 +12,7 @@ def exposition(s, ref, n=700):
     """Plus petit angle au miroir [poses, points] que montre chaque pose, pour des points vus par la référence. 90 : pas vu, ou à l'ombre."""
     y, x = np.nonzero(s.masque(ref))
     i = np.random.default_rng(0).choice(len(y), min(n, len(y)), False)
-    d = np.stack([(x[i] - s.cx) / s.f, (y[i] - s.cy) / s.f, np.ones(len(i))], 1) @ s.R[ref].T
+    d = s.directions(ref, x[i], y[i])
     d /= np.linalg.norm(d, axis=1, keepdims=True)
     f, t = s.rayons.premier(np.broadcast_to(s.C[ref], d.shape), d)
     k = f >= 0
