@@ -145,8 +145,23 @@ def creer_decor(graine, dev="cpu", R=176, n_vues=8, leds_max=36, secondaires=24,
         La.append(axe @ A.T)
     Lp, La = torch.stack(Lp), torch.stack(La)
 
-    Pc, Nc = P[rep], N[rep]
     sol = float(P[:, 2].min()) - alea.uniform(0, 3)
+    pas = float(cote * dist / n)
+    lot = Lot(H=R, W=R, q=q, pas=pas, px=px, cellule=cellule, grille=grille, rep=rep, P=P, Ng=N, Y=None, ok=None,
+              Ya=None, oka=None, C=C, Lp=Lp, La=La, mu=mu, I0=I0, axes=axes, cases=None, recu=None, ferme=None, touchees=None)
+
+    def projeter(q_):
+        c = (q_ - C[0]) @ axes
+        return (((c[:, 0] / c[:, 2].clamp_min(1) - mx) / cote + 0.5) * R).floor().long(), (((c[:, 1] / c[:, 2].clamp_min(1) - my) / cote + 0.5) * R).floor().long()
+
+    return finir_decor(forme, lot, piece, Ng_donnee, g, graine, sol, secondaires, projeter, 5 * cote * dist / R)
+
+
+def finir_decor(forme, lot, piece, Ng_donnee, g, graine, sol, secondaires, projeter, loin_mm, rayon_sol=None):
+    """LED vues par chaque cellule et points de rebond, pour des pixels, des caméras et un dispositif déjà connus. Sert aussi à refaire une scène donnée."""
+    P, N, C, Lp, La, mu, rep, grille, R = lot.P, lot.Ng, lot.C, lot.Lp, lot.La, lot.mu, lot.rep, lot.grille, lot.W
+    n_vues, dev = len(C), P.device
+    Pc, Nc = P[rep], N[rep]
     depart = Pc + 0.35 * Nc
     vis = torch.ones(len(Pc), n_vues, dtype=torch.bool, device=dev)
     lum = torch.zeros(len(Pc), n_vues, len(mu), dtype=torch.bool, device=dev)
@@ -178,7 +193,8 @@ def creer_decor(graine, dev="cpu", R=176, n_vues=8, leds_max=36, secondaires=24,
     hit = torch.isfinite(tg)
     # Support : un disque horizontal sous l'objet, atteint par les rayons descendants qui ne rencontrent rien d'autre
     P_sol = o + dir_g * ((sol - o[:, 2]) / dir_g[:, 2].clamp(max=-0.02))[:, None]
-    rayon_sol = forme.taille * random.Random(graine + 0.5).uniform(1.2, 6)
+    if rayon_sol is None:
+        rayon_sol = forme.taille * random.Random(graine + 0.5).uniform(1.2, 6)
     au_sol = ~hit & (dir_g[:, 2] < -0.02) & (P_sol[:, :2].norm(dim=-1) < rayon_sol)
     P_g, N_g, piece_g = torch.zeros_like(o), torch.zeros_like(o), torch.zeros(len(o), dtype=torch.long, device=dev)
     lum_g = torch.zeros(len(o), n_vues * len(mu), dtype=torch.bool, device=dev)
@@ -201,19 +217,16 @@ def creer_decor(graine, dev="cpu", R=176, n_vues=8, leds_max=36, secondaires=24,
         libre = ~torch.isfinite(forme.tracer(P_g[i[a]] + 0.35 * N_g[i[a]], l[a, b], r[a, b], 32, 0.04))
         lum_g[i[a], b] = libre
     # Cellule qui montre chaque point touché, comme le fait l'extraction par projection
-    c = (P_g - C[0]) @ axes
-    u = (((c[:, 0] / c[:, 2].clamp_min(1) - mx) / cote + 0.5) * R).floor().long()
-    v = (((c[:, 1] / c[:, 2].clamp_min(1) - my) / cote + 0.5) * R).floor().long()
-    table = torch.full((R * R,), -1, dtype=torch.long, device=dev)
+    u, v = projeter(P_g)
+    H = lot.H
+    table = torch.full((H * R,), -1, dtype=torch.long, device=dev)
     table[grille] = torch.arange(len(grille), device=dev)
-    dedans = hit & (u >= 0) & (u < R) & (v >= 0) & (v < R)
-    cel_g = torch.where(dedans, table[(v * R + u).clamp(0, R * R - 1)], -1)
-    loin = (Pc[cel_g.clamp_min(0)] - P_g).norm(dim=-1) > 5 * cote * dist / R
+    dedans = hit & (u >= 0) & (u < R) & (v >= 0) & (v < H)
+    cel_g = torch.where(dedans, table[(v * R + u).clamp(0, H * R - 1)], -1)
+    loin = (Pc[cel_g.clamp_min(0)] - P_g).norm(dim=-1) > loin_mm
     cel_g = torch.where(loin, -1, cel_g)
     forme_g = (len(ug), secondaires)
-    pas = float(cote * dist / n)
-    lot = Lot(H=R, W=R, q=q, pas=pas, px=px, cellule=cellule, grille=grille, rep=rep, P=P, Ng=N, Y=None, ok=None,
-              Ya=None, oka=None, C=C, Lp=Lp, La=La, mu=mu, I0=I0, axes=axes, cases=ug, recu=None, ferme=None, touchees=None)
+    lot.cases = ug
     return Decor(forme, lot, piece, lum, vis, ug, hit.view(forme_g), P_g.view(*forme_g, 3), N_g.view(*forme_g, 3),
                  piece_g.view(forme_g), lum_g.view(*forme_g, n_vues, len(mu)), cel_g.view(forme_g),
                  au_sol.view(forme_g), Ng_donnee)
@@ -739,11 +752,13 @@ def _courbure(lot):
 
 
 @torch.no_grad()
-def habiller(decor, graine, n_vues=None, palette_autre=None, photo=False, p_recolore=0.5):
+def habiller(decor, graine, n_vues=None, palette_autre=None, photo=False, p_recolore=0.5, h=None, albedo_sol=None):
     """Rend (Lot complet, étiquettes par pixel [Np], étiquettes par cellule [Nc]).
 
     `palette_autre` : graine d'autres couleurs diffuses, toutes choses égales par ailleurs (nouveau rendu du même objet).
     `photo` : défauts d'une vraie prise de vue (E022). `p_recolore` : part des scènes recolorées dans l'image.
+    `h` : matières déjà posées, au format de `tirer_matieres`. La prise de vue est alors parfaite (ni bruit, ni gain, ni panne) et `albedo_sol` celui du support : c'est la scène
+    jumelle d'un rendu de Blender (E076).
     """
     alea = random.Random(graine)
     dev = decor.lot.P.device
@@ -752,7 +767,8 @@ def habiller(decor, graine, n_vues=None, palette_autre=None, photo=False, p_reco
     P, piece = lot.P, decor.piece
     V = len(lot.C) if n_vues is None else min(n_vues, len(lot.C))
 
-    h = tirer_matieres(decor, alea, g, graine, palette_autre)
+    ideal = h is not None
+    h = h or tirer_matieres(decor, alea, g, graine, palette_autre)
     mats, propre, matiere, peindre, peints = h.mats, h.propre, h.matiere, h.peindre, h.peints
     reliefs, defauts, trait, metal, direction, alea2 = h.reliefs, h.defauts, h.trait, h.metal, h.direction, h.alea2
 
@@ -807,7 +823,9 @@ def habiller(decor, graine, n_vues=None, palette_autre=None, photo=False, p_reco
     if touche.any():
         _, mg, rg, fg = matiere(Pg[touche], decor.piece_g.reshape(-1)[touche])
         rho_g[touche] = rg + 0.6 * fg * metal[peindre(Pg[touche], decor.piece_g.reshape(-1)[touche], peints, 0)][:, None]
-    if alea2.random() < 0.6:  # support gris, du noir mat au clair. Sinon, un fond qui ne renvoie rien
+    if ideal:
+        rho_g[decor.sol_g.reshape(-1)] = albedo_sol or 0.0
+    elif alea2.random() < 0.6:  # support gris, du noir mat au clair. Sinon, un fond qui ne renvoie rien
         rho_g[decor.sol_g.reshape(-1)] = math.exp(alea2.uniform(math.log(0.02), math.log(0.6)))
     gain = 1 / (1 - (rho_g.view(*decor.hit_g.shape, 3).mean(1) * 0.7).clamp(max=0.75))
     l, e = eclairement(Pg, lot.Lp[:V].reshape(-1, 3), lot.La[:V].reshape(-1, 3), lot.mu.repeat(V), lot.I0.repeat(V))
@@ -826,13 +844,15 @@ def habiller(decor, graine, n_vues=None, palette_autre=None, photo=False, p_reco
     bruit_a, bruit_b = 10 ** alea.uniform(-9.5, -8), 10 ** alea.uniform(-5.6, -4.3)
 
     def capteur(I, moyenne):
+        if ideal:
+            return I * k_rvb, (I * k_rvb).amax(-1) < 0.9
         I = I * gain_led[:, None] * teinte * k_rvb
         s2 = (bruit_a + bruit_b * I.clamp_min(0)) / moyenne
         I = (I + s2.sqrt() * torch.randn(I.shape, generator=g, device=dev)).clamp(max=1.0)
         return I, I.amax(-1) < 0.9
 
     recolor = None
-    if alea.random() < p_recolore:
+    if alea.random() < p_recolore and not ideal:
         recolor = {"perm": alea.sample(range(3), 3), "gains": [math.exp(alea.uniform(-0.8, 0.65)) for _ in range(3)],
                    "courbe": (alea.uniform(0.35, 0.6), alea.uniform(0.5, 2.5), alea.uniform(1.0, 2.2)) if alea.random() < 0.75 else None}
 
@@ -858,7 +878,7 @@ def habiller(decor, graine, n_vues=None, palette_autre=None, photo=False, p_reco
     Ya = torch.zeros(n_c, V - 1, L, 3, device=dev)
     oka = torch.zeros(n_c, V - 1, L, dtype=torch.bool, device=dev)
     if V > 1:
-        X = Pc + 0.35 * lot.pas * lot.q * torch.randn(Pc.shape, generator=g, device=dev)
+        X = Pc + 0.35 * lot.pas * lot.q * torch.randn(Pc.shape, generator=g, device=dev) * (not ideal)
         _, mc, rc, fc = matiere(X, piece[lot.rep])
         fc = f0[lot.rep]
         for k in ("alpha", "alpha2"):
@@ -892,19 +912,19 @@ def habiller(decor, graine, n_vues=None, palette_autre=None, photo=False, p_reco
                                               decale / lot.q * math.sin(vers[v]), decale / lot.q * math.cos(vers[v]),
                                               max(0.35, sigma / lot.q))
     # Drapeaux imparfaits : quelques ombres non signalées, quelques LED en panne
-    morte = torch.rand(V, L, generator=g, device=dev) < alea.choice([0.0, 0.0, 0.04, 0.12])
-    oublie = torch.rand(ok.shape, generator=g, device=dev) < alea.choice([0.0, 0.004])
+    morte = torch.rand(V, L, generator=g, device=dev) < alea.choice([0.0, 0.0, 0.04, 0.12]) * (not ideal)
+    oublie = torch.rand(ok.shape, generator=g, device=dev) < alea.choice([0.0, 0.004]) * (not ideal)
     ok_ref = ((ok | oublie) & sain) & ~morte[0]
     oka &= ~morte[None, 1:]
     # Normale du maillage : exacte, bruitée au pixel, ou légèrement fausse à grande échelle
     Ng = lot.Ng if decor.Ng_donnee is None else decor.Ng_donnee
-    erreur = 0.0 if propre else alea.choice([0.0, 0.0, 0.02, 0.05])
+    erreur = 0.0 if propre or ideal else alea.choice([0.0, 0.0, 0.02, 0.05])
     if erreur:
         lent = torch.stack([Bruit(alea, g, dev, alea.uniform(8, 40), 2)(P) for _ in range(3)], 1)
         Ng = normer(Ng + erreur * (lent + torch.randn(P.shape, generator=g, device=dev)))
     if photo and alea3.random() < 0.35:  # maillage scanné : les arêtes sont un peu arrondies
         Ng = normer(lisser(Ng, lot, alea3.uniform(0.5, 2.0)))
-    if alea.random() < 0.3:  # maillage qui porte lui-même le relief
+    if alea.random() < 0.3 and not ideal:  # maillage qui porte lui-même le relief
         Ng = normer(Ng + (n_vrai - lot.Ng) * alea.uniform(0.3, 1))
     fin = torch.tensor([m["relief"][2] ** 2 * (1 - _resolu(m, lot.pas) ** 2) if m["relief"] else 0.0 for m in mats], device=dev)[e_c]
     pente = torch.tensor([m["relief"][2] * _resolu(m, lot.pas) if m["relief"] else 0.0 for m in mats], device=dev)[e_c]

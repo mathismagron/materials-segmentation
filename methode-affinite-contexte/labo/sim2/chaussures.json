@@ -1,0 +1,18 @@
+{
+ "page": "https://huggingface.co/datasets/hugging-3d/gso-footwear-meshes",
+ "ecarter": ["Tieks", "Granimals", "Teddy_Bear", "Kiernan_Riding_Boot", "UGG_Bailey_Bow", "UGG_Bailey_Button_W"],
+ "ouvertes": ["NAPA_VALLEY", "REEF_BRAIDED", "REEF_ZENFUN", "COMFORT_REEFRESH", "Reef_Star", "adiZero_Slide"],
+ "sans_lacets": ["Slip_On_in_(Tan|Taupe)", "Slip_On_in_Coffee_e8", "SlipOn", "Loafer", "Chelsea", "Rayna", "UGG_(Bailey|Cambridge|Classic)", "Sperry_TopSider", "Sabe", "Kaitlin", "Reva", "Teva", "_2V", "DIBELLO", "ZIGSTORM", "NAPA_VALLEY", "REEF_BRAIDED", "REEF_ZENFUN", "COMFORT_REEFRESH", "Reef_Star", "adiZero_Slide"],
+ "genres": {
+  "sandale": ["NAPA_VALLEY", "REEF_BRAIDED", "REEF_ZENFUN", "COMFORT_REEFRESH", "Reef_Star", "adiZero_Slide"],
+  "ballerine": ["Kaitlin", "Reva", "Chelsea"],
+  "bottine": ["Chukka", "Boot", "BOOT", "UGG", "Sperry_TopSider", "Sabe", "BANTU"],
+  "derby": ["Great_Jones", "Stormbuck_(Lite|Plain)", "Oxford"],
+  "enfiler": ["Slip_On_in_(Tan|Taupe)", "Slip_On_in_Coffee_e8", "SlipOn", "Loafer"],
+  "bateau": ["Boat_Shoe", "Moc", "Angelfish", "Billfish", "Casco_Bay_Suede"],
+  "course": ["ASICS", "Adrenaline", "Glycerin", "Cascadia", "Ravenna", "PureFlow", "adistar", "ZIG", "RUN", "REALFLEX", "FUELTRAIN", "TURBO", "HIMARA", "DANCE", "ULTIMATIC"],
+  "basket": ["."]
+ },
+ "semelle": {"Reebok_CLASSIC_JOGGER": 0.65, "Reebok_RETRO_RUSH_2V": 0.6, "Tory_Burch_Kaitlin_Ballet_Mestico_in_BlackGold": 0.3, "Tory_Burch_Reva_Metal_Logo_Litus_Snake_Print_in_dark_BranchGold": 0.3, "Womens_Bluefish_2Eye_Boat_Shoe_in_Linen_Oat_IbrSyJdpT3h": 0.75, "Womens_Bluefish_2Eye_Boat_Shoe_in_White_Tumbled_YG44xIePRHw": 0.75, "Womens_Betty_Chukka_Boot_in_Grey_Jersey_Sequin": 0.8, "Womens_Betty_Chukka_Boot_in_Navy_Jersey_Sequin_y0SsHk7dKUX": 0.8, "Womens_Betty_Chukka_Boot_in_Navy_aEE8OqvMII4": 0.8},
+ "matieres_par_role": {}
+}

@@ -24,6 +24,8 @@ def arguments():
     p.add_argument("--poses", type=int, default=99)
     p.add_argument("--gpu", action="store_true")
     p.add_argument("--attendre", action="store_true")
+    p.add_argument("--graine", type=int, default=0, help="décale la graine de Cycles : une seconde version mesure le bruit du rendu")
+    p.add_argument("--prefixe", default="pose", help="nom des images écrites")
     return p.parse_args(sys.argv[sys.argv.index("--") + 1:])
 
 
@@ -97,13 +99,102 @@ class Noeuds:
         return n.outputs[0]
 
 
-def matiere(m, i, tuile):
+def image(nom, canaux):
+    """Image flottante [n, n, 4] : ligne i en v, colonne j en u."""
+    im = bpy.data.images.new(nom, canaux.shape[1], canaux.shape[0], alpha=False, float_buffer=True, is_data=True)
+    im.pixels.foreach_set(canaux.astype(np.float32).ravel())
+    im.update()
+    return im
+
+
+def tuiles(N, m, i, geo):
+    """Format 2 (`labo/sim2`) : tuile A (relief propre) et tuile B (état), pesée par le masque `m`. Rend hauteur en mm, logarithmes de rugosité, de couleur et de F0."""
+    total = {}
+    uv = N.nt.nodes.new("ShaderNodeUVMap")
+    uv.uv_map = "mm"
+    for couche in "AB":
+        t = {k: geo[f"t{couche}{i}_{k}"] for k in "hrcs" if f"t{couche}{i}_{k}" in geo}
+        if not t:
+            continue
+        n = next(iter(t.values())).shape[0]
+        vec = N("ShaderNodeVectorMath")
+        vec.operation = "SCALE"
+        N.mettre(vec, "Vector", uv.outputs[0])
+        vec.inputs["Scale"].default_value = 1 / m["cote" + couche]
+        lots = [("hrs", np.stack([t.get(k, np.zeros((n, n))) for k in "hrs"] + [np.ones((n, n))], 2))] if set(t) - {"c"} else []
+        if "c" in t:
+            lots.append(("c", np.concatenate([t["c"], np.ones((n, n, 1))], 2)))
+        for nom, x in lots:
+            tx = N("ShaderNodeTexImage", Vector=vec.outputs[0])
+            tx.image, tx.projection, tx.interpolation, tx.extension = image(f"t{couche}{i}{nom}", x), "FLAT", "Cubic", "REPEAT"
+            if nom == "c":
+                sorties = {"c": tx.outputs["Color"]}
+            else:
+                sep = N("ShaderNodeSeparateColor", Color=tx.outputs["Color"])
+                sorties = {k: sep.outputs[j] for j, k in enumerate("hrs") if k in t}
+            for k, x_ in sorties.items():
+                if couche == "B":  # l'état ne compte que là où le masque le dit
+                    if k == "c":
+                        g = N("ShaderNodeVectorMath")
+                        g.operation = "SCALE"
+                        N.mettre(g, "Vector", x_)
+                        N.mettre(g, "Scale", N.attribut("m"))
+                        x_ = g.outputs[0]
+                    else:
+                        x_ = N.calcul("MULTIPLY", x_, N.attribut("m"))
+                if k in total:
+                    if k == "c":
+                        g = N("ShaderNodeVectorMath")
+                        g.operation = "ADD"
+                        N.mettre(g, "0", total[k]), N.mettre(g, "1", x_)
+                        x_ = g.outputs[0]
+                    else:
+                        x_ = N.calcul("ADD", total[k], x_)
+                total[k] = x_
+    return total
+
+
+def fois_exp(N, couleur, log):
+    """Couleur multipliée par l'exponentielle d'un logarithme, scalaire ou vecteur."""
+    if log.type in ("RGBA", "VECTOR"):
+        sep = N("ShaderNodeSeparateXYZ", **{"0": log})
+        e = N("ShaderNodeCombineXYZ", **{str(k): N.calcul("EXPONENT", sep.outputs[k]) for k in range(3)}).outputs[0]
+    else:
+        x = N.calcul("EXPONENT", log)
+        e = N("ShaderNodeCombineXYZ", **{str(k): x for k in range(3)}).outputs[0]
+    g = N("ShaderNodeVectorMath")
+    g.operation = "MULTIPLY"
+    N.mettre(g, "0", couleur), N.mettre(g, "1", e)
+    return g.outputs[0]
+
+
+def matiere(m, i, tuile, geo=()):
     mat = bpy.data.materials.new(f"m{i}")
     mat.use_nodes = True
     mat.pass_index = i + 1
     N = Noeuds(mat.node_tree)
     rho, f0 = N.attribut("rho", "Color"), N.attribut("f0", "Color")
-    normale = None
+    normale, log_r = None, None
+    if "uv" in geo:
+        t = tuiles(N, m, i, geo)
+        if "h" in t:
+            b = N("ShaderNodeBump", Strength=1.0, Distance=1.0, Height=t["h"])
+            if "Filter Width" in b.inputs:
+                b.inputs["Filter Width"].default_value = 0.1
+            normale = b.outputs[0]
+            if m["creux"] and f"tA{i}_h" in geo:
+                bas, haut = m["creux_bornes"]
+                u = N("ShaderNodeMapRange", **{"From_Min": bas, "From_Max": haut, "To_Min": 1 - m["creux"], "To_Max": 1.0, "Value": t["h"]})
+                mul = N("ShaderNodeVectorMath")
+                mul.operation = "SCALE"
+                N.mettre(mul, "Vector", rho)
+                N.mettre(mul, "Scale", u.outputs[0])
+                rho = mul.outputs[0]
+        if "c" in t:
+            rho = fois_exp(N, rho, t["c"])
+        if "s" in t:
+            f0 = fois_exp(N, f0, t["s"])
+        log_r = t.get("r")
     if tuile is not None:
         im = bpy.data.images.new(f"h{i}", tuile.shape[1], tuile.shape[0], alpha=False, float_buffer=True, is_data=True)
         px = np.ones(tuile.size * 4, np.float32)
@@ -132,7 +223,7 @@ def matiere(m, i, tuile):
             N.mettre(mul, "Vector", rho)
             N.mettre(mul, "Scale", t.outputs[0])
             rho = mul.outputs[0]
-    if m["grain"]:
+    if m.get("grain"):
         coord = N("ShaderNodeTexCoord").outputs["Object"]
         g = N("ShaderNodeTexNoise", Vector=coord, Scale=2.5, Detail=2.0)
         b = N("ShaderNodeBump", Strength=1.0, Distance=0.35 * m["grain"], Height=g.outputs[0])
@@ -141,6 +232,8 @@ def matiere(m, i, tuile):
         normale = b.outputs[0]
 
     def principled(rugosite):
+        if log_r is not None:
+            rugosite = N.calcul("MINIMUM", N.calcul("MAXIMUM", N.calcul("MULTIPLY", rugosite, N.calcul("EXPONENT", log_r)), 0.03), 1.0)
         p = N("ShaderNodeBsdfPrincipled", Roughness=rugosite, IOR=1.5)
         p.distribution = "GGX"
         p.inputs["Metallic"].default_value = 1.0 if m["metal"] else 0.0
@@ -155,10 +248,12 @@ def matiere(m, i, tuile):
                 p.inputs["Subsurface Radius"].default_value = (1.0, 0.7, 0.5)
                 p.inputs["Subsurface Scale"].default_value = m["sss_mm"]
         p.inputs["Sheen Weight"].default_value = m["sheen"]
-        p.inputs["Sheen Roughness"].default_value = 0.4
+        p.inputs["Sheen Roughness"].default_value = m.get("sheen_r", 0.4)
         p.inputs["Coat Weight"].default_value = m["vernis"]
-        p.inputs["Coat Roughness"].default_value = 0.06
+        p.inputs["Coat Roughness"].default_value = m.get("vernis_r", 0.06)
         p.inputs["Anisotropic"].default_value = m["aniso"]
+        if m["aniso"] and "tan" in geo:
+            N.mettre(p, "Tangent", N.attribut("tan", "Vector"))
         if normale is not None:
             N.mettre(p, "Normal", normale)
         return p.outputs[0]
@@ -206,8 +301,16 @@ def objet(geo, mats):
         a.data.foreach_set("value", geo[nom].astype(np.float32))
     ob = bpy.data.objects.new("objet", me)
     bpy.context.scene.collection.objects.link(ob)
+    if "uv" in geo:
+        couche = me.uv_layers.new(name="mm")
+        couche.data.foreach_set("uv", geo["uv"].astype(np.float32).ravel())
+        a = me.attributes.new("m", "FLOAT", "CORNER")
+        a.data.foreach_set("value", geo["m"].astype(np.float32))
+    if "tan" in geo:
+        a = me.attributes.new("tan", "FLOAT_VECTOR", "CORNER")
+        a.data.foreach_set("vector", geo["tan"].astype(np.float32).ravel())
     for i, m in enumerate(mats):
-        me.materials.append(matiere(m, i, geo.get(f"relief{i}")))
+        me.materials.append(matiere(m, i, geo.get(f"relief{i}"), geo))
     return ob
 
 
@@ -282,7 +385,7 @@ def rendre(dossier, s, args):
     cx, cy = d.get("centre_image", [n / 2 - 0.5, n / 2 - 0.5])
     s.render.resolution_x, s.render.resolution_y = W, H
     s.render.use_crop_to_border = "taille_image" in d
-    s.cycles.seed = d["graine"] % 2**31
+    s.cycles.seed = (d["graine"] + args.graine) % 2**31
     s.cycles.samples = max(192, round(args.echantillons * min(1.0, (380 / n) ** 2)))  # grande image : une cellule moyenne plusieurs pixels
     cam = bpy.data.cameras.new("cam")
     cam.sensor_fit, cam.sensor_width, cam.lens, cam.clip_start, cam.clip_end = "HORIZONTAL", 36.0, 36.0 * d["focale"] / W, 20.0, 5000.0
@@ -306,9 +409,9 @@ def rendre(dossier, s, args):
             u = d["focale"] * q[:, :2] / q[:, 2:] / n + 0.5
             (x0, y0), (x1, y1) = np.clip(u.min(0) - 4 / n, 0, 1), np.clip(u.max(0) + 4 / n, 0, 1)
             r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = x0, x1, 1 - y1, 1 - y0
-        r.filepath = str(dossier / f"pose_{k}.exr")
+        r.filepath = str(dossier / f"{args.prefixe}_{k}.exr")
         bpy.ops.render.render(write_still=True)
-    (dossier / "rendu").touch()
+    (dossier / ("rendu" if args.prefixe == "pose" else f"rendu_{args.prefixe}")).touch()
 
 
 def main():
@@ -317,7 +420,7 @@ def main():
     i, n = map(int, args.part.split("/"))
     while True:
         faire = [x for x in sorted(args.dossier.glob("[0-9]*"), key=lambda x: (int(x.name) < 90000, x.name)) if int(x.name) % n == i and (x / "scene.json").exists()
-                 and not (x / "rendu").exists()]
+                 and not (x / ("rendu" if args.prefixe == "pose" else f"rendu_{args.prefixe}")).exists()]
         for x in faire:
             while args.attendre and sum(not (y.parent / "extrait").exists() for y in args.dossier.glob("*/rendu")) > 40:
                 time.sleep(2)  # l'extraction a du retard : le disque ne doit pas se remplir

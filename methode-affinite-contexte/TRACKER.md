@@ -2155,6 +2155,42 @@ Depuis `methode-affinite-contexte/`, avec `MATERIALS_SEG_DATA` défini. `$S` est
 Les 3 948 scènes tracées extraites sont sur un dépôt Hugging Face privé du projet (`Xelema/materials-segmentation-scenes-tracees`, 94 Go). `dev2-affinite` est sur le dépôt public de base, sans `d11`, dont la licence du modèle est à vérifier. Les 717 scènes extraites d'E056 n'ont pas pu y être ajoutées, la place
 privée est épuisée. Une vue par scène est gardée sur le PC de développement (`e047/e056_une_vue.tar.zst`, 8 Go). Le reste se refait en deux heures par `labo/trace/objet.py`.
 
+## Mission du 2026-12-26 : un simulateur fidèle, rapide et varié
+
+Cadre donné par le propriétaire du projet : une nuit de 8 à 12 h, une L40S d'OVHcloud, 40 € HT au plus. Branche `exp/E076-simulateur`. But final : entraîner un réseau qui segmente seul les matières
+d'un objet réel. Règle tranchée : un même matériau brut, poli, rayé, usé ou sale reste un matériau, même avec une limite nette. Bilan dans [`SIMULATEUR.md`](SIMULATEUR.md).
+
+### E076. Point de départ : quarante scènes jumelles, et les seuils
+
+- **Question** : de combien l'ancien simulateur s'écarte-t-il de Blender, là où cela compte pour le réseau ?
+- **Méthode** (`labo/sim2/jumelles.py`, `ancien.py`, `comparer.py`, `cartes.py`) : quarante scènes écrites dans un seul format, rendues par Blender 5.2.6 et rejouées par l'ancien simulateur, avec les mêmes pixels, les mêmes
+  cellules, les mêmes matières et une prise de vue parfaite. Huit creux, huit objets de métal, six à petites pièces, six tissus, six blancs proches, six chaussures scannées. Les matières suivent l'ancienne loi, la seule que
+  l'ancien simulateur connaisse. Deux vues de référence par scène, huit photos chacune.
+- **Lots** : 25 scènes de réglage et 15 de contrôle (3, 6 à 10, 16, 18, 25, 26, 31, 32, 35 à 37), tirées par le code avant tout rendu. **Écart au protocole** : une planche de vérification a montré l'image Blender de trois scènes de
+  contrôle (10, 18, 26), sans aucune mesure ni image du simulateur. Le modèle 3D de la scène 3 sert aussi à la scène 28, avec d'autres matières et d'autres caméras.
+- **Mesure** : distance quadratique moyenne entre les 125 canaux lus par le réseau aux mêmes cellules, chaque canal ramené à son écart-type, divisée par la distance médiane entre deux matières d'une même scène (142 paires, 1,003).
+  `biais` : la même distance après moyenne par blocs de 8 x 8 cellules, donc sans le grain du rendu. Référence : Blender à 4 096 échantillons. **Plancher** : Blender à 1 024 échantillons avec une autre graine, soit la chaîne d'E047.
+- **Résultat sur les 25 scènes de réglage** :
+
+  | | écart | biais | accord des cartes de t13 | accord des cartes de R1 et R2 |
+  |---|---|---|---|---|
+  | ancien simulateur | **1,434** | **0,842** | **0,618** | **0,723** |
+  | Blender, 1 024 échantillons, autre graine (plancher) | 0,872 | 0,254 | 0,828 | 0,822 |
+
+  Biais par famille, ancien puis plancher : métaux 1,22 et 0,18, petites pièces 0,91 et 0,48, creux 0,85 et 0,30, tissus 0,74 et 0,18, blancs 0,60 et 0,18, chaussures 0,57 et 0,20.
+- **Ce que cela dit** : l'ancien simulateur se trompe, sur le métal, de plus que la distance entre deux matières. Et deux rendus de Blender à 1 024 échantillons donnent déjà des cartes qui ne s'accordent qu'à 0,83 : une part de
+  l'instabilité du réseau vient du seul grain du rendu.
+- **Seuils figés le 2026-12-26 à 06:25, avant toute mesure du nouveau moteur** (seules trois images de scènes de réglage ont été regardées, pour vérifier que le traceur marche) :
+  1. **Fidélité** : sur les 15 scènes de contrôle, l'écart moyen **et** le biais moyen du nouveau moteur valent au plus la moitié de ceux de l'ancien, mesurés dans la même séance. Aucune scène de contrôle n'a un écart ou un biais
+     plus grand qu'avec l'ancien.
+  2. **Cartes** : accord moyen des deux réseaux d'au moins **0,80** sur les 15 scènes de contrôle. L'accord du plancher sur les mêmes scènes est donné à côté.
+  3. **Vitesse** : sur la même machine et les mêmes 40 scènes, quatre vues de référence chacune, au moins 5 fois plus de scènes par heure que la chaîne d'E047 (`rendre.py` à 1 024 échantillons puis `extraire.py`), machine saturée dans les
+     deux cas. Le temps d'une scène seule est donné aussi.
+  4. **Variété** : au moins 40 familles de textures ou d'états et 12 familles de scènes, regardées sur des planches tirées au hasard. Couverture du réel : pour chaque cellule de `rock`, des deux sphères et de `moka_pot`, distance à la cellule
+     de synthèse la plus proche dans l'espace des 125 canaux, avec autant de scènes et de cellules de l'ancienne et de la nouvelle loi. Réussi si la médiane baisse de 10 % et le neuvième décile de 20 %. `lego` et `sneakers` ne sont lus
+     qu'à la fin, sans rien régler dessus.
+  5. **Réponse** : dire où le nouveau moteur remplace Blender, et où non.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible

@@ -62,14 +62,15 @@ def flouter(im, sigma):
     return c[:, 0].unflatten(0, (len(im), 3)).permute(0, 2, 3, 1)
 
 
-def charger(dossier, dev="cpu"):
+def charger(dossier, dev="cpu", ideal=False, prefixe="pose"):
+    """`ideal` : ni bruit, ni gain, ni flou, ni erreur de recalage. Sert à comparer deux moteurs de rendu (E076)."""
     d = json.loads((dossier / "scene.json").read_text())
     with np.load(dossier / "geo.npz") as z:
         v, f, e = z["v"], z["f"], z["e"]
         vrai = reflectance_faces(z, d["mats"])
     alea, h = random.Random(d["graine"] + 1), np.random.default_rng(d["graine"] + 1)
     L, V, n = len(d["I0"]), len(d["C"]), d["cote"]
-    propre = d["propre"]
+    propre = d["propre"] or ideal
     a, b = 10 ** alea.uniform(-9.5, -8), 10 ** alea.uniform(-5.6, -4.3)
     gain = np.exp((0.0 if propre else alea.choice([0.0, 0.02, 0.06])) * h.normal(size=L)).astype(np.float32)
     if not propre and (alea_g := random.Random(f"gains {d['graine']}")).random() < 0.5:  # comme sur les vrais objets : un écart lisse le long du dôme
@@ -79,12 +80,14 @@ def charger(dossier, dev="cpu"):
         c = u @ [math.cos(phi), math.sin(phi)]
         gain *= np.exp(-alea_g.uniform(0.02, 0.16) * (c - c.min()) / max(np.ptp(c), 1e-6)).astype(np.float32)
     echelle = np.asarray(echelle_rvb(), np.float32) * np.exp(0.05 * h.normal(size=3) + 0.08 * (alea.random() - 0.5)).astype(np.float32)
+    if ideal:
+        a, b, gain, echelle = 0.0, 0.0, np.ones(L, np.float32), np.asarray(echelle_rvb(), np.float32)
     images, maxima, masques, p99, coins = [], [], [], [], []
     (W, H), cadres = d.get("taille_image", [n, n]), d.get("cadres")
     g, t = torch.Generator(dev).manual_seed(d["graine"]), lambda x: torch.as_tensor(x, device=dev)
     flou = alea.uniform(0.3, 0.7) if not propre and alea.random() < 0.4 else 0.0
     for k in range(V):
-        im, m = lire_pose(dossier / f"pose_{k}.exr", L)
+        im, m = lire_pose(dossier / f"{prefixe}_{k}.exr", L)
         im = t(im).float().clamp_min(0) * t(gain)[:, None, None, None] * t(echelle)
         if flou:
             im = flouter(im, flou)
@@ -128,7 +131,7 @@ def charger(dossier, dev="cpu"):
 
 def reflectance_faces(geo, mats):
     """Réflectance vraie de chaque face, dans l'unité du simulateur [F, 13]. Rien si la scène date d'avant `fin`."""
-    if "pente" not in mats[0]:
+    if "pente" not in mats[0] or "uv" in geo:
         return None
     from affinite_contexte.simulateur import reflectance
 

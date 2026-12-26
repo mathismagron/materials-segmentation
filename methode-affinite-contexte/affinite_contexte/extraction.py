@@ -202,7 +202,7 @@ def extraire(scene, reference, n_vues=8, recoloration=None):
         "autres": autres, "ok_autres": np.packbits(ok_autres.reshape(len(rep), -1), axis=1),
         "cameras": scene.C[vues], "led_pos": np.stack([a for a, _ in leds]), "led_axe": np.stack([b for _, b in leds]),
         "led_mu": scene.leds["mu"], "led_I0": scene.leds["I0"], "Rref": scene.R[reference],
-        "pas_mm": np.array(np.median(t[touche]) / scene.f), "n_led": np.array(n_led), "face": face[rep].astype(np.int32),
+        "pas_mm": np.array(np.median(t[touche]) / scene.f), "n_led": np.array(n_led), "face": face[rep].astype(np.int32), "face_px": face.astype(np.int32),
     }
 
 
