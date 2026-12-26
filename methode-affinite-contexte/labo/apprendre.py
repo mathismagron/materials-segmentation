@@ -21,6 +21,8 @@ import torch
 from affinite_contexte.entrainement import VUES, creer_decor, habiller
 from affinite_contexte.maillages import Banque
 from affinite_contexte.modele import I_NORMALE, I_POSITION, I_TEINTE, Rasters, rasteriser
+from labo.face import N_FACE, verifier
+from labo.face import charger as charger_faces
 from labo.multi import COTE, Cadre, aveugler, decouper, depuis, geo_de, perte_cadres, perte_physique, reduire_cadre, tourner_cadre
 
 CONTROLE = 90000
@@ -54,7 +56,11 @@ def cadres_de(ds, dev, rare=6):
         if "vrai" in d:
             vrai = torch.full((13, *r.masque.shape), torch.nan, device=dev)
             vrai[:, r.masque > 0] = d["vrai"].to(dev).float().T
-        s.append(Cadre(r, geo_de(r, p, d["N"].to(dev).float(), centre, rayon), carte, vrai))
+        face = None
+        if "face" in d:
+            face = torch.zeros(len(d["face"]), *r.masque.shape, device=dev)
+            face[:, r.masque > 0] = d["face"].to(dev)
+        s.append(Cadre(r, geo_de(r, p, d["N"].to(dev).float(), centre, rayon), carte, vrai, face))
     return s
 
 
@@ -87,9 +93,10 @@ def tuile(c, alea):
 class Traces:
     """Scènes tracées, lues d'avance par quelques fils. Relit le dossier de temps en temps : de nouvelles scènes arrivent pendant le calcul."""
 
-    def __init__(self, dossiers, alea, plan, max_scenes=0, avance=24, poids=None):
+    def __init__(self, dossiers, alea, plan, max_scenes=0, avance=24, poids=None, faces=None, graine=0):
         self.dossiers, self.alea, self.plan, self.max, self.poids = [Path(d) for d in dossiers], alea, plan, max_scenes, poids
         self.ex, self.attente, self.avance, self.vu = ThreadPoolExecutor(6), [], avance, 0.0
+        self.faces, self.alea_face = faces, random.Random(f"face {graine}")  # un hasard à part : les scènes tirées restent celles d'un bras sans relief de face
         self.relire()
 
     def relire(self):
@@ -113,6 +120,8 @@ class Traces:
         fs = self.alea.choice(self.alea.choices(self.par_dossier, self.poids)[0] if self.poids else self.scenes)
         k = 1 if genre in ("seul", "tuiles") else min(len(fs), self.alea.randint(2, 4) if genre == "vues" else 2)
         choix = self.alea.sample(fs, k)
+        if self.faces:
+            return genre, self.ex.submit(charger_faces, choix, self.faces, self.alea_face.getrandbits(32))
         return genre, self.ex.submit(lambda: [torch.load(f, weights_only=False) for f in choix])
 
     def tirer(self, dev):
@@ -192,7 +201,7 @@ def melanger_scene(cs, alea, dev, g, teinte=False, blanc=0.0):
     for c in cs:
         geo = c.geo.clone()
         geo[:3], geo[3:6] = torch.einsum("ij,jhw->ihw", Q, c.geo[:3]), torch.einsum("ij,jhw->ihw", Q, c.geo[3:6])
-        d = tourner_cadre(Cadre(c.r, geo, c.e, c.p), alea.randrange(8), perm, teinte)
+        d = tourner_cadre(Cadre(c.r, geo, c.e, c.p, c.face), alea.randrange(8), perm, teinte)
         if blanc:  # `transformer` a déjà copié les canaux
             d.r.x[I_TEINTE:I_TEINTE + 3] += (faute - faute.mean())[:, None, None] * d.r.x[I_TEINTE + 3]
         s.append(d)
@@ -213,10 +222,16 @@ def entrainer(a):
     torch.manual_seed(a.graine + int(1000 * deja))
     g = torch.Generator(dev).manual_seed(a.graine + int(1000 * deja))
     from labo.multi import ReseauCadres
+    plus = {}
+    if a.faces:
+        assert a.part_trace == 1, "le relief de face n'existe que pour les scènes tracées"
+        manque = [n for d in a.traces for n in verifier(d, a.faces)]
+        assert not manque, f"{len(manque)} scènes sans relief de face (labo.face), dont {manque[:5]}"
+        plus = {"face": N_FACE}
     if a.depart:
-        reseau = depuis(a.depart, dev, globales=a.globales, teinte=a.teinte, physique=a.physique > 0)
+        reseau = depuis(a.depart, dev, globales=a.globales, teinte=a.teinte, physique=a.physique > 0, **plus)
     else:
-        reseau = ReseauCadres(globales=a.globales, teinte=a.teinte, physique=a.physique > 0).to(dev)
+        reseau = ReseauCadres(globales=a.globales, teinte=a.teinte, physique=a.physique > 0, **plus).to(dev)
     journal = open(sortie / "journal.jsonl", "a", encoding="utf-8")
 
     def noter(**k):
@@ -228,7 +243,7 @@ def entrainer(a):
     noter(options={k: str(v) for k, v in vars(a).items()})
     sources, parts = [], []
     if a.part_trace > 0:
-        sources.append(Traces(a.traces, alea, [float(x) for x in a.plan.split(",")], a.max_scenes, poids=a.poids_traces)), parts.append(a.part_trace)
+        sources.append(Traces(a.traces, alea, [float(x) for x in a.plan.split(",")], a.max_scenes, poids=a.poids_traces, faces=a.faces, graine=a.graine)), parts.append(a.part_trace)
         noter(scenes_tracees=len(sources[0].scenes))
     if a.part_trace < 1:
         sources.append(Simulees(alea, dev, a.banque, a.part_banque, a.reserve, a.graine, a.photo, a.p_recolore, a.part_fine))
@@ -239,7 +254,7 @@ def entrainer(a):
         x = torch.cat([c.r.x[:, c.r.masque > 0][:, ::7] for _ in range(48) for c in alea.choices(sources, parts)[0].tirer(dev)], 1)
         reseau.moyenne[:], reseau.ecart[:] = x.mean(1), x.std(1).clamp_min(0.05)
     ema = copy.deepcopy(reseau).eval()
-    neufs = [p for n, p in reseau.named_parameters() if n.startswith(("globales", "place3", "tete"))]
+    neufs = [p for n, p in reseau.named_parameters() if n.startswith(("globales", "place3", "tete", "face"))]
     ids = {id(p) for p in neufs}
     groupes = []
     for ps, mult in ((neufs, a.lr_neuf), ([p for p in reseau.parameters() if id(p) not in ids], 1.0)):
@@ -344,6 +359,7 @@ def options():
     p.add_argument("--sobre", action="store_true", help="recalcule les blocs les plus lourds au lieu de les garder")
     p.add_argument("--traces", type=Path, nargs="*", default=[])
     p.add_argument("--part_trace", type=float, default=0.0)
+    p.add_argument("--faces", type=Path, help="dossier de `labo.face` : le réseau lit aussi le relief dans la photo la plus de face (E085)")
     p.add_argument("--poids_traces", type=lambda x: [float(y) for y in x.split(",")], help="poids de chaque dossier de scènes tracées. Sans lui, chaque scène compte autant")
     p.add_argument("--plan", default="1,0,0,0", help="parts des scènes seules, avec tuiles, à plusieurs vues, mixtes")
     p.add_argument("--max_scenes", type=int, default=0)

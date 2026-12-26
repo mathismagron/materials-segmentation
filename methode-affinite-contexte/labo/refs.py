@@ -45,6 +45,7 @@ if __name__ == "__main__":
     p.add_argument("--lot", default="s", help="s, validation, ou jeu:tier:poses:objet1,objet2 pour un autre lot")
     p.add_argument("--rangs", type=lambda x: [int(y) for y in x.split(",")], default=list(range(8)))
     p.add_argument("--dev", default="cpu")
+    p.add_argument("--seules", action="store_true", help="les rangs 1 et plus se lisent sans les autres photos : assez pour leur relief (`labo.face`), et bien plus vite")
     p.add_argument("--vues", type=int, default=8)
     p.add_argument("--regle", default="loin", help="loin, reflet, ou hasard1, hasard2...")
     p.add_argument("--gains", type=Path, help="un facteur par LED du dispositif, appliqué à son intensité calibrée")
@@ -85,7 +86,8 @@ if __name__ == "__main__":
                 else:
                     vues = choisir_vues(scene, pose, a.vues)
                 for rang in [r for r in a.rangs if r < len(vues)]:
-                    torch.save(cadre(scene, vues[rang], [vues[rang], *(k for k in vues if k != vues[rang])], a.dev) | {"regle": a.regle}, a.sortie / f"{c}__{rang}.pt")
+                    autres = [] if a.seules and rang else [k for k in vues if k != vues[rang]]
+                    torch.save(cadre(scene, vues[rang], [vues[rang], *autres], a.dev) | {"regle": a.regle}, a.sortie / f"{c}__{rang}.pt")
                 torch.cuda.empty_cache()
                 print(c, vues, f"{time.time() - t:.0f} s", flush=True)
     assert GARDE_VERITE.verite_open_count == 0

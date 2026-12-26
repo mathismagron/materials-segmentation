@@ -174,6 +174,7 @@ def cas_de_s():
 
 def principal(a):
     from affinite_contexte.modele import I_TEINTE
+    from labo.face import charger as charger_faces
     from labo.pyramide import appuis, aux_appuis, garder, lectures, par_niveau
     from labo.version import rattacher
 
@@ -184,7 +185,8 @@ def principal(a):
     if a.pas_attendus:
         assert all(f["pas"] == a.pas_attendus for f in fichiers), fichiers
     reglage = {"poids": fichiers, "lecture": a.lecture, "jeu": a.jeu, "essais": a.essais, "vues": a.vues, "refs": a.refs, "double": a.double, "blanc": a.blanc,
-               "photos": str(a.vues_de or a.traces or a.caches), "decalages": a.decalages}
+               "photos": str(a.vues_de or a.traces or a.caches), "decalages": a.decalages, **({"faces": str(a.faces)} if a.faces else {})}
+    assert not a.faces or a.lecture in ("cadres", "fin") and (a.traces or a.vues_de and not a.refs), "relief de face : lecture à cadres, d'une seule vue de référence pour des photos"
     f = sortie / "lecture.json"
     if f.exists():  # un dossier ne mélange jamais deux réglages : les sorties déjà là ne sont pas refaites
         assert json.loads(f.read_text()) == json.loads(json.dumps(reglage)), f"{sortie} vient d'un autre réglage"
@@ -225,7 +227,8 @@ def principal(a):
                 from labo.apprendre import cadres_de
 
                 autres = [f for f in sorted(Path(a.traces).glob(f"{nom.split('_')[0]}_*.pt")) if f.stem != nom][: a.refs]
-                ds = [torch.load(f, weights_only=False) for f in [Path(a.traces) / f"{nom}.pt", *autres]]
+                fs = [Path(a.traces) / f"{nom}.pt", *autres]
+                ds = charger_faces(fs, a.faces) if a.faces else [torch.load(f, weights_only=False) for f in fs]
                 if ds[0]["vues"] != 8:
                     continue
                 cs = cadres_de(ds, dev, 20)
@@ -234,7 +237,8 @@ def principal(a):
             elif a.vues_de and nom != "paire":  # rasters de `labo.refs` : la vue à noter, puis les autres photos du cas
                 from labo.apprendre import cadres_de, deplier
 
-                ds = [torch.load(Path(a.vues_de) / f"{nom}__{k}.pt", weights_only=False) for k in range(a.refs + 1)]
+                fs = [Path(a.vues_de) / f"{nom}__{k}.pt" for k in range(a.refs + 1)]
+                ds = charger_faces(fs, a.faces) if a.faces else [torch.load(f, weights_only=False) for f in fs]
                 place = ds[0].get("place", {})
                 for d in ds:
                     d["e"] = torch.full((len(d["P"]),), -1)
@@ -298,6 +302,7 @@ if __name__ == "__main__":
     p.add_argument("--caches", nargs="+", default=[])
     p.add_argument("--vues_de", help="dossier de rasters de `labo.refs`, au lieu de caches")
     p.add_argument("--traces", help="dossier de rasters tracés, au lieu de caches")
+    p.add_argument("--faces", type=Path, help="dossier de `labo.face`, pour un réseau qui lit le relief de face (E085)")
     p.add_argument("--pas", type=int, default=1, help="une scène tracée sur `pas`")
     p.add_argument("--refs", type=int, default=0, help="autres vues de référence lues en plus")
     p.add_argument("--poids", required=True)

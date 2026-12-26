@@ -28,6 +28,7 @@ class Cadre:
     geo: torch.Tensor
     e: torch.Tensor = None  # étiquettes [H, W], -1 : aucune
     p: torch.Tensor = None  # réflectance vraie [13, H, W], NaN : inconnue. À l'entraînement seulement
+    face: torch.Tensor = None  # relief lu dans la photo la plus de face [N_FACE, H, W] (`labo.face`, E085), ou rien
 
 
 def geo_de(r, P, N, centre, rayon):
@@ -54,6 +55,7 @@ def reduire_cadre(c, f, dy=0, dx=0):
     g = (F.avg_pool2d(bord(c.geo)[None] * m, f) / s)[0]
     g[3:6] = F.normalize(g[3:6], dim=0)
     g[6] = torch.where(r.masque > 0, g[6] + math.log(f), 0)
+    face = None if c.face is None else (F.avg_pool2d(bord(c.face)[None] * m, f) / s)[0]
     e = None
     if c.e is not None:
         b = bord(c.e.float(), -1.0).long().view(h // f, f, w // f, f).permute(0, 2, 1, 3).reshape(h // f, w // f, f * f)
@@ -69,7 +71,7 @@ def reduire_cadre(c, f, dy=0, dx=0):
         n = F.avg_pool2d(sien, f)
         p = (F.avg_pool2d(bord(c.p).nan_to_num(0)[None] * sien, f) / n.clamp_min(1e-6))[0]
         p = torch.where(n[0] > 0, p, torch.nan)
-    return Cadre(r, g, e, p)
+    return Cadre(r, g, e, p, face)
 
 
 def recentrer(x):
@@ -91,25 +93,29 @@ def decouper(c, y0, x0, h=COTE, w=COTE):
     if int(m.sum()) > 50:
         x[:, m] = recentrer(x[:, m].T).T
     t = Rasters(x, r.relief[:, sq[0], sq[1]], r.masque[s], r.masque_px[sq], q)
-    return Cadre(t, c.geo[:, s[0], s[1]], None if c.e is None else c.e[s], None if c.p is None else c.p[:, s[0], s[1]])
+    return Cadre(t, c.geo[:, s[0], s[1]], None if c.e is None else c.e[s], None if c.p is None else c.p[:, s[0], s[1]],
+                 None if c.face is None else c.face[:, s[0], s[1]])
 
 
 def aveugler(c):
     """Le même cadre sans rien qui dise la forme : ni cavité, ni normale, ni position. Il reste ce que la matière fait de la lumière."""
     x, geo = c.r.x.clone(), c.geo.clone()
     x[:2], x[I_NORMALE:I_POSITION + 3], geo[:6] = 0, 0, 0
-    return Cadre(replace(c.r, x=x), geo, c.e, c.p)
+    face = None if c.face is None else c.face.clone()
+    if face is not None:
+        face[-3:-1] = 0  # l'inclinaison dit aussi la forme
+    return Cadre(replace(c.r, x=x), geo, c.e, c.p, face)
 
 
 def tourner_cadre(c, k, perm, teinte=False):
     """Une symétrie de l'image et une permutation des couleurs. La géométrie 3D ne bouge pas : seules ses cellules changent de place."""
-    g, e, p = c.geo, c.e, c.p
+    g, e, p, face = c.geo, c.e, c.p, c.face  # les énergies de `face` ne dépendent pas du sens de l'image
     if p is not None and teinte:
         p = p[[*range(8), *(8 + i for i in perm), 11, 12]]
     for bit, geste in ((1, lambda x: x.flip(-1)), (2, lambda x: x.flip(-2)), (4, lambda x: x.transpose(-1, -2))):
         if k & bit:
-            g, e, p = (None if x is None else geste(x) for x in (g, e, p))
-    return Cadre(transformer(c.r, k, perm, teinte), g, e, p)
+            g, e, p, face = (None if x is None else geste(x) for x in (g, e, p, face))
+    return Cadre(transformer(c.r, k, perm, teinte), g, e, p, face)
 
 
 def remplir(c, H, W):
@@ -119,7 +125,8 @@ def remplir(c, H, W):
         return c
     p, q = (0, W - w, 0, H - h), c.r.q
     r = Rasters(F.pad(c.r.x, p), F.pad(c.r.relief, tuple(x * q for x in p)), F.pad(c.r.masque, p), F.pad(c.r.masque_px, tuple(x * q for x in p)), q)
-    return Cadre(r, F.pad(c.geo, p), None if c.e is None else F.pad(c.e, p, value=-1), None if c.p is None else F.pad(c.p, p, value=float("nan")))
+    return Cadre(r, F.pad(c.geo, p), None if c.e is None else F.pad(c.e, p, value=-1), None if c.p is None else F.pad(c.p, p, value=float("nan")),
+                 None if c.face is None else F.pad(c.face, p))
 
 
 def _rope3(q, pos):
@@ -151,13 +158,18 @@ class Globale(Couche):
 class ReseauCadres(Reseau):
     sobre = False
 
-    def __init__(self, c1=128, c2=192, d=384, couches=8, tetes=6, dim_z=32, c_relief=32, globales=8, teinte=False, physique=False):
+    def __init__(self, c1=128, c2=192, d=384, couches=8, tetes=6, dim_z=32, c_relief=32, globales=8, teinte=False, physique=False, face=0):
         super().__init__(c1, c2, d, couches, tetes, dim_z, c_relief)
         self.config.update(globales=globales, teinte=teinte, physique=physique)
         self.tete = nn.Conv2d(c1, 2 * N_REFLECTANCE, 1) if physique else None  # réflectance et son incertitude, demandées à l'entraînement seulement
         self.globales = nn.ModuleList([Globale(d, tetes) for _ in range(globales)])
         self.place3 = nn.Sequential(nn.Linear(7 + 36, d), nn.GELU(), nn.Linear(d, d))
         nn.init.zeros_(self.place3[2].weight), nn.init.zeros_(self.place3[2].bias)
+        self.face = None  # créé en dernier : à graine égale, les autres couches neuves sont celles d'un réseau sans lui
+        if face:
+            self.config.update(face=face)
+            self.face = nn.Sequential(nn.Conv2d(face + 1, 64, 1), nn.GELU(), nn.Conv2d(64, c1, 1))
+            nn.init.zeros_(self.face[2].weight), nn.init.zeros_(self.face[2].bias)
 
     def forward(self, cadres, scene=None):
         """`cadres` : liste de `Cadre`. `scene` : numéro de scène de chaque cadre, croissant. Sans lui, chaque cadre est une scène.
@@ -179,6 +191,10 @@ class ReseauCadres(Reseau):
             t = sobre(self.relief, torch.cat([r.relief[None], mp], 1)) * mp
             textures.append(F.avg_pool2d(t, r.q) / F.avg_pool2d(mp, r.q).clamp_min(0.1) if r.q > 1 else t)
         x1 = self.entree(torch.cat([x, torch.cat(textures) * m, m], 1)) * m
+        if self.face is not None:
+            if any(c.face is None for c in cadres):
+                raise ValueError("ce réseau lit le relief de face : il manque à un cadre (labo.face, --faces)")
+            x1 = x1 + self.face(torch.cat([torch.stack([c.face for c in cadres]), m], 1)) * m
         for b in self.b1:
             x1 = sobre(b, x1, m)
         x2, m2 = _reduire(x1, m)
