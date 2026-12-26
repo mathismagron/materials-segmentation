@@ -43,8 +43,8 @@ def echelle(obj):
         niveaux.append(np.percentile(maximum, CENTILE))
         milieux.append(np.median(maximum))
     blanc = max(float(np.median(niveaux)), 1e-9)
-    # Réglage de départ de la luminosité : la moitié de l'objet passe au-dessus d'un gris moyen.
-    luminosite = 0.42 / max((float(np.median(milieux)) / blanc) ** (1 / GAMMA), 1e-3)
+    # Réglage de départ de la luminosité : le milieu de l'objet passe à un gris moyen sombre, les reflets saturent.
+    luminosite = 0.34 / max((float(np.median(milieux)) / blanc) ** (1 / GAMMA), 1e-3)
     contenu = {"blanc": blanc, "luminosite": int(np.clip(round(luminosite * 100, -1), 100, 400))}
     chemin.write_text(json.dumps(contenu))
     return contenu
