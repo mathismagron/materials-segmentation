@@ -76,6 +76,10 @@ def tracer(a):
         nom, spp, *reste = x.split(":")
         niveaux.append((nom, tuple(map(int, spp.split(","))), int(reste[0]) if reste and reste[0] else 3, reste[1] if len(reste) > 1 else ""))
     fichiers = sorted((a.dossier / "scenes").glob("*.pt"))[: a.n]
+    if all(x[0] != "ref" for x in niveaux):  # essais ajoutés après coup : les scènes dont la référence est là, et qui ne sont pas déjà faites
+        fichiers = [f for f in fichiers if (a.dossier / "cibles" / f"{f.stem}.pt").exists() and not (a.dossier / "r" / f"{niveaux[-1][0]}_b" / f"{f.stem}_0.pt").exists()]
+    if not fichiers:
+        return
     base = T.tracer_net
     cibles = a.dossier / "cibles"  # le contraste de la référence, gardé pour les essais suivants
     cibles.mkdir(exist_ok=True)
@@ -178,7 +182,7 @@ def sources(a):
         V = len(x["desc"]["C"])
         for g in (n, n + 500_000):
             attend[0] = True
-            mesurer(sc, 0, [0, *range(1, min(V, 2))], (64, 48), prise, graine=g, remede="debruit")
+            mesurer(sc, 0, [0, *range(1, min(V, 2))], (64, 48), prise, graine=g, remede="+".join(["debruit", *a.niveaux]))
         (Da, Aa, Ba, Fa, place, forme, mat), (Db, Ab, Bb, Fb, *_) = lu
         metal = torch.tensor([bool(m["metal"]) for m in x["desc"]["mats"]], device="cuda")[mat.clamp_min(0)]
         total = (Da + (Aa + Ba) / 2).mean(-1)
