@@ -373,6 +373,33 @@ def cameras(alea, dist, n):
     return torch.stack([dist * alea.uniform(0.96, 1.04) * x for x in d])
 
 
+POSES_TOUR = (24, 32, 48)
+
+
+def cameras_tour(alea, dist, n):
+    """`n` poses tout autour de l'objet, comme une vraie capture : azimuts réguliers un peu bousculés, élévations étalées en quinconce."""
+    bas, haut = (18, 70) if alea.random() < 0.7 else (6, 80)
+    depart, phase = alea.uniform(0, 2 * math.pi), alea.random()
+    s = []
+    for k in range(n):
+        a = depart + 2 * math.pi * (k + alea.uniform(-0.3, 0.3)) / n
+        e = math.radians(bas + (haut - bas) * min(1.0, max(0.0, (phase + 0.618034 * k) % 1 + alea.uniform(-0.05, 0.05))))
+        s.append(dist * alea.uniform(0.96, 1.04) * torch.tensor([math.cos(e) * math.cos(a), math.cos(e) * math.sin(a), math.sin(e)]))
+    return torch.stack(s)
+
+
+def poses_reparties(C, n):
+    """`n` poses de référence qui font le tour : à partir de la première, toujours la plus éloignée de celles déjà prises."""
+    d = np.asarray(C, float)
+    d = d / np.linalg.norm(d, axis=1, keepdims=True)
+    proche, s = d @ d[0], [0]
+    while len(s) < min(n, len(d)):
+        k = int(proche.argmin())
+        s.append(k)
+        proche = np.maximum(proche, d @ d[k])
+    return s
+
+
 def prise_de_vue(alea, h, desc, propre):
     """Défauts tirés au hasard, au format JSON : `mesurer.Prise` les applique. Ordres de grandeur : `docs/martine.md`, E063, E066."""
     L, V = len(desc["I0"]), len(desc["C"])
@@ -434,8 +461,10 @@ def _choisir_famille(alea):
     return alea.choices(list(FAMILLES), [p for p, *_ in FAMILLES.values()])[0]
 
 
-def fabriquer(graine, res, famille=None, jumeau=None):
-    """Rend (description, tableaux). `jumeau` 0 ou 1 : pour un récipient, une seule matière, ou une autre à l'intérieur, toutes choses égales par ailleurs."""
+def fabriquer(graine, res, famille=None, jumeau=None, tour=False):
+    """Rend (description, tableaux). `jumeau` 0 ou 1 : pour un récipient, une seule matière, ou une autre à l'intérieur, toutes choses égales par ailleurs.
+
+    `tour` : les caméras font le tour de l'objet (`cameras_tour`) au lieu de se serrer autour d'une direction. Même graine, même objet et mêmes matières."""
     alea, h, g = random.Random(f"usine {graine}"), np.random.default_rng([2076, graine]), torch.Generator().manual_seed(graine % 2**31)
     alea_f = random.Random(f"famille {graine}")
     famille = famille or _choisir_famille(alea_f)
@@ -483,6 +512,10 @@ def fabriquer(graine, res, famille=None, jumeau=None):
     V = alea.choices(*VUES)[0]
     dist = alea.uniform(450, 950) + rayon
     C = cameras(alea, dist, V)
+    if tour:  # tirage à part : celui par défaut est consommé quand même, pour que le reste de la scène ne change pas
+        autre = random.Random(f"tour {graine}")
+        V = autre.choice(POSES_TOUR)
+        C = cameras_tour(autre, dist, V)
     pas = min(max(math.exp(alea.uniform(math.log(0.14), math.log(0.6))), 2 * rayon / 760), 2 * rayon / 190)
     cote = int(2.06 * rayon / pas)
     focale = cote / 2 / math.tan(math.asin(min(0.9, 1.03 * rayon / float(C.norm(dim=1).min()))))
@@ -568,6 +601,8 @@ def fabriquer(graine, res, famille=None, jumeau=None):
     desc = {"format": 2, "graine_usine": graine, "famille": famille, "jumeau": jumeau, "source": m.source, "licence": m.licence, "taille": taille, "cote": cote, "focale": focale, "cible": [0.0, 0.0, 0.0],
             "R": liste(np.stack([_regard(c).numpy() for c in C])), "C": liste(C), "led_pos": liste(pos), "led_axe": liste(axe), "mu": liste(mu), "I0": liste(I0), "support": support,
             "mats": fiches, "couleurs": mode, "propre": propre, "graine": graine % 2**31, "pas": pas, "n": graine}
+    if tour:
+        desc["tour"] = True
     desc["prise"] = prise_de_vue(alea, h, desc, propre)
     return desc, geo
 
@@ -779,4 +814,4 @@ def imprimer(m, geo, fiches, mats, alea, taille):
 
 def recette(desc, commit=""):
     """Tout ce qu'il faut garder d'une scène pour la refaire."""
-    return {"graine": desc["graine_usine"], "famille": desc["famille"], "jumeau": desc["jumeau"], "commit": commit}
+    return {"graine": desc["graine_usine"], "famille": desc["famille"], "jumeau": desc["jumeau"], "commit": commit, **({"tour": True} if desc.get("tour") else {})}

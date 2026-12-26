@@ -1,6 +1,6 @@
 """Fabrique des scènes en série : l'usine sur les cœurs, la lumière et les mesures sur le GPU.
 
-python -m labo.sim2.produire <sortie> --graines 0-999 [--refs 4] [--coeurs 14] [--spp 128,96] [--brut 20]
+python -m labo.sim2.produire <sortie> --graines 0-999 [--refs 4] [--tour] [--coeurs 14] [--spp 128,96] [--brut 20]
 Écrit `<sortie>/rasters/<n>_<ref>.pt`, au format que lit `labo.apprendre`, `<sortie>/recettes.jsonl` (une ligne par scène, assez pour la refaire) et, pour les `--brut` premières scènes,
 `<sortie>/brut/<n>.npz` : les mesures avant tout descripteur (`stockage.py`). Numéros : 90000 et plus servent au contrôle, avec des modèles 3D à part.
 """
@@ -13,12 +13,13 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from multiprocessing import get_context
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import torch
 
 
-def _ouvrier(entree, sortie, racine):
+def _ouvrier(entree, sortie, racine, tour=False):
     import traceback
 
     torch.set_num_threads(1)
@@ -31,7 +32,7 @@ def _ouvrier(entree, sortie, racine):
         c = n >= 90000
         try:
             res[c] = res.get(c) or Ressources(racine, controle=c)
-            sortie.put((n, *fabriquer(n, res[c], famille, jumeau), time.time() - t))
+            sortie.put((n, *fabriquer(n, res[c], famille, jumeau, tour), time.time() - t))
         except Exception:
             sortie.put((n, None, traceback.format_exc()[-700:], time.time() - t))
 
@@ -68,11 +69,19 @@ def choisir_refs(alea, V, n):
     return [0] + sorted(alea.sample(range(1, V), min(n, V) - 1))
 
 
+def vues_du_tour(alea, desc, ref):
+    """La référence et ses voisines, choisies comme pour une vraie capture (`lecture.choisir_vues`). Huit le plus souvent, parfois moins ou plus."""
+    from affinite_contexte.lecture import choisir_vues
+
+    scene = SimpleNamespace(C=np.array(desc["C"]), centre=np.zeros(3), poses=range(len(desc["C"])))
+    return choisir_vues(scene, ref, 8 if alea.random() < 0.85 else alea.choice([4, 6, 12]))
+
+
 def principal(a):
     from labo.sim2 import traceur as T
     from labo.sim2.mesurer import prise_de
     from labo.sim2.stockage import ecrire
-    from labo.sim2.usine import recette
+    from labo.sim2.usine import poses_reparties, recette
 
     (a.sortie / "rasters").mkdir(parents=True, exist_ok=True)
     (a.sortie / "brut").mkdir(exist_ok=True)
@@ -87,7 +96,7 @@ def principal(a):
         entree.put((n, a.famille, None))
     for _ in range(a.coeurs):
         entree.put(None)
-    ouvriers = [ctx.Process(target=_ouvrier, args=(entree, sortie, a.racine), daemon=True) for _ in range(a.coeurs)]
+    ouvriers = [ctx.Process(target=_ouvrier, args=(entree, sortie, a.racine, a.tour), daemon=True) for _ in range(a.coeurs)]
     [o.start() for o in ouvriers]
     spp, t0, gpu, cpu, bons = tuple(int(x) for x in a.spp.split(",")), time.time(), 0.0, 0.0, 0
     ecrivains, attente, attendu = ThreadPoolExecutor(3), [], 0.0
@@ -106,11 +115,14 @@ def principal(a):
                 sc = T.Scene(desc, geo)
                 prise = prise_de(desc, sc, geo)
                 alea, V, lus = random.Random(n), len(desc["C"]), []
-                for ref in choisir_refs(alea, V, a.refs):
-                    # Toutes les vues, ou moins : le réseau doit savoir lire peu de photos
-                    k = V if alea.random() < 0.8 else alea.choice([1, 2, 4, max(2, V // 2)])
-                    autres = [v for v in range(V) if v != ref]
-                    r = exemple(sc, desc, prise, ref, [ref, *(autres if k >= V else sorted(alea.sample(autres, min(k - 1, len(autres)))))], spp, n)
+                for ref in poses_reparties(desc["C"], a.refs) if a.tour else choisir_refs(alea, V, a.refs):
+                    if a.tour:
+                        vues = vues_du_tour(alea, desc, ref)
+                    else:  # toutes les vues, ou moins : le réseau doit savoir lire peu de photos
+                        k = V if alea.random() < 0.8 else alea.choice([1, 2, 4, max(2, V // 2)])
+                        autres = [v for v in range(V) if v != ref]
+                        vues = [ref, *(autres if k >= V else sorted(alea.sample(autres, min(k - 1, len(autres)))))]
+                    r = exemple(sc, desc, prise, ref, vues, spp, n)
                     if r is None:
                         continue
                     lus.append(ref)
@@ -148,4 +160,5 @@ if __name__ == "__main__":
     p.add_argument("--coeurs", type=int, default=14)
     p.add_argument("--spp", default="64,48")
     p.add_argument("--brut", type=int, default=0)
+    p.add_argument("--tour", action="store_true", help="les poses de référence font le tour de l'objet, chacune aidée de ses voisines")
     principal(p.parse_args())

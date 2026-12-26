@@ -26,7 +26,7 @@ if __name__ == "__main__":
     for r in random.Random(0).sample(L, a.n):
         n = r["n"]
         assert r["commit"].split("+")[1] == empreinte_code(), "le code a changé depuis cette scène"
-        desc, geo = fabriquer(r["graine"], res, r["famille"], r["jumeau"])
+        desc, geo = fabriquer(r["graine"], res, r["famille"], r["jumeau"], r.get("tour", False))
         sc = T.Scene(desc, geo)
         prise, alea, V, identique, ecart = prise_de(desc, sc, geo), random.Random(n), len(desc["C"]), True, 0.0
         for ref in choisir_refs(alea, V, 4):
