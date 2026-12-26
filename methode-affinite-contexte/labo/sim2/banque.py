@@ -23,8 +23,8 @@ def nom(ref):
 
 
 def paquet(t):
-    """[n, n, 8] : pente en u, pente en v, log de la rugosité, log de F0, log de la couleur (creux compris). Pentes d'une spline cubique, comme l'interpolation de Blender."""
-    n = next(x for x in (t.h, t.r, t.c, t.s) if x is not None).shape[0]
+    """[n, n, 8] : pente en u, pente en v, log de la rugosité, log de F0, log de la couleur (creux compris), log du poids du halo. Pentes d'une spline cubique, comme l'interpolation de Blender."""
+    n = next(x for x in (t.h, t.r, t.c, t.s, t.w) if x is not None).shape[0]
     x = np.zeros((n, n, 8), np.float32)
     if t.h is not None:
         p = t.cote / n
@@ -39,6 +39,8 @@ def paquet(t):
         x[..., 3] = t.s
     if t.c is not None:
         x[..., 4:7] += t.c
+    if t.w is not None:
+        x[..., 7] = t.w
     return x
 
 

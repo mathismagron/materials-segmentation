@@ -82,8 +82,10 @@ def _tuile(origine, nom, graine, n=1024):
         from labo.sim2.textures import charger
 
         return charger(nom, n)
-    from labo.sim2.reliefs import fabriquer
-
+    if origine == "etat":
+        from labo.sim2.etats import fabriquer
+    else:
+        from labo.sim2.reliefs import fabriquer
     return fabriquer(nom, graine, n)
 
 

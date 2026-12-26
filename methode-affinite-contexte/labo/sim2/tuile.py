@@ -20,6 +20,7 @@ class Tuile:
     r: np.ndarray = None        # [n, n] logarithme du facteur sur la rugosité (celle de Blender, alpha = r^2), moyenne nulle
     c: np.ndarray = None        # [n, n, 3] logarithme du facteur sur la couleur diffuse, moyenne nulle
     s: np.ndarray = None        # [n, n] logarithme du facteur sur F0 (voile, oxyde, dépôt), 0 ou négatif
+    w: np.ndarray = None        # [n, n] logarithme du facteur sur le poids du halo (second lobe), moyenne nulle : ce qui est trop fin pour l'image
     periode: float = 0.0        # mm, période ou taille dominante du motif
     creux: float = 0.0          # assombrissement des creux, 0 à 0,5
     genre: str = "relief"       # « relief » (couche A) ou « etat » (couche B)
@@ -30,7 +31,7 @@ class Tuile:
 
     def verifier(self):
         n = None
-        for nom in ("h", "r", "c", "s"):
+        for nom in ("h", "r", "c", "s", "w"):
             x = getattr(self, nom)
             if x is None:
                 continue
@@ -74,6 +75,8 @@ def fiche(t, pas=0.3):
         d["couleur_vue"] = float(np.sqrt(sum(filtrer(t.c[..., k], t.cote, pas).var() for k in range(3)) / 3))
     if t.s is not None:
         d["voile_vu"] = float(filtrer(t.s, t.cote, pas).std())
+    if t.w is not None:
+        d["halo_vu"] = float(filtrer(t.w, t.cote, pas).std())
     return d
 
 

@@ -29,7 +29,8 @@ ECART = 1e-3        # mm, départ d'un rayon hors de sa surface
 FLOU_BRILLANT = 0.3  # `blur_glossy` de `rendre.py`
 ECRETAGE = 300.0    # somme RVB au-delà de laquelle une contribution indirecte est bornée. Cycles : 30 (`sample_clamp_indirect` = 10), à remettre pour s'y comparer
 N_MAT = 28
-SUR = {k: i for i, k in enumerate(("metal", "w2", "sigma", "sheen", "sheen_r", "vernis", "vernis_r", "aniso", "fond", "sss", "tA", "nA", "cA", "tB", "nB", "cB", "lambert", "tC", "nC", "cC", "verre"))}
+SUR = {k: i for i, k in enumerate(("metal", "w2", "sigma", "sheen", "sheen_r", "vernis", "vernis_r", "aniso", "fond", "sss", "tA", "nA", "cA", "tB", "nB", "cB", "lambert", "tC", "nC", "cC", "verre", "halo_n"))}
+LONGUEURS = (0.61, 0.54, 0.465)  # micromètres, centres des trois canaux : le halo d'un poli fin diffuse plus le bleu
 
 
 def _t(x):
@@ -81,8 +82,8 @@ class Maillage:
 
 
 def paquet_tuile(geo, m, i, couche):
-    """Les canaux que lit le traceur [n, n, 8] : pente en u et en v (dérivée d'une spline cubique, comme l'interpolation de Blender), rugosité, F0, couleur."""
-    t = {k: torch.as_tensor(np.asarray(geo[f"t{couche}{i}_{k}"], np.float32), device="cuda") for k in "hrcs" if f"t{couche}{i}_{k}" in geo}
+    """Les canaux que lit le traceur [n, n, 8] : pente en u et en v (dérivée d'une spline cubique, comme l'interpolation de Blender), rugosité, F0, couleur, poids du halo (second lobe)."""
+    t = {k: torch.as_tensor(np.asarray(geo[f"t{couche}{i}_{k}"], np.float32), device="cuda") for k in "hrcsw" if f"t{couche}{i}_{k}" in geo}
     if not t:
         return None
     n = next(iter(t.values())).shape[0]
@@ -95,7 +96,7 @@ def paquet_tuile(geo, m, i, couche):
         if m.get("creux") and couche == "A":
             bas, haut = m["creux_bornes"]
             x[..., 4:7] += torch.log(1 - m["creux"] * (1 - ((h - bas) / (haut - bas)).clamp(0, 1)))[..., None]
-    for k, j in (("r", 2), ("s", 3)):
+    for k, j in (("r", 2), ("s", 3), ("w", 7)):
         if k in t:
             x[..., j] = t[k]
     if "c" in t:
@@ -123,6 +124,8 @@ class Scene:
         coins[..., 8:10], coins[..., 10] = c("uv", 2), c("m", 1)[..., 0]
         if "tan" in geo:
             coins[..., 12:15] = c("tan", 3)
+        if "halo" in geo:  # logarithme du poids du second lobe, au coin : taches, rayures trop fines pour l'image, zones polies
+            coins[..., 11] = c("halo", 1)[..., 0]
         e = torch.as_tensor(np.asarray(geo["e"]).astype(np.int64), device="cuda")
         self.etiquettes = torch.as_tensor(np.asarray(geo["e_vrai"]).astype(np.int64), device="cuda") if "e_vrai" in geo else e
         if s:  # le support : un disque, purement diffus
@@ -142,7 +145,8 @@ class Scene:
         table, tuiles, decal = torch.zeros(len(mats) + 1, N_MAT), [], 0
         for i, m in enumerate(mats):
             l = {"metal": m["metal"], "w2": m["w2"], "sigma": min(1.0, m["sigma"]), "sheen": m["sheen"], "sheen_r": m.get("sheen_r", 0.4), "vernis": m["vernis"],
-                 "vernis_r": m.get("vernis_r", 0.06), "aniso": m["aniso"] if "tan" in geo else 0.0, "fond": float(m["metal"] and m["fond"] > 0), "sss": m.get("sss_mm", 0.0), "verre": m.get("verre", 0.0)}
+                 "vernis_r": m.get("vernis_r", 0.06), "aniso": m["aniso"] if "tan" in geo else 0.0, "fond": float(m["metal"] and m["fond"] > 0), "sss": m.get("sss_mm", 0.0), "verre": m.get("verre", 0.0),
+                 "halo_n": m.get("halo_n", 0.0)}
             for couche in "ABC":
                 x = self.gpu(tuple(m["tuile" + couche])) if "tuile" + couche in m else paquet_tuile(geo, m, i, couche)
                 if x is not None:
@@ -200,11 +204,11 @@ def lire_tuile(sc, base, n, u, v, actif):
     boucle = lambda q: U(((mi.Int32(q) % N) + N) % N)
     i0, i1, j0, j1 = boucle(x0), boucle(x0 + 1), boucle(y0), boucle(y0 + 1)
     n = U(n)
-    s = [F(0)] * 7
+    s = [F(0)] * 8
     for i, j, w in ((i0, j0, (1 - a) * (1 - b)), (i1, j0, a * (1 - b)), (i0, j1, (1 - a) * b), (i1, j1, a * b)):
         p = 2 * (base + j * n + i)
         g = [dr.gather(dr.cuda.ad.Array4f16, sc["tuiles"], p + k, actif) for k in (0, 1)]
-        for k in range(7):
+        for k in range(8):
             s[k] = s[k] + F(g[k // 4][k % 4]) * w
     return s
 
@@ -212,7 +216,7 @@ def lire_tuile(sc, base, n, u, v, actif):
 class Point:
     """Ce qu'il faut savoir d'un point de surface pour l'éclairer. Structure lue par Dr.Jit."""
 
-    DRJIT_STRUCT = {"P": V3, "Ng": V3, "Ns": V3, "N": V3, "Nd": V3, "Nc": V3, "T": V3, "V": V3, "rho": C3, "f0": C3, "a1": F, "a2": F, "w2": F, "sigma": F, "metal": M, "fond": F, "sheen": F, "sheen_r": F,
+    DRJIT_STRUCT = {"P": V3, "Ng": V3, "Ns": V3, "N": V3, "Nd": V3, "Nc": V3, "T": V3, "V": V3, "rho": C3, "f0": C3, "a1": F, "a2": F, "w2": F, "w2c": C3, "sigma": F, "metal": M, "fond": F, "sheen": F, "sheen_r": F,
                     "vernis": F, "vernis_r": F, "ac": F, "aniso": F, "sss": F, "nv": F, "nvc": F, "wd1": F, "wd2": F, "ws": F, "wsheen": F, "wcoat": F, "ecoat": F, "ab1": F, "ab2": F, "acoat": F, "asheen": F, "verre": F,
                     "lambert": M, "prim": U, "b": V2}
 
@@ -264,7 +268,7 @@ def surface(sc, tab, prim, b, V, actif, min_pdf):
     par = lambda nom: dr.gather(F, sc["table"], m + SUR[nom], actif)
     rho, f0, r1, r2, masque = C3(A[0].x, A[0].y, A[0].z), C3(A[1].x, A[1].y, A[1].z), A[0].w, A[1].w, A[2].z
     # Tuiles : pentes, rugosité, F0, couleur
-    s = [F(0)] * 7
+    s = [F(0)] * 8
     for couche in "ABC":  # C : un imprimé, que de la couleur
         n = par("n" + couche)
         ici = actif & (n > 0.5)
@@ -282,12 +286,16 @@ def surface(sc, tab, prim, b, V, actif, min_pdf):
     rho = rho * C3(dr.exp(s[4]), dr.exp(s[5]), dr.exp(s[6]))
     q.N = valide(q.Ng, V, q.Nd)
     # Filtre des reflets indirects de Cycles
-    p = min_pdf / FLOU_BRILLANT
+    p = min_pdf / sc["flou_brillant"]
     flou = dr.select(p < 1, 0.5 * dr.safe_sqrt(1 - p), 0)
     a1, a2 = limiter(r1) ** 2, limiter(r2) ** 2
     q.a1, q.a2 = dr.maximum(a1, flou), dr.maximum(a2, flou)
     q.rho, q.f0, q.metal = dr.clip(rho, 0, 1), dr.clip(f0, 0, 1), par("metal") > 0.5
-    q.w2, q.sigma, q.fond, q.aniso, q.sss = par("w2"), par("sigma"), par("fond"), par("aniso"), par("sss")
+    w2, k = par("w2"), dr.exp(dr.clip(s[7] + A[2].w, -4, 4))
+    q.w2 = w2 * k / (1 - w2 + w2 * k)  # le halo prend au coeur ce qu'il gagne : l'énergie ne change pas
+    hn = par("halo_n")
+    q.w2c = dr.clip(q.w2 * C3(*(dr.power(F(LONGUEURS[1] / l), hn) for l in LONGUEURS)), 0, 1)
+    q.sigma, q.fond, q.aniso, q.sss = par("sigma"), par("fond"), par("aniso"), par("sss")
     q.sheen, q.sheen_r, q.vernis, q.vernis_r = par("sheen"), par("sheen_r"), par("vernis"), par("vernis_r")
     q.ac = dr.maximum(q.vernis_r**2, flou)
     q.lambert, q.verre = par("lambert") > 0.5, par("verre")
@@ -395,7 +403,7 @@ def eclairer(sc, tab, q, L, pdfs=None):
     f1, p1 = _ggx(q, q.a1, L, H, nl, nh, q.aniso)
     f2, p2 = _ggx(q, q.a2, L, H, nl, nh, q.aniso)
     fc, pc = _ggx_rond(q.Nc, q.V, q.nvc, q.ac, L, H)
-    s += dr.select(devant & (signe >= 0), Fr * q.ws * dr.lerp(f1, f2, q.w2), 0) + dr.select(q.lambert, 0, q.wcoat * q.ecoat * fresnel(vh, F(1.5)) * fc)
+    s += dr.select(devant & (signe >= 0), Fr * q.ws * (f1 * (1 - q.w2c) + f2 * q.w2c), 0) + dr.select(q.lambert, 0, q.wcoat * q.ecoat * fresnel(vh, F(1.5)) * fc)
     # Sheen
     B = dr.cross(q.Nd, q.V)
     B = dr.select(dr.squared_norm(B) > 1e-10, dr.normalize(B), mi.coordinate_system(q.Nd)[0])
@@ -612,7 +620,7 @@ def tracer(sc, R, C, focale, centre, led_p, led_a, mu, I0, pixels, vue, spp=32, 
     t = lambda x: torch.as_tensor(x, dtype=torch.float32, device=dev)
     buf = {"V": sc.V, "N": sc.N, "f": sc.f, "coins": sc.coins, "e": sc.e, "table": sc.table, "tuiles": sc.tuiles, "led_p": tampon(t(led_p)), "led_a": tampon(t(led_a)),
            "led_i": tampon(torch.stack([t(mu), t(I0)], 1).repeat(led_p.shape[0], 1))}
-    buf["ecretage"] = dr.opaque(F, ecretage or ECRETAGE)
+    buf["ecretage"], buf["flou_brillant"] = dr.opaque(F, ecretage or ECRETAGE), dr.opaque(F, FLOU_BRILLANT)
     cam, cen, pix, vu = tampon(t(R)), tampon(t(C)), tampon(t(pixels)), tampon(vue, U)
     acc, vus = dr.zeros(F, N * L * 3), dr.zeros(F, N)
     par_lot = max(1, min(spp, voies // max(N, 1)))
