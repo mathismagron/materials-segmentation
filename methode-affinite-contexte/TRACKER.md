@@ -2398,16 +2398,30 @@ Chacun a travaillé 35 minutes sur le code et la machine, sans voir l'avis des a
   |---|---|---|---|---|---|---|
   | `dev2`, décalage de la règle | 0,822 | 0,857 | 0,890 | 0,898 | 0,902 | **0,911** |
   | `dev2`, décalage de 1,0 pour tous | 0,785 | 0,843 | 0,904 | 0,899 | 0,910 | **0,911** |
-  | nombre de matières juste | 0,49 | 0,39 | 0,48 | 0,46 | 0,49 | **0,60 à 0,64** |
+  | nombre de matières juste | 0,49 | 0,39 | 0,48 | 0,46 | 0,49 | 0,50 (0,60 à 0,64 aux trois autres décalages) |
   | 95 lectures de contrôle de la nouvelle loi | 0,708 | 0,713 | 0,750 | | 0,752 | **0,808** |
 
 - **Le critère est rempli** : N dépasse V de 0,054 (de +0,012 à +0,106 par tirage d'objets), et de 0,036 sans la théière `d02`. Huit objets gagnent, un perd.
 - **Sans une seule scène de Blender, N fait au moins aussi bien que R1 et R2**, qui en ont vu 3 948. L'avance de 0,009 à 0,021 sur eux est dans le bruit.
 - **Le décalage ne compte presque plus** pour N (0,911, 0,911, 0,911, 0,920). Il tranche plus nettement que les autres.
 - **Réserves** : une seule graine, 32 % de pas de plus que V, et 0,018 seulement de mieux que V sans `d02` ni `d12`. `d12` a une vérité écrite avant la règle des finitions.
-- **Vraies photos, regardées** (`figures/sim2_vrais.jpg`). Sur `moka_pot`, N sépare la poignée noire de l'aluminium à six poses sur sept. V et R1 les réunissent à cinq et quatre poses. Mais N range avec le plastique noir des panneaux d'aluminium sombres, à quatre poses (0, 40, 50, 60). t13 reste le plus propre sur cet objet.
+- **Vraies photos, regardées** (`figures/sim2_vrais.jpg`), chaque réseau à son décalage. `sneakers` et `lego` sont lus une seule fois, sans que rien n'ait été réglé dessus :
+  - **`sneakers`** : t13, V et R1 n'y voient presque qu'une matière. **N sépare les lacets, la toile, le bout, la semelle, la doublure noire et la languette** aux quatre poses regardées. Les limites suivent les pièces, pas les couleurs. Il en trouve 7,4 en moyenne, l'annotation en compte 16. C'est la première fois qu'un de nos réseaux
+    découpe la chaussure
+  - **`lego`** : N garde toutes les briques opaques ensemble et isole les vitres transparentes, avec moins d'erreurs que t13 et V
+  - **`moka_pot`** : N sépare la poignée et le bouton à six poses sur sept, V et R1 à deux. Mais il coupe l'aluminium en deux ou trois finitions (nervures, corps rugueux, couvercle), et range le couvercle sombre avec le plastique noir à trois poses (0, 50, 60). t13 reste le plus propre sur cet objet
+  - **`rock` et les sphères** : 15 lectures d'une seule matière sur 15 pour t13, V et R1. N en coupe deux, une par sphère, au décalage 0, et aucune à 1,5
+- **Accord entre poses, sans annotation** (`labo/accord.py`, 7 poses, K moyen entre parenthèses) :
 
-**Changement de plan, écrit le 2026-12-26 à 12:42, avant toute lecture de M.** M a été arrêté après deux minutes. N, sans aucune scène de Blender ni de l'ancien simulateur, répond déjà à la question posée par M, et plus durement. Le temps va à une question plus utile :
+  | | t13 | V | R1 | R2 | N à 0 | N à 1,5 |
+  |---|---|---|---|---|---|---|
+  | `moka_pot` | **0,83** (3,0) | 0,30 (2,3) | 0,24 (2,4) | 0,46 (2,0) | 0,35 (5,0) | 0,31 (3,1) |
+  | `lego` | 0,50 (2,9) | 0,53 (3,4) | 0,81 (2,6) | 0,44 (2,1) | 0,73 (3,1) | **0,83** (2,0) |
+  | `sneakers` | 0,19 (2,9) | 0,56 (2,0) | 0,31 (2,6) | 0,28 (2,3) | 0,34 (7,4) | 0,20 (2,6) |
+
+  N voit bien plus de choses sur `sneakers`, mais ses cartes changent encore beaucoup d'une pose à l'autre.
+
+**Changement de plan, écrit le 2026-12-26 à 12:39, avant toute lecture de M.** M a été arrêté après deux minutes. N, sans aucune scène de Blender ni de l'ancien simulateur, répond déjà à la question posée par M, et plus durement. Le temps va à une question plus utile :
 
 - **Question** : le résultat tient-il avec une autre graine, un autre lot, et la règle des métaux corrigée (E081) ?
 - **Bras N2** : la même recette que N, graine 42, sur un lot refait de 1 000 scènes de la version corrigée (graines 2000 à 2999, commit `4e31054`). Trois choses changent donc à la fois. Un écart entre N et N2 ne dira pas laquelle.

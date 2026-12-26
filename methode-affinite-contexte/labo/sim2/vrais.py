@@ -49,6 +49,7 @@ if __name__ == "__main__":
     p.add_argument("--cas", type=lambda x: x.split(","))
     p.add_argument("--lectures", nargs="+")
     p.add_argument("--nuit", action="store_true")
+    p.add_argument("--separer", type=Path, help="dossier où écrire aussi chaque carte seule, pour une page")
     a = p.parse_args()
     if a.nuit:
         F.FOND, F.ENCRE = (0, 0, 0), (243, 241, 234)
@@ -79,5 +80,10 @@ if __name__ == "__main__":
             t = np.full((*e.shape, 3), 0 if a.nuit else 235, np.uint8)
             t[e >= 0] = TEINTES[e[e >= 0] % len(TEINTES)]
             ims.append(t.repeat(q, 0).repeat(q, 1))
+        if a.separer:
+            a.separer.mkdir(parents=True, exist_ok=True)
+            for n, x in zip(titres, ims):
+                if x is not None:
+                    Image.fromarray(x).resize((min(640, 2 * w * q), round(h * q * min(640, 2 * w * q) / (w * q))), Image.LANCZOS if n == "photo" else Image.NEAREST).save(a.separer / f"{objet}_{int(pose[1:]):02d}_{n}.{'jpg' if n == 'photo' else 'png'}", quality=86)
         lignes.append((f"{objet}\npose {int(pose[1:])}", ims))
     F.tableau(lignes, titres, a.sortie)
