@@ -56,9 +56,10 @@ def tracer_lot(dossier, c, lot, ref, version):
     suivre = T.tracer_net if prod else T.tracer  # la production triple les échantillons sur le métal et les translucides
     vues, (y0, x0), n = [int(k) for k in c["vues"]], c["origine"], d["cote"]
     R, C = np.array(d["R"])[vues], np.array(d["C"])[vues]
-    camera = dict(R=R, C=C, focale=d["focale"], centre=(n / 2 - 0.5,) * 2, led_p=lot.Lp, led_a=lot.La, mu=lot.mu, I0=lot.I0, ecretage=None if prod else 30.0)
+    surgpu = lambda x: torch.as_tensor(x, dtype=torch.float32, device="cuda")
+    camera = dict(R=surgpu(R) if prod else R, C=surgpu(C) if prod else C, focale=d["focale"], centre=(n / 2 - 0.5,) * 2, led_p=lot.Lp, led_a=lot.La, mu=lot.mu, I0=lot.I0, ecretage=None if prod else 30.0)
     pix = np.stack([c["px"][:, 1] + x0, c["px"][:, 0] + y0], 1).astype(np.float32)
-    Y, _ = suivre(sc, pixels=pix, vue=torch.zeros(len(pix), dtype=torch.long), spp=spp, **camera)
+    Y, _ = suivre(sc, pixels=surgpu(pix) if prod else pix, vue=torch.zeros(len(pix), dtype=torch.long), spp=spp, **camera)
     vu = lot.Ya.abs().sum((2, 3)) > 0
     i, v = torch.nonzero(vu, as_tuple=True)
     x = torch.einsum("nj,njk->nk", lot.P[lot.rep[i]] - lot.C[v + 1], torch.as_tensor(R, dtype=torch.float32, device="cuda")[v + 1])

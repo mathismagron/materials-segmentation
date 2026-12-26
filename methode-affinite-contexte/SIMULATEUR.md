@@ -1,15 +1,18 @@
 # Le nouveau simulateur
 
-Lisible sans avoir rien suivi. Mission de nuit du 2026-12-26, fiches E076 à E084 de [`TRACKER.md`](TRACKER.md). Code dans `labo/sim2/`.
+Lisible sans avoir rien suivi. Mission du 2026-12-26, fiches E076 à E084 de [`TRACKER.md`](TRACKER.md). Code dans `labo/sim2/`.
 
 ## En bref
 
 Nous avons remplacé l'ancien simulateur par un vrai lancer de rayons sur carte graphique, et construit une usine à scènes autour.
 
-- **Il peut remplacer Blender pour fabriquer des scènes d'entraînement.** Il est plus près d'un Blender très soigné que ne l'est un second rendu de Blender à notre qualité habituelle.
-- **Il est 6,6 fois plus rapide** que la chaîne Blender, mesures comprises : 2 900 scènes par heure en production, avec quatre vues lues par scène.
-- **Il est beaucoup plus varié** : 16 familles de scènes, 73 matières, 105 familles de reliefs et d'états fabriqués, 476 vraies textures libres, des chaussures.
-- **Ce qui n'est pas atteint** : les vraies mesures ne sont que 7 % mieux couvertes, loin des 10 à 20 % voulus. Et la division par 2 de l'écart brut demande quatre fois plus d'échantillons que le réglage de production.
+- **Ses mesures valent celles de Blender.** Sur 15 scènes de contrôle, le réseau dessine les mêmes cartes sur notre scène que sur celle de Blender, aussi bien que si on refaisait le rendu Blender avec un autre tirage du hasard.
+- **Il est 6,6 fois plus rapide** que la chaîne Blender sur les mêmes scènes, mesures comprises. En production, avec plus de vues, 2 900 scènes par heure.
+- **Il est beaucoup plus varié** : 16 familles de scènes, 72 matières, 105 familles de reliefs et d'états fabriqués, 476 vraies textures libres, des chaussures.
+- **Ce qui n'est pas atteint** : l'écart brut à Blender est divisé par 1,87 et non par 2, et les vraies mesures ne sont que 7 % mieux couvertes, loin des 10 à 20 % voulus.
+
+**Quelques mots utiles.** Une scène *jumelle* est la même scène donnée à deux moteurs. Un *échantillon* est un rayon tiré au hasard dans un pixel : moins il y en a, plus l'image a du *grain*. Une *vue lue* est la photo que le réseau découpe, les autres vues l'aident. *t13*, *V*, *R1* et *R2* sont nos réseaux
+d'avant : t13 et V n'ont appris que sur l'ancien simulateur, R1 et R2 aussi sur des scènes de Blender. L'*écart* mesure la différence entre ce que le réseau lit sur deux versions d'une scène. **1 est la distance typique entre deux matières à séparer.**
 
 ## Avant et après
 
@@ -19,7 +22,7 @@ Nous avons remplacé l'ancien simulateur par un vrai lancer de rayons sur carte 
 
 ![Vraies photos](figures/sim2_reel.jpg)
 
-*Contre de vraies photos de MARTINE. La réflectance est réglée sur une partie des poses et des LED. Ces images-ci sont d'autres poses.*
+*Contre de vraies photos de MARTINE. La réflectance est réglée sur une partie des poses et des LED. Ces images-ci sont d'autres poses. Pour `rock`, la couleur de chaque point vient de la photo elle-même, avec la moitié des LED.*
 
 ## Les cinq objectifs
 
@@ -27,19 +30,18 @@ Les seuils ont été écrits et enregistrés avant toute mesure du nouveau moteu
 
 | Objectif | Avant | Après | Seuil | Verdict |
 |---|---|---|---|---|
-| 1. Écart à Blender, 15 scènes de contrôle | 1,323 | 0,737 en production, 0,676 à 128 échantillons, **0,633** à 256 | 0,661 | **atteint à 256 échantillons seulement** |
-| 1 bis. Même écart sans le grain (`biais`) | 0,666 | **0,174** en production | 0,333 | atteint, divisé par 3,8 |
-| 1 ter. Scènes devenues pires | | **0 sur 15** | 0 | atteint |
-| 2. Accord entre les cartes du réseau sur les deux versions | 0,771 | **0,877** | 0,80 | atteint |
-| 3. Scènes par heure, même machine | 506 (Blender) | **3 350** | 2 530 | atteint, 6,6 fois |
-| 4. Familles de textures ou d'états | une dizaine | **105** fabriquées, plus 476 vraies textures | 40 | atteint |
-| 4 bis. Familles de scènes | non nommées | **16** | 12 | atteint |
-| 4 ter. Distance des vraies mesures aux nôtres | 1 | 0,88 à 0,96 (médiane), 0,88 à 0,98 (neuvième décile) | 0,90 et 0,80 | **manqué** |
-| 5. Peut-il remplacer Blender ? | | oui, sauf quatre cas ci-dessous | | répondu |
+| 1. Écart à Blender divisé par 2, avec et sans le grain, 15 scènes de contrôle | 1,323 avec, 0,666 sans | 0,708 avec, **0,163** sans | 0,661 et 0,333 | **manqué de peu** : 1,87 fois avec le grain, 4,1 fois sans |
+| 1, suite. Scènes devenues pires | | 0 sur 15 | 0 | atteint |
+| 2. Accord entre les cartes du réseau sur les deux versions | 0,771 | **0,889** | 0,80 | atteint |
+| 3. Scènes par heure, même machine, mêmes scènes | 506 (Blender) | **3 350** | 2 530 | atteint, 6,6 fois |
+| 4. Familles de textures ou d'états, et de scènes | une dizaine, et non comptées | **105** fabriquées plus 476 vraies textures, et **16** | 40 et 12 | atteint |
+| 4, suite. Distance des vraies mesures aux nôtres | 1 | 0,88 à 0,96 en médiane, 0,88 à 0,98 au neuvième décile | 0,90 et 0,80 | **manqué** |
+| 5. Peut-il remplacer Blender ? | | voir dessous | | répondu |
 
-L'écart se lit ainsi : 1 est la distance typique entre deux matières que le réseau doit séparer. Un second rendu de Blender, avec un autre tirage du grain, est lui-même à 0,772 de la référence.
+Tous ces nombres sont pris au même réglage, celui de la production. À 256 échantillons, l'écart tombe à 0,633 et passe le seuil, mais on ne va plus que 1,8 fois plus vite que Blender. Un second rendu de Blender, avec un autre tirage, est lui-même à 0,772 de la référence, et l'accord de ses cartes vaut 0,889. Ces 15 scènes ont
+été lues plusieurs fois, sans rien régler dessus.
 
-**Où il remplace Blender** : creux, métaux, tissus, chaussures, petites pièces, blancs, vernis, velours, cire. **Où il ne le remplace pas** :
+**Où il remplace Blender pour fabriquer des mesures** : métaux, tissus, chaussures, petites pièces, blancs, vernis, velours, cire. Sur les creux aussi, avec une réserve : l'erreur y est divisée par 3,6, mais l'accord des cartes de t13 y baisse sur trois scènes. **Où il ne le remplace pas** :
 
 - le verre épais, qui dévie la lumière. Notre verre laisse passer tout droit
 - un relief qui bouge vraiment la surface. Comme dans nos scènes Blender, le relief fin n'est qu'une inclinaison
@@ -51,7 +53,7 @@ L'écart se lit ainsi : 1 est la distance typique entre deux matières que le r�
 **L'idée.** Blender fabrique huit images entières, puis l'extraction n'en lit qu'une petite partie. Et à chaque rebond de lumière, il ne regarde qu'une LED sur trente. Notre traceur fait l'inverse :
 
 - il ne suit que les pixels et les cellules que le réseau lira
-- à chaque point touché, il allume **toutes** les LED à la fois. Trente-quatre échantillons donnent alors la précision de 1 024 dans Blender, qui les partage entre trente LED
+- à chaque point touché, il allume **toutes** les LED à la fois. Trente-quatre échantillons donnent alors autant de mesures par LED que 1 024 dans Blender
 
 Les matières reprennent les formules de Blender : reflet, diffus, vernis, velours, lumière qui entre sous la surface. Les rayons passent par les circuits dédiés de la carte graphique (OptiX, avec Mitsuba 3 et Dr.Jit).
 
@@ -81,8 +83,8 @@ Les matières reprennent les formules de Blender : reflet, diffus, vernis, velou
 
 **La preuve par les mesures est mitigée.** Pour chaque point de quatre objets réels, on cherche le point le plus proche dans nos scènes. Il est plus proche qu'avant sur les quatre, mais de 4 à 12 % seulement. Même chose pour `lego` et `sneakers`, regardés une seule fois à la fin (5 à 7 %).
 
-Une analyse ajoutée après coup nuance ce résultat. On compare chaque objet réel à nos propres scènes : `rock`, les sphères et `lego` sont bien au milieu de la nouvelle loi. `moka_pot` et `sneakers` sont au bord, comme une de nos scènes sur dix. Ce qui les éloigne : la teinte des reflets, et la
-lumière qui rebondit dans les tissus blancs.
+Une analyse ajoutée après coup aide à le lire. Les six objets réels tombent à l'intérieur de nos scènes : `rock` et les sphères près du centre, `lego` un peu plus loin, `moka_pot` et `sneakers` au bord, comme une de nos scènes sur dix. Ce qui les éloigne : la teinte des reflets, et la lumière qui
+rebondit dans les tissus blancs.
 
 ![Scènes au hasard](figures/sim2_hasard.jpg)
 
@@ -93,7 +95,7 @@ lumière qui rebondit dans les tissus blancs.
 *À gauche de chaque paire, le scan d'origine. À droite, les pièces.*
 
 **La règle de vérité.** Une matière est une substance. Un métal, un bois, un cuir, une pierre ou une céramique garde son étiquette brut, poli, rayé, usé ou sale, même avec une limite nette. Deux matières ne sont mises dans une même scène que si leur reflet ou leur
-trame diffère plus que ce qu'un état peut changer. Sans cela, deux scènes aux mêmes mesures auraient des réponses opposées. Un test le vérifie.
+trame diffère plus que ce qu'un état peut changer. Sans cela, deux scènes aux mêmes mesures auraient des réponses opposées. L'usine refuse une scène qui ne respecte pas cette règle.
 
 ## Ce qu'on a découvert en route
 
@@ -101,14 +103,16 @@ trame diffère plus que ce qu'un état peut changer. Sans cela, deux scènes aux
    est fausse. Corrigé dans `labo/trace/rendre.py`.
 2. **Le réseau est sensible au seul grain du rendu.** Deux rendus Blender de la même scène, avec deux graines, donnent des cartes qui ne s'accordent qu'à 0,85 à 0,92.
 3. **Le grain peut trahir la matière.** Le métal simulé grésille plus qu'une vraie photo. Un réseau pourrait apprendre ce raccourci. On trace donc trois fois plus d'échantillons sur le métal.
-4. **Les vraies matières ont deux lobes** : un reflet fin posé sur une base large. C'est vrai des deux sphères, de `rock` et de `moka_pot`. L'ancienne loi en tirait rarement.
-5. **L'aluminium de `moka_pot` est terne et taché** : il renvoie 0,36 à 0,56 et non 0,9, et sa teinte varie d'un endroit à l'autre.
+4. **Les vraies matières ont souvent deux reflets superposés** : un fin, posé sur un large. Le réglage le trouve sur la sphère mate, `rock` et presque toutes les pièces de `moka_pot`, pas nettement sur la sphère brillante. L'ancienne loi en tirait rarement.
+5. **Un même aluminium peut renvoyer 2,6 fois plus ici que là** : 0,36 à 0,57 sur le corps, le couvercle, la bague et la charnière de `moka_pot`, 0,98 sur ses nervures. Le simulateur ne fait donc plus de deux métaux gris deux matières.
+6. **Même une boule mate n'est pas parfaite.** À 3 % près en intensité, ses mesures restent loin de celles de la vraie photo, car certaines amplifient de toutes petites erreurs. Seuls des défauts tirés au hasard peuvent couvrir cela.
 
 ## Les échecs, et ce qui reste faux
 
 - **Couverture du réel** : objectif manqué, voir plus haut.
-- **Écart brut** : divisé par 1,8 au réglage rapide, par 2,09 à 256 échantillons. À ce réglage, la vitesse n'est plus que 1,8 fois celle de Blender. On ne tient donc pas les deux objectifs avec un seul réglage.
-- **`moka_pot` reste imparfaite** : 20 à 22 % d'erreur, contre 37 à 44 % avec l'ancien simulateur. Ses coulures et ses taches manquent, chaque panneau y est uniforme.
+- **Écart brut** : 1,87 fois moins et non 2 au réglage de la production. Le seuil n'est passé qu'à un réglage trop lent.
+- **Notre réplique de `moka_pot` reste imparfaite** : 20 à 22 % d'erreur en intensité, contre 37 à 44 % avec l'ancien simulateur. Dans les mesures que lit le réseau, le gain n'est que de 7 à 10 %. Ses coulures et ses taches manquent, chaque panneau y est uniforme.
+- **Une règle de vérité était fausse** jusqu'à la fin de la nuit : deux aciers de brillance très différente pouvaient compter pour deux matières. Trouvé par un relecteur neuf, corrigé. Le lot témoin, fait avant, contient une scène touchée sur 1 000.
 - **Pas de verre épais, pas de feuilles, pas de liquides.** Le verre fin existe, sans déviation.
 - **Des scènes parfois absurdes** : une pelle rayée, une plante à deux matières. C'est voulu, le réseau ne doit pas deviner la matière d'après l'objet. Mais certaines découpes en bandes ne ressemblent à rien de réel.
 - **La correction de l'ancien simulateur par un petit réseau** : essayée, abandonnée.
@@ -127,7 +131,7 @@ python -m labo.sim2.refaire ~/s/lot --n 20                   # les refait depuis
 python -m labo.sim2.planche ~/s/p.jpg --graines 0-29         # planche au hasard
 ```
 
-Vingt scènes refaites depuis leur recette seule ont donné les mêmes étiquettes, les mêmes points et le même masque, vingt fois sur vingt. Il faut `OMP_NUM_THREADS=1`, et le commit écrit dans la recette.
+Vingt scènes refaites depuis leur recette seule ont donné les mêmes étiquettes, les mêmes points et le même masque, vingt fois sur vingt. Les mesures sont les mêmes à un arrondi près, sauf sur quelques cellules isolées. Il faut `OMP_NUM_THREADS=1`, et le commit écrit dans la recette.
 
 | Ce qu'on garde | Par scène | Pour 30 000 scènes | Ce qu'on peut encore changer |
 |---|---|---|---|

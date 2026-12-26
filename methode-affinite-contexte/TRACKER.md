@@ -2229,19 +2229,21 @@ d'un objet réel. Règle tranchée : un même matériau brut, poli, rayé, usé 
 
   Aucune des 15 scènes n'a un écart ou un biais plus grand qu'avant.
 - **Jugement sur cette première lecture** : le biais est divisé par 4,3, l'accord moyen vaut 0,896 pour 0,80 demandés. **L'écart brut est divisé par 1,91 et non par 2.** Il contient le grain de la référence de Blender et le nôtre.
-- **Seconde lecture, moteur livré (commit `5957259`)**, à trois nombres d'échantillons, sur les mêmes 15 scènes. Le moteur n'a pas été réglé sur elles entre les deux :
+- **Lectures suivantes, moteur livré (commit `5957259`)**, sur les mêmes 15 scènes. Le moteur n'a pas été réglé sur elles entre les lectures, mais le contrôle a donc été lu plusieurs fois, et le réglage à 256 échantillons n'a été essayé sur lui qu'après l'échec à 128 :
 
   | | échantillons | écart | biais | écart de l'ancien, divisé par |
   |---|---|---|---|---|
   | ancien simulateur | | 1,323 | 0,666 | |
-  | nouveau, réglage de production | 64 | 0,737 | 0,174 | 1,80 |
-  | nouveau | 128 | 0,676 | 0,153 | 1,96 |
-  | nouveau | 256 | **0,633** | **0,140** | **2,09** |
+  | **nouveau, réglage exact de la production** | 64 et 48, triplés sur le métal, écrêtage de 300 | **0,708** | **0,163** | **1,87** |
+  | nouveau, écrêtage de Blender | 128 | 0,676 | 0,153 | 1,96 |
+  | nouveau, écrêtage de Blender | 256 | 0,633 | 0,140 | 2,09 |
   | Blender, chaîne d'E047, autre graine | 1 024 | 0,772 | 0,179 | 1,71 |
 
-  Accord des cartes à 128 échantillons : 0,906 pour t13, 0,847 pour R1 et R2, soit 0,877 en moyenne. Aucune scène n'est moins bonne qu'avant, à aucun des trois réglages.
-- **Jugement final** : la clause « deux fois moins d'écart » n'est tenue qu'à 256 échantillons, où la vitesse n'est plus cinq fois celle de Blender (E082). Au réglage de production elle est manquée (1,80). **À tous les réglages, le nouveau moteur est plus près de la
-  référence qu'un second rendu de Blender à la qualité de nos anciennes scènes.** L'erreur qui reste est donc surtout du grain, et l'erreur moyenne sans grain est divisée par 3,8 à 4,8.
+  Accord des cartes au réglage de la production : **0,891 pour t13, 0,888 pour R1 et R2, soit 0,889 en moyenne**, exactement celui d'un second rendu de Blender (0,871 et 0,907). L'ancien simulateur : 0,752 et 0,789. Aucune scène n'est moins bonne qu'avec l'ancien, à aucun réglage.
+- **Jugement final** : la première clause demandait l'écart **et** le biais divisés par deux. Le biais l'est largement (4,1 fois). L'écart ne l'est qu'à 256 échantillons, où la vitesse n'est plus cinq fois celle de Blender (E082). **Au réglage de la production, l'objectif 1 est donc manqué, à 1,87.**
+- **Face à un second rendu de Blender** : le nouveau moteur est plus près de la référence en moyenne et sur 30 scènes sur 40. Il fait un peu moins bien sur 3 scènes de contrôle sur 15 et 7 de réglage sur 25, dont trois des cinq métaux du réglage.
+- **Par famille, l'accord peut baisser** : 0,76 contre 0,92 avec l'ancien pour t13 sur les trois creux du contrôle. Partout ailleurs il monte ou ne bouge pas. Trois scènes par famille, donc un chiffre bruité.
+- **Un écart voulu avec Blender** : Blender borne les reflets indirects très forts, ce qui efface jusqu'à 40 % du métal qui se reflète dans du métal (E081). La production ne le fait pas. Les scènes tracées par Blender avaient ce défaut.
 - **Contre-épreuve sur la nouvelle loi** (`vers_blender.py`) : douze scènes neuves de l'usine, avec leurs textures, leurs états et leurs vernis, tracées puis rendues par Blender à 1 024 échantillons. Énergie de 0,992 à 1,008 fois celle de Blender, écart de l'image toutes LED de 1 à 9 %.
 
 ### E079. Le moteur face à de vraies photos
@@ -2258,7 +2260,19 @@ d'un objet réel. Règle tranchée : un même matériau brut, poli, rayé, usé 
   | `rock` (3 poses, couleur propre à chaque point) | **0,033 à 0,058** | 0,059 à 0,096 |
   | `moka_pot` (4 poses, 19 zones de l'annotation version 2) | **0,200 à 0,221** | 0,368 à 0,438 |
 
-- **Conclusion** : à égalité sur une boule, comme prévu, puisqu'une boule ne s'éclaire pas elle-même. Près de deux fois moins d'erreur dès que l'objet a du relief ou se reflète sur lui-même. Le support de `moka_pot` compte beaucoup : sans lui, le coût passe
+  Pour `rock`, la couleur de chaque cellule est lue sur la photo jugée elle-même, avec la moitié des LED. L'ancien simulateur a le même avantage.
+- **Dans les canaux que lit le réseau**, la même comparaison est bien moins flatteuse (écart et biais d'E076, moyenne sur les poses de jugement) :
+
+  | | écart, nouveau et ancien | biais, nouveau et ancien |
+  |---|---|---|
+  | sphère mate | 1,06 et 1,07 | 0,81 et 0,82 |
+  | sphère brillante | 1,33 et 1,37 | 0,81 et 0,84 |
+  | `rock` | **0,84** et 1,20 | **0,39** et 0,54 |
+  | `moka_pot` | 1,66 et 1,78 | 0,92 et 1,02 |
+
+  Contre Blender, le biais n'est que de 0,16. Une réplique d'un vrai objet reste donc loin de sa photo, même pour une boule mate à 3 % près en intensité : ces canaux amplifient de petites erreurs, surtout le profil du reflet à grand angle (canaux 53 à 55 et 79 à 85, la moitié du biais sur les boules).
+  Capteur, calibration des LED et matière s'y mêlent, et aucune réplique ne peut les suivre une par une. C'est aux défauts de prise de vue tirés au hasard de les couvrir (E083).
+- **Conclusion** : à égalité sur une boule, comme prévu, puisqu'une boule ne s'éclaire pas elle-même. En intensité, près de deux fois moins d'erreur dès que l'objet a du relief ou se reflète sur lui-même. Dans les canaux du réseau, 30 % de mieux sur `rock`, 7 à 10 % sur `moka_pot`. Le support de `moka_pot` compte beaucoup : sans lui, le coût passe
   de 0,32 à 0,43.
 - **Ce qui manque encore à notre cafetière** : les coulures et les taches de la fonte. Chaque panneau y est uniforme. Les états de l'usine (E080) servent à cela.
 - **Vu sur les vraies photos et ajouté à l'usine** : chaque LED a sa teinte, l'une d'elles est franchement jaune.
@@ -2266,11 +2280,11 @@ d'un objet réel. Règle tranchée : un même matériau brut, poli, rayé, usé 
 ### E080. L'usine à scènes
 
 - **But** : des scènes très variées, une vérité exacte, et jamais deux vérités opposées pour la même mesure.
-- **Textures** (`textures.py`, `reliefs.py`) : 428 textures réelles sous licence CC0 (392 d'ambientCG, 36 de Poly Haven), en 101 familles, mises à l'échelle en millimètres. 77 familles de reliefs et 28 d'états fabriquées par le calcul. 500 imprimés tirés
+- **Textures** (`textures.py`, `reliefs.py`) : 476 textures réelles sous licence CC0, d'ambientCG et de Poly Haven, en 105 familles (428 en 101 familles avant E083), mises à l'échelle en millimètres. 77 familles de reliefs et 28 d'états fabriquées par le calcul. 500 imprimés tirés
   des images de modèles libres : que de la couleur, jamais une frontière.
 - **Chaussures** (`chaussures.py`) : 162 scans de Google Scanned Objects (CC BY 4.0) découpés en pièces, ou couverts de panneaux de cordonnerie tracés sans regarder la couleur, ou formes entièrement inventées. Piqûres, oeillets, perforations et lacets. 34
   matières de chaussure posées selon le rôle de la pièce.
-- **Autres objets** : 3 000 modèles d'Objaverse sous licence CC BY ou CC0, formes simples, récipients jumeaux, natures mortes, plaques d'échantillons. **16 familles de scènes**, dont trois de chaussures (30 % des scènes).
+- **Autres objets** : 3 000 modèles d'Objaverse sous licence CC BY ou CC0, formes simples, récipients jumeaux, natures mortes, plaques d'échantillons. **16 familles de scènes**, dont trois de chaussures (26 % des scènes).
 - **Frontières** : les triangles sont coupés le long de la limite, sans escalier.
 - **Prises de vue** : de 4 à 32 vues, 14 à 40 LED, dispositif tiré au hasard. Gain et teinte par LED, bruit, flou, voile, recalage, LED mal placées, maillage déformé ou arrondi, normales grenues comme celles d'un scan, images manquantes.
 - **Règle de vérité** (`matieres.py`, contrôlée par `tests/test_usine.py`) : une matière est une substance. Un métal, un bois, un cuir, une pierre ou une céramique garde son étiquette sous tous ses polis, même avec une limite nette. Deux substances ne
@@ -2286,6 +2300,14 @@ Chacun a travaillé 35 minutes sur le code et la machine, sans voir l'avis des a
   décalage mal posé est réparé. Les normales données avaient des facettes, un vrai scan a du grain. L'écrêtage copié de Blender effaçait jusqu'à 40 % du métal qui se reflète dans le métal.
 - **Variété** : trop peu d'objets d'une seule matière, 300 modèles faisaient 63 % des tirages, trop de vues plongeantes, aucun imprimé fin, métaux trop colorés. Corrigés.
 - **Relevé et pas fait** : aucun objet transparent (un essai sans réfraction existe), ni écorce, ni terre, ni feuille. Le verre fin, l'écorce et la terre ont été ajoutés après (E083). Le verre épais, qui dévie la lumière, et les feuilles manquent toujours.
+- **Quatrième critique, sur ce bilan, après la production** (quinze points, presque tous suivis) :
+  - une vérité fausse : depuis E083, deux morceaux du même métal pouvaient recevoir deux étiquettes si l'un renvoyait 2,2 fois plus que l'autre. C'est le cas d'une scène du lot témoin sur 1 000 (1547, deux aciers), et ce serait celui de `moka_pot`, dont les nervures renvoient 0,98 et le corps 0,38. **Corrigé au commit `4e31054`** :
+    seule la teinte sépare deux métaux, le niveau change maintenant d'une finition à l'autre d'un même métal, et l'usine refuse toute scène à deux matières indiscernables
+  - la fidélité était lue avec d'autres réglages que ceux de la production. Relue avec les vrais (E078)
+  - les écarts au réel dans les canaux du réseau n'étaient écrits nulle part (E079), et l'analyse de rang d'E083 était trop flatteuse
+- **Contrôle de la version corrigée** : 200 scènes neuves (2000 à 2199), aucune refusée par la règle, deux perdues faute de mémoire car la carte servait aussi à un entraînement. Vingt scènes refaites depuis leur recette, vingt identiques. **Le lot témoin et les réseaux d'E084 datent d'avant cette correction** (commit `5957259`).
+- **À valider par le propriétaire** : la consigne « brut, poli, rayé, usé ou sale reste un matériau » est appliquée telle quelle aux métaux, bois, cuirs, pierres et céramiques. Deux plastiques, deux caoutchoucs ou deux tissus de brillance ou de trame nettement différentes comptent, eux, pour deux matières, comme dans `PROJET.md` (P1). C'est le
+  cas de 199 scènes du lot sur 727 à plusieurs matières.
 
 ### E082. Vitesse, stockage et reproduction
 
@@ -2297,14 +2319,14 @@ Chacun a travaillé 35 minutes sur le code et la machine, sans voir l'avis des a
   | Blender à 1 024 échantillons, puis extraction sur quinze cœurs (E047) | 506 | 1 |
   | nouveau, 64 échantillons, un processus | 3 107 | 6,1 |
   | nouveau, 64 échantillons, deux processus | 3 350 | **6,6** |
-  | nouveau, 128 échantillons, un ou deux processus | 1 650 à 1 710 | 3,3 à 3,4 |
+  | nouveau, 128 échantillons, un ou deux processus | 1 570 à 1 650 | 3,1 à 3,3 |
   | nouveau, 256 échantillons, un processus | 923 | 1,8 |
 
   Une scène seule prend 1,2 s, contre 5,6 s de rendu puis 12,3 s d'extraction. Le métal et les translucides reçoivent trois fois plus d'échantillons que le nombre annoncé.
-- **Production réelle** : le lot témoin de 1 000 scènes (4 à 32 vues, quatre références) a pris 20 min 38 s, soit **2 900 scènes par heure**, sans un seul échec. Les cœurs suivent : le GPU n'attend que 1 à 2 % du temps. Pour 30 000 scènes, compter 10,3 heures d'une L40S.
+- **Production réelle** : le lot témoin de 1 000 scènes (4 à 32 vues, quatre références) a pris 20 min 38 s, soit **2 900 scènes par heure**, sans un seul échec, donc 5,7 fois la chaîne Blender. Les scènes y ont jusqu'à 32 vues, contre huit pour les jumelles. Les cœurs suivent : le GPU n'attend que 1 à 2 % du temps. Pour 30 000 scènes, compter 10,3 heures d'une L40S.
 - **Goulots corrigés en route** : un noyau recompilé à chaque scène, puis des bibliothèques de calcul qui ouvraient quinze fils par ouvrier. `OMP_NUM_THREADS=1` est nécessaire.
-- **Reproduction** : 20 scènes tirées au hasard et refaites depuis leur seule recette (`refaire.py`). **20 sur 20 ont les mêmes étiquettes, le même masque et les mêmes points.** Les canaux diffèrent de moins de 0,01, sauf sur quelques cellules isolées (1 à 100 sur 60 000) où
-  un seuil bascule : l'ordre des additions change sur un GPU. Sans `OMP_NUM_THREADS=1`, une scène sur vingt a des points déplacés d'un arrondi.
+- **Reproduction** : 20 scènes tirées au hasard et refaites depuis leur seule recette (`refaire.py`). **20 sur 20 ont les mêmes étiquettes, le même masque et les mêmes points.** Les canaux, eux, ne sont pas identiques au bit : la moitié des scènes ont un plus grand écart sous 0,02, les autres jusqu'à 7 sur quelques
+  cellules isolées (moins de 130 sur 60 000 dans les deux scènes regardées de près) où un seuil bascule, car l'ordre des additions change sur un GPU. Un premier essai sans `OMP_NUM_THREADS=1` n'en donnait que 19 sur 20 : une scène avait des points déplacés d'un arrondi.
 - **Taille d'une scène**, par vue de référence :
 
   | Forme | Taille | Ce qu'on peut encore changer |
@@ -2319,6 +2341,7 @@ Chacun a travaillé 35 minutes sur le code et la machine, sans voir l'avis des a
 ### E083. Les vraies mesures sont-elles mieux couvertes ?
 
 - **Critère figé en E076** : distance de chaque vraie cellule à la cellule de synthèse la plus proche, médiane en baisse de 10 % et neuvième décile de 20 %.
+- **Lectures d'avant** : deux versions de la loi ont été mesurées sur les mêmes objets avant celle-ci (`couverture1.json`, `couverture2.json`), avec 0 à 12 % de gain en médiane. Seuls `lego` et `sneakers` n'ont servi à rien.
 - **Une correction de la loi avant la mesure finale** : les réglages d'E079 ont montré deux lobes par matière, des métaux ternes, une erreur de blanc vers le bleu, une LED jaune. La loi en tirait trop peu. Ajoutés avec le verre fin, les écorces et les terres (commit `9451d34`).
 - **Résultat**, 420 scènes et 168 000 cellules de chaque loi, trois tirages :
 
@@ -2338,11 +2361,11 @@ Chacun a travaillé 35 minutes sur le code et la machine, sans voir l'avis des a
   | ancienne loi | 45 % | 48 % | 57 % | 71 % | 95 % | 98 % |
   | nouvelle loi | **17 %** | **19 %** | **38 %** | **64 %** | **90 %** | **93 %** |
 
-  Les six objets réels sont donc à l'intérieur de la nouvelle loi, et tous plus près du centre qu'avant. `moka_pot` et `sneakers` restent au bord : une scène sur dix environ y est aussi excentrée.
+  Les six objets réels sont donc à l'intérieur de la nouvelle loi. `moka_pot` et `sneakers` restent au bord : une scène sur dix environ y est aussi excentrée. **À lire avec prudence** : la nouvelle loi est plus étalée, ce qui fait baisser le rang à lui seul. Une partie du gain vient de là, et non d'un vrai rapprochement.
 - **Ce qui éloigne encore le réel**, groupe de canaux par groupe : la teinte du reflet pour `moka_pot`, `lego` et la sphère brillante (deux à quatre fois l'écart habituel). Pour `sneakers`, la lumière renvoyée aux grands angles et par les creux, sur des tissus blancs. Ce dernier constat n'a
   servi à rien régler.
 
-- **Variété de la loi** (lot témoin) : 16 familles de scènes, 73 matières de 14 substances, 104 familles de reliefs et d'états fabriqués et 344 vraies textures présentes, 686 modèles 3D, 1 à 11 matières par scène dont 26 % d'objets d'une seule, 4 à 32 vues, 14 à 40 LED. Planches au hasard
+- **Variété de la loi** (lot témoin) : 16 familles de scènes, 72 matières de 13 substances, 104 familles de reliefs et d'états fabriqués et 344 vraies textures présentes, 686 modèles 3D, 1 à 11 matières par scène dont 26 % d'objets d'une seule, 4 à 32 vues, 14 à 40 LED. Planches au hasard
   regardées : `figures/sim2_hasard.jpg`.
 
 ### E084. Que vaut un réseau nourri par le nouveau simulateur ?
