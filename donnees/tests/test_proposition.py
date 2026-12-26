@@ -1,8 +1,20 @@
+import json
+import re
+from importlib.resources import files
+
 import numpy as np
 import pytest
 from objet_fabrique import JEU, LEGENDE, OBJET, fabriquer, zones_vraies
 
-from donnees import annotation, cellules, proposition, relecture
+from donnees import (
+    annotation,
+    cellules,
+    proposition,
+    proposition_buddha,
+    proposition_minotaur,
+    proposition_sneakers,
+    relecture,
+)
 
 
 @pytest.fixture
@@ -67,3 +79,25 @@ def test_remplir():
     assert proposition.remplir("marche de @H:a/b_c@, 3 % (@P:a@)", {"H:a/b_c": "0,2 mm", "P:a": "5"}) == "marche de 0,2 mm, 3 % (5)"
     with pytest.raises(ValueError, match="pas mesurés"):
         proposition.remplir("marche de @H:a/b@", {})
+
+
+@pytest.mark.parametrize("module", [proposition_minotaur, proposition_buddha, proposition_sneakers])
+def test_textes_coherents(module):
+    """Paires et variantes citent des zones qui existent, et chaque matière proposée est dans la légende."""
+    zones_connues, materiaux = {z["nom"] for z in module.ZONES}, {m["nom"] for m in module.MATERIAUX}
+    assert {bout[0] for p in module.PAIRES for bout in p[:2]} <= zones_connues
+    assert {n for v in getattr(module, "VARIANTES", []) for n in v.get("zones", {})} <= zones_connues
+    assert {z["matiere"] for z in module.ZONES if z["statut"] == "sur"} <= materiaux
+    ordres = [z["ordre"] for z in module.ZONES if "ordre" in z]
+    assert len(ordres) == len(set(ordres))
+    assert all(p[2] in {"meme", "meme_finition_differente", "differente", "ne_sait_pas"} and p[3] in {"sure", "moyenne"} for p in module.PAIRES)
+
+
+def test_pieces_de_sneakers():
+    """Chaque pièce dessinée va dans une zone et une seule, et chaque chiffre cité porte sur une pièce connue."""
+    module = proposition_sneakers
+    assert sorted(p for liste in module.PIECES_DE.values() for p in liste) == sorted(module.NOMS)
+    textes = json.dumps([module.ZONES, module.PAIRES], ensure_ascii=False) + module.FICHE
+    assert {n for bloc in re.findall(r"@[SGH]:([^@\s]+)@", textes) for n in bloc.split("/")} <= set(module.NOMS)
+    dessins = json.loads(files("donnees").joinpath("dessins/sneakers.json").read_text(encoding="utf-8"))["dessins"]
+    assert len(dessins) == 3

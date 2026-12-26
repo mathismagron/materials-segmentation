@@ -201,18 +201,25 @@ uv run python -m donnees relire buddha --jeu bonn2011
 ### `sneakers`, proposition du 2026-12-26
 
 Repartie de zéro, en d4 et avec le scan. Dossier `annotation/claude/`, refait par `python -m donnees.proposition_sneakers` à partir de
-`dessins.json`. **À relire, pas encore une vérité.** La vérité publiée reste l'ancienne (18 matières), dont il ne faut pas se servir pour juger une
-méthode.
+`donnees/donnees/dessins/sneakers.json`. **À relire, pas encore une vérité.** La vérité publiée reste l'ancienne (18 matières), dont il ne faut
+pas se servir pour juger une méthode.
 
 ```
 uv run python -m donnees relire sneakers --tier d4
 ```
 
-- 14 matières sûres au lieu de 18, 43 paires. Trois annotateurs indépendants (des agents) ont dessiné les pièces.
-- Trois mesures sur le scan ou les photos ont tranché ce que l'œil laissait douteux : la hauteur de la marche au bord de chaque pièce
-  (`contours.marche`), le relief fin (`relief.py`) et le reflet selon l'angle (`photometrie.py`).
-- **Trois variantes fixées avant toute note** : `finitions_separees` (pièces blanches moulées à part du film), `tissus_reunis` (tous les tissus ne
-  font qu'une matière) et `plastiques_reunis` (film, pièces blanches et coque ensemble).
+- 14 matières proposées au lieu de 18. 30 zones, dont 13 incertaines qui font 9 % de la surface, 49 paires et 19 questions. Une zone sûre sur
+  trois environ garde une question : sa limite est sûre, sa matière est à confirmer.
+- Trois annotateurs indépendants (des agents) ont dessiné les pièces dans 9 ou 10 poses. Deux dessins coïncident sur 93 % de ce qu'ils couvrent
+  tous les deux. Les limites se calent ensuite sur les ruptures de couleur et de relief.
+- Quatre autres agents ont cherché les erreurs, dans les limites, les matières, les textes et le code. Cinq zones dites sûres sont
+  devenues incertaines (pièces moulées, rayures, logo de la semelle, blocs jaunes, daim de la languette). Ce que personne n'avait dessiné a été
+  regardé à part, et mis hors de la note quand on n'y voit rien.
+- Trois mesures aident là où l'œil hésite : la hauteur de la marche au bord de chaque pièce (`contours.marche`), le relief fin
+  (`relief.py`) et le reflet selon l'angle (`photometrie.py`). Elles ne tranchent pas entre le film, les pièces moulées et la coque.
+- **Quatre variantes fixées avant toute note** : `finitions_separees` (pièces blanches moulées à part du film), `talon_et_pointe` (les deux tissus
+  blancs n'en font qu'un), `tissus_reunis` (tous les tissus ne font qu'une matière) et `plastiques_reunis` (film, pièces moulées et coque
+  ensemble).
 - Intérêt pour P1 : c'est l'objet où la couleur aide le moins. Le même tissu y est blanc et jaune, la même maille noire et jaune, et au
   moins sept matières différentes y sont blanches.
 
