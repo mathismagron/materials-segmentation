@@ -40,6 +40,7 @@ FLASH = np.array([(0.946 + 3.15) / 2, (3.64 + 3.19) / 2, 2.5])
 # Appareils mal calibrés ou mal alignés, d'après le fichier de l'objet. Un appareil mal calibré l'est aussi comme flash.
 A_ECARTER = {"Buddha": {"vues": {4, 9, 15, 27, 28, 45, 69, 86, 90, 108, 109, 110, 131, 147},
                         "flashs": {4, 9, 27, 45, 69, 90, 108, 109, 131, 136, 147}}}
+DISTANCE_REFERENCE = 650.0  # mm, distance où un diffuseur blanc face au flash vaut 1
 REDUCTION = 2
 MARGE = 24
 
@@ -283,7 +284,7 @@ def preparer(objet, n_vues=15, n_flashs=28, plan=False, fils=4):
     # Écrit en dernier : sa présence dit que l'objet est complet.
     (base / "objet.json").write_text(json.dumps({
         "source": adresse, "licence": "recherche et enseignement, citer VAST 2011", "unite": "mm", "gamma": 1.0,
-        "maillage": "maillage.ply", "poses": poses}))
+        "distance_reference": DISTANCE_REFERENCE, "maillage": "maillage.ply", "poses": poses}))
     return choix
 
 
@@ -292,9 +293,10 @@ def main():
     parser.add_argument("objet", help="nom du dossier sur le site, par exemple Buddha")
     parser.add_argument("--vues", type=int, default=15)
     parser.add_argument("--flashs", type=int, default=28)
+    parser.add_argument("--fils", type=int, default=4, help="photos téléchargées en même temps")
     parser.add_argument("--plan", action="store_true", help="dit ce qui serait téléchargé, sans rien prendre")
     args = parser.parse_args()
-    preparer(args.objet, args.vues, args.flashs, args.plan)
+    preparer(args.objet, args.vues, args.flashs, args.plan, args.fils)
 
 
 if __name__ == "__main__":
