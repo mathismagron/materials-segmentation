@@ -1,6 +1,7 @@
 import json
 
 import numpy as np
+import pytest
 import trimesh
 from objet_fabrique import camera
 from PIL import Image
@@ -63,3 +64,34 @@ def test_un_mur_mat_rend_la_meme_reflectance_partout(tmp_path, monkeypatch):
     assert np.isclose(np.median(lisse[mesures > 0]), BLANC, atol=0.01)
     seule = voisins[1].sum(1) == 1
     assert np.allclose(mesures[seule], nombre[3:7].sum(0)[seule])
+    # Des photos deux fois plus claires sous le même nom : la mesure gardée ne doit pas resservir.
+    for chemin in base.glob("p*.exr"):
+        bonn2011.ecrire_exr(chemin, 2 * obj.image(int(chemin.stem[1]), int(chemin.stem[3])))
+    double = photometrie.mesurer("essai", "mur", processus=1)[0][..., 1]
+    assert np.isclose(np.nanmedian(double), 2 * BLANC, atol=0.02)
+    # Un grand maillage fait ses ombres sur une copie simplifiée : même résultat, sauf au ras des arêtes.
+    monkeypatch.setattr(photometrie, "FACES_MAX", surface.n_faces - 1)
+    monkeypatch.setattr(photometrie, "VERSION", -1)
+    simple, n_simple = photometrie.mesurer("essai", "mur", processus=1)
+    assert (surface.dossier / "ombres.npz").exists()
+    assert np.isclose(np.nanmedian(simple[..., 1]), 2 * BLANC, atol=0.02) and abs(n_simple.sum() / nombre.sum() - 1) < 0.05
+
+
+def test_simplifier_garde_la_forme():
+    boite = trimesh.creation.box(extents=(10, 20, 30))
+    for _ in range(5):
+        boite = boite.subdivide()
+    sommets, faces = photometrie.simplifier(np.asarray(boite.vertices), np.asarray(boite.faces), 1.0)
+    assert len(faces) < len(boite.faces) / 2
+    assert np.isclose(trimesh.Trimesh(sommets, faces, process=False).area, boite.area, rtol=0.1)
+
+
+def test_lampes_sans_echelle_refusees(tmp_path, monkeypatch):
+    monkeypatch.setenv("MATERIALS_SEG_DATA", str(tmp_path))
+    base = tmp_path / "essai" / "nu"
+    base.mkdir(parents=True)
+    pose = {"K": np.eye(3).tolist(), "R": np.eye(3).tolist(), "C": [0, 0, 0], "masque": "m.png", "images": ["a.exr"], "lumieres": [[0, 0, 1]]}
+    (base / "objet.json").write_text(json.dumps({"maillage": "m.ply", "poses": [pose]}))
+    Image.new("L", (4, 4), 255).save(base / "m.png")
+    with pytest.raises(ValueError, match="distance_reference"):
+        photometrie.lampes(geometrie.charger("essai", "nu"), 0)

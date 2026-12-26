@@ -56,9 +56,12 @@ function toast(texte, duree = 2200) { const t = $("toast"); t.textContent = text
 
 // ---------- Couleurs des zones ----------
 function styles() {
-  R.style = new Array(256).fill(null); const noms = S.etat.materiaux.map(m => m.nom);  // une matière peut donner sa couleur dans la légende
+  R.style = new Array(256).fill(null); const noms = S.etat.materiaux.map(m => m.nom), teintes = [];
+  // Une matière peut donner sa couleur dans la légende. Les autres prennent la première teinte assez loin de celles déjà prises.
+  const loin = c => [...teintes, ...S.etat.materiaux.map(m => m.couleur)].every(t => !t || Math.hypot(...t.map((x, i) => x - c[i])) > 90);
+  for (const [i, m] of S.etat.materiaux.entries()) teintes.push(m.couleur ?? COULEURS.slice(1).find(loin) ?? COULEURS[(i % (COULEURS.length - 1)) + 1]);
   for (const z of R.zones.values()) {
-    const rang = Math.max(noms.indexOf(z.matiere), 0), base = S.etat.materiaux[rang]?.couleur ?? COULEURS[(rang % (COULEURS.length - 1)) + 1];
+    const base = teintes[Math.max(noms.indexOf(z.matiere), 0)] ?? COULEURS[1];
     R.style[z.id] = z.statut === "incertain" ? { hachure: true, c: [255, 60, 215] } : { hachure: false, c: z.finition ? base.map(x => Math.round(x + (255 - x) * .5)) : base };
   }
 }
@@ -165,7 +168,7 @@ async function changerMode(mode) {
   $("bulle").style.display = $("toast").style.display = "none"; choisirOutil(mode === "peindre" ? "pinceau" : "main");
   if (mode === "doutes") return montrerDoute(R.q);
   if (mode === "paires") { S.vue = "maximum"; boutonsImage(); return montrerPaire(0); }
-  dessinerMateriaux(); if (S.info) { rendre(); film(); } else await allerA(S.poses[S.index]);
+  dessinerMateriaux(); if (S.info) { await changerVue(S.vue); affichage(); rendre(); film(); } else await allerA(S.poses[S.index]);
 }
 
 // ---------- Doutes ----------
@@ -409,7 +412,7 @@ async function demarrerRelecture() {
   document.querySelector('[data-outil="gomme"]').title = "Gomme : remet la proposition (E)"; const liste = (m, t) => el("section", { class: "liste-" + m }, el("h3", {}, t), el("div", { id: "liste-" + m }));
   d.append(el("section", { id: "image" }, el("h3", {}, "Image affichée"), el("button", { id: "bZones", style: "width:100%;margin-bottom:4px", onclick: () => cacherZones($("voirEtiquettes").checked) }, "Cacher les zones (X)"), el("div", { class: "boutons" }, ...IMAGES.map(([v, t]) => el("button", { "data-vue": v, onclick: () => choisirVue(v) }, t))),
     el("div", { class: "ligne" }, el("input", { type: "range", id: "lampe", min: 0, max: s.n_led - 1, style: "flex:1", oninput: ev => choisirLampe(+ev.target.value) }), el("span", { id: "lampeNum", style: "width:60px" })), el("button", { id: "bLire", style: "width:100%", onclick: lire }), el("div", { class: "ligne", id: "ligneLumi" }, el("label", {}, "Luminosité")), reglages), liste("doutes", "Toutes les questions"), liste("paires", "Toutes les paires"));
-  materiaux.style.display = taille.style.display = ""; $("ligneLumi").append($("lumi")); $("lumi").value = s.reglages.luminosite; $("contraste").oninput = $("opacite").oninput = () => affichage(); $("led").max = $("led2").max = s.n_led - 1; $("opacite").value = 45;
+  materiaux.style.display = taille.style.display = ""; $("ligneLumi").append($("lumi")); $("lumi").value = s.reglages.luminosite; for (const id of ["opacite", "voirEtiquettes", "voirFond", "opFond", "voirFond2", "opFond2", "mode2", "contraste", "opTrace"]) $(id).oninput = () => affichage(); $("led").max = $("led2").max = s.n_led - 1; $("opacite").value = 45;
   $("lumi").oninput = () => { affichage(); if (R.mode === "paires") { dessinerPaire(); clearTimeout(R.retard); R.retard = setTimeout(bandes, 200); } };
   $("vue").onchange = () => choisirVue($("vue").value === "led" ? "led" : $("vue").value); $("led").oninput = () => choisirLampe(+$("led").value);
   recevoir(s.etat); arreterLecture(); matieres(); boutonsImage(); afficherSauvegarde(); film(); vignettes();

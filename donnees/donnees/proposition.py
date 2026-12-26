@@ -1,0 +1,143 @@
+"""Ce que partagent les propositions d'annotation écrites par un programme (`proposition_<objet>.py`).
+
+Une proposition se calcule entièrement en mémoire, puis s'écrit d'un coup dans `annotation/<nom>/`. Elle n'est jamais écrasée si
+quelqu'un a commencé à la relire : ses gestes désignent les zones et les paires par leur numéro.
+"""
+
+import io
+import json
+
+import numpy as np
+
+from . import annotation, commun, zones
+
+
+def vue(pose, note, led=None, vue=None):
+    """Une photo à montrer pour une question : sa pose, ce qu'il faut y voir, et la lampe ou la vue (`mediane`...)."""
+    contenu = {"pose": pose, "note": note}
+    if led is not None:
+        contenu["led"] = led
+    if vue is not None:
+        contenu["vue"] = vue
+    return contenu
+
+
+def numeroter(liste):
+    """Donne à chaque zone son numéro et son statut par défaut. Rend le numéro de chaque nom."""
+    for i, zone in enumerate(liste):
+        zone["id"] = i + 1
+        zone.setdefault("statut", "sur")
+    return {z["nom"]: z["id"] for z in liste}
+
+
+def taches(surface, genre, voisines=9):
+    """Numéro de la tache d'un seul tenant à laquelle appartient chaque cellule : même `genre`, de proche en proche.
+
+    On relie les plus proches voisines, pas les cellules à distance fixe : un maillage peut être bien plus gros par endroits.
+    """
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    from scipy.spatial import cKDTree
+
+    b = cKDTree(surface.position).query(surface.position, k=voisines, workers=-1)[1].ravel()
+    a = np.repeat(np.arange(len(surface)), voisines)
+    lien = (genre[a] == genre[b]) & (np.einsum("ij,ij->i", surface.normale[a], surface.normale[b]) > 0)
+    n = len(surface)
+    return connected_components(coo_matrix((np.ones(lien.sum()), (a[lien], b[lien])), (n, n)), directed=False)[1]
+
+
+def ilots(surface, genre):
+    """Aire de la tache à laquelle appartient chaque cellule."""
+    tache = taches(surface, genre)
+    return np.bincount(tache, surface.aire)[tache]
+
+
+def jamais_vues(surface, rayon):
+    """Cellules qu'aucune pose ne montre, elles et leurs voisines : une seule peut manquer par hasard."""
+    from . import photometrie
+
+    vues = np.zeros(len(surface), bool)
+    for k in range(surface.obj.n_poses):
+        vues[surface.visibles(k)[0]] = True
+    i, ok = photometrie.voisinage(surface, rayon, 20, 0.2)
+    return (vues[i] & ok).sum(1) / np.maximum(ok.sum(1), 1) < 0.25
+
+
+def paires(surface, zone, numeros, liste, auteur, marges=(0.8, 0.5, 0.3), ecart=2.0):
+    """Paires de points à partir de pixels : (zone, pose, colonne, ligne) deux fois, réponse, confiance, raison.
+
+    Chaque point est la cellule vue par ce pixel, déplacée au besoin vers la plus proche loin d'un bord de sa zone. Une erreur
+    dit quelle paire est mal visée, plutôt que de poser un point ailleurs. Longueurs en unités du maillage.
+    """
+    from scipy.spatial import cKDTree
+
+    arbre = cKDTree(surface.position)
+    sortie = []
+    for i, (a, b, reponse, confiance, raison) in enumerate(liste, start=1):
+        bouts = []
+        for nom, pose, colonne, ligne in (a, b):
+            cadre, carte = surface.zone(pose), surface.carte(pose)
+            v, u = ligne - cadre[0].start, colonne - cadre[1].start
+            vise = carte[v, u] if 0 <= v < carte.shape[0] and 0 <= u < carte.shape[1] else -1
+            if vise < 0:
+                raise ValueError(f"paire {i} : le pixel ({colonne}, {ligne}) de la pose {pose} n'est pas sur l'objet")
+            vues = surface.visibles(pose)[0]
+            vues = vues[zone[vues] == numeros[nom]]
+            distance = np.linalg.norm(surface.position[vues] - surface.position[vise], axis=1)
+            if not len(vues) or distance.min() > ecart:
+                raise ValueError(f"paire {i} : la zone {nom} est loin du pixel ({colonne}, {ligne}) de la pose {pose}")
+            ordre = vues[np.argsort(distance)[:3000]]
+            choix = ordre[0]
+            for marge in marges:
+                purs = (c for c in ordre if (zone[arbre.query_ball_point(surface.position[c], marge)] == zone[c]).all())
+                pur = next(purs, None)
+                if pur is not None and np.linalg.norm(surface.position[pur] - surface.position[vise]) < ecart:
+                    choix = pur
+                    break
+            bouts.append({"point": [round(float(x), 3) for x in surface.position[choix]],
+                          "normale": [round(float(x), 3) for x in surface.normale[choix]], "zone": numeros[nom],
+                          "poses": [k for k in range(surface.obj.n_poses) if len(surface.visibles(k, [choix])[0])]})
+        paire = {"id": i, "a": bouts[0], "b": bouts[1], "reponse": reponse, "confiance": confiance, "raison": raison, "auteur": auteur}
+        if a[1] in bouts[0]["poses"] and a[1] in bouts[1]["poses"]:
+            paire["pose"] = a[1]
+        sortie.append(paire)
+    return sortie
+
+
+def relectures(jeu, objet, nom):
+    """Relectures de cette proposition qui contiennent au moins un geste."""
+    parent = annotation.dossier(jeu, objet, nom).parent
+    return [p.parent.name for p in sorted(parent.glob(f"{nom}_relu_*/journal.jsonl")) if p.stat().st_size]
+
+
+def ecrire(jeu, objet, nom, legende, faces, liste_paires, fiche):
+    """Écrit la proposition entière, ou rien. Refuse de changer une proposition dont la relecture a commencé."""
+    legende = zones.verifier(legende)
+
+    def npy(tableau):
+        tampon = io.BytesIO()
+        np.save(tampon, tableau)
+        return tampon.getvalue()
+
+    def texte(contenu):
+        return json.dumps(contenu, indent=1, ensure_ascii=False).encode("utf-8")
+
+    fichiers = {
+        "zone_faces.npy": npy(faces), "materiau_faces.npy": npy(zones.materiau_faces(legende, faces)),
+        "materiaux.json": texte(legende), "paires.json": texte({"format": 1, "paires": liste_paires}), "fiche.md": fiche.encode("utf-8"),
+    }
+    base = annotation.dossier(jeu, objet, nom)
+
+    def normal(octets):  # une ancienne proposition a pu être écrite avec les fins de ligne de Windows
+        return octets.replace(b"\r\n", b"\n")
+
+    changes = [f for f, octets in fichiers.items()
+               if not (base / f).exists() or normal((base / f).read_bytes()) != normal(octets)]
+    commencees = relectures(jeu, objet, nom)
+    if commencees and set(changes) - {"fiche.md"}:
+        raise ValueError(f"{objet} : la proposition « {nom} » est en cours de relecture ({', '.join(commencees)}). Écrire la nouvelle "
+                         "sous un autre nom.")
+    base.mkdir(parents=True, exist_ok=True)
+    for f in changes:
+        commun.remplacer(base / f, lambda sortie, f=f: sortie.write(fichiers[f]))
+    return base, changes

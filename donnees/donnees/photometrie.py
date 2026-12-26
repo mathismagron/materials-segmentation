@@ -8,6 +8,9 @@ rangée selon l'angle entre la normale et la direction à mi-chemin entre la lam
 reflet. Un métal nu est très clair en plein reflet et sombre ailleurs. Une peinture mate renvoie autant partout. On n'utilise
 que la lumière directe : un rayon vers chaque lampe écarte les ombres portées. Les rebonds entre deux surfaces restent.
 
+Réserve : sur un relief plus fin que le maillage (boucles, tissu, grain), l'angle est faux d'une bosse à l'autre et la moyenne
+étale les éclats. Une courbe plate n'y prouve donc pas une matière mate : regarder aussi la vue des reflets.
+
     python -m donnees.photometrie minotaur --jeu bonn2011
 
 Les lampes viennent de la calibration de MARTINE, ou de `objet.json` (`lumieres`, positions dans le repère du maillage, et
@@ -22,8 +25,18 @@ import numpy as np
 
 from . import cellules, commun, geometrie
 
+VERSION = 2
+FACES_MAX = 3_000_000  # au-delà, les ombres se calculent sur un maillage simplifié : l'original demande plusieurs Go par processus
 ANGLES = np.array([0.0, 3, 6, 10, 15, 22, 32, 50, 90])
 COS_MIN = 0.15
+
+
+def fichiers_lampes(obj):
+    """Calibration des lampes et images à écarter. Un jeu qui n'a pas les siennes (`synthetic`) prend celles de MARTINE."""
+    if isinstance(obj, geometrie.ObjetLibre):
+        return []
+    noms = ("calibration/lights/anisotropic.json", "docs/mvps_led_exclusions.json")
+    return [p if (p := commun.racine() / obj.jeu / nom).exists() else commun.racine() / "martine" / nom for nom in noms]
 
 
 def lampes(obj, k):
@@ -36,11 +49,12 @@ def lampes(obj, k):
         pose = obj.contenu["poses"][k]
         if "lumieres" not in pose:
             raise ValueError(f"{obj.nom} : pas de position de lampe dans objet.json")
-        reference = float(obj.contenu.get("distance_reference", 1.0))
+        if "distance_reference" not in obj.contenu:
+            raise ValueError(f"{obj.nom} : objet.json donne les lampes mais pas `distance_reference`, l'échelle serait inconnue")
+        reference = float(obj.contenu["distance_reference"])
         return np.array(pose["lumieres"], float), [lambda d, vers: (d / reference) ** 2] * obj.n_led, np.ones(obj.n_led, bool)
-    base = commun.racine() / "martine"
-    leds = json.loads((base / "calibration/lights/anisotropic.json").read_text())["leds"]
-    exclues = json.loads((base / "docs/mvps_led_exclusions.json").read_text())
+    leds, exclues = (json.loads(p.read_text()) for p in fichiers_lampes(obj))
+    leds = leds["leds"]
     valides = np.ones(len(leds), bool)
     for liste in (exclues["all_objects"]["leds"], exclues["per_object"]["objects"].get(obj.nom, {})):
         for led, poses in liste.items():
@@ -51,6 +65,45 @@ def lampes(obj, k):
         return lambda d, vers: d**2 / (led["I0"] * np.maximum(-(vers @ axe), 1e-3) ** led["mu"])
 
     return obj.C[k] + np.array([led["position"] for led in leds]) @ obj.R[k].T, [facteur(led) for led in leds], valides
+
+
+def simplifier(sommets, faces, cote):
+    """Maillage dont les sommets d'un même petit cube sont réunis. Il ne sert qu'à savoir ce qui fait de l'ombre."""
+    cles = np.floor((sommets - sommets.min(0)) / cote).astype(np.int64)
+    etendue = cles.max(0) + 1
+    _, premier, groupe = np.unique((cles[:, 0] * etendue[1] + cles[:, 1]) * etendue[2] + cles[:, 2], return_index=True, return_inverse=True)
+    reunies = groupe.ravel()[faces]
+    a, b, c = reunies.T
+    reunies = np.unique(np.sort(reunies[(a != b) & (b != c) & (a != c)], axis=1), axis=0)
+    return sommets[premier].astype(np.float32), reunies.astype(np.int32)
+
+
+def ombres(surface):
+    """Lanceur de rayons pour les ombres, et distance à laisser au départ d'un rayon."""
+    import trimesh
+    from trimesh.ray.ray_pyembree import RayMeshIntersector
+
+    ecart = 2 * max(surface.taille, surface.pixel)
+    if surface.n_faces <= FACES_MAX:
+        return surface.obj.rayons, ecart
+    fichier = surface.dossier / "ombres.npz"
+    with np.load(fichier) as z:
+        return RayMeshIntersector(trimesh.Trimesh(z["sommets"], z["faces"], process=False)), max(ecart, 3 * float(z["cote"]))
+
+
+def preparer_ombres(surface):
+    """Écrit le maillage simplifié d'un grand objet, une seule fois. Le cube grandit jusqu'à passer sous `FACES_MAX`."""
+    fichier = surface.dossier / "ombres.npz"
+    if surface.n_faces <= FACES_MAX or fichier.exists():
+        return
+    maillage = surface.obj.maillage
+    cote = 2 * surface.taille
+    while True:
+        sommets, faces = simplifier(np.asarray(maillage.vertices), np.asarray(maillage.faces), cote)
+        if len(faces) <= FACES_MAX:
+            break
+        cote *= 1.4
+    commun.remplacer(fichier, lambda f: np.savez(f, sommets=sommets, faces=faces, cote=cote))
 
 
 def normales_lissees(surface, voisins=16):
@@ -66,7 +119,7 @@ def normales_lissees(surface, voisins=16):
     return (n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-30)).astype(np.float32)
 
 
-def mesurer_pose(surface, normales, k, somme, nombre, directe=True):
+def mesurer_pose(surface, normales, k, somme, nombre, rayons):
     """Ajoute les mesures de la pose `k` : somme des réflectances (angle, cellule, RVB) et nombre de mesures (angle, cellule)."""
     obj = surface.obj
     ids, v, u = surface.visibles(k)
@@ -78,16 +131,15 @@ def mesurer_pose(surface, normales, k, somme, nombre, directe=True):
     ids, v, u, points, n, vue = ids[de_face], v[de_face], u[de_face], points[de_face], n[de_face], vue[de_face]
     positions, facteurs, valides = lampes(obj, k)
     noire = obj.noire(k)[zone]
-    ecart = 2 * max(surface.taille, surface.pixel)
+    rayons, ecart = rayons
     for led in np.flatnonzero(valides):
         vers = positions[led].astype(np.float32) - points
         d = np.linalg.norm(vers, axis=1)
         vers /= d[:, None]
         cos = np.einsum("ij,ij->i", n, vers)
         ok = np.flatnonzero(cos > COS_MIN)
-        if directe and len(ok):
-            depart = points[ok] + ecart * n[ok]
-            ok = ok[~obj.rayons.intersects_any(depart, vers[ok])]
+        if len(ok):
+            ok = ok[~rayons.intersects_any(points[ok] + ecart * n[ok], vers[ok])]
         if not len(ok):
             continue
         demi = vers[ok] + vue[ok]
@@ -106,8 +158,9 @@ def _lot(jeu, objet, tier, poses):
     normales = np.load(chemin(jeu, objet, tier).with_name("normales.npy"))
     nombre = np.zeros((len(ANGLES) - 1, len(surface)), np.float32)
     somme = np.zeros((*nombre.shape, 3), np.float32)
+    rayons = ombres(surface)
     for k in poses:
-        mesurer_pose(surface, normales, k, somme, nombre)
+        mesurer_pose(surface, normales, k, somme, nombre, rayons)
     return somme, nombre
 
 
@@ -115,24 +168,34 @@ def chemin(jeu, objet, tier):
     return cellules.dossier_cache(jeu, objet, tier) / "reflectance.npz"
 
 
-def mesurer(jeu, objet, tier="d8", processus=3):
+def marque(surface):
+    """Change dès que les photos, les lampes, la surface ou ce module changent : une mesure périmée n'est jamais rendue."""
+    obj = surface.obj
+    images = commun.empreinte(p for k in range(obj.n_poses) for p in obj.fichiers_images(k) if p.exists())
+    lumieres = commun.empreinte(p for p in fichiers_lampes(obj) if p.exists())
+    return f"{VERSION}_{cellules.VERSION}_{len(surface)}_{ANGLES.tolist()}_{COS_MIN}_{images}_{lumieres}"
+
+
+def mesurer(jeu, objet, tier="d8", processus=2):
     """Réflectance moyenne (angle, cellule, RVB), NaN sans mesure, et nombre de mesures. Gardée avec le cache des cellules."""
     fichier = chemin(jeu, objet, tier)
     surface = cellules.ouvrir(jeu, objet, tier)
-    marque = json.loads((fichier.parent / "pret.json").read_text())["empreinte"]
+    actuelle = marque(surface)
     if fichier.exists():
         with np.load(fichier) as z:
-            if str(z["marque"]) == marque:
+            if str(z["marque"]) == actuelle:
                 return z["reflectance"], z["nombre"]
+    preparer_ombres(surface)
     np.save(fichier.with_name("normales.npy"), normales_lissees(surface))
     n = surface.obj.n_poses
     processus = min(processus, n)
+    del surface
     with ProcessPoolExecutor(processus) as executeur:
         lots = [executeur.submit(_lot, jeu, objet, tier, list(range(i, n, processus))) for i in range(processus)]
         somme, nombre = (sum(x) for x in zip(*(lot.result() for lot in lots), strict=True))
     with np.errstate(invalid="ignore", divide="ignore"):
         reflectance = (somme / nombre[..., None]).astype(np.float32)
-    commun.remplacer(fichier, lambda f: np.savez(f, reflectance=reflectance, nombre=nombre, marque=marque))
+    commun.remplacer(fichier, lambda f: np.savez(f, reflectance=reflectance, nombre=nombre, marque=actuelle))
     return reflectance, nombre
 
 

@@ -9,11 +9,10 @@ Repère de l'objet, en mm : x vers la gauche quand on regarde la tête de face, 
 dessus du marbre, au centre du pied.
 """
 
-import json
-
 import numpy as np
 
-from . import annotation, cellules, photometrie, zones
+from . import cellules, photometrie, proposition
+from .proposition import vue
 
 JEU, OBJET, TIER, NOM = "bonn2011", "minotaur", "d8", "claude"
 DATE = "2026-12-26"
@@ -43,28 +42,6 @@ def mesurer(surface):
     return hors, couleur, (jaune[i] & ok).sum(1) / np.maximum((vu[i] & ok).sum(1), 1), fond
 
 
-def taches(surface, genre, voisines=9):
-    """Numéro de la tache d'un seul tenant à laquelle appartient chaque cellule : même `genre`, de proche en proche.
-
-    On relie les plus proches voisines, pas les cellules à distance fixe : au fond du creux, le maillage est bien plus gros.
-    """
-    from scipy.sparse import coo_matrix
-    from scipy.sparse.csgraph import connected_components
-    from scipy.spatial import cKDTree
-
-    b = cKDTree(surface.position).query(surface.position, k=voisines, workers=-1)[1].ravel()
-    a = np.repeat(np.arange(len(surface)), voisines)
-    lien = (genre[a] == genre[b]) & (np.einsum("ij,ij->i", surface.normale[a], surface.normale[b]) > 0)
-    n = len(surface)
-    return connected_components(coo_matrix((np.ones(lien.sum()), (a[lien], b[lien])), (n, n)), directed=False)[1]
-
-
-def ilots(surface, genre):
-    """Aire de la tache à laquelle appartient chaque cellule."""
-    tache = taches(surface, genre)
-    return np.bincount(tache, surface.aire)[tache]
-
-
 def usure(surface, hors, couleur):
     """1 couche verte, 2 bronze à nu, 3 entre les deux. Une petite tache isolée n'est jamais dite sûre."""
     # Les deux mesures doivent s'accorder. L'une peut être juste sous son seuil si l'autre est franche.
@@ -75,12 +52,12 @@ def usure(surface, hors, couleur):
     # D'abord les hésitations minuscules, qui sont du bruit de mesure : elles prennent la matière qui les entoure.
     i, ok = photometrie.voisinage(surface, 0.45, 60, 0.2)
     for _ in range(3):
-        petite = (genre == 3) & (ilots(surface, genre) < ILOT / 2)
+        petite = (genre == 3) & (proposition.ilots(surface, genre) < ILOT / 2)
         votes = np.stack([((genre[i] == g) & ok & ~petite[i]).sum(1) for g in (1, 2, 3)])
         genre = np.where(petite & (votes.max(0) > 0), votes.argmax(0) + 1, genre)
-        genre[(genre != 3) & (ilots(surface, genre) < ILOT)] = 3
+        genre[(genre != 3) & (proposition.ilots(surface, genre) < ILOT)] = 3
     # Une tache rouge dont on n'a jamais vu le reflet peut être une couche rouge aussi bien que du métal.
-    tache = taches(surface, genre)
+    tache = proposition.taches(surface, genre)
     part = np.bincount(tache, surface.aire * vu) / np.bincount(tache, surface.aire)
     genre[(genre == 2) & (part[tache] < 0.1)] = 3
     return genre
@@ -125,7 +102,7 @@ def decouper(surface):
     # L'intérieur du creux regarde vers son propre centre, à l'inverse de tout le reste de la tête.
     vers = np.array([-1.5, -2.0, 43.0]) - points
     dedans = (np.einsum("ij,ij->i", vers, normales) > 0) & (z > 28) & (z < 58) & (np.abs(x + 1.5) < 9) & (y > -7) & (y < 6)
-    tache = taches(surface, dedans)
+    tache = proposition.taches(surface, dedans)
     dedans = tache == np.bincount(tache, surface.aire * dedans).argmax()  # sans la bouche ni les plis
     dedans |= (z > 36) & (z < 50) & (np.abs(x + 1) < 6) & (y > 1) & (y < 7.5) & (normales[:, 1] < -0.3)
     poser("interieur_du_creux", dedans & (couche | ~(hors > COUCHE_FOND)))
@@ -142,15 +119,6 @@ def decouper(surface):
     return sortie, {"points": points, "normales": normales, "hors": hors, "couleur": couleur, "fond": fond, "genre": genre}
 
 
-def _vue(pose, note, led=None, vue=None):
-    v = {"pose": pose, "note": note}
-    if led is not None:
-        v["led"] = led
-    if vue is not None:
-        v["vue"] = vue
-    return v
-
-
 COUCHE, BRONZE, MARBRE = "couche_verte", "bronze", "marbre"
 R_COUCHE = {"texte": "La couche verte", "matiere": COUCHE}
 R_BRONZE = {"texte": "Le bronze à nu", "matiere": BRONZE}
@@ -164,14 +132,14 @@ ZONES = [
                "parce que chaque boucle est bombée.",
      "indices": "couleur du reflet, rouge et bleu pour un vert de 1 : poils 1,04 et 0,94, couche verte 1,05 et 0,99, bronze 1,36 et 0,76",
      "reponses": [{"texte": "Oui, la même couche", "matiere": COUCHE}, {"texte": "Non, une autre matière", "matiere": "couche_brune"}],
-     "vues": [_vue(13, "de dessus", vue="mediane"), _vue(17, "de face", vue="mediane"), _vue(13, "une lampe", 2)]},
+     "vues": [vue(13, "de dessus", vue="mediane"), vue(17, "de face", vue="mediane"), vue(13, "une lampe", 2)]},
     {"nom": "couche_brune", "titre": "parties brun olive", "matiere": COUCHE, "ordre": 2,
      "question": "Le brun olive du cou est-il la même couche que le vert ?",
      "raison": "Une bande lisse sur la marche avant du cou, et le dos du cou. La couleur est celle d'un vernis brun, mais le reflet est "
                "blanc et aussi fort que celui du vert sombre. On passe de l'un à l'autre sans bord. Le dos du cou n'a pas de reflet mesurable.",
      "indices": "couleur du reflet, rouge et bleu pour un vert de 1 : brun olive 1,06 et 1,02, couche verte 1,05 et 0,99",
      "reponses": [{"texte": "Oui, la même couche", "matiere": COUCHE}, {"texte": "Non, un vernis ou une patine à part", "matiere": "couche_brune"}],
-     "vues": [_vue(24, "la marche avant", vue="mediane"), _vue(14, "le dos du cou", vue="mediane"), _vue(24, "les reflets")]},
+     "vues": [vue(24, "la marche avant", vue="mediane"), vue(14, "le dos du cou", vue="mediane"), vue(24, "les reflets")]},
     {"nom": "bronze", "titre": "bronze à nu", "matiere": BRONZE,
      "raison": "Museau, menton, oreilles, pointes des cornes et bord du pied : là où la couche est usée, le reflet est fort et cuivré."},
     {"nom": "coeur_jaune", "titre": "cœur jaune des pointes de cornes", "statut": "incertain", "matiere": BRONZE, "ordre": 3,
@@ -180,36 +148,36 @@ ZONES = [
      "indices": "couleur du reflet, rouge et bleu pour un vert de 1 : 1,13 et 0,64 au cœur, 1,36 et 0,76 sur le reste du métal nu. Sur tout "
                 "le métal nu, le rouge va de 1,06 à 1,74 sans former deux groupes",
      "reponses": [{"texte": "Le même bronze, moins terni", "matiere": BRONZE}, {"texte": "Un autre métal, plus jaune", "matiere": "metal_jaune"}],
-     "vues": [_vue(7, "les deux pointes de dos", vue="mediane"), _vue(7, "sous toutes les lampes"), _vue(26, "de trois quarts", vue="mediane")]},
+     "vues": [vue(7, "les deux pointes de dos", vue="mediane"), vue(7, "sous toutes les lampes"), vue(26, "de trois quarts", vue="mediane")]},
     {"nom": "usure", "titre": "bords usés", "statut": "incertain", "matiere": None, "ordre": 4,
      "raison": "Entre le vert et le bronze, la couche s'amincit : bande de 0,2 à 1 mm autour du métal, et petites écailles sur les joues, "
                "autour des yeux et sur le pied. Les deux mesures de couleur hésitent ou se contredisent. Une tache rouge sombre sous une "
                "corne en fait partie : on ne l'a jamais vue en plein reflet.",
      "reponses": [R_COUCHE, R_BRONZE],
-     "vues": [_vue(17, "autour du museau", vue="mediane"), _vue(7, "le pied, à l'arrière", vue="mediane"), _vue(14, "tache rouge sous la corne", vue="mediane")]},
+     "vues": [vue(17, "autour du museau", vue="mediane"), vue(7, "le pied, à l'arrière", vue="mediane"), vue(14, "tache rouge sous la corne", vue="mediane")]},
     {"nom": "arete_du_front", "titre": "arête du front", "statut": "incertain", "matiere": None, "ordre": 5,
      "raison": "Fin bourrelet au-dessus des yeux, un peu rose et jaune. Le métal affleure sans doute par endroits, mais en traits plus "
                "fins que ce que les photos montrent.",
      "reponses": [R_COUCHE, R_BRONZE],
-     "vues": [_vue(17, "de face", vue="mediane"), _vue(6, "de dessus", vue="mediane")]},
+     "vues": [vue(17, "de face", vue="mediane"), vue(6, "de dessus", vue="mediane")]},
     {"nom": "interieur_du_creux", "titre": "intérieur du creux", "statut": "incertain", "matiere": COUCHE, "ordre": 6,
      "raison": "Vert plus vif et plus rugueux que dehors. Sans doute la même couche, jamais frottée, mais le haut n'est jamais vu en "
                "plein reflet et la lumière y rebondit d'une paroi à l'autre. La plaque claire du fond n'est qu'une facette qui brille.",
      "indices": "hors du reflet, rouge et bleu pour un vert de 1 : plaque claire 0,73 et 0,67, vert voisin 0,74 et 0,70, joue 0,75 et 0,69",
      "reponses": [R_COUCHE, {"texte": "Un dépôt vert à part", "matiere": "depot_vert"}],
-     "vues": [_vue(14, "la plaque claire", 0), _vue(7, "sous une autre lampe", 1), _vue(12, "de côté", 0)]},
+     "vues": [vue(14, "la plaque claire", 0), vue(7, "sous une autre lampe", 1), vue(12, "de côté", 0)]},
     {"nom": "fond_du_creux", "statut": "incertain", "matiere": COUCHE, "ordre": 7,
      "raison": "En bas du creux, une croûte brun-gris à gros grains, différente du vert lisse. Une fonte brute, de la terre du moule "
                "restée dedans, ou de la saleté.",
      "reponses": [R_COUCHE, {"texte": "Autre chose (terre, saleté)", "matiere": "depot_du_creux"}],
-     "vues": [_vue(14, "en bas du creux", 6), _vue(0, "d'en haut", 0), _vue(7, "le bord", vue="mediane")]},
+     "vues": [vue(14, "en bas du creux", 6), vue(0, "d'en haut", 0), vue(7, "le bord", vue="mediane")]},
     {"nom": "bande_turquoise", "statut": "incertain", "matiere": COUCHE, "ordre": 8,
      "raison": "Bande turquoise de 6 mm sur 2, à bord franc, en haut du dos du cou. Elle paraît mate et poudreuse, alors que le cou brun "
                "juste en dessous brille un peu. Un dépôt de vert-de-gris, ou la couche verte plus épaisse.",
      "indices": "réflectance à 10-15, 15-22 et 32-50 degrés du reflet : 0,034, 0,030 et 0,032, donc aucun reflet visible. Au-dessous de 10 "
                 "degrés, presque aucune mesure",
      "reponses": [R_COUCHE, {"texte": "Un vert-de-gris poudreux, à part", "matiere": "vert_de_gris"}],
-     "vues": [_vue(14, "bande claire en haut du cou", vue="mediane"), _vue(7, "une lampe", 1), _vue(26, "de côté", vue="mediane")]},
+     "vues": [vue(14, "bande claire en haut du cou", vue="mediane"), vue(7, "une lampe", 1), vue(26, "de côté", vue="mediane")]},
     {"nom": "marbre", "matiere": MARBRE,
      "raison": "Pierre polie, blanche, noire et brune. Reflet net et blanc. Les veines sont dans la pierre : elles ne changent pas la "
                "matière. Le cuivré du dessus, devant le pied, est le reflet du bronze."},
@@ -217,25 +185,22 @@ ZONES = [
      "raison": "Traînée jaune de 16 mm sur un flanc, avec un petit relief et deux creux rosés. Une veine naturelle, ou un trou bouché "
                "avec du mastic. Elle est mate là où la pierre brille.",
      "reponses": [{"texte": "Une veine du marbre", "matiere": MARBRE}, {"texte": "Un mastic ou un dépôt", "matiere": "mastic"}],
-     "vues": [_vue(17, "de face", vue="mediane"), _vue(17, "une lampe", 9), _vue(16, "de côté", vue="mediane")]},
+     "vues": [vue(17, "de face", vue="mediane"), vue(17, "une lampe", 9), vue(16, "de côté", vue="mediane")]},
     {"nom": "bas_du_socle", "titre": "bord du bas du socle", "statut": "incertain", "matiere": MARBRE, "ordre": 10,
      "raison": "Liseré rosé et grenu de moins de 1 mm, tout en bas. La tranche brute du marbre, de la colle ou un feutre. On ne le voit "
                "que de biais, au ras du plateau.",
      "reponses": [R_MARBRE, {"texte": "De la colle ou un feutre", "matiere": "colle"}],
-     "vues": [_vue(20, "en bas à droite", vue="mediane"), _vue(7, "en bas à droite", vue="mediane")]},
+     "vues": [vue(20, "en bas à droite", vue="mediane"), vue(7, "en bas à droite", vue="mediane")]},
     {"nom": "joint_du_pied", "titre": "contact du pied et du marbre", "statut": "incertain", "matiere": None, "ordre": 11,
      "raison": "Ligne sombre d'un demi-millimètre tout autour du pied : l'ombre, de la saleté ou de la colle.",
      "reponses": [R_MARBRE, R_COUCHE, {"texte": "De la colle ou de la saleté", "matiere": "colle"}],
-     "vues": [_vue(7, "ligne sombre sous le pied", vue="mediane"), _vue(24, "devant", vue="mediane")]},
+     "vues": [vue(7, "ligne sombre sous le pied", vue="mediane"), vue(24, "devant", vue="mediane")]},
     {"nom": "recoins_mal_vus", "statut": "incertain", "matiere": None, "ordre": 12,
      "raison": "Petites surfaces qu'aucune photo choisie ne montre : dessous du socle, plis de la bouche, fond des oreilles.",
      "reponses": [R_COUCHE, R_BRONZE, R_MARBRE],
-     "vues": [_vue(17, "dans la bouche")]},
+     "vues": [vue(17, "dans la bouche")]},
 ]
-for _i, _z in enumerate(ZONES):
-    _z["id"] = _i + 1
-    _z.setdefault("statut", "sur")
-NUMERO = {z["nom"]: z["id"] for z in ZONES}
+NUMERO = proposition.numeroter(ZONES)
 MATERIAUX = [
     {"nom": COUCHE, "couleur": [60, 200, 110],
      "description": "couche qui recouvre le métal, du vert vif au brun et au noir : reflet blanc. Les auteurs disent « green paint »"},
@@ -356,74 +321,24 @@ le plus net, sort donc de la note. Le dos des oreilles et l'arrière du pied ont
 """
 
 
-def paires(surface, zone):
-    """Points des paires : la cellule du pixel donné, déplacée au besoin vers la plus proche loin d'un bord de sa zone."""
-    from scipy.spatial import cKDTree
-
-    arbre = cKDTree(surface.position)
-    liste = []
-    for i, (a, b, reponse, confiance, raison) in enumerate(PAIRES, start=1):
-        bouts = []
-        for nom, pose, colonne, ligne in (a, b):
-            cadre = surface.zone(pose)
-            carte = surface.carte(pose)
-            vise = carte[ligne - cadre[0].start, colonne - cadre[1].start]
-            if vise < 0:
-                raise ValueError(f"paire {i} : le pixel ({colonne}, {ligne}) de la pose {pose} n'est pas sur l'objet")
-            vues = surface.visibles(pose)[0]
-            vues = vues[zone[vues] == NUMERO[nom]]
-            ordre = vues[np.argsort(np.linalg.norm(surface.position[vues] - surface.position[vise], axis=1))[:3000]]
-            choix = ordre[0]
-            for marge in (0.8, 0.5, 0.3):
-                purs = (c for c in ordre if (zone[arbre.query_ball_point(surface.position[c], marge)] == zone[c]).all())
-                pur = next(purs, None)
-                if pur is not None and np.linalg.norm(surface.position[pur] - surface.position[ordre[0]]) < 1.5:
-                    choix = pur
-                    break
-            poses = [k for k in range(surface.obj.n_poses) if len(surface.visibles(k, [choix])[0])]
-            bouts.append({"point": [round(float(v), 3) for v in surface.position[choix]],
-                          "normale": [round(float(v), 3) for v in surface.normale[choix]], "zone": NUMERO[nom], "poses": poses})
-            ecart = np.linalg.norm(surface.position[choix] - surface.position[vise])
-            if ecart > 2:
-                raise ValueError(f"paire {i} : {nom} est à {ecart:.1f} mm du pixel ({colonne}, {ligne}) de la pose {pose}")
-        paire = {"id": i, "a": bouts[0], "b": bouts[1], "reponse": reponse, "confiance": confiance, "raison": raison, "auteur": NOM}
-        communes = [k for k in bouts[0]["poses"] if k in bouts[1]["poses"]]
-        if a[1] in communes:
-            paire["pose"] = a[1]
-        liste.append(paire)
-    return liste
-
-
 def generer():
     surface = cellules.ouvrir(JEU, OBJET, TIER)
-    zone, _ = decouper(surface)
-    vue = np.zeros(len(surface), bool)
-    for k in range(surface.obj.n_poses):
-        vue[surface.visibles(k)[0]] = True
-    # Une cellule isolée peut manquer dans toutes les poses alors que ses voisines sont vues : on lisse avant de juger.
-    i, ok = photometrie.voisinage(surface, 0.45, 20, 0.2)
-    zone[(vue[i] & ok).sum(1) / np.maximum(ok.sum(1), 1) < 0.25] = NUMERO["recoins_mal_vus"]
-    faces = surface.vers_faces(zone)
-    legende = zones.verifier({
+    zone, mesures = decouper(surface)
+    zone[proposition.jamais_vues(surface, 0.45)] = NUMERO["recoins_mal_vus"]
+    legende = {
         "materiaux": MATERIAUX, "annotateur": NOM, "date": DATE, "tier": TIER, "ignorer_dos": True, "zones": ZONES,
         "variantes": [], "doutes": [f"{z['nom']} : {z['raison']}" for z in ZONES if z["statut"] == "incertain"],
         "methode": "limite bronze et couche tracée par la couleur du reflet et du fond, le reste sur la géométrie, contrôle sur les "
                    "photos, deux annotateurs indépendants, voir fiche.md", "statut": "proposition à relire",
-    })
-    base = annotation.dossier(JEU, OBJET, NOM)
-    base.mkdir(parents=True, exist_ok=True)
-    np.save(base / "zone_faces.npy", faces)
-    np.save(base / "materiau_faces.npy", zones.materiau_faces(legende, faces))
-    (base / "materiaux.json").write_text(json.dumps(legende, indent=1, ensure_ascii=False), encoding="utf-8")
-    (base / "fiche.md").write_text(FICHE, encoding="utf-8")
-    contenu = {"format": 1, "paires": paires(surface, zone)}
-    (base / "paires.json").write_text(json.dumps(contenu, indent=1, ensure_ascii=False), encoding="utf-8")
+    }
+    liste = proposition.paires(surface, zone, NUMERO, PAIRES, NOM)
+    base, changes = proposition.ecrire(JEU, OBJET, NOM, legende, surface.vers_faces(zone), liste, FICHE)
     aires = np.bincount(zone, surface.aire, len(ZONES) + 1) / surface.aire.sum()
-    return base, {z["nom"]: round(100 * float(aires[z["id"]]), 2) for z in ZONES}
+    return base, changes, {z["nom"]: round(100 * float(aires[z["id"]]), 2) for z in ZONES}
 
 
 if __name__ == "__main__":
-    dossier, parts = generer()
-    print(dossier)
+    dossier, ecrits, parts = generer()
+    print(dossier, "écrits :", ecrits or "rien, déjà à jour")
     for nom, part in parts.items():
         print(f"{nom:28} {part:6.2f} % de la surface")
