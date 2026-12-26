@@ -22,8 +22,16 @@ import torch
 
 GRAINE = 95000
 ECHELLES = (1, 2, 4)
-GROUPES = {"cavité": (0, 2), "fins": (2, 26), "texture": (26, 32), "allure": (32, 44), "profil": (44, 68), "profil_ref": (68, 92), "teinte": (92, 96), "stats": (96, 105), "forme": (105, 112),
-           "couleur": (112, 115), "relief": (115, 121)}
+def _groupes():
+    """Place de chaque groupe de mesures dans une cellule : les canaux de `descripteurs`, la couleur, puis le relief moyen."""
+    from affinite_contexte.descripteurs import N_CANAUX, N_RELIEF, N_TEXTURE, TRANCHES
+
+    g, debut = {}, 0
+    b = len(TRANCHES)
+    for nom, n in (("cavité", 2), ("fins", 2 * b), ("texture", N_TEXTURE), ("allure", b), ("profil", 2 * b), ("profil_ref", 2 * b), ("teinte", 4), ("stats", 9), ("forme", 7), ("couleur", 3), ("relief", N_RELIEF)):
+        g[nom], debut = (debut, debut + n), debut + n
+    assert g["forme"][1] == N_CANAUX
+    return g
 
 
 def scenes(a):
@@ -249,7 +257,7 @@ def _apprendre(X, y):
 
 
 def _mesures(d):
-    """Les 121 mesures d'une cellule : les canaux, puis le relief moyen de ses pixels."""
+    """Les mesures d'une cellule : les canaux, puis le relief moyen de ses pixels."""
     x, rel, m, mp = d["x"].float(), d["relief"].float(), d["masque"], d["masque_px"]
     q = d["q"]
     num = torch.full(mp.shape, -1, dtype=torch.long)
@@ -261,6 +269,7 @@ def _mesures(d):
 
 
 def bilan(a):
+    GROUPES = _groupes()
     T = {}
     for l in (a.dossier / "temps.jsonl").read_text().splitlines():  # plusieurs passes s'ajoutent
         t = json.loads(l)
@@ -345,7 +354,7 @@ def bilan(a):
             for g in "ab":
                 d = lu(v, g, n)
                 x = d["x"].float().T
-                xs.append(torch.cat([d["contraste"].float(), x[:, 26:32], x[:, 96:97]], 1))
+                xs.append(torch.cat([d["contraste"].float(), x[:, slice(*GROUPES["texture"])], x[:, GROUPES["stats"][0]][:, None]], 1))  # le premier chiffre des stats : le résidu
                 ys.append(d["metal"])
             p = torch.randperm(len(ys[0]), generator=torch.Generator().manual_seed(n))[:500]
             l.append((torch.cat([xs[0][p], xs[1][p]]), torch.cat([ys[0][p], ys[1][p]])))
