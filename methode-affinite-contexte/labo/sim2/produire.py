@@ -40,6 +40,7 @@ def _ouvrier(entree, sortie, racine, tour=False):
 def exemple(sc, desc, prise, ref, vues, spp, graine):
     """Une lecture au format des scènes tracées (`labo.trace.extraire.exemple`), et le lot de mesures."""
     from affinite_contexte.modele import rasteriser
+    from labo.mesures2 import mesures2
     from labo.sim2.mesurer import mesurer
     from labo.trace.extraire import compacter
 
@@ -51,7 +52,7 @@ def exemple(sc, desc, prise, ref, vues, spp, graine):
     carte = torch.full(q.masque.shape, -1, dtype=torch.long, device="cuda")
     carte[lot.grille // lot.W, lot.grille % lot.W] = torch.arange(len(lot.grille), device="cuda")
     o = carte[q.masque > 0]
-    d = {**compacter(q), "e": e[o].to(torch.int8).cpu(), "P": lot.P[lot.rep][o].half().cpu(), "N": lot.Ng[lot.rep][o].half().cpu(), "ref": ref, "vues": len(lot.C), "source": desc["source"],
+    d = {**compacter(q), "plus": mesures2(lot)[o].T.half().cpu(), "e": e[o].to(torch.int8).cpu(), "P": lot.P[lot.rep][o].half().cpu(), "N": lot.Ng[lot.rep][o].half().cpu(), "ref": ref, "vues": len(lot.C), "source": desc["source"],
          "famille": desc["famille"], "K": len(desc["mats"]), "axes": lot.axes.cpu(), "origine": False, "fines": desc["famille"] == "petites_pieces"}
     return d, lot, e
 
@@ -61,7 +62,7 @@ def empreinte_code():
     import hashlib
 
     ici = Path(__file__).parent
-    fichiers = [ici / f"{x}.py" for x in ("banque", "chaussures", "matieres", "mesurer", "reliefs", "textures", "traceur", "tuile", "usine")] + [ici / "chaussures.json", ici / "textures.json", ici / "tables_cycles.npz"]
+    fichiers = [ici.parent / "mesures2.py"] + [ici / f"{x}.py" for x in ("banque", "chaussures", "matieres", "mesurer", "reliefs", "textures", "traceur", "tuile", "usine")] + [ici / "chaussures.json", ici / "textures.json", ici / "tables_cycles.npz"]
     return hashlib.sha256(b"".join(f.read_bytes().replace(b"\r\n", b"\n") for f in fichiers)).hexdigest()[:12]
 
 

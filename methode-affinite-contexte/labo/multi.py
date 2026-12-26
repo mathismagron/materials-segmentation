@@ -17,6 +17,7 @@ from affinite_contexte.descripteurs import N_CANAUX, centrer
 from affinite_contexte.modele import I_NORMALE, I_POSITION, Couche, Rasters, Reseau, _bords, _entropie, _perte_regions, _reduire, log_cotes, reduire, transformer
 
 from affinite_contexte.simulateur import N_REFLECTANCE
+from labo.mesures2 import K as K_PLUS, NOMS as NOMS_PLUS, TEINTE_PLUS
 
 COTE = 176
 
@@ -28,6 +29,7 @@ class Cadre:
     geo: torch.Tensor
     e: torch.Tensor = None  # étiquettes [H, W], -1 : aucune
     p: torch.Tensor = None  # réflectance vraie [13, H, W], NaN : inconnue. À l'entraînement seulement
+    plus: torch.Tensor = None  # mesures en plus [2 K, H, W] de `mesures2` : valeurs puis confiances. Rien : pas lues
 
 
 def geo_de(r, P, N, centre, rayon):
@@ -69,7 +71,13 @@ def reduire_cadre(c, f, dy=0, dx=0):
         n = F.avg_pool2d(sien, f)
         p = (F.avg_pool2d(bord(c.p).nan_to_num(0)[None] * sien, f) / n.clamp_min(1e-6))[0]
         p = torch.where(n[0] > 0, p, torch.nan)
-    return Cadre(r, g, e, p)
+    plus = None
+    if c.plus is not None:  # chaque valeur pèse sa confiance : une cellule qui n'a rien vu ne tire pas le bloc vers zéro
+        v, k = c.plus[:K_PLUS], c.plus[K_PLUS:]
+        somme = F.avg_pool2d(bord(v * k)[None] * m, f)[0]
+        poids = F.avg_pool2d(bord(k)[None] * m, f)[0]
+        plus = torch.cat([somme / poids.clamp_min(1e-6) * (poids > 0), poids / s[0].clamp_min(1e-6)]) * (r.masque > 0)
+    return Cadre(r, g, e, p, plus)
 
 
 def recentrer(x):
@@ -91,25 +99,31 @@ def decouper(c, y0, x0, h=COTE, w=COTE):
     if int(m.sum()) > 50:
         x[:, m] = recentrer(x[:, m].T).T
     t = Rasters(x, r.relief[:, sq[0], sq[1]], r.masque[s], r.masque_px[sq], q)
-    return Cadre(t, c.geo[:, s[0], s[1]], None if c.e is None else c.e[s], None if c.p is None else c.p[:, s[0], s[1]])
+    return Cadre(t, c.geo[:, s[0], s[1]], None if c.e is None else c.e[s], None if c.p is None else c.p[:, s[0], s[1]],
+                 None if c.plus is None else c.plus[:, s[0], s[1]])
 
 
 def aveugler(c):
     """Le même cadre sans rien qui dise la forme : ni cavité, ni normale, ni position. Il reste ce que la matière fait de la lumière."""
     x, geo = c.r.x.clone(), c.geo.clone()
     x[:2], x[I_NORMALE:I_POSITION + 3], geo[:6] = 0, 0, 0
-    return Cadre(replace(c.r, x=x), geo, c.e, c.p)
+    return Cadre(replace(c.r, x=x), geo, c.e, c.p, c.plus)
 
 
 def tourner_cadre(c, k, perm, teinte=False):
     """Une symétrie de l'image et une permutation des couleurs. La géométrie 3D ne bouge pas : seules ses cellules changent de place."""
-    g, e, p = c.geo, c.e, c.p
+    g, e, p, plus = c.geo, c.e, c.p, c.plus
     if p is not None and teinte:
         p = p[[*range(8), *(8 + i for i in perm), 11, 12]]
+    if plus is not None and teinte:
+        ordre = torch.arange(len(plus), device=plus.device)
+        for debut in (0, K_PLUS):
+            ordre[[debut + j for j in TEINTE_PLUS]] = ordre.new_tensor([debut + TEINTE_PLUS[i] for i in perm])
+        plus = plus[ordre]
     for bit, geste in ((1, lambda x: x.flip(-1)), (2, lambda x: x.flip(-2)), (4, lambda x: x.transpose(-1, -2))):
         if k & bit:
-            g, e, p = (None if x is None else geste(x) for x in (g, e, p))
-    return Cadre(transformer(c.r, k, perm, teinte), g, e, p)
+            g, e, p, plus = (None if x is None else geste(x) for x in (g, e, p, plus))
+    return Cadre(transformer(c.r, k, perm, teinte), g, e, p, plus)
 
 
 def remplir(c, H, W):
@@ -119,7 +133,8 @@ def remplir(c, H, W):
         return c
     p, q = (0, W - w, 0, H - h), c.r.q
     r = Rasters(F.pad(c.r.x, p), F.pad(c.r.relief, tuple(x * q for x in p)), F.pad(c.r.masque, p), F.pad(c.r.masque_px, tuple(x * q for x in p)), q)
-    return Cadre(r, F.pad(c.geo, p), None if c.e is None else F.pad(c.e, p, value=-1), None if c.p is None else F.pad(c.p, p, value=float("nan")))
+    return Cadre(r, F.pad(c.geo, p), None if c.e is None else F.pad(c.e, p, value=-1), None if c.p is None else F.pad(c.p, p, value=float("nan")),
+                 None if c.plus is None else F.pad(c.plus, p))
 
 
 def _rope3(q, pos):
@@ -151,9 +166,18 @@ class Globale(Couche):
 class ReseauCadres(Reseau):
     sobre = False
 
-    def __init__(self, c1=128, c2=192, d=384, couches=8, tetes=6, dim_z=32, c_relief=32, globales=8, teinte=False, physique=False):
+    def __init__(self, c1=128, c2=192, d=384, couches=8, tetes=6, dim_z=32, c_relief=32, globales=8, teinte=False, physique=False, plus=None):
         super().__init__(c1, c2, d, couches, tetes, dim_z, c_relief)
         self.config.update(globales=globales, teinte=teinte, physique=physique)
+        if plus:  # branchement à part pour les mesures de `mesures2` : parti de zéro, il ne change rien au réseau dont on part
+            self.config["plus"] = list(plus)
+            self.plus = [NOMS_PLUS.index(n) for n in plus]
+            self.register_buffer("moyenne_plus", torch.zeros(len(plus)))
+            self.register_buffer("ecart_plus", torch.ones(len(plus)))
+            self.entree_plus = nn.Conv2d(2 * len(plus) + 1, c1, 1, bias=False)  # valeurs, confiances, présence
+            nn.init.zeros_(self.entree_plus.weight)
+        else:
+            self.plus = None
         self.tete = nn.Conv2d(c1, 2 * N_REFLECTANCE, 1) if physique else None  # réflectance et son incertitude, demandées à l'entraînement seulement
         self.globales = nn.ModuleList([Globale(d, tetes) for _ in range(globales)])
         self.place3 = nn.Sequential(nn.Linear(7 + 36, d), nn.GELU(), nn.Linear(d, d))
@@ -179,6 +203,8 @@ class ReseauCadres(Reseau):
             t = sobre(self.relief, torch.cat([r.relief[None], mp], 1)) * mp
             textures.append(F.avg_pool2d(t, r.q) / F.avg_pool2d(mp, r.q).clamp_min(0.1) if r.q > 1 else t)
         x1 = self.entree(torch.cat([x, torch.cat(textures) * m, m], 1)) * m
+        if self.plus:
+            x1 = x1 + self.entree_plus(self._entree_plus(cadres, m)) * m
         for b in self.b1:
             x1 = sobre(b, x1, m)
         x2, m2 = _reduire(x1, m)
@@ -242,12 +268,26 @@ class ReseauCadres(Reseau):
         self.vrai = [c.p for c in cadres]
         return self.z(y), zj, garde, ordre, [c.e for c in cadres], scene
 
+    def _entree_plus(self, cadres, m):
+        """[B, 2 n + 1, H, W] : valeurs ramenées à la moyenne et pesées par leur confiance, confiances, présence. Tout nul sans mesures."""
+        H, W = m.shape[-2:]
+        n = len(self.plus)
+        sortie = []
+        for c, mc in zip(cadres, m):
+            if c.plus is None:
+                sortie.append(mc.new_zeros(2 * n + 1, H, W))
+                continue
+            v, k = c.plus[self.plus].float(), c.plus[[K_PLUS + i for i in self.plus]].float()
+            v = ((v - self.moyenne_plus[:, None, None]) / self.ecart_plus[:, None, None]).clamp(-6, 6) * (k > 0) * k
+            sortie.append(torch.cat([v, k, torch.ones_like(mc)]) * mc)
+        return torch.stack(sortie)
 
-def depuis(poids, dev="cpu", **plus):
+
+def depuis(poids, dev="cpu", **autres):
     """Réseau à cadres qui part des poids d'un `Reseau` (ou d'un autre réseau à cadres)."""
     lu = torch.load(poids, map_location=dev, weights_only=False)
     lu = lu["membres"][0] if "membres" in lu else lu
-    r = ReseauCadres(**{**lu["config"], **plus}).to(dev)
+    r = ReseauCadres(**{**lu["config"], **autres}).to(dev)
     manque = r.load_state_dict(lu["ema"], strict=False)
     assert not manque.unexpected_keys, manque.unexpected_keys[:3]
     return r

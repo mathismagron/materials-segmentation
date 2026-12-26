@@ -183,7 +183,7 @@ def principal(a):
     fichiers = [empreinte(p) for p in [*a.poids.split(","), *([a.appui] if a.appui else [])]]
     if a.pas_attendus:
         assert all(f["pas"] == a.pas_attendus for f in fichiers), fichiers
-    reglage = {"poids": fichiers, "lecture": a.lecture, "jeu": a.jeu, "essais": a.essais, "vues": a.vues, "refs": a.refs, "double": a.double, "blanc": a.blanc,
+    reglage = {**({"sans_plus": True} if a.sans_plus else {}), "poids": fichiers, "lecture": a.lecture, "jeu": a.jeu, "essais": a.essais, "vues": a.vues, "refs": a.refs, "double": a.double, "blanc": a.blanc,
                "photos": str(a.vues_de or a.traces or a.caches), "decalages": a.decalages}
     f = sortie / "lecture.json"
     if f.exists():  # un dossier ne mélange jamais deux réglages : les sorties déjà là ne sont pas refaites
@@ -196,6 +196,7 @@ def principal(a):
         noms = a.cas.split(",") if a.cas else cas_de_s() if a.lot == "s" else \
             sorted({f.stem.rsplit("__", 1)[0] for f in Path(a.vues_de).glob("*__0.pt")}) if a.lot == "tout" else Path(a.lot).read_text().split()
     reseaux = [charger(p, dev) for p in a.poids.split(",")]  # plusieurs réseaux : leurs log-cotes se moyennent, niveau par niveau
+    lit_plus = any(getattr(r, "plus", None) for r in reseaux) and not a.sans_plus
     appui = charger(a.appui, dev) if a.appui else None  # E067 : un réseau ordinaire, lu sur l'objet entier, qui vote à côté des réseaux à cadres
     assert (a.lecture == "mixte") == bool(appui)
     if a.lecture not in A_CADRES:
@@ -246,6 +247,11 @@ def principal(a):
             if a.blanc:  # couleur de la lumière sur les reflets, quand le blanc du jeu vient d'une surface mate (E066)
                 for x in ([c.r.x for c in cs] if cs else [r.x]):
                     x[I_TEINTE:I_TEINTE + 3] -= torch.tensor(a.blanc, device=dev)[:, None, None] * x[I_TEINTE + 3]
+            if lit_plus:
+                assert a.lecture in A_CADRES and cs and cs[0].plus is not None, f"{nom} : le réseau lit les mesures en plus, absentes ici (voir --sans_plus)"
+            elif cs:
+                for c in cs:
+                    c.plus = None
             m = (r.masque > 0).cpu().numpy()
             n, f = int(m.sum()), max(1, -(-max(m.shape) // COTE))
             ls = [x for res in reseaux for x in (lire_cadres(res, cs or [cadre_de_raster(r)], a.essais, a.jeu * 8) if a.lecture in A_CADRES
@@ -314,5 +320,6 @@ if __name__ == "__main__":
     p.add_argument("--fils", type=int, default=12)
     p.add_argument("--rasters", default="runs/rasters_gpu")
     p.add_argument("--garder", action="store_true")
+    p.add_argument("--sans_plus", action="store_true", help="lit sans les mesures de `mesures2`, même si le réseau les a apprises")
     p.add_argument("--decalages", type=lambda x: [float(y) for y in x.split(",")], default=[0.0, 0.5, 1.0, 1.5])
     principal(p.parse_args())

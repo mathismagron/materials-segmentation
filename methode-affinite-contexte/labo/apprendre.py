@@ -2,6 +2,7 @@
 
 python -m labo.apprendre <sortie> --depart poids.pt --minutes 45 --traces dossier --part_trace 0.7 [--globales 8] [--plan 0.3,0.35,0.2,0.15]
 Reprend son état s'il existe. Les scènes tracées de numéro 90000 et plus servent au contrôle, jamais à l'entraînement.
+`--plus [noms] --p_sans_plus 0.25` : lit aussi les mesures de `mesures2` écrites dans les fichiers de scènes.
 """
 
 import argparse
@@ -21,6 +22,7 @@ import torch
 from affinite_contexte.entrainement import VUES, creer_decor, habiller
 from affinite_contexte.maillages import Banque
 from affinite_contexte.modele import I_NORMALE, I_POSITION, I_TEINTE, Rasters, rasteriser
+from labo.mesures2 import K as K_PLUS, RETENUES
 from labo.multi import COTE, Cadre, aveugler, decouper, depuis, geo_de, perte_cadres, perte_physique, reduire_cadre, tourner_cadre
 
 CONTROLE = 90000
@@ -54,7 +56,11 @@ def cadres_de(ds, dev, rare=6):
         if "vrai" in d:
             vrai = torch.full((13, *r.masque.shape), torch.nan, device=dev)
             vrai[:, r.masque > 0] = d["vrai"].to(dev).float().T
-        s.append(Cadre(r, geo_de(r, p, d["N"].to(dev).float(), centre, rayon), carte, vrai))
+        plus = None
+        if "plus" in d:
+            plus = r.x.new_zeros(2 * K_PLUS, *r.masque.shape)
+            plus[:, r.masque > 0] = d["plus"].to(dev).float()
+        s.append(Cadre(r, geo_de(r, p, d["N"].to(dev).float(), centre, rayon), carte, vrai, plus))
     return s
 
 
@@ -192,11 +198,26 @@ def melanger_scene(cs, alea, dev, g, teinte=False, blanc=0.0):
     for c in cs:
         geo = c.geo.clone()
         geo[:3], geo[3:6] = torch.einsum("ij,jhw->ihw", Q, c.geo[:3]), torch.einsum("ij,jhw->ihw", Q, c.geo[3:6])
-        d = tourner_cadre(Cadre(c.r, geo, c.e, c.p), alea.randrange(8), perm, teinte)
+        d = tourner_cadre(Cadre(c.r, geo, c.e, c.p, c.plus), alea.randrange(8), perm, teinte)
         if blanc:  # `transformer` a déjà copié les canaux
             d.r.x[I_TEINTE:I_TEINTE + 3] += (faute - faute.mean())[:, None, None] * d.r.x[I_TEINTE + 3]
         s.append(d)
     return s
+
+
+def statistiques_plus(reseau, sources, parts, alea, n=48):
+    """Moyenne et écart de chaque mesure en plus, sur les cellules qui la voient, lus sur quelques scènes."""
+    v, k = [], []
+    for _ in range(n):
+        for c in alea.choices(sources, parts)[0].tirer(reseau.moyenne.device):
+            if c.plus is not None:
+                m = c.r.masque > 0
+                v.append(c.plus[reseau.plus][:, m][:, ::5]), k.append(c.plus[[K_PLUS + i for i in reseau.plus]][:, m][:, ::5])
+    assert v, "--plus : aucune scène lue n'a les mesures en plus"
+    v, k = torch.cat(v, 1), (torch.cat(k, 1) > 0.3).float()
+    n_ = k.sum(1).clamp_min(1)
+    moy = (v * k).sum(1) / n_
+    reseau.moyenne_plus[:], reseau.ecart_plus[:] = moy, (((v - moy[:, None]) ** 2 * k).sum(1) / n_).sqrt().clamp_min(0.03)
 
 
 def entrainer(a):
@@ -213,10 +234,12 @@ def entrainer(a):
     torch.manual_seed(a.graine + int(1000 * deja))
     g = torch.Generator(dev).manual_seed(a.graine + int(1000 * deja))
     from labo.multi import ReseauCadres
+    plus = None if a.plus is None else a.plus or list(RETENUES)
+    extra = {} if plus is None else {"plus": plus}
     if a.depart:
-        reseau = depuis(a.depart, dev, globales=a.globales, teinte=a.teinte, physique=a.physique > 0)
+        reseau = depuis(a.depart, dev, globales=a.globales, teinte=a.teinte, physique=a.physique > 0, **extra)
     else:
-        reseau = ReseauCadres(globales=a.globales, teinte=a.teinte, physique=a.physique > 0).to(dev)
+        reseau = ReseauCadres(globales=a.globales, teinte=a.teinte, physique=a.physique > 0, **extra).to(dev)
     journal = open(sortie / "journal.jsonl", "a", encoding="utf-8")
 
     def noter(**k):
@@ -238,8 +261,11 @@ def entrainer(a):
     if not a.depart and not avant:  # de zéro : statistiques d'entrée lues sur quelques scènes
         x = torch.cat([c.r.x[:, c.r.masque > 0][:, ::7] for _ in range(48) for c in alea.choices(sources, parts)[0].tirer(dev)], 1)
         reseau.moyenne[:], reseau.ecart[:] = x.mean(1), x.std(1).clamp_min(0.05)
+    if reseau.plus and not avant and bool((reseau.moyenne_plus == 0).all()) and bool((reseau.ecart_plus == 1).all()):
+        statistiques_plus(reseau, sources, parts, alea)
+        noter(plus=plus, moyenne_plus=[round(float(x), 3) for x in reseau.moyenne_plus], ecart_plus=[round(float(x), 3) for x in reseau.ecart_plus])
     ema = copy.deepcopy(reseau).eval()
-    neufs = [p for n, p in reseau.named_parameters() if n.startswith(("globales", "place3", "tete"))]
+    neufs = [p for n, p in reseau.named_parameters() if n.startswith(("globales", "place3", "tete", "entree_plus"))]
     ids = {id(p) for p in neufs}
     groupes = []
     for ps, mult in ((neufs, a.lr_neuf), ([p for p in reseau.parameters() if id(p) not in ids], 1.0)):
@@ -273,6 +299,8 @@ def entrainer(a):
                 cs = melanger_scene(alea.choices(sources, parts)[0].tirer(dev), alea, dev, g, a.teinte, a.blanc)
                 if alea.random() < a.p_aveugle:
                     cs = [aveugler(c) for c in cs]
+                if plus and alea.random() < a.p_sans_plus:  # leur apport se mesure à la lecture, à réseau égal (`gpu --sans_plus`)
+                    cs = [Cadre(c.r, c.geo, c.e, c.p) for c in cs]
             except (RuntimeError, IndexError, OSError) as x:  # une scène illisible ne doit pas arrêter l'entraînement
                 noter(rate=f"{type(x).__name__} {str(x)[:100]}")
                 continue
@@ -363,6 +391,8 @@ def options():
     p.add_argument("--photo", type=float, default=0.7)
     p.add_argument("--p_recolore", type=float, default=0.25)
     p.add_argument("--eval_toutes", type=float, default=5.0)
+    p.add_argument("--plus", nargs="*", help="lit les mesures de `mesures2` dans les fichiers de scènes. Sans noms : celles retenues par le tri")
+    p.add_argument("--p_sans_plus", type=float, default=0.25, help="part des scènes lues sans ces mesures, avec `--plus`")
     return p
 
 
