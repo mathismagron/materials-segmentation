@@ -59,14 +59,14 @@ CATEGORIES = {
 }
 # Loi v2 : les anciennes familles gardent 60 % des scènes, 40 % sont faites de vraies pièces (`pieces.py`, `habillage.py`), dont 10 % sur les configurations que nous ratons
 FAMILLES_V2 = {k: (0.6 * 100 * p / sum(x for x, *_ in FAMILLES.values()), t, o) for k, (p, t, o) in FAMILLES.items()} | {
-    "pieces_usage": (9, "usage", "pieces"), "pieces_metal": (4, "metal", "pieces"), "pieces_cuisine": (5, "cuisine", "pieces"), "pieces_jouet": (4, "jouet", "pieces"),
-    "pieces_textile": (3, "textile", "pieces"), "pieces_tout": (5, "tout", "pieces"),
+    "pieces_usage": (8, "usage", "pieces"), "pieces_metal": (4, "metal", "pieces"), "pieces_cuisine": (5, "cuisine", "pieces"), "pieces_jouet": (4, "jouet", "pieces"),
+    "pieces_textile": (3, "textile", "pieces"), "pieces_tout": (4, "tout", "pieces"),
     "poignee": (3, "metal", "pieces"),              # grand corps métallique et poignée en plastique noir mat
     "laiton": (1.5, "metal", "pieces"),             # petite pièce de laiton sur aluminium
     "bronze_peint": (1.5, "tout", "pieces"),        # statue de bronze peinte par endroits
     "plastiques": (1.5, "jouet", "pieces"),         # plastique brillant contre plastique mat, même couleur
     "blancs": (1.5, "textile", "pieces"),           # tissu, cuir et caoutchouc blancs
-    "socle_figurine": (1, "tout", "pieces"),
+    "socle_figurine": (3, "tout", "pieces"),        # statuette patinée, métal nu aux arêtes, sur un bloc
 }
 RECETTES = {"poignee", "laiton", "bronze_peint", "plastiques", "blancs"}
 # Catégories LVIS où puiser en priorité, par famille à vraies pièces
@@ -181,7 +181,7 @@ def de_pieces(alea, res, famille, taille, faces_max=260_000):
 
 
 def socle(m, alea, taille):
-    """Un socle rond ou carré sous l'objet : une pièce et un emplacement de matière de plus."""
+    """Un socle rond ou carré sous l'objet : une pièce et un emplacement de matière de plus. Rend la hauteur de son dessus."""
     bas = float(m.v[:, 2].min())
     r = float(np.quantile(np.linalg.norm(m.v[:, :2], axis=1), 0.98)) * alea.uniform(0.6, 1.1)
     h, n = taille * alea.uniform(0.1, 0.35), alea.choice([4, 6, 64, 64, 64])
@@ -207,6 +207,22 @@ def socle(m, alea, taille):
     m.piece = np.concatenate([m.piece, np.full(len(f), n_piece)])
     m.slot = np.concatenate([m.slot, np.full(len(f), n_slot)])
     m.infos = m.infos + [{"nom": "socle"}]
+    return haut
+
+
+def user_aretes(m, alea, h, taille, haut, metal):
+    """Le métal à nu sur les parties saillantes de la statuette, au-dessus du socle : une limite irrégulière, qui suit la forme."""
+    from scipy.spatial import cKDTree
+
+    k = courbure(m)
+    ici = m.v[:, 2] > haut + 0.3
+    if ici.sum() < 100:
+        return
+    saillant = m.v[ici & (k > max(float(np.quantile(k[ici], alea.uniform(0.82, 0.96))), 0.02))]
+    if len(saillant) < 8:
+        return
+    arbre, e, b = cKDTree(saillant), math.exp(alea.uniform(math.log(0.6), math.log(0.05 * taille))), bruit(h, alea.uniform(4, 25))
+    poser(m, "mat", lambda x: np.where(x[:, 2] > haut + 0.3, e * (1 + 0.8 * b(x)) - np.minimum(arbre.query(x, distance_upper_bound=4 * e)[0], 4 * e), -1.0), metal)
 
 
 def de_forme(alea, g, creux=False, galet=False, n=150):
@@ -583,7 +599,7 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
     elif origine == "pieces":
         m = de_pieces(alea, res, famille, taille)
         if famille == "socle_figurine":
-            socle(m, alea, taille)
+            haut_socle = socle(m, alea, taille)
     elif origine == "forme":
         m = de_forme(alea, g, galet=famille == "pierre_galet")
         taille = m.forme.taille
@@ -632,20 +648,27 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
         mats, affecte = habiller_chaussure(alea, h, roles, pas, uniforme)
         m.mat = affecte[m.piece]
     elif origine == "pieces":
-        from labo.sim2.habillage import habiller
+        from labo.sim2.habillage import habiller, statuette
 
         aires = np.bincount(m.slot, np.linalg.norm(np.cross(m.v[m.f[:, 1]] - m.v[m.f[:, 0]], m.v[m.f[:, 2]] - m.v[m.f[:, 0]]), axis=1), len(m.infos))
         vues_ = np.array([e.get("part", 0.0) for e in m.infos])
-        aires = np.where(vues_ > 0, vues_, 1e-9 * aires) if famille != "socle_figurine" else aires / aires.sum()
-        mats, de_slot, palette, teinte_slot, mode = habiller(alea, m.infos, aires, theme, pas, famille if famille in RECETTES else None, couleur)
-        m.mat = de_slot[m.slot]
-        if famille == "bronze_peint":  # plages de peinture en plus des pièces peintes
-            peint = next((k for k, x in enumerate(mats) if not x["metal"]), None)
-            if peint is not None:
-                for _ in range(alea.randint(1, 3)):
-                    poser(m, "mat", zone(alea, h, m, taille)[1], peint)
-        elif len(mats) > 1 and alea.random() < 0.08:  # liserés et pastilles d'une autre matière
-            poser(m, "mat", zone(alea, h, m, taille, True, pas)[1], alea.randrange(len(mats)))
+        aires = np.where(vues_ > 0, vues_, 1e-9 * aires)
+        if famille == "socle_figurine":
+            mats, de_slot, palette, teinte_slot, nu = statuette(alea, len(m.infos), pas, couleur)
+            mode, m.mat = "recette", de_slot[m.slot]
+            if nu is not None:
+                haut_socle -= centre[2]
+                user_aretes(m, alea, h, taille, haut_socle, nu)
+        else:
+            mats, de_slot, palette, teinte_slot, mode = habiller(alea, m.infos, aires, theme, pas, famille if famille in RECETTES else None, couleur)
+            m.mat = de_slot[m.slot]
+            if famille == "bronze_peint":  # plages de peinture en plus des pièces peintes
+                peint = next((k for k, x in enumerate(mats) if not x["metal"]), None)
+                if peint is not None:
+                    for _ in range(alea.randint(1, 3)):
+                        poser(m, "mat", zone(alea, h, m, taille)[1], peint)
+            elif len(mats) > 1 and alea.random() < 0.08:  # liserés et pastilles d'une autre matière
+                poser(m, "mat", zone(alea, h, m, taille, True, pas)[1], alea.randrange(len(mats)))
     else:
         n_pieces = int(m.piece.max()) + 1
         K = 1 if uniforme else alea.choices(range(1, 13), [0.1, 0.24, 0.22, 0.16, 0.1, 0.07, 0.04, 0.03, 0.01, 0.01, 0.01, 0.01])[0]

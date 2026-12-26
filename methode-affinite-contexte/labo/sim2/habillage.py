@@ -1,8 +1,10 @@
 """Matières et couleurs des modèles à vraies pièces (loi v2).
 
-Un emplacement de matière du modèle porte une substance. Son nom et ses réglages (métal, rugosité, verre) la suggèrent, sans la fixer : une part reste au
-hasard, pour que le réseau ne devine pas la matière d'après l'objet. Deux emplacements qui ne diffèrent que par la couleur portent souvent la même
-substance, et la vérité ne les sépare pas. Les recettes fabriquent les configurations que nous ratons sur les vrais objets.
+Un emplacement de matière du modèle porte une couleur et une substance. Son nom et ses réglages (métal, rugosité, verre) suggèrent la substance, sans la
+fixer : une part reste au hasard, pour que le réseau ne devine pas la matière d'après l'objet. Comme sur un vrai objet assemblé, un changement de pièce avec
+changement de couleur est le plus souvent un changement de matière (7 fois sur 10), une même matière existe aussi en deux couleurs (3 sur 10), et deux
+matières ont parfois la même couleur. Les anciennes familles gardent des couleurs sans lien avec la matière. Les recettes fabriquent les configurations que
+nous ratons sur les vrais objets.
 """
 
 import colorsys
@@ -55,17 +57,25 @@ def cle(e):
     return ("" if r in GENERIQUES else r), reglage
 
 
-def grouper(alea, infos, aires):
-    """Des groupes d'emplacements qui porteront la même substance, du plus grand au plus petit."""
-    groupes, cles = [], []
+def meme_couleur(palette, teinte, i, j):
+    return teinte[i] == teinte[j] or float(np.abs(np.sqrt(palette[teinte[i]]) - np.sqrt(palette[teinte[j]])).max()) < 0.1
+
+
+def grouper(alea, infos, aires, palette, teinte):
+    """Des groupes d'emplacements qui porteront la même substance, formés du plus grand au plus petit d'après la couleur, puis le nom."""
+    groupes = []
     for k in np.argsort(-aires):
-        k, c = int(k), cle(infos[k])
-        p = 0.75 if c[0] else 0.45 if c[1] != (None, None) else 0.2
-        deja = [i for i, x in enumerate(cles) if x == c]
-        if deja and alea.random() < p:
-            groupes[alea.choice(deja)].append(k)
+        k, c = int(k), cle(infos[int(k)])[0]
+        pareils = [g for g in groupes if any(meme_couleur(palette, teinte, k, j) for j in g)]
+        nommes = [g for g in groupes if c and cle(infos[g[0]])[0] == c]
+        if pareils and alea.random() < 0.68:  # même couleur : le plus souvent la même matière, parfois pas
+            alea.choice(pareils).append(k)
+        elif nommes and alea.random() < 0.4:  # « plastic_red » et « plastic_blue »
+            alea.choice(nommes).append(k)
+        elif groupes and not pareils and alea.random() < 0.3:
+            alea.choice(groupes).append(k)
         else:
-            groupes.append([k]), cles.append(c)
+            groupes.append([k])
     return groupes
 
 
@@ -102,23 +112,23 @@ def couleur_nette(alea, l, s):
     return np.minimum(0.92, alea.uniform(*l) * c / c.mean())
 
 
-def _couleurs(alea, infos, affecte, couleur):
-    """(palette, teinte de chaque emplacement, mode)."""
+def couleurs_des_emplacements(alea, infos, couleur):
+    """(palette, teinte de chaque emplacement, mode) : la couleur d'origine du modèle, ou une couleur tirée par emplacement."""
     n = len(infos)
-    mode = alea.choices(["emplacement", "libre", "unique", "liee"], [0.35, 0.4, 0.15, 0.1])[0]
     origine = np.array([e.get("couleur") or [1.0, 1.0, 1.0] for e in infos])
-    if mode == "emplacement" and (len(np.unique(origine.round(2), axis=0)) < 2 and origine.mean() > 0.6):
-        mode = "libre"  # un modèle sans couleurs : tout blanc
-    if mode == "emplacement":
+    if len(np.unique(np.sqrt(origine).round(1), axis=0)) >= 2 and alea.random() < 0.6:
         g = alea.uniform(0.85, 1.2)
-        return np.clip(origine**g * alea.uniform(0.8, 1.1), 0.012, 0.88), np.arange(n), mode
-    if mode == "libre":
-        palette = [couleur(alea) for _ in range(n)]
-        t = np.array([alea.randrange(n) if alea.random() < 0.25 else k for k in range(n)])
-        return np.array(palette), t, mode
-    if mode == "unique":
-        return np.array([couleur(alea)]), np.zeros(n, int), mode
-    return np.array([couleur(alea) for _ in range(int(affecte.max()) + 1)]), affecte.copy(), mode
+        return np.clip(origine**g * alea.uniform(0.8, 1.1), 0.012, 0.88), np.arange(n), "emplacement"
+    if alea.random() < 0.08:
+        return np.array([couleur(alea)]), np.zeros(n, int), "unique"
+    palette, teinte = [], np.zeros(n, int)
+    for k in range(n):
+        if k and alea.random() < 0.25:
+            teinte[k] = teinte[alea.randrange(k)]
+        else:
+            teinte[k] = len(palette)
+            palette.append(couleur(alea))
+    return np.array(palette), teinte, "libre"
 
 
 def habiller(alea, infos, aires, theme, pas, recette, couleur):
@@ -175,8 +185,9 @@ def habiller(alea, infos, aires, theme, pas, recette, couleur):
             affecte[k] = idx[i] if i < len(idx) else alea.choice(idx)
         return mats, affecte, np.array([couleur_nette(alea, (0.55, 0.85), (0.0, 0.07)) for _ in range(3)]), np.array([alea.randrange(3) for _ in range(n)]), "recette"
 
-    groupes = grouper(alea, infos, aires)
-    if alea.random() < 0.1:  # un vrai objet n'a parfois qu'une matière
+    palette, teinte, mode = couleurs_des_emplacements(alea, infos, couleur)
+    groupes = grouper(alea, infos, aires, palette, teinte)
+    if alea.random() < 0.08:  # un vrai objet n'a parfois qu'une matière
         groupes = [[k for g in groupes for k in g]]
     while len(groupes) > 12:  # au-delà de douze substances, les plus petites prennent celle d'un autre groupe
         g = groupes.pop()
@@ -185,5 +196,34 @@ def habiller(alea, infos, aires, theme, pas, recette, couleur):
         choix, p = indice(infos[g[0]])
         k = placer(alea, mats, choix if choix and alea.random() < p else None, theme, pas)
         affecte[g] = k
-    palette, teinte, mode = _couleurs(alea, infos, affecte, couleur)
     return mats, affecte, palette, teinte, mode
+
+
+def statuette(alea, n_slots, pas, couleur):
+    """Une statuette sur son socle (le dernier emplacement). Rend (substances, substance de chaque emplacement, palette, teinte, métal à découvrir ou rien).
+
+    Le plus souvent un métal sous une couche non métallique (patine, peinture), à nu sur les arêtes : deux matières. Parfois le métal nu, parfois la couche
+    seule. Le socle est en pierre polie, en bois ou en plastique."""
+    mats = [tirer(alea, "metal:" + alea.choice(["bronze", "bronze", "laiton", "cuivre", "etain"]), pas)]
+    etat = alea.choices(["use", "couvert", "nu"], [0.7, 0.15, 0.15])[0]
+    def poser_(sortes):  # une substance de ces sortes-là seulement, distincte de celles déjà posées
+        for _ in range(40):
+            m = tirer(alea, alea.choice(sortes), pas)
+            if all(M.separables(m, x, pas) for x in mats):
+                mats.append(m)
+                return len(mats) - 1
+        return 0
+
+    couche = 0 if etat == "nu" else poser_(["laque", "plastique_mat", "plastique_satine", "email"])  # jamais le métal qu'elle couvre
+    pied = poser_(["pierre_polie", "pierre_polie", "bois_verni", "bois_cire", "plastique_satine", "plastique_brillant"])  # une autre matière que la statuette
+    if not pied:
+        pied = placer(alea, mats, ["pierre_brute"], "pierre", pas)
+    affecte = np.full(n_slots, couche)
+    affecte[-1] = pied
+    # patine verte ou brune, peinture de toute couleur ; le socle le plus souvent d'une autre couleur
+    teinte_de = lambda t, l, s: np.clip(np.array(colorsys.hsv_to_rgb(alea.uniform(*t), alea.uniform(*s), 1.0)) * alea.uniform(*l), 0.012, 0.85)
+    patine = teinte_de((0.25, 0.48), (0.04, 0.3), (0.2, 0.7)) if alea.random() < 0.4 else teinte_de((0.04, 0.12), (0.03, 0.2), (0.3, 0.8)) if alea.random() < 0.3 else couleur(alea)
+    socle_ = patine * alea.uniform(0.9, 1.1) if alea.random() < 0.2 else couleur(alea)
+    teinte = np.zeros(n_slots, int)
+    teinte[-1] = 1
+    return mats, affecte, np.array([patine, socle_]), teinte, 0 if etat == "use" and couche else None

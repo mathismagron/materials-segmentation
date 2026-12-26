@@ -64,7 +64,23 @@ def test_les_matieres_respectent_la_regle(recette):
         assert not M.verifier_scene(utiles, PAS), (recette, graine, [m["nom"] for m in utiles])
 
 
-def test_deux_emplacements_de_meme_nom_partagent_souvent_leur_matiere():
-    infos = [{"nom": "plastic_red"}, {"nom": "plastic_blue"}]
-    n = sum(len(H.grouper(random.Random(g), infos, np.array([0.6, 0.4]))) == 1 for g in range(400))
-    assert 0.65 < n / 400 < 0.85
+def test_la_couleur_suit_la_matiere_le_plus_souvent():
+    """Deux couleurs font deux matières environ sept fois sur dix, et deux matières ont parfois la même couleur."""
+    infos = [{"nom": f"Material.{k}", "couleur": [1.0, 1.0, 1.0]} for k in range(5)]
+    aires = np.array([0.4, 0.25, 0.15, 0.12, 0.08])
+    autres, meme_matiere, matieres, meme_teinte = 0, 0, 0, 0
+    for graine in range(300):
+        mats, affecte, palette, teinte, _ = H.habiller(random.Random(graine), infos, aires, "usage", PAS, None, couleur)
+        for i in range(5):
+            for j in range(i):
+                pareil = H.meme_couleur(palette, teinte, i, j)
+                autres, meme_matiere = autres + (not pareil), meme_matiere + (not pareil and affecte[i] == affecte[j])
+                matieres, meme_teinte = matieres + (affecte[i] != affecte[j]), meme_teinte + (pareil and affecte[i] != affecte[j])
+    assert 0.2 < meme_matiere / autres < 0.4 and 0.1 < meme_teinte / matieres < 0.25, (meme_matiere / autres, meme_teinte / matieres)
+
+
+def test_la_statuette_a_un_metal_une_couche_et_un_socle():
+    for graine in range(60):
+        mats, affecte, palette, teinte, nu = H.statuette(random.Random(graine), 3, PAS, couleur)
+        assert not M.verifier_scene(mats, PAS) and mats[0]["metal"] and len(mats) <= 3 and teinte.max() < len(palette)
+        assert affecte[-1] != affecte[0] and (nu is None or mats[affecte[0]]["metal"] == 0)
