@@ -34,14 +34,14 @@ maillage, une licence qui permet de publier nos annotations, et des objets à **
 **Avis d'un membre du groupe le 2026-12-26 :** OpenIllumination est écarté, faute de maillage. Bonn est retenu si ses objets
 conviennent, pour vérifier qu'une méthode marche sur un autre dispositif.
 
-**Recommandation :** Buddha puis Minotaur. Ce sont les seuls à remplir toutes les conditions, avec de vraies photos linéaires, une
-lumière à la fois et un maillage aligné. Prendre 30 vues et 30 flashs ferait environ 7 Go pour Minotaur et 15 Go pour Buddha.
+**Choisis le 2026-12-26 : Minotaur, puis Buddha.** Ce sont les seuls à remplir toutes les conditions, avec de vraies photos
+linéaires, une lumière à la fois et un maillage aligné. Minotaur passe en premier, car il a le plus de matières.
 
 ### Tous les objets de Bonn, d'après leurs fiches (relevé le 2026-12-26)
 
 | Objet | Matières déclarées par les auteurs | Vraies photos |
 |---|---|---|
-| Minotaur | bronze, peinture verte, marbre | oui, 2,9 Go pour 15 vues et 28 flashs |
+| Minotaur | bronze, peinture verte, marbre | oui, 6,3 Go pour 30 vues et 30 flashs |
 | Buddha | peinture rouge, feuille d'or, bois | oui, 7,4 Go pour 15 vues et 28 flashs |
 | Donkey, Samurai | laiton seul, terre cuite noire seule | oui |
 | Moulage, Moulage2 | cire, peinture, bois laqué, tissu, papier | **non** |
@@ -51,25 +51,32 @@ lumière à la fois et un maillage aligné. Prendre 30 vues et 30 flashs ferait 
 Les objets de 2012 ne sont donnés que par une apparence mesurée puis compressée (BTF), posée sur le maillage. On pourrait en
 calculer des images sous n'importe quelle lampe, mais ce ne seraient pas des photos : elles ne prouveraient rien sur le réel.
 
-Vu sur quatre photos de Minotaur, le maillage étant aligné : le marbre a des veines blanches et noires, donc une seule matière
-en deux couleurs, un bon test de P1. Le vert s'use en dégradé jusqu'au bronze nu, aux cornes, aux oreilles et au museau.
-
-## Buddha, choisi le 2026-12-26
+## Minotaur et Buddha, téléchargés le 2026-12-26
 
 ```
-uv run python -m donnees.bonn2011 Buddha --plan
+uv run python -m donnees.bonn2011 Minotaur --vues 30 --flashs 30
 uv run python -m donnees.bonn2011 Buddha
 ```
 
-- 15 vues, 28 flashs par vue, soit 7,4 Go lus. Les vues sont choisies pour couvrir la surface (99,1 % vue), les flashs pour bien
-  entourer l'axe de chaque vue, à moins de 80 degrés. Les appareils que les auteurs disent mal calibrés sont écartés.
-- Chaque photo est réduite de moitié (2 000 × 1 500) et recadrée sur l'objet. Un pixel fait environ 0,17 mm. L'original n'est pas
-  gardé.
-- Rangé sous `MATERIALS_SEG_DATA/bonn2011/buddha/`, avec un `objet.json` que lit l'atelier. Il donne aussi la position de chaque
-  flash dans le repère du maillage, en mm (`lumieres`).
-- Silhouette du maillage comparée aux photos sur deux vues : juste au pixel près.
-- Limites : le masque est la silhouette du maillage, la profondeur du flash (2,5 cm devant l'appareil) n'est qu'une estimation des auteurs, et
-  les flashs ne sont pas les mêmes d'une vue à l'autre.
+| | Minotaur | Buddha |
+|---|---|---|
+| Vues et flashs par vue | 30 et 30 | 15 et 28 |
+| Lu sur le serveur, gardé sur le disque | 6,3 Go, 0,6 Go | 7,4 Go, 0,7 Go |
+| Surface vue | 99,6 % | 99,1 % |
+| Taille d'un pixel sur l'objet | 0,19 mm | 0,19 mm |
+
+- Les vues sont choisies pour couvrir la surface, les flashs pour bien entourer l'axe de chaque vue, à moins de 80 degrés. Les
+  appareils que les auteurs disent mal calibrés sont écartés. `--plan` dit ce qui serait pris, sans rien télécharger. Une
+  commande interrompue reprend où elle en était.
+- Chaque photo est réduite de moitié (2 000 × 1 500) et recadrée sur l'objet. L'original n'est pas gardé.
+- Rangé sous `MATERIALS_SEG_DATA/bonn2011/<objet>/`, avec un `objet.json` que lit l'atelier. Il donne aussi la position de chaque
+  flash dans le repère du maillage, en mm (`lumieres`), et la distance où un diffuseur blanc vaut 1 (`distance_reference`).
+- Silhouette du maillage comparée aux photos : juste au pixel près sur deux vues de Buddha et quatre de Minotaur.
+- Limites : le masque est la silhouette du maillage, la profondeur du flash (2,5 cm devant l'appareil) n'est qu'une estimation
+  des auteurs, et les flashs ne sont pas les mêmes d'une vue à l'autre. Au fond du creux de la tête de Minotaur, les triangles
+  du maillage sont environ six fois plus grands qu'ailleurs.
+
+Minotaur est annoté (`docs/annotation.md`). Buddha ne l'est pas encore.
 
 L'atelier d'annotation lit un objet d'un autre jeu par un fichier `objet.json` (`docs/annotation.md`). Le convertisseur de Bonn est
 `donnees/donnees/bonn2011.py`. Un autre jeu demanderait le sien.

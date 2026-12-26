@@ -13,6 +13,8 @@ La légende `materiaux.json` dit ce que vaut chaque zone, sous la clé `zones` :
 `materiau_faces.npy` se déduit des zones et garde son format : le numéro de la matière, ou 255 hors de la note. Un
 lecteur qui ne connaît que ce fichier, ou `materiau.png`, écarte donc les zones incertaines sans rien changer.
 
+Une matière de la liste `materiaux` peut donner sa teinte à l'écran, proche de la vraie : `"couleur": [60, 200, 110]`.
+
 Une variante admise est une autre lecture de l'objet, fixée avant toute note, qui vaut pour toutes les méthodes :
 
     {"nom": "finitions_separees", "description": "...", "fixee_le": "2026-12-26", "par_finition": true}
@@ -42,6 +44,10 @@ def verifier(legende):
     noms = [m["nom"] for m in legende["materiaux"]]
     if len(set(noms)) != len(noms):
         raise ValueError("deux matières portent le même nom")
+    for m in legende["materiaux"]:
+        c = m.get("couleur")
+        if c is not None and not (len(c) == 3 and all(isinstance(v, int) and 0 <= v <= 255 for v in c)):
+            raise ValueError(f"matière {m['nom']} : `couleur` attend trois entiers de 0 à 255")
     zones = legende.get("zones", [])
     ids, noms_zones = [z["id"] for z in zones], [z["nom"] for z in zones]
     if len(set(ids)) != len(ids) or len(set(noms_zones)) != len(noms_zones):

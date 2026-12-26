@@ -29,6 +29,16 @@ def test_legende_fausse_refusee(changement):
         zones.verifier(legende)
 
 
+def test_couleur_d_une_matiere():
+    legende = copy.deepcopy(LEGENDE)
+    legende["materiaux"][0]["couleur"] = [200, 30, 0]
+    assert zones.verifier(legende)
+    for fausse in ("rouge", [200, 30], [200, 30, 300], [0.5, 0, 0]):
+        legende["materiaux"][0]["couleur"] = fausse
+        with pytest.raises(ValueError, match="couleur"):
+            zones.verifier(legende)
+
+
 def test_evaluation_ne_compte_jamais_255():
     vrai = np.array([[1, 1, 2, 2, 255, 255], [1, 1, 2, 2, 255, 255]])
     pred = np.array([[5, 5, 6, 6, 5, 7], [5, 5, 6, 6, 8, 6]])

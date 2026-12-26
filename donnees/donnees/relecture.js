@@ -56,9 +56,9 @@ function toast(texte, duree = 2200) { const t = $("toast"); t.textContent = text
 
 // ---------- Couleurs des zones ----------
 function styles() {
-  R.style = new Array(256).fill(null); const noms = S.etat.materiaux.map(m => m.nom);
+  R.style = new Array(256).fill(null); const noms = S.etat.materiaux.map(m => m.nom);  // une matière peut donner sa couleur dans la légende
   for (const z of R.zones.values()) {
-    const base = COULEURS[(Math.max(noms.indexOf(z.matiere), 0) % (COULEURS.length - 1)) + 1];
+    const rang = Math.max(noms.indexOf(z.matiere), 0), base = S.etat.materiaux[rang]?.couleur ?? COULEURS[(rang % (COULEURS.length - 1)) + 1];
     R.style[z.id] = z.statut === "incertain" ? { hachure: true, c: [255, 60, 215] } : { hachure: false, c: z.finition ? base.map(x => Math.round(x + (255 - x) * .5)) : base };
   }
 }
@@ -326,8 +326,9 @@ annuler = () => reculer("annuler"); retablir = () => reculer("retablir");
 
 // ---------- Image affichée ----------
 function cacherZones(caches) { $("voirEtiquettes").checked = !caches; affichage(); $("bZones").textContent = caches ? "Montrer les zones (X)" : "Cacher les zones (X)"; }
-const filtre = () => `brightness(${$("lumi").value / 100}) contrast(${$("contraste").value / 100})`;
-async function choisirVue(v) { S.vue = v; boutonsImage(); if (R.mode === "paires") return dessinerPaire(); await changerVue(v); }
+const filtre = (vue = S.vue) => `brightness(${$("lumi").value / 100 * (vue === "mediane" ? S.session.reglages.gain_mediane ?? 1 : 1)}) contrast(${$("contraste").value / 100})`;
+const affichageCommun = affichage; affichage = function () { affichageCommun(); fond.style.filter = filtre(); fond2.style.filter = filtre(S.vue2); };
+async function choisirVue(v) { S.vue = v; boutonsImage(); if (R.mode === "paires") return dessinerPaire(); await changerVue(v); affichage(); }
 function choisirLampe(i, garder) { if (!garder) arreterLecture(); S.led = (i + S.session.n_led) % S.session.n_led; $("led").value = S.led; return choisirVue("led"); }
 function boutonsImage() { document.querySelectorAll("#image .boutons button").forEach(b => b.classList.toggle("actif", b.dataset.vue === S.vue)); $("lampe").value = S.led; $("lampeNum").textContent = S.vue === "led" ? `lampe ${S.led}` : "—"; if (R.mode === "paires") document.querySelectorAll(".bande i").forEach(e => e.classList.toggle("actif", S.vue === "led" && +e.dataset.led === S.led)); }
 function arreterLecture() { clearInterval(R.lecture); R.lecture = null; if ($("bLire")) $("bLire").textContent = "▶ Faire défiler les lampes (L)"; }
@@ -408,7 +409,7 @@ async function demarrerRelecture() {
   document.querySelector('[data-outil="gomme"]').title = "Gomme : remet la proposition (E)"; const liste = (m, t) => el("section", { class: "liste-" + m }, el("h3", {}, t), el("div", { id: "liste-" + m }));
   d.append(el("section", { id: "image" }, el("h3", {}, "Image affichée"), el("button", { id: "bZones", style: "width:100%;margin-bottom:4px", onclick: () => cacherZones($("voirEtiquettes").checked) }, "Cacher les zones (X)"), el("div", { class: "boutons" }, ...IMAGES.map(([v, t]) => el("button", { "data-vue": v, onclick: () => choisirVue(v) }, t))),
     el("div", { class: "ligne" }, el("input", { type: "range", id: "lampe", min: 0, max: s.n_led - 1, style: "flex:1", oninput: ev => choisirLampe(+ev.target.value) }), el("span", { id: "lampeNum", style: "width:60px" })), el("button", { id: "bLire", style: "width:100%", onclick: lire }), el("div", { class: "ligne", id: "ligneLumi" }, el("label", {}, "Luminosité")), reglages), liste("doutes", "Toutes les questions"), liste("paires", "Toutes les paires"));
-  materiaux.style.display = taille.style.display = ""; $("ligneLumi").append($("lumi")); $("lumi").value = s.reglages.luminosite; $("led").max = $("led2").max = s.n_led - 1; $("opacite").value = 45;
+  materiaux.style.display = taille.style.display = ""; $("ligneLumi").append($("lumi")); $("lumi").value = s.reglages.luminosite; $("contraste").oninput = $("opacite").oninput = () => affichage(); $("led").max = $("led2").max = s.n_led - 1; $("opacite").value = 45;
   $("lumi").oninput = () => { affichage(); if (R.mode === "paires") { dessinerPaire(); clearTimeout(R.retard); R.retard = setTimeout(bandes, 200); } };
   $("vue").onchange = () => choisirVue($("vue").value === "led" ? "led" : $("vue").value); $("led").oninput = () => choisirLampe(+$("led").value);
   recevoir(s.etat); arreterLecture(); matieres(); boutonsImage(); afficherSauvegarde(); film(); vignettes();

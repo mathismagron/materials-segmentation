@@ -5,7 +5,7 @@ import trimesh
 from objet_fabrique import camera
 from PIL import Image
 
-from donnees import bonn2011, geometrie, photometrie
+from donnees import bonn2011, cellules, geometrie, photometrie
 
 BLANC = 0.6
 
@@ -56,3 +56,10 @@ def test_un_mur_mat_rend_la_meme_reflectance_partout(tmp_path, monkeypatch):
     ids = np.flatnonzero((nombre > 0).any(0))
     lignes = photometrie.resume(reflectance, nombre, ids)
     assert np.allclose(lignes[np.isfinite(lignes[:, 0])], [BLANC, 1, 1], atol=0.03)
+    # Lisser une surface uniforme ne la change pas, et les angles demandés sont bien ceux qu'on moyenne.
+    surface = cellules.ouvrir("essai", "mur")
+    voisins = photometrie.voisinage(surface, 3.0)
+    lisse, mesures = photometrie.lisser(reflectance, nombre, voisins, 10, 50)
+    assert np.isclose(np.median(lisse[mesures > 0]), BLANC, atol=0.01)
+    seule = voisins[1].sum(1) == 1
+    assert np.allclose(mesures[seule], nombre[3:7].sum(0)[seule])

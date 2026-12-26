@@ -173,7 +173,7 @@ def choisir_flashs(vue, cams, permis, centre, n, angle_max=80.0):
 
 def reduire(image, facteur=REDUCTION):
     h, w = (x // facteur * facteur for x in image.shape[:2])
-    return image[:h, :w].reshape(h // facteur, facteur, w // facteur, facteur, -1).mean((1, 3))
+    return image[:h, :w].reshape(h // facteur, facteur, w // facteur, facteur, -1).mean((1, 3), dtype=np.float32)
 
 
 def decrire(mesh, cam, forme=(3000, 4000)):
@@ -214,9 +214,7 @@ def lire_photo(octets, dossier, nom):
     chemin.write_bytes(octets)
     try:
         canaux = OpenEXR.File(str(chemin)).channels()
-        if "RGB" in canaux:
-            return canaux["RGB"].pixels.astype(np.float32)
-        return np.stack([canaux[c].pixels for c in "RGB"], -1).astype(np.float32)
+        return canaux["RGB"].pixels if "RGB" in canaux else np.stack([canaux[c].pixels for c in "RGB"], -1)
     finally:
         chemin.unlink()
 

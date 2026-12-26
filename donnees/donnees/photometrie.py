@@ -66,14 +66,13 @@ def normales_lissees(surface, voisins=16):
     return (n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-30)).astype(np.float32)
 
 
-def mesurer_pose(surface, normales, k, directe=True):
-    """Somme des réflectances (angle, cellule, RVB) et nombre de mesures (angle, cellule) de la pose `k`."""
+def mesurer_pose(surface, normales, k, somme, nombre, directe=True):
+    """Ajoute les mesures de la pose `k` : somme des réflectances (angle, cellule, RVB) et nombre de mesures (angle, cellule)."""
     obj = surface.obj
     ids, v, u = surface.visibles(k)
     zone = surface.zone(k)
-    somme, nombre = np.zeros((len(ANGLES) - 1, len(surface), 3), np.float32), np.zeros((len(ANGLES) - 1, len(surface)), np.float32)
-    points, n = surface.position[ids].astype(float), normales[ids]
-    vue = obj.C[k] - points
+    points, n = surface.position[ids], normales[ids]
+    vue = obj.C[k].astype(np.float32) - points
     vue /= np.linalg.norm(vue, axis=1, keepdims=True)
     de_face = np.einsum("ij,ij->i", n, vue) > COS_MIN
     ids, v, u, points, n, vue = ids[de_face], v[de_face], u[de_face], points[de_face], n[de_face], vue[de_face]
@@ -81,7 +80,7 @@ def mesurer_pose(surface, normales, k, directe=True):
     noire = obj.noire(k)[zone]
     ecart = 2 * max(surface.taille, surface.pixel)
     for led in np.flatnonzero(valides):
-        vers = positions[led] - points
+        vers = positions[led].astype(np.float32) - points
         d = np.linalg.norm(vers, axis=1)
         vers /= d[:, None]
         cos = np.einsum("ij,ij->i", n, vers)
@@ -97,23 +96,26 @@ def mesurer_pose(surface, normales, k, directe=True):
         tranche = np.clip(np.digitize(angle, ANGLES) - 1, 0, len(ANGLES) - 2)
         image = np.maximum(obj.image(k, int(led))[zone] - noire, 0)
         valeur = image[v[ok], u[ok]] * (facteurs[led](d[ok], vers[ok]) / cos[ok])[:, None]
-        np.add.at(somme, (tranche, ids[ok]), valeur)
-        np.add.at(nombre, (tranche, ids[ok]), 1)
-    return somme, nombre
+        # Une cellule n'a qu'un pixel par photo : aucun couple (angle, cellule) en double.
+        somme[tranche, ids[ok]] += valeur
+        nombre[tranche, ids[ok]] += 1
 
 
 def _lot(jeu, objet, tier, poses):
     surface = cellules.ouvrir(jeu, objet, tier)
     normales = np.load(chemin(jeu, objet, tier).with_name("normales.npy"))
-    resultats = [mesurer_pose(surface, normales, k) for k in poses]
-    return sum(r[0] for r in resultats), sum(r[1] for r in resultats)
+    nombre = np.zeros((len(ANGLES) - 1, len(surface)), np.float32)
+    somme = np.zeros((*nombre.shape, 3), np.float32)
+    for k in poses:
+        mesurer_pose(surface, normales, k, somme, nombre)
+    return somme, nombre
 
 
 def chemin(jeu, objet, tier):
     return cellules.dossier_cache(jeu, objet, tier) / "reflectance.npz"
 
 
-def mesurer(jeu, objet, tier="d8", processus=4):
+def mesurer(jeu, objet, tier="d8", processus=3):
     """Réflectance moyenne (angle, cellule, RVB), NaN sans mesure, et nombre de mesures. Gardée avec le cache des cellules."""
     fichier = chemin(jeu, objet, tier)
     surface = cellules.ouvrir(jeu, objet, tier)
@@ -132,6 +134,26 @@ def mesurer(jeu, objet, tier="d8", processus=4):
         reflectance = (somme / nombre[..., None]).astype(np.float32)
     commun.remplacer(fichier, lambda f: np.savez(f, reflectance=reflectance, nombre=nombre, marque=marque))
     return reflectance, nombre
+
+
+def voisinage(surface, rayon, voisins=40, accord=0.4):
+    """Cellules à moins de `rayon` de chaque cellule et du même côté : indices et masque, une ligne par cellule."""
+    from scipy.spatial import cKDTree
+
+    distance, i = cKDTree(surface.position).query(surface.position, k=voisins, distance_upper_bound=rayon, workers=-1)
+    ok = np.isfinite(distance)
+    i[~ok] = 0
+    return i, ok & (np.einsum("ijk,ik->ij", surface.normale[i], surface.normale) > accord)
+
+
+def lisser(reflectance, nombre, voisins, bas, haut):
+    """Réflectance RVB de chaque cellule entre les angles `bas` et `haut` (degrés), moyenne sur ses voisines, et mesures."""
+    tranches = (ANGLES[:-1] >= bas) & (ANGLES[1:] <= haut)
+    poids = nombre[tranches].sum(0)
+    somme = (np.nan_to_num(reflectance[tranches]) * nombre[tranches][..., None]).sum(0)
+    i, ok = voisins
+    total = (poids[i] * ok).sum(1)
+    return (somme[i] * ok[..., None]).sum(1) / np.maximum(total, 1e-9)[:, None], total
 
 
 def resume(reflectance, nombre, ids):

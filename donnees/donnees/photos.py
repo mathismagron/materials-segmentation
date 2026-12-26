@@ -32,21 +32,31 @@ def _lire(obj, k, zone):
 
 
 def echelle(obj):
-    """Niveau affiché en blanc : médiane, sur six poses, du 99e centile du maximum des lumières dans le masque."""
+    """Niveau affiché en blanc : médiane, sur six poses, du 99e centile du maximum des lumières dans le masque.
+
+    `gain_mediane` : ce qu'il faut ajouter de clarté à la vue sans reflets pour qu'elle se lise comme la vue de toutes les
+    lampes. Sur un objet sombre et brillant, elle serait presque noire.
+    """
     chemin = dossier(obj.jeu, obj.nom, obj.tier) / "echelle.json"
     if chemin.exists():
-        return json.loads(chemin.read_text())
-    niveaux, milieux = [], []
+        contenu = json.loads(chemin.read_text())
+        if "gain_mediane" in contenu:
+            return contenu
+    niveaux, milieux, sans_reflet = [], [], []
     for k in np.unique(np.linspace(0, obj.n_poses - 1, 6).round().astype(int)):
         masque = obj.masque(k)
         zone = cellules.cadre(masque)
-        maximum = _lire(obj, k, zone)[:: max(obj.n_led // 10, 1)].max(0).mean(-1)[masque[zone]]
+        leds = _lire(obj, k, zone)
+        maximum = leds[:: max(obj.n_led // 10, 1)].max(0).mean(-1)[masque[zone]]
+        sans_reflet.append(np.median(np.median(leds, 0).mean(-1)[masque[zone]]))
         niveaux.append(np.percentile(maximum, CENTILE))
         milieux.append(np.median(maximum))
     blanc = max(float(np.median(niveaux)), 1e-9)
     # Réglage de départ de la luminosité : le milieu de l'objet passe à un gris moyen sombre, les reflets saturent.
     luminosite = 0.34 / max((float(np.median(milieux)) / blanc) ** (1 / GAMMA), 1e-3)
-    contenu = {"blanc": blanc, "luminosite": int(np.clip(round(luminosite * 100, -1), 100, 400))}
+    gain = (max(float(np.median(milieux)), 1e-9) / max(float(np.median(sans_reflet)), 1e-9)) ** (1 / GAMMA)
+    contenu = {"blanc": blanc, "luminosite": int(np.clip(round(luminosite * 100, -1), 100, 400)),
+               "gain_mediane": round(float(np.clip(gain, 1, 3)), 2)}
     chemin.write_text(json.dumps(contenu))
     return contenu
 
