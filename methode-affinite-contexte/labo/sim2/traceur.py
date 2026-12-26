@@ -528,8 +528,11 @@ def passer(scene, sc, r, actif, parois=8):
 
 
 @dr.syntax
-def suivre(scene, sc, tab, ray, slot, base_led, rng, acc, touche_objet, n_objet, n_led, prof, avec_sss, avec_verre):
-    """Suit un lot de chemins partis des caméras et ajoute dans `acc` [slot, LED, 3] ce que chaque LED y envoie. `touche_objet` compte les échantillons qui voient l'objet."""
+def suivre(scene, sc, tab, ray, slot, base_led, rng, acc, touche_objet, n_objet, n_led, prof, avec_sss, avec_verre, separe, decal_ind, moitie, alb, strate, tirs):
+    """Suit un lot de chemins partis des caméras et ajoute dans `acc` [slot, LED, 3] ce que chaque LED y envoie. `touche_objet` compte les échantillons qui voient l'objet.
+
+    `separe` : le premier point touché (lumière directe) va au début de `acc`, le reste aux places `decal_ind` et `2 decal_ind`, selon la `moitie` de l'échantillon, et `alb` reçoit
+    l'albédo du premier point. `strate` : au premier point, le lobe et la direction viennent des `tirs`, bien répartis d'un échantillon à l'autre, au lieu du hasard."""
     beta, actif, k_rebond, premier = C3(1), M(True), U(0), M(True)
     min_pdf, n_diff, n_bril = F(dr.inf), U(0), U(0)
     dehors, prim_s, b_s = M(False), U(0), V2(0)   # sortie d'une marche sous la surface : le point est déjà connu
@@ -545,6 +548,10 @@ def suivre(scene, sc, tab, ray, slot, base_led, rng, acc, touche_objet, n_objet,
         q.lambert |= dehors
         q.rho = dr.select(dehors, 1, q.rho)
         dec = decalage_ombre(sc, q, actif)
+        base_acc = slot * n_led
+        if separe:
+            base_acc = base_acc + dr.select(etapes == 1, U(0), decal_ind * (1 + moitie))
+            dr.scatter_add(alb, dr.select(q.metal, q.f0, q.rho), slot, actif & (etapes == 1) & (prim < n_objet))
         j = U(0)
         while dr.hint(actif & (j < n_led), label="led"):
             p = dr.gather(V3, sc["led_p"], base_led + j)
@@ -570,10 +577,13 @@ def suivre(scene, sc, tab, ray, slot, base_led, rng, acc, touche_objet, n_objet,
                 cache = passer(scene, sc, ro, utile)
             else:
                 cache = scene.ray_test(ro, coherent=False, active=utile)
-            dr.scatter_add(acc, dr.select(cache, 0, c), slot * n_led + j, utile)
+            dr.scatter_add(acc, dr.select(cache, 0, c), base_acc + j, utile)
             j += 1
         # Rebond
-        L, pl, diffus, entre, p_entre = rebondir(q, rng.next_float32(), V2(rng.next_float32(), rng.next_float32()))
+        u0, u = rng.next_float32(), V2(rng.next_float32(), rng.next_float32())
+        if strate:
+            u0, u = dr.select(etapes == 1, tirs[0], u0), dr.select(etapes == 1, V2(tirs[1], tirs[2]), u)
+        L, pl, diffus, entre, p_entre = rebondir(q, u0, u)
         f, pdf = eclairer(sc, tab, q, L, pl)
         dehors = M(False)
         o = q.P + q.Ng * ECART
@@ -610,25 +620,34 @@ def r2(k):
     return np.stack([(0.5 + k * 0.7548776662466927) % 1, (0.5 + k * 0.5698402909980532) % 1], 1).astype(np.float32)
 
 
-def tracer(sc, R, C, focale, centre, led_p, led_a, mu, I0, pixels, vue, spp=32, prof=7, graine=0, flou=0.0, voies=24_000_000, bilineaire=False, bloc=1, ecretage=None):
+PAS_SUITE = tuple(int((p**0.5 % 1) * 2**32) | 1 for p in (2, 3, 5, 7, 11, 13, 17))
+
+
+def tracer(sc, R, C, focale, centre, led_p, led_a, mu, I0, pixels, vue, spp=32, prof=7, graine=0, flou=0.0, voies=24_000_000, bilineaire=False, bloc=1, ecretage=None, separer=False, strate=False):
     """Radiance [N, L, 3] de pixels sous chaque LED, et part des échantillons qui voient l'objet [N].
 
     `R`, `C` : caméras [V, 3, 3], [V, 3]. `led_p`, `led_a` : LED dans le repère du monde [V, L, 3]. `pixels` : [N, 2] colonne et ligne (centre du premier pixel en 0), `vue` : [N].
     `bilineaire` : position quelconque, lue comme une interpolation entre quatre pixels, moyennés d'abord par blocs de `bloc` pixels. C'est la lecture des autres vues.
-    `flou` : écart-type en pixels du flou de l'image."""
+    `flou` : écart-type en pixels du flou de l'image.
+    `strate` : lobe, direction du premier rebond et place lue dans le bloc suivent une suite bien répartie, décalée au hasard pour chaque pixel.
+    `separer` : rend (direct, indirect A, indirect B, albédo du premier point [N, 3], vus), les deux indirects venant d'une moitié des échantillons chacun."""
     N, L, dev = len(pixels), led_p.shape[1], "cuda"
     t = lambda x: torch.as_tensor(x, dtype=torch.float32, device=dev)
     buf = {"V": sc.V, "N": sc.N, "f": sc.f, "coins": sc.coins, "e": sc.e, "table": sc.table, "tuiles": sc.tuiles, "led_p": tampon(t(led_p)), "led_a": tampon(t(led_a)),
            "led_i": tampon(torch.stack([t(mu), t(I0)], 1).repeat(led_p.shape[0], 1))}
     buf["ecretage"], buf["flou_brillant"] = dr.opaque(F, ecretage or ECRETAGE), dr.opaque(F, FLOU_BRILLANT)
     cam, cen, pix, vu = tampon(t(R)), tampon(t(C)), tampon(t(pixels)), tampon(vue, U)
-    acc, vus = dr.zeros(F, N * L * 3), dr.zeros(F, N)
+    acc, vus = dr.zeros(F, N * L * 3 * (3 if separer else 1)), dr.zeros(F, N)
+    alb = dr.zeros(F, N * 3 if separer else 3)
     par_lot = max(1, min(spp, voies // max(N, 1)))
     decal = tampon(r2(spp))
     fixe = mi.PCG32(size=N, initstate=dr.opaque(mi.UInt64, graine + 1))  # un décalage par pixel, commun à tous ses échantillons
     g0, g1 = fixe.next_float32(), fixe.next_float32()
     dr.eval(g0, g1)
-    dr.make_opaque(acc, vus)
+    if strate:
+        rot = [fixe.next_uint32() for _ in PAS_SUITE]
+        dr.eval(rot)
+    dr.make_opaque(acc, vus, alb)
     fait = 0
     while fait < spp:
         k = min(par_lot, spp - fait)
@@ -638,13 +657,21 @@ def tracer(sc, R, C, focale, centre, led_p, led_a, mu, I0, pixels, vue, spp=32, 
         j = dr.gather(V2, decal, ech) + V2(dr.gather(F, g0, slot), dr.gather(F, g1, slot))
         j = j - dr.floor(j)
         p = dr.gather(V2, pix, slot)
+        tirs = [F(0)] * len(PAS_SUITE)
+        if strate:
+            tirs = [dr.minimum(F(dr.gather(U, r, slot) + ech * dr.opaque(U, pas)) * 2**-32, 0.99999994) for r, pas in zip(rot, PAS_SUITE)]
         if bilineaire:  # un des quatre pixels, avec la probabilité de son poids, puis un pixel du bloc moyenné
             b = dr.floor(p)
             a = p - b
             h = V2(rng.next_float32(), rng.next_float32())
+            if strate:
+                h = V2(tirs[3], tirs[4])
             p = b + dr.select(h < a, V2(1), V2(0))
             if bloc > 1:
-                p = p + dr.floor(V2(rng.next_float32(), rng.next_float32()) * bloc) - bloc // 2
+                o = V2(rng.next_float32(), rng.next_float32())
+                if strate:
+                    o = V2(tirs[5], tirs[6])
+                p = p + dr.floor(o * bloc) - bloc // 2
         p = p + j - 0.5
         if flou:
             p = p + dr.opaque(F, flou) * V2(mi.warp.square_to_std_normal(mi.Point2f(rng.next_float32(), rng.next_float32())))
@@ -653,24 +680,41 @@ def tracer(sc, R, C, focale, centre, led_p, led_a, mu, I0, pixels, vue, spp=32, 
         m = [dr.gather(V3, cam, 3 * v + r) for r in range(3)]
         d = dr.normalize(V3(dr.dot(m[0], d), dr.dot(m[1], d), dr.dot(m[2], d)))
         ray = mi.Ray3f(mi.Point3f(dr.gather(V3, cen, v)), d)
-        suivre(sc.maillage.scene, buf, Scene.tables, ray, slot, v * dr.opaque(U, L), rng, acc, vus, dr.opaque(U, sc.n_objet), dr.opaque(U, L), dr.opaque(U, prof), sc.sss, sc.verre)
-        dr.eval(acc, vus)
+        suivre(sc.maillage.scene, buf, Scene.tables, ray, slot, v * dr.opaque(U, L), rng, acc, vus, dr.opaque(U, sc.n_objet), dr.opaque(U, L), dr.opaque(U, prof), sc.sss, sc.verre,
+               separer, dr.opaque(U, N * L), ech & 1, alb, strate, tirs[:3])
+        dr.eval(acc, vus, alb)
         fait += k
     dr.sync_thread()
-    return acc.torch().view(N, L, 3) / spp, vus.torch() / spp
+    if not separer:
+        return acc.torch().view(N, L, 3) / spp, vus.torch() / spp
+    x, vu = acc.torch().view(3, N, L, 3), vus.torch()
+    return x[0] / spp, x[1] / ((spp + 1) // 2), x[2] / max(1, spp // 2), alb.torch().view(N, 3) / vu.clamp_min(1)[:, None], vu / spp
 
 
-def tracer_net(sc, spp=32, graine=0, fois=3, **k):
-    """`tracer`, avec `fois` fois plus d'échantillons là où la surface est du métal ou laisse entrer la lumière : leur grain dépasserait celui d'un vrai capteur et trahirait la matière."""
-    y, vu = tracer(sc, spp=spp, graine=graine, **k)
+def tracer_net(sc, spp=32, graine=0, fois=3, adapte=0.0, **k):
+    """`tracer`, avec `fois` fois plus d'échantillons là où la surface est du métal ou laisse entrer la lumière : leur grain dépasserait celui d'un vrai capteur et trahirait la matière.
+
+    `adapte` : à la place de cette règle, la part des points dont les deux moitiés d'échantillons s'accordent le moins reçoit les rayons en plus."""
+    separer = k.get("separer", False)
+    if adapte:
+        D, A, B, alb, vu = tracer(sc, spp=spp, graine=graine, **{**k, "separer": True})
+        note = ((A - B).mean(-1) ** 2).mean(-1).sqrt() / ((D + (A + B) / 2).mean((-1, -2)) + 0.002)
+        i = torch.topk(note * (vu > 0), max(1, int(adapte * len(vu)))).indices
+        z = tracer(sc, spp=(fois - 1) * spp, graine=graine + 7919, **{**k, "separer": True, "pixels": torch.as_tensor(k["pixels"], device="cuda")[i], "vue": torch.as_tensor(k["vue"], device="cuda")[i]})
+        for x, y in zip((D, A, B), z):
+            x[i] = (x[i] + (fois - 1) * y) / fois
+        return (D, A, B, alb, vu) if separer else (D + (A + B) / 2, vu)
+    r = tracer(sc, spp=spp, graine=graine, **k)
+    y, vu = r[0], r[-1]
     if fois <= 1 or not (sc.sss or sc.metal or sc.verre):
-        return y, vu
+        return r
     R, C, (cx, cy) = k["R"], k["C"], k["centre"]
     p, v = k["pixels"], torch.as_tensor(k["vue"], device="cuda")
     d = torch.einsum("nij,nj->ni", R[v], torch.stack([(p[:, 0] - cx) / k["focale"], (p[:, 1] - cy) / k["focale"], torch.ones(len(p), device="cuda")], 1))
     f, _ = sc.maillage_objet.premier(C[v], d / d.norm(dim=1, keepdim=True))
     i = torch.nonzero((f >= 0) & sc.bruyante[sc.matiere[f.clamp_min(0)]])[:, 0]
     if len(i) > 50:
-        z, _ = tracer(sc, spp=(fois - 1) * spp, graine=graine + 7919, **{**k, "pixels": p[i], "vue": v[i]})
-        y[i] = (y[i] + (fois - 1) * z) / fois
-    return y, vu
+        z = tracer(sc, spp=(fois - 1) * spp, graine=graine + 7919, **{**k, "pixels": p[i], "vue": v[i]})
+        for x, ajout in zip(r[:3] if separer else (y,), z):
+            x[i] = (x[i] + (fois - 1) * ajout) / fois
+    return r

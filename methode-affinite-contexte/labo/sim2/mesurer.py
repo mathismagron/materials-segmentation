@@ -13,6 +13,7 @@ import torch
 from affinite_contexte.calibration import echelle_rvb
 from affinite_contexte.descripteurs import Lot
 from affinite_contexte.extraction import CELLULES_MAX, MARGE, SATURATION
+from labo.sim2 import debruit
 from labo.sim2 import traceur as T
 
 DEV = "cuda"
@@ -127,8 +128,11 @@ def couverture(sc, R, C, focale, c, W, H, ech=9):
 
 
 @torch.no_grad()
-def mesurer(sc, reference=0, vues=None, spp=(48, 32), prise=None, brut=False, graine=0):
-    """Rend (Lot sur GPU, étiquette par cellule, face par cellule, renseignements de placement). `spp` : échantillons par pixel de référence, par cellule des autres vues."""
+def mesurer(sc, reference=0, vues=None, spp=(48, 32), prise=None, brut=False, graine=0, remede=""):
+    """Rend (Lot sur GPU, étiquette par cellule, face par cellule, renseignements de placement). `spp` : échantillons par pixel de référence, par cellule des autres vues.
+
+    `remede` : contre le grain, noms joints par `+`. `debruit` filtre la seule lumière indirecte (`debruit.py`), `strate` répartit mieux les tirages, `adapte` donne les rayons en plus
+    aux points les plus incertains au lieu du métal et des translucides."""
     desc, pr = sc.desc, prise or Prise()
     V = len(desc["C"])
     vues = list(vues) if vues is not None else [reference, *(k for k in range(V) if k != reference)]
@@ -189,8 +193,18 @@ def mesurer(sc, reference=0, vues=None, spp=(48, 32), prise=None, brut=False, gr
         I = I.clamp(max=1.0)
         return I, I.amax(-1) < SATURATION
 
-    camera = dict(R=R, C=C, focale=focale, centre=(cx, cy), led_p=Lp, led_a=La, mu=mu, I0=I0, flou=pr.flou)
-    rad, _ = T.tracer_net(sc, pixels=pix, vue=torch.zeros(n_px, dtype=torch.long), spp=spp[0], graine=graine, **camera)
+    noms = set(filter(None, remede.split("+")))
+    assert noms <= {"debruit", "strate", "adapte"}, remede
+    lisser = "debruit" in noms
+    camera = dict(R=R, C=C, focale=focale, centre=(cx, cy), led_p=Lp, led_a=La, mu=mu, I0=I0, flou=pr.flou, strate="strate" in noms, separer=lisser, adapte=0.25 if "adapte" in noms else 0.0)
+    mm_px = float(t[touche].median()) / focale  # taille d'un pixel sur l'objet
+    plate = torch.where(touche[:, None], donne.normales(face.clamp_min(0)), 0.0) if lisser else None  # sans le grain du scan : elle ne sert que de guide au filtre
+    matiere = torch.where(touche, sc.matiere[face.clamp_min(0)], -1) if lisser else None
+    lu = T.tracer_net(sc, pixels=pix, vue=torch.zeros(n_px, dtype=torch.long), spp=spp[0], graine=graine, **camera)
+    rad = lu[0]
+    if lisser:
+        _, A, B, alb, _ = lu
+        rad = rad + debruit.indirect(A[:, None], B[:, None], alb[:, None], py * (x1 - x0) + px, (y1 - y0, x1 - x0), P, plate, matiere, mm_px)[:, 0]
     if pr.voile:
         rad = rad + pr.voile * rad.sum(0) / (W * H) * 4  # la lumière parasite vient d'une zone large autour de l'objet, pas du cadre entier
     mes, sain = capteur(rad, 1.0)
@@ -228,8 +242,17 @@ def mesurer(sc, reference=0, vues=None, spp=(48, 32), prise=None, brut=False, gr
     oka = torch.zeros(len(rep), A, L, dtype=torch.bool, device=DEV)
     if len(ci):
         f, I, sain = uv - uv.floor(), 0.0, True
-        for dx, dy in ((0, 0), (1, 0), (0, 1), (1, 1)):  # les quatre pixels voisins un par un : une mesure est rejetée dès que l'un d'eux sature
-            rad, _ = T.tracer_net(sc, pixels=uv.floor() + uv.new_tensor([dx, dy]), vue=vi, spp=max(1, spp[1] // 4), graine=graine + 1 + dx + 2 * dy, bilineaire=q > 1, bloc=q, **camera)
+        voisins = ((0, 0), (1, 0), (0, 1), (1, 1))  # les quatre pixels voisins un par un : une mesure est rejetée dès que l'un d'eux sature
+        lus = [T.tracer_net(sc, pixels=uv.floor() + uv.new_tensor([dx, dy]), vue=vi, spp=max(1, spp[1] // 4), graine=graine + 1 + dx + 2 * dy, bilineaire=q > 1, bloc=q, **camera) for dx, dy in voisins]
+        if lisser:  # une vue après l'autre, sur la grille des cellules
+            D, A, B, alb = (torch.stack([x[k] for x in lus], 1) for k in range(4))
+            for k in range(1, len(vues)):
+                m_ = torch.nonzero(vi == k)[:, 0]
+                if len(m_):
+                    r_ = rep[ci[m_]]
+                    D[m_] += debruit.indirect(A[m_], B[m_], alb[m_], grille[ci[m_]], (h, w), pc[ci[m_]], plate[r_], matiere[r_], mm_px * q)
+        for j, (dx, dy) in enumerate(voisins):
+            rad = D[:, j] if lisser else lus[j][0]
             if pr.voile:
                 somme = rad.new_zeros(len(vues), L, 3).index_add_(0, vi, rad)
                 rad = rad + (pr.voile * 4 * q * q / (W * H) * somme)[vi]
