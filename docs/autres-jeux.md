@@ -37,7 +37,24 @@ conviennent, pour vérifier qu'une méthode marche sur un autre dispositif.
 **Recommandation :** Buddha puis Minotaur. Ce sont les seuls à remplir toutes les conditions, avec de vraies photos linéaires, une
 lumière à la fois et un maillage aligné. Prendre 30 vues et 30 flashs ferait environ 7 Go pour Minotaur et 15 Go pour Buddha.
 
-## Buddha, téléchargé le 2026-12-26
+### Tous les objets de Bonn, d'après leurs fiches (relevé le 2026-12-26)
+
+| Objet | Matières déclarées par les auteurs | Vraies photos |
+|---|---|---|
+| Minotaur | bronze, peinture verte, marbre | oui, 2,9 Go pour 15 vues et 28 flashs |
+| Buddha | peinture rouge, feuille d'or, bois | oui, 7,4 Go pour 15 vues et 28 flashs |
+| Donkey, Samurai | laiton seul, terre cuite noire seule | oui |
+| Moulage, Moulage2 | cire, peinture, bois laqué, tissu, papier | **non** |
+| Shoe | tissu synthétique, caoutchouc, plastique | **non** |
+| les 9 autres de 2012 | une seule matière, ou des aliments | **non** |
+
+Les objets de 2012 ne sont donnés que par une apparence mesurée puis compressée (BTF), posée sur le maillage. On pourrait en
+calculer des images sous n'importe quelle lampe, mais ce ne seraient pas des photos : elles ne prouveraient rien sur le réel.
+
+Vu sur quatre photos de Minotaur, le maillage étant aligné : le marbre a des veines blanches et noires, donc une seule matière
+en deux couleurs, un bon test de P1. Le vert s'use en dégradé jusqu'au bronze nu, aux cornes, aux oreilles et au museau.
+
+## Buddha, choisi le 2026-12-26
 
 ```
 uv run python -m donnees.bonn2011 Buddha --plan
