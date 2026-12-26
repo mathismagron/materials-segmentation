@@ -65,7 +65,7 @@ notation.noter("martine", "moka_pot", "d8", {pose: carte_predite, ...})
 ```
 
 Rend, pour la lecture principale et pour chaque variante, l'ARI, le mIoU symétrique, le nombre de groupes, le F-score des
-frontières et la part de l'objet notée, puis les paires. Pour les paires, le score est la moyenne de deux taux, paires à
+frontières et la part de l'objet notée, puis les paires. Les étiquettes prédites partent de 1, sur tout l'objet. Pour les paires, le score est la moyenne de deux taux, paires à
 réunir et paires à séparer : une sortie constante obtient 0,5. Une paire se juge dans chaque pose qui montre ses deux points,
 ou une seule fois avec `coherentes=True` si les étiquettes prédites sont les mêmes d'une pose à l'autre.
 
@@ -82,10 +82,11 @@ La page s'ouvre dans le navigateur, avec trois onglets. L'aide (`?`) redonne tou
 1. **Doutes.** Une question à la fois, sur la bonne photo, avec la raison du doute. Un chiffre répond, `0` laisse incertain,
    `Entrée` suit la proposition. La question suivante vient toute seule.
 2. **Paires.** Les points A et B sur les photos, et leur couleur sous chaque lampe. `1` pareil, `2` pareil mais finition
-   différente, `3` différent, `4` je ne sais pas, avec `Maj` si on n'est pas très sûr. L'avis de la proposition ne s'affiche
-   qu'après la réponse, pour ne pas l'influencer.
+   différente, `3` différent, `4` je ne sais pas, et `D` avant de répondre si on n'est pas très sûr. L'avis de la proposition
+   ne s'affiche qu'après la réponse, pour ne pas l'influencer. Un avis différent reste marqué en orange.
 3. **Peindre.** On choisit une zone et on peint sur la photo. Le trait se pose sur la surface 3D : il se voit aussitôt dans
-   toutes les poses. La gomme remet la proposition. On peut créer une zone sûre ou incertaine.
+   toutes les poses. La gomme remet la proposition. On peut créer une zone, changer la matière d'une zone entière ou la rendre
+   incertaine.
 
 - La proposition n'est jamais modifiée. Chaque geste s'ajoute à `annotation/<proposition>_relu_<relecteur>/journal.jsonl`,
   avec son auteur et sa date, et il est sur le disque avant que la page ne dise « Enregistré ». La même commande reprend là
@@ -94,6 +95,10 @@ La page s'ouvre dans le navigateur, avec trois onglets. L'aide (`?`) redonne tou
   par paire, `modifiees_faces.npy` pour les faces repeintes). Rien n'est publié.
 - La vérité ne change qu'ensuite, par `python -m donnees finaliser <objet> <proposition>_relu_<relecteur>`. Cette commande
   refuse une proposition que personne n'a validée.
+- Un seul atelier peut écrire dans une relecture. Le lancer deux fois rouvre le premier.
+- Les gestes désignent les zones et les paires par leur numéro. Une proposition refaite sous le même nom est donc refusée si une
+  relecture a commencé : lui donner un autre nom.
+- Le journal porte le nom du relecteur, ses horaires et ses commentaires. Il reste local et n'entre jamais dans l'archive publiée.
 - Première ouverture d'un objet : une à deux minutes de préparation, gardées sous `MATERIALS_SEG_DATA/.donnees/cache/`.
   La découpe de la surface ne dépend que du maillage : une relecture commencée en d8 se reprend en d4.
 
@@ -115,10 +120,14 @@ caméras. Puis `python -m donnees relire <objet> --jeu <jeu>`.
 
 ### `moka_pot`, proposition du 2026-12-26
 
-Dossier `annotation/claude/`, refait par `python -m donnees.proposition_moka_pot`. 18 zones : 9 sûres (aluminium,
-plastique noir, laiton) et 9 incertaines, qui font 6 % de la surface du scan. 34 paires. **À relire, la vérité publiée n'a pas
-changé.** Deux annotateurs indépendants (des agents) s'accordent entre eux sur 99,7 % de la surface que chacun juge sûre, et sur
-99,8 % et 99,7 % avec la proposition. Détail, mesures et questions dans sa `fiche.md`.
+Dossier `annotation/claude/`, refait par `python -m donnees.proposition_moka_pot`. 19 zones : 10 sûres (aluminium,
+plastique noir, laiton) et 9 incertaines, qui font 5 % de la surface du scan. 34 paires. **À relire, la vérité publiée n'a pas
+changé.** Deux annotateurs indépendants (des agents) s'accordent entre eux sur 99,7 % de la surface que chacun juge sûre. Un
+troisième a cherché les erreurs, et ses vingt constats ont été corrigés. Détail, mesures et questions dans sa `fiche.md`.
+
+Essai des outils de bout en bout le 2026-12-26, sur cet objet, dans une copie à part : relecture dans Firefox (réponses, paires,
+peinture, coupure du serveur, reprise, validation), `finaliser` en d8 (1 min 34 s), puis `notation.noter` sur six poses. Une
+sortie constante obtient 0 d'ARI et 0,5 aux paires.
 
 ## But
 

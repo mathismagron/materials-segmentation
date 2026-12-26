@@ -164,7 +164,7 @@ async function changerMode(mode) {
   for (const m of ["doutes", "paires", "peindre"]) { $("m-" + m).classList.toggle("actif", m === mode); $("panneau-" + m).style.display = m === mode ? "" : "none"; }
   $("bulle").style.display = $("toast").style.display = "none"; choisirOutil(mode === "peindre" ? "pinceau" : "main");
   if (mode === "doutes") return montrerDoute(R.q);
-  if (mode === "paires") return montrerPaire(0);
+  if (mode === "paires") { S.vue = "maximum"; boutonsImage(); return montrerPaire(0); }
   dessinerMateriaux(); if (S.info) { rendre(); film(); } else await allerA(S.poses[S.index]);
 }
 
@@ -417,9 +417,13 @@ async function demarrerRelecture() {
   toile.addEventListener("mousemove", ev => { if (R.mode === "paires" || !S.etiquettes) return; const [x, y] = point(ev).map(Math.floor), e = x >= 0 && y >= 0 && x < S.w && y < S.h ? S.etiquettes[y * S.w + x] : 0, z = R.zones.get(e), b = $("bulle"); $("message").textContent = e === 255 ? "trou du scan : pixel hors de la note" : "";
     if (!z || S.trace || glisse || (z.statut === "sur" && R.mode === "peindre" && S.outil !== "main")) { b.style.display = "none"; return; }
     b.textContent = `${titre(z)} : ${z.statut === "incertain" ? "incertain. " + (z.raison || "") : lisible(z.matiere) + (z.finition ? ", finition " + lisible(z.finition) : "")}`; const r = toile.getBoundingClientRect(); b.style.display = "block"; b.style.left = Math.min(ev.clientX - r.left + 16, r.width - 330) + "px"; b.style.top = Math.min(ev.clientY - r.top + 18, r.height - 90) + "px"; });
-  toile.addEventListener("mouseleave", () => $("bulle").style.display = "none"); window.addEventListener("resize", ev => {  // garde le zoom et le point du milieu, au lieu de tout recadrer
-    ev.stopImmediatePropagation(); const r = toile.getBoundingClientRect(); if (R.taille && S.info) { S.dx += (r.width - R.taille[0]) / 2; S.dy += (r.height - R.taille[1]) / 2; transformer(); } R.taille = [r.width, r.height]; if (R.mode === "paires") dessinerPaire(); }, true); { const r = toile.getBoundingClientRect(); R.taille = [r.width, r.height]; }
+  toile.addEventListener("mouseleave", () => $("bulle").style.display = "none"); redimensionner();
   const q = s.questions.findIndex(z => !douteFait(z)), p = s.paires.findIndex(x => !paireFaite(x)); R.q = Math.max(q, 0); R.p = Math.max(p, 0);
   await changerMode(q >= 0 || p < 0 ? (s.questions.length ? "doutes" : "peindre") : "paires"); if (!s.etat.gestes) basculerAide(); else toast(`Reprise : ${s.etat.gestes} gestes déjà enregistrés.`, 4000);
 }
+redimensionner = function () {  // garde le zoom et le point du milieu, au lieu de tout recadrer
+  const r = toile.getBoundingClientRect();
+  if (R.taille && S.info) { S.dx += (r.width - R.taille[0]) / 2; S.dy += (r.height - R.taille[1]) / 2; transformer(); }
+  R.taille = [r.width, r.height]; if (R.mode === "paires") dessinerPaire();
+};
 const transformerAtelier = transformer; transformer = function () { transformerAtelier(); scene.classList.toggle("pixels", S.zoom > 5); };
