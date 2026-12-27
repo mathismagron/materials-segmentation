@@ -2589,9 +2589,9 @@ Branche `exp/E085-reel-et-surface`, partie de `exp/E076-simulateur`. Vérités d
 
 - **Jugement** : couverture **manquée** (sphère mate dégradée de 5 %), et `moka_pot` juste au seuil, à 9,2 % sans les sphères dans la normalisation. C'est aussi le seuil 4 d'E085. Débit **manqué** (1 045 à 1 650 scènes par heure à la mesure du chantier, voir E092 pour la suite). Place tenue (16,9 Mo par scène, 169 Go pour 10 000). Ancienne loi identique octet par octet (600 graines, puis 120).
 - **Ce qu'on ne sait pas** : sur 50 scènes jumelles, ni les états ni les métaux corrigés ne rapprochent du réel de façon mesurable (variantes à 3 % au plus, dans les deux sens).
-- **Production en cours au 2026-12-27** : 10 000 scènes, graines 10000 à 19999, 3 lectures par scène d'après la session qui pilote la nuit. La fiche du chantier prévoyait `--refs 4`, et ses mesures de débit et de place valent pour 4 lectures.
+- **Production finie le 2026-12-27 à 05:25** : 9 973 scènes et 29 844 lectures (graines 10000 à 19999, 3 lectures par scène, `--refs 3`), 14 échecs de mémoire et 13 scènes sans lecture utilisable. La fiche du chantier prévoyait 4 lectures : ramené à 3 pour garder du temps d'entraînement.
 - **Réserves** : modèles en petites pièces écartées qui restent minuscules dans le cadre, peintures en rayures peu crédibles, parts de couleur et de matière vérifiées sur des emplacements factices seulement, un producteur prend jusqu'à 19 Go de carte.
-- **Commandes** : `python -m labo.sim2.pieces choisir` puis `copier`, `python -m labo.sim2.banque`, puis `python -m labo.sim2.produire ~/s/usine/v2 --graines 10000-19999 --part_tour 0.5 --refs 4 --coeurs 13 --tasser` (commande prévue). Commits `c6048a0`, `7865f59`, `dd3c011`, `b8844b6`.
+- **Commandes** : `python -m labo.sim2.pieces choisir` puis `copier`, `python -m labo.sim2.banque`, puis `python -m labo.sim2.produire ~/s/usine/v2 --graines 10000-19999 --part_tour 0.5 --refs 3 --coeurs 13 --tasser` (commande prévue). Commits `c6048a0`, `7865f59`, `dd3c011`, `b8844b6`.
 
 ### E091. Une seule carte 3D : neuf façons de réunir les vues, 24 photos par lecture, niveau choisi sur l'objet
 
