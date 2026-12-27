@@ -167,7 +167,7 @@ def principal(a):
     part = PART_TORCH
     if a.carte:  # la carte est partagée : moins de tuiles gardées, des paquets de rayons plus petits
         part = a.carte * 2**30 / torch.cuda.get_device_properties(0).total_memory
-        T.Scene.gpu = T.SurGPU(1.5e9)
+        T.Scene.gpu = T.SurGPU(a.carte * 2**30 / 8)
         T.tracer = functools.partial(T.tracer, voies=a.voies)
     aval, en_vol = Aval(ecrivains, part), []
 
@@ -216,6 +216,9 @@ def principal(a):
                             taches[-2].result()
                         taches.append(aval(r, desc, ref, a.sortie, f"{n:05d}_{ref}", a.tasser, bons < a.brut))
                         del r
+                        if a.carte:  # une lecture à la fois : le pic de mémoire est divisé par deux
+                            taches[-1].result()
+                            torch.cuda.empty_cache()
                     del sc
                     erreur = None
                     break
@@ -228,9 +231,11 @@ def principal(a):
                     torch.cuda.empty_cache()
                     T.dr.flush_malloc_cache()
                     pleine = "out of memory" in erreur[1].lower()
+                    if a.carte:
+                        print("reprise", n, essai, *erreur, flush=True)
                     if essai and not pleine:  # une autre erreur de la carte est parfois passagère : une seule reprise
                         break
-                    time.sleep(30 * (essai + 1) if pleine else 2)
+                    time.sleep(30 * (essai + 1) if pleine and not a.carte else 2)  # carte plafonnée : la scène est trop grosse, attendre n'y change rien
             if erreur:
                 print("ECHEC gpu", n, *erreur, flush=True)
                 j.write(json.dumps({"n": n, "echec": erreur[0]}) + "\n")
