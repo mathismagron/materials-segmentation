@@ -141,12 +141,14 @@ def couleur_naturelle(alea):
 class Traces:
     """Scènes tracées, lues d'avance par quelques fils. Relit le dossier de temps en temps : de nouvelles scènes arrivent pendant le calcul."""
 
-    def __init__(self, dossiers, alea, plan, max_scenes=0, avance=24, poids=None, p_liee=0.0):
-        self.p_liee, self.metaux = p_liee, {}
-        for d in dossiers if p_liee else ():  # `recettes.jsonl`, dans le dossier des rasters ou au-dessus : quelles étiquettes sont des métaux
+    def __init__(self, dossiers, alea, plan, max_scenes=0, avance=24, poids=None, p_liee=0.0, sans_proches=False):
+        self.p_liee, self.metaux, self.proches, self.compte = p_liee, {}, {}, None
+        for d in dossiers if p_liee or sans_proches else ():  # `recettes.jsonl`, dans le dossier des rasters ou au-dessus : quelles étiquettes sont des métaux
             f = next(x for x in (Path(d) / "recettes.jsonl", Path(d).parent / "recettes.jsonl") if x.exists())
             for r in map(json.loads, open(f, encoding="utf-8")):
                 self.metaux[(Path(d).name, r["n"])] = {k for k, m in enumerate(r["mats"]) if m["substance"] in ("metal", "trou")}
+                if sans_proches and r.get("proches"):  # paires de matières que seule la loi v3 permet : le bras témoin ne les compte pas (E100)
+                    self.proches[(Path(d).name, r["n"])] = r["proches"]
         self.dossiers, self.alea, self.plan, self.max, self.poids = [Path(d) for d in dossiers], alea, plan, max_scenes, poids
         self.ex, self.attente, self.avance, self.vu = ThreadPoolExecutor(6), [], avance, 0.0
         self.relire()
@@ -181,8 +183,14 @@ class Traces:
         genre, choix, futur = self.attente.pop(0)
         ds = futur.result()
         cs = cadres_de(ds, dev)
+        cle, self.compte = (choix[0].parent.name, int(choix[0].stem.split("_")[0])), None
         if self.p_liee and self.alea.random() < self.p_liee:
-            cs = lier_couleur(cs, self.metaux[(choix[0].parent.name, int(choix[0].stem.split("_")[0]))], self.alea)
+            cs = lier_couleur(cs, self.metaux[cle], self.alea)
+        if cle in self.proches:
+            n = 1 + max(max(int(c.e.max()) for c in cs), max(map(max, self.proches[cle])))
+            self.compte = torch.ones(n, n, device=dev)
+            for i, j in self.proches[cle]:
+                self.compte[i, j] = self.compte[j, i] = 0
         if genre == "seul":  # une fois sur quatre, une tuile seule ou un objet lu à pleine grille s'il est petit
             c = cs[0]
             return [tuile(c, self.alea) if bloc(c) > 1 and self.alea.random() < 0.25 else entier(c, self.alea)]
@@ -346,7 +354,7 @@ def entrainer(a):
     noter(options={k: str(v) for k, v in vars(a).items()})
     sources, parts = [], []
     if a.part_trace > 0:
-        sources.append(Traces(a.traces, alea, [float(x) for x in a.plan.split(",")], a.max_scenes, poids=a.poids_traces, p_liee=a.p_liee)), parts.append(a.part_trace)
+        sources.append(Traces(a.traces, alea, [float(x) for x in a.plan.split(",")], a.max_scenes, poids=a.poids_traces, p_liee=a.p_liee, sans_proches=a.sans_proches)), parts.append(a.part_trace)
         noter(scenes_tracees=len(sources[0].scenes))
     if a.part_trace < 1:
         sources.append(Simulees(alea, dev, a.banque, a.part_banque, a.reserve, a.graine, a.photo, a.p_recolore, a.part_fine))
@@ -383,10 +391,11 @@ def entrainer(a):
     manques, reseau.sobre = 0, a.sobre
 
     def preparer():
-        cadres, scene, lus, s = [], [], [], 0  # `scene` : ce que la perte compare. `lus` : ce que les couches globales réunissent
+        cadres, scene, lus, comptes, s = [], [], [], [], 0  # `scene` : ce que la perte compare. `lus` : ce que les couches globales réunissent
         while len(cadres) < a.lot:
             try:
-                cs = melanger_scene(alea.choices(sources, parts)[0].tirer(dev), alea, dev, g, a.teinte, a.blanc)
+                source = alea.choices(sources, parts)[0]
+                cs = melanger_scene(source.tirer(dev), alea, dev, g, a.teinte, a.blanc)
                 if alea.random() < a.p_aveugle:
                     cs = [aveugler(c) for c in cs]
                 if plus and alea.random() < a.p_sans_plus:  # leur apport se mesure à la lecture, à réseau égal (`gpu --sans_plus`)
@@ -397,10 +406,11 @@ def entrainer(a):
             if all(int((c.e >= 0).sum()) > 100 for c in cs):
                 cadres += cs
                 scene += [s] * len(cs)
+                comptes.append(getattr(source, "compte", None))
                 a_part = len(cs) > 1 and alea.random() < a.p_separe
                 lus += lectures(lus, len(cs), a_part)
                 s += 1
-        return cadres, scene, lus
+        return cadres, scene, lus, comptes
 
     avance_lot = Avance(preparer, dev)
     while True:
@@ -410,11 +420,11 @@ def entrainer(a):
         taux = a.lr * min(1.0, pas / a.chauffe) * (0.02 + 0.98 * 0.5 * (1 + math.cos(math.pi * avance)))
         for x in opt.param_groups:
             x["lr"] = taux * x["mult"]
-        cadres, scene, lus = avance_lot.prendre()
+        cadres, scene, lus, comptes = avance_lot.prendre()
         try:
             with torch.autocast(dev, dtype=torch.bfloat16, enabled=dev == "cuda"):
                 sorties = reseau(cadres, lus)
-            p = perte_cadres((*sorties[:5], torch.as_tensor(scene, device=dev)), reseau, g, regions=a.regions)
+            p = perte_cadres((*sorties[:5], torch.as_tensor(scene, device=dev)), reseau, g, regions=a.regions, comptes=comptes)
             if a.physique:
                 p2, ecart = perte_physique(reseau)
                 suivi.append(torch.stack([p.detach(), ecart if ecart is not None else p.new_tensor(torch.nan)]))
@@ -491,6 +501,7 @@ def options():
     p.add_argument("--instantanes", type=lambda x: [int(y) for y in x.split(",")], default=[])
     p.add_argument("--photo", type=float, default=0.7)
     p.add_argument("--p_liee", type=float, default=0.0, help="part des scènes tracées recoloriées pour que la couleur suive la matière (E097)")
+    p.add_argument("--sans_proches", action="store_true", help="la perte ignore les paires de matières que seule la loi v3 permet : le témoin d'E100, sur les mêmes images")
     p.add_argument("--p_recolore", type=float, default=0.25)
     p.add_argument("--eval_toutes", type=float, default=5.0)
     p.add_argument("--plus", nargs="*", help="lit les mesures de `mesures2` dans les fichiers de scènes. Sans noms : celles retenues par le tri")

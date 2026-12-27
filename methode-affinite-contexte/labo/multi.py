@@ -386,14 +386,18 @@ def _tirer(e, n, g):
     return torch.cat(s)
 
 
-def perte_cadres(sortie, reseau, g, m_max=1500, regions=0.5):
-    """Entropie sur les paires de cellules d'une même scène, cadres mélangés, puis sur les jetons. Les régions se comparent dans chaque cadre."""
+def perte_cadres(sortie, reseau, g, m_max=1500, regions=0.5, comptes=None):
+    """Entropie sur les paires de cellules d'une même scène, cadres mélangés, puis sur les jetons. Les régions se comparent dans chaque cadre.
+
+    `comptes` : par scène, rien ou une matrice [n, n] entre étiquettes, 0 pour une paire de matières que la perte ignore."""
     z, zj, garde, ordre, cartes, scene = sortie
     S = int(scene.max()) + 1
     total = z.new_zeros((), dtype=torch.float32)
     h, l = cartes[0].shape[0] // 4, cartes[0].shape[1] // 4
     for s in range(S):
         ici = torch.nonzero(scene == s)[:, 0].tolist()
+        compte = comptes[s] if comptes else None
+        poids = lambda e: 1.0 if compte is None else compte[e][:, e]
         zs, es, js, ej = [], [], [], []
         for b in ici:
             e = cartes[b]
@@ -409,13 +413,13 @@ def perte_cadres(sortie, reseau, g, m_max=1500, regions=0.5):
             if regions:
                 j = torch.nonzero(e.flatten() >= 0)[:, 0]
                 pos = torch.stack([j // e.shape[1], j % e.shape[1]], 1).float()
-                total = total + regions / len(ici) * _perte_regions(zc[:, j].T, e.flatten()[j], pos, reseau.biais, g)
+                total = total + regions / len(ici) * _perte_regions(zc[:, j].T, e.flatten()[j], pos, reseau.biais, g, compte=compte)
         if not zs:
             continue
-        total = total + _entropie(log_cotes(torch.cat(zs), torch.cat(zs), reseau.biais), torch.cat(es), 1.0)
+        total = total + _entropie(log_cotes(torch.cat(zs), torch.cat(zs), reseau.biais), torch.cat(es), poids(torch.cat(es)))
         zt, et = torch.cat(js), torch.cat(ej)
         if len(zt) > 2500:
             k = torch.randperm(len(zt), generator=g, device=zt.device)[:2500]
             zt, et = zt[k], et[k]
-        total = total + 0.3 * _entropie(log_cotes(zt, zt, reseau.biais_jeton), et, 1.0)
+        total = total + 0.3 * _entropie(log_cotes(zt, zt, reseau.biais_jeton), et, poids(et))
     return total / S

@@ -269,11 +269,11 @@ def _perte_paires(z, e, biais):
     return _entropie(log_cotes(z, z, biais), e, 1.0)
 
 
-def _perte_regions(z, e, pos, biais, g, germes=24, tirages=48):
+def _perte_regions(z, e, pos, biais, g, germes=24, tirages=48, compte=None):
     """La même entropie, sur la log-cote moyenne entre morceaux purs de surface.
 
     C'est la quantité que la partition compare à zéro pour réunir deux groupes : une petite erreur partagée par toute
-    une région y pèse autant qu'une grosse erreur isolée dans la perte par paires.
+    une région y pèse autant qu'une grosse erreur isolée dans la perte par paires. `compte` : voir `labo.multi.perte_cadres`.
     """
     s = torch.multinomial(1 / torch.bincount(e).float()[e], germes, replacement=True, generator=g)
     d = torch.cdist(pos[s], pos).masked_fill(e[s][:, None] != e[None], math.inf)
@@ -281,7 +281,8 @@ def _perte_regions(z, e, pos, biais, g, germes=24, tirages=48):
     proche[torch.arange(germes, device=e.device), s] = True
     j = torch.multinomial(proche.float(), tirages, replacement=True, generator=g).flatten()
     paires = log_cotes(z[j], z[j], biais).clamp(-8, 8).view(germes, tirages, germes, tirages)
-    return _entropie(paires.mean((1, 3)), e[s], 1 - torch.eye(germes, device=e.device))
+    w = 1 - torch.eye(germes, device=e.device)
+    return _entropie(paires.mean((1, 3)), e[s], w if compte is None else w * compte[e[s]][:, e[s]])
 
 
 def _perte_partition(z, e, pos, biais, g, germes=64, tirages=20, marge=0.5):

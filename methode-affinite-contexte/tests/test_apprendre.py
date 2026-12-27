@@ -50,3 +50,23 @@ def test_les_scenes_qui_arrivent_sont_lues(tmp_path):
     t.max, t.vu = 1, 0.0
     t.relire()
     assert len(t.scenes) == 1
+
+
+def test_la_perte_ignore_les_paires_masquees():
+    """Écarter ou réunir les deux matières d'une paire ignorée ne change pas la perte. Sans le masque, si."""
+    e = torch.zeros(32, 32, dtype=torch.long)
+    e[:, 10:20], e[:, 20:] = 1, 2
+    net = ReseauCadres(c1=16, c2=24, d=48, couches=2, tetes=4, dim_z=2, c_relief=8, globales=0)
+    compte = torch.ones(3, 3)
+    compte[0, 1] = compte[1, 0] = 0
+
+    def perte(x1, comptes):  # la matière 0 en (0, 0), la 1 en (x1, 0), la 2 à égale distance des deux
+        lieu = torch.tensor([[0.0, 0.0], [x1, 0.0], [x1 / 2, (9 - x1 ** 2 / 4) ** 0.5]])
+        z = lieu[e].permute(2, 0, 1)[None]
+        jetons = lieu[e[::4, ::4]].reshape(1, 64, 2)
+        sortie = (z, jetons, [torch.ones(64, dtype=torch.bool)], [torch.arange(64)], [e], torch.tensor([0]))
+        return float(perte_cadres(sortie, net, torch.Generator().manual_seed(0), m_max=300, regions=0.5, comptes=comptes))
+
+    assert abs(perte(0.0, [compte]) - perte(2.0, [compte])) < 1e-3
+    assert perte(0.0, None) - perte(2.0, None) > 0.05
+    assert perte(1.0, [None]) == perte(1.0, None)
