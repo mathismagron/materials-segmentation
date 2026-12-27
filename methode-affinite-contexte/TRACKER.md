@@ -2835,6 +2835,16 @@ moins sans perdre plus de 0,03 sur `moka_pot` et `buddha`, `sneakers` à 0,45 au
   1. *Le banc prédit-il les vraies photos ?* N, t13, P2, P1 et N2 sur les tissus mesurés pairs. Leurs notes sur `sneakers` sont publiées depuis hier (0,43, 0,41, 0,30, 0,28, 0,17). Le banc n'est utilisable pour juger un entraînement que si N et t13 y passent devant P1 et P2.
   2. *L'information est-elle dans nos mesures ?* Le classifieur de paires d'E096, appris sur des tissus mesurés impairs et lu sur les pairs, scène par scène. Sous 0,70 d'aire, changer les scènes a peu de chances de suffire, et il faut une autre entrée. Le même classifieur appris sur des tissus simulés dit ce que vaut notre simulation.
 - **Plan d'entraînement corrigé** : au bras M, des scènes `v3+tissus`, et au témoin `v3+tissus_simules`, mêmes graines, mêmes formes. La loi `v3+mesurees` ne met côte à côte deux tissus mesurés que dans environ 60 scènes sur 2 500.
+- **Lecture complète, 2026-12-27 à 22:35 UTC**, 401 scènes de contrôle à plusieurs matières, mêmes formes et mêmes découpes, décalages 0 et 0,5 :
+
+  | | tissus simulés | tissus mesurés |
+  |---|---|---|
+  | P1 | 0,586 et 0,576 | **0,321 et 0,293** |
+  | t13 | (en cours) | 0,363 et 0,328 |
+
+  P1 perd **0,28** au décalage 0,5 (erreur type 0,02 par lot), pour 0,15 demandés. **L'explication tient : nos réseaux n'ont jamais appris à quoi ressemble un vrai tissu.** Et sur les vrais tissus, t13 passe devant P1, comme sur `sneakers`.
+- **L'information est-elle dans nos mesures ? Oui.** Le classifieur de paires appris sur des tissus mesurés impairs donne une aire de **0,837** par scène sur les tissus pairs, jamais vus (602 lectures, erreur type 0,005), au-dessus du seuil de 0,70.
+- **Décision, 2026-12-27 à 22:45 UTC** : entraîner. Bras M : `v3+tissus` (graines 36000 à 37999) et un lot général `v3+mesurees` (31000 à 34499). Témoin T : le même lot général et `v3+tissus_simules`, mêmes graines. Départ t13, recette de P1, donc aucun modèle proche d'un objet annoté. **Critère** : M dépasse T d'au moins 0,10 sur les tissus mesurés pairs, et ne perd pas plus de 0,03 sur `moka_pot` et `buddha`. Une seconde graine de M si c'est le cas.
 
 ### E100. La règle qui interdisait les matières proches
 
@@ -2946,6 +2956,16 @@ Essai conçu par Mathis sur `claude/cool-sagan-9xgnl6`, où il porte le numéro 
 - **Essai** : une sonde linéaire (`labo.reel.sonde`) apprend à séparer deux matières sur une moitié du vrai objet et se lit sur l'autre, d'après nos mesures seules (sans couleur, forme ni position), la texture seule, le vecteur du réseau P1, celui de la tête visuelle et DINOv3 gelé. Témoin : la même sonde sur deux moitiés d'une seule matière.
 - **Lecture prévue, écrite le 2026-12-27 à 22:30 UTC** : si nos mesures donnent au moins 0,95 entre marbre et patine et que P1 donne nettement moins (0,05 d'écart), l'information est là et c'est l'apprentissage qui la perd. Il faut alors corriger les scènes. Si nos mesures donnent moins de 0,85 et DINOv3 plus de 0,95, il faut une autre entrée. Même lecture pour les couples de tissus de `Shoe`. Un écart ne compte que s'il dépasse le témoin d'au moins 0,10.
 - **Budget** : quelques minutes de processeur. Diagnostic seulement, la vérité de l'objet sert à la sonde.
+- **Lecture, 2026-12-27 à 22:31 UTC** (huit poses par objet, sonde puis témoin entre parenthèses) :
+
+  | Couple | nos mesures | vecteur de P1 | tête 1 | DINOv3 gelé |
+  |---|---|---|---|---|
+  | marbre et patine (`minotaur`) | 0,988 (0,95) | 1,000 (0,95) | 1,000 (0,98) | 1,000 (1,00) |
+  | lacets et doublure (`Shoe`) | 0,996 (0,80) | 1,000 (0,83) | 1,000 (0,80) | 1,000 (0,98) |
+  | paillettes et doublure (`Shoe`) | 0,987 (0,70) | 1,000 (0,84) | 0,995 (0,79) | 1,000 (0,88) |
+  | maille et lacets (`Shoe`) | 0,998 (0,92) | 1,000 (0,89) | 1,000 (0,92) | 1,000 (0,99) |
+
+- **Conclusion** : pour les tissus, l'information est dans nos mesures et même dans le vecteur du réseau. P1 **voit** la différence et la juge sans importance. C'est donc bien ce qu'on lui a appris à appeler « même matière » qui est en cause. Pour `minotaur`, la sonde ne tranche pas : elle sépare presque aussi bien deux moitiés du même marbre (témoin 0,95), donc l'écart exigé de 0,10 manque.
 
 ## Pièges relevés
 
