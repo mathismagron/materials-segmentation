@@ -6,7 +6,7 @@ python -m labo.tete_visuelle donnees <dossier> --images 8000 --validation 400 [-
     Étiquettes DMS (CC BY-NC 4.0, 660 Mo) et photos Open Images (CC BY 2.0) à la taille des étiquettes. Reprenable.
 python -m labo.tete_visuelle apprendre <dossier> <sortie.pt> --modele dinov3 --passes 3 --lot 8 --cote 768 --graine 1
     Entraînement en ligne, aucun descripteur sur disque. Journal dans <sortie>.json.
-    --plus <dossier> --part 0.5 : part d'images prises dans un dossier de `labo.photos_simulees` (E104).
+    --plus <dossier> [...] --part 0.5 [...] : part d'images prises dans chaque dossier de `labo.photos_simulees` (E104) ou de `labo.dumas` (E107).
 python -m labo.tete_visuelle decrire <photos> <sortie> --tete <tete.pt> --image moyenne|base [--cote 1024]
     Comme `labo.visuel decrire` : un `<raster>.npz` avec `tete` [Nc, 32] et `biais`. Se note par `labo.visuel auc`.
 """
@@ -334,7 +334,7 @@ class Photos(torch.utils.data.Dataset):
         dossier = Path(entree.get("dossier", self.dossier))
         rgb = np.asarray(Image.open(dossier / "photos" / f"{entree['id']}.jpg").convert("RGB"))
         carte = np.asarray(Image.open(dossier / "morceaux" / f"{entree['id']}.png"))
-        toile, numeros = varier(rgb, carte, self.cote, rng, objet="dossier" in entree, **self.variantes)
+        toile, numeros = varier(rgb, carte, self.cote, rng, objet=entree.get("objet", "dossier" in entree), **self.variantes)
         e = jetons(numeros, self.pas)
         pris = echantillon(e, rng, self.n)
         ou, m, c = np.full(self.n, -1), np.zeros(self.n, np.int64), np.zeros(self.n, np.int64)
@@ -405,18 +405,22 @@ def valider(tete, lot, dev):
     return {nom: float(np.mean(v)) if v else None for nom, v in (("perte", pertes), ("exactitude", exactes), ("aire", aires))}
 
 
-def entrainer(dossier, sortie, modele, nom_modele, passes=3, lot=8, cote=768, graine=1, dev="cuda", ouvriers=14, taux=1e-3, tous_les=100, plus=None, part=0.5, pres=0):
+def entrainer(dossier, sortie, modele, nom_modele, passes=3, lot=8, cote=768, graine=1, dev="cuda", ouvriers=14, taux=1e-3, tous_les=100, plus=(), part=(), pres=0):
     torch.manual_seed(graine)
     liste = json.loads((dossier / "liste.json").read_text())
     cote = cote // modele.pas * modele.pas
     rng = np.random.default_rng(graine)
     ordre = [(liste["train"][i], (graine, p, int(i))) for p in range(passes) for i in rng.permutation(len(liste["train"]))]
-    if plus:  # à durée égale : une part des photos est remplacée par des objets simulés, un sur dix n'ayant qu'une matière
-        simulees = json.loads((plus / "liste.json").read_text())
-        groupes = [[x for x in simulees if (x["matieres"] >= 2) == g] for g in (True, False)]
-        for i in np.flatnonzero(rng.random(len(ordre)) < part):
+    # à durée égale : une part des photos est remplacée par des images d'autres jeux, une sur dix n'ayant qu'une matière
+    assert len(plus) == len(part) and sum(part) <= 1
+    tirage, bas = rng.random(len(ordre)), 0.0
+    for k, (dossier_plus, q) in enumerate(zip(plus, part)):
+        autres = json.loads((dossier_plus / "liste.json").read_text())
+        groupes = [[x for x in autres if (x["matieres"] >= 2) == g] for g in (True, False)]
+        for i in np.flatnonzero((tirage >= bas) & (tirage < bas + q)):
             g = groupes[0] if not groupes[1] or rng.random() < 0.9 else groupes[1]
-            ordre[i] = (g[int(rng.integers(len(g)))], (graine, 7, int(i)))
+            ordre[i] = (g[int(rng.integers(len(g)))], (graine, 7 + k, int(i)))
+        bas += q
     charger = lambda jeu, n: torch.utils.data.DataLoader(jeu, batch_size=n, num_workers=ouvriers)
 
     # validation : les jetons sont lus une fois et gardés en mémoire, sur les photos telles quelles puis variées
@@ -467,7 +471,7 @@ def entrainer(dossier, sortie, modele, nom_modele, passes=3, lot=8, cote=768, gr
             journal.append(ligne)
             print(json.dumps(ligne), flush=True)
             sortie.with_suffix(".json").write_text(json.dumps(journal, indent=1))
-            torch.save({"tete": tete.state_dict(), "dims": tete.dims, "modele": nom_modele, "cote": cote, "graine": graine, "plus": str(plus or ""), "part": part, "pres": pres,
+            torch.save({"tete": tete.state_dict(), "dims": tete.dims, "modele": nom_modele, "cote": cote, "graine": graine, "plus": [str(x) for x in plus], "part": list(part), "pres": pres,
                         "etape": etape}, sortie)
     return journal
 
@@ -532,8 +536,8 @@ def principal(argv=None):
     b.add_argument("--cote", type=int, default=768)
     b.add_argument("--graine", type=int, default=1)
     b.add_argument("--ouvriers", type=int, default=14)
-    b.add_argument("--plus", type=Path)
-    b.add_argument("--part", type=float, default=0.5)
+    b.add_argument("--plus", type=Path, nargs="*", default=[])
+    b.add_argument("--part", type=float, nargs="*", default=[])
     b.add_argument("--pres", type=int, default=0, help="E107 : distance, en jetons, au-delà de laquelle deux points d'un même morceau de tissu ne disent plus rien")
     b.add_argument("--dev", default="cuda")
     b.set_defaults(faire=apprendre)

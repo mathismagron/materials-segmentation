@@ -2991,6 +2991,15 @@ Essai conçu par Mathis sur `claude/cool-sagan-9xgnl6`, où il porte le numéro 
 - **Critère, écrit le 2026-12-27 à 23:45 UTC avant lecture** : avec P2 (`labo.reel.empiler`), chaque graine descend la perte hors objet à 0,177 au plus (0,181 et 0,183 pour les têtes 1 et 2), donne au plus +1,0 en moyenne aux cinq couples de tissus de `Shoe`, et garde marbre et patine à -0,5 au plus.
 - **Budget** : 2 h de carte partagée.
 
+### E108. Apprendre l'avis visuel sur des images où chaque matière est vraiment étiquetée
+
+- **Question** : la tête réunit les tissus parce que DMS ne sépare que des noms de matière. Un jeu public étiquette chaque matière d'une image, tissus compris : DuMaS (Guerrero-Viu et al., SIGGRAPH Asia 2025, https://github.com/juliagviu/finegrained_mat_selection), 76 658 images de synthèse réalistes, 98 décors, matières posées au hasard sur les objets. Le mêler à DMS corrige-t-il la tête ?
+- **Données** : 8 000 images tirées de 92 décors (`labo.dumas`), 400 de six autres décors pour la validation. Licence « Adobe Research », recherche non commerciale. Un morceau est une matière de base, sa classe est la texture qui la contient. Deux matières de base d'un même motif sont **ignorées** : un motif imprimé ne fait pas deux matières (P1), un vrai mélange en fait deux, et le jeu ne dit pas lequel.
+- **Vu en grand** : décors d'intérieur, matières souvent criardes et posées sans souci du réel (cuisine en pierre, canapé camouflage). Les photos DMS restent donc la moitié du mélange.
+- **Essai** : `--plus <dumas> --part 0.5 --pres 6`, même durée que la tête 1, deux graines.
+- **Critère, écrit le 2026-12-28 à 00:00 UTC avant lecture** : celui d'E107 (perte hors objet avec P2 à 0,177 au plus, au plus +1,0 en moyenne aux cinq couples de tissus de `Shoe`, marbre et patine à -0,5 au plus), pour chaque graine.
+- **Budget** : 1 h 30 de carte partagée.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible
