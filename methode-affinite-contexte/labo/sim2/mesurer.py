@@ -4,6 +4,7 @@
 (`Prise`) entrent là où ils naissent : dans la caméra, dans le maillage donné, sur la LED ou sur le capteur, jamais après coup sur les descripteurs.
 """
 
+import functools
 import math
 from dataclasses import dataclass, field
 
@@ -213,6 +214,11 @@ def mesurer(sc, reference=0, vues=None, spp=(48, 32), prise=None, brut=False, gr
     assert noms <= {"debruit", "strate", "adapte"}, remede
     lisser = "debruit" in noms
     camera = dict(R=R, C=C, focale=focale, centre=(cx, cy), led_p=Lp, led_a=La, mu=mu, I0=I0, flou=pr.flou, strate="strate" in noms, separer=lisser, adapte=0.25 if "adapte" in noms else 0.0)
+    if mesuree := any("mesuree" in x for x in desc["mats"]):  # vraies matières : mates pour le traceur, puis corrigées pixel par pixel
+        from labo.sim2 import mesurees
+
+        mesurees.preparer(sc)
+        corriger = functools.partial(mesurees.facteur, sc, R, C, focale, (cx, cy), Lp, flou=pr.flou)
     mm_px = float(t[touche].median()) / focale  # taille d'un pixel sur l'objet
     plate = torch.where(touche[:, None], donne.normales(face.clamp_min(0)), 0.0) if lisser else None  # sans le grain du scan : elle ne sert que de guide au filtre
     matiere = torch.where(touche, sc.matiere[face.clamp_min(0)], -1) if lisser else None
@@ -221,6 +227,8 @@ def mesurer(sc, reference=0, vues=None, spp=(48, 32), prise=None, brut=False, gr
     if lisser:
         _, A, B, alb, _ = lu
         rad = rad + debruit.indirect(A[:, None], B[:, None], alb[:, None], py * (x1 - x0) + px, (y1 - y0, x1 - x0), P, plate, matiere, mm_px)[:, 0]
+    if mesuree:
+        rad = rad * corriger(pix, torch.zeros(n_px, dtype=torch.long), graine=graine)
     if pr.voile:
         rad = rad + pr.voile * rad.sum(0) / (W * H) * 4  # la lumière parasite vient d'une zone large autour de l'objet, pas du cadre entier
     mes, sain = capteur(rad, 1.0)
@@ -267,8 +275,12 @@ def mesurer(sc, reference=0, vues=None, spp=(48, 32), prise=None, brut=False, gr
                 if len(m_):
                     r_ = rep[ci[m_]]
                     D[m_] += debruit.indirect(A[m_], B[m_], alb[m_], grille[ci[m_]], (h, w), pc[ci[m_]], plate[r_], matiere[r_], mm_px * q)
+        if mesuree:  # un facteur par cellule et par vue, sur la zone que moyennent les quatre lectures
+            fm = corriger(uv + ((q - 1) / 2 - q // 2), vi, q=q, graine=graine + 1)
         for j, (dx, dy) in enumerate(voisins):
             rad = D[:, j] if lisser else lus[j][0]
+            if mesuree:
+                rad = rad * fm
             if pr.voile:
                 somme = rad.new_zeros(len(vues), L, 3).index_add_(0, vi, rad)
                 rad = rad + (pr.voile * 4 * q * q / (W * H) * somme)[vi]

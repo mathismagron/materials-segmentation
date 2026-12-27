@@ -95,7 +95,7 @@ class Ressources:
     """Où trouver les modèles, les chaussures et les textures. Les listes sont triées : le tirage ne dépend pas du disque."""
 
     def __init__(self, racine="~/s", controle=False):
-        self.racine = Path(racine).expanduser()
+        self.racine, self.controle = Path(racine).expanduser(), controle
         self.glb, self.chaussures = self.racine / "glb", self.racine / "chaussures"
         fiches = json.loads((self.glb / "modeles.json").read_text(encoding="utf-8"))
         self.fiches = {u: m for u, m in sorted(fiches.items()) if u.startswith("f") == controle}  # un modèle sur seize ne sert qu'au contrôle
@@ -596,7 +596,13 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
     `tour` : les caméras font le tour de l'objet (`cameras_tour`) au lieu de se serrer autour d'une direction. Même graine, même objet et mêmes matières."""
     alea, h, g = random.Random(f"usine {graine}"), np.random.default_rng([2076, graine]), torch.Generator().manual_seed(graine % 2**31)
     alea_f = random.Random(f"famille {graine}")
-    base, *sans = loi.split("-")
+    nu, _, plus = loi.partition("+")
+    base, *sans = nu.split("-")
+    if plus:
+        from labo.sim2 import mesurees as B
+
+        assert base == "v3" and plus in ("mesurees", *B.FORCEES), loi
+    forcee = plus in ("tissus", "tissus_simules")
     assert base in ("v1", "v2", "v3", "sombre") and set(sans) <= {"etats", "metaux", "lueur", "proches"}, loi
     familles = {"v2": FAMILLES_V2, "v3": FAMILLES_V3}.get(base, FAMILLES)
     proches = base == "v3" and "proches" not in sans
@@ -730,6 +736,10 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
     presents, m.mat = np.unique(m.mat, return_inverse=True)
     trou = roles is not None and mats[int(presents[-1])] is None  # perforations : ni matière ni étiquette
     mats = [mats[k] for k in presents]
+    if plus:
+        table = B.fiches(res.racine / "btf")
+        mats, m.mat = B.substituer(graine, plus, mats, m.mat, table, res.controle, pas)
+    commune = B.couleur_commune(graine) if forcee else None
     if base != "v1":  # tiré à part, pour ne rien déplacer d'autre
         from labo.sim2 import etats as E
 
@@ -739,7 +749,11 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
     assert not (deux := M.verifier_scene([x for x in mats if x], pas, functools.partial(M.distinctes, couleur_nette=True) if proches else None)), f"matières indiscernables {deux}"
 
     # Couleurs, sans lien avec la matière sauf une fois sur quatre
-    if base == "sombre":  # `sombre.py` a déjà posé les teintes
+    if forcee:  # une seule couleur, et les mêmes tirages ensuite pour les tissus mesurés et simulés
+        mode, palette = "unique", [commune]
+        m.teinte = np.zeros(len(m.f), int)
+        alea, h = random.Random(f"forcee {graine}"), np.random.default_rng([2099, graine])
+    elif base == "sombre":  # `sombre.py` a déjà posé les teintes
         mode, palette = "sombre", list(palette)
     elif origine == "pieces":
         palette, n_pieces = list(palette), int(m.piece.max()) + 1
@@ -756,7 +770,7 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
             mode = "liee"
         n_pieces, palette = int(m.piece.max()) + 1, [couleur(alea)]
         m.teinte = np.zeros(len(m.f), int)
-    if origine == "pieces" or base == "sombre":
+    if origine == "pieces" or base == "sombre" or forcee:
         pass
     elif mode == "liee":
         palette = [couleur(alea) for _ in mats]
@@ -773,7 +787,7 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
         else:
             for k in range(1, len(palette)):
                 poser(m, "teinte", zone(alea, h, m, taille)[1], k)
-    if base != "sombre" and alea.random() < (0.55 if famille == "bibelot" else 0.25):  # imprimés et décors : que de la couleur
+    if base != "sombre" and not forcee and alea.random() < (0.55 if famille == "bibelot" else 0.25):  # imprimés et décors : que de la couleur
         for _ in range(alea.randint(1, 4)):
             palette.append(couleur(alea))
             poser(m, "teinte", zone(alea, h, m, taille, alea.random() < 0.35, pas)[1], len(palette) - 1)
@@ -783,10 +797,12 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
         m.uv = coordonnees(m, alea, taille)
     propre = alea.random() < 0.25
     etats = [M.tirer_etat(alea, x, 0.15 if propre else 0.7) if x else None for x in mats]
+    if plus:  # ni état ni usure sur une matière mesurée : elle est telle qu'elle a été mesurée
+        etats = [M.tirer_etat(random.Random(0), x, -1.0) if x and "mesuree" in x else e for x, e in zip(mats, etats)]
     lent = None
     if base != "v1" and "etats" not in sans and not propre:  # tuiles d'état mesurées sur le réel, et variation lente dans une même pièce
         for x, e in zip(mats, etats):
-            if x is not None and alea_e.random() < 0.35 and (ref := E.etat(alea_e, x["sur"])) and e["masque"] != "finition":
+            if x is not None and "mesuree" not in x and alea_e.random() < 0.35 and (ref := E.etat(alea_e, x["sur"])) and e["masque"] != "finition":
                 e["tuile"], e["dose"] = ref, min(alea_e.uniform(0.6, 1.2) * ampleur(x), 0.4 / max(1e-3, -M.Fiches.lire(ref, "s_moyen")))
                 e["masque"] = alea_e.choices(["partout", "taches", "aretes", "contact"], [0.65, 0.2, 0.05, 0.1])[0]
         if alea_e.random() < 0.8:
@@ -794,12 +810,14 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
     geo, fiches = attributs(m, mats, etats, np.array(palette), h, alea, mode, taille, bas, g, lent, base != "v1" and "metaux" not in sans)
     if base == "sombre":  # pas d'imprimé : une vraie image est claire
         S.veiner(alea, h, m, geo, mats, [veines[k] for k in presents], taille)
-    else:
+    elif not forcee:
         imprimer(m, geo, fiches, mats, alea, taille)
         if base == "v3" and any(x and x["sur"] in ("pierre", "bois") for x in mats):  # marbre veiné, fil du bois : de la couleur dans une même matière
             from labo.sim2 import sombre as S
 
-            S.veiner(alea, h, m, geo, mats, [{"pierre": 0.75, "bois": 0.5}.get(x["sur"], 0.0) for x in mats], taille, (0.3, 1.4))
+            S.veiner(alea, h, m, geo, mats, [0.0 if "mesuree" in x else {"pierre": 0.75, "bois": 0.5}.get(x["sur"], 0.0) for x in mats], taille, (0.3, 1.4))
+    if plus:
+        B.finir(graine, m, mats, geo, fiches, palette, table, commune)
     n = np.linalg.norm(m.n, axis=1)
     m.n = np.where(n[:, None] > 0.5, m.n, [0, 0, 1.0])
     geo |= {"v": m.v.astype(np.float32), "f": m.f.astype(np.int32), "n": m.n.astype(np.float32), "e": m.mat.astype(np.uint8), "uv": m.uv.astype(np.float32)}
@@ -815,6 +833,8 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
         desc["loi"] = loi
         if "lueur" not in sans:  # la pièce n'est pas tout à fait noire
             desc["lueur"] = E.lueur(random.Random(f"lueur {graine}"))
+    if forcee:
+        alea, h = random.Random(f"prise forcee {graine}"), np.random.default_rng([2100, graine])
     desc["prise"] = prise_de_vue(alea, h, desc, propre)
     return desc, geo
 
@@ -1027,7 +1047,7 @@ def imprimer(m, geo, fiches, mats, alea, taille):
     if not motifs or alea.random() > 0.25:
         return
     for k in alea.sample(range(len(mats)), min(len(mats), alea.choice([1, 1, 2]))):
-        if mats[k] is None or mats[k]["metal"] or mats[k].get("verre"):
+        if mats[k] is None or mats[k]["metal"] or mats[k].get("verre") or "mesuree" in mats[k]:
             continue
         ref = alea.choice(motifs)
         fiches[k]["tuileC"], fiches[k]["coteC"] = list(ref), alea.uniform(0.8, 3) * taille
@@ -1051,7 +1071,7 @@ def corriger_metaux(mats, alea, pas, E, regle=None):
             mats[k] = y
 
     for k, x in enumerate(mats):
-        if x is None or x["metal"] and x["nom"] not in M.METAUX:  # les métaux des chaussures ont leurs propres noms
+        if x is None or "mesuree" in x or x["metal"] and x["nom"] not in M.METAUX:  # les métaux des chaussures ont leurs propres noms
             continue
         if x["metal"]:
             avant = sum(x["f0"]) / sum(M.METAUX[x["nom"]])

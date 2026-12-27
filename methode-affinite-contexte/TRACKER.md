@@ -2763,6 +2763,9 @@ moins sans perdre plus de 0,03 sur `moka_pot` et `buddha`, `sneakers` à 0,45 au
 - **Essai** : sur les 500 scènes gardées de la loi v2, apprendre un petit classifieur de paires (différences de mesures, sans contexte), donc la probabilité « même matière » que la loi des scènes donne à une paire. Le lire sur les paires marbre et patine, et sur les autres paires des trois objets.
 - **Critère, écrit avant** : si cette probabilité dépasse 0,5 sur marbre et patine, la loi des scènes est en cause. Si elle est sous 0,2 alors que P1 dit « même » à plus de 0,8, c'est le réseau qui généralise mal.
 
+- **Mesure du 2026-12-27, avant toute lecture du réseau** (`labo.reel.angles`, calcul géométrique sans ombres) : le brillant du marbre n'est presque jamais photographié. Le socle a des faces planes et polies. Avec huit poses voisines, l'angle au miroir le plus proche y vaut 8,0° en médiane, contre 4,5° sur la patine, et il dépasse 5° sur 67 % du marbre. Les 30 poses n'y changent presque rien (7,2°). Un lobe poli ne fait qu'un ou deux degrés. Sur les photos, le rapport du maximum à la base vaut 3 sur le marbre et 4 sur la patine, avec une queue à 17 sur la patine bosselée.
+- **Explication ajoutée, à départager** : sur ces cellules, le reflet est inconnu et non semblable. Le réseau ne peut trancher que par la couleur, le relief et la continuité de la pièce. **Prévision écrite avant lecture** : si c'est la cause, la log-cote entre marbre et patine est plus basse d'au moins 1 là où le brillant du marbre est vu à moins de 3° que là où il ne l'est pas à moins de 8°. Si elle est la même dans les deux cas, cette explication tombe.
+
 ### E097. Changer seulement la couleur des mêmes scènes
 
 - **Question** : la loi des couleurs est-elle la cause sur `minotaur` ? Essai causal : mêmes scènes, mêmes photos simulées, même réseau de départ (P1), seule la couleur change.

@@ -193,8 +193,19 @@ SEUIL_PROFIL = 1.3      # écart de reflet en logarithme : un facteur 1,4 sur la
 SEUIL_TEINTE = 0.2      # sous ce seuil, le reflet d'un voisin coloré suffit à changer la teinte d'un métal
 
 
+def _avec_mesuree(a, b):
+    """Matière mesurée (`mesurees.py`) : le nom et la famille décident. Deux noms font deux matières, sauf cuirs, pierres et bois. Face à une matière simulée, la famille
+    doit différer, sauf pour les tissus."""
+    x, y = (a, b) if a.get("mesuree") else (b, a)
+    if y.get("mesuree"):
+        return x["mesuree"] != y["mesuree"] and not (x["sur"] == y["sur"] and x["sur"] in ("cuir", "pierre", "bois"))
+    return y["sur"] != x["sur"] or x["sur"] == "tissu"
+
+
 def separables(a, b, pas):
     """Deux substances peuvent-elles porter deux étiquettes dans une même scène ? Non si une finition ou un état de l'une peut donner les mesures de l'autre."""
+    if a.get("mesuree") or b.get("mesuree"):
+        return _avec_mesuree(a, b)
     if a["metal"] and b["metal"]:  # la teinte seule. Le niveau change avec la finition : 0,98 sur les nervures de `moka_pot`, 0,38 sur son corps (E079)
         return max(abs(x - y) for x, y in zip(teinte(a["f0"]), teinte(b["f0"]))) > SEUIL_TEINTE
     if a["metal"] != b["metal"]:
@@ -226,6 +237,8 @@ def distinctes(a, b, pas, couleur_nette=False):
     « même reflet » veut toujours dire « même matière » (E100). Ici deux trames visibles différentes suffisent, ou une couleur nettement différente avec un léger écart de reflet."""
     if separables(a, b, pas):
         return True
+    if a.get("mesuree") or b.get("mesuree"):
+        return False
     if a["metal"] or b["metal"] or a.get("verre") or b.get("verre"):
         return False  # deux gris, ou un métal noirci contre un plastique noir : rien ne les distingue
     couche = lambda m: m["vernis"] > 0.5 or m["sorte"] == "email"

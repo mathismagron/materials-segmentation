@@ -126,7 +126,7 @@ def empreinte_code():
     import hashlib
 
     ici = Path(__file__).parent
-    fichiers = [ici.parent / "mesures2.py"] + [ici / f"{x}.py" for x in ("banque", "chaussures", "debruit", "etats", "habillage", "matieres", "mesurer", "pieces", "reliefs", "sombre", "stockage", "textures", "traceur", "tuile", "usine")] + [ici / "chaussures.json", ici / "textures.json", ici / "tables_cycles.npz"]
+    fichiers = [ici.parent / "mesures2.py"] + [ici / f"{x}.py" for x in ("banque", "chaussures", "debruit", "etats", "habillage", "matieres", "mesurees", "mesurer", "pieces", "reliefs", "sombre", "stockage", "textures", "traceur", "tuile", "usine")] + [ici / "chaussures.json", ici / "textures.json", ici / "tables_cycles.npz"]
     return hashlib.sha256(b"".join(f.read_bytes().replace(b"\r\n", b"\n") for f in fichiers)).hexdigest()[:12]
 
 
@@ -269,7 +269,7 @@ if __name__ == "__main__":
     p.add_argument("--spp", default="64,48")
     p.add_argument("--brut", type=int, default=0)
     p.add_argument("--part_tour", type=float, default=0.0, help="part des scènes dont les caméras font le tour : les poses de référence s'y répartissent, chacune aidée de ses voisines")
-    p.add_argument("--loi", default="v2", help="v1 : la loi d'E083, refaite à l'identique. v2 : vraies pièces, métaux corrigés, états et lueur. v2-etats-metaux-lueur : sans eux. sombre : matières très sombres (`sombre.py`)")
+    p.add_argument("--loi", default="v2", help="v1 : la loi d'E083, refaite à l'identique. v2 : vraies pièces, métaux corrigés, états et lueur. v2-etats-metaux-lueur : sans eux. sombre : matières très sombres (`sombre.py`). v3+mesurees, v3-proches+mesurees : de vraies matières (`mesurees.py`). v3+tissus, v3+tissus_simules : lots d'essai")
     p.add_argument("--carte", type=float, default=0.0, help="Gio que torch peut garder, quand la carte est partagée. 0 : comme en production")
     p.add_argument("--voies", type=int, default=6_000_000, help="rayons par paquet avec `--carte`")
     p.add_argument("--tasser", action="store_true", help="compresse les lectures (`stockage.lire_lecture`), pour les lots d'entraînement")
