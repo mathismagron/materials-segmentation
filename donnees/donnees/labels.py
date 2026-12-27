@@ -1,7 +1,7 @@
 """Labels de matériaux : des masques 2D peints vers le maillage, et du maillage vers les cartes de chaque vue.
 
 Étiquettes : 0 pour le fond (ou « non annoté » dans un masque peint), `k` pour le matériau `k`, 255 pour un pixel du
-masque de l'objet que le maillage ne couvre pas.
+masque de l'objet que le maillage ne couvre pas, ou dont la matière est incertaine (`zones.py`). 255 n'est jamais noté.
 """
 
 import numpy as np
@@ -60,27 +60,36 @@ def relever(objet, cartes):
     return faces, eloignees
 
 
-def projeter(objet, faces_etiquettes, k, *, ignorer_dos=False):
-    """Carte de la pose `k` : étiquette de la face vue au centre de chaque pixel du masque."""
-    masque = objet.masque(k)
-    carte = np.zeros(masque.shape, np.uint8)
-    v, u = np.nonzero(masque)
-    faces = objet.lancer(k, v, u)
-    valeurs = np.full(len(faces), NON_COUVERT, np.uint8)
-    vus = np.flatnonzero(faces >= 0)
+def faces_vues(objet, k, *, ignorer_dos=False):
+    """Pixels du masque de la pose `k` (lignes, colonnes) et face vue au centre de chacun, -1 si aucune."""
+    v, u = np.nonzero(objet.masque(k))
+    faces = np.asarray(objet.lancer(k, v, u)).copy()
     if ignorer_dos:
         # Un rayon peut traverser un trou du scan et atteindre le dos de la paroi opposée.
+        vus = np.flatnonzero(faces >= 0)
         for debut in range(0, len(vus), 200_000):
             ids = vus[debut:debut + 200_000]
             triangles = np.asarray(objet.maillage.vertices)[objet.maillage.faces[faces[ids]]]
             a, b, c = triangles.transpose(1, 0, 2)
             normale = np.cross(b - a, c - a)
-            devant = np.einsum("ij,ij->i", normale, objet.C[k] - a) > 0
-            valeurs[ids[devant]] = faces_etiquettes[faces[ids[devant]]]
-    else:
-        valeurs[vus] = faces_etiquettes[faces[vus]]
-    carte[v, u] = valeurs
+            faces[ids[np.einsum("ij,ij->i", normale, objet.C[k] - a) <= 0]] = -1
+    return v, u, faces
+
+
+def carte_depuis_faces(forme, v, u, faces, valeurs, sans_face=NON_COUVERT):
+    """Carte pleine taille : valeur de la face vue par chaque pixel, `sans_face` là où il n'y en a pas."""
+    carte = np.zeros(forme, np.uint8)
+    pixels = np.full(len(faces), sans_face, np.uint8)
+    vus = faces >= 0
+    pixels[vus] = valeurs[faces[vus]]
+    carte[v, u] = pixels
     return carte
+
+
+def projeter(objet, faces_etiquettes, k, *, ignorer_dos=False):
+    """Carte de la pose `k` : étiquette de la face vue au centre de chaque pixel du masque."""
+    v, u, faces = faces_vues(objet, k, ignorer_dos=ignorer_dos)
+    return carte_depuis_faces(objet.masque(k).shape, v, u, faces, faces_etiquettes)
 
 
 def purete(carte):

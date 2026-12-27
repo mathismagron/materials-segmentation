@@ -1,5 +1,6 @@
 """Racine des données, marqueurs de ce qui a été téléchargé, extraction et suppression sûres."""
 
+import hashlib
 import json
 import os
 import shutil
@@ -85,6 +86,60 @@ def oublier(cle):
             dossier.rmdir()
     _fichier_marqueur(cle).unlink()
     return len(contenu["fichiers"])
+
+
+def empreinte(chemins):
+    """Date et taille de chaque fichier, résumées en une ligne : change dès qu'un fichier change, sans les lire."""
+    resume = hashlib.sha256()
+    for chemin in chemins:
+        etat = Path(chemin).stat()
+        resume.update(f"{Path(chemin).name}|{etat.st_mtime_ns}|{etat.st_size}\n".encode())
+    return resume.hexdigest()
+
+
+def remplacer(chemin, ecrire):
+    """Écrit par `ecrire(fichier)` à côté, puis remplace `chemin` d'un coup : une coupure laisse l'ancien intact."""
+    provisoire = chemin.with_name(f"{chemin.name}.{os.getpid()}.tmp")
+    try:
+        with open(provisoire, "wb") as f:
+            ecrire(f)
+            f.flush()
+            os.fsync(f.fileno())
+        provisoire.replace(chemin)
+    finally:
+        provisoire.unlink(missing_ok=True)
+
+
+class Verrou:
+    """Fichier tenu par un seul programme à la fois. Le système le libère même si le programme plante."""
+
+    def __init__(self, chemin):
+        self.chemin, self.fichier = chemin, None
+
+    def prendre(self):
+        """Vrai si le verrou est pris, faux si un autre programme le tient."""
+        self.chemin.parent.mkdir(parents=True, exist_ok=True)
+        fichier = open(self.chemin, "a+b")
+        try:
+            if os.name == "nt":
+                import msvcrt
+
+                fichier.seek(0)
+                msvcrt.locking(fichier.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(fichier, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            fichier.close()
+            return False
+        self.fichier = fichier
+        return True
+
+    def rendre(self):
+        if self.fichier:
+            self.fichier.close()
+            self.fichier = None
 
 
 def taille(chemins):

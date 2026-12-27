@@ -44,7 +44,7 @@ class Exemple:
 
 EXEMPLES = [
     Exemple("martine", "sneakers", "d4", "sneakers",
-            "MARTINE, objet réel. Matières toutes blanches, séparées par leur réponse aux LED (version 1)", pose=8),
+            "MARTINE, objet réel. Beaucoup de matières blanches. Rayé : incertain, hors de la note (version 2)", pose=8),
     Exemple("martine", "lego", "d4", "lego",
             "MARTINE, objet réel. Toutes les couleurs, un seul plastique opaque (version 0, non relue)"),
     Exemple("synthetic-cluster", "s03_croisement", "d8", "s03_croisement",
@@ -271,7 +271,7 @@ def vignette(ex, taille=360):
     visibles = [e for e in np.unique(c) if 0 < e < labels.NON_COUVERT]
     entrees = [(couleurs[e], noms[e - 1]) for e in visibles]
     if (c == labels.NON_COUVERT).any():
-        entrees.append(((78, 82, 95), "non couvert par le scan (255)"))
+        entrees.append(((78, 82, 95), "hors de la note (255)"))
     h_legende = legende(mesure, 0, 0, largeur - 2 * marge, entrees, sous)
     hauteur = haut + taille + 56 + h_legende + marge
 

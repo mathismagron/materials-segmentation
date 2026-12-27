@@ -60,6 +60,15 @@ def main():
     p.add_argument("--depuis", help="pré-annotation 3D projetée au départ des poses jamais enregistrées")
     p.add_argument("--port", type=int, default=8765)
 
+    p = commandes.add_parser("relire", help="ouvre l'atelier de relecture d'une proposition : doutes, paires, retouches")
+    p.add_argument("objet")
+    p.add_argument("--jeu", default="martine")
+    p.add_argument("--proposition", help="dossier de la proposition, par défaut la plus récente")
+    p.add_argument("--relecteur", help="par défaut, le nom d'utilisateur de git, sinon celui de la session")
+    p.add_argument("--tier", help="par défaut, la résolution de la proposition")
+    p.add_argument("--port", type=int, default=8765)
+    p.add_argument("--sans-navigateur", action="store_true")
+
     p = objet_annotateur("revue-preparer", "découpe les désaccords entre la peinture et la pré-annotation")
     p.add_argument("--depuis", required=True, help="pré-annotation 3D à comparer")
     p = objet_annotateur("revue-vignette", "agrandit une région de désaccord, sous plusieurs éclairages")
@@ -76,6 +85,7 @@ def main():
     p.add_argument("--tiers", nargs="+", default=["d8"])
     p.add_argument("--relecteur")
     p.add_argument("--version", type=int, default=1)
+    p.add_argument("--complement", help="réponses données après la validation (`cloture.py`), par exemple donnees/complements/sneakers.json")
     p = objet_annotateur("accord", "compare deux annotateurs, ou un annotateur à la vérité déjà écrite")
     p.add_argument("--autre", help="second annotateur. Sans lui, comparaison à la vérité")
 
@@ -89,6 +99,12 @@ def main():
 
         poses = args.poses or annotation.choisir_vues(args.jeu, args.objet, args.tier, 4)[0]
         return atelier.lancer(args.jeu, args.objet, args.annotateur, args.tier, poses, args.depuis, args.port)
+    if args.commande == "relire":
+        from . import atelier_relecture
+
+        proposition = args.proposition or atelier_relecture.proposition_par_defaut(args.jeu, args.objet)
+        return atelier_relecture.lancer(args.jeu, args.objet, proposition, nom_simple(args.relecteur or "") or nom_relecteur(), args.tier,
+                                        args.port, not args.sans_navigateur)
     if args.commande.startswith("revue-"):
         import json
 
@@ -132,6 +148,27 @@ def main():
             print(f"{cle:45} {source:12} {origine:12} {n:6d} fichiers {octets / 1e9:7.2f} Go")
 
 
+def nom_relecteur():
+    import getpass
+    import subprocess
+
+    try:
+        sortie = subprocess.run(["git", "config", "user.name"], capture_output=True, check=True).stdout
+        nom = sortie.decode("utf-8", errors="replace").strip()
+    except (OSError, subprocess.CalledProcessError):
+        nom = ""
+    return nom_simple(nom) or nom_simple(getpass.getuser()) or "relecteur"
+
+
+def nom_simple(nom):
+    """Nom utilisable comme dossier : minuscules sans accents, chiffres et tirets."""
+    import re
+    import unicodedata
+
+    sans_accents = unicodedata.normalize("NFKD", nom).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", sans_accents.lower()).strip("-")
+
+
 def annoter(args):
     import json
 
@@ -154,7 +191,11 @@ def annoter(args):
     elif args.commande == "controle":
         print(annotation.controle(args.jeu, args.objet, args.annotateur, args.tier, args.poses))
     elif args.commande == "finaliser":
-        print(annotation.finaliser(args.jeu, args.objet, args.annotateur, args.tiers, args.relecteur, args.version))
+        complement = None
+        if args.complement:
+            with open(args.complement, encoding="utf-8") as f:
+                complement = json.load(f)
+        print(annotation.finaliser(args.jeu, args.objet, args.annotateur, args.tiers, args.relecteur, args.version, complement))
     elif args.commande == "accord":
         if args.autre:
             resultat = annotation.accord(args.jeu, args.objet, args.annotateur, args.autre, args.tier)

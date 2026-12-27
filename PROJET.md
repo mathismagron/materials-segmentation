@@ -97,6 +97,13 @@ Précisions des encadrants du 2026-12-12 :
   matériaux. Une variation de cette couleur seule ne change pas la matière à annoter.
 - **Une rugosité qui varie dans l'espace ne fait pas plusieurs matériaux.** Les veines du bois, par exemple, restent
   un seul matériau (Q15). Une méthode doit savoir regrouper ces variations. Aucune solution n'est encore proposée.
+- **Un même métal, brut à un endroit et poli à un autre avec une limite nette, fait un seul matériau** (choix d'un membre du
+  groupe du 2026-12-26, précise Q15). Une finition seule ne sépare pas deux matières. Exemple : les nervures polies du
+  couvercle de `moka_pot`. Comme ce cas est difficile, une seconde note, où les finitions comptent à part, accompagne
+  toujours la note principale (« Évaluation »). De même, un tissu dont le motif de tissage change reste un seul matériau.
+  Deux tissus différents restent deux matériaux.
+- **Une matière reste la même quel que soit son état** : sale, rayée, usée ou ternie (choix d'un membre du groupe du
+  2026-12-26). Une salissure prend la matière qu'elle couvre.
 - **L'écart minimal entre deux matériaux** (de combien deux brillances doivent différer pour faire deux matériaux)
   n'est pas fixé. Il est à mesurer : on cherche le plus petit écart que les données permettent de séparer
   correctement (Q15, point ouvert).
@@ -105,8 +112,9 @@ Précisions des encadrants du 2026-12-12 :
 
 - **P1. Définition d'un matériau** : même comportement sous l'éclairage, couleur diffuse libre.
   Le relief fin et la couleur du reflet d'un métal comptent. Une rugosité qui varie dans l'espace reste un
-  seul matériau (précisions des encadrants du 2026-12-12). L'utilisation de l'albédo est libre à toutes les
-  étapes de la méthode (rectification de Mathis du 2026-12-15).
+  seul matériau (précisions des encadrants du 2026-12-12), et une finition différente du même métal aussi
+  (2026-12-26). L'utilisation de l'albédo est libre à toutes les étapes de la méthode (rectification de Mathis du
+  2026-12-15).
 - **P2. Géométrie** : un modèle 3D de l'objet est donné. En pratique, il serait approximatif, comme celui qu'une
   reconstruction multi-vues multi-éclairages fournirait. **Point ouvert** (Q10) : comment l'obtenir et à quoi il
   sert. En attendant, maillage scanné de MARTINE et maillage exact du synthétique.
@@ -243,8 +251,9 @@ Détail, chiffres et sources : `docs/donnees-partagees.md`.
 - Le paquet commun `donnees/` télécharge ce qui manque au moment où une méthode en a besoin, et publie sur le dépôt
   Hugging Face.
 - Un dépôt de données public sur Hugging Face porte ce qui est à nous : le banc de synthèse, en une archive par scène
-  et par résolution, et les labels des objets réels. Ces labels sont des données dérivées de MARTINE, publiées sous sa
-  licence CC BY 4.0, avec attribution.
+  et par résolution, et les labels des objets réels. Les labels des objets de MARTINE sont des données dérivées, publiées sous sa
+  licence CC BY 4.0, avec attribution. Ceux des deux objets de Bonn suivent les conditions de leurs auteurs (recherche et
+  enseignement).
 - Chaque membre garde un cache local sous `MATERIALS_SEG_DATA`, rempli à la demande par le code et vidable sans
   risque. Sur le cluster, le téléchargement se fait sur le nœud de connexion.
 - Résolutions : d8 et d4, d2 sur quelques objets et scènes, pas de d1.
@@ -258,6 +267,11 @@ Acté :
 
 - Les chiffres se mesurent surtout sur le jeu de synthèse, qui a une vérité terrain exacte, et sur quelques objets
   réels annotés à la main (Q11). Sur le reste de MARTINE, on vérifie à l'œil que la segmentation est cohérente.
+- La vérité d'un objet réel peut dire qu'elle ne sait pas. Ses zones incertaines sortent de la note, pour toutes les méthodes.
+  Cela ne change rien à la sortie attendue : une méthode donne un matériau à tout point (Q16).
+- Une variante admise d'un objet (par exemple « finitions séparées ») se fixe avant toute note et vaut pour toutes les
+  méthodes. Le score principal et celui de la variante se donnent toujours ensemble. Les paires de points annotées
+  s'ajoutent aux métriques (`docs/annotation.md`).
 - Objets réels de test, dans cet ordre (décision du 2026-12-12) : `rock` comme référence mate d'une seule matière,
   les deux sphères de calibration, `moka_pot`, `plate`, `sneakers`, et `lego` en dernier. « Un seul groupe » sur
   `lego` ne prouve rien seul : une méthode qui ne sépare rien l'obtient aussi.
@@ -358,9 +372,10 @@ Rien de ce qui suit n'est acté. Un point tranché passe dans le texte du socle 
   blanches, avec quelques parties vertes, jaunes et noires (`docs/annotation.md`). Chacun des deux pièges a donc un
   objet réel. Les objets retenus le 2026-12-12 d'après les vignettes du site sont téléchargés et annotés. Labels en
   version 1 au 2026-12-16 : `moka_pot` (aluminium, plastique noir, laiton), `plate` (une seule céramique émaillée sous
-  un décor multicolore), `straw_hat` (tressage et ruban de tissu) et `sneakers` (16 matières). Trois objets
-  labellisés ont donc plusieurs matériaux. Versions et statuts : `docs/donnees-partagees.md`. Les autres objets restent
-  à regarder.
+  un décor multicolore), `straw_hat` (tressage et ruban de tissu) et `sneakers`. Au 2026-12-26, `moka_pot` et `sneakers`
+  (14 matières) sont refaits avec leurs zones incertaines, relus et validés. S'y ajoutent `minotaur` et `buddha`, trois matières chacun,
+  pris dans un autre jeu (Bonn, `docs/autres-jeux.md`). Cinq objets labellisés ont donc plusieurs matériaux. Versions et statuts :
+  `docs/donnees-partagees.md`. Les autres objets restent à regarder.
 - **Q13. Peut-on utiliser un segmenteur d'images pré-entraîné pour découper une photo en régions ?** Question
   reformulée le 2026-12-12. L'usage de l'albédo est permis. La question porte sur l'emploi d'un modèle
   pré-entraîné. Un segmenteur d'images comme SAM 2 (Meta) découpe une photo en régions, sans savoir de quel
@@ -370,8 +385,9 @@ Rien de ce qui suit n'est acté. Un point tranché passe dans le texte du socle 
   ses régions risquent de suivre les frontières de couleur plutôt que celles des matériaux. L'autre choix est un
   découpage simple en petites régions (superpixels), sans modèle appris. Est-ce autorisé ? Pour les encadrants.
 - **Q15. Écart minimal entre deux matériaux.** Le relief fin et le cas du bois sont tranchés (décisions du
-  2026-12-12). Reste à mesurer à partir de quel écart de brillance ou de relief deux zones se séparent correctement,
-  et comment regrouper un matériau dont la rugosité varie dans l'espace. Pour les méthodes.
+  2026-12-12), et celui d'un même métal brut et poli aussi (2026-12-26 : un seul matériau). Reste à mesurer à partir
+  de quel écart de brillance ou de relief deux zones se séparent correctement, et comment regrouper un matériau dont
+  la rugosité varie dans l'espace. Pour les méthodes.
 - **Q17. Calcul.** Les encadrants ne connaissent pas de quota chiffré. D'après la documentation de Vulcan, il n'y en
   a pas : la priorité suit le partage équitable (`docs/cluster.md`). L'ordre de grandeur retenu le 2026-12-19 est de
   10 à 20 jours-GPU (voire un peu plus), parallélisés sur plusieurs L40S sur 5 à 10 jours réels au maximum, sans

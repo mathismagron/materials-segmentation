@@ -160,7 +160,7 @@ def gestionnaire(atelier):
                 if parties == ["api", "session"]:
                     return self.repondre({"objet": atelier.objet, "annotateur": atelier.annotateur,
                                           "tier": atelier.tier, "poses": atelier.poses, "depuis": atelier.depuis,
-                                          "materiaux": atelier.noms()})
+                                          "materiaux": atelier.noms(), "n_led": atelier.obj.n_led})
                 if parties[:2] == ["api", "pose"]:
                     k, quoi = int(parties[2]), parties[3]
                     if quoi == "info":
