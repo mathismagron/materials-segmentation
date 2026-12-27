@@ -2492,6 +2492,23 @@ Branche `exp/E085-reel-et-surface`, partie de `exp/E076-simulateur`. Vérités d
   se concentre sur `d02` et `d12`, que chaque lecture coupe ou réunit au hasard. Le seuil de 0,913 reste celui du verdict. L'écart à N et N2 lus par la même chaîne (0,874 en moyenne) est donné à côté.
 - **D'où vient le gain** : Q (1 000 premières scènes de la nouvelle loi) contre N et N2 (1 000 scènes de l'ancienne) dit l'effet de la nature des scènes. P1 (environ 10 000 scènes) contre Q dit l'effet du nombre. Les nouveaux réseaux lus avec et sans les mesures ajoutées disent l'effet des mesures. Même recette, même nombre de pas (18 500) pour tous.
 
+### E086. Dix fois plus de scènes, plus proches du réel : trois réseaux
+
+**Protocole écrit le 2026-12-27 à 01:20, avant le premier entraînement.**
+
+- **Question** : les réseaux nourris par la nouvelle loi gagnent-ils sur `dev2` et sur les vrais objets, et d'où vient le gain : nombre de scènes, nature des scènes, ou mesures ajoutées ?
+- **Bras**, tous au départ de t13, 18 500 pas, lots de 12 cadres, recette de N (E084), plus trois choses communes : les cinq mesures d'E085 (`--plus`), cachées une fois sur quatre (`--p_sans_plus 0.25`), et des poses lues seules mais comparées dans la perte (`--p_separe 0.5`) :
+
+  | Réseau | Scènes | Graine |
+  |---|---|---|
+  | **Q** | les 1 000 premières de la nouvelle loi (`--max_scenes 1000`) | 51 |
+  | **P1** | toutes, environ 10 000 | 51 |
+  | **P2** | toutes, environ 10 000 | 52 |
+
+- **Lectures prévues** : nombre = P1 moins Q. Mesures = P1 lu avec et sans (`--sans_plus`). Nature des scènes et recette réunies = Q moins la moyenne de N et N2. `--p_separe` ne peut pas être isolé de la nature des scènes avec ces trois bras : c'est une limite connue d'avance.
+- **Verdict** : les seuils d'E085. Un écart de moins de 0,03 entre deux réseaux d'une seule graine ne prouve rien.
+- **Hypothèses** : P1 dépasse Q sur le simulé de contrôle et sur `moka_pot`. Sur `minotaur`, un gain viendrait des vraies pièces à la couleur liée, donc déjà visible sur Q.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible
