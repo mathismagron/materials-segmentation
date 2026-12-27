@@ -28,6 +28,7 @@ os.environ.setdefault("W", "runs"), os.environ.setdefault("M", "runs")  # `labo.
 from affinite_contexte.fusion import completer
 from affinite_contexte.partition import BORNE, appuis_min, nettoyer
 from labo.apprendre import bloc, cadres_de, entier
+from labo.face import charger as charger_faces
 from labo.gpu import NIVEAUX, REGIONS, charger, decider, lire_cadres
 from labo.multi import tourner_cadre
 from labo.pyramide import appuis, aux_appuis, deux_matrices, lectures, par_niveau
@@ -104,9 +105,9 @@ def tirer_points(P, N, cos, points=POINTS, graine=0):
 class Objet:
     """Les poses d'un objet, ses points de surface et ce que chaque réseau y lit."""
 
-    def __init__(self, cas, fichiers, dev, points=POINTS):
+    def __init__(self, cas, fichiers, dev, points=POINTS, faces=None):
         self.cas, self.dev = cas, dev
-        ds = [torch.load(f, weights_only=False) for f in fichiers]
+        ds = charger_faces(fichiers, faces) if faces else [torch.load(f, weights_only=False) for f in fichiers]
         self.place = [d.get("place", {}) for d in ds]
         for d in ds:  # les étiquettes des scènes simulées ne servent qu'à la note
             d["e"] = torch.full((len(d["P"]),), -1)
@@ -680,7 +681,7 @@ def principal(a):
             if len(cas) < 2 or all((a.sortie / e / n / f"{cas[-1][0]}.npz").exists() for e, _ in ensembles for n in noms):
                 continue
             t0 = time.time()
-            o = Objet([c for c, _ in cas], [f for _, f in cas], dev, a.points)
+            o = Objet([c for c, _ in cas], [f for _, f in cas], dev, a.points, a.faces)
             o.nom = objet
             for e, reseaux in ensembles:
                 t1, sortie, tout = time.time(), a.sortie / e, approches(reseaux, a.essais, agr)
@@ -722,6 +723,7 @@ if __name__ == "__main__":
     p.add_argument("rasters", type=Path)
     p.add_argument("sortie", type=Path)
     p.add_argument("--poids", required=True)
+    p.add_argument("--faces", type=Path, help="dossier de `labo.face` des mêmes rasters, pour un réseau qui lit le relief de face (E101)")
     p.add_argument("--approches", default="vue,a1,a1med,a1tronq,a1bas,a2,a2b,a6conf,a6em,a3,a3p,a3w,a3g4,a3g8,a13")
     p.add_argument("--agregateur", default="")
     p.add_argument("--ensembles", default="")

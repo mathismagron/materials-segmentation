@@ -52,6 +52,14 @@ def test_les_scenes_qui_arrivent_sont_lues(tmp_path):
     assert len(t.scenes) == 1
 
 
+def test_deux_lots_de_meme_nom_ne_se_melent_pas(tmp_path):
+    for lot in "ab":
+        (tmp_path / lot / "rasters").mkdir(parents=True)
+        (tmp_path / lot / "rasters" / "10000_0.pt").write_bytes(b"")
+    t = Traces([tmp_path / "a/rasters", tmp_path / "b/rasters"], random.Random(0), [1, 0, 0, 0], poids=[0.5, 0.5])
+    assert [len(s) for s in t.scenes] == [1, 1] and [len(d) for d in t.par_dossier] == [1, 1]
+
+
 def test_la_perte_ignore_les_paires_masquees():
     """Écarter ou réunir les deux matières d'une paire ignorée ne change pas la perte. Sans le masque, si."""
     e = torch.zeros(32, 32, dtype=torch.long)
