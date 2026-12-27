@@ -2509,6 +2509,23 @@ Branche `exp/E085-reel-et-surface`, partie de `exp/E076-simulateur`. Vérités d
 - **Verdict** : les seuils d'E085. Un écart de moins de 0,03 entre deux réseaux d'une seule graine ne prouve rien.
 - **Hypothèses** : P1 dépasse Q sur le simulé de contrôle et sur `moka_pot`. Sur `minotaur`, un gain viendrait des vraies pièces à la couleur liée, donc déjà visible sur Q.
 
+- **Résultat de Q, P1 et P2, le 2026-12-27 à 10:32** (trois objets de développement, `sneakers` pas encore lu, carte 3D au niveau 0,5) :
+
+  | | N, N2 | Q | P1 | P1 sans les mesures ajoutées | P2 | P1 et P2 | t13 |
+  |---|---|---|---|---|---|---|---|
+  | `dev2`, même chaîne | 0,898, 0,850 | 0,849 | 0,889 | 0,892 | 0,886 | 0,878 | |
+  | `dev2` sans la théière `d02` | 0,912, 0,894 | 0,892 | 0,925 | 0,928 | 0,921 | 0,923 | |
+  | simulé de contrôle v2 | | 0,807 | 0,832 | 0,833 | 0,842 | 0,838 | |
+  | trois objets, vue par vue | 0,458, 0,535 | 0,491 | **0,640** | 0,618 | 0,614 | 0,614 | 0,633 |
+  | trois objets, carte 3D | 0,462, 0,584 | 0,610 | **0,692** | 0,682 | **0,693** | 0,661 | 0,657 |
+  | `moka_pot`, vue et carte | 0,26 et 0,29, 0,54 et 0,72 | 0,36 et 0,73 | 0,78 et 0,97 | 0,72 et 0,96 | 0,71 et 0,95 | 0,72 et 0,97 | 0,79 et 0,87 |
+  | `minotaur`, vue et carte | 0,17 et 0,13, 0,09 et 0,05 | 0,14 et 0,13 | 0,16 et 0,13 | 0,16 et 0,11 | 0,16 et 0,15 | 0,15 et 0,04 | 0,14 et 0,12 |
+  | accord entre poses, `moka_pot` | 0,31, 0,32 | 0,45 | 0,59 | 0,50 | 0,51 | 0,51 | 0,65 |
+
+- **D'où vient le gain** : du nombre de scènes (P1 et P2 contre Q : 0,12 à 0,15 vue par vue, 0,08 en carte 3D). La nature des scènes et la recette, à 1 000 scènes, n'apportent rien de net (Q contre N et N2). Les mesures ajoutées donnent 0,02 au plus, dans le bruit. Q avait appris ses scènes par cœur : sa perte finit à 0,21, celle de P1 à 0,42.
+- **Règle de choix du réseau conseillé, écrite à 10:36 avant la note de R et R0 et avant toute lecture de `sneakers`** : la meilleure moyenne de la note vue par vue et de la carte 3D sur les trois objets de développement, sans perdre plus de 0,02 sur `dev2` face au meilleur. Parmi P1, P2, P1 et P2, et R si le critère d'E093 est rempli. `sneakers` est ensuite noté une seule
+  fois. Le verdict se lit sur le réseau conseillé, les autres graines sont données à côté.
+
 ### E087. La réplique de `moka_pot` sous une seule LED
 
 - **Question** : quelles causes générales séparent le traceur d'une vraie photo de métal poli, et que faut-il donner à toutes les scènes d'entraînement ?
