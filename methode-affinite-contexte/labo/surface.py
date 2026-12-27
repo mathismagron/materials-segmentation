@@ -1,6 +1,6 @@
 """E069 : une seule partition de la surface, à partir de lectures faites depuis plusieurs vues de référence d'un même objet.
 
-python -m labo.surface <lecture> <rasters> <sortie> [--objets a,b] [--decalage 0.5] [--avis dossier:poids ...]
+python -m labo.surface <lecture> <rasters> <sortie> [--objets a,b] [--decalage 0.5] [--avis dossier:poids[:zéro] ...]
 `lecture` : dossier de `labo.gpu --garder`, un cas par pose. `rasters` : dossier de `labo.refs`, pour le point et la normale de chaque cellule.
 Écrit `<sortie>/<cas>.npz` au format de `labo.gpu`, avec les mêmes numéros de matière dans toutes les poses, et `<sortie>/<objet>_surface.npz`
 (points, normales, matière). Aucune vérité n'est lue.
@@ -28,11 +28,16 @@ RASANT = 0.05
 BORNE_AVIS = 6.0
 
 
-def second_avis(dossier, cas, cellules):
-    """Log-cote entre cellules d'un avis appris ailleurs, bornée."""
+def second_avis(dossier, cas, cellules, zero=0.0):
+    """Log-cote entre cellules d'un avis appris ailleurs, bornée. `zero` : la cote qui, chez lui, ne penche d'aucun côté."""
     with np.load(Path(dossier) / f"{cas}__0.npz") as f:
         z, biais = torch.from_numpy(f["tete"].astype(np.float32))[cellules], float(f["biais"])
-    return (biais - torch.cdist(z, z) ** 2).clamp(-BORNE_AVIS, BORNE_AVIS)
+    return (biais - zero - torch.cdist(z, z) ** 2).clamp(-BORNE_AVIS, BORNE_AVIS)
+
+
+def avis_lu(x):
+    dossier, *nombres = x.split(":")
+    return (dossier, *map(float, nombres))
 
 
 def vue(lecture, raster, cas, avis=()):
@@ -44,8 +49,8 @@ def vue(lecture, raster, cas, avis=()):
         assert len(d["P"]) == n == len(z["regions"]), cas
         f = {k: z[k] for k in z.files}
     i = torch.as_tensor(ia)
-    for dossier, poids in avis:
-        S = (S + poids * second_avis(dossier, cas, i).to(S)).clamp(-BORNE, BORNE)  # la partition suppose des log-cotes bornées
+    for dossier, poids, *zero in avis:
+        S = (S + poids * second_avis(dossier, cas, i, *zero).to(S)).clamp(-BORNE, BORNE)  # la partition suppose des log-cotes bornées
     cos = d["x"][110].float()[i].clamp(RASANT, 1).numpy()  # inclinaison de la surface face à la caméra
     return {"S": (S + S.T) / 2, "P": d["P"].float()[i].numpy(), "N": d["N"].float()[i].numpy(), "F": cos**2, "n": n, "f": f, "ia": ia}
 
@@ -88,6 +93,19 @@ def voter(regions, etiquettes, K):
     return s.argmax(1)
 
 
+def ecrire(V, cas, objet, sortie, decalage):
+    """La partition de la surface et une carte par pose, aux mêmes numéros. Rend le nombre de matières."""
+    P, N, e, pas = partager(V, decalage)
+    K = int(e.max()) + 1
+    arbre = cKDTree(np.c_[P, 3 * pas * N])
+    for c, v in zip(cas, V):
+        sur = e[arbre.query(np.c_[v["P"], 3 * pas * v["N"]])[1]]
+        t = voter(v["f"]["reg_appuis"], sur, K)[v["f"]["regions"]].astype(np.uint8)
+        np.savez_compressed(sortie / f"{c}.npz", e=t, tous=t[None], decalages=np.array([decalage]), **{k: v["f"][k] for k in ("forme", "origine", "cellules") if k in v["f"]})
+    np.savez_compressed(sortie / f"{objet}_surface.npz", points=P, normales=N, matiere=e.astype(np.uint8))
+    return K
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("lecture", type=Path)
@@ -95,7 +113,7 @@ if __name__ == "__main__":
     p.add_argument("sortie", type=Path)
     p.add_argument("--objets")
     p.add_argument("--decalage", type=float, default=0.5)
-    p.add_argument("--avis", nargs="*", default=[], type=lambda x: (x.rsplit(":", 1)[0], float(x.rsplit(":", 1)[1])))
+    p.add_argument("--avis", nargs="*", default=[], type=avis_lu)
     a = p.parse_args()
     a.sortie.mkdir(parents=True, exist_ok=True)
     par = {}
@@ -105,12 +123,4 @@ if __name__ == "__main__":
         if len(cas) < 2 or a.objets and not any(objet.startswith(o) for o in a.objets.split(",")):
             continue
         V = [vue(a.lecture, a.rasters, c, a.avis) for c in cas]
-        P, N, e, pas = partager(V, a.decalage)
-        K = int(e.max()) + 1
-        arbre = cKDTree(np.c_[P, 3 * pas * N])
-        for c, v in zip(cas, V):
-            sur = e[arbre.query(np.c_[v["P"], 3 * pas * v["N"]])[1]]
-            t = voter(v["f"]["reg_appuis"], sur, K)[v["f"]["regions"]].astype(np.uint8)
-            np.savez_compressed(a.sortie / f"{c}.npz", e=t, tous=t[None], decalages=np.array([a.decalage]), **{k: v["f"][k] for k in ("forme", "origine", "cellules") if k in v["f"]})
-        np.savez_compressed(a.sortie / f"{objet}_surface.npz", points=P, normales=N, matiere=e.astype(np.uint8))
-        print(objet, len(cas), "poses", K, "matières", flush=True)
+        print(objet, len(cas), "poses", ecrire(V, cas, objet, a.sortie, a.decalage), "matières", flush=True)

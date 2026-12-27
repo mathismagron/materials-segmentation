@@ -2862,6 +2862,11 @@ Essai conçu par Mathis sur `claude/cool-sagan-9xgnl6`, où il porte le numéro 
 - **Réserve** : le socle écarte le simple classement par noms de matière. Ici aucun nom ne sort, l'avis visuel s'ajoute à la mesure physique. La question Q13 (modèle pré-entraîné) reste ouverte côté encadrants, à leur signaler si l'essai marche.
 - **Règle de choix, écrite le 2026-12-27 à 20:25 UTC, avant toute somme** : `labo.reel.avis`, réseau P1, décalage 0,5, poids 0, 0,25, 0,5, 1, 2 et 4, deux graines de tête, image `base` ou `moyenne`. Un seul couple (image, poids) est gardé : celui dont la moyenne de la carte 3D sur `moka_pot`, `buddha`, `Shoe` et `Moulage`, les deux graines réunies, est la plus haute.
   `minotaur` se lit ensuite à ce couple seul. Les autres cases du tableau sont données pour information.
+- **Lecture 1, 2026-12-27, tête 1** : aire 0,993 entre marbre et patine (0,978 pour DINOv3 gelé, 0,666 pour P1), 0,944 sur `moka_pot` (0,797 gelé). Mais la règle ci-dessus garde l'image `base` au poids 1, où `minotaur` fait 0,140 : **la somme simple échoue**. Au poids 2, `buddha` tombe à 0 (un seul groupe) et `minotaur` monte à 0,39.
+- **Pourquoi, vu dans les log-cotes par couple** (`labo.reel.cotes`) : la tête ordonne bien les paires, mais son zéro est décalé. Elle donne +2,5 à +4 à deux points de même matière et seulement -0,9 à marbre et patine, +2,6 à dorure et peinture rouge. Dans les photos DMS, « autre matière » veut surtout dire un autre objet. Dans nos cas, tout est sur le même objet.
+  P1 fait l'inverse : -3,5 entre dorure et peinture, +1,2 entre marbre et patine.
+- **Règle 2, écrite à 21:05 UTC avant lecture** : S = P1 + poids × (tête - zéro), poids 0,5, 1 et 1,5, zéro 0, 1, 1,5, 2 et 2,5, image `base` seule, les deux graines. Le couple gardé est celui dont la moyenne sur `moka_pot`, `buddha`, `Shoe` et `Moulage` est la plus haute, les deux graines réunies. `minotaur` se lit à ce couple. L'idée du zéro vient d'un
+  tableau où `minotaur` figurait, sa valeur non.
 - **Budget** : 1 h 30 de carte. **Licence** : étiquettes DMS en CC BY-NC 4.0, photos Open Images en CC BY 2.0. Les poids de la tête héritent de l'usage non commercial.
 
 ## Pièges relevés
