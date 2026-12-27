@@ -2911,6 +2911,17 @@ Essai conçu par Mathis sur `claude/cool-sagan-9xgnl6`, où il porte le numéro 
 - **Critère, écrit le 2026-12-27 à 21:40 UTC avant lecture** : la finesse compte si la moyenne des dix couples gagne au moins 0,05 à la même taille d'entrée, pour DINOv3 gelé et pour les deux têtes. Alors on prend les photos en d4 pour l'avis visuel des objets de MARTINE.
 - **Réserve** : `Shoe` est déjà rendue à environ 0,29 mm par pixel, plus fin que MARTINE en d8. Une troisième lecture, ramenée à 0,48 mm, dira ce que coûte d8.
 - **Budget** : 30 min de carte.
+- **Lecture, 2026-12-27 à 22:14 UTC : réfutée.** Aire moyenne des dix couples de tissus et de similicuir de `Shoe`, huit poses :
+
+  | Photo | DINOv3 gelé | tête 1 | tête 2 |
+  |---|---|---|---|
+  | ramenée à 0,48 mm par pixel (quatre poses sur huit seulement, voir plus bas) | 0,853 | 0,894 | 0,887 |
+  | de départ, 0,3 mm | 0,853 | 0,894 | 0,886 |
+  | deux fois plus fine, 0,15 mm | 0,852 | 0,891 | 0,883 |
+
+  Une entrée de 2 048 pixels au lieu de 1 024 ne change rien non plus (0,002 au plus). Vu en grand, la maille se lit déjà à 0,48 mm. Inutile donc de prendre des photos plus fines pour l'avis visuel.
+- **Ce que la lecture apprend** : l'ordre est bon (0,89 entre deux tissus de `Shoe`), c'est le **zéro** qui est faux : la même tête donne +2 à deux tissus différents. La cause est dans ce qu'on lui a appris, pas dans la photo (E104).
+- **Réserves** : un seul objet. Sa texture mesurée a sa propre finesse, qui borne la photo la plus fine. La version à 0,48 mm a été mal ramenée sur les poses inclinées (pas estimé sur la surface et non sur l'axe).
 
 ### E104. Apprendre à l'avis visuel ce qu'est une autre matière sur le même objet
 
@@ -2919,6 +2930,8 @@ Essai conçu par Mathis sur `claude/cool-sagan-9xgnl6`, où il porte le numéro 
 - **Essai** : `labo.photos_simulees` sur les lots à matières mesurées impaires (`v3+mesurees`, `v3+tissus`), chaque matière étant sa propre classe. Puis `labo.tete_visuelle apprendre --plus <dossier> --part 0.5` : la moitié des photos DMS remplacée, même durée, deux graines. Aucun objet annoté, ni modèle proche, ni matière paire.
 - **Critère, écrit le 2026-12-27 à 21:40 UTC avant lecture** : au réglage de `labo.reel.caler` refait pour elles, chaque tête doit (1) descendre la perte hors objet à 0,185 au plus (0,193 et 0,194 sans scènes simulées), (2) donner au plus -0,5 entre marbre et patine et au moins 0,40 à la carte 3D de `minotaur`, (3) sans perdre plus de 0,03 sur `moka_pot` et `buddha`. Sur `Shoe`, la log-cote moyenne entre maille, lacets et doublure doit passer sous zéro (+2,1 aujourd'hui).
 - **Budget** : 1 h 30 de carte.
+- **Lecture, tête s1, 2026-12-27 à 22:17 UTC : critère manqué** (2 584 photos simulées, dont 1 265 à plusieurs matières). Perte hors objet avec P1 : 0,206, contre 0,192 et 0,195 pour les têtes 1 et 2 (`labo.reel.empiler`, qui règle aussi le poids de P1). Marbre et patine à -0,3 au lieu de -0,5. Gain réel mais petit sur `Shoe` (0,27 contre 0,28) et `moka_pot`, perte nette sur `d02_theiere` (0,51 contre 0,37). La seconde graine a été arrêtée.
+- **Pourquoi, supposé** : sur ces photos, les matières non mesurées (plastique, émail, laque) ne sont que des aplats de couleur sans reflet. On y demande à la tête de séparer ce que l'image ne montre pas, elle devient prudente partout.
 
 ### E105. Empiler plusieurs avis au lieu d'en choisir un
 
@@ -2926,6 +2939,13 @@ Essai conçu par Mathis sur `claude/cool-sagan-9xgnl6`, où il porte le numéro 
 - **Essai** : `labo.reel.empiler`. S = somme (poids x log-cote) - zéro, poids positifs, appris par la perte des paires sur seize objets (douze de `dev2`, `moka_pot`, `buddha`, `Shoe`, `Moulage`), un objet laissé de côté à chaque fois, `minotaur` jamais appris. Membres : t13, N, P1, P2, N2, Q et les têtes visuelles.
 - **Règle de choix de la chaîne finale, écrite le 2026-12-27 à 21:45 UTC avant lecture** : la perte hors objet la plus basse. À moins de 2 % d'écart, le moins de membres. Les cartes 3D se font ensuite au réglage trouvé, décalage 0. L'empilement n'est retenu que s'il baisse la perte d'au moins 5 % face au meilleur réseau seul avec les mêmes têtes. **Les notes de `sneakers` publiées hier pour chaque réseau n'entrent pas dans ce choix.**
 - **Budget** : 1 h de carte pour les lectures manquantes.
+
+### E106. L'information est-elle dans nos mesures, dans le réseau, ou seulement dans la photo ?
+
+- **Question** : E096 accuse la loi des scènes, mais la critique a raison, son classifieur ne départage pas « nos scènes apprennent mal » et « nos mesures ne contiennent pas la réponse ». Même doute pour les tissus.
+- **Essai** : une sonde linéaire (`labo.reel.sonde`) apprend à séparer deux matières sur une moitié du vrai objet et se lit sur l'autre, d'après nos mesures seules (sans couleur, forme ni position), la texture seule, le vecteur du réseau P1, celui de la tête visuelle et DINOv3 gelé. Témoin : la même sonde sur deux moitiés d'une seule matière.
+- **Lecture prévue, écrite le 2026-12-27 à 22:30 UTC** : si nos mesures donnent au moins 0,95 entre marbre et patine et que P1 donne nettement moins (0,05 d'écart), l'information est là et c'est l'apprentissage qui la perd. Il faut alors corriger les scènes. Si nos mesures donnent moins de 0,85 et DINOv3 plus de 0,95, il faut une autre entrée. Même lecture pour les couples de tissus de `Shoe`. Un écart ne compte que s'il dépasse le témoin d'au moins 0,10.
+- **Budget** : quelques minutes de processeur. Diagnostic seulement, la vérité de l'objet sert à la sonde.
 
 ## Pièges relevés
 
