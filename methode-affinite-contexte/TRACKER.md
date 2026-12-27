@@ -2988,7 +2988,7 @@ Essai conçu par Mathis sur `claude/cool-sagan-9xgnl6`, où il porte le numéro 
 - **Constat** (`e102/empile_3.pt`, réseau P2 et tête 1) : après l'ajout de la tête, cinq des douze pires couples sont deux tissus de `Shoe` (paillettes et doublure, maille et paillettes, maille et doublure, maille et lacets, lacets et paillettes). La tête y donne +2,0 à +2,5, soit « même matière ». Quatre têtes, deux images et deux graines disent la même chose : en ajouter du même genre ne change plus la perte (0,181 partout).
 - **Explication à tester** : dans DMS, un morceau « tissu » est un bloc d'étiquettes voisines. Une chemise et un pantalon qui se touchent y sont un seul morceau, donc « même matière ». La tête a appris que tout tissu est le même.
 - **Essai** : (1) dans un morceau de tissu, seules les paires à moins de six jetons (96 pixels) comptent (`--pres 6`). (2) Un quart des photos vient des scènes `v3+tissus`, entièrement en tissus mesurés impairs de même couleur, sans aucune matière en aplat, ce qui manquait à E104. Même durée, deux graines. Témoin : (1) seul, une graine.
-- **Critère, écrit le 2026-12-27 à 23:45 UTC avant lecture** : avec P2 (`labo.reel.empiler`), chaque graine descend la perte hors objet à 0,177 au plus (0,181 et 0,183 pour les têtes 1 et 2), donne au plus +1,0 en moyenne aux cinq couples de tissus de `Shoe`, et garde marbre et patine à -0,5 au plus.
+- **Critère, écrit le 2026-12-27 à 23:30 UTC avant lecture** : avec P2 (`labo.reel.empiler`), chaque graine descend la perte hors objet à 0,177 au plus (0,181 et 0,183 pour les têtes 1 et 2), donne au plus +1,0 en moyenne aux cinq couples de tissus de `Shoe`, et garde marbre et patine à -0,5 au plus.
 - **Budget** : 2 h de carte partagée.
 
 ### E108. Apprendre l'avis visuel sur des images où chaque matière est vraiment étiquetée
@@ -2997,7 +2997,7 @@ Essai conçu par Mathis sur `claude/cool-sagan-9xgnl6`, où il porte le numéro 
 - **Données** : 8 000 images tirées de 92 décors (`labo.dumas`), 400 de six autres décors pour la validation. Licence « Adobe Research », recherche non commerciale. Un morceau est une matière de base, sa classe est la texture qui la contient. Deux matières de base d'un même motif sont **ignorées** : un motif imprimé ne fait pas deux matières (P1), un vrai mélange en fait deux, et le jeu ne dit pas lequel.
 - **Vu en grand** : décors d'intérieur, matières souvent criardes et posées sans souci du réel (cuisine en pierre, canapé camouflage). Les photos DMS restent donc la moitié du mélange.
 - **Essai** : `--plus <dumas> --part 0.5 --pres 6`, même durée que la tête 1, deux graines.
-- **Critère, écrit le 2026-12-28 à 00:00 UTC avant lecture** : celui d'E107 (perte hors objet avec P2 à 0,177 au plus, au plus +1,0 en moyenne aux cinq couples de tissus de `Shoe`, marbre et patine à -0,5 au plus), pour chaque graine.
+- **Critère, écrit le 2026-12-27 à 23:48 UTC avant lecture** : celui d'E107 (perte hors objet avec P2 à 0,177 au plus, au plus +1,0 en moyenne aux cinq couples de tissus de `Shoe`, marbre et patine à -0,5 au plus), pour chaque graine.
 - **Budget** : 1 h 30 de carte partagée.
 
 ## Pièges relevés
