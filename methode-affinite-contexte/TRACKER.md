@@ -2504,15 +2504,15 @@ Branche `exp/E085-reel-et-surface`, partie de `exp/E076-simulateur`. Vérités d
 | | `moka_pot` | `minotaur` | `buddha` | `sneakers` | moyenne |
 |---|---|---|---|---|---|
 | couleur seule | 0,02, 0,12 | 0,42, 0,36 | 0,30, 0,34 | 0,29, 0,38 | 0,25, 0,30 |
-| t13 | 0,79, 0,87 | 0,14, 0,12 | 0,97, 0,98 | 0,39, 0,41 | 0,57, 0,60 |
-| **P1, conseillé** | 0,78, 0,97 | 0,16, 0,13 | 0,98, 0,98 | 0,30, 0,28 | 0,56, 0,59 |
+| t13 | 0,79, 0,87 | 0,14, 0,12 | 0,97, 0,98 | 0,39, 0,41 | 0,57, 0,59 |
+| **P1, conseillé** | 0,78, 0,96 | 0,16, 0,13 | 0,98, 0,98 | 0,30, 0,28 | 0,55, 0,59 |
 | P2, autre graine | 0,71, 0,95 | 0,16, 0,15 | 0,97, 0,98 | 0,38, 0,30 | 0,55, 0,59 |
 
 | Seuil figé | Résultat | Verdict |
 |---|---|---|
 | 1. `dev2` de P1 et P2 lus seuls au moins 0,913, réel vue par vue au moins 0,435 sans objet en baisse de plus de 0,05 | `dev2` 0,889 et 0,886, soit 0,888. Réel 0,555 (P1) | `dev2` **manqué**, réel atteint |
 | 2. accord entre poses : 0,75 sur `moka_pot`, 0,60 sur `sneakers` | 0,59 et 0,42 (P1) | **manqué** |
-| 3. carte 3D au-dessus de la lecture par vue et de t13 (0,57 et 0,60) | 0,589, au-dessus de 0,555 et de 0,57, sous 0,60 | **manqué de peu** |
+| 3. carte 3D au-dessus de la lecture par vue et de t13 (0,57 et 0,60) | 0,589, au-dessus de 0,555 et de 0,57, sous 0,60 (0,595 sans arrondi) | **manqué de peu** |
 | 4. `moka_pot` couvert 10 % mieux, aucun objet dégradé de plus de 3 % | -10,0 %, sphère mate +5,0 % (E090) | **manqué** |
 
 La comparaison objet par objet du seuil 1 prend la moyenne de N et de N2 lus seuls. Face à N seul, `sneakers` baisse de 0,06 avec P1. Les cartes 3D de t13 sont ici à son propre niveau de décision. Au même niveau (0,5) et par une seule chaîne, les trois objets de développement font 0,65 (N et N2 réunis), 0,66 (t13) et 0,69 (P1). Quatre
@@ -2544,7 +2544,7 @@ objets, c'est peu : un écart de quelques centièmes ne prouve rien.
   | simulé de contrôle v2 | | 0,807 | 0,832 | 0,833 | 0,842 | 0,838 | |
   | trois objets, vue par vue | 0,458, 0,535 | 0,491 | **0,640** | 0,618 | 0,614 | 0,614 | 0,633 |
   | trois objets, carte 3D | 0,462, 0,584 | 0,610 | **0,692** | 0,682 | **0,693** | 0,661 | 0,657 |
-  | `moka_pot`, vue et carte | 0,26 et 0,29, 0,54 et 0,72 | 0,36 et 0,73 | 0,78 et 0,97 | 0,72 et 0,96 | 0,71 et 0,95 | 0,72 et 0,97 | 0,79 et 0,87 |
+  | `moka_pot`, vue et carte | 0,26 et 0,29, 0,53 et 0,72 | 0,36 et 0,73 | 0,78 et 0,96 | 0,72 et 0,96 | 0,71 et 0,95 | 0,72 et 0,97 | 0,79 et 0,87 |
   | `minotaur`, vue et carte | 0,17 et 0,13, 0,09 et 0,05 | 0,14 et 0,13 | 0,16 et 0,13 | 0,16 et 0,11 | 0,16 et 0,15 | 0,15 et 0,04 | 0,14 et 0,12 |
   | accord entre poses, `moka_pot` | 0,31, 0,32 | 0,45 | 0,59 | 0,50 | 0,51 | 0,51 | 0,65 |
 

@@ -5,9 +5,9 @@ Nuit du 2026-12-26 au 2026-12-27, branche `exp/E085-reel-et-surface`, fiches E08
 ## L'essentiel
 
 1. **Pour la première fois, nos réseaux sont notés sur de vrais objets annotés.** Surprise : t13, un vieux réseau, y battait tous ceux de la veille.
-2. **Dix fois plus de scènes font un vrai progrès sur la cafetière.** La carte 3D de `moka_pot` atteint 0,97 et 0,95 sur deux graines. Lus au même niveau de décision, les réseaux d'hier réunis font 0,84 et t13 0,87.
+2. **Dix fois plus de scènes font un vrai progrès sur la cafetière.** La carte 3D de `moka_pot` atteint 0,96 et 0,95 sur deux graines. Lus au même niveau de décision, les réseaux d'hier réunis font 0,84 et t13 0,87.
 3. **Ce progrès ne s'étend pas à la chaussure, notre preuve finale.** Sur `sneakers`, le réseau conseillé fait 0,30 par vue et 0,28 en carte 3D, contre 0,39 et 0,41 pour t13.
-4. **Sur les quatre objets, nous arrivons donc à la hauteur de t13, sans le dépasser** : 0,56 contre 0,57 par vue, 0,59 contre 0,60 en carte 3D. Les réseaux d'hier étaient à 0,44.
+4. **Sur les quatre objets, nous arrivons donc à la hauteur de t13, sans le dépasser** : 0,555 contre 0,572 par vue, 0,589 contre 0,595 en carte 3D. Les réseaux d'hier étaient à 0,44.
 5. **La suite n'est pas 30 000 scènes du même genre.** Ce qui bloque encore n'a pas bougé avec dix fois plus de scènes.
 
 Les notes sont des ARI : 1 veut dire que la carte est celle de l'annotation, 0 qu'elle ne vaut pas mieux que le hasard.
@@ -20,7 +20,7 @@ Les notes sont des ARI : 1 veut dire que la carte est celle de l'annotation, 0 q
 | 2. Scènes et couverture | environ 10 000, `moka_pot` 10 % plus proche, aucun objet dégradé de plus de 3 % | 9 973 scènes, `moka_pot` 10,0 % plus proche, mais la sphère mate recule de 5 % | scènes **atteint**, couverture **manqué** |
 | 3. Meilleurs réseaux | 0,913 sur `dev2`, sans perdre sur le réel | 0,889 et 0,886, soit 0,888. Sur le réel : 0,555 contre 0,435 | `dev2` **manqué**, réel **atteint** |
 | 4. Accord entre poses | 0,75 sur `moka_pot`, 0,60 sur `sneakers` | 0,59 et 0,42 | **manqué** |
-| 5. La carte 3D bat la lecture par vue et t13 | 0,57 et 0,60 | 0,589. Elle bat la lecture par vue (0,555), pas la carte de t13 | **manqué de peu** |
+| 5. La carte 3D bat la lecture par vue et t13 | 0,57 et 0,60 | 0,589. Elle bat la lecture par vue (0,555), pas la carte de t13 (0,595, soit 0,60 arrondi dans le seuil) | **manqué de peu** |
 | 6. Faut-il 30 000 scènes ? | une réponse claire | non, voir plus bas | **répondu** |
 
 `dev2` lui-même est fragile : N et N2, relus cette nuit, n'y font plus que 0,874 au lieu de 0,893. Face à eux par la même chaîne, le gain est de 0,014.
@@ -32,10 +32,10 @@ Par vue, puis en une seule carte 3D. `sneakers` a été lu une fois au départ e
 | | `moka_pot` | `minotaur` | `buddha` | `sneakers` | moyenne |
 |---|---|---|---|---|---|
 | couleur seule | 0,02, 0,12 | 0,42, 0,36 | 0,30, 0,34 | 0,29, 0,38 | 0,25, 0,30 |
-| t13 | 0,79, 0,87 | 0,14, 0,12 | 0,97, 0,98 | 0,39, 0,41 | **0,57, 0,60** |
+| t13 | 0,79, 0,87 | 0,14, 0,12 | 0,97, 0,98 | 0,39, 0,41 | **0,57, 0,59** |
 | N (hier) | 0,26, 0,29 | 0,17, 0,13 | 0,93, 0,97 | 0,36, 0,43 | 0,43, 0,46 |
-| N2 (hier) | 0,54, 0,73 | 0,08, 0,05 | 0,98, 0,98 | 0,17, 0,17 | 0,44, 0,48 |
-| **P1, conseillé** | 0,78, **0,97** | 0,16, 0,13 | 0,98, 0,98 | 0,30, 0,28 | 0,56, 0,59 |
+| N2 (hier) | 0,53, 0,73 | 0,08, 0,05 | 0,98, 0,98 | 0,17, 0,17 | 0,44, 0,48 |
+| **P1, conseillé** | 0,78, **0,96** | 0,16, 0,13 | 0,98, 0,98 | 0,30, 0,28 | 0,55, 0,59 |
 | P2, autre graine | 0,71, 0,95 | 0,16, 0,15 | 0,97, 0,98 | 0,38, 0,30 | 0,55, 0,59 |
 
 Les cartes 3D de N, N2 et t13 sont ici au niveau de décision de chacun, comme au départ. Au même niveau (0,5) et par une seule chaîne, la moyenne des trois objets de développement est de 0,65 pour N et N2 réunis, 0,66 pour t13 et 0,69 pour P1. L'avance de P1 est donc réelle mais modeste, et vient toute de `moka_pot`.
@@ -51,7 +51,7 @@ Quatre objets, c'est peu : un écart de quelques centièmes entre deux lignes ne
 
 ## Ce qu'on a compris
 
-1. **La cafetière était mal copiée à cause de notre façon de régler.** Ajuster pixel à pixel éteignait les reflets et rendait l'aluminium deux fois trop sombre. Corrigé, avec du grain, des taches et des rayures tirés au hasard. L'erreur passe de 0,225 à 0,182, loin des 0,150 visés, mais l'aspect est bien plus juste.
+1. **La cafetière était mal copiée à cause de notre façon de régler.** Ajuster pixel à pixel éteignait les reflets et rendait l'aluminium deux fois trop sombre. Corrigé, avec du grain, des taches et des rayures tirés au hasard. Réglée point par point, la copie passe de 0,225 à 0,182 d'erreur, loin des 0,150 visés. Avec des taches tirées au hasard, comme dans nos scènes, l'erreur reste à 0,23 : une tache au hasard ne tombe jamais au bon endroit. C'est l'aspect qui est bien plus juste.
 2. **Le grain du rendu ne trompe pas le réseau** : deux tirages donnent des cartes d'accord à 0,97. Le débruitage est abandonné.
 3. **La façon de réunir les vues compte peu.** Neuf approches comparées, aucune ne bat la moyenne simple. Réunir les vues aide beaucoup, la règle choisie non. Une erreur partagée par la plupart des vues ne se corrige pas après coup.
 4. **Lire 24 photos par pose au lieu de 8 aide un peu partout** avec P1 (accord sur `moka_pot` de 0,61 à 0,71), sans passer les seuils fixés. À reprendre.

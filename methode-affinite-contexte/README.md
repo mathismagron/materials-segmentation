@@ -16,8 +16,8 @@ Au 2026-12-27 : piste en cours, non validée. Résumé de la dernière nuit dans
 
 | Quatre objets réels annotés, ARI par vue et en carte 3D | `moka_pot` | `minotaur` | `buddha` | `sneakers` | moyenne |
 |---|---|---|---|---|---|
-| **P1** | 0,78, 0,97 | 0,16, 0,13 | 0,98, 0,98 | 0,30, 0,28 | 0,56, 0,59 |
-| t13 | 0,79, 0,87 | 0,14, 0,12 | 0,97, 0,98 | 0,39, 0,41 | 0,57, 0,60 |
+| **P1** | 0,78, 0,96 | 0,16, 0,13 | 0,98, 0,98 | 0,30, 0,28 | 0,55, 0,59 |
+| t13 | 0,79, 0,87 | 0,14, 0,12 | 0,97, 0,98 | 0,39, 0,41 | 0,57, 0,59 |
 
 **Sa limite** : sur `sneakers`, lu une seule fois à la fin, P1 fait moins bien que t13. Sur quatre objets, il est à la hauteur de t13 sans le dépasser. Garder t13 en comparaison sur les objets faits de tissus. `minotaur` (marbre et patine) n'est résolu par aucun réseau.
 
