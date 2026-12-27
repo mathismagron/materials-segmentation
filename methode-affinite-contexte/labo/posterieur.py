@@ -136,10 +136,12 @@ def apprendre(a):
         for x, e in controle:
             i, j = paires(x, e, 2000, g)
             S.append(r(entree(x[i], x[j], moy, ecart))[:, 0].cpu()), Y.append((e[i] == e[j]).cpu())
+    dedans = [aire(x.numpy(), y.numpy()) for x, y in zip(S, Y) if y.any() and not y.all()]  # scène par scène, celles à plusieurs matières
     S, Y = torch.cat(S), torch.cat(Y)
     p = S.sigmoid()
     cases = [(round(float(p[m].mean()), 3), round(float(Y[m].float().mean()), 3), int(m.sum())) for b in range(10) if (m := (p >= b / 10) & (p < (b + 1) / 10)).any()]
-    print(json.dumps({"scenes": len(ecole), "controle": len(controle), "aire": round(aire(S.numpy(), Y.numpy()), 4), "calibration": cases}))
+    print(json.dumps({"scenes": len(ecole), "controle": len(controle), "aire": round(aire(S.numpy(), Y.numpy()), 4), "a_plusieurs": len(dedans),
+                      "aire_par_scene": round(float(np.mean(dedans)), 4), "erreur_type": round(float(np.std(dedans) / max(1, len(dedans)) ** 0.5), 4), "calibration": cases}))
     torch.save({"garde": garde, "moy": moy.cpu(), "ecart": ecart.cpu(), "poids": r.cpu().state_dict(), "sans": a.sans}, a.sortie)
 
 
