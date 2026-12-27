@@ -2,7 +2,7 @@
 
     python -m labo.reel.avis <sortie> --reseau P1 --avis tete1=<dossier de tete_visuelle decrire> [...] --poids 0,0.5,1 [--zeros 0,1.5] [--decalage 0.5]
 
-Lit `~/s/eval/c1_<réseau>/vue` et `~/s/eval/mesures/<réseau>/vue`. `sneakers` n'est jamais lu ici.
+Lit `~/s/eval/c1_<réseau>/vue`, `~/s/eval/mesures/<réseau>/vue` et `~/s/eval/dev2g/<réseau>` (`--objets dev2`, lecture faite avec `--garder`). `sneakers` n'est jamais lu ici.
 """
 
 import argparse
@@ -16,6 +16,7 @@ import numpy as np
 
 ANNOTES, MESURES = ("moka_pot", "minotaur", "buddha"), ("Shoe", "Moulage")
 OBJETS = (*ANNOTES, *MESURES)
+DEV2 = ("d01_masque", "d02_theiere", "d03_perceuse", "d04_sac", "d05_bouilloire", "d06_lanterne", "d07_montre", "d08_tambour", "d09_radio", "d10_manette", "d11_bougeoir", "d12_jarre")
 S = Path.home() / "s"
 
 
@@ -27,6 +28,12 @@ def noter(objet, d):
         assert not r.returncode, r.stderr[-2000:]
         n = json.loads((d / "note.json").read_text(encoding="utf-8"))
         return n["ari"], n["k_predit"]
+    if objet in DEV2:  # huit poses, une matière seule vaut 1 si elle reste entière (E084)
+        from labo.noter_lot2 import noter as lire
+        from labo.reel.evaluer import DEV2 as racine
+
+        R = [lire(f, racine)[1][0] for f in sorted((d / "3d").glob(f"{objet}_*_v8.npz"))]
+        return float(np.mean([r[0] for r in R])), round(float(np.median([r[1] for r in R])))
     from labo.reel.noter import ICI, noter_objet
 
     t = json.loads((ICI / "poses.json").read_text(encoding="utf-8"))["objets"][objet]
@@ -42,8 +49,8 @@ def un_objet(tache):
 
     torch.set_num_threads(3)
     objet, reseau, avis, reglages, sortie, decalage, pure = tache
-    lecture = S / "eval" / (f"mesures/{reseau}" if objet in MESURES else f"c1_{reseau}") / "vue"
-    refs = S / "eval" / ("mesures/refs" if objet in MESURES else "reel_refs_dev")
+    lecture = S / "eval" / (f"mesures/{reseau}/vue" if objet in MESURES else f"dev2g/{reseau}" if objet in DEV2 else f"c1_{reseau}/vue")
+    refs = S / "eval" / ("mesures/refs" if objet in MESURES else "dev2_refs" if objet in DEV2 else "reel_refs_dev")
     cas = sorted(f.stem for f in (lecture / "lectures").glob(f"{objet}_*_v8.pt"))
     V = [vue(lecture, refs, c) for c in cas]
     L = []
@@ -76,13 +83,13 @@ def principal():
     a = p.parse_args()
     reglages = [(w, c) for w in map(float, a.poids.split(",")) for c in map(float, a.zeros.split(","))]
     avis = [(n, d.split("+")) for n, d in (x.split("=", 1) for x in a.avis)]
-    objets = a.objets.split(",")
-    assert set(objets) <= set(OBJETS)
-    with ProcessPoolExecutor(len(objets)) as ex:
+    objets = [o for x in a.objets.split(",") for o in (DEV2 if x == "dev2" else (x,))]
+    assert set(objets) <= {*OBJETS, *DEV2}
+    with ProcessPoolExecutor(min(6, len(objets))) as ex:
         L = [x for l in ex.map(un_objet, [(o, a.reseau, avis, reglages, a.sortie, a.decalage, a.pure) for o in objets]) for x in l]
     (a.sortie / "notes.json").write_text(json.dumps(L, indent=1), encoding="utf-8")
     T = {(n, w, c, o): (s, k) for n, w, c, o, s, k in L}
-    print(f"{'avis':12s} poids  zéro " + " ".join(f"{o:>12s}" for o in objets) + "   sans minotaur")
+    print(f"{'avis':12s} poids  zéro " + " ".join(f"{o[:12]:>12s}" for o in objets) + "   sans minotaur")
     for n, _ in avis:
         for w, c in reglages:
             v = [T[n, w, c, o] for o in objets]

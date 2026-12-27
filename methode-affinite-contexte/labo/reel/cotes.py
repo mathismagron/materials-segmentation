@@ -12,18 +12,21 @@ import torch
 
 def verite_de(cas, d):
     """Matière de chaque cellule (−1 : incertaine) et noms, pour un objet annoté ou un objet mesuré de Bonn 2012."""
-    from labo.posterieur import verite
-
-    if cas.split("_")[0] not in ("Shoe", "Moulage"):
-        return verite(cas, d)
     import json
 
-    from labo.visuel import verite_cellules
     from PIL import Image
 
-    B = Path.home() / "donnees/bonn2012"
-    o, pose = cas.split("_")[0], int(cas.rsplit("_", 2)[1][1:])
-    noms = {m["id"]: m["nom"] for m in json.loads((B / "verite" / o / "materiaux.json").read_text(encoding="utf-8"))["materiaux"]}
+    from labo.posterieur import verite
+    from labo.visuel import verite_cellules
+
+    if cas[0] == "d" and cas[1:3].isdigit():  # `dev2-affinite`
+        B, o = Path.home() / "donnees/dev2-affinite", cas.rsplit("_", 3)[0]
+    elif cas.split("_")[0] in ("Shoe", "Moulage"):
+        B, o = Path.home() / "donnees/bonn2012", cas.split("_")[0]
+    else:
+        return verite(cas, d)
+    pose = int(cas.rsplit("_", 2)[1][1:])
+    noms = {m.get("id", i): m["nom"] for i, m in enumerate(json.loads((B / o / "verite" / "materiaux.json").read_text(encoding="utf-8"))["materiaux"], 1)}
     f = B / o / "verite" / "d8" / f"pose_{pose:02d}" / "materiau.png"
     e = verite_cellules(np.asarray(Image.open(f)), d["place"]["forme"], d["place"]["origine"], np.sort(d["place"]["cellules"]))
     return np.where((e > 0) & (e < 255), e, -1), ["", *(noms.get(i, "") for i in range(1, max(noms) + 1))]

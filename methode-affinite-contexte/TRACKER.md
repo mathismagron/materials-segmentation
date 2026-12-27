@@ -2889,6 +2889,10 @@ Essai conçu par Mathis sur `claude/cool-sagan-9xgnl6`, où il porte le numéro 
   Le découpage des régions mêlées seul fait passer `moka_pot` de 0,963 à 0,980 et ne coûte rien ailleurs.
 - **Ce que dit la règle 3** : elle garde poids 1, zéro 1 (0,808 contre 0,796 pour zéro 1,5), et `minotaur` y vaut 0,938 avec la tête 1, 0,140 avec la tête 2, 0,142 avec leur moyenne. **Selon la règle, le gain n'est donc pas acquis.** Quand la décision bascule, elle bascule entièrement : 0,14 ou 0,94, rien entre les deux. L'information est là (aire 0,99 pour les deux têtes),
   c'est le zéro qui est mal connu, et quatre objets ne suffisent pas à le fixer.
+- **Critique d'un Opus, 2026-12-27, vérifiée dans le code et suivie** : le zéro agit presque comme le décalage, donc il manque un témoin « P1 moins une constante ». La moyenne des têtes ne règle pas le zéro. Entre les zéros 1 et 1,5 presque tout l'écart vient de `Shoe`, dont la vérité n'est pas validée. L'ARI saute de 0,14 à 0,94 et ne peut pas servir à régler un
+  seuil. Et dans DMS, deux tissus différents qui se touchent comptent comme un seul morceau : la tête apprend en partie à les réunir.
+- **Règle 4, écrite à 21:35 UTC avant lecture** (`labo.reel.caler`, puis `labo.reel.avis --decalage 0`) : poids et zéro se règlent sur la perte logistique des paires, qui est continue, sur seize objets (douze de `dev2`, `moka_pot`, `buddha`, `Shoe`, `Moulage`), sans `minotaur`, chacun pesant autant. Le même calcul en laissant chaque objet de côté donne la dispersion.
+  Le témoin est P1 moins une constante, réglée de la même façon. **Gain acquis si**, à ce réglage, chaque tête seule fait au moins 0,40 sur la carte 3D de `minotaur` avec une log-cote moyenne entre marbre et patine d'au plus -0,5, si le témoin n'y arrive pas, et si `moka_pot` et `buddha` ne perdent pas plus de 0,03 face à P1 seul.
 - **Budget** : 1 h 30 de carte. **Licence** : étiquettes DMS en CC BY-NC 4.0, photos Open Images en CC BY 2.0. Les poids de la tête héritent de l'usage non commercial.
 
 ## Pièges relevés

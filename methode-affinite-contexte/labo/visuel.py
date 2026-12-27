@@ -28,7 +28,8 @@ from affinite_contexte.descripteurs import eclairement
 from affinite_contexte.extraction import SATURATION, _eclaires
 from affinite_contexte.garde import GARDE_VERITE
 
-PERMIS = ("moka_pot", "minotaur", "buddha", "Shoe", "Moulage")
+DEV2 = ("d01_masque", "d02_theiere", "d03_perceuse", "d04_sac", "d05_bouilloire", "d06_lanterne", "d07_montre", "d08_tambour", "d09_radio", "d10_manette", "d11_bougeoir", "d12_jarre")
+PERMIS = ("moka_pot", "minotaur", "buddha", "Shoe", "Moulage", *DEV2)  # développement seulement, jamais l'entraînement
 FINALE = "sneakers"
 GRIS = 0.5
 COS_BIEN = 0.3     # une lampe est bien orientée pour un pixel au-dessus de ce cosinus
