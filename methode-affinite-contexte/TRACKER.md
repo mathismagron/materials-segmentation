@@ -2808,6 +2808,10 @@ moins sans perdre plus de 0,03 sur `moka_pot` et `buddha`, `sneakers` à 0,45 au
 
 Essai conçu par Mathis sur `claude/cool-sagan-9xgnl6`, où il porte le numéro E085, déjà pris ici. Code porté sans changer l'idée. Question : pour chaque point, lire le relief fin dans la photo qui le voit le plus de face, en bandes de fréquence mesurées en millimètres, sépare-t-il mieux deux tissus, et change-t-il moins avec l'inclinaison ? Sa « porte » (essai sans entraînement) et ses seuils sont repris tels quels. Les deux bras d'entraînement ne se lancent que si elle s'ouvre.
 
+- **Seuils, écrits le 2026-12-27 avant tout calcul** : porte des canaux ouverte si l'aire qui sépare deux tissus des scènes de contrôle gagne au moins 0,03 avec le relief de face face à `texture()`, sur au moins 20 comparaisons. La condition « bouge moins avec l'inclinaison » se lit mais ne décide pas : deux vues d'un même point puisent souvent dans la même photo, elle est presque acquise d'avance. Porte des cartes : celle de Mathis, sur les scènes simulées, sans `sneakers`.
+- **Commande** : `RASTERS=<contrôle> POIDS=<poids de N et N2> SORTIE=runs/E101/porte bash labo/e101_porte.sh`. Coût : environ 1 h de carte avec les cartes, quelques minutes sans.
+- **Corrigé au passage** : un relief fait avant l'arrivée des autres vues n'était jamais refait. Deux lots de scènes dans des dossiers de même nom mêlaient leurs scènes de même numéro (`Traces`). Les entraînements d'hier ne sont pas touchés, leurs numéros étaient distincts.
+
 ### E102. Un avis appris sur de vraies photos étiquetées
 
 - **Question** : une petite tête posée sur un modèle visuel gelé, apprise sur de vraies photos étiquetées par matière (Apple DMS), dit-elle mieux que nos réseaux si deux points sont de la même matière ? Elle ne dépend d'aucune couleur ni d'aucun reflet du simulateur.
