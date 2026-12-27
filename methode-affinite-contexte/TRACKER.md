@@ -2779,6 +2779,8 @@ moins sans perdre plus de 0,03 sur `moka_pot` et `buddha`, `sneakers` à 0,45 au
 
 - **Mesure du 2026-12-27, avant toute lecture du réseau** (`labo.reel.angles`, calcul géométrique sans ombres) : le brillant du marbre n'est presque jamais photographié. Le socle a des faces planes et polies. Avec huit poses voisines, l'angle au miroir le plus proche y vaut 8,0° en médiane, contre 4,5° sur la patine, et il dépasse 5° sur 67 % du marbre. Les 30 poses n'y changent presque rien (7,2°). Un lobe poli ne fait qu'un ou deux degrés. Sur les photos, le rapport du maximum à la base vaut 3 sur le marbre et 4 sur la patine, avec une queue à 17 sur la patine bosselée.
 - **Explication ajoutée, à départager** : sur ces cellules, le reflet est inconnu et non semblable. Le réseau ne peut trancher que par la couleur, le relief et la continuité de la pièce. **Prévision écrite avant lecture** : si c'est la cause, la log-cote entre marbre et patine est plus basse d'au moins 1 là où le brillant du marbre est vu à moins de 3° que là où il ne l'est pas à moins de 8°. Si elle est la même dans les deux cas, cette explication tombe.
+- **Prévision réfutée, mesuré le 2026-12-27** (`labo.reel.angle_paires`, 24 poses, 48 000 cellules de marbre) : la log-cote de P1 entre marbre et patine vaut 1,12 là où le brillant est vu à moins de 1,5°, 1,13 entre 1,5 et 3°, 1,50 entre 8 et 12° et 1,24 au-delà. Corrélation avec l'angle : -0,01.
+  Même chose pour N (1,05 contre 1,30, corrélation 0,00). Le reflet non photographié n'est donc **pas** la cause. À retenir : l'erreur tient à peu, une log-cote d'environ +1,1. Entre marbre et bronze nu, les mêmes réseaux sont à -2,6 et -3,2.
 
 ### E097. Changer seulement la couleur des mêmes scènes
 
@@ -2792,6 +2794,21 @@ moins sans perdre plus de 0,03 sur `moka_pot` et `buddha`, `sneakers` à 0,45 au
 - **Question** : DINOv3, DINOv2, C-RADIO ou SAMa, gelés, lus sur la base diffuse calculée depuis les photos, séparent-ils marbre et patine, et les autres matières des trois objets ?
 - **Critère, écrit avant** : aire sous la courbe des paires (même ou autre matière) par simple distance, sans rien apprendre. Le modèle apporte quelque chose s'il dépasse 0,80 sur marbre et patine, et s'il ne fait pas moins bien que la distance de P1 sur les deux autres objets.
 - **Budget** : 30 minutes de carte.
+- **Résultat du 2026-12-27** (`~/s/visuel_machine.sh`, huit poses par objet, dernière couche, image de la base diffuse). Aire des paires, à comparer aux vecteurs `z` de P1 et à la couleur seule :
+
+  | paire | DINOv3 L | C-RADIO | DINOv2 | couleur | P1 |
+  |---|---|---|---|---|---|
+  | `minotaur` marbre et patine | **0,978** | 0,975 | 0,930 | 0,562 | 0,666 |
+  | `minotaur` patine et bronze nu | 0,565 | 0,594 | 0,604 | 0,606 | **0,934** |
+  | `buddha`, toutes | 0,826 | 0,821 | 0,793 | 0,841 | **0,999** |
+  | `moka_pot`, toutes | 0,797 | 0,794 | 0,787 | 0,700 | **0,990** |
+  | `Moulage` cire et linge | 0,973 | 0,967 | | 0,983 | réunis |
+  | `Moulage` cire et papier | 1,000 | 0,998 | | 0,691 | réunis |
+  | `Moulage` linge et papier | 0,993 | 0,991 | | 0,909 | réunis |
+  | `Shoe`, toutes | 0,890 | 0,904 | 0,875 | 0,798 | |
+
+- **Conclusion** : le seuil de 0,80 est largement passé sur marbre et patine. La seconde condition (ne pas faire moins bien que P1 ailleurs) ne l'est pas : un modèle gelé seul découpe par pièces, il ne voit pas qu'un aluminium brossé et un aluminium poli sont la même matière. **Les deux avis se complètent** : chacun est bon où l'autre
+  échoue, sur `minotaur` comme sur `Moulage`. Il faut donc les additionner, pas les remplacer (E102). Les images moyennes donnent les mêmes aires que la base à 0,01 près.
 
 ### E099. Nos tissus simulés valent-ils de vrais tissus mesurés ?
 
