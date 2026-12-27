@@ -2901,6 +2901,7 @@ Essai conçu par Mathis sur `claude/cool-sagan-9xgnl6`, où il porte le numéro 
   Le témoin est P1 moins une constante, réglée de la même façon. **Gain acquis si**, à ce réglage, chaque tête seule fait au moins 0,40 sur la carte 3D de `minotaur` avec une log-cote moyenne entre marbre et patine d'au plus -0,5, si le témoin n'y arrive pas, et si `moka_pot` et `buddha` ne perdent pas plus de 0,03 face à P1 seul.
 - **Calage de la règle 4, 2026-12-27 à 21:34 UTC** (`labo.reel.caler`, seize objets sans `minotaur`), perte des paires, chaque objet laissé de côté à son tour : témoin (P1 moins une constante) 0,234, tête 1 **0,193**, tête 2 **0,194**, leur moyenne 0,190. Le réglage est stable : poids 0,62 à 0,75, zéro 0,75 à 1,25, quel que soit l'objet retiré.
   L'avis visuel aide donc en moyenne sur seize objets, pas seulement sur `minotaur`. Mais à ce réglage la log-cote entre marbre et patine vaut -0,7 avec la tête 1 et +0,2 avec la tête 2 (témoin : +1,5). **La marge demandée (-0,5 pour chaque tête) n'est pas atteinte, la règle 4 échoue.** Il faut une tête plus sûre, pas un autre seuil : c'est E104.
+- **Lecture 4, 2026-12-27 à 21:38 UTC** (`e102/regle4_P1`, poids 0,75, décalage 0), zéro 1,125 puis 1,25 : `minotaur` fait **0,943 et 0,938** avec la tête 1, 0,156 et 0,146 avec la tête 2, 0,157 et 0,939 avec les deux. `moka_pot` reste à 0,97 et plus, `buddha` à 0,98. `Shoe` tombe à 0,56 à 0,61 (0,695 pour P1 seul) et `Moulage` à 0,46. Confirmé : la bonne réponse est à portée, mais elle tient à une marge trop mince.
 - **Budget** : 1 h 30 de carte. **Licence** : étiquettes DMS en CC BY-NC 4.0, photos Open Images en CC BY 2.0. Les poids de la tête héritent de l'usage non commercial.
 
 ### E103. À quelle finesse voit-on un tissu ?
@@ -2918,6 +2919,13 @@ Essai conçu par Mathis sur `claude/cool-sagan-9xgnl6`, où il porte le numéro 
 - **Essai** : `labo.photos_simulees` sur les lots à matières mesurées impaires (`v3+mesurees`, `v3+tissus`), chaque matière étant sa propre classe. Puis `labo.tete_visuelle apprendre --plus <dossier> --part 0.5` : la moitié des photos DMS remplacée, même durée, deux graines. Aucun objet annoté, ni modèle proche, ni matière paire.
 - **Critère, écrit le 2026-12-27 à 21:40 UTC avant lecture** : au réglage de `labo.reel.caler` refait pour elles, chaque tête doit (1) descendre la perte hors objet à 0,185 au plus (0,193 et 0,194 sans scènes simulées), (2) donner au plus -0,5 entre marbre et patine et au moins 0,40 à la carte 3D de `minotaur`, (3) sans perdre plus de 0,03 sur `moka_pot` et `buddha`. Sur `Shoe`, la log-cote moyenne entre maille, lacets et doublure doit passer sous zéro (+2,1 aujourd'hui).
 - **Budget** : 1 h 30 de carte.
+
+### E105. Empiler plusieurs avis au lieu d'en choisir un
+
+- **Question** : deux graines d'une même recette vont de 0,17 à 0,43 sur `sneakers`. Une somme pondérée de plusieurs réseaux et têtes retire-t-elle une part de cette chance ?
+- **Essai** : `labo.reel.empiler`. S = somme (poids x log-cote) - zéro, poids positifs, appris par la perte des paires sur seize objets (douze de `dev2`, `moka_pot`, `buddha`, `Shoe`, `Moulage`), un objet laissé de côté à chaque fois, `minotaur` jamais appris. Membres : t13, N, P1, P2, N2, Q et les têtes visuelles.
+- **Règle de choix de la chaîne finale, écrite le 2026-12-27 à 21:45 UTC avant lecture** : la perte hors objet la plus basse. À moins de 2 % d'écart, le moins de membres. Les cartes 3D se font ensuite au réglage trouvé, décalage 0. L'empilement n'est retenu que s'il baisse la perte d'au moins 5 % face au meilleur réseau seul avec les mêmes têtes. **Les notes de `sneakers` publiées hier pour chaque réseau n'entrent pas dans ce choix.**
+- **Budget** : 1 h de carte pour les lectures manquantes.
 
 ## Pièges relevés
 
