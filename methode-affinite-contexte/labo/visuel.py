@@ -392,7 +392,7 @@ def auc(a):
         poses, matieres, comptes = {}, [], {}
         for nom, d, distances in scores_objet(liste, a.rasters, a.descripteurs, a.z):
             _, tier, pose = nom_objet(nom)
-            legende, materiau, _ = notation.verite(jeux[objet]["jeu"], objet, tier, pose)
+            legende, materiau, _ = notation.verite(jeux.get(objet, {"jeu": "bonn2012"})["jeu"], objet, tier, pose)
             matieres = [m["nom"] for m in legende["materiaux"]]
             e = verite_cellules(materiau, d["place"]["forme"], d["place"]["origine"], cellules_du_raster(d))
             memes, differentes = tirer_paires(e, np.random.default_rng(pose), a.paires)
