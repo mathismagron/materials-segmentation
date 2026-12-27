@@ -183,3 +183,27 @@ def test_lecture_gardee_et_reprise(objet, tmp_path):
         o.joint, o.sv = {}, None
         S2.reprendre_lecture(tmp_path / "l.pt", o, [res], 2)
         assert torch.allclose(S2.a1(o)[0], a) and torch.allclose(S2.joint(o, [res], 2)[0], S, atol=0.1)
+
+
+def test_lecture_par_un_reseau_ordinaire_et_melange(objet, tmp_path):
+    """Un réseau sans couches globales se lit en `e045`, et le mélange de deux ensembles écrit ses cartes."""
+    from types import SimpleNamespace
+
+    from affinite_contexte.modele import Reseau
+    from labo import surface2_mel as M
+
+    d, o, res = objet
+    torch.manual_seed(2)
+    seul = Reseau(c1=16, c2=24, d=48, couches=2, tetes=2, dim_z=8, c_relief=8).eval()
+    assert S2.genre_de(seul) == "e045" and S2.genre_de(res) == "cadres"
+    avant = o.sv, o.vues
+    with torch.no_grad():
+        S2.lire_vues(o, [seul], 2, Ici())
+    S, ok = S2.a1(o)
+    assert len(o.vues) == 6 and torch.isfinite(S).all() and len(o.vues[0]["cartes"][0]) == len(o.P[0])
+    o.sv, o.vues = avant
+    (tmp_path / "lu").mkdir()
+    n = {"S": S2.a1(o)[0].half(), "ok": S2.a1(o)[1], "vues": o.vues}
+    torch.save({k: getattr(o, k) for k in M.CHAMPS} | {"nn2": n, "t13": {"S": S.half(), "ok": ok, "vues": o.vues}}, tmp_path / "lu" / "96000.pt")
+    M.melanger(SimpleNamespace(sortie=tmp_path, cales="0.5,0.0", fils=2))
+    assert all((tmp_path / x / "96000_surface.npz").exists() for x in ("a1", "t13", "mel50"))

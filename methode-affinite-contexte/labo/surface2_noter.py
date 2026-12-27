@@ -18,9 +18,11 @@ import numpy as np
 import torch
 from donnees.evaluation import ari
 from PIL import Image
+from scipy.spatial import cKDTree
 
 from affinite_contexte.garde import scene_fermee
 from affinite_contexte.lecture import charger_scene, racine
+from labo.accord import accord
 from labo.surface2 import objets_de
 
 PAIRES, VUES_MIN = 300_000, 3
@@ -108,7 +110,7 @@ def reel(a):
 
     choix = json.loads(a.choix.read_text())
     table = json.loads((ICI / "poses.json").read_text(encoding="utf-8"))["objets"]
-    dossiers = sorted(d for d in a.sortie.iterdir() if d.is_dir() and any(d.glob("*.npz")))
+    dossiers = sorted(d for d in a.sortie.iterdir() if d.is_dir() and d.name != "points" and any(d.glob("*.npz")))
     resultats, total = {}, {}
     for objet in a.objets.split(",") if a.objets else REELS:
         assert objet in REELS
@@ -127,9 +129,18 @@ def reel(a):
             n = d.name
             dec = choix.get(n, choix.get(n.removesuffix("_proche"), 0.5))
             lues = [carte_pleine(d / f"{c}.npz", scene.taille(k), dec) for c, k in zip(cas, poses)]
-            note = noter_cartes(jeu, objet, tier, {k: x for k, (x, _) in zip(poses, lues)}, {k: y for k, (_, y) in zip(poses, lues)}, n != "vue")["principale"]
+            note = noter_cartes(jeu, objet, tier, {k: x for k, (x, _) in zip(poses, lues)}, {k: y for k, (_, y) in zip(poses, lues)}, not n.startswith("vue"))["principale"]
             resultats.setdefault(n, {})[objet] = {"ari": note["ari"], "k": note["k_predit"], "k_vrai": note["k_vrai"], "decalage": dec}
-            if n == "vue":
+            if n.startswith("vue"):
+                if (a.sortie / "points").is_dir():  # accord entre poses, sans annotation
+                    P, N, e = [], [], []
+                    for c in cas:
+                        with np.load(a.sortie / "points" / f"{c}.npz") as z:
+                            P.append(z["P"].astype(np.float32)), N.append(z["N"].astype(np.float32))
+                        with np.load(d / f"{c}.npz") as z:
+                            e.append(z["tous"][list(z["decalages"]).index(dec)])
+                    pas = [np.median(cKDTree(x[(q * q).sum(1) > 0.25]).query(x[(q * q).sum(1) > 0.25][::10], k=2)[0][:, 1]) for x, q in zip(P, N)]
+                    resultats[n][objet]["accord"] = accord(P, N, e, pas)
                 continue
             with np.load(d / f"{objet}_{tier}_surface.npz") as z:
                 e = z["matiere"][list(z["decalages"]).index(dec)]
@@ -151,7 +162,7 @@ def reel(a):
 
 def principal(a):
     choix = json.loads(a.choix.read_text()) if a.choix else {}
-    dossiers = sorted(d for d in a.sortie.iterdir() if d.is_dir() and any(d.glob("*.npz")))
+    dossiers = sorted(d for d in a.sortie.iterdir() if d.is_dir() and d.name != "points" and any(d.glob("*.npz")))
     cas_objets = {}
     for f in sorted((a.sortie / "a1").glob("*_surface.npz")):
         with np.load(f) as z:

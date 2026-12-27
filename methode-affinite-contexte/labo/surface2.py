@@ -12,6 +12,8 @@ import argparse
 import multiprocessing
 import os
 import re
+import signal
+import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -26,9 +28,9 @@ os.environ.setdefault("W", "runs"), os.environ.setdefault("M", "runs")  # `labo.
 from affinite_contexte.fusion import completer
 from affinite_contexte.partition import BORNE, appuis_min, nettoyer
 from labo.apprendre import bloc, cadres_de, entier
-from labo.gpu import REGIONS, charger, decider, lire_cadres
+from labo.gpu import NIVEAUX, REGIONS, charger, decider, lire_cadres
 from labo.multi import tourner_cadre
-from labo.pyramide import appuis, aux_appuis, deux_matrices, par_niveau
+from labo.pyramide import appuis, aux_appuis, deux_matrices, lectures, par_niveau
 from labo.version import rattacher
 
 DECALAGES = (-1.0, -0.5, 0.0, 0.5, 1.0, 1.5, 2.0, 3.0)
@@ -123,10 +125,16 @@ class Objet:
         self.sv, self.joint, self.lues = None, {}, {}
 
 
+def genre_de(res):
+    """Un réseau à cadres se lit en `cadres`, un réseau ordinaire comme t13 en `e045`."""
+    return "cadres" if "globales" in getattr(res, "config", {}) else "e045"
+
+
 def lire_une(o, res, j, essais):
     """La lecture d'une pose par un réseau, gardée sur le processeur : plusieurs ensembles s'en servent."""
     if (id(res), j) not in o.lues:
-        o.lues[id(res), j] = [(n, c, z.half().cpu(), b) for n, c, z, b in lire_cadres(res, [o.cs[j]], essais)]
+        lu = lire_cadres(res, [o.cs[j]], essais) if genre_de(res) == "cadres" else lectures(res, o.cs[j].r, 0, NIVEAUX["e045"])
+        o.lues[id(res), j] = [(n, c, z.half().cpu(), b) for n, c, z, b in lu]
     return [(n, c, z.to(o.dev).float(), b) for n, c, z, b in o.lues[id(res), j]]
 
 
@@ -136,6 +144,7 @@ def lire_vues(o, reseaux, essais, ex, decalages=DECALAGES):
     Sans `ex`, seules les log-cotes sont calculées."""
     attente, o.sv = [], torch.zeros(o.K, o.L, o.L, dtype=torch.float16, device=o.dev)
     o.vues = []
+    genre = genre_de(reseaux[0])
     for j, c in enumerate(o.cs):
         ls = [x for res in reseaux for x in lire_une(o, res, j, essais)]
         m = (c.r.masque > 0).cpu().numpy()
@@ -144,7 +153,7 @@ def lire_vues(o, reseaux, essais, ex, decalages=DECALAGES):
         la = aux_appuis(ls, ia)
         niv = {k: (x.half().cpu().numpy().astype(np.float32), y.cpu().numpy().astype(np.float32)) for k, (x, y) in par_niveau(la, len(ia)).items()}
         if ex:
-            attente.append((j, ex.submit(decider, "cadres", niv, np.argwhere(m)[ia], m, f, appuis_min(len(ia), n), list(decalages)), ls, la, ia, n, m))
+            attente.append((j, ex.submit(decider, genre, niv, np.argwhere(m)[ia], m, f, appuis_min(len(ia), n), list(decalages)), ls, la, ia, n, m))
         v = np.flatnonzero(o.idx[:, j] >= 0)
         cel = torch.as_tensor(o.idx[v, j], device=o.dev)
         somme, compte = 0, 0
@@ -156,7 +165,7 @@ def lire_vues(o, reseaux, essais, ex, decalages=DECALAGES):
         o.sv[j][v[:, None], v] = (somme / compte).half()
     for j, futur, ls, la, ia, n, m in attente:
         e, groupes, _ = futur.result()
-        r = rattacher(ls, la, n, e, REGIONS["cadres"])
+        r = rattacher(ls, la, n, e, REGIONS[genre])
         o.vues.append({"ia": ia, "regions": r, "reg_appuis": np.asarray(e), "cartes": np.stack([nettoyer(g[r], m) for g in groupes]), "n": n, "m": m})
 
 
@@ -485,6 +494,13 @@ def approches(reseaux, essais, agregateurs=()):
 
 # ------------------------------------------------------------------------------------------------ partition et report
 
+def mourir_avec_le_parent():
+    """Sans cela un ouvrier survit à son parent tué, et garde sa mémoire (des dizaines de Go après quelques arrêts, le 2026-12-27)."""
+    if sys.platform == "linux":
+        import ctypes
+
+        ctypes.CDLL(None).prctl(1, signal.SIGKILL)  # PR_SET_PDEATHSIG
+
 def partager(S, ok, mini, decalages=DECALAGES):
     """Matière de chaque point, à chaque décalage [D, L]. Sur processeur, pour tourner dans un ouvrier."""
     torch.set_num_threads(1)
@@ -557,7 +573,7 @@ def principal(a):
     noms = a.approches.split(",") + [n for n, _ in agr if n not in a.approches.split(",")]
     assert all(n in approches(charges, a.essais, agr) or n == "vue" for n in noms), noms
     a.sortie.mkdir(parents=True, exist_ok=True)
-    with ProcessPoolExecutor(a.fils, mp_context=multiprocessing.get_context("spawn")) as ex, GARDE_VERITE, torch.no_grad():
+    with ProcessPoolExecutor(a.fils, mp_context=multiprocessing.get_context("spawn"), initializer=mourir_avec_le_parent) as ex, GARDE_VERITE, torch.no_grad():
         for objet, cas in objets_de(a.rasters, a.objets and a.objets.split(",")).items():
             if len(cas) < 2 or all((a.sortie / e / n / f"{cas[-1][0]}.npz").exists() for e, _ in ensembles for n in noms):
                 continue
