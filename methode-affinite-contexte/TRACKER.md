@@ -2840,10 +2840,12 @@ moins sans perdre plus de 0,03 sur `moka_pot` et `buddha`, `sneakers` à 0,45 au
   | | tissus simulés | tissus mesurés |
   |---|---|---|
   | P1 | 0,586 et 0,576 | **0,321 et 0,293** |
-  | t13 | (en cours) | 0,363 et 0,328 |
+  | t13 | 0,520 et 0,500 | 0,363 et 0,328 |
 
   P1 perd **0,28** au décalage 0,5 (erreur type 0,02 par lot), pour 0,15 demandés. **L'explication tient : nos réseaux n'ont jamais appris à quoi ressemble un vrai tissu.** Et sur les vrais tissus, t13 passe devant P1, comme sur `sneakers`.
 - **L'information est-elle dans nos mesures ? Oui.** Le classifieur de paires appris sur des tissus mesurés impairs donne une aire de **0,837** par scène sur les tissus pairs, jamais vus (602 lectures, erreur type 0,005), au-dessus du seuil de 0,70.
+- **Ce que vaut notre simulation** : le même classifieur appris sur nos tissus simulés tombe à **0,764** sur les vrais tissus (0,860 sur des tissus simulés). Apprendre sur de vrais tissus rend donc 0,07 d'aire, avec les mêmes formes.
+- **Le banc prédit-il `sneakers` ? Non.** Sur une moitié du banc (138 scènes à plusieurs matières, décalage 0,5), N fait 0,20 (erreur type 0,03), moins que P1 (0,29) et t13 (0,33), alors que N avait hier la meilleure note de `sneakers` (0,43). La condition écrite était que N et t13 passent devant P1. **Ce banc dit si un réseau sait séparer de vrais tissus d'une même couleur, pas ce qu'il fera sur `sneakers`.** Il ne servira pas à choisir la chaîne finale. P2 et N2 n'ont pas été lus, faute d'enjeu.
 - **Décision, 2026-12-27 à 22:45 UTC** : entraîner. Bras M : `v3+tissus` (graines 36000 à 37999) et un lot général `v3+mesurees` (31000 à 34499). Témoin T : le même lot général et `v3+tissus_simules`, mêmes graines. Départ t13, recette de P1, donc aucun modèle proche d'un objet annoté. **Critère** : M dépasse T d'au moins 0,10 sur les tissus mesurés pairs, et ne perd pas plus de 0,03 sur `moka_pot` et `buddha`. Une seconde graine de M si c'est le cas.
 
 ### E100. La règle qui interdisait les matières proches
