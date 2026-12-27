@@ -2635,6 +2635,18 @@ Branche `exp/E085-reel-et-surface`, partie de `exp/E076-simulateur`. Vérités d
 - **Piège** : tuer seulement le processus principal laisse 13 ouvriers orphelins. Arrêter avec `kill -- -<pgid>`.
 - **Commits** : `2378a5b`, `85910f5`, `afa1068`, `76d6010`. Détail : `D:/materials-seg-data/e085/vitesse/fiche.md`.
 
+### E093. Un manque précis plutôt que plus de scènes : les matières très sombres
+
+**Protocole écrit le 2026-12-27 à 06:50, avant toute production et avant la note de P1 et P2.**
+
+- **Constat** (autopsie de `minotaur`, dossier de la nuit) : tous nos réseaux réunissent le marbre du socle et la patine du bronze, et ils en sont sûrs (81 % des paires pour Q, 97 % pour N2). L'entrée est juste, et l'information existe : la couleur seule sépare les deux à 0,999 d'aire sous la courbe pour un classifieur appris sur
+  l'objet (borne haute). Mais leur base diffuse vaut environ 0,006, contre 0,054 en médiane dans nos scènes. Sur 1 273 paires de matières de la nouvelle loi, 9 seulement sont aussi sombres, et aucune ne contient de pierre. `moka_pot` et les parties noires de `sneakers` sont dans le même régime.
+- **Hypothèse** : c'est une limite apprise, que des scènes ciblées corrigent et que plus de scènes au hasard ne corrigent pas.
+- **Loi `sombre`** : au moins deux matières non métalliques d'albédo 0,003 à 0,05, qui diffèrent par la finition et le relief, de même teinte ou non, parfois veinées, avec ou sans petites pièces de métal nu. Dans 30 % des paires, une même matière en deux teintes sombres. Aucune copie de `minotaur`. Environ 1 500 scènes, et 60 de contrôle.
+- **Bras** : R part de P1, 6 000 pas, taux de 1,5e-4, 60 % de scènes de la loi v2 et 40 % de scènes sombres. R0, le témoin, fait la même chose sans les scènes sombres.
+- **Critère** : l'hypothèse tient si, sur les 60 scènes sombres de contrôle, P1 fait nettement moins bien que sur le contrôle v2 (au moins 0,1), et si R dépasse R0 d'au moins 0,1 sur `minotaur` sans perdre plus de 0,02 sur `dev2` ni plus de 0,05 sur `moka_pot` et `buddha`.
+- **Réserve** : le manque a été trouvé sur `minotaur`, donc un gain sur lui ne prouve pas la généralisation. Seul `sneakers`, noté une fois à la fin, le dira.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible
