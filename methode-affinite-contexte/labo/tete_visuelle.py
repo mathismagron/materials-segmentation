@@ -6,6 +6,7 @@ python -m labo.tete_visuelle donnees <dossier> --images 8000 --validation 400 [-
     Étiquettes DMS (CC BY-NC 4.0, 660 Mo) et photos Open Images (CC BY 2.0) à la taille des étiquettes. Reprenable.
 python -m labo.tete_visuelle apprendre <dossier> <sortie.pt> --modele dinov3 --passes 3 --lot 8 --cote 768 --graine 1
     Entraînement en ligne, aucun descripteur sur disque. Journal dans <sortie>.json.
+    --plus <dossier> --part 0.5 : part d'images prises dans un dossier de `labo.photos_simulees` (E104).
 python -m labo.tete_visuelle decrire <photos> <sortie> --tete <tete.pt> --image moyenne|base [--cote 1024]
     Comme `labo.visuel decrire` : un `<raster>.npz` avec `tete` [Nc, 32] et `biais`. Se note par `labo.visuel auc`.
 """
@@ -259,11 +260,18 @@ def recolorer(rgb, rng):
     return table[carte[..., None], rgb, np.arange(3)]
 
 
-def varier(rgb, carte, cote, rng, detourage=0.5, couleur=0.5, miroir=0.5, echelle=(0.5, 2.0)):
-    """Photo et morceaux transformés pareil, sur une toile [cote, cote]. Les numéros de morceaux ne changent jamais."""
+def varier(rgb, carte, cote, rng, detourage=0.5, couleur=0.5, miroir=0.5, echelle=(0.5, 2.0), objet=False):
+    """Photo et morceaux transformés pareil, sur une toile [cote, cote]. Les numéros de morceaux ne changent jamais.
+
+    `objet` : la photo est déjà un objet détouré, il garde trois fois sur quatre toutes ses matières et remplit la toile.
+    """
     gris = round(GRIS * 255)
     detoure = False
-    pris = voisins(carte, rng) if rng.random() < detourage else None
+    if objet:
+        pris = voisins(carte, rng) if rng.random() < 0.25 else None
+        pris = pris or [int(m) for m in np.unique(carte[carte > 0])]
+    else:
+        pris = voisins(carte, rng) if rng.random() < detourage else None
     if pris:
         dedans = np.isin(carte, pris)
         y, x = np.nonzero(dedans)
@@ -322,9 +330,10 @@ class Photos(torch.utils.data.Dataset):
     def __getitem__(self, i):
         entree, graine = self.ordre[i]
         rng = np.random.default_rng(graine)
-        rgb = np.asarray(Image.open(self.dossier / "photos" / f"{entree['id']}.jpg").convert("RGB"))
-        carte = np.asarray(Image.open(self.dossier / "morceaux" / f"{entree['id']}.png"))
-        toile, numeros = varier(rgb, carte, self.cote, rng, **self.variantes)
+        dossier = Path(entree.get("dossier", self.dossier))
+        rgb = np.asarray(Image.open(dossier / "photos" / f"{entree['id']}.jpg").convert("RGB"))
+        carte = np.asarray(Image.open(dossier / "morceaux" / f"{entree['id']}.png"))
+        toile, numeros = varier(rgb, carte, self.cote, rng, objet="dossier" in entree, **self.variantes)
         e = jetons(numeros, self.pas)
         pris = echantillon(e, rng, self.n)
         ou, m, c = np.full(self.n, -1), np.zeros(self.n, np.int64), np.zeros(self.n, np.int64)
@@ -389,12 +398,18 @@ def valider(tete, lot, dev):
     return {nom: float(np.mean(v)) if v else None for nom, v in (("perte", pertes), ("exactitude", exactes), ("aire", aires))}
 
 
-def entrainer(dossier, sortie, modele, nom_modele, passes=3, lot=8, cote=768, graine=1, dev="cuda", ouvriers=14, taux=1e-3, tous_les=100):
+def entrainer(dossier, sortie, modele, nom_modele, passes=3, lot=8, cote=768, graine=1, dev="cuda", ouvriers=14, taux=1e-3, tous_les=100, plus=None, part=0.5):
     torch.manual_seed(graine)
     liste = json.loads((dossier / "liste.json").read_text())
     cote = cote // modele.pas * modele.pas
     rng = np.random.default_rng(graine)
     ordre = [(liste["train"][i], (graine, p, int(i))) for p in range(passes) for i in rng.permutation(len(liste["train"]))]
+    if plus:  # à durée égale : une part des photos est remplacée par des objets simulés, un sur dix n'ayant qu'une matière
+        simulees = json.loads((plus / "liste.json").read_text())
+        groupes = [[x for x in simulees if (x["matieres"] >= 2) == g] for g in (True, False)]
+        for i in np.flatnonzero(rng.random(len(ordre)) < part):
+            g = groupes[0] if not groupes[1] or rng.random() < 0.9 else groupes[1]
+            ordre[i] = (g[int(rng.integers(len(g)))], (graine, 7, int(i)))
     charger = lambda jeu, n: torch.utils.data.DataLoader(jeu, batch_size=n, num_workers=ouvriers)
 
     # validation : les jetons sont lus une fois et gardés en mémoire, sur les photos telles quelles puis variées
@@ -444,7 +459,7 @@ def entrainer(dossier, sortie, modele, nom_modele, passes=3, lot=8, cote=768, gr
             journal.append(ligne)
             print(json.dumps(ligne), flush=True)
             sortie.with_suffix(".json").write_text(json.dumps(journal, indent=1))
-            torch.save({"tete": tete.state_dict(), "dims": tete.dims, "modele": nom_modele, "cote": cote, "graine": graine,
+            torch.save({"tete": tete.state_dict(), "dims": tete.dims, "modele": nom_modele, "cote": cote, "graine": graine, "plus": str(plus or ""), "part": part,
                         "etape": etape}, sortie)
     return journal
 
@@ -454,7 +469,7 @@ def charger_modele(nom, dev):
 
 
 def apprendre(a):
-    entrainer(a.dossier, a.sortie, charger_modele(a.modele, a.dev), a.modele, a.passes, a.lot, a.cote, a.graine, a.dev, a.ouvriers)
+    entrainer(a.dossier, a.sortie, charger_modele(a.modele, a.dev), a.modele, a.passes, a.lot, a.cote, a.graine, a.dev, a.ouvriers, plus=a.plus, part=a.part)
 
 
 class Enveloppe:
@@ -509,6 +524,8 @@ def principal(argv=None):
     b.add_argument("--cote", type=int, default=768)
     b.add_argument("--graine", type=int, default=1)
     b.add_argument("--ouvriers", type=int, default=14)
+    b.add_argument("--plus", type=Path)
+    b.add_argument("--part", type=float, default=0.5)
     b.add_argument("--dev", default="cuda")
     b.set_defaults(faire=apprendre)
     c = s.add_parser("decrire")

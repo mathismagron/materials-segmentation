@@ -221,3 +221,30 @@ def test_telechargement_reprenable(tmp_path, monkeypatch):
     tv.donnees(a)
     assert all("id2" in u for u in demandes) and demandes
     assert sorted(x["id"] for x in json.loads((tmp_path / "liste.json").read_text())["train"]) == [0, 1, 2]
+
+
+def test_photos_simulees(tmp_path):
+    """Une lecture simulée devient une photo étiquetée, où deux matières d'une même famille forment une paire « autre matière »."""
+    from labo import photos_simulees as ps
+
+    m = torch.zeros(80, 100, dtype=torch.bool)
+    m[5:75, 10:90] = True
+    n = int(m.sum())
+    e = torch.where(m.nonzero()[:, 1] < 50, 1, 2).to(torch.int8)
+    x = torch.zeros(122, n)
+    x[-3:] = torch.where(e == 1, 0.0, -1.0)
+    x[-3:, 0] = -4  # pixel sans mesure
+    lot = tmp_path / "lot" / "rasters"
+    lot.mkdir(parents=True)
+    torch.save({"x": x.half(), "masque": m, "e": e}, lot / "00001_0.pt")
+    for d in ("photos", "morceaux"):
+        (tmp_path / "s" / d).mkdir(parents=True)
+    entree = ps.convertir(tmp_path / "s", lot / "00001_0.pt")
+    assert entree["matieres"] == 2 and entree["classes"] == [0, 1001, 1002]
+    photo = np.asarray(Image.open(tmp_path / "s/photos/lot_00001_0.jpg"))
+    assert photo.shape == (70, 80, 3) and photo[0, 0].min() > 150  # recadrée, pixel vide comblé
+    jeu = tv.Photos(tmp_path / "ailleurs", [(entree, i) for i in range(8)], 128, 16, 60)
+    for toile, ou, e_, c in (jeu[i] for i in range(8)):
+        k = int((ou >= 0).sum())
+        assert k and set(c[:k].tolist()) <= {1001, 1002}
+        assert tv.paires_voulues(e_[:k], c[:k]).sum() == k * (k - 1)

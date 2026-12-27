@@ -2899,7 +2899,25 @@ Essai conçu par Mathis sur `claude/cool-sagan-9xgnl6`, où il porte le numéro 
   seuil. Et dans DMS, deux tissus différents qui se touchent comptent comme un seul morceau : la tête apprend en partie à les réunir.
 - **Règle 4, écrite à 21:17 UTC avant lecture** (`labo.reel.caler`, puis `labo.reel.avis --decalage 0`) : poids et zéro se règlent sur la perte logistique des paires, qui est continue, sur seize objets (douze de `dev2`, `moka_pot`, `buddha`, `Shoe`, `Moulage`), sans `minotaur`, chacun pesant autant. Le même calcul en laissant chaque objet de côté donne la dispersion.
   Le témoin est P1 moins une constante, réglée de la même façon. **Gain acquis si**, à ce réglage, chaque tête seule fait au moins 0,40 sur la carte 3D de `minotaur` avec une log-cote moyenne entre marbre et patine d'au plus -0,5, si le témoin n'y arrive pas, et si `moka_pot` et `buddha` ne perdent pas plus de 0,03 face à P1 seul.
+- **Calage de la règle 4, 2026-12-27 à 21:34 UTC** (`labo.reel.caler`, seize objets sans `minotaur`), perte des paires, chaque objet laissé de côté à son tour : témoin (P1 moins une constante) 0,234, tête 1 **0,193**, tête 2 **0,194**, leur moyenne 0,190. Le réglage est stable : poids 0,62 à 0,75, zéro 0,75 à 1,25, quel que soit l'objet retiré.
+  L'avis visuel aide donc en moyenne sur seize objets, pas seulement sur `minotaur`. Mais à ce réglage la log-cote entre marbre et patine vaut -0,7 avec la tête 1 et +0,2 avec la tête 2 (témoin : +1,5). **La marge demandée (-0,5 pour chaque tête) n'est pas atteinte, la règle 4 échoue.** Il faut une tête plus sûre, pas un autre seuil : c'est E104.
 - **Budget** : 1 h 30 de carte. **Licence** : étiquettes DMS en CC BY-NC 4.0, photos Open Images en CC BY 2.0. Les poids de la tête héritent de l'usage non commercial.
+
+### E103. À quelle finesse voit-on un tissu ?
+
+- **Question** : pourquoi rien n'a jamais séparé deux tissus blancs ? Explication à tester, que personne n'avait posée : **la photo ne contient plus la trame**. Avec 42 mm de focale et des objets à environ 650 à 700 mm, un pixel de MARTINE couvre environ 0,48 mm en d8, 0,24 en d4 et 0,12 en d2 (calculé). Un fil de tissu fait 0,3 à 1 mm. À f/20, la diffraction étale un point sur environ 0,4 mm sur l'objet (calculé) : d4 garde presque tout ce que l'optique donne, d8 en perd une bonne part.
+- **Essai** : la chaussure mesurée `Shoe` rendue deux fois plus fin (`labo.reel.btf2012 --largeur 2200`), mêmes poses et mêmes cellules, puis `labo.visuel photo --fois 2`. Aire « même matière contre autre » de DINOv3 gelé et des têtes 1 et 2 entre similicuir, maille, lacets, bandes pailletées et doublure (dix couples), aux deux finesses, avec des entrées de 1 024 et 2 048 pixels. Le témoin est la photo de départ simplement agrandie à 2 048.
+- **Critère, écrit le 2026-12-27 à 21:40 UTC avant lecture** : la finesse compte si la moyenne des dix couples gagne au moins 0,05 à la même taille d'entrée, pour DINOv3 gelé et pour les deux têtes. Alors on prend les photos en d4 pour l'avis visuel des objets de MARTINE.
+- **Réserve** : `Shoe` est déjà rendue à environ 0,29 mm par pixel, plus fin que MARTINE en d8. Une troisième lecture, ramenée à 0,48 mm, dira ce que coûte d8.
+- **Budget** : 30 min de carte.
+
+### E104. Apprendre à l'avis visuel ce qu'est une autre matière sur le même objet
+
+- **Question** : les photos DMS disent « autre matière » surtout entre deux objets, et jamais entre deux tissus. D'où un zéro décalé et des tissus réunis. Des scènes simulées portant de vraies matières mesurées, vues comme des photos, corrigent-elles les deux ?
+- **Fait trouvé en regardant** : nos lectures gardent la couleur de base de chaque pixel, donc une photo complète de l'objet simulé. Avec les matières mesurées d'UBO2014, ces photos ressemblent à de vrais objets en tissu. Un premier essai de collages de morceaux de tissu pris dans DMS a été abandonné avant tout entraînement : vus en grand, on y reconnaît surtout des imprimés et des plis, qui ne comptent pas comme matière.
+- **Essai** : `labo.photos_simulees` sur les lots à matières mesurées impaires (`v3+mesurees`, `v3+tissus`), chaque matière étant sa propre classe. Puis `labo.tete_visuelle apprendre --plus <dossier> --part 0.5` : la moitié des photos DMS remplacée, même durée, deux graines. Aucun objet annoté, ni modèle proche, ni matière paire.
+- **Critère, écrit le 2026-12-27 à 21:40 UTC avant lecture** : au réglage de `labo.reel.caler` refait pour elles, chaque tête doit (1) descendre la perte hors objet à 0,185 au plus (0,193 et 0,194 sans scènes simulées), (2) donner au plus -0,5 entre marbre et patine et au moins 0,40 à la carte 3D de `minotaur`, (3) sans perdre plus de 0,03 sur `moka_pot` et `buddha`. Sur `Shoe`, la log-cote moyenne entre maille, lacets et doublure doit passer sous zéro (+2,1 aujourd'hui).
+- **Budget** : 1 h 30 de carte.
 
 ## Pièges relevés
 

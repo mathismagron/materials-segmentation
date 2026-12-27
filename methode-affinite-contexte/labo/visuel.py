@@ -161,9 +161,11 @@ def photo(a):
         for objet in objets:
             scene = charger_scene(jeu, objet, tier)
             for pose in (int(p) for p in poses.split(",")):
-                nom = f"{objet}_{tier}_p{pose:02d}_v8__0"
+                nom = f"{objet}_{'d8' if a.fois > 1 else tier}_p{pose:02d}_v8__0"
                 d = torch.load(a.rasters / f"{nom}.pt", weights_only=False)
                 cellules_du_raster(d)
+                h, w, q = (int(v) for v in d["place"]["forme"])  # à `fois` fois la résolution, chaque cellule couvre `fois` fois plus de pixels
+                d["place"] |= {"forme": np.array([h, w, q * a.fois]), "origine": np.asarray(d["place"]["origine"]) * a.fois}
                 images, masque = images_de(scene, int(d["ref"]), d["place"])
                 expos = {}
                 for cle, im in images.items():
@@ -428,6 +430,7 @@ def principal(argv=None):
     a.add_argument("rasters", type=Path)
     a.add_argument("sortie", type=Path)
     a.add_argument("--lot", required=True)
+    a.add_argument("--fois", type=int, default=1, help="photos `fois` fois plus fines que les rasters, prises sous MATERIALS_SEG_DATA (E103)")
     a.set_defaults(faire=photo)
     b = s.add_parser("decrire")
     b.add_argument("photos", type=Path)
