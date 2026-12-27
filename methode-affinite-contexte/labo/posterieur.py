@@ -1,7 +1,7 @@
 """Ce que la loi des scènes simulées dit d'une paire de cellules, sans contexte : un petit classifieur « même matière » appris sur des différences de mesures.
 
 python -m labo.posterieur apprendre <sortie.pt> --scenes <dossiers> [--sans couleur|reflet|forme] [--max 500]
-python -m labo.posterieur lire <classifieur.pt> --rasters <dossier de labo.refs> --verites <dossier de `labo.visuel verite`> --sortie <json>
+python -m labo.posterieur lire <classifieur.pt>... --rasters <dossier de labo.refs> --sortie <json> [--z nom=<dossier de labo.exporter_z>...]
 Une probabilité haute sur une paire de matières différentes veut dire que nos scènes elles-mêmes apprennent à les réunir (E096).
 """
 
@@ -14,7 +14,7 @@ import torch
 import torch.nn.functional as F
 
 from affinite_contexte.descripteurs import N_CANAUX, N_TEXTURE, TRANCHES
-from labo.mesures2 import NOMS, RETENUES
+from labo.mesures2 import RETENUES
 from labo.sim2.stockage import lire_lecture
 
 B = len(TRANCHES)
@@ -27,9 +27,7 @@ GROUPES = {"couleur": COULEUR, "forme": FORME, "reflet": REFLET}
 
 def cellules(d, dev, e=None):
     """Mesures lissées sur 5 x 5 cellules de l'objet, points et étiquettes, aux cellules dont tout le voisinage porte la même étiquette."""
-    m = d["masque"].to(dev)
-    x = d["x"].to(dev).float()
-    noms = list(d.get("plus_noms", RETENUES))
+    m, x = d["masque"].to(dev), d["x"].to(dev).float()
     if "plus" in d:
         x = torch.cat([x, d["plus"].to(dev).float()])
     e = (d["e"] if e is None else torch.as_tensor(e)).to(dev).long()
@@ -42,7 +40,20 @@ def cellules(d, dev, e=None):
     haut = F.max_pool2d(torch.where(m, pleine, -9.0)[None, None], 5, 1, 2)[0, 0][m]
     bas = -F.max_pool2d(torch.where(m, -pleine, -9.0)[None, None], 5, 1, 2)[0, 0][m]
     pur = (haut == e) & (bas == e) & (e >= 0)
-    return x[:, pur].T, d["P"].to(dev).float()[pur], e[pur], noms
+    return x[:, pur].T, d["P"].to(dev).float()[pur], e[pur], pur
+
+
+def verite(nom, d):
+    """Matière de chaque cellule d'une vraie photo, 0 si elle est mêlée ou incertaine, et le nom des matières."""
+    from donnees import notation
+
+    from labo.visuel import verite_cellules
+
+    objet, tier, pose, _ = nom.rsplit("_", 3)
+    jeu = json.loads((Path(__file__).parent / "reel/poses.json").read_text(encoding="utf-8"))["objets"][objet]["jeu"]
+    legende, materiau, _ = notation.verite(jeu, objet, tier, int(pose[1:]))
+    e = verite_cellules(materiau, d["place"]["forme"], d["place"]["origine"], np.sort(d["place"]["cellules"]))
+    return np.where(e > 0, e, -1), ["", *(m["nom"] for m in legende["materiaux"])]
 
 
 def paires(x, e, n, g):
@@ -111,7 +122,7 @@ def apprendre(a):
         for q in opt.param_groups:
             q["lr"] = 1e-3 * min(1, pas / 200) * (1 - pas / a.pas) + 1e-5
         X, Y = [], []
-        for k in torch.randint(len(ecole), (64,)).tolist():
+        for k in torch.randint(len(ecole), (a.lot,)).tolist():
             x, e = ecole[k]
             i, j = paires(x, e, 128, g)
             X.append(entree(x[i], x[j], moy, ecart)), Y.append((e[i] == e[j]).float())
@@ -140,16 +151,19 @@ def lire(a):
         r = reseau(2 * len(c["garde"])).to(dev).eval()
         r.load_state_dict(c["poids"])
         moy, ecart, g = c["moy"].to(dev), c["ecart"].to(dev), torch.Generator(dev).manual_seed(0)
-        R = {}
+        R, RZ = {}, {}
         for f in sorted(a.rasters.glob("*__0.pt")):
             nom = f.stem[:-3]
-            v = a.verites / f"{nom}.npz"
-            if nom.startswith("sneakers") or not v.exists():
+            if nom.split("_")[0] not in ("moka", "minotaur", "buddha"):
                 continue
-            with np.load(v) as z:
-                e, noms = z["e"].astype(np.int64), [str(x) for x in z["noms"]]
-            x, _, e, _ = cellules(lire_lecture(f), dev, e)
-            x = x[:, c["garde"]]
+            d = lire_lecture(f)
+            e, noms = verite(nom, d)
+            x, _, e, pur = cellules(d, dev, e)
+            x, reseaux = x[:, c["garde"]], {}
+            for z_ in a.z:
+                cle, _, dossier = z_.partition("=")
+                with np.load(Path(dossier) / f"{f.stem}.npz") as z:
+                    reseaux[cle] = (torch.as_tensor(z["z"], device=dev).float()[pur], float(z["biais"]))
             ks = [k for k in torch.unique(e).tolist() if int((e == k).sum()) > 60]
             for u, ka in enumerate(ks):
                 for kb in ks[u:]:
@@ -157,8 +171,13 @@ def lire(a):
                     i, j = (t[torch.randint(len(t), (4000,), generator=g, device=dev)] for t in (i, j))
                     with torch.no_grad():
                         s = r(entree(x[i], x[j], moy, ecart))[:, 0]
-                    R.setdefault(nom.rsplit("_", 3)[0], {}).setdefault(f"{noms[ka]} | {noms[kb]}", []).append((float(s.sigmoid().mean()), float((s > 0).float().mean()), float(s.median())))
-        sortie[Path(chemin).stem] = {o: {k: {"p": round(float(np.mean([x[0] for x in v])), 3), "part_meme": round(float(np.mean([x[1] for x in v])), 3),
+                    o, paire = nom.rsplit("_", 3)[0], f"{noms[ka]} | {noms[kb]}"
+                    resume = lambda s: (float(s.sigmoid().mean()), float((s > 0).float().mean()), float(s.median()))
+                    R.setdefault(o, {}).setdefault(paire, []).append(resume(s))
+                    for cle, (z, b) in reseaux.items():
+                        RZ.setdefault(cle, {}).setdefault(o, {}).setdefault(paire, []).append(resume(b - ((z[i] - z[j]) ** 2).sum(1)))
+        for cle, R in ([(Path(chemin).stem, R)] + (list(RZ.items()) if chemin == a.classifieurs[0] else [])):
+            sortie[cle] = {o: {k: {"p": round(float(np.mean([x[0] for x in v])), 3), "part_meme": round(float(np.mean([x[1] for x in v])), 3),
                                              "cote": round(float(np.mean([x[2] for x in v])), 2), "poses": len(v)} for k, v in d.items()} for o, d in R.items()}
     a.sortie.write_text(json.dumps(sortie, indent=1, ensure_ascii=False), encoding="utf-8")
     for c, objets in sortie.items():
@@ -177,10 +196,11 @@ if __name__ == "__main__":
     q.add_argument("--max", type=int, default=600)
     q.add_argument("--pas", type=int, default=8000)
     q.add_argument("--graine", type=int, default=0)
+    q.add_argument("--lot", type=int, default=64)
     q = s.add_parser("lire")
     q.add_argument("classifieurs", nargs="+", type=Path)
     q.add_argument("--rasters", type=Path, required=True)
-    q.add_argument("--verites", type=Path, required=True)
+    q.add_argument("--z", nargs="*", default=[])
     q.add_argument("--sortie", type=Path, required=True)
     a = p.parse_args()
     apprendre(a) if a.quoi == "apprendre" else lire(a)
