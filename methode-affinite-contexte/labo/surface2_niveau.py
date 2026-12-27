@@ -49,7 +49,7 @@ def lire(a):
                     o.sv = torch.zeros(o.K, o.L, o.L, dtype=torch.float16, device=dev)
                     for j, c in enumerate(o.cs):
                         cotes_points(o, j, [x for res in reseaux for x in lectures(res, c.r, 0, ("entier",))])
-                r[nom] = etudier(o, a1, ex)
+                r[nom] = etudier(o, a1, ex, a.tirages)
             torch.save(r, f)
             print(objet, o.K, "poses", f"{time.time() - t:.0f} s, mémoire GPU au plus {torch.cuda.max_memory_allocated() / 2**30 if dev.type == 'cuda' else 0:.1f} Go", flush=True)
     assert GARDE_VERITE.verite_open_count == 0
@@ -133,6 +133,7 @@ if __name__ == "__main__":
     c.add_argument("--t13", required=True)
     c.add_argument("--objets")
     c.add_argument("--fils", type=int, default=6)
+    c.add_argument("--tirages", type=int, default=5, help="0 : pas de moitiés, les seules partitions de toutes les poses")
     c.set_defaults(f=lire)
     c = q.add_parser("juger")
     c.add_argument("dossiers", nargs="+", type=Path)
