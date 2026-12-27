@@ -2756,6 +2756,20 @@ moins sans perdre plus de 0,03 sur `moka_pot` et `buddha`, `sneakers` à 0,45 au
 - **Correction** : `MIRES_2011` dans `labo/reel/bonn.py`, testée. `BONN_ECHELLE=1` relit comme avant. Le socle (`donnees/donnees/bonn2011.py`, `docs/autres-jeux.md`) reste à corriger par sa propre demande de fusion.
 - **Question** : cette erreur explique-t-elle `minotaur` ? Relire t13, N, P1 et P2 sur `minotaur` et `buddha`.
 - **Critère, écrit avant la lecture** : c'est la cause si la carte 3D de `minotaur` atteint 0,40 pour deux réseaux sur quatre. C'est une part de la cause si elle gagne 0,10 pour deux réseaux. Sinon l'échelle n'est pas la cause, et la correction reste, parce qu'elle est mesurée.
+- **Résultat du 2026-12-27, commit 97c8392** (`labo/reel/evaluer_ici.sh c1_<nom> <poids> - dev`, t13 en lecture `e045`), carte 3D à la bonne échelle, et entre parenthèses la note d'hier :
+
+  | | `moka_pot` | `minotaur` | `buddha` | `dev2` |
+  |---|---|---|---|---|
+  | t13 | 0,872 (0,87) | 0,126 (0,12) | 0,975 (0,98) | 0,780 |
+  | N | 0,835 (0,29) | 0,145 (0,13) | 0,970 (0,97) | 0,912 |
+  | P1 | 0,963 (0,96) | 0,143 (0,13) | 0,983 (0,98) | 0,924 |
+  | P2 | 0,953 | 0,145 | 0,981 | 0,932 |
+
+  N à 0,29 hier était lu au décalage 0, il est lu ici à 0,5 comme les autres.
+- **Conclusion : l'échelle n'est pas la cause.** Aucun réseau ne gagne plus de 0,02 sur `minotaur`. La correction reste, parce qu'elle est mesurée.
+- **Vu sur les cartes en grand** : P1 et t13 retrouvent bien le métal nu (cornes, museau, oreilles, collier du pied). Il manque **une seule décision** : le socle de marbre a la même étiquette que la patine, à toutes les poses. Les cheveux, au relief fort, prennent en plus une étiquette à eux.
+- **Le même défaut sur deux objets mesurés neufs** (`~/s/mesures_machine.sh`, vérité non validée par le groupe) : sur `Moulage`, la cire, le linge et le papier finissent dans un seul groupe chez P1 (0,366) et chez t13 (0,456). Sur `Shoe`, P1 (0,690, 7 matières pour 7) réunit la maille avec les lacets, et la doublure avec
+  les bandes pailletées. t13 fait 0,696 avec 4 matières. `minotaur` n'est donc pas un cas à part : les réseaux réunissent les matières mates de substances différentes.
 
 ### E096. Que disent nos scènes simulées d'une paire comme le marbre et la patine ?
 
