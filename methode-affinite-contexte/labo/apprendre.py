@@ -187,6 +187,45 @@ class Simulees:
         return [Cadre(r, geo, carte, vrai)]
 
 
+def lectures(lus, n, a_part):
+    """Numéros que les couches globales lisent pour les `n` cadres d'une scène, à la suite de `lus` : un seul pour tous, ou un chacun avec `a_part`."""
+    debut = lus[-1] + 1 if lus else 0
+    return [debut + (i if a_part else 0) for i in range(n)]
+
+
+class Avance:
+    """Prépare le lot suivant dans un second fil pendant que la carte fait le retour, sur une file à part.
+
+    Un seul lot d'avance, lancé après la perte : les tirages se suivent dans le même ordre qu'un lot à la fois.
+    """
+
+    def __init__(self, preparer, dev):
+        self.preparer, self.pret = preparer, None
+        self.fil, self.file = (ThreadPoolExecutor(1), torch.cuda.Stream()) if dev == "cuda" else (None, None)
+
+    def _faire(self):
+        with torch.cuda.stream(self.file):
+            return self.preparer()
+
+    def lancer(self):
+        if self.fil and self.pret is None:
+            self.pret = self.fil.submit(self._faire)
+
+    def prendre(self):
+        if not self.fil:
+            return self.preparer()
+        self.lancer()
+        cadres, *reste = self.pret.result()
+        self.pret = None
+        ici = torch.cuda.current_stream()
+        ici.wait_stream(self.file)
+        for c in cadres:  # leur mémoire ne resservira à la préparation qu'une fois lue ici
+            for x in (c.r.x, c.r.relief, c.r.masque, c.r.masque_px, c.geo, c.e, c.p, c.plus):
+                if x is not None:
+                    x.record_stream(ici)
+        return cadres, *reste
+
+
 def melanger_scene(cs, alea, dev, g, teinte=False, blanc=0.0):
     """Symétrie propre à chaque cadre, couleurs permutées et repère 3D tourné en commun. `blanc` : erreur de blanc commune à la scène, sur la teinte des reflets."""
     faute = torch.tensor([alea.gauss(0, blanc) for _ in range(3)], device=dev)
@@ -285,13 +324,8 @@ def entrainer(a):
         os.replace(sortie / "etat.tmp", etat)
 
     manques, reseau.sobre = 0, a.sobre
-    while True:
-        avance = pas / a.pas_total if a.pas_total else (time.time() - debut) / 60 / a.minutes
-        if avance >= 1:
-            break
-        taux = a.lr * min(1.0, pas / a.chauffe) * (0.02 + 0.98 * 0.5 * (1 + math.cos(math.pi * avance)))
-        for x in opt.param_groups:
-            x["lr"] = taux * x["mult"]
+
+    def preparer():
         cadres, scene, lus, s = [], [], [], 0  # `scene` : ce que la perte compare. `lus` : ce que les couches globales réunissent
         while len(cadres) < a.lot:
             try:
@@ -307,8 +341,19 @@ def entrainer(a):
                 cadres += cs
                 scene += [s] * len(cs)
                 a_part = len(cs) > 1 and alea.random() < a.p_separe
-                lus += [(lus[-1] + 1 if lus else 0) + (i if a_part else 0) for i in range(len(cs))]
+                lus += lectures(lus, len(cs), a_part)
                 s += 1
+        return cadres, scene, lus
+
+    avance_lot = Avance(preparer, dev)
+    while True:
+        avance = pas / a.pas_total if a.pas_total else (time.time() - debut) / 60 / a.minutes
+        if avance >= 1:
+            break
+        taux = a.lr * min(1.0, pas / a.chauffe) * (0.02 + 0.98 * 0.5 * (1 + math.cos(math.pi * avance)))
+        for x in opt.param_groups:
+            x["lr"] = taux * x["mult"]
+        cadres, scene, lus = avance_lot.prendre()
         try:
             with torch.autocast(dev, dtype=torch.bfloat16, enabled=dev == "cuda"):
                 sorties = reseau(cadres, lus)
@@ -317,6 +362,7 @@ def entrainer(a):
                 p2, ecart = perte_physique(reseau)
                 suivi.append(torch.stack([p.detach(), ecart if ecart is not None else p.new_tensor(torch.nan)]))
                 p = p + a.physique * p2
+            avance_lot.lancer()  # le lot suivant se prépare pendant le retour
             opt.zero_grad(set_to_none=True)
             p.backward()
         except torch.OutOfMemoryError:  # GPU partagé : ce lot est perdu, pas l'entraînement
@@ -337,8 +383,7 @@ def entrainer(a):
         pas += 1
         with torch.no_grad():
             d = min(0.999, (1 + pas) / (10 + pas))
-            for x, y in zip(ema.parameters(), reseau.parameters()):
-                x.lerp_(y, 1 - d)
+            torch._foreach_lerp_(list(ema.parameters()), list(reseau.parameters()), 1 - d)
         cumul.append(p.detach())
         if pas % 100 == 0:
             if suivi:  # perte des paires seule, puis écart moyen à la réflectance vraie

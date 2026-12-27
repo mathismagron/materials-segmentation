@@ -163,8 +163,61 @@ class Globale(Couche):
         return x + self.e2 * self.mlp(self.n2(x))
 
 
+def paquets(tailles, cout, k, fixe=0.0):
+    """Range des cadres en `k` paquets au plus, de tailles voisines, pour payer le moins de remplissage : [(numéros, plus grande taille)].
+
+    `tailles` : un tuple par cadre. `cout(taille)` : prix d'un cadre rempli à cette taille. `fixe` : prix d'un paquet de plus.
+    """
+    ordre = sorted(range(len(tailles)), key=lambda i: cout(tailles[i]))
+    grand = lambda a, b: tuple(map(max, zip(*(tailles[i] for i in ordre[a:b]))))
+    mieux = [(0.0, [])] + [(math.inf, [])] * len(ordre)
+    for _ in range(k):
+        for b in range(len(ordre), 0, -1):
+            for a in range(b):
+                c = mieux[a][0] + (b - a) * cout(grand(a, b)) + fixe
+                if c < mieux[b][0]:
+                    mieux[b] = c, mieux[a][1] + [(a, b)]
+    return [(ordre[a:b], grand(a, b)) for a, b in mieux[-1][1]]
+
+
+def _couche_par_paquets(couche, t, pos, garde, plan):
+    """Une couche d'attention paquet par paquet. Les jetons utiles sont en tête de chaque ligne de `garde` : le résultat ne change pas,
+    et les places au-delà de la taille d'un paquet ne sont lues par personne."""
+    s = None
+    for idx, (n,) in plan:
+        i = torch.as_tensor(idx, device=t.device)
+        g = garde[i, :n]
+        y = couche(t[i, :n], pos[i, :n], None if bool(g.all()) else g[:, None, None, :])
+        if s is None:
+            s = y.new_zeros(t.shape)
+        s[i, :n] = y
+    return s
+
+
+def _blocs_par_paquets(blocs, x, m, plan, f, sobre):
+    """Les blocs de convolution à la taille de chaque paquet. Tout est nul hors de l'objet : le bord d'un paquet vaut le remplissage."""
+    if len(plan) == 1 and plan[0][1] == tuple(s * f for s in x.shape[-2:]):
+        for b in blocs:
+            x = sobre(b, x, m)
+        return x
+    sortie = None
+    for idx, (h, w) in plan:
+        i = torch.as_tensor(idx, device=x.device)
+        y, mg = x[i, :, :h // f, :w // f], m[i, :, :h // f, :w // f]
+        for b in blocs:
+            y = sobre(b, y, mg)
+        if sortie is None:
+            sortie = y.new_zeros(x.shape)
+        sortie[i, :, :h // f, :w // f] = y
+    return sortie
+
+
+MARGE_RELIEF = 8  # pixels : un peu plus que ce que voient les quatre convolutions du relief
+
+
 class ReseauCadres(Reseau):
     sobre = False
+    paquets = 3  # paquets de cadres de tailles voisines. 1 : tout à la taille du plus grand, comme avant
 
     def __init__(self, c1=128, c2=192, d=384, couches=8, tetes=6, dim_z=32, c_relief=32, globales=8, teinte=False, physique=False, plus=None):
         super().__init__(c1, c2, d, couches, tetes, dim_z, c_relief)
@@ -188,6 +241,8 @@ class ReseauCadres(Reseau):
 
         Rend `z` par cellule de chaque cadre [B, D, H, W], puis par jeton, avec le masque et la place des jetons."""
         H, W = (max(c.r.masque.shape[i] for c in cadres) for i in (0, 1))
+        propres = [tuple(-(-n // 4) * 4 for n in c.r.masque.shape) for c in cadres]  # avant remplissage
+        plan = paquets(propres, lambda s: s[0] * s[1], self.paquets, 4000) if self.paquets > 1 else [(list(range(len(cadres))), (H, W))]
         cadres = [remplir(c, H, W) for c in cadres]
         lots = [c.r for c in cadres]
         dev = lots[0].x.device
@@ -198,19 +253,22 @@ class ReseauCadres(Reseau):
         # À l'entraînement, les blocs à pleine grille se recalculent au retour : un tiers de temps en plus, moitié moins de mémoire
         sobre = (lambda f, *a: checkpoint(f, *a, use_reentrant=False)) if self.sobre and torch.is_grad_enabled() else lambda f, *a: f(*a)
         textures = []
-        for r in lots:
-            mp = r.masque_px[None, None]
-            t = sobre(self.relief, torch.cat([r.relief[None], mp], 1)) * mp
-            textures.append(F.avg_pool2d(t, r.q) / F.avg_pool2d(mp, r.q).clamp_min(0.1) if r.q > 1 else t)
+        for r, (h_, w_) in zip(lots, propres):
+            q, (h_, w_) = r.q, (min(h_, H), min(w_, W))
+            sh, sw = (slice(0, n * q + (MARGE_RELIEF if self.paquets > 1 else H * W * q)) for n in (h_, w_))  # au-delà, rien ne se voit d'ici
+            mp = r.masque_px[None, None, sh, sw]
+            t = (sobre(self.relief, torch.cat([r.relief[None, :, sh, sw], mp], 1)) * mp)[..., :h_ * q, :w_ * q]
+            mp = mp[..., :h_ * q, :w_ * q]
+            t = F.avg_pool2d(t, q) / F.avg_pool2d(mp, q).clamp_min(0.1) if q > 1 else t
+            textures.append(F.pad(t, (0, W - w_, 0, H - h_)))
         x1 = self.entree(torch.cat([x, torch.cat(textures) * m, m], 1)) * m
         if self.plus:
             x1 = x1 + self.entree_plus(self._entree_plus(cadres, m)) * m
-        for b in self.b1:
-            x1 = sobre(b, x1, m)
+        x1 = _blocs_par_paquets(self.b1, x1, m, plan, 1, sobre)
         x2, m2 = _reduire(x1, m)
         x2 = self.v2(x2) * m2
-        for b in self.b2:
-            x2 = b(x2, m2)
+        simple = lambda f, *a: f(*a)
+        x2 = _blocs_par_paquets(self.b2, x2, m2, plan, 2, simple)
         x3, m3 = _reduire(x2, m2)
         x3 = self.v3(x3)
         B, D, h, w = x3.shape
@@ -246,12 +304,17 @@ class ReseauCadres(Reseau):
         p3 = g.new_zeros(S, M, 3)
         p3[sc, rang] = g[b_, j_, :3]
         ms = la[:, None, None, :] if not bool(la.all()) else None
+        # Paquets de cadres et de scènes selon leur nombre de jetons : l'attention coûte son carré
+        cout = lambda s: s[0] * (s[0] + 600)
+        par_cadre = paquets([(k,) for k in garde.sum(1).tolist()], cout, self.paquets, 3e5) if self.paquets > 1 else None
+        par_scene = paquets([(k,) for k in compte.tolist()], cout, self.paquets, 3e5) if self.paquets > 1 else None
         for i, c in enumerate(self.couches):
-            t = c(t, pos, masque)
+            t = c(t, pos, masque) if par_cadre is None else _couche_par_paquets(c, t, pos, garde, par_cadre)
             if i >= len(self.couches) - len(self.globales):
                 u = t.new_zeros(S, M, D)
                 u[sc, rang] = t[b_, j_]
-                u = self.globales[i - len(self.couches) + len(self.globales)](u, p3, ms)
+                gl = self.globales[i - len(self.couches) + len(self.globales)]
+                u = gl(u, p3, ms) if par_scene is None else _couche_par_paquets(gl, u, p3, la, par_scene)
                 t = t.clone()
                 t[b_, j_] = u[sc, rang].to(t.dtype)
         t = self.norme(t)
@@ -259,11 +322,9 @@ class ReseauCadres(Reseau):
         x3 = x3.new_zeros(B, h * w, D).to(t.dtype).scatter(1, ordre[..., None].expand(-1, -1, D), t * garde[..., None])
         x3 = x3.transpose(1, 2).view(B, D, h, w)
         y = self.r2(F.interpolate(x3, scale_factor=2, mode="nearest")) * m2 + x2
-        for b in self.d2:
-            y = b(y, m2)
+        y = _blocs_par_paquets(self.d2, y, m2, plan, 2, simple)
         y = self.r1(F.interpolate(y, scale_factor=2, mode="nearest")) * m + x1
-        for b in self.d1:
-            y = sobre(b, y, m)
+        y = _blocs_par_paquets(self.d1, y, m, plan, 1, sobre)
         self.lu = self.tete(y) if self.tete is not None and torch.is_grad_enabled() else None
         self.vrai = [c.p for c in cadres]
         return self.z(y), zj, garde, ordre, [c.e for c in cadres], scene
