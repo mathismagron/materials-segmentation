@@ -2494,7 +2494,7 @@ Branche `exp/E085-reel-et-surface`, partie de `exp/E076-simulateur`. Vérités d
 
 ### E086. Dix fois plus de scènes, plus proches du réel : trois réseaux
 
-**Protocole écrit le 2026-12-27 à 01:20, avant le premier entraînement.**
+**Protocole écrit le 2026-12-27 à 01:03, avant le premier entraînement.**
 
 - **Question** : les réseaux nourris par la nouvelle loi gagnent-ils sur `dev2` et sur les vrais objets, et d'où vient le gain : nombre de scènes, nature des scènes, ou mesures ajoutées ?
 - **Bras**, tous au départ de t13, 18 500 pas, lots de 12 cadres, recette de N (E084), plus trois choses communes : les cinq mesures d'E085 (`--plus`), cachées une fois sur quatre (`--p_sans_plus 0.25`), et des poses lues seules mais comparées dans la perte (`--p_separe 0.5`) :
