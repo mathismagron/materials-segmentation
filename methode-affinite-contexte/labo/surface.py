@@ -19,7 +19,7 @@ import torch
 from scipy.spatial import cKDTree
 
 from affinite_contexte.fusion import completer
-from affinite_contexte.partition import appuis_min
+from affinite_contexte.partition import BORNE, appuis_min
 from labo.pyramide import deux_matrices, melanger, par_niveau, reprendre
 
 RASANT = 0.05
@@ -45,7 +45,7 @@ def vue(lecture, raster, cas, avis=()):
         f = {k: z[k] for k in z.files}
     i = torch.as_tensor(ia)
     for dossier, poids in avis:
-        S = S + poids * second_avis(dossier, cas, i).to(S)
+        S = (S + poids * second_avis(dossier, cas, i).to(S)).clamp(-BORNE, BORNE)  # la partition suppose des log-cotes bornées
     cos = d["x"][110].float()[i].clamp(RASANT, 1).numpy()  # inclinaison de la surface face à la caméra
     return {"S": (S + S.T) / 2, "P": d["P"].float()[i].numpy(), "N": d["N"].float()[i].numpy(), "F": cos**2, "n": n, "f": f, "ia": ia}
 

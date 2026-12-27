@@ -2781,6 +2781,17 @@ moins sans perdre plus de 0,03 sur `moka_pot` et `buddha`, `sneakers` à 0,45 au
 - **Explication ajoutée, à départager** : sur ces cellules, le reflet est inconnu et non semblable. Le réseau ne peut trancher que par la couleur, le relief et la continuité de la pièce. **Prévision écrite avant lecture** : si c'est la cause, la log-cote entre marbre et patine est plus basse d'au moins 1 là où le brillant du marbre est vu à moins de 3° que là où il ne l'est pas à moins de 8°. Si elle est la même dans les deux cas, cette explication tombe.
 - **Prévision réfutée, mesuré le 2026-12-27** (`labo.reel.angle_paires`, 24 poses, 48 000 cellules de marbre) : la log-cote de P1 entre marbre et patine vaut 1,12 là où le brillant est vu à moins de 1,5°, 1,13 entre 1,5 et 3°, 1,50 entre 8 et 12° et 1,24 au-delà. Corrélation avec l'angle : -0,01.
   Même chose pour N (1,05 contre 1,30, corrélation 0,00). Le reflet non photographié n'est donc **pas** la cause. À retenir : l'erreur tient à peu, une log-cote d'environ +1,1. Entre marbre et bronze nu, les mêmes réseaux sont à -2,6 et -3,2.
+- **Résultat du 2026-12-27** (`labo.posterieur`, 998 scènes de la loi v2 pour apprendre, 200 pour contrôler, aire 0,909 sur le contrôle). Probabilité moyenne « même matière » :
+
+  | paire de `minotaur` | classifieur sans contexte | sans la couleur | sans le reflet | sans la forme | P1 | N |
+  |---|---|---|---|---|---|---|
+  | patine et patine | 0,92 | 0,89 | 0,90 | 0,86 | 0,77 | 0,73 |
+  | **marbre et patine** | **0,75** | 0,75 | 0,65 | 0,70 | **0,74** | 0,71 |
+  | marbre et marbre | 0,86 | 0,89 | 0,90 | 0,73 | 0,88 | 0,84 |
+  | marbre et bronze nu | 0,21 | 0,14 | 0,20 | 0,11 | 0,09 | 0,07 |
+
+- **Conclusion : la loi des scènes est en cause** (seuil de 0,5 dépassé, 0,75). Un classifieur qui n'a vu que nos scènes, sans contexte ni réseau profond, donne la même réponse que P1 : le réseau répond bien à la question que nos scènes lui posent, et c'est la question qui est mauvaise. Une loss plus basse ou un réseau plus gros n'y peuvent rien.
+- **La couleur ne sert presque à rien dans nos scènes** : la retirer fait passer l'aire de 0,909 à 0,900 en simulation, et ne change pas la réponse sur marbre et patine (0,75 et 0,75). Dans la loi v2, une couleur différente n'apprend presque rien sur la matière. Sur les vraies photos, l'allure en couleur suffit à un modèle visuel pour trancher (E098).
 
 ### E097. Changer seulement la couleur des mêmes scènes
 
