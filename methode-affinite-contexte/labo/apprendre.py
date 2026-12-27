@@ -14,11 +14,13 @@ import random
 import time
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 import torch
 
+from affinite_contexte.descripteurs import N_CANAUX
 from affinite_contexte.entrainement import VUES, creer_decor, habiller
 from affinite_contexte.maillages import Banque
 from affinite_contexte.modele import I_NORMALE, I_POSITION, I_TEINTE, Rasters, rasteriser
@@ -88,10 +90,63 @@ def tuile(c, alea):
     return t
 
 
+I_MOY, I_MINI = N_CANAUX - 14, N_CANAUX - 12  # niveau de la base diffuse, en logarithme : moyenne des vues, puis vue la plus sombre
+
+
+def lier_couleur(cs, metaux, alea):
+    """Recolorie toute une scène : la couleur de base suit la matière, comme sur la plupart des vrais objets. Reflets, relief et formes ne bougent pas.
+
+    Une fois sur sept, tout l'objet prend une même couleur : elle ne dit alors plus rien. Une matière garde parfois ses variations de couleur d'avant
+    (décor, imprimé, pièces de plusieurs couleurs), sinon elles sont presque effacées. `metaux` : étiquettes sans base diffuse, laissées telles quelles."""
+    n = 1 + max(int(c.e.max()) for c in cs)
+    if n < 1:
+        return cs
+    niveau = torch.cat([c.r.x[I_MOY][c.r.masque > 0] for c in cs])
+    teinte = torch.cat([c.r.x[N_CANAUX:][:, c.r.masque > 0] for c in cs], 1)
+    e = torch.cat([c.e[c.r.masque > 0] for c in cs])
+    L = teinte.mean(0)
+    base_n, base_t = niveau.clone(), teinte - L
+    commune = couleur_naturelle(alea) if alea.random() < 1 / 7 else None
+    for k in range(n):
+        m = e == k
+        if k in metaux or not bool(m.any()):
+            continue
+        l, t = commune or couleur_naturelle(alea)
+        a = 1.0 if alea.random() < 0.35 else alea.uniform(0, 0.3)
+        base_n[m] = l + a * (niveau[m] - niveau[m].median())
+        base_t[:, m] = niveau.new_tensor(t)[:, None] + a * (base_t[:, m] - base_t[:, m].median(1, keepdim=True).values)
+    neuf = base_n + base_t
+    neuf = (neuf - neuf.median(1, keepdim=True).values).clamp(-4, 4)
+    s, i = [], 0
+    for c in cs:
+        m, x = c.r.masque > 0, c.r.x.clone()
+        j = i + int(m.sum())
+        ecart = base_n[i:j] - niveau[i:j]
+        x[I_MOY, m], x[I_MINI, m], x[N_CANAUX:, m] = base_n[i:j], (x[I_MINI, m] + ecart).clamp(max=1.0), neuf[:, i:j]
+        s.append(Cadre(replace(c.r, x=x), c.geo, c.e, c.p, c.plus))
+        i = j
+    return s
+
+
+def couleur_naturelle(alea):
+    """Niveau log(albédo / pi) et teinte (trois logarithmes de somme nulle). La moitié des matières sont presque grises, comme les vrais objets."""
+    a = alea.uniform(0.45, 0.88) if alea.random() < 0.35 else math.exp(alea.uniform(math.log(0.02), math.log(0.6)))
+    force = alea.uniform(0, 0.08) if alea.random() < 0.5 else alea.uniform(0.1, 0.7)
+    t = [alea.gauss(0, 1) for _ in range(3)]
+    m = sum(t) / 3
+    n = max(1e-3, math.sqrt(sum((x - m) ** 2 for x in t)))
+    return math.log(a / math.pi), [force * (x - m) / n for x in t]
+
+
 class Traces:
     """Scènes tracées, lues d'avance par quelques fils. Relit le dossier de temps en temps : de nouvelles scènes arrivent pendant le calcul."""
 
-    def __init__(self, dossiers, alea, plan, max_scenes=0, avance=24, poids=None):
+    def __init__(self, dossiers, alea, plan, max_scenes=0, avance=24, poids=None, p_liee=0.0):
+        self.p_liee, self.metaux = p_liee, {}
+        for d in dossiers if p_liee else ():  # `recettes.jsonl`, dans le dossier des rasters ou au-dessus : quelles étiquettes sont des métaux
+            f = next(x for x in (Path(d) / "recettes.jsonl", Path(d).parent / "recettes.jsonl") if x.exists())
+            for r in map(json.loads, open(f, encoding="utf-8")):
+                self.metaux[(Path(d).name, r["n"])] = {k for k, m in enumerate(r["mats"]) if m["substance"] in ("metal", "trou")}
         self.dossiers, self.alea, self.plan, self.max, self.poids = [Path(d) for d in dossiers], alea, plan, max_scenes, poids
         self.ex, self.attente, self.avance, self.vu = ThreadPoolExecutor(6), [], avance, 0.0
         self.relire()
@@ -117,15 +172,17 @@ class Traces:
         fs = self.alea.choice(self.alea.choices(self.par_dossier, self.poids)[0] if self.poids else self.scenes)
         k = 1 if genre in ("seul", "tuiles") else min(len(fs), self.alea.randint(2, 4) if genre == "vues" else 2)
         choix = self.alea.sample(fs, k)
-        return genre, self.ex.submit(lambda: [lire_lecture(f) for f in choix])
+        return genre, choix, self.ex.submit(lambda: [lire_lecture(f) for f in choix])
 
     def tirer(self, dev):
         self.relire()
         while len(self.attente) < self.avance:
             self.attente.append(self.demander())
-        genre, futur = self.attente.pop(0)
+        genre, choix, futur = self.attente.pop(0)
         ds = futur.result()
         cs = cadres_de(ds, dev)
+        if self.p_liee and self.alea.random() < self.p_liee:
+            cs = lier_couleur(cs, self.metaux[(choix[0].parent.name, int(choix[0].stem.split("_")[0]))], self.alea)
         if genre == "seul":  # une fois sur quatre, une tuile seule ou un objet lu à pleine grille s'il est petit
             c = cs[0]
             return [tuile(c, self.alea) if bloc(c) > 1 and self.alea.random() < 0.25 else entier(c, self.alea)]
@@ -289,7 +346,7 @@ def entrainer(a):
     noter(options={k: str(v) for k, v in vars(a).items()})
     sources, parts = [], []
     if a.part_trace > 0:
-        sources.append(Traces(a.traces, alea, [float(x) for x in a.plan.split(",")], a.max_scenes, poids=a.poids_traces)), parts.append(a.part_trace)
+        sources.append(Traces(a.traces, alea, [float(x) for x in a.plan.split(",")], a.max_scenes, poids=a.poids_traces, p_liee=a.p_liee)), parts.append(a.part_trace)
         noter(scenes_tracees=len(sources[0].scenes))
     if a.part_trace < 1:
         sources.append(Simulees(alea, dev, a.banque, a.part_banque, a.reserve, a.graine, a.photo, a.p_recolore, a.part_fine))
@@ -433,6 +490,7 @@ def options():
     p.add_argument("--p_separe", type=float, default=0.0, help="part des scènes à plusieurs cadres dont chaque cadre est lu seul, mais comparé aux autres dans la perte : la réponse ne doit pas dépendre de la pose")
     p.add_argument("--instantanes", type=lambda x: [int(y) for y in x.split(",")], default=[])
     p.add_argument("--photo", type=float, default=0.7)
+    p.add_argument("--p_liee", type=float, default=0.0, help="part des scènes tracées recoloriées pour que la couleur suive la matière (E097)")
     p.add_argument("--p_recolore", type=float, default=0.25)
     p.add_argument("--eval_toutes", type=float, default=5.0)
     p.add_argument("--plus", nargs="*", help="lit les mesures de `mesures2` dans les fichiers de scènes. Sans noms : celles retenues par le tri")
