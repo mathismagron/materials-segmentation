@@ -107,8 +107,16 @@ def principal():
     tetes = dict(x.split("=", 1) for x in a.tetes)
     noms = [*a.reseaux, *tetes]
     objets = [*ANNOTES, *MESURES, *DEV2]
-    with ProcessPoolExecutor(a.fils) as ex:
-        T = dict(ex.map(paires, [(o, a.reseaux, list(tetes.values()), a.n) for o in objets]))
+    # les paires tirées ne dépendent que des avis : elles se gardent à côté de la sortie
+    cle = {"noms": noms, "dossiers": list(tetes.values()), "n": a.n, "objets": objets}
+    cache = a.sortie.with_suffix(".pt")
+    garde = torch.load(cache, weights_only=False) if cache.exists() else {}
+    if garde.get("cle") == cle:
+        T = garde["T"]
+    else:
+        with ProcessPoolExecutor(a.fils) as ex:
+            T = dict(ex.map(paires, [(o, a.reseaux, list(tetes.values()), a.n) for o in objets]))
+        torch.save({"cle": cle, "T": T}, cache)
     B = {o: tableau(T[o]) for o in objets}
     appris, R = [o for o in objets if o != "minotaur"], {}
     for essai in a.essais:

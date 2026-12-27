@@ -2949,6 +2949,20 @@ Essai conçu par Mathis sur `claude/cool-sagan-9xgnl6`, où il porte le numéro 
 - **Essai** : `labo.reel.empiler`. S = somme (poids x log-cote) - zéro, poids positifs, appris par la perte des paires sur seize objets (douze de `dev2`, `moka_pot`, `buddha`, `Shoe`, `Moulage`), un objet laissé de côté à chaque fois, `minotaur` jamais appris. Membres : t13, N, P1, P2, N2, Q et les têtes visuelles.
 - **Règle de choix de la chaîne finale, écrite le 2026-12-27 à 21:45 UTC avant lecture** : la perte hors objet la plus basse. À moins de 2 % d'écart, le moins de membres. Les cartes 3D se font ensuite au réglage trouvé, décalage 0. L'empilement n'est retenu que s'il baisse la perte d'au moins 5 % face au meilleur réseau seul avec les mêmes têtes. **Les notes de `sneakers` publiées hier pour chaque réseau n'entrent pas dans ce choix.**
 - **Budget** : 1 h de carte pour les lectures manquantes.
+- **Lecture, 2026-12-27 à 23:17 UTC** (`e102/empile_2.json`), perte des paires, objet laissé de côté, puis log-cote entre marbre et patine :
+
+  | Réseaux | sans tête | avec la tête 1 | marbre et patine avec tête |
+  |---|---|---|---|
+  | P1 | 0,237 | 0,192 | -0,6 |
+  | N | 0,230 | 0,187 | -1,1 |
+  | t13 | 0,272 | 0,225 | -0,8 |
+  | P2 | 0,220 | **0,181** | -0,5 |
+  | N2 | 0,253 | 0,197 | +0,4 |
+  | P1 + N, deux têtes | 0,218 | 0,179 | -0,6 |
+  | P1 + N + t13, deux têtes | 0,212 | 0,177 | -0,5 |
+  | les cinq, deux têtes | 0,210 | 0,174 | -0,2 |
+
+- **Conclusion** : la tête visuelle baisse la perte des cinq réseaux, de 17 à 22 %. C'est le gain le plus régulier de la mission. Empiler des réseaux ne gagne que 4 % de plus que le meilleur réseau seul avec sa tête, sous les 5 % demandés : **pas retenu**. La règle désigne P2 et la tête 1 parmi les réseaux d'hier.
 
 ### E106. L'information est-elle dans nos mesures, dans le réseau, ou seulement dans la photo ?
 
