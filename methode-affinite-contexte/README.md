@@ -18,6 +18,16 @@ Deux réseaux entraînés sur ses seules scènes, N et N2, font 0,911 et 0,874 s
 établi : le second réseau manque de peu le seuil fixé d'avance, et aucune annotation sûre ne juge les vraies photos. **Version conseillée pour la suite : la moyenne de N et N2** (`--poids N.pt,N2.pt --lecture cadres`, décalage 0, poids dans `simulateur-e076/poids/` sur le dépôt de données), sauf pour `moka_pot`, où t13 reste plus propre. Le tableau
 ci-dessous date de la mission d'avant.
 
+### Seconde nuit (2026-12-26 au 27, fiches E085 à E092)
+
+Quatre objets réels à vérité relue servent maintenant de juge (E085). t13 reste devant N et N2 (ARI moyen de 0,57 contre 0,47, vue par vue). La version conseillée ci-dessus ne se confirme donc pas sur le réel.
+
+- Une seule carte 3D par objet : la moyenne pesée des vues (`surface2`, A1, niveau 0,5) reste la meilleure fusion essayée (E091). `minotaur` n'est résolu par aucune.
+- Loi v2 de l'usine (vraies pièces, métaux corrigés, couleur liée) : `moka_pot` mieux couvert de 10 %, sphère mate dégradée de 5 %, critère manqué (E090).
+- Le grain du rendu ne change pas les cartes (E088). Cinq mesures en plus sont retenues, sans gain de réseau montré (E089).
+- Production environ 1,38 fois plus rapide (E092).
+- Trois nouveaux réseaux (Q, P1, P2) sont prévus par E086, leurs résultats ne sont pas encore là.
+
 | Juge | version d'avant (t13, une taille) | **t13, trois tailles** (E045) | **version finale** (R1 et R2) |
 |---|---|---|---|
 | Objets neufs, `dev2`, 96 poses de 12 objets | pas lu | 0,803 | **0,932** |

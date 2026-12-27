@@ -2509,6 +2509,132 @@ Branche `exp/E085-reel-et-surface`, partie de `exp/E076-simulateur`. Vérités d
 - **Verdict** : les seuils d'E085. Un écart de moins de 0,03 entre deux réseaux d'une seule graine ne prouve rien.
 - **Hypothèses** : P1 dépasse Q sur le simulé de contrôle et sur `moka_pot`. Sur `minotaur`, un gain viendrait des vraies pièces à la couleur liée, donc déjà visible sur Q.
 
+### E087. La réplique de `moka_pot` sous une seule LED
+
+- **Question** : quelles causes générales séparent le traceur d'une vraie photo de métal poli, et que faut-il donner à toutes les scènes d'entraînement ?
+- **Critère, écrit avant** : sur les poses 10, 30, 50, 60 et les LED impaires, diviser par 1,5 l'erreur médiane d'intensité, et ramener les quantiles 90, 99, 99,9 et le contraste local à 1, 2, 4 et 8 px à moins de 15 % du réel.
+- **Fait** : réglage sur les poses 0, 20, 40, 66 et les LED paires, mise au point jugée sur la pose 20, puis contrôle.
+- **Chiffres** (contrôle, moyenne des quatre poses, contraste en rapport au réel) :
+
+  | Version | Erreur | q90 | q99 | q99,9 | Contraste 1, 2, 4, 8 px |
+  |---|---|---|---|---|---|
+  | A, réglage d'E079 | 0,225 | 0,87 | 0,70 | 1,04 | 0,96 0,94 0,93 0,95 |
+  | B, lois nouvelles sans carte | 0,220 | 0,99 | 0,79 | 1,13 | 1,00 1,00 0,97 0,98 |
+  | C, B et cartes par point | **0,182** | 0,99 | 0,83 | 1,16 | 1,05 1,04 1,03 1,04 |
+  | D, B et états au hasard (médiane de 8 tirages) | 0,23 | 1,00 | 0,81 | 1,17 | 1,07 1,02 0,99 1,00 |
+
+- **Jugement** : critère d'erreur **manqué** (division par 1,24 et non 1,5). Quantiles et contraste atteints sauf q99 et q99,9, juste en dehors des 15 %. L'ancien rendu passait déjà le contraste, qui ne voit que les arêtes. Un gain libre par pixel, lu sur d'autres LED, laisse encore 0,18 d'erreur sur 0,25 (pose 20) : le critère demandait presque ce plafond.
+- **Cause principale** : le métal était environ deux fois trop sombre (F0 de 0,36 à 0,42 au lieu de 0,79 à 0,94) à cause du réglage pixel à pixel. Le flou du reflet et les rebonds sont hors de cause. Quatre corrections générales entrent dans le moteur et les matières (`etats.py`).
+- **Les 119 mesures ne se rapprochent pas** : écart de 1,67 à 1,77 et biais de 0,92 à 1,04 en C, à côté des 0,90 dont la photo bruitée de 10 % s'écarte d'elle-même.
+- **Réserves** : contrôle lu deux fois (0,188 à la première lecture, puis teinte et taches corrigées sur le réglage), pose 10 déjà regardée, un seul objet (les plages sont celles d'un aluminium). Aucun réseau n'a été entraîné avec ces états : leur utilité pour la segmentation reste une supposition.
+- **Commandes** : `python -m labo.sim2.replique regles.json ancien.json <sortie> --versions A,B,C --essais 300 --points .2 --echelle echelle.json`, puis `--versions D1,...,D8` avec le `loi.npz` de la première. Moteur au commit `80511e1`, voir aussi `3fee50b` et `b8e720c`. Sorties : `D:/materials-seg-data/e085/moka/res2/`.
+
+### E088. Le grain du rendu trompe-t-il le réseau ?
+
+- **Question** : le bruit de rendu du traceur change-t-il les cartes de N et N2, et sert-il de raccourci pour reconnaître le métal ?
+- **Critères, écrits le 2026-12-26 à 20:30** : le grain trompe le réseau si, en production, l'accord entre deux graines de rayons est sous le plafond (2 048 échantillons) d'au moins 0,03, ou l'ARI sous celui de 2 048 d'au moins 0,01. Il ne change plus les cartes si les deux accords sont à moins de 0,02 du plafond. Un remède coûte au plus 1,25 fois la production. Le raccourci « métal » existe si l'AUC d'un classifieur linéaire en production dépasse celle à 2 048 de plus de 0,05.
+- **Fait** : 17 scènes sur les 60 prévues (carte partagée), une vue de référence, 8 vues au plus, N et N2 ensemble, décalage 0.
+- **Chiffres** :
+
+  | Réglage | Accord entre graines | Accord à 2 048 | ARI | Temps / production |
+  |---|---|---|---|---|
+  | 2 048 (référence) | 0,987 | 0,987 | 0,819 | 9 |
+  | production 64 et 48 | 0,970 | 0,965 | 0,829 | 1 |
+  | stratifié | 0,966 | 0,970 | 0,827 | 0,97 |
+  | stratifié et indirect débruité | 0,978 | 0,976 | 0,824 | 1,20 |
+  | idem, rayons déplacés vers le métal | 0,981 | 0,978 | 0,821 | 1,47 |
+
+- **Jugement** : le grain ne trompe pas le réseau (écart au plafond de 0,017, sous 0,03). Le seuil de 0,02 est tenu entre graines et **manqué de peu** à la référence (0,022). Aucun remède ne dépasse nettement le hasard. Raccourci « métal » absent (AUC 0,68 à 2 048, 0,66 en production).
+- **Décision** : en production réelle, le débruitage coûte 2 fois le temps (7,9 contre 4,0 s par scène) et 13,0 Go contre 7,0, et non 1,2 fois comme au banc. Il est abandonné. `produire.py` ne garde que la stratification (`REMEDE = "strate"`).
+- **Grain à l'échelle du pixel** : 10,6 % simulé hors métal en production (8,8 % stratifié) contre 1,5 % sur `rock`. Sur le métal, 62 %, surtout dans la lumière directe. Les deux estimateurs diffèrent, c'est un ordre de grandeur.
+- **Réserves** : des écarts de 0,01 ne sont pas établis, temps pris sur une carte partagée, aucune image simulée regardée. La comparaison précède la roulette russe et la lueur de `80511e1`.
+- **Commandes** : `python -m labo.sim2.grain scenes`, `tracer`, `lire`, `bilan` et `sources` (détail dans `D:/materials-seg-data/e085/grain/fiche.md`). Commits `2227994`, `f219358`, `86034e9`, `e0943f4`, `8bdb42a`.
+
+### E089. Des mesures en plus des 119
+
+- **Question** : une mesure physique ajoutée aide-t-elle à séparer des matières que N et N2 confondent, sur de vraies photos ?
+- **Critère, écrit avant** : gain de perte logistique hors échantillon de plus de 0,001 nat sur 2 objets réels sur 3, de plus de -0,001 en simulation, et écart entre quantiles simulés et réels d'au plus 0,35 sur 2 objets sur 3.
+- **Fait** : régression linéaire sur 150 scènes de contrôle et sur `moka_pot`, `minotaur`, `buddha`, l'objet noté laissé de côté.
+- **Chiffres** des cinq mesures retenues, gains en millinats par paire :
+
+  | Mesure | Simulé | `moka_pot` | `minotaur` | `buddha` | Recouvrement moka, mino, buddha |
+  |---|---|---|---|---|---|
+  | `chroma` | 0,0 | 10,9 | 10,7 | 2,2 | 0,25 0,07 1,19 |
+  | `ecart_base` | -0,2 | 7,6 | 8,6 | 4,2 | 0,11 0,14 0,22 |
+  | `largeur` | -0,2 | 8,4 | 4,3 | 4,5 | 0,24 0,21 0,18 |
+  | `frequence` | 0,1 | 5,5 | 4,4 | 1,2 | 0,33 0,11 0,28 |
+  | `eclairage_rasant` | -0,0 | 1,2 | 1,9 | -2,2 | 0,31 0,03 0,38 |
+
+- **Jugement** : les cinq passent le critère, qui est peu exigeant. Les gains réels sont petits (pertes de base de 0,53 à 0,74 sur `moka_pot` et `minotaur`, 0,23 sur `buddha`) et nuls en simulation. `eclairage_rasant` passe de justesse. Le grain fin et large perd sur `moka_pot` (-7,7 et -10,8).
+- **Essai d'entraînement** (400 pas, 60 scènes de contrôle) : départ 0,640, sans les mesures 0,607, avec 0,635, soit +0,029 ± 0,032 (métrique non nommée dans la fiche du chantier). **Aucun gain montré**, la projection a peu appris.
+- **Coût** : 0,15 s de carte chargée par vue, 0,4 à 0,6 Mo par vue.
+- **Réserves** : une régression linéaire ne dit pas ce qu'un réseau tirera des mêmes canaux. Trois objets. Tri fait avant les derniers changements de l'usine. Les anciens rasters n'ont pas ces mesures : les refaire avant une lecture `--plus`. Sur la machine, 6 tests de `test_score_global.py` échouaient, `runs/` étant absent de cette copie.
+- **Commandes** : `python -m labo.trier_mesures reels`, `etiquettes` puis `tri`. Commits `159847f` et `3da6aa1`.
+
+### E090. L'usine, loi v2 : vraies pièces, états, couleur liée
+
+- **Question** : des scènes plus proches de vrais objets donnent-elles des mesures plus proches du réel, sans perdre en débit ni en place ?
+- **Critère, écrit avant** : distance médiane de `moka_pot` en baisse d'au moins 10 % face à la loi d'hier, aucun objet dégradé de plus de 3 %, au moins 2 500 scènes par heure, 10 000 scènes en 250 Go au plus, ancienne loi refaite à l'identique.
+- **Fait** : 40 % de scènes en vraies pièces (2 620 modèles d'Objaverse, CC BY 4.0 ou CC0), couleur portée par l'emplacement glTF, configurations ratées, métaux à leur vrai niveau, tuiles d'état et lueur de la pièce.
+- **Couverture**, distance médiane (418 scènes v2 contre 497 d'hier, `sneakers` non lu) :
+
+  | Objet | Loi d'hier | Loi v2 | Écart |
+  |---|---|---|---|
+  | `moka_pot` | 1,060 | 0,954 | -10,0 % |
+  | `minotaur` | 0,737 | 0,717 | -2,7 % |
+  | `buddha` | 1,152 | 1,125 | -2,3 % |
+  | `rock` | 0,539 | 0,535 | -0,7 % |
+  | sphère brillante | 0,730 | 0,730 | 0 % |
+  | sphère mate | 0,564 | 0,592 | **+5,0 %** |
+
+- **Jugement** : couverture **manquée** (sphère mate dégradée de 5 %), et `moka_pot` juste au seuil, à 9,2 % sans les sphères dans la normalisation. C'est aussi le seuil 4 d'E085. Débit **manqué** (1 045 à 1 650 scènes par heure à la mesure du chantier, voir E092 pour la suite). Place tenue (16,9 Mo par scène, 169 Go pour 10 000). Ancienne loi identique octet par octet (600 graines, puis 120).
+- **Ce qu'on ne sait pas** : sur 50 scènes jumelles, ni les états ni les métaux corrigés ne rapprochent du réel de façon mesurable (variantes à 3 % au plus, dans les deux sens).
+- **Production en cours au 2026-12-27** : 10 000 scènes, graines 10000 à 19999, 3 lectures par scène d'après la session qui pilote la nuit. La fiche du chantier prévoyait `--refs 4`, et ses mesures de débit et de place valent pour 4 lectures.
+- **Réserves** : modèles en petites pièces écartées qui restent minuscules dans le cadre, peintures en rayures peu crédibles, parts de couleur et de matière vérifiées sur des emplacements factices seulement, un producteur prend jusqu'à 19 Go de carte.
+- **Commandes** : `python -m labo.sim2.pieces choisir` puis `copier`, `python -m labo.sim2.banque`, puis `python -m labo.sim2.produire ~/s/usine/v2 --graines 10000-19999 --part_tour 0.5 --refs 4 --coeurs 13 --tasser` (commande prévue). Commits `c6048a0`, `7865f59`, `dd3c011`, `b8844b6`.
+
+### E091. Une seule carte 3D : neuf façons de réunir les vues, 24 photos par lecture, niveau choisi sur l'objet
+
+- **Question** : à partir de 24 poses, quelle fusion donne la meilleure carte unique, avec un nombre de matières trouvé seul ?
+- **Critère, écrit le 2026-12-26 avant toute mesure** : battre A1 (moyenne pesée par cos²) et la lecture vue par vue sur la moyenne de `moka_pot`, `minotaur`, `buddha`, sans perdre plus de 0,01 sur `dev2`-24 ni sur le simulé de contrôle.
+- **Fait** : A1, ses variantes, A2, A3 (tous les cadres en un passage), A5 (agrégateur appris), A6 (avis tranchés, Dawid et Skene), `a13`, puis A4 (24 photos par cadre) et le mélange avec t13. 8 photos par pose sauf en A4. Contrôle simulé d'avant la v2.
+- **Chiffres**, N et N2, ARI (contrôle sur 18 scènes, moyenne des trois objets réels) :
+
+  | Approche | Contrôle | `moka_pot` | `minotaur` | `buddha` | Moyenne |
+  |---|---|---|---|---|---|
+  | vue par vue | 0,803 | 0,392 | 0,143 | 0,977 | 0,504 |
+  | A1 | 0,814 | 0,840 | 0,138 | 0,977 | 0,652 |
+  | `a3g8` | 0,785 | 0,840 | 0,138 | 0,978 | 0,652 |
+  | `a3w` | 0,811 | 0,842 | 0,133 | 0,976 | 0,650 |
+  | A5 | 0,812 | 0,748 | 0,064 | 0,977 | 0,596 |
+
+- **Jugement** : critère **non atteint**, A1 reste. Le gain vient du consensus sur la surface et de la moyenne de deux réseaux, pas d'une règle plus fine. Contre t13 en 3D (0,655), jeu égal. `minotaur` (marbre et patine) n'est résolu par personne : 44 % de ses paires sont fausses dans la majorité des poses.
+- **24 photos par lecture** (12 poses) : 0,657 contre 0,595 en 3D au niveau 0,5, pire objet -0,005, donc critère de +0,03 passé à ce réglage. Au niveau réglé sur 10 scènes, 0,587 contre 0,592. Gain **non établi**, non adopté. Le mélange avec t13 (0,576) n'est pas adopté non plus.
+- **Niveau de décision lu sur l'objet** (critère : au moins le meilleur niveau fixe moins 0,01 sur le simulé et `dev2`-24, et +0,03 sur les trois réels, `rock` restant entier) : **manqué**, aucune règle essayée ne fait mieux que 0,5 (0,806, `dev2`-24 0,932, réels 0,668, `rock` 1). Plafond avec la vérité : 0,699, donc le +0,03 était presque hors d'atteinte. `--niveau auto` reste dans le code, désactivé par défaut.
+- **Réserves** : 0,668 (points de la surface, chaque réseau réglant le sien) et 0,652 (notes dans les vues) ne se comparent pas directement. `dev2`-24 n'avait pas été lu pour les approches de fusion. Décalages réglés sur 18 scènes, trois objets réels, `buddha` au plafond. Recommander 0,5 s'appuie en partie sur les réels.
+- **Incident** : mémoire de la machine saturée vers 00:09, deux processus du chantier et des services de session tués.
+- **Commandes** : `python -m labo.surface2`, `surface2_apprendre`, `surface2_noter`, `surface2_mel`, `surface2_niveau` (détail dans `D:/materials-seg-data/e085/surface/fiche.md`). Commits `8890910`, `e0943f4`, `ca35d68`, `6a041c1`, `f95be04`, `89b9cbf`.
+
+### E092. Aller plus vite : production, entraînement, partage de la carte
+
+- **Question** : gagner du temps de carte sur la production et l'entraînement, à sortie identique.
+- **Critère, écrit avant** : production au moins 1,4 fois plus vite, et relance de ce qui tourne si le gain est d'au moins 15 %.
+- **Production** : les descripteurs et les mesures recalculaient les mêmes rebonds et la même stéréophotométrie. Un second fil, la réutilisation des calculs, des masques limités à l'objet et un plafond de 40 % pour torch (la réserve montait à 40 Go). Sur 30 graines, étiquettes, masques et recettes identiques, mesures dans le même écart qu'entre deux passages de l'ancien code.
+- **Entraînement** : lot suivant préparé pendant le retour, couches calculées par paquets de tailles voisines. Pertes moyennes des pas 1 à 50 : 0,70584, contre 0,70581 et 0,70707 pour deux passages de l'ancien code.
+
+  | Mesure | Avant | Après |
+  |---|---|---|
+  | production, 4 blocs de 30 graines, carte partagée | 1 | 1,59, 1,64, 1,08, 1,28 (1,38 cumulé) |
+  | production en scènes par heure | 560 à 960 | 2 000 à 2 360 peu partagée, 1 360 en moyenne avec deux autres tâches |
+  | entraînement `--sobre`, s par pas | 0,510 | 0,486 |
+  | mémoire de l'entraînement | 19,0 Go | 12,5 Go |
+
+- **Jugement** : production **manquée de peu** (1,38 au lieu de 1,4). Le gain de temps d'entraînement (5 %, une seule mesure) n'est pas établi, le gain de mémoire l'est.
+- **Partage de la carte par MPS** (actif le 2026-12-27 à 01:53) : à côté d'un entraînement, la production passe de 1 250 à 2 100 scènes par heure, pour 20 % de travail en plus au total. Q tourne alors à 1,4 s par pas. Chiffres relevés par la session qui pilote la nuit, sans banc répété. Son journal donne 2 100 par heure et les 20 %, pas le point de départ de 1 250.
+- **Réserves** : mesures sur une carte partagée. `torch.compile` et AdamW fusionné non essayés (optimiseur : 6 ms par pas). Entraînement sans `--sobre` non mesuré avec le nouveau code.
+- **Piège** : tuer seulement le processus principal laisse 13 ouvriers orphelins. Arrêter avec `kill -- -<pgid>`.
+- **Commits** : `2378a5b`, `85910f5`, `afa1068`, `76d6010`. Détail : `D:/materials-seg-data/e085/vitesse/fiche.md`.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible
@@ -2528,6 +2654,12 @@ Branche `exp/E085-reel-et-surface`, partie de `exp/E076-simulateur`. Vérités d
 - **Mesurer la fidélité et la vitesse avec les mêmes réglages** (E078, E081). Un relecteur neuf a vu que ce n'était pas le cas.
 - **Une matière se définit avant les scènes, et la règle se vérifie sur les scènes sorties**, pas seulement sur la fonction (E081).
 - Un entraînement et une mesure sur la même carte se volent la mémoire : deux scènes sur 200 perdues ainsi. Le programme note l'échec et continue.
+- Arrêter une production en tuant le seul processus principal laisse ses ouvriers orphelins, qui gardent leur mémoire (51 orphelins et 20 Go dans E091). Arrêter le groupe entier avec `kill -- -<pgid>`.
+- Les tables d'albédo du traceur (`tables_cycles.npz`) tombaient sous la règle `.gitignore` des `*.npz` : un clone neuf ne les avait pas. Elles sont maintenant versionnées (`f219358`).
+- Un motif `pgrep -f` s'attrape lui-même quand la commande qui le porte le contient. Le commencer par `^/home/ubuntu/depot`.
+- Un réglage libre pixel à pixel, sur une réplique d'objet, assombrit les métaux : F0 tombe à 0,36 à 0,42 au lieu de 0,79 à 0,94 (E087).
+- Les cellules hors du maillage ont toutes le point (0, 0, 0), ce qui rend l'arbre k-d linéaire : 175 s au lieu de 1,7 s sur `buddha`. Corrigé dans `surface2.py`. `surface.py` a sans doute le même défaut (non vérifié).
+- Hugging Face bride les envois et les lectures de nombreux petits fichiers : les réunir en archives.
 
 ## Bilan face aux critères
 

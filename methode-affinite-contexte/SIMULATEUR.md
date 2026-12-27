@@ -198,3 +198,15 @@ Pour le but de départ, segmenter seul un objet réel :
 ## Coût
 
 13,95 € HT sur 40 permis : une L40S d'OVHcloud pendant 9,97 heures, calculé sur la durée. Rien sur Modal. La machine est supprimée, vérifié par l'API.
+
+## Seconde nuit
+
+Du 2026-12-26 au 27, fiches E085 à E092 du [suivi](TRACKER.md). Les chiffres ci-dessus sont ceux de la première.
+
+- Loi v2 (par défaut dans `produire.py`) : 40 % de scènes en vraies pièces, métaux à leur vrai niveau, états, couleur liée à l'emplacement. L'ancienne loi se refait à l'identique.
+- Couverture : `moka_pot` à -10 %, sphère mate à +5 %, critère manqué. Les états et les métaux seuls ne rapprochent pas du réel de façon mesurable.
+- Métaux : une réplique de `moka_pot` les montrait environ deux fois trop sombres (E087).
+- Grain : il ne trompe pas le réseau, seule la stratification est gardée (E088).
+- Cinq mesures en plus des 119, sans gain de réseau montré (E089).
+- Production environ 1,38 fois plus rapide, et 10 000 scènes en cours (graines 10000 à 19999).
+- Résultats des nouveaux réseaux : pas encore.
