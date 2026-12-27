@@ -92,7 +92,7 @@ def lire_url(url, essais=4):
         except urllib.error.HTTPError as e:
             if e.code in (403, 404, 410):
                 return None
-            if i == essais - 1:
+            if e.code == 429 or i == essais - 1:  # 429 : Flickr demande d'arrêter, on n'insiste pas
                 raise
         except OSError:
             if i == essais - 1:

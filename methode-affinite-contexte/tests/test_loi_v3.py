@@ -43,8 +43,8 @@ def test_deux_trames_visibles():
 
 
 @pytest.mark.skipif(not BANQUE, reason="banque de tuiles absente")
-def test_placer_separe_deux_pieces_de_couleurs_differentes():
-    """Sur les mêmes pièces, l'ancienne règle réunit plus souvent deux couleurs que la nouvelle."""
+def test_placer_ne_separe_pas_un_plastique_par_sa_couleur():
+    """Sur quatre pièces de plastique, la nouvelle règle ne sépare pas plus que l'ancienne : la couleur ne compte qu'entre deux familles."""
     from labo.sim2.usine import couleur
 
     n, compte = 4, {}
@@ -61,4 +61,4 @@ def test_placer_separe_deux_pieces_de_couleurs_differentes():
                     elif not proches:
                         assert M.separables(mats[i], mats[j], PAS)
         compte[proches] = k
-    assert compte[True] > 1.1 * compte[False]
+    assert compte[False] <= compte[True] <= 1.1 * compte[False]
