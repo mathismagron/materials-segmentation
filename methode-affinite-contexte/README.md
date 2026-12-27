@@ -10,23 +10,28 @@ suivi et les expériences dans [`TRACKER.md`](TRACKER.md).
 
 ## État
 
-Au 2026-12-26 : piste en cours, non validée. Une mission de recherche sur une carte L40S louée (24 et 25 décembre, fiches E045 à E075) a refait la lecture, l'architecture et les données d'entraînement. Résumé dans [`BILAN.md`](BILAN.md), détail dans le [suivi](TRACKER.md), faits utiles aux autres méthodes dans
+Au 2026-12-27 : piste en cours, non validée. Résumé de la dernière nuit dans [`BILAN_NUIT2.md`](BILAN_NUIT2.md), détail dans le [suivi](TRACKER.md) (E085 à E094).
+
+**Réseau conseillé : P1**, décalage 0,5, carte 3D par la moyenne des vues au niveau 0,5 (`surface2`, A1). Poids `P1.pt` sur le dépôt de données, dossier `surface-e085/poids/`. Il a appris sur 9 973 scènes du nouveau simulateur.
+
+| Quatre objets réels annotés, ARI par vue et en carte 3D | `moka_pot` | `minotaur` | `buddha` | `sneakers` | moyenne |
+|---|---|---|---|---|---|
+| **P1** | 0,78, 0,97 | 0,16, 0,13 | 0,98, 0,98 | 0,30, 0,28 | 0,56, 0,59 |
+| t13 | 0,79, 0,87 | 0,14, 0,12 | 0,97, 0,98 | 0,39, 0,41 | 0,57, 0,60 |
+
+**Sa limite** : sur `sneakers`, lu une seule fois à la fin, P1 fait moins bien que t13. Sur quatre objets, il est à la hauteur de t13 sans le dépasser. Garder t13 en comparaison sur les objets faits de tissus. `minotaur` (marbre et patine) n'est résolu par aucun réseau.
+
+Évaluer un réseau sur les objets réels et `dev2` : `bash labo/reel/evaluer.sh <nom> <poids> --controle <dossier>` (il faut la machine à carte NVIDIA).
+
+Ce qui suit date des missions d'avant et ne donne plus la version conseillée.
+
+Une mission de recherche sur une carte L40S louée (24 et 25 décembre, fiches E045 à E075) a refait la lecture, l'architecture et les données d'entraînement. Résumé dans [`BILAN.md`](BILAN.md), détail dans le [suivi](TRACKER.md), faits utiles aux autres méthodes dans
 [`DECOUVERTES.md`](DECOUVERTES.md).
 
 **Nouveau simulateur, 2026-12-26** (fiches E076 à E084, résumé dans [`SIMULATEUR.md`](SIMULATEUR.md)). Un traceur sur carte graphique remplace Blender pour fabriquer les scènes d'entraînement, 6,6 fois plus vite, avec 16 familles de scènes, 105 familles de reliefs et d'états, 476 vraies textures et des chaussures.
 Deux réseaux entraînés sur ses seules scènes, N et N2, font 0,911 et 0,874 sur `dev2` (96 poses, décalage de la règle, photos ordinaires), et 0,915 ensemble, contre 0,857 pour l'ancien simulateur seul et 0,902 pour R1 et R2. Ils commencent à découper `sneakers`, où tous les autres ne voyaient presque qu'une matière. L'avantage n'est pas encore
-établi : le second réseau manque de peu le seuil fixé d'avance, et aucune annotation sûre ne juge les vraies photos. **Version conseillée pour la suite : la moyenne de N et N2** (`--poids N.pt,N2.pt --lecture cadres`, décalage 0, poids dans `simulateur-e076/poids/` sur le dépôt de données), sauf pour `moka_pot`, où t13 reste plus propre. Le tableau
+établi : le second réseau manque de peu le seuil fixé d'avance, et aucune annotation sûre ne juge les vraies photos. **Version conseillée alors : la moyenne de N et N2** (`--poids N.pt,N2.pt --lecture cadres`, décalage 0, poids dans `simulateur-e076/poids/` sur le dépôt de données), sauf pour `moka_pot`, où t13 reste plus propre. Le tableau
 ci-dessous date de la mission d'avant.
-
-### Seconde nuit (2026-12-26 au 27, fiches E085 à E092)
-
-Quatre objets réels à vérité relue servent maintenant de juge (E085). t13 reste devant N et N2 (ARI moyen de 0,57 contre 0,47, vue par vue). La version conseillée ci-dessus ne se confirme donc pas sur le réel.
-
-- Une seule carte 3D par objet : la moyenne pesée des vues (`surface2`, A1, niveau 0,5) reste la meilleure fusion essayée (E091). `minotaur` n'est résolu par aucune.
-- Loi v2 de l'usine (vraies pièces, métaux corrigés, couleur liée) : `moka_pot` mieux couvert de 10 %, sphère mate dégradée de 5 %, critère manqué (E090).
-- Le grain du rendu ne change pas les cartes (E088). Cinq mesures en plus sont retenues, sans gain de réseau montré (E089).
-- Production environ 1,38 fois plus rapide (E092).
-- Trois nouveaux réseaux (Q, P1, P2) sont prévus par E086, leurs résultats ne sont pas encore là.
 
 | Juge | version d'avant (t13, une taille) | **t13, trois tailles** (E045) | **version finale** (R1 et R2) |
 |---|---|---|---|

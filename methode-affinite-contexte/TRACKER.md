@@ -31,8 +31,8 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
   faudrait entraîner le même réseau sans transformeur.
 - [x] S6. Pourquoi le bol `s07` échoue-t-il alors que des bols simulés semblables réussissent ? Le réseau voit l'écart entre l'intérieur et
   l'extérieur, mais l'excuse par la forme creuse (E057). Des scènes tracées où l'intérieur porte parfois une autre matière le corrigent en partie (E062).
-- [ ] S7. Un matériau brut comme l'aluminium de `moka_pot` peut-il se séparer d'un plastique noir sans étiquette réelle
-  ?
+- [x] S7. Un matériau brut comme l'aluminium de `moka_pot` peut-il se séparer d'un plastique noir sans étiquette réelle
+  ? Oui en carte 3D avec P1 (0,965, et 0,953 avec P2), pas encore stable d'une pose à l'autre (accord 0,59, E086).
 - [ ] S8. Pourquoi la taille de la grille de lecture change-t-elle autant les scores du banc et du réel, et presque pas
   ceux des scènes simulées ? À poids inchangés, ramener la grille à 176 cellules fait passer t09 de 0,374 à 0,888 sur
   `moka_pot` et t13 de 0 à 0,818 sur `s07_bol`, mais fait chuter `s11` et `s02b` (`DIRECTIONS.md`, section 2). En partie répondu le
@@ -51,6 +51,8 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 - [x] S5. Les LED de MARTINE s'écartent-elles de leur calibration ? **Réponse changée le 2026-12-25** : oui, sur les objets. Les LED du bas y donnent 8 à 15 % de
   moins que leur calibration, avec le même motif sur `rock`, `lego` et `sneakers`, stable d'une pose à l'autre (E063). Sur la sphère mate, l'écart reste de 1 %, car la
   calibration vient d'elle. Le corriger n'améliore aucune lecture.
+- [ ] S16. Qu'est-ce qui distingue le marbre et la patine de `minotaur`, que le simulateur ne montre pas ? Des scènes très sombres comblent le manque en simulation, pas sur la photo (E093, E094).
+- [ ] S17. Pourquoi dix fois plus de scènes font-elles progresser `moka_pot` et pas `sneakers` (E086) ?
 
 ## Décisions
 
@@ -81,6 +83,11 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 | 2026-12-26 | Règle de vérité : une matière est une substance. Métal, bois, cuir, pierre et céramique gardent leur étiquette sous toutes leurs finitions, et deux métaux ne se séparent que par la teinte de leur reflet | Consigne du propriétaire, et `moka_pot` : le même aluminium renvoie de 0,38 à 0,98 (E079, E081) |
 | 2026-12-26 | Garder les recettes des scènes, pas les scènes | E082 : 0,8 Ko contre 26 Mo compressés, et 20 scènes sur 20 refaites à l'identique |
 | 2026-12-26 | Version conseillée pour la suite : moyenne de N et N2, décalage 0, lecture `cadres`. Remplace celles du 2026-12-25, sauf pour `moka_pot` où t13 reste plus propre | E084. Choix fait après lecture, à confirmer sur de vrais objets annotés |
+| 2026-12-27 | Les réseaux se jugent d'abord sur les objets réels à vérité relue (`labels-v6`). `moka_pot` et `sneakers` se notent désormais : remplace la décision du 2026-12-25 de les juger sur les cartes seules | E085 |
+| 2026-12-27 | Réseau conseillé : P1, décalage 0,5. Remplace la moyenne de N et N2 (2026-12-26) et t13 pour les vraies photos (2026-12-25). t13 reste à essayer sur les objets faits de tissus | E085, E086. Limite : `sneakers` 0,30 contre 0,39 pour t13 |
+| 2026-12-27 | Carte 3D : moyenne des vues (`surface2`, A1) au niveau 0,5. Niveau automatique, `a3g8` et 24 photos non adoptés | E091 |
+| 2026-12-27 | Pas de production de 30 000 scènes du même genre | E086 : dix fois plus de scènes n'ont bougé ni `sneakers` ni `minotaur` |
+| 2026-12-27 | Débruitage abandonné, stratification gardée | E088 |
 
 ## Expériences
 
@@ -2492,6 +2499,25 @@ Branche `exp/E085-reel-et-surface`, partie de `exp/E076-simulateur`. Vérités d
   se concentre sur `d02` et `d12`, que chaque lecture coupe ou réunit au hasard. Le seuil de 0,913 reste celui du verdict. L'écart à N et N2 lus par la même chaîne (0,874 en moyenne) est donné à côté.
 - **D'où vient le gain** : Q (1 000 premières scènes de la nouvelle loi) contre N et N2 (1 000 scènes de l'ancienne) dit l'effet de la nature des scènes. P1 (environ 10 000 scènes) contre Q dit l'effet du nombre. Les nouveaux réseaux lus avec et sans les mesures ajoutées disent l'effet des mesures. Même recette, même nombre de pas (18 500) pour tous.
 
+**Verdict final, le 2026-12-27.** Réseau conseillé : P1 (choix dans E086). `sneakers` lu une seule fois à la fin, le réseau étant déjà choisi (commit 10700f9). ARI vue par vue puis carte 3D :
+
+| | `moka_pot` | `minotaur` | `buddha` | `sneakers` | moyenne |
+|---|---|---|---|---|---|
+| couleur seule | 0,02, 0,12 | 0,42, 0,36 | 0,30, 0,34 | 0,29, 0,38 | 0,25, 0,30 |
+| t13 | 0,79, 0,87 | 0,14, 0,12 | 0,97, 0,98 | 0,39, 0,41 | 0,57, 0,60 |
+| **P1, conseillé** | 0,78, 0,97 | 0,16, 0,13 | 0,98, 0,98 | 0,30, 0,28 | 0,56, 0,59 |
+| P2, autre graine | 0,71, 0,95 | 0,16, 0,15 | 0,97, 0,98 | 0,38, 0,30 | 0,55, 0,59 |
+
+| Seuil figé | Résultat | Verdict |
+|---|---|---|
+| 1. `dev2` de P1 et P2 lus seuls au moins 0,913, réel vue par vue au moins 0,435 sans objet en baisse de plus de 0,05 | `dev2` 0,889 et 0,886, soit 0,888. Réel 0,555 (P1) | `dev2` **manqué**, réel atteint |
+| 2. accord entre poses : 0,75 sur `moka_pot`, 0,60 sur `sneakers` | 0,59 et 0,42 (P1) | **manqué** |
+| 3. carte 3D au-dessus de la lecture par vue et de t13 (0,57 et 0,60) | 0,589, au-dessus de 0,555 et de 0,57, sous 0,60 | **manqué de peu** |
+| 4. `moka_pot` couvert 10 % mieux, aucun objet dégradé de plus de 3 % | -10,0 %, sphère mate +5,0 % (E090) | **manqué** |
+
+La comparaison objet par objet du seuil 1 prend la moyenne de N et de N2 lus seuls. Face à N seul, `sneakers` baisse de 0,06 avec P1. Les cartes 3D de t13 sont ici à son propre niveau de décision. Au même niveau (0,5) et par une seule chaîne, les trois objets de développement font 0,65 (N et N2 réunis), 0,66 (t13) et 0,69 (P1). Quatre
+objets, c'est peu : un écart de quelques centièmes ne prouve rien.
+
 ### E086. Dix fois plus de scènes, plus proches du réel : trois réseaux
 
 **Protocole écrit le 2026-12-27 à 01:03, avant le premier entraînement.**
@@ -2525,6 +2551,10 @@ Branche `exp/E085-reel-et-surface`, partie de `exp/E076-simulateur`. Vérités d
 - **D'où vient le gain** : du nombre de scènes (P1 et P2 contre Q : 0,12 à 0,15 vue par vue, 0,08 en carte 3D). La nature des scènes et la recette, à 1 000 scènes, n'apportent rien de net (Q contre N et N2). Les mesures ajoutées donnent 0,02 au plus, dans le bruit. Q avait appris ses scènes par cœur : sa perte finit à 0,21, celle de P1 à 0,42.
 - **Règle de choix du réseau conseillé, écrite à 10:36 avant la note de R et R0 et avant toute lecture de `sneakers`** : la meilleure moyenne de la note vue par vue et de la carte 3D sur les trois objets de développement, sans perdre plus de 0,02 sur `dev2` face au meilleur. Parmi P1, P2, P1 et P2, et R si le critère d'E093 est rempli. `sneakers` est ensuite noté une seule
   fois. Le verdict se lit sur le réseau conseillé, les autres graines sont données à côté.
+
+- **Choix, par la règle écrite** (moyenne de la vue et de la carte sur trois objets) : P1 0,666, P2 0,654, P1 et P2 0,638. R est écarté, le critère d'E093 n'étant pas rempli. P1 est aussi à moins de 0,02 du meilleur `dev2` des candidats (0,889). **Conseillé : P1, décalage 0,5.**
+- **Lecture de `sneakers`, une seule fois** : P1 0,300 par vue et 0,279 en carte (accord 0,42), P2 0,375 et 0,297, contre 0,39 et 0,41 pour t13. Le gain ne s'étend pas à la preuve finale.
+- **Origine du gain** : le nombre de scènes. La nature des scènes à 1 000 scènes n'apporte rien de net, les mesures ajoutées presque rien, et 6 000 pas de plus non plus (R0 contre P1, E093). **Limite** : 10 000 scènes de l'ancienne loi n'ont pas été essayées, donc l'effet de la nature des scènes à grand nombre reste inconnu.
 
 ### E087. La réplique de `moka_pot` sous une seule LED
 
@@ -2632,6 +2662,20 @@ Branche `exp/E085-reel-et-surface`, partie de `exp/E076-simulateur`. Vérités d
 - **Incident** : mémoire de la machine saturée vers 00:09, deux processus du chantier et des services de session tués.
 - **Commandes** : `python -m labo.surface2`, `surface2_apprendre`, `surface2_noter`, `surface2_mel`, `surface2_niveau` (détail dans `D:/materials-seg-data/e085/surface/fiche.md`). Commits `8890910`, `e0943f4`, `ca35d68`, `6a041c1`, `f95be04`, `89b9cbf`.
 
+- **Second tour, niveau choisi sur l'objet : rejeté.** Quatre règles essayées (stabilité entre moitiés des poses, stabilité et séparation, plus long palier de K, écart de vraisemblance). Sur le simulé, la meilleure fait 0,792 contre 0,806 au niveau fixe 0,5. Sur les trois réels aucune ne dépasse 0,668. Pour t13, la stabilité fait 0,665
+  contre 0,624 sur les réels mais 0,497 contre 0,634 sur le simulé.
+- **Troisième tour, avec P1** (2026-12-27 au matin, niveau 0,5 sans réglage, moyenne des trois objets). Critère de A4, écrit avant : +0,03 vue par vue ou en carte, ou +0,10 d'accord sur `moka_pot`, sans perdre plus de 0,03 sur un objet.
+
+  | P1 | vue par vue | carte | accord `moka_pot` |
+  |---|---|---|---|
+  | 12 poses, 8 photos | 0,647 | 0,678 | 0,614 |
+  | 12 poses, 24 photos | 0,673 | 0,696 | 0,707 |
+  | 24 poses, 8 photos, A1 | 0,651 | 0,687 | |
+  | 24 poses, 8 photos, `a3g8` | 0,651 | 0,652 | |
+
+- **A4 non adoptée** (+0,026, +0,018 et +0,093 : tout monte, rien n'atteint le seuil). **`a3g8` non adoptée.**
+- **`dev2`-24**, carte sur la surface au niveau 0,5, ARI et nombre de matières juste sur 12 : N et N2 0,932 (7), P2 0,921 (4), P1 0,918 (5), t13 0,822 (3). Sur cette mesure, P1 ne dépasse pas N et N2.
+
 ### E092. Aller plus vite : production, entraînement, partage de la carte
 
 - **Question** : gagner du temps de carte sur la production et l'entraînement, à sortie identique.
@@ -2652,6 +2696,19 @@ Branche `exp/E085-reel-et-surface`, partie de `exp/E076-simulateur`. Vérités d
 - **Piège** : tuer seulement le processus principal laisse 13 ouvriers orphelins. Arrêter avec `kill -- -<pgid>`.
 - **Commits** : `2378a5b`, `85910f5`, `afa1068`, `76d6010`. Détail : `D:/materials-seg-data/e085/vitesse/fiche.md`.
 
+### E094. Autopsie de `minotaur` : pourquoi le marbre et la patine sont réunis
+
+- **Question** : tous les réseaux les réunissent (ARI 0,06 à 0,17, couleur seule 0,42). Quelle est la cause commune ?
+- **Critère de correction, écrit avant** : +0,1 sur `minotaur` sans perdre plus de 0,02 sur les autres objets ni `dev2`.
+- **Fait** : lecture des paires, contrôle de l'entrée, classifieur appris sur l'objet, entrées modifiées (4 poses), sur Q et N2.
+- **Paires** : Q juge « même matière » 81 % des paires marbre et patine, N2 97 %. Les réseaux sont sûrs, la partition n'y est pour rien.
+- **Entrée** : conforme, aucun canal constant. La couleur seule sépare les deux matières à 0,999 d'aire sous la courbe, tout sauf couleur, position et normale à 0,981. C'est appris sur l'objet, donc une borne haute.
+- **Entrées modifiées** (ARI, Q puis N2) : tel quel 0,131 et 0,072, sans le bronze 0,047 et 0,029, sans canaux de reflet 0,000, socle clair et teinté 0,380 et 0,200, albédo apparent multiplié par 4 ou 8 entre 0,117 et 0,156.
+- **Simulation** : la base diffuse vaut environ 0,006 sur les deux matières, contre 0,054 en médiane dans les scènes. Sur 1 273 paires de matières, 9 sont aussi sombres, aucune avec pierre ni couche peinte.
+- **Jugement** : pas de défaut d'entrée, aucune correction adoptée (au mieux +0,08, sous 0,1). Les réseaux décident par le profil de reflet, qui a la même allure pour ces deux diélectriques sombres. Cause probable : ce régime manque à l'entraînement. E093 le teste.
+- **Réserves** : 4 poses, entrées modifiées hors de la loi apprise, cause non prouvée.
+- **Commandes** : scripts dans `D:/materials-seg-data/e085/minotaur/code/`. Aucun fichier du dépôt modifié.
+
 ### E093. Un manque précis plutôt que plus de scènes : les matières très sombres
 
 **Protocole écrit le 2026-12-27 à 06:50, avant toute production et avant la note de P1 et P2.**
@@ -2663,6 +2720,22 @@ Branche `exp/E085-reel-et-surface`, partie de `exp/E076-simulateur`. Vérités d
 - **Bras** : R part de P1, 6 000 pas, taux de 1,5e-4, 60 % de scènes de la loi v2 et 40 % de scènes sombres. R0, le témoin, fait la même chose sans les scènes sombres.
 - **Critère** : l'hypothèse tient si, sur les 60 scènes sombres de contrôle, P1 fait nettement moins bien que sur le contrôle v2 (au moins 0,1), et si R dépasse R0 d'au moins 0,1 sur `minotaur` sans perdre plus de 0,02 sur `dev2` ni plus de 0,05 sur `moka_pot` et `buddha`.
 - **Réserve** : le manque a été trouvé sur `minotaur`, donc un gain sur lui ne prouve pas la généralisation. Seul `sneakers`, noté une fois à la fin, le dira.
+
+**Résultat, le 2026-12-27 à 10:55 : hypothèse rejetée.**
+
+- **Production** : 561 scènes au lieu de 1 500 (25 échecs de mémoire, carte partagée), et 58 de contrôle. Loi dans `labo/sim2/sombre.py`, commits `a3964af` et `8abd203`.
+
+  | Réseau | contrôle sombre | `dev2` | `minotaur` vue | `moka_pot` vue et carte | `buddha` vue | trois objets vue et carte |
+  |---|---|---|---|---|---|---|
+  | Q | 0,660 | 0,849 | 0,138 | 0,356, 0,727 | 0,980 | 0,491, 0,610 |
+  | P1 | 0,697 | 0,889 | 0,159 | 0,780, 0,965 | 0,980 | 0,640, 0,692 |
+  | **R** (avec scènes sombres) | 0,758 | 0,919 | 0,141 | 0,627, 0,809 | 0,976 | 0,582, 0,644 |
+  | R0 (témoin) | 0,691 | 0,886 | 0,146 | 0,688, 0,927 | 0,976 | 0,603, 0,684 |
+
+- **Le manque est réel en simulation** : au décalage 0,5, P1 fait 0,697 sur le contrôle sombre contre 0,813 sur les 175 scènes à plusieurs matières du contrôle v2, soit un écart de 0,116 (0,832 sur les 236 lectures). Les scènes sombres le comblent en partie (R 0,758, R0 0,691).
+- **Pas sur la photo** : `minotaur` R 0,141 contre R0 0,146, là où il fallait +0,1. `moka_pot` perd aussi plus de 0,05 (0,627 contre 0,688 par vue, 0,809 contre 0,927 en carte). Le gain de `dev2` de R (0,919) ne sauve pas le critère.
+- **Conclusion** : corrigé en simulation, pas sur la photo. Le simulateur ne montre pas encore ce qui distingue ces deux matières. R n'est pas conseillé.
+- **Réserves** : une graine par bras, décalages différents (R 0,5, R0 0), contrôle sombre produit par la même loi que les scènes apprises.
 
 ## Pièges relevés
 
@@ -2770,18 +2843,32 @@ graines, d'un témoin et d'une réplique.
 Partage approximatif : entraînements 50 %, mise au point et mesures du moteur 30 %, production de scènes 10 %, lectures 10 %. Machine créée à 05:39, supprimée à 15:38, absence vérifiée par l'API, sans volume, image ni adresse restante. Deux gardes automatiques étaient actives et n'ont pas servi. Les deux identifiants temporaires de la mission sont
 révoqués. Ceux de la mission précédente (`e047-*`) existent encore et expirent seuls le 2026-12-31.
 
+### Mission du 2026-12-26 au soir : le réel annoté
+
+| Poste | Dépense |
+|---|---|
+| OVHcloud, une L40S, à l'heure | **20,14 € HT** pour 14 h 23, 40 € permis [calculé sur la durée, facture non lue] |
+| Modal | 0 |
+
+Machine supprimée le 2026-12-27 à 11:02, vérifié par l'API. Identifiants temporaires révoqués, secrets effacés, gardes arrêtées.
+
 ## Prochaines étapes
 
-Écrites le 2026-12-26, à la fin de la mission sur le simulateur. Elles remplacent les précédentes. Les points encore ouverts de celles-ci sont repris en fin de liste.
+Écrites le 2026-12-27, à la fin de la seconde nuit. Elles remplacent les précédentes, dont les points encore ouverts sont repris.
 
-1. **Annoter deux ou trois vrais objets** (`minotaur`, `buddha`, puis `sneakers`). C'est ce qui manque le plus : N et N2 découpent enfin `sneakers`, et personne ne peut dire à quel point c'est juste.
-2. **Beaucoup plus de scènes.** N a relu 55 fois chacune de ses 1 000 scènes. Fabriquer 10 000 à 30 000 scènes sur Vulcan (3 h 30 à 10 h 30 d'une L40S, `cluster/simulateur_vulcan.sbatch`), puis entraîner trois graines plus longtemps. Critère proposé : gagner 0,02 sur `dev2` face à la moyenne de N et N2, et de vraies cartes plus stables d'une pose à l'autre.
-3. **Rendre les cartes stables d'une pose à l'autre** : une seule partition pour toute la surface (`labo/surface.py`, E069) avec N et N2, et des lots où la même scène est lue depuis plusieurs poses.
-4. **Rapprocher encore la loi du réel** (E083) : métaux coulés tachés, lumière qui rebondit dans les tissus blancs, teintes de reflet. Mesurer à nouveau la couverture, sur d'autres objets que `moka_pot` et `rock`.
-5. **Faire valider la règle de vérité** par le propriétaire du projet : deux plastiques, l'un poli et l'autre mat, comptent pour deux matières. Deux métaux gris n'en font qu'une.
-6. **Compléter le moteur** : verre épais qui dévie la lumière, relief qui déplace vraiment la surface, feuilles.
-7. **Socle**, par une demande de fusion séparée : la ligne de cette méthode dans `PROJET.md`, `dev2-affinite` dans `docs/donnees-partagees.md` et dans `donnees/`, l'axe du support, les gains et le blanc de MARTINE dans `docs/martine.md`, et le piège de `use_persistent_data` dans `docs/generation-blender.md`, qui le recommande sans réserve.
-8. **Repris de la liste d'avant** : trancher les nervures de `moka_pot` sur l'objet, un meilleur juge que S_synth, caler le niveau de coupe sur des scènes réalistes réservées à cela, comprendre `s11` et `s09`.
+- [ ] 1. **Apprendre aussi sur de vraies photos, sans annotation** : un même point vu de deux poses a la même matière. Autres objets de MARTINE et OpenIllumination, jamais les objets annotés. Piste la plus directe contre l'écart entre simulé et réel et contre les cartes qui changent d'une pose à l'autre.
+- [ ] 2. **Annoter cinq à dix vrais objets de plus.** Avec quatre, on ne départage plus deux réseaux proches, et `sneakers` s'use comme preuve.
+- [ ] 3. **Copier de près deux cas ratés** (pierre polie contre patine, tissus blancs contre cuir blanc) et vérifier que le réseau se trompe aussi sur la copie avant de produire.
+- [ ] 4. **Refaire la lecture à 24 photos** avec un réseau entraîné sur plus de scènes à 24 vues ou plus.
+- [x] Annoter de vrais objets (`minotaur`, `buddha`, `sneakers`, `moka_pot`), `labels-v6`.
+- [x] Beaucoup plus de scènes : 9 973, trois entraînements (E086). Sur une carte louée, pas sur Vulcan.
+- [x] Une seule carte 3D par objet (E091). Les cartes restent instables d'une pose à l'autre (S15).
+- [x] Règle de matière : celle donnée pour la nuit (métal brut ou poli, une matière, deux plastiques différents, deux) est celle des objets annotés.
+- [x] Nervures de `moka_pot` : l'annotation relue compte trois matières.
+- [ ] Rapprocher la loi du réel : la couverture reste manquée (E090), teintes de reflet et lumière dans les tissus blancs non traitées.
+- [ ] Compléter le moteur : verre épais, relief qui déplace la surface, feuilles.
+- [ ] Caler le niveau de coupe et comprendre `s11` et `s09`.
+- [ ] **Socle**, par une demande de fusion séparée : la ligne de cette méthode dans `PROJET.md`, `dev2-affinite` dans `docs/donnees-partagees.md` et `donnees/`, l'axe du support, les gains et le blanc de MARTINE dans `docs/martine.md`, le piège de `use_persistent_data` dans `docs/generation-blender.md`.
 
 ## Bibliographie
 
@@ -2849,3 +2936,5 @@ Mission GPU du 2026-12-24, lus en résumé ou en extraits, sauf mention :
   poses. Six cycles d'agents, quatre contrôles par des agents neufs, qui ont corrigé plusieurs de mes conclusions (E048, E055, E061, E062, E068). Validation et verdict gelé 2 notés une fois. Reste : les prochaines étapes ci-dessus.
 - **2026-12-26** (branche `exp/E076-simulateur`) : mission de nuit sur le simulateur, fiches E076 à E084, résumé dans `SIMULATEUR.md`. Quarante scènes jumelles, fuite de Blender trouvée et corrigée, traceur sur GPU aux seuls points utiles, extraction refaite sur GPU, épreuve sur de vraies photos, usine de 16 familles de scènes, deux lots de
   1 000 scènes, deux réseaux de 2 h 20 à 2 h 40. Quatre critiques par des agents neufs, dont le dernier a trouvé une règle de vérité fausse. Objectifs 2, 3 et 5 atteints, 1 et 4 en partie. 13,95 € HT. Reste : les prochaines étapes ci-dessus, et la fusion, non faite.
+- **2026-12-27** (branche `exp/E085-reel-et-surface`) : seconde nuit, fiches E085 à E094, résumé dans `BILAN_NUIT2.md`. Vrais objets annotés comme juge, 9 973 scènes de la loi v2, réseaux Q, P1, P2, R et R0, une carte 3D par objet, scènes très sombres. P1 conseillé, à la hauteur de t13 sur quatre objets sans le dépasser. 20,14 € HT, machine
+  supprimée. Reste : les prochaines étapes ci-dessus.

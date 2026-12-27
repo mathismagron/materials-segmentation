@@ -201,12 +201,12 @@ Pour le but de départ, segmenter seul un objet réel :
 
 ## Seconde nuit
 
-Du 2026-12-26 au 27, fiches E085 à E092 du [suivi](TRACKER.md). Les chiffres ci-dessus sont ceux de la première.
+Du 2026-12-26 au 27, fiches E085 à E094 du [suivi](TRACKER.md) et [`BILAN_NUIT2.md`](BILAN_NUIT2.md). Les chiffres ci-dessus sont ceux de la première.
 
 - Loi v2 (par défaut dans `produire.py`) : 40 % de scènes en vraies pièces, métaux à leur vrai niveau, états, couleur liée à l'emplacement. L'ancienne loi se refait à l'identique.
-- Couverture : `moka_pot` à -10 %, sphère mate à +5 %, critère manqué. Les états et les métaux seuls ne rapprochent pas du réel de façon mesurable.
-- Métaux : une réplique de `moka_pot` les montrait environ deux fois trop sombres (E087).
-- Grain : il ne trompe pas le réseau, seule la stratification est gardée (E088).
-- Cinq mesures en plus des 119, sans gain de réseau montré (E089).
-- Production environ 1,38 fois plus rapide, et 10 000 scènes en cours (graines 10000 à 19999).
-- Résultats des nouveaux réseaux : pas encore.
+- Couverture : `moka_pot` à -10 %, sphère mate à +5 %, critère manqué.
+- Métaux : une réplique de `moka_pot` les montrait environ deux fois trop sombres (E087). Le grain ne trompe pas le réseau, seule la stratification est gardée (E088).
+- Production environ 1,38 fois plus rapide. 9 973 scènes à trois lectures, 10 000 recettes, 500 scènes et les contrôles sur le dépôt de données, dossier `surface-e085/` (9,7 Go). Cinq scènes sur cinq se refont à l'identique.
+- De 1 000 à 10 000 scènes, les trois objets réels de développement passent de 0,49 à 0,64 (P1) et 0,61 (P2) par vue. À 1 000 scènes, la nouvelle loi vaut l'ancienne. 10 000 scènes de l'ancienne loi n'ont pas été essayées.
+- `sneakers` et `minotaur` ne progressent pas. Des scènes très sombres comblent le manque en simulation, pas sur la photo (E093).
+- Coût : 20,14 € HT, une L40S pendant 14 h 23 (calculé sur la durée). Machine supprimée.
