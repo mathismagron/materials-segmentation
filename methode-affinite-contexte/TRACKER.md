@@ -2845,6 +2845,8 @@ moins sans perdre plus de 0,03 sur `moka_pot` et `buddha`, `sneakers` à 0,45 au
   - Deux lots distincts changent aussi le nombre de tissus, de métaux et de couleurs liées. **Nouveau montage : un seul lot, et deux pertes.** Le bras témoin (`--sans_proches`) voit les mêmes images et ne compte pas les paires que seule la loi v3 permet.
   - La couleur ne suffit plus entre deux matières de la même sorte (deux plastiques de couleurs différentes et de rugosités voisines restent une seule matière, P1). Entre deux sortes, l'écart de reflet demandé passe de 0,3 à 0,6. Dans la moitié de ces scènes, une des deux matières porte aussi une seconde couleur, parfois celle de l'autre, pour que la couleur ne donne pas la réponse.
 - **Critère, corrigé avant tout résultat** : d'abord E095, puis le classifieur de paires d'E096 appris sur chaque loi. L'entraînement n'a lieu que si la probabilité « même matière » sur marbre et patine baisse d'au moins 0,3 avec la loi v3. Puis, bras plein contre bras témoin, à deux graines : log-cote moyenne entre marbre et patine plus basse d'au moins 1 sur chaque graine, et carte 3D de `minotaur` meilleure d'au moins 0,15 en moyenne. Les pertes sur `moka_pot` et `buddha` se mesurent face au bras témoin, pas face à P1 : pas plus de 0,05 en moyenne. Contrôle d'E097 (même matière en deux couleurs) : pas plus de 0,10 de perte.
+- **Résultat du 2026-12-27, piste réfutée** (`labo.posterieur`, 500 scènes par loi) : la probabilité « même matière » entre marbre et patine vaut 0,75 avec la loi v2, **0,80** avec la loi v3 et 0,66 avec la loi v3 à matières mesurées. Il fallait une baisse d'au moins 0,3. Aucun entraînement n'est donc lancé sur cette piste. La règle qui écartait les matières proches n'est pas la cause : même quand
+  les scènes contiennent ces paires, nos mesures ne permettent pas de les distinguer, parce que rien dans nos scènes ne relie une allure à une matière.
 
 ### E101. Le relief fin lu dans la photo la plus de face
 
@@ -2871,6 +2873,22 @@ Essai conçu par Mathis sur `claude/cool-sagan-9xgnl6`, où il porte le numéro 
 - **Ce que montrent les cartes** : 8 poses sur 24 sont à 0,9 ou plus, les autres à 0,2 ou 0,3, alors que la surface est bien découpée partout en marbre, patine et bronze nu. La carte d'une pose donnait à chaque région de P1 l'étiquette majoritaire de la surface. Quand P1 a déjà réuni marbre et patine dans une région, la pose entière recopie sa faute.
   Correction (`labo.surface.etiqueter`) : une région dont moins de 90 % des appuis s'accordent se découpe en suivant la surface. `--pure 0` rend l'ancien vote. Les notes de référence (t13, P1) sont à refaire avec la même règle.
 - **Règle 3, écrite à 21:20 UTC avant lecture** : comme la règle 2, avec ce découpage, poids 0, 0,5, 1 et 1,5, zéro 1, 1,5 et 2, pour la tête 1, la tête 2 et la moyenne des deux. Le couple (poids, zéro) gardé maximise la moyenne hors `minotaur` des deux têtes seules. Le produit est la moyenne des deux têtes à ce couple. Gain annoncé seulement si chaque tête seule passe 0,40 sur `minotaur`.
+- **Lecture 3, 2026-12-27, 21:12 UTC** (`e102/regle3_P1`), carte 3D, zéro 1, 1,5 et 2 au poids 1 :
+
+  | | `moka_pot` | `minotaur` | `buddha` | `Shoe` | `Moulage` | moyenne sans `minotaur` |
+  |---|---|---|---|---|---|---|
+  | P1 seul | 0,980 | 0,144 | 0,983 | 0,695 | 0,368 | 0,756 |
+  | tête 1, zéro 1 | 0,980 | **0,938** | 0,982 | 0,687 | 0,570 | 0,805 |
+  | tête 2, zéro 1 | 0,982 | 0,140 | 0,982 | 0,705 | 0,574 | **0,811** |
+  | les deux, zéro 1 | 0,981 | 0,142 | 0,982 | 0,689 | 0,573 | 0,806 |
+  | tête 1, zéro 1,5 | 0,981 | **0,942** | 0,982 | 0,611 | 0,570 | 0,786 |
+  | tête 2, zéro 1,5 | 0,982 | 0,154 | 0,982 | 0,687 | 0,573 | 0,806 |
+  | les deux, zéro 1,5 | 0,980 | **0,941** | 0,982 | 0,691 | 0,575 | 0,807 |
+  | les deux, zéro 2 | 0,981 | **0,942** | 0,982 | 0,635 | 0,573 | 0,793 |
+
+  Le découpage des régions mêlées seul fait passer `moka_pot` de 0,963 à 0,980 et ne coûte rien ailleurs.
+- **Ce que dit la règle 3** : elle garde poids 1, zéro 1 (0,808 contre 0,796 pour zéro 1,5), et `minotaur` y vaut 0,938 avec la tête 1, 0,140 avec la tête 2, 0,142 avec leur moyenne. **Selon la règle, le gain n'est donc pas acquis.** Quand la décision bascule, elle bascule entièrement : 0,14 ou 0,94, rien entre les deux. L'information est là (aire 0,99 pour les deux têtes),
+  c'est le zéro qui est mal connu, et quatre objets ne suffisent pas à le fixer.
 - **Budget** : 1 h 30 de carte. **Licence** : étiquettes DMS en CC BY-NC 4.0, photos Open Images en CC BY 2.0. Les poids de la tête héritent de l'usage non commercial.
 
 ## Pièges relevés
