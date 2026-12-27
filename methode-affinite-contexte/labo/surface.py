@@ -1,12 +1,15 @@
 """E069 : une seule partition de la surface, à partir de lectures faites depuis plusieurs vues de référence d'un même objet.
 
-python -m labo.surface <lecture> <rasters> <sortie> [--objets a,b] [--decalage 0.5]
+python -m labo.surface <lecture> <rasters> <sortie> [--objets a,b] [--decalage 0.5] [--avis dossier:poids ...]
 `lecture` : dossier de `labo.gpu --garder`, un cas par pose. `rasters` : dossier de `labo.refs`, pour le point et la normale de chaque cellule.
 Écrit `<sortie>/<cas>.npz` au format de `labo.gpu`, avec les mêmes numéros de matière dans toutes les poses, et `<sortie>/<objet>_surface.npz`
 (points, normales, matière). Aucune vérité n'est lue.
 
 La log-cote de deux points est la moyenne des vues qui voient les deux, pesée par l'inclinaison. Elle vient de la lecture entière seule : les tuiles
-gravent leurs erreurs dans le consensus. Chaque pose garde ses propres régions, donc ses bords. La surface ne décide que des réunions."""
+gravent leurs erreurs dans le consensus. Chaque pose garde ses propres régions, donc ses bords. La surface ne décide que des réunions.
+
+`--avis` (E102) : second avis, `<dossier>/<cas>__0.npz` avec `tete` [Nc, d] et `biais` (`labo.tete_visuelle decrire`). Sa log-cote, bornée comme celle du réseau, s'ajoute avec son poids.
+Le poids du réseau reste 1 : à poids nul on retrouve la carte d'avant."""
 
 import argparse
 from pathlib import Path
@@ -22,7 +25,17 @@ from labo.pyramide import deux_matrices, melanger, par_niveau, reprendre
 RASANT = 0.05
 
 
-def vue(lecture, raster, cas):
+BORNE_AVIS = 6.0
+
+
+def second_avis(dossier, cas, cellules):
+    """Log-cote entre cellules d'un avis appris ailleurs, bornée."""
+    with np.load(Path(dossier) / f"{cas}__0.npz") as f:
+        z, biais = torch.from_numpy(f["tete"].astype(np.float32))[cellules], float(f["biais"])
+    return (biais - torch.cdist(z, z) ** 2).clamp(-BORNE_AVIS, BORNE_AVIS)
+
+
+def vue(lecture, raster, cas, avis=()):
     """Log-cotes entières entre appuis, points, normales, poids de vue, et de quoi étiqueter toutes les cellules."""
     la, ia, n = reprendre(lecture / "lectures" / f"{cas}.pt")
     d = torch.load(raster / f"{cas}__0.pt", weights_only=False)
@@ -31,6 +44,8 @@ def vue(lecture, raster, cas):
         assert len(d["P"]) == n == len(z["regions"]), cas
         f = {k: z[k] for k in z.files}
     i = torch.as_tensor(ia)
+    for dossier, poids in avis:
+        S = S + poids * second_avis(dossier, cas, i).to(S)
     cos = d["x"][110].float()[i].clamp(RASANT, 1).numpy()  # inclinaison de la surface face à la caméra
     return {"S": (S + S.T) / 2, "P": d["P"].float()[i].numpy(), "N": d["N"].float()[i].numpy(), "F": cos**2, "n": n, "f": f, "ia": ia}
 
@@ -80,6 +95,7 @@ if __name__ == "__main__":
     p.add_argument("sortie", type=Path)
     p.add_argument("--objets")
     p.add_argument("--decalage", type=float, default=0.5)
+    p.add_argument("--avis", nargs="*", default=[], type=lambda x: (x.rsplit(":", 1)[0], float(x.rsplit(":", 1)[1])))
     a = p.parse_args()
     a.sortie.mkdir(parents=True, exist_ok=True)
     par = {}
@@ -88,7 +104,7 @@ if __name__ == "__main__":
     for objet, cas in par.items():
         if len(cas) < 2 or a.objets and not any(objet.startswith(o) for o in a.objets.split(",")):
             continue
-        V = [vue(a.lecture, a.rasters, c) for c in cas]
+        V = [vue(a.lecture, a.rasters, c, a.avis) for c in cas]
         P, N, e, pas = partager(V, a.decalage)
         K = int(e.max()) + 1
         arbre = cKDTree(np.c_[P, 3 * pas * N])
