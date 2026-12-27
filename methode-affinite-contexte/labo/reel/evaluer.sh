@@ -5,7 +5,8 @@
 #   --controle : scènes simulées de contrôle (rasters `9*.pt`), le décalage y est choisi (ARI moyen le plus haut, règle d'E084)
 #   --decalage : décalage imposé, à la place ou par-dessus les scènes de contrôle
 #   --lecture cadres|e045 (défaut cadres)
-#   --surface surface|surface2:<approche> (défaut surface), avec --surface_args "..." et --surface_decalage x pour surface2
+#   --surface surface|surface2:<approche>[:auto] (défaut surface), avec --surface_args "..." et --surface_decalage x pour surface2.
+#     `:auto` : le niveau de décision de la carte se lit sur chaque objet, ex. --surface surface2:a1:auto
 # Les rasters sont gardés dans ~/s/eval (reel_refs, dev2_refs) : si l'extraction, `descripteurs` ou `mesures2` changent leurs valeurs,
 # effacer ces deux dossiers, `points` et les fichiers ~/s/eval/*.ok.
 # Résumé : $MATERIALS_SEG_DATA/e085/eval/<nom>/resume.json et resume.txt. Le calcul tourne détaché sur la machine.

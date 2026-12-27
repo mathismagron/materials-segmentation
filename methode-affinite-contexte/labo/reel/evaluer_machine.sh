@@ -90,9 +90,12 @@ if [ ! -f "$S.ok" ]; then
     done
     for p in "${pids[@]}"; do wait $p; done
   else
-    app=${surface#surface2:}; brut=$O/surface2
-    tenace "$J/surface.log" $P -m labo.surface2 "$E/reel_refs" "$brut" --poids "$poids" --approches "$app" --objets moka_pot,minotaur,buddha,sneakers --fils 8 "$@"
-    $P -m labo.reel.evaluer extraire "$brut/$app" "$S" $decalage
+    app=${surface#surface2:}; brut=$O/surface2; niveau=(); voulu=$decalage
+    if [[ $app == *:auto ]]; then  # le niveau se lit sur chaque objet (`surface2 --niveau auto`), le décalage des cartes par vue ne change pas
+      app=${app%:auto}; brut=$O/surface2_auto; niveau=(--niveau auto); voulu=auto
+    fi
+    tenace "$J/surface.log" $P -m labo.surface2 "$E/reel_refs" "$brut" --poids "$poids" --approches "$app" --objets moka_pot,minotaur,buddha,sneakers --fils 8 "${niveau[@]}" "$@"
+    $P -m labo.reel.evaluer extraire "$brut/$app" "$S" $voulu
   fi
   touch "$S.ok"
 fi

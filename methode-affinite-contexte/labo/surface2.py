@@ -138,6 +138,19 @@ def lire_une(o, res, j, essais):
     return [(n, c, z.to(o.dev).float(), b) for n, c, z, b in o.lues[id(res), j]]
 
 
+def cotes_points(o, j, ls):
+    """Log-cotes que la pose `j` donne aux paires de points qu'elle voit, lecture entière seule : les tuiles gravent leurs erreurs dans le consensus."""
+    v = np.flatnonzero(o.idx[:, j] >= 0)
+    cel = torch.as_tensor(o.idx[v, j], device=o.dev)
+    somme, compte = 0, 0
+    for _, _, z, biais in [x for x in ls if x[0] == "entier"]:
+        for zt, b in zip(z[:, cel], biais):
+            somme = somme + (b - torch.cdist(zt, zt).pow(2)).clamp(-BORNE, BORNE)
+            compte += 1
+    v = torch.as_tensor(v, device=o.dev)
+    o.sv[j][v[:, None], v] = (somme / compte).half()
+
+
 def lire_vues(o, reseaux, essais, ex, decalages=DECALAGES):
     """Chaque pose seule : sa carte et ses régions, comme `labo.gpu --lecture cadres`, et la log-cote qu'elle donne à chaque paire de points.
 
@@ -154,15 +167,7 @@ def lire_vues(o, reseaux, essais, ex, decalages=DECALAGES):
         niv = {k: (x.half().cpu().numpy().astype(np.float32), y.cpu().numpy().astype(np.float32)) for k, (x, y) in par_niveau(la, len(ia)).items()}
         if ex:
             attente.append((j, ex.submit(decider, genre, niv, np.argwhere(m)[ia], m, f, appuis_min(len(ia), n), list(decalages)), ls, la, ia, n, m))
-        v = np.flatnonzero(o.idx[:, j] >= 0)
-        cel = torch.as_tensor(o.idx[v, j], device=o.dev)
-        somme, compte = 0, 0
-        for _, _, z, biais in [x for x in ls if x[0] == "entier"]:  # les tuiles gravent leurs erreurs dans le consensus (E069)
-            for zt, b in zip(z[:, cel], biais):
-                somme = somme + (b - torch.cdist(zt, zt).pow(2)).clamp(-BORNE, BORNE)
-                compte += 1
-        v = torch.as_tensor(v, device=o.dev)
-        o.sv[j][v[:, None], v] = (somme / compte).half()
+        cotes_points(o, j, ls)
     for j, futur, ls, la, ia, n, m in attente:
         e, groupes, _ = futur.result()
         r = rattacher(ls, la, n, e, REGIONS[genre])
@@ -492,6 +497,103 @@ def approches(reseaux, essais, agregateurs=()):
     return s
 
 
+# ------------------------------------------------------------------------------------------------ niveau de décision lu sur l'objet
+
+NIVEAUX_AUTO = (-2.0, -1.5, -1.0, -0.75, -0.5, -0.25, 0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0)
+TIRAGES = 5
+AUTO = 99.0  # dans `decalages`, la carte au niveau choisi sur l'objet
+# Règle de `--niveau auto`, la moins mauvaise des règles sans vérité. NON ADOPTÉE (2026-12-27) : sur 40 scènes simulées et `dev2`-24 elle perd 0,02
+# et 0,01 sur le meilleur niveau fixe de N+N2, et ne gagne rien sur les objets réels. Le niveau fixe se règle sur le simulé ET `dev2` (0,25 à 0,5).
+REGLE = ("plateau", {"long": 2})
+
+
+def ecarts(S, E):
+    """Par niveau : plus faible log-cote moyenne à l'intérieur d'un groupe moins la plus forte entre deux groupes. NaN pour un seul groupe."""
+    s = np.full(len(E), np.nan)
+    for d, e in enumerate(E):
+        if e.max() == 0:
+            continue
+        u = torch.nn.functional.one_hot(torch.as_tensor(e)).float()
+        n = u.sum(0)
+        M = (u.T @ S @ u) / (n[:, None] * n[None])
+        dedans = M.diagonal().min()
+        M.fill_diagonal_(-1e9)
+        s[d] = float(dedans - M.max())
+    return s
+
+
+def etudier(o, fonction, ex=None, tirages=TIRAGES):
+    """Partitions à tous les `NIVEAUX_AUTO` avec toutes les poses, puis avec deux moitiés disjointes des poses, sur plusieurs tirages.
+
+    Une moitié se fait en masquant ce que les autres poses voient (`o.vu`), ce qui vaut pour toute approche."""
+    mini = appuis_min(o.L, int(np.mean([len(p) for p in o.P])))
+
+    def soumettre(S, ok):
+        x = S.float().cpu(), ok.cpu(), mini, NIVEAUX_AUTO
+        return ex.submit(partager, *x).result if ex else (lambda r=partager(*x): r)
+
+    S, ok = fonction(o)
+    plein, vu, h = soumettre(S, ok), o.vu, np.random.default_rng(0)
+    travaux = []
+    for _ in range(tirages):
+        ordre, paire = h.permutation(o.K), []
+        for moitie in (ordre[: o.K // 2], ordre[o.K // 2 :]):
+            masque = torch.zeros(o.K, dtype=torch.bool, device=o.dev)
+            masque[torch.as_tensor(moitie, device=o.dev)] = True
+            o.vu = vu & masque
+            paire.append((soumettre(*fonction(o)), o.vu.any(1).cpu().numpy()))
+        o.vu = vu
+        travaux.append(paire)
+    E = plein()
+    return {"plein": E.astype(np.uint8), "ecart": ecarts(S.float().cpu(), E), "niveaux": NIVEAUX_AUTO,
+            "moities": [(a().astype(np.uint8), b().astype(np.uint8), va & vb) for (a, va), (b, vb) in travaux]}
+
+
+def stabilite(etude):
+    """Accord (ARI) entre les deux moitiés à chaque niveau, moyenne des tirages, sur les points que les deux voient. NaN où tout est réuni."""
+    from donnees.evaluation import ari
+
+    E = etude["plein"]
+    return np.array([np.mean([ari(a[d][c], b[d][c]) for a, b, c in etude["moities"]]) if E[d].max() else np.nan for d in range(len(E))])
+
+
+def regle(etude, nom, p, s=None):
+    """Numéro du niveau retenu dans `NIVEAUX_AUTO`, ou rien : l'objet est d'une seule matière.
+
+    `fixe` : toujours le même. `stable` : la plus forte stabilité entre moitiés (moins `rappel` fois l'écart au niveau `centre`), une seule matière sous
+    `tau`. `separe` : parmi les niveaux au moins aussi stables que `tau` et que `part` de la meilleure stabilité, celui qui sépare le plus. `plateau` :
+    le milieu du plus long palier du nombre de matières, une seule matière s'il est plus court que `long`. `ecart` : la partition aux groupes les mieux
+    séparés, une seule matière sous `g0`."""
+    niv, E = etude["niveaux"], etude["plein"]
+    K = E.max(1).astype(int) + 1
+    plusieurs = np.flatnonzero(K >= 2)
+    if nom == "fixe":
+        return niv.index(p["niveau"])
+    if not len(plusieurs):
+        return None
+    if nom == "ecart":
+        i = plusieurs[np.argmax(etude["ecart"][plusieurs])]
+        return None if etude["ecart"][i] < p["g0"] else int(i)
+    if nom == "plateau":
+        paliers = [[plusieurs[0]]]
+        for i in plusieurs[1:]:
+            paliers[-1].append(i) if i == paliers[-1][-1] + 1 and K[i] == K[paliers[-1][-1]] else paliers.append([i])
+        long = max(paliers, key=len)
+        return None if len(long) < p["long"] else int(long[len(long) // 2])
+    s = stabilite(etude) if s is None else s
+    if nom == "stable":
+        note = s[plusieurs] - p["rappel"] * np.abs(np.array(niv)[plusieurs] - p["centre"])
+        i = plusieurs[np.argmax(note)]
+        return None if s[i] < p["tau"] else int(i)
+    assert nom == "separe", nom
+    bons = plusieurs[s[plusieurs] >= max(p["tau"], p["part"] * np.nanmax(s))]
+    return int(bons[0]) if len(bons) else None
+
+
+def au_niveau(etude, i):
+    return etude["plein"][i] if i is not None else np.zeros_like(etude["plein"][0])
+
+
 # ------------------------------------------------------------------------------------------------ partition et report
 
 def mourir_avec_le_parent():
@@ -540,18 +642,18 @@ def reporter(o, matiere):
     return regions, proche
 
 
-def ecrire(dossier, o, cartes, decalages=DECALAGES):
+def ecrire(dossier, o, cartes, decalages=DECALAGES, choisi=None):
     dossier.mkdir(parents=True, exist_ok=True)
-    i = decalages.index(0.5) if 0.5 in decalages else 0
+    i = choisi if choisi is not None else decalages.index(0.5) if 0.5 in decalages else 0
     for c, t, place in zip(o.cas, cartes, o.place):
         np.savez_compressed(dossier / f"{c}.npz", e=t[i], tous=t, decalages=np.array(decalages), **{k: np.asarray(v) for k, v in place.items()})
 
 
-def traiter(o, nom, matiere, sortie, decalages=DECALAGES):
+def traiter(o, nom, matiere, sortie, decalages=DECALAGES, choisi=None):
     """Reporte la matière des points dans les poses et écrit tout. Rend le nombre de matières à chaque décalage."""
     regions, proche = reporter(o, matiere)
-    ecrire(sortie / nom, o, regions, decalages)
-    ecrire(sortie / f"{nom}_proche", o, proche, decalages)
+    ecrire(sortie / nom, o, regions, decalages, choisi)
+    ecrire(sortie / f"{nom}_proche", o, proche, decalages, choisi)
     for d in (sortie / nom, sortie / f"{nom}_proche"):
         garder_surface(d, o, matiere, decalages)
     return [int(e.max()) + 1 for e in matiere]
@@ -591,8 +693,18 @@ def principal(a):
                 if "vue" in noms:
                     ecrire(sortie / "vue", o, [v["cartes"].astype(np.uint8) for v in o.vues])
                     garder_surface(sortie / "vue", o, np.zeros((len(DECALAGES), o.L), np.uint8), DECALAGES)
-                t2, travaux = time.time(), [(n, lancer(o, tout[n], ex)) for n in noms if n != "vue"]
-                suite = [f"{n} K {traiter(o, n, matiere(), sortie)[DECALAGES.index(0.5)]}" for n, matiere in travaux]
+                t2 = time.time()
+                if a.niveau == "auto":  # le décalage se choisit sur l'objet : la carte écrite (`e`) est celle de ce niveau
+                    suite = []
+                    for n in (x for x in noms if x != "vue"):
+                        etude = etudier(o, tout[n], ex, TIRAGES if REGLE[0] in ("stable", "separe") else 0)
+                        i = regle(etude, *REGLE)
+                        matiere = np.stack([*(etude["plein"][NIVEAUX_AUTO.index(d)] for d in DECALAGES), au_niveau(etude, i)])
+                        K = traiter(o, n, matiere, sortie, DECALAGES + (AUTO,), len(DECALAGES))
+                        suite.append(f"{n} niveau {'réuni' if i is None else NIVEAUX_AUTO[i]} K {K[-1]}")
+                else:
+                    travaux = [(n, lancer(o, tout[n], ex)) for n in noms if n != "vue"]
+                    suite = [f"{n} K {traiter(o, n, matiere(), sortie)[DECALAGES.index(0.5)]}" for n, matiere in travaux]
                 suite.append(f"approches {time.time() - t2:.0f} s")
                 if a.garder and not gardee.exists():
                     sortie.mkdir(parents=True, exist_ok=True)
@@ -613,6 +725,7 @@ if __name__ == "__main__":
     p.add_argument("--approches", default="vue,a1,a1med,a1tronq,a1bas,a2,a2b,a6conf,a6em,a3,a3p,a3w,a3g4,a3g8,a13")
     p.add_argument("--agregateur", default="")
     p.add_argument("--ensembles", default="")
+    p.add_argument("--niveau", default="", choices=["", "auto"], help="auto : le niveau de décision se lit sur l'objet (`REGLE`)")
     p.add_argument("--garder", action="store_true", help="écrit ce que les réseaux ont lu, pour ajouter des approches sans les relire")
     p.add_argument("--objets")
     p.add_argument("--essais", type=int, default=8)

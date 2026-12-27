@@ -32,12 +32,14 @@ def choisir(dossier):
 
 
 def extraire(brut, sortie, decalage):
-    """Cartes de `labo.surface2` au décalage retenu, au format de `labo.surface`."""
+    """Cartes de `labo.surface2` au décalage retenu, au format de `labo.surface`. « auto » : la carte au niveau que `surface2` a lu sur l'objet."""
     sortie.mkdir(parents=True, exist_ok=True)
     for f in sorted(brut.glob("*_p*_v8.npz")):
         with np.load(f) as z:
-            t = z["tous"][[round(float(x), 3) for x in z["decalages"]].index(round(decalage, 3))]
-            np.savez_compressed(sortie / f.name, e=t, tous=t[None], decalages=np.array([decalage]), **{k: z[k] for k in ("forme", "origine", "cellules")})
+            d = [round(float(x), 3) for x in z["decalages"]]
+            i = d.index(99.0 if decalage == "auto" else round(float(decalage), 3))
+            t = z["tous"][i]
+            np.savez_compressed(sortie / f.name, e=t, tous=t[None], decalages=np.array([d[i]]), **{k: z[k] for k in ("forme", "origine", "cellules")})
 
 
 def comparer(neufs, anciens):
@@ -136,7 +138,7 @@ if __name__ == "__main__":
     q = s.add_parser("extraire")
     q.add_argument("brut", type=Path)
     q.add_argument("sortie", type=Path)
-    q.add_argument("decalage", type=float)
+    q.add_argument("decalage", help="un nombre, ou auto")
     q = s.add_parser("comparer")
     q.add_argument("neufs", type=Path)
     q.add_argument("anciens", type=Path)

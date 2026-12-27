@@ -207,3 +207,27 @@ def test_lecture_par_un_reseau_ordinaire_et_melange(objet, tmp_path):
     torch.save({k: getattr(o, k) for k in M.CHAMPS} | {"nn2": n, "t13": {"S": S.half(), "ok": ok, "vues": o.vues}}, tmp_path / "lu" / "96000.pt")
     M.melanger(SimpleNamespace(sortie=tmp_path, cales="0.5,0.0", fils=2))
     assert all((tmp_path / x / "96000_surface.npz").exists() for x in ("a1", "t13", "mel50"))
+
+
+def test_niveau_lu_sur_l_objet(objet, tmp_path):
+    """Les moitiés sont disjointes, la visibilité revient, les règles rendent un niveau ou rien, et la carte auto s'écrit."""
+    _, o, _ = objet
+    avant = o.vu.clone()
+    et = S2.etudier(o, S2.a1, None, tirages=2)
+    assert torch.equal(o.vu, avant) and et["plein"].shape == (len(S2.NIVEAUX_AUTO), o.L) and len(et["moities"]) == 2
+    s = S2.stabilite(et)
+    assert len(s) == len(S2.NIVEAUX_AUTO) and bool((s[~np.isnan(s)] <= 1).all())
+    assert S2.NIVEAUX_AUTO[S2.regle(et, "fixe", {"niveau": 0.5})] == 0.5
+    faux = {"niveaux": S2.NIVEAUX_AUTO, "plein": np.zeros_like(et["plein"])}
+    faux["plein"][3:9, :10] = 1
+    s2 = np.where(faux["plein"].max(1) > 0, 0.4, np.nan)
+    s2[6] = 0.9
+    assert S2.regle(faux, "stable", {"tau": 0.5, "rappel": 0.0, "centre": 0.0}, s2) == 6
+    assert S2.regle(faux, "stable", {"tau": 0.95, "rappel": 0.0, "centre": 0.0}, s2) is None
+    assert S2.regle(faux, "separe", {"tau": 0.3, "part": 0.4}, s2) == 3
+    assert S2.regle(faux, "plateau", {"long": 3}) == 6 and S2.regle(faux, "plateau", {"long": 7}) is None
+    assert S2.au_niveau(faux, None).max() == 0
+    matiere = np.stack([et["plein"][0], S2.au_niveau(et, None)])
+    S2.traiter(o, "a1", matiere, tmp_path, (-2.0, S2.AUTO), 1)
+    with np.load(tmp_path / "a1" / f"{o.cas[0]}.npz") as z:
+        assert z["e"].max() == 0 and list(z["decalages"]) == [-2.0, S2.AUTO]
