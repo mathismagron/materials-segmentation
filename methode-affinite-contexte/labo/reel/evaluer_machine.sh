@@ -7,6 +7,7 @@ nom=$1; poids=$2; lecture=$3; controle=$4; decalage=$5; surface=$6; sans=$7; shi
 export PYTHONPATH=. MATERIALS_SEG_DATA=$HOME/donnees OMP_NUM_THREADS=1 W=$HOME/s M=$HOME/s  # labo.commun exige W et M à l'import
 P=$HOME/depot/methode-affinite-contexte/.venv/bin/python
 E=$HOME/s/eval; O=$E/$nom; J=$O/journaux
+case ${OBJETS_REELS:-tous} in dev) objets="moka_pot minotaur buddha";; sneakers) objets=sneakers;; *) objets="moka_pot minotaur buddha sneakers";; esac
 mkdir -p "$J" "$E/journaux"
 t0=$(date +%s)
 chrono() { echo "$1 $(($(date +%s) - t0))" >> "$O/temps.txt"; }
@@ -47,6 +48,11 @@ tenace() {
   fi
 ) 9> "$E/preparer.lock"
 chrono rasters
+R=$E/reel_refs
+if [ "${OBJETS_REELS:-tous}" != tous ]; then  # un dossier de liens vers les seuls objets demandés
+  R=$E/reel_refs_$OBJETS_REELS; mkdir -p "$R"
+  for o in $objets; do ln -sf "$E"/reel_refs/${o}_* "$R/"; done
+fi
 
 D=$($P -c "import sys;print(','.join(str(x) for x in sorted({0.0,0.5,1.0,1.5,*([float(sys.argv[1])] if sys.argv[1]!='-' else [])})))" "$decalage")
 plus=(); [ "$sans" = 1 ] && plus=(--sans_plus)
@@ -56,7 +62,8 @@ lire() {  # <étape> <sortie> <arguments de labo.gpu>
   tenace "$J/$etape.log" $P -m labo.gpu "$sortie" "$@" --poids "$poids" --lecture "$lecture" --fils ${FILS:-4} --decalages $D "${plus[@]}"
   touch "$O/$etape.ok"
 }
-etapes=("lire dev2 $O/dev2 --vues_de $E/dev2_refs --lot tout" "lire reel $O/vue --vues_de $E/reel_refs --lot tout --garder")
+etapes=("lire reel $O/vue --vues_de $R --lot tout --garder")
+[ "${OBJETS_REELS:-tous}" = sneakers ] || etapes+=("lire dev2 $O/dev2 --vues_de $E/dev2_refs --lot tout")
 if [ "$controle" != - ]; then
   [ -d "$controle/rasters" ] && controle=$controle/rasters
   [ -f "$O/controle.ok" ] && [ "$(cat "$O/controle.dossier")" != "$controle" ] && rm -rf "$O/controle" "$O/controle.ok"
@@ -85,8 +92,8 @@ S=$O/3d_${surface//:/_}_$decalage
 if [ ! -f "$S.ok" ]; then
   if [ "$surface" = surface ]; then
     pids=()  # un processus par objet, sur processeur
-    for o in moka_pot minotaur buddha sneakers; do
-      tenace "$J/surface_$o.log" $P -m labo.surface "$O/vue" "$E/reel_refs" "$S" --decalage $decalage --objets $o & pids+=($!)
+    for o in $objets; do
+      tenace "$J/surface_$o.log" $P -m labo.surface "$O/vue" "$R" "$S" --decalage $decalage --objets $o & pids+=($!)
     done
     for p in "${pids[@]}"; do wait $p; done
   else
@@ -94,7 +101,7 @@ if [ ! -f "$S.ok" ]; then
     if [[ $app == *:auto ]]; then  # le niveau se lit sur chaque objet (`surface2 --niveau auto`), le décalage des cartes par vue ne change pas
       app=${app%:auto}; brut=$O/surface2_auto; niveau=(--niveau auto); voulu=auto
     fi
-    tenace "$J/surface.log" $P -m labo.surface2 "$E/reel_refs" "$brut" --poids "$poids" --approches "$app" --objets moka_pot,minotaur,buddha,sneakers --fils 8 "${niveau[@]}" "$@"
+    tenace "$J/surface.log" $P -m labo.surface2 "$R" "$brut" --poids "$poids" --approches "$app" --objets ${objets// /,} --fils 8 "${niveau[@]}" "$@"
     $P -m labo.reel.evaluer extraire "$brut/$app" "$S" $voulu
   fi
   touch "$S.ok"

@@ -6,13 +6,14 @@ Sur le PC : `resumer <dossier de l'évaluation>`, avec le paquet `donnees` à jo
 
 import argparse
 import json
+import os
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
 
 DEV2 = "dev2-affinite"
-REELS = ("moka_pot", "minotaur", "buddha", "sneakers")
+REELS = {"dev": ("moka_pot", "minotaur", "buddha"), "sneakers": ("sneakers",)}.get(os.environ.get("OBJETS_REELS"), ("moka_pot", "minotaur", "buddha", "sneakers"))
 
 
 def choisir(dossier):
@@ -92,26 +93,26 @@ def resumer(a):
     d = a.dossier
     decalage = float((d / "decalage").read_text())
     controle = json.loads((d / "controle.json").read_text()) if (d / "controle.json").exists() else None
-    dev2 = note_dev2(d)
+    dev2 = note_dev2(d) if REELS != ("sneakers",) else None  # la preuve finale se lit seule
     reel = note_reel(d, decalage, d.parent / "points")
-    cle = f"{decalage:g}" if f"{decalage:g}" in dev2 else "0.5"
+    cle = None if dev2 is None else f"{decalage:g}" if f"{decalage:g}" in dev2 else "0.5"
     moyennes = {m: {s: float(np.mean([reel[o][m]["principale"]["ari"] for o in objs])) for s, objs in (("quatre", REELS), ("trois_dev", REELS[:3]))}
                 for m in ("vue", "3d")}
     surface = float(np.mean([reel[o]["3d"]["surface"]["principale"]["ari"] for o in REELS]))
     temps = dict(x.split() for x in (d / "temps.txt").read_text().splitlines())
     r = {"nom": d.name, "poids": a.poids, "lecture": a.lecture, "surface": a.surface, "decalage": decalage, "controle": controle,
-         "dev2": dev2[cle], "dev2_par_decalage": {k: {c: v[c] for c in ("ari", "sans_d02", "k_juste")} for k, v in dev2.items()},
+         "dev2": dev2 and dev2[cle], "dev2_par_decalage": {k: {c: v[c] for c in ("ari", "sans_d02", "k_juste")} for k, v in (dev2 or {}).items()},
          "reel": reel, "moyennes": moyennes, "moyenne_surface": surface, "temps_machine_s": temps, "temps_total_s": a.secondes,
          "rasters": (d.parent / "comparaison.txt").read_text(encoding="utf-8").strip()}
     (d / "resume.json").write_text(json.dumps(r, indent=1), encoding="utf-8")
 
-    D = dev2[cle]
+    D = dev2 and dev2[cle]
     lignes = [
         f"{d.name} : lecture {a.lecture}, surface {a.surface}, décalage {decalage:g} "
         + (f"(contrôle, {controle['lectures']} lectures, ARI " + " ".join(f"{k}:{v:.3f}" for k, v in controle["ari"].items()) + ")" if controle else "(imposé)"),
-        f"dev2 {D['ari']:.3f} | sans d02 {D['sans_d02']:.3f} | K juste {D['k_juste']:.2f}" + ("" if cle == f"{decalage:g}" else " (au décalage 0,5)"),
+        *([] if D is None else [f"dev2 {D['ari']:.3f} | sans d02 {D['sans_d02']:.3f} | K juste {D['k_juste']:.2f}" + ("" if cle == f"{decalage:g}" else " (au décalage 0,5)"),
         "dev2 par décalage : " + " ".join(f"{k}:{v['ari']:.3f}" for k, v in dev2.items()),
-        "dev2 : " + " ".join(f"{o.split('_')[0]} {v:.2f}" for o, v in D["objets"].items()),
+        "dev2 : " + " ".join(f"{o.split('_')[0]} {v:.2f}" for o, v in D["objets"].items())]),
         "objet     | vue ARI  K/vrai  accord | carte ARI  K surf/vrai  ARI surface",
     ]
     for o in REELS:
@@ -121,7 +122,7 @@ def resumer(a):
                       f"{T['ari']:.3f}  {S['k_predit']}/{S['k_vrai']}  {S['ari']:.3f}")
     m = moyennes
     lignes += [
-        f"moyenne 4 objets : vue {m['vue']['quatre']:.3f}, carte {m['3d']['quatre']:.3f}, surface {surface:.3f} | 3 de dev : vue {m['vue']['trois_dev']:.3f}, "
+        f"moyenne {len(REELS)} objets : vue {m['vue']['quatre']:.3f}, carte {m['3d']['quatre']:.3f}, surface {surface:.3f} | 3 de dev : vue {m['vue']['trois_dev']:.3f}, "
         f"carte {m['3d']['trois_dev']:.3f}",
         "repères E085 : réseau dev2 0,913, réel vue 0,435 (N et N2), t13 0,57 vue et 0,60 carte, accord moka 0,75 et sneakers 0,60",
         "rasters : " + r["rasters"][:200],
