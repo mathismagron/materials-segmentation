@@ -2981,6 +2981,14 @@ Essai conçu par Mathis sur `claude/cool-sagan-9xgnl6`, où il porte le numéro 
 
 - **Conclusion** : pour les tissus, l'information est dans nos mesures et même dans le vecteur du réseau. P1 **voit** la différence et la juge sans importance. C'est donc bien ce qu'on lui a appris à appeler « même matière » qui est en cause. Pour `minotaur`, la sonde ne tranche pas : elle sépare presque aussi bien deux moitiés du même marbre (témoin 0,95), donc l'écart exigé de 0,10 manque.
 
+### E107. Une tête visuelle qui ne confond plus deux tissus
+
+- **Constat** (`e102/empile_3.pt`, réseau P2 et tête 1) : après l'ajout de la tête, cinq des douze pires couples sont deux tissus de `Shoe` (paillettes et doublure, maille et paillettes, maille et doublure, maille et lacets, lacets et paillettes). La tête y donne +2,0 à +2,5, soit « même matière ». Quatre têtes, deux images et deux graines disent la même chose : en ajouter du même genre ne change plus la perte (0,181 partout).
+- **Explication à tester** : dans DMS, un morceau « tissu » est un bloc d'étiquettes voisines. Une chemise et un pantalon qui se touchent y sont un seul morceau, donc « même matière ». La tête a appris que tout tissu est le même.
+- **Essai** : (1) dans un morceau de tissu, seules les paires à moins de six jetons (96 pixels) comptent (`--pres 6`). (2) Un quart des photos vient des scènes `v3+tissus`, entièrement en tissus mesurés impairs de même couleur, sans aucune matière en aplat, ce qui manquait à E104. Même durée, deux graines. Témoin : (1) seul, une graine.
+- **Critère, écrit le 2026-12-27 à 23:45 UTC avant lecture** : avec P2 (`labo.reel.empiler`), chaque graine descend la perte hors objet à 0,177 au plus (0,181 et 0,183 pour les têtes 1 et 2), donne au plus +1,0 en moyenne aux cinq couples de tissus de `Shoe`, et garde marbre et patine à -0,5 au plus.
+- **Budget** : 2 h de carte partagée.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible

@@ -248,3 +248,13 @@ def test_photos_simulees(tmp_path):
         k = int((ou >= 0).sum())
         assert k and set(c[:k].tolist()) <= {1001, 1002}
         assert tv.paires_voulues(e_[:k], c[:k]).sum() == k * (k - 1)
+
+
+def test_tissus_proches_seulement():
+    """E107 : deux points éloignés d'un même morceau de tissu ne disent plus « même matière ». Les autres classes ne changent pas."""
+    lieu = torch.tensor([[0, 0], [0, 3], [0, 20], [5, 0], [5, 20]])
+    e, c = torch.tensor([1, 1, 1, 2, 2]), torch.tensor([tv.TISSU] * 3 + [BOIS] * 2)
+    w = tv.paires_voulues(e, c, lieu, 6)
+    assert w[0, 1] and not w[0, 2] and not w[1, 2]  # tissu
+    assert w[3, 4] and w[0, 3] and w[2, 4]  # bois éloigné, et deux classes
+    assert torch.equal(tv.paires_voulues(e, c), tv.paires_voulues(e, c, lieu, 99))

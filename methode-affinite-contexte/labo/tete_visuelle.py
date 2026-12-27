@@ -54,6 +54,7 @@ IGNOREES = {
 VOISINES = {53: 52, 46: 7, 47: 30, 4: 30, 43: 44, 12: 44}  # bois d'arbre et bois, carrelage et céramique, papier peint, carton et papier, pierre brute, reconstituée et polie
 PART_MORCEAU = 0.01  # une image est retenue si deux classes utiles y ont un morceau d'au moins cette part
 PART_JETON = 0.9
+TISSU = 13
 JETONS, JETONS_VALIDATION = 1200, 400
 
 
@@ -358,14 +359,20 @@ class Tete(nn.Module):
         return self.mlp(torch.cat([p(F.layer_norm(c.float(), c.shape[-1:])) for p, c in zip(self.projections, couches)], -1))
 
 
-def paires_voulues(e, c):
-    """Les paires qui comptent : tout sauf soi-même et deux morceaux d'une même classe."""
+def paires_voulues(e, c, lieu=None, pres=0):
+    """Les paires qui comptent : tout sauf soi-même et deux morceaux d'une même classe.
+
+    `pres` (E107) : dans un morceau de tissu, seules les paires à moins de `pres` jetons disent « même matière ». Un morceau « tissu » de DMS réunit
+    souvent une chemise et un pantalon qui se touchent. `lieu` [n, 2] : ligne et colonne de chaque jeton."""
     w = (c[:, None] != c[None]) | (e[:, None] == e[None])
+    if pres:
+        t = c == TISSU
+        w &= ~(t[:, None] & t[None]) | ((lieu[:, None] - lieu[None]).abs().amax(-1) <= pres)
     return w.fill_diagonal_(False)
 
 
-def perte_image(z, e, c, biais):
-    return _entropie(log_cotes(z, z, biais), e, paires_voulues(e, c).float())
+def perte_image(z, e, c, biais, lieu=None, pres=0):
+    return _entropie(log_cotes(z, z, biais), e, paires_voulues(e, c, lieu, pres).float())
 
 
 @torch.no_grad()
@@ -398,7 +405,7 @@ def valider(tete, lot, dev):
     return {nom: float(np.mean(v)) if v else None for nom, v in (("perte", pertes), ("exactitude", exactes), ("aire", aires))}
 
 
-def entrainer(dossier, sortie, modele, nom_modele, passes=3, lot=8, cote=768, graine=1, dev="cuda", ouvriers=14, taux=1e-3, tous_les=100, plus=None, part=0.5):
+def entrainer(dossier, sortie, modele, nom_modele, passes=3, lot=8, cote=768, graine=1, dev="cuda", ouvriers=14, taux=1e-3, tous_les=100, plus=None, part=0.5, pres=0):
     torch.manual_seed(graine)
     liste = json.loads((dossier / "liste.json").read_text())
     cote = cote // modele.pas * modele.pas
@@ -442,8 +449,9 @@ def entrainer(dossier, sortie, modele, nom_modele, passes=3, lot=8, cote=768, gr
         for i, couches in enumerate(lus):
             n = len(couches[0])
             ei, ci = e[i, :n].to(dev), c[i, :n].to(dev)
-            if paires_voulues(ei, ci).any():
-                pertes.append(perte_image(tete(couches), ei, ci, tete.biais))
+            lieu = torch.stack([ou[i, :n] // (cote // modele.pas), ou[i, :n] % (cote // modele.pas)], 1).to(dev)  # les `n` premiers sont les jetons tirés
+            if paires_voulues(ei, ci, lieu, pres).any():
+                pertes.append(perte_image(tete(couches), ei, ci, tete.biais, lieu, pres))
         if pertes:
             perte = torch.stack(pertes).mean()
             opt.zero_grad()
@@ -459,7 +467,7 @@ def entrainer(dossier, sortie, modele, nom_modele, passes=3, lot=8, cote=768, gr
             journal.append(ligne)
             print(json.dumps(ligne), flush=True)
             sortie.with_suffix(".json").write_text(json.dumps(journal, indent=1))
-            torch.save({"tete": tete.state_dict(), "dims": tete.dims, "modele": nom_modele, "cote": cote, "graine": graine, "plus": str(plus or ""), "part": part,
+            torch.save({"tete": tete.state_dict(), "dims": tete.dims, "modele": nom_modele, "cote": cote, "graine": graine, "plus": str(plus or ""), "part": part, "pres": pres,
                         "etape": etape}, sortie)
     return journal
 
@@ -469,7 +477,7 @@ def charger_modele(nom, dev):
 
 
 def apprendre(a):
-    entrainer(a.dossier, a.sortie, charger_modele(a.modele, a.dev), a.modele, a.passes, a.lot, a.cote, a.graine, a.dev, a.ouvriers, plus=a.plus, part=a.part)
+    entrainer(a.dossier, a.sortie, charger_modele(a.modele, a.dev), a.modele, a.passes, a.lot, a.cote, a.graine, a.dev, a.ouvriers, plus=a.plus, part=a.part, pres=a.pres)
 
 
 class Enveloppe:
@@ -526,6 +534,7 @@ def principal(argv=None):
     b.add_argument("--ouvriers", type=int, default=14)
     b.add_argument("--plus", type=Path)
     b.add_argument("--part", type=float, default=0.5)
+    b.add_argument("--pres", type=int, default=0, help="E107 : distance, en jetons, au-delà de laquelle deux points d'un même morceau de tissu ne disent plus rien")
     b.add_argument("--dev", default="cuda")
     b.set_defaults(faire=apprendre)
     c = s.add_parser("decrire")
