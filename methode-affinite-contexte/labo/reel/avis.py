@@ -41,7 +41,7 @@ def un_objet(tache):
     from labo.surface import BORNE, ecrire, second_avis, vue
 
     torch.set_num_threads(3)
-    objet, reseau, avis, reglages, sortie, decalage = tache
+    objet, reseau, avis, reglages, sortie, decalage, pure = tache
     lecture = S / "eval" / (f"mesures/{reseau}" if objet in MESURES else f"c1_{reseau}") / "vue"
     refs = S / "eval" / ("mesures/refs" if objet in MESURES else "reel_refs_dev")
     cas = sorted(f.stem for f in (lecture / "lectures").glob(f"{objet}_*_v8.pt"))
@@ -56,7 +56,7 @@ def un_objet(tache):
             if not (d / "note.txt").exists():
                 (d / "3d").mkdir(parents=True, exist_ok=True)
                 W = [{**v, "S": (v["S"] + poids * x.to(v["S"])).clamp(-BORNE, BORNE) if poids else v["S"]} for v, x in zip(V, A[zero])]
-                ecrire(W, cas, objet, d / "3d", decalage)
+                ecrire(W, cas, objet, d / "3d", decalage, pure)
                 (d / "note.txt").write_text("{} {}".format(*noter(objet, d)))
             ari, k = (d / "note.txt").read_text().split()
             L.append((nom, poids, zero, objet, float(ari), int(k)))
@@ -71,6 +71,7 @@ def principal():
     p.add_argument("--poids", default="0,0.5,1")
     p.add_argument("--zeros", default="0", help="cote de la tête qui ne penche d'aucun côté")
     p.add_argument("--decalage", type=float, default=0.5)
+    p.add_argument("--pure", type=float, default=0.9, help="0 : ancien vote par région entière")
     p.add_argument("--objets", default=",".join(OBJETS))
     a = p.parse_args()
     reglages = [(w, c) for w in map(float, a.poids.split(",")) for c in map(float, a.zeros.split(","))]
@@ -78,7 +79,7 @@ def principal():
     objets = a.objets.split(",")
     assert set(objets) <= set(OBJETS)
     with ProcessPoolExecutor(len(objets)) as ex:
-        L = [x for l in ex.map(un_objet, [(o, a.reseau, avis, reglages, a.sortie, a.decalage) for o in objets]) for x in l]
+        L = [x for l in ex.map(un_objet, [(o, a.reseau, avis, reglages, a.sortie, a.decalage, a.pure) for o in objets]) for x in l]
     (a.sortie / "notes.json").write_text(json.dumps(L, indent=1), encoding="utf-8")
     T = {(n, w, c, o): (s, k) for n, w, c, o, s, k in L}
     print(f"{'avis':12s} poids  zéro " + " ".join(f"{o:>12s}" for o in objets) + "   sans minotaur")

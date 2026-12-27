@@ -2867,6 +2867,10 @@ Essai conçu par Mathis sur `claude/cool-sagan-9xgnl6`, où il porte le numéro 
   P1 fait l'inverse : -3,5 entre dorure et peinture, +1,2 entre marbre et patine.
 - **Règle 2, écrite à 21:05 UTC avant lecture** : S = P1 + poids × (tête - zéro), poids 0,5, 1 et 1,5, zéro 0, 1, 1,5, 2 et 2,5, image `base` seule, les deux graines. Le couple gardé est celui dont la moyenne sur `moka_pot`, `buddha`, `Shoe` et `Moulage` est la plus haute, les deux graines réunies. `minotaur` se lit à ce couple. L'idée du zéro vient d'un
   tableau où `minotaur` figurait, sa valeur non.
+- **Lecture 2, 2026-12-27** (`runs` de la machine `e102/regle2_P1`) : la règle 2 garde poids 1, zéro 1 (moyenne hors `minotaur` 0,803). `minotaur` y vaut **0,495** avec la tête 1 et 0,145 avec la tête 2, sans rien perdre sur `moka_pot` (0,966) et `buddha` (0,981). Gain réel mais pas solide : une graine sur deux.
+- **Ce que montrent les cartes** : 8 poses sur 24 sont à 0,9 ou plus, les autres à 0,2 ou 0,3, alors que la surface est bien découpée partout en marbre, patine et bronze nu. La carte d'une pose donnait à chaque région de P1 l'étiquette majoritaire de la surface. Quand P1 a déjà réuni marbre et patine dans une région, la pose entière recopie sa faute.
+  Correction (`labo.surface.etiqueter`) : une région dont moins de 90 % des appuis s'accordent se découpe en suivant la surface. `--pure 0` rend l'ancien vote. Les notes de référence (t13, P1) sont à refaire avec la même règle.
+- **Règle 3, écrite à 21:20 UTC avant lecture** : comme la règle 2, avec ce découpage, poids 0, 0,5, 1 et 1,5, zéro 1, 1,5 et 2, pour la tête 1, la tête 2 et la moyenne des deux. Le couple (poids, zéro) gardé maximise la moyenne hors `minotaur` des deux têtes seules. Le produit est la moyenne des deux têtes à ce couple. Gain annoncé seulement si chaque tête seule passe 0,40 sur `minotaur`.
 - **Budget** : 1 h 30 de carte. **Licence** : étiquettes DMS en CC BY-NC 4.0, photos Open Images en CC BY 2.0. Les poids de la tête héritent de l'usage non commercial.
 
 ## Pièges relevés
