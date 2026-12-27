@@ -8,7 +8,7 @@ python -m labo.visuel auc <descripteurs> <rasters> <racine de la vérité> --sor
     Aire sous la courbe « même matière contre autre matière » des distances. La racine de la vérité contient `<jeu>/<objet>/verite`.
     Il faut le paquet `donnees` dans `PYTHONPATH`. La vérité ne va pas sur la machine.
 
-Objets permis : moka_pot, minotaur, buddha. sneakers est refusé sans `--preuve_finale`.
+Objets permis : moka_pot, minotaur, buddha, et les deux objets mesurés de Bonn 2012, Shoe et Moulage. sneakers est refusé sans `--preuve_finale`.
 """
 
 import argparse
@@ -28,7 +28,7 @@ from affinite_contexte.descripteurs import eclairement
 from affinite_contexte.extraction import SATURATION, _eclaires
 from affinite_contexte.garde import GARDE_VERITE
 
-PERMIS = ("moka_pot", "minotaur", "buddha")
+PERMIS = ("moka_pot", "minotaur", "buddha", "Shoe", "Moulage")
 FINALE = "sneakers"
 GRIS = 0.5
 COS_BIEN = 0.3     # une lampe est bien orientée pour un pixel au-dessus de ce cosinus
@@ -191,11 +191,15 @@ class Dino:
         self.moyenne = torch.tensor((0.485, 0.456, 0.406), device=dev).view(1, 3, 1, 1)
         self.ecart = torch.tensor((0.229, 0.224, 0.225), device=dev).view(1, 3, 1, 1)
 
-    def __call__(self, x):
+    def lot(self, x):
+        """Les couches [B, D, gh, gw] d'un lot d'images."""
         gh, gw = x.shape[-2] // self.pas, x.shape[-1] // self.pas
         h = self.m(pixel_values=(x - self.moyenne) / self.ecart, output_hidden_states=True).hidden_states
         # les jetons de l'image sont les derniers, après le jeton de classe et les registres
-        return [self.norme(h[i])[0, -gh * gw:].T.reshape(-1, gh, gw) for i in self.couches]
+        return [self.norme(h[i])[:, -gh * gw:].transpose(1, 2).reshape(len(x), -1, gh, gw) for i in self.couches]
+
+    def __call__(self, x):
+        return [c[0] for c in self.lot(x)]
 
 
 class Crad:
@@ -215,11 +219,14 @@ class Crad:
             blocs[i - 1].register_forward_hook(lambda module, entree, sortie: self.lus.append(sortie))
 
     def __call__(self, x):
+        return [c[0] for c in self.lot(x)]
+
+    def lot(self, x):
         gh, gw = x.shape[-2] // self.pas, x.shape[-1] // self.pas
         self.lus.clear()
         _, dense = self.m(x)
         assert len(self.lus) == 2 and dense.shape[1] == gh * gw, "sortie de C-RADIO inattendue"
-        return [t[0, -gh * gw:].float().T.reshape(-1, gh, gw) for t in (*self.lus, dense)]
+        return [t[:, -gh * gw:].float().transpose(1, 2).reshape(len(x), -1, gh, gw) for t in (*self.lus, dense)]
 
 
 @torch.no_grad()
@@ -337,7 +344,7 @@ def scores_objet(noms, rasters, descripteurs, z=None):
         d = torch.load(rasters / f"{nom}.pt", weights_only=False)
         x = d["x"].float().numpy().T
         with np.load(descripteurs / f"{nom}.npz") as f:
-            couches = {c: f[c] for c in f.files}  # gardés en float16, convertis un par un
+            couches = {c: f[c] for c in f.files if c != "biais"}  # float16, convertis un par un. `biais` n'est pas une couche
         assert all(len(v) == len(x) for v in couches.values()), f"{nom} : descripteurs et raster ne s'accordent pas"
         return d, x, couches
 
@@ -353,7 +360,8 @@ def scores_objet(noms, rasters, descripteurs, z=None):
     ecart = np.sqrt(np.clip(s2 / n - moyenne**2, 0, None))
     for nom in noms:
         d, x, couches = lire(nom)
-        distances = {c: cosinus(v, (sommes[c] / n).astype(np.float32)) for c, v in couches.items()}
+        distances = {c: euclidienne(v) if c == "tete" else cosinus(v, (sommes[c] / n).astype(np.float32))  # la tête apprend une distance
+                     for c, v in couches.items()}
         distances["couleur"] = euclidienne(x[:, -3:])
         distances["canaux"] = euclidienne((x[:, :-3] - moyenne) / np.where(ecart > 1e-6, ecart, np.inf))
         if z and (z / f"{nom}.npz").exists():
