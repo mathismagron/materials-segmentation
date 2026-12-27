@@ -70,6 +70,9 @@ PAR_THEME = {  # poids des substances selon le genre d'objet
     "jouet": dict(plastique_brillant=3, plastique_satine=2.5, plastique_mat=1.5, laque=1, bois_verni=0.7, bois_brut=0.6, caoutchouc=1, tissu_duveteux=0.8, tissu=0.5, metal=0.6, mousse=0.5, cire=0.3),
     "bois": dict(ecorce=0.6, bois_brut=2, bois_cire=2, bois_verni=1.5, metal=1.2, laque=0.8, cuir_lisse=0.5, tissu=0.6, plastique_satine=0.4),
     "pierre": dict(ecorce=0.7, terre=0.9, pierre_polie=2, pierre_brute=2.5, terre_cuite=1.5, email=0.8, metal=0.8, bois_brut=0.3, laque=0.3),
+    # Loi v3 : des familles de non-métaux qui se touchent rarement ailleurs. Une pierre à côté d'un autre non-métal n'existait que dans 7 % des scènes
+    "croise": dict(metal=1.0, pierre_polie=1.6, pierre_brute=1.0, plastique_brillant=0.7, plastique_satine=0.9, plastique_mat=0.7, laque=1.2, email=1.0, terre_cuite=1.0, caoutchouc=1.0, cuir_lisse=0.8,
+                   bois_cire=0.8, bois_verni=0.6, bois_brut=0.6, papier=0.9, cire=0.9, mousse=0.6, tissu=0.9),
     "tout": dict(metal=2.5, **{k: 0.4 if k in ("verre", "terre", "ecorce") else 1.0 for k in SORTES}),
 }
 RELIEFS_METAL = {"brosse_droit": 0.3, "brosse_circulaire": 0.5, "tourne": 0.3, "fraise": 0.35, "sable": 0.35, "martele": 0.25, "fonderie": 0.45, "tole_gaufree": 0.25, "guilloche": 0.2, "moletage_croise": 0.3,

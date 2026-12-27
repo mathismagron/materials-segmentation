@@ -614,6 +614,7 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
         familles = {k: (p, *FAMILLES_V2[k][1:]) for k, p in S.FAMILLES.items()}
     famille = famille or _choisir_famille(alea_f, familles)
     _, theme, origine = familles[famille]
+    theme_mat = "croise" if base == "v3" and random.Random(f"croise {graine}").random() < 0.3 else theme  # les matières seules, pas la forme
     if famille == "recipient" and jumeau is None:
         jumeau = 1 if base == "sombre" else alea_f.randrange(2)
     taille = math.exp(alea.uniform(math.log(32), math.log(115)))
@@ -695,7 +696,7 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
                 haut_socle -= centre[2]
                 user_aretes(m, alea, h, taille, haut_socle, nu)
         else:
-            mats, de_slot, palette, teinte_slot, mode = habiller(alea, m.infos, aires, theme, pas, famille if famille in RECETTES else None, couleur, proches)
+            mats, de_slot, palette, teinte_slot, mode = habiller(alea, m.infos, aires, theme_mat, pas, famille if famille in RECETTES else None, couleur, proches)
             m.mat = de_slot[m.slot]
             if famille == "bronze_peint":  # plages de peinture en plus des pièces peintes
                 peint = next((k for k, x in enumerate(mats) if not x["metal"]), None)
@@ -711,7 +712,7 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
             K = max(K, 2)
         if origine == "recipient":
             K = 2
-        mats = M.assortiment(alea, K, theme, pas, regle=functools.partial(M.distinctes, couleur_nette=True) if proches else None)
+        mats = M.assortiment(alea, K, theme_mat, pas, regle=functools.partial(M.distinctes, couleur_nette=True) if proches else None)
         K = len(mats)
         aire = np.bincount(m.piece, np.linalg.norm(np.cross(m.v[m.f[:, 1]] - m.v[m.f[:, 0]], m.v[m.f[:, 2]] - m.v[m.f[:, 0]]), axis=1), n_pieces)
         if origine == "recipient":
