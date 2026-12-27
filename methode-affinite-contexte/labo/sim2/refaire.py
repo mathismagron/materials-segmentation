@@ -1,4 +1,6 @@
-"""Refait des scènes depuis leur seule recette et compare, octet par octet : python -m labo.sim2.refaire <lot> --n 20"""
+"""Refait des scènes depuis leur seule recette et compare, octet par octet : python -m labo.sim2.refaire <lot> --n 20 --refs 3
+
+`--refs` est celui donné à `produire` pour ce lot."""
 
 import argparse
 import json
@@ -14,12 +16,13 @@ if __name__ == "__main__":
     p.add_argument("--n", type=int, default=20)
     p.add_argument("--racine", default="~/s")
     p.add_argument("--spp", default="64,48")
+    p.add_argument("--refs", type=int, default=4)
     a = p.parse_args()
     from labo.sim2 import traceur as T
     from labo.sim2.mesurer import prise_de
     from labo.sim2.stockage import lire_lecture
-    from labo.sim2.produire import choisir_refs, empreinte_code, exemple
-    from labo.sim2.usine import Ressources, fabriquer
+    from labo.sim2.produire import choisir_refs, empreinte_code, exemple, vues_du_tour
+    from labo.sim2.usine import Ressources, fabriquer, poses_reparties
 
     L = [json.loads(l) for l in (a.lot / "recettes.jsonl").read_text(encoding="utf-8").splitlines()]
     L = [r for r in L if "echec" not in r and r["refs"]]
@@ -30,10 +33,15 @@ if __name__ == "__main__":
         desc, geo = fabriquer(r["graine"], res, r["famille"], r["jumeau"], r.get("tour", False), r.get("loi", "v1"))
         sc = T.Scene(desc, geo)
         prise, alea, V, identique, ecart = prise_de(desc, sc, geo), random.Random(n), len(desc["C"]), True, 0.0
-        for ref in choisir_refs(alea, V, 4):
-            k = V if alea.random() < 0.8 else alea.choice([1, 2, 4, max(2, V // 2)])
-            autres = [v for v in range(V) if v != ref]
-            d = exemple(sc, desc, prise, ref, [ref, *(autres if k >= V else sorted(alea.sample(autres, min(k - 1, len(autres)))))], tuple(map(int, a.spp.split(","))), n)
+        tour = desc.get("tour", False)
+        for ref in poses_reparties(desc["C"], a.refs) if tour else choisir_refs(alea, V, a.refs):  # mêmes tirages que `produire`
+            if tour:
+                vues = vues_du_tour(alea, desc, ref)
+            else:
+                k = V if alea.random() < 0.8 else alea.choice([1, 2, 4, max(2, V // 2)])
+                autres = [v for v in range(V) if v != ref]
+                vues = [ref, *(autres if k >= V else sorted(alea.sample(autres, min(k - 1, len(autres)))))]
+            d = exemple(sc, desc, prise, ref, vues, tuple(map(int, a.spp.split(","))), n, *([r["remede"]] if "remede" in r else []))
             f = a.lot / "rasters" / f"{n:05d}_{ref}.pt"
             if d is None or not f.exists():
                 identique &= d is None and not f.exists()
