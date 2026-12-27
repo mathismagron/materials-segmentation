@@ -1,7 +1,11 @@
 """Le second avis s'ajoute dans l'ordre des cellules, borné, et un poids nul ne change rien (E102)."""
 
+import os
+
 import numpy as np
 import torch
+
+os.environ.setdefault("W", "runs"), os.environ.setdefault("M", "runs")  # `labo.commun` les demande à l'import
 
 from labo.surface import BORNE_AVIS, second_avis
 
