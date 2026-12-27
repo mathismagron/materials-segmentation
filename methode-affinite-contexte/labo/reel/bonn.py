@@ -4,6 +4,7 @@ Ce qui change de MARTINE :
 - chaque pose a son K (point principal et taille d'image propres, fx différent de fy) et ses propres lampes, données dans le repère du maillage
 - les lampes sont les flashs, isotropes, et ne sont pas solidaires de la caméra
 - les images sont des réflectances : 1 est ce que renvoie un diffuseur blanc à `distance_reference` (650 mm), face à la lampe. Aucun noir, aucune saturation.
+  C'est ce que dit le README des auteurs, mais les photos de 2011 sont environ 4,3 fois plus sombres : voir `MIRES_2011`.
 
 La lecture attend des luminances de capteur `Y * echelle`, avec `Y = albédo / pi * I0 cos / d²` (`descripteurs.repeindre`). On pose donc
 `I0 = GAIN * 650²` et `image = brut * GAIN / pi * echelle`. `GAIN` met `I0` au niveau des LED de MARTINE, pour que les planchers de bruit
@@ -11,6 +12,7 @@ gardent le même sens.
 """
 
 import json
+import os
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
@@ -21,6 +23,9 @@ from affinite_contexte.calibration import echelle_rvb
 from affinite_contexte.lecture import Rayons, Scene, lire_exr, lire_ply
 
 I0_MARTINE = 31_500.0
+# Facteur à appliquer aux photos de Bonn 2011, par couleur. Mesuré (E095) sur les mires grises que la caméra 1 voit à côté de l'objet : la mire
+# d'albédo 0,97 est lue à 0,218, 0,230 et 0,249, celle d'albédo 0,30 à 0,064, 0,068 et 0,073. Moyenne des deux mires, les plus sombres étant voilées.
+MIRES_2011 = (4.57, 4.31, 4.00)
 
 
 @dataclass
@@ -70,6 +75,8 @@ def charger_libre(dossier):
     assert len({len(p["images"]) for p in poses}) == 1 and not any(p.get("noire") for p in poses)
     n, reference = len(poses[0]["images"]), float(contenu["distance_reference"])
     gain = I0_MARTINE / reference**2
+    # `BONN_ECHELLE=1` relit les photos comme avant E095, pour comparer
+    blanc = np.array(MIRES_2011 if dossier.parent.name == "bonn2011" and os.environ.get("BONN_ECHELLE") != "1" else (1.0, 1.0, 1.0))
     sommets, faces = lire_ply(dossier / contenu["maillage"])
     tailles = []
     for p in poses:
@@ -84,4 +91,4 @@ def charger_libre(dossier):
         rayons=Rayons(sommets, faces), poses=list(range(len(poses))), centre=centre, dossier=dossier,
         haut=np.zeros(3), K=np.array([p["K"] for p in poses], float), tailles=np.array(tailles),
         lampes=np.array([p["lumieres"] for p in poses], float), images=[[dossier / x for x in p["images"]] for p in poses],
-        masques=[dossier / p["masque"] for p in poses], facteur=(gain / np.pi * np.asarray(echelle_rvb())).astype(np.float32))
+        masques=[dossier / p["masque"] for p in poses], facteur=(gain / np.pi * blanc * np.asarray(echelle_rvb())).astype(np.float32))

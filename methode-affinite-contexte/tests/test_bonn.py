@@ -78,3 +78,18 @@ def test_lecteur_libre(tmp_path, monkeypatch):
     ref = c["mesures"][c["rep"]].astype(np.float32).mean(-1)
     m = ok[:, 0] & (ref[:, 0] > np.median(ref[:, 0]))
     assert m.sum() > 500 and abs(np.median(a[m, 0] / ref[m, 0]) - 1) < 0.02
+
+
+def test_echelle_des_mires(tmp_path, monkeypatch):
+    """Les photos de Bonn 2011 sont remises à l'échelle de leurs mires, et seulement elles."""
+    from labo.reel.bonn import MIRES_2011
+
+    monkeypatch.setenv("MATERIALS_SEG_DATA", str(tmp_path))
+    _objet(tmp_path)
+    neutre = charger_scene("essai", "boule", "d8").facteur
+    (tmp_path / "essai").rename(tmp_path / "bonn2011")
+    assert np.allclose(charger_scene("bonn2011", "boule", "d8").facteur / neutre, MIRES_2011, rtol=1e-5)
+    monkeypatch.setenv("BONN_ECHELLE", "1")
+    assert np.allclose(charger_scene("bonn2011", "boule", "d8").facteur, neutre)
+    for lu, vrai in (((0.218, 0.230, 0.249), 0.97), ((0.064, 0.068, 0.073), 0.30)):
+        assert np.allclose(np.multiply(lu, MIRES_2011), vrai, rtol=0.05)

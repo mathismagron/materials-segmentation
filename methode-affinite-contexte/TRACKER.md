@@ -52,6 +52,8 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
   moins que leur calibration, avec le même motif sur `rock`, `lego` et `sneakers`, stable d'une pose à l'autre (E063). Sur la sphère mate, l'écart reste de 1 %, car la
   calibration vient d'elle. Le corriger n'améliore aucune lecture.
 - [ ] S16. Qu'est-ce qui distingue le marbre et la patine de `minotaur`, que le simulateur ne montre pas ? Des scènes très sombres comblent le manque en simulation, pas sur la photo (E093, E094).
+- [ ] S18. Nos scènes apprennent-elles au réseau à croire qu'un changement de couleur, de poli et de pièce reste souvent une seule matière (E096, E097) ?
+- [ ] S19. Les matières mesurées en laboratoire apprennent-elles ce que nos tissus et nos pierres simulés ne montrent pas (E099) ?
 - [ ] S17. Pourquoi dix fois plus de scènes font-elles progresser `moka_pot` et pas `sneakers` (E086) ?
 
 ## Décisions
@@ -2736,6 +2738,49 @@ objets, c'est peu : un écart de quelques centièmes ne prouve rien.
 - **Pas sur la photo** : `minotaur` R 0,141 contre R0 0,146, là où il fallait +0,1. `moka_pot` perd aussi plus de 0,05 (0,627 contre 0,688 par vue, 0,809 contre 0,927 en carte). Le gain de `dev2` de R (0,919) ne sauve pas le critère.
 - **Conclusion** : corrigé en simulation, pas sur la photo. Le simulateur ne montre pas encore ce qui distingue ces deux matières. R n'est pas conseillé.
 - **Réserves** : une graine par bras, décalages différents (R 0,5, R0 0), contrôle sombre produit par la même loi que les scènes apprises.
+
+## Mission du 2026-12-27 : comprendre le réel
+
+Branche `exp/E095-comprendre-le-reel`. Demande : trouver pourquoi `minotaur` et `sneakers` n'ont pas bougé avec dix fois plus de scènes, puis un réseau
+qui les découpe, une seule carte 3D par objet. Objectifs : une cause démontrée pour `minotaur` et pour les tissus blancs, carte 3D de `minotaur` à 0,40 au
+moins sans perdre plus de 0,03 sur `moka_pot` et `buddha`, `sneakers` à 0,45 au moins, et t13 dépassé de 0,05 sur la moyenne des quatre objets.
+`sneakers` n'est noté qu'une fois, à la fin. Aucun modèle proche d'un objet annoté à l'entraînement. Plafond : 40 € HT.
+
+### E095. Les photos de Bonn étaient 4,3 fois trop sombres
+
+- **Constat, mesuré le 2026-12-27** : le README des auteurs dit qu'une valeur de 1 est un diffuseur blanc à 65 cm. La caméra 1 voit quatre mires grises à côté de l'objet. J'ai aligné sa photo entière (JPEG) sur la photo linéaire recadrée. La mire d'albédo 0,97 y vaut 0,218, 0,230 et 0,249, celle d'albédo 0,30
+  vaut 0,064, 0,068 et 0,073. Même rapport sur Minotaur et Buddha et à deux temps de pose.
+- **Contrôle indépendant** : l'énergie du reflet donne la réflectance de face (F0). La peinture verte passe de 0,011 à 0,047 (un vernis fait 0,04), l'or de `buddha` de 0,15 à 0,63 dans le rouge. Après correction les deux sont plausibles, avant non.
+- **Conséquence** : l'albédo de 0,006 du marbre était un défaut d'échelle. Il vaut environ 0,08 à la médiane, jusqu'à 0,5 dans les veines claires. E093 et E094 cherchaient donc une cause dans un régime très sombre qui n'existe pas, et E094 disait à tort « pas de défaut d'entrée ».
+- **Correction** : `MIRES_2011` dans `labo/reel/bonn.py`, testée. `BONN_ECHELLE=1` relit comme avant. Le socle (`donnees/donnees/bonn2011.py`, `docs/autres-jeux.md`) reste à corriger par sa propre demande de fusion.
+- **Question** : cette erreur explique-t-elle `minotaur` ? Relire t13, N, P1 et P2 sur `minotaur` et `buddha`.
+- **Critère, écrit avant la lecture** : c'est la cause si la carte 3D de `minotaur` atteint 0,40 pour deux réseaux sur quatre. C'est une part de la cause si elle gagne 0,10 pour deux réseaux. Sinon l'échelle n'est pas la cause, et la correction reste, parce qu'elle est mesurée.
+
+### E096. Que disent nos scènes simulées d'une paire comme le marbre et la patine ?
+
+- **Question** : le réseau se trompe-t-il, ou répond-il bien à la question que nos scènes lui posent ? Dans nos scènes, la couleur, la texture visible et la forme sont tirées presque au hasard, et une même matière change de couleur et de poli selon son état.
+- **Essai** : sur les 500 scènes gardées de la loi v2, apprendre un petit classifieur de paires (différences de mesures, sans contexte), donc la probabilité « même matière » que la loi des scènes donne à une paire. Le lire sur les paires marbre et patine, et sur les autres paires des trois objets.
+- **Critère, écrit avant** : si cette probabilité dépasse 0,5 sur marbre et patine, la loi des scènes est en cause. Si elle est sous 0,2 alors que P1 dit « même » à plus de 0,8, c'est le réseau qui généralise mal.
+
+### E097. Changer seulement la couleur des mêmes scènes
+
+- **Question** : la loi des couleurs est-elle la cause sur `minotaur` ? Essai causal : mêmes scènes, mêmes photos simulées, même réseau de départ (P1), seule la couleur change.
+- **Bras** : C, les scènes sont recoloriées pour que la couleur suive souvent la matière (et parfois non). T, témoin, mêmes scènes et mêmes pas, sans y toucher. Deux graines chacun.
+- **Critère, écrit avant** : cause démontrée si C dépasse T d'au moins 0,15 sur la carte 3D de `minotaur`, sur les deux graines, sans perdre plus de 0,05 sur `moka_pot` et `buddha`. Contrôle : la part de paires « même matière, couleurs différentes » encore réunies en simulation ne doit pas perdre plus de 0,10.
+- **Budget** : 2 h de carte.
+
+### E098. Un modèle appris sur de vraies photos sépare-t-il ce que nous confondons ?
+
+- **Question** : DINOv2, C-RADIO ou SAMa, gelés, lus sur la base diffuse calculée depuis les photos, séparent-ils marbre et patine, et les autres matières des trois objets ?
+- **Critère, écrit avant** : aire sous la courbe des paires (même ou autre matière) par simple distance, sans rien apprendre. Le modèle apporte quelque chose s'il dépasse 0,80 sur marbre et patine, et s'il ne fait pas moins bien que la distance de P1 sur les deux autres objets.
+- **Budget** : 30 minutes de carte.
+
+### E099. Nos tissus simulés valent-ils de vrais tissus mesurés ?
+
+- **Question** : pourquoi dix fois plus de scènes n'aident-elles pas les tissus blancs ? Explication à tester : la trame de nos tissus est trop simple ou trop nette, et le réseau n'a jamais vu l'allure d'un vrai tissu, d'un feutre ou d'un cuir.
+- **Matériel** : les 84 matières mesurées d'UBO2014 (Bonn : 12 tissus, 12 cuirs, 12 feutres, 12 pierres, 12 bois, 12 tapis, 12 papiers peints), chacune photographiée sous 151 vues et 151 lumières. Plus la chaussure mesurée de Bonn 2012, absente de nos quatre objets.
+- **Essai** : mêmes formes, mêmes découpes, matières ramenées à la même couleur claire. Une fois avec nos matières simulées, une fois avec les matières mesurées. Lire P1 et t13 sur les deux.
+- **Critère, écrit avant** : l'explication tient si P1 perd au moins 0,15 d'ARI des matières simulées aux mesurées. Un gain n'est retenu que si, entraîné sur la moitié des matières mesurées, le réseau progresse d'au moins 0,10 sur l'autre moitié, jamais vue.
 
 ## Pièges relevés
 
