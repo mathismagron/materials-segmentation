@@ -6,6 +6,7 @@ python -m labo.sim2.produire <sortie> --graines 0-999 [--refs 4] [--loi v2] [--p
 """
 
 import argparse
+import functools
 import json
 import os
 import random
@@ -81,10 +82,10 @@ def mettre_en_forme(r, desc, ref):
 class Aval:
     """Les descripteurs et l'écriture dans un second fil, sur une file de la carte à part : ils occupent ses creux pendant le tracé."""
 
-    def __init__(self, ecrivains):
+    def __init__(self, ecrivains, part=PART_TORCH):
         self.fil, self.ecrivains = ThreadPoolExecutor(1), ecrivains
         self.file = torch.cuda.Stream()
-        torch.cuda.set_per_process_memory_fraction(PART_TORCH)
+        torch.cuda.set_per_process_memory_fraction(part)
 
     def __call__(self, r, desc, ref, dossier, nom, tasse, brut):
         return self.fil.submit(self._faire, r, desc, ref, dossier, nom, tasse, brut)
@@ -125,7 +126,7 @@ def empreinte_code():
     import hashlib
 
     ici = Path(__file__).parent
-    fichiers = [ici.parent / "mesures2.py"] + [ici / f"{x}.py" for x in ("banque", "chaussures", "debruit", "etats", "habillage", "matieres", "mesurer", "pieces", "reliefs", "stockage", "textures", "traceur", "tuile", "usine")] + [ici / "chaussures.json", ici / "textures.json", ici / "tables_cycles.npz"]
+    fichiers = [ici.parent / "mesures2.py"] + [ici / f"{x}.py" for x in ("banque", "chaussures", "debruit", "etats", "habillage", "matieres", "mesurer", "pieces", "reliefs", "sombre", "stockage", "textures", "traceur", "tuile", "usine")] + [ici / "chaussures.json", ici / "textures.json", ici / "tables_cycles.npz"]
     return hashlib.sha256(b"".join(f.read_bytes().replace(b"\r\n", b"\n") for f in fichiers)).hexdigest()[:12]
 
 
@@ -163,7 +164,12 @@ def principal(a):
     [o.start() for o in ouvriers]
     spp, t0, gpu, cpu, bons = tuple(int(x) for x in a.spp.split(",")), time.time(), 0.0, 0.0, 0
     ecrivains, attendu = ThreadPoolExecutor(3), 0.0
-    aval, en_vol = Aval(ecrivains), []
+    part = PART_TORCH
+    if a.carte:  # la carte est partagée : moins de tuiles gardées, des paquets de rayons plus petits
+        part = a.carte * 2**30 / torch.cuda.get_device_properties(0).total_memory
+        T.Scene.gpu = T.SurGPU(1.5e9)
+        T.tracer = functools.partial(T.tracer, voies=a.voies)
+    aval, en_vol = Aval(ecrivains, part), []
 
     def noter(j, garde=1):
         """Une scène n'entre au journal qu'une fois ses fichiers écrits. La dernière reste en vol : la suivante se trace pendant sa mise en forme."""
@@ -235,6 +241,8 @@ def principal(a):
                                "mats": [{c: m.get(c) for c in ("nom", "sorte", "substance", "tuileA", "tuileB", "finitions")} for m in desc["mats"]], "couleurs": desc["couleurs"], "leds": len(desc["I0"])},
                            taches))
             noter(j)
+            if a.carte:
+                T.dr.flush_malloc_cache()
             if bons % 20 == 0 or i + 1 == len(a_faire):
                 T.dr.flush_malloc_cache()
                 reserve = torch.cuda.memory_reserved() / 2**30
@@ -256,7 +264,9 @@ if __name__ == "__main__":
     p.add_argument("--spp", default="64,48")
     p.add_argument("--brut", type=int, default=0)
     p.add_argument("--part_tour", type=float, default=0.0, help="part des scènes dont les caméras font le tour : les poses de référence s'y répartissent, chacune aidée de ses voisines")
-    p.add_argument("--loi", default="v2", help="v1 : la loi d'E083, refaite à l'identique. v2 : vraies pièces, métaux corrigés, états et lueur. v2-etats-metaux-lueur : sans eux")
+    p.add_argument("--loi", default="v2", help="v1 : la loi d'E083, refaite à l'identique. v2 : vraies pièces, métaux corrigés, états et lueur. v2-etats-metaux-lueur : sans eux. sombre : matières très sombres (`sombre.py`)")
+    p.add_argument("--carte", type=float, default=0.0, help="Gio que torch peut garder, quand la carte est partagée. 0 : comme en production")
+    p.add_argument("--voies", type=int, default=6_000_000, help="rayons par paquet avec `--carte`")
     p.add_argument("--tasser", action="store_true", help="compresse les lectures (`stockage.lire_lecture`), pour les lots d'entraînement")
     p.add_argument("--remede", default=REMEDE, help="contre le grain, voir `mesurer.mesurer`. Vide : aucun")
     principal(p.parse_args())

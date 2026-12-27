@@ -573,16 +573,21 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
 
     `loi` « v1 » : celle des lots d'E083 et E084, refaite à l'identique. « v2 » : vraies pièces assemblées, métaux à leur vrai niveau, états qui varient dans
     une même pièce et lueur de la pièce. « v2-etats-metaux-lueur » : la même scène sans ce qui est nommé, pour mesurer ce que chacun apporte.
+    « sombre » : les objets et les états de « v2 », faits de matières très sombres qui ne diffèrent que par la finition et le relief (`sombre.py`).
     `tour` : les caméras font le tour de l'objet (`cameras_tour`) au lieu de se serrer autour d'une direction. Même graine, même objet et mêmes matières."""
     alea, h, g = random.Random(f"usine {graine}"), np.random.default_rng([2076, graine]), torch.Generator().manual_seed(graine % 2**31)
     alea_f = random.Random(f"famille {graine}")
     base, *sans = loi.split("-")
-    assert base in ("v1", "v2") and set(sans) <= {"etats", "metaux", "lueur"}, loi
+    assert base in ("v1", "v2", "sombre") and set(sans) <= {"etats", "metaux", "lueur"}, loi
     familles = FAMILLES_V2 if base == "v2" else FAMILLES
+    if base == "sombre":
+        from labo.sim2 import sombre as S
+
+        familles = {k: (p, *FAMILLES_V2[k][1:]) for k, p in S.FAMILLES.items()}
     famille = famille or _choisir_famille(alea_f, familles)
     _, theme, origine = familles[famille]
     if famille == "recipient" and jumeau is None:
-        jumeau = alea_f.randrange(2)
+        jumeau = 1 if base == "sombre" else alea_f.randrange(2)
     taille = math.exp(alea.uniform(math.log(32), math.log(115)))
     roles, dedans = None, None
     if origine == "chaussure":
@@ -644,7 +649,9 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
 
     # Substances et leur place
     uniforme = famille == "bibelot" or alea.random() < (0.08 if roles is not None else 0.25)  # un vrai objet n'a souvent qu'une matière
-    if roles is not None:
+    if base == "sombre":
+        mats, palette, veines = S.habiller(m, alea, h, pas, taille, famille, dedans)
+    elif roles is not None:
         mats, affecte = habiller_chaussure(alea, h, roles, pas, uniforme)
         m.mat = affecte[m.piece]
     elif origine == "pieces":
@@ -701,7 +708,7 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
     presents, m.mat = np.unique(m.mat, return_inverse=True)
     trou = roles is not None and mats[int(presents[-1])] is None  # perforations : ni matière ni étiquette
     mats = [mats[k] for k in presents]
-    if base == "v2":  # tiré à part, pour ne rien déplacer d'autre
+    if base != "v1":  # tiré à part, pour ne rien déplacer d'autre
         from labo.sim2 import etats as E
 
         alea_e = random.Random(f"etats {graine}")
@@ -710,7 +717,9 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
     assert not (deux := M.verifier_scene([x for x in mats if x], pas)), f"matières indiscernables {deux}"
 
     # Couleurs, sans lien avec la matière sauf une fois sur quatre
-    if origine == "pieces":
+    if base == "sombre":  # `sombre.py` a déjà posé les teintes
+        mode, palette = "sombre", list(palette)
+    elif origine == "pieces":
         palette, n_pieces = list(palette), int(m.piece.max()) + 1
         m.teinte = m.mat.copy() if mode == "liee" else teinte_slot[m.slot]
         if mode == "liee":
@@ -721,7 +730,7 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
             mode = "libre"
         n_pieces, palette = int(m.piece.max()) + 1, [couleur(alea)]
         m.teinte = np.zeros(len(m.f), int)
-    if origine == "pieces":
+    if origine == "pieces" or base == "sombre":
         pass
     elif mode == "liee":
         palette = [couleur(alea) for _ in mats]
@@ -733,7 +742,7 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
         else:
             for k in range(1, len(palette)):
                 poser(m, "teinte", zone(alea, h, m, taille)[1], k)
-    if alea.random() < (0.55 if famille == "bibelot" else 0.25):  # imprimés et décors : que de la couleur
+    if base != "sombre" and alea.random() < (0.55 if famille == "bibelot" else 0.25):  # imprimés et décors : que de la couleur
         for _ in range(alea.randint(1, 4)):
             palette.append(couleur(alea))
             poser(m, "teinte", zone(alea, h, m, taille, alea.random() < 0.35, pas)[1], len(palette) - 1)
@@ -744,15 +753,18 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
     propre = alea.random() < 0.25
     etats = [M.tirer_etat(alea, x, 0.15 if propre else 0.7) if x else None for x in mats]
     lent = None
-    if base == "v2" and "etats" not in sans and not propre:  # tuiles d'état mesurées sur le réel, et variation lente dans une même pièce
+    if base != "v1" and "etats" not in sans and not propre:  # tuiles d'état mesurées sur le réel, et variation lente dans une même pièce
         for x, e in zip(mats, etats):
             if x is not None and alea_e.random() < 0.35 and (ref := E.etat(alea_e, x["sur"])) and e["masque"] != "finition":
                 e["tuile"], e["dose"] = ref, min(alea_e.uniform(0.6, 1.2) * ampleur(x), 0.4 / max(1e-3, -M.Fiches.lire(ref, "s_moyen")))
                 e["masque"] = alea_e.choices(["partout", "taches", "aretes", "contact"], [0.65, 0.2, 0.05, 0.1])[0]
         if alea_e.random() < 0.8:
             lent = (alea_e, np.random.default_rng([2085, graine]))
-    geo, fiches = attributs(m, mats, etats, np.array(palette), h, alea, mode, taille, bas, g, lent, base == "v2" and "metaux" not in sans)
-    imprimer(m, geo, fiches, mats, alea, taille)
+    geo, fiches = attributs(m, mats, etats, np.array(palette), h, alea, mode, taille, bas, g, lent, base != "v1" and "metaux" not in sans)
+    if base == "sombre":  # pas d'imprimé : une vraie image est claire
+        S.veiner(alea, h, m, geo, mats, [veines[k] for k in presents], taille)
+    else:
+        imprimer(m, geo, fiches, mats, alea, taille)
     n = np.linalg.norm(m.n, axis=1)
     m.n = np.where(n[:, None] > 0.5, m.n, [0, 0, 1.0])
     geo |= {"v": m.v.astype(np.float32), "f": m.f.astype(np.int32), "n": m.n.astype(np.float32), "e": m.mat.astype(np.uint8), "uv": m.uv.astype(np.float32)}

@@ -15,7 +15,7 @@ TEINTES = np.array([[230, 60, 60], [60, 130, 230], [80, 190, 80], [240, 170, 40]
                     [90, 40, 40]], np.uint8)
 
 
-def vignettes(desc, geo, spp=48, cote=230):
+def vignettes(desc, geo, spp=48, cote=230, expo=1.0):
     from labo.sim2 import traceur as T
     from labo.sim2.voir import tons
 
@@ -39,7 +39,7 @@ def vignettes(desc, geo, spp=48, cote=230):
     blanc = max(1e-6, float(np.quantile(ref[objet].max(-1), 0.98))) if objet.any() else None
     L = len(I)
     seules = [I[j] for j in (1, (2 * L) // 3)]
-    return [tons(ref, blanc), *(tons(s, max(1e-6, float(np.quantile(s[objet].max(-1), 0.985)))) for s in seules), v]
+    return [tons(ref, blanc and blanc / expo), *(tons(s, max(1e-6, float(np.quantile(s[objet].max(-1), 0.985))) / expo) for s in seules), v]
 
 
 def principal():
@@ -48,6 +48,7 @@ def principal():
     p.add_argument("--graines", default="0-23")
     p.add_argument("--famille")
     p.add_argument("--loi", default="v2")
+    p.add_argument("--expo", type=float, default=1.0, help="éclaircit les photos, pour les scènes sombres")
     p.add_argument("--liste", help="graines à montrer, séparées par des virgules, à la place de l'intervalle")
     p.add_argument("--racine", default="~/s")
     p.add_argument("--colonnes", type=int, default=3)
@@ -67,7 +68,7 @@ def principal():
                 continue
             desc, geo, t = r
             t1 = time.time()
-            v = vignettes(desc, geo, cote=cote)
+            v = vignettes(desc, geo, cote=cote, expo=a.expo)
             print(g, desc["famille"], desc["source"][:30], "faces", len(geo["f"]), "K", len(desc["mats"]), "vues", len(desc["C"]), "pas", round(desc["pas"], 2), f"usine {t:.1f} s, tracé {time.time() - t1:.1f} s |",
                   ", ".join(m["nom"] + (":" + m["A"][1] if m.get("A") else "") + ("+" + m["etat"]["tuile"][1] if m.get("etat", {}).get("tuile") else "") for m in desc["mats"]), flush=True)
             if a.separer:
