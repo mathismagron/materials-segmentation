@@ -748,6 +748,11 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
             corriger_metaux(mats, alea_e, pas, E, functools.partial(M.distinctes, couleur_nette=True) if proches else None)
     assert not (deux := M.verifier_scene([x for x in mats if x], pas, functools.partial(M.distinctes, couleur_nette=True) if proches else None)), f"matières indiscernables {deux}"
 
+    # Loi v3 : paires que la règle d'avant aurait interdites, et paires que seule la couleur distingue
+    paires = [(i, j) for i in range(len(mats)) for j in range(i) if mats[i] and mats[j]] if proches else []
+    nouvelles = [(i, j) for i, j in paires if not M.separables(mats[i], mats[j], pas)]
+    voisines = [(i, j) for i, j in nouvelles if not M.distinctes(mats[i], mats[j], pas)]
+
     # Couleurs, sans lien avec la matière sauf une fois sur quatre
     if forcee:  # une seule couleur, et les mêmes tirages ensuite pour les tissus mesurés et simulés
         mode, palette = "unique", [commune]
@@ -760,12 +765,12 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
         m.teinte = m.mat.copy() if mode == "liee" else teinte_slot[m.slot]
         if mode == "liee":
             palette = [couleur(alea) for _ in mats]
+            ecarter_couleurs(palette, voisines, alea)
     else:
         mode = alea.choices(["liee", "libre", "unique", "origine"], [0.55, 0.27, 0.18, 0.0] if base == "v3" else
                             [0.22, 0.4, 0.28, 0.0 if getattr(m, "couleur", None) is None or famille == "chaussure_neuve" else 0.6])[0]
         if famille == "jouet":
             mode = "libre"
-        voisines = [(i, j) for i in range(len(mats)) for j in range(i) if not M.distinctes(mats[i], mats[j], pas)] if proches else []
         if voisines:  # deux reflets proches et aucune trame pour les distinguer : la couleur doit le faire
             mode = "liee"
         n_pieces, palette = int(m.piece.max()) + 1, [couleur(alea)]
@@ -775,11 +780,12 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
     elif mode == "liee":
         palette = [couleur(alea) for _ in mats]
         m.teinte = m.mat.copy()
-        for _ in range(200 if voisines else 0):
-            pareilles = [i for i, j in voisines if np.abs(np.sqrt(palette[i]) - np.sqrt(palette[j])).max() < 0.12]
-            if not pareilles:
-                break
-            palette[pareilles[0]] = couleur(alea)
+        ecarter_couleurs(palette, voisines, alea)
+        if voisines and alea.random() < 0.5:  # une seconde couleur sur l'une des deux, parfois celle d'une autre matière : la couleur seule ne donne pas la réponse
+            k = alea.choice(alea.choice(voisines))
+            palette.append(alea.choice([c for j, c in enumerate(palette) if j != k]) if alea.random() < 0.4 else couleur(alea))
+            poser(m, "teinte", zone(alea, h, m, taille)[1], len(palette) - 1)
+            m.teinte = np.where(m.mat == k, m.teinte, m.mat)
     elif mode == "libre":
         palette = [couleur(alea) for _ in range(alea.randint(2, 6))]
         if n_pieces > 1 and alea.random() < 0.6:
@@ -811,7 +817,7 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
     if base == "sombre":  # pas d'imprimé : une vraie image est claire
         S.veiner(alea, h, m, geo, mats, [veines[k] for k in presents], taille)
     elif not forcee:
-        imprimer(m, geo, fiches, mats, alea, taille)
+        imprimer(m, geo, fiches, mats, alea, taille, {k for x in voisines for k in x})
         if base == "v3" and any(x and x["sur"] in ("pierre", "bois") for x in mats):  # marbre veiné, fil du bois : de la couleur dans une même matière
             from labo.sim2 import sombre as S
 
@@ -829,6 +835,8 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
             "mats": fiches, "couleurs": mode, "propre": propre, "graine": graine % 2**31, "pas": pas, "n": graine}
     if tour:
         desc["tour"] = True
+    if nouvelles:
+        desc["proches"] = nouvelles
     if loi != "v1":
         desc["loi"] = loi
         if "lueur" not in sans:  # la pièce n'est pas tout à fait noire
@@ -837,6 +845,15 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
         alea, h = random.Random(f"prise forcee {graine}"), np.random.default_rng([2100, graine])
     desc["prise"] = prise_de_vue(alea, h, desc, propre)
     return desc, geo
+
+
+def ecarter_couleurs(palette, voisines, alea):
+    """Loi v3 : retire la couleur d'une matière tant qu'elle ressemble trop à celle d'une autre que seule la couleur distingue."""
+    for _ in range(200 if voisines else 0):
+        pareilles = [i for i, j in voisines if np.abs(np.sqrt(palette[i]) - np.sqrt(palette[j])).max() < 0.12]
+        if not pareilles:
+            return
+        palette[pareilles[0]] = couleur(alea)
 
 
 def poser(m, nom, champ, valeur):
@@ -1039,15 +1056,17 @@ def developper(desc, geo):
     return geo
 
 
-def imprimer(m, geo, fiches, mats, alea, taille):
-    """Sur une scène sur quatre, un motif de couleur fin (morceau d'une vraie image) couvre une matière ou une pièce : que de la couleur, jamais une frontière."""
+def imprimer(m, geo, fiches, mats, alea, taille, sauf=()):
+    """Sur une scène sur quatre, un motif de couleur fin (morceau d'une vraie image) couvre une matière ou une pièce : que de la couleur, jamais une frontière.
+
+    `sauf` : matières que seule leur couleur distingue d'une autre, laissées sans motif."""
     from labo.sim2.banque import imprimes
 
     motifs = imprimes()
     if not motifs or alea.random() > 0.25:
         return
     for k in alea.sample(range(len(mats)), min(len(mats), alea.choice([1, 1, 2]))):
-        if mats[k] is None or mats[k]["metal"] or mats[k].get("verre") or "mesuree" in mats[k]:
+        if mats[k] is None or mats[k]["metal"] or mats[k].get("verre") or "mesuree" in mats[k] or k in sauf:
             continue
         ref = alea.choice(motifs)
         fiches[k]["tuileC"], fiches[k]["coteC"] = list(ref), alea.uniform(0.8, 3) * taille
@@ -1084,4 +1103,4 @@ def corriger_metaux(mats, alea, pas, E, regle=None):
 def recette(desc, commit=""):
     """Tout ce qu'il faut garder d'une scène pour la refaire."""
     return {"graine": desc["graine_usine"], "famille": desc["famille"], "jumeau": desc["jumeau"], "commit": commit, **({"tour": True} if desc.get("tour") else {}),
-            **({"loi": desc["loi"]} if "loi" in desc else {})}
+            **({k: desc[k] for k in ("loi", "proches") if k in desc})}

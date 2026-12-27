@@ -1,6 +1,8 @@
 """Loi v3 : deux matières aux reflets proches coexistent dès qu'un indice visible les distingue."""
 
+import os
 import random
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -11,6 +13,7 @@ from labo.sim2 import habillage as H
 from labo.sim2 import matieres as M
 
 PAS = 0.3
+BANQUE = (Path(os.environ.get("SIM2", Path.home() / "s")) / "banque" / "fiches.json").exists()
 
 
 def matiere(**k):
@@ -19,20 +22,27 @@ def matiere(**k):
 
 
 def test_un_indice_visible_suffit():
-    a, b = matiere(r=0.6), matiere(r=0.68)
-    assert not M.separables(a, b, PAS)
+    a, b = matiere(r=0.3), matiere(r=0.36, sur="pierre")
+    ecart = max(abs(x - y) for x, y in zip(M.profil(a, PAS), M.profil(b, PAS)))
+    assert 0.6 < ecart < 1.3 and not M.separables(a, b, PAS)
     assert not M.distinctes(a, b, PAS) and M.distinctes(a, b, PAS, couleur_nette=True)
-    assert not M.distinctes(a, matiere(r=0.602), PAS, couleur_nette=True)  # même reflet : c'est une même matière en deux couleurs
-    toile, tricot = (matiere(sur="tissu", A=("relief", n, 0), r=0.8) for n in ("toile", "cote_2x2"))
-    if min(M.pente_vue(x["A"], PAS)[0] for x in (toile, tricot)) > 0.07:
-        assert M.distinctes(toile, tricot, PAS)
-    assert not M.distinctes(toile, toile | {"r": 0.7}, PAS, couleur_nette=True)  # même trame
+    assert not M.distinctes(a, b | {"sur": "plastique"}, PAS, couleur_nette=True)  # un plastique en deux couleurs : une seule matière (P1)
+    assert not M.distinctes(a, b | {"r": 0.302}, PAS, couleur_nette=True)  # même reflet
     acier, alu = (M.substance(random.Random(1), "metal", PAS) | {"nom": n, "f0": list(M.METAUX[n])} for n in ("acier", "aluminium"))
     assert not M.distinctes(acier, alu, PAS, couleur_nette=True)
     pierre = matiere(sur="pierre", r=0.2)
     assert not M.distinctes(pierre, pierre | {"r": 0.3}, PAS, couleur_nette=True)
 
 
+@pytest.mark.skipif(not BANQUE, reason="banque de tuiles absente")
+def test_deux_trames_visibles():
+    toile, tricot = (matiere(sur="tissu", A=("relief", n, 0), r=0.8) for n in ("toile", "cote_2x2"))
+    assert min(M.pente_vue(x["A"], PAS)[0] for x in (toile, tricot)) > 0.07
+    assert M.distinctes(toile, tricot, PAS)
+    assert not M.distinctes(toile, toile | {"r": 0.7}, PAS, couleur_nette=True)  # même trame
+
+
+@pytest.mark.skipif(not BANQUE, reason="banque de tuiles absente")
 def test_placer_separe_deux_pieces_de_couleurs_differentes():
     """Sur les mêmes pièces, l'ancienne règle réunit plus souvent deux couleurs que la nouvelle."""
     from labo.sim2.usine import couleur

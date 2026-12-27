@@ -227,14 +227,15 @@ def separables(a, b, pas):
     return max(abs(x - y) for x, y in zip(profil(a, pas), profil(b, pas))) > SEUIL_PROFIL
 
 
-ECART_PROCHE = 0.3      # loi v3 : écart de reflet qui suffit quand la couleur change aussi (un facteur 1,08 sur la rugosité)
+ECART_PROCHE = 0.6      # loi v3 : écart de reflet qui suffit entre deux familles de matière quand la couleur change aussi, celui de l'ancien simulateur (`simulateur.distincts`)
 
 
 def distinctes(a, b, pas, couleur_nette=False):
     """Loi v3 : deux substances peuvent-elles porter deux étiquettes dans une même scène ? Oui dès qu'un indice visible les distingue, même si leurs reflets sont proches.
 
     `separables` écartait toute paire aux reflets proches, et `habillage.placer` donnait alors la même étiquette à deux pièces de couleurs différentes : le réseau apprenait que
-    « même reflet » veut toujours dire « même matière » (E100). Ici deux trames visibles différentes suffisent, ou une couleur nettement différente avec un léger écart de reflet."""
+    « même reflet » veut toujours dire « même matière » (E100). Ici deux trames visibles différentes suffisent, ou, entre deux familles de matière (pierre et peinture, cuir et plastique), une couleur nettement différente avec un léger
+    écart de reflet. Dans une même famille la couleur ne compte pas : un plastique en deux couleurs est une seule matière (P1)."""
     if separables(a, b, pas):
         return True
     if a.get("mesuree") or b.get("mesuree"):
@@ -251,7 +252,7 @@ def distinctes(a, b, pas, couleur_nette=False):
         return False
     if not memes and max(va, vb) > 0.07:
         return True
-    return couleur_nette and max(abs(x - y) for x, y in zip(profil(a, pas), profil(b, pas))) > ECART_PROCHE
+    return couleur_nette and a["sur"] != b["sur"] and max(abs(x - y) for x, y in zip(profil(a, pas), profil(b, pas))) > ECART_PROCHE
 
 
 def assortiment(alea, K, theme, pas, sortes=None, essais=60, regle=None):
