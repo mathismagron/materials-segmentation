@@ -2803,6 +2803,18 @@ moins sans perdre plus de 0,03 sur `moka_pot` et `buddha`, `sneakers` à 0,45 au
   - La couleur ne suffit plus entre deux matières de la même sorte (deux plastiques de couleurs différentes et de rugosités voisines restent une seule matière, P1). Entre deux sortes, l'écart de reflet demandé passe de 0,3 à 0,6. Dans la moitié de ces scènes, une des deux matières porte aussi une seconde couleur, parfois celle de l'autre, pour que la couleur ne donne pas la réponse.
 - **Critère, corrigé avant tout résultat** : d'abord E095, puis le classifieur de paires d'E096 appris sur chaque loi. L'entraînement n'a lieu que si la probabilité « même matière » sur marbre et patine baisse d'au moins 0,3 avec la loi v3. Puis, bras plein contre bras témoin, à deux graines : log-cote moyenne entre marbre et patine plus basse d'au moins 1 sur chaque graine, et carte 3D de `minotaur` meilleure d'au moins 0,15 en moyenne. Les pertes sur `moka_pot` et `buddha` se mesurent face au bras témoin, pas face à P1 : pas plus de 0,05 en moyenne. Contrôle d'E097 (même matière en deux couleurs) : pas plus de 0,10 de perte.
 
+### E101. Le relief fin lu dans la photo la plus de face
+
+Essai conçu par Mathis sur `claude/cool-sagan-9xgnl6`, où il porte le numéro E085, déjà pris ici. Code porté sans changer l'idée. Question : pour chaque point, lire le relief fin dans la photo qui le voit le plus de face, en bandes de fréquence mesurées en millimètres, sépare-t-il mieux deux tissus, et change-t-il moins avec l'inclinaison ? Sa « porte » (essai sans entraînement) et ses seuils sont repris tels quels. Les deux bras d'entraînement ne se lancent que si elle s'ouvre.
+
+### E102. Un avis appris sur de vraies photos étiquetées
+
+- **Question** : une petite tête posée sur un modèle visuel gelé, apprise sur de vraies photos étiquetées par matière (Apple DMS), dit-elle mieux que nos réseaux si deux points sont de la même matière ? Elle ne dépend d'aucune couleur ni d'aucun reflet du simulateur.
+- **Principe** : même formule que notre réseau (log-cote = biais - distance au carré), donc les deux avis s'additionnent. Paires « même matière » : deux points d'un même morceau étiqueté. Paires « autre matière » : deux classes différentes. Deux morceaux séparés d'une même classe sont **ignorés** : deux tissus peuvent être deux matières (P1). La moitié des photos est recolorée par zones, y compris au milieu d'un morceau, pour que la couleur seule ne fasse pas une matière. La moitié est détourée sur fond gris, comme nos objets.
+- **Critère, écrit avant** : sur `moka_pot`, `minotaur`, `buddha`, `Shoe` et `Moulage`, l'aire moyenne « même matière contre autre » de la tête dépasse d'au moins 0,03 celle du modèle gelé brut et celle de P1, et vaut au moins 0,80 entre marbre et patine. Alors seulement, somme des deux avis dans la carte 3D, avec un poids choisi sur `moka_pot`, `buddha`, `Shoe` et `Moulage` sans `minotaur`, puis lu sur `minotaur`. Retenu si la carte 3D de `minotaur` atteint 0,40 sans perdre plus de 0,03 sur `moka_pot` et `buddha`.
+- **Réserve** : le socle écarte le simple classement par noms de matière. Ici aucun nom ne sort, l'avis visuel s'ajoute à la mesure physique. La question Q13 (modèle pré-entraîné) reste ouverte côté encadrants, à leur signaler si l'essai marche.
+- **Budget** : 1 h 30 de carte. **Licence** : étiquettes DMS en CC BY-NC 4.0, photos Open Images en CC BY 2.0. Les poids de la tête héritent de l'usage non commercial.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible
