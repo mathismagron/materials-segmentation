@@ -90,20 +90,24 @@ def tirer(alea, quoi, pas):
     return M.substance(alea, sorte, pas)
 
 
-def placer(alea, mats, choix, theme, pas, essais=14):
-    """Indice, dans `mats`, d'une substance suivant `choix` (ou le thème) : une nouvelle si elle se distingue des autres, sinon la plus proche déjà là."""
+def placer(alea, mats, choix, theme, pas, essais=14, nette=None):
+    """Indice, dans `mats`, d'une substance suivant `choix` (ou le thème) : une nouvelle si elle se distingue des autres, sinon la plus proche déjà là.
+
+    `nette` (loi v3) : pour chaque substance déjà là, vrai si la couleur de la nouvelle pièce diffère nettement de toutes les siennes. Des reflets proches ne suffisent alors
+    plus à réunir deux pièces."""
     poids = M.PAR_THEME[theme]
+    passe = lambda m, j: M.separables(m, mats[j], pas) if nette is None else M.distinctes(m, mats[j], pas, nette(j))
     for i in range(essais):
         quoi = alea.choice(choix) if choix and i < essais // 2 + 2 else alea.choices(list(poids), list(poids.values()))[0]
         m = tirer(alea, quoi, pas)
-        if all(M.separables(m, x, pas) for x in mats):
+        if all(passe(m, j) for j in range(len(mats))):
             mats.append(m)
             return len(mats) - 1
         if choix and i == essais // 2:  # ce qu'on voulait est déjà là sous une forme indiscernable : c'est la même matière
-            proches = [j for j, x in enumerate(mats) if x["sorte"] == m["sorte"] and not M.separables(m, x, pas)]
+            proches = [j for j, x in enumerate(mats) if x["sorte"] == m["sorte"] and not passe(m, j)]
             if proches:
                 return alea.choice(proches)
-    proches = [j for j, x in enumerate(mats) if not M.separables(m, x, pas)]
+    proches = [j for j in range(len(mats)) if not passe(m, j)]
     return alea.choice(proches) if proches else alea.randrange(len(mats))
 
 
@@ -131,10 +135,10 @@ def couleurs_des_emplacements(alea, infos, couleur):
     return np.array(palette), teinte, "libre"
 
 
-def habiller(alea, infos, aires, theme, pas, recette, couleur):
+def habiller(alea, infos, aires, theme, pas, recette, couleur, proches=False):
     """(substances, substance de chaque emplacement, palette, teinte de chaque emplacement, mode des couleurs).
 
-    `recette` : None pour le cas général, ou le nom d'une configuration difficile. `couleur` : le tirage de couleur de l'usine."""
+    `recette` : None pour le cas général, ou le nom d'une configuration difficile. `couleur` : le tirage de couleur de l'usine. `proches` : loi v3, `M.distinctes`."""
     n = len(infos)
     ordre = [int(k) for k in np.argsort(-aires)]
     mats, affecte = [], np.zeros(n, int)
@@ -189,12 +193,15 @@ def habiller(alea, infos, aires, theme, pas, recette, couleur):
     groupes = grouper(alea, infos, aires, palette, teinte)
     if alea.random() < 0.08:  # un vrai objet n'a parfois qu'une matière
         groupes = [[k for g in groupes for k in g]]
+    poses = set()
     while len(groupes) > 12:  # au-delà de douze substances, les plus petites prennent celle d'un autre groupe
         g = groupes.pop()
         groupes[alea.randrange(len(groupes))] += g
     for g in groupes:
         choix, p = indice(infos[g[0]])
-        k = placer(alea, mats, choix if choix and alea.random() < p else None, theme, pas)
+        nette = (lambda j: not any(meme_couleur(palette, teinte, a, b) for a in g for b in range(n) if b in poses and affecte[b] == j)) if proches else None
+        k = placer(alea, mats, choix if choix and alea.random() < p else None, theme, pas, nette=nette)
+        poses.update(g)
         affecte[g] = k
     return mats, affecte, palette, teinte, mode
 

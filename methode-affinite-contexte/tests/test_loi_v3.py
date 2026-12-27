@@ -1,0 +1,54 @@
+"""Loi v3 : deux matières aux reflets proches coexistent dès qu'un indice visible les distingue."""
+
+import random
+
+import numpy as np
+import pytest
+
+pytest.importorskip("cv2")  # groupe de dépendances `simulateur`
+
+from labo.sim2 import habillage as H
+from labo.sim2 import matieres as M
+
+PAS = 0.3
+
+
+def matiere(**k):
+    m = M.substance(random.Random(0), "plastique_mat", PAS)
+    return m | {"r": 0.6, "A": None, "w2": 0.0, "sheen": 0.0, "vernis": 0.0, "f0": [0.04] * 3} | k
+
+
+def test_un_indice_visible_suffit():
+    a, b = matiere(r=0.6), matiere(r=0.68)
+    assert not M.separables(a, b, PAS)
+    assert not M.distinctes(a, b, PAS) and M.distinctes(a, b, PAS, couleur_nette=True)
+    assert not M.distinctes(a, matiere(r=0.602), PAS, couleur_nette=True)  # même reflet : c'est une même matière en deux couleurs
+    toile, tricot = (matiere(sur="tissu", A=("relief", n, 0), r=0.8) for n in ("toile", "cote_2x2"))
+    if min(M.pente_vue(x["A"], PAS)[0] for x in (toile, tricot)) > 0.07:
+        assert M.distinctes(toile, tricot, PAS)
+    assert not M.distinctes(toile, toile | {"r": 0.7}, PAS, couleur_nette=True)  # même trame
+    acier, alu = (M.substance(random.Random(1), "metal", PAS) | {"nom": n, "f0": list(M.METAUX[n])} for n in ("acier", "aluminium"))
+    assert not M.distinctes(acier, alu, PAS, couleur_nette=True)
+    pierre = matiere(sur="pierre", r=0.2)
+    assert not M.distinctes(pierre, pierre | {"r": 0.3}, PAS, couleur_nette=True)
+
+
+def test_placer_separe_deux_pieces_de_couleurs_differentes():
+    """Sur les mêmes pièces, l'ancienne règle réunit plus souvent deux couleurs que la nouvelle."""
+    from labo.sim2.usine import couleur
+
+    n, compte = 4, {}
+    for proches in (False, True):
+        k = 0
+        for g in range(150):
+            infos = [{"nom": f"plastic {i}", "couleur": None} for i in range(n)]
+            mats, affecte, palette, teinte, _ = H.habiller(random.Random(g), infos, np.arange(n, 0, -1.0), "jouet", PAS, None, couleur, proches)
+            k += len(mats)
+            for i in range(len(mats)):
+                for j in range(i):
+                    if proches and not M.distinctes(mats[i], mats[j], PAS):
+                        assert not any(H.meme_couleur(palette, teinte, a, b) for a in np.nonzero(affecte == i)[0] for b in np.nonzero(affecte == j)[0])
+                    elif not proches:
+                        assert M.separables(mats[i], mats[j], PAS)
+        compte[proches] = k
+    assert compte[True] > 1.1 * compte[False]

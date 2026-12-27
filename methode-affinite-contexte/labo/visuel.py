@@ -2,7 +2,7 @@
 
 python -m labo.visuel photo <rasters de labo.refs> <photos> --lot jeu:tier:poses:objet[,objet] [--preuve_finale]
     Sur la machine (données et `embreex`). Par pose, `<raster>_moyenne.png`, `<raster>_base.png` et `<raster>.npz` qui dit le cadre.
-python -m labo.visuel decrire <photos> <descripteurs> --modele crad|dinov2|dinov2s --image moyenne|base [--cote 1024] [--dev cuda]
+python -m labo.visuel decrire <photos> <descripteurs> --modele crad|dinov3|dinov2|dinov2s --image moyenne|base [--cote 1024] [--dev cuda]
     `<raster>.npz` : un tableau float16 [Nc, D] par couche, dans l'ordre de `x[:, masque]` du raster.
 python -m labo.visuel auc <descripteurs> <rasters> <racine de la vérité> --sortie <json> [--z <dossier>]
     Aire sous la courbe « même matière contre autre matière » des distances. La racine de la vérité contient `<jeu>/<objet>/verite`.
@@ -37,6 +37,7 @@ QUANTILE = 0.4
 CELLULES_PAR_MATIERE = 20
 MODELES = {
     "crad": ("nvidia/C-RADIOv4-H", "0057b339059c0b9e1b4ba996f975410ebbfdfcc8"),
+    "dinov3": ("facebook/dinov3-vitl16-pretrain-lvd1689m", None),  # accès donné au groupe le 2026-12-27, jeton dans HF_TOKEN
     "dinov2": ("facebook/dinov2-with-registers-large", None),
     "dinov2s": ("facebook/dinov2-with-registers-small", None),
 }
@@ -183,6 +184,7 @@ class Dino:
         depot, revision = MODELES[nom]
         self.m = AutoModel.from_pretrained(depot, revision=revision).eval().to(dev)
         self.pas = self.m.config.patch_size
+        self.norme = getattr(self.m, "layernorm", None) or self.m.norm
         n = self.m.config.num_hidden_layers
         self.couches = (n // 2, 3 * n // 4, n)
         self.noms = [f"couche_{i}" for i in self.couches]
@@ -193,7 +195,7 @@ class Dino:
         gh, gw = x.shape[-2] // self.pas, x.shape[-1] // self.pas
         h = self.m(pixel_values=(x - self.moyenne) / self.ecart, output_hidden_states=True).hidden_states
         # les jetons de l'image sont les derniers, après le jeton de classe et les registres
-        return [self.m.layernorm(h[i])[0, -gh * gw:].T.reshape(-1, gh, gw) for i in self.couches]
+        return [self.norme(h[i])[0, -gh * gw:].T.reshape(-1, gh, gw) for i in self.couches]
 
 
 class Crad:

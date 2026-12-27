@@ -53,6 +53,7 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
   calibration vient d'elle. Le corriger n'améliore aucune lecture.
 - [ ] S16. Qu'est-ce qui distingue le marbre et la patine de `minotaur`, que le simulateur ne montre pas ? Des scènes très sombres comblent le manque en simulation, pas sur la photo (E093, E094).
 - [ ] S18. Nos scènes apprennent-elles au réseau à croire qu'un changement de couleur, de poli et de pièce reste souvent une seule matière (E096, E097) ?
+- [ ] S20. La règle `separables` a-t-elle appris au réseau que « même reflet » veut dire « même matière » (E100) ?
 - [ ] S19. Les matières mesurées en laboratoire apprennent-elles ce que nos tissus et nos pierres simulés ne montrent pas (E099) ?
 - [ ] S17. Pourquoi dix fois plus de scènes font-elles progresser `moka_pot` et pas `sneakers` (E086) ?
 
@@ -2771,7 +2772,7 @@ moins sans perdre plus de 0,03 sur `moka_pot` et `buddha`, `sneakers` à 0,45 au
 
 ### E098. Un modèle appris sur de vraies photos sépare-t-il ce que nous confondons ?
 
-- **Question** : DINOv2, C-RADIO ou SAMa, gelés, lus sur la base diffuse calculée depuis les photos, séparent-ils marbre et patine, et les autres matières des trois objets ?
+- **Question** : DINOv3, DINOv2, C-RADIO ou SAMa, gelés, lus sur la base diffuse calculée depuis les photos, séparent-ils marbre et patine, et les autres matières des trois objets ?
 - **Critère, écrit avant** : aire sous la courbe des paires (même ou autre matière) par simple distance, sans rien apprendre. Le modèle apporte quelque chose s'il dépasse 0,80 sur marbre et patine, et s'il ne fait pas moins bien que la distance de P1 sur les deux autres objets.
 - **Budget** : 30 minutes de carte.
 
@@ -2781,6 +2782,15 @@ moins sans perdre plus de 0,03 sur `moka_pot` et `buddha`, `sneakers` à 0,45 au
 - **Matériel** : les 84 matières mesurées d'UBO2014 (Bonn : 12 tissus, 12 cuirs, 12 feutres, 12 pierres, 12 bois, 12 tapis, 12 papiers peints), chacune photographiée sous 151 vues et 151 lumières. Plus la chaussure mesurée de Bonn 2012, absente de nos quatre objets.
 - **Essai** : mêmes formes, mêmes découpes, matières ramenées à la même couleur claire. Une fois avec nos matières simulées, une fois avec les matières mesurées. Lire P1 et t13 sur les deux.
 - **Critère, écrit avant** : l'explication tient si P1 perd au moins 0,15 d'ARI des matières simulées aux mesurées. Un gain n'est retenu que si, entraîné sur la moitié des matières mesurées, le réseau progresse d'au moins 0,10 sur l'autre moitié, jamais vue.
+
+### E100. La règle qui interdisait les matières proches
+
+- **Constat, lu dans le code le 2026-12-27** : `matieres.separables` rejette toute paire de matières dont les reflets se ressemblent (écart sous 1,3 en logarithme, un facteur 1,4 sur la rugosité). `habillage.placer` va plus loin : quand la substance voulue ressemble à une substance déjà posée, la pièce reçoit **la même étiquette**, même si sa couleur est tout autre. Deux tissus aux trames visibles différentes et au lustre proche sont dans le même cas, comme une pierre polie et une peinture de même brillance. La recette `blancs` et la recette `socle_figurine` d'hier passaient aussi par cette règle.
+- **Conséquence supposée** : aucune scène, sur 10 000, ne montre deux matières différentes aux reflets proches. Le réseau apprend une règle fausse : « même reflet, donc même matière », quels que soient la couleur, la trame et l'objet. Elle est juste sur `moka_pot` et `buddha`, où un métal touche un non-métal, et fausse sur `minotaur` (marbre et patine, deux non-métaux) et entre les tissus blancs. Dix fois plus de scènes la renforcent.
+- **Loi v3** : une substance garde son étiquette dès qu'un indice visible la distingue (`matieres.distinctes`) : reflet net comme avant, ou trames visibles différentes, ou couleur nettement différente avec un léger écart de reflet. Une même substance en deux couleurs reste fréquente. Couleurs plus souvent liées à la matière, pierres veinées, bois au fil visible. Ni chaussure, ni statue, ni figurine, ni cafetière, ni recette conçue d'après un objet annoté.
+- **Essai causal** : deux lots des mêmes graines, « v3 » et « v3-proches » (la même loi, avec l'ancienne règle). 1 500 scènes chacun. Départ P1, 6 000 pas, deux graines par lot.
+- **Critère, écrit avant** : la règle est la cause sur `minotaur` si « v3 » dépasse « v3-proches » d'au moins 0,15 sur sa carte 3D, en moyenne et sur chaque graine, sans perdre plus de 0,05 sur `moka_pot` et `buddha`. Pour les tissus, qui n'ont pas d'objet annoté hors `sneakers`, le même écart d'au moins 0,10 est demandé sur des scènes de contrôle à tissus proches et sur la chaussure mesurée de Bonn (E099).
+- **Budget** : 1 h 30 de production, 2 h d'apprentissage, donc une critique extérieure avant de lancer.
 
 ## Pièges relevés
 

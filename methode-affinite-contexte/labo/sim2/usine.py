@@ -7,6 +7,8 @@ Une scène, c'est une famille (`FAMILLES`), une géométrie découpée en pièce
 matière, un dispositif et une prise de vue. Tout sort de la graine, des fichiers de `Ressources` et du code : une scène se garde donc en une ligne (`recette`).
 """
 
+import copy
+import functools
 import json
 import math
 import random
@@ -68,6 +70,12 @@ FAMILLES_V2 = {k: (0.6 * 100 * p / sum(x for x, *_ in FAMILLES.values()), t, o) 
     "blancs": (1.5, "textile", "pieces"),           # tissu, cuir et caoutchouc blancs
     "socle_figurine": (3, "tout", "pieces"),        # statuette patinée, métal nu aux arêtes, sur un bloc
 }
+# Loi v3 (E100) : ni chaussure, ni statue, ni recette conçue d'après un objet annoté. Deux matières aux reflets proches coexistent dès qu'un indice visible les distingue
+FAMILLES_V3 = {k: (p, *FAMILLES_V2[k][1:]) for k, p in {
+    "objet_usage": 9, "metal_assemble": 6, "cuisine": 6, "recipient": 4, "textile": 8, "jouet": 5, "petites_pieces": 4, "bibelot": 3, "bois_meuble": 4, "pierre_galet": 2, "nature_morte": 5,
+    "echantillons": 6, "forme_abstraite": 3, "pieces_usage": 9, "pieces_metal": 6, "pieces_cuisine": 6, "pieces_jouet": 5, "pieces_textile": 7, "pieces_tout": 9, "plastiques": 1}.items()}
+# Catégories trop proches de `moka_pot`, `minotaur`, `buddha` et `sneakers`
+INTERDITES = {"coffee_maker", "coffeepot", "statue_(sculpture)", "bust_(sculpture)", "sculpture", "gargoyle", "figurine", "gravestone", "bull", "shoe", "boot", "ski_boot", "arctic_(type_of_shoe)", "running_shoe"}
 RECETTES = {"poignee", "laiton", "bronze_peint", "plastiques", "blancs"}
 # Catégories LVIS où puiser en priorité, par famille à vraies pièces
 PIECES = {
@@ -100,6 +108,17 @@ class Ressources:
         self.pieces_par_categorie = {}
         for u, m in self.fiches_pieces.items():
             self.pieces_par_categorie.setdefault(m["categorie"], []).append(u)
+
+    def sans_interdites(self):
+        """Les mêmes modèles, sans les catégories trop proches des objets annotés."""
+        if not hasattr(self, "_v3"):
+            r = copy.copy(self)
+            for liste, par in (("fiches", "par_categorie"), ("fiches_pieces", "pieces_par_categorie")):
+                setattr(r, liste, {u: m for u, m in getattr(self, liste).items() if m["categorie"] not in INTERDITES})
+                setattr(r, par, {c: u for c, u in getattr(self, par).items() if c not in INTERDITES})
+            r.tous = list(r.fiches)
+            self._v3 = r
+        return self._v3
 
     def piece(self, alea, famille):
         cats = [c for c in dict.fromkeys(PIECES[famille]) if c in self.pieces_par_categorie]
@@ -578,8 +597,11 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
     alea, h, g = random.Random(f"usine {graine}"), np.random.default_rng([2076, graine]), torch.Generator().manual_seed(graine % 2**31)
     alea_f = random.Random(f"famille {graine}")
     base, *sans = loi.split("-")
-    assert base in ("v1", "v2", "sombre") and set(sans) <= {"etats", "metaux", "lueur"}, loi
-    familles = FAMILLES_V2 if base == "v2" else FAMILLES
+    assert base in ("v1", "v2", "v3", "sombre") and set(sans) <= {"etats", "metaux", "lueur", "proches"}, loi
+    familles = {"v2": FAMILLES_V2, "v3": FAMILLES_V3}.get(base, FAMILLES)
+    proches = base == "v3" and "proches" not in sans
+    if base == "v3":
+        res = res.sans_interdites()
     if base == "sombre":
         from labo.sim2 import sombre as S
 
@@ -667,14 +689,14 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
                 haut_socle -= centre[2]
                 user_aretes(m, alea, h, taille, haut_socle, nu)
         else:
-            mats, de_slot, palette, teinte_slot, mode = habiller(alea, m.infos, aires, theme, pas, famille if famille in RECETTES else None, couleur)
+            mats, de_slot, palette, teinte_slot, mode = habiller(alea, m.infos, aires, theme, pas, famille if famille in RECETTES else None, couleur, proches)
             m.mat = de_slot[m.slot]
             if famille == "bronze_peint":  # plages de peinture en plus des pièces peintes
                 peint = next((k for k, x in enumerate(mats) if not x["metal"]), None)
                 if peint is not None:
                     for _ in range(alea.randint(1, 3)):
                         poser(m, "mat", zone(alea, h, m, taille)[1], peint)
-            elif len(mats) > 1 and alea.random() < 0.08:  # liserés et pastilles d'une autre matière
+            elif len(mats) > 1 and alea.random() < 0.08 and not (proches and M.verifier_scene(mats, pas)):  # liserés et pastilles d'une autre matière
                 poser(m, "mat", zone(alea, h, m, taille, True, pas)[1], alea.randrange(len(mats)))
     else:
         n_pieces = int(m.piece.max()) + 1
@@ -683,7 +705,7 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
             K = max(K, 2)
         if origine == "recipient":
             K = 2
-        mats = M.assortiment(alea, K, theme, pas)
+        mats = M.assortiment(alea, K, theme, pas, regle=functools.partial(M.distinctes, couleur_nette=True) if proches else None)
         K = len(mats)
         aire = np.bincount(m.piece, np.linalg.norm(np.cross(m.v[m.f[:, 1]] - m.v[m.f[:, 0]], m.v[m.f[:, 2]] - m.v[m.f[:, 0]]), axis=1), n_pieces)
         if origine == "recipient":
@@ -713,8 +735,8 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
 
         alea_e = random.Random(f"etats {graine}")
         if "metaux" not in sans:
-            corriger_metaux(mats, alea_e, pas, E)
-    assert not (deux := M.verifier_scene([x for x in mats if x], pas)), f"matières indiscernables {deux}"
+            corriger_metaux(mats, alea_e, pas, E, functools.partial(M.distinctes, couleur_nette=True) if proches else None)
+    assert not (deux := M.verifier_scene([x for x in mats if x], pas, functools.partial(M.distinctes, couleur_nette=True) if proches else None)), f"matières indiscernables {deux}"
 
     # Couleurs, sans lien avec la matière sauf une fois sur quatre
     if base == "sombre":  # `sombre.py` a déjà posé les teintes
@@ -725,9 +747,13 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
         if mode == "liee":
             palette = [couleur(alea) for _ in mats]
     else:
-        mode = alea.choices(["liee", "libre", "unique", "origine"], [0.22, 0.4, 0.28, 0.0 if getattr(m, "couleur", None) is None or famille == "chaussure_neuve" else 0.6])[0]
+        mode = alea.choices(["liee", "libre", "unique", "origine"], [0.55, 0.27, 0.18, 0.0] if base == "v3" else
+                            [0.22, 0.4, 0.28, 0.0 if getattr(m, "couleur", None) is None or famille == "chaussure_neuve" else 0.6])[0]
         if famille == "jouet":
             mode = "libre"
+        voisines = [(i, j) for i in range(len(mats)) for j in range(i) if not M.distinctes(mats[i], mats[j], pas)] if proches else []
+        if voisines:  # deux reflets proches et aucune trame pour les distinguer : la couleur doit le faire
+            mode = "liee"
         n_pieces, palette = int(m.piece.max()) + 1, [couleur(alea)]
         m.teinte = np.zeros(len(m.f), int)
     if origine == "pieces" or base == "sombre":
@@ -735,6 +761,11 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
     elif mode == "liee":
         palette = [couleur(alea) for _ in mats]
         m.teinte = m.mat.copy()
+        for _ in range(200 if voisines else 0):
+            pareilles = [i for i, j in voisines if np.abs(np.sqrt(palette[i]) - np.sqrt(palette[j])).max() < 0.12]
+            if not pareilles:
+                break
+            palette[pareilles[0]] = couleur(alea)
     elif mode == "libre":
         palette = [couleur(alea) for _ in range(alea.randint(2, 6))]
         if n_pieces > 1 and alea.random() < 0.6:
@@ -765,6 +796,10 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
         S.veiner(alea, h, m, geo, mats, [veines[k] for k in presents], taille)
     else:
         imprimer(m, geo, fiches, mats, alea, taille)
+        if base == "v3" and any(x and x["sur"] in ("pierre", "bois") for x in mats):  # marbre veiné, fil du bois : de la couleur dans une même matière
+            from labo.sim2 import sombre as S
+
+            S.veiner(alea, h, m, geo, mats, [{"pierre": 0.75, "bois": 0.5}.get(x["sur"], 0.0) for x in mats], taille, (0.3, 1.4))
     n = np.linalg.norm(m.n, axis=1)
     m.n = np.where(n[:, None] > 0.5, m.n, [0, 0, 1.0])
     geo |= {"v": m.v.astype(np.float32), "f": m.f.astype(np.int32), "n": m.n.astype(np.float32), "e": m.mat.astype(np.uint8), "uv": m.uv.astype(np.float32)}
@@ -1004,12 +1039,15 @@ def ampleur(x):
     return 1.3 if x["metal"] or x["r"] < 0.3 else 0.7 if x["r"] > 0.45 else 1.0
 
 
-def corriger_metaux(mats, alea, pas, E):
+def corriger_metaux(mats, alea, pas, E, regle=None):
     """Loi v2 : un métal gris renvoie ce que renvoie ce métal (il paraît sombre parce qu'il reflète du noir), puis une partie des polis prend un coeur et un halo.
 
     Seuls l'acier, l'étain et le fer noirci restent parfois sombres : bruni, fonte, oxyde. La teinte ne change pas, donc la règle de séparation non plus."""
+    def tient(y, z, x):  # une paire aux reflets proches (loi v3) peut le rester, une paire nette ne doit pas le devenir
+        return M.separables(y, z, pas) or regle is not None and not M.separables(x, z, pas) and regle(y, z, pas)
+
     def garder(k, y):
-        if all(M.separables(*((y, z) if k > j else (z, y)), pas) for j, z in enumerate(mats) if z is not None and j != k):
+        if all(tient(y, z, mats[k]) for j, z in enumerate(mats) if z is not None and j != k):
             mats[k] = y
 
     for k, x in enumerate(mats):

@@ -216,8 +216,34 @@ def separables(a, b, pas):
     return max(abs(x - y) for x, y in zip(profil(a, pas), profil(b, pas))) > SEUIL_PROFIL
 
 
-def assortiment(alea, K, theme, pas, sortes=None, essais=60):
+ECART_PROCHE = 0.3      # loi v3 : écart de reflet qui suffit quand la couleur change aussi (un facteur 1,08 sur la rugosité)
+
+
+def distinctes(a, b, pas, couleur_nette=False):
+    """Loi v3 : deux substances peuvent-elles porter deux étiquettes dans une même scène ? Oui dès qu'un indice visible les distingue, même si leurs reflets sont proches.
+
+    `separables` écartait toute paire aux reflets proches, et `habillage.placer` donnait alors la même étiquette à deux pièces de couleurs différentes : le réseau apprenait que
+    « même reflet » veut toujours dire « même matière » (E100). Ici deux trames visibles différentes suffisent, ou une couleur nettement différente avec un léger écart de reflet."""
+    if separables(a, b, pas):
+        return True
+    if a["metal"] or b["metal"] or a.get("verre") or b.get("verre"):
+        return False  # deux gris, ou un métal noirci contre un plastique noir : rien ne les distingue
+    couche = lambda m: m["vernis"] > 0.5 or m["sorte"] == "email"
+    duvet = lambda m: m["sheen"] > 0.1
+    if a["sur"] == b["sur"] and a["sur"] in NATURELLES and couche(a) == couche(b) and duvet(a) == duvet(b):
+        return False
+    va, vb = (pente_vue(m["A"], pas)[0] if m["A"] else 0.0 for m in (a, b))
+    memes = bool(a["A"] and b["A"] and tuple(a["A"][:2]) == tuple(b["A"][:2]))
+    if memes and min(va, vb) > 0.05:
+        return False
+    if not memes and max(va, vb) > 0.07:
+        return True
+    return couleur_nette and max(abs(x - y) for x, y in zip(profil(a, pas), profil(b, pas))) > ECART_PROCHE
+
+
+def assortiment(alea, K, theme, pas, sortes=None, essais=60, regle=None):
     """`K` substances deux à deux séparables. Une fois sur trois, on en tire une proche d'une autre : même sorte, brillance ou trame différente."""
+    regle = regle or separables
     poids = PAR_THEME[theme]
     s = []
     for _ in range(essais * K):
@@ -229,7 +255,7 @@ def assortiment(alea, K, theme, pas, sortes=None, essais=60):
             m = substance(alea, alea.choice(s)["sorte"], pas)
         else:
             m = substance(alea, alea.choices(list(poids), list(poids.values()))[0], pas)
-        if all(separables(m, x, pas) for x in s):
+        if all(regle(m, x, pas) for x in s):
             s.append(m)
     return s
 
@@ -273,9 +299,9 @@ def graine_de(*x):
     return zlib.crc32(repr(x).encode())
 
 
-def verifier_scene(mats, pas):
+def verifier_scene(mats, pas, regle=None):
     """Liste des paires de matières d'une scène que la règle interdit. Vide si la scène est cohérente."""
-    return [(i, j) for i in range(len(mats)) for j in range(i) if not separables(mats[i], mats[j], pas)]
+    return [(i, j) for i in range(len(mats)) for j in range(i) if not (regle or separables)(mats[i], mats[j], pas)]
 
 
 def moyenne_etat(ref):

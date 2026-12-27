@@ -178,7 +178,7 @@ def zoner(alea, h, m, taille, pas, valeur, part=(0.12, 0.5), fin=False, nom="mat
     setattr(m, nom, np.where(dedans & (ou() if ou else True), valeur, getattr(m, nom)))
 
 
-def veiner(alea, h, m, geo, mats, veines, taille):
+def veiner(alea, h, m, geo, mats, veines, taille, forces=(0.15, 0.45)):
     """Veines et mouchetures de faible contraste, aux coins des faces : de la couleur seulement, la matière et son étiquette ne changent pas."""
     from labo.sim2.usine import bruit
 
@@ -189,7 +189,7 @@ def veiner(alea, h, m, geo, mats, veines, taille):
         if x["metal"] or alea.random() >= veines[k]:
             continue
         P = X[e == k]
-        force = alea.choice([-1, 1]) * alea.uniform(0.15, 0.45)
+        force = alea.choice([-1, 1]) * alea.uniform(*forces)
         if alea.random() < 0.6:  # veines : le long des zéros d'un bruit étiré
             b = bruit(h, taille * alea.uniform(0.3, 1.0), 3, alea.choice([1, 3, 5]))(P)
             q = np.exp(-((b / alea.uniform(0.08, 0.3)) ** 2))
