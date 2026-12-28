@@ -3412,6 +3412,27 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Second levier** : `--points`, plus de points de surface à la partition.
 - **Critère, écrit le 2026-12-28 à 21:04 UTC avant de lire les vraies cartes** (t13 et L1, niveaux 0, -0,25 et -0,5, avec et sans bords, 3 000 et 8 000 points) : moyenne des seize objets et de la zone de réglage pas plus basse, `sneakers` plus haut d'au moins 0,02 au même niveau, aucun de `moka_pot`, `minotaur` et `buddha` ne perd plus de 0,01.
 
+- **Lecture sur L1, première version, 2026-12-28 à 21:21 UTC : critère non atteint.** `sneakers` gagne 0,025, mais la moyenne perd 0,004, à cause de `d12_jarre` (-0,09) : là où l'avis se trompe, une matière avançait de proche en proche. Correction : un point ne peut prendre que la matière d'un des six points de partition les plus proches de lui.
+- **Lecture de la version corrigée, 22:02 UTC** : `sneakers` +0,022 au niveau 0, moyenne égale (0,778 contre 0,779, et 0,789 contre 0,788 au niveau -0,5), `moka_pot` -0,01. Avec 8 000 points et la première version, au niveau -0,25 : `sneakers` 0,56, `Moulage` 0,96, mais `buddha` 0,945. À relire avec la chaîne finale.
+
+### E129. Moyenner la description d'un point avant de comparer
+
+- **Idée** : une tête sans contexte décrit chaque pixel par 32 nombres comparables d'une vue à l'autre. On moyennerait la description d'un point sur ses vues, puis on comparerait, au lieu de moyenner les comparaisons vue par vue. Moins de bruit, et deux points jamais vus ensemble se compareraient directement (`labo.reel.moyenner`).
+- **Critère, écrit le 2026-12-28 à 22:06 UTC avant lecture** : perte des paires de surface, avec t13, plus basse d'au moins 3 % hors objet, sans perdre sur `sneakers`.
+
+### E130. Réparer le juge
+
+- **Relecture par un Opus neuf, 2026-12-28 à 22:09 UTC.** Points vérifiés et suivis :
+  - **Le gain de L1 sur `sneakers` au niveau 0 est en partie un déplacement du seuil.** La chaîne d'E109 fait 0,52 au niveau -0,5, comme t13 et L1 au niveau 0. L'apport de L1 se voit plus bas (0,63 contre 0,52 au niveau -1), au prix de `moka_pot`. Deux chaînes se comparent sur tous leurs niveaux, jamais à un seul.
+  - **`d02_theiere` et `d01_masque`** n'ont qu'une matière. L'ARI y vaut 0 dès qu'un groupe de trop apparaît, même petit. Elles se notent maintenant comme `plate`, par la part de surface restée d'un seul tenant.
+  - **`d12_jarre` contredit la règle de matière** : sa vérité sépare la même terre en polie, mate et brute, alors qu'une finition seule ne sépare pas deux matières (2026-12-26). Elle a été faite avant cette règle. Elle sort du réglage et de la moyenne, et se lit à part. À faire trancher par le groupe.
+  - **La note avance par sauts** : une seule réunion fait passer `Moulage` de 0,60 à 0,94. Un écart de 0,03 sur une carte ne prouve presque rien.
+  - Un objet d'une seule matière ne donne que des paires « même matière » et tire le zéro de la somme. Il compte maintenant pour moitié.
+- **Ce que la relecture dit d'autre, noté sans être suivi à la lettre** : E124 et E125 seraient à repousser. E125 est demandé par le groupe, il passera quand la carte sera libre.
+- **Règle de choix du niveau, écrite le 2026-12-28 à 22:14 UTC, valable pour toute la suite** (`comparer.py`, remplace celle d'E121) : moyenne de quinze objets et de la zone de réglage de `sneakers`, notes ci-dessus. Le niveau gardé est celui dont la moyenne **lissée**, avec ses deux voisins à 0,25 près, est la plus haute, à condition que `moka_pot`, `minotaur` et `buddha` ne perdent pas plus de 0,03 face à la chaîne d'E109 à son propre meilleur niveau, et que `plate` ne soit pas détachée de plus de 0,02 en plus.
+  Le changement de note vient après la lecture des premières cartes : il est appliqué à toutes les chaînes, E109 comprise, et les anciennes notes restent dans les fiches.
+- **Relu ainsi, 22:14 UTC**, meilleure moyenne lissée : E109 (t13, M1 et cinq têtes) 0,844 au niveau -0,5, t13 et L1 0,839 à -0,75, t13, M1 et L1 **0,851** à 0,5 (0,850 à -0,25), t13 et L3 0,830. Le meilleur niveau par objet donnerait 0,91 pour t13 et L1. **L1 n'est donc pas encore un progrès net sur l'ensemble** : elle gagne sur `sneakers`, `Shoe` et `Moulage` et perd sur `moka_pot` et les objets de plastique et de métal, qu'elle n'a jamais appris.
+
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
 - **Modèle de sélection de matière de DuMaS** (poids publics, recherche seulement, `labo.dumas_selection`, recalcul conforme au code des auteurs à 1e-7 près en moyenne) : cliquer sur la tige ou sur un lacet prend presque tout le blanc de la chaussure, tissus et plastiques ensemble. Il lit une image sans reflet, comme nos têtes. Gardé comme avis d'appoint, à essayer sous une lampe si le temps le permet.

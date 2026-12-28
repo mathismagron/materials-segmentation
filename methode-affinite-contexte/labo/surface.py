@@ -57,10 +57,11 @@ def vue(lecture, raster, cas, avis=()):
     return {"S": (S + S.T) / 2, "P": d["P"].float()[i].numpy(), "N": d["N"].float()[i].numpy(), "F": cos**2, "n": n, "f": f, "ia": ia, "Pc": d["P"].float().numpy(), "Nc": d["N"].float().numpy()}
 
 
-def nappe(V, cles=("S",), points=3000, graine=0, tau=0.0):
+def nappe(V, cles=("S",), points=3000, graine=0, tau=0.0, valeurs=()):
     """Points tirés sur la surface, et pour chaque clé de `V` la log-cote entre ces points, réunie sur toutes les vues. Un point vu par m poses compte m fois moins dans chacune.
 
     `tau` (E116) : 0, la moyenne des vues. Plus il est grand, plus la vue la plus sévère l'emporte : -log(moyenne de exp(-tau S)) / tau. Un reflet ou une trame ne se voient que sous quelques angles.
+    `valeurs` (E129) : clés de `V` qui portent un vecteur par appui. Chaque point reçoit la moyenne de ses vecteurs sur toutes les vues qui le voient, rendue sous la même clé.
     Rend P, N, le pas moyen entre appuis, la liste (vue, appui) des points, et {clé: S}."""
     h, K = np.random.default_rng(graine), len(V)
     arbres = [cKDTree(v["P"]) for v in V]
@@ -77,6 +78,7 @@ def nappe(V, cles=("S",), points=3000, graine=0, tau=0.0):
         pool += [(k, i) for i in h.choice(len(w), min(points // K, int((w > 0).sum())), replace=False, p=w / w.sum())]
     L = len(pool)
     num, den = {c: torch.zeros(L, L) for c in cles}, torch.zeros(L, L)
+    val, vu = {c: torch.zeros(L, V[0][c].shape[1]) for c in valeurs}, torch.zeros(L)
     for j in range(K):
         idx = np.array([corr[k][j][i] for k, i in pool])
         vus = np.flatnonzero(idx >= 0)
@@ -86,7 +88,10 @@ def nappe(V, cles=("S",), points=3000, graine=0, tau=0.0):
             x = V[j][c][b[:, None], b]
             num[c][a[:, None], a] += (torch.exp(-tau * x) if tau else x) * w[:, None] * w
         den[a[:, None], a] += w[:, None] * w
-    sortie = {}
+        vu[a] += w
+        for c in valeurs:
+            val[c][a] += w[:, None] * V[j][c][b]
+    sortie = {c: x / vu.clamp_min(1e-9)[:, None] for c, x in val.items()}
     for c in cles:
         S = num[c] / den.clamp_min(1e-9)
         if tau:

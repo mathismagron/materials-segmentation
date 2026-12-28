@@ -83,9 +83,10 @@ def tableau(T):
 
 
 def apprendre(objets, colonnes, pas=60):
-    """Poids positifs et zéro de perte minimale (convexe, L-BFGS sur la racine des poids)."""
-    X, y, w = (torch.cat([o[i] for o in objets]) for i in range(3))
-    X, w = X[:, colonnes].double(), w.double() / len(objets)
+    """Poids positifs et zéro de perte minimale (convexe, L-BFGS sur la racine des poids). Un objet d'une seule matière compte pour moitié : il n'a que des paires « même matière », et tirerait le zéro (E130)."""
+    X, y = (torch.cat([o[i] for o in objets]) for i in range(2))
+    w = torch.cat([o[2] * (0.5 if o[1].min() == o[1].max() else 1.0) for o in objets])
+    X, w = X[:, colonnes].double(), w.double() / w.double().sum()
     r = torch.full((len(colonnes),), (1 / len(colonnes)) ** 0.5, dtype=torch.double, requires_grad=True)
     c = torch.zeros((), dtype=torch.double, requires_grad=True)
     opt = torch.optim.LBFGS([r, c], max_iter=pas, line_search_fn="strong_wolfe")
@@ -105,6 +106,7 @@ def perte(o, colonnes, r, c):
     return float((w * F.binary_cross_entropy_with_logits(X[:, colonnes].double() @ r - c, y.double(), reduction="none")).sum())
 
 
+HORS_REGLE = ("d12_jarre",)  # sa vérité sépare trois finitions d'une même terre, contre la règle du 2026-12-26 : lue à part, jamais pour régler (E130)
 CLAIRS = ("tissu_de_la_tige", "tissu_du_talon", "lacet", "maille_ajouree", "daim_synthetique"), ("plastique_de_la_coque", "mousse", "film_plastique")
 
 
@@ -143,15 +145,16 @@ def principal():
             T = dict(ex.map(paires, [(o, a.reseaux, list(tetes.values()), a.n) for o in objets]))
         torch.save({"cle": cle, "T": T}, cache)
     B = {o: tableau(T[o]) for o in objets}
-    appris, R = [o for o in objets if o != "minotaur" and (o != "sneakers" or a.regler_sneakers)], {}
+    appris, R = [o for o in objets if o not in ("minotaur", *HORS_REGLE) and (o != "sneakers" or a.regler_sneakers)], {}
     for essai in a.essais:
         col = [noms.index(x) for x in essai.split("+")]
         r, c = apprendre([B[o] for o in appris], col)
         par = {}
         for dehors in appris:
             par[dehors] = perte(B[dehors], col, *apprendre([B[o] for o in appris if o != dehors], col))
+        par |= {o: perte(B[o], col, r, c) for o in HORS_REGLE}
         cotes = {o: {f"{k[0]}|{k[1]}": float((r.float() @ x[col] - c).mean()) for k, x in T[o].items()} for o in ("minotaur", "Shoe", "sneakers")}
-        R[essai] = {"poids": dict(zip(essai.split("+"), r.tolist())), "zero": c, "perte_hors": float(np.mean(list(par.values()))), "par_objet": par, "minotaur": perte(B["minotaur"], col, r, c), "sneakers": perte(B["sneakers"], col, r, c), "clairs": clairs(T["sneakers"], col, r, c), "cotes": cotes}
+        R[essai] = {"poids": dict(zip(essai.split("+"), r.tolist())), "zero": c, "perte_hors": float(np.mean([v for o, v in par.items() if o not in HORS_REGLE])), "par_objet": par, "minotaur": perte(B["minotaur"], col, r, c), "sneakers": perte(B["sneakers"], col, r, c), "clairs": clairs(T["sneakers"], col, r, c), "cotes": cotes}
         v = R[essai]
         print(f"{essai:32s} hors objet {v['perte_hors']:.4f}  minotaur {v['minotaur']:.3f}  sneakers {v['sneakers']:.3f}, couples clairs {v['clairs']['cote']:+.2f} (même matière {v['clairs']['meme']:+.2f}, aire {v['clairs']['aire']:.3f})  zéro {c:+.2f}  " + " ".join(f"{n} {x:.2f}" for n, x in v["poids"].items()))
         print("     " + "  ".join(f"{k.split('|')[0][:6]}|{k.split('|')[1][:6]} {x:+.1f}" for k, x in cotes["minotaur"].items()), flush=True)
