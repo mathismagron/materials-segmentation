@@ -3373,6 +3373,25 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Principe** (`--contexte`, `labo.tete_lampes.Contexte`) : après avoir réuni ses lampes, chaque point consulte 400 points pris au hasard dans la vue, par deux couches d'attention qui partent de zéro. Le biais de la cote dépend aussi de la scène, de trois unités au plus. On part d'une tête déjà apprise, donc l'essai coûte peu.
 - **Critère, écrit le 2026-12-28 à 20:21 UTC avant tout entraînement**, face à la même tête sans contexte réentraînée autant de pas : perte hors objet plus basse d'au moins 3 % avec t13, et moyenne d'ARI au niveau zéro plus haute d'au moins 0,02 sur les seize objets et la zone de réglage, sans perdre plus de 0,03 sur `moka_pot`, `minotaur` et `buddha`.
 
+### E124. Laisser apprendre aussi les derniers blocs du modèle visuel
+
+- **Question** : la tête apprend sur des descripteurs gelés. Les derniers blocs de DINOv3, réappris doucement sur nos vues à plusieurs lampes, séparent-ils mieux des matières jamais vues, ou apprennent-ils nos scènes par coeur ?
+- **Principe** (`--affiner 6 --taux_corps 2e-5 --depart L4.pt`) : on part de la tête L4. Témoin : L4 réentraînée autant de pas, corps gelé.
+- **Critère, écrit le 2026-12-28 à 20:55 UTC avant tout entraînement**, face au témoin : perte plus basse sur les deux jeux de contrôle de `juger`, et perte hors objet (16 objets annotés, avec t13) plus basse d'au moins 3 %. Un gain sur les scènes de contrôle seules ne suffit pas : elles viennent du même simulateur.
+
+### E125. Le même apprentissage sans modèle pré-entraîné
+
+- **Question, posée par le groupe** : que vaut la même tête, avec les mêmes scènes et la même durée, si l'encodeur part de zéro ? C'est ce que DINOv3 apporte vraiment, à données égales.
+- **Principe** (`--modele neuf`) : un réseau à convolutions d'environ 12 millions de poids, tiré au hasard, entièrement appris avec la tête.
+- **Lecture prévue, écrite le 2026-12-28 à 20:55 UTC** : les mêmes tableaux que L4 (contrôle, perte hors objet, cartes). Pas de critère d'adoption, c'est un témoin. S'il fait jeu égal sur les objets réels, DINOv3 n'est plus nécessaire et on le dira.
+
+### E126. Choisir le niveau de coupe de chaque objet sans étiquette
+
+- **Constat** (E121) : le meilleur niveau de chaque objet donnerait 0,93 d'ARI moyen, contre 0,79 au niveau commun. C'est la plus grande marge connue.
+- **Idée** : une bonne découpe ne change presque pas quand on bouge un peu le niveau. On coupe chaque objet à treize niveaux, de -1,5 à 1,5, et on garde la découpe la plus stable. Aucune vérité n'est lue pour choisir.
+- **Règle, écrite le 2026-12-28 à 20:55 UTC avant d'essayer** : la stabilité d'un niveau est l'ARI moyen de sa découpe avec celles des quatre niveaux voisins (deux de chaque côté, sur les mêmes points de surface). On prend le niveau le plus stable, et à moins de 0,01 près le plus proche de zéro. Une découpe en un seul groupe compte comme stable si ses voisines aussi n'ont qu'un groupe.
+- **Critère** : moyenne d'ARI des seize objets et de la zone de réglage de `sneakers` plus haute d'au moins 0,02 qu'au meilleur niveau commun, sans perdre plus de 0,03 sur `moka_pot`, `minotaur` et `buddha`, ni détacher davantage `plate`. Et le même signe sur un second avis (une autre tête).
+
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
 - **Modèle de sélection de matière de DuMaS** (poids publics, recherche seulement, `labo.dumas_selection`, recalcul conforme au code des auteurs à 1e-7 près en moyenne) : cliquer sur la tige ou sur un lacet prend presque tout le blanc de la chaussure, tissus et plastiques ensemble. Il lit une image sans reflet, comme nos têtes. Gardé comme avis d'appoint, à essayer sous une lampe si le temps le permet.
