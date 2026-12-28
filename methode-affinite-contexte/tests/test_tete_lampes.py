@@ -131,7 +131,8 @@ def test_teinter_change_la_couleur_pas_la_trame():
     lampe = np.where(m[..., None] > 0, (base * 0.7).astype(np.uint8), 128)
     vus, suivis = [], []
     for g in range(16):
-        b, l = tl.teinter([base, lampe], m, np.random.default_rng(g))
+        (b, l), plages = tl.teinter([base, lampe], m, np.random.default_rng(g))
+        assert ((plages > 0) == (m > 0)).all()
         assert (b[m == 0] == 128).all() and b.shape == base.shape
         g1, g2 = (b[10:-10, s].reshape(-1, 3).mean(0) for s in (slice(10, 54), slice(62, 110)))
         vus.append(np.abs(g1 / g1.sum() - g2 / g2.sum()).max())
@@ -139,3 +140,23 @@ def test_teinter_change_la_couleur_pas_la_trame():
         suivis.append(np.corrcoef(x, trame[10:54])[0, 1])
     assert np.median(suivis) > 0.95  # la trame reste, sauf là où un décor coupe la ligne mesurée
     assert max(vus) > 0.1  # les deux pièces prennent parfois des teintes nettement différentes
+
+
+def test_teinter_garde_la_force_du_reflet():
+    m = np.ones((40, 40), np.uint8)
+    m[0] = 0
+    base, lampe = np.full((40, 40, 3), 100, np.uint8), np.full((40, 40, 3), 90, np.uint8)
+    lampe[15:25, 15:25] = 200  # un reflet
+    force = tl.LINEAIRE[200] - 1.03 * tl.LINEAIRE[100]
+    for g in range(10):
+        (_, l), _ = tl.teinter([base, lampe], m, np.random.default_rng(g))
+        x = tl.LINEAIRE[l]
+        saut = x[20, 20] - x[20, 20] * 0 - x[5, 5]
+        assert (x[20, 20] >= 0.99).any() or saut.min() > 0.9 * force  # il s'ajoute, quelle que soit la teinte tirée
+
+
+def test_les_plages_de_couleur_suivent_la_scene(tmp_path):
+    x = scene(tmp_path / "00003_0.npz", 3)
+    for i in range(8):
+        toiles, base, ou, e, c, plage = tl.Melange([("simulee", x, (1, 1, i))], 160, 16, 200, 3, teintes=1.0)[0]
+        assert set(e.tolist()) <= {1, 2} and set(c.tolist()) <= {1001, 1002} and len(plage) == len(e)

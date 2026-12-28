@@ -386,11 +386,13 @@ def pieces(e, lieu):
     return sortie
 
 
-def perte_image(z, e, c, biais, lieu=None, pres=0, entre_pieces=0.0):
-    """`entre_pieces` (E110) : part des paires « même matière » donnée à celles de deux pièces qui ne se touchent pas, quand l'image en a."""
+def perte_image(z, e, c, biais, lieu=None, pres=0, entre_pieces=0.0, plages=None):
+    """`plages` (E120) : numéro de plage de couleur de chaque jeton. Deux plages d'une même matière comptent alors comme deux pièces. `entre_pieces` (E110) : part des paires « même matière » donnée à celles de deux pièces qui ne se touchent pas, quand l'image en a."""
     w = paires_voulues(e, c, lieu, pres).float()
     if entre_pieces:
         q = torch.as_tensor(pieces(e, lieu), device=e.device)
+        if plages is not None:
+            q = q * 256 + plages
         meme, autre_piece = (e[:, None] == e[None]) & (w > 0), q[:, None] != q[None]
         dedans, entre = (meme & ~autre_piece).sum(), (meme & autre_piece).sum()
         if dedans and entre:

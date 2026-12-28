@@ -1,7 +1,7 @@
 """E114 : une tête visuelle qui lit plusieurs photos de la même vue, chacune sous une seule lampe, au lieu d'une seule image sans reflets.
 
     python -m labo.tete_lampes apprendre <sortie.pt> --simulees <liste.json de labo.lampes> --part 0.5 [--photos <DMS> --dumas <DuMaS> --part_dumas 0.2] [--pas 3000] [--images 5]
-    python -m labo.tete_lampes decrire <photos de labo.lampes reel> <avis> --tete <tete.pt> [--lampes 0-5|base|tout] [--cote 1024]
+    python -m labo.tete_lampes decrire <photos de labo.lampes reel> <avis> --tete <tete.pt> [--lampes base+4|0-5|base|tout] [--cote 1024]
     python -m labo.tete_lampes anciennes <photos> <avis> --tete <tete de labo.tete_visuelle> [--lampes ...]      (E112) une tête à une image, lue sous chaque lampe
 
 Le modèle visuel reste gelé, sauf avec `--affiner` (ses derniers blocs apprennent aussi, doucement). Chaque image passe seule, puis la tête réunit les images d'un jeton par leur moyenne et leur maximum : le nombre et l'ordre des lampes ne comptent pas.
@@ -53,7 +53,8 @@ LUMINANCE = np.array([0.25, 0.6, 0.15], np.float32)
 def teinter(vues, carte, rng):
     """Recoloration forte (E120) : chaque pièce d'un objet reçoit une teinte et une clarté au hasard, sans lien avec sa matière. Une même matière prend ainsi plusieurs couleurs, et deux matières la même.
 
-    La trame et l'ombrage restent dans la luminance. Un reflet, plus clair que la couleur la plus claire de la pièce, garde un peu de son blanc. Une fois sur quatre, tout l'objet devient gris."""
+    La trame et l'ombrage restent dans la luminance, et un reflet garde sa force et son blanc : c'est un indice de matière. Pas de métal ici, dont la teinte fait partie de la matière.
+    Une fois sur quatre, tout l'objet devient gris. Rend aussi le numéro de chaque plage de couleur, pour que la perte pèse les paires « même matière, autre couleur »."""
     pieces, n = np.zeros(carte.shape, np.int32), 0
     for m in np.unique(carte[carte > 0]):
         c, k = ndimage.label(carte == m)
@@ -76,13 +77,12 @@ def teinter(vues, carte, rng):
         cible[k] = np.minimum(c / (c @ LUMINANCE) * clarte / max(moyenne, 0.02), 12.0)
     gain, sortie = cible[pieces], []
     for v in vues:
-        l = (LINEAIRE[v] @ LUMINANCE)[..., None]
-        x = l * gain
-        reflet = np.clip((l - 1.6 * lin[..., None]) / np.maximum(l, 1e-3), 0, 1)  # la part de lumière que la base n'explique pas
-        x = np.clip((1 - reflet) * x + reflet * l * np.maximum(gain @ LUMINANCE, 0)[..., None] ** 0.5, 0, 1)
+        l = LINEAIRE[v] @ LUMINANCE
+        reflet = np.maximum(l - 1.03 * lin, 0)[..., None]  # la base est l'albédo : ce qui la dépasse sous une lampe est du reflet. Il s'ajoute, blanc, sans prendre la teinte ni la clarté de la pièce
+        x = np.clip(np.minimum(l, 1.03 * lin)[..., None] * gain + reflet, 0, 1)
         y = np.round(255 * np.where(x <= 0.0031308, 12.92 * x, 1.055 * np.maximum(x, 1e-9) ** (1 / 2.4) - 0.055)).astype(np.uint8)
         sortie.append(np.where((pieces > 0)[..., None], y, v))
-    return sortie
+    return sortie, pieces
 
 
 class Melange(torch.utils.data.Dataset):
@@ -108,18 +108,23 @@ class Melange(torch.utils.data.Dataset):
                 carte, base = z["m"].astype(np.uint16), [p == dispo[0] for p in pris]
                 if rng.random() < self.teintes:  # la base sert de repère de clarté, même quand elle n'est pas lue
                     ref = np.asarray(Image.open(io.BytesIO(z[dispo[0]].tobytes())).convert("RGB"))
-                    vues = teinter([ref, *vues], carte, rng)[1:]
-            classes, objet = [0, *(1000 + j for j in range(1, int(carte.max()) + 1))], True
+                    vues, plages = teinter([ref, *vues], carte, rng)
+                    vues, carte = vues[1:], carte.astype(np.int32) * 256 + plages % 255 + (plages > 0)
+            teintee = int(carte.max()) >= 256
+            classes, objet = [0, *(1000 + j for j in range(1, int(carte.max()) // (256 if teintee else 1) + 1))], True
         else:
             d = Path(x["dossier"])
             vues, base = [np.asarray(Image.open(d / "photos" / f"{x['id']}.jpg").convert("RGB"))], [False]
+            teintee = False
             carte, classes, objet = np.asarray(Image.open(d / "morceaux" / f"{x['id']}.png")), [VOISINES.get(c, c) for c in x["classes"]], source == "dumas"
         g = int(rng.integers(2**62))  # la même transformation pour toutes les images : même cadre, mêmes zones recolorées
         lues = [varier(v, carte, self.cote, np.random.default_rng(g), objet=objet) for v in vues]
-        e = jetons(lues[0][1], self.pas)
+        matiere = lues[0][1] // 256 if teintee else lues[0][1]
+        e = jetons(matiere, self.pas)
+        plage = jetons(lues[0][1] % 256, self.pas) if teintee else np.zeros_like(e)
         ou = echantillon(e, rng, self.n)
         toiles = np.stack([t for t, _ in lues])
-        return torch.from_numpy(toiles).permute(0, 3, 1, 2), torch.tensor(base), torch.from_numpy(ou), torch.from_numpy(e[ou].astype(np.int64)), torch.as_tensor(np.asarray(classes)[e[ou]])
+        return torch.from_numpy(toiles).permute(0, 3, 1, 2), torch.tensor(base), torch.from_numpy(ou), torch.from_numpy(e[ou].astype(np.int64)), torch.as_tensor(np.asarray(classes)[e[ou]]), torch.from_numpy(plage[ou].astype(np.int64))
 
 
 def ordre_de(a, rng):
@@ -198,14 +203,14 @@ def apprendre(a):
         for g in opt.param_groups:
             g["lr"] = a.taux * g["facteur"] * min(etape / chauffe, 0.5 * (1 + math.cos(math.pi * max(0, etape - chauffe) / max(1, a.pas - chauffe))))
         pertes, debut = [], 0
-        for toiles, base, ou, e, c in lot:
+        for toiles, base, ou, e, c, plage in lot:
             k = len(toiles)
             ou, e, c = ou.to(a.dev), e.to(a.dev), c.to(a.dev)
             lieu = torch.stack([ou // colonnes, ou % colonnes], 1)
             simulee = bool(len(c) and c.max() >= 1000)
             if len(ou) > 1 and paires_voulues(e, c, lieu, 0 if simulee else a.pres).any():
                 lus = [x[debut:debut + k].flatten(2)[:, :, ou].transpose(1, 2) for x in cartes]
-                p = perte_image(tete(lus, base.to(a.dev)), e, c, tete.biais, lieu, 0 if simulee else a.pres, a.entre_pieces if simulee else 0.0)
+                p = perte_image(tete(lus, base.to(a.dev)), e, c, tete.biais, lieu, 0 if simulee else a.pres, a.entre_pieces if simulee else 0.0, plage.to(a.dev) if bool(plage.any()) else None)
                 pertes.append(p)
                 cumul.setdefault("simulee" if simulee else "photo", []).append(p.detach())
             debut += k
@@ -257,6 +262,8 @@ def choisir_images(photo, lesquelles):
         f = base
     elif lesquelles == "tout":
         f = base + lampes
+    elif lesquelles.startswith("base+"):  # `base+4` : la base et les quatre premières lampes, autant d'images qu'à l'apprentissage
+        f = base + lampes[: int(lesquelles[5:])]
     else:
         a, _, b = lesquelles.partition("-")
         f = lampes[int(a):int(b or a) + 1]
@@ -324,7 +331,7 @@ def principal(argv=None):
         c.add_argument("photos", type=Path)
         c.add_argument("sortie", type=Path)
         c.add_argument("--tete", type=Path, required=True)
-        c.add_argument("--lampes", default="tout" if nom == "decrire" else "0-5")
+        c.add_argument("--lampes", default="base+4" if nom == "decrire" else "0-5")
         c.add_argument("--cote", type=int, default=1024)
         c.add_argument("--objets")
         c.add_argument("--decalages", type=int, default=2, choices=(1, 2, 4), help="lectures décalées d'un demi-jeton que l'on moyenne")
