@@ -3,7 +3,7 @@
     python -m labo.reel.pile <empiler.json> <sortie> --essais "P1+s1" ["P1+N+s1+s2" ...] --tetes s1=<dossier> s2=<dossier> [--objets moka_pot,dev2]
     python -m labo.reel.pile <empiler.json> <sortie> --essais "P1+s1" --tetes s1=<dossier> --objets sneakers --preuve_finale
 
-Le premier réseau de l'essai donne les régions. S = somme(poids x log-cote) - zéro, partition au décalage 0. `sneakers` demande `--preuve_finale` : une seule fois, à la fin.
+Le premier réseau de l'essai donne les régions. S = somme(poids x log-cote) - zéro, partition au décalage 0, ou à chaque `--decalages` (dossier `<essai>@<décalage>`). `sneakers` demande `--preuve_finale` : une seule fois, à la fin.
 """
 
 import argparse
@@ -26,9 +26,11 @@ def un_objet(tache):
     from labo.surface import BORNE, PURE, ecrire, vue
 
     torch.set_num_threads(3)
-    objet, essai, r, tetes, d, pure, lectures, refs, note = tache
-    if (d / "note.txt").exists():
-        return essai, objet, *(float(x) for x in (d / "note.txt").read_text().split())
+    objet, essai, r, tetes, sortie, pure, lectures, refs, note, decalages = tache
+    dossiers = {x: sortie / (f"{essai}@{x:g}" if x else essai) / objet for x in decalages}
+    lue = lambda d: tuple(float(x) for x in (d / "note.txt").read_text().split())
+    if all((d / "note.txt").exists() for d in dossiers.values()):
+        return [(essai, x, objet, *lue(d)) for x, d in dossiers.items()]
     noms = essai.split("+")
     assert noms[0] not in tetes, "le premier membre doit être un réseau"
     dossier = lambda n: lectures / n if lectures else lecture_de(objet, n)
@@ -46,12 +48,17 @@ def un_objet(tache):
                 assert np.array_equal(ia, v["ia"]), (n, c)
                 s = s + r["poids"][n] * x.float()
         V.append({**v, "S": s.clamp(-BORNE, BORNE)})
-    (d / "3d").mkdir(parents=True, exist_ok=True)
-    ecrire(V, cas, objet, d / "3d", 0.0, PURE if pure is None else pure)
-    if not note:  # notée à part, avec ses variantes, par `labo.reel.noter`
-        return essai, objet, float("nan"), float("nan")
-    (d / "note.txt").write_text("{} {}".format(*noter(objet, d)))
-    return essai, objet, *(float(x) for x in (d / "note.txt").read_text().split())
+    L = []
+    for x, d in dossiers.items():
+        if not (d / "note.txt").exists():
+            (d / "3d").mkdir(parents=True, exist_ok=True)
+            ecrire(V, cas, objet, d / "3d", x, PURE if pure is None else pure)
+            if not note:  # notée à part, avec ses variantes, par `labo.reel.noter`
+                L.append((essai, x, objet, float("nan"), float("nan")))
+                continue
+            (d / "note.txt").write_text("{} {}".format(*noter(objet, d)))
+        L.append((essai, x, objet, *lue(d)))
+    return L
 
 
 def principal():
@@ -62,6 +69,7 @@ def principal():
     p.add_argument("--tetes", nargs="*", default=[])
     p.add_argument("--objets", default=",".join(OBJETS))
     p.add_argument("--pure", type=float)
+    p.add_argument("--decalages", default="0", help="une carte par niveau de décision : la fusion continue tant que la cote moyenne plus le décalage est positive")
     p.add_argument("--fils", type=int, default=5)
     p.add_argument("--lectures", type=Path, help="`<dossier>/<réseau>` au lieu des lectures de développement")
     p.add_argument("--refs", type=Path)
@@ -71,13 +79,16 @@ def principal():
     objets = [o for x in a.objets.split(",") for o in (DEV2 if x == "dev2" else (x,))]
     assert set(objets) <= {*OBJETS, *DEV2} or a.preuve_finale and objets == ["sneakers"], "sneakers : une seule fois, avec --preuve_finale"
     R, tetes = json.loads(a.reglages.read_text(encoding="utf-8")), dict(x.split("=", 1) for x in a.tetes)
-    taches = [(o, e, R[e], tetes, a.sortie / e / o, a.pure, a.lectures, a.refs, not a.sans_note and o != "sneakers") for e in a.essais for o in objets]
+    decalages = [float(x) for x in a.decalages.split(",")]
+    taches = [(o, e, R[e], tetes, a.sortie, a.pure, a.lectures, a.refs, not a.sans_note and o != "sneakers", decalages) for e in a.essais for o in objets]
     with ProcessPoolExecutor(min(a.fils, len(taches))) as ex:
-        T = {(e, o): (s, k) for e, o, s, k in ex.map(un_objet, taches)}
-    (a.sortie / "notes.json").write_text(json.dumps([[*c, *v] for c, v in T.items()], indent=1), encoding="utf-8")
-    print(f"{'essai':28s}" + "".join(f"{o[:11]:>13s}" for o in objets))
+        T = {(e, x, o): (s, k) for L in ex.map(un_objet, taches) for e, x, o, s, k in L}
+    (a.sortie / f"notes_{a.decalages}.json").write_text(json.dumps([[*c, *v] for c, v in T.items()], indent=1), encoding="utf-8")
+    print(f"{'essai':28s}" + "".join(f"{o[:11]:>13s}" for o in objets) + "   sans minotaur")
     for e in a.essais:
-        print(f"{e:28s}" + "".join(f"{T[e, o][0]:8.3f} ({T[e, o][1]:>2.0f})" for o in objets), flush=True)
+        for x in decalages:
+            m = np.mean([T[e, x, o][0] for o in objets if o != "minotaur"])
+            print(f"{e + f'@{x:g}':28s}" + "".join(f"{T[e, x, o][0]:8.3f} ({T[e, x, o][1]:>2.0f})" for o in objets) + f"   {m:.3f}", flush=True)
 
 
 if __name__ == "__main__":

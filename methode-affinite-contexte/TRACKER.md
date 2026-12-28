@@ -3124,6 +3124,10 @@ Critique d'un Opus reçue le 2026-12-28 à 03:30 UTC, vérifiée dans le code et
 
   Toutes passent 0,89 sur `minotaur`. `d02_theiere`, tout ou rien, vaut 0 pour les réseaux propres et 1 pour P2, soit 0,083 d'écart sur `dev2` à lui seul.
 
+- **Une matière sur des pièces séparées** (risque signalé par la critique, mesuré à 05:05 UTC sur dix-sept objets, M1 et les cinq têtes) : la log-cote entre deux points d'une même matière vaut +3,6 dans une pièce et **+1,0 entre deux pièces qui ne se touchent pas**. Elle passe sous zéro pour 24 % des matières. Réseau (+2,6 et +0,9) et têtes (+3,5 et +1,6) ont le même défaut.
+  Le zéro était réglé sur un mélange de paires faciles et difficiles, alors que la partition ne se joue qu'entre pièces.
+- **Règle du niveau de décision, écrite à 05:10 UTC avant lecture** : cartes 3D aux décalages 0, 0,25, 0,5, 0,75 et 1 pour t13, M1 et P2 avec les cinq têtes, sur les dix-sept objets. Le décalage gardé a la meilleure moyenne d'ARI des seize objets sans `minotaur`, les trois réseaux réunis. À moins de 0,005, le plus proche de 0. Il vaut ensuite pour G1 et pour la chaîne finale, quelle qu'elle soit. Il remplace le décalage 0 du protocole. `minotaur` se lit ensuite : si la carte y tombe sous 0,40 pour deux réseaux sur trois, on garde 0.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible
