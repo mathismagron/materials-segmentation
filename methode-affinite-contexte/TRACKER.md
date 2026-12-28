@@ -3042,6 +3042,18 @@ Essai conçu par Mathis sur `claude/cool-sagan-9xgnl6`, où il porte le numéro 
 - **Suite** : f corrige les tissus, d gagne presque partout ailleurs, aucune ne tient seule les trois conditions. Recette **g** : 40 % DMS, 40 % DuMaS, 20 % scènes en tissus mesurés, `--pres 6`, cinq passes au lieu de trois (la perte de validation descendait encore), deux graines.
 - **Règle, écrite le 2026-12-28 à 01:00 UTC avant lecture** : une recette se juge par la **moyenne de ses deux graines**, à poids égaux, jamais par sa meilleure graine. g est retenue si, avec P2, cette moyenne descend la perte hors objet à 0,177 au plus, garde marbre et patine à -0,5 au plus et les cinq couples de tissus à +1,0 au plus. Si elle échoue, la chaîne prend la moyenne de f1, f2 et d1.
 - **Lecture de la recette g, 2026-12-28 à 01:58 UTC : écartée.** Moyenne des deux graines avec P2 : perte 0,1767 (tenu), cinq couples de tissus +0,3 (tenu, la meilleure de toutes), mais marbre et patine **-0,2** (manqué). Selon la règle, la chaîne prend la moyenne de f1, f2 et d1.
+- **La chaîne visuelle fixée, `h`** (moyenne à poids égaux de f1, f2 et d1), lecture du 2026-12-28 à 02:23 UTC (`~/s/chaine_1`), perte hors objet, log-cote entre marbre et patine, puis cartes 3D :
+
+  | | perte | marbre et patine | `moka_pot` | `minotaur` | `buddha` | `Shoe` | `Moulage` |
+  |---|---|---|---|---|---|---|---|
+  | P2 seul | 0,220 | +1,4 | 0,970 | 0,143 | 0,982 | 0,665 | 0,372 |
+  | **P2 et h** | **0,176** | **-0,7** | 0,981 | **0,940** | 0,982 | 0,790 | 0,574 |
+  | N et h | 0,180 | -1,4 | 0,829 | 0,917 | 0,973 | 0,799 | 0,477 |
+  | P1 et h | 0,188 | -0,8 | 0,980 | 0,936 | 0,983 | **0,837** | 0,568 |
+  | t13 et h | 0,221 | -1,0 | 0,848 | 0,892 | 0,976 | 0,739 | 0,605 |
+
+  Le même avis fait passer les quatre réseaux de 0,12 à 0,14 à 0,89 ou plus sur `minotaur`. P2, N et h réunis descendent à 0,168, soit 4,5 % de mieux que P2 et h, sous les 5 % exigés : pas retenu.
+- **Vu en grand** (`minotaur`, trois poses) : le socle de marbre se détache de la patine, deux fausses régions du front disparaissent, les cornes et les oreilles en bronze nu restent justes.
 - **Ce que DuMaS apprend de trop, supposé** : ses matières sont des motifs qui mêlent souvent deux aspects (taches, camouflage, oxydation). Une patine sur un marbre ressemble à un tel motif. Plus il y a de DuMaS, plus la tête réunit les deux (-1,1 pour f1, -0,2 pour g, +0,1 pour d1).
 
 ## Pièges relevés
