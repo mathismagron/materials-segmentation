@@ -3303,7 +3303,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
 - **Question** : un réseau qui reçoit l'avis visuel à côté de ses mesures, et voit tout l'objet, sait-il mieux quand le croire qu'une somme à poids fixes ?
 - **Principe** : les 32 nombres de la tête entrent par cellule, par la porte du relief de face (E101), qui part de zéro. La tête apprend sur une moitié des tissus mesurés, le réseau sur l'autre, sinon il lui ferait trop confiance (`labo.yeux`, lois `v3+tissus/A` et `/B`). Une scène sur quatre se lit sans l'avis.
-- **Critère, écrit le 2026-12-28 à 23:15 UTC avant tout entraînement** : la tête L1 (tissus de la moitié A seulement) lit les scènes sB1 et mB1 (moitié B), et M1 réapprend dessus avec son avis. Le réseau obtenu s'ajoute à la chaîne t13, M1 et tête. Gardé si la perte hors objet de `labo.reel.moyenner` baisse d'au moins 3 %, sans perdre sur `sneakers` ni `minotaur`.
+- **Critère, écrit le 2026-12-28 à 23:07 UTC avant tout entraînement** : la tête L1 (tissus de la moitié A seulement) lit les scènes sB1 et mB1 (moitié B), et M1 réapprend dessus avec son avis. Le réseau obtenu s'ajoute à la chaîne t13, M1 et tête. Gardé si la perte hors objet de `labo.reel.moyenner` baisse d'au moins 3 %, sans perdre sur `sneakers` ni `minotaur`.
 
 ### E116. Réunir les avis par une règle asymétrique
 
@@ -3450,7 +3450,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 ### E131. Un modèle visuel plus grand comme second avis
 
 - **Question** : deux graines de la même tête se trompent aux mêmes endroits, car elles lisent le même DINOv3 (ViT-L). Une tête posée sur le modèle plus grand (ViT-H+, 840 millions de poids) apporte-t-elle un avis plus indépendant ?
-- **Critère, écrit le 2026-12-28 à 23:15 UTC avant tout entraînement**, mêmes scènes et mêmes options que L4 : la moyenne L4 et H1 fait au moins 2 % de perte hors objet de moins que la moyenne L4 et L5 (deux graines du même modèle).
+- **Critère, écrit le 2026-12-28 à 23:07 UTC avant tout entraînement**, mêmes scènes et mêmes options que L4 : la moyenne L4 et H1 fait au moins 2 % de perte hors objet de moins que la moyenne L4 et L5 (deux graines du même modèle).
 
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
