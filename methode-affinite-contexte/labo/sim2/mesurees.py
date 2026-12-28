@@ -39,7 +39,9 @@ from labo.sim2 import matieres as M
 URL = "https://cg.cs.uni-bonn.de/btf/UBO2014/{c}/{c}{n:02d}_resampled_W400xH400_L151xV151.btf"
 FAMILLE = {"fabric": "tissu", "felt": "tissu", "carpet": "tissu", "leather": "cuir", "stone": "pierre", "wood": "bois", "wallpaper": "papier"}
 SEULES = ("cuir", "pierre", "bois")  # une seule matière mesurée de la classe par scène
-FORCEES = ("tissus", "tissus_simules")
+FORCEES = ("tissus", "tissus_simules", "souples")
+# Loi « souples » (E113) : de vrais tissus mesurés à côté de mousses, caoutchoucs, plastiques et cuirs, le plus souvent de la même couleur claire. Sur des formes quelconques, jamais des chaussures
+SOUPLES = {"mousse": 1.3, "plastique_satine": 1.1, "plastique_brillant": 0.7, "plastique_mat": 0.9, "caoutchouc": 1.2, "cuir_lisse": 0.5, "cuir_graine": 0.5, "daim": 0.9, "laque": 0.3, "tissu_duveteux": 0.3}
 EPS = 1e-5
 ECHANTILLONS, ECHANTILLONS_AXF = 4, 9  # points tirés par pixel. Un tissu AxF a cinq points de texture par pixel : il en faut plus pour que la trame ne devienne pas du grain
 PAQUET = 200_000                      # points évalués à la fois
@@ -345,11 +347,38 @@ def neuve(nom, table):
             "sheen_r": 0.4, "vernis": 0.0, "vernis_r": 0.06, "aniso": 0.0, "fond": 0.0, "sss_mm": 0.0, "A": None, "finitions": 0}
 
 
-def substituer(graine, plus, mats, mat, table, controle, pas):
-    """(matières, matière de chaque face). `plus` : « mesurees », « tissus » ou « tissus_simules »."""
+def souples(graine, mat, piece, dispo, table, pas):
+    """2 à 9 matières souples, de 30 à 70 % de tissus mesurés, posées sur les pièces : les plus grandes portent d'abord toutes les matières, puis une même matière revient sur plusieurs pièces."""
+    alea = random.Random(f"souples {graine}")
+    pieces, faces = np.unique(piece, return_counts=True)
+    K = alea.choices(range(2, 10), [3, 4, 4, 3, 2, 1.5, 1, 0.5])[0]
+    if len(pieces) < 3:
+        K = min(K, max(2, len(np.unique(mat))))
+    noms = sans_jumeaux(alea, dispo["tissu"], max(1, round(K * alea.uniform(0.3, 0.7))), table)
+    autres, regle = [], lambda a, b: M.distinctes(a, b, pas, couleur_nette=False)
+    for _ in range(80 * K):
+        if len(autres) >= K - len(noms):
+            break
+        x = M.substance(alea, alea.choices(list(SOUPLES), list(SOUPLES.values()))[0], pas)
+        if all(regle(x, y) for y in autres):
+            autres.append(x)
+    mats = [neuve(n, table) for n in noms] + autres
+    alea.shuffle(mats)
+    if len(pieces) < 3:  # une forme d'un seul tenant garde son découpage en zones
+        return mats, mat % len(mats)
+    de = np.zeros(int(pieces.max()) + 1, int)
+    for r, p in enumerate(pieces[np.argsort(-faces)]):
+        de[p] = r if r < len(mats) and alea.random() < 0.85 else alea.randrange(len(mats))
+    return mats, de[piece]
+
+
+def substituer(graine, plus, mats, mat, table, controle, pas, piece=None):
+    """(matières, matière de chaque face). `plus` : « mesurees », « tissus », « tissus_simules » ou « souples »."""
     alea = random.Random(f"mesurees {graine}")
     mats, mat, dispo = list(mats), mat.copy(), disponibles(table, controle)
-    if plus in FORCEES:  # les tissus simulés sont tirés dans les deux cas : les deux lots ont le même découpage
+    if plus == "souples":
+        mats, mat = souples(graine, mat, piece, dispo, table, pas)
+    elif plus in FORCEES:  # les tissus simulés sont tirés dans les deux cas : les deux lots ont le même découpage
         simules = []
         for _ in range(60 * len(mats)):
             if len(simules) == min(len(mats), len(dispo.get("tissu", ()))):
@@ -386,6 +415,20 @@ def couleur_commune(graine):
     return np.minimum(0.92, alea.uniform(0.5, 0.8) * c / c.mean())
 
 
+def couleurs_souples(graine, K):
+    """Couleur de chaque matière [K, 3], et couleurs de rechange [K, 3] pour une pièce sur quatre d'une matière simulée. Six scènes sur dix : le même blanc cassé partout, à peine différent d'une matière à l'autre."""
+    alea = random.Random(f"couleurs souples {graine}")
+    vive = lambda: np.array(colorsys.hsv_to_rgb(alea.random(), alea.uniform(0.05, 0.9), alea.uniform(0.08, 0.85)))
+    if alea.random() < 0.6:
+        c = couleur_commune(graine)
+        une = np.stack([np.clip(c * math.exp(alea.gauss(0, 0.07)) * np.exp([alea.gauss(0, 0.02) for _ in range(3)]), 0.02, 0.92) for _ in range(K)])
+    else:  # deux à quatre couleurs pour toutes les matières : deux matières différentes partagent souvent la leur
+        palette = [couleur_commune(graine), *(vive() for _ in range(alea.randint(1, 3)))]
+        une = np.stack([np.clip(alea.choice(palette), 0.02, 0.92) for _ in range(K)])
+    autre = np.stack([np.clip(vive(), 0.02, 0.92) if alea.random() < 0.35 else une[k] for k in range(K)])
+    return une, autre
+
+
 def finir(graine, m, mats, geo, descriptions, palette, table, commune=None):
     """Après les réflectances aux coins : recoloration, mat parfait, et orientation et taille des motifs par pièce, portées par les UV (mm vrais de la matière)."""
     alea, h = random.Random(f"recoloration {graine}"), np.random.default_rng([991, graine])
@@ -399,7 +442,7 @@ def finir(graine, m, mats, geo, descriptions, palette, table, commune=None):
         moyenne = np.array(table[x["mesuree"]]["albedo"])
         sienne = np.array(table[x["mesuree"]].get("couleur", moyenne))  # la couleur d'un tissu AxF est à part : sa texture n'est qu'un contraste autour de 1
         garde = alea.random() < 0.5
-        voulue = commune if commune is not None else sienne if garde or not faces.any() else np.asarray(palette[np.bincount(m.teinte[faces]).argmax()])
+        voulue = commune[0][k] if isinstance(commune, tuple) else commune if commune is not None else sienne if garde or not faces.any() else np.asarray(palette[np.bincount(m.teinte[faces]).argmax()])
         gain = voulue / np.maximum(moyenne, 1e-3)
         rho0 = np.clip(voulue, 0.05, 0.8)
         descriptions[k] |= {"mesuree": x["mesuree"], "gain": gain.tolist(), "rho0": rho0.tolist()}
@@ -412,7 +455,15 @@ def finir(graine, m, mats, geo, descriptions, palette, table, commune=None):
         U = uv[faces]
         uv[faces] = np.stack([c * U[..., 0] - s * U[..., 1], s * U[..., 0] + c * U[..., 1]], -1) / zoom[p][:, None, None] + decalage[p][:, None]
     m.uv = uv.reshape(-1, 2)
-    if commune is not None:  # la même couleur partout, sans décoloration ni creux
+    if isinstance(commune, tuple):  # loi « souples » : une couleur par matière, et parfois une autre sur quelques pièces d'une matière simulée
+        une, autre = commune
+        rechange = random.Random(f"rechange {graine}")
+        piece_autre = np.array([rechange.random() < 0.25 for _ in range(n)])
+        for k, x in enumerate(mats):
+            if "mesuree" not in x:
+                faces = m.mat == k
+                geo["rho"][np.repeat(faces, 3)] = np.repeat(np.where(piece_autre[m.piece[faces]][:, None], autre[k], une[k]), 3, 0)
+    elif commune is not None:  # la même couleur partout, sans décoloration ni creux
         geo["rho"][:] = commune
 
 

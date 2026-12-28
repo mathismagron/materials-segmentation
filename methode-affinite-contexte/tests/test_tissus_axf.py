@@ -4,6 +4,7 @@ import math
 import random
 
 import numpy as np
+import pytest
 import torch
 
 from labo.sim2 import mesurees as B
@@ -85,3 +86,23 @@ def test_cadre_sans_bord_et_plaque_aplanie():
     assert a >= 48 and b == 480 and (l, r) == (0, 480) and hetero < A.HETEROGENE
     n = A.aplanir(c["n"], 0.07).astype(np.float32)
     assert abs(n[..., 0].mean()) < 0.01 < c["n"][..., 0].mean() and n[..., 0].std() > 0.07
+
+
+def test_loi_souples():
+    from labo.sim2 import matieres as M
+    from labo.sim2.banque import RACINE
+
+    if not (RACINE / "banque/fiches.json").exists():
+        pytest.skip("banque de textures absente")
+
+    table = {f"axf{i:04d}": {"famille": "tissu", "controle": False, "albedo": [1, 1, 1], "couleur": [0.4, 0.3, 0.2]} for i in range(40)}
+    piece = np.repeat(np.arange(12), 50)
+    vus = []
+    for g in range(12):
+        mats, mat = B.substituer(g, "souples", [None] * 3, np.zeros(600, int), table, False, 0.4, piece)
+        assert len(mats) == mat.max() + 1 >= 2 and all(len(np.unique(mat[piece == p])) == 1 for p in range(12))
+        assert any("mesuree" in x for x in mats) and not M.verifier_scene(mats, 0.4, lambda a, b, p: M.distinctes(a, b, p, couleur_nette=True))
+        une, autre = B.couleurs_souples(g, len(mats))
+        assert une.shape == autre.shape == (len(mats), 3) and une.min() >= 0.02 and une.max() <= 0.92
+        vus.append(any("mesuree" not in x for x in mats))
+    assert np.mean(vus) > 0.6

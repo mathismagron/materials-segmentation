@@ -603,7 +603,7 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
         from labo.sim2 import mesurees as B
 
         assert base == "v3" and plus in ("mesurees", *B.FORCEES), loi
-    forcee = plus in ("tissus", "tissus_simules")
+    forcee = plus in ("tissus", "tissus_simules", "souples")
     assert base in ("v1", "v2", "v3", "sombre") and set(sans) <= {"etats", "metaux", "lueur", "proches"}, loi
     familles = {"v2": FAMILLES_V2, "v3": FAMILLES_V3}.get(base, FAMILLES)
     proches = base == "v3" and "proches" not in sans
@@ -740,8 +740,8 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
     mats = [mats[k] for k in presents]
     if plus:
         table = B.fiches(res.racine / "btf")
-        mats, m.mat = B.substituer(graine, plus, mats, m.mat, B.moitie(table, moitie), res.controle, pas)
-    commune = B.couleur_commune(graine) if forcee else None
+        mats, m.mat = B.substituer(graine, plus, mats, m.mat, B.moitie(table, moitie), res.controle, pas, m.piece)
+    commune = B.couleurs_souples(graine, len(mats)) if plus == "souples" else B.couleur_commune(graine) if forcee else None
     if base != "v1":  # tiré à part, pour ne rien déplacer d'autre
         from labo.sim2 import etats as E
 
@@ -757,7 +757,7 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
 
     # Couleurs, sans lien avec la matière sauf une fois sur quatre
     if forcee:  # une seule couleur, et les mêmes tirages ensuite pour les tissus mesurés et simulés
-        mode, palette = "unique", [commune]
+        mode, palette = "unique", [commune[0].mean(0) if plus == "souples" else commune]
         m.teinte = np.zeros(len(m.f), int)
         alea, h = random.Random(f"forcee {graine}"), np.random.default_rng([2099, graine])
     elif base == "sombre":  # `sombre.py` a déjà posé les teintes
