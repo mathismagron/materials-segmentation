@@ -3148,6 +3148,17 @@ Critique d'un Opus reçue le 2026-12-28 à 03:30 UTC, vérifiée dans le code et
 
   La règle garde **0,25**. Le gain vient surtout d'objets tout ou rien (`d02_theiere`), et la courbe est plate entre 0,25 et 0,5 : le niveau est moins critique qu'avant les têtes.
 
+- **Lecture de G1, 2026-12-28 à 06:56 UTC** (18 500 pas, 4 802 scènes : 1 998 en tissus mesurés, 2 804 générales). Seul, carte 3D au décalage 0,5 : `moka_pot` 0,915, `minotaur` 0,156, `buddha` 0,978. Meilleure lecture par vue de `moka_pot` à ce jour (0,82). Perte hors objet (`~/s/propres_1.json`) :
+
+  | Avec les cinq têtes | t13 | M1 | G1 | **t13 et M1** | t13 et G1 | M1 et G1 | les trois | P2, témoin |
+  |---|---|---|---|---|---|---|---|---|
+  | perte | 0,220 | 0,217 | 0,221 | **0,204** | 0,206 | 0,216 | 0,205 | 0,175 |
+
+  Mille scènes générales de plus n'ont donc rien changé : G1 vaut M1.
+- **Chaîne principale, désignée par la règle : t13 et M1 avec les cinq têtes** (6 % sous le meilleur réseau seul). S = 0,35 x t13 + 0,46 x M1 + 0,59 x têtes - 0,49, décalage 0,25. Réglages exacts dans `resultats/e109_reglages.json`, commande dans `labo/reel/final_e109.sh`.
+- **Inscrit avant la preuve, à 07:03 UTC.** Empreintes SHA-256 (début) : t13 `4fc825fab599`, M1 `b80bf9503730`, P2 `14729e2d79d2`, têtes f1 `f505d43df5b1`, f2 `e2ba862e5d37`, d1 `c94af3a138fa`, g1 `468c00dccb17`, g2 `e01835a537ab`, réglages `9fe117bffaef`. Répétition complète sur `moka_pot` par le même script : 0,974 pour la chaîne, 0,910 sans les têtes, 0,980 pour P2 et les têtes, 0,896 pour t13 seul.
+  Commande : `OBJET=sneakers bash final.sh propres_1.json "t13 M1 P2" "t13+M1+toutes" "t13+M1" "P2+toutes"`.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible
