@@ -3261,7 +3261,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
 - **Ajout du 2026-12-28 à 11:50 UTC, avant tout entraînement : de vraies photos de tissus sous une lampe.** RoboCloth (arXiv 2610.21090, CC BY 4.0) photographie 500 tissus à plat, chacun environ 580 fois, caméra et lampe sur deux bras de robot. `labo.robocloth` prend 14 photos par tissu (174 Mo lus au lieu de 3 à 8 Go), les redresse, et en fait des montages : une silhouette quelconque, 2 à 7 tissus sur 3 à 14 pièces, la même lampe pour toutes, souvent ramenés au même blanc cassé.
   Vu en grand sur six montages : dans l'image de base, deux tissus blancs voisins ne se distinguent presque pas. Sous une lampe, chaque trame ressort. Les 100 tissus de contrôle des auteurs ne servent qu'au contrôle.
-  Bras de l'essai : L1, scènes simulées et photos ordinaires. L2, les mêmes et ces montages. Même durée, même critère.
+  Bras de l'essai, corrigés le 2026-12-28 à 18:45 UTC pour gagner du temps : L1 apprend déjà sur les deux, 1 589 lectures simulées et 4 000 montages (`sA1 rc1`), 5 000 pas. Le bras sans montage n'est pas lancé : on ne saura pas ce que les montages apportent seuls.
 
 ### E115. L'avis visuel lu par le réseau
 
@@ -3301,6 +3301,14 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Conséquence** : aucun seuil ne corrige les deux à la fois. C'est pourquoi E116 et E118 échouent.
 - **Essai** (`--teintes`, `labo.tete_lampes.teinter`) : pendant l'apprentissage, chaque pièce d'une scène reçoit une teinte et une clarté au hasard, sans lien avec sa matière, et une fois sur deux un décor coupe les pièces. La trame et l'ombrage restent. Deux matières partagent souvent leur teinte. Vu en grand avant de lancer. Aucun objet annoté n'est imité.
 - **Critère, écrit le 2026-12-28 à 19:28 UTC avant tout entraînement**, face à la même tête sans recoloration (L1), même durée, mêmes données : perte hors objet plus basse d'au moins 3 % avec t13 et M1, `plate` moins découpée, et aire des couples clairs de `sneakers` pas plus basse de plus de 0,01.
+
+### E121. Le niveau de coupe, lu aussi en dessous de zéro
+
+- **Constat d'une seconde relecture (Opus neuf, 2026-12-28 à 19:40 UTC)** : le niveau de décision n'a jamais été lu qu'entre 0 et 1 (E109, 0,25 retenu). Sur les nuages de points gardés, passer de 0 à -0,25 fait monter `sneakers` (zone de réglage) de 0,35 à 0,52, et à 0,58 vers -0,5, presque sans rien changer à la moyenne des autres objets. Le niveau idéal de chaque objet donnerait 0,93 en moyenne, contre 0,79 pour un niveau commun choisi hors de l'objet.
+- **Autres points relevés, vérifiés et suivis** : la recoloration d'E120 modifiait la force des reflets (corrigé, un reflet s'ajoute maintenant sans prendre la teinte), les plages de couleur d'une même matière n'étaient pas pesées comme des pièces (corrigé), la tête était lue avec sept images quand elle en apprend cinq au plus (corrigé).
+  Le 0,96 du classifieur jetable et le 0,34 de la chaîne ne se comparent pas directement : le bon plafond de la chaîne est celui de ses régions fines bien réunies, **0,78**. Et `Moulage` contredit en partie l'explication par la couleur : la cire et le linge n'ont pas la même teinte, et sont quand même réunis.
+- **Règle, écrite le 2026-12-28 à 19:47 UTC avant de lire les cartes officielles** : niveaux de -1 à 1, par pas de 0,25. On garde celui qui a la meilleure moyenne d'ARI sur les seize objets de réglage et la zone de réglage de `sneakers`, chacun comptant pareil, à condition que `moka_pot`, `minotaur` et `buddha` ne perdent pas plus de 0,03 face au niveau 0,25, et que `plate` ne soit pas détachée de plus de 0,02 en plus.
+  `sneakers` entre donc dans ce choix : la zone de contrôle dira s'il tient sur d'autres points du même objet, pas sur un autre. À dire partout où le résultat sera cité.
 
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
