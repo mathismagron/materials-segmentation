@@ -1,6 +1,7 @@
 """Photos OLAT d'OpenIllumination (CC BY 4.0, https://oppo-us-research.github.io/OpenIllumination/) vers le format `objet.json`, lu comme Bonn.
 
 python -m labo.reel.openillum telecharger <objets> [--vues A1,A2] [--lampes 0,1,2 | 48]
+python -m labo.reel.openillum gains obj_09_ball           # une fois : intensité de chaque lampe, sur un objet mat à toutes ses lampes
 python -m labo.reel.openillum rnbneus2 <objet>            # normales par stéréophotométrie calibrée, entrée de RNb-NeuS2
 python -m labo.reel.openillum convertir <objet> --maillage m.ply [--lampes 48]
 
@@ -10,7 +11,8 @@ Ce que les fichiers du jeu ne disent pas, et qui est corrigé ici (mesures du 20
 - les `transforms_*.json` ont perdu le point principal de chaque caméra (jusqu'à 1 800 px). Retrouvé par appariement entre vues, 1 px d'erreur médiane.
   Les 22 caméras sont les mêmes pour tous les objets, la table vaut pour tous.
 - `light_pos.npy` est dans le repère des appareils photo (DSLR), pas dans celui des caméras rapides des OLAT : rotation `Q`.
-Suppositions : lampes à 1 m du centre, toutes de même intensité, 1 unité du jeu = 1 m (banc d'environ 2 m de diamètre), papier blanc d'albédo 0,8.
+- les lampes n'ont pas la même intensité (écart type de 19 %) : `gains` la mesure, `brut/gains.npy` est ensuite appliqué partout.
+Suppositions : lampes à 1 m du centre, 1 unité du jeu = 1 m (banc d'environ 2 m de diamètre), papier blanc d'albédo 0,8.
 
 Les repères sont en millimètres. Caméras OpenCV, `R` de la caméra vers le monde, premier pixel centré en (0, 0).
 """
@@ -160,7 +162,9 @@ def lire_vue(dossier, vue, lampes, boite, q):
 
     with ThreadPoolExecutor(4) as ex:
         pile = np.stack(list(ex.map(une, lampes))).astype(np.float32)
-    return pile / (255 * BLANC)
+    f = dossier.parent / "gains.npy"
+    gains = np.load(f)[lampes] if f.exists() else np.ones(len(lampes))
+    return pile / (255 * BLANC * gains[:, None, None, None].astype(np.float32))
 
 
 def _exr(chemin, image):
@@ -221,6 +225,47 @@ def stereophotometrie(I, L, tours=4):
     cos = np.maximum(np.einsum("lpi,pi->lp", L, N), 0) * garde
     albedo = np.einsum("lp,lpc->pc", cos, I) / np.maximum((cos**2).sum(0), 1e-9)[:, None]
     return N.astype(np.float32), albedo.astype(np.float32)
+
+
+def calibrer_gains(objet, q=6):
+    """Intensité de chaque lampe, médiane 1 : rapport entre le mesuré et un Lambert ajusté par pixel, médian sur les vues.
+
+    À faire sur un objet mat qui n'est pas à segmenter. Une lampe jamais assez vue garde 1."""
+    d = brut(objet)
+    (d.parent / "gains.npy").unlink(missing_ok=True)
+    positions = np.load(d.parent / "light_pos.npy")
+    cams, monde = cameras(d), lampes_monde(positions)
+    vues = [v for v in VUES if v in cams and presentes(d, v)]
+    masques = {v: lire_masque(d, v) for v in vues}
+    centre, _ = centre_objet(cams, masques)
+    table = np.full((len(vues), len(positions)), np.nan)
+    for i, v in enumerate(vues):
+        K, R, C = cams[v]
+        y0, y1, x0, x1 = boite = cadre(masques[v], 24, q)
+        m = reduire(masques[v][y0:y1, x0:x1].astype(np.float32), q) > 0.99
+        lampes = presentes(d, v)
+        I = lire_vue(d, v, lampes, boite, q)[:, m]
+        y, x = np.nonzero(m)
+        rayons = np.stack([x, y, np.ones(len(x))], 1) @ np.linalg.inv(reduire_K(K, x0, y0, q)).T @ R.T
+        rayons /= np.linalg.norm(rayons, axis=1, keepdims=True)
+        P = C + rayons * (np.dot(centre - C, R[:, 2]) / (rayons @ R[:, 2]))[:, None]
+        vers = (monde[lampes][:, None] - P).astype(np.float32)
+        r = np.linalg.norm(vers, axis=2, keepdims=True)
+        J, L = I * (r / MM) ** 2, vers / r
+        N, albedo = stereophotometrie(J, L)
+        cos = np.einsum("lpi,pi->lp", L, N)
+        prevu, lu = cos * albedo.mean(1), J.mean(-1)
+        ok = (cos > 0.4) & (prevu > 0.03) & (lu > 0.01)
+        g = np.array([np.median(lu[j][ok[j]] / prevu[j][ok[j]]) if ok[j].sum() > 100 else np.nan for j in range(len(lampes))])
+        table[i, lampes] = g / np.nanmedian(g)
+        print(objet, v, int(np.isfinite(g).sum()), "lampes", flush=True)
+    vu = np.isfinite(table).sum(0) >= min(3, len(vues))
+    gains = np.ones(len(positions))
+    gains[vu] = np.nanmedian(table[:, vu], axis=0)
+    np.save(d.parent / "gains.npy", gains)
+    ecart = np.nanmedian(np.abs(table[:, vu] - gains[vu]))
+    print(f"{vu.sum()} lampes mesurées, écart type {gains[vu].std():.3f}, écart médian entre vues {ecart:.3f}")
+    return gains
 
 
 def centre_objet(cams, masques):
@@ -324,10 +369,13 @@ def principal(argv=None):
         if nom == "convertir":
             c.add_argument("--maillage", type=Path, required=True)
             c.add_argument("--lampes", default="48")
+    s.add_parser("gains").add_argument("objet")
     a = p.parse_args(argv)
     if a.commande == "telecharger":
         for objet in a.objets:
             telecharger(objet, a.vues, a.lampes)
+    elif a.commande == "gains":
+        calibrer_gains(a.objet)
     elif a.commande == "rnbneus2":
         print(preparer(a.objet, a.reduction))
     else:

@@ -57,10 +57,11 @@ def vue(lecture, raster, cas, avis=()):
     return {"S": (S + S.T) / 2, "P": d["P"].float()[i].numpy(), "N": d["N"].float()[i].numpy(), "F": cos**2, "n": n, "f": f, "ia": ia, "Pc": d["P"].float().numpy(), "Nc": d["N"].float().numpy()}
 
 
-def partager(V, decalage, points=3000, graine=0, tau=0.0):
-    """Points tirés sur la surface et leur matière. Un point vu par m poses compte m fois moins dans chacune.
+def nappe(V, cles=("S",), points=3000, graine=0, tau=0.0):
+    """Points tirés sur la surface, et pour chaque clé de `V` la log-cote entre ces points, réunie sur toutes les vues. Un point vu par m poses compte m fois moins dans chacune.
 
-    `tau` (E116) : 0, la moyenne des vues. Plus il est grand, plus la vue la plus sévère l'emporte : -log(moyenne de exp(-tau S)) / tau. Un reflet ou une trame ne se voient que sous quelques angles."""
+    `tau` (E116) : 0, la moyenne des vues. Plus il est grand, plus la vue la plus sévère l'emporte : -log(moyenne de exp(-tau S)) / tau. Un reflet ou une trame ne se voient que sous quelques angles.
+    Rend P, N, le pas moyen entre appuis, la liste (vue, appui) des points, et {clé: S}."""
     h, K = np.random.default_rng(graine), len(V)
     arbres = [cKDTree(v["P"]) for v in V]
     pas = [np.median(a.query(v["P"], k=2)[0][:, 1]) for a, v in zip(arbres, V)]
@@ -75,23 +76,32 @@ def partager(V, decalage, points=3000, graine=0, tau=0.0):
         w = (V[k]["F"] > 1.05 * RASANT**2) / np.maximum(m, 1)
         pool += [(k, i) for i in h.choice(len(w), min(points // K, int((w > 0).sum())), replace=False, p=w / w.sum())]
     L = len(pool)
-    num, den = torch.zeros(L, L), torch.zeros(L, L)
+    num, den = {c: torch.zeros(L, L) for c in cles}, torch.zeros(L, L)
     for j in range(K):
         idx = np.array([corr[k][j][i] for k, i in pool])
         vus = np.flatnonzero(idx >= 0)
         w = torch.as_tensor(V[j]["F"][idx[vus]], dtype=torch.float32)
         a, b = torch.as_tensor(vus), torch.as_tensor(idx[vus])
-        x = V[j]["S"][b[:, None], b]
-        num[a[:, None], a] += (torch.exp(-tau * x) if tau else x) * w[:, None] * w
+        for c in cles:
+            x = V[j][c][b[:, None], b]
+            num[c][a[:, None], a] += (torch.exp(-tau * x) if tau else x) * w[:, None] * w
         den[a[:, None], a] += w[:, None] * w
-    S = num / den.clamp_min(1e-9)
-    if tau:
-        S = torch.where(den > 0, -torch.log(S.clamp_min(1e-12)) / tau, 0.0)
-    S, _ = completer(S, den > 0)
-    S = (S + S.T) / 2
-    r, (g,) = deux_matrices(S, S, appuis_min(L, int(np.mean([v["n"] for v in V]))), [decalage])
+    sortie = {}
+    for c in cles:
+        S = num[c] / den.clamp_min(1e-9)
+        if tau:
+            S = torch.where(den > 0, -torch.log(S.clamp_min(1e-12)) / tau, 0.0)
+        S, _ = completer(S, den > 0)
+        sortie[c] = (S + S.T) / 2
     P, N = (np.array([V[k][c][i] for k, i in pool]) for c in ("P", "N"))
-    return P, N, g[r], np.mean(pas)
+    return P, N, np.mean(pas), pool, sortie
+
+
+def partager(V, decalage, points=3000, graine=0, tau=0.0):
+    """Points tirés sur la surface et leur matière."""
+    P, N, pas, pool, s = nappe(V, points=points, graine=graine, tau=tau)
+    r, (g,) = deux_matrices(s["S"], s["S"], appuis_min(len(pool), int(np.mean([v["n"] for v in V]))), [decalage])
+    return P, N, g[r], pas
 
 
 def etiqueter(v, sur, K, pas, pure=PURE):
@@ -109,9 +119,9 @@ def etiqueter(v, sur, K, pas, pure=PURE):
     return t.astype(np.uint8)
 
 
-def ecrire(V, cas, objet, sortie, decalage, pure=PURE, tau=0.0):
-    """La partition de la surface et une carte par pose, aux mêmes numéros. Rend le nombre de matières."""
-    P, N, e, pas = partager(V, decalage, tau=tau)
+def ecrire(V, cas, objet, sortie, decalage, pure=PURE, tau=0.0, partage=None):
+    """La partition de la surface et une carte par pose, aux mêmes numéros. Rend le nombre de matières. `partage` : (P, N, matière, pas) décidés ailleurs (`labo.regions`)."""
+    P, N, e, pas = partage or partager(V, decalage, tau=tau)
     K = int(e.max()) + 1
     arbre = cKDTree(np.c_[P, 3 * pas * N])
     for c, v in zip(cas, V):
