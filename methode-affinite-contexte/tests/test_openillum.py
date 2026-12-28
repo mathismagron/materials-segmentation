@@ -150,6 +150,20 @@ def test_controler(tmp_path, monkeypatch):
     assert O.controler("boule", tmp_path / "petite.ply")["iou_mediane"] < 0.7
 
 
+def test_exporter(tmp_path):
+    """Le petit morceau détaché disparaît et le nombre de faces est borné."""
+    import trimesh
+
+    pytest.importorskip("fast_simplification")
+    grosse = trimesh.creation.icosphere(subdivisions=4, radius=RAYON)
+    miette = trimesh.creation.icosphere(subdivisions=1, radius=2)
+    miette.apply_translation([200, 0, 0])
+    trimesh.util.concatenate([grosse, miette]).export(tmp_path / "m.obj")
+    O.exporter(tmp_path / "m.obj", tmp_path / "s.ply", faces=1000)
+    m = trimesh.load(tmp_path / "s.ply")
+    assert len(m.faces) <= 1000 and np.linalg.norm(m.vertices, axis=1).max() < RAYON * 1.01
+
+
 def test_gains_des_lampes(tmp_path, monkeypatch):
     """Une lampe deux fois plus forte se retrouve, et ses images sont ensuite ramenées aux autres."""
     monkeypatch.setenv("MATERIALS_SEG_DATA", str(tmp_path))

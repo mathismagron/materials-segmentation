@@ -495,19 +495,33 @@ def dessiner(objet, images, vues, chemin, choix=4, hauteur=420):
     sortie.save(chemin)
 
 
+def plus_grand_morceau(sommets, faces):
+    """Le morceau connexe qui a le plus de faces, et le nombre de morceaux."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+
+    aretes = np.concatenate([faces[:, :2], faces[:, 1:]])
+    graphe = coo_matrix((np.ones(len(aretes), np.int8), (aretes[:, 0], aretes[:, 1])), shape=(len(sommets),) * 2)
+    _, etiquette = connected_components(graphe, directed=False)
+    nombres = np.bincount(etiquette[faces[:, 0]])
+    faces = faces[etiquette[faces[:, 0]] == nombres.argmax()]
+    garde, faces = np.unique(faces, return_inverse=True)
+    return sommets[garde], faces.reshape(-1, 3), int((nombres > 0).sum())
+
+
 def exporter(maillage, sortie, faces=300_000):
     """PLY d'au plus `faces` faces, sans les morceaux détachés du plus grand."""
     import trimesh
 
     m = trimesh.load(maillage, force="mesh")
-    morceaux = m.split(only_watertight=False)
-    if len(morceaux) > 1:
-        m = max(morceaux, key=lambda x: len(x.faces))
-    if len(m.faces) > faces:
+    m.merge_vertices()
+    S, F, morceaux = plus_grand_morceau(np.asarray(m.vertices), np.asarray(m.faces))
+    m = trimesh.Trimesh(S, F, process=False)
+    if len(F) > faces:
         m = m.simplify_quadric_decimation(face_count=faces)
     Path(sortie).parent.mkdir(parents=True, exist_ok=True)
     trimesh.Trimesh(m.vertices, m.faces).export(sortie)
-    print(f"{sortie} : {len(m.vertices)} sommets, {len(m.faces)} faces, {len(morceaux)} morceaux au départ")
+    print(f"{sortie} : {len(m.vertices)} sommets, {len(m.faces)} faces (avant réduction {len(F)}), {morceaux} morceaux au départ", flush=True)
 
 
 def principal(argv=None):
