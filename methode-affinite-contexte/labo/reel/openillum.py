@@ -4,6 +4,8 @@ python -m labo.reel.openillum telecharger <objets> [--vues A1,A2] [--lampes 0,1,
 python -m labo.reel.openillum gains obj_09_ball           # une fois : intensité de chaque lampe, sur un objet mat à toutes ses lampes
 python -m labo.reel.openillum rnbneus2 <objet>            # normales par stéréophotométrie calibrée, entrée de RNb-NeuS2
 python -m labo.reel.openillum convertir <objet> --maillage m.ply [--lampes 48]
+python -m labo.reel.openillum exporter mesh.obj objet.ply   # au plus 300 000 faces
+python -m labo.reel.openillum controler <objet> --maillage objet.ply [--sphere] [--planche p.png]
 
 Tout est sous `MATERIALS_SEG_DATA/openillum/` : `brut/` (téléchargé), `rnb/`, et un dossier par objet converti, lu par `charger_scene("openillum", objet, "d8")`.
 
@@ -299,6 +301,17 @@ def _png16(chemin, rgb):
     Path(chemin).write_bytes(b"\x89PNG\r\n\x1a\n" + bloc(b"IHDR", entete) + bloc(b"IDAT", zlib.compress(lignes, 6)) + bloc(b"IEND", b""))
 
 
+def boites_communes(masques, q, marge):
+    """{vue: (y0, y1, x0, x1)} de même taille pour toutes les vues : RNb-NeuS2 n'en veut qu'une."""
+    boites = {v: cadre(m, marge, q) for v, m in masques.items()}
+    H = min(max(b[1] - b[0] for b in boites.values()), TAILLE[0] // q * q)
+    W = min(max(b[3] - b[2] for b in boites.values()), TAILLE[1] // q * q)
+    for v, (y0, _, x0, _) in boites.items():
+        y0, x0 = min(y0, TAILLE[0] - H), min(x0, TAILLE[1] - W)
+        boites[v] = (y0, y0 + H, x0, x0 + W)
+    return boites
+
+
 def preparer(objet, q=2, marge=24):
     """Entrée de RNb-NeuS2 (`openillum/rnb/<objet>/` : normal, albedo, mask, cameras.npz), en mm.
 
@@ -310,20 +323,17 @@ def preparer(objet, q=2, marge=24):
     vues = [v for v in VUES if v in cams and (d / v).is_dir() and presentes(d, v)]
     masques = {v: lire_masque(d, v) for v in vues}
     centre, rayon = centre_objet(cams, masques)
-    boites = {v: cadre(masques[v], marge, q) for v in vues}
-    H = min(max(b[1] - b[0] for b in boites.values()), TAILLE[0] // q * q)  # RNb-NeuS2 veut une seule taille
-    W = min(max(b[3] - b[2] for b in boites.values()), TAILLE[1] // q * q)
+    boites = boites_communes(masques, q, marge)
     for n in ("normal", "albedo", "mask"):
         (sortie / n).mkdir(parents=True, exist_ok=True)
     monde, table = lampes_monde(positions), {}
     for i, v in enumerate(vues):
         K, R, C = cams[v]
-        y0, _, x0, _ = boites[v]
-        y0, x0 = min(y0, TAILLE[0] - H), min(x0, TAILLE[1] - W)
+        y0, y1, x0, x1 = boites[v]
         k = reduire_K(K, x0, y0, q)
-        m = reduire(masques[v][y0:y0 + H, x0:x0 + W].astype(np.float32), q) > 0.5
+        m = reduire(masques[v][y0:y1, x0:x1].astype(np.float32), q) > 0.5
         lampes = presentes(d, v)
-        I = lire_vue(d, v, lampes, (y0, y0 + H, x0, x0 + W), q)[:, m]
+        I = lire_vue(d, v, lampes, boites[v], q)[:, m]
         y, x = np.nonzero(m)
         rayons = np.stack([x, y, np.ones(len(x))], 1) @ np.linalg.inv(k).T @ R.T
         rayons /= np.linalg.norm(rayons, axis=1, keepdims=True)
@@ -355,6 +365,151 @@ def preparer(objet, q=2, marge=24):
     return sortie
 
 
+def _croix(a, b):
+    return a[..., 0] * b[..., 1] - a[..., 1] * b[..., 0]
+
+
+def rasteriser(sommets, faces, P, taille):
+    """Tampon de profondeur sans carte graphique. `P` (3×4) projette vers des pixels dont le premier est centré en (0,5 ; 0,5).
+
+    Rend, sur `taille` = (h, w), l'indice de la face vue (-1 ailleurs) et les poids barycentriques [h, w, 3] corrigés de la perspective."""
+    h, w = taille
+    p = sommets @ P[:, :3].T + P[:, 3]
+    z = p[:, 2]
+    uv = p[:, :2] / z[:, None] - 0.5
+    T, Z = uv[faces], z[faces]
+    bas = np.maximum(np.ceil(T.min(1)), 0).astype(np.int64)
+    haut = np.minimum(np.floor(T.max(1)), [w - 1, h - 1]).astype(np.int64)
+    etendue = haut - bas + 1
+    aire = _croix(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+    utiles = np.flatnonzero((etendue > 0).all(1) & (Z > 0).all(1) & (np.abs(aire) > 1e-12))
+    pixels, prof, numeros, poids = [], [], [], []
+    # Les faces sont traitées par paquets de même côté (puissance de deux), ce qui évite une boucle par face
+    cote = 2 ** np.ceil(np.log2(etendue[utiles].max(1))).astype(int) if len(utiles) else np.zeros(0, int)
+    for c in np.unique(cote):
+        groupe = utiles[cote == c]
+        dy, dx = np.mgrid[:c, :c]
+        for f in np.array_split(groupe, max(len(groupe) * c * c // 2_000_000, 1)):
+            x, y = bas[f, 0, None] + dx.ravel(), bas[f, 1, None] + dy.ravel()
+            a, b, d = (T[f, k][:, None] - np.stack([x, y], -1) for k in range(3))
+            l = np.stack([_croix(b, d), _croix(d, a), _croix(a, b)], -1) / aire[f, None, None]
+            i, j = np.nonzero((l > -1e-9).all(-1) & (x <= haut[f, 0, None]) & (y <= haut[f, 1, None]))
+            l = l[i, j] / Z[f[i]]
+            inverse = l.sum(1)
+            pixels.append(y[i, j] * w + x[i, j])
+            prof.append(1 / inverse)
+            numeros.append(f[i])
+            poids.append(l / inverse[:, None])
+    vu, lam = np.full(h * w, -1, np.int64), np.zeros((h * w, 3))
+    if pixels:
+        pixels, prof, numeros, poids = map(np.concatenate, (pixels, prof, numeros, poids))
+        ordre = np.lexsort((prof, pixels))
+        premier = ordre[np.r_[True, np.diff(pixels[ordre]) != 0]]
+        vu[pixels[premier]], lam[pixels[premier]] = numeros[premier], poids[premier]
+    return vu.reshape(h, w), lam.reshape(h, w, 3)
+
+
+def rotation(P):
+    """R du monde vers la caméra OpenCV, d'après `P` = K [R | t]."""
+    from scipy.linalg import rq
+
+    K, R = rq(P[:3, :3])
+    return np.sign(np.diag(K))[:, None] * R
+
+
+def ajuster_sphere(points):
+    """Centre, rayon et écart type des points à la sphère rapporté au rayon."""
+    A = np.c_[2 * points, np.ones(len(points))]
+    s = np.linalg.lstsq(A, (points**2).sum(1), rcond=None)[0]
+    centre = s[:3]
+    r = np.linalg.norm(points - centre, axis=1)
+    return centre, float(r.mean()), float(r.std() / r.mean())
+
+
+def controler(objet, maillage, sphere=False, planche=None):
+    """Compare un maillage (mm) aux masques et aux normales photométriques de `rnb/<objet>/`."""
+    import trimesh
+
+    d = racine() / "openillum" / "rnb" / objet
+    cams = np.load(d / "cameras.npz")
+    vues = json.loads((d / "vues.json").read_text(encoding="utf-8"))
+    m = trimesh.load(maillage, process=False, force="mesh")
+    S, F, NS = np.asarray(m.vertices, float), np.asarray(m.faces), np.asarray(m.vertex_normals)
+    ious, angles, vus, images = [], [], [], []
+    for i, v in enumerate(vues):
+        P = cams[f"world_mat_{i}"][:3]
+        with Image.open(d / "mask" / f"{i:03d}.png") as im:
+            masque = np.asarray(im) > 0
+        with Image.open(d / "normal" / f"{i:03d}.png") as im:  # Pillow en rend 8 bits, soit 0,5° près
+            photo = np.asarray(im.convert("RGB"), float) / 255 * 2 - 1
+        face, lam = rasteriser(S, F, P, masque.shape)
+        couvert = face >= 0
+        ious.append(float((couvert & masque).sum() / max((couvert | masque).sum(), 1)))
+        N = (NS[F[face[couvert]]] * lam[couvert][:, :, None]).sum(1)
+        N = N @ rotation(P).T * [1, -1, -1]  # repère de la caméra, convention OpenGL des normales préparées
+        N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
+        commun = masque[couvert]
+        ref = photo[couvert][commun]
+        ref /= np.maximum(np.linalg.norm(ref, axis=1, keepdims=True), 1e-12)
+        angles.append(np.degrees(np.arccos(np.clip((N[commun] * ref).sum(1), -1, 1))))
+        vus.append((S[F[face[couvert]]] * lam[couvert][:, :, None]).sum(1)[::20])
+        rendu = np.zeros((*masque.shape, 3))
+        rendu[couvert] = N
+        images.append((masque, couvert, rendu, photo))
+    r = {"objet": objet, "sommets": len(S), "faces": len(F), "iou_mediane": float(np.median(ious)), "iou_pire": float(min(ious)),
+         "vue_pire": vues[int(np.argmin(ious))], "angle_median": float(np.median(np.concatenate(angles))),
+         "angle_pire_vue": float(max(np.median(a) for a in angles)), "boite_mm": np.ptp(S, axis=0).round(1).tolist()}
+    if sphere:
+        centre, rayon, ecart = ajuster_sphere(np.concatenate(vus))  # seuls les points vus par une caméra
+        r |= {"rayon_mm": rayon, "centre_mm": centre.round(2).tolist(), "ecart_sphere": ecart}
+    if planche:
+        dessiner(objet, images, vues, planche)
+    return r
+
+
+def dessiner(objet, images, vues, chemin, choix=4, hauteur=420):
+    """Une ligne par vue : photo (moyenne des lampes), maillage ombré, ses normales, normales photométriques, écart des silhouettes."""
+    d = brut(objet)
+    masques = {v: lire_masque(d, v) for v in vues}
+    boites = boites_communes(masques, 2, 24)
+    lumiere = np.array([-0.4, 0.5, 0.77])
+    lignes = []
+    for i in np.linspace(0, len(vues) - 1, choix).astype(int):
+        masque, couvert, N, photo = images[i]
+        lampes = presentes(d, vues[i])
+        I = lire_vue(d, vues[i], lampes[:: max(len(lampes) // 24, 1)], boites[vues[i]], 2).mean(0)
+        I = np.clip(I / max(np.quantile(I[masque], 0.99), 1e-6), 0, 1) ** (1 / 2.2)
+        ombre = np.where(couvert, 0.1 + 0.9 * np.maximum(N @ lumiere, 0), 1.0)
+        normales = np.where(couvert[..., None], (N + 1) / 2, 1.0)
+        reference = np.where(masque[..., None], (photo + 1) / 2, 1.0)
+        diff = np.ones((*masque.shape, 3))
+        diff[masque & couvert] = 0.6
+        diff[masque & ~couvert] = [1, 0, 0]  # rouge : le maillage manque
+        diff[couvert & ~masque] = [0, 0, 1]  # bleu : le maillage déborde
+        ligne = np.concatenate([I, np.repeat(ombre[..., None], 3, 2), normales, reference, diff], 1)
+        im = Image.fromarray(np.clip(ligne * 255, 0, 255).astype(np.uint8))
+        lignes.append(im.resize((round(im.width * hauteur / im.height), hauteur), Image.LANCZOS))
+    sortie = Image.new("RGB", (max(x.width for x in lignes), hauteur * len(lignes)), "white")
+    for k, x in enumerate(lignes):
+        sortie.paste(x, (0, k * hauteur))
+    sortie.save(chemin)
+
+
+def exporter(maillage, sortie, faces=300_000):
+    """PLY d'au plus `faces` faces, sans les morceaux détachés du plus grand."""
+    import trimesh
+
+    m = trimesh.load(maillage, force="mesh")
+    morceaux = m.split(only_watertight=False)
+    if len(morceaux) > 1:
+        m = max(morceaux, key=lambda x: len(x.faces))
+    if len(m.faces) > faces:
+        m = m.simplify_quadric_decimation(face_count=faces)
+    Path(sortie).parent.mkdir(parents=True, exist_ok=True)
+    trimesh.Trimesh(m.vertices, m.faces).export(sortie)
+    print(f"{sortie} : {len(m.vertices)} sommets, {len(m.faces)} faces, {len(morceaux)} morceaux au départ")
+
+
 def principal(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     s = p.add_subparsers(dest="commande", required=True)
@@ -370,10 +525,23 @@ def principal(argv=None):
             c.add_argument("--maillage", type=Path, required=True)
             c.add_argument("--lampes", default="48")
     s.add_parser("gains").add_argument("objet")
+    c = s.add_parser("exporter")
+    c.add_argument("maillage", type=Path)
+    c.add_argument("sortie", type=Path)
+    c.add_argument("--faces", type=int, default=300_000)
+    c = s.add_parser("controler")
+    c.add_argument("objet")
+    c.add_argument("--maillage", type=Path, required=True)
+    c.add_argument("--sphere", action="store_true")
+    c.add_argument("--planche", type=Path)
     a = p.parse_args(argv)
     if a.commande == "telecharger":
         for objet in a.objets:
             telecharger(objet, a.vues, a.lampes)
+    elif a.commande == "exporter":
+        exporter(a.maillage, a.sortie, a.faces)
+    elif a.commande == "controler":
+        print(json.dumps(controler(a.objet, a.maillage, a.sphere, a.planche), ensure_ascii=False))
     elif a.commande == "gains":
         calibrer_gains(a.objet)
     elif a.commande == "rnbneus2":

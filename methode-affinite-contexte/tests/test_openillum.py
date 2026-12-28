@@ -135,6 +135,21 @@ def test_entree_rnbneus2(tmp_path, monkeypatch):
         assert np.median(ecart[face]) < 5, v
 
 
+def test_controler(tmp_path, monkeypatch):
+    """La sphère exacte colle aux masques et aux normales, une sphère trop petite non."""
+    import trimesh
+
+    monkeypatch.setenv("MATERIALS_SEG_DATA", str(tmp_path))
+    _objet(tmp_path, monkeypatch)
+    O.preparer("boule", q=2)
+    for nom, rayon in (("juste", RAYON), ("petite", 0.8 * RAYON)):
+        trimesh.creation.icosphere(subdivisions=5, radius=rayon).export(tmp_path / f"{nom}.ply")
+    juste = O.controler("boule", tmp_path / "juste.ply", sphere=True, planche=tmp_path / "p.png")
+    assert juste["iou_pire"] > 0.98 and juste["angle_median"] < 5 and juste["ecart_sphere"] < 1e-3
+    assert abs(juste["rayon_mm"] - RAYON) < 0.2 and (tmp_path / "p.png").stat().st_size
+    assert O.controler("boule", tmp_path / "petite.ply")["iou_mediane"] < 0.7
+
+
 def test_gains_des_lampes(tmp_path, monkeypatch):
     """Une lampe deux fois plus forte se retrouve, et ses images sont ensuite ramenées aux autres."""
     monkeypatch.setenv("MATERIALS_SEG_DATA", str(tmp_path))
