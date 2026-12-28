@@ -22,6 +22,7 @@ import torch.nn.functional as F
 from PIL import Image
 from scipy import ndimage
 from scipy.stats import rankdata
+from torch import nn
 
 from affinite_contexte.calibration import echelle_rvb
 from affinite_contexte.descripteurs import eclairement
@@ -43,6 +44,7 @@ MODELES = {
     "dinov3h": ("facebook/dinov3-vith16plus-pretrain-lvd1689m", None),
     "dinov2": ("facebook/dinov2-with-registers-large", None),
     "dinov2s": ("facebook/dinov2-with-registers-small", None),
+    "neuf": (None, None),  # témoin sans rien de pré-entraîné (E125)
 }
 
 
@@ -232,6 +234,41 @@ class Crad:
         _, dense = self.m(x)
         assert len(self.lus) == 2 and dense.shape[1] == gh * gw, "sortie de C-RADIO inattendue"
         return [t[:, -gh * gw:].float().transpose(1, 2).reshape(len(x), -1, gh, gw) for t in (*self.lus, dense)]
+
+
+class Bloc(nn.Module):
+    """Un bloc de ConvNeXt : convolution 7 x 7 par canal, puis mélange des canaux."""
+
+    def __init__(self, d):
+        super().__init__()
+        self.lieu, self.norme = nn.Conv2d(d, d, 7, padding=3, groups=d), nn.GroupNorm(1, d)
+        self.canaux = nn.Sequential(nn.Conv2d(d, 4 * d, 1), nn.GELU(), nn.Conv2d(4 * d, d, 1))
+        self.gain = nn.Parameter(torch.full((d, 1, 1), 0.1))
+
+    def forward(self, x):
+        return x + self.gain * self.canaux(self.norme(self.lieu(x)))
+
+
+class Neuf:
+    """E125 : un encodeur à convolutions tiré au hasard, à apprendre en entier. Mêmes sorties qu'un modèle pré-entraîné : trois couches au pas de 16 pixels, dont deux fines ramenées à ce pas."""
+
+    noms = ["fine", "moyenne", "large"]
+
+    def __init__(self, nom, dev, largeurs=(96, 192, 384), blocs=(3, 3, 12)):
+        descendre = lambda a, b, k: nn.Sequential(nn.Conv2d(a, b, k, k), nn.GroupNorm(1, b))
+        self.m = nn.ModuleList(nn.Sequential(descendre(a, b, 4 if a == 3 else 2), *(Bloc(b) for _ in range(n))) for a, b, n in zip((3, *largeurs), largeurs, blocs)).to(dev)
+        self.pas = 16
+        self.moyenne, self.ecart = torch.tensor((0.485, 0.456, 0.406), device=dev).view(1, 3, 1, 1), torch.tensor((0.229, 0.224, 0.225), device=dev).view(1, 3, 1, 1)
+
+    def lot(self, x):
+        x, sorties = (x - self.moyenne) / self.ecart, []
+        for i, etage in enumerate(self.m):
+            x = etage(x)
+            sorties.append(F.avg_pool2d(x, 4 >> i) if i < 2 else x)
+        return sorties
+
+    def __call__(self, x):
+        return [c[0] for c in self.lot(x)]
 
 
 @torch.no_grad()

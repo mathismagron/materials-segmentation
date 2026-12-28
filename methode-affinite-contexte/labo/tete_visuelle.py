@@ -34,7 +34,7 @@ from scipy import ndimage
 from torch import nn
 
 from affinite_contexte.modele import _entropie, log_cotes
-from labo.visuel import GRIS, MODELES, Crad, Dino, aire, decrire_image, nom_objet, permettre
+from labo.visuel import GRIS, MODELES, Crad, Dino, Neuf, aire, decrire_image, nom_objet, permettre
 
 # Format et adresses : dépôt apple/ml-dms-dataset (prepare_images.py, check_images.py)
 ETIQUETTES = "https://docs-assets.developer.apple.com/ml-research/datasets/dms/dms_v1_labels.zip"
@@ -502,7 +502,7 @@ def entrainer(dossier, sortie, modele, nom_modele, passes=3, lot=8, cote=768, gr
 
 
 def charger_modele(nom, dev):
-    return (Crad if nom == "crad" else Dino)(nom, dev)
+    return {"crad": Crad, "neuf": Neuf}.get(nom, Dino)(nom, dev)
 
 
 def apprendre(a):

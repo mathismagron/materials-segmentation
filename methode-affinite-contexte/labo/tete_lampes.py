@@ -24,7 +24,7 @@ from scipy import ndimage
 from torch import nn
 
 from labo.tete_visuelle import JETONS, VOISINES, Tete, charger_modele, echantillon, jetons, paires_voulues, perte_image, varier, zones
-from labo.visuel import GRIS, nom_objet, permettre
+from labo.visuel import GRIS, Neuf, nom_objet, permettre
 
 
 class Contexte(nn.Module):
@@ -200,6 +200,8 @@ def descripteurs(modele, toiles, dev, paquet=24, grad=False):
 
 def degeler(modele, n):
     """Rend apprenables les `n` derniers blocs du modèle visuel et sa norme finale. Tout le reste est gelé. Rend {nom: paramètre}."""
+    if isinstance(modele, Neuf):  # rien de pré-entraîné : tout apprend (E125)
+        return {k: p.requires_grad_(True) for k, p in modele.m.named_parameters()}
     modele.m.requires_grad_(False)
     blocs = len(modele.m.layer)
     libres = {k: p for k, p in modele.m.named_parameters() if k.startswith("norm.") or k.startswith("layer.") and int(k.split(".")[1]) >= blocs - n}
@@ -228,6 +230,7 @@ def apprendre(a):
     print("lectures simulées, photos DMS, DuMaS :", *tailles, flush=True)
     charger = torch.utils.data.DataLoader(Melange(ordre, cote, modele.pas, JETONS, a.images, a.teintes), batch_size=a.lot, num_workers=a.ouvriers, collate_fn=list, prefetch_factor=4 if a.ouvriers else None)
     tete = opt = None
+    assert a.affiner or a.modele != "neuf", "un encodeur tiré au hasard doit apprendre : --affiner 1 --taux_corps 1e-3"
     corps = degeler(modele, a.affiner) if a.affiner else {}
     chauffe, cumul, journal, t0 = max(1, min(200, a.pas // 10)), {}, [], time.time()
     a.sortie.parent.mkdir(parents=True, exist_ok=True)

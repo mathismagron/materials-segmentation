@@ -193,3 +193,20 @@ def test_le_contexte_part_de_zero_et_voit_la_scene():
     assert not torch.allclose(t(c, base)[0][:25], t(autre, base)[0][:25], atol=1e-3)  # un point change quand le reste de l'objet change
     v = tl.lire_tete(t, c, base)
     assert v.shape == (50, 33) and tl.separer(v, 0.0, True)[0].shape == (50, 32)
+
+
+def test_un_encodeur_neuf_apprend_et_se_relit(tmp_path, monkeypatch):
+    """E125 : l'encodeur tiré au hasard apprend avec la tête, et la lecture reprend ses poids."""
+    monkeypatch.setattr(visuel.Neuf.__init__, "__defaults__", ((8, 12, 16), (1, 1, 1)))
+    torch.manual_seed(0)
+    liste = [scene(tmp_path / f"{i:05d}_0.npz", i) for i in range(4)]
+    (tmp_path / "liste.json").write_text(json.dumps(liste))
+    monkeypatch.setattr(tl, "varier", lambda v, c, cote, rng, **k: (np.asarray(v)[:cote, :cote], c[:cote, :cote].astype(np.int32)))
+    tl.principal(["apprendre", str(tmp_path / "t.pt"), "--simulees", str(tmp_path / "liste.json"), "--part", "1", "--pas", "40", "--lot", "2", "--cote", "160", "--ouvriers", "0", "--dev", "cpu", "--images", "3", "--tous_les", "20", "--taux", "3e-3", "--modele", "neuf", "--affiner", "1", "--taux_corps", "3e-3"])
+    j = json.loads((tmp_path / "t.json").read_text())
+    assert j[-1]["simulee"] < j[0]["simulee"]
+    tete, modele = tl.charger_etat(tmp_path / "t.pt", "cpu")
+    x = torch.rand(1, 3, 64, 64)
+    assert [c.shape[-1] for c in modele.lot(x)] == [4, 4, 4]
+    neuf = visuel.Neuf("neuf", "cpu")
+    assert not torch.allclose(neuf.lot(x)[0], modele.lot(x)[0])
