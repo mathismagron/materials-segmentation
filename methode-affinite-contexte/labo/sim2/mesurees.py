@@ -388,8 +388,9 @@ def finir(graine, m, mats, geo, descriptions, palette, table, commune=None):
             continue
         faces = m.mat == k
         moyenne = np.array(table[x["mesuree"]]["albedo"])
+        sienne = np.array(table[x["mesuree"]].get("couleur", moyenne))  # la couleur d'un tissu AxF est à part : sa texture n'est qu'un contraste autour de 1
         garde = alea.random() < 0.5
-        voulue = commune if commune is not None else moyenne if garde or not faces.any() else np.asarray(palette[np.bincount(m.teinte[faces]).argmax()])
+        voulue = commune if commune is not None else sienne if garde or not faces.any() else np.asarray(palette[np.bincount(m.teinte[faces]).argmax()])
         gain = voulue / np.maximum(moyenne, 1e-3)
         rho0 = np.clip(voulue, 0.05, 0.8)
         descriptions[k] |= {"mesuree": x["mesuree"], "gain": gain.tolist(), "rho0": rho0.tolist()}

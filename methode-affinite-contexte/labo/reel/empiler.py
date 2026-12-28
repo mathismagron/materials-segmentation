@@ -45,6 +45,7 @@ def cote_tete(dossiers, cas, ia):
 def paires(tache):
     """Par couple de matières : les log-cotes de chaque avis [avis, paires] d'un objet."""
     from labo.reel.cotes import verite_de
+    from labo.reel.zones import cote
 
     torch.set_num_threads(2)
     objet, reseaux, tetes, n = tache
@@ -59,6 +60,8 @@ def paires(tache):
         A += [cote_tete(d, f.stem, ia) for d in tetes]
         e, noms = verite_de(f.stem, torch.load(refs / f"{f.stem}__0.pt", weights_only=False))
         e = e[ia]
+        if objet == "sneakers":  # la zone de contrôle ne se lit jamais ici
+            e = np.where(cote(torch.load(refs / f"{f.stem}__0.pt", weights_only=False)["P"].float().numpy()[ia]) == -1, e, -1)
         ms = [m for m in np.unique(e[e > 0]) if (e == m).sum() >= 8]
         for m, k in combinations_with_replacement(ms, 2):
             i, j = h.choice(np.flatnonzero(e == m), n), h.choice(np.flatnonzero(e == k), n)
@@ -102,6 +105,20 @@ def perte(o, colonnes, r, c):
     return float((w * F.binary_cross_entropy_with_logits(X[:, colonnes].double() @ r - c, y.double(), reduction="none")).sum())
 
 
+CLAIRS = ("tissu_de_la_tige", "tissu_du_talon", "lacet", "maille_ajouree", "daim_synthetique"), ("plastique_de_la_coque", "mousse", "film_plastique")
+
+
+def clairs(T, colonnes, r, c):
+    """Les couples qui décident de `sneakers` (zone de réglage) : tissus clairs entre eux, plastiques et mousse entre eux. Log-cote moyenne, celle des mêmes matières, et aire par couple."""
+    from labo.visuel import aire
+
+    S = {k: (r.float() @ x[colonnes] - c).numpy() for k, x in T.items()}
+    memes = {a: v for (a, b), v in S.items() if a == b}
+    autres = {k: v for k, v in S.items() if k[0] != k[1] and any(set(k) <= set(g) for g in CLAIRS)}
+    return {"cote": float(np.mean([v.mean() for v in autres.values()])), "meme": float(np.mean([memes[m].mean() for g in CLAIRS for m in g if m in memes])),
+            "aire": float(np.mean([aire(-np.concatenate([memes[a], memes[b]]), -v) for (a, b), v in autres.items()])), "couples": {f"{a}|{b}": round(float(v.mean()), 2) for (a, b), v in autres.items()}}
+
+
 def principal():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("sortie", type=Path)
@@ -110,10 +127,11 @@ def principal():
     p.add_argument("--essais", nargs="+", required=True)
     p.add_argument("--n", type=int, default=150)
     p.add_argument("--fils", type=int, default=5)
+    p.add_argument("--regler_sneakers", action="store_true", help="la zone de réglage de `sneakers` compte aussi dans l'apprentissage des poids, comme un objet de plus (E111)")
     a = p.parse_args()
     tetes = dict(x.split("=", 1) for x in a.tetes)
     noms = [*a.reseaux, *tetes]
-    objets = [*ANNOTES, *MESURES, *DEV2]
+    objets = [*ANNOTES, *MESURES, *DEV2, "sneakers"]
     # les paires tirées ne dépendent que des avis : elles se gardent à côté de la sortie
     cle = {"noms": noms, "dossiers": list(tetes.values()), "n": a.n, "objets": objets}
     cache = a.sortie.with_suffix(".pt")
@@ -125,17 +143,17 @@ def principal():
             T = dict(ex.map(paires, [(o, a.reseaux, list(tetes.values()), a.n) for o in objets]))
         torch.save({"cle": cle, "T": T}, cache)
     B = {o: tableau(T[o]) for o in objets}
-    appris, R = [o for o in objets if o != "minotaur"], {}
+    appris, R = [o for o in objets if o != "minotaur" and (o != "sneakers" or a.regler_sneakers)], {}
     for essai in a.essais:
         col = [noms.index(x) for x in essai.split("+")]
         r, c = apprendre([B[o] for o in appris], col)
         par = {}
         for dehors in appris:
             par[dehors] = perte(B[dehors], col, *apprendre([B[o] for o in appris if o != dehors], col))
-        cotes = {o: {f"{k[0]}|{k[1]}": float((r.float() @ x[col] - c).mean()) for k, x in T[o].items()} for o in ("minotaur", "Shoe")}
-        R[essai] = {"poids": dict(zip(essai.split("+"), r.tolist())), "zero": c, "perte_hors": float(np.mean(list(par.values()))), "par_objet": par, "minotaur": perte(B["minotaur"], col, r, c), "cotes": cotes}
+        cotes = {o: {f"{k[0]}|{k[1]}": float((r.float() @ x[col] - c).mean()) for k, x in T[o].items()} for o in ("minotaur", "Shoe", "sneakers")}
+        R[essai] = {"poids": dict(zip(essai.split("+"), r.tolist())), "zero": c, "perte_hors": float(np.mean(list(par.values()))), "par_objet": par, "minotaur": perte(B["minotaur"], col, r, c), "sneakers": perte(B["sneakers"], col, r, c), "clairs": clairs(T["sneakers"], col, r, c), "cotes": cotes}
         v = R[essai]
-        print(f"{essai:32s} hors objet {v['perte_hors']:.4f}  minotaur {v['minotaur']:.3f}  zéro {c:+.2f}  " + " ".join(f"{n} {x:.2f}" for n, x in v["poids"].items()))
+        print(f"{essai:32s} hors objet {v['perte_hors']:.4f}  minotaur {v['minotaur']:.3f}  sneakers {v['sneakers']:.3f}, couples clairs {v['clairs']['cote']:+.2f} (même matière {v['clairs']['meme']:+.2f}, aire {v['clairs']['aire']:.3f})  zéro {c:+.2f}  " + " ".join(f"{n} {x:.2f}" for n, x in v["poids"].items()))
         print("     " + "  ".join(f"{k.split('|')[0][:6]}|{k.split('|')[1][:6]} {x:+.1f}" for k, x in cotes["minotaur"].items()), flush=True)
     a.sortie.write_text(json.dumps(R, indent=1, ensure_ascii=False), encoding="utf-8")
 

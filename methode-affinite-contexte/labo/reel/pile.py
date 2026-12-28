@@ -2,7 +2,7 @@
 
     python -m labo.reel.pile <empiler.json> <sortie> --essais "P1+s1" ["P1+N+s1+s2" ...] --tetes s1=<dossier> s2=<dossier> [--objets moka_pot,dev2]
 
-Le premier réseau de l'essai donne les régions. S = somme(poids x log-cote) - zéro, partition au décalage 0, ou à chaque `--decalages` (dossier `<essai>@<décalage>`). `sneakers` et `plate` se dessinent sans note : `labo.reel.zones` les note. `straw_hat` demande `--preuve_finale`, une seule fois, à la fin.
+Le premier réseau de l'essai donne les régions. S = somme(poids x log-cote) - zéro, partition au décalage 0, ou à chaque `--decalages` (dossier `<essai>@<décalage>`). `sneakers` se note sur sa seule zone de réglage, et `plate` par la part de surface restée d'un seul tenant (`labo.reel.zones`). `straw_hat` demande `--preuve_finale`, une seule fois, à la fin.
 """
 
 import argparse
@@ -18,6 +18,7 @@ from labo.reel.empiler import cote_reseau, cote_tete, lecture_de
 
 
 SANS_NOTE = ("sneakers", "plate", "straw_hat")
+ZONES = {"sneakers": "reglage", "plate": "tout"}  # `sneakers` : l'ARI de la zone de réglage seule. `plate` : la part de surface restée d'un seul tenant
 
 
 def refs_de(objet):
@@ -55,10 +56,16 @@ def un_objet(tache):
         if not (d / "note.txt").exists():
             (d / "3d").mkdir(parents=True, exist_ok=True)
             ecrire(V, cas, objet, d / "3d", x, PURE if pure is None else pure)
-            if not note:  # notée à part, avec ses variantes, par `labo.reel.noter`
+            if objet in ZONES and not note:
+                from labo.reel import zones
+
+                n = zones.noter(objet, d / "3d", ZONES[objet])["principale"]
+                (d / "note.txt").write_text(f"{n['ari'] if objet != 'plate' else 1 - n['detachee']} {n['groupes']}")
+            elif not note:  # notée à part, avec ses variantes, par `labo.reel.noter`
                 L.append((essai, x, objet, float("nan"), float("nan")))
                 continue
-            (d / "note.txt").write_text("{} {}".format(*noter(objet, d)))
+            else:
+                (d / "note.txt").write_text("{} {}".format(*noter(objet, d)))
         L.append((essai, x, objet, *lue(d)))
     return L
 
@@ -86,10 +93,10 @@ def principal():
     with ProcessPoolExecutor(min(a.fils, len(taches))) as ex:
         T = {(e, x, o): (s, k) for L in ex.map(un_objet, taches) for e, x, o, s, k in L}
     (a.sortie / f"notes_{a.decalages}.json").write_text(json.dumps([[*c, *v] for c, v in T.items()], indent=1), encoding="utf-8")
-    print(f"{'essai':28s}" + "".join(f"{o[:11]:>13s}" for o in objets) + "   sans minotaur")
+    print(f"{'essai':28s}" + "".join(f"{o[:11]:>13s}" for o in objets) + "   sans minotaur, sneakers ni plate")
     for e in a.essais:
         for x in decalages:
-            m = np.mean([T[e, x, o][0] for o in objets if o != "minotaur"])
+            m = np.mean([T[e, x, o][0] for o in objets if o not in ("minotaur", *SANS_NOTE)] or [float("nan")])
             print(f"{e + f'@{x:g}':28s}" + "".join(f"{T[e, x, o][0]:8.3f} ({T[e, x, o][1]:>2.0f})" for o in objets) + f"   {m:.3f}", flush=True)
 
 
