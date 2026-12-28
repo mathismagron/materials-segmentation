@@ -29,3 +29,16 @@ def test_couts_designe_le_couple_reuni():
     r = zones.couts(C, ["tige", "talon", "mousse"])
     assert next(iter(r["reunies"])) == "talon et tige" and r["total_coupees"] == 0
     assert r["ari_si_separe"]["talon et tige"] == 1.0
+
+
+def test_separation_et_temoins():
+    h = np.random.default_rng(0)
+    P = h.uniform(0, 100, (6000, 3))
+    v = 1 + (P[:, 0] // 12.5).astype(int)  # huit matières en tranches
+    e = np.where(v <= 4, 1, 2)
+    C, _, _ = zones.table(v, e)
+    s = zones.separation(C)
+    assert s == {"entieres": 8, "separes": 16, "couples": 28}
+    grossiere = np.where(v == 1, 1, 2)
+    t = zones.temoins(v, v, P, grossiere, tirages=30)
+    assert t["bandes"]["moyenne"] < 0.5 and t["reference_coupee"]["sans_coupe"] < t["reference_coupee"]["moyenne"] < 1  # couper au hasard fait monter une carte trop grossière

@@ -3215,6 +3215,11 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   Presque tout vient de matières réunies. Dans l'ordre pour la chaîne : talon et tige, lacets et tige, maille ajourée et tige, mousse et coque, semelle intérieure et doublure, mousse et film, coque et film.
 - **Plafonds, calculés sur la vérité** : si tout est juste sauf que tous les tissus clairs sont réunis (tige, talon, lacets, maille ajourée, daim), l'ARI ne dépasse pas 0,57. Si les plastiques blancs et la mousse sont réunis en plus, 0,49. Si seuls la tige et le talon sont réunis, 0,88. **L'objectif de 0,50 demande donc de séparer au moins une partie des tissus clairs, et la mousse de la coque.**
 - **Vu en grand** (pose 1, chaque lampe) : sous une seule lampe, la trame de chaque tissu et les plis de la mousse sautent aux yeux. L'image de base que lisent les têtes (quantile bas de la couleur sous toutes les lampes) les efface presque entièrement. C'est l'hypothèse d'E112.
+- **Première relecture, par un Opus neuf, 2026-12-28 à 10:52 UTC, chiffres revérifiés avant d'être suivis :**
+  - **L'ARI de cet objet se laisse tromper.** Couper la chaîne en quatre bandes, sans regarder les matières, la fait passer de 0,32 à 0,40 en moyenne et à 0,49 au mieux. **Un 0,50 seul ne prouverait donc rien.** Chaque note donne maintenant deux témoins au hasard, le nombre de matières entières et le nombre de couples séparés (`labo.reel.zones`).
+    **Condition ajoutée à l'objectif, écrite avant toute lecture de la zone de contrôle : la carte doit aussi dépasser le 95e centile de t13 coupée au hasard en autant de groupes, et séparer plus de couples de matières que t13.**
+  - **La somme des avis efface de bonnes décisions.** Croiser la carte de t13 et celle de la chaîne donne 0,476 sur la zone de réglage, contre 0,342 et 0,318. t13 met à part les lacets et la maille, la chaîne met à part la semelle. D'où E116.
+  - **Mon erreur** : la pose 1, regardée en grand pour former l'hypothèse d'E112, montre 84 % de zone de contrôle et 13 % de zone de réglage. Aucune note ni étiquette de ce côté n'a été lue, mais les photos l'ont été. La pose 43 (90 % de zone de réglage) la remplace désormais.
 - **Potentiel, à mesurer** (`labo.reel.potentiel`) : un classifieur jetable apprend les matières sur des morceaux de la zone de réglage et se lit sur d'autres morceaux de la même zone, pour chaque entrée possible. Témoin : la même sonde entre deux morceaux d'une seule matière (`labo.reel.sonde`).
 
 ### E112. Lire l'avis visuel sous une seule lampe
@@ -3235,6 +3240,18 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Question** : une tête qui lit ensemble plusieurs photos à une lampe, apprise sur des scènes simulées en vraies matières mesurées et sur de vraies photos ordinaires, sépare-t-elle ce que l'image de base confond ?
 - **Principe** : DINOv3 gelé lit chaque photo. La tête réunit les photos d'un même point par leur moyenne et leur maximum (`labo.tete_lampes`). Une photo ordinaire est un exemple à une seule image.
 - **Critère, écrit le 2026-12-28 à 10:30 UTC avant tout entraînement**, pour chacune de deux graines, avec t13 et M1 : perte hors objet plus basse d'au moins 3 % que celle des cinq têtes d'E109, `minotaur` à 0,85 au moins, et moyenne des dix couples clairs de la zone de réglage plus basse d'au moins 0,5 en log-cote.
+
+### E115. L'avis visuel lu par le réseau
+
+- **Question** : un réseau qui reçoit l'avis visuel à côté de ses mesures, et voit tout l'objet, sait-il mieux quand le croire qu'une somme à poids fixes ?
+- **Principe** : les 32 nombres de la tête entrent par cellule, par la porte du relief de face (E101), qui part de zéro. La tête apprend sur une moitié des tissus mesurés, le réseau sur l'autre, sinon il lui ferait trop confiance (`labo.yeux`, lois `v3+tissus/A` et `/B`). Une scène sur quatre se lit sans l'avis.
+- **Critère** : écrit avant l'entraînement, une fois E114 lue.
+
+### E116. Réunir les avis par une règle asymétrique
+
+- **Question** : une somme traite « je ne vois pas de différence » comme une preuve d'identité. Une règle où un avis sûr de « différent » l'emporte fait-elle mieux ?
+- **Essai** : `labo.reel.regle`, quatre règles sur les mêmes paires, chaque objet laissé de côté à son tour, puis les cartes.
+- **Critère, écrit le 2026-12-28 à 11:00 UTC avant lecture** : perte hors objet plus basse que la somme d'au moins 3 %, sans séparer plus de 2 % de paires en plus sur les objets d'une seule matière. Puis, sur les cartes 3D : pas plus de 0,03 de perte sur `moka_pot`, `minotaur` et `buddha`, `plate` pas plus découpée, `sneakers` (zone de réglage) au-dessus de ses témoins.
 
 ## Pièges relevés
 

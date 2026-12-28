@@ -7,6 +7,10 @@ La coupe est le plan qui sépare la chaussure en deux côtés, intérieur et ext
 part de 39 à 60 % de sa surface de chaque côté. Une bande de 5 mm autour du plan ne sert à aucune des deux zones. La méthode lit toujours l'objet entier : seule la note se coupe.
 Chaque lecture de la zone de contrôle demande une raison et s'inscrit dans `resultats/e111_lectures_controle.jsonl`.
 
+**L'ARI seul ne prouve rien sur cet objet.** Il y a tant de matières que couper au hasard une carte trop grossière la fait monter : la chaîne d'E109 passe de 0,32 à 0,40 en moyenne, et à 0,49 au mieux, quand on la coupe en quatre
+bandes sans regarder les matières. Chaque note donne donc aussi (`temoins`) : ce que valent des bandes au hasard aux mêmes tailles de groupes, ce que vaut la carte t13 coupée au hasard en autant de groupes
+que la carte notée, et combien de matières restent entières et de couples sont séparés.
+
 Limite à garder en tête : les deux côtés portent les mêmes matières. La zone de contrôle dit si un réglage tient sur d'autres points, pas s'il tient sur un autre objet.
 
 Pour les autres objets annotés, `--zone tout`. Sur `plate`, une seule matière, on lit la part de surface détachée à tort.
@@ -66,6 +70,43 @@ def couts(C, noms):
             "ari_si_separe": {nom(c): round(v, 3) for c, v in trier(gains, 8).items()}, "total_reunies": round(sum(reunies.values()), 1), "total_coupees": round(sum(coupees.values()), 1)}
 
 
+def separation(C):
+    """Matières entières (80 % de leur surface dans un groupe) et couples de matières que leur groupe principal sépare, dont ceux où aucune des deux n'est à plus de 20 % dans le groupe de l'autre."""
+    F, g = C / C.sum(1, keepdims=True), C.argmax(1)
+    n = len(C)
+    nets = sum(g[a] != g[b] and F[a, g[b]] < 0.2 and F[b, g[a]] < 0.2 for a in range(n) for b in range(a))
+    return {"entieres": int((F.max(1) >= 0.8).sum()), "separes": int(nets), "couples": n * (n - 1) // 2}
+
+
+def temoins(vrai, e, P, reference=None, tirages=200, graine=0):
+    """Ce que vaut le hasard. `bandes` : mêmes tailles de groupes, posées en bandes le long d'une direction au hasard. `reference` (étiquettes d'une carte connue) : cette carte coupée en bandes jusqu'au même nombre
+    de groupes de plus de 1 %. Rend la moyenne et le 95e centile de l'ARI."""
+    h, r = np.random.default_rng(graine), {}
+    tailles = np.bincount(np.unique(e, return_inverse=True)[1])
+    gros = lambda l: int((np.bincount(np.unique(l, return_inverse=True)[1]) > 0.01 * len(l)).sum())
+    ari = lambda l: ari_table(table(vrai, l)[0])
+    resumer = lambda T: {"moyenne": float(np.mean(T)), "c95": float(np.quantile(T, 0.95))}
+    T = []
+    for _ in range(tirages):
+        l = np.empty(len(e), int)
+        l[np.argsort(P @ h.normal(size=3))] = np.concatenate([np.full(tailles[k], k) for k in h.permutation(len(tailles))])
+        T.append(ari(l))
+    r["bandes"] = resumer(T)
+    if reference is not None:
+        ref, voulu, T = np.unique(reference, return_inverse=True)[1], gros(e), []
+        for _ in range(tirages):
+            l, n = ref.copy(), ref.max() + 1
+            while gros(l) < voulu:  # couper en deux, à un endroit au hasard, un groupe tiré selon sa taille
+                k = l[h.integers(len(l))]
+                i = np.flatnonzero(l == k)
+                t = P[i] @ h.normal(size=3)
+                l[i[t > np.quantile(t, h.uniform(0.2, 0.8))]] = n
+                n += 1
+            T.append(ari(l))
+        r["reference_coupee"] = {**resumer(T), "sans_coupe": ari(ref)}
+    return r
+
+
 def surface(objet):
     """Points de la surface (les mêmes que `labo.reel.noter`), leur face et leur place, gardés sur le disque."""
     from affinite_contexte.lecture import charger_scene
@@ -95,8 +136,8 @@ def etiquettes(objet, dossier, r, s):
     return voter_points([carte_pleine(dossier / n, g.masque(k).shape)[0] for n, k in zip(noms, r["poses"])], s["lignes"], s["colonnes"])
 
 
-def noter(objet, dossier, zone, detail=False):
-    """Notes de la surface dans une zone : ARI principal et variantes, nombre de groupes de plus de 1 %, part détachée du plus grand groupe."""
+def noter(objet, dossier, zone, detail=False, reference=None):
+    """Notes de la surface dans une zone : ARI principal et variantes, nombre de groupes de plus de 1 %, part détachée du plus grand groupe. `reference` : dossier d'une carte connue, pour les témoins."""
     from donnees import annotation, zones
 
     r, s, P = surface(objet)
@@ -107,13 +148,17 @@ def noter(objet, dossier, zone, detail=False):
     mat, zone_faces = lire("materiau"), lire("zone")
     ici = np.ones(len(e), bool) if zone == "tout" else cote(P) == (1 if zone == "controle" else -1)
     noms = {i: m["nom"] for i, m in enumerate(legende["materiaux"], 1)}
+    ref = etiquettes(objet, Path(reference), r, s) if reference else None
     notes = {}
     for v in [None, *(zones.variantes(legende) if zone_faces is not None else ())]:
         vrai = zones.lecture_carte(legende, mat, zone_faces, v) if zone_faces is not None else mat
         g = ici & (vrai > 0) & (vrai != 255) & (e > 0)
         C, m, _ = table(vrai[g], e[g])
         part = C.sum(0) / C.sum()
-        notes[v or "principale"] = {"ari": ari_table(C), "groupes": int((part > 0.01).sum()), "matieres": len(m), "detachee": float(1 - part.max())}
+        notes[v or "principale"] = {"ari": ari_table(C), "groupes": int((part > 0.01).sum()), "matieres": len(m), "detachee": float(1 - part.max()), **separation(C)}
+        if v is None and reference is not None:
+            g &= ref > 0
+            notes["temoins"] = temoins(vrai[g], e[g], P[g], ref[g])
         if v is None and detail:
             o = np.argsort(-C.sum(0))[:9]
             lignes = {noms.get(int(x), str(x)): [round(100 * float(c.sum() / C.sum()), 1), *(int(round(100 * y / c.sum())) for y in c[o])] for x, c in zip(m, C)}
@@ -134,6 +179,7 @@ def principal():
     p.add_argument("--zone", default="reglage", choices=("reglage", "controle", "tout"))
     p.add_argument("--raison")
     p.add_argument("--detail", action="store_true")
+    p.add_argument("--reference", type=Path, help="cartes 3d de t13 : donne les témoins au hasard")
     p.add_argument("--json", type=Path)
     a = p.parse_args()
     assert len(a.cartes) % 2 == 0, "un nom et un dossier par carte"
@@ -143,10 +189,14 @@ def principal():
         assert not (a.detail and a.zone != "reglage"), "le détail ne se lit que sur la zone de réglage"
     R = {}
     for nom, dossier in zip(a.cartes[::2], a.cartes[1::2]):
-        R[nom] = n = noter(a.objet, dossier, a.zone, a.detail)
+        R[nom] = n = noter(a.objet, dossier, a.zone, a.detail, a.reference)
         if a.objet == "sneakers" and a.zone != "reglage":
             inscrire(nom, a.objet, a.raison, n)
-        print(f"{nom:32s} {a.objet} {a.zone} " + "  ".join(f"{v} {x['ari']:.3f}" for v, x in n.items() if v != "detail") + f"  groupes {n['principale']['groupes']} pour {n['principale']['matieres']}, détaché {n['principale']['detachee']:.3f}", flush=True)
+        print(f"{nom:32s} {a.objet} {a.zone} " + "  ".join(f"{v} {x['ari']:.3f}" for v, x in n.items() if v not in ("detail", "temoins"))
+              + "  groupes {groupes} pour {matieres}, entières {entieres}, couples séparés {separes} sur {couples}, détaché {detachee:.3f}".format(**n["principale"]), flush=True)
+        if a.reference:
+            b, c = n["temoins"]["bandes"], n["temoins"]["reference_coupee"]
+            print(f"{'':32s} hasard : bandes {b['moyenne']:.3f} (95e {b['c95']:.3f}), t13 coupée au hasard en autant de groupes {c['moyenne']:.3f} (95e {c['c95']:.3f}, sans coupe {c['sans_coupe']:.3f})", flush=True)
         if a.detail:
             d = n["detail"]
             print(f"{'groupes, % de la surface':>28s}      " + "".join(f"{x:6.1f}" for x in d["groupes"]))

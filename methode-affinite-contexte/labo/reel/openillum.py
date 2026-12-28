@@ -1,0 +1,338 @@
+"""Photos OLAT d'OpenIllumination (CC BY 4.0, https://oppo-us-research.github.io/OpenIllumination/) vers le format `objet.json`, lu comme Bonn.
+
+python -m labo.reel.openillum telecharger <objets> [--vues A1,A2] [--lampes 0,1,2 | 48]
+python -m labo.reel.openillum rnbneus2 <objet>            # normales par stéréophotométrie calibrée, entrée de RNb-NeuS2
+python -m labo.reel.openillum convertir <objet> --maillage m.ply [--lampes 48]
+
+Tout est sous `MATERIALS_SEG_DATA` : `openillum_brut/` (téléchargé), `openillum_rnb/`, `openillum/` (lu par `charger_scene("openillum", objet, "d8")`).
+
+Ce que les fichiers du jeu ne disent pas, et qui est corrigé ici (mesures du 2026-12-28, détail dans les notes de recherche) :
+- les `transforms_*.json` ont perdu le point principal de chaque caméra (jusqu'à 1 800 px). Retrouvé par appariement entre vues, 1 px d'erreur médiane.
+  Les 22 caméras sont les mêmes pour tous les objets, la table vaut pour tous.
+- `light_pos.npy` est dans le repère des appareils photo (DSLR), pas dans celui des caméras rapides des OLAT : rotation `Q`.
+Suppositions : lampes à 1 m du centre, toutes de même intensité, 1 unité du jeu = 1 m (banc d'environ 2 m de diamètre), papier blanc d'albédo 0,8.
+
+Les repères sont en millimètres. Caméras OpenCV, `R` de la caméra vers le monde, premier pixel centré en (0, 0).
+"""
+
+import argparse
+import json
+import os
+import time
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+BASE = "https://huggingface.co/datasets/OpenIllumination/OpenIllumination/resolve/main/"
+VUES = "A1 A2 A3 A4 A5 A6 B2 B3 B4 B5 B6 C1 C2 C3 C4 C5 C6 D1 D3 D4 D5 D6".split()
+N_LAMPES = 142
+TAILLE = (4096, 3000)  # hauteur, largeur
+MM = 1000.0  # par unité du jeu
+# Point principal de chaque caméra, écart au centre de l'image en pixels (colonne, ligne)
+POINTS_PRINCIPAUX = dict(zip(VUES, [
+    (-287, 281), (-267, 1408), (-517, 907), (-467, 306), (-356, 658), (-214, 246), (-461, 715), (-148, 707), (-384, 566), (-117, 591), (-135, 940),
+    (-153, 1103), (-4, 439), (172, 710), (109, 658), (277, 473), (380, 721), (386, 691), (592, 974), (500, 722), (335, 1790), (416, 344)]))
+# Du repère de `light_pos.npy` à celui des caméras des OLAT, d'après les centres des 22 caméras dans les deux repères
+Q = np.array([[-0.26849, 0.13369, 0.95396], [-0.09929, 0.98121, -0.16546], [-0.95815, -0.13914, -0.25017]])
+# Valeur, sur 255 et au-dessus du noir, d'un blanc parfait à 1 m face à la lampe : 0,32 lu sur le papier blanc du support de `obj_09_ball`, divisé par 0,8
+BLANC = 0.40
+
+
+def racine():
+    return Path(os.environ["MATERIALS_SEG_DATA"])
+
+
+def brut(objet):
+    return racine() / "openillum_brut" / objet
+
+
+def lire_lampes(spec, positions):
+    """`None` : toutes. Une liste `0,5,9` : celles-là. Un seul nombre n : n lampes bien réparties."""
+    if spec is None:
+        return list(range(len(positions)))
+    if "," in spec:
+        return [int(x) for x in spec.split(",") if x]
+    n = int(spec)
+    p = positions / np.linalg.norm(positions, axis=1, keepdims=True)
+    choix = [0]
+    while len(choix) < min(n, len(p)):
+        choix.append(int(np.argmax(np.min(np.linalg.norm(p[:, None] - p[choix], axis=2), axis=1))))
+    return sorted(choix)
+
+
+def _prendre(url, chemin, essais=8):
+    if chemin.exists() and chemin.stat().st_size:
+        return 0
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    for k in range(essais):
+        try:
+            with urllib.request.urlopen(url, timeout=120) as r:
+                donnees = r.read()
+            break
+        except urllib.error.HTTPError as e:
+            if e.code != 429 and e.code < 500 or k == essais - 1:
+                raise
+            time.sleep(min(int(e.headers.get("Retry-After") or 0) or 2 ** k * 5, 300))
+        except OSError:
+            if k == essais - 1:
+                raise
+            time.sleep(2 ** k)
+    provisoire = chemin.with_name(chemin.name + ".part")
+    provisoire.write_bytes(donnees)
+    provisoire.replace(chemin)  # un fichier présent est donc entier
+    return len(donnees)
+
+
+def telecharger(objet, vues=VUES, lampes=None, fils=8):
+    """Reprenable. Environ 6 Mo de fichiers fixes, puis 250 Ko par vue et par lampe : 0,8 Go par objet complet."""
+    d, u = brut(objet), f"{BASE}OLAT/{objet}/"
+    _prendre(BASE + "light_pos.npy", d.parent / "light_pos.npy")
+    choix = lire_lampes(lampes, np.load(d.parent / "light_pos.npy"))
+    travaux = [(u + f"output/transforms_{s}.json", d / f"transforms_{s}.json") for s in ("train", "test")]
+    travaux += [(u + f"output/obj_masks/{v}.png", d / "masques" / f"{v}.png") for v in vues]
+    travaux += [(u + f"Lights/{j:03d}/raw_undistorted/{v}.jpg", d / v / f"{j:03d}.jpg") for v in vues for j in choix]
+    with ThreadPoolExecutor(fils) as ex:
+        octets = sum(ex.map(lambda t: _prendre(*t), travaux))
+    print(f"{objet} : {len(travaux)} fichiers, {octets / 1e6:.0f} Mo nouveaux")
+
+
+def cameras(dossier):
+    """{vue: (K, R, C en mm)} dans les pixels de l'image entière."""
+    trames = {}
+    for s in ("train", "test"):
+        trames |= json.loads((dossier / f"transforms_{s}.json").read_text(encoding="utf-8"))["frames"]
+    sortie = {}
+    for v, t in trames.items():
+        M = np.array(t["transform_matrix"])
+        f = TAILLE[1] / 2 / np.tan(t["camera_angle_x"] / 2)
+        dx, dy = POINTS_PRINCIPAUX[v]
+        K = np.array([[f, 0, TAILLE[1] / 2 + dx], [0, f, TAILLE[0] / 2 + dy], [0, 0, 1.0]])
+        sortie[v] = (K, M[:3, :3], M[:3, 3] * MM)
+    return sortie
+
+
+def lampes_monde(positions):
+    """[L, 3] en mm. Les positions du jeu sont des directions de longueur à peu près 1."""
+    return (positions / np.linalg.norm(positions, axis=1, keepdims=True)) @ Q.T * MM
+
+
+def presentes(dossier, vue):
+    return sorted(int(p.stem) for p in (dossier / vue).glob("*.jpg"))
+
+
+def lire_masque(dossier, vue):
+    with Image.open(dossier / "masques" / f"{vue}.png") as im:
+        return np.asarray(im) > 0
+
+
+def cadre(masque, marge, q):
+    """(y0, y1, x0, x1) autour du masque, de côtés multiples de q."""
+    y, x = np.nonzero(masque)
+    y0, x0 = max(int(y.min()) - marge, 0), max(int(x.min()) - marge, 0)
+    h, w = min(int(y.max()) + 1 + marge, masque.shape[0]) - y0, min(int(x.max()) + 1 + marge, masque.shape[1]) - x0
+    return y0, y0 + h // q * q, x0, x0 + w // q * q
+
+
+def reduire(a, q):
+    h, w = a.shape[0] // q, a.shape[1] // q
+    return a[:h * q, :w * q].reshape(h, q, w, q, *a.shape[2:]).mean(axis=(1, 3))
+
+
+def reduire_K(K, x0, y0, q):
+    """K après découpe en (x0, y0) puis moyenne par blocs de q, le premier pixel restant centré en (0, 0)."""
+    S = np.array([[1 / q, 0, -(x0 + (q - 1) / 2) / q], [0, 1 / q, -(y0 + (q - 1) / 2) / q], [0, 0, 1.0]])
+    return S @ K
+
+
+def lire_vue(dossier, vue, lampes, boite, q):
+    """[L, h, w, 3] en valeurs de fichier : 1 est ce que renvoie un blanc parfait à 1 m face à la lampe."""
+    y0, y1, x0, x1 = boite
+
+    def une(j):
+        with Image.open(dossier / vue / f"{j:03d}.jpg") as im:
+            a = np.asarray(im.convert("RGB"), np.float32)
+        # Le noir du capteur, pris dans le coin sombre de chaque image
+        return reduire(a[y0:y1, x0:x1], q) - np.median(a[-400::4, :400:4].reshape(-1, 3), axis=0)
+
+    with ThreadPoolExecutor(4) as ex:
+        pile = np.stack(list(ex.map(une, lampes))).astype(np.float32)
+    return pile / (255 * BLANC)
+
+
+def _exr(chemin, image):
+    import OpenEXR
+
+    entete = {"compression": OpenEXR.ZIP_COMPRESSION, "type": OpenEXR.scanlineimage}
+    OpenEXR.File(entete, {"RGB": np.ascontiguousarray(image, np.float16)}).write(str(chemin))
+
+
+def convertir(objet, maillage, lampes="48", q=2, marge=24):
+    """Écrit `openillum/<objet>/`. `maillage` : PLY en mm, dans le repère des caméras (la sortie de RNb-NeuS2 sur `preparer`)."""
+    import trimesh
+
+    d, sortie = brut(objet), racine() / "openillum" / objet
+    positions = np.load(d.parent / "light_pos.npy")
+    cams = cameras(d)
+    vues = [v for v in VUES if v in cams and (d / v).is_dir()]
+    choix = lire_lampes(lampes, positions)
+    manque = [v for v in vues if not set(choix) <= set(presentes(d, v))]
+    if manque:
+        raise FileNotFoundError(f"lampes non téléchargées pour {manque}")
+    (sortie / "masques").mkdir(parents=True, exist_ok=True)
+    (sortie / "images").mkdir(exist_ok=True)
+    trimesh.load(maillage, process=False, force="mesh").export(sortie / "maillage.ply")
+    monde, poses = lampes_monde(positions)[choix], []
+    for v in vues:
+        K, R, C = cams[v]
+        masque = lire_masque(d, v)
+        boite = cadre(masque, marge, q)
+        y0, y1, x0, x1 = boite
+        Image.fromarray((reduire(masque[y0:y1, x0:x1].astype(np.float32), q) > 0.5).astype(np.uint8) * 255).save(sortie / "masques" / f"{v}.png")
+        noms = [f"images/{v}_{j:03d}.exr" for j in choix]
+        for nom, image in zip(noms, lire_vue(d, v, choix, boite, q)):
+            _exr(sortie / nom, image)
+        poses.append({"nom": v, "K": reduire_K(K, x0, y0, q).tolist(), "R": R.tolist(), "C": C.tolist(), "images": noms,
+                      "masque": f"masques/{v}.png", "lumieres": monde.tolist()})
+        print(objet, v, (y1 - y0) // q, "x", (x1 - x0) // q, flush=True)
+    contenu = {"maillage": "maillage.ply", "gamma": 1.0, "distance_reference": MM, "poses": poses,
+               "source": "OpenIllumination, CC BY 4.0, https://huggingface.co/datasets/OpenIllumination/OpenIllumination", "lampes": choix}
+    (sortie / "objet.json").write_text(json.dumps(contenu), encoding="utf-8")
+    return sortie
+
+
+def stereophotometrie(I, L, tours=4):
+    """Normales et albédo par moindres carrés pondérés : I [L, P, 3] corrigé de la distance, L [L, P, 3] directions unitaires.
+
+    Les ombres (sous 15 % du 9e décile du pixel) et les reflets (au-dessus du 8e) sont écartés, puis les écarts pèsent en valeur absolue."""
+    lum = I.mean(-1)
+    bas, haut = np.quantile(lum, 0.9, axis=0) * 0.15, np.quantile(lum, 0.8, axis=0)
+    garde = ((lum > np.maximum(bas, 0.004)) & (lum <= haut)).astype(np.float32)
+    poids = garde
+    for _ in range(tours):
+        A = np.einsum("lp,lpi,lpj->pij", poids, L, L) + 1e-6 * np.eye(3)
+        g = np.linalg.solve(A, np.einsum("lp,lpi,lp->pi", poids, L, lum)[..., None])[..., 0]
+        ecart = np.abs(lum - np.einsum("lpi,pi->lp", L, g))
+        poids = garde / np.maximum(ecart, 0.004)
+    N = g / np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-9)
+    cos = np.maximum(np.einsum("lpi,pi->lp", L, N), 0) * garde
+    albedo = np.einsum("lp,lpc->pc", cos, I) / np.maximum((cos**2).sum(0), 1e-9)[:, None]
+    return N.astype(np.float32), albedo.astype(np.float32)
+
+
+def centre_objet(cams, masques):
+    """Point le plus proche des rayons des centres des masques, et rayon d'une boule qui contient l'objet (mm)."""
+    A, b, demi = np.zeros((3, 3)), np.zeros(3), []
+    for v, m in masques.items():
+        K, R, C = cams[v]
+        y, x = np.nonzero(m)
+        d = R @ np.linalg.solve(K, [(x.min() + x.max()) / 2, (y.min() + y.max()) / 2, 1.0])
+        d /= np.linalg.norm(d)
+        P = np.eye(3) - np.outer(d, d)
+        A += P
+        b += P @ C
+        demi.append(np.hypot(np.ptp(x), np.ptp(y)) / 2 / K[0, 0])
+    centre = np.linalg.solve(A, b)
+    return centre, float(max(r * np.linalg.norm(cams[v][2] - centre) for r, v in zip(demi, masques)))
+
+
+def _png16(chemin, rgb):
+    """PNG 16 bits en couleur, que Pillow ne sait pas écrire."""
+    import struct
+    import zlib
+
+    a = np.ascontiguousarray(np.clip(np.round(rgb * 65535), 0, 65535), ">u2")
+    lignes = b"".join(b"\0" + ligne.tobytes() for ligne in a)
+
+    def bloc(nom, donnees):
+        return struct.pack(">I", len(donnees)) + nom + donnees + struct.pack(">I", zlib.crc32(nom + donnees))
+
+    entete = struct.pack(">IIBBBBB", a.shape[1], a.shape[0], 16, 2, 0, 0, 0)
+    Path(chemin).write_bytes(b"\x89PNG\r\n\x1a\n" + bloc(b"IHDR", entete) + bloc(b"IDAT", zlib.compress(lignes, 6)) + bloc(b"IEND", b""))
+
+
+def preparer(objet, q=2, marge=24):
+    """Entrée de RNb-NeuS2 (`openillum_rnb/<objet>/` : normal, albedo, mask, cameras.npz), en mm.
+
+    Normales dans le repère de la caméra, convention OpenGL (x à droite, y en haut, z vers la caméra), comme les lit son code
+    (`src/testbed_nerf.cu`, `tests/synthetic_scene.py`). Son premier pixel est centré en (0,5, 0,5)."""
+    d, sortie = brut(objet), racine() / "openillum_rnb" / objet
+    positions = np.load(d.parent / "light_pos.npy")
+    cams = cameras(d)
+    vues = [v for v in VUES if v in cams and (d / v).is_dir() and presentes(d, v)]
+    masques = {v: lire_masque(d, v) for v in vues}
+    centre, rayon = centre_objet(cams, masques)
+    boites = {v: cadre(masques[v], marge, q) for v in vues}
+    H = min(max(b[1] - b[0] for b in boites.values()), TAILLE[0] // q * q)  # RNb-NeuS2 veut une seule taille
+    W = min(max(b[3] - b[2] for b in boites.values()), TAILLE[1] // q * q)
+    for n in ("normal", "albedo", "mask"):
+        (sortie / n).mkdir(parents=True, exist_ok=True)
+    monde, table = lampes_monde(positions), {}
+    for i, v in enumerate(vues):
+        K, R, C = cams[v]
+        y0, _, x0, _ = boites[v]
+        y0, x0 = min(y0, TAILLE[0] - H), min(x0, TAILLE[1] - W)
+        k = reduire_K(K, x0, y0, q)
+        m = reduire(masques[v][y0:y0 + H, x0:x0 + W].astype(np.float32), q) > 0.5
+        lampes = presentes(d, v)
+        I = lire_vue(d, v, lampes, (y0, y0 + H, x0, x0 + W), q)[:, m]
+        y, x = np.nonzero(m)
+        rayons = np.stack([x, y, np.ones(len(x))], 1) @ np.linalg.inv(k).T @ R.T
+        rayons /= np.linalg.norm(rayons, axis=1, keepdims=True)
+        # Sans surface, chaque pixel est posé sur le plan qui passe par le centre de l'objet : les directions des lampes y sont justes à quelques degrés
+        P = C + rayons * (np.dot(centre - C, R[:, 2]) / (rayons @ R[:, 2]))[:, None]
+        normales, albedo = np.zeros((len(x), 3), np.float32), np.zeros((len(x), 3), np.float32)
+        for a in range(0, len(x), 20_000):
+            t = slice(a, a + 20_000)
+            vers = (monde[lampes][:, None] - P[None, t]).astype(np.float32)
+            r = np.linalg.norm(vers, axis=2, keepdims=True)
+            normales[t], albedo[t] = stereophotometrie(I[:, t] * (r / MM) ** 2, vers / r)
+        dos = (normales * rayons).sum(1) > -0.05  # tournée à l'opposé de la caméra : mesure ratée
+        normales[dos] = -rayons[dos]
+        n_img, a_img = np.zeros((*m.shape, 3)), np.zeros((*m.shape, 3))
+        n_img[m] = (normales @ R * [1, -1, -1] + 1) / 2
+        a_img[m] = albedo
+        _png16(sortie / "normal" / f"{i:03d}.png", n_img)
+        _png16(sortie / "albedo" / f"{i:03d}.png", a_img)
+        Image.fromarray(m.astype(np.uint8) * 255).save(sortie / "mask" / f"{i:03d}.png")
+        K4, M = np.eye(4), np.eye(4)
+        K4[:3, :3] = k + [[0, 0, 0.5], [0, 0, 0.5], [0, 0, 0]]
+        M[:3, :3], M[:3, 3] = R.T, -R.T @ C
+        S = np.diag([rayon, rayon, rayon, 1.0])
+        S[:3, 3] = centre
+        table[f"world_mat_{i}"], table[f"scale_mat_{i}"] = K4 @ M, S
+        print(objet, v, len(lampes), "lampes", flush=True)
+    np.savez(sortie / "cameras.npz", **table)
+    (sortie / "vues.json").write_text(json.dumps(vues), encoding="utf-8")
+    return sortie
+
+
+def principal(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    s = p.add_subparsers(dest="commande", required=True)
+    t = s.add_parser("telecharger")
+    t.add_argument("objets", nargs="+")
+    t.add_argument("--vues", type=lambda x: x.split(","), default=VUES)
+    t.add_argument("--lampes")
+    for nom in ("rnbneus2", "convertir"):
+        c = s.add_parser(nom)
+        c.add_argument("objet")
+        c.add_argument("--reduction", type=int, default=2)
+        if nom == "convertir":
+            c.add_argument("--maillage", type=Path, required=True)
+            c.add_argument("--lampes", default="48")
+    a = p.parse_args(argv)
+    if a.commande == "telecharger":
+        for objet in a.objets:
+            telecharger(objet, a.vues, a.lampes)
+    elif a.commande == "rnbneus2":
+        print(preparer(a.objet, a.reduction))
+    else:
+        print(convertir(a.objet, a.maillage, a.lampes, a.reduction))
+
+
+if __name__ == "__main__":
+    principal()
