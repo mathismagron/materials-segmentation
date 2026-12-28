@@ -1,0 +1,54 @@
+"""La reprise des bords : la frontière va au contour de la photo, un décor n'en crée pas, et elle ne va pas loin."""
+
+import numpy as np
+import torch
+from scipy import ndimage
+
+from labo.reel import frontieres as F
+
+H, W = 60, 90
+FORME, CELLULES = np.array([H, W, 1]), np.arange(H * W)
+VRAI = np.zeros((H, W), int)
+VRAI[:, 45:] = 1
+
+
+def monde(flou=4.0):
+    """Description floue de part et d'autre du vrai bord, photo nette, et un décor loin du bord."""
+    x = ndimage.gaussian_filter1d(VRAI.astype(np.float32), flou, axis=1) * 2.5
+    z = torch.tensor(np.stack([x, 0 * x], -1).reshape(-1, 2) + np.random.default_rng(0).normal(0, 0.25, (H * W, 2)), dtype=torch.float32)
+    photo = np.where(VRAI, 0.6, 0.4).astype(np.float32)
+    photo[20:40, 10:20] = 0.9
+    return [(1.0, z, 2.0)], torch.tensor(photo)[None]
+
+
+def test_le_bord_va_au_contour_de_la_photo():
+    avis, photo = monde()
+    e = np.zeros((H, W), int)
+    e[:, 48:] = 1  # trois cellules trop loin
+    seul = F.reprendre_vue(e.ravel(), FORME, CELLULES, 1.0, avis)
+    guide = F.reprendre_vue(e.ravel(), FORME, CELLULES, 1.0, avis, photo)
+    juste = lambda t: (t == VRAI.ravel()).mean()
+    assert juste(guide) > 0.995 and juste(guide) >= juste(seul) > juste(e.ravel()) - 0.02
+    assert (guide.reshape(H, W)[:, :38] == 0).all()  # le décor n'a rien créé
+
+
+def test_une_frontiere_ne_va_pas_loin():
+    avis, photo = monde()
+    e = np.zeros((H, W), int)
+    e[:, 70:] = 1  # fausse de 25 mm : la reprise ne doit pas inventer une grande zone
+    t = F.reprendre_vue(e.ravel(), FORME, CELLULES, 1.0, avis, photo).reshape(H, W)
+    assert (t[:, :64] == 0).all()
+
+
+def test_f1_en_pixels():
+    garder = np.ones((H, W), bool)
+    decale = np.roll(VRAI, 3, 1)
+    decale[:, :3] = 0
+    assert F.f1_une(VRAI, VRAI, garder, 1) == 1 and F.f1_une(decale, VRAI, garder, 1) == 0 and F.f1_une(decale, VRAI, garder, 3) == 1
+    assert F.f1_une(VRAI, 0 * VRAI, garder, 1) is None
+
+
+def test_pas_en_mm():
+    y, x = np.mgrid[:H, :W]
+    P = np.stack([0.4 * x, 0.4 * y, 0 * x], -1).reshape(-1, 3)
+    assert abs(F.pas_mm(P, CELLULES, FORME) - 0.4) < 1e-6

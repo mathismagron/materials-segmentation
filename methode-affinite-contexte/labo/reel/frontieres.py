@@ -1,0 +1,247 @@
+"""E132 : la finesse des frontières. Mesure, et reprise des bords d'une carte par vue.
+
+    python -m labo.reel.frontieres mesurer <cartes>:<essai@niveau> [...] [--objets ...] [--json <f>]
+        F-score des frontières entre matières, à 0,5, 1, 2 et 4 mm, moyenne des vues d'un objet. La vérité est celle de chaque pixel. `sneakers` : zone de réglage seulement.
+    python -m labo.reel.frontieres reprendre <cartes>:<essai@niveau> <sortie> --avis "t=<dossier>" [--methode groupes|crf] [--photos <photos de labo.lampes>]
+        Les mêmes groupes, avec des bords repris. Écrit des cartes au même format, notées comme les autres.
+
+Aucune vérité ne sert à reprendre un bord. Une frontière ne peut que se déplacer, de `PORTEE_MM` au plus : aucune ne naît, un décor n'en crée donc pas.
+"""
+
+import argparse
+import json
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+import numpy as np
+import torch
+from PIL import Image
+from scipy import ndimage
+
+from labo.reel.avis import DEV2, MESURES, S
+from labo.visuel import GRIS
+
+TOLERANCES_MM = (0.5, 1.0, 2.0, 4.0)
+PORTEE_MM, SUR_MM = 5.0, 2.5  # une frontière bouge au plus de l'un ; une cellule plus loin que l'autre de toute frontière décrit sûrement sa matière
+VOISINS_CRF, SIGMA_LIEU, SIGMA_PHOTO, POIDS_CRF, TOURS_CRF = 4, 2.0, 0.06, 4.0, 8
+
+
+def verite_pixels(cas):
+    """Matière de chaque pixel de la photo (0 dehors, 255 incertain), sans variante."""
+    from donnees import annotation, notation, zones
+
+    objet, tier, pose = cas.rsplit("_", 3)[0], cas.rsplit("_", 3)[1], int(cas.rsplit("_", 2)[1][1:])
+    if objet in DEV2 or objet in MESURES:
+        B = Path.home() / "donnees" / ("dev2-affinite" if objet in DEV2 else "bonn2012")
+        return np.asarray(Image.open(B / objet / "verite" / "d8" / f"pose_{pose:02d}" / "materiau.png")).astype(np.int64)
+    jeu = json.loads((Path(__file__).parent / "poses.json").read_text(encoding="utf-8"))["objets"][objet]["jeu"]
+    legende, materiau, zone = notation.verite(jeu, objet, tier, pose)
+    m = np.asarray(zones.lecture_carte(legende, materiau, zone, None)).astype(np.int64) if zone is not None else np.asarray(materiau).astype(np.int64)
+    m[m == zones.HORS_NOTE] = 255
+    assert annotation
+    return m
+
+
+def grille(v, cellules, forme, vide):
+    """Une valeur par cellule remise dans la grille [h, w, ...]."""
+    h, w = int(forme[0]), int(forme[1])
+    g = np.full((h * w, *np.shape(v)[1:]), vide, np.asarray(v).dtype)
+    g[cellules] = v
+    return g.reshape(h, w, *np.shape(v)[1:])
+
+
+def pas_mm(P, cellules, forme):
+    """Taille d'une cellule sur l'objet, en mm : la distance médiane entre deux cellules côte à côte."""
+    g = grille(np.asarray(P, np.float32), cellules, forme, np.nan)
+    d = np.linalg.norm(g[:, 1:] - g[:, :-1], axis=-1)
+    return float(np.nanmedian(d))
+
+
+def raster_de(cas):
+    return torch.load(S / "e102/refs" / f"{cas}__0.pt", weights_only=False)
+
+
+def f1_une(pred, vrai, garder, tolerance):
+    """Précision et rappel des frontières à une tolérance ronde, en pixels. Même définition que `donnees.evaluation.f1_frontieres`, avec un disque."""
+    from donnees.evaluation import _transitions_4
+
+    a, b = _transitions_4(pred, garder)[0], _transitions_4(vrai, garder)[0]
+    if not b.any():
+        return None
+    if not a.any():
+        return 0.0
+    da, db = ndimage.distance_transform_edt(~a), ndimage.distance_transform_edt(~b)
+    p, r = float((db[a] <= tolerance).mean()), float((da[b] <= tolerance).mean())
+    return 2 * p * r / max(p + r, 1e-9)
+
+
+def mesurer_un(tache):
+    objet, dossiers = tache
+    from labo.reel.zones import cote
+
+    R = {n: [] for n in dossiers}
+    for f in sorted(next(iter(dossiers.values())).glob(f"{objet}/3d/{objet}_*_v8.npz")):
+        vrai, d = verite_pixels(f.stem), raster_de(f.stem)
+        P = d["P"].float().numpy()
+        for n, dossier in dossiers.items():
+            with np.load(dossier / objet / "3d" / f.name) as z:
+                e, forme, cellules, (y0, x0) = z["e"].astype(np.int64) + 1, z["forme"], z["cellules"], (int(v) for v in z["origine"])
+            h, w, q = (int(v) for v in forme)
+            c = np.sort(cellules)
+            ici = (cote(P) == -1) if objet == "sneakers" else np.ones(len(P), bool)
+            plein = lambda v, vide: grille(v, c, forme, vide).repeat(q, 0).repeat(q, 1)
+            pred, zone = plein(e[np.argsort(cellules)], 0), plein(ici, False)
+            v = np.zeros_like(pred)
+            m = vrai[y0:y0 + h * q, x0:x0 + w * q]
+            v[: m.shape[0], : m.shape[1]] = m
+            garder = (v > 0) & (v != 255) & (pred > 0) & zone
+            mm = pas_mm(P, c, forme) / q
+            if garder.sum() > 500:
+                r = [f1_une(pred, v, garder, max(t / mm, 1.0)) for t in TOLERANCES_MM]
+                if r[0] is not None:
+                    R[n].append(r)
+    return objet, {n: (np.mean(x, 0).tolist() if x else None) for n, x in R.items()}
+
+
+def dossier_de(x):
+    d, _, e = x.partition(":")
+    return S / "cartes" / d / e
+
+
+def mesurer(a):
+    dossiers = {x: dossier_de(x) for x in a.cartes}
+    with ProcessPoolExecutor(a.fils) as ex:
+        T = dict(ex.map(mesurer_un, [(o, dossiers) for o in a.objets]))
+    for n in dossiers:
+        print(f"\n{n}\n{'mm':>14s}" + "".join(f"{t:8.1f}" for t in TOLERANCES_MM))
+        for o in a.objets:
+            if T[o][n]:
+                print(f"{o:>14s}" + "".join(f"{x:8.3f}" for x in T[o][n]))
+        print(f"{'moyenne':>14s}" + "".join(f"{x:8.3f}" for x in np.mean([T[o][n] for o in a.objets if T[o][n]], 0)), flush=True)
+    if a.json:
+        a.json.write_text(json.dumps(T, indent=1), encoding="utf-8")
+
+
+# ------------------------------------------------------------------------------------------------ reprendre les bords
+
+
+def distances(g, K, dedans):
+    """[K, h, w] : distance de chaque cellule à chaque groupe, en cellules. 0 dans le groupe."""
+    return np.stack([ndimage.distance_transform_edt(~((g == k) & dedans)) if ((g == k) & dedans).any() else np.full(g.shape, 1e6) for k in range(K)])
+
+
+def unaires(avis, sur, e, K):
+    """Log-cote moyenne [N, K] de chaque cellule avec les cellules sûres de chaque groupe : biais - |z - moyenne|² - variance. Exact sans écrêtage, et sans comparer les paires."""
+    total = 0.0
+    for poids, z, biais in avis:
+        u = torch.zeros(len(z), K)
+        u[torch.arange(len(z)), torch.as_tensor(e)] = torch.as_tensor(sur, dtype=torch.float32)
+        n = u.sum(0).clamp_min(1)
+        mu = u.T @ z / n[:, None]
+        var = u.T @ (z**2).sum(1) / n - (mu**2).sum(1)
+        s = biais - torch.cdist(z, mu) ** 2 - var
+        total = total + poids * torch.where(u.sum(0) >= 10, s, -6.0).clamp(-20, 6)
+    return total
+
+
+def champ_moyen(U, permis, guide, dedans, poids=POIDS_CRF):
+    """Champ moyen d'un modèle de Potts sur la grille [h, w] : deux cellules proches et de même aspect préfèrent la même matière. `U` [K, h, w], `guide` [C, h, w]."""
+    U = torch.where(permis, U, torch.tensor(-1e4))
+    Q, r = U.softmax(0) * dedans, VOISINS_CRF
+    pas = [(dy, dx) for dy in range(-r, r + 1) for dx in range(-r, r + 1) if (dy or dx) and dy * dy + dx * dx <= r * r]
+    decaler = lambda x, dy, dx: torch.roll(x, (dy, dx), (-2, -1))
+    G = [torch.exp(-((guide - decaler(guide, *p)) ** 2).mean(0) / (2 * SIGMA_PHOTO**2) - (p[0] ** 2 + p[1] ** 2) / (2 * SIGMA_LIEU**2)) * dedans * decaler(dedans, *p) for p in pas]
+    norme = sum(G).clamp_min(1e-6)
+    for _ in range(TOURS_CRF):
+        M = sum(g * decaler(Q, *p) for g, p in zip(G, pas)) / norme
+        Q = (U + poids * M).softmax(0) * dedans
+    return Q
+
+
+def guide_de(photos, cas, forme, lampes=2):
+    """Aspect de chaque cellule [C, h, w] dans [0, 1] : l'image de base et quelques photos sous une lampe."""
+    h, w, q = (int(v) for v in forme)
+    ims = [photos / f"{cas}__0_{n}.png" for n in ("base", *(f"l{j}" for j in range(lampes)))]
+    x = np.concatenate([np.asarray(Image.open(f).convert("RGB"), np.float32) / 255 for f in ims], -1)[: h * q, : w * q]
+    return torch.from_numpy(x.reshape(h, q, w, q, -1).mean((1, 3))).permute(2, 0, 1)
+
+
+def reprendre_vue(e, forme, cellules, mm, avis, guide=None):
+    """Nouvelle étiquette de chaque cellule. `avis` : [(poids, z par cellule, biais)]. `guide` : sinon, la cote décide seule."""
+    K = int(e.max()) + 1
+    g, dedans = grille(e.astype(np.int64), cellules, forme, 0), grille(np.ones(len(e), bool), cellules, forme, False)
+    D = distances(g, K, dedans) * mm
+    autre = np.min(np.where(np.arange(K)[:, None, None] == g[None], np.inf, D), 0)  # distance à la matière différente la plus proche
+    sur = autre[dedans] > SUR_MM
+    U = unaires(avis, sur, e, K)
+    permis = torch.as_tensor(D <= PORTEE_MM)
+    if guide is None:
+        n = torch.where(permis[:, torch.as_tensor(dedans)].T, U, torch.tensor(-1e4)).argmax(1)
+        return n.numpy()
+    carte = torch.zeros(K, *g.shape)
+    carte[:, torch.as_tensor(dedans)] = U.T.float()
+    return champ_moyen(carte, permis, guide, torch.as_tensor(dedans, dtype=torch.float32)).argmax(0).numpy()[dedans]
+
+
+def reprendre_un(tache):
+    from labo.bords import avis_cellules
+    from labo.reel.avis import noter
+
+    objet, source, sortie, avis, methode, photos = tache
+    torch.set_num_threads(2)
+    but = sortie / objet / "3d"
+    but.mkdir(parents=True, exist_ok=True)
+    for f in sorted((source / objet / "3d").glob(f"{objet}_*_v8.npz")):
+        with np.load(f) as z:
+            r = {k: z[k] for k in z.files}
+        c = r["cellules"].astype(np.int64)
+        assert (np.diff(c) > 0).all(), f.name
+        P = raster_de(f.stem)["P"].float().numpy()
+        t = reprendre_vue(r["e"].astype(np.int64), r["forme"], c, pas_mm(P, c, r["forme"]), avis_cellules(avis, f.stem), guide_de(photos, f.stem, r["forme"]) if methode == "crf" else None)
+        r["e"] = t.astype(np.uint8)
+        r["tous"] = r["e"][None]
+        np.savez_compressed(but / f.name, **r)
+    s = source / objet / "3d" / f"{objet}_surface.npz"
+    (but / s.name).write_bytes(s.read_bytes())
+    if objet in ("sneakers", "plate"):
+        from labo.reel import zones
+
+        n = zones.noter(objet, but, "reglage" if objet == "sneakers" else "tout")["principale"]
+        note = (n["ari"] if objet == "sneakers" else 1 - n["detachee"], n["groupes"])
+    else:
+        note = noter(objet, but.parent)
+    (but.parent / "note.txt").write_text(f"{note[0]} {note[1]}")
+    avant = (source / objet / "note.txt").read_text().split()
+    return objet, float(avant[0]), float(note[0])
+
+
+def reprendre(a):
+    source = dossier_de(a.carte)
+    with ProcessPoolExecutor(a.fils) as ex:
+        for o, avant, apres in ex.map(reprendre_un, [(o, source, S / "cartes" / a.sortie / source.name, a.avis, a.methode, a.photos) for o in a.objets]):
+            print(f"{o:14s} {avant:.3f} -> {apres:.3f}", flush=True)
+
+
+def principal():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    s = p.add_subparsers(required=True)
+    m, r = s.add_parser("mesurer"), s.add_parser("reprendre")
+    m.add_argument("cartes", nargs="+")
+    m.add_argument("--json", type=Path)
+    m.set_defaults(faire=mesurer)
+    r.add_argument("carte")
+    r.add_argument("sortie")
+    r.add_argument("--avis", required=True)
+    r.add_argument("--methode", choices=("groupes", "crf"), default="crf")
+    r.add_argument("--photos", type=Path, default=S / "photos2")
+    r.set_defaults(faire=reprendre)
+    for x in (m, r):
+        x.add_argument("--objets", type=lambda t: [o for y in t.split(",") for o in (DEV2 if y == "dev2" else (y,))], default=[*"moka_pot minotaur buddha Shoe Moulage sneakers plate".split(), *DEV2])
+        x.add_argument("--fils", type=int, default=5)
+    a = p.parse_args()
+    a.faire(a)
+
+
+if __name__ == "__main__":
+    assert GRIS
+    principal()

@@ -3452,6 +3452,15 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Question** : deux graines de la même tête se trompent aux mêmes endroits, car elles lisent le même DINOv3 (ViT-L). Une tête posée sur le modèle plus grand (ViT-H+, 840 millions de poids) apporte-t-elle un avis plus indépendant ?
 - **Critère, écrit le 2026-12-28 à 23:07 UTC avant tout entraînement**, mêmes scènes et mêmes options que L4 : la moyenne L4 et H1 fait au moins 2 % de perte hors objet de moins que la moyenne L4 et L5 (deux graines du même modèle).
 
+### E132. Des frontières précises
+
+- **Demande du groupe, 2026-12-28 à 23:44 UTC** : à terme la carte doit aider DyNSR, donc avoir des frontières bien plus fines. Idée de départ : peu de points pour trouver les matières, puis plus de finesse seulement près des frontières, sans comparer toutes les paires.
+- **Faits mesurés dans un fil annexe** (`sneakers`, pose 43, à revérifier) : la cote moyenne d'une cellule avec un groupe se calcule exactement avec la moyenne et la variance du groupe, en 0,3 s au lieu de deux minutes. Et la description passe d'une matière à l'autre sur 4 à 6 cellules (3 à 5 mm) : un carré du modèle visuel couvre 6,5 cellules.
+- **Mesure** (`labo.reel.frontieres mesurer`) : F-score des frontières de chaque vue, face à la vérité de chaque pixel, à 0,5, 1, 2 et 4 mm. L'ARI ne voit presque pas les frontières.
+- **Essai 1** (`reprendre`) : près d'une frontière (5 mm au plus), chaque cellule rechoisit sa matière d'après la moyenne et la variance des cellules sûres de chaque groupe, puis un champ moyen (à la manière de Krähenbühl et Koltun, 2011) colle la frontière aux contours de la photo. Aucune frontière ne naît, donc un décor n'en crée pas. Les réglages (portée, largeur, poids) sont fixés sans vérité.
+- **Essai 2** : la même chose avec des descriptions lues plus finement près des bords.
+- **Critère, écrit le 2026-12-28 à 23:52 UTC avant lecture** : F-score à 1 mm, moyenne des objets, plus haut d'au moins 0,05 face à la carte de départ, sans perdre plus de 0,005 d'ARI en moyenne ni 0,01 sur un objet.
+
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
 - **Modèle de sélection de matière de DuMaS** (poids publics, recherche seulement, `labo.dumas_selection`, recalcul conforme au code des auteurs à 1e-7 près en moyenne) : cliquer sur la tige ou sur un lacet prend presque tout le blanc de la chaussure, tissus et plastiques ensemble. Il lit une image sans reflet, comme nos têtes. Gardé comme avis d'appoint, à essayer sous une lampe si le temps le permet.
