@@ -3303,7 +3303,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
 - **Question** : un réseau qui reçoit l'avis visuel à côté de ses mesures, et voit tout l'objet, sait-il mieux quand le croire qu'une somme à poids fixes ?
 - **Principe** : les 32 nombres de la tête entrent par cellule, par la porte du relief de face (E101), qui part de zéro. La tête apprend sur une moitié des tissus mesurés, le réseau sur l'autre, sinon il lui ferait trop confiance (`labo.yeux`, lois `v3+tissus/A` et `/B`). Une scène sur quatre se lit sans l'avis.
-- **Critère** : écrit avant l'entraînement, une fois E114 lue.
+- **Critère, écrit le 2026-12-28 à 23:15 UTC avant tout entraînement** : la tête L1 (tissus de la moitié A seulement) lit les scènes sB1 et mB1 (moitié B), et M1 réapprend dessus avec son avis. Le réseau obtenu s'ajoute à la chaîne t13, M1 et tête. Gardé si la perte hors objet de `labo.reel.moyenner` baisse d'au moins 3 %, sans perdre sur `sneakers` ni `minotaur`.
 
 ### E116. Réunir les avis par une règle asymétrique
 
@@ -3446,6 +3446,11 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Règle de choix du niveau, écrite le 2026-12-28 à 22:14 UTC, valable pour toute la suite** (`comparer.py`, remplace celle d'E121) : moyenne de quinze objets et de la zone de réglage de `sneakers`, notes ci-dessus. Le niveau gardé est celui dont la moyenne **lissée**, avec ses deux voisins à 0,25 près, est la plus haute, à condition que `moka_pot`, `minotaur` et `buddha` ne perdent pas plus de 0,03 face à la chaîne d'E109 à son propre meilleur niveau, et que `plate` ne soit pas détachée de plus de 0,02 en plus.
   Le changement de note vient après la lecture des premières cartes : il est appliqué à toutes les chaînes, E109 comprise, et les anciennes notes restent dans les fiches.
 - **Relu ainsi, 22:14 UTC**, meilleure moyenne lissée : E109 (t13, M1 et cinq têtes) 0,844 au niveau -0,5, t13 et L1 0,839 à -0,75, t13, M1 et L1 **0,851** à 0,5 (0,850 à -0,25), t13 et L3 0,830. Le meilleur niveau par objet donnerait 0,91 pour t13 et L1. **L1 n'est donc pas encore un progrès net sur l'ensemble** : elle gagne sur `sneakers`, `Shoe` et `Moulage` et perd sur `moka_pot` et les objets de plastique et de métal, qu'elle n'a jamais appris.
+
+### E131. Un modèle visuel plus grand comme second avis
+
+- **Question** : deux graines de la même tête se trompent aux mêmes endroits, car elles lisent le même DINOv3 (ViT-L). Une tête posée sur le modèle plus grand (ViT-H+, 840 millions de poids) apporte-t-elle un avis plus indépendant ?
+- **Critère, écrit le 2026-12-28 à 23:15 UTC avant tout entraînement**, mêmes scènes et mêmes options que L4 : la moyenne L4 et H1 fait au moins 2 % de perte hors objet de moins que la moyenne L4 et L5 (deux graines du même modèle).
 
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
