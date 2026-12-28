@@ -2,6 +2,7 @@
 # Preuve finale : lectures des réseaux, avis des cinq têtes, cartes 3D aux réglages déjà fixés, notes et variantes. Avec HF_TOKEN.
 #   OBJET=moka_pot bash ~/s/final.sh <réglages.json> "<réseaux>" <essai> [<essai>...]      répétition générale
 #   OBJET=sneakers bash ~/s/final.sh ...                                                  une seule fois
+# Attend : têtes dans ~/s/e107/tete_{f1,f2,d1,g1,g2}.pt, réseaux dans ~/s/poids/, rasters de `labo.refs` dans ~/s/eval/reel_refs/ (`labo/reel/evaluer_ici.sh` les fait), DINOv3 L accessible.
 set -e
 S=$HOME/s; P=$HOME/depot/methode-affinite-contexte/.venv/bin/python; export PYTHONPATH=. MATERIALS_SEG_DATA=$HOME/donnees HF_HOME=$HOME/hf W=$S M=$S OMP_NUM_THREADS=2
 o=${OBJET:?}; regl=$1; reseaux=$2; shift 2; J=$S/journaux; F=$S/final/$o; mkdir -p $F/refs $F/photos $F/lecture; X=; [ $o != sneakers ] || X=--preuve_finale

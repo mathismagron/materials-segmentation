@@ -10,18 +10,24 @@ suivi et les expériences dans [`TRACKER.md`](TRACKER.md).
 
 ## État
 
-Au 2026-12-27 : piste en cours, non validée. Résumé de la dernière nuit dans [`BILAN_NUIT2.md`](BILAN_NUIT2.md), détail dans le [suivi](TRACKER.md) (E085 à E094).
+Au 2026-12-28 : piste en cours, non validée. Résumé de la dernière nuit dans [`BILAN_NUIT3.md`](BILAN_NUIT3.md), détail dans le [suivi](TRACKER.md) (E095 à E110). Nuit d'avant : [`BILAN_NUIT2.md`](BILAN_NUIT2.md).
 
-**Réseau conseillé : P1**, décalage 0,5, carte 3D par la moyenne des vues au niveau 0,5 (`surface2`, A1). Poids `P1.pt` sur le dépôt de données, dossier `surface-e085/poids/`. Il a appris sur 9 973 scènes du nouveau simulateur.
+**Version conseillée : t13 et M1, avec un avis visuel** (moyenne de cinq petites têtes sur DINOv3 gelé, apprises sur de vraies photos et des images étiquetées par matière). Une seule carte 3D par objet, décalage 0,25. Réglages dans [`resultats/e109_reglages.json`](resultats/e109_reglages.json). Poids sur le dépôt de données, dossiers `nuit3-e095/` et `poids/affinite-contexte/t13/`. Ni M1 ni les têtes n'ont vu de modèle proche d'un objet annoté.
 
-| Quatre objets réels annotés, ARI par vue et en carte 3D | `moka_pot` | `minotaur` | `buddha` | `sneakers` | moyenne |
+| Quatre objets réels annotés, ARI de la carte 3D | `moka_pot` | `minotaur` | `buddha` | `sneakers` | moyenne |
 |---|---|---|---|---|---|
-| **P1** | 0,78, 0,96 | 0,16, 0,13 | 0,98, 0,98 | 0,30, 0,28 | 0,55, 0,59 |
-| t13 | 0,79, 0,87 | 0,14, 0,12 | 0,97, 0,98 | 0,39, 0,41 | 0,57, 0,59 |
+| **t13, M1 et avis visuel** | 0,97 | **0,90** | 0,98 | 0,33 | **0,80** |
+| t13 seul | 0,90 | 0,12 | 0,98 | **0,41** | 0,60 |
+| P1 seul, conseillé la veille | 0,98 | 0,14 | 0,98 | 0,28 | 0,60 |
 
-**Sa limite** : sur `sneakers`, lu une seule fois à la fin, P1 fait moins bien que t13. Sur quatre objets, il est à la hauteur de t13 sans le dépasser. Garder t13 en comparaison sur les objets faits de tissus. `minotaur` (marbre et patine) n'est résolu par aucun réseau.
+**Ses limites** : `sneakers`, lu une seule fois à la fin, reste sous les 0,45 visés et sous t13. Les tissus blancs s'y confondent entre eux, et la mousse avec le plastique blanc. Avec tous les tissus comptés comme une seule matière, la chaîne fait 0,43 et t13 0,20. Garder t13 seul en comparaison sur ce genre d'objet. Le poids de chaque avis est réglé sur seize objets dont `moka_pot` et `buddha`.
+L'avis visuel repose sur un modèle pré-entraîné (question Q13 du socle, à trancher par les encadrants), et ses poids sont en usage non commercial.
 
-Évaluer un réseau sur les objets réels et `dev2` : `bash labo/reel/evaluer.sh <nom> <poids> --controle <dossier>` (il faut la machine à carte NVIDIA).
+![sneakers](figures/nuit3_sneakers.jpg)
+
+*De gauche à droite : photo, vérité, version conseillée, t13 seul, P2 avec l'avis visuel. Photos : MARTINE, CC BY 4.0.*
+
+Refaire toute la chaîne sur un objet, sur une machine à carte NVIDIA : `OBJET=moka_pot bash labo/reel/final_e109.sh <réglages.json> "t13 M1" "t13+M1+toutes"`. Évaluer un réseau seul : `bash labo/reel/evaluer_ici.sh <nom> <poids> -`.
 
 Ce qui suit date des missions d'avant et ne donne plus la version conseillée.
 

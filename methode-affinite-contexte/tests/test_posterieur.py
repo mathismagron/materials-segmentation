@@ -30,4 +30,4 @@ def test_apprendre(tmp_path, capsys):
     for sans in ([], ["reflet"]):
         P.apprendre(types.SimpleNamespace(scenes=[tmp_path / "s"], sortie=tmp_path / "c.pt", sans=sans, max=60, pas=80, lot=8, graine=0))
         aires[len(sans)] = eval(capsys.readouterr().out.strip().splitlines()[-1])["aire"]
-    assert aires[0] > 0.95 > 0.7 > aires[1]
+    assert aires[0] > 0.95 > 0.75 > aires[1]  # sans le reflet, 0,66 à 0,71 selon le tirage (processeur ou carte)

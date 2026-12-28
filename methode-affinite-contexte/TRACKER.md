@@ -3159,6 +3159,11 @@ Critique d'un Opus reçue le 2026-12-28 à 03:30 UTC, vérifiée dans le code et
 - **Inscrit avant la preuve, à 07:03 UTC.** Empreintes SHA-256 (début) : t13 `4fc825fab599`, M1 `b80bf9503730`, P2 `14729e2d79d2`, têtes f1 `f505d43df5b1`, f2 `e2ba862e5d37`, d1 `c94af3a138fa`, g1 `468c00dccb17`, g2 `e01835a537ab`, réglages `9fe117bffaef`. Répétition complète sur `moka_pot` par le même script : 0,974 pour la chaîne, 0,910 sans les têtes, 0,980 pour P2 et les têtes, 0,896 pour t13 seul.
   Commande : `OBJET=sneakers bash final.sh propres_1.json "t13 M1 P2" "t13+M1+toutes" "t13+M1" "P2+toutes"`.
 
+- **Commandes** (depuis le dossier de la méthode, `DMS` : `labo.tete_visuelle donnees`, `DUMAS` : `labo.dumas`, `TISSUS` : `labo.photos_simulees` sur les lots `v3+tissus`) :
+  - têtes : `python -m labo.tete_visuelle apprendre DMS <tête>.pt --modele dinov3 --lot 8 --cote 768 --graine <1 ou 2> --pres 6`, plus, pour f, `--passes 3 --plus TISSUS --part 0.25`, pour d, `--passes 3 --plus DUMAS --part 0.5`, pour g, `--passes 5 --plus DUMAS TISSUS --part 0.4 0.2`, et `--entre_pieces 0.5` pour p (E110). Puis `labo.tete_visuelle decrire <photos> <avis> --tete <tête>.pt --image base --cote 1024`
+  - réseaux M1 et G1 : `labo.apprendre <sortie> --depart t13.pt --globales 8 --pas_total 15000` (G1 : 18500) `--graine 1 --lot 12 --lr 3e-4 --chauffe 500 --p_recolore 0.25 --p_aveugle 0.12 --teinte --blanc 0.12 --sobre --plan 0.2,0.45,0.2,0.15 --photo 0.7 --part_trace 1.0 --p_separe 0.5 --p_sans_plus 0.25 --plus --traces <lots>`
+  - scènes : `labo.sim2.produire <lot> --loi v3+tissus --graines 36000-37999 --refs 3 --tasser`, et `--loi v3+mesurees --graines 32000-33807` (1 804 scènes réussies), `31000-31499`
+  - réglage et cartes : `labo.reel.empiler`, `labo.reel.pile`, puis `labo/reel/final_e109.sh`
 - **Preuve finale sur `sneakers`, lue une seule fois, 2026-12-28 à 07:15 UTC** (commit `79c7429`), carte 3D :
 
   | | principale | talon et pointe | tissus réunis | plastiques réunis | doublures et semelle | matières trouvées (13 vraies) |
@@ -3178,8 +3183,21 @@ Critique d'un Opus reçue le 2026-12-28 à 03:30 UTC, vérifiée dans le code et
 - **Essai** : recette g, plus `--entre_pieces 0.5` : quand une image a une matière sur plusieurs pièces (DuMaS, scènes simulées), ces paires pèsent autant que celles d'une même pièce. Deux graines, p1 et p2. Témoin : g1 et g2, mêmes graines, mêmes images.
 - **Critère, écrit le 2026-12-28 à 07:20 UTC avant lecture** : sur les dix-sept objets, la log-cote moyenne de la tête entre deux pièces d'une même matière monte d'au moins 0,5 (+1,55 pour les cinq têtes, à relire pour g seule), et la perte hors objet de la moyenne des deux graines baisse d'au moins 2 % face à g, en moyenne avec t13, M1 et P2. `sneakers` n'est pas relu : une chaîne nouvelle resterait à noter par le groupe.
 - **Budget** : 1 h de carte.
+- **Lecture, 2026-12-28 à 08:13 UTC : critère manqué.** 42 matières réparties sur plusieurs pièces, moyenne de deux graines :
+
+  | Recette | dans une pièce | entre deux pièces | autre matière | perte avec t13, M1, P2 | marbre et patine |
+  |---|---|---|---|---|---|
+  | g, témoin | +3,7 | +1,6 | -0,9 | 0,223, 0,222, 0,178 | -0,6, -0,7, -0,3 |
+  | p | +3,6 | +1,8 | -0,8 | 0,226, 0,223, 0,180 | -1,4, -1,6, -1,2 |
+
+  L'écart entre pièces ne remonte que de 0,2 (0,5 demandé), et les autres matières remontent presque autant. Les paires entre pièces manquaient bien à l'apprentissage, mais les ajouter ne suffit pas. Supposé : DINOv3 porte déjà cette préférence pour l'objet, et une petite tête ne la défait pas. La chaîne ne change pas.
 
 ## Pièges relevés
+
+- **Une matière notée tout ou rien** (`d02_theiere`, une seule matière) pèse 0,083 de `dev2` à elle seule et peut décider d'un classement. La regarder avant de conclure (E109).
+- **Deux graines d'une même tête vont de 0,14 à 0,94 sur `minotaur`** quand la marge est mince : lire la log-cote entre les deux matières, pas seulement la note (E102).
+- Une commande `ssh` lancée puis coupée arrête aussi ce qu'elle a mis en arrière-plan sans `setsid` dans un sous-shell. Un enchaînement automatique a été perdu ainsi, sans dommage.
+- Trois calculs à la fois ont rempli la mémoire de la carte, puis la mémoire vive : une tête arrêtée au pas 2 900 sur 3 000, une autre relancée.
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible
   pendant quatre entraînements.
@@ -3294,13 +3312,33 @@ révoqués. Ceux de la mission précédente (`e047-*`) existent encore et expire
 
 Machine supprimée le 2026-12-27 à 11:02, vérifié par l'API. Identifiants temporaires révoqués, secrets effacés, gardes arrêtées.
 
+### Mission du 2026-12-27 : comprendre le réel
+
+| Poste | Dépense |
+|---|---|
+| OVHcloud, une L40S, à l'heure | **18,9 € HT** pour 13 h 32, 40 € permis [calculé sur la durée, 19,6 € si l'heure entamée est due, facture non lue] |
+
+Machine créée le 2026-12-27 à 18:46 UTC après 5 h 40 d'attente, supprimée le 2026-12-28 à 08:18, vérifié par l'API : ni serveur, ni volume, ni adresse. Identifiants temporaires révoqués, secrets effacés, gardes arrêtées. Partage approximatif : entraînement des trois réseaux 50 %, production de scènes 20 %, têtes visuelles 15 %, lectures 15 %.
+
 ## Prochaines étapes
 
-Écrites le 2026-12-27, à la fin de la seconde nuit. Elles remplacent les précédentes, dont les points encore ouverts sont repris.
+Écrites le 2026-12-28, à la fin de la troisième nuit. Elles passent avant celles du 2026-12-27, gardées dessous.
+
+- [ ] 1. **Annoter deux ou trois vrais objets de plus, dont un en tissus ou plastiques clairs.** `sneakers` a déjà été lu plusieurs fois et ne peut plus servir de preuve. Sans nouvel objet, on ne saura plus si un progrès est réel.
+- [ ] 2. **Donner à l'avis visuel des photos où l'on voit la brillance**, pas seulement l'image de base. Sur du blanc lisse (mousse contre coque en plastique), cette image ne montre presque rien, alors que les photos sous une seule lampe montrent le reflet. Les têtes actuelles n'ont jamais vu ces photos.
+- [ ] 3. **Entraîner le réseau sur beaucoup plus de vrais tissus.** 18 tissus mesurés ont presque doublé la note sur des tissus jamais vus. Chercher d'autres bases mesurées, et varier leur trame et leur brillance.
+- [ ] 4. **Finir le relief de face de Mathis** (E101) : la porte est ouverte sur de vrais tissus, le jumeau de M1 est prêt à lancer (`--faces`).
+- [ ] 5. Comprendre pourquoi une matière coupée en pièces perd les deux tiers de sa cote (S21). E110 a montré que la tête seule ne le corrige pas.
+- [ ] 6. Faire valider par un membre du groupe la vérité de `Shoe` et `Moulage`, ou l'écarter du réglage.
+- [ ] **Socle**, à signaler : l'échelle des photos de Bonn (`donnees/donnees/bonn2011.py`, `docs/autres-jeux.md`) est 4,3 fois trop basse (E095), et la question Q13 (modèle pré-entraîné) devient concrète, la chaîne de la nuit en utilise un.
+
+### Écrites le 2026-12-27
+
+À la fin de la seconde nuit. Elles remplaçaient les précédentes, dont les points encore ouverts étaient repris.
 
 - [ ] 1. **Apprendre aussi sur de vraies photos, sans annotation** : un même point vu de deux poses a la même matière. Autres objets de MARTINE et OpenIllumination, jamais les objets annotés. Piste la plus directe contre l'écart entre simulé et réel et contre les cartes qui changent d'une pose à l'autre.
 - [ ] 2. **Annoter cinq à dix vrais objets de plus.** Avec quatre, on ne départage plus deux réseaux proches, et `sneakers` s'use comme preuve.
-- [ ] 3. **Copier de près deux cas ratés** (pierre polie contre patine, tissus blancs contre cuir blanc) et vérifier que le réseau se trompe aussi sur la copie avant de produire.
+- [x] 3. **Copier de près deux cas ratés** (pierre polie contre patine, tissus blancs contre cuir blanc) et vérifier que le réseau se trompe aussi sur la copie avant de produire. Fait autrement : vrais tissus mesurés, sur lesquels le réseau se trompe bien (E099).
 - [ ] 4. **Refaire la lecture à 24 photos** avec un réseau entraîné sur plus de scènes à 24 vues ou plus.
 - [x] Annoter de vrais objets (`minotaur`, `buddha`, `sneakers`, `moka_pot`), `labels-v6`.
 - [x] Beaucoup plus de scènes : 9 973, trois entraînements (E086). Sur une carte louée, pas sur Vulcan.
@@ -3380,3 +3418,5 @@ Mission GPU du 2026-12-24, lus en résumé ou en extraits, sauf mention :
   1 000 scènes, deux réseaux de 2 h 20 à 2 h 40. Quatre critiques par des agents neufs, dont le dernier a trouvé une règle de vérité fausse. Objectifs 2, 3 et 5 atteints, 1 et 4 en partie. 13,95 € HT. Reste : les prochaines étapes ci-dessus, et la fusion, non faite.
 - **2026-12-27** (branche `exp/E085-reel-et-surface`) : seconde nuit, fiches E085 à E094, résumé dans `BILAN_NUIT2.md`. Vrais objets annotés comme juge, 9 973 scènes de la loi v2, réseaux Q, P1, P2, R et R0, une carte 3D par objet, scènes très sombres. P1 conseillé, à la hauteur de t13 sur quatre objets sans le dépasser. 20,14 € HT, machine
   supprimée. Reste : les prochaines étapes ci-dessus.
+- **2026-12-28** (branche `exp/E095-comprendre-le-reel`) : troisième nuit, fiches E095 à E110, résumé dans `BILAN_NUIT3.md`. Trois cycles. Échelle des photos de Bonn corrigée, cause des échecs démontrée pour `minotaur` (socle repeint) et pour les tissus (vrais tissus mesurés), avis visuel sur DINOv3 gelé ajouté au réseau, réseaux propres M1 et G1. `minotaur` à 0,90 en carte 3D, moyenne des quatre objets 0,80 contre 0,60 pour t13.
+  Preuve finale manquée sur `sneakers` : 0,33 pour 0,45, t13 à 0,41. Trois critiques par des Opus neufs, suivies. 18,9 € HT, machine supprimée. Poids et recettes dans `nuit3-e095/` du dépôt de données. Reste : les prochaines étapes ci-dessus, et la fusion, non faite.
