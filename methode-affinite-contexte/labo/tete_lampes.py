@@ -4,7 +4,7 @@
     python -m labo.tete_lampes decrire <photos de labo.lampes reel> <avis> --tete <tete.pt> [--lampes 0-5|base|tout] [--cote 1024]
     python -m labo.tete_lampes anciennes <photos> <avis> --tete <tete de labo.tete_visuelle> [--lampes ...]      (E112) une tête à une image, lue sous chaque lampe
 
-Le modèle visuel reste gelé. Chaque image passe seule, puis la tête réunit les images d'un jeton par leur moyenne et leur maximum : le nombre et l'ordre des lampes ne comptent pas.
+Le modèle visuel reste gelé, sauf avec `--affiner` (ses derniers blocs apprennent aussi, doucement). Chaque image passe seule, puis la tête réunit les images d'un jeton par leur moyenne et leur maximum : le nombre et l'ordre des lampes ne comptent pas.
 Les photos ordinaires (DMS, DuMaS) servent d'exemples à une seule image : elles sont prises sous une lumière quelconque, comme nos photos à une lampe, et gardent la tête dans le monde réel.
 Même formule que le réseau : log-cote = biais - |zi - zj|². Sortie au format de `labo.surface.second_avis`.
 """
@@ -99,15 +99,36 @@ def ordre_de(a, rng):
     return ordre, len(S), len(dms), len(dumas)
 
 
-@torch.no_grad()
-def descripteurs(modele, toiles, dev, paquet=24):
-    """Une liste par couche de [N images, D, gh, gw], en demi-précision."""
+def descripteurs(modele, toiles, dev, paquet=24, grad=False):
+    """Une liste par couche de [N images, D, gh, gw], en demi-précision. `grad` : le corps du modèle visuel apprend aussi."""
     morceaux = []
-    for a in range(0, len(toiles), paquet):
-        x = toiles[a:a + paquet].to(dev, non_blocking=True).float() / 255
-        with torch.autocast("cuda", torch.bfloat16, enabled=dev.startswith("cuda")):
-            morceaux.append([c.half() if dev.startswith("cuda") else c.float() for c in modele.lot(x)])
-    return [torch.cat(m) for m in zip(*morceaux)]
+    with torch.set_grad_enabled(grad):
+        for a in range(0, len(toiles), paquet):
+            x = toiles[a:a + paquet].to(dev, non_blocking=True).float() / 255
+            with torch.autocast("cuda", torch.bfloat16, enabled=dev.startswith("cuda")):
+                morceaux.append([c.half() if dev.startswith("cuda") and not grad else c.float() for c in modele.lot(x)])
+        return [torch.cat(m) for m in zip(*morceaux)]
+
+
+def degeler(modele, n):
+    """Rend apprenables les `n` derniers blocs du modèle visuel et sa norme finale. Tout le reste est gelé. Rend {nom: paramètre}."""
+    modele.m.requires_grad_(False)
+    blocs = len(modele.m.layer)
+    libres = {k: p for k, p in modele.m.named_parameters() if k.startswith("norm.") or k.startswith("layer.") and int(k.split(".")[1]) >= blocs - n}
+    [p.requires_grad_(True) for p in libres.values()]
+    return libres
+
+
+def charger_etat(chemin, dev):
+    """Une tête à plusieurs lampes et son modèle visuel, avec les blocs réappris s'il y en a."""
+    etat = torch.load(chemin, map_location="cpu", weights_only=True)
+    tete = TeteLampes(etat["dims"])
+    tete.load_state_dict(etat["tete"])
+    modele = charger_modele(etat["modele"], dev)
+    if "corps" in etat:
+        reste = modele.m.load_state_dict({k: v.float() for k, v in etat["corps"].items()}, strict=False)
+        assert not reste.unexpected_keys, reste.unexpected_keys
+    return tete.eval().to(dev), modele
 
 
 def apprendre(a):
@@ -119,16 +140,18 @@ def apprendre(a):
     print("lectures simulées, photos DMS, DuMaS :", *tailles, flush=True)
     charger = torch.utils.data.DataLoader(Melange(ordre, cote, modele.pas, JETONS, a.images), batch_size=a.lot, num_workers=a.ouvriers, collate_fn=list, prefetch_factor=4 if a.ouvriers else None)
     tete = opt = None
+    corps = degeler(modele, a.affiner) if a.affiner else {}
     chauffe, cumul, journal, t0 = max(1, min(200, a.pas // 10)), {}, [], time.time()
     a.sortie.parent.mkdir(parents=True, exist_ok=True)
     colonnes = cote // modele.pas
     for etape, lot in enumerate(charger, 1):
-        cartes = descripteurs(modele, torch.cat([x[0] for x in lot]), a.dev)
+        cartes = descripteurs(modele, torch.cat([x[0] for x in lot]), a.dev, grad=bool(corps))
         if tete is None:
             tete = TeteLampes([c.shape[1] for c in cartes]).to(a.dev)
             if a.depart:
                 tete.load_state_dict(torch.load(a.depart, map_location="cpu", weights_only=True)["tete"])
-            opt = torch.optim.AdamW([{"params": [p for n, p in tete.named_parameters() if n != "biais"], "weight_decay": 0.05, "facteur": 1}, {"params": [tete.biais], "weight_decay": 0.0, "facteur": 10}], lr=a.taux)
+            opt = torch.optim.AdamW([{"params": [p for n, p in tete.named_parameters() if n != "biais"], "weight_decay": 0.05, "facteur": 1}, {"params": [tete.biais], "weight_decay": 0.0, "facteur": 10},
+                                     *([{"params": list(corps.values()), "weight_decay": 0.01, "facteur": a.taux_corps / a.taux}] if corps else [])], lr=a.taux)
         for g in opt.param_groups:
             g["lr"] = a.taux * g["facteur"] * min(etape / chauffe, 0.5 * (1 + math.cos(math.pi * max(0, etape - chauffe) / max(1, a.pas - chauffe))))
         pertes, debut = [], 0
@@ -146,7 +169,7 @@ def apprendre(a):
         if pertes:
             opt.zero_grad()
             torch.stack(pertes).mean().backward()
-            torch.nn.utils.clip_grad_norm_(tete.parameters(), 1.0)
+            torch.nn.utils.clip_grad_norm_([*tete.parameters(), *corps.values()], 1.0)
             opt.step()
         if etape % a.tous_les == 0 or etape == a.pas:
             ligne = {"etape": etape, "sur": a.pas, "secondes": round(time.time() - t0, 1), "biais": round(tete.biais.item(), 3), **{k: round(float(torch.stack(v).mean()), 4) for k, v in cumul.items()}}
@@ -154,7 +177,7 @@ def apprendre(a):
             journal.append(ligne)
             print(json.dumps(ligne), flush=True)
             a.sortie.with_suffix(".json").write_text(json.dumps(journal, indent=1), encoding="utf-8")
-            torch.save({"tete": tete.state_dict(), "dims": tete.dims, "modele": a.modele, "cote": cote, "genre": "lampes", "options": {k: str(v) for k, v in vars(a).items() if k != "faire"}}, a.sortie)
+            torch.save({"tete": tete.state_dict(), "dims": tete.dims, "modele": a.modele, "cote": cote, "genre": "lampes", **({"corps": {k: v.detach().half().cpu() for k, v in corps.items()}} if corps else {}), "options": {k: str(v) for k, v in vars(a).items() if k != "faire"}}, a.sortie)
 
 
 # ------------------------------------------------------------------------------------------------ la lecture
@@ -201,11 +224,13 @@ def decrire(a, anciennes=False):
     fichiers = sorted(a.photos.glob("*__*.npz"))
     assert fichiers, f"aucune photo dans {a.photos}"
     [permettre(nom_objet(f.stem)[0], a.preuve_finale) for f in fichiers]
-    etat = torch.load(a.tete, map_location="cpu", weights_only=True)
-    tete = (Tete if anciennes else TeteLampes)(etat["dims"])
-    tete.load_state_dict(etat["tete"])
-    tete.eval().to(a.dev)
-    modele = charger_modele(etat["modele"], a.dev)
+    if anciennes:
+        etat = torch.load(a.tete, map_location="cpu", weights_only=True)
+        tete, modele = Tete(etat["dims"]), charger_modele(etat["modele"], a.dev)
+        tete.load_state_dict(etat["tete"])
+        tete.eval().to(a.dev)
+    else:
+        tete, modele = charger_etat(a.tete, a.dev)
     a.sortie.mkdir(parents=True, exist_ok=True)
     if not anciennes:
         (a.sortie / "yeux.txt").write_text(f"{a.tete} {a.lampes} {a.cote}\n")  # lisible aussi par le réseau (`labo.yeux`)
@@ -241,6 +266,8 @@ def principal(argv=None):
     b.add_argument("--modele", default="dinov3")
     b.add_argument("--graine", type=int, default=1)
     b.add_argument("--taux", type=float, default=1e-3)
+    b.add_argument("--affiner", type=int, default=0, help="nombre de blocs du modèle visuel qui apprennent aussi, depuis le dernier. 0 : gelé")
+    b.add_argument("--taux_corps", type=float, default=2e-5)
     b.add_argument("--pres", type=int, default=6)
     b.add_argument("--entre_pieces", type=float, default=0.5)
     b.add_argument("--ouvriers", type=int, default=12)

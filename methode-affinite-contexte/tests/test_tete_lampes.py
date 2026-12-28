@@ -93,3 +93,30 @@ def test_choix_des_images(tmp_path):
     assert len(tl.choisir_images(f, "0-1")[0]) == 2 and tl.choisir_images(f, "base")[1].tolist() == [True]
     with pytest.raises(SystemExit):
         visuel.permettre("straw_hat")
+
+
+def test_affiner_les_derniers_blocs(tmp_path, monkeypatch):
+    transformers = pytest.importorskip("transformers")
+    from types import SimpleNamespace
+
+    def petit(nom, dev):
+        torch.manual_seed(0)
+        m = transformers.DINOv3ViTModel(transformers.DINOv3ViTConfig(hidden_size=32, num_hidden_layers=4, num_attention_heads=2, intermediate_size=64, image_size=64, num_register_tokens=0))
+        d = visuel.Dino.__new__(visuel.Dino)
+        d.m, d.pas, d.norme, d.couches, d.noms = m.eval(), 16, m.norm, (2, 3, 4), ["a", "b", "c"]
+        d.moyenne, d.ecart = torch.zeros(1, 3, 1, 1), torch.ones(1, 3, 1, 1)
+        return d
+
+    monkeypatch.setattr(tl, "charger_modele", petit)
+    d = petit("", "cpu")
+    libres = tl.degeler(d, 2)
+    assert {k.split(".")[1] for k in libres if k.startswith("layer.")} == {"2", "3"}
+    avant = {k: v.clone() for k, v in d.m.state_dict().items()}
+    liste = [scene(tmp_path / f"{i:05d}_0.npz", i) for i in range(3)]
+    (tmp_path / "liste.json").write_text(json.dumps(liste))
+    monkeypatch.setattr(tl, "varier", lambda v, c, cote, rng, **k: (np.asarray(v)[:cote, :cote], c[:cote, :cote].astype(np.int32)))
+    tl.principal(["apprendre", str(tmp_path / "t.pt"), "--simulees", str(tmp_path / "liste.json"), "--part", "1", "--pas", "3", "--lot", "2", "--cote", "160", "--ouvriers", "0", "--dev", "cpu", "--images", "2", "--affiner", "2", "--taux_corps", "1e-3"])
+    tete, modele = tl.charger_etat(tmp_path / "t.pt", "cpu")
+    apres = modele.m.state_dict()
+    change = {k for k in avant if not torch.allclose(avant[k].float(), apres[k].float(), atol=1e-3)}
+    assert change and all(k.startswith(("layer.2", "layer.3", "norm")) for k in change)

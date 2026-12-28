@@ -73,14 +73,9 @@ def toile_de(lampes, d, images):
 
 
 def decrire(a):
-    from labo.tete_lampes import TeteLampes, lire_vue
-    from labo.tete_visuelle import charger_modele
+    from labo.tete_lampes import charger_etat, lire_vue
 
-    etat = torch.load(a.tete, map_location="cpu", weights_only=True)
-    tete = TeteLampes(etat["dims"])
-    tete.load_state_dict(etat["tete"])
-    tete.eval().to(a.dev)
-    modele = charger_modele(etat["modele"], a.dev)
+    tete, modele = charger_etat(a.tete, a.dev)
     a.yeux.mkdir(parents=True, exist_ok=True)
     (a.yeux / "yeux.txt").write_text(f"{a.tete} {a.images} images, {a.cote} pixels\n")
     faire = [n for n in verifier(a.lot / "rasters", a.yeux) if (a.lot / "lampes" / f"{n}.npz").exists()]
