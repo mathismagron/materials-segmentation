@@ -3253,6 +3253,14 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Essai** : `labo.reel.regle`, quatre règles sur les mêmes paires, chaque objet laissé de côté à son tour, puis les cartes.
 - **Critère, écrit le 2026-12-28 à 11:00 UTC avant lecture** : perte hors objet plus basse que la somme d'au moins 3 %, sans séparer plus de 2 % de paires en plus sur les objets d'une seule matière. Puis, sur les cartes 3D : pas plus de 0,03 de perte sur `moka_pot`, `minotaur` et `buddha`, `plate` pas plus découpée, `sneakers` (zone de réglage) au-dessus de ses témoins.
 
+### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
+
+- **Modèle de sélection de matière de DuMaS** (poids publics, recherche seulement, `labo.dumas_selection`, recalcul conforme au code des auteurs à 1e-7 près en moyenne) : cliquer sur la tige ou sur un lacet prend presque tout le blanc de la chaussure, tissus et plastiques ensemble. Il lit une image sans reflet, comme nos têtes. Gardé comme avis d'appoint, à essayer sous une lampe si le temps le permet.
+- **Φeat** (arXiv 2511.11270) : aucun poids publié au 2026-12-28. Leur recette (DINOv3 réappris sur un million de rendus, 16 cartes A100 pendant une centaine d'heures) passe de 0,60 à 0,72 d'IoU sur DuMaS, moins que le modèle appris avec étiquettes (0,90). Leçon gardée : l'apport vient surtout du contraste entre matières, rendues sur plusieurs formes et sous plusieurs lumières. C'est ce que fait E114, en petit.
+- **OpenSVBRDF** (180 cuirs, 105 tissus) : compte validé à la main. **MatSynth** : 463 tissus en 4K, licences mêlées, reflets non mesurés. Non pris.
+- **Autres objets de MARTINE**, non annotés et avec leur scan : la meilleure source de vraies photos lampe par lampe, prises sous le même dôme. Dataverse répond 403 depuis le VPS, y compris au script officiel des auteurs. À réessayer une fois avec ce script depuis la machine louée, sans contourner un refus.
+- **RoboCloth** (500 tissus, CC BY 4.0, 2,9 To de photos) : en réserve, il faudrait ajuster nous-mêmes une réflectance par tissu.
+
 ## Pièges relevés
 
 - **Une matière notée tout ou rien** (`d02_theiere`, une seule matière) pèse 0,083 de `dev2` à elle seule et peut décider d'un classement. La regarder avant de conclure (E109).
