@@ -3015,7 +3015,7 @@ Essai conçu par Mathis sur `claude/cool-sagan-9xgnl6`, où il porte le numéro 
 
   Deux conditions sur trois sont tenues largement. **La troisième est manquée de peu** (0,1794 pour 0,177) : f1 gagne sur les vrais objets et perd un peu sur les objets de synthèse de `dev2` (`d10_manette` 0,15 contre 0,11). Selon la règle, le gain n'est pas acquis seul. La seconde graine tourne.
 
-- **Lecture, tête f2, 2026-12-28 à 01:02 UTC : la seconde graine ne confirme pas.** Tissus +1,5, marbre et patine -0,5, perte 0,1839 avec P2. f1 était une graine heureuse. Le sens du gain sur les tissus reste (de +2,3 à +0,7 et +1,5), pas sa taille. Critère manqué.
+- **Lecture, tête f2, 2026-12-28 à 00:58 UTC : la seconde graine ne confirme pas.** Tissus +1,5, marbre et patine -0,5, perte 0,1839 avec P2. f1 était une graine heureuse. Le sens du gain sur les tissus reste (de +2,3 à +0,7 et +1,5), pas sa taille. Critère manqué.
 
 ### E108. Apprendre l'avis visuel sur des images où chaque matière est vraiment étiquetée
 
@@ -3025,9 +3025,9 @@ Essai conçu par Mathis sur `claude/cool-sagan-9xgnl6`, où il porte le numéro 
 - **Essai** : `--plus <dumas> --part 0.5 --pres 6`, même durée que la tête 1, deux graines.
 - **Critère, écrit le 2026-12-27 à 23:48 UTC avant lecture** : celui d'E107 (perte hors objet avec P2 à 0,177 au plus, au plus +1,0 en moyenne aux cinq couples de tissus de `Shoe`, marbre et patine à -0,5 au plus), pour chaque graine.
 - **Budget** : 1 h 30 de carte partagée.
-- **Lecture, tête d1, 2026-12-28 à 01:02 UTC : critère manqué.** Perte 0,1776 avec P2 (0,1789 avec N, 0,1893 avec P1, la meilleure des quatre têtes avec chaque réseau), tissus à +1,4, mais marbre et patine à **+0,1**.
+- **Lecture, tête d1, 2026-12-28 à 00:58 UTC : critère manqué.** Perte 0,1776 avec P2 (0,1789 avec N, 0,1893 avec P1, la meilleure des quatre têtes avec chaque réseau), tissus à +1,4, mais marbre et patine à **+0,1**.
 - **Suite** : f corrige les tissus, d gagne presque partout ailleurs, aucune ne tient seule les trois conditions. Recette **g** : 40 % DMS, 40 % DuMaS, 20 % scènes en tissus mesurés, `--pres 6`, cinq passes au lieu de trois (la perte de validation descendait encore), deux graines.
-- **Règle, écrite le 2026-12-28 à 01:08 UTC avant lecture** : une recette se juge par la **moyenne de ses deux graines**, à poids égaux, jamais par sa meilleure graine. g est retenue si, avec P2, cette moyenne descend la perte hors objet à 0,177 au plus, garde marbre et patine à -0,5 au plus et les cinq couples de tissus à +1,0 au plus. Si elle échoue, la chaîne prend la moyenne de f1, f2 et d1.
+- **Règle, écrite le 2026-12-28 à 01:00 UTC avant lecture** : une recette se juge par la **moyenne de ses deux graines**, à poids égaux, jamais par sa meilleure graine. g est retenue si, avec P2, cette moyenne descend la perte hors objet à 0,177 au plus, garde marbre et patine à -0,5 au plus et les cinq couples de tissus à +1,0 au plus. Si elle échoue, la chaîne prend la moyenne de f1, f2 et d1.
 
 ## Pièges relevés
 
