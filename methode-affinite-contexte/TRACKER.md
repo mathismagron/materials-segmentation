@@ -3287,6 +3287,16 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **L1 seule, sur les deux objets mesurés jamais appris** (log-cote, sans les réseaux) : sur `Shoe`, maille et paillettes -2,4, lacets et paillettes -3,0, paillettes et doublure -2,3 (+2 et plus avec toutes les têtes d'E102). Restent maille et doublure (+1,3), lacets et doublure (+0,7). Sur `Moulage`, cire et linge -2,6, linge et papier -2,3. Les mêmes matières sont entre +1,5 et +4,0.
 - **Finesse de lecture** : 1 024, 1 600 ou 2 200 pixels donnent presque la même chose (classifieur jetable 0,910, 0,933 et 0,930, cotes à 0,3 près). On garde 1 024.
 - **Conclusion** : L1 est très bonne sur les matières qu'elle a vues (tissus, mousses, plastiques, cuirs) et faible sur celles qu'elle n'a pas vues. Son poids dans la somme (0,4) est tiré vers le bas par les objets métalliques et émaillés.
+- **Sur des matières et des formes jamais apprises, 2026-12-28 à 20:40 UTC** (`labo.tete_lampes juger`, seuil zéro). « Souples » : scènes simulées sur des formes de contrôle, avec les tissus de validation d'UBOFAB19. « Montages » : vraies photos des 100 tissus de contrôle de RoboCloth. Les têtes d'E109 sont lues sur l'image de base, comme elles ont appris.
+
+  | Tête | souples : perte, aire, juste | montages : perte, aire, juste |
+  |---|---|---|
+  | f1 | 0,351, 0,946, 0,87 | 0,419, 0,972, 0,80 |
+  | d1 | 0,544, 0,946, 0,78 | 1,314, 0,932, 0,55 |
+  | g1 | 0,334, 0,953, 0,89 | 0,384, 0,978, 0,83 |
+  | **L1** | **0,241, 0,974, 0,94** | **0,049, 0,999, 0,99** |
+
+  Le progrès n'est donc pas propre à `sneakers`. Réserve : les scènes de contrôle « souples » viennent du même simulateur que l'apprentissage, et les montages du même montage.
 - **Suite** : E120 (recoloration), puis des scènes générales avec leurs métaux.
 
 ### E115. L'avis visuel lu par le réseau
