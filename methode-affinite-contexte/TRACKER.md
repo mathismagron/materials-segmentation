@@ -51,11 +51,13 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 - [x] S5. Les LED de MARTINE s'écartent-elles de leur calibration ? **Réponse changée le 2026-12-25** : oui, sur les objets. Les LED du bas y donnent 8 à 15 % de
   moins que leur calibration, avec le même motif sur `rock`, `lego` et `sneakers`, stable d'une pose à l'autre (E063). Sur la sphère mate, l'écart reste de 1 %, car la
   calibration vient d'elle. Le corriger n'améliore aucune lecture.
-- [ ] S16. Qu'est-ce qui distingue le marbre et la patine de `minotaur`, que le simulateur ne montre pas ? Des scènes très sombres comblent le manque en simulation, pas sur la photo (E093, E094).
-- [ ] S18. Nos scènes apprennent-elles au réseau à croire qu'un changement de couleur, de poli et de pièce reste souvent une seule matière (E096, E097) ?
-- [ ] S20. La règle `separables` a-t-elle appris au réseau que « même reflet » veut dire « même matière » (E100) ?
-- [ ] S19. Les matières mesurées en laboratoire apprennent-elles ce que nos tissus et nos pierres simulés ne montrent pas (E099) ?
-- [ ] S17. Pourquoi dix fois plus de scènes font-elles progresser `moka_pot` et pas `sneakers` (E086) ?
+- [x] S16. Qu'est-ce qui distingue le marbre et la patine de `minotaur`, que le simulateur ne montre pas ? Leur aspect de surface dans la photo. Une tête apprise sur de vraies photos les sépare, et bascule quand on repeint le socle avec la patine (E102, E107, E109). Ni l'échelle (E095), ni l'angle (E096), ni la finesse (E103) n'étaient en cause.
+- [ ] S18. Nos scènes apprennent-elles au réseau à croire qu'un changement de couleur, de poli et de pièce reste souvent une seule matière (E096, E097) ? En partie répondu : la couleur n'y sert presque à rien (E096), et le vecteur de P1 porte la différence entre deux tissus sans que la distance la compte (E106). E097 n'a pas été lancée.
+- [x] S20. La règle `separables` a-t-elle appris au réseau que « même reflet » veut dire « même matière » (E100) ? Non, la loi v3 qui la lève ne change rien à la confusion.
+- [x] S19. Les matières mesurées en laboratoire apprennent-elles ce que nos tissus et nos pierres simulés ne montrent pas (E099) ? Oui pour les tissus : de 0,33 à 0,61 sur 18 tissus jamais vus (E109). Non testé pour les pierres.
+- [x] S17. Pourquoi dix fois plus de scènes font-elles progresser `moka_pot` et pas `sneakers` (E086) ? Parce que nos métaux simulés ressemblent à de vrais métaux et nos tissus simulés pas à de vrais tissus : P1 perd 0,28 de l'un à l'autre (E099).
+- [ ] S21. Pourquoi une matière répartie sur des pièces séparées perd-elle les deux tiers de sa log-cote (E109), et comment l'apprendre ?
+- [ ] S22. Peut-on garder ce que DuMaS apporte sans que la tête réunisse le marbre et la patine (E108) ?
 
 ## Décisions
 
@@ -91,6 +93,13 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 | 2026-12-27 | Carte 3D : moyenne des vues (`surface2`, A1) au niveau 0,5. Niveau automatique, `a3g8` et 24 photos non adoptés | E091 |
 | 2026-12-27 | Pas de production de 30 000 scènes du même genre | E086 : dix fois plus de scènes n'ont bougé ni `sneakers` ni `minotaur` |
 | 2026-12-27 | Débruitage abandonné, stratification gardée | E088 |
+| 2026-12-27 | Photos de Bonn : échelle multipliée par 4,3 dans `labo/reel/bonn.py`. Toutes les notes de `minotaur` et `buddha` se donnent avec les rasters refaits | E095 |
+| 2026-12-27 | Une région que la surface partage entre deux matières se découpe (`--pure 0.9`). Remplace le vote par région entière | E102 |
+| 2026-12-27 | Les scènes d'entraînement portent de vrais tissus mesurés (UBO2014, numéros impairs). Plus de tissus inventés seuls | E099, E109 |
+| 2026-12-28 | Un avis visuel s'ajoute au réseau : moyenne à poids égaux de cinq têtes sur DINOv3 gelé (f1, f2, d1, g1, g2). Une recette se juge par la moyenne de ses graines, jamais par la meilleure | E105, E107 à E109. Utilise un modèle pré-entraîné : question Q13 du socle, à poser aux encadrants |
+| 2026-12-28 | Poids et zéro d'une somme d'avis réglés sur la perte des paires de seize objets, un objet laissé de côté à chaque fois, `minotaur` exclu. Remplace le décalage choisi sur des scènes de contrôle | E102, E105 |
+| 2026-12-28 | Niveau de décision de la carte 3D : 0,25 avec un avis visuel | E109 |
+| 2026-12-28 | La chaîne principale n'utilise que des réseaux qui n'ont vu aucun modèle proche d'un objet annoté | E109, consigne de la mission |
 
 ## Expériences
 
