@@ -3241,6 +3241,10 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Principe** : DINOv3 gelé lit chaque photo. La tête réunit les photos d'un même point par leur moyenne et leur maximum (`labo.tete_lampes`). Une photo ordinaire est un exemple à une seule image.
 - **Critère, écrit le 2026-12-28 à 10:30 UTC avant tout entraînement**, pour chacune de deux graines, avec t13 et M1 : perte hors objet plus basse d'au moins 3 % que celle des cinq têtes d'E109, `minotaur` à 0,85 au moins, et moyenne des dix couples clairs de la zone de réglage plus basse d'au moins 0,5 en log-cote.
 
+- **Ajout du 2026-12-28 à 11:50 UTC, avant tout entraînement : de vraies photos de tissus sous une lampe.** RoboCloth (arXiv 2610.21090, CC BY 4.0) photographie 500 tissus à plat, chacun environ 580 fois, caméra et lampe sur deux bras de robot. `labo.robocloth` prend 14 photos par tissu (174 Mo lus au lieu de 3 à 8 Go), les redresse, et en fait des montages : une silhouette quelconque, 2 à 7 tissus sur 3 à 14 pièces, la même lampe pour toutes, souvent ramenés au même blanc cassé.
+  Vu en grand sur six montages : dans l'image de base, deux tissus blancs voisins ne se distinguent presque pas. Sous une lampe, chaque trame ressort. Les 100 tissus de contrôle des auteurs ne servent qu'au contrôle.
+  Bras de l'essai : L1, scènes simulées et photos ordinaires. L2, les mêmes et ces montages. Même durée, même critère.
+
 ### E115. L'avis visuel lu par le réseau
 
 - **Question** : un réseau qui reçoit l'avis visuel à côté de ses mesures, et voit tout l'objet, sait-il mieux quand le croire qu'une somme à poids fixes ?
@@ -3253,13 +3257,24 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Essai** : `labo.reel.regle`, quatre règles sur les mêmes paires, chaque objet laissé de côté à son tour, puis les cartes.
 - **Critère, écrit le 2026-12-28 à 11:00 UTC avant lecture** : perte hors objet plus basse que la somme d'au moins 3 %, sans séparer plus de 2 % de paires en plus sur les objets d'une seule matière. Puis, sur les cartes 3D : pas plus de 0,03 de perte sur `moka_pot`, `minotaur` et `buddha`, `plate` pas plus découpée, `sneakers` (zone de réglage) au-dessus de ses témoins.
 
+### E118. Décider région par région, en comparant à l'accord interne
+
+- **Constat, sur le papier** : avec S(i, j) = biais - |zi - zj|², la cote moyenne entre deux régions vaut le biais, moins l'écart de leurs moyennes, moins leur désordre interne à chacune. Deux surfaces lisses (coque et mousse) gardent donc une cote haute même si leurs moyennes diffèrent, et deux pièces d'un même tissu texturé une cote basse. Ce sont les deux erreurs vues sur `sneakers` (+1,9 entre coque et mousse) et en E109 (+3,6 dans une pièce, +1,0 entre deux pièces).
+- **Essai** : `labo.regions` et `labo.reel.regler_regions`. L'écart propre E(A, B) = R(A, B) - (R(A, A) + R(B, B)) / 2 s'ajoute à la cote R, avec une règle apprise sur les couples de régions des objets annotés. Témoins : la partition d'avant à son meilleur décalage, et la même règle sans l'écart.
+- **Critère, écrit le 2026-12-28 à 11:35 UTC avant lecture** : chaque objet laissé de côté à son tour, la moyenne d'ARI des objets de réglage monte d'au moins 0,02 face à la partition d'avant, la perte entre régions baisse d'au moins 5 % face à la règle sans écart, `moka_pot`, `minotaur` et `buddha` ne perdent pas plus de 0,03, et `plate` n'est pas plus découpée.
+
+### E119. De vraies photos sans étiquettes (OpenIllumination)
+
+- **Fait** : `labo.reel.openillum` lit les 20 objets photographiés lampe par lampe (22 vues, 142 lampes). Deux défauts du jeu corrigés : le point principal des caméras manque (retrouvé à 1 pixel près), et la position des lampes est donnée dans un autre repère. Les lampes n'ont pas la même intensité (19 % d'écart type, mesuré sur la boule).
+- **Exclus de l'apprentissage** : trois statuettes, un chapeau, une tasse en peluche. Restent quatorze objets, surtout mats et d'une seule matière.
+- **Suite** : reconstruction par nos normales puis RNb-NeuS2, un objet d'abord, contrôlé sur les silhouettes.
+
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
 - **Modèle de sélection de matière de DuMaS** (poids publics, recherche seulement, `labo.dumas_selection`, recalcul conforme au code des auteurs à 1e-7 près en moyenne) : cliquer sur la tige ou sur un lacet prend presque tout le blanc de la chaussure, tissus et plastiques ensemble. Il lit une image sans reflet, comme nos têtes. Gardé comme avis d'appoint, à essayer sous une lampe si le temps le permet.
 - **Φeat** (arXiv 2511.11270) : aucun poids publié au 2026-12-28. Leur recette (DINOv3 réappris sur un million de rendus, 16 cartes A100 pendant une centaine d'heures) passe de 0,60 à 0,72 d'IoU sur DuMaS, moins que le modèle appris avec étiquettes (0,90). Leçon gardée : l'apport vient surtout du contraste entre matières, rendues sur plusieurs formes et sous plusieurs lumières. C'est ce que fait E114, en petit.
 - **OpenSVBRDF** (180 cuirs, 105 tissus) : compte validé à la main. **MatSynth** : 463 tissus en 4K, licences mêlées, reflets non mesurés. Non pris.
 - **Autres objets de MARTINE**, non annotés et avec leur scan : la meilleure source de vraies photos lampe par lampe, prises sous le même dôme. Dataverse répond 403 depuis le VPS, y compris au script officiel des auteurs. À réessayer une fois avec ce script depuis la machine louée, sans contourner un refus.
-- **RoboCloth** (500 tissus, CC BY 4.0, 2,9 To de photos) : en réserve, il faudrait ajuster nous-mêmes une réflectance par tissu.
 
 ## Pièges relevés
 
