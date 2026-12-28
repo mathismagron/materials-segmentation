@@ -4,7 +4,7 @@ python -m labo.reel.openillum telecharger <objets> [--vues A1,A2] [--lampes 0,1,
 python -m labo.reel.openillum rnbneus2 <objet>            # normales par stéréophotométrie calibrée, entrée de RNb-NeuS2
 python -m labo.reel.openillum convertir <objet> --maillage m.ply [--lampes 48]
 
-Tout est sous `MATERIALS_SEG_DATA` : `openillum_brut/` (téléchargé), `openillum_rnb/`, `openillum/` (lu par `charger_scene("openillum", objet, "d8")`).
+Tout est sous `MATERIALS_SEG_DATA/openillum/` : `brut/` (téléchargé), `rnb/`, et un dossier par objet converti, lu par `charger_scene("openillum", objet, "d8")`.
 
 Ce que les fichiers du jeu ne disent pas, et qui est corrigé ici (mesures du 2026-12-28, détail dans les notes de recherche) :
 - les `transforms_*.json` ont perdu le point principal de chaque caméra (jusqu'à 1 800 px). Retrouvé par appariement entre vues, 1 px d'erreur médiane.
@@ -47,7 +47,7 @@ def racine():
 
 
 def brut(objet):
-    return racine() / "openillum_brut" / objet
+    return racine() / "openillum" / "brut" / objet
 
 
 def lire_lampes(spec, positions):
@@ -255,11 +255,11 @@ def _png16(chemin, rgb):
 
 
 def preparer(objet, q=2, marge=24):
-    """Entrée de RNb-NeuS2 (`openillum_rnb/<objet>/` : normal, albedo, mask, cameras.npz), en mm.
+    """Entrée de RNb-NeuS2 (`openillum/rnb/<objet>/` : normal, albedo, mask, cameras.npz), en mm.
 
     Normales dans le repère de la caméra, convention OpenGL (x à droite, y en haut, z vers la caméra), comme les lit son code
     (`src/testbed_nerf.cu`, `tests/synthetic_scene.py`). Son premier pixel est centré en (0,5, 0,5)."""
-    d, sortie = brut(objet), racine() / "openillum_rnb" / objet
+    d, sortie = brut(objet), racine() / "openillum" / "rnb" / objet
     positions = np.load(d.parent / "light_pos.npy")
     cams = cameras(d)
     vues = [v for v in VUES if v in cams and (d / v).is_dir() and presentes(d, v)]

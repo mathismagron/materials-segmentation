@@ -207,6 +207,8 @@ def decrire(a, anciennes=False):
     tete.eval().to(a.dev)
     modele = charger_modele(etat["modele"], a.dev)
     a.sortie.mkdir(parents=True, exist_ok=True)
+    if not anciennes:
+        (a.sortie / "yeux.txt").write_text(f"{a.tete} {a.lampes} {a.cote}\n")  # lisible aussi par le réseau (`labo.yeux`)
     for f in fichiers:
         if (a.sortie / f.name).exists() or a.objets and nom_objet(f.stem)[0] not in a.objets.split(","):
             continue
