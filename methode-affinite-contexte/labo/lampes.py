@@ -144,12 +144,14 @@ def lister(lots, sortie):
     """`liste.json` d'un ou plusieurs lots : chaque lecture, son nombre de matières d'au moins 1 % et 100 pixels."""
     L = []
     for lot in lots:
+        r = lot / "recettes.jsonl"  # les métaux d'une scène : leur teinte fait partie de la matière, on ne les recolorie jamais
+        metal = {x["n"]: [i for i, m in enumerate(x["mats"], 1) if m.get("sorte") == "metal"] for x in map(json.loads, r.read_text(encoding="utf-8").splitlines()) if "mats" in x} if r.exists() else {}
         for f in sorted((lot / "lampes").glob("*.npz")):
             if f.name.endswith(".tmp.npz"):
                 continue
             with np.load(f) as z:
                 n = np.bincount(z["m"].ravel())[1:]
-            L.append({"id": f.stem, "fichier": str(f), "matieres": int((n >= max(100, 0.01 * n.sum())).sum()), "pixels": int(n.sum())})
+            L.append({"id": f.stem, "fichier": str(f), "matieres": int((n >= max(100, 0.01 * n.sum())).sum()), "pixels": int(n.sum()), "metaux": metal.get(int(f.stem.split("_")[0]), [])})
     sortie.write_text(json.dumps(L), encoding="utf-8")
     print(len(L), "lectures,", sum(x["matieres"] > 1 for x in L), "à plusieurs matières")
 

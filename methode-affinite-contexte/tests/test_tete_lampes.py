@@ -160,3 +160,15 @@ def test_les_plages_de_couleur_suivent_la_scene(tmp_path):
     for i in range(8):
         toiles, base, ou, e, c, plage = tl.Melange([("simulee", x, (1, 1, i))], 160, 16, 200, 3, teintes=1.0)[0]
         assert set(e.tolist()) <= {1, 2} and set(c.tolist()) <= {1001, 1002} and len(plage) == len(e)
+
+
+def test_un_metal_garde_sa_teinte():
+    m = np.zeros((40, 60), np.uint8)
+    m[4:-4, 4:28], m[4:-4, 32:56] = 1, 2
+    base = np.where(m[..., None] > 0, np.uint8([200, 150, 60]), 128).astype(np.uint8)
+    change = 0
+    for g in range(10):
+        (b,), plages = tl.teinter([base], m, np.random.default_rng(g), sauf=[2])
+        assert (b[m == 2] == base[m == 2]).all() and (plages[m == 2] == 0).all() and (plages[m == 1] > 0).all()
+        change += (b[m == 1] != base[m == 1]).any()
+    assert change >= 9

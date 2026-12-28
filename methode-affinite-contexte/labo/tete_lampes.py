@@ -50,19 +50,22 @@ LINEAIRE = np.where(np.arange(256) <= 0.04045 * 255, np.arange(256) / 255 / 12.9
 LUMINANCE = np.array([0.25, 0.6, 0.15], np.float32)
 
 
-def teinter(vues, carte, rng):
+def teinter(vues, carte, rng, sauf=()):
     """Recoloration forte (E120) : chaque pièce d'un objet reçoit une teinte et une clarté au hasard, sans lien avec sa matière. Une même matière prend ainsi plusieurs couleurs, et deux matières la même.
 
-    La trame et l'ombrage restent dans la luminance, et un reflet garde sa force et son blanc : c'est un indice de matière. Pas de métal ici, dont la teinte fait partie de la matière.
+    La trame et l'ombrage restent dans la luminance, et un reflet garde sa force et son blanc : c'est un indice de matière. `sauf` : les métaux, dont la teinte fait partie de la matière, gardent la leur.
     Une fois sur quatre, tout l'objet devient gris. Rend aussi le numéro de chaque plage de couleur, pour que la perte pèse les paires « même matière, autre couleur »."""
     pieces, n = np.zeros(carte.shape, np.int32), 0
     for m in np.unique(carte[carte > 0]):
+        if m in sauf:
+            continue
         c, k = ndimage.label(carte == m)
         pieces[c > 0], n = c[c > 0] + n, n + k
     if rng.random() < 0.5:  # un décor : des zones de couleur qui coupent les pièces sans suivre leurs bords
         decor = zones(*carte.shape, rng).astype(np.int32)
-        _, pieces = np.unique(np.where(pieces > 0, pieces * 16 + decor, 0), return_inverse=True)
-        pieces = pieces.reshape(carte.shape) + (0 if (carte == 0).any() else 1)
+        libres = pieces > 0
+        _, pieces = np.unique(np.where(libres, pieces * 16 + decor, 0), return_inverse=True)
+        pieces = pieces.reshape(carte.shape) + (0 if (~libres).any() else 1)
         n = int(pieces.max())
     # une palette courte : deux pièces de matières différentes partagent souvent leur teinte
     palette = rng.dirichlet([1.2, 1.2, 1.2], int(rng.integers(1, 5))) * 3 * rng.uniform(0.15, 1.0, (1, 1)) if rng.random() < 0.75 else np.ones((1, 3))
@@ -108,7 +111,7 @@ class Melange(torch.utils.data.Dataset):
                 carte, base = z["m"].astype(np.uint16), [p == dispo[0] for p in pris]
                 if rng.random() < self.teintes:  # la base sert de repère de clarté, même quand elle n'est pas lue
                     ref = np.asarray(Image.open(io.BytesIO(z[dispo[0]].tobytes())).convert("RGB"))
-                    vues, plages = teinter([ref, *vues], carte, rng)
+                    vues, plages = teinter([ref, *vues], carte, rng, x.get("metaux", ()))
                     vues, carte = vues[1:], carte.astype(np.int32) * 256 + plages % 255 + (plages > 0)
             teintee = int(carte.max()) >= 256
             classes, objet = [0, *(1000 + j for j in range(1, int(carte.max()) // (256 if teintee else 1) + 1))], True
