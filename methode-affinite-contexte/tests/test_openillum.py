@@ -154,7 +154,7 @@ def test_exporter(tmp_path):
     """Le petit morceau détaché disparaît et le nombre de faces est borné."""
     import trimesh
 
-    pytest.importorskip("fast_simplification")
+    pytest.importorskip("pymeshlab")
     grosse = trimesh.creation.icosphere(subdivisions=4, radius=RAYON)
     miette = trimesh.creation.icosphere(subdivisions=1, radius=2)
     miette.apply_translation([200, 0, 0])

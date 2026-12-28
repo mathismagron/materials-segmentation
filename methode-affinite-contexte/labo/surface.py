@@ -119,12 +119,13 @@ def etiqueter(v, sur, K, pas, pure=PURE):
     return t.astype(np.uint8)
 
 
-def fins(v, sur, K, pas, S, avis, pure=PURE):
+def fins(v, sur, K, pas, nappe, e, S, avis, pure=PURE):
     """E128 : bords repris d'après les avis (`labo.bords`), appuis puis cellules. Une région du réseau presque unanime garde une seule étiquette, donc ses bords. `pure` au-delà de 1 : les cellules seules décident."""
-    from labo.bords import affiner_appuis, affiner_cellules
+    from labo.bords import affiner_appuis, affiner_cellules, possibles
 
-    sur = affiner_appuis(S, v["P"], v["N"], pas, sur, K)
-    t = affiner_cellules(v["P"], v["N"], v["Pc"], v["Nc"], v["ia"], pas, sur, K, avis)
+    lieu = lambda P, N: possibles(nappe, e, np.c_[P, 3 * pas * N], K)
+    sur = affiner_appuis(S, v["P"], v["N"], pas, sur, K, lieu(v["P"], v["N"]))
+    t = affiner_cellules(v["P"], v["N"], v["Pc"], v["Nc"], v["ia"], pas, sur, K, avis, lieu(v["Pc"], v["Nc"]))
     regions = v["f"]["regions"].astype(np.int64)
     s = np.zeros((int(regions.max()) + 1, K))
     np.add.at(s, (regions, t), 1)
@@ -138,7 +139,7 @@ def ecrire(V, cas, objet, sortie, decalage, pure=PURE, tau=0.0, partage=None, bo
     arbre = cKDTree(np.c_[P, 3 * pas * N])
     for i, (c, v) in enumerate(zip(cas, V)):
         sur = e[arbre.query(np.c_[v["P"], 3 * pas * v["N"]])[1]]
-        t = fins(v, sur, K, pas, *bords[i], pure) if bords else etiqueter(v, sur, K, pas, pure)
+        t = fins(v, sur, K, pas, arbre, e, *bords[i], pure) if bords else etiqueter(v, sur, K, pas, pure)
         np.savez_compressed(sortie / f"{c}.npz", e=t, tous=t[None], decalages=np.array([decalage]), **{k: v["f"][k] for k in ("forme", "origine", "cellules") if k in v["f"]})
     np.savez_compressed(sortie / f"{objet}_surface.npz", points=P, normales=N, matiere=e.astype(np.uint8))
     return K

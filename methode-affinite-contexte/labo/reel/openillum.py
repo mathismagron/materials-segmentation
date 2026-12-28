@@ -509,6 +509,17 @@ def plus_grand_morceau(sommets, faces):
     return sommets[garde], faces.reshape(-1, 3), int((nombres > 0).sum())
 
 
+def reduire_faces(sommets, faces, cible):
+    """Réduction quadrique. Celle de MeshLab descend sous la cible sur les surfaces des marching cubes, pas celle de trimesh."""
+    import pymeshlab
+
+    ms = pymeshlab.MeshSet()
+    ms.add_mesh(pymeshlab.Mesh(sommets, faces))
+    ms.meshing_decimation_quadric_edge_collapse(targetfacenum=cible, preservenormal=True, qualitythr=0.3)
+    m = ms.current_mesh()
+    return m.vertex_matrix(), m.face_matrix()
+
+
 def exporter(maillage, sortie, faces=300_000):
     """PLY d'au plus `faces` faces, sans les morceaux détachés du plus grand."""
     import trimesh
@@ -516,16 +527,15 @@ def exporter(maillage, sortie, faces=300_000):
     m = trimesh.load(maillage, force="mesh")
     m.merge_vertices()
     S, F, morceaux = plus_grand_morceau(np.asarray(m.vertices), np.asarray(m.faces))
+    avant = len(F)
+    if avant > faces:
+        S, F = reduire_faces(S, F, faces)
     m = trimesh.Trimesh(S, F, process=False)
-    for _ in range(5):  # une passe s'arrête parfois avant la cible
-        if len(m.faces) <= faces:
-            break
-        m = m.simplify_quadric_decimation(face_count=faces)
-    if len(m.faces) > faces:
-        raise RuntimeError(f"réduction arrêtée à {len(m.faces)} faces")
+    if len(F) > faces:
+        raise RuntimeError(f"réduction arrêtée à {len(F)} faces")
     Path(sortie).parent.mkdir(parents=True, exist_ok=True)
     trimesh.Trimesh(m.vertices, m.faces).export(sortie)
-    print(f"{sortie} : {len(m.vertices)} sommets, {len(m.faces)} faces (avant réduction {len(F)}), {morceaux} morceaux au départ", flush=True)
+    print(f"{sortie} : {len(m.vertices)} sommets, {len(m.faces)} faces (avant réduction {avant}), {morceaux} morceaux au départ", flush=True)
 
 
 def principal(argv=None):
