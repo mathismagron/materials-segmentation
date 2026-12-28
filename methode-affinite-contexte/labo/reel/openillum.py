@@ -510,14 +510,20 @@ def plus_grand_morceau(sommets, faces):
 
 
 def reduire_faces(sommets, faces, cible):
-    """Réduction quadrique. Celle de MeshLab descend sous la cible sur les surfaces des marching cubes, pas celle de trimesh."""
+    """Réduction quadrique de MeshLab, topologie conservée : sans cela les normales des maillages des marching cubes perdent plusieurs degrés.
+
+    Si cela ne suffit pas à passer sous la cible, une seconde passe libère la topologie."""
     import pymeshlab
 
-    ms = pymeshlab.MeshSet()
-    ms.add_mesh(pymeshlab.Mesh(sommets, faces))
-    ms.meshing_decimation_quadric_edge_collapse(targetfacenum=cible, preservenormal=True, qualitythr=0.3)
-    m = ms.current_mesh()
-    return m.vertex_matrix(), m.face_matrix()
+    for garder in (True, False):
+        ms = pymeshlab.MeshSet()
+        ms.add_mesh(pymeshlab.Mesh(sommets, faces))
+        ms.meshing_decimation_quadric_edge_collapse(targetfacenum=cible, preservetopology=garder, preservenormal=True)
+        m = ms.current_mesh()
+        sommets, faces = m.vertex_matrix(), m.face_matrix()
+        if len(faces) <= cible:
+            break
+    return sommets, faces
 
 
 def exporter(maillage, sortie, faces=300_000):
