@@ -122,11 +122,25 @@ def teinter(vues, carte, rng, sauf=()):
     return sortie, pieces
 
 
-class Melange(torch.utils.data.Dataset):
-    """`ordre` : (source, entrée, graine). Rend les toiles [K, 3, c, c], le rôle de chacune, les jetons tirés, leur morceau et leur classe. `teintes` : part des scènes recoloriées fortement."""
+def effacer(vues, masque, clarte=0.35):
+    """Les photos sous une lampe, chacune divisée par l'image de base, en gris (E127). Un décor et une couleur y disparaissent, sans qu'on ait à savoir où sont les pièces : restent l'ombrage, la trame et les reflets.
 
-    def __init__(self, ordre, cote, pas, n, images, teintes=0.0):
-        self.ordre, self.cote, self.pas, self.n, self.images, self.teintes = ordre, cote, pas, n, images, teintes
+    `vues[0]` est la base, elle ne sort pas. Un reflet, ce qui dépasse la base, s'ajoute sans être divisé."""
+    base = np.maximum(LINEAIRE[vues[0]] @ LUMINANCE, 1e-4)
+    sortie = []
+    for v in vues[1:]:
+        l = LINEAIRE[v] @ LUMINANCE
+        x = np.clip(clarte * np.minimum(l, 1.03 * base) / np.maximum(base, 0.01) + np.maximum(l - 1.03 * base, 0), 0, 1)
+        y = np.round(255 * np.where(x <= 0.0031308, 12.92 * x, 1.055 * np.maximum(x, 1e-9) ** (1 / 2.4) - 0.055)).astype(np.uint8)
+        sortie.append(np.where(masque[..., None], y[..., None], v).astype(np.uint8))
+    return sortie
+
+
+class Melange(torch.utils.data.Dataset):
+    """`ordre` : (source, entrée, graine). Rend les toiles [K, 3, c, c], le rôle de chacune, les jetons tirés, leur morceau et leur classe. `teintes` : part des scènes recoloriées fortement. `nues` : part des scènes lues sans leur albédo (`effacer`)."""
+
+    def __init__(self, ordre, cote, pas, n, images, teintes=0.0, nues=0.0):
+        self.ordre, self.cote, self.pas, self.n, self.images, self.teintes, self.nues = ordre, cote, pas, n, images, teintes, nues
 
     def __len__(self):
         return len(self.ordre)
@@ -137,15 +151,22 @@ class Melange(torch.utils.data.Dataset):
         if source in ("simulee", "controle"):
             with np.load(x["fichier"]) as z:
                 dispo = sorted((k for k in z.files if k[0] == "i" and k[1:].isdigit()), key=lambda k: int(k[1:]))
-                k = int(rng.integers(1, self.images + 1))
+                k, nue = int(rng.integers(1, self.images + 1)), rng.random() < self.nues
                 pris = list(rng.choice(dispo[1:], min(k, len(dispo) - 1), replace=False))
                 if source == "controle":  # comme à la lecture : la base et les premières lampes, sans recoloration
                     pris = dispo[: self.images]
+                elif nue:  # la base ne sert qu'à diviser
+                    pass
                 elif len(pris) == self.images or rng.random() < 0.5:  # l'image de base remplace une lampe, ou s'ajoute s'il reste de la place
                     pris = [dispo[0], *pris][: self.images]
                 vues = [np.asarray(Image.open(io.BytesIO(z[p].tobytes())).convert("RGB")) for p in pris]
                 carte, base = z["m"].astype(np.uint16), [p == dispo[0] for p in pris]
-                if rng.random() < self.teintes:  # la base sert de repère de clarté, même quand elle n'est pas lue
+                if nue:
+                    lues_ = pris if source != "controle" else dispo[1 : self.images + 1]
+                    ref = np.asarray(Image.open(io.BytesIO(z[dispo[0]].tobytes())).convert("RGB"))
+                    vues = effacer([ref, *(np.asarray(Image.open(io.BytesIO(z[p].tobytes())).convert("RGB")) for p in lues_)], carte > 0)
+                    base = [False] * len(vues)
+                elif rng.random() < self.teintes:  # la base sert de repère de clarté, même quand elle n'est pas lue
                     ref = np.asarray(Image.open(io.BytesIO(z[dispo[0]].tobytes())).convert("RGB"))
                     vues, plages = teinter([ref, *vues], carte, rng, x.get("metaux", ()))
                     vues, carte = vues[1:], carte.astype(np.int32) * 256 + plages % 255 + (plages > 0)
@@ -228,7 +249,7 @@ def apprendre(a):
     cote = a.cote // modele.pas * modele.pas
     ordre, *tailles = ordre_de(a, rng)
     print("lectures simulées, photos DMS, DuMaS :", *tailles, flush=True)
-    charger = torch.utils.data.DataLoader(Melange(ordre, cote, modele.pas, JETONS, a.images, a.teintes), batch_size=a.lot, num_workers=a.ouvriers, collate_fn=list, prefetch_factor=4 if a.ouvriers else None)
+    charger = torch.utils.data.DataLoader(Melange(ordre, cote, modele.pas, JETONS, a.images, a.teintes, a.nues), batch_size=a.lot, num_workers=a.ouvriers, collate_fn=list, prefetch_factor=4 if a.ouvriers else None)
     tete = opt = None
     assert a.affiner or a.modele != "neuf", "un encodeur tiré au hasard doit apprendre : --affiner 1 --taux_corps 1e-3"
     corps = degeler(modele, a.affiner) if a.affiner else {}
@@ -295,7 +316,7 @@ def juger(a):
             tete, modele = charger_etat(chemin, a.dev)
         cote = a.cote // modele.pas * modele.pas
         for l, L in listes.items():
-            jeu = Melange([("controle", x, (7, i)) for i, x in enumerate(L)], cote, modele.pas, 1000, 5)
+            jeu = Melange([("controle", x, (7, i)) for i, x in enumerate(L)], cote, modele.pas, 1000, 5, nues=float(a.nues))
             r = []
             for toiles, base, ou, e, _, _ in torch.utils.data.DataLoader(jeu, batch_size=None, num_workers=a.ouvriers):
                 if len(torch.unique(e)) < 2:
@@ -395,6 +416,9 @@ def decrire(a, anciennes=False):
         with np.load(f) as z:
             masque, forme, cellules = z["masque"], z["forme"], z["cellules"].astype(np.int64)
         vues, base = choisir_images(f, a.lampes)
+        if a.nues:
+            assert bool(base[0]) and len(vues) > 1, "il faut la base et au moins une lampe"
+            vues, base = effacer(vues, masque), torch.zeros(len(vues) - 1, dtype=torch.bool)
         if anciennes:  # la moyenne des log-cotes de K lampes est la log-cote du vecteur mis bout à bout, divisé par racine de K
             faire = lambda c: torch.cat(list(tete([x for x in c])), -1) / math.sqrt(len(vues))
         else:
@@ -424,6 +448,7 @@ def principal(argv=None):
     b.add_argument("--taux", type=float, default=1e-3)
     b.add_argument("--contexte", type=int, default=0, help="couches où chaque point consulte le reste de la vue (E123). Avec --depart, seules ces couches partent de zéro")
     b.add_argument("--teintes", type=float, default=0.0, help="part des scènes à plusieurs lampes dont chaque pièce est recoloriée fortement (`teinter`)")
+    b.add_argument("--nues", type=float, default=0.0, help="part des scènes à plusieurs lampes lues sans leur albédo (`effacer`)")
     b.add_argument("--affiner", type=int, default=0, help="nombre de blocs du modèle visuel qui apprennent aussi, depuis le dernier. 0 : gelé")
     b.add_argument("--taux_corps", type=float, default=2e-5)
     b.add_argument("--pres", type=int, default=6)
@@ -436,6 +461,7 @@ def principal(argv=None):
     d = s.add_parser("juger")
     d.add_argument("listes", type=Path, nargs="+", help="fichiers de labo.lampes lister, sur des lots de contrôle")
     d.add_argument("--tetes", nargs="+", required=True, help="nom=<tete.pt>, à plusieurs lampes ou d'avant (lue sur la base)")
+    d.add_argument("--nues", action="store_true", help="lire sans l'albédo (`effacer`)")
     d.add_argument("--n", type=int, default=150)
     d.add_argument("--cote", type=int, default=768)
     d.add_argument("--ouvriers", type=int, default=6)
@@ -451,6 +477,7 @@ def principal(argv=None):
         c.add_argument("--cote", type=int, default=1024)
         c.add_argument("--objets")
         c.add_argument("--decalages", type=int, default=2, choices=(1, 2, 4), help="lectures décalées d'un demi-jeton que l'on moyenne")
+        c.add_argument("--nues", action="store_true", help="lire sans l'albédo : chaque photo divisée par la base (E127). `--lampes base+5` : cinq photos")
         c.add_argument("--dev", default="cuda")
         c.add_argument("--preuve_finale", action="store_true")
         c.set_defaults(faire=lambda a, x=nom == "anciennes": decrire(a, x))

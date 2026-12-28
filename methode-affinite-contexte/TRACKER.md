@@ -3391,6 +3391,16 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Idée** : une bonne découpe ne change presque pas quand on bouge un peu le niveau. On coupe chaque objet à treize niveaux, de -1,5 à 1,5, et on garde la découpe la plus stable. Aucune vérité n'est lue pour choisir.
 - **Règle, écrite le 2026-12-28 à 20:43 UTC avant d'essayer** : la stabilité d'un niveau est l'ARI moyen de sa découpe avec celles des quatre niveaux voisins (deux de chaque côté, sur les mêmes points de surface). On prend le niveau le plus stable, et à moins de 0,01 près le plus proche de zéro. Une découpe en un seul groupe compte comme stable si ses voisines aussi n'ont qu'un groupe.
 - **Critère** : moyenne d'ARI des seize objets et de la zone de réglage de `sneakers` plus haute d'au moins 0,02 qu'au meilleur niveau commun, sans perdre plus de 0,03 sur `moka_pot`, `minotaur` et `buddha`, ni détacher davantage `plate`. Et le même signe sur un second avis (une autre tête).
+- **Lecture, 2026-12-28 à 20:53 UTC : rejetée** (`labo.reel.niveau`, t13 et L1, treize niveaux). Moyenne 0,816 avec le niveau le plus stable, 0,806 au meilleur niveau commun (0,75), 0,897 au meilleur niveau de chaque objet. Le gain (0,01) est sous le critère, `minotaur` perd 0,04 et `sneakers` tombe à 0,35 : une découpe trop grossière est très stable, car les derniers groupes sont loin les uns des autres.
+- **Ce que dit la liste** : `d02_theiere`, `d04_sac`, `d10_manette` et `plate`, qui ont un décor, veulent un niveau haut. `sneakers`, `Moulage`, `d03_perceuse` et `d12_jarre` veulent un niveau bas. Le bon niveau dépend du décor : mieux vaut corriger l'avis (E120, E127) que deviner le niveau.
+
+### E127. Lire l'objet sans son albédo
+
+- **Constat** : presque toutes les séparations à tort viennent d'un décor ou d'une couleur (E120). Recolorier à l'apprentissage demande de connaître les pièces. À la lecture, on ne les connaît pas.
+- **Idée** : diviser chaque photo sous une lampe par l'image de base, en luminance (`labo.tete_lampes.effacer`). Le décor disparaît partout, sans rien savoir des pièces. L'ombrage, la trame et les reflets restent. Vu en grand sur `plate`, `d02_theiere`, `Moulage` et `sneakers` (pose 43, zone de réglage) : les motifs de l'assiette et de la théière ne se devinent plus.
+- **Essai** : une part des scènes s'apprend ainsi (`--nues 0.3`), et chaque objet se lit deux fois, avec et sans son albédo. Les deux lectures sont deux avis de la même tête, pesés par `labo.reel.empiler`.
+- **Limite connue** : un métal n'a presque pas de base, et l'image de base est bruitée là où peu de lampes éclairent bien.
+- **Critère, écrit le 2026-12-28 à 20:57 UTC avant tout entraînement** : perte hors objet plus basse d'au moins 3 % quand la lecture sans albédo s'ajoute à t13 et à la lecture ordinaire de la même tête, `plate` et `d02_theiere` pas plus découpées au niveau zéro, et `sneakers` (zone de réglage) pas plus bas de plus de 0,02.
 
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 

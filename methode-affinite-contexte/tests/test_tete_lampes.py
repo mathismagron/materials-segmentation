@@ -210,3 +210,22 @@ def test_un_encodeur_neuf_apprend_et_se_relit(tmp_path, monkeypatch):
     assert [c.shape[-1] for c in modele.lot(x)] == [4, 4, 4]
     neuf = visuel.Neuf("neuf", "cpu")
     assert not torch.allclose(neuf.lot(x)[0], modele.lot(x)[0])
+
+
+def test_effacer_enleve_le_decor_et_garde_le_reflet():
+    base = np.full((8, 8, 3), 60, np.uint8)
+    base[:, 4:] = (200, 60, 40)  # deux couleurs, une seule matière
+    ombre = (tl.LINEAIRE[base] * 0.5)
+    lampe = np.round(255 * (1.055 * ombre ** (1 / 2.4) - 0.055)).astype(np.uint8)
+    lampe[0, 0] = 255  # un reflet
+    x, = tl.effacer([base, lampe], np.ones((8, 8), bool))
+    assert abs(int(x[4, 1, 0]) - int(x[4, 6, 0])) <= 3 and x[0, 0, 0] == 255 and x[4, 1, 0] < 200
+    hors, = tl.effacer([base, lampe], np.zeros((8, 8), bool))
+    assert (hors == lampe).all()
+
+
+def test_les_scenes_nues_se_lisent(tmp_path, monkeypatch):
+    x = scene(tmp_path / "00000_0.npz", 0)
+    for source in ("simulee", "controle"):
+        toiles, base, *_ = tl.Melange([(source, x, 3)], 160, 16, 200, 3, teintes=1.0, nues=1.0)[0]
+        assert not base.any() and len(toiles) in (1, 2, 3) and (source == "simulee" or len(toiles) == 3)
