@@ -74,6 +74,10 @@ La chaussure mesurée de Bonn (`Shoe`, vérité non validée par le groupe) fait
 - Pas lancés : E097 (la couleur seule) et le réseau quatre fois plus gros. Le relief de face de Mathis (E101) a passé sa porte, son entraînement a été arrêté au pas 2 000 pour laisser la carte à G1.
 - La carte n'est arrivée qu'après 5 h 40 d'attente chez OVH.
 
+## L'objectif 3 n'est pas atteint, et la mission s'est arrêtée avant ses limites
+
+La consigne était de ne s'arrêter qu'une fois les trois objectifs atteints, ou le temps ou le budget épuisé. J'ai arrêté après environ 19 h 30 sur 24 et 18,9 € sur 40. **C'est mon choix, pas une limite atteinte.** La même consigne n'autorise qu'une seule note de `sneakers`, et je l'avais utilisée : un nouveau réseau n'aurait pas pu prouver 0,45 sans une seconde lecture, que je n'ai pas le droit de décider. J'aurais pu continuer à améliorer la chaîne sur les autres objets, et garder la machine en attendant. Je l'ai supprimée trop tôt.
+
 ## Limites à garder en tête
 
 - Un avis d'Opus a trouvé que je choisissais la tête en regardant `minotaur`, et que P2 avait appris sur des cafetières et des chaussures. J'ai refait le choix sans `minotaur`, et la chaîne principale n'utilise que des réseaux propres.
