@@ -61,5 +61,5 @@ def avis_cellules(dossiers, cas):
     r, ds = [], dossiers.split("+")
     for d in ds:
         with np.load(f"{d}/{cas}__0.npz") as f:
-            r.append((1 / len(ds), torch.from_numpy(f["tete"].astype(np.float32)), float(f["biais"])))
+            r.append((1 / len(ds), torch.from_numpy(f["tete" if "tete" in f.files else "z"].astype(np.float32)), float(f["biais"])))  # `z` : un réseau, écrit par `labo.exporter_z`
     return r

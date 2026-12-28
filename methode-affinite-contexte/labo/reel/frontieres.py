@@ -2,7 +2,7 @@
 
     python -m labo.reel.frontieres mesurer <cartes>:<essai@niveau> [...] [--objets ...] [--json <f>]
         F-score des frontières entre matières, à 0,5, 1, 2 et 4 mm, moyenne des vues d'un objet. La vérité est celle de chaque pixel. `sneakers` : zone de réglage seulement.
-    python -m labo.reel.frontieres reprendre <cartes>:<essai@niveau> <sortie> --avis "t=<dossier>" [--methode groupes|crf] [--photos <photos de labo.lampes>]
+    python -m labo.reel.frontieres reprendre <cartes>:<essai@niveau> <sortie> --avis <dossier>:<poids> [...] [--methode groupes|crf|vues|vues+crf] [--photos <photos de labo.lampes>]
         Les mêmes groupes, avec des bords repris. Écrit des cartes au même format, notées comme les autres.
 
 Aucune vérité ne sert à reprendre un bord. Une frontière ne peut que se déplacer, de `PORTEE_MM` au plus : aucune ne naît, un décor n'en crée donc pas.
@@ -22,6 +22,7 @@ from labo.reel.avis import DEV2, MESURES, S
 from labo.visuel import GRIS
 
 TOLERANCES_MM = (0.5, 1.0, 2.0, 4.0)
+INCONNU = -6.0
 PORTEE_MM, SUR_MM = 5.0, 2.5  # une frontière bouge au plus de l'un ; une cellule plus loin que l'autre de toute frontière décrit sûrement sa matière
 VOISINS_CRF, SIGMA_LIEU, SIGMA_PHOTO, POIDS_CRF, TOURS_CRF = 4, 2.0, 0.06, 4.0, 8
 
@@ -131,8 +132,8 @@ def distances(g, K, dedans):
 
 
 def unaires(avis, sur, e, K):
-    """Log-cote moyenne [N, K] de chaque cellule avec les cellules sûres de chaque groupe : biais - |z - moyenne|² - variance. Exact sans écrêtage, et sans comparer les paires."""
-    total = 0.0
+    """Log-cote moyenne [N, K] de chaque cellule avec les cellules sûres de chaque groupe : biais - |z - moyenne|² - variance. Exact sans écrêtage, et sans comparer les paires. `connus` [K] : les groupes assez vus dans cette vue."""
+    total, connus = 0.0, torch.zeros(K).index_add_(0, torch.as_tensor(e), torch.as_tensor(sur, dtype=torch.float32)) >= 10
     for poids, z, biais in avis:
         u = torch.zeros(len(z), K)
         u[torch.arange(len(z)), torch.as_tensor(e)] = torch.as_tensor(sur, dtype=torch.float32)
@@ -140,8 +141,30 @@ def unaires(avis, sur, e, K):
         mu = u.T @ z / n[:, None]
         var = u.T @ (z**2).sum(1) / n - (mu**2).sum(1)
         s = biais - torch.cdist(z, mu) ** 2 - var
-        total = total + poids * torch.where(u.sum(0) >= 10, s, -6.0).clamp(-20, 6)
-    return total
+        total = total + poids * s.clamp(-20, 6)
+    return torch.where(connus, total, INCONNU), connus
+
+
+def fusionner(V, i):
+    """Moyenne, sur toutes les vues, des avis de chaque cellule de la vue `i` proche d'une frontière. Les groupes ont les mêmes numéros partout : leurs cotes se moyennent, même celles de réseaux qui décrivent chaque vue à leur façon."""
+    v = V[i]
+    bande = np.flatnonzero((v["D"][:, v["dedans"]] <= PORTEE_MM).sum(0) > 1)
+    U = v["U"].clone()
+    if not len(bande):
+        return U
+    w = torch.as_tensor(v["F"][bande], dtype=torch.float32)[:, None] * v["connus"]
+    somme, total = w * U[bande], w.clone()
+    for j, a in enumerate(V):
+        if j == i:
+            continue
+        d, k = a["arbre"].query(v["P"][bande], distance_upper_bound=1.5 * max(a["mm"], v["mm"]))
+        ok = np.flatnonzero(d < np.inf)
+        ok = ok[(v["N"][bande[ok]] * a["N"][k[ok]]).sum(1) > 0.7]
+        w = torch.as_tensor(a["F"][k[ok]], dtype=torch.float32)[:, None] * a["connus"]
+        somme[ok] += w * a["U"][k[ok]]
+        total[ok] += w
+    U[bande] = torch.where(total > 0, somme / total.clamp_min(1e-9), INCONNU)
+    return U
 
 
 def champ_moyen(U, permis, guide, dedans, poids=POIDS_CRF):
@@ -166,38 +189,56 @@ def guide_de(photos, cas, forme, lampes=2):
     return torch.from_numpy(x.reshape(h, q, w, q, -1).mean((1, 3))).permute(2, 0, 1)
 
 
-def reprendre_vue(e, forme, cellules, mm, avis, guide=None):
-    """Nouvelle étiquette de chaque cellule. `avis` : [(poids, z par cellule, biais)]. `guide` : sinon, la cote décide seule."""
-    K = int(e.max()) + 1
+def preparer_vue(e, forme, cellules, mm, avis, K=None):
+    """Distances aux groupes et cotes de chaque cellule avec eux."""
+    K = K or int(e.max()) + 1
     g, dedans = grille(e.astype(np.int64), cellules, forme, 0), grille(np.ones(len(e), bool), cellules, forme, False)
     D = distances(g, K, dedans) * mm
     autre = np.min(np.where(np.arange(K)[:, None, None] == g[None], np.inf, D), 0)  # distance à la matière différente la plus proche
-    sur = autre[dedans] > SUR_MM
-    U = unaires(avis, sur, e, K)
-    permis = torch.as_tensor(D <= PORTEE_MM)
+    U, connus = unaires(avis, autre[dedans] > SUR_MM, e, K)
+    return {"e": e, "D": D, "dedans": dedans, "U": U, "connus": connus, "mm": mm}
+
+
+def decider(v, U, guide=None):
+    """Nouvelle étiquette de chaque cellule. Sans `guide`, la cote décide seule."""
+    dedans = torch.as_tensor(v["dedans"])
+    permis = torch.as_tensor(v["D"] <= PORTEE_MM)
     if guide is None:
-        n = torch.where(permis[:, torch.as_tensor(dedans)].T, U, torch.tensor(-1e4)).argmax(1)
-        return n.numpy()
-    carte = torch.zeros(K, *g.shape)
-    carte[:, torch.as_tensor(dedans)] = U.T.float()
-    return champ_moyen(carte, permis, guide, torch.as_tensor(dedans, dtype=torch.float32)).argmax(0).numpy()[dedans]
+        return torch.where(permis[:, dedans].T, U, torch.tensor(-1e4)).argmax(1).numpy()
+    carte = torch.zeros(len(permis), *dedans.shape)
+    carte[:, dedans] = U.T.float()
+    return champ_moyen(carte, permis, guide, dedans.float()).argmax(0)[dedans].numpy()
+
+
+def reprendre_vue(e, forme, cellules, mm, avis, guide=None):
+    v = preparer_vue(e, forme, cellules, mm, avis)
+    return decider(v, v["U"], guide)
 
 
 def reprendre_un(tache):
+    from scipy.spatial import cKDTree
+
     from labo.bords import avis_cellules
     from labo.reel.avis import noter
 
     objet, source, sortie, avis, methode, photos = tache
     torch.set_num_threads(2)
-    but = sortie / objet / "3d"
+    but, V, R = sortie / objet / "3d", [], []
     but.mkdir(parents=True, exist_ok=True)
-    for f in sorted((source / objet / "3d").glob(f"{objet}_*_v8.npz")):
+    fichiers = sorted((source / objet / "3d").glob(f"{objet}_*_v8.npz"))
+    for f in fichiers:
         with np.load(f) as z:
-            r = {k: z[k] for k in z.files}
-        c = r["cellules"].astype(np.int64)
+            R.append({k: z[k] for k in z.files})
+    K = max(int(r["e"].max()) for r in R) + 1
+    for f, r in zip(fichiers, R):
+        c, d = r["cellules"].astype(np.int64), raster_de(f.stem)
         assert (np.diff(c) > 0).all(), f.name
-        P = raster_de(f.stem)["P"].float().numpy()
-        t = reprendre_vue(r["e"].astype(np.int64), r["forme"], c, pas_mm(P, c, r["forme"]), avis_cellules(avis, f.stem), guide_de(photos, f.stem, r["forme"]) if methode == "crf" else None)
+        P = d["P"].float().numpy()
+        v = preparer_vue(r["e"].astype(np.int64), r["forme"], c, pas_mm(P, c, r["forme"]), [(p * k, x, b) for a, k in avis for p, x, b in avis_cellules(a, f.stem)], K)
+        V.append(v | {"P": P, "N": d["N"].float().numpy(), "F": d["x"][110].float().clamp(0.05, 1).numpy() ** 2, "arbre": cKDTree(P)})
+    for i, (f, r, v) in enumerate(zip(fichiers, R, V)):
+        U = fusionner(V, i) if "vues" in methode else v["U"]
+        t = decider(v, U, guide_de(photos, f.stem, r["forme"]) if "crf" in methode else None)
         r["e"] = t.astype(np.uint8)
         r["tous"] = r["e"][None]
         np.savez_compressed(but / f.name, **r)
@@ -231,8 +272,8 @@ def principal():
     m.set_defaults(faire=mesurer)
     r.add_argument("carte")
     r.add_argument("sortie")
-    r.add_argument("--avis", required=True)
-    r.add_argument("--methode", choices=("groupes", "crf"), default="crf")
+    r.add_argument("--avis", nargs="+", required=True, type=lambda x: (x.rsplit(":", 1)[0], float(x.rsplit(":", 1)[1])), help="descriptions par cellule d'une tête (`labo.tete_lampes decrire`) ou d'un réseau (`labo.exporter_z`), et leur poids dans la chaîne")
+    r.add_argument("--methode", choices=("groupes", "crf", "vues", "vues+crf"), default="vues+crf", help="`crf` : colle la frontière aux contours de la photo. `vues` : les avis de toutes les vues se moyennent d'abord")
     r.add_argument("--photos", type=Path, default=S / "photos2")
     r.set_defaults(faire=reprendre)
     for x in (m, r):

@@ -52,3 +52,23 @@ def test_pas_en_mm():
     y, x = np.mgrid[:H, :W]
     P = np.stack([0.4 * x, 0.4 * y, 0 * x], -1).reshape(-1, 3)
     assert abs(F.pas_mm(P, CELLULES, FORME) - 0.4) < 1e-6
+
+
+def test_les_vues_s_aident():
+    """Une vue sans avis utile près du bord reprend celui des autres."""
+    from scipy.spatial import cKDTree
+
+    y, x = np.mgrid[:H, :W]
+    P = np.stack([x, y, 0 * x], -1).reshape(-1, 3).astype(np.float32)
+    N = np.tile(np.float32([0, 0, 1]), (H * W, 1))
+    e = np.zeros((H, W), int)
+    e[:, 48:] = 1
+    V = []
+    for k in range(4):
+        z = torch.tensor(VRAI.reshape(-1, 1) * 2.5, dtype=torch.float32)
+        if k == 0:  # floue : elle ne sait rien entre 40 et 50
+            flou = (P[:, 0] > 40) & (P[:, 0] < 50)
+            z[torch.as_tensor(flou)] = 1.25 + 0.2
+        V.append(F.preparer_vue(e.ravel(), FORME, CELLULES, 1.0, [(1.0, z, 2.0)]) | {"P": P, "N": N, "F": np.ones(H * W), "arbre": cKDTree(P)})
+    juste = lambda t: (t == VRAI.ravel()).mean()
+    assert juste(F.decider(V[0], F.fusionner(V, 0))) == 1 > juste(F.decider(V[0], V[0]["U"]))
