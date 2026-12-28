@@ -3335,6 +3335,14 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Selon la règle, le niveau reste au-dessus de zéro** (0,5), à cause de `d02_theiere`, notée tout ou rien, que son décor coupe à tous les niveaux plus bas. Le gain sur `sneakers` est réel, mais à -0,5 `moka_pot` et `minotaur` perdent plus que permis.
 - **Suite** : ce sont les décors et les couleurs d'une même matière qui obligent à couper haut. Si l'avis visuel apprend à les ignorer (E120), le niveau pourra descendre.
 
+### E122. Juger la frontière entre deux régions, sans la couleur
+
+- **Idée d'une relecture** : de part et d'autre d'un bord, la forme et les lampes sont presque les mêmes. Le saut de nos mesures sans couleur, rapporté à celui de fausses frontières tracées dans chaque région, dirait si c'est un décor ou une autre matière.
+- **Critère, donné par la relecture** : abandon si l'aire « même ou autre » sur les régions qui se touchent ne bat pas la cote de la chaîne.
+- **Lecture, 2026-12-28 à 20:08 UTC : rejetée** (`labo.reel.frontiere`, dix-neuf objets, 1 386 couples en contact). Aire moyenne 0,807 pour le saut, **0,981** pour la cote, 0,980 pour les deux réunis.
+- **Ce que le tableau montre, plus utile que l'idée** : à l'intérieur d'un objet, la cote d'E109 range presque parfaitement les couples de régions (1,00 sur `buddha`, `d05`, `d07`, `d09`, `d10`, `d11` et la zone de réglage de `sneakers`, 0,996 sur `moka_pot`). **Le classement est bon, c'est le seuil qui change d'un objet à l'autre.** Et il ne se devine pas sur les nombres seuls : deux zones du décor de la théière (-0,2 à +1,3) paraissent plus différentes que la coque et la mousse de `sneakers` (+2,3).
+  Seule une meilleure cote, qui ignore les décors et voit les trames, rendra un seuil commun possible.
+
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
 - **Modèle de sélection de matière de DuMaS** (poids publics, recherche seulement, `labo.dumas_selection`, recalcul conforme au code des auteurs à 1e-7 près en moyenne) : cliquer sur la tige ou sur un lacet prend presque tout le blanc de la chaussure, tissus et plastiques ensemble. Il lit une image sans reflet, comme nos têtes. Gardé comme avis d'appoint, à essayer sous une lampe si le temps le permet.
