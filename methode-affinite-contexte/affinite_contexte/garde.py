@@ -10,7 +10,8 @@ import sys
 
 _VERITE = re.compile(r"(?:^|/)verites?(?:[./]|$)")
 _S30 = re.compile(r"(?<!\d)30(?:00[1-9]|0[1-9]\d|[1-9]\d\d)(?!\d)")
-_FERMES = re.compile(r"(?:^|/)(?:plate|straw_hat)(?:[/_.]|$)")
+# `plate` est ouvert depuis E111 (contrôle du piège de la couleur). `straw_hat` ne s'ouvre qu'une fois, pour la preuve finale : PREUVE_FINALE=straw_hat dans l'environnement
+_FERMES = re.compile(r"(?:^|/)jamais_ouvert(?:[/_.]|$)" if os.environ.get("PREUVE_FINALE") == "straw_hat" else r"(?:^|/)straw_hat(?:[/_.]|$)")
 _DONNEES = re.compile(r"(?:materials-seg-data|synthetic|martine|banc-synthese)")
 _EVENEMENTS = {"open", "os.listdir", "os.scandir"}
 
