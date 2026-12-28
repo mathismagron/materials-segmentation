@@ -3402,6 +3402,14 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Limite connue** : un métal n'a presque pas de base, et l'image de base est bruitée là où peu de lampes éclairent bien.
 - **Critère, écrit le 2026-12-28 à 20:57 UTC avant tout entraînement** : perte hors objet plus basse d'au moins 3 % quand la lecture sans albédo s'ajoute à t13 et à la lecture ordinaire de la même tête, `plate` et `d02_theiere` pas plus découpées au niveau zéro, et `sneakers` (zone de réglage) pas plus bas de plus de 0,02.
 
+### E128. Rendre à la carte ses bords fins
+
+- **Constat, mesuré le 2026-12-28 à 21:05 UTC** : la partition se décide sur 3 000 points de toute la surface. Si ces points avaient tous leur vraie matière, la carte de `sneakers` ne vaudrait que **0,77** d'ARI (0,75 à 0,81 selon la façon d'étiqueter les vues), contre 0,96 si chaque cellule avait la sienne. Pour `moka_pot` c'est 0,98 contre 1,00, et pour `Moulage` 0,96 contre 0,99. Un cinquième de la note de `sneakers` se perdait donc avant même de juger l'avis.
+- **Principe** (`labo.bords`, `--bords`) : le nombre de matières et leur place ne changent pas. Chaque appui, puis chaque cellule d'une vue, rechoisit parmi les matières déjà présentes autour de lui celle avec laquelle sa cote moyenne est la plus haute. Aucune vérité n'est lue. Les nombres de voisins (32 et 24) et de tours (3) sont fixés sans être réglés.
+- **Sur les points parfaits**, avec l'avis de L1 : `sneakers` passe de 0,773 à **0,855**, `Moulage` de 0,962 à 0,969, `moka_pot` reste à 0,975.
+- **Second levier** : `--points`, plus de points de surface à la partition.
+- **Critère, écrit le 2026-12-28 à 21:08 UTC avant de lire les vraies cartes** (t13 et L1, niveaux 0, -0,25 et -0,5, avec et sans bords, 3 000 et 8 000 points) : moyenne des seize objets et de la zone de réglage pas plus basse, `sneakers` plus haut d'au moins 0,02 au même niveau, aucun de `moka_pot`, `minotaur` et `buddha` ne perd plus de 0,01.
+
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
 - **Modèle de sélection de matière de DuMaS** (poids publics, recherche seulement, `labo.dumas_selection`, recalcul conforme au code des auteurs à 1e-7 près en moyenne) : cliquer sur la tige ou sur un lacet prend presque tout le blanc de la chaussure, tissus et plastiques ensemble. Il lit une image sans reflet, comme nos têtes. Gardé comme avis d'appoint, à essayer sous une lampe si le temps le permet.

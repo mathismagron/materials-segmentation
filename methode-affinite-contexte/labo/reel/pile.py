@@ -29,11 +29,12 @@ def refs_de(objet):
 def un_objet(tache):
     """Tous les essais et tous les niveaux d'un objet : ses vues ne se lisent et ne se réunissent qu'une fois."""
     from affinite_contexte.partition import appuis_min
+    from labo.bords import avis_cellules
     from labo.pyramide import deux_matrices
     from labo.surface import BORNE, PURE, ecrire, nappe, vue
 
     torch.set_num_threads(3)
-    objet, essais, tetes, sortie, pure, lectures, refs, note, decalages, tau = tache
+    objet, essais, tetes, sortie, pure, lectures, refs, note, decalages, tau, fins, points = tache
     dossier_de = lambda e, x: sortie / (f"{e}@{x:g}" if x else e).replace("|", "_") / objet
     lue = lambda d: tuple(float(x) for x in (d / "note.txt").read_text().split())
     a_faire = {e: [x for x in decalages if not (dossier_de(e, x) / "note.txt").exists()] for e in essais}
@@ -63,16 +64,17 @@ def un_objet(tache):
             v[f"S|{e}"] = s.clamp(-BORNE, BORNE)
         V.append({k: x for k, x in v.items() if k != "S"})
     if essais_:
-        P, N, pas, pool, s = nappe(V, [f"S|{e}" for e in essais_], tau=tau)
+        P, N, pas, pool, s = nappe(V, [f"S|{e}" for e in essais_], points=points, tau=tau)
         mini = appuis_min(len(pool), int(np.mean([v["n"] for v in V])))
     L = []
     for e in essais:
         if a_faire[e]:
+            bords = [(v[f"S|{e}"], [(essais[e]["poids"][n] * p, z, b) for n in membres[e] if n in tetes for p, z, b in avis_cellules(tetes[n], c)]) for c, v in zip(cas, V)] if fins else None
             r, gs = deux_matrices(s[f"S|{e}"], s[f"S|{e}"], mini, a_faire[e])
         for x, g in zip(a_faire[e], gs if a_faire[e] else ()):
             d = dossier_de(e, x)
             (d / "3d").mkdir(parents=True, exist_ok=True)
-            ecrire(V, cas, objet, d / "3d", x, PURE if pure is None else pure, partage=(P, N, g[r], pas))
+            ecrire(V, cas, objet, d / "3d", x, PURE if pure is None else pure, partage=(P, N, g[r], pas), bords=bords)
             if objet in ZONES and not note:
                 from labo.reel import zones
 
@@ -99,12 +101,14 @@ def principal():
     p.add_argument("--sans_note", action="store_true")
     p.add_argument("--preuve_finale", action="store_true")
     p.add_argument("--tau", type=float, default=0.0, help="0 : moyenne des vues. Au-delà, la vue la plus sévère pèse davantage (`labo.surface.partager`)")
+    p.add_argument("--bords", action="store_true", help="bords repris d'après les avis, cellule par cellule (E128)")
+    p.add_argument("--points", type=int, default=3000, help="points de toute la surface où se décide la partition")
     a = p.parse_args()
     objets = [o for x in a.objets.split(",") for o in (DEV2 if x == "dev2" else (x,))]
     assert set(objets) <= {*OBJETS, *DEV2, "sneakers", "plate"} or a.preuve_finale and objets == ["straw_hat"], "straw_hat : une seule fois, avec --preuve_finale"
     R, tetes = json.loads(a.reglages.read_text(encoding="utf-8")), dict(x.split("=", 1) for x in a.tetes)
     decalages = [float(x) for x in a.decalages.split(",")]
-    taches = [(o, {e: R[e] for e in a.essais}, tetes, a.sortie, a.pure, a.lectures, a.refs, not a.sans_note and o not in SANS_NOTE, decalages, a.tau) for o in objets]
+    taches = [(o, {e: R[e] for e in a.essais}, tetes, a.sortie, a.pure, a.lectures, a.refs, not a.sans_note and o not in SANS_NOTE, decalages, a.tau, a.bords, a.points) for o in objets]
     with ProcessPoolExecutor(min(a.fils, len(taches))) as ex:
         T = {(e, x, o): (s, k) for L in ex.map(un_objet, taches) for e, x, o, s, k in L}
     (a.sortie / f"notes_{a.decalages}.json").write_text(json.dumps([[*c, *v] for c, v in T.items()], indent=1), encoding="utf-8")

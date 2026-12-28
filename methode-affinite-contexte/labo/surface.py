@@ -119,14 +119,26 @@ def etiqueter(v, sur, K, pas, pure=PURE):
     return t.astype(np.uint8)
 
 
-def ecrire(V, cas, objet, sortie, decalage, pure=PURE, tau=0.0, partage=None):
-    """La partition de la surface et une carte par pose, aux mêmes numéros. Rend le nombre de matières. `partage` : (P, N, matière, pas) décidés ailleurs (`labo.regions`)."""
+def fins(v, sur, K, pas, S, avis, pure=PURE):
+    """E128 : bords repris d'après les avis (`labo.bords`), appuis puis cellules. Une région du réseau presque unanime garde une seule étiquette, donc ses bords. `pure` au-delà de 1 : les cellules seules décident."""
+    from labo.bords import affiner_appuis, affiner_cellules
+
+    sur = affiner_appuis(S, v["P"], v["N"], pas, sur, K)
+    t = affiner_cellules(v["P"], v["N"], v["Pc"], v["Nc"], v["ia"], pas, sur, K, avis)
+    regions = v["f"]["regions"].astype(np.int64)
+    s = np.zeros((int(regions.max()) + 1, K))
+    np.add.at(s, (regions, t), 1)
+    return np.where((s.max(1) >= pure * s.sum(1))[regions], s.argmax(1)[regions], t).astype(np.uint8)
+
+
+def ecrire(V, cas, objet, sortie, decalage, pure=PURE, tau=0.0, partage=None, bords=None):
+    """La partition de la surface et une carte par pose, aux mêmes numéros. Rend le nombre de matières. `partage` : (P, N, matière, pas) décidés ailleurs (`labo.regions`). `bords` : pour chaque vue, sa log-cote entre appuis et ses avis par cellule (`fins`)."""
     P, N, e, pas = partage or partager(V, decalage, tau=tau)
     K = int(e.max()) + 1
     arbre = cKDTree(np.c_[P, 3 * pas * N])
-    for c, v in zip(cas, V):
+    for i, (c, v) in enumerate(zip(cas, V)):
         sur = e[arbre.query(np.c_[v["P"], 3 * pas * v["N"]])[1]]
-        t = etiqueter(v, sur, K, pas, pure)
+        t = fins(v, sur, K, pas, *bords[i], pure) if bords else etiqueter(v, sur, K, pas, pure)
         np.savez_compressed(sortie / f"{c}.npz", e=t, tous=t[None], decalages=np.array([decalage]), **{k: v["f"][k] for k in ("forme", "origine", "cellules") if k in v["f"]})
     np.savez_compressed(sortie / f"{objet}_surface.npz", points=P, normales=N, matiere=e.astype(np.uint8))
     return K

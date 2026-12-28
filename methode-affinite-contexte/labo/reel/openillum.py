@@ -517,8 +517,12 @@ def exporter(maillage, sortie, faces=300_000):
     m.merge_vertices()
     S, F, morceaux = plus_grand_morceau(np.asarray(m.vertices), np.asarray(m.faces))
     m = trimesh.Trimesh(S, F, process=False)
-    if len(F) > faces:
+    for _ in range(5):  # une passe s'arrête parfois avant la cible
+        if len(m.faces) <= faces:
+            break
         m = m.simplify_quadric_decimation(face_count=faces)
+    if len(m.faces) > faces:
+        raise RuntimeError(f"réduction arrêtée à {len(m.faces)} faces")
     Path(sortie).parent.mkdir(parents=True, exist_ok=True)
     trimesh.Trimesh(m.vertices, m.faces).export(sortie)
     print(f"{sortie} : {len(m.vertices)} sommets, {len(m.faces)} faces (avant réduction {len(F)}), {morceaux} morceaux au départ", flush=True)
