@@ -2872,6 +2872,8 @@ Essai conçu par Mathis sur `claude/cool-sagan-9xgnl6`, où il porte le numéro 
 
 - **Seuils, écrits le 2026-12-27 avant tout calcul** : porte des canaux ouverte si l'aire qui sépare deux tissus des scènes de contrôle gagne au moins 0,03 avec le relief de face face à `texture()`, sur au moins 20 comparaisons. La condition « bouge moins avec l'inclinaison » se lit mais ne décide pas : deux vues d'un même point puisent souvent dans la même photo, elle est presque acquise d'avance. Porte des cartes : celle de Mathis, sur les scènes simulées, sans `sneakers`.
 - **Commande** : `RASTERS=<contrôle> POIDS=<poids de N et N2> SORTIE=runs/E101/porte bash labo/e101_porte.sh`. Coût : environ 1 h de carte avec les cartes, quelques minutes sans.
+- **Lecture de la porte des canaux, 2026-12-28 à 00:35 UTC : ouverte**, 4 364 comparaisons par lot. Aire entre deux tissus : 0,646 avec `texture()` et **0,677** avec le relief de face sur les tissus mesurés pairs (+0,031), 0,661 et 0,713 sur les tissus simulés (+0,052). Le même point vu d'ailleurs garde le même relief de face, comme prévu.
+  Le gain est réel mais petit, et ces aires restent loin des 0,84 de nos mesures réunies (E099). La porte des cartes n'a pas été lue.
 - **Corrigé au passage** : un relief fait avant l'arrivée des autres vues n'était jamais refait. Deux lots de scènes dans des dossiers de même nom mêlaient leurs scènes de même numéro (`Traces`). Les entraînements d'hier ne sont pas touchés, leurs numéros étaient distincts.
 
 ### E102. Un avis appris sur de vraies photos étiquetées
