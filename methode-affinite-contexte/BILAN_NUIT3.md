@@ -76,7 +76,7 @@ La chaussure mesurée de Bonn (`Shoe`, vérité non validée par le groupe) fait
 
 ## L'objectif 3 n'est pas atteint, et la mission s'est arrêtée avant ses limites
 
-La consigne était de ne s'arrêter qu'une fois les trois objectifs atteints, ou le temps ou le budget épuisé. J'ai arrêté après environ 19 h 30 sur 24 et 18,9 € sur 40. **C'est mon choix, pas une limite atteinte.** La même consigne n'autorise qu'une seule note de `sneakers`, et je l'avais utilisée : un nouveau réseau n'aurait pas pu prouver 0,45 sans une seconde lecture, que je n'ai pas le droit de décider. J'aurais pu continuer à améliorer la chaîne sur les autres objets, et garder la machine en attendant. Je l'ai supprimée trop tôt.
+La consigne était de ne s'arrêter qu'une fois les trois objectifs atteints, ou le temps ou le budget épuisé. J'ai arrêté après environ 19 h 30 sur 24 et 18,9 € sur 40. **C'est mon choix, pas une limite atteinte.** La même consigne n'autorise qu'une seule note de `sneakers`, et je l'avais utilisée : un nouveau réseau n'aurait pas pu prouver 0,45 sans une seconde lecture, que je n'ai pas le droit de décider. J'aurais pu continuer à améliorer la chaîne sur les autres objets, et garder la machine en attendant. Je l'ai supprimée trop tôt. Le propriétaire du projet, consulté ensuite, a choisi d'en rester là et d'annoter d'abord un nouvel objet.
 
 ## Limites à garder en tête
 

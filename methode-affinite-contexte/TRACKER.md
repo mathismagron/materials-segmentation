@@ -99,6 +99,7 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 | 2026-12-28 | Un avis visuel s'ajoute au réseau : moyenne à poids égaux de cinq têtes sur DINOv3 gelé (f1, f2, d1, g1, g2). Une recette se juge par la moyenne de ses graines, jamais par la meilleure | E105, E107 à E109. Utilise un modèle pré-entraîné : question Q13 du socle, à poser aux encadrants |
 | 2026-12-28 | Poids et zéro d'une somme d'avis réglés sur la perte des paires de seize objets, un objet laissé de côté à chaque fois, `minotaur` exclu. Remplace le décalage choisi sur des scènes de contrôle | E102, E105 |
 | 2026-12-28 | Niveau de décision de la carte 3D : 0,25 avec un avis visuel | E109 |
+| 2026-12-28 | Mission arrêtée avec l'objectif `sneakers` manqué, sans seconde lecture. Suite : annoter d'abord un nouvel objet en tissus ou plastiques clairs | Choix du propriétaire du projet, après le bilan |
 | 2026-12-28 | La chaîne principale n'utilise que des réseaux qui n'ont vu aucun modèle proche d'un objet annoté | E109, consigne de la mission |
 
 ## Expériences
