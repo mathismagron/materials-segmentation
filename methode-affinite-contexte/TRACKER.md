@@ -3429,6 +3429,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   | t13 + M1 + `L1~`, -0,25 | 0,91 | 0,91 | 0,98 | 0,73 | 0,97 | 0,54 | 0,73 | **0,871** |
 
 - **Ce qui reste confondu sur `sneakers`** (zone de réglage, t13 et `L1~` à -0,5, onze groupes pour quatorze matières) : 85 couples de matières sur 91 sont séparés. Tige, mousse, coque, caoutchouc, lacets, film noir et doublure ont chacun leur groupe. Deux réunions coûtent l'essentiel : la tige et le talon (0,72 si on les sépare), la doublure et la semelle intérieure (0,68).
+- **Lire deux choix de lampes et moyenner** (`--lampes base+4,base+4@2`, 23:01 UTC) : rien, 0,2380 contre 0,2372. Le bruit qui restait venait des vues, pas des lampes. Non gardé.
 - Les poids s'apprennent donc maintenant sur les points de surface, toutes vues réunies, là où la partition se décide, et plus vue par vue. Une tête s'y écrit `L1~`.
 
 ### E130. Réparer le juge
