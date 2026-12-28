@@ -39,6 +39,8 @@ CELLULES_PAR_MATIERE = 20
 MODELES = {
     "crad": ("nvidia/C-RADIOv4-H", "0057b339059c0b9e1b4ba996f975410ebbfdfcc8"),
     "dinov3": ("facebook/dinov3-vitl16-pretrain-lvd1689m", None),  # accès donné au groupe le 2026-12-27, jeton dans HF_TOKEN
+    "dinov3x": ("facebook/dinov3-vitl16-pretrain-lvd1689m", None),  # le même, avec deux couches basses en plus, où une trame fine se lit mieux (E114)
+    "dinov3h": ("facebook/dinov3-vith16plus-pretrain-lvd1689m", None),
     "dinov2": ("facebook/dinov2-with-registers-large", None),
     "dinov2s": ("facebook/dinov2-with-registers-small", None),
 }
@@ -189,7 +191,7 @@ class Dino:
         self.pas = self.m.config.patch_size
         self.norme = getattr(self.m, "layernorm", None) or self.m.norm
         n = self.m.config.num_hidden_layers
-        self.couches = (n // 2, 3 * n // 4, n)
+        self.couches = (*((n // 6, n // 3) if nom == "dinov3x" else ()), n // 2, 3 * n // 4, n)
         self.noms = [f"couche_{i}" for i in self.couches]
         self.moyenne = torch.tensor((0.485, 0.456, 0.406), device=dev).view(1, 3, 1, 1)
         self.ecart = torch.tensor((0.229, 0.224, 0.225), device=dev).view(1, 3, 1, 1)
