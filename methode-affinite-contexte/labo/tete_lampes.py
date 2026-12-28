@@ -244,7 +244,7 @@ def decrire(a, anciennes=False):
             faire = lambda c: torch.cat(list(tete([x for x in c])), -1) / math.sqrt(len(vues))
         else:
             faire = lambda c: tete(c, base.to(a.dev))
-        v = lire_vue(modele, vues, masque, forme, cellules, a.cote, faire, a.dev)
+        v = lire_vue(modele, vues, masque, forme, cellules, a.cote, faire, a.dev, a.decalages)
         np.savez(a.sortie / f.name, tete=v.half().cpu().numpy(), biais=np.float32(tete.biais.item()))
     print("décrit", len(fichiers), "vues dans", a.sortie, flush=True)
 
@@ -283,6 +283,7 @@ def principal(argv=None):
         c.add_argument("--lampes", default="tout" if nom == "decrire" else "0-5")
         c.add_argument("--cote", type=int, default=1024)
         c.add_argument("--objets")
+        c.add_argument("--decalages", type=int, default=2, choices=(1, 2, 4), help="lectures décalées d'un demi-jeton que l'on moyenne")
         c.add_argument("--dev", default="cuda")
         c.add_argument("--preuve_finale", action="store_true")
         c.set_defaults(faire=lambda a, x=nom == "anciennes": decrire(a, x))

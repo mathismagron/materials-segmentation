@@ -24,7 +24,7 @@ from affinite_contexte.descripteurs import eclairement
 from labo.visuel import COS_BIEN, GRIS, QUANTILE, cellules_du_raster, permettre
 
 BLOC = 60_000
-VUE_MIN = 0.15  # une lampe qui éclaire moins que cette part de la surface la mieux éclairée ne sert pas
+VUE_MIN = 0.55  # une lampe qui éclaire moins que cette part de la surface la mieux éclairée ne sert pas. À 0,15, la moitié de l'objet restait souvent dans le noir, où tout se ressemble
 
 
 def choisir(directions, part, k, premiere=None):

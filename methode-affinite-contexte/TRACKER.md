@@ -3213,6 +3213,8 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   | P2 et les têtes | 0,27 | 26,7 % | 1,0 % |
 
   Presque tout vient de matières réunies. Dans l'ordre pour la chaîne : talon et tige, lacets et tige, maille ajourée et tige, mousse et coque, semelle intérieure et doublure, mousse et film, coque et film.
+- **Repères, par la notation officielle** (`labo.reel.zones`, 2026-12-28 à 18:23 UTC, décalage 0,5) : zone de réglage de `sneakers`, t13 **0,337** (5 groupes, 9 matières entières sur 14, 59 couples séparés sur 91), M1 0,297 (5 groupes, 12 entières, 68 couples séparés). Bandes au hasard aux mêmes tailles : 0,16 en moyenne, 0,21 au 95e centile.
+  `plate`, lue pour la première fois : t13 la garde d'un seul tenant (1 groupe). **M1 en détache 45 % à tort** (3 groupes). Le réseau qui a appris de vrais tissus tombe donc dans le piège du décor, sans l'aide de DINOv3.
 - **Plafonds, calculés sur la vérité** : si tout est juste sauf que tous les tissus clairs sont réunis (tige, talon, lacets, maille ajourée, daim), l'ARI ne dépasse pas 0,57. Si les plastiques blancs et la mousse sont réunis en plus, 0,49. Si seuls la tige et le talon sont réunis, 0,88. **L'objectif de 0,50 demande donc de séparer au moins une partie des tissus clairs, et la mousse de la coque.**
 - **Vu en grand** (pose 1, chaque lampe) : sous une seule lampe, la trame de chaque tissu et les plis de la mousse sautent aux yeux. L'image de base que lisent les têtes (quantile bas de la couleur sous toutes les lampes) les efface presque entièrement. C'est l'hypothèse d'E112.
 - **Première relecture, par un Opus neuf, 2026-12-28 à 10:52 UTC, chiffres revérifiés avant d'être suivis :**
@@ -3256,6 +3258,9 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Question** : une somme traite « je ne vois pas de différence » comme une preuve d'identité. Une règle où un avis sûr de « différent » l'emporte fait-elle mieux ?
 - **Essai** : `labo.reel.regle`, quatre règles sur les mêmes paires, chaque objet laissé de côté à son tour, puis les cartes.
 - **Critère, écrit le 2026-12-28 à 11:00 UTC avant lecture** : perte hors objet plus basse que la somme d'au moins 3 %, sans séparer plus de 2 % de paires en plus sur les objets d'une seule matière. Puis, sur les cartes 3D : pas plus de 0,03 de perte sur `moka_pot`, `minotaur` et `buddha`, `plate` pas plus découpée, `sneakers` (zone de réglage) au-dessus de ses témoins.
+- **Lecture, 2026-12-28 à 18:52 UTC : piste rejetée.** Perte hors objet (dix-sept objets, `minotaur` et `sneakers` hors du réglage), avec t13, M1 et les cinq têtes d'E109 : somme **0,204**, « et » 0,206, produit 0,218, réseau monotone 0,206. Avec t13 et M1 seuls, 0,246 contre 0,242 au mieux (1,6 %, pour 3 % demandés).
+  Le croisement des deux cartes, qui donnait 0,476 sur la zone de réglage, ne vient donc pas d'une meilleure règle entre avis, mais surtout du nombre de coupures.
+- **Ce que la lecture apprend** : sur les dix couples clairs de `sneakers` (zone de réglage), la chaîne d'E109 donne en moyenne **+1,1** à deux matières différentes et **+3,6** à une même matière, avec une aire de 0,914. L'ordre est bon, l'écart est net, et tout reste au-dessus de zéro. C'est le seuil commun à tous les objets qui réunit ces matières (E118).
 
 ### E118. Décider région par région, en comparant à l'accord interne
 
