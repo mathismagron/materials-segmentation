@@ -27,20 +27,54 @@ from labo.tete_visuelle import JETONS, VOISINES, Tete, charger_modele, echantill
 from labo.visuel import GRIS, nom_objet, permettre
 
 
-class TeteLampes(nn.Module):
-    def __init__(self, dims, large=256, sortie=32):
+class Contexte(nn.Module):
+    """Chaque point consulte `ancres` points pris au hasard dans toute la vue. Parti de zéro : au départ, il ne change rien."""
+
+    def __init__(self, d, tetes=8):
         super().__init__()
-        self.dims = list(dims)
+        self.tetes, self.nq, self.nm = tetes, nn.LayerNorm(d), nn.LayerNorm(d)
+        self.q, self.kv, self.sortie = nn.Linear(d, d), nn.Linear(d, 2 * d), nn.Linear(d, d)
+        self.mlp = nn.Sequential(nn.Linear(d, 2 * d), nn.GELU(), nn.Linear(2 * d, d))
+        for m in (self.sortie, self.mlp[2]):
+            nn.init.zeros_(m.weight), nn.init.zeros_(m.bias)
+
+    def forward(self, x, i):
+        """`x` [N, D], `i` [M] : les ancres."""
+        n = self.nq(x)
+        couper = lambda t: t.view(1, len(t), self.tetes, -1).transpose(1, 2)
+        k, v = self.kv(n[i]).chunk(2, -1)
+        y = F.scaled_dot_product_attention(couper(self.q(n)), couper(k), couper(v))
+        x = x + self.sortie(y.transpose(1, 2).reshape(len(x), -1))
+        return x + self.mlp(self.nm(x))
+
+
+class TeteLampes(nn.Module):
+    """`contexte` : nombre de couches où chaque point consulte le reste de l'objet (E123). Le zéro de la cote dépend alors aussi de la scène."""
+
+    def __init__(self, dims, large=256, sortie=32, contexte=0, ancres=400):
+        super().__init__()
+        self.dims, self.ancres = list(dims), ancres
         self.projections = nn.ModuleList(nn.Linear(d, large) for d in self.dims)
         self.une = nn.Sequential(nn.GELU(), nn.Linear(len(self.dims) * large, large), nn.GELU())
         self.toutes = nn.Sequential(nn.Linear(2 * large, large), nn.GELU(), nn.Linear(large, sortie))
         self.role = nn.Parameter(torch.zeros(2, large))  # 0 : sous une lampe ou photo ordinaire, 1 : l'image de base
         self.biais = nn.Parameter(torch.tensor(2.0))
+        self.contexte = nn.ModuleList(Contexte(large) for _ in range(contexte))
+        if contexte:
+            self.zero = nn.Linear(large, 1)
+            nn.init.zeros_(self.zero.weight), nn.init.zeros_(self.zero.bias)
 
-    def forward(self, couches, base):
-        """`couches` : un tableau [K, N, D] par couche. `base` [K] : vrai pour l'image de base. Rend z [N, 32]."""
+    def forward(self, couches, base, tirage=None):
+        """`couches` : un tableau [K, N, D] par couche. `base` [K] : vrai pour l'image de base. Rend z [N, 32]. Avec contexte, rend aussi le biais de cette scène."""
         h = self.une(torch.cat([p(F.layer_norm(c.float(), c.shape[-1:])) for p, c in zip(self.projections, couches)], -1)) + self.role[base.long()][:, None]
-        return self.toutes(torch.cat([h.mean(0), h.amax(0)], -1))
+        h = torch.cat([h.mean(0), h.amax(0)], -1)
+        if not self.contexte:
+            return self.toutes(h)
+        x = self.toutes[0](h)
+        i = torch.randperm(len(x), device=x.device, generator=tirage)[: self.ancres]
+        for c in self.contexte:
+            x = c(x, i)
+        return self.toutes[2](self.toutes[1](x)), self.biais + 3 * torch.tanh(self.zero(x[i].mean(0))[0])
 
 
 # ------------------------------------------------------------------------------------------------ les données
@@ -173,7 +207,7 @@ def degeler(modele, n):
 def charger_etat(chemin, dev):
     """Une tête à plusieurs lampes et son modèle visuel, avec les blocs réappris s'il y en a."""
     etat = torch.load(chemin, map_location="cpu", weights_only=True)
-    tete = TeteLampes(etat["dims"])
+    tete = TeteLampes(etat["dims"], contexte=etat.get("contexte", 0))
     tete.load_state_dict(etat["tete"])
     modele = charger_modele(etat["modele"], dev)
     if "corps" in etat:
@@ -198,9 +232,10 @@ def apprendre(a):
     for etape, lot in enumerate(charger, 1):
         cartes = descripteurs(modele, torch.cat([x[0] for x in lot]), a.dev, grad=bool(corps))
         if tete is None:
-            tete = TeteLampes([c.shape[1] for c in cartes]).to(a.dev)
+            tete = TeteLampes([c.shape[1] for c in cartes], contexte=a.contexte).to(a.dev)
             if a.depart:
-                tete.load_state_dict(torch.load(a.depart, map_location="cpu", weights_only=True)["tete"])
+                reste = tete.load_state_dict(torch.load(a.depart, map_location="cpu", weights_only=True)["tete"], strict=False)
+                assert not reste.unexpected_keys and all(k.startswith(("contexte", "zero")) for k in reste.missing_keys), reste
             opt = torch.optim.AdamW([{"params": [p for n, p in tete.named_parameters() if n != "biais"], "weight_decay": 0.05, "facteur": 1}, {"params": [tete.biais], "weight_decay": 0.0, "facteur": 10},
                                      *([{"params": list(corps.values()), "weight_decay": 0.01, "facteur": a.taux_corps / a.taux}] if corps else [])], lr=a.taux)
         for g in opt.param_groups:
@@ -213,7 +248,9 @@ def apprendre(a):
             simulee = bool(len(c) and c.max() >= 1000)
             if len(ou) > 1 and paires_voulues(e, c, lieu, 0 if simulee else a.pres).any():
                 lus = [x[debut:debut + k].flatten(2)[:, :, ou].transpose(1, 2) for x in cartes]
-                p = perte_image(tete(lus, base.to(a.dev)), e, c, tete.biais, lieu, 0 if simulee else a.pres, a.entre_pieces if simulee else 0.0, plage.to(a.dev) if bool(plage.any()) else None)
+                z = tete(lus, base.to(a.dev))
+                z, biais = z if a.contexte else (z, tete.biais)
+                p = perte_image(z, e, c, biais, lieu, 0 if simulee else a.pres, a.entre_pieces if simulee else 0.0, plage.to(a.dev) if bool(plage.any()) else None)
                 pertes.append(p)
                 cumul.setdefault("simulee" if simulee else "photo", []).append(p.detach())
             debut += k
@@ -228,7 +265,7 @@ def apprendre(a):
             journal.append(ligne)
             print(json.dumps(ligne), flush=True)
             a.sortie.with_suffix(".json").write_text(json.dumps(journal, indent=1), encoding="utf-8")
-            torch.save({"tete": tete.state_dict(), "dims": tete.dims, "modele": a.modele, "cote": cote, "genre": "lampes", **({"corps": {k: v.detach().half().cpu() for k, v in corps.items()}} if corps else {}), "options": {k: str(v) for k, v in vars(a).items() if k != "faire"}}, a.sortie)
+            torch.save({"tete": tete.state_dict(), "dims": tete.dims, "modele": a.modele, "cote": cote, "genre": "lampes", "contexte": a.contexte, **({"corps": {k: v.detach().half().cpu() for k, v in corps.items()}} if corps else {}), "options": {k: str(v) for k, v in vars(a).items() if k != "faire"}}, a.sortie)
 
 
 # ------------------------------------------------------------------------------------------------ la lecture
@@ -255,6 +292,20 @@ def lire_vue(modele, vues, masque, forme, cellules, cote, appliquer, dev="cuda",
         lues = [torch.stack([F.grid_sample(c[None].float(), grille, mode="bilinear", padding_mode="border", align_corners=False)[0, :, 0].T for c in carte]) for carte in descripteurs(modele, toile, dev, 6)]
         total = total + appliquer(lues)
     return total / len(pas)
+
+
+def lire_tete(tete, couches, base, tirages=4):
+    """z de chaque cellule. Avec contexte, le biais de la scène s'ajoute en dernière colonne, et on moyenne plusieurs tirages d'ancres."""
+    if not tete.contexte:
+        return tete(couches, base)
+    g = torch.Generator(couches[0].device).manual_seed(0)
+    r = [tete(couches, base, g) for _ in range(tirages)]
+    z = torch.stack([x[0] for x in r]).mean(0)
+    return torch.cat([z, torch.stack([x[1] for x in r]).mean().expand(len(z), 1)], 1)
+
+
+def separer(v, biais, contexte):
+    return (v[:, :-1], float(v[0, -1])) if contexte else (v, biais)
 
 
 def choisir_images(photo, lesquelles):
@@ -296,9 +347,10 @@ def decrire(a, anciennes=False):
         if anciennes:  # la moyenne des log-cotes de K lampes est la log-cote du vecteur mis bout à bout, divisé par racine de K
             faire = lambda c: torch.cat(list(tete([x for x in c])), -1) / math.sqrt(len(vues))
         else:
-            faire = lambda c: tete(c, base.to(a.dev))
+            faire = lambda c: lire_tete(tete, c, base.to(a.dev))
         v = lire_vue(modele, vues, masque, forme, cellules, a.cote, faire, a.dev, a.decalages)
-        np.savez(a.sortie / f.name, tete=v.half().cpu().numpy(), biais=np.float32(tete.biais.item()))
+        v, biais = separer(v, tete.biais.item(), not anciennes and len(tete.contexte) > 0)
+        np.savez(a.sortie / f.name, tete=v.half().cpu().numpy(), biais=np.float32(biais))
     print("décrit", len(fichiers), "vues dans", a.sortie, flush=True)
 
 
@@ -319,6 +371,7 @@ def principal(argv=None):
     b.add_argument("--modele", default="dinov3")
     b.add_argument("--graine", type=int, default=1)
     b.add_argument("--taux", type=float, default=1e-3)
+    b.add_argument("--contexte", type=int, default=0, help="couches où chaque point consulte le reste de la vue (E123). Avec --depart, seules ces couches partent de zéro")
     b.add_argument("--teintes", type=float, default=0.0, help="part des scènes à plusieurs lampes dont chaque pièce est recoloriée fortement (`teinter`)")
     b.add_argument("--affiner", type=int, default=0, help="nombre de blocs du modèle visuel qui apprennent aussi, depuis le dernier. 0 : gelé")
     b.add_argument("--taux_corps", type=float, default=2e-5)

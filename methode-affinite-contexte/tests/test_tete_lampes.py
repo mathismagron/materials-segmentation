@@ -50,7 +50,7 @@ def test_apprend_ce_que_la_base_ne_montre_pas(tmp_path, monkeypatch):
     liste = [scene(tmp_path / f"{i:05d}_0.npz", i) for i in range(6)]
     (tmp_path / "liste.json").write_text(json.dumps(liste))
     monkeypatch.setattr(tl, "varier", lambda v, c, cote, rng, **k: (np.asarray(v)[:cote, :cote], c[:cote, :cote].astype(np.int32)))
-    tl.principal(["apprendre", str(tmp_path / "t.pt"), "--simulees", str(tmp_path / "liste.json"), "--part", "1", "--pas", "120", "--lot", "2", "--cote", "160", "--ouvriers", "0", "--dev", "cpu", "--images", "3", "--tous_les", "40", "--taux", "3e-3"])
+    tl.principal(["apprendre", str(tmp_path / "t.pt"), "--simulees", str(tmp_path / "liste.json"), "--part", "1", "--pas", "120", "--lot", "2", "--cote", "160", "--ouvriers", "0", "--dev", "cpu", "--images", "3", "--tous_les", "40", "--taux", "3e-3", "--contexte", "1"])
     j = json.loads((tmp_path / "t.json").read_text())
     assert j[-1]["simulee"] < 0.35 * j[0]["simulee"] or j[-1]["simulee"] < 0.1
 
@@ -172,3 +172,20 @@ def test_un_metal_garde_sa_teinte():
         assert (b[m == 2] == base[m == 2]).all() and (plages[m == 2] == 0).all() and (plages[m == 1] > 0).all()
         change += (b[m == 1] != base[m == 1]).any()
     assert change >= 9
+
+
+def test_le_contexte_part_de_zero_et_voit_la_scene():
+    torch.manual_seed(0)
+    simple, c = tl.TeteLampes([3, 3]), [torch.randn(3, 50, 3) for _ in range(2)]
+    base = torch.tensor([True, False, False])
+    t = tl.TeteLampes([3, 3], contexte=2, ancres=20)
+    reste = t.load_state_dict(simple.state_dict(), strict=False)
+    assert all(k.startswith(("contexte", "zero")) for k in reste.missing_keys)
+    z, b = t(c, base)
+    assert torch.allclose(z, simple(c, base), atol=1e-5) and float(b) == float(simple.biais)
+    for m in (t.contexte[0].sortie, t.zero):
+        torch.nn.init.normal_(m.weight)
+    autre = [torch.cat([x[:, :25], x[:, 25:] + 3], 1) for x in c]
+    assert not torch.allclose(t(c, base)[0][:25], t(autre, base)[0][:25], atol=1e-3)  # un point change quand le reste de l'objet change
+    v = tl.lire_tete(t, c, base)
+    assert v.shape == (50, 33) and tl.separer(v, 0.0, True)[0].shape == (50, 32)

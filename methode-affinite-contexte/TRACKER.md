@@ -3354,6 +3354,12 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Ce que le tableau montre, plus utile que l'idée** : à l'intérieur d'un objet, la cote d'E109 range presque parfaitement les couples de régions (1,00 sur `buddha`, `d05`, `d07`, `d09`, `d10`, `d11` et la zone de réglage de `sneakers`, 0,996 sur `moka_pot`). **Le classement est bon, c'est le seuil qui change d'un objet à l'autre.** Et il ne se devine pas sur les nombres seuls : deux zones du décor de la théière (-0,2 à +1,3) paraissent plus différentes que la coque et la mousse de `sneakers` (+2,3).
   Seule une meilleure cote, qui ignore les décors et voit les trames, rendra un seuil commun possible.
 
+### E123. Une tête qui voit tout l'objet avant de juger
+
+- **Question** : E121 et E122 montrent que le classement des couples est bon et que le seuil change d'un objet à l'autre. Une tête qui consulte tout l'objet peut-elle apprendre quelles différences y comptent, et y régler son zéro ?
+- **Principe** (`--contexte`, `labo.tete_lampes.Contexte`) : après avoir réuni ses lampes, chaque point consulte 400 points pris au hasard dans la vue, par deux couches d'attention qui partent de zéro. Le biais de la cote dépend aussi de la scène, de trois unités au plus. On part d'une tête déjà apprise, donc l'essai coûte peu.
+- **Critère, écrit le 2026-12-28 à 20:21 UTC avant tout entraînement**, face à la même tête sans contexte réentraînée autant de pas : perte hors objet plus basse d'au moins 3 % avec t13, et moyenne d'ARI au niveau zéro plus haute d'au moins 0,02 sur les seize objets et la zone de réglage, sans perdre plus de 0,03 sur `moka_pot`, `minotaur` et `buddha`.
+
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
 - **Modèle de sélection de matière de DuMaS** (poids publics, recherche seulement, `labo.dumas_selection`, recalcul conforme au code des auteurs à 1e-7 près en moyenne) : cliquer sur la tige ou sur un lacet prend presque tout le blanc de la chaussure, tissus et plastiques ensemble. Il lit une image sans reflet, comme nos têtes. Gardé comme avis d'appoint, à essayer sous une lampe si le temps le permet.

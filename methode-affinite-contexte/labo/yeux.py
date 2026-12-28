@@ -73,7 +73,7 @@ def toile_de(lampes, d, images):
 
 
 def decrire(a):
-    from labo.tete_lampes import charger_etat, lire_vue
+    from labo.tete_lampes import charger_etat, lire_tete, lire_vue, separer
 
     tete, modele = charger_etat(a.tete, a.dev)
     a.yeux.mkdir(parents=True, exist_ok=True)
@@ -86,9 +86,10 @@ def decrire(a):
         return n, d, toile_de(a.lot / "lampes" / f"{n}.npz", d, a.images)
 
     def ecrire(n, v):
+        v, biais = separer(v, tete.biais.item(), len(tete.contexte) > 0)
         tmp = a.yeux / f"{n}.tmp"
         with open(tmp, "wb") as f:
-            np.savez(f, tete=v, biais=np.float32(tete.biais.item()))
+            np.savez(f, tete=v, biais=np.float32(biais))
         tmp.replace(a.yeux / f"{n}.npz")
 
     with ThreadPoolExecutor(a.fils) as ex, ThreadPoolExecutor(2) as sortie:
@@ -96,7 +97,7 @@ def decrire(a):
             for i, (n, d, (vues, base, mp)) in enumerate(ex.map(preparer, faire[debut:debut + 64]), debut + 1):
                 h, w = d["masque"].shape
                 cel = np.flatnonzero(d["masque"].numpy().ravel() > 0)
-                v = lire_vue(modele, vues, mp, (h, w, d["q"]), cel, a.cote, lambda c: tete(c, base.to(a.dev)), a.dev, decalages=a.decalages)
+                v = lire_vue(modele, vues, mp, (h, w, d["q"]), cel, a.cote, lambda c: lire_tete(tete, c, base.to(a.dev)), a.dev, decalages=a.decalages)
                 sortie.submit(ecrire, n, v.half().cpu().numpy())
                 if i % 200 == 0 or i == len(faire):
                     print(f"{i} sur {len(faire)} en {time.time() - t0:.0f} s", flush=True)
