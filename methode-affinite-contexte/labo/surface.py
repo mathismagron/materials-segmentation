@@ -57,8 +57,10 @@ def vue(lecture, raster, cas, avis=()):
     return {"S": (S + S.T) / 2, "P": d["P"].float()[i].numpy(), "N": d["N"].float()[i].numpy(), "F": cos**2, "n": n, "f": f, "ia": ia, "Pc": d["P"].float().numpy(), "Nc": d["N"].float().numpy()}
 
 
-def partager(V, decalage, points=3000, graine=0):
-    """Points tirés sur la surface et leur matière. Un point vu par m poses compte m fois moins dans chacune."""
+def partager(V, decalage, points=3000, graine=0, tau=0.0):
+    """Points tirés sur la surface et leur matière. Un point vu par m poses compte m fois moins dans chacune.
+
+    `tau` (E116) : 0, la moyenne des vues. Plus il est grand, plus la vue la plus sévère l'emporte : -log(moyenne de exp(-tau S)) / tau. Un reflet ou une trame ne se voient que sous quelques angles."""
     h, K = np.random.default_rng(graine), len(V)
     arbres = [cKDTree(v["P"]) for v in V]
     pas = [np.median(a.query(v["P"], k=2)[0][:, 1]) for a, v in zip(arbres, V)]
@@ -79,9 +81,13 @@ def partager(V, decalage, points=3000, graine=0):
         vus = np.flatnonzero(idx >= 0)
         w = torch.as_tensor(V[j]["F"][idx[vus]], dtype=torch.float32)
         a, b = torch.as_tensor(vus), torch.as_tensor(idx[vus])
-        num[a[:, None], a] += V[j]["S"][b[:, None], b] * w[:, None] * w
+        x = V[j]["S"][b[:, None], b]
+        num[a[:, None], a] += (torch.exp(-tau * x) if tau else x) * w[:, None] * w
         den[a[:, None], a] += w[:, None] * w
-    S, _ = completer(num / den.clamp_min(1e-9), den > 0)
+    S = num / den.clamp_min(1e-9)
+    if tau:
+        S = torch.where(den > 0, -torch.log(S.clamp_min(1e-12)) / tau, 0.0)
+    S, _ = completer(S, den > 0)
     S = (S + S.T) / 2
     r, (g,) = deux_matrices(S, S, appuis_min(L, int(np.mean([v["n"] for v in V]))), [decalage])
     P, N = (np.array([V[k][c][i] for k, i in pool]) for c in ("P", "N"))
@@ -103,9 +109,9 @@ def etiqueter(v, sur, K, pas, pure=PURE):
     return t.astype(np.uint8)
 
 
-def ecrire(V, cas, objet, sortie, decalage, pure=PURE):
+def ecrire(V, cas, objet, sortie, decalage, pure=PURE, tau=0.0):
     """La partition de la surface et une carte par pose, aux mêmes numéros. Rend le nombre de matières."""
-    P, N, e, pas = partager(V, decalage)
+    P, N, e, pas = partager(V, decalage, tau=tau)
     K = int(e.max()) + 1
     arbre = cKDTree(np.c_[P, 3 * pas * N])
     for c, v in zip(cas, V):
@@ -124,6 +130,7 @@ if __name__ == "__main__":
     p.add_argument("--objets")
     p.add_argument("--decalage", type=float, default=0.5)
     p.add_argument("--pure", type=float, default=PURE)
+    p.add_argument("--tau", type=float, default=0.0)
     p.add_argument("--avis", nargs="*", default=[], type=avis_lu)
     a = p.parse_args()
     a.sortie.mkdir(parents=True, exist_ok=True)
@@ -134,4 +141,4 @@ if __name__ == "__main__":
         if len(cas) < 2 or a.objets and not any(objet.startswith(o) for o in a.objets.split(",")):
             continue
         V = [vue(a.lecture, a.rasters, c, a.avis) for c in cas]
-        print(objet, len(cas), "poses", ecrire(V, cas, objet, a.sortie, a.decalage, a.pure), "matières", flush=True)
+        print(objet, len(cas), "poses", ecrire(V, cas, objet, a.sortie, a.decalage, a.pure, a.tau), "matières", flush=True)

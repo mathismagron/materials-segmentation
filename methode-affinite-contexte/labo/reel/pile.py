@@ -30,7 +30,7 @@ def un_objet(tache):
     from labo.surface import BORNE, PURE, ecrire, vue
 
     torch.set_num_threads(3)
-    objet, essai, r, tetes, sortie, pure, lectures, refs, note, decalages = tache
+    objet, essai, r, tetes, sortie, pure, lectures, refs, note, decalages, tau = tache
     dossiers = {x: sortie / (f"{essai}@{x:g}" if x else essai).replace("|", "_") / objet for x in decalages}
     lue = lambda d: tuple(float(x) for x in (d / "note.txt").read_text().split())
     if all((d / "note.txt").exists() for d in dossiers.values()):
@@ -61,7 +61,7 @@ def un_objet(tache):
     for x, d in dossiers.items():
         if not (d / "note.txt").exists():
             (d / "3d").mkdir(parents=True, exist_ok=True)
-            ecrire(V, cas, objet, d / "3d", x, PURE if pure is None else pure)
+            ecrire(V, cas, objet, d / "3d", x, PURE if pure is None else pure, tau)
             if objet in ZONES and not note:
                 from labo.reel import zones
 
@@ -90,12 +90,13 @@ def principal():
     p.add_argument("--refs", type=Path)
     p.add_argument("--sans_note", action="store_true")
     p.add_argument("--preuve_finale", action="store_true")
+    p.add_argument("--tau", type=float, default=0.0, help="0 : moyenne des vues. Au-delà, la vue la plus sévère pèse davantage (`labo.surface.partager`)")
     a = p.parse_args()
     objets = [o for x in a.objets.split(",") for o in (DEV2 if x == "dev2" else (x,))]
     assert set(objets) <= {*OBJETS, *DEV2, "sneakers", "plate"} or a.preuve_finale and objets == ["straw_hat"], "straw_hat : une seule fois, avec --preuve_finale"
     R, tetes = json.loads(a.reglages.read_text(encoding="utf-8")), dict(x.split("=", 1) for x in a.tetes)
     decalages = [float(x) for x in a.decalages.split(",")]
-    taches = [(o, e, R[e], tetes, a.sortie, a.pure, a.lectures, a.refs, not a.sans_note and o not in SANS_NOTE, decalages) for e in a.essais for o in objets]
+    taches = [(o, e, R[e], tetes, a.sortie, a.pure, a.lectures, a.refs, not a.sans_note and o not in SANS_NOTE, decalages, a.tau) for e in a.essais for o in objets]
     with ProcessPoolExecutor(min(a.fils, len(taches))) as ex:
         T = {(e, x, o): (s, k) for L in ex.map(un_objet, taches) for e, x, o, s, k in L}
     (a.sortie / f"notes_{a.decalages}.json").write_text(json.dumps([[*c, *v] for c, v in T.items()], indent=1), encoding="utf-8")
