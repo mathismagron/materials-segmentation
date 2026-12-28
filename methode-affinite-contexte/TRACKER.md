@@ -3415,6 +3415,8 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Lecture sur L1, première version, 2026-12-28 à 21:21 UTC : critère non atteint.** `sneakers` gagne 0,025, mais la moyenne perd 0,004, à cause de `d12_jarre` (-0,09) : là où l'avis se trompe, une matière avançait de proche en proche. Correction : un point ne peut prendre que la matière d'un des six points de partition les plus proches de lui.
 - **Lecture de la version corrigée, 22:02 UTC** : `sneakers` +0,022 au niveau 0, moyenne égale (0,778 contre 0,779, et 0,789 contre 0,788 au niveau -0,5), `moka_pot` -0,01. Avec 8 000 points et la première version, au niveau -0,25 : `sneakers` 0,56, `Moulage` 0,96, mais `buddha` 0,945. À relire avec la chaîne finale.
 
+- **8 000 points au lieu de 3 000, avec `L1~` et les bords corrigés, 23:06 UTC : rien d'ensemble** (moyenne lissée 0,869 contre 0,869 avec M1, 0,853 contre 0,853 sans), `sneakers` un peu plus bas. La reprise des bords suffit. On garde 3 000 points.
+
 ### E129. Moyenner la description d'un point avant de comparer
 
 - **Idée** : une tête sans contexte décrit chaque pixel par 32 nombres comparables d'une vue à l'autre. On moyennerait la description d'un point sur ses vues, puis on comparerait, au lieu de moyenner les comparaisons vue par vue. Moins de bruit, et deux points jamais vus ensemble se compareraient directement (`labo.reel.moyenner`).
