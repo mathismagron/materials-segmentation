@@ -15,7 +15,7 @@ import numpy as np
 import torch
 
 from labo.reel.avis import DEV2, MESURES, OBJETS, S, noter
-from labo.reel.empiler import cote_reseau, lecture_de
+from labo.reel.empiler import cote_reseau, cote_tete, lecture_de
 
 
 def refs_de(objet):
@@ -23,7 +23,7 @@ def refs_de(objet):
 
 
 def un_objet(tache):
-    from labo.surface import BORNE, PURE, ecrire, second_avis, vue
+    from labo.surface import BORNE, PURE, ecrire, vue
 
     torch.set_num_threads(3)
     objet, essai, r, tetes, d, pure = tache
@@ -39,7 +39,7 @@ def un_objet(tache):
         s = -r["zero"]
         for n in noms:
             if n in tetes:
-                s = s + r["poids"][n] * second_avis(tetes[n], c, torch.as_tensor(v["ia"])).float()
+                s = s + r["poids"][n] * cote_tete(tetes[n], c, v["ia"])
             else:
                 x, ia = cote_reseau(objet, n, c)
                 assert np.array_equal(ia, v["ia"]), (n, c)

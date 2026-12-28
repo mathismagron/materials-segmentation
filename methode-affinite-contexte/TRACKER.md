@@ -3041,6 +3041,8 @@ Essai conçu par Mathis sur `claude/cool-sagan-9xgnl6`, où il porte le numéro 
 - **Vu en grand** (`Shoe`, quatre poses) : similicuir, semelle, lacets, maille et papier sont séparés et gardent la même étiquette d'une vue à l'autre. Restent les bandes pailletées, réunies à la maille ou à la doublure.
 - **Suite** : f corrige les tissus, d gagne presque partout ailleurs, aucune ne tient seule les trois conditions. Recette **g** : 40 % DMS, 40 % DuMaS, 20 % scènes en tissus mesurés, `--pres 6`, cinq passes au lieu de trois (la perte de validation descendait encore), deux graines.
 - **Règle, écrite le 2026-12-28 à 01:00 UTC avant lecture** : une recette se juge par la **moyenne de ses deux graines**, à poids égaux, jamais par sa meilleure graine. g est retenue si, avec P2, cette moyenne descend la perte hors objet à 0,177 au plus, garde marbre et patine à -0,5 au plus et les cinq couples de tissus à +1,0 au plus. Si elle échoue, la chaîne prend la moyenne de f1, f2 et d1.
+- **Lecture de la recette g, 2026-12-28 à 01:58 UTC : écartée.** Moyenne des deux graines avec P2 : perte 0,1767 (tenu), cinq couples de tissus +0,3 (tenu, la meilleure de toutes), mais marbre et patine **-0,2** (manqué). Selon la règle, la chaîne prend la moyenne de f1, f2 et d1.
+- **Ce que DuMaS apprend de trop, supposé** : ses matières sont des motifs qui mêlent souvent deux aspects (taches, camouflage, oxydation). Une patine sur un marbre ressemble à un tel motif. Plus il y a de DuMaS, plus la tête réunit les deux (-1,1 pour f1, -0,2 pour g, +0,1 pour d1).
 
 ## Pièges relevés
 

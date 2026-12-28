@@ -1,6 +1,6 @@
 """E105 : combien vaut chaque avis, réseaux et têtes visuelles, quand on les additionne ? Somme pondérée des log-cotes, apprise sur de vrais objets et `dev2`, un objet laissé de côté à chaque fois.
 
-    python -m labo.reel.empiler <sortie.json> --reseaux P1 N t13 --tetes s1=<dossier de tete_visuelle decrire> [...] [--essais "P1" "P1+s1" "P1+N+t13+s1"]
+    python -m labo.reel.empiler <sortie.json> --reseaux P1 N t13 --tetes s1=<dossier de tete_visuelle decrire>[+<dossier>] [...] [--essais "P1" "P1+s1" "P1+N+t13+s1"]
 
 S = somme(poids x log-cote) - zéro, poids positifs. `minotaur` n'entre jamais dans l'apprentissage des poids : il se lit à la fin.
 La perte est celle de `labo.reel.caler` : chaque objet pèse autant, et dans un objet autant « même » et « autre », puis autant chaque couple de matières.
@@ -34,10 +34,17 @@ def cote_reseau(objet, reseau, cas):
     return (s + s.T) / 2, np.asarray(ia)
 
 
+def cote_tete(dossiers, cas, ia):
+    """Log-cotes d'une tête, ou moyenne à poids égaux de plusieurs graines (`dossier+dossier`)."""
+    from labo.surface import second_avis
+
+    ds = dossiers.split("+")
+    return sum(second_avis(d, cas, torch.as_tensor(ia)).float() for d in ds) / len(ds)
+
+
 def paires(tache):
     """Par couple de matières : les log-cotes de chaque avis [avis, paires] d'un objet."""
     from labo.reel.cotes import verite_de
-    from labo.surface import second_avis
 
     torch.set_num_threads(2)
     objet, reseaux, tetes, n = tache
@@ -49,7 +56,7 @@ def paires(tache):
             assert ia is None or np.array_equal(i, ia), f"{r} : appuis différents sur {f.stem}"
             ia = i
             A.append(s.float())
-        A += [second_avis(d, f.stem, torch.as_tensor(ia)).float() for d in tetes]
+        A += [cote_tete(d, f.stem, ia) for d in tetes]
         e, noms = verite_de(f.stem, torch.load(refs / f"{f.stem}__0.pt", weights_only=False))
         e = e[ia]
         ms = [m for m in np.unique(e[e > 0]) if (e == m).sum() >= 8]
