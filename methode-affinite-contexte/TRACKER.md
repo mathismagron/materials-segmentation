@@ -3273,6 +3273,17 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   | classifieur jetable d'E111 : ARI, témoin | | 0,889 et 0,88 | **0,910 et 0,79** |
 
 - **Conclusion** : une condition sur trois. L1 vaut une tête d'hier en moyenne, et moins que cinq. Mais elle fait ce pour quoi elle est faite : les matières blanches de `sneakers` s'écartent de 0,8 de plus, et le témoin baisse, donc elle reconnaît davantage la matière et moins l'endroit. Seule, elle est meilleure que les cinq têtes sur `d10_manette` (0,40 contre 0,72), `buddha`, `d04_sac` et `Moulage`, moins bonne sur la théière décorée, la cafetière et la montre. Ses scènes n'avaient ni décor ni métal.
+- **Cartes 3D avec L1, 2026-12-28 à 20:14 UTC**, au niveau zéro, sans rien régler de plus :
+
+  | | `moka_pot` | `minotaur` | `buddha` | `Shoe` | `Moulage` | `sneakers`, réglage | `plate`, d'un seul tenant |
+  |---|---|---|---|---|---|---|---|
+  | E109 (t13, M1, cinq têtes, 0,25) | 0,97 | 0,83 | 0,98 | 0,70 | 0,60 | 0,32 | 0,97 |
+  | **t13 et L1** | 0,91 | 0,89 | 0,98 | **0,82** | 0,61 | **0,52** (10 groupes) | 0,97 |
+  | t13, M1 et L1 | 0,91 | 0,90 | 0,98 | 0,78 | 0,56 | 0,50 (9 groupes) | 0,73 |
+  | t13, M1, cinq têtes et L1 | 0,86 | 0,91 | 0,98 | 0,80 | 0,59 | 0,48 (8 groupes) | 0,97 |
+
+  `sneakers` et `Shoe` montent ensemble (+0,20 et +0,13), `minotaur` et `plate` tiennent. `moka_pot` perd 0,06, plus que les 0,03 permis : L1 n'a jamais vu de métal.
+- **Vu en grand** (poses 43, 35 et 54) : la zone des lacets, le daim, la bande jaune, la semelle, le film noir et la doublure sortent chacun à part. Restent réunis la tige et le talon, puis la coque, la mousse et le film. Les limites sont encore grossières.
 - **Suite** : E120 (recoloration), puis des scènes générales avec leurs métaux.
 
 ### E115. L'avis visuel lu par le réseau
