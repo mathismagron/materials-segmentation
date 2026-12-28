@@ -3419,6 +3419,8 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
 - **Idée** : une tête sans contexte décrit chaque pixel par 32 nombres comparables d'une vue à l'autre. On moyennerait la description d'un point sur ses vues, puis on comparerait, au lieu de moyenner les comparaisons vue par vue. Moins de bruit, et deux points jamais vus ensemble se compareraient directement (`labo.reel.moyenner`).
 - **Critère, écrit le 2026-12-28 à 22:06 UTC avant lecture** : perte des paires de surface, avec t13, plus basse d'au moins 3 % hors objet, sans perdre sur `sneakers`.
+- **Lecture, 2026-12-28 à 22:18 UTC : critère atteint** (L1, 19 objets, 3 000 points de surface par objet). Avec t13, la perte hors objet passe de 0,2618 à **0,2522** (-3,7 %), `minotaur` de 0,339 à 0,317, `sneakers` de 0,286 à 0,284. L1 seule : 0,417 à 0,395. Quand les deux façons sont proposées ensemble, l'ancienne ne garde aucun poids.
+  Les poids s'apprennent donc maintenant sur les points de surface, toutes vues réunies, là où la partition se décide, et plus vue par vue. Une tête s'y écrit `L1~`.
 
 ### E130. Réparer le juge
 
