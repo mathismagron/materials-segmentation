@@ -54,6 +54,10 @@ def test_apprend_ce_que_la_base_ne_montre_pas(tmp_path, monkeypatch):
     j = json.loads((tmp_path / "t.json").read_text())
     assert j[-1]["simulee"] < 0.35 * j[0]["simulee"] or j[-1]["simulee"] < 0.1
 
+    tl.principal(["juger", str(tmp_path / "liste.json"), "--tetes", f"t={tmp_path / 't.pt'}", "--cote", "160", "--dev", "cpu", "--ouvriers", "0", "--sortie", str(tmp_path / "j.json")])
+    v = json.loads((tmp_path / "j.json").read_text())["t|liste"]
+    assert v[1] > 0.9 and v[3] > v[5]
+
     # la lecture : mêmes images en PNG, au format de `labo.lampes reel`
     P = tmp_path / "photos"
     P.mkdir()

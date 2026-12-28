@@ -134,12 +134,14 @@ class Melange(torch.utils.data.Dataset):
     def __getitem__(self, i):
         source, x, graine = self.ordre[i]
         rng = np.random.default_rng(graine)
-        if source == "simulee":
+        if source in ("simulee", "controle"):
             with np.load(x["fichier"]) as z:
                 dispo = sorted((k for k in z.files if k[0] == "i" and k[1:].isdigit()), key=lambda k: int(k[1:]))
                 k = int(rng.integers(1, self.images + 1))
                 pris = list(rng.choice(dispo[1:], min(k, len(dispo) - 1), replace=False))
-                if len(pris) == self.images or rng.random() < 0.5:  # l'image de base remplace une lampe, ou s'ajoute s'il reste de la place
+                if source == "controle":  # comme à la lecture : la base et les premières lampes, sans recoloration
+                    pris = dispo[: self.images]
+                elif len(pris) == self.images or rng.random() < 0.5:  # l'image de base remplace une lampe, ou s'ajoute s'il reste de la place
                     pris = [dispo[0], *pris][: self.images]
                 vues = [np.asarray(Image.open(io.BytesIO(z[p].tobytes())).convert("RGB")) for p in pris]
                 carte, base = z["m"].astype(np.uint16), [p == dispo[0] for p in pris]
@@ -155,7 +157,8 @@ class Melange(torch.utils.data.Dataset):
             teintee = False
             carte, classes, objet = np.asarray(Image.open(d / "morceaux" / f"{x['id']}.png")), [VOISINES.get(c, c) for c in x["classes"]], source == "dumas"
         g = int(rng.integers(2**62))  # la même transformation pour toutes les images : même cadre, mêmes zones recolorées
-        lues = [varier(v, carte, self.cote, np.random.default_rng(g), objet=objet) for v in vues]
+        options = dict(couleur=0.0, miroir=0.0) if source == "controle" else {}
+        lues = [varier(v, carte, self.cote, np.random.default_rng(g), objet=objet, **options) for v in vues]
         matiere = lues[0][1] // 256 if teintee else lues[0][1]
         e = jetons(matiere, self.pas)
         plage = jetons(lues[0][1] % 256, self.pas) if teintee else np.zeros_like(e)
@@ -266,6 +269,51 @@ def apprendre(a):
             print(json.dumps(ligne), flush=True)
             a.sortie.with_suffix(".json").write_text(json.dumps(journal, indent=1), encoding="utf-8")
             torch.save({"tete": tete.state_dict(), "dims": tete.dims, "modele": a.modele, "cote": cote, "genre": "lampes", "contexte": a.contexte, **({"corps": {k: v.detach().half().cpu() for k, v in corps.items()}} if corps else {}), "options": {k: str(v) for k, v in vars(a).items() if k != "faire"}}, a.sortie)
+
+
+@torch.no_grad()
+def juger(a):
+    """Têtes comparées sur des scènes de contrôle, matières et formes jamais apprises : perte, aire et exactitude au seuil zéro, moyennées par lecture, puis entre pièces qui ne se touchent pas."""
+    from affinite_contexte.modele import log_cotes
+    from labo.tete_visuelle import pieces
+    from labo.visuel import aire
+
+    listes = {f.stem.split(".")[0]: [x for x in json.loads(f.read_text(encoding="utf-8")) if x["matieres"] > 1 and x["pixels"] >= 15_000][: a.n] for f in a.listes}
+    T = {}
+    for t in a.tetes:
+        nom, _, chemin = t.partition("=")
+        etat = torch.load(chemin, map_location="cpu", weights_only=True)
+        ancienne = etat.get("genre") != "lampes"
+        if ancienne:
+            tete, modele = Tete(etat["dims"]), charger_modele(etat["modele"], a.dev)
+            tete.load_state_dict(etat["tete"])
+            tete.eval().to(a.dev)
+        else:
+            tete, modele = charger_etat(chemin, a.dev)
+        cote = a.cote // modele.pas * modele.pas
+        for l, L in listes.items():
+            jeu = Melange([("controle", x, (7, i)) for i, x in enumerate(L)], cote, modele.pas, 1000, 5)
+            r = []
+            for toiles, base, ou, e, _, _ in torch.utils.data.DataLoader(jeu, batch_size=None, num_workers=a.ouvriers):
+                if len(torch.unique(e)) < 2:
+                    continue
+                if ancienne:
+                    toiles, base = toiles[:1], base[:1]
+                lus = [c.flatten(2)[:, :, ou.to(a.dev)].transpose(1, 2) for c in descripteurs(modele, toiles, a.dev)]
+                z = tete([c[0].float() for c in lus]) if ancienne else tete(lus, base.to(a.dev))
+                z, biais = z if isinstance(z, tuple) else (z, tete.biais)
+                S, e = log_cotes(z, z, biais).float().cpu(), e
+                colonnes = cote // modele.pas
+                q = torch.as_tensor(pieces(e, torch.stack([ou // colonnes, ou % colonnes], 1)))
+                meme, haut = e[:, None] == e[None], torch.triu(torch.ones_like(S, dtype=torch.bool), 1)
+                loin = q[:, None] != q[None]
+                m, m2, d = S[meme & haut], S[meme & haut & loin], S[~meme & haut]
+                ce = lambda x, y: float(F.softplus(-x if y else x).mean())
+                r.append((0.5 * (ce(m, 1) + ce(d, 0)), aire(-m.numpy(), -d.numpy()), 0.5 * float((m > 0).float().mean() + (d <= 0).float().mean()), float(m.mean()), float(m2.mean()) if len(m2) > 200 else float("nan"), float(d.mean())))
+            T[f"{nom}|{l}"] = v = [float(x) for x in np.nanmean(np.array(r), 0)]
+            print(f"{nom:14s} {l:12s} {len(r):4d} vues  perte {v[0]:.3f}  aire {v[1]:.3f}  juste {v[2]:.3f}  | même matière {v[3]:+.2f}, entre deux pièces {v[4]:+.2f}, autre matière {v[5]:+.2f}", flush=True)
+    if a.sortie:
+        a.sortie.write_text(json.dumps(T, indent=1, ensure_ascii=False), encoding="utf-8")
 
 
 # ------------------------------------------------------------------------------------------------ la lecture
@@ -382,6 +430,15 @@ def principal(argv=None):
     b.add_argument("--depart", type=Path)
     b.add_argument("--dev", default="cuda")
     b.set_defaults(faire=apprendre)
+    d = s.add_parser("juger")
+    d.add_argument("listes", type=Path, nargs="+", help="fichiers de labo.lampes lister, sur des lots de contrôle")
+    d.add_argument("--tetes", nargs="+", required=True, help="nom=<tete.pt>, à plusieurs lampes ou d'avant (lue sur la base)")
+    d.add_argument("--n", type=int, default=150)
+    d.add_argument("--cote", type=int, default=768)
+    d.add_argument("--ouvriers", type=int, default=6)
+    d.add_argument("--sortie", type=Path)
+    d.add_argument("--dev", default="cuda")
+    d.set_defaults(faire=juger)
     for nom in ("decrire", "anciennes"):
         c = s.add_parser(nom)
         c.add_argument("photos", type=Path)
