@@ -1,9 +1,8 @@
 """E105 : les cartes 3D d'une pile d'avis réglée par `labo.reel.empiler`, notées.
 
     python -m labo.reel.pile <empiler.json> <sortie> --essais "P1+s1" ["P1+N+s1+s2" ...] --tetes s1=<dossier> s2=<dossier> [--objets moka_pot,dev2]
-    python -m labo.reel.pile <empiler.json> <sortie> --essais "P1+s1" --tetes s1=<dossier> --objets sneakers --preuve_finale
 
-Le premier réseau de l'essai donne les régions. S = somme(poids x log-cote) - zéro, partition au décalage 0, ou à chaque `--decalages` (dossier `<essai>@<décalage>`). `sneakers` demande `--preuve_finale` : une seule fois, à la fin.
+Le premier réseau de l'essai donne les régions. S = somme(poids x log-cote) - zéro, partition au décalage 0, ou à chaque `--decalages` (dossier `<essai>@<décalage>`). `sneakers` et `plate` se dessinent sans note : `labo.reel.zones` les note. `straw_hat` demande `--preuve_finale`, une seule fois, à la fin.
 """
 
 import argparse
@@ -18,8 +17,11 @@ from labo.reel.avis import DEV2, MESURES, OBJETS, S, noter
 from labo.reel.empiler import cote_reseau, cote_tete, lecture_de
 
 
+SANS_NOTE = ("sneakers", "plate", "straw_hat")
+
+
 def refs_de(objet):
-    return S / "eval" / ("mesures/refs" if objet in MESURES else "dev2_refs" if objet in DEV2 else "reel_refs" if objet == "sneakers" else "reel_refs_dev")
+    return S / "eval" / ("mesures/refs" if objet in MESURES else "dev2_refs" if objet in DEV2 else "reel_refs" if objet in SANS_NOTE else "reel_refs_dev")
 
 
 def un_objet(tache):
@@ -77,10 +79,10 @@ def principal():
     p.add_argument("--preuve_finale", action="store_true")
     a = p.parse_args()
     objets = [o for x in a.objets.split(",") for o in (DEV2 if x == "dev2" else (x,))]
-    assert set(objets) <= {*OBJETS, *DEV2} or a.preuve_finale and objets == ["sneakers"], "sneakers : une seule fois, avec --preuve_finale"
+    assert set(objets) <= {*OBJETS, *DEV2, "sneakers", "plate"} or a.preuve_finale and objets == ["straw_hat"], "straw_hat : une seule fois, avec --preuve_finale"
     R, tetes = json.loads(a.reglages.read_text(encoding="utf-8")), dict(x.split("=", 1) for x in a.tetes)
     decalages = [float(x) for x in a.decalages.split(",")]
-    taches = [(o, e, R[e], tetes, a.sortie, a.pure, a.lectures, a.refs, not a.sans_note and o != "sneakers", decalages) for e in a.essais for o in objets]
+    taches = [(o, e, R[e], tetes, a.sortie, a.pure, a.lectures, a.refs, not a.sans_note and o not in SANS_NOTE, decalages) for e in a.essais for o in objets]
     with ProcessPoolExecutor(min(a.fils, len(taches))) as ex:
         T = {(e, x, o): (s, k) for L in ex.map(un_objet, taches) for e, x, o, s, k in L}
     (a.sortie / f"notes_{a.decalages}.json").write_text(json.dumps([[*c, *v] for c, v in T.items()], indent=1), encoding="utf-8")

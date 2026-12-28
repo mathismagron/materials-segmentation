@@ -3193,6 +3193,49 @@ Critique d'un Opus reçue le 2026-12-28 à 03:30 UTC, vérifiée dans le code et
 
   L'écart entre pièces ne remonte que de 0,2 (0,5 demandé), et les autres matières remontent presque autant. Les paires entre pièces manquaient bien à l'apprentissage, mais les ajouter ne suffit pas. Supposé : DINOv3 porte déjà cette préférence pour l'objet, et une petite tête ne la défait pas. La chaîne ne change pas.
 
+## Mission du 2026-12-28 : vers `sneakers`
+
+Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sneakers` à 0,50 au moins sur une zone de contrôle, nettement devant t13 sur la même zone, sans perdre plus de 0,03 sur `moka_pot`, `minotaur` et `buddha`, ni découper davantage `plate`.
+`sneakers` devient un objet de développement. Aucun réseau livré n'apprend dessus. `straw_hat` est la preuve finale, lue une seule fois. Plafond : 100 € HT.
+
+### E111. Deux zones sur `sneakers`, et ce qui coûte de l'ARI
+
+- **Zones, fixées le 2026-12-28 à 10:15 UTC avant toute note** (`labo.reel.zones`) : le plan qui sépare les deux côtés de la chaussure, intérieur et extérieur, cherché sur la seule vérité pour que chaque matière soit partagée à peu près en deux (39 à 60 %). Un côté sert à régler, l'autre à contrôler. Une bande de 5 mm autour du plan ne sert à rien.
+  Chaque lecture de la zone de contrôle demande une raison et s'inscrit dans `resultats/e111_lectures_controle.jsonl`.
+- **Limite, écrite d'avance** : les deux côtés portent les mêmes matières. La zone de contrôle dit si un réglage tient sur d'autres points, pas s'il tient sur un autre objet. D'où la seconde condition : une idée n'est gardée que si elle aide aussi ailleurs.
+- **Ce qui coûte, mesuré le 2026-12-28 sur la zone de réglage** (cartes finales d'E109, nuage de 800 000 points, visibilité approchée, donc à 0,01 ou 0,02 près) :
+
+  | | ARI, zone de réglage | paires réunies à tort | paires coupées à tort |
+  |---|---|---|---|
+  | t13 seul | 0,34 | 17,0 % | 2,1 % |
+  | t13, M1 et les têtes | 0,32 | 19,5 % | 1,8 % |
+  | t13 et M1 | 0,29 | 22,0 % | 1,8 % |
+  | P2 et les têtes | 0,27 | 26,7 % | 1,0 % |
+
+  Presque tout vient de matières réunies. Dans l'ordre pour la chaîne : talon et tige, lacets et tige, maille ajourée et tige, mousse et coque, semelle intérieure et doublure, mousse et film, coque et film.
+- **Plafonds, calculés sur la vérité** : si tout est juste sauf que tous les tissus clairs sont réunis (tige, talon, lacets, maille ajourée, daim), l'ARI ne dépasse pas 0,57. Si les plastiques blancs et la mousse sont réunis en plus, 0,49. Si seuls la tige et le talon sont réunis, 0,88. **L'objectif de 0,50 demande donc de séparer au moins une partie des tissus clairs, et la mousse de la coque.**
+- **Vu en grand** (pose 1, chaque lampe) : sous une seule lampe, la trame de chaque tissu et les plis de la mousse sautent aux yeux. L'image de base que lisent les têtes (quantile bas de la couleur sous toutes les lampes) les efface presque entièrement. C'est l'hypothèse d'E112.
+- **Potentiel, à mesurer** (`labo.reel.potentiel`) : un classifieur jetable apprend les matières sur des morceaux de la zone de réglage et se lit sur d'autres morceaux de la même zone, pour chaque entrée possible. Témoin : la même sonde entre deux morceaux d'une seule matière (`labo.reel.sonde`).
+
+### E112. Lire l'avis visuel sous une seule lampe
+
+- **Question** : les têtes d'E109 ont appris sur des photos ordinaires, prises sous une lumière quelconque. Lues sur l'image de base, elles ne voient ni trame ni reflet. Les mêmes têtes, sans rien réapprendre, voient-elles mieux sous une lampe à la fois, en moyennant leur avis sur six lampes éloignées ?
+- **Essai** : `labo.lampes reel`, puis `labo.tete_lampes anciennes`. Témoin : les mêmes têtes sur l'image de base du même code.
+- **Critère, écrit le 2026-12-28 à 10:30 UTC avant lecture** : perte hors objet (`labo.reel.empiler`, `sneakers` hors du réglage) plus basse d'au moins 3 % avec t13 et M1, et aire moyenne des dix couples de tissus clairs, de mousse et de coque de la zone de réglage plus haute d'au moins 0,03. Sinon l'image de base n'est pas ce qui bloque.
+- **Budget** : 40 min de carte.
+
+### E113. Vingt fois plus de vrais tissus
+
+- **Question** : apprendre sur 18 vrais tissus a presque doublé la note sur d'autres (E109). Que donnent plus de 300 ?
+- **Données** : UBOFAB19 (Bonn), 377 tissus mesurés, textures de reflet avec relief, recherche seulement, rien n'est republié. `labo.sim2.tissus_axf` les pose dans le simulateur. Les tissus de validation des auteurs ne servent qu'aux scènes de contrôle. Deux tissus de la base qui ne diffèrent que par la couleur ne sont jamais mis dans la même scène.
+- **Critère** : fixé avec le premier entraînement qui s'en sert (E114).
+
+### E114. Une tête visuelle à plusieurs lampes
+
+- **Question** : une tête qui lit ensemble plusieurs photos à une lampe, apprise sur des scènes simulées en vraies matières mesurées et sur de vraies photos ordinaires, sépare-t-elle ce que l'image de base confond ?
+- **Principe** : DINOv3 gelé lit chaque photo. La tête réunit les photos d'un même point par leur moyenne et leur maximum (`labo.tete_lampes`). Une photo ordinaire est un exemple à une seule image.
+- **Critère, écrit le 2026-12-28 à 10:30 UTC avant tout entraînement**, pour chacune de deux graines, avec t13 et M1 : perte hors objet plus basse d'au moins 3 % que celle des cinq têtes d'E109, `minotaur` à 0,85 au moins, et moyenne des dix couples clairs de la zone de réglage plus basse d'au moins 0,5 en log-cote.
+
 ## Pièges relevés
 
 - **Une matière notée tout ou rien** (`d02_theiere`, une seule matière) pèse 0,083 de `dev2` à elle seule et peut décider d'un classement. La regarder avant de conclure (E109).

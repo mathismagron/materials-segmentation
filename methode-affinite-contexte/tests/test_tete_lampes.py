@@ -1,0 +1,95 @@
+"""La tête à plusieurs lampes : ordre des lampes indifférent, apprentissage et lecture de bout en bout avec un faux modèle visuel."""
+
+import io
+import json
+import math
+
+import numpy as np
+import pytest
+import torch
+from PIL import Image
+
+import labo.tete_lampes as tl
+from labo import visuel
+from tests.test_tete_visuelle import Faux
+
+
+def test_l_ordre_et_le_nombre_de_lampes():
+    torch.manual_seed(0)
+    t = tl.TeteLampes([3, 3])
+    c = [torch.randn(4, 10, 3) for _ in range(2)]
+    base = torch.tensor([True, False, False, False])
+    i = torch.tensor([0, 3, 1, 2])
+    assert torch.allclose(t(c, base), t([x[i] for x in c], base[i]), atol=1e-5)
+    double = [torch.cat([x, x]) for x in c]
+    assert torch.allclose(t(c, base), t(double, torch.cat([base, base])), atol=1e-5)
+    assert t([x[:1] for x in c], base[:1]).shape == (10, 32)
+
+
+def scene(chemin, graine, n_lampes=3, cote=160):
+    """Deux matières que seule la lampe distingue : même base, éclat différent."""
+    h = np.random.default_rng(graine)
+    m = np.zeros((cote, cote), np.uint8)
+    m[8:-8, 8:-8] = 1
+    m[8:-8, int(h.integers(50, 110)):-8] = 2
+    p = {}
+    for j in range(n_lampes + 1):
+        im = np.full((cote, cote, 3), 128, np.uint8)
+        im[m > 0] = 150
+        if j:
+            im[m == 2] = (230, 150, 90)  # le faux modèle normalise chaque jeton : il ne voit que la teinte
+        t = io.BytesIO()
+        Image.fromarray(im).save(t, "JPEG", quality=95)
+        p[f"i{j}"] = np.frombuffer(t.getvalue(), np.uint8)
+    np.savez(chemin, m=m, pas=0.5, lampes=np.arange(n_lampes), **p)
+    return {"id": chemin.stem, "fichier": str(chemin), "matieres": 2, "pixels": int((m > 0).sum())}
+
+
+def test_apprend_ce_que_la_base_ne_montre_pas(tmp_path, monkeypatch):
+    monkeypatch.setattr(tl, "charger_modele", lambda nom, dev: Faux())
+    liste = [scene(tmp_path / f"{i:05d}_0.npz", i) for i in range(6)]
+    (tmp_path / "liste.json").write_text(json.dumps(liste))
+    monkeypatch.setattr(tl, "varier", lambda v, c, cote, rng, **k: (np.asarray(v)[:cote, :cote], c[:cote, :cote].astype(np.int32)))
+    tl.principal(["apprendre", str(tmp_path / "t.pt"), "--simulees", str(tmp_path / "liste.json"), "--part", "1", "--pas", "120", "--lot", "2", "--cote", "160", "--ouvriers", "0", "--dev", "cpu", "--images", "3", "--tous_les", "40", "--taux", "3e-3"])
+    j = json.loads((tmp_path / "t.json").read_text())
+    assert j[-1]["simulee"] < 0.35 * j[0]["simulee"] or j[-1]["simulee"] < 0.1
+
+    # la lecture : mêmes images en PNG, au format de `labo.lampes reel`
+    P = tmp_path / "photos"
+    P.mkdir()
+    with np.load(tmp_path / "00001_0.npz") as z:
+        m = z["m"]
+        for j_, n in enumerate(["base", "l0", "l1", "l2"]):
+            Image.open(io.BytesIO(z[f"i{j_}"].tobytes())).save(P / f"moka_pot_d8_p00_v8__0_{n}.png")
+    q = 4
+    cel = np.flatnonzero(m[::q, ::q].ravel() > 0)
+    np.savez(P / "moka_pot_d8_p00_v8__0.npz", masque=m > 0, forme=np.array([40, 40, q]), origine=np.zeros(2), cellules=cel)
+    tl.principal(["decrire", str(P), str(tmp_path / "avis"), "--tete", str(tmp_path / "t.pt"), "--cote", "144", "--dev", "cpu"])
+    with np.load(tmp_path / "avis/moka_pot_d8_p00_v8__0.npz") as f:
+        z_, b = torch.from_numpy(f["tete"].astype(np.float32)), float(f["biais"])
+    e = m[::q, ::q].ravel()[cel]
+    s = b - torch.cdist(z_, z_) ** 2
+    assert z_.shape == (len(cel), 32) and s[e == 1][:, e == 1].mean() > s[e == 1][:, e == 2].mean() + 2
+
+
+def test_anciennes_tetes_moyenne_des_log_cotes():
+    torch.manual_seed(1)
+    from labo.tete_visuelle import Tete
+
+    t = Tete([3, 3])
+    c = [torch.randn(4, 10, 3) for _ in range(2)]
+    z = t(c)
+    bout = torch.cat(list(z), -1) / math.sqrt(4)
+    moyenne = torch.stack([torch.cdist(x, x) ** 2 for x in z]).mean(0)
+    assert torch.allclose(torch.cdist(bout, bout) ** 2, moyenne, atol=1e-3)
+
+
+def test_choix_des_images(tmp_path):
+    for n in ("base", "l0", "l1", "l10"):
+        Image.new("RGB", (4, 4), (ord(n[-1]), 0, 0)).save(tmp_path / f"x__0_{n}.png")
+    f = tmp_path / "x__0.npz"
+    vues, base = tl.choisir_images(f, "tout")
+    assert base.tolist() == [True, False, False, False] and vues[3][0, 0, 0] == ord("0")
+    assert len(tl.choisir_images(f, "0-1")[0]) == 2 and tl.choisir_images(f, "base")[1].tolist() == [True]
+    with pytest.raises(SystemExit):
+        visuel.permettre("straw_hat")

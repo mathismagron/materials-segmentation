@@ -143,16 +143,15 @@ def test_verite_cellules():
     assert e.tolist() == [1, 0, 0, 1]  # pure, mêlée, incertaine, pure avec du fond
 
 
-def test_sneakers_refuse():
-    permettre("moka_pot")
-    permettre("sneakers", True)
-    for objet in ("sneakers", "plate", "straw_hat"):
+def test_preuve_finale_refusee():
+    for objet in ("moka_pot", "sneakers", "plate"):
+        permettre(objet)
+    permettre("straw_hat", True)
+    for objet in ("straw_hat", "lego"):
         with pytest.raises(SystemExit):
             permettre(objet)
-    with pytest.raises(SystemExit):
-        permettre("plate", True)
     with pytest.raises(SystemExit, match="preuve finale"):
-        principal(["photo", "r", "s", "--lot", "martine:d4:0:sneakers"])
+        principal(["photo", "r", "s", "--lot", "martine:d4:0:straw_hat"])
 
 
 def test_commande_auc(tmp_path, capsys, monkeypatch):

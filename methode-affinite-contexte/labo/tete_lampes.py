@@ -1,0 +1,265 @@
+"""E114 : une tête visuelle qui lit plusieurs photos de la même vue, chacune sous une seule lampe, au lieu d'une seule image sans reflets.
+
+    python -m labo.tete_lampes apprendre <sortie.pt> --simulees <liste.json de labo.lampes> --part 0.5 [--photos <DMS> --dumas <DuMaS> --part_dumas 0.2] [--pas 3000] [--images 5]
+    python -m labo.tete_lampes decrire <photos de labo.lampes reel> <avis> --tete <tete.pt> [--lampes 0-5|base|tout] [--cote 1024]
+    python -m labo.tete_lampes anciennes <photos> <avis> --tete <tete de labo.tete_visuelle> [--lampes ...]      (E112) une tête à une image, lue sous chaque lampe
+
+Le modèle visuel reste gelé. Chaque image passe seule, puis la tête réunit les images d'un jeton par leur moyenne et leur maximum : le nombre et l'ordre des lampes ne comptent pas.
+Les photos ordinaires (DMS, DuMaS) servent d'exemples à une seule image : elles sont prises sous une lumière quelconque, comme nos photos à une lampe, et gardent la tête dans le monde réel.
+Même formule que le réseau : log-cote = biais - |zi - zj|². Sortie au format de `labo.surface.second_avis`.
+"""
+
+import argparse
+import io
+import json
+import math
+import time
+from pathlib import Path
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+from PIL import Image
+from torch import nn
+
+from labo.tete_visuelle import JETONS, VOISINES, Tete, charger_modele, echantillon, jetons, paires_voulues, perte_image, varier
+from labo.visuel import GRIS, nom_objet, permettre
+
+
+class TeteLampes(nn.Module):
+    def __init__(self, dims, large=256, sortie=32):
+        super().__init__()
+        self.dims = list(dims)
+        self.projections = nn.ModuleList(nn.Linear(d, large) for d in self.dims)
+        self.une = nn.Sequential(nn.GELU(), nn.Linear(len(self.dims) * large, large), nn.GELU())
+        self.toutes = nn.Sequential(nn.Linear(2 * large, large), nn.GELU(), nn.Linear(large, sortie))
+        self.role = nn.Parameter(torch.zeros(2, large))  # 0 : sous une lampe ou photo ordinaire, 1 : l'image de base
+        self.biais = nn.Parameter(torch.tensor(2.0))
+
+    def forward(self, couches, base):
+        """`couches` : un tableau [K, N, D] par couche. `base` [K] : vrai pour l'image de base. Rend z [N, 32]."""
+        h = self.une(torch.cat([p(F.layer_norm(c.float(), c.shape[-1:])) for p, c in zip(self.projections, couches)], -1)) + self.role[base.long()][:, None]
+        return self.toutes(torch.cat([h.mean(0), h.amax(0)], -1))
+
+
+# ------------------------------------------------------------------------------------------------ les données
+
+
+class Melange(torch.utils.data.Dataset):
+    """`ordre` : (source, entrée, graine). Rend les toiles [K, 3, c, c], le rôle de chacune, les jetons tirés, leur morceau et leur classe."""
+
+    def __init__(self, ordre, cote, pas, n, images):
+        self.ordre, self.cote, self.pas, self.n, self.images = ordre, cote, pas, n, images
+
+    def __len__(self):
+        return len(self.ordre)
+
+    def __getitem__(self, i):
+        source, x, graine = self.ordre[i]
+        rng = np.random.default_rng(graine)
+        if source == "simulee":
+            with np.load(x["fichier"]) as z:
+                dispo = sorted((k for k in z.files if k[0] == "i" and k[1:].isdigit()), key=lambda k: int(k[1:]))
+                k = int(rng.integers(1, self.images + 1))
+                pris = list(rng.choice(dispo[1:], min(k, len(dispo) - 1), replace=False))
+                if len(pris) == self.images or rng.random() < 0.5:  # l'image de base remplace une lampe, ou s'ajoute s'il reste de la place
+                    pris = [dispo[0], *pris][: self.images]
+                vues = [np.asarray(Image.open(io.BytesIO(z[p].tobytes())).convert("RGB")) for p in pris]
+                carte, base = z["m"].astype(np.uint16), [p == dispo[0] for p in pris]
+            classes, objet = [0, *(1000 + j for j in range(1, int(carte.max()) + 1))], True
+        else:
+            d = Path(x["dossier"])
+            vues, base = [np.asarray(Image.open(d / "photos" / f"{x['id']}.jpg").convert("RGB"))], [False]
+            carte, classes, objet = np.asarray(Image.open(d / "morceaux" / f"{x['id']}.png")), [VOISINES.get(c, c) for c in x["classes"]], source == "dumas"
+        g = int(rng.integers(2**62))  # la même transformation pour toutes les images : même cadre, mêmes zones recolorées
+        lues = [varier(v, carte, self.cote, np.random.default_rng(g), objet=objet) for v in vues]
+        e = jetons(lues[0][1], self.pas)
+        ou = echantillon(e, rng, self.n)
+        toiles = np.stack([t for t, _ in lues])
+        return torch.from_numpy(toiles).permute(0, 3, 1, 2), torch.tensor(base), torch.from_numpy(ou), torch.from_numpy(e[ou].astype(np.int64)), torch.as_tensor(np.asarray(classes)[e[ou]])
+
+
+def ordre_de(a, rng):
+    """La liste des exemples : part de scènes simulées, part de DuMaS, le reste en photos DMS. Neuf scènes sur dix ont plusieurs matières."""
+    S = [x for f in a.simulees for x in json.loads(f.read_text(encoding="utf-8")) if x["pixels"] >= 15_000]
+    assert not any(int(x["id"].split("_")[0]) >= 90000 for x in S), "scènes de contrôle"
+    groupes = [[x for x in S if (x["matieres"] > 1) == g] for g in (True, False)]
+    lire = lambda d: [{**x, "dossier": x.get("dossier", str(d))} for x in (lambda t: t["train"] if isinstance(t, dict) else t)(json.loads((d / "liste.json").read_text(encoding="utf-8")))] if d else []
+    dms, dumas = lire(a.photos), [x for x in lire(a.dumas) if x.get("matieres", 2) > 1]
+    ordre = []
+    for i in range(a.pas * a.lot):
+        u = rng.random()
+        if S and u < a.part:
+            g = groupes[0] if not groupes[1] or rng.random() < 0.9 else groupes[1]
+            ordre.append(("simulee", g[int(rng.integers(len(g)))], (a.graine, 1, i)))
+        elif dumas and u < a.part + a.part_dumas or not dms:
+            ordre.append(("dumas", dumas[int(rng.integers(len(dumas)))], (a.graine, 2, i)))
+        else:
+            ordre.append(("dms", dms[int(rng.integers(len(dms)))], (a.graine, 3, i)))
+    return ordre, len(S), len(dms), len(dumas)
+
+
+@torch.no_grad()
+def descripteurs(modele, toiles, dev, paquet=24):
+    """Une liste par couche de [N images, D, gh, gw], en demi-précision."""
+    morceaux = []
+    for a in range(0, len(toiles), paquet):
+        x = toiles[a:a + paquet].to(dev, non_blocking=True).float() / 255
+        with torch.autocast("cuda", torch.bfloat16, enabled=dev.startswith("cuda")):
+            morceaux.append([c.half() if dev.startswith("cuda") else c.float() for c in modele.lot(x)])
+    return [torch.cat(m) for m in zip(*morceaux)]
+
+
+def apprendre(a):
+    torch.manual_seed(a.graine)
+    rng = np.random.default_rng(a.graine)
+    modele = charger_modele(a.modele, a.dev)
+    cote = a.cote // modele.pas * modele.pas
+    ordre, *tailles = ordre_de(a, rng)
+    print("lectures simulées, photos DMS, DuMaS :", *tailles, flush=True)
+    charger = torch.utils.data.DataLoader(Melange(ordre, cote, modele.pas, JETONS, a.images), batch_size=a.lot, num_workers=a.ouvriers, collate_fn=list, prefetch_factor=4 if a.ouvriers else None)
+    tete = opt = None
+    chauffe, cumul, journal, t0 = max(1, min(200, a.pas // 10)), {}, [], time.time()
+    a.sortie.parent.mkdir(parents=True, exist_ok=True)
+    colonnes = cote // modele.pas
+    for etape, lot in enumerate(charger, 1):
+        cartes = descripteurs(modele, torch.cat([x[0] for x in lot]), a.dev)
+        if tete is None:
+            tete = TeteLampes([c.shape[1] for c in cartes]).to(a.dev)
+            if a.depart:
+                tete.load_state_dict(torch.load(a.depart, map_location="cpu", weights_only=True)["tete"])
+            opt = torch.optim.AdamW([{"params": [p for n, p in tete.named_parameters() if n != "biais"], "weight_decay": 0.05, "facteur": 1}, {"params": [tete.biais], "weight_decay": 0.0, "facteur": 10}], lr=a.taux)
+        for g in opt.param_groups:
+            g["lr"] = a.taux * g["facteur"] * min(etape / chauffe, 0.5 * (1 + math.cos(math.pi * max(0, etape - chauffe) / max(1, a.pas - chauffe))))
+        pertes, debut = [], 0
+        for toiles, base, ou, e, c in lot:
+            k = len(toiles)
+            ou, e, c = ou.to(a.dev), e.to(a.dev), c.to(a.dev)
+            lieu = torch.stack([ou // colonnes, ou % colonnes], 1)
+            simulee = bool(len(c) and c.max() >= 1000)
+            if len(ou) > 1 and paires_voulues(e, c, lieu, 0 if simulee else a.pres).any():
+                lus = [x[debut:debut + k].flatten(2)[:, :, ou].transpose(1, 2) for x in cartes]
+                p = perte_image(tete(lus, base.to(a.dev)), e, c, tete.biais, lieu, 0 if simulee else a.pres, a.entre_pieces if simulee else 0.0)
+                pertes.append(p)
+                cumul.setdefault("simulee" if simulee else "photo", []).append(p.detach())
+            debut += k
+        if pertes:
+            opt.zero_grad()
+            torch.stack(pertes).mean().backward()
+            torch.nn.utils.clip_grad_norm_(tete.parameters(), 1.0)
+            opt.step()
+        if etape % a.tous_les == 0 or etape == a.pas:
+            ligne = {"etape": etape, "sur": a.pas, "secondes": round(time.time() - t0, 1), "biais": round(tete.biais.item(), 3), **{k: round(float(torch.stack(v).mean()), 4) for k, v in cumul.items()}}
+            cumul = {}
+            journal.append(ligne)
+            print(json.dumps(ligne), flush=True)
+            a.sortie.with_suffix(".json").write_text(json.dumps(journal, indent=1), encoding="utf-8")
+            torch.save({"tete": tete.state_dict(), "dims": tete.dims, "modele": a.modele, "cote": cote, "genre": "lampes", "options": {k: str(v) for k, v in vars(a).items() if k != "faire"}}, a.sortie)
+
+
+# ------------------------------------------------------------------------------------------------ la lecture
+
+
+@torch.no_grad()
+def lire_vue(modele, vues, masque, forme, cellules, cote, appliquer, dev="cuda"):
+    """Moyenne sur 4 décalages d'un demi-jeton de ce que `appliquer` rend de [K, Nc, D] par couche. `vues` : K images [H, W, 3] uint8 du même cadre."""
+    _, w, q = (int(v) for v in forme)
+    y, x = np.nonzero(masque)
+    s = cote / max(np.ptp(y) + 1, np.ptp(x) + 1)
+    H, W = masque.shape
+    h2, w2 = round(H * s), round(W * s)
+    grands = torch.from_numpy(np.stack([np.asarray(Image.fromarray(v).resize((w2, h2), Image.BICUBIC)) for v in vues])).permute(0, 3, 1, 2)
+    cy = torch.as_tensor((cellules // w + 0.5) * q * h2 / H, dtype=torch.float32, device=dev)
+    cx = torch.as_tensor((cellules % w + 0.5) * q * w2 / W, dtype=torch.float32, device=dev)
+    p, total = modele.pas, 0.0
+    th, tw = (-(-(n + p // 2) // p) * p for n in (h2, w2))
+    for dy in (0, p // 2):
+        for dx in (0, p // 2):
+            toile = torch.full((len(vues), 3, th, tw), round(255 * GRIS), dtype=torch.uint8)
+            toile[:, :, dy:dy + h2, dx:dx + w2] = grands
+            grille = torch.stack([2 * (cx + dx) / tw - 1, 2 * (cy + dy) / th - 1], 1)[None, None]
+            lues = [torch.stack([F.grid_sample(c[None].float(), grille, mode="bilinear", padding_mode="border", align_corners=False)[0, :, 0].T for c in carte]) for carte in descripteurs(modele, toile, dev, 6)]
+            total = total + appliquer(lues)
+    return total / 4
+
+
+def choisir_images(photo, lesquelles):
+    """Les images d'une vue à lire, et lesquelles sont la base."""
+    lampes = sorted(photo.parent.glob(f"{photo.stem}_l*.png"), key=lambda f: int(f.stem.rsplit("_l", 1)[1]))
+    base = [photo.with_name(f"{photo.stem}_base.png")]
+    if lesquelles == "base":
+        f = base
+    elif lesquelles == "tout":
+        f = base + lampes
+    else:
+        a, _, b = lesquelles.partition("-")
+        f = lampes[int(a):int(b or a) + 1]
+    return [np.asarray(Image.open(x).convert("RGB")) for x in f], torch.tensor([x == base[0] for x in f])
+
+
+def decrire(a, anciennes=False):
+    fichiers = sorted(a.photos.glob("*__*.npz"))
+    assert fichiers, f"aucune photo dans {a.photos}"
+    [permettre(nom_objet(f.stem)[0], a.preuve_finale) for f in fichiers]
+    etat = torch.load(a.tete, map_location="cpu", weights_only=True)
+    tete = (Tete if anciennes else TeteLampes)(etat["dims"])
+    tete.load_state_dict(etat["tete"])
+    tete.eval().to(a.dev)
+    modele = charger_modele(etat["modele"], a.dev)
+    a.sortie.mkdir(parents=True, exist_ok=True)
+    for f in fichiers:
+        if (a.sortie / f.name).exists() or a.objets and nom_objet(f.stem)[0] not in a.objets.split(","):
+            continue
+        with np.load(f) as z:
+            masque, forme, cellules = z["masque"], z["forme"], z["cellules"].astype(np.int64)
+        vues, base = choisir_images(f, a.lampes)
+        if anciennes:  # la moyenne des log-cotes de K lampes est la log-cote du vecteur mis bout à bout, divisé par racine de K
+            faire = lambda c: torch.cat(list(tete([x for x in c])), -1) / math.sqrt(len(vues))
+        else:
+            faire = lambda c: tete(c, base.to(a.dev))
+        v = lire_vue(modele, vues, masque, forme, cellules, a.cote, faire, a.dev)
+        np.savez(a.sortie / f.name, tete=v.half().cpu().numpy(), biais=np.float32(tete.biais.item()))
+    print("décrit", len(fichiers), "vues dans", a.sortie, flush=True)
+
+
+def principal(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    s = p.add_subparsers(dest="commande", required=True)
+    b = s.add_parser("apprendre")
+    b.add_argument("sortie", type=Path)
+    b.add_argument("--simulees", type=Path, nargs="*", default=[])
+    b.add_argument("--photos", type=Path)
+    b.add_argument("--dumas", type=Path)
+    b.add_argument("--part", type=float, default=0.5)
+    b.add_argument("--part_dumas", type=float, default=0.0)
+    b.add_argument("--pas", type=int, default=3000)
+    b.add_argument("--images", type=int, default=5)
+    b.add_argument("--lot", type=int, default=8)
+    b.add_argument("--cote", type=int, default=768)
+    b.add_argument("--modele", default="dinov3")
+    b.add_argument("--graine", type=int, default=1)
+    b.add_argument("--taux", type=float, default=1e-3)
+    b.add_argument("--pres", type=int, default=6)
+    b.add_argument("--entre_pieces", type=float, default=0.5)
+    b.add_argument("--ouvriers", type=int, default=12)
+    b.add_argument("--tous_les", type=int, default=100)
+    b.add_argument("--depart", type=Path)
+    b.add_argument("--dev", default="cuda")
+    b.set_defaults(faire=apprendre)
+    for nom in ("decrire", "anciennes"):
+        c = s.add_parser(nom)
+        c.add_argument("photos", type=Path)
+        c.add_argument("sortie", type=Path)
+        c.add_argument("--tete", type=Path, required=True)
+        c.add_argument("--lampes", default="tout" if nom == "decrire" else "0-5")
+        c.add_argument("--cote", type=int, default=1024)
+        c.add_argument("--objets")
+        c.add_argument("--dev", default="cuda")
+        c.add_argument("--preuve_finale", action="store_true")
+        c.set_defaults(faire=lambda a, x=nom == "anciennes": decrire(a, x))
+    a = p.parse_args(argv)
+    a.faire(a)
+
+
+if __name__ == "__main__":
+    principal()

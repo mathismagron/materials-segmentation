@@ -8,7 +8,7 @@ python -m labo.visuel auc <descripteurs> <rasters> <racine de la vérité> --sor
     Aire sous la courbe « même matière contre autre matière » des distances. La racine de la vérité contient `<jeu>/<objet>/verite`.
     Il faut le paquet `donnees` dans `PYTHONPATH`. La vérité ne va pas sur la machine.
 
-Objets permis : moka_pot, minotaur, buddha, et les deux objets mesurés de Bonn 2012, Shoe et Moulage. sneakers est refusé sans `--preuve_finale`.
+Objets permis : ceux de développement (`PERMIS`). straw_hat est refusé sans `--preuve_finale`. sneakers a deux zones, voir `labo.reel.zones`.
 """
 
 import argparse
@@ -29,8 +29,8 @@ from affinite_contexte.extraction import SATURATION, _eclaires
 from affinite_contexte.garde import GARDE_VERITE
 
 DEV2 = ("d01_masque", "d02_theiere", "d03_perceuse", "d04_sac", "d05_bouilloire", "d06_lanterne", "d07_montre", "d08_tambour", "d09_radio", "d10_manette", "d11_bougeoir", "d12_jarre")
-PERMIS = ("moka_pot", "minotaur", "buddha", "Shoe", "Moulage", *DEV2)  # développement seulement, jamais l'entraînement
-FINALE = "sneakers"
+PERMIS = ("moka_pot", "minotaur", "buddha", "sneakers", "plate", "Shoe", "Moulage", *DEV2)  # développement seulement, jamais l'entraînement. `sneakers` et `plate` depuis E111
+FINALE = "straw_hat"
 GRIS = 0.5
 COS_BIEN = 0.3     # une lampe est bien orientée pour un pixel au-dessus de ce cosinus
 ECLAIRE_MIN = 0.1  # lampes écartées de la moyenne : éclairement moyen sous cette part du plus fort
@@ -46,7 +46,7 @@ MODELES = {
 
 def permettre(objet, preuve_finale=False):
     if objet == FINALE and not preuve_finale:
-        raise SystemExit("sneakers est gardé pour la preuve finale : refusé sans --preuve_finale")
+        raise SystemExit(f"{FINALE} est gardé pour la preuve finale : refusé sans --preuve_finale")
     if objet not in PERMIS and objet != FINALE:
         raise SystemExit(f"objet non permis : {objet} (permis : {', '.join(PERMIS)})")
 

@@ -1,0 +1,173 @@
+"""E112 : des photos sous une seule lampe, pour l'avis visuel. Le même code pour les vraies photos et pour les scènes simulées.
+
+    python -m labo.lampes reel <rasters de labo.refs> <sortie> --lot jeu:tier:poses:objet[,objet] [--lampes 6] [--dev cuda]
+        Par pose : `<raster>_base.png`, `<raster>_l0.png` à `_l5.png`, et `<raster>.npz` qui dit le cadre, comme `labo.visuel photo`.
+    python -m labo.sim2.produire ... --lampes 6
+        Par lecture : `<lot>/lampes/<n>_<ref>.npz` avec les mêmes images et la matière de chaque pixel.
+
+L'image de base (quantile bas de la couleur sous toutes les lampes) efface la trame d'un tissu, les plis d'une mousse et tout ce qui brille. Sous une lampe, l'ombre des reliefs fins et les reflets
+sont là. Chaque photo est divisée par l'éclairement calculé de sa lampe (distance, axe), pas par l'inclinaison : l'ombrage reste, comme sur une photo ordinaire. Toutes les images d'une vue
+partagent la même exposition. Les lampes gardées sont éloignées les unes des autres, vues de l'objet : rien ne dépend de leur nombre ni de leur place (P8).
+"""
+
+import argparse
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+import torch
+from PIL import Image
+from scipy import ndimage
+
+from affinite_contexte.descripteurs import eclairement
+from labo.visuel import COS_BIEN, GRIS, QUANTILE, cellules_du_raster, permettre
+
+BLOC = 60_000
+VUE_MIN = 0.15  # une lampe qui éclaire moins que cette part de la surface la mieux éclairée ne sert pas
+
+
+def choisir(directions, part, k, premiere=None):
+    """`k` lampes éloignées les unes des autres. `directions` [L, 3] vues de l'objet, `part` [L] de surface éclairée. La première est la plus éclairante, sauf choix contraire."""
+    d = directions / np.linalg.norm(directions, axis=1, keepdims=True)
+    bonnes = np.flatnonzero(part > VUE_MIN * part.max())
+    pris = [int(bonnes[part[bonnes].argmax()]) if premiere is None else int(bonnes[premiere % len(bonnes)])]
+    while len(pris) < min(k, len(bonnes)):
+        proche = (d[bonnes] @ d[pris].T).max(1)
+        proche[np.isin(bonnes, pris)] = 2
+        pris.append(int(bonnes[proche.argmin()]))
+    return pris
+
+
+def _srgb(x):
+    x = x.clamp(0, 1)
+    return torch.where(x <= 0.0031308, 12.92 * x, 1.055 * x.clamp_min(1e-9) ** (1 / 2.4) - 0.055)
+
+
+@torch.no_grad()
+def images(lot, k=6, premiere=None):
+    """Images [k + 1, H q, W q, 3] uint8 (la base d'abord), masque des pixels et lampes gardées, d'un `Lot` à une vue ou plus."""
+    touche = lot.Ng.abs().sum(1) > 0
+    n, L = len(lot.px), len(lot.mu)
+    base, rad = torch.zeros(n, 3, device=lot.P.device), torch.zeros(n, L, 3, device=lot.P.device)
+    for a in range(0, n, BLOC):
+        s = slice(a, a + BLOC)
+        l, e = eclairement(lot.P[s], lot.Lp[0], lot.La[0], lot.mu, lot.I0)
+        cos = (l * lot.Ng[s][:, None]).sum(-1)
+        r = math.pi * lot.Y[s] / e[..., None]
+        rad[s] = r
+        ok = lot.ok[s] & (cos >= COS_BIEN)
+        ok = torch.where(ok.sum(1, keepdim=True) >= 3, ok, lot.ok[s])
+        v = torch.where(ok[..., None], r / cos.clamp_min(0.02)[..., None], torch.inf).sort(1).values
+        rang = (QUANTILE * (ok.sum(1) - 1).clamp_min(0)).round().long()
+        b = v.gather(1, rang[:, None, None].expand(-1, 1, 3))[:, 0]
+        base[s] = torch.where(torch.isfinite(b), b, 0.0)
+    part = (lot.ok & touche[:, None]).float().mean(0).cpu().numpy()
+    centre = lot.P[touche].mean(0)
+    pris = choisir((lot.Lp[0] - centre).cpu().numpy().astype(np.float64), part, k, premiere)
+    x = torch.cat([base[:, None], rad[:, pris]], 1).clamp_min(0)  # [n, k + 1, 3]
+    expo = 0.9 / base[touche].mean(-1).quantile(0.97).clamp_min(1e-9) if touche.sum() < 16_000_000 else 1.0
+    octets = (255 * _srgb(x * expo)).round().to(torch.uint8)
+    H, W = lot.H * lot.q, lot.W * lot.q
+    toile = torch.full((len(pris) + 1, H * W, 3), round(255 * GRIS), dtype=torch.uint8, device=lot.P.device)
+    toile[:, lot.px] = octets.transpose(0, 1)
+    masque = torch.zeros(H * W, dtype=torch.bool, device=lot.P.device)
+    masque[lot.px] = True
+    connu = torch.zeros_like(masque)
+    connu[lot.px[touche & (base.sum(1) > 0)]] = True
+    toile, masque, connu = toile.view(-1, H, W, 3).cpu().numpy(), masque.view(H, W).cpu().numpy(), connu.view(H, W).cpu().numpy()
+    if (masque & ~connu).any() and connu.any():  # pixels de l'objet hors du maillage ou jamais éclairés : le plus proche qui l'est
+        i = ndimage.distance_transform_edt(~connu, return_distances=False, return_indices=True)
+        trou = masque & ~connu
+        toile[:, trou] = toile[:, i[0][trou], i[1][trou]]
+    return toile, masque, pris
+
+
+def matieres_des_pixels(lot, e):
+    """Matière de chaque pixel [H q, W q] (0 dehors ou sans vérité), d'après celle de sa cellule."""
+    g = torch.zeros(lot.H * lot.W, dtype=torch.int64, device=e.device)
+    g[lot.grille] = e.long() + 1  # -1 sans vérité, 0 la première matière
+    g = g.view(lot.H, lot.W).repeat_interleave(lot.q, 0).repeat_interleave(lot.q, 1)
+    plein = torch.zeros_like(g).view(-1)
+    plein[lot.px] = g.view(-1)[lot.px]
+    return plein.view(g.shape).to(torch.uint8).cpu().numpy()
+
+
+def reel(a):
+    from affinite_contexte.descripteurs import depuis_cache
+    from affinite_contexte.extraction import extraire
+    from affinite_contexte.garde import GARDE_VERITE
+    from affinite_contexte.lecture import charger_scene
+
+    jeu, tier, poses, objets = a.lot.split(":")
+    a.sortie.mkdir(parents=True, exist_ok=True)
+    with GARDE_VERITE:
+        for objet in objets.split(","):
+            permettre(objet, a.preuve_finale)
+            scene = charger_scene(jeu, objet, tier)
+            toutes = list(scene.poses)
+            for pose in (int(p) for p in poses.split(",")):
+                nom = f"{objet}_{tier}_p{pose:02d}_v8__0"
+                if (a.sortie / f"{nom}.npz").exists():
+                    continue
+                d = torch.load(a.rasters / f"{nom}.pt", weights_only=False)
+                cellules_du_raster(d)
+                scene.poses = toutes
+                c = extraire(scene, int(d["ref"]), 1)
+                assert all(np.array_equal(c[x], d["place"][x]) for x in ("forme", "origine", "cellules")), f"{nom} : cadre différent"
+                toile, masque, pris = images(depuis_cache(c, None, a.dev), a.lampes)
+                for n, im in zip(["base", *(f"l{j}" for j in range(len(pris)))], toile):
+                    Image.fromarray(im).save(a.sortie / f"{nom}_{n}.png")
+                np.savez_compressed(a.sortie / f"{nom}.npz", masque=masque, ref=int(d["ref"]), lampes=np.array(pris), **{x: np.asarray(d["place"][x]) for x in ("forme", "origine", "cellules")})
+                print(nom, masque.shape, "lampes", pris, flush=True)
+    assert GARDE_VERITE.verite_open_count == 0
+
+
+def simulee(lot, e, chemin, k, graine):
+    """Une lecture simulée, au format du jeu d'entraînement de `labo.tete_lampes` : images JPEG dans un seul fichier, matière par pixel."""
+    import io
+
+    toile, masque, pris = images(lot, k, premiere=graine)
+    m = matieres_des_pixels(lot, e)
+    y, x = np.nonzero(masque)
+    s = (slice(y.min(), y.max() + 1), slice(x.min(), x.max() + 1))
+    paquet = {}
+    for j, im in enumerate(toile):
+        t = io.BytesIO()
+        Image.fromarray(im[s]).save(t, "JPEG", quality=95, subsampling=0)
+        paquet[f"i{j}"] = np.frombuffer(t.getvalue(), np.uint8)
+    np.savez_compressed(chemin.with_suffix(".tmp.npz"), m=m[s], pas=np.float32(lot.pas), lampes=np.array(pris), **paquet)
+    chemin.with_suffix(".tmp.npz").replace(chemin)
+
+
+def lister(lots, sortie):
+    """`liste.json` d'un ou plusieurs lots : chaque lecture, son nombre de matières d'au moins 1 % et 100 pixels."""
+    L = []
+    for lot in lots:
+        for f in sorted((lot / "lampes").glob("*.npz")):
+            if f.name.endswith(".tmp.npz"):
+                continue
+            with np.load(f) as z:
+                n = np.bincount(z["m"].ravel())[1:]
+            L.append({"id": f.stem, "fichier": str(f), "matieres": int((n >= max(100, 0.01 * n.sum())).sum()), "pixels": int(n.sum())})
+    sortie.write_text(json.dumps(L), encoding="utf-8")
+    print(len(L), "lectures,", sum(x["matieres"] > 1 for x in L), "à plusieurs matières")
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    s = p.add_subparsers(dest="commande", required=True)
+    r = s.add_parser("reel")
+    r.add_argument("rasters", type=Path)
+    r.add_argument("sortie", type=Path)
+    r.add_argument("--lot", required=True)
+    r.add_argument("--lampes", type=int, default=6)
+    r.add_argument("--dev", default="cuda")
+    r.add_argument("--preuve_finale", action="store_true")
+    r.set_defaults(faire=reel)
+    l = s.add_parser("lister")
+    l.add_argument("sortie", type=Path)
+    l.add_argument("lots", type=Path, nargs="+")
+    l.set_defaults(faire=lambda a: lister(a.lots, a.sortie))
+    a = p.parse_args()
+    a.faire(a)

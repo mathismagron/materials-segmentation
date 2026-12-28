@@ -40,7 +40,7 @@ FAMILLE = {"fabric": "tissu", "felt": "tissu", "carpet": "tissu", "leather": "cu
 SEULES = ("cuir", "pierre", "bois")  # une seule matière mesurée de la classe par scène
 FORCEES = ("tissus", "tissus_simules")
 EPS = 1e-5
-ECHANTILLONS = 4                      # points tirés par pixel
+ECHANTILLONS, ECHANTILLONS_AXF = 4, 9  # points tirés par pixel. Un tissu AxF a cinq points de texture par pixel : il en faut plus pour que la trame ne devienne pas du grain
 PAQUET = 200_000                      # points évalués à la fois
 CACHE = int(os.environ.get("BTF_CACHE", 24))  # matières gardées sur la carte, environ 46 Mo chacune
 
@@ -109,7 +109,12 @@ def charger(nom, dev):
     else:
         while len(_cache) >= CACHE:
             _cache.popitem(last=False)
-        _cache[cle] = lire(dossier() / f"{nom}.btf", dev)
+        if nom.startswith("axf"):
+            from labo.sim2 import tissus_axf
+
+            _cache[cle] = tissus_axf.lire(dossier() / f"{nom}.npz", dev)
+        else:
+            _cache[cle] = lire(dossier() / f"{nom}.btf", dev)
     return _cache[cle]
 
 
@@ -186,7 +191,7 @@ def rapport(mat, texels, vues, lumieres, gain=1.0, rho0=1.0):
 def texels(mat, st):
     """Texel de chaque point `st` [N, 2] en mm (s vers la droite, t vers le haut). La texture se répète en miroir : rend aussi le signe de chaque axe."""
     W, H = mat.largeur, mat.hauteur
-    n = torch.floor(st / mat.cote_mm * st.new_tensor([W, H])).long()
+    n = torch.floor(st / torch.as_tensor(mat.cote_mm, dtype=st.dtype, device=st.device) * st.new_tensor([W, H])).long()
     taille = n.new_tensor([W, H])
     n = torch.remainder(n, 2 * taille)
     miroir = n >= taille
@@ -225,23 +230,25 @@ def facteur(sc, R, C, focale, centre, lampes, pixels, vue, q=1, flou=0.0, graine
     N, L = len(pixels), lampes.shape[1]
     pixels, vue = pixels.to(dev).float(), vue.to(dev).long()
     g = torch.Generator(dev).manual_seed(graine + 91)
-    coin = torch.tensor([[0.0, 0], [1, 0], [0, 1], [1, 1]], device=dev)
+    ech = ECHANTILLONS_AXF if any(str(m.get("mesuree")).startswith("axf") for m in sc.desc["mats"]) else ECHANTILLONS
+    cotes = math.isqrt(ech)
+    coin = torch.tensor([[x, y] for y in range(cotes) for x in range(cotes)], dtype=torch.float32, device=dev)
     normales = sc.N.torch().view(-1, 3)
     somme = torch.zeros(N, L, 3, device=dev)
     compte = torch.zeros(N, device=dev)
-    pas = max(1, PAQUET // ECHANTILLONS)
+    pas = max(1, PAQUET // ech)
     for a in range(0, N, pas):
         px, v = pixels[a:a + pas], vue[a:a + pas]
         n = len(px)
-        u = (coin + torch.rand(n, ECHANTILLONS, 2, generator=g, device=dev)) / 2
+        u = (coin + torch.rand(n, ech, 2, generator=g, device=dev)) / cotes
         p = px[:, None] + q * u - (q / 2)
         if flou:
             p = p + flou * torch.randn(p.shape, generator=g, device=dev)
         d = torch.cat([(p - p.new_tensor(centre)) / focale, torch.ones_like(p[..., :1])], -1)
         d = _unitaire(torch.einsum("nij,nsj->nsi", R[v], d)).reshape(-1, 3)
-        o = C[v].repeat_interleave(ECHANTILLONS, 0)
+        o = C[v].repeat_interleave(ech, 0)
         face, t = sc.maillage.premier(o, d)
-        i = a + torch.arange(n, device=dev).repeat_interleave(ECHANTILLONS)
+        i = a + torch.arange(n, device=dev).repeat_interleave(ech)
         k = torch.where((face >= 0) & (face < sc.n_objet), sc.matiere[face.clamp(0, sc.n_objet - 1)], -1)
         compte.index_add_(0, i, (face >= 0).float())
         autres = face >= 0
@@ -287,7 +294,8 @@ def facteur(sc, R, C, focale, centre, lampes, pixels, vue, q=1, flou=0.0, graine
             retour = torch.cat([miroir, torch.ones_like(miroir[:, :1])], 1)
             vl = torch.einsum("nij,nj->ni", base, -dj) * retour
             ll = torch.einsum("nij,nlj->nli", base, _unitaire(lampes[v[i[j] - a]] - P[:, None])) * retour[:, None]
-            somme.index_add_(0, i[j], rapport(mat, tx, vl, ll, fiche["gain"], fiche["rho0"]))
+            f_ = mat.rapport(tx, vl, ll, fiche["gain"], fiche["rho0"]) if hasattr(mat, "rapport") else rapport(mat, tx, vl, ll, fiche["gain"], fiche["rho0"])
+            somme.index_add_(0, i[j], f_)
         somme.index_add_(0, i[autres], torch.ones(int(autres.sum()), L, 3, device=dev))
     return torch.where(compte[:, None, None] > 0, somme / compte.clamp_min(1)[:, None, None], 1.0)
 
@@ -303,12 +311,23 @@ def fiches(racine):
 
 
 def disponibles(table, controle):
-    """Noms par famille. Numéros impairs pour l'entraînement, pairs pour les scènes de contrôle."""
+    """Noms par famille. Numéros impairs pour l'entraînement, pairs pour les scènes de contrôle. Les tissus AxF suivent la liste de leurs auteurs."""
     d = {}
     for nom, x in sorted(table.items()):
-        if int(nom[-2:]) % 2 == (0 if controle else 1):
+        if x.get("controle", int(nom[-2:]) % 2 == 0) == bool(controle):
             d.setdefault(x["famille"], []).append(nom)
     return d
+
+
+def sans_jumeaux(alea, noms, n, table):
+    """`n` matières tirées au sort, jamais deux qui se ressemblent à la couleur près (`tissus_axf.voisins`)."""
+    pris = []
+    for x in alea.sample(noms, len(noms)):
+        if len(pris) == n:
+            break
+        if not any(x in table[y].get("proches", ()) or y in table[x].get("proches", ()) for y in pris):
+            pris.append(x)
+    return pris
 
 
 def neuve(nom, table):
@@ -330,7 +349,7 @@ def substituer(graine, plus, mats, mat, table, controle, pas):
             if all(M.distinctes(x, y, pas) for y in simules):
                 simules.append(x)
         assert simules, "aucun tissu mesuré pour ce lot"
-        noms = alea.sample(dispo["tissu"], len(simules))
+        noms = sans_jumeaux(alea, dispo["tissu"], len(simules), table)
         mats, mat = [neuve(n, table) for n in noms] if plus == "tissus" else simules, mat % len(simules)
     else:
         for famille in ("tissu", "cuir", "pierre", "bois", "papier"):
@@ -341,7 +360,7 @@ def substituer(graine, plus, mats, mat, table, controle, pas):
                 continue
             if not ks or famille not in dispo:
                 continue
-            noms = alea.sample(dispo[famille], 1 if famille in SEULES else min(len(ks), len(dispo[famille])))
+            noms = sans_jumeaux(alea, dispo[famille], 1 if famille in SEULES else min(len(ks), len(dispo[famille])), table)
             for i, k in enumerate(ks):
                 if i < len(noms):
                     mats[k] = neuve(noms[i], table)
