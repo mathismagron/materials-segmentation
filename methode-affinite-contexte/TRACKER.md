@@ -3420,7 +3420,16 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Idée** : une tête sans contexte décrit chaque pixel par 32 nombres comparables d'une vue à l'autre. On moyennerait la description d'un point sur ses vues, puis on comparerait, au lieu de moyenner les comparaisons vue par vue. Moins de bruit, et deux points jamais vus ensemble se compareraient directement (`labo.reel.moyenner`).
 - **Critère, écrit le 2026-12-28 à 22:06 UTC avant lecture** : perte des paires de surface, avec t13, plus basse d'au moins 3 % hors objet, sans perdre sur `sneakers`.
 - **Lecture, 2026-12-28 à 22:18 UTC : critère atteint** (L1, 19 objets, 3 000 points de surface par objet). Avec t13, la perte hors objet passe de 0,2618 à **0,2522** (-3,7 %), `minotaur` de 0,339 à 0,317, `sneakers` de 0,286 à 0,284. L1 seule : 0,417 à 0,395. Quand les deux façons sont proposées ensemble, l'ancienne ne garde aucun poids.
-  Les poids s'apprennent donc maintenant sur les points de surface, toutes vues réunies, là où la partition se décide, et plus vue par vue. Une tête s'y écrit `L1~`.
+- **Cartes, 22:43 UTC** (`~/s/chaine.sh`, poids réappris, bords d'E128, règle d'E130) : meilleure moyenne lissée **0,869** pour t13, M1 et `L1~` (niveau -0,5), 0,853 pour t13 et `L1~`, contre 0,844 pour E109, 0,851 et 0,839 pour L1 sans cette moyenne.
+
+  | Chaîne, niveau | `moka_pot` | `minotaur` | `buddha` | `Shoe` | `Moulage` | `sneakers`, réglage | `plate` | règle |
+  |---|---|---|---|---|---|---|---|---|
+  | t13 + `L1~`, -0,25 | 0,90 | 0,83 | 0,97 | 0,77 | 0,97 | 0,56 | 0,98 | 0,857 |
+  | t13 + `L1~`, -0,5 | 0,83 | 0,79 | 0,94 | 0,72 | 0,96 | **0,63** | 0,98 | 0,852 |
+  | t13 + M1 + `L1~`, -0,25 | 0,91 | 0,91 | 0,98 | 0,73 | 0,97 | 0,54 | 0,73 | **0,871** |
+
+- **Ce qui reste confondu sur `sneakers`** (zone de réglage, t13 et `L1~` à -0,5, onze groupes pour quatorze matières) : 85 couples de matières sur 91 sont séparés. Tige, mousse, coque, caoutchouc, lacets, film noir et doublure ont chacun leur groupe. Deux réunions coûtent l'essentiel : la tige et le talon (0,72 si on les sépare), la doublure et la semelle intérieure (0,68).
+- Les poids s'apprennent donc maintenant sur les points de surface, toutes vues réunies, là où la partition se décide, et plus vue par vue. Une tête s'y écrit `L1~`.
 
 ### E130. Réparer le juge
 
