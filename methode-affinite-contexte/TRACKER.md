@@ -3026,6 +3026,19 @@ Essai conçu par Mathis sur `claude/cool-sagan-9xgnl6`, où il porte le numéro 
 - **Critère, écrit le 2026-12-27 à 23:48 UTC avant lecture** : celui d'E107 (perte hors objet avec P2 à 0,177 au plus, au plus +1,0 en moyenne aux cinq couples de tissus de `Shoe`, marbre et patine à -0,5 au plus), pour chaque graine.
 - **Budget** : 1 h 30 de carte partagée.
 - **Lecture, tête d1, 2026-12-28 à 00:58 UTC : critère manqué.** Perte 0,1776 avec P2 (0,1789 avec N, 0,1893 avec P1, la meilleure des quatre têtes avec chaque réseau), tissus à +1,4, mais marbre et patine à **+0,1**.
+- **Cartes 3D aux réglages calés** (`~/s/e108`, réseau P2, décalage 0, à 01:19 UTC) :
+
+  | Avis ajouté à P2 | `moka_pot` | `minotaur` | `buddha` | `Shoe` | `Moulage` |
+  |---|---|---|---|---|---|
+  | aucun | 0,970 | 0,143 | 0,982 | 0,665 | 0,372 |
+  | tête 1 | 0,969 | 0,952 | 0,982 | 0,663 | 0,480 |
+  | f1 | 0,981 | **0,947** | 0,982 | 0,767 | 0,571 |
+  | f2 | 0,957 | **0,951** | 0,983 | 0,729 | 0,569 |
+  | d1 | 0,982 | 0,156 | 0,983 | 0,698 | 0,573 |
+  | f1, f2 et d1 | 0,980 | 0,936 | 0,983 | **0,796** | 0,573 |
+
+- **Ce qui est acquis** : la recette f remplit la règle 4 d'E102 avec ses deux graines. Chacune fait 0,95 sur `minotaur`, avec marbre et patine à -1,1 et -0,5, sans rien perdre d'important sur `moka_pot` et `buddha`, et le réseau sans tête reste à 0,14. L'objectif 2 de la mission (0,40) est donc atteint par deux graines. `Shoe` monte de 0,67 à 0,73 et 0,77.
+- **Vu en grand** (`Shoe`, quatre poses) : similicuir, semelle, lacets, maille et papier sont séparés et gardent la même étiquette d'une vue à l'autre. Restent les bandes pailletées, réunies à la maille ou à la doublure.
 - **Suite** : f corrige les tissus, d gagne presque partout ailleurs, aucune ne tient seule les trois conditions. Recette **g** : 40 % DMS, 40 % DuMaS, 20 % scènes en tissus mesurés, `--pres 6`, cinq passes au lieu de trois (la perte de validation descendait encore), deux graines.
 - **Règle, écrite le 2026-12-28 à 01:00 UTC avant lecture** : une recette se juge par la **moyenne de ses deux graines**, à poids égaux, jamais par sa meilleure graine. g est retenue si, avec P2, cette moyenne descend la perte hors objet à 0,177 au plus, garde marbre et patine à -0,5 au plus et les cinq couples de tissus à +1,0 au plus. Si elle échoue, la chaîne prend la moyenne de f1, f2 et d1.
 
