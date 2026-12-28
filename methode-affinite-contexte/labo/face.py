@@ -185,7 +185,7 @@ def principal(a):
         tmp = a.faces / f"{n}.tmp"
         with open(tmp, "wb") as f:
             np.savez(f, **z)
-        tmp.rename(a.faces / f"{n}.npz")
+        tmp.replace(a.faces / f"{n}.npz")
 
     with ThreadPoolExecutor(a.fils) as ex:
         for i, _ in enumerate(ex.map(un, faire.items()), 1):
