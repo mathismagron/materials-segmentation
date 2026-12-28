@@ -3127,6 +3127,17 @@ Critique d'un Opus reçue le 2026-12-28 à 03:30 UTC, vérifiée dans le code et
 - **Une matière sur des pièces séparées** (risque signalé par la critique, mesuré à 04:52 UTC sur dix-sept objets, M1 et les cinq têtes) : la log-cote entre deux points d'une même matière vaut +3,6 dans une pièce et **+1,0 entre deux pièces qui ne se touchent pas**. Elle passe sous zéro pour 24 % des matières. Réseau (+2,6 et +0,9) et têtes (+3,5 et +1,6) ont le même défaut.
   Le zéro était réglé sur un mélange de paires faciles et difficiles, alors que la partition ne se joue qu'entre pièces.
 - **Règle du niveau de décision, écrite à 04:54 UTC avant lecture** : cartes 3D aux décalages 0, 0,25, 0,5, 0,75 et 1 pour t13, M1 et P2 avec les cinq têtes, sur les dix-sept objets. Le décalage gardé a la meilleure moyenne d'ARI des seize objets sans `minotaur`, les trois réseaux réunis. À moins de 0,005, le plus proche de 0. Il vaut ensuite pour G1 et pour la chaîne finale, quelle qu'elle soit. Il remplace le décalage 0 du protocole. `minotaur` se lit ensuite : si la carte y tombe sous 0,40 pour deux réseaux sur trois, on garde 0.
+- **Lecture, 05:08 UTC** (`~/s/niveaux.log`), moyenne des seize objets sans `minotaur` :
+
+  | Décalage | 0 | 0,25 | 0,5 | 0,75 | 1 |
+  |---|---|---|---|---|---|
+  | t13 | 0,794 | 0,867 | 0,830 | 0,811 | 0,811 |
+  | M1 | 0,813 | 0,819 | 0,865 | 0,855 | 0,856 |
+  | P2 | 0,887 | 0,888 | 0,882 | 0,882 | 0,882 |
+  | moyenne | 0,831 | **0,858** | 0,859 | 0,849 | 0,850 |
+  | `minotaur`, lu ensuite (t13, M1, P2) | 0,89, 0,92, 0,94 | 0,89, 0,84, 0,94 | 0,83, 0,84, 0,94 | 0,83, 0,84, **0,13** | 0,83, 0,84, **0,13** |
+
+  La règle garde **0,25**. Le gain vient surtout d'objets tout ou rien (`d02_theiere`), et la courbe est plate entre 0,25 et 0,5 : le niveau est moins critique qu'avant les têtes.
 
 ## Pièges relevés
 
