@@ -388,8 +388,9 @@ def choisir_images(photo, lesquelles):
         f = base
     elif lesquelles == "tout":
         f = base + lampes
-    elif lesquelles.startswith("base+"):  # `base+4` : la base et les quatre premières lampes, autant d'images qu'à l'apprentissage
-        f = base + lampes[: int(lesquelles[5:])]
+    elif lesquelles.startswith("base+"):  # `base+4` : la base et les quatre premières lampes, autant d'images qu'à l'apprentissage. `base+4@2` : à partir de la troisième
+        n, _, d = lesquelles[5:].partition("@")
+        f = base + lampes[int(d or 0):][: int(n)]
     else:
         a, _, b = lesquelles.partition("-")
         f = lampes[int(a):int(b or a) + 1]
@@ -415,15 +416,18 @@ def decrire(a, anciennes=False):
             continue
         with np.load(f) as z:
             masque, forme, cellules = z["masque"], z["forme"], z["cellules"].astype(np.int64)
-        vues, base = choisir_images(f, a.lampes)
-        if a.nues:
-            assert bool(base[0]) and len(vues) > 1, "il faut la base et au moins une lampe"
-            vues, base = effacer(vues, masque), torch.zeros(len(vues) - 1, dtype=torch.bool)
-        if anciennes:  # la moyenne des log-cotes de K lampes est la log-cote du vecteur mis bout à bout, divisé par racine de K
-            faire = lambda c: torch.cat(list(tete([x for x in c])), -1) / math.sqrt(len(vues))
-        else:
-            faire = lambda c: lire_tete(tete, c, base.to(a.dev))
-        v = lire_vue(modele, vues, masque, forme, cellules, a.cote, faire, a.dev, a.decalages)
+        total, choix = 0.0, a.lampes.split(",")  # plusieurs choix de lampes : leurs descriptions se moyennent
+        for lampes in choix:
+            vues, base = choisir_images(f, lampes)
+            if a.nues:
+                assert bool(base[0]) and len(vues) > 1, "il faut la base et au moins une lampe"
+                vues, base = effacer(vues, masque), torch.zeros(len(vues) - 1, dtype=torch.bool)
+            if anciennes:  # la moyenne des log-cotes de K lampes est la log-cote du vecteur mis bout à bout, divisé par racine de K
+                faire = lambda c: torch.cat(list(tete([x for x in c])), -1) / math.sqrt(len(vues))
+            else:
+                faire = lambda c: lire_tete(tete, c, base.to(a.dev))
+            total = total + lire_vue(modele, vues, masque, forme, cellules, a.cote, faire, a.dev, a.decalages)
+        v = total / len(choix)
         v, biais = separer(v, tete.biais.item(), not anciennes and len(tete.contexte) > 0)
         np.savez(a.sortie / f.name, tete=v.half().cpu().numpy(), biais=np.float32(biais))
     print("décrit", len(fichiers), "vues dans", a.sortie, flush=True)
