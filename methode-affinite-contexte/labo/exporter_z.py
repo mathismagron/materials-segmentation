@@ -27,7 +27,7 @@ if __name__ == "__main__":
     p.add_argument("sortie", type=Path)
     p.add_argument("--poids", required=True)
     p.add_argument("--essais", type=int, default=6)
-    p.add_argument("--sauf", default="sneakers")
+    p.add_argument("--sauf", default="straw_hat")
     a = p.parse_args()
     a.sortie.mkdir(parents=True, exist_ok=True)
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")

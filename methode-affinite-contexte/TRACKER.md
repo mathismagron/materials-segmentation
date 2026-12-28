@@ -3222,7 +3222,20 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
     **Condition ajoutée à l'objectif, écrite avant toute lecture de la zone de contrôle : la carte doit aussi dépasser le 95e centile de t13 coupée au hasard en autant de groupes, et séparer plus de couples de matières que t13.**
   - **La somme des avis efface de bonnes décisions.** Croiser la carte de t13 et celle de la chaîne donne 0,476 sur la zone de réglage, contre 0,342 et 0,318. t13 met à part les lacets et la maille, la chaîne met à part la semelle. D'où E116.
   - **Mon erreur** : la pose 1, regardée en grand pour former l'hypothèse d'E112, montre 84 % de zone de contrôle et 13 % de zone de réglage. Aucune note ni étiquette de ce côté n'a été lue, mais les photos l'ont été. La pose 43 (90 % de zone de réglage) la remplace désormais.
-- **Potentiel, à mesurer** (`labo.reel.potentiel`) : un classifieur jetable apprend les matières sur des morceaux de la zone de réglage et se lit sur d'autres morceaux de la même zone, pour chaque entrée possible. Témoin : la même sonde entre deux morceaux d'une seule matière (`labo.reel.sonde`).
+- **Potentiel, lu le 2026-12-28 à 19:12 UTC** (`labo.reel.potentiel`, zone de réglage seule, 47 000 points, 40 morceaux de surface). Un classifieur linéaire jetable apprend les matières sur trois quarts des morceaux et se lit sur le reste, en laissant 4 mm d'écart. Le témoin est la même sonde entre deux moitiés d'une seule matière.
+
+  | Entrée | ARI des matières reconnues | aire, couples clairs | témoin, une seule matière |
+  |---|---|---|---|
+  | couleur seule | 0,54 | 0,942 | 0,68 |
+  | nos mesures physiques, sans couleur ni forme | 0,77 | 0,994 | 0,70 |
+  | vecteur de t13 | 0,84 | 0,996 | 0,80 |
+  | vecteur de M1 | 0,85 | 0,990 | 0,79 |
+  | tête g1 sur DINOv3, image de base | 0,89 | 0,994 | 0,88 |
+  | **tête g1 sur DINOv3, sous six lampes** | **0,96** | 1,000 | 0,89 |
+
+- **Conclusion : l'information est là, largement.** Même nos mesures seules, sans modèle pré-entraîné, reconnaissent les matières à 0,77. Le témoin reste nettement sous les couples, donc ce n'est pas seulement l'endroit que la sonde reconnaît. Sous les lampes, les matières se séparent mieux (0,96 contre 0,89), sans que le témoin monte.
+  Ce qui manque n'est donc ni une mesure ni une résolution : c'est de savoir, sans étiquette, **quelles différences comptent et à partir de quelle taille**. Réserve : le classifieur connaît les 14 matières, la méthode non.
+- **Même constat dans la chaîne d'E109** : sur la zone de réglage, l'accord interne des 14 matières va de +3,2 à +4,7, et tous les couples différents sont en dessous (doublure et semelle intérieure +3,1, coque et mousse +2,3, talon et tige +1,6). Un seuil propre à cet objet les séparerait presque tous. Le seuil commun, réglé sur seize autres objets, les réunit.
 
 ### E112. Lire l'avis visuel sous une seule lampe
 
@@ -3230,6 +3243,9 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Essai** : `labo.lampes reel`, puis `labo.tete_lampes anciennes`. Témoin : les mêmes têtes sur l'image de base du même code.
 - **Critère, écrit le 2026-12-28 à 10:30 UTC avant lecture** : perte hors objet (`labo.reel.empiler`, `sneakers` hors du réglage) plus basse d'au moins 3 % avec t13 et M1, et aire moyenne des dix couples de tissus clairs, de mousse et de coque de la zone de réglage plus haute d'au moins 0,03. Sinon l'image de base n'est pas ce qui bloque.
 - **Budget** : 40 min de carte.
+- **Correction avant lecture** : les lampes les plus éloignées laissaient souvent la moitié de l'objet dans le noir. On ne garde que celles qui éclairent au moins 55 % de la surface la mieux éclairée. L'essai se limite à une tête (g1), les six photos par vue coûtant cher à lire.
+- **Lecture, 2026-12-28 à 18:57 UTC : seuil manqué, sens bon.** Tête g1 avec t13 et M1, image de base puis six lampes : perte hors objet 0,2129 puis **0,2091** (1,8 % de mieux, pour 3 % demandés), aire des couples clairs 0,912 puis 0,917 (0,03 demandé), perte sur `sneakers` 0,350 puis 0,339. Marbre et patine passe de -0,4 à -0,2.
+  Une tête qui n'a jamais vu plusieurs lampes en tire donc peu avec un seuil commun, alors que le classifieur jetable y gagne nettement (E111). C'est à apprendre (E114).
 
 ### E113. Vingt fois plus de vrais tissus
 
