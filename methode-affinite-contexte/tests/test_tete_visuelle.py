@@ -258,3 +258,19 @@ def test_tissus_proches_seulement():
     assert w[0, 1] and not w[0, 2] and not w[1, 2]  # tissu
     assert w[3, 4] and w[0, 3] and w[2, 4]  # bois éloigné, et deux classes
     assert torch.equal(tv.paires_voulues(e, c), tv.paires_voulues(e, c, lieu, 99))
+
+
+def test_paires_entre_pieces():
+    """E110 : deux morceaux de bois séparés comptent pour la moitié des paires « même », même s'ils sont rares."""
+    lieu = torch.tensor([[y, x] for y in range(6) for x in range(6)] + [[20, 20], [20, 21]])
+    e = torch.tensor([1] * 36 + [1, 1])
+    q = tv.pieces(e, lieu)
+    assert len(set(q[:36])) == 1 and q[36] == q[37] != q[0]
+    e2 = torch.cat([e, torch.full((10,), 2)])
+    lieu2 = torch.cat([lieu, torch.tensor([[30, x] for x in range(10)])])
+    c = torch.where(e2 == 1, 1001, 1002)
+    z = torch.zeros(48, 4)
+    z[36:38, 0] = 3.0  # la seconde pièce de la même matière est placée trop loin
+    z[38:, 1] = 3.0
+    b = torch.tensor(4.0)
+    assert float(tv.perte_image(z, e2, c, b, lieu2, 0, 0.5)) > 1.5 * float(tv.perte_image(z, e2, c, b, lieu2))

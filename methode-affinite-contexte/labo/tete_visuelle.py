@@ -371,8 +371,31 @@ def paires_voulues(e, c, lieu=None, pres=0):
     return w.fill_diagonal_(False)
 
 
-def perte_image(z, e, c, biais, lieu=None, pres=0):
-    return _entropie(log_cotes(z, z, biais), e, paires_voulues(e, c, lieu, pres).float())
+def pieces(e, lieu):
+    """Numéro de pièce de chaque jeton : une composante connexe (à un jeton près) des jetons d'un même morceau."""
+    e, lieu = e.cpu().numpy(), lieu.cpu().numpy()
+    grille = np.zeros(lieu.max(0) + 2, np.int64)
+    grille[lieu[:, 0], lieu[:, 1]] = e
+    sortie, n = np.zeros(len(e), np.int64), 0
+    for m in np.unique(e):
+        plein = ndimage.binary_dilation(grille == m, np.ones((3, 3)))  # les jetons sont tirés au hasard : on comble les trous d'un jeton
+        compo, k = ndimage.label(plein, np.ones((3, 3)))
+        ici = e == m
+        sortie[ici] = compo[lieu[ici, 0], lieu[ici, 1]] + n
+        n += k
+    return sortie
+
+
+def perte_image(z, e, c, biais, lieu=None, pres=0, entre_pieces=0.0):
+    """`entre_pieces` (E110) : part des paires « même matière » donnée à celles de deux pièces qui ne se touchent pas, quand l'image en a."""
+    w = paires_voulues(e, c, lieu, pres).float()
+    if entre_pieces:
+        q = torch.as_tensor(pieces(e, lieu), device=e.device)
+        meme, autre_piece = (e[:, None] == e[None]) & (w > 0), q[:, None] != q[None]
+        dedans, entre = (meme & ~autre_piece).sum(), (meme & autre_piece).sum()
+        if dedans and entre:
+            w = torch.where(meme & autre_piece, w * (entre_pieces / (1 - entre_pieces) * dedans / entre).clamp(1, 20), w)
+    return _entropie(log_cotes(z, z, biais), e, w)
 
 
 @torch.no_grad()
@@ -405,7 +428,7 @@ def valider(tete, lot, dev):
     return {nom: float(np.mean(v)) if v else None for nom, v in (("perte", pertes), ("exactitude", exactes), ("aire", aires))}
 
 
-def entrainer(dossier, sortie, modele, nom_modele, passes=3, lot=8, cote=768, graine=1, dev="cuda", ouvriers=14, taux=1e-3, tous_les=100, plus=(), part=(), pres=0, n_validation=400):
+def entrainer(dossier, sortie, modele, nom_modele, passes=3, lot=8, cote=768, graine=1, dev="cuda", ouvriers=14, taux=1e-3, tous_les=100, plus=(), part=(), pres=0, n_validation=400, entre_pieces=0.0):
     torch.manual_seed(graine)
     liste = json.loads((dossier / "liste.json").read_text())
     cote = cote // modele.pas * modele.pas
@@ -455,7 +478,7 @@ def entrainer(dossier, sortie, modele, nom_modele, passes=3, lot=8, cote=768, gr
             ei, ci = e[i, :n].to(dev), c[i, :n].to(dev)
             lieu = torch.stack([ou[i, :n] // (cote // modele.pas), ou[i, :n] % (cote // modele.pas)], 1).to(dev)  # les `n` premiers sont les jetons tirés
             if paires_voulues(ei, ci, lieu, pres).any():
-                pertes.append(perte_image(tete(couches), ei, ci, tete.biais, lieu, pres))
+                pertes.append(perte_image(tete(couches), ei, ci, tete.biais, lieu, pres, entre_pieces))
         if pertes:
             perte = torch.stack(pertes).mean()
             opt.zero_grad()
@@ -471,7 +494,7 @@ def entrainer(dossier, sortie, modele, nom_modele, passes=3, lot=8, cote=768, gr
             journal.append(ligne)
             print(json.dumps(ligne), flush=True)
             sortie.with_suffix(".json").write_text(json.dumps(journal, indent=1))
-            torch.save({"tete": tete.state_dict(), "dims": tete.dims, "modele": nom_modele, "cote": cote, "graine": graine, "plus": [str(x) for x in plus], "part": list(part), "pres": pres,
+            torch.save({"tete": tete.state_dict(), "dims": tete.dims, "modele": nom_modele, "cote": cote, "graine": graine, "plus": [str(x) for x in plus], "part": list(part), "pres": pres, "entre_pieces": entre_pieces,
                         "etape": etape}, sortie)
     return journal
 
@@ -481,7 +504,7 @@ def charger_modele(nom, dev):
 
 
 def apprendre(a):
-    entrainer(a.dossier, a.sortie, charger_modele(a.modele, a.dev), a.modele, a.passes, a.lot, a.cote, a.graine, a.dev, a.ouvriers, plus=a.plus, part=a.part, pres=a.pres, tous_les=a.tous_les, n_validation=a.n_validation)
+    entrainer(a.dossier, a.sortie, charger_modele(a.modele, a.dev), a.modele, a.passes, a.lot, a.cote, a.graine, a.dev, a.ouvriers, plus=a.plus, part=a.part, pres=a.pres, tous_les=a.tous_les, n_validation=a.n_validation, entre_pieces=a.entre_pieces)
 
 
 class Enveloppe:
@@ -540,6 +563,7 @@ def principal(argv=None):
     b.add_argument("--part", type=float, nargs="*", default=[])
     b.add_argument("--tous_les", type=int, default=100, help="pas entre deux validations")
     b.add_argument("--n_validation", type=int, default=400)
+    b.add_argument("--entre_pieces", type=float, default=0.0)
     b.add_argument("--pres", type=int, default=0, help="E107 : distance, en jetons, au-delà de laquelle deux points d'un même morceau de tissu ne disent plus rien")
     b.add_argument("--dev", default="cuda")
     b.set_defaults(faire=apprendre)

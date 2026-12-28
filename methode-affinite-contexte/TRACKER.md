@@ -3159,6 +3159,26 @@ Critique d'un Opus reçue le 2026-12-28 à 03:30 UTC, vérifiée dans le code et
 - **Inscrit avant la preuve, à 07:03 UTC.** Empreintes SHA-256 (début) : t13 `4fc825fab599`, M1 `b80bf9503730`, P2 `14729e2d79d2`, têtes f1 `f505d43df5b1`, f2 `e2ba862e5d37`, d1 `c94af3a138fa`, g1 `468c00dccb17`, g2 `e01835a537ab`, réglages `9fe117bffaef`. Répétition complète sur `moka_pot` par le même script : 0,974 pour la chaîne, 0,910 sans les têtes, 0,980 pour P2 et les têtes, 0,896 pour t13 seul.
   Commande : `OBJET=sneakers bash final.sh propres_1.json "t13 M1 P2" "t13+M1+toutes" "t13+M1" "P2+toutes"`.
 
+- **Preuve finale sur `sneakers`, lue une seule fois, 2026-12-28 à 07:15 UTC** (commit `79c7429`), carte 3D :
+
+  | | principale | talon et pointe | tissus réunis | plastiques réunis | doublures et semelle | matières trouvées (13 vraies) |
+  |---|---|---|---|---|---|---|
+  | **chaîne principale** | **0,331** | 0,390 | **0,429** | 0,366 | 0,337 | 7,5 |
+  | sans les têtes (t13 et M1) | 0,296 | 0,354 | 0,396 | 0,323 | 0,303 | 6,3 |
+  | P2 et les têtes | 0,257 | 0,311 | 0,359 | 0,246 | 0,264 | 6,0 |
+  | t13 seul | 0,412 | 0,473 | 0,200 | 0,425 | 0,420 | 6,2 |
+
+  **L'objectif de 0,45 est manqué, et t13 seul reste devant sur la note principale.** Avec les tissus réunis, l'ordre s'inverse nettement. Le F-score des frontières passe de 0,226 (t13) à 0,309. Aucune relecture ne sera faite.
+- **Diagnostic, après la note, qui ne règle rien** (vu en grand sur cinq poses, puis log-cotes par couple) : la chaîne sépare la semelle en caoutchouc, la mousse, la doublure et le film noir, que t13 réunit. Elle réunit encore les tissus blancs (tige et talon +1,6, tige et lacets +0,5, tige et maille ajourée +0,3) et les plastiques blancs lisses (coque et mousse +1,9, film et coque +1,6). Une dizaine de couples sur 91 est mal jugée, mais ce sont les plus étendus. t13 gagne parce qu'il isole la zone des lacets (-1,7).
+  Les têtes portent une part de la faute : +1,5 entre tige et lacets, +2,7 entre coque et mousse. Sur du blanc lisse, l'image de base ne montre presque rien.
+
+### E110. Des paires « même matière » entre pièces séparées
+
+- **Question** : pourquoi une matière répartie sur plusieurs pièces perd-elle les deux tiers de sa log-cote (E109, mesuré avant la preuve) ? Cause vue dans le code : dans DMS, deux points ne sont « même matière » que s'ils sont dans le même morceau connexe. La tête apprend donc en partie que même matière veut dire même pièce.
+- **Essai** : recette g, plus `--entre_pieces 0.5` : quand une image a une matière sur plusieurs pièces (DuMaS, scènes simulées), ces paires pèsent autant que celles d'une même pièce. Deux graines, p1 et p2. Témoin : g1 et g2, mêmes graines, mêmes images.
+- **Critère, écrit le 2026-12-28 à 07:35 UTC avant lecture** : sur les dix-sept objets, la log-cote moyenne de la tête entre deux pièces d'une même matière monte d'au moins 0,5 (+1,55 pour les cinq têtes, à relire pour g seule), et la perte hors objet de la moyenne des deux graines baisse d'au moins 2 % face à g, en moyenne avec t13, M1 et P2. `sneakers` n'est pas relu : une chaîne nouvelle resterait à noter par le groupe.
+- **Budget** : 1 h de carte.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible
