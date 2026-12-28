@@ -3176,7 +3176,7 @@ Critique d'un Opus reçue le 2026-12-28 à 03:30 UTC, vérifiée dans le code et
 
 - **Question** : pourquoi une matière répartie sur plusieurs pièces perd-elle les deux tiers de sa log-cote (E109, mesuré avant la preuve) ? Cause vue dans le code : dans DMS, deux points ne sont « même matière » que s'ils sont dans le même morceau connexe. La tête apprend donc en partie que même matière veut dire même pièce.
 - **Essai** : recette g, plus `--entre_pieces 0.5` : quand une image a une matière sur plusieurs pièces (DuMaS, scènes simulées), ces paires pèsent autant que celles d'une même pièce. Deux graines, p1 et p2. Témoin : g1 et g2, mêmes graines, mêmes images.
-- **Critère, écrit le 2026-12-28 à 07:35 UTC avant lecture** : sur les dix-sept objets, la log-cote moyenne de la tête entre deux pièces d'une même matière monte d'au moins 0,5 (+1,55 pour les cinq têtes, à relire pour g seule), et la perte hors objet de la moyenne des deux graines baisse d'au moins 2 % face à g, en moyenne avec t13, M1 et P2. `sneakers` n'est pas relu : une chaîne nouvelle resterait à noter par le groupe.
+- **Critère, écrit le 2026-12-28 à 07:20 UTC avant lecture** : sur les dix-sept objets, la log-cote moyenne de la tête entre deux pièces d'une même matière monte d'au moins 0,5 (+1,55 pour les cinq têtes, à relire pour g seule), et la perte hors objet de la moyenne des deux graines baisse d'au moins 2 % face à g, en moyenne avec t13, M1 et P2. `sneakers` n'est pas relu : une chaîne nouvelle resterait à noter par le groupe.
 - **Budget** : 1 h de carte.
 
 ## Pièges relevés
