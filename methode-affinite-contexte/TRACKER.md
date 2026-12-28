@@ -3284,6 +3284,9 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
   `sneakers` et `Shoe` montent ensemble (+0,20 et +0,13), `minotaur` et `plate` tiennent. `moka_pot` perd 0,06, plus que les 0,03 permis : L1 n'a jamais vu de métal.
 - **Vu en grand** (poses 43, 35 et 54) : la zone des lacets, le daim, la bande jaune, la semelle, le film noir et la doublure sortent chacun à part. Restent réunis la tige et le talon, puis la coque, la mousse et le film. Les limites sont encore grossières.
+- **L1 seule, sur les deux objets mesurés jamais appris** (log-cote, sans les réseaux) : sur `Shoe`, maille et paillettes -2,4, lacets et paillettes -3,0, paillettes et doublure -2,3 (+2 et plus avec toutes les têtes d'E102). Restent maille et doublure (+1,3), lacets et doublure (+0,7). Sur `Moulage`, cire et linge -2,6, linge et papier -2,3. Les mêmes matières sont entre +1,5 et +4,0.
+- **Finesse de lecture** : 1 024, 1 600 ou 2 200 pixels donnent presque la même chose (classifieur jetable 0,910, 0,933 et 0,930, cotes à 0,3 près). On garde 1 024.
+- **Conclusion** : L1 est très bonne sur les matières qu'elle a vues (tissus, mousses, plastiques, cuirs) et faible sur celles qu'elle n'a pas vues. Son poids dans la somme (0,4) est tiré vers le bas par les objets métalliques et émaillés.
 - **Suite** : E120 (recoloration), puis des scènes générales avec leurs métaux.
 
 ### E115. L'avis visuel lu par le réseau
