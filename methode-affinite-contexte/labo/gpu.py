@@ -174,7 +174,11 @@ def cas_de_s():
 
 def principal(a):
     from affinite_contexte.modele import I_TEINTE
+    from labo import yeux
     from labo.face import charger as charger_faces
+
+    if a.faces and yeux.est_yeux(a.faces):  # l'avis visuel entre par la même porte que le relief de face (E115)
+        charger_faces = yeux.charger
     from labo.pyramide import appuis, aux_appuis, garder, lectures, par_niveau
     from labo.version import rattacher
 

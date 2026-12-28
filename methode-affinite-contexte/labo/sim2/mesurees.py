@@ -23,6 +23,7 @@ import math
 import os
 import random
 import struct
+import zlib
 import urllib.request
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
@@ -317,6 +318,14 @@ def disponibles(table, controle):
         if x.get("controle", int(nom[-2:]) % 2 == 0) == bool(controle):
             d.setdefault(x["famille"], []).append(nom)
     return d
+
+
+def moitie(table, laquelle):
+    """« A » ou « B » : une moitié fixe des tissus AxF d'apprentissage, le reste de la base inchangé. Vide : tout. Deux réseaux qui s'enchaînent apprennent ainsi sur des tissus différents."""
+    if not laquelle:
+        return table
+    assert laquelle in ("A", "B"), laquelle
+    return {k: x for k, x in table.items() if x.get("controle") or not k.startswith("axf") or zlib.crc32(k.encode()) % 2 == "AB".index(laquelle)}
 
 
 def sans_jumeaux(alea, noms, n, table):

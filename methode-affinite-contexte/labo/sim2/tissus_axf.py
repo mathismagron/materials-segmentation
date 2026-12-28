@@ -29,7 +29,7 @@ import torch
 RACINE = "https://cg.cs.uni-bonn.de/btf/UBOFAB19/"
 LISTES = {"train": RACINE + "train/UBOFAB19_train_axf_svfresnel.txt", "val": RACINE + "val/UBOFAB19_val_axf_svfresnel.txt"}
 COTE_MAX = 768      # points gardés par côté : une fenêtre au centre
-SEUIL_PROCHE = 0.55  # distance entre signatures sous laquelle deux tissus sont tenus pour le même
+SEUIL_PROCHE = 0.38  # distance entre signatures sous laquelle deux tissus sont tenus pour le même. Choisi à l'œil : à 0,2 ce sont des doublons, à 0,35 on hésite
 CARTES = ("rho", "ks", "n", "a", "angle", "f0")
 
 

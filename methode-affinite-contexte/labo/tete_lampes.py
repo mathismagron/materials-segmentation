@@ -161,8 +161,8 @@ def apprendre(a):
 
 
 @torch.no_grad()
-def lire_vue(modele, vues, masque, forme, cellules, cote, appliquer, dev="cuda"):
-    """Moyenne sur 4 décalages d'un demi-jeton de ce que `appliquer` rend de [K, Nc, D] par couche. `vues` : K images [H, W, 3] uint8 du même cadre."""
+def lire_vue(modele, vues, masque, forme, cellules, cote, appliquer, dev="cuda", decalages=4):
+    """Moyenne sur 4 décalages d'un demi-jeton (ou les 2 en diagonale) de ce que `appliquer` rend de [K, Nc, D] par couche. `vues` : K images [H, W, 3] uint8 du même cadre."""
     _, w, q = (int(v) for v in forme)
     y, x = np.nonzero(masque)
     s = cote / max(np.ptp(y) + 1, np.ptp(x) + 1)
@@ -173,14 +173,14 @@ def lire_vue(modele, vues, masque, forme, cellules, cote, appliquer, dev="cuda")
     cx = torch.as_tensor((cellules % w + 0.5) * q * w2 / W, dtype=torch.float32, device=dev)
     p, total = modele.pas, 0.0
     th, tw = (-(-(n + p // 2) // p) * p for n in (h2, w2))
-    for dy in (0, p // 2):
-        for dx in (0, p // 2):
-            toile = torch.full((len(vues), 3, th, tw), round(255 * GRIS), dtype=torch.uint8)
-            toile[:, :, dy:dy + h2, dx:dx + w2] = grands
-            grille = torch.stack([2 * (cx + dx) / tw - 1, 2 * (cy + dy) / th - 1], 1)[None, None]
-            lues = [torch.stack([F.grid_sample(c[None].float(), grille, mode="bilinear", padding_mode="border", align_corners=False)[0, :, 0].T for c in carte]) for carte in descripteurs(modele, toile, dev, 6)]
-            total = total + appliquer(lues)
-    return total / 4
+    pas = {1: [(0, 0)], 2: [(0, 0), (p // 2, p // 2)], 4: [(0, 0), (0, p // 2), (p // 2, 0), (p // 2, p // 2)]}[decalages]
+    for dy, dx in pas:
+        toile = torch.full((len(vues), 3, th, tw), round(255 * GRIS), dtype=torch.uint8)
+        toile[:, :, dy:dy + h2, dx:dx + w2] = grands
+        grille = torch.stack([2 * (cx + dx) / tw - 1, 2 * (cy + dy) / th - 1], 1)[None, None]
+        lues = [torch.stack([F.grid_sample(c[None].float(), grille, mode="bilinear", padding_mode="border", align_corners=False)[0, :, 0].T for c in carte]) for carte in descripteurs(modele, toile, dev, 6)]
+        total = total + appliquer(lues)
+    return total / len(pas)
 
 
 def choisir_images(photo, lesquelles):

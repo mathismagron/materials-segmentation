@@ -27,6 +27,7 @@ from affinite_contexte.maillages import Banque
 from affinite_contexte.modele import I_NORMALE, I_POSITION, I_TEINTE, Rasters, rasteriser
 from labo.face import N_FACE, verifier
 from labo.face import charger as charger_faces
+from labo import yeux
 from labo.mesures2 import K as K_PLUS, RETENUES, depuis_fichier
 from labo.sim2.stockage import lire_lecture
 from labo.multi import COTE, Cadre, aveugler, decouper, depuis, geo_de, perte_cadres, perte_physique, reduire_cadre, tourner_cadre
@@ -185,7 +186,8 @@ class Traces:
         k = 1 if genre in ("seul", "tuiles") else min(len(fs), self.alea.randint(2, 4) if genre == "vues" else 2)
         choix = self.alea.sample(fs, k)
         if self.faces:
-            return genre, choix, self.ex.submit(charger_faces, choix, self.faces[choix[0].parent], self.alea_face.getrandbits(32))
+            f = self.faces[choix[0].parent]
+            return genre, choix, self.ex.submit(yeux.charger if yeux.est_yeux(f) else charger_faces, choix, f, self.alea_face.getrandbits(32))
         return genre, choix, self.ex.submit(lambda: [lire_lecture(f) for f in choix])
 
     def tirer(self, dev):
@@ -354,9 +356,11 @@ def entrainer(a):
     if a.faces:
         assert a.part_trace == 1, "le relief de face n'existe que pour les scènes tracées"
         assert len(a.faces) == len(a.traces), "un dossier de relief de face par dossier de scènes"
-        manque = [n for d, f in zip(a.traces, a.faces) for n in verifier(d, f)]
+        des_yeux = {yeux.est_yeux(f) for f in a.faces}
+        assert len(des_yeux) == 1, "relief de face et avis visuel ne se mêlent pas"
+        manque = [n for d, f in zip(a.traces, a.faces) for n in (yeux.verifier if True in des_yeux else verifier)(d, f)]
         assert not manque, f"{len(manque)} scènes sans relief de face (labo.face), dont {manque[:5]}"
-        extra["face"] = N_FACE
+        extra["face"] = yeux.N_YEUX if True in des_yeux else N_FACE
     if a.depart:
         reseau = depuis(a.depart, dev, globales=a.globales, teinte=a.teinte, physique=a.physique > 0, **extra)
     else:

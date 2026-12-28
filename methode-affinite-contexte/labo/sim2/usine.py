@@ -598,6 +598,7 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
     alea_f = random.Random(f"famille {graine}")
     nu, _, plus = loi.partition("+")
     base, *sans = nu.split("-")
+    plus, _, moitie = plus.partition("/")  # « v3+tissus/A » : une moitié des tissus mesurés seulement (E115)
     if plus:
         from labo.sim2 import mesurees as B
 
@@ -739,7 +740,7 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
     mats = [mats[k] for k in presents]
     if plus:
         table = B.fiches(res.racine / "btf")
-        mats, m.mat = B.substituer(graine, plus, mats, m.mat, table, res.controle, pas)
+        mats, m.mat = B.substituer(graine, plus, mats, m.mat, B.moitie(table, moitie), res.controle, pas)
     commune = B.couleur_commune(graine) if forcee else None
     if base != "v1":  # tiré à part, pour ne rien déplacer d'autre
         from labo.sim2 import etats as E

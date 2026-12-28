@@ -1,0 +1,122 @@
+"""E115 : l'avis visuel lu par le réseau lui-même, au lieu d'être additionné à la fin.
+
+    python -m labo.yeux decrire <lot de labo.sim2.produire --lampes> <yeux> --tete <tete.pt> [--images 4] [--cote 896] [--fils 8]
+        Une lecture simulée : les photos sous une lampe de `<lot>/lampes`, lues comme de vraies photos. Écrit `<yeux>/<n>_<ref>.npz` (`tete` [Nc, 32], `biais`), une ligne par cellule du raster.
+    Pour de vraies photos, `labo.tete_lampes decrire` écrit déjà le même format (`<cas>__0.npz`).
+
+Le réseau (`labo.multi`) reçoit ces 32 nombres par cellule à côté de ses mesures, par la même porte que le relief de face (E101) : elle part de zéro, donc un réseau déjà appris ne change pas au départ.
+`YEUX` dit où les trouver quand `--faces` nomme un dossier de ce module. À l'entraînement, une scène sur quatre se lit sans eux : le réseau doit savoir s'en passer.
+La tête qui décrit les scènes ne doit pas avoir appris sur ces mêmes tissus, sinon le réseau lui ferait trop confiance (`--parite` de `labo.tete_lampes`).
+"""
+
+import argparse
+import io
+import random
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import numpy as np
+import torch
+from PIL import Image
+
+from labo.sim2.stockage import lire_lecture
+
+N_YEUX = 35  # les 32 nombres de la tête, deux places vides (`multi.aveugler` les efface), puis 1 si l'avis est là
+P_SANS, ECHELLE = 0.25, 0.5
+
+
+def est_yeux(dossier):
+    return (Path(dossier) / "yeux.txt").exists()
+
+
+def charger(chemins, dossier, graine=None):
+    """Lectures d'une scène avec, dans `face`, l'avis visuel de chaque cellule. `graine` : à l'entraînement, une scène sur quatre sans avis."""
+    ds = [lire_lecture(f) for f in chemins]
+    sans = graine is not None and random.Random(graine).random() < P_SANS
+    for f, d in zip(chemins, ds):
+        n = len(d["P"])
+        g = Path(dossier) / f"{Path(f).stem}.npz"
+        x = torch.zeros(N_YEUX, n)
+        if not sans and g.exists():
+            with np.load(g) as z:
+                t = torch.from_numpy(z["tete"].astype(np.float32))
+            assert len(t) == n, f"{g} : {len(t)} cellules pour {n}"
+            x[:32], x[-1] = ECHELLE * t.T, 1.0
+        elif not sans and graine is None:
+            raise FileNotFoundError(f"{g} : avis visuel absent")
+        d["face"] = x
+    return ds
+
+
+def verifier(rasters, dossier):
+    """Lectures sans avis visuel."""
+    faits = {f.stem for f in Path(dossier).glob("*.npz")}
+    return [f.stem for f in sorted(Path(rasters).glob("*_*.pt")) if f.stem not in faits]
+
+
+def toile_de(lampes, d, images):
+    """Les photos d'une lecture simulée remises dans la grille du raster : K images [H q, W q, 3], le rôle de chacune, et le masque des pixels."""
+    mp = d["masque_px"].numpy() > 0
+    y, x = np.nonzero(mp)
+    s = (slice(y.min(), y.max() + 1), slice(x.min(), x.max() + 1))
+    vues, base = [], []
+    with np.load(lampes) as z:
+        noms = sorted((k for k in z.files if k[0] == "i" and k[1:].isdigit()), key=lambda k: int(k[1:]))[:images]
+        for k in noms:
+            im = np.asarray(Image.open(io.BytesIO(z[k].tobytes())).convert("RGB"))
+            assert im.shape[:2] == mp[s].shape, f"{lampes} : cadre {im.shape[:2]} pour {mp[s].shape}"
+            plein = np.full((*mp.shape, 3), 128, np.uint8)
+            plein[s] = im
+            vues.append(plein), base.append(k == "i0")
+    return vues, torch.tensor(base), mp
+
+
+def decrire(a):
+    from labo.tete_lampes import TeteLampes, lire_vue
+    from labo.tete_visuelle import charger_modele
+
+    etat = torch.load(a.tete, map_location="cpu", weights_only=True)
+    tete = TeteLampes(etat["dims"])
+    tete.load_state_dict(etat["tete"])
+    tete.eval().to(a.dev)
+    modele = charger_modele(etat["modele"], a.dev)
+    a.yeux.mkdir(parents=True, exist_ok=True)
+    (a.yeux / "yeux.txt").write_text(f"{a.tete} {a.images} images, {a.cote} pixels\n")
+    faire = [n for n in verifier(a.lot / "rasters", a.yeux) if (a.lot / "lampes" / f"{n}.npz").exists()]
+    t0 = time.time()
+
+    def preparer(n):
+        d = lire_lecture(a.lot / "rasters" / f"{n}.pt")
+        return n, d, toile_de(a.lot / "lampes" / f"{n}.npz", d, a.images)
+
+    def ecrire(n, v):
+        tmp = a.yeux / f"{n}.tmp"
+        with open(tmp, "wb") as f:
+            np.savez(f, tete=v, biais=np.float32(tete.biais.item()))
+        tmp.replace(a.yeux / f"{n}.npz")
+
+    with ThreadPoolExecutor(a.fils) as ex, ThreadPoolExecutor(2) as sortie:
+        for debut in range(0, len(faire), 64):
+            for i, (n, d, (vues, base, mp)) in enumerate(ex.map(preparer, faire[debut:debut + 64]), debut + 1):
+                h, w = d["masque"].shape
+                cel = np.flatnonzero(d["masque"].numpy().ravel() > 0)
+                v = lire_vue(modele, vues, mp, (h, w, d["q"]), cel, a.cote, lambda c: tete(c, base.to(a.dev)), a.dev, decalages=a.decalages)
+                sortie.submit(ecrire, n, v.half().cpu().numpy())
+                if i % 200 == 0 or i == len(faire):
+                    print(f"{i} sur {len(faire)} en {time.time() - t0:.0f} s", flush=True)
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    s = p.add_subparsers(dest="commande", required=True)
+    d = s.add_parser("decrire")
+    d.add_argument("lot", type=Path)
+    d.add_argument("yeux", type=Path)
+    d.add_argument("--tete", type=Path, required=True)
+    d.add_argument("--images", type=int, default=4, help="la base et les premières lampes, déjà éloignées les unes des autres")
+    d.add_argument("--cote", type=int, default=896)
+    d.add_argument("--decalages", type=int, default=2)
+    d.add_argument("--fils", type=int, default=8)
+    d.add_argument("--dev", default="cuda")
+    decrire(p.parse_args())

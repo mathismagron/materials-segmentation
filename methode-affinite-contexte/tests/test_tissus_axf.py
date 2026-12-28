@@ -65,3 +65,23 @@ def test_jamais_deux_jumeaux():
 def test_controle_selon_la_liste():
     table = {"axf0001": {"famille": "tissu", "controle": True}, "axf0002": {"famille": "tissu", "controle": False}, "fabric01": {"famille": "tissu"}}
     assert B.disponibles(table, False) == {"tissu": ["axf0002", "fabric01"]} and B.disponibles(table, True) == {"tissu": ["axf0001"]}
+
+
+def test_les_deux_moities_se_completent():
+    table = {f"axf{i:04d}": {"famille": "tissu", "controle": i > 90} for i in range(100)} | {"leather01": {"famille": "cuir"}}
+    a, b = B.moitie(table, "A"), B.moitie(table, "B")
+    assert set(a) | set(b) == set(table) == set(B.moitie(table, "")) and 30 < len(a) < 75
+    assert set(a) & set(b) == {"leather01", *(k for k, x in table.items() if x.get("controle"))}
+
+
+def test_cadre_sans_bord_et_plaque_aplanie():
+    c = cartes(cote=480)
+    h = np.random.default_rng(0)
+    c["n"][..., :2] += 0.1 * h.normal(size=(480, 480, 2)).astype(np.float32) + 0.1  # un grain, et une pente
+    c["a"] = c["a"] * np.exp(0.1 * h.normal(size=c["a"].shape)).astype(np.float32)
+    c["ks"] = c["ks"] + 0.1
+    c["ks"][:48] = 3.0  # un autre tissu, sur une bande
+    (a, b, l, r), hetero = A.cadrer(c)
+    assert a >= 48 and b == 480 and (l, r) == (0, 480) and hetero < A.HETEROGENE
+    n = A.aplanir(c["n"], 0.07).astype(np.float32)
+    assert abs(n[..., 0].mean()) < 0.01 < c["n"][..., 0].mean() and n[..., 0].std() > 0.07
