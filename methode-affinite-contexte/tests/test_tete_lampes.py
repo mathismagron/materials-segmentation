@@ -120,3 +120,22 @@ def test_affiner_les_derniers_blocs(tmp_path, monkeypatch):
     apres = modele.m.state_dict()
     change = {k for k in avant if not torch.allclose(avant[k].float(), apres[k].float(), atol=1e-3)}
     assert change and all(k.startswith(("layer.2", "layer.3", "norm")) for k in change)
+
+
+def test_teinter_change_la_couleur_pas_la_trame():
+    h = np.random.default_rng(0)
+    m = np.zeros((80, 120), np.uint8)
+    m[8:-8, 8:56], m[8:-8, 60:112] = 1, 1  # deux pièces d'une même matière
+    trame = (150 + 40 * ((np.arange(120) // 3) % 2)).astype(np.uint8)
+    base = np.where(m[..., None] > 0, np.broadcast_to(trame[None, :, None], (80, 120, 3)), 128).astype(np.uint8)
+    lampe = np.where(m[..., None] > 0, (base * 0.7).astype(np.uint8), 128)
+    vus, suivis = [], []
+    for g in range(16):
+        b, l = tl.teinter([base, lampe], m, np.random.default_rng(g))
+        assert (b[m == 0] == 128).all() and b.shape == base.shape
+        g1, g2 = (b[10:-10, s].reshape(-1, 3).mean(0) for s in (slice(10, 54), slice(62, 110)))
+        vus.append(np.abs(g1 / g1.sum() - g2 / g2.sum()).max())
+        x = b[20, 10:54].astype(float).mean(-1)
+        suivis.append(np.corrcoef(x, trame[10:54])[0, 1])
+    assert np.median(suivis) > 0.95  # la trame reste, sauf là où un décor coupe la ligne mesurée
+    assert max(vus) > 0.1  # les deux pièces prennent parfois des teintes nettement différentes

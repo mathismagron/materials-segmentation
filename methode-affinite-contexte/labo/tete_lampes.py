@@ -20,9 +20,10 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 from PIL import Image
+from scipy import ndimage
 from torch import nn
 
-from labo.tete_visuelle import JETONS, VOISINES, Tete, charger_modele, echantillon, jetons, paires_voulues, perte_image, varier
+from labo.tete_visuelle import JETONS, VOISINES, Tete, charger_modele, echantillon, jetons, paires_voulues, perte_image, varier, zones
 from labo.visuel import GRIS, nom_objet, permettre
 
 
@@ -45,11 +46,50 @@ class TeteLampes(nn.Module):
 # ------------------------------------------------------------------------------------------------ les données
 
 
-class Melange(torch.utils.data.Dataset):
-    """`ordre` : (source, entrée, graine). Rend les toiles [K, 3, c, c], le rôle de chacune, les jetons tirés, leur morceau et leur classe."""
+LINEAIRE = np.where(np.arange(256) <= 0.04045 * 255, np.arange(256) / 255 / 12.92, ((np.arange(256) / 255 + 0.055) / 1.055) ** 2.4).astype(np.float32)
+LUMINANCE = np.array([0.25, 0.6, 0.15], np.float32)
 
-    def __init__(self, ordre, cote, pas, n, images):
-        self.ordre, self.cote, self.pas, self.n, self.images = ordre, cote, pas, n, images
+
+def teinter(vues, carte, rng):
+    """Recoloration forte (E120) : chaque pièce d'un objet reçoit une teinte et une clarté au hasard, sans lien avec sa matière. Une même matière prend ainsi plusieurs couleurs, et deux matières la même.
+
+    La trame et l'ombrage restent dans la luminance. Un reflet, plus clair que la couleur la plus claire de la pièce, garde un peu de son blanc. Une fois sur quatre, tout l'objet devient gris."""
+    pieces, n = np.zeros(carte.shape, np.int32), 0
+    for m in np.unique(carte[carte > 0]):
+        c, k = ndimage.label(carte == m)
+        pieces[c > 0], n = c[c > 0] + n, n + k
+    if rng.random() < 0.5:  # un décor : des zones de couleur qui coupent les pièces sans suivre leurs bords
+        decor = zones(*carte.shape, rng).astype(np.int32)
+        _, pieces = np.unique(np.where(pieces > 0, pieces * 16 + decor, 0), return_inverse=True)
+        pieces = pieces.reshape(carte.shape) + (0 if (carte == 0).any() else 1)
+        n = int(pieces.max())
+    # une palette courte : deux pièces de matières différentes partagent souvent leur teinte
+    palette = rng.dirichlet([1.2, 1.2, 1.2], int(rng.integers(1, 5))) * 3 * rng.uniform(0.15, 1.0, (1, 1)) if rng.random() < 0.75 else np.ones((1, 3))
+    palette = np.clip(palette * np.exp(rng.normal(0, 0.5, (len(palette), 1))), 0.03, 2.0)
+    lin = LINEAIRE[vues[0]] @ LUMINANCE
+    cible = np.zeros((n + 1, 3), np.float32)
+    moyennes = np.bincount(pieces.ravel(), lin.ravel(), n + 1) / np.maximum(np.bincount(pieces.ravel(), minlength=n + 1), 1)
+    for k in range(1, n + 1):
+        moyenne = float(moyennes[k])
+        c = palette[int(rng.integers(len(palette)))]
+        clarte = np.clip(np.exp(rng.normal(-0.9, 0.6)), 0.05, 0.85) if rng.random() < 0.6 else moyenne  # sinon la pièce garde sa clarté
+        cible[k] = np.minimum(c / (c @ LUMINANCE) * clarte / max(moyenne, 0.02), 12.0)
+    gain, sortie = cible[pieces], []
+    for v in vues:
+        l = (LINEAIRE[v] @ LUMINANCE)[..., None]
+        x = l * gain
+        reflet = np.clip((l - 1.6 * lin[..., None]) / np.maximum(l, 1e-3), 0, 1)  # la part de lumière que la base n'explique pas
+        x = np.clip((1 - reflet) * x + reflet * l * np.maximum(gain @ LUMINANCE, 0)[..., None] ** 0.5, 0, 1)
+        y = np.round(255 * np.where(x <= 0.0031308, 12.92 * x, 1.055 * np.maximum(x, 1e-9) ** (1 / 2.4) - 0.055)).astype(np.uint8)
+        sortie.append(np.where((pieces > 0)[..., None], y, v))
+    return sortie
+
+
+class Melange(torch.utils.data.Dataset):
+    """`ordre` : (source, entrée, graine). Rend les toiles [K, 3, c, c], le rôle de chacune, les jetons tirés, leur morceau et leur classe. `teintes` : part des scènes recoloriées fortement."""
+
+    def __init__(self, ordre, cote, pas, n, images, teintes=0.0):
+        self.ordre, self.cote, self.pas, self.n, self.images, self.teintes = ordre, cote, pas, n, images, teintes
 
     def __len__(self):
         return len(self.ordre)
@@ -66,6 +106,9 @@ class Melange(torch.utils.data.Dataset):
                     pris = [dispo[0], *pris][: self.images]
                 vues = [np.asarray(Image.open(io.BytesIO(z[p].tobytes())).convert("RGB")) for p in pris]
                 carte, base = z["m"].astype(np.uint16), [p == dispo[0] for p in pris]
+                if rng.random() < self.teintes:  # la base sert de repère de clarté, même quand elle n'est pas lue
+                    ref = np.asarray(Image.open(io.BytesIO(z[dispo[0]].tobytes())).convert("RGB"))
+                    vues = teinter([ref, *vues], carte, rng)[1:]
             classes, objet = [0, *(1000 + j for j in range(1, int(carte.max()) + 1))], True
         else:
             d = Path(x["dossier"])
@@ -138,7 +181,7 @@ def apprendre(a):
     cote = a.cote // modele.pas * modele.pas
     ordre, *tailles = ordre_de(a, rng)
     print("lectures simulées, photos DMS, DuMaS :", *tailles, flush=True)
-    charger = torch.utils.data.DataLoader(Melange(ordre, cote, modele.pas, JETONS, a.images), batch_size=a.lot, num_workers=a.ouvriers, collate_fn=list, prefetch_factor=4 if a.ouvriers else None)
+    charger = torch.utils.data.DataLoader(Melange(ordre, cote, modele.pas, JETONS, a.images, a.teintes), batch_size=a.lot, num_workers=a.ouvriers, collate_fn=list, prefetch_factor=4 if a.ouvriers else None)
     tete = opt = None
     corps = degeler(modele, a.affiner) if a.affiner else {}
     chauffe, cumul, journal, t0 = max(1, min(200, a.pas // 10)), {}, [], time.time()
@@ -266,6 +309,7 @@ def principal(argv=None):
     b.add_argument("--modele", default="dinov3")
     b.add_argument("--graine", type=int, default=1)
     b.add_argument("--taux", type=float, default=1e-3)
+    b.add_argument("--teintes", type=float, default=0.0, help="part des scènes à plusieurs lampes dont chaque pièce est recoloriée fortement (`teinter`)")
     b.add_argument("--affiner", type=int, default=0, help="nombre de blocs du modèle visuel qui apprennent aussi, depuis le dernier. 0 : gelé")
     b.add_argument("--taux_corps", type=float, default=2e-5)
     b.add_argument("--pres", type=int, default=6)

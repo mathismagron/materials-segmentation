@@ -3293,6 +3293,15 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Exclus de l'apprentissage** : trois statuettes, un chapeau, une tasse en peluche. Restent quatorze objets, surtout mats et d'une seule matière.
 - **Suite** : reconstruction par nos normales puis RNb-NeuS2, un objet d'abord, contrôlé sur les silhouettes.
 
+### E120. Une recoloration forte pendant l'apprentissage de l'avis visuel
+
+- **Constat, mesuré le 2026-12-28 à 19:20 UTC** (couples de régions de dix-huit objets, chaîne d'E109). Les deux erreurs ont la même origine, la couleur :
+  - séparées à tort, presque toujours une même matière en deux couleurs : le cuir de `d04_sac` (-1,5), la céramique de `plate` (-1,4), l'émail de `d02_theiere` (-0,2), le plastique de `d10_manette` (-0,4), la peau imprimée de `d08_tambour` (-0,8)
+  - réunies à tort, des matières différentes de même couleur : les blancs de `sneakers`, la cire et le linge de `Moulage` (+0,8 à +1,4)
+- **Conséquence** : aucun seuil ne corrige les deux à la fois. C'est pourquoi E116 et E118 échouent.
+- **Essai** (`--teintes`, `labo.tete_lampes.teinter`) : pendant l'apprentissage, chaque pièce d'une scène reçoit une teinte et une clarté au hasard, sans lien avec sa matière, et une fois sur deux un décor coupe les pièces. La trame et l'ombrage restent. Deux matières partagent souvent leur teinte. Vu en grand avant de lancer. Aucun objet annoté n'est imité.
+- **Critère, écrit le 2026-12-28 à 19:28 UTC avant tout entraînement**, face à la même tête sans recoloration (L1), même durée, mêmes données : perte hors objet plus basse d'au moins 3 % avec t13 et M1, `plate` moins découpée, et aire des couples clairs de `sneakers` pas plus basse de plus de 0,01.
+
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
 - **Modèle de sélection de matière de DuMaS** (poids publics, recherche seulement, `labo.dumas_selection`, recalcul conforme au code des auteurs à 1e-7 près en moyenne) : cliquer sur la tige ou sur un lacet prend presque tout le blanc de la chaussure, tissus et plastiques ensemble. Il lit une image sans reflet, comme nos têtes. Gardé comme avis d'appoint, à essayer sous une lampe si le temps le permet.
