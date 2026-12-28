@@ -27,52 +27,60 @@ def refs_de(objet):
 
 
 def un_objet(tache):
-    from labo.surface import BORNE, PURE, ecrire, vue
+    """Tous les essais et tous les niveaux d'un objet : ses vues ne se lisent et ne se réunissent qu'une fois."""
+    from affinite_contexte.partition import appuis_min
+    from labo.pyramide import deux_matrices
+    from labo.surface import BORNE, PURE, ecrire, nappe, vue
 
     torch.set_num_threads(3)
-    objet, essai, r, tetes, sortie, pure, lectures, refs, note, decalages, tau = tache
-    dossiers = {x: sortie / (f"{essai}@{x:g}" if x else essai).replace("|", "_") / objet for x in decalages}
+    objet, essais, tetes, sortie, pure, lectures, refs, note, decalages, tau = tache
+    dossier_de = lambda e, x: sortie / (f"{e}@{x:g}" if x else e).replace("|", "_") / objet
     lue = lambda d: tuple(float(x) for x in (d / "note.txt").read_text().split())
-    if all((d / "note.txt").exists() for d in dossiers.values()):
-        return [(essai, x, objet, *lue(d)) for x, d in dossiers.items()]
-    noms = r.get("membres") or essai.split("+")
-    assert noms[0] not in tetes, "le premier membre doit être un réseau"
-    dossier = lambda n: lectures / n if lectures else lecture_de(objet, n)
-    lecture = dossier(noms[0])
-    cas = sorted(f.stem for f in (lecture / "lectures").glob(f"{objet}_*_v8.pt"))
-    V = []
+    a_faire = {e: [x for x in decalages if not (dossier_de(e, x) / "note.txt").exists()] for e in essais}
+    lecture = lambda n: lectures / n if lectures else lecture_de(objet, n)
+    membres = {e: r.get("membres") or e.split("+") for e, r in essais.items()}
+    essais_ = {e: r for e, r in essais.items() if a_faire[e]}
+    V, cas = [], []
+    if essais_:
+        premier = next(iter(membres.values()))[0]
+        assert all(m[0] not in tetes for m in membres.values()), "le premier membre doit être un réseau"
+        cas = sorted(f.stem for f in (lecture(premier) / "lectures").glob(f"{objet}_*_v8.pt"))
     for c in cas:
-        v = vue(lecture, refs or refs_de(objet), c)
-        avis = []
-        for n in noms:
+        v, avis = vue(lecture(premier), refs or refs_de(objet), c), {}
+        for n in dict.fromkeys(n for e in essais_ for n in membres[e]):
             if n in tetes:
-                avis.append(cote_tete(tetes[n], c, v["ia"]))
+                avis[n] = cote_tete(tetes[n], c, v["ia"])
             else:
-                x, ia = cote_reseau(objet, n, c, dossier(n))
+                x, ia = cote_reseau(objet, n, c, lecture(n))
                 assert np.array_equal(ia, v["ia"]), (n, c)
-                avis.append(x.float())
-        if "regle" in r:  # une règle de `labo.reel.regle` (E116) au lieu de la somme
-            p = [torch.tensor(t) for t in r["parametres"]]
-            s = torch.cat([appliquer(r["regle"], p, torch.stack([x[i:i + 500] for x in avis], -1).float()) for i in range(0, len(avis[0]), 500)])
-        else:
-            s = sum(r["poids"][n] * x for n, x in zip(noms, avis)) - r["zero"]
-        V.append({**v, "S": s.clamp(-BORNE, BORNE)})
+                avis[n] = x.float()
+        for e, r in essais_.items():
+            if "regle" in r:  # une règle de `labo.reel.regle` (E116) au lieu de la somme
+                p, X = [torch.tensor(t) for t in r["parametres"]], [avis[n] for n in membres[e]]
+                s = torch.cat([appliquer(r["regle"], p, torch.stack([x[i:i + 500] for x in X], -1).float()) for i in range(0, len(X[0]), 500)])
+            else:
+                s = sum(r["poids"][n] * avis[n] for n in membres[e]) - r["zero"]
+            v[f"S|{e}"] = s.clamp(-BORNE, BORNE)
+        V.append({k: x for k, x in v.items() if k != "S"})
+    if essais_:
+        P, N, pas, pool, s = nappe(V, [f"S|{e}" for e in essais_], tau=tau)
+        mini = appuis_min(len(pool), int(np.mean([v["n"] for v in V])))
     L = []
-    for x, d in dossiers.items():
-        if not (d / "note.txt").exists():
+    for e in essais:
+        if a_faire[e]:
+            r, gs = deux_matrices(s[f"S|{e}"], s[f"S|{e}"], mini, a_faire[e])
+        for x, g in zip(a_faire[e], gs if a_faire[e] else ()):
+            d = dossier_de(e, x)
             (d / "3d").mkdir(parents=True, exist_ok=True)
-            ecrire(V, cas, objet, d / "3d", x, PURE if pure is None else pure, tau)
+            ecrire(V, cas, objet, d / "3d", x, PURE if pure is None else pure, partage=(P, N, g[r], pas))
             if objet in ZONES and not note:
                 from labo.reel import zones
 
                 n = zones.noter(objet, d / "3d", ZONES[objet])["principale"]
                 (d / "note.txt").write_text(f"{n['ari'] if objet != 'plate' else 1 - n['detachee']} {n['groupes']}")
-            elif not note:  # notée à part, avec ses variantes, par `labo.reel.noter`
-                L.append((essai, x, objet, float("nan"), float("nan")))
-                continue
-            else:
+            elif note:  # sinon elle se note à part, avec ses variantes, par `labo.reel.noter`
                 (d / "note.txt").write_text("{} {}".format(*noter(objet, d)))
-        L.append((essai, x, objet, *lue(d)))
+        L += [(e, x, objet, *(lue(dossier_de(e, x)) if (dossier_de(e, x) / "note.txt").exists() else (float("nan"), float("nan")))) for x in decalages]
     return L
 
 
@@ -96,7 +104,7 @@ def principal():
     assert set(objets) <= {*OBJETS, *DEV2, "sneakers", "plate"} or a.preuve_finale and objets == ["straw_hat"], "straw_hat : une seule fois, avec --preuve_finale"
     R, tetes = json.loads(a.reglages.read_text(encoding="utf-8")), dict(x.split("=", 1) for x in a.tetes)
     decalages = [float(x) for x in a.decalages.split(",")]
-    taches = [(o, e, R[e], tetes, a.sortie, a.pure, a.lectures, a.refs, not a.sans_note and o not in SANS_NOTE, decalages, a.tau) for e in a.essais for o in objets]
+    taches = [(o, {e: R[e] for e in a.essais}, tetes, a.sortie, a.pure, a.lectures, a.refs, not a.sans_note and o not in SANS_NOTE, decalages, a.tau) for o in objets]
     with ProcessPoolExecutor(min(a.fils, len(taches))) as ex:
         T = {(e, x, o): (s, k) for L in ex.map(un_objet, taches) for e, x, o, s, k in L}
     (a.sortie / f"notes_{a.decalages}.json").write_text(json.dumps([[*c, *v] for c, v in T.items()], indent=1), encoding="utf-8")

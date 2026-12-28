@@ -3263,6 +3263,18 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   Vu en grand sur six montages : dans l'image de base, deux tissus blancs voisins ne se distinguent presque pas. Sous une lampe, chaque trame ressort. Les 100 tissus de contrôle des auteurs ne servent qu'au contrôle.
   Bras de l'essai, corrigés le 2026-12-28 à 18:45 UTC pour gagner du temps : L1 apprend déjà sur les deux, 1 589 lectures simulées et 4 000 montages (`sA1 rc1`), 5 000 pas. Le bras sans montage n'est pas lancé : on ne saura pas ce que les montages apportent seuls.
 
+- **Lecture de L1, une graine, 2026-12-28 à 20:01 UTC** (5 000 pas, une heure de carte partagée). Avec t13 et M1 :
+
+  | | cinq têtes d'E109 | une tête d'E109 (g1) | **L1** |
+  |---|---|---|---|
+  | perte hors objet | **0,204** | 0,213 | 0,214 |
+  | perte sur `sneakers`, zone de réglage | 0,361 | 0,350 | **0,291** |
+  | couples clairs de `sneakers`, puis même matière | +1,1 et +3,6 | +1,0 et +3,5 | **+0,3 et +3,2** |
+  | classifieur jetable d'E111 : ARI, témoin | | 0,889 et 0,88 | **0,910 et 0,79** |
+
+- **Conclusion** : une condition sur trois. L1 vaut une tête d'hier en moyenne, et moins que cinq. Mais elle fait ce pour quoi elle est faite : les matières blanches de `sneakers` s'écartent de 0,8 de plus, et le témoin baisse, donc elle reconnaît davantage la matière et moins l'endroit. Seule, elle est meilleure que les cinq têtes sur `d10_manette` (0,40 contre 0,72), `buddha`, `d04_sac` et `Moulage`, moins bonne sur la théière décorée, la cafetière et la montre. Ses scènes n'avaient ni décor ni métal.
+- **Suite** : E120 (recoloration), puis des scènes générales avec leurs métaux.
+
 ### E115. L'avis visuel lu par le réseau
 
 - **Question** : un réseau qui reçoit l'avis visuel à côté de ses mesures, et voit tout l'objet, sait-il mieux quand le croire qu'une somme à poids fixes ?
@@ -3309,6 +3321,19 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   Le 0,96 du classifieur jetable et le 0,34 de la chaîne ne se comparent pas directement : le bon plafond de la chaîne est celui de ses régions fines bien réunies, **0,78**. Et `Moulage` contredit en partie l'explication par la couleur : la cire et le linge n'ont pas la même teinte, et sont quand même réunis.
 - **Règle, écrite le 2026-12-28 à 19:33 UTC avant de lire les cartes officielles** : niveaux de -1 à 1, par pas de 0,25. On garde celui qui a la meilleure moyenne d'ARI sur les seize objets de réglage et la zone de réglage de `sneakers`, chacun comptant pareil, à condition que `moka_pot`, `minotaur` et `buddha` ne perdent pas plus de 0,03 face au niveau 0,25, et que `plate` ne soit pas détachée de plus de 0,02 en plus.
   `sneakers` entre donc dans ce choix : la zone de contrôle dira s'il tient sur d'autres points du même objet, pas sur un autre. À dire partout où le résultat sera cité.
+- **Lecture, 2026-12-28 à 20:03 UTC** (chaîne d'E109 : t13, M1 et cinq têtes, notation officielle), ARI, et pour `plate` la part de surface restée d'un seul tenant :
+
+  | Niveau | `moka_pot` | `minotaur` | `buddha` | `Shoe` | `Moulage` | `sneakers`, réglage | `plate` | moyenne des seize |
+  |---|---|---|---|---|---|---|---|---|
+  | -1 | 0,72 | 0,79 | 0,94 | 0,71 | 0,90 | 0,52 | 0,66 | 0,797 |
+  | -0,5 | 0,91 | 0,79 | 0,98 | 0,75 | 0,58 | **0,52** | 0,97 | 0,796 |
+  | -0,25 | 0,97 | 0,89 | 0,98 | 0,75 | 0,58 | 0,43 | 0,97 | 0,804 |
+  | 0 | 0,97 | 0,89 | 0,98 | 0,70 | 0,58 | 0,32 | 0,97 | 0,801 |
+  | 0,25 (E109) | 0,97 | 0,83 | 0,98 | 0,70 | 0,60 | 0,32 | 0,97 | 0,801 |
+  | 0,5 | 0,97 | 0,83 | 0,98 | 0,70 | 0,60 | 0,32 | 0,97 | **0,842** |
+
+- **Selon la règle, le niveau reste au-dessus de zéro** (0,5), à cause de `d02_theiere`, notée tout ou rien, que son décor coupe à tous les niveaux plus bas. Le gain sur `sneakers` est réel, mais à -0,5 `moka_pot` et `minotaur` perdent plus que permis.
+- **Suite** : ce sont les décors et les couleurs d'une même matière qui obligent à couper haut. Si l'avis visuel apprend à les ignorer (E120), le niveau pourra descendre.
 
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
