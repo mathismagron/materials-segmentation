@@ -3113,6 +3113,17 @@ Critique d'un Opus reçue le 2026-12-28 à 03:30 UTC, vérifiée dans le code et
 - **Preuve finale sur `sneakers`, écrite en même temps.** Une seule exécution de `final.sh`, répétée au préalable sur `moka_pot` (M1 et têtes 0,933, P2 et têtes 0,980, t13 seul au nouveau découpage 0,896). Note principale : la carte 3D de `labo.reel.noter`, variante donnée à côté. Témoins déclarés, qui ne peuvent pas remplacer la chaîne principale : t13 seul (décalage 0,5), les réseaux de la chaîne sans les têtes, P2 avec les têtes. Réglages : décalage 0, découpage `PURE` 0,9, 24 poses de `poses.json`, photos de base à 1 024 pixels.
   `sneakers` n'est pas un objet vierge : t13, N, N2, P1 et P2 y ont été notés les nuits passées, et ces notes ont servi à écarter le banc de tissus (E099). Aucun réglage de cette nuit ne l'a utilisé.
 
+- **Cartes 3D des chaînes propres, avant G1**, 2026-12-28 à 04:50 UTC (`~/s/propres_0`), avec les cinq têtes :
+
+  | | `moka_pot` | `minotaur` | `buddha` | `Shoe` | `Moulage` | `dev2` |
+  |---|---|---|---|---|---|---|
+  | t13 | 0,922 | 0,892 | 0,975 | 0,787 | 0,604 | 0,785 |
+  | M1 | 0,933 | 0,916 | 0,979 | 0,785 | 0,596 | 0,810 |
+  | t13 et M1 | **0,974** | 0,901 | 0,976 | 0,721 | 0,584 | 0,796 |
+  | P2 (témoin, pas propre) | 0,980 | 0,935 | 0,983 | 0,781 | 0,575 | 0,907 |
+
+  Toutes passent 0,89 sur `minotaur`. `d02_theiere`, tout ou rien, vaut 0 pour les réseaux propres et 1 pour P2, soit 0,083 d'écart sur `dev2` à lui seul.
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible
