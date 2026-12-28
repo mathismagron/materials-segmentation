@@ -2,7 +2,7 @@
 
     python -m labo.reel.pile <empiler.json> <sortie> --essais "P1+s1" ["P1+N+s1+s2" ...] --tetes s1=<dossier> s2=<dossier> [--objets moka_pot,dev2]
 
-Le premier réseau de l'essai donne les régions. S = somme(poids x log-cote) - zéro, ou la règle écrite par `labo.reel.regle`, partition au décalage 0, ou à chaque `--decalages` (dossier `<essai>@<décalage>`). `sneakers` se note sur sa seule zone de réglage, et `plate` par la part de surface restée d'un seul tenant (`labo.reel.zones`). `straw_hat` demande `--preuve_finale`, une seule fois, à la fin.
+Le premier réseau de l'essai donne les régions. `s1~` : la tête `s1`, descriptions moyennées sur les vues avant de comparer (`labo.reel.moyenner`, qui en donne les poids). S = somme(poids x log-cote) - zéro, ou la règle écrite par `labo.reel.regle`, partition au décalage 0, ou à chaque `--decalages` (dossier `<essai>@<décalage>`). `sneakers` se note sur sa seule zone de réglage, et `plate` par la part de surface restée d'un seul tenant (`labo.reel.zones`). `straw_hat` demande `--preuve_finale`, une seule fois, à la fin.
 """
 
 import argparse
@@ -31,6 +31,7 @@ def un_objet(tache):
     from affinite_contexte.partition import appuis_min
     from labo.bords import avis_cellules
     from labo.pyramide import deux_matrices
+    from labo.reel.moyenner import cote_moyenne, vecteurs
     from labo.surface import BORNE, PURE, ecrire, nappe, vue
 
     torch.set_num_threads(3)
@@ -41,7 +42,7 @@ def un_objet(tache):
     lecture = lambda n: lectures / n if lectures else lecture_de(objet, n)
     membres = {e: r.get("membres") or e.split("+") for e, r in essais.items()}
     essais_ = {e: r for e, r in essais.items() if a_faire[e]}
-    V, cas = [], []
+    V, cas, biais = [], [], {}
     if essais_:
         premier = next(iter(membres.values()))[0]
         assert all(m[0] not in tetes for m in membres.values()), "le premier membre doit être un réseau"
@@ -49,7 +50,10 @@ def un_objet(tache):
     for c in cas:
         v, avis = vue(lecture(premier), refs or refs_de(objet), c), {}
         for n in dict.fromkeys(n for e in essais_ for n in membres[e]):
-            if n in tetes:
+            if n[-1] == "~":  # E129 : la description se moyenne d'abord sur les vues, la cote se lit ensuite sur la surface
+                v[f"Z|{n}"], biais[n] = vecteurs(tetes[n[:-1]], c, v["ia"])
+                avis[n] = cote_tete(tetes[n[:-1]], c, v["ia"]) if fins else None
+            elif n in tetes:
                 avis[n] = cote_tete(tetes[n], c, v["ia"])
             else:
                 x, ia = cote_reseau(objet, n, c, lecture(n))
@@ -60,16 +64,22 @@ def un_objet(tache):
                 p, X = [torch.tensor(t) for t in r["parametres"]], [avis[n] for n in membres[e]]
                 s = torch.cat([appliquer(r["regle"], p, torch.stack([x[i:i + 500] for x in X], -1).float()) for i in range(0, len(X[0]), 500)])
             else:
-                s = sum(r["poids"][n] * avis[n] for n in membres[e]) - r["zero"]
+                s = sum(r["poids"][n] * avis[n] for n in membres[e] if n[-1] != "~") - r["zero"]
+                if fins:  # les bords se décident dans une vue : la cote de cette vue seule
+                    v[f"F|{e}"] = (s + sum(r["poids"][n] * avis[n] for n in membres[e] if n[-1] == "~")).clamp(-BORNE, BORNE)
             v[f"S|{e}"] = s.clamp(-BORNE, BORNE)
         V.append({k: x for k, x in v.items() if k != "S"})
     if essais_:
-        P, N, pas, pool, s = nappe(V, [f"S|{e}" for e in essais_], points=points, tau=tau)
+        P, N, pas, pool, s = nappe(V, [f"S|{e}" for e in essais_], points=points, tau=tau, valeurs=[f"Z|{n}" for n in biais])
+        for e, r in essais_.items():
+            for n in (n for n in membres[e] if n[-1] == "~"):
+                s[f"S|{e}"] = s[f"S|{e}"] + r["poids"][n] * cote_moyenne(s[f"Z|{n}"], biais[n])
+            s[f"S|{e}"] = s[f"S|{e}"].clamp(-BORNE, BORNE)
         mini = appuis_min(len(pool), int(np.mean([v["n"] for v in V])))
     L = []
     for e in essais:
         if a_faire[e]:
-            bords = [(v[f"S|{e}"], [(essais[e]["poids"][n] * p, z, b) for n in membres[e] if n in tetes for p, z, b in avis_cellules(tetes[n], c)]) for c, v in zip(cas, V)] if fins else None
+            bords = [(v.get(f"F|{e}", v[f"S|{e}"]), [(essais[e]["poids"][n] * p, z, b) for n in membres[e] if n.rstrip("~") in tetes for p, z, b in avis_cellules(tetes[n.rstrip("~")], c)]) for c, v in zip(cas, V)] if fins else None
             r, gs = deux_matrices(s[f"S|{e}"], s[f"S|{e}"], mini, a_faire[e])
         for x, g in zip(a_faire[e], gs if a_faire[e] else ()):
             d = dossier_de(e, x)

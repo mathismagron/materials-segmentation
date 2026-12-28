@@ -1,6 +1,8 @@
 """E129 : moyenner la description d'un point sur ses vues avant de comparer, au lieu de moyenner les comparaisons.
 
-    python -m labo.reel.moyenner <sortie.json> --tetes L1=<avis> [...] [--reseau t13] [--fils 4]
+    python -m labo.reel.moyenner <sortie.json> --tetes L1=<avis> [...] --essais "t13+L1~" ["t13+M1+L1~" ...] [--reseaux t13 M1] [--fils 4]
+
+`L1~` : la tête L1, descriptions moyennées. `L1` : comparaisons moyennées, comme avant. La sortie se donne à `labo.reel.pile` telle quelle.
 
 Une tête sans contexte décrit chaque pixel par 32 nombres comparables d'une vue à l'autre. Avec m vues, le bruit de la moyenne baisse, et deux points jamais vus ensemble se comparent directement au lieu d'être
 devinés par des intermédiaires (`affinite_contexte.fusion.completer`). Lit, par objet, la perte et l'aire des paires de points de surface, chaque sorte de paire pesant pareil, avec une échelle et un zéro réglés sur les autres objets.
@@ -16,7 +18,7 @@ import torch
 import torch.nn.functional as F
 
 from labo.reel.avis import ANNOTES, DEV2, MESURES, S
-from labo.reel.empiler import apprendre, cote_reseau, lecture_de, perte, tableau
+from labo.reel.empiler import HORS_REGLE, apprendre, cote_reseau, lecture_de, perte, tableau
 
 
 def vecteurs(dossiers, cas, ia):
@@ -37,23 +39,24 @@ def preparer(tache):
     from labo.reel.zones import cote
     from labo.surface import nappe, second_avis, vue
 
-    objet, reseau, tetes, n = tache
+    objet, reseaux, tetes, n = tache
     torch.set_num_threads(3)
-    lecture = lecture_de(objet, reseau)
+    lecture = lecture_de(objet, reseaux[0])
     V, E, biais, noms = [], [], {}, None
     for c in sorted(f.stem for f in (lecture / "lectures").glob(f"{objet}_*_v8.pt")):
         v = vue(lecture, refs_de(objet), c)
-        v["S"] = cote_reseau(objet, reseau, c)[0].float()
+        for r in reseaux:
+            v[f"S|{r}"] = cote_reseau(objet, r, c)[0].float()
         for t, d in tetes.items():
             v[f"S|{t}"] = sum(second_avis(x, c, torch.as_tensor(v["ia"])).float() for x in d.split("+")) / len(d.split("+"))
             v[f"Z|{t}"], biais[t] = vecteurs(d, c, v["ia"])
         e, noms = verite_de(c, torch.load(S / "e102/refs" / f"{c}__0.pt", weights_only=False))
         V.append(v), E.append(np.where(e > 0, e, -1)[v["ia"]])
-    P, _, _, pool, s = nappe(V, ["S", *(f"S|{t}" for t in tetes)], valeurs=[f"Z|{t}" for t in tetes])
+    P, _, _, pool, s = nappe(V, [f"S|{t}" for t in (*reseaux, *tetes)], valeurs=[f"Z|{t}" for t in tetes])
     e = np.array([E[k][i] for k, i in pool])
     if objet == "sneakers":
         e = np.where(cote(P) == -1, e, -1)
-    A = [s["S"], *(s[f"S|{t}"] for t in tetes), *(cote_moyenne(s[f"Z|{t}"], biais[t]) for t in tetes)]
+    A = [*(s[f"S|{t}"] for t in (*reseaux, *tetes)), *(cote_moyenne(s[f"Z|{t}"], biais[t]) for t in tetes)]
     h, T = np.random.default_rng(0), {}
     ms = [m for m in np.unique(e[e > 0]) if (e == m).sum() >= 8]
     for a, m in enumerate(ms):
@@ -69,27 +72,33 @@ def principal():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("sortie", type=Path)
     p.add_argument("--tetes", nargs="+", required=True)
-    p.add_argument("--reseau", default="t13")
+    p.add_argument("--reseaux", nargs="+", default=["t13", "M1"])
+    p.add_argument("--essais", nargs="+", required=True)
     p.add_argument("--n", type=int, default=3000)
     p.add_argument("--fils", type=int, default=4)
     a = p.parse_args()
     tetes = dict(x.split("=", 1) for x in a.tetes)
     objets = [*ANNOTES, *MESURES, *DEV2, "sneakers"]
-    with ProcessPoolExecutor(a.fils) as ex:
-        T = dict(ex.map(preparer, [(o, a.reseau, tetes, a.n) for o in objets]))
-    torch.save(T, a.sortie.with_suffix(".pt"))
-    noms = [a.reseau, *tetes, *(f"{t}~" for t in tetes)]
+    cache, cle = a.sortie.with_suffix(".pt"), {"tetes": tetes, "reseaux": a.reseaux, "n": a.n}
+    garde = torch.load(cache, weights_only=False) if cache.exists() else {}
+    if garde.get("cle") == cle:
+        T = garde["T"]
+    else:
+        with ProcessPoolExecutor(a.fils) as ex:
+            T = dict(ex.map(preparer, [(o, a.reseaux, tetes, a.n) for o in objets]))
+        torch.save({"cle": cle, "T": T}, cache)
+    noms = [*a.reseaux, *tetes, *(f"{t}~" for t in tetes)]
     B, R = {o: tableau(T[o]) for o in objets}, {}
-    appris = [o for o in objets if o not in ("minotaur", "sneakers")]
-    essais = [[n] for n in noms] + [[a.reseau, n] for n in noms[1:]] + [[a.reseau, t, f"{t}~"] for t in tetes]
-    for m in essais:
-        col = [noms.index(x) for x in m]
+    appris = [o for o in objets if o not in ("minotaur", "sneakers", *HORS_REGLE)]
+    deux = [o for o in objets if B[o][1].min() != B[o][1].max()]
+    for essai in a.essais:
+        col = [noms.index(x) for x in essai.split("+")]
         par = {o: perte(B[o], col, *apprendre([B[x] for x in appris if x != o], col)) for o in objets}
         r, c = apprendre([B[o] for o in appris], col)
-        airs = {o: aire(-(x := (B[o][0][:, col].double() @ r).numpy())[(y := B[o][1].numpy() > 0)], -x[~y]) for o in objets}
-        R["+".join(m)] = {"perte": par, "aire": airs, "poids": r.tolist(), "zero": c}
-        moy = lambda d: np.mean([d[o] for o in appris])
-        print(f"{'+'.join(m):16s} hors objet {moy(par):.4f}  aire {moy(airs):.4f} | minotaur {par['minotaur']:.3f} {airs['minotaur']:.3f} | sneakers {par['sneakers']:.3f} {airs['sneakers']:.3f} | poids " + " ".join(f"{x:.2f}" for x in r.tolist()) + f" zéro {c:+.2f}", flush=True)
+        airs = {o: aire(-(x := (B[o][0][:, col].double() @ r).numpy())[(y := B[o][1].numpy() > 0)], -x[~y]) for o in deux}
+        R[essai] = {"poids": dict(zip(essai.split("+"), r.tolist())), "zero": c, "perte_hors": float(np.mean([par[o] for o in appris])), "par_objet": par, "aire": airs}
+        print(f"{essai:24s} hors objet {R[essai]['perte_hors']:.4f}  aire {np.mean([airs[o] for o in appris if o in airs]):.4f} | minotaur {par['minotaur']:.3f} {airs['minotaur']:.3f} | sneakers {par['sneakers']:.3f} {airs['sneakers']:.3f} | "
+              + " ".join(f"{n} {x:.2f}" for n, x in R[essai]["poids"].items()) + f" zéro {c:+.2f}", flush=True)
     a.sortie.write_text(json.dumps(R, indent=1, ensure_ascii=False), encoding="utf-8")
 
 
