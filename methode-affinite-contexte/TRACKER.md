@@ -3067,11 +3067,34 @@ Essai conçu par Mathis sur `claude/cool-sagan-9xgnl6`, où il porte le numéro 
 Critique d'un Opus reçue le 2026-12-28 à 03:30 UTC, vérifiée dans le code et suivie. Elle a raison sur trois points.
 
 - **P2 n'est pas propre.** Ses 10 000 scènes d'hier contiennent des cafetières, et 18 à 30 % de chaussures (`usine.py`, familles `chaussure_*`). N aussi (loi v1). Seuls t13, M1 et G1 n'ont vu aucun modèle proche d'un objet annoté. **Décision** : la chaîne principale prend un réseau propre. P2 avec la même tête est un témoin déclaré, donné à côté, qui ne peut pas la remplacer.
-- **`minotaur` a servi à choisir la tête** (g écartée pour marbre et patine seulement). **Règle, écrite à 03:35 UTC avant lecture** : une recette est la moyenne à poids égaux de ses graines. Six candidates : t (t1, t2), f (f1, f2), d (d1), g (g1, g2), h (f1, f2, d1) et toutes (f1, f2, d1, g1, g2). La gagnante a la perte hors objet la plus basse, en moyenne avec quatre réseaux (t13, M1, N, P2), `minotaur` exclu. À moins de 1 %, celle qui a le plus de graines. `minotaur` se lit ensuite, une fois.
+- **`minotaur` a servi à choisir la tête** (g écartée pour marbre et patine seulement). **Règle, écrite à 03:31 UTC avant lecture** : une recette est la moyenne à poids égaux de ses graines. Six candidates : t (t1, t2), f (f1, f2), d (d1), g (g1, g2), h (f1, f2, d1) et toutes (f1, f2, d1, g1, g2). La gagnante a la perte hors objet la plus basse, en moyenne avec quatre réseaux (t13, M1, N, P2), `minotaur` exclu. À moins de 1 %, celle qui a le plus de graines. `minotaur` se lit ensuite, une fois.
 - **Remplace la règle du réseau G1** : le réseau de la chaîne principale est celui de t13, M1 et G1 qui a la perte la plus basse avec la tête choisie.
 
 - **Essai 1, la cause pour `minotaur`** (`labo.reel.repeindre`). La tête voit-elle la matière, ou seulement que le socle est une autre pièce ? On repeint le socle avec la patine de la même photo, sans changer les formes ni l'ombrage, puis on relit la log-cote entre socle et corps. Second sens : le corps repeint en marbre. **Critère** : l'avis lit bien la matière si, une fois repeint, la log-cote de la tête entre socle et corps monte d'au moins 2 et passe au-dessus de son zéro de réglage. Sinon il lit la pièce.
 - **Essai 2, la cause pour les tissus.** M1 a appris de vrais tissus (numéros impairs), t13 non, et M1 part de t13. **Critère** : sur les tissus mesurés pairs, jamais vus, M1 gagne au moins 0,10 sur t13 (0,363 et 0,328 aux décalages 0 et 0,5), et ce gain dépasse d'au moins 0,05 son gain sur les tissus simulés (t13 : 0,520 et 0,500).
+- **Choix de la tête, lu le 2026-12-28 à 03:42 UTC**, perte hors objet avec t13, M1, N et P2, puis moyenne :
+
+  | Recette | t13 | M1 | N | P2 | moyenne |
+  |---|---|---|---|---|---|
+  | t | 0,225 | 0,219 | 0,187 | 0,180 | 0,2028 |
+  | f | 0,225 | 0,220 | 0,185 | 0,179 | 0,2021 |
+  | d | 0,224 | 0,220 | 0,179 | 0,178 | 0,2000 |
+  | g | 0,223 | 0,222 | 0,178 | 0,178 | 0,2001 |
+  | h | 0,221 | 0,217 | 0,180 | 0,176 | 0,1983 |
+  | **toutes** | 0,220 | 0,217 | 0,177 | 0,175 | **0,1973** |
+
+  La règle désigne **la moyenne des cinq têtes** (f1, f2, d1, g1, g2). Elle remplace h dans la chaîne. L'écart entre recettes est petit (3 %), l'essentiel vient d'avoir une tête.
+- **Lecture de l'essai 1, 2026-12-28 à 03:36 UTC**, log-cote de la tête entre socle et corps de `minotaur`, dix-sept à vingt-quatre poses :
+
+  | Photo | f1 | f2 | d1 | g1 | g2 | moyenne |
+  |---|---|---|---|---|---|---|
+  | de départ | -2,1 | -0,6 | -0,3 | -1,4 | -0,9 | **-1,1** |
+  | socle repeint avec son propre marbre (témoin) | -3,3 | -3,1 | -2,4 | -3,4 | -2,2 | -2,9 |
+  | **socle repeint avec la patine** | +0,4 | +1,5 | +1,8 | +1,3 | +2,1 | **+1,4** |
+  | corps repeint avec le marbre | +1,1 | +1,9 | +2,3 | +2,2 | +2,2 | **+1,9** |
+
+- **Conclusion** : les formes n'ont pas bougé, seule la texture a changé, et les cinq têtes basculent toutes, dans les deux sens (+2,5 et +3,0, pour +2 demandés). **La tête lit la matière, pas la pièce.** La seconde condition (passer au-dessus du zéro de réglage, environ +1,4) est atteinte de justesse pour le socle et nettement pour le corps.
+- **Ce que cela démontre pour `minotaur`** : la photo contient de quoi séparer marbre et patine, et c'est leur aspect de surface qui le porte. Nos réseaux ne l'utilisent pas parce que nos scènes ne leur ont jamais appris que cet aspect compte (E096, E099). Ce n'est ni l'échelle des photos (E095), ni l'angle des reflets (E096), ni leur finesse (E103).
 
 ## Pièges relevés
 
