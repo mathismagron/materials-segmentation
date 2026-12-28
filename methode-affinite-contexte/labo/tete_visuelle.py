@@ -405,7 +405,7 @@ def valider(tete, lot, dev):
     return {nom: float(np.mean(v)) if v else None for nom, v in (("perte", pertes), ("exactitude", exactes), ("aire", aires))}
 
 
-def entrainer(dossier, sortie, modele, nom_modele, passes=3, lot=8, cote=768, graine=1, dev="cuda", ouvriers=14, taux=1e-3, tous_les=100, plus=(), part=(), pres=0):
+def entrainer(dossier, sortie, modele, nom_modele, passes=3, lot=8, cote=768, graine=1, dev="cuda", ouvriers=14, taux=1e-3, tous_les=100, plus=(), part=(), pres=0, n_validation=400):
     torch.manual_seed(graine)
     liste = json.loads((dossier / "liste.json").read_text())
     cote = cote // modele.pas * modele.pas
@@ -426,7 +426,7 @@ def entrainer(dossier, sortie, modele, nom_modele, passes=3, lot=8, cote=768, gr
     # validation : les jetons sont lus une fois et gardés en mémoire, sur les photos telles quelles puis variées
     validation = {}
     for nom, variantes in (("brute", dict(detourage=0, couleur=0, miroir=0, echelle=(1, 1))), ("variee", {})):
-        jeu = Photos(dossier, [(x, (graine, 10**6, i)) for i, x in enumerate(liste["validation"])], cote, modele.pas,
+        jeu = Photos(dossier, [(x, (graine, 10**6, i)) for i, x in enumerate(liste["validation"][:n_validation])], cote, modele.pas,
                      JETONS_VALIDATION, **variantes)
         validation[nom] = []
         for toiles, ou, e, c in charger(jeu, lot):
@@ -481,7 +481,7 @@ def charger_modele(nom, dev):
 
 
 def apprendre(a):
-    entrainer(a.dossier, a.sortie, charger_modele(a.modele, a.dev), a.modele, a.passes, a.lot, a.cote, a.graine, a.dev, a.ouvriers, plus=a.plus, part=a.part, pres=a.pres)
+    entrainer(a.dossier, a.sortie, charger_modele(a.modele, a.dev), a.modele, a.passes, a.lot, a.cote, a.graine, a.dev, a.ouvriers, plus=a.plus, part=a.part, pres=a.pres, tous_les=a.tous_les, n_validation=a.n_validation)
 
 
 class Enveloppe:
@@ -538,6 +538,8 @@ def principal(argv=None):
     b.add_argument("--ouvriers", type=int, default=14)
     b.add_argument("--plus", type=Path, nargs="*", default=[])
     b.add_argument("--part", type=float, nargs="*", default=[])
+    b.add_argument("--tous_les", type=int, default=100, help="pas entre deux validations")
+    b.add_argument("--n_validation", type=int, default=400)
     b.add_argument("--pres", type=int, default=0, help="E107 : distance, en jetons, au-delà de laquelle deux points d'un même morceau de tissu ne disent plus rien")
     b.add_argument("--dev", default="cuda")
     b.set_defaults(faire=apprendre)

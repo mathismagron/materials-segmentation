@@ -2951,6 +2951,17 @@ Essai conçu par Mathis sur `claude/cool-sagan-9xgnl6`, où il porte le numéro 
 - **Essai** : `labo.reel.empiler`. S = somme (poids x log-cote) - zéro, poids positifs, appris par la perte des paires sur seize objets (douze de `dev2`, `moka_pot`, `buddha`, `Shoe`, `Moulage`), un objet laissé de côté à chaque fois, `minotaur` jamais appris. Membres : t13, N, P1, P2, N2, Q et les têtes visuelles.
 - **Règle de choix de la chaîne finale, écrite le 2026-12-27 à 21:45 UTC avant lecture** : la perte hors objet la plus basse. À moins de 2 % d'écart, le moins de membres. Les cartes 3D se font ensuite au réglage trouvé, décalage 0. L'empilement n'est retenu que s'il baisse la perte d'au moins 5 % face au meilleur réseau seul avec les mêmes têtes. **Les notes de `sneakers` publiées hier pour chaque réseau n'entrent pas dans ce choix.**
 - **Budget** : 1 h de carte pour les lectures manquantes.
+- **Cartes 3D aux réglages calés** (`~/s/e105`, décalage 0, à 00:18 UTC) :
+
+  | | `moka_pot` | `minotaur` | `buddha` | `Shoe` | `Moulage` | `dev2`, moyenne |
+  |---|---|---|---|---|---|---|
+  | P2 | 0,970 | 0,143 | 0,982 | 0,665 | 0,372 | 0,903 |
+  | N | 0,212 | 0,124 | 0,969 | 0,666 | 0,274 | 0,896 |
+  | P1 et tête 1 | 0,983 | **0,920** | 0,983 | 0,635 | 0,460 | 0,905 |
+  | P2 et tête 1 | 0,969 | **0,952** | 0,982 | 0,663 | 0,480 | 0,898 |
+  | N et tête 1 | 0,846 | **0,907** | 0,971 | 0,668 | 0,474 | 0,913 |
+  | P1, N, t13 et deux têtes | 0,951 | **0,943** | 0,982 | **0,787** | 0,459 | 0,917 |
+
 - **Lecture, 2026-12-27 à 23:17 UTC** (`e102/empile_2.json`), perte des paires, objet laissé de côté, puis log-cote entre marbre et patine :
 
   | Réseaux | sans tête | avec la tête 1 | marbre et patine avec tête |
@@ -2990,6 +3001,17 @@ Essai conçu par Mathis sur `claude/cool-sagan-9xgnl6`, où il porte le numéro 
 - **Essai** : (1) dans un morceau de tissu, seules les paires à moins de six jetons (96 pixels) comptent (`--pres 6`). (2) Un quart des photos vient des scènes `v3+tissus`, entièrement en tissus mesurés impairs de même couleur, sans aucune matière en aplat, ce qui manquait à E104. Même durée, deux graines. Témoin : (1) seul, une graine.
 - **Critère, écrit le 2026-12-27 à 23:30 UTC avant lecture** : avec P2 (`labo.reel.empiler`), chaque graine descend la perte hors objet à 0,177 au plus (0,181 et 0,183 pour les têtes 1 et 2), donne au plus +1,0 en moyenne aux cinq couples de tissus de `Shoe`, et garde marbre et patine à -0,5 au plus.
 - **Budget** : 2 h de carte partagée.
+- **Lecture, tête f1, 2026-12-28 à 00:22 UTC** (arrêtée au pas 2 900 sur 3 000 par un manque de mémoire vive, taux d'apprentissage déjà presque nul) :
+
+  | | tête 1 | f1 |
+  |---|---|---|
+  | log-cote moyenne des cinq couples de tissus de `Shoe` | +2,3 | **+0,7** |
+  | deux points d'un même tissu | +3,5 | +3,1 |
+  | marbre et patine, avec P2 | -0,5 | **-1,1** |
+  | perte hors objet, avec P2 | 0,1810 | 0,1794 |
+  | `moka_pot`, `Shoe`, `Moulage` (perte laissée de côté) | 0,15, 0,28, 0,42 | **0,12, 0,24, 0,36** |
+
+  Deux conditions sur trois sont tenues largement. **La troisième est manquée de peu** (0,1794 pour 0,177) : f1 gagne sur les vrais objets et perd un peu sur les objets de synthèse de `dev2` (`d10_manette` 0,15 contre 0,11). Selon la règle, le gain n'est pas acquis seul. La seconde graine tourne.
 
 ### E108. Apprendre l'avis visuel sur des images où chaque matière est vraiment étiquetée
 
