@@ -3337,6 +3337,8 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Conséquence** : aucun seuil ne corrige les deux à la fois. C'est pourquoi E116 et E118 échouent.
 - **Essai** (`--teintes`, `labo.tete_lampes.teinter`) : pendant l'apprentissage, chaque pièce d'une scène reçoit une teinte et une clarté au hasard, sans lien avec sa matière, et une fois sur deux un décor coupe les pièces. La trame et l'ombrage restent. Deux matières partagent souvent leur teinte. Vu en grand avant de lancer. Aucun objet annoté n'est imité.
 - **Critère, écrit le 2026-12-28 à 19:21 UTC avant tout entraînement**, face à la même tête sans recoloration (L1), même durée, mêmes données : perte hors objet plus basse d'au moins 3 % avec t13 et M1, `plate` moins découpée, et aire des couples clairs de `sneakers` pas plus basse de plus de 0,01.
+- **Lecture de L3, 2026-12-28 à 21:30 UTC : critère non atteint.** Perte hors objet avec t13 0,2325 contre 0,2296 pour L1 (il fallait 3 % de moins), couples clairs de `sneakers` +0,08 contre -0,20, aire 0,920 contre 0,925. Le gain attendu existe bien sur le décor (`d02_theiere` 0,34 contre 0,52), mais `moka_pot`, `Shoe` et `d10_manette` perdent autant. Sur les matières de contrôle, 0,230 contre 0,250 (souples) et 0,058 contre 0,048 (montages).
+- **Pourquoi** : les pires erreurs de L1 seule ne sont pas des erreurs de couleur. Ce sont des matières qu'elle n'a jamais vues : terre polie et terre mate (+3,7), plastique satiné et caoutchouc (+2,7), plastique brillant et satiné (+2,4), fer et laiton (+2,2). L1 et L3 n'ont appris que des tissus. L4 apprend aussi sur les scènes générales, avec leurs plastiques, leurs caoutchoucs et leurs métaux, et une recoloration plus rare (une scène sur quatre).
 
 ### E121. Le niveau de coupe, lu aussi en dessous de zéro
 
@@ -3404,11 +3406,11 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
 ### E128. Rendre à la carte ses bords fins
 
-- **Constat, mesuré le 2026-12-28 à 21:05 UTC** : la partition se décide sur 3 000 points de toute la surface. Si ces points avaient tous leur vraie matière, la carte de `sneakers` ne vaudrait que **0,77** d'ARI (0,75 à 0,81 selon la façon d'étiqueter les vues), contre 0,96 si chaque cellule avait la sienne. Pour `moka_pot` c'est 0,98 contre 1,00, et pour `Moulage` 0,96 contre 0,99. Un cinquième de la note de `sneakers` se perdait donc avant même de juger l'avis.
+- **Constat, mesuré le 2026-12-28 à 21:00 UTC** : la partition se décide sur 3 000 points de toute la surface. Si ces points avaient tous leur vraie matière, la carte de `sneakers` ne vaudrait que **0,77** d'ARI (0,75 à 0,81 selon la façon d'étiqueter les vues), contre 0,96 si chaque cellule avait la sienne. Pour `moka_pot` c'est 0,98 contre 1,00, et pour `Moulage` 0,96 contre 0,99. Un cinquième de la note de `sneakers` se perdait donc avant même de juger l'avis.
 - **Principe** (`labo.bords`, `--bords`) : le nombre de matières et leur place ne changent pas. Chaque appui, puis chaque cellule d'une vue, rechoisit parmi les matières déjà présentes autour de lui celle avec laquelle sa cote moyenne est la plus haute. Aucune vérité n'est lue. Les nombres de voisins (32 et 24) et de tours (3) sont fixés sans être réglés.
 - **Sur les points parfaits**, avec l'avis de L1 : `sneakers` passe de 0,773 à **0,855**, `Moulage` de 0,962 à 0,969, `moka_pot` reste à 0,975.
 - **Second levier** : `--points`, plus de points de surface à la partition.
-- **Critère, écrit le 2026-12-28 à 21:08 UTC avant de lire les vraies cartes** (t13 et L1, niveaux 0, -0,25 et -0,5, avec et sans bords, 3 000 et 8 000 points) : moyenne des seize objets et de la zone de réglage pas plus basse, `sneakers` plus haut d'au moins 0,02 au même niveau, aucun de `moka_pot`, `minotaur` et `buddha` ne perd plus de 0,01.
+- **Critère, écrit le 2026-12-28 à 21:04 UTC avant de lire les vraies cartes** (t13 et L1, niveaux 0, -0,25 et -0,5, avec et sans bords, 3 000 et 8 000 points) : moyenne des seize objets et de la zone de réglage pas plus basse, `sneakers` plus haut d'au moins 0,02 au même niveau, aucun de `moka_pot`, `minotaur` et `buddha` ne perd plus de 0,01.
 
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
