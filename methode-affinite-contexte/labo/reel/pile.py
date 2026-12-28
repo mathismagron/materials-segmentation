@@ -26,28 +26,29 @@ def un_objet(tache):
     from labo.surface import BORNE, PURE, ecrire, vue
 
     torch.set_num_threads(3)
-    objet, essai, r, tetes, d, pure = tache
+    objet, essai, r, tetes, d, pure, lectures, refs, note = tache
     if (d / "note.txt").exists():
         return essai, objet, *(float(x) for x in (d / "note.txt").read_text().split())
     noms = essai.split("+")
     assert noms[0] not in tetes, "le premier membre doit être un réseau"
-    lecture = lecture_de(objet, noms[0])
+    dossier = lambda n: lectures / n if lectures else lecture_de(objet, n)
+    lecture = dossier(noms[0])
     cas = sorted(f.stem for f in (lecture / "lectures").glob(f"{objet}_*_v8.pt"))
     V = []
     for c in cas:
-        v = vue(lecture, refs_de(objet), c)
+        v = vue(lecture, refs or refs_de(objet), c)
         s = -r["zero"]
         for n in noms:
             if n in tetes:
                 s = s + r["poids"][n] * cote_tete(tetes[n], c, v["ia"])
             else:
-                x, ia = cote_reseau(objet, n, c)
+                x, ia = cote_reseau(objet, n, c, dossier(n))
                 assert np.array_equal(ia, v["ia"]), (n, c)
                 s = s + r["poids"][n] * x.float()
         V.append({**v, "S": s.clamp(-BORNE, BORNE)})
     (d / "3d").mkdir(parents=True, exist_ok=True)
     ecrire(V, cas, objet, d / "3d", 0.0, PURE if pure is None else pure)
-    if objet == "sneakers":  # notée à part, avec ses variantes, par `labo.reel.noter`
+    if not note:  # notée à part, avec ses variantes, par `labo.reel.noter`
         return essai, objet, float("nan"), float("nan")
     (d / "note.txt").write_text("{} {}".format(*noter(objet, d)))
     return essai, objet, *(float(x) for x in (d / "note.txt").read_text().split())
@@ -62,12 +63,15 @@ def principal():
     p.add_argument("--objets", default=",".join(OBJETS))
     p.add_argument("--pure", type=float)
     p.add_argument("--fils", type=int, default=5)
+    p.add_argument("--lectures", type=Path, help="`<dossier>/<réseau>` au lieu des lectures de développement")
+    p.add_argument("--refs", type=Path)
+    p.add_argument("--sans_note", action="store_true")
     p.add_argument("--preuve_finale", action="store_true")
     a = p.parse_args()
     objets = [o for x in a.objets.split(",") for o in (DEV2 if x == "dev2" else (x,))]
     assert set(objets) <= {*OBJETS, *DEV2} or a.preuve_finale and objets == ["sneakers"], "sneakers : une seule fois, avec --preuve_finale"
     R, tetes = json.loads(a.reglages.read_text(encoding="utf-8")), dict(x.split("=", 1) for x in a.tetes)
-    taches = [(o, e, R[e], tetes, a.sortie / e / o, a.pure) for e in a.essais for o in objets]
+    taches = [(o, e, R[e], tetes, a.sortie / e / o, a.pure, a.lectures, a.refs, not a.sans_note and o != "sneakers") for e in a.essais for o in objets]
     with ProcessPoolExecutor(min(a.fils, len(taches))) as ex:
         T = {(e, o): (s, k) for e, o, s, k in ex.map(un_objet, taches)}
     (a.sortie / "notes.json").write_text(json.dumps([[*c, *v] for c, v in T.items()], indent=1), encoding="utf-8")

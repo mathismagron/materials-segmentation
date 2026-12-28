@@ -3096,6 +3096,17 @@ Critique d'un Opus reçue le 2026-12-28 à 03:30 UTC, vérifiée dans le code et
 - **Conclusion** : les formes n'ont pas bougé, seule la texture a changé, et les cinq têtes basculent toutes, dans les deux sens (+2,5 et +3,0, pour +2 demandés). **La tête lit la matière, pas la pièce.** La seconde condition (passer au-dessus du zéro de réglage, environ +1,4) est atteinte de justesse pour le socle et nettement pour le corps.
 - **Ce que cela démontre pour `minotaur`** : la photo contient de quoi séparer marbre et patine, et c'est leur aspect de surface qui le porte. Nos réseaux ne l'utilisent pas parce que nos scènes ne leur ont jamais appris que cet aspect compte (E096, E099). Ce n'est ni l'échelle des photos (E095), ni l'angle des reflets (E096), ni leur finesse (E103).
 
+- **Lecture de l'essai 2, 2026-12-28 à 04:20 UTC**, 401 scènes de contrôle à plusieurs tissus, décalages 0 et 0,5 (erreur type 0,02) :
+
+  | | tissus simulés | vrais tissus mesurés, jamais vus |
+  |---|---|---|
+  | P1 | 0,586 et 0,576 | 0,321 et 0,293 |
+  | t13, point de départ de M1 | 0,520 et 0,500 | 0,363 et 0,328 |
+  | **M1** | 0,590 et 0,576 | **0,627 et 0,614** |
+  | gain de M1 sur t13 | 0,07 et 0,08 | **0,26 et 0,29** |
+
+- **Conclusion : la cause est démontrée pour les tissus.** Un réseau qui apprend sur 24 vraies matières mesurées double presque sa note sur 24 autres qu'il n'a jamais vues, et gagne quatre fois moins sur les tissus simulés. Les réseaux d'avant échouaient parce que nos tissus inventés ne ressemblent pas à de vrais tissus. Dix fois plus de tissus inventés ne pouvaient rien y changer. **Réserve** : M1 a aussi changé de simulateur et de scènes générales par rapport à t13. C'est l'écart entre les deux colonnes qui porte la preuve, pas le gain brut. Et ce banc ne prédit pas `sneakers` (E099).
+
 ## Pièges relevés
 
 - Regarder les scènes simulées elles-mêmes, pas seulement les scores : le fond percé des récipients est resté invisible

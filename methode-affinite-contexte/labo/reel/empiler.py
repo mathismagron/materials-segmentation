@@ -25,11 +25,11 @@ def lecture_de(objet, reseau):
     return S / "eval" / (f"mesures/{reseau}/vue" if objet in MESURES else f"dev2g/{reseau}" if objet in DEV2 else f"c1_{reseau}/vue")
 
 
-def cote_reseau(objet, reseau, cas):
+def cote_reseau(objet, reseau, cas, dossier=None):
     """Log-cotes entières d'un réseau entre ses appuis, et ces appuis (les mêmes pour tous : ils ne dépendent que du nombre de cellules)."""
     from labo.pyramide import melanger, par_niveau, reprendre
 
-    la, ia, _ = reprendre(lecture_de(objet, reseau) / "lectures" / f"{cas}.pt")
+    la, ia, _ = reprendre((dossier or lecture_de(objet, reseau)) / "lectures" / f"{cas}.pt")
     s = melanger(par_niveau(la, len(ia)), {"entier": 1})
     return (s + s.T) / 2, np.asarray(ia)
 
