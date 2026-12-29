@@ -3595,6 +3595,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Conséquence** : dans ces montages, une couleur qui change veut presque toujours dire « même matière ». La tête apprend l'inverse du réel. C'est la leçon d'E120, cachée cette fois dans la fabrication des données. Je l'avais voulu ainsi pour les blancs de `sneakers`.
 - **Essai, L11** : 4 000 montages neufs (`rc3`, pièces semées comprises) avec 25 % de blancs communs, 55 % aux vraies couleurs des tissus, 20 % de palettes partagées. Zones recolorées une fois sur sept au lieu d'une sur deux dans les scènes. Lots sA1, mA1, mB1 et rc3, sinon la recette de L9, avec des photos relues sous plusieurs lumières une fois sur deux. 7 000 pas.
 - **Critère, écrit le 2026-12-29 à 06:34 UTC avant l'entraînement** : celui d'E136 (cotes de -0,5 au plus sur les deux couples), et perte hors objet de la chaîne avec L11 seule pas plus haute que celle de L9 (0,2108). L11 entre dans la moyenne si elle tient les deux.
+- **Lecture sur OpenIllumination, 08:11 UTC : critère manqué, l'explication était fausse.** +2,5 entre feutre et pastilles, +1,5 entre fourrure et tissu ras. Des montages aux vraies couleurs ne changent rien à ce défaut. Ce qui distingue f1 et g1 reste à trouver. Reste une différence non testée : leurs scènes d'E107 contiennent des feutres et des tapis mesurés à Bonn, épais et poilus, que mes tissus AxF et RoboCloth, presque tous plats, n'ont pas. L11 n'entre pas dans la moyenne, L11b est arrêtée.
 
 ### E138. Une partition votée par plusieurs tirages
 
@@ -3641,6 +3642,16 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   - Le niveau est celui dont la moyenne lissée est la plus haute.
 - **Le témoin équitable, lu à 07:09 UTC** (t13 seul, voté, bords et reflets) : moyenne lissée **0,840** au niveau -0,25, contre 0,806 sans finitions. `sneakers` (réglage) y fait **0,51**, contre 0,37 sans finitions, et 0,53 à 0,55 pour nos chaînes au même niveau. `minotaur` reste à 0,13, `Shoe` à 0,65, `Moulage` à 0,55. Donc : **une bonne part du progrès de cette mission sur `sneakers` vient des finitions, qui servent à n'importe quel réseau**. Ce que l'avis visuel apporte se voit surtout sur `minotaur`, `Moulage`, `Shoe` et les objets d'OpenIllumination.
 - **La chaîne d'E109 avec les mêmes finitions, 07:30 UTC** : 0,870 lissée (0,844 sans). Le chemin depuis hier se partage donc ainsi : les finitions (vote, bords, reflets) +0,026, les nouvelles têtes et la moyenne des descriptions +0,018, soit 0,888.
+- **Les trois candidates, 08:05 UTC**, avec `Q~` = `q~`, puisque L11 est écartée :
+
+  | Chaîne votée, bords et reflets | meilleure | lissée | sans l'objet | écart entre niveaux | `moka_pot`, `minotaur`, `buddha`, `plate` |
+  |---|---|---|---|---|---|
+  | t13, M1, `q~` | 0,906 | 0,888 | 0,864 | 0,038 | 0,94, 0,88, 0,98, 1,00 |
+  | t13, N115, `q~` | 0,888 | 0,887 | 0,884 | 0,004 | 0,94, 0,15 (niveau 0,25), 0,98, 1,00 |
+  | **t13, M1, N115, `q~`** | **0,907** | **0,900** | **0,898** | 0,014 | 0,947, 0,969, 0,984, 1,00 |
+
+- **Décision, 2026-12-29 à 08:14 UTC : la chaîne finale est t13, M1, N115 et `q~`, votée, avec bords et reflets, au niveau -0,25.** Elle gagne par la règle écrite avant, et tient toutes les contraintes.
+  **À dire partout** : le niveau se joue à rien (0,9003 à -0,25, 0,8997 à 0). Sans la zone de réglage de `sneakers`, la règle aurait choisi 0, où cette zone tombe de 0,55 à 0,41. Le protocole le permet (« une zone pour régler »), et cela ne coûte rien aux quinze autres objets (0,931 contre 0,932). Mais la note de contrôle dira si ce réglage tient sur d'autres points du même objet, pas sur un objet neuf.
 - **L'ARI seul cache une différence de qualité** (`sneakers`, zone de réglage, niveau -0,25, 07:12 UTC). Les lectures entre parenthèses sont les variantes fixées avec l'annotation :
 
   | | ARI | talon et pointe | tissus réunis | plastiques réunis | doublures et semelle | matières entières | couples séparés |
