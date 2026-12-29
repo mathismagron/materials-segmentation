@@ -31,7 +31,7 @@ Les deux premières colonnes sont des preuves, lues une seule fois avec une cha�
 
 **Ses limites** : la mousse, la coque et le film de `sneakers` restent réunis, comme la tige et le talon. La fourrure et le tissu ras d'une peluche aussi. Une bonne part du gain vient des finitions, utiles à n'importe quel réseau. Plus aucun objet réel annoté n'est vierge : le prochain progrès demandera de nouvelles annotations. L'avis visuel repose sur un modèle pré-entraîné (question Q13 du socle), et ses poids sont en usage non commercial.
 
-**Lire un objet neuf** : `nuit4-e111/scripts/final.sh <objet> chaine_finale.env`, sur une machine à carte NVIDIA de 16 Go au moins, environ huit minutes. Puis `python -m labo.reel.surface_pleine <cartes> <sortie> --lot jeu:tier:objet` pose la carte sur le maillage, une matière par face.
+**Lire un objet neuf** : `nuit4-e111/scripts/final.sh <objet> chaine_finale.env`, sur une machine à carte NVIDIA (13 Go de mémoire relevés au plus fort), environ huit minutes sur une L40S. Puis `python -m labo.reel.surface_pleine <cartes> <sortie> --lot jeu:tier:objet` pose la carte sur le maillage, une matière par face.
 
 **Lancer les tests** : `PYTHONPATH=.:../donnees python -m pytest -q tests`.
 
