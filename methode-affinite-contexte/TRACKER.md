@@ -3926,6 +3926,27 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
   Le lot d'apprentissage se choisit sur des tissus de contrôle, jamais sur un objet annoté. Poids, niveau, contact et seuil du décor se choisissent objet laissé de côté, les objets d'une seule matière notés par leur part restée entière. À 0,005 près, le poids le plus fort l'emporte.
 
+- **Lecture, 2026-12-29 à 18:45 UTC : les cinq points tiennent, l'avis est adopté** (`labo.trame`, têtes `vrais_1` à `vrais_3`, `labo.reunir --trame`). Réglages choisis hors de l'objet :
+
+  | | demandé | obtenu |
+  |---|---|---|
+  | `sneakers` (réglage, points), trois graines réunies | +0,10 | **+0,121**, de 0,664 à **0,785**, intervalle de 0,034 à 0,199 |
+  | chaque graine seule | +0,07 | +0,113, +0,136, +0,114 |
+  | dix-huit autres objets | -0,005 au pire | +0,008 |
+  | `moka_pot`, `minotaur`, `buddha` / `Shoe` | -0,03 / -0,01 au pire | 0, 0, 0 / +0,018 |
+  | témoin, relief mélangé | moins d'un tiers du gain | 0,000 |
+  | hérisson et champignon, matières différentes | +0,2 au plus | tenu |
+
+  Note officielle de `sneakers` (réglage) : **0,713** au lieu de 0,635. Moyenne des dix-neuf, objets d'une seule matière notés par leur part restée entière : 0,922 au lieu de 0,908.
+- **Ce qu'il faut savoir en l'adoptant** :
+  - Le gain tient surtout à un couple, tige et talon : 86 couples séparés sur 91 contre 85, neuf matières entières dans les deux cas. Lacets et languette restent en partie mêlés, le daim des oeillets part avec les lacets.
+  - Le +0,008 des autres objets vient des réglages, pas de la trame : le témoin le donne aussi.
+  - `d02_theiere` passe de 1 à 0 en ARI, pour un petit morceau détaché. En ARI partout, la moyenne passe donc de 0,909 à 0,860. D'où la part restée entière, plus juste pour ces objets.
+  - Le point 5 tient parce que l'avis ne sait que séparer (bornes de -4 à 0), pas grâce au silence : la trame de la fourrure et du tissu ras se ressemble. Ce choix a été fait avant de lire les dix-neuf objets.
+  - La formule a changé une fois après une première lecture (la grande fenêtre parle d'abord), sur la foi des tissus de contrôle. La première donnait +0,122.
+- **Tissus d'apprentissage** : vrais seuls 0,410 de perte sur les tissus de contrôle, mélange 0,413, tuiles seules 0,463. Les vrais ont été retenus sur ce chiffre. Les tuiles seules, entièrement à nous, feraient 0,808 sur `sneakers` : c'est la version à préférer si la licence d'UBOFAB19 (recherche seulement) gêne.
+- **Échecs utiles** : le reflet ne réunit pas les deux morceaux de coque (écart de 0,29 entre eux, 0,11 à 0,18 avec la mousse ou le film).
+
 ### E153. Une tête fine qui lit aussi le relief
 
 - **Principe** (`labo.tete_fine --relief`) : P1, plus une branche qui lit les pentes du relief au pixel. Elle glisse la métrique de trame d'E152 sur toute l'image (mêmes couches, mêmes fenêtres de 6 mm, départ de ses poids) et part de zéro dans la tête. L'image ne se réduit jamais au-delà de 0,30 mm par pixel.

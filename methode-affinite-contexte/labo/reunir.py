@@ -1,18 +1,20 @@
 """E151 : réunir les pièces de `labo.pieces3d` en matières. Un niveau de cote, puis l'épreuve du décor.
 
-    python -m labo.reunir faire <dossier de pièces> <reglages.json> <sortie> --essai "t13+M1+N115+q~" --tetes q=<avis>+<avis> [--niveaux -1,-0.6,-0.3,0] [--contact 0.25] [--sans_decor] [--sans_verite]
+    python -m labo.reunir faire <dossier de pièces> <reglages.json> <sortie> --essai "t13+M1+N115+q~" --tetes q=<avis>+<avis> [--niveaux -1,-0.6,-0.3,0] [--contact 0.25] [--trame <labo.trame decrire>:0.5] [--sans_decor] [--sans_verite]
     python -m labo.reunir noter <sortie> [--officielle]
-    python -m labo.reunir essayer <dossier de pièces> <reglages.json> <sortie> --essai "t13+M1+N115+q~" --tetes q=<avis>+<avis>
+    python -m labo.reunir essayer <dossier de pièces> <reglages.json> <sortie> --essai "t13+M1+N115+q~" --tetes q=<avis>+<avis> [--trame <labo.trame decrire>]
 
 1. Deux groupes de pièces se réunissent tant que leur cote moyenne, plus le niveau, est positive. La cote est celle de la chaîne entre 3 000 points de surface : n'importe quelle liste d'avis, avec les poids de `labo.reel.moyenner`.
 2. L'épreuve du décor : l'avis visuel prend souvent une autre teinte pour une autre matière. Deux groupes qui brillent, de teintes franchement différentes, au même reflet à géométrie égale, sont la même matière (P1).
    À teinte égale l'épreuve ne s'applique pas : une cote basse ne peut pas venir d'un décor. Deux groupes mats non plus, leur reflet ne dit rien.
 3. Le contact, sur demande : un morceau entouré par l'autre groupe est plus souvent la même matière qu'une pièce posée ailleurs. La cote de deux groupes monte de `--contact` fois la part du contour du plus petit qui touche l'autre.
-4. L'épreuve recommence tant qu'elle réunit, le couple au reflet le plus proche d'abord. Aucune vérité n'est lue pour réunir.
+4. La trame, sur demande (E152) : entre deux pièces mates, la cote de `labo.trame` s'ajoute à celle de la chaîne. Le reflet compare ce qui brille, la trame ce qui ne brille pas.
+5. L'épreuve recommence tant qu'elle réunit, le couple au reflet le plus proche d'abord. Aucune vérité n'est lue pour réunir.
 
 `faire` écrit une carte par niveau dans `<sortie>/<essai>@<niveau>/<objet>/3d`, au format de `labo.surface`. Avec `<sortie>` = `~/s/cartes/<nom>`, `labo.reel.frontieres` et `labo.reel.pixels` la lisent sous le nom `<nom>:<essai>@<niveau>`.
 `noter` donne l'ARI sur les 3 000 points, comme `labo.pieces3d noter`, la part de surface détachée à tort des objets d'une seule matière, et refait la réunion avec deux autres tirages d'atomes. `--officielle` : la note de surface de `labo.reel.pile`.
-`essayer` juge une liste d'avis : niveau, contact et seuil choisis sur les autres objets, pour trois tirages, à côté de la même règle sans contact et de la chaîne seule. Une sortie par liste d'avis : les mesures y sont gardées sous le nom de l'essai.
+`essayer` juge une liste d'avis : niveau, contact et seuil choisis sur les autres objets, pour trois tirages, à côté de la même règle sans contact et de la chaîne seule. Avec `--trame`, son poids se choisit aussi, et les autres versions restent sans elle.
+Un second tableau note les objets d'une seule matière par la part restée entière : leur ARI saute de 1 à 0 pour un seul point détaché, et ce saut décide du réglage à la place des autres objets. Une sortie par liste d'avis : les mesures y sont gardées sous le nom de l'essai.
 
 Une nouvelle tête P1, pièces refaites avec elle :
 
@@ -43,7 +45,8 @@ B = len(TRANCHES)
 NIVEAU, SEUIL = -0.3, 0.25                 # choisis par dix-huit tours sur dix-neuf (E151)
 BRILLANT, FRANCHE, COTE_MIN, MEME_TEINTE = 1.2, 0.4, -2.0, 0.25  # force du reflet, écart de teinte, cote la plus basse, écart entre teintes de reflet
 NIVEAUX, CONTACTS, SEUILS = np.round(np.arange(-1.2, 0.01, 0.1), 2), (0, 0.25, 0.5, 0.75, 1, 1.5), (0, 0.15, 0.2, 0.25, 0.3, 0.35)  # la grille d'`essayer`, contact et seuil 0 : la chaîne seule
-VERSIONS = {"chaîne": np.s_[:, :1, :1], "règle": np.s_[:, :1], "contact": np.s_[:]}  # les parts de la grille où chaque version choisit
+POIDS_TRAME, PRESQUE = (0, 0.25, 0.5, 1), 0.005  # à si peu près, le poids de la trame le plus fort : les autres objets n'opposent presque jamais deux tissus
+VERSIONS = {"chaîne": np.s_[:, :1, :1, 0], "règle": np.s_[:, :1, :, 0], "contact": np.s_[:, :, :, 0], "trame": np.s_[:]}  # les parts de la grille où chaque version choisit
 TIRAGES = (0, 1, 2)
 SEULES = ("plate", "d01_masque", "d02_theiere")  # une seule matière : tout ce qui se détache est une erreur
 CELLULES, SUR, FORCE, REFLET, FORME = 0, slice(1, 1 + B), slice(1 + B, 1 + 2 * B), slice(1 + 2 * B, 4 + 2 * B), slice(4 + 2 * B, 6 + 2 * B)  # colonnes des atomes
@@ -116,6 +119,19 @@ def ecart_de_reflet(M, a, b, graine=0, combien=600, voisins=5):
             t = q.sum((0, 1))
             r.append(np.sqrt(((q * (p[j] - p[I][:, None])).sum((0, 1)) ** 2 / np.maximum(t, 1e-6)).sum() / t.sum()))
     return float(np.mean(r)) if r else np.nan
+
+
+def avec_trame(M, dossier, poids, tetes=None):
+    """Le même objet, où la cote de `labo.trame` s'ajoute à celle de la chaîne entre pièces mates, pesée par sa sûreté. `tetes` : numéros des têtes à lire."""
+    if not poids:
+        return M
+    from labo import trame
+
+    c, sure, pieces = trame.cote_des_pieces(Path(dossier) / f"{M['objet']}.npz", tetes)
+    assert pieces == trame.empreinte(M["l"]), f"{M['objet']} : la trame a été lue sur d'autres pièces"
+    mate = (M["sommes"][:, FORCE] / np.maximum(M["sommes"][:, SUR], 1e-9))[:, PIC].max(1) < BRILLANT
+    plus = c.clip(*trame.BORNES) * sure * (mate[:, None] & mate) * ~np.eye(len(c), dtype=bool)
+    return {**M, "T": M["T"] + poids * plus * M["n"][:, None] * M["n"]}
 
 
 def reunir(M, niveau=NIVEAU, seuil=SEUIL, graine=0, memo=None, contact=0):
@@ -290,6 +306,11 @@ def ecrire(M, g, niveau, but):
     return len(noms)
 
 
+def entiere(M, par_noeud):
+    """Part des points du plus grand groupe : la note d'un objet d'une seule matière."""
+    return float(np.bincount(par_noeud[M["noeud"]]).max() / len(M["noeud"]))
+
+
 def ari(M, par_noeud):
     """ARI sur les points de surface dont la matière est connue. NaN sans vérité."""
     from labo.reel.zones import ari_table, table
@@ -312,15 +333,16 @@ def officielle(objet, dossier):
 
 
 def nom_de(a, niveau):
-    return f"{a.essai}{'_sans_decor' if a.sans_decor else ''}{f'_contact{a.contact:g}' if a.contact else ''}".replace("|", "_") + (f"@{niveau:g}" if niveau else "")
+    return f"{a.essai}{'_sans_decor' if a.sans_decor else ''}{f'_contact{a.contact:g}' if a.contact else ''}{f'_trame{a.trame[1]:g}' if a.trame else ''}".replace("|", "_") + (f"@{niveau:g}" if niveau else "")
 
 
 def faire_un(objet, a):
     M, memo, L = mesurer(objet, a), {}, []
+    M = avec_trame(M, *a.trame) if a.trame else M
     for x in a.niveaux:
         carte = a.sortie / nom_de(a, x)
         L.append(ecrire(M, reunir(M, x, 0 if a.sans_decor else a.seuil, memo=memo, contact=a.contact), x, carte / objet / "3d"))
-        (carte / "reunion.json").write_text(json.dumps({"essai": a.essai, "niveau": x, "seuil": 0 if a.sans_decor else a.seuil, "contact": a.contact}), encoding="utf-8")
+        (carte / "reunion.json").write_text(json.dumps({"essai": a.essai, "niveau": x, "seuil": 0 if a.sans_decor else a.seuil, "contact": a.contact, "trame": [str(a.trame[0]), a.trame[1]] if a.trame else None}), encoding="utf-8")
     return objet, len(M["n"]), L
 
 
@@ -331,8 +353,8 @@ def noter_un(objet, a):
         f = carte / objet / "3d" / f"{objet}_surface.npz"
         if f.exists():
             r = json.loads((carte / "reunion.json").read_text(encoding="utf-8"))
-            if M.get("essai") != r["essai"]:
-                M, memo = torch.load(mesures_de(a.sortie, r["essai"], objet), weights_only=False) | {"essai": r["essai"]}, {}
+            if M.get("essai") != [r["essai"], r.get("trame")]:
+                M, memo = avec_trame(torch.load(mesures_de(a.sortie, r["essai"], objet), weights_only=False), *(r.get("trame") or (None, 0))) | {"essai": [r["essai"], r.get("trame")]}, {}
             with np.load(f) as z:
                 e = z["matiere"]
             autres = [ari(M, reunir(M, r["niveau"], r["seuil"], t, memo, r["contact"])[M["l"]]) for t in TIRAGES[1:]] if r["seuil"] else []
@@ -344,19 +366,26 @@ def noter_un(objet, a):
 
 
 def essayer_un(objet, a):
-    """ARI de chaque réglage de la grille : [tirages, niveaux, contacts, seuils]."""
-    M, memo = mesurer(objet, a), {}
-    return objet, np.array([[[[ari(M, reunir(M, x, s, t, memo, c)[M["l"]]) for s in SEUILS] for c in CONTACTS] for x in NIVEAUX] for t in TIRAGES])
+    """ARI de chaque réglage de la grille, puis la part restée entière si l'objet n'a qu'une matière : deux fois [tirages, niveaux, contacts, seuils, poids de la trame]."""
+    M, G = mesurer(objet, a), []
+    for p in POIDS_TRAME if a.trame else (0,):
+        N, memo = avec_trame(M, a.trame, p), {}
+        groupes = [[[[reunir(N, x, s, t, memo, c)[M["l"]] for s in SEUILS] for c in CONTACTS] for x in NIVEAUX] for t in TIRAGES]
+        G.append([[[[[f(M, g) for g in s] for s in c] for c in x] for x in groupes] for f in (ari, entiere if objet in SEULES else ari)])
+    return objet, np.moveaxis(np.array(G), 0, -1)
 
 
 def choisir(A):
-    """Meilleur réglage d'objets notés [objets, niveaux, contacts, seuils]. Niveaux et contacts sont adoucis par leurs voisins : un réglage qui ne tient qu'à un cran ne compte pas."""
+    """Meilleur réglage d'objets notés [objets, niveaux, contacts, seuils], ou avec les poids de la trame en plus. Niveaux et contacts sont adoucis par leurs voisins : un réglage qui ne tient qu'à un cran ne compte pas."""
     m = A.mean(0)
     for axe in (0, 1):
         if m.shape[axe] > 1:
             p = np.concatenate([m.take([0], axe), m, m.take([-1], axe)], axe)
             i = np.arange(m.shape[axe])
             m = p.take(i, axe) / 4 + p.take(i + 1, axe) / 2 + p.take(i + 2, axe) / 4
+    if m.ndim > 3:
+        fort = np.flatnonzero(m.max((0, 1, 2)) >= m.max() - PRESQUE)[-1]
+        return (*np.unravel_index(m[..., fort].argmax(), m.shape[:3]), fort)
     return np.unravel_index(m.argmax(), m.shape)
 
 
@@ -373,10 +402,14 @@ def d_un_jeu_a_l_autre(A, appris, juges):
 
 
 def juger(A):
-    """{version: notes} d'une grille {objet: [tirages, niveaux, contacts, seuils]}. Chaque note est une moyenne des tirages, et vient d'un réglage choisi ailleurs."""
+    """{version: notes} d'une grille {objet: [tirages, niveaux, contacts, seuils]}, ou avec les poids de la trame en plus. Chaque note est une moyenne des tirages, et vient d'un réglage choisi ailleurs."""
+    A = {o: x if x.ndim > 4 else x[..., None] for o, x in A.items()}
     reels, rendus, R = [o for o in A if o not in DEV2], [o for o in A if o in DEV2], {}
-    dire = lambda c: f"{NIVEAUX[c[0]]:g} {CONTACTS[c[1]]:g} {SEUILS[c[2]]:g}"
+    dire = lambda c: " ".join(f"{axe[i]:g}" for axe, i in zip((NIVEAUX, CONTACTS, SEUILS, POIDS_TRAME), c))
+    seule = next(iter(A.values())).shape[-1] == 1
     for nom, part in VERSIONS.items():
+        if nom == "trame" and seule:
+            continue
         D = [{o: x[t][part] for o, x in A.items()} for t in TIRAGES]
         N = [de_cote(d) for d in D]
         m = np.mean([list(d.values()) for d in D], (0, 1))
@@ -393,14 +426,14 @@ def juger(A):
 def bilan(A):
     """Le tableau d'`essayer`, et ce qu'il contient. `A` : {objet: [tirages, niveaux, contacts, seuils]}."""
     R = juger(A)
-    print("réglages : niveau, contact, seuil\n" + f"{'':10s}{'objet de côté':>15s}{'par tirage':>22s}{'rendus vers réels':>19s}{'réels vers rendus':>19s}{'meilleur commun':>17s}")
+    print("réglages : niveau, contact, seuil" + (", poids de la trame\n" if "trame" in R else "\n") + f"{'':10s}{'objet de côté':>15s}{'par tirage':>22s}{'rendus vers réels':>19s}{'réels vers rendus':>19s}{'meilleur commun':>17s}")
     for n, r in R.items():
         print(f"{n:10s}{r['moyenne']:15.3f}{' '.join(f'{x:.3f}' for x in r['par_tirage']):>22s}{r.get('rendus vers réels', np.nan):19.3f}{r.get('réels vers rendus', np.nan):19.3f}{r['commun'][0]:17.3f}  ({r['commun'][1]})   choisis {r['choix']}")
     print(f"\n{'objet de côté':14s}" + "".join(f"{n:>9s}" for n in R))
     for o in A:
         print(f"{o:14s}" + "".join(f"{r['objets'][o]:9.3f}" for r in R.values()))
-    M = {o: x.mean(0) for o, x in A.items()}
-    for titre, colonnes, part in (("seuil, sans contact", SEUILS, np.s_[:, 0]), (f"contact, au seuil {SEUIL:g}", CONTACTS, np.s_[:, :, SEUILS.index(SEUIL)])):
+    M = {o: (x if x.ndim > 4 else x[..., None]).mean(0) for o, x in A.items()}
+    for titre, colonnes, part in (("seuil, sans contact", SEUILS, np.s_[:, 0, :, 0]), (f"contact, au seuil {SEUIL:g}", CONTACTS, np.s_[:, :, SEUILS.index(SEUIL), 0]), (f"poids de la trame, sans contact, au seuil {SEUIL:g}", POIDS_TRAME, np.s_[:, 0, SEUILS.index(SEUIL)]))[:3 if "trame" in R else 2]:
         print(f"\nmoyenne de tous les objets par niveau et par {titre}, puis `sneakers`\n{'':8s}" + "".join(f"{x:>7g}" for x in colonnes))
         for i, x in enumerate(NIVEAUX):
             print(f"{x:+8.2f}" + "".join(f"{y:7.3f}" for y in np.mean([m[part][i] for m in M.values()], 0)) + ("   " + "".join(f"{y:7.3f}" for y in M["sneakers"][part][i]) if "sneakers" in M else ""))
@@ -462,7 +495,10 @@ def principal(argv=None):
             q.add_argument("--niveaux", type=lambda x: [float(y) for y in x.split(",")], default=[NIVEAU])
             q.add_argument("--seuil", type=float, default=SEUIL)
             q.add_argument("--contact", type=float, default=0)
+            q.add_argument("--trame", type=lambda x: (Path(x.rpartition(":")[0]), float(x.rpartition(":")[2])), help="<dossier de labo.trame decrire>:<poids>")
             q.add_argument("--sans_decor", action="store_true")
+        else:
+            q.add_argument("--trame", type=Path, help="le dossier de labo.trame decrire, son poids se choisit dans la grille")
     a = p.parse_args([f" {x}" if x[:1] == "-" and x[1:2].isdigit() else x for x in (sys.argv[1:] if argv is None else argv)])  # `--niveaux -1,-0.6` n'est pas une option
     assert "straw_hat" not in a.objets, "straw_hat ne se lit pas ici"
     assert a.commande != "essayer" or not a.sans_verite and len(a.objets) > 2, "sans vérité ou sans autres objets, rien ne se juge"
@@ -482,7 +518,11 @@ def principal(argv=None):
         if a.json:
             a.json.write_text(json.dumps(R, indent=1, ensure_ascii=False), encoding="utf-8")
     else:
-        (a.sortie / f"essai_{a.essai}.json".replace("|", "_")).write_text(json.dumps(bilan(R), indent=1, ensure_ascii=False), encoding="utf-8")
+        print("ARI partout")
+        B = {"ari": bilan({o: x[0] for o, x in R.items()})}
+        print("\n\nLes objets d'une seule matière notés par la part restée entière")
+        B["entiere"] = bilan({o: x[1] for o, x in R.items()})
+        (a.sortie / f"essai_{a.essai}{f'_{a.trame.name}' if a.trame else ''}.json".replace("|", "_")).write_text(json.dumps(B["ari"] | {"entiere": B["entiere"]}, indent=1, ensure_ascii=False), encoding="utf-8")
 
 
 if __name__ == "__main__":
