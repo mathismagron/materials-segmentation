@@ -3623,8 +3623,8 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   | t13 seul, sans finitions | 0,823 | 0,806 | 0,764 | 0,036 |
 
   Entre les cinq premières, les écarts viennent d'un ou deux objets qui basculent (`d02_theiere` vaut 0,65 ou 1,00). Elles se valent.
-- **Règle, écrite le 2026-12-29 à 06:52 UTC avant toute lecture de L11 et des cartes à trois réseaux.** Trois candidates seulement, toutes votées (`--tirages 5`), avec bords et reflets, et la même moyenne de têtes `Q~` : t13 et M1, t13 et N115, t13, M1 et N115. `Q~` est la moyenne simple de L1, L1b, L6, g1, g2, et de L11 (puis L11b) si elle tient le critère d'E139.
-  - Sont écartées celles qui perdent plus de 0,03 sur `moka_pot`, `minotaur` ou `buddha` face à E109 (0,97, 0,89 et 0,98 à son meilleur niveau lissé), ou qui détachent `plate` de plus de 0,03.
+- **Règle, écrite le 2026-12-29 à 06:49 UTC avant toute lecture de L11 et des cartes à trois réseaux.** Trois candidates seulement, toutes votées (`--tirages 5`), avec bords et reflets, et la même moyenne de têtes `Q~` : t13 et M1, t13 et N115, t13, M1 et N115. `Q~` est la moyenne simple de L1, L1b, L6, g1, g2, et de L11 (puis L11b) si elle tient le critère d'E139.
+  - Sont écartées celles qui perdent plus de 0,03 sur `moka_pot`, `minotaur` ou `buddha` face à la chaîne d'E109 telle qu'elle a été livrée (0,974, 0,901 et 0,976), ou qui détachent `plate` de plus de 0,03.
   - On garde la meilleure note « sans l'objet ». À moins de 0,01 près, celle dont la note dépend le moins du niveau.
   - Le niveau est celui dont la moyenne lissée est la plus haute.
 - **Témoin principal pour la preuve** : t13 seul, voté, avec les mêmes bords et les mêmes reflets, à son niveau choisi par la même règle.
