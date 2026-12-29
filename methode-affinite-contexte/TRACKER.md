@@ -3397,6 +3397,17 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Question, posée par le groupe** : que vaut la même tête, avec les mêmes scènes et la même durée, si l'encodeur part de zéro ? C'est ce que DINOv3 apporte vraiment, à données égales.
 - **Principe** (`--modele neuf`) : un réseau à convolutions d'environ 12 millions de poids, tiré au hasard, entièrement appris avec la tête.
 - **Lecture prévue, écrite le 2026-12-28 à 20:43 UTC** : les mêmes tableaux que L4 (contrôle, perte hors objet, cartes). Pas de critère d'adoption, c'est un témoin. S'il fait jeu égal sur les objets réels, DINOv3 n'est plus nécessaire et on le dira.
+- **Lecture, 2026-12-29 à 09:18 UTC** (V1, réseau à convolutions neuf, recette et données de L11, 7 000 pas, mêmes durées) :
+
+  | Tête ajoutée à t13 et M1 | perte hors objet | la tête seule | perte d'apprentissage, scènes et photos |
+  |---|---|---|---|
+  | aucune | 0,2592 | | |
+  | V1, sans pré-entraînement | 0,2608 | 0,546 | 0,41 et 0,50 |
+  | L11, sur DINOv3 | 0,2269 | 0,354 | 0,12 et 0,13 |
+  | `q~`, cinq têtes sur DINOv3 | **0,2144** | 0,316 | |
+
+  **À données égales, sans modèle pré-entraîné, l'avis visuel n'apporte rien.** Avec DINOv3, l'erreur de la chaîne baisse de 17 %. V1 n'a vu que 45 000 images : c'est peu pour un encodeur neuf, et cela ne dit pas ce qu'il ferait avec cent fois plus. Un détail : V1, qui juge surtout à la couleur, sépare les pastilles et le feutre du champignon (-1,6) là où les têtes sur DINOv3 y voient un motif (+2,5).
+- **La question Q13 du socle devient décisive** : la chaîne conseillée dépend d'un modèle pré-entraîné. Si les encadrants le refusent, il reste t13, M1 et les finitions.
 
 ### E126. Choisir le niveau de coupe de chaque objet sans étiquette
 
@@ -3696,6 +3707,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   2. « Nettement devant t13 » : écart d'au moins 0,10 à t13 tel qu'il existait avant la mission, avec un intervalle au-dessus de zéro, et plus de couples séparés que lui.
   3. Donné dans la même phrase, sans être une condition : l'écart à t13 muni des mêmes finitions, à -0,25 et à son meilleur niveau. Si cet écart n'est pas établi, on dira que le gain vient des finitions autant que des avis.
   4. Toutes les cartes sont prêtes avant, et se lisent ensemble, une fois.
+- **Répétition de bout en bout, 09:24 UTC** (`final.sh`, chaîne figée, `moka_pot`) : 0,9463, contre 0,9471 en développement. Témoin t13 avec finitions : 0,884, contre 0,87. Le script de la preuve refait donc bien la chaîne.
 - **Réserve** : cette zone n'est pas vierge. E109 avait noté l'objet entier la veille (0,33, et 0,41 pour t13), et cette mission est née de ses erreurs. Aucun nombre de cette zone n'a été lu depuis le 2026-12-28 à 08:00 UTC.
 - **`straw_hat`** ensuite, une fois, sans rien changer entre les deux, quel que soit le résultat. Témoins : t13 avec et sans finitions, une seule matière partout (ARI 0), et la couleur seule (les mêmes points réunis d'après leur seule couleur diffuse, au même nombre de groupes). L'objet n'a que deux matières : il montrera si la chaîne tient, pas ce qu'elle vaut en général.
 
