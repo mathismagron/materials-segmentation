@@ -3452,6 +3452,8 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   Le changement de note vient après la lecture des premières cartes : il est appliqué à toutes les chaînes, E109 comprise, et les anciennes notes restent dans les fiches.
 - **Relu ainsi, 22:14 UTC**, meilleure moyenne lissée : E109 (t13, M1 et cinq têtes) 0,844 au niveau -0,5, t13 et L1 0,839 à -0,75, t13, M1 et L1 **0,851** à 0,5 (0,850 à -0,25), t13 et L3 0,830. Le meilleur niveau par objet donnerait 0,91 pour t13 et L1. **L1 n'est donc pas encore un progrès net sur l'ensemble** : elle gagne sur `sneakers`, `Shoe` et `Moulage` et perd sur `moka_pot` et les objets de plastique et de métal, qu'elle n'a jamais appris.
 
+- **Témoins relus avec la même règle, 2026-12-29 à 01:19 UTC**, sans tête visuelle, bords ni reflets, neuf niveaux de -1,5 à 1 : t13 seul 0,806 (niveau -0,25, `sneakers` en réglage 0,37), t13 et M1 0,826 (niveau 0,25, `sneakers` 0,43). La meilleure note de t13 sur `sneakers`, choisie après coup, est 0,53 au niveau -1, où sa moyenne tombe à 0,76 et `moka_pot` à 0,55.
+
 ### E131. Un modèle visuel plus grand comme second avis
 
 - **Question** : deux graines de la même tête se trompent aux mêmes endroits, car elles lisent le même DINOv3 (ViT-L). Une tête posée sur le modèle plus grand (ViT-H+, 840 millions de poids) apporte-t-elle un avis plus indépendant ?
