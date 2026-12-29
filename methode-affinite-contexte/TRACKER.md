@@ -3907,6 +3907,31 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Le plateau est large** : pour la première liste avec contact, vingt et un réglages sont à moins de 0,015 du meilleur (0,921), et `sneakers` y va de 0,61 à 0,77. Les dix-huit autres objets ne disent pas lequel prendre.
 - **Une carte à 0,715 en note officielle** (0,761 sur les points) existe pour `sneakers`, zone de réglage : six têtes, contact 0,5, niveau -0,9. Tige et talon, mousse et coque, daim, film et caoutchouc y sont séparés (87 couples sur 91). Restent réunis lacets et languette, doublure et semelle intérieure (que le relecteur a notés « je ne sais pas »), et l'épreuve du décor y colle à tort un morceau de film noir au caoutchouc. Réglage lu après coup : ce n'est pas une preuve.
 
+### E152. Lire la trame dans le relief, pas dans la photo
+
+- **Remise en cause par un Opus neuf, 2026-12-29 de 17:03 à 17:50 UTC** (`~/s/recul` sur la machine, `LISEZMOI.md`). Elle corrige trois de mes conclusions :
+  - **L'écart entre nos tissus et les vrais n'est pas le mur.** Un petit réseau appris sur les seules tuiles du simulateur donne -7,1 entre tige et talon, dès qu'il lit le relief au pixel. Ce relief vient des trente photos par stéréophotométrie (`relief`, canaux 0 et 1, déjà dans tous nos rasters). Nos têtes lisaient la photo, où la trame d'un tissu blanc est noyée.
+  - **Sur `sneakers`, tout se joue entre tissus** : la vérité sur ces seuls couples ferait passer de 0,66 à 0,94, sur les seuls plastiques à 0,69. Presque aucun autre objet annoté n'oppose deux tissus : leurs notes ne peuvent pas régler ce niveau.
+  - **La moyenne trompe** : `plate` tombe de 1 à 0 pour un point détaché sur 3 000. En notant les objets d'une seule matière par leur part restée entière, la même règle fait 0,91 au lieu de 0,85.
+- **Le plafond de `sneakers` en note officielle est 0,915** avec les pièces d'E147, et 0,84 si doublure et semelle intérieure restent réunies. Rien ne les sépare, et l'annotateur a répondu « je ne sais pas ».
+- **Prototype, lu par cet agent** : fenêtres de 6 mm dans le plan tangent, 1 215 tissus vrais et simulés, aire de 0,984 sur 120 tissus jamais vus. La cote s'ajoute à celle de la chaîne entre pièces mates. `sneakers` (réglage) : **0,82** sur les points au lieu de 0,66, **0,75** au lieu de 0,63 en note officielle, 90 couples séparés sur 91, réglages choisis sur les autres objets. Gain de 0,16, intervalle de 0,07 à 0,23. Autres objets inchangés.
+- **Rejetés par le même agent** : auto-supervision sur l'objet (aire 0,84 à 0,86), modèle d'image et de langage local (Qwen3-VL-4B, aire 0,63, réunit tige et talon), un zéro qui suit le nombre de matières (gain nul en simulation).
+
+**Module propre** (`labo.trame`), moyenne de trois graines, fenêtres de 3,5 et 6 mm. **Critère écrit le 2026-12-29 à 17:54 UTC avant tout calcul du module.** Réserve : le prototype a déjà été lu sur ces objets, ces seuils ne sont donc pas aveugles. Adopté si tout tient :
+  1. `sneakers` (réglage, points) : +0,10 au moins avec les trois graines réunies, +0,07 avec chaque graine seule, intervalle à 95 % au-dessus de zéro.
+  2. Les dix-huit autres objets : moyenne pas plus basse de plus de 0,005.
+  3. `moka_pot`, `minotaur`, `buddha` : aucun ne perd plus de 0,03, `Shoe` pas plus de 0,01.
+  4. Témoin, le relief mélangé au hasard dans chaque fenêtre : moins d'un tiers du gain de `sneakers`.
+  5. Silence quand la trame n'est pas lisible : il commence là où plus de 10 % des couples de tissus de contrôle passent pour les mêmes, et l'avis pesé ne dépasse pas +0,2 entre deux matières du hérisson et du champignon d'OpenIllumination.
+
+  Le lot d'apprentissage se choisit sur des tissus de contrôle, jamais sur un objet annoté. Poids, niveau, contact et seuil du décor se choisissent objet laissé de côté, les objets d'une seule matière notés par leur part restée entière. À 0,005 près, le poids le plus fort l'emporte.
+
+### E153. Une tête fine qui lit aussi le relief
+
+- **Principe** (`labo.tete_fine --relief`) : P1, plus une branche qui lit les pentes du relief au pixel. Elle glisse la métrique de trame d'E152 sur toute l'image (mêmes couches, mêmes fenêtres de 6 mm, départ de ses poids) et part de zéro dans la tête. L'image ne se réduit jamais au-delà de 0,30 mm par pixel.
+- **Remplace P1b**, arrêtée avant d'avoir commencé. Lots avec relief : vS1, vR3, vB2, vM2, vD1, vA1, vB1, sB1 et mB1.
+- **Critère, écrit le 2026-12-29 à 18:05 UTC avant l'entraînement** (`P2`) : cote seule entre tige et talon de `sneakers` (réglage), rapportée au zéro appris hors de l'objet, sous 0, `d02_theiere` pas pire que P1 (perte 0,74), et perte hors objet avec t13, M1, `q~` et P2 de 0,2080 au plus.
+
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
 - **Modèle de sélection de matière de DuMaS** (poids publics, recherche seulement, `labo.dumas_selection`, recalcul conforme au code des auteurs à 1e-7 près en moyenne) : cliquer sur la tige ou sur un lacet prend presque tout le blanc de la chaussure, tissus et plastiques ensemble. Il lit une image sans reflet, comme nos têtes. Gardé comme avis d'appoint, à essayer sous une lampe si le temps le permet.
