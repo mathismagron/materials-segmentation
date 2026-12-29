@@ -3521,6 +3521,16 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Cause** : l'avis visuel donne +2,4 à +2,8 entre feutre et pastilles. t13 et M1 donnent -0,8 à -2,2. La tête a appris qu'une tache de couleur sur un tissu est un décor, et elle n'a jamais vu de petites pièces d'une autre matière : dans les montages, la plus petite tache faisait un dixième de l'objet.
 - **Essai** : 4 000 montages de vrais tissus de plus (`rc2`), où des pastilles, carrés et tirets d'un autre tissu sont semés, au hasard ou en grille (`labo.tete_visuelle.semis`). Le même semis sert aussi de décor à la recoloration, une fois sur sept : la forme ne doit pas donner la réponse, seule la trame le doit. Vu en grand avant de lancer.
 - **Critère** : écrit avant l'entraînement, une fois L6 lue.
+- **Second objet du même jeu, 01:39 UTC** : sur le hérisson, la chaîne réunit la fourrure du dos et le tissu ras du ventre. t13 réunit tout l'objet.
+- **Ce que dit chaque avis** (cote moyenne sur cinq vues, zones repérées par leur couleur dans l'image de base, à l'oeil) :
+
+  | | t13 | M1 | L1 | L4 | f1 | g1 | d1 |
+  |---|---|---|---|---|---|---|---|
+  | feutre et pastilles | -1,6 | -1,1 | **+2,6** | +1,4 | +0,6 | -1,0 | +2,7 |
+  | pastilles et pied | +0,7 | -1,8 | +0,1 | +1,0 | -1,7 | -2,3 | -1,1 |
+  | fourrure et tissu ras | +1,1 | 0,0 | -0,5 | +1,1 | -0,6 | -1,4 | +1,2 |
+
+  La tête g1 d'E107 (vraies photos étiquetées, une seule image de base) sépare les trois couples, là où L1 se trompe. Sur les objets annotés, ajouter les têtes g ne changeait presque rien (0,2201 contre 0,2207, E129). **Deux avis appris sur des données différentes protègent mieux hors de nos objets, même quand la note ne le montre pas.** Les cartes de la chaîne à quatre avis sont en cours.
 
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
