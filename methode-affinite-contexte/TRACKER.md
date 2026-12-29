@@ -3638,6 +3638,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   - On garde la meilleure note « sans l'objet ». À moins de 0,01 près, celle dont la note dépend le moins du niveau.
   - Le niveau est celui dont la moyenne lissée est la plus haute.
 - **Le témoin équitable, lu à 07:09 UTC** (t13 seul, voté, bords et reflets) : moyenne lissée **0,840** au niveau -0,25, contre 0,806 sans finitions. `sneakers` (réglage) y fait **0,51**, contre 0,37 sans finitions, et 0,53 à 0,55 pour nos chaînes au même niveau. `minotaur` reste à 0,13, `Shoe` à 0,65, `Moulage` à 0,55. Donc : **une bonne part du progrès de cette mission sur `sneakers` vient des finitions, qui servent à n'importe quel réseau**. Ce que l'avis visuel apporte se voit surtout sur `minotaur`, `Moulage`, `Shoe` et les objets d'OpenIllumination.
+- **La chaîne d'E109 avec les mêmes finitions, 07:30 UTC** : 0,870 lissée (0,844 sans). Le chemin depuis hier se partage donc ainsi : les finitions (vote, bords, reflets) +0,026, les nouvelles têtes et la moyenne des descriptions +0,018, soit 0,888.
 - **L'ARI seul cache une différence de qualité** (`sneakers`, zone de réglage, niveau -0,25, 07:12 UTC). Les lectures entre parenthèses sont les variantes fixées avec l'annotation :
 
   | | ARI | talon et pointe | tissus réunis | plastiques réunis | doublures et semelle | matières entières | couples séparés |
