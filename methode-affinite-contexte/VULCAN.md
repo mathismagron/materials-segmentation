@@ -165,39 +165,42 @@ sbatch cluster/simulateur_vulcan.sbatch        # 15 tâches de 2 000 scènes, 2 
 
 Une tâche coupée se relance telle quelle et saute ce qui est fait. Pour garder peu de place, ne garder que `recettes.jsonl` et refaire les scènes au besoin.
 
-## Après la quatrième mission : plusieurs réseaux qui lisent l'avis visuel
+## Après la quatrième mission : la tête fine qui lit le relief
 
-Écrit le 2026-12-29. Les fiches citées sont dans [`TRACKER.md`](TRACKER.md). **Rien n'a tourné sur Vulcan** : les durées viennent d'une L40S d'OVHcloud.
+Écrit le 2026-12-29. Les fiches citées sont dans [`TRACKER.md`](TRACKER.md). **Rien n'a tourné sur Vulcan** : les durées viennent d'une L40S d'OVHcloud. Cette section remplace le plan écrit le matin (huit réseaux lisant l'avis visuel) : deux graines de N115 ensemble n'apportaient rien (0,2192 contre 0,2175 et 0,2162 séparément), et N146 a baissé la perte sans changer les cartes (E150).
 
-**Pourquoi cette piste.** Plus de scènes simulées pour la tête visuelle n'aide plus (E133). Une tête de plus non plus (E136, E139). Ce qui a rendu la chaîne solide, c'est d'ajouter un troisième réseau physique d'un autre genre, N115, qui lit aussi l'avis visuel : la note « sans l'objet » passe de 0,864 à 0,898, et ne dépend presque plus du niveau de coupe (E140). Deux graines de N115 se valent (0,2175 et 0,2162 de perte). **À vérifier** : huit réseaux de ce genre, appris sur des moitiés de tissus et des scènes différentes, font-ils encore mieux que un ?
+**Pourquoi cette piste.** Trois faits du 2026-12-29. Le relief au pixel, tiré des lampes, montre la trame que la photo cache (E152). Une tête au pixel qui le lit est la meilleure jamais apprise, aire de 0,955 contre 0,943 pour nos cinq têtes réunies, et elle distingue la fourrure et les pastilles d'objets jamais vus (E153). Elle n'a pourtant appris que deux heures et quart, sur 13 600 lectures.
 
 | Étape | Contenu | Calcul mesuré sur une L40S | On continue si |
 |---|---|---|---|
-| 0 | Deux scènes, deux photos, dix pas : tout s'enchaîne | dix minutes | les pertes sont des nombres |
-| 1 | 6 000 scènes neuves, avec leurs photos sous six lampes (`labo.sim2.produire --lampes 6`, lois `v3+souples/B` et `v3+mesurees/B`, graines jamais prises) | 1 300 scènes par heure, donc 5 heures, en huit tâches | au moins 90 % des scènes réussies |
-| 2 | L'avis de la tête L1 sur ces scènes (`labo.yeux decrire`) | 0,55 s par lecture, 2 heures | |
-| 3 | Quatre réseaux, 6 000 pas chacun, au départ de M1, un quart des scènes chacun (`labo.apprendre --faces`) | 1,0 s par pas et 14 Go, 1 h 45 chacun | la perte hors objet de leur moyenne descend sous 0,245 seule (N115 : 0,260) |
-| 4 | Quatre de plus, au départ de t13 | 1 h 45 chacun | la chaîne passe sous 0,210 (0,2144 aujourd'hui) |
+| 0 | Vingt scènes, quarante pas, une lecture : tout s'enchaîne | vingt minutes | les pertes sont des nombres |
+| 1 | 8 000 scènes neuves avec photos sous six lampes et relief, deux poses : un tiers `v4+souples/A` et un tiers `v4` sur les chaussures à vraies pièces, un tiers `v4-chaussures` (autres objets, décors francs sous vernis) | 1 100 scènes par heure, donc 7 h 30, en huit tâches | 90 % des scènes réussies, et une planche regardée en grand |
+| 2 | Trois graines de la tête fine, 20 000 pas chacune, au départ de P2 (`--relief --par_piece --decor 0.3`) | 1,4 s par pas et 26 Go, 7 h 45 chacune | au pas 6 000, chaque graine dépasse 0,955 d'aire hors objet, et `d02_theiere` passe sous 0,60 de perte (0,88 pour P2) |
+| 3 | La moyenne des trois à la place de nos cinq têtes, dans la chaîne à trame (`labo.reunir essayer`, puis bords) | deux heures de processeur | F-score à 0,5 mm +0,02, et aucun objet protégé ne perd 0,03 |
+| 4 | Les pièces refaites avec elle (`labo.pieces3d`) | une heure | plafond de `sneakers` au-dessus de 0,945 |
 
-Total : environ un jour-GPU. **Point d'arrêt principal** : si l'étape 3 ne descend pas sous 0,245, le frein n'est pas le nombre de réseaux, et il faut de nouvelles annotations réelles avant tout calcul.
+Total : environ un jour et demi de carte. **Point d'arrêt principal** : si la théière reste au-dessus de 0,60 au pas 6 000, le décor n'est pas une affaire de quantité. Arrêter, et revoir la façon de poser les décors.
 
-**Données.** Les scènes se refont, elles ne se partagent pas. Sur le nœud de connexion : UBO2014 (`python -m labo.sim2.mesurees telecharger`), UBOFAB19 (à demander à l'université de Bonn, puis `python -m labo.sim2.tissus_axf`), modèles et textures comme dans la section précédente. Poids de départ : `nuit3-e095/poids/M1.pt`, `nuit4-e111/poids/N115.pt` et `nuit4-e111/tetes/L1.pt` du dépôt de données. DINOv3 demande un accès accepté sur Hugging Face.
+**Ce qui vaut plus que tout calcul** : deux ou trois vrais objets neufs, annotés, dont une autre chaussure. `sneakers` et `straw_hat` sont lus, et la chaîne à trame a été conçue en regardant la zone de réglage de `sneakers`. Sans objet neuf, aucun progrès ne peut plus se prouver.
 
-**Commandes** (depuis `methode-affinite-contexte/`, `$S` : dossier de travail, options exactes dans `nuit4-e111/scripts/` du dépôt de données) :
+**Données.** Les scènes se refont, elles ne se partagent pas. Sur le nœud de connexion : les cent chaussures (`simulateur-e076/chaussures_texverse/` du dépôt de données, CC BY 4.0), UBO2014 (`python -m labo.sim2.mesurees telecharger`), UBOFAB19 (à demander à l'université de Bonn, puis `python -m labo.sim2.tissus_axf`), modèles et textures comme dans la section précédente, DMS et DuMaS pour les vraies photos. Poids de départ : `nuit4-e111/tetes/` et `nuit4-e111/trame/`. DINOv3 demande un accès accepté sur Hugging Face.
+
+**Commandes** (depuis `methode-affinite-contexte/`, `$S` : dossier de travail) :
 
 ```bash
-# étape 1, une tâche de tableau par tranche de 750 graines (58000 à 63999)
-python -m labo.sim2.produire $S/scenes/v1 --loi v3+mesurees/B --graines 58000-58749 --refs 2 --tasser --brut 0 --lampes 6
-# étape 2
-python -m labo.yeux decrire $S/scenes/v1 $S/yeux/L1/v1 --tete $S/tetes/L1.pt
-# étape 3, une tâche par réseau, seule la graine et les lots changent
-PAS=6000 bash bras115.sh N201 11 L1 "v1"
-# lecture des objets de développement, puis poids des avis
-bash lire115.sh N201 L1
-python -m labo.reel.moyenner $S/lectures/m_v.json --reseaux t13 M1 N115 N201 --tetes q=... --essais "t13+M1+N115+q~" "t13+M1+N201+q~"
+# étape 1, une tâche de tableau par tranche de 750 graines, jamais prises (30000 à 37999)
+python -m labo.sim2.produire $S/scenes/w1 --loi v4+souples/A --famille chaussure_vraie --graines 30000-30749 --refs 2 --tasser --brut 0 --lampes 6 --spp 64,48
+python -m labo.sim2.produire $S/scenes/w2 --loi v4 --famille chaussure_vraie --graines 32700-33449 --refs 2 --tasser --brut 0 --lampes 6 --spp 64,48
+python -m labo.sim2.produire $S/scenes/w3 --loi v4-chaussures --graines 35400-36149 --refs 2 --tasser --brut 0 --lampes 6 --spp 64,48
+python -m labo.lampes lister $S/fine/w.liste.json $S/scenes/w1 $S/scenes/w2 $S/scenes/w3
+# étape 2, une tâche par graine. Une tâche coupée reprend toute seule à son dernier multiple de 500 pas
+python -m labo.tete_fine apprendre $S/fine/W1.pt --simulees $S/fine/w.liste.json --photos $D/dms --dumas $D/dumas --graine 11 --pas 20000 \
+  --parts "w1:1,w2:1,w3:1" --part 0.7 --part_dumas 0.15 --depart $S/fine/P2.pt --relief --par_piece --decor 0.3 --taux 4e-4 --ouvriers 6
+# lecture des objets de développement, puis poids des avis et cartes
+python -m labo.tete_fine decrire $S/photos2 $S/avis/W1 --tete $S/fine/W1.pt
+python -m labo.reel.moyenner $S/lectures/m_W.json --reseaux t13 M1 N115 --tetes w=$S/avis/W1+$S/avis/W2+$S/avis/W3 --essais "w~" "t13+M1+N115+w~"
+python -m labo.reunir essayer <pièces> $S/lectures/m_W.json $S/cartes/w --essai "t13+M1+N115+w~" --tetes w=... --trame <trame>
 ```
-
-**Ne pas noter `sneakers` ni `straw_hat` avec ces réseaux** pour annoncer un progrès : les deux sont lus. Juger sur les quinze objets de développement et sur un objet réel nouvellement annoté.
 
 ## Risques
 
