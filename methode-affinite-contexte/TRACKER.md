@@ -3557,7 +3557,9 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   - cylindre peint : le dessous, d'un autre aspect, se détache
   - restent de petits groupes parasites au bord du support, là où le maillage est inventé
 
-  Sur dix objets lus, un seul est nettement faux, le hérisson. **C'est la première tenue de la méthode sur un autre dispositif (P8)** : autres lampes, autres caméras, photos JPEG, maillages reconstruits sans scan.
+  - lu ensuite (07:31 UTC, `figures/nuit4_openillumination4.jpg`) : trois citrouilles empilées, blanche, verte et orange, restent une seule matière, et une citrouille émaillée mouchetée aussi. Leurs queues se détachent. Les creux sombres entre deux citrouilles forment un petit groupe parasite, chez t13 également
+
+  Sur douze objets lus, un seul est nettement faux, le hérisson. **C'est la première tenue de la méthode sur un autre dispositif (P8)** : autres lampes, autres caméras, photos JPEG, maillages reconstruits sans scan.
 
 ### E137. Réunir des têtes apprises sur des données différentes
 
