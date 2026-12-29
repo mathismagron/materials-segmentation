@@ -3960,6 +3960,18 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Remplace P1b**, arrêtée avant d'avoir commencé. Lots avec relief : vS1, vR3, vB2, vM2, vD1, vA1, vB1, sB1 et mB1.
 - **Critère, écrit le 2026-12-29 à 17:55 UTC avant l'entraînement** (`P2`) : cote seule entre tige et talon de `sneakers` (réglage), rapportée au zéro appris hors de l'objet, sous 0, `d02_theiere` pas pire que P1 (perte 0,74), et perte hors objet avec t13, M1, `q~` et P2 de 0,2080 au plus.
 - **Perte de P2, 2026-12-29 à 21:03 UTC** (6 000 pas, 2 h 15). Seule, c'est la meilleure tête jamais lue : aire de 0,955 hors objet (P1 0,944, `q~` 0,943), et **0,240 de perte et 0,975 d'aire sur `sneakers`** (0,317 et 0,961 pour `q~`). Elle bat `q~` sur neuf objets sur dix-huit, et perd surtout sur les décors et le Minotaure. Dans la somme avec t13, M1 et `q~` : 0,2140 de perte (seuil de 0,2080 manqué), mais la meilleure aire, 0,9805. Toute la perte vient encore de `d02_theiere` (0,88) : le décor bleu sur blanc. Tige et talon restent à +2,6, le critère écrit là-dessus est manqué : la trame par pièces d'E152 garde son rôle.
+- **P2 dans la chaîne à trame, 2026-12-29 vers 22:00 UTC** (réglages hors de l'objet, puis bords d'E132, écarts à la chaîne avec N115 et sans P2) :
+
+  | avis avec t13, M1 et la trame | `essayer` (référence 0,922) | F à 0,5 mm, réglage strict | F à 0,5 mm, réglage commun | note des 19, commun |
+  |---|---|---|---|---|
+  | N115, cinq têtes, P2 | 0,923 | **+0,024** | +0,010 | -0,005 |
+  | N115, P2 | 0,874 | -0,006 | +0,002 | -0,013 |
+  | **N146, cinq têtes, P2** | **0,927** | +0,012 | +0,011 | +0,003 |
+
+  **P2 n'est pas adoptée** : la première ligne ne tient le critère que grâce à `moka_pot` (sans lui, +0,005). La troisième gagne partout un peu, sans les 0,02 demandés : `sneakers` (réglage) y passe de 0,731 à 0,747 en note officielle et de 0,607 à **0,689** de F à 0,5 mm. Sans les cinq têtes, P2 coupe `moka_pot` et `minotaur`.
+  Sur les petites pièces réunies à tort, P2 se trompe moins (cote de +0,9, contre +1,5 pour P1 et +2,7 pour `q~`).
+- **La moyenne locale des bords manque son critère une seconde fois** : +0,0072 à 1 mm pour 0,01. Elle reste hors du dépôt.
+- **Un seul candidat pour P3, daté avant son arrivée** (`~/s/recul/critere_leviers.txt`) : t13, M1, N146, les cinq têtes et P3, la trame, puis les bords à moyenne locale. Il doit tenir le critère aux deux réglages.
 - **`P3`, lancée à la suite de P2** : 5 000 pas de plus au départ de P2, où la moitié des points se tire par pièce et non par matière (`--par_piece`). Raison : les fautes de contour viennent de petites pièces (E152), que nos tirages par aire ne montrent presque jamais.
 - **Comment P2 et P3 se jugent, écrit le 2026-12-29 à 20:11 UTC avant toute lecture** : dans la chaîne à trame (`labo.reunir essayer`, réglages hors de l'objet, puis bords d'E132), à la place des cinq têtes, puis à côté. Gardée si la moyenne des dix-neuf objets (parts restées entières pour ceux d'une seule matière) ne perd pas plus de 0,005, si le F-score à 0,5 mm gagne au moins 0,02, et si `sneakers`, `moka_pot`, `minotaur` et `buddha` ne perdent pas plus de 0,03. La perte par paires est donnée, elle ne décide plus.
 

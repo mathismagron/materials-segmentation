@@ -113,6 +113,13 @@ def test_resumer_compte_les_points_et_trouve_le_relais():
     assert M["bord"].tolist() == [[0, 4, 0], [4, 0, 13], [0, 13, 0]], "les atomes 4 et 5, puis 13 et 14, sont de part et d'autre"
 
 
+def test_une_cellule_hors_du_maillage_ne_compte_pas():
+    """Son point et sa normale valent zéro : gardée, elle irait à la pièce la plus proche de l'origine et en fausserait la cote."""
+    P, N = np.array([[5.0, 0, 0], [0, 0, 0], [6.0, 0, 0]]), np.array([[0, 0, 1.0], [0, 0, 0], [0, 1.0, 0]])
+    p, t, e = R.sur_le_maillage(N, P, np.arange(9.0).reshape(3, 3), np.array([1, 0, 2]))
+    assert p.tolist() == [[5, 0, 0], [6, 0, 0]] and t.tolist() == [[0, 2], [6, 8]] and e.tolist() == [1, 2]
+
+
 def test_la_carte_se_lit_comme_les_autres(tmp_path):
     from labo.reel.noter import carte_pleine
 

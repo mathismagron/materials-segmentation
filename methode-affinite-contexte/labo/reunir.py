@@ -190,6 +190,12 @@ def nappe_des_reseaux(objet, cas, reseaux, a):
     return garde["V"], {m: garde[m]["S"].float() for m in reseaux}
 
 
+def sur_le_maillage(N, P, T, e):
+    """Les points de surface, leur cote et leur matière, sans ceux qui viennent d'une cellule hors du maillage : leur point et leur normale valent zéro, et ils tomberaient tous dans la pièce la plus proche de l'origine."""
+    vu = np.linalg.norm(N, axis=1) > 0.5
+    return P[vu], T[np.ix_(vu, vu)], e[vu]
+
+
 def cote_des_points(objet, cas, a):
     """Points de surface, somme pesée des avis entre eux, et leur matière (0 inconnue). Comme `labo.reel.couples.nappe_de`, mais un objet sans annotation passe aussi. `sneakers` : zone de réglage seule."""
     from labo.reel.cotes import verite_de
@@ -211,11 +217,11 @@ def cote_des_points(objet, cas, a):
             e, noms = verite_de(c, torch.load(a.rasters / f"{c}__0.pt", weights_only=False))
             E.append(np.maximum(e, 0)[v["ia"]])
     seules = [m for m in membres if m in a.tetes]
-    P, _, _, pool, s = nappe(V, [f"S|{m}" for m in seules], valeurs=[f"Z|{m}" for m in moyennees])  # mêmes points que la nappe des réseaux : le tirage ne dépend que des appuis
+    P, N, _, pool, s = nappe(V, [f"S|{m}" for m in seules], valeurs=[f"Z|{m}" for m in moyennees])  # mêmes points que la nappe des réseaux : le tirage ne dépend que des appuis
     L |= {m: s[f"S|{m}"] for m in seules} | {m: cote_moyenne(s[f"Z|{m}"], biais[m]) for m in moyennees}
     total = (sum(r["poids"][m] * L[m] for m in membres) - r["zero"]).clamp(-BORNE, BORNE).numpy()
     e = np.array([E[k][i] for k, i in pool]) if E else np.zeros(len(P), int)
-    return P, total, np.where(cote(P) == -1, e, 0) if objet == "sneakers" else e, noms
+    return *sur_le_maillage(N, P, total, np.where(cote(P) == -1, e, 0) if objet == "sneakers" else e), noms
 
 
 def lire_atomes(d, rasters):
@@ -272,7 +278,7 @@ def mesurer(objet, a):
     fichier, r = mesures_de(a.sortie, a.essai, objet), json.loads(a.reglages.read_text(encoding="utf-8"))[a.essai]
     age = lambda dossier, motif: max((f.stat().st_mtime for f in Path(dossier).glob(motif)), default=0)
     pieces = [age(a.dossier, f"{objet}.pt"), age(a.decoupe / objet / "3d", "*_surface.npz")] if a.decoupe else [age(a.dossier, f"{objet}.pt"), hashlib.sha256(a.regles.read_bytes()).hexdigest()]
-    cle = [a.essai, r["poids"], r["zero"], {t: [(x, age(x, f"{objet}_*.npz")) for x in d.split("+")] for t, d in a.tetes.items()}, str(a.dossier), str(a.decoupe), pieces, str(a.rasters), str(a.lectures), a.sans_verite, "bord"]  # le dernier mot change quand les mesures gardées changent de forme
+    cle = [a.essai, r["poids"], r["zero"], {t: [(x, age(x, f"{objet}_*.npz")) for x in d.split("+")] for t, d in a.tetes.items()}, str(a.dossier), str(a.decoupe), pieces, str(a.rasters), str(a.lectures), a.sans_verite, "bord, points du maillage seuls"]  # le dernier mot change quand les mesures gardées changent de forme
     if fichier.exists() and (M := torch.load(fichier, weights_only=False))["cle"] == cle:
         return M
     d = p3.charger(a.dossier, objet, a.dev)
