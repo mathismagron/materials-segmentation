@@ -3586,6 +3586,9 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Cinquième tirage, 05:49 UTC** : `sneakers` 0,477. Moyenne des cinq tirages au niveau -0,25, avant la reprise des bords : **0,48**, écart-type 0,05.
 - **Critère, écrit le 2026-12-29 à 04:25 UTC avant lecture** : moyenne lissée pas plus basse de plus de 0,005, et écart entre le meilleur et le moins bon des niveaux -0,5 à 0 réduit d'au moins un tiers (0,036 aujourd'hui). Abandon si l'écart-type entre tirages est sous 0,01 partout.
 
+- **Lecture, 06:08 UTC : critère non atteint.** Moyenne lissée 0,888 contre 0,887, mais la moyenne va toujours de 0,870 à 0,906 entre les niveaux 0 et -0,25. Voter ne lisse pas le choix du niveau, et laisse plus de petits groupes.
+- **Question restante, critère écrit à 06:11 UTC avant lecture** : le vote réduit-il au moins le bruit du tirage ? Un second vote, avec cinq autres tirages, sur six objets. Le vote est gardé pour la preuve si les deux votes diffèrent de moins de 0,02 sur `sneakers`, `Shoe` et `moka_pot` au niveau -0,25, là où cinq tirages simples s'écartent de 0,12, 0,09 et 0,06.
+
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
 - **Modèle de sélection de matière de DuMaS** (poids publics, recherche seulement, `labo.dumas_selection`, recalcul conforme au code des auteurs à 1e-7 près en moyenne) : cliquer sur la tige ou sur un lacet prend presque tout le blanc de la chaussure, tissus et plastiques ensemble. Il lit une image sans reflet, comme nos têtes. Gardé comme avis d'appoint, à essayer sous une lampe si le temps le permet.
