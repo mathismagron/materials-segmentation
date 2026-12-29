@@ -3549,6 +3549,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   | 0 | 0,95 | 0,88 | 0,98 | 0,78 | 0,62 | 0,53 | 1,00 | 0,882 |
 
   Même moyenne que L1 seule (0,885), mais **toutes les contraintes de la mission sont tenues à la fois** : `moka_pot` ne perd plus que 0,02 sur la chaîne d'hier (0,97), contre 0,04 avec L1 seule. Et la note ne change presque pas de -0,5 à 0.
+- **Sans M1, 03:20 UTC** : 0,880 au mieux. `sneakers` monte à 0,65 et `d06_lanterne` à 0,97, mais `moka_pot` tombe à 0,81 et `d10_manette` à 0,79. M1 garde entiers les métaux et les plastiques, et réunit la coque, la mousse et le film de `sneakers`. On garde M1.
 - **Suite** : ajouter la seconde graine de L1 et la tête L9 à cette moyenne quand elles seront prêtes.
 
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
