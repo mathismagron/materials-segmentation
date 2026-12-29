@@ -3568,6 +3568,9 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   | **-0,25** | 0,95 | 0,97 | 0,98 | 0,80 | 0,97 | 0,55 | 1,00 | **0,907** | **0,887** |
   | 0 | 0,95 | 0,88 | 0,98 | 0,73 | 0,62 | 0,40 | 1,00 | 0,871 | 0,882 |
 
+- **Ce qui reste d'erreur dans la chaîne, 2026-12-29 à 05:20 UTC** (part de la perte par couple de matières, dix-huit objets) : les têtes disent presque toujours « même matière » quand un métal ou un brillant touche autre chose. Patine et bronze +2,8, plastique satiné et caoutchouc +2,9, acier et caoutchouc +2,0, fer et laiton +2,0, aluminium et plastique noir +1,2. t13 et M1 les séparent (-1 à -4) et rattrapent la plupart. À l'inverse, t13 et M1 ne voient pas les tissus, le marbre ni la cire. Les deux sortes d'avis se complètent, et aucune ne suffit.
+- **Règle d'entrée de L10 dans la moyenne, écrite le 2026-12-29 à 05:21 UTC avant sa lecture** : L10 (puis L10b) entre dans la moyenne simple si elle tient le critère d'E136 sur OpenIllumination (cotes de -0,5 au plus) et si la perte hors objet de la chaîne ne monte pas de plus de 1 % (0,2144). Le jeu d'OpenIllumination n'a servi à aucun réglage de poids ni de niveau.
+
 ### E138. Une partition votée par plusieurs tirages
 
 - **Seconde relecture par un Opus neuf, 2026-12-29 à 04:24 UTC, avant toute preuve.** Aucune fuite ni défaut de code trouvé. Trois corrections, vérifiées et suivies :
