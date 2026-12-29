@@ -72,6 +72,8 @@ def test_les_deux_moities_se_completent():
     table = {f"axf{i:04d}": {"famille": "tissu", "controle": i > 90} for i in range(100)} | {"leather01": {"famille": "cuir"}}
     a, b = B.moitie(table, "A"), B.moitie(table, "B")
     assert set(a) | set(b) == set(table) == set(B.moitie(table, "")) and 30 < len(a) < 75
+    e = B.moitie(table, "epais")
+    assert set(e) < set(table) and all(k in e for k in table if not k.startswith("axf"))
     assert set(a) & set(b) == {"leather01", *(k for k, x in table.items() if x.get("controle"))}
 
 

@@ -323,9 +323,13 @@ def disponibles(table, controle):
 
 
 def moitie(table, laquelle):
-    """« A » ou « B » : une moitié fixe des tissus AxF d'apprentissage, le reste de la base inchangé. Vide : tout. Deux réseaux qui s'enchaînent apprennent ainsi sur des tissus différents."""
+    """« A » ou « B » : une moitié fixe des tissus AxF d'apprentissage, le reste de la base inchangé. Vide : tout. Deux réseaux qui s'enchaînent apprennent ainsi sur des tissus différents.
+
+    « epais » (E142) : un tissu AxF sur 25 seulement. Les feutres et les tapis d'UBO2014, épais et poilus, font alors à peu près la moitié des tissus, au lieu d'un sur douze."""
     if not laquelle:
         return table
+    if laquelle == "epais":
+        return {k: x for k, x in table.items() if x.get("controle") or not k.startswith("axf") or zlib.crc32(k.encode()) % 25 == 0}
     assert laquelle in ("A", "B"), laquelle
     return {k: x for k, x in table.items() if x.get("controle") or not k.startswith("axf") or zlib.crc32(k.encode()) % 2 == "AB".index(laquelle)}
 
