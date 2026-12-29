@@ -38,7 +38,7 @@ def modele(L, **k):
 
 def sortie(m, L):
     C = J.cotes(L, AVIS)
-    b = J.chaine(C, AVIS)
+    b = J.chaine(C, AVIS, L["la"])
     x, c, vif = J.indices(L, C, AVIS, **J.quoi(m.config))
     return b, m(x, c, vif, b, L["aire"])
 
@@ -119,7 +119,7 @@ def test_les_augmentations_gardent_des_nombres_finis_et_les_matieres():
     g = torch.Generator().manual_seed(0)
     for _ in range(20):
         X = J.varier(L, AVIS, g)
-        C, presents = J.brouiller(J.cotes(X, AVIS), AVIS, g)
+        C, presents = J.brouiller(J.cotes(X, AVIS), AVIS, g, X["la"])
         x, c, _ = J.indices(X, C, AVIS)
         b = J.chaine(C, AVIS, presents)
         assert all(torch.isfinite(t).all() for t in (x, c, b)) and (X["n"].sum((1, 2)) > 0).all()
@@ -154,3 +154,45 @@ def test_la_perte_de_partition_ne_pousse_que_les_couples_mal_ranges():
     p.backward()
     assert float(p) > 0 and (faux.grad[0][~y[0]] > 0).all() and (faux.grad[0][y[0]] == 0).all()
 
+
+
+def test_un_avis_absent_ne_compte_pas():
+    r = scene()
+    sans = {**r, "avis": {a: x for a, x in r["avis"].items() if a != "M1"}}
+    L = J.garder_grandes(J.empiler([r, sans], AVIS, "cpu"))
+    assert L["la"].tolist() == [[1, 1, 1], [1, 0, 1]]
+    C = J.eteindre(J.cotes(L, AVIS), AVIS, L["la"])
+    b = J.chaine(C, AVIS, L["la"])
+    w, i, j = J.POIDS, *torch.tensor([[0], [1]])
+    attendu = (w["t13"] * C["t13"][0][1, i, j] + w["tetes"] * C["L1"][0][1, i, j]) * (w["t13"] + w["M1"] + w["tetes"]) / (w["t13"] + w["tetes"]) - w["zero"]
+    assert torch.allclose(b[1, i, j], attendu) and (C["M1"][0][1] == 0).all()
+
+
+def test_une_tete_lue_sur_une_vue_sur_deux_donne_la_moyenne_de_cette_vue():
+    r = scene()
+    s, c, b = r["avis"]["L1"]
+    moitie = {**r, "avis": {**r["avis"], "L1": (s * torch.tensor([1.0, 0.0])[None, :, None], c * torch.tensor([1.0, 0.0]), b * torch.tensor([1.0, 0.0]))}}
+    seule = {**r, "n": r["n"][:, :1], "mes": r["mes"][:, :1], "mes2": r["mes2"][:, :1], "avis": {a: (x[:, :1], y[:, :1], z[:1]) for a, (x, y, z) in r["avis"].items()}}
+    f = lambda q: J.cotes(J.empiler([q], AVIS, "cpu"), AVIS)["L1"][0]
+    assert torch.allclose(f(moitie), f(seule), atol=1e-4)
+
+
+def test_les_couleurs_melangees_ne_changent_que_la_couleur():
+    L = lot(scene((0, 0, 1, 1, 2, 2)))
+    m = J.melanger_couleurs(L, torch.Generator().manual_seed(3), 1.0)
+    autres = [k for k in range(J.NM) if k not in J.DE_LA_BASE]
+    assert torch.equal(m["mes"][..., autres], L["mes"][..., autres]) and not torch.allclose(m["mes"][..., J.DE_LA_BASE], L["mes"][..., J.DE_LA_BASE])
+    moyenne = lambda X: (X["mes"].sum(2) / X["n"].sum(2)[..., None])[0][:, J.DE_LA_BASE[0]].sort().values
+    assert torch.allclose(moyenne(m), moyenne(L), atol=1e-4), "les mêmes couleurs, à d'autres pièces"
+    assert torch.equal(m["bord"][..., [0, 1, 2, 5, 6, 7, 8]], L["bord"][..., [0, 1, 2, 5, 6, 7, 8]])
+    assert torch.equal(J.melanger_couleurs(L, torch.Generator().manual_seed(3), 0.0)["mes"], L["mes"])
+
+
+def test_sans_couleur_rien_ne_depend_de_la_couleur():
+    r = scene()
+    autre = {**r, "mes": r["mes"].clone(), "bord": r["bord"].clone()}
+    autre["mes"][..., [*J.DE_LA_BASE, *J.DU_REFLET]] *= 3
+    autre["bord"][..., 3:5] += 1
+    L, X = lot(r), lot(autre)
+    a, b = (J.indices(Y, J.cotes(Y, AVIS), AVIS, couleur=False) for Y in (L, X))
+    assert torch.allclose(a[0], b[0]) and torch.allclose(a[1], b[1])

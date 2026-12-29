@@ -3855,6 +3855,16 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Le juge apprend un raccourci, la couleur.** Elle trie les couples ambigus à 0,78 dans nos scènes, à 0,64 sur le réel. Sans elle, il n'apprend rien (0,206 sur les scènes de contrôle contre 0,203 pour la chaîne). Le profil du reflet au miroir ne trie rien sur les couples ambigus (aire 0,49 à 0,53) : mon repère coque et mousse est juste en moyenne, mais ne se généralise pas.
 - **Presque tout se joue sur les couples ambigus** (cote entre -1 et 2,5) : tous justes, la chaîne passerait de 0,784 à 0,893. Sur ceux de `sneakers`, l'écart de L1 seul trie à 0,92. **Il faut de meilleurs avis, plus que des mesures de pièce.**
 - **Dernier tour, borné** : vB2 et vB1 (quatre vues, chaussures et décors francs), avec la tête fine P1 et des couleurs tirées au hasard une fois sur deux. Critère, écrit à 15:38 UTC avant l'essai : 0,02 de mieux que la règle d'E151 sur les mêmes avis, sur deux graines, `sneakers` au moins égal, les trois objets protégés à 0,03 près. Sinon la piste s'arrête.
+- **Dernier tour, 2026-12-29 à 17:20 UTC : critère manqué, piste arrêtée.** 1 400 scènes, dont 400 de chaussures à quatre poses, avec P1, six juges. Référence, la règle d'E151 sur les mêmes avis : 0,911 et `sneakers` 0,749 au réglage lu après coup, 0,819 hors objet.
+
+  | | juge puis règle, hors objet | même réglage que la règle | `sneakers` |
+  |---|---|---|---|
+  | règle seule | **0,819** | **0,911** | **0,749** |
+  | couleurs mélangées, graines 1, 3 et 4 | 0,782, 0,799, 0,780 | 0,778, 0,852, 0,829 | 0,45, 0,53, 0,33 |
+  | sans aucune couleur, graines 1 et 2 | 0,849, 0,795 | 0,830, 0,835 | 0,65, 0,57 |
+
+- **Le juge apprend, mais ce qu'il apprend ne passe pas au réel** : -13 à -23 % de perte sur les scènes de contrôle, de -18 à +6 % sur les vrais objets selon la graine. `sneakers` recule avec tous. Il y remonte presque toutes les cotes à la fois : il se trompe sur le zéro de l'objet, ce qu'il devait justement régler.
+- **Conclusion** : à avis égaux, un modèle appris en simulation ne sait pas mieux que la règle quel écart compte. Une variante centrée par objet monte à 0,88 sur une liste d'avis et tombe à 0,74 et 0,78 sur les deux autres : écartée.
 
 ### E150. Le réseau physique réappris sur des chaussures
 

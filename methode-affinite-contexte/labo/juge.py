@@ -1,10 +1,14 @@
 """E149 : un juge qui voit toutes les pièces d'un objet avant de réunir. Il corrige la cote de la chaîne de chaque couple de pièces, et n'apprend que sur des scènes simulées.
 
     python -m labo.juge yeux <lot> <yeux> --tetes L1=<tete.pt> [L9=<tete.pt>]
-    python -m labo.juge extraire <lot de labo.sim2.produire> <sortie> --regles <regles.json de labo.pieces3d> --yeux L1=<dossier de labo.yeux> [--part i/n] [--max 600]
-    python -m labo.juge reels <dossier de labo.pieces3d preparer> <cartes de labo.pieces3d decouper> <sortie> --avis t13=<labo.exporter_z> M1=<labo.exporter_z> L1=<avis>
-    python -m labo.juge apprendre <modele.pt> --scenes <sortie d'extraire> [...] [--graine 1] [--sans_mesures] [--pas 6000]
-    python -m labo.juge noter <modele.pt> [...] --reels <sortie de reels> [--scenes <sortie d'extraire>]
+    python -m labo.juge fine <lot> <yeux> --nom P1 --tete <tete fine.pt> [--vues 4]
+    python -m labo.juge extraire <lot de labo.sim2.produire> <scenes> --regles <regles.json de labo.pieces3d> --yeux L1=<yeux/L1/lot> [...] --reseaux t13=<poids> M1=<poids>
+    python -m labo.juge ajouter <scenes> <yeux/P1> --nom P1 --lots <lot> [...]
+    python -m labo.juge reels <dossier de labo.pieces3d preparer> <cartes de labo.pieces3d decouper> <reels> --avis t13=<labo.exporter_z> M1=<labo.exporter_z> L1=<avis> [...] --photos <photos>
+    python -m labo.juge apprendre <modele.pt> --scenes <scenes>[:<nombre>] [...] --avis t13,M1,L1 [--melange 0.5 | --sans_couleur | --sans_mesures] [--partition 0.5]
+    python -m labo.juge noter <modele.pt> [...] --reels <reels> [--scenes <scenes>]
+
+**Piste arrêtée le 2026-12-29 (E149).** Le juge apprend bien sur les scènes simulées, même sans aucune couleur, mais ce qu'il apprend ne passe pas aux vrais objets : aucune recette ne bat la règle de `labo.reunir` sur deux graines.
 
 Une scène et un objet réel s'écrivent au même format : par pièce et par vue, des sommes. On peut donc enlever une vue, réunir deux pièces ou ajouter un avis sans relire une photo.
 
