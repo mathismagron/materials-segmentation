@@ -75,6 +75,9 @@ def toile_de(lampes, d, images):
 def decrire(a):
     from labo.tete_lampes import charger_etat, lire_tete, lire_vue, separer
 
+    fine = torch.load(a.tete, map_location="cpu", weights_only=True).get("genre") == "fine"
+    if fine:  # E146 : une description tous les deux pixels
+        from labo.tete_fine import charger_etat, lire_cellules
     tete, modele = charger_etat(a.tete, a.dev)
     a.yeux.mkdir(parents=True, exist_ok=True)
     (a.yeux / "yeux.txt").write_text(f"{a.tete} {a.images} images, {a.cote} pixels\n")
@@ -86,7 +89,7 @@ def decrire(a):
         return n, d, toile_de(a.lot / "lampes" / f"{n}.npz", d, a.images)
 
     def ecrire(n, v):
-        v, biais = separer(v, tete.biais.item(), len(tete.contexte) > 0)
+        v, biais = separer(v, tete.biais.item(), not fine and len(tete.contexte) > 0)
         tmp = a.yeux / f"{n}.tmp"
         with open(tmp, "wb") as f:
             np.savez(f, tete=v, biais=np.float32(biais))
@@ -97,7 +100,10 @@ def decrire(a):
             for i, (n, d, (vues, base, mp)) in enumerate(ex.map(preparer, faire[debut:debut + 64]), debut + 1):
                 h, w = d["masque"].shape
                 cel = np.flatnonzero(d["masque"].numpy().ravel() > 0)
-                v = lire_vue(modele, vues, mp, (h, w, d["q"]), cel, a.cote, lambda c: lire_tete(tete, c, base.to(a.dev)), a.dev, decalages=a.decalages)
+                if fine:
+                    v = lire_cellules(modele, tete, vues, base, mp, (h, w, d["q"]), cel, "768-1280", a.dev, a.decalages)
+                else:
+                    v = lire_vue(modele, vues, mp, (h, w, d["q"]), cel, a.cote, lambda c: lire_tete(tete, c, base.to(a.dev)), a.dev, decalages=a.decalages)
                 sortie.submit(ecrire, n, v.half().cpu().numpy())
                 if i % 200 == 0 or i == len(faire):
                     print(f"{i} sur {len(faire)} en {time.time() - t0:.0f} s", flush=True)

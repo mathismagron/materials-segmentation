@@ -326,12 +326,25 @@ def lire_image(modele, tete, vues, base, masque, cote, dev="cuda", essais=4):
     return total, h2 / H, w2 / W
 
 
-def decrire(a):
-    etat = torch.load(a.tete, map_location="cpu", weights_only=True)
+def charger_etat(chemin, dev):
+    etat = torch.load(chemin, map_location="cpu", weights_only=True)
+    assert etat.get("genre") == "fine", chemin
     tete = Fine(etat["dims"])
     tete.load_state_dict(etat["tete"])
-    tete.eval().to(a.dev)
-    modele = charger_modele(etat["modele"], a.dev)
+    return tete.eval().to(dev), charger_modele(etat["modele"], dev)
+
+
+def lire_cellules(modele, tete, vues, base, masque, forme, cellules, cote, dev="cuda", essais=4):
+    """La description lue au centre de chaque cellule [Nc, 32]. `forme` : (hauteur, largeur, pixels par cellule), `cellules` : leur rang."""
+    Z, sy, sx = lire_image(modele, tete, vues, base, masque, cote, dev, essais)
+    _, w, q = (int(v) for v in forme)
+    cy, cx = ((torch.as_tensor(c, dtype=torch.float32, device=dev) + 0.5) * q * s for c, s in ((cellules // w, sy), (cellules % w, sx)))
+    grille = torch.stack([2 * cx / Z.shape[2] - 1, 2 * cy / Z.shape[1] - 1], 1)[None, None]
+    return F.grid_sample(Z[None], grille, mode="bilinear", padding_mode="border", align_corners=False)[0, :, 0].T
+
+
+def decrire(a):
+    tete, modele = charger_etat(a.tete, a.dev)
     a.sortie.mkdir(parents=True, exist_ok=True)
     (a.sortie / "yeux.txt").write_text(f"{a.tete} {a.lampes} {a.cote}\n")
     fichiers = sorted(a.photos.glob("*__*.npz"))
@@ -341,15 +354,9 @@ def decrire(a):
             continue
         with np.load(f) as z:
             masque, forme, cellules = z["masque"], z["forme"], z["cellules"].astype(np.int64)
-        total, choix = 0.0, a.lampes.split(",")
-        for l in choix:
-            vues, base = choisir_images(f, l)
-            Z, sy, sx = lire_image(modele, tete, vues, base, masque, a.cote, a.dev, a.essais)
-            _, w, q = (int(v) for v in forme)
-            cy, cx = ((torch.as_tensor(c, dtype=torch.float32, device=a.dev) + 0.5) * q * s for c, s in ((cellules // w, sy), (cellules % w, sx)))
-            grille = torch.stack([2 * cx / Z.shape[2] - 1, 2 * cy / Z.shape[1] - 1], 1)[None, None]
-            total = total + F.grid_sample(Z[None], grille, mode="bilinear", padding_mode="border", align_corners=False)[0, :, 0].T / len(choix)
-        np.savez(a.sortie / f.name, tete=total.half().cpu().numpy(), biais=np.float32(tete.biais.item()))
+        choix = a.lampes.split(",")
+        z = sum(lire_cellules(modele, tete, *choisir_images(f, l), masque, forme, cellules, a.cote, a.dev, a.essais) for l in choix) / len(choix)
+        np.savez(a.sortie / f.name, tete=z.half().cpu().numpy(), biais=np.float32(tete.biais.item()))
     print("décrit", len(fichiers), "vues dans", a.sortie, flush=True)
 
 
