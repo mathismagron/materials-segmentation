@@ -3470,7 +3470,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Pourquoi, paire par paire.** L4 a gagné là où on l'attendait : métaux, plastiques et caoutchouc de `d03_perceuse`, `d05_bouilloire`, `d06_lanterne`, `d11_bougeoir`, coque et film noir de `sneakers`. Mais elle dit « même matière » pour des paires que la couleur sépare à juste titre : bronze et marbre, aluminium et plastique noir, bois et tissu, tige blanche et film noir.
   Sur un vrai objet, un changement de couleur annonce le plus souvent un changement de matière, le décor reste l'exception. Apprendre à ignorer la couleur coûte plus que ce que le décor rapporte. **E120 et E127 ont donc la même conclusion : ne pas effacer la couleur.**
 - **Essai** (L6) : la recette de L1, sans recoloration forte ni lecture sans albédo, avec toutes les scènes générales, 8 000 pas.
-- **Critère, écrit le 2026-12-29 à 00:09 UTC avant tout entraînement**, avec descriptions moyennées : perte hors objet avec t13 et M1 plus basse d'au moins 3 % que celle de L1 (0,2207), `minotaur` et `sneakers` pas plus hauts de plus de 0,01. Seconde graine (L7) avant tout gain annoncé.
+- **Critère, écrit le 2026-12-29 à 00:05 UTC avant tout entraînement**, avec descriptions moyennées : perte hors objet avec t13 et M1 plus basse d'au moins 3 % que celle de L1 (0,2207), `minotaur` et `sneakers` pas plus hauts de plus de 0,01. Seconde graine (L7) avant tout gain annoncé.
 
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
