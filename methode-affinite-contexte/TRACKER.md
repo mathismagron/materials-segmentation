@@ -3758,6 +3758,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Constat, vu sur la carte finale de `sneakers`** (zone de réglage) : le vote laisse de petits groupes en trop. La bande jaune y est en trois morceaux, et l'objet entier compte 32 groupes, dont 9 de plus de 1 %.
 - **Essai** (`labo.consensus.absorber`, `--miettes 0.01`) : après le vote, un groupe de moins de 1 % des points rejoint celui avec lequel sa cote moyenne est la plus haute, si la chaîne dit « même matière » au niveau demandé. Un petit groupe que tout oppose aux autres reste seul.
 - **Critère, écrit avant lecture** : moyenne lissée d'E130 pas plus basse de plus de 0,002, F-score à 1 mm pas plus bas de plus de 0,005, et au moins un tiers de groupes en moins. La chaîne d'E141 et ses preuves ne changent pas : ce serait un nettoyage pour la suite.
+- **Lecture, 2026-12-29 à 11:09 UTC : critère manqué de peu.** Moyenne lissée 0,901 contre 0,900, F-score à 1 mm 0,804 contre 0,803 : rien n'est perdu. Mais 80 groupes au lieu de 104 sur dix-neuf objets, soit 23 % de moins pour un tiers demandé. Les miettes étaient surtout sur `sneakers`, qui passe de 32 à 15 groupes, et sur `plate`, de 3 à 1. Ailleurs, il n'y avait presque rien à ranger. L'option reste disponible, éteinte par défaut. Elle est utile pour montrer ou exporter une carte.
 
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
