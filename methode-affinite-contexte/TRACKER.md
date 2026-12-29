@@ -3326,6 +3326,8 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Ce que cela apprend, et qui contredit mon raisonnement** : la formule est juste, mais sur les autres objets deux pièces d'une **même** matière sont aussi éloignées que deux matières de `sneakers`. Comparer à l'accord interne ne suffit donc pas, il faut un descripteur qui ignore la pièce et retient la matière. C'est un apprentissage (E114), pas une décision.
 - **Vu au passage** : la chaîne d'E109 coupe `plate` en deux groupes.
 
+- **Rejugée le 2026-12-29 à 06:00 UTC avec les nouvelles têtes** (couples de régions d'E135, chaque objet laissé de côté) : 0,2539 avec la cote seule, 0,2543 avec l'écart seul, 0,2610 avec les deux. Toujours rien à gagner. Dans `sneakers`, la cote seule classe déjà les couples de régions presque sans faute (aire 0,986) : c'est le seuil de cet objet qui est mal placé, pas l'ordre.
+
 ### E119. De vraies photos sans étiquettes (OpenIllumination)
 
 - **Fait** : `labo.reel.openillum` lit les 20 objets photographiés lampe par lampe (22 vues, 142 lampes). Deux défauts du jeu corrigés : le point principal des caméras manque (retrouvé à 1 pixel près), et la position des lampes est donnée dans un autre repère. Les lampes n'ont pas la même intensité (19 % d'écart type, mesuré sur la boule).
@@ -3581,6 +3583,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   - Aussi noté : la zone de contrôle de `sneakers` n'est pas vierge (E109 avait lu l'objet entier), et `plate` a fixé le seuil d'E134, donc elle ne prouve plus rien.
 - **Idée suivie** : la partition se décide sur un seul tirage de 3 000 points. On mesure d'abord ce bruit (cinq tirages), puis cinq tirages et trois niveaux voisins votent ensemble (`labo.consensus`, `--tirages 5`).
 - **Le bruit, mesuré à 05:26 UTC** : même chaîne, même niveau (-0,25), quatre tirages de points. `sneakers` (réglage) : 0,513, 0,517, 0,499 et **0,400**. `Shoe` : 0,82, 0,81, 0,73 et 0,81. `moka_pot` : 0,91, 0,87, 0,91 et 0,93. Une seule réunion de groupes fait la différence. Toutes les notes de carte données jusqu'ici portent ce bruit, d'environ 0,05 sur `sneakers`.
+- **Cinquième tirage, 05:49 UTC** : `sneakers` 0,477. Moyenne des cinq tirages au niveau -0,25, avant la reprise des bords : **0,48**, écart-type 0,05.
 - **Critère, écrit le 2026-12-29 à 04:25 UTC avant lecture** : moyenne lissée pas plus basse de plus de 0,005, et écart entre le meilleur et le moins bon des niveaux -0,5 à 0 réduit d'au moins un tiers (0,036 aujourd'hui). Abandon si l'écart-type entre tirages est sous 0,01 partout.
 
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
