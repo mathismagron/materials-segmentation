@@ -42,3 +42,14 @@ def test_separation_et_temoins():
     grossiere = np.where(v == 1, 1, 2)
     t = zones.temoins(v, v, P, grossiere, tirages=30)
     assert t["bandes"]["moyenne"] < 0.5 and t["reference_coupee"]["sans_coupe"] < t["reference_coupee"]["moyenne"] < 1  # couper au hasard fait monter une carte trop grossière
+
+
+def test_intervalles_des_ecarts():
+    h = np.random.default_rng(0)
+    P = h.uniform(0, 100, (6000, 3))
+    v = 1 + (P[:, 0] // 25).astype(int)
+    bruit = lambda p: np.where(h.random(6000) < p, v, h.integers(1, 5, 6000))
+    r = zones.ecarts(v, {"bonne": bruit(0.95), "moins bonne": bruit(0.7), "pareille": bruit(0.95)}, P, tirages=300)
+    assert r["bonne"]["ecart"] == (0.0, 0.0, 0.0) and r["moins bonne"]["ecart"][1] > 0.1
+    a, b, c = r["pareille"]["ecart"]
+    assert b < 0 < c and b < a < c and r["bonne"]["ari"][1] < r["bonne"]["ari"][0] < r["bonne"]["ari"][2]

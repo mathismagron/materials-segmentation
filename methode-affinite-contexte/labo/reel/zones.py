@@ -107,6 +107,24 @@ def temoins(vrai, e, P, reference=None, tirages=200, graine=0):
     return r
 
 
+def ecarts(vrai, cartes, P, morceaux=40, tirages=2000, graine=0):
+    """Intervalles à 95 % : la surface se coupe en morceaux, que l'on retire au hasard avec remise. Rend, par carte, (ARI, bas, haut), puis son écart à la première carte (écart, bas, haut)."""
+    from scipy.cluster.vq import kmeans2
+
+    q = kmeans2(np.asarray(P, float), morceaux, minit="++", seed=graine)[1]
+    v = np.unique(vrai, return_inverse=True)[1]
+    T = {}
+    for nom, e in cartes.items():
+        k = np.unique(e, return_inverse=True)[1]
+        T[nom] = np.zeros((morceaux, v.max() + 1, k.max() + 1))
+        np.add.at(T[nom], (q, v, k), 1)
+    W = np.random.default_rng(graine).multinomial(morceaux, np.full(morceaux, 1 / morceaux), tirages)
+    A = {n: np.array([ari_table(np.tensordot(w, t, 1)) for w in W]) for n, t in T.items()}
+    plein, premier = {n: ari_table(t.sum(0)) for n, t in T.items()}, next(iter(T))
+    borne = lambda x: (float(np.quantile(x, 0.025)), float(np.quantile(x, 0.975)))
+    return {n: {"ari": (plein[n], *borne(A[n])), "ecart": (plein[premier] - plein[n], *borne(A[premier] - A[n]))} for n in T}
+
+
 def surface(objet):
     """Points de la surface (les mêmes que `labo.reel.noter`), leur face et leur place, gardés sur le disque."""
     from affinite_contexte.lecture import charger_scene
@@ -166,6 +184,22 @@ def noter(objet, dossier, zone, detail=False, reference=None):
     return notes
 
 
+def lire_zone(objet, dossiers, zone):
+    """Matière vraie (lecture principale), étiquettes de chaque carte et place des points sûrs d'une zone."""
+    from donnees import annotation, zones
+
+    r, s, P = surface(objet)
+    base = annotation.dossier_verite(r["jeu"], objet)
+    legende = json.loads((base / "materiaux.json").read_text(encoding="utf-8"))
+    lire = lambda n: np.asarray(np.load(base / f"{n}_faces.npy", mmap_mode="r")[s["faces"]]) if (base / f"{n}_faces.npy").exists() else None
+    mat, zone_faces = lire("materiau"), lire("zone")
+    vrai = zones.lecture_carte(legende, mat, zone_faces, None) if zone_faces is not None else mat
+    E = [etiquettes(objet, Path(d), r, s) for d in dossiers]
+    ici = np.ones(len(vrai), bool) if zone == "tout" else cote(P) == (1 if zone == "controle" else -1)
+    g = ici & (vrai > 0) & (vrai != 255) & np.all([e > 0 for e in E], 0)
+    return vrai[g], [e[g] for e in E], P[g]
+
+
 def inscrire(nom, objet, raison, notes):
     REGISTRE.parent.mkdir(parents=True, exist_ok=True)
     with REGISTRE.open("a", encoding="utf-8") as f:
@@ -180,6 +214,7 @@ def principal():
     p.add_argument("--raison")
     p.add_argument("--detail", action="store_true")
     p.add_argument("--reference", type=Path, help="cartes 3d de t13 : donne les témoins au hasard")
+    p.add_argument("--ecarts", action="store_true", help="intervalles à 95 % de chaque note et de son écart à la première carte")
     p.add_argument("--json", type=Path)
     a = p.parse_args()
     assert len(a.cartes) % 2 == 0, "un nom et un dossier par carte"
@@ -204,6 +239,13 @@ def principal():
                 print(f"{m[:28]:>28s} {l[0]:4.1f} " + "".join(f"{x:6d}" for x in l[1:]))
             for c in ("reunies", "coupees", "ari_si_separe"):
                 print(c, d[c])
+    if a.ecarts:
+        noms, dossiers = a.cartes[::2], a.cartes[1::2]
+        vrai, E, P = lire_zone(a.objet, dossiers, a.zone)
+        print(f"\n{'intervalles à 95 %, 40 morceaux':32s}{'ARI':>8s}{'':16s}{'écart de ' + noms[0]:>24s}")
+        R["ecarts"] = ecarts(vrai, dict(zip(noms, E)), P)
+        for n, x in R["ecarts"].items():
+            print("{:32s}{:8.3f} [{:.3f} ; {:.3f}] {:+12.3f} [{:+.3f} ; {:+.3f}]".format(n, *x["ari"], *x["ecart"]))
     if a.json:
         a.json.write_text(json.dumps(R, indent=1, ensure_ascii=False), encoding="utf-8")
 
