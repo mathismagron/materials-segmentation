@@ -3534,6 +3534,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
   La tête g1 d'E107 (vraies photos étiquetées, une seule image de base) sépare les trois couples, là où L1 se trompe. Sur les objets annotés, ajouter les têtes g ne changeait presque rien (0,2201 contre 0,2207, E129). **Deux avis appris sur des données différentes protègent mieux hors de nos objets, même quand la note ne le montre pas.** 
 - **Cartes de la chaîne à quatre avis** (t13, M1, `L1~`, `g~`, bords et reflets, 02:08 UTC) : meilleure moyenne lissée 0,886, contre 0,885 sans g. Égalité sur nos objets, comme attendu : le gain se cherche ailleurs.
+- **Vu sur OpenIllumination, 02:20 UTC** (`figures/nuit4_openillumination.jpg`, photos CC BY 4.0) : avec g, le champignon a exactement ses **trois matières**, feutre, pastilles et pied, sur un dispositif jamais vu (P8). Le hérisson garde sa fourrure et son tissu ras réunis, seuls les oreilles, le museau et l'oeil se détachent.
 
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
