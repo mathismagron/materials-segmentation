@@ -17,11 +17,15 @@ def _exemple(tmp_path):
         Image.fromarray(x).save(t, "JPEG", quality=95)
         d[f"i{i}"] = np.frombuffer(t.getvalue(), np.uint8)
     np.savez_compressed(tmp_path / "1_0.npz", m=m, pas=np.float32(0.3), **d)
-    return Octets([("simulee", {"fichier": str(tmp_path / "1_0.npz"), "metaux": [2]}, (1, i)) for i in range(4)], 3)
+    (tmp_path / "1_3.npz").write_bytes((tmp_path / "1_0.npz").read_bytes())
+    x = {"fichier": str(tmp_path / "1_0.npz"), "metaux": [2], "soeurs": [str(tmp_path / "1_3.npz")]}
+    return Octets([("simulee", x, (1, i)) for i in range(4)], 3, 0.5)
 
 
 def test_transformer_garde_les_matieres_en_place(tmp_path):
-    for ex in _exemple(tmp_path):
+    vues = list(_exemple(tmp_path))
+    assert {len(v) for v in vues} <= {1, 2}
+    for ex in (ex for v in vues for ex in v):
         toile, base, e, q, classes = transformer(ex, 256, "cpu", 1.0)
         assert toile.shape[1:] == (3, 256, 256) and e.shape == (256 // PAS, 256 // PAS) and len(toile) == len(base)
         assert set(e.unique().tolist()) <= {0, 1, 2} and (e > 0).any()
@@ -30,7 +34,7 @@ def test_transformer_garde_les_matieres_en_place(tmp_path):
 
 def test_la_tete_apprend_un_bord(tmp_path):
     torch.manual_seed(0)
-    source, *x = "simulee", *transformer(_exemple(tmp_path)[0], 64, "cpu", 0.0)
+    source, *x = "simulee", *transformer(_exemple(tmp_path)[0][0], 64, "cpu", 0.0)
     toile, base, e, q, classes = x
     e = torch.ones(32, 32, dtype=torch.long)
     e[:, 16:] = 2
@@ -42,7 +46,7 @@ def test_la_tete_apprend_un_bord(tmp_path):
     for _ in range(25):
         z = tete(couches, toile, base)
         assert z.shape == (32, 32, 32)
-        a, b = pertes(z, e, e, classes, tete.biais, True, g, n=200, ancres=100)
+        a, b = pertes([(z, e, e), (z, e, e)], classes, tete.biais, True, g, n=200, ancres=100)
         opt.zero_grad(), (a + b).backward(), opt.step()
         L.append(float(b))
     assert L[-1] < 0.6 * L[0]

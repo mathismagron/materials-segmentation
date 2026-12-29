@@ -69,19 +69,27 @@ class Fine(nn.Module):
 
 
 class Octets(torch.utils.data.Dataset):
-    """Les fichiers d'un exemple, sans décoder les photos : octets JPEG, matière par pixel, pièce d'un seul tenant, classe de chaque matière."""
+    """Les fichiers d'un exemple, sans décoder les photos : octets JPEG, matière par pixel, pièce d'un seul tenant, classe de chaque matière.
 
-    def __init__(self, ordre, images):
-        self.ordre, self.images = ordre, images
+    `paires` : part des scènes simulées lues sous deux poses à la fois. Leurs descriptions se comparent entre elles : à la lecture, celles de huit vues se moyennent (E129)."""
+
+    def __init__(self, ordre, images, paires=0.0):
+        self.ordre, self.images, self.paires = ordre, images, paires
 
     def __len__(self):
         return len(self.ordre)
 
     def __getitem__(self, i):
-        from scipy import ndimage
-
         source, x, graine = self.ordre[i]
         rng = np.random.default_rng(graine)
+        vues = [self.lire(source, x, rng)]
+        if source == "simulee" and x.get("soeurs") and rng.random() < self.paires:
+            vues.append(self.lire(source, {**x, "fichier": x["soeurs"][int(rng.integers(len(x["soeurs"])))]}, rng))
+        return vues
+
+    def lire(self, source, x, rng):
+        from scipy import ndimage
+
         if source == "simulee":
             with np.load(x["fichier"]) as z:
                 dispo = sorted((k for k in z.files if k[0] == "i" and k[1:].isdigit()), key=lambda k: int(k[1:]))
@@ -191,16 +199,16 @@ def tirer(e, n, g):
     return ou[cles.topk(min(n, len(ou))).indices]
 
 
-def pertes(z, e, q, classes, biais, simulee, g, n=1200, ancres=1500, voisins=16, entre=0.4):
-    """(perte entre points de toute la vue, perte entre points proches)."""
-    D, h, w = z.shape
-    Z, plat, Q = z.flatten(1).T.float(), e.flatten(), q.flatten()
-    i = tirer(e, n, g)
-    if len(i) < 50:
+def pertes(vues, classes, biais, simulee, g, n=1200, ancres=1500, voisins=16, entre=0.4):
+    """(perte entre points de toute la vue, perte entre points proches). `vues` : [(z [D, h, w], matière [h, w], pièce [h, w])], une ou deux poses d'une même scène."""
+    I = [tirer(e, n // len(vues), g) for _, e, _ in vues]
+    if sum(map(len, I)) < 50:
         return None
-    a, c, p = plat[i], classes[plat[i]], Q[i]
-    n2 = Z[i].square().sum(1)
-    S = biais - (n2[:, None] + n2[None] - 2 * Z[i] @ Z[i].T).clamp_min(0)  # `cdist` rend un gradient infini à distance nulle
+    Zi = torch.cat([z.flatten(1)[:, i].T.float() for (z, _, _), i in zip(vues, I)])
+    a = torch.cat([e.flatten()[i] for (_, e, _), i in zip(vues, I)])
+    p = torch.cat([q.flatten()[i] + 100_000 * k for k, ((_, _, q), i) in enumerate(zip(vues, I))])
+    c, n2 = classes[a], Zi.square().sum(1)
+    S = biais - (n2[:, None] + n2[None] - 2 * Zi @ Zi.T).clamp_min(0)  # `cdist` rend un gradient infini à distance nulle
     meme = a[:, None] == a[None]
     poids = (meme | (c[:, None] != c[None])).float().fill_diagonal_(0)
     if simulee:  # deux pièces séparées d'une même matière : elles pèsent `entre` de ses paires
@@ -209,16 +217,24 @@ def pertes(z, e, q, classes, biais, simulee, g, n=1200, ancres=1500, voisins=16,
         if dedans > 0 and dehors > 0:
             poids = torch.where(meme & loin, poids * (entre / (1 - entre) * dedans / dehors).clamp(1, 20), poids)
     else:  # un morceau « tissu » d'une photo réunit parfois deux habits qui se touchent
-        lieu = torch.stack([i // w, i % w], 1)
+        w = vues[0][1].shape[1]
+        lieu = torch.stack([I[0] // w, I[0] % w], 1)
         loin = (lieu[:, None] - lieu[None]).abs().amax(-1) > 90
         poids = poids * ~((c[:, None] == TISSU) & (c[None] == TISSU) & loin)
     grande = entropie(S, meme, poids) if len(torch.unique(a)) > 1 else None
-    # paires proches
+    L = [x for (z, e, _), i in zip(vues, I) if len(i) for x in [proches(z, e, i, classes, biais, g, ancres // len(vues), voisins)] if x is not None]
+    return grande, torch.stack(L).mean() if L else None
+
+
+def proches(z, e, i, classes, biais, g, ancres, voisins):
+    """Des paires de points voisins, la moitié à 4 descriptions au plus d'un bord. `i` : des places déjà tirées, pour l'autre moitié."""
+    D, h, w = z.shape
+    Z, plat = z.flatten(1).T.float(), e.flatten()
     E = F.pad(e[None, None].float(), (4, 4, 4, 4))
     haut, bas = F.max_pool2d(E, 9, 1)[0, 0], -F.max_pool2d(-torch.where(E > 0, E, 1e9), 9, 1)[0, 0]
     bord = ((haut != bas) & (e > 0)).flatten().nonzero()[:, 0]
     if len(bord) < 20:
-        return grande, None
+        return None
     au_bord = bord[torch.randint(len(bord), (ancres // 2,), device=e.device, generator=g)]
     partout = i[torch.randint(len(i), (ancres // 2,), device=e.device, generator=g)]
     k = torch.cat([au_bord, partout])
@@ -230,7 +246,7 @@ def pertes(z, e, q, classes, biais, simulee, g, n=1200, ancres=1500, voisins=16,
     meme = plat[k][:, None] == plat[j]
     ok &= (plat[j] > 0) & (meme | (classes[plat[k]][:, None] != classes[plat[j]])) & (j != k[:, None])
     s = biais - ((Z[k][:, None] - Z[j]) ** 2).sum(-1)
-    return grande, entropie(s, meme, ok.float())
+    return entropie(s, meme, ok.float())
 
 
 # ------------------------------------------------------------------------------------------------ apprendre et lire
@@ -247,14 +263,20 @@ def apprendre(a):
     cote = a.cote // 16 * 16
     ordre, *tailles = ordre_de(a, rng)
     print("lectures simulées, photos DMS, DuMaS :", *tailles, flush=True)
-    charger = torch.utils.data.DataLoader(Octets(ordre, a.images), batch_size=a.lot, num_workers=a.ouvriers, collate_fn=list, prefetch_factor=4 if a.ouvriers else None)
+    poses = {}
+    for x in {x["fichier"]: x for s, x, _ in ordre if s == "simulee"}.values():
+        poses.setdefault(x["fichier"].rsplit("_", 1)[0], []).append(x)
+    for l in poses.values():
+        for x in l:
+            x["soeurs"] = [y["fichier"] for y in l if y is not x]
+    charger = torch.utils.data.DataLoader(Octets(ordre, a.images, a.paires), batch_size=a.lot, num_workers=a.ouvriers, collate_fn=list, prefetch_factor=4 if a.ouvriers else None)
     g = torch.Generator(a.dev).manual_seed(a.graine)
     tete = opt = moyenne = None
     chauffe, cumul, journal, t0 = max(1, min(300, a.pas // 10)), {}, [], time.time()
     a.sortie.parent.mkdir(parents=True, exist_ok=True)
     for etape, lot in enumerate(charger, 1):
-        lot = [(ex[0], *transformer(ex, cote, a.dev, a.couleur[ex[0]])) for ex in lot]
-        cartes = descripteurs(modele, torch.cat([x[1] for x in lot]), a.dev)
+        lot = [(vues[0][0], [transformer(ex, cote, a.dev, a.couleur[ex[0]]) for ex in vues]) for vues in lot]
+        cartes = descripteurs(modele, torch.cat([v[0] for _, vues in lot for v in vues]), a.dev)
         if tete is None:
             tete = Fine([c.shape[1] for c in cartes]).to(a.dev)
             if a.depart:
@@ -264,15 +286,17 @@ def apprendre(a):
         for gr in opt.param_groups:
             gr["lr"] = a.taux * gr["facteur"] * min(etape / chauffe, 0.5 * (1 + math.cos(math.pi * max(0, etape - chauffe) / max(1, a.pas - chauffe))))
         L, debut = [], 0
-        for source, toiles, base, e, q, classes in lot:
-            k = len(toiles)
-            with torch.autocast("cuda", torch.bfloat16, enabled=a.dev.startswith("cuda")):
-                z = tete([c[debut:debut + k] for c in cartes], toiles, base)
-            debut += k
-            r = pertes(z, e, q, classes, tete.biais, source == "simulee", g)
+        for source, vues in lot:
+            lues = []
+            for toiles, base, e, q, classes in vues:
+                k = len(toiles)
+                with torch.autocast("cuda", torch.bfloat16, enabled=a.dev.startswith("cuda")):
+                    lues.append((tete([c[debut:debut + k] for c in cartes], toiles, base), e, q))
+                debut += k
+            r = pertes(lues, classes, tete.biais, source == "simulee", g)
             for nom, v, w in zip(("global", "local"), r or (), (1.0, a.local)):
                 if v is not None and not torch.isfinite(v):
-                    print("perte non finie", etape, source, nom, bool(torch.isfinite(z).all()), [bool(torch.isfinite(c).all()) for c in cartes], flush=True)
+                    print("perte non finie", etape, source, nom, flush=True)
                 elif v is not None:
                     L.append(w * v)
                     cumul.setdefault(f"{source}_{nom}", []).append(v.detach())
@@ -383,6 +407,7 @@ def principal(argv=None):
     b.add_argument("--taux", type=float, default=6e-4)
     b.add_argument("--local", type=float, default=1.0, help="poids des paires proches")
     b.add_argument("--couleur", type=lambda x: dict(zip(("simulee", "dumas", "dms"), map(float, x.split(",")))), default={"simulee": 0.25, "dumas": 0.3, "dms": 0.4}, help="part des exemples où des zones changent de couleur")
+    b.add_argument("--paires", type=float, default=0.5, help="part des scènes simulées lues sous deux poses à la fois")
     b.add_argument("--modele", default="dinov3")
     b.add_argument("--depart", type=Path)
     b.add_argument("--graine", type=int, default=1)
