@@ -221,7 +221,7 @@ def reprendre_un(tache):
     from labo.bords import avis_cellules
     from labo.reel.avis import noter
 
-    objet, source, sortie, avis, methode, photos, portee = tache
+    objet, source, sortie, avis, methode, photos, portee, notee = tache
     torch.set_num_threads(2)
     but, V, R = sortie / objet / "3d", [], []
     but.mkdir(parents=True, exist_ok=True)
@@ -244,6 +244,8 @@ def reprendre_un(tache):
         np.savez_compressed(but / f.name, **r)
     s = source / objet / "3d" / f"{objet}_surface.npz"
     (but / s.name).write_bytes(s.read_bytes())
+    if not notee:
+        return objet, float("nan"), float("nan")
     if objet in ("sneakers", "plate"):
         from labo.reel import zones
 
@@ -259,7 +261,7 @@ def reprendre_un(tache):
 def reprendre(a):
     source = dossier_de(a.carte)
     with ProcessPoolExecutor(a.fils) as ex:
-        for o, avant, apres in ex.map(reprendre_un, [(o, source, S / "cartes" / a.sortie / source.name, a.avis, a.methode, a.photos, a.portee) for o in a.objets]):
+        for o, avant, apres in ex.map(reprendre_un, [(o, source, S / "cartes" / a.sortie / source.name, a.avis, a.methode, a.photos, a.portee, not a.sans_note) for o in a.objets]):
             print(f"{o:14s} {avant:.3f} -> {apres:.3f}", flush=True)
 
 
@@ -275,6 +277,7 @@ def principal():
     r.add_argument("--avis", nargs="+", required=True, type=lambda x: (x.rsplit(":", 1)[0], float(x.rsplit(":", 1)[1])), help="descriptions par cellule d'une tête (`labo.tete_lampes decrire`) ou d'un réseau (`labo.exporter_z`), et leur poids dans la chaîne")
     r.add_argument("--methode", choices=("groupes", "crf", "vues", "vues+crf"), default="vues+crf", help="`crf` : colle la frontière aux contours de la photo. `vues` : les avis de toutes les vues se moyennent d'abord")
     r.add_argument("--portee", type=float, default=PORTEE_MM, help="de combien une frontière peut bouger au plus, en mm")
+    r.add_argument("--sans_note", action="store_true")
     r.add_argument("--photos", type=Path, default=S / "photos2")
     r.set_defaults(faire=reprendre)
     for x in (m, r):
