@@ -157,7 +157,8 @@ def test_apprendre_puis_decrire(tmp_path, monkeypatch):
         assert set(f.files) == {"tete", "biais"} and f["tete"].shape == (192, 32)
         z, biais = f["tete"].astype(np.float32), float(f["biais"])
     s = biais - ((z[:, None] - z[None]) ** 2).sum(-1)
-    a, b = np.flatnonzero(j.ravel() < 6), np.flatnonzero(j.ravel() > 9)
+    dedans = (i.ravel() > 1) & (i.ravel() < 10)  # loin du cadre, où le faux modèle mêle le fond gris à la couleur
+    a, b = np.flatnonzero((j.ravel() > 1) & (j.ravel() < 6) & dedans), np.flatnonzero((j.ravel() > 9) & (j.ravel() < 14) & dedans)
     assert (s[np.ix_(a, a)] > 0).mean() > 0.95 and (s[np.ix_(b, b)] > 0).mean() > 0.95 and (s[np.ix_(a, b)] < 0).mean() > 0.95
 
     # la commande `auc` lit ce fichier, avec la distance euclidienne pour `tete`
