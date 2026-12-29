@@ -10,24 +10,30 @@ suivi et les expériences dans [`TRACKER.md`](TRACKER.md).
 
 ## État
 
-Au 2026-12-28 : piste en cours, non validée. Résumé de la dernière nuit dans [`BILAN_NUIT3.md`](BILAN_NUIT3.md), détail dans le [suivi](TRACKER.md) (E095 à E110). Nuit d'avant : [`BILAN_NUIT2.md`](BILAN_NUIT2.md).
+Au 2026-12-29 : piste en cours, non validée. Résumé de la dernière mission dans [`BILAN_NUIT4.md`](BILAN_NUIT4.md), détail dans le [suivi](TRACKER.md) (E111 à E143). Mission d'avant : [`BILAN_NUIT3.md`](BILAN_NUIT3.md).
 
-**Version conseillée : t13 et M1, avec un avis visuel** (moyenne de cinq petites têtes sur DINOv3 gelé, apprises sur de vraies photos et des images étiquetées par matière). Une seule carte 3D par objet, décalage 0,25. Réglages dans [`resultats/e109_reglages.json`](resultats/e109_reglages.json). Poids sur le dépôt de données, dossiers `nuit3-e095/` et `poids/affinite-contexte/t13/`. Ni M1 ni les têtes n'ont vu de modèle proche d'un objet annoté.
+**Version conseillée : la chaîne figée d'E140.** Trois réseaux physiques (t13, M1, N115) et la moyenne de cinq petites têtes sur DINOv3 gelé, dont trois lisent cinq photos de la même vue prises sous des lampes différentes. La partition se vote, les bords se reprennent sur toutes les vues et sur la photo, et deux groupes qui brillent pareil se réunissent. Une seule carte 3D par objet, niveau -0,25. Poids, réglages et scripts : dossier `nuit4-e111/` du dépôt de données.
 
-| Quatre objets réels annotés, ARI de la carte 3D | `moka_pot` | `minotaur` | `buddha` | `sneakers` | moyenne |
-|---|---|---|---|---|---|
-| **t13, M1 et avis visuel** | 0,97 | **0,90** | 0,98 | 0,33 | **0,80** |
-| t13 seul | 0,90 | 0,12 | 0,98 | **0,41** | 0,60 |
-| P1 seul, conseillé la veille | 0,98 | 0,14 | 0,98 | 0,28 | 0,60 |
+| ARI de la carte 3D | `sneakers`, zone de contrôle | `straw_hat` | `moka_pot` | `minotaur` | `buddha` | `plate`, part entière |
+|---|---|---|---|---|---|---|
+| **chaîne conseillée** | **0,566** | **0,953** | 0,95 | **0,97** | 0,98 | 1,00 |
+| t13, avec les mêmes finitions | 0,538 | 0,898 | 0,87 | 0,13 | 0,93 | 0,99 |
+| t13 seul, comme avant la mission | 0,353 | 0,858 | 0,91 | 0,12 | 0,97 | 1,00 |
+| chaîne d'E109, conseillée la veille | 0,323 | pas lue | 0,97 | 0,83 | 0,98 | 0,97 |
 
-**Ses limites** : `sneakers`, lu une seule fois à la fin, reste sous les 0,45 visés et sous t13. Les tissus blancs s'y confondent entre eux, et la mousse avec le plastique blanc. Avec tous les tissus comptés comme une seule matière, la chaîne fait 0,43 et t13 0,20. Garder t13 seul en comparaison sur ce genre d'objet. Le poids de chaque avis est réglé sur seize objets dont `moka_pot` et `buddha`.
-L'avis visuel repose sur un modèle pré-entraîné (question Q13 du socle, à trancher par les encadrants), et ses poids sont en usage non commercial.
+Les deux premières colonnes sont des preuves, lues une seule fois avec une chaîne figée (E141). Les autres objets ont servi au réglage, sauf `minotaur`.
 
-![sneakers](figures/nuit3_sneakers.jpg)
+![sneakers](figures/nuit4_sneakers.jpg)
 
-*De gauche à droite : photo, vérité, version conseillée, t13 seul, P2 avec l'avis visuel. Photos : MARTINE, CC BY 4.0.*
+*Zone de réglage de `sneakers` : photo, annotation, t13 avant la mission, chaîne de la veille, chaîne conseillée. Photos : MARTINE, CC BY 4.0.*
 
-Refaire toute la chaîne sur un objet, sur une machine à carte NVIDIA : `OBJET=moka_pot bash labo/reel/final_e109.sh <réglages.json> "t13 M1" "t13+M1+toutes"`. Évaluer un réseau seul : `bash labo/reel/evaluer_ici.sh <nom> <poids> -`.
+**Ce qui marche** : `sneakers` a presque toutes ses matières, avec des bords justes à un millimètre près dans deux tiers des cas. Un décor brillant ne coupe plus l'objet. La même chaîne, sans réglage, lit correctement onze objets sur douze d'un autre dispositif, OpenIllumination (jugé à l'oeil).
+
+**Ses limites** : la mousse, la coque et le film de `sneakers` restent réunis, comme la tige et le talon. La fourrure et le tissu ras d'une peluche aussi. Une bonne part du gain vient des finitions, utiles à n'importe quel réseau. Plus aucun objet réel annoté n'est vierge : le prochain progrès demandera de nouvelles annotations. L'avis visuel repose sur un modèle pré-entraîné (question Q13 du socle), et ses poids sont en usage non commercial.
+
+**Lire un objet neuf** : `nuit4-e111/scripts/final.sh <objet> chaine_finale.env`, sur une machine à carte NVIDIA de 16 Go au moins, environ huit minutes. Puis `python -m labo.reel.surface_pleine <cartes> <sortie> --lot jeu:tier:objet` pose la carte sur le maillage, une matière par face.
+
+**Lancer les tests** : `PYTHONPATH=.:../donnees python -m pytest -q tests`.
 
 Ce qui suit date des missions d'avant et ne donne plus la version conseillée.
 
