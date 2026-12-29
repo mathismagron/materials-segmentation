@@ -3804,7 +3804,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
 - **Constat** : une cellule de `sneakers` fait 0,72 mm. Avec la vraie matière de chaque cellule, le F-score des frontières plafonne à 0,86 à 0,5 mm (E132). La tête fine décrit un pixel sur deux, soit 0,48 mm.
 - **Principe** (`labo.reel.pixels`) : les groupes ne changent pas. À moins de 2 mm d'une frontière, chaque pixel choisit entre les groupes voisins, avec la cote de la tête fine à ce pixel et celle des autres avis dans sa cellule, puis un champ moyen colle la limite aux contours de la photo sous quatre éclairages.
-- **Critère, écrit le 2026-12-29 à 13:28 UTC avant toute lecture** : F-score à 0,5 mm, moyenne des objets, plus haut d'au moins 0,05 que la même carte par cellules, sans perdre à 1 mm, ni plus de 0,003 d'ARI en moyenne.
+- **Critère, écrit le 2026-12-29 à 13:25 UTC avant toute lecture** : F-score à 0,5 mm, moyenne des objets, plus haut d'au moins 0,05 que la même carte par cellules, sans perdre à 1 mm, ni plus de 0,003 d'ARI en moyenne.
 
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 

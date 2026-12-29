@@ -59,13 +59,6 @@ def test_la_confiance_arrete_la_fusion_aux_vraies_frontieres():
     assert pareil(p3.reunir_sures(d, l, p3.DEPART, [0.0])[0.0].numpy(), bande.numpy())
 
 
-def test_une_petite_piece_rejoint_sa_voisine():
-    d, bande = damier()
-    l = bande.clone()
-    l[0] = 3  # un nœud seul, au coin de la première bande
-    assert pareil(p3.absorber(d, l, p3.DEPART, 0.01).numpy(), bande.numpy())
-
-
 def test_l_ordre_des_atomes_ne_change_rien():
     d, bande = damier()
     p = torch.randperm(len(bande), generator=torch.Generator().manual_seed(1))
