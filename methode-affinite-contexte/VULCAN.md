@@ -165,6 +165,40 @@ sbatch cluster/simulateur_vulcan.sbatch        # 15 tâches de 2 000 scènes, 2 
 
 Une tâche coupée se relance telle quelle et saute ce qui est fait. Pour garder peu de place, ne garder que `recettes.jsonl` et refaire les scènes au besoin.
 
+## Après la quatrième mission : plusieurs réseaux qui lisent l'avis visuel
+
+Écrit le 2026-12-29. Les fiches citées sont dans [`TRACKER.md`](TRACKER.md). **Rien n'a tourné sur Vulcan** : les durées viennent d'une L40S d'OVHcloud.
+
+**Pourquoi cette piste.** Plus de scènes simulées pour la tête visuelle n'aide plus (E133). Une tête de plus non plus (E136, E139). Ce qui a rendu la chaîne solide, c'est d'ajouter un troisième réseau physique d'un autre genre, N115, qui lit aussi l'avis visuel : la note « sans l'objet » passe de 0,864 à 0,898, et ne dépend presque plus du niveau de coupe (E140). Deux graines de N115 se valent (0,2175 et 0,2162 de perte). **À vérifier** : huit réseaux de ce genre, appris sur des moitiés de tissus et des scènes différentes, font-ils encore mieux que un ?
+
+| Étape | Contenu | Calcul mesuré sur une L40S | On continue si |
+|---|---|---|---|
+| 0 | Deux scènes, deux photos, dix pas : tout s'enchaîne | dix minutes | les pertes sont des nombres |
+| 1 | 6 000 scènes neuves, avec leurs photos sous six lampes (`labo.sim2.produire --lampes 6`, lois `v3+souples/B` et `v3+mesurees/B`, graines jamais prises) | 1 300 scènes par heure, donc 5 heures, en huit tâches | au moins 90 % des scènes réussies |
+| 2 | L'avis de la tête L1 sur ces scènes (`labo.yeux decrire`) | 0,55 s par lecture, 2 heures | |
+| 3 | Quatre réseaux, 6 000 pas chacun, au départ de M1, un quart des scènes chacun (`labo.apprendre --faces`) | 1,0 s par pas et 14 Go, 1 h 45 chacun | la perte hors objet de leur moyenne descend sous 0,245 seule (N115 : 0,260) |
+| 4 | Quatre de plus, au départ de t13 | 1 h 45 chacun | la chaîne passe sous 0,210 (0,2144 aujourd'hui) |
+
+Total : environ un jour-GPU. **Point d'arrêt principal** : si l'étape 3 ne descend pas sous 0,245, le frein n'est pas le nombre de réseaux, et il faut de nouvelles annotations réelles avant tout calcul.
+
+**Données.** Les scènes se refont, elles ne se partagent pas. Sur le nœud de connexion : UBO2014 (`python -m labo.sim2.mesurees telecharger`), UBOFAB19 (à demander à l'université de Bonn, puis `python -m labo.sim2.tissus_axf`), modèles et textures comme dans la section précédente. Poids de départ : `nuit3-e095/poids/M1.pt`, `nuit4-e111/poids/N115.pt` et `nuit4-e111/tetes/L1.pt` du dépôt de données. DINOv3 demande un accès accepté sur Hugging Face.
+
+**Commandes** (depuis `methode-affinite-contexte/`, `$S` : dossier de travail, options exactes dans `nuit4-e111/scripts/` du dépôt de données) :
+
+```bash
+# étape 1, une tâche de tableau par tranche de 750 graines (58000 à 63999)
+python -m labo.sim2.produire $S/scenes/v1 --loi v3+mesurees/B --graines 58000-58749 --refs 2 --tasser --brut 0 --lampes 6
+# étape 2
+python -m labo.yeux decrire $S/scenes/v1 $S/yeux/L1/v1 --tete $S/tetes/L1.pt
+# étape 3, une tâche par réseau, seule la graine et les lots changent
+PAS=6000 bash bras115.sh V1 11 L1 "v1"
+# lecture des objets de développement, puis poids des avis
+bash lire115.sh V1 L1
+python -m labo.reel.moyenner $S/lectures/m_v.json --reseaux t13 M1 N115 V1 --tetes q=... --essais "t13+M1+N115+q~" "t13+M1+V1+q~"
+```
+
+**Ne pas noter `sneakers` ni `straw_hat` avec ces réseaux** pour annoncer un progrès : les deux sont lus. Juger sur les quinze objets de développement et sur un objet réel nouvellement annoté.
+
 ## Risques
 
 - Le lot de validation a servi à deux versions de la mission. Pour l'étape 4, rendre de nouvelles scènes.
