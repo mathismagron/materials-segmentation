@@ -3477,7 +3477,10 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   - **L'avis visuel seul abîme les bords** : il est flou sur 3 à 5 mm. Les bords nets viennent de t13 et M1, qui décrivent chaque cellule. Il faut donc les trois avis (`labo.exporter_z` écrit ceux des réseaux).
   - **Réunir les vues est le plus gros gain.** Les groupes ont les mêmes numéros dans toutes les vues, donc leurs cotes se moyennent, même celles de réseaux qui décrivent chaque vue à leur façon.
   - `sneakers` (zone de réglage) : 0,518 à 0,651 à 1 mm, et 0,540 à 0,573 d'ARI. `minotaur` : 0,468 à 0,741, et 0,908 à 0,970 d'ARI.
-  - **Critère presque atteint** : +0,10 à 1 mm (il fallait 0,05) et +0,017 d'ARI moyen, mais `Shoe` perd 0,017 d'ARI et `d09_radio` 0,010, pour 0,01 permis par objet. Essais en cours sur la portée.
+  - **Critère presque atteint** : +0,10 à 1 mm (il fallait 0,05) et +0,017 d'ARI moyen, mais `Shoe` perd 0,017 d'ARI et `d09_radio` 0,010, pour 0,01 permis par objet.
+- **Portée de 2,5, 5 ou 10 mm, 00:26 UTC, dix-neuf objets** : F-score à 1 mm 0,781, 0,796 et 0,806, contre 0,693 au départ. Moyenne d'E130 0,881, 0,880 et 0,881, contre 0,871. Le résultat dépend donc peu de ce réglage. On garde 5 mm, fixé avant toute lecture. **Adopté**, avec la perte de `Shoe` en réserve.
+- **Essai 2, 00:32 UTC : gain trop petit.** Avis visuel lu deux fois plus fin (`--cote 2048`) : 0,684 contre 0,677 à 0,5 mm, 0,746 contre 0,742 à 1 mm, pour quatre fois plus de calcul. Non gardé.
+- **Plafond des cellules** : avec la vraie matière de chaque cellule, `sneakers` ferait 0,86 à 0,5 mm et 0,96 à 1 mm. Descendre au pixel ne servirait donc à rien aujourd'hui : ce qui manque aux frontières vient des matières encore réunies, pas de la finesse.
 
 ### E133. Les scènes générales sans effacer la couleur
 
@@ -3498,6 +3501,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Règle** (`labo.reflets`) : deux groupes nettement brillants, dont les profils diffèrent de 0,25 au plus et la teinte du reflet de 0,25 au plus, sont la même matière. C'est la définition P1, appliquée à des groupes. Le seuil a été fixé en regardant ces objets : il faudra le juger ailleurs (preuve finale, OpenIllumination).
 - **Critère, écrit le 2026-12-29 à 00:28 UTC avant de lire les cartes** : `plate` détachée de 0,03 au plus, moyenne d'E130 plus haute d'au moins 0,005, et aucun objet ne perd plus de 0,005.
 - **Lecture, 00:30 UTC : critère atteint** (après les bords d'E132, niveau -0,25). `plate` passe de 0,702 à **1,000**, `d04_sac` de 0,721 à 0,877, aucun autre objet ne change. Moyenne d'E130 : 0,880 à **0,890**.
+- **À tous les niveaux, 00:38 UTC** (t13, M1, `L1~`, bords, reflets) : meilleure moyenne lissée **0,885** (niveau -0,5), 0,890 au niveau -0,25, contre 0,844 pour E109. Le meilleur niveau par objet ne donnerait plus que 0,896 : le choix du niveau, qui coûtait 0,09 au début (E121), ne coûte presque plus rien.
 
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
