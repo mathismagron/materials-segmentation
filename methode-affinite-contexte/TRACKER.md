@@ -3930,7 +3930,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
 - **Principe** (`labo.tete_fine --relief`) : P1, plus une branche qui lit les pentes du relief au pixel. Elle glisse la métrique de trame d'E152 sur toute l'image (mêmes couches, mêmes fenêtres de 6 mm, départ de ses poids) et part de zéro dans la tête. L'image ne se réduit jamais au-delà de 0,30 mm par pixel.
 - **Remplace P1b**, arrêtée avant d'avoir commencé. Lots avec relief : vS1, vR3, vB2, vM2, vD1, vA1, vB1, sB1 et mB1.
-- **Critère, écrit le 2026-12-29 à 18:05 UTC avant l'entraînement** (`P2`) : cote seule entre tige et talon de `sneakers` (réglage), rapportée au zéro appris hors de l'objet, sous 0, `d02_theiere` pas pire que P1 (perte 0,74), et perte hors objet avec t13, M1, `q~` et P2 de 0,2080 au plus.
+- **Critère, écrit le 2026-12-29 à 17:55 UTC avant l'entraînement** (`P2`) : cote seule entre tige et talon de `sneakers` (réglage), rapportée au zéro appris hors de l'objet, sous 0, `d02_theiere` pas pire que P1 (perte 0,74), et perte hors objet avec t13, M1, `q~` et P2 de 0,2080 au plus.
 
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 

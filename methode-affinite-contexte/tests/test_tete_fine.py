@@ -4,7 +4,7 @@ import numpy as np
 import torch
 from PIL import Image
 
-from labo.tete_fine import PAS, Fine, Octets, pertes, poser_decor, transformer
+from labo.tete_fine import PAS, Fine, Octets, Relief, pertes, poser_decor, transformer
 
 
 def _exemple(tmp_path):
@@ -27,7 +27,7 @@ def test_transformer_garde_les_matieres_en_place(tmp_path):
     assert {len(v) for v in vues} <= {1, 2}
     for ex in (ex for v in vues for ex in v):
         toile, base, e, q, classes, relief = transformer(ex, 256, "cpu", 1.0, 0.5)
-        assert relief is None
+        assert relief[0] is None
         assert toile.shape[1:] == (3, 256, 256) and e.shape == (256 // PAS, 256 // PAS) and len(toile) == len(base)
         assert set(e.unique().tolist()) <= {0, 1, 2} and (e > 0).any()
         assert ((e > 0) == (q > 0)).all() and classes.tolist() == [0, 1001, 1002]
@@ -87,11 +87,25 @@ def test_le_relief_part_de_zero_puis_suit_la_photo():
     o = torch.from_numpy(np.frombuffer(t.getvalue(), np.uint8).copy())
     signes = set()
     for graine in range(12):
-        ex = ("simulee", [o, o], torch.tensor([False]), torch.from_numpy(m), torch.from_numpy(m), torch.tensor([0, 1001]), [], graine, r.half())
-        toile, _, _, _, _, rel = transformer(ex, 64, "cpu", 0.0)
+        ex = ("simulee", [o, o], torch.tensor([False]), torch.from_numpy(m), torch.from_numpy(m), torch.tensor([0, 1001]), [], graine, r.half(), 0.25)
+        toile, _, _, _, _, (rel, mm) = transformer(ex, 64, "cpu", 0.0)
         clair = toile[0].float().mean(0)
         fort = rel[0].abs() > 0.25
         if fort.sum() > 50 and (~fort & (rel[5] > 0.5)).sum() > 50:
             assert clair[fort].mean() > clair[~fort & (rel[5] > 0.5)].mean()
             signes.add(int(torch.sign(rel[0][fort].mean())))
     assert signes == {-1, 1}
+
+
+def test_la_trame_glissee_vaut_la_fenetre():
+    """Au milieu d'une grande zone, deux trames de périodes différentes se décrivent différemment, et la même se décrit pareil ailleurs."""
+    torch.manual_seed(0)
+    m = Relief()
+    y, x = torch.meshgrid(torch.arange(160.0), torch.arange(160.0), indexing="ij")
+    r = torch.zeros(6, 160, 160)
+    r[5] = 1
+    r[0] = torch.where(x < 80, torch.sin(2 * torch.pi * x / 5), torch.sin(2 * torch.pi * x / 9)) * 0.3
+    f2, f4 = m(r, 0.25)
+    assert f2.shape == (1, 96, 80, 80) and f4.shape == (1, 272, 40, 40)
+    d = lambda a, b: float((f4[0, :, a, 8] - f4[0, :, b[0], b[1]]).norm())
+    assert d(12, (28, 8)) < 0.2 * d(12, (12, 32))
