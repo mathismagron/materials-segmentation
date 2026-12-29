@@ -136,11 +136,30 @@ def effacer(vues, masque, clarte=0.35):
     return sortie
 
 
-class Melange(torch.utils.data.Dataset):
-    """`ordre` : (source, entrée, graine). Rend les toiles [K, 3, c, c], le rôle de chacune, les jetons tirés, leur morceau et leur classe. `teintes` : part des scènes recoloriées fortement. `nues` : part des scènes lues sans leur albédo (`effacer`)."""
+def relumer(v, k, rng):
+    """`k` images de la même photo sous des lumières inventées (E136) : un dégradé dirigé, des ombres douces, parfois une ombre franche. La matière n'y change pas.
 
-    def __init__(self, ordre, cote, pas, n, images, teintes=0.0, nues=0.0):
-        self.ordre, self.cote, self.pas, self.n, self.images, self.teintes, self.nues = ordre, cote, pas, n, images, teintes, nues
+    Une photo ordinaire n'a qu'une image, une vue à plusieurs lampes en a cinq : sans cela, la tête reconnaît d'où vient l'exemple et n'applique pas aux secondes ce qu'elle apprend sur les premières."""
+    lin, (h, w), sorties = LINEAIRE[v], v.shape[:2], []
+    y, x = np.mgrid[:h, :w].astype(np.float32) / max(h, w)
+    for _ in range(k):
+        a = rng.uniform(0, 2 * math.pi)
+        champ = rng.uniform(0.3, 1.6) * ((x - 0.5) * math.cos(a) + (y - 0.5) * math.sin(a))
+        champ = champ + rng.uniform(0.1, 0.5) * np.asarray(Image.fromarray(rng.standard_normal((5, 5)).astype(np.float32)).resize((w, h), Image.BICUBIC))
+        g = np.exp(champ + rng.normal(-0.1, 0.25))
+        if rng.random() < 0.35:  # une ombre portée, sombre et à bord assez net
+            b = np.asarray(Image.fromarray(rng.standard_normal((4, 4)).astype(np.float32)).resize((w, h), Image.BICUBIC))
+            g = g * (1 - rng.uniform(0.7, 0.97) / (1 + np.exp(np.clip((rng.uniform(0.5, 1.2) - b) * 25, -30, 30))))
+        z = np.clip(lin * g[..., None], 0, 1)
+        sorties.append(np.round(255 * np.where(z <= 0.0031308, 12.92 * z, 1.055 * np.maximum(z, 1e-9) ** (1 / 2.4) - 0.055)).astype(np.uint8))
+    return sorties
+
+
+class Melange(torch.utils.data.Dataset):
+    """`ordre` : (source, entrée, graine). Rend les toiles [K, 3, c, c], le rôle de chacune, les jetons tirés, leur morceau et leur classe. `teintes` : part des scènes recoloriées fortement. `nues` : part des scènes lues sans leur albédo (`effacer`). `relues` : part des photos ordinaires lues sous plusieurs lumières inventées (`relumer`)."""
+
+    def __init__(self, ordre, cote, pas, n, images, teintes=0.0, nues=0.0, relues=0.0):
+        self.ordre, self.cote, self.pas, self.n, self.images, self.teintes, self.nues, self.relues = ordre, cote, pas, n, images, teintes, nues, relues
 
     def __len__(self):
         return len(self.ordre)
@@ -176,6 +195,9 @@ class Melange(torch.utils.data.Dataset):
             d = Path(x["dossier"])
             vues, base = [np.asarray(Image.open(d / "photos" / f"{x['id']}.jpg").convert("RGB"))], [False]
             teintee = False
+            if rng.random() < self.relues:
+                k, avec = int(rng.integers(1, self.images + 1)), rng.random() < 0.5  # `avec` : la photo telle quelle tient le rôle de l'image de base
+                vues, base = ([vues[0]] if avec else []) + relumer(vues[0], max(1, k - avec), rng), [avec] + [False] * (max(1, k - avec) + avec - 1)
             carte, classes, objet = np.asarray(Image.open(d / "morceaux" / f"{x['id']}.png")), [VOISINES.get(c, c) for c in x["classes"]], source == "dumas"
         g = int(rng.integers(2**62))  # la même transformation pour toutes les images : même cadre, mêmes zones recolorées
         options = dict(couleur=0.0, miroir=0.0) if source == "controle" else {}
@@ -249,7 +271,7 @@ def apprendre(a):
     cote = a.cote // modele.pas * modele.pas
     ordre, *tailles = ordre_de(a, rng)
     print("lectures simulées, photos DMS, DuMaS :", *tailles, flush=True)
-    charger = torch.utils.data.DataLoader(Melange(ordre, cote, modele.pas, JETONS, a.images, a.teintes, a.nues), batch_size=a.lot, num_workers=a.ouvriers, collate_fn=list, prefetch_factor=4 if a.ouvriers else None)
+    charger = torch.utils.data.DataLoader(Melange(ordre, cote, modele.pas, JETONS, a.images, a.teintes, a.nues, a.relues), batch_size=a.lot, num_workers=a.ouvriers, collate_fn=list, prefetch_factor=4 if a.ouvriers else None)
     tete = opt = None
     assert a.affiner or a.modele != "neuf", "un encodeur tiré au hasard doit apprendre : --affiner 1 --taux_corps 1e-3"
     corps = degeler(modele, a.affiner) if a.affiner else {}
@@ -453,6 +475,7 @@ def principal(argv=None):
     b.add_argument("--contexte", type=int, default=0, help="couches où chaque point consulte le reste de la vue (E123). Avec --depart, seules ces couches partent de zéro")
     b.add_argument("--teintes", type=float, default=0.0, help="part des scènes à plusieurs lampes dont chaque pièce est recoloriée fortement (`teinter`)")
     b.add_argument("--nues", type=float, default=0.0, help="part des scènes à plusieurs lampes lues sans leur albédo (`effacer`)")
+    b.add_argument("--relues", type=float, default=0.0, help="part des photos ordinaires lues sous plusieurs lumières inventées (`relumer`)")
     b.add_argument("--affiner", type=int, default=0, help="nombre de blocs du modèle visuel qui apprennent aussi, depuis le dernier. 0 : gelé")
     b.add_argument("--taux_corps", type=float, default=2e-5)
     b.add_argument("--pres", type=int, default=6)

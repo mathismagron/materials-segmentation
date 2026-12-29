@@ -229,3 +229,26 @@ def test_les_scenes_nues_se_lisent(tmp_path, monkeypatch):
     for source in ("simulee", "controle"):
         toiles, base, *_ = tl.Melange([(source, x, 3)], 160, 16, 200, 3, teintes=1.0, nues=1.0)[0]
         assert not base.any() and len(toiles) in (1, 2, 3) and (source == "simulee" or len(toiles) == 3)
+
+
+def test_une_photo_ordinaire_sous_plusieurs_lumieres(tmp_path):
+    rng = np.random.default_rng(0)
+    v = np.full((60, 80, 3), 150, np.uint8)
+    v[:, 40:] = (90, 150, 60)
+    x = tl.relumer(v, 4, rng)
+    assert len(x) == 4 and all(i.shape == v.shape and i.dtype == np.uint8 for i in x) and not np.array_equal(x[0], x[1])
+    l = tl.LINEAIRE[x[0]][30, 60]
+    assert abs(l[0] / l[1] - tl.LINEAIRE[90] / tl.LINEAIRE[150]) < 0.05  # la teinte ne change pas, seule la lumière
+
+    (tmp_path / "photos").mkdir(), (tmp_path / "morceaux").mkdir()
+    Image.fromarray(v).save(tmp_path / "photos/7.jpg")
+    c = np.ones((60, 80), np.uint16)
+    c[:, 40:] = 2
+    Image.fromarray(c).save(tmp_path / "morceaux/7.png")
+    e = {"id": 7, "classes": [0, 3, 4], "dossier": str(tmp_path)}
+    nombres = set()
+    for g in range(12):
+        toiles, base, *_ = tl.Melange([("dms", e, g)], 96, 16, 50, 5, relues=1.0)[0]
+        assert len(toiles) == len(base) and int(base.sum()) <= 1
+        nombres.add(len(toiles))
+    assert max(nombres) >= 4
