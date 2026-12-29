@@ -3307,6 +3307,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
 - **Lecture, 2026-12-29 à 04:45 UTC : critère non atteint.** N115 (départ M1, 6 000 pas sur 4 400 lectures de la moitié B, avec l'avis de L1) est le meilleur réseau seul : perte hors objet 0,260, et 0,247 avec t13. Mais ajouté à t13, M1 et `q~`, il ne gagne rien (0,2175 contre 0,2144). L'avis visuel compte déjà dans la somme.
   À la place de M1, il fait jeu égal (0,2154) et mieux sur `sneakers` (0,282 contre 0,311). Ses cartes sont lues pour information.
+- **Cartes de t13, N115 et `q~`, 06:48 UTC : la note ne dépend presque plus du niveau.** Moyenne d'E130 : 0,883, 0,885, 0,887 et 0,879 aux niveaux -0,5, -0,25, 0 et 0,25, soit 0,008 d'écart, contre 0,039 avec M1. `sneakers` (réglage) y reste entre 0,51 et 0,53, là où M1 donne de 0,38 à 0,56. `Moulage` vaut 0,97 partout, `minotaur` 0,97 de -0,5 à 0. En contrepartie, `d10_manette` tombe à 0,79 et `d05_bouilloire` à 0,84.
 
 ### E116. Réunir les avis par une règle asymétrique
 
@@ -3606,6 +3607,27 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   | cinq tirages simples | 0,40 à 0,52 | 0,73 à 0,83 | 0,87 à 0,93 | 0,97 | 0,86 |
 
   **Le vote est adopté** (`--tirages 5`). Il ne monte pas la moyenne, il rend la carte reproductible : une note ne dépend plus de la chance du tirage.
+
+### E140. Choisir la chaîne finale
+
+- **Note « sans l'objet »** (`loo.py`, idée de la seconde relecture) : pour chaque objet, le niveau est choisi sur les quinze autres. C'est ce qu'on peut attendre sur un objet neuf, contrairement à la meilleure moyenne.
+
+  | Chaîne complète (bords et reflets) | meilleure moyenne | lissée | sans l'objet | écart entre niveaux |
+  |---|---|---|---|---|
+  | t13, M1, `L1~` | 0,890 | 0,885 | 0,884 | 0,038 |
+  | t13, M1, `L1~`, `g~` | 0,887 | 0,886 | 0,885 | 0,029 |
+  | t13, M1, `q~` | 0,907 | 0,887 | 0,863 | 0,039 |
+  | la même, votée | 0,906 | 0,888 | 0,864 | 0,038 |
+  | t13, N115, `q~` | 0,887 | 0,885 | 0,868 | **0,008** |
+  | E109, sans finitions | 0,846 | 0,844 | 0,829 | 0,011 |
+  | t13 seul, sans finitions | 0,823 | 0,806 | 0,764 | 0,036 |
+
+  Entre les cinq premières, les écarts viennent d'un ou deux objets qui basculent (`d02_theiere` vaut 0,65 ou 1,00). Elles se valent.
+- **Règle, écrite le 2026-12-29 à 06:52 UTC avant toute lecture de L11 et des cartes à trois réseaux.** Trois candidates seulement, toutes votées (`--tirages 5`), avec bords et reflets, et la même moyenne de têtes `Q~` : t13 et M1, t13 et N115, t13, M1 et N115. `Q~` est la moyenne simple de L1, L1b, L6, g1, g2, et de L11 (puis L11b) si elle tient le critère d'E139.
+  - Sont écartées celles qui perdent plus de 0,03 sur `moka_pot`, `minotaur` ou `buddha` face à E109 (0,97, 0,89 et 0,98 à son meilleur niveau lissé), ou qui détachent `plate` de plus de 0,03.
+  - On garde la meilleure note « sans l'objet ». À moins de 0,01 près, celle dont la note dépend le moins du niveau.
+  - Le niveau est celui dont la moyenne lissée est la plus haute.
+- **Témoin principal pour la preuve** : t13 seul, voté, avec les mêmes bords et les mêmes reflets, à son niveau choisi par la même règle.
 
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
