@@ -3664,6 +3664,29 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   t13 réunit le caoutchouc, la coque et la bande jaune, et coupe la mousse en trois. Nos chaînes gardent chaque matière entière mais réunissent encore la mousse, la coque et le film. La preuve donnera donc toutes les variantes, le nombre de matières entières et celui des couples séparés, comme le demande `PROJET.md`.
 - **Témoin principal pour la preuve** : t13 seul, voté, avec les mêmes bords et les mêmes reflets, à son niveau choisi par la même règle.
 
+### E141. La preuve : zone de contrôle de `sneakers`, puis `straw_hat`
+
+- **Chaîne figée le 2026-12-29 à 08:14 UTC** (E140). Empreintes SHA-256 (début) : t13 `4fc825fab599`, M1 `b80bf9503730`, N115 `bfb719c6ead4`, L1 `e33db46a145c`, L1b `668961adacd9`, L6 `622628c7b634`, g1 `468c00dccb17`, g2 `e01835a537ab`, réglages `e4e38b443c74`. Poids : t13 0,226, M1 0,359, N115 0,193, `q~` 0,565, zéro 0,324, niveau -0,25, cinq tirages. Bords : 5 mm, vues réunies, photo. Reflets : 1,5, 0,25 et 0,25.
+- **Repères sur la zone de réglage, 08:15 UTC**, avec intervalles à 95 % (40 morceaux de surface tirés avec remise) :
+
+  | Carte | ARI | talon et pointe | matières entières | couples séparés | écart de la chaîne |
+  |---|---|---|---|---|---|
+  | **chaîne figée** | 0,553 [0,51, 0,67] | 0,661 | 12 sur 14 | 83 sur 91 | |
+  | t13 tel qu'avant la mission | 0,337 | 0,401 | 9 | 59 | +0,216 [+0,15, +0,29] |
+  | E109 telle que livrée | 0,320 | 0,380 | 11 | 65 | +0,233 [+0,16, +0,30] |
+  | E109, mêmes finitions, -0,25 | 0,507 | 0,607 | 11 | 74 | +0,047 [+0,02, +0,08] |
+  | t13, mêmes finitions, -0,25 | 0,506 | 0,441 | 7 | 76 | +0,047 [-0,06, +0,17] |
+  | t13, mêmes finitions, -0,75, choisi après coup | 0,592 | 0,516 | 7 | 83 | -0,038 [-0,12, +0,05] |
+  | t13 coupée au hasard en autant de groupes | 0,353, 95e centile 0,418 | | | | |
+
+- **Critères, écrits le 2026-12-29 à 08:15 UTC, avant la première lecture de la zone de contrôle :**
+  1. ARI de la chaîne d'au moins **0,50** sur la zone de contrôle, et au-dessus du 95e centile de t13 coupée au hasard.
+  2. « Nettement devant t13 » : écart d'au moins 0,10 à t13 tel qu'il existait avant la mission, avec un intervalle au-dessus de zéro, et plus de couples séparés que lui.
+  3. Donné dans la même phrase, sans être une condition : l'écart à t13 muni des mêmes finitions, à -0,25 et à son meilleur niveau. Si cet écart n'est pas établi, on dira que le gain vient des finitions autant que des avis.
+  4. Toutes les cartes sont prêtes avant, et se lisent ensemble, une fois.
+- **Réserve** : cette zone n'est pas vierge. E109 avait noté l'objet entier la veille (0,33, et 0,41 pour t13), et cette mission est née de ses erreurs. Aucun nombre de cette zone n'a été lu depuis le 2026-12-28 à 08:00 UTC.
+- **`straw_hat`** ensuite, une fois, sans rien changer entre les deux, quel que soit le résultat. Témoins : t13 avec et sans finitions, une seule matière partout (ARI 0), et la couleur seule (les mêmes points réunis d'après leur seule couleur diffuse, au même nombre de groupes). L'objet n'a que deux matières : il montrera si la chaîne tient, pas ce qu'elle vaut en général.
+
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
 - **Modèle de sélection de matière de DuMaS** (poids publics, recherche seulement, `labo.dumas_selection`, recalcul conforme au code des auteurs à 1e-7 près en moyenne) : cliquer sur la tige ou sur un lacet prend presque tout le blanc de la chaussure, tissus et plastiques ensemble. Il lit une image sans reflet, comme nos têtes. Gardé comme avis d'appoint, à essayer sous une lampe si le temps le permet.
