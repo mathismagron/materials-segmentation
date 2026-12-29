@@ -3664,6 +3664,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
 - **Décision, 2026-12-29 à 08:14 UTC : la chaîne finale est t13, M1, N115 et `q~`, votée, avec bords et reflets, au niveau -0,25.** Elle gagne par la règle écrite avant, et tient toutes les contraintes.
   **À dire partout** : le niveau se joue à rien (0,9003 à -0,25, 0,8997 à 0). Sans la zone de réglage de `sneakers`, la règle aurait choisi 0, où cette zone tombe de 0,55 à 0,41. Le protocole le permet (« une zone pour régler »), et cela ne coûte rien aux quinze autres objets (0,931 contre 0,932). Mais la note de contrôle dira si ce réglage tient sur d'autres points du même objet, pas sur un objet neuf.
+- **Seconde graine de N115, 2026-12-29 à 10:26 UTC : confirmé** (N115b à la place de N115, tout le reste égal). Moyenne 0,906, 0,908 et 0,896 aux niveaux -0,5, -0,25 et 0, contre 0,895, 0,907 et 0,899. `moka_pot` 0,95, `minotaur` 0,97, `buddha` 0,98, `plate` 1,00, `sneakers` en réglage 0,57 (0,55). Le gain de la chaîne à trois réseaux ne tient donc pas à une graine. La chaîne figée ne change pas.
 - **L'ARI seul cache une différence de qualité** (`sneakers`, zone de réglage, niveau -0,25, 07:12 UTC). Les lectures entre parenthèses sont les variantes fixées avec l'annotation :
 
   | | ARI | talon et pointe | tissus réunis | plastiques réunis | doublures et semelle | matières entières | couples séparés |
