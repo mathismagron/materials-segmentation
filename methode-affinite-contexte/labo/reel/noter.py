@@ -48,9 +48,10 @@ def carte_pleine(chemin, taille, decalage=None):
                 raise ValueError(f"{chemin.name} : décalage {decalage} absent ({connus})")
             e = z["tous"][connus.index(round(decalage, 3))]
         (h, w, q), (y0, x0), cel = (int(v) for v in z["forme"]), (int(v) for v in z["origine"]), z["cellules"]
+        fins = z["pixels"].astype(np.int16) if decalage is None and "pixels" in z.files else None  # bords décidés au pixel (`labo.reel.pixels`)
     g = np.zeros(h * w, np.int16)
     g[cel] = e.astype(np.int16) + 1
-    g = g.reshape(h, w).repeat(q, 0).repeat(q, 1)
+    g = g.reshape(h, w).repeat(q, 0).repeat(q, 1) if fins is None else fins
     pleine = np.zeros(taille, np.int16)
     morceau = pleine[y0:y0 + h * q, x0:x0 + w * q]
     morceau[:] = g[: morceau.shape[0], : morceau.shape[1]]

@@ -334,9 +334,11 @@ def charger_etat(chemin, dev):
     return tete.eval().to(dev), charger_modele(etat["modele"], dev)
 
 
-def lire_cellules(modele, tete, vues, base, masque, forme, cellules, cote, dev="cuda", essais=4):
-    """La description lue au centre de chaque cellule [Nc, 32]. `forme` : (hauteur, largeur, pixels par cellule), `cellules` : leur rang."""
+def lire_cellules(modele, tete, vues, base, masque, forme, cellules, cote, dev="cuda", essais=4, dense=None):
+    """La description lue au centre de chaque cellule [Nc, 32]. `forme` : (hauteur, largeur, pixels par cellule), `cellules` : leur rang. `dense` : une liste qui reçoit aussi la carte entière, à un pixel sur deux."""
     Z, sy, sx = lire_image(modele, tete, vues, base, masque, cote, dev, essais)
+    if dense is not None:
+        dense.append(F.interpolate(Z[None], (masque.shape[0] // PAS, masque.shape[1] // PAS), mode="bilinear", align_corners=False, antialias=True)[0])
     _, w, q = (int(v) for v in forme)
     cy, cx = ((torch.as_tensor(c, dtype=torch.float32, device=dev) + 0.5) * q * s for c, s in ((cellules // w, sy), (cellules % w, sx)))
     grille = torch.stack([2 * cx / Z.shape[2] - 1, 2 * cy / Z.shape[1] - 1], 1)[None, None]
@@ -355,7 +357,11 @@ def decrire(a):
         with np.load(f) as z:
             masque, forme, cellules = z["masque"], z["forme"], z["cellules"].astype(np.int64)
         choix = a.lampes.split(",")
-        z = sum(lire_cellules(modele, tete, *choisir_images(f, l), masque, forme, cellules, a.cote, a.dev, a.essais) for l in choix) / len(choix)
+        D = [] if a.denses else None
+        z = sum(lire_cellules(modele, tete, *choisir_images(f, l), masque, forme, cellules, a.cote, a.dev, a.essais, D) for l in choix) / len(choix)
+        if a.denses:
+            a.denses.mkdir(parents=True, exist_ok=True)
+            np.savez(a.denses / f.name, z=(sum(D) / len(D)).half().cpu().numpy())
         np.savez(a.sortie / f.name, tete=z.half().cpu().numpy(), biais=np.float32(tete.biais.item()))
     print("décrit", len(fichiers), "vues dans", a.sortie, flush=True)
 
@@ -392,6 +398,7 @@ def principal(argv=None):
     d.add_argument("--cote", default="1024-1536", help="longueur de l'objet en pixels : agrandi jusqu'à la première, réduit au-delà de la seconde")
     d.add_argument("--essais", type=int, default=4)
     d.add_argument("--objets")
+    d.add_argument("--denses", type=Path, help="garde aussi la description d'un pixel sur deux (`labo.reel.pixels`)")
     d.add_argument("--preuve_finale", action="store_true")
     d.add_argument("--dev", default="cuda")
     d.set_defaults(faire=decrire)

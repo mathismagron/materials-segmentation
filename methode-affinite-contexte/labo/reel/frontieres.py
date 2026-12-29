@@ -87,11 +87,12 @@ def mesurer_un(tache):
         for n, dossier in dossiers.items():
             with np.load(dossier / objet / "3d" / f.name) as z:
                 e, forme, cellules, (y0, x0) = z["e"].astype(np.int64) + 1, z["forme"], z["cellules"], (int(v) for v in z["origine"])
+                fins = z["pixels"].astype(np.int64) if "pixels" in z.files else None
             h, w, q = (int(v) for v in forme)
             c = np.sort(cellules)
             ici = (cote(P) == (1 if zone == "controle" else -1)) if objet == "sneakers" else np.ones(len(P), bool)
             plein = lambda v, vide: grille(v, c, forme, vide).repeat(q, 0).repeat(q, 1)
-            pred, dedans = plein(e[np.argsort(cellules)], 0), plein(ici, False)
+            pred, dedans = plein(e[np.argsort(cellules)], 0) if fins is None else fins, plein(ici, False)
             v = np.zeros_like(pred)
             m = vrai[y0:y0 + h * q, x0:x0 + w * q]
             v[: m.shape[0], : m.shape[1]] = m

@@ -3475,6 +3475,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
 - **Question** : deux graines de la même tête se trompent aux mêmes endroits, car elles lisent le même DINOv3 (ViT-L). Une tête posée sur le modèle plus grand (ViT-H+, 840 millions de poids) apporte-t-elle un avis plus indépendant ?
 - **Critère, écrit le 2026-12-28 à 23:07 UTC avant tout entraînement**, mêmes scènes et mêmes options que L4 : la moyenne L4 et H1 fait au moins 2 % de perte hors objet de moins que la moyenne L4 et L5 (deux graines du même modèle).
+- **Lecture, 2026-12-29 à 13:20 UTC : critère manqué.** Tête H1 (ViT-H+, recette de L11, 7 000 pas, 2 h 57). Perte hors objet avec t13 et M1 : H1 seule 0,2217 contre 0,2269 pour L11 (-2,3 %). Mais L1 et H1 ensemble font 0,2148, contre 0,2152 pour L1 et sa seconde graine : 0,2 % de mieux pour 2 % demandés. Ajoutée à `q~` : 0,2138 contre 0,2144. Sur OpenIllumination, H1 confond comme L11 le feutre et les pastilles (+2,6), la fourrure et le tissu ras (+0,3). Un modèle visuel plus grand aide un peu une tête seule, presque plus rien dans la somme, pour trois fois plus de calcul.
 
 ### E132. Des frontières précises
 
@@ -3754,6 +3755,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Explication à tester** (dernière différence entre f1 et g1, qui réussissent, et les têtes L) : les scènes d'E107 portaient deux tiers de feutres et de tapis mesurés à Bonn. Dans mon lot tA1, les 245 tissus AxF les noient : 44 feutres et tapis sur 551 matières tirées. Et ce lot n'a servi qu'à L4 et L6, pour moins de 4 % des lectures.
 - **Essai** : loi `v3+tissus/epais`, un tissu AxF sur 25 seulement, tous de la même couleur dans une scène (lot `tE1`, 1 200 scènes). Tête L12 : la recette de L9, la meilleure tête seule, avec les lots sA1, mA1, rc1 et tE1.
 - **Critère, écrit le 2026-12-29 à 10:02 UTC avant l'entraînement** : cotes de -0,5 au plus entre feutre et pastilles et entre fourrure et tissu ras, et perte hors objet avec t13 et M1 de 0,2150 au plus.
+- **Non lancée, 2026-12-29 à 12:41 UTC** : la carte sert à la demande du groupe sur les chaussures (E145). Les matières poilues restent un défaut connu.
 
 ### E143. Les miettes du vote
 
