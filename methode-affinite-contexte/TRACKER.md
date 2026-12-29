@@ -3802,6 +3802,20 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
 - **Question** : peut-on découper la surface en peu de pièces, chacune d'une seule matière, à partir de liens entre cellules voisines (accord des avis, couleur, plis, trame) ou des masques de SAM 2.1 ?
 - **Critère, écrit le 2026-12-29 à 12:55 UTC avant tout essai** : plafond d'au moins 0,93 sur `sneakers` (réglage) avec 150 pièces au plus, 0,97 sur `moka_pot` et `minotaur`, un seul réglage pour tous, et ARI moyen de la chaîne sur ces pièces plus haut d'au moins 0,03 que 0,786 au niveau -0,25.
+- **Lecture, 2026-12-29 à 13:43 UTC : trois critères sur quatre tenus** (`labo.pieces3d`, un Opus délégué). Cellules de toutes les vues réunies en une surface, atomes de quelques millimètres, puis fusion entre voisins jugée sur l'accord des avis, le pli et la marche du maillage, et les masques de SAM 2.1. Un seul réglage pour tous.
+
+  | | pièces | plafond | plafond des régions d'avant, mêmes points | chaîne à -0,25 sur ces pièces | chaîne avant |
+  |---|---|---|---|---|---|
+  | `sneakers` (réglage) | 96 | **0,945** | 0,755 | 0,638 | 0,504 |
+  | `moka_pot` | 110 | 0,994 | 0,931 | 0,982 | 0,915 |
+  | `minotaur` | 132 | 0,974 | 0,969 | 0,965 | 0,963 |
+  | `Shoe` | 120 | 0,933 | 0,933 | 0,743 | 0,858 |
+  | moyenne des dix-neuf | 93 | 0,978 | 0,948 | **0,787** | 0,786 |
+
+- **98,3 % des vraies frontières de `sneakers` (réglage) sont à moins d'un millimètre d'un bord de pièce**, contre 28 % pour des cellules au hasard.
+- **Critère manqué** : la chaîne ne gagne rien à lire ces pièces (0,787, il fallait 0,816). Avec le meilleur niveau de chaque objet elle ferait 0,928. **Ce qui bloque n'est plus le découpage, c'est la réunion** : suite en E149.
+- SAM 2.1 seul fait moins bien (0,875 sur `sneakers`, 0,905 sur `minotaur`) et n'apporte que 0,001 à 0,006 au graphe. La question Q13 (droit d'usage d'un segmenteur pré-entraîné) reste ouverte pour le groupe : le graphe sans SAM fait 0,939 sur `sneakers`, on peut donc s'en passer.
+- Rejetés : une règle non linéaire (aire 0,925 contre 0,964), SAM sur deux lampes de plus (0,944), UnSAMv2 (30 s par photo, 0,902 seul, 0,968 avec SAM, sur `sneakers` seulement).
 
 ### E148. Des bords décidés au pixel
 
