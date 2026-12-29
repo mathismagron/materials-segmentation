@@ -3839,7 +3839,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
 - **Le juge apprend un raccourci, la couleur.** Elle trie les couples ambigus à 0,78 dans nos scènes, à 0,64 sur le réel. Sans elle, il n'apprend rien (0,206 sur les scènes de contrôle contre 0,203 pour la chaîne). Le profil du reflet au miroir ne trie rien sur les couples ambigus (aire 0,49 à 0,53) : mon repère coque et mousse est juste en moyenne, mais ne se généralise pas.
 - **Presque tout se joue sur les couples ambigus** (cote entre -1 et 2,5) : tous justes, la chaîne passerait de 0,784 à 0,893. Sur ceux de `sneakers`, l'écart de L1 seul trie à 0,92. **Il faut de meilleurs avis, plus que des mesures de pièce.**
-- **Dernier tour, borné** : vB2 et vB1 (quatre vues, chaussures et décors francs), avec la tête fine P1 et des couleurs tirées au hasard une fois sur deux. Critère, écrit à 15:40 UTC avant l'essai : 0,02 de mieux que la règle d'E151 sur les mêmes avis, sur deux graines, `sneakers` au moins égal, les trois objets protégés à 0,03 près. Sinon la piste s'arrête.
+- **Dernier tour, borné** : vB2 et vB1 (quatre vues, chaussures et décors francs), avec la tête fine P1 et des couleurs tirées au hasard une fois sur deux. Critère, écrit à 15:38 UTC avant l'essai : 0,02 de mieux que la règle d'E151 sur les mêmes avis, sur deux graines, `sneakers` au moins égal, les trois objets protégés à 0,03 près. Sinon la piste s'arrête.
 
 ### E150. Le réseau physique réappris sur des chaussures
 
