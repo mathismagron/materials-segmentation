@@ -3378,6 +3378,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Question** : E121 et E122 montrent que le classement des couples est bon et que le seuil change d'un objet à l'autre. Une tête qui consulte tout l'objet peut-elle apprendre quelles différences y comptent, et y régler son zéro ?
 - **Principe** (`--contexte`, `labo.tete_lampes.Contexte`) : après avoir réuni ses lampes, chaque point consulte 400 points pris au hasard dans la vue, par deux couches d'attention qui partent de zéro. Le biais de la cote dépend aussi de la scène, de trois unités au plus. On part d'une tête déjà apprise, donc l'essai coûte peu.
 - **Critère, écrit le 2026-12-28 à 20:21 UTC avant tout entraînement**, face à la même tête sans contexte réentraînée autant de pas : perte hors objet plus basse d'au moins 3 % avec t13, et moyenne d'ARI au niveau zéro plus haute d'au moins 0,02 sur les seize objets et la zone de réglage, sans perdre plus de 0,03 sur `moka_pot`, `minotaur` et `buddha`.
+- **Non lancée, 2026-12-29.** Avec un contexte, la description d'un point dépend de sa vue. On ne pourrait plus moyenner les descriptions entre les vues, ce qui a rapporté 4 % (E129). Et le choix du niveau, que cet essai visait, ne coûte presque plus rien depuis E134.
 
 ### E124. Laisser apprendre aussi les derniers blocs du modèle visuel
 
@@ -3510,6 +3511,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Question** : E134 réunit des groupes brillants par leur reflet. Plus largement, le profil du reflet, la trame et la teinte, mesurés sur toute une région fine et sur toutes les vues, aident-ils à décider si deux régions sont la même matière ?
 - **Méthode** (`labo.reel.couples`) : couples de régions fines de la chaîne t13, M1 et `L1~`, régression logistique apprise sur les autres objets, chaque objet laissé de côté à son tour.
 - **Critère, écrit le 2026-12-29 à 00:46 UTC avant lecture** : perte hors objet plus basse d'au moins 5 % que celle de la cote de la chaîne seule, réglée de la même façon. Sinon l'idée s'arrête là, sans faire de cartes.
+- **Lecture, 00:57 UTC : rejetée.** Perte hors objet 0,2553 avec le profil, la trame et la teinte, 0,2485 avec la cote seule. Le profil aide `buddha`, `d04_sac` et `plate`, et coûte autant sur `Shoe` et `Moulage`. Entre régions mates, l'écart de reflet ne dit rien, et la trame moyenne d'une région n'apporte rien de plus que les avis. La règle étroite d'E134, réservée aux groupes nettement brillants, garde ce qui marche.
 
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 

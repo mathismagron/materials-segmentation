@@ -131,6 +131,7 @@ def juger(a):
     from labo.visuel import aire
 
     D = {f.stem: table(torch.load(f, weights_only=False)) for f in sorted(a.dossier.glob("*.pt"))}
+    D = {o: t for o, t in D.items() if len(t[1])}  # un objet d'une seule région n'a pas de couple
     k = next(iter(D.values()))[0].shape[1] - 5  # nombre d'avis
     propre = lambda X: np.c_[X[:, :1 + k], np.nan_to_num(X[:, 1 + k:], nan=0.5), np.nan_to_num(X[:, 1 + k:1 + k + 1], nan=0.5) * np.clip(np.nan_to_num(X[:, -1:]), 0, 3)]
     essais = {"chaîne": [0], "avis séparés": list(range(1, 1 + k)), "chaîne et physique": [0, *range(1 + k, 1 + k + 5)], "chaîne et trame": [0, 2 + k], "chaîne et profil": [0, 1 + k, 4 + k, 5 + k], "chaîne et teinte": [0, 3 + k]}
