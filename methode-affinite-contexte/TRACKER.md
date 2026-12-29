@@ -3984,7 +3984,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Un seul candidat pour P3, daté avant son arrivée** (`~/s/recul/critere_leviers.txt`) : t13, M1, N146, les cinq têtes et P3, la trame, puis les bords à moyenne locale. Il doit tenir le critère aux deux réglages.
 - **`P3`, lancée à la suite de P2** : 5 000 pas de plus au départ de P2, où la moitié des points se tire par pièce et non par matière (`--par_piece`). Raison : les fautes de contour viennent de petites pièces (E152), que nos tirages par aire ne montrent presque jamais.
 - **Comment P2 et P3 se jugent, écrit le 2026-12-29 à 20:11 UTC avant toute lecture** : dans la chaîne à trame (`labo.reunir essayer`, réglages hors de l'objet, puis bords d'E132), à la place des cinq têtes, puis à côté. Gardée si la moyenne des dix-neuf objets (parts restées entières pour ceux d'une seule matière) ne perd pas plus de 0,005, si le F-score à 0,5 mm gagne au moins 0,02, et si `sneakers`, `moka_pot`, `minotaur` et `buddha` ne perdent pas plus de 0,03. La perte par paires est donnée, elle ne décide plus.
-- **P3 dans la chaîne à trame, 2026-12-29 vers 23:40 UTC : le candidat unique manque aux deux réglages.** Référence relue avec `labo.reunir` corrigé (`sneakers`, réglage, passe de 0,731 à **0,746** en note officielle) :
+- **P3 dans la chaîne à trame, 2026-12-29 vers 23:15 UTC : le candidat unique manque aux deux réglages.** Référence relue avec `labo.reunir` corrigé (`sneakers`, réglage, passe de 0,731 à **0,746** en note officielle) :
 
   | assemblage, bords à moyenne locale | F à 0,5 mm, strict | F, commun | note des 19, strict | note, commun |
   |---|---|---|---|---|
