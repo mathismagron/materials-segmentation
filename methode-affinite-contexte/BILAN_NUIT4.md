@@ -112,6 +112,51 @@ Une commande par objet : `final.sh` avec `chaine_finale.env` (dépôt de donnée
 - **t13 avec les finitions et un niveau choisi après coup fait mieux que nous sur `sneakers`** (0,64), mais il ruine alors la cafetière (0,32) et le Minotaure (0,13). Ce que la chaîne gagne vraiment, c'est un seul réglage qui tient partout.
 - **`straw_hat` était un cas facile** : la couleur seule y fait 0,97 si on lui dit qu'il y a deux matières. Il montre que la chaîne tient sur un objet neuf, pas qu'elle résout un cas où la couleur échoue.
 
+## Après la preuve : des chaussures, et un relief à lire
+
+Le groupe a demandé d'aller plus loin : une chaussure parfaitement découpée, avec le droit d'apprendre sur d'autres chaussures. `sneakers` n'est donc plus une preuve pour ce qui suit. Tout se lit sur sa **zone de réglage**, et les réglages viennent des autres objets, sauf mention contraire. La chaîne de la preuve reste à part, inchangée.
+
+| `sneakers`, zone de réglage, note officielle | |
+|---|---|
+| chaîne de la preuve | 0,55 |
+| des pièces d'abord, réunies par une règle commune | 0,64 |
+| **la trame lue dans le relief** | **0,71** |
+| bords repris après la réunion | **0,73** |
+| @@DERNIER@@ | @@DERNIERN@@ |
+| plafond : toutes les décisions justes, avec ces pièces | 0,915 |
+
+![relief](figures/nuit4_relief.jpg)
+
+*Le relief de `sneakers`, calculé au pixel à partir des trente photos. La couleur a disparu. La tige, le talon, la languette et les lacets, tous blancs, ont chacun leur trame. Photos : MARTINE, CC BY 4.0.*
+
+1. **Découper d'abord, décider ensuite.** Avec les pièces exactes, la chaîne serait passée de 0,79 à 0,93 de moyenne (E145). Une découpe automatique en une centaine de pièces atteint 0,978 de plafond, et 98 % des vraies frontières de `sneakers` sont à moins d'un millimètre d'un bord de pièce (E147).
+2. **Le relief dit ce que la photo cache.** J'accusais le réalisme de nos tissus. Un relecteur a montré que l'information manquait à l'entrée : nos têtes lisaient des photos où la trame d'un tissu blanc est noyée. Le même simulateur suffit dès qu'on lit le relief tiré des trente lampes (E152). Avec un relief mélangé au hasard, le gain est nul.
+3. **Un décor brillant se reconnaît** : deux morceaux qui brillent, de couleurs franchement différentes, au même reflet à géométrie égale, sont une seule matière (E151).
+4. **Une image flatteuse n'est pas une note.** La première tête fine donnait des fausses couleurs magnifiques et une erreur presque double des autres (E146).
+5. **La perte par paires ne prédit plus les cartes.** Trois fois, un avis à l'erreur plus basse n'a rien changé aux cartes, ou les a abîmées.
+6. **Cent chaussures à vraies pièces** (TexVerse, CC BY 4.0), rendues à la finesse des vraies photos, avec de vrais tissus et cuirs mesurés : les anciennes scènes montraient l'objet en 450 pixels, contre 1 266 pour `sneakers`.
+
+| Piste | Question | Résultat | Gardée |
+|---|---|---|---|
+| E145 | Qu'est-ce qui sépare d'une carte parfaite ? | Les pièces d'abord : 0,15 d'ARI en moyenne | mesure |
+| E146 | Une tête visuelle au pixel | Partie de zéro, elle échoue. Partie de L9 : meilleure tête sur `sneakers`, mais prend un décor pour une matière | étape vers E153 |
+| E147 | Des pièces avant toute décision | Plafond de `sneakers` de 0,755 à 0,945 | **oui** |
+| E148 | Des bords décidés au pixel | Rien de plus que par cellule | non |
+| E149 | Un juge appris sur les pièces de scènes simulées | Apprend un raccourci, la couleur. Ne passe pas au réel | non |
+| E150 | Le réseau physique réappris sur des chaussures | Perte -4,5 %, cartes inchangées | non |
+| E151 | Une règle commune pour réunir, l'épreuve du décor | 0,85 au lieu de 0,77, réglages hors de l'objet | **oui** |
+| E152 | La trame lue dans le relief | `sneakers` +0,12, cinq critères tenus sur cinq | **oui** |
+| E154 | La chaîne sur treize objets neufs | Mieux trois fois, pareil huit fois, moins bien deux fois | contrôle |
+| E153 | Une tête fine qui lit aussi le relief | @@E153@@ | @@E153o@@ |
+
+![neufs](figures/nuit4_neufs.jpg)
+
+*Quatre objets d'OpenIllumination (CC BY 4.0) : photo sous une lampe, chaîne de la preuve, chaîne à trame. Aucun réglage pour ce jeu.*
+
+**Sur treize objets neufs**, jugés à l'oeil face à la chaîne de la preuve : mieux trois fois, pareil huit fois, un peu moins bien deux fois. Le ballon a des rainures continues, le champignon ses trois matières (0,927). Le hérisson reste raté. Presque aucun de ces objets n'oppose deux tissus blancs ou un décor brillant : la chaîne ne nuit pas ailleurs, elle n'y prouve pas son progrès.
+
+**Ce qui reste faux sur `sneakers`** : la semelle intérieure et la doublure réunies (0,050, l'annotateur a répondu « je ne sais pas »), le daim des oeillets avec les lacets, la coque en deux morceaux, un film noir avec la doublure. Aucune autre faute ne vaut 0,03. L'impureté des pièces près des bords coûte 0,055.
+
 ## Limites à garder en tête
 
 - **Plus aucun objet réel annoté n'est vierge.** La zone de contrôle et `straw_hat` ont été lus. Un progrès futur ne pourra plus se prouver sans nouvelle annotation.

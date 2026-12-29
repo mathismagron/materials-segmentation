@@ -3970,6 +3970,16 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
   **P2 n'est pas adoptée** : la première ligne ne tient le critère que grâce à `moka_pot` (sans lui, +0,005). La troisième gagne partout un peu, sans les 0,02 demandés : `sneakers` (réglage) y passe de 0,731 à 0,747 en note officielle et de 0,607 à **0,689** de F à 0,5 mm. Sans les cinq têtes, P2 coupe `moka_pot` et `minotaur`.
   Sur les petites pièces réunies à tort, P2 se trompe moins (cote de +0,9, contre +1,5 pour P1 et +2,7 pour `q~`).
+- **P2 hors de nos objets, 2026-12-29 à 21:50 UTC** (OpenIllumination, zones repérées par leur couleur, cote moyenne par vue). Elle hésite ou sépare là où les têtes de la chaîne réunissent :
+
+  | | L1 | L6 | g1 | P1 | P2 |
+  |---|---|---|---|---|---|
+  | feutre et pastilles du champignon | +2,6 | +2,1 | -1,1 | -0,1 | **-0,4** |
+  | fourrure et tissu ras du hérisson | -0,5 | +1,8 | -1,3 | +0,5 | **-0,1** |
+  | tissu ras clair et foncé | +0,5 | -1,0 | -3,5 | -0,8 | -1,9 |
+  | dans une même matière | +3,2 à +4,3 | +3,1 à +4,2 | +2,7 à +3,8 | +2,5 à +3,5 | +2,0 à +2,9 |
+
+  Son zéro appris sur nos objets est à +1,1 : pour elle, les trois couples sont donc bien deux matières. C'est ce que L9 à L12 devaient corriger sans y arriver (E136, E139, E142).
 - **La moyenne locale des bords manque son critère une seconde fois** : +0,0072 à 1 mm pour 0,01. Elle reste hors du dépôt.
 - **Un seul candidat pour P3, daté avant son arrivée** (`~/s/recul/critere_leviers.txt`) : t13, M1, N146, les cinq têtes et P3, la trame, puis les bords à moyenne locale. Il doit tenir le critère aux deux réglages.
 - **`P3`, lancée à la suite de P2** : 5 000 pas de plus au départ de P2, où la moitié des points se tire par pièce et non par matière (`--par_piece`). Raison : les fautes de contour viennent de petites pièces (E152), que nos tirages par aire ne montrent presque jamais.
