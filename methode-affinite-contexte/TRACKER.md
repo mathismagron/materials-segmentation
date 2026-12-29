@@ -3984,6 +3984,19 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Un seul candidat pour P3, daté avant son arrivée** (`~/s/recul/critere_leviers.txt`) : t13, M1, N146, les cinq têtes et P3, la trame, puis les bords à moyenne locale. Il doit tenir le critère aux deux réglages.
 - **`P3`, lancée à la suite de P2** : 5 000 pas de plus au départ de P2, où la moitié des points se tire par pièce et non par matière (`--par_piece`). Raison : les fautes de contour viennent de petites pièces (E152), que nos tirages par aire ne montrent presque jamais.
 - **Comment P2 et P3 se jugent, écrit le 2026-12-29 à 20:11 UTC avant toute lecture** : dans la chaîne à trame (`labo.reunir essayer`, réglages hors de l'objet, puis bords d'E132), à la place des cinq têtes, puis à côté. Gardée si la moyenne des dix-neuf objets (parts restées entières pour ceux d'une seule matière) ne perd pas plus de 0,005, si le F-score à 0,5 mm gagne au moins 0,02, et si `sneakers`, `moka_pot`, `minotaur` et `buddha` ne perdent pas plus de 0,03. La perte par paires est donnée, elle ne décide plus.
+- **P3 dans la chaîne à trame, 2026-12-29 vers 23:40 UTC : le candidat unique manque aux deux réglages.** Référence relue avec `labo.reunir` corrigé (`sneakers`, réglage, passe de 0,731 à **0,746** en note officielle) :
+
+  | assemblage, bords à moyenne locale | F à 0,5 mm, strict | F, commun | note des 19, strict | note, commun |
+  |---|---|---|---|---|
+  | demandé | +0,02 | +0,02 | -0,005 au pire | -0,005 au pire |
+  | N146, cinq têtes, **P3** | +0,0196 | +0,0172 | **-0,0085** | **-0,0069** |
+  | le même avec P2, non annoncé d'avance | +0,0239 | +0,0203 | +0,0026 | +0,0035 |
+
+  Il coupe le cuir de `d04_sac` (0,879 à 0,706). P3 seule fait moins bien que P2 (perte de 0,335 contre 0,322, théière à 1,07) : **tirer les points par pièce ne corrige pas les petites pièces, et aggrave les décors.**
+- **La chaîne figée pour la nuit reste celle d'E152** : t13, M1, N115, cinq têtes, trame, niveau -0,4, contact 0,25, bords d'E132.
+- **Le hérisson n'est toujours pas découpé**, même avec P2 ajoutée. Par vue, elle sépare fourrure et tissu ras (0,0 pour un zéro à +1,1). Mais une fois les descriptions moyennées sur les vues, comme le fait la chaîne, elle passe à +1,3, et L1 de -0,4 à +1,3. **Moyenner les vues efface une partie de l'écart** (E129) : c'est une piste. N115 y dit +2,5.
+- **Rejetés** : les pièces refaites avec P2 (F -0,010), les groupes fins protégés pendant la reprise des bords (aucune cellule ne change).
+- **Piste ouverte, critères datés** : des atomes de six noeuds au lieu de quatorze pour le découpage en pièces, avec P2 dans le découpage seulement. Plafond de `sneakers` de 0,945 à 0,962, `d12_jarre` de 0,914 à 0,941, rien qui baisse. Les cartes restent à lire.
 - **`P4`, une tête soeur indépendante, lancée le 2026-12-29 à 22:39 UTC** : au départ de L1 et non de P1, autre graine, 7 000 pas, relief, tirage par pièce, et plus de décors francs (`--decor 0.3`, lot vD1 presque doublé). Critère, écrit avant : la moyenne de P2, P3 et P4 fait mieux que la meilleure des trois en aire hors objet, et `d02_theiere` y passe sous 0,70 de perte. Elle se juge ensuite dans la chaîne comme P2 et P3.
 
 ### E154. La chaîne à trame sur des objets neufs
