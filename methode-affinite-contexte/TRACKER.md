@@ -3809,7 +3809,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
 - **Premier critère manqué** : 0,8 % de mieux que sans P1 (0,2144), pour 3 % demandés. **P1 est pourtant la meilleure tête jamais lue sur `sneakers`**, et celle qui classe le mieux les couples sur l'ensemble. Elle paie tout sur un défaut : le décor bleu de la théière, qu'elle prend pour une matière, bien plus que L9 dont elle vient. Elle a appris que, sur une chaussure, une autre couleur annonce souvent une autre matière.
 - **Suite** : (1) la règle d'E151, faite pour les décors, jugée avec P1. (2) Une seconde tête, P1b, au départ de L1, avec des décors francs dans les scènes (lot vD1, loi `v4-chaussures`) et à l'apprentissage (`--decor`) : une couleur neuve sur une zone sans lien avec les pièces, reflets gardés.
-- **Critère de P1b, écrit à 16:45 UTC avant l'entraînement** : perte de `d02_theiere` de 0,50 au plus, perte de `sneakers` de 0,29 au plus, et perte hors objet avec t13, M1, `q~` et P1 de 0,2080 au plus.
+- **Critère de P1b, écrit à 16:37 UTC avant l'entraînement** : perte de `d02_theiere` de 0,50 au plus, perte de `sneakers` de 0,29 au plus, et perte hors objet avec t13, M1, `q~` et P1 de 0,2080 au plus.
 
 ### E147. Des pièces pures avant toute décision
 
