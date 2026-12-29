@@ -3463,6 +3463,15 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Essai 2** : la même chose avec des descriptions lues plus finement près des bords.
 - **Critère, écrit le 2026-12-28 à 23:47 UTC avant lecture** : F-score à 1 mm, moyenne des objets, plus haut d'au moins 0,05 face à la carte de départ, sans perdre plus de 0,005 d'ARI en moyenne ni 0,01 sur un objet.
 
+### E133. Les scènes générales sans effacer la couleur
+
+- **L4 lue le 2026-12-29 à 00:05 UTC** (scènes générales, 8 000 pas, recoloration 0,25 et lecture sans albédo 0,25). Sur les scènes de contrôle simulées, elle bat L1 : perte 0,168 contre 0,250 sur les tissus jamais vus, 0,061 contre 0,048 sur les vrais montages. **Sur les vrais objets, elle fait moins bien** : 0,2501 contre 0,2372 avec t13, `minotaur` 0,461 contre 0,299. Les scènes simulées de contrôle ne prédisent donc pas le réel ici.
+- **E127 est rejetée** : lue sans albédo, la tête ne reçoit aucun poids (0,2510 contre 0,2501), même quand elle a appris à lire ainsi.
+- **Pourquoi, paire par paire.** L4 a gagné là où on l'attendait : métaux, plastiques et caoutchouc de `d03_perceuse`, `d05_bouilloire`, `d06_lanterne`, `d11_bougeoir`, coque et film noir de `sneakers`. Mais elle dit « même matière » pour des paires que la couleur sépare à juste titre : bronze et marbre, aluminium et plastique noir, bois et tissu, tige blanche et film noir.
+  Sur un vrai objet, un changement de couleur annonce le plus souvent un changement de matière, le décor reste l'exception. Apprendre à ignorer la couleur coûte plus que ce que le décor rapporte. **E120 et E127 ont donc la même conclusion : ne pas effacer la couleur.**
+- **Essai** (L6) : la recette de L1, sans recoloration forte ni lecture sans albédo, avec toutes les scènes générales, 8 000 pas.
+- **Critère, écrit le 2026-12-29 à 00:09 UTC avant tout entraînement**, avec descriptions moyennées : perte hors objet avec t13 et M1 plus basse d'au moins 3 % que celle de L1 (0,2207), `minotaur` et `sneakers` pas plus hauts de plus de 0,01. Seconde graine (L7) avant tout gain annoncé.
+
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
 - **Modèle de sélection de matière de DuMaS** (poids publics, recherche seulement, `labo.dumas_selection`, recalcul conforme au code des auteurs à 1e-7 près en moyenne) : cliquer sur la tige ou sur un lacet prend presque tout le blanc de la chaussure, tissus et plastiques ensemble. Il lit une image sans reflet, comme nos têtes. Gardé comme avis d'appoint, à essayer sous une lampe si le temps le permet.

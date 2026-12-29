@@ -6,6 +6,8 @@ python -m labo.reel.openillum rnbneus2 <objet>            # normales par stéré
 python -m labo.reel.openillum convertir <objet> --maillage m.ply [--lampes 48]
 python -m labo.reel.openillum exporter mesh.obj objet.ply   # au plus 300 000 faces
 python -m labo.reel.openillum controler <objet> --maillage objet.ply [--sphere] [--planche p.png]
+python -m labo.reel.openillum libre <objets> [--lampes 30] [--mu 0]     # pour la chaîne : `charger_scene("openillum_libre", objet, "d8")`
+python -m labo.reel.openillum controler_libre <objet> [--variantes]      # un Lambert contre les photos, lampe par lampe
 
 Tout est sous `MATERIALS_SEG_DATA/openillum/` : `brut/` (téléchargé), `rnb/`, et un dossier par objet converti, lu par `charger_scene("openillum", objet, "d8")`.
 
@@ -22,9 +24,11 @@ Les repères sont en millimètres. Caméras OpenCV, `R` de la caméra vers le mo
 import argparse
 import json
 import os
+import shutil
 import time
 import urllib.error
 import urllib.request
+import warnings
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -543,6 +547,177 @@ def exporter(maillage, sortie, faces=300_000):
     trimesh.Trimesh(m.vertices, m.faces).export(sortie)
     print(f"{sortie} : {len(m.vertices)} sommets, {len(m.faces)} faces (avant réduction {avant}), {morceaux} morceaux au départ", flush=True)
 
+def chute_des_lampes(maillage_ply, K, R, C, masque, monde, centre, mu, pas=4):
+    """[L, h, w] : `cos(angle à l'axe) ** mu` de chaque lampe, braquée sur l'origine du banc, au point de la surface vu par chaque pixel.
+
+    Calculé un pixel sur `pas` : le facteur varie très lentement. Un pixel hors du maillage prend le point à la profondeur du centre de l'objet."""
+    from affinite_contexte.lecture import Rayons, lire_ply
+
+    h, w = masque.shape
+    y, x = np.mgrid[0:h + pas - 1:pas, 0:w + pas - 1:pas]
+    d = np.stack([x.ravel(), y.ravel(), np.ones(x.size)], 1) @ np.linalg.inv(K).T @ R.T
+    d /= np.linalg.norm(d, axis=1, keepdims=True)
+    face, t = Rayons(*lire_ply(maillage_ply), fils=4).premier(np.broadcast_to(C, d.shape), d)
+    t = np.where(face >= 0, t, np.dot(centre - C, R[:, 2]) / (d @ R[:, 2]))
+    P = C + d * t[:, None]
+    axes = -monde / np.linalg.norm(monde, axis=1, keepdims=True)
+    sortie = np.empty((len(monde), h, w), np.float32)
+    for j, (lampe, axe) in enumerate(zip(monde, axes)):
+        v = P - lampe
+        f = np.maximum(v @ axe / np.linalg.norm(v, axis=1), 0.2) ** mu
+        sortie[j] = np.asarray(Image.fromarray(f.reshape(x.shape).astype(np.float32)).resize((x.shape[1] * pas, x.shape[0] * pas), Image.BILINEAR, box=(
+            0.5 - 0.5 / pas, 0.5 - 0.5 / pas, x.shape[1] - 0.5 + 0.5 / pas, x.shape[0] - 0.5 + 0.5 / pas)))[:h, :w]
+    return sortie
+
+
+def libre(objet, maillage=None, lampes=30, mu=0.0, q=None, marge=24, sortie=None):
+    """Écrit `openillum_libre/<objet>/`, au format libre lu par `charger_scene("openillum_libre", objet, "d8")`.
+
+    `lampes` réparties en direction parmi les 142, toutes les vues. `q` : réduction, par défaut la plus petite qui met le grand côté de l'objet sous 1 200 pixels.
+    Le format libre n'a que des lampes isotropes de même intensité : les gains mesurés sont divisés dans les images, et avec `mu` > 0 la chute autour
+    de l'axe aussi (axe vers l'origine du banc, au point du maillage vu par chaque pixel)."""
+    d, sortie = brut(objet), Path(sortie) if sortie else racine() / "openillum_libre" / objet
+    maillage = Path(maillage) if maillage else racine() / "openillum" / "maillages" / f"{objet}.ply"
+    positions = np.load(d.parent / "light_pos.npy")
+    cams = cameras(d)
+    vues = [v for v in VUES if v in cams and (d / v).is_dir()]
+    choix = lire_lampes(str(lampes), positions)
+    masques = {v: lire_masque(d, v) for v in vues}
+    cote = max(max(np.ptp(np.nonzero(m)[0]), np.ptp(np.nonzero(m)[1])) + 1 for m in masques.values())
+    q = q or int(np.ceil(cote / 1200))
+    (sortie / "masques").mkdir(parents=True, exist_ok=True)
+    (sortie / "images").mkdir(exist_ok=True)
+    shutil.copyfile(maillage, sortie / "maillage.ply")
+    monde, poses = lampes_monde(positions)[choix], []
+    centre = centre_objet(cams, masques)[0] if mu else None
+    for v in vues:
+        K, R, C = cams[v]
+        boite = cadre(masques[v], marge, q)
+        y0, y1, x0, x1 = boite
+        k = reduire_K(K, x0, y0, q)
+        m = reduire(masques[v][y0:y1, x0:x1].astype(np.float32), q) > 0.5
+        Image.fromarray(m.astype(np.uint8) * 255).save(sortie / "masques" / f"{v}.png")
+        pile = lire_vue(d, v, choix, boite, q)
+        if mu:
+            pile /= chute_des_lampes(sortie / "maillage.ply", k, R, C, m, monde, centre, mu)[..., None]
+        noms = [f"images/{v}_{j:03d}.exr" for j in choix]
+        with ThreadPoolExecutor(4) as ex:
+            list(ex.map(lambda t: _exr(sortie / t[0], t[1]), zip(noms, pile)))
+        poses.append({"nom": v, "K": k.tolist(), "R": R.tolist(), "C": C.tolist(), "images": noms, "masque": f"masques/{v}.png", "lumieres": monde.tolist()})
+        print(objet, v, m.shape, flush=True)
+    gains = np.load(d.parent / "gains.npy")[choix] if (d.parent / "gains.npy").exists() else np.ones(len(choix))
+    contenu = {"maillage": "maillage.ply", "gamma": 1.0, "distance_reference": MM, "poses": poses,
+               "source": "OpenIllumination, CC BY 4.0, https://huggingface.co/datasets/OpenIllumination/OpenIllumination",
+               "lampes": choix, "reduction": q, "gains": gains.tolist(), "mu_corrige": mu}  # gains et mu : déjà retirés des images, donnés pour mémoire
+    (sortie / "objet.json").write_text(json.dumps(contenu), encoding="utf-8")
+    return sortie
+
+
+def releve(scene, vues, pas=4):
+    """Pour chaque vue : points, normales et luminance [L, P] d'un pixel sur `pas` dans chaque sens, lus par la scène comme le fait la chaîne."""
+    from affinite_contexte.calibration import echelle_rvb
+
+    sortie = []
+    for k in vues:
+        y, x = np.nonzero(scene.masque(k))
+        boite = y.min(), y.max() + 1, x.min(), x.max() + 1
+        garde = (y % pas == 0) & (x % pas == 0)
+        y, x = y[garde], x[garde]
+        d = scene.directions(k, x, y)
+        d /= np.linalg.norm(d, axis=1, keepdims=True)
+        face, t = scene.rayons.premier(np.broadcast_to(scene.C[k], d.shape), d)
+        touche = face >= 0
+        P = scene.C[k] + d[touche] * t[touche, None]
+        N = scene.rayons.normales(face[touche])
+        N[(N * d[touche]).sum(1) > 0] *= -1
+        pile, _ = scene.pile(k, boite)
+        Y = (pile[:, y[touche] - boite[0], x[touche] - boite[2]] / echelle_rvb().astype(np.float32)).mean(-1)
+        sortie.append((k, P, N, Y))
+    return sortie
+
+
+def lambert(scene, donnees, lampes=None, mu=None, I0=None, axes=None):
+    """Photo d'un Lambert (albédo ajusté par pixel, normales du maillage, `eclairement` du dépôt) contre la vraie photo, lampe par lampe.
+
+    L'albédo est la médiane sur les lampes devant la face et sans ombre portée. Rend, par lampe, la corrélation entre pixels, l'erreur relative médiane
+    et l'échelle (médiane du mesuré sur le prédit, médiane sur les vues), et pour tout, la pente de log(mesuré) contre log(prédit) (1 si linéaire)."""
+    import torch
+
+    from affinite_contexte.descripteurs import eclairement
+
+    corr, err, ech, pentes = [], [], [], []
+    for k, P, N, Y in donnees:
+        S, A = scene.leds_monde(k)
+        S = np.array(S if lampes is None else lampes, float)
+        A = np.array(A if axes is None else axes, float)
+        m = np.broadcast_to(scene.leds["mu"] if mu is None else mu, len(S)).astype(float)
+        i = np.broadcast_to(scene.leds["I0"] if I0 is None else I0, len(S)).astype(float)
+        l, e = eclairement(*(torch.as_tensor(np.array(a, float)) for a in (P, S, A, m, i)))
+        cos = (l.numpy() * N[:, None]).sum(-1)  # [P, L]
+        devant = cos > 0.2
+        for j, s in enumerate(S):
+            u = np.flatnonzero(devant[:, j])
+            v = s - P[u]
+            r = np.linalg.norm(v, axis=1)
+            devant[u, j] = ~scene.rayons.occulte(P[u] + 0.05 * N[u], v / r[:, None], r - 0.5)
+        forme = np.where(devant, e.numpy() * cos / np.pi, np.nan)  # [P, L]
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            albedo = np.nanmedian(Y.T / forme, axis=1)
+        pred = albedo[:, None] * forme
+        ok = devant & (devant.sum(1) >= 5)[:, None] & (albedo > 0.02)[:, None]
+        c, r, s = (np.full(len(S), np.nan) for _ in range(3))
+        for j in range(len(S)):
+            u = ok[:, j]
+            if u.sum() < 200:
+                continue
+            a, b = pred[u, j], Y[j, u]
+            c[j] = np.corrcoef(a, b)[0, 1]
+            r[j] = np.median(np.abs(b - a) / a)
+            s[j] = np.median(b / a)
+        corr.append(c), err.append(r), ech.append(s)
+        u = ok & (Y.T > 0.005) & (pred > 0.005)
+        # pente à l'intérieur d'un pixel : l'albédo disparaît, il reste la réponse à la lumière (une courbe gamma la rendrait proche de 0,45)
+        lx, ly = np.where(u, np.log(np.where(u, pred, 1)), 0), np.where(u, np.log(np.where(u, Y.T, 1)), 0)
+        n = np.maximum(u.sum(1), 1)[:, None]
+        dx, dy = (lx - lx.sum(1)[:, None] / n) * u, (ly - ly.sum(1)[:, None] / n) * u
+        pentes.append((dx * dy).sum() / max((dx * dx).sum(), 1e-12))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        c, r, s = (np.nanmedian(np.array(t), axis=0) for t in (corr, err, ech))
+    return {"correlation": c, "erreur": r, "echelle": s, "pente": float(np.median(pentes))}
+
+
+def resumer(r):
+    s = r["echelle"][np.isfinite(r["echelle"])]
+    return {"lampes": int(len(s)), "correlation_mediane": round(float(np.nanmedian(r["correlation"])), 3), "correlation_pire": round(float(np.nanmin(r["correlation"])), 3),
+            "erreur_mediane": round(float(np.nanmedian(r["erreur"])), 3), "erreur_pire": round(float(np.nanmax(r["erreur"])), 3),
+            "echelle_mediane": round(float(np.median(s)), 3), "ecart_echelle_entre_lampes": round(float(np.std(s / np.median(s))), 3), "pente_log": round(r["pente"], 3)}
+
+
+def controler_libre(jeu, objet, tier="d8", vues=6, pas=4, variantes=False):
+    """Le contrôle lambertien d'une scène lue par `charger_scene`, sur `vues` vues. `variantes` essaie d'autres conventions, pour OpenIllumination seulement."""
+    from affinite_contexte.lecture import charger_scene
+
+    scene = charger_scene(jeu, objet, tier)
+    choisies = [scene.poses[i] for i in np.linspace(0, len(scene.poses) - 1, vues).astype(int)]
+    donnees = releve(scene, choisies, pas)
+    nominal = lambert(scene, donnees)
+    sortie = {"objet": objet, "jeu": jeu, "nominal": resumer(nominal),
+              "par_lampe": {c: np.round(nominal[c], 3).tolist() for c in ("correlation", "erreur", "echelle")}}
+    if variantes:
+        contenu = json.loads((racine() / jeu / objet / "objet.json").read_text(encoding="utf-8"))
+        S = np.array(contenu["poses"][0]["lumieres"])
+        gains = np.array(contenu["gains"])
+        dirs = S / MM
+        axes = -dirs
+        essais = {"mu_1": {"mu": 1.0, "axes": axes}, "mu_2": {"mu": 2.0, "axes": axes}, "sans_gains": {"I0": scene.leds["I0"] / gains},
+                  "sans_Q": {"lampes": dirs @ Q * MM}, "Q_transposee": {"lampes": dirs @ Q @ Q * MM},
+                  "lampes_a_700_mm": {"lampes": S * 0.7, "I0": scene.leds["I0"] * 0.49}, "lampes_a_1500_mm": {"lampes": S * 1.5, "I0": scene.leds["I0"] * 2.25},
+                  "lampes_permutees": {"lampes": np.roll(S, 1, axis=0)}}
+        sortie["variantes"] = {n: resumer(lambert(scene, donnees, **a)) for n, a in essais.items()}
+    return sortie
+
 
 def principal(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -568,6 +743,17 @@ def principal(argv=None):
     c.add_argument("--maillage", type=Path, required=True)
     c.add_argument("--sphere", action="store_true")
     c.add_argument("--planche", type=Path)
+    c = s.add_parser("libre")
+    c.add_argument("objets", nargs="+")
+    c.add_argument("--lampes", type=int, default=30)
+    c.add_argument("--mu", type=float, default=0.0)
+    c.add_argument("--reduction", type=int)
+    c = s.add_parser("controler_libre")
+    c.add_argument("objet")
+    c.add_argument("--jeu", default="openillum_libre")
+    c.add_argument("--tier", default="d8")
+    c.add_argument("--vues", type=int, default=6)
+    c.add_argument("--variantes", action="store_true")
     a = p.parse_args(argv)
     if a.commande == "telecharger":
         for objet in a.objets:
@@ -578,6 +764,11 @@ def principal(argv=None):
         print(json.dumps(controler(a.objet, a.maillage, a.sphere, a.planche), ensure_ascii=False))
     elif a.commande == "gains":
         calibrer_gains(a.objet)
+    elif a.commande == "libre":
+        for objet in a.objets:
+            print(libre(objet, lampes=a.lampes, mu=a.mu, q=a.reduction), flush=True)
+    elif a.commande == "controler_libre":
+        print(json.dumps(controler_libre(a.jeu, a.objet, a.tier, a.vues, variantes=a.variantes), ensure_ascii=False))
     elif a.commande == "rnbneus2":
         print(preparer(a.objet, a.reduction))
     else:
