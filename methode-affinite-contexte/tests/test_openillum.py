@@ -178,5 +178,27 @@ def test_gains_des_lampes(tmp_path, monkeypatch):
     assert np.allclose(np.load(d.parent / "gains.npy"), gains)
 
 
+def test_libre(tmp_path, monkeypatch):
+    """Le format libre : gains retirés, lampe 0 et lampes loin dessous écartées, et une sphère mate reste expliquée par le modèle de lampe du dépôt."""
+    import trimesh
+
+    monkeypatch.setenv("MATERIALS_SEG_DATA", str(tmp_path))
+    d = _objet(tmp_path, monkeypatch)
+    trimesh.creation.icosphere(subdivisions=5, radius=RAYON).export(tmp_path / "m.ply")
+    choix = O.lampes_libres(_lampes(), 12)
+    assert len(set(choix)) == 12 and 0 not in choix
+    assert (-O.lampes_monde(_lampes())[choix, 1] / O.MM > -np.sin(np.radians(45))).all()
+    sortie = O.libre("boule", tmp_path / "m.ply", lampes=12, q=2)
+    contenu = json.loads((sortie / "objet.json").read_text())
+    assert len(contenu["poses"]) == 3 and contenu["lampes"] == choix and contenu["mu_corrige"] == 0
+    assert np.allclose(np.linalg.norm(contenu["poses"][0]["lumieres"], axis=1), O.MM)
+    pytest.importorskip("embreex")  # la chute autour de l'axe et la lecture lancent des rayons
+    O.libre("boule", tmp_path / "m.ply", lampes=12, q=2, mu=1.0, sortie=tmp_path / "openillum_libre" / "chute")
+    scene = charger_scene("openillum_libre", "boule", "d8")
+    r = O.resumer(O.lambert(scene, O.releve(scene, scene.poses, 2)))
+    assert r["correlation_mediane"] > 0.98 and r["erreur_mediane"] < 0.05 and abs(r["pente_log"] - 1) < 0.1
+    assert abs(r["echelle_mediane"] - 1) < 0.02
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-q"])

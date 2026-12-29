@@ -570,10 +570,20 @@ def chute_des_lampes(maillage_ply, K, R, C, masque, monde, centre, mu, pas=4):
     return sortie
 
 
+def lampes_libres(positions, n):
+    """`n` lampes réparties en direction, sans la lampe 0 ni celles à plus de 45° sous l'objet.
+
+    Contre un Lambert (2026-12-29, les 142 lampes sur quatre objets), la lampe 0 n'explique pas les photos de trois d'entre eux (corrélation 0,05 à 0,12).
+    Loin sous l'objet, le support, qui n'est pas dans le maillage, cache la lampe. Le haut du banc est vers -y : c'est l'opposé du bas des caméras."""
+    haut = np.degrees(np.arcsin(np.clip(-lampes_monde(positions)[:, 1] / MM, -1, 1)))
+    permises = [j for j in range(1, len(positions)) if haut[j] > -45]
+    return [permises[i] for i in lire_lampes(str(n), positions[permises])]
+
+
 def libre(objet, maillage=None, lampes=30, mu=0.0, q=None, marge=24, sortie=None):
     """Écrit `openillum_libre/<objet>/`, au format libre lu par `charger_scene("openillum_libre", objet, "d8")`.
 
-    `lampes` réparties en direction parmi les 142, toutes les vues. `q` : réduction, par défaut la plus petite qui met le grand côté de l'objet sous 1 200 pixels.
+    `lampes` choisies par `lampes_libres`, toutes les vues. `q` : réduction, par défaut la plus petite qui met le grand côté de l'objet sous 1 200 pixels.
     Le format libre n'a que des lampes isotropes de même intensité : les gains mesurés sont divisés dans les images, et avec `mu` > 0 la chute autour
     de l'axe aussi (axe vers l'origine du banc, au point du maillage vu par chaque pixel)."""
     d, sortie = brut(objet), Path(sortie) if sortie else racine() / "openillum_libre" / objet
@@ -581,7 +591,7 @@ def libre(objet, maillage=None, lampes=30, mu=0.0, q=None, marge=24, sortie=None
     positions = np.load(d.parent / "light_pos.npy")
     cams = cameras(d)
     vues = [v for v in VUES if v in cams and (d / v).is_dir()]
-    choix = lire_lampes(str(lampes), positions)
+    choix = lampes_libres(positions, lampes)
     masques = {v: lire_masque(d, v) for v in vues}
     cote = max(max(np.ptp(np.nonzero(m)[0]), np.ptp(np.nonzero(m)[1])) + 1 for m in masques.values())
     q = q or int(np.ceil(cote / 1200))
