@@ -3578,10 +3578,10 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 ### E139. Nos montages apprenaient que la couleur ne compte pas
 
 - **Indice** : f1 et g1 séparent fourrure, pastilles et tissus. d1 et L1 à L10 non. f1 et g1 sont les seules têtes apprises avec les scènes d'E107, où des tissus différents ont exactement la même couleur, et où une couleur qui change n'est jamais ajoutée par le simulateur à l'intérieur d'une matière.
-- **Mesure, 06:38 UTC** (100 lectures par lot) : dans les montages rc1, l'écart de couleur entre deux tissus différents vaut 0,03 (médiane, en logarithme), contre 0,18 dans sA1 et 0,94 dans les scènes générales mA1. Six montages sur dix ont partout le même blanc. Et une fois sur deux, l'apprentissage y recolore des zones sans changer de matière.
+- **Mesure, 06:33 UTC** (100 lectures par lot) : dans les montages rc1, l'écart de couleur entre deux tissus différents vaut 0,03 (médiane, en logarithme), contre 0,18 dans sA1 et 0,94 dans les scènes générales mA1. Six montages sur dix ont partout le même blanc. Et une fois sur deux, l'apprentissage y recolore des zones sans changer de matière.
 - **Conséquence** : dans ces montages, une couleur qui change veut presque toujours dire « même matière ». La tête apprend l'inverse du réel. C'est la leçon d'E120, cachée cette fois dans la fabrication des données. Je l'avais voulu ainsi pour les blancs de `sneakers`.
 - **Essai, L11** : 4 000 montages neufs (`rc3`, pièces semées comprises) avec 25 % de blancs communs, 55 % aux vraies couleurs des tissus, 20 % de palettes partagées. Zones recolorées une fois sur sept au lieu d'une sur deux dans les scènes. Lots sA1, mA1, mB1 et rc3, sinon la recette de L9, avec des photos relues sous plusieurs lumières une fois sur deux. 7 000 pas.
-- **Critère, écrit le 2026-12-29 à 06:45 UTC avant l'entraînement** : celui d'E136 (cotes de -0,5 au plus sur les deux couples), et perte hors objet de la chaîne avec L11 seule pas plus haute que celle de L9 (0,2108). L11 entre dans la moyenne si elle tient les deux.
+- **Critère, écrit le 2026-12-29 à 06:34 UTC avant l'entraînement** : celui d'E136 (cotes de -0,5 au plus sur les deux couples), et perte hors objet de la chaîne avec L11 seule pas plus haute que celle de L9 (0,2108). L11 entre dans la moyenne si elle tient les deux.
 
 ### E138. Une partition votée par plusieurs tirages
 
