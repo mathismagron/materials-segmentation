@@ -3572,6 +3572,8 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
   Sur douze objets lus, un seul est nettement faux, le hérisson. **C'est la première tenue de la méthode sur un autre dispositif (P8)** : autres lampes, autres caméras, photos JPEG, maillages reconstruits sans scan.
 
+- **Relu avec la chaîne figée d'E140, 12:19 UTC** (`figures/nuit4_galerie_1.jpg` à `_3.jpg`) : mêmes conclusions sur les douze objets. Champignon 0,914 et hérisson -0,04 (note par la couleur, `labo.reel.noter_couleur`), contre 0,731 et 0,000 pour t13, et 0,821 et 0,001 pour t13 avec les finitions.
+
 ### E137. Réunir des têtes apprises sur des données différentes
 
 - **Raison** : L1 (tissus, montages), L6 (les mêmes et des scènes générales) et g (vraies photos étiquetées, une seule image) ont chacune leurs trous : le bec de `moka_pot` pour L1, `minotaur` et la fourrure pour L6. Sur le bec, pris pour du plastique, g donne +2,5 avec le corps, L6 +1,3, L1 +1,0 et t13 -0,8.
