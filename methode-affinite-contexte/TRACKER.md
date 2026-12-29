@@ -3305,6 +3305,9 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Principe** : les 32 nombres de la tête entrent par cellule, par la porte du relief de face (E101), qui part de zéro. La tête apprend sur une moitié des tissus mesurés, le réseau sur l'autre, sinon il lui ferait trop confiance (`labo.yeux`, lois `v3+tissus/A` et `/B`). Une scène sur quatre se lit sans l'avis.
 - **Critère, écrit le 2026-12-28 à 23:07 UTC avant tout entraînement** : la tête L1 (tissus de la moitié A seulement) lit les scènes sB1 et mB1 (moitié B), et M1 réapprend dessus avec son avis. Le réseau obtenu s'ajoute à la chaîne t13, M1 et tête. Gardé si la perte hors objet de `labo.reel.moyenner` baisse d'au moins 3 %, sans perdre sur `sneakers` ni `minotaur`.
 
+- **Lecture, 2026-12-29 à 04:45 UTC : critère non atteint.** N115 (départ M1, 6 000 pas sur 4 400 lectures de la moitié B, avec l'avis de L1) est le meilleur réseau seul : perte hors objet 0,260, et 0,247 avec t13. Mais ajouté à t13, M1 et `q~`, il ne gagne rien (0,2175 contre 0,2144). L'avis visuel compte déjà dans la somme.
+  À la place de M1, il fait jeu égal (0,2154) et mieux sur `sneakers` (0,282 contre 0,311). Ses cartes sont lues pour information.
+
 ### E116. Réunir les avis par une règle asymétrique
 
 - **Question** : une somme traite « je ne vois pas de différence » comme une preuve d'identité. Une règle où un avis sûr de « différent » l'emporte fait-elle mieux ?
