@@ -608,7 +608,7 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
     if plus:
         from labo.sim2 import mesurees as B
 
-        assert base in ("v3", "v4") and plus in ("mesurees", *B.FORCEES), loi
+        assert base in ("v3", "v4") and plus in ("mesurees", "vrais", *B.FORCEES), loi
     forcee = plus in ("tissus", "tissus_simules", "souples")
     riche = base == "v4"  # comme la loi v3, avec des chaussures plus riches
     assert base in ("v1", "v2", "v3", "v4", "sombre") and set(sans) <= {"etats", "metaux", "lueur", "proches", "chaussures"}, loi

@@ -377,7 +377,7 @@ def souples(graine, mat, piece, dispo, table, pas):
 
 
 def substituer(graine, plus, mats, mat, table, controle, pas, piece=None):
-    """(matières, matière de chaque face). `plus` : « mesurees », « tissus », « tissus_simules » ou « souples »."""
+    """(matières, matière de chaque face). `plus` : « mesurees », « vrais » (presque tous les tissus et les cuirs sont mesurés, au lieu d'un sur deux), « tissus », « tissus_simules » ou « souples »."""
     alea = random.Random(f"mesurees {graine}")
     mats, mat, dispo = list(mats), mat.copy(), disponibles(table, controle)
     if plus == "souples":
@@ -394,11 +394,12 @@ def substituer(graine, plus, mats, mat, table, controle, pas, piece=None):
         noms = sans_jumeaux(alea, dispo["tissu"], len(simules), table)
         mats, mat = [neuve(n, table) for n in noms] if plus == "tissus" else simules, mat % len(simules)
     else:
+        part = 0.9 if plus == "vrais" else 0.5
         for famille in ("tissu", "cuir", "pierre", "bois", "papier"):
             ks = [k for k, x in enumerate(mats) if x and x["sur"] == famille and not x["metal"] and not x.get("verre")]
             if famille == "tissu":  # seuls les tissus simulés et mesurés cohabitent : un tirage par substance
-                ks = [k for k in ks if alea.random() < 0.5]
-            elif alea.random() < 0.5:  # ailleurs, un tirage pour toute la famille
+                ks = [k for k in ks if alea.random() < part]
+            elif alea.random() >= part:  # ailleurs, un tirage pour toute la famille
                 continue
             if not ks or famille not in dispo:
                 continue
