@@ -3811,7 +3811,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Suite** : (1) la règle d'E151, faite pour les décors, jugée avec P1. (2) Une seconde tête, P1b, au départ de L1, avec des décors francs dans les scènes (lot vD1, loi `v4-chaussures`) et à l'apprentissage (`--decor`) : une couleur neuve sur une zone sans lien avec les pièces, reflets gardés.
 - **Critère de P1b, écrit à 16:37 UTC avant l'entraînement** : perte de `d02_theiere` de 0,50 au plus, perte de `sneakers` de 0,29 au plus, et perte hors objet avec t13, M1, `q~` et P1 de 0,2080 au plus.
 - **Où le progrès se perd, 17:02 UTC.** Sur soixante chaussures simulées jamais vues (vB2), P1 a bien appris : cote médiane de -1,0 entre deux tissus et 23 % de couples réunis à tort, contre -0,6 et 38 % pour L9. Entre plastique et tissu, 17 % contre 28 %, cuir et mousse, 12 % contre 47 %. **Sur la vraie chaussure, elle dit encore +2,8 entre tige et talon**, contre +3,2 et +3,6 dans chacun. Tous les avis en sont là (t13 +0,9, M1 +1,3, N115 +1,6, L9 +3,4, L1 +2,2, g1 +3,3). Nos trames simulées ne ressemblent pas assez aux vraies.
-- **Suite** : un lot de chaussures presque toutes en vrais tissus et cuirs mesurés (vM2, loi `v4+vrais/A`, 900 scènes), que P1b prendra en route.
+- **Suite** : deux lots sur les cent chaussures à vraies pièces, regardés en grand avant de lancer. vM2 (loi `v4+vrais/A`, 400 scènes) : presque tous les tissus et les cuirs y sont mesurés. vS1 (loi `v4+souples/A`, 600 scènes) : trois à neuf matières souples du même blanc, dont un tiers à deux tiers de vrais tissus. C'est le cas de `sneakers`, sans la copier. P1b apprend sur les deux, avec les décors francs de vD1. Son critère ne change pas.
 
 ### E147. Des pièces pures avant toute décision
 
