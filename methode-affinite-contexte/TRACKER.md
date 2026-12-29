@@ -3959,6 +3959,8 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Principe** (`labo.tete_fine --relief`) : P1, plus une branche qui lit les pentes du relief au pixel. Elle glisse la métrique de trame d'E152 sur toute l'image (mêmes couches, mêmes fenêtres de 6 mm, départ de ses poids) et part de zéro dans la tête. L'image ne se réduit jamais au-delà de 0,30 mm par pixel.
 - **Remplace P1b**, arrêtée avant d'avoir commencé. Lots avec relief : vS1, vR3, vB2, vM2, vD1, vA1, vB1, sB1 et mB1.
 - **Critère, écrit le 2026-12-29 à 17:55 UTC avant l'entraînement** (`P2`) : cote seule entre tige et talon de `sneakers` (réglage), rapportée au zéro appris hors de l'objet, sous 0, `d02_theiere` pas pire que P1 (perte 0,74), et perte hors objet avec t13, M1, `q~` et P2 de 0,2080 au plus.
+- **`P3`, lancée à la suite de P2** : 5 000 pas de plus au départ de P2, où la moitié des points se tire par pièce et non par matière (`--par_piece`). Raison : les fautes de contour viennent de petites pièces (E152), que nos tirages par aire ne montrent presque jamais.
+- **Comment P2 et P3 se jugent, écrit le 2026-12-29 à 20:13 UTC avant toute lecture** : dans la chaîne à trame (`labo.reunir essayer`, réglages hors de l'objet, puis bords d'E132), à la place des cinq têtes, puis à côté. Gardée si la moyenne des dix-neuf objets (parts restées entières pour ceux d'une seule matière) ne perd pas plus de 0,005, si le F-score à 0,5 mm gagne au moins 0,02, et si `sneakers`, `moka_pot`, `minotaur` et `buddha` ne perdent pas plus de 0,03. La perte par paires est donnée, elle ne décide plus.
 
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
