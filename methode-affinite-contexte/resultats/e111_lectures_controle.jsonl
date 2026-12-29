@@ -1,0 +1,12 @@
+{"date": "2026-12-29 09:32", "nom": "chaine", "objet": "sneakers", "raison": "preuve E141 : chaine figee le 2026-12-29 a 08:14 UTC, premiere lecture", "ari": 0.5656}
+{"date": "2026-12-29 09:32", "nom": "t13_avant", "objet": "sneakers", "raison": "preuve E141 : chaine figee le 2026-12-29 a 08:14 UTC, premiere lecture", "ari": 0.3528}
+{"date": "2026-12-29 09:32", "nom": "E109_livree", "objet": "sneakers", "raison": "preuve E141 : chaine figee le 2026-12-29 a 08:14 UTC, premiere lecture", "ari": 0.3226}
+{"date": "2026-12-29 09:32", "nom": "t13_finitions_-0.25", "objet": "sneakers", "raison": "preuve E141 : chaine figee le 2026-12-29 a 08:14 UTC, premiere lecture", "ari": 0.5384}
+{"date": "2026-12-29 09:32", "nom": "t13_finitions_-0.75", "objet": "sneakers", "raison": "preuve E141 : chaine figee le 2026-12-29 a 08:14 UTC, premiere lecture", "ari": 0.613}
+{"date": "2026-12-29 09:33", "nom": "t13_finitions_-1", "objet": "sneakers", "raison": "preuve E141 : chaine figee le 2026-12-29 a 08:14 UTC, premiere lecture", "ari": 0.639}
+{"date": "2026-12-29 09:33", "nom": "E109_finitions_-0.25", "objet": "sneakers", "raison": "preuve E141 : chaine figee le 2026-12-29 a 08:14 UTC, premiere lecture", "ari": 0.5328}
+{"date": "2026-12-29 09:33", "nom": "couleur_seule", "objet": "sneakers", "raison": "preuve E141 : chaine figee le 2026-12-29 a 08:14 UTC, premiere lecture", "ari": 0.3204}
+{"date": "2026-12-29 09:34", "nom": "c_q_f:t13+M1+N115+q~@-0.25 (F-score à 1 mm)", "objet": "sneakers", "raison": "preuve E141 : meme lecture, F-score des frontieres", "ari": 0.6704}
+{"date": "2026-12-29 09:34", "nom": "t_t13_f:t13@-0.25 (F-score à 1 mm)", "objet": "sneakers", "raison": "preuve E141 : meme lecture, F-score des frontieres", "ari": 0.5433}
+{"date": "2026-12-29 09:34", "nom": "seuls:t13 (F-score à 1 mm)", "objet": "sneakers", "raison": "preuve E141 : meme lecture, F-score des frontieres", "ari": 0.3547}
+{"date": "2026-12-29 09:34", "nom": "base1_tau0:t13+M1+cinq@0.25 (F-score à 1 mm)", "objet": "sneakers", "raison": "preuve E141 : meme lecture, F-score des frontieres", "ari": 0.4777}

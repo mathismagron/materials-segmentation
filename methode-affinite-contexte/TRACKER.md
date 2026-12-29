@@ -3711,6 +3711,26 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Réserve** : cette zone n'est pas vierge. E109 avait noté l'objet entier la veille (0,33, et 0,41 pour t13), et cette mission est née de ses erreurs. Aucun nombre de cette zone n'a été lu depuis le 2026-12-28 à 08:00 UTC.
 - **`straw_hat`** ensuite, une fois, sans rien changer entre les deux, quel que soit le résultat. Témoins : t13 avec et sans finitions, une seule matière partout (ARI 0), et la couleur seule (les mêmes points réunis d'après leur seule couleur diffuse, au même nombre de groupes). L'objet n'a que deux matières : il montrera si la chaîne tient, pas ce qu'elle vaut en général.
 
+- **Lecture unique de la zone de contrôle, 2026-12-29 à 09:33 UTC. Les deux critères sont atteints.** Registre : `resultats/e111_lectures_controle.jsonl`. La mesure des frontières a planté une fois sans rien afficher (variable réutilisée), corrigée et finie à 09:34.
+
+  | Carte | ARI, intervalle à 95 % | talon et pointe | tissus réunis | plastiques réunis | doublures et semelle | matières entières | couples séparés | frontières à 0,5 et 1 mm | écart de la chaîne |
+  |---|---|---|---|---|---|---|---|---|---|
+  | **chaîne figée** | **0,566** [0,51, 0,69] | **0,679** | 0,333 | **0,624** | 0,596 | **12 sur 14** | 83 sur 91 | **0,58, 0,67** | |
+  | t13 tel qu'avant la mission | 0,353 [0,29, 0,49] | 0,425 | 0,175 | 0,370 | 0,380 | 9 | 63 | 0,24, 0,36 | **+0,213** [+0,15, +0,28] |
+  | E109 telle que livrée | 0,323 [0,27, 0,46] | 0,400 | 0,377 | 0,372 | 0,344 | 11 | 65 | 0,33, 0,48 | +0,243 [+0,17, +0,31] |
+  | couleur seule | 0,320 [0,27, 0,46] | 0,326 | 0,167 | 0,305 | 0,308 | 6 | 70 | | +0,245 [+0,16, +0,31] |
+  | E109, mêmes finitions, -0,25 | 0,533 [0,46, 0,67] | 0,638 | 0,303 | 0,583 | 0,564 | 12 | 78 | | +0,033 [+0,01, +0,07] |
+  | t13, mêmes finitions, -0,25 | 0,538 [0,44, 0,68] | 0,466 | 0,188 | 0,517 | 0,575 | 7 | 77 | 0,46, 0,54 | +0,027 [-0,07, +0,12] |
+  | t13, mêmes finitions, -0,75, choisi après coup | 0,613 [0,52, 0,75] | 0,528 | 0,227 | 0,580 | 0,653 | 7 | 83 | | -0,047 [-0,14, +0,04] |
+  | t13, mêmes finitions, -1, choisi après coup | 0,639 [0,55, 0,77] | 0,550 | 0,239 | 0,603 | 0,679 | 7 | 87 | | -0,073 [-0,16, +0,02] |
+  | t13 coupée au hasard en autant de groupes | 0,363, 95e centile 0,426 | | | | | | | | |
+
+  - **Critère 1 tenu** : 0,566 pour 0,50 demandés, au-dessus du hasard (0,426).
+  - **Critère 2 tenu** : +0,21 sur t13 tel qu'il existait, intervalle au-dessus de zéro, 83 couples séparés contre 63.
+  - **À dire dans la même phrase** : t13 muni des mêmes finitions fait 0,538 au même niveau, et l'écart d'ARI avec lui n'est pas établi. À un niveau choisi après coup, il fait même 0,639, mais il perd alors `moka_pot` (0,32), `minotaur` (0,13) et `Moulage` (0,43). Le gain d'ARI sur cet objet vient donc des finitions autant que des nouveaux avis.
+  - **Ce que les avis apportent, à finitions égales** : 12 matières entières contre 7, des frontières nettement plus justes (0,67 contre 0,54 à 1 mm), et de meilleures notes dès que l'on compte le tissu du talon et celui de la tige comme un seul (0,68 contre 0,47).
+  - La zone de contrôle donne les mêmes chiffres que celle de réglage, à 0,02 près. Le réglage tient donc sur d'autres points de l'objet.
+
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
 - **Modèle de sélection de matière de DuMaS** (poids publics, recherche seulement, `labo.dumas_selection`, recalcul conforme au code des auteurs à 1e-7 près en moyenne) : cliquer sur la tige ou sur un lacet prend presque tout le blanc de la chaussure, tissus et plastiques ensemble. Il lit une image sans reflet, comme nos têtes. Gardé comme avis d'appoint, à essayer sous une lampe si le temps le permet.

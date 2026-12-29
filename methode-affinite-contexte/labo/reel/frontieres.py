@@ -91,11 +91,11 @@ def mesurer_un(tache):
             c = np.sort(cellules)
             ici = (cote(P) == (1 if zone == "controle" else -1)) if objet == "sneakers" else np.ones(len(P), bool)
             plein = lambda v, vide: grille(v, c, forme, vide).repeat(q, 0).repeat(q, 1)
-            pred, zone = plein(e[np.argsort(cellules)], 0), plein(ici, False)
+            pred, dedans = plein(e[np.argsort(cellules)], 0), plein(ici, False)
             v = np.zeros_like(pred)
             m = vrai[y0:y0 + h * q, x0:x0 + w * q]
             v[: m.shape[0], : m.shape[1]] = m
-            garder = (v > 0) & (v != 255) & (pred > 0) & zone
+            garder = (v > 0) & (v != 255) & (pred > 0) & dedans
             mm = pas_mm(P, c, forme) / q
             if garder.sum() > 500:
                 r = [f1_une(pred, v, garder, max(t / mm, 1.0)) for t in TOLERANCES_MM]
