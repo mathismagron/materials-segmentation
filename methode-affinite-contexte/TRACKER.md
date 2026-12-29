@@ -3485,6 +3485,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   - **Critère presque atteint** : +0,10 à 1 mm (il fallait 0,05) et +0,017 d'ARI moyen, mais `Shoe` perd 0,017 d'ARI et `d09_radio` 0,010, pour 0,01 permis par objet.
 - **Portée de 2,5, 5 ou 10 mm, 00:26 UTC, dix-neuf objets** : F-score à 1 mm 0,781, 0,796 et 0,806, contre 0,693 au départ. Moyenne d'E130 0,881, 0,880 et 0,881, contre 0,871. Le résultat dépend donc peu de ce réglage. On garde 5 mm, fixé avant toute lecture. **Adopté**, avec la perte de `Shoe` en réserve.
 - **Essai 2, 00:32 UTC : gain trop petit.** Avis visuel lu deux fois plus fin (`--cote 2048`) : 0,684 contre 0,677 à 0,5 mm, 0,746 contre 0,742 à 1 mm, pour quatre fois plus de calcul. Non gardé.
+- **Poids de l'avis visuel dans la reprise des bords, 2026-12-29 à 04:31 UTC** (idée de la seconde relecture, chaîne `q~`) : 0,684, 0,685, 0,676 et 0,644 à 0,5 mm quand son poids est entier, divisé par deux, par quatre ou nul. Rien à gagner, on garde les poids de la chaîne. Sans lui, `minotaur` retombe à 0,71 d'ARI.
 - **Plafond des cellules** : avec la vraie matière de chaque cellule, `sneakers` ferait 0,86 à 0,5 mm et 0,96 à 1 mm. Descendre au pixel ne servirait donc à rien aujourd'hui : ce qui manque aux frontières vient des matières encore réunies, pas de la finesse.
 
 ### E133. Les scènes générales sans effacer la couleur
