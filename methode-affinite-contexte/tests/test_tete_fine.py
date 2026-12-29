@@ -4,7 +4,7 @@ import numpy as np
 import torch
 from PIL import Image
 
-from labo.tete_fine import PAS, Fine, Octets, Relief, pertes, poser_decor, transformer
+from labo.tete_fine import PAS, Fine, Octets, Relief, pertes, poser_decor, tirer, transformer
 
 
 def _exemple(tmp_path):
@@ -109,3 +109,15 @@ def test_la_trame_glissee_vaut_la_fenetre():
     assert f2.shape == (1, 96, 80, 80) and f4.shape == (1, 272, 40, 40)
     d = lambda a, b: float((f4[0, :, a, 8] - f4[0, :, b[0], b[1]]).norm())
     assert d(12, (28, 8)) < 0.2 * d(12, (12, 32))
+
+
+def test_les_petites_pieces_comptent():
+    """Une matière en une grande pièce et une petite : la petite reçoit bien plus que sa part d'aire quand le tirage suit les pièces."""
+    e = torch.ones(100, 100, dtype=torch.long)
+    e[:, 60:] = 2
+    q = e.clone()
+    q[:10, :10] = 3
+    g = torch.Generator().manual_seed(0)
+    part = lambda i: float((q.flatten()[i] == 3).float().mean())
+    assert part(tirer(e, 1000, g, q)) > 5 * part(tirer(e, 1000, g)) / 2
+    assert part(tirer(e, 200, g, q)) > 0.1

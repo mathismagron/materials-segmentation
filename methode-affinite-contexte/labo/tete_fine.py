@@ -334,21 +334,25 @@ def entropie(S, meme, w):
     return total / max(n, 1)
 
 
-def tirer(e, n, g):
-    """`n` places étiquetées, à parts aussi égales que possible entre les matières."""
+def tirer(e, n, g, q=None):
+    """`n` places étiquetées, à parts aussi égales que possible entre les matières. `q` : la pièce de chaque place. La moitié du tirage se répartit alors entre les pièces : 88 % du F-score perdu vient de pièces de moins de 4 % de l'aire (E152)."""
     plat = e.flatten()
     ou = (plat > 0).nonzero()[:, 0]
     if len(ou) == 0:
         return ou
     c = torch.bincount(plat[ou]).float()
     w = 1 / c[plat[ou]].clamp_min(30)
+    if q is not None:
+        num = q.flatten()[ou].unique(return_inverse=True)[1]
+        taille = torch.bincount(num).float()
+        w = w / (c > 0).sum() + 1 / taille[num].clamp_min(30) / len(taille)
     cles = torch.rand(len(ou), device=e.device, generator=g).clamp_min(1e-12).log() / w  # tirage sans remise, pesé
     return ou[cles.topk(min(n, len(ou))).indices]
 
 
-def pertes(vues, classes, biais, simulee, g, n=1200, ancres=1500, voisins=16, entre=0.4):
+def pertes(vues, classes, biais, simulee, g, n=1200, ancres=1500, voisins=16, entre=0.4, par_piece=False):
     """(perte entre points de toute la vue, perte entre points proches). `vues` : [(z [D, h, w], matière [h, w], pièce [h, w])], une ou deux poses d'une même scène."""
-    I = [tirer(e, n // len(vues), g) for _, e, _ in vues]
+    I = [tirer(e, n // len(vues), g, q if par_piece and simulee else None) for _, e, q in vues]
     if sum(map(len, I)) < 50:
         return None
     Zi = torch.cat([z.flatten(1)[:, i].T.float() for (z, _, _), i in zip(vues, I)])
@@ -475,7 +479,7 @@ def apprendre(a):
                 with torch.autocast("cuda", torch.bfloat16, enabled=a.dev.startswith("cuda")):
                     lues.append((tete([c[debut:debut + k] for c in cartes], toiles, base, *relief), e, q))
                 debut += k
-            r = pertes(lues, classes, tete.biais, source == "simulee", g)
+            r = pertes(lues, classes, tete.biais, source == "simulee", g, par_piece=a.par_piece)
             for nom, v, w in zip(("global", "local"), r or (), (1.0, a.local * (source != "dms"))):  # les bords dessinés de DMS sont trop larges
                 if v is not None and not torch.isfinite(v):
                     print("perte non finie", etape, source, nom, flush=True)
@@ -616,6 +620,7 @@ def principal(argv=None):
     b.add_argument("--paires", type=float, default=0.5, help="part des scènes simulées lues sous deux poses à la fois")
     b.add_argument("--modele", default="dinov3")
     b.add_argument("--depart", type=Path)
+    b.add_argument("--par_piece", action="store_true", help="la moitié des points se tire par pièce et non par matière : les petites pièces comptent autant que les grandes")
     b.add_argument("--relief", action="store_true", help="lit aussi le relief au pixel (E152)")
     b.add_argument("--trame", type=Path, help="métrique de trame d'où part la branche du relief")
     b.add_argument("--socle", type=Path, help="tête de `labo.tete_lampes` d'où partir")

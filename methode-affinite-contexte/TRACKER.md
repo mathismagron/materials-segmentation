@@ -3881,6 +3881,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Question** : N115, le meilleur réseau seul, n'a jamais vu de chaussure ni deux plastiques du même blanc côte à côte. Réappris sur les scènes de la loi v4, sépare-t-il mieux mousse, coque et film, sans perdre ailleurs ?
 - **Essai** : `N146`, au départ de N115, 6 000 pas, lots vR3 et vA1 (chaussures, loi v4), sB1 et mB1 (objets variés, loi v3), toujours avec l'avis de L1, qui n'a appris sur aucun d'eux.
 - **Critère, écrit le 2026-12-29 à 14:15 UTC avant tout entraînement**, perte hors objet (`labo.reel.moyenner`) : mis à la place de N115 dans la chaîne d'E140, 2 % de mieux au moins (0,2175), et `sneakers` (réglage) plus bas que 0,304. S'il aide `sneakers` et abîme les autres, il n'entre pas.
+- **Lecture, 2026-12-29 à 20:05 UTC : critère tenu sur la perte, mais N146 n'entre pas dans la chaîne à trame.** Perte hors objet à la place de N115 : **0,2077** contre 0,2175 (-4,5 %), `sneakers` 0,297 contre 0,304. Les cartes ne suivent pas (`labo.reunir essayer`, règle, contact et trame, dix-neuf objets) : 0,918 contre 0,922, F-score à 0,5 mm 0,728 contre 0,733. À réglage égal, l'écart est de -0,003, intervalle de -0,018 à +0,009. `d04_sac` perd 0,10 et `d05_bouilloire` 0,06. À côté de N115, il prend tout le poids. **La perte par paires ne prédit plus les cartes** : c'est la troisième fois ce jour (P1, E149, N146).
 
 ### E151. Réunir les pièces par une règle : l'épreuve du décor
 
@@ -3946,6 +3947,12 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   - La formule a changé une fois après une première lecture (la grande fenêtre parle d'abord), sur la foi des tissus de contrôle. La première donnait +0,122.
 - **Tissus d'apprentissage** : vrais seuls 0,410 de perte sur les tissus de contrôle, mélange 0,413, tuiles seules 0,463. Les vrais ont été retenus sur ce chiffre. Les tuiles seules, entièrement à nous, feraient 0,808 sur `sneakers` : c'est la version à préférer si la licence d'UBOFAB19 (recherche seulement) gêne.
 - **Échecs utiles** : le reflet ne réunit pas les deux morceaux de coque (écart de 0,29 entre eux, 0,11 à 0,18 avec la mousse ou le film).
+- **Budget d'erreur de la chaîne à trame, 20:05 UTC** (même Opus, `~/s/recul/budget`). Sur `sneakers` (réglage, 0,753 avec les bords d'E132), aucune faute restante ne vaut plus de 0,03, sauf doublure et semelle intérieure (0,050), où l'annotateur a répondu « je ne sais pas ». L'impureté des pièces coûte 0,055, dont 80 % à moins de 1,5 mm d'un bord. Ailleurs : cuir et doré (`d04_sac`, 0,099), cuivre et nickel (`d06_lanterne`, 0,071), similicuir coupé (`Shoe`, 0,052).
+- **L'ARI cache les fautes de contour** : sur seize objets, 88 % du F-score perdu par des réunions fausses vient de pièces de moins de 4 % de l'aire. Dans 62 % de ces cas, les réseaux physiques disent « autre matière » et l'avis visuel, flou sur 3 à 5 mm, l'emporte.
+- **Treize leviers essayés sur le rangement des pièces, critères datés avant chaque lecture : aucun ne gagne.** Avis plafonnés ou pondérés, reflet à géométrie égale (-0,006 à -0,085), trame entre pièces brillantes (-0,023), avis lu au coeur des pièces, poids propres aux petites pièces. Avec ces avis, il n'y a plus rien à gagner là.
+- **Les bords d'E132 passés après la chaîne à trame gagnent encore** : F-score moyen à 0,5 mm de 0,726 à 0,795, ARI de 0,909 à 0,923, `sneakers` (note officielle, réglage) de 0,713 à **0,731**. `d09_radio` et `Shoe` perdent 0,029 et 0,018 d'ARI. **Adoptés.**
+- **Une moyenne locale des groupes** (chaque cellule comparée au voisinage de 4 mm, pas au groupe entier) ajoute 0,010 à 0,5 mm, 0,0076 à 1 mm pour 0,01 demandé : critère manqué de peu. `sneakers` passe de 0,607 à 0,647 à 0,5 mm et à 0,739 en note officielle. À rejuger une seule fois sur les cartes de P2, sans rien changer.
+- **Le F-score à 0,5 mm entre dans tous les critères suivants.**
 
 ### E153. Une tête fine qui lit aussi le relief
 
