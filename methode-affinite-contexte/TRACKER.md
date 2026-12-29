@@ -3828,6 +3828,18 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Constat** (E145, E147) : avec des pièces presque pures, la chaîne ne fait encore que 0,79 au même niveau pour tous, et 0,93 au meilleur niveau de chaque objet. Les nombres seuls ne disent pas quel écart compte : deux zones du décor d'une théière (-0,2 à +1,3) paraissent plus différentes que la coque et la mousse d'une chaussure (+1,4). D'autres indices le disent peut-être ensemble : le profil du reflet mesuré sur la pièce entière (coque 0,97 au miroir, mousse 1,46), la trame, la teinte, le bord entre deux pièces. Quinze objets annotés ne suffisent pas à l'apprendre (E135). Des milliers de scènes simulées, peut-être.
 - **Principe** : un petit réseau reçoit toutes les pièces d'un objet, ce que chaque avis dit de chaque couple, et les mesures prises sur la pièce entière. Il corrige la cote de la chaîne pour chaque couple, en partant d'elle. Il n'apprend que sur des scènes simulées que les avis n'ont jamais vues (lots vB1 à vB3, quatre poses, d'autres modèles de chaussures que la tête).
 - **Critère, écrit le 2026-12-29 à 14:11 UTC avant tout entraînement**, mêmes pièces, niveau zéro pour tous les objets : ARI moyen des dix-neuf objets plus haut d'au moins 0,03 que celui de la chaîne à son meilleur niveau commun, `sneakers` (réglage) à 0,75 au moins, `moka_pot`, `minotaur` et `buddha` à 0,03 près, `plate` et `d02_theiere` pas plus découpées. Témoin : le même réseau sans les mesures de pièce. Deux graines pour tout gain annoncé.
+- **Premier tour, sur sB1 et mB1, 2026-12-29 à 15:30 UTC : critère manqué** (`labo.juge`, un Opus délégué, 2 000 scènes, deux vues).
+
+  | | ARI à 0 | meilleur niveau commun | `sneakers` à 0 | perte par couple, réel |
+  |---|---|---|---|---|
+  | chaîne, mêmes pièces | 0,784 | 0,820 | 0,64 | 0,231 |
+  | juge, graines 1 et 2 | 0,784 et 0,839 | 0,847 et 0,901 | 0,39 et 0,39 | 0,207 et 0,193 |
+  | témoin sans mesures de pièce | 0,749 | 0,766 | 0,43 | 0,236 |
+  | juge sans la couleur | 0,775 | 0,824 | 0,56 | 0,223 |
+
+- **Le juge apprend un raccourci, la couleur.** Elle trie les couples ambigus à 0,78 dans nos scènes, à 0,64 sur le réel. Sans elle, il n'apprend rien (0,206 sur les scènes de contrôle contre 0,203 pour la chaîne). Le profil du reflet au miroir ne trie rien sur les couples ambigus (aire 0,49 à 0,53) : mon repère coque et mousse est juste en moyenne, mais ne se généralise pas.
+- **Presque tout se joue sur les couples ambigus** (cote entre -1 et 2,5) : tous justes, la chaîne passerait de 0,784 à 0,893. Sur ceux de `sneakers`, l'écart de L1 seul trie à 0,92. **Il faut de meilleurs avis, plus que des mesures de pièce.**
+- **Dernier tour, borné** : vB2 et vB1 (quatre vues, chaussures et décors francs), avec la tête fine P1 et des couleurs tirées au hasard une fois sur deux. Critère, écrit à 15:40 UTC avant l'essai : 0,02 de mieux que la règle d'E151 sur les mêmes avis, sur deux graines, `sneakers` au moins égal, les trois objets protégés à 0,03 près. Sinon la piste s'arrête.
 
 ### E150. Le réseau physique réappris sur des chaussures
 
