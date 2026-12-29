@@ -3829,6 +3829,12 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Principe** : un petit réseau reçoit toutes les pièces d'un objet, ce que chaque avis dit de chaque couple, et les mesures prises sur la pièce entière. Il corrige la cote de la chaîne pour chaque couple, en partant d'elle. Il n'apprend que sur des scènes simulées que les avis n'ont jamais vues (lots vB1 à vB3, quatre poses, d'autres modèles de chaussures que la tête).
 - **Critère, écrit le 2026-12-29 à 14:11 UTC avant tout entraînement**, mêmes pièces, niveau zéro pour tous les objets : ARI moyen des dix-neuf objets plus haut d'au moins 0,03 que celui de la chaîne à son meilleur niveau commun, `sneakers` (réglage) à 0,75 au moins, `moka_pot`, `minotaur` et `buddha` à 0,03 près, `plate` et `d02_theiere` pas plus découpées. Témoin : le même réseau sans les mesures de pièce. Deux graines pour tout gain annoncé.
 
+### E150. Le réseau physique réappris sur des chaussures
+
+- **Question** : N115, le meilleur réseau seul, n'a jamais vu de chaussure ni deux plastiques du même blanc côte à côte. Réappris sur les scènes de la loi v4, sépare-t-il mieux mousse, coque et film, sans perdre ailleurs ?
+- **Essai** : `N146`, au départ de N115, 6 000 pas, lots vR3 et vA1 (chaussures, loi v4), sB1 et mB1 (objets variés, loi v3), toujours avec l'avis de L1, qui n'a appris sur aucun d'eux.
+- **Critère, écrit le 2026-12-29 à 14:15 UTC avant tout entraînement**, perte hors objet (`labo.reel.moyenner`) : mis à la place de N115 dans la chaîne d'E140, 2 % de mieux au moins (0,2175), et `sneakers` (réglage) plus bas que 0,304. S'il aide `sneakers` et abîme les autres, il n'entre pas.
+
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
 - **Modèle de sélection de matière de DuMaS** (poids publics, recherche seulement, `labo.dumas_selection`, recalcul conforme au code des auteurs à 1e-7 près en moyenne) : cliquer sur la tige ou sur un lacet prend presque tout le blanc de la chaussure, tissus et plastiques ensemble. Il lit une image sans reflet, comme nos têtes. Gardé comme avis d'appoint, à essayer sous une lampe si le temps le permet.
