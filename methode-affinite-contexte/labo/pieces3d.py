@@ -93,11 +93,22 @@ def fusionner(aretes, bord, S, cout, voulu, limite=torch.inf, garder=()):
 
 
 def reduire(z, d=COMPOSANTES):
-    """Mêmes distances, moins de nombres : les premières composantes, sans centrer."""
+    """Mêmes distances, moins de nombres : les premières composantes."""
     if z.shape[1] <= d:
         return z
     c = z - z.mean(0)
     return c @ torch.linalg.eigh(c.T @ c)[1][:, -d:]
+
+
+def teinte_et_clarte(lin):
+    """Logarithme d'une couleur linéaire [n, 3] : trois écarts à la clarté, puis la clarté."""
+    rgb = torch.log(lin.float() + 0.02)
+    L = rgb.mean(1, keepdim=True)
+    return torch.cat([rgb - L, L], 1)
+
+
+def lineaire(im):
+    return np.where(im <= 0.04045, im / 12.92, ((im + 0.055) / 1.055) ** 2.4).astype(np.float32)
 
 
 def lire_vue(cas, tetes, reseaux, photos, dev):
@@ -112,12 +123,10 @@ def lire_vue(cas, tetes, reseaux, photos, dev):
     h, w, q = (int(x) for x in forme)
     P, sur = d["P"].float(), d["N"].float().norm(dim=1) > 0.5  # hors du maillage, le point vaut (0, 0, 0)
     im = np.asarray(Image.open(photos / f"{cas}__0_base.png").convert("RGB"), np.float32)[: h * q, : w * q] / 255
-    lin = np.where(im <= 0.04045, im / 12.92, ((im + 0.055) / 1.055) ** 2.4)
-    rgb = torch.log(torch.from_numpy(lin.reshape(h, q, w, q, 3).mean((1, 3)).reshape(-1, 3)[c]).to(dev) + 0.02)
-    L = rgb.mean(1)
-    couleur = torch.stack([rgb[:, 0] - L, rgb[:, 1] - L, rgb[:, 2] - L, L], 1)
+    lin = lineaire(im)
+    couleur = teinte_et_clarte(torch.from_numpy(lin.reshape(h, q, w, q, 3).mean((1, 3)).reshape(-1, 3)[c]))
     v = {"P": P, "N": d["N"].float(), "carte": torch.as_tensor(grille(np.arange(len(c)), c, forme, -1)), "pas": pas_mm(P.numpy(), c, forme), "cos": d["x"][110].float().clamp(0.05, 1),
-         "couleur": couleur.cpu(), "trame": d["x"][28:34].float().T.nan_to_num(0)}
+         "couleur": couleur, "trame": d["x"][28:34].float().T.nan_to_num(0)}
     for nom, dossiers in tetes.items():
         r = avis_cellules(dossiers, cas)
         v[nom], v[f"b|{nom}"] = torch.cat([z * p**0.5 for p, z, _ in r], 1), sum(p * b for p, _, b in r)
@@ -198,13 +207,17 @@ def lisser(x, aretes, tours):
 # ------------------------------------------------------------------------------------------------ préparer un objet
 
 
-@torch.no_grad()
 def preparer_un(objet, tetes, reseaux, photos, dev, par_atome=NOEUDS_PAR_ATOME):
-    """Tout ce qu'il faut pour fusionner des atomes : leurs sommes, leurs arêtes, et le chemin des cellules aux atomes."""
+    """Un objet réel : ses vues lues, puis ses atomes."""
     from labo.reel.empiler import lecture_de
 
     cas = sorted(f.stem for f in (lecture_de(objet, "t13") / "lectures").glob(f"{objet}_*_v8.pt"))
-    V = [lire_vue(c, tetes, reseaux, photos, dev) for c in cas]
+    return assembler(objet, cas, [lire_vue(c, tetes, reseaux, photos, dev) for c in cas], tetes, reseaux, dev, par_atome)
+
+
+@torch.no_grad()
+def assembler(objet, cas, V, tetes, reseaux, dev, par_atome=NOEUDS_PAR_ATOME):
+    """Tout ce qu'il faut pour fusionner des atomes : leurs sommes, leurs arêtes, et le chemin des cellules aux atomes. `V` : les vues au format de `lire_vue`, d'un objet réel ou d'une scène simulée (`labo.juge`)."""
     pas = float(np.median([v["pas"] for v in V]))
     ou, cubes = noeuds(V, pas)
     n = len(cubes)

@@ -821,8 +821,9 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
         else:
             for k in range(1, len(palette)):
                 poser(m, "teinte", zone(alea, h, m, taille)[1], k)
-    if base != "sombre" and not forcee and alea.random() < (0.55 if famille == "bibelot" else 0.25):  # imprimés et décors : que de la couleur
-        for _ in range(alea.randint(1, 4)):
+    decore = riche and roles is None and alea.random() < 0.55  # loi v4 : plus de décors francs, surtout sous un vernis ou un émail, où l'avis visuel se trompe le plus (E149)
+    if base != "sombre" and not forcee and (decore or alea.random() < (0.55 if famille == "bibelot" else 0.25)):  # imprimés et décors : que de la couleur
+        for _ in range(alea.randint(2, 6) if decore else alea.randint(1, 4)):
             palette.append(couleur(alea))
             poser(m, "teinte", zone(alea, h, m, taille, alea.random() < 0.35, pas)[1], len(palette) - 1)
 
