@@ -3463,6 +3463,22 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Essai 2** : la même chose avec des descriptions lues plus finement près des bords.
 - **Critère, écrit le 2026-12-28 à 23:47 UTC avant lecture** : F-score à 1 mm, moyenne des objets, plus haut d'au moins 0,05 face à la carte de départ, sans perdre plus de 0,005 d'ARI en moyenne ni 0,01 sur un objet.
 
+- **Lecture, 2026-12-29 à 00:20 UTC** (départ : t13, M1 et `L1~` au niveau -0,25, neuf objets, F-score moyen des frontières) :
+
+  | | 0,5 mm | 1 mm | 2 mm | 4 mm | ARI moyen |
+  |---|---|---|---|---|---|
+  | départ | 0,542 | 0,639 | 0,750 | 0,833 | 0,836 |
+  | avis visuel seul, sans photo | 0,316 | 0,430 | 0,595 | 0,727 | 0,782 |
+  | t13, M1 et `L1~`, sans photo | 0,583 | 0,678 | 0,767 | 0,835 | |
+  | les trois, collés à la photo | 0,619 | 0,699 | 0,777 | 0,838 | |
+  | les trois, toutes les vues réunies | 0,661 | 0,733 | 0,803 | 0,852 | 0,852 |
+  | **les trois, toutes les vues, collés à la photo** | **0,677** | **0,742** | **0,806** | **0,853** | **0,853** |
+
+  - **L'avis visuel seul abîme les bords** : il est flou sur 3 à 5 mm. Les bords nets viennent de t13 et M1, qui décrivent chaque cellule. Il faut donc les trois avis (`labo.exporter_z` écrit ceux des réseaux).
+  - **Réunir les vues est le plus gros gain.** Les groupes ont les mêmes numéros dans toutes les vues, donc leurs cotes se moyennent, même celles de réseaux qui décrivent chaque vue à leur façon.
+  - `sneakers` (zone de réglage) : 0,518 à 0,651 à 1 mm, et 0,540 à 0,573 d'ARI. `minotaur` : 0,468 à 0,741, et 0,908 à 0,970 d'ARI.
+  - **Critère presque atteint** : +0,10 à 1 mm (il fallait 0,05) et +0,017 d'ARI moyen, mais `Shoe` perd 0,017 d'ARI et `d09_radio` 0,010, pour 0,01 permis par objet. Essais en cours sur la portée.
+
 ### E133. Les scènes générales sans effacer la couleur
 
 - **L4 lue le 2026-12-29 à 00:05 UTC** (scènes générales, 8 000 pas, recoloration 0,25 et lecture sans albédo 0,25). Sur les scènes de contrôle simulées, elle bat L1 : perte 0,168 contre 0,250 sur les tissus jamais vus, 0,061 contre 0,048 sur les vrais montages. **Sur les vrais objets, elle fait moins bien** : 0,2501 contre 0,2372 avec t13, `minotaur` 0,461 contre 0,299. Les scènes simulées de contrôle ne prédisent donc pas le réel ici.
