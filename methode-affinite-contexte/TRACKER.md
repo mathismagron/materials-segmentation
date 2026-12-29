@@ -3975,6 +3975,14 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **`P3`, lancée à la suite de P2** : 5 000 pas de plus au départ de P2, où la moitié des points se tire par pièce et non par matière (`--par_piece`). Raison : les fautes de contour viennent de petites pièces (E152), que nos tirages par aire ne montrent presque jamais.
 - **Comment P2 et P3 se jugent, écrit le 2026-12-29 à 20:11 UTC avant toute lecture** : dans la chaîne à trame (`labo.reunir essayer`, réglages hors de l'objet, puis bords d'E132), à la place des cinq têtes, puis à côté. Gardée si la moyenne des dix-neuf objets (parts restées entières pour ceux d'une seule matière) ne perd pas plus de 0,005, si le F-score à 0,5 mm gagne au moins 0,02, et si `sneakers`, `moka_pot`, `minotaur` et `buddha` ne perdent pas plus de 0,03. La perte par paires est donnée, elle ne décide plus.
 
+### E154. La chaîne à trame sur des objets neufs
+
+- **Une commande** (`final2.sh`, `chaine2.env`) : photos, lectures, têtes, descriptions, pièces, réunion, trame, bords. Vérifiée de bout en bout : `moka_pot` 0,985 et `d05_bouilloire` 0,977 en note officielle, comme en développement. Vingt à vingt-cinq minutes par objet sur une carte partagée.
+- **Un vrai défaut trouvé ici** : les cellules hors du maillage ont le point (0, 0, 0), et `labo.reunir` les rangeait dans la pièce la plus proche de l'origine. Cela détachait des taches sur les maillages reconstruits. Corrigé, avec un test. Nos objets ne bougent presque pas (règle 0,851, `sneakers` avec trame de 0,785 à 0,791 sur les points). `labo.surface.nappe` tire aussi ces points, donc la chaîne d'E140 également : elle n'a pas été touchée.
+- **Treize objets d'OpenIllumination, sans aucun réglage, 2026-12-29 à 21:35 UTC** (`figures/nuit4_neufs.jpg`), jugés à l'oeil face à la chaîne d'E140 par un seul Opus : **mieux trois fois** (ballon, champignon 0,927 contre 0,914 par la couleur, citrouille rayée), **pareil huit fois**, **un peu moins bien deux fois** (citrouilles empilées, citrouille émaillée dont la queue déborde). Le hérisson reste faux.
+- **Ce que cela ne prouve pas** : l'épreuve du décor ne change aucune de ces cartes, et la trame une seule. Presque aucun de ces objets n'oppose les cas pour lesquels on les a ajoutées. La chaîne ne nuit pas ailleurs, c'est tout ce qu'on peut dire.
+- **À revoir en premier** : le bonus de contact, instable sur la citrouille émaillée (5,0 % de la surface sans lui, 10,7 % à 0,25, 5,5 % à 0,5).
+
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
 - **Modèle de sélection de matière de DuMaS** (poids publics, recherche seulement, `labo.dumas_selection`, recalcul conforme au code des auteurs à 1e-7 près en moyenne) : cliquer sur la tige ou sur un lacet prend presque tout le blanc de la chaussure, tissus et plastiques ensemble. Il lit une image sans reflet, comme nos têtes. Gardé comme avis d'appoint, à essayer sous une lampe si le temps le permet.
