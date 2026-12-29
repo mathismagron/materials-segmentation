@@ -30,19 +30,21 @@ def un_objet(tache):
     """Tous les essais et tous les niveaux d'un objet : ses vues ne se lisent et ne se réunissent qu'une fois."""
     from affinite_contexte.partition import appuis_min
     from labo.bords import avis_cellules
+    from labo.consensus import NIVEAUX, reporter
+    from labo.consensus import reunir as consensus
     from labo.pyramide import deux_matrices
     from labo.reel.moyenner import cote_moyenne, vecteurs
     from labo.surface import BORNE, PURE, ecrire, nappe, vue
 
     torch.set_num_threads(3)
-    objet, essais, tetes, sortie, pure, lectures, refs, note, decalages, tau, fins, points = tache
+    objet, essais, tetes, sortie, pure, lectures, refs, note, decalages, tau, fins, points, graine, tirages = tache
     dossier_de = lambda e, x: sortie / (f"{e}@{x:g}" if x else e).replace("|", "_") / objet
     lue = lambda d: tuple(float(x) for x in (d / "note.txt").read_text().split())
     a_faire = {e: [x for x in decalages if not (dossier_de(e, x) / "note.txt").exists()] for e in essais}
     lecture = lambda n: lectures / n if lectures else lecture_de(objet, n)
     membres = {e: r.get("membres") or e.split("+") for e, r in essais.items()}
     essais_ = {e: r for e, r in essais.items() if a_faire[e]}
-    V, cas, biais = [], [], {}
+    V, cas, biais, autres = [], [], {}, {}
     if essais_:
         premier = next(iter(membres.values()))[0]
         assert all(m[0] not in tetes for m in membres.values()), "le premier membre doit être un réseau"
@@ -70,17 +72,34 @@ def un_objet(tache):
             v[f"S|{e}"] = s.clamp(-BORNE, BORNE)
         V.append({k: x for k, x in v.items() if k != "S"})
     if essais_:
-        P, N, pas, pool, s = nappe(V, [f"S|{e}" for e in essais_], points=points, tau=tau, valeurs=[f"Z|{n}" for n in biais])
-        for e, r in essais_.items():
-            for n in (n for n in membres[e] if n[-1] == "~"):
-                s[f"S|{e}"] = s[f"S|{e}"] + r["poids"][n] * cote_moyenne(s[f"Z|{n}"], biais[n])
-            s[f"S|{e}"] = s[f"S|{e}"].clamp(-BORNE, BORNE)
+        def tirer(graine):
+            """Points de la surface et cote de chaque essai entre eux."""
+            P, N, pas, pool, s = nappe(V, [f"S|{e}" for e in essais_], points=points, graine=graine, tau=tau, valeurs=[f"Z|{n}" for n in biais])
+            for e, r in essais_.items():
+                for n in (n for n in membres[e] if n[-1] == "~"):
+                    s[f"S|{e}"] = s[f"S|{e}"] + r["poids"][n] * cote_moyenne(s[f"Z|{n}"], biais[n])
+                s[f"S|{e}"] = s[f"S|{e}"].clamp(-BORNE, BORNE)
+            return P, N, pas, pool, s
+
+        P, N, pas, pool, s = tirer(graine)
         mini = appuis_min(len(pool), int(np.mean([v["n"] for v in V])))
     L = []
     for e in essais:
         if a_faire[e]:
             bords = [(v.get(f"F|{e}", v[f"S|{e}"]), [(essais[e]["poids"][n] * p, z, b) for n in membres[e] if n.rstrip("~") in tetes for p, z, b in avis_cellules(tetes[n.rstrip("~")], c)]) for c, v in zip(cas, V)] if fins else None
-            r, gs = deux_matrices(s[f"S|{e}"], s[f"S|{e}"], mini, a_faire[e])
+            if tirages > 1:  # E138 : plusieurs tirages et trois niveaux voisins votent
+                autour = sorted({x + d for x in a_faire[e] for d in NIVEAUX})
+                votes = {x: [] for x in autour}
+                for t in range(tirages):
+                    if t and t not in autres:
+                        autres[t] = tirer(graine + t)
+                    Pt, Nt, pt, _, st = autres[t] if t else (P, N, pas, pool, s)
+                    r, gs = deux_matrices(st[f"S|{e}"], st[f"S|{e}"], mini, autour)
+                    for x, g in zip(autour, gs):
+                        votes[x].append(reporter(Pt, Nt, pt, g[r], P, N))
+                r, gs = np.arange(len(P)), [consensus([g for d in NIVEAUX for g in votes[x + d]], mini) for x in a_faire[e]]
+            else:
+                r, gs = deux_matrices(s[f"S|{e}"], s[f"S|{e}"], mini, a_faire[e])
         for x, g in zip(a_faire[e], gs if a_faire[e] else ()):
             d = dossier_de(e, x)
             (d / "3d").mkdir(parents=True, exist_ok=True)
@@ -112,6 +131,8 @@ def principal():
     p.add_argument("--preuve_finale", action="store_true")
     p.add_argument("--tau", type=float, default=0.0, help="0 : moyenne des vues. Au-delà, la vue la plus sévère pèse davantage (`labo.surface.partager`)")
     p.add_argument("--bords", action="store_true", help="bords repris d'après les avis, cellule par cellule (E128)")
+    p.add_argument("--graine", type=int, default=0, help="tirage des points de surface")
+    p.add_argument("--tirages", type=int, default=1, help="nombre de tirages qui votent, avec les niveaux voisins à 0,25 près (E138)")
     p.add_argument("--points", type=int, default=3000, help="points de toute la surface où se décide la partition")
     a = p.parse_args()
     objets = [o for x in a.objets.split(",") for o in (DEV2 if x == "dev2" else (x,))]
@@ -120,7 +141,7 @@ def principal():
     assert set(objets) <= {*OBJETS, *DEV2, "sneakers", "plate"} or a.sans_note and set(objets) <= set(OPENILLUM) or a.preuve_finale and objets == ["straw_hat"], "straw_hat : une seule fois, avec --preuve_finale"
     R, tetes = json.loads(a.reglages.read_text(encoding="utf-8")), dict(x.split("=", 1) for x in a.tetes)
     decalages = [float(x) for x in a.decalages.split(",")]
-    taches = [(o, {e: R[e] for e in a.essais}, tetes, a.sortie, a.pure, a.lectures, a.refs, not a.sans_note and o not in SANS_NOTE, decalages, a.tau, a.bords, a.points) for o in objets]
+    taches = [(o, {e: R[e] for e in a.essais}, tetes, a.sortie, a.pure, a.lectures, a.refs, not a.sans_note and o not in SANS_NOTE, decalages, a.tau, a.bords, a.points, a.graine, a.tirages) for o in objets]
     with ProcessPoolExecutor(min(a.fils, len(taches))) as ex:
         T = {(e, x, o): (s, k) for L in ex.map(un_objet, taches) for e, x, o, s, k in L}
     (a.sortie / f"notes_{a.decalages}.json").write_text(json.dumps([[*c, *v] for c, v in T.items()], indent=1), encoding="utf-8")

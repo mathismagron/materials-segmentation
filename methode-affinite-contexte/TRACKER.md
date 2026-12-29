@@ -3560,6 +3560,16 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   | **-0,25** | 0,95 | 0,97 | 0,98 | 0,80 | 0,97 | 0,55 | 1,00 | **0,907** | **0,887** |
   | 0 | 0,95 | 0,88 | 0,98 | 0,73 | 0,62 | 0,40 | 1,00 | 0,871 | 0,882 |
 
+### E138. Une partition votée par plusieurs tirages
+
+- **Seconde relecture par un Opus neuf, 2026-12-29 à 04:24 UTC, avant toute preuve.** Aucune fuite ni défaut de code trouvé. Trois corrections, vérifiées et suivies :
+  - **La comparaison avec t13 était injuste** : t13 était lu sans reprise des bords ni réunion des reflets. Avec les mêmes finitions, t13 fait 0,409 sur `sneakers` (réglage) au niveau -0,25, et **0,600 au niveau -1**, choisi après coup, où il perd `moka_pot` (0,55) et `minotaur` (0,13). Notre chaîne fait 0,551. Le vrai gain est donc qu'**un seul réglage tient sur tous les objets**, pas que `sneakers` soit mieux découpée que t13 ne pourrait le faire. À dire dans la même phrase que le résultat.
+  - **0,907 est un pic.** Aux niveaux voisins, 0,883 et 0,871, car `Moulage` et `d02_theiere` basculent chacun de 0,35. Si le niveau est choisi sans l'objet noté, la chaîne fait 0,863 (L1 seule 0,884). Ce qu'on peut annoncer en développement : environ 0,86 à 0,89.
+  - **La moitié du gain vient des finitions** : la chaîne d'E109 avec les mêmes bords et reflets passe de 0,846 à 0,878.
+  - Aussi noté : la zone de contrôle de `sneakers` n'est pas vierge (E109 avait lu l'objet entier), et `plate` a fixé le seuil d'E134, donc elle ne prouve plus rien.
+- **Idée suivie** : la partition se décide sur un seul tirage de 3 000 points. On mesure d'abord ce bruit (cinq tirages), puis cinq tirages et trois niveaux voisins votent ensemble (`labo.consensus`, `--tirages 5`).
+- **Critère, écrit le 2026-12-29 à 04:32 UTC avant lecture** : moyenne lissée pas plus basse de plus de 0,005, et écart entre le meilleur et le moins bon des niveaux -0,5 à 0 réduit d'au moins un tiers (0,036 aujourd'hui). Abandon si l'écart-type entre tirages est sous 0,01 partout.
+
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
 - **Modèle de sélection de matière de DuMaS** (poids publics, recherche seulement, `labo.dumas_selection`, recalcul conforme au code des auteurs à 1e-7 près en moyenne) : cliquer sur la tige ou sur un lacet prend presque tout le blanc de la chaussure, tissus et plastiques ensemble. Il lit une image sans reflet, comme nos têtes. Gardé comme avis d'appoint, à essayer sous une lampe si le temps le permet.
