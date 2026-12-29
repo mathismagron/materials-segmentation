@@ -3550,7 +3550,8 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
   Même moyenne que L1 seule (0,885), mais **toutes les contraintes de la mission sont tenues à la fois** : `moka_pot` ne perd plus que 0,02 sur la chaîne d'hier (0,97), contre 0,04 avec L1 seule. Et la note ne change presque pas de -0,5 à 0.
 - **Sans M1, 03:20 UTC** : 0,880 au mieux. `sneakers` monte à 0,65 et `d06_lanterne` à 0,97, mais `moka_pot` tombe à 0,81 et `d10_manette` à 0,79. M1 garde entiers les métaux et les plastiques, et réunit la coque, la mousse et le film de `sneakers`. On garde M1.
-- **Suite** : ajouter la seconde graine de L1 et la tête L9 à cette moyenne quand elles seront prêtes.
+- **Seconde graine de L1, 03:38 UTC : le gain tient.** Avec t13 et M1, L1b fait 0,2188, L1 0,2207, les cinq têtes d'E109 lues de la même façon 0,2272, et lues comme hier 0,2345. Réserve : `minotaur` dépend de la graine (0,294 pour L1, 0,450 pour L1b).
+- **Moyenne simple de cinq têtes** (`q~` : L1, L1b, L6, g1 et g2, un seul poids) : **0,2144**, `minotaur` 0,336, `sneakers` 0,311. Seule, 0,316 contre 0,353 pour L1. C'est la meilleure perte à ce jour, et la recette la plus simple. Cartes en cours.
 
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
