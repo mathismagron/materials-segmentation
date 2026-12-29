@@ -3769,6 +3769,35 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Limite** : ces scènes n'ont que deux vues lues, donc le relief n'a qu'une autre photo où chercher.
 - **Critère, écrit le 2026-12-29 à 12:26 UTC avant tout entraînement**, perte hors objet du réseau avec t13 (`labo.reel.moyenner`) : le relief de face est gardé s'il fait au moins 3 % de mieux que `T101`. Même seuil pour dire que l'avis visuel sert à N115 (0,2471 avec t13).
 
+- **Arrêté le 2026-12-29 à 12:41 UTC, sans résultat** : `T101` en était au pas 500. La carte sert à la nouvelle demande du groupe (E145 à E148). La recette reste prête (`bras101.sh`).
+
+### E145. Ce qui sépare `sneakers` d'une carte parfaite
+
+- **Demande du groupe, 2026-12-29 vers 12:30 UTC** : 24 heures de plus, des chaussures segmentées parfaitement avec des contours très précis, et le droit d'en apprendre (scènes simulées). `sneakers` ne sera donc plus une preuve propre pour ces modèles. La chaîne d'E140 reste à part.
+- **Mesure** (`labo.reel.plafond`, dix-neuf objets, points de surface avant bords et reflets, zone de réglage de `sneakers`) : ARI de la chaîne, puis de la même chaîne si on lui donne les pièces exactes, puis les matières exactes.
+
+  | | niveau -1 | -0,25 | 0,5 | au meilleur niveau de chaque objet |
+  |---|---|---|---|---|
+  | chaîne d'E140 | 0,748 | 0,786 | 0,709 | 0,920 |
+  | pièces exactes, réunies par sa cote | 0,877 | **0,934** | 0,854 | 0,969 |
+  | matières exactes, réunies par sa cote | 0,980 | 0,952 | 0,867 | 1,000 |
+
+- **Ce que cela apprend.** Le découpage en pièces coûte 0,15 d'ARI en moyenne, plus que la décision de matière. Sur `sneakers`, les 33 régions fines de la chaîne plafonnent à **0,755** même si chacune reçoit sa vraie matière : elles mêlent déjà tige et talon, doublure et semelle, mousse et coque. Avec les pièces exactes, la chaîne ferait 0,87 au niveau -2,5, mais 0,40 à -0,25 : là, le niveau compte aussi.
+- **Relecture par un Opus neuf, 12:49 UTC, avec ses propres mesures** (`~/s/critique` sur la machine, zone de réglage) : le relief fin du scan sépare tige et talon (aire 0,99, témoins 0,64 et 0,70), maille et daim (0,92). La teinte sépare mousse et coque (0,98). 65 % des frontières portent un pli ou une marche dans le scan, 97 % entre film et coque, 24 % entre maille et lacet. Réserves : l'annotation s'est servie de ces mêmes indices, et le socle prévoit un modèle 3D approximatif (P2).
+- **Pourquoi t13 est parfois devant** (question du groupe) : à finitions et niveau égaux, il ne l'est que sur 3 objets sur 19 (`d06_lanterne` 0,97 contre 0,87, `d09_radio` 0,74 contre 0,69, `d12_jarre` 0,80 contre 0,73). La somme donne raison à la majorité : nickel et cuivre martelé, t13 -0,9, M1 +2,3, N115 +2,4, têtes +1,3.
+
+### E146. Une tête visuelle fine, une description tous les deux pixels
+
+- **Constat** (E145) : nos têtes lisent DINOv3 par carrés de 16 pixels, flous sur 3 à 5 mm. Et leurs scènes d'apprentissage montrent l'objet en 450 pixels (médiane), contre 1 266 pour `sneakers` : une trame n'y a jamais eu la même allure que dans une vraie photo d'objet entier.
+- **Principe** (`labo.tete_fine`) : DINOv3 gelé dit de quoi il s'agit, un petit réseau à convolutions appris en entier voit la trame et les bords. Deux pertes : des paires de toute la vue, et des paires proches dont la moitié près d'un bord.
+- **Scènes** : loi `v4` (`usine.py`), la loi v3 et six scènes sur dix qui sont une chaussure, jusqu'à 1 300 pixels de long. Deux tissus de trames différentes y font deux matières, mousses, coques et films y ont les brillances relevées sur de vraies chaussures, et une fois sur deux tout est presque du même blanc. Le plus souvent, une même matière a sa nuance à elle.
+- **Critère, écrit le 2026-12-29 à 13:06 UTC avant toute lecture** (`P0`, 3 500 pas, un galop d'essai, puis `P1` sur tout le lot) : perte hors objet avec t13, M1 et `q~` plus basse d'au moins 3 % que sans elle (0,2144), et plafond des régions fines de `sneakers` (`labo.reel.plafond`, zone de réglage) d'au moins 0,85 au lieu de 0,755. Un seul des deux atteint : on continue sans l'adopter. Aucun : on s'arrête.
+
+### E147. Des pièces pures avant toute décision
+
+- **Question** : peut-on découper la surface en peu de pièces, chacune d'une seule matière, à partir de liens entre cellules voisines (accord des avis, couleur, plis, trame) ou des masques de SAM 2.1 ?
+- **Critère, écrit le 2026-12-29 à 12:55 UTC avant tout essai** : plafond d'au moins 0,93 sur `sneakers` (réglage) avec 150 pièces au plus, 0,97 sur `moka_pot` et `minotaur`, un seul réglage pour tous, et ARI moyen de la chaîne sur ces pièces plus haut d'au moins 0,03 que 0,786 au niveau -0,25.
+
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
 - **Modèle de sélection de matière de DuMaS** (poids publics, recherche seulement, `labo.dumas_selection`, recalcul conforme au code des auteurs à 1e-7 près en moyenne) : cliquer sur la tige ou sur un lacet prend presque tout le blanc de la chaussure, tissus et plastiques ensemble. Il lit une image sans reflet, comme nos têtes. Gardé comme avis d'appoint, à essayer sous une lampe si le temps le permet.

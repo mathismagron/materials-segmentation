@@ -186,7 +186,7 @@ def veiner(alea, h, m, geo, mats, veines, taille, forces=(0.15, 0.45)):
     rho = geo["rho"].astype(np.float64)
     e = np.repeat(m.mat, 3)
     for k, x in enumerate(mats):
-        if x["metal"] or alea.random() >= veines[k]:
+        if x is None or x["metal"] or alea.random() >= veines[k]:
             continue
         P = X[e == k]
         force = alea.choice([-1, 1]) * alea.uniform(*forces)

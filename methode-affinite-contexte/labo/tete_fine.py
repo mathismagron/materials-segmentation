@@ -1,0 +1,396 @@
+"""E146 : une tête visuelle fine. Une description tous les deux pixels, au lieu d'un carré de seize.
+
+    python -m labo.tete_fine apprendre <sortie.pt> --simulees <liste.json de labo.lampes> [--photos <DMS> --dumas <DuMaS>] [--pas 9000]
+    python -m labo.tete_fine decrire <photos de labo.lampes reel> <avis> --tete <tete.pt> [--lampes base+4] [--cote 1024-1536]
+
+Les têtes d'avant lisent DINOv3 par carrés de 16 pixels : floues sur 3 à 5 mm, elles ne voient pas une trame et mêlent deux pièces voisines (plafond de 0,755 sur `sneakers` même avec la bonne matière par région, E145).
+Ici deux branches lisent les mêmes photos lampe par lampe : DINOv3 gelé dit de quoi il s'agit, un petit réseau à convolutions, appris en entier, voit la trame et les bords au pixel. Elles se réunissent en remontant vers la pleine finesse.
+Le nombre et l'ordre des lampes ne comptent pas : moyenne et maximum à chaque étage. Même formule que partout : log-cote = biais - |zi - zj|².
+
+Deux pertes : des paires tirées dans toute la vue (`global`), et des paires proches, une sur deux près d'un bord (`local`), qui apprennent où une matière s'arrête.
+Sortie au format de `labo.surface.second_avis`. Images décodées et transformées sur la carte graphique : les cœurs restent aux scènes.
+"""
+
+import argparse
+import json
+import math
+import time
+from pathlib import Path
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+from PIL import Image
+from torch import nn
+
+from labo.tete_lampes import choisir_images, descripteurs, ordre_de
+from labo.tete_visuelle import TISSU, VOISINES, charger_modele
+from labo.visuel import GRIS, Bloc, nom_objet, permettre
+
+PAS = 2  # pixels par description
+
+
+class Fine(nn.Module):
+    def __init__(self, dims, d=256, sortie=32, larges=(32, 96, 192)):
+        super().__init__()
+        self.dims = list(dims)
+        a, b, c = larges
+        self.projections = nn.ModuleList(nn.Linear(x, d) for x in self.dims)
+        self.une = nn.Sequential(nn.GELU(), nn.Linear(len(self.dims) * d, d), nn.GELU())
+        self.role = nn.Parameter(torch.zeros(2, d))
+        self.role_fin = nn.Parameter(torch.zeros(2, a, 1, 1))
+        self.e2 = nn.Sequential(nn.Conv2d(4, a, 5, 2, 2), nn.GroupNorm(1, a), nn.GELU(), nn.Conv2d(a, a, 3, 1, 1))
+        self.e4 = nn.Sequential(nn.GroupNorm(1, a), nn.Conv2d(a, b, 2, 2), Bloc(b), Bloc(b))
+        self.e8 = nn.Sequential(nn.GroupNorm(1, b), nn.Conv2d(b, c, 2, 2), Bloc(c), Bloc(c))
+        self.m16 = nn.Sequential(nn.Conv2d(2 * d, d, 1), Bloc(d))
+        self.m8 = nn.Sequential(nn.Conv2d(d + 2 * c, c, 1), Bloc(c), Bloc(c))
+        self.m4 = nn.Sequential(nn.Conv2d(c + 2 * b, 128, 1), Bloc(128), Bloc(128))
+        self.m2 = nn.Sequential(nn.Conv2d(128 + 2 * a, 64, 1), Bloc(64), nn.GroupNorm(1, 64), nn.Conv2d(64, sortie, 1))
+        self.biais = nn.Parameter(torch.tensor(2.0))
+
+    def forward(self, couches, toiles, base):
+        """`couches` : [K, D, g, g] par couche de DINOv3. `toiles` [K, 3, C, C] uint8, `base` [K]. Rend z [32, C / 2, C / 2]."""
+        x = toiles.float() / 255
+        l = torch.log(x.pow(2.2).mean(1, keepdim=True) + 0.01)
+        f2 = self.e2(torch.cat([2 * x - 1, l - l.mean(0, keepdim=True)], 1)) + self.role_fin[base.long()]
+        f4 = self.e4(f2)
+        f8 = self.e8(f4)
+        reunir = lambda f: torch.cat([f.mean(0), f.amax(0)], 0)[None]
+        h = [p(F.layer_norm(c.permute(0, 2, 3, 1).float(), c.shape[1:2])) for p, c in zip(self.projections, couches)]
+        h = (self.une(torch.cat(h, -1)) + self.role[base.long()][:, None, None]).permute(0, 3, 1, 2)
+        monter = lambda f: F.interpolate(f, scale_factor=2, mode="bilinear", align_corners=False)
+        y = self.m16(reunir(h))
+        y = self.m8(torch.cat([monter(y), reunir(f8)], 1))
+        y = self.m4(torch.cat([monter(y), reunir(f4)], 1))
+        return self.m2(torch.cat([monter(y), reunir(f2)], 1))[0]
+
+
+# ------------------------------------------------------------------------------------------------ les exemples
+
+
+class Octets(torch.utils.data.Dataset):
+    """Les fichiers d'un exemple, sans décoder les photos : octets JPEG, matière par pixel, pièce d'un seul tenant, classe de chaque matière."""
+
+    def __init__(self, ordre, images):
+        self.ordre, self.images = ordre, images
+
+    def __len__(self):
+        return len(self.ordre)
+
+    def __getitem__(self, i):
+        from scipy import ndimage
+
+        source, x, graine = self.ordre[i]
+        rng = np.random.default_rng(graine)
+        if source == "simulee":
+            with np.load(x["fichier"]) as z:
+                dispo = sorted((k for k in z.files if k[0] == "i" and k[1:].isdigit()), key=lambda k: int(k[1:]))
+                k = int(rng.integers(1, self.images + 1))
+                pris = list(rng.choice(dispo[1:], min(k, len(dispo) - 1), replace=False))
+                if len(pris) == self.images or rng.random() < 0.6:
+                    pris = [dispo[0], *pris][: self.images]
+                octets, m = [torch.from_numpy(z[p].copy()) for p in pris], z["m"].astype(np.int32)
+            classes, base = [0, *(1000 + j for j in range(1, int(m.max()) + 1))], [p == dispo[0] for p in pris]
+        else:
+            d = Path(x["dossier"])
+            octets, base = [torch.from_numpy(np.fromfile(d / "photos" / f"{x['id']}.jpg", np.uint8))], [False]
+            m, classes = np.asarray(Image.open(d / "morceaux" / f"{x['id']}.png")).astype(np.int32), [VOISINES.get(c, c) for c in x["classes"]]
+        p, n = np.zeros(m.shape, np.int32), 0
+        for j in np.unique(m[m > 0]):
+            c, k = ndimage.label(m == j)
+            p[c > 0], n = c[c > 0] + n, n + k
+        return source, octets, torch.tensor(base), torch.from_numpy(m), torch.from_numpy(p), torch.as_tensor(np.asarray(classes)), list(x.get("metaux", ())), int(rng.integers(2**31))
+
+
+LINEAIRE = torch.as_tensor([v / 255 / 12.92 if v <= 0.04045 * 255 else ((v / 255 + 0.055) / 1.055) ** 2.4 for v in range(256)], dtype=torch.float32)
+srgb = lambda x: torch.where(x <= 0.0031308, 12.92 * x, 1.055 * x.clamp_min(1e-9) ** (1 / 2.4) - 0.055)
+
+
+def zones(h, w, rng, g, dev):
+    """Zones de couleur sans lien avec les matières : la plus forte de quelques cartes de bruit lisse, à une finesse au hasard. Taches, bandes et petits motifs."""
+    n, f = int(rng.integers(2, 7)), int(rng.choice([2, 3, 5, 8, 16, 40]))
+    x = torch.randn(1, n, f + 1, f + 1, device=dev, generator=g)
+    return F.interpolate(x, (h, w), mode="bicubic", align_corners=True)[0].argmax(0)
+
+
+@torch.no_grad()
+def transformer(ex, cote, dev, couleur):
+    """Un exemple sur la carte : toiles [K, 3, C, C] uint8, matière et pièce [C / 2, C / 2]. Une fois sur deux l'objet entier, sinon une fenêtre à peu près à sa finesse d'origine."""
+    from torchvision.io import ImageReadMode, decode_jpeg
+
+    source, octets, base, m, p, classes, metaux, graine = ex
+    rng, g = np.random.default_rng(graine), torch.Generator(dev).manual_seed(graine)
+    x = torch.stack(decode_jpeg(octets, mode=ImageReadMode.RGB, device=dev)) if dev.startswith("cuda") else torch.stack([decode_jpeg(o, mode=ImageReadMode.RGB) for o in octets])
+    m, p = m.to(dev), p.to(dev)
+    H, W = m.shape
+    objet = source != "dms"
+    s = cote * rng.uniform(0.6, 1) / max(H, W) if objet and rng.random() < 0.5 else math.exp(rng.uniform(math.log(0.7), math.log(1.7)))
+    s = min(s, 3.0)
+    h, w = (min(n, math.ceil(cote / s)) for n in (H, W))
+    for _ in range(8):  # une fenêtre qui montre assez d'étiquettes
+        y0, x0 = int(rng.integers(H - h + 1)), int(rng.integers(W - w + 1))
+        if (m[y0:y0 + h:8, x0:x0 + w:8] > 0).float().mean() > 0.25:
+            break
+    h2, w2 = (max(PAS, min(cote, round(k * s))) // PAS * PAS for k in (h, w))
+    x = F.interpolate(x[:, :, y0:y0 + h, x0:x0 + w].float(), (h2, w2), mode="bilinear", align_corners=False, antialias=True)
+    petit = lambda c: F.interpolate(c[None, None, y0:y0 + h, x0:x0 + w].float(), (h2 // PAS, w2 // PAS), mode="nearest-exact")[0, 0].long()
+    m, p = petit(m), petit(p)
+    if rng.random() < 0.5:
+        x, m, p = x.flip(-1), m.flip(-1), p.flip(-1)
+    fond = ((x - round(255 * GRIS)).abs().amax((0, 1)) < 4) & (F.interpolate(m[None, None].float(), (h2, w2), mode="nearest-exact")[0, 0] == 0) if objet else None
+    lin = LINEAIRE.to(dev)[x.round().clamp(0, 255).long()]
+    if rng.random() < couleur:
+        z = zones(h2, w2, rng, g, dev)
+        gains = torch.exp(0.35 * torch.randn(8, 1, device=dev, generator=g) + 0.3 * torch.randn(8, 3, device=dev, generator=g)).clamp(0.3, 3)[z].permute(2, 0, 1)
+        if metaux:
+            grand = F.interpolate(m[None, None].float(), (h2, w2), mode="nearest-exact")[0, 0]
+            gains = torch.where(torch.isin(grand, torch.tensor(metaux, device=dev, dtype=grand.dtype)), 1.0, gains)
+        lin = lin * gains
+    lin = lin * torch.exp(0.2 * torch.randn(len(lin), 1, 1, 1, device=dev, generator=g) + 0.04 * torch.randn(1, 3, 1, 1, device=dev, generator=g))
+    if rng.random() < 0.3:
+        f = float(rng.uniform(0.3, 1.0))
+        n = torch.exp(-0.5 * (torch.arange(-2, 3, device=dev) / f) ** 2)
+        n = (n / n.sum()).view(1, 1, 1, 5).expand(3, 1, 1, 5)
+        lin = F.conv2d(F.conv2d(F.pad(lin, (2, 2, 2, 2), mode="replicate"), n, groups=3), n.transpose(2, 3), groups=3)
+    if rng.random() < 0.4:
+        lin = lin + float(rng.uniform(0.002, 0.02)) * lin.clamp_min(0.02).sqrt() * torch.randn(lin.shape, device=dev, generator=g)
+    x = (255 * srgb(lin.clamp(0, 1))).round().to(torch.uint8)
+    if objet:  # le fond reste gris, comme à la lecture
+        x = torch.where(fond, torch.tensor(round(255 * GRIS), dtype=torch.uint8, device=dev), x)
+    py, px = (int(rng.integers((cote - k) // PAS + 1)) * PAS for k in (h2, w2))
+    toile = torch.full((len(x), 3, cote, cote), round(255 * GRIS), dtype=torch.uint8, device=dev)
+    toile[:, :, py:py + h2, px:px + w2] = x
+    e, q = torch.zeros(2, cote // PAS, cote // PAS, dtype=torch.long, device=dev)
+    ici = (slice(py // PAS, (py + h2) // PAS), slice(px // PAS, (px + w2) // PAS))
+    e[ici], q[ici] = m, p
+    return toile, base.to(dev), e, q, classes.to(dev)
+
+
+# ------------------------------------------------------------------------------------------------ les pertes
+
+
+def entropie(S, meme, w):
+    """Entropie croisée où « même » et « autre » pèsent autant."""
+    l, total, n = F.softplus(torch.where(meme, -S, S)), 0.0, 0
+    for g in (meme, ~meme):
+        v = w * g
+        if v.sum() > 0:
+            total, n = total + (l * v).sum() / v.sum(), n + 1
+    return total / max(n, 1)
+
+
+def tirer(e, n, g):
+    """`n` places étiquetées, à parts aussi égales que possible entre les matières."""
+    plat = e.flatten()
+    ou = (plat > 0).nonzero()[:, 0]
+    if len(ou) == 0:
+        return ou
+    c = torch.bincount(plat[ou]).float()
+    w = 1 / c[plat[ou]].clamp_min(30)
+    cles = torch.rand(len(ou), device=e.device, generator=g).clamp_min(1e-12).log() / w  # tirage sans remise, pesé
+    return ou[cles.topk(min(n, len(ou))).indices]
+
+
+def pertes(z, e, q, classes, biais, simulee, g, n=1200, ancres=1500, voisins=16, entre=0.4):
+    """(perte entre points de toute la vue, perte entre points proches)."""
+    D, h, w = z.shape
+    Z, plat, Q = z.flatten(1).T.float(), e.flatten(), q.flatten()
+    i = tirer(e, n, g)
+    if len(i) < 50:
+        return None
+    a, c, p = plat[i], classes[plat[i]], Q[i]
+    n2 = Z[i].square().sum(1)
+    S = biais - (n2[:, None] + n2[None] - 2 * Z[i] @ Z[i].T).clamp_min(0)  # `cdist` rend un gradient infini à distance nulle
+    meme = a[:, None] == a[None]
+    poids = (meme | (c[:, None] != c[None])).float().fill_diagonal_(0)
+    if simulee:  # deux pièces séparées d'une même matière : elles pèsent `entre` de ses paires
+        loin = p[:, None] != p[None]
+        dedans, dehors = (meme & ~loin).sum(), (meme & loin).sum()
+        if dedans > 0 and dehors > 0:
+            poids = torch.where(meme & loin, poids * (entre / (1 - entre) * dedans / dehors).clamp(1, 20), poids)
+    else:  # un morceau « tissu » d'une photo réunit parfois deux habits qui se touchent
+        lieu = torch.stack([i // w, i % w], 1)
+        loin = (lieu[:, None] - lieu[None]).abs().amax(-1) > 90
+        poids = poids * ~((c[:, None] == TISSU) & (c[None] == TISSU) & loin)
+    grande = entropie(S, meme, poids) if len(torch.unique(a)) > 1 else None
+    # paires proches
+    E = F.pad(e[None, None].float(), (4, 4, 4, 4))
+    haut, bas = F.max_pool2d(E, 9, 1)[0, 0], -F.max_pool2d(-torch.where(E > 0, E, 1e9), 9, 1)[0, 0]
+    bord = ((haut != bas) & (e > 0)).flatten().nonzero()[:, 0]
+    if len(bord) < 20:
+        return grande, None
+    au_bord = bord[torch.randint(len(bord), (ancres // 2,), device=e.device, generator=g)]
+    partout = i[torch.randint(len(i), (ancres // 2,), device=e.device, generator=g)]
+    k = torch.cat([au_bord, partout])
+    r = torch.exp(torch.rand(len(k), voisins, device=e.device, generator=g) * math.log(24 / 1.5)) * 1.5
+    t = 2 * math.pi * torch.rand(len(k), voisins, device=e.device, generator=g)
+    y, x = (k // w)[:, None] + (r * t.sin()).round().long(), (k % w)[:, None] + (r * t.cos()).round().long()
+    ok = (y >= 0) & (y < h) & (x >= 0) & (x < w)
+    j = y.clamp(0, h - 1) * w + x.clamp(0, w - 1)
+    meme = plat[k][:, None] == plat[j]
+    ok &= (plat[j] > 0) & (meme | (classes[plat[k]][:, None] != classes[plat[j]])) & (j != k[:, None])
+    s = biais - ((Z[k][:, None] - Z[j]) ** 2).sum(-1)
+    return grande, entropie(s, meme, ok.float())
+
+
+# ------------------------------------------------------------------------------------------------ apprendre et lire
+
+
+def garder(tete, a, cote):
+    torch.save({"tete": tete.state_dict(), "dims": tete.dims, "modele": a.modele, "cote": cote, "genre": "fine", "options": {k: str(v) for k, v in vars(a).items() if k != "faire"}}, a.sortie)
+
+
+def apprendre(a):
+    torch.manual_seed(a.graine)
+    rng = np.random.default_rng(a.graine)
+    modele = charger_modele(a.modele, a.dev)
+    cote = a.cote // 16 * 16
+    ordre, *tailles = ordre_de(a, rng)
+    print("lectures simulées, photos DMS, DuMaS :", *tailles, flush=True)
+    charger = torch.utils.data.DataLoader(Octets(ordre, a.images), batch_size=a.lot, num_workers=a.ouvriers, collate_fn=list, prefetch_factor=4 if a.ouvriers else None)
+    g = torch.Generator(a.dev).manual_seed(a.graine)
+    tete = opt = moyenne = None
+    chauffe, cumul, journal, t0 = max(1, min(300, a.pas // 10)), {}, [], time.time()
+    a.sortie.parent.mkdir(parents=True, exist_ok=True)
+    for etape, lot in enumerate(charger, 1):
+        lot = [(ex[0], *transformer(ex, cote, a.dev, a.couleur[ex[0]])) for ex in lot]
+        cartes = descripteurs(modele, torch.cat([x[1] for x in lot]), a.dev)
+        if tete is None:
+            tete = Fine([c.shape[1] for c in cartes]).to(a.dev)
+            if a.depart:
+                tete.load_state_dict(torch.load(a.depart, map_location="cpu", weights_only=True)["tete"])
+            opt = torch.optim.AdamW([{"params": [p for n, p in tete.named_parameters() if n != "biais"], "weight_decay": 0.05, "facteur": 1}, {"params": [tete.biais], "weight_decay": 0.0, "facteur": 10}], lr=a.taux)
+            moyenne = {k: v.detach().clone() for k, v in tete.state_dict().items()}
+        for gr in opt.param_groups:
+            gr["lr"] = a.taux * gr["facteur"] * min(etape / chauffe, 0.5 * (1 + math.cos(math.pi * max(0, etape - chauffe) / max(1, a.pas - chauffe))))
+        L, debut = [], 0
+        for source, toiles, base, e, q, classes in lot:
+            k = len(toiles)
+            with torch.autocast("cuda", torch.bfloat16, enabled=a.dev.startswith("cuda")):
+                z = tete([c[debut:debut + k] for c in cartes], toiles, base)
+            debut += k
+            r = pertes(z, e, q, classes, tete.biais, source == "simulee", g)
+            for nom, v, w in zip(("global", "local"), r or (), (1.0, a.local)):
+                if v is not None and not torch.isfinite(v):
+                    print("perte non finie", etape, source, nom, bool(torch.isfinite(z).all()), [bool(torch.isfinite(c).all()) for c in cartes], flush=True)
+                elif v is not None:
+                    L.append(w * v)
+                    cumul.setdefault(f"{source}_{nom}", []).append(v.detach())
+        if L:
+            opt.zero_grad()
+            (torch.stack(L).sum() / len(lot)).backward()
+            norme = torch.nn.utils.clip_grad_norm_(tete.parameters(), 1.0)
+            if not torch.isfinite(norme):
+                print("gradient non fini", etape, [n for n, p in tete.named_parameters() if p.grad is not None and not torch.isfinite(p.grad).all()][:6], [x[0] for x in lot], flush=True)
+                continue
+            opt.step()
+            with torch.no_grad():
+                for k, v in tete.state_dict().items():
+                    moyenne[k].lerp_(v, 1 - min(0.999, etape / (etape + 10)))
+        if etape % a.tous_les == 0 or etape == a.pas:
+            ligne = {"etape": etape, "sur": a.pas, "secondes": round(time.time() - t0, 1), "biais": round(tete.biais.item(), 3), **{k: round(float(torch.stack(v).mean()), 4) for k, v in sorted(cumul.items())}, "go": round(torch.cuda.max_memory_allocated() / 2**30, 1) if a.dev.startswith("cuda") else 0}
+            cumul = {}
+            journal.append(ligne)
+            print(json.dumps(ligne), flush=True)
+            a.sortie.with_suffix(".json").write_text(json.dumps(journal, indent=1), encoding="utf-8")
+            vifs = {k: v.clone() for k, v in tete.state_dict().items()}
+            tete.load_state_dict(moyenne)
+            garder(tete, a, cote)
+            tete.load_state_dict(vifs)
+
+
+@torch.no_grad()
+def lire_image(modele, tete, vues, base, masque, cote, dev="cuda", essais=4):
+    """z [32, h, w] d'une vue sur la grille de ses pixels ramenés à `cote` de long, moyenne de `essais` décalages et miroirs, et l'échelle."""
+    y, x = np.nonzero(masque)
+    long = max(np.ptp(y), np.ptp(x)) + 1
+    bas, _, haut = str(cote).partition("-")
+    s = min(max(long, int(bas)), int(haut or bas)) / long
+    H, W = masque.shape
+    h2, w2 = round(H * s), round(W * s)
+    X = torch.from_numpy(np.stack(vues)).to(dev).permute(0, 3, 1, 2).float()
+    X = F.interpolate(X, (h2, w2), mode="bicubic", align_corners=False, antialias=True).round().clamp(0, 255).to(torch.uint8)
+    th, tw = (-(-(n + 16) // 16) * 16 for n in (h2, w2))
+    total = 0.0
+    for k in range(essais):
+        dy, dx, miroir = (8 * (k % 2), 8 * (k // 2 % 2), k % 4 in (1, 2))
+        toile = torch.full((len(X), 3, th, tw), round(255 * GRIS), dtype=torch.uint8, device=dev)
+        toile[:, :, dy:dy + h2, dx:dx + w2] = X
+        toile = toile.flip(-1) if miroir else toile
+        cartes = descripteurs(modele, toile, dev, 6)
+        with torch.autocast("cuda", torch.bfloat16, enabled=dev.startswith("cuda")):
+            z = tete(cartes, toile, base.to(dev)).float()
+        z = z.flip(-1) if miroir else z
+        z = F.interpolate(z[None], (th, tw), mode="bilinear", align_corners=False)[0][:, dy:dy + h2, dx:dx + w2]
+        total = total + z / essais
+    return total, h2 / H, w2 / W
+
+
+def decrire(a):
+    etat = torch.load(a.tete, map_location="cpu", weights_only=True)
+    tete = Fine(etat["dims"])
+    tete.load_state_dict(etat["tete"])
+    tete.eval().to(a.dev)
+    modele = charger_modele(etat["modele"], a.dev)
+    a.sortie.mkdir(parents=True, exist_ok=True)
+    (a.sortie / "yeux.txt").write_text(f"{a.tete} {a.lampes} {a.cote}\n")
+    fichiers = sorted(a.photos.glob("*__*.npz"))
+    [permettre(nom_objet(f.stem)[0], a.preuve_finale) for f in fichiers]
+    for f in fichiers:
+        if (a.sortie / f.name).exists() or a.objets and nom_objet(f.stem)[0] not in a.objets.split(","):
+            continue
+        with np.load(f) as z:
+            masque, forme, cellules = z["masque"], z["forme"], z["cellules"].astype(np.int64)
+        total, choix = 0.0, a.lampes.split(",")
+        for l in choix:
+            vues, base = choisir_images(f, l)
+            Z, sy, sx = lire_image(modele, tete, vues, base, masque, a.cote, a.dev, a.essais)
+            _, w, q = (int(v) for v in forme)
+            cy, cx = ((torch.as_tensor(c, dtype=torch.float32, device=a.dev) + 0.5) * q * s for c, s in ((cellules // w, sy), (cellules % w, sx)))
+            grille = torch.stack([2 * cx / Z.shape[2] - 1, 2 * cy / Z.shape[1] - 1], 1)[None, None]
+            total = total + F.grid_sample(Z[None], grille, mode="bilinear", padding_mode="border", align_corners=False)[0, :, 0].T / len(choix)
+        np.savez(a.sortie / f.name, tete=total.half().cpu().numpy(), biais=np.float32(tete.biais.item()))
+    print("décrit", len(fichiers), "vues dans", a.sortie, flush=True)
+
+
+def principal(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    s = p.add_subparsers(dest="commande", required=True)
+    b = s.add_parser("apprendre")
+    b.add_argument("sortie", type=Path)
+    b.add_argument("--simulees", type=Path, nargs="*", default=[])
+    b.add_argument("--photos", type=Path)
+    b.add_argument("--dumas", type=Path)
+    b.add_argument("--part", type=float, default=0.6)
+    b.add_argument("--part_dumas", type=float, default=0.2)
+    b.add_argument("--pas", type=int, default=9000)
+    b.add_argument("--images", type=int, default=5)
+    b.add_argument("--lot", type=int, default=4)
+    b.add_argument("--cote", type=int, default=768)
+    b.add_argument("--taux", type=float, default=6e-4)
+    b.add_argument("--local", type=float, default=1.0, help="poids des paires proches")
+    b.add_argument("--couleur", type=lambda x: dict(zip(("simulee", "dumas", "dms"), map(float, x.split(",")))), default={"simulee": 0.25, "dumas": 0.3, "dms": 0.4}, help="part des exemples où des zones changent de couleur")
+    b.add_argument("--modele", default="dinov3")
+    b.add_argument("--depart", type=Path)
+    b.add_argument("--graine", type=int, default=1)
+    b.add_argument("--ouvriers", type=int, default=4)
+    b.add_argument("--tous_les", type=int, default=100)
+    b.add_argument("--dev", default="cuda")
+    b.set_defaults(faire=apprendre)
+    d = s.add_parser("decrire")
+    d.add_argument("photos", type=Path)
+    d.add_argument("sortie", type=Path)
+    d.add_argument("--tete", type=Path, required=True)
+    d.add_argument("--lampes", default="base+4")
+    d.add_argument("--cote", default="1024-1536", help="longueur de l'objet en pixels : agrandi jusqu'à la première, réduit au-delà de la seconde")
+    d.add_argument("--essais", type=int, default=4)
+    d.add_argument("--objets")
+    d.add_argument("--preuve_finale", action="store_true")
+    d.add_argument("--dev", default="cuda")
+    d.set_defaults(faire=decrire)
+    a = p.parse_args(argv)
+    a.faire(a)
+
+
+if __name__ == "__main__":
+    principal()

@@ -74,6 +74,8 @@ FAMILLES_V2 = {k: (0.6 * 100 * p / sum(x for x, *_ in FAMILLES.values()), t, o) 
 FAMILLES_V3 = {k: (p, *FAMILLES_V2[k][1:]) for k, p in {
     "objet_usage": 9, "metal_assemble": 6, "cuisine": 6, "recipient": 4, "textile": 8, "jouet": 5, "petites_pieces": 4, "bibelot": 3, "bois_meuble": 4, "pierre_galet": 2, "nature_morte": 5,
     "echantillons": 6, "forme_abstraite": 3, "pieces_usage": 9, "pieces_metal": 6, "pieces_cuisine": 6, "pieces_jouet": 5, "pieces_textile": 7, "pieces_tout": 9, "plastiques": 1}.items()}
+# Loi v4 (E145) : la loi v3, et six scènes sur dix sont une chaussure. Permise depuis le 2026-12-29, une fois la preuve lue sur `sneakers`
+FAMILLES_V4 = {k: (0.4 * p, t, o) for k, (p, t, o) in FAMILLES_V3.items()} | {k: (p, None, "chaussure") for k, p in {"chaussure_scan": 12, "chaussure_patron": 16, "chaussure_neuve": 14, "chaussure_vraie": 18}.items()}
 # Catégories trop proches de `moka_pot`, `minotaur`, `buddha` et `sneakers`
 INTERDITES = {"coffee_maker", "coffeepot", "statue_(sculpture)", "bust_(sculpture)", "sculpture", "gargoyle", "figurine", "gravestone", "bull", "shoe", "boot", "ski_boot", "arctic_(type_of_shoe)", "running_shoe"}
 RECETTES = {"poignee", "laiton", "bronze_peint", "plastiques", "blancs"}
@@ -88,6 +90,7 @@ PIECES = {
     "plastiques": CATEGORIES["usage"] + CATEGORIES["jouet"], "blancs": "shoe boot backpack handbag glove hat cap_(headwear) suitcase helmet tote_bag slipper_(footwear) baseball_glove boxing_glove".split(),
     "socle_figurine": "figurine statue_(sculpture) bust_(sculpture) toy rubber_duck duck elephant horse lion dinosaur robot owl gnome".split(),
 }
+FIN = 1300  # pixels au plus dans le diamètre d'une chaussure (loi v4)
 VUES = ([4, 5, 6, 8, 12, 16, 24, 32], [0.06, 0.05, 0.09, 0.5, 0.12, 0.08, 0.06, 0.04])
 
 
@@ -102,6 +105,8 @@ class Ressources:
         self.par_categorie, self.tous = {}, list(self.fiches)
         for u, m in self.fiches.items():
             self.par_categorie.setdefault(m["categorie"], []).append(u)
+        v = self.racine / "chaussures_vraies"  # modèles à vraies pièces (`texverse.py`), s'ils sont là
+        self.vraies = v if (v / "modeles.json").exists() else None
         self.pieces, f = self.racine / "pieces", self.racine / "pieces/modeles.json"
         fiches = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
         self.fiches_pieces = {u: m for u, m in sorted(fiches.items()) if u.startswith("f") == controle}
@@ -602,10 +607,14 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
     if plus:
         from labo.sim2 import mesurees as B
 
-        assert base == "v3" and plus in ("mesurees", *B.FORCEES), loi
+        assert base in ("v3", "v4") and plus in ("mesurees", *B.FORCEES), loi
     forcee = plus in ("tissus", "tissus_simules", "souples")
-    assert base in ("v1", "v2", "v3", "sombre") and set(sans) <= {"etats", "metaux", "lueur", "proches"}, loi
-    familles = {"v2": FAMILLES_V2, "v3": FAMILLES_V3}.get(base, FAMILLES)
+    riche = base == "v4"  # comme la loi v3, avec des chaussures plus riches
+    assert base in ("v1", "v2", "v3", "v4", "sombre") and set(sans) <= {"etats", "metaux", "lueur", "proches"}, loi
+    familles = {"v2": FAMILLES_V2, "v3": FAMILLES_V3, "v4": FAMILLES_V4}.get(base, FAMILLES)
+    base = "v3" if riche else base
+    if riche and not res.vraies:
+        familles = {k: x for k, x in familles.items() if k != "chaussure_vraie"}
     proches = base == "v3" and "proches" not in sans
     if base == "v3":
         res = res.sans_interdites()
@@ -624,8 +633,13 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
         from labo.sim2.chaussures import chaussure
 
         L = alea.uniform(120, 290)
-        mode = {"chaussure_scan": alea.choice(["scan", "scan", "mixte"]), "chaussure_patron": "patron", "chaussure_neuve": "procedural"}[famille]
-        c = chaussure(graine, res.chaussures, echelle=L, mode=mode)
+        if famille == "chaussure_vraie":
+            from labo.sim2.texverse import vraie
+
+            c = vraie(graine, res.vraies, L)
+        else:
+            mode = {"chaussure_scan": alea.choice(["scan", "scan", "mixte"]), "chaussure_patron": "patron", "chaussure_neuve": "procedural"}[famille]
+            c = chaussure(graine, res.chaussures, echelle=L, mode=mode)
         m = SimpleNamespace(v=c["v"].astype(np.float64), f=c["f"].astype(np.int64), n=c["n"].astype(np.float64), piece=np.asarray(c["piece"], int), uv=np.asarray(c["uv"], np.float64), source=c["id"], licence=c["licence"],
                             forme=None, couleur=c.get("couleur"))
         roles, taille = c["noms"], L / 2.5
@@ -669,6 +683,8 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
         V = autre.choice(POSES_TOUR)
         C = cameras_tour(autre, dist, V)
     pas = min(max(math.exp(alea.uniform(math.log(0.14), math.log(0.6))), 2 * rayon / 760), 2 * rayon / 190)
+    if riche and roles is not None:  # une chaussure entière à la finesse des vraies photos : `sneakers` fait 1 266 pixels de long, 0,24 mm chacun
+        pas = min(max(math.exp(alea.uniform(math.log(0.16), math.log(0.42))), 2 * rayon / FIN), 2 * rayon / 300)
     cote = int(2.06 * rayon / pas)
     cadrer = lambda C: cote / 2 / math.tan(math.asin(min(0.9, 1.03 * rayon / float(C.norm(dim=1).min()))))
     focale, pas = cadrer(C), dist / cadrer(C_defaut)  # `pas` sert aux motifs fins : il ne doit pas dépendre du tour
@@ -682,7 +698,7 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
     if base == "sombre":
         mats, palette, veines = S.habiller(m, alea, h, pas, taille, famille, dedans)
     elif roles is not None:
-        mats, affecte = habiller_chaussure(alea, h, roles, pas, uniforme)
+        mats, affecte = habiller_chaussure(alea, h, roles, pas, alea.random() < 0.04 if riche else uniforme, riche)
         m.mat = affecte[m.piece]
     elif origine == "pieces":
         from labo.sim2.habillage import habiller, statuette
@@ -773,6 +789,8 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
                             [0.22, 0.4, 0.28, 0.0 if getattr(m, "couleur", None) is None or famille == "chaussure_neuve" else 0.6])[0]
         if famille == "jouet":
             mode = "libre"
+        if riche and roles is not None:
+            mode = alea.choices(["ton", "liee", "libre", "origine"], [0.55, 0.15, 0.15, 0.15 if getattr(m, "couleur", None) is not None and famille != "chaussure_neuve" else 0.0])[0]
         if voisines:  # deux reflets proches et aucune trame pour les distinguer : la couleur doit le faire
             mode = "liee"
         n_pieces, palette = int(m.piece.max()) + 1, [couleur(alea)]
@@ -788,6 +806,13 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
             palette.append(alea.choice([c for j, c in enumerate(palette) if j != k]) if alea.random() < 0.4 else couleur(alea))
             poser(m, "teinte", zone(alea, h, m, taille)[1], len(palette) - 1)
             m.teinte = np.where(m.mat == k, m.teinte, m.mat)
+    elif mode == "ton":
+        if alea.random() < 0.65:  # le plus souvent, une même matière sort du même bain : son blanc est à elle, un peu différent des autres
+            palette, accents = ton_sur_ton(alea, h, len(mats), n_pieces)
+            m.teinte = np.where(accents[m.piece] >= 0, accents[m.piece], m.mat)
+        else:
+            palette, accents = ton_sur_ton(alea, h, n_pieces, n_pieces)
+            m.teinte = np.where(accents[m.piece] >= 0, accents[m.piece], m.piece)
     elif mode == "libre":
         palette = [couleur(alea) for _ in range(alea.randint(2, 6))]
         if n_pieces > 1 and alea.random() < 0.6:
@@ -823,7 +848,7 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
         if base == "v3" and any(x and x["sur"] in ("pierre", "bois") for x in mats):  # marbre veiné, fil du bois : de la couleur dans une même matière
             from labo.sim2 import sombre as S
 
-            S.veiner(alea, h, m, geo, mats, [0.0 if "mesuree" in x else {"pierre": 0.75, "bois": 0.5}.get(x["sur"], 0.0) for x in mats], taille, (0.3, 1.4))
+            S.veiner(alea, h, m, geo, mats, [0.0 if x is None or "mesuree" in x else {"pierre": 0.75, "bois": 0.5}.get(x["sur"], 0.0) for x in mats], taille, (0.3, 1.4))
     if plus:
         B.finir(graine, m, mats, geo, fiches, palette, table, commune)
     n = np.linalg.norm(m.n, axis=1)
@@ -849,6 +874,22 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
     return desc, geo
 
 
+def ton_sur_ton(alea, h, n, n_pieces):
+    """Loi v4 : `n` couleurs presque pareilles (blanc cassé le plus souvent), et quelques pièces d'une couleur vive. Rend la palette, et par pièce le rang de sa couleur vive ou -1."""
+    r = alea.random()
+    if r < 0.62:
+        fond = alea.uniform(0.45, 0.85) * np.exp(alea.uniform(0, 0.12) * np.array([0.3, 0.0, -1.0]) + 0.02 * h.normal(size=3))
+    elif r < 0.8:
+        fond = np.full(3, math.exp(alea.uniform(math.log(0.02), math.log(0.12))))
+    else:
+        fond = np.asarray(couleur(alea), float)
+    ecart = alea.choice([0.02, 0.06, 0.12])
+    P = [np.clip(fond * np.exp(ecart * h.normal() + 0.5 * ecart * h.normal(size=3)), 0.01, 0.92) for _ in range(n)]
+    vives = [np.asarray(couleur(alea), float) for _ in range(alea.randint(1, 3))]
+    part = alea.choice([0.0, 0.12, 0.25, 0.4])
+    return P + vives, np.where(h.random(n_pieces) < part, n + h.integers(0, len(vives), n_pieces), -1)
+
+
 def ecarter_couleurs(palette, voisines, alea):
     """Loi v3 : retire la couleur d'une matière tant qu'elle ressemble trop à celle d'une autre que seule la couleur distingue."""
     for _ in range(200 if voisines else 0):
@@ -866,12 +907,19 @@ def poser(m, nom, champ, valeur):
     setattr(m, nom, np.where(champ(m.v[m.f].mean(1)) > 0, valeur, x))
 
 
+BRILLANCES = {"mousse_eva": (0.28, 0.8), "tpu_lisse": (0.15, 0.5), "tpu_mat": (0.35, 0.7), "plastique_moule": (0.2, 0.6), "impression": (0.2, 0.6), "caoutchouc": (0.3, 0.8), "caoutchouc_motif": (0.3, 0.8)}
 CUIRS = {"cuir_lisse", "cuir_graine", "cuir_perfore", "cuir_use"}
 
 
-def habiller_chaussure(alea, h, roles, pas, uniforme):
-    """Une matière plausible par rôle. Les rôles voisins peuvent partager la leur : une paire de chaussures a 3 à 10 matières, pas une par pièce."""
+def habiller_chaussure(alea, h, roles, pas, uniforme, riche=False):
+    """Une matière plausible par rôle. Les rôles voisins peuvent partager la leur : une paire de chaussures a 3 à 10 matières, pas une par pièce.
+
+    `riche` (loi v4) : deux tissus de trames différentes font deux matières, deux matières aux reflets proches coexistent dès qu'un indice visible les distingue (`matieres.distinctes`), et mousses, coques et films ont les brillances
+    relevées sur de vraies chaussures : la peau d'une mousse moulée brille parfois plus qu'une coque."""
     from labo.sim2.chaussures import TABLE, tirer_matiere
+
+    regle, part_reprise = (M.distinctes, 0.2) if riche else (M.separables, 0.3)
+    cle = lambda t: (t["matiere"], t["tuile"]) if riche and t["substance"] == "tissu" else t["matiere"]
 
     SORTE = {"tissu": "tissu", "cuir": "cuir_lisse", "caoutchouc": "caoutchouc", "mousse": "mousse", "plastique": "plastique_satine", "metal": "metal", "bois": "bois_cire", "papier": "papier"}
     mats, noms, affecte = [], [], np.zeros(len(roles), int)
@@ -882,18 +930,19 @@ def habiller_chaussure(alea, h, roles, pas, uniforme):
         if TABLE["matieres_par_role"].get(roles[i], True) in ({}, None, []):
             affecte[i], trou = -1, True
             continue
-        if mats and (uniforme or alea.random() < 0.3):
+        roles_ = roles[i].split(":")[0]
+        if mats and (uniforme or alea.random() < part_reprise):
             affecte[i] = alea.randrange(len(mats))
             continue
         for _ in range(25):
-            t = tirer_matiere(roles[i], r_h)
+            t = tirer_matiere(roles_, r_h)
             if t is None:
                 affecte[i], trou = -1, True
                 break
-            if t["matiere"] in noms:
-                affecte[i] = noms.index(t["matiere"])
+            if cle(t) in noms:
+                affecte[i] = noms.index(cle(t))
                 break
-            if t["matiere"] in CUIRS and (deja := [k for k, n in enumerate(noms) if n in CUIRS]):  # cuir plein, grainé, perforé ou usé : du cuir
+            if t["matiere"] in CUIRS and (deja := [k for k, n in enumerate(noms) if isinstance(n, str) and n in CUIRS]):  # cuir plein, grainé, perforé ou usé : du cuir
                 affecte[i] = deja[0]
                 break
             if libre:
@@ -902,6 +951,10 @@ def habiller_chaussure(alea, h, roles, pas, uniforme):
                 x = M.substance(alea, SORTE.get(t["substance"], "plastique_satine"), pas)
                 x["r"] = min(1.0, max(0.05, t["rugosite"]))
                 x["nom"] = t["matiere"]
+                if riche and t["matiere"] in BRILLANCES:
+                    x["r"] = alea.uniform(*BRILLANCES[t["matiere"]])
+                    if alea.random() < 0.6:  # un pic et une base large
+                        x["w2"], x["ratio2"] = alea.uniform(0.2, 0.7), alea.uniform(1.4, 2.6)
                 vraies = M._textures(t["substance"], "relief")
                 if t["tuile"]:
                     x["A"] = ("relief", t["tuile"], alea.randrange(M.VARIANTES)) if alea.random() < 0.72 or not vraies else ("texture", alea.choice(vraies), 0)
@@ -911,9 +964,9 @@ def habiller_chaussure(alea, h, roles, pas, uniforme):
                     x["vernis"] = alea.uniform(0.7, 1.0)
                 if t["matiere"] in ("daim", "nubuck", "velours", "feutre", "fourrure_doublure"):
                     x["sheen"], x["sheen_r"] = alea.uniform(0.15, 0.6), alea.uniform(0.3, 0.6)
-            if all(M.separables(x, y, pas) for y in mats):
+            if all(regle(x, y, pas) for y in mats):
                 affecte[i] = len(mats)
-                mats.append(x), noms.append(t["matiere"])
+                mats.append(x), noms.append(cle(t))
                 break
         else:
             affecte[i] = alea.randrange(len(mats)) if mats else 0
