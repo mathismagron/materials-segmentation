@@ -3997,6 +3997,30 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Le hérisson n'est toujours pas découpé**, même avec P2 ajoutée. Par vue, elle sépare fourrure et tissu ras (0,0 pour un zéro à +1,1). Mais une fois les descriptions moyennées sur les vues, comme le fait la chaîne, elle passe à +1,3, et L1 de -0,4 à +1,3. **Moyenner les vues efface une partie de l'écart** (E129) : c'est une piste. N115 y dit +2,5.
 - **Rejetés** : les pièces refaites avec P2 (F -0,010), les groupes fins protégés pendant la reprise des bords (aucune cellule ne change).
 - **Piste ouverte, critères datés** : des atomes de six noeuds au lieu de quatorze pour le découpage en pièces, avec P2 dans le découpage seulement. Plafond de `sneakers` de 0,945 à 0,962, `d12_jarre` de 0,914 à 0,941, rien qui baisse. Les cartes restent à lire.
+- **Chaîne à trame figée, notes officielles des seize objets à plusieurs matières, lues le 2026-12-29 à 23:26 UTC** (cartes `fg2_b`, F-scores refaits ce soir, ARI de surface d'une même mesure avec `labo.reunir` corrigé, `sneakers` en zone de réglage) :
+
+  | objet | chaîne de la preuve (E140) | chaîne à trame | F à 0,5 mm, preuve | F à 0,5 mm, trame |
+  |---|---|---|---|---|
+  | `moka_pot` | 0,947 | 0,985 | 0,795 | 0,860 |
+  | `minotaur` | 0,969 | 0,956 | 0,637 | 0,610 |
+  | `buddha` | 0,984 | 0,984 | 0,563 | 0,570 |
+  | `Shoe` | 0,805 | 0,808 | 0,551 | 0,548 |
+  | `Moulage` | 0,974 | 0,972 | 0,881 | 0,885 |
+  | `d03_perceuse` | 0,985 | 0,989 | 0,917 | 0,934 |
+  | `d04_sac` | 0,876 | 0,879 | 0,775 | 0,782 |
+  | `d05_bouilloire` | 0,911 | 0,977 | 0,845 | 0,923 |
+  | `d06_lanterne` | 0,872 | 0,873 | 0,838 | 0,844 |
+  | `d07_montre` | 0,987 | 0,985 | 0,825 | 0,808 |
+  | `d08_tambour` | 0,944 | 0,953 | 0,710 | 0,872 |
+  | `d09_radio` | 0,693 | 0,801 | 0,461 | 0,551 |
+  | `d10_manette` | 0,993 | 0,995 | 0,989 | 0,997 |
+  | `d11_bougeoir` | 0,994 | 0,994 | 0,983 | 0,983 |
+  | `d12_jarre` | 0,735 | 0,885 | 0,880 | 0,950 |
+  | `sneakers` | 0,553 | 0,746 | 0,532 | 0,612 |
+  | **moyenne des seize** | 0,889 | **0,924** | 0,761 | **0,796** |
+
+  `plate` et `d01_masque` restent entières dans les deux. `d02_theiere` est coupée en deux par la chaîne de la preuve, entière avec la trame. Rien ne perd plus de 0,013 en ARI (`minotaur`). Ces objets ont servi aux réglages, chacun étant laissé de côté pour les siens. `sneakers` ne se lit pas comme une preuve, puisque E152 est né de ses erreurs.
+- **À l'image** (pose 43, `sneakers`) : les fautes qui restent sont le daim des oeillets pris avec les lacets, la coque blanche coupée en deux au talon et le liseré de la languette. L'assemblage avec P2 détache bien le daim et le liseré, et ses contours sont plus justes (F à 0,5 mm 0,714 contre 0,612), mais il coupe le film jaune en deux.
 - **`P4`, une tête soeur indépendante, lancée le 2026-12-29 à 22:39 UTC** : au départ de L1 et non de P1, autre graine, 7 000 pas, relief, tirage par pièce, et plus de décors francs (`--decor 0.3`, lot vD1 presque doublé). Critère, écrit avant : la moyenne de P2, P3 et P4 fait mieux que la meilleure des trois en aire hors objet, et `d02_theiere` y passe sous 0,70 de perte. Elle se juge ensuite dans la chaîne comme P2 et P3.
 
 ### E154. La chaîne à trame sur des objets neufs
