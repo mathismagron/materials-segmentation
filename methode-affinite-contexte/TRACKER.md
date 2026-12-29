@@ -3568,7 +3568,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   - **La moitié du gain vient des finitions** : la chaîne d'E109 avec les mêmes bords et reflets passe de 0,846 à 0,878.
   - Aussi noté : la zone de contrôle de `sneakers` n'est pas vierge (E109 avait lu l'objet entier), et `plate` a fixé le seuil d'E134, donc elle ne prouve plus rien.
 - **Idée suivie** : la partition se décide sur un seul tirage de 3 000 points. On mesure d'abord ce bruit (cinq tirages), puis cinq tirages et trois niveaux voisins votent ensemble (`labo.consensus`, `--tirages 5`).
-- **Critère, écrit le 2026-12-29 à 04:32 UTC avant lecture** : moyenne lissée pas plus basse de plus de 0,005, et écart entre le meilleur et le moins bon des niveaux -0,5 à 0 réduit d'au moins un tiers (0,036 aujourd'hui). Abandon si l'écart-type entre tirages est sous 0,01 partout.
+- **Critère, écrit le 2026-12-29 à 04:25 UTC avant lecture** : moyenne lissée pas plus basse de plus de 0,005, et écart entre le meilleur et le moins bon des niveaux -0,5 à 0 réduit d'au moins un tiers (0,036 aujourd'hui). Abandon si l'écart-type entre tirages est sous 0,01 partout.
 
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
