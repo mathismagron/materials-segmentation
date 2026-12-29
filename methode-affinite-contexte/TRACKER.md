@@ -3588,6 +3588,15 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
 - **Lecture, 06:08 UTC : critère non atteint.** Moyenne lissée 0,888 contre 0,887, mais la moyenne va toujours de 0,870 à 0,906 entre les niveaux 0 et -0,25. Voter ne lisse pas le choix du niveau, et laisse plus de petits groupes.
 - **Question restante, critère écrit à 06:09 UTC avant lecture** : le vote réduit-il au moins le bruit du tirage ? Un second vote, avec cinq autres tirages, sur six objets. Le vote est gardé pour la preuve si les deux votes diffèrent de moins de 0,02 sur `sneakers`, `Shoe` et `moka_pot` au niveau -0,25, là où cinq tirages simples s'écartent de 0,12, 0,09 et 0,06.
+- **Lecture, 06:25 UTC : tenu.** Premier et second vote au niveau -0,25, avant la reprise des bords :
+
+  | | `sneakers`, réglage | `Shoe` | `moka_pot` | `Moulage` | `d10_manette` |
+  |---|---|---|---|---|---|
+  | vote 1 | 0,51 | 0,81 | 0,92 | 0,97 | 0,97 |
+  | vote 2 | 0,50 | 0,80 | 0,92 | 0,97 | 0,97 |
+  | cinq tirages simples | 0,40 à 0,52 | 0,73 à 0,83 | 0,87 à 0,93 | 0,97 | 0,86 |
+
+  **Le vote est adopté** (`--tirages 5`). Il ne monte pas la moyenne, il rend la carte reproductible : une note ne dépend plus de la chance du tirage.
 
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
