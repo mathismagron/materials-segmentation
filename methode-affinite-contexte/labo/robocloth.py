@@ -31,6 +31,7 @@ import numpy as np
 from PIL import Image
 
 from labo.lampes import lister
+from labo.tete_visuelle import semis
 
 HF = "https://huggingface.co/datasets/theialab/RoboCloth/resolve/main/"
 INDEX = "https://raw.githubusercontent.com/theialab/robocloth/main/docs/data/tar_index/{}.json"
@@ -448,13 +449,15 @@ def silhouette(rng, cote):
 
 
 def forme_piece(rng, objet):
-    """Une forme à poser sur l'objet : zone lisse, bande, tache, polygone, lacet."""
+    """Une forme à poser sur l'objet : zone lisse, bande, tache, polygone, lacet, ou de petites pièces semées (E136)."""
     H, W = objet.shape
     y, x = np.nonzero(objet)
     i = rng.integers(len(y))
     c = np.array([x[i], y[i]], float)
     m = np.zeros((H, W), np.uint8)
-    genre = rng.choice(["zone", "bande", "tache", "polygone", "lacet"], p=[0.3, 0.2, 0.15, 0.15, 0.2])
+    genre = rng.choice(["zone", "bande", "tache", "polygone", "lacet", "semis"], p=[0.24, 0.17, 0.12, 0.12, 0.17, 0.18])
+    if genre == "semis":
+        return semis(H, W, rng, (c[1], c[0])) & objet
     t = rng.uniform(0, 2 * math.pi)
     u = np.array([math.cos(t), math.sin(t)])
     gy, gx = np.mgrid[:H, :W].astype(np.float32)

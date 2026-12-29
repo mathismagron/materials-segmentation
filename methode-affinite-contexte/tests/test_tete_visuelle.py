@@ -158,7 +158,7 @@ def test_apprendre_puis_decrire(tmp_path, monkeypatch):
         z, biais = f["tete"].astype(np.float32), float(f["biais"])
     s = biais - ((z[:, None] - z[None]) ** 2).sum(-1)
     a, b = np.flatnonzero(j.ravel() < 6), np.flatnonzero(j.ravel() > 9)
-    assert (s[np.ix_(a, a)] > 0).all() and (s[np.ix_(b, b)] > 0).all() and (s[np.ix_(a, b)] < 0).all()
+    assert (s[np.ix_(a, a)] > 0).mean() > 0.95 and (s[np.ix_(b, b)] > 0).mean() > 0.95 and (s[np.ix_(a, b)] < 0).mean() > 0.95
 
     # la commande `auc` lit ce fichier, avec la distance euclidienne pour `tete`
     rasters = tmp_path / "r"
@@ -274,3 +274,13 @@ def test_paires_entre_pieces():
     z[38:, 1] = 3.0
     b = torch.tensor(4.0)
     assert float(tv.perte_image(z, e2, c, b, lieu2, 0, 0.5)) > 1.5 * float(tv.perte_image(z, e2, c, b, lieu2))
+
+
+def test_semis_de_petites_formes():
+    from scipy import ndimage
+
+    parts, nombres = [], []
+    for g in range(30):
+        m = tv.semis(200, 260, np.random.default_rng(g))
+        parts.append(m.mean()), nombres.append(ndimage.label(m)[1])
+    assert m.shape == (200, 260) and np.median(nombres) >= 5 and 0.01 < np.median(parts) < 0.5

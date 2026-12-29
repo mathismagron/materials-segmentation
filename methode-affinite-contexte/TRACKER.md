@@ -3515,6 +3515,13 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Critère, écrit le 2026-12-29 à 00:46 UTC avant lecture** : perte hors objet plus basse d'au moins 5 % que celle de la cote de la chaîne seule, réglée de la même façon. Sinon l'idée s'arrête là, sans faire de cartes.
 - **Lecture, 00:57 UTC : rejetée.** Perte hors objet 0,2553 avec le profil, la trame et la teinte, 0,2485 avec la cote seule. Le profil aide `buddha`, `d04_sac` et `plate`, et coûte autant sur `Shoe` et `Moulage`. Entre régions mates, l'écart de reflet ne dit rien, et la trame moyenne d'une région n'apporte rien de plus que les avis. La règle étroite d'E134, réservée aux groupes nettement brillants, garde ce qui marche.
 
+### E136. De petites pièces semées
+
+- **Constat, 2026-12-29 à 01:27 UTC, sur un autre dispositif** (champignon d'OpenIllumination, sans étiquette, trois matières à l'oeil : feutre orange, pastilles en peluche blanche, pied en tissu blanc) : la chaîne sépare le chapeau et le pied, mais elle **réunit les pastilles au feutre**. t13 seul les voit, et les confond avec le pied.
+- **Cause** : l'avis visuel donne +2,4 à +2,8 entre feutre et pastilles. t13 et M1 donnent -0,8 à -2,2. La tête a appris qu'une tache de couleur sur un tissu est un décor, et elle n'a jamais vu de petites pièces d'une autre matière : dans les montages, la plus petite tache faisait un dixième de l'objet.
+- **Essai** : 4 000 montages de vrais tissus de plus (`rc2`), où des pastilles, carrés et tirets d'un autre tissu sont semés, au hasard ou en grille (`labo.tete_visuelle.semis`). Le même semis sert aussi de décor à la recoloration, une fois sur sept : la forme ne doit pas donner la réponse, seule la trame le doit. Vu en grand avant de lancer.
+- **Critère** : écrit avant l'entraînement, une fois L6 lue.
+
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
 - **Modèle de sélection de matière de DuMaS** (poids publics, recherche seulement, `labo.dumas_selection`, recalcul conforme au code des auteurs à 1e-7 près en moyenne) : cliquer sur la tige ou sur un lacet prend presque tout le blanc de la chaussure, tissus et plastiques ensemble. Il lit une image sans reflet, comme nos têtes. Gardé comme avis d'appoint, à essayer sous une lampe si le temps le permet.

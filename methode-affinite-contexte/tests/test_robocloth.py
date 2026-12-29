@@ -141,7 +141,7 @@ def test_montages_relus_par_la_tete(tmp_path):
     assert np.array_equal(avant["m"], m)  # même graine, même montage
     a = tl.argparse.Namespace(simulees=[tmp_path / "sortie/liste.json"], photos=None, dumas=None, part=1.0, part_dumas=0.0, pas=2, lot=2, graine=1)
     ordre, n, *_ = tl.ordre_de(a, np.random.default_rng(0))
-    toiles, base, ou, e, c = tl.Melange(ordre, 320, 16, 64, 5)[0]
+    toiles, base, ou, e, c, _ = tl.Melange(ordre, 320, 16, 64, 5)[0]
     assert n == 3 and toiles.shape[1:] == (3, 320, 320) and len(base) == len(toiles) and c.max() >= 1000
 
 

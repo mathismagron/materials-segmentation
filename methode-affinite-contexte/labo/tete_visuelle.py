@@ -231,8 +231,37 @@ def voisins(carte, rng):
     return pris if len(pris) >= 2 else None
 
 
+def semis(h, w, rng, centre=None):
+    """De petites formes semées (E136) : pastilles, carrés ou tirets, au hasard ou en grille, dans une région ou partout. Masque [h, w]."""
+    m, d = np.zeros((h, w), bool), max(h, w)
+    r = rng.uniform(0.02, 0.05) * d
+    pas, angle = r * rng.uniform(3, 7), rng.uniform(0, math.pi)
+    allonge = rng.uniform(1.5, 4) if rng.random() < 0.3 else 1.0
+    carre, grille = rng.random() < 0.3, rng.random() < 0.5
+    cy, cx = centre if centre is not None else (rng.uniform(0, h), rng.uniform(0, w))
+    portee = rng.uniform(0.25, 1.2) * d
+    n = int(2 * d / pas) + 1
+    i, j = (t.ravel() - n / 2 for t in np.mgrid[:n, :n].astype(float))
+    if grille:
+        u, v = i * pas, (j + 0.5 * (i % 2)) * pas
+    else:
+        u, v = (rng.uniform(-n / 2, n / 2, (2, n * n)) * pas)
+    c, s = math.cos(angle), math.sin(angle)
+    for a, b in zip(cy + c * u + s * v, cx - s * u + c * v):
+        if math.hypot(a - cy, b - cx) > portee:
+            continue
+        e = r * allonge * 1.5 + 2
+        y0, y1, x0, x1 = max(0, int(a - e)), min(h, int(a + e) + 1), max(0, int(b - e)), min(w, int(b + e) + 1)
+        if y0 >= y1 or x0 >= x1:
+            continue
+        y, x = np.mgrid[y0:y1, x0:x1].astype(np.float32)
+        p, q = (c * (y - a) - s * (x - b)) / (r * allonge), (s * (y - a) + c * (x - b)) / r
+        m[y0:y1, x0:x1] |= (np.maximum(np.abs(p), np.abs(q)) if carre else np.hypot(p, q)) < rng.uniform(0.8, 1.2)
+    return m
+
+
 def zones(h, w, rng):
-    """2 à 6 zones de forme lisse : demi-plans, bandes et taches."""
+    """2 à 6 zones de forme lisse : demi-plans, bandes et taches. Une fois sur sept, un semis de petites formes par-dessus."""
     y, x = np.mgrid[0:h, 0:w].astype(np.float32)
     carte = np.zeros((h, w), np.uint8)
     for i in range(1, int(rng.integers(2, 7))):
@@ -246,6 +275,8 @@ def zones(h, w, rng):
             bruit = Image.fromarray(rng.standard_normal((6, 6)).astype(np.float32)).resize((w, h), Image.BICUBIC)
             dedans = np.hypot(x - cx, y - cy) < rng.uniform(0.1, 0.35) * max(h, w) * (1 + 0.35 * np.asarray(bruit))
         carte[dedans] = i
+    if rng.random() < 0.15:
+        carte[semis(h, w, rng)] = 7
     return carte
 
 
