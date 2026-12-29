@@ -3690,6 +3690,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   | t13, sans finitions | 0,240 | 0,369 | 0,574 | 0,636 |
 
   Ici l'avance tient aussi face à t13 avec les mêmes finitions. Le F-score à 1 mm sur la zone de contrôle se lira donc dans la même lecture, en mesure secondaire.
+- **La couleur seule** (`labo.reel.couleur`, 08:55 UTC) : 0,359 sur `sneakers` en réglage (4 matières entières, 67 couples), et `plate` coupée en dix groupes. Elle servira de témoin aux deux lectures.
 - **Critères, écrits le 2026-12-29 à 08:15 UTC, avant la première lecture de la zone de contrôle :**
   1. ARI de la chaîne d'au moins **0,50** sur la zone de contrôle, et au-dessus du 95e centile de t13 coupée au hasard.
   2. « Nettement devant t13 » : écart d'au moins 0,10 à t13 tel qu'il existait avant la mission, avec un intervalle au-dessus de zéro, et plus de couples séparés que lui.
