@@ -3596,6 +3596,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Essai, L11** : 4 000 montages neufs (`rc3`, pièces semées comprises) avec 25 % de blancs communs, 55 % aux vraies couleurs des tissus, 20 % de palettes partagées. Zones recolorées une fois sur sept au lieu d'une sur deux dans les scènes. Lots sA1, mA1, mB1 et rc3, sinon la recette de L9, avec des photos relues sous plusieurs lumières une fois sur deux. 7 000 pas.
 - **Critère, écrit le 2026-12-29 à 06:34 UTC avant l'entraînement** : celui d'E136 (cotes de -0,5 au plus sur les deux couples), et perte hors objet de la chaîne avec L11 seule pas plus haute que celle de L9 (0,2108). L11 entre dans la moyenne si elle tient les deux.
 - **Lecture sur OpenIllumination, 08:11 UTC : critère manqué, l'explication était fausse.** +2,5 entre feutre et pastilles, +1,5 entre fourrure et tissu ras. Des montages aux vraies couleurs ne changent rien à ce défaut. Ce qui distingue f1 et g1 reste à trouver. Reste une différence non testée : leurs scènes d'E107 contiennent des feutres et des tapis mesurés à Bonn, épais et poilus, que mes tissus AxF et RoboCloth, presque tous plats, n'ont pas. L11 n'entre pas dans la moyenne, L11b est arrêtée.
+- **Sur nos objets, 08:26 UTC** : L11 fait moins bien que L9 et que L1 (0,2269 avec t13 et M1, contre 0,2108 et 0,2207), et `minotaur` monte à 0,467. Les montages au même blanc de L1 étaient donc un bon choix : ils forcent la tête à lire la trame.
 
 ### E138. Une partition votée par plusieurs tirages
 
