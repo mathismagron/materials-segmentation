@@ -30,31 +30,61 @@ from labo.visuel import GRIS, Bloc, nom_objet, permettre
 PAS = 2  # pixels par description
 
 
+CANAUX_RELIEF = 9
+
+
+def canaux_relief(r):
+    """[6, h, w] -> [9, h, w]. Les six canaux de `affinite_contexte.descripteurs` : pentes lues dans les photos, pentes du maillage, résidu, confiance. S'y ajoutent les pentes des photos rapportées à leur force autour
+    (deux trames de même dessin et de profondeurs différentes se ressemblent alors), et la place où le relief existe."""
+    r = r.float()
+    ici = (r[5:6] > 0).float()
+    t = r[:2] * ici
+    force = (F.avg_pool2d((t**2).sum(0, keepdim=True)[None], 25, 1, 12)[0] / F.avg_pool2d(ici[None], 25, 1, 12)[0].clamp_min(0.05) + 1e-4).sqrt()
+    return torch.cat([(t / 0.2).clamp(-6, 6), (t / force).clamp(-4, 4), (r[2:4] / 0.2).clamp(-6, 6) * ici, r[4:6], ici], 0)
+
+
 class Fine(nn.Module):
     """Une tête à plusieurs lampes déjà apprise (`socle`, `labo.tete_lampes`) donne la description de chaque carré de 16 pixels. La branche fine y ajoute une correction tous les deux pixels, nulle au départ :
     la tête fine commence donc au niveau de la meilleure tête d'avant. Partie de rien, elle n'y arrivait pas (E146, premier essai)."""
 
-    def __init__(self, dims, d=256, sortie=32, larges=(32, 96, 192)):
+    def __init__(self, dims, d=256, sortie=32, larges=(32, 96, 192), relief=False):
+        """`relief` (E152) : une troisième branche lit le relief au pixel, tiré des trente photos par stéréophotométrie. La trame d'un tissu blanc y est nette, alors que la photo la noie."""
         super().__init__()
-        self.dims = list(dims)
+        self.dims, self.relief = list(dims), relief
         a, b, c = larges
         self.socle = TeteLampes(dims, large=d, sortie=sortie)
         self.role_fin = nn.Parameter(torch.zeros(2, a, 1, 1))
         self.e2 = nn.Sequential(nn.Conv2d(4, a, 5, 2, 2), nn.GroupNorm(1, a), nn.GELU(), nn.Conv2d(a, a, 3, 1, 1))
         self.e4 = nn.Sequential(nn.GroupNorm(1, a), nn.Conv2d(a, b, 2, 2), Bloc(b), Bloc(b))
         self.e8 = nn.Sequential(nn.GroupNorm(1, b), nn.Conv2d(b, c, 2, 2), Bloc(c), Bloc(c))
+        n = 3 if relief else 2  # ce que chaque étage reçoit : moyenne et maximum des lampes, et le relief
+        if relief:
+            self.r2 = nn.Sequential(nn.Conv2d(CANAUX_RELIEF, a, 5, 2, 2), nn.GroupNorm(1, a), nn.GELU(), nn.Conv2d(a, a, 3, 1, 1))
+            self.r4 = nn.Sequential(nn.GroupNorm(1, a), nn.Conv2d(a, b, 2, 2), Bloc(b), Bloc(b))
+            self.r8 = nn.Sequential(nn.GroupNorm(1, b), nn.Conv2d(b, c, 2, 2), Bloc(c), Bloc(c), Bloc(c))
         self.m16 = nn.Sequential(nn.Conv2d(2 * d + sortie, d, 1), Bloc(d))
-        self.m8 = nn.Sequential(nn.Conv2d(d + 2 * c, c, 1), Bloc(c), Bloc(c))
-        self.m4 = nn.Sequential(nn.Conv2d(c + 2 * b, 128, 1), Bloc(128), Bloc(128))
-        self.m2 = nn.Sequential(nn.Conv2d(128 + 2 * a, 64, 1), Bloc(64), nn.GroupNorm(1, 64), nn.Conv2d(64, sortie, 1))
+        self.m8 = nn.Sequential(nn.Conv2d(d + n * c, c, 1), Bloc(c), Bloc(c))
+        self.m4 = nn.Sequential(nn.Conv2d(c + n * b, 128, 1), Bloc(128), Bloc(128))
+        self.m2 = nn.Sequential(nn.Conv2d(128 + n * a, 64, 1), Bloc(64), nn.GroupNorm(1, 64), nn.Conv2d(64, sortie, 1))
         nn.init.zeros_(self.m2[-1].weight), nn.init.zeros_(self.m2[-1].bias)
 
     @property
     def biais(self):
         return self.socle.biais
 
-    def forward(self, couches, toiles, base):
-        """`couches` : [K, D, g, g] par couche de DINOv3. `toiles` [K, 3, C, C] uint8, `base` [K]. Rend z [32, C / 2, C / 2]."""
+    def reprendre(self, etat):
+        """Les poids d'une tête fine sans relief : ce qui lit le relief part de zéro, la tête rend d'abord la même chose."""
+        mien = self.state_dict()
+        for k, v in etat.items():
+            if mien[k].shape != v.shape:
+                plein = torch.zeros_like(mien[k])
+                plein[:, : v.shape[1]] = v
+                v = plein
+            mien[k] = v
+        self.load_state_dict(mien)
+
+    def forward(self, couches, toiles, base, relief=None):
+        """`couches` : [K, D, g, g] par couche de DINOv3. `toiles` [K, 3, C, C] uint8, `base` [K], `relief` [6, C, C] ou rien. Rend z [32, C / 2, C / 2]."""
         x = toiles.float() / 255
         l = torch.log(x.pow(2.2).mean(1, keepdim=True) + 0.01)
         f2 = self.e2(torch.cat([2 * x - 1, l - l.mean(0, keepdim=True)], 1)) + self.role_fin[base.long()]
@@ -68,9 +98,13 @@ class Fine(nn.Module):
             z16 = gros(self.socle.toutes(h))
         monter = lambda f: F.interpolate(f, scale_factor=2, mode="bilinear", align_corners=False)
         y = self.m16(torch.cat([gros(h), z16], 1))
-        y = self.m8(torch.cat([monter(y), reunir(f8)], 1))
-        y = self.m4(torch.cat([monter(y), reunir(f4)], 1))
-        return (F.interpolate(z16.float(), scale_factor=16 // PAS, mode="bilinear", align_corners=False) + self.m2(torch.cat([monter(y), reunir(f2)], 1)).float())[0]
+        g2, g4, g8 = [], [], []
+        if self.relief:
+            r = canaux_relief(x.new_zeros(6, *x.shape[-2:]) if relief is None else relief)
+            g2.append(self.r2(r[None])), g4.append(self.r4(g2[0])), g8.append(self.r8(g4[0]))
+        y = self.m8(torch.cat([monter(y), reunir(f8), *g8], 1))
+        y = self.m4(torch.cat([monter(y), reunir(f4), *g4], 1))
+        return (F.interpolate(z16.float(), scale_factor=16 // PAS, mode="bilinear", align_corners=False) + self.m2(torch.cat([monter(y), reunir(f2), *g2], 1)).float())[0]
 
 
 # ------------------------------------------------------------------------------------------------ les exemples
@@ -81,8 +115,8 @@ class Octets(torch.utils.data.Dataset):
 
     `paires` : part des scènes simulées lues sous deux poses à la fois. Leurs descriptions se comparent entre elles : à la lecture, celles de huit vues se moyennent (E129)."""
 
-    def __init__(self, ordre, images, paires=0.0):
-        self.ordre, self.images, self.paires = ordre, images, paires
+    def __init__(self, ordre, images, paires=0.0, relief=False):
+        self.ordre, self.images, self.paires, self.relief = ordre, images, paires, relief
 
     def __len__(self):
         return len(self.ordre)
@@ -116,7 +150,29 @@ class Octets(torch.utils.data.Dataset):
         for j in np.unique(m[m > 0]):
             c, k = ndimage.label(m == j)
             p[c > 0], n = c[c > 0] + n, n + k
-        return source, octets, torch.tensor(base), torch.from_numpy(m), torch.from_numpy(p), torch.as_tensor(np.asarray(classes)), list(x.get("metaux", ())), int(rng.integers(2**31))
+        r = relief_de(Path(x["fichier"])) if self.relief and source == "simulee" else None
+        assert r is None or r.shape[1:] == m.shape, x["fichier"]
+        return source, octets, torch.tensor(base), torch.from_numpy(m), torch.from_numpy(p), torch.as_tensor(np.asarray(classes)), list(x.get("metaux", ())), int(rng.integers(2**31)), r
+
+
+def relief_plein(d):
+    """Le relief d'un raster dans la grille de ses pixels [6, H, W], demi-précision."""
+    mp = d["masque_px"] > 0
+    r = torch.zeros(6, *mp.shape, dtype=torch.float16)
+    r[:, mp] = d["relief"].half()
+    return r
+
+
+def relief_de(lampes):
+    """Le relief d'une lecture simulée, au cadre de ses photos (`labo.lampes.simulee`), ou rien si le lot n'a pas gardé ses mesures."""
+    from labo.sim2.stockage import lire_lecture
+
+    f = lampes.parents[1] / "rasters" / f"{lampes.stem}.pt"
+    if not f.exists():
+        return None
+    d = lire_lecture(f)
+    y, x = (np.flatnonzero((d["masque_px"] > 0).any(k).numpy()) for k in (1, 0))
+    return relief_plein(d)[:, y[0]:y[-1] + 1, x[0]:x[-1] + 1]
 
 
 LINEAIRE = torch.as_tensor([v / 255 / 12.92 if v <= 0.04045 * 255 else ((v / 255 + 0.055) / 1.055) ** 2.4 for v in range(256)], dtype=torch.float32)
@@ -150,7 +206,7 @@ def transformer(ex, cote, dev, couleur, decor=0.0):
     """Un exemple sur la carte : toiles [K, 3, C, C] uint8, matière et pièce [C / 2, C / 2]. Une fois sur deux l'objet entier, sinon une fenêtre à peu près à sa finesse d'origine."""
     from torchvision.io import ImageReadMode, decode_jpeg
 
-    source, octets, base, m, p, classes, metaux, graine = ex
+    source, octets, base, m, p, classes, metaux, graine, relief = ex
     rng, g = np.random.default_rng(graine), torch.Generator(dev).manual_seed(graine)
     x = torch.stack(decode_jpeg(octets, mode=ImageReadMode.RGB, device=dev)) if dev.startswith("cuda") else torch.stack([decode_jpeg(o, mode=ImageReadMode.RGB) for o in octets])
     m, p = m.to(dev), p.to(dev)
@@ -167,8 +223,14 @@ def transformer(ex, cote, dev, couleur, decor=0.0):
     x = F.interpolate(x[:, :, y0:y0 + h, x0:x0 + w].float(), (h2, w2), mode="bilinear", align_corners=False, antialias=True)
     petit = lambda c: F.interpolate(c[None, None, y0:y0 + h, x0:x0 + w].float(), (h2 // PAS, w2 // PAS), mode="nearest-exact")[0, 0].long()
     m, p = petit(m), petit(p)
+    if relief is not None:
+        relief = F.interpolate(relief[None, :, y0:y0 + h, x0:x0 + w].to(dev).float(), (h2, w2), mode="bilinear", align_corners=False, antialias=True)[0]
     if rng.random() < 0.5:
         x, m, p = x.flip(-1), m.flip(-1), p.flip(-1)
+        if relief is not None:  # dans un miroir, la pente horizontale change de signe
+            relief = relief.flip(-1) * relief.new_tensor([-1, 1, -1, 1, 1, 1])[:, None, None]
+    if relief is not None:
+        relief[:4] = relief[:4] * float(np.exp(rng.normal(0, 0.2))) + float(np.exp(rng.normal(-3.8, 0.7))) * torch.randn(relief[:4].shape, device=dev, generator=g) * (relief[5:6] > 0)
     fond = ((x - round(255 * GRIS)).abs().amax((0, 1)) < 4) & (F.interpolate(m[None, None].float(), (h2, w2), mode="nearest-exact")[0, 0] == 0) if objet else None
     lin = LINEAIRE.to(dev)[x.round().clamp(0, 255).long()]
     reference = lin[-1] if source == "simulee" else None
@@ -206,7 +268,11 @@ def transformer(ex, cote, dev, couleur, decor=0.0):
     e, q = torch.zeros(2, cote // PAS, cote // PAS, dtype=torch.long, device=dev)
     ici = (slice(py // PAS, (py + h2) // PAS), slice(px // PAS, (px + w2) // PAS))
     e[ici], q[ici] = m, p
-    return toile, base.to(dev), e, q, classes.to(dev)
+    if relief is not None:
+        plein = torch.zeros(6, cote, cote, device=dev)
+        plein[:, py:py + h2, px:px + w2] = relief
+        relief = plein
+    return toile, base.to(dev), e, q, classes.to(dev), relief
 
 
 # ------------------------------------------------------------------------------------------------ les pertes
@@ -292,7 +358,7 @@ def proches(z, e, i, classes, biais, g, ancres, voisins):
 
 
 def garder(tete, a, cote):
-    torch.save({"tete": tete.state_dict(), "dims": tete.dims, "modele": a.modele, "cote": cote, "genre": "fine", "options": {k: str(v) for k, v in vars(a).items() if k != "faire"}}, a.sortie)
+    torch.save({"tete": tete.state_dict(), "dims": tete.dims, "modele": a.modele, "cote": cote, "genre": "fine", "relief": tete.relief, "options": {k: str(v) for k, v in vars(a).items() if k != "faire"}}, a.sortie)
 
 
 def apprendre(a):
@@ -326,7 +392,7 @@ def apprendre(a):
     reprise = a.sortie.with_suffix(".reprise.pt")
     repris = torch.load(reprise, map_location="cpu", weights_only=False) if reprise.exists() else None
     debut_ = repris["etape"] if repris else 0
-    charger = torch.utils.data.DataLoader(Octets(ordre[debut_ * a.lot:], a.images, a.paires), batch_size=a.lot, num_workers=a.ouvriers, collate_fn=list, prefetch_factor=4 if a.ouvriers else None)
+    charger = torch.utils.data.DataLoader(Octets(ordre[debut_ * a.lot:], a.images, a.paires, a.relief), batch_size=a.lot, num_workers=a.ouvriers, collate_fn=list, prefetch_factor=4 if a.ouvriers else None)
     g = torch.Generator(a.dev).manual_seed(a.graine)
     tete = opt = moyenne = None
     chauffe, cumul, journal, t0 = max(1, min(300, a.pas // 10)), {}, [], time.time()
@@ -335,9 +401,9 @@ def apprendre(a):
         lot = [(vues[0][0], [transformer(ex, cote, a.dev, a.couleur[ex[0]], a.decor) for ex in vues]) for vues in lot]
         cartes = descripteurs(modele, torch.cat([v[0] for _, vues in lot for v in vues]), a.dev)
         if tete is None:
-            tete = Fine([c.shape[1] for c in cartes]).to(a.dev)
+            tete = Fine([c.shape[1] for c in cartes], relief=a.relief).to(a.dev)
             if a.depart:
-                tete.load_state_dict(torch.load(a.depart, map_location="cpu", weights_only=True)["tete"])
+                tete.reprendre({k: v.to(a.dev) for k, v in torch.load(a.depart, map_location="cpu", weights_only=True)["tete"].items()})
             if a.socle:
                 e_ = torch.load(a.socle, map_location="cpu", weights_only=True)
                 assert e_["modele"] == a.modele and not e_.get("contexte"), a.socle
@@ -356,10 +422,10 @@ def apprendre(a):
         for source, vues in lot:
             lues = []
             classes = max((v[4] for v in vues), key=len)  # une pose peut montrer des matières que l'autre cache
-            for toiles, base, e, q, _ in vues:
+            for toiles, base, e, q, _, relief in vues:
                 k = len(toiles)
                 with torch.autocast("cuda", torch.bfloat16, enabled=a.dev.startswith("cuda")):
-                    lues.append((tete([c[debut:debut + k] for c in cartes], toiles, base), e, q))
+                    lues.append((tete([c[debut:debut + k] for c in cartes], toiles, base, relief), e, q))
                 debut += k
             r = pertes(lues, classes, tete.biais, source == "simulee", g)
             for nom, v, w in zip(("global", "local"), r or (), (1.0, a.local * (source != "dms"))):  # les bords dessinés de DMS sont trop larges
@@ -394,7 +460,7 @@ def apprendre(a):
 
 
 @torch.no_grad()
-def lire_image(modele, tete, vues, base, masque, cote, dev="cuda", essais=4):
+def lire_image(modele, tete, vues, base, masque, cote, dev="cuda", essais=4, relief=None):
     """z [32, h, w] d'une vue sur la grille de ses pixels ramenés à `cote` de long, moyenne de `essais` décalages et miroirs, et l'échelle."""
     y, x = np.nonzero(masque)
     long = max(np.ptp(y), np.ptp(x)) + 1
@@ -406,14 +472,19 @@ def lire_image(modele, tete, vues, base, masque, cote, dev="cuda", essais=4):
     X = F.interpolate(X, (h2, w2), mode="bicubic", align_corners=False, antialias=True).round().clamp(0, 255).to(torch.uint8)
     th, tw = (-(-(n + 16) // 16) * 16 for n in (h2, w2))
     total = 0.0
+    R = None if relief is None else F.interpolate(relief[None, :, :H, :W].to(dev).float(), (h2, w2), mode="bilinear", align_corners=False, antialias=True)[0]
     for k in range(essais):
         dy, dx, miroir = (8 * (k % 2), 8 * (k // 2 % 2), k % 4 in (1, 2))
         toile = torch.full((len(X), 3, th, tw), round(255 * GRIS), dtype=torch.uint8, device=dev)
         toile[:, :, dy:dy + h2, dx:dx + w2] = X
         toile = toile.flip(-1) if miroir else toile
-        cartes = descripteurs(modele, toile, dev, 6)
+        cartes, r = descripteurs(modele, toile, dev, 6), None
+        if R is not None:
+            r = torch.zeros(6, th, tw, device=dev)
+            r[:, dy:dy + h2, dx:dx + w2] = R
+            r = r.flip(-1) * r.new_tensor([-1, 1, -1, 1, 1, 1])[:, None, None] if miroir else r
         with torch.autocast("cuda", torch.bfloat16, enabled=dev.startswith("cuda")):
-            z = tete(cartes, toile, base.to(dev)).float()
+            z = tete(cartes, toile, base.to(dev), r).float()
         z = z.flip(-1) if miroir else z
         z = F.interpolate(z[None], (th, tw), mode="bilinear", align_corners=False)[0][:, dy:dy + h2, dx:dx + w2]
         total = total + z / essais
@@ -423,14 +494,14 @@ def lire_image(modele, tete, vues, base, masque, cote, dev="cuda", essais=4):
 def charger_etat(chemin, dev):
     etat = torch.load(chemin, map_location="cpu", weights_only=True)
     assert etat.get("genre") == "fine", chemin
-    tete = Fine(etat["dims"])
+    tete = Fine(etat["dims"], relief=etat.get("relief", False))
     tete.load_state_dict(etat["tete"])
     return tete.eval().to(dev), charger_modele(etat["modele"], dev)
 
 
-def lire_cellules(modele, tete, vues, base, masque, forme, cellules, cote, dev="cuda", essais=4, dense=None):
+def lire_cellules(modele, tete, vues, base, masque, forme, cellules, cote, dev="cuda", essais=4, dense=None, relief=None):
     """La description lue au centre de chaque cellule [Nc, 32]. `forme` : (hauteur, largeur, pixels par cellule), `cellules` : leur rang. `dense` : une liste qui reçoit aussi la carte entière, à un pixel sur deux."""
-    Z, sy, sx = lire_image(modele, tete, vues, base, masque, cote, dev, essais)
+    Z, sy, sx = lire_image(modele, tete, vues, base, masque, cote, dev, essais, relief)
     if dense is not None:
         dense.append(F.interpolate(Z[None], (masque.shape[0] // PAS, masque.shape[1] // PAS), mode="bilinear", align_corners=False, antialias=True)[0])
     _, w, q = (int(v) for v in forme)
@@ -451,8 +522,12 @@ def decrire(a):
         with np.load(f) as z:
             masque, forme, cellules = z["masque"], z["forme"], z["cellules"].astype(np.int64)
         choix = a.lampes.split(",")
-        D = [] if a.denses else None
-        z = sum(lire_cellules(modele, tete, *choisir_images(f, l), masque, forme, cellules, a.cote, a.dev, a.essais, D) for l in choix) / len(choix)
+        D, r = [] if a.denses else None, None
+        if tete.relief:
+            d = torch.load(a.rasters / f.name.replace(".npz", ".pt"), weights_only=False)
+            assert np.array_equal(np.asarray(d["place"]["cellules"]), cellules), f"{f.name} : le relief et la photo n'ont pas le même cadre"
+            r = relief_plein(d)
+        z = sum(lire_cellules(modele, tete, *choisir_images(f, l), masque, forme, cellules, a.cote, a.dev, a.essais, D, r) for l in choix) / len(choix)
         if a.denses:
             a.denses.mkdir(parents=True, exist_ok=True)
             np.savez(a.denses / f.name, z=(sum(D) / len(D)).half().cpu().numpy())
@@ -483,6 +558,7 @@ def principal(argv=None):
     b.add_argument("--paires", type=float, default=0.5, help="part des scènes simulées lues sous deux poses à la fois")
     b.add_argument("--modele", default="dinov3")
     b.add_argument("--depart", type=Path)
+    b.add_argument("--relief", action="store_true", help="lit aussi le relief au pixel (E152)")
     b.add_argument("--socle", type=Path, help="tête de `labo.tete_lampes` d'où partir")
     b.add_argument("--taux_socle", type=float, default=0.1, help="taux du socle, en part du taux de la branche fine")
     b.add_argument("--graine", type=int, default=1)
@@ -497,6 +573,7 @@ def principal(argv=None):
     d.add_argument("--lampes", default="base+4")
     d.add_argument("--cote", default="1024-1536", help="longueur de l'objet en pixels : agrandi jusqu'à la première, réduit au-delà de la seconde")
     d.add_argument("--essais", type=int, default=4)
+    d.add_argument("--rasters", type=Path, default=Path.home() / "s/e102/refs", help="mesures des mêmes vues, où une tête à relief lit le sien")
     d.add_argument("--objets")
     d.add_argument("--denses", type=Path, help="garde aussi la description d'un pixel sur deux (`labo.reel.pixels`)")
     d.add_argument("--preuve_finale", action="store_true")

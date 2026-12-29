@@ -26,7 +26,8 @@ def test_transformer_garde_les_matieres_en_place(tmp_path):
     vues = list(_exemple(tmp_path))
     assert {len(v) for v in vues} <= {1, 2}
     for ex in (ex for v in vues for ex in v):
-        toile, base, e, q, classes = transformer(ex, 256, "cpu", 1.0, 0.5)
+        toile, base, e, q, classes, relief = transformer(ex, 256, "cpu", 1.0, 0.5)
+        assert relief is None
         assert toile.shape[1:] == (3, 256, 256) and e.shape == (256 // PAS, 256 // PAS) and len(toile) == len(base)
         assert set(e.unique().tolist()) <= {0, 1, 2} and (e > 0).any()
         assert ((e > 0) == (q > 0)).all() and classes.tolist() == [0, 1001, 1002]
@@ -35,7 +36,7 @@ def test_transformer_garde_les_matieres_en_place(tmp_path):
 def test_la_tete_apprend_un_bord(tmp_path):
     torch.manual_seed(0)
     source, *x = "simulee", *transformer(_exemple(tmp_path)[0][0], 64, "cpu", 0.0)
-    toile, base, e, q, classes = x
+    toile, base, e, q, classes, _ = x
     e = torch.ones(32, 32, dtype=torch.long)
     e[:, 16:] = 2
     tete, g = Fine([8]), torch.Generator().manual_seed(0)
@@ -63,3 +64,34 @@ def test_un_decor_garde_les_reflets():
     pic = change[10:20, 10:20]
     if pic.any():
         assert (r[1, :, 10:20, 10:20] - r[0, :, 10:20, 10:20])[:, pic].min() > 0.2
+
+
+def test_le_relief_part_de_zero_puis_suit_la_photo():
+    """Une tête à relief reprend les poids d'une tête sans relief et rend la même chose. Dans un miroir, la pente horizontale change de signe et le relief reste calé sur la photo."""
+    torch.manual_seed(0)
+    a, b = Fine([8]), Fine([8], relief=True)
+    torch.nn.init.normal_(a.m2[-1].weight, std=0.1)
+    b.reprendre(a.state_dict())
+    couches, toile, base = [torch.randn(2, 8, 4, 4)], torch.randint(0, 255, (2, 3, 64, 64), dtype=torch.uint8), torch.tensor([True, False])
+    r = torch.randn(6, 64, 64)
+    r[5] = 0.5
+    assert torch.allclose(a(couches, toile, base), b(couches, toile, base, r), atol=1e-5)
+    m = np.zeros((64, 64), np.int32)
+    m[8:56, 8:56] = 1
+    r = torch.zeros(6, 64, 64)
+    r[0, 8:56, 8:32], r[5, 8:56, 8:56] = 0.5, 1.0
+    t = io.BytesIO()
+    x = np.full((64, 64, 3), 128, np.uint8)
+    x[8:56, 8:32] = 220
+    Image.fromarray(x).save(t, "JPEG", quality=98)
+    o = torch.from_numpy(np.frombuffer(t.getvalue(), np.uint8).copy())
+    signes = set()
+    for graine in range(12):
+        ex = ("simulee", [o, o], torch.tensor([False]), torch.from_numpy(m), torch.from_numpy(m), torch.tensor([0, 1001]), [], graine, r.half())
+        toile, _, _, _, _, rel = transformer(ex, 64, "cpu", 0.0)
+        clair = toile[0].float().mean(0)
+        fort = rel[0].abs() > 0.25
+        if fort.sum() > 50 and (~fort & (rel[5] > 0.5)).sum() > 50:
+            assert clair[fort].mean() > clair[~fort & (rel[5] > 0.5)].mean()
+            signes.add(int(torch.sign(rel[0][fort].mean())))
+    assert signes == {-1, 1}
