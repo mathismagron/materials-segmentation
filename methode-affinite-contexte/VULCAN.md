@@ -191,10 +191,10 @@ python -m labo.sim2.produire $S/scenes/v1 --loi v3+mesurees/B --graines 58000-58
 # étape 2
 python -m labo.yeux decrire $S/scenes/v1 $S/yeux/L1/v1 --tete $S/tetes/L1.pt
 # étape 3, une tâche par réseau, seule la graine et les lots changent
-PAS=6000 bash bras115.sh V1 11 L1 "v1"
+PAS=6000 bash bras115.sh N201 11 L1 "v1"
 # lecture des objets de développement, puis poids des avis
-bash lire115.sh V1 L1
-python -m labo.reel.moyenner $S/lectures/m_v.json --reseaux t13 M1 N115 V1 --tetes q=... --essais "t13+M1+N115+q~" "t13+M1+V1+q~"
+bash lire115.sh N201 L1
+python -m labo.reel.moyenner $S/lectures/m_v.json --reseaux t13 M1 N115 N201 --tetes q=... --essais "t13+M1+N115+q~" "t13+M1+N201+q~"
 ```
 
 **Ne pas noter `sneakers` ni `straw_hat` avec ces réseaux** pour annoncer un progrès : les deux sont lus. Juger sur les quinze objets de développement et sur un objet réel nouvellement annoté.
