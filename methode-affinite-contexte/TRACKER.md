@@ -3837,6 +3837,16 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Constat** : une cellule de `sneakers` fait 0,72 mm. Avec la vraie matière de chaque cellule, le F-score des frontières plafonne à 0,86 à 0,5 mm (E132). La tête fine décrit un pixel sur deux, soit 0,48 mm.
 - **Principe** (`labo.reel.pixels`) : les groupes ne changent pas. À moins de 2 mm d'une frontière, chaque pixel choisit entre les groupes voisins, avec la cote de la tête fine à ce pixel et celle des autres avis dans sa cellule, puis un champ moyen colle la limite aux contours de la photo sous quatre éclairages.
 - **Critère, écrit le 2026-12-29 à 13:25 UTC avant toute lecture** : F-score à 0,5 mm, moyenne des objets, plus haut d'au moins 0,05 que la même carte par cellules, sans perdre à 1 mm, ni plus de 0,003 d'ARI en moyenne.
+- **Lecture, 2026-12-29 à 17:50 UTC : critère manqué** (tête P1, pièces d'E147 réunies par la règle au niveau -0,8, contact 0,5, seize objets à plusieurs matières). F-score moyen des frontières :
+
+  | | 0,5 mm | 1 mm | 2 mm | 4 mm | `sneakers` (réglage), 0,5 mm |
+  |---|---|---|---|---|---|
+  | pièces réunies, sans reprise | 0,692 | 0,761 | 0,843 | 0,888 | 0,510 |
+  | bords repris par cellule (E132) | **0,761** | **0,801** | 0,849 | 0,887 | 0,549 |
+  | bords repris au pixel | 0,755 | 0,795 | 0,851 | 0,891 | 0,562 |
+
+- **Descendre au pixel n'apporte rien de plus** : -0,006 à 0,5 mm, pour +0,05 demandés. Il aide un peu `sneakers`, `Moulage` et `moka_pot`, et abîme `d08_tambour` et `d09_radio`. La reprise par cellule d'E132, elle, garde tout son intérêt après les pièces (+0,07). Ce qui manque aux contours de `sneakers` vient des groupes mal réunis, pas de la finesse : ses bords de pièce sont à moins d'un millimètre de 98 % des vraies frontières (E147).
+- L'option reste dans le code, éteinte.
 
 ### E149. Un juge qui voit toutes les pièces avant de réunir
 
