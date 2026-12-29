@@ -207,11 +207,16 @@ def lisser(x, aretes, tours):
 # ------------------------------------------------------------------------------------------------ préparer un objet
 
 
-def preparer_un(objet, tetes, reseaux, photos, dev, par_atome=NOEUDS_PAR_ATOME):
-    """Un objet réel : ses vues lues, puis ses atomes."""
+def cas_de(objet, lectures=None):
+    """Les vues d'un objet, d'après les lectures de t13. `lectures` : `<dossier>/<réseau>` d'un objet neuf, au lieu des lectures de développement."""
     from labo.reel.empiler import lecture_de
 
-    cas = sorted(f.stem for f in (lecture_de(objet, "t13") / "lectures").glob(f"{objet}_*_v8.pt"))
+    return sorted(f.stem for f in ((lectures / "t13" if lectures else lecture_de(objet, "t13")) / "lectures").glob(f"{objet}_*_v8.pt"))
+
+
+def preparer_un(objet, tetes, reseaux, photos, dev, par_atome=NOEUDS_PAR_ATOME, lectures=None):
+    """Un objet réel : ses vues lues, puis ses atomes."""
+    cas = cas_de(objet, lectures)
     return assembler(objet, cas, [lire_vue(c, tetes, reseaux, photos, dev) for c in cas], tetes, reseaux, dev, par_atome)
 
 
@@ -523,18 +528,17 @@ def masques_de_photo(modele, prepare, im, forme, points=32, lot=128, iou=0.75, s
     return M[garde].cpu().numpy(), N[garde].cpu().numpy()
 
 
-def masques_des_photos(objets, sortie, photos, images=("base",), nom_modele="facebook/sam2.1-hiera-large", dev="cuda", points=32):
+def masques_des_photos(objets, sortie, photos, images=("base",), nom_modele="facebook/sam2.1-hiera-large", dev="cuda", points=32, lectures=None):
     """Masques automatiques de SAM 2.1 (Apache 2.0, poids publics) sur chaque photo, ramenés aux cellules : `<sortie>/<cas>_<image>.npz`, `m` [masques, cellules] en bits. Aucune étiquette."""
     from PIL import Image
     from transformers import Sam2Model, Sam2Processor
 
-    from labo.reel.empiler import lecture_de
     from labo.reel.frontieres import raster_de
 
     modele, prepare = Sam2Model.from_pretrained(nom_modele, dtype=torch.float16).to(dev).eval(), Sam2Processor.from_pretrained(nom_modele)
     sortie.mkdir(parents=True, exist_ok=True)
     for objet in objets:
-        for cas in sorted(f.stem for f in (lecture_de(objet, "t13") / "lectures").glob(f"{objet}_*_v8.pt")):
+        for cas in cas_de(objet, lectures):
             faire = [n for n in images if not (sortie / f"{cas}_{n}.npz").exists()]
             place = raster_de(cas)["place"] if faire else None
             for nom in faire:
@@ -684,6 +688,7 @@ def principal():
         if n in ("masques", "preparer"):
             x.add_argument("--photos", type=Path, required=True)
             x.add_argument("--images", type=liste, default=["base"])
+            x.add_argument("--lectures", type=Path, help="`<dossier>/<réseau>` d'un objet neuf, au lieu des lectures de développement")
         if n in ("preparer", "noter"):
             x.add_argument("--tetes", type=dossiers, nargs="+", required=True)
         x.add_argument("--objets", type=liste, default=list(TOUS))
@@ -703,7 +708,7 @@ def principal():
     if a.memoire:
         torch.cuda.set_per_process_memory_fraction(a.memoire * 1e9 / torch.cuda.mem_get_info()[1])
     a.tetes = dict(getattr(a, "tetes", []))
-    {"masques": lambda: masques_des_photos(a.objets, a.dossier, a.photos, a.images, dev=a.dev), "preparer": lambda: tout_preparer(a), "apprendre": lambda: tout_apprendre(a),
+    {"masques": lambda: masques_des_photos(a.objets, a.dossier, a.photos, a.images, dev=a.dev, lectures=a.lectures), "preparer": lambda: tout_preparer(a), "apprendre": lambda: tout_apprendre(a),
      "decouper": lambda: tout_decouper(a), "noter": lambda: tout_noter(a)}[a.faire]()
 
 
@@ -712,7 +717,7 @@ def tout_preparer(a):
     for o in a.objets:
         if (a.dossier / f"{o}.pt").exists():
             continue
-        d = preparer_un(o, a.tetes, dict(a.reseaux), a.photos, a.dev)
+        d = preparer_un(o, a.tetes, dict(a.reseaux), a.photos, a.dev, lectures=a.lectures)
         if a.masques:
             d["masques"] = desaccord_des_masques(d, a.masques, a.images, a.dev)
         if not a.sans_verite:

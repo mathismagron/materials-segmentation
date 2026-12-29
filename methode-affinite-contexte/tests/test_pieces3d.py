@@ -88,3 +88,11 @@ def test_un_eclat_isole_se_raccroche():
     a = torch.stack([torch.arange(1999), torch.arange(1, 2000)])
     b = p3.raccrocher(P, a)
     assert b.shape[1] == 2000 and b[:, -1].tolist() == [5, 2000]
+
+
+def test_les_vues_d_un_objet_neuf_viennent_de_ses_lectures(tmp_path):
+    d = tmp_path / "t13" / "lectures"
+    d.mkdir(parents=True)
+    for n in ("obj_01_egg_d8_p03_v8", "obj_01_egg_d8_p00_v8", "obj_010_d8_p00_v8"):
+        (d / f"{n}.pt").touch()
+    assert p3.cas_de("obj_01_egg", tmp_path) == ["obj_01_egg_d8_p00_v8", "obj_01_egg_d8_p03_v8"]
