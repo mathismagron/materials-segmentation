@@ -4,7 +4,7 @@ import numpy as np
 import torch
 from PIL import Image
 
-from labo.tete_fine import PAS, Fine, Octets, pertes, transformer
+from labo.tete_fine import PAS, Fine, Octets, pertes, poser_decor, transformer
 
 
 def _exemple(tmp_path):
@@ -26,7 +26,7 @@ def test_transformer_garde_les_matieres_en_place(tmp_path):
     vues = list(_exemple(tmp_path))
     assert {len(v) for v in vues} <= {1, 2}
     for ex in (ex for v in vues for ex in v):
-        toile, base, e, q, classes = transformer(ex, 256, "cpu", 1.0)
+        toile, base, e, q, classes = transformer(ex, 256, "cpu", 1.0, 0.5)
         assert toile.shape[1:] == (3, 256, 256) and e.shape == (256 // PAS, 256 // PAS) and len(toile) == len(base)
         assert set(e.unique().tolist()) <= {0, 1, 2} and (e > 0).any()
         assert ((e > 0) == (q > 0)).all() and classes.tolist() == [0, 1001, 1002]
@@ -50,3 +50,16 @@ def test_la_tete_apprend_un_bord(tmp_path):
         opt.zero_grad(), (a + b).backward(), opt.step()
         L.append(float(b))
     assert L[-1] < 0.6 * L[0]
+
+
+def test_un_decor_garde_les_reflets():
+    """Sous une lampe, un reflet dépasse la base : il reste aussi fort et devient blanc, la surface change de couleur."""
+    base = torch.full((3, 40, 40), 0.4)
+    lin = torch.stack([base * 0.5, base * 0.5])
+    lin[1, :, 10:20, 10:20] += 0.5
+    r = poser_decor(lin, base, np.random.default_rng(3), torch.Generator().manual_seed(3), "cpu")
+    change = (r[0] - lin[0]).abs().amax(0) > 1e-3
+    assert change.any() and not change.all()
+    pic = change[10:20, 10:20]
+    if pic.any():
+        assert (r[1, :, 10:20, 10:20] - r[0, :, 10:20, 10:20])[:, pic].min() > 0.2

@@ -611,9 +611,11 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
         assert base in ("v3", "v4") and plus in ("mesurees", *B.FORCEES), loi
     forcee = plus in ("tissus", "tissus_simules", "souples")
     riche = base == "v4"  # comme la loi v3, avec des chaussures plus riches
-    assert base in ("v1", "v2", "v3", "v4", "sombre") and set(sans) <= {"etats", "metaux", "lueur", "proches"}, loi
+    assert base in ("v1", "v2", "v3", "v4", "sombre") and set(sans) <= {"etats", "metaux", "lueur", "proches", "chaussures"}, loi
     familles = {"v2": FAMILLES_V2, "v3": FAMILLES_V3, "v4": FAMILLES_V4}.get(base, FAMILLES)
     base = "v3" if riche else base
+    if "chaussures" in sans:  # « v4-chaussures » : les autres objets seuls, avec leurs décors francs
+        familles = {k: x for k, x in familles.items() if not k.startswith("chaussure")}
     if riche and not res.vraies:
         familles = {k: x for k, x in familles.items() if k != "chaussure_vraie"}
     proches = base == "v3" and "proches" not in sans

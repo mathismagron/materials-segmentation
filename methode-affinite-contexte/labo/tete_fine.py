@@ -96,6 +96,7 @@ class Octets(torch.utils.data.Dataset):
         return vues
 
     def lire(self, source, x, rng):
+        """Un exemple d'une pose. L'image de base suit toujours une scène simulée, en dernier, même quand la tête ne la lit pas : elle sert à poser un décor sans toucher aux reflets."""
         from scipy import ndimage
 
         if source == "simulee":
@@ -105,7 +106,7 @@ class Octets(torch.utils.data.Dataset):
                 pris = list(rng.choice(dispo[1:], min(k, len(dispo) - 1), replace=False))
                 if len(pris) == self.images or rng.random() < 0.6:
                     pris = [dispo[0], *pris][: self.images]
-                octets, m = [torch.from_numpy(z[p].copy()) for p in pris], z["m"].astype(np.int32)
+                octets, m = [torch.from_numpy(z[p].copy()) for p in (*pris, dispo[0])], z["m"].astype(np.int32)
             classes, base = [0, *(1000 + j for j in range(1, int(m.max()) + 1))], [p == dispo[0] for p in pris]
         else:
             d = Path(x["dossier"])
@@ -129,8 +130,23 @@ def zones(h, w, rng, g, dev):
     return F.interpolate(x, (h, w), mode="bicubic", align_corners=True)[0].argmax(0)
 
 
+def poser_decor(lin, base, rng, g, dev, garde=None):
+    """Un décor franc : une à trois couleurs neuves, posées sur des zones sans lien avec les matières. L'ombrage et la trame suivent la nouvelle couleur, les reflets gardent leur force et leur blanc (E120, `tete_lampes.teinter`).
+
+    Seul le bord du décor est franc : les pièces ne changent pas de couleur une par une, donc une teinte propre à une matière reste un indice."""
+    h, w = lin.shape[-2:]
+    z, n = zones(h, w, rng, g, dev), int(rng.integers(1, 4))
+    lum = lambda x: (x * x.new_tensor([0.25, 0.6, 0.15]).view(3, 1, 1)).sum(-3, keepdim=True)
+    cibles = torch.exp(-1.2 + 0.9 * torch.randn(8, 1, device=dev, generator=g)).clamp(0.03, 0.9) * torch.exp(0.5 * torch.randn(8, 3, device=dev, generator=g)).clamp(0.2, 3)
+    ici = z < n if garde is None else (z < n) & garde
+    b = lum(base)[0]
+    gain = cibles[z].permute(2, 0, 1) / b[ici].mean().clamp_min(0.02) if ici.any() else 1.0
+    reflet = (lum(lin) - 1.03 * b).clamp_min(0)
+    return torch.where(ici, torch.minimum(lum(lin), 1.03 * b) * gain + reflet, lin)
+
+
 @torch.no_grad()
-def transformer(ex, cote, dev, couleur):
+def transformer(ex, cote, dev, couleur, decor=0.0):
     """Un exemple sur la carte : toiles [K, 3, C, C] uint8, matière et pièce [C / 2, C / 2]. Une fois sur deux l'objet entier, sinon une fenêtre à peu près à sa finesse d'origine."""
     from torchvision.io import ImageReadMode, decode_jpeg
 
@@ -155,7 +171,12 @@ def transformer(ex, cote, dev, couleur):
         x, m, p = x.flip(-1), m.flip(-1), p.flip(-1)
     fond = ((x - round(255 * GRIS)).abs().amax((0, 1)) < 4) & (F.interpolate(m[None, None].float(), (h2, w2), mode="nearest-exact")[0, 0] == 0) if objet else None
     lin = LINEAIRE.to(dev)[x.round().clamp(0, 255).long()]
-    if rng.random() < couleur:
+    reference = lin[-1] if source == "simulee" else None
+    lin = lin[:-1] if source == "simulee" else lin
+    if reference is not None and rng.random() < decor:
+        grand = F.interpolate(m[None, None].float(), (h2, w2), mode="nearest-exact")[0, 0]
+        lin = poser_decor(lin, reference, rng, g, dev, ~torch.isin(grand, torch.tensor([0, *metaux], device=dev, dtype=grand.dtype)))
+    elif rng.random() < couleur:
         z = zones(h2, w2, rng, g, dev)
         gains = torch.exp(0.35 * torch.randn(8, 1, device=dev, generator=g) + 0.3 * torch.randn(8, 3, device=dev, generator=g)).clamp(0.3, 3)[z].permute(2, 0, 1)
         if metaux:  # la teinte d'un métal fait partie de la matière, sa clarté non
@@ -311,7 +332,7 @@ def apprendre(a):
     chauffe, cumul, journal, t0 = max(1, min(300, a.pas // 10)), {}, [], time.time()
     a.sortie.parent.mkdir(parents=True, exist_ok=True)
     for etape, lot in enumerate(charger, debut_ + 1):
-        lot = [(vues[0][0], [transformer(ex, cote, a.dev, a.couleur[ex[0]]) for ex in vues]) for vues in lot]
+        lot = [(vues[0][0], [transformer(ex, cote, a.dev, a.couleur[ex[0]], a.decor) for ex in vues]) for vues in lot]
         cartes = descripteurs(modele, torch.cat([v[0] for _, vues in lot for v in vues]), a.dev)
         if tete is None:
             tete = Fine([c.shape[1] for c in cartes]).to(a.dev)
@@ -458,6 +479,7 @@ def principal(argv=None):
     b.add_argument("--couleur", type=lambda x: dict(zip(("simulee", "dumas", "dms"), map(float, x.split(",")))), default={"simulee": 0.5, "dumas": 0.5, "dms": 0.5}, help="part des exemples où des zones changent de couleur")
     b.add_argument("--parts", help="part de chaque lot dans les scènes simulées : `vR1:4,rc1:1`")
     b.add_argument("--sans_reserve", type=lambda f: set(json.loads(Path(f).read_text())), help="liste de fichiers à ne pas lire")
+    b.add_argument("--decor", type=float, default=0.0, help="part des scènes simulées qui reçoivent un décor franc, reflets gardés")
     b.add_argument("--paires", type=float, default=0.5, help="part des scènes simulées lues sous deux poses à la fois")
     b.add_argument("--modele", default="dinov3")
     b.add_argument("--depart", type=Path)

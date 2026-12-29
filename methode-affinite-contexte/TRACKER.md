@@ -3797,6 +3797,19 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Relecture du code par un Opus neuf, 13:33 UTC, suivie sur ces points** : une pose pouvait montrer des matières que l'autre cache (plantage certain), les étiquettes valaient pour des blocs de 2 pixels (maintenant au pixel, `mesurer`), les bords dessinés de DMS sont trop larges (perte locale coupée), une part fixe par lot de scènes, trois modèles de chaussures sur dix gardés pour le réseau, un même caoutchouc lisse ou à motif reste une matière.
 - **P0 arrêté au pas 1 400 et lu, 13:59 UTC : deux critères sur deux manqués à ce stade.** Seule, la tête fine partie de rien fait 0,536 de perte hors objet, contre 0,316 pour `q~`. Dans la somme, son poids tombe à zéro. Sur `sneakers` elle vaut les autres (0,335 contre 0,317), et ses fausses couleurs sont très parlantes (coque, mousse, lacets et daim distincts au pixel). Mais elle prend les décors pour des matières : `d02_theiere` 1,19, `d10_manette` 1,27, contre 0,43 et 0,45. **Une image flatteuse n'est pas une note.**
 - **Correction, 14:02 UTC** : la tête fine part désormais de la meilleure tête d'avant (`--socle`, L9), qu'elle retrouve exactement au départ, et n'apprend qu'une correction par pixel. Une recoloration une fois sur deux, au lieu d'une sur quatre, comme pour les têtes qui marchent. Même critère, avec une référence à battre de plus : t13, M1 et L9 font 0,2108.
+- **Lecture de P1, 2026-12-29 à 16:35 UTC** (départ de L9, 5 000 pas, 2 h 05, 60 % de chaussures dans les scènes). Perte hors objet et aire, puis perte et aire sur `sneakers` (réglage) :
+
+  | | perte hors objet | aire | `sneakers`, perte | `sneakers`, aire | `d02_theiere`, perte |
+  |---|---|---|---|---|---|
+  | `q~`, cinq têtes | 0,316 | 0,943 | 0,317 | 0,961 | 0,43 |
+  | L9, seule | 0,330 | 0,934 | 0,408 | 0,933 | 0,38 |
+  | **P1, seule** | 0,341 | **0,944** | **0,271** | **0,972** | 0,74 |
+  | t13, M1 et L9 | **0,2108** | 0,9767 | 0,330 | 0,958 | 0,41 |
+  | t13, M1, `q~` et P1 | 0,2126 | **0,9796** | 0,287 | 0,968 | 0,50 |
+
+- **Premier critère manqué** : 0,8 % de mieux que sans P1 (0,2144), pour 3 % demandés. **P1 est pourtant la meilleure tête jamais lue sur `sneakers`**, et celle qui classe le mieux les couples sur l'ensemble. Elle paie tout sur un défaut : le décor bleu de la théière, qu'elle prend pour une matière, bien plus que L9 dont elle vient. Elle a appris que, sur une chaussure, une autre couleur annonce souvent une autre matière.
+- **Suite** : (1) la règle d'E151, faite pour les décors, jugée avec P1. (2) Une seconde tête, P1b, au départ de L1, avec des décors francs dans les scènes (lot vD1, loi `v4-chaussures`) et à l'apprentissage (`--decor`) : une couleur neuve sur une zone sans lien avec les pièces, reflets gardés.
+- **Critère de P1b, écrit à 16:45 UTC avant l'entraînement** : perte de `d02_theiere` de 0,50 au plus, perte de `sneakers` de 0,29 au plus, et perte hors objet avec t13, M1, `q~` et P1 de 0,2080 au plus.
 
 ### E147. Des pièces pures avant toute décision
 
