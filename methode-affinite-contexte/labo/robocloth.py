@@ -555,14 +555,19 @@ def ombrage(n, l):
     return np.clip(1 + 0.8 * ((n @ l.astype(np.float32)) / l[2] - 1), 0.35, 1.5)
 
 
-def couleurs(rng, albedos):
-    """Couleur linéaire donnée à chaque tissu du montage [K, 3], et le genre tiré : blanc commun, d'origine, ou partagées."""
+BLANCS, ORIGINE = 0.6, 0.2
+
+
+def couleurs(rng, albedos, blancs=BLANCS, origine=ORIGINE):
+    """Couleur linéaire donnée à chaque tissu du montage [K, 3], et le genre tiré : blanc commun, d'origine, ou partagées.
+
+    `blancs`, `origine` : part de chaque genre (E139). À 60 % de blancs, presque aucune couleur ne sépare deux tissus : la seule qui change est un décor, et la tête en apprend le contraire du réel."""
     k = len(albedos)
     u = rng.random()
-    if u < 0.6:
+    if u < blancs:
         blanc = rng.uniform(0.5, 0.75) * np.array([1.0, rng.uniform(0.95, 1.0), rng.uniform(0.86, 0.97)])
         return np.tile(blanc, (k, 1)), "blanc"
-    if u < 0.8:
+    if u < blancs + origine:
         a = np.clip(albedos, 0, None)
         return np.clip(a * min(3.0, 0.8 / max(float(a.mean(1).max()), 1e-3)), 0.015, 0.95), "origine"
     palette = rng.uniform(0.04, 0.75, (max(1, k // 2), 1)) * rng.uniform(0.35, 1.0, (max(1, k // 2), 3))
@@ -582,7 +587,7 @@ def recolorer(x, expo, moyenne, couleur):
     return canaux * couleur.astype(np.float32)
 
 
-def montage(rng, tissus, proche, n_lampes):
+def montage(rng, tissus, proche, n_lampes, genres=(BLANCS, ORIGINE)):
     """Un montage : {m, pas, lampes, i0..ik}. `tissus` : liste de fichiers `<id>.npz`."""
     pas = float(rng.uniform(0.2, 0.6))
     cote = int(rng.integers(500, 901))
@@ -595,7 +600,7 @@ def montage(rng, tissus, proche, n_lampes):
     rng.shuffle(matiere)
     Z = [np.load(tissus[i]) for i in choisis]
     albedos = np.array([z["albedo"] for z in Z])
-    teintes, _ = couleurs(rng, albedos)
+    teintes, _ = couleurs(rng, albedos, *genres)
     L = cibles(rng, n_lampes)
     im = np.zeros((n_lampes + 1, cote, cote, 3), np.float32)
     cache = {}
@@ -647,16 +652,16 @@ def _preparer_lot(tissus, proche):
 
 
 def _un_montage(tache):
-    num, graine, n_lampes, sortie = tache
+    num, graine, n_lampes, sortie, genres = tache
     chemin = sortie / "lampes" / f"{num:05d}_0.npz"
     if not chemin.exists():
-        paquet = montage(np.random.default_rng((graine, num)), *_LOT, n_lampes)
+        paquet = montage(np.random.default_rng((graine, num)), *_LOT, n_lampes, genres)
         tmp = chemin.with_suffix(".tmp.npz")
         np.savez(tmp, **paquet)
         tmp.replace(chemin)
 
 
-def monter(dossier, sortie, n=4000, lampes=6, graine=1, fils=12):
+def monter(dossier, sortie, n=4000, lampes=6, graine=1, fils=12, genres=(BLANCS, ORIGINE)):
     assert n <= 30_000, "numéros de 60000 à 89999"
     tissus = sorted(dossier.glob("[0-9]*.npz"), key=lambda f: int(f.name.split(".")[0]) if f.name.count(".") == 1 else -1)
     tissus = [str(f) for f in tissus if f.name.count(".") == 1]
@@ -668,7 +673,7 @@ def monter(dossier, sortie, n=4000, lampes=6, graine=1, fils=12):
     proche, D = proches(S)
     print(len(tissus), "tissus,", int(proche.sum()) // 2, "paires trop proches, distance médiane", round(float(np.median(D)), 2), flush=True)
     (sortie / "lampes").mkdir(parents=True, exist_ok=True)
-    taches = [(60_000 + i, graine, lampes, sortie) for i in range(n)]
+    taches = [(60_000 + i, graine, lampes, sortie, genres) for i in range(n)]
     neuf = multiprocessing.get_context("spawn")  # un processus recopié après les fils d'OpenCV peut se bloquer
     with ProcessPoolExecutor(fils, mp_context=neuf, initializer=_preparer_lot, initargs=(tissus, proche)) as ex:
         for i, _ in enumerate(ex.map(_un_montage, taches, chunksize=4), 1):
@@ -693,7 +698,9 @@ def principal(argv=None):
     m.add_argument("--lampes", type=int, default=6)
     m.add_argument("--graine", type=int, default=1)
     m.add_argument("--fils", type=int, default=12)
-    m.set_defaults(faire=lambda a: monter(a.dossier, a.sortie, a.n, a.lampes, a.graine, a.fils))
+    m.add_argument("--blancs", type=float, default=BLANCS, help="part des montages dont tous les tissus ont le même blanc")
+    m.add_argument("--origine", type=float, default=ORIGINE, help="part des montages aux vraies couleurs des tissus. Le reste : une petite palette partagée")
+    m.set_defaults(faire=lambda a: monter(a.dossier, a.sortie, a.n, a.lampes, a.graine, a.fils, (a.blancs, a.origine)))
     a = p.parse_args(argv)
     a.faire(a)
 

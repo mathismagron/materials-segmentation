@@ -3532,6 +3532,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Lecture de L9 sur OpenIllumination, 2026-12-29 à 05:02 UTC : critère manqué.** +1,8 entre feutre et pastilles, +1,5 entre fourrure et tissu ras. Les pièces semées et 30 % de vraies photos ne suffisent pas. Ce n'est pas non plus le nombre d'images lues : avec la seule image de base, L9 donne encore +1,2 et +0,9.
 - **L9 sur nos objets, 05:28 UTC** : c'est la **meilleure tête seule**, 0,330 contre 0,353 pour L1 et 0,347 pour L6. Avec t13 et M1, 0,2108 contre 0,2207 pour L1 (-4,5 %) et 0,2144 pour la moyenne de cinq têtes. `minotaur` 0,407 et `sneakers` 0,330, un peu moins bien que L1 (0,294 et 0,307). Plus de vraies photos aide donc l'ensemble. La seconde partie du critère (0,01 au plus sur `minotaur` et `sneakers`) est manquée : L9 seule ne remplace pas L1. Ajoutée à la moyenne, elle donne 0,2117.
 - **Essai suivant, L10** : la recette de g1 portée à plusieurs lampes. 37,5 % de photos DMS, 37,5 % de DuMaS, 25 % de scènes et de montages (sA1, rc1, rc2), sans surpoids des pièces séparées (`--entre_pieces 0`). Sept photos ordinaires sur dix sont lues sous plusieurs lumières inventées (`relumer`), pour que la tête ne reconnaisse pas d'où vient l'exemple. 6 000 pas. Même critère que L9, écrit avant l'entraînement, à 05:15 UTC.
+- **Lecture de L10, 2026-12-29 à 06:32 UTC : critère encore manqué.** +3,0 entre feutre et pastilles, +1,3 entre fourrure et tissu ras. La part de vraies photos n'explique donc pas l'écart avec g1. La suite est en E139.
 - **Second objet du même jeu, 01:39 UTC** : sur le hérisson, la chaîne réunit la fourrure du dos et le tissu ras du ventre. t13 réunit tout l'objet.
 - **Ce que dit chaque avis** (cote moyenne sur cinq vues, zones repérées par leur couleur dans l'image de base, à l'oeil) :
 
@@ -3573,6 +3574,14 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
 - **Ce qui reste d'erreur dans la chaîne, 2026-12-29 à 05:20 UTC** (part de la perte par couple de matières, dix-huit objets) : les têtes disent presque toujours « même matière » quand un métal ou un brillant touche autre chose. Patine et bronze +2,8, plastique satiné et caoutchouc +2,9, acier et caoutchouc +2,0, fer et laiton +2,0, aluminium et plastique noir +1,2. t13 et M1 les séparent (-1 à -4) et rattrapent la plupart. À l'inverse, t13 et M1 ne voient pas les tissus, le marbre ni la cire. Les deux sortes d'avis se complètent, et aucune ne suffit.
 - **Règle d'entrée de L10 dans la moyenne, écrite le 2026-12-29 à 05:21 UTC avant sa lecture** : L10 (puis L10b) entre dans la moyenne simple si elle tient le critère d'E136 sur OpenIllumination (cotes de -0,5 au plus) et si la perte hors objet de la chaîne ne monte pas de plus de 1 % (0,2144). Le jeu d'OpenIllumination n'a servi à aucun réglage de poids ni de niveau.
+
+### E139. Nos montages apprenaient que la couleur ne compte pas
+
+- **Indice** : f1 et g1 séparent fourrure, pastilles et tissus. d1 et L1 à L10 non. f1 et g1 sont les seules têtes apprises avec les scènes d'E107, où des tissus différents ont exactement la même couleur, et où une couleur qui change n'est jamais ajoutée par le simulateur à l'intérieur d'une matière.
+- **Mesure, 06:38 UTC** (100 lectures par lot) : dans les montages rc1, l'écart de couleur entre deux tissus différents vaut 0,03 (médiane, en logarithme), contre 0,18 dans sA1 et 0,94 dans les scènes générales mA1. Six montages sur dix ont partout le même blanc. Et une fois sur deux, l'apprentissage y recolore des zones sans changer de matière.
+- **Conséquence** : dans ces montages, une couleur qui change veut presque toujours dire « même matière ». La tête apprend l'inverse du réel. C'est la leçon d'E120, cachée cette fois dans la fabrication des données. Je l'avais voulu ainsi pour les blancs de `sneakers`.
+- **Essai, L11** : 4 000 montages neufs (`rc3`, pièces semées comprises) avec 25 % de blancs communs, 55 % aux vraies couleurs des tissus, 20 % de palettes partagées. Zones recolorées une fois sur sept au lieu d'une sur deux dans les scènes. Lots sA1, mA1, mB1 et rc3, sinon la recette de L9, avec des photos relues sous plusieurs lumières une fois sur deux. 7 000 pas.
+- **Critère, écrit le 2026-12-29 à 06:45 UTC avant l'entraînement** : celui d'E136 (cotes de -0,5 au plus sur les deux couples), et perte hors objet de la chaîne avec L11 seule pas plus haute que celle de L9 (0,2108). L11 entre dans la moyenne si elle tient les deux.
 
 ### E138. Une partition votée par plusieurs tirages
 
