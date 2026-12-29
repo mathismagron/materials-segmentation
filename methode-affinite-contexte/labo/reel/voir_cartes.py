@@ -78,7 +78,7 @@ def principal():
     haut = Image.new("RGB", (t.width, t.height + 38 + 18 * (1 + len(noms) // 8)), (30, 30, 30))
     haut.paste(t, (0, 20))
     des = ImageDraw.Draw(haut)
-    for i, n in enumerate(["photo, une lampe", "vérité", *(x.split("=", 1)[0] for x in a.cartes)]):
+    for i, n in enumerate(["photo, une lampe", "annotation", *(x.split("=", 1)[0] for x in a.cartes)]):
         des.text((i * a.largeur + 6, 4), n, fill=(255, 255, 255))
     for i, n in enumerate(noms[1:]):
         x, y = 8 + 210 * (i % 8), t.height + 26 + 18 * (i // 8)
