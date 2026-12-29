@@ -3762,6 +3762,13 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Critère, écrit avant lecture** : moyenne lissée d'E130 pas plus basse de plus de 0,002, F-score à 1 mm pas plus bas de plus de 0,005, et au moins un tiers de groupes en moins. La chaîne d'E141 et ses preuves ne changent pas : ce serait un nettoyage pour la suite.
 - **Lecture, 2026-12-29 à 11:09 UTC : critère manqué de peu.** Moyenne lissée 0,901 contre 0,900, F-score à 1 mm 0,804 contre 0,803 : rien n'est perdu. Mais 80 groupes au lieu de 104 sur dix-neuf objets, soit 23 % de moins pour un tiers demandé. Les miettes étaient surtout sur `sneakers`, qui passe de 32 à 15 groupes, et sur `plate`, de 3 à 1. Ailleurs, il n'y avait presque rien à ranger. L'option reste disponible, éteinte par défaut. Elle est utile pour montrer ou exporter une carte.
 
+### E144. Le relief de face de Mathis, avec un témoin qui juge aussi N115
+
+- **Questions** : (1) le relief fin lu dans la photo la plus de face (E101, travail de Mathis, porte ouverte le 2026-12-28) améliore-t-il un réseau, une fois appris ? (2) Le gain de N115 vient-il de l'avis visuel qu'il lit, ou seulement de ses nouvelles scènes ? N115 n'a jamais eu de témoin.
+- **Trois bras**, tous au départ de M1, mêmes lots (sB1 et mB1), 6 000 pas, même recette, graine 1 : `N115` (avis visuel, déjà fait), `F101` (relief de face, `--faces` de `labo.face`), `T101` (rien de plus).
+- **Limite** : ces scènes n'ont que deux vues lues, donc le relief n'a qu'une autre photo où chercher.
+- **Critère, écrit le 2026-12-29 à 12:26 UTC avant tout entraînement**, perte hors objet du réseau avec t13 (`labo.reel.moyenner`) : le relief de face est gardé s'il fait au moins 3 % de mieux que `T101`. Même seuil pour dire que l'avis visuel sert à N115 (0,2471 avec t13).
+
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
 - **Modèle de sélection de matière de DuMaS** (poids publics, recherche seulement, `labo.dumas_selection`, recalcul conforme au code des auteurs à 1e-7 près en moyenne) : cliquer sur la tige ou sur un lacet prend presque tout le blanc de la chaussure, tissus et plastiques ensemble. Il lit une image sans reflet, comme nos têtes. Gardé comme avis d'appoint, à essayer sous une lampe si le temps le permet.
