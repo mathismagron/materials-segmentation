@@ -3536,6 +3536,21 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Cartes de la chaîne à quatre avis** (t13, M1, `L1~`, `g~`, bords et reflets, 02:08 UTC) : meilleure moyenne lissée 0,886, contre 0,885 sans g. Égalité sur nos objets, comme attendu : le gain se cherche ailleurs.
 - **Vu sur OpenIllumination, 02:20 UTC** (`figures/nuit4_openillumination.jpg`, photos CC BY 4.0) : avec g, le champignon a exactement ses **trois matières**, feutre, pastilles et pied, sur un dispositif jamais vu (P8). Le hérisson garde sa fourrure et son tissu ras réunis, seuls les oreilles, le museau et l'oeil se détachent.
 
+### E137. Réunir des têtes apprises sur des données différentes
+
+- **Raison** : L1 (tissus, montages), L6 (les mêmes et des scènes générales) et g (vraies photos étiquetées, une seule image) ont chacune leurs trous : le bec de `moka_pot` pour L1, `minotaur` et la fourrure pour L6. Sur le bec, pris pour du plastique, g donne +2,5 avec le corps, L6 +1,3, L1 +1,0 et t13 -0,8.
+- **Perte hors objet, 2026-12-29 à 02:30 UTC**, avec t13 et M1 : L1 0,2207, L1 et L6 0,2171, L1, L6 et g 0,2173 (L1 et L6 à parts égales), moyenne simple des trois 0,2165. Les écarts sont trop petits pour choisir.
+- **Cartes complètes** (bords et reflets, 02:58 UTC), t13, M1, moyenne de L1 et L6, g :
+
+  | Niveau | `moka_pot` | `minotaur` | `buddha` | `Shoe` | `Moulage` | `sneakers`, réglage | `plate` | règle |
+  |---|---|---|---|---|---|---|---|---|
+  | -0,5 | 0,95 | 0,97 | 0,98 | 0,80 | 0,97 | 0,53 | 1,00 | **0,886** |
+  | -0,25 | 0,95 | 0,97 | 0,98 | 0,80 | 0,97 | 0,53 | 1,00 | **0,886** |
+  | 0 | 0,95 | 0,88 | 0,98 | 0,78 | 0,62 | 0,53 | 1,00 | 0,882 |
+
+  Même moyenne que L1 seule (0,885), mais **toutes les contraintes de la mission sont tenues à la fois** : `moka_pot` ne perd plus que 0,02 sur la chaîne d'hier (0,97), contre 0,04 avec L1 seule. Et la note ne change presque pas de -0,5 à 0.
+- **Suite** : ajouter la seconde graine de L1 et la tête L9 à cette moyenne quand elles seront prêtes.
+
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
 - **Modèle de sélection de matière de DuMaS** (poids publics, recherche seulement, `labo.dumas_selection`, recalcul conforme au code des auteurs à 1e-7 près en moyenne) : cliquer sur la tige ou sur un lacet prend presque tout le blanc de la chaussure, tissus et plastiques ensemble. Il lit une image sans reflet, comme nos têtes. Gardé comme avis d'appoint, à essayer sous une lampe si le temps le permet.
