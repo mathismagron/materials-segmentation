@@ -3503,6 +3503,12 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Lecture, 00:30 UTC : critère atteint** (après les bords d'E132, niveau -0,25). `plate` passe de 0,702 à **1,000**, `d04_sac` de 0,721 à 0,877, aucun autre objet ne change. Moyenne d'E130 : 0,880 à **0,890**.
 - **À tous les niveaux, 00:38 UTC** (t13, M1, `L1~`, bords, reflets) : meilleure moyenne lissée **0,885** (niveau -0,5), 0,890 au niveau -0,25, contre 0,844 pour E109. Le meilleur niveau par objet ne donnerait plus que 0,896 : le choix du niveau, qui coûtait 0,09 au début (E121), ne coûte presque plus rien.
 
+### E135. Des mesures physiques prises sur la région entière
+
+- **Question** : E134 réunit des groupes brillants par leur reflet. Plus largement, le profil du reflet, la trame et la teinte, mesurés sur toute une région fine et sur toutes les vues, aident-ils à décider si deux régions sont la même matière ?
+- **Méthode** (`labo.reel.couples`) : couples de régions fines de la chaîne t13, M1 et `L1~`, régression logistique apprise sur les autres objets, chaque objet laissé de côté à son tour.
+- **Critère, écrit le 2026-12-29 à 00:52 UTC avant lecture** : perte hors objet plus basse d'au moins 5 % que celle de la cote de la chaîne seule, réglée de la même façon. Sinon l'idée s'arrête là, sans faire de cartes.
+
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
 - **Modèle de sélection de matière de DuMaS** (poids publics, recherche seulement, `labo.dumas_selection`, recalcul conforme au code des auteurs à 1e-7 près en moyenne) : cliquer sur la tige ou sur un lacet prend presque tout le blanc de la chaussure, tissus et plastiques ensemble. Il lit une image sans reflet, comme nos têtes. Gardé comme avis d'appoint, à essayer sous une lampe si le temps le permet.
