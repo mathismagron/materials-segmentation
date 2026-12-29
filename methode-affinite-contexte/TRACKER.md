@@ -3549,6 +3549,16 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
 - **Troisième objet, 04:40 UTC** (`figures/nuit4_openillumination2.jpg`) : sur la citrouille tressée, la chaîne `q~` trouve deux matières, la paille et la queue en bois. La paille reste une seule matière malgré ses trois tressages différents, comme le veut la règle. Le hérisson reste manqué.
 
+- **Sept autres objets, 06:50 UTC** (`figures/nuit4_openillumination3.jpg`, chaîne t13, M1 et `q~`, aucun réglage pour ce jeu, jugés à l'oeil) :
+  - ballon de basket : les rainures et le logo se détachent nettement du cuir. t13 n'en trouvait que des morceaux
+  - dauphin en velours côtelé : le ventre et l'oeil se détachent du dos. t13 réunit tout
+  - oeuf entouré de cordes de trois couleurs, boule de corde : une seule matière, comme il faut
+  - deux citrouilles : la queue se détache, et le tissu rayé reste entier
+  - cylindre peint : le dessous, d'un autre aspect, se détache
+  - restent de petits groupes parasites au bord du support, là où le maillage est inventé
+
+  Sur dix objets lus, un seul est nettement faux, le hérisson. **C'est la première tenue de la méthode sur un autre dispositif (P8)** : autres lampes, autres caméras, photos JPEG, maillages reconstruits sans scan.
+
 ### E137. Réunir des têtes apprises sur des données différentes
 
 - **Raison** : L1 (tissus, montages), L6 (les mêmes et des scènes générales) et g (vraies photos étiquetées, une seule image) ont chacune leurs trous : le bec de `moka_pot` pour L1, `minotaur` et la fourrure pour L6. Sur le bec, pris pour du plastique, g donne +2,5 avec le corps, L6 +1,3, L1 +1,0 et t13 -0,8.
