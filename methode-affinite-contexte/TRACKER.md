@@ -3495,6 +3495,8 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   Sur un vrai objet, un changement de couleur annonce le plus souvent un changement de matière, le décor reste l'exception. Apprendre à ignorer la couleur coûte plus que ce que le décor rapporte. **E120 et E127 ont donc la même conclusion : ne pas effacer la couleur.**
 - **Essai** (L6) : la recette de L1, sans recoloration forte ni lecture sans albédo, avec toutes les scènes générales, 8 000 pas.
 - **Critère, écrit le 2026-12-29 à 00:05 UTC avant tout entraînement**, avec descriptions moyennées : perte hors objet avec t13 et M1 plus basse d'au moins 3 % que celle de L1 (0,2207), `minotaur` et `sneakers` pas plus hauts de plus de 0,01. Seconde graine (L7) avant tout gain annoncé.
+- **Lecture de L6, 2026-12-29 à 02:10 UTC : critère non atteint.** Avec t13 et M1, 0,2201 contre 0,2207 pour L1. L6 seule fait 0,347 contre 0,353. Elle gagne sur métaux et plastiques, et perd `minotaur` (0,413 contre 0,294). Les deux ensemble font 0,2171. Sur le hérisson d'OpenIllumination, elle réunit la fourrure et le tissu ras (+1,8), pire que L1 (-0,5) et que g1 (-1,3).
+- **Conclusion** : avec 12 000 lectures simulées au lieu de 1 600, la note ne bouge plus. Le frein n'est plus le nombre de scènes simulées. Ce qui aide hors de nos objets, ce sont les vraies photos étiquetées (g1). L7 est annulée, sa place va à la seconde graine de L1 et à une tête nourrie de plus de vraies photos (E136).
 
 ### E134. Réunir deux groupes qui brillent pareil
 
@@ -3520,7 +3522,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Constat, 2026-12-29 à 01:27 UTC, sur un autre dispositif** (champignon d'OpenIllumination, sans étiquette, trois matières à l'oeil : feutre orange, pastilles en peluche blanche, pied en tissu blanc) : la chaîne sépare le chapeau et le pied, mais elle **réunit les pastilles au feutre**. t13 seul les voit, et les confond avec le pied.
 - **Cause** : l'avis visuel donne +2,4 à +2,8 entre feutre et pastilles. t13 et M1 donnent -0,8 à -2,2. La tête a appris qu'une tache de couleur sur un tissu est un décor, et elle n'a jamais vu de petites pièces d'une autre matière : dans les montages, la plus petite tache faisait un dixième de l'objet.
 - **Essai** : 4 000 montages de vrais tissus de plus (`rc2`), où des pastilles, carrés et tirets d'un autre tissu sont semés, au hasard ou en grille (`labo.tete_visuelle.semis`). Le même semis sert aussi de décor à la recoloration, une fois sur sept : la forme ne doit pas donner la réponse, seule la trame le doit. Vu en grand avant de lancer.
-- **Critère** : écrit avant l'entraînement, une fois L6 lue.
+- **Critère, écrit le 2026-12-29 à 02:13 UTC avant l'entraînement de L9** (montages semés, 45 % de scènes et de montages, 30 % de photos DMS, 25 % de DuMaS) : cote de -0,5 au plus entre feutre et pastilles et entre fourrure et tissu ras, et perte hors objet avec t13 et M1 pas plus haute que celle de L1 (0,2207), `minotaur` et `sneakers` pas plus hauts de plus de 0,01.
 - **Second objet du même jeu, 01:39 UTC** : sur le hérisson, la chaîne réunit la fourrure du dos et le tissu ras du ventre. t13 réunit tout l'objet.
 - **Ce que dit chaque avis** (cote moyenne sur cinq vues, zones repérées par leur couleur dans l'image de base, à l'oeil) :
 
@@ -3530,7 +3532,8 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   | pastilles et pied | +0,7 | -1,8 | +0,1 | +1,0 | -1,7 | -2,3 | -1,1 |
   | fourrure et tissu ras | +1,1 | 0,0 | -0,5 | +1,1 | -0,6 | -1,4 | +1,2 |
 
-  La tête g1 d'E107 (vraies photos étiquetées, une seule image de base) sépare les trois couples, là où L1 se trompe. Sur les objets annotés, ajouter les têtes g ne changeait presque rien (0,2201 contre 0,2207, E129). **Deux avis appris sur des données différentes protègent mieux hors de nos objets, même quand la note ne le montre pas.** Les cartes de la chaîne à quatre avis sont en cours.
+  La tête g1 d'E107 (vraies photos étiquetées, une seule image de base) sépare les trois couples, là où L1 se trompe. Sur les objets annotés, ajouter les têtes g ne changeait presque rien (0,2201 contre 0,2207, E129). **Deux avis appris sur des données différentes protègent mieux hors de nos objets, même quand la note ne le montre pas.** 
+- **Cartes de la chaîne à quatre avis** (t13, M1, `L1~`, `g~`, bords et reflets, 02:08 UTC) : meilleure moyenne lissée 0,886, contre 0,885 sans g. Égalité sur nos objets, comme attendu : le gain se cherche ailleurs.
 
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
