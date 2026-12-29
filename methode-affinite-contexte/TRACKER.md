@@ -3488,6 +3488,17 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Essai** (L6) : la recette de L1, sans recoloration forte ni lecture sans albédo, avec toutes les scènes générales, 8 000 pas.
 - **Critère, écrit le 2026-12-29 à 00:05 UTC avant tout entraînement**, avec descriptions moyennées : perte hors objet avec t13 et M1 plus basse d'au moins 3 % que celle de L1 (0,2207), `minotaur` et `sneakers` pas plus hauts de plus de 0,01. Seconde graine (L7) avant tout gain annoncé.
 
+### E134. Réunir deux groupes qui brillent pareil
+
+- **Constat** : avec la chaîne actuelle, trois objets sont encore coupés par leur décor ou leur couleur (`plate`, `d02_theiere`, le cuir de `d04_sac`). Point par point, le reflet se voit trop peu pour trancher. Un groupe entier a des milliers de cellules sur toutes les vues.
+- **Mesure, 2026-12-29 à 00:27 UTC** : profil de reflet de chaque groupe (force selon l'angle au miroir, couleur diffuse retirée, médiane des vues). Entre deux groupes nettement brillants (reflet d'au moins 1,5 près du miroir), écart quadratique moyen des profils :
+  - même matière : `d04_sac` 0,05 à 0,17, `plate` 0,11 à 0,25, `d10_manette` 0,18 à 0,20, `moka_pot` 0,28, `d02_theiere` 0,35 à 0,57 (ses groupes n'ont pas la même courbure), `Shoe` 0,51 et plus
+  - matières différentes : au moins 0,29 (plastique dépoli et laque de `d05_bouilloire`), 0,31, 0,35 et plus
+  - deux groupes mats ne se départagent pas ainsi (0,07 à 0,3 dans les deux cas) : la règle ne s'y applique jamais
+- **Règle** (`labo.reflets`) : deux groupes nettement brillants, dont les profils diffèrent de 0,25 au plus et la teinte du reflet de 0,25 au plus, sont la même matière. C'est la définition P1, appliquée à des groupes. Le seuil a été fixé en regardant ces objets : il faudra le juger ailleurs (preuve finale, OpenIllumination).
+- **Critère, écrit le 2026-12-29 à 00:28 UTC avant de lire les cartes** : `plate` détachée de 0,03 au plus, moyenne d'E130 plus haute d'au moins 0,005, et aucun objet ne perd plus de 0,005.
+- **Lecture, 00:30 UTC : critère atteint** (après les bords d'E132, niveau -0,25). `plate` passe de 0,702 à **1,000**, `d04_sac` de 0,721 à 0,877, aucun autre objet ne change. Moyenne d'E130 : 0,880 à **0,890**.
+
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
 - **Modèle de sélection de matière de DuMaS** (poids publics, recherche seulement, `labo.dumas_selection`, recalcul conforme au code des auteurs à 1e-7 près en moyenne) : cliquer sur la tige ou sur un lacet prend presque tout le blanc de la chaussure, tissus et plastiques ensemble. Il lit une image sans reflet, comme nos têtes. Gardé comme avis d'appoint, à essayer sous une lampe si le temps le permet.
