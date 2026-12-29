@@ -22,6 +22,7 @@ import torch
 import torch.nn.functional as F
 from PIL import Image
 from torch import nn
+from torch.utils.checkpoint import checkpoint
 
 from labo.tete_lampes import TeteLampes, choisir_images, descripteurs, ordre_de
 from labo.tete_visuelle import TISSU, VOISINES, charger_modele
@@ -81,7 +82,7 @@ class Relief(nn.Module):
         x, sorties = torch.cat([t / 0.2, t / force], 1).clamp(-6, 6), []
         for i, couche in enumerate(self.c):
             couche[1].k = k(2 ** ((i >= 2) + (i >= 4)))
-            x = couche(x)
+            x = checkpoint(couche, x, use_reentrant=False) if torch.is_grad_enabled() else couche(x)  # au pas d'un pixel, ces cartes rempliraient la mémoire
             sorties.append(x)
         w = k(4)
         haut = F.max_pool2d(x, w, 1, w // 2)
@@ -577,8 +578,11 @@ def decrire(a):
             masque, forme, cellules = z["masque"], z["forme"], z["cellules"].astype(np.int64)
         choix = a.lampes.split(",")
         D, r, mm = [] if a.denses else None, None, 0.0
-        if tete.relief:
-            d = torch.load(a.rasters / f.name.replace(".npz", ".pt"), weights_only=False)
+        g = a.rasters / f.name.replace(".npz", ".pt")
+        if tete.relief and not g.exists():
+            print("sans relief :", f.name, flush=True)
+        elif tete.relief:
+            d = torch.load(g, weights_only=False)
             assert np.array_equal(np.asarray(d["place"]["cellules"]), cellules), f"{f.name} : le relief et la photo n'ont pas le même cadre"
             r, mm = relief_plein(d), pas_mm(d["P"].float().numpy(), cellules, forme) / int(forme[2])
         z = sum(lire_cellules(modele, tete, *choisir_images(f, l), masque, forme, cellules, a.cote, a.dev, a.essais, D, r, mm) for l in choix) / len(choix)
