@@ -3327,7 +3327,9 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
 - **Fait** : `labo.reel.openillum` lit les 20 objets photographiés lampe par lampe (22 vues, 142 lampes). Deux défauts du jeu corrigés : le point principal des caméras manque (retrouvé à 1 pixel près), et la position des lampes est donnée dans un autre repère. Les lampes n'ont pas la même intensité (19 % d'écart type, mesuré sur la boule).
 - **Exclus de l'apprentissage** : trois statuettes, un chapeau, une tasse en peluche. Restent quatorze objets, surtout mats et d'une seule matière.
-- **Suite** : reconstruction par nos normales puis RNb-NeuS2, un objet d'abord, contrôlé sur les silhouettes.
+- **Reconstruits, 2026-12-29 à 00:00 UTC** : les quatorze objets, par nos normales photométriques puis RNb-NeuS2 (v2.0.3, deux heures de carte en tout). Silhouettes : IoU médiane de 0,95 à 0,99. Écart aux normales d'entrée : 5 à 14 degrés, sauf `obj_12_pine2` (31 degrés, très bruité, à ne pas utiliser). Le dessous, caché par le support, est inventé. Vu en grand sur quatre objets.
+  Publiés avec leurs contrôles, `openillumination-rnbneus2/maillages/` du dépôt de données (CC BY 4.0, attribution). Contrôle : `labo.reel.openillum controler`.
+- **Suite possible** : ces objets n'ont pas d'étiquette et sont presque tous d'une seule matière. Ils serviraient surtout de contrôle « ne pas découper à tort » sur un autre dispositif (P8).
 
 ### E120. Une recoloration forte pendant l'apprentissage de l'avis visuel
 
@@ -3459,7 +3461,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Mesure** (`labo.reel.frontieres mesurer`) : F-score des frontières de chaque vue, face à la vérité de chaque pixel, à 0,5, 1, 2 et 4 mm. L'ARI ne voit presque pas les frontières.
 - **Essai 1** (`reprendre`) : près d'une frontière (5 mm au plus), chaque cellule rechoisit sa matière d'après la moyenne et la variance des cellules sûres de chaque groupe, puis un champ moyen (à la manière de Krähenbühl et Koltun, 2011) colle la frontière aux contours de la photo. Aucune frontière ne naît, donc un décor n'en crée pas. Les réglages (portée, largeur, poids) sont fixés sans vérité.
 - **Essai 2** : la même chose avec des descriptions lues plus finement près des bords.
-- **Critère, écrit le 2026-12-28 à 23:52 UTC avant lecture** : F-score à 1 mm, moyenne des objets, plus haut d'au moins 0,05 face à la carte de départ, sans perdre plus de 0,005 d'ARI en moyenne ni 0,01 sur un objet.
+- **Critère, écrit le 2026-12-28 à 23:47 UTC avant lecture** : F-score à 1 mm, moyenne des objets, plus haut d'au moins 0,05 face à la carte de départ, sans perdre plus de 0,005 d'ARI en moyenne ni 0,01 sur un objet.
 
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
