@@ -399,7 +399,7 @@ def substituer(graine, plus, mats, mat, table, controle, pas, piece=None):
             ks = [k for k, x in enumerate(mats) if x and x["sur"] == famille and not x["metal"] and not x.get("verre")]
             if famille == "tissu":  # seuls les tissus simulés et mesurés cohabitent : un tirage par substance
                 ks = [k for k in ks if alea.random() < part]
-            elif alea.random() >= part:  # ailleurs, un tirage pour toute la famille
+            elif alea.random() < 1 - part:  # ailleurs, un tirage pour toute la famille
                 continue
             if not ks or famille not in dispo:
                 continue

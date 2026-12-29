@@ -36,8 +36,8 @@ TRAME, SCALAIRES = slice(28, 34), slice(103, 109)  # résidu, confiance, clarté
 MESURES = {"profil": 13, "surete": 13, "teinte": 4, "trame": 6, "plus": 10, "scalaires": 6, "couleur": 4}
 ESSAIS = 2          # lectures de chaque réseau par vue : sur les vrais objets, deux valent six (E149)
 PIECES_MAX = 150
-CHAINE = {"t13": 0.226, "M1": 0.552, "tetes": 0.565}
-ZERO = 0.324
+POIDS = {"t13": 0.226, "M1": 0.552, "tetes": 0.565, "zero": 0.324}  # poids de la chaîne d'E140 : M1 porte aussi celui de N115, `tetes` se partage entre les têtes qui n'ont pas le leur
+BASE = ("L1", "L9")  # têtes qui servent au découpage des scènes, et aux indices de frontière
 
 
 # ------------------------------------------------------------------------------------------------ mesures d'une vue
@@ -227,7 +227,11 @@ def lire_yeux(a):
         (a.sortie / k / a.lot.name).mkdir(parents=True, exist_ok=True)
         assert not len(tetes[k].contexte), f"{k} : une tête à contexte se lit par `labo.yeux`"
     manque = lambda f: [k for k in tetes if not (a.sortie / k / a.lot.name / f"{f.stem}.npz").exists()]
-    fichiers = [f for f in sorted((a.lot / "rasters").glob("*_*.pt")) if manque(f) and (a.lot / "lampes" / f"{f.stem}.npz").exists() and time.time() - f.stat().st_mtime > 60]
+    tous = sorted((a.lot / "rasters").glob("*_*.pt"))
+    if a.max:
+        voulues = set(sorted({f.stem.rsplit("_", 1)[0] for f in tous})[: a.max])
+        tous = [f for f in tous if f.stem.rsplit("_", 1)[0] in voulues]
+    fichiers = [f for f in tous if manque(f) and (a.lot / "lampes" / f"{f.stem}.npz").exists() and time.time() - f.stat().st_mtime > 60]
 
     def lire(f):
         d = lire_lecture(f)
@@ -244,6 +248,70 @@ def lire_yeux(a):
                         np.savez(g, tete=r[k].half().cpu().numpy(), biais=np.float32(tetes[k].biais.item()))
                     tmp.replace(tmp.with_suffix(".npz"))
     print(f"{len(fichiers)} lectures, {len(tetes)} têtes, {time.time() - t0:.0f} s", flush=True)
+
+
+def lire_fine(a):
+    """L'avis d'une tête fine (`labo.tete_fine`) sur quelques vues de chaque scène, réparties sur ses poses : elle coûte dix fois une tête ordinaire. Même format que `lire_yeux`."""
+    from labo.sim2.stockage import lire_lecture
+    from labo.tete_fine import charger_etat, lire_cellules
+    from labo.yeux import toile_de
+
+    torch.cuda.set_per_process_memory_fraction(a.memoire * 1e9 / torch.cuda.get_device_properties(0).total_memory)
+    tete, modele = charger_etat(a.tete, "cuda")
+    but = a.sortie / a.nom / a.lot.name
+    but.mkdir(parents=True, exist_ok=True)
+    scenes = {}
+    for f in sorted((a.lot / "rasters").glob("*_*.pt")):
+        scenes.setdefault(f.stem.rsplit("_", 1)[0], []).append(f)
+    fichiers = [f for s in list(scenes.values())[: a.max or None] for f in s[:: max(1, len(s) // a.vues)][: a.vues] if not (but / f"{f.stem}.npz").exists() and (a.lot / "lampes" / f"{f.stem}.npz").exists() and time.time() - f.stat().st_mtime > 60][: a.au_plus or None]
+
+    def lire(f):
+        d = lire_lecture(f)
+        return f, d, toile_de(a.lot / "lampes" / f"{f.stem}.npz", d, a.images)
+
+    t0 = time.time()
+    with ThreadPoolExecutor(2) as ex:
+        for i in range(0, len(fichiers), 16):
+            for f, d, (vues, base, mp) in ex.map(lire, fichiers[i:i + 16]):
+                with torch.no_grad():
+                    z = lire_cellules(modele, tete, vues, base, mp, (*d["masque"].shape, d["q"]), np.flatnonzero(d["masque"].numpy().ravel() > 0), a.cote, essais=a.essais)
+                tmp = but / f"{f.stem}.tmp"
+                with open(tmp, "wb") as g:
+                    np.savez(g, tete=z.half().cpu().numpy(), biais=np.float32(tete.biais.item()))
+                tmp.replace(tmp.with_suffix(".npz"))
+            print(f"{min(i + 16, len(fichiers))} sur {len(fichiers)} en {time.time() - t0:.0f} s, {torch.cuda.max_memory_allocated() / 1e9:.1f} Go", flush=True)
+
+
+def ajouter(a):
+    """Un avis de plus sur des scènes déjà extraites, d'après la pièce gardée de chaque cellule. Une vue que l'avis n'a pas lue compte pour rien : son biais reste à 0."""
+    faits = 0
+    for lot in a.lots:
+        yeux = a.yeux / lot.name
+        for f in sorted(a.scenes.glob(f"{lot.name}_*.pt")):
+            r = torch.load(f, weights_only=False)
+            if a.nom in r["avis"] and not a.refaire:
+                continue
+            vues = sorted((lot / "rasters").glob(f"{f.stem.removeprefix(lot.name + '_')}_*.pt"))
+            assert len(vues) == len(r["cellules"]), f"{f.name} : {len(vues)} vues pour {len(r['cellules'])}"
+            lues = [yeux / f"{v.stem}.npz" for v in vues]
+            if not any(x.exists() for x in lues):
+                continue
+            K, V = r["n"].shape
+            s, c, b = torch.zeros(K, V, 32), torch.zeros(K, V), torch.zeros(V)
+            for j, (x, t) in enumerate(zip(lues, r["cellules"])):
+                if x.exists():
+                    with np.load(x) as z:
+                        q, b[j] = torch.from_numpy(z["tete"].astype(np.float32)), float(z["biais"])
+                    assert len(q) == len(t), f"{x} : {len(q)} cellules pour {len(t)}"
+                    m, k = t >= 0, t[t >= 0].long()
+                    n = r["n"][:, j].float().clamp_min(1)
+                    s[:, j], c[:, j] = p3.ajouter(q[m], k, K) / n[:, None], p3.ajouter((q[m] ** 2).sum(1), k, K) / n
+            r["avis"][a.nom] = (s.half(), c.half(), b)
+            tmp = f.with_suffix(".tmp")
+            torch.save(r, tmp)
+            tmp.rename(f)
+            faits += 1
+    print(f"{a.nom} ajouté à {faits} scènes", flush=True)
 
 
 def extraire(a):
@@ -303,7 +371,7 @@ def depuis_numpy(tache):
 
 def deux_essais(z, essais=ESSAIS):
     """D'une description de `labo.exporter_z` (six lectures entières puis six à tuiles, bout à bout), les premières lectures entières : ce que lit `lire_reseau`."""
-    d = 32
+    d = 32  # nombres par lecture
     return z[:, :d * essais] * (z.shape[1] / d / essais) ** 0.5
 
 
@@ -331,12 +399,13 @@ def un_reel(tache):
             sommes[nom].append((p3.ajouter(v[nom].float(), at[i], m), p3.ajouter((v[nom].float() ** 2).sum(1), at[i], m), torch.bincount(at[i], minlength=m).float()))
         vues.append(v), ou.append(par_noeud[i])
     # les indices de frontière se relisent avec les mêmes avis que les scènes, sans les masques de SAM
-    tete = next(k for k in avis if k not in RESEAUX)
-    S, n = {k: d["S"][k].float() for k in ("n", "P", "N", "couleur", "couleur²", "trame", "trame²")}, sum(x[2] for x in sommes[tete]).clamp_min(1)
-    S["q"], S["q²"] = sum(x[0] for x in sommes[tete]) / n[:, None] * S["n"][:, None], sum(x[1] for x in sommes[tete]) / n * S["n"]
+    tetes = [k for k in avis if k in BASE]
+    S, n = {k: d["S"][k].float() for k in ("n", "P", "N", "couleur", "couleur²", "trame", "trame²")}, sum(x[2] for x in sommes[tetes[0]]).clamp_min(1)
+    S["q"] = torch.cat([sum(x[0] for x in sommes[k]) / n[:, None] * S["n"][:, None] for k in tetes], 1) / len(tetes) ** 0.5
+    S["q²"] = sum(sum(x[1] for x in sommes[k]) / n * S["n"] for k in tetes) / len(tetes)
     for k in ("t13", "M1"):
         S[k], S[f"{k}²"], S["vus"] = (torch.stack([x[j] for x in sommes[k]], 1) for j in range(3))
-    neuf = {**{k: d[k] for k in ("aretes", "longueur", "pas")}, "S": S, "biais": {"q": vues[0][f"b|{tete}"], **{k: float(np.mean([v[f"b|{k}"] for v in vues])) for k in ("t13", "M1")}}}
+    neuf = {**{k: d[k] for k in ("aretes", "longueur", "pas")}, "S": S, "biais": {"q": float(np.mean([vues[0][f"b|{k}"] for k in tetes])), **{k: float(np.mean([v[f"b|{k}"] for v in vues])) for k in ("t13", "M1")}}}
     V, noms = p3.comptes(d, prepare)
     r = resumer(vues, ou, neuf, l, V, list(avis)) | {"source": objet, "famille": "reel", "lot": "reel", "noms": noms, "niveaux": {}}
     ecrire(r, sortie / f"{objet}.pt")
@@ -355,6 +424,8 @@ def reels(a):
 
 NM = sum(MESURES.values())
 PLACES = dict(zip(MESURES, np.cumsum([0, *MESURES.values()][:-1]).tolist()))
+DE_LA_BASE = [*range(PLACES["couleur"], PLACES["couleur"] + 4), PLACES["scalaires"] + 2, PLACES["scalaires"] + 4, PLACES["plus"] + 1]  # teinte et clarté de la base, et l'écart du reflet à elle
+DU_REFLET = [*range(PLACES["teinte"], PLACES["teinte"] + 4), PLACES["plus"], PLACES["plus"] + 5, PLACES["plus"] + 6]
 RESEAUX = ("t13", "M1", "N115")
 PAS_ZERO = [round(-1 + 0.25 * i, 2) for i in range(13)]  # -1 à 2
 BORDS = 8  # le long d'une frontière : cote, écart, teinte, clarté, trame, pli creux, pli bombé, marche
@@ -366,8 +437,9 @@ def empiler(R, avis, dev, matieres=16):
     K, V = max(len(r["aire"]) for r in R), max(r["n"].shape[1] for r in R)
     Z = lambda *f, t=torch.float32: torch.zeros(len(R), *f, dtype=t)
     L = {"n": Z(K, V), "aire": Z(K), "P": Z(K, 3), "N": Z(K, 3), "e": Z(K, matieres), "mes": Z(K, V, NM), "mes2": Z(K, V, NM), "aretes": Z(2, ARETES_MAX, t=torch.long), "bord": Z(ARETES_MAX, 1 + BORDS)}
-    L |= {f"{k}|{x}": Z(K, V, R[0]["avis"][k][0].shape[2]) if x == "s" else Z(K, V) if x == "c" else Z(V) for k in avis for x in "scb"}
-    L["niveaux"] = torch.arange(K).expand(len(R), 6, K).clone()
+    large = {k: next((r["avis"][k][0].shape[2] for r in R if k in r["avis"]), 32) for k in avis}
+    L |= {f"{k}|{x}": Z(K, V, large[k]) if x == "s" else Z(K, V) if x == "c" else Z(V) for k in avis for x in "scb"}
+    L["niveaux"], L["la"] = torch.arange(K).expand(len(R), 6, K).clone(), Z(len(avis))
     for i, r in enumerate(R):
         k, v = r["n"].shape
         for c in ("aire", "P", "N"):
@@ -375,8 +447,10 @@ def empiler(R, avis, dev, matieres=16):
         L["e"][i, :k, :min(matieres, r["e"].shape[1])] = r["e"][:, :matieres]
         for c in ("n", "mes", "mes2"):
             L[c][i, :k, :v] = r[c]
-        for a in avis:
-            s, c, b = r["avis"][a]
+        for j, a in enumerate(avis):  # `la` : un avis jamais lu sur ce lot reste absent, comme un avis éteint
+            if a not in r["avis"]:
+                continue
+            L["la"][i, j], (s, c, b) = 1, r["avis"][a]
             L[f"{a}|s"][i, :k, :v], L[f"{a}|c"][i, :k, :v], L[f"{a}|b"][i, :v] = s, c, b
         o = r["bord"][:, 0].argsort(descending=True)[:ARETES_MAX]
         L["aretes"][i, :, :len(o)], L["bord"][i, :len(o)] = r["aretes"][:, o], r["bord"][o][:, :1 + BORDS]
@@ -415,6 +489,7 @@ def cotes(L, avis, h=None, gain=None):
     for a in avis:
         s, c, n, b = L[f"{a}|s"], L[f"{a}|c"], L["n"], L[f"{a}|b"]
         if a not in RESEAUX:
+            n = n * (b != 0)[:, None]  # une tête peut n'avoir lu que quelques vues : son biais vaut 0 ailleurs
             vu = (n.sum(1) > 0).float()
             s, c, n, b = s.sum(2, keepdim=True), c.sum(2, keepdim=True), n.sum(2, keepdim=True), ((b * vu).sum(1) / vu.sum(1).clamp_min(1))[:, None]
         m = (s / n.clamp_min(1)[..., None]).transpose(1, 2)  # [B, V, K, d]
@@ -427,16 +502,21 @@ def cotes(L, avis, h=None, gain=None):
     return r
 
 
-def chaine(C, avis, presents=None):
-    """Cote de la chaîne, d'après les avis présents. Un couple jamais vu ensemble par un réseau prend la cote des têtes."""
+def eteindre(C, avis, presents):
+    """Les cotes, à zéro pour un avis absent [B, avis]."""
+    p = lambda j, d: presents[:, j].view(-1, *[1] * d)
+    return {a: (c * p(j, 2), d * p(j, 2), v * p(j, 1), vu & (p(j, 2) > 0)) for j, a in enumerate(avis) for c, d, v, vu in [C[a]]}
+
+
+def chaine(C, avis, presents, poids=POIDS):
+    """Cote de la chaîne, d'après les avis présents [B, avis]. Un couple jamais vu ensemble par un réseau prend la cote des têtes."""
     tetes = [a for a in avis if a not in RESEAUX]
-    poids = {a: CHAINE["tetes"] / len(tetes) if a in tetes else CHAINE["M1"] / (2 if "N115" in avis else 1) if a in ("M1", "N115") else CHAINE[a] for a in avis}
-    q = sum(C[a][0] for a in tetes) / len(tetes)
-    total, w = 0.0, 0.0
-    for j, a in enumerate(avis):
-        p = poids[a] * (presents[:, j, None, None] if presents is not None else 1.0)
-        total, w = total + p * torch.where(C[a][3], C[a][0], q), w + p
-    return total * sum(poids.values()) / w - ZERO
+    partage = [a for a in tetes if a not in poids]
+    w = {a: poids[a] if a in poids else poids["tetes"] / len(partage) for a in avis}
+    p = {a: w[a] * presents[:, j, None, None] for j, a in enumerate(avis)}
+    q = sum(p[a] * C[a][0] for a in tetes) / sum(p[a] for a in tetes).clamp_min(1e-6)
+    total = sum(p[a] * (C[a][0] if a in tetes else torch.where(C[a][3], C[a][0], q)) for a in avis)
+    return total * sum(w.values()) / sum(p.values()) - poids["zero"]
 
 
 def moyennes(L):
@@ -467,7 +547,7 @@ def indices(L, C, avis, mesures=True, couleur=True, contenu=False):
         if mesures:
             noeuds.append(v[..., None])
     if contenu:
-        noeuds += [L[f"{a}|s"].sum(2) / L["n"].sum(2).clamp_min(1)[..., None] for a in avis if a not in RESEAUX]
+        noeuds += [L[f"{a}|s"].sum(2) / (L["n"] * (L[f"{a}|b"] != 0)[:, None]).sum(2).clamp_min(1)[..., None] for a in avis if a not in RESEAUX]
     bord = L["bord"].new_zeros(len(aire), K * K, 1 + BORDS)
     i, j = L["aretes"][:, 0], L["aretes"][:, 1]
     ok = (i < K) & (j < K) & (i != j) & (L["bord"][..., 0] > 0)
@@ -483,8 +563,10 @@ def indices(L, C, avis, mesures=True, couleur=True, contenu=False):
     couples += [torch.cdist(P, P) / taille[:, None, None], (N[:, :, None] * N[:, None]).sum(-1), torch.minimum(la[:, :, None], la[:, None]), torch.maximum(la[:, :, None], la[:, None])]
     if mesures:
         p, f, x, s = moyennes(L)
-        if not couleur:
-            x, s = (torch.cat([y[..., :-4], torch.zeros_like(y[..., -4:])], -1) for y in (x, s))
+        if not couleur:  # ni la base, ni le reflet
+            garde = torch.ones(x.shape[-1], device=x.device)
+            garde[[k - 2 * B for k in (*DE_LA_BASE, *DU_REFLET)]] = 0
+            x, s = x * garde, s * garde
         tout = torch.cat([p, x], -1)
         noeuds += [p, f, x, s, tout - (aire[..., None] * tout).sum(1, keepdim=True), N.norm(dim=-1, keepdim=True)]
         ecart = lambda y: (y[:, :, None] - y[:, None]).abs()
@@ -534,9 +616,9 @@ class Bloc(nn.Module):
 class Juge(nn.Module):
     """Sortie : la cote de la chaîne, plus une correction nulle au départ."""
 
-    def __init__(self, avis, dn, dc, mesures=True, couleur=True, contenu=False, d=128, c=32, couches=4, tetes=4, oubli=0.1):
+    def __init__(self, avis, dn, dc, mesures=True, couleur=True, contenu=False, poids=POIDS, d=128, c=32, couches=4, tetes=4, oubli=0.1):
         super().__init__()
-        self.config = dict(avis=list(avis), dn=dn, dc=dc, mesures=mesures, couleur=couleur, contenu=contenu, d=d, c=c, couches=couches, tetes=tetes, oubli=oubli)
+        self.config = dict(avis=list(avis), dn=dn, dc=dc, mesures=mesures, couleur=couleur, contenu=contenu, poids=dict(poids), d=d, c=c, couches=couches, tetes=tetes, oubli=oubli)
         for k, n in (("mn", dn), ("sn", dn), ("mc", dc), ("sc", dc)):
             self.register_buffer(k, torch.zeros(n) if k[0] == "m" else torch.ones(n))
         self.en, self.ec = nn.Sequential(nn.Linear(dn, d), nn.GELU(), nn.Linear(d, d)), nn.Sequential(nn.Linear(dc + 1, 2 * c), nn.GELU(), nn.Linear(2 * c, c))
@@ -585,13 +667,13 @@ def varier(L, avis, g):
     return L
 
 
-def brouiller(C, avis, g):
+def brouiller(C, avis, g, la):
     """Chaque avis a son échelle, son décalage et son bruit, tirés par scène, et s'éteint parfois. Rend les cotes et les avis présents."""
     n, K = next(iter(C.values()))[0].shape[:2]
     dev = next(iter(C.values()))[0].device
     h = lambda *f: torch.randn(*f, generator=g, device=dev)
-    presents = (torch.rand(n, len(avis), generator=g, device=dev) > 0.12).float()
-    presents = torch.where(presents.sum(1, keepdim=True) == 0, 1.0, presents)
+    presents = (torch.rand(n, len(avis), generator=g, device=dev) > 0.12).float() * la
+    presents = torch.where(presents.sum(1, keepdim=True) == 0, la, presents)
     r = {}
     for j, a in enumerate(avis):
         c, d, v, vu = C[a]
@@ -607,6 +689,31 @@ def couples_bruites(c, s, force, g):
     h = lambda *f: torch.randn(*f, generator=g, device=c.device)
     b = 0.1 * h(*c.shape)
     return c * torch.exp(0.2 * force * h(len(c), 1, 1, c.shape[-1])) + s * force * (b + b.transpose(1, 2)) / 2
+
+
+def melanger_couleurs(L, g, part=0.5):
+    """Dans une scène sur deux, la couleur de la base passe d'une pièce à une autre, tirée au hasard. Deux pièces d'une même matière n'ont alors pas plus souvent la même couleur que deux matières différentes. Les avis, eux, ne changent pas."""
+    n, K = L["aire"].shape
+    dev = L["aire"].device
+    tire = torch.rand(n, generator=g, device=dev) < part
+    note = torch.rand(n, K, generator=g, device=dev) + 2 * (L["aire"] <= 0)
+    p, q = note.argsort(1), (L["aire"] <= 0).long().argsort(dim=1, stable=True)  # une pièce vide n'échange pas avec une vraie
+    vers = torch.empty_like(p).scatter_(1, q, p)
+    vers = torch.where(tire[:, None], vers, torch.arange(K, device=dev).expand(n, K))
+    N, r = L["n"].sum(2).clamp_min(1), dict(L)
+    k = torch.tensor(DE_LA_BASE, device=dev)
+    for c in ("mes", "mes2"):  # moyenne sur toutes les vues de l'autre pièce, remise à l'échelle des cellules de celle-ci
+        m = (L[c][..., k].sum(2) / N[..., None]).gather(1, vers[..., None].expand(-1, -1, len(k)))
+        neuf = L[c].clone()
+        neuf[..., k] = torch.where(tire[:, None, None, None], m[:, :, None] * L["n"][..., None], L[c][..., k])
+        r[c] = neuf
+    x = r["mes"][..., PLACES["couleur"]:].sum(2) / N[..., None]
+    i, j = (L["aretes"][:, e].clamp_max(K - 1) for e in (0, 1))
+    d = x.gather(1, i[..., None].expand(-1, -1, 4)) - x.gather(1, j[..., None].expand(-1, -1, 4))
+    saut = torch.stack([d[..., :3].norm(dim=-1), d[..., 3].abs()], -1) * L["bord"][..., :1]
+    r["bord"] = L["bord"].clone()
+    r["bord"][..., 3:5] = torch.where(tire[:, None, None], saut, L["bord"][..., 3:5])
+    return r
 
 
 def cibles(L):
@@ -669,8 +776,13 @@ def perte_partition(M, y, w, aire, marge=1.0):
     return (w * faux * (M + marge * s)).sum((1, 2)).mean()
 
 
-def ouvrir_tout(dossiers, fils=6, maximum=0):
-    F_ = [f for d in dossiers for f in sorted(Path(d).glob("*.pt"))]
+def ouvrir_tout(dossiers, fils=3, maximum=0):
+    """Les scènes de plusieurs dossiers. `<dossier>:300` : 300 scènes au plus de celui-là, réparties sur tout le lot."""
+    F_ = []
+    for d in map(str, dossiers):
+        d, _, n = d.partition(":")
+        f = sorted(Path(d).glob("*.pt"))
+        F_ += f if not n or int(n) >= len(f) else [f[i] for i in np.linspace(0, len(f) - 1, int(n)).round().astype(int)]
     F_ = F_[:maximum] if maximum else F_
     with ThreadPoolExecutor(fils) as ex:
         return list(ex.map(ouvrir, F_)), [f.stem for f in F_]
@@ -694,12 +806,13 @@ def predire(modeles, L, avis, essais_vues=0, vues=4, graine=0):
             garde = torch.zeros(L["n"].shape[2], device=L["n"].device)
             garde[g.permutation(len(garde))[:vues]] = 1
             X = {**L, "n": L["n"] * garde, "mes": L["mes"] * garde[:, None], "mes2": L["mes2"] * garde[:, None], **{f"{a}|{k}": L[f"{a}|{k}"] * (garde[:, None] if k == "s" else garde) for a in avis for k in "sc"}}
-        C = cotes(X, avis)
-        b = chaine(C, avis)
-        base = chaine(cotes(L, avis), avis) if base is None else base
+        C = eteindre(cotes(X, avis), avis, L["la"])
+        poids = modeles[0].config["poids"]
+        b = chaine(C, avis, L["la"], poids)
+        base = chaine(eteindre(cotes(L, avis), avis, L["la"]), avis, L["la"], poids) if base is None else base
         for m in modeles:
             x, c, vif = indices(X, C, avis, **quoi(m.config))
-            with torch.autocast("cuda", torch.bfloat16):
+            with torch.autocast("cuda", torch.bfloat16, enabled=L["n"].is_cuda):
                 total = total + (m(x, c, vif, b, X["aire"]) - b) / len(modeles) / max(essais_vues, 1)
     return base, base + total
 
@@ -710,7 +823,7 @@ def apprendre(a):
     R, noms = ouvrir_tout(a.scenes, maximum=a.max)
     app, ctl = partager(R)
     print(f"{len(app)} scènes pour apprendre, {len(ctl)} de contrôle", flush=True)
-    avis = a.avis.split(",")
+    avis, poids = a.avis.split(","), POIDS | {k: float(x) for k, x in a.poids}
     L, T = empiler([R[i] for i in app], avis, "cpu"), empiler([R[i] for i in ctl], avis, "cpu")
     print("lot", tuple(L["mes"].shape), flush=True)
     g = torch.Generator("cuda").manual_seed(a.graine)
@@ -719,10 +832,10 @@ def apprendre(a):
     with torch.no_grad():
         for i in torch.randperm(len(app), generator=torch.Generator().manual_seed(0))[:256].split(8):
             X_ = garder_grandes(choisir(L, i, "cuda"))
-            x, c, vif = indices(X_, cotes(X_, avis), avis, **choix)
+            x, c, vif = indices(X_, eteindre(cotes(X_, avis), avis, X_["la"]), avis, **choix)
             X[0].append(x[vif]), X[1].append(c[vif[:, :, None] & vif[:, None]][::37])
     X = [torch.cat(x) for x in X]
-    modele = Juge(avis, X[0].shape[1], X[1].shape[1], **choix, d=a.large, couches=a.couches, oubli=a.oubli).cuda()
+    modele = Juge(avis, X[0].shape[1], X[1].shape[1], **choix, poids=poids, d=a.large, couches=a.couches, oubli=a.oubli).cuda()
     for k, x in zip("nc", X):
         bas, haut = x.quantile(0.02, 0) if len(x) < 1e6 else x[:900_000].quantile(0.02, 0), x[:900_000].quantile(0.98, 0)
         y = x.clamp(bas, haut)
@@ -735,21 +848,25 @@ def apprendre(a):
     t0, suivi, meilleur = time.time(), [], (float("inf"), None)
 
     def controle():
-        s = []
+        """Perte de la chaîne puis du juge sur les scènes de contrôle, telles quelles. Avec `--melange`, une seconde fois couleurs tirées au hasard : un raccourci par la couleur s'y paie."""
+        s, h = [], torch.Generator("cuda").manual_seed(0)
         for i in torch.arange(len(ctl)).split(8):
             X_ = garder_grandes(choisir(T, i, "cuda"))
-            b, M = predire([moyen], X_, avis)
             y, w = cibles(X_)
-            s.append([float(perte(z, y, w)) * len(i) for z in (b, M)])
-        return np.sum(s, 0) / len(ctl)
+            for Y in (X_, *([melanger_couleurs(X_, h, 1.0)] if a.melange else [])):
+                b, M = predire([moyen], Y, avis)
+                s.append([float(perte(z, y, w)) * len(i) for z in (b, M)])
+        s = np.array(s).reshape(-1, 2 if a.melange else 1, 2).sum(0) / len(ctl)
+        return s[:, 0].mean(), s[:, 1]
 
     modele.train()
     for t in range(a.pas):
         i = torch.randint(len(app), (a.lot,), generator=tirage)
         with torch.no_grad():
             X_ = varier(choisir(L, i, "cuda"), avis, g)
-            C, presents = brouiller(cotes(X_, avis), avis, g)
-            base = chaine(C, avis, presents)
+            X_ = melanger_couleurs(X_, g, a.melange) if a.melange else X_
+            C, presents = brouiller(cotes(X_, avis), avis, g, X_["la"])
+            base = chaine(C, avis, presents, poids)
             x, c, vif = indices(X_, C, avis, **choix)
             bruit = lambda y: y + modele.sn * a.bruit * (0.15 * torch.randn(y.shape, generator=g, device="cuda") + 0.2 * torch.randn(len(y), *[1] * (y.dim() - 2), y.shape[-1], generator=g, device="cuda"))
             x, c = bruit(x), couples_bruites(c, modele.sc, a.bruit, g)
@@ -768,10 +885,11 @@ def apprendre(a):
         suivi.append(float(p.detach()) if t % 20 == 0 else None)
         if (t + 1) % a.tous_les == 0:
             b, m = controle()
+            par_couleur, m = m, m.mean()
             garde = m < meilleur[0]
             if garde:  # le meilleur point se choisit sur les scènes de contrôle, jamais sur un objet réel
                 meilleur = (float(m), {k: x.clone() for k, x in moyen.state_dict().items()})
-            print(f"pas {t + 1}  perte {np.mean([s for s in suivi[-a.tous_les:] if s is not None]):.4f}  contrôle {m:.4f}{' *' if garde else ''} (chaîne {b:.4f})  {time.time() - t0:.0f} s", flush=True)
+            print(f"pas {t + 1}  perte {np.mean([s for s in suivi[-a.tous_les:] if s is not None]):.4f}  contrôle {m:.4f}{' *' if garde else ''} ({' et '.join(f'{x:.4f}' for x in par_couleur)}, chaîne {b:.4f})  {time.time() - t0:.0f} s", flush=True)
     moyen.load_state_dict(meilleur[1])
     pas, A, z = caler(moyen, T, avis)
     print("ARI des scènes de contrôle par niveau " + " ".join(f"{x:g}:{y:.3f}" for x, y in zip(pas, A)) + f"  meilleur niveau lissé {z:g}", flush=True)
@@ -886,7 +1004,28 @@ def principal():
     x.add_argument("--images", type=int, default=4)
     x.add_argument("--cote", type=int, default=896)
     x.add_argument("--memoire", type=float, default=0)
+    x.add_argument("--max", type=int, default=0, help="scènes au plus")
     x.set_defaults(agir=lire_yeux)
+    x = s.add_parser("fine")
+    x.add_argument("lot", type=Path)
+    x.add_argument("sortie", type=Path)
+    x.add_argument("--nom", required=True)
+    x.add_argument("--tete", type=Path, required=True)
+    x.add_argument("--vues", type=int, default=2, help="vues lues par scène")
+    x.add_argument("--images", type=int, default=4)
+    x.add_argument("--essais", type=int, default=1)
+    x.add_argument("--cote", default="768-1024")
+    x.add_argument("--max", type=int, default=0)
+    x.add_argument("--memoire", type=float, default=3.4)
+    x.add_argument("--au_plus", type=int, default=0, help="lectures au plus par appel")
+    x.set_defaults(agir=lire_fine)
+    x = s.add_parser("ajouter")
+    x.add_argument("scenes", type=Path)
+    x.add_argument("yeux", type=Path, help="`<yeux>/<lot>/<n>_<ref>.npz`")
+    x.add_argument("--nom", required=True)
+    x.add_argument("--lots", type=Path, nargs="+", required=True)
+    x.add_argument("--refaire", action="store_true")
+    x.set_defaults(agir=ajouter)
     x = s.add_parser("reels")
     x.add_argument("prepare", type=Path)
     x.add_argument("cartes", type=Path)
@@ -913,6 +1052,8 @@ def principal():
     x.add_argument("--max", type=int, default=0)
     x.add_argument("--tous_les", type=int, default=500)
     x.add_argument("--partition", type=float, default=0.0, help="poids de la perte sur la partition")
+    x.add_argument("--poids", type=paire, nargs="*", default=[], help="poids de la chaîne de départ, par exemple P1=0.3 tetes=0.4 zero=0.2")
+    x.add_argument("--melange", type=float, default=0.0, help="part des scènes dont les couleurs de pièce sont tirées au hasard")
     x.add_argument("--sans_mesures", action="store_true", help="le témoin")
     x.add_argument("--sans_couleur", action="store_true")
     x.add_argument("--contenu", action="store_true", help="donne aussi la description moyenne de chaque tête")

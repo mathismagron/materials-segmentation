@@ -3810,6 +3810,8 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Premier critère manqué** : 0,8 % de mieux que sans P1 (0,2144), pour 3 % demandés. **P1 est pourtant la meilleure tête jamais lue sur `sneakers`**, et celle qui classe le mieux les couples sur l'ensemble. Elle paie tout sur un défaut : le décor bleu de la théière, qu'elle prend pour une matière, bien plus que L9 dont elle vient. Elle a appris que, sur une chaussure, une autre couleur annonce souvent une autre matière.
 - **Suite** : (1) la règle d'E151, faite pour les décors, jugée avec P1. (2) Une seconde tête, P1b, au départ de L1, avec des décors francs dans les scènes (lot vD1, loi `v4-chaussures`) et à l'apprentissage (`--decor`) : une couleur neuve sur une zone sans lien avec les pièces, reflets gardés.
 - **Critère de P1b, écrit à 16:37 UTC avant l'entraînement** : perte de `d02_theiere` de 0,50 au plus, perte de `sneakers` de 0,29 au plus, et perte hors objet avec t13, M1, `q~` et P1 de 0,2080 au plus.
+- **Où le progrès se perd, 17:02 UTC.** Sur soixante chaussures simulées jamais vues (vB2), P1 a bien appris : cote médiane de -1,0 entre deux tissus et 23 % de couples réunis à tort, contre -0,6 et 38 % pour L9. Entre plastique et tissu, 17 % contre 28 %, cuir et mousse, 12 % contre 47 %. **Sur la vraie chaussure, elle dit encore +2,8 entre tige et talon**, contre +3,2 et +3,6 dans chacun. Tous les avis en sont là (t13 +0,9, M1 +1,3, N115 +1,6, L9 +3,4, L1 +2,2, g1 +3,3). Nos trames simulées ne ressemblent pas assez aux vraies.
+- **Suite** : un lot de chaussures presque toutes en vrais tissus et cuirs mesurés (vM2, loi `v4+vrais/A`, 900 scènes), que P1b prendra en route.
 
 ### E147. Des pièces pures avant toute décision
 
@@ -3873,6 +3875,17 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Mise au propre, 15:14 UTC** (`labo.reunir`, commandes `faire`, `noter`, `essayer`) : 0,851 objet laissé de côté, contre 0,773 pour la chaîne, une fois `d12_jarre` retirée du réglage comme le veut E130. Trois tirages d'atomes donnent la même note. La liste d'avis compte bien plus : avec le premier essai de tête fine (P0, inachevé), la règle tombe à 0,809 et `plate` est de nouveau perdue.
 - **Le contact départage la théière et `sneakers`** : 94 % du contour du morceau de théière touche le reste, tige et talon ne se touchent pas. Un bonus de cote proportionnel à la part de contour commune fait 0,909 objet laissé de côté, et 0,904 avec P0. Mais `sneakers` reste à 0,64, et `minotaur` perd 0,05 avec P0.
 - **Critère pour adopter le contact, écrit le 2026-12-29 à 15:14 UTC, avant la lecture de P1** : au moins 0,03 de mieux que la règle seule sur deux listes d'avis, `moka_pot`, `minotaur` et `buddha` à 0,03 près de la chaîne d'E140 (0,95, 0,97, 0,98), `sneakers` (réglage) pas plus bas.
+- **Rejugée avec P1, 16:52 UTC : ni P1 ni le contact ne sont adoptés.** Objet laissé de côté, trois tirages :
+
+  | liste d'avis, pièces d'E147 | chaîne | règle | règle et contact |
+  |---|---|---|---|
+  | t13, M1, N115, `q~` | 0,773 | **0,851** | 0,909 |
+  | t13, M1 et six têtes, dont P1 | 0,752 | 0,819 | 0,812 |
+  | t13, M1 et P1 | 0,718 | 0,735 | 0,716 |
+
+  Le contact ne gagne ses 0,03 que sur la première liste, et `sneakers` y baisse de 0,658 à 0,643. Refaire les pièces avec P1 ne change rien (plafond 0,978 dans les deux cas).
+- **Le plateau est large** : pour la première liste avec contact, vingt et un réglages sont à moins de 0,015 du meilleur (0,921), et `sneakers` y va de 0,61 à 0,77. Les dix-huit autres objets ne disent pas lequel prendre.
+- **Une carte à 0,715 en note officielle** (0,761 sur les points) existe pour `sneakers`, zone de réglage : six têtes, contact 0,5, niveau -0,9. Tige et talon, mousse et coque, daim, film et caoutchouc y sont séparés (87 couples sur 91). Restent réunis lacets et languette, doublure et semelle intérieure (que le relecteur a notés « je ne sais pas »), et l'épreuve du décor y colle à tort un morceau de film noir au caoutchouc. Réglage lu après coup : ce n'est pas une preuve.
 
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
