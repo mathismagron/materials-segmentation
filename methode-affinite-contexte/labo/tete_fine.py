@@ -154,6 +154,12 @@ def transformer(ex, cote, dev, couleur):
             grand = F.interpolate(m[None, None].float(), (h2, w2), mode="nearest-exact")[0, 0]
             gains = torch.where(torch.isin(grand, torch.tensor(metaux, device=dev, dtype=grand.dtype)), 1.0, gains)
         lin = lin * gains
+    if metaux and rng.random() < 0.35:  # gravures et marques sombres sur un métal : un décor, pas une autre matière
+        grand = F.interpolate(m[None, None].float(), (h2, w2), mode="nearest-exact")[0, 0]
+        f = int(rng.integers(12, 60))
+        marque = F.interpolate(torch.randn(1, 1, f, f, device=dev, generator=g), (h2, w2), mode="bicubic", align_corners=True)[0, 0] > float(rng.uniform(0.9, 1.8))
+        lieu = F.interpolate(torch.randn(1, 1, 4, 4, device=dev, generator=g), (h2, w2), mode="bicubic", align_corners=True)[0, 0] > 0.3
+        lin = torch.where(marque & lieu & torch.isin(grand, torch.tensor(metaux, device=dev, dtype=grand.dtype)), lin * float(rng.uniform(0.05, 0.6)), lin)
     lin = lin * torch.exp(0.2 * torch.randn(len(lin), 1, 1, 1, device=dev, generator=g) + 0.04 * torch.randn(1, 3, 1, 1, device=dev, generator=g))
     if rng.random() < 0.3:
         f = float(rng.uniform(0.3, 1.0))
@@ -211,17 +217,21 @@ def pertes(vues, classes, biais, simulee, g, n=1200, ancres=1500, voisins=16, en
     S = biais - (n2[:, None] + n2[None] - 2 * Zi @ Zi.T).clamp_min(0)  # `cdist` rend un gradient infini à distance nulle
     meme = a[:, None] == a[None]
     poids = (meme | (c[:, None] != c[None])).float().fill_diagonal_(0)
-    if simulee:  # deux pièces séparées d'une même matière : elles pèsent `entre` de ses paires
-        loin = p[:, None] != p[None]
-        dedans, dehors = (meme & ~loin).sum(), (meme & loin).sum()
-        if dedans > 0 and dehors > 0:
-            poids = torch.where(meme & loin, poids * (entre / (1 - entre) * dedans / dehors).clamp(1, 20), poids)
+    if simulee:  # parts des paires « même matière » : dans une pièce, entre deux pièces séparées, entre deux poses
+        v = p // 100_000
+        pose, piece = v[:, None] != v[None], p[:, None] != p[None]
+        sortes = [(meme & ~pose & ~piece, 1 - entre), (meme & ~pose & piece, entre), (meme & pose, entre)]
+        total = meme.sum().clamp_min(1)
+        for ou, part in sortes:
+            n_ = ou.sum()
+            if n_ > 0:
+                poids = torch.where(ou, poids * (part * total / n_).clamp(max=20), poids)
     else:  # un morceau « tissu » d'une photo réunit parfois deux habits qui se touchent
         w = vues[0][1].shape[1]
         lieu = torch.stack([I[0] // w, I[0] % w], 1)
         loin = (lieu[:, None] - lieu[None]).abs().amax(-1) > 90
         poids = poids * ~((c[:, None] == TISSU) & (c[None] == TISSU) & loin)
-    grande = entropie(S, meme, poids) if len(torch.unique(a)) > 1 else None
+    grande = entropie(S, meme, poids) * (1.0 if len(torch.unique(a)) > 1 else 0.3)  # une seule matière en vue : elle doit rester une, mais elle ne dit rien des autres
     L = [x for (z, e, _), i in zip(vues, I) if len(i) for x in [proches(z, e, i, classes, biais, g, ancres // len(vues), voisins)] if x is not None]
     return grande, torch.stack(L).mean() if L else None
 
@@ -262,6 +272,21 @@ def apprendre(a):
     modele = charger_modele(a.modele, a.dev)
     cote = a.cote // 16 * 16
     ordre, *tailles = ordre_de(a, rng)
+    if a.parts:  # une part fixe par lot de scènes, quel que soit son nombre de lectures
+        lots = {}
+        for x in {x["fichier"]: x for f in a.simulees for x in json.loads(f.read_text(encoding="utf-8")) if x["pixels"] >= 15_000}.values():
+            if not (a.sans_reserve and x["fichier"] in a.sans_reserve):
+                lots.setdefault(x["fichier"].split("/")[-3], []).append(x)
+        noms, poids = zip(*((n, float(p)) for n, p in (y.split(":") for y in a.parts.split(","))))
+        assert set(noms) <= set(lots), (noms, list(lots))
+        tire = rng.choice(len(noms), len(ordre), p=np.array(poids) / sum(poids))
+        une = {n: ([x for x in lots[n] if x["matieres"] > 1], [x for x in lots[n] if x["matieres"] <= 1]) for n in noms}
+        for i, (s, x, gr) in enumerate(ordre):
+            if s == "simulee":
+                riches, seules = une[noms[tire[i]]]
+                l = seules if seules and (not riches or rng.random() < 0.1) else riches
+                ordre[i] = (s, l[int(rng.integers(len(l)))], gr)
+        print("parts", dict(zip(noms, poids)), {n: len(lots[n]) for n in noms}, flush=True)
     print("lectures simulées, photos DMS, DuMaS :", *tailles, flush=True)
     poses = {}
     for x in {x["fichier"]: x for s, x, _ in ordre if s == "simulee"}.values():
@@ -269,12 +294,15 @@ def apprendre(a):
     for l in poses.values():
         for x in l:
             x["soeurs"] = [y["fichier"] for y in l if y is not x]
-    charger = torch.utils.data.DataLoader(Octets(ordre, a.images, a.paires), batch_size=a.lot, num_workers=a.ouvriers, collate_fn=list, prefetch_factor=4 if a.ouvriers else None)
+    reprise = a.sortie.with_suffix(".reprise.pt")
+    repris = torch.load(reprise, map_location="cpu", weights_only=False) if reprise.exists() else None
+    debut_ = repris["etape"] if repris else 0
+    charger = torch.utils.data.DataLoader(Octets(ordre[debut_ * a.lot:], a.images, a.paires), batch_size=a.lot, num_workers=a.ouvriers, collate_fn=list, prefetch_factor=4 if a.ouvriers else None)
     g = torch.Generator(a.dev).manual_seed(a.graine)
     tete = opt = moyenne = None
     chauffe, cumul, journal, t0 = max(1, min(300, a.pas // 10)), {}, [], time.time()
     a.sortie.parent.mkdir(parents=True, exist_ok=True)
-    for etape, lot in enumerate(charger, 1):
+    for etape, lot in enumerate(charger, debut_ + 1):
         lot = [(vues[0][0], [transformer(ex, cote, a.dev, a.couleur[ex[0]]) for ex in vues]) for vues in lot]
         cartes = descripteurs(modele, torch.cat([v[0] for _, vues in lot for v in vues]), a.dev)
         if tete is None:
@@ -283,18 +311,23 @@ def apprendre(a):
                 tete.load_state_dict(torch.load(a.depart, map_location="cpu", weights_only=True)["tete"])
             opt = torch.optim.AdamW([{"params": [p for n, p in tete.named_parameters() if n != "biais"], "weight_decay": 0.05, "facteur": 1}, {"params": [tete.biais], "weight_decay": 0.0, "facteur": 10}], lr=a.taux)
             moyenne = {k: v.detach().clone() for k, v in tete.state_dict().items()}
+            if repris:
+                tete.load_state_dict(repris["tete"]), opt.load_state_dict(repris["opt"])
+                moyenne = {k: v.to(a.dev) for k, v in repris["moyenne"].items()}
+                print("reprise au pas", debut_, flush=True)
         for gr in opt.param_groups:
             gr["lr"] = a.taux * gr["facteur"] * min(etape / chauffe, 0.5 * (1 + math.cos(math.pi * max(0, etape - chauffe) / max(1, a.pas - chauffe))))
         L, debut = [], 0
         for source, vues in lot:
             lues = []
-            for toiles, base, e, q, classes in vues:
+            classes = max((v[4] for v in vues), key=len)  # une pose peut montrer des matières que l'autre cache
+            for toiles, base, e, q, _ in vues:
                 k = len(toiles)
                 with torch.autocast("cuda", torch.bfloat16, enabled=a.dev.startswith("cuda")):
                     lues.append((tete([c[debut:debut + k] for c in cartes], toiles, base), e, q))
                 debut += k
             r = pertes(lues, classes, tete.biais, source == "simulee", g)
-            for nom, v, w in zip(("global", "local"), r or (), (1.0, a.local)):
+            for nom, v, w in zip(("global", "local"), r or (), (1.0, a.local * (source != "dms"))):  # les bords dessinés de DMS sont trop larges
                 if v is not None and not torch.isfinite(v):
                     print("perte non finie", etape, source, nom, flush=True)
                 elif v is not None:
@@ -321,6 +354,8 @@ def apprendre(a):
             tete.load_state_dict(moyenne)
             garder(tete, a, cote)
             tete.load_state_dict(vifs)
+            if etape % 500 == 0:
+                torch.save({"etape": etape, "tete": vifs, "opt": opt.state_dict(), "moyenne": moyenne}, reprise.with_suffix(".tmp")), reprise.with_suffix(".tmp").replace(reprise)
 
 
 @torch.no_grad()
@@ -407,6 +442,8 @@ def principal(argv=None):
     b.add_argument("--taux", type=float, default=6e-4)
     b.add_argument("--local", type=float, default=1.0, help="poids des paires proches")
     b.add_argument("--couleur", type=lambda x: dict(zip(("simulee", "dumas", "dms"), map(float, x.split(",")))), default={"simulee": 0.25, "dumas": 0.3, "dms": 0.4}, help="part des exemples où des zones changent de couleur")
+    b.add_argument("--parts", help="part de chaque lot dans les scènes simulées : `vR1:4,rc1:1`")
+    b.add_argument("--sans_reserve", type=lambda f: set(json.loads(Path(f).read_text())), help="liste de fichiers à ne pas lire")
     b.add_argument("--paires", type=float, default=0.5, help="part des scènes simulées lues sous deux poses à la fois")
     b.add_argument("--modele", default="dinov3")
     b.add_argument("--depart", type=Path)

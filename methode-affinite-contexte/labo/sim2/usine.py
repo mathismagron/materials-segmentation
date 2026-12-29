@@ -90,6 +90,7 @@ PIECES = {
     "plastiques": CATEGORIES["usage"] + CATEGORIES["jouet"], "blancs": "shoe boot backpack handbag glove hat cap_(headwear) suitcase helmet tote_bag slipper_(footwear) baseball_glove boxing_glove".split(),
     "socle_figurine": "figurine statue_(sculpture) bust_(sculpture) toy rubber_duck duck elephant horse lion dinosaur robot owl gnome".split(),
 }
+RESERVE = (12_000, 20_000)  # scènes du réseau qui lit l'avis d'une tête (loi v4) : d'autres modèles de chaussures que ceux de la tête
 FIN = 1300  # pixels au plus dans le diamètre d'une chaussure (loi v4)
 VUES = ([4, 5, 6, 8, 12, 16, 24, 32], [0.06, 0.05, 0.09, 0.5, 0.12, 0.08, 0.06, 0.04])
 
@@ -636,7 +637,7 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
         if famille == "chaussure_vraie":
             from labo.sim2.texverse import vraie
 
-            c = vraie(graine, res.vraies, L)
+            c = vraie(graine, res.vraies, L, reserve=RESERVE[0] <= graine < RESERVE[1])
         else:
             mode = {"chaussure_scan": alea.choice(["scan", "scan", "mixte"]), "chaussure_patron": "patron", "chaussure_neuve": "procedural"}[famille]
             c = chaussure(graine, res.chaussures, echelle=L, mode=mode)
@@ -878,8 +879,19 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
 
 
 def changer_de_trame(m, mats, vrais, alea, h, taille):
-    """Loi v4 : un même tissu dont le tissage change au milieu d'une pièce, sans couture, reste une seule matière (P1). Ajoute une matière jumelle à `mats`, sous le numéro vrai de la première dans `vrais`."""
+    """Loi v4 : un même tissu dont le tissage change au milieu d'une pièce, sans couture, reste une seule matière (P1). De même un caoutchouc ou un cuir lisse sur une pièce, à motif ou grainé sur une autre.
+    Ajoute une matière jumelle à `mats`, sous le numéro vrai de la première dans `vrais`."""
     from labo.sim2.chaussures import TABLE
+
+    for k in [k for k, x in enumerate(mats) if x and x["nom"] in CAOUTCHOUCS | CUIRS]:
+        ses = np.unique(m.piece[m.mat == k])
+        famille = CAOUTCHOUCS if mats[k]["nom"] in CAOUTCHOUCS else CUIRS
+        tuiles = [t for n in sorted(famille) for t in TABLE["matieres"][n]["tuiles"] if t and (not mats[k]["A"] or t != mats[k]["A"][1])]
+        if len(ses) > 1 and alea.random() < 0.6 and tuiles:
+            autres = alea.sample(list(ses), alea.randint(1, len(ses) - 1))
+            m.mat = np.where((m.mat == k) & np.isin(m.piece, autres), len(mats), m.mat)
+            mats.append({**mats[k], "A": ("relief", alea.choice(tuiles), alea.randrange(M.VARIANTES)), "r": min(1.0, max(0.05, mats[k]["r"] * alea.uniform(0.75, 1.3)))})
+            vrais.append(k)
 
     for k in [k for k, x in enumerate(mats) if x and x["nom"] in ("mesh", "maille", "toile", "nylon") and x["A"] and x["A"][0] == "relief"]:
         autres = [t for t in TABLE["matieres"][mats[k]["nom"]]["tuiles"] if t and t != mats[k]["A"][1]]
@@ -925,6 +937,7 @@ def poser(m, nom, champ, valeur):
 
 
 BRILLANCES = {"mousse_eva": (0.28, 0.8), "tpu_lisse": (0.15, 0.5), "tpu_mat": (0.35, 0.7), "plastique_moule": (0.2, 0.6), "impression": (0.2, 0.6), "caoutchouc": (0.3, 0.8), "caoutchouc_motif": (0.3, 0.8)}
+CAOUTCHOUCS = {"caoutchouc", "caoutchouc_motif", "caoutchouc_brillant"}
 CUIRS = {"cuir_lisse", "cuir_graine", "cuir_perfore", "cuir_use"}
 
 
@@ -958,6 +971,9 @@ def habiller_chaussure(alea, h, roles, pas, uniforme, riche=False):
                 break
             if cle(t) in noms:
                 affecte[i] = noms.index(cle(t))
+                break
+            if riche and t["matiere"] in CAOUTCHOUCS and (deja := [k for k, n in enumerate(noms) if isinstance(n, str) and n in CAOUTCHOUCS]):  # lisse ou moulé en motif : du caoutchouc
+                affecte[i] = deja[0]
                 break
             if t["matiere"] in CUIRS and (deja := [k for k, n in enumerate(noms) if isinstance(n, str) and n in CUIRS]):  # cuir plein, grainé, perforé ou usé : du cuir
                 affecte[i] = deja[0]

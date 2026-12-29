@@ -337,6 +337,7 @@ def mesurer(sc, reference=0, vues=None, spp=(48, 32), prise=None, brut=False, gr
 
     lot = Lot(H=h, W=w, q=q, pas=float(t[touche].median()) / focale, px=py * w * q + px, cellule=cellule, grille=grille, rep=rep, P=P, Ng=N, Y=mes / echelle, ok=ok,
               Ya=Ya.float(), oka=oka, C=C, Lp=Lpd, La=Lad, mu=mu, I0=I0, axes=Rd[0], cases=cases, recu=recu, ferme=ferme, touchees=touchees.view(len(prem), RAYONS_REBOND))
-    etiq = torch.where(touche[rep], sc.etiquettes[face[rep].clamp_min(0)], -1)
+    lot.e_px = torch.where(touche, sc.etiquettes[face.clamp_min(0)], -1)  # la matière de chaque pixel, plus fine que celle de sa cellule
+    etiq = lot.e_px[rep]
     place = {"forme": np.array([h, w, q]), "origine": np.array([y0, x0]), "cellules": grille.cpu().numpy()}
     return lot, etiq, face[rep], place

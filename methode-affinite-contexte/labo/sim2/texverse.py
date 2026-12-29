@@ -474,12 +474,14 @@ def modeles(dossier):
     return _FICHES[d]
 
 
-def vraie(graine, dossier, echelle=None, nom=None):
-    """Une vraie chaussure tirée au hasard, aux mêmes clés que `chaussures.chaussure`. `echelle` : longueur en mm. `nom` impose un modèle. Une fois sur deux, l'autre pied."""
+def vraie(graine, dossier, echelle=None, nom=None, reserve=None):
+    """Une vraie chaussure tirée au hasard, aux mêmes clés que `chaussures.chaussure`. `echelle` : longueur en mm. `nom` impose un modèle. Une fois sur deux, l'autre pied.
+    `reserve` : vrai, trois modèles sur dix, gardés pour le réseau qui lit l'avis d'une tête. Faux, les sept autres, où la tête apprend. Rien, tous."""
     a = np.random.default_rng([117, int(graine)])
     M = modeles(dossier)
-    i, miroir, longueur = int(a.integers(len(M))), a.random() < 0.5, a.uniform(90, 300)
-    u, d = nom or sorted(M)[i], Path(dossier).expanduser()
+    permis = [u for k, u in enumerate(sorted(M)) if reserve is None or (k % 10 in (2, 5, 8)) == reserve]
+    i, miroir, longueur = int(a.integers(len(permis))), a.random() < 0.5, a.uniform(90, 300)
+    u, d = nom or permis[i], Path(dossier).expanduser()
     echelle, fiche = float(echelle or longueur), M[u]
     c = d / "cache" / f"{u}.npz"
     if not c.exists():

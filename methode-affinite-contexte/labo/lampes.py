@@ -84,7 +84,11 @@ def images(lot, k=6, premiere=None):
 
 
 def matieres_des_pixels(lot, e):
-    """Matière de chaque pixel [H q, W q] (0 dehors ou sans vérité), d'après celle de sa cellule."""
+    """Matière de chaque pixel [H q, W q] (0 dehors ou sans vérité) : la sienne si la scène la donne, sinon celle de sa cellule."""
+    if hasattr(lot, "e_px"):
+        plein = torch.zeros(lot.H * lot.q * lot.W * lot.q, dtype=torch.uint8, device=e.device)
+        plein[lot.px] = (lot.e_px + 1).to(torch.uint8)
+        return plein.view(lot.H * lot.q, lot.W * lot.q).cpu().numpy()
     g = torch.zeros(lot.H * lot.W, dtype=torch.int64, device=e.device)
     g[lot.grille] = e.long() + 1  # -1 sans vérité, 0 la première matière
     g = g.view(lot.H, lot.W).repeat_interleave(lot.q, 0).repeat_interleave(lot.q, 1)
