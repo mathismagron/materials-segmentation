@@ -14,6 +14,7 @@ Sortie au format de `labo.surface.second_avis`. Images décodées et transformé
 import argparse
 import json
 import math
+import os
 import time
 from pathlib import Path
 
@@ -29,6 +30,7 @@ from labo.tete_visuelle import TISSU, VOISINES, charger_modele
 from labo.visuel import GRIS, Bloc, nom_objet, permettre
 
 PAS = 2  # pixels par description
+PAQUET = int(os.environ.get("PAQUET", 6))  # images lues à la fois par DINOv3 : 1 quand la carte est partagée
 
 
 FENETRE_MM, POINT_MM, FIN_MM = 6.0, 0.25, 0.30  # où se lit une trame, la finesse où la métrique de trame a appris, et la plus grossière qui la montre encore (les motifs vont de 1,1 à 2 mm)
@@ -530,7 +532,7 @@ def lire_image(modele, tete, vues, base, masque, cote, dev="cuda", essais=4, rel
         toile = torch.full((len(X), 3, th, tw), round(255 * GRIS), dtype=torch.uint8, device=dev)
         toile[:, :, dy:dy + h2, dx:dx + w2] = X
         toile = toile.flip(-1) if miroir else toile
-        cartes, r = descripteurs(modele, toile, dev, 6), None
+        cartes, r = descripteurs(modele, toile, dev, PAQUET), None
         if R is not None:
             r = torch.zeros(6, th, tw, device=dev)
             r[:, dy:dy + h2, dx:dx + w2] = R
