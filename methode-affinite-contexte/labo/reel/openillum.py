@@ -676,7 +676,8 @@ def lambert(scene, donnees, lampes=None, mu=None, I0=None, axes=None):
             r[j] = np.median(np.abs(b - a) / a)
             s[j] = np.median(b / a)
         corr.append(c), err.append(r), ech.append(s)
-        u = ok & (Y.T > 0.005) & (pred > 0.005)
+        plancher = 0.05 * np.quantile(Y, 0.9)
+        u = ok & (Y.T > plancher) & (pred > plancher)
         # pente à l'intérieur d'un pixel : l'albédo disparaît, il reste la réponse à la lumière (une courbe gamma la rendrait proche de 0,45)
         lx, ly = np.where(u, np.log(np.where(u, pred, 1)), 0), np.where(u, np.log(np.where(u, Y.T, 1)), 0)
         n = np.maximum(u.sum(1), 1)[:, None]

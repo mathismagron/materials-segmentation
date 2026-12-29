@@ -32,6 +32,9 @@ from affinite_contexte.garde import GARDE_VERITE
 DEV2 = ("d01_masque", "d02_theiere", "d03_perceuse", "d04_sac", "d05_bouilloire", "d06_lanterne", "d07_montre", "d08_tambour", "d09_radio", "d10_manette", "d11_bougeoir", "d12_jarre")
 PERMIS = ("moka_pot", "minotaur", "buddha", "sneakers", "plate", "Shoe", "Moulage", *DEV2)  # développement seulement, jamais l'entraînement. `sneakers` et `plate` depuis E111
 FINALE = "straw_hat"
+# OpenIllumination (`labo.reel.openillum libre`, jeu `openillum_libre`) : aucune vérité, lus seulement pour voir
+OPENILLUM = tuple(f"obj_{x}" for x in ("01_egg", "03_pumpkin", "04_dolphin", "05_hedgehog", "07_pumpkin2", "09_ball", "10_pumpkin3",
+                                       "11_pine", "12_pine2", "13_mushroom", "14_basketball", "15_pumpkin4", "17_pumpkin5", "19_cylinder"))
 GRIS = 0.5
 COS_BIEN = 0.3     # une lampe est bien orientée pour un pixel au-dessus de ce cosinus
 ECLAIRE_MIN = 0.1  # lampes écartées de la moyenne : éclairement moyen sous cette part du plus fort
@@ -51,7 +54,7 @@ MODELES = {
 def permettre(objet, preuve_finale=False):
     if objet == FINALE and not preuve_finale:
         raise SystemExit(f"{FINALE} est gardé pour la preuve finale : refusé sans --preuve_finale")
-    if objet not in PERMIS and objet != FINALE:
+    if objet not in PERMIS and objet not in OPENILLUM and objet != FINALE:
         raise SystemExit(f"objet non permis : {objet} (permis : {', '.join(PERMIS)})")
 
 

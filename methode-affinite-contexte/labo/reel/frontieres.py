@@ -145,10 +145,10 @@ def unaires(avis, sur, e, K):
     return torch.where(connus, total, INCONNU), connus
 
 
-def fusionner(V, i):
+def fusionner(V, i, portee=PORTEE_MM):
     """Moyenne, sur toutes les vues, des avis de chaque cellule de la vue `i` proche d'une frontière. Les groupes ont les mêmes numéros partout : leurs cotes se moyennent, même celles de réseaux qui décrivent chaque vue à leur façon."""
     v = V[i]
-    bande = np.flatnonzero((v["D"][:, v["dedans"]] <= PORTEE_MM).sum(0) > 1)
+    bande = np.flatnonzero((v["D"][:, v["dedans"]] <= portee).sum(0) > 1)
     U = v["U"].clone()
     if not len(bande):
         return U
@@ -199,10 +199,10 @@ def preparer_vue(e, forme, cellules, mm, avis, K=None):
     return {"e": e, "D": D, "dedans": dedans, "U": U, "connus": connus, "mm": mm}
 
 
-def decider(v, U, guide=None):
+def decider(v, U, guide=None, portee=PORTEE_MM):
     """Nouvelle étiquette de chaque cellule. Sans `guide`, la cote décide seule."""
     dedans = torch.as_tensor(v["dedans"])
-    permis = torch.as_tensor(v["D"] <= PORTEE_MM)
+    permis = torch.as_tensor(v["D"] <= portee)
     if guide is None:
         return torch.where(permis[:, dedans].T, U, torch.tensor(-1e4)).argmax(1).numpy()
     carte = torch.zeros(len(permis), *dedans.shape)
@@ -221,7 +221,7 @@ def reprendre_un(tache):
     from labo.bords import avis_cellules
     from labo.reel.avis import noter
 
-    objet, source, sortie, avis, methode, photos = tache
+    objet, source, sortie, avis, methode, photos, portee = tache
     torch.set_num_threads(2)
     but, V, R = sortie / objet / "3d", [], []
     but.mkdir(parents=True, exist_ok=True)
@@ -237,8 +237,8 @@ def reprendre_un(tache):
         v = preparer_vue(r["e"].astype(np.int64), r["forme"], c, pas_mm(P, c, r["forme"]), [(p * k, x, b) for a, k in avis for p, x, b in avis_cellules(a, f.stem)], K)
         V.append(v | {"P": P, "N": d["N"].float().numpy(), "F": d["x"][110].float().clamp(0.05, 1).numpy() ** 2, "arbre": cKDTree(P)})
     for i, (f, r, v) in enumerate(zip(fichiers, R, V)):
-        U = fusionner(V, i) if "vues" in methode else v["U"]
-        t = decider(v, U, guide_de(photos, f.stem, r["forme"]) if "crf" in methode else None)
+        U = fusionner(V, i, portee) if "vues" in methode else v["U"]
+        t = decider(v, U, guide_de(photos, f.stem, r["forme"]) if "crf" in methode else None, portee)
         r["e"] = t.astype(np.uint8)
         r["tous"] = r["e"][None]
         np.savez_compressed(but / f.name, **r)
@@ -259,7 +259,7 @@ def reprendre_un(tache):
 def reprendre(a):
     source = dossier_de(a.carte)
     with ProcessPoolExecutor(a.fils) as ex:
-        for o, avant, apres in ex.map(reprendre_un, [(o, source, S / "cartes" / a.sortie / source.name, a.avis, a.methode, a.photos) for o in a.objets]):
+        for o, avant, apres in ex.map(reprendre_un, [(o, source, S / "cartes" / a.sortie / source.name, a.avis, a.methode, a.photos, a.portee) for o in a.objets]):
             print(f"{o:14s} {avant:.3f} -> {apres:.3f}", flush=True)
 
 
@@ -274,6 +274,7 @@ def principal():
     r.add_argument("sortie")
     r.add_argument("--avis", nargs="+", required=True, type=lambda x: (x.rsplit(":", 1)[0], float(x.rsplit(":", 1)[1])), help="descriptions par cellule d'une tête (`labo.tete_lampes decrire`) ou d'un réseau (`labo.exporter_z`), et leur poids dans la chaîne")
     r.add_argument("--methode", choices=("groupes", "crf", "vues", "vues+crf"), default="vues+crf", help="`crf` : colle la frontière aux contours de la photo. `vues` : les avis de toutes les vues se moyennent d'abord")
+    r.add_argument("--portee", type=float, default=PORTEE_MM, help="de combien une frontière peut bouger au plus, en mm")
     r.add_argument("--photos", type=Path, default=S / "photos2")
     r.set_defaults(faire=reprendre)
     for x in (m, r):
