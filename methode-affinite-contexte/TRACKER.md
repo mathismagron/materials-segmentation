@@ -3750,7 +3750,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Après la preuve.** La chaîne d'E141 ne change plus. Cet essai cherche à corriger le seul défaut net vu sur OpenIllumination : la fourrure du hérisson et les pastilles en peluche du champignon.
 - **Explication à tester** (dernière différence entre f1 et g1, qui réussissent, et les têtes L) : les scènes d'E107 portaient deux tiers de feutres et de tapis mesurés à Bonn. Dans mon lot tA1, les 245 tissus AxF les noient : 44 feutres et tapis sur 551 matières tirées. Et ce lot n'a servi qu'à L4 et L6, pour moins de 4 % des lectures.
 - **Essai** : loi `v3+tissus/epais`, un tissu AxF sur 25 seulement, tous de la même couleur dans une scène (lot `tE1`, 1 200 scènes). Tête L12 : la recette de L9, la meilleure tête seule, avec les lots sA1, mA1, rc1 et tE1.
-- **Critère, écrit le 2026-12-29 à 10:08 UTC avant l'entraînement** : cotes de -0,5 au plus entre feutre et pastilles et entre fourrure et tissu ras, et perte hors objet avec t13 et M1 de 0,2150 au plus.
+- **Critère, écrit le 2026-12-29 à 10:02 UTC avant l'entraînement** : cotes de -0,5 au plus entre feutre et pastilles et entre fourrure et tissu ras, et perte hors objet avec t13 et M1 de 0,2150 au plus.
 
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
