@@ -77,7 +77,7 @@ def f1_une(pred, vrai, garder, tolerance):
 
 
 def mesurer_un(tache):
-    objet, dossiers = tache
+    objet, dossiers, zone = tache
     from labo.reel.zones import cote
 
     R = {n: [] for n in dossiers}
@@ -89,7 +89,7 @@ def mesurer_un(tache):
                 e, forme, cellules, (y0, x0) = z["e"].astype(np.int64) + 1, z["forme"], z["cellules"], (int(v) for v in z["origine"])
             h, w, q = (int(v) for v in forme)
             c = np.sort(cellules)
-            ici = (cote(P) == -1) if objet == "sneakers" else np.ones(len(P), bool)
+            ici = (cote(P) == (1 if zone == "controle" else -1)) if objet == "sneakers" else np.ones(len(P), bool)
             plein = lambda v, vide: grille(v, c, forme, vide).repeat(q, 0).repeat(q, 1)
             pred, zone = plein(e[np.argsort(cellules)], 0), plein(ici, False)
             v = np.zeros_like(pred)
@@ -111,8 +111,14 @@ def dossier_de(x):
 
 def mesurer(a):
     dossiers = {x: dossier_de(x) for x in a.cartes}
+    assert a.zone != "controle" or a.raison and a.objets == ["sneakers"], "la zone de contrôle de sneakers se lit seule, et avec une raison"
     with ProcessPoolExecutor(a.fils) as ex:
-        T = dict(ex.map(mesurer_un, [(o, dossiers) for o in a.objets]))
+        T = dict(ex.map(mesurer_un, [(o, dossiers, a.zone) for o in a.objets]))
+    if a.zone == "controle":
+        from labo.reel.zones import inscrire
+
+        for n in dossiers:
+            inscrire(f"{n} (F-score à 1 mm)", "sneakers", a.raison, {"principale": {"ari": T["sneakers"][n][1]}})
     for n in dossiers:
         print(f"\n{n}\n{'mm':>14s}" + "".join(f"{t:8.1f}" for t in TOLERANCES_MM))
         for o in a.objets:
@@ -271,6 +277,8 @@ def principal():
     m, r = s.add_parser("mesurer"), s.add_parser("reprendre")
     m.add_argument("cartes", nargs="+")
     m.add_argument("--json", type=Path)
+    m.add_argument("--zone", choices=("reglage", "controle"), default="reglage", help="de `sneakers`")
+    m.add_argument("--raison", help="obligatoire pour la zone de contrôle : la lecture s'inscrit au registre")
     m.set_defaults(faire=mesurer)
     r.add_argument("carte")
     r.add_argument("sortie")

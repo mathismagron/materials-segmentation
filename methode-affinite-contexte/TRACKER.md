@@ -3680,6 +3680,16 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   | t13, mêmes finitions, -0,75, choisi après coup | 0,592 | 0,516 | 7 | 83 | -0,038 [-0,12, +0,05] |
   | t13 coupée au hasard en autant de groupes | 0,353, 95e centile 0,418 | | | | |
 
+- **Frontières sur la zone de réglage et en moyenne sur seize objets, 08:31 UTC** (F-score à 0,5 et 1 mm) :
+
+  | | `sneakers`, 0,5 mm | 1 mm | seize objets, 0,5 mm | 1 mm |
+  |---|---|---|---|---|
+  | **chaîne figée** | **0,532** | **0,635** | **0,761** | **0,803** |
+  | t13, mêmes finitions | 0,394 | 0,485 | 0,679 | 0,717 |
+  | E109 telle que livrée | 0,285 | 0,425 | 0,615 | 0,675 |
+  | t13, sans finitions | 0,240 | 0,369 | 0,574 | 0,636 |
+
+  Ici l'avance tient aussi face à t13 avec les mêmes finitions. Le F-score à 1 mm sur la zone de contrôle se lira donc dans la même lecture, en mesure secondaire.
 - **Critères, écrits le 2026-12-29 à 08:15 UTC, avant la première lecture de la zone de contrôle :**
   1. ARI de la chaîne d'au moins **0,50** sur la zone de contrôle, et au-dessus du 95e centile de t13 coupée au hasard.
   2. « Nettement devant t13 » : écart d'au moins 0,10 à t13 tel qu'il existait avant la mission, avec un intervalle au-dessus de zéro, et plus de couples séparés que lui.
