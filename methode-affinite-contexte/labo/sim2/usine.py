@@ -759,7 +759,7 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
     mats = [mats[k] for k in presents]
     if plus:
         table = B.fiches(res.racine / "btf")
-        mats, m.mat = B.substituer(graine, plus, mats, m.mat, B.moitie(table, moitie), res.controle, pas, m.piece)
+        mats, m.mat = B.substituer(graine, plus, mats, m.mat, B.moitie(table, moitie), res.controle, pas, m.piece, riche)
     commune = B.couleurs_souples(graine, len(mats)) if plus == "souples" else B.couleur_commune(graine) if forcee else None
     if base != "v1":  # tiré à part, pour ne rien déplacer d'autre
         from labo.sim2 import etats as E

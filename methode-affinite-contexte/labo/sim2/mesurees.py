@@ -351,11 +351,11 @@ def neuve(nom, table):
             "sheen_r": 0.4, "vernis": 0.0, "vernis_r": 0.06, "aniso": 0.0, "fond": 0.0, "sss_mm": 0.0, "A": None, "finitions": 0}
 
 
-def souples(graine, mat, piece, dispo, table, pas):
+def souples(graine, mat, piece, dispo, table, pas, riche=False):
     """2 à 9 matières souples, de 30 à 70 % de tissus mesurés, posées sur les pièces : les plus grandes portent d'abord toutes les matières, puis une même matière revient sur plusieurs pièces."""
     alea = random.Random(f"souples {graine}")
     pieces, faces = np.unique(piece, return_counts=True)
-    K = alea.choices(range(2, 10), [3, 4, 4, 3, 2, 1.5, 1, 0.5])[0]
+    K = alea.choices(range(2, 10), [1, 2, 3, 4, 4, 3, 2, 1] if riche and len(pieces) >= 6 else [3, 4, 4, 3, 2, 1.5, 1, 0.5])[0]
     if len(pieces) < 3:
         K = min(K, max(2, len(np.unique(mat))))
     noms = sans_jumeaux(alea, dispo["tissu"], max(1, round(K * alea.uniform(0.3, 0.7))), table)
@@ -376,12 +376,12 @@ def souples(graine, mat, piece, dispo, table, pas):
     return mats, de[piece]
 
 
-def substituer(graine, plus, mats, mat, table, controle, pas, piece=None):
+def substituer(graine, plus, mats, mat, table, controle, pas, piece=None, riche=False):
     """(matières, matière de chaque face). `plus` : « mesurees », « vrais » (presque tous les tissus et les cuirs sont mesurés, au lieu d'un sur deux), « tissus », « tissus_simules » ou « souples »."""
     alea = random.Random(f"mesurees {graine}")
     mats, mat, dispo = list(mats), mat.copy(), disponibles(table, controle)
     if plus == "souples":
-        mats, mat = souples(graine, mat, piece, dispo, table, pas)
+        mats, mat = souples(graine, mat, piece, dispo, table, pas, riche)
     elif plus in FORCEES:  # les tissus simulés sont tirés dans les deux cas : les deux lots ont le même découpage
         simules = []
         for _ in range(60 * len(mats)):
