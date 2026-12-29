@@ -828,7 +828,10 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
     # État et réflectance aux coins
     if getattr(m, "uv", None) is None:
         m.uv = coordonnees(m, alea, taille)
-    propre = alea.random() < 0.25
+    propre = alea.random() < (0.6 if riche and roles is not None else 0.25)  # une chaussure photographiée est le plus souvent propre
+    vrais = [k if x else -1 for k, x in enumerate(mats)]
+    if riche and roles is not None and not plus:
+        changer_de_trame(m, mats, vrais, alea, h, taille)
     etats = [M.tirer_etat(alea, x, 0.15 if propre else 0.7) if x else None for x in mats]
     if plus:  # ni état ni usure sur une matière mesurée : elle est telle qu'elle a été mesurée
         etats = [M.tirer_etat(random.Random(0), x, -1.0) if x and "mesuree" in x else e for x, e in zip(mats, etats)]
@@ -854,8 +857,8 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
     n = np.linalg.norm(m.n, axis=1)
     m.n = np.where(n[:, None] > 0.5, m.n, [0, 0, 1.0])
     geo |= {"v": m.v.astype(np.float32), "f": m.f.astype(np.int32), "n": m.n.astype(np.float32), "e": m.mat.astype(np.uint8), "uv": m.uv.astype(np.float32)}
-    if trou:
-        geo["e_vrai"] = np.where(m.mat == len(mats) - 1, -1, m.mat).astype(np.int8)
+    if trou or len(vrais) > len(presents):
+        geo["e_vrai"] = np.array(vrais)[m.mat].astype(np.int8)
     liste = lambda x: np.asarray(x, float).tolist()
     desc = {"format": 2, "graine_usine": graine, "famille": famille, "jumeau": jumeau, "source": m.source, "licence": m.licence, "taille": taille, "cote": cote, "focale": focale, "cible": [0.0, 0.0, 0.0],
             "R": liste(np.stack([_regard(c).numpy() for c in C])), "C": liste(C), "led_pos": liste(pos), "led_axe": liste(axe), "mu": liste(mu), "I0": liste(I0), "support": support,
@@ -872,6 +875,20 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
         alea, h = random.Random(f"prise forcee {graine}"), np.random.default_rng([2100, graine])
     desc["prise"] = prise_de_vue(alea, h, desc, propre)
     return desc, geo
+
+
+def changer_de_trame(m, mats, vrais, alea, h, taille):
+    """Loi v4 : un même tissu dont le tissage change au milieu d'une pièce, sans couture, reste une seule matière (P1). Ajoute une matière jumelle à `mats`, sous le numéro vrai de la première dans `vrais`."""
+    from labo.sim2.chaussures import TABLE
+
+    for k in [k for k, x in enumerate(mats) if x and x["nom"] in ("mesh", "maille", "toile", "nylon") and x["A"] and x["A"][0] == "relief"]:
+        autres = [t for t in TABLE["matieres"][mats[k]["nom"]]["tuiles"] if t and t != mats[k]["A"][1]]
+        if alea.random() < 0.3 and autres and len(m.f) < 420_000:
+            champ = zone(alea, h, m, taille)[1]
+            couper(m, champ)
+            m.mat = np.where((m.mat == k) & (champ(m.v[m.f].mean(1)) > 0), len(mats), m.mat)
+            mats.append({**mats[k], "A": ("relief", alea.choice(autres), alea.randrange(M.VARIANTES))})
+            vrais.append(k)
 
 
 def ton_sur_ton(alea, h, n, n_pieces):
