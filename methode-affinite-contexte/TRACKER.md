@@ -3507,7 +3507,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
 - **Question** : E134 réunit des groupes brillants par leur reflet. Plus largement, le profil du reflet, la trame et la teinte, mesurés sur toute une région fine et sur toutes les vues, aident-ils à décider si deux régions sont la même matière ?
 - **Méthode** (`labo.reel.couples`) : couples de régions fines de la chaîne t13, M1 et `L1~`, régression logistique apprise sur les autres objets, chaque objet laissé de côté à son tour.
-- **Critère, écrit le 2026-12-29 à 00:52 UTC avant lecture** : perte hors objet plus basse d'au moins 5 % que celle de la cote de la chaîne seule, réglée de la même façon. Sinon l'idée s'arrête là, sans faire de cartes.
+- **Critère, écrit le 2026-12-29 à 00:46 UTC avant lecture** : perte hors objet plus basse d'au moins 5 % que celle de la cote de la chaîne seule, réglée de la même façon. Sinon l'idée s'arrête là, sans faire de cartes.
 
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
