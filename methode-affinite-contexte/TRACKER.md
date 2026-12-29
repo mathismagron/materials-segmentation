@@ -3329,7 +3329,9 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Exclus de l'apprentissage** : trois statuettes, un chapeau, une tasse en peluche. Restent quatorze objets, surtout mats et d'une seule matière.
 - **Reconstruits, 2026-12-29 à 00:00 UTC** : les quatorze objets, par nos normales photométriques puis RNb-NeuS2 (v2.0.3, deux heures de carte en tout). Silhouettes : IoU médiane de 0,95 à 0,99. Écart aux normales d'entrée : 5 à 14 degrés, sauf `obj_12_pine2` (31 degrés, très bruité, à ne pas utiliser). Le dessous, caché par le support, est inventé. Vu en grand sur quatre objets.
   Publiés avec leurs contrôles, `openillumination-rnbneus2/maillages/` du dépôt de données (CC BY 4.0, attribution). Contrôle : `labo.reel.openillum controler`.
-- **Suite possible** : ces objets n'ont pas d'étiquette et sont presque tous d'une seule matière. Ils serviraient surtout de contrôle « ne pas découper à tort » sur un autre dispositif (P8).
+- **Lisibles par la chaîne, 2026-12-29 à 00:46 UTC** (`labo.reel.openillum libre`, jeu `openillum_libre`, 22 vues, 30 lampes sur 142) : contrôle contre un modèle mat, corrélation médiane de 0,56 à 0,92 selon l'objet, contre 0,91 pour `plate` et 0,48 pour `moka_pot` de MARTINE. Écart d'échelle entre lampes 0,07 à 0,15 (0,13 et 0,30 pour MARTINE). Les gains de lampes mesurés et la rotation de leur repère sont nécessaires.
+  Réserves : photos JPEG 8 bits, bruitées dans le sombre, support absent du maillage, distance des lampes (1 m) non vérifiée, dessous inventé.
+- **À quoi ils servent** : pas d'étiquette, donc pas de note. Ils montrent si la chaîne tient sur un autre dispositif (P8) et si elle découpe à tort un objet d'une seule matière.
 
 ### E120. Une recoloration forte pendant l'apprentissage de l'avis visuel
 
