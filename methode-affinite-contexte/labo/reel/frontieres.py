@@ -176,7 +176,7 @@ def fusionner(V, i, portee=PORTEE_MM):
 
 def champ_moyen(U, permis, guide, dedans, poids=POIDS_CRF):
     """Champ moyen d'un modèle de Potts sur la grille [h, w] : deux cellules proches et de même aspect préfèrent la même matière. `U` [K, h, w], `guide` [C, h, w]."""
-    U = torch.where(permis, U, torch.tensor(-1e4))
+    U = torch.where(permis, U, U.new_tensor(-1e4))
     Q, r = U.softmax(0) * dedans, VOISINS_CRF
     pas = [(dy, dx) for dy in range(-r, r + 1) for dx in range(-r, r + 1) if (dy or dx) and dy * dy + dx * dx <= r * r]
     decaler = lambda x, dy, dx: torch.roll(x, (dy, dx), (-2, -1))

@@ -10,6 +10,7 @@ La carte garde ses cellules (`e`) et porte en plus `pixels` [h q, w q] : le grou
 
 import argparse
 from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
 from pathlib import Path
 
 import numpy as np
@@ -45,7 +46,7 @@ def guide_fin(photos, cas, lampes=3):
     return torch.from_numpy(np.concatenate([np.asarray(Image.open(f).convert("RGB"), np.float32) / 255 for f in ims if f.exists()], -1)).permute(2, 0, 1)
 
 
-def decider(e, forme, cellules, masque, mm, U, fine, dense, guide, portee=PORTEE_MM):
+def decider(e, forme, cellules, masque, mm, U, fine, dense, guide, portee=PORTEE_MM, dev="cpu"):
     """Groupe plus un de chaque pixel. `U` [cellules, K] : cote des avis lus par cellule. `fine` : (poids, moyennes, variances, biais, connus)."""
     h, w, q = (int(v) for v in forme)
     K = U.shape[1]
@@ -75,7 +76,8 @@ def decider(e, forme, cellules, masque, mm, U, fine, dense, guide, portee=PORTEE
     cote = torch.where(dehors, 50 * (un - 1), cote)
     y, xx = np.nonzero(bande.numpy())
     s_ = (slice(max(0, y.min() - 8), y.max() + 9), slice(max(0, xx.min() - 8), xx.max() + 9))
-    t = champ_moyen(cote[(slice(None), *s_)], permis[(slice(None), *s_)], guide[(slice(None), *s_)], torch.as_tensor(masque)[s_].float()).argmax(0)
+    ici = lambda x: x[(..., *s_)].to(dev)
+    t = champ_moyen(ici(cote), ici(permis), ici(guide), ici(torch.as_tensor(masque)).float()).argmax(0).cpu()
     r = torch.as_tensor(g).clone()
     r[s_] = torch.where(bande[s_], t + 1, r[s_])
     return r.numpy().astype(np.uint8)
@@ -86,7 +88,7 @@ def reprendre_un(tache):
 
     from labo.bords import avis_cellules
 
-    objet, source, sortie, denses, (fine, poids), avis, photos, portee = tache
+    objet, source, sortie, denses, (fine, poids), avis, photos, portee, dev = tache
     torch.set_num_threads(2)
     but, V, R = sortie / objet / "3d", [], []
     but.mkdir(parents=True, exist_ok=True)
@@ -106,7 +108,7 @@ def reprendre_un(tache):
         with np.load(photos / f"{f.stem}__0.npz") as p:
             masque = p["masque"]
         r["pixels"] = decider(v["e"], r["forme"], r["cellules"].astype(np.int64), masque, v["mm"], fusionner(V, i, portee + 1), (poids, *moyennes(z, biais, autre > 2.5, v["e"], K)[:2], biais, moyennes(z, biais, autre > 2.5, v["e"], K)[2]),
-                              lire_dense(denses / f"{f.stem}__0.npz", r["forme"]), guide_fin(photos, f.stem), portee)
+                              lire_dense(denses / f"{f.stem}__0.npz", r["forme"]), guide_fin(photos, f.stem), portee, dev)
         np.savez_compressed(but / f.name, **r)
     s = source / objet / "3d" / f"{objet}_surface.npz"
     (but / s.name).write_bytes(s.read_bytes())
@@ -126,10 +128,11 @@ def principal():
     p.add_argument("--photos", type=Path, default=S / "photos2")
     p.add_argument("--objets", type=lambda t: [o for y in t.split(",") for o in (DEV2 if y == "dev2" else (y,))], default=[*"moka_pot minotaur buddha Shoe Moulage sneakers plate".split(), *DEV2])
     p.add_argument("--fils", type=int, default=5)
+    p.add_argument("--dev", default="cpu", help="cuda : le champ moyen d'une vue de 1 266 pixels et de 45 groupes prend deux minutes sur processeur")
     a = p.parse_args()
     source = dossier_de(a.carte)
-    with ProcessPoolExecutor(a.fils) as ex:
-        for o in ex.map(reprendre_un, [(o, source, S / "cartes" / a.sortie / source.name, a.denses, a.fine, a.avis, a.photos, a.portee) for o in a.objets]):
+    with ProcessPoolExecutor(a.fils, mp_context=get_context("spawn")) as ex:
+        for o in ex.map(reprendre_un, [(o, source, S / "cartes" / a.sortie / source.name, a.denses, a.fine, a.avis, a.photos, a.portee, a.dev) for o in a.objets]):
             print(o, flush=True)
 
 
