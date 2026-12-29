@@ -1,0 +1,455 @@
+"""E151 : réunir les pièces de `labo.pieces3d` en matières. Un niveau de cote, puis l'épreuve du décor.
+
+    python -m labo.reunir faire <dossier de pièces> <reglages.json> <sortie> --essai "t13+M1+N115+q~" --tetes q=<avis>+<avis> [--niveaux -1,-0.6,-0.3,0] [--sans_decor] [--sans_verite]
+    python -m labo.reunir noter <sortie> [--officielle]
+    python -m labo.reunir essayer <dossier de pièces> <reglages.json> <sortie> --essai "t13+M1+N115+q~" --tetes q=<avis>+<avis>
+
+1. Deux groupes de pièces se réunissent tant que leur cote moyenne, plus le niveau, est positive. La cote est celle de la chaîne entre 3 000 points de surface : n'importe quelle liste d'avis, avec les poids de `labo.reel.moyenner`.
+2. L'épreuve du décor : l'avis visuel prend souvent une autre teinte pour une autre matière. Deux groupes qui brillent, de teintes franchement différentes, au même reflet à géométrie égale, sont la même matière (P1).
+   À teinte égale l'épreuve ne s'applique pas : une cote basse ne peut pas venir d'un décor. Deux groupes mats non plus, leur reflet ne dit rien.
+3. L'épreuve recommence tant qu'elle réunit, le couple au reflet le plus proche d'abord. Aucune vérité n'est lue pour réunir.
+
+`faire` écrit une carte par niveau dans `<sortie>/<essai>@<niveau>/<objet>/3d`, au format de `labo.surface`. Avec `<sortie>` = `~/s/cartes/<nom>`, `labo.reel.frontieres` et `labo.reel.pixels` la lisent sous le nom `<nom>:<essai>@<niveau>`.
+`noter` donne l'ARI sur les 3 000 points, comme `labo.pieces3d noter`, la part de surface détachée à tort des objets d'une seule matière, et refait la réunion avec deux autres tirages d'atomes. `--officielle` : la note de surface de `labo.reel.pile`.
+`essayer` juge une liste d'avis : niveau et seuil choisis sur les autres objets, pour trois tirages. Une sortie par liste d'avis : les mesures y sont gardées sous le nom de l'essai.
+
+Une nouvelle tête P1, pièces refaites avec elle :
+
+    python -m labo.reel.moyenner <reglages.json> --tetes q=<avis>+<avis>+avis/P1 --reseaux t13 M1 N115 --essais "t13+M1+N115+q~"
+    python -m labo.pieces3d preparer <dossier> --tetes q=<avis>+<avis>+avis/P1 --reseaux t13=<z> M1=<z> --photos <photos> --masques <masques>
+    python -m labo.pieces3d apprendre <dossier> <dossier>/regles.json
+    python -m labo.reunir essayer <dossier> <reglages.json> <sortie> --essai "t13+M1+N115+q~" --tetes q=<avis>+<avis>+avis/P1
+"""
+
+import argparse
+import hashlib
+import json
+import sys
+from concurrent.futures import ProcessPoolExecutor
+from functools import partial
+from pathlib import Path
+
+import numpy as np
+import torch
+from scipy.spatial import cKDTree
+
+from affinite_contexte.descripteurs import TRANCHES
+from labo.reel.avis import DEV2, S
+from labo.reel.empiler import HORS_REGLE
+from labo.reflets import COUVERTURE, INCLINAISON, PROFIL, TEINTE
+
+B = len(TRANCHES)
+NIVEAU, SEUIL = -0.3, 0.25                 # choisis par dix-huit tours sur dix-neuf (E151)
+BRILLANT, FRANCHE, COTE_MIN, MEME_TEINTE = 1.2, 0.4, -2.0, 0.25  # force du reflet, écart de teinte, cote la plus basse, écart entre teintes de reflet
+NIVEAUX, SEUILS = np.round(np.arange(-1.2, 0.01, 0.1), 2), (0, 0.15, 0.2, 0.25, 0.3, 0.35)  # la grille d'`essayer`, seuil 0 : la chaîne seule
+TIRAGES = (0, 1, 2)
+SEULES = ("plate", "d01_masque", "d02_theiere")  # une seule matière : tout ce qui se détache est une erreur
+CELLULES, SUR, FORCE, REFLET, FORME = 0, slice(1, 1 + B), slice(1 + B, 1 + 2 * B), slice(1 + 2 * B, 4 + 2 * B), slice(4 + 2 * B, 6 + 2 * B)  # colonnes des atomes
+PIC, COMPARE, VU = slice(1, 6), slice(1, 8), slice(2, 7)  # tranches d'angle où se lit la force du reflet, où deux reflets se comparent, où un atome doit être vu
+
+
+# ------------------------------------------------------------------------------------------------ réunir
+
+
+def par_la_cote(T, n, niveau):
+    """Groupe de chaque pièce. Les groupes se réunissent tant que leur cote moyenne, plus le niveau, est positive, les plus proches d'abord. `T` : somme des cotes entre pièces, `n` : points de chaque pièce. Une pièce sans point reste seule."""
+    g, T, n = np.arange(len(n)), T.copy(), n.copy()
+    moyenne = lambda t, k: np.where((n > 0) & (k > 0), t / np.maximum(n * k, 1e-12), -np.inf)
+    R = moyenne(T, n[:, None])
+    np.fill_diagonal(R, -np.inf)
+    while True:
+        a, b = divmod(int(R.argmax()), len(n))
+        if R[a, b] + niveau <= 0:
+            return g
+        T[a] += T[b]
+        T[:, a] += T[:, b]
+        n[a], n[b] = n[a] + n[b], 0
+        g[g == b] = a
+        R[b], R[:, b] = -np.inf, -np.inf
+        r = moyenne(T[a], n[a])
+        r[a] = -np.inf
+        R[a], R[:, a] = r, r
+
+
+def candidats(M, g):
+    """Couples de groupes à éprouver : tous deux brillants, de teintes franchement différentes, au reflet de même teinte, et que la cote n'exclut pas."""
+    k = np.unique(g[M["n"] > 0])
+    u = (g[:, None] == k).astype(float)
+    n, A = u.T @ M["n"], u.T @ M["sommes"]
+    ecart = lambda x: np.linalg.norm(x[:, None] - x[None], axis=-1)
+    pic = (A[:, FORCE] / np.maximum(A[:, SUR], 1e-9))[:, PIC].max(1)
+    teinte = ecart((u.T @ M["couleur"])[:, :3] / (u.T @ M["noeuds"])[:, None])
+    ok = (np.minimum(pic[:, None], pic) >= BRILLANT) & (teinte >= FRANCHE) & (ecart(A[:, REFLET] / np.maximum(A[:, CELLULES], 1)[:, None]) <= MEME_TEINTE) & (u.T @ M["T"] @ u / (n[:, None] * n) > COTE_MIN)
+    return [(k[a], k[b]) for a, b in zip(*np.nonzero(np.triu(ok, 1)))]
+
+
+def ecart_de_reflet(M, a, b, graine=0, combien=600, voisins=5):
+    """Écart entre les reflets des pièces `a` et `b` (masques), à géométrie égale : chaque atome se compare aux atomes de l'autre groupe de mêmes inclinaison, courbure et couverture d'angles.
+
+    Le relief de l'objet et la place des lampes changent la mesure du reflet autant qu'une autre matière. NaN si trop peu d'atomes se répondent."""
+    A = M["atomes"]
+    vu = A[:, SUR][:, VU].sum(1)
+    f = np.c_[np.log1p(vu), (A[:, FORME] / np.maximum(A[:, CELLULES], 1)[:, None]) * (4, 3)]
+    w, p = np.minimum(A[:, SUR][:, COMPARE], 20), A[:, FORCE][:, COMPARE] / np.maximum(A[:, SUR][:, COMPARE], 1e-6)
+    I, J = (np.flatnonzero(x[M["piece"]] & (vu > 40)) for x in (a, b))
+    if min(len(I), len(J)) < 12:
+        return np.nan
+    h, r = np.random.default_rng(graine), []
+    for I, J in ((I, J), (J, I)):
+        I = h.choice(I, min(combien, len(I)), False)
+        d, j = cKDTree(f[J]).query(f[I], k=voisins)
+        ici = d[:, -1] < 1
+        if ici.sum() >= 8:
+            I, j = I[ici], J[j[ici]]
+            q = np.minimum(w[I][:, None], w[j])
+            t = q.sum((0, 1))
+            r.append(np.sqrt(((q * (p[j] - p[I][:, None])).sum((0, 1)) ** 2 / np.maximum(t, 1e-6)).sum() / t.sum()))
+    return float(np.mean(r)) if r else np.nan
+
+
+def reunir(M, niveau=NIVEAU, seuil=SEUIL, graine=0, memo=None):
+    """Matière de chaque pièce. `seuil` 0 : la cote seule. `memo` : les écarts de reflet déjà mesurés, à garder d'un réglage à l'autre."""
+    g, memo = par_la_cote(M["T"], M["n"], niveau), {} if memo is None else memo
+    while seuil:
+        E = []
+        for a, b in candidats(M, g):
+            cle = graine, (g == a).tobytes(), (g == b).tobytes()
+            if cle not in memo:
+                memo[cle] = ecart_de_reflet(M, g == a, g == b, graine)
+            E.append((memo[cle], a, b))
+        E = [e for e in E if e[0] <= seuil]  # faux pour NaN
+        if not E:
+            break
+        _, a, b = min(E)
+        g = np.where(g == b, a, g)  # inutile de relire la cote : une moyenne ne dépasse pas la plus haute des deux, donc rien de neuf ne peut se réunir par elle
+    return g[M["relais"]]
+
+
+# ------------------------------------------------------------------------------------------------ mesurer un objet
+
+
+def cote_entiere(fichier):
+    """Cote d'un réseau entre ses appuis dans une vue, et ces appuis. Ce que rend `labo.reel.empiler.cote_reseau`, sans calculer les tuiles qu'il ne garde pas."""
+    from labo.pyramide import melanger, par_niveau, reprendre
+
+    la, ia, _ = reprendre(fichier)
+    s = melanger(par_niveau([x for x in la if x[0] == "entier"], len(ia)), {"entier": 1})
+    return (s + s.T) / 2, np.asarray(ia)
+
+
+def nappe_des_reseaux(objet, cas, reseaux, a):
+    """Appuis de chaque vue, et cote de chaque réseau entre les points de surface. Gardée dans `--nappes` : le long calcul ne se refait pas quand seule une tête change."""
+    from labo.reel.empiler import lecture_de
+    from labo.surface import RASANT, nappe
+
+    lecture = {m: (Path(a.lectures) / m if a.lectures else lecture_de(objet, m)) / "lectures" for m in reseaux}
+    cle = {m: (cas, [str(d), *((d / f"{c}.pt").stat().st_mtime for c in cas)]) for m, d in lecture.items()}
+    fichier = a.nappes / f"{objet}.pt"
+    garde = torch.load(fichier, weights_only=False) if fichier.exists() else {}
+    if manque := [m for m in reseaux if m not in garde or garde[m]["cle"] != cle[m]]:
+        V = []
+        for c in cas:
+            d, v = torch.load(a.rasters / f"{c}__0.pt", weights_only=False), {}
+            for m in manque:
+                v[f"S|{m}"], ia = cote_entiere(lecture[m] / f"{c}.pt")
+            V.append(v | {"P": d["P"].float()[ia].numpy(), "N": d["N"].float()[ia].numpy(), "F": d["x"][INCLINAISON].float()[ia].clamp(RASANT, 1).numpy() ** 2, "ia": ia})
+        s = nappe(V, [f"S|{m}" for m in manque])[4]
+        garde |= {m: {"cle": cle[m], "S": s[f"S|{m}"].half()} for m in manque} | {"V": [{k: v[k] for k in ("P", "N", "F", "ia")} for v in V]}
+        a.nappes.mkdir(parents=True, exist_ok=True)
+        torch.save(garde, fichier)
+    return garde["V"], {m: garde[m]["S"].float() for m in reseaux}
+
+
+def cote_des_points(objet, cas, a):
+    """Points de surface, somme pesée des avis entre eux, et leur matière (0 inconnue). Comme `labo.reel.couples.nappe_de`, mais un objet sans annotation passe aussi. `sneakers` : zone de réglage seule."""
+    from labo.reel.cotes import verite_de
+    from labo.reel.empiler import cote_tete
+    from labo.reel.moyenner import cote_moyenne, vecteurs
+    from labo.reel.zones import cote
+    from labo.surface import BORNE, nappe
+
+    r, membres = json.loads(a.reglages.read_text(encoding="utf-8"))[a.essai], a.essai.split("+")
+    reseaux, moyennees = [m for m in membres if m.rstrip("~") not in a.tetes], [m for m in membres if m[-1] == "~"]
+    V, L = nappe_des_reseaux(objet, cas, reseaux, a)
+    biais, E, noms = {}, [], []
+    for c, v in zip(cas, V):
+        for m in moyennees:
+            v[f"Z|{m}"], biais[m] = vecteurs(a.tetes[m[:-1]], c, v["ia"])
+        for m in (m for m in membres if m in a.tetes):
+            v[f"S|{m}"] = cote_tete(a.tetes[m], c, v["ia"])
+        if not a.sans_verite:
+            e, noms = verite_de(c, torch.load(a.rasters / f"{c}__0.pt", weights_only=False))
+            E.append(np.maximum(e, 0)[v["ia"]])
+    seules = [m for m in membres if m in a.tetes]
+    P, _, _, pool, s = nappe(V, [f"S|{m}" for m in seules], valeurs=[f"Z|{m}" for m in moyennees])  # mêmes points que la nappe des réseaux : le tirage ne dépend que des appuis
+    L |= {m: s[f"S|{m}"] for m in seules} | {m: cote_moyenne(s[f"Z|{m}"], biais[m]) for m in moyennees}
+    total = (sum(r["poids"][m] * L[m] for m in membres) - r["zero"]).clamp(-BORNE, BORNE).numpy()
+    e = np.array([E[k][i] for k, i in pool]) if E else np.zeros(len(P), int)
+    return P, total, np.where(cote(P) == -1, e, 0) if objet == "sneakers" else e, noms
+
+
+def lire_atomes(d, rasters):
+    """Sommes par atome sur toutes les vues : cellules, sûreté de chaque tranche d'angle, force du reflet pesée par elle, teinte du reflet, inclinaison et courbure."""
+    n, A = len(d["S"]["n"]), 0
+    for cas, i, sur in zip(d["cas"], d["noeud"], d["sur"]):
+        x = np.nan_to_num(torch.load(rasters / f"{cas}__0.pt", weights_only=False)["x"].double().numpy()[:, sur.numpy()])
+        w = np.expm1(x[COUVERTURE:COUVERTURE + B])
+        w = np.minimum(w * (w > 0.3), 20)
+        t = d["atome"][i].numpy()
+        A = A + np.stack([np.bincount(t, y, n) for y in np.r_[np.ones((1, len(t))), w, w * x[PROFIL:PROFIL + B], x[TEINTE:TEINTE + 3], x[INCLINAISON:INCLINAISON + 2]]], 1)
+    return A
+
+
+def cellules(place, sur, t):
+    """Pièce de chaque cellule d'une vue, cellules triées. `t` : pièce de celles du maillage. Une cellule hors du maillage prend la pièce la plus proche dans l'image."""
+    from scipy import ndimage
+
+    from labo.reel.frontieres import grille
+
+    c, forme = np.sort(place["cellules"]).astype(np.int64), place["forme"]
+    v = np.full(len(c), -1)
+    v[np.asarray(sur)] = t
+    g = grille(v, c, forme, -1)
+    g = g[tuple(ndimage.distance_transform_edt(g < 0, return_distances=False, return_indices=True))]
+    return g.reshape(-1)[c], {"forme": place["forme"], "origine": place["origine"], "cellules": c}
+
+
+def resumer(d, l, P, T, e):
+    """Ce que `reunir` lit d'un objet. `d` : l'objet préparé, `l` : pièce de chaque nœud, `P`, `T`, `e` : points de surface, cote entre eux, matière. Une pièce trop petite pour avoir un point suivra celle du point le plus proche."""
+    K, noeud = int(l.max()) + 1, cKDTree(d["P"].numpy()).query(P)[1]
+    piece = np.zeros(len(d["S"]["n"]), int)
+    piece[d["atome"].numpy()] = l
+    k, somme = l[noeud], lambda x: np.stack([np.bincount(piece, y, K) for y in np.asarray(x, float).T], 1)
+    u = np.eye(K, dtype=np.float32)[k]
+    n, noeuds = u.sum(0).astype(float), np.bincount(l, minlength=K)
+    centre = np.stack([np.bincount(l, y, K) for y in d["P"].numpy().T], 1) / np.maximum(noeuds, 1)[:, None]
+    relais = np.where(n > 0, np.arange(K), k[cKDTree(P).query(centre)[1]])
+    T = (u.T @ T @ u).astype(float)
+    return {"objet": d["objet"], "T": (T + T.T) / 2, "n": n, "noeuds": noeuds, "relais": relais, "piece": piece, "couleur": somme(d["S"]["couleur"]), "l": l, "P": d["P"].numpy(), "N": d["N"].numpy(), "noeud": noeud, "e": e}
+
+
+def mesures_de(sortie, essai, objet):
+    return sortie / "mesures" / essai.replace("|", "_") / f"{objet}.pt"
+
+
+def mesurer(objet, a):
+    """Tout ce qu'un objet demande, gardé dans `<sortie>/mesures/<essai>` tant que ni les pièces, ni la chaîne ne changent."""
+    from labo import pieces3d as p3
+
+    torch.set_num_threads(1)
+    fichier, r = mesures_de(a.sortie, a.essai, objet), json.loads(a.reglages.read_text(encoding="utf-8"))[a.essai]
+    age = lambda dossier, motif: max((f.stat().st_mtime for f in Path(dossier).glob(motif)), default=0)
+    pieces = [age(a.dossier, f"{objet}.pt"), age(a.decoupe / objet / "3d", "*_surface.npz")] if a.decoupe else [age(a.dossier, f"{objet}.pt"), hashlib.sha256(a.regles.read_bytes()).hexdigest()]
+    cle = [a.essai, r["poids"], r["zero"], {t: [(x, age(x, f"{objet}_*.npz")) for x in d.split("+")] for t, d in a.tetes.items()}, str(a.dossier), str(a.decoupe), pieces, str(a.rasters), str(a.lectures), a.sans_verite]
+    if fichier.exists() and (M := torch.load(fichier, weights_only=False))["cle"] == cle:
+        return M
+    d = p3.charger(a.dossier, objet, a.dev)
+    if a.decoupe:
+        with np.load(a.decoupe / objet / "3d" / f"{objet}_surface.npz") as z:
+            l = z["matiere"].astype(np.int64)
+    else:
+        l = p3.pieces(d, json.loads(a.regles.read_text(encoding="utf-8")), vues=False)[3]
+    d["S"] = {k: x.cpu() for k, x in d["S"].items()}
+    P, T, e, noms = cote_des_points(objet, d["cas"], a)
+    M = resumer(d, l, P, T, e) | {"cle": cle, "noms": noms, "atomes": lire_atomes(d, a.rasters), "vues": {}}
+    M["sommes"] = np.stack([np.bincount(M["piece"], y, len(M["n"])) for y in M["atomes"].T], 1)
+    for cas, i, sur in zip(d["cas"], d["noeud"], d["sur"]):
+        M["vues"][cas] = cellules(torch.load(a.rasters / f"{cas}__0.pt", weights_only=False)["place"], sur, l[i.numpy()])
+    fichier.parent.mkdir(parents=True, exist_ok=True)
+    torch.save(M, fichier)
+    return M
+
+
+# ------------------------------------------------------------------------------------------------ écrire et noter
+
+
+def ecrire(M, g, niveau, but):
+    """Une matière par cellule de chaque vue et par nœud de la surface, aux mêmes numéros, la plus étendue d'abord. Rend leur nombre."""
+    noms, i = np.unique(g, return_inverse=True)
+    rang = np.argsort(np.argsort(-np.bincount(i, M["noeuds"]), kind="stable"))[i].astype(np.uint8 if len(noms) < 255 else np.uint16)
+    but.mkdir(parents=True, exist_ok=True)
+    for cas, (t, place) in M["vues"].items():
+        np.savez_compressed(but / f"{cas}.npz", e=rang[t], tous=rang[t][None], decalages=np.array([niveau]), **place)
+    np.savez_compressed(but / f"{M['objet']}_surface.npz", points=M["P"], normales=M["N"], matiere=rang[M["l"]])
+    return len(noms)
+
+
+def ari(M, par_noeud):
+    """ARI sur les points de surface dont la matière est connue. NaN sans vérité."""
+    from labo.reel.zones import ari_table, table
+
+    q = M["e"] > 0
+    return ari_table(table(M["e"][q], par_noeud[M["noeud"]][q])[0]) if q.any() else float("nan")
+
+
+def officielle(objet, dossier):
+    """La note de surface de `labo.reel.pile`, écrite dans `note.txt` comme lui. `sneakers` : zone de réglage. `plate` : la part restée d'un seul tenant."""
+    from labo.reel import avis, zones
+
+    if objet in ("sneakers", "plate"):
+        n = zones.noter(objet, dossier / "3d", "reglage" if objet == "sneakers" else "tout")["principale"]
+        note = n["ari"] if objet == "sneakers" else 1 - n["detachee"], n["groupes"]
+    else:
+        note = avis.noter(objet, dossier)
+    (dossier / "note.txt").write_text(f"{note[0]} {note[1]}")
+    return note[0]
+
+
+def nom_de(a, niveau):
+    return f"{a.essai}{'_sans_decor' if a.sans_decor else ''}".replace("|", "_") + (f"@{niveau:g}" if niveau else "")
+
+
+def faire_un(objet, a):
+    M, memo, L = mesurer(objet, a), {}, []
+    for x in a.niveaux:
+        carte = a.sortie / nom_de(a, x)
+        L.append(ecrire(M, reunir(M, x, 0 if a.sans_decor else a.seuil, memo=memo), x, carte / objet / "3d"))
+        (carte / "reunion.json").write_text(json.dumps({"essai": a.essai, "niveau": x, "seuil": 0 if a.sans_decor else a.seuil}), encoding="utf-8")
+    return objet, len(M["n"]), L
+
+
+def noter_un(objet, a):
+    """{carte: ARI de la carte écrite puis des autres tirages d'atomes, part détachée du plus grand groupe, note officielle}."""
+    M, memo, R = {}, {}, {}
+    for carte in a.cartes:
+        f = carte / objet / "3d" / f"{objet}_surface.npz"
+        if f.exists():
+            r = json.loads((carte / "reunion.json").read_text(encoding="utf-8"))
+            if M.get("essai") != r["essai"]:
+                M, memo = torch.load(mesures_de(a.sortie, r["essai"], objet), weights_only=False) | {"essai": r["essai"]}, {}
+            with np.load(f) as z:
+                e = z["matiere"]
+            autres = [ari(M, reunir(M, r["niveau"], r["seuil"], t, memo)[M["l"]]) for t in TIRAGES[1:]] if r["seuil"] else []
+            R[carte.name] = {"tirages": [ari(M, e), *autres], "detachee": float(1 - np.bincount(e).max() / len(e)), "officielle": officielle(objet, carte / objet) if a.officielle else None}
+    return objet, R
+
+
+# ------------------------------------------------------------------------------------------------ juger une liste d'avis
+
+
+def essayer_un(objet, a):
+    """ARI de chaque réglage de la grille : [tirages, niveaux, seuils]."""
+    M, memo = mesurer(objet, a), {}
+    return objet, np.array([[[ari(M, reunir(M, x, s, t, memo)[M["l"]]) for s in SEUILS] for x in NIVEAUX] for t in TIRAGES])
+
+
+def choisir(A):
+    """Meilleur réglage d'objets notés [objets, niveaux, seuils], chaque niveau adouci par ses deux voisins : un réglage qui ne tient qu'à un cran ne compte pas."""
+    p = np.pad(A.mean(0), ((1, 1), (0, 0)), mode="edge")
+    m = p[:-2] / 4 + p[1:-1] / 2 + p[2:] / 4
+    return np.unravel_index(m.argmax(), m.shape)
+
+
+def de_cote(A, regle=True):
+    """Note de chaque objet au réglage choisi sur les autres. `A` : {objet: [niveaux, seuils]}. `HORS_REGLE` ne sert jamais à choisir. `regle` faux : la chaîne seule."""
+    A = {o: x if regle else x[:, :1] for o, x in A.items()}
+    C = {o: choisir(np.stack([A[p] for p in A if p != o and p not in HORS_REGLE])) for o in A}
+    return {o: float(A[o][C[o]]) for o in A}, C
+
+
+def bilan(A):
+    """Le tableau d'`essayer`. `A` : {objet: [tirages, niveaux, seuils]}."""
+    moyenne, objets = lambda d: float(np.mean(list(d.values()))), list(A)
+    L, reels, rendus = [], [o for o in A if o not in DEV2], [o for o in A if o in DEV2]
+    for t in TIRAGES:
+        D = {o: x[t] for o, x in A.items()}
+        (chaine, _), (regle, C) = de_cote(D, False), de_cote(D)
+        m = np.mean(list(D.values()), 0)
+        i, j = np.unravel_index(m.argmax(), m.shape)
+        L.append({"chaine": chaine, "regle": regle})
+        choix = {f"{NIVEAUX[x]:g} et {SEUILS[y]:g}": sum(c == (x, y) for c in C.values()) for x, y in set(C.values())}
+        print(f"tirage {t} : objet de côté {moyenne(regle):.3f}, chaîne {moyenne(chaine):.3f}   meilleur réglage commun {m.max():.3f} ({NIVEAUX[i]:g} et {SEUILS[j]:g}), chaîne {m[:, 0].max():.3f}   réglages choisis {choix}")
+        for nom, appris, juges in (("rendus, jugés sur les réels", rendus, reels), ("réels, jugés sur les rendus", reels, rendus)):
+            q = [np.stack([D[o] for o in g if g is juges or o not in HORS_REGLE]) for g in (appris, juges) if g]
+            if len(q) == 2:
+                c, s = choisir(q[0]), choisir(q[0][:, :, :1])
+                print(f"           réglé sur les {nom} : {q[1][(slice(None), *c)].mean():.3f}, chaîne {q[1][:, s[0], 0].mean():.3f}")
+    print(f"\n{'objet de côté':14s}{'chaîne':>8s}{'règle':>8s}   par tirage")
+    for o in objets:
+        print(f"{o:14s}{np.mean([x['chaine'][o] for x in L]):8.3f}{np.mean([x['regle'][o] for x in L]):8.3f}   " + " ".join(f"{x['regle'][o]:.3f}" for x in L))
+    print(f"\nmoyenne de tous les objets par niveau, puis `sneakers`\n{'':8s}" + "".join(f"{s:>7g}" for s in SEUILS))
+    M = {o: x.mean(0) for o, x in A.items()}
+    for i, x in enumerate(NIVEAUX):
+        print(f"{x:+8.2f}" + "".join(f"{y:7.3f}" for y in np.mean([m[i] for m in M.values()], 0)) + ("   " + "".join(f"{y:7.3f}" for y in M["sneakers"][i]) if "sneakers" in M else ""))
+    return {"par_tirage": L, "grille": {o: x.tolist() for o, x in A.items()}}
+
+
+def tableau(R):
+    """Le tableau de `noter`. `R` : {objet: {carte: notes}}."""
+    cartes = list(dict.fromkeys(c for r in R.values() for c in r))
+    ligne = lambda nom, v, d=3: print(f"{nom:24s}" + "".join(f"{x:>10s}" if isinstance(x, str) else f"{x:10.{d}f}" if x == x else f"{'':>10s}" for x in v))
+    for debut in dict.fromkeys(c.partition("@")[0] for c in cartes):
+        ici = sorted((c for c in cartes if c.partition("@")[0] == debut), key=lambda c: float(c.partition("@")[2] or 0))
+        lire = lambda f: [[f(r[c]) if c in r else np.nan for c in ici] for r in R.values()]
+        print(f"\n{debut}")
+        ligne("ARI sur les points", [c.partition("@")[2] or "0" for c in ici])
+        for o, v in zip(R, lire(lambda n: n["tirages"][0])):
+            ligne(o, v)
+        ligne("moyenne", np.nanmean(lire(lambda n: n["tirages"][0]), 0))
+        for t in TIRAGES[1:]:
+            if all(len(r[c]["tirages"]) > t for r in R.values() for c in ici if c in r):
+                ligne(f"  tirage {t}", np.nanmean(lire(lambda n: n["tirages"][t]), 0))
+        bougent = sorted({o for o, r in R.items() for c in ici if c in r and np.ptp(r[c]["tirages"]) > 0.01})
+        print("  change de plus de 0,01 d'un tirage à l'autre :", ", ".join(bougent) or "aucun objet")
+        for o in (o for o in SEULES if o in R):
+            ligne(f"détachée, {o}", [R[o][c]["detachee"] if c in R[o] else np.nan for c in ici], 4)  # une miette suffit à mettre l'ARI à 0
+        if any(r[c]["officielle"] is not None for r in R.values() for c in ici if c in r):
+            for o, v in zip(R, lire(lambda n: n["officielle"])):
+                ligne(f"officielle, {o}", v)
+            ligne("officielle, moyenne", np.nanmean(lire(lambda n: n["officielle"]), 0))
+
+
+def principal(argv=None):
+    from labo.reel.couples import TOUS
+
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    s = p.add_subparsers(dest="commande", required=True)
+    for n in ("faire", "essayer", "noter"):
+        q = s.add_parser(n)
+        if n != "noter":
+            q.add_argument("dossier", type=Path, help="le dossier de `labo.pieces3d preparer`")
+            q.add_argument("reglages", type=Path, help="les poids écrits par `labo.reel.moyenner`")
+        q.add_argument("sortie", type=Path)
+        q.add_argument("--objets", type=lambda x: x.split(","), default=list(TOUS))
+        q.add_argument("--fils", type=int, default=3)
+        if n == "noter":
+            q.add_argument("--officielle", action="store_true")
+            q.add_argument("--json", type=Path)
+            continue
+        q.add_argument("--essai", required=True)
+        q.add_argument("--tetes", type=lambda x: x.split("=", 1), nargs="*", default=[])
+        q.add_argument("--regles", type=Path, help="règles de `labo.pieces3d apprendre`, `<dossier>/regles.json` par défaut")
+        q.add_argument("--decoupe", type=Path, help="les pièces déjà écrites par `labo.pieces3d decouper`, au lieu de les refaire")
+        q.add_argument("--rasters", type=Path, default=S / "e102/refs")
+        q.add_argument("--nappes", type=Path, default=S / "nappes_reseaux", help="où garder la cote des réseaux entre les points")
+        q.add_argument("--lectures", type=Path, help="`<dossier>/<réseau>` au lieu des lectures de développement")
+        q.add_argument("--sans_verite", action="store_true", help="un objet sans annotation : il se réunit, il ne se note pas")
+        q.add_argument("--dev", default="cpu", help="où se découpent les pièces")
+        if n == "faire":
+            q.add_argument("--niveaux", type=lambda x: [float(y) for y in x.split(",")], default=[NIVEAU])
+            q.add_argument("--seuil", type=float, default=SEUIL)
+            q.add_argument("--sans_decor", action="store_true")
+    a = p.parse_args([f" {x}" if x[:1] == "-" and x[1:2].isdigit() else x for x in (sys.argv[1:] if argv is None else argv)])  # `--niveaux -1,-0.6` n'est pas une option
+    assert "straw_hat" not in a.objets, "straw_hat ne se lit pas ici"
+    assert a.commande != "essayer" or not a.sans_verite and len(a.objets) > 2, "sans vérité ou sans autres objets, rien ne se juge"
+    if a.commande == "noter":
+        a.cartes = sorted(f.parent for f in a.sortie.glob("*/reunion.json"))
+        a.objets = [o for o in a.objets if any((c / o / "3d").exists() for c in a.cartes)]
+    else:
+        a.tetes, a.regles = dict(a.tetes), a.regles or a.dossier / "regles.json"
+    with ProcessPoolExecutor(a.fils) as ex:
+        if a.commande == "faire":
+            for o, pieces, L in ex.map(partial(faire_un, a=a), a.objets):
+                print(f"{o:14s} {pieces:4d} pièces, matières par niveau " + " ".join(f"{x:g}:{k}" for x, k in zip(a.niveaux, L)), flush=True)
+            return
+        R = dict(ex.map(partial(noter_un if a.commande == "noter" else essayer_un, a=a), a.objets))
+    if a.commande == "noter":
+        tableau(R)
+        if a.json:
+            a.json.write_text(json.dumps(R, indent=1, ensure_ascii=False), encoding="utf-8")
+    else:
+        (a.sortie / f"essai_{a.essai}.json".replace("|", "_")).write_text(json.dumps(bilan(R), indent=1, ensure_ascii=False), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    principal()
