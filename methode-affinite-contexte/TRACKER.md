@@ -3730,6 +3730,20 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   - **À dire dans la même phrase** : t13 muni des mêmes finitions fait 0,538 au même niveau, et l'écart d'ARI avec lui n'est pas établi. À un niveau choisi après coup, il fait même 0,639, mais il perd alors `moka_pot` (0,32), `minotaur` (0,13) et `Moulage` (0,43). Le gain d'ARI sur cet objet vient donc des finitions autant que des nouveaux avis.
   - **Ce que les avis apportent, à finitions égales** : 12 matières entières contre 7, des frontières nettement plus justes (0,67 contre 0,54 à 1 mm), et de meilleures notes dès que l'on compte le tissu du talon et celui de la tige comme un seul (0,68 contre 0,47).
   - La zone de contrôle donne les mêmes chiffres que celle de réglage, à 0,02 près. Le réglage tient donc sur d'autres points de l'objet.
+- **Lecture unique de `straw_hat`, 2026-12-29 à 09:52 UTC**, sans rien changer depuis `sneakers`. Cartes faites par `final.sh` avant de télécharger la vérité (tressage 86 %, ruban en tissu 14 %).
+
+  | Carte | ARI, intervalle à 95 % | groupes de plus de 1 % | matières entières | écart de la chaîne |
+  |---|---|---|---|---|
+  | **chaîne figée** | **0,953** [0,94, 0,96] | **2 pour 2** | **2** | |
+  | t13 tel qu'avant la mission | 0,858 [0,83, 0,88] | 3 | 1 | +0,095 [+0,08, +0,12] |
+  | t13, mêmes finitions, -0,25 | 0,898 [0,87, 0,92] | 3, et une dizaine de miettes dans le ruban | 1 | +0,055 [+0,04, +0,08] |
+  | couleur seule, nombre de groupes inconnu | 0,626 [0,53, 0,69] | 5 | 1 | +0,328 [+0,26, +0,42] |
+  | couleur seule, à qui l'on donne deux groupes | 0,968 [0,96, 0,98] | 2 | 2 | -0,015 [-0,03, -0,01] |
+  | bandes au hasard | -0,02, 95e centile 0,07 | | | |
+
+  - La chaîne trouve seule le bon nombre de matières et garde chacune entière, sur un objet jamais lu. Ici l'avance sur t13 à finitions égales est établie.
+  - **Ce que cela ne prouve pas** : le ruban et la paille n'ont pas la même couleur. Une séparation par la couleur fait aussi bien, si on lui dit qu'il y a deux matières. L'objet montre que la chaîne tient sur un objet neuf, pas qu'elle résout un cas où la couleur échoue. Sa vérité est une préannotation relue.
+  - `straw_hat` est maintenant consommé. Plus aucun objet réel annoté n'est vierge.
 
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
