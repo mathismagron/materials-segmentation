@@ -3752,6 +3752,12 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Essai** : loi `v3+tissus/epais`, un tissu AxF sur 25 seulement, tous de la même couleur dans une scène (lot `tE1`, 1 200 scènes). Tête L12 : la recette de L9, la meilleure tête seule, avec les lots sA1, mA1, rc1 et tE1.
 - **Critère, écrit le 2026-12-29 à 10:02 UTC avant l'entraînement** : cotes de -0,5 au plus entre feutre et pastilles et entre fourrure et tissu ras, et perte hors objet avec t13 et M1 de 0,2150 au plus.
 
+### E143. Les miettes du vote
+
+- **Constat, vu sur la carte finale de `sneakers`** (zone de réglage) : le vote laisse de petits groupes en trop. La bande jaune y est en trois morceaux, et l'objet entier compte 32 groupes, dont 9 de plus de 1 %.
+- **Essai** (`labo.consensus.absorber`, `--miettes 0.01`) : après le vote, un groupe de moins de 1 % des points rejoint celui avec lequel sa cote moyenne est la plus haute, si la chaîne dit « même matière » au niveau demandé. Un petit groupe que tout oppose aux autres reste seul.
+- **Critère, écrit avant lecture** : moyenne lissée d'E130 pas plus basse de plus de 0,002, F-score à 1 mm pas plus bas de plus de 0,005, et au moins un tiers de groupes en moins. La chaîne d'E141 et ses preuves ne changent pas : ce serait un nettoyage pour la suite.
+
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
 - **Modèle de sélection de matière de DuMaS** (poids publics, recherche seulement, `labo.dumas_selection`, recalcul conforme au code des auteurs à 1e-7 près en moyenne) : cliquer sur la tige ou sur un lacet prend presque tout le blanc de la chaussure, tissus et plastiques ensemble. Il lit une image sans reflet, comme nos têtes. Gardé comme avis d'appoint, à essayer sous une lampe si le temps le permet.

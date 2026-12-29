@@ -32,3 +32,24 @@ def reunir(partitions, mini, decalage=0.0):
     S = 12 * (accord(partitions) - 0.5)
     r, (g,) = deux_matrices(S, S, mini, [12 * decalage])
     return g[r]
+
+
+def absorber(g, S, decalage, part=0.01):
+    """E143 : le vote laisse des miettes, de petits groupes que les partitions n'ont pas rangés deux fois au même endroit. Chacun (moins de `part` des points) rejoint le groupe avec lequel sa cote moyenne est la plus haute,
+    si la chaîne dit « même matière » au niveau demandé. Un petit groupe que tout oppose aux autres reste seul : ce peut être une vraie petite pièce."""
+    g = np.unique(np.asarray(g), return_inverse=True)[1]
+    u = torch.nn.functional.one_hot(torch.as_tensor(g)).float()
+    n = u.sum(0).numpy().astype(float)
+    R = (u.T @ S.float() @ u).numpy().astype(float) / n[:, None] / n[None]
+    vers, vivants = np.arange(len(n)), list(range(len(n)))
+    while True:
+        petits = [a for a in vivants if n[a] < part * len(g)]
+        x = max(((R[a, b], a, b) for a in petits for b in vivants if b != a), default=(-np.inf, 0, 0))
+        if x[0] + decalage <= 0:
+            return np.unique(vers[g], return_inverse=True)[1]
+        _, a, b = x
+        ligne = (n[a] * R[a] + n[b] * R[b]) / (n[a] + n[b])
+        R[b], R[:, b] = ligne, ligne
+        n[b] += n[a]
+        vers[vers == a] = b
+        vivants.remove(a)

@@ -30,14 +30,14 @@ def un_objet(tache):
     """Tous les essais et tous les niveaux d'un objet : ses vues ne se lisent et ne se réunissent qu'une fois."""
     from affinite_contexte.partition import appuis_min
     from labo.bords import avis_cellules
-    from labo.consensus import NIVEAUX, reporter
+    from labo.consensus import NIVEAUX, absorber, reporter
     from labo.consensus import reunir as consensus
     from labo.pyramide import deux_matrices
     from labo.reel.moyenner import cote_moyenne, vecteurs
     from labo.surface import BORNE, PURE, ecrire, nappe, vue
 
     torch.set_num_threads(3)
-    objet, essais, tetes, sortie, pure, lectures, refs, note, decalages, tau, fins, points, graine, tirages = tache
+    objet, essais, tetes, sortie, pure, lectures, refs, note, decalages, tau, fins, points, graine, tirages, miettes = tache
     dossier_de = lambda e, x: sortie / (f"{e}@{x:g}" if x else e).replace("|", "_") / objet
     lue = lambda d: tuple(float(x) for x in (d / "note.txt").read_text().split())
     a_faire = {e: [x for x in decalages if not (dossier_de(e, x) / "note.txt").exists()] for e in essais}
@@ -98,6 +98,8 @@ def un_objet(tache):
                     for x, g in zip(autour, gs):
                         votes[x].append(reporter(Pt, Nt, pt, g[r], P, N))
                 r, gs = np.arange(len(P)), [consensus([g for d in NIVEAUX for g in votes[x + d]], mini) for x in a_faire[e]]
+                if miettes:
+                    gs = [absorber(g, s[f"S|{e}"], x, miettes) for g, x in zip(gs, a_faire[e])]
             else:
                 r, gs = deux_matrices(s[f"S|{e}"], s[f"S|{e}"], mini, a_faire[e])
         for x, g in zip(a_faire[e], gs if a_faire[e] else ()):
@@ -133,6 +135,7 @@ def principal():
     p.add_argument("--bords", action="store_true", help="bords repris d'après les avis, cellule par cellule (E128)")
     p.add_argument("--graine", type=int, default=0, help="tirage des points de surface")
     p.add_argument("--tirages", type=int, default=1, help="nombre de tirages qui votent, avec les niveaux voisins à 0,25 près (E138)")
+    p.add_argument("--miettes", type=float, default=0.0, help="après le vote, un groupe plus petit que cette part rejoint le plus proche si la cote le veut (E143)")
     p.add_argument("--points", type=int, default=3000, help="points de toute la surface où se décide la partition")
     a = p.parse_args()
     objets = [o for x in a.objets.split(",") for o in (DEV2 if x == "dev2" else (x,))]
@@ -141,7 +144,7 @@ def principal():
     assert set(objets) <= {*OBJETS, *DEV2, "sneakers", "plate"} or a.sans_note and set(objets) <= set(OPENILLUM) or a.preuve_finale and objets == ["straw_hat"], "straw_hat : une seule fois, avec --preuve_finale"
     R, tetes = json.loads(a.reglages.read_text(encoding="utf-8")), dict(x.split("=", 1) for x in a.tetes)
     decalages = [float(x) for x in a.decalages.split(",")]
-    taches = [(o, {e: R[e] for e in a.essais}, tetes, a.sortie, a.pure, a.lectures, a.refs, not a.sans_note and o not in SANS_NOTE, decalages, a.tau, a.bords, a.points, a.graine, a.tirages) for o in objets]
+    taches = [(o, {e: R[e] for e in a.essais}, tetes, a.sortie, a.pure, a.lectures, a.refs, not a.sans_note and o not in SANS_NOTE, decalages, a.tau, a.bords, a.points, a.graine, a.tirages, a.miettes) for o in objets]
     with ProcessPoolExecutor(min(a.fils, len(taches))) as ex:
         T = {(e, x, o): (s, k) for L in ex.map(un_objet, taches) for e, x, o, s, k in L}
     (a.sortie / f"notes_{a.decalages}.json").write_text(json.dumps([[*c, *v] for c, v in T.items()], indent=1), encoding="utf-8")
