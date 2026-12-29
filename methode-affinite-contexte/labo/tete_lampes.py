@@ -64,10 +64,14 @@ class TeteLampes(nn.Module):
             self.zero = nn.Linear(large, 1)
             nn.init.zeros_(self.zero.weight), nn.init.zeros_(self.zero.bias)
 
+    def lire(self, couches, base):
+        """Les lampes réunies [N, 2 large], avant la description."""
+        h = self.une(torch.cat([p(F.layer_norm(c.float(), c.shape[-1:])) for p, c in zip(self.projections, couches)], -1)) + self.role[base.long()][:, None]
+        return torch.cat([h.mean(0), h.amax(0)], -1)
+
     def forward(self, couches, base, tirage=None):
         """`couches` : un tableau [K, N, D] par couche. `base` [K] : vrai pour l'image de base. Rend z [N, 32]. Avec contexte, rend aussi le biais de cette scène."""
-        h = self.une(torch.cat([p(F.layer_norm(c.float(), c.shape[-1:])) for p, c in zip(self.projections, couches)], -1)) + self.role[base.long()][:, None]
-        h = torch.cat([h.mean(0), h.amax(0)], -1)
+        h = self.lire(couches, base)
         if not self.contexte:
             return self.toutes(h)
         x = self.toutes[0](h)

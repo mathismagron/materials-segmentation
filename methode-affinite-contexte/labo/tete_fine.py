@@ -23,7 +23,7 @@ import torch.nn.functional as F
 from PIL import Image
 from torch import nn
 
-from labo.tete_lampes import choisir_images, descripteurs, ordre_de
+from labo.tete_lampes import TeteLampes, choisir_images, descripteurs, ordre_de
 from labo.tete_visuelle import TISSU, VOISINES, charger_modele
 from labo.visuel import GRIS, Bloc, nom_objet, permettre
 
@@ -31,22 +31,27 @@ PAS = 2  # pixels par description
 
 
 class Fine(nn.Module):
+    """Une tête à plusieurs lampes déjà apprise (`socle`, `labo.tete_lampes`) donne la description de chaque carré de 16 pixels. La branche fine y ajoute une correction tous les deux pixels, nulle au départ :
+    la tête fine commence donc au niveau de la meilleure tête d'avant. Partie de rien, elle n'y arrivait pas (E146, premier essai)."""
+
     def __init__(self, dims, d=256, sortie=32, larges=(32, 96, 192)):
         super().__init__()
         self.dims = list(dims)
         a, b, c = larges
-        self.projections = nn.ModuleList(nn.Linear(x, d) for x in self.dims)
-        self.une = nn.Sequential(nn.GELU(), nn.Linear(len(self.dims) * d, d), nn.GELU())
-        self.role = nn.Parameter(torch.zeros(2, d))
+        self.socle = TeteLampes(dims, large=d, sortie=sortie)
         self.role_fin = nn.Parameter(torch.zeros(2, a, 1, 1))
         self.e2 = nn.Sequential(nn.Conv2d(4, a, 5, 2, 2), nn.GroupNorm(1, a), nn.GELU(), nn.Conv2d(a, a, 3, 1, 1))
         self.e4 = nn.Sequential(nn.GroupNorm(1, a), nn.Conv2d(a, b, 2, 2), Bloc(b), Bloc(b))
         self.e8 = nn.Sequential(nn.GroupNorm(1, b), nn.Conv2d(b, c, 2, 2), Bloc(c), Bloc(c))
-        self.m16 = nn.Sequential(nn.Conv2d(2 * d, d, 1), Bloc(d))
+        self.m16 = nn.Sequential(nn.Conv2d(2 * d + sortie, d, 1), Bloc(d))
         self.m8 = nn.Sequential(nn.Conv2d(d + 2 * c, c, 1), Bloc(c), Bloc(c))
         self.m4 = nn.Sequential(nn.Conv2d(c + 2 * b, 128, 1), Bloc(128), Bloc(128))
         self.m2 = nn.Sequential(nn.Conv2d(128 + 2 * a, 64, 1), Bloc(64), nn.GroupNorm(1, 64), nn.Conv2d(64, sortie, 1))
-        self.biais = nn.Parameter(torch.tensor(2.0))
+        nn.init.zeros_(self.m2[-1].weight), nn.init.zeros_(self.m2[-1].bias)
+
+    @property
+    def biais(self):
+        return self.socle.biais
 
     def forward(self, couches, toiles, base):
         """`couches` : [K, D, g, g] par couche de DINOv3. `toiles` [K, 3, C, C] uint8, `base` [K]. Rend z [32, C / 2, C / 2]."""
@@ -56,13 +61,16 @@ class Fine(nn.Module):
         f4 = self.e4(f2)
         f8 = self.e8(f4)
         reunir = lambda f: torch.cat([f.mean(0), f.amax(0)], 0)[None]
-        h = [p(F.layer_norm(c.permute(0, 2, 3, 1).float(), c.shape[1:2])) for p, c in zip(self.projections, couches)]
-        h = (self.une(torch.cat(h, -1)) + self.role[base.long()][:, None, None]).permute(0, 3, 1, 2)
+        gh, gw = couches[0].shape[-2:]
+        gros = lambda v: v.T.reshape(1, -1, gh, gw)
+        with torch.autocast(x.device.type, enabled=False):  # en pleine précision, comme le socle a appris
+            h = self.socle.lire([c.flatten(2).transpose(1, 2) for c in couches], base)
+            z16 = gros(self.socle.toutes(h))
         monter = lambda f: F.interpolate(f, scale_factor=2, mode="bilinear", align_corners=False)
-        y = self.m16(reunir(h))
+        y = self.m16(torch.cat([gros(h), z16], 1))
         y = self.m8(torch.cat([monter(y), reunir(f8)], 1))
         y = self.m4(torch.cat([monter(y), reunir(f4)], 1))
-        return self.m2(torch.cat([monter(y), reunir(f2)], 1))[0]
+        return (F.interpolate(z16.float(), scale_factor=16 // PAS, mode="bilinear", align_corners=False) + self.m2(torch.cat([monter(y), reunir(f2)], 1)).float())[0]
 
 
 # ------------------------------------------------------------------------------------------------ les exemples
@@ -150,9 +158,9 @@ def transformer(ex, cote, dev, couleur):
     if rng.random() < couleur:
         z = zones(h2, w2, rng, g, dev)
         gains = torch.exp(0.35 * torch.randn(8, 1, device=dev, generator=g) + 0.3 * torch.randn(8, 3, device=dev, generator=g)).clamp(0.3, 3)[z].permute(2, 0, 1)
-        if metaux:
+        if metaux:  # la teinte d'un métal fait partie de la matière, sa clarté non
             grand = F.interpolate(m[None, None].float(), (h2, w2), mode="nearest-exact")[0, 0]
-            gains = torch.where(torch.isin(grand, torch.tensor(metaux, device=dev, dtype=grand.dtype)), 1.0, gains)
+            gains = torch.where(torch.isin(grand, torch.tensor(metaux, device=dev, dtype=grand.dtype)), gains.mean(0, keepdim=True), gains)
         lin = lin * gains
     if metaux and rng.random() < 0.35:  # gravures et marques sombres sur un métal : un décor, pas une autre matière
         grand = F.interpolate(m[None, None].float(), (h2, w2), mode="nearest-exact")[0, 0]
@@ -309,7 +317,13 @@ def apprendre(a):
             tete = Fine([c.shape[1] for c in cartes]).to(a.dev)
             if a.depart:
                 tete.load_state_dict(torch.load(a.depart, map_location="cpu", weights_only=True)["tete"])
-            opt = torch.optim.AdamW([{"params": [p for n, p in tete.named_parameters() if n != "biais"], "weight_decay": 0.05, "facteur": 1}, {"params": [tete.biais], "weight_decay": 0.0, "facteur": 10}], lr=a.taux)
+            if a.socle:
+                e_ = torch.load(a.socle, map_location="cpu", weights_only=True)
+                assert e_["modele"] == a.modele and not e_.get("contexte"), a.socle
+                tete.socle.load_state_dict(e_["tete"])
+            sien = lambda n: n.startswith("socle.") and n != "socle.biais"
+            opt = torch.optim.AdamW([{"params": [p for n, p in tete.named_parameters() if not n.startswith("socle.")], "weight_decay": 0.05, "facteur": 1},
+                                     {"params": [p for n, p in tete.named_parameters() if sien(n)], "weight_decay": 0.05, "facteur": a.taux_socle}, {"params": [tete.biais], "weight_decay": 0.0, "facteur": 1}], lr=a.taux)
             moyenne = {k: v.detach().clone() for k, v in tete.state_dict().items()}
             if repris:
                 tete.load_state_dict(repris["tete"]), opt.load_state_dict(repris["opt"])
@@ -439,14 +453,16 @@ def principal(argv=None):
     b.add_argument("--images", type=int, default=5)
     b.add_argument("--lot", type=int, default=4)
     b.add_argument("--cote", type=int, default=768)
-    b.add_argument("--taux", type=float, default=6e-4)
+    b.add_argument("--taux", type=float, default=5e-4)
     b.add_argument("--local", type=float, default=1.0, help="poids des paires proches")
-    b.add_argument("--couleur", type=lambda x: dict(zip(("simulee", "dumas", "dms"), map(float, x.split(",")))), default={"simulee": 0.25, "dumas": 0.3, "dms": 0.4}, help="part des exemples où des zones changent de couleur")
+    b.add_argument("--couleur", type=lambda x: dict(zip(("simulee", "dumas", "dms"), map(float, x.split(",")))), default={"simulee": 0.5, "dumas": 0.5, "dms": 0.5}, help="part des exemples où des zones changent de couleur")
     b.add_argument("--parts", help="part de chaque lot dans les scènes simulées : `vR1:4,rc1:1`")
     b.add_argument("--sans_reserve", type=lambda f: set(json.loads(Path(f).read_text())), help="liste de fichiers à ne pas lire")
     b.add_argument("--paires", type=float, default=0.5, help="part des scènes simulées lues sous deux poses à la fois")
     b.add_argument("--modele", default="dinov3")
     b.add_argument("--depart", type=Path)
+    b.add_argument("--socle", type=Path, help="tête de `labo.tete_lampes` d'où partir")
+    b.add_argument("--taux_socle", type=float, default=0.1, help="taux du socle, en part du taux de la branche fine")
     b.add_argument("--graine", type=int, default=1)
     b.add_argument("--ouvriers", type=int, default=4)
     b.add_argument("--tous_les", type=int, default=100)
