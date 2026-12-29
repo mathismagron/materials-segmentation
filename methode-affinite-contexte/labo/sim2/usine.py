@@ -91,6 +91,7 @@ PIECES = {
     "socle_figurine": "figurine statue_(sculpture) bust_(sculpture) toy rubber_duck duck elephant horse lion dinosaur robot owl gnome".split(),
 }
 RESERVE = (12_000, 20_000)  # scènes du réseau qui lit l'avis d'une tête (loi v4) : d'autres modèles de chaussures que ceux de la tête
+# Loi v5 (E155) : la loi v4, où une même matière moulée est nervurée ici et lisse là
 FIN = 1300  # pixels au plus dans le diamètre d'une chaussure (loi v4)
 VUES = ([4, 5, 6, 8, 12, 16, 24, 32], [0.06, 0.05, 0.09, 0.5, 0.12, 0.08, 0.06, 0.04])
 
@@ -608,11 +609,12 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
     if plus:
         from labo.sim2 import mesurees as B
 
-        assert base in ("v3", "v4") and plus in ("mesurees", "vrais", *B.FORCEES), loi
+        assert base in ("v3", "v4", "v5") and plus in ("mesurees", "vrais", *B.FORCEES), loi
     forcee = plus in ("tissus", "tissus_simules", "souples")
-    riche = base == "v4"  # comme la loi v3, avec des chaussures plus riches
-    assert base in ("v1", "v2", "v3", "v4", "sombre") and set(sans) <= {"etats", "metaux", "lueur", "proches", "chaussures"}, loi
-    familles = {"v2": FAMILLES_V2, "v3": FAMILLES_V3, "v4": FAMILLES_V4}.get(base, FAMILLES)
+    nervures = base == "v5"  # la loi v4, où une même matière moulée peut être nervurée ici et lisse là
+    riche = base in ("v4", "v5")  # comme la loi v3, avec des chaussures plus riches
+    assert base in ("v1", "v2", "v3", "v4", "v5", "sombre") and set(sans) <= {"etats", "metaux", "lueur", "proches", "chaussures"}, loi
+    familles = {"v2": FAMILLES_V2, "v3": FAMILLES_V3, "v4": FAMILLES_V4, "v5": FAMILLES_V4}.get(base, FAMILLES)
     base = "v3" if riche else base
     if "chaussures" in sans:  # « v4-chaussures » : les autres objets seuls, avec leurs décors francs
         familles = {k: x for k, x in familles.items() if not k.startswith("chaussure")}
@@ -836,6 +838,8 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
     vrais = [k if x else -1 for k, x in enumerate(mats)]
     if riche and roles is not None and not plus:
         changer_de_trame(m, mats, vrais, alea, h, taille)
+    if nervures:
+        nervurer(m, mats, vrais, random.Random(f"nervures {graine}"), np.random.default_rng([2154, graine]), taille)
     etats = [M.tirer_etat(alea, x, 0.15 if propre else 0.7) if x else None for x in mats]
     if plus:  # ni état ni usure sur une matière mesurée : elle est telle qu'elle a été mesurée
         etats = [M.tirer_etat(random.Random(0), x, -1.0) if x and "mesuree" in x else e for x, e in zip(mats, etats)]
@@ -904,6 +908,29 @@ def changer_de_trame(m, mats, vrais, alea, h, taille):
             m.mat = np.where((m.mat == k) & (champ(m.v[m.f].mean(1)) > 0), len(mats), m.mat)
             mats.append({**mats[k], "A": ("relief", alea.choice(autres), alea.randrange(M.VARIANTES))})
             vrais.append(k)
+
+
+MOULEES = ("strie", "strie", "strie", "gaufre", "picots_caoutchouc", "plastique_vdi", "soft_touch")
+
+
+def nervurer(m, mats, vrais, alea, h, taille, part=0.6):
+    """Loi v5 (E155) : un plastique, un caoutchouc ou une mousse moulés portent des nervures, un quadrillage ou un grain sur une partie seulement, sans changer de matière. Le film et la semelle d'une vraie chaussure sont ainsi.
+    Tantôt une zone à travers une pièce, tantôt quelques pièces entières. Ajoute des matières jumelles à `mats`, sous leur numéro vrai dans `vrais`."""
+    for k in [k for k, x in enumerate(mats) if x and x["sur"] in ("plastique", "caoutchouc", "mousse") and "mesuree" not in x]:
+        if alea.random() > part or len(m.f) > 420_000:
+            continue
+        ses = np.unique(m.piece[m.mat == k])
+        tuiles = [t for t in MOULEES if not mats[k]["A"] or t != mats[k]["A"][1]]
+        for _ in range(alea.choice([1, 1, 2])):
+            if len(ses) > 1 and alea.random() < 0.35:
+                ici = np.isin(m.piece, alea.sample(list(ses), alea.randint(1, len(ses) - 1)))
+            else:
+                champ = zone(alea, h, m, taille)[1]
+                couper(m, champ)
+                ici = champ(m.v[m.f].mean(1)) > 0
+            m.mat = np.where((m.mat == k) & ici, len(mats), m.mat)
+            mats.append({**mats[k], "A": ("relief", alea.choice(tuiles), alea.randrange(M.VARIANTES))})
+            vrais.append(vrais[k])
 
 
 def ton_sur_ton(alea, h, n, n_pieces):

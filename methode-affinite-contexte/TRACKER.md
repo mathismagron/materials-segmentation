@@ -4031,6 +4031,14 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Ce que cela ne prouve pas** : l'épreuve du décor ne change aucune de ces cartes, et la trame une seule. Presque aucun de ces objets n'oppose les cas pour lesquels on les a ajoutées. La chaîne ne nuit pas ailleurs, c'est tout ce qu'on peut dire.
 - **À revoir en premier** : le bonus de contact, instable sur la citrouille émaillée (5,0 % de la surface sans lui, 10,7 % à 0,25, 5,5 % à 0,5).
 
+### E155. Une même matière moulée, nervurée ici et lisse là
+
+- **D'où elle vient** : sur l'image de la pose 43, l'assemblage avec P2 coupe le film jaune de `sneakers` en deux, là où ses nervures commencent. Nos scènes n'en contiennent aucun exemple : la loi v4 change la trame d'un tissu, d'un cuir ou d'un caoutchouc sans changer sa matière, jamais celle d'un plastique ni d'une mousse. Un réseau y apprend donc que des nervures annoncent une autre matière.
+- **Ce qui change** : loi `v5` (`usine.nervurer`), la loi v4 où six plastiques, caoutchoucs et mousses sur dix portent des nervures, un quadrillage, des picots ou un grain sur une zone ou sur quelques pièces seulement. Même numéro de matière.
+- **Plan** : lot vN1, 600 scènes, graines 20000 à 20599, puis une tête fine P5, même recette que P4 (relief, tirage par pièce, décors), départ L1b, autre graine, avec vN1.
+- **Critère, écrit le 2026-12-29 à 23:32 UTC avant toute production** : (1) `p~` avec P5 (P2, P3, P4, P5) a une perte hors objet plus basse d'au moins 1 % que `p~` sans elle, et `minotaur` et `moka_pot` ne perdent pas plus de 0,02 de perte. (2) Dans la chaîne candidate, critère d'E153 aux deux réglages. (3) Mécanisme, lu à part : la cote de P5 entre les deux morceaux du film de `sneakers` est plus haute que celle de P2, P3 et P4. Si (3) échoue, l'explication est fausse même si la note monte.
+- **Réserve** : l'idée vient d'une faute lue sur `sneakers`. Ce qu'elle y gagne ne prouve rien, il faut qu'elle aide aussi ailleurs.
+
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
 - **Modèle de sélection de matière de DuMaS** (poids publics, recherche seulement, `labo.dumas_selection`, recalcul conforme au code des auteurs à 1e-7 près en moyenne) : cliquer sur la tige ou sur un lacet prend presque tout le blanc de la chaussure, tissus et plastiques ensemble. Il lit une image sans reflet, comme nos têtes. Gardé comme avis d'appoint, à essayer sous une lampe si le temps le permet.

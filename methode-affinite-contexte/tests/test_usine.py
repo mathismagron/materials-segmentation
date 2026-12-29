@@ -105,3 +105,25 @@ def test_stockage_perd_moins_que_le_bruit_du_capteur():
     x = torch.exp(torch.linspace(math.log(1e-5), math.log(1.0), 4000))[:, None]
     y = decoder(_entier(_delta(coder(x))))
     assert ((x - y).abs() <= 0.27 * torch.sqrt(A + B * x) + 1e-7).all()
+
+
+def test_nervures_sans_changer_de_matiere():
+    """Loi v5 : les triangles nervurés gardent la vraie matière de leur plastique, et rien d'autre ne bouge."""
+    from labo.sim2.usine import nervurer
+
+    n = 40
+    x, y = np.meshgrid(np.linspace(0, 60, n), np.linspace(0, 60, n))
+    v = np.stack([x.ravel(), y.ravel(), np.zeros(n * n)], 1)
+    a = (np.arange(n - 1)[:, None] * n + np.arange(n - 1)).ravel()
+    f = np.concatenate([np.stack([a, a + 1, a + n], 1), np.stack([a + 1, a + n + 1, a + n], 1)])
+    vus = 0
+    for g in range(12):
+        m = SimpleNamespace(v=v.copy(), n=np.tile([0.0, 0, 1], (len(v), 1)), f=f.copy(), piece=(f.min(1) % n > n // 2).astype(int))
+        m.mat = m.piece.copy()
+        mats, vrais = [matiere(), matiere(sur="tissu", sorte="tissu")], [0, 1]
+        nervurer(m, mats, vrais, random.Random(g), np.random.default_rng(g), 60.0)
+        assert len(mats) == len(vrais) and set(vrais[2:]) <= {0} and m.mat.max() < len(mats)
+        assert (np.array(vrais)[m.mat] == m.piece).all()
+        assert all(k["A"][0] == "relief" and k["r"] == mats[0]["r"] for k in mats[2:])
+        vus += len(mats) > 2 and (m.mat > 1).any()
+    assert vus >= 4

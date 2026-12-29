@@ -1,6 +1,6 @@
 # Bilan de la quatrième mission : découper `sneakers` seul, avec des bords nets
 
-Du 2026-12-28 au 2026-12-30, branche `exp/E111-vers-sneakers`, fiches E111 à E142 de [`TRACKER.md`](TRACKER.md). Lisible sans avoir rien suivi.
+Du 2026-12-28 au 2026-12-30, branche `exp/E111-vers-sneakers`, fiches E111 à E154 de [`TRACKER.md`](TRACKER.md). Lisible sans avoir rien suivi.
 
 Les notes sont des ARI : 1 veut dire que la carte est celle de l'annotation, 0 qu'elle ne vaut pas mieux que le hasard.
 
@@ -12,6 +12,9 @@ Les notes sont des ARI : 1 veut dire que la carte est celle de l'annotation, 0 q
 4. **Les bords sont nets.** À un millimètre près, les frontières de `sneakers` sont justes à 0,67 (F-score), contre 0,36 pour t13 et 0,48 pour la chaîne d'hier.
 5. **La chaîne tient sur un autre dispositif.** Sur douze objets d'OpenIllumination, avec d'autres lampes, d'autres caméras et des maillages que nous avons reconstruits, un seul est nettement faux.
 6. **La réserve la plus importante** : une bonne part du gain vient des finitions (vote, bords, reflets), qui servent à n'importe quel réseau. t13 muni de ces finitions fait 0,538 sur la zone de contrôle, et l'écart avec nous n'y est pas établi en ARI. Ce que nos nouveaux avis ajoutent se voit ailleurs : 12 matières entières sur 14 contre 7, des bords plus justes (0,67 contre 0,54), et tous les autres objets.
+
+7. **Depuis la preuve, `sneakers` a encore beaucoup progressé, mais ce n'est plus une preuve.** Une nouvelle version découpe d'abord l'objet en pièces, lit la trame des tissus dans le relief, puis reprend les bords. Sur la zone de réglage : **0,75** contre 0,55, et sur les seize objets à plusieurs matières 0,92 contre 0,89. Les contours sont justes à un demi-millimètre près pour 0,80 en moyenne, 0,61 sur `sneakers` (0,76 et 0,53 avant). Voir « Après la preuve ».
+8. **La chaussure n'est pas encore parfaite.** Avec les mêmes pièces et des décisions toutes justes, elle ferait 0,915. Restent surtout des morceaux d'une même matière coupés en deux, et deux couples de matières trop proches.
 
 ![sneakers](figures/nuit4_sneakers.jpg)
 
@@ -121,7 +124,7 @@ Le groupe a demandé d'aller plus loin : une chaussure parfaitement découpée, 
 | chaîne de la preuve | 0,55 |
 | des pièces d'abord, réunies par une règle commune | 0,64 |
 | **la trame lue dans le relief** | **0,71** |
-| bords repris après la réunion | **0,73** |
+| bords repris après la réunion | **0,75** |
 | @@DERNIER@@ | @@DERNIERN@@ |
 | plafond : toutes les décisions justes, avec ces pièces | 0,915 |
 
@@ -156,6 +159,20 @@ Le groupe a demandé d'aller plus loin : une chaussure parfaitement découpée, 
 **Sur treize objets neufs**, jugés à l'oeil face à la chaîne de la preuve : mieux trois fois, pareil huit fois, un peu moins bien deux fois. Le ballon a des rainures continues, le champignon ses trois matières (0,927). Le hérisson reste raté. Presque aucun de ces objets n'oppose deux tissus blancs ou un décor brillant : la chaîne ne nuit pas ailleurs, elle n'y prouve pas son progrès.
 
 **Ce qui reste faux sur `sneakers`** : la semelle intérieure et la doublure réunies (0,050, l'annotateur a répondu « je ne sais pas »), le daim des oeillets avec les lacets, la coque en deux morceaux, un film noir avec la doublure. Aucune autre faute ne vaut 0,03. L'impureté des pièces près des bords coûte 0,055.
+
+@@SEIZE@@
+
+## Où le temps est passé
+
+@@TEMPS@@
+
+## Coût
+
+@@COUT@@
+
+## Suite conseillée
+
+@@SUITE@@
 
 ## Limites à garder en tête
 
