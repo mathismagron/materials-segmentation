@@ -1,17 +1,18 @@
 """E151 : réunir les pièces de `labo.pieces3d` en matières. Un niveau de cote, puis l'épreuve du décor.
 
-    python -m labo.reunir faire <dossier de pièces> <reglages.json> <sortie> --essai "t13+M1+N115+q~" --tetes q=<avis>+<avis> [--niveaux -1,-0.6,-0.3,0] [--sans_decor] [--sans_verite]
+    python -m labo.reunir faire <dossier de pièces> <reglages.json> <sortie> --essai "t13+M1+N115+q~" --tetes q=<avis>+<avis> [--niveaux -1,-0.6,-0.3,0] [--contact 0.25] [--sans_decor] [--sans_verite]
     python -m labo.reunir noter <sortie> [--officielle]
     python -m labo.reunir essayer <dossier de pièces> <reglages.json> <sortie> --essai "t13+M1+N115+q~" --tetes q=<avis>+<avis>
 
 1. Deux groupes de pièces se réunissent tant que leur cote moyenne, plus le niveau, est positive. La cote est celle de la chaîne entre 3 000 points de surface : n'importe quelle liste d'avis, avec les poids de `labo.reel.moyenner`.
 2. L'épreuve du décor : l'avis visuel prend souvent une autre teinte pour une autre matière. Deux groupes qui brillent, de teintes franchement différentes, au même reflet à géométrie égale, sont la même matière (P1).
    À teinte égale l'épreuve ne s'applique pas : une cote basse ne peut pas venir d'un décor. Deux groupes mats non plus, leur reflet ne dit rien.
-3. L'épreuve recommence tant qu'elle réunit, le couple au reflet le plus proche d'abord. Aucune vérité n'est lue pour réunir.
+3. Le contact, sur demande : un morceau entouré par l'autre groupe est plus souvent la même matière qu'une pièce posée ailleurs. La cote de deux groupes monte de `--contact` fois la part du contour du plus petit qui touche l'autre.
+4. L'épreuve recommence tant qu'elle réunit, le couple au reflet le plus proche d'abord. Aucune vérité n'est lue pour réunir.
 
 `faire` écrit une carte par niveau dans `<sortie>/<essai>@<niveau>/<objet>/3d`, au format de `labo.surface`. Avec `<sortie>` = `~/s/cartes/<nom>`, `labo.reel.frontieres` et `labo.reel.pixels` la lisent sous le nom `<nom>:<essai>@<niveau>`.
 `noter` donne l'ARI sur les 3 000 points, comme `labo.pieces3d noter`, la part de surface détachée à tort des objets d'une seule matière, et refait la réunion avec deux autres tirages d'atomes. `--officielle` : la note de surface de `labo.reel.pile`.
-`essayer` juge une liste d'avis : niveau et seuil choisis sur les autres objets, pour trois tirages. Une sortie par liste d'avis : les mesures y sont gardées sous le nom de l'essai.
+`essayer` juge une liste d'avis : niveau, contact et seuil choisis sur les autres objets, pour trois tirages, à côté de la même règle sans contact et de la chaîne seule. Une sortie par liste d'avis : les mesures y sont gardées sous le nom de l'essai.
 
 Une nouvelle tête P1, pièces refaites avec elle :
 
@@ -41,7 +42,8 @@ from labo.reflets import COUVERTURE, INCLINAISON, PROFIL, TEINTE
 B = len(TRANCHES)
 NIVEAU, SEUIL = -0.3, 0.25                 # choisis par dix-huit tours sur dix-neuf (E151)
 BRILLANT, FRANCHE, COTE_MIN, MEME_TEINTE = 1.2, 0.4, -2.0, 0.25  # force du reflet, écart de teinte, cote la plus basse, écart entre teintes de reflet
-NIVEAUX, SEUILS = np.round(np.arange(-1.2, 0.01, 0.1), 2), (0, 0.15, 0.2, 0.25, 0.3, 0.35)  # la grille d'`essayer`, seuil 0 : la chaîne seule
+NIVEAUX, CONTACTS, SEUILS = np.round(np.arange(-1.2, 0.01, 0.1), 2), (0, 0.25, 0.5, 0.75, 1, 1.5), (0, 0.15, 0.2, 0.25, 0.3, 0.35)  # la grille d'`essayer`, contact et seuil 0 : la chaîne seule
+VERSIONS = {"chaîne": np.s_[:, :1, :1], "règle": np.s_[:, :1], "contact": np.s_[:]}  # les parts de la grille où chaque version choisit
 TIRAGES = (0, 1, 2)
 SEULES = ("plate", "d01_masque", "d02_theiere")  # une seule matière : tout ce qui se détache est une erreur
 CELLULES, SUR, FORCE, REFLET, FORME = 0, slice(1, 1 + B), slice(1 + B, 1 + 2 * B), slice(1 + 2 * B, 4 + 2 * B), slice(4 + 2 * B, 6 + 2 * B)  # colonnes des atomes
@@ -51,24 +53,33 @@ PIC, COMPARE, VU = slice(1, 6), slice(1, 8), slice(2, 7)  # tranches d'angle où
 # ------------------------------------------------------------------------------------------------ réunir
 
 
-def par_la_cote(T, n, niveau):
-    """Groupe de chaque pièce. Les groupes se réunissent tant que leur cote moyenne, plus le niveau, est positive, les plus proches d'abord. `T` : somme des cotes entre pièces, `n` : points de chaque pièce. Une pièce sans point reste seule."""
-    g, T, n = np.arange(len(n)), T.copy(), n.copy()
-    moyenne = lambda t, k: np.where((n > 0) & (k > 0), t / np.maximum(n * k, 1e-12), -np.inf)
-    R = moyenne(T, n[:, None])
-    np.fill_diagonal(R, -np.inf)
+def par_la_cote(T, n, niveau, bord=None, contact=0):
+    """Groupe de chaque pièce. Les groupes se réunissent tant que leur cote moyenne, plus le niveau, est positive, les plus proches d'abord. `T` : somme des cotes entre pièces, `n` : points de chaque pièce. Une pièce sans point reste seule.
+
+    `bord` : longueur de frontière entre pièces. `contact` : ce que gagne la cote d'un groupe tout entouré par l'autre."""
+    g, T, n = np.arange(len(n)), T.copy(), n.astype(float)
+    F = bord.copy() if contact else np.zeros_like(T)
+    tour = F.sum(1)
+
+    def cotes(a):
+        petit = np.where(n < n[a], tour, tour[a])
+        ok = (n > 0) & (n[a] > 0) & (np.arange(len(n)) != a)
+        return np.where(ok, T[a] / np.maximum(n[a] * n, 1e-12) + contact * F[a] / np.maximum(petit, 1e-9), -np.inf)
+
+    R = np.stack([cotes(a) for a in range(len(n))])
     while True:
-        a, b = divmod(int(R.argmax()), len(n))
+        a, b = sorted(divmod(int(R.argmax()), len(n)))
         if R[a, b] + niveau <= 0:
             return g
-        T[a] += T[b]
-        T[:, a] += T[:, b]
+        tour[a] += tour[b] - 2 * F[a, b]
+        for X in (T, F):
+            X[a] += X[b]
+            X[:, a] += X[:, b]
+        F[a, a], F[b], F[:, b] = 0, 0, 0
         n[a], n[b] = n[a] + n[b], 0
         g[g == b] = a
         R[b], R[:, b] = -np.inf, -np.inf
-        r = moyenne(T[a], n[a])
-        r[a] = -np.inf
-        R[a], R[:, a] = r, r
+        R[a] = R[:, a] = cotes(a)
 
 
 def candidats(M, g):
@@ -107,9 +118,12 @@ def ecart_de_reflet(M, a, b, graine=0, combien=600, voisins=5):
     return float(np.mean(r)) if r else np.nan
 
 
-def reunir(M, niveau=NIVEAU, seuil=SEUIL, graine=0, memo=None):
-    """Matière de chaque pièce. `seuil` 0 : la cote seule. `memo` : les écarts de reflet déjà mesurés, à garder d'un réglage à l'autre."""
-    g, memo = par_la_cote(M["T"], M["n"], niveau), {} if memo is None else memo
+def reunir(M, niveau=NIVEAU, seuil=SEUIL, graine=0, memo=None, contact=0):
+    """Matière de chaque pièce. `seuil` 0 : pas d'épreuve du décor. `memo` : ce qui est déjà calculé, à garder d'un réglage à l'autre."""
+    memo = {} if memo is None else memo
+    if (niveau, contact) not in memo:
+        memo[niveau, contact] = par_la_cote(M["T"], M["n"], niveau, M["bord"], contact)
+    g = memo[niveau, contact]
     while seuil:
         E = []
         for a, b in candidats(M, g):
@@ -121,7 +135,7 @@ def reunir(M, niveau=NIVEAU, seuil=SEUIL, graine=0, memo=None):
         if not E:
             break
         _, a, b = min(E)
-        g = np.where(g == b, a, g)  # inutile de relire la cote : une moyenne ne dépasse pas la plus haute des deux, donc rien de neuf ne peut se réunir par elle
+        g = np.where(g == b, a, g)  # la cote n'est pas relue : une moyenne ne dépasse pas la plus haute des deux, donc sans contact rien de neuf ne peut se réunir par elle
     return g[M["relais"]]
 
 
@@ -224,8 +238,10 @@ def resumer(d, l, P, T, e):
     n, noeuds = u.sum(0).astype(float), np.bincount(l, minlength=K)
     centre = np.stack([np.bincount(l, y, K) for y in d["P"].numpy().T], 1) / np.maximum(noeuds, 1)[:, None]
     relais = np.where(n > 0, np.arange(K), k[cKDTree(P).query(centre)[1]])
-    T = (u.T @ T @ u).astype(float)
-    return {"objet": d["objet"], "T": (T + T.T) / 2, "n": n, "noeuds": noeuds, "relais": relais, "piece": piece, "couleur": somme(d["S"]["couleur"]), "l": l, "P": d["P"].numpy(), "N": d["N"].numpy(), "noeud": noeud, "e": e}
+    T, bord = (u.T @ T @ u).astype(float), np.zeros((K, K))
+    a, longueur = piece[d["aretes"].cpu().numpy()], d["longueur"].cpu().numpy()
+    np.add.at(bord, (a[0], a[1]), longueur * (a[0] != a[1]))
+    return {"objet": d["objet"], "T": (T + T.T) / 2, "bord": bord + bord.T, "n": n, "noeuds": noeuds, "relais": relais, "piece": piece, "couleur": somme(d["S"]["couleur"]), "l": l, "P": d["P"].numpy(), "N": d["N"].numpy(), "noeud": noeud, "e": e}
 
 
 def mesures_de(sortie, essai, objet):
@@ -240,7 +256,7 @@ def mesurer(objet, a):
     fichier, r = mesures_de(a.sortie, a.essai, objet), json.loads(a.reglages.read_text(encoding="utf-8"))[a.essai]
     age = lambda dossier, motif: max((f.stat().st_mtime for f in Path(dossier).glob(motif)), default=0)
     pieces = [age(a.dossier, f"{objet}.pt"), age(a.decoupe / objet / "3d", "*_surface.npz")] if a.decoupe else [age(a.dossier, f"{objet}.pt"), hashlib.sha256(a.regles.read_bytes()).hexdigest()]
-    cle = [a.essai, r["poids"], r["zero"], {t: [(x, age(x, f"{objet}_*.npz")) for x in d.split("+")] for t, d in a.tetes.items()}, str(a.dossier), str(a.decoupe), pieces, str(a.rasters), str(a.lectures), a.sans_verite]
+    cle = [a.essai, r["poids"], r["zero"], {t: [(x, age(x, f"{objet}_*.npz")) for x in d.split("+")] for t, d in a.tetes.items()}, str(a.dossier), str(a.decoupe), pieces, str(a.rasters), str(a.lectures), a.sans_verite, "bord"]  # le dernier mot change quand les mesures gardées changent de forme
     if fichier.exists() and (M := torch.load(fichier, weights_only=False))["cle"] == cle:
         return M
     d = p3.charger(a.dossier, objet, a.dev)
@@ -296,15 +312,15 @@ def officielle(objet, dossier):
 
 
 def nom_de(a, niveau):
-    return f"{a.essai}{'_sans_decor' if a.sans_decor else ''}".replace("|", "_") + (f"@{niveau:g}" if niveau else "")
+    return f"{a.essai}{'_sans_decor' if a.sans_decor else ''}{f'_contact{a.contact:g}' if a.contact else ''}".replace("|", "_") + (f"@{niveau:g}" if niveau else "")
 
 
 def faire_un(objet, a):
     M, memo, L = mesurer(objet, a), {}, []
     for x in a.niveaux:
         carte = a.sortie / nom_de(a, x)
-        L.append(ecrire(M, reunir(M, x, 0 if a.sans_decor else a.seuil, memo=memo), x, carte / objet / "3d"))
-        (carte / "reunion.json").write_text(json.dumps({"essai": a.essai, "niveau": x, "seuil": 0 if a.sans_decor else a.seuil}), encoding="utf-8")
+        L.append(ecrire(M, reunir(M, x, 0 if a.sans_decor else a.seuil, memo=memo, contact=a.contact), x, carte / objet / "3d"))
+        (carte / "reunion.json").write_text(json.dumps({"essai": a.essai, "niveau": x, "seuil": 0 if a.sans_decor else a.seuil, "contact": a.contact}), encoding="utf-8")
     return objet, len(M["n"]), L
 
 
@@ -319,7 +335,7 @@ def noter_un(objet, a):
                 M, memo = torch.load(mesures_de(a.sortie, r["essai"], objet), weights_only=False) | {"essai": r["essai"]}, {}
             with np.load(f) as z:
                 e = z["matiere"]
-            autres = [ari(M, reunir(M, r["niveau"], r["seuil"], t, memo)[M["l"]]) for t in TIRAGES[1:]] if r["seuil"] else []
+            autres = [ari(M, reunir(M, r["niveau"], r["seuil"], t, memo, r["contact"])[M["l"]]) for t in TIRAGES[1:]] if r["seuil"] else []
             R[carte.name] = {"tirages": [ari(M, e), *autres], "detachee": float(1 - np.bincount(e).max() / len(e)), "officielle": officielle(objet, carte / objet) if a.officielle else None}
     return objet, R
 
@@ -328,50 +344,67 @@ def noter_un(objet, a):
 
 
 def essayer_un(objet, a):
-    """ARI de chaque réglage de la grille : [tirages, niveaux, seuils]."""
+    """ARI de chaque réglage de la grille : [tirages, niveaux, contacts, seuils]."""
     M, memo = mesurer(objet, a), {}
-    return objet, np.array([[[ari(M, reunir(M, x, s, t, memo)[M["l"]]) for s in SEUILS] for x in NIVEAUX] for t in TIRAGES])
+    return objet, np.array([[[[ari(M, reunir(M, x, s, t, memo, c)[M["l"]]) for s in SEUILS] for c in CONTACTS] for x in NIVEAUX] for t in TIRAGES])
 
 
 def choisir(A):
-    """Meilleur réglage d'objets notés [objets, niveaux, seuils], chaque niveau adouci par ses deux voisins : un réglage qui ne tient qu'à un cran ne compte pas."""
-    p = np.pad(A.mean(0), ((1, 1), (0, 0)), mode="edge")
-    m = p[:-2] / 4 + p[1:-1] / 2 + p[2:] / 4
+    """Meilleur réglage d'objets notés [objets, niveaux, contacts, seuils]. Niveaux et contacts sont adoucis par leurs voisins : un réglage qui ne tient qu'à un cran ne compte pas."""
+    m = A.mean(0)
+    for axe in (0, 1):
+        if m.shape[axe] > 1:
+            p = np.concatenate([m.take([0], axe), m, m.take([-1], axe)], axe)
+            i = np.arange(m.shape[axe])
+            m = p.take(i, axe) / 4 + p.take(i + 1, axe) / 2 + p.take(i + 2, axe) / 4
     return np.unravel_index(m.argmax(), m.shape)
 
 
-def de_cote(A, regle=True):
-    """Note de chaque objet au réglage choisi sur les autres. `A` : {objet: [niveaux, seuils]}. `HORS_REGLE` ne sert jamais à choisir. `regle` faux : la chaîne seule."""
-    A = {o: x if regle else x[:, :1] for o, x in A.items()}
+def de_cote(A):
+    """Note de chaque objet au réglage choisi sur les autres, et ces réglages. `A` : {objet: [niveaux, contacts, seuils]}. `HORS_REGLE` ne sert jamais à choisir."""
     C = {o: choisir(np.stack([A[p] for p in A if p != o and p not in HORS_REGLE])) for o in A}
     return {o: float(A[o][C[o]]) for o in A}, C
 
 
+def d_un_jeu_a_l_autre(A, appris, juges):
+    """Note de chaque objet de `juges` au réglage choisi sur `appris`."""
+    c = choisir(np.stack([A[o] for o in appris if o not in HORS_REGLE]))
+    return {o: float(A[o][c]) for o in juges}, c
+
+
+def juger(A):
+    """{version: notes} d'une grille {objet: [tirages, niveaux, contacts, seuils]}. Chaque note est une moyenne des tirages, et vient d'un réglage choisi ailleurs."""
+    reels, rendus, R = [o for o in A if o not in DEV2], [o for o in A if o in DEV2], {}
+    dire = lambda c: f"{NIVEAUX[c[0]]:g} {CONTACTS[c[1]]:g} {SEUILS[c[2]]:g}"
+    for nom, part in VERSIONS.items():
+        D = [{o: x[t][part] for o, x in A.items()} for t in TIRAGES]
+        N = [de_cote(d) for d in D]
+        m = np.mean([list(d.values()) for d in D], (0, 1))
+        r = {"objets": {o: float(np.mean([n[o] for n, _ in N])) for o in A}, "par_tirage": [float(np.mean(list(n.values()))) for n, _ in N], "choix": {}, "commun": [float(m.max()), dire(np.unravel_index(m.argmax(), m.shape))]}
+        for c in N[0][1].values():
+            r["choix"][dire(c)] = r["choix"].get(dire(c), 0) + 1
+        for sens, x, y in (("rendus vers réels", rendus, reels), ("réels vers rendus", reels, rendus)):
+            if x and y:
+                r[sens] = float(np.mean([list(d_un_jeu_a_l_autre(d, x, y)[0].values()) for d in D]))
+        R[nom] = r | {"moyenne": float(np.mean(r["par_tirage"]))}
+    return R
+
+
 def bilan(A):
-    """Le tableau d'`essayer`. `A` : {objet: [tirages, niveaux, seuils]}."""
-    moyenne, objets = lambda d: float(np.mean(list(d.values()))), list(A)
-    L, reels, rendus = [], [o for o in A if o not in DEV2], [o for o in A if o in DEV2]
-    for t in TIRAGES:
-        D = {o: x[t] for o, x in A.items()}
-        (chaine, _), (regle, C) = de_cote(D, False), de_cote(D)
-        m = np.mean(list(D.values()), 0)
-        i, j = np.unravel_index(m.argmax(), m.shape)
-        L.append({"chaine": chaine, "regle": regle})
-        choix = {f"{NIVEAUX[x]:g} et {SEUILS[y]:g}": sum(c == (x, y) for c in C.values()) for x, y in set(C.values())}
-        print(f"tirage {t} : objet de côté {moyenne(regle):.3f}, chaîne {moyenne(chaine):.3f}   meilleur réglage commun {m.max():.3f} ({NIVEAUX[i]:g} et {SEUILS[j]:g}), chaîne {m[:, 0].max():.3f}   réglages choisis {choix}")
-        for nom, appris, juges in (("rendus, jugés sur les réels", rendus, reels), ("réels, jugés sur les rendus", reels, rendus)):
-            q = [np.stack([D[o] for o in g if g is juges or o not in HORS_REGLE]) for g in (appris, juges) if g]
-            if len(q) == 2:
-                c, s = choisir(q[0]), choisir(q[0][:, :, :1])
-                print(f"           réglé sur les {nom} : {q[1][(slice(None), *c)].mean():.3f}, chaîne {q[1][:, s[0], 0].mean():.3f}")
-    print(f"\n{'objet de côté':14s}{'chaîne':>8s}{'règle':>8s}   par tirage")
-    for o in objets:
-        print(f"{o:14s}{np.mean([x['chaine'][o] for x in L]):8.3f}{np.mean([x['regle'][o] for x in L]):8.3f}   " + " ".join(f"{x['regle'][o]:.3f}" for x in L))
-    print(f"\nmoyenne de tous les objets par niveau, puis `sneakers`\n{'':8s}" + "".join(f"{s:>7g}" for s in SEUILS))
+    """Le tableau d'`essayer`, et ce qu'il contient. `A` : {objet: [tirages, niveaux, contacts, seuils]}."""
+    R = juger(A)
+    print("réglages : niveau, contact, seuil\n" + f"{'':10s}{'objet de côté':>15s}{'par tirage':>22s}{'rendus vers réels':>19s}{'réels vers rendus':>19s}{'meilleur commun':>17s}")
+    for n, r in R.items():
+        print(f"{n:10s}{r['moyenne']:15.3f}{' '.join(f'{x:.3f}' for x in r['par_tirage']):>22s}{r.get('rendus vers réels', np.nan):19.3f}{r.get('réels vers rendus', np.nan):19.3f}{r['commun'][0]:17.3f}  ({r['commun'][1]})   choisis {r['choix']}")
+    print(f"\n{'objet de côté':14s}" + "".join(f"{n:>9s}" for n in R))
+    for o in A:
+        print(f"{o:14s}" + "".join(f"{r['objets'][o]:9.3f}" for r in R.values()))
     M = {o: x.mean(0) for o, x in A.items()}
-    for i, x in enumerate(NIVEAUX):
-        print(f"{x:+8.2f}" + "".join(f"{y:7.3f}" for y in np.mean([m[i] for m in M.values()], 0)) + ("   " + "".join(f"{y:7.3f}" for y in M["sneakers"][i]) if "sneakers" in M else ""))
-    return {"par_tirage": L, "grille": {o: x.tolist() for o, x in A.items()}}
+    for titre, colonnes, part in (("seuil, sans contact", SEUILS, np.s_[:, 0]), (f"contact, au seuil {SEUIL:g}", CONTACTS, np.s_[:, :, SEUILS.index(SEUIL)])):
+        print(f"\nmoyenne de tous les objets par niveau et par {titre}, puis `sneakers`\n{'':8s}" + "".join(f"{x:>7g}" for x in colonnes))
+        for i, x in enumerate(NIVEAUX):
+            print(f"{x:+8.2f}" + "".join(f"{y:7.3f}" for y in np.mean([m[part][i] for m in M.values()], 0)) + ("   " + "".join(f"{y:7.3f}" for y in M["sneakers"][part][i]) if "sneakers" in M else ""))
+    return {"versions": R, "grille": {o: x.tolist() for o, x in A.items()}}
 
 
 def tableau(R):
@@ -428,6 +461,7 @@ def principal(argv=None):
         if n == "faire":
             q.add_argument("--niveaux", type=lambda x: [float(y) for y in x.split(",")], default=[NIVEAU])
             q.add_argument("--seuil", type=float, default=SEUIL)
+            q.add_argument("--contact", type=float, default=0)
             q.add_argument("--sans_decor", action="store_true")
     a = p.parse_args([f" {x}" if x[:1] == "-" and x[1:2].isdigit() else x for x in (sys.argv[1:] if argv is None else argv)])  # `--niveaux -1,-0.6` n'est pas une option
     assert "straw_hat" not in a.objets, "straw_hat ne se lit pas ici"

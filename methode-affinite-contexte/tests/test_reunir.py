@@ -24,7 +24,7 @@ def objet(reflets, teintes, cotes, n=None, par_piece=40):
     A[:, R.FORME] = 10 * np.c_[np.tile(np.linspace(0.4, 0.9, par_piece), K), np.full(len(piece), 0.02)]
     l = np.repeat(np.arange(K), 50)
     P = np.c_[l * 10.0 + np.tile(np.arange(50) / 10, K), np.zeros((len(l), 2))]
-    M = {"objet": "essai", "T": np.array(cotes, float) * n[:, None] * n, "n": n, "noeuds": np.full(K, 50), "couleur": 50 * np.array(teintes), "piece": piece, "atomes": A, "relais": np.arange(K), "l": l, "P": P, "N": P * 0, "noeud": np.arange(len(l)), "e": l * 0 + 1}
+    M = {"objet": "essai", "T": np.array(cotes, float) * n[:, None] * n, "n": n, "noeuds": np.full(K, 50), "couleur": 50 * np.array(teintes), "piece": piece, "atomes": A, "bord": np.zeros((K, K)), "relais": np.arange(K), "l": l, "P": P, "N": P * 0, "noeud": np.arange(len(l)), "e": l * 0 + 1}
     return M | {"sommes": np.stack([np.bincount(piece, y, K) for y in A.T], 1)}
 
 
@@ -82,6 +82,20 @@ def test_l_epreuve_recommence_sur_le_groupe_reuni():
     assert R.reunir(M).tolist() == [0, 0, 0, 3]
 
 
+def test_le_contact_reunit_un_morceau_entoure_et_pas_une_piece_posee_ailleurs():
+    """Trois pièces mates : la deuxième est tout entourée par la première, la troisième a la même cote mais ne touche rien."""
+    M = objet([MAT] * 3, [BLANC] * 3, [[4, 0.4, 0.4], [0.4, 4, 0.4], [0.4, 0.4, 4]], n=[300, 20, 20])
+    M["bord"][0, 1] = M["bord"][1, 0] = 7.0
+    assert R.reunir(M, -0.6).tolist() == [0, 1, 2] and R.reunir(M, -0.6, contact=0.5).tolist() == [0, 0, 2]
+
+
+def test_le_contact_se_mesure_sur_le_plus_petit_des_groupes_reunis():
+    T, n = np.array([[4, 9, 0], [9, 4, 0], [0, 0, 4.0]]), np.ones(3)
+    n[2] = 3
+    F = np.array([[0, 5, 1], [5, 0, 3], [1, 3, 0.0]])  # les deux premières se réunissent : leur contour commun devient 4, tout entier contre la troisième
+    assert R.par_la_cote(T, n, -0.9, F, 1).tolist() == [0, 0, 0] and R.par_la_cote(T, n, -1.1, F, 1).tolist() == [0, 0, 2]
+
+
 def test_une_piece_sans_point_suit_la_plus_proche():
     M = objet([LOBE] * 3, [BLANC] * 3, np.full((3, 3), -3.0), n=[100, 100, 0])
     M["relais"] = np.array([0, 1, 1])
@@ -90,12 +104,13 @@ def test_une_piece_sans_point_suit_la_plus_proche():
 
 def test_resumer_compte_les_points_et_trouve_le_relais():
     x = torch.arange(30.0)
-    d = {"objet": "essai", "P": torch.stack([x, x * 0, x * 0], 1), "N": torch.zeros(30, 3), "atome": torch.arange(30) // 2, "S": {"n": torch.full((15,), 2.0), "couleur": torch.ones(15, 4)}}
+    d = {"objet": "essai", "P": torch.stack([x, x * 0, x * 0], 1), "N": torch.zeros(30, 3), "atome": torch.arange(30) // 2, "aretes": torch.stack([torch.arange(14), torch.arange(1, 15)]), "longueur": torch.arange(14.0), "S": {"n": torch.full((15,), 2.0), "couleur": torch.ones(15, 4)}}
     l = np.repeat([0, 1, 2], (10, 18, 2))
     P = d["P"].numpy()[[1, 3, 12, 14, 16]]
     M = R.resumer(d, l, P, np.ones((5, 5), np.float32), np.ones(5, int))
     assert M["n"].tolist() == [2, 3, 0] and M["relais"].tolist() == [0, 1, 1] and M["T"][0, 1] == 6
     assert M["noeuds"].tolist() == [10, 18, 2] and M["couleur"][:, 0].tolist() == [5, 9, 1]
+    assert M["bord"].tolist() == [[0, 4, 0], [4, 0, 13], [0, 13, 0]], "les atomes 4 et 5, puis 13 et 14, sont de part et d'autre"
 
 
 def test_la_carte_se_lit_comme_les_autres(tmp_path):
@@ -126,19 +141,29 @@ def test_les_mesures_se_rangent_par_atome(tmp_path):
 
 def test_un_objet_ne_choisit_jamais_son_reglage():
     h = np.random.default_rng(0)
-    A = {o: h.random((len(R.NIVEAUX), len(R.SEUILS))) for o in ("a", "b", "c", "d12_jarre")}
+    A = {o: h.random((len(R.NIVEAUX), len(R.CONTACTS), len(R.SEUILS))) for o in ("a", "b", "c", "d12_jarre")}
     note, choix = R.de_cote(A)
-    B = A | {"a": 1 - A["a"]}
-    autre, choix_b = R.de_cote(B)
+    autre, choix_b = R.de_cote(A | {"a": 1 - A["a"]})
     assert choix["a"] == choix_b["a"] and autre["a"] == pytest.approx(1 - note["a"])
     assert R.de_cote(A | {"d12_jarre": -A["d12_jarre"]})[1] == choix, "un objet hors règle ne choisit pour personne"
-    assert all(c[1] == 0 for c in R.de_cote(A, False)[1].values()), "la chaîne seule n'a pas de seuil"
+
+
+def test_chaque_version_reste_dans_sa_part_de_la_grille():
+    h = np.random.default_rng(0)
+    A = {o: h.random((3, len(R.NIVEAUX), len(R.CONTACTS), len(R.SEUILS))) for o in ("a", "b", "d01_masque", "d02_theiere")}
+    J = R.juger(A)
+    reglages = {n: [c.split() for c in r["choix"]] for n, r in J.items()}
+    assert all(c[1:] == ["0", "0"] for c in reglages["chaîne"]) and all(c[1] == "0" for c in reglages["règle"])
+    assert J["contact"]["commun"][0] >= J["règle"]["commun"][0] >= J["chaîne"]["commun"][0] and "rendus vers réels" in J["règle"]
 
 
 def test_un_reglage_isole_ne_gagne_pas():
-    A = np.zeros((1, 9, 2))
-    A[0, 1, 0], A[0, 5:8, 1] = 1.0, 0.9
-    assert R.choisir(A) == (6, 1)
+    A = np.zeros((1, 9, 1, 2))
+    A[0, 1, 0, 0], A[0, 5:8, 0, 1] = 1.0, 0.9
+    assert R.choisir(A) == (6, 0, 1)
+    B = np.zeros((1, 5, 5, 1))
+    B[0, 0, 0], B[0, 2:5, 2:5] = 1.0, 0.7
+    assert R.choisir(B)[:2] == (3, 3)
 
 
 def test_noter_relit_les_cartes_et_la_part_detachee(tmp_path, capsys):
@@ -149,7 +174,7 @@ def test_noter_relit_les_cartes_et_la_part_detachee(tmp_path, capsys):
     torch.save(M, f)
     for nom, seuil in (("t13@-0.3", R.SEUIL), ("t13_sans_decor@-0.3", 0)):
         R.ecrire(M, R.reunir(M, -0.3, seuil), -0.3, tmp_path / nom / "plate" / "3d")
-        (tmp_path / nom / "reunion.json").write_text(json.dumps({"essai": "t13", "niveau": -0.3, "seuil": seuil}))
+        (tmp_path / nom / "reunion.json").write_text(json.dumps({"essai": "t13", "niveau": -0.3, "seuil": seuil, "contact": 0}))
     a = SimpleNamespace(sortie=tmp_path, officielle=False, cartes=sorted(f.parent for f in tmp_path.glob("*/reunion.json")))
     _, r = R.noter_un("plate", a)
     assert r["t13@-0.3"]["tirages"] == [1, 1, 1] and r["t13@-0.3"]["detachee"] == 0
