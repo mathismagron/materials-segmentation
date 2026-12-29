@@ -3835,6 +3835,17 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Essai** : `N146`, au départ de N115, 6 000 pas, lots vR3 et vA1 (chaussures, loi v4), sB1 et mB1 (objets variés, loi v3), toujours avec l'avis de L1, qui n'a appris sur aucun d'eux.
 - **Critère, écrit le 2026-12-29 à 14:15 UTC avant tout entraînement**, perte hors objet (`labo.reel.moyenner`) : mis à la place de N115 dans la chaîne d'E140, 2 % de mieux au moins (0,2175), et `sneakers` (réglage) plus bas que 0,304. S'il aide `sneakers` et abîme les autres, il n'entre pas.
 
+### E151. Réunir les pièces par une règle : l'épreuve du décor
+
+- **Question** : sans nouvel apprentissage, une règle commune à tous les objets peut-elle réunir les pièces d'E147 ? Confiée à un Opus neuf, à qui seuls les faits ont été donnés.
+- **Critère, écrit le 2026-12-29 à 14:14 UTC avant tout essai** : ARI moyen des dix-neuf objets d'au moins 0,83, réglages appris hors de l'objet, `moka_pot`, `minotaur` et `buddha` à 0,03 près de la chaîne, `sneakers` (réglage) à 0,70 au moins.
+- **La règle** : réunir par la cote de la chaîne au niveau -0,3, puis réunir deux groupes qui brillent tous deux, de teintes franchement différentes, au même reflet à 0,25 près mesuré à géométrie égale (même inclinaison, même courbure, mêmes angles), et recommencer.
+- **Lecture, 14:45 UTC : critère principal tenu, celui de `sneakers` manqué.** Objet laissé de côté, **0,855** contre 0,771 pour la chaîne sur les mêmes pièces. `moka_pot` 0,98, `minotaur` 0,96, `buddha` 0,99, `sneakers` 0,66. Réglée sur les douze rendus et jugée sur les sept vrais objets : 0,901 contre 0,757. Au niveau -0,6, choisi en regardant `sneakers` : 0,862 et 0,74.
+- **Cause trouvée** : l'avis visuel prend une teinte différente pour une autre matière. Sur le cuir de `d04_sac`, il donne -2,8 quand t13 et M1 donnent +1,7 et +1,0.
+- **Réserves** : le gain tient surtout à `plate`, `d02_theiere` et `d04_sac` (sans `plate`, +0,012), la règle a été conçue en voyant les dix-neuf objets, et le seuil de brillance est fragile (à 1,5, `plate` est perdue). À confirmer sur des objets neufs avant d'annoncer un gain.
+- **Ce qui résiste** : un morceau de 3,5 % de la théière (cote 0,41) doit être réuni, tige et talon de `sneakers` (cote 0,51) non. Aucune mesure ne les départage. Il manque un meilleur avis, pas une meilleure règle : c'est l'objet d'E146 et E150.
+- **Échecs utiles** : régression sur les couples des scènes simulées (0,69 à 0,77 sur les vrais objets, la teinte y prend le signe contraire, car nos scènes n'avaient presque pas de décor franc sous un vernis), règles additives (instables), veto par le reflet, trame appariée (aire 0,52). La loi v4 reçoit donc plus de décors.
+
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
 - **Modèle de sélection de matière de DuMaS** (poids publics, recherche seulement, `labo.dumas_selection`, recalcul conforme au code des auteurs à 1e-7 près en moyenne) : cliquer sur la tige ou sur un lacet prend presque tout le blanc de la chaussure, tissus et plastiques ensemble. Il lit une image sans reflet, comme nos têtes. Gardé comme avis d'appoint, à essayer sous une lampe si le temps le permet.
