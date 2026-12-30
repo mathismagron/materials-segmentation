@@ -24,18 +24,22 @@ DEPOT, COTE, PROCHE, BORD = "jpark677/maoam_data", 1024, 8.0, 3
 SOUPLES = re.compile(r"\b(fabric|cloth|textile|leather|suede|plastic|rubber|foam|vinyl|knit|wool|cotton|denim|linen|canvas|velvet|nylon|polyester|felt|mesh|silicone|upholster\w*)\b", re.I)
 
 
-def lire_url(chemin, essais=5):
+def lire_url(chemin, essais=8):
+    import os
     import time
+    import urllib.error
     import urllib.request
 
+    jeton = os.environ.get("HF_TOKEN", "").strip()
+    q = urllib.request.Request(f"https://huggingface.co/datasets/{DEPOT}/resolve/main/{chemin}", headers={"Authorization": f"Bearer {jeton}"} if jeton else {})
     for k in range(essais):
         try:
-            with urllib.request.urlopen(f"https://huggingface.co/datasets/{DEPOT}/resolve/main/{chemin}", timeout=120) as r:
+            with urllib.request.urlopen(q, timeout=120) as r:
                 return r.read()
-        except OSError:
+        except OSError as e:
             if k == essais - 1:
                 raise
-            time.sleep(2 * 2**k)
+            time.sleep(75 if isinstance(e, urllib.error.HTTPError) and e.code == 429 else 2 * 2**k)  # 429 : trop de demandes, le compte repart après quelques minutes
 
 
 def telecharger(a):
@@ -114,6 +118,17 @@ def paires(masque, lab, rng, n=1500, proche=PROCHE, bord=BORD):
     pris_m, pris_o = np.concatenate(pris_m), np.concatenate(pris_o)
     q = rng.choice(len(pris_m), min(n, len(pris_m)), False)
     return (m[0][pris_m[q]], m[1][pris_m[q]]), (o[0][pris_o[q]], o[1][pris_o[q]])
+
+
+def morceaux(M, bord=BORD):
+    """Carte [h, w] : 0 sans avis (le trait dessiné, large de `bord` pixels de chaque côté), 1 à n pour les masques, n + 1 pour tout le reste de la photo, qui n'est aucune de ces matières mais n'est pas une matière."""
+    from scipy import ndimage
+
+    m, libre = np.zeros(M.shape[1:], np.int32), ~M.any(0)
+    for i, x in enumerate(M, 1):
+        m[ndimage.binary_erosion(x, iterations=bord, border_value=1)] = i
+    m[ndimage.binary_erosion(libre, iterations=bord, border_value=1)] = len(M) + 1
+    return m
 
 
 def en_lab(rgb):

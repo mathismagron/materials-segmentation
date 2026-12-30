@@ -190,6 +190,13 @@ class Octets(torch.utils.data.Dataset):
                     pris = [dispo[0], *pris][: self.images]
                 octets, m = [torch.from_numpy(z[p].copy()) for p in (*pris, dispo[0])], z["m"].astype(np.int32)
             classes, base = [0, *(1000 + j for j in range(1, int(m.max()) + 1))], [p == dispo[0] for p in pris]
+        elif source == "realmat":
+            from labo.realmat import lire_masques, morceaux
+
+            d = Path(x["dossier"])
+            octets, base = [torch.from_numpy(np.fromfile(d / "photos" / f"{x['id']}.jpg", np.uint8))], [False]
+            M = lire_masques(d / "masques" / f"{x['id']}.npz")[0]
+            m, classes = morceaux(M), [0, *(5000 + j for j in range(1, len(M) + 2))]  # la dernière classe : tout le reste de la photo
         else:
             d = Path(x["dossier"])
             octets, base = [torch.from_numpy(np.fromfile(d / "photos" / f"{x['id']}.jpg", np.uint8))], [False]
@@ -228,6 +235,14 @@ LINEAIRE = torch.as_tensor([v / 255 / 12.92 if v <= 0.04045 * 255 else ((v / 255
 srgb = lambda x: torch.where(x <= 0.0031308, 12.92 * x, 1.055 * x.clamp_min(1e-9) ** (1 / 2.4) - 0.055)
 
 
+def lab(lin):
+    """Couleur Lab (blanc D65) d'images linéaires [n, 3, h, w]."""
+    M = lin.new_tensor([[0.4124564, 0.3575761, 0.1804375], [0.2126729, 0.7151522, 0.0721750], [0.0193339, 0.1191920, 0.9503041]])
+    x = torch.einsum("ab,nbhw->nahw", M, lin) / lin.new_tensor([0.95047, 1.0, 1.08883]).view(3, 1, 1)
+    f = torch.where(x > 0.008856, x.clamp_min(1e-9) ** (1 / 3), 7.787 * x + 16 / 116)
+    return torch.stack([116 * f[:, 1] - 16, 500 * (f[:, 0] - f[:, 1]), 200 * (f[:, 1] - f[:, 2])], 1)
+
+
 def zones(h, w, rng, g, dev):
     """Zones de couleur sans lien avec les matières : la plus forte de quelques cartes de bruit lisse, à une finesse au hasard. Taches, bandes et petits motifs."""
     n, f = int(rng.integers(2, 7)), int(rng.choice([2, 3, 5, 8, 16, 40]))
@@ -260,7 +275,7 @@ def transformer(ex, cote, dev, couleur, decor=0.0):
     x = torch.stack(decode_jpeg(octets, mode=ImageReadMode.RGB, device=dev)) if dev.startswith("cuda") else torch.stack([decode_jpeg(o, mode=ImageReadMode.RGB) for o in octets])
     m, p = m.to(dev), p.to(dev)
     H, W = m.shape
-    objet = source != "dms"
+    objet = source not in ("dms", "realmat")
     s = cote * rng.uniform(0.6, 1) / max(H, W) if objet and rng.random() < 0.5 else math.exp(rng.uniform(math.log(0.7), math.log(1.7)))
     s = min(max(s, min(1.0, mm / FIN_MM)), 3.0)  # une trame ne se voit plus au-delà de 0,3 mm par pixel
     h, w = (min(n, math.ceil(cote / s)) for n in (H, W))
@@ -300,6 +315,8 @@ def transformer(ex, cote, dev, couleur, decor=0.0):
         marque = F.interpolate(torch.randn(1, 1, f, f, device=dev, generator=g), (h2, w2), mode="bicubic", align_corners=True)[0, 0] > float(rng.uniform(0.9, 1.8))
         lieu = F.interpolate(torch.randn(1, 1, 4, 4, device=dev, generator=g), (h2, w2), mode="bicubic", align_corners=True)[0, 0] > 0.3
         lin = torch.where(marque & lieu & torch.isin(grand, torch.tensor(metaux, device=dev, dtype=grand.dtype)), lin * float(rng.uniform(0.05, 0.6)), lin)
+    if source == "realmat":  # la couleur de la photo, avant tout changement : elle dit quelles paires comptent (`perte_realmat`)
+        p = lab(F.interpolate(lin, (h2 // PAS, w2 // PAS), mode="area"))[0]
     lin = lin * torch.exp(0.2 * torch.randn(len(lin), 1, 1, 1, device=dev, generator=g) + 0.04 * torch.randn(1, 3, 1, 1, device=dev, generator=g))
     if rng.random() < 0.3:
         f = float(rng.uniform(0.3, 1.0))
@@ -314,9 +331,10 @@ def transformer(ex, cote, dev, couleur, decor=0.0):
     py, px = (int(rng.integers((cote - k) // PAS + 1)) * PAS for k in (h2, w2))
     toile = torch.full((len(x), 3, cote, cote), round(255 * GRIS), dtype=torch.uint8, device=dev)
     toile[:, :, py:py + h2, px:px + w2] = x
-    e, q = torch.zeros(2, cote // PAS, cote // PAS, dtype=torch.long, device=dev)
+    e = torch.zeros(cote // PAS, cote // PAS, dtype=torch.long, device=dev)
+    q = torch.zeros(*p.shape[:-2], cote // PAS, cote // PAS, dtype=p.dtype, device=dev)
     ici = (slice(py // PAS, (py + h2) // PAS), slice(px // PAS, (px + w2) // PAS))
-    e[ici], q[ici] = m, p
+    e[ici], q[(..., *ici)] = m, p
     if relief is not None:
         plein = torch.zeros(6, cote, cote, device=dev)
         plein[:, py:py + h2, px:px + w2] = relief
@@ -384,6 +402,21 @@ def pertes(vues, classes, biais, simulee, g, n=1200, ancres=1500, voisins=16, en
     return grande, torch.stack(L).mean() if L else None
 
 
+def perte_realmat(z, e, couleur, reste, biais, g, n=1200, proche=12.0):
+    """Une vraie photo aux matières entourées à la main (E186). « Même » : deux points d'un masque. « Autre » : un point d'un masque et un point qui n'en est pas, de couleur voisine (écart Lab sous `proche`).
+
+    Deux couleurs différentes ne disent rien : pour les auteurs, deux coloris sont deux matières, pour nous une seule. Deux points hors de tout masque (étiquette `reste`) non plus : on ne sait pas ce qu'ils sont."""
+    i = tirer(e, n, g)
+    if len(i) < 50:
+        return None
+    Z, a, c = z.flatten(1)[:, i].T.float(), e.flatten()[i], couleur.flatten(1)[:, i].T
+    n2 = Z.square().sum(1)
+    S = biais - (n2[:, None] + n2[None] - 2 * Z @ Z.T).clamp_min(0)
+    meme = a[:, None] == a[None]
+    poids = ((meme & (a != reste)[:, None]) | (~meme & (torch.cdist(c, c) < proche))).float().fill_diagonal_(0)
+    return entropie(S, meme, poids) if (poids * ~meme).sum() >= 200 else None
+
+
 def proches(z, e, i, classes, biais, g, ancres, voisins):
     """Des paires de points voisins, la moitié à 4 descriptions au plus d'un bord. `i` : des places déjà tirées, pour l'autre moitié."""
     D, h, w = z.shape
@@ -426,6 +459,11 @@ def apprendre(a):
     corps_moyen = {k: p.detach().clone() for k, p in corps.items()}
     cote = a.cote // 16 * 16
     ordre, *tailles = ordre_de(a, rng)
+    if a.realmat:  # à la place d'une part des autres exemples, au hasard. Jamais les photos de contrôle
+        garde = set(json.loads((a.realmat / "garde.json").read_text(encoding="utf-8")))
+        R = [{**x, "dossier": str(a.realmat)} for x in json.loads((a.realmat / "liste.json").read_text(encoding="utf-8")) if x["id"] not in garde and (x["souple"] or not a.souples)]
+        ordre = [("realmat", R[int(rng.integers(len(R)))], (a.graine, 4, i)) if rng.random() < a.part_realmat else o for i, o in enumerate(ordre)]
+        print("photos RealMat :", len(R), flush=True)
     if a.parts:  # une part fixe par lot de scènes, quel que soit son nombre de lectures
         lots = {}
         for x in {x["fichier"]: x for f in a.simulees for x in json.loads(f.read_text(encoding="utf-8")) if x["pixels"] >= 15_000}.values():
@@ -457,7 +495,7 @@ def apprendre(a):
     chauffe, cumul, journal, t0 = max(1, min(300, a.pas // 10)), {}, [], time.time()
     a.sortie.parent.mkdir(parents=True, exist_ok=True)
     for etape, lot in enumerate(charger, debut_ + 1):
-        lot = [(vues[0][0], [transformer(ex, cote, a.dev, a.couleur[ex[0]], a.decor) for ex in vues]) for vues in lot]
+        lot = [(vues[0][0], [transformer(ex, cote, a.dev, a.couleur.get(ex[0], 0.0), a.decor) for ex in vues]) for vues in lot]
         cartes = descripteurs(modele, torch.cat([v[0] for _, vues in lot for v in vues]), a.dev, grad=bool(corps))
         if tete is None:
             tete = Fine([c.shape[1] for c in cartes], relief=a.relief).to(a.dev)
@@ -492,7 +530,7 @@ def apprendre(a):
                 with torch.autocast("cuda", torch.bfloat16, enabled=a.dev.startswith("cuda")):
                     lues.append((tete([c[debut:debut + k] for c in cartes], toiles, base, *relief), e, q))
                 debut += k
-            r = pertes(lues, classes, tete.biais, source == "simulee", g, par_piece=a.par_piece)
+            r = (perte_realmat(*lues[0], len(classes) - 1, tete.biais, g), None) if source == "realmat" else pertes(lues, classes, tete.biais, source == "simulee", g, par_piece=a.par_piece)
             for nom, v, w in zip(("global", "local"), r or (), (1.0, a.local * (source != "dms"))):  # les bords dessinés de DMS sont trop larges
                 if v is not None and not torch.isfinite(v):
                     print("perte non finie", etape, source, nom, flush=True)
@@ -658,6 +696,9 @@ def principal(argv=None):
     b.add_argument("--simulees", type=Path, nargs="*", default=[])
     b.add_argument("--photos", type=Path)
     b.add_argument("--dumas", type=Path)
+    b.add_argument("--realmat", type=Path, help="dossier de `labo.realmat telecharger` (E186)")
+    b.add_argument("--part_realmat", type=float, default=0.15, help="part de tous les exemples")
+    b.add_argument("--souples", action="store_true", help="RealMat : seulement les photos avec un tissu, un cuir, un plastique, un caoutchouc ou une mousse")
     b.add_argument("--part", type=float, default=0.6)
     b.add_argument("--part_dumas", type=float, default=0.2)
     b.add_argument("--pas", type=int, default=9000)

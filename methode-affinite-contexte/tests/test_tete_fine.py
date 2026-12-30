@@ -4,7 +4,7 @@ import numpy as np
 import torch
 from PIL import Image
 
-from labo.tete_fine import PAS, Fine, Octets, Relief, pertes, poser_decor, tirer, transformer
+from labo.tete_fine import PAS, Fine, Octets, Relief, lab, perte_realmat, pertes, poser_decor, tirer, transformer
 
 
 def _exemple(tmp_path):
@@ -138,3 +138,39 @@ def test_juger_compare_des_tetes_sur_les_memes_vues(tmp_path, monkeypatch, capsy
     j = json.loads((tmp_path / "j.json").read_text())
     a, b = j.values()
     assert a == b and 0 <= a["aire"] <= 1 and a["recalee"] <= a["perte"] + 0.5
+
+
+def test_une_vraie_photo_ne_compare_que_des_couleurs_voisines():
+    """Moitié gauche : le masque, blanc en haut et bleu en bas. Moitié droite : le reste, blanc en haut et rouge en bas."""
+    e = torch.ones(40, 40, dtype=torch.long)
+    e[:, 20:] = 2
+    c = torch.zeros(3, 40, 40)
+    c[0] = 90
+    c[2, 20:, :20], c[1, 20:, 20:] = -60, 60
+    g, biais = torch.Generator().manual_seed(0), torch.tensor(3.0)
+    z = torch.zeros(4, 40, 40, requires_grad=True)
+    z_ = z + 0.01 * torch.randn(4, 40, 40, generator=g)
+    perte_realmat(z_, e, c, 2, biais, g).backward()
+    bas_droite = z.grad[:, 20:, 20:].abs().sum()
+    assert bas_droite == 0 and z.grad[:, :20, 20:].abs().sum() > 0 and z.grad[:, 20:, :20].abs().sum() > 0  # le rouge du reste n'a personne de sa couleur dans le masque
+    c[0, :, 20:] = 20
+    assert perte_realmat(z_, e, c, 2, biais, g) is None
+
+
+def test_lab_suit_la_formule_connue():
+    x = lab(torch.tensor([[1.0, 1.0, 1.0], [0.2140, 0.2140, 0.2140], [1.0, 0.0, 0.0]]).view(3, 3, 1, 1))[..., 0, 0]
+    assert torch.allclose(x, torch.tensor([[100.0, 0.0, 0.0], [53.39, 0.0, 0.0], [53.24, 80.09, 67.20]]), atol=0.1)
+
+
+def test_une_photo_realmat_passe_de_bout_en_bout(tmp_path):
+    (tmp_path / "photos").mkdir(), (tmp_path / "masques").mkdir()
+    x = np.random.default_rng(0).integers(100, 160, (300, 400, 3)).astype(np.uint8)
+    Image.fromarray(x).save(tmp_path / "photos/a.jpg", quality=95)
+    M = np.zeros((1, 300, 400), bool)
+    M[0, 50:250, 50:200] = True
+    np.savez_compressed(tmp_path / "masques/a.npz", masques=np.packbits(M), forme=M.shape, numeros=[3])
+    for i in range(4):
+        (ex,) = Octets([("realmat", {"id": "a", "dossier": str(tmp_path)}, (0, i))], 5)[0]
+        toile, base, e, q, classes, relief = transformer(ex, 256, "cpu", 0.0)
+        assert e.shape == q.shape[1:] and q.shape[0] == 3 and set(e.unique().tolist()) <= {0, 1, 2} and classes.tolist() == [0, 5001, 5002] and relief[0] is None and len(toile) == 1
+        assert abs(q[0][e > 0].mean() - 54) < 6  # la clarté de la photo, avant l'exposition tirée au hasard
