@@ -4063,6 +4063,8 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Changement de plan, 2026-12-30 à 00:58 UTC, avant tout pas de P5** : P2, P3 et P4 ont vu des Reebok, et un gain demande deux graines. P5 et sa soeur P6 (même recette sans Reebok, départ L6, autre graine) forment donc le candidat propre : `c~`, la moyenne des deux, ajoutée à la chaîne à trame avec la règle du décor. Critère d'E153 aux deux réglages, et le nombre de matières entières de `sneakers` ne doit pas baisser (8 aujourd'hui, 12 avec la chaîne de la preuve). Si `c~` manque, la chaîne ne change pas.
 - **Qui coupe la doublure de `sneakers` ?** (`quicoupe.py`, 01:00 UTC.) Entre la doublure noire et la languette jaune, un même tissu, les têtes visuelles disent « pareil » (+0,2 à +1,4) et les réseaux physiques « autre » (-1,3 à -3,3). Entre les deux morceaux de la coque, tous sont à zéro : +0,03 au total, quand il faut +0,4 pour réunir.
 - **La clarté pèse sur tous les avis, même physiques.** Sur dix-neuf objets, la cote entre deux pièces d'une même matière tombe de +2,1 à +0,9 (t13), de +2,1 à +0,6 (M1) et de +3,4 à +2,2 (têtes) quand leur clarté diffère d'un facteur 4,5 au lieu de 1,3 au plus. N146b, appris sur les nouvelles scènes, tombe moins : +2,4 à +1,4. Ce n'est pas un défaut simple à corriger : dans nos scènes, un tel écart est trois à cinq fois plus fréquent entre deux matières qu'à l'intérieur d'une seule, et 2,7 fois sur nos dix-neuf objets. Les réseaux ont appris cette fréquence. Un même tissu en noir et en jaune reste donc un cas rare, que seule sa trame peut réunir, et le relief d'un tissu noir se lit mal.
+- **Perte de P5**, objets propres, 2026-12-30 à 04:21 UTC. Seule 0,363 (P2 0,322), `sneakers` 0,265. Dans la chaîne avec `q~` 0,2223 (0,2175 sans elle), aire 0,979, `sneakers` 0,279. Avec N146b au lieu de N115 : 0,2034. Entre mousse et film elle dit -0,1 là où les cinq têtes disent +1,0, et +0,8 entre mousse et coque au lieu de +1,9.
+- **Cartes de P5, critère écrit à 04:25 UTC avant de les lire**, le même que pour P2 à P4 : F-score à 0,5 mm +0,02, note des dix-neuf pas plus basse de 0,005, matières entières pas en baisse.
 
 ### E156. Quatre scènes à vérité exacte, neuves pour cette chaîne
 
@@ -4130,6 +4132,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
      - Tout objet creux au scan ouvert est concerné : chaussure, tasse, chapeau, sac.
      - **La mesure avait le même défaut** (objection du relecteur, vérifiée) : un point de coque vu par l'ouverture votait avec l'étiquette de la semelle. Corrigé (`noter.vus_de_dos`). Zone de réglage, mêmes cartes renotées à 04:06 UTC : chaîne de la preuve 0,553 à **0,561**, chaîne à trame d'hier 0,746 à 0,749, la même avec les bords corrigés 0,736, nettoyée **0,655**. L'effet sur la note est petit, la conclusion ne change pas.
 - **Bords corrigés, lecture à 03:29 UTC : gardés.** ARI moyen 0,937 (+0,0003), F à 0,5 mm 0,800 au lieu de 0,795, 65 matières entières dans les deux cas. `d09_radio` passe de 0,859 à 0,885 et ses contours de 0,55 à 0,65. `sneakers` perd 0,013 d'ARI et gagne 0,02 de contours. Les autres ne bougent pas de plus de 0,002, sauf les contours de `moka_pot` et de `buddha` (-0,02 et -0,03).
+- **Perte de `q#`** (le zéro suit le nombre de vues), objets propres, 2026-12-30 à 04:21 UTC : 0,2079 au lieu de 0,2175 dans la chaîne. Ses cartes se jugent comme E170 : ARI et F-score à 0,5 mm pas plus bas de 0,005, et deux matières entières de plus. Écrit avant les cartes.
 
 ### E162. Quand les deux chaînes se contredisent
 
@@ -4218,6 +4221,12 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   2. perte hors objet plus basse d'au moins 3 % sur nos objets, seule et dans la somme
   3. cartes aux réglages communs, à la place de `P7t` dans le même assemblage : F-score à 0,5 mm plus haut de 0,01 ou deux matières entières de plus, note moyenne pas plus basse de 0,005.
   Une seconde graine seulement si les trois tiennent.
+
+### E170. Une seule exposition par objet
+
+- **Question** (défaut 3 d'E161) : chaque photo est développée à sa propre exposition. Un même point n'a donc pas la même clarté d'une vue à l'autre, puis on moyenne ces vues. Que change une exposition commune à tout l'objet (`labo.lampes reel --commune`) ?
+- **Mesure** : photos, avis des cinq têtes, pièces, trame et cartes refaits pour les dix-neuf objets, poids et réglages communs inchangés.
+- **Critère, écrit le 2026-12-30 à 04:25 UTC avant toute lecture**, face à la nouvelle référence propre : ARI moyen pas plus bas de 0,005, F-score à 0,5 mm pas plus bas de 0,005, et au moins deux matières entières de plus. À égalité, l'ancienne façon reste, pour ne pas changer la chaîne sans raison.
 
 ## Pièges relevés
 
