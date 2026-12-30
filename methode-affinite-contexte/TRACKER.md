@@ -4471,6 +4471,12 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   2. Cotes sur nos objets, face à N115 : nickel et cuivre de +2,4 à 0 au plus, plastiques satiné et brillant de -0,8 à -1,5 au plus, touffes et pied du champignon à +1,2 au plus (+0,9), et les cotes internes des matières pas plus basses de 0,3 en moyenne.
   3. Cartes, à la place de N115 dans la liste de référence, poids sans l'objet noté et niveau par la règle : au moins deux matières entières et pures de plus, ARI et F-score à 0,5 mm pas plus bas de 0,005, `moka_pot`, `minotaur` et `buddha` pas plus bas de 0,03, champignon à 0,87 au moins.
 
+- **Lecture, 2026-12-30 à 17:38 UTC : rejeté.** 1 499 scènes w6, 3 000 pas.
+  1. Contrôle jamais appris : perte de 0,220 au lieu de 0,256, soit **-14 %** pour 15 % demandés. Deux métaux réunis à tort : 21 % des couples au lieu de 36 %. ARI des cartes de contrôle 0,82 au lieu de 0,73.
+  2. Nos objets : **nickel et cuivre +2,0** au lieu de +2,4 (0 demandé), plastiques satiné et brillant -0,9 (-1,5 demandé). Les métaux de couleurs franches se séparent mieux (acier et titane doré -3,5 au lieu de -2,2, or et acier -5,0 au lieu de -3,4). Le nickel, un peu chaud, et le cuivre sont juste au-dessus du plus petit écart de teinte que la loi accepte (0,22 pour 0,20). Touffes et pied du champignon +1,4 au lieu de +0,9 (1,2 permis).
+  3. Cartes à la place de N115 : ARI 0,914 contre 0,929, matières pures 52 contre 54, F à 0,5 mm 0,774 contre 0,794. La bouilloire et le sac reperdent.
+- **Ce que cela dit** : les scènes enseignent bien ce qu'on y met, mais la perte plus basse sur nos objets (0,245 contre 0,260 pour N115 seul) ne donne pas de meilleures cartes. C'est la cinquième fois (N155, L12, P7, vote refait, N190). Pas de seconde graine.
+
 ### E186. Un juge neuf : de vraies photos aux matières entourées à la main
 
 - **Pourquoi** : nos dix-neuf objets ont servi à une trentaine de grilles, et DMS n'oppose jamais deux tissus ni deux plastiques. RealMat (MAOAM, Park et al., SIGGRAPH 2026, arXiv:2606.04880) donne 2 685 vraies photos et 4 663 masques, un masque prenant toutes les zones d'une matière. `labo.realmat` compare deux points d'une même matière et deux points de matières différentes, **à couleur voisine** (écart Lab sous 8) et à même distance dans l'image. Licence de recherche non commerciale d'Adobe : usage interne, rien n'est republié. 250 photos sont mises de côté et ne serviront jamais à apprendre.
