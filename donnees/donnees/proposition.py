@@ -119,7 +119,7 @@ def paires(surface, zone, numeros, liste, auteur, marges=(0.8, 0.5, 0.3), ecart=
     from scipy.spatial import cKDTree
 
     arbre = cKDTree(surface.position)
-    sortie = []
+    sortie, erreurs = [], []
     for i, (a, b, reponse, confiance, raison) in enumerate(liste, start=1):
         bouts = []
         for nom, pose, colonne, ligne in (a, b):
@@ -127,12 +127,14 @@ def paires(surface, zone, numeros, liste, auteur, marges=(0.8, 0.5, 0.3), ecart=
             v, u = (ligne, colonne) if dans_cadre else (ligne - cadre[0].start, colonne - cadre[1].start)
             vise = carte[v, u] if 0 <= v < carte.shape[0] and 0 <= u < carte.shape[1] else -1
             if vise < 0:
-                raise ValueError(f"paire {i} : le pixel ({colonne}, {ligne}) de la pose {pose} n'est pas sur l'objet")
+                erreurs.append(f"paire {i} : le pixel ({colonne}, {ligne}) de la pose {pose} n'est pas sur l'objet")
+                continue
             vues = surface.visibles(pose)[0]
             vues = vues[zone[vues] == numeros[nom]]
             distance = np.linalg.norm(surface.position[vues] - surface.position[vise], axis=1)
             if not len(vues) or distance.min() > ecart:
-                raise ValueError(f"paire {i} : la zone {nom} est loin du pixel ({colonne}, {ligne}) de la pose {pose}")
+                erreurs.append(f"paire {i} : la zone {nom} est loin du pixel ({colonne}, {ligne}) de la pose {pose}")
+                continue
             ordre = vues[np.argsort(distance)[:3000]]
             choix = ordre[0]
             for marge in marges:
@@ -144,10 +146,14 @@ def paires(surface, zone, numeros, liste, auteur, marges=(0.8, 0.5, 0.3), ecart=
             bouts.append({"point": [round(float(x), 3) for x in surface.position[choix]],
                           "normale": [round(float(x), 3) for x in surface.normale[choix]], "zone": numeros[nom],
                           "poses": [k for k in range(surface.obj.n_poses) if len(surface.visibles(k, [choix])[0])]})
+        if len(bouts) < 2:
+            continue
         paire = {"id": i, "a": bouts[0], "b": bouts[1], "reponse": reponse, "confiance": confiance, "raison": raison, "auteur": auteur}
         if a[1] in bouts[0]["poses"] and a[1] in bouts[1]["poses"]:
             paire["pose"] = a[1]
         sortie.append(paire)
+    if erreurs:
+        raise ValueError("\n".join(erreurs))
     return sortie
 
 

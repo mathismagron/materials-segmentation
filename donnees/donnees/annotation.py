@@ -18,7 +18,7 @@ import time
 import numpy as np
 from PIL import Image
 
-from . import cloture, commun, evaluation, geometrie, labels, zones
+from . import cloture, commun, evaluation, geometrie, labels, openillumination, paquets, zones
 
 COULEURS = np.array([
     [0, 0, 0], [230, 25, 75], [60, 180, 75], [255, 225, 25], [0, 130, 200], [245, 130, 48], [145, 30, 180],
@@ -167,6 +167,9 @@ def finaliser(jeu, objet, annotateur, tiers, relecteur=None, version=1, compleme
         faces = faces_annotateur(jeu, objet, annotateur)
     verite = dossier_verite(jeu, objet)
     np.save(verite / "materiau_faces.npy", faces)
+    if jeu == paquets.OPENILLUMINATION:
+        # Le maillage annoté est celui du dépôt, chaque face coupée en seize : la même vérité, pour qui lit le maillage publié tel quel.
+        np.save(verite / "materiau_faces_maillage_publie.npy", openillumination.vers_origine(faces))
     # Rien d'une version précédente ne doit rester à côté de la nouvelle : `notation.py` le lirait.
     for ancien in ("zone_faces.npy", "zone_pcd.npy", "paires.json", "fiche.md"):
         (verite / ancien).unlink(missing_ok=True)

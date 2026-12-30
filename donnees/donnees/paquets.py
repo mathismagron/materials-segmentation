@@ -12,9 +12,12 @@ from . import commun
 EXCLUS = {"brut", "__pycache__", "controle", "journal.jsonl", "coups", "atelier_ouvert.json", "verrou", "proposition.json"}
 # Le reste d'une relecture se retrouve dans la vérité finale, sans les notes libres du relecteur (`cloture.sans_notes`).
 RELECTURE = "_relu_"
+DEFORMATION = "deformation.npz"  # décalages locaux entre photos et maillage (`recalage.deformer`)
 # Jeux tenus à part du banc : leur dossier local est aussi leur dossier sur le dépôt.
-BONN = "bonn2011"
-LOTS_A_PART = {"verdict-affinite", BONN}
+BONN, OPENILLUMINATION = "bonn2011", "openillumination"
+LOTS_A_PART = {"verdict-affinite", BONN, OPENILLUMINATION}
+# Objets qui jugeront les méthodes une seule fois : leur vérité reste locale jusqu'à ce que la chaîne soit figée.
+PREUVES = {(OPENILLUMINATION, "obj_16_friends_cup"), (OPENILLUMINATION, "obj_18_fabric_hat")}
 
 
 def element_martine(jeu, objet):
@@ -41,7 +44,7 @@ def contenu(jeu, objet, quoi):
     if quoi == "verite":
         return [f"{objet}/verite"]
     if quoi == "calibration":
-        return [f"{objet}/objet.json", f"{objet}/masques"]
+        return [f"{objet}/objet.json", f"{objet}/masques", f"{objet}/{DEFORMATION}"]  # le dernier n'existe pas toujours
     return [f"{objet}/mvps/{quoi}", f"{objet}/gt"]
 
 
@@ -59,7 +62,9 @@ def fichiers(jeu, objet, quoi):
 
 
 def empaqueter(jeu, objet, quoi, sortie):
-    """Écrit l'archive dans `sortie` et rend son chemin. Erreur si elle serait vide."""
+    """Écrit l'archive dans `sortie` et rend son chemin. Erreur si elle serait vide, ou si c'est la vérité d'un objet de preuve."""
+    if quoi == "verite" and (jeu, objet) in PREUVES:
+        raise PermissionError(f"{objet} est un objet de preuve : sa vérité ne se publie pas")
     liste = fichiers(jeu, objet, quoi)
     if not liste:
         raise FileNotFoundError(f"rien à empaqueter pour {jeu}/{objet}/{quoi}")

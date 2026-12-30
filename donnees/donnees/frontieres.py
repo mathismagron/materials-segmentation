@@ -97,8 +97,9 @@ def _continue(surface, k):
     return ndimage.maximum_filter(pleine, 3) - ndimage.minimum_filter(pleine, 3) < SAUT
 
 
-def couleurs(surface, position, normale, cellule, fils=4):
+def couleurs(surface, position, normale, cellule, fils=4, vue="mediane"):
     """Couleur moyenne (RVB linéaire, blanc à 1) de points de la surface dans les photos sans reflets, et poids total des photos.
+    `vue` : `mediane`, ou `eclairee` (`photos.eclairee`) pour un objet mat à plis.
 
     Une photo compte d'autant plus qu'elle voit le point de face. Elle ne compte presque pas au bord d'un objet qui en cache un autre.
     """
@@ -112,8 +113,9 @@ def couleurs(surface, position, normale, cellule, fils=4):
         ids = np.flatnonzero(vues[cellule] & (cos > COS_MIN))
         if not len(ids):
             return None
-        dossier = photos.preparer_pose(surface.obj.jeu, surface.obj.nom, surface.obj.tier, k)
-        image = (np.asarray(Image.open(dossier / "mediane.jpg")).astype(np.float32) / 255) ** photos.GAMMA
+        nom = surface.obj.jeu, surface.obj.nom, surface.obj.tier, k
+        chemin = photos.eclairee(*nom) if vue == "eclairee" else photos.preparer_pose(*nom) / f"{vue}.jpg"
+        image = (np.asarray(Image.open(chemin)).astype(np.float32) / 255) ** photos.GAMMA
         v, u, _ = surface.obj.projeter(k, position[ids])
         zone = surface.zone(k)
         v, u = v - zone[0].start, u - zone[1].start
@@ -148,23 +150,25 @@ def coeurs_locaux(surface, liens, zone, profondeur=0.55, part=0.6, rayon=1.2):
     return (fond >= np.minimum(profondeur, part * axe)) & ~bord | ((fond >= part * axe) & (axe < 2 * surface.taille)), fond
 
 
-def affiner(surface, zone, muettes=(), portee=0.6, lissage=0.3, raideur=3.0, moyennage=0.7, tours=15, ancre=None, garder=None):
+def affiner(surface, zone, muettes=(), portee=0.6, lissage=0.3, raideur=3.0, moyennage=0.7, tours=15, ancre=None, garder=None,
+            relief_fin=True, posees=True, vue="mediane"):
     """Grains de la bande autour des limites de `zone` (une valeur par cellule) et zone de chacun, limites recalées et lissées.
 
     `muettes` : zones sans couleur propre (surfaces mal vues), dont les limites sont seulement lissées. `portee` : déplacement le plus grand.
     `lissage` : rayon du lissage. `raideur` : poids du lissage face à la couleur.
     `moyennage` : part de la preuve qui vient des voisins. `ancre` : pour chaque cellule, ce qu'il en coûte à un de ses grains de changer de
-    zone, là où quelqu'un a vérifié sur la photo.
+    zone, là où quelqu'un a vérifié sur la photo. `relief_fin` et `posees` : à couper quand le maillage n'est pas un scan. Reconstruit à partir de
+    photos, il n'a ni la trame des tissus ni les vraies marches entre deux pièces.
     """
     zone = np.asarray(zone)
     liens = contours.voisines(surface)
     coeur, fond = coeurs_locaux(surface, liens, zone)
     bande = fond <= portee + 2 * surface.taille
     grains = decouper(surface, bande)
-    couleur, poids = _couleurs_gardees(surface, grains, garder)
+    couleur, poids = _couleurs_gardees(surface, grains, garder, vue)
     n = len(grains)
     grains.couleur_cellules, grains.poids_cellules = couleur[n:], poids[n:]
-    traits = np.column_stack([couleur, _relief(surface, grains)])
+    traits = np.column_stack([couleur, _relief(surface, grains) if relief_fin else np.zeros(len(couleur), np.float32)])
     traits_cellule, poids_cellule, traits, poids = traits[n:], poids[n:], traits[:n], poids[:n]
     # Candidates : pour chaque grain, les zones présentes à moins de `portee`. Une ligne par couple (grain, zone).
     noms = np.unique(zone)
@@ -209,7 +213,8 @@ def affiner(surface, zone, muettes=(), portee=0.6, lissage=0.3, raideur=3.0, moy
         somme, present = np.zeros(len(points), np.float32), np.zeros(len(points), np.float32)
         somme[qui[ligne]], present[qui[ligne]] = cout[ligne], 1
         cout[ligne] = (1 - moyennage) * cout[ligne] + moyennage * (voisinage @ somme)[qui[ligne]] / np.maximum((voisinage @ present)[qui[ligne]], 1e-6)
-    cout += _posee(hauteur, qui, debuts)
+    if posees:
+        cout += _posee(hauteur, qui, debuts)
     cout += 0.6 * loin / portee  # sans preuve, la limite ne bouge pas
     if ancre is not None:
         cout += np.where(zone[grains.cellule[qui]] == noms[laquelle], 0, np.asarray(ancre, np.float32)[grains.cellule[qui]])
@@ -350,15 +355,15 @@ def _voisinage(points, normales, aires, n, lissage, voisins=28, bloc=300_000):
     return csr_matrix((poids.ravel(), indices.ravel(), np.arange(0, n * voisins + 1, voisins)), (n, len(points)))
 
 
-def _couleurs_gardees(surface, grains, garder):
+def _couleurs_gardees(surface, grains, garder, vue="mediane"):
     """Couleurs des grains puis des cellules. `garder` : fichier où les relire si rien n'a changé, car leur mesure prend une minute."""
-    marque = f"{VERSION}_{len(grains)}_{float(grains.position.sum()):.1f}_{json.loads((surface.dossier / 'pret.json').read_text())['empreinte']}"
+    marque = f"{VERSION}{'' if vue == 'mediane' else '_' + vue}_{len(grains)}_{float(grains.position.sum()):.1f}_{json.loads((surface.dossier / 'pret.json').read_text())['empreinte']}"
     if garder is not None and garder.exists():
         with np.load(garder) as z:
             if str(z["marque"]) == marque:
                 return z["couleur"], z["poids"]
     couleur, poids = couleurs(surface, np.concatenate([grains.position, surface.position]), np.concatenate([grains.normale, surface.normale]),
-                              np.concatenate([grains.cellule, np.arange(len(surface))]))
+                              np.concatenate([grains.cellule, np.arange(len(surface))]), vue=vue)
     if garder is not None:
         commun.remplacer(garder, lambda f: np.savez(f, marque=marque, couleur=couleur, poids=poids))
     return couleur, poids

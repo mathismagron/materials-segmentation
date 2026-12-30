@@ -1,0 +1,1010 @@
+{
+ "date": "2026-12-30",
+ "nom": "claude_sillons",
+ "cache": "cache",
+ "pieces": {
+  "corps": 1.0,
+  "ventre": 1.0,
+  "nageoires": 1.0,
+  "oeil_blanc": 0.5,
+  "oeil_tour": 0.4,
+  "pupille": 0.4,
+  "etiquette": 0.3,
+  "creux": 0.2,
+  "support": 0.6,
+  "sillon_bleu": 0.2,
+  "sillon_ecru": 0.2,
+  "doute_sillon": 0.2,
+  "cache": 0.5
+ },
+ "noms": {
+  "A": {
+   "corps": "corps",
+   "queue": "corps",
+   "ventre": "ventre",
+   "nageoires, fond nu des sillons larges": "nageoires",
+   "etiquette coupee": "etiquette",
+   "support": "support",
+   "nageoire gauche, dessus": "nageoires",
+   "nageoire gauche, dessous": "nageoires",
+   "nageoire droite, dessus": "nageoires",
+   "nageoire droite, dessous": "nageoires",
+   "oeil gauche, disque blanc": "oeil_blanc",
+   "oeil gauche, tour noir": "oeil_tour",
+   "oeil gauche, pupille": "pupille",
+   "oeil droit, disque blanc": "oeil_blanc",
+   "oeil droit, tour noir": "oeil_tour",
+   "oeil droit, pupille": "pupille"
+  },
+  "B": {
+   "corps": "corps",
+   "queue": "corps",
+   "ventre": "ventre",
+   "etiquette": "etiquette",
+   "support": "support",
+   "nageoire_gauche_dessus": "nageoires",
+   "nageoire_gauche_dessous": "nageoires",
+   "nageoire_droite_dessus": "nageoires",
+   "nageoire_droite_dessous": "nageoires",
+   "oeil_gauche_blanc": "oeil_blanc",
+   "oeil_gauche_tour": "oeil_tour",
+   "oeil_gauche_pupille": "pupille",
+   "oeil_droit_blanc": "oeil_blanc",
+   "oeil_droit_tour": "oeil_tour",
+   "oeil_droit_pupille": "pupille"
+  }
+ },
+ "ilots": {
+  "etiquette": 0,
+  "pupille": 1,
+  "oeil_tour": 1
+ },
+ "lisses": [
+  [
+   "corps",
+   "nageoires",
+   2.0
+  ],
+  [
+   "ventre",
+   "nageoires",
+   2.0
+  ]
+ ],
+ "muettes": [
+  "cache",
+  "creux",
+  "etiquette",
+  "doute_sillon"
+ ],
+ "retouches": [
+  {
+   "pose": 2,
+   "contour": [
+    [420, 704],
+    [430, 704],
+    [441, 705],
+    [455, 706],
+    [468, 708],
+    [469, 712],
+    [462, 717],
+    [452, 721],
+    [445, 726],
+    [442, 729],
+    [441, 709],
+    [430, 708]
+   ],
+   "vers": "ventre",
+   "depuis": [
+    "corps",
+    "nageoires"
+   ],
+   "apres": true,
+   "raison": "pointe avant gauche du ventre, à l'ombre de la nageoire"
+  },
+  {
+   "pose": 0,
+   "contour": [
+    [497, 637],
+    [510, 636],
+    [525, 634],
+    [538, 633],
+    [537, 641],
+    [531, 649],
+    [526, 654],
+    [523, 662],
+    [519, 656],
+    [517, 642],
+    [500, 641]
+   ],
+   "vers": "ventre",
+   "depuis": [
+    "corps",
+    "nageoires"
+   ],
+   "apres": true,
+   "raison": "pointe avant gauche du ventre, à l'ombre de la nageoire"
+  },
+  {
+   "pose": 5,
+   "contour": [
+    [217, 706],
+    [225, 705],
+    [235, 703],
+    [240, 705],
+    [248, 710],
+    [240, 713],
+    [230, 715],
+    [222, 719],
+    [218, 719]
+   ],
+   "vers": "ventre",
+   "depuis": [
+    "corps",
+    "nageoires"
+   ],
+   "apres": true,
+   "raison": "pointe avant gauche du ventre, à l'ombre de la nageoire"
+  },
+  {
+   "pose": 19,
+   "contour": [
+    [531, 415],
+    [538, 425],
+    [548, 435],
+    [562, 440],
+    [575, 447],
+    [590, 460],
+    [605, 472],
+    [620, 487],
+    [607, 487],
+    [597, 478],
+    [585, 465],
+    [573, 459],
+    [562, 458],
+    [557, 449],
+    [545, 448],
+    [537, 440],
+    [531, 430]
+   ],
+   "vers": "creux",
+   "depuis": [
+    "nageoires",
+    "ventre"
+   ],
+   "apres": true,
+   "raison": "le maillage colle la nageoire au ventre"
+  },
+  {
+   "pose": 17,
+   "contour": [
+    [600, 428],
+    [612, 433],
+    [625, 434],
+    [640, 450],
+    [660, 468],
+    [680, 484],
+    [697, 498],
+    [712, 516],
+    [703, 510],
+    [690, 504],
+    [680, 496],
+    [668, 496],
+    [662, 488],
+    [655, 476],
+    [640, 470],
+    [632, 451],
+    [619, 447],
+    [615, 436],
+    [600, 437]
+   ],
+   "vers": "creux",
+   "depuis": [
+    "nageoires",
+    "ventre"
+   ],
+   "apres": true,
+   "raison": "le maillage colle la nageoire au ventre"
+  },
+  {
+   "pose": 18,
+   "contour": [
+    [521, 557],
+    [527, 559],
+    [532, 566],
+    [535, 574],
+    [541, 580],
+    [549, 586],
+    [556, 596],
+    [563, 608],
+    [571, 619],
+    [576, 627],
+    [566, 618],
+    [556, 612],
+    [550, 602],
+    [550, 594],
+    [544, 587],
+    [533, 586],
+    [528, 581],
+    [525, 573],
+    [525, 563]
+   ],
+   "vers": "creux",
+   "depuis": [
+    "nageoires",
+    "ventre"
+   ],
+   "apres": true,
+   "raison": "le maillage colle la nageoire au ventre"
+  },
+  {
+   "pose": 4,
+   "contour": [
+    [153, 532],
+    [165, 531],
+    [173, 532],
+    [172, 538],
+    [162, 542],
+    [151, 546],
+    [152, 540]
+   ],
+   "vers": "corps",
+   "depuis": [
+    "ventre"
+   ],
+   "apres": true,
+   "raison": "petit triangle bleu à l'arrière gauche"
+  },
+  {
+   "pose": 4,
+   "contour": [
+    [226, 496],
+    [240, 485],
+    [254, 475],
+    [270, 466],
+    [286, 458],
+    [300, 451],
+    [308, 447],
+    [313, 446],
+    [320, 452],
+    [313, 455],
+    [305, 456],
+    [300, 460],
+    [297, 466],
+    [292, 472],
+    [287, 477],
+    [279, 480],
+    [265, 485],
+    [252, 490],
+    [242, 491],
+    [232, 499]
+   ],
+   "vers": "etiquette",
+   "depuis": [
+    "ventre",
+    "corps"
+   ],
+   "apres": true,
+   "raison": "les deux bouts du ruban"
+  }
+ ],
+ "materiaux": [
+  {
+   "nom": "velours_cotele",
+   "couleur": [80, 170, 235],
+   "description": "poil ras des grosses côtes, bleu ou écru"
+  },
+  {
+   "nom": "trame_nue",
+   "couleur": [60, 60, 190],
+   "description": "tricot nu au fond des sillons, à mailles un peu brillantes, sans poil, bleu marine ou écru"
+  },
+  {
+   "nom": "feutrine_blanche",
+   "couleur": [250, 215, 70],
+   "description": "disque blanc des yeux, plat, à fibres emmêlées"
+  },
+  {
+   "nom": "fil_noir_brode",
+   "couleur": [230, 70, 150],
+   "description": "fil noir brodé serré, tour de l'œil et pupille"
+  }
+ ],
+ "zones": [
+  {
+   "nom": "dos_et_queue",
+   "titre": "côtes bleues du dos et de la queue",
+   "pieces": [
+    "corps"
+   ],
+   "matiere": "velours_cotele",
+   "raison": "Le poil ras des grosses côtes, une tous les 10 mm. Le fond des sillons a sa propre zone."
+  },
+  {
+   "nom": "nageoires",
+   "pieces": [
+    "nageoires"
+   ],
+   "matiere": "velours_cotele",
+   "raison": "Le même velours bleu, côtes tournées dans un autre sens.",
+   "titre": "côtes bleues des nageoires"
+  },
+  {
+   "nom": "ventre",
+   "titre": "côtes écrues du ventre",
+   "pieces": [
+    "ventre"
+   ],
+   "matiere": "velours_cotele",
+   "raison": "Le même poil ras et presque mat que sur le dos, dans une autre couleur : confirmé par xelema le 2026-12-30.",
+   "vues": [
+    {
+     "pose": 8,
+     "note": "les mailles du fond, dans un sillon bleu et dans deux sillons écrus",
+     "led": 27,
+     "cadre": [480, 400, 700, 600]
+    },
+    {
+     "pose": 17,
+     "note": "les deux, de près",
+     "vue": "mediane",
+     "cadre": [60, 280, 420, 560]
+    },
+    {
+     "pose": 3,
+     "note": "de côté",
+     "vue": "mediane"
+    }
+   ]
+  },
+  {
+   "nom": "fond_des_sillons_bleus",
+   "titre": "fond bleu marine des sillons",
+   "pieces": [
+    "sillon_bleu"
+   ],
+   "matiere": "trame_nue",
+   "ordre": 1,
+   "question": "Le fond bleu marine entre les côtes, tel qu'il est dessiné ici, est-il bien la matière à part dont tu parles ?",
+   "raison": "Un tricot nu, à mailles un peu brillantes, sans aucun poil, alors que la côte est du poil presque mat. Les deux ne réagissent pas pareil à la lampe. Contre : c'est le même tissu, fabriqué d'une pièce, et la règle du groupe dit qu'un tissu dont le tissage change reste une seule matière. La variante `velours_d_une_piece` garde cette autre lecture.",
+   "reponses": [
+    {
+     "texte": "Oui, une matière à part",
+     "matiere": "trame_nue"
+    },
+    {
+     "texte": "Non, le même velours que les côtes",
+     "matiere": "velours_cotele"
+    }
+   ],
+   "vues": [
+    {
+     "pose": 8,
+     "note": "les mailles du fond et le poil des côtes, sous la même lampe",
+     "led": 22,
+     "cadre": [540, 380, 720, 520]
+    },
+    {
+     "pose": 4,
+     "note": "le fond nu, plus large sur la nageoire",
+     "led": 23,
+     "cadre": [360, 300, 530, 440]
+    },
+    {
+     "pose": 3,
+     "note": "de côté",
+     "vue": "mediane"
+    }
+   ]
+  },
+  {
+   "nom": "fond_des_sillons_ecrus",
+   "titre": "fond écru des sillons du ventre",
+   "pieces": [
+    "sillon_ecru"
+   ],
+   "matiere": "trame_nue",
+   "ordre": 2,
+   "question": "Et le fond des sillons du ventre, écru sur écru ?",
+   "raison": "Le même tricot nu : une fine bande de mailles brillantes au creux de chaque sillon. Il a la couleur des côtes, donc il est dessiné à la main, par deux annotateurs, sur une dizaine de photos chacun. La ligne retenue est la moyenne de tous leurs tracés.",
+   "reponses": [
+    {
+     "texte": "Oui, une matière à part",
+     "matiere": "trame_nue"
+    },
+    {
+     "texte": "Non, le même velours que les côtes",
+     "matiere": "velours_cotele"
+    }
+   ],
+   "vues": [
+    {
+     "pose": 8,
+     "note": "les bandes de mailles brillantes",
+     "led": 27,
+     "cadre": [480, 400, 700, 640]
+    },
+    {
+     "pose": 17,
+     "note": "sans reflets",
+     "vue": "mediane",
+     "cadre": [80, 360, 620, 720]
+    }
+   ]
+  },
+  {
+   "nom": "bouts_de_sillon",
+   "titre": "bouts de sillon mal vus, sur le ventre",
+   "pieces": [
+    "doute_sillon"
+   ],
+   "statut": "incertain",
+   "matiere": null,
+   "ordre": 3,
+   "raison": "Le fond du sillon ne s'y voit sous aucune lampe : côtes qui se touchent, pli ou ombre. Rien à décider : laisser incertain.",
+   "reponses": [],
+   "vues": [
+    {
+     "pose": 8,
+     "note": "les bandes de mailles",
+     "led": 27,
+     "cadre": [480, 400, 700, 640]
+    }
+   ]
+  },
+  {
+   "nom": "blanc_des_yeux",
+   "pieces": [
+    "oeil_blanc"
+   ],
+   "matiere": "feutrine_blanche",
+   "raison": "Un disque plat, sans côte ni trame, fait de fibres emmêlées : de la feutrine, sans doute. Les côtes du velours s'arrêtent au tour noir, et le disque n'en montre aucune trace. Confirmé par xelema le 2026-12-30.",
+   "vues": [
+    {
+     "pose": 3,
+     "note": "les fibres du disque",
+     "led": 4,
+     "cadre": [620, 390, 820, 580]
+    },
+    {
+     "pose": 3,
+     "note": "sans reflets",
+     "vue": "mediane",
+     "cadre": [620, 390, 820, 580]
+    },
+    {
+     "pose": 15,
+     "note": "l'autre œil",
+     "vue": "mediane",
+     "cadre": [380, 380, 580, 600]
+    }
+   ]
+  },
+  {
+   "nom": "noir_des_yeux",
+   "titre": "tour noir de l'œil et pupille",
+   "pieces": [
+    "oeil_tour",
+    "pupille"
+   ],
+   "matiere": "fil_noir_brode",
+   "raison": "Vu de près, le tour est fait de points serrés, et un fil relie la pupille au tour sur les deux yeux. Ce n'est donc pas de l'encre. Confirmé par xelema le 2026-12-30.",
+   "vues": [
+    {
+     "pose": 18,
+     "note": "les fils de la pupille et le tour en bourrelet",
+     "led": 15,
+     "cadre": [330, 330, 500, 490]
+    },
+    {
+     "pose": 3,
+     "note": "le relief du tour, l'autre œil",
+     "led": 18,
+     "cadre": [620, 390, 820, 580]
+    },
+    {
+     "pose": 4,
+     "note": "le bord dentelé et le fil qui rejoint la pupille",
+     "vue": "mediane",
+     "cadre": [650, 180, 800, 320]
+    }
+   ]
+  },
+  {
+   "nom": "etiquette_coupee",
+   "titre": "reste d'étiquette dans la couture",
+   "pieces": [
+    "etiquette"
+   ],
+   "statut": "incertain",
+   "matiere": null,
+   "ordre": 4,
+   "raison": "Une bande lisse et blanche de 2 à 3 mm sur 20, aux bouts nets. Sur les mêmes photos on voit les mailles du velours juste à côté, mais aucune sur la bande. C'est sans doute un ruban. Reste possible : l'envers du velours, qu'aucune photo ne montre. Laissé incertain par xelema le 2026-12-30.",
+   "reponses": [],
+   "vues": [
+    {
+     "pose": 4,
+     "note": "de près",
+     "led": 27,
+     "cadre": [200, 410, 360, 540]
+    },
+    {
+     "pose": 4,
+     "note": "les mailles du velours à côté",
+     "led": 24,
+     "cadre": [200, 410, 360, 540]
+    },
+    {
+     "pose": 1,
+     "note": "un autre angle",
+     "led": 27,
+     "cadre": [300, 530, 470, 640]
+    }
+   ]
+  },
+  {
+   "nom": "creux_de_la_nageoire",
+   "titre": "creux sous une nageoire",
+   "pieces": [
+    "creux"
+   ],
+   "statut": "incertain",
+   "matiere": null,
+   "ordre": 5,
+   "raison": "Sous l'attache de la nageoire droite, le maillage colle la nageoire au ventre : le même point montre l'une ou l'autre selon la photo. Rien à décider : laisser incertain.",
+   "reponses": [],
+   "vues": [
+    {
+     "pose": 17,
+     "note": "le creux",
+     "vue": "mediane",
+     "cadre": [560, 380, 760, 560]
+    }
+   ]
+  },
+  {
+   "nom": "support",
+   "titre": "papier sous l'objet",
+   "pieces": [
+    "support"
+   ],
+   "statut": "incertain",
+   "matiere": null,
+   "ordre": 6,
+   "raison": "Ce n'est pas l'objet. Rien à décider : laisser incertain.",
+   "reponses": [],
+   "vues": []
+  },
+  {
+   "nom": "jamais_vu",
+   "titre": "dessous et replis jamais vus",
+   "pieces": [
+    "cache"
+   ],
+   "statut": "incertain",
+   "matiere": null,
+   "ordre": 7,
+   "raison": "Aucune photo ne montre ces endroits. Le maillage y est inventé. Rien à décider : laisser incertain.",
+   "reponses": [],
+   "vues": []
+  }
+ ],
+ "variantes": [
+  {
+   "nom": "velours_d_une_piece",
+   "fixee_le": "2026-12-30",
+   "matieres": {
+    "trame_nue": "velours_cotele"
+   },
+   "description": "Les côtes et le fond des sillons ne font qu'un : c'est un même tissu, fabriqué d'une pièce, dont le tissage change. C'est la lecture de la règle des tissus du 2026-12-26."
+  },
+  {
+   "nom": "ventre_a_part",
+   "fixee_le": "2026-12-30",
+   "zones": {
+    "ventre": "velours_ecru"
+   },
+   "description": "Le poil écru du ventre est une autre matière que le poil bleu : tout ce qu'on mesure est pareil, mais les photos ne peuvent pas prouver que c'est le même tissu."
+  }
+ ],
+ "paires": [
+  {
+   "a": [
+    "fond_des_sillons_bleus",
+    8,
+    650,
+    453
+   ],
+   "b": [
+    "fond_des_sillons_ecrus",
+    8,
+    640,
+    536
+   ],
+   "reponse": "meme",
+   "confiance": "moyenne",
+   "raison": "Le même tricot nu, bleu marine et écru : couleurs opposées."
+  },
+  {
+   "a": [
+    "fond_des_sillons_bleus",
+    4,
+    405,
+    345
+   ],
+   "b": [
+    "nageoires",
+    4,
+    430,
+    330
+   ],
+   "reponse": "differente",
+   "confiance": "sure",
+   "raison": "Le fond nu, large sur la nageoire, et le poil de la côte."
+  },
+  {
+   "a": [
+    "fond_des_sillons_bleus",
+    3,
+    850,
+    442
+   ],
+   "b": [
+    "fond_des_sillons_bleus",
+    3,
+    600,
+    492
+   ],
+   "reponse": "meme",
+   "confiance": "sure",
+   "raison": "Deux sillons du dos."
+  },
+  {
+   "a": [
+    "fond_des_sillons_ecrus",
+    8,
+    640,
+    536
+   ],
+   "b": [
+    "blanc_des_yeux",
+    4,
+    720,
+    250
+   ],
+   "reponse": "differente",
+   "confiance": "sure",
+   "raison": "Deux clairs sans poil dressé : un tricot à mailles et de la feutrine."
+  },
+  {
+   "a": [
+    "dos_et_queue",
+    3,
+    900,
+    480
+   ],
+   "b": [
+    "ventre",
+    3,
+    800,
+    690
+   ],
+   "reponse": "meme",
+   "confiance": "moyenne",
+   "raison": "Bleu et écru : mêmes côtes, même poil, même trame."
+  },
+  {
+   "a": [
+    "dos_et_queue",
+    8,
+    650,
+    440
+   ],
+   "b": [
+    "ventre",
+    8,
+    600,
+    582
+   ],
+   "reponse": "meme",
+   "confiance": "moyenne",
+   "raison": "Les deux couleurs vues de face sous les mêmes lampes."
+  },
+  {
+   "a": [
+    "nageoires",
+    4,
+    420,
+    380
+   ],
+   "b": [
+    "ventre",
+    4,
+    700,
+    480
+   ],
+   "reponse": "meme",
+   "confiance": "moyenne",
+   "raison": "Nageoire bleue et ventre écru."
+  },
+  {
+   "a": [
+    "dos_et_queue",
+    3,
+    900,
+    480
+   ],
+   "b": [
+    "dos_et_queue",
+    3,
+    220,
+    230
+   ],
+   "reponse": "meme",
+   "confiance": "sure",
+   "raison": "Le dos et la queue."
+  },
+  {
+   "a": [
+    "dos_et_queue",
+    18,
+    300,
+    440
+   ],
+   "b": [
+    "nageoires",
+    18,
+    700,
+    620
+   ],
+   "reponse": "meme",
+   "confiance": "sure",
+   "raison": "Le même tissu, côtes tournées."
+  },
+  {
+   "a": [
+    "fond_des_sillons_bleus",
+    3,
+    700,
+    600
+   ],
+   "b": [
+    "dos_et_queue",
+    3,
+    700,
+    575
+   ],
+   "reponse": "differente",
+   "confiance": "sure",
+   "raison": "Le tricot nu au fond d'un sillon et le poil d'une côte."
+  },
+  {
+   "a": [
+    "fond_des_sillons_ecrus",
+    8,
+    640,
+    536
+   ],
+   "b": [
+    "ventre",
+    8,
+    600,
+    582
+   ],
+   "reponse": "differente",
+   "confiance": "sure",
+   "raison": "Le même écart sur le ventre, sans aucune différence de couleur."
+  },
+  {
+   "a": [
+    "blanc_des_yeux",
+    3,
+    700,
+    480
+   ],
+   "b": [
+    "ventre",
+    3,
+    750,
+    671
+   ],
+   "reponse": "differente",
+   "confiance": "sure",
+   "raison": "Deux blancs presque de la même couleur : l'un plat à fibres emmêlées, l'autre côtelé et poilu."
+  },
+  {
+   "a": [
+    "blanc_des_yeux",
+    18,
+    410,
+    410
+   ],
+   "b": [
+    "ventre",
+    18,
+    300,
+    640
+   ],
+   "reponse": "differente",
+   "confiance": "sure",
+   "raison": "Le même piège de l'autre côté."
+  },
+  {
+   "a": [
+    "noir_des_yeux",
+    4,
+    725,
+    195
+   ],
+   "b": [
+    "blanc_des_yeux",
+    4,
+    720,
+    250
+   ],
+   "reponse": "differente",
+   "confiance": "sure",
+   "raison": "Fil brodé et feutrine."
+  },
+  {
+   "a": [
+    "noir_des_yeux",
+    3,
+    720,
+    427
+   ],
+   "b": [
+    "noir_des_yeux",
+    3,
+    755,
+    490
+   ],
+   "reponse": "meme",
+   "confiance": "sure",
+   "raison": "Le tour et la pupille : un fil les relie."
+  },
+  {
+   "a": [
+    "noir_des_yeux",
+    3,
+    756,
+    490
+   ],
+   "b": [
+    "noir_des_yeux",
+    18,
+    364,
+    413
+   ],
+   "reponse": "meme",
+   "confiance": "sure",
+   "raison": "Les deux pupilles."
+  },
+  {
+   "a": [
+    "blanc_des_yeux",
+    4,
+    710,
+    250
+   ],
+   "b": [
+    "blanc_des_yeux",
+    20,
+    265,
+    390
+   ],
+   "reponse": "meme",
+   "confiance": "sure",
+   "raison": "Les deux yeux."
+  },
+  {
+   "a": [
+    "noir_des_yeux",
+    20,
+    308,
+    370
+   ],
+   "b": [
+    "fond_des_sillons_bleus",
+    20,
+    325,
+    364
+   ],
+   "reponse": "differente",
+   "confiance": "sure",
+   "raison": "Deux zones sombres qui se touchent : fil noir et tricot bleu marine."
+  },
+  {
+   "a": [
+    "ventre",
+    17,
+    690,
+    540
+   ],
+   "b": [
+    "ventre",
+    17,
+    560,
+    600
+   ],
+   "reponse": "meme",
+   "confiance": "sure",
+   "raison": "Le ventre à l'ombre de la nageoire paraît gris bleu, ce n'est que de l'ombre."
+  },
+  {
+   "a": [
+    "etiquette_coupee",
+    4,
+    275,
+    472
+   ],
+   "b": [
+    "ventre",
+    4,
+    350,
+    510
+   ],
+   "reponse": "ne_sait_pas",
+   "confiance": "sure",
+   "raison": "Deux blancs côte à côte : une bande lisse, sans maille visible, et le velours."
+  },
+  {
+   "a": [
+    "etiquette_coupee",
+    4,
+    275,
+    472
+   ],
+   "b": [
+    "blanc_des_yeux",
+    4,
+    720,
+    250
+   ],
+   "reponse": "ne_sait_pas",
+   "confiance": "sure",
+   "raison": "Deux blancs plats, mais la bande est trop petite pour comparer."
+  }
+ ],
+ "bandes_fines": [
+  {
+   "dans": [
+    "corps",
+    "nageoires"
+   ],
+   "traits": {
+    "bleu_vert": 1,
+    "clarte": -0.131
+   },
+   "seuil": 0.74,
+   "vers": "sillon_bleu",
+   "minimum": 5
+  },
+  {
+   "dans": [
+    "ventre"
+   ],
+   "auteurs": [
+    "S1",
+    "S2"
+   ],
+   "prefixe": "doute",
+   "seuil": 0.5,
+   "vers": "doute_sillon",
+   "minimum": 1
+  },
+  {
+   "dans": [
+    "ventre"
+   ],
+   "auteurs": [
+    "S1",
+    "S2"
+   ],
+   "prefixe": "sillon",
+   "seuil": 0.6,
+   "vers": "sillon_ecru",
+   "minimum": 2
+  }
+ ]
+}
