@@ -181,11 +181,11 @@ La chaîne à trame gagne sur la chaussure (0,85 contre 0,76) et perd un peu sur
 
 ## Où le temps est passé
 
-Au 30 décembre à 01:45 UTC, 32 heures de carte louée.
+Au 30 décembre à 01:45 UTC, 32 heures de carte louée. Les trois premières lignes viennent des journaux, les autres sont des estimations.
 
 | Poste | Heures de carte, environ |
 |---|---|
-| Têtes visuelles à plusieurs lampes (L1 à L11, témoin sans pré-entraînement, ViT-H+) | 14 |
+| Têtes visuelles à plusieurs lampes (L1 à L11, témoin sans pré-entraînement, ViT-H+) | 16 |
 | Têtes fines (P0 à P4) | 9 |
 | Réseaux physiques (N115, N146, deux graines chacun) | 9 |
 | Scènes simulées (environ 9 000 lectures) et rendus | 8 |
