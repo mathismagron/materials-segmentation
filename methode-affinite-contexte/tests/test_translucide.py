@@ -1,7 +1,7 @@
 import numpy as np
 import torch
 
-from labo.translucide import cumuls, ecart, flou, gains
+from labo.translucide import avis, cumuls, ecart, flou, gains, regler
 
 
 def scene(gain_rouge, n=12, C=24, L=30, mm=0.24, bruit=0.01, reflet=0.0, graine=0, albedo=(0.7, 0.7, 0.7)):
@@ -43,3 +43,20 @@ def test_une_surface_lisse_se_tait():
     T = scene(1.0, bruit=0.0)
     T[:, :3] = 1e-9
     assert gains(T, np.zeros(12, int)) == {}
+
+
+def test_les_reglages_se_retrouvent_et_l_avis_ne_sait_que_separer():
+    h, S = np.random.default_rng(0), {}
+    for o, ici in enumerate((0.02, 0.02, 0.03, 0.03, 0.06)):  # écart d'un endroit à l'autre, propre à l'objet. Entre matières 0,12, et la teinte ajoute 0,3 fois son écart
+        P = {}
+        for m in range(5):
+            g = h.normal(0, 0.12)
+            for i in range(10):
+                t = h.normal(0, 0.2, 2)
+                P[str(len(P))] = [f"m{m}", g + h.normal(0, ici) + 0.3 * t[0], 0.01, *t]
+        S[f"o{o}"] = {"pieces": P}
+    s, k, t = regler(S)
+    assert len(s) == 5 and s[0] < 0.045 and s[4] > 0.04 and 0.1 < k < 0.4 and 0.07 < t < 0.2
+    assert len(regler(S, ("o0",))[0]) == 4
+    a, b, teinte = (0.0, 0.01, 0.0, 0.0), (-0.25, 0.01, 0.0, 0.0), (-0.25, 0.01, 0.0, -1.0)
+    assert avis(a, a, s, k, t) == 0 and avis(a, b, s, k, t) < -2 and avis(a, teinte, s, k, t) > -0.5

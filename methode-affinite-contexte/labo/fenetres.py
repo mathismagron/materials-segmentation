@@ -161,8 +161,8 @@ def sans_rebond(scene_, vues, points, normales, grille, h, w, *_, **k):
     return np.zeros(1, int), np.zeros(1), np.zeros((1, len(vues), n), np.float32), np.full((1, 1), -1, np.int32)
 
 
-def une_vue(tache):
-    """Les fenêtres des pièces d'une vue."""
+def fenetres_de_pieces(tache):
+    """Les fenêtres des pièces d'une vue, en couleur, comme les rend `fenetres` (`m` : pièce + 1), et la pose."""
     from affinite_contexte import extraction
     from affinite_contexte.descripteurs import depuis_cache
     from labo.envers import de_dos
@@ -182,7 +182,12 @@ def une_vue(tache):
     m = m.reshape(h, w).repeat(q, 0).repeat(q, 1)
     dos = de_dos(s, pose, lot.P.numpy(), (lot.Ng.abs().sum(1) > 0).numpy())  # l'intérieur vu par une ouverture n'est pas la pièce qui l'entoure dans l'image (E161)
     m[(lot.px // (w * q)).numpy()[dos], (lot.px % (w * q)).numpy()[dos]] = 0
-    F = fenetres(lot, m, par, np.random.default_rng(pose), (0.6, 0.2), 1)  # une pièce est plus petite et plus tordue qu'une matière
+    return fenetres(lot, m, par, np.random.default_rng(pose), (0.6, 0.2), 1), pose  # une pièce est plus petite et plus tordue qu'une matière
+
+
+def une_vue(tache):
+    """Les fenêtres des pièces d'une vue, en clarté seule."""
+    F, pose = fenetres_de_pieces(tache)
     if F is None:
         return None
     I = F["I"].astype(np.float32)

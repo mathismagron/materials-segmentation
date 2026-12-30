@@ -1,12 +1,15 @@
 """E185 : le relief fin vu dans le rouge, comparé au même relief vu dans le bleu. Une matière translucide efface davantage le relief dans le rouge, qui entre plus loin.
 
-    python -m labo.translucide <fenêtres de labo.fenetres> [--objets a,b] [--json r.json]
+    python -m labo.translucide juger <fenêtres de labo.fenetres> [--objets a,b] [--json r.json]      # sur les matières annotées : le gain, son écart d'un endroit à l'autre
+    python -m labo.translucide decrire <pièces> <sortie> --reglages r.json --objets a,b [--fils 4]   # entre les pièces d'une carte, sans vérité : un avis pour `labo.reunir --plus`
 
 À chaque pixel, stéréophotométrie séparée en rouge, vert et bleu, avec les mêmes lampes, reflets écartés (Ma et al. 2007, « Rapid acquisition of specular and diffuse normal maps », Zhu et al. 2013, « Estimating diffusion parameters from
 polarized spherical gradient illumination »). Le relief est la normale moins sa moyenne à 0,9 mm. Gain = (rouge . vert) / (bleu . vert), sommés sur les pixels d'une pièce : le vert sert d'instrument, donc le bruit propre au rouge ou au bleu ne
 biaise pas le rapport. Forme, éclairage et flou de l'optique s'y annulent.
 
-Garde : un reflet blanc sur une matière teintée change aussi le rapport (sur l'assiette émaillée il va de 0,53 à 1,25 selon le décor). Deux pièces ne se comparent donc que si leur teinte diffuse est voisine.
+Garde : un reflet blanc sur une matière teintée change aussi le rapport (sur l'assiette émaillée il va de 0,53 à 1,25 selon le décor). Pour `juger`, deux pièces ne se comparent que si leur teinte diffuse est voisine.
+Pour `decrire`, l'écart de teinte s'ajoute à l'erreur. L'avis est le logarithme du rapport de deux chances : l'écart de gain vient-il d'une seule matière, ou de deux ? Trois choses le règlent, apprises sur les objets annotés autres que
+celui qu'on lit, et jamais sur `sneakers` : l'écart ordinaire d'un endroit à l'autre, l'effet de la teinte, l'écart entre deux matières. Il est borné entre -4 et 0 : il ne sait que séparer.
 """
 
 import argparse
@@ -94,15 +97,96 @@ def ecart(a, b):
     return abs(a[0] - b[0]) / np.sqrt(a[1] ** 2 + b[1] ** 2 + PLANCHER**2)
 
 
+def variance(a, b, k):
+    """Ce que l'erreur de lecture et l'écart de teinte expliquent de l'écart entre deux gains."""
+    return a[1] ** 2 + b[1] ** 2 + k**2 * ((a[2] - b[2]) ** 2 + (a[3] - b[3]) ** 2)
+
+
+def regler(S, sauf=()):
+    """(écarts ordinaires d'un endroit à l'autre d'une matière, un par objet, effet de la teinte, écart entre matières), sur les objets de `juger` autres que `sauf`.
+
+    Les deux premiers au plus vraisemblable, chaque objet pesant pareil. Le dernier est l'écart-type des gains moyens de toutes les matières : dans un même objet, deux matières ont presque toujours des teintes trop différentes pour l'apprendre."""
+    from scipy.optimize import minimize_scalar
+
+    memes, moyens = [], []
+    for o, r in S.items():
+        if o in sauf:
+            continue
+        P = list(r["pieces"].values())
+        memes.append([(np.array(a[1:]), np.array(b[1:])) for a, b in combinations(P, 2) if a[0] == b[0]])
+        moyens += [np.mean([x[1] for x in P if x[0] == m]) for m in {x[0] for x in P}]
+    def un(C, k):
+        d, v = np.array([(a[0] - b[0]) ** 2 for a, b in C]), np.array([variance(a, b, k) for a, b in C])
+        r = minimize_scalar(lambda x: float((d / (w := v + 2 * np.exp(2 * x)) + np.log(w)).mean()), bounds=(np.log(0.005), np.log(0.5)), method="bounded")
+        return r.fun, float(np.exp(r.x))
+    k = float(np.exp(minimize_scalar(lambda x: sum(un(C, np.exp(x))[0] for C in memes), bounds=(np.log(0.01), np.log(2)), method="bounded").x))
+    return [un(C, k)[1] for C in memes], k, float(np.std(moyens))
+
+
+def avis(a, b, s, k, t, bas=-4.0):
+    """Cote « une seule matière » contre « deux matières », de `bas` à 0. On ne sait pas si l'objet lu varie peu ou beaucoup d'un endroit à l'autre : les deux chances sont des moyennes sur les écarts `s` des objets connus."""
+    v, d = variance(a, b, k) + 2 * np.square(s), (a[0] - b[0]) ** 2
+    chance = lambda v: (np.exp(-0.5 * d / v) / np.sqrt(v)).mean()
+    return float(np.clip(np.log(chance(v) + 1e-30) - np.log(chance(v + 2 * t**2) + 1e-30), bas, 0))
+
+
+def cumuls_de_vue(tache):
+    from labo.fenetres import COTE, fenetres_de_pieces
+
+    F, _ = fenetres_de_pieces(tache)
+    if F is None:
+        return None
+    I = torch.as_tensor(F["I"]).float()
+    ok = torch.as_tensor(np.unpackbits(F["ok"], axis=1, count=I.shape[1] * COTE**2).reshape(len(I), I.shape[1], COTE, COTE).astype(bool))
+    v = [torch.as_tensor(F[k]).float() for k in ("l", "v")]
+    return np.concatenate([cumuls(I[a:a + 64], ok[a:a + 64], torch.as_tensor(F["pur"][a:a + 64]), v[0][a:a + 64], v[1][a:a + 64], float(F["mm"])).numpy() for a in range(0, len(I), 64)]), F["m"] - 1
+
+
+def decrire(a):
+    from concurrent.futures import ProcessPoolExecutor
+
+    from labo.trame import empreinte
+
+    S = json.loads(a.reglages.read_text(encoding="utf-8"))
+    assert "sneakers" not in S, "sneakers ne règle rien"
+    a.sortie.mkdir(parents=True, exist_ok=True)
+    for o in a.objets:
+        d = a.pieces / o / "3d"
+        with np.load(d / f"{o}_surface.npz") as z:
+            l = z["matiere"].astype(np.int64)
+        with ProcessPoolExecutor(a.fils) as ex:
+            L = [r for r in ex.map(cumuls_de_vue, [(o, f, a.par) for f in sorted(d.glob(f"{o}_*_v8.npz"))]) if r is not None]
+        G, reglages, K = gains(np.concatenate([x for x, _ in L]), np.concatenate([m for _, m in L])), regler(S, (o,)), int(l.max()) + 1
+        cote, sure = np.zeros((K, K)), np.zeros((K, K))
+        for i, j in combinations(G, 2):
+            cote[i, j] = cote[j, i] = avis(G[i], G[j], *reglages)
+            sure[i, j] = sure[j, i] = 1
+        np.savez(a.sortie / f"{o}.npz", cote=cote, sure=sure, pieces=empreinte(l), gains=np.array([[k, *v] for k, v in G.items()]))
+        n = np.bincount(l, minlength=K)
+        print(f"{o:16s} {len(G):3d} pièces lues sur {K}, {n[list(G)].sum() / len(l):4.0%} de la surface, teinte {reglages[1]:.2f}, entre matières {reglages[2]:.3f}, {int((np.triu(cote) < -1).sum())} couples sous -1", flush=True)
+
+
 def principal(argv=None):
     from labo.examen import morceaux
     from labo.fenetres import Banc
 
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("fenetres", type=Path)
-    p.add_argument("--objets", type=lambda x: x.split(","), default=["sneakers", "Shoe", "Moulage", "moka_pot", "minotaur", "buddha", "plate"])
-    p.add_argument("--json", type=Path)
+    s = p.add_subparsers(dest="commande", required=True)
+    q = s.add_parser("juger")
+    q.add_argument("fenetres", type=Path)
+    q.add_argument("--objets", type=lambda x: x.split(","), default=["sneakers", "Shoe", "Moulage", "moka_pot", "minotaur", "buddha", "plate"])
+    q.add_argument("--json", type=Path)
+    q = s.add_parser("decrire")
+    q.add_argument("pieces", type=Path)
+    q.add_argument("sortie", type=Path)
+    q.add_argument("--reglages", type=Path, required=True, help="le json de `juger`, sans sneakers")
+    q.add_argument("--objets", type=lambda x: x.split(","), required=True)
+    q.add_argument("--par", type=int, default=8, help="fenêtres par pièce et par vue")
+    q.add_argument("--fils", type=int, default=4)
     a = p.parse_args(argv)
+    assert "straw_hat" not in a.objets, "straw_hat ne se lit pas ici"
+    if a.commande == "decrire":
+        return decrire(a)
     S = {}
     for o in a.objets:
         b = Banc(a.fenetres, o)

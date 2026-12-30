@@ -148,6 +148,17 @@ def avec_trame(M, dossier, poids, tetes=None, miroir=False, mates=0):
     return {**M, "T": M["T"] + (poids * plus - mates * (mate[:, None] & mate) * ~np.eye(len(c), dtype=bool)) * M["n"][:, None] * M["n"]}
 
 
+def avec_plus(M, dossier, poids):
+    """Le même objet, où une mesure au pixel s'ajoute à la cote entre toutes ses pièces, mates ou non, bornée comme la trame : elle ne sait que séparer (`labo.translucide`, E185)."""
+    if not poids:
+        return M
+    from labo import trame
+
+    c, sure, p = trame.cote_des_pieces(Path(dossier) / f"{M['objet']}.npz")
+    assert p == trame.empreinte(M["l"]), f"{M['objet']} : la mesure a été lue sur d'autres pièces"
+    return {**M, "T": M["T"] + poids * c.clip(*trame.BORNES) * sure * ~np.eye(len(c), dtype=bool) * M["n"][:, None] * M["n"]}
+
+
 def reunir(M, niveau=NIVEAU, seuil=SEUIL, graine=0, memo=None, contact=0):
     """Matière de chaque pièce. `seuil` 0 : pas d'épreuve du décor. `memo` : ce qui est déjà calculé, à garder d'un réglage à l'autre."""
     memo = {} if memo is None else memo
@@ -392,13 +403,14 @@ def officielle(objet, dossier):
 
 
 def nom_de(a, niveau):
-    return f"{a.essai}{'_sans_decor' if a.sans_decor else ''}{f'_contact{a.contact:g}' if a.contact else ''}{f'_trame{a.trame[1]:g}' if a.trame else ''}{'_miroir' if a.miroir else ''}{f'_mates{a.mates:g}' if a.mates else ''}{'_accord' if a.autre else ''}".replace("|", "_") + (f"@{niveau:g}" if niveau else "")
+    return f"{a.essai}{'_sans_decor' if a.sans_decor else ''}{f'_contact{a.contact:g}' if a.contact else ''}{f'_trame{a.trame[1]:g}' if a.trame else ''}{f'_plus{a.plus[1]:g}' if a.plus else ''}{'_miroir' if a.miroir else ''}{f'_mates{a.mates:g}' if a.mates else ''}{'_accord' if a.autre else ''}".replace("|", "_") + (f"@{niveau:g}" if niveau else "")
 
 
 def faire_un(objet, a):
     M, memo, L = mesurer(objet, a), {}, []
     assert a.trame or not a.mates, "--mates va avec --trame"
     M = avec_trame(M, *a.trame, miroir=a.miroir, mates=a.mates) if a.trame else M
+    M = avec_plus(M, *a.plus) if a.plus else M
     for x in a.niveaux:
         carte = a.sortie / nom_de(a, x)
         g = reunir(M, x, 0 if a.sans_decor else a.seuil, memo=memo, contact=a.contact)
@@ -407,7 +419,7 @@ def faire_un(objet, a):
             if faites:
                 print(f"{objet} : réunis d'après l'autre chaîne, cotes " + ", ".join(f"{c:+.2f}" for c, _, _ in faites), flush=True)
         L.append(ecrire(M, g, x, carte / objet / "3d"))
-        (carte / "reunion.json").write_text(json.dumps({"essai": a.essai, "niveau": x, "seuil": 0 if a.sans_decor else a.seuil, "contact": a.contact, "trame": [str(a.trame[0]), a.trame[1]] if a.trame else None}), encoding="utf-8")
+        (carte / "reunion.json").write_text(json.dumps({"essai": a.essai, "niveau": x, "seuil": 0 if a.sans_decor else a.seuil, "contact": a.contact, "trame": [str(a.trame[0]), a.trame[1]] if a.trame else None, "plus": [str(a.plus[0]), a.plus[1]] if a.plus else None}), encoding="utf-8")
     return objet, len(M["n"]), L
 
 
@@ -418,8 +430,9 @@ def noter_un(objet, a):
         f = carte / objet / "3d" / f"{objet}_surface.npz"
         if f.exists():
             r = json.loads((carte / "reunion.json").read_text(encoding="utf-8"))
-            if M.get("essai") != [r["essai"], r.get("trame")]:
-                M, memo = avec_trame(torch.load(mesures_de(a.sortie, r["essai"], objet), weights_only=False), *(r.get("trame") or (None, 0))) | {"essai": [r["essai"], r.get("trame")]}, {}
+            if M.get("essai") != [r["essai"], r.get("trame"), r.get("plus")]:
+                M, memo = avec_trame(torch.load(mesures_de(a.sortie, r["essai"], objet), weights_only=False), *(r.get("trame") or (None, 0))), {}
+                M = avec_plus(M, *(r.get("plus") or (None, 0))) | {"essai": [r["essai"], r.get("trame"), r.get("plus")]}
             with np.load(f) as z:
                 e = z["matiere"]
             autres = [ari(M, reunir(M, r["niveau"], r["seuil"], t, memo, r["contact"])[M["l"]]) for t in TIRAGES[1:]] if r["seuil"] else []
@@ -562,6 +575,7 @@ def principal(argv=None):
             q.add_argument("--seuil", type=float, default=SEUIL)
             q.add_argument("--contact", type=float, default=0)
             q.add_argument("--trame", type=lambda x: (Path(x.rpartition(":")[0]), float(x.rpartition(":")[2])), help="<dossier de labo.trame decrire>:<poids>")
+            q.add_argument("--plus", type=lambda x: (Path(x.rpartition(":")[0]), float(x.rpartition(":")[2])), help="<dossier de labo.translucide decrire>:<poids>, une mesure au pixel de plus, qui ne sait que séparer")
             q.add_argument("--sans_decor", action="store_true")
             q.add_argument("--autre", help="cartes d'une autre chaîne (`<dossier>/<objet>/3d`, `{objet}` permis) : les groupes qu'elle réunit se réunissent si leur cote est positive (E162)")
             q.add_argument("--mates", type=float, default=0, help="preuve de plus demandée entre deux pièces mates (E171)")

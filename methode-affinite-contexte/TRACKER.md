@@ -4219,6 +4219,18 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Nouvelle référence** (envers des parois retiré, bords corrigés, mesure corrigée) : dix-neuf objets **0,933**, 68 matières entières sur 77, 182 couples sur 198, F à 0,5 mm 0,796. La chaîne de la preuve : 0,907, 69, 182, 0,761. `sneakers` : 0,655, 11 matières entières, contre 0,561 et 12.
 - **N155, recette arrêtée le 2026-12-30 à 05:58 UTC avant son apprentissage** : départ N115, 6 000 pas, lots vR3, vN1, sB1, mB1 sans les scènes interdites (`reserve5`), et vD1 en plus. Raison de vD1 : l'essai de fiabilité (E181) montre que la cote des réseaux entre deux pièces d'une même matière tombe de +2,0 à 0 quand leurs clartés diffèrent de plus de 4,5 fois. vD1 contient des décors francs, donc une même matière en clair et en sombre. Mesure à suivre : cette cote doit remonter, sans que celle de deux matières différentes dépasse -3.
 
+- **Lecture de N155, 2026-12-30 à 08:41 UTC : critère manqué.** 6 000 pas, lots sans aucune Reebok. Perte de la somme 0,206 hors objet sans P5, contre 0,219 avec N115, 0,272 sur `sneakers` avec P5. Mais entre mousse et coque sa cote est de +0,2, là où N146b disait -0,8. Cartes des dix-neuf objets, niveau choisi par la règle :
+
+  | | référence (N115) | N146b et P5 à -0,6 | N155 à -0,4 | **N155 et P5 à -0,6** |
+  |---|---|---|---|---|
+  | ARI moyen | 0,933 | 0,940 | 0,895 | 0,929 |
+  | matières entières, puis entières et pures, sur 77 | 68, 54 | 70, 57 | 69, 50 | 69, 54 |
+  | couples séparés, sur 198 | 182 | 190 | 180 | 185 |
+  | F à 0,5 mm | 0,796 | 0,809 | 0,728 | 0,802 |
+  | `sneakers` : ARI, entières, pures | 0,655, 11, 6 | 0,770, 12, 7 | 0,614, 12, 5 | **0,618, 12, 5** |
+
+- **Ce que cela dit** : le gain de N146b sur `sneakers` venait en bonne partie des chaussures de la même marque de ses scènes. Réserve : les lots de N155 diffèrent aussi par leur nombre et par les scènes à décors francs. Hors de `sneakers`, l'apport vient de P5 : la montre, la radio et `Shoe` gagnent, dans les deux versions. `moka_pot` perd 0,06.
+
 ### E167. Une petite différence de blanc
 
 - **Idée** (invention, angle physique : « leur accord peut-il être un hasard ? »). La couleur diffuse de chaque pièce, le décalage de chaque vue retiré grâce aux pièces vues en commun. Une teinte égale à 1 % près dirait « même matière », un petit écart net entre deux blancs dirait « deux matières », un grand écart ne dirait rien.
@@ -4401,6 +4413,9 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
 - **Lecture des six autres objets, 08:37 UTC, 12 poses.** Une même matière au-delà de trois erreurs : `Shoe` 0 couple sur 360, `Moulage` 15 sur 254 (la cire), `moka_pot` 0 sur 109, `minotaur` 0 sur 117, `buddha` 2 sur 83, `plate` 1 sur 6. En tout 1,9 % : **critère tenu**. La physique suit : la cire, translucide, fait 0,78, le bois laqué 1,05, l'aluminium 1,09.
 - **Mais elle n'aide sur aucun autre objet** : leurs matières ont des teintes trop différentes pour se comparer, ou le même gain. Elle ne parle donc que pour coque et mousse, et pour tige et talon, déjà séparés par la trame. Mise en réserve : à brancher seulement si la chaîne candidate réunit coque et mousse.
+- **La condition est remplie, 08:41 UTC.** Sur `sneakers`, la référence et l'assemblage avec N155 et P5 réunissent tous deux mousse et coque. C'est leur faute la plus chère (0,655 passerait à 0,759, et 0,618 à 0,713).
+- **L'avis** (`labo.translucide decrire`, `labo.reunir --plus`) : le logarithme du rapport de deux chances, l'écart de gain vient d'une seule matière ou de deux. Il est borné entre -4 et 0. Trois choses le règlent, apprises sur les six autres objets réels, l'objet lu mis de côté, `sneakers` jamais : l'écart ordinaire d'un endroit à l'autre (0,008 à 0,075 selon l'objet), l'effet de la teinte (0,28), l'écart entre matières (0,093). Comme on ne sait pas si un objet neuf varie peu ou beaucoup, l'avis reste modeste : -1,2 pour un écart comme celui de coque et mousse.
+- **Critère des cartes, écrit à 08:44 UTC avant toute carte.** Poids 1, une seule valeur, aux deux listes (référence à -0,4, N155 et P5 à -0,6). Gardé si, dans les deux, `sneakers` sépare mousse et coque et gagne au moins une matière entière et pure, si aucun des dix-huit autres objets ne perd plus de 0,005 d'ARI ni une matière pure, et si le F-score moyen à 0,5 mm ne baisse pas de plus de 0,002.
 
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
