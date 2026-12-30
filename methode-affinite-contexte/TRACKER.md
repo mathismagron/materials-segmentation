@@ -4509,6 +4509,22 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   2. À 5 000 pas : arrêt si la perte recalée est moins bonne que celle de P5 à la fois sur les vrais tissus (`crcS`) et sur les scènes aux tissus de validation (`cs`), ou si marbre et couche verte, ou touffes et pied, montent de plus de 0,2 en rapport au-dessus de la moyenne de P5 et P6.
 - **P9 lancée à 10:33 UTC. Lecture à 1 500 pas, 11:21 UTC : elle continue, et elle est déjà la meilleure sur presque tout.** Rapport à la cote interne, face à L12, P5 et P6 : mousse et coque **-1,46** (-1,12, -1,08, -0,97), daim et tige -1,35 (-1,48, -0,64, -0,58), marbre et couche verte **-1,32** (-0,91, -0,69, -0,77), touffes et pied du champignon **-0,85** (-0,74, -0,58, -0,59). Daim et lacets, coque et film ne bougent pas. Doublure et semelle, film noir et doublure se rapprochent (-0,20 et -0,21). Matières jamais vues, perte recalée : 0,227 sur de vrais tissus (0,287 pour P5, 0,298 pour P6), 0,277 sur les scènes (0,291 et 0,286).
 - **Lecture à 5 000 pas sur 12 000, 13:29 UTC : elle continue.** Matières jamais vues, perte recalée : **0,174** sur de vrais tissus (0,287 pour P5, 0,207 pour P7), **0,228** sur les scènes (0,291 et 0,249). RealMat 0,956. Seule sur nos objets : **0,307** hors objet, la meilleure tête apprise jusqu'ici (0,363, 0,355 et 0,321 pour P5, P6 et P7), Minotaure 0,296 au lieu de 0,48, `sneakers` 0,249. Dans la somme, à la place de P5 et P6 : 0,2156 contre 0,2217. Mousse et coque -1,4, marbre et couche verte -0,9. Sur le champignon, touffes et pied tiennent (+1,1, rapport de -0,5 pour -0,58 à P5 et P6), le rouge et les touffes se rapprochent (+1,8), mais tous les réseaux les séparent à -3 au moins, sauf M1.
+- **À 10 000 et 12 000 pas, 17:15 UTC** : perte recalée de 0,159 sur de vrais tissus et de 0,216 sur les scènes jamais vues, encore en baisse. RealMat 0,955.
+- **Lecture finale de P9, 17:54 UTC : critère tenu, le premier depuis la chaîne à trame.** Liste annoncée d'avance : t13, M1, N115 et la moyenne de g1, g2, L12 et P9. Poids sans l'objet noté, niveau -0,7 choisi par la règle, comme pour la référence.
+
+  | dix-neuf objets | chaîne actuelle | vote d'E187 (P5, P6) | **avec P9** |
+  |---|---|---|---|
+  | ARI moyen | 0,929 | 0,937 | 0,934 |
+  | matières entières, puis **entières et pures**, sur 77 | 68, 54 | 69, 54 | 71, **58** |
+  | couples séparés, sur 198 | 183 | 186 | **190** |
+  | F à 0,5 mm, à 1 mm | 0,794, 0,834 | 0,798, 0,836 | **0,809, 0,848** |
+  | `sneakers` : ARI, entières, pures, couples | 0,655, 11, 6, 83 | 0,735, 12, 6, 86 | **0,775, 12, 8, 88** |
+  | variantes `doublures_et_semelle`, `plastiques_reunis` | 0,713, 0,710 | 0,795, 0,704 | **0,835, 0,830** |
+  | champignon (à part) | 0,924 | 0,917 | 0,916, trois matières pures sur trois |
+
+  `moka_pot` 0,987, `buddha` 0,984, `minotaur` 0,950 (0,957), `plate` entière. Gagnent aussi la montre (quatre matières), la jarre, la radio et `Shoe`. **Une perte nette : le sac, de 0,864 à 0,705**, où une matière se coupe.
+- **Sur `sneakers`**, mousse et coque, daim et lacets, bande jaune et doublure sont séparés, sans qu'aucun réseau de cette liste ait vu une chaussure de la marque. À la pose 43, la part de pixels mal rangés passe de 29 % à 13 %, et ce qui reste vient presque tout de coque et film, que rien ne permet de trancher, et du dos jaune de la languette, même maille que la doublure noire.
+- **Avant d'adopter** : une seconde graine (`P9b`, en cours), les deux autres peluches et les quatre scènes d'E156, puis `dev3` une seule fois.
 
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
