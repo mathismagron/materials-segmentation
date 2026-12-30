@@ -4454,6 +4454,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Critère, écrit à 08:57 UTC avant toute carte.** Gardée si les matières entières et pures gagnent au moins 2, si l'ARI moyen et le F-score à 0,5 mm ne perdent pas plus de 0,005, si le Minotaure reste à 0,93 au moins et le champignon à 0,87 au moins. Un seul point manqué : rejetée, sans second essai.
 
 - **Lecture, 2026-12-30 à 09:28 UTC : critère manqué, rejetée.** Poids sans l'objet noté, niveau -0,7 par la règle pour les deux. ARI 0,937 contre 0,929, matières entières 69 contre 68, **entières et pures 54 contre 54**, couples 186 contre 183, F à 0,5 mm 0,798 contre 0,794. `sneakers` passe de 0,655 à 0,735 et la radio de 0,885 à 0,917, `moka_pot` ne bouge pas, le Minotaure perd 0,007. Presque tout s'améliore un peu, mais aucune matière de plus n'est trouvée, ce que le critère demandait. Je ne la relis pas autrement. Elle sert de liste de départ à la tête longue (E188).
+- **Pour savoir, sans rien rouvrir, 09:52 UTC** : cette liste garde les trois matières du champignon (0,917 contre 0,924). Les têtes fines n'y sont donc pour rien : c'est de remplacer N115 par un réseau réappris sur des chaussures qui réunit les touffes et le pied. N115 et M1 y gardent leur poids (0,18 et 0,34, contre 0,42 et 0,15 pour N155 et M1).
 
 ### E188. Une tête fine longue, partie de la tête aux coloris corrigés
 
