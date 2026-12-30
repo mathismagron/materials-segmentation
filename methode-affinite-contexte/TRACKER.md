@@ -4284,6 +4284,23 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Sur `sneakers`**, avec cette liste, il ne reste que trois fausses réunions : coque et film (+0,82), bande jaune et doublure (+0,63), daim et lacets (+0,54). Les premières passent par des pièces qui mêlent déjà film et coque.
 - **Le seuil d'une liste ne vaut pas pour une autre.** L'aire mal rangée, en moyenne sur les objets, est la plus basse à +0,2 pour la liste de référence, et à **+0,6** pour N146b et P5 (0,025, contre 0,048 à +0,4). Ce n'est pas une grille de cartes : c'est le zéro de la somme, qui change quand on ajoute un avis.
 - **Critère, écrit à 04:57 UTC avant la carte** : N146b, cinq têtes et P5 au niveau -0,6, seule valeur essayée. Gardée comme recette si F à 0,5 mm +0,02, note pas sous -0,005, matières entières pas en baisse. N146b a vu des chaussures de la marque : la version à livrer attendrait N155.
+- **Lecture, 05:01 UTC** (N146b, cinq têtes et P5, niveau -0,6, une seule valeur) : **la meilleure carte des dix-neuf objets à ce jour**, critère écrit manqué sur un seul point.
+
+  | dix-neuf objets | référence | N146b et P5 à -0,4 | N146b et P5 à -0,6 |
+  |---|---|---|---|
+  | ARI moyen | 0,933 | 0,891 | **0,940** |
+  | matières entières, sur 77 | 68 | 70 | **70** |
+  | couples séparés, sur 198 | 182 | 185 | **190** |
+  | F à 0,5 mm | 0,796 | 0,784 | **0,809** (+0,0135 pour +0,02 demandés) |
+  | `sneakers`, réglage : ARI, entières, couples | 0,655, 11, 83 | 0,753, 12, 86 | **0,770, 12, 88** |
+
+  Le Minotaure et la bouilloire reviennent. Le niveau a été choisi sur les réunions de ces mêmes objets, donc le gain moyen reste à prouver ailleurs.
+- **Règle pour la version propre, écrite à 05:03 UTC avant que N155 existe** : la même liste avec N155 à la place de N146b, et la moyenne de P5 et P6 à la place de P5. Son niveau se choisit comme ici, sur les réunions, objet laissé de côté. Elle remplace la référence si les matières entières gagnent au moins 2, les couples séparés au moins 4, et si ni l'ARI ni le F-score ne baissent, puis si elle ne perd ni matière entière ni plus de 0,01 d'ARI sur les quatre scènes d'E156 et les vérités neuves du développement.
+
+### E178. Ce qui reste après la lumière diffuse
+
+- **Idée d'Astra** (second fil, 05:00 UTC, `astra2/rapport.md` hors dépôt). Un mat idéal sous des lampes connues ne donne que trois modes par fenêtre. On les retire, et un petit réseau apprend les motifs qui restent d'un pixel à l'autre : reflets et micro-ombres qui se déplacent ensemble. Nos réseaux rangent ces mesures par tranche d'angle, nos têtes lisent les photos une par une sans savoir d'où vient la lampe. Il a fabriqué deux piles de photos que toute notre chaîne voit identiques et que cette mesure sépare.
+- **Pilote** : son code, 640 scènes simulées, deux bras aux mêmes poids de départ dont un seul reçoit le résidu, 55 minutes au plus. **Critère, écrit par lui avant tout calcul** : +0,06 de couples de polymères de ton proche séparés et +0,02 d'ARI sur des chaussures simulées réservées (vB2), au plus -0,01 d'ARI et -0,02 d'accord entre deux clartés d'une même matière sur les décors (vD1), au plus un point de matières entières perdu. Lancé dès que L12 libère la carte.
 
 ### E177. Lisse ou rugueux
 
