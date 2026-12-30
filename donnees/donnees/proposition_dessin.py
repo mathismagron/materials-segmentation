@@ -21,6 +21,9 @@ Réglages de `legende.json` :
   relief fin aide à placer les limites
 - `lisses` : couples de pièces dont la limite se lisse largement, `[["pied", "dessous", 3.0]]` (rayon en mm) : même matière, ou creux que le
   maillage bouche, donc rien sur quoi se caler
+- `bandes` : zones de doute le long d'une limite, `[["fourrure", ["peluche", "nez"], 0.7, "lisiere"]]` : tout ce qui est à moins de 0,7 mm de la
+  limite entre la fourrure et ces pièces, des deux côtés, va à la pièce `lisiere`. Là où de longs poils recouvrent un tissu ras, aucune photo ne dit
+  où l'un finit
 - `retouches` : corrections à la main, dans l'ordre, `{"pose": 3, "contour": [...], "vers": "...", "depuis": ["..."], "raison": "..."}`, ou
   `"ligne"` et `"largeur"` au lieu de `contour`. Avec `"apres": true`, elles passent après le recalage des limites, qui n'y touche plus
 """
@@ -108,6 +111,16 @@ def lisser_limite(surface, piece, a, b, rayon, voisines=60):
     return piece
 
 
+def bande(surface, liens, piece, une, autres, demi_largeur):
+    """Cellules de `une` et des `autres` à moins de `demi_largeur` de leur limite commune, le long de la surface."""
+    a, b = liens
+    dehors = np.isin(piece, autres)
+    contact = ((piece[a] == une) & dehors[b]) | ((piece[b] == une) & dehors[a])
+    bord = np.zeros(len(surface), bool)
+    bord[a[contact]] = bord[b[contact]] = True
+    return (contours.distance(surface, liens, bord, demi_largeur)[0] <= demi_largeur) & ((piece == une) | dehors)
+
+
 def reunir(votes, final):
     """Avis commun des dessins. Le dessin `final`, fait après avoir regardé leurs désaccords, l'emporte là où il parle."""
     commun_ = contours.unanimes(votes, minimum=1)
@@ -189,7 +202,7 @@ def chiffres(surface, zone, liste, rvb, poids, votes, vers, sures):
 def generer(jeu, objet, ecrire=True):
     legende, dessins, fiche = lire(jeu, objet)
     surface = cellules.ouvrir(jeu, objet, TIER)
-    piece, numero, _, (rvb, poids), votes = decouper(surface, legende, dessins)
+    piece, numero, liens, (rvb, poids), votes = decouper(surface, legende, dessins)
     cache = numero[legende["cache"]]  # la pièce de ce que les photos ne montrent pas
     vues = np.zeros(len(surface), bool)
     for k in range(surface.obj.n_poses):
@@ -200,11 +213,13 @@ def generer(jeu, objet, ecrire=True):
     seuils = np.zeros(len(numero) + 1)
     seuils[cache] = MIETTE  # un pli du maillage au milieu d'une pièce bien vue
     piece = lisser_ilots(surface, piece, seuils)
+    avant = piece
     muettes = tuple(numero[n] for n in legende.get("muettes", [legende["cache"]]))
     grains, fine = frontieres.affiner(surface, piece, muettes=muettes, portee=legende.get("portee", 0.8), lissage=legende.get("lissage", 0.35),
                                       garder=surface.dossier / "couleurs_fines.npz", relief_fin=legende.get("scan", False),
                                       posees=legende.get("scan", False))
     fine = frontieres.nettoyer(grains, fine, 1.0)
+    fine = np.where((fine == cache) & vues[grains.cellule], avant[grains.cellule], fine).astype(fine.dtype)  # ce qu'une photo montre garde sa pièce
     piece = frontieres.vers_cellules(surface, piece, grains, fine)
     for a, b, rayon in legende.get("lisses", []):
         lisse = lisser_limite(surface, piece, numero[a], numero[b], rayon)
@@ -212,6 +227,10 @@ def generer(jeu, objet, ecrire=True):
         dedans = np.isin(fine, (numero[a], numero[b]))
         fine[dedans] = np.where(np.isin(lisse[grains.cellule[dedans]], (numero[a], numero[b])), lisse[grains.cellule[dedans]], fine[dedans])
         piece = lisse
+    for une, autres, demi, vers_piece in legende.get("bandes", []):
+        ici = bande(surface, liens, piece, numero[une], [numero[x] for x in autres], demi)
+        piece = np.where(ici, numero[vers_piece], piece).astype(piece.dtype)
+        fine = np.where(ici[grains.cellule], numero[vers_piece], fine).astype(piece.dtype)
     dernieres = [r for r in legende.get("retouches", []) if r.get("apres")]
     piece, touchees = appliquer(surface, piece, dernieres, numero)
     fine = np.where(touchees[grains.cellule], piece[grains.cellule], fine)

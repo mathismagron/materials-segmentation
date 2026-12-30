@@ -1,0 +1,812 @@
+{
+ "date": "2026-12-30",
+ "nom": "claude",
+ "cache": "cache",
+ "rayon": 0.4,
+ "portee": 0.6,
+ "lissage": 0.25,
+ "pieces": {
+  "fourrure": 1.0,
+  "vert": 1.0,
+  "nez": 0.6,
+  "oreilles": 0.6,
+  "oeil_noir": 0.3,
+  "oeil_blanc": 0.15,
+  "bouche": 0.08,
+  "lisiere": 0.1,
+  "creux": 0.2,
+  "support": 0.4,
+  "cache": 0.4
+ },
+ "noms": {
+  "A": {
+   "dos": "fourrure",
+   "nez": "nez",
+   "bouche": "bouche",
+   "bord de la bouche": "bouche",
+   "support": "support",
+   "tete": "vert",
+   "ventre": "vert",
+   "bras droit": "vert",
+   "bras gauche": "vert",
+   "pied droit": "vert",
+   "pied gauche": "vert",
+   "dessous": "vert",
+   "oreille droite dedans": "oreilles",
+   "oreille droite dehors": "oreilles",
+   "oreille gauche dedans": "oreilles",
+   "oreille gauche dehors": "oreilles",
+   "oeil droit noir": "oeil_noir",
+   "oeil droit blanc": "oeil_blanc",
+   "oeil gauche noir": "oeil_noir",
+   "oeil gauche blanc": "oeil_blanc"
+  },
+  "B": {
+   "fourrure_dos": "fourrure",
+   "nez": "nez",
+   "bouche": "bouche",
+   "support": "support",
+   "tete": "vert",
+   "ventre": "vert",
+   "dessous": "vert",
+   "bras_droit": "vert",
+   "bras_gauche": "vert",
+   "pied_droit": "vert",
+   "pied_gauche": "vert",
+   "oreille_droite_dedans": "oreilles",
+   "oreille_droite_dehors": "oreilles",
+   "oreille_gauche_dedans": "oreilles",
+   "oreille_gauche_dehors": "oreilles",
+   "oeil_droit_noir": "oeil_noir",
+   "oeil_droit_blanc": "oeil_blanc",
+   "oeil_gauche_noir": "oeil_noir",
+   "oeil_gauche_blanc": "oeil_blanc"
+  }
+ },
+ "ilots": {
+  "oeil_blanc": 0.3,
+  "oeil_noir": 0.5,
+  "bouche": 0,
+  "support": 1
+ },
+ "muettes": [
+  "cache",
+  "lisiere",
+  "creux"
+ ],
+ "bandes": [
+  [
+   "fourrure",
+   [
+    "vert",
+    "nez",
+    "oreilles"
+   ],
+   0.7,
+   "lisiere"
+  ]
+ ],
+ "retouches": [
+  {
+   "pose": 8,
+   "ligne": [
+    [387, 279],
+    [394, 297],
+    [404, 322],
+    [414, 348],
+    [424, 367],
+    [440, 367],
+    [456, 358]
+   ],
+   "largeur": 13,
+   "vers": "bouche",
+   "depuis": [
+    "vert"
+   ],
+   "apres": true
+  },
+  {
+   "pose": 8,
+   "ligne": [
+    [456, 358],
+    [474, 343],
+    [489, 327],
+    [501, 309],
+    [498, 290]
+   ],
+   "largeur": 10,
+   "vers": "bouche",
+   "depuis": [
+    "vert"
+   ],
+   "apres": true
+  },
+  {
+   "pose": 20,
+   "contour": [
+    [165, 162],
+    [195, 173],
+    [240, 203],
+    [234, 250],
+    [224, 300],
+    [206, 350],
+    [195, 372],
+    [180, 350],
+    [160, 320],
+    [143, 290],
+    [133, 250],
+    [140, 205],
+    [150, 175]
+   ],
+   "vers": "oreilles",
+   "depuis": [
+    "vert",
+    "lisiere"
+   ],
+   "apres": true,
+   "raison": "dehors de l'oreille : le maillage, trop mince, mélange ses deux faces"
+  },
+  {
+   "pose": 20,
+   "contour": [
+    [480, 865],
+    [560, 870],
+    [585, 940],
+    [575, 1000],
+    [500, 1000],
+    [470, 940]
+   ],
+   "vers": "fourrure",
+   "depuis": [
+    "vert",
+    "lisiere",
+    "nez",
+    "support"
+   ],
+   "apres": true,
+   "raison": "trou du maillage au milieu de la fourrure"
+  },
+  {
+   "pose": 9,
+   "contour": [
+    [598, 293],
+    [612, 288],
+    [628, 297],
+    [640, 312],
+    [652, 325],
+    [650, 345],
+    [632, 340],
+    [615, 328],
+    [603, 315]
+   ],
+   "vers": "creux",
+   "depuis": [
+    "vert",
+    "oreilles"
+   ],
+   "apres": true
+  },
+  {
+   "pose": 3,
+   "contour": [
+    [428, 168],
+    [462, 176],
+    [463, 212],
+    [452, 242],
+    [432, 268],
+    [410, 272],
+    [398, 298],
+    [382, 310],
+    [372, 285],
+    [398, 250],
+    [418, 215]
+   ],
+   "vers": "creux",
+   "depuis": [
+    "vert",
+    "oreilles"
+   ],
+   "apres": true
+  }
+ ],
+ "materiaux": [
+  {
+   "nom": "fourrure_longue",
+   "couleur": [235, 150, 70],
+   "description": "fausse fourrure du dos, longs poils beiges et bruns en mèches"
+  },
+  {
+   "nom": "peluche_rase",
+   "couleur": [110, 205, 120],
+   "description": "peluche à poil court et serré, vert clair ou vert sombre"
+  },
+  {
+   "nom": "fil_brode",
+   "couleur": [230, 70, 150],
+   "description": "fil brodé noir et blanc des yeux"
+  }
+ ],
+ "zones": [
+  {
+   "nom": "fourrure_du_dos",
+   "pieces": [
+    "fourrure"
+   ],
+   "matiere": "fourrure_longue",
+   "raison": "De longs poils en mèches, du front jusque sous l'arrière du corps. Pointes crème et fonds bruns : une seule fourrure."
+  },
+  {
+   "nom": "peluche_vert_clair",
+   "titre": "tête, ventre, bras, pieds et dessous",
+   "pieces": [
+    "vert"
+   ],
+   "matiere": "peluche_rase",
+   "raison": "Une peluche à poil court, mate, finement striée. Le dessous a la même couleur et les mêmes stries que le ventre, il est seulement à l'ombre."
+  },
+  {
+   "nom": "nez",
+   "pieces": [
+    "nez"
+   ],
+   "matiere": "peluche_rase",
+   "ordre": 1,
+   "question": "Le nez vert sombre est-il la même peluche que la tête, dans une autre couleur ?",
+   "raison": "Une pièce cousue. Son poil a la même longueur que celui de la tête et s'éclaire pareil en lumière rasante. Seule la couleur change. Les deux annotateurs répondent oui, avec une confiance moyenne.",
+   "indices": "lumière renvoyée à contre-jour, en vue rasante : 0,37 à 0,40 sur le nez, 0,31 à 0,42 sur le vert clair (mesure de l'annotateur B)",
+   "reponses": [
+    {
+     "texte": "Oui, la même peluche",
+     "matiere": "peluche_rase"
+    },
+    {
+     "texte": "Non, un autre tissu",
+     "matiere": "tissu_vert_sombre"
+    }
+   ],
+   "vues": [
+    {
+     "pose": 9,
+     "note": "le nez, de face",
+     "vue": "mediane",
+     "cadre": [260, 200, 470, 420]
+    },
+    {
+     "pose": 3,
+     "note": "de profil",
+     "vue": "mediane",
+     "cadre": [640, 40, 900, 330]
+    },
+    {
+     "pose": 8,
+     "note": "d'en dessous",
+     "vue": "mediane",
+     "cadre": [340, 0, 560, 260]
+    }
+   ]
+  },
+  {
+   "nom": "oreilles",
+   "pieces": [
+    "oreilles"
+   ],
+   "statut": "incertain",
+   "matiere": "peluche_rase",
+   "ordre": 2,
+   "question": "Les oreilles sont-elles la même peluche que la tête et le nez ?",
+   "raison": "Même vert sombre que le nez. Mais elles paraissent plus lisses, sans strie visible. Un annotateur répond oui, l'autre n'ose pas : elles renvoient moins de lumière à contre-jour. Elles sont aussi très minces, donc mal mesurées.",
+   "indices": "lumière renvoyée à contre-jour, en vue rasante : 0,24 à 0,27 sur les oreilles, 0,37 à 0,40 sur le nez (mesure de l'annotateur B)",
+   "reponses": [
+    {
+     "texte": "Oui, la même peluche",
+     "matiere": "peluche_rase"
+    },
+    {
+     "texte": "Non, un velours plus ras ou de la feutrine",
+     "matiere": "tissu_des_oreilles"
+    },
+    {
+     "texte": "Non, mais le même tissu que le nez",
+     "matiere": "tissu_vert_sombre"
+    }
+   ],
+   "vues": [
+    {
+     "pose": 9,
+     "note": "une oreille et le nez",
+     "vue": "mediane",
+     "cadre": [60, 110, 470, 420]
+    },
+    {
+     "pose": 20,
+     "note": "le dehors de l'oreille",
+     "vue": "mediane",
+     "cadre": [110, 120, 330, 400]
+    },
+    {
+     "pose": 8,
+     "note": "le dedans",
+     "vue": "mediane",
+     "cadre": [0, 180, 260, 440]
+    }
+   ]
+  },
+  {
+   "nom": "yeux",
+   "titre": "yeux, noir et blanc",
+   "pieces": [
+    "oeil_noir",
+    "oeil_blanc"
+   ],
+   "matiere": "fil_brode",
+   "ordre": 3,
+   "question": "L'œil est-il brodé, donc en fil, une matière à part ?",
+   "raison": "On voit des points de fil, un bout de fil qui dépasse au-dessus de l'œil, et aucun reflet de plastique sous les 30 lampes. La tache blanche ne bouge pas avec la lampe : c'est du fil blanc, pas un reflet. Noir et blanc comptent donc pour une seule matière. Les deux annotateurs répondent oui.",
+   "reponses": [
+    {
+     "texte": "Oui, du fil brodé",
+     "matiere": "fil_brode"
+    },
+    {
+     "texte": "Non, de la couleur sur la peluche",
+     "matiere": "peluche_rase"
+    }
+   ],
+   "vues": [
+    {
+     "pose": 3,
+     "note": "l'œil sous une lampe de face",
+     "led": 8,
+     "cadre": [470, 190, 610, 320]
+    },
+    {
+     "pose": 3,
+     "note": "sans reflets",
+     "vue": "mediane",
+     "cadre": [470, 190, 610, 320]
+    },
+    {
+     "pose": 15,
+     "note": "l'autre œil",
+     "vue": "mediane",
+     "cadre": [290, 220, 430, 360]
+    }
+   ]
+  },
+  {
+   "nom": "bouche",
+   "pieces": [
+    "bouche"
+   ],
+   "statut": "incertain",
+   "matiere": "fil_brode",
+   "ordre": 4,
+   "question": "Le trait de la bouche est-il le même fil que les yeux ?",
+   "raison": "Un trait sombre qui fronce le tissu : sans doute le même fil. Mais il fait un demi-millimètre à un millimètre de large, pas plus que l'erreur de placement d'une photo à l'autre.",
+   "reponses": [
+    {
+     "texte": "Oui, le même fil",
+     "matiere": "fil_brode"
+    },
+    {
+     "texte": "Non, un simple pli de la peluche",
+     "matiere": "peluche_rase"
+    }
+   ],
+   "vues": [
+    {
+     "pose": 8,
+     "note": "la bouche",
+     "vue": "mediane",
+     "cadre": [340, 240, 540, 440]
+    },
+    {
+     "pose": 14,
+     "note": "de côté",
+     "vue": "mediane",
+     "cadre": [160, 200, 340, 380]
+    }
+   ]
+  },
+  {
+   "nom": "lisiere_de_la_fourrure",
+   "titre": "bord de la fourrure",
+   "pieces": [
+    "lisiere"
+   ],
+   "statut": "incertain",
+   "matiere": null,
+   "ordre": 5,
+   "raison": "Une bande de 1,4 mm le long du dos, où les longs poils passent par-dessus la peluche verte. Le bord change d'une photo à l'autre. Rien à décider : laisser incertain.",
+   "reponses": [],
+   "vues": [
+    {
+     "pose": 17,
+     "note": "les poils sur la peluche",
+     "vue": "mediane",
+     "cadre": [380, 440, 760, 760]
+    }
+   ]
+  },
+  {
+   "nom": "creux_des_oreilles",
+   "titre": "creux entre l'oreille et la tête",
+   "pieces": [
+    "creux"
+   ],
+   "statut": "incertain",
+   "matiere": null,
+   "ordre": 6,
+   "question": "Au creux de chaque oreille, ces poils gris brun sont-ils de la fourrure ?",
+   "raison": "Une tache de 4 à 5 mm, presque toujours à l'ombre de l'oreille : des poils de la fourrure qui ressortent, ou la peluche de la tête mal éclairée. Le maillage y est aussi mal formé.",
+   "reponses": [
+    {
+     "texte": "De la fourrure",
+     "matiere": "fourrure_longue"
+    },
+    {
+     "texte": "La peluche de la tête",
+     "matiere": "peluche_rase"
+    }
+   ],
+   "vues": [
+    {
+     "pose": 9,
+     "note": "sous une oreille",
+     "vue": "mediane",
+     "cadre": [540, 220, 720, 380]
+    },
+    {
+     "pose": 3,
+     "note": "sous l'autre",
+     "vue": "mediane",
+     "cadre": [360, 140, 500, 340]
+    }
+   ]
+  },
+  {
+   "nom": "support",
+   "titre": "papier sous l'objet",
+   "pieces": [
+    "support"
+   ],
+   "statut": "incertain",
+   "matiere": null,
+   "ordre": 7,
+   "raison": "Ce n'est pas l'objet. Rien à décider : laisser incertain.",
+   "reponses": [],
+   "vues": []
+  },
+  {
+   "nom": "jamais_vu",
+   "titre": "dessous et replis jamais vus",
+   "pieces": [
+    "cache"
+   ],
+   "statut": "incertain",
+   "matiere": null,
+   "ordre": 8,
+   "raison": "Aucune photo ne montre ces endroits. Le maillage y est inventé. Rien à décider : laisser incertain.",
+   "reponses": [],
+   "vues": []
+  }
+ ],
+ "variantes": [
+  {
+   "nom": "nez_a_part",
+   "fixee_le": "2026-12-30",
+   "zones": {
+    "nez": "tissu_vert_sombre"
+   },
+   "description": "Le nez vert sombre est un autre tissu que la peluche vert clair : même poil, mais rien ne prouve que ce soit le même tissu."
+  }
+ ],
+ "paires": [
+  {
+   "a": [
+    "fourrure_du_dos",
+    3,
+    250,
+    500
+   ],
+   "b": [
+    "peluche_vert_clair",
+    3,
+    560,
+    760
+   ],
+   "reponse": "differente",
+   "confiance": "sure",
+   "raison": "Longs poils et poil court."
+  },
+  {
+   "a": [
+    "fourrure_du_dos",
+    19,
+    500,
+    560
+   ],
+   "b": [
+    "peluche_vert_clair",
+    19,
+    500,
+    720
+   ],
+   "reponse": "differente",
+   "confiance": "sure",
+   "raison": "Fourrure longue au-dessus, peluche rase en dessous, presque aussi sombres."
+  },
+  {
+   "a": [
+    "fourrure_du_dos",
+    3,
+    380,
+    60
+   ],
+   "b": [
+    "fourrure_du_dos",
+    3,
+    290,
+    610
+   ],
+   "reponse": "meme",
+   "confiance": "sure",
+   "raison": "Pointes crème et mèches brunes de la même fourrure."
+  },
+  {
+   "a": [
+    "fourrure_du_dos",
+    5,
+    450,
+    130
+   ],
+   "b": [
+    "fourrure_du_dos",
+    21,
+    400,
+    800
+   ],
+   "reponse": "meme",
+   "confiance": "sure",
+   "raison": "Le dessus de la tête et le bas du dos."
+  },
+  {
+   "a": [
+    "peluche_vert_clair",
+    3,
+    620,
+    320
+   ],
+   "b": [
+    "peluche_vert_clair",
+    3,
+    560,
+    780
+   ],
+   "reponse": "meme",
+   "confiance": "sure",
+   "raison": "La tête et le ventre."
+  },
+  {
+   "a": [
+    "peluche_vert_clair",
+    4,
+    330,
+    820
+   ],
+   "b": [
+    "peluche_vert_clair",
+    4,
+    540,
+    620
+   ],
+   "reponse": "meme",
+   "confiance": "sure",
+   "raison": "Le dessous, à l'ombre, et le ventre."
+  },
+  {
+   "a": [
+    "peluche_vert_clair",
+    3,
+    490,
+    560
+   ],
+   "b": [
+    "peluche_vert_clair",
+    3,
+    620,
+    700
+   ],
+   "reponse": "meme",
+   "confiance": "sure",
+   "raison": "Le bras et le ventre."
+  },
+  {
+   "a": [
+    "nez",
+    3,
+    820,
+    150
+   ],
+   "b": [
+    "peluche_vert_clair",
+    3,
+    650,
+    350
+   ],
+   "reponse": "meme",
+   "confiance": "moyenne",
+   "raison": "Deux verts très différents, le même poil court."
+  },
+  {
+   "a": [
+    "nez",
+    9,
+    360,
+    320
+   ],
+   "b": [
+    "peluche_vert_clair",
+    9,
+    480,
+    720
+   ],
+   "reponse": "meme",
+   "confiance": "moyenne",
+   "raison": "Le nez et le ventre."
+  },
+  {
+   "a": [
+    "nez",
+    3,
+    820,
+    150
+   ],
+   "b": [
+    "fourrure_du_dos",
+    3,
+    250,
+    500
+   ],
+   "reponse": "differente",
+   "confiance": "sure",
+   "raison": "Poil court et longs poils."
+  },
+  {
+   "a": [
+    "yeux",
+    3,
+    515,
+    275
+   ],
+   "b": [
+    "peluche_vert_clair",
+    3,
+    470,
+    300
+   ],
+   "reponse": "differente",
+   "confiance": "sure",
+   "raison": "Fil brodé et peluche."
+  },
+  {
+   "a": [
+    "yeux",
+    3,
+    515,
+    275
+   ],
+   "b": [
+    "yeux",
+    3,
+    541,
+    254
+   ],
+   "reponse": "meme",
+   "confiance": "moyenne",
+   "raison": "Fil noir et fil blanc : deux couleurs du même genre de fil."
+  },
+  {
+   "a": [
+    "yeux",
+    3,
+    515,
+    275
+   ],
+   "b": [
+    "yeux",
+    16,
+    330,
+    190
+   ],
+   "reponse": "meme",
+   "confiance": "sure",
+   "raison": "Les deux yeux."
+  },
+  {
+   "a": [
+    "yeux",
+    3,
+    541,
+    254
+   ],
+   "b": [
+    "fourrure_du_dos",
+    3,
+    380,
+    60
+   ],
+   "reponse": "differente",
+   "confiance": "sure",
+   "raison": "Deux clairs : fil brodé et pointes de fourrure."
+  },
+  {
+   "a": [
+    "oreilles",
+    20,
+    190,
+    270
+   ],
+   "b": [
+    "nez",
+    9,
+    360,
+    320
+   ],
+   "reponse": "ne_sait_pas",
+   "confiance": "sure",
+   "raison": "Même vert sombre, mais l'oreille paraît plus lisse."
+  },
+  {
+   "a": [
+    "oreilles",
+    9,
+    150,
+    180
+   ],
+   "b": [
+    "peluche_vert_clair",
+    9,
+    480,
+    430
+   ],
+   "reponse": "ne_sait_pas",
+   "confiance": "sure",
+   "raison": "Sans doute la même peluche dans une autre couleur, sans preuve franche."
+  },
+  {
+   "a": [
+    "oreilles",
+    9,
+    150,
+    180
+   ],
+   "b": [
+    "oreilles",
+    20,
+    190,
+    270
+   ],
+   "reponse": "meme",
+   "confiance": "moyenne",
+   "raison": "Le dedans d'une oreille et le dehors de l'autre."
+  },
+  {
+   "a": [
+    "oreilles",
+    20,
+    190,
+    270
+   ],
+   "b": [
+    "fourrure_du_dos",
+    20,
+    350,
+    400
+   ],
+   "reponse": "differente",
+   "confiance": "sure",
+   "raison": "Poil court ou feutrine, et longs poils."
+  }
+ ]
+}
