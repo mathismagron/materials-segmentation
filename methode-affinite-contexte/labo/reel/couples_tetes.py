@@ -3,6 +3,7 @@
     python -m labo.reel.couples_tetes P5=<avis> P7=<avis> --objets sneakers,minotaur [--rasters <dossier>]
 
 Une tête nouvelle se lit au même zéro qu'une ancienne par sa cote **relative** : cote entre deux matières, moins la moyenne de leurs cotes internes. Un zéro qui glisse ne compte donc pas pour un gain.
+`--rapport` la divise par la cote interne moyenne de la tête sur l'objet : deux têtes d'échelles différentes se comparent alors aussi (relecture du 2026-12-30).
 """
 
 import argparse
@@ -70,6 +71,7 @@ def principal():
     p.add_argument("tetes", nargs="+")
     p.add_argument("--objets", type=lambda t: t.split(","), required=True)
     p.add_argument("--rasters", type=Path, default=S / "e102/refs")
+    p.add_argument("--rapport", action="store_true", help="cote relative divisée par la cote interne moyenne de la tête")
     p.add_argument("--n", type=int, default=30, help="couples montrés, les plus proches d'abord")
     a = p.parse_args()
     assert not {"straw_hat", "obj_16_friends_cup", "obj_18_fabric_hat"} & set(a.objets), "preuve finale"
@@ -78,11 +80,15 @@ def principal():
         Z, B, e = lire(o, tetes, a.rasters)
         noms = noms_de(o)
         R = {t: cotes(Z[t], B[t], e) for t in tetes}
-        print(f"\n{o}, cote puis cote relative\n{'':44s}" + "".join(f"{t:>8s}" for t in tetes) + "  |" + "".join(f"{t:>8s}" for t in tetes))
+        for t in tetes if a.rapport else ():
+            C, r = R[t]
+            interne = np.mean([c for (x, y), c in C.items() if x == y])
+            R[t] = C, {c: v / interne for c, v in r.items()}
+        print(f"\n{o}, cote puis {'rapport' if a.rapport else 'cote relative'}\n{'':44s}" + "".join(f"{t:>8s}" for t in tetes) + "  |" + "".join(f"{t:>8s}" for t in tetes))
         premiers = R[next(iter(tetes))]
         for c in sorted(premiers[0], key=lambda c: (c[0] != c[1], -np.mean([R[t][0][c] for t in tetes])))[: a.n + len(noms)]:
             dire = lambda k: str(noms.get(int(k), k))[:20]
-            rel = "".join(f"{R[t][1][c]:+8.1f}" for t in tetes) if c[0] != c[1] else ""
+            rel = "".join(f"{R[t][1][c]:+8.{2 if a.rapport else 1}f}" for t in tetes) if c[0] != c[1] else ""
             print(f"  {(dire(c[0]) if c[0] == c[1] else dire(c[0]) + ' / ' + dire(c[1])):42s}" + "".join(f"{R[t][0][c]:+8.1f}" for t in tetes) + "  |" + rel, flush=True)
 
 
