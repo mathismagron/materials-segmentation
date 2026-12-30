@@ -75,6 +75,13 @@ def test_fichiers_entiers_d_un_bout_d_archive():
     assert poses and all(len(v) >= 20 and not {24, 25} & set(v) for v in poses.values())
 
 
+def test_zone_sure_retire_le_blanc_de_l_oeuf():
+    """Bande jaune, bande blanche, bande bleue : le blanc porte un fil brillant, il ne doit entrer dans aucun morceau."""
+    base = np.repeat(np.repeat(np.float32([[[0.6, 0.6, 0.37]], [[0.6, 0.57, 0.47]], [[0.4, 0.55, 0.57]]]), 40, 0), 90, 1)
+    z = mr.zone_sure("obj_01_egg", base, np.ones((120, 90)), np.full((120, 90), 9), np.ones((120, 90), bool))
+    assert z[10:30, 10:-10].all() and z[90:110, 10:-10].all() and not z[42:78].any()
+
+
 def test_base_sans_reflet_ni_ombre():
     L = np.repeat(lampes()[:, None], 50, 1).astype(np.float32)
     n = mr.unite(np.array([0.2, -0.1, 1.0]))
@@ -153,8 +160,8 @@ def test_montages_relus_par_la_tete(dossier, tmp_path, monkeypatch):
     assert avant == sorted(f.stat().st_mtime_ns for f in (tmp_path / "lampes").glob("*.npz"))
 
 
-def test_blanc_commun_et_bruit_egal(dossier):
-    """Un objet sombre et un objet clair, ramenés au même blanc : même clarté, bruit comparable dans la base."""
+def test_blanc_commun(dossier):
+    """Un objet sombre et un objet clair, ramenés au même blanc : la clarté ne les distingue plus."""
     vues = [(1, str(dossier / "openillum/obj_02_sculpture__A1.npz")), (2, str(dossier / "openillum/obj_10_pumpkin3__A1.npz"))]
     for graine in range(60):
         if np.random.default_rng(graine).random() < 0.4 and mr.couleurs(_apres(graine), np.ones((2, 3)), 0.6, 0.12)[1] == "blanc":

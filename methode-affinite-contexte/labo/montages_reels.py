@@ -34,15 +34,15 @@ from PIL import Image
 
 from labo.lampes import choisir, lister
 from labo.reel import openillum as oi
-from labo.robocloth import GRIS, bruit_lisse, couleurs, flou, forme_piece, octets, recolorer, silhouette, unite
-from labo.visuel import COS_BIEN, QUANTILE
+from labo.robocloth import GRIS, LINEAIRE, bruit_lisse, couleurs, flou, forme_piece, octets, recolorer, silhouette, unite
+from labo.visuel import COS_BIEN
 
 # ------------------------------------------------------------------------------------------------ les objets
 
-# `sature` : saturation minimale de l'albédo, `clair` : clarté minimale rapportée à celle de l'objet, `tige` : cylindre vertical retiré (bas, haut, rayon, en mm depuis le centre)
-Objet = namedtuple("Objet", "jeu matiere raison sature clair tige", defaults=(0.0, 0.0, None))
+# `sature` : saturation minimale de l'albédo, `clair` : clarté minimale rapportée à celle de l'objet, `sauf` : teintes retirées, un intervalle de log(bleu / rouge), `tige` : cylindre vertical retiré (bas, haut, rayon, en mm depuis le centre)
+Objet = namedtuple("Objet", "jeu matiere raison sature clair tige sauf", defaults=(0.0, 0.0, None, None))
 OBJETS = {
-    "obj_01_egg": Objet("openillum", "cordelette", "oeuf enroulé d'une même cordelette teinte. Les bandes blanches à fil brillant sont retirées par leur couleur", sature=0.22),
+    "obj_01_egg": Objet("openillum", "cordelette", "oeuf enroulé d'une même cordelette teinte. Les bandes blanches à fil brillant sont retirées par leur couleur", sauf=(-0.36, 0.2)),
     "obj_02_sculpture": Objet("openillum", "resine bronze", "statuette moulée, une seule patine sombre"),
     "obj_03_pumpkin": Objet("openillum", "citrouille peinte", "courge moulée et peinte. La queue grise est retirée", sature=0.3, tige=(15, 90, 20)),
     "obj_06_chicken": Objet("openillum", "plastique moule", "figurine en plastique, jaune et orange. Les yeux, blancs et noirs, sont retirés par leur couleur", sature=0.45, clair=0.3),
@@ -113,8 +113,12 @@ def ecrire_jpeg(x):
     return np.frombuffer(t.getvalue(), np.uint8)
 
 
+QUANTILE = 0.25  # plus bas que dans `labo.visuel` (0,4) : sept à dix lampes utiles par point au lieu de vingt, un reflet y entrait
+UTILES = 5
+
+
 def base_sans_reflet(r, L):
-    """(base, normales, lampes utiles) : la règle de `labo.lampes.images`, avec des normales tirées des photos au lieu du maillage. `r` [K, P, 3] photos divisées par l'éclairement, `L` [K, P, 3] vers la lampe.
+    """(base, normales, lampes utiles) : la règle de `labo.lampes.images` (quantile bas de la couleur sous les lampes bien orientées), avec des normales tirées des photos au lieu du maillage. `r` [K, P, 3] photos divisées par l'éclairement, `L` [K, P, 3] vers la lampe.
 
     Une lampe sous 15 % du neuvième décile du pixel est dans l'ombre."""
     N, _ = oi.stereophotometrie(r, L)
@@ -132,14 +136,18 @@ def zone_sure(objet, base, nz, utiles, interieur):
     """Les pixels [H, W] où l'on prendra des morceaux : loin du contour, de face, assez éclairés, et de la bonne matière (règles de `OBJETS`)."""
     o = OBJETS[objet]
     b = cv2.medianBlur(np.clip(base, 0, 4).astype(np.float32), 5)
-    haut, bas = b.max(-1), b.min(-1)
-    z = interieur & (nz > 0.35) & (utiles >= 4)
+    lisse = cv2.blur(b, (9, 9))  # la saturation se lit sur 2 mm : un fil sombre ou un brillant ne la change pas
+    haut, bas = lisse.max(-1), lisse.min(-1)
+    z = interieur & (nz > 0.35) & (utiles >= UTILES)
     if not z.any():
         return z
+    if o.sauf:
+        t = np.log((lisse[..., 2] + 1e-3) / (lisse[..., 0] + 1e-3))
+        z &= (t < o.sauf[0]) | (t > o.sauf[1])
     if o.sature:
         z &= (haut - bas) / np.maximum(haut, 1e-4) > o.sature
     if o.clair:
-        z &= haut > o.clair * np.quantile(haut[z], 0.75) if z.any() else z
+        z &= b.max(-1) > o.clair * np.quantile(haut[z], 0.75) if z.any() else z
     z = cv2.morphologyEx(z.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))  # un pixel de trame ou de creux n'est pas un trou
     z = cv2.morphologyEx(z, cv2.MORPH_OPEN, np.ones((9, 9), np.uint8))
     n, e, s, _ = cv2.connectedComponentsWithStats(1 - z, connectivity=4)
@@ -161,11 +169,9 @@ def ecrire_vue(chemin, objet, r, L, numeros, mm, masque, retire=None):
     zone = zone_sure(objet, base, nz, utiles, interieur if retire is None else interieur & ~retire)
     if zone.mean() < 0.02:
         return 0.0
-    expo = 1 / max(float(np.quantile(r[:, zone], 0.9998)), float(np.quantile(base[zone], 0.999)), 0.05)
-    c = np.zeros((h, w), bool)
+    expo = 1 / max(float(np.quantile(r[:, zone], 0.9998)), float(np.quantile(base[zone], 0.99)), 0.05)
     ys, xs = np.nonzero(zone)
     s = slice(ys.min(), ys.max() + 1), slice(xs.min(), xs.max() + 1)
-    c[s] = True
     paquet = {"base": ecrire_jpeg(octets(base[s] * expo)), **{f"i{j}": ecrire_jpeg(octets(r[j][s] * expo)) for j in range(k)}}
     paquet |= {"numeros": np.array(numeros), "lampes": unite(L[:, zone].mean(1)).astype(np.float32), "expo": np.float32(expo), "mm": np.float32(mm),
                "zone": np.packbits(zone[s]), "forme": np.array(zone[s].shape), "objet": np.array(objet)}
@@ -419,8 +425,6 @@ class Vue:
         return cv2.resize(x, (max(1, round(x.shape[1] * f)), max(1, round(x.shape[0] * f))), interpolation=mode if f < 1 else cv2.INTER_LINEAR)
 
     def image(self, nom, pas):
-        from labo.robocloth import LINEAIRE
-
         return self.a(cv2.LUT(lire_jpeg(self.z[nom]), LINEAIRE), pas) / self.expo
 
     def bon(self, pas):
@@ -437,16 +441,15 @@ def catalogue(dossier):
     L = {}
     for f in sorted(dossier.glob("*/*__*.npz")):
         objet, vue = f.stem.split("__")
-        if not f.name.endswith(".tmp.npz") and objet in OBJETS:
+        if not f.name.endswith(".tmp.npz") and objet in OBJETS and objet not in INTERDITS:
             L.setdefault(OBJETS[objet].jeu, {}).setdefault(objet, {})[vue] = str(f)
     return L
 
 
 def choisir_objets(rng, noms, k):
-    """`k` objets sans couple douteux. Un objet d'une famille nombreuse n'est pas pris plus souvent que les autres matières."""
-    seul = np.array([1 / (1 + sum(o != p and douteux(o, p) for p in noms)) for o in noms])
+    """`k` objets au plus, tirés au hasard, sans couple douteux."""
     pris = []
-    for i in rng.choice(len(noms), len(noms), replace=False, p=seul / seul.sum()):
+    for i in rng.permutation(len(noms)):
         if len(pris) < k and not any(douteux(noms[i], p) for p in pris):
             pris.append(noms[i])
     return pris

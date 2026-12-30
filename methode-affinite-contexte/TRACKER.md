@@ -4280,15 +4280,15 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
 ### E176. Quelles réunions décident d'une carte
 
-- **Mesure, 2026-12-30 à 05:10 UTC** (`reunions.py`, `chaine_snk.py`). J'ai suivi l'ordre glouton pour cinq listes d'avis sur dix-huit objets, en notant chaque réunion entre deux groupes d'au moins 1 % de l'objet. Sur 460 réunions par liste, une dizaine seulement est fausse, et elles tombent presque toutes à moins de 0,5 du seuil. Une carte se joue donc sur une ou deux décisions par objet, au centième près : avec P5 et N146b, le marbre du Minotaure rejoint sa couche verte à +0,40 et la bouilloire se trompe à +0,41, pour un seuil de +0,40.
+- **Mesure, 2026-12-30 à 04:56 UTC** (`reunions.py`, `chaine_snk.py`). J'ai suivi l'ordre glouton pour cinq listes d'avis sur dix-huit objets, en notant chaque réunion entre deux groupes d'au moins 1 % de l'objet. Sur 460 réunions par liste, une dizaine seulement est fausse, et elles tombent presque toutes à moins de 0,5 du seuil. Une carte se joue donc sur une ou deux décisions par objet, au centième près : avec P5 et N146b, le marbre du Minotaure rejoint sa couche verte à +0,40 et la bouilloire se trompe à +0,41, pour un seuil de +0,40.
 - **Sur `sneakers`**, avec cette liste, il ne reste que trois fausses réunions : coque et film (+0,82), bande jaune et doublure (+0,63), daim et lacets (+0,54). Les premières passent par des pièces qui mêlent déjà film et coque.
 - **Le seuil d'une liste ne vaut pas pour une autre.** L'aire mal rangée, en moyenne sur les objets, est la plus basse à +0,2 pour la liste de référence, et à **+0,6** pour N146b et P5 (0,025, contre 0,048 à +0,4). Ce n'est pas une grille de cartes : c'est le zéro de la somme, qui change quand on ajoute un avis.
-- **Critère, écrit à 05:12 UTC avant la carte** : N146b, cinq têtes et P5 au niveau -0,6, seule valeur essayée. Gardée comme recette si F à 0,5 mm +0,02, note pas sous -0,005, matières entières pas en baisse. N146b a vu des chaussures de la marque : la version à livrer attendrait N155.
+- **Critère, écrit à 04:57 UTC avant la carte** : N146b, cinq têtes et P5 au niveau -0,6, seule valeur essayée. Gardée comme recette si F à 0,5 mm +0,02, note pas sous -0,005, matières entières pas en baisse. N146b a vu des chaussures de la marque : la version à livrer attendrait N155.
 
 ### E177. Lisse ou rugueux
 
 - **Idée** (Helium, autre famille de modèle, qui a regardé les photos en grand) : la mousse a une peau fripée, la coque est lisse comme du verre, dix fois moins de relief fin sur les deux carreaux mesurés.
-- **Vérifié sur toutes les pièces, 2026-12-30 à 05:05 UTC** (`lisse_rugueux.py`). Une pièce au relief lisible et une pièce lisse, bien vues toutes les deux, sont deux matières différentes 396 fois, et la même 197 fois : patine du Minotaure, dorure usée du Bouddha, cire. Sur `sneakers`, la part de fenêtres lisibles va de 0,16 à 0,36 dans la mousse et de 0,11 à 0,34 dans la coque : elles se recouvrent. L'indice est vrai sur les carreaux choisis, pas sur la matière entière. **Rejeté** comme avis à lui seul.
+- **Vérifié sur toutes les pièces, 2026-12-30 à 04:56 UTC** (`lisse_rugueux.py`). Une pièce au relief lisible et une pièce lisse, bien vues toutes les deux, sont deux matières différentes 396 fois, et la même 197 fois : patine du Minotaure, dorure usée du Bouddha, cire. Sur `sneakers`, la part de fenêtres lisibles va de 0,16 à 0,36 dans la mousse et de 0,11 à 0,34 dans la coque : elles se recouvrent. L'indice est vrai sur les carreaux choisis, pas sur la matière entière. **Rejeté** comme avis à lui seul.
 
 ## Pièges relevés
 
