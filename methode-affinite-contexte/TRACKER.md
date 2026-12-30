@@ -4134,6 +4134,13 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Réserve** : la règle a été pensée en voyant ces deux fautes. Trois cas ne font pas une preuve. Elle coûte une seconde chaîne par objet, huit minutes de carte.
 - **Lecture, 2026-12-30 à 03:33 UTC : critère manqué sur `sneakers`.** `labo.reunir faire --autre`, bords corrigés : 0,751 au lieu de 0,733, mais toujours 8 matières entières, il en fallait 9. Le reste de la coque est dans le film et la mousse, pas dans un morceau à elle. `d12_jarre` perd 0,11 contre sa vérité contestée, les dix-sept autres ne bougent pas. L'option reste dans le code, éteinte. À relire sur `s12_montre`, où elle répare l'acier, et sur les vérités neuves.
 
+### E163. Même matière veut dire indiscernable
+
+- **Idée** (invention du 2026-12-30, angle décision, présentée comme celle qui change tout) : ne plus comparer une distance apprise ailleurs à un seuil appris ailleurs. Pour chaque couple de groupes douteux, une sonde linéaire jetable apprend A contre B sur trois quarts de leurs carreaux de surface, dans les mesures physiques brutes, sans couleur ni forme, et se lit sur le quart restant. Si elle ne les distingue pas mieux que deux moitiés d'un même groupe, c'est une seule matière. `labo/indiscernable.py`, processeur seul.
+- **Ce qui l'appuie** : E111, sur `sneakers`, avec les vraies matières pour groupes. Treize couples de matières claires ont une aire de 0,965 à 1, huit couples de moitiés d'une même matière de 0,59 à 0,89. J'avais lu ce résultat comme un potentiel, sans en faire une règle.
+- **Ce qui la contredit** : les mesures par région (E135) et l'accord interne (E118) n'ont rien donné, mais ils comparaient des moyennes avec des poids appris ailleurs.
+- **Critère, écrit le 2026-12-30 à 03:35 UTC avant toute lecture** : seuil fixé à 0,93. Sur les couples douteux (cote entre -2 et 2,4) des dix-huit autres objets, justesse équilibrée d'au moins 0,85, et au moins 0,05 de plus que la cote au seuil 0,4 sur les mêmes couples. Abandon si plus d'un quart des couples d'une même matière dépassent 0,93 : la sonde reconnaîtrait l'endroit. Témoins : la même sonde sur la forme seule et sur la couleur seule doit perdre au moins 0,10.
+
 ## Pièges relevés
 
 - **Une matière notée tout ou rien** (`d02_theiere`, une seule matière) pèse 0,083 de `dev2` à elle seule et peut décider d'un classement. La regarder avant de conclure (E109).
