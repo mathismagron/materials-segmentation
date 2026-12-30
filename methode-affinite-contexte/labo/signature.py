@@ -1,6 +1,6 @@
 """E180 : le dessin d'un tissu, lu dans son relief sans que sa clarté y change rien.
 
-    python -m labo.signature apprendre <sortie.npz> --fonds <fonds de labo.reflets> [--paquets 6]
+    python -m labo.signature apprendre <sortie.npz> --fonds <fonds de labo.lecteur> [--paquets 6]
     python -m labo.signature decrire <fenêtres de labo.fenetres pieces> <sortie> --objets a,b [--fils 6]
 
 `signature` : vingt-deux nombres par fenêtre, sans apprentissage (écrits et contre-vérifiés par deux agents, 2026-12-30).
@@ -10,7 +10,7 @@
    Restent les directions (harmoniques 2, 4 et 6 par couronne), les creux et bosses du spectre, et la régularité (deux pics de la corrélation).
 Sur `sneakers`, elle sépare daim et lacet, bande jaune et doublure, tige et talon, et laisse ensemble la doublure noire et la languette jaune, une même maille. Elle ne dit rien des plastiques lisses, ni à 0,5 mm par pixel.
 
-L'échelle et le zéro (`Metrique`) s'apprennent sur des tissus mesurés, photographiés par `labo.reflets`, jamais sur nos objets : une carte linéaire, une distance, un biais, comme les autres avis. Bornée comme la trame : elle sépare, elle ne réunit pas.
+L'échelle et le zéro (`Metrique`) s'apprennent sur des tissus mesurés, photographiés par `labo.lecteur`, jamais sur nos objets : une carte linéaire, une distance, un biais, comme les autres avis. Bornée comme la trame : elle sépare, elle ne réunit pas.
 """
 
 import argparse
@@ -83,7 +83,7 @@ def signature(Y, ok, pur, l, v, J):
     dy, dx = np.meshgrid(np.fft.fftfreq(M) * M, np.fft.fftfreq(M) * M, indexing="ij")
     ray = np.hypot(*np.einsum("ij,jyx->iyx", J, np.stack([dx, dy])))
     A = A / max(A[0, 0], 1e-12) * q[0, 0] / np.maximum(q, 0.15 * q[0, 0])
-    pics = [min(A[(ray > a) & (ray < b)].max(), 1.2) for a, b in ((0.6, 1.5), (1.5, 2.4))]
+    pics = [min(A[(ray > a) & (ray < b)].max(initial=0), 1.2) for a, b in ((0.6, 1.5), (1.5, 2.4))]  # à 1 mm par pixel, un anneau peut être vide
     s = np.array([*H.ravel(), *rad, *pics, np.log(relief / max(bruit, 1e-7)), np.linalg.svd(J, compute_uv=False)[0]])
     return s if np.isfinite(s).all() else vide
 
@@ -122,7 +122,7 @@ def photographies(a):
     """Signatures [matières, paquets, 16 fenêtres, 22] de matières mesurées, photographiées comme sur nos objets."""
     import torch
 
-    from labo import reflets as R
+    from labo import lecteur as R
 
     R.N = 24
     f = torch.load(a.fonds, weights_only=False)

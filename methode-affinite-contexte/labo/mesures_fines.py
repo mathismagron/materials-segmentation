@@ -132,13 +132,13 @@ def tout(b):
 
 
 def apprise(b, tetes=None, dev=None):
-    """E182 : la description d'une fenêtre par les têtes de `labo.reflets` (variable `REFLETS`, séparées par des virgules). NaN quand la tête ne donne presque aucun poids à la fenêtre."""
+    """E182 : la description d'une fenêtre par les têtes de `labo.lecteur` (variable `LECTEUR`, séparées par des virgules). NaN quand la tête ne donne presque aucun poids à la fenêtre."""
     import os
 
-    from labo import reflets
+    from labo import lecteur
 
-    dev = dev or os.environ.get("REFLETS_DEV", "cpu")
-    T = [reflets.charger(x, dev) for x in (tetes or os.environ["REFLETS"].split(","))]
-    z, w = zip(*(reflets.decrire_fenetres(T, b.I[a:a + 400].astype(np.float32).mean(2), b.valides(slice(a, a + 400)), b.pur[a:a + 400], b.l[a:a + 400], b.v[a:a + 400], b.J[a:a + 400]) for a in range(0, len(b), 400)))
+    dev = dev or os.environ.get("LECTEUR_DEV", "cpu")
+    T = [lecteur.charger(x, dev) for x in (tetes or os.environ["LECTEUR"].split(","))]
+    z, w = zip(*(lecteur.decrire_fenetres(T, b.I[a:a + 400].astype(np.float32).mean(2), b.valides(slice(a, a + 400)), b.pur[a:a + 400], b.l[a:a + 400], b.v[a:a + 400], b.J[a:a + 400]) for a in range(0, len(b), 400)))
     z, w = np.concatenate(z), np.concatenate(w).mean(1)
     return np.where(w[:, None] > 0.02, z.reshape(len(z), -1), np.nan)
