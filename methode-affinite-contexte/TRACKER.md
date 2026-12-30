@@ -4433,6 +4433,15 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Une seule liste, aucune grille** : `t13+M1+N115+v~`, `v` = g1, g2, L12, P5, P6. Poids appris sans l'objet noté et niveau choisi par `labo.reel.niveau_liste`, pour cette liste comme pour la référence.
 - **Critère, écrit à 08:57 UTC avant toute carte.** Gardée si les matières entières et pures gagnent au moins 2, si l'ARI moyen et le F-score à 0,5 mm ne perdent pas plus de 0,005, si le Minotaure reste à 0,93 au moins et le champignon à 0,87 au moins. Un seul point manqué : rejetée, sans second essai.
 
+### E188. Une tête fine longue, partie de la tête aux coloris corrigés
+
+- **Pourquoi** (dernier agent d'invention, sur ses propres mesures) : à information égale, changer la perte n'a rien donné. Changer ce qu'on enseigne a fait le plus grand pas de la nuit (L9 à L12, 0,235 à 0,219 dans la somme). La durée paie aussi : la perte simulée est de 0,38 après onze mille pas, contre 0,45 après sept mille. Aucune tête n'a encore réuni les données de L12, la finesse au pixel et la durée.
+- **Recette** : `P9`, socle L12 au dixième du taux, branche au pixel neuve, branche du relief partie de la métrique de trame, greffe de rang 16, 20 000 pas (environ neuf heures), mêmes parts que L12 (vrais coloris, chaussures sans la marque, objets à métaux), recoloration rare. Avec RealMat pour 15 % des exemples si E186 montre le manque. Départ dès que P7 rend la carte.
+- **Arrêts, écrits le 2026-12-30 à 09:04 UTC avant de lancer** (`tot.sh`).
+  1. À 1 500 pas : la théière seule au-dessus de 0,45 de perte ou l'assiette au-dessus de 0,70, ou coque et mousse, daim et lacets, coque et film qui remontent de plus de 0,2 en cote relative face à L12.
+  2. À 5 000 et 10 000 pas : la théière au-dessus de 0,45, ou marbre et couche verte, ou touffes et pied du champignon, plus de 0,5 au-dessus de la moyenne de P5 et P6. À 10 000 : aucun couple parmi coque et mousse, daim et lacets, tige et talon plus bas que P6 d'au moins 0,3.
+- **Critère final** : à la place de P5 et P6 dans la meilleure liste, poids appris sans l'objet noté et niveau par la règle, au moins deux matières entières et pures de plus, ou F-score à 0,5 mm plus haut de 0,015, sans perte d'ARI de plus de 0,005, champignon à 0,87 au moins. Puis `dev3`, une fois. Une seule graine : le gain se dira donc « à confirmer », sauf si une seconde tient dans le temps.
+
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
 - **Vérités de xelema, publiées le 2026-12-30** (`labels-v8`) : `obj_13_mushroom`, `obj_05_hedgehog`, `obj_04_dolphin` d'OpenIllumination. Annotées à la main, validées. **Développement seulement, jamais à l'entraînement.** Consigne : ce sont des peluches en photos JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Ne pas y adapter la chaîne. Elles servent de garde-fou : une version neuve ne doit pas y faire nettement pire que l'actuelle ni que t13. Leurs notes se donnent à part, jamais dans la moyenne des autres objets.
