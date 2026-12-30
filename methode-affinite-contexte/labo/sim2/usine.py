@@ -92,6 +92,9 @@ PIECES = {
 }
 RESERVE = (12_000, 20_000)  # scènes du réseau qui lit l'avis d'une tête (loi v4) : d'autres modèles de chaussures que ceux de la tête
 # Loi v5 (E155) : la loi v4, où une même matière moulée est nervurée ici et lisse là
+# Loi v6 (E190) : la loi v4 sans chaussures ni recettes d'habillage, où deux ou trois matières voisines cohabitent toujours (`matieres.voisines`)
+FAMILLES_V6 = {"objet_usage": (10, "usage", "modele"), "metal_assemble": (8, "metal", "modele"), "cuisine": (6, "cuisine", "modele"), "textile": (5, "textile", "modele"), "petites_pieces": (5, "usage", "modele"),
+               "nature_morte": (6, "tout", "groupe"), "echantillons": (7, "tout", "plaque"), "forme_abstraite": (6, "tout", "forme")}
 FIN = 1300  # pixels au plus dans le diamètre d'une chaussure (loi v4)
 VUES = ([4, 5, 6, 8, 12, 16, 24, 32], [0.06, 0.05, 0.09, 0.5, 0.12, 0.08, 0.06, 0.04])
 
@@ -612,15 +615,15 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
         assert base in ("v3", "v4", "v5") and plus in ("mesurees", "vrais", *B.FORCEES), loi
     forcee = plus in ("tissus", "tissus_simules", "souples")
     nervures = base == "v5"  # la loi v4, où une même matière moulée peut être nervurée ici et lisse là
-    riche = base in ("v4", "v5")  # comme la loi v3, avec des chaussures plus riches
-    assert base in ("v1", "v2", "v3", "v4", "v5", "sombre") and set(sans) <= {"etats", "metaux", "lueur", "proches", "chaussures"}, loi
-    familles = {"v2": FAMILLES_V2, "v3": FAMILLES_V3, "v4": FAMILLES_V4, "v5": FAMILLES_V4}.get(base, FAMILLES)
+    riche, voisins = base in ("v4", "v5", "v6"), base == "v6"  # comme la loi v3, avec des chaussures plus riches
+    assert base in ("v1", "v2", "v3", "v4", "v5", "v6", "sombre") and set(sans) <= {"etats", "metaux", "lueur", "proches", "chaussures"}, loi
+    familles = {"v2": FAMILLES_V2, "v3": FAMILLES_V3, "v4": FAMILLES_V4, "v5": FAMILLES_V4, "v6": FAMILLES_V6}.get(base, FAMILLES)
     base = "v3" if riche else base
     if "chaussures" in sans:  # « v4-chaussures » : les autres objets seuls, avec leurs décors francs
         familles = {k: x for k, x in familles.items() if not k.startswith("chaussure")}
     if riche and not res.vraies:
         familles = {k: x for k, x in familles.items() if k != "chaussure_vraie"}
-    proches = base == "v3" and "proches" not in sans
+    proches = base == "v3" and "proches" not in sans and not voisins
     if base == "v3":
         res = res.sans_interdites()
     if base == "sombre":
@@ -734,7 +737,11 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
             K = max(K, 2)
         if origine == "recipient":
             K = 2
-        mats = M.assortiment(alea, K, theme_mat, pas, regle=functools.partial(M.distinctes, couleur_nette=True) if proches else None)
+        if voisins:
+            K = alea.choices((2, 3, 4, 5, 6), (0.3, 0.3, 0.2, 0.12, 0.08))[0]
+            mats, genre, _ = M.voisines(alea, K, theme_mat, pas)
+        else:
+            mats = M.assortiment(alea, K, theme_mat, pas, regle=functools.partial(M.distinctes, couleur_nette=True) if proches else None)
         K = len(mats)
         aire = np.bincount(m.piece, np.linalg.norm(np.cross(m.v[m.f[:, 1]] - m.v[m.f[:, 0]], m.v[m.f[:, 2]] - m.v[m.f[:, 0]]), axis=1), n_pieces)
         if origine == "recipient":
@@ -798,6 +805,8 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
             mode = alea.choices(["ton", "liee", "libre", "origine"], [0.55, 0.15, 0.15, 0.15 if getattr(m, "couleur", None) is not None and famille != "chaussure_neuve" else 0.0])[0]
         if voisines:  # deux reflets proches et aucune trame pour les distinguer : la couleur doit le faire
             mode = "liee"
+        if voisins and genre != "metaux" and alea.random() < 0.7:  # tout du même blanc, du même noir ou de la même teinte : seul l'éclat ou la trame parle
+            mode = "ton"
         n_pieces, palette = int(m.piece.max()) + 1, [couleur(alea)]
         m.teinte = np.zeros(len(m.f), int)
     if origine == "pieces" or base == "sombre" or forcee:

@@ -126,11 +126,17 @@ def tirer_tuile(alea, sur, choix=None, part_texture=0.45):
     return ("relief", alea.choice(choix), alea.randrange(VARIANTES))
 
 
-def substance(alea, sorte, pas):
-    """Une matière neuve, avant tout état. `sorte` : « metal » ou une clé de `SORTES`."""
+# Loi v6 (E190) : des couples voisins où la vérité est sûre. Métaux rangés par couleur, matières lisses que seul l'éclat distingue, étoffes que seule la trame ou le poil distingue
+TEINTES_METAL = {"gris": ("acier", "aluminium", "argent", "chrome", "nickel", "titane", "etain", "fer_noirci"), "jaune": ("laiton", "laiton_pale", "or", "titane_dore"), "rouge": ("cuivre", "bronze", "or_rose"), "bleu": ("acier_bleui",)}
+ECLATS = ("plastique_brillant", "plastique_satine", "plastique_mat", "caoutchouc", "laque", "mousse")
+ETOFFES = ("tissu", "tissu", "tissu", "tissu_duveteux", "daim", "satin")
+
+
+def substance(alea, sorte, pas, metal=None):
+    """Une matière neuve, avant tout état. `sorte` : « metal » ou une clé de `SORTES`. `metal` : ce métal-là."""
     m = {"sorte": sorte, "w2": 0.0, "ratio2": 1.0, "sigma": 0.0, "sheen": 0.0, "sheen_r": 0.4, "vernis": 0.0, "vernis_r": 0.06, "aniso": 0.0, "fond": 0.0, "sss_mm": 0.0, "A": None, "finitions": 0}
     if sorte == "metal":
-        nom = alea.choices(list(POIDS_METAUX), list(POIDS_METAUX.values()))[0]
+        nom = metal or alea.choices(list(POIDS_METAUX), list(POIDS_METAUX.values()))[0]
         k = alea.uniform(0.35, 1.02)  # du métal terni au métal net. Le corps de `moka_pot` renvoie 0,36 à 0,57, ses nervures 0,98 (E079)
         m |= {"nom": nom, "sur": "metal", "metal": 1.0, "f0": [min(0.98, max(0.04, k * x * alea.uniform(0.94, 1.06))) for x in METAUX[nom]], "r": math.exp(alea.uniform(math.log(0.08), math.log(0.6)))}
         if alea.random() < 0.6:
@@ -275,6 +281,35 @@ def assortiment(alea, K, theme, pas, sortes=None, essais=60, regle=None):
         if all(regle(m, x, pas) for x in s):
             s.append(m)
     return s
+
+
+def voisines(alea, K, theme, pas, essais=80):
+    """Loi v6 : `K` substances, dont deux ou trois du même genre que l'oeil peut confondre et que la règle sépare sûrement (`separables`). Rend (substances, genre, combien de voisines).
+
+    Dans nos lots, deux métaux de couleurs différentes ne cohabitent que dans 0 à 10 % des scènes, et deux plastiques d'éclats différents dans 2 à 4 %. Les réseaux y disaient « même matière » (cuivre et nickel, plastique satiné et brillant)."""
+    genre, s = alea.choices(("metaux", "eclats", "etoffes"), (0.4, 0.35, 0.25))[0], []
+    n = min(max(K, 2), alea.choice((2, 2, 3)))
+    libres = alea.sample(list(TEINTES_METAL), len(TEINTES_METAL) - 1 if alea.random() < 0.7 else len(TEINTES_METAL))
+    for _ in range(essais * n):
+        if len(s) == n:
+            break
+        if genre == "metaux":
+            couleur = "gris" if not s and alea.random() < 0.7 else alea.choice(libres)  # un gris le plus souvent, comme les vrais objets
+            m = substance(alea, "metal", pas, alea.choice(TEINTES_METAL[couleur]))
+        else:
+            m = substance(alea, alea.choice(ECLATS if genre == "eclats" else ETOFFES), pas)
+            if genre == "eclats" and alea.random() < 0.6:
+                m["A"] = None  # lisses toutes les deux : il ne reste que l'éclat
+        if all(separables(m, x, pas) for x in s):
+            s.append(m)
+    n, poids = len(s), PAR_THEME[theme]
+    for _ in range(essais * K):
+        if len(s) >= K:
+            break
+        m = substance(alea, alea.choices(list(poids), list(poids.values()))[0], pas)
+        if all(separables(m, x, pas) for x in s):
+            s.append(m)
+    return s, genre, n
 
 
 ETATS_FORTS = {"rouille", "calcaire", "salete_incrustee"}  # dépôts : dose réduite, pour ne pas couvrir la substance

@@ -127,3 +127,35 @@ def test_nervures_sans_changer_de_matiere():
         assert all(k["A"][0] == "relief" and k["r"] == mats[0]["r"] for k in mats[2:])
         vus += len(mats) > 2 and (m.mat > 1).any()
     assert vus >= 4
+
+
+class ToutesTuiles(dict):
+    """N'importe quelle tuile : sa pente visible dépend de son nom, entre lisse et trame franche."""
+
+    def __missing__(self, k):
+        return {"cote": 40.0, "famille": k, "genre": "relief", "vue": [(sum(map(ord, k.rsplit("-", 1)[0])) % 7) * 0.05] * 6, "fin": [0.01] * 6, "r_moyen": 0.0, "s_moyen": 0.0}
+
+
+def test_des_voisines_surement_separables(monkeypatch):
+    """Loi v6 : deux ou trois matières du même genre, que la règle de vérité sépare toujours."""
+    from labo.sim2.matieres import ECLATS, ETOFFES, METAUX, TEINTES_METAL, separables, voisines
+
+    monkeypatch.setattr(Fiches, "table", ToutesTuiles())
+
+    assert {x for l in TEINTES_METAL.values() for x in l} == set(METAUX)
+    genres = {}
+    for g in range(300):
+        s, genre, n = voisines(random.Random(g), 2 + g % 4, "tout", PAS)
+        assert all(separables(a, b, PAS) for i, a in enumerate(s) for b in s[:i])
+        assert all(x["sorte"] in {"metaux": ("metal",), "eclats": ECLATS, "etoffes": ETOFFES}[genre] for x in s[:n])
+        genres.setdefault(genre, []).append(n)
+    assert all(np.mean(np.array(x) >= 2) > 0.9 for x in genres.values()) and len(genres) == 3
+    couleurs = {k: c for c, l in TEINTES_METAL.items() for k in l}
+    deux = [len({couleurs[x["nom"]] for x in s[:n]}) >= 2 for g in range(300) for s, genre, n in [voisines(random.Random(g), 3, "tout", PAS)] if genre == "metaux"]
+    assert np.mean(deux) > 0.9
+
+
+def test_les_anciennes_lois_tirent_les_memes_metaux(monkeypatch):
+    monkeypatch.setattr(Fiches, "table", ToutesTuiles())
+    a, b = random.Random(3), random.Random(3)
+    assert [M.substance(a, "metal", PAS)["nom"] for _ in range(20)] == [M.substance(b, "metal", PAS, None)["nom"] for _ in range(20)]
