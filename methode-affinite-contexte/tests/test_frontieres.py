@@ -87,3 +87,38 @@ def test_locale_et_entiere_sont_d_accord_sur_un_groupe_uni():
     z = torch.tensor(VRAI.reshape(-1, 1) * 2.5, dtype=torch.float32)
     a, b = (F.preparer_vue(VRAI.ravel(), FORME, CELLULES, 1.0, [(1.0, z, 2.0)], locale=l)["U"] for l in (False, True))
     assert torch.allclose(a, b, atol=1e-3)
+
+
+def test_un_jonc_ne_disparait_plus():
+    """Une bande de 4,5 mm bien trouvée, avec un signal juste, garde ses cellules. Avant E161 elle n'avait aucune cellule à plus de 2,5 mm d'une autre matière, donc la cote inconnue, et la reprise l'effaçait."""
+    import numpy as np
+    import torch
+
+    from labo.reel.frontieres import coeurs, decider, preparer_vue
+
+    h, w, mm = 40, 120, 0.75
+    e = np.zeros((h, w), np.int64)
+    e[17:23] = 1  # 4,5 mm
+    z = torch.zeros(h * w, 2)
+    z[:, 0] = torch.as_tensor(e.reshape(-1) * 2.5, dtype=torch.float32)
+    v = preparer_vue(e.reshape(-1), (h, w, 3), np.arange(h * w), mm, [(1.0, z, 3.0)])
+    t = decider(v, v["U"])
+    assert v["connus"].all() and (t.reshape(h, w)[17:23] == 1).mean() > 0.95 and (t.reshape(h, w)[:15] == 0).all()
+    s = coeurs(np.where(e.reshape(-1) == 0, 9.0, 1.0), e.reshape(-1), 2)
+    assert s[e.reshape(-1) == 0].all() and s[e.reshape(-1) == 1].any()
+
+
+def test_la_carte_3d_suit_les_vues_reprises(tmp_path):
+    import numpy as np
+    from scipy.spatial import cKDTree
+
+    from labo.reel.frontieres import revoter
+
+    P = np.c_[np.arange(10.0), np.zeros((10, 2))].astype(np.float32)
+    N = np.tile(np.float32([0, 0, 1]), (10, 1))
+    np.savez(tmp_path / "o_surface.npz", points=P, normales=N, matiere=np.zeros(10, np.uint8))
+    vue = lambda f: {"P": P[:8], "N": N[:8], "F": np.full(8, f, np.float32), "arbre": cKDTree(P[:8]), "mm": 0.5}
+    but = tmp_path / "but"
+    but.mkdir()
+    revoter(tmp_path / "o_surface.npz", but, [vue(1.0), vue(0.2)], [np.r_[np.zeros(4), np.ones(4)].astype(np.uint8), np.ones(8, np.uint8)])
+    assert np.load(but / "o_surface.npz")["matiere"].tolist() == [0, 0, 0, 0, 1, 1, 1, 1, 0, 0]

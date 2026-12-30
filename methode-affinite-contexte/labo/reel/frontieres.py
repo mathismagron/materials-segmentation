@@ -234,13 +234,26 @@ def guide_de(photos, cas, forme, lampes=2):
     return torch.from_numpy(x.reshape(h, q, w, q, -1).mean((1, 3))).permute(2, 0, 1)
 
 
+def coeurs(profondeur, e, K):
+    """Les cellules qui décrivent sûrement leur groupe : à plus de `SUR_MM` de tout autre. Un groupe plus étroit que deux fois `SUR_MM` n'en a aucune : ce sont alors ses cellules les plus intérieures.
+
+    Sans cela (critique du 2026-12-30), un jonc, une bague ou un passepoil bien trouvé recevait la cote inconnue et la reprise l'effaçait de toutes les vues."""
+    sur = profondeur > SUR_MM
+    n, tous = np.bincount(e[sur], minlength=K), np.bincount(e, minlength=K)
+    for k in np.flatnonzero((n < 10) & (tous >= 10)):
+        i = np.flatnonzero(e == k)
+        p = np.where(np.isfinite(profondeur[i]), profondeur[i], 0)
+        sur[i[p >= min(p.max() / 2, np.partition(p, -10)[-10])]] = True
+    return sur
+
+
 def preparer_vue(e, forme, cellules, mm, avis, K=None, locale=False, dev="cpu"):
     """Distances aux groupes et cotes de chaque cellule avec eux. `locale` : un groupe se décrit près de la cellule, pas par sa moyenne entière."""
     K = K or int(e.max()) + 1
     g, dedans = grille(e.astype(np.int64), cellules, forme, 0), grille(np.ones(len(e), bool), cellules, forme, False)
     D = distances(g, K, dedans) * mm
     autre = np.min(np.where(np.arange(K)[:, None, None] == g[None], np.inf, D), 0)  # distance à la matière différente la plus proche
-    sur = autre[dedans] > SUR_MM
+    sur = coeurs(autre[dedans], e, K)
     U, connus = unaires_locales(avis, sur, e, D, dedans, mm, dev) if locale else unaires(avis, sur, e, K)
     return {"e": e, "D": D, "dedans": dedans, "U": U, "connus": connus, "mm": mm}
 
@@ -260,6 +273,22 @@ def decider(v, U, guide=None, portee=PORTEE_MM, dev="cpu"):
 def reprendre_vue(e, forme, cellules, mm, avis, guide=None):
     v = preparer_vue(e, forme, cellules, mm, avis)
     return decider(v, v["U"], guide)
+
+
+def revoter(source, but, V, E):
+    """La carte 3D rendue suit les vues reprises : chaque noeud de la surface prend la matière que ses vues lui donnent, pesées par leur face. Un noeud qu'aucune ne voit garde la sienne."""
+    with np.load(source) as z:
+        s = {k: z[k] for k in z.files}
+    P, N = s["points"].astype(np.float32), s["normales"].astype(np.float32)
+    voix = np.zeros((len(P), 1 + max(int(e.max()) for e in E)), np.float32)
+    for v, e in zip(V, E):
+        d, i = v["arbre"].query(P, distance_upper_bound=1.5 * v["mm"])
+        ok = np.flatnonzero(d < np.inf)
+        ok = ok[(N[ok] * v["N"][i[ok]]).sum(1) > 0.7]
+        np.add.at(voix, (ok, e[i[ok]].astype(int)), v["F"][i[ok]])
+    l = s["matiere"].astype(np.int64)
+    s["matiere"] = np.where(voix.max(1) > 0, voix.argmax(1), l).astype(s["matiere"].dtype)
+    np.savez_compressed(but / Path(source).name, **s)
 
 
 def reprendre_un(tache):
@@ -289,8 +318,7 @@ def reprendre_un(tache):
         r["e"] = t.astype(np.uint8)
         r["tous"] = r["e"][None]
         np.savez_compressed(but / f.name, **r)
-    s = source / objet / "3d" / f"{objet}_surface.npz"
-    (but / s.name).write_bytes(s.read_bytes())
+    revoter(source / objet / "3d" / f"{objet}_surface.npz", but, V, [r["e"] for r in R])
     if not notee:
         return objet, float("nan"), float("nan")
     if objet in ("sneakers", "plate"):

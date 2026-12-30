@@ -50,6 +50,7 @@ NIVEAUX, CONTACTS, SEUILS = np.round(np.arange(-1.2, 0.01, 0.1), 2), (0, 0.25, 0
 POIDS_TRAME, PRESQUE = (0, 0.25, 0.5, 1), 0.005  # à si peu près, le poids de la trame le plus fort : les autres objets n'opposent presque jamais deux tissus
 VERSIONS = {"chaîne": np.s_[:, :1, :1, 0], "règle": np.s_[:, :1, :, 0], "contact": np.s_[:, :, :, 0], "trame": np.s_[:]}  # les parts de la grille où chaque version choisit
 TIRAGES = (0, 1, 2)
+MIROIR = 0.3  # lampes par cellule près du miroir à partir desquelles une pièce sans reflet est dite mate (E161)
 SEULES = ("plate", "d01_masque", "d02_theiere")  # une seule matière : tout ce qui se détache est une erreur
 CELLULES, SUR, FORCE, REFLET, FORME = 0, slice(1, 1 + B), slice(1 + B, 1 + 2 * B), slice(1 + 2 * B, 4 + 2 * B), slice(4 + 2 * B, 6 + 2 * B)  # colonnes des atomes
 PIC, COMPARE, VU = slice(1, 6), slice(1, 8), slice(2, 7)  # tranches d'angle où se lit la force du reflet, où deux reflets se comparent, où un atome doit être vu
@@ -128,7 +129,7 @@ def ecart_de_reflet(M, a, b, graine=0, combien=600, voisins=5):
     return float(np.mean(r)) if r else np.nan
 
 
-def avec_trame(M, dossier, poids, tetes=None):
+def avec_trame(M, dossier, poids, tetes=None, miroir=False):
     """Le même objet, où la cote de `labo.trame` s'ajoute à celle de la chaîne entre pièces mates, pesée par sa sûreté. `tetes` : numéros des têtes à lire."""
     if not poids:
         return M
@@ -137,6 +138,8 @@ def avec_trame(M, dossier, poids, tetes=None):
     c, sure, pieces = trame.cote_des_pieces(Path(dossier) / f"{M['objet']}.npz", tetes)
     assert pieces == trame.empreinte(M["l"]), f"{M['objet']} : la trame a été lue sur d'autres pièces"
     mate = (M["sommes"][:, FORCE] / np.maximum(M["sommes"][:, SUR], 1e-9))[:, PIC].max(1) < BRILLANT
+    if miroir:  # E161 : une pièce jamais vue près du miroir n'est pas mate, on n'en sait rien, et la trame se tait
+        mate &= M["sommes"][:, SUR][:, PIC].sum(1) >= MIROIR * M["sommes"][:, CELLULES]
     plus = c.clip(*trame.BORNES) * sure * (mate[:, None] & mate) * ~np.eye(len(c), dtype=bool)
     return {**M, "T": M["T"] + poids * plus * M["n"][:, None] * M["n"]}
 
@@ -207,17 +210,21 @@ def cote_des_points(objet, cas, a):
     """Points de surface, somme pesée des avis entre eux, leur matière (0 inconnue), le nom des matières, et la cote de chaque réseau physique entre les mêmes points. Comme `labo.reel.couples.nappe_de`, mais un objet sans annotation passe aussi. `sneakers` : zone de réglage seule."""
     from labo.reel.cotes import verite_de
     from labo.reel.empiler import cote_tete
-    from labo.reel.moyenner import a_angle_egal, cote_moyenne, vecteurs
+    from labo.reel.moyenner import FACONS, cellules_de, cote_selon, vecteurs
     from labo.reel.zones import cote
     from labo.surface import BORNE, nappe
 
     r, membres = json.loads(a.reglages.read_text(encoding="utf-8"))[a.essai], a.essai.split("+")
-    reseaux, moyennees = [m for m in membres if m.rstrip("~^") not in a.tetes], [m for m in membres if m[-1] in "~^"]
+    reseaux, moyennees = [m for m in membres if m.rstrip("~^#") not in a.tetes], [m for m in membres if m[-1] in FACONS]
     V, L = nappe_des_reseaux(objet, cas, reseaux, a)
     biais, E, noms = {}, [], []
     for c, v in zip(cas, V):
         for m in moyennees:
             v[f"Z|{m}"], biais[m] = vecteurs(a.tetes[m[:-1]], c, v["ia"])
+        if autres := [m for m in moyennees if m[-1] != "~"]:
+            d = torch.load(a.rasters / f"{c}__0.pt", weights_only=False)
+            v["cellules"] = cellules_de(d)
+            v |= {f"C|{m}": vecteurs(a.tetes[m[:-1]], c, np.arange(len(d["P"])))[0] for m in autres}
         for m in (m for m in membres if m in a.tetes):
             v[f"S|{m}"] = cote_tete(a.tetes[m], c, v["ia"])
         if not a.sans_verite:
@@ -225,7 +232,7 @@ def cote_des_points(objet, cas, a):
             E.append(np.maximum(e, 0)[v["ia"]])
     seules = [m for m in membres if m in a.tetes]
     P, N, _, pool, s = nappe(V, [f"S|{m}" for m in seules], valeurs=[f"Z|{m}" for m in moyennees])  # mêmes points que la nappe des réseaux : le tirage ne dépend que des appuis
-    L |= {m: s[f"S|{m}"] for m in seules} | {m: cote_moyenne(s[f"Z|{m}"], biais[m]) if m[-1] == "~" else a_angle_egal(V, P, N, f"Z|{m}", biais[m]) for m in moyennees}
+    L |= {m: s[f"S|{m}"] for m in seules} | {m: cote_selon(m[-1], V, P, N, f"C|{m}", biais[m], s[f"Z|{m}"]) for m in moyennees}
     total = (sum(r["poids"][m] * L[m] for m in membres) - r["zero"]).clamp(-BORNE, BORNE).numpy()
     e = np.array([E[k][i] for k, i in pool]) if E else np.zeros(len(P), int)
     e = np.where(cote(P) == -1, e, 0) if objet == "sneakers" else e
@@ -347,12 +354,12 @@ def officielle(objet, dossier):
 
 
 def nom_de(a, niveau):
-    return f"{a.essai}{'_sans_decor' if a.sans_decor else ''}{f'_contact{a.contact:g}' if a.contact else ''}{f'_trame{a.trame[1]:g}' if a.trame else ''}".replace("|", "_") + (f"@{niveau:g}" if niveau else "")
+    return f"{a.essai}{'_sans_decor' if a.sans_decor else ''}{f'_contact{a.contact:g}' if a.contact else ''}{f'_trame{a.trame[1]:g}' if a.trame else ''}{'_miroir' if a.miroir else ''}".replace("|", "_") + (f"@{niveau:g}" if niveau else "")
 
 
 def faire_un(objet, a):
     M, memo, L = mesurer(objet, a), {}, []
-    M = avec_trame(M, *a.trame) if a.trame else M
+    M = avec_trame(M, *a.trame, miroir=a.miroir) if a.trame else M
     for x in a.niveaux:
         carte = a.sortie / nom_de(a, x)
         L.append(ecrire(M, reunir(M, x, 0 if a.sans_decor else a.seuil, memo=memo, contact=a.contact), x, carte / objet / "3d"))
@@ -511,6 +518,7 @@ def principal(argv=None):
             q.add_argument("--contact", type=float, default=0)
             q.add_argument("--trame", type=lambda x: (Path(x.rpartition(":")[0]), float(x.rpartition(":")[2])), help="<dossier de labo.trame decrire>:<poids>")
             q.add_argument("--sans_decor", action="store_true")
+            q.add_argument("--miroir", action="store_true", help="une pièce jamais vue près du miroir n'est pas dite mate (E161)")
         else:
             q.add_argument("--trame", type=Path, help="le dossier de labo.trame decrire, son poids se choisit dans la grille")
     a = p.parse_args([f" {x}" if x[:1] == "-" and x[1:2].isdigit() else x for x in (sys.argv[1:] if argv is None else argv)])  # `--niveaux -1,-0.6` n'est pas une option

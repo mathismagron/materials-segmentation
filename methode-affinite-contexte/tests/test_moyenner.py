@@ -25,26 +25,52 @@ def test_deux_moities_jamais_vues_ensemble():
     assert s["Z"].shape == (len(pool), 2) and juste(r) > 0.97 and juste(r) >= juste(s["S"])
 
 
+def vues_plates(h, z_de, vues=8, points=300):
+    """Des points sur un plan, vus sous des angles choisis par `z_de(k)` -> (cosinus, description)."""
+    import numpy as np
+    import torch
+
+    P = np.c_[h.uniform(0, 100, (points, 2)), np.zeros(points)].astype(np.float32)
+    N, V = np.tile(np.float32([0, 0, 1]), (points, 1)), []
+    for k in range(vues):
+        c, z = z_de(k, P)
+        V.append({"cellules": {"P": P, "N": N, "cos": c.astype(np.float32)}, "Z": torch.from_numpy(z.astype(np.float32))})
+    return P, N, V
+
+
 def test_a_angle_egal_ne_confond_pas_l_angle_et_la_matiere():
     """Une même matière vue de face ici et de biais là : sa description dérive avec l'angle. Comparée sous le même angle, elle redevient la même, et une autre matière reste une autre."""
     import numpy as np
     import torch
 
-    from labo.reel.moyenner import a_angle_egal, cote_moyenne
+    from labo.reel.moyenner import a_angle_egal, sans_bruit_des_vues
 
     h = np.random.default_rng(0)
-    P = np.c_[h.uniform(0, 100, (300, 2)), np.zeros(300)].astype(np.float32)
-    N = np.tile(np.float32([0, 0, 1]), (300, 1))
-    autre = P[:, 0] > 66
-    V = []
-    for k in range(8):  # la gauche se voit surtout de face, le milieu surtout de biais
-        c = np.clip(np.where(P[:, 0] < 33, 0.95 - 0.05 * k, 0.45 + 0.05 * k), 0.3, 1).astype(np.float32)
-        z = np.stack([8 * c + 6 * autre, h.normal(0, 0.1, 300)], 1).astype(np.float32)
-        V.append({"P": P, "N": N, "F": c**2, "Z": torch.from_numpy(z)})
-    S = a_angle_egal(V, P, N, "Z", 2.0)
-    F = np.stack([v["F"] for v in V])
-    m = torch.from_numpy((np.stack([v["Z"].numpy() for v in V]) * F[..., None]).sum(0) / F.sum(0)[:, None])
-    M = cote_moyenne(m.float(), 2.0)
-    g, c, d = P[:, 0] < 33, (P[:, 0] > 33) & ~autre, autre
+
+    def z_de(k, P):  # la gauche se voit surtout de face, le milieu surtout de biais
+        c = np.clip(np.where(P[:, 0] < 33, 0.95 - 0.05 * k, 0.45 + 0.05 * k), 0.3, 1)
+        return c, np.stack([8 * c + 6 * (P[:, 0] > 66), h.normal(0, 0.1, len(P))], 1)
+
+    P, N, V = vues_plates(h, z_de)
+    S, M = a_angle_egal(V, P, N, "Z", 2.0), sans_bruit_des_vues(V, P, N, "Z", 2.0)
+    g, d = P[:, 0] < 33, P[:, 0] > 66
+    c = ~g & ~d
     assert S[g][:, c].median() > 1.5 > M[g][:, c].median()
     assert S[c][:, d].median() < -4 and torch.allclose(S, S.T, atol=1e-4)
+
+
+def test_le_zero_ne_bouge_plus_avec_le_nombre_de_vues():
+    """Une seule matière, une description bruitée. Entre deux points vus huit fois, la moyenne seule fait monter la cote. Corrigée, elle vaut celle de deux points vus une fois."""
+    import numpy as np
+
+    from labo.reel.moyenner import cote_moyenne, resumer, sans_bruit_des_vues, vus_par
+
+    h = np.random.default_rng(1)
+    vu = lambda k, P: np.where((k == 0) | (P[:, 0] > 50), 0.9, 0.1)  # la gauche ne se voit que dans la première vue
+    P, N, V = vues_plates(h, lambda k, P: (vu(k, P), h.normal(0, 0.5, (len(P), 6))))
+    m, n, s2 = resumer(vus_par(V, P, N, "Z"), len(P))
+    g = P[:, 0] <= 50
+    assert abs(s2 - 6 * 0.25) < 0.15 and n[g].max() < 1.01 and n[~g].min() > 7.5
+    brute, juste = cote_moyenne(m, 5.0), sans_bruit_des_vues(V, P, N, "Z", 5.0)
+    assert brute[~g][:, ~g].mean() - brute[g][:, g].mean() > 2
+    assert abs(juste[~g][:, ~g].mean() - juste[g][:, g].mean()) < 0.3
