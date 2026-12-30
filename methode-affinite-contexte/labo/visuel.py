@@ -31,6 +31,9 @@ from affinite_contexte.garde import GARDE_VERITE
 
 DEV2 = ("d01_masque", "d02_theiere", "d03_perceuse", "d04_sac", "d05_bouilloire", "d06_lanterne", "d07_montre", "d08_tambour", "d09_radio", "d10_manette", "d11_bougeoir", "d12_jarre")
 PERMIS = ("moka_pot", "minotaur", "buddha", "sneakers", "plate", "Shoe", "Moulage", *DEV2)  # développement seulement, jamais l'entraînement. `sneakers` et `plate` depuis E111
+# Scènes réalistes du banc (E156), vérité exacte : lues pour noter une chaîne déjà figée, jamais pour apprendre ni pour régler. Elles ont guidé t09 à t13 (E001 à E060), pas les têtes visuelles, les pièces ni la trame.
+# Rien à voir avec les lots fermés (30001 à 30999, `verdict-affinite`, `verdict2-affinite`), que `garde.py` refuse toujours.
+BANC = ("s10_sneaker", "s12_montre", "s13_moulin_cafe", "s14_polaroid")
 FINALE = "straw_hat"
 # OpenIllumination (`labo.reel.openillum libre`, jeu `openillum_libre`) : aucune vérité, lus seulement pour voir
 OPENILLUM = tuple(f"obj_{x}" for x in ("01_egg", "03_pumpkin", "04_dolphin", "05_hedgehog", "07_pumpkin2", "09_ball", "10_pumpkin3",
@@ -54,7 +57,7 @@ MODELES = {
 def permettre(objet, preuve_finale=False):
     if objet == FINALE and not preuve_finale:
         raise SystemExit(f"{FINALE} est gardé pour la preuve finale : refusé sans --preuve_finale")
-    if objet not in PERMIS and objet not in OPENILLUM and objet != FINALE:
+    if objet not in (*PERMIS, *OPENILLUM, *BANC, FINALE):
         raise SystemExit(f"objet non permis : {objet} (permis : {', '.join(PERMIS)})")
 
 

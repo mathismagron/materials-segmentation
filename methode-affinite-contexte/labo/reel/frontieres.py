@@ -2,7 +2,7 @@
 
     python -m labo.reel.frontieres mesurer <cartes>:<essai@niveau> [...] [--objets ...] [--json <f>]
         F-score des frontières entre matières, à 0,5, 1, 2 et 4 mm, moyenne des vues d'un objet. La vérité est celle de chaque pixel. `sneakers` : zone de réglage seulement.
-    python -m labo.reel.frontieres reprendre <cartes>:<essai@niveau> <sortie> --avis <dossier>:<poids> [...] [--methode groupes|crf|vues|vues+crf] [--photos <photos de labo.lampes>]
+    python -m labo.reel.frontieres reprendre <cartes>:<essai@niveau> <sortie> --avis <dossier>:<poids> [...] [--methode groupes|crf|vues|vues+crf] [--photos <photos de labo.lampes>] [--locale] [--dev cuda]
         Les mêmes groupes, avec des bords repris. Écrit des cartes au même format, notées comme les autres.
 
 Aucune vérité ne sert à reprendre un bord. Une frontière ne peut que se déplacer, de `PORTEE_MM` au plus : aucune ne naît, un décor n'en crée donc pas.
@@ -25,6 +25,7 @@ TOLERANCES_MM = (0.5, 1.0, 2.0, 4.0)
 INCONNU = -6.0
 PORTEE_MM, SUR_MM = 5.0, 2.5  # une frontière bouge au plus de l'un ; une cellule plus loin que l'autre de toute frontière décrit sûrement sa matière
 VOISINS_CRF, SIGMA_LIEU, SIGMA_PHOTO, POIDS_CRF, TOURS_CRF = 4, 2.0, 0.06, 4.0, 8
+LOCAL_MM, RAPPEL = 4.0, 0.02  # `--locale` : écart-type du voisinage où un groupe se décrit, et poids de la moyenne du groupe entier, qui parle seule là où le voisinage est vide
 
 
 def verite_pixels(cas):
@@ -152,6 +153,43 @@ def unaires(avis, sur, e, K):
     return torch.where(connus, total, INCONNU), connus
 
 
+def flouter(x, s, r):
+    """Gaussienne d'écart-type `s` cellules, coupée à `r`, sur une carte [C, h, w] nulle dehors."""
+    g = torch.exp(-0.5 * (torch.arange(-r, r + 1, dtype=torch.float32, device=x.device) / s) ** 2)
+    g = g / g.sum()
+    x = torch.nn.functional.conv2d(x[:, None], g.view(1, 1, 1, -1), padding=(0, r))
+    return torch.nn.functional.conv2d(x, g.view(1, 1, -1, 1), padding=(r, 0))[:, 0]
+
+
+def unaires_locales(avis, sur, e, D, dedans, mm, dev="cpu"):
+    """Comme `unaires`, mais la moyenne et la variance d'un groupe se prennent près de la cellule jugée (gaussienne de `LOCAL_MM`). Un groupe à deux aspects, deux usures ou deux finitions, a une moyenne qui n'est ni l'un ni l'autre, et le bord partait.
+    `D` [K, h, w] : distance de chaque cellule à chaque groupe, en mm. Là où un groupe n'a pas de voisinage, sa moyenne entière parle seule."""
+    K, (h, w), s = len(D), dedans.shape, LOCAL_MM / mm
+    r = max(1, int(np.ceil(2.5 * s)))
+    total, connus = unaires(avis, sur, e, K)
+    e, sur, lieu = torch.as_tensor(e), torch.as_tensor(sur, dtype=torch.float32), np.full((h, w), -1)
+    lieu[dedans] = np.arange(len(e))
+    sommes = [torch.cat([z, (z**2).sum(1, keepdim=True), torch.ones(len(z), 1)], 1).to(dev) for _, z, _ in avis]  # d'où viennent moyenne et variance
+    for k in np.flatnonzero(connus.numpy()):
+        pres = dedans & (D[k] <= 1.5 * r * mm)  # tout ce que la gaussienne peut toucher, coins compris
+        y0, x0 = (max(int(v.min()) - r, 0) for v in np.nonzero(pres))
+        y1, x1 = (int(v.max()) + r + 1 for v in np.nonzero(pres))
+        ici = lieu[y0:y1, x0:x1]
+        dans, juges = (torch.as_tensor(x, device=dev) for x in (ici >= 0, pres[y0:y1, x0:x1]))
+        i, j = torch.as_tensor(ici[ici >= 0], device=dev), torch.as_tensor(ici[pres[y0:y1, x0:x1]], device=dev)
+        tous = (sur * (e == k)).to(dev)
+        somme = torch.zeros(len(j), device=dev)
+        for (poids, _, biais), v in zip(avis, sommes):
+            G = torch.zeros(v.shape[1], *ici.shape, device=dev)
+            G[:, dans] = (v[i] * tous[i, None]).T
+            m = flouter(G, s, r)[:, juges] + RAPPEL * (v * tous[:, None]).sum(0)[:, None] / tous.sum()
+            m = m / m[-1]
+            var = (m[-2] - (m[:-2] ** 2).sum(0)).clamp_min(0)
+            somme += poids * (biais - ((v[j, :-2].T - m[:-2]) ** 2).sum(0) - var).clamp(-20, 6)
+        total[j.cpu(), k] = somme.cpu()
+    return total, connus
+
+
 def fusionner(V, i, portee=PORTEE_MM):
     """Moyenne, sur toutes les vues, des avis de chaque cellule de la vue `i` proche d'une frontière. Les groupes ont les mêmes numéros partout : leurs cotes se moyennent, même celles de réseaux qui décrivent chaque vue à leur façon."""
     v = V[i]
@@ -196,17 +234,18 @@ def guide_de(photos, cas, forme, lampes=2):
     return torch.from_numpy(x.reshape(h, q, w, q, -1).mean((1, 3))).permute(2, 0, 1)
 
 
-def preparer_vue(e, forme, cellules, mm, avis, K=None):
-    """Distances aux groupes et cotes de chaque cellule avec eux."""
+def preparer_vue(e, forme, cellules, mm, avis, K=None, locale=False, dev="cpu"):
+    """Distances aux groupes et cotes de chaque cellule avec eux. `locale` : un groupe se décrit près de la cellule, pas par sa moyenne entière."""
     K = K or int(e.max()) + 1
     g, dedans = grille(e.astype(np.int64), cellules, forme, 0), grille(np.ones(len(e), bool), cellules, forme, False)
     D = distances(g, K, dedans) * mm
     autre = np.min(np.where(np.arange(K)[:, None, None] == g[None], np.inf, D), 0)  # distance à la matière différente la plus proche
-    U, connus = unaires(avis, autre[dedans] > SUR_MM, e, K)
+    sur = autre[dedans] > SUR_MM
+    U, connus = unaires_locales(avis, sur, e, D, dedans, mm, dev) if locale else unaires(avis, sur, e, K)
     return {"e": e, "D": D, "dedans": dedans, "U": U, "connus": connus, "mm": mm}
 
 
-def decider(v, U, guide=None, portee=PORTEE_MM):
+def decider(v, U, guide=None, portee=PORTEE_MM, dev="cpu"):
     """Nouvelle étiquette de chaque cellule. Sans `guide`, la cote décide seule."""
     dedans = torch.as_tensor(v["dedans"])
     permis = torch.as_tensor(v["D"] <= portee)
@@ -214,7 +253,8 @@ def decider(v, U, guide=None, portee=PORTEE_MM):
         return torch.where(permis[:, dedans].T, U, torch.tensor(-1e4)).argmax(1).numpy()
     carte = torch.zeros(len(permis), *dedans.shape)
     carte[:, dedans] = U.T.float()
-    return champ_moyen(carte, permis, guide, dedans.float()).argmax(0)[dedans].numpy()
+    vus = permis.flatten(1).any(1).nonzero()[:, 0]  # un groupe permis nulle part dans cette vue ne compte pas
+    return vus[champ_moyen(carte[vus].to(dev), permis[vus].to(dev), guide.to(dev), dedans.float().to(dev)).argmax(0).cpu()[dedans]].numpy()
 
 
 def reprendre_vue(e, forme, cellules, mm, avis, guide=None):
@@ -228,7 +268,7 @@ def reprendre_un(tache):
     from labo.bords import avis_cellules
     from labo.reel.avis import noter
 
-    objet, source, sortie, avis, methode, photos, portee, notee = tache
+    objet, source, sortie, avis, methode, photos, portee, notee, locale, dev = tache
     torch.set_num_threads(2)
     but, V, R = sortie / objet / "3d", [], []
     but.mkdir(parents=True, exist_ok=True)
@@ -241,11 +281,11 @@ def reprendre_un(tache):
         c, d = r["cellules"].astype(np.int64), raster_de(f.stem)
         assert (np.diff(c) > 0).all(), f.name
         P = d["P"].float().numpy()
-        v = preparer_vue(r["e"].astype(np.int64), r["forme"], c, pas_mm(P, c, r["forme"]), [(p * k, x, b) for a, k in avis for p, x, b in avis_cellules(a, f.stem)], K)
+        v = preparer_vue(r["e"].astype(np.int64), r["forme"], c, pas_mm(P, c, r["forme"]), [(p * k, x, b) for a, k in avis for p, x, b in avis_cellules(a, f.stem)], K, locale, dev)
         V.append(v | {"P": P, "N": d["N"].float().numpy(), "F": d["x"][110].float().clamp(0.05, 1).numpy() ** 2, "arbre": cKDTree(P)})
     for i, (f, r, v) in enumerate(zip(fichiers, R, V)):
         U = fusionner(V, i, portee) if "vues" in methode else v["U"]
-        t = decider(v, U, guide_de(photos, f.stem, r["forme"]) if "crf" in methode else None, portee)
+        t = decider(v, U, guide_de(photos, f.stem, r["forme"]) if "crf" in methode else None, portee, dev)
         r["e"] = t.astype(np.uint8)
         r["tous"] = r["e"][None]
         np.savez_compressed(but / f.name, **r)
@@ -267,8 +307,8 @@ def reprendre_un(tache):
 
 def reprendre(a):
     source = dossier_de(a.carte)
-    with ProcessPoolExecutor(a.fils) as ex:
-        for o, avant, apres in ex.map(reprendre_un, [(o, source, S / "cartes" / a.sortie / source.name, a.avis, a.methode, a.photos, a.portee, not a.sans_note) for o in a.objets]):
+    with ProcessPoolExecutor(a.fils, mp_context=torch.multiprocessing.get_context("spawn") if a.dev != "cpu" else None) as ex:
+        for o, avant, apres in ex.map(reprendre_un, [(o, source, S / "cartes" / a.sortie / source.name, a.avis, a.methode, a.photos, a.portee, not a.sans_note, a.locale, a.dev) for o in a.objets]):
             print(f"{o:14s} {avant:.3f} -> {apres:.3f}", flush=True)
 
 
@@ -287,6 +327,8 @@ def principal():
     r.add_argument("--methode", choices=("groupes", "crf", "vues", "vues+crf"), default="vues+crf", help="`crf` : colle la frontière aux contours de la photo. `vues` : les avis de toutes les vues se moyennent d'abord")
     r.add_argument("--portee", type=float, default=PORTEE_MM, help="de combien une frontière peut bouger au plus, en mm")
     r.add_argument("--sans_note", action="store_true")
+    r.add_argument("--locale", action="store_true", help="un groupe se décrit près de la cellule jugée (gaussienne de 4 mm), pas par sa moyenne entière")
+    r.add_argument("--dev", default="cpu", help="où se calculent les moyennes locales et le champ moyen : `cuda` fait le même calcul bien plus vite")
     r.add_argument("--photos", type=Path, default=S / "photos2")
     r.set_defaults(faire=reprendre)
     for x in (m, r):

@@ -72,3 +72,18 @@ def test_les_vues_s_aident():
         V.append(F.preparer_vue(e.ravel(), FORME, CELLULES, 1.0, [(1.0, z, 2.0)]) | {"P": P, "N": N, "F": np.ones(H * W), "arbre": cKDTree(P)})
     juste = lambda t: (t == VRAI.ravel()).mean()
     assert juste(F.decider(V[0], F.fusionner(V, 0))) == 1 > juste(F.decider(V[0], V[0]["U"]))
+
+
+def test_un_groupe_a_deux_aspects_garde_son_bord():
+    """Le groupe de gauche a deux aspects, une grande zone loin du bord et une bande qui le touche. Sa moyenne entière ressemble moins à la bande que le groupe de droite. Décrit près du bord, il la garde."""
+    x = np.where(VRAI, 3.0, np.where(np.mgrid[:H, :W][1] < 28, -3.0, 1.0)).astype(np.float32)
+    z = torch.tensor(x.reshape(-1, 1) + np.random.default_rng(0).normal(0, 0.1, (H * W, 1)), dtype=torch.float32)
+    faux = {l: float((F.decider(v := F.preparer_vue(VRAI.ravel(), FORME, CELLULES, 1.0, [(1.0, z, 2.0)], locale=l), v["U"]) != VRAI.ravel()).mean()) for l in (False, True)}
+    assert faux[False] > 0.03 and faux[True] == 0
+
+
+def test_locale_et_entiere_sont_d_accord_sur_un_groupe_uni():
+    """Même description partout dans un groupe : les deux lectures donnent la même cote à chaque cellule, près des groupes comme loin d'eux."""
+    z = torch.tensor(VRAI.reshape(-1, 1) * 2.5, dtype=torch.float32)
+    a, b = (F.preparer_vue(VRAI.ravel(), FORME, CELLULES, 1.0, [(1.0, z, 2.0)], locale=l)["U"] for l in (False, True))
+    assert torch.allclose(a, b, atol=1e-3)

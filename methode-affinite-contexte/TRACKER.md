@@ -4060,6 +4060,16 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **OpenSVBRDF** (180 cuirs, 105 tissus) : compte validé à la main. **MatSynth** : 463 tissus en 4K, licences mêlées, reflets non mesurés. Non pris.
 - **Autres objets de MARTINE**, non annotés et avec leur scan : la meilleure source de vraies photos lampe par lampe, prises sous le même dôme. Dataverse répond 403 depuis le VPS, y compris au script officiel des auteurs. À réessayer une fois avec ce script depuis la machine louée, sans contourner un refus.
 
+### E156. Quatre scènes à vérité exacte, neuves pour cette chaîne
+
+- **Pourquoi** : les dix-neuf objets ont servi à trente grilles et vingt-six assemblages. Il faut des objets que les pièces, la trame, la règle et les bords n'ont jamais vus. `s10_sneaker`, `s12_montre`, `s13_moulin_cafe` et `s14_polaroid` ont une vérité exacte. Elles ont guidé les débuts de la méthode (t09 à t13, E001 à E060), mais aucune tête visuelle, ni les pièces, ni la trame. Elles servent ici à noter, jamais à apprendre ni à régler. La liste de `labo.visuel` les refusait : je l'ouvre pour elles seules, les lots fermés le restent.
+- **Cartes comparées**, toutes figées avant : t13 seul, la chaîne de la preuve (E140), la chaîne à trame avec la règle du décor, puis la même avec les bords à moyenne locale (`--locale`).
+- **Critères, écrits le 2026-12-30 à 00:56 UTC, aucune note lue** :
+  1. La chaîne à trame n'est conseillée à la place de celle de la preuve que si, sur ces quatre scènes, son ARI moyen n'est pas plus bas de plus de 0,01 et si son F-score à 0,5 mm n'est pas plus bas.
+  2. Les bords à moyenne locale sont adoptés si le F-score à 0,5 mm monte d'au moins 0,005 en moyenne, sur au moins trois scènes sur quatre, sans perdre plus de 0,005 d'ARI moyen. Sinon ils restent une option éteinte.
+  3. Chaque note se donne avec le nombre de matières restées entières et celui des couples séparés.
+- **Réserves** : quatre rendus, pas de vraies photos. t13 a été choisi en les regardant, ce qui l'avantage.
+
 ## Pièges relevés
 
 - **Une matière notée tout ou rien** (`d02_theiere`, une seule matière) pèse 0,083 de `dev2` à elle seule et peut décider d'un classement. La regarder avant de conclure (E109).
