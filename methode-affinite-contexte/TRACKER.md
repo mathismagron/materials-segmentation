@@ -4378,6 +4378,16 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Mousse et coque : l'information est dans nos photos.** Le relief fin (0,7 à 1,6 mm) vu dans le rouge est plus faible que vu dans le bleu, de 21 % sur la coque et de 5 % sur la mousse. Le rouge entre plus loin dans une matière translucide et efface davantage le relief. L'écart résiste à la profondeur, à la place, aux lampes, au nombre de poses et à la taille du pixel (avis de 0,79 en médiane de dix découpages, 0,88 avec des fenêtres réunies sur 9 mm). Notre chaîne le perd : sa stéréophotométrie travaille sur la clarté seule. Le sens physique est plausible, pas établi : l'aluminium de `moka_pot` donne -0,11 et le tissu du talon +0,13. N146b et P5 séparent déjà ces deux matières sur la carte, donc rien à brancher tout de suite.
 - **Coque et film : je considère que non.** Rien ne passe avec un réglage annoncé d'avance (0 découpage sur 10). Le score de 0,79 oppose surtout la coque du talon au film de l'avant. À moins de 12 mm l'une de l'autre, les deux matières ne se séparent plus (aire 0,52 à même place et même profondeur). Helium, qui a regardé les photos en grand, doutait déjà de leur limite : les reliefs blancs étiquetés coque semblent d'une seule pièce avec le film. **À demander à xelema** : cette limite est-elle sûre ? En attendant, on passe au couple suivant, comme convenu.
 
+### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
+
+- **Vérités de xelema, publiées le 2026-12-30** (`labels-v8`) : `obj_13_mushroom`, `obj_05_hedgehog`, `obj_04_dolphin` d'OpenIllumination. Annotées à la main, validées. **Développement seulement, jamais à l'entraînement.** Consigne : ce sont des peluches en photos JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Ne pas y adapter la chaîne. Elles servent de garde-fou : une version neuve ne doit pas y faire nettement pire que l'actuelle ni que t13. Leurs notes se donnent à part, jamais dans la moyenne des autres objets.
+- **Lecture unique de quatre versions figées** : t13 (niveau -0,25, bords et reflets), la chaîne de la preuve (E140), la chaîne à trame avec les corrections d'E161, et l'assemblage avec N146b et P5 (E176, niveau -0,6). Zones incertaines hors de la note.
+- **Ce que j'attends, écrit à 06:08 UTC avant toute note.** Je n'ai vu de ces objets que des cartes à l'oeil, sans vérité.
+  1. Champignon (tissu rouge à poil, touffes blanches, tissu blanc ras) : les trois matières trouvées par E140 et par la trame, ARI de 0,7 à 0,9. t13 plus bas.
+  2. Hérisson (fourrure, peluche rase, fil brodé) : fourrure et peluche réunies par toutes les versions, ARI sous 0,3. Seul l'assemblage avec P5 pourrait les séparer en partie.
+  3. Baleine (velours côtelé en deux couleurs, tricot au fond des sillons, feutrine, fil) : la couleur l'emporte sur la matière, ARI de 0,2 à 0,5. Des sillons de 1 à 2 mm sont sous la finesse de nos têtes.
+  4. Entre versions, je n'attends pas d'écart net, sauf t13 en dessous sur le champignon.
+
 ## Pièges relevés
 
 - **Une matière notée tout ou rien** (`d02_theiere`, une seule matière) pèse 0,083 de `dev2` à elle seule et peut décider d'un classement. La regarder avant de conclure (E109).
