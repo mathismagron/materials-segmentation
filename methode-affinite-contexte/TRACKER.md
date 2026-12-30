@@ -4474,6 +4474,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Arrêts réécrits à 10:04 UTC, avant le départ** (la théière seule échouerait pour toutes nos têtes fines sans gêner la chaîne, l'assiette n'est pas calculée, et la cote relative suit l'échelle de la tête : on lit donc le rapport à la cote interne, `--rapport`).
   1. À 1 500 pas : arrêt si l'aire sur RealMat est sous 0,951 (P6), ou si le rapport de coque et mousse est au-dessus de -0,97 (P6).
   2. À 5 000 pas : arrêt si la perte recalée est moins bonne que celle de P5 à la fois sur les vrais tissus (`crcS`) et sur les scènes aux tissus de validation (`cs`), ou si marbre et couche verte, ou touffes et pied, montent de plus de 0,2 en rapport au-dessus de la moyenne de P5 et P6.
+- **P9 lancée à 10:33 UTC. Lecture à 1 500 pas, 11:21 UTC : elle continue, et elle est déjà la meilleure sur presque tout.** Rapport à la cote interne, face à L12, P5 et P6 : mousse et coque **-1,46** (-1,12, -1,08, -0,97), daim et tige -1,35 (-1,48, -0,64, -0,58), marbre et couche verte **-1,32** (-0,91, -0,69, -0,77), touffes et pied du champignon **-0,85** (-0,74, -0,58, -0,59). Daim et lacets, coque et film ne bougent pas. Doublure et semelle, film noir et doublure se rapprochent (-0,20 et -0,21). Matières jamais vues, perte recalée : 0,227 sur de vrais tissus (0,287 pour P5, 0,298 pour P6), 0,277 sur les scènes (0,291 et 0,286).
 
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
