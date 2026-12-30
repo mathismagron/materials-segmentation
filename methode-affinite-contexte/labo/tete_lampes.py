@@ -454,7 +454,7 @@ def decrire(a, anciennes=False):
                 faire = lambda c: torch.cat(list(tete([x for x in c])), -1) / math.sqrt(len(vues))
             else:
                 faire = lambda c: lire_tete(tete, c, base.to(a.dev))
-            total = total + lire_vue(modele, vues, masque, forme, cellules, a.cote, faire, a.dev, a.decalages)
+            total = total + lire_vue(modele, vues, masque, forme, cellules, a.cote, faire, a.dev, a.decalages, 0 if not anciennes and tete.contexte else a.paquet)
         v = total / len(choix)
         v, biais = separer(v, tete.biais.item(), not anciennes and len(tete.contexte) > 0)
         np.savez(a.sortie / f.name, tete=v.half().cpu().numpy(), biais=np.float32(biais))
@@ -512,6 +512,7 @@ def principal(argv=None):
         c.add_argument("--objets")
         c.add_argument("--decalages", type=int, default=2, choices=(1, 2, 4), help="lectures décalées d'un demi-jeton que l'on moyenne")
         c.add_argument("--nues", action="store_true", help="lire sans l'albédo : chaque photo divisée par la base (E127). `--lampes base+5` : cinq photos")
+        c.add_argument("--paquet", type=int, default=16_000, help="cellules lues à la fois : la mémoire de carte, pas le résultat")
         c.add_argument("--dev", default="cuda")
         c.add_argument("--preuve_finale", action="store_true")
         c.set_defaults(faire=lambda a, x=nom == "anciennes": decrire(a, x))
