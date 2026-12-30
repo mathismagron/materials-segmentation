@@ -153,6 +153,11 @@ bonn2011/                 objets de Bonn, avec leur fiche README.md et une licen
 └── <objet>/
     ├── calibration.tar   objet.json (caméras recalées, lampes) et masques, sans étiquette
     └── verite.tar        labels de l'objet
+openillumination/         objets d'OpenIllumination, avec leur fiche README.md
+└── <objet>/
+    ├── calibration.tar   objet.json (caméras recalées, lampes) et masques, sans étiquette
+    └── verite.tar        labels de l'objet
+openillumination-rnbneus2/maillages/   maillages que nous avons reconstruits
 LICENSE.md, README.md     licences, attribution de MARTINE, version du banc et des labels
 ```
 
@@ -207,6 +212,8 @@ uv run python -m donnees publier synthetic-cluster --quoi commun d8 verite
 uv run python -m donnees publier martine moka_pot --quoi verite
 uv run python -m donnees assurer bonn2011 minotaur buddha
 uv run python -m donnees publier bonn2011 minotaur buddha --quoi calibration verite
+uv run python -m donnees assurer openillumination obj_13_mushroom
+uv run python -m donnees publier openillumination obj_13_mushroom --quoi calibration verite
 uv run python -m donnees vignettes --sortie vignettes
 ```
 
@@ -269,6 +276,20 @@ méthode `affinite-contexte`. **Elles ne font pas partie du banc de développeme
   télécharge, puis donne la commande qui prend les photos chez leurs auteurs. Cette commande garde la calibration recalée et les masques déjà
   présents, donc les cartes tombent sur les mêmes pixels. Vérifié le 2026-12-26 dans une racine vide, en y remettant les photos déjà prises :
   calibration, masques et maillage refaits sont identiques à ceux de l'annotation.
+
+## Objets d'OpenIllumination (2026-12-30)
+
+Photos du jeu OpenIllumination (NeurIPS 2023), maillages reconstruits par nous, labels du groupe (`docs/autres-jeux.md`, `docs/annotation.md`).
+
+- **Licence** : CC BY 4.0, pour les photos comme pour nos maillages et nos labels, avec attribution aux auteurs du jeu.
+- **`assurer openillumination <objet>`** prend la calibration recalée et les labels sur notre dépôt, puis les photos chez les auteurs et le maillage chez nous. Les photos sont recadrées de
+  la même façon, donc les cartes tombent sur les mêmes pixels.
+- **Deux façons de lire les labels sur la surface.** `materiau_faces.npy` et `zone_faces.npy` suivent `maillage.ply`, le maillage publié dont chaque face est coupée en seize
+  (`openillumination.raffiner`). `materiau_faces_maillage_publie.npy` donne une étiquette par face du maillage publié tel quel, la plus fréquente parmi ses seize morceaux : plus
+  simple, mais juste à 1 mm près seulement.
+- **Pour une chaîne qui lit déjà ces objets** par la commande `libre` de `methode-affinite-contexte` : mêmes vues, mêmes cadres, mêmes pixels, donc les cartes `d8/pose_KK/materiau.png`
+  se comparent directement. La pose `KK` est le rang de la vue (A1 = 0, D6 = 21).
+- **Objets de preuve** : `obj_16_friends_cup` et `obj_18_fabric_hat`. Seuls leurs photos et leur maillage sont publics. `publier` refuse leur vérité.
 
 ## Format des labels des objets réels
 

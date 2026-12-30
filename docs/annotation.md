@@ -146,6 +146,10 @@ Deux autres outils n'utilisent que le scan ou le dessin, sans aucun réseau. `py
 (un film lisse, un tissu et un daim s'y distinguent sans couleur). `donnees/contours.py` cale les limites d'un dessin grossier sur les
 vraies ruptures de couleur ou de relief.
 
+Pour regarder et dessiner sans l'atelier : `python -m donnees.regarder` montre une pose de près, graduée, avec un dessin ou une annotation par-dessus. `python -m
+donnees.dessiner` pose sur la surface un dessin fait sur plusieurs photos, et dit où deux photos se contredisent. `python -m donnees.proposition_dessin <objet>` en fait une
+proposition, à partir des dessins de deux annotateurs et d'une légende (`donnees/donnees/dessins/<jeu>/<objet>/`).
+
 ### Procédure d'une proposition
 
 1. Regarder les photos sous plusieurs lampes et plusieurs poses, avec le maximum, la médiane et l'écart entre lampes.
@@ -252,6 +256,22 @@ uv run python -m donnees finaliser sneakers claude_relu_xelema --tiers d4 --vers
   qu'une matière), `plastiques_reunis` (film et plastique blanc ensemble) et `doublures_et_semelle` (les deux tissus noirs ensemble).
 - Intérêt pour P1 : c'est l'objet où la couleur aide le moins. La même maille y est noire et jaune, et au moins sept matières différentes y
   sont blanches.
+
+### Objets d'OpenIllumination, version 1
+
+Cinq objets, choisis comme nouveaux juges (`docs/autres-jeux.md`). Dossiers `openillumination/<objet>/verite/annotation/claude/`, refaits par
+`python -m donnees.proposition_dessin <objet>`. Les fiches donnent les preuves, les doutes et les questions.
+
+Au 2026-12-30 : propositions faites pour les cinq, relecture par un membre du groupe en cours. Rien n'est encore validé ni publié.
+
+- **Deux annotateurs indépendants** par objet (des agents), puis **deux relecteurs neufs**, un pour les limites et un pour les matières et les textes. Les annotateurs trouvent
+  les mêmes matières sur les trois objets de développement. Leurs dessins donnent la même matière sur 98 à 99,8 % de ce qu'ils couvrent tous les deux.
+- Les relecteurs ont trouvé trois erreurs de fond, corrigées pour tous les objets. Un seuil de couleur mal réglé rendait les pastilles du champignon trop petites de 12 à 17 %. L'ombre
+  d'un pli grise le bord des deux tissus qui s'y rejoignent, et décalait la limite de 0,7 mm : la couleur se lit maintenant sous les lampes qui éclairent le mieux chaque
+  point (`photos.eclairee`). Et des points sans couleur fiable, au bord des touffes, prenaient la matière du fond.
+- Là où de longs poils recouvrent un tissu ras, aucune photo ne dit où l'un finit : une bande de 2,2 mm sort de la note sur le hérisson.
+- **Les deux objets de preuve ne sont décrits nulle part en ligne.** Leur vérité, leurs dessins et leur fiche restent sous `MATERIALS_SEG_DATA/openillumination/`, et `publier` refuse de les
+  envoyer (`PREUVES`, dans `donnees/donnees/paquets.py`), jusqu'à ce que la chaîne soit figée.
 
 ## But
 

@@ -32,7 +32,8 @@ maillage, une licence qui permet de publier nos annotations, et des objets à **
 | **obj_14_red_bucket** | OpenIllumination | métal laqué rouge, fruits en plastique vert, bande noire | matière des fruits supposée |
 
 **Avis d'un membre du groupe le 2026-12-26 :** OpenIllumination est écarté, faute de maillage. Bonn est retenu si ses objets
-conviennent, pour vérifier qu'une méthode marche sur un autre dispositif.
+conviennent, pour vérifier qu'une méthode marche sur un autre dispositif. Remplacé le 2026-12-30 pour OpenIllumination : nous avons reconstruit
+des maillages, et ses photos sous une lampe à la fois sont utilisables (plus bas).
 
 **Choisis le 2026-12-26 : Minotaur, puis Buddha.** Ce sont les seuls à remplir toutes les conditions, avec de vraies photos
 linéaires, une lumière à la fois et un maillage aligné. Minotaur passe en premier, car il a le plus de matières.
@@ -84,3 +85,34 @@ photos sans toucher à cette calibration.
 
 L'atelier d'annotation lit un objet d'un autre jeu par un fichier `objet.json` (`docs/annotation.md`). Le convertisseur de Bonn est
 `donnees/donnees/bonn2011.py`. Un autre jeu demanderait le sien.
+
+## OpenIllumination, photos sous une lampe à la fois (2026-12-30)
+
+Le jeu contient aussi, pour 20 objets, des photos sous une seule lampe à la fois (`OLAT/`) : 22 vues, 142 lampes, JPEG 8 bits linéaires, CC BY 4.0.
+Le classement plus haut ne parlait que de ses motifs de plusieurs lampes. Choix d'un membre du groupe : cinq objets servent
+de nouveaux juges, parce que nos méthodes ont trop servi sur les mêmes objets annotés.
+
+| Rôle | Objets |
+|---|---|
+| Développement | `obj_13_mushroom` (champignon), `obj_05_hedgehog` (hérisson), `obj_04_dolphin` (une baleine, malgré son nom) |
+| **Preuve**, lue une seule fois, quand la chaîne sera figée | `obj_16_friends_cup`, `obj_18_fabric_hat` |
+
+```
+uv run python -m donnees.openillumination obj_13_mushroom
+uv run python -m donnees.recalage obj_13_mushroom --jeu openillumination --teinte --flou 2.5 --portee 8 --passages 2
+```
+
+- **Ce qui est pris :** les 22 vues sous 30 lampes bien réparties, environ 180 Mo par objet. Une photo est recadrée sur l'objet, puis réduite pour qu'il tienne dans
+  1 200 pixels : 0,2 mm par pixel, 0,1 mm pour le hérisson. Ce sont les mêmes vues, lampes, cadres et pixels que la commande `libre` de
+  `methode-affinite-contexte/labo/reel/openillum.py`, dont la lecture est reprise.
+- **Ce que le jeu ne dit pas,** et que `donnees/donnees/calibration/openillumination.json` corrige : le point principal de chaque caméra, le repère des lampes, l'intensité de
+  chacune. Mesures du groupe, sans aucun réseau.
+- **Maillages :** les nôtres, reconstruits par RNb-NeuS2 à partir des photos (`openillumination-rnbneus2/maillages/` du dépôt Hugging Face). Ce ne sont pas des scans. Le dessous,
+  caché par le support, est inventé, et le relief des tissus est aplati. Chaque face est coupée en seize pour l'annotation, sans changer la forme : une face d'origine fait
+  environ 1 mm.
+- **Recalage nécessaire :** selon la caméra, les photos étaient décalées de 0 à 5 pixels par rapport au maillage, surtout les vues A1, A2, A6, D5 et D6. Sur un tissu, la comparaison
+  ordinaire répond zéro partout, car les fibres la brouillent. L'option `--teinte` ne compare que la couleur.
+- **Lampes tout autour de l'objet :** la moitié d'entre elles laisse dans l'ombre ce que voit une caméra. La vue « sans reflets » de l'atelier prend donc le 80e centile des
+  lampes, pas la médiane (`centile_sans_reflets` dans `objet.json`).
+
+Annotation : `docs/annotation.md`. Publication : `docs/donnees-partagees.md`.
