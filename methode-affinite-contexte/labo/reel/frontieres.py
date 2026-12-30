@@ -30,6 +30,7 @@ LOCAL_MM, RAPPEL = 4.0, 0.02  # `--locale` : écart-type du voisinage où un gro
 
 
 PELUCHES = ("obj_13_mushroom", "obj_05_hedgehog", "obj_04_dolphin")  # E184 : annotées et validées (labels-v8). Développement seulement, un garde-fou sur un autre dispositif, jamais dans la moyenne des autres objets
+PREUVES = ("obj_16_friends_cup", "obj_18_fabric_hat")  # vérités gardées par xelema, lues une seule fois, chaîne figée, le 2026-12-31. Rien d'autre ne les ouvre
 
 
 def verite_pixels(cas):
@@ -37,8 +38,8 @@ def verite_pixels(cas):
     from donnees import annotation, notation, zones
 
     objet, tier, pose = cas.rsplit("_", 3)[0], cas.rsplit("_", 3)[1], int(cas.rsplit("_", 2)[1][1:])
-    if objet in DEV2 or objet in MESURES or objet in PELUCHES:
-        B = Path.home() / "donnees" / ("dev2-affinite" if objet in DEV2 else "openillumination" if objet in PELUCHES else "bonn2012")
+    if objet in DEV2 or objet in MESURES or objet in PELUCHES or objet in PREUVES:
+        B = Path.home() / "donnees" / ("dev2-affinite" if objet in DEV2 else "bonn2012" if objet in MESURES else "openillumination")
         return np.asarray(Image.open(B / objet / "verite" / "d8" / f"pose_{pose:02d}" / "materiau.png")).astype(np.int64)
     if objet in BANC:  # E156 : les quatre scènes neuves pour la chaîne à trame
         return np.asarray(Image.open(Path(os.environ["MATERIALS_SEG_DATA"]) / "synthetic" / objet / "verite" / tier / f"pose_{pose:02d}" / "materiau.png")).astype(np.int64)

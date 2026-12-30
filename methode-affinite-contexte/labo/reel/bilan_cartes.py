@@ -22,7 +22,7 @@ import torch
 
 from labo.reel import zones
 from labo.reel.avis import DEV2
-from labo.reel.frontieres import PELUCHES, mesurer_un, verite_pixels
+from labo.reel.frontieres import PELUCHES, PREUVES, mesurer_un, verite_pixels
 from labo.visuel import BANC
 
 TOUS = [*"moka_pot minotaur buddha Shoe Moulage".split(), *DEV2, "sneakers", "plate"]
@@ -103,15 +103,17 @@ def dire(T, noms, objets):
               f"séparés {int((M[n]['separes'] - M[a]['separes']).sum()):+d}, F à 0,5 mm {f.mean():+.4f} ({(f > 0.005).sum()} hausses, {(f < -0.005).sum()} baisses)", flush=True)
 
 
-def principal():
+def principal(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("cartes", nargs="+")
     p.add_argument("--objets", type=lambda t: [o for y in t.split(",") for o in (DEV2 if y == "dev2" else (y,))], default=TOUS)
     p.add_argument("--json", type=Path)
     p.add_argument("--fils", type=int, default=4)
-    a = p.parse_args()
+    p.add_argument("--preuve", action="store_true", help="lecture unique des deux objets gardés")
+    a = p.parse_args(argv)
     assert "straw_hat" not in a.objets, "straw_hat ne se relit pas"
-    for groupe, nom in ((PELUCHES, "les peluches d'OpenIllumination (E184)"), (BANC, "les quatre scènes du banc (E156)")):
+    assert a.preuve or not set(PREUVES) & set(a.objets), "les deux preuves ne se lisent qu'une fois, avec --preuve, chaîne figée"
+    for groupe, nom in ((PREUVES, "les deux preuves"), (PELUCHES, "les peluches d'OpenIllumination (E184)"), (BANC, "les quatre scènes du banc (E156)")):
         assert not set(groupe) & set(a.objets) or set(a.objets) <= set(groupe), f"{nom} se notent à part"
     cartes = dict(x.split("=", 1) for x in a.cartes)
     T = {o: {} for o in a.objets}
