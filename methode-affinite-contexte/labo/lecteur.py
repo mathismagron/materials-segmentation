@@ -2,6 +2,7 @@
 
     python -m labo.lecteur fonds <sortie.pt> [--btf <dossier>] [--banque <dossier>] [--simulees 500]
     python -m labo.lecteur apprendre <sortie.pt> --fonds <fonds.pt> [--pas 4000] [--graine 1] [--sans_reflet]
+    python -m labo.lecteur decrire <fenêtres de labo.fenetres pieces> <sortie> --tetes <tete.pt> [<tete.pt> ...] --objets a,b
 
 Pourquoi. E179 : dans une fenêtre de vraies photos sous 30 lampes, ce qui reste quand on retire à chaque pixel tout ce qu'un mat peut faire sépare daim et lacet, tige et talon, les sept matières de `Shoe`. Mais une distance écrite à la main
 n'en fait pas un bon avis : chaque couple demande d'autres traits. La trame a eu la même histoire : sa moyenne n'apportait rien (E135), une métrique apprise sur 315 tissus a tout changé.
@@ -462,11 +463,30 @@ def decrire_fenetres(tetes, I, ok, pur, l, v, J, bloc=256):
     for a in range(0, len(I), bloc):
         t = lambda x, d=torch.float32: torch.as_tensor(np.asarray(x[a:a + bloc]), dtype=d, device=dev)
         r = redresser(t(I), t(ok, torch.bool), t(pur, torch.bool), t(l), t(v), t(J))
-        X = cartes(*r)
+        X = cartes(*r).nan_to_num(0)  # une fenêtre vide n'a ni clarté ni pentes : son poids est nul juste après
         su = (r[1].sum(1) >= 10) & (r[2].sum((1, 2)) >= 60)
         zw = [h(X) for h in tetes]
         Z.append(torch.stack([z for z, _ in zw], 1).cpu()), W.append((torch.stack([w for _, w in zw], 1) * su[:, None]).cpu())
     return torch.cat(Z).numpy(), torch.cat(W).numpy()
+
+
+def decrire(a):
+    """La cote entre les pièces d'un objet (`cote` [K, K], moyenne des têtes) et sa sûreté (`sure`), sans vérité."""
+    from labo.fenetres import Pieces
+
+    T = [charger(x, a.dev) for x in a.tetes]
+    a.sortie.mkdir(parents=True, exist_ok=True)
+    for o in a.objets:
+        p = Pieces(a.fenetres / f"{o}.npz")
+        z, w = zip(*(decrire_fenetres(T, *b) for b in p.blocs()))
+        z, w, m = torch.from_numpy(np.concatenate(z)), torch.from_numpy(np.concatenate(w)), torch.from_numpy(p.m.astype(np.int64))
+        C, S = 0, 0
+        for k, t in enumerate(T):
+            Z, c = reunir(z[:, k], w[:, k], m, p.combien)
+            C = C + (float(t.biais) - torch.cdist(Z, Z).square()) / len(T)
+            S = S + c[:, None] * c[None] / len(T)
+        np.savez(a.sortie / f"{o}.npz", cote=C.numpy().astype(np.float32), sure=S.numpy().astype(np.float32), pieces=p.pieces, z=z.numpy().astype(np.float16), w=w.numpy().astype(np.float32), m=p.m)
+        print(f"{o:18s} {float((w.mean(1) > 0.1).float().mean()):.0%} de fenêtres lues, sûreté médiane d'une pièce {float(S.diagonal().median()):.2f}", flush=True)
 
 
 def principal(argv=None):
@@ -491,6 +511,13 @@ def principal(argv=None):
     b.add_argument("--tous_les", type=int, default=250)
     b.add_argument("--dev", default="cuda")
     b.set_defaults(faire=apprendre)
+    b = s.add_parser("decrire")
+    b.add_argument("fenetres", type=Path)
+    b.add_argument("sortie", type=Path)
+    b.add_argument("--tetes", type=Path, nargs="+", required=True)
+    b.add_argument("--objets", type=lambda x: x.split(","), required=True)
+    b.add_argument("--dev", default="cuda")
+    b.set_defaults(faire=decrire)
     a = p.parse_args(argv)
     a.faire(a)
 

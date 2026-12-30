@@ -28,13 +28,16 @@ VOISINS_CRF, SIGMA_LIEU, SIGMA_PHOTO, POIDS_CRF, TOURS_CRF = 4, 2.0, 0.06, 4.0, 
 LOCAL_MM, RAPPEL = 4.0, 0.02  # `--locale` : écart-type du voisinage où un groupe se décrit, et poids de la moyenne du groupe entier, qui parle seule là où le voisinage est vide
 
 
+PELUCHES = ("obj_13_mushroom", "obj_05_hedgehog", "obj_04_dolphin")  # E184 : annotées et validées (labels-v8). Développement seulement, un garde-fou sur un autre dispositif, jamais dans la moyenne des autres objets
+
+
 def verite_pixels(cas):
     """Matière de chaque pixel de la photo (0 dehors, 255 incertain), sans variante."""
     from donnees import annotation, notation, zones
 
     objet, tier, pose = cas.rsplit("_", 3)[0], cas.rsplit("_", 3)[1], int(cas.rsplit("_", 2)[1][1:])
-    if objet in DEV2 or objet in MESURES:
-        B = Path.home() / "donnees" / ("dev2-affinite" if objet in DEV2 else "bonn2012")
+    if objet in DEV2 or objet in MESURES or objet in PELUCHES:
+        B = Path.home() / "donnees" / ("dev2-affinite" if objet in DEV2 else "openillumination" if objet in PELUCHES else "bonn2012")
         return np.asarray(Image.open(B / objet / "verite" / "d8" / f"pose_{pose:02d}" / "materiau.png")).astype(np.int64)
     jeu = json.loads((Path(__file__).parent / "poses.json").read_text(encoding="utf-8"))["objets"][objet]["jeu"]
     legende, materiau, zone = notation.verite(jeu, objet, tier, pose)

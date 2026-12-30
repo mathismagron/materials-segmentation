@@ -223,6 +223,8 @@ class Pieces:
     def blocs(self, taille=400):
         """(I [n, L, C, C], ok, pur, l, v, J), prêts à mesurer."""
         Z = {k: self.z[k] for k in ("I", "ok", "pur", "l", "v", "J")}
+        plat = np.abs(np.linalg.det(Z["J"])) < 1e-4  # au bord de l'objet, faute de voisins, le plan tangent ne se mesure pas : la fenêtre ne compte plus
+        Z["J"][plat], Z["pur"][plat] = np.eye(2), False
         for a in range(0, len(self), taille):
             s = slice(a, a + taille)
             I = Z["I"][s].astype(np.float32)
