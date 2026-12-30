@@ -639,7 +639,7 @@ def montage(rng, tissus, proche, n_lampes, genres=(BLANCS, ORIGINE), etoffe=None
             cache[t, nom] = lire_image(Z[t][nom], pas)
         return cache[t, nom]
 
-    carte = np.zeros((cote, cote), np.uint8)
+    carte, lequel = np.zeros((cote, cote), np.uint8), np.zeros((cote, cote), np.uint8)
     for p in range(n_pieces):
         t = int(matiere[p])
         z, masque = Z[t], pieces == p + 1
@@ -658,10 +658,10 @@ def montage(rng, tissus, proche, n_lampes, genres=(BLANCS, ORIGINE), etoffe=None
             v = recolorer(plaquer(texture(t, f"i{i + 1}"), x, y, phi, decalage), expo, moyenne, teintes[t])
             v *= np.float32(np.clip(l[2] / lampes[i, 2], 0.6, 1.6))  # même inclinaison pour tous les tissus sous la lampe j
             im[j + 1][boite][dedans] = (v * ombrage(n, l)[..., None])[dedans]
-        carte[boite][dedans] = dit[t] + 1
+        carte[boite][dedans], lequel[boite][dedans] = dit[t] + 1, t + 1
     ys, xs = np.nonzero(carte)
     s = (slice(ys.min(), ys.max() + 1), slice(xs.min(), xs.max() + 1))
-    paquet = {"m": carte[s], "pas": np.float32(pas), "lampes": L.astype(np.float32), "tissus": np.array([int(Path(tissus[i]).stem) for i in choisis]), "etoffes": dit}
+    paquet = {"m": carte[s], "pas": np.float32(pas), "lampes": L.astype(np.float32), "tissus": np.array([int(Path(tissus[i]).stem) for i in choisis]), "etoffes": dit, "coloris": lequel[s]}
     for j, x in enumerate(im):
         t = io.BytesIO()
         o = octets(x[s])
