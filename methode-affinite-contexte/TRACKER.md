@@ -4395,6 +4395,19 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   2. Hérisson (fourrure, peluche rase, fil brodé) : fourrure et peluche réunies par toutes les versions, ARI sous 0,3. Seul l'assemblage avec P5 pourrait les séparer en partie.
   3. Baleine (velours côtelé en deux couleurs, tricot au fond des sillons, feutrine, fil) : la couleur l'emporte sur la matière, ARI de 0,2 à 0,5. Des sillons de 1 à 2 mm sont sous la finesse de nos têtes.
   4. Entre versions, je n'attends pas d'écart net, sauf t13 en dessous sur le champignon.
+- **Lecture, 2026-12-30 à 06:42 UTC.** Notes sur les pixels jugés de toutes les vues, à part du reste.
+
+  | | t13 | E140 | trame, corrigée | N146b et P5 |
+  |---|---|---|---|---|
+  | champignon, ARI | 0,772 | 0,917 | **0,924** | 0,759 |
+  | champignon, matières entières et couples séparés, sur 3 | 2 et 2 | 3 et 3 | 3 et 3 | 3 et 2 |
+  | champignon, F à 0,5 mm | 0,653 | 0,729 | **0,755** | 0,678 |
+  | hérisson, ARI | 0,009 | 0,017 | 0,018 | 0,017 |
+  | baleine, ARI | 0,176 | 0,061 | pas encore | pas encore |
+
+- **Écart à la consigne, de mon fait.** Les quatre versions devaient se noter en une seule fois. Deux cartes de la baleine ont manqué de mémoire de carte, et j'ai lancé la note sans voir que l'enchaînement avait échoué sur elles. Les versions sont figées, donc rien n'a pu s'y adapter. Les deux notes manquantes se lisent dès que P6 libère la carte.
+- **Mes attentes, face aux notes.** Champignon : juste pour E140 et la trame. Hérisson : juste, fourrure et peluche rase restent réunies, et P5 ne les sépare pas, contre mon espoir. Baleine : t13 et E140 sous ce que j'attendais. « Pas d'écart net entre versions » : **faux**.
+- **Le garde-fou a servi.** L'assemblage avec N146b et P5, le meilleur sur nos dix-neuf objets, réunit les touffes et le pied du champignon : 0,759 contre 0,924 pour la chaîne actuelle. Il ne passerait pas la règle. La version avec N155 devra être lue ici avant toute adoption.
 
 ## Pièges relevés
 
