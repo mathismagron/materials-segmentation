@@ -17,8 +17,12 @@ Réglages de `legende.json` :
 - `noms` : pour chaque annotateur, sa pièce vers la nôtre. Une pièce absente ne compte pas
 - `couleurs` : pièces qu'un dessin suit mal et que la couleur sépare. `{"dans": ["chapeau"], "trait": "rouge_vert", "seuil": 0.4,
   "haut": "tissu_rouge", "bas": "pastilles", "ilot": 2.0}`
-- `retouches` : corrections à la main, dans l'ordre, `{"pose": 3, "contour": [...], "vers": "...", "depuis": ["..."], "raison": "..."}`. Avec
-  `"apres": true`, elles passent après le recalage des limites, qui n'y touche plus
+- `portee`, `lissage` : déplacement le plus grand d'une limite et rayon de son lissage, en mm. `scan` : vrai si le maillage est un vrai scan, dont le
+  relief fin aide à placer les limites
+- `lisses` : couples de pièces dont la limite se lisse largement, `[["pied", "dessous", 3.0]]` (rayon en mm) : même matière, ou creux que le
+  maillage bouche, donc rien sur quoi se caler
+- `retouches` : corrections à la main, dans l'ordre, `{"pose": 3, "contour": [...], "vers": "...", "depuis": ["..."], "raison": "..."}`, ou
+  `"ligne"` et `"largeur"` au lieu de `contour`. Avec `"apres": true`, elles passent après le recalage des limites, qui n'y touche plus
 """
 
 import argparse
@@ -31,6 +35,7 @@ from . import cellules, commun, contours, dessiner, frontieres, photometrie, pro
 
 NOM, TIER = "claude", "d8"
 TRAITS = ("clarte", "rouge_vert", "bleu_vert")
+MIETTE = 12.0  # mm2, plus petite tache jamais vue qui compte
 VU = 0.3  # poids des photos à partir duquel la couleur d'une cellule compte
 
 
@@ -77,7 +82,8 @@ def appliquer(surface, piece, retouches, numero):
     piece, touchees = piece.copy(), np.zeros(len(piece), bool)
     for r in retouches:
         k = r["pose"]
-        masque = contours.carte(surface.obj.masque(k)[surface.zone(k)], [{"zone": "x", "points": r["contour"]}], ["x"])
+        forme = {"zone": "x", "points": r["contour"]} if "contour" in r else {"zone": "x", "ligne": r["ligne"], "largeur": r["largeur"]}
+        masque = contours.carte(surface.obj.masque(k)[surface.zone(k)], [forme], ["x"])
         ids, v, u = surface.visibles(k)
         ids = ids[masque[v, u] > 0]
         if r.get("depuis"):
@@ -85,6 +91,21 @@ def appliquer(surface, piece, retouches, numero):
         piece[ids] = numero[r["vers"]]
         touchees[ids] = True
     return piece, touchees
+
+
+def lisser_limite(surface, piece, a, b, rayon, voisines=60):
+    """Limite entre les pièces `a` et `b` seulement : chaque cellule prend celle des deux qui domine dans `rayon`."""
+    from scipy.spatial import cKDTree
+
+    piece, ici = piece.copy(), np.flatnonzero(np.isin(piece, (a, b)))
+    # Un tirage régulier suffit : un disque de 3 mm contient des centaines de cellules.
+    sources = ici[:: max(int(np.pi * rayon**2 / surface.taille**2 / voisines), 1)]
+    d, i = cKDTree(surface.position[sources]).query(surface.position[ici], k=voisines, distance_upper_bound=rayon, workers=-1)
+    ok = np.isfinite(d)
+    i[~ok] = 0
+    part = ((piece[sources][i] == a) & ok).sum(1) / np.maximum(ok.sum(1), 1)
+    piece[ici] = np.where(ok.any(1), np.where(part > 0.5, a, b), piece[ici])
+    return piece
 
 
 def reunir(votes, final):
@@ -170,12 +191,27 @@ def generer(jeu, objet, ecrire=True):
     surface = cellules.ouvrir(jeu, objet, TIER)
     piece, numero, _, (rvb, poids), votes = decouper(surface, legende, dessins)
     cache = numero[legende["cache"]]  # la pièce de ce que les photos ne montrent pas
-    piece[(poids <= 0) | proposition.jamais_vues(surface, 0.8)] = cache
+    vues = np.zeros(len(surface), bool)
+    for k in range(surface.obj.n_poses):
+        vues[surface.visibles(k)[0]] = True
+        c = surface.carte(k)
+        vues[c[c >= 0]] = True
+    piece[((poids <= 0) | proposition.jamais_vues(surface, 0.8)) & ~vues] = cache
+    seuils = np.zeros(len(numero) + 1)
+    seuils[cache] = MIETTE  # un pli du maillage au milieu d'une pièce bien vue
+    piece = lisser_ilots(surface, piece, seuils)
     muettes = tuple(numero[n] for n in legende.get("muettes", [legende["cache"]]))
     grains, fine = frontieres.affiner(surface, piece, muettes=muettes, portee=legende.get("portee", 0.8), lissage=legende.get("lissage", 0.35),
-                                      garder=surface.dossier / "couleurs_fines.npz")
+                                      garder=surface.dossier / "couleurs_fines.npz", relief_fin=legende.get("scan", False),
+                                      posees=legende.get("scan", False))
     fine = frontieres.nettoyer(grains, fine, 1.0)
     piece = frontieres.vers_cellules(surface, piece, grains, fine)
+    for a, b, rayon in legende.get("lisses", []):
+        lisse = lisser_limite(surface, piece, numero[a], numero[b], rayon)
+        fine = np.where(lisse[grains.cellule] != piece[grains.cellule], lisse[grains.cellule], fine)
+        dedans = np.isin(fine, (numero[a], numero[b]))
+        fine[dedans] = np.where(np.isin(lisse[grains.cellule[dedans]], (numero[a], numero[b])), lisse[grains.cellule[dedans]], fine[dedans])
+        piece = lisse
     dernieres = [r for r in legende.get("retouches", []) if r.get("apres")]
     piece, touchees = appliquer(surface, piece, dernieres, numero)
     fine = np.where(touchees[grains.cellule], piece[grains.cellule], fine)

@@ -148,13 +148,15 @@ def coeurs_locaux(surface, liens, zone, profondeur=0.55, part=0.6, rayon=1.2):
     return (fond >= np.minimum(profondeur, part * axe)) & ~bord | ((fond >= part * axe) & (axe < 2 * surface.taille)), fond
 
 
-def affiner(surface, zone, muettes=(), portee=0.6, lissage=0.3, raideur=3.0, moyennage=0.7, tours=15, ancre=None, garder=None):
+def affiner(surface, zone, muettes=(), portee=0.6, lissage=0.3, raideur=3.0, moyennage=0.7, tours=15, ancre=None, garder=None,
+            relief_fin=True, posees=True):
     """Grains de la bande autour des limites de `zone` (une valeur par cellule) et zone de chacun, limites recalées et lissées.
 
     `muettes` : zones sans couleur propre (surfaces mal vues), dont les limites sont seulement lissées. `portee` : déplacement le plus grand.
     `lissage` : rayon du lissage. `raideur` : poids du lissage face à la couleur.
     `moyennage` : part de la preuve qui vient des voisins. `ancre` : pour chaque cellule, ce qu'il en coûte à un de ses grains de changer de
-    zone, là où quelqu'un a vérifié sur la photo.
+    zone, là où quelqu'un a vérifié sur la photo. `relief_fin` et `posees` : à couper quand le maillage n'est pas un scan. Reconstruit à partir de
+    photos, il n'a ni la trame des tissus ni les vraies marches entre deux pièces.
     """
     zone = np.asarray(zone)
     liens = contours.voisines(surface)
@@ -164,7 +166,7 @@ def affiner(surface, zone, muettes=(), portee=0.6, lissage=0.3, raideur=3.0, moy
     couleur, poids = _couleurs_gardees(surface, grains, garder)
     n = len(grains)
     grains.couleur_cellules, grains.poids_cellules = couleur[n:], poids[n:]
-    traits = np.column_stack([couleur, _relief(surface, grains)])
+    traits = np.column_stack([couleur, _relief(surface, grains) if relief_fin else np.zeros(len(couleur), np.float32)])
     traits_cellule, poids_cellule, traits, poids = traits[n:], poids[n:], traits[:n], poids[:n]
     # Candidates : pour chaque grain, les zones présentes à moins de `portee`. Une ligne par couple (grain, zone).
     noms = np.unique(zone)
@@ -209,7 +211,8 @@ def affiner(surface, zone, muettes=(), portee=0.6, lissage=0.3, raideur=3.0, moy
         somme, present = np.zeros(len(points), np.float32), np.zeros(len(points), np.float32)
         somme[qui[ligne]], present[qui[ligne]] = cout[ligne], 1
         cout[ligne] = (1 - moyennage) * cout[ligne] + moyennage * (voisinage @ somme)[qui[ligne]] / np.maximum((voisinage @ present)[qui[ligne]], 1e-6)
-    cout += _posee(hauteur, qui, debuts)
+    if posees:
+        cout += _posee(hauteur, qui, debuts)
     cout += 0.6 * loin / portee  # sans preuve, la limite ne bouge pas
     if ancre is not None:
         cout += np.where(zone[grains.cellule[qui]] == noms[laquelle], 0, np.asarray(ancre, np.float32)[grains.cellule[qui]])

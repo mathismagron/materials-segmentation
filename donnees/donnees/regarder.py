@@ -10,12 +10,13 @@ Les coordonnées sont celles de la photo recadrée sur l'objet (`cellules.cadre`
 """
 
 import argparse
+import json
 from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw
 
-from . import cellules, contours, dessiner, geometrie, photos, vignettes
+from . import annotation, cellules, contours, dessiner, geometrie, photos, vignettes
 
 PAS = (5, 10, 20, 25, 50, 100, 200)
 
@@ -179,6 +180,7 @@ def main():
     p.add_argument("--colonnes", type=int)
     p.add_argument("--dessin", type=Path)
     p.add_argument("--zones", type=Path, help="tableau npy, une étiquette par cellule de la surface")
+    p.add_argument("--proposition", help="annotation à zones déjà écrite (`claude`), au lieu de --zones")
     p.add_argument("--brut", action="store_true", help="sans éclaircir")
     p.add_argument("--origine", type=int, metavar="N", help="N lampes sur la photo d'origine, 0 pour celles de --lampes")
     p.add_argument("--lampes", nargs="+", type=int)
@@ -190,6 +192,10 @@ def main():
         return
     dessin = dessiner.lire(a.dessin) if a.dessin else None
     valeurs = np.load(a.zones) if a.zones else None
+    if a.proposition:
+        base = annotation.dossier(a.jeu, a.objet, a.proposition)
+        valeurs = surface.depuis_faces(np.load(base / "zone_faces.npy"))
+        print({z["id"]: z["nom"] for z in json.loads((base / "materiaux.json").read_text(encoding="utf-8"))["zones"]})
 
     def etiquettes(k):
         if dessin is not None:

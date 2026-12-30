@@ -1,0 +1,1039 @@
+{
+ "date": "2026-12-30",
+ "cache": "cache",
+ "pieces": {
+  "chapeau": 0.6,
+  "rouge": 0.6,
+  "pastilles": 0.6,
+  "dessous": 0.8,
+  "pied": 1.0,
+  "coin_rose": 0.3,
+  "pointe": 0.3,
+  "fils": 0.2,
+  "support": 0.6,
+  "cache": 0.5
+ },
+ "noms": {
+  "A": {
+   "chapeau": "chapeau",
+   "pastilles": "pastilles",
+   "dessous": "dessous",
+   "pied": "pied",
+   "coin_rose": "coin_rose",
+   "pointe_couture": "pointe",
+   "fils": "fils",
+   "support": "support"
+  },
+  "B": {
+   "chapeau": "chapeau",
+   "pastilles": "pastilles",
+   "dessous": "dessous",
+   "pied": "pied",
+   "couture_rose": "coin_rose",
+   "fils": "fils",
+   "support": "support",
+   "ombre_support": "support"
+  }
+ },
+ "couleurs": [
+  {
+   "dans": [
+    "chapeau",
+    "pastilles"
+   ],
+   "trait": "rouge_vert",
+   "seuil": 0.3,
+   "haut": "rouge",
+   "bas": "pastilles"
+  }
+ ],
+ "ilots": {
+  "pastilles": 1.5,
+  "rouge": 3,
+  "coin_rose": 0,
+  "pointe": 0,
+  "fils": 0
+ },
+ "materiaux": [
+  {
+   "nom": "tissu_rouge_ras",
+   "couleur": [235, 90, 60],
+   "description": "tissu rouge du chapeau, à poil court et couché"
+  },
+  {
+   "nom": "poil_blanc_long",
+   "couleur": [250, 215, 70],
+   "description": "touffes blanches des pastilles, hautes de 1 à 2 mm au-dessus du rouge"
+  },
+  {
+   "nom": "tissu_blanc_ras",
+   "couleur": [90, 190, 235],
+   "description": "tissu blanc fin et sans poil du pied et du dessous du chapeau, à fines côtes"
+  }
+ ],
+ "zones": [
+  {
+   "nom": "chapeau_rouge",
+   "titre": "rouge du chapeau",
+   "pieces": [
+    "rouge",
+    "chapeau"
+   ],
+   "matiere": "tissu_rouge_ras",
+   "raison": "Un tissu à poil court et couché, le même partout. Il paraît plus sombre par endroits : c'est de l'ombre et le sens du poil."
+  },
+  {
+   "nom": "pastilles",
+   "titre": "pastilles blanches",
+   "pieces": [
+    "pastilles"
+   ],
+   "matiere": "poil_blanc_long",
+   "ordre": 1,
+   "question": "Les pastilles blanches du chapeau sont-elles une autre matière que le tissu rouge ?",
+   "raison": "Contre : les coutures du chapeau les coupent net, donc elles étaient déjà dans le tissu avant l'assemblage. Pour : ce sont de vraies touffes, bien plus longues que le poil rouge, qui dépassent et font de l'ombre. Ta règle dit que fourrure longue et tissu ras font deux matières. Les deux annotateurs répondent oui.",
+   "indices": "hauteur au-dessus du rouge : 1,1 à 2,3 mm sur le maillage, pourtant lissé (19 pastilles mesurées par les deux annotateurs)",
+   "reponses": [
+    {
+     "texte": "Oui, une matière à part",
+     "matiere": "poil_blanc_long"
+    },
+    {
+     "texte": "Non, le même tissu que le rouge",
+     "matiere": "tissu_rouge_ras"
+    }
+   ],
+   "vues": [
+    {
+     "pose": 3,
+     "note": "les touffes et leur ombre, sous une lampe de côté",
+     "led": 7,
+     "cadre": [440, 220, 700, 460]
+    },
+    {
+     "pose": 3,
+     "note": "une couture coupe les pastilles en deux",
+     "vue": "mediane",
+     "cadre": [220, 110, 640, 430]
+    },
+    {
+     "pose": 19,
+     "note": "les poils dépassent sur le bord",
+     "vue": "maximum",
+     "cadre": [560, 300, 768, 570]
+    }
+   ]
+  },
+  {
+   "nom": "dessous_du_chapeau",
+   "titre": "dessous blanc du chapeau",
+   "pieces": [
+    "dessous"
+   ],
+   "matiere": "tissu_blanc_ras",
+   "ordre": 2,
+   "question": "Le dessous blanc du chapeau est-il le même tissu que le pied ?",
+   "raison": "La même teinte, la même surface sans poil, et les mêmes fines côtes, espacées d'un peu plus d'un millimètre. Elles sont un peu plus nettes sur le pied. Les deux annotateurs répondent oui.",
+   "indices": "écart entre deux côtes : 1,2 à 1,4 mm sur le pied, 1,1 à 1,3 mm sur le dessous",
+   "reponses": [
+    {
+     "texte": "Oui, le même tissu",
+     "matiere": "tissu_blanc_ras"
+    },
+    {
+     "texte": "Non, un autre tissu",
+     "matiere": "tissu_du_dessous"
+    }
+   ],
+   "vues": [
+    {
+     "pose": 19,
+     "note": "les côtes du pied",
+     "led": 7,
+     "cadre": [240, 640, 480, 820]
+    },
+    {
+     "pose": 19,
+     "note": "celles du dessous",
+     "led": 28,
+     "cadre": [140, 400, 400, 560]
+    },
+    {
+     "pose": 14,
+     "note": "les deux ensemble",
+     "vue": "mediane"
+    }
+   ]
+  },
+  {
+   "nom": "pied",
+   "pieces": [
+    "pied"
+   ],
+   "matiere": "tissu_blanc_ras",
+   "raison": "Un tissu blanc fin, sans poil, à fines côtes. Le bord entre le pied et le dessous est approché : le maillage bouche le creux. Sans effet si c'est le même tissu."
+  },
+  {
+   "nom": "coins_de_couture",
+   "titre": "deux petits coins de couture",
+   "pieces": [
+    "coin_rose",
+    "pointe"
+   ],
+   "statut": "incertain",
+   "matiere": null,
+   "ordre": 3,
+   "question": "Que sont ces deux petits coins, là où une couture du chapeau rejoint le bord blanc ?",
+   "raison": "Un coin rosé de 3 mm sur 8, où poils rouges et blancs se mêlent, et une pointe floue de 2 mm sur 4. Trop petits pour voir un poil ou une trame.",
+   "reponses": [
+    {
+     "texte": "Du poil de pastille",
+     "matiere": "poil_blanc_long"
+    },
+    {
+     "texte": "Le tissu blanc du dessous",
+     "matiere": "tissu_blanc_ras"
+    },
+    {
+     "texte": "Le tissu rouge",
+     "matiere": "tissu_rouge_ras"
+    }
+   ],
+   "vues": [
+    {
+     "pose": 11,
+     "note": "le coin rosé",
+     "vue": "mediane",
+     "cadre": [50, 480, 220, 620]
+    },
+    {
+     "pose": 21,
+     "note": "la pointe floue",
+     "vue": "mediane",
+     "cadre": [360, 370, 500, 480]
+    }
+   ]
+  },
+  {
+   "nom": "fils",
+   "titre": "fils qui traînent sur le chapeau",
+   "pieces": [
+    "fils"
+   ],
+   "statut": "incertain",
+   "matiere": null,
+   "ordre": 4,
+   "raison": "Trois fils gris de 0,6 mm posés sur le rouge. Le maillage ne les contient pas : leur place change un peu d'une photo à l'autre. La bande où ils passent sort de la note. Rien à décider : laisser incertain.",
+   "reponses": [],
+   "vues": [
+    {
+     "pose": 4,
+     "note": "les trois fils",
+     "vue": "mediane",
+     "cadre": [280, 230, 570, 470]
+    }
+   ]
+  },
+  {
+   "nom": "support",
+   "titre": "papier et ombre sous le pied",
+   "pieces": [
+    "support"
+   ],
+   "statut": "incertain",
+   "matiere": null,
+   "ordre": 5,
+   "raison": "Ce n'est pas l'objet : le support en papier et son ombre noire. Rien à décider : laisser incertain.",
+   "reponses": [],
+   "vues": [
+    {
+     "pose": 19,
+     "note": "sous le pied",
+     "vue": "mediane",
+     "cadre": [300, 820, 520, 912]
+    }
+   ]
+  },
+  {
+   "nom": "jamais_vu",
+   "titre": "dessous du pied, jamais vu",
+   "pieces": [
+    "cache"
+   ],
+   "statut": "incertain",
+   "matiere": null,
+   "ordre": 6,
+   "raison": "Aucune photo ne montre ces endroits. Le maillage y est inventé. Rien à décider : laisser incertain.",
+   "reponses": [],
+   "vues": []
+  }
+ ],
+ "lisses": [
+  [
+   "pied",
+   "dessous",
+   3.0
+  ]
+ ],
+ "retouches": [
+  {
+   "pose": 8,
+   "ligne": [
+    [120, 492],
+    [133, 484],
+    [145, 479],
+    [151, 484],
+    [151, 500],
+    [154, 515],
+    [160, 530],
+    [162, 534]
+   ],
+   "largeur": 7,
+   "vers": "fils",
+   "depuis": [
+    "rouge",
+    "pastilles",
+    "dessous"
+   ],
+   "apres": true
+  },
+  {
+   "pose": 8,
+   "ligne": [
+    [41, 405],
+    [38, 425],
+    [35, 445],
+    [31, 465]
+   ],
+   "largeur": 7,
+   "vers": "fils",
+   "depuis": [
+    "rouge",
+    "pastilles",
+    "dessous"
+   ],
+   "apres": true
+  },
+  {
+   "pose": 8,
+   "ligne": [
+    [88, 408],
+    [100, 396],
+    [110, 388],
+    [118, 373],
+    [130, 370],
+    [145, 366],
+    [158, 363],
+    [165, 357]
+   ],
+   "largeur": 7,
+   "vers": "fils",
+   "depuis": [
+    "rouge",
+    "pastilles",
+    "dessous"
+   ],
+   "apres": true
+  },
+  {
+   "pose": 6,
+   "ligne": [
+    [127, 307],
+    [118, 330],
+    [108, 355],
+    [103, 375]
+   ],
+   "largeur": 7,
+   "vers": "fils",
+   "depuis": [
+    "rouge",
+    "pastilles",
+    "dessous"
+   ],
+   "apres": true
+  },
+  {
+   "pose": 6,
+   "ligne": [
+    [206, 319],
+    [220, 314],
+    [235, 308],
+    [243, 299],
+    [255, 292],
+    [270, 292],
+    [290, 294],
+    [303, 293],
+    [315, 291]
+   ],
+   "largeur": 7,
+   "vers": "fils",
+   "depuis": [
+    "rouge",
+    "pastilles",
+    "dessous"
+   ],
+   "apres": true
+  },
+  {
+   "pose": 6,
+   "ligne": [
+    [233, 411],
+    [250, 408],
+    [268, 405],
+    [280, 406],
+    [285, 415],
+    [281, 428],
+    [279, 440],
+    [281, 460]
+   ],
+   "largeur": 7,
+   "vers": "fils",
+   "depuis": [
+    "rouge",
+    "pastilles",
+    "dessous"
+   ],
+   "apres": true
+  },
+  {
+   "pose": 4,
+   "ligne": [
+    [450, 391],
+    [470, 392],
+    [490, 394],
+    [502, 399],
+    [509, 407],
+    [509, 414],
+    [504, 421],
+    [500, 430],
+    [497, 440],
+    [492, 453]
+   ],
+   "largeur": 7,
+   "vers": "fils",
+   "depuis": [
+    "rouge",
+    "pastilles",
+    "dessous"
+   ],
+   "apres": true
+  },
+  {
+   "pose": 4,
+   "ligne": [
+    [312, 280],
+    [304, 292],
+    [301, 305],
+    [303, 313]
+   ],
+   "largeur": 7,
+   "vers": "fils",
+   "depuis": [
+    "rouge",
+    "pastilles",
+    "dessous"
+   ],
+   "apres": true
+  },
+  {
+   "pose": 4,
+   "ligne": [
+    [430, 287],
+    [445, 286],
+    [462, 283],
+    [475, 279],
+    [486, 277],
+    [497, 281],
+    [510, 286],
+    [525, 291],
+    [535, 294],
+    [547, 294]
+   ],
+   "largeur": 7,
+   "vers": "fils",
+   "depuis": [
+    "rouge",
+    "pastilles",
+    "dessous"
+   ],
+   "apres": true
+  },
+  {
+   "pose": 1,
+   "ligne": [
+    [645, 533],
+    [660, 535],
+    [675, 538],
+    [688, 541],
+    [695, 550],
+    [695, 562],
+    [689, 575],
+    [683, 585],
+    [676, 596]
+   ],
+   "largeur": 7,
+   "vers": "fils",
+   "depuis": [
+    "rouge",
+    "pastilles",
+    "dessous"
+   ],
+   "apres": true
+  },
+  {
+   "pose": 1,
+   "ligne": [
+    [549, 382],
+    [540, 400],
+    [532, 418],
+    [527, 437],
+    [528, 450],
+    [532, 456]
+   ],
+   "largeur": 7,
+   "vers": "fils",
+   "depuis": [
+    "rouge",
+    "pastilles",
+    "dessous"
+   ],
+   "apres": true
+  },
+  {
+   "pose": 1,
+   "ligne": [
+    [636, 430],
+    [645, 428],
+    [657, 420],
+    [665, 417],
+    [675, 415],
+    [684, 420],
+    [697, 425],
+    [705, 429],
+    [717, 430]
+   ],
+   "largeur": 7,
+   "vers": "fils",
+   "depuis": [
+    "rouge",
+    "pastilles",
+    "dessous"
+   ],
+   "apres": true
+  },
+  {
+   "pose": 0,
+   "ligne": [
+    [578, 614],
+    [570, 626],
+    [560, 640],
+    [554, 652],
+    [551, 665],
+    [549, 680],
+    [551, 690]
+   ],
+   "largeur": 7,
+   "vers": "fils",
+   "depuis": [
+    "rouge",
+    "pastilles",
+    "dessous"
+   ],
+   "apres": true
+  },
+  {
+   "pose": 0,
+   "ligne": [
+    [664, 634],
+    [672, 624],
+    [684, 613],
+    [700, 603],
+    [720, 596],
+    [743, 594]
+   ],
+   "largeur": 7,
+   "vers": "fils",
+   "depuis": [
+    "rouge",
+    "pastilles",
+    "dessous"
+   ],
+   "apres": true
+  },
+  {
+   "pose": 0,
+   "ligne": [
+    [660, 713],
+    [672, 711],
+    [690, 712],
+    [700, 711]
+   ],
+   "largeur": 7,
+   "vers": "fils",
+   "depuis": [
+    "rouge",
+    "pastilles",
+    "dessous"
+   ],
+   "apres": true
+  },
+  {
+   "pose": 0,
+   "ligne": [
+    [706, 716],
+    [705, 724],
+    [695, 737],
+    [680, 750]
+   ],
+   "largeur": 7,
+   "vers": "fils",
+   "depuis": [
+    "rouge",
+    "pastilles",
+    "dessous"
+   ],
+   "apres": true
+  },
+  {
+   "pose": 5,
+   "ligne": [
+    [133, 600],
+    [122, 620],
+    [116, 640],
+    [115, 658]
+   ],
+   "largeur": 7,
+   "vers": "fils",
+   "depuis": [
+    "rouge",
+    "pastilles",
+    "dessous"
+   ],
+   "apres": true
+  },
+  {
+   "pose": 5,
+   "ligne": [
+    [222, 659],
+    [235, 657],
+    [250, 652],
+    [268, 649],
+    [285, 650],
+    [305, 655],
+    [325, 662],
+    [338, 667]
+   ],
+   "largeur": 7,
+   "vers": "fils",
+   "depuis": [
+    "rouge",
+    "pastilles",
+    "dessous"
+   ],
+   "apres": true
+  },
+  {
+   "pose": 5,
+   "ligne": [
+    [312, 778],
+    [307, 790],
+    [309, 801]
+   ],
+   "largeur": 7,
+   "vers": "fils",
+   "depuis": [
+    "rouge",
+    "pastilles",
+    "dessous"
+   ],
+   "apres": true
+  },
+  {
+   "pose": 9,
+   "ligne": [
+    [148, 726],
+    [148, 740],
+    [149, 750],
+    [152, 760]
+   ],
+   "largeur": 7,
+   "vers": "fils",
+   "depuis": [
+    "rouge",
+    "pastilles",
+    "dessous"
+   ],
+   "apres": true
+  },
+  {
+   "pose": 9,
+   "ligne": [
+    [150, 726],
+    [155, 736],
+    [165, 740],
+    [172, 736]
+   ],
+   "largeur": 7,
+   "vers": "fils",
+   "depuis": [
+    "rouge",
+    "pastilles",
+    "dessous"
+   ],
+   "apres": true
+  },
+  {
+   "pose": 9,
+   "ligne": [
+    [78, 680],
+    [82, 690],
+    [86, 698]
+   ],
+   "largeur": 7,
+   "vers": "fils",
+   "depuis": [
+    "rouge",
+    "pastilles",
+    "dessous"
+   ],
+   "apres": true
+  },
+  {
+   "pose": 9,
+   "ligne": [
+    [38, 546],
+    [55, 548],
+    [68, 558],
+    [80, 572],
+    [86, 583]
+   ],
+   "largeur": 7,
+   "vers": "fils",
+   "depuis": [
+    "rouge",
+    "pastilles",
+    "dessous"
+   ],
+   "apres": true
+  }
+ ],
+ "nom": "claude",
+ "variantes": [
+  {
+   "nom": "chapeau_d_un_seul_tissu",
+   "fixee_le": "2026-12-30",
+   "matieres": {
+    "poil_blanc_long": "tissu_rouge_ras"
+   },
+   "description": "Le rouge et les pastilles ne font qu'un : les coutures coupent les pastilles, c'est donc une même nappe de tissu à deux longueurs de poil."
+  }
+ ],
+ "paires": [
+  {
+   "a": [
+    "pastilles",
+    14,
+    605,
+    425
+   ],
+   "b": [
+    "dessous_du_chapeau",
+    14,
+    620,
+    505
+   ],
+   "reponse": "differente",
+   "confiance": "sure",
+   "raison": "Deux blancs voisins : poil épais et tissu ras."
+  },
+  {
+   "a": [
+    "pastilles",
+    19,
+    110,
+    355
+   ],
+   "b": [
+    "pied",
+    19,
+    380,
+    700
+   ],
+   "reponse": "differente",
+   "confiance": "sure",
+   "raison": "Deux blancs : poil sans trame et tissu à fines côtes."
+  },
+  {
+   "a": [
+    "pastilles",
+    19,
+    533,
+    328
+   ],
+   "b": [
+    "dessous_du_chapeau",
+    19,
+    560,
+    360
+   ],
+   "reponse": "differente",
+   "confiance": "sure",
+   "raison": "Une pastille coupée par la couture, collée au dessous blanc."
+  },
+  {
+   "a": [
+    "pastilles",
+    0,
+    580,
+    710
+   ],
+   "b": [
+    "pied",
+    0,
+    400,
+    860
+   ],
+   "reponse": "differente",
+   "confiance": "sure",
+   "raison": "Deux blancs : poil et tissu ras."
+  },
+  {
+   "a": [
+    "pastilles",
+    14,
+    428,
+    488
+   ],
+   "b": [
+    "pastilles",
+    14,
+    330,
+    420
+   ],
+   "reponse": "meme",
+   "confiance": "sure",
+   "raison": "Le petit triangle contre la couture est un reste de pastille."
+  },
+  {
+   "a": [
+    "pastilles",
+    11,
+    380,
+    430
+   ],
+   "b": [
+    "pastilles",
+    11,
+    750,
+    505
+   ],
+   "reponse": "meme",
+   "confiance": "sure",
+   "raison": "Une pastille isolée et une pastille du bord."
+  },
+  {
+   "a": [
+    "pastilles",
+    4,
+    335,
+    350
+   ],
+   "b": [
+    "pastilles",
+    4,
+    690,
+    500
+   ],
+   "reponse": "meme",
+   "confiance": "sure",
+   "raison": "Deux pastilles éloignées."
+  },
+  {
+   "a": [
+    "pied",
+    14,
+    540,
+    850
+   ],
+   "b": [
+    "dessous_du_chapeau",
+    14,
+    640,
+    520
+   ],
+   "reponse": "meme",
+   "confiance": "moyenne",
+   "raison": "Mêmes fines côtes, orientées autrement."
+  },
+  {
+   "a": [
+    "pied",
+    17,
+    420,
+    740
+   ],
+   "b": [
+    "dessous_du_chapeau",
+    17,
+    460,
+    430
+   ],
+   "reponse": "meme",
+   "confiance": "moyenne",
+   "raison": "Même teinte et même surface sans poil."
+  },
+  {
+   "a": [
+    "dessous_du_chapeau",
+    21,
+    350,
+    490
+   ],
+   "b": [
+    "dessous_du_chapeau",
+    21,
+    530,
+    490
+   ],
+   "reponse": "meme",
+   "confiance": "sure",
+   "raison": "Deux pans de part et d'autre du pli cousu."
+  },
+  {
+   "a": [
+    "dessous_du_chapeau",
+    19,
+    670,
+    503
+   ],
+   "b": [
+    "dessous_du_chapeau",
+    19,
+    640,
+    440
+   ],
+   "reponse": "meme",
+   "confiance": "moyenne",
+   "raison": "La trace rose n'est que de la lumière renvoyée par le rouge : elle disparaît sous d'autres lampes."
+  },
+  {
+   "a": [
+    "pied",
+    20,
+    422,
+    850
+   ],
+   "b": [
+    "pied",
+    20,
+    350,
+    850
+   ],
+   "reponse": "meme",
+   "confiance": "sure",
+   "raison": "La couture du pied est dans le même tissu."
+  },
+  {
+   "a": [
+    "chapeau_rouge",
+    19,
+    420,
+    300
+   ],
+   "b": [
+    "chapeau_rouge",
+    19,
+    330,
+    130
+   ],
+   "reponse": "meme",
+   "confiance": "sure",
+   "raison": "Rouge sombre et rouge clair : de l'ombre, pas une matière."
+  },
+  {
+   "a": [
+    "chapeau_rouge",
+    0,
+    400,
+    690
+   ],
+   "b": [
+    "chapeau_rouge",
+    14,
+    480,
+    430
+   ],
+   "reponse": "meme",
+   "confiance": "sure",
+   "raison": "Le même tissu des deux côtés du chapeau."
+  },
+  {
+   "a": [
+    "chapeau_rouge",
+    14,
+    520,
+    420
+   ],
+   "b": [
+    "pastilles",
+    14,
+    450,
+    335
+   ],
+   "reponse": "differente",
+   "confiance": "moyenne",
+   "raison": "Poil court et couché, touffe haute de 2 mm. Mais sans doute la même nappe de tissu."
+  },
+  {
+   "a": [
+    "chapeau_rouge",
+    19,
+    430,
+    310
+   ],
+   "b": [
+    "dessous_du_chapeau",
+    19,
+    430,
+    400
+   ],
+   "reponse": "differente",
+   "confiance": "sure",
+   "raison": "Le rouge a un poil court, le blanc n'en a pas."
+  },
+  {
+   "a": [
+    "coins_de_couture",
+    11,
+    110,
+    571
+   ],
+   "b": [
+    "dessous_du_chapeau",
+    11,
+    200,
+    560
+   ],
+   "reponse": "ne_sait_pas",
+   "confiance": "sure",
+   "raison": "Un coin rosé trop petit pour reconnaître le tissu."
+  },
+  {
+   "a": [
+    "coins_de_couture",
+    11,
+    110,
+    571
+   ],
+   "b": [
+    "pastilles",
+    11,
+    75,
+    505
+   ],
+   "reponse": "ne_sait_pas",
+   "confiance": "sure",
+   "raison": "Le bout de la pastille voisine, ou le bord du tissu blanc."
+  }
+ ]
+}
