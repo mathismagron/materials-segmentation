@@ -156,6 +156,15 @@ def preparer(tache):
     return objet, T
 
 
+def par_famille(objets, col, reseaux):
+    """Poids d'un essai quand chaque famille n'en a qu'un, partagé à parts égales (E173) : `reseaux` compte les avis physiques parmi `col`, le reste vient des têtes visuelles. Deux poids au lieu de cinq ou six : ils se trompent moins sur un objet neuf."""
+    parts = [np.arange(len(col)) < reseaux, np.arange(len(col)) >= reseaux]
+    parts = [p for p in parts if p.any()]
+    reduits = [(torch.stack([X[:, [c for c, dedans in zip(col, p) if dedans]].mean(1) for p in parts], 1), y, w) for X, y, w in objets]
+    r, c = apprendre(reduits, list(range(len(parts))))
+    return sum(torch.as_tensor(p / p.sum()) * r[k] for k, p in enumerate(parts)), c
+
+
 def principal():
     from labo.visuel import aire
 
@@ -167,6 +176,7 @@ def principal():
     p.add_argument("--n", type=int, default=3000)
     p.add_argument("--fils", type=int, default=4)
     p.add_argument("--angle", action="store_true", help="lit aussi `<tête>^`, plus long")
+    p.add_argument("--familles", action="store_true", help="un seul poids pour les réseaux et un seul pour les têtes, partagés à parts égales (E173)")
     a = p.parse_args()
     tetes = dict(x.split("=", 1) for x in a.tetes)
     objets = [*ANNOTES, *MESURES, *DEV2, "sneakers"]
@@ -184,8 +194,10 @@ def principal():
     deux = [o for o in objets if B[o][1].min() != B[o][1].max()]
     for essai in a.essais:
         col = [noms.index(x) for x in essai.split("+")]
-        r, c = apprendre([B[o] for o in appris], col)
-        sans = {o: apprendre([B[x] for x in appris if x != o], col) if o in appris else (r, c) for o in objets}  # l'aire et les cartes lisent les mêmes poids que la perte
+        poids_de = (lambda l: par_famille(l, col, sum(x in a.reseaux for x in essai.split("+")))) if a.familles else (lambda l: apprendre(l, col))
+        assert not a.familles or [x in a.reseaux for x in essai.split("+")] == sorted((x in a.reseaux for x in essai.split("+")), reverse=True), "les réseaux d'abord"
+        r, c = poids_de([B[o] for o in appris])
+        sans = {o: poids_de([B[x] for x in appris if x != o]) if o in appris else (r, c) for o in objets}  # l'aire et les cartes lisent les mêmes poids que la perte
         par = {o: perte(B[o], col, *sans[o]) for o in objets}
         airs = {o: aire(-(x := (B[o][0][:, col].double() @ sans[o][0]).numpy())[(y := B[o][1].numpy() > 0)], -x[~y]) for o in deux}
         R[essai] = {"poids": dict(zip(essai.split("+"), r.tolist())), "zero": c, "sans": {o: {"poids": dict(zip(essai.split("+"), sans[o][0].tolist())), "zero": sans[o][1]} for o in appris}, "perte_hors": float(np.mean([par[o] for o in appris])), "par_objet": par, "aire": airs}

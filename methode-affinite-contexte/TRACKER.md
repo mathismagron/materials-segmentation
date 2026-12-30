@@ -4264,6 +4264,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Conclusion** : l'ordre glouton n'est pas en cause, il protège même un peu. Ce sont les cotes qui préfèrent une mauvaise carte. Avec la cohorte, les pièces mates, les moyennes de pièces et le seuil par objet, c'est la cinquième preuve que le levier est dans les avis.
 - **Pesée** (`fusion.py`, mêmes tirages, objet noté laissé de côté). Un poids par famille, moyenne simple dans la famille des réseaux et dans celle des têtes, bat les poids appris avis par avis : 0,2080 au lieu de 0,2175 avec la liste d'aujourd'hui, **0,1969 au lieu de 0,2034** avec N146b et P5, aire 0,979. Traiter les oui et les non à part, garder le plus sévère des deux ou multiplier les avis n'apporte rien.
 - **Règle pour la suite** : deux poids seulement, un par famille.
+- **Cartes, critère écrit à 04:55 UTC avant lecture** (`labo.reel.moyenner --familles`, poids appris sans l'objet noté pour tous les bras) : la liste d'aujourd'hui aux poids par famille est gardée si, face à la même liste aux poids appris un par un, l'ARI moyen et le F-score à 0,5 mm ne perdent pas plus de 0,005 et si les matières entières ne baissent pas. À résultat égal, on garde le plus simple. Lue à côté, sans décider : N146b et P5 aux poids par famille.
 
 ### E174. La lumière qui passe l'horizon
 

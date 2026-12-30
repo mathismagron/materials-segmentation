@@ -93,3 +93,16 @@ def test_deux_points_jamais_vus_ne_se_ressemblent_pas():
     moyenne[-1] = 3.0
     S = sans_bruit_des_vues(V, Q, N, "Z", 5.0, moyenne)
     assert S[-1, -2] == -6 and S[-2, -2] > 3
+
+
+def test_un_poids_par_famille():
+    """Deux réseaux et une tête : les réseaux se partagent leur poids à parts égales, et la somme juge bien."""
+    import torch
+
+    from labo.reel.moyenner import par_famille
+
+    torch.manual_seed(0)
+    y = (torch.arange(2000) % 2).float()
+    X = torch.stack([(2 * y - 1) * f + torch.randn(2000) for f in (2.0, 0.5, 1.0)], 1)
+    r, c = par_famille([(X, y, torch.full((2000,), 1 / 2000))], [0, 1, 2], 2)
+    assert r[0] == r[1] and r[2] > 0 and ((X.double() @ r - c > 0) == (y > 0)).float().mean() > 0.9
