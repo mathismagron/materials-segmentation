@@ -4073,6 +4073,18 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   3. Chaque note se donne avec le nombre de matières restées entières et celui des couples séparés.
 - **Réserves** : quatre rendus, pas de vraies photos. t13 a été choisi en les regardant, ce qui l'avantage.
 
+### E157. Le relief réuni sur la surface
+
+- **Question** (groupe et notes de la nuit) : poser dans un même repère tangent le relief de toutes les poses, le moyenner, puis lire la trame dessus, vaut-il mieux que décrire chaque vue et moyenner les descriptions ? `labo/relief_surface.py`.
+- **Le relief se répète d'une vue à l'autre**, mesuré le 2026-12-30 à 01:25 UTC sur `sneakers` (24 vues, fenêtres de 6 mm) : corrélation de 0,84 pour la mousse, 0,83 pour la coque, 0,79 pour le caoutchouc, 0,61 pour la tige, 0,48 pour les lacets, 0,36 pour le talon, 0,31 pour le film noir, 0,27 pour la doublure. La moyenne des vues monte le rapport relief sur bruit de 10 à 17 pour la tige, de 2,5 à 3,8 pour la doublure, de 1,4 à 1,8 seulement pour le film noir.
+- **Mais les têtes de trame n'en tirent rien**, 01:28 UTC, aire entre couples de pièces (même matière ou non) : `sneakers` 0,855 par vue, 0,813 sur la surface. `Shoe` 0,777 et 0,794, `buddha` 0,688 et 0,722, `Moulage` 0,941 et 0,906. Le bruit de chaque fenêtre n'était donc pas ce qui les limitait : la moyenne des descriptions l'enlevait déjà. **Rejeté sous cette forme.** Le relief réuni reste disponible pour un modèle qui l'apprendrait.
+- **À garder** : même une mousse et un plastique lisses ont un relief à eux, stable d'une vue à l'autre.
+
+### E159. La clarté est-elle comptée plusieurs fois ?
+
+- **Hypothèse** (recherche du 2026-12-30, ajustement des cotes par les fréquences d'apprentissage) : chaque avis pénalise un écart de clarté, la somme le compterait donc quatre fois. Un terme en plus, fonction de l'écart de clarté seul, devrait recevoir un poids positif et baisser l'erreur hors objet.
+- **Lecture, 01:37 UTC : réfutée.** Régression sur les couples de pièces des dix-neuf objets, chacun laissé de côté : 0,2337 sans le terme, 0,2506 avec. Son poids est négatif (-0,14, et -0,74 sans les objets d'une seule matière) : les avis pénalisent plutôt trop peu la clarté. Une loi de scènes où la clarté ne dirait plus rien (idée 4 du groupe) enlèverait donc une information juste. Elle n'est pas lancée. La doublure noire et la languette jaune sont une exception, pas la règle.
+
 ## Pièges relevés
 
 - **Une matière notée tout ou rien** (`d02_theiere`, une seule matière) pèse 0,083 de `dev2` à elle seule et peut décider d'un classement. La regarder avant de conclure (E109).

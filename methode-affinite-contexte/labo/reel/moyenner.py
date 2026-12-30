@@ -2,7 +2,7 @@
 
     python -m labo.reel.moyenner <sortie.json> --tetes L1=<avis> [...] --essais "t13+L1~" ["t13+M1+L1~" ...] [--reseaux t13 M1] [--fils 4]
 
-`L1~` : la tête L1, descriptions moyennées. `L1` : comparaisons moyennées, comme avant. La sortie se donne à `labo.reel.pile` telle quelle.
+`L1~` : la tête L1, descriptions moyennées. `L1^` : comparée à angle de vue égal (E158). `L1` : comparaisons moyennées, comme avant. La sortie se donne à `labo.reel.pile` telle quelle.
 
 Une tête sans contexte décrit chaque pixel par 32 nombres comparables d'une vue à l'autre. Avec m vues, le bruit de la moyenne baisse, et deux points jamais vus ensemble se comparent directement au lieu d'être
 devinés par des intermédiaires (`affinite_contexte.fusion.completer`). Lit, par objet, la perte et l'aire des paires de points de surface, chaque sorte de paire pesant pareil, avec une échelle et un zéro réglés sur les autres objets.
@@ -33,6 +33,34 @@ def cote_moyenne(z, biais):
     return (biais - torch.cdist(z, z) ** 2).clamp(-6, 6)
 
 
+def a_angle_egal(V, P, N, cle, biais, largeur=0.07, rasant=0.25):
+    """E158 : cote entre points quand chaque vue de l'un se compare aux vues de l'autre prises sous la même inclinaison (cosinus à `largeur` près), au lieu de comparer les deux moyennes.
+
+    Une description change avec l'angle, la taille du pixel et le flou. Deux points d'une même matière, l'un vu de face et l'autre de biais, ont des moyennes différentes. `V` : vues avec `P`, `N`, `F` (cosinus au carré) et `cle`.
+    Rend [L, L], et retombe sur la comparaison des moyennes pour deux points jamais vus sous un même angle."""
+    from scipy.spatial import cKDTree
+
+    L = len(P)
+    num, den, vus = torch.zeros(L, L), torch.zeros(L, L), []
+    for v in V:
+        a = cKDTree(v["P"])
+        pas = np.median(a.query(v["P"], k=2)[0][:, 1])
+        d, i = a.query(P)
+        c = np.sqrt(v["F"][i])
+        ok = np.flatnonzero((d < 2.5 * pas) & ((v["N"][i] * N).sum(1) > 0.7) & (c > rasant))
+        vus.append((torch.as_tensor(ok), torch.as_tensor(c[ok], dtype=torch.float32), v[cle][torch.as_tensor(i[ok])].float()))
+    somme, poids = torch.zeros(L, V[0][cle].shape[1]), torch.zeros(L)
+    for ia, ca, za in vus:
+        somme.index_add_(0, ia, za * ca[:, None] ** 2), poids.index_add_(0, ia, ca**2)
+        for ib, cb, zb in vus:
+            if len(ia) and len(ib):
+                w = torch.exp(-0.5 * ((ca[:, None] - cb[None]) / largeur) ** 2) * ca[:, None] * cb[None]
+                num[ia[:, None], ib] += w * (biais - torch.cdist(za, zb) ** 2)
+                den[ia[:, None], ib] += w
+    moyenne = biais - torch.cdist(m := somme / poids.clamp_min(1e-9)[:, None], m) ** 2
+    return torch.where(den > 1e-3, num / den.clamp_min(1e-9), moyenne).clamp(-6, 6)
+
+
 def preparer(tache):
     from labo.reel.cotes import verite_de
     from labo.reel.pile import refs_de
@@ -52,11 +80,11 @@ def preparer(tache):
             v[f"Z|{t}"], biais[t] = vecteurs(d, c, v["ia"])
         e, noms = verite_de(c, torch.load(S / "e102/refs" / f"{c}__0.pt", weights_only=False))
         V.append(v), E.append(np.where(e > 0, e, -1)[v["ia"]])
-    P, _, _, pool, s = nappe(V, [f"S|{t}" for t in (*reseaux, *tetes)], valeurs=[f"Z|{t}" for t in tetes])
+    P, N, _, pool, s = nappe(V, [f"S|{t}" for t in (*reseaux, *tetes)], valeurs=[f"Z|{t}" for t in tetes])
     e = np.array([E[k][i] for k, i in pool])
     if objet == "sneakers":
         e = np.where(cote(P) == -1, e, -1)
-    A = [*(s[f"S|{t}"] for t in (*reseaux, *tetes)), *(cote_moyenne(s[f"Z|{t}"], biais[t]) for t in tetes)]
+    A = [*(s[f"S|{t}"] for t in (*reseaux, *tetes)), *(cote_moyenne(s[f"Z|{t}"], biais[t]) for t in tetes), *(a_angle_egal(V, P, N, f"Z|{t}", biais[t]) for t in tetes)]
     h, T = np.random.default_rng(0), {}
     ms = [m for m in np.unique(e[e > 0]) if (e == m).sum() >= 8]
     for a, m in enumerate(ms):
@@ -79,7 +107,7 @@ def principal():
     a = p.parse_args()
     tetes = dict(x.split("=", 1) for x in a.tetes)
     objets = [*ANNOTES, *MESURES, *DEV2, "sneakers"]
-    cache, cle = a.sortie.with_suffix(".pt"), {"tetes": tetes, "reseaux": a.reseaux, "n": a.n}
+    cache, cle = a.sortie.with_suffix(".pt"), {"tetes": tetes, "reseaux": a.reseaux, "n": a.n, "angle": 1}
     garde = torch.load(cache, weights_only=False) if cache.exists() else {}
     if garde.get("cle") == cle:
         T = garde["T"]
@@ -87,7 +115,7 @@ def principal():
         with ProcessPoolExecutor(a.fils) as ex:
             T = dict(ex.map(preparer, [(o, a.reseaux, tetes, a.n) for o in objets]))
         torch.save({"cle": cle, "T": T}, cache)
-    noms = [*a.reseaux, *tetes, *(f"{t}~" for t in tetes)]
+    noms = [*a.reseaux, *tetes, *(f"{t}~" for t in tetes), *(f"{t}^" for t in tetes)]
     B, R = {o: tableau(T[o]) for o in objets}, {}
     appris = [o for o in objets if o not in ("minotaur", "sneakers", *HORS_REGLE)]
     deux = [o for o in objets if B[o][1].min() != B[o][1].max()]
