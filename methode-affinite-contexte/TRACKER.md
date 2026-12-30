@@ -4113,6 +4113,25 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Hypothèse** (INSID3, arXiv 2603.28480, trouvé par deux agents) : les descriptions de DINOv3 retiennent la place dans l'image, ce qui couperait une matière étendue.
 - **Porte, écrite avant** : la même image posée 320 pixels plus loin doit déplacer la description d'au moins 5 % de l'écart entre deux points éloignés d'une même matière. **Lecture, 2026-12-30 à 01:51 UTC** : 6,3 % pour L1, 5,0 % pour L6, soit 0,1 de cote. Il en faudrait 0,4 pour réunir la coque. **Rejeté** : nos têtes ont appris à l'ignorer.
 
+### E161. Quatre défauts de la chaîne, trouvés par une critique du code
+
+- **D'où ils viennent** : un Opus neuf a relu le code le 2026-12-30, avec un petit calcul pour chaque défaut. Ce sont des corrections, pas des réglages.
+  1. **La reprise des bords effaçait tout groupe de moins de 5 mm de large.** Une cellule ne décrit sûrement son groupe qu'à plus de 2,5 mm des autres. Un jonc n'en a aucune, il recevait la cote inconnue (-6) et disparaissait. Sur `d09_radio`, les bords abîmaient la carte (F à 0,5 mm 0,551, contre 0,571 avant eux et 0,651 une fois corrigés, mesuré par lui). Corrigé : un tel groupe se décrit par ses cellules les plus intérieures (`coeurs`). C'est le levier T de la nuit, jugé à tort inutile parce qu'on ne l'avait lu que sur des cartes sans jonc.
+  2. **Le fichier 3D rendu gardait la carte d'avant les bords.** Corrigé : chaque noeud reprend la matière que ses vues lui donnent (`revoter`).
+  3. **La cote des têtes montait avec le nombre de vues**, de +0,7 à +1,0 entre une et quatre vues, sans que la matière change. Trois agents l'ont trouvé séparément. Corrigé : `cote = biais - |zi - zj|² - s² (2 - 1/mi - 1/mj)`, où s² est la dispersion d'un point entre ses vues (essais `q#`). Mon essai E158 mélangeait deux zéros écartés de 0,7 à 1,0 : son rejet est à refaire.
+  4. **« Le même point » d'une autre vue pouvait être à 4,5 mm**, l'un des 3 000 appuis au lieu de la cellule la plus proche. Corrigé pour les têtes.
+  5. Une pièce jamais vue près du miroir était dite mate, et la trame parlait à tort. Corrigé en option (`--miroir`).
+  6. **Chaque vue a sa propre exposition** : un même point change de clarté d'un facteur 4,4 sur `d09_radio`, 2,4 sur `Shoe`. À corriger en refaisant les photos.
+- **Critère, écrit le 2026-12-30 à 03:30 UTC avant toute note** : une correction reste si, à réglages inchangés, l'ARI moyen des dix-neuf objets ne baisse pas de plus de 0,005, si le F à 0,5 mm ne baisse pas, et si le total des matières entières ne baisse pas. Elles se lisent une par une, dans l'ordre ci-dessus.
+
+### E162. Quand les deux chaînes se contredisent
+
+- **D'où elle vient** : une idée de télédétection (Remote Sensing 2021, 13, 2782), trouvée par un agent : faire deux partitions, garder ce qui est commun, ne rejuger que les conflits. La chaîne de la preuve garde 69 matières entières sur 77, la chaîne à trame 66, et leurs fautes diffèrent.
+- **Mesure, 03:30 UTC, sans rien régler** : parmi les couples de groupes de la chaîne à trame que la chaîne de la preuve met dans un seul groupe, la cote trie juste. Sur dix-neuf objets et quatre scènes du banc, trois couples ont une cote positive : les deux morceaux de la coque de `sneakers` (+0,18), les deux moitiés de l'acier de `s12_montre` (+0,33), et deux finitions de `d12_jarre` (+0,32, une même terre d'après la règle de matière, deux d'après sa vérité contestée). Les huit autres, tous de matières différentes, sont négatifs, sauf un morceau de 1,3 % de `s14_polaroid` que la trame sépare à tort.
+- **Règle** : deux groupes que la chaîne de la preuve met ensemble (60 % de chacun dans le même groupe) se réunissent si leur cote, trame comprise, est positive. Le niveau de -0,4 demande un surplus de preuve pour réunir. Ici, une seconde partition le fournit. Zéro est la seule valeur, elle vient de l'apprentissage des poids.
+- **Critère, écrit à 03:30 UTC avant d'écrire une carte** : aucun objet hors `d12_jarre` ne perd plus de 0,001 d'ARI, `sneakers` garde au moins 9 matières entières, `s12_montre` remonte à 0,90 au moins. Puis, à l'aveugle sur les treize objets d'OpenIllumination, aucune réunion de deux matières visiblement différentes. Enfin les trois vérités neuves, dès qu'elles arrivent.
+- **Réserve** : la règle a été pensée en voyant ces deux fautes. Trois cas ne font pas une preuve. Elle coûte une seconde chaîne par objet, huit minutes de carte.
+
 ## Pièges relevés
 
 - **Une matière notée tout ou rien** (`d02_theiere`, une seule matière) pèse 0,083 de `dev2` à elle seule et peut décider d'un classement. La regarder avant de conclure (E109).

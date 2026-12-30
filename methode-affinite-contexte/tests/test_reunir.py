@@ -208,3 +208,17 @@ def test_noter_relit_les_cartes_et_la_part_detachee(tmp_path, capsys):
 def test_straw_hat_ne_se_lit_pas(tmp_path):
     with pytest.raises(AssertionError, match="straw_hat"):
         R.principal(["faire", str(tmp_path), "r.json", str(tmp_path), "--essai", "t13", "--niveaux", "-1,-0.3", "--objets", "straw_hat"])
+
+
+def test_deux_chaines_en_conflit():
+    """L'autre chaîne met les pièces 0, 1 et 2 ensemble. 0 et 1 ont une cote faible mais positive : réunies. 2 est négative avec elles : elle reste seule. 3, ailleurs dans l'autre chaîne, ne bouge pas malgré une cote positive."""
+    from labo.reunir import reconcilier
+
+    n = np.array([10.0, 20, 10, 10])
+    c = np.array([[2, 0.2, -0.5, 0.3], [0.2, 2, -0.5, 0.3], [-0.5, -0.5, 2, 0.3], [0.3, 0.3, 0.3, 2]])
+    M = {"n": n, "T": c * n[:, None] * n, "l": np.repeat(np.arange(4), 50)}
+    autre = np.repeat([0, 0, 0, 1], 50)
+    g, faites = reconcilier(M, np.arange(4), autre)
+    assert g.tolist() == [0, 0, 2, 3] and [round(x[0], 3) for x in faites] == [0.2]
+    autre[:25] = 1  # la pièce 0 est à cheval : on ne la réunit plus
+    assert reconcilier(M, np.arange(4), autre)[0].tolist() == [0, 1, 2, 3]

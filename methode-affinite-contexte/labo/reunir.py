@@ -165,6 +165,34 @@ def reunir(M, niveau=NIVEAU, seuil=SEUIL, graine=0, memo=None, contact=0):
     return g[M["relais"]]
 
 
+def reconcilier(M, g, autre, ensemble=0.6):
+    """E162 : deux groupes que l'autre chaîne met ensemble se réunissent si leur cote est positive, le couple le plus sûr d'abord. `g` : groupe de chaque pièce. `autre` : groupe de chaque noeud dans l'autre carte.
+
+    Le niveau exige un surplus de preuve pour réunir. Une seconde partition, faite autrement, en est un : le zéro de la chaîne, appris hors de l'objet, décide alors seul. Rend les groupes et les cotes des réunions faites."""
+    g, faites = np.asarray(g).copy(), []
+    C = np.zeros((len(M["n"]), int(autre.max()) + 1))
+    np.add.at(C, (M["l"], autre), 1)
+    while True:
+        u, i = np.unique(g, return_inverse=True)
+        A = np.zeros((len(u), len(M["n"])))
+        A[i, np.arange(len(g))] = 1
+        D, n, T = A @ C, A @ M["n"], A @ M["T"] @ A.T
+        chez, part = D.argmax(1), D.max(1) / np.maximum(D.sum(1), 1)
+        S = np.where((chez[:, None] == chez) & (part[:, None] >= ensemble) & (part >= ensemble) & (n[:, None] * n > 0), T / np.maximum(n[:, None] * n, 1e-9), -np.inf)
+        S[np.tril_indices(len(u))] = -np.inf
+        a, b = np.unravel_index(S.argmax(), S.shape)
+        if not S[a, b] > 0:
+            return g, faites
+        faites.append((float(S[a, b]), int(u[a]), int(u[b])))
+        g[g == u[b]] = u[a]
+
+
+def groupes_de_carte(fichier, P):
+    """Groupe de chaque noeud `P` dans la carte 3D `<objet>_surface.npz` d'une autre chaîne."""
+    with np.load(fichier) as z:
+        return z["matiere"].astype(np.int64)[cKDTree(z["points"]).query(np.asarray(P))[1]]
+
+
 # ------------------------------------------------------------------------------------------------ mesurer un objet
 
 
@@ -354,7 +382,7 @@ def officielle(objet, dossier):
 
 
 def nom_de(a, niveau):
-    return f"{a.essai}{'_sans_decor' if a.sans_decor else ''}{f'_contact{a.contact:g}' if a.contact else ''}{f'_trame{a.trame[1]:g}' if a.trame else ''}{'_miroir' if a.miroir else ''}".replace("|", "_") + (f"@{niveau:g}" if niveau else "")
+    return f"{a.essai}{'_sans_decor' if a.sans_decor else ''}{f'_contact{a.contact:g}' if a.contact else ''}{f'_trame{a.trame[1]:g}' if a.trame else ''}{'_miroir' if a.miroir else ''}{'_accord' if a.autre else ''}".replace("|", "_") + (f"@{niveau:g}" if niveau else "")
 
 
 def faire_un(objet, a):
@@ -362,7 +390,12 @@ def faire_un(objet, a):
     M = avec_trame(M, *a.trame, miroir=a.miroir) if a.trame else M
     for x in a.niveaux:
         carte = a.sortie / nom_de(a, x)
-        L.append(ecrire(M, reunir(M, x, 0 if a.sans_decor else a.seuil, memo=memo, contact=a.contact), x, carte / objet / "3d"))
+        g = reunir(M, x, 0 if a.sans_decor else a.seuil, memo=memo, contact=a.contact)
+        if a.autre:
+            g, faites = reconcilier(M, g, groupes_de_carte(Path(str(a.autre).replace("{objet}", objet)) / objet / "3d" / f"{objet}_surface.npz", M["P"]))
+            if faites:
+                print(f"{objet} : réunis d'après l'autre chaîne, cotes " + ", ".join(f"{c:+.2f}" for c, _, _ in faites), flush=True)
+        L.append(ecrire(M, g, x, carte / objet / "3d"))
         (carte / "reunion.json").write_text(json.dumps({"essai": a.essai, "niveau": x, "seuil": 0 if a.sans_decor else a.seuil, "contact": a.contact, "trame": [str(a.trame[0]), a.trame[1]] if a.trame else None}), encoding="utf-8")
     return objet, len(M["n"]), L
 
@@ -518,6 +551,7 @@ def principal(argv=None):
             q.add_argument("--contact", type=float, default=0)
             q.add_argument("--trame", type=lambda x: (Path(x.rpartition(":")[0]), float(x.rpartition(":")[2])), help="<dossier de labo.trame decrire>:<poids>")
             q.add_argument("--sans_decor", action="store_true")
+            q.add_argument("--autre", help="cartes d'une autre chaîne (`<dossier>/<objet>/3d`, `{objet}` permis) : les groupes qu'elle réunit se réunissent si leur cote est positive (E162)")
             q.add_argument("--miroir", action="store_true", help="une pièce jamais vue près du miroir n'est pas dite mate (E161)")
         else:
             q.add_argument("--trame", type=Path, help="le dossier de labo.trame decrire, son poids se choisit dans la grille")
