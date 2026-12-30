@@ -51,8 +51,8 @@ def noms_de(objet, tier, pose):
 
 
 @torch.no_grad()
-def fenetres(lot, m, par, rng):
-    """Fenêtres d'une vue. `m` : matière de chaque pixel de la grille [H, W], 0 pour rien."""
+def fenetres(lot, m, par, rng, pur=(PUR, PUR / 2), bord=BORD):
+    """Fenêtres d'une vue. `m` : matière de chaque pixel de la grille [H, W], 0 pour rien. `pur` : part de la fenêtre dans sa matière, puis part acceptée pour une matière étroite qui en aurait moins de cinq."""
     from affinite_contexte.descripteurs import eclairement
 
     H, W, n, L = lot.H * lot.q, lot.W * lot.q, len(lot.px), len(lot.mu)
@@ -64,7 +64,7 @@ def fenetres(lot, m, par, rng):
     m[y[~touche], x[~touche]] = 0
     coeur = np.zeros_like(m)
     for k in np.unique(m[m > 0]):
-        coeur[ndimage.binary_erosion(m == k, iterations=BORD)] = k
+        coeur[ndimage.binary_erosion(m == k, iterations=bord)] = k
     c = COTE // 2
     yy, xx = np.mgrid[c:H - c:SAUT, c:W - c:SAUT]
     yy, xx = yy.ravel(), xx.ravel()
@@ -79,9 +79,9 @@ def fenetres(lot, m, par, rng):
     part = np.array([(coeur[a - c:a + c, b - c:b + c] == coeur[a, b]).mean() for a, b in zip(yy, xx)])
     pris = []
     for k in np.unique(coeur[yy, xx]) if len(yy) else ():
-        j = np.flatnonzero((coeur[yy, xx] == k) & (part >= PUR))
+        j = np.flatnonzero((coeur[yy, xx] == k) & (part >= pur[0]))
         if len(j) < 5:  # une matière étroite, un lacet, un liseré : moins de pixels purs, mais elle compte
-            j = np.flatnonzero((coeur[yy, xx] == k) & (part >= PUR / 2))
+            j = np.flatnonzero((coeur[yy, xx] == k) & (part >= pur[1]))
         pris += list(rng.permutation(j)[:par])
     if not pris:
         return None
@@ -110,7 +110,7 @@ def une(tache):
     from affinite_contexte.descripteurs import depuis_cache
     from affinite_contexte.extraction import extraire
     from affinite_contexte.lecture import charger_scene
-    from labo.envers import scene_de
+    from labo.envers import de_dos, scene_de
     from labo.reel.avis import MESURES
     from labo.reel.zones import cote
     from labo.visuel import permettre
@@ -120,12 +120,13 @@ def une(tache):
     if but.exists():
         return but.name, "déjà fait"
     torch.set_num_threads(1), permettre(objet, False)
-    c = extraire(charger_scene("bonn2012", objet, "d8") if objet in MESURES else scene_de(objet), pose, 1)
+    scene = charger_scene("bonn2012", objet, "d8") if objet in MESURES else scene_de(objet)
+    c = extraire(scene, pose, 1)
     lot = depuis_cache(c, None, "cpu")
     m = verite(objet, pose, tier, (lot.H * lot.q, lot.W * lot.q), [int(v) for v in c["origine"]])
-    if objet == "sneakers":  # jamais la zone de contrôle, ni l'envers d'une paroi (E161)
+    if objet == "sneakers":  # jamais la zone de contrôle, ni l'envers d'une paroi (E161) : l'intérieur vu par l'ouverture porte l'étiquette de la coque
         W = lot.W * lot.q
-        hors = (cote(lot.P.numpy()) != -1)
+        hors = (cote(lot.P.numpy()) != -1) | de_dos(scene, pose, lot.P.numpy(), (lot.Ng.abs().sum(1) > 0).numpy())
         m[(lot.px // W).numpy()[hors], (lot.px % W).numpy()[hors]] = 0
     F = fenetres(lot, m, par, np.random.default_rng(pose))
     if F is None:

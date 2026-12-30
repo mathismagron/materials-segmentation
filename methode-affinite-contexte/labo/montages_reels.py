@@ -183,6 +183,9 @@ def ecrire_vue(chemin, objet, r, L, numeros, mm, masque, retire=None):
 
 # ------------------------------------------------------------------------------------------------ OpenIllumination
 
+# Les deux premières lampes d'une prise n'ont pas une force fixe. Rapportée aux treize autres, la lampe 0 vaut 0,2 sur la figurine et 1,8 sur le cylindre dans la même vue, la lampe 1 vaut 0,65 sur le cylindre :
+# elles diraient quel objet on regarde, et feraient briller un papier mat. Les autres tiennent à 10 ou 20 % près, pareil pour tous les objets
+INSTABLES = (0, 1)
 ELEVATION_MIN = -10  # degrés. Plus bas, on voit le support et le dessous de l'objet
 
 
@@ -201,6 +204,7 @@ def lampes_oi(positions, R, k):
     """`k` lampes de la caméra, les mêmes pour tous les objets : du bon côté (à moins de 75 degrés de l'axe de visée) et loin les unes des autres."""
     d = unite(oi.lampes_monde(positions))
     face = d @ -R[:, 2]
+    face[list(INSTABLES)] = -1
     return sorted(choisir(d, (face > 0.26).astype(float), k, None))
 
 
@@ -222,7 +226,9 @@ def preparer_oi(tache):
     objet, vue, choix, dossier, centre, q = tache
     sortie = dossier / "openillum" / f"{objet}__{vue}.npz"
     if sortie.exists():
-        return f"{sortie.stem} déjà là"
+        with np.load(sortie) as z:
+            if list(z["numeros"]) == list(choix):
+                return f"{sortie.stem} déjà là"
     cv2.setNumThreads(1)
     d, url = dossier / "brut" / objet, f"{oi.BASE}OLAT/{objet}/Lights/"
     with ThreadPoolExecutor(6) as ex:
@@ -406,7 +412,9 @@ def telecharger(dossier, jeux=("openillum", "martine"), objets=None, vues=15, la
 
 # ------------------------------------------------------------------------------------------------ les montages
 
-BRUIT = {"openillum": (3e-6, 2.5e-5), "martine": (2e-6, 3e-5)}  # variance d'un pixel enregistré, a + b x : lue sur le cylindre uni et la sphère mate, ordre de grandeur
+# Variance de la clarté x d'un pixel enregistré, a + b x. OpenIllumination : ce qui change entre deux lampes voisines sur les surfaces lisses (cylindre, tête, courges, figurine), de 0,015 à 0,45 de clarté.
+# Une première valeur, dix fois plus basse, laissait un objet sombre éclairci bien plus granuleux que les autres. MARTINE : ordre de grandeur, jamais vérifié
+BRUIT = {"openillum": (1.2e-5, 2.7e-4), "martine": (2e-6, 3e-5)}
 NUMERO = 70_000
 
 
@@ -501,15 +509,25 @@ def prendre(x, dy, dx, h, w):
     return r
 
 
-def repeindre(x, base, moyenne, couleur):
+def bruit_ajoute(y, gain, finesse, pire, bruit):
+    """L'écart type à ajouter à la clarté `y` d'un morceau déjà repeint. Un gain g porte la variance a + b x à g² a + g b y : on complète jusqu'à celle du morceau le plus bruité, dans l'ombre comme en pleine lumière.
+
+    `finesse` : ce que la réduction de l'image laisse de la variance. `pire` : les plus grands g² et g du montage, finesse comprise."""
+    a, b = bruit
+    return np.sqrt(np.maximum((pire[0] - finesse * gain**2) * a + (pire[1] - finesse * gain) * b * np.maximum(y, 0), 0))
+
+
+def repeindre(x, base, moyenne, couleur, bruit=(0.0, 0.0)):
     """La base prend la nouvelle couleur, l'ombrage de la photo la multiplie, et ce qui dépasse la base est un reflet : il s'ajoute, blanc, sans changer de force.
 
     L'ombrage est un seul nombre par pixel, lu surtout sur les canaux forts de l'objet. Canal par canal, l'ombre d'un objet vert virait au rouge et le reflet d'un ballon orange au rose :
-    la teinte d'origine se lisait encore. Et sans mettre le reflet à part, un objet sombre éclairci aurait des reflets géants."""
+    la teinte d'origine se lisait encore. Et sans mettre le reflet à part, un objet sombre éclairci aurait des reflets géants.
+    Un écart de moins de trois écarts types du `bruit` n'est pas un reflet : laissé tel quel, le grain d'un objet clair repeint en sombre devenait un semis de points blancs."""
     w = moyenne / max(float(moyenne.sum()), 1e-6)
     clarte, mate = x @ w, np.maximum(base @ w, 1e-4)
-    ombre = np.clip(clarte / mate, 0, 1.03)
-    return (recolorer(base, 1.0, moyenne, couleur) * ombre[:, None] + np.maximum(clarte - 1.03 * mate, 0)[:, None]).astype(np.float32)
+    plafond = 1.03 * mate + 3 * np.sqrt(bruit[0] + bruit[1] * mate)
+    ombre = np.clip(np.minimum(clarte, plafond) / mate, 0, None)
+    return (recolorer(base, 1.0, moyenne, couleur) * ombre[:, None] + np.maximum(clarte - plafond, 0)[:, None]).astype(np.float32)
 
 
 def montage(rng, vues, n_lampes, teinte):
@@ -536,7 +554,8 @@ def montage(rng, vues, n_lampes, teinte):
                 break
     if len({t for t, *_ in poses}) < len(V) or sum(i.sum() for *_, i in poses) < 0.5 * (pieces > 0).sum():
         return None
-    communes = [n for n in V[0].numeros if all(n in v.numeros for v in V)]
+    ecartees = INSTABLES if OBJETS[V[0].objet].jeu == "openillum" else ()
+    communes = [n for n in V[0].numeros if n not in ecartees and all(n in v.numeros for v in V)]
     # part de surface éclairée par chaque lampe, sur les morceaux posés
     brutes = {(t, n): V[t].image(f"i{V[t].numeros.index(n)}", pas) for t in range(len(V)) for n in communes}
     bases = [v.image("base", pas) for v in V]
@@ -554,22 +573,24 @@ def montage(rng, vues, n_lampes, teinte):
         cibles, genre = couleurs(g, moyennes, 0.6, 0.12)
         cibles = cibles if genre != "origine" else None
     commun = min(3.0, 0.8 / max(float(moyennes.mean(1).max()), 1e-3))
-    a, b = BRUIT[OBJETS[V[0].objet].jeu]
-    gains, sigmas = [], []
+    bruit = BRUIT[OBJETS[V[0].objet].jeu]
+    teintes = []
     for i, (t, *_) in enumerate(poses):
         metal = OBJETS[V[t].objet].matiere in METAUX
         c = np.clip(moyennes[i] * (min(commun, 1.0) if metal else commun), 0.015, 0.95) if cibles is None or metal else cibles[i]
-        gains.append(c)
-        sigmas.append(float(np.mean(c) / max(moyennes[i].mean(), 1e-3) * math.sqrt(a + b * moyennes[i].mean()) * min(1.0, V[t].mm / pas)))
-    vise = min(0.05, max(sigmas) * rng.uniform(1.0, 1.3))
+        teintes.append(c)
+    gains = [float(np.mean(c) / max(m @ m / max(m.sum(), 1e-6), 1e-3)) for c, m in zip(teintes, moyennes)]  # la clarté de `repeindre` pèse les canaux par leur force
+    finesses = [min(1.0, V[t].mm / pas) ** 2 for t, *_ in poses]
+    marge = float(rng.uniform(1.0, 1.7))
+    pire = marge * max(f * g**2 for f, g in zip(finesses, gains)), marge * max(f * g for f, g in zip(finesses, gains))
     for i, (t, y0, x0, ou, ici) in enumerate(poses):
         s = (slice(y0, y0 + ici.shape[0]), slice(x0, x0 + ici.shape[1]))
         base = bout(bases[t], ou, ici)
-        ajoute = math.sqrt(max(vise**2 - sigmas[i] ** 2, 0))
         for j, x in enumerate([base, *(bout(brutes[t, communes[n]], ou, ici) for n in gardees)]):
-            y = repeindre(x, base, moyennes[i], gains[i])
-            force = ajoute * (0.35 if j == 0 else 1.0)  # la base réunit plusieurs photos : moins bruitée
-            im[j][s][ici] = np.clip(y + force * np.sqrt(np.clip(y / max(float(gains[i].mean()), 1e-3), 0.05, 1.5)) * rng.standard_normal(y.shape).astype(np.float32), 0, None)
+            y = repeindre(x, base, moyennes[i], teintes[i], bruit)
+            force = bruit_ajoute(y.mean(-1), gains[i], finesses[i], pire, bruit) * (0.35 if j == 0 else 1.0)  # la base réunit plusieurs photos : moins bruitée
+            grain = (force * rng.standard_normal(len(y)))[:, None] * teintes[i] / max(float(np.mean(teintes[i])), 1e-3)  # commun aux trois canaux, comme le grain que `repeindre` garde de la photo
+            im[j][s][ici] = np.clip(y + grain, 0, None)
         carte[s][ici] = vues[t][0]
     ys, xs = np.nonzero(carte)
     s = (slice(ys.min(), ys.max() + 1), slice(xs.min(), xs.max() + 1))

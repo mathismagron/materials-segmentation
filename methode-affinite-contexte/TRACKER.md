@@ -4145,6 +4145,11 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Bords corrigés, lecture à 03:29 UTC : gardés.** ARI moyen 0,937 (+0,0003), F à 0,5 mm 0,800 au lieu de 0,795, 65 matières entières dans les deux cas. `d09_radio` passe de 0,859 à 0,885 et ses contours de 0,55 à 0,65. `sneakers` perd 0,013 d'ARI et gagne 0,02 de contours. Les autres ne bougent pas de plus de 0,002, sauf les contours de `moka_pot` et de `buddha` (-0,02 et -0,03).
 - **Perte de `q#`** (le zéro suit le nombre de vues), objets propres, 2026-12-30 à 04:21 UTC : 0,2079 au lieu de 0,2175 dans la chaîne. Ses cartes se jugent comme E170 : ARI et F-score à 0,5 mm pas plus bas de 0,005, et deux matières entières de plus. Écrit avant les cartes.
 - **Deux autres défauts, trouvés par Astra et vérifiés le 2026-12-30 à 04:35 UTC** : (1) dans `q#`, deux points qu'aucune vue ne voit d'assez près avaient une description vide, donc la cote la plus haute (1 368 paires de matières différentes). Corrigé, avec un test. (2) Les poids des avis d'une carte et l'aire dite hors objet étaient appris avec l'objet noté. Sans lui, la moyenne des quinze objets passe de 0,945 à 0,938 sur les points, et `d05_bouilloire` de 0,970 à 0,884. `labo.reel.moyenner` garde maintenant les poids appris sans chaque objet, et `labo.reunir --strict` les lit.
+- **Les objets creux, vérifiés le 2026-12-30 à 05:31 UTC, géométrie seule.** Trois façons de se tromper, toutes mesurées :
+  1. le dos d'une paroi vu par une ouverture : 14 % des cellules de `sneakers`, un scan sans intérieur. Sur les objets d'OpenIllumination reconstruits, 0,01 % au plus, sauf une citrouille à 0,8 %. `labo/reel/chaine.sh` le mesure et le retire par défaut.
+  2. l'endroit et l'envers d'une paroi mince dans un même cube du découpage en pièces : de 0 à 0,1 % des cubes sur onze objets.
+  3. un maillage ouvert : la tasse et le chapeau des prochaines preuves sont fermés, et 4 % de leur surface seulement a moins de 2 mm d'épaisseur. Aucune photo ni carte de ces deux objets n'a été regardée, aucun réseau ne les a lus.
+- Les fenêtres de `labo.fenetres` et `labo.fines` retirent aussi l'intérieur vu de dos. Sur `sneakers`, 33 fenêtres sur 7 359 étaient touchées : les chiffres d'E179 ne changent pas.
 
 ### E162. Quand les deux chaînes se contredisent
 
@@ -4239,6 +4244,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Question** (défaut 3 d'E161) : chaque photo est développée à sa propre exposition. Un même point n'a donc pas la même clarté d'une vue à l'autre, puis on moyenne ces vues. Que change une exposition commune à tout l'objet (`labo.lampes reel --commune`) ?
 - **Mesure** : photos, avis des cinq têtes, pièces, trame et cartes refaits pour les dix-neuf objets, poids et réglages communs inchangés.
 - **Critère, écrit le 2026-12-30 à 04:25 UTC avant toute lecture**, face à la nouvelle référence propre : ARI moyen pas plus bas de 0,005, F-score à 0,5 mm pas plus bas de 0,005, et au moins deux matières entières de plus. À égalité, l'ancienne façon reste, pour ne pas changer la chaîne sans raison.
+- **Arrêtée le 2026-12-30 à 05:28 UTC**, avant toute note, à la demande de xelema de vider la file : il restait une heure de carte pour relire cinq têtes, pour un gain attendu faible (les têtes ont appris avec des expositions tirées au hasard).
 
 ### E171. Deux pièces mates doivent fournir plus de preuve
 
@@ -4328,6 +4334,9 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
   Sur `Shoe`, `residu` fait 0,98 d'info, 0,58 entre moitiés et **0,92 d'avis** (vingt et un couples, le plus faible à 0,75). Sur `Moulage` : 0,98, 0,67 et 0,93.
 - **Ce que cela dit** : pour daim et lacet, bande jaune et doublure, tige et talon, l'information est dans nos photos, et elle passe d'un objet à l'autre sans rien apprendre. Pour coque et film, pas avec ces deux mesures. Réserve : bande jaune et doublure n'ont pas la même clarté, il faut encore montrer que la mesure ne lit pas le noir.
+- **La mesure lisait en partie le noir, 05:27 UTC.** Contrôle : la doublure noire et la languette jaune de `sneakers` sont la même maille. `residu` les séparait à 1,00. Une surface renvoie albédo x ombrage + reflet, et le reflet ne dépend pas de l'albédo. En divisant par la clarté, le même reflet compte dix fois plus sur le noir.
+- **Correction** (`labo.fines`) : les mesures se font par couleur de la photo, et deux pièces se comparent dans les couleurs où leurs clartés s'accordent le mieux. Dans le bleu, le jaune est presque aussi sombre que le noir. L'écart entre ces deux morceaux d'une même maille passe de 2,25 à **1,42**, pour 0,65 et 1,13 à l'intérieur de chacun. Celui de la bande jaune et de la doublure noire tombe aussi, de 2,34 à 1,29 : il venait surtout du noir. **À clarté égale**, la bande jaune et la languette jaune restent bien distinctes (2,07 pour 0,78 et 1,13), tige et talon aussi (1,85 pour 1,06 et 0,73). Daim et lacet, à clarté égale : 1,28 pour 1,09 et 0,66, à confirmer.
+- Quand aucune couleur ne s'accorde, l'avis doit se taire. C'est la première forme de la fiabilité demandée.
 
 ## Pièges relevés
 
