@@ -14,7 +14,7 @@ import io
 import json
 import re
 from collections import defaultdict
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -137,6 +137,13 @@ def en_lab(rgb):
     return rgb2lab(rgb)
 
 
+def paires_de(tache):
+    """Les paires de tous les masques d'une photo : {numéro du masque: paires}."""
+    dossier, i, nom = tache
+    lab = en_lab(np.asarray(Image.open(dossier / "photos" / f"{nom}.jpg").convert("RGB")))
+    return nom, {k: p for m, k in zip(*lire_masques(dossier / "masques" / f"{nom}.npz")) if (p := paires(m, lab, np.random.default_rng((i, k)))) is not None}
+
+
 def juger(a):
     import torch
 
@@ -146,21 +153,19 @@ def juger(a):
     L = [x["id"] for x in json.loads((a.dossier / "liste.json").read_text(encoding="utf-8")) if x["souple"]]
     if a.garde:
         L = json.loads((a.dossier / "garde.json").read_text(encoding="utf-8"))
-    L, P = L[: a.n], {}
-    for i, nom in enumerate(L):
-        rgb = np.asarray(Image.open(a.dossier / "photos" / f"{nom}.jpg").convert("RGB"))
-        M, K = lire_masques(a.dossier / "masques" / f"{nom}.npz")
-        lab = en_lab(rgb)
-        P[nom] = (rgb, {k: p for m, k in zip(M, K) if (p := paires(m, lab, np.random.default_rng((i, k)))) is not None}, lab)
-    print(sum(bool(p) for _, p, _ in P.values()), "photos,", sum(len(p) for _, p, _ in P.values()), "masques avec des paires de couleur voisine", flush=True)
+    L = L[: a.n]
+    with ProcessPoolExecutor(a.fils) as ex:
+        P = dict(ex.map(paires_de, [(a.dossier, i, nom) for i, nom in enumerate(L)]))
+    print(sum(map(bool, P.values())), "photos,", sum(map(len, P.values())), "masques avec des paires de couleur voisine", flush=True)
     T = {}
     for t in a.tetes:
         nom_t, _, chemin = t.partition("=")
         tete, modele = charger_etat(chemin, a.dev)
         R = {}
-        for nom, (rgb, p, lab) in P.items():
+        for nom, p in P.items():
             if not p:
                 continue
+            rgb = np.asarray(Image.open(a.dossier / "photos" / f"{nom}.jpg").convert("RGB"))
             with torch.no_grad():
                 Z = lire_image(modele, tete, [rgb], torch.tensor([False]), np.ones(rgb.shape[:2], bool), COTE, a.dev, 2)[0]
                 Z = torch.nn.functional.interpolate(Z[None], rgb.shape[:2], mode="bilinear", align_corners=False)[0].flatten(1).T
@@ -188,6 +193,7 @@ def principal(argv=None):
     q.add_argument("--tetes", nargs="+", required=True)
     q.add_argument("--garde", action="store_true", help="les 250 photos mises de côté")
     q.add_argument("--n", type=int, default=10_000)
+    q.add_argument("--fils", type=int, default=6)
     q.add_argument("--json", type=Path)
     q.add_argument("--dev", default="cuda")
     q.set_defaults(faire=juger)
