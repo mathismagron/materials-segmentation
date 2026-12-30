@@ -116,7 +116,7 @@ def dossier_de_tissus(tmp_path, periodes, lot="vrais", copies=()):
 
 
 def test_tirer_tourne_les_pentes_avec_la_fenetre(tmp_path):
-    C, cote, J = T.charger(dossier_de_tissus(tmp_path, [1.5, 2.5]), ["vrais"], "cpu")
+    C, cote, J, _ = T.charger(dossier_de_tissus(tmp_path, [1.5, 2.5]), ["vrais"], "cpu")
     assert C.shape == (2, 2, T.CARTE, T.CARTE) and cote.tolist() == [120, 120] and not J.any()
     torch.manual_seed(0)
     t = T.tirer(C, cote, torch.tensor([0, 1]).repeat_interleave(8 * T.PAQUET), 24, pixels=T.MM, bruit=0)
@@ -125,7 +125,7 @@ def test_tirer_tourne_les_pentes_avec_la_fenetre(tmp_path):
 
 
 def test_l_epreuve_compte_les_couples_et_leur_relief(tmp_path):
-    C, cote, J = T.charger(dossier_de_tissus(tmp_path, [1.5, 2.5, 3.5]), ["vrais"], "cpu")
+    C, cote, J, _ = T.charger(dossier_de_tissus(tmp_path, [1.5, 2.5, 3.5]), ["vrais"], "cpu")
     E = T.epreuve([T.Trame().eval()], C, cote, J, 1, 2, pixels=0.3, bruit=0.01)
     assert E.shape == (4, 2 * 66) and int(E[0].sum()) == 2 * 3 * 6 and (E[2] > 0.02).all() and (E[3] > 1.5).all()
     parfait = torch.tensor([[1.0, 1, 0, 0], [3, 2, -1, 1]])
@@ -133,9 +133,9 @@ def test_l_epreuve_compte_les_couples_et_leur_relief(tmp_path):
 
 
 def test_les_jumeaux_ne_sont_ni_memes_ni_autres(tmp_path):
-    _, _, J = T.charger(dossier_de_tissus(tmp_path, [1.5, 1.5, 2.5], copies=[["t0", "t1"], ["t0", "absent"]]), ["vrais"], "cpu")
+    _, _, J, _ = T.charger(dossier_de_tissus(tmp_path, [1.5, 1.5, 2.5], copies=[["t0", "t1"], ["t0", "absent"]]), ["vrais"], "cpu")
     i = torch.tensor([0, 0, 1, 2]).repeat_interleave(T.PAQUET)
-    _, meme, autre = T.couples(torch.zeros(len(i), 3), i, J)
+    _, meme, autre = T.couples(torch.zeros(len(i), 3), i, J, torch.arange(3))
     assert meme.nonzero().tolist() == [[0, 1]] and autre.nonzero().tolist() == [[0, 3], [1, 3], [2, 3]]
 
 
@@ -282,3 +282,13 @@ def test_a_egalite_le_poids_le_plus_fort_l_emporte():
 def test_straw_hat_ne_se_decrit_pas(tmp_path):
     with pytest.raises(AssertionError, match="straw_hat"):
         T.principal(["decrire", str(tmp_path), str(tmp_path), "--rasters", str(tmp_path), "--tetes", "t.pt", "--objets", "straw_hat"])
+
+
+def test_deux_coloris_font_une_matiere(tmp_path):
+    """E165 : t0 et t1 sont la même étoffe en deux couleurs. Leurs paquets font un couple de même matière, et un couple douteux ne compte d'aucun côté."""
+    d = dossier_de_tissus(tmp_path, [1.5, 1.5, 2.5, 3.5])
+    _, _, J, e = T.charger(d, ["vrais"], "cpu", {"series": [["t0", "t1"]], "douteux": [["t2", "t3"]]})
+    assert e[0] == e[1] and len(set(e.tolist())) == 3 and J[2, 3] and not J[0, 1]
+    i = torch.arange(4).repeat_interleave(T.PAQUET)
+    _, meme, autre = T.couples(torch.zeros(len(i), 3), i, J, e)
+    assert meme.sum() == 1 and meme[0, 1] and autre.sum() == 4 and not autre[2, 3]

@@ -4143,6 +4143,20 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Lecture, 03:37 UTC : réfutée.** Sur 231 couples douteux des dix-huit autres objets, la justesse de la sonde est de 0,537, contre 0,737 pour la cote au seuil 0,4 et 0,665 pour la couleur seule. L'aire de la sonde vaut 0,94 à 1,00 entre deux pièces d'une **même** matière : elle les distingue presque toujours. Deux moitiés d'une même pièce font 0,50 à 0,92. La sonde reconnaît donc l'endroit, sa géométrie et ses lampes, dès que deux pièces ne sont pas voisines. E111 ne l'avait pas vu, car ses moitiés se touchaient. Tombe avec elle l'idée soeur, juger les miettes par les mesures brutes.
 - **À retenir** : une mesure physique brute change plus d'un endroit à l'autre que d'une matière à l'autre. C'est bien ce que nos réseaux ont dû apprendre à ignorer, et ce qu'aucun test sans apprentissage ne sait faire.
 
+### E164. Trois idées de décision, lues et rejetées
+
+- **Vote de familles** (la preuve, la chaîne à trame à huit réglages, les pièces fines, une voix chacune), 2026-12-30 à 03:41 UTC : ARI 0,922 au lieu de 0,924, 64 matières entières au lieu de 65, 7 sur `sneakers`. Mêmes avis, mêmes fautes.
+- **Aiguillage** (la tête fine P2 pour les pièces étroites, les cinq têtes pour les larges, porte sans apprentissage), 03:48 UTC : F à 0,5 mm -0,017, 64 matières entières. `d09_radio` gagne 0,12 de contours, `d12_jarre` en perd 0,71. Quatre points du critère sur sept manqués.
+- **Deux chaînes en conflit** : E162, manquée de peu.
+
+### E165. Le même tissu en deux coloris, appris à l'envers
+
+- **Constat, 2026-12-30 à 03:55 UTC** (piste d'un agent chargé des données). Nos deux bases de vrais tissus contiennent des séries de coloris : la même étoffe teinte en plusieurs couleurs. Deux annotateurs indépendants ont trié à l'oeil les 815 tissus sur des planches en gris : 58 séries d'accord, 394 tissus, 3 470 couples (`resultats/series_coloris.json`), et 929 couples douteux, écartés.
+- **La faute** : dans RoboCloth, les 400 tissus d'apprentissage ne font que 167 étoffes au plus. **1 691 couples d'une même étoffe ont été appris comme deux matières différentes**, dont 909 avec une clarté du simple au double et 312 au quadruple. 535 autres étaient écartés comme « trop proches ». Aucun n'a jamais servi d'exemple d'une même matière. Pour Bonn, 99 à l'envers et 63 écartés. Têtes visuelles et têtes de trame ont donc appris le contraire de la règle : « même tissu d'une autre couleur, une seule matière ».
+- **Ce que cela peut expliquer** : la doublure noire et la languette jaune de `sneakers`, et la cote qui baisse avec l'écart de clarté.
+- **Premier essai, la trame** (ne lit que le relief, trois minutes par tête) : même recette, trois graines, étoffes au lieu de tissus, chaque étoffe pèse pareil, un tiers du lot en seconds coloris. **Critère, écrit à 03:49 UTC avant d'apprendre** : sur les étoffes de contrôle dont aucun coloris n'a servi, perte plus basse d'au moins 5 % que les têtes actuelles jugées avec les mêmes étiquettes. Sur `sneakers`, tige et talon toujours sous -2.
+- **Second essai, une tête visuelle** : des montages où une étoffe apparaît en deux ou trois coloris sous une seule étiquette. Critère à écrire avant.
+
 ## Pièges relevés
 
 - **Une matière notée tout ou rien** (`d02_theiere`, une seule matière) pèse 0,083 de `dev2` à elle seule et peut décider d'un classement. La regarder avant de conclure (E109).

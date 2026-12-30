@@ -196,8 +196,21 @@ def cotes(z, biais):
 # ------------------------------------------------------------------------------------------------ apprendre sur des tissus à plat
 
 
-def charger(dossier, lots, dev):
-    """Les cartes des lots en un seul tableau [T, 2, CARTE, CARTE], leur côté, et les couples de jumeaux."""
+def etoffes(noms, series):
+    """Numéro d'étoffe de chaque tissu : les coloris d'une même étoffe portent le même (E165). Et les couples dont on ne sait pas : les deux annotateurs ne s'accordent pas."""
+    serie = {t: i for i, q in enumerate(series["series"]) for t in q}
+    rang, douteux = {}, {tuple(x) for x in series["douteux"]}
+    e = torch.tensor([rang.setdefault(serie.get(n, n), len(rang)) for n in noms])
+    D = torch.zeros(len(noms), len(noms), dtype=torch.bool)
+    ou = {x: i for i, x in enumerate(noms)}
+    for x, y in douteux:
+        if x in ou and y in ou:
+            D[ou[x], ou[y]] = D[ou[y], ou[x]] = True
+    return e, D
+
+
+def charger(dossier, lots, dev, series=None):
+    """Les cartes des lots en un seul tableau [T, 2, CARTE, CARTE], leur côté, et les couples de jumeaux. `series` : remplace les jumeaux, trouvés par une signature, par des séries de coloris triées à l'oeil."""
     noms, C = [], []
     for lot in lots:
         with np.load(Path(dossier) / f"{lot}.npz") as z:
@@ -208,8 +221,10 @@ def charger(dossier, lots, dev):
     for x, y in json.loads((Path(dossier) / "jumeaux.json").read_text(encoding="utf-8")):
         if x in ou and y in ou:
             J[ou[x], ou[y]] = J[ou[y], ou[x]] = True
+    if series is not None:
+        etoffe, J = etoffes(noms, series)
     cote = torch.tensor([int((c[0].abs().sum(0) > 0).nonzero().max()) + 1 for c in C])
-    return torch.stack(C).to(dev), cote.to(dev), J.to(dev)
+    return torch.stack(C).to(dev), cote.to(dev), J.to(dev), (torch.arange(len(noms)) if series is None else etoffe).to(dev)
 
 
 def grossir(t, pixels):
@@ -241,23 +256,30 @@ def tirer(C, cote, i, n, pixels=None, bruit=None):
     return nettoyer(t * force[:, None, None, None] + torch.randn_like(t) * bruit[:, None, None, None])
 
 
-def couples(z, i, J):
-    """Moyenne de chaque paquet, couples du même tissu et couples de deux tissus vraiment différents."""
+def couples(z, i, J, etoffe):
+    """Moyenne de chaque paquet, couples de la même étoffe et couples de deux étoffes vraiment différentes."""
     z, i = z.view(-1, PAQUET, z.shape[-1]).mean(1), i[::PAQUET]
     haut = torch.triu(torch.ones(len(i), len(i), dtype=torch.bool, device=i.device), 1)
-    return z, haut & (i[:, None] == i), haut & (i[:, None] != i) & ~J[i][:, i]
+    e = etoffe[i]
+    return z, haut & (e[:, None] == e), haut & (e[:, None] != e) & ~J[i][:, i]
 
 
 def apprendre(a):
     torch.manual_seed(a.graine)
-    C, cote, J = charger(a.tissus, a.lot.split("+"), a.dev)
+    C, cote, J, etoffe = charger(a.tissus, a.lot.split("+"), a.dev, getattr(a, "series", None))
     m, t0 = Trame().to(a.dev), time.time()
+    taille = torch.bincount(etoffe)[etoffe].float()
     o = torch.optim.AdamW(m.parameters(), 2e-3, weight_decay=1e-3)
     s = torch.optim.lr_scheduler.LambdaLR(o, lambda k: min(1, (k + 1) / 100) * (0.5 + 0.5 * math.cos(math.pi * k / a.pas)))
     for k in range(a.pas):
         j = int(torch.randint(len(TAILLES), ()))
-        i = torch.randperm(len(C), device=a.dev)[:PAR_PAS].repeat_interleave(3 * PAQUET)
-        z, meme, autre = couples(m(tirer(C, cote, i, TAILLES[j])), i, J)
+        if getattr(a, "series", None) is None:
+            i = torch.randperm(len(C), device=a.dev)[:PAR_PAS]
+        else:  # chaque étoffe pèse pareil, et un tiers du lot est fait de seconds coloris d'étoffes déjà tirées
+            i = torch.multinomial(1 / taille, PAR_PAS * 2 // 3)
+            i = torch.cat([i, torch.multinomial(torch.isin(etoffe, etoffe[i]).float() * (taille > 1) + 1e-9, PAR_PAS - len(i))])
+        i = i.repeat_interleave(3 * PAQUET)
+        z, meme, autre = couples(m(tirer(C, cote, i, TAILLES[j])), i, J, etoffe)
         S = cotes(z, m.biais[j]).clamp(-12, 12)
         p, q = S[meme], F.softplus(S[autre])
         perte = F.softplus(-p).mean() + 0.5 * q.mean() + 0.5 * q.topk(max(8, len(q) // 20)).values.mean()  # les couples les plus trompeurs comptent double
@@ -277,7 +299,7 @@ def lire_tete(chemin, dev="cpu"):
 
 
 @torch.no_grad()
-def epreuve(T, C, cote, J, j, tours, **etat):
+def epreuve(T, C, cote, J, j, tours, etoffe=None, **etat):
     """Couples de paquets de tissus à plat, à la taille `j` : (même tissu ou non, cote moyenne des têtes `T`, pente fine et relief sur bruit du plus fort des deux)."""
     L = []
     for g in range(tours):
@@ -286,7 +308,7 @@ def epreuve(T, C, cote, J, j, tours, **etat):
         t = tirer(C, cote, i, TAILLES[j], **etat)
         S = 0
         for m in T:
-            z, meme, autre = couples(m(t), i, J)
+            z, meme, autre = couples(m(t), i, J, torch.arange(len(C), device=C.device) if etoffe is None else etoffe)
             S = S + cotes(z, m.biais[j]) / len(T)
         fin, relief = (x.view(-1, PAQUET).median(1).values for x in mesurer(t))
         fort = lambda x: torch.maximum(x[:, None], x)
@@ -304,14 +326,21 @@ def erreurs(E):
 
 def juger(a):
     """Les têtes sur les tissus de contrôle, une par une puis réunies par lot."""
-    C, cote, J = charger(a.tissus, ["controle"], a.dev)
-    print(len(C), "tissus de contrôle,", int(J.sum()) // 2, "couples de jumeaux écartés. perte, aire, réunis à tort, coupés à tort")
+    C, cote, J, etoffe = charger(a.tissus, a.lot.split("+"), a.dev, getattr(a, "series", None))
+    if a.neuves:
+        serie = {t: i for i, q in enumerate(a.series["series"]) for t in q}
+        with np.load(Path(a.tissus) / "vrais.npz") as z:
+            apprises = {serie.get(x, x) for x in z.files}
+        noms = [x for lot in a.lot.split("+") for x in np.load(Path(a.tissus) / f"{lot}.npz").files]
+        g = torch.tensor([i for i, x in enumerate(noms) if serie.get(x, x) not in apprises], device=C.device)
+        C, cote, J, etoffe = C[g], cote[g], J[g][:, g], etoffe[g]
+    print(len(torch.unique(etoffe)), "étoffes,", len(C), "tissus de contrôle,", int(J.sum()) // 2, "couples de jumeaux écartés. perte, aire, réunis à tort, coupés à tort")
     T = {f.stem: lire_tete(f, a.dev) for f in a.tetes}
     lots = {}
     for nom, m in T.items():
         lots.setdefault(nom.rpartition("_")[0], []).append(m)
     for nom, tetes in [*((n, [m]) for n, m in T.items()), *((f"{n}, réunies", L) for n, L in lots.items() if len(L) > 1)]:
-        print(f"{nom:24s}" + "   ".join(f"{n * MM:g} mm : " + " ".join(f"{x:.3f}" for x in erreurs(epreuve(tetes, C, cote, J, j, 12))) for j, n in enumerate(TAILLES)), flush=True)
+        print(f"{nom:24s}" + "   ".join(f"{n * MM:g} mm : " + " ".join(f"{x:.3f}" for x in erreurs(epreuve(tetes, C, cote, J, j, 12, etoffe))) for j, n in enumerate(TAILLES)), flush=True)
     if a.silence:
         silence(list(T.values()), C, cote, J)
 
@@ -495,10 +524,14 @@ def principal(argv=None):
     q.add_argument("--lot", default="vrais", help="« vrais », « tuiles » ou « vrais+tuiles ». Les vrais seuls l'emportent de peu sur les tissus de contrôle (perte de 0,410, contre 0,413 et 0,463 pour les tuiles)")
     q.add_argument("--graine", type=int, default=1)
     q.add_argument("--pas", type=int, default=2000, help="6 000 pas servent mieux les tissus de contrôle (perte de 0,338 au lieu de 0,366 à 6 mm), mais ces têtes abîment un peu `minotaur` (E152)")
+    q.add_argument("--series", type=lambda f: json.loads(Path(f).read_text(encoding="utf-8")), help="séries de coloris (`resultats/series_coloris.json`) : deux coloris d'une étoffe sont la même matière (E165)")
     q = s.add_parser("juger")
     q.add_argument("tissus", type=Path)
     q.add_argument("tetes", type=Path, nargs="+")
     q.add_argument("--silence", action="store_true")
+    q.add_argument("--lot", default="controle")
+    q.add_argument("--series", type=lambda f: json.loads(Path(f).read_text(encoding="utf-8")))
+    q.add_argument("--neuves", action="store_true", help="seulement les étoffes dont aucun coloris n'a servi à apprendre")
     q = s.add_parser("decrire")
     q.add_argument("pieces", type=Path, help="le dossier écrit par `labo.pieces3d decouper`")
     q.add_argument("sortie", type=Path)
