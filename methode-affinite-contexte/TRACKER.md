@@ -4294,8 +4294,9 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   | F à 0,5 mm | 0,796 | 0,784 | **0,809** (+0,0135 pour +0,02 demandés) |
   | `sneakers`, réglage : ARI, entières, couples | 0,655, 11, 83 | 0,753, 12, 86 | **0,770, 12, 88** |
 
-  Le Minotaure et la bouilloire reviennent. Le niveau a été choisi sur les réunions de ces mêmes objets, donc le gain moyen reste à prouver ailleurs.
-- **Règle pour la version propre, écrite à 05:03 UTC avant que N155 existe** : la même liste avec N155 à la place de N146b, et la moyenne de P5 et P6 à la place de P5. Son niveau se choisit comme ici, sur les réunions, objet laissé de côté. Elle remplace la référence si les matières entières gagnent au moins 2, les couples séparés au moins 4, et si ni l'ARI ni le F-score ne baissent, puis si elle ne perd ni matière entière ni plus de 0,01 d'ARI sur les quatre scènes d'E156 et les vérités neuves du développement.
+  Le Minotaure et la bouilloire reviennent. Le niveau a été choisi sur ces mêmes objets, donc le gain moyen reste à prouver ailleurs.
+- **Le niveau, relu autrement à 05:15 UTC** (`labo.reel.niveau_liste`, note des points à chaque niveau, contact et trame fixes, avant les bords). La règle choisit bien -0,6 pour cette liste, sur un palier large (-0,5 à -0,8, 0,952 pour les seize objets de réglage), et -0,3 pour la référence (palier de -0,1 à -0,8, 0,949). Niveau choisi sans l'objet noté : **0,929 contre 0,901** sur les dix-neuf. Mon premier calcul, l'aire mal rangée, a un creux trop plat une fois le Minotaure et `sneakers` retirés du réglage : il ne choisit rien, je ne m'en sers pas.
+- **Règle pour la version propre, écrite à 05:03 UTC avant que N155 existe** : la même liste avec N155 à la place de N146b, et la moyenne de P5 et P6 à la place de P5. Son niveau se choisit par `labo.reel.niveau_liste`, sans `sneakers`, le Minotaure ni la jarre. Elle remplace la référence si les matières entières gagnent au moins 2, les couples séparés au moins 4, et si ni l'ARI ni le F-score ne baissent, puis si elle ne perd ni matière entière ni plus de 0,01 d'ARI sur les quatre scènes d'E156 et les vérités neuves du développement.
 
 ### E178. Ce qui reste après la lumière diffuse
 
