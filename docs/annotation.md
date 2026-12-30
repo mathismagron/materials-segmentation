@@ -264,7 +264,10 @@ Cinq objets, choisis comme nouveaux juges (`docs/autres-jeux.md`). Dossiers `ope
 
 - **`obj_13_mushroom` et `obj_05_hedgehog` : relus et validés par xelema le 2026-12-30**, sans rien repeindre, puis finalisés en d8 et publiés le même jour dans `openillumination/`, étiquette
   `labels-v7`. Archives retéléchargées et comparées à la copie locale : 202 fichiers identiques.
-- **`obj_04_dolphin` : repris le 2026-12-30.** Xelema voit une matière à part dans le fond des sillons du velours, un tricot nu entre les côtes de poil. Voir « Bandes étroites » plus bas.
+- **`obj_04_dolphin` : relu et validé par xelema le 2026-12-30**, après une reprise, sans rien repeindre. Publié le même jour, étiquette `labels-v8`. Archives retéléchargées et comparées à
+  la copie locale : 108 fichiers identiques. Quatre matières : velours côtelé, trame nue, feutrine blanche et fil noir brodé.
+- **Le fond des sillons d'un velours côtelé est une matière à part des côtes** (choix de xelema) : un tricot nu contre du poil. Comme c'est un seul tissu, fabriqué d'une pièce, la variante
+  `velours_d_une_piece` réunit les deux, et les notes se donnent ensemble. La variante `ventre_a_part` sépare le poil écru du poil bleu.
 - **Les deux objets de preuve : relus et validés par xelema le 2026-12-30**, finalisés en d8. Leur vérité reste locale, avec une copie de sauvegarde.
 
 - **Deux annotateurs indépendants** par objet (des agents), puis **deux relecteurs neufs**, un pour les limites et un pour les matières et les textes. Les annotateurs trouvent
@@ -275,7 +278,8 @@ Cinq objets, choisis comme nouveaux juges (`docs/autres-jeux.md`). Dossiers `ope
 - **Bandes étroites.** Le fond d'un sillon fait 1 à 2 mm de large. Le maillage reconstruit comble les creux d'environ 1 mm, donc un sillon glissait de 1 à 5 pixels d'une photo à l'autre et
   sa bande était floue. Chaque photo est maintenant recalée endroit par endroit (`recalage --local`, fichier `deformation.npz`), puis la bande est moyennée dans le sens du sillon
   (`donnees/donnees/bandes.py`). Le seuil de couleur est réglé sur la largeur vue
-  dans les photos, au passage à mi-hauteur du clair au foncé : neuf bords sur dix tombent à moins de 1,4 pixel (0,3 mm). Réglé à vue, il élargissait les bandes de 39 %. Là où la couleur ne dit rien, sur le ventre, deux annotateurs de plus ont dessiné les sillons, et la ligne est la moyenne de leurs tracés.
+  dans les photos, au passage à mi-hauteur du clair au foncé : sur onze photos qui n'ont pas servi au réglage, neuf bords sur dix tombent à 2 pixels (0,4 mm) ou moins, et l'aire
+  des bandes est juste à 3 % près. Réglé à vue, il les élargissait de 39 %. Là où la couleur ne dit rien, sur le ventre, deux annotateurs de plus ont dessiné les sillons, et la ligne est la moyenne de leurs tracés.
 - Là où de longs poils recouvrent un tissu ras, aucune photo ne dit où l'un finit : une bande de 2,2 mm sort de la note sur le hérisson.
 - **Les deux objets de preuve ne sont décrits nulle part en ligne.** Leur vérité, leurs dessins et leur fiche restent sous `MATERIALS_SEG_DATA/openillumination/`, et `publier` refuse de les
   envoyer (`PREUVES`, dans `donnees/donnees/paquets.py`), jusqu'à ce que la chaîne soit figée.

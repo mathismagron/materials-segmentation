@@ -1,6 +1,6 @@
 {
  "date": "2026-12-30",
- "nom": "claude",
+ "nom": "claude_sillons",
  "cache": "cache",
  "pieces": {
   "corps": 1.0,
@@ -12,6 +12,9 @@
   "etiquette": 0.3,
   "creux": 0.2,
   "support": 0.6,
+  "sillon_bleu": 0.2,
+  "sillon_ecru": 0.2,
+  "doute_sillon": 0.2,
   "cache": 0.5
  },
  "noms": {
@@ -71,7 +74,8 @@
  "muettes": [
   "cache",
   "creux",
-  "etiquette"
+  "etiquette",
+  "doute_sillon"
  ],
  "retouches": [
   {
@@ -288,7 +292,12 @@
   {
    "nom": "velours_cotele",
    "couleur": [80, 170, 235],
-   "description": "velours à grosses côtes, poil ras sur les côtes, tricot nu au fond des sillons, bleu ou écru"
+   "description": "poil ras des grosses côtes, bleu ou écru"
+  },
+  {
+   "nom": "trame_nue",
+   "couleur": [60, 60, 190],
+   "description": "tricot nu au fond des sillons, à mailles un peu brillantes, sans poil, bleu marine ou écru"
   },
   {
    "nom": "feutrine_blanche",
@@ -304,12 +313,12 @@
  "zones": [
   {
    "nom": "dos_et_queue",
-   "titre": "dos et queue bleus",
+   "titre": "côtes bleues du dos et de la queue",
    "pieces": [
     "corps"
    ],
    "matiere": "velours_cotele",
-   "raison": "Un velours à grosses côtes, une tous les 10 mm. Le fond des sillons est bleu marine : c'est la vraie couleur de la trame, le tricot sans poil qui porte les côtes. Ce n'est ni une autre matière ni une ombre."
+   "raison": "Le poil ras des grosses côtes, une tous les 10 mm. Le fond des sillons a sa propre zone."
   },
   {
    "nom": "nageoires",
@@ -317,29 +326,17 @@
     "nageoires"
    ],
    "matiere": "velours_cotele",
-   "raison": "Le même velours bleu, côtes tournées dans un autre sens. On voit mieux son fond bleu marine."
+   "raison": "Le même velours bleu, côtes tournées dans un autre sens.",
+   "titre": "côtes bleues des nageoires"
   },
   {
    "nom": "ventre",
-   "titre": "ventre écru",
+   "titre": "côtes écrues du ventre",
    "pieces": [
     "ventre"
    ],
    "matiere": "velours_cotele",
-   "ordre": 1,
-   "question": "Le ventre écru est-il le même velours que le dos bleu, dans une autre couleur ?",
-   "raison": "Les mêmes grosses côtes, au même écart, le même poil ras et presque mat, la même trame au fond des sillons (le tricot sans poil qui porte les côtes). Seule la couleur change. C'est la question qui compte le plus sur cet objet : le ventre fait @P:ventre@ % de la surface vue.",
-   "indices": "écart entre deux côtes : 9,6 à 11,8 mm sur le bleu, 9,2 à 11,7 mm sur le ventre. Écart entre deux mailles du fond : environ 1,1 mm des deux côtés",
-   "reponses": [
-    {
-     "texte": "Oui, le même velours",
-     "matiere": "velours_cotele"
-    },
-    {
-     "texte": "Non, un autre tissu",
-     "matiere": "velours_ecru"
-    }
-   ],
+   "raison": "Le même poil ras et presque mat que sur le dos, dans une autre couleur : confirmé par xelema le 2026-12-30.",
    "vues": [
     {
      "pose": 8,
@@ -361,24 +358,107 @@
    ]
   },
   {
+   "nom": "fond_des_sillons_bleus",
+   "titre": "fond bleu marine des sillons",
+   "pieces": [
+    "sillon_bleu"
+   ],
+   "matiere": "trame_nue",
+   "ordre": 1,
+   "question": "Le fond bleu marine entre les côtes, tel qu'il est dessiné ici, est-il bien la matière à part dont tu parles ?",
+   "raison": "Un tricot nu, à mailles un peu brillantes, sans aucun poil, alors que la côte est du poil presque mat. Les deux ne réagissent pas pareil à la lampe. Contre : c'est le même tissu, fabriqué d'une pièce, et la règle du groupe dit qu'un tissu dont le tissage change reste une seule matière. La variante `velours_d_une_piece` garde cette autre lecture.",
+   "reponses": [
+    {
+     "texte": "Oui, une matière à part",
+     "matiere": "trame_nue"
+    },
+    {
+     "texte": "Non, le même velours que les côtes",
+     "matiere": "velours_cotele"
+    }
+   ],
+   "vues": [
+    {
+     "pose": 8,
+     "note": "les mailles du fond et le poil des côtes, sous la même lampe",
+     "led": 22,
+     "cadre": [540, 380, 720, 520]
+    },
+    {
+     "pose": 4,
+     "note": "le fond nu, plus large sur la nageoire",
+     "led": 23,
+     "cadre": [360, 300, 530, 440]
+    },
+    {
+     "pose": 3,
+     "note": "de côté",
+     "vue": "mediane"
+    }
+   ]
+  },
+  {
+   "nom": "fond_des_sillons_ecrus",
+   "titre": "fond écru des sillons du ventre",
+   "pieces": [
+    "sillon_ecru"
+   ],
+   "matiere": "trame_nue",
+   "ordre": 2,
+   "question": "Et le fond des sillons du ventre, écru sur écru ?",
+   "raison": "Le même tricot nu : une fine bande de mailles brillantes au creux de chaque sillon. Il a la couleur des côtes, donc il est dessiné à la main, par deux annotateurs, sur une dizaine de photos chacun. La ligne retenue est la moyenne de tous leurs tracés.",
+   "reponses": [
+    {
+     "texte": "Oui, une matière à part",
+     "matiere": "trame_nue"
+    },
+    {
+     "texte": "Non, le même velours que les côtes",
+     "matiere": "velours_cotele"
+    }
+   ],
+   "vues": [
+    {
+     "pose": 8,
+     "note": "les bandes de mailles brillantes",
+     "led": 27,
+     "cadre": [480, 400, 700, 640]
+    },
+    {
+     "pose": 17,
+     "note": "sans reflets",
+     "vue": "mediane",
+     "cadre": [80, 360, 620, 720]
+    }
+   ]
+  },
+  {
+   "nom": "bouts_de_sillon",
+   "titre": "bouts de sillon mal vus, sur le ventre",
+   "pieces": [
+    "doute_sillon"
+   ],
+   "statut": "incertain",
+   "matiere": null,
+   "ordre": 3,
+   "raison": "Le fond du sillon ne s'y voit sous aucune lampe : côtes qui se touchent, pli ou ombre. Rien à décider : laisser incertain.",
+   "reponses": [],
+   "vues": [
+    {
+     "pose": 8,
+     "note": "les bandes de mailles",
+     "led": 27,
+     "cadre": [480, 400, 700, 640]
+    }
+   ]
+  },
+  {
    "nom": "blanc_des_yeux",
    "pieces": [
     "oeil_blanc"
    ],
    "matiere": "feutrine_blanche",
-   "ordre": 2,
-   "question": "Le blanc de l'œil est-il une matière à part, différente du velours ?",
-   "raison": "Un disque plat, sans côte ni trame, fait de fibres emmêlées : de la feutrine, sans doute. Les côtes du velours s'arrêtent au tour noir, et le disque n'en montre aucune trace.",
-   "reponses": [
-    {
-     "texte": "Oui, de la feutrine ou un tissu proche",
-     "matiere": "feutrine_blanche"
-    },
-    {
-     "texte": "Non, le velours",
-     "matiere": "velours_cotele"
-    }
-   ],
+   "raison": "Un disque plat, sans côte ni trame, fait de fibres emmêlées : de la feutrine, sans doute. Les côtes du velours s'arrêtent au tour noir, et le disque n'en montre aucune trace. Confirmé par xelema le 2026-12-30.",
    "vues": [
     {
      "pose": 3,
@@ -408,19 +488,7 @@
     "pupille"
    ],
    "matiere": "fil_noir_brode",
-   "ordre": 3,
-   "question": "Le noir de l'œil est-il du fil brodé, donc une matière à part ?",
-   "raison": "Vu de près, le tour est fait de points serrés, et un fil relie la pupille au tour sur les deux yeux. Ce n'est donc pas de l'encre.",
-   "reponses": [
-    {
-     "texte": "Oui, du fil brodé",
-     "matiere": "fil_noir_brode"
-    },
-    {
-     "texte": "Non, de la couleur sur la feutrine",
-     "matiere": "feutrine_blanche"
-    }
-   ],
+   "raison": "Vu de près, le tour est fait de points serrés, et un fil relie la pupille au tour sur les deux yeux. Ce n'est donc pas de l'encre. Confirmé par xelema le 2026-12-30.",
    "vues": [
     {
      "pose": 18,
@@ -451,18 +519,8 @@
    "statut": "incertain",
    "matiere": null,
    "ordre": 4,
-   "question": "Cette petite bande blanche et lisse, dans la couture entre dos et ventre, est-elle un reste d'étiquette ?",
-   "raison": "Une bande lisse et blanche de 2 à 3 mm sur 20, aux bouts nets. Sur les mêmes photos on voit les mailles du velours juste à côté, mais aucune sur la bande. C'est sans doute un ruban. Reste possible : l'envers du velours, qu'aucune photo ne montre.",
-   "reponses": [
-    {
-     "texte": "Oui, un ruban à part",
-     "matiere": "ruban_d_etiquette"
-    },
-    {
-     "texte": "Non, l'envers ou le bord du velours",
-     "matiere": "velours_cotele"
-    }
-   ],
+   "raison": "Une bande lisse et blanche de 2 à 3 mm sur 20, aux bouts nets. Sur les mêmes photos on voit les mailles du velours juste à côté, mais aucune sur la bande. C'est sans doute un ruban. Reste possible : l'envers du velours, qu'aucune photo ne montre. Laissé incertain par xelema le 2026-12-30.",
+   "reponses": [],
    "vues": [
     {
      "pose": 4,
@@ -533,15 +591,91 @@
  ],
  "variantes": [
   {
+   "nom": "velours_d_une_piece",
+   "fixee_le": "2026-12-30",
+   "matieres": {
+    "trame_nue": "velours_cotele"
+   },
+   "description": "Les côtes et le fond des sillons ne font qu'un : c'est un même tissu, fabriqué d'une pièce, dont le tissage change. C'est la lecture de la règle des tissus du 2026-12-26."
+  },
+  {
    "nom": "ventre_a_part",
    "fixee_le": "2026-12-30",
    "zones": {
     "ventre": "velours_ecru"
    },
-   "description": "Le ventre écru est un autre velours que le bleu : tout ce qu'on mesure est pareil, mais les photos ne peuvent pas prouver que c'est le même tissu."
+   "description": "Le poil écru du ventre est une autre matière que le poil bleu : tout ce qu'on mesure est pareil, mais les photos ne peuvent pas prouver que c'est le même tissu."
   }
  ],
  "paires": [
+  {
+   "a": [
+    "fond_des_sillons_bleus",
+    8,
+    650,
+    453
+   ],
+   "b": [
+    "fond_des_sillons_ecrus",
+    8,
+    640,
+    536
+   ],
+   "reponse": "meme",
+   "confiance": "moyenne",
+   "raison": "Le même tricot nu, bleu marine et écru : couleurs opposées."
+  },
+  {
+   "a": [
+    "fond_des_sillons_bleus",
+    4,
+    405,
+    345
+   ],
+   "b": [
+    "nageoires",
+    4,
+    430,
+    330
+   ],
+   "reponse": "differente",
+   "confiance": "sure",
+   "raison": "Le fond nu, large sur la nageoire, et le poil de la côte."
+  },
+  {
+   "a": [
+    "fond_des_sillons_bleus",
+    3,
+    850,
+    442
+   ],
+   "b": [
+    "fond_des_sillons_bleus",
+    3,
+    600,
+    492
+   ],
+   "reponse": "meme",
+   "confiance": "sure",
+   "raison": "Deux sillons du dos."
+  },
+  {
+   "a": [
+    "fond_des_sillons_ecrus",
+    8,
+    640,
+    536
+   ],
+   "b": [
+    "blanc_des_yeux",
+    4,
+    720,
+    250
+   ],
+   "reponse": "differente",
+   "confiance": "sure",
+   "raison": "Deux clairs sans poil dressé : un tricot à mailles et de la feutrine."
+  },
   {
    "a": [
     "dos_et_queue",
@@ -629,7 +763,7 @@
   },
   {
    "a": [
-    "dos_et_queue",
+    "fond_des_sillons_bleus",
     3,
     700,
     600
@@ -640,26 +774,26 @@
     700,
     575
    ],
-   "reponse": "meme",
+   "reponse": "differente",
    "confiance": "sure",
-   "raison": "Le fond bleu marine d'un sillon et le dessus d'une côte : la trame et le poil d'un même velours."
+   "raison": "Le tricot nu au fond d'un sillon et le poil d'une côte."
   },
   {
    "a": [
-    "ventre",
-    17,
-    340,
-    487
+    "fond_des_sillons_ecrus",
+    8,
+    640,
+    536
    ],
    "b": [
     "ventre",
-    17,
-    340,
-    460
+    8,
+    600,
+    582
    ],
-   "reponse": "meme",
+   "reponse": "differente",
    "confiance": "sure",
-   "raison": "Creux et côte du ventre : ici le gris n'est qu'une ombre."
+   "raison": "Le même écart sur le ventre, sans aucune différence de couleur."
   },
   {
    "a": [
@@ -771,14 +905,14 @@
     370
    ],
    "b": [
-    "dos_et_queue",
+    "fond_des_sillons_bleus",
     20,
     325,
     364
    ],
    "reponse": "differente",
    "confiance": "sure",
-   "raison": "Deux zones sombres qui se touchent : fil noir et fond bleu marine d'un sillon."
+   "raison": "Deux zones sombres qui se touchent : fil noir et tricot bleu marine."
   },
   {
    "a": [
@@ -830,6 +964,47 @@
    "reponse": "ne_sait_pas",
    "confiance": "sure",
    "raison": "Deux blancs plats, mais la bande est trop petite pour comparer."
+  }
+ ],
+ "bandes_fines": [
+  {
+   "dans": [
+    "corps",
+    "nageoires"
+   ],
+   "traits": {
+    "bleu_vert": 1,
+    "clarte": -0.131
+   },
+   "seuil": 0.74,
+   "vers": "sillon_bleu",
+   "minimum": 5
+  },
+  {
+   "dans": [
+    "ventre"
+   ],
+   "auteurs": [
+    "S1",
+    "S2"
+   ],
+   "prefixe": "doute",
+   "seuil": 0.5,
+   "vers": "doute_sillon",
+   "minimum": 1
+  },
+  {
+   "dans": [
+    "ventre"
+   ],
+   "auteurs": [
+    "S1",
+    "S2"
+   ],
+   "prefixe": "sillon",
+   "seuil": 0.6,
+   "vers": "sillon_ecru",
+   "minimum": 2
   }
  ]
 }

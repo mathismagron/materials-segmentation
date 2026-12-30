@@ -112,7 +112,7 @@ le dépôt de code. La fiche du jeu sur Hugging Face donne les licences et l'att
 
 Contenu au 2026-12-14 : `README.md`, `synthetic/commun.tar` et, pour les 12 scènes du banc, `d8.tar` et
 `verite.tar`, soit 25 archives et 9,6 Go (vérifié sur le dépôt). Labels des objets réels, étiquettes `labels-v6`
-du 2026-12-26 et `labels-v7` du 2026-12-30 (`docs/annotation.md`) :
+du 2026-12-26, `labels-v7` et `labels-v8` du 2026-12-30 (`docs/annotation.md`) :
 
 | Objet | Résolutions | Version | Statut |
 |---|---|---|---|
@@ -122,6 +122,7 @@ du 2026-12-26 et `labels-v7` du 2026-12-30 (`docs/annotation.md`) :
 | `buddha` (Bonn) | d8 | 1 | proposition par zones, relue et validée par un membre du groupe. Avec zones incertaines et paires |
 | `obj_13_mushroom` (OpenIllumination) | d8 | 1 | proposition par zones, relue et validée par un membre du groupe. Avec zones incertaines, paires et une variante |
 | `obj_05_hedgehog` (OpenIllumination) | d8 | 1 | proposition par zones, relue et validée par un membre du groupe. Avec zones incertaines et paires |
+| `obj_04_dolphin` (OpenIllumination, une baleine) | d8 | 1 | proposition par zones, relue et validée par un membre du groupe. Avec zones incertaines, paires et deux variantes |
 | `lego` | d8, d4 | 0 | préannotation automatique non relue |
 | `plate` | d8 | 1 | préannotation automatique relue par un membre du groupe, gardée sans correction |
 | `rock` | d8 | 0 | préannotation automatique non relue |
@@ -291,6 +292,8 @@ Photos du jeu OpenIllumination (NeurIPS 2023), maillages reconstruits par nous, 
   simple, mais juste à 1 mm près seulement.
 - **Pour une chaîne qui lit déjà ces objets** par la commande `libre` de `methode-affinite-contexte` : mêmes vues, mêmes cadres, mêmes pixels, donc les cartes `d8/pose_KK/materiau.png`
   se comparent directement. La pose `KK` est le rang de la vue (A1 = 0, D6 = 21).
+- **`obj_04_dolphin` a en plus `deformation.npz`** dans son archive de calibration : un petit décalage par endroit de chaque photo (`docs/autres-jeux.md`). Les cartes par vue en tiennent
+  déjà compte et suivent les photos. Qui les compare à une segmentation faite sur les photos n'a rien à changer.
 - **Objets de preuve** : `obj_16_friends_cup` et `obj_18_fabric_hat`. Seuls leurs photos et leur maillage sont publics. `publier` refuse leur vérité.
 
 ## Format des labels des objets réels
