@@ -4162,7 +4162,18 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Ce que cela peut expliquer** : la doublure noire et la languette jaune de `sneakers`, et la cote qui baisse avec l'écart de clarté.
 - **Premier essai, la trame** (ne lit que le relief, trois minutes par tête) : même recette, trois graines, étoffes au lieu de tissus, chaque étoffe pèse pareil, un tiers du lot en seconds coloris. **Critère, écrit à 03:49 UTC avant d'apprendre** : sur les étoffes de contrôle dont aucun coloris n'a servi, perte plus basse d'au moins 5 % que les têtes actuelles jugées avec les mêmes étiquettes. Sur `sneakers`, tige et talon toujours sous -2.
 - **Lecture de la trame, 03:53 UTC : critère manqué, dans l'autre sens.** Étoffes neuves, trois têtes réunies, fenêtre de 6 mm : perte de 0,440 au lieu de 0,400, aire 0,913 au lieu de 0,943. Les nouvelles têtes réunissent à tort 18 % des couples au lieu de 8 %. Le relief ne lit pas la couleur, il n'avait donc rien à désapprendre, et peser chaque étoffe pareil réduit la variété. Les têtes de trame ne changent pas.
-- **Second essai, une tête visuelle** : des montages où une étoffe apparaît en deux ou trois coloris sous une seule étiquette. Critère à écrire avant.
+- **Preuve directe sur les têtes visuelles, 04:09 UTC** (`coloris_tetes.py`). 200 montages de contrôle faits de tissus jamais appris, cote médiane entre deux pièces et part sous zéro :
+
+  | | L1 | L6 | L9 |
+  |---|---|---|---|
+  | même tissu, même coloris | +4,3, 0 % | +4,2, 0 % | +4,4, 0 % |
+  | même étoffe, autre coloris, clarté proche | +1,3, 45 % | +0,2, 48 % | +0,6, 42 % |
+  | même étoffe, autre coloris, clarté du simple au double | +0,5, 36 % | -0,3, 63 % | +0,4, 39 % |
+  | même étoffe, l'un clair et l'autre sombre | **-7,9, 100 %** | -7,5, 100 % | -8,1, 100 % |
+  | deux étoffes, clarté proche | -7,4, 90 % | -6,4, 90 % | -7,4, 92 % |
+
+  Pour nos têtes, un tissu clair et le même en sombre sont aussi différents que deux tissus sans rapport.
+- **L12, une tête visuelle aux bonnes étiquettes**, départ L9, 4 000 pas, lots rcS (4 000 montages, six sur dix avec une étoffe en plusieurs coloris) et chaussures sans Reebok (vR3, vB2, vM2, vS1, vD1, vN1), photos étiquetées. **Critère, écrit à 04:09 UTC avant d'apprendre** : (1) sur les mêmes montages, même étoffe en un autre coloris, clarté proche ou au double : cote médiane d'au moins +2,5 et moins de 15 % sous zéro, deux étoffes toujours au moins 88 % sous zéro. (2) Sur nos objets, sa perte hors objet seule n'est pas plus haute que celle de L9. (3) Dans la chaîne nettoyée, à la place d'une des cinq têtes ou en plus : ARI pas plus bas de 0,005 et au moins deux matières entières de plus (68 aujourd'hui).
 
 ### E166. Le réseau physique réappris, rejugé sur des données propres
 
