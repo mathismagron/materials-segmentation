@@ -4532,6 +4532,14 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Tout le reste est inchangé** : règle du découpage déjà apprise, trame, poids sans l'objet noté, niveau -0,7 de la candidate, bords. Une seule valeur, aucun réglage.
 - **Critère, écrit le 2026-12-30 à 18:12 UTC avant tout calcul**, face à la candidate d'E188 : F-score à 0,5 mm plus haut de 0,01 au moins, sans perdre de matière entière et pure ni plus de 0,005 d'ARI moyen, et champignon à 0,87 au moins.
 
+### E192. `dev3`, le juge de la chaîne finale, et ce que sera la candidate
+
+- **Règle, écrite le 2026-12-30 à 18:15 UTC, avant la fin de la seconde graine et avant toute note sur `dev3`.**
+  1. **Confirmation** : la même liste avec P9b seule à la place de P9, même soin. P9 est confirmée si cette liste gagne aussi au moins 2 matières entières et pures sur la chaîne actuelle, sans perdre plus de 0,005 d'ARI moyen.
+  2. **La candidate** : la moyenne de g1, g2, L12, P9 et P9b, les deux graines ensemble, pour ne pas choisir la plus heureuse. Elle doit tenir le même critère, et 0,87 au moins sur le champignon. Pièces redécoupées ou non selon E191. Sinon, la chaîne actuelle reste.
+  3. **`dev3`, une seule lecture** : t13, E140, la chaîne actuelle et la candidate, toutes les cartes calculées avant la note. La candidate remplace la chaîne actuelle si son ARI moyen est plus haut et si elle n'a pas moins de matières entières et pures. Aucune décision après.
+- **Ce que `dev3` peut dire** : dix scènes de synthèse à vérité exacte, dont quatre chaussures, faites par un agent qui n'a vu ni nos cartes ni nos fautes. C'est le seul lot où ni nos réseaux ni nos réglages n'ont rien appris. Il ne dit rien des vraies photos.
+
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
 - **Vérités de xelema, publiées le 2026-12-30** (`labels-v8`) : `obj_13_mushroom`, `obj_05_hedgehog`, `obj_04_dolphin` d'OpenIllumination. Annotées à la main, validées. **Développement seulement, jamais à l'entraînement.** Consigne : ce sont des peluches en photos JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Ne pas y adapter la chaîne. Elles servent de garde-fou : une version neuve ne doit pas y faire nettement pire que l'actuelle ni que t13. Leurs notes se donnent à part, jamais dans la moyenne des autres objets.
