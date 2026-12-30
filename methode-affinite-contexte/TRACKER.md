@@ -4181,6 +4181,16 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **N155** : même recette que N146, départ N115, 8 000 pas, huit lots, **sans aucune Reebok ni la cafetière** (`~/s/propres`), avec les scènes à plastiques nervurés. Seconde graine si la première tient.
 - **Critère, écrit le 2026-12-30 à 03:59 UTC avant d'apprendre** : à la place de N115, mêmes réglages communs, `sneakers` nettoyée. ARI moyen des dix-neuf objets pas plus bas de 0,005, `sneakers` à 0,70 au moins avec au moins 11 matières entières, total des matières entières en hausse. Puis les quatre scènes d'E156, pas plus bas de 0,01, et les vérités neuves.
 
+- **N146b dans la chaîne nettoyée, lecture à 04:06 UTC : moins bien.** ARI moyen 0,915 contre 0,933, F à 0,5 mm 0,783 contre 0,796. `d04_sac` perd 0,17 et `d05_bouilloire` 0,12. Il garde 70 matières entières contre 68, `d07_montre` se sépare enfin en quatre, mais les plastiques de `sneakers` restent réunis (0,653) : les cinq têtes les disent trop pareils pour qu'un seul réseau l'emporte. **N155, de la même recette, est arrêté avant d'apprendre.** Il ne reprendra que si une tête visuelle plus sévère sur ces plastiques entre dans la chaîne.
+- **Nouvelle référence** (envers des parois retiré, bords corrigés, mesure corrigée) : dix-neuf objets **0,933**, 68 matières entières sur 77, 182 couples sur 198, F à 0,5 mm 0,796. La chaîne de la preuve : 0,907, 69, 182, 0,761. `sneakers` : 0,655, 11 matières entières, contre 0,561 et 12.
+
+### E167. Une petite différence de blanc
+
+- **Idée** (invention, angle physique : « leur accord peut-il être un hasard ? »). La couleur diffuse de chaque pièce, le décalage de chaque vue retiré grâce aux pièces vues en commun. Une teinte égale à 1 % près dirait « même matière », un petit écart net entre deux blancs dirait « deux matières », un grand écart ne dirait rien.
+- **Mesure sur les sept vrais objets, 2026-12-30 à 04:08 UTC** (`teinte.py`, sans réglage). La moitié de l'idée est juste : hors `sneakers`, deux pièces que la chaîne n'arrive pas à trancher, de clarté proche et de teinte égale à 4 % près, sont la même matière 154 fois sur 157. Mais sur `sneakers`, douze couples de matières différentes ont aussi la même teinte à 4 % près : lacet et coque, par exemple, sont le même blanc.
+- L'autre moitié est fausse : un petit écart (0,07 à 0,25) reste une même matière trois fois sur quatre, par la saleté et l'usure. Mousse et coque diffèrent de 0,10, ce qui ne prouve rien.
+- **Rejeté** comme avis qui sépare. Comme avis qui réunit, il ne servirait que hors du cas difficile. Le reflet, relu lui aussi sur des pièces propres, ne sépare pas non plus ces plastiques : 0,04 entre mousse et film, quand deux moitiés de la coque sont à 0,21.
+
 ## Pièges relevés
 
 - **Une matière notée tout ou rien** (`d02_theiere`, une seule matière) pèse 0,083 de `dev2` à elle seule et peut décider d'un classement. La regarder avant de conclure (E109).
