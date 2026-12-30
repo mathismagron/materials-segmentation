@@ -422,6 +422,23 @@ def choisir_tissus(rng, proche, k):
     return pris
 
 
+def choisir_etoffes(rng, etoffe, douteux, k, p_serie=0.6):
+    """`k` étoffes d'un montage, chacune faite d'un ou de plusieurs coloris (E165) : [[tissu, ...], ...]. Une fois sur `p_serie`, la première a deux à trois coloris. Deux étoffes dont on doute ne vont jamais ensemble."""
+    rares = 1 / np.bincount(etoffe)[etoffe]
+    pris = []
+    while len(pris) < k:
+        libres = np.array([not any(etoffe[i] == etoffe[q[0]] or douteux[i, q[0]] for q in pris) for i in range(len(etoffe))]) * rares
+        serie = not pris and rng.random() < p_serie
+        poids = libres * (rares < 0.6) if serie else libres
+        if not poids.sum():
+            break
+        i = int(rng.choice(len(etoffe), p=poids / poids.sum()))
+        soeurs = np.flatnonzero((etoffe == etoffe[i]) & (np.arange(len(etoffe)) != i))
+        combien = int(rng.integers(1, 3)) if serie or rng.random() < 0.25 else 0
+        pris.append([i, *(int(x) for x in rng.permutation(soeurs)[:combien])])
+    return pris
+
+
 def bruit_lisse(rng, forme, taille):
     g = rng.standard_normal((forme[0] // taille + 3, forme[1] // taille + 3)).astype(np.float32)
     return cv2.resize(g, (g.shape[1] * taille, g.shape[0] * taille), interpolation=cv2.INTER_CUBIC)[: forme[0], : forme[1]]
@@ -587,14 +604,26 @@ def recolorer(x, expo, moyenne, couleur):
     return canaux * couleur.astype(np.float32)
 
 
-def montage(rng, tissus, proche, n_lampes, genres=(BLANCS, ORIGINE)):
-    """Un montage : {m, pas, lampes, i0..ik}. `tissus` : liste de fichiers `<id>.npz`."""
+def montage(rng, tissus, proche, n_lampes, genres=(BLANCS, ORIGINE), etoffe=None):
+    """Un montage : {m, pas, lampes, i0..ik}. `tissus` : liste de fichiers `<id>.npz`. `etoffe` : numéro d'étoffe de chaque tissu, dont les coloris portent alors la même étiquette (`proche` : les couples douteux)."""
     pas = float(rng.uniform(0.2, 0.6))
     cote = int(rng.integers(500, 901))
     objet = silhouette(rng, cote)
     pieces = decouper(rng, objet, int(rng.integers(3, 15)))
     n_pieces = int(pieces.max())
-    choisis = choisir_tissus(rng, proche, int(rng.integers(2, min(7, max(2, n_pieces), len(proche)) + 1)))
+    combien = int(rng.integers(2, min(7, max(2, n_pieces), len(proche)) + 1))
+    if etoffe is None:
+        choisis = choisir_tissus(rng, proche, combien)
+        dit = np.arange(len(choisis))
+    else:
+        groupes = choisir_etoffes(rng, etoffe, proche, max(2, combien - 1))
+        choisis, dit = [i for q in groupes for i in q], np.array([j for j, q in enumerate(groupes) for _ in q])
+        n_pieces = max(n_pieces, len(choisis))
+        for _ in range(20):  # assez de morceaux pour que chaque coloris paraisse
+            if int(pieces.max()) >= len(choisis):
+                break
+            pieces = decouper(rng, objet, len(choisis) + 3)
+        n_pieces = int(pieces.max())
     k = len(choisis)
     matiere = np.concatenate([np.arange(k), rng.integers(k, size=max(0, n_pieces - k))])[:n_pieces]
     rng.shuffle(matiere)
@@ -629,10 +658,10 @@ def montage(rng, tissus, proche, n_lampes, genres=(BLANCS, ORIGINE)):
             v = recolorer(plaquer(texture(t, f"i{i + 1}"), x, y, phi, decalage), expo, moyenne, teintes[t])
             v *= np.float32(np.clip(l[2] / lampes[i, 2], 0.6, 1.6))  # même inclinaison pour tous les tissus sous la lampe j
             im[j + 1][boite][dedans] = (v * ombrage(n, l)[..., None])[dedans]
-        carte[boite][dedans] = t + 1
+        carte[boite][dedans] = dit[t] + 1
     ys, xs = np.nonzero(carte)
     s = (slice(ys.min(), ys.max() + 1), slice(xs.min(), xs.max() + 1))
-    paquet = {"m": carte[s], "pas": np.float32(pas), "lampes": L.astype(np.float32), "tissus": np.array([int(Path(tissus[i]).stem) for i in choisis])}
+    paquet = {"m": carte[s], "pas": np.float32(pas), "lampes": L.astype(np.float32), "tissus": np.array([int(Path(tissus[i]).stem) for i in choisis]), "etoffes": dit}
     for j, x in enumerate(im):
         t = io.BytesIO()
         o = octets(x[s])
@@ -645,23 +674,23 @@ def montage(rng, tissus, proche, n_lampes, genres=(BLANCS, ORIGINE)):
 _LOT = None
 
 
-def _preparer_lot(tissus, proche):
+def _preparer_lot(tissus, proche, etoffe=None):
     global _LOT
     cv2.setNumThreads(1)
-    _LOT = tissus, proche
+    _LOT = tissus, proche, etoffe
 
 
 def _un_montage(tache):
     num, graine, n_lampes, sortie, genres = tache
     chemin = sortie / "lampes" / f"{num:05d}_0.npz"
     if not chemin.exists():
-        paquet = montage(np.random.default_rng((graine, num)), *_LOT, n_lampes, genres)
+        paquet = montage(np.random.default_rng((graine, num)), *_LOT[:2], n_lampes, genres, _LOT[2])
         tmp = chemin.with_suffix(".tmp.npz")
         np.savez(tmp, **paquet)
         tmp.replace(chemin)
 
 
-def monter(dossier, sortie, n=4000, lampes=6, graine=1, fils=12, genres=(BLANCS, ORIGINE)):
+def monter(dossier, sortie, n=4000, lampes=6, graine=1, fils=12, genres=(BLANCS, ORIGINE), series=None, prefixe="rc"):
     assert n <= 30_000, "numéros de 60000 à 89999"
     tissus = sorted(dossier.glob("[0-9]*.npz"), key=lambda f: int(f.name.split(".")[0]) if f.name.count(".") == 1 else -1)
     tissus = [str(f) for f in tissus if f.name.count(".") == 1]
@@ -672,10 +701,18 @@ def monter(dossier, sortie, n=4000, lampes=6, graine=1, fils=12, genres=(BLANCS,
             S.append(z["signature"])
     proche, D = proches(S)
     print(len(tissus), "tissus,", int(proche.sum()) // 2, "paires trop proches, distance médiane", round(float(np.median(D)), 2), flush=True)
+    etoffe = None
+    if series is not None:
+        from labo.trame import etoffes
+
+        noms = [f"{prefixe}{Path(f).stem}" for f in tissus]
+        e, douteux = etoffes(noms, series)
+        etoffe, proche = e.numpy(), douteux.numpy()
+        print(len(set(etoffe.tolist())), "étoffes,", int((np.bincount(etoffe) > 1).sum()), "en plusieurs coloris", flush=True)
     (sortie / "lampes").mkdir(parents=True, exist_ok=True)
     taches = [(60_000 + i, graine, lampes, sortie, genres) for i in range(n)]
     neuf = multiprocessing.get_context("spawn")  # un processus recopié après les fils d'OpenCV peut se bloquer
-    with ProcessPoolExecutor(fils, mp_context=neuf, initializer=_preparer_lot, initargs=(tissus, proche)) as ex:
+    with ProcessPoolExecutor(fils, mp_context=neuf, initializer=_preparer_lot, initargs=(tissus, proche, etoffe)) as ex:
         for i, _ in enumerate(ex.map(_un_montage, taches, chunksize=4), 1):
             if i % 200 == 0:
                 print(i, "sur", n, flush=True)
@@ -700,7 +737,9 @@ def principal(argv=None):
     m.add_argument("--fils", type=int, default=12)
     m.add_argument("--blancs", type=float, default=BLANCS, help="part des montages dont tous les tissus ont le même blanc")
     m.add_argument("--origine", type=float, default=ORIGINE, help="part des montages aux vraies couleurs des tissus. Le reste : une petite palette partagée")
-    m.set_defaults(faire=lambda a: monter(a.dossier, a.sortie, a.n, a.lampes, a.graine, a.fils, (a.blancs, a.origine)))
+    m.add_argument("--series", type=lambda f: json.loads(Path(f).read_text(encoding="utf-8")), help="séries de coloris (`resultats/series_coloris.json`) : les coloris d'une étoffe portent la même étiquette (E165)")
+    m.add_argument("--prefixe", default="rc", help="`rcc` pour les tissus de contrôle")
+    m.set_defaults(faire=lambda a: monter(a.dossier, a.sortie, a.n, a.lampes, a.graine, a.fils, (a.blancs, a.origine), a.series, a.prefixe))
     a = p.parse_args(argv)
     a.faire(a)
 

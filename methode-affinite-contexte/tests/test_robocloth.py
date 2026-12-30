@@ -194,3 +194,17 @@ def test_telecharger_de_bout_en_bout(tmp_path):
         assert z["lampes"].shape == (4, 3) and (z["lampes"][:, 2] > 0.5).all() and {"base", "i4", "albedo", "signature"} <= set(z.files)
     rc.telecharger(tmp_path, "1-2", photos=4, fils=2, source=s)
     assert s.plages == 8
+
+
+def test_les_coloris_d_une_etoffe_portent_la_meme_etiquette():
+    """E165 : 0, 1 et 2 sont trois coloris d'une étoffe, 3 et 4 deux autres. Le couple douteux (3, 4) ne paraît jamais ensemble, et une étoffe ne revient pas deux fois."""
+    etoffe, douteux = np.array([0, 0, 0, 1, 2, 3]), np.zeros((6, 6), bool)
+    douteux[3, 4] = douteux[4, 3] = True
+    vus = 0
+    for g in range(60):
+        q = rc.choisir_etoffes(np.random.default_rng(g), etoffe, douteux, 3)
+        e = [{int(etoffe[i]) for i in p} for p in q]
+        assert all(len(x) == 1 for x in e) and len(set.union(*e)) == len(q) and not {1, 2} <= set.union(*e)
+        assert all(len(set(p)) == len(p) for p in q)
+        vus += any(len(p) > 1 for p in q)
+    assert vus > 30
