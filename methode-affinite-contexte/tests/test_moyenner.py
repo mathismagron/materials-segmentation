@@ -74,3 +74,22 @@ def test_le_zero_ne_bouge_plus_avec_le_nombre_de_vues():
     brute, juste = cote_moyenne(m, 5.0), sans_bruit_des_vues(V, P, N, "Z", 5.0)
     assert brute[~g][:, ~g].mean() - brute[g][:, g].mean() > 2
     assert abs(juste[~g][:, ~g].mean() - juste[g][:, g].mean()) < 0.3
+
+
+def test_deux_points_jamais_vus_ne_se_ressemblent_pas():
+    """Aucune vue ne les montre d'assez près : leur description vide les rendait identiques, donc surs d'être la même matière."""
+    import numpy as np
+    import torch
+
+    from labo.reel.moyenner import sans_bruit_des_vues
+
+    h = np.random.default_rng(2)
+    P, N, V = vues_plates(h, lambda k, P: (np.full(len(P), 0.9), h.normal(0, 0.1, (len(P), 6))))
+    Q = np.concatenate([P, P[:2] + [0, 0, 1e4]])
+    N = np.concatenate([N, N[:2]])
+    muet = sans_bruit_des_vues(V, Q, N, "Z", 5.0)
+    assert muet[-2:].abs().max() == 0
+    moyenne = torch.zeros(len(Q), 6)
+    moyenne[-1] = 3.0
+    S = sans_bruit_des_vues(V, Q, N, "Z", 5.0, moyenne)
+    assert S[-1, -2] == -6 and S[-2, -2] > 3

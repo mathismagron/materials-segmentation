@@ -71,13 +71,22 @@ def resumer(vus, L):
     return m, n.clamp_min(1), float(s2.mean()) if len(s2) else 0.0
 
 
-def sans_bruit_des_vues(V, P, N, cle, biais):
+def sans_bruit_des_vues(V, P, N, cle, biais, moyenne=None):
     """E161 : la cote entre deux points, au même zéro quel que soit leur nombre de vues.
 
     Le biais d'une tête est appris entre deux descriptions d'une seule vue. Une moyenne de vues perd du bruit, donc la distance baisse et la cote monte, sans que la matière ait changé : +0,7 à +1,0 de une à quatre vues.
-    On rend ce bruit à chaque couple : cote = biais - |zi - zj|² - s² (2 - 1/mi - 1/mj), où s² est la dispersion d'un point entre ses vues et m son nombre effectif de vues."""
-    m, n, s2 = resumer(vus_par(V, P, N, cle), len(P))
-    return (biais - torch.cdist(m, m) ** 2 - s2 * (2 - 1 / n[:, None] - 1 / n[None])).clamp(-6, 6)
+    On rend ce bruit à chaque couple : cote = biais - |zi - zj|² - s² (2 - 1/mi - 1/mj), où s² est la dispersion d'un point entre ses vues et m son nombre effectif de vues.
+
+    Un point qu'aucune vue ne voit d'assez près n'a pas de description ici. Deux tels points se ressemblaient parfaitement, donc obtenaient la cote la plus haute. Ils gardent leur description d'avant (`moyenne`), comme vue une fois, ou à défaut se taisent."""
+    vus = vus_par(V, P, N, cle)
+    m, n, s2 = resumer(vus, len(P))
+    seuls = torch.ones(len(P), dtype=torch.bool)
+    for i, _, _ in vus:
+        seuls[i.cpu()] = False
+    if moyenne is not None:
+        m[seuls] = moyenne.to(m)[seuls]
+    S = (biais - torch.cdist(m, m) ** 2 - s2 * (2 - 1 / n[:, None] - 1 / n[None])).clamp(-6, 6)
+    return S if moyenne is not None else S.masked_fill(seuls[:, None] | seuls[None], 0.0)
 
 
 def a_angle_egal(V, P, N, cle, biais, largeur=0.07):
@@ -107,7 +116,7 @@ def cote_selon(facon, V, P, N, nom, biais, moyenne=None):
     """Cote [L, L] d'une tête entre points de surface. `moyenne` : descriptions déjà moyennées par `labo.surface.nappe`, pour `~`."""
     if facon == "~":
         return cote_moyenne(moyenne, biais)
-    return (a_angle_egal if facon == "^" else sans_bruit_des_vues)(V, P, N, nom, biais)
+    return a_angle_egal(V, P, N, nom, biais) if facon == "^" else sans_bruit_des_vues(V, P, N, nom, biais, moyenne)
 
 
 def preparer(tache):
@@ -137,7 +146,7 @@ def preparer(tache):
     e = np.array([E[k][i] for k, i in pool])
     if objet == "sneakers":
         e = np.where(cote(P) == -1, e, -1)
-    A = [*(s[f"S|{t}"] for t in (*reseaux, *tetes)), *(cote_moyenne(s[f"Z|{t}"], biais[t]) for t in tetes), *(cote_selon("#", V, P, N, f"C|{t}", biais[t]) for t in tetes), *((cote_selon("^", V, P, N, f"C|{t}", biais[t]) for t in tetes) if angle else ())]
+    A = [*(s[f"S|{t}"] for t in (*reseaux, *tetes)), *(cote_moyenne(s[f"Z|{t}"], biais[t]) for t in tetes), *(cote_selon("#", V, P, N, f"C|{t}", biais[t], s[f"Z|{t}"]) for t in tetes), *((cote_selon("^", V, P, N, f"C|{t}", biais[t]) for t in tetes) if angle else ())]
     h, T = np.random.default_rng(0), {}
     ms = [m for m in np.unique(e[e > 0]) if (e == m).sum() >= 8]
     for a, m in enumerate(ms):
@@ -175,10 +184,11 @@ def principal():
     deux = [o for o in objets if B[o][1].min() != B[o][1].max()]
     for essai in a.essais:
         col = [noms.index(x) for x in essai.split("+")]
-        par = {o: perte(B[o], col, *apprendre([B[x] for x in appris if x != o], col)) for o in objets}
         r, c = apprendre([B[o] for o in appris], col)
-        airs = {o: aire(-(x := (B[o][0][:, col].double() @ r).numpy())[(y := B[o][1].numpy() > 0)], -x[~y]) for o in deux}
-        R[essai] = {"poids": dict(zip(essai.split("+"), r.tolist())), "zero": c, "perte_hors": float(np.mean([par[o] for o in appris])), "par_objet": par, "aire": airs}
+        sans = {o: apprendre([B[x] for x in appris if x != o], col) if o in appris else (r, c) for o in objets}  # l'aire et les cartes lisent les mêmes poids que la perte
+        par = {o: perte(B[o], col, *sans[o]) for o in objets}
+        airs = {o: aire(-(x := (B[o][0][:, col].double() @ sans[o][0]).numpy())[(y := B[o][1].numpy() > 0)], -x[~y]) for o in deux}
+        R[essai] = {"poids": dict(zip(essai.split("+"), r.tolist())), "zero": c, "sans": {o: {"poids": dict(zip(essai.split("+"), sans[o][0].tolist())), "zero": sans[o][1]} for o in appris}, "perte_hors": float(np.mean([par[o] for o in appris])), "par_objet": par, "aire": airs}
         print(f"{essai:24s} hors objet {R[essai]['perte_hors']:.4f}  aire {np.mean([airs[o] for o in appris if o in airs]):.4f} | minotaur {par['minotaur']:.3f} {airs['minotaur']:.3f} | sneakers {par['sneakers']:.3f} {airs['sneakers']:.3f} | "
               + " ".join(f"{n} {x:.2f}" for n, x in R[essai]["poids"].items()) + f" zéro {c:+.2f}", flush=True)
     a.sortie.write_text(json.dumps(R, indent=1, ensure_ascii=False), encoding="utf-8")

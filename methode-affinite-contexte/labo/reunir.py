@@ -236,6 +236,12 @@ def sur_le_maillage(N, P, T, e):
     return P[vu], T[np.ix_(vu, vu)], e[vu]
 
 
+def reglages_de(objet, a):
+    """Poids et zéro des avis. `--strict` : appris sans l'objet lu. Les poids communs l'ont vu, sauf `sneakers`, `minotaur` et `d12_jarre`, et `d05_bouilloire` y gagnait 0,09."""
+    r = json.loads(a.reglages.read_text(encoding="utf-8"))[a.essai]
+    return r["sans"].get(objet, r) if getattr(a, "strict", False) else r
+
+
 def cote_des_points(objet, cas, a):
     """Points de surface, somme pesée des avis entre eux, leur matière (0 inconnue), le nom des matières, et la cote de chaque réseau physique entre les mêmes points. Comme `labo.reel.couples.nappe_de`, mais un objet sans annotation passe aussi. `sneakers` : zone de réglage seule."""
     from labo.reel.cotes import verite_de
@@ -244,7 +250,7 @@ def cote_des_points(objet, cas, a):
     from labo.reel.zones import cote
     from labo.surface import BORNE, nappe
 
-    r, membres = json.loads(a.reglages.read_text(encoding="utf-8"))[a.essai], a.essai.split("+")
+    r, membres = reglages_de(objet, a), a.essai.split("+")
     reseaux, moyennees = [m for m in membres if m.rstrip("~^#") not in a.tetes], [m for m in membres if m[-1] in FACONS]
     V, L = nappe_des_reseaux(objet, cas, reseaux, a)
     biais, E, noms = {}, [], []
@@ -320,7 +326,7 @@ def mesurer(objet, a):
     from labo import pieces3d as p3
 
     torch.set_num_threads(1)
-    fichier, r = mesures_de(a.sortie, a.essai, objet), json.loads(a.reglages.read_text(encoding="utf-8"))[a.essai]
+    fichier, r = mesures_de(a.sortie, a.essai, objet), reglages_de(objet, a)
     age = lambda dossier, motif: max((f.stat().st_mtime for f in Path(dossier).glob(motif)), default=0)
     pieces = [age(a.dossier, f"{objet}.pt"), age(a.decoupe / objet / "3d", "*_surface.npz")] if a.decoupe else [age(a.dossier, f"{objet}.pt"), hashlib.sha256(a.regles.read_bytes()).hexdigest()]
     cle = [a.essai, r["poids"], r["zero"], {t: [(x, age(x, f"{objet}_*.npz")) for x in d.split("+")] for t, d in a.tetes.items()}, str(a.dossier), str(a.decoupe), pieces, str(a.rasters), str(a.lectures), a.sans_verite, "bord, points du maillage seuls, réseaux"]  # le dernier mot change quand les mesures gardées changent de forme
@@ -546,6 +552,7 @@ def principal(argv=None):
         q.add_argument("--rasters", type=Path, default=S / "e102/refs")
         q.add_argument("--nappes", type=Path, default=S / "nappes_reseaux", help="où garder la cote des réseaux entre les points")
         q.add_argument("--lectures", type=Path, help="`<dossier>/<réseau>` au lieu des lectures de développement")
+        q.add_argument("--strict", action="store_true", help="poids et zéro des avis appris sans l'objet lu")
         q.add_argument("--sans_verite", action="store_true", help="un objet sans annotation : il se réunit, il ne se note pas")
         q.add_argument("--dev", default="cpu", help="où se découpent les pièces")
         if n == "faire":
