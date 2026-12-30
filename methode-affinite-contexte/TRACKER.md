@@ -4123,6 +4123,11 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   5. Une pièce jamais vue près du miroir était dite mate, et la trame parlait à tort. Corrigé en option (`--miroir`).
   6. **Chaque vue a sa propre exposition** : un même point change de clarté d'un facteur 4,4 sur `d09_radio`, 2,4 sur `Shoe`. À corriger en refaisant les photos.
 - **Critère, écrit le 2026-12-30 à 03:30 UTC avant toute note** : une correction reste si, à réglages inchangés, l'ARI moyen des dix-neuf objets ne baisse pas de plus de 0,005, si le F à 0,5 mm ne baisse pas, et si le total des matières entières ne baisse pas. Elles se lisent une par une, dans l'ordre ci-dessus.
+  7. **L'envers d'une paroi, le plus grave** (second critique, 03:36 UTC). Le scan de `sneakers` n'a pas d'intérieur. Un rayon qui entre par l'ouverture touche le dos de la coque extérieure, `extraction.py` retourne sa normale et garde le point. La semelle intérieure se retrouvait donc collée sur la coque, la mousse et la tige. La chaîne de la preuve compare les normales et n'en souffre presque pas. La chaîne à trame range les nœuds par cube, sans normale : ses pièces mêlaient les deux faces.
+     - **Vérifié par un lancer de rayons** (`labo.envers`) : 3,2 % des cellules de `sneakers`, jusqu'à 7,6 % dans une vue, soit 14 % des points de surface. Moins de 0,2 % sur tous les autres objets, une fois mis de côté `d09_radio`, dont des panneaux sont seulement orientés à l'envers.
+     - **Corrigé** : ces cellules sortent des nœuds, des pièces, du tirage et de la trame, et prennent la pièce la plus proche dans l'image.
+     - **Effet, 03:57 UTC, même réglage** : `sneakers` passe de 8 à **11 matières entières** et de 16 à 11 groupes, mais son ARI tombe de 0,733 à **0,649**. Coque, mousse et film se réunissent. Les points de semelle égarés dans leurs pièces les tenaient séparés par accident. **La note de 0,75 annoncée hier était donc en partie un artefact.** Une fois nettoyée, la chaîne à trame reste devant celle de la preuve sur cet objet (0,649 contre 0,553), avec une matière entière de moins (11 contre 12).
+     - Tout objet creux au scan ouvert est concerné : chaussure, tasse, chapeau, sac.
 - **Bords corrigés, lecture à 03:29 UTC : gardés.** ARI moyen 0,937 (+0,0003), F à 0,5 mm 0,800 au lieu de 0,795, 65 matières entières dans les deux cas. `d09_radio` passe de 0,859 à 0,885 et ses contours de 0,55 à 0,65. `sneakers` perd 0,013 d'ARI et gagne 0,02 de contours. Les autres ne bougent pas de plus de 0,002, sauf les contours de `moka_pot` et de `buddha` (-0,02 et -0,03).
 
 ### E162. Quand les deux chaînes se contredisent
@@ -4155,7 +4160,25 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **La faute** : dans RoboCloth, les 400 tissus d'apprentissage ne font que 167 étoffes au plus. **1 691 couples d'une même étoffe ont été appris comme deux matières différentes**, dont 909 avec une clarté du simple au double et 312 au quadruple. 535 autres étaient écartés comme « trop proches ». Aucun n'a jamais servi d'exemple d'une même matière. Pour Bonn, 99 à l'envers et 63 écartés. Têtes visuelles et têtes de trame ont donc appris le contraire de la règle : « même tissu d'une autre couleur, une seule matière ».
 - **Ce que cela peut expliquer** : la doublure noire et la languette jaune de `sneakers`, et la cote qui baisse avec l'écart de clarté.
 - **Premier essai, la trame** (ne lit que le relief, trois minutes par tête) : même recette, trois graines, étoffes au lieu de tissus, chaque étoffe pèse pareil, un tiers du lot en seconds coloris. **Critère, écrit à 03:49 UTC avant d'apprendre** : sur les étoffes de contrôle dont aucun coloris n'a servi, perte plus basse d'au moins 5 % que les têtes actuelles jugées avec les mêmes étiquettes. Sur `sneakers`, tige et talon toujours sous -2.
+- **Lecture de la trame, 03:53 UTC : critère manqué, dans l'autre sens.** Étoffes neuves, trois têtes réunies, fenêtre de 6 mm : perte de 0,440 au lieu de 0,400, aire 0,913 au lieu de 0,943. Les nouvelles têtes réunissent à tort 18 % des couples au lieu de 8 %. Le relief ne lit pas la couleur, il n'avait donc rien à désapprendre, et peser chaque étoffe pareil réduit la variété. Les têtes de trame ne changent pas.
 - **Second essai, une tête visuelle** : des montages où une étoffe apparaît en deux ou trois coloris sous une seule étiquette. Critère à écrire avant.
+
+### E166. Le réseau physique réappris, rejugé sur des données propres
+
+- **Pourquoi** : hier, N146 et N146b (réappris sur les scènes de chaussures) baissaient l'erreur de 5 à 7 % sans changer les cartes. Mais `sneakers` était jugée sur des pièces mêlées. Sur les points nettoyés, cote moyenne entre deux matières :
+
+  | | t13 | M1 | N115 | N146b | cinq têtes | tête fine P5 |
+  |---|---|---|---|---|---|---|
+  | mousse et coque | +0,8 | +1,2 | +0,4 | **-0,7** | +1,9 | +0,8 |
+  | coque et film | +1,0 | +1,2 | +0,8 | **+0,4** | +2,3 | +1,5 |
+  | mousse et film | +0,5 | +1,1 | +1,4 | +0,7 | +1,0 | **-0,1** |
+  | daim et coque | +0,1 | +0,8 | -0,1 | **-1,3** | -1,0 | -1,8 |
+  | lacet et daim | +0,6 | 0,0 | -0,6 | **-0,7** | +2,5 | +1,6 |
+  | une même matière, entre deux pièces | +0,8 à +2,2 | | | +0,3 à +2,5 | +2,4 à +3,9 | +2,0 à +3,2 |
+
+  Les scènes de chaussures ont donc bien appris quelque chose que les cartes cachaient.
+- **N155** : même recette que N146, départ N115, 8 000 pas, huit lots, **sans aucune Reebok ni la cafetière** (`~/s/propres`), avec les scènes à plastiques nervurés. Seconde graine si la première tient.
+- **Critère, écrit le 2026-12-30 à 03:59 UTC avant d'apprendre** : à la place de N115, mêmes réglages communs, `sneakers` nettoyée. ARI moyen des dix-neuf objets pas plus bas de 0,005, `sneakers` à 0,70 au moins avec au moins 11 matières entières, total des matières entières en hausse. Puis les quatre scènes d'E156, pas plus bas de 0,01, et les vérités neuves.
 
 ## Pièges relevés
 
