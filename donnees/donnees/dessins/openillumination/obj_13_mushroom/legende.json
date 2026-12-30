@@ -42,7 +42,7 @@
     "pastilles"
    ],
    "trait": "rouge_vert",
-   "seuil": 0.3,
+   "seuil": 0.48,
    "haut": "rouge",
    "bas": "pastilles"
   }
@@ -56,19 +56,19 @@
  },
  "materiaux": [
   {
-   "nom": "tissu_rouge_ras",
+   "nom": "tissu_rouge_a_poil",
    "couleur": [235, 90, 60],
-   "description": "tissu rouge du chapeau, à poil court et couché"
+   "description": "tissu rouge du chapeau, à poil couché, qui dépasse parfois de 2 à 3 mm"
   },
   {
-   "nom": "poil_blanc_long",
+   "nom": "touffes_blanches",
    "couleur": [250, 215, 70],
-   "description": "touffes blanches des pastilles, hautes de 1 à 2 mm au-dessus du rouge"
+   "description": "touffes blanches épaisses des pastilles, 1 à 2 mm plus hautes que le rouge"
   },
   {
    "nom": "tissu_blanc_ras",
    "couleur": [90, 190, 235],
-   "description": "tissu blanc fin et sans poil du pied et du dessous du chapeau, à fines côtes"
+   "description": "tissu blanc à fines côtes, presque sans poil, du pied et du dessous du chapeau"
   }
  ],
  "zones": [
@@ -79,8 +79,8 @@
     "rouge",
     "chapeau"
    ],
-   "matiere": "tissu_rouge_ras",
-   "raison": "Un tissu à poil court et couché, le même partout. Il paraît plus sombre par endroits : c'est de l'ombre et le sens du poil."
+   "matiere": "tissu_rouge_a_poil",
+   "raison": "Un tissu à poil couché, le même partout. Il paraît plus sombre par endroits : c'est de l'ombre et le sens du poil."
   },
   {
    "nom": "pastilles",
@@ -88,19 +88,19 @@
    "pieces": [
     "pastilles"
    ],
-   "matiere": "poil_blanc_long",
+   "matiere": "touffes_blanches",
    "ordre": 1,
    "question": "Les pastilles blanches du chapeau sont-elles une autre matière que le tissu rouge ?",
-   "raison": "Contre : les coutures du chapeau les coupent net, donc elles étaient déjà dans le tissu avant l'assemblage. Pour : ce sont de vraies touffes, bien plus longues que le poil rouge, qui dépassent et font de l'ombre. Ta règle dit que fourrure longue et tissu ras font deux matières. Les deux annotateurs répondent oui.",
-   "indices": "hauteur au-dessus du rouge : 1,1 à 2,3 mm sur le maillage, pourtant lissé (19 pastilles mesurées par les deux annotateurs)",
+   "raison": "Pour : ce sont de vraies touffes, épaisses et dressées, qui dépassent du rouge et font de l'ombre, alors que le poil rouge est couché. Contre : le rouge a aussi du poil, parfois long de 2 à 3 mm, et les coutures du chapeau coupent net les pastilles, donc elles étaient dans le tissu, ou fixées dessus, avant l'assemblage. La règle du groupe : deux tissus au relief fin différent font deux matières, mais un même tissu dont le tissage change n'en fait qu'une.",
+   "indices": "hauteur au-dessus du rouge : 0,7 à 2,3 mm sur le maillage, pourtant lissé, 1,2 mm en médiane (39 pastilles)",
    "reponses": [
     {
      "texte": "Oui, une matière à part",
-     "matiere": "poil_blanc_long"
+     "matiere": "touffes_blanches"
     },
     {
      "texte": "Non, le même tissu que le rouge",
-     "matiere": "tissu_rouge_ras"
+     "matiere": "tissu_rouge_a_poil"
     }
    ],
    "vues": [
@@ -117,10 +117,16 @@
      "cadre": [220, 110, 640, 430]
     },
     {
-     "pose": 19,
-     "note": "les poils dépassent sur le bord",
-     "vue": "maximum",
-     "cadre": [560, 300, 768, 570]
+     "pose": 5,
+     "note": "à contre-jour, le poil dépasse sur le rouge, en haut, comme sur la pastille, au milieu",
+     "led": 20,
+     "cadre": [90, 130, 250, 290]
+    },
+    {
+     "pose": 5,
+     "note": "le même endroit, sans reflets",
+     "vue": "mediane",
+     "cadre": [90, 130, 250, 290]
     }
    ]
   },
@@ -133,8 +139,8 @@
    "matiere": "tissu_blanc_ras",
    "ordre": 2,
    "question": "Le dessous blanc du chapeau est-il le même tissu que le pied ?",
-   "raison": "La même teinte, la même surface sans poil, et les mêmes fines côtes, espacées d'un peu plus d'un millimètre. Elles sont un peu plus nettes sur le pied. Les deux annotateurs répondent oui.",
-   "indices": "écart entre deux côtes : 1,2 à 1,4 mm sur le pied, 1,1 à 1,3 mm sur le dessous",
+   "raison": "La même teinte, la même surface sans poil, et les mêmes fines côtes, espacées d'un peu plus d'un millimètre. Elles sont un peu plus nettes sur le pied. Rien ne le prouve tout à fait.",
+   "indices": "écart entre deux côtes : 1,1 à 1,4 mm sur le pied, 1,1 à 1,3 mm sur le dessous",
    "reponses": [
     {
      "texte": "Oui, le même tissu",
@@ -154,9 +160,9 @@
     },
     {
      "pose": 19,
-     "note": "celles du dessous",
-     "led": 28,
-     "cadre": [140, 400, 400, 560]
+     "note": "les mêmes côtes sur le dessous, en biais",
+     "led": 27,
+     "cadre": [240, 370, 400, 480]
     },
     {
      "pose": 14,
@@ -175,7 +181,7 @@
   },
   {
    "nom": "coins_de_couture",
-   "titre": "deux petits coins de couture",
+   "titre": "trois petits coins de couture",
    "pieces": [
     "coin_rose",
     "pointe"
@@ -183,12 +189,12 @@
    "statut": "incertain",
    "matiere": null,
    "ordre": 3,
-   "question": "Que sont ces deux petits coins, là où une couture du chapeau rejoint le bord blanc ?",
-   "raison": "Un coin rosé de 3 mm sur 8, où poils rouges et blancs se mêlent, et une pointe floue de 2 mm sur 4. Trop petits pour voir un poil ou une trame.",
+   "question": "Que sont ces trois petits coins, là où une couture du chapeau rejoint le bord blanc ?",
+   "raison": "Un coin rosé de 4 mm sur 8, une pointe floue de 2 mm sur 6 et une languette rosée de 2 mm sur 8. Trop petits pour voir un poil ou une trame. Le coin reste rose sous toutes les lampes, comme la pastille étroite qu'il touche, alors que le tissu blanc à côté reste blanc.",
    "reponses": [
     {
      "texte": "Du poil de pastille",
-     "matiere": "poil_blanc_long"
+     "matiere": "touffes_blanches"
     },
     {
      "texte": "Le tissu blanc du dessous",
@@ -196,7 +202,7 @@
     },
     {
      "texte": "Le tissu rouge",
-     "matiere": "tissu_rouge_ras"
+     "matiere": "tissu_rouge_a_poil"
     }
    ],
    "vues": [
@@ -211,6 +217,12 @@
      "note": "la pointe floue",
      "vue": "mediane",
      "cadre": [360, 370, 500, 480]
+    },
+    {
+     "pose": 4,
+     "note": "la languette rosée",
+     "vue": "mediane",
+     "cadre": [420, 350, 560, 480]
     }
    ]
   },
@@ -223,7 +235,7 @@
    "statut": "incertain",
    "matiere": null,
    "ordre": 4,
-   "raison": "Trois fils gris de 0,6 mm posés sur le rouge. Le maillage ne les contient pas : leur place change un peu d'une photo à l'autre. La bande où ils passent sort de la note. Rien à décider : laisser incertain.",
+   "raison": "Trois fils gris de 0,6 mm posés sur le bas du chapeau. L'un descend sur le bord blanc. Le maillage ne les contient pas : leur place change un peu d'une photo à l'autre. La bande où ils passent sort de la note. Rien à décider : laisser incertain.",
    "reponses": [],
    "vues": [
     {
@@ -715,6 +727,214 @@
     "dessous"
    ],
    "apres": true
+  },
+  {
+   "pose": 0,
+   "contour": [
+    [195, 535],
+    [187, 541],
+    [181, 552],
+    [177, 562],
+    [174, 570],
+    [177, 578],
+    [183, 586],
+    [188, 581],
+    [189, 568],
+    [191, 555],
+    [196, 544]
+   ],
+   "vers": "pastilles",
+   "depuis": [
+    "rouge"
+   ],
+   "apres": true,
+   "raison": "touffe fine prise dans une couture"
+  },
+  {
+   "pose": 0,
+   "contour": [
+    [328, 238],
+    [319, 242],
+    [311, 248],
+    [307, 258],
+    [305, 266],
+    [301, 269],
+    [302, 277],
+    [309, 277],
+    [312, 268],
+    [317, 259],
+    [322, 250],
+    [327, 243]
+   ],
+   "vers": "pastilles",
+   "depuis": [
+    "rouge"
+   ],
+   "apres": true,
+   "raison": "touffe fine prise dans une couture"
+  },
+  {
+   "pose": 18,
+   "contour": [
+    [301, 364],
+    [298, 370],
+    [299, 377],
+    [303, 383],
+    [306, 379],
+    [306, 370],
+    [304, 365]
+   ],
+   "vers": "pastilles",
+   "depuis": [
+    "rouge"
+   ],
+   "apres": true,
+   "raison": "touffe fine prise dans une couture"
+  },
+  {
+   "pose": 14,
+   "contour": [
+    [411, 455],
+    [416, 458],
+    [424, 471],
+    [430, 480],
+    [437, 487],
+    [440, 495],
+    [424, 498],
+    [415, 496],
+    [414, 488],
+    [416, 478],
+    [411, 466]
+   ],
+   "vers": "pastilles",
+   "depuis": [
+    "rouge"
+   ],
+   "apres": true,
+   "raison": "pointe de touffe au bout d'une couture"
+  },
+  {
+   "pose": 19,
+   "contour": [
+    [492, 341],
+    [503, 333],
+    [513, 325],
+    [521, 319],
+    [530, 319],
+    [536, 314],
+    [541, 322],
+    [547, 330],
+    [545, 335],
+    [530, 341],
+    [515, 345],
+    [500, 346]
+   ],
+   "vers": "pastilles",
+   "depuis": [
+    "rouge",
+    "dessous"
+   ],
+   "apres": true,
+   "raison": "touffe posée sur le bord blanc"
+  },
+  {
+   "pose": 4,
+   "contour": [
+    [480, 387],
+    [487, 388],
+    [487, 398],
+    [485, 407],
+    [481, 416],
+    [478, 425],
+    [473, 424],
+    [474, 414],
+    [477, 404],
+    [479, 396]
+   ],
+   "vers": "pointe",
+   "depuis": [
+    "rouge",
+    "fils",
+    "pastilles"
+   ],
+   "apres": true,
+   "raison": "languette rosée entre une pastille et le bord blanc"
+  },
+  {
+   "pose": 21,
+   "contour": [
+    [425, 417],
+    [434, 410],
+    [437, 396],
+    [443, 396],
+    [444, 408],
+    [442, 424],
+    [433, 434],
+    [429, 430],
+    [430, 420]
+   ],
+   "vers": "pointe",
+   "depuis": [
+    "rouge",
+    "dessous",
+    "pastilles"
+   ],
+   "apres": true,
+   "raison": "pointe floue au bout d'une couture"
+  },
+  {
+   "pose": 19,
+   "contour": [
+    [324, 895],
+    [324, 884],
+    [334, 873],
+    [350, 864],
+    [372, 859],
+    [400, 857],
+    [430, 860],
+    [455, 864],
+    [475, 871],
+    [490, 881],
+    [497, 891],
+    [490, 895],
+    [470, 882],
+    [440, 873],
+    [400, 868],
+    [370, 868],
+    [345, 877],
+    [332, 888]
+   ],
+   "vers": "support",
+   "depuis": [
+    "pied"
+   ],
+   "apres": true,
+   "raison": "ombre noire sous le pied, qui n'est pas l'objet"
+  },
+  {
+   "pose": 4,
+   "contour": [
+    [284, 950],
+    [284, 935],
+    [295, 922],
+    [315, 911],
+    [345, 905],
+    [385, 905],
+    [410, 911],
+    [440, 912],
+    [456, 921],
+    [461, 934],
+    [440, 922],
+    [400, 921],
+    [350, 923],
+    [315, 935]
+   ],
+   "vers": "support",
+   "depuis": [
+    "pied"
+   ],
+   "apres": true,
+   "raison": "ombre noire sous le pied, qui n'est pas l'objet"
   }
  ],
  "nom": "claude",
@@ -723,9 +943,9 @@
    "nom": "chapeau_d_un_seul_tissu",
    "fixee_le": "2026-12-30",
    "matieres": {
-    "poil_blanc_long": "tissu_rouge_ras"
+    "touffes_blanches": "tissu_rouge_a_poil"
    },
-   "description": "Le rouge et les pastilles ne font qu'un : les coutures coupent les pastilles, c'est donc une même nappe de tissu à deux longueurs de poil."
+   "description": "Le rouge et les pastilles ne font qu'un. Les coutures coupent les pastilles : elles étaient dans le tissu, ou fixées dessus, avant l'assemblage."
   }
  ],
  "paires": [
@@ -757,7 +977,7 @@
     "pied",
     19,
     380,
-    700
+    740
    ],
    "reponse": "differente",
    "confiance": "sure",
@@ -982,7 +1202,7 @@
    ],
    "reponse": "differente",
    "confiance": "moyenne",
-   "raison": "Poil court et couché, touffe haute de 2 mm. Mais sans doute la même nappe de tissu."
+   "raison": "Poil couché et touffe dressée, plus haute de 1 à 2 mm. Mais peut-être la même nappe de tissu."
   },
   {
    "a": [
@@ -999,7 +1219,7 @@
    ],
    "reponse": "differente",
    "confiance": "sure",
-   "raison": "Le rouge a un poil court, le blanc n'en a pas."
+   "raison": "Le rouge a du poil et pas de côtes, le blanc a des côtes et presque pas de poil."
   },
   {
    "a": [

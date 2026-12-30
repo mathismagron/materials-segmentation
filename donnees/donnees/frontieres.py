@@ -97,8 +97,9 @@ def _continue(surface, k):
     return ndimage.maximum_filter(pleine, 3) - ndimage.minimum_filter(pleine, 3) < SAUT
 
 
-def couleurs(surface, position, normale, cellule, fils=4):
+def couleurs(surface, position, normale, cellule, fils=4, vue="mediane"):
     """Couleur moyenne (RVB linéaire, blanc à 1) de points de la surface dans les photos sans reflets, et poids total des photos.
+    `vue` : `mediane`, ou `eclairee` (`photos.eclairee`) pour un objet mat à plis.
 
     Une photo compte d'autant plus qu'elle voit le point de face. Elle ne compte presque pas au bord d'un objet qui en cache un autre.
     """
@@ -112,8 +113,9 @@ def couleurs(surface, position, normale, cellule, fils=4):
         ids = np.flatnonzero(vues[cellule] & (cos > COS_MIN))
         if not len(ids):
             return None
-        dossier = photos.preparer_pose(surface.obj.jeu, surface.obj.nom, surface.obj.tier, k)
-        image = (np.asarray(Image.open(dossier / "mediane.jpg")).astype(np.float32) / 255) ** photos.GAMMA
+        nom = surface.obj.jeu, surface.obj.nom, surface.obj.tier, k
+        chemin = photos.eclairee(*nom) if vue == "eclairee" else photos.preparer_pose(*nom) / f"{vue}.jpg"
+        image = (np.asarray(Image.open(chemin)).astype(np.float32) / 255) ** photos.GAMMA
         v, u, _ = surface.obj.projeter(k, position[ids])
         zone = surface.zone(k)
         v, u = v - zone[0].start, u - zone[1].start
@@ -149,7 +151,7 @@ def coeurs_locaux(surface, liens, zone, profondeur=0.55, part=0.6, rayon=1.2):
 
 
 def affiner(surface, zone, muettes=(), portee=0.6, lissage=0.3, raideur=3.0, moyennage=0.7, tours=15, ancre=None, garder=None,
-            relief_fin=True, posees=True):
+            relief_fin=True, posees=True, vue="mediane"):
     """Grains de la bande autour des limites de `zone` (une valeur par cellule) et zone de chacun, limites recalées et lissées.
 
     `muettes` : zones sans couleur propre (surfaces mal vues), dont les limites sont seulement lissées. `portee` : déplacement le plus grand.
@@ -163,7 +165,7 @@ def affiner(surface, zone, muettes=(), portee=0.6, lissage=0.3, raideur=3.0, moy
     coeur, fond = coeurs_locaux(surface, liens, zone)
     bande = fond <= portee + 2 * surface.taille
     grains = decouper(surface, bande)
-    couleur, poids = _couleurs_gardees(surface, grains, garder)
+    couleur, poids = _couleurs_gardees(surface, grains, garder, vue)
     n = len(grains)
     grains.couleur_cellules, grains.poids_cellules = couleur[n:], poids[n:]
     traits = np.column_stack([couleur, _relief(surface, grains) if relief_fin else np.zeros(len(couleur), np.float32)])
@@ -353,15 +355,15 @@ def _voisinage(points, normales, aires, n, lissage, voisins=28, bloc=300_000):
     return csr_matrix((poids.ravel(), indices.ravel(), np.arange(0, n * voisins + 1, voisins)), (n, len(points)))
 
 
-def _couleurs_gardees(surface, grains, garder):
+def _couleurs_gardees(surface, grains, garder, vue="mediane"):
     """Couleurs des grains puis des cellules. `garder` : fichier où les relire si rien n'a changé, car leur mesure prend une minute."""
-    marque = f"{VERSION}_{len(grains)}_{float(grains.position.sum()):.1f}_{json.loads((surface.dossier / 'pret.json').read_text())['empreinte']}"
+    marque = f"{VERSION}{'' if vue == 'mediane' else '_' + vue}_{len(grains)}_{float(grains.position.sum()):.1f}_{json.loads((surface.dossier / 'pret.json').read_text())['empreinte']}"
     if garder is not None and garder.exists():
         with np.load(garder) as z:
             if str(z["marque"]) == marque:
                 return z["couleur"], z["poids"]
     couleur, poids = couleurs(surface, np.concatenate([grains.position, surface.position]), np.concatenate([grains.normale, surface.normale]),
-                              np.concatenate([grains.cellule, np.arange(len(surface))]))
+                              np.concatenate([grains.cellule, np.arange(len(surface))]), vue=vue)
     if garder is not None:
         commun.remplacer(garder, lambda f: np.savez(f, marque=marque, couleur=couleur, poids=poids))
     return couleur, poids

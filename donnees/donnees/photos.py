@@ -76,8 +76,9 @@ def verifier_cache(obj):
     anciennes = json.loads(chemin.read_text()) if chemin.exists() else None
     if anciennes is not None and anciennes != actuelles:
         (base / "echelle.json").unlink(missing_ok=True)
-        for vignette in base.glob("pose_*/vignette.jpg"):
-            vignette.unlink()
+        for motif in ("vignette", "eclairee"):
+            for image in base.glob(f"pose_*/{motif}.jpg"):
+                image.unlink()
     chemin.write_text(json.dumps(actuelles))
 
 
@@ -117,6 +118,25 @@ def preparer_pose(jeu, objet, tier, k):
     petite.save(provisoire, format="JPEG", quality=85)
     provisoire.replace(base / "vignette.jpg")
     return base
+
+
+def eclairee(jeu, objet, tier, k):
+    """Chemin d'une vue de plus, faite à la demande : chaque pixel sous les lampes qui l'éclairent le mieux, la plus forte mise à part.
+
+    Dans la vue sans reflets, l'ombre d'un pli grise le bord des deux tissus qui s'y rejoignent, et la limite y paraît décalée. Pas pour un objet
+    brillant : ses reflets y restent.
+    """
+    chemin = preparer_pose(jeu, objet, tier, k) / "eclairee.jpg"
+    if not chemin.exists():
+        obj = geometrie.charger(jeu, objet, tier)
+        leds = _lire(obj, k, cellules.cadre(obj.masque(k)))
+        n = len(leds)
+        image = np.partition(leds, [n - 4, n - 3, n - 2, n - 1], axis=0)[n - 4:n - 1].mean(0)
+        ton = (np.clip(image / echelle(obj)["blanc"], 0, 1) ** (1 / GAMMA) * 255 + 0.5).astype(np.uint8)
+        provisoire = chemin.with_name(f"eclairee.{os.getpid()}.{threading.get_ident()}.tmp")
+        Image.fromarray(ton).save(provisoire, format="JPEG", quality=QUALITE, subsampling=0)
+        provisoire.replace(chemin)
+    return chemin
 
 
 class Preparation:

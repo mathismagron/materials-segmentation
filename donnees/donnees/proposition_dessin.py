@@ -17,6 +17,7 @@ Réglages de `legende.json` :
 - `noms` : pour chaque annotateur, sa pièce vers la nôtre. Une pièce absente ne compte pas
 - `couleurs` : pièces qu'un dessin suit mal et que la couleur sépare. `{"dans": ["chapeau"], "trait": "rouge_vert", "seuil": 0.4,
   "haut": "tissu_rouge", "bas": "pastilles", "ilot": 2.0}`
+- `vue` : photos où lire la couleur. `eclairee` par défaut, pour un objet mat à plis. `mediane` pour un objet brillant
 - `portee`, `lissage` : déplacement le plus grand d'une limite et rayon de son lissage, en mm. `scan` : vrai si le maillage est un vrai scan, dont le
   relief fin aide à placer les limites
 - `lisses` : couples de pièces dont la limite se lisse largement, `[["pied", "dessous", 3.0]]` (rayon en mm) : même matière, ou creux que le
@@ -33,6 +34,7 @@ import json
 from importlib.resources import files
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 from . import cellules, commun, contours, dessiner, frontieres, photometrie, proposition
 
@@ -53,19 +55,19 @@ def lire(jeu, objet):
     return legende, dessins, base.joinpath("fiche.md").read_text(encoding="utf-8")
 
 
-def couleur(surface):
-    """Couleur de chaque cellule sur les photos sans reflets, gardée dans le cache tant que rien ne change."""
+def couleur(surface, vue="eclairee"):
+    """Couleur de chaque cellule sur les photos, gardée dans le cache tant que rien ne change."""
     from . import geometrie, photos
 
     obj = geometrie.charger(surface.obj.jeu, surface.obj.nom, surface.obj.tier)
     photos.verifier_cache(obj)
-    marque = f"{len(surface)}_{commun.empreinte(p for k in range(obj.n_poses) for p in obj.fichiers_images(k))}"
+    marque = f"{vue}_{len(surface)}_{commun.empreinte(p for k in range(obj.n_poses) for p in obj.fichiers_images(k))}"
     fichier = surface.dossier / "couleur.npz"
     if fichier.exists():
         with np.load(fichier) as z:
             if str(z["marque"]) == marque:
                 return z["couleur"], z["poids"]
-    rvb, poids = frontieres.couleurs(surface, surface.position, surface.normale, np.arange(len(surface)))
+    rvb, poids = frontieres.couleurs(surface, surface.position, surface.normale, np.arange(len(surface)), vue=vue)
     commun.remplacer(fichier, lambda f: np.savez(f, couleur=rvb, poids=poids, marque=marque))
     return rvb, poids
 
@@ -98,8 +100,6 @@ def appliquer(surface, piece, retouches, numero):
 
 def lisser_limite(surface, piece, a, b, rayon, voisines=60):
     """Limite entre les pièces `a` et `b` seulement : chaque cellule prend celle des deux qui domine dans `rayon`."""
-    from scipy.spatial import cKDTree
-
     piece, ici = piece.copy(), np.flatnonzero(np.isin(piece, (a, b)))
     # Un tirage régulier suffit : un disque de 3 mm contient des centaines de cellules.
     sources = ici[:: max(int(np.pi * rayon**2 / surface.taille**2 / voisines), 1)]
@@ -141,16 +141,21 @@ def decouper(surface, legende, dessins):
         votes[auteur][votes[auteur] > len(noms)] = 0
     final = votes.pop("final", np.zeros(len(surface), np.uint8))
     poses = np.stack(list(votes.values()))
-    rvb, poids = couleur(surface)
+    rvb, poids = couleur(surface, legende.get("vue", "eclairee"))
     t = traits(surface, rvb, poids, legende.get("rayon", 0.5))
     liens = contours.voisines(surface)
     graines = contours.coeurs(surface, liens, reunir(poses, final), [0, *pieces.values()])
     piece = contours.ajuster(surface, liens, graines, np.column_stack([1.5 * t[:, 0], 3 * t[:, 1], 3 * t[:, 2], *(0.8 * surface.normale.T)])).astype(np.uint8)
     seuils = np.array([0.0, *(legende.get("ilots", {}).get(n, 3.0) for n in noms)])
     for r in legende.get("couleurs", []):
-        ici = np.isin(piece, [numero[x] for x in r["dans"]]) & np.isfinite(t[:, 0])
+        ici = np.isin(piece, [numero[x] for x in r["dans"]])
+        connue = np.isfinite(t[:, 0])
         haut = t[:, TRAITS.index(r["trait"])] > r["seuil"]
-        piece[ici] = np.where(haut[ici], numero[r["haut"]], numero[r["bas"]])
+        piece[ici & connue] = np.where(haut[ici & connue], numero[r["haut"]], numero[r["bas"]])
+        # Une cellule sans couleur sûre (bord d'une touffe) suit la plus proche qui en a une, au lieu de garder la pièce du dessin.
+        sources, aveugles = np.flatnonzero(ici & connue), np.flatnonzero(ici & ~connue)
+        if len(sources) and len(aveugles):
+            piece[aveugles] = piece[sources[cKDTree(surface.position[sources]).query(surface.position[aveugles], workers=-1)[1]]]
     piece = lisser_ilots(surface, piece, seuils)
     piece, _ = appliquer(surface, piece, [r for r in legende.get("retouches", []) if not r.get("apres")], numero)
     return piece, numero, liens, (rvb, poids), {**votes, "final": final}
@@ -158,8 +163,6 @@ def decouper(surface, legende, dessins):
 
 def lisser_ilots(surface, piece, seuils, rayon=1.5, voisines=40):
     """Une tache plus petite que le seuil de sa pièce rejoint la pièce la plus présente autour d'elle."""
-    from scipy.spatial import cKDTree
-
     for _ in range(2):
         petite = proposition.ilots(surface, piece) < seuils[piece]
         ids = np.flatnonzero(petite)
@@ -175,10 +178,11 @@ def lisser_ilots(surface, piece, seuils, rayon=1.5, voisines=40):
     return piece
 
 
-def chiffres(surface, zone, liste, rvb, poids, votes, vers, sures):
-    """`P:zone` : part de la surface vue. `C:zone` : rouge et bleu pour un vert de 1. `NOTE`, `INCERTAIN`, `CACHE`, et `ACCORD` entre les annotateurs."""
+def chiffres(surface, zone, liste, rvb, poids, votes, vers, sures, cachee):
+    """`P:zone` : part de la surface vue. `C:zone` : rouge et bleu pour un vert de 1. `NOTE` et `INCERTAIN` : parts de la surface vue. `CACHE` : part du
+    maillage jamais vue (zone `cachee`). `ACCORD` : part où les deux annotateurs donnent la même matière, parmi ce qu'ils couvrent tous les deux."""
     valeurs, aire = {}, surface.aire
-    vu = poids > 0
+    vu = zone != cachee
     for z in liste:
         ici = zone == z["id"]
         valeurs[f"P:{z['nom']}"] = proposition.nombre(100 * aire[ici & vu].sum() / aire[vu].sum(), 1)
@@ -187,8 +191,8 @@ def chiffres(surface, zone, liste, rvb, poids, votes, vers, sures):
             m = np.median(rvb[ok], 0)
             valeurs[f"C:{z['nom']}"] = f"{proposition.nombre(m[0] / max(m[1], 1e-6))} et {proposition.nombre(m[2] / max(m[1], 1e-6))}"
     note = np.isin(zone, sures)
-    valeurs["NOTE"] = proposition.nombre(100 * aire[note & vu].sum() / aire[vu].sum(), 0)
-    valeurs["INCERTAIN"] = proposition.nombre(100 * aire[~note & vu].sum() / aire[vu].sum(), 0)
+    valeurs["NOTE"] = proposition.nombre(100 * aire[note & vu].sum() / aire[vu].sum(), 1)
+    valeurs["INCERTAIN"] = proposition.nombre(100 * aire[~note & vu].sum() / aire[vu].sum(), 1)
     valeurs["CACHE"] = proposition.nombre(100 * aire[~vu].sum() / aire.sum(), 0)
     deux = [v for n, v in votes.items() if n != "final"]
     if len(deux) == 2:
@@ -217,7 +221,7 @@ def generer(jeu, objet, ecrire=True):
     muettes = tuple(numero[n] for n in legende.get("muettes", [legende["cache"]]))
     grains, fine = frontieres.affiner(surface, piece, muettes=muettes, portee=legende.get("portee", 0.8), lissage=legende.get("lissage", 0.35),
                                       garder=surface.dossier / "couleurs_fines.npz", relief_fin=legende.get("scan", False),
-                                      posees=legende.get("scan", False))
+                                      posees=legende.get("scan", False), vue=legende.get("vue", "eclairee"))
     fine = frontieres.nettoyer(grains, fine, 1.0)
     fine = np.where((fine == cache) & vues[grains.cellule], avant[grains.cellule], fine).astype(fine.dtype)  # ce qu'une photo montre garde sa pièce
     piece = frontieres.vers_cellules(surface, piece, grains, fine)
@@ -247,7 +251,7 @@ def generer(jeu, objet, ecrire=True):
     matiere_de = np.zeros(256, np.int32)
     for z in zones:
         matiere_de[z["id"]] = matieres.get(z.get("matiere"), 100 + z["id"])
-    valeurs = chiffres(surface, zone, zones, rvb, poids, votes, matiere_de[vers], sures)
+    valeurs = chiffres(surface, zone, zones, rvb, poids, votes, matiere_de[vers], sures, vers[cache])
     zones, fiche = proposition.remplir(zones, valeurs), proposition.remplir(fiche, valeurs)
     contenu = {
         "materiaux": legende["materiaux"], "annotateur": NOM, "date": legende["date"], "tier": TIER, "ignorer_dos": True, "zones": zones,
