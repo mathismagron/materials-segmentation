@@ -4531,6 +4531,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Question** : les pièces viennent encore des cinq anciennes têtes. P9 lit la surface au pixel et suit mieux les bords. Redécouper avec g1, g2, L12 et P9 affine-t-il les contours ?
 - **Tout le reste est inchangé** : règle du découpage déjà apprise, trame, poids sans l'objet noté, niveau -0,7 de la candidate, bords. Une seule valeur, aucun réglage.
 - **Critère, écrit le 2026-12-30 à 18:12 UTC avant tout calcul**, face à la candidate d'E188 : F-score à 0,5 mm plus haut de 0,01 au moins, sans perdre de matière entière et pure ni plus de 0,005 d'ARI moyen, et champignon à 0,87 au moins.
+- **Lecture, 18:16 UTC : rejeté.** Sur les dix-sept objets finis (la jarre et `sneakers` n'ont pas été calculés, l'écart ne pouvait plus se rattraper), F à 0,5 mm 0,788 contre 0,811 et ARI 0,937 contre 0,944. La perceuse, `Shoe` et `buddha` gagnent un peu, mais `Moulage`, la montre et la radio changent d'une réunion et perdent bien plus. Les pièces d'avant restent.
 
 ### E192. `dev3`, le juge de la chaîne finale, et ce que sera la candidate
 
