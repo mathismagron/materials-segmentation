@@ -251,6 +251,8 @@ def test_la_trame_separe_deux_tissus_et_ne_juge_pas_ce_qui_brille(tmp_path):
     assert n(M, 0) == 1 and n(M, 0.5) == 2 and R.avec_trame(M, tmp_path, 0) is M
     assert R.avec_trame(M, tmp_path, 1)["T"][0, 1] == pytest.approx(1e4 * (1 + T.BORNES[0])), "bornée"
     assert R.avec_trame(M, tmp_path, 1)["T"][0, 0] == M["T"][0, 0]
+    sans, avec = (R.avec_trame(M, tmp_path, 1, mates=x)["T"] for x in (0, 0.5))
+    assert avec[0, 1] == pytest.approx(sans[0, 1] - 0.5 * M["n"][0] * M["n"][1]) and avec[0, 0] == sans[0, 0], "une preuve de plus entre deux pièces, pas dans une pièce"
     assert n(deux_pieces(tmp_path, 1.0, -9.0, LOBE), 1) == 1
 
 

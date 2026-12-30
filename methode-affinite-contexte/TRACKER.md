@@ -4228,6 +4228,21 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Mesure** : photos, avis des cinq têtes, pièces, trame et cartes refaits pour les dix-neuf objets, poids et réglages communs inchangés.
 - **Critère, écrit le 2026-12-30 à 04:25 UTC avant toute lecture**, face à la nouvelle référence propre : ARI moyen pas plus bas de 0,005, F-score à 0,5 mm pas plus bas de 0,005, et au moins deux matières entières de plus. À égalité, l'ancienne façon reste, pour ne pas changer la chaîne sans raison.
 
+### E171. Deux pièces mates doivent fournir plus de preuve
+
+- **D'où vient le zéro qui bouge, mesuré le 2026-12-30 à 04:28 UTC** (`zero_famille.py`, pièces pures de la référence propre, cote de toute la chaîne, trame comprise). J'ai cherché pour chaque objet le seuil qui sépare le mieux ses couples, à part entre deux pièces mates et pour le reste. Entre deux pièces mates il vaut +0,5 à +1,9 dans dix objets sur treize. Ailleurs il vaut -2,0 à +0,6 sur les rendus, et +0,6 à +1,0 sur les vrais objets brillants.
+- **Explication** : un reflet n'apparaît que sous certaines lampes et dans certaines vues. Il brouille la description d'une même matière brillante, dont la cote baisse. Le zéro commun est réglé pour elle. Deux matières mates différentes en profitent pour passer.
+- **Perte hors objet** : une preuve de plus entre pièces mates (coefficient appris sur les autres objets, -0,86) donne 0,1896 au lieu de 0,1932. Écart de clarté, écart de teinte et taille des pièces n'expliquent rien de plus.
+- **Essai** (`labo.reunir --mates 0.86`), une seule valeur, celle de l'apprentissage, sans grille.
+- **Critère, écrit à 04:32 UTC avant les cartes**, réglages communs : ARI moyen et F-score à 0,5 mm pas plus bas de 0,005, au moins deux matières entières de plus, pas moins de couples séparés, tige et talon toujours séparés.
+
+### E172. Apprendre la cote entre pièces, pas entre points
+
+- **Question** (invention du premier tour) : la cote d'aujourd'hui, biais moins écart au carré, a été apprise entre points d'une seule vue. On l'applique à des moyennes de centaines de points et de 8 à 24 vues. Une cote apprise entre ces moyennes, qui sait de combien de points et de vues elles viennent, juge-t-elle mieux ?
+- **Essai** : 2 830 scènes simulées, têtes L1 et L9 seules, deux graines, critère écrit à 03:25 UTC avant toute lecture (perte des dix-neuf objets -8 %, zéro propre à chaque objet moins dispersé d'un quart). Code relu par un second agent, qui y a corrigé un arrêt et un témoin mal fait.
+- **Lecture, 2026-12-30 à 04:27 UTC : critère manqué.** -2,8 % [-4,0, +8,0], quatorze objets sur dix-neuf un peu mieux, dispersion du zéro -13 %. La même carte avec le désordre interne des pièces fait -4,1 %. Les deux graines disent la même chose. Pas de cartes.
+- **Ce que cela apprend** : le zéro qui bouge ne vient pas de la moyenne des points et des vues. Voir E171.
+
 ## Pièges relevés
 
 - **Une matière notée tout ou rien** (`d02_theiere`, une seule matière) pèse 0,083 de `dev2` à elle seule et peut décider d'un classement. La regarder avant de conclure (E109).

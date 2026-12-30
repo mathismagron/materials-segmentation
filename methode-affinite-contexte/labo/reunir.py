@@ -129,8 +129,10 @@ def ecart_de_reflet(M, a, b, graine=0, combien=600, voisins=5):
     return float(np.mean(r)) if r else np.nan
 
 
-def avec_trame(M, dossier, poids, tetes=None, miroir=False):
-    """Le même objet, où la cote de `labo.trame` s'ajoute à celle de la chaîne entre pièces mates, pesée par sa sûreté. `tetes` : numéros des têtes à lire."""
+def avec_trame(M, dossier, poids, tetes=None, miroir=False, mates=0):
+    """Le même objet, où la cote de `labo.trame` s'ajoute à celle de la chaîne entre pièces mates, pesée par sa sûreté. `tetes` : numéros des têtes à lire.
+
+    `mates` : preuve de plus demandée entre deux pièces mates (E171). Ce qui brille brouille les avis, donc une même matière y obtient une cote plus basse, et le zéro commun est réglé pour elle. Entre deux pièces mates, il est trop bas."""
     if not poids:
         return M
     from labo import trame
@@ -141,7 +143,7 @@ def avec_trame(M, dossier, poids, tetes=None, miroir=False):
     if miroir:  # E161 : une pièce jamais vue près du miroir n'est pas mate, on n'en sait rien, et la trame se tait
         mate &= M["sommes"][:, SUR][:, PIC].sum(1) >= MIROIR * M["sommes"][:, CELLULES]
     plus = c.clip(*trame.BORNES) * sure * (mate[:, None] & mate) * ~np.eye(len(c), dtype=bool)
-    return {**M, "T": M["T"] + poids * plus * M["n"][:, None] * M["n"]}
+    return {**M, "T": M["T"] + (poids * plus - mates * (mate[:, None] & mate) * ~np.eye(len(c), dtype=bool)) * M["n"][:, None] * M["n"]}
 
 
 def reunir(M, niveau=NIVEAU, seuil=SEUIL, graine=0, memo=None, contact=0):
@@ -382,12 +384,13 @@ def officielle(objet, dossier):
 
 
 def nom_de(a, niveau):
-    return f"{a.essai}{'_sans_decor' if a.sans_decor else ''}{f'_contact{a.contact:g}' if a.contact else ''}{f'_trame{a.trame[1]:g}' if a.trame else ''}{'_miroir' if a.miroir else ''}{'_accord' if a.autre else ''}".replace("|", "_") + (f"@{niveau:g}" if niveau else "")
+    return f"{a.essai}{'_sans_decor' if a.sans_decor else ''}{f'_contact{a.contact:g}' if a.contact else ''}{f'_trame{a.trame[1]:g}' if a.trame else ''}{'_miroir' if a.miroir else ''}{f'_mates{a.mates:g}' if a.mates else ''}{'_accord' if a.autre else ''}".replace("|", "_") + (f"@{niveau:g}" if niveau else "")
 
 
 def faire_un(objet, a):
     M, memo, L = mesurer(objet, a), {}, []
-    M = avec_trame(M, *a.trame, miroir=a.miroir) if a.trame else M
+    assert a.trame or not a.mates, "--mates va avec --trame"
+    M = avec_trame(M, *a.trame, miroir=a.miroir, mates=a.mates) if a.trame else M
     for x in a.niveaux:
         carte = a.sortie / nom_de(a, x)
         g = reunir(M, x, 0 if a.sans_decor else a.seuil, memo=memo, contact=a.contact)
@@ -552,6 +555,7 @@ def principal(argv=None):
             q.add_argument("--trame", type=lambda x: (Path(x.rpartition(":")[0]), float(x.rpartition(":")[2])), help="<dossier de labo.trame decrire>:<poids>")
             q.add_argument("--sans_decor", action="store_true")
             q.add_argument("--autre", help="cartes d'une autre chaîne (`<dossier>/<objet>/3d`, `{objet}` permis) : les groupes qu'elle réunit se réunissent si leur cote est positive (E162)")
+            q.add_argument("--mates", type=float, default=0, help="preuve de plus demandée entre deux pièces mates (E171)")
             q.add_argument("--miroir", action="store_true", help="une pièce jamais vue près du miroir n'est pas dite mate (E161)")
         else:
             q.add_argument("--trame", type=Path, help="le dossier de labo.trame decrire, son poids se choisit dans la grille")
