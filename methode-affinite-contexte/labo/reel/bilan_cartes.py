@@ -4,8 +4,9 @@
 
 `<dossier>` contient `<objet>/3d/`. Le premier nom sert de référence : les autres se lisent en écart avec lui. `sneakers` se note toujours sur sa zone de réglage.
 
-L'ARI seul cache le sens d'une faute : sur `sneakers`, il est monté de 0,55 à 0,75 pendant que les matières entières tombaient de 12 à 8. D'où quatre nombres de plus :
+L'ARI seul cache le sens d'une faute : sur `sneakers`, il est monté de 0,55 à 0,75 pendant que les matières entières tombaient de 12 à 8. D'où cinq nombres de plus :
 - entières : matières dont au moins 80 % de la surface vue reste dans un seul groupe, sur le nombre de matières
+- pures : matières entières dont le groupe est fait d'elles à 80 % au moins. « Entière » seule récompense les fusions
 - séparés : couples de matières que la carte ne confond pas (`labo.reel.zones.separation`), sur le nombre de couples
 - précision et rappel des paires de points : 1 moins les réunions fausses, 1 moins les coupes fausses
 - F : F-score des frontières à 0,5 et 1 mm
@@ -64,7 +65,7 @@ def un(tache):
     C = table(objet, d)
     if objet == "sneakers":  # la note officielle, sur les points de surface
         n = zones.noter(objet, d, "reglage")["principale"]
-        r = {k: n[k] for k in ("ari", "entieres", "matieres", "separes", "couples", "groupes")}
+        r = {k: n[k] for k in ("ari", "entieres", "pures", "matieres", "separes", "couples", "groupes")}
     else:
         r = {"ari": zones.ari_table(C), "matieres": len(C), "groupes": int((C.sum(0) / C.sum() > 0.01).sum()), **zones.separation(C)}
         note = d.parent / "note.txt"
@@ -79,26 +80,26 @@ def un(tache):
 
 
 def dire(T, noms, objets):
-    print(f"{'':15s}" + "".join(f"{n:>50s}" for n in noms) + "\n" + " " * 15 + "      ARI  entières  séparés  K   préc  rapp  F0,5   F1" * len(noms))
+    print(f"{'':15s}" + "".join(f"{n:>54s}" for n in noms) + "\n" + " " * 15 + "      ARI  entières pures  séparés  K   préc  rapp  F0,5   F1 " * len(noms))
     for o in objets:
         L = ""
         for n in noms:
             r = T[o].get(n)
-            L += " " * 50 if r is None else "    {:5.3f}   {:3d}/{:<3d} {:4d}/{:<3d} {:3d}  {:5.3f} {:5.3f} {}".format(r["ari"], r["entieres"], r["matieres"], r["separes"], r["couples"], r["groupes"], r["precision"], r["rappel"], "{:5.3f} {:5.3f}".format(*r["f"]) if r["f"] else "           ")
+            L += " " * 54 if r is None else "    {:5.3f}   {:3d}/{:<3d} {:3d} {:4d}/{:<3d} {:3d}  {:5.3f} {:5.3f} {}".format(r["ari"], r["entieres"], r["matieres"], r["pures"], r["separes"], r["couples"], r["groupes"], r["precision"], r["rappel"], "{:5.3f} {:5.3f}".format(*r["f"]) if r["f"] else "           ")
         print(f"{o:15s}{L}")
     J = [o for o in objets if all(T[o].get(n) for n in noms)]
-    M = {n: {k: np.array([T[o][n][k] for o in J], float) for k in ("ari", "entieres", "matieres", "separes", "couples", "groupes", "precision", "rappel")} | {"f": np.array([T[o][n]["f"] for o in J if T[o][n]["f"]])} for n in noms}
+    M = {n: {k: np.array([T[o][n][k] for o in J], float) for k in ("ari", "entieres", "pures", "matieres", "separes", "couples", "groupes", "precision", "rappel")} | {"f": np.array([T[o][n]["f"] for o in J if T[o][n]["f"]])} for n in noms}
     print(f"\n{len(J)} objets, moyennes et totaux")
     for n in noms:
         m = M[n]
-        print(f"  {n:22s} ARI {m['ari'].mean():.3f}  entières {int(m['entieres'].sum())}/{int(m['matieres'].sum())}  séparés {int(m['separes'].sum())}/{int(m['couples'].sum())}  groupes {int(m['groupes'].sum())}  "
+        print(f"  {n:22s} ARI {m['ari'].mean():.3f}  entières {int(m['entieres'].sum())}/{int(m['matieres'].sum())}  pures {int(m['pures'].sum())}  séparés {int(m['separes'].sum())}/{int(m['couples'].sum())}  groupes {int(m['groupes'].sum())}  "
               f"précision {m['precision'].mean():.3f}  rappel {m['rappel'].mean():.3f}  F à 0,5 mm {m['f'][:, 0].mean():.3f}  à 1 mm {m['f'][:, 1].mean():.3f}")
     a = noms[0]
     for n in noms[1:]:
         d = M[n]["ari"] - M[a]["ari"]
-        e = M[n]["entieres"] - M[a]["entieres"]
+        e = M[n]["pures"] - M[a]["pures"]
         f = M[n]["f"][:, 0] - M[a]["f"][:, 0]
-        print(f"  {n} contre {a} : ARI {d.mean():+.4f} ({(d > 0.005).sum()} hausses, {(d < -0.005).sum()} baisses), entières {int(e.sum()):+d} ({', '.join(f'{o} {int(x):+d}' for o, x in zip(J, e) if x) or 'aucune ne bouge'}), "
+        print(f"  {n} contre {a} : ARI {d.mean():+.4f} ({(d > 0.005).sum()} hausses, {(d < -0.005).sum()} baisses), entières {int((M[n]['entieres'] - M[a]['entieres']).sum()):+d}, pures {int(e.sum()):+d} ({', '.join(f'{o} {int(x):+d}' for o, x in zip(J, e) if x) or 'aucune ne bouge'}), "
               f"séparés {int((M[n]['separes'] - M[a]['separes']).sum()):+d}, F à 0,5 mm {f.mean():+.4f} ({(f > 0.005).sum()} hausses, {(f < -0.005).sum()} baisses)", flush=True)
 
 

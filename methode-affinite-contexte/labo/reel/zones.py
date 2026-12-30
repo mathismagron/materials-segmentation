@@ -71,11 +71,13 @@ def couts(C, noms):
 
 
 def separation(C):
-    """Matières entières (80 % de leur surface dans un groupe) et couples de matières que leur groupe principal sépare, dont ceux où aucune des deux n'est à plus de 20 % dans le groupe de l'autre."""
+    """Matières entières (80 % de leur surface dans un groupe) et couples de matières que leur groupe principal sépare, dont ceux où aucune des deux n'est à plus de 20 % dans le groupe de l'autre.
+    `pures` : matières entières dont le groupe est fait d'elles à 80 % au moins. « Entière » seule récompense les fusions : une carte à un seul groupe les garde toutes."""
     F, g = C / C.sum(1, keepdims=True), C.argmax(1)
+    pur = (C / C.sum(0, keepdims=True).clip(1e-12))[np.arange(len(C)), g]
     n = len(C)
     nets = sum(g[a] != g[b] and F[a, g[b]] < 0.2 and F[b, g[a]] < 0.2 for a in range(n) for b in range(a))
-    return {"entieres": int((F.max(1) >= 0.8).sum()), "separes": int(nets), "couples": n * (n - 1) // 2}
+    return {"entieres": int((F.max(1) >= 0.8).sum()), "pures": int(((F.max(1) >= 0.8) & (pur >= 0.8)).sum()), "separes": int(nets), "couples": n * (n - 1) // 2}
 
 
 def temoins(vrai, e, P, reference=None, tirages=200, graine=0):

@@ -38,7 +38,7 @@ def test_separation_et_temoins():
     e = np.where(v <= 4, 1, 2)
     C, _, _ = zones.table(v, e)
     s = zones.separation(C)
-    assert s == {"entieres": 8, "separes": 16, "couples": 28}
+    assert s == {"entieres": 8, "pures": 0, "separes": 16, "couples": 28}
     grossiere = np.where(v == 1, 1, 2)
     t = zones.temoins(v, v, P, grossiere, tirages=30)
     assert t["bandes"]["moyenne"] < 0.5 and t["reference_coupee"]["sans_coupe"] < t["reference_coupee"]["moyenne"] < 1  # couper au hasard fait monter une carte trop grossière
@@ -53,3 +53,13 @@ def test_intervalles_des_ecarts():
     assert r["bonne"]["ecart"] == (0.0, 0.0, 0.0) and r["moins bonne"]["ecart"][1] > 0.1
     a, b, c = r["pareille"]["ecart"]
     assert b < 0 < c and b < a < c and r["bonne"]["ari"][1] < r["bonne"]["ari"][0] < r["bonne"]["ari"][2]
+
+
+def test_entiere_et_pure_ne_recompense_pas_les_fusions():
+    """Une carte à un seul groupe garde toutes les matières « entières », mais n'en trouve aucune."""
+    fusion = zones.separation(np.array([[50.0], [30.0], [20.0]]))
+    assert (fusion["entieres"], fusion["pures"]) == (3, 0)
+    assert zones.separation(np.array([[90.0, 10.0]]))["pures"] == 1  # une seule matière, presque entière
+    # la première est seule dans son groupe, la deuxième absorbe la troisième, petite : elle reste pure à 90 %, la troisième non
+    mele = zones.separation(np.array([[100.0, 0.0], [0.0, 90.0], [0.0, 10.0]]))
+    assert (mele["entieres"], mele["pures"]) == (3, 2)

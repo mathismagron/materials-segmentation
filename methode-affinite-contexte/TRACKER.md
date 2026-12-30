@@ -4242,6 +4242,8 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   2. perte hors objet plus basse d'au moins 3 % sur nos objets, seule et dans la somme
   3. cartes aux réglages communs, à la place de `P7t` dans le même assemblage : F-score à 0,5 mm plus haut de 0,01 ou deux matières entières de plus, note moyenne pas plus basse de 0,005.
   Une seconde graine seulement si les trois tiennent.
+- **P7 lancée le 2026-12-30 à 08:23 UTC**, seule. Son témoin P7t n'apprendra que si elle gagne : la vraie alternative de la chaîne est P5 et P6 (avis d'une critique, que je suis).
+- **Arrêt précoce, écrit à 08:29 UTC avant toute lecture.** À 1 000 pas sur 4 000, `labo.reel.couples_tetes` lit P5, P6 et P7 sur trois objets. On compte la cote relative d'un couple (sa cote moins celle de l'intérieur de ses deux matières), qu'un zéro qui glisse ne change pas. Valeurs de P5 et P6 : tige et talon -0,5 et -0,7, coque et film -1,1 et -1,4, daim et lacets -1,6 et -1,3, coque et mousse -2,3 et -2,1. Garde : bronze et couche verte -1,1 et -1,0, marbre et couche verte -1,4 et -1,5, touffes et pied du champignon -1,4 pour P5. P7 s'arrête si aucun des quatre premiers couples ne descend d'au moins 0,5 sous la moyenne de P5 et P6, ou si un couple de garde monte de plus de 0,5.
 
 ### E170. Une seule exposition par objet
 
@@ -4307,6 +4309,10 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   Le Minotaure et la bouilloire reviennent. Le niveau a été choisi sur ces mêmes objets, donc le gain moyen reste à prouver ailleurs.
 - **Le niveau, relu autrement à 05:03 UTC** (`labo.reel.niveau_liste`, note des points à chaque niveau, contact et trame fixes, avant les bords). La règle choisit bien -0,6 pour cette liste, sur un palier large (-0,5 à -0,8, 0,952 pour les seize objets de réglage), et -0,3 pour la référence (palier de -0,1 à -0,8, 0,949). Niveau choisi sans l'objet noté : **0,929 contre 0,901** sur les dix-neuf. Mon premier calcul, l'aire mal rangée, a un creux trop plat une fois le Minotaure et `sneakers` retirés du réglage : il ne choisit rien, je ne m'en sers pas.
 - **Règle pour la version propre, écrite à 05:02 UTC avant que N155 existe** : la même liste avec N155 à la place de N146b, et la moyenne de P5 et P6 à la place de P5. Son niveau se choisit par `labo.reel.niveau_liste`, sans `sneakers`, le Minotaure ni la jarre. Elle remplace la référence si les matières entières gagnent au moins 2, les couples séparés au moins 4, et si ni l'ARI ni le F-score ne baissent, puis si elle ne perd ni matière entière ni plus de 0,01 d'ARI sur les quatre scènes d'E156 et les vérités neuves du développement.
+- **Trois corrections à cette règle, écrites le 2026-12-30 à 08:30 UTC, avant toute carte de N155** (critique d'un agent neuf, vérifiée dans le code).
+  1. « Matière entière » récompense les fusions : une carte à un seul groupe garde toutes ses matières entières. On compte désormais aussi les matières **entières et pures** (`pures` : 80 % de la matière dans un groupe, et ce groupe fait d'elle à 80 %). C'est ce compte qui doit gagner au moins 2.
+  2. Référence et candidate se comparent avec le même soin : poids appris sans l'objet noté (`--strict`), et niveau choisi par la même règle pour les deux.
+  3. Ces dix-neuf objets ont servi à écrire la règle. Ils ne peuvent donc que refuser une version, pas prouver son gain. Le gain se juge sur `dev3`, dix scènes neuves faites par un agent qui n'a vu ni nos cartes ni nos fautes, lues une seule fois avec la référence, la candidate, t13 et E140. La candidate remplace la référence si son ARI moyen y est plus haut et si elle n'a pas moins de matières pures. Le champignon reste un veto : 0,87 au moins (0,924 aujourd'hui).
 
 ### E178. Ce qui reste après la lumière diffuse
 
