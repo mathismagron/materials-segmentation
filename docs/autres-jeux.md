@@ -112,6 +112,9 @@ uv run python -m donnees.recalage obj_13_mushroom --jeu openillumination --teint
   environ 1 mm.
 - **Recalage nécessaire :** selon la caméra, les photos étaient décalées de 0 à 5 pixels par rapport au maillage, surtout les vues A1, A2, A6, D5 et D6. Sur un tissu, la comparaison
   ordinaire répond zéro partout, car les fibres la brouillent. L'option `--teinte` ne compare que la couleur.
+- **Recalage local**, pour un objet à sillons ou à plis fins : `recalage obj_04_dolphin --jeu openillumination --local` écrit `deformation.npz`, un petit décalage par endroit de chaque
+  photo. Il est publié avec la calibration, et toute lecture de l'objet par ce paquet en tient compte. Quand deux photos se contredisent, elles se partagent l'écart : ce fichier les met
+  d'accord entre elles, il ne corrige pas la forme du maillage.
 - **Lampes tout autour de l'objet :** la moitié d'entre elles laisse dans l'ombre ce que voit une caméra. La vue « sans reflets » de l'atelier prend donc le 80e centile des
   lampes, pas la médiane (`centile_sans_reflets` dans `objet.json`).
 

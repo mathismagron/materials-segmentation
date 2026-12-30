@@ -145,6 +145,9 @@ class ObjetLibre(Objet):
     la caméra dans celui du maillage. Chaque pose peut avoir ses propres paramètres. Les chemins partent du dossier de
     l'objet. `gamma` vaut 1 pour des images linéaires, 2.2 pour des PNG ou des JPEG ordinaires. Quand les lampes entourent l'objet, la moitié
     d'entre elles laisse dans l'ombre ce que voit une caméra : `centile_sans_reflets` (80 par exemple) remplace alors la médiane.
+
+    `deformation` (facultatif) : fichier npz des petits décalages entre chaque photo et le maillage (`recalage.deformer`). Un maillage reconstruit
+    aplatit les creux et les bosses, donc ce qu'il projette glisse de quelques pixels selon l'angle, d'un endroit à l'autre de la photo.
     """
 
     @classmethod
@@ -167,6 +170,23 @@ class ObjetLibre(Objet):
     def n_led(self):
         return len(self.contenu["poses"][0]["images"])
 
+    @cached_property
+    def deformation(self):
+        """Une grille (ligne, colonne, 2) par pose et son pas en pixels, ou `None`. Un pixel plus sa valeur tombe là où le maillage se projette."""
+        if not self.contenu.get("deformation"):
+            return None
+        with np.load(self.dossier / self.contenu["deformation"]) as z:
+            return [z[f"pose_{k:02d}"].astype(np.float64) for k in range(self.n_poses)], float(z["pas"])
+
+    def _glisser(self, k, v, u):
+        grilles, pas = self.deformation
+        g = grilles[k]
+        y, x = np.clip(np.asarray(v) / pas, 0, g.shape[0] - 1.001), np.clip(np.asarray(u) / pas, 0, g.shape[1] - 1.001)
+        i, j = y.astype(np.int64), x.astype(np.int64)
+        a, b = (y - i)[:, None], (x - j)[:, None]
+        d = (g[i, j] * (1 - b) + g[i, j + 1] * b) * (1 - a) + (g[i + 1, j] * (1 - b) + g[i + 1, j + 1] * b) * a
+        return d[:, 0], d[:, 1]
+
     @property
     def centile_sans_reflets(self):
         return float(self.contenu.get("centile_sans_reflets", MEDIANE))
@@ -178,7 +198,8 @@ class ObjetLibre(Objet):
         return trimesh.load(self.dossier / self.contenu["maillage"], process=False, force="mesh")
 
     def fichiers_geometrie(self):
-        return [self.dossier / "objet.json", self.dossier / self.contenu["maillage"],
+        extra = [self.dossier / self.contenu["deformation"]] if self.contenu.get("deformation") else []
+        return [self.dossier / "objet.json", self.dossier / self.contenu["maillage"], *extra,
                 *(self.dossier / p["masque"] for p in self.contenu["poses"])]
 
     def fichiers_images(self, k):
@@ -200,6 +221,9 @@ class ObjetLibre(Objet):
 
     def directions(self, k, v, u):
         K = self.K[k]
+        if self.deformation is not None:
+            dv, du = self._glisser(k, v, u)
+            v, u = v + dv, u + du
         locales = np.stack([(u - K[0, 2]) / K[0, 0], (v - K[1, 2]) / K[1, 1], np.ones(len(u))], axis=1)
         return locales @ self.R[k].T
 
@@ -207,7 +231,13 @@ class ObjetLibre(Objet):
         K = self.K[k]
         pc = (np.asarray(points, np.float64) - self.C[k]) @ self.R[k]
         z = np.where(np.abs(pc[:, 2]) < 1e-9, 1e-9, pc[:, 2])
-        return K[1, 1] * pc[:, 1] / z + K[1, 2], K[0, 0] * pc[:, 0] / z + K[0, 2], pc[:, 2]
+        v, u = K[1, 1] * pc[:, 1] / z + K[1, 2], K[0, 0] * pc[:, 0] / z + K[0, 2]
+        if self.deformation is not None:
+            v0, u0 = v, u
+            for _ in range(3):  # le décalage varie lentement : trois tours suffisent à l'inverser
+                dv, du = self._glisser(k, v, u)
+                v, u = v0 - dv, u0 - du
+        return v, u, pc[:, 2]
 
     def focales(self):
         return self.K[:, 0, 0]

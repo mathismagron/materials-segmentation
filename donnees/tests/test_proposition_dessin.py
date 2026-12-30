@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from objet_fabrique import JEU, OBJET, fabriquer
 
-from donnees import annotation, cellules, contours, dessiner, frontieres, geometrie, proposition_dessin as pd, regarder
+from donnees import annotation, bandes, cellules, contours, dessiner, frontieres, geometrie, proposition_dessin as pd, regarder
 
 LEGENDE = {
     "date": "2026-12-30", "cache": "cache", "pieces": {"rouge": 2.0, "bleu": 2.0, "cache": 0.5}, "ilots": {"rouge": 5, "bleu": 5},
@@ -102,3 +102,71 @@ def test_vue_sans_reflets_au_centile_demande():
     assert obj.sans_reflets(images)[0, 0, 0] == 4.5
     obj.contenu = {"centile_sans_reflets": 80}
     assert obj.sans_reflets(images)[0, 0, 0] == 7
+
+
+def test_une_bande_fine_se_trace_par_la_couleur_et_par_les_dessins(objet, monkeypatch):
+    surface = cellules.ouvrir(JEU, OBJET)
+    z = surface.position[:, 2]
+    flanc = np.abs(surface.normale[:, 2]) < 0.1
+    vraie = flanc & (np.abs(z - 10) < 2)
+    hasard = np.random.default_rng(0)
+    valeur = vraie + hasard.normal(0, 0.5, len(surface)).astype(np.float32)  # une cellule seule se trompe une fois sur six
+    monkeypatch.setattr(bandes, "RAYON", 8.0)
+    oui = bandes.tracer(surface, valeur, 0.5, flanc, surface.position, surface.normale, pres=5)
+    seule = ((valeur > 0.5) == vraie)[flanc & (np.abs(z - 10) < 8)].mean()
+    lisse = (bandes.moyenner(surface, valeur, surface.position[flanc], surface.normale[flanc], long=5, travers=0.7, rayon=9) > 0.5) == vraie[flanc]
+    assert lisse[np.abs(z[flanc] - 10) < 8].mean() > seule + 0.08 and oui[vraie].mean() > 0.8
+
+    v, u, _ = objet.projeter(0, np.array([[30 * np.cos(0.4) * 1.2, 30 * np.sin(0.4) * 1.2, h] for h in (12.0, 20.0)]))
+    v, u = v - surface.zone(0)[0].start, u - surface.zone(0)[1].start
+    fond = {"zone": "fond", "reste": True}
+    traits = [{"zone": f"trait_{i}", "ligne": [[u[i] - 15, v[i]], [u[i] + 15, v[i]]], "largeur": 3} for i in (0, 1)]
+    part = bandes.part_dessinee(surface, [{"0": [fond, *traits]}, {"0": [fond, traits[0]]}], "trait")
+    carte = regarder.carte_cellules(surface, 0, np.nan_to_num(part))
+    assert carte[round(v[0]), round(u[0])] == 1 and abs(carte[round(v[1]), round(u[1])] - 0.5) < 0.01
+
+
+def test_les_bandes_fines_se_posent_sur_la_proposition(objet):
+    base = pd.dossier_objet(JEU, OBJET)
+    surface = cellules.ouvrir(JEU, OBJET)
+    v, u, _ = objet.projeter(0, np.array([[30 * np.cos(0.4) * 1.2, 30 * np.sin(0.4) * 1.2, 15.0]]))
+    v, u = v[0] - surface.zone(0)[0].start, u[0] - surface.zone(0)[1].start
+    trait = [{"zone": "fond", "reste": True}, {"zone": "trait_1", "ligne": [[u - 15, v], [u + 15, v]], "largeur": 5}]
+    legende = {**LEGENDE, "pieces": {**LEGENDE["pieces"], "trait": 0.2},
+               "zones": [*LEGENDE["zones"], {"nom": "traits", "pieces": ["trait"], "matiere": "plastique"}],
+               "bandes_fines": [{"dans": ["rouge"], "auteurs": ["S1"], "prefixe": "trait", "seuil": 0.5, "vers": "trait"}]}
+    dessins = json.loads((base / "dessins.json").read_text(encoding="utf-8"))
+    (base / "legende.json").write_text(json.dumps(legende), encoding="utf-8")
+    (base / "dessins.json").write_text(json.dumps({**dessins, "S1": {"0": trait}}), encoding="utf-8")
+    r = pd.generer(JEU, OBJET)
+    carte = regarder.carte_cellules(surface, 0, r["piece"])
+    assert carte[round(v), round(u)] == r["numero"]["trait"] and carte[round(v) - 6, round(u)] == r["numero"]["rouge"]
+    faces = np.load(annotation.dossier(JEU, OBJET, "claude") / "zone_faces.npy")
+    assert 0.002 < (faces == 4).mean() < 0.05
+
+
+def test_un_point_de_deux_couleurs_selon_la_photo_est_conteste(objet, monkeypatch):
+    surface = cellules.ouvrir(JEU, OBJET)
+    numero = {"rouge": 1, "bleu": 2, "doute": 3}
+    piece = np.where(surface.position[:, 2] > 0, 1, 2)
+    regle = {"haut": "rouge", "bas": ["bleu"], "trait": "rouge_vert", "seuil": 0.0, "part": 0.25, "pres": 8, "vers": "doute"}
+    vues = np.zeros(len(surface), bool)
+    for k in range(4):
+        vues[surface.visibles(k)[0]] = True
+    flanc = vues & (np.abs(surface.normale[:, 2]) < 0.1) & (np.abs(surface.position[:, 2]) > 2)
+    assert pd.contester(surface, piece, numero, regle)[flanc].mean() < 0.02
+    piece = np.where(surface.position[:, 2] > 6, 1, 2)  # du rouge rangé en bleu, entre 0 et 6 mm
+    faux = flanc & (surface.position[:, 2] > 2) & (surface.position[:, 2] < 5)
+    assert pd.contester(surface, piece, numero, regle)[faux].mean() > 0.9
+
+
+def test_une_retouche_vue_de_biais_n_a_pas_de_trous(objet, monkeypatch):
+    surface = cellules.ouvrir(JEU, OBJET)
+    ids, v, u = surface.visibles(0)
+    monkeypatch.setattr(surface, "visibles", lambda k: (ids[::2], v[::2], u[::2]))
+    retouche = {"pose": 0, "contour": [[0, 0], [400, 0], [400, 400], [0, 400]], "vers": "b", "depuis": ["a"]}
+    numero, piece = {"a": 1, "b": 2}, np.ones(len(surface), np.uint8)
+    trouee = pd.appliquer(surface, piece, [retouche], numero)[0]
+    pleine = pd.appliquer(surface, piece, [{**retouche, "boucher": 6 * surface.taille}], numero)[0]
+    assert (trouee[ids] == 2).mean() < 0.55 and (pleine[ids] == 2).mean() > 0.95
+    assert (pleine == 2).sum() < 1.6 * len(ids)

@@ -148,7 +148,8 @@ def planche(surface, vue="mediane", poses=None, cote=330, colonnes=6, etiquettes
         image = eclaircir(lire(surface, k, vue))
         if etiquettes is not None:
             e = etiquettes[k]
-            image = np.where((e > 0)[..., None], 0.45 * image + 0.55 * vignettes.PALETTE[e % len(vignettes.PALETTE)], image).astype(np.uint8)
+            teinte = np.where((e == 255)[..., None], 0, vignettes.PALETTE[e % len(vignettes.PALETTE)])
+            image = np.where((e > 0)[..., None], 0.45 * image + 0.55 * teinte, image).astype(np.uint8)
         im = Image.fromarray(image)
         im.thumbnail((cote, cote), Image.LANCZOS)
         ImageDraw.Draw(im).text((4, 2), str(k), font=vignettes.police(18, True), fill=(255, 255, 0), stroke_width=2, stroke_fill=(0, 0, 0))
@@ -181,6 +182,7 @@ def main():
     p.add_argument("--dessin", type=Path)
     p.add_argument("--zones", type=Path, help="tableau npy, une étiquette par cellule de la surface")
     p.add_argument("--proposition", help="annotation à zones déjà écrite (`claude`), au lieu de --zones")
+    p.add_argument("--matieres", action="store_true", help="avec --proposition, une couleur par matière et non par zone. Noir : hors de la note")
     p.add_argument("--brut", action="store_true", help="sans éclaircir")
     p.add_argument("--origine", type=int, metavar="N", help="N lampes sur la photo d'origine, 0 pour celles de --lampes")
     p.add_argument("--lampes", nargs="+", type=int)
@@ -195,7 +197,12 @@ def main():
     if a.proposition:
         base = annotation.dossier(a.jeu, a.objet, a.proposition)
         valeurs = surface.depuis_faces(np.load(base / "zone_faces.npy"))
-        print({z["id"]: z["nom"] for z in json.loads((base / "materiaux.json").read_text(encoding="utf-8"))["zones"]})
+        legende = json.loads((base / "materiaux.json").read_text(encoding="utf-8"))
+        if a.matieres:
+            valeurs = annotation.zones.table(legende)[0][valeurs]
+            print({i + 1: m["nom"] for i, m in enumerate(legende["materiaux"])})
+        else:
+            print({z["id"]: z["nom"] for z in legende["zones"]})
 
     def etiquettes(k):
         if dessin is not None:

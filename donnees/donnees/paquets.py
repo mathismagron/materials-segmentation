@@ -12,6 +12,7 @@ from . import commun
 EXCLUS = {"brut", "__pycache__", "controle", "journal.jsonl", "coups", "atelier_ouvert.json", "verrou", "proposition.json"}
 # Le reste d'une relecture se retrouve dans la vérité finale, sans les notes libres du relecteur (`cloture.sans_notes`).
 RELECTURE = "_relu_"
+DEFORMATION = "deformation.npz"  # décalages locaux entre photos et maillage (`recalage.deformer`)
 # Jeux tenus à part du banc : leur dossier local est aussi leur dossier sur le dépôt.
 BONN, OPENILLUMINATION = "bonn2011", "openillumination"
 LOTS_A_PART = {"verdict-affinite", BONN, OPENILLUMINATION}
@@ -43,7 +44,7 @@ def contenu(jeu, objet, quoi):
     if quoi == "verite":
         return [f"{objet}/verite"]
     if quoi == "calibration":
-        return [f"{objet}/objet.json", f"{objet}/masques"]
+        return [f"{objet}/objet.json", f"{objet}/masques", f"{objet}/{DEFORMATION}"]  # le dernier n'existe pas toujours
     return [f"{objet}/mvps/{quoi}", f"{objet}/gt"]
 
 

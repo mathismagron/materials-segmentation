@@ -262,13 +262,20 @@ uv run python -m donnees finaliser sneakers claude_relu_xelema --tiers d4 --vers
 Cinq objets, choisis comme nouveaux juges (`docs/autres-jeux.md`). Dossiers `openillumination/<objet>/verite/annotation/claude/`, refaits par
 `python -m donnees.proposition_dessin <objet>`. Les fiches donnent les preuves, les doutes et les questions.
 
-Au 2026-12-30 : propositions faites pour les cinq, relecture par un membre du groupe en cours. Rien n'est encore validé ni publié.
+- **`obj_13_mushroom` et `obj_05_hedgehog` : relus et validés par xelema le 2026-12-30**, sans rien repeindre, puis finalisés en d8 et publiés le même jour dans `openillumination/`, étiquette
+  `labels-v7`. Archives retéléchargées et comparées à la copie locale : 202 fichiers identiques.
+- **`obj_04_dolphin` : repris le 2026-12-30.** Xelema voit une matière à part dans le fond des sillons du velours, un tricot nu entre les côtes de poil. Voir « Bandes étroites » plus bas.
+- **Les deux objets de preuve : relus et validés par xelema le 2026-12-30**, finalisés en d8. Leur vérité reste locale, avec une copie de sauvegarde.
 
 - **Deux annotateurs indépendants** par objet (des agents), puis **deux relecteurs neufs**, un pour les limites et un pour les matières et les textes. Les annotateurs trouvent
   les mêmes matières sur les trois objets de développement. Leurs dessins donnent la même matière sur 98 à 99,8 % de ce qu'ils couvrent tous les deux.
 - Les relecteurs ont trouvé trois erreurs de fond, corrigées pour tous les objets. Un seuil de couleur mal réglé rendait les pastilles du champignon trop petites de 12 à 17 %. L'ombre
   d'un pli grise le bord des deux tissus qui s'y rejoignent, et décalait la limite de 0,7 mm : la couleur se lit maintenant sous les lampes qui éclairent le mieux chaque
   point (`photos.eclairee`). Et des points sans couleur fiable, au bord des touffes, prenaient la matière du fond.
+- **Bandes étroites.** Le fond d'un sillon fait 1 à 2 mm de large. Le maillage reconstruit comble les creux d'environ 1 mm, donc un sillon glissait de 1 à 5 pixels d'une photo à l'autre et
+  sa bande était floue. Chaque photo est maintenant recalée endroit par endroit (`recalage --local`, fichier `deformation.npz`), puis la bande est moyennée dans le sens du sillon
+  (`donnees/donnees/bandes.py`). Le seuil de couleur est réglé sur la largeur vue
+  dans les photos, au passage à mi-hauteur du clair au foncé : neuf bords sur dix tombent à moins de 1,4 pixel (0,3 mm). Réglé à vue, il élargissait les bandes de 39 %. Là où la couleur ne dit rien, sur le ventre, deux annotateurs de plus ont dessiné les sillons, et la ligne est la moyenne de leurs tracés.
 - Là où de longs poils recouvrent un tissu ras, aucune photo ne dit où l'un finit : une bande de 2,2 mm sort de la note sur le hérisson.
 - **Les deux objets de preuve ne sont décrits nulle part en ligne.** Leur vérité, leurs dessins et leur fiche restent sous `MATERIALS_SEG_DATA/openillumination/`, et `publier` refuse de les
   envoyer (`PREUVES`, dans `donnees/donnees/paquets.py`), jusqu'à ce que la chaîne soit figée.

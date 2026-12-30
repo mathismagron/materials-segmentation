@@ -130,8 +130,8 @@ def eclairee(jeu, objet, tier, k):
     if not chemin.exists():
         obj = geometrie.charger(jeu, objet, tier)
         leds = _lire(obj, k, cellules.cadre(obj.masque(k)))
-        n = len(leds)
-        image = np.partition(leds, [n - 4, n - 3, n - 2, n - 1], axis=0)[n - 4:n - 1].mean(0)
+        bas, haut = max(len(leds) - 4, 0), max(len(leds) - 1, 1)
+        image = np.partition(leds, range(bas, len(leds)), axis=0)[bas:haut].mean(0)
         ton = (np.clip(image / echelle(obj)["blanc"], 0, 1) ** (1 / GAMMA) * 255 + 0.5).astype(np.uint8)
         provisoire = chemin.with_name(f"eclairee.{os.getpid()}.{threading.get_ident()}.tmp")
         Image.fromarray(ton).save(provisoire, format="JPEG", quality=QUALITE, subsampling=0)

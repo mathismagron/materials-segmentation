@@ -16,7 +16,11 @@ Réglages de `legende.json` :
 - `pieces` : largeur de la bande laissée libre le long des bords de chaque pièce dessinée, en mm
 - `noms` : pour chaque annotateur, sa pièce vers la nôtre. Une pièce absente ne compte pas
 - `couleurs` : pièces qu'un dessin suit mal et que la couleur sépare. `{"dans": ["chapeau"], "trait": "rouge_vert", "seuil": 0.4,
-  "haut": "tissu_rouge", "bas": "pastilles", "ilot": 2.0}`
+  "haut": "tissu_rouge", "bas": "pastilles"}`. Pour une bande fine, `"rayon": 0.3` moyenne la couleur de moins loin, et `"traits": {"bleu_vert": 1,
+  "clarte": -0.13}` remplace `trait` par une somme pondérée. Sans `bas`, ce qui reste garde sa pièce
+- `bandes_fines` : pièces étroites, posées après tout le reste (`bandes.py`). Par la couleur, `{"dans": ["corps"], "traits": {"bleu_vert": 1, "clarte": -0.13},
+  "seuil": 0.62, "vers": "sillon_bleu"}`, ou par des traits dessinés par d'autres annotateurs, `{"dans": ["ventre"], "auteurs": ["S1", "S2"], "prefixe": "sillon",
+  "seuil": 0.5, "vers": "sillon_ecru"}`. `minimum` : plus petite tache gardée, en mm2
 - `vue` : photos où lire la couleur. `eclairee` par défaut, pour un objet mat à plis. `mediane` pour un objet brillant
 - `portee`, `lissage` : déplacement le plus grand d'une limite et rayon de son lissage, en mm. `scan` : vrai si le maillage est un vrai scan, dont le
   relief fin aide à placer les limites
@@ -25,8 +29,13 @@ Réglages de `legende.json` :
 - `bandes` : zones de doute le long d'une limite, `[["fourrure", ["peluche", "nez"], 0.7, "lisiere"]]` : tout ce qui est à moins de 0,7 mm de la
   limite entre la fourrure et ces pièces, des deux côtés, va à la pièce `lisiere`. Là où de longs poils recouvrent un tissu ras, aucune photo ne dit
   où l'un finit
+- `contestees` : `[{"haut": "brun", "bas": ["blanc"], "trait": "rouge_vert", "seuil": 0.3, "part": 0.25, "pres": 8, "vers": "doute"}]` : près de la limite entre
+  ces pièces, à moins de `pres` mm, une cellule que `part` des photos au moins montrent de la couleur de l'autre pièce va à la pièce de doute. Le maillage
+  bouche là un creux, ou aplatit une pièce : le même point est brun sur une photo et blanc sur une autre. `lissage` : rayon où la réponse est mise en
+  commun, 0,6 mm par défaut. `minimum` : plus petite tache gardée ensuite, en mm2
 - `retouches` : corrections à la main, dans l'ordre, `{"pose": 3, "contour": [...], "vers": "...", "depuis": ["..."], "raison": "..."}`, ou
-  `"ligne"` et `"largeur"` au lieu de `contour`. Avec `"apres": true`, elles passent après le recalage des limites, qui n'y touche plus
+  `"ligne"` et `"largeur"` au lieu de `contour`. `"boucher": 1.0` (mm) prend aussi les cellules que la pose, trop de biais, saute au milieu des autres.
+  Avec `"apres": true`, elles passent après le recalage des limites, qui n'y touche plus
 """
 
 import argparse
@@ -36,7 +45,7 @@ from importlib.resources import files
 import numpy as np
 from scipy.spatial import cKDTree
 
-from . import cellules, commun, contours, dessiner, frontieres, photometrie, proposition
+from . import bandes, cellules, commun, contours, dessiner, frontieres, photometrie, proposition
 
 NOM, TIER = "claude", "d8"
 TRAITS = ("clarte", "rouge_vert", "bleu_vert")
@@ -93,6 +102,19 @@ def appliquer(surface, piece, retouches, numero):
         ids = ids[masque[v, u] > 0]
         if r.get("depuis"):
             ids = ids[np.isin(piece[ids], [numero[x] for x in r["depuis"]])]
+        if r.get("boucher") and len(ids):
+            # Une surface vue de biais n'a qu'une cellule sur deux ou trois au centre d'un pixel : les autres suivent leurs voisines.
+            prises = np.zeros(len(piece), bool)
+            prises[ids] = True
+            pres = np.flatnonzero(np.isfinite(cKDTree(surface.position[ids]).query(surface.position, distance_upper_bound=r["boucher"], workers=-1)[0]))
+            d, i = cKDTree(surface.position).query(surface.position[pres], k=60, distance_upper_bound=r["boucher"], workers=-1)
+            ok = np.isfinite(d)
+            i[~ok] = 0
+            ok &= np.einsum("ijk,ik->ij", surface.normale[i], surface.normale[pres]) > 0
+            suivent = (prises[i] & ok).sum(1) > 0.3 * ok.sum(1)
+            if r.get("depuis"):
+                suivent &= np.isin(piece[pres], [numero[x] for x in r["depuis"]])
+            ids = np.union1d(ids, pres[suivent])
         piece[ids] = numero[r["vers"]]
         touchees[ids] = True
     return piece, touchees
@@ -121,6 +143,40 @@ def bande(surface, liens, piece, une, autres, demi_largeur):
     return (contours.distance(surface, liens, bord, demi_largeur)[0] <= demi_largeur) & ((piece == une) | dehors)
 
 
+def part_haute(surface, trait, seuil):
+    """Part des photos, pondérée comme pour la couleur, où chaque cellule passe le seuil du `trait`. NaN si aucune photo ne la voit de face."""
+    from PIL import Image
+
+    from . import photos
+
+    somme, poids = np.zeros(len(surface), np.float32), np.zeros(len(surface), np.float32)
+    for k in range(surface.obj.n_poses):
+        with Image.open(photos.eclairee(surface.obj.jeu, surface.obj.nom, surface.obj.tier, k)) as im:
+            log = np.log((np.asarray(im).astype(np.float32) / 255) ** photos.GAMMA + 0.01)
+        valeur = np.stack([log.mean(-1), log[..., 0] - log[..., 1], log[..., 2] - log[..., 1]], -1)[..., TRAITS.index(trait)]
+        ids, v, u = surface.visibles(k)
+        vers = surface.obj.C[k] - surface.position[ids]
+        cos = np.einsum("ij,ij->i", vers, surface.normale[ids]) / np.linalg.norm(vers, axis=1)
+        ok = cos > frontieres.COS_MIN
+        ids, cos = ids[ok], cos[ok] ** 2
+        somme[ids] += cos * (valeur[v[ok], u[ok]] > seuil)
+        poids[ids] += cos
+    return np.where(poids > 0, somme / np.maximum(poids, 1e-9), np.nan)
+
+
+def contester(surface, piece, numero, regle):
+    """Cellules que trop de photos donnent à l'autre pièce, près de la limite."""
+    haut, bas = piece == numero[regle["haut"]], np.isin(piece, [numero[x] for x in regle["bas"]])
+    if not haut.any() or not bas.any():
+        return np.zeros(len(piece), bool)
+    part = part_haute(surface, regle["trait"], regle["seuil"])
+    pres = np.zeros(len(piece), bool)
+    for ici, autre in ((haut, bas), (bas, haut)):
+        ids = np.flatnonzero(ici)
+        pres[ids] = np.isfinite(cKDTree(surface.position[autre]).query(surface.position[ids], distance_upper_bound=regle["pres"], workers=-1)[0])
+    return pres & ((bas & (part > regle["part"])) | (haut & (part < 1 - regle["part"])))
+
+
 def reunir(votes, final):
     """Avis commun des dessins. Le dessin `final`, fait après avoir regardé leurs désaccords, l'emporte là où il parle."""
     commun_ = contours.unanimes(votes, minimum=1)
@@ -132,8 +188,10 @@ def decouper(surface, legende, dessins):
     pieces = legende["pieces"]
     noms = list(pieces)
     numero = {n: i + 1 for i, n in enumerate(noms)}
-    votes = {}
+    votes, fins = {}, {a for b in legende.get("bandes_fines", []) for a in b.get("auteurs", [])}
     for auteur, dessin in dessins.items():
+        if auteur in fins:
+            continue
         vers = legende.get("noms", {}).get(auteur)
         if vers is not None:  # une pièce que l'on n'a pas gardée efface ce qu'elle recouvre
             dessin = {k: [{**f, "zone": vers.get(f["zone"], "_rien")} for f in formes] for k, formes in dessin.items()}
@@ -149,9 +207,10 @@ def decouper(surface, legende, dessins):
     seuils = np.array([0.0, *(legende.get("ilots", {}).get(n, 3.0) for n in noms)])
     for r in legende.get("couleurs", []):
         ici = np.isin(piece, [numero[x] for x in r["dans"]])
-        connue = np.isfinite(t[:, 0])
-        haut = t[:, TRAITS.index(r["trait"])] > r["seuil"]
-        piece[ici & connue] = np.where(haut[ici & connue], numero[r["haut"]], numero[r["bas"]])
+        ici_t = traits(surface, rvb, poids, r["rayon"]) if "rayon" in r else t
+        connue = np.isfinite(ici_t[:, 0])
+        haut = sum(w * ici_t[:, TRAITS.index(n)] for n, w in r.get("traits", {r.get("trait"): 1}).items()) > r["seuil"]
+        piece[ici & connue] = np.where(haut[ici & connue], numero[r["haut"]], numero[r["bas"]] if "bas" in r else piece[ici & connue])
         # Une cellule sans couleur sûre (bord d'une touffe) suit la plus proche qui en a une, au lieu de garder la pièce du dessin.
         sources, aveugles = np.flatnonzero(ici & connue), np.flatnonzero(ici & ~connue)
         if len(sources) and len(aveugles):
@@ -176,6 +235,44 @@ def lisser_ilots(surface, piece, seuils, rayon=1.5, voisines=40):
         piece = piece.copy()
         piece[ids] = np.where(votes.max(0) > 0, votes.argmax(0), piece[ids])
     return piece
+
+
+def poser_bandes(surface, piece, grains, fine, regles, numero, dessins, rvb, poids):
+    """Pose les bandes fines sur les pièces déjà calées. Rend aussi des grains qui couvrent leurs bords."""
+    champs, large = [], np.zeros(len(surface), bool)
+    log = np.log(np.maximum(rvb, 0) + 0.01)
+    brut = np.where((poids > 0.1)[:, None], np.stack([log.mean(1), log[:, 0] - log[:, 1], log[:, 2] - log[:, 1]], 1), np.nan)
+    for r in regles:
+        if "auteurs" in r:
+            valeur = bandes.part_dessinee(surface, [dessins[a] for a in r["auteurs"]], r["prefixe"])
+        else:
+            valeur = sum(w * brut[:, TRAITS.index(n)] for n, w in r["traits"].items())
+        dans = np.isin(piece, [numero[x] for x in r["dans"]])
+        champs.append((valeur, dans))
+        dedans = dans & (np.nan_to_num(valeur, nan=-np.inf) > r["seuil"])
+        large |= dans & np.isfinite(cKDTree(surface.position[dedans]).query(surface.position, distance_upper_bound=1.0, workers=-1)[0])
+    anciens = np.zeros(len(surface), bool)
+    anciens[grains.cellule] = True
+    neufs = frontieres.decouper(surface, large | anciens)
+    base = piece[neufs.cellule].copy()
+    # Un grain ne dépend que de sa position : ceux d'avant se retrouvent au même endroit.
+    d, i = cKDTree(grains.position).query(neufs.position, distance_upper_bound=1e-3, workers=-1)
+    base[np.isfinite(d)] = fine[i[np.isfinite(d)]]
+    piece, neuve = piece.copy(), base.copy()
+    for r, (valeur, dans) in zip(regles, champs, strict=True):
+        ici = np.flatnonzero(np.isin(base, [numero[x] for x in r["dans"]]))
+        cellules_ici = np.flatnonzero(dans)
+        oui = bandes.tracer(surface, valeur, r["seuil"], dans, np.concatenate([neufs.position[ici], surface.position[cellules_ici]]),
+                            np.concatenate([neufs.normale[ici], surface.normale[cellules_ici]]))
+        neuve[ici[oui[:len(ici)]]] = numero[r["vers"]]
+        piece[cellules_ici[oui[len(ici):]]] = numero[r["vers"]]
+        seuils = np.zeros(len(numero) + 1)
+        seuils[[numero[r["vers"]], *(numero[x] for x in r["dans"])]] = r.get("minimum", 3.0)
+        avant, piece = piece, lisser_ilots(surface, piece, seuils)
+        change = (avant != piece)[neufs.cellule]
+        neuve[change] = piece[neufs.cellule[change]]
+    # Le bruit de la couleur sème des points isolés le long des bords.
+    return piece, neufs, frontieres.nettoyer(neufs, neuve.astype(np.uint8), 1.0)
 
 
 def chiffres(surface, zone, liste, rvb, poids, votes, vers, sures, cachee):
@@ -235,9 +332,24 @@ def generer(jeu, objet, ecrire=True):
         ici = bande(surface, liens, piece, numero[une], [numero[x] for x in autres], demi)
         piece = np.where(ici, numero[vers_piece], piece).astype(piece.dtype)
         fine = np.where(ici[grains.cellule], numero[vers_piece], fine).astype(piece.dtype)
+    for regle in legende.get("contestees", []):
+        ici = contester(surface, piece, numero, regle)
+        # Un point isolé peut être du bruit : la part se lit sur le voisinage.
+        rayon = regle.get("lissage", 0.6)
+        i, ok = photometrie.voisinage(surface, rayon, int(24 * max(rayon / 0.6, 1) ** 2), 0.0)
+        ici = ((ici[i] & ok).sum(1) > 0.5 * ok.sum(1)) & np.isin(piece, [numero[x] for x in (regle["haut"], *regle["bas"])])
+        avant, piece = piece, np.where(ici, numero[regle["vers"]], piece).astype(piece.dtype)
+        # Les miettes, d'un côté comme de l'autre, rejoignent ce qui les entoure.
+        seuils = np.zeros(len(numero) + 1)
+        seuils[[numero[x] for x in (regle["vers"], regle["haut"], *regle["bas"])]] = regle.get("minimum", 0)
+        piece = lisser_ilots(surface, piece, seuils)
+        fine = np.where((avant != piece)[grains.cellule], piece[grains.cellule], fine).astype(piece.dtype)
     dernieres = [r for r in legende.get("retouches", []) if r.get("apres")]
     piece, touchees = appliquer(surface, piece, dernieres, numero)
     fine = np.where(touchees[grains.cellule], piece[grains.cellule], fine)
+
+    if legende.get("bandes_fines"):
+        piece, grains, fine = poser_bandes(surface, piece, grains, fine, legende["bandes_fines"], numero, dessins, rvb, poids)
 
     zones = [dict(z) for z in legende["zones"]]
     pieces_de = {z["nom"]: z.pop("pieces") for z in zones}

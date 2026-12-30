@@ -184,14 +184,18 @@ def _exr(chemin, image):
 
 
 def _garder_recalage(chemin, poses):
-    """Reprend le centre optique déjà recalé (`recalage.py`) si le cadrage n'a pas changé : le refaire coûterait des minutes."""
+    """Reprend le centre optique déjà recalé (`recalage.py`) si le cadrage n'a pas changé : le refaire coûterait des minutes. Rend ce qui vaut pour
+    tout l'objet, le fichier des décalages locaux, à condition que tous les cadrages soient restés les mêmes."""
     if not chemin.exists():
-        return
-    anciennes = {p["nom"]: p for p in json.loads(chemin.read_text(encoding="utf-8"))["poses"]}
+        return {}
+    ancien = json.loads(chemin.read_text(encoding="utf-8"))
+    anciennes = {p["nom"]: p for p in ancien["poses"]}
     for p in poses:
         a = anciennes.get(p["nom"], {})
         if "recalage" in a and a["cadre"] == p["cadre"]:
             p["K"], p["recalage"] = a["K"], a["recalage"]
+    memes = all(anciennes.get(p["nom"], {}).get("cadre") == p["cadre"] for p in poses)
+    return {"deformation": ancien["deformation"]} if memes and ancien.get("deformation") else {}
 
 
 def complet(objet):
@@ -200,7 +204,7 @@ def complet(objet):
     if not (base / "objet.json").exists():
         return False
     contenu = json.loads((base / "objet.json").read_text(encoding="utf-8"))
-    noms = [contenu["maillage"], *(n for p in contenu["poses"] for n in (p["masque"], *p["images"]))]
+    noms = [contenu["maillage"], *([contenu["deformation"]] if contenu.get("deformation") else []), *(n for p in contenu["poses"] for n in (p["masque"], *p["images"]))]
     return all((base / n).exists() for n in noms)
 
 
@@ -247,10 +251,10 @@ def convertir(objet, n_lampes=30, maillage=True):
             list(executeur.map(ecrire, zip(noms, lampes)))
         poses.append({"nom": v, "K": reduire_K(K, x0, y0, q).tolist(), "R": R.tolist(), "C": C.tolist(), "images": noms,
                       "masque": f"masques/{v}.png", "lumieres": monde.tolist(), "cadre": [int(x) for x in boite]})
-    _garder_recalage(sortie / "objet.json", poses)
+    garde = _garder_recalage(sortie / "objet.json", poses)
     contenu = {"maillage": "maillage.ply", "gamma": 1.0, "distance_reference": MM, "poses": poses,
                "source": BASE.replace("/resolve/main/", f"/tree/main/OLAT/{objet}"), "licence": "CC BY 4.0", "lampes": lampes, "reduction": q,
-               "centile_sans_reflets": 80}
+               "centile_sans_reflets": 80, **garde}
     commun.remplacer(sortie / "objet.json", lambda f: f.write(json.dumps(contenu, ensure_ascii=False).encode("utf-8")))
     return sortie, q
 

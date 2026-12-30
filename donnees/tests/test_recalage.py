@@ -4,6 +4,7 @@ import numpy as np
 import trimesh
 from objet_fabrique import camera
 from PIL import Image
+from scipy import ndimage
 
 from donnees import geometrie, recalage
 
@@ -76,3 +77,22 @@ def test_masques_gardes_a_cote(tmp_path, monkeypatch):
     recalage.refaire_masques(geometrie.charger("essai", "boule"), base)
     recalage.refaire_masques(geometrie.charger("essai", "boule"), base)
     assert (base / "m0.png").read_bytes() != avant and (base / "masques_origine" / "m0.png").read_bytes() == avant
+
+
+def test_recalage_local_suit_une_photo_tordue(tmp_path, monkeypatch):
+    """Une photo glisse de 3 pixels en son centre et de rien sur les bords : le recalage local remet les photos d'accord, et un point garde sa place dans les deux sens."""
+    base, _ = boule_photographiee(tmp_path, monkeypatch)
+    v, u = np.mgrid[:200, :200].astype(float)
+    glisse = 3 * np.exp(-((v - 100) ** 2 + (u - 100) ** 2) / (2 * 35**2))
+    for i in range(3):
+        image = np.asarray(Image.open(base / f"p2_{i}.png")).astype(float)
+        tordue = np.stack([ndimage.map_coordinates(image[..., c], [v, u + glisse], order=1, mode="nearest") for c in range(3)], -1)
+        Image.fromarray(tordue.round().astype(np.uint8)).save(base / f"p2_{i}.png")
+    ecarts, _ = recalage.deformer("essai", "boule", etapes=((5, 8, 10, 4),))
+    obj = geometrie.charger("essai", "boule")
+    dv, du = obj._glisser(2, np.array([100.0, 100.0]), np.array([100.0, 30.0]))
+    # Les photos voisines prennent une part du glissement : seul leur accord compte, rien ne dit laquelle a raison.
+    assert 1 < du[0] < 4 and abs(dv[0]) < 0.5 and abs(du[1]) < 0.5 and ecarts[-1] < 0.5 * ecarts[0]
+    sens = obj.directions(2, np.array([90.0, 110.0]), np.array([95.0, 120.0]))
+    ligne, colonne, _ = obj.projeter(2, obj.C[2] + 150 * sens)
+    assert np.allclose(ligne, [90, 110], atol=0.05) and np.allclose(colonne, [95, 120], atol=0.05)

@@ -85,10 +85,12 @@ def test_convertir_garde_le_recalage(jeu):
     contenu = json.loads((sortie / "objet.json").read_text(encoding="utf-8"))
     contenu["poses"][1]["K"][0][2] += 2.5
     contenu["poses"][1]["recalage"] = [2.5, 0.0]
+    contenu["deformation"] = paquets.DEFORMATION
     (sortie / "objet.json").write_text(json.dumps(contenu))
     oi.convertir("boule", 5, maillage=False)
     relu = json.loads((sortie / "objet.json").read_text(encoding="utf-8"))
     assert relu["poses"][1]["K"] == contenu["poses"][1]["K"] and "recalage" not in relu["poses"][0]
+    assert relu["deformation"] == paquets.DEFORMATION
     assert not oi.complet("boule")  # le maillage manque
 
 

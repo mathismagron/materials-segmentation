@@ -111,8 +111,8 @@ déplacé vers une organisation Hugging Face du groupe, qui garde l'historique. 
 le dépôt de code. La fiche du jeu sur Hugging Face donne les licences et l'attribution de MARTINE.
 
 Contenu au 2026-12-14 : `README.md`, `synthetic/commun.tar` et, pour les 12 scènes du banc, `d8.tar` et
-`verite.tar`, soit 25 archives et 9,6 Go (vérifié sur le dépôt). Labels des objets réels, étiquette `labels-v6`
-depuis le 2026-12-26 (`docs/annotation.md`) :
+`verite.tar`, soit 25 archives et 9,6 Go (vérifié sur le dépôt). Labels des objets réels, étiquettes `labels-v6`
+du 2026-12-26 et `labels-v7` du 2026-12-30 (`docs/annotation.md`) :
 
 | Objet | Résolutions | Version | Statut |
 |---|---|---|---|
@@ -120,6 +120,8 @@ depuis le 2026-12-26 (`docs/annotation.md`) :
 | `sneakers` | d4 | 2 | proposition par zones, relue et validée par un membre du groupe. Avec zones incertaines, paires et quatre variantes. La version 1 reste à l'étiquette `labels-v5` |
 | `minotaur` (Bonn) | d8 | 1 | proposition par zones, relue et validée par un membre du groupe. Avec zones incertaines et paires |
 | `buddha` (Bonn) | d8 | 1 | proposition par zones, relue et validée par un membre du groupe. Avec zones incertaines et paires |
+| `obj_13_mushroom` (OpenIllumination) | d8 | 1 | proposition par zones, relue et validée par un membre du groupe. Avec zones incertaines, paires et une variante |
+| `obj_05_hedgehog` (OpenIllumination) | d8 | 1 | proposition par zones, relue et validée par un membre du groupe. Avec zones incertaines et paires |
 | `lego` | d8, d4 | 0 | préannotation automatique non relue |
 | `plate` | d8 | 1 | préannotation automatique relue par un membre du groupe, gardée sans correction |
 | `rock` | d8 | 0 | préannotation automatique non relue |
