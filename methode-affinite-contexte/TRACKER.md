@@ -4365,6 +4365,19 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Ce que l'essai a trouvé** : l'écart de clarté ne rend pas un réseau moins fiable, il **déplace son zéro**. Même matière : +2,0 à clarté égale, 0 au-delà de 4,5 fois. Matières différentes : -2,2 puis -3,9. L'aire ne change pas (0,967 et 0,966). Doublure noire et languette jaune ont vingt fois d'écart. Le remède est dans l'apprentissage, pas dans le poids : une même matière en clair et en sombre. Voir N155 (E166).
 - **Une seule réussite**, à confirmer : `residu` comparé entre fenêtres de mêmes conditions (0,875 à 0,903 d'avis), sans gain sur les couples confondus de `sneakers`.
 
+### E182. Une lecture apprise du relief et du reflet, au pixel
+
+- **Principe** (`labo.reflets`) : la trame d'E152 étendue au reflet. À chaque pixel d'une fenêtre redressée dans le plan tangent, on retire ce qu'un mat peut faire, et l'on range le reste selon le demi-vecteur de chaque lampe : des cartes qui disent d'où vient chaque petit reflet, en valeur vraie et rapportées à la clarté. Un petit réseau à convolutions en tire une description et un poids. La direction des lampes entre dans les cartes, donc aucun dôme n'est appris (P8). C'est la version apprise de l'idée d'Astra (E178), avec toutes les lampes et leur direction.
+- **Matières** : 261 tissus d'UBOFAB19 (reflet et sens des fils mesurés), 70 matières d'UBO2014 photographiées sous 151 lampes, 450 matières simulées (plastiques, mousses, caoutchoucs, cuirs, métaux). Le contrôle garde 54 tissus, 14 matières et 50 simulées. La même matière est vue dans des clartés différentes, reflet inchangé.
+- **Vérifié avant d'apprendre** : les cartes des photos fabriquées et celles de vraies fenêtres de `sneakers` et `Shoe` ont les mêmes ordres de grandeur sur vingt des vingt-deux canaux.
+- **Critère, écrit le 2026-12-30 à 06:03 UTC avant l'apprentissage**, sur le banc de vraies photos, une graine, témoin sans reflet : avis d'au moins 0,85 sur `Shoe` et `Moulage`, daim et lacet et tige et talon à 0,80 au moins, doublure noire et jaune (même maille) à 0,65 au plus, et 0,03 de mieux que le témoin en moyenne. Ensuite seulement, les pièces et les cartes.
+
+### E183. Ce qui distingue la coque, la mousse et le film
+
+- **Un Opus neuf sur le banc d'E179**, quatre mesures annoncées, une quarantaine de lectures, puis un relecteur qui a tout refait avec son propre code.
+- **Mousse et coque : l'information est dans nos photos.** Le relief fin (0,7 à 1,6 mm) vu dans le rouge est plus faible que vu dans le bleu, de 21 % sur la coque et de 5 % sur la mousse. Le rouge entre plus loin dans une matière translucide et efface davantage le relief. L'écart résiste à la profondeur, à la place, aux lampes, au nombre de poses et à la taille du pixel (avis de 0,79 en médiane de dix découpages, 0,88 avec des fenêtres réunies sur 9 mm). Notre chaîne le perd : sa stéréophotométrie travaille sur la clarté seule. Le sens physique est plausible, pas établi : l'aluminium de `moka_pot` donne -0,11 et le tissu du talon +0,13. N146b et P5 séparent déjà ces deux matières sur la carte, donc rien à brancher tout de suite.
+- **Coque et film : je considère que non.** Rien ne passe avec un réglage annoncé d'avance (0 découpage sur 10). Le score de 0,79 oppose surtout la coque du talon au film de l'avant. À moins de 12 mm l'une de l'autre, les deux matières ne se séparent plus (aire 0,52 à même place et même profondeur). Helium, qui a regardé les photos en grand, doutait déjà de leur limite : les reliefs blancs étiquetés coque semblent d'une seule pièce avec le film. **À demander à xelema** : cette limite est-elle sûre ? En attendant, on passe au couple suivant, comme convenu.
+
 ## Pièges relevés
 
 - **Une matière notée tout ou rien** (`d02_theiere`, une seule matière) pèse 0,083 de `dev2` à elle seule et peut décider d'un classement. La regarder avant de conclure (E109).

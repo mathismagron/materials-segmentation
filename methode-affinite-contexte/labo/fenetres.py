@@ -1,12 +1,16 @@
 """E179 : des fenêtres de vraies photos au pixel, sous toutes leurs lampes, matière par matière. Le banc où se juge une mesure avant tout entraînement.
 
     python -m labo.fenetres extraire <sortie> --objets a,b [--poses 24] [--par 60] [--fils 6]
+    python -m labo.fenetres pieces <sortie> --pieces <pièces de labo.pieces3d decouper> --objets a,b [--par 8] [--fils 4]
 
 Un fichier par objet et par pose : `<sortie>/<objet>_p<pose>.npz`, chaque fenêtre de COTE x COTE pixels d'une seule matière.
 - `I` [n, L, 3, C, C] : photo de chaque lampe, linéaire, noir retiré, divisée par l'éclairement calculé de la lampe (distance, axe), pas par l'inclinaison. Un mat idéal vaut albédo x cosinus.
 - `ok` [n, L, C, C] : pixel éclairé, ni à l'ombre portée ni saturé. `pur` [n, C, C] : pixel de la matière de la fenêtre.
 - `l` [n, L, 3], `v` [n, 3] : lampe et caméra vues du centre, dans le repère tangent (e1 suit les lignes de l'image, e2, normale). `J` [n, 2, 2] : mm du plan tangent par pixel, en x puis en y.
 - `m` : matière, `noms` : leur nom, `P`, `N` : centre et normale en mm, `yx` : place dans la photo, `mm` : taille d'un pixel.
+
+`pieces` fait la même chose sur les pièces d'une carte, sans vérité : `<sortie>/<objet>.npz`, une seule clarté par pixel (`I` [n, L, C, C]), la couleur moyenne (`clarte` [n, 3], log de l'albédo), la vue, et `m` : la pièce.
+Toutes les mesures au pixel se lisent là, sans rouvrir les photos.
 
 La vérité sert ici à choisir où regarder, jamais à calculer une mesure. `sneakers` : zone de réglage seule. Voir `labo.examen` pour juger une mesure.
 """
@@ -136,6 +140,95 @@ def une(tache):
     return but.name, {int(k): int((F["m"] == k).sum()) for k in np.unique(F["m"])}
 
 
+_SCENE = {}
+
+
+def scene(objet):
+    """Une scène par processus : relire un maillage de 28 millions de faces à chaque vue coûterait plus que la mesure."""
+    from affinite_contexte.lecture import charger_scene
+    from labo.envers import scene_de
+    from labo.reel.avis import MESURES
+
+    if objet not in _SCENE:
+        _SCENE.clear()
+        _SCENE[objet] = charger_scene("bonn2012", objet, "d8") if objet in MESURES else scene_de(objet)
+    return _SCENE[objet]
+
+
+def sans_rebond(scene_, vues, points, normales, grille, h, w, *_, **k):
+    """`affinite_contexte.extraction` calcule aussi la lumière renvoyée par l'objet, la moitié du temps. Rien ici ne la lit."""
+    n = len(scene_.leds["I0"])
+    return np.zeros(1, int), np.zeros(1), np.zeros((1, len(vues), n), np.float32), np.full((1, 1), -1, np.int32)
+
+
+def une_vue(tache):
+    """Les fenêtres des pièces d'une vue."""
+    from affinite_contexte import extraction
+    from affinite_contexte.descripteurs import depuis_cache
+    from labo.envers import de_dos
+
+    objet, fichier, par = tache
+    torch.set_num_threads(1)
+    extraction._indirect = sans_rebond
+    pose = int(fichier.stem.rsplit("_p", 1)[1][:2])
+    with np.load(fichier) as z:
+        e, cellules, (h, w, q), origine = z["e"].astype(np.int64), z["cellules"], (int(v) for v in z["forme"]), z["origine"]
+    s = scene(objet)
+    c = extraction.extraire(s, pose, 1)
+    assert [int(v) for v in c["forme"]] == [h, w, q] and (np.asarray(c["origine"]) == origine).all(), f"{fichier.stem} : cadre différent"
+    lot = depuis_cache(c, None, "cpu")
+    m = np.zeros(h * w, np.int64)
+    m[cellules] = e + 1  # 0 : rien
+    m = m.reshape(h, w).repeat(q, 0).repeat(q, 1)
+    dos = de_dos(s, pose, lot.P.numpy(), (lot.Ng.abs().sum(1) > 0).numpy())  # l'intérieur vu par une ouverture n'est pas la pièce qui l'entoure dans l'image (E161)
+    m[(lot.px // (w * q)).numpy()[dos], (lot.px % (w * q)).numpy()[dos]] = 0
+    F = fenetres(lot, m, par, np.random.default_rng(pose), (0.6, 0.2), 1)  # une pièce est plus petite et plus tordue qu'une matière
+    if F is None:
+        return None
+    I = F["I"].astype(np.float32)
+    ok = np.unpackbits(F["ok"], axis=1, count=I.shape[1] * COTE**2).reshape(len(I), I.shape[1], COTE, COTE).astype(bool)
+    vu = (ok & F["pur"][:, None])[:, :, None]
+    clair = (I * vu).sum((1, 3, 4)) / (vu * F["l"][:, :, 2, None, None, None].clip(0.05)).sum((1, 3, 4)).clip(1e-6)
+    return {k: F[k] for k in ("ok", "pur", "l", "v", "J")} | {"I": I.mean(2).astype(np.float16), "clarte": np.log(clair.clip(1e-4)).astype(np.float32), "m": F["m"] - 1, "vue": np.full(len(I), pose)}
+
+
+def des_pieces(objet, a):
+    d, but = a.pieces / objet / "3d", a.sortie / f"{objet}.npz"
+    if but.exists():
+        return
+    with ProcessPoolExecutor(a.fils) as ex:  # neuf à chaque objet : la mémoire d'un gros maillage se libère
+        L = [r for r in ex.map(une_vue, [(objet, f, a.par) for f in sorted(d.glob(f"{objet}_*_v8.npz"))]) if r is not None]
+    with np.load(d / f"{objet}_surface.npz") as z:
+        l = z["matiere"].astype(np.int64)
+    from labo.trame import empreinte
+
+    Z = {k: np.concatenate([r[k] for r in L]) for k in L[0]}
+    np.savez(but.with_suffix(".tmp.npz"), **Z, pieces=empreinte(l), combien=int(l.max()) + 1)
+    but.with_suffix(".tmp.npz").replace(but)
+    n = np.bincount(Z["m"], minlength=int(l.max()) + 1)
+    print(f"{objet:18s} {len(n):4d} pièces, {len(Z['m'])} fenêtres, {np.bincount(l, minlength=len(n))[n >= 5].sum() / len(l):.0%} de la surface dans une pièce à cinq fenêtres", flush=True)
+
+
+class Pieces:
+    """Les fenêtres des pièces d'un objet, lues par paquets."""
+
+    def __init__(self, fichier):
+        self.z = np.load(fichier)
+        self.m, self.vue, self.clarte, self.v = (self.z[k] for k in ("m", "vue", "clarte", "v"))
+        self.combien, self.pieces = int(self.z["combien"]), str(self.z["pieces"])
+
+    def __len__(self):
+        return len(self.m)
+
+    def blocs(self, taille=400):
+        """(I [n, L, C, C], ok, pur, l, v, J), prêts à mesurer."""
+        Z = {k: self.z[k] for k in ("I", "ok", "pur", "l", "v", "J")}
+        for a in range(0, len(self), taille):
+            s = slice(a, a + taille)
+            I = Z["I"][s].astype(np.float32)
+            yield I, np.unpackbits(Z["ok"][s], axis=1, count=I.shape[1] * COTE**2).reshape(I.shape).astype(bool), Z["pur"][s], Z["l"][s], Z["v"][s], Z["J"][s]
+
+
 def poses_de(objet, n):
     from labo.reel.avis import DEV2, MESURES
 
@@ -171,14 +264,19 @@ class Banc:
 
 def principal(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("commande", choices=("extraire",))
+    p.add_argument("commande", choices=("extraire", "pieces"))
     p.add_argument("sortie", type=Path)
     p.add_argument("--objets", type=lambda x: x.split(","), required=True)
     p.add_argument("--poses", type=int, default=24)
-    p.add_argument("--par", type=int, default=60, help="fenêtres par matière et par pose, au plus")
+    p.add_argument("--par", type=int, default=0, help="fenêtres par matière et par pose, au plus : 60, ou 8 par pièce")
+    p.add_argument("--pieces", type=Path)
     p.add_argument("--fils", type=int, default=6)
     a = p.parse_args(argv)
     a.sortie.mkdir(parents=True, exist_ok=True)
+    assert "straw_hat" not in a.objets, "straw_hat ne se lit pas ici"
+    a.par = a.par or (8 if a.commande == "pieces" else 60)
+    if a.commande == "pieces":
+        return [des_pieces(o, a) for o in a.objets] and None
     T = [(o, tier, k, a.par, a.sortie) for o in a.objets for tier, L in [poses_de(o, a.poses)] for k in L]
     with ProcessPoolExecutor(a.fils) as ex:
         for nom, r in ex.map(une, T):
