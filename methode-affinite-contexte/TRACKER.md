@@ -4245,6 +4245,8 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **La liste avec L12 fait mieux que celle à N146b, sans aucune chaussure de la marque dans ses réseaux.** Sur `sneakers`, il ne reste que trois fautes chères : doublure et semelle intérieure, coque et film, lacet et maille ajourée. Daim et lacets, bande jaune et doublure, mousse et coque sont séparés.
 - **Elle remplit la règle d'E176** (pures +2, couples +7, ARI et F en hausse), **mais pas celle de xelema** : `moka_pot` perd 0,06 pour 0,03 permis. N155 en est la cause, il fait la même perte sans P5 (0,961). Rien n'est adopté : le même soin pour les deux chaînes (poids stricts), le vote refait (E187), le champignon et `dev3` décident.
 
+- **Le champignon la refuse, 09:29 UTC.** N155, L12, P5 et P6 y font **0,754**, contre 0,924 pour la chaîne actuelle et 0,87 exigés : les touffes et le pied sont réunis, comme avec N146b. Les deux réseaux réappris sur des scènes de chaussures font donc la même faute sur deux tissus blancs à poil. **N155 ne remplace pas N115.** Ces listes sont fermées.
+
 ### E167. Une petite différence de blanc
 
 - **Idée** (invention, angle physique : « leur accord peut-il être un hasard ? »). La couleur diffuse de chaque pièce, le décalage de chaque vue retiré grâce aux pièces vues en commun. Une teinte égale à 1 % près dirait « même matière », un petit écart net entre deux blancs dirait « deux matières », un grand écart ne dirait rien.
@@ -4446,6 +4448,8 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Idée** (dernier agent d'invention, mesurée sur son banc avant de la proposer) : L1, L1b et L6 sont trois têtes proches qui font la même faute sur les blancs. Les remplacer par L12 (coloris corrigés), P5 et P6 (relief au pixel), et garder g1 et g2 pour la pierre et les métaux. Moyenne simple, un seul poids, réseaux inchangés. Sur son banc : perte de l'avis visuel seul 0,286 au lieu de 0,317, somme 0,211 au lieu de 0,216, `sneakers` 0,248 au lieu de 0,277.
 - **Une seule liste, aucune grille** : `t13+M1+N115+v~`, `v` = g1, g2, L12, P5, P6. Poids appris sans l'objet noté et niveau choisi par `labo.reel.niveau_liste`, pour cette liste comme pour la référence.
 - **Critère, écrit à 08:57 UTC avant toute carte.** Gardée si les matières entières et pures gagnent au moins 2, si l'ARI moyen et le F-score à 0,5 mm ne perdent pas plus de 0,005, si le Minotaure reste à 0,93 au moins et le champignon à 0,87 au moins. Un seul point manqué : rejetée, sans second essai.
+
+- **Lecture, 2026-12-30 à 09:28 UTC : critère manqué, rejetée.** Poids sans l'objet noté, niveau -0,7 par la règle pour les deux. ARI 0,937 contre 0,929, matières entières 69 contre 68, **entières et pures 54 contre 54**, couples 186 contre 183, F à 0,5 mm 0,798 contre 0,794. `sneakers` passe de 0,655 à 0,735 et la radio de 0,885 à 0,917, `moka_pot` ne bouge pas, le Minotaure perd 0,007. Presque tout s'améliore un peu, mais aucune matière de plus n'est trouvée, ce que le critère demandait. Je ne la relis pas autrement. Elle sert de liste de départ à la tête longue (E188).
 
 ### E188. Une tête fine longue, partie de la tête aux coloris corrigés
 
