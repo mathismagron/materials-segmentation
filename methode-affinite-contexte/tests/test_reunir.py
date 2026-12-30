@@ -24,12 +24,13 @@ def objet(reflets, teintes, cotes, n=None, par_piece=40):
     A[:, R.FORME] = 10 * np.c_[np.tile(np.linspace(0.4, 0.9, par_piece), K), np.full(len(piece), 0.02)]
     l = np.repeat(np.arange(K), 50)
     P = np.c_[l * 10.0 + np.tile(np.arange(50) / 10, K), np.zeros((len(l), 2))]
-    M = {"objet": "essai", "T": np.array(cotes, float) * n[:, None] * n, "n": n, "noeuds": np.full(K, 50), "couleur": 50 * np.array(teintes), "piece": piece, "atomes": A, "bord": np.zeros((K, K)), "relais": np.arange(K), "l": l, "P": P, "N": P * 0, "noeud": np.arange(len(l)), "e": l * 0 + 1}
+    M = {"objet": "essai", "T": np.array(cotes, float) * n[:, None] * n, "n": n, "noeuds": np.full(K, 50), "couleur": 50 * np.array(teintes), "piece": piece, "atomes": A, "bord": np.zeros((K, K)), "reseaux": np.zeros((0, K, K)), "relais": np.arange(K), "l": l, "P": P, "N": P * 0, "noeud": np.arange(len(l)), "e": l * 0 + 1}
     return M | {"sommes": np.stack([np.bincount(piece, y, K) for y in A.T], 1)}
 
 
 def deux(a=LOBE, b=LOBE, ta=BLANC, tb=BLEU, cote=-1.5):
-    return objet([a, b], [ta, tb], [[4, cote], [cote, 4]])
+    """Deux pièces qui se touchent sur tout leur tour, comme un décor et son support."""
+    return objet([a, b], [ta, tb], [[4, cote], [cote, 4]]) | {"bord": 9 * (1 - np.eye(2))}
 
 
 def groupes(M, **k):
@@ -79,7 +80,20 @@ def test_le_reflet_se_compare_a_geometrie_egale():
 def test_l_epreuve_recommence_sur_le_groupe_reuni():
     rouge = (1.2, -0.5, -0.7, -1.0)
     M = objet([LOBE, LOBE, LOBE, MAT], [BLANC, BLEU, rouge, rouge], np.full((4, 4), -1.0) + 5 * np.eye(4))
+    M["bord"] = np.array([[0, 9, 0, 1], [9, 0, 9, 1], [0, 9, 0, 1], [1, 1, 1, 0.0]])
     assert R.reunir(M).tolist() == [0, 0, 0, 3]
+
+
+def test_un_decor_touche_son_support_ou_un_reseau_physique_dit_oui():
+    """Deux plastiques brillants, vert et jaune, posés loin l'un de l'autre : le même reflet ne suffit pas à en faire une matière."""
+    M = deux()
+    loin = M | {"bord": np.zeros((2, 2))}
+    assert groupes(M) == 1 and groupes(loin) == 2
+    non, oui = (100.0**2 * np.array([[[4, x], [x, 4]]]) for x in (-1.2, 0.7))
+    assert groupes(loin | {"reseaux": non}) == 2 and groupes(loin | {"reseaux": np.r_[non, oui]}) == 1
+    a_peine = np.array([[0, 2, 9], [2, 0, 9], [9, 9, 0.0]])  # deux onzièmes du tour, comme la semelle et la coque d'une chaussure
+    trois = objet([LOBE, LOBE, MAT], [BLANC, BLEU, BLANC], np.full((3, 3), -1.5) + 5.5 * np.eye(3)) | {"bord": a_peine}
+    assert groupes(trois) == 3
 
 
 def test_le_contact_reunit_un_morceau_entoure_et_pas_une_piece_posee_ailleurs():
@@ -107,7 +121,8 @@ def test_resumer_compte_les_points_et_trouve_le_relais():
     d = {"objet": "essai", "P": torch.stack([x, x * 0, x * 0], 1), "N": torch.zeros(30, 3), "atome": torch.arange(30) // 2, "aretes": torch.stack([torch.arange(14), torch.arange(1, 15)]), "longueur": torch.arange(14.0), "S": {"n": torch.full((15,), 2.0), "couleur": torch.ones(15, 4)}}
     l = np.repeat([0, 1, 2], (10, 18, 2))
     P = d["P"].numpy()[[1, 3, 12, 14, 16]]
-    M = R.resumer(d, l, P, np.ones((5, 5), np.float32), np.ones(5, int))
+    M = R.resumer(d, l, P, np.ones((5, 5), np.float32), np.ones(5, int), [np.full((5, 5), 2.0)])
+    assert M["reseaux"].shape == (1, 3, 3) and M["reseaux"][0, 0, 1] == 12
     assert M["n"].tolist() == [2, 3, 0] and M["relais"].tolist() == [0, 1, 1] and M["T"][0, 1] == 6
     assert M["noeuds"].tolist() == [10, 18, 2] and M["couleur"][:, 0].tolist() == [5, 9, 1]
     assert M["bord"].tolist() == [[0, 4, 0], [4, 0, 13], [0, 13, 0]], "les atomes 4 et 5, puis 13 et 14, sont de part et d'autre"

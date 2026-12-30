@@ -7,6 +7,7 @@
 1. Deux groupes de pièces se réunissent tant que leur cote moyenne, plus le niveau, est positive. La cote est celle de la chaîne entre 3 000 points de surface : n'importe quelle liste d'avis, avec les poids de `labo.reel.moyenner`.
 2. L'épreuve du décor : l'avis visuel prend souvent une autre teinte pour une autre matière. Deux groupes qui brillent, de teintes franchement différentes, au même reflet à géométrie égale, sont la même matière (P1).
    À teinte égale l'épreuve ne s'applique pas : une cote basse ne peut pas venir d'un décor. Deux groupes mats non plus, leur reflet ne dit rien.
+   Un décor est peint sur son support : le plus petit des deux groupes doit toucher l'autre sur une bonne part de son tour. Sinon, il faut qu'un réseau physique, qui ne lit pas la couleur, dise oui.
 3. Le contact, sur demande : un morceau entouré par l'autre groupe est plus souvent la même matière qu'une pièce posée ailleurs. La cote de deux groupes monte de `--contact` fois la part du contour du plus petit qui touche l'autre.
 4. La trame, sur demande (E152) : entre deux pièces mates, la cote de `labo.trame` s'ajoute à celle de la chaîne. Le reflet compare ce qui brille, la trame ce qui ne brille pas.
 5. L'épreuve recommence tant qu'elle réunit, le couple au reflet le plus proche d'abord. Aucune vérité n'est lue pour réunir.
@@ -44,6 +45,7 @@ from labo.reflets import COUVERTURE, INCLINAISON, PROFIL, TEINTE
 B = len(TRANCHES)
 NIVEAU, SEUIL = -0.3, 0.25                 # choisis par dix-huit tours sur dix-neuf (E151)
 BRILLANT, FRANCHE, COTE_MIN, MEME_TEINTE = 1.2, 0.4, -2.0, 0.25  # force du reflet, écart de teinte, cote la plus basse, écart entre teintes de reflet
+TOUCHE, OUI = 0.4, 0.0  # part du tour du plus petit groupe qu'un décor partage avec son support, et cote d'un réseau physique qui en dispense. Entre 0,21 et 0,60 de contact, et entre -0,4 et +0,7 de cote, les réunions sont les mêmes sur nos dix-neuf objets
 NIVEAUX, CONTACTS, SEUILS = np.round(np.arange(-1.2, 0.01, 0.1), 2), (0, 0.25, 0.5, 0.75, 1, 1.5), (0, 0.15, 0.2, 0.25, 0.3, 0.35)  # la grille d'`essayer`, contact et seuil 0 : la chaîne seule
 POIDS_TRAME, PRESQUE = (0, 0.25, 0.5, 1), 0.005  # à si peu près, le poids de la trame le plus fort : les autres objets n'opposent presque jamais deux tissus
 VERSIONS = {"chaîne": np.s_[:, :1, :1, 0], "règle": np.s_[:, :1, :, 0], "contact": np.s_[:, :, :, 0], "trame": np.s_[:]}  # les parts de la grille où chaque version choisit
@@ -86,14 +88,19 @@ def par_la_cote(T, n, niveau, bord=None, contact=0):
 
 
 def candidats(M, g):
-    """Couples de groupes à éprouver : tous deux brillants, de teintes franchement différentes, au reflet de même teinte, et que la cote n'exclut pas."""
+    """Couples de groupes à éprouver : tous deux brillants, de teintes franchement différentes, au reflet de même teinte, que la cote n'exclut pas, et dont l'un peut être le support de l'autre : ils se touchent, ou un réseau physique dit oui."""
     k = np.unique(g[M["n"] > 0])
     u = (g[:, None] == k).astype(float)
     n, A = u.T @ M["n"], u.T @ M["sommes"]
     ecart = lambda x: np.linalg.norm(x[:, None] - x[None], axis=-1)
     pic = (A[:, FORCE] / np.maximum(A[:, SUR], 1e-9))[:, PIC].max(1)
     teinte = ecart((u.T @ M["couleur"])[:, :3] / (u.T @ M["noeuds"])[:, None])
-    ok = (np.minimum(pic[:, None], pic) >= BRILLANT) & (teinte >= FRANCHE) & (ecart(A[:, REFLET] / np.maximum(A[:, CELLULES], 1)[:, None]) <= MEME_TEINTE) & (u.T @ M["T"] @ u / (n[:, None] * n) > COTE_MIN)
+    paires = lambda X: u.T @ X @ u
+    contact = paires(M["bord"])
+    tour = contact.sum(1) - np.diag(contact)  # sans la frontière entre pièces d'un même groupe
+    oui = np.max([paires(X) / (n[:, None] * n) for X in M["reseaux"]], 0, initial=-np.inf)
+    support = (contact / np.maximum(np.minimum(tour[:, None], tour), 1e-9) >= TOUCHE) | (oui > OUI)
+    ok = support & (np.minimum(pic[:, None], pic) >= BRILLANT) & (teinte >= FRANCHE) & (ecart(A[:, REFLET] / np.maximum(A[:, CELLULES], 1)[:, None]) <= MEME_TEINTE) & (paires(M["T"]) / (n[:, None] * n) > COTE_MIN)
     return [(k[a], k[b]) for a, b in zip(*np.nonzero(np.triu(ok, 1)))]
 
 
@@ -197,7 +204,7 @@ def sur_le_maillage(N, P, T, e):
 
 
 def cote_des_points(objet, cas, a):
-    """Points de surface, somme pesée des avis entre eux, et leur matière (0 inconnue). Comme `labo.reel.couples.nappe_de`, mais un objet sans annotation passe aussi. `sneakers` : zone de réglage seule."""
+    """Points de surface, somme pesée des avis entre eux, leur matière (0 inconnue), le nom des matières, et la cote de chaque réseau physique entre les mêmes points. Comme `labo.reel.couples.nappe_de`, mais un objet sans annotation passe aussi. `sneakers` : zone de réglage seule."""
     from labo.reel.cotes import verite_de
     from labo.reel.empiler import cote_tete
     from labo.reel.moyenner import cote_moyenne, vecteurs
@@ -221,7 +228,8 @@ def cote_des_points(objet, cas, a):
     L |= {m: s[f"S|{m}"] for m in seules} | {m: cote_moyenne(s[f"Z|{m}"], biais[m]) for m in moyennees}
     total = (sum(r["poids"][m] * L[m] for m in membres) - r["zero"]).clamp(-BORNE, BORNE).numpy()
     e = np.array([E[k][i] for k, i in pool]) if E else np.zeros(len(P), int)
-    return *sur_le_maillage(N, P, total, np.where(cote(P) == -1, e, 0) if objet == "sneakers" else e), noms
+    e = np.where(cote(P) == -1, e, 0) if objet == "sneakers" else e
+    return *sur_le_maillage(N, P, total, e), noms, [sur_le_maillage(N, P, L[m].numpy(), e)[1] for m in reseaux]
 
 
 def lire_atomes(d, rasters):
@@ -250,8 +258,8 @@ def cellules(place, sur, t):
     return g.reshape(-1)[c], {"forme": place["forme"], "origine": place["origine"], "cellules": c}
 
 
-def resumer(d, l, P, T, e):
-    """Ce que `reunir` lit d'un objet. `d` : l'objet préparé, `l` : pièce de chaque nœud, `P`, `T`, `e` : points de surface, cote entre eux, matière. Une pièce trop petite pour avoir un point suivra celle du point le plus proche."""
+def resumer(d, l, P, T, e, reseaux=()):
+    """Ce que `reunir` lit d'un objet. `d` : l'objet préparé, `l` : pièce de chaque nœud, `P`, `T`, `e` : points de surface, cote entre eux, matière, `reseaux` : la cote de chaque réseau physique entre ces points. Une pièce trop petite pour avoir un point suivra celle du point le plus proche."""
     K, noeud = int(l.max()) + 1, cKDTree(d["P"].numpy()).query(P)[1]
     piece = np.zeros(len(d["S"]["n"]), int)
     piece[d["atome"].numpy()] = l
@@ -263,7 +271,7 @@ def resumer(d, l, P, T, e):
     T, bord = (u.T @ T @ u).astype(float), np.zeros((K, K))
     a, longueur = piece[d["aretes"].cpu().numpy()], d["longueur"].cpu().numpy()
     np.add.at(bord, (a[0], a[1]), longueur * (a[0] != a[1]))
-    return {"objet": d["objet"], "T": (T + T.T) / 2, "bord": bord + bord.T, "n": n, "noeuds": noeuds, "relais": relais, "piece": piece, "couleur": somme(d["S"]["couleur"]), "l": l, "P": d["P"].numpy(), "N": d["N"].numpy(), "noeud": noeud, "e": e}
+    return {"objet": d["objet"], "T": (T + T.T) / 2, "bord": bord + bord.T, "n": n, "noeuds": noeuds, "relais": relais, "piece": piece, "couleur": somme(d["S"]["couleur"]), "l": l, "P": d["P"].numpy(), "N": d["N"].numpy(), "noeud": noeud, "e": e, "reseaux": np.array([u.T @ X @ u for X in reseaux], float).reshape(-1, K, K)}
 
 
 def mesures_de(sortie, essai, objet):
@@ -278,7 +286,7 @@ def mesurer(objet, a):
     fichier, r = mesures_de(a.sortie, a.essai, objet), json.loads(a.reglages.read_text(encoding="utf-8"))[a.essai]
     age = lambda dossier, motif: max((f.stat().st_mtime for f in Path(dossier).glob(motif)), default=0)
     pieces = [age(a.dossier, f"{objet}.pt"), age(a.decoupe / objet / "3d", "*_surface.npz")] if a.decoupe else [age(a.dossier, f"{objet}.pt"), hashlib.sha256(a.regles.read_bytes()).hexdigest()]
-    cle = [a.essai, r["poids"], r["zero"], {t: [(x, age(x, f"{objet}_*.npz")) for x in d.split("+")] for t, d in a.tetes.items()}, str(a.dossier), str(a.decoupe), pieces, str(a.rasters), str(a.lectures), a.sans_verite, "bord, points du maillage seuls"]  # le dernier mot change quand les mesures gardées changent de forme
+    cle = [a.essai, r["poids"], r["zero"], {t: [(x, age(x, f"{objet}_*.npz")) for x in d.split("+")] for t, d in a.tetes.items()}, str(a.dossier), str(a.decoupe), pieces, str(a.rasters), str(a.lectures), a.sans_verite, "bord, points du maillage seuls, réseaux"]  # le dernier mot change quand les mesures gardées changent de forme
     if fichier.exists() and (M := torch.load(fichier, weights_only=False))["cle"] == cle:
         return M
     d = p3.charger(a.dossier, objet, a.dev)
@@ -288,8 +296,8 @@ def mesurer(objet, a):
     else:
         l = p3.pieces(d, json.loads(a.regles.read_text(encoding="utf-8")), vues=False)[3]
     d["S"] = {k: x.cpu() for k, x in d["S"].items()}
-    P, T, e, noms = cote_des_points(objet, d["cas"], a)
-    M = resumer(d, l, P, T, e) | {"cle": cle, "noms": noms, "atomes": lire_atomes(d, a.rasters), "vues": {}}
+    P, T, e, noms, reseaux = cote_des_points(objet, d["cas"], a)
+    M = resumer(d, l, P, T, e, reseaux) | {"cle": cle, "noms": noms, "atomes": lire_atomes(d, a.rasters), "vues": {}}
     M["sommes"] = np.stack([np.bincount(M["piece"], y, len(M["n"])) for y in M["atomes"].T], 1)
     for cas, i, sur in zip(d["cas"], d["noeud"], d["sur"]):
         M["vues"][cas] = cellules(torch.load(a.rasters / f"{cas}__0.pt", weights_only=False)["place"], sur, l[i.numpy()])
