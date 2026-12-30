@@ -4123,6 +4123,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   5. Une pièce jamais vue près du miroir était dite mate, et la trame parlait à tort. Corrigé en option (`--miroir`).
   6. **Chaque vue a sa propre exposition** : un même point change de clarté d'un facteur 4,4 sur `d09_radio`, 2,4 sur `Shoe`. À corriger en refaisant les photos.
 - **Critère, écrit le 2026-12-30 à 03:30 UTC avant toute note** : une correction reste si, à réglages inchangés, l'ARI moyen des dix-neuf objets ne baisse pas de plus de 0,005, si le F à 0,5 mm ne baisse pas, et si le total des matières entières ne baisse pas. Elles se lisent une par une, dans l'ordre ci-dessus.
+- **Bords corrigés, lecture à 03:29 UTC : gardés.** ARI moyen 0,937 (+0,0003), F à 0,5 mm 0,800 au lieu de 0,795, 65 matières entières dans les deux cas. `d09_radio` passe de 0,859 à 0,885 et ses contours de 0,55 à 0,65. `sneakers` perd 0,013 d'ARI et gagne 0,02 de contours. Les autres ne bougent pas de plus de 0,002, sauf les contours de `moka_pot` et de `buddha` (-0,02 et -0,03).
 
 ### E162. Quand les deux chaînes se contredisent
 
@@ -4131,6 +4132,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Règle** : deux groupes que la chaîne de la preuve met ensemble (60 % de chacun dans le même groupe) se réunissent si leur cote, trame comprise, est positive. Le niveau de -0,4 demande un surplus de preuve pour réunir. Ici, une seconde partition le fournit. Zéro est la seule valeur, elle vient de l'apprentissage des poids.
 - **Critère, écrit à 03:30 UTC avant d'écrire une carte** : aucun objet hors `d12_jarre` ne perd plus de 0,001 d'ARI, `sneakers` garde au moins 9 matières entières, `s12_montre` remonte à 0,90 au moins. Puis, à l'aveugle sur les treize objets d'OpenIllumination, aucune réunion de deux matières visiblement différentes. Enfin les trois vérités neuves, dès qu'elles arrivent.
 - **Réserve** : la règle a été pensée en voyant ces deux fautes. Trois cas ne font pas une preuve. Elle coûte une seconde chaîne par objet, huit minutes de carte.
+- **Lecture, 2026-12-30 à 03:33 UTC : critère manqué sur `sneakers`.** `labo.reunir faire --autre`, bords corrigés : 0,751 au lieu de 0,733, mais toujours 8 matières entières, il en fallait 9. Le reste de la coque est dans le film et la mousse, pas dans un morceau à elle. `d12_jarre` perd 0,11 contre sa vérité contestée, les dix-sept autres ne bougent pas. L'option reste dans le code, éteinte. À relire sur `s12_montre`, où elle répare l'acier, et sur les vérités neuves.
 
 ## Pièges relevés
 
