@@ -4270,6 +4270,12 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Question** (invention du premier tour) : une fourrure s'éclaire encore quand la lampe passe sous l'horizon de la surface. Cet angle sépare-t-il la fourrure du tissu ras (hérisson) et la peluche du feutre (champignon) ?
 - **Lecture, 2026-12-30 à 04:44 UTC : critère manqué** (écrit à 03:34, code relu par un second agent). Le champignon passe tous ses contrôles. Le hérisson les manque presque tous : moins de 8 degrés, signe instable d'une vue à l'autre, moitiés d'une même fourrure trop différentes. L'effet suit surtout le bord de l'objet. Piste fermée, sans réglage.
 
+### E175. La lumière qui diffuse sous une ombre portée
+
+- **Question** (idée d'Astra) : la mousse laisse-t-elle entrer la lumière plus que la coque, donc élargit-elle le bord des ombres portées ? Essai fait par Astra lui-même, processeur, quatre poses de la zone de réglage, critère écrit avant (vingt profils indépendants par matière, aire d'au moins 0,85).
+- **Lecture, 2026-12-30 à 04:42 UTC : critère manqué.** Dix-neuf profils par matière au plus, aire 0,199. C'est même l'inverse : le bord d'ombre fait 0,63 mm sur la mousse et 0,90 mm sur la coque, dans 15 couples sur 19. Le flou de la lampe et l'optique, simulés sur les mêmes places, n'expliquent rien de l'écart.
+- **Rejeté.** L'inversion est un indice que la coque est translucide, vu après coup, sur une seule chaussure et une vue surtout. Rien à en tirer sans autre objet.
+
 ## Pièges relevés
 
 - **Une matière notée tout ou rien** (`d02_theiere`, une seule matière) pèse 0,083 de `dev2` à elle seule et peut décider d'un classement. La regarder avant de conclure (E109).

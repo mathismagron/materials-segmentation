@@ -371,8 +371,8 @@ def juger(a):
 
 
 @torch.no_grad()
-def lire_vue(modele, vues, masque, forme, cellules, cote, appliquer, dev="cuda", decalages=4):
-    """Moyenne sur 4 décalages d'un demi-jeton (ou les 2 en diagonale) de ce que `appliquer` rend de [K, Nc, D] par couche. `vues` : K images [H, W, 3] uint8 du même cadre."""
+def lire_vue(modele, vues, masque, forme, cellules, cote, appliquer, dev="cuda", decalages=4, paquet=0):
+    """Moyenne sur 4 décalages d'un demi-jeton (ou les 2 en diagonale) de ce que `appliquer` rend de [K, Nc, D] par couche. `vues` : K images [H, W, 3] uint8 du même cadre. `paquet` : cellules lues à la fois, pour une carte presque pleine. Mêmes nombres si la tête décrit chaque cellule sans regarder les autres."""
     _, w, q = (int(v) for v in forme)
     y, x = np.nonzero(masque)
     s = cote / max(np.ptp(y) + 1, np.ptp(x) + 1)
@@ -388,8 +388,9 @@ def lire_vue(modele, vues, masque, forme, cellules, cote, appliquer, dev="cuda",
         toile = torch.full((len(vues), 3, th, tw), round(255 * GRIS), dtype=torch.uint8)
         toile[:, :, dy:dy + h2, dx:dx + w2] = grands
         grille = torch.stack([2 * (cx + dx) / tw - 1, 2 * (cy + dy) / th - 1], 1)[None, None]
-        lues = [torch.stack([F.grid_sample(c[None].float(), grille, mode="bilinear", padding_mode="border", align_corners=False)[0, :, 0].T for c in carte]) for carte in descripteurs(modele, toile, dev, 6)]
-        total = total + appliquer(lues)
+        cartes = descripteurs(modele, toile, dev, 6)
+        lire = lambda g: appliquer([torch.stack([F.grid_sample(c[None].float(), g, mode="bilinear", padding_mode="border", align_corners=False)[0, :, 0].T for c in carte]) for carte in cartes])
+        total = total + (torch.cat([lire(g) for g in grille.split(paquet, 2)]) if paquet else lire(grille))
     return total / len(pas)
 
 

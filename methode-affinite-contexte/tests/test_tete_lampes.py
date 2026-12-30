@@ -252,3 +252,19 @@ def test_une_photo_ordinaire_sous_plusieurs_lumieres(tmp_path):
         assert len(toiles) == len(base) and int(base.sum()) <= 1
         nombres.add(len(toiles))
     assert max(nombres) >= 4
+
+
+def test_lire_par_paquets_rend_la_meme_chose(monkeypatch):
+    """La mémoire de la carte ne doit pas changer la description d'une cellule."""
+    import types
+
+    import numpy as np
+    import torch
+
+    from labo import tete_lampes as T
+
+    monkeypatch.setattr(T, "descripteurs", lambda m, x, dev, paquet: [torch.nn.functional.avg_pool2d(x.float(), 16) / 255])
+    masque = np.ones((64, 96), bool)
+    vues = [np.random.default_rng(i).integers(0, 255, (64, 96, 3)).astype(np.uint8) for i in range(2)]
+    lire = lambda p: T.lire_vue(types.SimpleNamespace(pas=16), vues, masque, (32, 48, 2), np.arange(32 * 48), 192, lambda l: l[0].mean(0), "cpu", 2, p)
+    assert torch.allclose(lire(0), lire(100), atol=1e-6) and lire(100).shape == (32 * 48, 3)

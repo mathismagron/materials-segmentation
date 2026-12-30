@@ -103,7 +103,7 @@ def decrire(a):
                 if fine:
                     v = lire_cellules(modele, tete, vues, base, mp, (h, w, d["q"]), cel, "768-1280", a.dev, a.decalages)
                 else:
-                    v = lire_vue(modele, vues, mp, (h, w, d["q"]), cel, a.cote, lambda c: lire_tete(tete, c, base.to(a.dev)), a.dev, decalages=a.decalages)
+                    v = lire_vue(modele, vues, mp, (h, w, d["q"]), cel, a.cote, lambda c: lire_tete(tete, c, base.to(a.dev)), a.dev, decalages=a.decalages, paquet=0 if tete.contexte else a.paquet)
                 sortie.submit(ecrire, n, v.half().cpu().numpy())
                 if i % 200 == 0 or i == len(faire):
                     print(f"{i} sur {len(faire)} en {time.time() - t0:.0f} s", flush=True)
@@ -119,6 +119,7 @@ if __name__ == "__main__":
     d.add_argument("--images", type=int, default=4, help="la base et les premières lampes, déjà éloignées les unes des autres")
     d.add_argument("--cote", type=int, default=896)
     d.add_argument("--decalages", type=int, default=2)
+    d.add_argument("--paquet", type=int, default=16_000, help="cellules lues à la fois : la mémoire de carte, pas le résultat")
     d.add_argument("--fils", type=int, default=8)
     d.add_argument("--dev", default="cuda")
     decrire(p.parse_args())
