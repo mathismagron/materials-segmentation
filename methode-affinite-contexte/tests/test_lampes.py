@@ -65,3 +65,17 @@ def test_lecture_simulee(tmp_path):
     (tmp_path / "00012_3.npz").rename(tmp_path / "lot/lampes/00012_3.npz")
     lampes.lister([tmp_path / "lot"], tmp_path / "liste.json")
     assert '"matieres": 2' in (tmp_path / "liste.json").read_text()
+
+
+def test_une_seule_exposition_par_objet():
+    """Deux vues du même objet, l'une ne montrant que sa partie sombre. Développées ensemble, le sombre y garde la même valeur. Chacune pour soi, la vue sombre s'éclaircit."""
+    import torch
+
+    n = 400
+    sombre, clair = torch.full((n, 1, 3), 0.05), torch.full((n, 1, 3), 0.5)
+    brut = lambda x: {"x": x, "clarte": x[:, 0].mean(-1), "px": torch.arange(n), "forme": (20, 20), "sur": torch.ones(n, dtype=torch.bool)}
+    a, b = brut(torch.cat([sombre[:200], clair[:200]])), brut(sombre)
+    expo = lampes.exposition(torch.cat([a["clarte"], b["clarte"]]))
+    ta, tb = (lampes.developper(v, expo)[0] for v in (a, b))
+    assert ta[0, 0, 0, 0] == tb[0, 0, 0, 0] and ta[0, 19, 0, 0] > 200
+    assert lampes.developper(b, lampes.exposition(b["clarte"]))[0][0, 0, 0, 0] > 200

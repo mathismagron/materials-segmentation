@@ -44,9 +44,16 @@ def _srgb(x):
     return torch.where(x <= 0.0031308, 12.92 * x, 1.055 * x.clamp_min(1e-9) ** (1 / 2.4) - 0.055)
 
 
+def exposition(clartes):
+    """Le gain qui met à 0,9 le quantile 0,97 de la base diffuse."""
+    return 0.9 / float(clartes.quantile(0.97).clamp_min(1e-9))
+
+
 @torch.no_grad()
-def images(lot, k=6, premiere=None):
-    """Images [k + 1, H q, W q, 3] uint8 (la base d'abord), masque des pixels et lampes gardées, d'un `Lot` à une vue ou plus."""
+def images(lot, k=6, premiere=None, brutes=False):
+    """Images [k + 1, H q, W q, 3] uint8 (la base d'abord), masque des pixels et lampes gardées, d'un `Lot` à une vue ou plus.
+
+    `brutes` : rend à la place ce qu'il faut pour développer plus tard, à une exposition commune à tout l'objet (`developper`)."""
     touche = lot.Ng.abs().sum(1) > 0
     n, L = len(lot.px), len(lot.mu)
     base, rad = torch.zeros(n, 3, device=lot.P.device), torch.zeros(n, L, 3, device=lot.P.device)
@@ -66,21 +73,29 @@ def images(lot, k=6, premiere=None):
     centre = lot.P[touche].mean(0)
     pris = choisir((lot.Lp[0] - centre).cpu().numpy().astype(np.float64), part, k, premiere)
     x = torch.cat([base[:, None], rad[:, pris]], 1).clamp_min(0)  # [n, k + 1, 3]
-    expo = 0.9 / base[touche].mean(-1).quantile(0.97).clamp_min(1e-9) if touche.sum() < 16_000_000 else 1.0
+    brut = {"x": x, "clarte": base[touche].mean(-1), "px": lot.px, "forme": (lot.H * lot.q, lot.W * lot.q), "sur": touche & (base.sum(1) > 0)}
+    if brutes:
+        t = brut["clarte"]
+        return {**{c: v.cpu() if torch.is_tensor(v) else v for c, v in brut.items()}, "x": x.half().cpu(), "clarte": t[torch.randperm(len(t), device=t.device)[:200_000]].cpu()}, pris
+    return *developper(brut, exposition(brut["clarte"]) if touche.sum() < 16_000_000 else 1.0), pris
+
+
+def developper(brut, expo):
+    """(images [k + 1, H, W, 3] uint8, masque [H, W]) d'une vue, multipliée par `expo`."""
+    x, px, (H, W) = brut["x"].float(), brut["px"], brut["forme"]
     octets = (255 * _srgb(x * expo)).round().to(torch.uint8)
-    H, W = lot.H * lot.q, lot.W * lot.q
-    toile = torch.full((len(pris) + 1, H * W, 3), round(255 * GRIS), dtype=torch.uint8, device=lot.P.device)
-    toile[:, lot.px] = octets.transpose(0, 1)
-    masque = torch.zeros(H * W, dtype=torch.bool, device=lot.P.device)
-    masque[lot.px] = True
+    toile = torch.full((x.shape[1], H * W, 3), round(255 * GRIS), dtype=torch.uint8, device=x.device)
+    toile[:, px] = octets.transpose(0, 1)
+    masque = torch.zeros(H * W, dtype=torch.bool, device=x.device)
+    masque[px] = True
     connu = torch.zeros_like(masque)
-    connu[lot.px[touche & (base.sum(1) > 0)]] = True
+    connu[px[brut["sur"]]] = True
     toile, masque, connu = toile.view(-1, H, W, 3).cpu().numpy(), masque.view(H, W).cpu().numpy(), connu.view(H, W).cpu().numpy()
     if (masque & ~connu).any() and connu.any():  # pixels de l'objet hors du maillage ou jamais éclairés : le plus proche qui l'est
         i = ndimage.distance_transform_edt(~connu, return_distances=False, return_indices=True)
         trou = masque & ~connu
         toile[:, trou] = toile[:, i[0][trou], i[1][trou]]
-    return toile, masque, pris
+    return toile, masque
 
 
 def matieres_des_pixels(lot, e):
@@ -109,7 +124,14 @@ def reel(a):
         for objet in objets.split(","):
             permettre(objet, a.preuve_finale)
             scene = charger_scene(jeu, objet, tier)
-            toutes = list(scene.poses)
+            toutes, gardees = list(scene.poses), []
+
+            def ecrire(nom, d, toile, masque, pris, expo=None):
+                for n, im in zip(["base", *(f"l{j}" for j in range(len(pris)))], toile):
+                    Image.fromarray(im).save(a.sortie / f"{nom}_{n}.png")
+                np.savez_compressed(a.sortie / f"{nom}.npz", masque=masque, ref=int(d["ref"]), lampes=np.array(pris), **({} if expo is None else {"expo": np.float32(expo)}), **{x: np.asarray(d["place"][x]) for x in ("forme", "origine", "cellules")})
+                print(nom, masque.shape, "lampes", pris, *([] if expo is None else [f"exposition {expo:.3g}"]), flush=True)
+
             for pose in (int(p) for p in poses.split(",")):
                 nom = f"{objet}_{tier}_p{pose:02d}_v8__0"
                 if (a.sortie / f"{nom}.npz").exists():
@@ -119,11 +141,15 @@ def reel(a):
                 scene.poses = toutes
                 c = extraire(scene, int(d["ref"]), 1)
                 assert all(np.array_equal(c[x], d["place"][x]) for x in ("forme", "origine", "cellules")), f"{nom} : cadre différent"
-                toile, masque, pris = images(depuis_cache(c, None, a.dev), a.lampes)
-                for n, im in zip(["base", *(f"l{j}" for j in range(len(pris)))], toile):
-                    Image.fromarray(im).save(a.sortie / f"{nom}_{n}.png")
-                np.savez_compressed(a.sortie / f"{nom}.npz", masque=masque, ref=int(d["ref"]), lampes=np.array(pris), **{x: np.asarray(d["place"][x]) for x in ("forme", "origine", "cellules")})
-                print(nom, masque.shape, "lampes", pris, flush=True)
+                d = {"ref": d["ref"], "place": d["place"]}
+                if a.commune:
+                    gardees.append((nom, d, *images(depuis_cache(c, None, a.dev), a.lampes, brutes=True)))
+                else:
+                    ecrire(nom, d, *images(depuis_cache(c, None, a.dev), a.lampes))
+            if gardees:  # E161 : une seule exposition par objet. Un même point garde sa clarté d'une vue à l'autre
+                expo = exposition(torch.cat([b["clarte"][:20_000] for _, _, b, _ in gardees]))
+                for nom, d, b, pris in gardees:
+                    ecrire(nom, d, *developper(b, expo), pris, expo)
     assert GARDE_VERITE.verite_open_count == 0
 
 
@@ -170,6 +196,7 @@ if __name__ == "__main__":
     r.add_argument("--lampes", type=int, default=6)
     r.add_argument("--dev", default="cuda")
     r.add_argument("--preuve_finale", action="store_true")
+    r.add_argument("--commune", action="store_true", help="une seule exposition pour toutes les poses de l'objet, au lieu d'une par vue (E161)")
     r.set_defaults(faire=reel)
     l = s.add_parser("lister")
     l.add_argument("sortie", type=Path)
