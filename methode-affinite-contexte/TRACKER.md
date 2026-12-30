@@ -4265,6 +4265,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Pesée** (`fusion.py`, mêmes tirages, objet noté laissé de côté). Un poids par famille, moyenne simple dans la famille des réseaux et dans celle des têtes, bat les poids appris avis par avis : 0,2080 au lieu de 0,2175 avec la liste d'aujourd'hui, **0,1969 au lieu de 0,2034** avec N146b et P5, aire 0,979. Traiter les oui et les non à part, garder le plus sévère des deux ou multiplier les avis n'apporte rien.
 - **Règle pour la suite** : deux poids seulement, un par famille.
 - **Cartes, critère écrit à 04:46 UTC avant lecture** (`labo.reel.moyenner --familles`, poids appris sans l'objet noté pour tous les bras) : la liste d'aujourd'hui aux poids par famille est gardée si, face à la même liste aux poids appris un par un, l'ARI moyen et le F-score à 0,5 mm ne perdent pas plus de 0,005 et si les matières entières ne baissent pas. À résultat égal, on garde le plus simple. Lue à côté, sans décider : N146b et P5 aux poids par famille.
+- **Lecture, 04:54 UTC : manqué de peu**, poids appris sans l'objet noté des deux côtés. Par famille : ARI 0,918 contre 0,924, F à 0,5 mm 0,779 contre 0,787, même nombre de matières entières (68). On garde les poids appris un par un. La baisse vient de deux bascules (`d12_jarre`, `Moulage`). **Au passage, la vraie note de la référence, poids appris sans l'objet, est 0,924 et non 0,933** : `d05_bouilloire` tombe de 0,976 à 0,858.
 
 ### E174. La lumière qui passe l'horizon
 
@@ -4276,6 +4277,18 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Question** (idée d'Astra) : la mousse laisse-t-elle entrer la lumière plus que la coque, donc élargit-elle le bord des ombres portées ? Essai fait par Astra lui-même, processeur, quatre poses de la zone de réglage, critère écrit avant (vingt profils indépendants par matière, aire d'au moins 0,85).
 - **Lecture, 2026-12-30 à 04:42 UTC : critère manqué.** Dix-neuf profils par matière au plus, aire 0,199. C'est même l'inverse : le bord d'ombre fait 0,63 mm sur la mousse et 0,90 mm sur la coque, dans 15 couples sur 19. Le flou de la lampe et l'optique, simulés sur les mêmes places, n'expliquent rien de l'écart.
 - **Rejeté.** L'inversion est un indice que la coque est translucide, vu après coup, sur une seule chaussure et une vue surtout. Rien à en tirer sans autre objet.
+
+### E176. Quelles réunions décident d'une carte
+
+- **Mesure, 2026-12-30 à 05:10 UTC** (`reunions.py`, `chaine_snk.py`). J'ai suivi l'ordre glouton pour cinq listes d'avis sur dix-huit objets, en notant chaque réunion entre deux groupes d'au moins 1 % de l'objet. Sur 460 réunions par liste, une dizaine seulement est fausse, et elles tombent presque toutes à moins de 0,5 du seuil. Une carte se joue donc sur une ou deux décisions par objet, au centième près : avec P5 et N146b, le marbre du Minotaure rejoint sa couche verte à +0,40 et la bouilloire se trompe à +0,41, pour un seuil de +0,40.
+- **Sur `sneakers`**, avec cette liste, il ne reste que trois fausses réunions : coque et film (+0,82), bande jaune et doublure (+0,63), daim et lacets (+0,54). Les premières passent par des pièces qui mêlent déjà film et coque.
+- **Le seuil d'une liste ne vaut pas pour une autre.** L'aire mal rangée, en moyenne sur les objets, est la plus basse à +0,2 pour la liste de référence, et à **+0,6** pour N146b et P5 (0,025, contre 0,048 à +0,4). Ce n'est pas une grille de cartes : c'est le zéro de la somme, qui change quand on ajoute un avis.
+- **Critère, écrit à 05:12 UTC avant la carte** : N146b, cinq têtes et P5 au niveau -0,6, seule valeur essayée. Gardée comme recette si F à 0,5 mm +0,02, note pas sous -0,005, matières entières pas en baisse. N146b a vu des chaussures de la marque : la version à livrer attendrait N155.
+
+### E177. Lisse ou rugueux
+
+- **Idée** (Helium, autre famille de modèle, qui a regardé les photos en grand) : la mousse a une peau fripée, la coque est lisse comme du verre, dix fois moins de relief fin sur les deux carreaux mesurés.
+- **Vérifié sur toutes les pièces, 2026-12-30 à 05:05 UTC** (`lisse_rugueux.py`). Une pièce au relief lisible et une pièce lisse, bien vues toutes les deux, sont deux matières différentes 396 fois, et la même 197 fois : patine du Minotaure, dorure usée du Bouddha, cire. Sur `sneakers`, la part de fenêtres lisibles va de 0,16 à 0,36 dans la mousse et de 0,11 à 0,34 dans la coque : elles se recouvrent. L'indice est vrai sur les carreaux choisis, pas sur la matière entière. **Rejeté** comme avis à lui seul.
 
 ## Pièges relevés
 
