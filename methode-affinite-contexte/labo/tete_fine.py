@@ -613,6 +613,43 @@ def decrire(a):
     print("décrit", len(fichiers), "vues dans", a.sortie, flush=True)
 
 
+@torch.no_grad()
+def juger(a):
+    """Têtes fines comparées sur des lectures de contrôle, matières jamais apprises : perte entre points de toute la vue, entre points proches, et aire. Mêmes images, mêmes fenêtres et mêmes tirages pour toutes les têtes, sans recoloration ni décor.
+
+    `recalee` : la perte après avoir déplacé le seul zéro au mieux. Elle dit si une tête classe mieux, ou si elle a seulement un meilleur seuil."""
+    from labo.visuel import aire
+
+    listes = {f.parent.name if f.stem == "liste" else f.stem.split(".")[0]: [x for x in json.loads(f.read_text(encoding="utf-8")) if x["matieres"] > 1 and x["pixels"] >= 15_000][: a.n] for f in a.listes}
+    T = {}
+    for t in a.tetes:
+        nom, _, chemin = t.partition("=")
+        tete, modele = charger_etat(chemin, a.dev)
+        for l, L in listes.items():
+            R, S_, M_ = [], [], []
+            for i, vues in enumerate(torch.utils.data.DataLoader(Octets([("simulee", x, (7, i)) for i, x in enumerate(L)], 5, 0.0, tete.relief), batch_size=None, collate_fn=list, num_workers=a.ouvriers)):
+                toiles, base, e, q, classes, relief = transformer(vues[0], a.cote // 16 * 16, a.dev, 0.0)
+                if len(torch.unique(e[e > 0])) < 2:
+                    continue
+                with torch.autocast("cuda", torch.bfloat16, enabled=a.dev.startswith("cuda")):
+                    z = tete(descripteurs(modele, toiles, a.dev), toiles, base, *relief)
+                g = torch.Generator(a.dev).manual_seed(i)
+                grande, petite = pertes([(z, e, q)], classes, tete.biais, True, g)
+                k = tirer(e, 600, g)
+                Z, y = z.flatten(1).T.float()[k], e.flatten()[k]
+                s, meme = tete.biais - torch.cdist(Z, Z) ** 2, y[:, None] == y[None]
+                haut = torch.triu(torch.ones_like(meme), 1)
+                m, d = s[meme & haut].cpu().numpy(), s[~meme & haut].cpu().numpy()
+                R.append((float(grande), float(petite) if petite is not None else np.nan, aire(-m, -d), m.mean(), d.mean()))
+                S_.append((m, d))
+            ce = lambda x: float(np.mean([0.5 * (np.logaddexp(0, -(m - x)).mean() + np.logaddexp(0, d - x).mean()) for m, d in S_]))
+            v = [*np.nanmean(np.array(R, float), 0), min(map(ce, np.arange(-3, 4, 0.25)))]
+            T[f"{nom}|{l}"] = dict(zip(("perte", "proche", "aire", "meme", "autre", "recalee"), map(float, v)))
+            print(f"{nom:8s} {l:12s} {len(R):4d} vues  perte {v[0]:.3f}, recalée {v[5]:.3f}  proche {v[1]:.3f}  aire {v[2]:.4f}  | même matière {v[3]:+.2f}, autre {v[4]:+.2f}", flush=True)
+    if a.json:
+        a.json.write_text(json.dumps(T, indent=1), encoding="utf-8")
+
+
 def principal(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     s = p.add_subparsers(dest="commande", required=True)
@@ -662,6 +699,15 @@ def principal(argv=None):
     d.add_argument("--preuve_finale", action="store_true")
     d.add_argument("--dev", default="cuda")
     d.set_defaults(faire=decrire)
+    j = s.add_parser("juger")
+    j.add_argument("listes", type=Path, nargs="+", help="`liste.json` de lots de contrôle")
+    j.add_argument("--tetes", nargs="+", required=True, help="nom=<tete.pt>")
+    j.add_argument("--n", type=int, default=150)
+    j.add_argument("--cote", type=int, default=768)
+    j.add_argument("--ouvriers", type=int, default=4)
+    j.add_argument("--json", type=Path)
+    j.add_argument("--dev", default="cuda")
+    j.set_defaults(faire=juger)
     a = p.parse_args(argv)
     a.faire(a)
 

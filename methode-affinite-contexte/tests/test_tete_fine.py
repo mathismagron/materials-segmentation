@@ -121,3 +121,20 @@ def test_les_petites_pieces_comptent():
     part = lambda i: float((q.flatten()[i] == 3).float().mean())
     assert part(tirer(e, 1000, g, q)) > 5 * part(tirer(e, 1000, g)) / 2
     assert part(tirer(e, 200, g, q)) > 0.1
+
+
+def test_juger_compare_des_tetes_sur_les_memes_vues(tmp_path, monkeypatch, capsys):
+    import json
+
+    from labo import tete_fine as T
+
+    _exemple(tmp_path)
+    (tmp_path / "liste.json").write_text(json.dumps([{"fichier": str(tmp_path / "1_0.npz"), "matieres": 2, "pixels": 20_000}]))
+    torch.manual_seed(0)
+    tete = Fine([8]).eval()
+    monkeypatch.setattr(T, "charger_etat", lambda c, dev: (tete, None))
+    monkeypatch.setattr(T, "descripteurs", lambda m, x, dev: [torch.nn.functional.avg_pool2d(x.float(), 16).repeat(1, 3, 1, 1)[:, :8] / 255])
+    T.principal(["juger", str(tmp_path / "liste.json"), "--tetes", "a=x", "b=x", "--cote", "128", "--ouvriers", "0", "--dev", "cpu", "--json", str(tmp_path / "j.json")])
+    j = json.loads((tmp_path / "j.json").read_text())
+    a, b = j.values()
+    assert a == b and 0 <= a["aire"] <= 1 and a["recalee"] <= a["perte"] + 0.5
