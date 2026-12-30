@@ -1,4 +1,4 @@
-"""E169 : des montages en vraies photos sous plusieurs lampes, avec des paires sûres « même matière » et « autre matière ».
+"""Des montages en vraies photos sous plusieurs lampes, avec des paires sûres « même matière » et « autre matière ».
 
     python -m labo.montages_reels telecharger <dossier> [--jeux openillum,martine] [--objets a,b] [--vues 15] [--lampes 14] [--fils 8]
         Un `<jeu>/<objet>__<vue>.npz` par vue : photos divisées par l'éclairement de leur lampe, base sans reflet, zone sûre. Reprenable, les photos d'origine sont effacées après lecture.
@@ -51,7 +51,7 @@ OBJETS = {
     "obj_10_pumpkin3": Objet("openillum", "toile", "courge cousue dans une toile à rayures tissées. La queue sombre est retirée", clair=0.35, tige=(15, 90, 25)),
     "obj_14_basketball": Objet("openillum", "caoutchouc", "ballon en caoutchouc grainé. Les joints et les marques noirs sont retirés", sature=0.5, clair=0.4),
     "obj_15_pumpkin4": Objet("openillum", "resine mate", "trois courges moulées et peintes en trois couleurs mates : même matière, autre couleur. La queue est retirée", clair=0.2, tige=(55, 120, 22)),
-    "obj_19_cylinder": Objet("openillum", "papier", "cylindre couvert d'un papier vert uni"),
+    "obj_19_cylinder": Objet("openillum", "papier", "cylindre couvert d'un papier vert uni. La tranche blanche est retirée par sa couleur", sature=0.3),
     "obj_20_greenhead": Objet("openillum", "tete peinte", "tête peinte en vert mat, points de repère dessinés dessus"),
     "vase": Objet("martine", "terre cuite", "coupe en terre cuite nue"),
     "candle": Objet("martine", "cire", "bougie. La mèche, sombre, est retirée", clair=0.4),
@@ -142,6 +142,8 @@ def zone_sure(objet, base, nz, utiles, interieur):
         z &= haut > o.clair * np.quantile(haut[z], 0.75) if z.any() else z
     z = cv2.morphologyEx(z.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))  # un pixel de trame ou de creux n'est pas un trou
     z = cv2.morphologyEx(z, cv2.MORPH_OPEN, np.ones((9, 9), np.uint8))
+    n, e, s, _ = cv2.connectedComponentsWithStats(1 - z, connectivity=4)
+    z[(s[:, 4] < 1000)[e] & interieur] = 1  # un trou de moins de 40 mm2 est un creux mal mesuré. Un oeil, une queue ou une lettre sont plus grands
     return cv2.erode(z, np.ones((5, 5), np.uint8)) > 0
 
 
@@ -497,9 +499,14 @@ def prendre(x, dy, dx, h, w):
 
 
 def repeindre(x, base, moyenne, couleur):
-    """La part mate de la photo prend la nouvelle couleur, ce qui dépasse la base est un reflet : il s'ajoute sans changer de force. Sans cela, un objet sombre éclairci aurait des reflets géants."""
-    mat = np.minimum(x, 1.03 * base)
-    return recolorer(mat, 1.0, moyenne, couleur) + (x - mat)
+    """La base prend la nouvelle couleur, l'ombrage de la photo la multiplie, et ce qui dépasse la base est un reflet : il s'ajoute, blanc, sans changer de force.
+
+    L'ombrage est un seul nombre par pixel, lu surtout sur les canaux forts de l'objet. Canal par canal, l'ombre d'un objet vert virait au rouge et le reflet d'un ballon orange au rose :
+    la teinte d'origine se lisait encore. Et sans mettre le reflet à part, un objet sombre éclairci aurait des reflets géants."""
+    w = moyenne / max(float(moyenne.sum()), 1e-6)
+    clarte, mate = x @ w, np.maximum(base @ w, 1e-4)
+    ombre = np.clip(clarte / mate, 0, 1.03)
+    return (recolorer(base, 1.0, moyenne, couleur) * ombre[:, None] + np.maximum(clarte - 1.03 * mate, 0)[:, None]).astype(np.float32)
 
 
 def montage(rng, vues, n_lampes, teinte):

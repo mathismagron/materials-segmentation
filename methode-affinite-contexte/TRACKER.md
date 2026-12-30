@@ -4065,6 +4065,17 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **La clarté pèse sur tous les avis, même physiques.** Sur dix-neuf objets, la cote entre deux pièces d'une même matière tombe de +2,1 à +0,9 (t13), de +2,1 à +0,6 (M1) et de +3,4 à +2,2 (têtes) quand leur clarté diffère d'un facteur 4,5 au lieu de 1,3 au plus. N146b, appris sur les nouvelles scènes, tombe moins : +2,4 à +1,4. Ce n'est pas un défaut simple à corriger : dans nos scènes, un tel écart est trois à cinq fois plus fréquent entre deux matières qu'à l'intérieur d'une seule, et 2,7 fois sur nos dix-neuf objets. Les réseaux ont appris cette fréquence. Un même tissu en noir et en jaune reste donc un cas rare, que seule sa trame peut réunir, et le relief d'un tissu noir se lit mal.
 - **Perte de P5**, objets propres, 2026-12-30 à 04:21 UTC. Seule 0,363 (P2 0,322), `sneakers` 0,265. Dans la chaîne avec `q~` 0,2223 (0,2175 sans elle), aire 0,979, `sneakers` 0,279. Avec N146b au lieu de N115 : 0,2034. Entre mousse et film elle dit -0,1 là où les cinq têtes disent +1,0, et +0,8 entre mousse et coque au lieu de +1,9.
 - **Cartes de P5, critère écrit à 04:25 UTC avant de les lire**, le même que pour P2 à P4 : F-score à 0,5 mm +0,02, note des dix-neuf pas plus basse de 0,005, matières entières pas en baisse.
+- **Cartes de P5, 04:36 UTC : critère manqué**, réglages communs, dix-neuf objets propres (référence 0,933, 68 matières entières, 182 couples séparés, F 0,796) :
+
+  | assemblage | ARI | entières | séparés | F à 0,5 mm | `sneakers` | `minotaur` |
+  |---|---|---|---|---|---|---|
+  | avec P5 | 0,901 | 70 | 181 | 0,732 | 0,659 | 0,878 |
+  | N146b au lieu de N115, et P5 | 0,891 | 70 | 185 | 0,784 | **0,753** | **0,130** |
+  | zéro par vues (`q#`), sans P5 | 0,901 | 70 | 179 | 0,726 | 0,658 | 0,957 |
+  | zéro par vues, et P5 | 0,866 | 70 | 181 | 0,723 | 0,753 | 0,130 |
+
+  Sur `sneakers`, la montre et la radio, c'est le meilleur assemblage lu à ce jour : 12 matières entières sur 14, 86 couples sur 91. Mais le bronze et la couche verte du Minotaure se réunissent. Les réseaux les séparent (-2,0), les têtes non (+2,8 pour les cinq têtes, +1,8 pour P5) : plus les têtes pèsent, plus elles l'emportent. Pour elles, un changement de couleur est un décor. `d12_jarre` bascule d'un essai à l'autre.
+- **`q#` est rejeté** lui aussi : la perte baisse de 4 %, les cartes perdent 0,03.
 
 ### E156. Quatre scènes à vérité exacte, neuves pour cette chaîne
 
@@ -4246,6 +4257,18 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Essai** : 2 830 scènes simulées, têtes L1 et L9 seules, deux graines, critère écrit à 03:25 UTC avant toute lecture (perte des dix-neuf objets -8 %, zéro propre à chaque objet moins dispersé d'un quart). Code relu par un second agent, qui y a corrigé un arrêt et un témoin mal fait.
 - **Lecture, 2026-12-30 à 04:27 UTC : critère manqué.** -2,8 % [-4,0, +8,0], quatorze objets sur dix-neuf un peu mieux, dispersion du zéro -13 %. La même carte avec le désordre interne des pièces fait -4,1 %. Les deux graines disent la même chose. Pas de cartes.
 - **Ce que cela apprend** : le zéro qui bouge ne vient pas de la moyenne des points et des vues. Voir E171.
+
+### E173. La décision est-elle mal optimisée, ou les avis mal pesés ?
+
+- **Optimisation, 2026-12-30 à 04:45 UTC** (`objectif.py`). Réunir deux groupes tant que leur cote moyenne dépasse +0,4 revient à monter une somme : (cote - 0,4) sur tous les couples d'un même groupe. J'ai cherché mieux que l'ordre glouton, par déplacements, échanges et soixante départs. On trouve une somme un peu plus haute sur presque tous les objets, et la carte est **moins bonne** (0,878 contre 0,908 sur les points, dix-neuf objets). La somme de la partition vraie est plus basse que celle que l'on trouve, sur dix-huit objets.
+- **Conclusion** : l'ordre glouton n'est pas en cause, il protège même un peu. Ce sont les cotes qui préfèrent une mauvaise carte. Avec la cohorte, les pièces mates, les moyennes de pièces et le seuil par objet, c'est la cinquième preuve que le levier est dans les avis.
+- **Pesée** (`fusion.py`, mêmes tirages, objet noté laissé de côté). Un poids par famille, moyenne simple dans la famille des réseaux et dans celle des têtes, bat les poids appris avis par avis : 0,2080 au lieu de 0,2175 avec la liste d'aujourd'hui, **0,1969 au lieu de 0,2034** avec N146b et P5, aire 0,979. Traiter les oui et les non à part, garder le plus sévère des deux ou multiplier les avis n'apporte rien.
+- **Règle pour la suite** : deux poids seulement, un par famille.
+
+### E174. La lumière qui passe l'horizon
+
+- **Question** (invention du premier tour) : une fourrure s'éclaire encore quand la lampe passe sous l'horizon de la surface. Cet angle sépare-t-il la fourrure du tissu ras (hérisson) et la peluche du feutre (champignon) ?
+- **Lecture, 2026-12-30 à 04:44 UTC : critère manqué** (écrit à 03:34, code relu par un second agent). Le champignon passe tous ses contrôles. Le hérisson les manque presque tous : moins de 8 degrés, signe instable d'une vue à l'autre, moitiés d'une même fourrure trop différentes. L'effet suit surtout le bord de l'objet. Piste fermée, sans réglage.
 
 ## Pièges relevés
 
