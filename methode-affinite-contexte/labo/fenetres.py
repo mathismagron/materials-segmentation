@@ -1,0 +1,188 @@
+"""E179 : des fenêtres de vraies photos au pixel, sous toutes leurs lampes, matière par matière. Le banc où se juge une mesure avant tout entraînement.
+
+    python -m labo.fenetres extraire <sortie> --objets a,b [--poses 24] [--par 60] [--fils 6]
+
+Un fichier par objet et par pose : `<sortie>/<objet>_p<pose>.npz`, chaque fenêtre de COTE x COTE pixels d'une seule matière.
+- `I` [n, L, 3, C, C] : photo de chaque lampe, linéaire, noir retiré, divisée par l'éclairement calculé de la lampe (distance, axe), pas par l'inclinaison. Un mat idéal vaut albédo x cosinus.
+- `ok` [n, L, C, C] : pixel éclairé, ni à l'ombre portée ni saturé. `pur` [n, C, C] : pixel de la matière de la fenêtre.
+- `l` [n, L, 3], `v` [n, 3] : lampe et caméra vues du centre, dans le repère tangent (e1 suit les lignes de l'image, e2, normale). `J` [n, 2, 2] : mm du plan tangent par pixel, en x puis en y.
+- `m` : matière, `noms` : leur nom, `P`, `N` : centre et normale en mm, `yx` : place dans la photo, `mm` : taille d'un pixel.
+
+La vérité sert ici à choisir où regarder, jamais à calculer une mesure. `sneakers` : zone de réglage seule. Voir `labo.examen` pour juger une mesure.
+"""
+
+import argparse
+import json
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+import numpy as np
+import torch
+from scipy import ndimage
+
+COTE, SAUT, BORD = 24, 8, 2  # pixels d'une fenêtre, entre deux fenêtres possibles, retirés le long d'une limite de matière
+PUR, FACE = 0.7, 0.5  # part de la fenêtre dans la matière, cosinus de l'inclinaison au centre
+
+
+def verite(objet, pose, tier, forme, origine):
+    from labo.reel.frontieres import verite_pixels
+
+    h, w = forme
+    v = verite_pixels(f"{objet}_{tier}_p{pose:02d}_v8")
+    m = np.zeros((h, w), np.int64)
+    p = v[origine[0]:origine[0] + h, origine[1]:origine[1] + w]
+    m[: p.shape[0], : p.shape[1]] = p
+    return np.where(m == 255, 0, m)
+
+
+def noms_de(objet, tier, pose):
+    """Le nom de chaque matière, par numéro, vide pour 0."""
+    from labo.reel.avis import DEV2, MESURES
+
+    if objet in (*DEV2, *MESURES):
+        f = Path.home() / "donnees" / ("dev2-affinite" if objet in DEV2 else "bonn2012") / objet / "verite/materiaux.json"
+        noms = {m.get("id", i): m["nom"] for i, m in enumerate(json.loads(f.read_text(encoding="utf-8"))["materiaux"], 1)}
+    else:
+        from donnees import notation
+
+        jeu = json.loads((Path(__file__).parent / "reel/poses.json").read_text(encoding="utf-8"))["objets"][objet]["jeu"]
+        noms = {i: m["nom"] for i, m in enumerate(notation.verite(jeu, objet, tier, pose)[0]["materiaux"], 1)}
+    return [noms.get(i, "") for i in range(max(noms) + 1)]
+
+
+@torch.no_grad()
+def fenetres(lot, m, par, rng):
+    """Fenêtres d'une vue. `m` : matière de chaque pixel de la grille [H, W], 0 pour rien."""
+    from affinite_contexte.descripteurs import eclairement
+
+    H, W, n, L = lot.H * lot.q, lot.W * lot.q, len(lot.px), len(lot.mu)
+    y, x = (lot.px // W).numpy(), (lot.px % W).numpy()
+    place = np.full((H, W), -1)
+    place[y, x] = np.arange(n)
+    touche = (lot.Ng.abs().sum(1) > 0).numpy()
+    m = np.where(place >= 0, m, 0)
+    m[y[~touche], x[~touche]] = 0
+    coeur = np.zeros_like(m)
+    for k in np.unique(m[m > 0]):
+        coeur[ndimage.binary_erosion(m == k, iterations=BORD)] = k
+    c = COTE // 2
+    yy, xx = np.mgrid[c:H - c:SAUT, c:W - c:SAUT]
+    yy, xx = yy.ravel(), xx.ravel()
+    bon = coeur[yy, xx] > 0
+    yy, xx = yy[bon], xx[bon]
+    i = place[yy, xx]
+    vers = lot.C[0].numpy() - lot.P.numpy()[i]
+    vers /= np.linalg.norm(vers, axis=1, keepdims=True)
+    N = lot.Ng.numpy()[i]
+    garde = (vers * N).sum(1) > FACE
+    yy, xx, i, vers, N = yy[garde], xx[garde], i[garde], vers[garde], N[garde]
+    part = np.array([(coeur[a - c:a + c, b - c:b + c] == coeur[a, b]).mean() for a, b in zip(yy, xx)])
+    pris = []
+    for k in np.unique(coeur[yy, xx]) if len(yy) else ():
+        j = np.flatnonzero((coeur[yy, xx] == k) & (part >= PUR))
+        if len(j) < 5:  # une matière étroite, un lacet, un liseré : moins de pixels purs, mais elle compte
+            j = np.flatnonzero((coeur[yy, xx] == k) & (part >= PUR / 2))
+        pris += list(rng.permutation(j)[:par])
+    if not pris:
+        return None
+    yy, xx, i, vers, N, m_ = yy[pris], xx[pris], i[pris], vers[pris], N[pris], coeur[yy[pris], xx[pris]]
+    d = np.arange(-c, c)
+    G = place[yy[:, None, None] + d[:, None], xx[:, None, None] + d[None]]  # [n, C, C] rang du pixel, -1 hors de l'objet
+    g = torch.as_tensor(np.where(G >= 0, G, 0))
+    plat = g.reshape(-1)
+    _, e = eclairement(lot.P[plat], lot.Lp[0], lot.La[0], lot.mu, lot.I0)
+    I = (np.pi * lot.Y[plat] / e[..., None]).view(*g.shape, L, 3).permute(0, 3, 4, 1, 2).numpy()
+    ok = (lot.ok[plat].view(*g.shape, L).permute(0, 3, 1, 2).numpy()) & (G >= 0)[:, None]
+    l, _ = eclairement(lot.P[i], lot.Lp[0], lot.La[0], lot.mu, lot.I0)
+    axe = lot.axes[:, 0].numpy()
+    e1 = axe - (N @ axe)[:, None] * N
+    e1 /= np.linalg.norm(e1, axis=1, keepdims=True)
+    R = np.stack([e1, np.cross(N, e1), N], 1)  # [n, 3, 3] : lignes e1, e2, normale
+    P = lot.P.numpy()
+    voisin = lambda dy, dx: np.where(place[yy + dy, xx + dx] >= 0, place[yy + dy, xx + dx], i)
+    J = np.stack([np.einsum("nij,nj->ni", R[:, :2], P[voisin(0, 4)] - P[voisin(0, -4)]), np.einsum("nij,nj->ni", R[:, :2], P[voisin(4, 0)] - P[voisin(-4, 0)])], -1) / 8
+    return {"I": np.nan_to_num(np.clip(I, -1, 60)).astype(np.float16), "ok": np.packbits(ok.reshape(len(yy), -1), axis=1), "pur": coeur[yy[:, None, None] + d[:, None], xx[:, None, None] + d[None]] == m_[:, None, None],
+            "l": np.einsum("nij,nlj->nli", R, l.numpy()).astype(np.float32), "v": np.einsum("nij,nj->ni", R, vers).astype(np.float32), "J": J.astype(np.float32), "m": m_.astype(np.int16),
+            "P": P[i].astype(np.float32), "N": N.astype(np.float32), "yx": np.stack([yy, xx], 1).astype(np.int32), "mm": np.float32(lot.pas)}
+
+
+def une(tache):
+    from affinite_contexte.descripteurs import depuis_cache
+    from affinite_contexte.extraction import extraire
+    from affinite_contexte.lecture import charger_scene
+    from labo.envers import scene_de
+    from labo.reel.avis import MESURES
+    from labo.reel.zones import cote
+    from labo.visuel import permettre
+
+    objet, tier, pose, par, sortie = tache
+    but = sortie / f"{objet}_p{pose:02d}.npz"
+    if but.exists():
+        return but.name, "déjà fait"
+    torch.set_num_threads(1), permettre(objet, False)
+    c = extraire(charger_scene("bonn2012", objet, "d8") if objet in MESURES else scene_de(objet), pose, 1)
+    lot = depuis_cache(c, None, "cpu")
+    m = verite(objet, pose, tier, (lot.H * lot.q, lot.W * lot.q), [int(v) for v in c["origine"]])
+    if objet == "sneakers":  # jamais la zone de contrôle, ni l'envers d'une paroi (E161)
+        W = lot.W * lot.q
+        hors = (cote(lot.P.numpy()) != -1)
+        m[(lot.px // W).numpy()[hors], (lot.px % W).numpy()[hors]] = 0
+    F = fenetres(lot, m, par, np.random.default_rng(pose))
+    if F is None:
+        return but.name, "rien"
+    np.savez(but.with_suffix(".tmp.npz"), **F, noms=np.array(noms_de(objet, tier, pose)))
+    but.with_suffix(".tmp.npz").replace(but)
+    return but.name, {int(k): int((F["m"] == k).sum()) for k in np.unique(F["m"])}
+
+
+def poses_de(objet, n):
+    from labo.reel.avis import DEV2, MESURES
+
+    if objet in DEV2:
+        return "d8", [0, 8, 10, 13, 24, 73, 77, 83][:n]
+    if objet in MESURES:
+        return "d8", list(range(24))[:n]
+    t = json.loads((Path(__file__).parent / "reel/poses.json").read_text(encoding="utf-8"))["objets"][objet]
+    return t["tier"], t["poses"][:n]
+
+
+class Banc:
+    """Toutes les fenêtres d'un objet, mises bout à bout. `ok` est déplié en booléens à la demande (`valides`)."""
+
+    def __init__(self, dossier, objet, poses=None):
+        F = sorted(Path(dossier).glob(f"{objet}_p*.npz"))
+        F = F if poses is None else F[:poses]
+        assert F, f"aucune fenêtre de {objet} dans {dossier}"
+        Z = [dict(np.load(f)) for f in F]
+        self.objet, self.mm = objet, float(np.median([z["mm"] for z in Z]))
+        self.pose = np.concatenate([np.full(len(z["m"]), int(f.stem.rsplit("_p", 1)[1])) for f, z in zip(F, Z)])
+        for k in ("I", "ok", "pur", "l", "v", "J", "m", "P", "N", "yx"):
+            setattr(self, k, np.concatenate([z[k] for z in Z]))
+        self.noms = [str(x) for x in Z[0]["noms"]]
+
+    def __len__(self):
+        return len(self.m)
+
+    def valides(self, i=slice(None)):
+        n, L, _, C, _ = self.I.shape
+        return np.unpackbits(self.ok[i], axis=1, count=L * C * C).reshape(-1, L, C, C).astype(bool)
+
+
+def principal(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("commande", choices=("extraire",))
+    p.add_argument("sortie", type=Path)
+    p.add_argument("--objets", type=lambda x: x.split(","), required=True)
+    p.add_argument("--poses", type=int, default=24)
+    p.add_argument("--par", type=int, default=60, help="fenêtres par matière et par pose, au plus")
+    p.add_argument("--fils", type=int, default=6)
+    a = p.parse_args(argv)
+    a.sortie.mkdir(parents=True, exist_ok=True)
+    T = [(o, tier, k, a.par, a.sortie) for o in a.objets for tier, L in [poses_de(o, a.poses)] for k in L]
+    with ProcessPoolExecutor(a.fils) as ex:
+        for nom, r in ex.map(une, T):
+            print(nom, r, flush=True)
+
+
+if __name__ == "__main__":
+    principal()
