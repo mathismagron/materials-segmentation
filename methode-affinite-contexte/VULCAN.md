@@ -188,10 +188,10 @@ Total : environ un jour et demi de carte. **Point d'arrêt principal** : si la t
 **Commandes** (depuis `methode-affinite-contexte/`, `$S` : dossier de travail) :
 
 ```bash
-# étape 1, une tâche de tableau par tranche de 750 graines, jamais prises (30000 à 37999)
-python -m labo.sim2.produire $S/scenes/w1 --loi v4+souples/A --famille chaussure_vraie --graines 30000-30749 --refs 2 --tasser --brut 0 --lampes 6 --spp 64,48
-python -m labo.sim2.produire $S/scenes/w2 --loi v4 --famille chaussure_vraie --graines 32700-33449 --refs 2 --tasser --brut 0 --lampes 6 --spp 64,48
-python -m labo.sim2.produire $S/scenes/w3 --loi v4-chaussures --graines 35400-36149 --refs 2 --tasser --brut 0 --lampes 6 --spp 64,48
+# étape 1, une tâche de tableau par tranche de 750 graines, jamais prises (40000 à 47999 : les graines 30001 à 30999 sont un lot de preuve fermé)
+python -m labo.sim2.produire $S/scenes/w1 --loi v4+souples/A --famille chaussure_vraie --graines 40000-40749 --refs 2 --tasser --brut 0 --lampes 6 --spp 64,48
+python -m labo.sim2.produire $S/scenes/w2 --loi v4 --famille chaussure_vraie --graines 42700-43449 --refs 2 --tasser --brut 0 --lampes 6 --spp 64,48
+python -m labo.sim2.produire $S/scenes/w3 --loi v4-chaussures --graines 45400-46149 --refs 2 --tasser --brut 0 --lampes 6 --spp 64,48
 python -m labo.lampes lister $S/fine/w.liste.json $S/scenes/w1 $S/scenes/w2 $S/scenes/w3
 # étape 2, une tâche par graine. Une tâche coupée reprend toute seule à son dernier multiple de 500 pas
 python -m labo.tete_fine apprendre $S/fine/W1.pt --simulees $S/fine/w.liste.json --photos $D/dms --dumas $D/dumas --graine 11 --pas 20000 \
