@@ -10,6 +10,7 @@ Aucune vérité ne sert à reprendre un bord. Une frontière ne peut que se dép
 
 import argparse
 import json
+import os
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -19,7 +20,7 @@ from PIL import Image
 from scipy import ndimage
 
 from labo.reel.avis import DEV2, MESURES, S
-from labo.visuel import GRIS
+from labo.visuel import BANC, GRIS
 
 TOLERANCES_MM = (0.5, 1.0, 2.0, 4.0)
 INCONNU = -6.0
@@ -39,6 +40,8 @@ def verite_pixels(cas):
     if objet in DEV2 or objet in MESURES or objet in PELUCHES:
         B = Path.home() / "donnees" / ("dev2-affinite" if objet in DEV2 else "openillumination" if objet in PELUCHES else "bonn2012")
         return np.asarray(Image.open(B / objet / "verite" / "d8" / f"pose_{pose:02d}" / "materiau.png")).astype(np.int64)
+    if objet in BANC:  # E156 : les quatre scènes neuves pour la chaîne à trame
+        return np.asarray(Image.open(Path(os.environ["MATERIALS_SEG_DATA"]) / "synthetic" / objet / "verite" / tier / f"pose_{pose:02d}" / "materiau.png")).astype(np.int64)
     jeu = json.loads((Path(__file__).parent / "poses.json").read_text(encoding="utf-8"))["objets"][objet]["jeu"]
     legende, materiau, zone = notation.verite(jeu, objet, tier, pose)
     m = np.asarray(zones.lecture_carte(legende, materiau, zone, None)).astype(np.int64) if zone is not None else np.asarray(materiau).astype(np.int64)

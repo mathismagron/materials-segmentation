@@ -25,7 +25,7 @@ def scene_de(objet):
     from affinite_contexte.lecture import charger_scene
     from labo.reel.avis import DEV2, MESURES
     from labo.reel.noter_mesure import ObjetRendu
-    from labo.visuel import OPENILLUM
+    from labo.visuel import BANC, OPENILLUM
 
     if objet in MESURES:
         return ObjetRendu(Path.home() / "donnees/bonn2012" / objet)
@@ -33,6 +33,8 @@ def scene_de(objet):
         return charger_scene("dev2-affinite", objet, "d8")
     if objet in OPENILLUM:
         return charger_scene("openillum_libre", objet, "d8")
+    if objet in BANC:
+        return charger_scene("synthetic", objet, "d4")
     t = json.loads((Path(__file__).parent / "reel/poses.json").read_text(encoding="utf-8"))["objets"][objet]
     return charger_scene(t["jeu"], objet, t["tier"])
 

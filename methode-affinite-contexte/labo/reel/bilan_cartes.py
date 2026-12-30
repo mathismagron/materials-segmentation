@@ -22,6 +22,7 @@ import torch
 from labo.reel import zones
 from labo.reel.avis import DEV2
 from labo.reel.frontieres import PELUCHES, mesurer_un, verite_pixels
+from labo.visuel import BANC
 
 TOUS = [*"moka_pot minotaur buddha Shoe Moulage".split(), *DEV2, "sneakers", "plate"]
 
@@ -109,7 +110,8 @@ def principal():
     p.add_argument("--fils", type=int, default=4)
     a = p.parse_args()
     assert "straw_hat" not in a.objets, "straw_hat ne se relit pas"
-    assert not set(PELUCHES) & set(a.objets) or set(a.objets) <= set(PELUCHES), "les peluches d'OpenIllumination se notent à part (E184)"
+    for groupe, nom in ((PELUCHES, "les peluches d'OpenIllumination (E184)"), (BANC, "les quatre scènes du banc (E156)")):
+        assert not set(groupe) & set(a.objets) or set(a.objets) <= set(groupe), f"{nom} se notent à part"
     cartes = dict(x.split("=", 1) for x in a.cartes)
     T = {o: {} for o in a.objets}
     with ProcessPoolExecutor(a.fils) as ex:
