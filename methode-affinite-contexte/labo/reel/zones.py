@@ -131,7 +131,7 @@ def surface(objet):
     from labo.reel.noter import points_surface, racine
 
     r = json.loads((ICI / "poses.json").read_text(encoding="utf-8"))["objets"][objet]
-    f = racine() / "cache" / f"{objet}_{len(r['poses'])}.npz"
+    f = racine() / "cache" / f"{objet}_{len(r['poses'])}_endroit.npz"  # E161 : sans les points vus de dos, d'où un autre nom que l'ancien cache
     lieux = f.with_name(f"{f.stem}_lieux.npy")
     if not (f.exists() and lieux.exists()):
         scene = charger_scene(r["jeu"], objet, r["tier"])

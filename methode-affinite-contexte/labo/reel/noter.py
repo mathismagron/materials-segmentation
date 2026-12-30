@@ -75,6 +75,7 @@ def points_surface(scene, poses, n=POINTS, graine=0):
     P = a * (1 - r)[:, None] + b * (r * (1 - v))[:, None] + c * (r * v)[:, None]
     N = scene.rayons.normales(faces)
     lignes, colonnes = np.full((len(poses), n), -1, np.int32), np.full((len(poses), n), -1, np.int32)
+    face = np.zeros((len(poses), n), bool)
     for k, pose in enumerate(poses):
         x, y, z = scene.projeter(pose, P)
         vers = scene.C[pose] - P
@@ -86,7 +87,22 @@ def points_surface(scene, poses, n=POINTS, graine=0):
         i = i[m[y[i], x[i]]]
         i = i[~scene.rayons.occulte(P[i] + 0.2 * vers[i], vers[i], d[i] - 0.5)]
         lignes[k, i], colonnes[k, i] = y[i], x[i]
+        face[k] = (vers * N).sum(1) > 0
+    dos = vus_de_dos(lignes >= 0, face)
+    lignes[dos], colonnes[dos] = -1, -1
     return {"faces": faces, "lignes": lignes, "colonnes": colonnes}
+
+
+def vus_de_dos(vu, face, rares=0.05):
+    """Lectures [poses, points] à ne pas compter (E161) : la pose voit le dos de la face, par l'ouverture d'un scan sans intérieur, et lirait donc l'étiquette de la doublure pour un point de coque.
+
+    Un point vu de face par une autre pose ne garde que ces poses-là. Un point que personne ne voit de face s'écarte aussi, sauf s'il y en a beaucoup : le maillage a alors des panneaux orientés à l'envers, et leur dos est l'endroit."""
+    endroit = (vu & face).any(0)
+    jamais = vu.any(0) & ~endroit
+    ecarter = vu & ~face & endroit
+    if jamais.sum() < rares * max(vu.any(0).sum(), 1):
+        ecarter |= vu & jamais
+    return ecarter
 
 
 def voter_points(cartes, lignes, colonnes):
@@ -146,7 +162,7 @@ def noter_objet(objet, jeu, tier, poses, dossier, decalage, points=None):
         note = noter_cartes(jeu, objet, tier, cartes, {k: c for k, (_, c) in zip(poses, lues)}, mode == "3d")
         if mode == "3d":
             if surface is None:
-                cache = racine() / "cache" / f"{objet}_{len(poses)}.npz"
+                cache = racine() / "cache" / f"{objet}_{len(poses)}_endroit.npz"
                 if cache.exists():
                     with np.load(cache) as z:
                         surface = dict(z)
