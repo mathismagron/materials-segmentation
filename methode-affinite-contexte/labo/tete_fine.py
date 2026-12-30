@@ -25,6 +25,7 @@ from PIL import Image
 from torch import nn
 from torch.utils.checkpoint import checkpoint
 
+from labo.greffe import greffer, regreffer
 from labo.tete_lampes import TeteLampes, choisir_images, descripteurs, ordre_de
 from labo.tete_visuelle import TISSU, VOISINES, charger_modele
 from labo.visuel import GRIS, Bloc, nom_objet, permettre
@@ -409,14 +410,20 @@ def proches(z, e, i, classes, biais, g, ancres, voisins):
 # ------------------------------------------------------------------------------------------------ apprendre et lire
 
 
-def garder(tete, a, cote):
-    torch.save({"tete": tete.state_dict(), "dims": tete.dims, "modele": a.modele, "cote": cote, "genre": "fine", "relief": tete.relief, "options": {k: str(v) for k, v in vars(a).items() if k != "faire"}}, a.sortie)
+def garder(tete, a, cote, corps=None):
+    greffe = {"greffe": {"blocs": a.greffe, "rang": a.rang, "poids": {k: v.detach().half().cpu() for k, v in corps.items()}}} if corps else {}
+    torch.save({**greffe, "tete": tete.state_dict(), "dims": tete.dims, "modele": a.modele, "cote": cote, "genre": "fine", "relief": tete.relief, "options": {k: str(v) for k, v in vars(a).items() if k != "faire"}}, a.sortie)
 
 
 def apprendre(a):
     torch.manual_seed(a.graine)
     rng = np.random.default_rng(a.graine)
     modele = charger_modele(a.modele, a.dev)
+    corps = greffer(modele, a.greffe, a.rang) if a.greffe else {}
+    if a.greffe and a.depart and (g_ := torch.load(a.depart, map_location="cpu", weights_only=True).get("greffe")):
+        with torch.no_grad():
+            [p.copy_(g_["poids"][k].to(p)) for k, p in corps.items()]
+    corps_moyen = {k: p.detach().clone() for k, p in corps.items()}
     cote = a.cote // 16 * 16
     ordre, *tailles = ordre_de(a, rng)
     if a.parts:  # une part fixe par lot de scènes, quel que soit son nombre de lectures
@@ -451,7 +458,7 @@ def apprendre(a):
     a.sortie.parent.mkdir(parents=True, exist_ok=True)
     for etape, lot in enumerate(charger, debut_ + 1):
         lot = [(vues[0][0], [transformer(ex, cote, a.dev, a.couleur[ex[0]], a.decor) for ex in vues]) for vues in lot]
-        cartes = descripteurs(modele, torch.cat([v[0] for _, vues in lot for v in vues]), a.dev)
+        cartes = descripteurs(modele, torch.cat([v[0] for _, vues in lot for v in vues]), a.dev, grad=bool(corps))
         if tete is None:
             tete = Fine([c.shape[1] for c in cartes], relief=a.relief).to(a.dev)
             if a.depart:
@@ -464,11 +471,15 @@ def apprendre(a):
                 tete.socle.load_state_dict(e_["tete"])
             sien = lambda n: n.startswith("socle.") and n != "socle.biais"
             opt = torch.optim.AdamW([{"params": [p for n, p in tete.named_parameters() if not n.startswith("socle.")], "weight_decay": 0.05, "facteur": 1},
-                                     {"params": [p for n, p in tete.named_parameters() if sien(n)], "weight_decay": 0.05, "facteur": a.taux_socle}, {"params": [tete.biais], "weight_decay": 0.0, "facteur": 1}], lr=a.taux)
+                                     {"params": [p for n, p in tete.named_parameters() if sien(n)], "weight_decay": 0.05, "facteur": a.taux_socle}, {"params": [tete.biais], "weight_decay": 0.0, "facteur": 1},
+                                     *([{"params": list(corps.values()), "weight_decay": 0.01, "facteur": a.taux_corps / a.taux}] if corps else [])], lr=a.taux)
             moyenne = {k: v.detach().clone() for k, v in tete.state_dict().items()}
             if repris:
                 tete.load_state_dict(repris["tete"]), opt.load_state_dict(repris["opt"])
                 moyenne = {k: v.to(a.dev) for k, v in repris["moyenne"].items()}
+                with torch.no_grad():
+                    [p.copy_(repris["corps"][k]) for k, p in corps.items()]
+                corps_moyen = {k: v.to(a.dev) for k, v in repris.get("corps_moyen", {}).items()}
                 print("reprise au pas", debut_, flush=True)
         for gr in opt.param_groups:
             gr["lr"] = a.taux * gr["facteur"] * min(etape / chauffe, 0.5 * (1 + math.cos(math.pi * max(0, etape - chauffe) / max(1, a.pas - chauffe))))
@@ -491,7 +502,7 @@ def apprendre(a):
         if L:
             opt.zero_grad()
             (torch.stack(L).sum() / len(lot)).backward()
-            norme = torch.nn.utils.clip_grad_norm_(tete.parameters(), 1.0)
+            norme = torch.nn.utils.clip_grad_norm_([*tete.parameters(), *corps.values()], 1.0)
             if not torch.isfinite(norme):
                 print("gradient non fini", etape, [n for n, p in tete.named_parameters() if p.grad is not None and not torch.isfinite(p.grad).all()][:6], [x[0] for x in lot], flush=True)
                 continue
@@ -499,6 +510,8 @@ def apprendre(a):
             with torch.no_grad():
                 for k, v in tete.state_dict().items():
                     moyenne[k].lerp_(v, 1 - min(0.999, etape / (etape + 10)))
+                for k, v in corps.items():
+                    corps_moyen[k].lerp_(v, 1 - min(0.999, etape / (etape + 10)))
         if etape % a.tous_les == 0 or etape == a.pas:
             ligne = {"etape": etape, "sur": a.pas, "secondes": round(time.time() - t0, 1), "biais": round(tete.biais.item(), 3), **{k: round(float(torch.stack(v).mean()), 4) for k, v in sorted(cumul.items())}, "go": round(torch.cuda.max_memory_allocated() / 2**30, 1) if a.dev.startswith("cuda") else 0}
             cumul = {}
@@ -507,10 +520,10 @@ def apprendre(a):
             a.sortie.with_suffix(".json").write_text(json.dumps(journal, indent=1), encoding="utf-8")
             vifs = {k: v.clone() for k, v in tete.state_dict().items()}
             tete.load_state_dict(moyenne)
-            garder(tete, a, cote)
+            garder(tete, a, cote, corps_moyen)
             tete.load_state_dict(vifs)
             if etape % 500 == 0:
-                torch.save({"etape": etape, "tete": vifs, "opt": opt.state_dict(), "moyenne": moyenne}, reprise.with_suffix(".tmp")), reprise.with_suffix(".tmp").replace(reprise)
+                torch.save({"etape": etape, "tete": vifs, "opt": opt.state_dict(), "moyenne": moyenne, "corps": {k: v.detach() for k, v in corps.items()}, "corps_moyen": corps_moyen}, reprise.with_suffix(".tmp")), reprise.with_suffix(".tmp").replace(reprise)
 
 
 @torch.no_grad()
@@ -550,7 +563,8 @@ def charger_etat(chemin, dev):
     assert etat.get("genre") == "fine", chemin
     tete = Fine(etat["dims"], relief=etat.get("relief", False))
     tete.load_state_dict(etat["tete"])
-    return tete.eval().to(dev), charger_modele(etat["modele"], dev)
+    modele = charger_modele(etat["modele"], dev)
+    return tete.eval().to(dev), regreffer(modele, etat["greffe"]) if "greffe" in etat else modele
 
 
 def lire_cellules(modele, tete, vues, base, masque, forme, cellules, cote, dev="cuda", essais=4, dense=None, relief=None, mm=0.0):
@@ -627,6 +641,9 @@ def principal(argv=None):
     b.add_argument("--trame", type=Path, help="métrique de trame d'où part la branche du relief")
     b.add_argument("--socle", type=Path, help="tête de `labo.tete_lampes` d'où partir")
     b.add_argument("--taux_socle", type=float, default=0.1, help="taux du socle, en part du taux de la branche fine")
+    b.add_argument("--greffe", type=int, default=0, help="nombre de blocs du modèle visuel qui reçoivent une greffe de rang bas (`labo.greffe`, E124). 0 : gelé")
+    b.add_argument("--rang", type=int, default=16)
+    b.add_argument("--taux_corps", type=float, default=1e-4)
     b.add_argument("--graine", type=int, default=1)
     b.add_argument("--ouvriers", type=int, default=4)
     b.add_argument("--tous_les", type=int, default=100)

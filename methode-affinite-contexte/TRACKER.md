@@ -4202,6 +4202,23 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - L'autre moitié est fausse : un petit écart (0,07 à 0,25) reste une même matière trois fois sur quatre, par la saleté et l'usure. Mousse et coque diffèrent de 0,10, ce qui ne prouve rien.
 - **Rejeté** comme avis qui sépare. Comme avis qui réunit, il ne servirait que hors du cas difficile. Le reflet, relu lui aussi sur des pièces propres, ne sépare pas non plus ces plastiques : 0,04 entre mousse et film, quand deux moitiés de la coque sont à 0,21.
 
+### E168. Un zéro par pièce, lu sur une cohorte
+
+- **Idée** (deux agents d'invention, chacun de son côté, d'après la vérification du locuteur) : une pièce blanche et lisse ressemble à tout le monde. On lit donc la cote qu'elle obtient face à ses plus proches sosies pris sur les **autres** objets, et on la retire (ou on divise aussi par leur dispersion).
+- **Mesure, 2026-12-30 à 04:13 UTC** (`cohorte.py`, pièces de la nouvelle référence, perte hors objet, avis visuel moyen `q~`) : têtes seules 0,335 brut, 0,333 moins la cohorte, 0,353 normées. Dans la chaîne 0,201 brut, 0,208 et 0,213 ensuite, 0,203 avec les deux. Sur `sneakers`, les têtes seules passent de 0,409 à 0,616.
+- **Pourquoi** : la cohorte de la coque (+1,9), de la mousse (+2,0) et du daim (+1,9) n'est pas plus haute que celle de la cafetière (+2,6) ou de la théière (+2,8). Les pièces de `sneakers` n'ont donc pas des sosies particulièrement proches ailleurs. C'est l'une de l'autre qu'elles sont proches.
+- **Rejeté** avant toute carte.
+
+### E169. Réapprendre doucement DINOv3 sur nos lampes et notre relief
+
+- **Reprend E124**, jamais lancé, et l'idée 6 de la demande du 30 décembre. Nos têtes lisent un modèle gelé, appris sur des photos ordinaires. Une greffe de rang 16 (`labo.greffe`, LoRA) sur ses douze derniers blocs apprend avec la tête fine, sur les mêmes scènes, les mêmes lampes et le même relief.
+- **Deux bras, même départ (P5, sans Reebok), mêmes 4 000 pas, même graine, même taux** : `P7` avec la greffe, `P7t` sans. Les montages à coloris (`rcS`, E165) entrent dans les deux.
+- **Critère, écrit le 2026-12-30 à 04:25 UTC avant tout entraînement.** `P7` face à `P7t` :
+  1. perte plus basse d'au moins 10 % sur de vrais tissus jamais vus (montages de contrôle de RoboCloth, `crcS`) et sur les scènes de contrôle aux tissus de validation d'UBOFAB19 (`cs`)
+  2. perte hors objet plus basse d'au moins 3 % sur nos objets, seule et dans la somme
+  3. cartes aux réglages communs, à la place de `P7t` dans le même assemblage : F-score à 0,5 mm plus haut de 0,01 ou deux matières entières de plus, note moyenne pas plus basse de 0,005.
+  Une seconde graine seulement si les trois tiennent.
+
 ## Pièges relevés
 
 - **Une matière notée tout ou rien** (`d02_theiere`, une seule matière) pèse 0,083 de `dev2` à elle seule et peut décider d'un classement. La regarder avant de conclure (E109).
