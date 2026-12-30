@@ -30,6 +30,7 @@ if [ "${ENVERS:-1}" = 1 ]; then  # un scan sans intérieur montre le dos de ses 
   etape envers "$T/envers/${o}_*__0.npy" $V $P -W ignore -m labo.envers mesurer $T/brut $T/envers --objets $o --fils 1
   etape nettoyer "$T/refs/${o}_*__0.pt" $V $P -W ignore -m labo.envers nettoyer $T/brut $T/envers $T/refs --objets $o --fils 1
 else ln -sfn $T/brut $T/refs; fi
+mkdir -p $S/e102/refs; for f in $T/refs/${o}_*__0.pt; do ln -sfn "$(realpath $f)" $S/e102/refs/$(basename $f); done  # le découpage et les bords cherchent les mesures là
 # 2. Ce qu'en disent les têtes et les réseaux
 for x in $LUES; do n=${x%%:*}; t=${x#*:}
   case ${t%%/*} in base) c="labo.tete_lampes anciennes"; y="--lampes base";; fines) c="labo.tete_fine decrire"; y="--rasters $T/refs";; *) c="labo.tete_lampes decrire"; y=;; esac
