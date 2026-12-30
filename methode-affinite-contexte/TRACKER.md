@@ -4542,6 +4542,20 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   3. **`dev3`, une seule lecture** : t13, E140, la chaîne actuelle et la candidate, toutes les cartes calculées avant la note. La candidate remplace la chaîne actuelle si son ARI moyen est plus haut et si elle n'a pas moins de matières entières et pures. Aucune décision après.
 - **Ce que `dev3` peut dire** : dix scènes de synthèse à vérité exacte, dont quatre chaussures, faites par un agent qui n'a vu ni nos cartes ni nos fautes. C'est le seul lot où ni nos réseaux ni nos réglages n'ont rien appris. Il ne dit rien des vraies photos.
 
+### E193. La même matière en clair et en sombre, avis par avis
+
+- **Pourquoi** : c'est la faute à vérité sûre qui reste avec P9. Le cuir rouge et l'anse noire du sac se coupent, comme la languette jaune et la doublure noire de `sneakers`.
+- **Mesure sur les dix-neuf objets, 2026-12-30 à 18:40 UTC** (`clairsombre.py`, points vus dans une même vue, vérité lue pour compter seulement). Cote moyenne selon le rapport de clarté entre deux points :
+
+  | | t13 | M1 | N115 | g1 | g2 | L12 | P9 |
+  |---|---|---|---|---|---|---|---|
+  | même matière, moins de 1,5 fois | +2,7 | +2,6 | +2,8 | +3,5 | +3,5 | +3,4 | +2,7 |
+  | même matière, plus de 7,4 fois | +1,0 | +1,0 | +1,0 | +1,6 | +1,5 | +2,0 | +0,8 |
+  | autre matière, moins de 1,5 fois | -3,1 | -2,9 | -2,8 | -0,6 | -0,8 | -0,8 | -1,7 |
+  | autre matière, plus de 7,4 fois | -4,1 | -4,4 | -4,4 | -2,1 | -2,3 | -1,9 | -3,0 |
+
+- **Ce que cela dit** : tous les avis baissent de 1,4 à 2 quand la clarté diffère beaucoup, mais presque autant pour deux matières que pour une seule. Rendre ce glissement à la somme remonterait les deux à la fois et ne déciderait rien. Rejeté sans carte. P9 sépare mieux deux matières à toutes les clartés, et paie un peu plus que les autres sur le clair et le sombre (`d12_jarre`, `d04_sac`, `sneakers`). Le remède est dans les données : plus de vrais coloris clairs et sombres.
+
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
 - **Vérités de xelema, publiées le 2026-12-30** (`labels-v8`) : `obj_13_mushroom`, `obj_05_hedgehog`, `obj_04_dolphin` d'OpenIllumination. Annotées à la main, validées. **Développement seulement, jamais à l'entraînement.** Consigne : ce sont des peluches en photos JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Ne pas y adapter la chaîne. Elles servent de garde-fou : une version neuve ne doit pas y faire nettement pire que l'actuelle ni que t13. Leurs notes se donnent à part, jamais dans la moyenne des autres objets.
