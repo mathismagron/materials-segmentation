@@ -25,6 +25,7 @@ from labo.reel.avis import DEV2
 from labo.reel.frontieres import PELUCHES, PREUVES, mesurer_un, verite_pixels
 from labo.visuel import BANC, DEV3
 
+VARIANTES = ("doublures_et_semelle", "plastiques_reunis")  # `sneakers` : données à côté de la note principale, pour toutes les méthodes, qui ne change pas (décision de xelema, 2026-12-30)
 TOUS = [*"moka_pot minotaur buddha Shoe Moulage".split(), *DEV2, "sneakers", "plate"]
 
 
@@ -64,8 +65,9 @@ def un(tache):
         return objet, nom, None
     C = table(objet, d)
     if objet == "sneakers":  # la note officielle, sur les points de surface
-        n = zones.noter(objet, d, "reglage")["principale"]
-        r = {k: n[k] for k in ("ari", "entieres", "pures", "matieres", "separes", "couples", "groupes")}
+        N = zones.noter(objet, d, "reglage")
+        garder = lambda n: {k: n[k] for k in ("ari", "entieres", "pures", "matieres", "separes", "couples", "groupes")}
+        r = garder(N["principale"]) | {"variantes": {v: garder(N[v]) for v in VARIANTES}}
     else:
         r = {"ari": zones.ari_table(C), "matieres": len(C), "groupes": int((C.sum(0) / C.sum() > 0.01).sum()), **zones.separation(C)}
         note = d.parent / "note.txt"
@@ -87,6 +89,8 @@ def dire(T, noms, objets):
             r = T[o].get(n)
             L += " " * 54 if r is None else "    {:5.3f}   {:3d}/{:<3d} {:3d} {:4d}/{:<3d} {:3d}  {:5.3f} {:5.3f} {}".format(r["ari"], r["entieres"], r["matieres"], r["pures"], r["separes"], r["couples"], r["groupes"], r["precision"], r["rappel"], "{:5.3f} {:5.3f}".format(*r["f"]) if r["f"] else "           ")
         print(f"{o:15s}{L}")
+    for v in VARIANTES if "sneakers" in objets else ():  # hors des moyennes et des totaux
+        print(f"\nsneakers, variante {v}" + "".join(f"\n  {n:22s} ARI {r['ari']:.3f}  entières {r['entieres']}/{r['matieres']}  pures {r['pures']}  séparés {r['separes']}/{r['couples']}" for n in noms if (x := T["sneakers"].get(n)) for r in [x["variantes"][v]]))
     J = [o for o in objets if all(T[o].get(n) for n in noms)]
     M = {n: {k: np.array([T[o][n][k] for o in J], float) for k in ("ari", "entieres", "pures", "matieres", "separes", "couples", "groupes", "precision", "rappel")} | {"f": np.array([T[o][n]["f"] for o in J if T[o][n]["f"]])} for n in noms}
     print(f"\n{len(J)} objets, moyennes et totaux")

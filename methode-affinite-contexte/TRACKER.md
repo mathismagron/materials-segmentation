@@ -4444,6 +4444,23 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Pourquoi** : j'avais appris l'écart ordinaire sur de grands morceaux annotés. Entre les vraies pièces de la chaîne, le gain varie trois fois plus (0,07 sur la cafetière au lieu de 0,014, 0,44 sur l'assiette, 0,49 sur la théière). Un décor imprimé ou un reflet fait un faux relief qui n'est pas le même dans chaque couleur. Réglé à la bonne échelle, l'avis se tait presque partout : -0,5 au plus entre coque et mousse. Il était donc trop sûr de lui, et le gain sur `sneakers` n'aurait pas été honnête.
 - **Ce qu'il en reste** : l'information est bien dans les photos, et une mesure sans apprentissage la trouve. Pour servir, il lui faut savoir quand un décor ou un reflet la trompe. La greffe (E169) apprend la même distinction par un autre chemin. Je ne règle pas davantage cette mesure sur ces objets.
 
+### E189. Deux limites douteuses de `sneakers`, et les fautes où la vérité est sûre
+
+- **Décision de xelema, 2026-12-30 à 13:00 UTC.** Doublure et semelle intérieure restent deux matières : rangées régulières et rembourrées pour l'une, trame fine en diagonale pour l'autre, sans certitude. Coque et film : la limite se voit, la coque est opaque et le film laisse voir le tissu dessous, mais on ne sait pas si c'est le même plastique. **La vérité et la note principale ne changent pas.** Les variantes déjà prévues, `doublures_et_semelle` et `plastiques_reunis`, se donnent à côté, pour toutes les méthodes. **Plus aucun calcul ne vise ces deux couples.** Priorité aux fautes à vérité sûre et aux autres objets.
+- **`labo.reel.bilan_cartes` donne désormais les deux variantes**, hors des moyennes. `sneakers`, zone de réglage, ARI, puis matières entières et pures :
+
+  | | note principale, 14 matières | `doublures_et_semelle`, 13 | `plastiques_reunis`, 13 |
+  |---|---|---|---|
+  | t13 | 0,509, 4 | 0,576, 5 | 0,519, 4 |
+  | chaîne de la preuve (E140) | 0,561, 3 | 0,616, 4 | 0,615, 3 |
+  | **chaîne actuelle, à trame** | **0,655, 6** | **0,713, 7** | **0,710, 6** |
+  | vote refait (E187, rejeté) | 0,735, 6 | 0,795, 7 | 0,704, 6 |
+  | N155, L12, P5, P6 (E166, rejeté) | 0,776, 8 | 0,835, 9 | 0,829, 9 |
+
+- **Les fautes à vérité sûre qui coûtent le plus, chaîne actuelle** (ce que la note de l'objet gagnerait) : mousse et coque +0,123 sur `sneakers`, **cuivre martelé et nickel +0,105 sur la lanterne**, plastique satiné et brillant du même ivoire +0,051 et laiton et noyer +0,038 sur la radio, bronze et couche verte +0,029 sur le Minotaure, lacets et daim +0,022, lacets et maille ajourée +0,015, nylon et cuir +0,013 sur le sac.
+- **Cuivre et nickel, deux métaux de couleurs différentes, sont réunis par toutes nos chaînes.** t13 les distingue (-0,9), M1 et N115 disent « même matière » à +2,3 et +2,4, les têtes à +1,3. Même sens pour acier et titane doré : -4,5 pour t13, -0,3 pour M1.
+- **La couleur du reflet, lue sans apprentissage, ne suffit pas** : nickel (0,14, -0,02, -0,31) et cuivre (0,26, -0,17, -0,35) en logarithme, soit 0,2 d'écart, quand deux pièces du même aluminium de `moka_pot` s'écartent déjà de 0,11 par couleur et celles de l'or de la montre de 0,18. Une règle couperait des matières uniques. Non essayée sur les cartes.
+
 ### E186. Un juge neuf : de vraies photos aux matières entourées à la main
 
 - **Pourquoi** : nos dix-neuf objets ont servi à une trentaine de grilles, et DMS n'oppose jamais deux tissus ni deux plastiques. RealMat (MAOAM, Park et al., SIGGRAPH 2026, arXiv:2606.04880) donne 2 685 vraies photos et 4 663 masques, un masque prenant toutes les zones d'une matière. `labo.realmat` compare deux points d'une même matière et deux points de matières différentes, **à couleur voisine** (écart Lab sous 8) et à même distance dans l'image. Licence de recherche non commerciale d'Adobe : usage interne, rien n'est republié. 250 photos sont mises de côté et ne serviront jamais à apprendre.
