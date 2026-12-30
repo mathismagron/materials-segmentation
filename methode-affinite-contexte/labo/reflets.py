@@ -1,4 +1,4 @@
-"""E180 : lire au pixel ce que chaque lampe change, relief et reflet ensemble. La trame (E152) étendue au reflet, apprise sur des matières mesurées.
+"""E182 : lire au pixel ce que chaque lampe change, relief et reflet ensemble. La trame (E152) étendue au reflet, apprise sur des matières mesurées.
 
     python -m labo.reflets fonds <sortie.pt> [--btf <dossier>] [--banque <dossier>] [--simulees 500]
     python -m labo.reflets apprendre <sortie.pt> --fonds <fonds.pt> [--pas 4000] [--graine 1] [--sans_reflet]
@@ -149,7 +149,8 @@ def dispositif(m, dev, g):
     e = F.normalize(torch.linalg.cross(v, v.new_tensor([0.31, 0.95, 0.05]).expand_as(v)), dim=-1)
     f = torch.linalg.cross(v, e)
     l = ct[..., None] * v[:, None] + (st * q.cos())[..., None] * e[:, None] + (st * q.sin())[..., None] * f[:, None]
-    return v, l, l[..., 2] > 0.12
+    absentes = torch.rand(m, L, device=dev, generator=g) < 0.45 * u(m, 1) ** 1.5  # l'ombre portée d'une autre pièce : 19 lampes utiles sur 30 en moyenne sur `sneakers`, 25 sur `Shoe`
+    return v, l, (l[..., 2] > 0.12) & ~absentes
 
 
 def lire_cartes(C, i, dev, g):
@@ -260,6 +261,7 @@ class Lecteur(nn.Module):
         bloc = lambda i, o, pas=1: nn.Sequential(nn.Conv2d(i, o, 3, pas, 1), nn.GroupNorm(4, o), nn.GELU())
         self.corps = nn.Sequential(bloc(CANAUX, c), bloc(c, c), bloc(c, 2 * c, 2), bloc(2 * c, 2 * c), bloc(2 * c, 3 * c, 2), bloc(3 * c, 3 * c))
         self.tete = nn.Sequential(nn.Linear(6 * c, 160), nn.GELU(), nn.Linear(160, D + 1))
+        nn.init.constant_(self.tete[-1].bias[D:], 1.0)
         self.biais = nn.Parameter(torch.tensor(2.0))
         self.reflet = reflet
         voir = torch.ones(CANAUX)
@@ -339,8 +341,9 @@ def lot(fonds_, C, mesurees, choix, choix_btf, dev, g, par_matiere=2):
     rep = lambda x: x.repeat_interleave(PAQUET, 0)
     I = []
     for a in range(0, len(i), 16):
-        s = slice(a, a + 16)
+        s = slice(a, min(a + 16, len(i)))  # les paquets d'après sont ceux des BTF
         t = lire_cartes(C, rep(i[s]), dev, g)
+        t[:, :2] = t[:, :2] * rep(torch.exp(0.4 * torch.randn(len(i[s]), 1, 1, device=dev, generator=g)))  # un tissu tendu ou froissé, un moulage plus ou moins marqué
         I.append(eclairer(t, rep(v[s]), rep(l[s]), rep(r[s])))
     for q, k in enumerate(choix_btf.repeat_interleave(par_matiere).tolist()):
         I.append(mesurees.photos(k, v[len(i) + q], l[len(i) + q], g))
@@ -357,9 +360,12 @@ def perte(tete, X, num, doute):
     Z, c = reunir(z, w, torch.arange(len(num), device=X.device).repeat_interleave(PAQUET), len(num))
     S = cote(Z, c, tete.biais)
     meme, haut = num[:, None] == num[None], torch.triu(torch.ones_like(S, dtype=torch.bool), 1)
-    a, b = F.softplus(-S[meme & haut]), F.softplus(S[~meme & haut & ~doute])
-    dures = b.topk(max(1, len(b) // 20)).values
-    return 0.5 * a.mean() + 0.35 * b.mean() + 0.15 * dures.mean(), (S, meme & haut, ~meme & haut & ~doute, c)
+    total = 0
+    for s, part in ((S, 0.5), (tete.biais - torch.cdist(Z, Z).square(), 0.5)):  # la seconde sans la sûreté : sinon se taire partout suffit à ne jamais se tromper
+        a, b = F.softplus(-s[meme & haut]), F.softplus(s[~meme & haut & ~doute])
+        dures = b.topk(max(1, len(b) // 20)).values
+        total = total + part * (0.5 * a.mean() + 0.35 * b.mean() + 0.15 * dures.mean())
+    return total, (S, meme & haut, ~meme & haut & ~doute, c)
 
 
 def aire(m, d):

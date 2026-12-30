@@ -1,7 +1,7 @@
 """E179 : des mesures lues au pixel dans les fenêtres de `labo.fenetres`. Chacune rend [n fenêtres, D], sans apprentissage et sans vérité.
 
 Témoins, qui ne doivent pas suffire : `geometrie` (inclinaison, distance, lampes), `clarte` (couleur moyenne).
-Candidates : `residu` (E178), `sens` (E180).
+Candidates : `residu` (E178), `sens` (E182).
 """
 
 from concurrent.futures import ProcessPoolExecutor
@@ -123,7 +123,7 @@ def _sens(I, ok, pur, l, v, J):
 
 
 def sens(b):
-    """E180 : le sens du reflet et des ombres selon les fils ou les poils."""
+    """E182 : le sens du reflet et des ombres selon les fils ou les poils."""
     return par_fenetre(_sens, b)
 
 
@@ -132,7 +132,7 @@ def tout(b):
 
 
 def apprise(b, tetes=None, dev=None):
-    """E180 : la description d'une fenêtre par les têtes de `labo.reflets` (variable `REFLETS`, séparées par des virgules). NaN quand la tête ne donne presque aucun poids à la fenêtre."""
+    """E182 : la description d'une fenêtre par les têtes de `labo.reflets` (variable `REFLETS`, séparées par des virgules). NaN quand la tête ne donne presque aucun poids à la fenêtre."""
     import os
 
     from labo import reflets

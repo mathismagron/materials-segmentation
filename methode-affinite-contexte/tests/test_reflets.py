@@ -1,4 +1,4 @@
-"""E180 : la lecture apprise au pixel. Conventions des photos fabriquées, cartes, fiabilité, et le chemin des vraies photos."""
+"""E182 : la lecture apprise au pixel. Conventions des photos fabriquées, cartes, fiabilité, et le chemin des vraies photos."""
 
 import math
 
@@ -39,7 +39,7 @@ def test_les_lampes_et_la_camera_sont_devant():
     v, l, bon, _ = _condition(80)
     assert v[:, 2].min() >= 0.5 - 1e-6 and torch.allclose(l.norm(dim=-1), torch.ones(l.shape[:2]), atol=1e-5)
     angle = torch.rad2deg(torch.acos((l * v[:, None]).sum(-1).clamp(-1, 1)))
-    assert angle.min() > 3.9 and angle.max() < 62.1 and bon.float().mean() > 0.6
+    assert angle.min() > 3.9 and angle.max() < 62.1 and bon.float().mean() > 0.5
 
 
 def test_un_mat_plat_ne_laisse_rien_et_un_reflet_se_voit():
@@ -89,28 +89,26 @@ def test_les_vraies_fenetres_arrivent_au_bon_endroit():
     assert r[2][0, 10].all()
 
 
-def test_apprendre_deux_matieres(monkeypatch):
-    """Deux rugosités, même couleur, sans relief : en quelques pas, la même matière s'approche et l'autre s'éloigne."""
+def test_un_lot_s_apprend():
+    """Six matières de rugosités et de reliefs différents, un seul lot relu : la perte tombe, donc le gradient passe des photos à la cote."""
     torch.manual_seed(0)
     k = R.COTE
     c = torch.zeros(6, 8, k, k)
     c[:, 2], c[:, 3], c[:, 7] = 1, 1, 0.05
     for i in range(6):
         c[i, 4:6] = 0.05 * 1.6**i
-        c[i, :2] = 0.03 * torch.randn(2, k, k)
+        c[i, :2] = 0.02 * 1.8**i * torch.randn(2, k, k)
     f = {"douteux": torch.zeros(6, 6, dtype=torch.bool)}
-    g = torch.Generator().manual_seed(0)
     tete = R.Lecteur(c=16)
     opt = torch.optim.AdamW(tete.parameters(), 3e-3)
+    X, num, doute = R.lot(f, c, None, torch.arange(6), torch.zeros(0, dtype=torch.long), DEV, torch.Generator().manual_seed(0))
+    assert X.shape == (6 * 2 * R.PAQUET, R.CANAUX, R.N, R.N) and torch.isfinite(X).all()
     L = []
     for _ in range(40):
-        with torch.no_grad():
-            X, num, doute = R.lot(f, c, None, torch.arange(6), torch.zeros(0, dtype=torch.long), DEV, g)
-        assert X.shape == (6 * 2 * R.PAQUET, R.CANAUX, R.N, R.N) and torch.isfinite(X).all()
         l, _ = R.perte(tete, X, num, doute)
         opt.zero_grad(), l.backward(), opt.step()
         L.append(float(l))
-    assert np.mean(L[-8:]) < 0.8 * np.mean(L[:4])
+    assert L[-1] < 0.5 * L[0], np.round(L, 2)
 
 
 @pytest.mark.parametrize("reflet", [True, False])

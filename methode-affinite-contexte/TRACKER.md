@@ -4214,6 +4214,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
 - **N146b dans la chaîne nettoyée, lecture à 04:06 UTC : moins bien.** ARI moyen 0,915 contre 0,933, F à 0,5 mm 0,783 contre 0,796. `d04_sac` perd 0,17 et `d05_bouilloire` 0,12. Il garde 70 matières entières contre 68, `d07_montre` se sépare enfin en quatre, mais les plastiques de `sneakers` restent réunis (0,653) : les cinq têtes les disent trop pareils pour qu'un seul réseau l'emporte. **N155, de la même recette, est arrêté avant d'apprendre.** Il ne reprendra que si une tête visuelle plus sévère sur ces plastiques entre dans la chaîne.
 - **Nouvelle référence** (envers des parois retiré, bords corrigés, mesure corrigée) : dix-neuf objets **0,933**, 68 matières entières sur 77, 182 couples sur 198, F à 0,5 mm 0,796. La chaîne de la preuve : 0,907, 69, 182, 0,761. `sneakers` : 0,655, 11 matières entières, contre 0,561 et 12.
+- **N155, recette arrêtée le 2026-12-30 à 05:58 UTC avant son apprentissage** : départ N115, 6 000 pas, lots vR3, vN1, sB1, mB1 sans les scènes interdites (`reserve5`), et vD1 en plus. Raison de vD1 : l'essai de fiabilité (E181) montre que la cote des réseaux entre deux pièces d'une même matière tombe de +2,0 à 0 quand leurs clartés diffèrent de plus de 4,5 fois. vD1 contient des décors francs, donc une même matière en clair et en sombre. Mesure à suivre : cette cote doit remonter, sans que celle de deux matières différentes dépasse -3.
 
 ### E167. Une petite différence de blanc
 
@@ -4337,6 +4338,32 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **La mesure lisait en partie le noir, 05:27 UTC.** Contrôle : la doublure noire et la languette jaune de `sneakers` sont la même maille. `residu` les séparait à 1,00. Une surface renvoie albédo x ombrage + reflet, et le reflet ne dépend pas de l'albédo. En divisant par la clarté, le même reflet compte dix fois plus sur le noir.
 - **Correction** (`labo.fines`) : les mesures se font par couleur de la photo, et deux pièces se comparent dans les couleurs où leurs clartés s'accordent le mieux. Dans le bleu, le jaune est presque aussi sombre que le noir. L'écart entre ces deux morceaux d'une même maille passe de 2,25 à **1,42**, pour 0,65 et 1,13 à l'intérieur de chacun. Celui de la bande jaune et de la doublure noire tombe aussi, de 2,34 à 1,29 : il venait surtout du noir. **À clarté égale**, la bande jaune et la languette jaune restent bien distinctes (2,07 pour 0,78 et 1,13), tige et talon aussi (1,85 pour 1,06 et 0,73). Daim et lacet, à clarté égale : 1,28 pour 1,09 et 0,66, à confirmer.
 - Quand aucune couleur ne s'accorde, l'avis doit se taire. C'est la première forme de la fiabilité demandée.
+
+### E180. Le sens des fils, lu au pixel
+
+- **Question de xelema** : le sens du reflet selon les fils ou les poils distingue-t-il les couples confondus ? Un Opus neuf, sur le banc d'E179, onze groupes de nombres en trois tours annoncés d'avance. Un second Opus a cherché à réfuter.
+- **Contrôle ajouté, et décisif** : la doublure de `sneakers` a deux coloris, noir et jaune. Une mesure qui les sépare lit la couleur. `residu` et `sens` d'E179 y échouent (1,00 et 0,87).
+- **`signature` passe.** Ce n'est pas le reflet, c'est le spectre des pentes du relief selon la direction et la finesse, tiré de deux moitiés mêlées des lampes, puis divisé par sa moyenne sur chaque couronne de fréquence. La clarté d'un tissu change la force de son relief à peu près également dans toutes les directions, donc ce rapport n'en dépend presque pas (mêmes fils lus dans le rouge puis dans le bleu : 0,44 d'écart, contre 0,91 entre deux morceaux d'une même matière).
+
+  | couple | info | moitiés | avis, cinq découpages |
+  |---|---|---|---|
+  | daim et lacet | 0,90 | 0,51 et 0,49 | **0,98** |
+  | bande jaune et doublure noire | 0,97 | 0,71 et 0,49 | **0,99** |
+  | bande jaune et doublure jaune | 0,97 | 0,71 | **1,00** |
+  | tige et talon | 1,00 | 0,55 et 0,71 | 1,00 |
+  | doublure noire et jaune, **même maille** | 0,64 | | **0,56** |
+  | coque et film | 0,78 | 0,55 et 0,77 | 0,63 |
+
+- **Relecture** : dix graines neuves, moins de poses, une étoffe factice identique partout, bruit rendu égal, 800 tirages au hasard de vingt-deux nombres. Les trois couples de `sneakers` et le refus des coloris tiennent. Réserves : la mesure est sensible au bruit, elle n'est confirmée hors des chaussures que par `Moulage`, elle ne vaut rien à 0,5 mm par pixel ni sur les plastiques lisses. Sur `Shoe`, maille et doublure font 0,96 mais la maille se sépare aussi d'elle-même.
+- **Pour l'avis** : bande jaune et doublure à -2,6 et -3,0, tige et talon à -6,0, les deux coloris à 0. Mais daim et lacet à 0,0 : l'ordre est bon, le zéro est mal placé. Il faut apprendre l'échelle et le zéro sur de vrais tissus hors de nos objets.
+- **Ce que la physique dit** : le reflet d'un fil (Kajiya-Kay) existe mais il est faible à 0,24 mm par pixel. La torsion du lacet ne se voit pas. Le daim se reconnaît parce qu'il est l'étoffe la moins orientée.
+
+### E181. La fiabilité de chaque mesure
+
+- **Question de xelema** : bruit, ombre, noir, nombre de lampes utiles disent-ils quand ne pas se fier à un avis ? Même façon de faire, critères écrits avant chaque tour, puis contre-attaque.
+- **Réponse : non, pas comme poids.** Quarante-sept règles entre pièces, aucune ne passe. Un réseau trie moins bien quand les trois se contredisent ou sous peu de lampes (aire 0,98 puis 0,92 à 0,94), mais les têtes et la trame baissent aux mêmes endroits : il n'y a personne vers qui reporter le poids.
+- **Ce que l'essai a trouvé** : l'écart de clarté ne rend pas un réseau moins fiable, il **déplace son zéro**. Même matière : +2,0 à clarté égale, 0 au-delà de 4,5 fois. Matières différentes : -2,2 puis -3,9. L'aire ne change pas (0,967 et 0,966). Doublure noire et languette jaune ont vingt fois d'écart. Le remède est dans l'apprentissage, pas dans le poids : une même matière en clair et en sombre. Voir N155 (E166).
+- **Une seule réussite**, à confirmer : `residu` comparé entre fenêtres de mêmes conditions (0,875 à 0,903 d'avis), sans gain sur les couples confondus de `sneakers`.
 
 ## Pièges relevés
 
