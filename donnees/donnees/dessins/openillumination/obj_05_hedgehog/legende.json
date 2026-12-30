@@ -82,7 +82,7 @@
     "nez",
     "oreilles"
    ],
-   0.7,
+   1.1,
    "lisiere"
   ]
  ],
@@ -167,26 +167,6 @@
    "raison": "trou du maillage au milieu de la fourrure"
   },
   {
-   "pose": 9,
-   "contour": [
-    [598, 293],
-    [612, 288],
-    [628, 297],
-    [640, 312],
-    [652, 325],
-    [650, 345],
-    [632, 340],
-    [615, 328],
-    [603, 315]
-   ],
-   "vers": "creux",
-   "depuis": [
-    "vert",
-    "oreilles"
-   ],
-   "apres": true
-  },
-  {
    "pose": 3,
    "contour": [
     [428, 168],
@@ -205,6 +185,401 @@
    "depuis": [
     "vert",
     "oreilles"
+   ],
+   "apres": true
+  },
+  {
+   "pose": 4,
+   "contour": [
+    [240, 904],
+    [251, 892],
+    [268, 891],
+    [282, 885],
+    [282, 875],
+    [293, 875],
+    [311, 886],
+    [290, 897],
+    [270, 910],
+    [259, 927],
+    [249, 921],
+    [242, 914]
+   ],
+   "vers": "vert",
+   "depuis": [
+    "fourrure",
+    "lisiere"
+   ],
+   "apres": true,
+   "raison": "Une tache de 6 mm sur 4 (17 mm2) du dessous du ventre est rangée en fourrure du dos, zone "
+  },
+  {
+   "pose": 8,
+   "contour": [
+    [295, 942],
+    [308, 966],
+    [304, 973],
+    [284, 970],
+    [285, 956]
+   ],
+   "vers": "vert",
+   "depuis": [
+    "fourrure"
+   ],
+   "apres": true,
+   "raison": "Un triangle de fourrure sûre, 2 mm sur 2,5 (5 mm2), au milieu de la peluche du dessous. Ta"
+  },
+  {
+   "pose": 19,
+   "contour": [
+    [430, 665],
+    [452, 655],
+    [466, 642],
+    [490, 637],
+    [520, 634],
+    [560, 632],
+    [590, 640],
+    [602, 655],
+    [606, 675],
+    [604, 694],
+    [588, 682],
+    [584, 666],
+    [562, 664],
+    [545, 650],
+    [520, 644],
+    [515, 654],
+    [465, 652],
+    [445, 665]
+   ],
+   "vers": "lisiere",
+   "depuis": [
+    "fourrure"
+   ],
+   "apres": true,
+   "raison": "La peluche verte continue 1 à 2,5 mm au-dessus de la limite, dans la fourrure sûre (31 mm2"
+  },
+  {
+   "pose": 10,
+   "contour": [
+    [158, 335],
+    [168, 340],
+    [170, 365],
+    [174, 390],
+    [181, 412],
+    [184, 428],
+    [160, 436],
+    [152, 432],
+    [152, 380],
+    [155, 352]
+   ],
+   "vers": "lisiere",
+   "depuis": [
+    "vert"
+   ],
+   "apres": true,
+   "raison": "Une touffe de fourrure large de 1 à 2,5 mm est rangée en peluche sûre (28 mm2). La lisière"
+  },
+  {
+   "pose": 14,
+   "contour": [
+    [750, 912],
+    [776, 914],
+    [772, 930],
+    [766, 943],
+    [758, 950],
+    [757, 970],
+    [745, 981],
+    [730, 986],
+    [724, 978],
+    [733, 964],
+    [741, 948],
+    [748, 930]
+   ],
+   "vers": "lisiere",
+   "depuis": [
+    "vert"
+   ],
+   "apres": true,
+   "raison": "Des poils de fourrure, sur 1 à 2,5 mm, sont en peluche sûre (20 mm2)."
+  },
+  {
+   "pose": 17,
+   "contour": [
+    [706, 872],
+    [690, 880],
+    [686, 896],
+    [674, 908],
+    [666, 922],
+    [640, 935],
+    [640, 957],
+    [655, 945],
+    [667, 932],
+    [679, 915],
+    [691, 902],
+    [701, 889]
+   ],
+   "vers": "lisiere",
+   "depuis": [
+    "fourrure"
+   ],
+   "apres": true,
+   "raison": "La peluche verte dépasse de 1 à 2 mm dans la fourrure sûre (39 mm2 de fourrure)."
+  },
+  {
+   "pose": 6,
+   "contour": [
+    [172, 984],
+    [179, 1005],
+    [197, 1018],
+    [211, 1032],
+    [225, 1040],
+    [240, 1050],
+    [253, 1056],
+    [253, 1065],
+    [238, 1059],
+    [222, 1050],
+    [207, 1037],
+    [192, 1025],
+    [177, 1011],
+    [168, 995]
+   ],
+   "vers": "lisiere",
+   "depuis": [
+    "fourrure"
+   ],
+   "apres": true,
+   "raison": "Même défaut que le précédent, à côté : 1 mm de peluche verte dans la fourrure sûre (29 mm2"
+  },
+  {
+   "pose": 4,
+   "contour": [
+    [172, 936],
+    [182, 936],
+    [192, 941],
+    [202, 952],
+    [213, 958],
+    [215, 965],
+    [229, 970],
+    [240, 982],
+    [250, 990],
+    [250, 997],
+    [235, 991],
+    [218, 980],
+    [200, 966],
+    [180, 950]
+   ],
+   "vers": "lisiere",
+   "depuis": [
+    "fourrure"
+   ],
+   "apres": true,
+   "raison": "Même défaut : le vert dépasse la limite de 1 à 1,5 mm (35 mm2 de fourrure sûre)."
+  },
+  {
+   "pose": 5,
+   "contour": [
+    [597, 138],
+    [586, 140],
+    [574, 149],
+    [566, 160],
+    [558, 174],
+    [556, 180],
+    [570, 182],
+    [580, 190],
+    [592, 200],
+    [604, 210],
+    [626, 208],
+    [618, 190],
+    [612, 176],
+    [602, 160]
+   ],
+   "vers": "oreilles",
+   "depuis": [
+    "fourrure",
+    "vert",
+    "lisiere"
+   ],
+   "apres": true,
+   "raison": "Le pied de l'oreille vert sombre est rangé en fourrure sûre (14 mm2), en peluche sûre (8 m"
+  },
+  {
+   "pose": 16,
+   "contour": [
+    [396, 240],
+    [436, 222],
+    [441, 227],
+    [478, 238],
+    [478, 246],
+    [430, 244],
+    [397, 246]
+   ],
+   "vers": "vert",
+   "depuis": [
+    "oreilles"
+   ],
+   "apres": true,
+   "raison": "Une pointe étiquetée oreilles avance de 4 à 7 mm sur la joue (4 mm2). C'est la peluche ver"
+  },
+  {
+   "pose": 9,
+   "contour": [
+    [550, 392],
+    [556, 378],
+    [565, 372],
+    [574, 379],
+    [560, 388]
+   ],
+   "vers": "vert",
+   "depuis": [
+    "oreilles"
+   ],
+   "apres": true,
+   "raison": "Un îlot d'oreilles de 2 mm sur 1,5 (1,3 mm2) au milieu de la joue verte."
+  },
+  {
+   "pose": 16,
+   "contour": [
+    [466, 890],
+    [490, 892],
+    [490, 915],
+    [474, 932],
+    [470, 915]
+   ],
+   "vers": "vert",
+   "depuis": [
+    "fourrure",
+    "lisiere"
+   ],
+   "apres": true,
+   "raison": "Une écharde de fourrure et de lisière (7 mm2, dont 2,4 de fourrure sûre) dans la peluche, "
+  },
+  {
+   "pose": 21,
+   "contour": [
+    [498, 914],
+    [540, 914],
+    [540, 926],
+    [520, 924],
+    [498, 920]
+   ],
+   "vers": "vert",
+   "depuis": [
+    "fourrure"
+   ],
+   "apres": true,
+   "raison": "Une bande de fourrure sûre, 4 mm sur 0,7 (2,6 mm2), au bas de la peluche."
+  },
+  {
+   "pose": 17,
+   "contour": [
+    [180, 232],
+    [192, 235],
+    [190, 262],
+    [198, 300],
+    [206, 325],
+    [212, 345],
+    [200, 345],
+    [193, 318],
+    [185, 285],
+    [178, 262]
+   ],
+   "vers": "bouche",
+   "depuis": [
+    "vert"
+   ],
+   "apres": true,
+   "raison": "La bouche est bien placée en pose 8, où elle a été dessinée, mais décalée d'environ 1 mm a"
+  },
+  {
+   "pose": 9,
+   "contour": [
+    [592, 250],
+    [606, 262],
+    [620, 275],
+    [634, 288],
+    [646, 304],
+    [656, 322],
+    [662, 334],
+    [655, 342],
+    [640, 348],
+    [620, 356],
+    [600, 368],
+    [606, 358],
+    [618, 345],
+    [625, 336],
+    [610, 325],
+    [600, 310],
+    [598, 292],
+    [592, 272]
+   ],
+   "vers": "vert",
+   "depuis": [
+    "oreilles",
+    "creux",
+    "lisiere",
+    "fourrure"
+   ],
+   "apres": true,
+   "raison": "Il n'y a pas de poils gris brun au creux de cette oreille. C'est la peluche vert clair de "
+  },
+  {
+   "pose": 12,
+   "contour": [
+    [487, 402],
+    [491, 392],
+    [499, 384],
+    [513, 385],
+    [517, 391],
+    [508, 398]
+   ],
+   "vers": "vert",
+   "depuis": [
+    "oreilles"
+   ],
+   "apres": true,
+   "raison": "Un îlot de 2,5 mm sur 1,3 mm est rangé avec les oreilles, au milieu de la joue vert clair."
+  },
+  {
+   "pose": 6,
+   "contour": [
+    [562, 258],
+    [575, 258],
+    [576, 300],
+    [572, 335],
+    [560, 340],
+    [561, 300]
+   ],
+   "vers": "bouche",
+   "depuis": [
+    "vert"
+   ],
+   "apres": true
+  },
+  {
+   "pose": 2,
+   "contour": [
+    [578, 302],
+    [592, 304],
+    [593, 312],
+    [588, 319],
+    [578, 319]
+   ],
+   "vers": "vert",
+   "depuis": [
+    "oeil_noir"
+   ],
+   "apres": true
+  },
+  {
+   "pose": 12,
+   "contour": [
+    [516, 312],
+    [529, 316],
+    [529, 326],
+    [516, 322]
+   ],
+   "vers": "vert",
+   "depuis": [
+    "oeil_noir"
    ],
    "apres": true
   }
@@ -242,18 +617,19 @@
     "vert"
    ],
    "matiere": "peluche_rase",
-   "raison": "Une peluche à poil court, mate, finement striée. Le dessous a la même couleur et les mêmes stries que le ventre, il est seulement à l'ombre."
+   "raison": "Une peluche à poil court, mate, finement striée. Le dessous a le même grain et presque la même couleur que le ventre, même sous les lampes qui l'éclairent en plein."
   },
   {
    "nom": "nez",
    "pieces": [
     "nez"
    ],
+   "statut": "incertain",
    "matiere": "peluche_rase",
    "ordre": 1,
    "question": "Le nez vert sombre est-il la même peluche que la tête, dans une autre couleur ?",
-   "raison": "Une pièce cousue. Son poil a la même longueur que celui de la tête et s'éclaire pareil en lumière rasante. Seule la couleur change. Les deux annotateurs répondent oui, avec une confiance moyenne.",
-   "indices": "lumière renvoyée à contre-jour, en vue rasante : 0,37 à 0,40 sur le nez, 0,31 à 0,42 sur le vert clair (mesure de l'annotateur B)",
+   "raison": "Une pièce cousue, à poil court comme la tête. À contre-jour, le liseré de poils sur le bord a presque la même largeur des deux côtés. Seule la couleur change à coup sûr. Les photos ne donnent ni preuve pour, ni preuve contre.",
+   "indices": "largeur du liseré de poils à contre-jour : 0,8 mm sur le nez, 0,9 mm sur le vert clair, 1,1 mm sur la fourrure",
    "reponses": [
     {
      "texte": "Oui, la même peluche",
@@ -266,22 +642,22 @@
    ],
    "vues": [
     {
-     "pose": 9,
-     "note": "le nez, de face",
-     "vue": "mediane",
-     "cadre": [260, 200, 470, 420]
-    },
-    {
-     "pose": 3,
-     "note": "de profil",
-     "vue": "mediane",
-     "cadre": [640, 40, 900, 330]
+     "pose": 8,
+     "note": "les poils du bord, à contre-jour",
+     "led": 11,
+     "cadre": [340, 0, 560, 260]
     },
     {
      "pose": 8,
-     "note": "d'en dessous",
-     "vue": "mediane",
+     "note": "le poil, sous une lampe de face",
+     "led": 12,
      "cadre": [340, 0, 560, 260]
+    },
+    {
+     "pose": 9,
+     "note": "le nez, sans reflets",
+     "vue": "mediane",
+     "cadre": [260, 200, 470, 420]
     }
    ]
   },
@@ -293,27 +669,38 @@
    "statut": "incertain",
    "matiere": "peluche_rase",
    "ordre": 2,
-   "question": "Les oreilles sont-elles la même peluche que la tête et le nez ?",
-   "raison": "Même vert sombre que le nez. Mais elles paraissent plus lisses, sans strie visible. Un annotateur répond oui, l'autre n'ose pas : elles renvoient moins de lumière à contre-jour. Elles sont aussi très minces, donc mal mesurées.",
-   "indices": "lumière renvoyée à contre-jour, en vue rasante : 0,24 à 0,27 sur les oreilles, 0,37 à 0,40 sur le nez (mesure de l'annotateur B)",
+   "question": "Les oreilles sont-elles la même peluche que la tête, ou un autre tissu ?",
+   "raison": "Un vert sombre proche de celui du nez, un peu moins rouge. Des poils courts dépassent du bord. Quand la lampe est derrière l'objet, l'oreille s'éclaircit moins que le nez. Les photos sont trop sombres pour comparer le grain, et l'oreille est très mince, donc mal mesurée. Si tu as dit « autre tissu » pour le nez et que l'oreille te semble pareille, choisis la dernière réponse.",
    "reponses": [
     {
-     "texte": "Oui, la même peluche",
+     "texte": "La même peluche que la tête",
      "matiere": "peluche_rase"
     },
     {
-     "texte": "Non, un velours plus ras ou de la feutrine",
+     "texte": "Un tissu à part, différent aussi du nez",
      "matiere": "tissu_des_oreilles"
     },
     {
-     "texte": "Non, mais le même tissu que le nez",
+     "texte": "Le même tissu que le nez, qui n'est pas celui de la tête",
      "matiere": "tissu_vert_sombre"
     }
    ],
    "vues": [
     {
+     "pose": 8,
+     "note": "les poils du bord, à contre-jour",
+     "led": 11,
+     "cadre": [0, 180, 260, 440]
+    },
+    {
+     "pose": 8,
+     "note": "le dedans, sous une lampe de face",
+     "led": 12,
+     "cadre": [0, 180, 260, 440]
+    },
+    {
      "pose": 9,
-     "note": "une oreille et le nez",
+     "note": "une oreille et le nez, sans reflets",
      "vue": "mediane",
      "cadre": [60, 110, 470, 420]
     },
@@ -322,12 +709,6 @@
      "note": "le dehors de l'oreille",
      "vue": "mediane",
      "cadre": [110, 120, 330, 400]
-    },
-    {
-     "pose": 8,
-     "note": "le dedans",
-     "vue": "mediane",
-     "cadre": [0, 180, 260, 440]
     }
    ]
   },
@@ -340,8 +721,8 @@
    ],
    "matiere": "fil_brode",
    "ordre": 3,
-   "question": "L'œil est-il brodé, donc en fil, une matière à part ?",
-   "raison": "On voit des points de fil, un bout de fil qui dépasse au-dessus de l'œil, et aucun reflet de plastique sous les 30 lampes. La tache blanche ne bouge pas avec la lampe : c'est du fil blanc, pas un reflet. Noir et blanc comptent donc pour une seule matière. Les deux annotateurs répondent oui.",
+   "question": "L'œil est-il brodé avec du fil, donc une matière à part ?",
+   "raison": "On voit des points de fil, un bout de fil qui dépasse au-dessus de l'œil, et aucun reflet de plastique sous les lampes qui l'éclairent. La tache blanche garde sa forme et sa place : c'est du fil blanc, pas un reflet. On suppose que le noir et le blanc sont le même fil, en deux couleurs.",
    "reponses": [
     {
      "texte": "Oui, du fil brodé",
@@ -382,29 +763,29 @@
    "matiere": "fil_brode",
    "ordre": 4,
    "question": "Le trait de la bouche est-il le même fil que les yeux ?",
-   "raison": "Un trait sombre qui fronce le tissu : sans doute le même fil. Mais il fait un demi-millimètre à un millimètre de large, pas plus que l'erreur de placement d'une photo à l'autre.",
+   "raison": "Un trait de fil noir, aussi noir que l'œil en pleine lumière : ce n'est pas un pli. Le bout de droite disparaît dans le poil. Mais il fait un demi-millimètre à un millimètre de large, pas plus que l'erreur de placement d'une photo à l'autre : mieux vaut le laisser hors de la note.",
    "reponses": [
     {
-     "texte": "Oui, le même fil",
+     "texte": "Oui, le même fil, à compter dans la note",
      "matiere": "fil_brode"
     },
     {
-     "texte": "Non, un simple pli de la peluche",
-     "matiere": "peluche_rase"
+     "texte": "Non, un autre fil",
+     "matiere": "fil_de_la_bouche"
     }
    ],
    "vues": [
+    {
+     "pose": 14,
+     "note": "le trait en pleine lumière",
+     "led": 27,
+     "cadre": [110, 200, 340, 380]
+    },
     {
      "pose": 8,
      "note": "la bouche",
      "vue": "mediane",
      "cadre": [340, 240, 540, 440]
-    },
-    {
-     "pose": 14,
-     "note": "de côté",
-     "vue": "mediane",
-     "cadre": [160, 200, 340, 380]
     }
    ]
   },
@@ -417,7 +798,7 @@
    "statut": "incertain",
    "matiere": null,
    "ordre": 5,
-   "raison": "Une bande de 1,4 mm le long du dos, où les longs poils passent par-dessus la peluche verte. Le bord change d'une photo à l'autre. Rien à décider : laisser incertain.",
+   "raison": "Une bande de 2,2 mm le long du dos, où les longs poils passent par-dessus la peluche verte. Le bord change d'une photo à l'autre. Rien à décider : laisser incertain.",
    "reponses": [],
    "vues": [
     {
@@ -429,38 +810,22 @@
    ]
   },
   {
-   "nom": "creux_des_oreilles",
-   "titre": "creux entre l'oreille et la tête",
+   "nom": "creux_de_l_oreille",
+   "titre": "creux sous l'oreille droite",
    "pieces": [
     "creux"
    ],
    "statut": "incertain",
-   "matiere": null,
+   "matiere": "peluche_rase",
    "ordre": 6,
-   "question": "Au creux de chaque oreille, ces poils gris brun sont-ils de la fourrure ?",
-   "raison": "Une tache de 4 à 5 mm, presque toujours à l'ombre de l'oreille : des poils de la fourrure qui ressortent, ou la peluche de la tête mal éclairée. Le maillage y est aussi mal formé.",
-   "reponses": [
-    {
-     "texte": "De la fourrure",
-     "matiere": "fourrure_longue"
-    },
-    {
-     "texte": "La peluche de la tête",
-     "matiere": "peluche_rase"
-    }
-   ],
+   "raison": "La peluche de la tête, à l'ombre de l'oreille. Le maillage colle ici l'oreille à la tête, donc la zone déborde de l'une sur l'autre selon la photo. Rien à décider : laisser incertain.",
+   "reponses": [],
    "vues": [
     {
-     "pose": 9,
-     "note": "sous une oreille",
-     "vue": "mediane",
-     "cadre": [540, 220, 720, 380]
-    },
-    {
      "pose": 3,
-     "note": "sous l'autre",
-     "vue": "mediane",
-     "cadre": [360, 140, 500, 340]
+     "note": "sous l'oreille, en pleine lumière",
+     "led": 4,
+     "cadre": [370, 140, 480, 320]
     }
    ]
   },
@@ -491,16 +856,7 @@
    "vues": []
   }
  ],
- "variantes": [
-  {
-   "nom": "nez_a_part",
-   "fixee_le": "2026-12-30",
-   "zones": {
-    "nez": "tissu_vert_sombre"
-   },
-   "description": "Le nez vert sombre est un autre tissu que la peluche vert clair : même poil, mais rien ne prouve que ce soit le même tissu."
-  }
- ],
+ "variantes": [],
  "paires": [
   {
    "a": [
@@ -546,8 +902,8 @@
    "b": [
     "fourrure_du_dos",
     3,
-    290,
-    610
+    322,
+    625
    ],
    "reponse": "meme",
    "confiance": "sure",
@@ -602,7 +958,7 @@
    ],
    "reponse": "meme",
    "confiance": "sure",
-   "raison": "Le dessous, à l'ombre, et le ventre."
+   "raison": "Le dessous et le ventre."
   },
   {
    "a": [
@@ -634,8 +990,8 @@
     650,
     350
    ],
-   "reponse": "meme",
-   "confiance": "moyenne",
+   "reponse": "ne_sait_pas",
+   "confiance": "sure",
    "raison": "Deux verts très différents, le même poil court."
   },
   {
@@ -651,8 +1007,8 @@
     480,
     720
    ],
-   "reponse": "meme",
-   "confiance": "moyenne",
+   "reponse": "ne_sait_pas",
+   "confiance": "sure",
    "raison": "Le nez et le ventre."
   },
   {
@@ -676,8 +1032,8 @@
    "a": [
     "yeux",
     3,
-    515,
-    275
+    550,
+    278
    ],
    "b": [
     "peluche_vert_clair",
@@ -693,8 +1049,8 @@
    "a": [
     "yeux",
     3,
-    515,
-    275
+    550,
+    278
    ],
    "b": [
     "yeux",
@@ -710,14 +1066,14 @@
    "a": [
     "yeux",
     3,
-    515,
-    275
+    550,
+    278
    ],
    "b": [
     "yeux",
-    16,
-    330,
-    190
+    15,
+    344,
+    257
    ],
    "reponse": "meme",
    "confiance": "sure",
@@ -755,7 +1111,7 @@
    ],
    "reponse": "ne_sait_pas",
    "confiance": "sure",
-   "raison": "Même vert sombre, mais l'oreille paraît plus lisse."
+   "raison": "Deux verts sombres très proches, mais l'oreille s'éclaircit moins à contre-jour."
   },
   {
    "a": [

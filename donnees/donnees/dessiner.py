@@ -45,9 +45,11 @@ def avis(surface, dessin, noms):
 
 def desaccords(surface, dessin, noms, minimum=4.0):
     """Taches (aire en unités du maillage au carré, poses, zones, pixel dans la première pose) où deux poses disent autre chose."""
-    from . import proposition
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
 
     dits, liste = avis(surface, dessin, noms), []
+    lien_a, lien_b = contours.voisines(surface)
     poses = sorted(dits)
     vus = np.zeros(len(surface), np.int16)
     for k in poses:
@@ -60,10 +62,15 @@ def desaccords(surface, dessin, noms, minimum=4.0):
             if surface.aire[differe].sum() < minimum:
                 continue
             couple = np.where(differe, dits[a].astype(np.int64) * 256 + dits[b], 0)
-            tache = proposition.taches(surface, couple)
-            aires = np.bincount(tache[differe], surface.aire[differe], tache.max() + 1)
+            ids = np.flatnonzero(differe)
+            rang = np.full(len(surface), -1)
+            rang[ids] = np.arange(len(ids))
+            garde = differe[lien_a] & (couple[lien_a] == couple[lien_b])
+            n = len(ids)
+            tache = connected_components(coo_matrix((np.ones(garde.sum()), (rang[lien_a[garde]], rang[lien_b[garde]])), (n, n)), directed=False)[1]
+            aires = np.bincount(tache, surface.aire[ids])
             for t in np.flatnonzero(aires >= minimum):
-                ici = np.flatnonzero((tache == t) & differe)
+                ici = ids[tache == t]
                 milieu = ici[np.argmin(np.linalg.norm(surface.position[ici] - surface.position[ici].mean(0), axis=1))]
                 pixels = []
                 for k in (a, b):
