@@ -1,0 +1,238 @@
+{
+ "note": "Modèles du lot dev3, à exclure de l'entraînement. Fichiers pris dans TexVerse-1K (Hugging Face, copies de Sketchfab), licence, titre et auteur relus sur Sketchfab le 2026-12-30.",
+ "depot": "YiboZhang2001/TexVerse-1K",
+ "a_exclure": [
+  "03731f4f6cb64860b1627679d6e8e5e8",
+  "4c119ebcdd9843e7b1f14b6f67ef20d7",
+  "50131b2e3f5a476eaa771c79a0363f60",
+  "57413d6cea774d289d4a9a59cbbd884a",
+  "63390508795d4250b4d087a5303c7be6",
+  "9561813a54464383a6ff3b6717aa1d3c",
+  "961ccfcafbb24d3792fedfea3ed70fb6",
+  "bfcc490ba1a24038b9d81297d6b0769f",
+  "d1d1c4b27f5c45a29910830e268f7ee2",
+  "fc7516eb93ec4c99a3c155c765d58aef"
+ ],
+ "modeles": {
+  "basket_basse": {
+   "uid": "57413d6cea774d289d4a9a59cbbd884a",
+   "chemin_texverse": "glbs/glbs_1k/000-017/57413d6cea774d289d4a9a59cbbd884a_1024.glb",
+   "sha256": "d4e11e151befd210d5c82712ec48b45d0c5d81437b310d31cf5e5d8865f46b96",
+   "titre": "ADIDAS SAMBAE 運動休閒鞋",
+   "auteur": "aaa40401",
+   "page": "https://sketchfab.com/3d-models/adidas-sambae-57413d6cea774d289d4a9a59cbbd884a",
+   "licence": "CC-BY-4.0",
+   "licence_url": "http://creativecommons.org/licenses/by/4.0/",
+   "etiquettes": [
+    "shoes",
+    "adidas"
+   ],
+   "description": "ADIDAS SAMBAE 運動休閒鞋"
+  },
+  "bottine": {
+   "uid": "bfcc490ba1a24038b9d81297d6b0769f",
+   "chemin_texverse": "glbs/glbs_1k/000-038/bfcc490ba1a24038b9d81297d6b0769f_1024.glb",
+   "sha256": "0a08de45cf6eeca4000848811f332f890eca255deead266286d8d94520ba704d",
+   "titre": "Tyler Ankle Boots",
+   "auteur": "offshoreclipping",
+   "page": "https://sketchfab.com/3d-models/tyler-ankle-boots-bfcc490ba1a24038b9d81297d6b0769f",
+   "licence": "CC-BY-4.0",
+   "licence_url": "http://creativecommons.org/licenses/by/4.0/",
+   "etiquettes": [
+    "3dankleboots",
+    "tylerboots3dmodel",
+    "realisticfootwearmodel",
+    "blender3dfashionproduct",
+    "midpolybootmodel",
+    "adobesubstancepainterboots",
+    "high-qualityshoemodel",
+    "productvisualizationboots",
+    "fashionaccessory3dmodel",
+    "stylishankleboots3d"
+   ],
+   "description": "3D Tyler Ankle Boots - Realistic, Stylish, and Perfect for Fashion Visualizations This 3D model of Tyler Ankle Boots combines realistic textures and precise dimensions, ideal for fashion visualization"
+  },
+  "running": {
+   "uid": "961ccfcafbb24d3792fedfea3ed70fb6",
+   "chemin_texverse": "glbs/glbs_1k/000-030/961ccfcafbb24d3792fedfea3ed70fb6_1024.glb",
+   "sha256": "9bbc1443fa1f11b342d007d612c0492291d90327e29c21b3e94e25a6a122e8dc",
+   "titre": "shoe",
+   "auteur": "sundar04rajan",
+   "page": "https://sketchfab.com/3d-models/shoe-961ccfcafbb24d3792fedfea3ed70fb6",
+   "licence": "CC-BY-4.0",
+   "licence_url": "http://creativecommons.org/licenses/by/4.0/",
+   "etiquettes": [],
+   "description": ""
+  },
+  "montante": {
+   "uid": "9561813a54464383a6ff3b6717aa1d3c",
+   "chemin_texverse": "glbs/glbs_1k/000-029/9561813a54464383a6ff3b6717aa1d3c_1024.glb",
+   "sha256": "68e3078b5d3959955dcd761396b19cbbf4ce2b32798b49c58c07f3ad4ce532c5",
+   "titre": "Converse, All star",
+   "auteur": "Kostikkr",
+   "page": "https://sketchfab.com/3d-models/converse-all-star-9561813a54464383a6ff3b6717aa1d3c",
+   "licence": "CC-BY-4.0",
+   "licence_url": "http://creativecommons.org/licenses/by/4.0/",
+   "etiquettes": [
+    "shoe",
+    "fashion",
+    "Footwear",
+    "converse",
+    "Sneaker",
+    "allstar",
+    "clothing",
+    "highpoly",
+    "chucktaylor"
+   ],
+   "description": "High poly shoe with 4096x4096 textures, were problems with the modeling of the sole"
+  },
+  "metre": {
+   "uid": "d1d1c4b27f5c45a29910830e268f7ee2",
+   "chemin_texverse": "glbs/glbs_1k/000-086/d1d1c4b27f5c45a29910830e268f7ee2_1024.glb",
+   "sha256": "79bebdc9f2d2fa3dd03afc898cc2903742deb42211b48acc8ca1218a73392402",
+   "titre": "Tape measure",
+   "auteur": "LisaGrint",
+   "page": "https://sketchfab.com/3d-models/tape-measure-d1d1c4b27f5c45a29910830e268f7ee2",
+   "licence": "CC-BY-4.0",
+   "licence_url": "http://creativecommons.org/licenses/by/4.0/",
+   "etiquettes": [
+    "instrument",
+    "tape",
+    "Tool",
+    "ruler",
+    "tooling",
+    "xyz-school",
+    "draftpunk",
+    "xyz-school-draftpunk-3"
+   ],
+   "description": ""
+  },
+  "besace": {
+   "uid": "03731f4f6cb64860b1627679d6e8e5e8",
+   "chemin_texverse": "glbs/glbs_1k/000-000/03731f4f6cb64860b1627679d6e8e5e8_1024.glb",
+   "sha256": "80a7e88302810a83ff0f48b2fa2af9423a9c58316b47758d415b73c36911ce0d",
+   "titre": "Tweed messenger bag",
+   "auteur": "Brendan Wood",
+   "page": "https://sketchfab.com/3d-models/tweed-messenger-bag-03731f4f6cb64860b1627679d6e8e5e8",
+   "licence": "CC-BY-4.0",
+   "licence_url": "http://creativecommons.org/licenses/by/4.0/",
+   "etiquettes": [
+    "stuff",
+    "mesh",
+    "side",
+    "bag",
+    "thing",
+    "random",
+    "ready",
+    "england",
+    "strap",
+    "qwerty",
+    "metal",
+    "Donut",
+    "fabric",
+    "things",
+    "interesting",
+    "newspapers",
+    "patches",
+    "game",
+    "cool",
+    "sketchfab",
+    "gameready",
+    "sidebag",
+    "asdfghj"
+   ],
+   "description": "Small messenger bag made and textured in blender, just quickly made because i saw my own bag hanging on my door and i decided to make it."
+  },
+  "balance": {
+   "uid": "fc7516eb93ec4c99a3c155c765d58aef",
+   "chemin_texverse": "glbs/glbs_1k/000-087/fc7516eb93ec4c99a3c155c765d58aef_1024.glb",
+   "sha256": "7401669ec90402504efccf8add49778bfe7f2fb09856430b48bb38ca4fbf364e",
+   "titre": "Metal Kitchen Scale (Free Download)",
+   "auteur": "Kless",
+   "page": "https://sketchfab.com/3d-models/metal-kitchen-scale-free-download-fc7516eb93ec4c99a3c155c765d58aef",
+   "licence": "CC-BY-4.0",
+   "licence_url": "http://creativecommons.org/licenses/by/4.0/",
+   "etiquettes": [
+    "tools",
+    "scale",
+    "appliance",
+    "metal",
+    "kitchen",
+    "Kitchenware",
+    "pbr",
+    "free"
+   ],
+   "description": "This is a kitchen scale from a kitchen I made take a look at the scene here https://www.artstation.com/artwork/AqQgBm"
+  },
+  "appareil_photo": {
+   "uid": "63390508795d4250b4d087a5303c7be6",
+   "chemin_texverse": "glbs/glbs_1k/000-019/63390508795d4250b4d087a5303c7be6_1024.glb",
+   "sha256": "b9d3916ad3e5d653514b3a236de9765f90a727f3b8cbce6e265e992845563b4a",
+   "titre": "Olympus EP2 digital camera",
+   "auteur": "macriciox",
+   "page": "https://sketchfab.com/3d-models/olympus-ep2-digital-camera-63390508795d4250b4d087a5303c7be6",
+   "licence": "CC-BY-4.0",
+   "licence_url": "http://creativecommons.org/licenses/by/4.0/",
+   "etiquettes": [
+    "camera",
+    "Olympus",
+    "camera-3d-model",
+    "substancepainter",
+    "substance",
+    "digital"
+   ],
+   "description": "A great digital camera for all graphic purposes."
+  },
+  "jeep": {
+   "uid": "50131b2e3f5a476eaa771c79a0363f60",
+   "chemin_texverse": "glbs/glbs_1k/000-081/50131b2e3f5a476eaa771c79a0363f60_1024.glb",
+   "sha256": "17a9c5a5f696acaa832b61afaae50c20a011ce4159cd6c3fdc16b0df09a3b38e",
+   "titre": "Old Jeep Wooden Toy",
+   "auteur": "trinityscsp",
+   "page": "https://sketchfab.com/3d-models/old-jeep-wooden-toy-50131b2e3f5a476eaa771c79a0363f60",
+   "licence": "CC-BY-4.0",
+   "licence_url": "http://creativecommons.org/licenses/by/4.0/",
+   "etiquettes": [
+    "wooden",
+    "toys",
+    "solidworks",
+    "composer",
+    "simlab"
+   ],
+   "description": "Modeled with Solidworks 2015. Rendered with Simlab Composer 6 Mechanical Edition. Video at https://youtu.be/94FjTBckbhk."
+  },
+  "lampe": {
+   "uid": "4c119ebcdd9843e7b1f14b6f67ef20d7",
+   "chemin_texverse": "glbs/glbs_1k/000-059/4c119ebcdd9843e7b1f14b6f67ef20d7_1024.glb",
+   "sha256": "0f3addb391d04098c7e35d7e3e9ff4e6b691a179c6fce2b4b6417a67d77a9c5d",
+   "titre": "Bank Desk Lamp",
+   "auteur": "Zilver",
+   "page": "https://sketchfab.com/3d-models/bank-desk-lamp-4c119ebcdd9843e7b1f14b6f67ef20d7",
+   "licence": "CC-BY-4.0",
+   "licence_url": "http://creativecommons.org/licenses/by/4.0/",
+   "etiquettes": [
+    "substancepainter",
+    "substance",
+    "painter",
+    "blender"
+   ],
+   "description": "an attempt to modle and texture a old desk lamp"
+  }
+ },
+ "reliefs": [
+  {
+   "nom": "Leather029",
+   "page": "https://ambientcg.com/a/Leather029",
+   "auteur": "ambientCG",
+   "licence": "CC0-1.0",
+   "carte": "Displacement 1K PNG"
+  },
+  {
+   "nom": "Leather006",
+   "page": "https://ambientcg.com/a/Leather006",
+   "auteur": "ambientCG",
+   "licence": "CC0-1.0",
+   "carte": "Displacement 1K PNG"
+  }
+ ]
+}

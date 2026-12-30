@@ -4231,6 +4231,20 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
 - **Ce que cela dit** : le gain de N146b sur `sneakers` venait en bonne partie des chaussures de la même marque de ses scènes. Réserve : les lots de N155 diffèrent aussi par leur nombre et par les scènes à décors francs. Hors de `sneakers`, l'apport vient de P5 : la montre, la radio et `Shoe` gagnent, dans les deux versions. `moka_pot` perd 0,06.
 
+- **Lecture des deux listes annoncées, 2026-12-30 à 09:12 UTC** (E165 et E176 : la moyenne de P5 et P6, puis la même avec L12 en sixième tête, niveaux choisis par la règle, -0,7 pour les deux).
+
+  | | référence | N155 et P5 | N155, P5 et P6 | **N155, P5, P6 et L12** |
+  |---|---|---|---|---|
+  | ARI moyen | 0,933 | 0,929 | 0,931 | **0,937** |
+  | matières entières, puis entières et pures, sur 77 | 68, 54 | 69, 54 | 69, 55 | 68, **56** |
+  | couples séparés, sur 198 | 182 | 185 | 188 | **189** |
+  | F à 0,5 mm | 0,796 | 0,802 | 0,802 | **0,804** |
+  | `sneakers` : ARI, entières, pures, couples | 0,655, 11, 6, 83 | 0,618, 12, 5, 83 | 0,668, 12, 6, 86 | **0,776, 12, 8, 88** |
+  | `moka_pot` | 0,985 | 0,925 | 0,925 | 0,925 |
+
+- **La liste avec L12 fait mieux que celle à N146b, sans aucune chaussure de la marque dans ses réseaux.** Sur `sneakers`, il ne reste que trois fautes chères : doublure et semelle intérieure, coque et film, lacet et maille ajourée. Daim et lacets, bande jaune et doublure, mousse et coque sont séparés.
+- **Elle remplit la règle d'E176** (pures +2, couples +7, ARI et F en hausse), **mais pas celle de xelema** : `moka_pot` perd 0,06 pour 0,03 permis. N155 en est la cause, il fait la même perte sans P5 (0,961). Rien n'est adopté : le même soin pour les deux chaînes (poids stricts), le vote refait (E187), le champignon et `dev3` décident.
+
 ### E167. Une petite différence de blanc
 
 - **Idée** (invention, angle physique : « leur accord peut-il être un hasard ? »). La couleur diffuse de chaque pièce, le décalage de chaque vue retiré grâce aux pièces vues en commun. Une teinte égale à 1 % près dirait « même matière », un petit écart net entre deux blancs dirait « deux matières », un grand écart ne dirait rien.
