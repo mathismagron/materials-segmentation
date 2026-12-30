@@ -4256,6 +4256,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   Une seconde graine seulement si les trois tiennent.
 - **P7 lancée le 2026-12-30 à 08:23 UTC**, seule. Son témoin P7t n'apprendra que si elle gagne : la vraie alternative de la chaîne est P5 et P6 (avis d'une critique, que je suis).
 - **Arrêt précoce, écrit à 08:29 UTC avant toute lecture.** À 1 000 pas sur 4 000, `labo.reel.couples_tetes` lit P5, P6 et P7 sur trois objets. On compte la cote relative d'un couple (sa cote moins celle de l'intérieur de ses deux matières), qu'un zéro qui glisse ne change pas. Valeurs de P5 et P6 : tige et talon -0,5 et -0,7, coque et film -1,1 et -1,4, daim et lacets -1,6 et -1,3, coque et mousse -2,3 et -2,1. Garde : bronze et couche verte -1,1 et -1,0, marbre et couche verte -1,4 et -1,5, touffes et pied du champignon -1,4 pour P5. P7 s'arrête si aucun des quatre premiers couples ne descend d'au moins 0,5 sous la moyenne de P5 et P6, ou si un couple de garde monte de plus de 0,5.
+- **Lecture à 1 000 pas, 08:54 UTC : P7 continue.** Coque et mousse descend de -2,2 à **-3,3**. Daim et lacets de -1,45 à -1,7, coque et film et tige et talon ne bougent pas. Les trois couples de garde restent à 0,3 près de P5 et P6. La greffe a donc appris en 1 000 pas une différence entre deux plastiques blancs que les têtes sur modèle gelé n'ont jamais vue.
 
 ### E170. Une seule exposition par objet
 
@@ -4416,6 +4417,17 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **La condition est remplie, 08:41 UTC.** Sur `sneakers`, la référence et l'assemblage avec N155 et P5 réunissent tous deux mousse et coque. C'est leur faute la plus chère (0,655 passerait à 0,759, et 0,618 à 0,713).
 - **L'avis** (`labo.translucide decrire`, `labo.reunir --plus`) : le logarithme du rapport de deux chances, l'écart de gain vient d'une seule matière ou de deux. Il est borné entre -4 et 0. Trois choses le règlent, apprises sur les six autres objets réels, l'objet lu mis de côté, `sneakers` jamais : l'écart ordinaire d'un endroit à l'autre (0,008 à 0,075 selon l'objet), l'effet de la teinte (0,28), l'écart entre matières (0,093). Comme on ne sait pas si un objet neuf varie peu ou beaucoup, l'avis reste modeste : -1,2 pour un écart comme celui de coque et mousse.
 - **Critère des cartes, écrit à 08:44 UTC avant toute carte.** Poids 1, une seule valeur, aux deux listes (référence à -0,4, N155 et P5 à -0,6). Gardé si, dans les deux, `sneakers` sépare mousse et coque et gagne au moins une matière entière et pure, si aucun des dix-huit autres objets ne perd plus de 0,005 d'ARI ni une matière pure, et si le F-score moyen à 0,5 mm ne baisse pas de plus de 0,002.
+
+### E186. Un juge neuf : de vraies photos aux matières entourées à la main
+
+- **Pourquoi** : nos dix-neuf objets ont servi à une trentaine de grilles, et DMS n'oppose jamais deux tissus ni deux plastiques. RealMat (MAOAM, Park et al., SIGGRAPH 2026, arXiv:2606.04880) donne 2 685 vraies photos et 4 663 masques, un masque prenant toutes les zones d'une matière. `labo.realmat` compare deux points d'une même matière et deux points de matières différentes, **à couleur voisine** (écart Lab sous 8) et à même distance dans l'image. Licence de recherche non commerciale d'Adobe : usage interne, rien n'est republié. 250 photos sont mises de côté et ne serviront jamais à apprendre.
+- **Critère, écrit le 2026-12-30 à 08:57 UTC avant toute lecture** (celui de l'agent qui l'a proposé). Meilleure tête à 0,93 d'aire au moins sur les couples de même couleur : nos têtes n'ont pas ce défaut, et apprendre sur RealMat est abandonné. Sous 0,90, ou cote médiane positive entre deux matières : le manque est prouvé sur de vraies photos, et RealMat entre dans le prochain entraînement de tête. Entre les deux, seulement si la carte est libre.
+
+### E187. Refaire le vote visuel, sans rien apprendre
+
+- **Idée** (dernier agent d'invention, mesurée sur son banc avant de la proposer) : L1, L1b et L6 sont trois têtes proches qui font la même faute sur les blancs. Les remplacer par L12 (coloris corrigés), P5 et P6 (relief au pixel), et garder g1 et g2 pour la pierre et les métaux. Moyenne simple, un seul poids, réseaux inchangés. Sur son banc : perte de l'avis visuel seul 0,286 au lieu de 0,317, somme 0,211 au lieu de 0,216, `sneakers` 0,248 au lieu de 0,277.
+- **Une seule liste, aucune grille** : `t13+M1+N115+v~`, `v` = g1, g2, L12, P5, P6. Poids appris sans l'objet noté et niveau choisi par `labo.reel.niveau_liste`, pour cette liste comme pour la référence.
+- **Critère, écrit à 08:57 UTC avant toute carte.** Gardée si les matières entières et pures gagnent au moins 2, si l'ARI moyen et le F-score à 0,5 mm ne perdent pas plus de 0,005, si le Minotaure reste à 0,93 au moins et le champignon à 0,87 au moins. Un seul point manqué : rejetée, sans second essai.
 
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
