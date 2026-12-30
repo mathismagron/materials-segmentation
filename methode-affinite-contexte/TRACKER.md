@@ -4526,6 +4526,12 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Sur `sneakers`**, mousse et coque, daim et lacets, bande jaune et doublure sont séparés, sans qu'aucun réseau de cette liste ait vu une chaussure de la marque. À la pose 43, la part de pixels mal rangés passe de 29 % à 13 %, et ce qui reste vient presque tout de coque et film, que rien ne permet de trancher, et du dos jaune de la languette, même maille que la doublure noire.
 - **Avant d'adopter** : une seconde graine (`P9b`, en cours), les deux autres peluches et les quatre scènes d'E156, puis `dev3` une seule fois.
 
+### E191. Les pièces redécoupées avec la nouvelle tête
+
+- **Question** : les pièces viennent encore des cinq anciennes têtes. P9 lit la surface au pixel et suit mieux les bords. Redécouper avec g1, g2, L12 et P9 affine-t-il les contours ?
+- **Tout le reste est inchangé** : règle du découpage déjà apprise, trame, poids sans l'objet noté, niveau -0,7 de la candidate, bords. Une seule valeur, aucun réglage.
+- **Critère, écrit le 2026-12-30 à 18:12 UTC avant tout calcul**, face à la candidate d'E188 : F-score à 0,5 mm plus haut de 0,01 au moins, sans perdre de matière entière et pure ni plus de 0,005 d'ARI moyen, et champignon à 0,87 au moins.
+
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
 - **Vérités de xelema, publiées le 2026-12-30** (`labels-v8`) : `obj_13_mushroom`, `obj_05_hedgehog`, `obj_04_dolphin` d'OpenIllumination. Annotées à la main, validées. **Développement seulement, jamais à l'entraînement.** Consigne : ce sont des peluches en photos JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Ne pas y adapter la chaîne. Elles servent de garde-fou : une version neuve ne doit pas y faire nettement pire que l'actuelle ni que t13. Leurs notes se donnent à part, jamais dans la moyenne des autres objets.
