@@ -137,8 +137,10 @@ def avec_trame(M, dossier, poids, tetes=None, miroir=False, mates=0):
         return M
     from labo import trame
 
-    c, sure, pieces = trame.cote_des_pieces(Path(dossier) / f"{M['objet']}.npz", tetes)
-    assert pieces == trame.empreinte(M["l"]), f"{M['objet']} : la trame a été lue sur d'autres pièces"
+    L = [trame.cote_des_pieces(Path(d) / f"{M['objet']}.npz", tetes) for d in str(dossier).split("+")]  # plusieurs lectures (E182) : chacune pèse sa sûreté
+    assert all(p == trame.empreinte(M["l"]) for _, _, p in L), f"{M['objet']} : la trame a été lue sur d'autres pièces"
+    sure = np.max([s for _, s, _ in L], 0)
+    c = sum(c.clip(*trame.BORNES) * s for c, s, _ in L) / np.maximum(sum(s for _, s, _ in L), 1e-9)
     mate = (M["sommes"][:, FORCE] / np.maximum(M["sommes"][:, SUR], 1e-9))[:, PIC].max(1) < BRILLANT
     if miroir:  # E161 : une pièce jamais vue près du miroir n'est pas mate, on n'en sait rien, et la trame se tait
         mate &= M["sommes"][:, SUR][:, PIC].sum(1) >= MIROIR * M["sommes"][:, CELLULES]

@@ -294,3 +294,20 @@ def test_deux_coloris_font_une_matiere(tmp_path):
     i = torch.arange(4).repeat_interleave(T.PAQUET)
     _, meme, autre = T.couples(torch.zeros(len(i), 3), i, J, e)
     assert meme.sum() == 1 and meme[0, 1] and autre.sum() == 4 and not autre[2, 3]
+
+
+def test_deux_lectures_se_pesent_par_leur_surete(tmp_path):
+    """E182 : une lecture muette laisse parler l'autre, deux lectures sûres se moyennent, chacune bornée d'abord."""
+    from tests.test_reunir import MAT
+
+    (tmp_path / "a").mkdir()
+    M = deux_pieces(tmp_path / "a", 1.0, -3.0, MAT)
+    n = M["n"][0] * M["n"][1]
+    seule = R.avec_trame(M, tmp_path / "a", 1)["T"][0, 1] - M["T"][0, 1]
+    for nom, cote, sure in (("muette", -9.0, 0.0), ("sure", 5.0, 1.0)):
+        (tmp_path / nom).mkdir()
+        np.savez(tmp_path / nom / "essai.npz", cote=np.full((2, 2), cote), sure=np.full((2, 2), sure), pieces=T.empreinte(M["l"]))
+    deux = lambda nom: R.avec_trame(M, f"{tmp_path / 'a'}+{tmp_path / nom}", 1)["T"][0, 1] - M["T"][0, 1]
+    assert deux("muette") == pytest.approx(seule)
+    with_, s = T.cote_des_pieces(tmp_path / "a" / "essai.npz")[:2]
+    assert deux("sure") == pytest.approx(n * np.clip(with_[0, 1], *T.BORNES) * s[0, 1] / (s[0, 1] + 1) * max(s[0, 1], 1))

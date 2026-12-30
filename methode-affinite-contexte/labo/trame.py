@@ -483,6 +483,8 @@ def cote_des_pieces(fichier, tetes=None):
 
     La grande fenêtre parle d'abord, la petite n'a que ce qu'elle laisse : sur les tissus de contrôle, leur moyenne fait moins bien que la grande seule (perte de 0,391 contre 0,364)."""
     with np.load(fichier) as z:
+        if "cote" in z:  # `labo.lecteur` écrit déjà la cote et sa sûreté
+            return z["cote"], z["sure"], str(z["pieces"])
         Z, biais, lues, pures, nom = z["z"], z["biais"], z["lues"], z["pures"], str(z["pieces"])
     tetes = range(Z.shape[2]) if tetes is None else tetes
     sure = np.minimum(1, lues / SURES) * lues / np.maximum(pures, 1)

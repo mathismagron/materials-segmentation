@@ -183,7 +183,7 @@ def ecrire_vue(chemin, objet, r, L, numeros, mm, masque, retire=None):
 
 # ------------------------------------------------------------------------------------------------ OpenIllumination
 
-# Les deux premières lampes d'une prise n'ont pas une force fixe. Rapportée aux treize autres, la lampe 0 vaut 0,2 sur la figurine et 1,8 sur le cylindre dans la même vue, la lampe 1 vaut 0,65 sur le cylindre :
+# Les deux premières lampes d'une prise n'ont pas une force fixe (la lampe 0 est déjà écartée par `labo.reel.openillum.lampes_libres`). Rapportée aux treize autres, la lampe 0 vaut 0,2 sur la figurine et 1,8 sur le cylindre dans la même vue, la lampe 1 vaut 0,65 sur le cylindre :
 # elles diraient quel objet on regarde, et feraient briller un papier mat. Les autres tiennent à 10 ou 20 % près, pareil pour tous les objets
 INSTABLES = (0, 1)
 ELEVATION_MIN = -10  # degrés. Plus bas, on voit le support et le dessous de l'objet
