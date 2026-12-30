@@ -6,14 +6,14 @@ Les notes sont des ARI : 1 veut dire que la carte est celle de l'annotation, 0 q
 
 ## L'essentiel
 
-1. **L'objectif est atteint.** Sur la zone de contrôle de `sneakers`, lue une seule fois avec une chaîne figée et des critères écrits avant : **0,566**, pour 0,50 demandés. t13 y faisait 0,353 avant la mission. L'écart est établi (+0,21, intervalle de 0,15 à 0,28).
+1. **L'objectif est atteint.** Sur la zone de contrôle de `sneakers`, lue une seule fois pendant cette mission, avec une chaîne figée et des critères écrits avant : **0,566**, pour 0,50 demandés. t13 y faisait 0,353 avant la mission. L'écart est établi (+0,21, intervalle de 0,15 à 0,28). L'objet entier avait déjà été noté les nuits d'avant (0,33 pour E109, 0,41 pour t13), et la mission est née de ses erreurs.
 2. **`straw_hat`, jamais lu, fait 0,953**, avec exactement ses deux matières. t13 y faisait 0,858.
 3. **Rien n'est perdu ailleurs** : `moka_pot` 0,95 (0,97 hier), `minotaur` 0,97, `buddha` 0,98, et `plate` reste entière.
-4. **Les bords sont nets.** À un millimètre près, les frontières de `sneakers` sont justes à 0,67 (F-score), contre 0,36 pour t13 et 0,48 pour la chaîne d'hier.
+4. **Les bords sont nets.** À un millimètre près, les frontières de `sneakers` sont justes à 0,67 (F-score), contre 0,35 pour t13 et 0,48 pour la chaîne d'hier.
 5. **La chaîne tient sur un autre dispositif.** Sur douze objets d'OpenIllumination, avec d'autres lampes, d'autres caméras et des maillages que nous avons reconstruits, un seul est nettement faux.
 6. **La réserve la plus importante** : une bonne part du gain vient des finitions (vote, bords, reflets), qui servent à n'importe quel réseau. t13 muni de ces finitions fait 0,538 sur la zone de contrôle, et l'écart avec nous n'y est pas établi en ARI. Ce que nos nouveaux avis ajoutent se voit ailleurs : 12 matières entières sur 14 contre 7, des bords plus justes (0,67 contre 0,54), et tous les autres objets.
 
-7. **Depuis la preuve, `sneakers` a encore beaucoup progressé, mais ce n'est plus une preuve.** Une nouvelle version découpe d'abord l'objet en pièces, lit la trame des tissus dans le relief, puis reprend les bords. Sur la zone de réglage : **0,75** contre 0,55, et sur les seize objets à plusieurs matières 0,92 contre 0,89. Les contours sont justes à un demi-millimètre près pour 0,80 en moyenne, 0,61 sur `sneakers` (0,76 et 0,53 avant). Voir « Après la preuve ».
+7. **Depuis la preuve, un progrès réel mais plus étroit que sa note.** Une nouvelle version découpe l'objet en pièces, lit la trame des tissus dans le relief, puis reprend les bords. Sur la zone de réglage de `sneakers`, qui n'est plus une preuve : **0,75** contre 0,55. Mais 8 matières restent entières au lieu de 12, et si talon et tige comptent pour une seule matière, la note ne bouge pas (0,65 contre 0,66). Le gain est surtout là : ces deux tissus blancs sont enfin séparés. Sur les seize objets à plusieurs matières : 0,92 contre 0,89 au réglage commun, 0,91 au réglage choisi sans l'objet, où `moka_pot` tombe à 0,81.
 8. **La chaussure n'est pas encore parfaite.** Avec les mêmes pièces et des décisions toutes justes, elle ferait 0,915. Restent surtout des morceaux d'une même matière coupés en deux, et deux couples de matières trop proches.
 
 ![sneakers](figures/nuit4_sneakers.jpg)
@@ -30,7 +30,7 @@ Les notes sont des ARI : 1 veut dire que la carte est celle de l'annotation, 0 q
 | E109, avec les finitions | 0,533 | pas lue | 0,82 | 0,97 | 0,98 | 1,00 | 0,76 | 0,59 | 0,870 |
 | **chaîne finale** | **0,566** | **0,953** | **0,95** | **0,97** | **0,98** | **1,00** | **0,80** | **0,97** | **0,900** |
 
-`minotaur` fait 0,83 avec la chaîne d'hier relue ici, 0,90 dans le bilan de la nuit d'avant : c'est le bruit du tirage. La dernière colonne est la moyenne lissée de quinze objets de développement et de la zone de réglage de `sneakers` (règle d'E130). Seules les deux premières colonnes sont des preuves. Les autres objets ont servi à régler les poids et le niveau, sauf `minotaur`.
+`minotaur` fait 0,83 avec la chaîne d'hier relue ici, 0,90 dans le bilan de la nuit d'avant : c'est le bruit du tirage. La dernière colonne est au niveau que la règle choisit pour chaque chaîne, pas toujours celui des autres colonnes (au même niveau, 0,783 pour t13 et 0,834 pour E109). C'est la moyenne lissée de quinze objets de développement et de la zone de réglage de `sneakers` (règle d'E130). Seules les deux premières colonnes sont des preuves. Les autres objets ont servi à régler les poids et le niveau, sauf `minotaur`.
 
 ## La chaîne finale, en une page
 
@@ -59,7 +59,7 @@ Une commande par objet : `final.sh` avec `chaine_finale.env` (dépôt de donnée
 
 ![galerie](figures/nuit4_galerie_2.jpg)
 
-*Six objets d'OpenIllumination (CC BY 4.0) : photo sous une lampe, t13, chaîne finale. Aucun réglage n'a été fait pour ce jeu, et il n'a pas d'annotation. Suite dans `figures/nuit4_galerie_1.jpg` et `_3.jpg`.*
+*Six objets d'OpenIllumination (CC BY 4.0) : photo sous une lampe, t13, chaîne finale. Aucun réglage de la chaîne n'a été fait pour ce jeu, mais il a servi de critère d'entrée à deux têtes, non retenues (L10 et L11). Il n'a pas d'annotation. Suite dans `figures/nuit4_galerie_1.jpg` et `_3.jpg`.*
 
 - Les rainures et le logo du ballon, le ventre et l'oeil du dauphin, les queues des citrouilles se détachent.
 - La paille tressée de trois façons, l'oeuf aux cordes de trois couleurs et les citrouilles peintes de trois couleurs restent chacun **une seule matière**, comme le veut la règle.
@@ -122,7 +122,7 @@ Le groupe a demandé d'aller plus loin : une chaussure parfaitement découpée, 
 | `sneakers`, zone de réglage, note officielle | |
 |---|---|
 | chaîne de la preuve | 0,55 |
-| des pièces d'abord, réunies par une règle commune | 0,64 |
+| des pièces d'abord, réunies par une règle commune | 0,63 |
 | **la trame lue dans le relief** | **0,71** |
 | bords repris après la réunion | **0,75** |
 | @@DERNIER@@ | @@DERNIERN@@ |
@@ -147,7 +147,7 @@ Le groupe a demandé d'aller plus loin : une chaussure parfaitement découpée, 
 | E148 | Des bords décidés au pixel | Rien de plus que par cellule | non |
 | E149 | Un juge appris sur les pièces de scènes simulées | Apprend un raccourci, la couleur. Ne passe pas au réel | non |
 | E150 | Le réseau physique réappris sur des chaussures | Perte -4,5 %, cartes inchangées | non |
-| E151 | Une règle commune pour réunir, l'épreuve du décor | 0,85 au lieu de 0,77, réglages hors de l'objet | **oui** |
+| E151 | Une règle commune pour réunir, l'épreuve du décor | 0,85 au lieu de 0,77 en note tout ou rien. Aucun gain (0,892 contre 0,894) quand un objet d'une seule matière est noté par sa part entière | **oui**, socle de la trame |
 | E152 | La trame lue dans le relief | `sneakers` +0,12, cinq critères tenus sur cinq | **oui** |
 | E154 | La chaîne sur treize objets neufs | Mieux trois fois, pareil huit fois, moins bien deux fois | contrôle |
 | E153 | Une tête fine qui lit aussi le relief | @@E153@@ | @@E153o@@ |
