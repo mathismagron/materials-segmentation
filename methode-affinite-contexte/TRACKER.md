@@ -4072,6 +4072,20 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   2. Les bords à moyenne locale sont adoptés si le F-score à 0,5 mm monte d'au moins 0,005 en moyenne, sur au moins trois scènes sur quatre, sans perdre plus de 0,005 d'ARI moyen. Sinon ils restent une option éteinte.
   3. Chaque note se donne avec le nombre de matières restées entières et celui des couples séparés.
 - **Réserves** : quatre rendus, pas de vraies photos. t13 a été choisi en les regardant, ce qui l'avantage.
+- **Lecture, 2026-12-30 à 01:37 UTC. Critère 1 tenu de peu, critère 2 manqué** (`figures/nuit4_banc.jpg`). ARI, F-score à 0,5 mm, matières entières, couples séparés :
+
+  | | t13 seul | chaîne de la preuve | chaîne à trame, règle du décor | la même, `--locale` |
+  |---|---|---|---|---|
+  | `s10_sneaker` (6 matières) | 0,687, 0,373, 4, 7 | 0,759, 0,352, 4, 11 | **0,854**, 0,394, 5, 13 | 0,844, 0,405, 5, 13 |
+  | `s12_montre` (6) | 0,753, 0,673, 4, 14 | **0,916**, 0,778, 6, 14 | 0,869, 0,795, 5, 14 | 0,866, 0,787, 5, 14 |
+  | `s13_moulin_cafe` (3) | 0,973, 0,828, 3, 3 | 0,978, 0,857, 3, 3 | 0,978, 0,849, 3, 3 | 0,978, 0,861, 3, 3 |
+  | `s14_polaroid` (5) | 0,965, 0,889, 3, 8 | **0,972**, 0,894, 5, 9 | 0,951, 0,907, 5, 9 | 0,950, 0,901, 4, 8 |
+  | **les quatre** (20 matières, 43 couples) | 0,844, 0,690, 14, 32 | 0,906, 0,720, 18, 37 | **0,913, 0,736, 18, 39** | 0,910, 0,738, 17, 38 |
+
+- **Ce que cela vaut** : l'avance de la chaîne à trame (+0,007) vient de la seule chaussure (+0,094). La montre perd 0,047, son acier coupé en deux moitiés, et le polaroid 0,020. Sur les points de surface, l'écart est de -0,006. Les contours montent sur trois scènes sur quatre. Les deux chaînes se valent donc sur des objets neufs, et dépassent nettement t13.
+- **Les bords à moyenne locale ne tiennent pas** hors de nos dix-neuf objets (+0,002 pour +0,005 demandés). Option éteinte. C'est la preuve que ces objets ont trop servi.
+- **P4 dans la chaîne** : critère tenu aux deux réglages avec les bords locaux (F +0,042 et +0,024), manqué au réglage commun avec ceux d'E132 (F +0,017, note -0,006). 7 matières entières sur `sneakers` au lieu de 8, et des Reebok à l'entraînement. Pas adoptée.
+- **Version intermédiaire figée** : chaîne à trame avec la règle du décor, `chaine2.env` et `final2.sh`, code du commit `6f32947`.
 
 ### E157. Le relief réuni sur la surface
 

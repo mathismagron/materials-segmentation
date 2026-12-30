@@ -1,4 +1,4 @@
-# Bilan de la quatrième mission : découper `sneakers` seul, avec des bords nets
+# Bilan intermédiaire de la quatrième mission : découper `sneakers` seul, avec des bords nets
 
 Du 2026-12-28 au 2026-12-30, branche `exp/E111-vers-sneakers`, fiches E111 à E154 de [`TRACKER.md`](TRACKER.md). Lisible sans avoir rien suivi.
 
@@ -125,7 +125,6 @@ Le groupe a demandé d'aller plus loin : une chaussure parfaitement découpée, 
 | des pièces d'abord, réunies par une règle commune | 0,63 |
 | **la trame lue dans le relief** | **0,71** |
 | bords repris après la réunion | **0,75** |
-| @@DERNIER@@ | @@DERNIERN@@ |
 | plafond : toutes les décisions justes, avec ces pièces | 0,915 |
 
 ![relief](figures/nuit4_relief.jpg)
@@ -150,7 +149,11 @@ Le groupe a demandé d'aller plus loin : une chaussure parfaitement découpée, 
 | E151 | Une règle commune pour réunir, l'épreuve du décor | 0,85 au lieu de 0,77 en note tout ou rien. Aucun gain (0,892 contre 0,894) quand un objet d'une seule matière est noté par sa part entière | **oui**, socle de la trame |
 | E152 | La trame lue dans le relief | `sneakers` +0,12, cinq critères tenus sur cinq | **oui** |
 | E154 | La chaîne sur treize objets neufs | Mieux trois fois, pareil huit fois, moins bien deux fois | contrôle |
-| E153 | Une tête fine qui lit aussi le relief | @@E153@@ | @@E153o@@ |
+| E153 | Une tête fine qui lit aussi le relief | Meilleure tête seule, contours de `sneakers` de 0,61 à 0,71, mais elle coupe ailleurs. Critère manqué de peu, trois fois | non |
+| E155 | Des plastiques et des mousses nervurés par endroits, deux têtes fines sans aucune Reebok | En cours d'apprentissage | à lire |
+| E156 | Quatre scènes à vérité exacte, neuves pour cette chaîne | 0,913 contre 0,906 pour la preuve et 0,844 pour t13. Avance non établie | **oui**, comme juge |
+| E157 | Le relief réuni sur la surface avant de lire la trame | Il se répète bien d'une vue à l'autre, mais nos têtes n'en tirent rien | non |
+| E159 | La clarté comptée plusieurs fois par la somme des avis | Réfuté : le terme correctif reçoit un poids négatif | non |
 
 ![neufs](figures/nuit4_neufs.jpg)
 
@@ -160,19 +163,47 @@ Le groupe a demandé d'aller plus loin : une chaussure parfaitement découpée, 
 
 **Ce qui reste faux sur `sneakers`** : la semelle intérieure et la doublure réunies (0,050, l'annotateur a répondu « je ne sais pas »), le daim des oeillets avec les lacets, la coque en deux morceaux, un film noir avec la doublure. Aucune autre faute ne vaut 0,03. L'impureté des pièces près des bords coûte 0,055.
 
-@@SEIZE@@
+## Sur des objets neufs pour elle
+
+![banc](figures/nuit4_banc.jpg)
+
+*Une rangée par objet : photo sans reflet, vérité, t13, chaîne de la preuve, chaîne à trame, la même avec des bords à moyenne locale. Rendus du banc commun. En haut, la languette (jaune) se sépare enfin du cuir, mais les lacets s'y fondent.*
+
+| quatre scènes du banc, jamais vues par les pièces ni la trame | ARI | contours à 0,5 mm | matières entières, sur 20 | couples séparés, sur 43 |
+|---|---|---|---|---|
+| t13 seul | 0,844 | 0,690 | 14 | 32 |
+| chaîne de la preuve | 0,906 | 0,720 | 18 | 37 |
+| **chaîne à trame** | **0,913** | **0,736** | 18 | **39** |
+
+La chaîne à trame gagne sur la chaussure (0,85 contre 0,76) et perd un peu sur la montre (0,87 contre 0,92), dont l'acier est coupé en deux. Les deux chaînes se valent donc, et dépassent nettement t13. C'est la seule comparaison propre de la phase chaussures : les dix-neuf objets de développement ont servi à trop d'essais.
+
+**La version conseillée** est la chaîne à trame, de peu : contours plus justes, plus de matières séparées, autant de matières entières. Sur `sneakers`, elle en garde pourtant moins entières (8 au lieu de 12). Qui préfère peu de morceaux gardera la chaîne de la preuve.
 
 ## Où le temps est passé
 
-@@TEMPS@@
+Au 30 décembre à 01:45 UTC, 32 heures de carte louée.
+
+| Poste | Heures de carte, environ |
+|---|---|
+| Têtes visuelles à plusieurs lampes (L1 à L11, témoin sans pré-entraînement, ViT-H+) | 14 |
+| Têtes fines (P0 à P4) | 9 |
+| Réseaux physiques (N115, N146, deux graines chacun) | 9 |
+| Scènes simulées (environ 9 000 lectures) et rendus | 8 |
+| Reconstruction de quatorze objets d'OpenIllumination | 2 |
+| Lectures, cartes et bords | 10 |
+
+La somme dépasse les heures louées : deux ou trois calculs partagent presque toujours la carte.
 
 ## Coût
 
-@@COUT@@
+Une L40S à 1,40 € HT de l'heure, louée le 28 décembre à 17:49 UTC : environ 45 € HT au 30 décembre à 01:45 UTC. La mission continue jusqu'au 31 à 19:00 UTC au plus tard, soit 102 € HT au plus. Le coût final et les tokens par modèle seront dans le bilan suivant.
 
 ## Suite conseillée
 
-@@SUITE@@
+1. **Annoter de vrais objets neufs.** Cinq arrivent : trois pour le développement (champignon, hérisson, dauphin), deux gardés comme preuves (tasse en peluche, chapeau de tissu).
+2. **Garder les matières entières.** C'est la faute la plus visible : un gros morceau d'une matière reste seul, avec une cote presque neutre.
+3. **Comparer les vues sous le même angle.** Premier essai : l'erreur de chaque avis visuel baisse de 10 à 19 %. À confirmer sur les cartes.
+4. **Trancher la question du modèle pré-entraîné** avec les encadrants.
 
 ## Limites à garder en tête
 
