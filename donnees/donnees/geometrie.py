@@ -19,6 +19,7 @@ from . import commun
 
 W = np.diag([1.0, -1.0, -1.0])
 N_LED = 30
+MEDIANE = 50.0
 PAQUET_RAYONS = 400_000
 
 
@@ -43,6 +44,18 @@ class Objet:
     @property
     def n_led(self):
         return N_LED
+
+    @property
+    def centile_sans_reflets(self):
+        """Rang, parmi les lampes, de la valeur affichée « sans reflets ». La médiane, tant que la plupart des lampes éclairent ce qu'on voit."""
+        return MEDIANE
+
+    def sans_reflets(self, images):
+        """Valeur de chaque pixel sans ses reflets, d'après ses `images` sous plusieurs lampes (lampe, ligne, colonne, canal)."""
+        if self.centile_sans_reflets == MEDIANE:
+            return np.median(images, axis=0)
+        rang = round(self.centile_sans_reflets / 100 * (len(images) - 1))
+        return np.partition(np.asarray(images), rang, axis=0)[rang]
 
     @property
     def racine_objet(self):
@@ -130,7 +143,8 @@ class ObjetLibre(Objet):
 
     `R` va du repère de la caméra (x à droite, y vers le bas, z vers l'avant) à celui du maillage, `C` est le centre de
     la caméra dans celui du maillage. Chaque pose peut avoir ses propres paramètres. Les chemins partent du dossier de
-    l'objet. `gamma` vaut 1 pour des images linéaires, 2.2 pour des PNG ou des JPEG ordinaires.
+    l'objet. `gamma` vaut 1 pour des images linéaires, 2.2 pour des PNG ou des JPEG ordinaires. Quand les lampes entourent l'objet, la moitié
+    d'entre elles laisse dans l'ombre ce que voit une caméra : `centile_sans_reflets` (80 par exemple) remplace alors la médiane.
     """
 
     @classmethod
@@ -152,6 +166,10 @@ class ObjetLibre(Objet):
     @property
     def n_led(self):
         return len(self.contenu["poses"][0]["images"])
+
+    @property
+    def centile_sans_reflets(self):
+        return float(self.contenu.get("centile_sans_reflets", MEDIANE))
 
     @cached_property
     def maillage(self):

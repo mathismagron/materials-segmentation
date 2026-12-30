@@ -48,7 +48,7 @@ def echelle(obj):
         zone = cellules.cadre(masque)
         leds = _lire(obj, k, zone)
         maximum = leds[:: max(obj.n_led // 10, 1)].max(0).mean(-1)[masque[zone]]
-        mediane = np.median(leds, 0).mean(-1)[masque[zone]]
+        mediane = obj.sans_reflets(leds).mean(-1)[masque[zone]]
         sans_reflet.append(np.median(mediane))
         clairs.append(np.percentile(maximum, 85))
         clairs_median.append(np.percentile(mediane, 97))
@@ -109,7 +109,7 @@ def preparer_pose(jeu, objet, tier, k):
     maximum, minimum = leds.max(0), leds.min(0)
     ton = ecrire("maximum", maximum)
     ecrire("minimum", minimum)
-    ecrire("mediane", np.median(leds, 0))
+    ecrire("mediane", obj.sans_reflets(leds))
     ecrire("ecart", maximum - minimum)
     petite = Image.fromarray(np.clip(ton.astype(np.float32) * (echelle(obj)["luminosite"] + 100) / 200, 0, 255).astype(np.uint8))
     petite.thumbnail((COTE_VIGNETTE, COTE_VIGNETTE))

@@ -23,7 +23,7 @@ def _assurer_hub(jeu, objet, quoi, temoin, obligatoire=True):
 def assurer(jeu, objet, tier="d8", verite=True):
     """Rend disponible sous `MATERIALS_SEG_DATA/<jeu>/` tout ce qu'il faut pour lire `objet` à la résolution `tier`.
 
-    `jeu` : `martine`, `bonn2011`, ou le dossier du banc de synthèse (`synthetic`, `synthetic-cluster`...). Ne télécharge que ce
+    `jeu` : `martine`, `bonn2011`, `openillumination`, ou le dossier du banc de synthèse (`synthetic`, `synthetic-cluster`...). Ne télécharge que ce
     qui manque. Les données déjà présentes avant ce module sont reconnues et gardées. `verite` : labels des
     matériaux, à ne pas lire par une méthode, seulement par l'évaluation.
     """
@@ -37,6 +37,8 @@ def assurer(jeu, objet, tier="d8", verite=True):
         return base
     if jeu == paquets.BONN:
         return _assurer_bonn(base, objet, verite)
+    if jeu == paquets.OPENILLUMINATION:
+        return _assurer_openillumination(base, objet, verite)
     _assurer_hub(jeu, None, "commun", base / "calibration/lights/anisotropic.json")
     _assurer_hub(jeu, objet, tier, base / objet / "mvps" / tier / "sfm.json")
     if verite:
@@ -54,6 +56,18 @@ def _assurer_bonn(base, objet, verite):
     if not all((base / objet / nom).exists() for nom in [contenu["maillage"], *(n for p in poses for n in p["images"])]):
         print(f"{objet} : photos ou maillage absents. Ils se prennent chez leurs auteurs, au même cadrage que les labels :\n"
               f"  python -m donnees.bonn2011 {contenu['source'].rsplit('/', 1)[-1]} --vues {len(poses)} --flashs {len(poses[0]['images'])}")
+    return base
+
+
+def _assurer_openillumination(base, objet, verite):
+    """Caméras recalées et masques, puis labels, depuis notre dépôt. Les photos viennent de celui des auteurs, au même cadrage."""
+    from . import openillumination
+
+    _assurer_hub(paquets.OPENILLUMINATION, objet, "calibration", base / objet / "objet.json", obligatoire=False)
+    if verite:
+        _assurer_hub(paquets.OPENILLUMINATION, objet, "verite", base / objet / "verite/materiaux.json", obligatoire=False)
+    if not openillumination.complet(objet):
+        openillumination.preparer(objet)
     return base
 
 
