@@ -4549,6 +4549,18 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Une troisième graine, décidée à 19:00 UTC, avant de connaître la deuxième** : la carte est libre la nuit, donc `P9c` (même recette, liste d'exclusion corrigée) part après P9b. Si elle finit avant 07:00 UTC le 31, la candidate est la moyenne de g1, g2, L12 et des **trois** graines, quel que soit leur rang. Le point 1 se lit alors sur P9b seule et sur P9c seule : les deux doivent tenir.
 - **Ce que `dev3` peut dire** : dix scènes de synthèse à vérité exacte, dont quatre chaussures, faites par un agent qui n'a vu ni nos cartes ni nos fautes. C'est le seul lot où ni nos réseaux ni nos réglages n'ont rien appris. Il ne dit rien des vraies photos.
 - **P9b à 5 000 pas, 19:34 UTC : même tête que P9 au même pas.** Perte recalée de 0,170 sur de vrais tissus (0,174 pour P9) et de 0,229 sur les scènes (0,228), RealMat 0,954 (0,956). Rapport de mousse et coque -1,54, marbre et couche verte -1,26, touffes et pied -0,60. La recette se reproduit.
+- **Point 1, seconde graine, 22:44 UTC : confirmé.** Mêmes réglages, poids sans l'objet noté, niveau par la règle.
+
+  | dix-neuf objets | chaîne actuelle | P9 | **P9b** | P9 et P9b |
+  |---|---|---|---|---|
+  | ARI moyen | 0,929 | 0,934 | 0,935 | 0,935 |
+  | matières entières, puis entières et pures | 68, 54 | 71, 58 | 72, **59** | 71, 58 |
+  | couples séparés | 183 | 190 | 191 | 190 |
+  | F à 0,5 mm | 0,794 | 0,809 | **0,816** | 0,816 |
+  | `sneakers`, puis ses deux variantes | 0,655, 0,713, 0,710 | 0,775, 0,835, 0,830 | 0,775, 0,834, 0,829 | 0,776, 0,835, 0,832 |
+  | niveau choisi sans l'objet noté, avant les bords | 0,920 | 0,926 | 0,929 | 0,928 |
+
+  P9b sépare en plus le bronze de la couche verte du Minotaure (0,971, trois matières pures). Le sac perd la même chose avec les deux graines (0,705) : ce n'est pas du bruit, c'est le clair et le sombre (E193).
 
 ### E193. La même matière en clair et en sombre, avis par avis
 
