@@ -4308,6 +4308,27 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Idée** (Helium, autre famille de modèle, qui a regardé les photos en grand) : la mousse a une peau fripée, la coque est lisse comme du verre, dix fois moins de relief fin sur les deux carreaux mesurés.
 - **Vérifié sur toutes les pièces, 2026-12-30 à 04:56 UTC** (`lisse_rugueux.py`). Une pièce au relief lisible et une pièce lisse, bien vues toutes les deux, sont deux matières différentes 396 fois, et la même 197 fois : patine du Minotaure, dorure usée du Bouddha, cire. Sur `sneakers`, la part de fenêtres lisibles va de 0,16 à 0,36 dans la mousse et de 0,11 à 0,34 dans la coque : elles se recouvrent. L'indice est vrai sur les carreaux choisis, pas sur la matière entière. **Rejeté** comme avis à lui seul.
 
+### E179. Un banc pour juger une mesure fine sur de vraies photos
+
+- **Demande de xelema, 2026-12-30 à 05:05 UTC** : chercher des mesures neuves lues au pixel, comme la trame, et non une moyenne de plus. Avant tout entraînement long, montrer sur de vraies photos que la mesure sépare un couple encore confondu et ne sépare pas deux morceaux d'une même matière, aussi sur `Shoe` et un autre objet.
+- **Banc** (`labo.fenetres`) : fenêtres de 24 pixels (5 à 6 mm sur les chaussures), d'une seule matière, sous les 30 lampes, linéaires, avec la direction de chaque lampe dans le plan tangent et les pixels à l'ombre. Sept objets réels, 24 poses, `sneakers` en zone de réglage seule. Résolution égale sur `sneakers` (0,24 mm) et `Shoe` (0,21 mm).
+- **Examen** (`labo.examen`) : chaque matière est coupée en morceaux d'un seul tenant. `info` : une droite apprise sur l'objet sépare-t-elle deux matières sur des morceaux qu'elle n'a pas vus ? En face, la même droite entre les deux **moitiés** d'une même matière. `avis` : la simple distance entre deux morceaux, à l'échelle apprise sur les autres objets, range-t-elle « autre matière » plus loin que « même matière » ? Passage écrit avant les notes : `info` à 0,80 au moins et 0,10 au-dessus des moitiés, `avis` à 0,75 au moins sur le couple.
+- **Deux mesures sans apprentissage** (`labo.mesures_fines`), 12 et 9 nombres par fenêtre :
+  - `residu`, l'idée d'E178. À chaque pixel, on retire tout ce qu'un mat peut faire (trois inconnues, directions des lampes connues). On garde la force, la taille et la forme des motifs qui restent, mesurées par la corrélation d'un pixel à son voisin, que le bruit n'a pas, et la façon dont ils changent d'une lampe à l'autre.
+  - `sens`, la piste des fils et des poils. L'ombre d'un relief fin dépend-elle du côté de la lampe ? Et le reflet, pris par rapport à cet axe ?
+- **Lecture, 05:17 UTC** (24 poses, trois objets) :
+
+  | couple | `residu` : info, moitiés, avis | `sens` : info, moitiés, avis | clarté seule : avis |
+  |---|---|---|---|
+  | daim et lacet | 0,98, 0,77 et 0,59, **0,76** | 0,84, 0,69 et 0,53, **0,84** | 0,57 |
+  | bande jaune et doublure | 1,00, 0,63 et 0,75, **0,87** | 0,98, 0,57 et 0,68, **0,94** | 0,94 |
+  | tige et talon | 0,97, 0,69 et 0,76, **0,99** | 0,71, 0,51 et 0,67, 0,74 | 0,57 |
+  | mousse et coque | 0,79, 0,76 et 0,67, 0,76 | 0,55, 0,82 et 0,64, 0,54 | 0,82 |
+  | **coque et film** | 0,91, 0,67 et 0,81, **0,55** | 0,70, 0,64 et 0,57, 0,67 | 0,64 |
+
+  Sur `Shoe`, `residu` fait 0,98 d'info, 0,58 entre moitiés et **0,92 d'avis** (vingt et un couples, le plus faible à 0,75). Sur `Moulage` : 0,98, 0,67 et 0,93.
+- **Ce que cela dit** : pour daim et lacet, bande jaune et doublure, tige et talon, l'information est dans nos photos, et elle passe d'un objet à l'autre sans rien apprendre. Pour coque et film, pas avec ces deux mesures. Réserve : bande jaune et doublure n'ont pas la même clarté, il faut encore montrer que la mesure ne lit pas le noir.
+
 ## Pièges relevés
 
 - **Une matière notée tout ou rien** (`d02_theiere`, une seule matière) pèse 0,083 de `dev2` à elle seule et peut décider d'un classement. La regarder avant de conclure (E109).
