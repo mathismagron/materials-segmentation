@@ -101,6 +101,39 @@ def test_repeindre_ne_laisse_pas_lire_l_ancienne_couleur():
     assert np.allclose(y[2], 0.618 + 0.49, atol=0.02)  # le reflet garde sa force : il n'est pas multiplié par la nouvelle clarté
 
 
+def test_le_grain_ne_dit_pas_quel_objet_etait_sombre():
+    """Un objet sombre et un objet clair, au grain de la caméra, repeints du même blanc : même grain au soleil comme à l'ombre."""
+    h, bruit, blanc, n = np.random.default_rng(0), mr.BRUIT["openillum"], np.full(3, 0.6), 60_000
+    gains = {a: 0.6 / a for a in (0.15, 0.6)}
+    pire = max(g**2 for g in gains.values()), max(gains.values())
+    for part in (0.15, 0.8):  # part de lumière reçue
+        grains = []
+        for a, g in gains.items():
+            x = (a * part + h.standard_normal(n) * math.sqrt(bruit[0] + bruit[1] * a * part))[:, None] * np.ones(3)
+            y = mr.repeindre(x, np.full((n, 3), a), np.full(3, a), blanc, bruit).mean(-1)
+            grains.append((y + mr.bruit_ajoute(y, g, 1.0, pire, bruit) * h.standard_normal(n)).std())
+        assert abs(math.log(grains[0] / grains[1])) < 0.05
+
+
+def test_le_grain_d_un_objet_clair_ne_devient_pas_des_reflets():
+    h, bruit, n = np.random.default_rng(0), mr.BRUIT["openillum"], 60_000
+    x = (0.6 + h.standard_normal(n) * math.sqrt(bruit[0] + bruit[1] * 0.6))[:, None] * np.ones(3)
+    y = mr.repeindre(x, np.full((n, 3), 0.6), np.full(3, 0.6), np.full(3, 0.06), bruit).mean(-1)
+    assert (y > 1.2 * 0.06).mean() < 0.005
+
+
+def test_les_lampes_de_force_changeante_sont_ecartees(dossier):
+    h = np.random.default_rng(0)
+    assert not set(mr.INSTABLES) & set(mr.lampes_oi(mr.unite(h.standard_normal((142, 3))), np.eye(3), 60))
+    fichiers = [str(dossier / f"openillum/{o}__A1.npz") for o in ("obj_02_sculpture", "obj_10_pumpkin3")]
+    V = [mr.ouvrir(f) for f in fichiers]
+    for v in V:  # un fichier d'avant cette règle : ses lampes 0 et 1 sont là, le montage ne les prend pas
+        v.numeros = list(range(9))
+    p = next(q for q in (mr.montage(np.random.default_rng(k), [(1, fichiers[0]), (2, fichiers[1])], 9, np.random.default_rng(0)) for k in range(20)) if q is not None)
+    mr.ouvrir.cache_clear()
+    assert not any(np.allclose(l, v, atol=1e-3) for l in p["lampes"] for v in lampes()[:2])
+
+
 def test_un_morceau_tient_dans_la_zone():
     rng, bon = np.random.default_rng(0), np.zeros((200, 240), bool)
     bon[40:160, 60:200] = True
@@ -111,8 +144,9 @@ def test_un_morceau_tient_dans_la_zone():
     assert mr.placer(rng, np.ones((130, 50), bool), bon) is None
 
 
-def test_vue_du_dome():
+def test_vue_du_dome(monkeypatch):
     """Un plan mat de face sous le dôme : on retrouve son albédo, et le masque depuis le fond noirci."""
+    monkeypatch.setattr(mr, "D4_TAILLE", (800, 1000))  # la vraie taille demande 2 Go
     az = 2 * math.pi * np.arange(12) / 12
     leds = {"pos": np.stack([350 * np.cos(az), 350 * np.sin(az), np.full(12, 200.0)], 1), "I0": np.linspace(2e4, 4e4, 12), "mu": np.ones(12)}
     leds["axe"] = mr.unite(np.array([0, 0, 700.0]) - leds["pos"])
@@ -122,7 +156,7 @@ def test_vue_du_dome():
     photos = {}
     for j in range(12):
         photo = -(l[j][..., 2:] * e[j][..., None] * albedo / math.pi)
-        photo[:500], photo[1100:], photo[:, :900], photo[:, 1500:] = 0, 0, 0, 0
+        photo[:100], photo[700:], photo[:, :200], photo[:, 800:] = 0, 0, 0, 0
         photos[j] = photo
     import tempfile
     from pathlib import Path
