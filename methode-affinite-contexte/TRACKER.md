@@ -4053,6 +4053,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Plan** : lot vN1, 600 scènes, graines 20000 à 20599, puis une tête fine P5, même recette que P4 (relief, tirage par pièce, décors), départ L1b, autre graine, avec vN1. Aucune chaussure Reebok, ni la cafetière classée « blender » (audit d'E153).
 - **Critère, écrit le 2026-12-29 à 23:32 UTC avant toute production** : (1) `p~` avec P5 (P2, P3, P4, P5) a une perte hors objet plus basse d'au moins 1 % que `p~` sans elle, et `minotaur` et `moka_pot` ne perdent pas plus de 0,02 de perte. (2) Dans la chaîne candidate, critère d'E153 aux deux réglages. (3) Mécanisme, lu à part : la cote de P5 entre les deux morceaux du film de `sneakers` est plus haute que celle de P2, P3 et P4. Si (3) échoue, l'explication est fausse même si la note monte.
 - **Réserve** : l'idée vient d'une faute lue sur `sneakers`. Ce qu'elle y gagne ne prouve rien, il faut qu'elle aide aussi ailleurs.
+- **P6, seconde graine de P5, lue le 2026-12-30 à 08:00 UTC.** Perte hors objet, tête seule : 0,363 pour P5, 0,355 pour P6, **0,348 pour leur moyenne**. Les deux graines disent donc la même chose, et leur moyenne vaut mieux que chacune. Dans la somme avec t13, M1, N115 et les cinq têtes : 0,224 hors objet, 0,280 sur `sneakers`. C'est cette moyenne qui entre dans la version propre (règle d'E176).
 
 ### E117. Pistes lues ou essayées en petit, et rejetées ou mises en réserve
 
@@ -4403,10 +4404,12 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   | champignon, matières entières et couples séparés, sur 3 | 2 et 2 | 3 et 3 | 3 et 3 | 3 et 2 |
   | champignon, F à 0,5 mm | 0,653 | 0,729 | **0,755** | 0,678 |
   | hérisson, ARI | 0,009 | 0,017 | 0,018 | 0,017 |
-  | baleine, ARI | 0,176 | 0,061 | pas encore | pas encore |
+  | baleine, ARI | **0,176** | 0,061 | 0,059 | 0,057 |
+  | baleine, matières entières sur 4 et couples séparés sur 6 | 3 et 3 | 2 et 3 | 2 et 3 | 2 et 3 |
 
-- **Écart à la consigne, de mon fait.** Les quatre versions devaient se noter en une seule fois. Deux cartes de la baleine ont manqué de mémoire de carte, et j'ai lancé la note sans voir que l'enchaînement avait échoué sur elles. Les versions sont figées, donc rien n'a pu s'y adapter. Les deux notes manquantes se lisent dès que P6 libère la carte.
+- **Écart à la consigne, de mon fait.** Les quatre versions devaient se noter en une seule fois. Deux cartes de la baleine ont manqué de mémoire de carte, et j'ai lancé la note sans voir que l'enchaînement avait échoué sur elles. Les versions sont figées, donc rien n'a pu s'y adapter. Les deux notes manquantes ont été lues à 07:56 UTC, une fois P6 fini.
 - **Mes attentes, face aux notes.** Champignon : juste pour E140 et la trame. Hérisson : juste, fourrure et peluche rase restent réunies, et P5 ne les sépare pas, contre mon espoir. Baleine : t13 et E140 sous ce que j'attendais. « Pas d'écart net entre versions » : **faux**.
+- **Baleine : nos chaînes à avis visuels font pire que t13** (0,06 contre 0,18), toutes les trois de la même façon. Aucune ne trouve plus de deux groupes sur quatre matières. La chaîne actuelle n'y perd rien face à celle de la preuve, mais ce recul face à t13 est à dire dans le bilan.
 - **Le garde-fou a servi.** L'assemblage avec N146b et P5, le meilleur sur nos dix-neuf objets, réunit les touffes et le pied du champignon : 0,759 contre 0,924 pour la chaîne actuelle. Il ne passerait pas la règle. La version avec N155 devra être lue ici avant toute adoption.
 
 ## Pièges relevés
