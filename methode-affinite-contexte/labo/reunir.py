@@ -207,12 +207,12 @@ def cote_des_points(objet, cas, a):
     """Points de surface, somme pesée des avis entre eux, leur matière (0 inconnue), le nom des matières, et la cote de chaque réseau physique entre les mêmes points. Comme `labo.reel.couples.nappe_de`, mais un objet sans annotation passe aussi. `sneakers` : zone de réglage seule."""
     from labo.reel.cotes import verite_de
     from labo.reel.empiler import cote_tete
-    from labo.reel.moyenner import cote_moyenne, vecteurs
+    from labo.reel.moyenner import a_angle_egal, cote_moyenne, vecteurs
     from labo.reel.zones import cote
     from labo.surface import BORNE, nappe
 
     r, membres = json.loads(a.reglages.read_text(encoding="utf-8"))[a.essai], a.essai.split("+")
-    reseaux, moyennees = [m for m in membres if m.rstrip("~") not in a.tetes], [m for m in membres if m[-1] == "~"]
+    reseaux, moyennees = [m for m in membres if m.rstrip("~^") not in a.tetes], [m for m in membres if m[-1] in "~^"]
     V, L = nappe_des_reseaux(objet, cas, reseaux, a)
     biais, E, noms = {}, [], []
     for c, v in zip(cas, V):
@@ -225,7 +225,7 @@ def cote_des_points(objet, cas, a):
             E.append(np.maximum(e, 0)[v["ia"]])
     seules = [m for m in membres if m in a.tetes]
     P, N, _, pool, s = nappe(V, [f"S|{m}" for m in seules], valeurs=[f"Z|{m}" for m in moyennees])  # mêmes points que la nappe des réseaux : le tirage ne dépend que des appuis
-    L |= {m: s[f"S|{m}"] for m in seules} | {m: cote_moyenne(s[f"Z|{m}"], biais[m]) for m in moyennees}
+    L |= {m: s[f"S|{m}"] for m in seules} | {m: cote_moyenne(s[f"Z|{m}"], biais[m]) if m[-1] == "~" else a_angle_egal(V, P, N, f"Z|{m}", biais[m]) for m in moyennees}
     total = (sum(r["poids"][m] * L[m] for m in membres) - r["zero"]).clamp(-BORNE, BORNE).numpy()
     e = np.array([E[k][i] for k, i in pool]) if E else np.zeros(len(P), int)
     e = np.where(cote(P) == -1, e, 0) if objet == "sneakers" else e

@@ -40,25 +40,27 @@ def a_angle_egal(V, P, N, cle, biais, largeur=0.07, rasant=0.25):
     Rend [L, L], et retombe sur la comparaison des moyennes pour deux points jamais vus sous un même angle."""
     from scipy.spatial import cKDTree
 
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
     L = len(P)
-    num, den, vus = torch.zeros(L, L), torch.zeros(L, L), []
+    num, den, vus = torch.zeros(L * L, device=dev), torch.zeros(L * L, device=dev), []
     for v in V:
         a = cKDTree(v["P"])
         pas = np.median(a.query(v["P"], k=2)[0][:, 1])
         d, i = a.query(P)
         c = np.sqrt(v["F"][i])
         ok = np.flatnonzero((d < 2.5 * pas) & ((v["N"][i] * N).sum(1) > 0.7) & (c > rasant))
-        vus.append((torch.as_tensor(ok), torch.as_tensor(c[ok], dtype=torch.float32), v[cle][torch.as_tensor(i[ok])].float()))
-    somme, poids = torch.zeros(L, V[0][cle].shape[1]), torch.zeros(L)
+        vus.append((torch.as_tensor(ok, device=dev), torch.as_tensor(c[ok], dtype=torch.float32, device=dev), v[cle][torch.as_tensor(i[ok])].float().to(dev)))
+    somme, poids = torch.zeros(L, V[0][cle].shape[1], device=dev), torch.zeros(L, device=dev)
     for ia, ca, za in vus:
         somme.index_add_(0, ia, za * ca[:, None] ** 2), poids.index_add_(0, ia, ca**2)
         for ib, cb, zb in vus:
             if len(ia) and len(ib):
                 w = torch.exp(-0.5 * ((ca[:, None] - cb[None]) / largeur) ** 2) * ca[:, None] * cb[None]
-                num[ia[:, None], ib] += w * (biais - torch.cdist(za, zb) ** 2)
-                den[ia[:, None], ib] += w
+                ou = (ia[:, None] * L + ib).view(-1)
+                num.index_add_(0, ou, (w * (biais - torch.cdist(za, zb) ** 2)).view(-1)), den.index_add_(0, ou, w.view(-1))
     moyenne = biais - torch.cdist(m := somme / poids.clamp_min(1e-9)[:, None], m) ** 2
-    return torch.where(den > 1e-3, num / den.clamp_min(1e-9), moyenne).clamp(-6, 6)
+    num, den = num.view(L, L), den.view(L, L)
+    return torch.where(den > 1e-3, num / den.clamp_min(1e-9), moyenne).clamp(-6, 6).cpu()
 
 
 def preparer(tache):

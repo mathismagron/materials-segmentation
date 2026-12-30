@@ -3333,6 +3333,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
 - **Fait** : `labo.reel.openillum` lit les 20 objets photographiés lampe par lampe (22 vues, 142 lampes). Deux défauts du jeu corrigés : le point principal des caméras manque (retrouvé à 1 pixel près), et la position des lampes est donnée dans un autre repère. Les lampes n'ont pas la même intensité (19 % d'écart type, mesuré sur la boule).
 - **Exclus de l'apprentissage** : trois statuettes, un chapeau, une tasse en peluche. Restent quatorze objets, surtout mats et d'une seule matière.
+- **Deux de plus, 2026-12-30 à 02:15 UTC, pour servir de preuves** : `obj_16_friends_cup` (IoU médiane 0,98, écart aux normales 6,3 degrés) et `obj_18_fabric_hat` (0,98 et 8,9 degrés). Publiés. Aucun de nos réseaux ne les a lus. Leur forme a été contrôlée par un agent à qui il était interdit de décrire leurs matières.
 - **Reconstruits, 2026-12-29 à 00:00 UTC** : les quatorze objets, par nos normales photométriques puis RNb-NeuS2 (v2.0.3, deux heures de carte en tout). Silhouettes : IoU médiane de 0,95 à 0,99. Écart aux normales d'entrée : 5 à 14 degrés, sauf `obj_12_pine2` (31 degrés, très bruité, à ne pas utiliser). Le dessous, caché par le support, est inventé. Vu en grand sur quatre objets.
   Publiés avec leurs contrôles, `openillumination-rnbneus2/maillages/` du dépôt de données (CC BY 4.0, attribution). Contrôle : `labo.reel.openillum controler`.
 - **Lisibles par la chaîne, 2026-12-29 à 00:46 UTC** (`labo.reel.openillum libre`, jeu `openillum_libre`, 22 vues, 30 lampes sur 142) : contrôle contre un modèle mat, corrélation médiane de 0,56 à 0,92 selon l'objet, contre 0,91 pour `plate` et 0,48 pour `moka_pot` de MARTINE. Écart d'échelle entre lampes 0,07 à 0,15 (0,13 et 0,30 pour MARTINE). Les gains de lampes mesurés et la rotation de leur repère sont nécessaires.
@@ -4094,10 +4095,23 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Mais les têtes de trame n'en tirent rien**, 01:28 UTC, aire entre couples de pièces (même matière ou non) : `sneakers` 0,855 par vue, 0,813 sur la surface. `Shoe` 0,777 et 0,794, `buddha` 0,688 et 0,722, `Moulage` 0,941 et 0,906. Le bruit de chaque fenêtre n'était donc pas ce qui les limitait : la moyenne des descriptions l'enlevait déjà. **Rejeté sous cette forme.** Le relief réuni reste disponible pour un modèle qui l'apprendrait.
 - **À garder** : même une mousse et un plastique lisses ont un relief à eux, stable d'une vue à l'autre.
 
+### E158. Comparer les vues sous le même angle
+
+- **Question** (groupe, et trois agents de recherche sans se lire) : moyenner toutes les vues d'un point mélange des vues de face et de biais. Comparer chaque vue d'un point aux vues de l'autre prises sous la même inclinaison (cosinus à 0,07 près) garde-t-il mieux la matière ? `labo.reel.moyenner`, essais `q^`, sans réglage.
+- **Neuf façons de réunir les vues, 2026-12-30 à 01:31 UTC**, sur les mêmes couples de points (`vues.py`) : la perte d'un avis seul baisse de 10 à 19 % quand on garde les vues nettes ou l'angle égal, mais l'aire ne monte pas. Une correction linéaire de l'angle ne change rien. Ce n'est donc pas de l'information en plus, c'est un zéro mieux placé.
+- **Dans la somme des avis** (juge habituel) : 0,2175 à 0,2110 avec N115, 0,2021 à 0,1985 avec N146b, soit 2 à 3 % de mieux.
+- **Sur les cartes, 03:22 UTC : rejeté.** Mêmes réglages, avant la reprise des bords : ARI moyen 0,898 au lieu de 0,924, F à 0,5 mm 0,666 au lieu de 0,726. `minotaur` perd 0,08 et `d12_jarre` 0,36, deux de leurs matières se réunissent. `sneakers` gagne 0,03, toujours 8 matières entières. La perte par paires, une fois de plus, ne prédit pas la carte.
+- **Un outil reste** : `labo.reel.bilan_cartes` donne pour toute carte la note, les matières entières, les couples séparés, la précision et le rappel des paires de points, et les frontières. Il montre l'échange que l'ARI cachait : de la preuve à la chaîne à trame, la précision monte de 0,93 à 0,96 et le rappel descend de 0,965 à 0,954. Sur `sneakers`, 0,45 à 0,82 et 0,92 à 0,83.
+
 ### E159. La clarté est-elle comptée plusieurs fois ?
 
 - **Hypothèse** (recherche du 2026-12-30, ajustement des cotes par les fréquences d'apprentissage) : chaque avis pénalise un écart de clarté, la somme le compterait donc quatre fois. Un terme en plus, fonction de l'écart de clarté seul, devrait recevoir un poids positif et baisser l'erreur hors objet.
 - **Lecture, 01:37 UTC : réfutée.** Régression sur les couples de pièces des dix-neuf objets, chacun laissé de côté : 0,2337 sans le terme, 0,2506 avec. Son poids est négatif (-0,14, et -0,74 sans les objets d'une seule matière) : les avis pénalisent plutôt trop peu la clarté. Une loi de scènes où la clarté ne dirait plus rien (idée 4 du groupe) enlèverait donc une information juste. Elle n'est pas lancée. La doublure noire et la languette jaune sont une exception, pas la règle.
+
+### E160. La place dans l'image, un défaut de DINOv3 ?
+
+- **Hypothèse** (INSID3, arXiv 2603.28480, trouvé par deux agents) : les descriptions de DINOv3 retiennent la place dans l'image, ce qui couperait une matière étendue.
+- **Porte, écrite avant** : la même image posée 320 pixels plus loin doit déplacer la description d'au moins 5 % de l'écart entre deux points éloignés d'une même matière. **Lecture, 2026-12-30 à 01:51 UTC** : 6,3 % pour L1, 5,0 % pour L6, soit 0,1 de cote. Il en faudrait 0,4 pour réunir la coque. **Rejeté** : nos têtes ont appris à l'ignorer.
 
 ## Pièges relevés
 
