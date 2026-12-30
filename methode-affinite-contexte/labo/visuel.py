@@ -34,6 +34,7 @@ PERMIS = ("moka_pot", "minotaur", "buddha", "sneakers", "plate", "Shoe", "Moulag
 # Scènes réalistes du banc (E156), vérité exacte : lues pour noter une chaîne déjà figée, jamais pour apprendre ni pour régler. Elles ont guidé t09 à t13 (E001 à E060), pas les têtes visuelles, les pièces ni la trame.
 # Rien à voir avec les lots fermés (30001 à 30999, `verdict-affinite`, `verdict2-affinite`), que `garde.py` refuse toujours.
 BANC = ("s10_sneaker", "s12_montre", "s13_moulin_cafe", "s14_polaroid")
+DEV3 = ("e01_basket_basse", "e02_bottine", "e03_running", "e04_montante_toile", "e05_metre_ruban", "e06_besace", "e07_balance", "e08_appareil_photo", "e09_jeep", "e10_lampe")  # dix scènes neuves, faites sans voir nos cartes, pour choisir la chaîne finale (`dev3/`)
 FINALE = "straw_hat"
 # OpenIllumination (`labo.reel.openillum libre`, jeu `openillum_libre`) : aucune vérité, lus seulement pour voir
 OPENILLUM = tuple(f"obj_{x}" for x in ("01_egg", "03_pumpkin", "04_dolphin", "05_hedgehog", "07_pumpkin2", "09_ball", "10_pumpkin3",
@@ -57,7 +58,7 @@ MODELES = {
 def permettre(objet, preuve_finale=False):
     if objet == FINALE and not preuve_finale:
         raise SystemExit(f"{FINALE} est gardé pour la preuve finale : refusé sans --preuve_finale")
-    if objet not in (*PERMIS, *OPENILLUM, *BANC, FINALE):
+    if objet not in (*PERMIS, *OPENILLUM, *BANC, *DEV3, FINALE):
         raise SystemExit(f"objet non permis : {objet} (permis : {', '.join(PERMIS)})")
 
 

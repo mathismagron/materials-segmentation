@@ -20,7 +20,7 @@ from PIL import Image
 from scipy import ndimage
 
 from labo.reel.avis import DEV2, MESURES, S
-from labo.visuel import BANC, GRIS
+from labo.visuel import BANC, DEV3, GRIS
 
 TOLERANCES_MM = (0.5, 1.0, 2.0, 4.0)
 INCONNU = -6.0
@@ -38,8 +38,8 @@ def verite_pixels(cas):
     from donnees import annotation, notation, zones
 
     objet, tier, pose = cas.rsplit("_", 3)[0], cas.rsplit("_", 3)[1], int(cas.rsplit("_", 2)[1][1:])
-    if objet in DEV2 or objet in MESURES or objet in PELUCHES or objet in PREUVES:
-        B = Path.home() / "donnees" / ("dev2-affinite" if objet in DEV2 else "bonn2012" if objet in MESURES else "openillumination")
+    if objet in (*DEV2, *DEV3, *MESURES, *PELUCHES, *PREUVES):
+        B = Path.home() / "donnees" / ("dev2-affinite" if objet in DEV2 else "dev3-affinite" if objet in DEV3 else "bonn2012" if objet in MESURES else "openillumination")
         return np.asarray(Image.open(B / objet / "verite" / "d8" / f"pose_{pose:02d}" / "materiau.png")).astype(np.int64)
     if objet in BANC:  # E156 : les quatre scènes neuves pour la chaîne à trame
         return np.asarray(Image.open(Path(os.environ["MATERIALS_SEG_DATA"]) / "synthetic" / objet / "verite" / tier / f"pose_{pose:02d}" / "materiau.png")).astype(np.int64)

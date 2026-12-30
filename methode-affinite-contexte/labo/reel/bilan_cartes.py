@@ -23,7 +23,7 @@ import torch
 from labo.reel import zones
 from labo.reel.avis import DEV2
 from labo.reel.frontieres import PELUCHES, PREUVES, mesurer_un, verite_pixels
-from labo.visuel import BANC
+from labo.visuel import BANC, DEV3
 
 TOUS = [*"moka_pot minotaur buddha Shoe Moulage".split(), *DEV2, "sneakers", "plate"]
 
@@ -113,7 +113,7 @@ def principal(argv=None):
     a = p.parse_args(argv)
     assert "straw_hat" not in a.objets, "straw_hat ne se relit pas"
     assert a.preuve or not set(PREUVES) & set(a.objets), "les deux preuves ne se lisent qu'une fois, avec --preuve, chaîne figée"
-    for groupe, nom in ((PREUVES, "les deux preuves"), (PELUCHES, "les peluches d'OpenIllumination (E184)"), (BANC, "les quatre scènes du banc (E156)")):
+    for groupe, nom in ((PREUVES, "les deux preuves"), (PELUCHES, "les peluches d'OpenIllumination (E184)"), (BANC, "les quatre scènes du banc (E156)"), (DEV3, "les dix scènes neuves de dev3")):
         assert not set(groupe) & set(a.objets) or set(a.objets) <= set(groupe), f"{nom} se notent à part"
     cartes = dict(x.split("=", 1) for x in a.cartes)
     T = {o: {} for o in a.objets}
