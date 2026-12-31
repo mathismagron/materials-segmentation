@@ -4561,6 +4561,8 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   | niveau choisi sans l'objet noté, avant les bords | 0,920 | 0,926 | 0,929 | 0,928 |
 
   P9b sépare en plus le bronze de la couche verte du Minotaure (0,971, trois matières pures). Le sac perd la même chose avec les deux graines (0,705) : ce n'est pas du bruit, c'est le clair et le sombre (E193).
+- **Précision du 2026-12-31 à 03:50 UTC, avant toute lecture de `dev3`.** La candidate porte aussi les trois réparations adoptées cette nuit, qui ne changent aucun avis : épreuve du décor sans borne (E198), veto de la couleur du miroir entre métaux (E201), bords placés par les seules têtes au pixel (E207). La règle ne change pas : `dev3` se lit une fois, avec t13, la chaîne de la preuve et la chaîne à trame d'avant. Si une autre tête (P10, P11) entre dans la candidate, ce sera avant cette lecture, et sur les critères de sa propre fiche.
+- **Un effet heureux des réparations** : la note dépend bien moins du niveau. De -0,3 à -1,0, la moyenne des objets de réglage reste entre 0,954 et 0,959 sur les points. Le niveau choisi sans l'objet noté donne 0,942, contre 0,928 avant.
 
 ### E193. La même matière en clair et en sombre, avis par avis
 
