@@ -4810,6 +4810,21 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   3. vrais objets : au-dessus du témoin de couleur de 0,02
 - **Ensuite, si elle tient** : deux graines, les mêmes seuils par chacune, borne basse de l'intervalle au-dessus de zéro, plus de couples réparés qu'abîmés. Puis les cartes, au critère d'E205. Aucun réglage ne se retouche après lecture.
 - **Risque connu** : E149 et E172, deux juges appris en simulation, gagnaient sur les scènes et perdaient sur les vrais objets.
+- **Porte lue, 2026-12-31 à 03:36 UTC : manquée, essai arrêté** (21 minutes de carte, 1 800 lectures, une graine et le témoin).
+
+  | aire | tête P9 seule | comparateur | témoin de couleur |
+  |---|---|---|---|
+  | scènes de contrôle, couples hésitants | 0,947 | 0,950 | 0,662 |
+  | scènes de contrôle, à couleur égale | 0,970 | 0,972 | 0,693 |
+
+  | vrais objets, couples douteux, seize objets | somme | P9 seule | somme et P9 | somme et comparateur | somme et témoin |
+  |---|---|---|---|---|---|
+  | aire moyenne | 0,779 | 0,844 | **0,848** | 0,806 | 0,783 |
+
+  - Première condition manquée (+0,003 au lieu de +0,05), deuxième aussi (-0,042, intervalle de -0,073 à -0,010). Seul le témoin est battu.
+  - **Ce que cela apprend.** Voir les deux morceaux côte à côte n'ajoute rien à ce que P9 a déjà gardé, sur nos données d'apprentissage : la simple distance entre deux descriptions y est presque aussi bonne. Cinq agents pensaient que la réduction à 32 nombres perdait l'information. Elle ne la perd pas. Le manque est dans ce que les données apprennent à regarder, pas dans la forme de la comparaison.
+  - Sur la radio, le comparateur fait 0,738 et P9 0,892. Lui donner les tranches de reflet n'a pas suffi.
+  - Là où la somme hésite, P9 est le meilleur avis que nous ayons (0,844). Ce qui empêche de lui donner plus de poids est connu : la manette (0,564) et la clarté. C'est ce que vise P10.
 
 ### E207. Les bords sans les têtes à carrés
 
