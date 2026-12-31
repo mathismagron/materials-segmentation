@@ -4898,6 +4898,10 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   1. À 1 000 pas, sur la radio lue avec ces lampes : brillant et satiné sous +0,5 (P9 est à +1,9), et la cote moyenne à l'intérieur des matières pas plus basse de 0,3. Au-dessus de +1, arrêt.
   2. Scènes de contrôle jamais apprises : perte plus basse de 10 % que P9 sur `cw6`, et pas plus haute de 3 % sur `crcS` et `cs`.
   3. Cartes, en remplaçant une graine de P9 : deux matières pures de plus au moins, sans que l'ARI ni le F à 0,5 mm baissent de plus de 0,003, quatre scènes pas plus basses de 0,005.
+- **Audit des formes, 05:45 UTC.** Une scène composée range plusieurs modèles dans un même champ, séparés par « + ». Un audit qui lit le champ entier les manque. Refait modèle par modèle, sur les scènes neuves et sur tous les lots déjà utilisés.
+  - Chaussures de la marque de `sneakers` et cafetière italienne : aucune encore lisible dans les lots de P9, P9b, P9c et P10. La cafetière est bien dans deux scènes de `sA1` (40572, 40708), vues par des têtes L seulement, comme déjà dit.
+  - **À signaler** : quelques modèles de la même catégorie que nos peluches ou que la tasse gardée comme preuve (tasses à thé, champignons, dauphins), une quinzaine de scènes sur plus de 7 000 dans les lots de P9. Ce ne sont pas ces objets, et leurs matières y sont tirées au hasard. Ils sont écartés des scènes neuves (`reserve11.json`, 26 scènes).
+- **P9 lue sans rien réapprendre sur les photos au miroir, 05:44 UTC** : brillant et satiné de la radio +2,3 (+2,2 sur les photos d'avant). Confirme l'agent : montrer ne suffit pas, il faut apprendre.
 
 ### E210. La note attendue, pour ne plus juger sur un coup de dés
 
