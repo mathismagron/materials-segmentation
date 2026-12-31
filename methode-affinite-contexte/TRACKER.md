@@ -5137,6 +5137,15 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **But** : regarder la candidate sur des objets réels qui n'ont servi à rien depuis qu'elle existe. `rock`, une seule matière mate. `lego`, presque un seul plastique en de nombreuses couleurs, avec quelques briques transparentes. MARTINE, 24 poses en d8, sans annotation. t13 avait vu `rock` pour son calage, et les missions de décembre avaient noté `lego` avec d'autres réseaux.
 - **Ce que je m'attends à voir, écrit le 2026-12-31 à 11:09 UTC avant la lecture** : `rock` d'un seul tenant (95 % au moins dans un groupe). `lego` : les briques opaques de toutes les couleurs dans un même groupe, les transparentes à part. Aucun réglage n'en sortira.
 
+- **Lecture, 2026-12-31 à 11:49 UTC : l'attente est tenue sur les deux.**
+  - `rock` : un seul groupe, 100 % des cellules.
+  - `lego` : une vingtaine de couleurs opaques dans **un seul groupe** (81 % de la surface vue), et toutes les briques transparentes dans un autre (11 %), bords nets. Trois morceaux restent à part à tort : la barre noire (3,8 %), quelques briques bleu sombre et le socle (2,9 %), la brique blanche aux yeux noirs (1,1 %). Le noir et le blanc extrêmes sont ce que la chaîne rattache le plus mal, comme pour le cuir du sac (E193).
+  - **Correction** : j'avais écrit que `lego` n'a pas d'annotation. Il a une préannotation automatique, jamais relue (plastique opaque, plastique transparent). Contre elle : ARI de 0,661, deux matières entières et pures sur deux, 0,1 % de la surface opaque rangée avec le transparent et aucun point transparent ailleurs. Note indicative seulement.
+
+![lego](figures/nuit5_lego.jpg)
+
+*`lego` : photo, puis groupes trouvés par la chaîne. Photos MARTINE, CC BY 4.0.*
+
 ### E222. La carte sur laquelle quarante cartes sont d'accord
 
 - **Point de départ** : une carte se joue sur une ou deux réunions, souvent au centième près. Changer les poids de 10 % fait bouger une note de 0,004 en moyenne et de bien plus sur `sneakers`, le Minotaure ou la jarre (E210). La carte rendue aujourd'hui est un tirage parmi d'autres.
