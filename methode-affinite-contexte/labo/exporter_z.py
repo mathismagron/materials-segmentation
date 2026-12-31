@@ -29,11 +29,13 @@ if __name__ == "__main__":
     p.add_argument("--essais", type=int, default=6)
     p.add_argument("--sauf", default="straw_hat")
     p.add_argument("--faces", type=Path, help="avis visuels que lit ce réseau (`labo.yeux`)")
+    p.add_argument("--sans", type=lambda x: x.split(","), default=[], help="face, jet : lit sans cette porte (E232)")
+    p.add_argument("--vues", type=int, default=0, help="les premières vues seulement")
     a = p.parse_args()
     a.sortie.mkdir(parents=True, exist_ok=True)
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     reseau = depuis(a.poids, dev).eval()
-    for f in sorted(a.rasters.glob("*__0.pt")):
+    for f in sorted(a.rasters.glob("*__0.pt"))[: a.vues or None]:
         if f.stem.startswith(a.sauf) or (a.sortie / f"{f.stem}.npz").exists():
             continue
         if a.faces:
@@ -44,6 +46,10 @@ if __name__ == "__main__":
             d = torch.load(f, weights_only=False)
         d["e"] = torch.full((len(d["P"]),), -1)
         cs = cadres_de([d], dev)
+        if "jet" in a.sans:
+            cs[0].jet = None
+        if "face" in a.sans:
+            cs[0].face = torch.zeros_like(cs[0].face)
         if not getattr(reseau, "plus", None):
             cs[0].plus = None
         z, biais = vecteurs(reseau, cs, a.essais)
