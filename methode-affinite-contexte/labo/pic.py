@@ -1,12 +1,12 @@
 """E201 : la couleur du miroir. Là où une lampe se voit franchement dans la surface, sa couleur est multipliée par celle de la matière : blanc pour un plastique, un vernis ou l'acier, orangé pour le cuivre.
 
-    python -m labo.pic lire <pièces de labo.pieces3d> <sortie> --lot jeu:tier:poses:objet [--fils 3]     # entre les pièces d'une carte, sans vérité : un veto pour `labo.reunir --pic <sortie>`
+    python -m labo.pic lire <pièces de labo.pieces3d> <sortie> --rasters <labo.refs> --lot jeu:tier:poses:objet [--fils 3]     # entre les pièces d'une carte, sans vérité : un veto pour `labo.reunir --pic <sortie>`
 
 Une moyenne par cellule des excès de lumière ne lit pas cette couleur : le diffus et le reflet des objets voisins s'y mêlent (la teinte d'un même métal y varie de 0,15, autant que deux métaux). Ici, un couple (pixel, lampe) ne compte que si
-sa lumière dépasse vingt fois la médiane du pixel sous toutes ses lampes, et s'il n'est pas saturé : un pixel saturé a la couleur du capteur.
+sa lumière dépasse vingt fois la médiane du pixel sous toutes ses lampes, si la lampe est à peu près au miroir d'après le maillage, et s'il n'est pas saturé : un pixel saturé a la couleur du capteur.
 
 Une lumière qui rebondit deux fois dans le même métal prend deux fois sa couleur : en logarithme, elle glisse le long d'une demi-droite partie du blanc, d'une à deux fois la valeur simple. Deux groupes de pièces sont donc deux matières si
-leurs teintes sont éloignées ET si l'une n'est pas le rebond de l'autre. Seules parlent les pièces au reflet métallique : sur une peinture, la couleur diffuse finit par entrer dans le pic. Le veto se recalcule à chaque réunion, entre groupes : une seule pièce peut refléter un voisin coloré, un groupe entier non.
+leurs teintes sont éloignées ET si l'une n'est pas le rebond de l'autre. Seules parlent les pièces très brillantes : métaux, mais aussi émaux et vernis. Sur une peinture mate, la couleur diffuse finit par entrer dans le pic. Le veto se recalcule à chaque réunion, entre groupes : une seule pièce peut refléter un voisin coloré, un groupe entier non.
 """
 
 import argparse
@@ -16,17 +16,25 @@ from pathlib import Path
 import numpy as np
 
 FOIS, MINI, SATURE = 20.0, 0.01, 0.9  # un pic : tant de fois la médiane du pixel, cette clarté au moins, sous cette valeur brute
+MIROIR = 25.0                         # degrés au plus entre la normale du maillage et le demi-vecteur. Large : un métal martelé s'écarte de son maillage. Quand les lampes entourent l'objet, un point mat éclairé par une seule dépasse aussi vingt fois sa médiane
 CARREAU, PIXELS = 12, 6               # les pics se réunissent par carreaux de pixels, qui en ont au moins tant
 CARREAUX, POSES, PIECES = 5, 2, 2     # une pièce est lue à partir de tant de carreaux sous tant de poses, un groupe parle à partir de tant de pièces lues
 METAL = 1.8                           # force du reflet à partir de laquelle une pièce est dite métallique, la même que dans `labo.sombre`
 ECART, HORS_DROITE, REBOND, SURS = 0.25, 0.10, 2.2, 3.0  # écart de teinte qui sépare, écart à la droite des rebonds, plus fort rapport d'un rebond à l'autre, dispersions à dépasser
 
 
-def pics(I, sature):
-    """`I` [lampes, h, w, 3] linéaire, `sature` [lampes, h, w]. Rend l'excès de lumière au pic, réuni sur les lampes [h, w, 3], et où il y en a un [h, w]."""
+def pics(I, ecartes):
+    """`I` [lampes, h, w, 3] linéaire, `ecartes` [lampes, h, w] : pixels saturés ou loin du miroir. Rend l'excès de lumière au pic, réuni sur les lampes [h, w, 3], et où il y en a un [h, w]."""
     med = np.median(I, 0)
-    fort = (I.mean(3) > np.maximum(FOIS * med.mean(2), MINI)) & ~sature
+    fort = (I.mean(3) > np.maximum(FOIS * med.mean(2), MINI)) & ~ecartes
     return ((I - med) * fort[..., None]).sum(0), fort.any(0)
+
+
+def loin_du_miroir(P, N, C, L):
+    """[lampes, points] : la lampe est à plus de `MIROIR` degrés de se refléter vers la caméra, d'après le maillage. `P`, `N` [n, 3], `C` [3], `L` [lampes, 3]. Un point sans normale est loin de tout."""
+    dire = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
+    H = dire(dire(C - P)[None] + dire(L[:, None] - P[None]))
+    return (H * N[None]).sum(-1) < np.cos(np.radians(MIROIR))
 
 
 def carreaux(E, vu, piece, pose):
@@ -73,6 +81,8 @@ def deux_matieres(a, b):
 
 
 def lire(a):
+    import torch
+
     from affinite_contexte.calibration import echelle_rvb
     from affinite_contexte.garde import GARDE_VERITE
     from affinite_contexte.lecture import charger_scene
@@ -90,13 +100,17 @@ def lire(a):
         def une(p):
             with np.load(d / f"{objet}_{tier}_p{p:02d}_v8.npz") as z:
                 (h, w, q), (y0, x0) = (int(v) for v in z["forme"]), (int(v) for v in z["origine"])
-                g = np.full(h * w, -1, np.int64)
-                g[z["cellules"].astype(np.int64)] = z["e"].astype(np.int64)
-            g = g.reshape(h, w).repeat(q, 0).repeat(q, 1)
+                g, c = np.full(h * w, -1, np.int64), z["cellules"].astype(np.int64)
+                g[c] = z["e"].astype(np.int64)
+            r = torch.load(a.rasters / f"{objet}_{tier}_p{p:02d}_v8__0.pt", weights_only=False)
+            assert np.array_equal(np.sort(c), np.asarray(r["place"]["cellules"])), f"{objet} pose {p} : pièces et mesures n'ont pas le même cadre"
             I, brut = scene.pile(p, (y0, y0 + h * q, x0, x0 + w * q))
+            loin = np.ones((len(I), h * w), bool)
+            loin[:, np.sort(c)] = loin_du_miroir(r["P"].double().numpy(), r["N"].double().numpy(), scene.C[p], np.asarray(scene.leds_monde(p)[0], float))
+            plein = lambda x: x.reshape(*x.shape[:-1], h, w).repeat(q, -2).repeat(q, -1)[..., : I.shape[1], : I.shape[2]]
             bonnes = ~np.asarray(scene.exclues[p]) if getattr(scene, "exclues", None) is not None else np.ones(len(I), bool)
-            g = g[: I.shape[1], : I.shape[2]]
-            return carreaux(*pics(I[bonnes] / ech, brut[bonnes] > SATURE), g, p)
+            sature = brut > SATURE if getattr(scene, "plafond", None) is None else (I >= SATURE * scene.plafond[:, None, None]).any(-1)
+            return carreaux(*pics(I[bonnes] / ech, (sature | plein(loin))[bonnes]), plein(g), p)
 
         with ThreadPoolExecutor(a.fils) as ex:
             L = [x for r in ex.map(une, [int(p) for p in poses.split(",")]) for x in r]
@@ -113,6 +127,7 @@ def principal(argv=None):
     p.add_argument("pieces", type=Path)
     p.add_argument("sortie", type=Path)
     p.add_argument("--lot", required=True)
+    p.add_argument("--rasters", type=Path, required=True, help="mesures de `labo.refs` des mêmes vues : la place et la normale de chaque cellule")
     p.add_argument("--fils", type=int, default=3)
     p.add_argument("--preuve_finale", action="store_true")
     lire(p.parse_args(argv))

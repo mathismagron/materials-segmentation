@@ -36,6 +36,7 @@ class SceneLibre(Scene):
     images: list = None           # chemins [V][L]
     masques: list = None
     facteur: np.ndarray = None    # image de capteur = fichier * facteur
+    plafond: np.ndarray = None    # [L, 3] image de capteur d'un pixel saturé, quand le fichier vient d'une photo 8 bits. Rien pour des images à grande dynamique
 
     def taille(self, k):
         return int(self.tailles[k, 0]), int(self.tailles[k, 1])
@@ -83,6 +84,11 @@ def charger_libre(dossier):
         with Image.open(dossier / p["masque"]) as im:
             tailles.append(im.size[::-1])
     centre = sommets.mean(axis=0, dtype=np.float64)
+    facteur, plafond = (gain / np.pi * blanc * np.asarray(echelle_rvb())).astype(np.float32), None
+    if "gains" in contenu:  # photos 8 bits d'OpenIllumination : la valeur d'un pixel à 255, une fois le blanc et le gain de sa lampe retirés
+        from labo.reel.openillum import BLANC
+
+        plafond = (facteur / (BLANC * np.array(contenu["gains"])[:, None])).astype(np.float32)
     nul = float("nan")  # f, cx, cy communs n'existent pas : tout passe par les méthodes
     return SceneLibre(
         nom=dossier.name, R=np.array([p["R"] for p in poses], float), C=np.array([p["C"] for p in poses], float),
@@ -91,4 +97,4 @@ def charger_libre(dossier):
         rayons=Rayons(sommets, faces), poses=list(range(len(poses))), centre=centre, dossier=dossier,
         haut=np.zeros(3), K=np.array([p["K"] for p in poses], float), tailles=np.array(tailles),
         lampes=np.array([p["lumieres"] for p in poses], float), images=[[dossier / x for x in p["images"]] for p in poses],
-        masques=[dossier / p["masque"] for p in poses], facteur=(gain / np.pi * blanc * np.asarray(echelle_rvb())).astype(np.float32))
+        masques=[dossier / p["masque"] for p in poses], facteur=facteur, plafond=plafond)

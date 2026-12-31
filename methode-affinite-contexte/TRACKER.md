@@ -4757,7 +4757,12 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   - Coupes à tort dans une même matière : 0,3 % entre groupes de trois pièces, aucune à cinq, mais 1,6 % entre groupes de deux, et 28 % pour l'émail peint, dont le pic prend la couleur diffuse.
   - « Métalliques » est inexact : 12 des 31 matières qui dépassent 1,8 sont des émaux, des vernis ou des plastiques brillants. Il faut lire « très brillantes ».
   - Avec les réflectances publiées de dix métaux, il sépare 23 couples sur 45. Un métal coloré et un métal blanc, or et cuivre, cuivre et laiton : toujours. Or et laiton, ou deux métaux blancs : presque jamais. Son silence ne veut pas dire « même métal ».
-  - Le cuivre de la lanterne n'a que deux pièces lues, le minimum exigé. Exiger trois pièces, ou monter le seuil de brillance à 2,4, annule le gain. Les réglages restent donc ceux des agents, et cette fragilité est à dire.
+  - Le cuivre de la lanterne n'a que deux pièces lues, le minimum exigé. En exiger trois annule le gain. Cette fragilité est à dire.
+- **Un second agent, chargé de relire la chaîne, a trouvé deux défauts de la lecture elle-même** (04:35 UTC).
+  1. Quand les lampes entourent l'objet (OpenIllumination), la médiane d'un pixel est presque noire, et un point mat éclairé par une seule lampe passe pour un pic. L'angle médian des « pics » y est de 9 à 42 degrés du miroir, contre 7 à 10 sur nos métaux. C'est contraire à P8.
+  2. Dans des photos 8 bits, un pixel saturé n'était pas reconnu : 1 à 29 % des pics d'OpenIllumination.
+  - **Corrigé à 04:40 UTC, avant toute lecture de `dev3` et des preuves** : un pic ne compte que si la lampe est à moins de 25 degrés du miroir d'après le maillage, et la saturation des photos 8 bits est rendue à `labo.pic`. Les dix-neuf cartes ne changent pas (0,9449 aux niveaux -0,5, -0,6 et -0,7).
+  - La règle y gagne en solidité. Avec un seuil de brillance de 2,4 au lieu de 1,8, l'ancienne lecture faisait tomber la lanterne à 0,532. La nouvelle la garde à 0,946.
 
 ### E202. Trois teintures dans chaque photo : l'apprentissage
 

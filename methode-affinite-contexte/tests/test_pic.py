@@ -1,6 +1,6 @@
 import numpy as np
 
-from labo.pic import carreaux, deux_matieres, pics, resume, teintes_des_pieces
+from labo.pic import carreaux, deux_matieres, loin_du_miroir, pics, resume, teintes_des_pieces
 from labo import pbr_lampes as pbr
 from labo.reunir import par_la_cote
 
@@ -56,3 +56,10 @@ def test_le_veto_de_rugosite_ne_coupe_qu_un_ecart_franc():
     T = np.where(e[:, None] == e, 4.0, 1.5)
     r = np.log(np.where(e[:, None] == 0, 0.1, 0.3))
     assert len(np.unique(par_la_cote(T, n, -0.6, vetos=[(r, pbr.resume, pbr.deux_matieres)]))) == 2
+
+
+def test_une_lampe_loin_du_miroir_ne_compte_pas():
+    P, N = np.zeros((2, 3)), np.array([[0, 0, 1.0], [0, 0, 0]])
+    L = np.array([[10.0, 0, 500], [500, 0, 100], [-60, 0, 500]])
+    loin = loin_du_miroir(P, N, np.array([0, 0, 600.0]), L)
+    assert loin[:, 0].tolist() == [False, True, False] and loin[:, 1].all()

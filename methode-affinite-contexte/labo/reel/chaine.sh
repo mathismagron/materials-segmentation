@@ -61,7 +61,7 @@ if [ -n "${SOMBRE:-}" ]; then  # les mêmes têtes sur les mêmes photos, rédui
   etape teinture "$X/teinture/$o.npz" 1 $P -W ignore -m labo.sombre substituer "$C/${NOM}_$o/mesures/$ESSAI" "$C/${NOM}N_$o/mesures/$ESSAI" $X/teinture --vives $T/vives --objets $o --fils 1
   PLUS+=(--plus $X/teinture:1); e+=_plus1
 fi
-if [ -n "${PIC:-}" ]; then etape pic "$X/pic/$o.npz" 1 $P -W ignore -m labo.pic lire $X/sortie $X/pic --lot "$l" --fils $F; PLUS+=(--pic $X/pic); e+=_pic; fi
+if [ -n "${PIC:-}" ]; then etape pic "$X/pic/$o.npz" 1 $P -W ignore -m labo.pic lire $X/sortie $X/pic --rasters $T/refs --lot "$l" --fils $F; PLUS+=(--pic $X/pic); e+=_pic; fi
 if [ -n "${LISSE:-}" ]; then
   etape rugosite "$T/rugosite/${o}_*__0.npz" $V $P -W ignore -m labo.pbr_lampes lire $T/refs $T/rugosite --lot "$l"
   etape lisse "$X/lisse/$o.npz" 1 $P -W ignore -m labo.pbr_lampes groupes $X/sortie $T/rugosite $X/lisse --objets $o; PLUS+=(--lisse $X/lisse); e+=_lisse
