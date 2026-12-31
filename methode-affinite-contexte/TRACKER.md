@@ -5026,7 +5026,8 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   | noyer et laiton (deux matières) | -0,6 puis +0,5 | -0,5 puis +0,1 | -0,3 puis +0,5 | -0,5 puis +0,3 | +0,3 puis +1,0 |
 
   La faute la plus chère est donc en partie une **cause 4** : l'information manquait dans les poses lues. Elle est dans les seize autres. E212 ne l'avait pas vu, car je n'y avais mesuré que les têtes.
-- **Suite, écrite à 08:01 UTC avant de lire les autres objets.** Les poids des avis ont été appris quand les réseaux lisaient huit poses. Ils ne valent plus. Tous les objets relus avec toutes leurs poses (onze de `dev2` à 24, `sneakers`, `moka_pot` et `plate` à 84, les autres inchangés), puis poids appris sans l'objet noté et niveau par la règle d'E176, une seule fois. Le jugement reste celui de la seconde condition, sur la note attendue (E210) et les cartes. Les anciens poids sont donnés à côté.
+- **Vérifié à 08:07 UTC** : pose par pose, la lecture est la même qu'avant (écart moyen de 0,004 sur les cotes). Chaque pose choisissait déjà ses huit photos parmi les 24. Le changement vient donc seulement des seize points de vue de plus, et non d'autres photos.
+- **Suite, écrite à 08:01 UTC avant de lire les autres objets.** Les poids des avis ont été appris quand les réseaux lisaient huit poses. Ils ne valent plus. Tous les objets relus avec toutes leurs poses (onze de `dev2` à 24, `sneakers` et `moka_pot` à 48, les autres inchangés), puis poids appris sans l'objet noté et niveau par la règle d'E176, une seule fois. Le jugement reste celui de la seconde condition, sur la note attendue (E210) et les cartes. Les anciens poids sont donnés à côté.
 
 ### E215. Un second avis pour les couples où la somme hésite
 
