@@ -7,7 +7,7 @@
 - `pièce` : la pièce qui porte ce pixel est faite surtout d'une autre matière. Aucune décision ne peut plus le sauver
 - `avis` : la pièce est juste, et la cote moyenne va dans le mauvais sens : deux matières au-dessus du seuil, ou une même matière en dessous
 - `décision` : la pièce est juste, la cote aussi, mais la réunion s'est trompée quand même
-Les deux couples dont la vérité est douteuse (coque et film, doublure et semelle de `sneakers`) sont comptés à part, `douteux`.
+Les couples dont la vérité est douteuse (coque et film, doublure et semelle de `sneakers`, les trois finitions de la jarre) sont comptés à part, `douteux`.
 """
 
 import argparse
@@ -23,7 +23,8 @@ from scipy.optimize import linear_sum_assignment
 from labo.reel import zones
 
 BORD_MM = 1.0
-DOUTEUX = ({"plastique_de_la_coque", "film_plastique"}, {"maille_de_doublure", "tissu_de_semelle"})
+DOUTEUX = {"sneakers": ({"plastique_de_la_coque", "film_plastique"}, {"maille_de_doublure", "tissu_de_semelle"}),
+           "d12_jarre": ({"terre_brute", "terre_mate"}, {"terre_mate", "terre_polie"}, {"terre_brute", "terre_polie"})}  # trois finitions d'une même terre : la règle du 2026-12-26 n'y voit qu'une matière (E130)
 CAUSES = ("bord", "pièce", "avis", "décision", "douteux")
 
 
@@ -132,7 +133,7 @@ def un(tache):
         seuil = -a.niveau
         mauvais = (np.isfinite(avec) and avec > seuil) or (np.isfinite(chez) and chez < seuil)
         noms_ = {noms.get(mv, str(mv)), noms.get(md, "")}
-        douteux = objet == "sneakers" and any(noms_ == d for d in DOUTEUX)
+        douteux = noms_ in DOUTEUX.get(objet, ())
         X = C.copy()
         k = b + pi + re
         juste = int(np.flatnonzero(de == mv)[0]) if (de == mv).any() else 0

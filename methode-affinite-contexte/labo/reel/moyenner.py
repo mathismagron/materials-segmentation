@@ -177,6 +177,7 @@ def principal():
     p.add_argument("--fils", type=int, default=4)
     p.add_argument("--angle", action="store_true", help="lit aussi `<tête>^`, plus long")
     p.add_argument("--familles", action="store_true", help="un seul poids pour les réseaux et un seul pour les têtes, partagés à parts égales (E173)")
+    p.add_argument("--domaine", action="store_true", help="photos et rendus gardent chacun leurs poids, appris sur les seuls objets du même domaine (E203) : les réseaux y séparent deux matières deux fois mieux dans un rendu")
     a = p.parse_args()
     tetes = dict(x.split("=", 1) for x in a.tetes)
     objets = [*ANNOTES, *MESURES, *DEV2, "sneakers"]
@@ -197,10 +198,16 @@ def principal():
         poids_de = (lambda l: par_famille(l, col, sum(x in a.reseaux for x in essai.split("+")))) if a.familles else (lambda l: apprendre(l, col))
         assert not a.familles or [x in a.reseaux for x in essai.split("+")] == sorted((x in a.reseaux for x in essai.split("+")), reverse=True), "les réseaux d'abord"
         r, c = poids_de([B[o] for o in appris])
-        sans = {o: poids_de([B[x] for x in appris if x != o]) if o in appris else (r, c) for o in objets}  # l'aire et les cartes lisent les mêmes poids que la perte
+        pareils = lambda o: [x for x in appris if x != o and (not a.domaine or (x in DEV2) == (o in DEV2))]
+        sans = {o: poids_de([B[x] for x in pareils(o)]) if o in appris or a.domaine else (r, c) for o in objets}  # l'aire et les cartes lisent les mêmes poids que la perte
         par = {o: perte(B[o], col, *sans[o]) for o in objets}
         airs = {o: aire(-(x := (B[o][0][:, col].double() @ sans[o][0]).numpy())[(y := B[o][1].numpy() > 0)], -x[~y]) for o in deux}
-        R[essai] = {"poids": dict(zip(essai.split("+"), r.tolist())), "zero": c, "sans": {o: {"poids": dict(zip(essai.split("+"), sans[o][0].tolist())), "zero": sans[o][1]} for o in appris}, "perte_hors": float(np.mean([par[o] for o in appris])), "par_objet": par, "aire": airs}
+        R[essai] = {"poids": dict(zip(essai.split("+"), r.tolist())), "zero": c, "sans": {o: {"poids": dict(zip(essai.split("+"), sans[o][0].tolist())), "zero": sans[o][1]} for o in (objets if a.domaine else appris)}, "perte_hors": float(np.mean([par[o] for o in appris])), "par_objet": par, "aire": airs}
+        if a.domaine:
+            for nom, l in (("photos", [x for x in appris if x not in DEV2]), ("rendus", [x for x in appris if x in DEV2])):
+                u, v = poids_de([B[x] for x in l])
+                R[essai][nom] = {"poids": dict(zip(essai.split("+"), u.tolist())), "zero": v, "perte_hors": float(np.mean([par[o] for o in objets if (o in DEV2) == (nom == "rendus")]))}
+                print(f"  {nom} : perte sans l'objet {R[essai][nom]['perte_hors']:.4f}, " + " ".join(f"{n} {x:.2f}" for n, x in R[essai][nom]["poids"].items()) + f" zéro {v:+.2f}")
         print(f"{essai:24s} hors objet {R[essai]['perte_hors']:.4f}  aire {np.mean([airs[o] for o in appris if o in airs]):.4f} | minotaur {par['minotaur']:.3f} {airs['minotaur']:.3f} | sneakers {par['sneakers']:.3f} {airs['sneakers']:.3f} | "
               + " ".join(f"{n} {x:.2f}" for n, x in R[essai]["poids"].items()) + f" zéro {c:+.2f}", flush=True)
     a.sortie.write_text(json.dumps(R, indent=1, ensure_ascii=False), encoding="utf-8")

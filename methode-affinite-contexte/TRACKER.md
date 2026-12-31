@@ -4646,10 +4646,11 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   | `Shoe` | similicuir coupé | 4,2 | 0,091 | avis | -0,7 au lieu de positif |
   | sac | cuir rangé avec le métal doré | 2,4 | 0,100 | bord et avis | +1,0 au lieu de négatif |
   | tambour | peau coupée | 2,2 | 0,029 | avis | +0,2, sous le seuil |
-  | jarre | terre brute rangée avec la terre mate | 2,2 | 0,040 | avis | +1,3 au lieu de négatif |
+  | jarre | terre brute rangée avec la terre mate | 2,2 | 0,040 | vérité à revoir | voir plus bas |
   | `sneakers` | maille ajourée rangée avec les lacets | 1,7 | 0,023 | moitié bord, moitié avis | +1,7 au lieu de négatif |
   | bouilloire | plastique mat coupé | 1,6 | 0,009 | avis | -0,9 au lieu de positif |
 
+- **La jarre n'est pas une faute sûre.** Sa vérité sépare trois finitions d'une même terre, ce que la règle du 2026-12-26 interdit (E130 l'avait déjà écartée de tout réglage). Réunir terre brute et terre mate est juste au sens du projet. Elle passe dans les couples douteux.
 - **La cause des avis faux, prouvée par une sonde** (`labo.reel.sonde_fautes`). Une droite apprise sur l'objet lui-même, jugée sur des pièces mises de côté, avec en face la même droite entre deux moitiés d'une même matière. Si elle sépare, l'information est lue, et c'est l'interprétation qui se trompe.
 
   | faute | reflet lu par les réseaux | relief lu par les réseaux | tête P9 | moitiés d'une même matière, au pire | verdict |
@@ -4734,6 +4735,13 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   1. Sur les tissus et scènes de contrôle, lus dans une couche au hasard par pièce : aire plus haute de 0,02 au moins que P9, et pas plus basse de 0,005 en photo ordinaire.
   2. Cotes entre pièces en photo ordinaire : cuir rouge et noir du sac au-dessus de 0 (P9 en dessous), maille jaune et noire de `sneakers` au-dessus de +1, cuivre et nickel, mousse et coque pas plus hautes que chez P9 de plus de 0,3.
   3. Cartes, P10 à la place de P9 dans la liste à deux graines : ARI plus haut de 0,005 au moins ou deux matières pures de plus, sans que l'autre baisse, et les quatre scènes pas plus basses de 0,005.
+
+### E203. Des poids pour les photos, d'autres pour les rendus
+
+- **Constat d'un agent neuf** (architecture) : onze des seize objets qui règlent la somme sont des rendus, et les avis n'y suivent pas la même loi. Entre deux matières, t13 et M1 donnent -4,1 et -4,1 sur les rendus, -1,9 et -2,0 sur les photos. Sur ses tables, des poids appris sur les seules photos font passer la perte des six photos à plusieurs matières de 0,251 à 0,191, y compris sur `minotaur` et `sneakers`, qui ne règlent jamais rien.
+- **`labo.reel.moyenner --domaine`** : chaque objet lit des poids appris sur les autres objets de son domaine. Photos : `moka_pot`, `buddha`, `Shoe`, `Moulage`, `plate`, moins l'objet noté. Rendus : `d01` à `d11`, moins l'objet noté.
+- **Niveau** : 0 pour les photos, fixé d'avance d'après son essai et jamais ajusté. Pour les rendus, le niveau choisi par la règle sur les rendus.
+- **Critère, écrit le 2026-12-31 à 02:14 UTC avant les cartes** : sur les sept photos, ARI moyen plus haut de 0,005 au moins ou une matière pure de plus, sans que l'autre baisse. Sur les douze rendus, la même chose ou pas de changement de plus de 0,005. Trois peluches (des photos) : pas plus basses, champignon à 0,87 au moins. L'agent a vu les cartes de ces objets avant les bords : le vrai juge est donc la peluche, `dev3` pour les rendus, et les deux preuves.
 
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
