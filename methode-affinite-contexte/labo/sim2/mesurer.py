@@ -360,7 +360,11 @@ def mesurer(sc, reference=0, vues=None, spp=(48, 32), prise=None, brut=False, gr
 
     lot = Lot(H=h, W=w, q=q, pas=float(t[touche].median()) / focale, px=py * w * q + px, cellule=cellule, grille=grille, rep=rep, P=P, Ng=N, Y=mes / echelle, ok=ok,
               Ya=Ya.float(), oka=oka, C=C, Lp=Lpd, La=Lad, mu=mu, I0=I0, axes=Rd[0], cases=cases, recu=recu, ferme=ferme, touchees=touchees.view(len(prem), RAYONS_REBOND))
-    lot.e_px = torch.where(touche, sc.etiquettes[face.clamp_min(0)], -1)  # la matière de chaque pixel, plus fine que celle de sa cellule
+    vraie = face
+    if pr.v is not None:  # la vérité vient du vrai maillage : sur le maillage donné, abîmé, une doublure peut traverser l'empeigne
+        d = torch.cat([(pix - torch.tensor([cx, cy], device=DEV)) / focale, torch.ones(n_px, 1, device=DEV)], 1) @ R[0].T
+        vraie, _ = sc.maillage_objet.premier(C[0].expand_as(d), d / d.norm(dim=1, keepdim=True))
+    lot.e_px = torch.where(touche & (vraie >= 0), sc.etiquettes[vraie.clamp_min(0)], -1)  # la matière de chaque pixel, plus fine que celle de sa cellule
     etiq = lot.e_px[rep]
     place = {"forme": np.array([h, w, q]), "origine": np.array([y0, x0]), "cellules": grille.cpu().numpy()}
     return lot, etiq, face[rep], place
