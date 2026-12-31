@@ -206,17 +206,17 @@ python -m labo.reunir essayer <pièces> $S/lectures/m_W.json $S/cartes/w --essai
 
 ## Après la cinquième phase : ce qu'il faut lancer, et dans quel ordre
 
-Écrit le 31 décembre 2026, fiches E188 à E223 de [`TRACKER.md`](TRACKER.md). **Rien n'a tourné sur Vulcan** : les durées viennent d'une L40S d'OVHcloud. Cette section remplace le plan de la section précédente, dont le départ (P2) avait vu des chaussures de la marque de `sneakers`.
+Écrit le 31 décembre 2026, fiches E188 à E226 de [`TRACKER.md`](TRACKER.md). **Rien n'a tourné sur Vulcan** : les durées viennent d'une L40S d'OVHcloud. Cette section remplace le plan de la section précédente, dont le départ (P2) avait vu des chaussures de la marque de `sneakers`.
 
 **La première priorité a changé : une méthode qui tient sur un autre appareil, d'autres lampes et une autre finesse.** Tout ce qui a été gagné depuis le 28 décembre l'a été sur les photos de MARTINE et sur des rendus qui les imitent. Sur le seul objet lisible d'un autre appareil (`obj_18`), la chaîne fait comme le hasard, et t13, plus ancien et plus simple, fait 0,61. Les étapes 1 à 4, qui réparent des fautes de quelques dixièmes de pour cent, viennent après l'étape 0.
 
 **Ce que la phase a établi, et qui décide de l'ordre.**
 
-1. Les fautes qui restent viennent des avis (1,29 % de la surface) et des contours (0,81 %), presque jamais de la décision (0,05 %) ni des pièces (0,12 %). Voir la liste dans [`BILAN_NUIT5.md`](BILAN_NUIT5.md).
+1. Sur les cartes rejouées de bout en bout (E226), les fautes viennent des avis (1,46 % de la surface), de la décision (1,60 %, l'émail de la lanterne et la maille de `sneakers`), des contours (0,68 %), presque jamais des pièces (0,11 %). Voir la liste dans [`BILAN_NUIT5.md`](BILAN_NUIT5.md).
 2. **Fabriquer des exemples de la faute ne marche pas.** N190, P10 (clair et sombre) et P11 (reflets) l'ont montré : le réseau savait déjà résoudre nos exemples, et la faute est restée. Le seul lot où P9 échoue vraiment (deux pièces lisses de même couleur, loi v7) s'apprend, mais pas ce que les photos ne montrent pas.
-3. **Ce qui a marché** : de vrais coloris de tissus, une greffe légère sur DINOv3 et un long apprentissage (P9). Puis des mesures physiques lues au bon endroit (couleur du reflet au pic).
+3. **Ce qui a marché** : de vrais coloris de tissus, une greffe légère sur DINOv3 et un long apprentissage (P9). La couleur du reflet lue au pic est une bonne mesure, mais le veto qu'on en a tiré coupe un émail (E226) : à refaire.
 4. **Lire toutes les poses rend les avis meilleurs, pas les cartes.** Les réseaux séparent enfin les deux plastiques de la radio à 24 poses (de -0,9 à -2,7), mais les têtes, qui n'ont vu aucun reflet, annulent leur avis avec assurance (E214, E216). Les faire taire par une règle ne tient pas : trois matières pures de plus avec une version, une de moins avec une garde supplémentaire (E218, E220). Une petite branche posée après coup pour dire « je n'ai rien vu » reste trop timide (E219).
-5. Une perte plus basse, ou une meilleure aire entre pièces, ne dit pas que les cartes seront meilleures (E202, E215). Seules les cartes et la note attendue (E210) jugent.
+5. Une perte plus basse, ou une meilleure aire entre pièces, ne dit pas que les cartes seront meilleures (E202, E215). Seules les cartes jugent, **rejouées de bout en bout, témoin compris**. La note attendue (E210) garde les mêmes morceaux et n'a pas vu la lanterne tomber (E226). Les seuils de note attendue des étapes 1 à 3 sont à recalculer sur des cartes rejouées.
 
 ### 0. Tenir sur un autre appareil
 
@@ -341,7 +341,7 @@ Des modèles interdits sont passés deux fois entre nos filtres, parce que chaqu
 
 ### Ce qui vaut plus que tout calcul
 
-De vrais objets neufs et annotés. Une carte se joue sur une ou deux réunions par objet. Avec dix-neuf objets, l'intervalle à 95 % d'un gain d'ARI va de 0,009 à 0,039 pour un gain de 0,023, et trois objets en portent les deux tiers. Nos objets de développement sont usés : ils ont servi à une trentaine de grilles.
+De vrais objets neufs et annotés. Une carte se joue sur une ou deux réunions par objet. Un gain de 0,023, avec un intervalle à 95 % de 0,009 à 0,039 sur dix-neuf objets, s'est effacé quand la chaîne a été rejouée en entier (E226). Nos objets de développement sont usés : ils ont servi à une trentaine de grilles.
 
 ### Commandes
 

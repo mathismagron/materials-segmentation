@@ -5452,6 +5452,41 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   3. `sneakers` en d2 se compare à `sneakers` en d4 rejouée, pas à la carte de développement
 - **Ce que j'attends, écrit avant lecture** : une moyenne plus basse de 0,01 à 0,04 que les 0,951 annoncés, portée surtout par la lanterne. `sneakers` entre 0,70 et 0,78. **La chaîne est dite reproduite** si la moyenne tient à 0,01 près et qu'aucun objet ne bouge de plus de 0,05. Sinon, ce sont les notes rejouées qui font foi, partout dans le bilan.
 
+- **Lecture, 17:01 UTC : la chaîne n'est pas reproduite.** ARI, puis matières pures. En gras, ce qui bouge de plus de 0,02 (`resultats/e226_rejeu.json`) :
+
+  | | développement | **rejouée, toutes les poses** | rejouée, huit poses en tout | huit poses, d4 |
+  |---|---|---|---|---|
+  | `moka_pot` | 0,987, 2 | **0,863, 2** |  |  |
+  | `minotaur` | 0,956, 2 | **0,977, 3** |  |  |
+  | `buddha` | 0,983, 2 | 0,985, 2 |  |  |
+  | `d01_masque` | 1,000, 1 | 1,000, 1 | 1,000, 1 | 1,000, 1 |
+  | `d02_theiere` | 1,000, 1 | **0,974, 1** | 0,987, 1 | 0,987, 1 |
+  | `d03_perceuse` | 0,984, 4 | 0,992, 4 | 0,987, 4 | 0,890, 4 |
+  | `d04_sac` | 0,877, 2 | 0,877, 2 | 0,876, 2 | 0,870, 2 |
+  | `d05_bouilloire` | 0,978, 4 | 0,977, 4 | 0,858, 3 | 0,845, 3 |
+  | `d06_lanterne` | 0,978, 7 | **0,542, 5** | 0,541, 5 | 0,756, 6 |
+  | `d07_montre` | 0,994, 4 | 0,994, 4 | 0,936, 3 | 0,987, 4 |
+  | `d08_tambour` | 0,948, 3 | 0,947, 3 | 0,947, 3 | 0,970, 3 |
+  | `d09_radio` | 0,917, 2 | **0,892, 2** | 0,917, 2 | 0,905, 2 |
+  | `d10_manette` | 0,990, 2 | 0,996, 2 | 0,996, 2 | 0,983, 2 |
+  | `d11_bougeoir` | 0,996, 2 | 0,996, 2 | 0,995, 2 |  |
+  | `d12_jarre` | 0,917, 3 | 0,916, 3 | 0,755, 1 | 0,844, 2 |
+  | `sneakers` | 0,778, 8 | 0,766, 8 |  |  |
+  | `plate` | 1,000, 1 | 1,000, 1 |  |  |
+  | **moyenne de 17, total des pures sur 66** | 0,958, 50 | **0,923, 49** | | |
+
+  Critère : moyenne à 0,01 près et aucun objet à plus de 0,05. La moyenne perd 0,035, et `moka_pot` et `d06_lanterne` bougent de plus de 0,05. **Les notes rejouées font foi**, au bilan, au README et sur la page. Mon attente (une baisse de 0,01 à 0,04, portée par la lanterne, `sneakers` entre 0,70 et 0,78) était juste, sauf pour `moka_pot`.
+- **Pas rejoués** : `Shoe` et `Moulage`, faute de temps. Leurs notes restent celles de développement.
+- **D'où vient l'écart.** Pas des mesures : relues sur quatre objets, elles sont les mêmes à un arrondi près. Le découpage en pièces, lui, ne s'accorde qu'entre 0,75 et 0,97 d'ARI avec l'ancien, selon la vue et l'objet. Trois causes, avec la même relecture :
+  1. la lanterne, le veto des métaux (0,54 avec, 0,87 sans)
+  2. `moka_pot` et la théière, un morceau au bord du niveau -0,6 (à -0,3, rien ne se détache)
+  3. la radio, un morceau de laiton parti avec le noyer, 1 % de la surface
+- **Budget des fautes sûres, cartes rejouées** : 3,86 % de la surface, dont 1,46 d'avis, 1,60 de décision, 0,68 de contours, 0,11 de pièces. Les cartes de développement faisaient 1,93 sur les mêmes objets.
+- **`sneakers`, moitié de contrôle, carte rejouée** : 0,806, contre 0,817 (inscrit au registre, zone déjà vue).
+- **`sneakers` en d2 se compare donc à 0,766**, et non à 0,778 : 0,779, soit +0,013. Matières pures égales, 8. C'est l'écart entre deux relectures, pas un gain.
+- **Leçons.** Les secousses des poids (E210) gardaient les mêmes pièces : elles ne voyaient pas ce risque. Avant d'annoncer un gain, rejouer la chaîne entière, témoin compris. Un veto trouvé sur un objet se juge sur plusieurs découpages de cet objet.
+- **La chaîne figée ne change pas.** Le conseil de la garder repose sur `dev3`, lue de bout en bout (0,942, 0,937 pour la chaîne à trame, écart non établi).
+
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
 - **Vérités de xelema, publiées le 2026-12-30** (`labels-v8`) : `obj_13_mushroom`, `obj_05_hedgehog`, `obj_04_dolphin` d'OpenIllumination. Annotées à la main, validées. **Développement seulement, jamais à l'entraînement.** Consigne : ce sont des peluches en photos JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Ne pas y adapter la chaîne. Elles servent de garde-fou : une version neuve ne doit pas y faire nettement pire que l'actuelle ni que t13. Leurs notes se donnent à part, jamais dans la moyenne des autres objets.
