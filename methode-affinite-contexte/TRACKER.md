@@ -4611,6 +4611,49 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   1. Avant toute carte : au moins la moitié de la surface lue, en moyenne. Entre pièces d'une même matière, au plus 5 % des couples sous -1. Radio, satiné et brillant, à -1 au plus en moyenne. Cuir rouge et noir du sac à 0 au moins. Perte de la somme entre pièces, objet laissé de côté, plus basse de 3 % au moins.
   2. Cartes, poids 1, une seule valeur, ajoutée à la liste à deux graines (E192) : ARI plus haut de 0,005 au moins ou deux matières pures de plus, sans que l'autre ni le F-score à 0,5 mm baissent de plus de 0,003, et pas plus bas hors de `sneakers`. Puis quatre scènes et champignon pas plus bas.
 
+### E197. Toutes les fautes, leur prix et leur cause
+
+- **Demande de xelema, 2026-12-31 à 01:29 UTC** : viser zéro faute là où la vérité est sûre, avec la liste complète des fautes, de la plus chère à la moins chère, et une cause prouvée pour chacune.
+- **`labo.reel.budget_fautes`** : chaque pixel mal rangé reçoit une seule cause. Bord (la matière donnée est à moins de 1 mm), pièce (le découpage mêle deux matières), avis (la cote va dans le mauvais sens), décision (la cote est bonne, la réunion se trompe), douteux (les deux couples de `sneakers` que personne ne peut trancher).
+- **Chaîne lue** : la candidate à deux graines (P9 et P9b, niveau -0,6), dix-neuf objets, `sneakers` en zone de réglage.
+
+  | part de la surface mal rangée, moyenne des dix-neuf | bord | pièce | avis | décision | douteux | total |
+  |---|---|---|---|---|---|---|
+  | en % | 0,93 | **0,12** | **1,93** | 0,45 | 0,52 | 3,96 |
+
+- **Le découpage n'est pas le plafond.** Les pièces ne coûtent que 0,12 % de la surface. Je répétais depuis deux jours que les pièces plafonnent vers 0,91 : c'est vrai du nombre de matières de `sneakers` retrouvées par les plus petites pièces, pas de la surface. Une affectation parfaite des pièces d'aujourd'hui vaut 0,98 (mesure d'Astra). Il ne faut donc pas changer le découpage d'abord, il faut des avis justes.
+- **Les dix fautes les plus chères**, aire en % de l'objet, gain d'ARI si on la répare :
+
+  | objet | faute | aire | ARI | cause | cote |
+  |---|---|---|---|---|---|
+  | lanterne | cuivre martelé rangé avec le nickel | 12,3 | 0,105 | avis | +1,5 au lieu de négatif |
+  | radio | plastique brillant rangé avec le satiné | 9,4 | 0,045 | avis | +2,3 au lieu de négatif |
+  | `sneakers` | film et coque | 7,0 | | douteux | |
+  | sac | cuir coupé entre le rouge et le noir | 5,2 | 0,168 | avis, puis épreuve du décor arrêtée | -1,7 au lieu de positif |
+  | `Shoe` | similicuir coupé | 4,2 | 0,091 | décision | +0,8 et +1,6 |
+  | sac | cuir rangé avec le métal doré | 2,4 | | avis | |
+  | tambour | peau coupée | 2,2 | | avis | |
+  | jarre | terre brute rangée avec la terre mate | 2,2 | | avis | |
+  | `sneakers` | maille ajourée rangée avec les lacets | 1,7 | | moitié bord, moitié décision | |
+  | bouilloire | plastique mat coupé | 1,6 | | avis | -0,9 au lieu de positif |
+
+- **La cause des avis faux, prouvée par une sonde** (`labo.reel.sonde_fautes`). Une droite apprise sur l'objet lui-même, jugée sur des pièces mises de côté, avec en face la même droite entre deux moitiés d'une même matière. Si elle sépare, l'information est lue, et c'est l'interprétation qui se trompe.
+
+  | faute | reflet lu par les réseaux | relief lu par les réseaux | tête P9 | moitiés d'une même matière, au pire | verdict |
+  |---|---|---|---|---|---|
+  | cuivre et nickel | 0,45 | **1,00** | **1,00** | 0,58, 0,66, 0,86 | lue, mal interprétée |
+  | brillant et satiné | **1,00** | 0,53 | **1,00** | 0,66, 0,71, 0,69 | lue, mal interprétée (trois pièces brillantes seulement) |
+  | terre brute et mate | **0,95** | **0,98** | **1,00** | 0,84, 0,65, 0,83 | lue, mal interprétée |
+  | bronze et couche verte | 0,93 | 0,77 | 1,00 | 0,75, 0,99, 1,00 | dans le reflet, de peu. Les têtes y séparent aussi deux moitiés d'une même matière |
+
+- **Ce que cela veut dire.** Pour les fautes les plus chères, les photos et nos mesures contiennent la réponse. Ce qui manque est un avis qui sache quelle différence compte. Une droite apprise sur l'objet triche (elle connaît la réponse) : elle prouve que l'information existe, pas qu'un avis général saura la lire.
+
+### E198. L'épreuve du décor ne lit plus la somme des avis
+
+- **Origine** : un agent neuf (graphes et agglomération) a rejoué les décisions de vingt-six objets. L'épreuve du décor (E148) compare le reflet de deux groupes brillants de couleurs différentes, parce que les têtes se laissent tromper par la couleur. Mais elle n'est tentée que si la somme des avis, têtes comprises, dépasse -2. Entre l'anse et le corps du sac, la somme vaut -2,16 : l'épreuve ne regarde jamais le reflet, qui est pourtant le même (écart 0,03 pour 0,25 permis). Vérifié dans le code (`candidats`, `COTE_MIN`).
+- **Correction** : la borne est retirée (`COTE_DECOR=-9`). Les autres gardes restent : les deux groupes brillent, reflets de même teinte, contact d'au moins 0,4 ou un réseau physique qui dit oui, écart de reflet de 0,25 au plus.
+- **Critère, écrit le 2026-12-31 à 01:36 UTC avant les cartes officielles** (l'agent a lu des notes avant la reprise des bords, sur les points) : sac à 0,85 au moins, aucun autre des dix-neuf objets ni des quatre scènes en baisse de plus de 0,002, `plate` et théière entières, champignon à 0,87 au moins. Le gain ne tient qu'à un objet : il compte comme la réparation d'une garde mal posée, pas comme une preuve de généralité.
+
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
 - **Vérités de xelema, publiées le 2026-12-30** (`labels-v8`) : `obj_13_mushroom`, `obj_05_hedgehog`, `obj_04_dolphin` d'OpenIllumination. Annotées à la main, validées. **Développement seulement, jamais à l'entraînement.** Consigne : ce sont des peluches en photos JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Ne pas y adapter la chaîne. Elles servent de garde-fou : une version neuve ne doit pas y faire nettement pire que l'actuelle ni que t13. Leurs notes se donnent à part, jamais dans la moyenne des autres objets.

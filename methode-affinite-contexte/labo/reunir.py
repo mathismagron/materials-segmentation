@@ -28,6 +28,7 @@ Une nouvelle tête P1, pièces refaites avec elle :
 import argparse
 import hashlib
 import json
+import os
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from functools import partial
@@ -44,7 +45,7 @@ from labo.reflets import COUVERTURE, INCLINAISON, PROFIL, TEINTE
 
 B = len(TRANCHES)
 NIVEAU, SEUIL = -0.3, 0.25                 # choisis par dix-huit tours sur dix-neuf (E151)
-BRILLANT, FRANCHE, COTE_MIN, MEME_TEINTE = 1.2, 0.4, -2.0, 0.25  # force du reflet, écart de teinte, cote la plus basse, écart entre teintes de reflet
+BRILLANT, FRANCHE, COTE_MIN, MEME_TEINTE = 1.2, 0.4, float(os.environ.get("COTE_DECOR", -2)), 0.25  # force du reflet, écart de teinte, cote la plus basse, écart entre teintes de reflet. `COTE_DECOR=-9` : sans borne de cote (E198). Les chaînes d'avant gardent -2
 TOUCHE, OUI = 0.4, 0.0  # part du tour du plus petit groupe qu'un décor partage avec son support, et cote d'un réseau physique qui en dispense. Entre 0,21 et 0,60 de contact, et entre -0,4 et +0,7 de cote, les réunions sont les mêmes sur nos dix-neuf objets
 NIVEAUX, CONTACTS, SEUILS = np.round(np.arange(-1.2, 0.01, 0.1), 2), (0, 0.25, 0.5, 0.75, 1, 1.5), (0, 0.15, 0.2, 0.25, 0.3, 0.35)  # la grille d'`essayer`, contact et seuil 0 : la chaîne seule
 POIDS_TRAME, PRESQUE = (0, 0.25, 0.5, 1), 0.005  # à si peu près, le poids de la trame le plus fort : les autres objets n'opposent presque jamais deux tissus
