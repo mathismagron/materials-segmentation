@@ -125,7 +125,7 @@ def un(tache):
     R, ari = [], zones.ari_table(C[1:][:, C.sum(0) > 0][C[1:].sum(1) > 0])
     for (mv, md, gr), (b, pi, re) in F.items():
         coupee = md == 0 or md != mv and principal[mv] != gr
-        fautives = [q for q in P.get((mv, md, gr), {}) if pure[q]]
+        fautives = [q for q in P.get((mv, md, gr), {}) if pure[q] and groupe.get(q) == gr]  # rangées là tout entières : une grosse pièce juste dont trois pixels débordent n'explique rien
         autres = [q for q, x in groupe.items() if x == gr and md and majeure[q] == md and pure[q]]
         siennes = [q for q, x in groupe.items() if x == principal[mv] and majeure[q] == mv and pure[q]] if principal[mv] != gr else []
         avec, chez = cote(fautives, autres), cote(fautives, siennes)
@@ -142,7 +142,8 @@ def un(tache):
         if douteux:
             parts["douteux"] = k / total
         else:
-            parts |= {"bord": b / total, "pièce": pi / total, ("avis" if mauvais or not np.isfinite(avec) and not np.isfinite(chez) else "décision"): re / total}
+            parts |= {"bord": b / total, "pièce": pi / total}
+            parts["avis" if mauvais or not np.isfinite(avec) and not np.isfinite(chez) else "décision"] = re / total
         R.append({"objet": objet, "matiere": noms.get(mv, str(mv)), "donnee": noms.get(md, "rien, groupe en trop") if md else "rien, groupe en trop", "sorte": "coupée" if coupee and md == 0 else "réunie", "aire": k / total, "gain_ari": zones.ari_table(X[1:][:, X.sum(0) > 0][X[1:].sum(1) > 0]) - ari,
                   "cote_avec": avec, "cote_chez_soi": chez, **parts})
     pur = sum(D[q].max() for q in range(np_)) / max(D.sum(), 1)

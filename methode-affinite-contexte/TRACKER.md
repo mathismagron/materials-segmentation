@@ -4627,9 +4627,12 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **`labo.reel.budget_fautes`** : chaque pixel mal rangé reçoit une seule cause. Bord (la matière donnée est à moins de 1 mm), pièce (le découpage mêle deux matières), avis (la cote va dans le mauvais sens), décision (la cote est bonne, la réunion se trompe), douteux (les deux couples de `sneakers` que personne ne peut trancher).
 - **Chaîne lue** : la candidate à deux graines (P9 et P9b, niveau -0,6), dix-neuf objets, `sneakers` en zone de réglage.
 
-  | part de la surface mal rangée, moyenne des dix-neuf | bord | pièce | avis | décision | douteux | total |
+  | part de la surface mal rangée, moyenne des dix-neuf, en % | bord | pièce | avis | décision | douteux | total |
   |---|---|---|---|---|---|---|
-  | en % | 0,93 | **0,12** | **1,93** | 0,45 | 0,52 | 3,96 |
+  | candidate à deux graines, 01:30 UTC | 0,93 | **0,12** | **2,32** | 0,06 | 0,52 | 3,96 |
+  | la même, épreuve du décor réparée (E198) et veto des métaux (E201), 02:12 UTC | 0,91 | 0,12 | **1,42** | 0,06 | 0,52 | **3,03** |
+
+- **Erreur de ma part, corrigée à 02:13 UTC** : la première version de ce budget comptait comme « fautives » de grosses pièces bien rangées dont trois pixels débordaient. Leur cote cachait celle des vraies pièces en faute. J'avais lu 1,93 pour les avis et 0,45 pour la décision. En ne gardant que les pièces rangées tout entières au mauvais endroit, **la décision ne coûte presque rien : hors des contours, presque tout vient d'avis faux.** Le similicuir coupé de `Shoe`, que je disais être une faute de décision, est aussi un avis faux (cote de -0,7 avec le reste du similicuir).
 
 - **Le découpage n'est pas le plafond.** Les pièces ne coûtent que 0,12 % de la surface. Je répétais depuis deux jours que les pièces plafonnent vers 0,91 : c'est vrai du nombre de matières de `sneakers` retrouvées par les plus petites pièces, pas de la surface. Une affectation parfaite des pièces d'aujourd'hui vaut 0,98 (mesure d'Astra). Il ne faut donc pas changer le découpage d'abord, il faut des avis justes.
 - **Les dix fautes les plus chères**, aire en % de l'objet, gain d'ARI si on la répare :
@@ -4640,12 +4643,12 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   | radio | plastique brillant rangé avec le satiné | 9,4 | 0,045 | avis | +2,3 au lieu de négatif |
   | `sneakers` | film et coque | 7,0 | | douteux | |
   | sac | cuir coupé entre le rouge et le noir | 5,2 | 0,168 | avis, puis épreuve du décor arrêtée | -1,7 au lieu de positif |
-  | `Shoe` | similicuir coupé | 4,2 | 0,091 | décision | +0,8 et +1,6 |
-  | sac | cuir rangé avec le métal doré | 2,4 | | avis | |
-  | tambour | peau coupée | 2,2 | | avis | |
-  | jarre | terre brute rangée avec la terre mate | 2,2 | | avis | |
-  | `sneakers` | maille ajourée rangée avec les lacets | 1,7 | | moitié bord, moitié décision | |
-  | bouilloire | plastique mat coupé | 1,6 | | avis | -0,9 au lieu de positif |
+  | `Shoe` | similicuir coupé | 4,2 | 0,091 | avis | -0,7 au lieu de positif |
+  | sac | cuir rangé avec le métal doré | 2,4 | 0,100 | bord et avis | +1,0 au lieu de négatif |
+  | tambour | peau coupée | 2,2 | 0,029 | avis | +0,2, sous le seuil |
+  | jarre | terre brute rangée avec la terre mate | 2,2 | 0,040 | avis | +1,3 au lieu de négatif |
+  | `sneakers` | maille ajourée rangée avec les lacets | 1,7 | 0,023 | moitié bord, moitié avis | +1,7 au lieu de négatif |
+  | bouilloire | plastique mat coupé | 1,6 | 0,009 | avis | -0,9 au lieu de positif |
 
 - **La cause des avis faux, prouvée par une sonde** (`labo.reel.sonde_fautes`). Une droite apprise sur l'objet lui-même, jugée sur des pièces mises de côté, avec en face la même droite entre deux moitiés d'une même matière. Si elle sépare, l'information est lue, et c'est l'interprétation qui se trompe.
 
@@ -4663,7 +4666,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   | cuir du sac, rouge et noir | 0,77 (moitiés 0,78) | 0,54 (0,66) | 1,00 (0,81) | reflet et relief disent « même matière », seule la couleur sépare. Lue, mal interprétée |
   | peau du tambour | 1,00 (0,78) | 1,00 (0,62) | 0,99 (0,82) | toutes nos mesures changent d'un morceau à l'autre. 78 % de ses pixels sont brûlés dans les photos des têtes |
   | plastique mat de la bouilloire | 0,87 (0,97) | 0,93 (0,78) | 0,76 (0,65) | le reflet dit « même matière », le relief hésite |
-  | similicuir de `Shoe` | 0,83 (0,76) | 0,95 (0,63) | 0,88 (0,68) | le relief change (plis). La cote reste pourtant positive : faute de décision |
+  | similicuir de `Shoe` | 0,83 (0,76) | 0,95 (0,63) | 0,88 (0,68) | le relief change (plis), et il l'emporte |
 
 - **Les bords, 0,93 % de la surface.** À découper encore : la taille de nos cellules (1 à 3 pixels, 0,5 à 1 mm) impose à elle seule 0,37 %, même avec la vraie matière de chaque cellule. C'est la moitié des fautes de bord de `sneakers` (1,5 sur 3,1), de la radio (1,9 sur 3,2), de la bouilloire et tout le tambour. **40 % des fautes de bord viennent donc de la grille, pas d'un avis.** E148 avait essayé de décider au pixel sans succès, avec la toute première tête fine et des groupes bien moins justes. À refaire avec P9.
 - **Ce que cela veut dire.** Pour les fautes les plus chères, les photos et nos mesures contiennent la réponse. Ce qui manque est un avis qui sache quelle différence compte. Une droite apprise sur l'objet triche (elle connaît la réponse) : elle prouve que l'information existe, pas qu'un avis général saura la lire.
@@ -4718,6 +4721,8 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Correction, écrite à 02:01 UTC, donc après avoir vu le minotaure.** La règle du projet parle de deux métaux : seules parlent les pièces au reflet métallique, au seuil de 1,8 déjà écrit pour le canal sombre (E200) avant cette lecture. Comme la correction vient d'un objet lu, elle ne vaut que si les trois scènes jamais mesurées (`s12_montre`, `s13_moulin_cafe`, `s14_polaroid`) la confirment : pas plus basses de 0,003 en moyenne.
 
 - **Seconde lecture, 2026-12-31 à 02:03 UTC** : lanterne à 0,975, minotaure à 0,957 comme avant, aucun objet en baisse. ARI moyen de 0,944 à **0,950**, matières pures de 58 à **60**, F à 0,5 mm de 0,817 à **0,822**. Restent les trois scènes jamais mesurées. Leurs photos, effacées faute de place, se retéléchargent.
+
+- **Confirmation, 2026-12-31 à 02:10 UTC** : sur les quatre scènes réalistes, dont trois que personne n'avait mesurées, la carte ne change pas d'un pixel (ARI 0,880, 12 matières pures avant et après). Aucune fausse coupure sur leurs métaux. **Critère tenu, le veto entre dans la candidate.**
 
 ### E202. Trois teintures dans chaque photo : l'apprentissage
 
