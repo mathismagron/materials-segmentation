@@ -5119,6 +5119,17 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   2. Erreur entre pièces, objet laissé de côté, plus basse de 2 % au moins avec la colonne, et son poids au-dessus de zéro.
   3. Note attendue contre la candidate, au critère d'E217. La lecture à toutes les poses est donnée à côté, elle ne décide pas.
 
+- **Lecture, 2026-12-31 à 11:06 UTC : rejetée à sa première condition.** 1 500 pas en 14 minutes (un premier départ avait donné des nombres non finis au pas 400, corrigé). En simulation, elle apprend ce qu'on lui demande : doute de 0,50 sur les scènes à éclat seul et 0,08 ailleurs, perte de 0,615 à **0,504** sur les premières, et presque inchangée ailleurs (0,300 à 0,302).
+  - Sur nos objets : doute de **0,18** sur le plastique brillant de la radio, 0,07 sur le satiné, 0 sur le tissu et le noyer. Il en fallait 0,5 de plus. Il est haut sur la jarre (0,57), la théière (0,40), le Minotaure (0,2 à 0,3) et l'assiette (0,28), presque nul sur `sneakers`.
+  - Erreur entre pièces : +1,4 % au lieu de -2 %, poids presque nul. Cartes : 0,940 et 59,4, contre 0,942 et 59,4.
+  - **Ce que cela apprend.** Le sens est le bon : il monte sur ce qui est lisse et sans trame. Mais la façade de la radio est pleine de détails voisins (rainures, boutons, toile), et la branche n'y reconnaît pas une surface muette. Une tête à sûreté devra être apprise en entier, avec de tels objets, et non posée après coup.
+
+### E220. Les têtes muettes, hors métaux
+
+- **Suite d'E218, une seule version.** Sur l'aluminium de `moka_pot`, les réseaux voient deux finitions, et la règle du 2026-12-26 dit qu'elles ne font qu'une matière. E205 avait déjà écrit la garde qui manque : une différence d'éclat ne compte que hors des pièces très brillantes (force du reflet sous 1,8 des deux côtés).
+- **Règle** : celle d'E218, seulement entre deux pièces sous 1,8. Lue avec toutes les poses et à huit poses, niveau par la règle.
+- **Critère, écrit le 2026-12-31 à 11:06 UTC avant tout calcul** : celui d'E218. Une version qui lit toutes les poses ne peut pas entrer en lice pour `dev3`, qui n'en a que huit. Elle dirait seulement ce qu'il faut faire sur MARTINE et sur Vulcan.
+
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
 - **Vérités de xelema, publiées le 2026-12-30** (`labels-v8`) : `obj_13_mushroom`, `obj_05_hedgehog`, `obj_04_dolphin` d'OpenIllumination. Annotées à la main, validées. **Développement seulement, jamais à l'entraînement.** Consigne : ce sont des peluches en photos JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Ne pas y adapter la chaîne. Elles servent de garde-fou : une version neuve ne doit pas y faire nettement pire que l'actuelle ni que t13. Leurs notes se donnent à part, jamais dans la moyenne des autres objets.
