@@ -4669,6 +4669,12 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Correction** : la borne est retirée (`COTE_DECOR=-9`). Les autres gardes restent : les deux groupes brillent, reflets de même teinte, contact d'au moins 0,4 ou un réseau physique qui dit oui, écart de reflet de 0,25 au plus.
 - **Critère, écrit le 2026-12-31 à 01:36 UTC avant les cartes officielles** (l'agent a lu des notes avant la reprise des bords, sur les points) : sac à 0,85 au moins, aucun autre des dix-neuf objets ni des quatre scènes en baisse de plus de 0,002, `plate` et théière entières, champignon à 0,87 au moins. Le gain ne tient qu'à un objet : il compte comme la réparation d'une garde mal posée, pas comme une preuve de généralité.
 
+### E199. Les bords au pixel, avec la tête P9
+
+- **Constat** (E197) : 40 % des fautes de bord viennent de la taille des cellules. E148 avait décidé les bords au pixel sans gain, avec P1 (la première tête fine, sans relief ni vrais coloris) et des groupes à 0,56 de F-score sur `sneakers`. P9 fait des contours nettement meilleurs, et les groupes sont plus justes.
+- **Même code** (`labo.reel.pixels`), partant de la carte aux bords déjà repris par cellule. Voix de P9 au pixel : ses parts et celles de P9b réunies, 0,228. Aucun réglage.
+- **Critère, écrit le 2026-12-31 à 01:46 UTC avant la lecture** : F-score à 0,5 mm, moyenne des objets à plusieurs matières, plus haut de 0,01 au moins, sans perdre plus de 0,002 d'ARI en moyenne ni 0,01 de F-score sur plus de deux objets. Sinon la piste se ferme, et la suite des bords passe par des cellules plus petites.
+
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
 - **Vérités de xelema, publiées le 2026-12-30** (`labels-v8`) : `obj_13_mushroom`, `obj_05_hedgehog`, `obj_04_dolphin` d'OpenIllumination. Annotées à la main, validées. **Développement seulement, jamais à l'entraînement.** Consigne : ce sont des peluches en photos JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Ne pas y adapter la chaîne. Elles servent de garde-fou : une version neuve ne doit pas y faire nettement pire que l'actuelle ni que t13. Leurs notes se donnent à part, jamais dans la moyenne des autres objets.
