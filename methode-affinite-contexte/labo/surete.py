@@ -33,7 +33,7 @@ class Doute(nn.Module):
 
     def forward(self, couches):
         taille = couches[-1].shape[-2:]
-        x = torch.cat([F.interpolate(c.float(), taille, mode="bilinear", align_corners=False) for c in couches], 1)
+        x = torch.cat([F.interpolate(c.float().nan_to_num().clamp(-50, 50), taille, mode="bilinear", align_corners=False) for c in couches], 1)
         return F.interpolate(F.softplus(self.lire(x)), scale_factor=4 // T.PAS, mode="bilinear", align_corners=False)[0, 0]
 
 
@@ -95,7 +95,9 @@ def apprendre(a):
                 z, h = m.deux(couches, toiles, base, *relief)
             etat = g.get_state()
             r = T.pertes([(z, e, q)], classes, m.biais, True, g, doutes=[h])
-            if r is None:
+            if r is None or not torch.isfinite(r[0]):
+                print("sans perte" if r is None else "perte non finie", etape, ordre[(etape - 1) * a.lot + k][1]["id"], float(h.max()), flush=True)
+                g.set_state(etat)
                 continue
             L.append(r[0])
             g.set_state(etat)
@@ -107,7 +109,9 @@ def apprendre(a):
         if L:
             opt.zero_grad()
             torch.stack(L).mean().backward()
-            torch.nn.utils.clip_grad_norm_(m.doute.parameters(), 1.0)
+            if not torch.isfinite(torch.nn.utils.clip_grad_norm_(m.doute.parameters(), 1.0)):
+                print("gradient non fini", etape, flush=True)
+                continue
             opt.step()
             with torch.no_grad():
                 for k, v in m.doute.state_dict().items():
