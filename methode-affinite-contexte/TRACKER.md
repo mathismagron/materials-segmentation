@@ -4563,6 +4563,19 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   P9b sépare en plus le bronze de la couche verte du Minotaure (0,971, trois matières pures). Le sac perd la même chose avec les deux graines (0,705) : ce n'est pas du bruit, c'est le clair et le sombre (E193).
 - **Précision du 2026-12-31 à 03:50 UTC, avant toute lecture de `dev3`.** La candidate porte aussi les trois réparations adoptées cette nuit, qui ne changent aucun avis : épreuve du décor sans borne (E198), veto de la couleur du miroir entre métaux (E201), bords placés par les seules têtes au pixel (E207). La règle ne change pas : `dev3` se lit une fois, avec t13, la chaîne de la preuve et la chaîne à trame d'avant. Si une autre tête (P10, P11) entre dans la candidate, ce sera avant cette lecture, et sur les critères de sa propre fiche.
 - **Un effet heureux des réparations** : la note dépend bien moins du niveau. De -0,3 à -1,0, la moyenne des objets de réglage reste entre 0,954 et 0,959 sur les points. Le niveau choisi sans l'objet noté donne 0,942, contre 0,928 avant.
+- **La candidate à deux graines, réparée (`chaine_p9zq.env`), hors des dix-neuf objets, 2026-12-31 à 04:13 UTC.** Une lecture, chaîne complète de bout en bout.
+
+  | ARI, matières pures, F à 0,5 mm | t13 | chaîne à trame | P9 seule | **candidate, deux graines** |
+  |---|---|---|---|---|
+  | `s10_sneaker` | 0,687 | 0,859 | 0,744 | **0,882** |
+  | `s12_montre` | 0,749 | 0,869 | 0,871 | **0,876** |
+  | `s13_moulin_cafe` | 0,971 | **0,977** | 0,960 | 0,974 |
+  | `s14_polaroid` | **0,965** | 0,947 | 0,943 | 0,944 |
+  | moyenne des quatre | 0,843, 10, 0,690 | 0,913, 13, 0,736 | 0,880, 12, 0,719 | **0,919, 13, 0,764** |
+  | trois peluches | 0,319, 3, 0,325 | 0,334, 4, 0,370 | 0,330, 5, 0,345 | **0,376**, 5, 0,355 |
+
+  - **L'avertissement d'hier est levé.** P9 seule perdait 0,034 sur ces quatre scènes, presque tout sur `s10_sneaker`, nylon et cuir réunis. Avec la seconde graine, la cote entre les deux repasse sous le seuil. C'est ce que la moyenne de deux graines doit faire quand une carte se joue à un centième.
+  - La candidate est au-dessus de la chaîne à trame sur les dix-neuf objets, les quatre scènes et les peluches. Aucune version ne l'avait été sur les trois à la fois.
 
 ### E193. La même matière en clair et en sombre, avis par avis
 
