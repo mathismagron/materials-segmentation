@@ -5,7 +5,7 @@
 # chaine.env (voir labo/reel/chaine_*.env) :
 #   NOM       nom de la chaîne, qui nomme aussi ses cartes
 #   RESEAUX   réseaux physiques, poids dans $W/reseaux/<nom>.pt.   LIT_AVIS="N115:L1" : ce réseau lit aussi l'avis de cette tête
-#   LUES      têtes visuelles et leurs poids, "L1:lampes/L1.pt P5:fines/P5.pt g1:base/g1.pt". Le dossier dit comment elles se lisent : plusieurs lampes, au pixel avec relief, base seule
+#   LUES      têtes visuelles et leurs poids, "L1:lampes/L1.pt P5:fines/P5.pt g1:base/g1.pt". Le dossier dit comment elles se lisent : plusieurs lampes, au pixel avec relief, au pixel sur des photos à lampes au miroir (`miroir/`, E209), base seule
 #   TETES     avis moyennés, "q=L1+L1b P5=P5". Le premier sert aussi au découpage en pièces
 #   ESSAI, REGLAGES   avis réunis et leurs poids (json de labo.reel.moyenner, dans $W)
 #   REGLES    règle du découpage en pièces, dans $W.   TRAME="trame:1" : têtes de trame et leur poids, dans $W
@@ -33,9 +33,10 @@ if [ "${ENVERS:-1}" = 1 ]; then  # un scan sans intérieur montre le dos de ses 
 else ln -sfn $T/brut $T/refs; fi
 mkdir -p $S/e102/refs; for f in $T/refs/${o}_*__0.pt; do ln -sfn "$(realpath $f)" $S/e102/refs/$(basename $f); done  # le découpage et les bords cherchent les mesures là
 # 2. Ce qu'en disent les têtes et les réseaux
-for x in $LUES; do n=${x%%:*}; t=${x#*:}
-  case ${t%%/*} in base) c="labo.tete_lampes anciennes"; y="--lampes base";; fines) c="labo.tete_fine decrire"; y="--rasters $T/refs";; *) c="labo.tete_lampes decrire"; y=;; esac
-  set -- $c; etape $n "$T/avis/$n/${o}_*__0.npz" $V $P -W ignore -m $1 $2 $T/photos $T/avis/$n --tete $W/$t $y; done
+[[ " $LUES" != *:miroir/* ]] || etape photosM "$T/photosM/${o}_*__0.npz" $V $P -m labo.lampes reel $T/brut $T/photosM --miroir --lot "$l"
+for x in $LUES; do n=${x%%:*}; t=${x#*:}; Q=$T/photos
+  case ${t%%/*} in base) c="labo.tete_lampes anciennes"; y="--lampes base";; fines) c="labo.tete_fine decrire"; y="--rasters $T/refs";; miroir) c="labo.tete_fine decrire"; y="--rasters $T/refs"; Q=$T/photosM;; *) c="labo.tete_lampes decrire"; y=;; esac
+  set -- $c; etape $n "$T/avis/$n/${o}_*__0.npz" $V $P -W ignore -m $1 $2 $Q $T/avis/$n --tete $W/$t $y; done
 for r in $RESEAUX; do x=cadres; [ $r != t13 ] || x=e045; G=(); for y in ${LIT_AVIS:-}; do [ ${y%%:*} != $r ] || G=(--faces $T/avis/${y#*:}); done
   etape $r "$T/lectures/$r/lectures/${o}_*_v8.pt" $V $P -m labo.gpu $T/lectures/$r --vues_de $T/refs --lot tout --garder --poids $W/reseaux/$r.pt --lecture $x --fils $F --decalages 0.0,0.5,1.0,1.5 "${G[@]}"; done
 for r in t13 M1; do etape z$r "$T/z/$r/${o}_*__0.npz" $V $P -m labo.exporter_z $T/refs $T/z/$r --poids $W/reseaux/$r.pt --sauf aucun; done  # le découpage et les bords les lisent
@@ -67,7 +68,7 @@ if [ -n "${LISSE:-}" ]; then
   etape lisse "$X/lisse/$o.npz" 1 $P -W ignore -m labo.pbr_lampes groupes $X/sortie $T/rugosite $X/lisse --objets $o; PLUS+=(--lisse $X/lisse); e+=_lisse
 fi
 if [ -n "${SERRE:-}" ]; then PLUS+=(--serre $SERRE); e+=_serre; fi
-e+="@$NIVEAU"; rm -rf "$C/${NOM}_$o/$e/$o" "$C/${NOM}_${o}_b/$e/$o"
+[ "$NIVEAU" = 0 ] || e+="@$NIVEAU"; rm -rf "$C/${NOM}_$o/$e/$o" "$C/${NOM}_${o}_b/$e/$o"
 etape reunir "$C/${NOM}_$o/$e/$o/3d/${o}_*_v8.npz" $V reunir $C/${NOM}_$o --tetes "${A[@]}" "${PLUS[@]}"
 etape bords "$C/${NOM}_${o}_b/$e/$o/3d/${o}_*_v8.npz" $V $P -W ignore -m labo.reel.frontieres reprendre "${NOM}_$o:$e" ${NOM}_${o}_b --avis "${B[@]}" --objets $o --photos $T/photos --sans_note --fils 1
 [ -n "${GARDER:-}" ] || rm -rf $T/z $X/$o.pt "$C/${NOM}_$o/mesures" "$C/${NOM}N_$o"
