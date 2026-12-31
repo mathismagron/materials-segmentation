@@ -4592,6 +4592,11 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   3. celle dont la note attendue (ARI, E210) est la plus haute est la candidate, si elle garde le champignon à 0,87 au moins et les quatre scènes à 0,908 au moins (chaîne à trame, moins 0,005)
   4. elle seule est lue sur `dev3`, une fois, avec t13, la chaîne de la preuve et la chaîne à trame. La fin de la règle d'E192 ne change pas.
 
+- **CHAÎNE FIGÉE, 2026-12-31 à 11:57 UTC.** Par la règle ci-dessus : deux graines, note attendue de 0,942 et 59,4 matières pures. Trois graines font 0,926. P10 (E202), P11 (E209) et P12 (E217) n'ont pas tenu leur fiche, donc n'entrent pas en lice. Champignon à 0,921 (0,87 demandés), quatre scènes à 0,919 (0,908 demandés).
+  - Fichier : `labo/reel/chaine_p9zq.env`. Empreinte des 24 fichiers qui la font (code et poids) : `f2b1e0fca22771ad`, liste dans `~/s/FIGEE.sha256`, sauvegardée avec les poids.
+  - Les cartes de `dev3` étaient déjà faites et scellées (320 cartes de vue, empreinte `9473bd6ca71e6177`), sans avoir été ni notées ni regardées.
+  - À partir d'ici, plus rien ne change dans la chaîne. Les lectures en cours sur des photos plus fines (E223) ne portent que sur les photos.
+
 ### E193. La même matière en clair et en sombre, avis par avis
 
 - **Pourquoi** : c'est la faute à vérité sûre qui reste avec P9. Le cuir rouge et l'anse noire du sac se coupent, comme la languette jaune et la doublure noire de `sneakers`.
