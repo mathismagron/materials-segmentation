@@ -4638,6 +4638,11 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   - t13 est bien meilleur ici (0,926) que sur nos objets (0,818) : ce sont des scènes simulées, son terrain. L'avantage de la chaîne est sur les vraies photos.
 - **Ouvert le 11:57 UTC** : les cartes et la vérité de `dev3` peuvent maintenant être regardées. Ce lot ne juge plus rien.
 
+- **Preuves d'un autre dispositif, `obj_16_friends_cup` et `obj_18_fabric_hat`. Avant lecture, 13:40 UTC.**
+  - Cartes de quatre méthodes scellées à 13:17 UTC. Les 472 empreintes prises par le propriétaire du projet avant l'envoi des vérités correspondent toutes, les miennes aussi (`e2fcce588eb4e470`). Archive des vérités : empreinte `7da2fe528311b85f`, conforme. Elle reste privée : ni son contenu ni son détail ne sont en ligne.
+  - Je n'ai regardé ni les cartes, ni les vérités. **Ce que j'attends** : des notes plus basses que sur `dev3`, un avantage de la chaîne figée sur t13, et rien de net entre elle et la chaîne à trame.
+  - Une seule lecture, aucune correction ensuite. Avec les notes, le nombre de matières sûres de chaque objet et la note d'une carte d'un seul groupe : si elle suffit, l'objet ne prouve rien.
+
 ### E193. La même matière en clair et en sombre, avis par avis
 
 - **Pourquoi** : c'est la faute à vérité sûre qui reste avec P9. Le cuir rouge et l'anse noire du sac se coupent, comme la languette jaune et la doublure noire de `sneakers`.
