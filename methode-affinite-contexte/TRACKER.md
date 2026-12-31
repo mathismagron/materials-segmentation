@@ -5459,12 +5459,13 @@ Machine créée le 2026-12-27 à 18:46 UTC après 5 h 40 d'attente, supprimée l
 
 Écrites le 2026-12-31, à la fin de la cinquième phase. Elles passent avant celles du 2026-12-28, gardées dessous. Détail, durées et points d'arrêt dans `VULCAN.md`.
 
-- [ ] 1. **Rendre la chaîne indifférente à la finesse des photos.** Deux fois moins ou deux fois plus fin, elle perd 0,05 à 0,13 (E223). Découpage, trame et poids sont réglés pour 0,2 à 0,5 mm par pixel. Lire `sneakers` en d2 (15 Go, à récupérer depuis un poste du groupe) ne vaut qu'après.
-- [ ] 2. **De vraies photos d'une même matière** sous d'autres plis, d'autres faces et d'autres finitions. Les matières coupées sont la moitié des avis faux, et les scènes simulées n'y changent rien (E155, E190, E211).
-- [ ] 3. **Une tête qui rend aussi sa sûreté**, apprise en entier avec des façades planes sans reflet (E216 à E219).
-- [ ] 4. **Mesurer ce que la tête fait d'un lot avant de l'apprendre.** Un lot résolu à plus de 0,90 n'apprend rien (E202, E209, E216).
-- [ ] 5. **De vrais objets neufs et annotés**, dont une chaussure. Les dix-neuf objets surestiment nos gains : +0,022 chez eux, +0,005 sur `dev3`.
-- [ ] 6. Faire trancher par le groupe : la vérité de `d12_jarre` contre la règle des finitions, l'usage de DINOv3 (Q13), le relief du scan (P2), les licences d'UBOFAB19 et de RealMat.
+- [ ] 1. **Une vraie chaussure jamais vue, annotée**, et deux ou trois objets à plusieurs plastiques. Aucun juge réel et neuf n'existe plus.
+- [ ] 2. **Comprendre l'échec sur un autre dispositif** (`obj_18`, E192), une partie à la fois, sur les objets d'OpenIllumination de développement seulement.
+- [ ] 3. **Rendre la chaîne indifférente à la finesse des photos** (E223), puis `sneakers` en d2. Les réseaux et les pièces cassent, pas les têtes.
+- [ ] 4. **De vraies photos d'une même matière** sous d'autres plis, d'autres faces et d'autres finitions. Les matières coupées sont une bonne part des avis faux, et les scènes simulées n'y changent rien (E155, E190, E211).
+- [ ] 5. **Une tête qui rend aussi sa sûreté**, apprise en entier avec des façades planes sans reflet (E216 à E219).
+- [ ] 6. **Mesurer ce que la tête fait d'un lot avant de l'apprendre.** Un lot résolu à plus de 0,90 n'apprend rien (E202, E209, E216).
+- [ ] 7. Faire trancher par le groupe : la vérité de `d12_jarre` contre la règle des finitions, l'usage de DINOv3 (Q13), le relief du scan (P2), les licences d'UBOFAB19 et de RealMat.
 
 ### Écrites le 2026-12-28
 

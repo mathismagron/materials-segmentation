@@ -17,6 +17,8 @@ Au 2026-12-31 : piste en cours, non validée. Résumé de la dernière mission, 
 | ARI de la carte 3D | t13 | chaîne du 29 décembre (E140) | chaîne du 30 décembre | **conseillée** |
 |---|---|---|---|---|
 | **dix scènes neuves (`dev3`), lues une fois** | 0,926 | 0,894 | 0,937 | **0,942** |
+| dont ses quatre chaussures | 0,865 | 0,796 | 0,873 | **0,881** |
+| `obj_18`, autre dispositif, lu une fois | **0,608** | -0,018 | -0,013 | -0,011 |
 | `sneakers`, zone de contrôle (non aveugle) | 0,539 | 0,567 | 0,650 | **0,817** |
 | `sneakers`, zone de réglage | 0,509 | 0,561 | 0,655 | **0,778** |
 | dix-neuf objets de développement | 0,818 | 0,907 | 0,929 | **0,951** |
@@ -29,7 +31,7 @@ Poids des avis appris sans l'objet noté. Le gain sur t13 et E140 est établi su
 
 **Ce qui marche** : un même plastique en vingt couleurs, un décor multicolore sur une assiette, un cuir en rouge et noir, sept matières d'une lanterne dont trois métaux, douze matières sur quatorze de `sneakers` restées entières.
 
-**Ses limites** : 2,3 % de la surface des objets de développement reste mal rangée à coup sûr. Deux plastiques du même ivoire, l'un brillant et l'autre satiné, se confondent quand aucune photo ne montre leur reflet. Une matière plissée ou à deux finitions se coupe parfois. Les contours sont justes à un demi-millimètre près dans quatre cas sur cinq. La fourrure n'est pas comprise. Elle est réglée pour des photos de 0,2 à 0,5 mm par pixel : deux fois plus ou deux fois moins fin, elle perd 0,05 à 0,13 (E223). La chaîne repose sur un modèle pré-entraîné (question Q13 du socle), et deux têtes ont appris sur des matières mesurées réservées à la recherche.
+**Ses limites** : **elle ne tient pas sur un autre dispositif** (`obj_18` d'OpenIllumination, comme le hasard, quand t13 seul fait 0,61). Aucune vraie chaussure jamais vue ne l'a jugée. 2,3 % de la surface des objets de développement reste mal rangée à coup sûr. Deux plastiques du même ivoire, l'un brillant et l'autre satiné, se confondent quand aucune photo ne montre leur reflet. Une matière plissée ou à deux finitions se coupe parfois. Les contours sont justes à un demi-millimètre près dans quatre cas sur cinq. La fourrure n'est pas comprise. Elle est réglée pour des photos de 0,2 à 0,5 mm par pixel : deux fois plus ou deux fois moins fin, elle perd 0,05 à 0,13 (E223). La chaîne repose sur un modèle pré-entraîné (question Q13 du socle), et deux têtes ont appris sur des matières mesurées réservées à la recherche.
 
 **Lire un objet neuf** : `bash labo/reel/chaine.sh <objet> labo/reel/chaine_p9zq.env <jeu>:<tier>:<poses>:<objet>`, sur une carte NVIDIA, environ dix minutes à 24 poses sur une L40S.
 

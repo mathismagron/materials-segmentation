@@ -6,20 +6,46 @@ Les notes sont des ARI : 1 veut dire que la carte est celle de l'annotation, 0 q
 
 ## L'essentiel
 
-- **`sneakers` passe de 0,65 à 0,78** depuis la veille, et de 0,65 à **0,82** sur l'autre moitié de la chaussure, qui n'a servi à aucun réglage mais que j'avais entrevue. t13 fait 0,51 et 0,54. Avec la doublure et la semelle comptées ensemble, que personne ne sait séparer sur les photos : 0,84 et 0,85.
-- **Dix scènes neuves, lues une seule fois : 0,942**, contre 0,926 pour t13 et 0,894 pour la chaîne de la preuve. Ces deux gains sont établis, et aucune scène ne baisse. Face à la chaîne d'avant-hier (0,937), le gain ne l'est pas.
-- **Les deux preuves d'un autre dispositif, `obj_16` et `obj_18` : cartes scellées à 13:17 UTC, en attente des vérités.**
-- **Il reste 2,3 % de la surface mal rangée à coup sûr**, contre 3,3 % la veille au soir. La liste complète est plus bas, avec le prix de chaque faute et sa cause. Un peu plus de la moitié vient d'avis faux, un tiers des contours, presque rien de la décision.
-- **La chaîne est réglée pour une finesse de photo.** Deux fois moins fin, `sneakers` perd 0,13. Deux fois plus fin, onze scènes de synthèse perdent 0,05. C'est une limite que je ne connaissais pas.
-- **`lego`, vraies photos jamais lues par cette chaîne** : une vingtaine de couleurs d'un même plastique dans un seul groupe, les briques transparentes dans un autre. C'est la définition du projet, sur un objet qui n'a servi à rien.
+- **Quatre chaussures neuves, lues à l'aveugle : 0,881**, contre 0,865 pour t13, 0,796 pour la chaîne de la preuve et 0,873 pour celle d'avant-hier. 18 matières pures sur 24, contre 15, 16 et 16. Ce sont des rendus, pas des photos.
+- **Dix objets neufs en tout, une seule lecture : 0,942**, contre 0,926, 0,894 et 0,937. Les gains sur t13 et sur la chaîne de la preuve sont établis. Celui sur la chaîne d'avant-hier ne l'est pas.
+- **`sneakers` passe de 0,65 à 0,78** depuis la veille, et de 0,65 à **0,82** sur l'autre moitié de la chaussure, qui n'a servi à aucun réglage mais que j'avais entrevue. t13 fait 0,51 et 0,54.
+- **Le piège de la couleur, sur de vraies photos** : `lego`, jamais lu par cette chaîne. Une vingtaine de couleurs d'un même plastique dans un seul groupe, les briques transparentes dans un autre.
+- **Sur un autre dispositif, la chaîne échoue.** Deux objets gardés secrets, lus une fois. L'un ne prouve rien. Sur l'autre, elle fait comme le hasard (-0,01), quand t13 fait 0,61.
+- **Il reste 2,3 % de la surface mal rangée à coup sûr** sur nos objets de développement, contre 3,3 % la veille au soir. La liste complète est plus bas, avec le prix de chaque faute et sa cause.
+- **Il manque toujours une vraie chaussure jamais vue.** Rien ici ne la remplace : `sneakers` a guidé le travail, et les chaussures de `dev3` sont simulées.
+
+## Ce qui est le plus proche du but
+
+### Quatre chaussures de `dev3`
+
+Faites par un agent qui n'a jamais vu nos cartes, scellées, lues une fois à 11:57 UTC, chaîne figée. ARI, puis matières pures.
+
+| | t13 | E140 | à trame | **figée** |
+|---|---|---|---|---|
+| basket basse, 5 matières | 0,858, 3 | 0,841, 3 | 0,879, 4 | **0,896**, 3 |
+| bottine, 6 matières | 0,953, 4 | 0,744, 6 | 0,968, 5 | **0,978, 6** |
+| chaussure de course, 8 matières | 0,862, 5 | 0,823, 4 | 0,830, 4 | **0,863, 6** |
+| montante en toile, 5 matières | 0,786, 3 | 0,775, 3 | **0,814**, 3 | 0,788, 3 |
+| **moyenne, puis total sur 24** | 0,865, 15 | 0,796, 16 | 0,873, 16 | **0,881, 18** |
+| contours à 0,5 mm (F) | 0,745 | 0,693 | **0,774** | 0,766 |
+
+**Réserves.** Des rendus de Blender, avec des matières simulées et des frontières qui suivent les pièces du modèle. t13 a appris sur des scènes simulées, il est là sur son terrain. Quatre objets ne font pas un intervalle utile, et la chaîne d'avant-hier garde de meilleurs contours et la montante en toile.
+
+### `lego`, le piège de la couleur
 
 ![lego](figures/nuit5_lego.jpg)
 
-*`lego` : photo, puis groupes trouvés. Trois fautes restent : la barre noire, quelques briques sombres, la brique aux yeux. Photos MARTINE, CC BY 4.0.*
+*Photo, puis groupes trouvés. Photos MARTINE, CC BY 4.0.*
 
-## Les preuves, lues une seule fois
+81 % de la surface, une vingtaine de couleurs, dans un seul groupe. Toutes les briques transparentes dans un autre, bords nets. J'avais écrit cette attente avant la lecture.
 
-**`dev3`, dix scènes neuves** faites par un agent sans voir nos cartes, scellées, puis lues une fois à 11:57 UTC, chaîne figée. ARI, puis matières pures sur 49 :
+@@LEGO@@
+
+**Réserves.** L'annotation de `lego` est automatique et n'a jamais été relue. Un seul groupe partout aurait déjà 89 % de la surface juste : la réussite est dans la séparation des briques transparentes, pas dans la réunion des couleurs seule. D'autres réseaux de la méthode avaient été notés dessus en décembre. Trois fautes restent : la barre noire, quelques briques sombres et le socle, la brique aux yeux.
+
+## Les autres lectures uniques
+
+**`dev3` en entier, dix scènes.** ARI, puis matières pures sur 49 :
 
 | | t13 | E140 | à trame | **figée** |
 |---|---|---|---|---|
@@ -28,13 +54,20 @@ Les notes sont des ARI : 1 veut dire que la carte est celle de l'annotation, 0 q
 | contours à 0,5 mm (F) | 0,832 | 0,807 | 0,872 | 0,872 |
 | la chaîne figée fait mieux de | +0,016 [+0,008, +0,024] | +0,048 [+0,017, +0,095] | +0,005 [-0,004, +0,014] | |
 
-**Ce que cela dit sans l'arranger** : l'écart avec la chaîne d'avant-hier valait +0,022 sur nos objets de développement. Les trois quarts ne se retrouvent pas ailleurs. Et t13 est bien plus fort sur ces scènes simulées, son terrain, que sur de vraies photos.
+L'écart avec la chaîne d'avant-hier valait +0,022 sur nos objets de développement. Les trois quarts ne se retrouvent pas ailleurs.
 
 **La seconde moitié de `sneakers`** (zone de contrôle, inscrite au registre, pas aveugle) : t13 0,539, E140 0,567, à trame 0,650, figée **0,817** [0,73, 0,91].
 
-**`obj_16_friends_cup` et `obj_18_fabric_hat`** : cartes de t13, E140, la chaîne à trame et la chaîne figée faites sans les regarder, scellées à 13:17 UTC (empreinte `e2fcce588eb4e470`). Vérités demandées, pas encore lues.
+**Deux objets d'un autre dispositif, `obj_16` et `obj_18`.** Cartes scellées à 13:17 UTC, empreintes vérifiées des deux côtés, une seule lecture à 13:41 UTC, aucune correction ensuite.
 
-**Ce que `obj_16` et `obj_18` disent, et ne disent pas.** Ce sont une tasse et un chapeau de tissu, photographiés par un autre dispositif, en JPEG 8 bits, sur des maillages reconstruits. Ils disent si la méthode tient sur un autre dispositif. Ils ne disent pas si elle découpe bien une chaussure.
+| | matières sûres | un seul groupe partout | t13 | E140 | à trame | **figée** |
+|---|---|---|---|---|---|---|
+| `obj_16` | 1 | **1,000** | 0,896 | 0,897 | 0,899 | 0,900 |
+| `obj_18` | 2 | 0,000 | **0,608** | -0,018 | -0,013 | **-0,011** |
+
+- **`obj_16` ne prouve rien** : tout réunir suffit pour l'avoir juste. Les quatre méthodes font même un peu moins bien, en détachant un morceau.
+- **`obj_18` est un échec net.** Nos trois chaînes font comme le hasard. t13 seul sépare les deux matières. J'avais écrit l'inverse avant de lire.
+- **Ce que cette preuve vaut** : peu de chose sur les chaussures, une réponse claire sur le reste. Ce sont des peluches ou des tissus, photographiés par un autre appareil, en JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Un seul objet compte. Mais elle demandait si la méthode tient sur un autre dispositif, et la réponse est **non**. Les peluches de développement et l'essai sur la finesse des photos (E223) disent la même chose.
 
 ## Les notes sur les objets de développement
 
@@ -181,6 +214,7 @@ Les plus instructifs d'abord. Le critère de chacun, écrit avant sa lecture, es
 
 ## Mes erreurs, à garder en tête
 
+- **J'attendais que la chaîne batte t13 sur l'autre dispositif.** C'est l'inverse. Le hérisson et la baleine, notés 0,02 et 0,19 en développement, l'annonçaient. Je les avais rangés dans « loin du but » au lieu d'y lire un avertissement.
 - **J'ai annoncé la finesse des photos comme un levier**, sur une pente et une seule scène. Dix scènes plus tard, c'était l'inverse. Une heure et demie d'attente aurait évité l'annonce.
 - **Nos objets de développement flattent la chaîne.** +0,022 chez eux, +0,005 sur des scènes neuves. L'intervalle que je donnais (+0,009 à +0,039) ne comptait pas qu'on les avait regardés deux jours.
 - **P11 a appris un lot qui ne posait pas la question.** Je l'ai vu après 28 minutes de carte, en comptant ses couleurs.
@@ -207,9 +241,10 @@ Durées lues dans les journaux d'apprentissage. **Ce que je referais autrement**
 
 Dans cet ordre. Les commandes, durées et points d'arrêt sont dans [`VULCAN.md`](VULCAN.md).
 
-1. **Rendre la chaîne indifférente à la finesse des photos**, puis lire `sneakers` en d2. Aujourd'hui, changer la finesse coûte 0,05 à 0,13 dans les deux sens.
-2. **De vraies photos d'une même matière** sous d'autres plis, d'autres faces et d'autres finitions, pour que les réseaux cessent de couper (similicuir de `Shoe`, plastique de la bouilloire, acier). Les scènes simulées faites exprès n'ont rien changé.
-3. **Une tête qui rend aussi sa sûreté**, apprise en entier avec des façades planes sans reflet, pour que la radio se sépare.
-4. **De vrais objets neufs et annotés.** Nos dix-neuf objets surestiment nos gains : +0,022 chez eux, +0,005 sur des scènes neuves. Une chaussure et deux objets à plusieurs plastiques diraient plus que dix entraînements.
+1. **Une vraie chaussure jamais vue, photographiée et annotée.** C'est le but, et rien aujourd'hui ne le juge. `sneakers` a guidé le travail, `dev3` est simulé, les peluches sont hors sujet. Deux ou trois objets à plusieurs plastiques en plus diraient plus que dix entraînements : nos dix-neuf objets surestiment nos gains (+0,022 chez eux, +0,005 sur des scènes neuves).
+2. **Comprendre pourquoi la chaîne échoue sur un autre dispositif**, là où t13 réussit (`obj_18`). Changer une partie à la fois, comme dans E223, sur les objets d'OpenIllumination qui servent au développement. Pas sur `obj_18`, qui a été lu.
+3. **Rendre la chaîne indifférente à la finesse des photos**, puis lire `sneakers` en d2. Aujourd'hui, changer la finesse coûte 0,05 à 0,13 dans les deux sens. Les réseaux et les pièces cassent, pas les têtes.
+4. **De vraies photos d'une même matière** sous d'autres plis, d'autres faces et d'autres finitions, pour que les réseaux cessent de couper (similicuir de `Shoe`, plastique de la bouilloire, acier). Les scènes simulées faites exprès n'ont rien changé.
+5. **Une tête qui rend aussi sa sûreté**, apprise en entier avec des façades planes sans reflet, pour que la radio se sépare.
 
 **À décider par le groupe** : l'usage d'un modèle pré-entraîné (Q13, DINOv3 est partout dans cette chaîne). Le droit de lire le relief du scan (P2). La vérité de `d12_jarre`, qui sépare trois finitions d'une même terre, contre la règle du 26 décembre. Les licences de UBOFAB19 et RealMat, réservées à la recherche.

@@ -208,6 +208,8 @@ python -m labo.reunir essayer <pièces> $S/lectures/m_W.json $S/cartes/w --essai
 
 Écrit le 31 décembre 2026, fiches E188 à E223 de [`TRACKER.md`](TRACKER.md). **Rien n'a tourné sur Vulcan** : les durées viennent d'une L40S d'OVHcloud. Cette section remplace le plan de la section précédente, dont le départ (P2) avait vu des chaussures de la marque de `sneakers`.
 
+**Avant tout calcul : un juge.** La chaîne échoue sur le seul objet lisible d'un autre dispositif (`obj_18`, comme le hasard, t13 à 0,61), et aucune vraie chaussure jamais vue n'existe pour la juger. Sans objet réel, neuf et annoté, aucune des étapes qui suivent ne peut se prouver. Le diagnostic de cet échec, une partie à la fois sur les objets d'OpenIllumination de développement, ne demande que quelques heures de carte et passe avant les entraînements.
+
 **Ce que la phase a établi, et qui décide de l'ordre.**
 
 1. Les fautes qui restent viennent des avis (1,29 % de la surface) et des contours (0,81 %), presque jamais de la décision (0,05 %) ni des pièces (0,12 %). Voir la liste dans [`BILAN_NUIT5.md`](BILAN_NUIT5.md).
