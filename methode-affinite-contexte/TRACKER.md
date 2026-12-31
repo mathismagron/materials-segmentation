@@ -4687,6 +4687,8 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Lecture, 2026-12-31 à 02:27 UTC : critère manqué, piste fermée.** F-score à 0,5 mm de 0,817 à 0,806, ARI inchangé. Cinq objets montent (`buddha` +0,037, `sneakers` +0,020, perceuse +0,017), quatre baissent, dont la radio de 0,735 à 0,529 et le tambour de 0,901 à 0,852.
   - Sur la radio et le tambour, les bords fautifs séparent deux groupes déjà mal réunis : le pixel y suit fidèlement une mauvaise frontière.
   - **Ce que cela apprend** : la part des fautes de bord due à la grille (0,37 % de la surface) ne se rattrape pas après coup avec la même tête. Il faut lire la surface à une grille plus fine dès le départ (une cellule par pixel en d8, d4 au lieu de d8 pour les objets rendus), donc relire les réseaux et refaire les pièces. C'est une ligne de `VULCAN.md`, pas de cette nuit.
+- **J'ai fermé trop vite, et l'explication ci-dessus est fausse pour la radio.** En regardant sa carte à 03:32 UTC : le liseré de laiton, large d'une cellule, a disparu de toutes les vues. Ce module ne connaît un groupe que par ses points à plus de 2,5 mm d'un bord, et un liseré n'en a aucun. La reprise par cellule avait eu le même défaut, corrigé le 30 décembre (`coeurs`). J'avais oublié de porter la correction ici.
+- **Seconde lecture, critère écrit avant** : le même code avec `coeurs`, et les bords d'E207 (P9 et P9b au pixel pour 0,285 chacune, t13 et M1 par cellule). Face à la carte d'E207 : F à 0,5 mm plus haut de 0,01 au moins, ARI pas plus bas de 0,002, pas plus de deux objets en baisse de plus de 0,01 de F. Ce sera la dernière.
 
 ### E200. Le canal le plus sombre : la même matière, teinte autrement
 
