@@ -4816,6 +4816,12 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
 - **Lecture, 2026-12-31 à 03:01 UTC : critère tenu, adopté.** F à 0,5 mm de 0,822 à **0,830** (neuf objets en hausse, un en baisse de 0,007), F à 1 mm de 0,861 à 0,867, ARI de 0,950 à **0,951**. `sneakers` de 0,634 à 0,651, `moka_pot` de 0,841 à 0,856, sac de 0,793 à 0,810. Le gain est petit et présent presque partout, ce qu'on attend d'un flou retiré.
 
+### E208. Quand les trois réseaux disent non, à clarté proche
+
+- **Suite de la radio** (E205). Les trois réseaux physiques lisent le reflet et le relief de toutes les lampes. Les têtes lisent cinq photos. Entre deux groupes de clartés proches, si les trois réseaux disent tous « deux matières » et que les têtes disent « même matière », qui a raison ? Un agent l'a compté sur les couples : dix fois deux matières, une fois une seule. Sur ses cartes, sans l'épreuve du décor ni les métaux, la règle n'aidait pas (0,900 à 0,906 contre 0,907).
+- **Ici : un veto entre groupes**, recalculé à chaque réunion, comme pour les métaux. Il s'oppose si le plus favorable des trois réseaux reste sous -0,5 en moyenne entre les deux groupes, si leurs clartés sont à moins de 1,5 fois l'une de l'autre, et si chaque groupe pèse au moins 1 % des points. Valeurs posées avant lecture, une seule version.
+- **Critère, écrit le 2026-12-31 à 03:20 UTC avant la lecture**, d'abord sur les points (sans bords) : ARI plus haut de 0,005 au moins ou deux matières pures de plus, aucun objet en baisse de plus de 0,02. Puis cartes entières, quatre scènes et peluches.
+
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
 - **Vérités de xelema, publiées le 2026-12-30** (`labels-v8`) : `obj_13_mushroom`, `obj_05_hedgehog`, `obj_04_dolphin` d'OpenIllumination. Annotées à la main, validées. **Développement seulement, jamais à l'entraînement.** Consigne : ce sont des peluches en photos JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Ne pas y adapter la chaîne. Elles servent de garde-fou : une version neuve ne doit pas y faire nettement pire que l'actuelle ni que t13. Leurs notes se donnent à part, jamais dans la moyenne des autres objets.
