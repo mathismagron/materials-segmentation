@@ -5329,6 +5329,40 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Essai** : cinq objets d'OpenIllumination vus d'une seule matière (`obj_01_egg`, `obj_07_pumpkin2`, `obj_10_pumpkin3`, `obj_15_pumpkin4`, `obj_19_cylinder`), chaîne figée, à tous les niveaux. Seuil : le plus bas où, en moyenne, 95 % de leur surface reste dans un groupe. La même règle sur nos objets d'une seule matière (`plate`, `d01_masque`, `d02_theiere`, `rock`), pour voir si elle y retrouve à peu près -0,6.
 - **Critère, écrit le 2026-12-31 à 13:52 UTC avant de lire ces objets** : le seuil trouvé sur OpenIllumination garde le champignon à 0,87 au moins et met le hérisson à 0,50 au moins. Celui de nos objets tombe entre -0,3 et -1,2, là où leur moyenne ne bouge pas (E213). Une réussite n'entrera pas dans la chaîne figée : elle ira au plan.
 
+### E225. L'échec sur `obj_18`, avis par avis, puis appareil par appareil
+
+- **Cadre.** `obj_18` a été lu comme preuve le 2026-12-31 à 13:41 UTC et ne peut plus en être une. Son propriétaire l'a ouvert pour comprendre. Aucun détail de sa vérité n'est en ligne. **La chaîne figée ne change pas.**
+- **Avis par avis, 14:31 UTC.** Aire entre pièces, puis cote moyenne dans une même matière et entre deux :
+
+  | | t13 | M1 | N115 | têtes DINOv3 | somme |
+  |---|---|---|---|---|---|
+  | **`obj_18`** | 0,82 (-0,1, -1,9) | **0,62** (-0,5, -1,3) | **0,62** (-0,7, -1,6) | **0,93** (+3,1, **+1,2**) | 0,83 (+1,5, -0,7) |
+  | hérisson | 0,55 (+0,6, +0,4) | 0,60 (-0,1, -0,4) | 0,54 (+0,6, +0,4) | 0,77 (+2,0, +0,8) | 0,72 |
+  | champignon | 0,79 (+0,6, -1,2) | 0,82 (+0,5, -1,3) | 0,84 (+0,9, -2,3) | 0,90 (+2,8, +0,6) | 0,89 |
+  | baleine | 0,93 (+1,0, -2,9) | 0,82 (-0,2, -1,3) | 0,83 (0,0, -2,2) | 0,95 (+2,3, 0,0) | 0,96 |
+  | nos quinze objets | 0,87 (+1,1, -2,5) | 0,90 (+0,9, -2,6) | 0,89 (+0,9, -2,7) | 0,87 (+2,4, -0,3) | 0,92 |
+
+- **Ce qui change la carte**, ARI sur les pièces, au niveau figé puis au meilleur :
+
+  | | `obj_18` | hérisson | champignon | baleine |
+  |---|---|---|---|---|
+  | chaîne figée, niveau -0,6 | -0,01 | 0,02 | 0,90 | 0,18 |
+  | la même, niveau -1,5 | **0,65** | **0,97** | 0,90 | 0,09 |
+  | sans l'épreuve du décor, ou sans la trame, ou sans aucune | identique à 0,02 près, à tous les niveaux | identique | identique | identique |
+  | **têtes seules**, niveau -2,0 | **0,98** | **0,98** | 0,65 (0,90 à -2,5) | 0,18 |
+  | t13 seul, niveau 0 | 0,63 | 0,01 | 0,71 | 0,21 |
+  | M1 seul, N115 seul, à tout niveau | 0,25 et 0,20 au mieux | 0,92 et 0,28 | 0,82 et 0,78 | 0,08 et 0,09 |
+
+- **Innocents** : l'épreuve du décor, le veto des métaux et la trame. Les retirer ne change rien.
+- **Première cause, le zéro des têtes.** Elles classent très bien, mais leur « je ne sais pas » vaut environ +2 au lieu de zéro. **C'est vrai aussi chez nous** : têtes seules, seize objets font 0,569 au niveau 0 et leur meilleure moyenne, 0,747, au niveau -2. Et c'est pire entre deux tissus : +0,75 en moyenne sur 32 couples de nos objets, contre -0,5 à -0,8 pour les autres couples. Un objet tout en tissu a donc une somme trop haute partout.
+- **Seconde cause, les réseaux physiques.** Chez nous, ils compensent ce zéro par des « non » francs (-2,6). Sur `obj_18`, M1 et N115 ne classent presque plus (0,62), et disent un peu « non » à tout, même dans une matière. Ils ne compensent plus rien.
+- **Reste à savoir ce que l'appareil leur fait. Essai, écrit le 2026-12-31 à 14:32 UTC avant calcul.** Sur nos propres objets, à vérité connue, on imite l'autre dispositif une chose à la fois, et on relit la chaîne figée. Trois scènes (`d04_sac`, `d06_lanterne`, `d08_tambour`) :
+  1. **photos JPEG 8 bits**, avec 0,5 % de pixels brûlés
+  2. **maillage reconstruit** : le nôtre lissé sur 1 à 2 mm, avec une erreur lente de 0,3 mm
+  3. **lampes tout autour de l'objet**, au lieu d'un dôme serré contre la caméra (nouveau rendu)
+  4. et sur `obj_18`, l'inverse : les trente lampes les plus proches de la caméra à chaque vue
+- **Ce que j'attends** : les lampes d'abord. Nos réseaux n'ont presque jamais vu une lampe derrière l'objet. Une cause est prouvée si elle fait perdre à M1 et N115 au moins 0,10 d'aire en moyenne sur les trois scènes. Les têtes devraient tenir partout.
+
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
 - **Vérités de xelema, publiées le 2026-12-30** (`labels-v8`) : `obj_13_mushroom`, `obj_05_hedgehog`, `obj_04_dolphin` d'OpenIllumination. Annotées à la main, validées. **Développement seulement, jamais à l'entraînement.** Consigne : ce sont des peluches en photos JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Ne pas y adapter la chaîne. Elles servent de garde-fou : une version neuve ne doit pas y faire nettement pire que l'actuelle ni que t13. Leurs notes se donnent à part, jamais dans la moyenne des autres objets.
