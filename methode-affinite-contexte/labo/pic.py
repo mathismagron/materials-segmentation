@@ -6,7 +6,7 @@ Une moyenne par cellule des excès de lumière ne lit pas cette couleur : le dif
 sa lumière dépasse vingt fois la médiane du pixel sous toutes ses lampes, et s'il n'est pas saturé : un pixel saturé a la couleur du capteur.
 
 Une lumière qui rebondit deux fois dans le même métal prend deux fois sa couleur : en logarithme, elle glisse le long d'une demi-droite partie du blanc, d'une à deux fois la valeur simple. Deux groupes de pièces sont donc deux matières si
-leurs teintes sont éloignées ET si l'une n'est pas le rebond de l'autre. Le veto se recalcule à chaque réunion, entre groupes : une seule pièce peut refléter un voisin coloré, un groupe entier non.
+leurs teintes sont éloignées ET si l'une n'est pas le rebond de l'autre. Seules parlent les pièces au reflet métallique : sur une peinture, la couleur diffuse finit par entrer dans le pic. Le veto se recalcule à chaque réunion, entre groupes : une seule pièce peut refléter un voisin coloré, un groupe entier non.
 """
 
 import argparse
@@ -18,6 +18,7 @@ import numpy as np
 FOIS, MINI, SATURE = 20.0, 0.01, 0.9  # un pic : tant de fois la médiane du pixel, cette clarté au moins, sous cette valeur brute
 CARREAU, PIXELS = 12, 6               # les pics se réunissent par carreaux de pixels, qui en ont au moins tant
 CARREAUX, POSES, PIECES = 5, 2, 2     # une pièce est lue à partir de tant de carreaux sous tant de poses, un groupe parle à partir de tant de pièces lues
+METAL = 1.8                           # force du reflet à partir de laquelle une pièce est dite métallique, la même que dans `labo.sombre`
 ECART, HORS_DROITE, REBOND, SURS = 0.25, 0.10, 2.2, 3.0  # écart de teinte qui sépare, écart à la droite des rebonds, plus fort rapport d'un rebond à l'autre, dispersions à dépasser
 
 

@@ -18,7 +18,9 @@ from pathlib import Path
 
 import numpy as np
 
-CLAIR, PROCHE, MOITIE, METAL = np.log(1.8), np.log(2.0), 0.5, 1.8
+from labo.pic import METAL
+
+CLAIR, PROCHE, MOITIE = np.log(1.8), np.log(2.0), 0.5
 
 
 def assombrir(image, masque):

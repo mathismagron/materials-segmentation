@@ -333,9 +333,6 @@ def transformer(ex, cote, dev, couleur, decor=0.0):
         marque = F.interpolate(torch.randn(1, 1, f, f, device=dev, generator=g), (h2, w2), mode="bicubic", align_corners=True)[0, 0] > float(rng.uniform(0.9, 1.8))
         lieu = F.interpolate(torch.randn(1, 1, 4, 4, device=dev, generator=g), (h2, w2), mode="bicubic", align_corners=True)[0, 0] > 0.3
         lin = torch.where(marque & lieu & torch.isin(grand, torch.tensor(metaux, device=dev, dtype=grand.dtype)), lin * float(rng.uniform(0.05, 0.6)), lin)
-    if canal:  # la couleur d'un métal fait partie de sa matière : dans une seule couche, on ne sait plus lequel c'est
-        lin = en_un_canal(lin, canal[0], F.interpolate(p[None, None].float(), (h2, w2), mode="nearest-exact")[0, 0].long(), rng, g)
-        m = torch.where(torch.isin(m, torch.tensor([-1, *metaux], device=dev)), 0, m)
     if source == "realmat":  # la couleur de la photo, avant tout changement : elle dit quelles paires comptent (`perte_realmat`)
         p = lab(F.interpolate(lin, (h2 // PAS, w2 // PAS), mode="area"))[0]
     lin = lin * torch.exp(0.2 * torch.randn(len(lin), 1, 1, 1, device=dev, generator=g) + 0.04 * torch.randn(1, 3, 1, 1, device=dev, generator=g))
@@ -346,6 +343,9 @@ def transformer(ex, cote, dev, couleur, decor=0.0):
         lin = F.conv2d(F.conv2d(F.pad(lin, (2, 2, 2, 2), mode="replicate"), n, groups=3), n.transpose(2, 3), groups=3)
     if rng.random() < 0.4:
         lin = lin + float(rng.uniform(0.002, 0.02)) * lin.clamp_min(0.02).sqrt() * torch.randn(lin.shape, device=dev, generator=g)
+    if canal:  # la couleur d'un métal fait partie de sa matière : dans une seule couche, on ne sait plus lequel c'est
+        lin = en_un_canal(lin, canal[0], F.interpolate(p[None, None].float(), (h2, w2), mode="nearest-exact")[0, 0].long(), rng, g)
+        m = torch.where(torch.isin(m, torch.tensor([-1, *metaux], device=dev)), 0, m)
     x = (255 * srgb(lin.clamp(0, 1))).round().to(torch.uint8)
     if objet:  # le fond reste gris, comme à la lecture
         x = torch.where(fond, torch.tensor(round(255 * GRIS), dtype=torch.uint8, device=dev), x)

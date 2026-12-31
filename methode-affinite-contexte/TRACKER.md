@@ -4713,6 +4713,10 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Réglages** : ceux des deux agents, fixés d'après onze objets de développement. Ils ne changent plus.
 - **Critère, écrit le 2026-12-31 à 01:55 UTC avant toute carte** : sur la chaîne à deux graines sans borne de décor (E198), même niveau. Lanterne plus haute de 0,08 au moins et une matière pure de plus, aucun autre objet en baisse de plus de 0,005. Puis, sur ce que les agents n'ont pas mesuré : les scènes `s12_montre`, `s13_moulin_cafe` et `s14_polaroid` pas plus basses de 0,003 en moyenne.
 
+- **Première lecture, 2026-12-31 à 01:59 UTC : la lanterne passe de 0,867 à 0,975, ses sept matières entières et pures (elles étaient cinq), et le critère n'est pas tenu.** Le minotaure perd 0,021. Dix-sept autres objets ne bougent pas.
+- **Pourquoi** : le veto a détaché du bronze un morceau vert de force de reflet 1,34. Ce n'est pas un métal. Sur une peinture, la couleur diffuse finit par entrer dans le pic.
+- **Correction, écrite à 02:01 UTC, donc après avoir vu le minotaure.** La règle du projet parle de deux métaux : seules parlent les pièces au reflet métallique, au seuil de 1,8 déjà écrit pour le canal sombre (E200) avant cette lecture. Comme la correction vient d'un objet lu, elle ne vaut que si les trois scènes jamais mesurées (`s12_montre`, `s13_moulin_cafe`, `s14_polaroid`) la confirment : pas plus basses de 0,003 en moyenne.
+
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
 - **Vérités de xelema, publiées le 2026-12-30** (`labels-v8`) : `obj_13_mushroom`, `obj_05_hedgehog`, `obj_04_dolphin` d'OpenIllumination. Annotées à la main, validées. **Développement seulement, jamais à l'entraînement.** Consigne : ce sont des peluches en photos JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Ne pas y adapter la chaîne. Elles servent de garde-fou : une version neuve ne doit pas y faire nettement pire que l'actuelle ni que t13. Leurs notes se donnent à part, jamais dans la moyenne des autres objets.

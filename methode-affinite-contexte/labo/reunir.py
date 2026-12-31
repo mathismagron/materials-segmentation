@@ -178,7 +178,8 @@ def avec_pic(M, dossier):
 
     with np.load(Path(dossier) / f"{M['objet']}.npz") as z:
         assert str(z["pieces"]) == trame.empreinte(M["l"]), f"{M['objet']} : les reflets ont été lus sur d'autres pièces"
-        return {**M, "teintes": z["teintes"]}
+        force = (M["sommes"][:, FORCE] / np.maximum(M["sommes"][:, SUR], 1e-9))[:, PIC].max(1)
+        return {**M, "teintes": np.where(force[:, None] >= miroirs.METAL, z["teintes"], np.nan)}
 
 
 def reunir(M, niveau=NIVEAU, seuil=SEUIL, graine=0, memo=None, contact=0):
