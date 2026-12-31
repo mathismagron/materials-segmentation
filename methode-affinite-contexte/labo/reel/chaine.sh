@@ -14,6 +14,7 @@
 #   Une version plus simple ne donne que ce dont elle a besoin, le reste se saute. Exemples : labo/reel/chaine_t13.env, labo/reel/chaine_un_avis.env
 #   POIDS="D1:1" ZERO=0   poids des avis écrits ici, au lieu d'un fichier REGLAGES
 #   PIECES_DE=p9zq   les pièces d'une autre version, lue avant avec GARDER=pieces. Son nom entier s'écrit avec ses règles de lampes (`p9zq_l60m12`)
+#   PIECES_PAR=D1   découpe les pièces avec ce seul réseau à la place de t13 et de M1, et la première tête de TETES (E238)
 #   VOTE=5   pas de pièces : la partition votée de labo.reel.pile, en tant de tirages.   REFLETS=1   réunit à la fin les groupes au même reflet (labo.reflets)
 #   SANS_ENVERS=1   mesures lues telles quelles, sans retirer l'envers des parois. BORDS vide : contours laissés tels quels. TRAME, CONTACT, SERRE, PIC vides : éteints
 #   JETONS=60   mesures avec un jeton par lampe, et le reste sur les lampes proches (labo.jetons, E232)
@@ -23,7 +24,7 @@
 #   NOMMER=1   dit seulement le nom entier de la chaîne et son dossier, sans rien lire
 #   A_PART=loin   un même nom d'objet lu sur d'autres photos (autre MATERIALS_SEG_DATA) : dossier de travail et cartes à part, comme pour une règle de lampes
 # Une étape complète ne se refait pas : on compte ses fichiers. Sortie : $S/cartes/<NOM>_<objet>_b/<essai>/<objet>/3d, écrite aussi dans <dossier de la version>/carte.txt une fois finie
-set -u; o=$1; unset SERRE PIC LISSE SOMBRE PIECES_DE VOTE REFLETS SANS_ENVERS ZRESEAUX REGLAGES POIDS ZERO TRAME LIT_AVIS; RESEAUX=; LUES=; TETES=; BORDS=; CONTACT=0; NIVEAU=0; . "$2"
+set -u; o=$1; unset SERRE PIC LISSE SOMBRE PIECES_DE PIECES_PAR VOTE REFLETS SANS_ENVERS ZRESEAUX REGLAGES POIDS ZERO TRAME LIT_AVIS; RESEAUX=; LUES=; TETES=; BORDS=; CONTACT=0; NIVEAU=0; . "$2"
 s=${A_PART:+_$A_PART}  # tout ce qui change les mesures change aussi le nom et le dossier de travail
 case ${JETONS:-0} in 0) unset JETONS;; *) export JETONS; s+=_j$JETONS;; esac
 case ${LAMPES_ANGLE:-0} in 0) unset LAMPES_ANGLE LAMPES_MIN;; *) export LAMPES_ANGLE LAMPES_MIN=${LAMPES_MIN:-12}; s+=_l${LAMPES_ANGLE}m$LAMPES_MIN;; esac
@@ -41,6 +42,7 @@ if [ -n "${PIECES_DE:-}" ]; then
   q=$PIECES_DE; r=; while [[ $q =~ ^(.+)(_j[0-9.]+|_l[0-9.]+m[0-9]+)$ ]]; do q=${BASH_REMATCH[1]}; r=${BASH_REMATCH[2]}$r; done
   r=${A_PART:+_$A_PART}$r; Y=$S/finale$r/$o/$q$r
   [ -e "$Y/$o.pt" ] && [ -e "$Y/sortie/$o/3d/${o}_surface.npz" ] || refuser "pièces de $PIECES_DE absentes de $Y. Lire d'abord cette version avec GARDER=pieces"
+elif [ -n "${PIECES_PAR:-}" ]; then [ -n "$TETES" ] && [[ " $RESEAUX " == *" $PIECES_PAR "* ]] || refuser "PIECES_PAR=$PIECES_PAR demande TETES, et ce réseau dans RESEAUX"
 elif [ -z "${VOTE:-}" ]; then [ -n "$TETES" ] && [[ " $RESEAUX " == *" t13 "* && " $RESEAUX " == *" M1 "* ]] || refuser "découper des pièces demande TETES, et t13 et M1 dans RESEAUX. Sinon donner PIECES_DE ou VOTE"; fi
 rm -f "$X/carte.txt"  # elle se réécrit à la fin : une lecture coupée en route ne laisse pas croire à une carte finie
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True,per_process_memory_fraction:${CARTE:-0.95} OMP_NUM_THREADS=$F
@@ -68,15 +70,16 @@ for x in $LUES; do n=${x%%:*}; t=${x#*:}; Q=$T/photos
   set -- $c; etape $n "$T/avis/$n/${o}_*__0.npz" $V $P -W ignore -m $1 $2 $Q $T/avis/$n --tete $W/$t $y; done
 for r in $RESEAUX; do x=cadres; [ $r != t13 ] || x=e045; G=(); for y in ${LIT_AVIS:-}; do [ ${y%%:*} != $r ] || G=(--faces $T/avis/${y#*:}); done
   etape $r "$T/lectures/$r/lectures/${o}_*_v8.pt" $V $P -m labo.gpu $T/lectures/$r --vues_de $T/refs --lot tout --garder --poids $W/reseaux/$r.pt --lecture $x --fils $F --decalages 0.0,0.5,1.0,1.5 "${G[@]}"; done
-if [ -z "${ZRESEAUX+x}" ]; then ZRESEAUX=; [ $Y != $X ] || [ -n "${VOTE:-}" ] || ZRESEAUX="t13 M1"; for x in $BORDS; do x=${x%%:*}; [[ " $RESEAUX " != *" $x "* || " $ZRESEAUX " == *" $x "* ]] || ZRESEAUX+=" $x"; done; fi
+if [ -z "${ZRESEAUX+x}" ]; then ZRESEAUX=; [ $Y != $X ] || [ -n "${VOTE:-}" ] || ZRESEAUX=${PIECES_PAR:-"t13 M1"}; for x in $BORDS; do x=${x%%:*}; [[ " $RESEAUX " != *" $x "* || " $ZRESEAUX " == *" $x "* ]] || ZRESEAUX+=" $x"; done; fi
 for r in $ZRESEAUX; do G=(); for y in ${LIT_AVIS:-}; do [ ${y%%:*} != $r ] || G=(--faces $T/avis/${y#*:}); done
   etape z$r "$T/z/$r/${o}_*__0.npz" $V $P -m labo.exporter_z $T/refs $T/z/$r --poids $W/reseaux/$r.pt --sauf aucun "${G[@]}"; done  # le découpage et les bords les lisent
 A=(); for x in $TETES; do d=; for y in $(echo ${x#*=} | tr + ' '); do d=$d+$T/avis/$y; done; A+=("${x%%=*}=${d#+}"); done
 B=(); for x in $BORDS; do n=${x%%:*}; [ -d $T/z/$n ] && B+=("$T/z/$n:${x#*:}") || B+=("$T/avis/$n:${x#*:}"); done
 # 3. Les pièces
 if [ $Y = $X ] && [ -z "${VOTE:-}" ]; then
+z1=t13; z2=M1; if [ -n "${PIECES_PAR:-}" ]; then z1=$PIECES_PAR; z2=$PIECES_PAR; [ -e $T/lectures/t13 ] || ln -sfn $PIECES_PAR $T/lectures/t13; fi  # un seul réseau tient la place des deux (E238). Le découpage cherche la liste des vues dans `lectures/t13`
 etape masques "$T/masques/${o}_*_base.npz" $V $P -W ignore -m labo.pieces3d masques $T/masques --photos $T/photos --lectures $T/lectures --objets $o
-etape preparer "$X/$o.pt" 1 $P -W ignore -m labo.pieces3d preparer $X --tetes "${A[0]}" --reseaux t13=$T/z/t13 M1=$T/z/M1 --photos $T/photos --masques $T/masques --lectures $T/lectures --sans_verite --dev cpu --objets $o
+etape preparer "$X/$o.pt" 1 $P -W ignore -m labo.pieces3d preparer $X --tetes "${A[0]}" --reseaux t13=$T/z/$z1 M1=$T/z/$z2 --photos $T/photos --masques $T/masques --lectures $T/lectures --sans_verite --dev cpu --objets $o
 etape decouper "$X/sortie/$o/3d/${o}_surface.npz" 1 $P -W ignore -m labo.pieces3d decouper $X $W/$REGLES $X/sortie --dev cpu --objets $o
 fi
 if [ -n "${TRAME:-}" ]; then  # la trame des mêmes pièces par les mêmes têtes ne se relit pas
