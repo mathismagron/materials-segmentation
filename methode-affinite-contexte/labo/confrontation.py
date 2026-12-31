@@ -42,6 +42,7 @@ RESERVES = 32                               # emplacements gardés par groupe : 
 HESITE = 3.0                                # cote de la tête fine sous laquelle un couple passe d'abord
 SEUIL, DOUTE, SURS, CONTACT = 0.6, 2.0, 3.0, 0.25  # seuil commun de la chaîne (niveau -0,6), demi-largeur du doute, cote au-dessus de laquelle deux pièces ne font déjà qu'un groupe, contact de la chaîne
 BORNES = (-3.0, 3.0)
+CACHES = (0.3, 0.15, 0.15)                  # part des exemples où chaque sorte de jeton se tait. La tête fine a appris sur ces mêmes scènes : ses couches y sont trop sûres d'elles
 POIDS = (0, 0.25, 0.5, 0.75, 1, 1.5, 2)     # poids essayés par `juger`, choisis sans l'objet noté
 FERMES = re.compile(r"^(e(0\d|10)_|obj_16|obj_18|straw_hat)")
 
@@ -508,7 +509,7 @@ def apprendre(a):
     print("contrôle, tête fine", R["tete fine"], "écart de couleur seul", R["ecart de couleur"], flush=True)
     C, Cc = (torch.from_numpy(t["couleur"]).to(a.dev) for t in (T, Tc))
     ou, ouc, w = torch.from_numpy(B["ou"]).to(a.dev), torch.from_numpy(Bc["ou"]).to(a.dev), torch.from_numpy(priorite(B)).to(a.dev)
-    y = torch.from_numpy(B["meme"]).to(a.dev).float()
+    y, tait = torch.from_numpy(B["meme"]).to(a.dev).float(), torch.tensor(CACHES, device=a.dev)
     for bras in a.bras:
         temoin, graine, t0 = bras[0] == "t", int(bras[1:]), time.time()
         assert bras[0] in "ct", bras
@@ -525,7 +526,7 @@ def apprendre(a):
             tires = [torch.rand(a.lot, RESERVES, generator=g, device=a.dev).topk(n, 1).indices for n in (PLACES, PLACES, CONTEXTE)]
             lu = [V[ou[k, j].gather(1, t)].float() for j, t in enumerate(tires)]
             with torch.autocast("cuda", torch.bfloat16, enabled=a.dev.startswith("cuda")):
-                s = m(*lu, torch.rand(a.lot, 3, generator=g, device=a.dev) < 0.15)
+                s = m(*lu, torch.rand(a.lot, 3, generator=g, device=a.dev) < tait)
             perte = F.binary_cross_entropy_with_logits(s, y[k])
             opt.zero_grad(), perte.backward()
             torch.nn.utils.clip_grad_norm_(m.parameters(), 1.0)

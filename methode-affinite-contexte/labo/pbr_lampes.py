@@ -105,7 +105,7 @@ class Reseau(nn.Module):
     def decrire(self, x, ids):
         """Description de chaque pixel de l'objet sous chaque lampe [pixels, lampes, 256]. `x` [lampes, 3, 512, 512], `ids` : pixels de l'objet."""
         e, demi = self.image_encoder, torch.bfloat16
-        n, zero = len(x), np.array([len(x)])
+        n, zero, lot = len(x), np.array([len(x)]), 1 if x.device.type == "cpu" else 4  # images fondues ensemble : une seule au processeur, où la mémoire est comptée
         petit = F.interpolate(x, size=(FIN, FIN), mode="bilinear", align_corners=True).to(demi)
         onde = self.u.wavelet_transform(x.to(demi), e.wt_filter.to(x.device)).transpose(1, 2).flatten(0, 1)  # [4 lampes, 3, 256, 256]
         a, b = (e.backbone(y[None], zero)[0][:, :, PREFIXE:] for y in (petit, onde))
@@ -113,8 +113,8 @@ class Reseau(nn.Module):
         g = torch.exp(-(g**2) / 2) / torch.exp(-(g**2) / 2).sum()
         sortie = torch.empty(len(ids), n, e.feat_dim, dtype=demi, device=x.device)
         for i in range(n):
-            f = F.interpolate(e.fusion(a[i : i + 1], zero).float(), size=(TUILE, TUILE), mode="bilinear", align_corners=True)
-            f = f + self.u.inverse_wavelet_transform(e.fusion(b[4 * i : 4 * i + 4], zero).transpose(0, 1)[None], e.iwt_filter.to(x.device)).float()
+            f = F.interpolate(e.fusion(a[i : i + 1], zero, lot).float(), size=(TUILE, TUILE), mode="bilinear", align_corners=True)
+            f = f + self.u.inverse_wavelet_transform(e.fusion(b[4 * i : 4 * i + 4], zero, lot).transpose(0, 1)[None], e.iwt_filter.to(x.device)).float()
             with torch.autocast(x.device.type, enabled=False):  # leur flou gaussien, en deux passes
                 f = f.transpose(0, 1)
                 f = F.conv2d(F.conv2d(f, g[None, None, :, None], padding=(5, 0)), g[None, None, None], padding=(0, 5))
