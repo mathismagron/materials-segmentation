@@ -5385,6 +5385,17 @@ Machine créée le 2026-12-27 à 18:46 UTC après 5 h 40 d'attente, supprimée l
 
 ## Prochaines étapes
 
+Écrites le 2026-12-31, à la fin de la cinquième phase. Elles passent avant celles du 2026-12-28, gardées dessous. Détail, durées et points d'arrêt dans `VULCAN.md`.
+
+- [ ] 1. **Lire `sneakers` en d2** (environ 15 Go, à récupérer depuis un poste du groupe, le serveur refusait nos machines). La pente est raide en dessous de d4 (E223).
+- [ ] 2. **De vraies photos d'une même matière** sous d'autres plis, d'autres faces et d'autres finitions. Les matières coupées sont la moitié des avis faux, et les scènes simulées n'y changent rien (E155, E190, E211).
+- [ ] 3. **Une tête qui rend aussi sa sûreté**, apprise en entier avec des façades planes sans reflet (E216 à E219).
+- [ ] 4. **Mesurer ce que la tête fait d'un lot avant de l'apprendre.** Un lot résolu à plus de 0,90 n'apprend rien (E202, E209, E216).
+- [ ] 5. **De vrais objets neufs et annotés**, dont une chaussure. Les dix-neuf objets surestiment nos gains : +0,022 chez eux, +0,005 sur `dev3`.
+- [ ] 6. Faire trancher par le groupe : la vérité de `d12_jarre` contre la règle des finitions, l'usage de DINOv3 (Q13), le relief du scan (P2), les licences d'UBOFAB19 et de RealMat.
+
+### Écrites le 2026-12-28
+
 Écrites le 2026-12-28, à la fin de la troisième nuit. Elles passent avant celles du 2026-12-27, gardées dessous.
 
 - [ ] 1. **Annoter deux ou trois vrais objets de plus, dont un en tissus ou plastiques clairs.** `sneakers` a déjà été lu plusieurs fois et ne peut plus servir de preuve. Sans nouvel objet, on ne saura plus si un progrès est réel.
