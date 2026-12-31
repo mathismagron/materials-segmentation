@@ -5414,6 +5414,8 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
   Par l'aire, le critère n'est pas tenu (+0,05 en moyenne pour 0,10 demandés). Par la carte, l'échec disparaît. Ce que les lampes éloignées changent surtout, c'est la cote **dans une même matière** : M1 et N115 y disent « non » (-0,5 et -0,7), alors qu'ils y sont neutres avec des lampes proches. **Un objet ne suffit pas** : les trois peluches sont relues de la même façon, lancées à 15:22 UTC. Attente, écrite avant : le hérisson passe au-dessus de 0,5, le champignon reste au-dessus de 0,87, la baleine ne bouge pas.
 
+- **Hérisson, 15:33 UTC : 0,02 devient 0,98**, au niveau figé, avec ses trente lampes les plus proches de la caméra. M1 y passe de 0,60 à 0,79 d'aire, les têtes de 0,77 à 0,84. Rien d'autre n'a changé. C'était la faute la plus chère de toute la liste, 46 % de sa surface, que j'avais rangée en « nos réseaux ne comprennent pas la fourrure ». C'est faux : ils la comprennent, sous les lampes qu'ils ont apprises.
+
 ### E226. La chaîne figée, rejouée de bout en bout sur nos propres objets
 
 - **Pourquoi, 2026-12-31 à 15:17 UTC.** En cherchant un témoin pour E225, j'ai relu la lanterne par la chaîne figée, de ses photos à sa carte. **Elle y fait 0,541, et non 0,978.** Mes notes de développement viennent d'une suite d'étapes gardées (lectures, pièces, avis), jamais de `chaine.sh` rejouée en entier avec `chaine_p9zq`. Je ne l'avais vérifiée de bout en bout que pour des versions d'avant (`moka_pot`, bouilloire). Les lectures de `dev3`, de `lego` et des preuves, elles, viennent bien de `chaine.sh` : elles ne sont pas touchées.
