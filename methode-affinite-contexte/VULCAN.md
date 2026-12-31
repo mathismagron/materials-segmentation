@@ -261,11 +261,12 @@ LINO-UniPS (MIT, E205) lit une rugosité juste sur de vraies photos, sans rien s
 
 Tous les avis tombent de 0,96 à 0,86 d'aire sur les pièces minces (E211), et 40 % des fautes de contour viennent de la grille de cellules. Lire plus fin devrait aider. **Ce n'est pas le cas aujourd'hui** : onze scènes refaites deux fois plus fin perdent 0,05, et `sneakers` deux fois moins fin perd 0,13 (E223). Le découpage, la trame et les poids sont réglés pour 0,2 à 0,5 mm par pixel.
 
+À six scènes, en changeant une partie à la fois (E223) : les têtes tiennent (0,914 pour 0,915), les réseaux cassent (0,885), et la lanterne et la perceuse perdent par leurs pièces ou leur trame.
+
 | Étape | Calcul mesuré sur une L40S | On continue si |
 |---|---|---|
-| Fait le 31 décembre sur six scènes (E223) : les têtes ne cassent pas (0,914 pour 0,915), les réseaux oui (0,885), les pièces ou la trame aussi (lanterne et perceuse) | | |
 | Réseaux : réapprendre avec la taille de cellule tirée au hasard entre 0,2 et 1 mm. Pièces et trame : exprimer chaque taille en millimètres | 90 minutes par réseau | bouilloire et jarre en d4 à 0,02 de leur note en d8 |
-| Refaire cette partie avec des tailles en millimètres, et apprendre à deux finesses tirées au hasard | selon la partie | les onze scènes en d4 pas plus basses qu'en d8 de 0,01 |
+| Chaîne entière sur les onze scènes en d4 | 8 min par scène | pas plus basses qu'en d8 de 0,01 (0,912 pour 0,962 aujourd'hui) |
 | Alors seulement, `sneakers` en d2 | 15 Go à récupérer, une heure de chaîne | F à 0,5 mm plus haut de 0,03 que 0,651 |
 
 ### Ce qu'il ne faut pas relancer
