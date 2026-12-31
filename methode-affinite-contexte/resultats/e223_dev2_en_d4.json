@@ -1,0 +1,342 @@
+{
+ "d01_masque": {
+  "d8": {
+   "ari": 1.0,
+   "matieres": 1,
+   "groupes": 1,
+   "entieres": 1,
+   "pures": 1,
+   "separes": 0,
+   "couples": 0,
+   "precision": 1.0,
+   "rappel": 1.0,
+   "f": null
+  },
+  "d4": {
+   "ari": 1.0,
+   "matieres": 1,
+   "groupes": 1,
+   "entieres": 1,
+   "pures": 1,
+   "separes": 0,
+   "couples": 0,
+   "precision": 1.0,
+   "rappel": 1.0,
+   "f": null
+  }
+ },
+ "d02_theiere": {
+  "d8": {
+   "ari": 1.0,
+   "matieres": 1,
+   "groupes": 1,
+   "entieres": 1,
+   "pures": 1,
+   "separes": 0,
+   "couples": 0,
+   "precision": 1.0,
+   "rappel": 1.0,
+   "f": null
+  },
+  "d4": {
+   "ari": 0.9868209509390433,
+   "matieres": 1,
+   "groupes": 2,
+   "entieres": 1,
+   "pures": 1,
+   "separes": 0,
+   "couples": 0,
+   "precision": 1.0,
+   "rappel": 0.9739892140377411,
+   "f": null
+  }
+ },
+ "d03_perceuse": {
+  "d8": {
+   "ari": 0.9844486626225925,
+   "matieres": 4,
+   "groupes": 3,
+   "entieres": 4,
+   "pures": 4,
+   "separes": 6,
+   "couples": 6,
+   "precision": 0.9972167181094231,
+   "rappel": 0.9890475302736312,
+   "f": [
+    0.919762535405632,
+    0.9270297136023343
+   ]
+  },
+  "d4": {
+   "ari": 0.8900251697876672,
+   "matieres": 4,
+   "groupes": 4,
+   "entieres": 4,
+   "pures": 4,
+   "separes": 6,
+   "couples": 6,
+   "precision": 0.9907425726858659,
+   "rappel": 0.9105809488425348,
+   "f": [
+    0.787702766680118,
+    0.7976268488633802
+   ]
+  }
+ },
+ "d04_sac": {
+  "d8": {
+   "ari": 0.8773584731672706,
+   "matieres": 3,
+   "groupes": 3,
+   "entieres": 3,
+   "pures": 2,
+   "separes": 3,
+   "couples": 3,
+   "precision": 0.9887042820634672,
+   "rappel": 0.9419710518108958,
+   "f": [
+    0.8103397768928544,
+    0.8236471447506005
+   ]
+  },
+  "d4": {
+   "ari": 0.8700753243982939,
+   "matieres": 3,
+   "groupes": 3,
+   "entieres": 3,
+   "pures": 2,
+   "separes": 3,
+   "couples": 3,
+   "precision": 0.9872010876844967,
+   "rappel": 0.9392209840387067,
+   "f": [
+    0.8221591126537428,
+    0.8361746922149789
+   ]
+  }
+ },
+ "d05_bouilloire": {
+  "d8": {
+   "ari": 0.9775197245342786,
+   "matieres": 5,
+   "groupes": 5,
+   "entieres": 4,
+   "pures": 4,
+   "separes": 10,
+   "couples": 10,
+   "precision": 0.9922435488951048,
+   "rappel": 0.982980984745882,
+   "f": [
+    0.9350833141397897,
+    0.9483191593586845
+   ]
+  },
+  "d4": {
+   "ari": 0.8452086582743144,
+   "matieres": 5,
+   "groupes": 4,
+   "entieres": 4,
+   "pures": 3,
+   "separes": 8,
+   "couples": 10,
+   "precision": 0.8677949472089334,
+   "rappel": 0.9766035816478558,
+   "f": [
+    0.807532073166723,
+    0.8237067463274369
+   ]
+  }
+ },
+ "d06_lanterne": {
+  "d8": {
+   "ari": 0.977661991943039,
+   "matieres": 7,
+   "groupes": 7,
+   "entieres": 7,
+   "pures": 7,
+   "separes": 21,
+   "couples": 21,
+   "precision": 0.9907498085634561,
+   "rappel": 0.9758482054323321,
+   "f": [
+    0.9478368814735317,
+    0.9535963744473739
+   ]
+  },
+  "d4": {
+   "ari": 0.7555540841966055,
+   "matieres": 7,
+   "groupes": 8,
+   "entieres": 6,
+   "pures": 6,
+   "separes": 21,
+   "couples": 21,
+   "precision": 0.9821955431168523,
+   "rappel": 0.6834811575855125,
+   "f": [
+    0.8849281628852331,
+    0.8907850941992366
+   ]
+  }
+ },
+ "d07_montre": {
+  "d8": {
+   "ari": 0.9937807446762845,
+   "matieres": 4,
+   "groupes": 4,
+   "entieres": 4,
+   "pures": 4,
+   "separes": 6,
+   "couples": 6,
+   "precision": 0.997673517975722,
+   "rappel": 0.9970184171697288,
+   "f": [
+    0.9565090696248563,
+    0.9638102907197179
+   ]
+  },
+  "d4": {
+   "ari": 0.9865748709101975,
+   "matieres": 4,
+   "groupes": 4,
+   "entieres": 4,
+   "pures": 4,
+   "separes": 6,
+   "couples": 6,
+   "precision": 0.9940240922050257,
+   "rappel": 0.9945263178504788,
+   "f": [
+    0.9184968295866872,
+    0.9267287169055332
+   ]
+  }
+ },
+ "d08_tambour": {
+  "d8": {
+   "ari": 0.947584918729108,
+   "matieres": 5,
+   "groupes": 5,
+   "entieres": 4,
+   "pures": 3,
+   "separes": 9,
+   "couples": 10,
+   "precision": 0.9879851206959032,
+   "rappel": 0.9503704363548037,
+   "f": [
+    0.9052363833437701,
+    0.92234049931817
+   ]
+  },
+  "d4": {
+   "ari": 0.9698489641067436,
+   "matieres": 5,
+   "groupes": 4,
+   "entieres": 4,
+   "pures": 3,
+   "separes": 9,
+   "couples": 10,
+   "precision": 0.9817286739540948,
+   "rappel": 0.9828900580126925,
+   "f": [
+    0.8923132149948109,
+    0.9289279272138986
+   ]
+  }
+ },
+ "d09_radio": {
+  "d8": {
+   "ari": 0.9173374096802162,
+   "matieres": 5,
+   "groupes": 5,
+   "entieres": 4,
+   "pures": 2,
+   "separes": 9,
+   "couples": 10,
+   "precision": 0.9297597434291287,
+   "rappel": 0.9765544853755617,
+   "f": [
+    0.7452792468646986,
+    0.7612807170377272
+   ]
+  },
+  "d4": {
+   "ari": 0.9052559671676668,
+   "matieres": 5,
+   "groupes": 5,
+   "entieres": 4,
+   "pures": 2,
+   "separes": 9,
+   "couples": 10,
+   "precision": 0.9181525063320566,
+   "rappel": 0.9753241687315977,
+   "f": [
+    0.6620726001483965,
+    0.6827184907592103
+   ]
+  }
+ },
+ "d10_manette": {
+  "d8": {
+   "ari": 0.9896945315479341,
+   "matieres": 2,
+   "groupes": 2,
+   "entieres": 2,
+   "pures": 2,
+   "separes": 1,
+   "couples": 1,
+   "precision": 0.9981426114826807,
+   "rappel": 0.9918815434261236,
+   "f": [
+    0.9792570483051991,
+    0.9798244976535518
+   ]
+  },
+  "d4": {
+   "ari": 0.9834627271738743,
+   "matieres": 2,
+   "groupes": 2,
+   "entieres": 2,
+   "pures": 2,
+   "separes": 1,
+   "couples": 1,
+   "precision": 0.9917110182296476,
+   "rappel": 0.9923081341999992,
+   "f": [
+    0.9922469753751544,
+    0.9955723426188958
+   ]
+  }
+ },
+ "d12_jarre": {
+  "d8": {
+   "ari": 0.9174240540340598,
+   "matieres": 3,
+   "groupes": 3,
+   "entieres": 3,
+   "pures": 3,
+   "separes": 3,
+   "couples": 3,
+   "precision": 0.94960541364266,
+   "rappel": 0.9501896445671182,
+   "f": [
+    0.970844195201154,
+    0.9769201343485298
+   ]
+  },
+  "d4": {
+   "ari": 0.8435496765118506,
+   "matieres": 3,
+   "groupes": 4,
+   "entieres": 2,
+   "pures": 2,
+   "separes": 3,
+   "couples": 3,
+   "precision": 0.9278376470620475,
+   "rappel": 0.8802890826353423,
+   "f": [
+    0.9245352074819837,
+    0.933254868326265
+   ]
+  }
+ }
+}

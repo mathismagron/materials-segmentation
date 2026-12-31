@@ -5237,6 +5237,27 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Tambour en d4, 11:53 UTC** : la peau n'est plus coupée (32,8 % d'un seul tenant au lieu de 30,6 et 2,3), ARI de 0,948 à **0,970**.
 - **Extension, écrite à 11:56 UTC avant de lire le sac et la bouilloire** : toutes les scènes de `dev2` rendues en d4 de la même façon, et toutes relues par la chaîne inchangée. Critère : sur les douze, ARI moyen plus haut de 0,010 au moins ou deux matières pures de plus, sans que l'autre baisse, et pas plus de deux objets en baisse de 0,02. C'est une question sur les photos, pas sur la chaîne : rien ne se règle de nouveau.
 - **Le sac et la bouilloire en d4, 12:04 UTC : rien.** Les bandes de cuir entre les clous restent rangées avec le doré (2,2 % au lieu de 2,3), et le plastique mat reste coupé (13,1 et 1,6). Sur la bouilloire, le plastique dépoli rejoint même la laque. **Une faute sur trois disparaît, pas deux : la finesse n'est pas la cause commune des pièces minces.** Elle l'est pour le tambour.
+- **Lecture des onze scènes, 2026-12-31 à 13:17 UTC : critère manqué, et dans l'autre sens.** (Le bougeoir n'était pas fini.)
+
+  | scène | d8, comme aujourd'hui | d4, deux fois plus fin |
+  |---|---|---|
+  | `d01_masque` | 1,000 | 1,000 |
+  | `d02_theiere` | 1,000 | 0,987 |
+  | `d03_perceuse` | 0,984 | 0,890 |
+  | `d04_sac` | 0,877 | 0,870 |
+  | `d05_bouilloire` | 0,978 | 0,845 |
+  | `d06_lanterne` | 0,978 | 0,756 |
+  | `d07_montre` | 0,994 | 0,987 |
+  | `d08_tambour` | 0,948 | 0,970 |
+  | `d09_radio` | 0,917 | 0,905 |
+  | `d10_manette` | 0,990 | 0,983 |
+  | `d12_jarre` | 0,917 | 0,844 |
+  | moyenne | **0,962**, 33 pures sur 40, F 0,908 | 0,912, 30 pures, F 0,855 |
+
+  Une seule scène monte (le tambour), neuf baissent. La lanterne et la bouilloire perdent plus de 0,13.
+- **Ce que cela veut dire, et ce que je retire.** À 11:55 UTC j'avais écrit que lire plus fin était un levier. **C'est faux en général.** Changer la finesse des photos abîme les cartes dans les deux sens : `sneakers` perd 0,13 deux fois moins fine, les scènes de synthèse perdent 0,05 deux fois plus fines. La chaîne (règles du découpage, poids, trame) est réglée pour la finesse de ses objets de développement. La peau du tambour recollée est une carte retirée au sort, pas une cause prouvée : je remets cette faute en cause 2 (P9 a raison, t13 se trompe).
+- **À retenir pour tout objet neuf** : lire à la finesse des objets de développement, 0,2 à 0,5 mm par pixel. Lire `sneakers` en d2 reste un essai à faire, sans promesse, et il demanderait d'abord des avis et des pièces qui ne dépendent pas de la taille du pixel.
+- **P8, l'indépendance au dispositif, n'est donc pas acquise pour la résolution.** À signaler au groupe.
 - **d2 indisponible ce soir** : le serveur de MARTINE refuse les téléchargements automatiques, même avec le script officiel (erreur 403, le 2026-12-31 à 11:55 UTC). Environ 15 Go pour `sneakers`.
 
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
