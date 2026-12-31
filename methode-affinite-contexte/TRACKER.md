@@ -5058,7 +5058,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   | P9, scènes `cw7` entières, pour comparer | 0,945 | -3,8 | | +2,0 |
 
   C'est la première fois qu'un lot simulé reproduit la faute de la radio. Laque et satiné, caoutchouc et laque, brillant et mat : P9 dit « même matière » une fois sur deux. **P11 n'avait donc pas testé l'idée qu'elle devait tester**, faute d'exemples, et ma conclusion d'E209 (« nos scènes ne posent pas la question ») était juste pour une raison que je n'avais pas vue.
-- **P12 lancée** dès que 900 scènes v7 sont prêtes (graines 70000 à 71099, environ 1 500 par heure), départ P9, graine 41. Le même contrôle `cv7` se relit au pas 1 000, à côté de la radio.
+- **P12 lancée le 2026-12-31 à 08:42 UTC**, sur 540 scènes v7 au lieu de 1 000 (1 079 lectures, graines 70000 à 70539), pour ne pas attendre : la carte était partagée. Dix-neuf scènes écartées d'avance (tasses, champignon, radios anciennes). Départ P9, graine 41. Le même contrôle `cv7` se relit au pas 1 000, à côté de la radio.
 
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
