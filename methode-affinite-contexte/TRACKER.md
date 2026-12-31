@@ -4890,6 +4890,25 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Suspect 3, la finesse : coupable.** Selon la netteté de la moins nette des deux pièces (part du carré de lecture qui tombe sur elle, E204), par cinquièmes, l'aire des réseaux va de **0,83 à 0,95** et celle des têtes de **0,86 à 0,96**. Tous les avis faiblissent ensemble sur les pièces minces et petites.
 - **Une pesée qui connaît tout cela ne sert à rien** : quatorze propriétés ajoutées à la régression, objet laissé de côté, font passer la perte de 0,332 à 0,329. Il faut mieux voir ces pièces, pas les compter autrement.
 
+### E212. Ce que les photos que nous ne lisons pas apporteraient
+
+- **Demande de xelema** : quand l'information semble manquer, chercher dans ce qu'on n'utilise pas encore, les autres poses de MARTINE, une résolution plus fine, d'autres lampes. Trois mesures, 2026-12-31 de 04:02 à 04:06 UTC, avec P9, entre vraies pièces.
+- **Plus de poses : non.** Aire de P9 quand on moyenne ses lectures sur un nombre croissant de vues :
+
+  | | 2 vues | 4 | 8 | 12 | 16 | 24 |
+  |---|---|---|---|---|---|---|
+  | `sneakers` | 0,921 | 0,926 | 0,948 | 0,943 | 0,942 | 0,946 |
+  | `moka_pot` | 0,975 | 0,984 | 0,986 | 0,988 | 0,988 | 0,990 |
+  | `minotaur` | 0,921 | 0,921 | 0,939 | 0,938 | 0,939 | 0,942 |
+  | `Shoe` | 0,902 | 0,905 | 0,906 | 0,908 | 0,908 | 0,900 |
+  | `Moulage` | 0,991 | 0,992 | 0,993 | 0,993 | 0,993 | 0,994 |
+  | `buddha` | 0,953 | 0,963 | 0,973 | 0,975 | | |
+
+  Le plateau est atteint dès huit vues, et 99 % des pièces y sont vues. Lire les 60 poses restantes ne changerait pas les avis des têtes. Les erreurs sont stables d'une vue à l'autre, ce ne sont pas du bruit.
+- **Des photos plus fines : non, pas pour ces têtes.** `sneakers` relue avec des photos dont la moitié des détails est retirée (réduites de moitié, puis agrandies) : aire de 0,944 contre 0,942, la même sur les pièces minces (0,943 contre 0,941). P9 n'utilise pas la finesse que nous lui donnons déjà. Descendre en d2 ne servirait à rien sans une tête qui apprend à s'en servir. Réserve : le relief au pixel, lui, est resté celui de la photo entière.
+- **D'autres lampes : oui, c'est la piste ouverte.** Les quatre lampes lues évitent le miroir. Voir E209.
+- **Conséquence pour E211** : les pièces minces ne se liront pas mieux avec d'autres photos. C'est la lecture elle-même, par carrés et avec son voisinage, qui les mélange à leurs voisines.
+
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
 - **Vérités de xelema, publiées le 2026-12-30** (`labels-v8`) : `obj_13_mushroom`, `obj_05_hedgehog`, `obj_04_dolphin` d'OpenIllumination. Annotées à la main, validées. **Développement seulement, jamais à l'entraînement.** Consigne : ce sont des peluches en photos JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Ne pas y adapter la chaîne. Elles servent de garde-fou : une version neuve ne doit pas y faire nettement pire que l'actuelle ni que t13. Leurs notes se donnent à part, jamais dans la moyenne des autres objets.
