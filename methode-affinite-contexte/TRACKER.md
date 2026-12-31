@@ -5379,6 +5379,16 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
 - **Ajout, 14:47 UTC, avant lecture** : l'essai 4 se fait aussi sur les trois peluches. L'appareil a été mesuré : ses lampes sont à 90° de la caméra pour la moitié d'entre elles, 73 % sont au-delà de 60°. Dans MARTINE, aucune (45° au plus). La finesse (0,10 à 0,19 mm par pixel), la taille des objets (10 à 19 cm) et les blancs coupés (0,04 % des pixels) sont en revanche les mêmes qu'ici. Les facettes du maillage font 0,6 à 0,9 mm, contre 0,1 à 0,5. Critère : les lampes sont une cause si, avec les trente plus proches de la caméra, M1 et N115 regagnent au moins 0,10 d'aire en moyenne sur les quatre objets.
 
+- **Est-ce le tissu, plutôt que l'appareil ? 14:46 puis 14:55 UTC.** Aire par avis chez nous, entre deux tissus ou cuirs, puis entre deux autres matières :
+
+  | | t13 | M1 | N115 | têtes |
+  |---|---|---|---|---|
+  | deux tissus (`Shoe`, sac, `sneakers`) | 0,77 (+0,6, -1,1) | **0,74** (+0,1, -1,3) | 0,79 (+0,4, -1,4) | 0,81 (+2,0, **+0,6**) |
+  | un tissu et autre chose (six objets) | 0,91 | 0,91 | 0,93 | 0,95 (+2,5, -1,1) |
+  | aucun tissu (quinze objets) | 0,87 | 0,90 | 0,89 | 0,89 (+2,4, -0,4) |
+
+  Tous les avis sont donc plus faibles entre deux tissus, chez nous aussi, et les têtes y disent « même matière ». **Mais la chaîne figée sépare quand même 31 de nos 32 couples de tissus** (74 sur 74 et 82 sur 84 pour les autres). Le tissu affaiblit les avis, il ne suffit pas à expliquer l'échec.
+
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
 - **Vérités de xelema, publiées le 2026-12-30** (`labels-v8`) : `obj_13_mushroom`, `obj_05_hedgehog`, `obj_04_dolphin` d'OpenIllumination. Annotées à la main, validées. **Développement seulement, jamais à l'entraînement.** Consigne : ce sont des peluches en photos JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Ne pas y adapter la chaîne. Elles servent de garde-fou : une version neuve ne doit pas y faire nettement pire que l'actuelle ni que t13. Leurs notes se donnent à part, jamais dans la moyenne des autres objets.
