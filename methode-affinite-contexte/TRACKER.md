@@ -5130,6 +5130,8 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Règle** : celle d'E218, seulement entre deux pièces sous 1,8. Lue avec toutes les poses et à huit poses, niveau par la règle.
 - **Critère, écrit le 2026-12-31 à 11:06 UTC avant tout calcul** : celui d'E218. Une version qui lit toutes les poses ne peut pas entrer en lice pour `dev3`, qui n'en a que huit. Elle dirait seulement ce qu'il faut faire sur MARTINE et sur Vulcan.
 
+- **Lecture, 2026-12-31 à 11:08 UTC : rejetée.** Hors métaux, à huit poses : 0,940 et 59,1. Avec toutes les poses : 0,924 et 58,6. La coupe de l'aluminium ne venait pas de la règle mais des avis à 48 poses eux-mêmes (0,924 dans les deux cas), et la jarre, le Minotaure et `sneakers` retombent. Le gain d'E218 (+2,9 pures) tenait donc à des couples de pièces brillantes, pour de mauvaises raisons. **E218 n'est plus « la voie la plus prometteuse » : c'est un résultat fragile.** Ce qui reste établi : les réseaux séparent les deux plastiques de la radio quand ils lisent 24 poses, et les têtes l'empêchent.
+
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
 - **Vérités de xelema, publiées le 2026-12-30** (`labels-v8`) : `obj_13_mushroom`, `obj_05_hedgehog`, `obj_04_dolphin` d'OpenIllumination. Annotées à la main, validées. **Développement seulement, jamais à l'entraînement.** Consigne : ce sont des peluches en photos JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Ne pas y adapter la chaîne. Elles servent de garde-fou : une version neuve ne doit pas y faire nettement pire que l'actuelle ni que t13. Leurs notes se donnent à part, jamais dans la moyenne des autres objets.
