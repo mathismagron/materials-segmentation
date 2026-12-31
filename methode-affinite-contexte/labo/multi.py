@@ -17,6 +17,7 @@ from affinite_contexte.descripteurs import N_CANAUX, centrer
 from affinite_contexte.modele import I_NORMALE, I_POSITION, Couche, Rasters, Reseau, _bords, _entropie, _perte_regions, _reduire, log_cotes, reduire, transformer
 
 from affinite_contexte.simulateur import N_REFLECTANCE
+from labo.jetons import C as C_JET, FORME as FORME_JET, Ensemble, permuter, reduire_jetons
 from labo.mesures2 import K as K_PLUS, NOMS as NOMS_PLUS, TEINTE_PLUS
 
 COTE = 176
@@ -31,6 +32,7 @@ class Cadre:
     p: torch.Tensor = None  # réflectance vraie [13, H, W], NaN : inconnue. À l'entraînement seulement
     plus: torch.Tensor = None  # mesures en plus [2 K, H, W] de `mesures2` : valeurs puis confiances. Rien : pas lues
     face: torch.Tensor = None  # relief lu dans la photo la plus de face [N_FACE, H, W] (`labo.face`, E101), ou rien
+    jet: torch.Tensor = None  # jetons de lampes [C K, H, W] int8 (`labo.jetons`, E232), ou rien
 
 
 def geo_de(r, P, N, centre, rayon):
@@ -79,7 +81,8 @@ def reduire_cadre(c, f, dy=0, dx=0):
         poids = F.avg_pool2d(bord(k)[None] * m, f)[0]
         plus = torch.cat([somme / poids.clamp_min(1e-6) * (poids > 0), poids / s[0].clamp_min(1e-6)]) * (r.masque > 0)
     face = None if c.face is None else (F.avg_pool2d(bord(c.face)[None] * m, f) / s)[0]
-    return Cadre(r, g, e, p, plus, face)
+    jet = None if c.jet is None else reduire_jetons(F.pad(c.jet, (dx, w - W - dx, dy, h - H - dy)), f, h // f, w // f)
+    return Cadre(r, g, e, p, plus, face, jet)
 
 
 def recentrer(x):
@@ -102,7 +105,7 @@ def decouper(c, y0, x0, h=COTE, w=COTE):
         x[:, m] = recentrer(x[:, m].T).T
     t = Rasters(x, r.relief[:, sq[0], sq[1]], r.masque[s], r.masque_px[sq], q)
     return Cadre(t, c.geo[:, s[0], s[1]], None if c.e is None else c.e[s], None if c.p is None else c.p[:, s[0], s[1]],
-                 None if c.plus is None else c.plus[:, s[0], s[1]], None if c.face is None else c.face[:, s[0], s[1]])
+                 None if c.plus is None else c.plus[:, s[0], s[1]], None if c.face is None else c.face[:, s[0], s[1]], None if c.jet is None else c.jet[:, s[0], s[1]])
 
 
 def aveugler(c):
@@ -112,12 +115,18 @@ def aveugler(c):
     face = None if c.face is None else c.face.clone()
     if face is not None:
         face[-3:-1] = 0  # l'inclinaison dans la vue choisie et ce qu'on y gagne disent aussi la forme
-    return Cadre(replace(c.r, x=x), geo, c.e, c.p, c.plus, face)
+    jet = None if c.jet is None else c.jet.clone()
+    if jet is not None:
+        jet.view(C_JET, -1, *jet.shape[1:])[list(FORME_JET)] = 0
+    return Cadre(replace(c.r, x=x), geo, c.e, c.p, c.plus, face, jet)
 
 
 def tourner_cadre(c, k, perm, teinte=False):
     """Une symétrie de l'image et une permutation des couleurs. La géométrie 3D ne bouge pas : seules ses cellules changent de place."""
-    g, e, p, plus, face = c.geo, c.e, c.p, c.plus, c.face  # les énergies de `face` ne dépendent pas du sens de l'image
+    g, e, p, plus, face, jet = c.geo, c.e, c.p, c.plus, c.face, c.jet
+    if jet is not None and teinte:
+        jet = permuter(jet, perm)
+    # les énergies de `face` ne dépendent pas du sens de l'image
     if p is not None and teinte:
         p = p[[*range(8), *(8 + i for i in perm), 11, 12]]
     if plus is not None and teinte:
@@ -127,8 +136,8 @@ def tourner_cadre(c, k, perm, teinte=False):
         plus = plus[ordre]
     for bit, geste in ((1, lambda x: x.flip(-1)), (2, lambda x: x.flip(-2)), (4, lambda x: x.transpose(-1, -2))):
         if k & bit:
-            g, e, p, plus, face = (None if x is None else geste(x) for x in (g, e, p, plus, face))
-    return Cadre(transformer(c.r, k, perm, teinte), g, e, p, plus, face)
+            g, e, p, plus, face, jet = (None if x is None else geste(x) for x in (g, e, p, plus, face, jet))
+    return Cadre(transformer(c.r, k, perm, teinte), g, e, p, plus, face, jet)
 
 
 def remplir(c, H, W):
@@ -139,7 +148,7 @@ def remplir(c, H, W):
     p, q = (0, W - w, 0, H - h), c.r.q
     r = Rasters(F.pad(c.r.x, p), F.pad(c.r.relief, tuple(x * q for x in p)), F.pad(c.r.masque, p), F.pad(c.r.masque_px, tuple(x * q for x in p)), q)
     return Cadre(r, F.pad(c.geo, p), None if c.e is None else F.pad(c.e, p, value=-1), None if c.p is None else F.pad(c.p, p, value=float("nan")),
-                 None if c.plus is None else F.pad(c.plus, p), None if c.face is None else F.pad(c.face, p))
+                 None if c.plus is None else F.pad(c.plus, p), None if c.face is None else F.pad(c.face, p), None if c.jet is None else F.pad(c.jet, p))
 
 
 def _rope3(q, pos):
@@ -224,7 +233,7 @@ class ReseauCadres(Reseau):
     sobre = False
     paquets = 3  # paquets de cadres de tailles voisines. 1 : tout à la taille du plus grand, comme avant
 
-    def __init__(self, c1=128, c2=192, d=384, couches=8, tetes=6, dim_z=32, c_relief=32, globales=8, teinte=False, physique=False, plus=None, face=0):
+    def __init__(self, c1=128, c2=192, d=384, couches=8, tetes=6, dim_z=32, c_relief=32, globales=8, teinte=False, physique=False, plus=None, face=0, jetons=0):
         super().__init__(c1, c2, d, couches, tetes, dim_z, c_relief)
         self.config.update(globales=globales, teinte=teinte, physique=physique)
         if plus:  # branchement à part pour les mesures de `mesures2` : parti de zéro, il ne change rien au réseau dont on part
@@ -245,6 +254,30 @@ class ReseauCadres(Reseau):
             self.config["face"] = face
             self.face = nn.Sequential(nn.Conv2d(face + 1, 64, 1), nn.GELU(), nn.Conv2d(64, c1, 1))
             nn.init.zeros_(self.face[2].weight), nn.init.zeros_(self.face[2].bias)
+        self.ensemble = None
+        if jetons:  # un ensemble de lampes par cellule (E232), parti de zéro lui aussi
+            self.config["jetons"] = jetons
+            self.ensemble = Ensemble(c1, jetons)
+
+    def _lampes(self, cadres, m):
+        """[B, c1, H, W] : ce que l'ensemble des lampes dit de chaque cellule. À l'entraînement, chaque cadre perd une part de ses jetons, et parfois tous."""
+        B, _, H, W = m.shape
+        sorties = [m.new_zeros(self.config["c1"], H, W) for _ in range(B)]
+        for b, c in enumerate(cadres):
+            if c.jet is None:
+                continue
+            i = torch.nonzero(m[b, 0].flatten() > 0)[:, 0]
+            t, part = c.jet.flatten(1)[:, i].T, 1.0
+            if self.training:
+                u = float(torch.rand(()))
+                if u < 0.1:
+                    continue
+                part = torch.full((len(i),), 0.25 + 0.75 * u, device=m.device)
+            f = (lambda *a: checkpoint(self.ensemble, *a, use_reentrant=False)) if torch.is_grad_enabled() else self.ensemble
+            v = [f(t[a:a + 20_000], part[a:a + 20_000] if torch.is_tensor(part) else part) for a in range(0, len(t), 20_000)]
+            carte = m.new_zeros(self.config["c1"], H * W).index_copy(1, i, torch.cat(v).T.to(m.dtype))
+            sorties[b] = carte.view(-1, H, W)
+        return torch.stack(sorties)
 
     def forward(self, cadres, scene=None):
         """`cadres` : liste de `Cadre`. `scene` : numéro de scène de chaque cadre, croissant. Sans lui, chaque cadre est une scène.
@@ -278,6 +311,8 @@ class ReseauCadres(Reseau):
             if any(c.face is None for c in cadres):
                 raise ValueError("ce réseau lit le relief de face : il manque à un cadre (labo.face, --faces)")
             x1 = x1 + self.face(torch.cat([torch.stack([c.face for c in cadres]), m], 1)) * m
+        if self.ensemble is not None:
+            x1 = x1 + self._lampes(cadres, m) * m
         x1 = _blocs_par_paquets(self.b1, x1, m, plan, 1, sobre)
         x2, m2 = _reduire(x1, m)
         x2 = self.v2(x2) * m2

@@ -36,6 +36,9 @@ class Prise:
     led_axe: np.ndarray = None
     eteintes: np.ndarray = None     # [V, L] images manquantes
     grain_deg: float = None         # normales données lissées puis grenues, comme celles d'un scan fin. Rien : celles des facettes
+    expo: float = 1.0               # exposition : ce qui dépasse 1 est coupé
+    octets: float = None            # photo 8 bits, exposant de sa courbe
+    facette: tuple = None           # (mm, degrés) : facettes d'un maillage reconstruit, chacune penchée au hasard
     graine: int = 0
     notes: dict = field(default_factory=dict)
 
@@ -44,7 +47,8 @@ def prise_de(desc, sc, geo):
     """La prise de vue imparfaite décrite par l'usine (`usine.prise_de_vue`)."""
     d = desc.get("prise") or {}
     h = np.random.default_rng(d.get("graine", 0))
-    p = Prise(bruit=tuple(d.get("bruit", (0, 0))), flou=d.get("flou", 0.0), voile=d.get("voile", 0.0), graine=d.get("graine", 0), gain=d.get("gain"), teinte=d.get("teinte"))
+    p = Prise(bruit=tuple(d.get("bruit", (0, 0))), flou=d.get("flou", 0.0), voile=d.get("voile", 0.0), graine=d.get("graine", 0), gain=d.get("gain"), teinte=d.get("teinte"),
+              expo=d.get("expo", 1.0), octets=d.get("octets"), facette=(d["facette_mm"], d["facette_deg"]) if d.get("facette_mm") else None)
     R, V, L = np.array(desc["R"]), len(desc["C"]), len(desc["I0"])
     if d.get("recalage_px"):
         for k in range(V):
@@ -89,6 +93,21 @@ def _t(x, dtype=torch.float32):
 
 def _monde(R, C, pos, axe):
     return C[:, None] + torch.einsum("vij,lj->vli", R, pos), torch.einsum("vij,lj->vli", R, axe)
+
+
+def _lampes(desc, R, C, pos, axe):
+    """Lampes de chaque vue dans le repère de l'objet : liées à la caméra, ou fixes dans la pièce (`appareils.py`)."""
+    if desc.get("lampes_fixes"):
+        return pos.expand(len(C), *pos.shape).clone(), axe.expand(len(C), *axe.shape).clone()
+    return _monde(R, C, pos, axe)
+
+
+def facettes(P, N, mm, deg, graine):
+    """Normales d'un maillage reconstruit : la même erreur pour tous les points d'une facette de `mm`."""
+    k = torch.floor(P / mm).long()
+    u = ((k[:, 0] * 73856093) ^ (k[:, 1] * 19349663) ^ (k[:, 2] * 83492791) ^ (graine * 2654435761)) % 1_000_003
+    table = torch.randn(4099, 3, generator=torch.Generator(P.device).manual_seed(graine + 9), device=P.device)
+    return torch.nn.functional.normalize(N + math.tan(math.radians(deg)) / 1.177 * table[u % 4099], dim=1)
 
 
 def eclaires(maille, sources, haut_sol, points, normales, bloc=4_000_000):
@@ -160,8 +179,8 @@ def mesurer(sc, reference=0, vues=None, spp=(48, 32), prise=None, brut=False, gr
     W, H = desc.get("taille_image", [n, n])
     cx, cy = desc.get("centre_image", [n / 2 - 0.5, n / 2 - 0.5])
     pos, axe, mu, I0 = (_t(desc[k]) for k in ("led_pos", "led_axe", "mu", "I0"))
-    Lp, La = _monde(R, C, pos, axe)
-    Lpd, Lad = _monde(Rd, C, pos if pr.led_pos is None else _t(pr.led_pos), axe if pr.led_axe is None else _t(pr.led_axe))
+    Lp, La = _lampes(desc, R, C, pos, axe)
+    Lpd, Lad = _lampes(desc, Rd, C, pos if pr.led_pos is None else _t(pr.led_pos), axe if pr.led_axe is None else _t(pr.led_axe))
     L = len(mu)
     if pr.v is None:
         donne = sc.maillage_objet
@@ -192,6 +211,8 @@ def mesurer(sc, reference=0, vues=None, spp=(48, 32), prise=None, brut=False, gr
     touche = face >= 0
     P = torch.where(touche[:, None], C[0] + d * torch.where(touche, t, 0.0)[:, None], 0.0)
     N = donne.normales(face.clamp_min(0)) if pr.grain_deg is None else normales_scan(sc, donne, P, face.clamp_min(0), pr.grain_deg, pr.graine)
+    if pr.facette:
+        N = facettes(P, N, *pr.facette, pr.graine)
     N = torch.where(touche[:, None], N, 0.0)
     N = torch.where((N * d).sum(1, keepdim=True) > 0, -N, N)
 
@@ -204,11 +225,13 @@ def mesurer(sc, reference=0, vues=None, spp=(48, 32), prise=None, brut=False, gr
 
     def capteur(rad, variance):
         """De la radiance à la valeur lue, et le drapeau « non saturé »."""
-        I = rad * gain * vrai
+        I = rad * gain * vrai * pr.expo
         if a or b:
             I = I + ((a + b * I.clamp_min(0)) * variance).sqrt() * torch.randn(I.shape, generator=g, device=DEV)
         I = I.clamp(max=1.0)
-        return I, I.amax(-1) < SATURATION
+        if pr.octets:
+            I = (torch.round(I.clamp_min(0) ** (1 / pr.octets) * 255) / 255) ** pr.octets
+        return I / pr.expo, I.amax(-1) < SATURATION
 
     noms = set(filter(None, remede.split("+")))
     assert noms <= {"debruit", "strate", "adapte"}, remede

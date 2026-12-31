@@ -30,6 +30,9 @@ PART_TORCH = 0.4  # part de la carte que torch peut garder : deux files ont chac
 REMEDE = "strate"  # contre le grain (E085) : tirages mieux répartis, gratuit. `strate+debruit` filtre aussi l'indirect, mais double le temps et la mémoire en production
 
 
+ANGLE = 60.0  # avec `--appareils`, les canaux d'avant et les photos ne lisent que les lampes à moins de cet angle de la caméra (`labo.jetons.proches`). Les jetons les lisent toutes
+
+
 def _ouvrier(entree, sortie, racine, part_tour=0.0, loi="v1"):
     import traceback
 
@@ -69,13 +72,21 @@ def mettre_en_forme(r, desc, ref):
     from labo.trace.extraire import compacter
 
     lot, e, face, place = r
-    deja = {}
+    deja, tout = {}, lot
+    if desc.get("jetons"):
+        from labo.jetons import jetons, proches
+
+        lot = proches(tout, ANGLE)
+        if hasattr(tout, "e_px"):
+            lot.e_px = tout.e_px
     q = rasteriser(lot, garder=deja)
     carte = torch.full(q.masque.shape, -1, dtype=torch.long, device="cuda")
     carte[lot.grille // lot.W, lot.grille % lot.W] = torch.arange(len(lot.grille), device="cuda")
     o = carte[q.masque > 0]
     d = {**compacter(q), "plus": mesures2(lot, RETENUES, deja=deja)[o].T.half().cpu(), "plus_noms": RETENUES, "e": e[o].to(torch.int8).cpu(), "P": lot.P[lot.rep][o].half().cpu(), "N": lot.Ng[lot.rep][o].half().cpu(), "ref": ref, "vues": len(lot.C), "source": desc["source"],
          "famille": desc["famille"], "K": len(desc["mats"]), "axes": lot.axes.cpu(), "origine": False, "fines": desc["famille"] == "petites_pieces"}
+    if desc.get("jetons"):
+        d["jet"], d["appareil"] = jetons(tout, deja["nc"], deja["retour"], graine=ref)[:, o].cpu(), desc.get("appareil", "")
     return d, lot, e
 
 
@@ -131,7 +142,7 @@ def empreinte_code():
     import hashlib
 
     ici = Path(__file__).parent
-    fichiers = [ici.parent / "mesures2.py"] + [ici / f"{x}.py" for x in ("banque", "chaussures", "debruit", "etats", "habillage", "matieres", "mesurees", "mesurer", "pieces", "reliefs", "sombre", "stockage", "textures", "tissus_axf", "traceur", "tuile", "usine")] + [ici / "chaussures.json", ici / "textures.json", ici / "tables_cycles.npz"]
+    fichiers = [ici.parent / "mesures2.py"] + [ici / f"{x}.py" for x in ("banque", "chaussures", "debruit", "etats", "habillage", "matieres", "mesurees", "mesurer", "pieces", "reliefs", "sombre", "stockage", "appareils", "textures", "tissus_axf", "traceur", "tuile", "usine")] + [ici / "chaussures.json", ici / "textures.json", ici / "tables_cycles.npz"]
     return hashlib.sha256(b"".join(f.read_bytes().replace(b"\r\n", b"\n") for f in fichiers)).hexdigest()[:12]
 
 
@@ -145,6 +156,17 @@ def vues_du_tour(alea, desc, ref):
 
     scene = SimpleNamespace(C=np.array(desc["C"]), centre=np.zeros(3), poses=range(len(desc["C"])))
     return choisir_vues(scene, ref, 8 if alea.random() < 0.85 else alea.choice([4, 6, 12]))
+
+
+def autre_appareil(desc, geo, n, sc, T):
+    """La même scène sous un second appareil (`appareils.py`). Les masques se gardent si rien n'y change."""
+    from labo.sim2.appareils import rearmer
+
+    d = rearmer(desc, n)
+    s = T.Scene(d, geo)
+    if d["cote"] == desc["cote"] and (d["support"] is None) == (desc["support"] is None):
+        s.masques = sc.masques
+    return d, s
 
 
 def principal(a):
@@ -201,8 +223,10 @@ def principal(a):
                 continue
             t = time.time()
             for essai in range(3):  # la carte est parfois partagée : on retente, après une attente si sa mémoire est pleine
-                taches = []
+                taches, sc2 = [], None
                 try:
+                    if a.appareils:
+                        desc["jetons"] = True
                     sc = T.Scene(desc, geo)
                     prise = prise_de(desc, sc, geo)
                     alea, V, lus = random.Random(n), len(desc["C"]), []
@@ -222,10 +246,19 @@ def principal(a):
                             taches[-2].result()
                         taches.append(aval(r, desc, ref, a.sortie, f"{n:05d}_{ref}", a.tasser, bons < a.brut))
                         del r
+                        if a.appareils > 1:
+                            if not sc2:
+                                desc2, sc2 = autre_appareil(desc, geo, n, sc, T)
+                                prise2 = prise_de(desc2, sc2, geo)
+                            r = lire(sc2, prise2, ref, vues, spp, n + 1, a.remede)
+                            if r is not None:  # rangée comme une autre pose de la même scène : la perte compare alors les deux appareils
+                                taches.append(aval(r, desc2, ref, a.sortie, f"{n:05d}_{ref + 100}", a.tasser, False))
+                                lus.append(ref + 100)
+                            r = None
                         if a.carte:  # une lecture à la fois : le pic de mémoire est divisé par deux
                             taches[-1].result()
                             torch.cuda.empty_cache()
-                    del sc
+                    sc = sc2 = None
                     erreur = None
                     break
                 except Exception as x:
@@ -249,7 +282,7 @@ def principal(a):
             gpu += time.time() - t
             bons += 1
             en_vol.append((n, {"n": n, **recette(desc, commit), "remede": a.remede, "source": desc["source"], "licence": desc["licence"], "K": len(desc["mats"]), "vues": V, "pas": round(desc["pas"], 3), "refs": lus,
-                               "mats": [{c: m.get(c) for c in ("nom", "sorte", "substance", "tuileA", "tuileB", "finitions")} for m in desc["mats"]], "couleurs": desc["couleurs"], "leds": len(desc["I0"])},
+                               "mats": [{c: m.get(c) for c in ("nom", "sorte", "substance", "tuileA", "tuileB", "finitions")} for m in desc["mats"]], "couleurs": desc["couleurs"], "leds": len(desc["I0"]), **({"appareil": desc2["appareil"], "leds2": len(desc2["I0"])} if a.appareils > 1 else {})},
                            taches))
             noter(j)
             if a.carte:
@@ -276,6 +309,7 @@ if __name__ == "__main__":
     p.add_argument("--brut", type=int, default=0)
     p.add_argument("--miroir", action="store_true", help="ces photos comptent deux lampes au miroir, dont une sombre (E209)")
     p.add_argument("--lampes", type=int, default=0, help="E112 : garde aussi la photo de base et autant de photos sous une seule lampe de chaque lecture (`labo.lampes`)")
+    p.add_argument("--appareils", type=int, default=0, help="1 : ajoute les jetons de lampes (E232). 2 : chaque lecture est refaite sous un second appareil (`appareils.py`, E231), sous le numéro de pose + 100")
     p.add_argument("--part_tour", type=float, default=0.0, help="part des scènes dont les caméras font le tour : les poses de référence s'y répartissent, chacune aidée de ses voisines")
     p.add_argument("--loi", default="v2", help="v1 : la loi d'E083, refaite à l'identique. v2 : vraies pièces, métaux corrigés, états et lueur. v2-etats-metaux-lueur : sans eux. sombre : matières très sombres (`sombre.py`). v3+mesurees, v3-proches+mesurees : de vraies matières (`mesurees.py`). v3+tissus, v3+tissus_simules : lots d'essai")
     p.add_argument("--carte", type=float, default=0.0, help="Gio que torch peut garder, quand la carte est partagée. 0 : comme en production")

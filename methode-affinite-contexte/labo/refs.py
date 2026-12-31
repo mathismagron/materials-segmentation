@@ -5,6 +5,7 @@ python -m labo.refs <sortie> [--part i/n] [--lot s|validation|<objet>:<jeu>:<tie
 """
 
 import argparse
+import os
 import time
 from pathlib import Path
 
@@ -17,6 +18,7 @@ from affinite_contexte.garde import GARDE_VERITE
 from affinite_contexte.lecture import charger_scene, charger_sphere, choisir_vues
 from affinite_contexte.modele import rasteriser
 from affinite_contexte.plan import OBJETS, validation
+from labo.jetons import jetons, proches
 from labo.mesures2 import RETENUES, mesures2
 from labo.photos import au_hasard, choisir_par_reflet
 from labo.trace.extraire import compacter
@@ -27,13 +29,16 @@ def cadre(scene, ref, vues, dev):
     """Raster compact d'une vue de référence, avec le point et la normale de chaque cellule."""
     scene.poses = list(vues)
     c = extraire(scene, ref, len(vues))
-    lot = depuis_cache(c, None, dev)
-    r = rasteriser(lot)
+    lot, deja = depuis_cache(c, None, dev), {}
+    if angle := float(os.environ.get("JETONS", 0)):  # E232 : les jetons lisent toutes les lampes, le reste seulement les proches de la caméra
+        tout, lot = lot, proches(lot, angle)
+    r = rasteriser(lot, garder=deja)
     carte = torch.full(r.masque.shape, -1, dtype=torch.long)
     g = lot.grille.cpu()
     carte[g // lot.W, g % lot.W] = torch.arange(len(g))
     o = carte[r.masque.cpu() > 0]
-    return {**compacter(r), "plus": mesures2(lot, RETENUES).cpu()[o].T.half(), "plus_noms": RETENUES, "P": lot.P[lot.rep].cpu()[o].half(), "N": lot.Ng[lot.rep].cpu()[o].half(), "ref": ref, "vues": len(vues),
+    jet = {"jet": jetons(tout, deja["nc"], deja["retour"])[:, o.to(dev)].cpu(), "angle": angle} if angle else {}
+    return {**compacter(r), **jet, "plus": mesures2(lot, RETENUES).cpu()[o].T.half(), "plus_noms": RETENUES, "P": lot.P[lot.rep].cpu()[o].half(), "N": lot.Ng[lot.rep].cpu()[o].half(), "ref": ref, "vues": len(vues),
             "place": {"forme": c["forme"], "origine": c["origine"], "cellules": c["cellules"]}}
 
 

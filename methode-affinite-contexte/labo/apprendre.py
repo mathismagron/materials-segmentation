@@ -68,7 +68,11 @@ def cadres_de(ds, dev, rare=6):
         if "face" in d:
             face = torch.zeros(len(d["face"]), *r.masque.shape, device=dev)
             face[:, r.masque > 0] = d["face"].to(dev)
-        s.append(Cadre(r, geo_de(r, p, d["N"].to(dev).float(), centre, rayon), carte, vrai, plus, face))
+        jet = None
+        if "jet" in d:
+            jet = torch.zeros(len(d["jet"]), *r.masque.shape, device=dev, dtype=torch.int8)
+            jet[:, r.masque > 0] = d["jet"].to(dev)
+        s.append(Cadre(r, geo_de(r, p, d["N"].to(dev).float(), centre, rayon), carte, vrai, plus, face, jet))
     return s
 
 
@@ -361,6 +365,8 @@ def entrainer(a):
         manque = [n for d, f in zip(a.traces, a.faces) for n in (yeux.verifier if True in des_yeux else verifier)(d, f)]
         assert not manque, f"{len(manque)} scènes sans relief de face (labo.face), dont {manque[:5]}"
         extra["face"] = yeux.N_YEUX if True in des_yeux else N_FACE
+    if a.jetons:
+        extra["jetons"] = a.jetons
     if a.depart:
         reseau = depuis(a.depart, dev, globales=a.globales, teinte=a.teinte, physique=a.physique > 0, **extra)
     else:
@@ -391,7 +397,7 @@ def entrainer(a):
         statistiques_plus(reseau, sources, parts, alea)
         noter(plus=plus, moyenne_plus=[round(float(x), 3) for x in reseau.moyenne_plus], ecart_plus=[round(float(x), 3) for x in reseau.ecart_plus])
     ema = copy.deepcopy(reseau).eval()
-    neufs = [p for n, p in reseau.named_parameters() if n.startswith(("globales", "place3", "tete", "entree_plus", "face"))]
+    neufs = [p for n, p in reseau.named_parameters() if n.startswith(("globales", "place3", "tete", "entree_plus", "face", "ensemble"))]
     ids = {id(p) for p in neufs}
     groupes = []
     for ps, mult in ((neufs, a.lr_neuf), ([p for p in reseau.parameters() if id(p) not in ids], 1.0)):
@@ -529,6 +535,7 @@ def options():
     p.add_argument("--p_recolore", type=float, default=0.25)
     p.add_argument("--eval_toutes", type=float, default=5.0)
     p.add_argument("--plus", nargs="*", help="lit les mesures de `mesures2` dans les fichiers de scènes. Sans noms : celles retenues par le tri")
+    p.add_argument("--jetons", type=int, default=0, metavar="D", help="lit l'ensemble des lampes de chaque cellule (`labo.jetons`, E232), par un étage de largeur D. Zéro : non")
     p.add_argument("--p_sans_plus", type=float, default=0.25, help="part des scènes lues sans ces mesures, avec `--plus`")
     return p
 

@@ -13,6 +13,7 @@ partagent la même exposition. Les lampes gardées sont éloignées les unes des
 import argparse
 import json
 import math
+import os
 from pathlib import Path
 
 import numpy as np
@@ -159,6 +160,12 @@ def reel(a):
             scene = charger_scene(jeu, objet, tier)
             toutes, gardees = list(scene.poses), []
 
+            def lire(c):  # avec `JETONS`, les photos ne montrent que les lampes proches de la caméra, comme les canaux (E232)
+                from labo.jetons import proches
+
+                angle, lot = float(os.environ.get("JETONS", 0)), depuis_cache(c, None, a.dev)
+                return proches(lot, angle) if angle else lot
+
             def ecrire(nom, d, toile, masque, pris, expo=None):
                 for n, im in zip(["base", *(f"l{j}" for j in range(len(pris)))], toile):
                     Image.fromarray(im).save(a.sortie / f"{nom}_{n}.png")
@@ -176,9 +183,9 @@ def reel(a):
                 assert all(np.array_equal(c[x], d["place"][x]) for x in ("forme", "origine", "cellules")), f"{nom} : cadre différent"
                 d = {"ref": d["ref"], "place": d["place"]}
                 if a.commune:
-                    gardees.append((nom, d, *images(depuis_cache(c, None, a.dev), a.lampes, brutes=True, vive=a.vive, miroir=a.miroir)))
+                    gardees.append((nom, d, *images(lire(c), a.lampes, brutes=True, vive=a.vive, miroir=a.miroir)))
                 else:
-                    ecrire(nom, d, *images(depuis_cache(c, None, a.dev), a.lampes, vive=a.vive, miroir=a.miroir))
+                    ecrire(nom, d, *images(lire(c), a.lampes, vive=a.vive, miroir=a.miroir))
             if gardees:  # E161 : une seule exposition par objet. Un même point garde sa clarté d'une vue à l'autre
                 expo = exposition(torch.cat([b["clarte"][:20_000] for _, _, b, _ in gardees]))
                 for nom, d, b, pris in gardees:

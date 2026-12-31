@@ -109,6 +109,8 @@ def tasser(d):
             octets = np.ascontiguousarray(u.view(np.uint8).reshape(-1, 2).T)
             paquet = torch.frombuffer(bytearray(z.compress(octets.tobytes())), dtype=torch.uint8)  # un `bytes` serait gonflé de moitié par `torch.save`
             s[c] = {"zstd16": paquet, "forme": tuple(v.shape)}
+        elif c == "jet":
+            s[c] = {"zstd8": torch.frombuffer(bytearray(z.compress(np.ascontiguousarray(v.numpy()).tobytes())), dtype=torch.uint8), "forme": tuple(v.shape)}
     return s
 
 
@@ -121,4 +123,8 @@ def lire_lecture(chemin):
 
             o = np.frombuffer(zstandard.ZstdDecompressor().decompress(v["zstd16"].numpy()), np.uint8).reshape(2, -1)
             d[c] = torch.from_numpy(np.ascontiguousarray(o.T).view(np.float16).reshape(v["forme"]))
+        elif isinstance(v, dict) and "zstd8" in v:
+            import zstandard
+
+            d[c] = torch.from_numpy(np.frombuffer(zstandard.ZstdDecompressor().decompress(v["zstd8"].numpy()), np.int8).reshape(v["forme"]).copy())
     return d

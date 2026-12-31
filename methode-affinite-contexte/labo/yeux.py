@@ -77,7 +77,7 @@ def decrire(a):
 
     fine = torch.load(a.tete, map_location="cpu", weights_only=True).get("genre") == "fine"
     if fine:  # E146 : une description tous les deux pixels
-        from labo.tete_fine import charger_etat, lire_cellules
+        from labo.tete_fine import charger_etat, lire_cellules, pas_mm, relief_plein
     tete, modele = charger_etat(a.tete, a.dev)
     a.yeux.mkdir(parents=True, exist_ok=True)
     (a.yeux / "yeux.txt").write_text(f"{a.tete} {a.images} images, {a.cote} pixels\n")
@@ -101,7 +101,8 @@ def decrire(a):
                 h, w = d["masque"].shape
                 cel = np.flatnonzero(d["masque"].numpy().ravel() > 0)
                 if fine:
-                    v = lire_cellules(modele, tete, vues, base, mp, (h, w, d["q"]), cel, "768-1280", a.dev, a.decalages)
+                    r, mm = (relief_plein(d), pas_mm(d["P"].float().numpy(), cel, (h, w, d["q"])) / d["q"]) if tete.relief else (None, 0.0)
+                    v = lire_cellules(modele, tete, vues, base, mp, (h, w, d["q"]), cel, "768-1280", a.dev, a.decalages, relief=r, mm=mm)
                 else:
                     v = lire_vue(modele, vues, mp, (h, w, d["q"]), cel, a.cote, lambda c: lire_tete(tete, c, base.to(a.dev)), a.dev, decalages=a.decalages, paquet=0 if tete.contexte else a.paquet)
                 sortie.submit(ecrire, n, v.half().cpu().numpy())

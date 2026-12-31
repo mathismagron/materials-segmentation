@@ -468,6 +468,8 @@ def descripteurs(lot, gris=None, bloc=40_000, garder=None):
     poids_px = _par_cellule(torch.ones_like(residu), lot, n_c)
     moyenne = lambda x: _par_cellule(x, lot, n_c) / (poids_px[:, None] if x.dim() > 1 else poids_px)
     nc = normer(moyenne(nu))
+    if garder is not None:
+        garder["nc"] = nc
     rgb_c, residu_c, conf_c, lisse_c = moyenne(rgb), moyenne(residu), moyenne(confiance), normer(moyenne(lisse))
     s_ref, t_ref = moyenne(somme), moyenne(total)
     exces_c = moyenne(exces)
