@@ -5417,7 +5417,7 @@ Machine créée le 2026-12-27 à 18:46 UTC après 5 h 40 d'attente, supprimée l
 
 Écrites le 2026-12-31, à la fin de la cinquième phase. Elles passent avant celles du 2026-12-28, gardées dessous. Détail, durées et points d'arrêt dans `VULCAN.md`.
 
-- [ ] 1. **Lire `sneakers` en d2** (environ 15 Go, à récupérer depuis un poste du groupe, le serveur refusait nos machines). La pente est raide en dessous de d4 (E223).
+- [ ] 1. **Rendre la chaîne indifférente à la finesse des photos.** Deux fois moins ou deux fois plus fin, elle perd 0,05 à 0,13 (E223). Découpage, trame et poids sont réglés pour 0,2 à 0,5 mm par pixel. Lire `sneakers` en d2 (15 Go, à récupérer depuis un poste du groupe) ne vaut qu'après.
 - [ ] 2. **De vraies photos d'une même matière** sous d'autres plis, d'autres faces et d'autres finitions. Les matières coupées sont la moitié des avis faux, et les scènes simulées n'y changent rien (E155, E190, E211).
 - [ ] 3. **Une tête qui rend aussi sa sûreté**, apprise en entier avec des façades planes sans reflet (E216 à E219).
 - [ ] 4. **Mesurer ce que la tête fait d'un lot avant de l'apprendre.** Un lot résolu à plus de 0,90 n'apprend rien (E202, E209, E216).
