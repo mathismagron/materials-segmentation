@@ -5047,6 +5047,16 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   1. Lot de contrôle `cv7`, 100 graines (98700 à 98799), lampes au miroir. Si P9 y fait plus de 0,90 d'aire, l'idée s'arrête : ce n'est pas non plus ce qui manque. Sous 0,80, la lacune est prouvée.
   2. Alors essai P12 : 1 000 scènes v7 pour 40 % des exemples simulés, départ P9, 3 000 pas au plus. Au pas 1 000, radio lue avec les lampes au miroir : brillant et satiné sous +1 (P9 à +2,3), arrêt sinon. Cote dans une même matière pas plus basse de 0,3.
   3. Cartes, au même critère que P11 (E209).
+- **Contrôle lu, 2026-12-31 à 08:19 UTC : la lacune est prouvée.** 110 vues, entre les seules pièces lisses de même couleur :
+
+  | | aire | cote, deux matières | couples au-dessus de zéro | cote, même matière |
+  |---|---|---|---|---|
+  | P9 | **0,760** | -0,5 | **56 %** | +2,2 |
+  | P11, pas 1 000 | 0,770 | -0,8 | 49 % | +2,0 |
+  | P9, scènes `cw7` entières, pour comparer | 0,945 | -3,8 | | +2,0 |
+
+  C'est la première fois qu'un lot simulé reproduit la faute de la radio. Laque et satiné, caoutchouc et laque, brillant et mat : P9 dit « même matière » une fois sur deux. **P11 n'avait donc pas testé l'idée qu'elle devait tester**, faute d'exemples, et ma conclusion d'E209 (« nos scènes ne posent pas la question ») était juste pour une raison que je n'avais pas vue.
+- **P12 lancée** dès que 900 scènes v7 sont prêtes (graines 70000 à 71099, environ 1 500 par heure), départ P9, graine 41. Le même contrôle `cv7` se relit au pas 1 000, à côté de la radio.
 
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
