@@ -4669,6 +4669,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Origine** : un agent neuf (graphes et agglomération) a rejoué les décisions de vingt-six objets. L'épreuve du décor (E148) compare le reflet de deux groupes brillants de couleurs différentes, parce que les têtes se laissent tromper par la couleur. Mais elle n'est tentée que si la somme des avis, têtes comprises, dépasse -2. Entre l'anse et le corps du sac, la somme vaut -2,16 : l'épreuve ne regarde jamais le reflet, qui est pourtant le même (écart 0,03 pour 0,25 permis). Vérifié dans le code (`candidats`, `COTE_MIN`).
 - **Correction** : la borne est retirée (`COTE_DECOR=-9`). Les autres gardes restent : les deux groupes brillent, reflets de même teinte, contact d'au moins 0,4 ou un réseau physique qui dit oui, écart de reflet de 0,25 au plus.
 - **Critère, écrit le 2026-12-31 à 01:36 UTC avant les cartes officielles** (l'agent a lu des notes avant la reprise des bords, sur les points) : sac à 0,85 au moins, aucun autre des dix-neuf objets ni des quatre scènes en baisse de plus de 0,002, `plate` et théière entières, champignon à 0,87 au moins. Le gain ne tient qu'à un objet : il compte comme la réparation d'une garde mal posée, pas comme une preuve de généralité.
+- **Lecture, 2026-12-31 à 01:53 UTC : critère tenu sur les dix-neuf objets.** Sac de 0,706 à **0,872**, aucun autre objet ne change. ARI moyen de 0,935 à **0,944**, F à 0,5 mm 0,817, mêmes 58 matières pures. Restent à lire les quatre scènes et les peluches, avec la candidate.
 
 ### E199. Les bords au pixel, avec la tête P9
 
@@ -4696,6 +4697,17 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Portée, comptée sans regarder une cote** : sac 97 couples de cuir et 22 autres, manette 593, perceuse 1 368, `sneakers` 275, `Shoe` 215, tambour 240, lanterne 122, radio 70, minotaur 15, jarre aucun.
 - **Limite connue d'avance** : un blanc et un noir n'ont pas de canal commun. La théière et l'assiette n'y gagnent rien.
 - **Critère, écrit le 2026-12-31 à 01:50 UTC avant toute cote sur les pièces** : liste à deux graines, même niveau (-0,6), même poids. ARI moyen des dix-neuf plus haut de 0,006 au moins, sac à 0,82 au moins, aucun objet en baisse de plus de 0,02, pas moins de matières pures. Puis, sur ce qui n'a pas servi à inventer l'idée (quatre scènes, trois peluches, dont la baleine et son velours en deux couleurs) : pas de baisse de plus de 0,01 en moyenne. L'épreuve du décor sans borne (E198) répare aussi le sac : les deux se lisent séparément, puis ensemble.
+
+### E201. La couleur du miroir : un veto entre métaux
+
+- **La faute la plus chère de la liste** : cuivre martelé et nickel réunis sur la lanterne (12,3 % de sa surface, 0,105 d'ARI). La teinte du reflet avait été essayée puis rejetée deux fois : 0,2 d'écart entre les deux métaux, pour 0,11 à 0,18 à l'intérieur d'un seul.
+- **Deux agents neufs ont trouvé séparément pourquoi cette lecture échouait.**
+  1. Notre mesure moyenne par cellule des excès faibles, où entrent le diffus et la couleur des objets voisins. En ne gardant que les couples (pixel, lampe) où la lumière dépasse vingt fois la médiane du pixel, sans les pixels saturés, on lit la constante physique du métal, à 0,03 près : nickel (+0,09, -0,14) pour (+0,08, -0,14) dans la scène, cuivre (+0,41, -0,17) pour (+0,39, -0,17), laiton (+0,27, -0,74) pour (+0,25, -0,74), en logarithme de rouge sur vert et de bleu sur vert. L'écart entre cuivre et nickel passe de 1,6 à 28 dispersions.
+  2. La variation d'un même métal suit une loi : après deux rebonds, sa couleur compte deux fois. En logarithme, elle glisse sur une demi-droite partie du blanc, d'une à deux fois la valeur simple. L'or usé de la montre va de 1,0 à 1,95 fois, à 0,013 de la droite.
+- **C'est donc une cause 1** : l'information était dans les photos, et nous ne la mesurions pas.
+- **`labo.pic`** : teinte au pic de chaque pièce, puis un veto dans la réunion, recalculé entre groupes à chaque pas (deux pièces lues au moins de chaque côté). Il coupe si les teintes sont à plus de 0,25 et trois dispersions, et si l'une n'est pas un rebond de l'autre (rapport de 1 à 2,2, à 0,10 de la droite). Il ne sait que séparer, et il se tait sans pic.
+- **Réglages** : ceux des deux agents, fixés d'après onze objets de développement. Ils ne changent plus.
+- **Critère, écrit le 2026-12-31 à 01:55 UTC avant toute carte** : sur la chaîne à deux graines sans borne de décor (E198), même niveau. Lanterne plus haute de 0,08 au moins et une matière pure de plus, aucun autre objet en baisse de plus de 0,005. Puis, sur ce que les agents n'ont pas mesuré : les scènes `s12_montre`, `s13_moulin_cafe` et `s14_polaroid` pas plus basses de 0,003 en moyenne.
 
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
