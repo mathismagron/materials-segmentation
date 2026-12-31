@@ -5299,6 +5299,18 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
   **Deux parties cassent, pas trois.** Les têtes ne sentent pas la finesse, comme E212 l'avait vu. Les réseaux, si : la bouilloire, la jarre et le tambour bougent avec eux seuls. Et la lanterne et la perceuse ne perdent rien avec les avis d4 sur les pièces d8 : là, ce sont les pièces ou la trame.
 - **`sneakers` en d2, attente écrite le 2026-12-31 à 14:23 UTC avant calcul.** Les photos sont arrivées à 14:17, déposées par le propriétaire du projet. Chaîne figée, mêmes 24 poses, notée sur les cellules d4, zone de réglage. J'attends une note **plus basse** que 0,778, entre 0,65 et 0,75, comme les scènes de synthèse en d4. Si elle est plus haute de 0,02 au moins, ou le F à 0,5 mm de 0,03, `sneakers` fait exception et la finesse redevient une piste pour les tissus. Rien ne se règle, et la chaîne figée ne change pas.
+- **Lecture unique de `sneakers` en d2, 2026-12-31 à 15:31 UTC : la chaîne ne perd rien. Mon attente était fausse.** Mêmes 24 poses, mêmes points notés, chaîne figée (`resultats/e223_sneakers_d2.json`) :
+
+  | `sneakers`, zone de réglage | d4 | **d2** |
+  |---|---|---|
+  | ARI | 0,778 | **0,779** |
+  | matières entières, pures, sur 14 | 12, 8 | **13**, 8 |
+  | contours justes à 0,5 mm (F) | **0,651** | 0,647 |
+  | contours justes à 1 mm (F) | 0,742 | **0,821** |
+  | doublure et semelle réunies | 0,838 | 0,837 |
+  | plastiques réunis | 0,838 | 0,839 |
+
+  Ni gain ni perte à 0,5 mm, un vrai mieux à 1 mm. **Pourquoi pas mieux à 0,5 mm** : la chaîne ajuste ses cellules à la taille de l'objet, 6 pixels de côté en d2 contre 3 en d4. Elles mesurent donc les mêmes 0,7 mm environ. Des photos plus fines ne donnent pas de cellules plus fines. Rien n'entre dans la chaîne. Calcul : 47 minutes sur une carte partagée.
 - **À retenir pour tout objet neuf** : lire à la finesse des objets de développement, 0,2 à 0,5 mm par pixel. Lire `sneakers` en d2 reste un essai à faire, sans promesse, et il demanderait d'abord des avis et des pièces qui ne dépendent pas de la taille du pixel.
 - **P8, l'indépendance au dispositif, n'est donc pas acquise pour la résolution.** À signaler au groupe.
 - **d2 indisponible ce soir** : le serveur de MARTINE refuse les téléchargements automatiques, même avec le script officiel (erreur 403, le 2026-12-31 à 11:55 UTC). Environ 15 Go pour `sneakers`.

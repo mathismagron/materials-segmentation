@@ -1,0 +1,74 @@
+{
+ "sneakers": {
+  "d4": {
+   "ari": 0.7783935410104492,
+   "entieres": 12,
+   "pures": 8,
+   "matieres": 14,
+   "separes": 88,
+   "couples": 91,
+   "groupes": 13,
+   "variantes": {
+    "doublures_et_semelle": {
+     "ari": 0.8378971823803456,
+     "entieres": 12,
+     "pures": 9,
+     "matieres": 13,
+     "separes": 76,
+     "couples": 78,
+     "groupes": 13
+    },
+    "plastiques_reunis": {
+     "ari": 0.8379975496146461,
+     "entieres": 11,
+     "pures": 9,
+     "matieres": 13,
+     "separes": 76,
+     "couples": 78,
+     "groupes": 13
+    }
+   },
+   "precision": 0.8082458062125918,
+   "rappel": 0.9174226007281667,
+   "f": [
+    0.6506911656866036,
+    0.741688509398163
+   ]
+  },
+  "d2": {
+   "ari": 0.778575836119592,
+   "entieres": 13,
+   "pures": 8,
+   "matieres": 14,
+   "separes": 88,
+   "couples": 91,
+   "groupes": 12,
+   "variantes": {
+    "doublures_et_semelle": {
+     "ari": 0.8370536111109033,
+     "entieres": 13,
+     "pures": 9,
+     "matieres": 13,
+     "separes": 76,
+     "couples": 78,
+     "groupes": 12
+    },
+    "plastiques_reunis": {
+     "ari": 0.8393660185039511,
+     "entieres": 12,
+     "pures": 9,
+     "matieres": 13,
+     "separes": 76,
+     "couples": 78,
+     "groupes": 12
+    }
+   },
+   "precision": 0.7740033895672928,
+   "rappel": 0.9202457626705726,
+   "f": [
+    0.6473629013101475,
+    0.8213796531235446
+   ]
+  }
+ }
+}
