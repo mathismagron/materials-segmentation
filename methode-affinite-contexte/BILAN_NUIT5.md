@@ -1,0 +1,215 @@
+# Bilan de la cinquième phase : la liste de toutes nos fautes, leur cause, et une chaîne plus juste
+
+Du 2026-12-30 au 2026-12-31, branche `exp/E111-vers-sneakers`, fiches E155 à E223 de [`TRACKER.md`](TRACKER.md). Suite de [`BILAN_NUIT4.md`](BILAN_NUIT4.md). Lisible sans avoir rien suivi.
+
+Les notes sont des ARI : 1 veut dire que la carte est celle de l'annotation, 0 qu'elle ne vaut pas mieux que le hasard. Une matière est « pure » quand 80 % de sa surface tient dans un groupe, et que ce groupe est fait d'elle à 80 %.
+
+## L'essentiel
+
+- **`sneakers` passe de 0,65 à 0,78** depuis la veille, et de 0,65 à **0,82** sur l'autre moitié de la chaussure, qui n'a servi à aucun réglage mais que j'avais entrevue. t13 fait 0,51 et 0,54. Avec la doublure et la semelle comptées ensemble, que personne ne sait séparer sur les photos : 0,84 et 0,85.
+- **Dix scènes neuves, lues une seule fois : 0,942**, contre 0,926 pour t13 et 0,894 pour la chaîne de la preuve. Ces deux gains sont établis, et aucune scène ne baisse. Face à la chaîne d'avant-hier (0,937), le gain ne l'est pas.
+- **Les deux preuves d'un autre dispositif, `obj_16` et `obj_18` : cartes scellées à 13:17 UTC, en attente des vérités.**
+- **Il reste 2,3 % de la surface mal rangée à coup sûr**, contre 3,3 % la veille au soir. La liste complète est plus bas, avec le prix de chaque faute et sa cause. Un peu plus de la moitié vient d'avis faux, un tiers des contours, presque rien de la décision.
+- **La chaîne est réglée pour une finesse de photo.** Deux fois moins fin, `sneakers` perd 0,13. Deux fois plus fin, onze scènes de synthèse perdent 0,05. C'est une limite que je ne connaissais pas.
+- **`lego`, vraies photos jamais lues par cette chaîne** : une vingtaine de couleurs d'un même plastique dans un seul groupe, les briques transparentes dans un autre. C'est la définition du projet, sur un objet qui n'a servi à rien.
+
+![lego](figures/nuit5_lego.jpg)
+
+*`lego` : photo, puis groupes trouvés. Trois fautes restent : la barre noire, quelques briques sombres, la brique aux yeux. Photos MARTINE, CC BY 4.0.*
+
+## Les preuves, lues une seule fois
+
+**`dev3`, dix scènes neuves** faites par un agent sans voir nos cartes, scellées, puis lues une fois à 11:57 UTC, chaîne figée. ARI, puis matières pures sur 49 :
+
+| | t13 | E140 | à trame | **figée** |
+|---|---|---|---|---|
+| ARI moyen | 0,926 | 0,894 | 0,937 | **0,942** |
+| matières pures, entières | 35, 43 | 36, 43 | 36, 45 | **40, 47** |
+| contours à 0,5 mm (F) | 0,832 | 0,807 | 0,872 | 0,872 |
+| la chaîne figée fait mieux de | +0,016 [+0,008, +0,024] | +0,048 [+0,017, +0,095] | +0,005 [-0,004, +0,014] | |
+
+**Ce que cela dit sans l'arranger** : l'écart avec la chaîne d'avant-hier valait +0,022 sur nos objets de développement. Les trois quarts ne se retrouvent pas ailleurs. Et t13 est bien plus fort sur ces scènes simulées, son terrain, que sur de vraies photos.
+
+**La seconde moitié de `sneakers`** (zone de contrôle, inscrite au registre, pas aveugle) : t13 0,539, E140 0,567, à trame 0,650, figée **0,817** [0,73, 0,91].
+
+**`obj_16_friends_cup` et `obj_18_fabric_hat`** : cartes de t13, E140, la chaîne à trame et la chaîne figée faites sans les regarder, scellées à 13:17 UTC (empreinte `e2fcce588eb4e470`). Vérités demandées, pas encore lues.
+
+**Ce que `obj_16` et `obj_18` disent, et ne disent pas.** Ce sont une tasse et un chapeau de tissu, photographiés par un autre dispositif, en JPEG 8 bits, sur des maillages reconstruits. Ils disent si la méthode tient sur un autre dispositif. Ils ne disent pas si elle découpe bien une chaussure.
+
+## Les notes sur les objets de développement
+
+Dix-neuf objets de développement. Chaque note utilise des poids appris **sans l'objet noté** et un niveau de réunion choisi par une règle écrite. ARI, puis matières pures sur le nombre de matières.
+
+| Objet | t13 | chaîne de la preuve (E140) | chaîne à trame | **chaîne figée** |
+|---|---|---|---|---|
+| **`sneakers`**, photo, zone de réglage | 0,509, 4/14 | 0,561, 3/14 | 0,655, 6/14 | 0,778, 8/14 |
+| `moka_pot`, photo | 0,874, 2/3 | 0,947, 2/3 | 0,985, 2/3 | 0,987, 2/3 |
+| `minotaur`, photo | 0,131, 0/3 | 0,969, 3/3 | 0,957, 2/3 | 0,956, 2/3 |
+| `buddha`, photo | 0,934, 1/3 | 0,984, 2/3 | 0,984, 2/3 | 0,983, 2/3 |
+| `plate`, photo | 0,989, 1/1 | 0,999, 1/1 | 1,000, 1/1 | 1,000, 1/1 |
+| `Shoe`, matières mesurées | 0,647, 1/7 | 0,805, 6/7 | 0,783, 6/7 | 0,816, 6/7 |
+| `Moulage`, matières mesurées | 0,555, 2/4 | 0,974, 4/4 | 0,967, 4/4 | 0,972, 4/4 |
+| `d01_masque` | 1,000, 1/1 | 1,000, 1/1 | 1,000, 1/1 | 1,000, 1/1 |
+| `d02_theiere` | 0,863, 1/1 | 0,995, 1/1 | 0,965, 1/1 | 1,000, 1/1 |
+| `d03_perceuse` | 0,937, 4/4 | 0,985, 4/4 | 0,972, 4/4 | 0,984, 4/4 |
+| `d04_sac` | 0,868, 2/3 | 0,876, 2/3 | 0,864, 2/3 | 0,877, 2/3 |
+| `d05_bouilloire` | 0,814, 3/5 | 0,911, 3/5 | 0,976, 4/5 | 0,978, 4/5 |
+| `d06_lanterne` | 0,970, 7/7 | 0,872, 5/7 | 0,864, 5/7 | 0,978, 7/7 |
+| `d07_montre` | 0,981, 3/4 | 0,987, 3/4 | 0,988, 3/4 | 0,994, 4/4 |
+| `d08_tambour` | 0,937, 3/5 | 0,944, 3/5 | 0,947, 3/5 | 0,948, 3/5 |
+| `d09_radio` | 0,742, 2/5 | 0,693, 2/5 | 0,885, 2/5 | 0,917, 2/5 |
+| `d10_manette` | 0,994, 2/2 | 0,993, 2/2 | 0,995, 2/2 | 0,990, 2/2 |
+| `d11_bougeoir` | 0,996, 2/2 | 0,994, 2/2 | 0,993, 2/2 | 0,996, 2/2 |
+| `d12_jarre` | 0,796, 3/3 | 0,735, 1/3 | 0,877, 2/3 | 0,917, 3/3 |
+
+| Moyennes et totaux | t13 | E140 | à trame | **figée** |
+|---|---|---|---|---|
+| ARI moyen | 0,818 | 0,907 | 0,929 | **0,951** |
+| matières entières, sur 77 | 61 | 69 | 68 | **71** |
+| matières pures, sur 77 | 44 | 50 | 54 | **60** |
+| couples de matières séparés, sur 198 | 170 | 182 | 183 | **191** |
+| contours justes à 0,5 mm (F) | 0,679 | 0,761 | 0,794 | **0,830** |
+| `sneakers`, doublure et semelle réunies | 0,576 | 0,616 | 0,713 | **0,838** |
+| `sneakers`, plastiques réunis | 0,519 | 0,615 | 0,710 | **0,838** |
+
+Les quatre scènes réalistes du banc, jamais utilisées pour régler (`s10`, `s12`, `s13`, `s14`) : t13 0,843, à trame 0,913, figée **0,919**. Les trois peluches, garde-fou sur un autre dispositif : t13 0,319, à trame 0,334, figée 0,376, dont champignon 0,921, hérisson 0,018 et baleine 0,189.
+
+**D'où vient le gain.** Rejoué sous vingt secousses des poids, le gain sur la chaîne d'avant est de +0,023 d'ARI (intervalle à 95 % de +0,009 à +0,039) et +6,2 matières pures (+1,5 à +12,0). Il a été attaqué par un agent neuf : sans les deux objets qui ont inspiré les réparations (le sac et la lanterne), il reste +0,019 (+0,005 à +0,035). Trois objets en portent près des deux tiers : la jarre, dont la vérité est contestée, `sneakers` et la lanterne. **Sur les six photos autres que `sneakers`, aucun gain n'est établi** : ces objets étaient déjà presque justes.
+
+## Toutes les fautes qui restent, et leur cause
+
+Consigne du 31 décembre : zéro faute là où la vérité est sûre, contours à 0,5 mm, cause prouvée pour chaque faute. Mesures : `labo.reel.budget_fautes` et `labo.reel.sonde_fautes` (E197, E211, E212, E214, E216). L'unité est la part de la surface jugée, en %. Une seule cause par pixel.
+
+| Où se perd la surface (moyenne des dix-neuf objets) | Veille au soir | Chaîne figée | Ce qui la ramène à zéro |
+|---|---|---|---|
+| **Avis faux**, dans les pièces entières | 2,21 | **1,29** | le tableau des fautes, ci-dessous |
+| **Contours**, à moins de 1 mm d'une vraie frontière | 0,87 | **0,81** | une grille de cellules d'un pixel dès le départ : la nôtre (1 à 3 pixels) en cause 40 % à elle seule |
+| **Pièces** qui mêlent deux matières | 0,12 | 0,12 | des pièces plus fines là où P9 et la photo ne sont pas d'accord |
+| **Décision** : avis justes, réunion fausse | 0,06 | 0,05 | rien à y gagner |
+| Vérité douteuse (coque et film, doublure et semelle, trois finitions de la jarre) | 0,71 | 0,72 | l'annotation, pas le calcul |
+| **Total sûr** | 3,26 | **2,27** | |
+
+**Et le plafond de 0,91 ?** Je me trompais. Il comptait les matières de `sneakers` retrouvées par les plus petites pièces. En surface, ranger parfaitement nos pièces d'aujourd'hui donne 0,98. Le découpage n'est donc pas ce qui bloque. Pour passer de 0,98 à 1, il faut quitter les cellules et décider au pixel, ce qui n'a de sens que lorsque les avis seront justes au pixel (E199).
+
+### Les fautes sûres, de la plus chère à la moins chère
+
+Causes : **1** l'information est dans les photos, nous ne la mesurons pas. **2** elle est mesurée, nos réseaux ou nos têtes l'interprètent mal. **3** les avis sont bons, le découpage ou la décision se trompe. **4** elle n'est pas dans les photos que nous lisons.
+
+| Objet | Faute | Surface | ARI à gagner | Cause | La preuve |
+|---|---|---|---|---|---|
+| radio | plastique brillant rangé avec le satiné | 9,4 | 0,046 | **4 et 2** | les têtes n'ont rien vu : aucune de leurs photos ne montre un reflet sur cette façade plane, vérifié à l'œil et par la géométrie. Les réseaux, eux, passent de -0,9 à -2,7 quand ils lisent 24 poses au lieu de 8 (E214). L'assurance des têtes (+2,2) annule leur avis |
+| `Shoe` | similicuir argenté coupé en trois | 4,1 | 0,089 | **2** | P9 dit « même matière » (+1,2), les réseaux non (-0,2 à -2,0). Les plis changent la force du reflet de 3,2 à 0,7 |
+| tambour | peau coupée entre le dessus et le dessous | 2,3 | 0,029 | **2** | P9 dit « même matière » (+2,6), t13 non (-1,0). Le dessus renvoie un reflet deux fois et demie plus fort. Trois fois plus de poses n'y change rien. Rendue deux fois plus fin, la peau se recolle, mais neuf autres scènes sur onze baissent (E223) : ce n'est pas la réponse |
+| sac | cuir entre les clous rangé avec le doré | 2,3 | 0,095 | **2**, trois cinquièmes bord | la sonde les sépare à 0,93 et plus dans toutes les mesures. Mais ce cuir est en pièces de quelques pixels entre des clous. Tous les avis faiblissent sur les pièces minces (aire de 0,86 au lieu de 0,96) |
+| `sneakers` | maille ajourée rangée avec les lacets | 1,7 | 0,022 | non prouvée, moitié bord | cote de +1,7 au lieu de négatif. La maille n'a qu'une seule pièce pure : la sonde ne peut pas dire si l'information est lue |
+| bouilloire | plastique mat coupé | 1,65 | 0,009 | **2** | P9 dit « même matière » (+1,9), t13 non (-1,9) |
+| Minotaure | bronze nu rangé avec la couche verte | 1,3 | 0,029 | **2**, deux tiers bord | la couche s'use en dégradé. Le reflet les sépare à 0,93, moitiés à 0,75 |
+| tambour | fer noirci coupé, laiton mêlé au fer | 1,5 | 0,002 | **2** | P9 dit « même matière » (+2,7), t13 non (-1,5) |
+| radio | satiné coupé ou rangé avec le brillant | 1,5 | 0,003 | **4 et 2** | la même que la première ligne |
+| `Shoe` | similicuir rangé avec ses voisins | 2,1 | 0,058 | **3**, quatre cinquièmes bord | grille de cellules |
+| `Shoe` | doublure rose coupée | 0,9 | 0,004 | **3** | la cote est bonne (+0,8). Seule faute de décision qui se voit |
+| manette, lanterne, perceuse, moulage, cafetière, bougeoir, montre, Bouddha, masque, théière, assiette | reste | 0 à 1,3 par objet | 0 à 0,02 | surtout **3**, bord | |
+| `s12_montre` | acier coupé entre poli et brossé | 10,0 | 0,057 | **2** | finitions d'un même métal. Cote de 0,0 |
+| `s10_sneaker` | fil, cuir et nylon mêlés | 3,7 | 0,08 | **3**, trois quarts bord | |
+| `s14_polaroid` | plastique mat noir coupé | 1,0 | 0,033 | **2** | cote de -0,7 |
+| hérisson | fourrure longue rangée avec la peluche rase | 46 | 0,95 | **2** | +0,9 au lieu de négatif. Garde-fou, sans piste propre |
+| baleine | trame nue rangée avec le velours | 10 | 0,76 | **3**, bord, et grille | bande de quelques cellules |
+
+### Le plan, cause par cause
+
+**Cause 2, l'interprétation : la plus chère.** Presque tous les avis faux sont là, dans deux sens opposés.
+
+- Quand une matière est coupée (`Shoe`, tambour, bouilloire, acier), les têtes ont raison et les réseaux se trompent : ils prennent un pli, une face ou une finition pour une autre matière. Il faut leur montrer la même matière sous des finitions et des plis différents, **en vraies photos** : les scènes simulées faites exprès n'ont rien changé (E155, E190).
+- Quand deux matières sont réunies (radio, vernis, plastiques), les réseaux ont raison et les têtes se trompent, parce qu'elles n'ont vu aucun reflet et répondent quand même. Il faut une tête qui rende aussi ce qu'elle a vu, pour se taire quand elle n'a rien vu. Trois raccourcis ont été essayés et rejetés le dernier jour : faire taire les têtes par une règle, avec ou sans garde sur les métaux (E218, E220), et leur ajouter après coup une branche qui dit ce qu'elles n'ont pas vu (E219, trop timide sur la radio). Il faut l'apprendre avec la tête, sur des façades planes.
+- Point d'arrêt : la radio, le sac et l'aluminium de `moka_pot`, ensemble. Réparer les deux premiers en coupant le troisième ne compte pas.
+
+**Cause 4, les photos que nous ne lisons pas.** Deux réponses opposées.
+
+- **Des photos plus fines : pas avec cette chaîne.** Le découpage, la trame et les poids sont réglés pour 0,2 à 0,5 mm par pixel. En sortir, dans un sens ou dans l'autre, coûte 0,05 à 0,13. Il faut d'abord des avis et des pièces qui se comptent en millimètres, pas en pixels. C'est aussi ce que demande l'exigence P8 du projet.
+- **Plus de poses : pas maintenant.** Les avis y gagnent (erreur de 0,211 à 0,202, radio de 0,391 à 0,261) mais pas les cartes, et refaire les pièces sur toutes les poses les abîme. `sneakers` à 48 poses donne la même carte qu'à 24.
+
+**Contours et cause 3.** 0,81 % de la surface, dont 40 % viennent de la grille de cellules. Décider au pixel n'a rien donné avec nos avis (E199, deux fois), car ils ne sont pas plus fins que la grille. Il faut une tête apprise à deux fois la résolution, sur les pièces minces, où tous les avis tombent de 0,96 à 0,86 d'aire (E211). C'est l'étape 4 de `VULCAN.md`. La décision, elle, est à 0,05 % : ne plus y toucher.
+
+**Cause 1, ce que nous mesurons mal.** Une seule faute de ce genre a été trouvée, cuivre et nickel, et elle est réparée (E201). La rugosité lue par un estimateur public (E205) est la prochaine mesure à brancher : juste sur de vraies photos, indépendante de nos réseaux, mais trop souvent muette seule.
+
+**La vérité.** 0,72 % de la surface tient à des limites que personne ne peut trancher sur les photos. Zéro faute n'y a pas de sens. Il faudrait l'objet en main.
+
+
+## Ce que j'ai compris
+
+1. **Presque toutes les fautes viennent des avis, pas de la décision ni du découpage.** Hors des contours, une faute de décision coûte 0,05 % de la surface, une pièce qui mêle deux matières 0,12 %, un avis faux 1,3 %. Je disais depuis deux jours que les pièces plafonnaient vers 0,91. C'était une erreur de lecture : l'affectation parfaite de nos pièces vaut 0,98.
+2. **L'information est le plus souvent dans ce que nous lisons déjà.** Pour la plupart des fautes chères, une droite apprise sur l'objet sépare les deux matières. Ce qui manque est un avis qui sache quelle différence compte. Seule exception prouvée, et c'est la plus chère : la façade de la radio. Elle ne se sépare bien que dans des poses que nous ne lisions pas.
+3. **Nos têtes ne savent pas se taire.** Sur une façade plane, aucune de leurs photos ne montre de reflet, même quand on choisit les lampes pour cela. Une personne n'y verrait qu'un plastique elle aussi. Elles répondent pourtant « même matière » avec assurance, et couvrent les réseaux qui, eux, voient la différence.
+4. **La clarté trompe les têtes, pas la teinte.** Un cuir rouge et le même en noir sont deux matières pour elles. Dans la couche verte de la photo, où le rouge est aussi sombre que le noir, elles disent « même matière ». Trois agents sur huit l'ont trouvé sans se connaître.
+5. **La couleur d'un reflet, lue là où il est net, est une constante du métal.** Moyennée par zone, elle est floue et ne sépare rien. Lue au pic, elle sépare le cuivre du nickel. Un double rebond la fait glisser sur une droite connue.
+6. **Changer la finesse des photos abîme les cartes, dans les deux sens.** `sneakers` lue deux fois moins fin tombe de 0,778 à 0,651. Les scènes de synthèse rendues deux fois plus fin tombent de 0,962 à 0,912, neuf sur onze baissent. J'avais d'abord annoncé la finesse comme un levier, sur la première scène lue : c'était un tirage heureux. Plus de poses ne change pas les cartes non plus.
+7. **Tous les avis faiblissent sur les pièces minces**, réseaux et têtes ensemble. Aucune pesée n'y change rien.
+8. **Regarder deux morceaux côte à côte n'apporte rien de plus que comparer leurs descriptions.** Cinq agents pensaient le contraire, moi aussi.
+9. **Fabriquer des exemples d'une faute ne sert à rien si la tête sait déjà les résoudre.** Deux apprentissages l'ont payé (P10, P11). On mesure maintenant d'abord ce que la tête fait du lot. Le seul lot où elle échoue vraiment, deux pièces lisses de même couleur, est venu en regardant pourquoi P11 avait échoué (E216).
+10. **Un meilleur juge de couples ne fait pas de meilleures cartes.** Trois fois dans la même journée, l'erreur baisse ou l'aire monte, et les cartes restent égales ou tombent (E202, E214, E215). Une seule grande réunion à tort efface cent couples mieux jugés.
+11. **Un seuil d'adoption à 0,005 se jouait sous le bruit.** Changer les poids de 10 % fait bouger la note d'autant. On juge maintenant sur une note attendue, avec son intervalle (E210).
+
+## Ce qui n'a pas marché
+
+Les plus instructifs d'abord. Le critère de chacun, écrit avant sa lecture, est dans sa fiche.
+
+| Essai | Résultat | Ce qu'il apprend |
+|---|---|---|
+| Voter entre quarante cartes aux poids secoués (E222) | rien ne change (0,945 et 0,945) | la carte rendue est déjà celle de la majorité. Nos notes ne tiennent pas à la chance |
+| Photos deux fois plus fines, onze scènes refaites (E223) | 0,912 contre 0,962 | la chaîne est réglée pour une finesse. Deux fois moins fin, `sneakers` perd aussi 0,13 |
+| Une couche de couleur par pièce, pour apprendre que clair et sombre peuvent être une même matière (E202, P10) | cartes 0,945 contre 0,951 | la tête sait déjà le faire à 0,973 sur nos données d'apprentissage. La faute n'existe que sur nos objets |
+| Montrer des reflets à la tête longue (E209, P11) | brillant et satiné toujours à +2,3 | même leçon : 28 minutes d'exemples simulés de la faute, bien appris, et rien ne passe à la radio |
+| Lire toutes les poses qui existent, dix objets (E214) | avis meilleurs (erreur de 0,211 à 0,202), cartes non (0,934 contre 0,942) | les réseaux séparent enfin les deux plastiques de la radio, et les têtes, qui n'ont rien vu, annulent leur avis |
+| Refaire aussi les pièces sur toutes les poses (E214) | 0,914 contre 0,942 | des pièces taillées sur trois fois plus de vues sont moins bonnes. `sneakers`, elle, retombe sur la même carte |
+| Faire taire les têtes là où les trois réseaux voient une différence (E218, E220) | 62,4 matières pures au lieu de 59,4 une fois, 58,6 avec une garde de plus | un gain qui disparaît quand on précise la règle n'en est pas un |
+| Apprendre à la tête à dire qu'elle n'a rien vu (E219) | doute de 0,18 sur la radio, 0,5 demandé | le sens est bon, la branche posée après coup ne suffit pas |
+| Apprendre des pièces lisses de même couleur (E216, P12) | la radio ne bouge pas (+2,2) | seul lot simulé où la tête échoue vraiment (0,76 d'aire). Elle l'apprend, mais pas ce que les photos ne montrent pas |
+| Comparer deux groupes de morceaux côte à côte (E206) | +0,003 pour +0,05 demandés | la distance entre deux descriptions suffit. Cinq agents et moi pensions le contraire |
+| Un second avis là où la somme hésite (E215) | aire de 0,776 à 0,838, mais cartes à 0,905 contre 0,942 | mieux juger les couples en moyenne fait de pires cartes, si une seule grande réunion à tort s'y glisse |
+| Rugosité lue par un estimateur public, seize lampes à la fois (E205) | juste sur de vraies photos, muette sur la radio | une source indépendante et sans entraînement. Il lui manque des lampes près du miroir |
+| Trois graines au lieu de deux (E192) | 0,939 contre 0,951 | plus de graines ne donne pas toujours mieux |
+| Réponse au miroir en unités absolues (E196) | 9 % de coupes à tort | juste là où elle existe, absente là où il la faudrait |
+| Canal de couleur le plus sombre (E200) | répare le sac, rien d'autre | la bonne cause, mais un seul objet la montre |
+| Bords décidés au pixel (E199, deux fois) | aucun gain | la grille de cellules compte pour 40 % des bords, mais nos avis ne sont pas plus fins qu'elle |
+| Poids différents pour photos et rendus (E203), netteté des pièces (E204), veto unanime (E208), milieu du palier (E213) | aucun gain | la décision ne rattrape pas des avis faux |
+| Apprendre sur RealMat, corriger l'exposition des photos vives (E195) | arrêtés avant de coûter de la carte | nos têtes font déjà 0,95 sur RealMat |
+| Réseaux physiques réappris sur des chaussures ou des matières voisines (E150, E166, E190) | rejetés | perte plus basse, cartes égales ou pires |
+| Relief réuni de toutes les poses (E157), vues comparées sous le même angle (E158), sens des fils, résidu du diffus, lecture apprise (E179 à E182) | rejetés | séparent sur le banc, n'ajoutent rien dans la chaîne |
+| Seuils, cohortes, moyennes de pièces, votes, aiguillage (E162 à E164, E168, E171 à E173) | rejetés | le seuil et l'optimiseur sont épuisés |
+| Lumière à l'horizon, sous une ombre portée, dans le rouge et le bleu (E174, E175, E185) | signe instable d'une matière à l'autre | |
+
+
+## Mes erreurs, à garder en tête
+
+- **J'ai annoncé la finesse des photos comme un levier**, sur une pente et une seule scène. Dix scènes plus tard, c'était l'inverse. Une heure et demie d'attente aurait évité l'annonce.
+- **Nos objets de développement flattent la chaîne.** +0,022 chez eux, +0,005 sur des scènes neuves. L'intervalle que je donnais (+0,009 à +0,039) ne comptait pas qu'on les avait regardés deux jours.
+- **P11 a appris un lot qui ne posait pas la question.** Je l'ai vu après 28 minutes de carte, en comptant ses couleurs.
+- **La réparation du sac n'est pas une loi générale.** J'avais annoncé qu'elle recollait aussi le velours d'une baleine en peluche. Un agent a rejoué la carte : elle est la même sans la réparation. Je l'ai retiré.
+- **Ma première réparation ouvrait un risque.** Sans borne, une matière brillante sur quatre passait pour une autre. La règle a été durcie avant toute lecture des preuves.
+- **Les scripts qui devaient lire les preuves auraient lancé l'ancienne chaîne, sans aucune erreur affichée.** Un agent l'a trouvé en relisant.
+- **La zone de contrôle de `sneakers` a été vue à l'oeil** sur des images de travail, sans l'inscrire tout de suite. Elle n'est plus aveugle, et je ne la présente pas comme une preuve.
+- **Le 0,75 annoncé le 29 décembre venait en partie d'un défaut** : le scan n'a pas d'intérieur, et 14 % des points étaient de la semelle posée sur la coque. Une fois retirés, la même chaîne fait 0,655.
+- **Des modèles interdits sont passés entre nos filtres** : 125 scènes de chaussures de la marque de `sneakers`, écartées depuis, et une cafetière italienne vue par quatre têtes L. `moka_pot` n'est donc pas un objet jamais approché pour elles.
+
+## Où le temps est passé, et ce que cela a coûté
+
+| Sur la carte, du 30 décembre 01:15 UTC au 31 décembre | Durée |
+|---|---|
+| Tête longue, trois graines (P9 6 h 35, P9b 5 h 05, P9c 6 h 25). Deux servent | 18 h |
+| Apprentissages rejetés : P10 2 h 10, P7 2 h, P12 1 h 55, N155 1 h 40, N190 1 h 10, P11, le comparateur, le lecteur de relief et la branche du doute | 10 h |
+| Tout le reste, souvent en même temps : lectures et cartes, scènes simulées, `dev3`, preuves, toutes les poses (E214), photos plus ou moins fines (E223) | le complément |
+
+Durées lues dans les journaux d'apprentissage. **Ce que je referais autrement** : une heure pour compter les couleurs d'un lot avant de l'apprendre aurait évité P11, et juger sur la note attendue dès le début aurait évité une dizaine de réglages au centième.
+
+@@FACTURE@@
+
+## Suite conseillée
+
+Dans cet ordre. Les commandes, durées et points d'arrêt sont dans [`VULCAN.md`](VULCAN.md).
+
+1. **Rendre la chaîne indifférente à la finesse des photos**, puis lire `sneakers` en d2. Aujourd'hui, changer la finesse coûte 0,05 à 0,13 dans les deux sens.
+2. **De vraies photos d'une même matière** sous d'autres plis, d'autres faces et d'autres finitions, pour que les réseaux cessent de couper (similicuir de `Shoe`, plastique de la bouilloire, acier). Les scènes simulées faites exprès n'ont rien changé.
+3. **Une tête qui rend aussi sa sûreté**, apprise en entier avec des façades planes sans reflet, pour que la radio se sépare.
+4. **De vrais objets neufs et annotés.** Nos dix-neuf objets surestiment nos gains : +0,022 chez eux, +0,005 sur des scènes neuves. Une chaussure et deux objets à plusieurs plastiques diraient plus que dix entraînements.
+
+**À décider par le groupe** : l'usage d'un modèle pré-entraîné (Q13, DINOv3 est partout dans cette chaîne). Le droit de lire le relief du scan (P2). La vérité de `d12_jarre`, qui sépare trois finitions d'une même terre, contre la règle du 26 décembre. Les licences de UBOFAB19 et RealMat, réservées à la recherche.

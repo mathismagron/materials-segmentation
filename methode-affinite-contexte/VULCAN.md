@@ -1,5 +1,7 @@
 # Entraînement sur Vulcan : que lancer, et quand s'arrêter
 
+**À lire d'abord : « Après la cinquième phase », plus bas.** Cette section, écrite le 31 décembre 2026, remplace les plans d'avant. Le reste garde les commandes, les mesures et l'histoire.
+
 Écrit le 2026-12-24, à la fin de la mission du même jour. Les fiches citées sont dans [`TRACKER.md`](TRACKER.md).
 **[mesuré]** vient d'une commande de la mission, **[supposé]** n'a pas été vérifié. Rien n'a tourné sur Vulcan même.
 
@@ -200,6 +202,96 @@ python -m labo.tete_fine apprendre $S/fine/W1.pt --simulees $S/fine/w.liste.json
 python -m labo.tete_fine decrire $S/photos2 $S/avis/W1 --tete $S/fine/W1.pt
 python -m labo.reel.moyenner $S/lectures/m_W.json --reseaux t13 M1 N115 --tetes w=$S/avis/W1+$S/avis/W2+$S/avis/W3 --essais "w~" "t13+M1+N115+w~"
 python -m labo.reunir essayer <pièces> $S/lectures/m_W.json $S/cartes/w --essai "t13+M1+N115+w~" --tetes w=... --trame <trame>
+```
+
+## Après la cinquième phase : ce qu'il faut lancer, et dans quel ordre
+
+Écrit le 31 décembre 2026, fiches E188 à E223 de [`TRACKER.md`](TRACKER.md). **Rien n'a tourné sur Vulcan** : les durées viennent d'une L40S d'OVHcloud. Cette section remplace le plan de la section précédente, dont le départ (P2) avait vu des chaussures de la marque de `sneakers`.
+
+**Ce que la phase a établi, et qui décide de l'ordre.**
+
+1. Les fautes qui restent viennent des avis (1,29 % de la surface) et des contours (0,81 %), presque jamais de la décision (0,05 %) ni des pièces (0,12 %). Voir la liste dans [`BILAN_NUIT5.md`](BILAN_NUIT5.md).
+2. **Fabriquer des exemples de la faute ne marche pas.** N190, P10 (clair et sombre) et P11 (reflets) l'ont montré : le réseau savait déjà résoudre nos exemples, et la faute est restée. Le seul lot où P9 échoue vraiment (deux pièces lisses de même couleur, loi v7) s'apprend, mais pas ce que les photos ne montrent pas.
+3. **Ce qui a marché** : de vrais coloris de tissus, une greffe légère sur DINOv3 et un long apprentissage (P9). Puis des mesures physiques lues au bon endroit (couleur du reflet au pic).
+4. **Lire toutes les poses rend les avis meilleurs, pas les cartes.** Les réseaux séparent enfin les deux plastiques de la radio à 24 poses (de -0,9 à -2,7), mais les têtes, qui n'ont vu aucun reflet, annulent leur avis avec assurance (E214, E216). Les faire taire par une règle ne tient pas : trois matières pures de plus avec une version, une de moins avec une garde supplémentaire (E218, E220). Une petite branche posée après coup pour dire « je n'ai rien vu » reste trop timide (E219).
+5. Une perte plus basse, ou une meilleure aire entre pièces, ne dit pas que les cartes seront meilleures (E202, E215). Seules les cartes et la note attendue (E210) jugent.
+
+### 1. Une tête qui dit aussi ce qu'elle a vu
+
+La faute la plus chère vient de là (E216). Entre deux pièces lisses de même couleur, nos têtes répondent « même matière » avec assurance, qu'elles aient vu un reflet ou non. Trois raccourcis ont été essayés et rejetés le dernier jour. Reste à l'apprendre pour de bon :
+
+- la tête rend sa description et une sûreté, apprises ensemble, tête et greffe dégelées (`labo.surete` en est le début : la même perte, un doute retiré des deux côtés de la cote)
+- la moitié des scènes à éclat seul (`--loi v7`) avec des **façades planes, entourées de détails**, où aucune photo ne montre de reflet. C'est ce qui manquait à E219 : ses formes courbes montrent toujours un reflet quelque part
+- les réseaux physiques lisent toutes les poses (`labo.reunir --toutes`). À huit poses, ils voient mal la radio
+
+| Étape | Calcul mesuré sur une L40S | On continue si |
+|---|---|---|
+| Scènes v7 avec façades planes | 1 500 à 3 000 scènes par heure | P9 y fait moins de 0,80 d'aire (0,76 sur v7 aujourd'hui). Au-dessus de 0,90, le lot n'apprend rien |
+| Tête à sûreté, depuis P9, 6 000 pas, deux graines | 1,7 s par pas, 3 h chacune | au pas 1 500 : doute de la radio au-dessus de 0,8 par pièce, sous 0,2 sur le tissu, le noyer et `sneakers` (E219 : 0,18 et 0) |
+| Les objets à toutes leurs poses | 5 à 10 min par objet à 24 poses, 30 min pour `sneakers` à 48 | erreur entre points sous 0,205 |
+| Cartes | une heure de processeur | note attendue au-dessus de 0,947, et ni `moka_pot`, ni `sneakers`, ni la théière en baisse de plus de 0,02 |
+
+**À mesurer avant tout apprentissage, pour n'importe quel lot** : ce que P9 en fait déjà. P10 et P11 ont appris des exemples qu'elle résolvait à 0,97 et 0,95.
+
+### 2. Donner de vraies photos aux têtes, au lieu de scènes simulées
+
+C'est la seule façon d'attaquer les causes 2 qui restent. Les images existent, l'annotation n'est presque pas nécessaire :
+
+- **objets d'une seule matière, en photo réelle sous beaucoup de lampes et de poses** : une matière vue sous toutes ses orientations et tous ses éclairements, ce que nos montages de tissus à plat n'ont pas. Candidats : OpenIllumination (64 objets, moins les cinq gardés), les objets non annotés de MARTINE, moins `lego`, `rock` et les sphères
+- **deux objets côte à côte dans un montage** font un couple « deux matières » sûr, avec le bruit et les reflets d'une vraie prise de vue
+- **de vrais coloris** : RoboCloth (58 séries triées, `resultats/series_coloris.json`), déjà dans P9
+
+| Étape | Calcul mesuré sur une L40S | On continue si |
+|---|---|---|
+| Trier les objets d'une seule matière, une planche par objet, à l'œil | à la main | au moins 25 objets sûrs |
+| Lectures sous lampes et relief, montages | 1 300 lectures par heure | une planche regardée en grand |
+| Trois graines de la recette P9 avec ces montages pour un quart, 12 000 pas | 1,6 s par pas, 27 Go, 5 h 30 chacune | au pas 4 000 : radio, brillant et satiné sous +1 (P9 est à +2,2), et cuir rouge et noir du sac au-dessus de 0 |
+| Cartes, à la place de P9 et P9b | une heure de processeur | note attendue au-dessus de 0,942 de 0,01 au moins, borne basse au-dessus de zéro, **sur des objets neufs** |
+
+**Point d'arrêt principal** : la radio et le sac au pas 4 000. P10 et P11 s'y sont arrêtées toutes les deux. Si de vraies photos n'y changent rien non plus, l'avis des têtes ne se corrige pas par les données, et il faut lire l'éclat autrement (étape 3).
+
+### 3. Donner l'éclat aux têtes comme une mesure
+
+LINO-UniPS (MIT, E205) lit une rugosité juste sur de vraies photos, sans rien savoir de nos objets : brillant 0,09 pour 0,08, noyer 0,60 pour 0,60, caoutchouc 0,77 pour 0,80. Seul, il se tait trop souvent. À donner en entrée de la tête, avec la part de surface vue au miroir, pour qu'elle apprenne quand le croire.
+
+- Calcul : 4 s par vue. 21 000 lectures d'apprentissage font 24 h de L40S, à répartir en tâches d'une heure.
+- On continue si, à perte égale ailleurs, brillant et satiné de la radio passent sous 0 sans que l'aluminium brossé de `moka_pot` se coupe (17 % de coupes à tort quand il était lu seul).
+
+### 4. Une chaîne qui se compte en millimètres, pas en pixels
+
+Tous les avis tombent de 0,96 à 0,86 d'aire sur les pièces minces (E211), et 40 % des fautes de contour viennent de la grille de cellules. Lire plus fin devrait aider. **Ce n'est pas le cas aujourd'hui** : onze scènes refaites deux fois plus fin perdent 0,05, et `sneakers` deux fois moins fin perd 0,13 (E223). Le découpage, la trame et les poids sont réglés pour 0,2 à 0,5 mm par pixel.
+
+| Étape | Calcul mesuré sur une L40S | On continue si |
+|---|---|---|
+| Trouver quelle partie casse : les réseaux, les têtes, la trame ou les pièces, remplacés un à un entre d8 et d4 (`~/h4`, onze scènes) | 5 min de rendu et 8 min de chaîne par scène | une ou deux parties portent la perte |
+| Refaire cette partie avec des tailles en millimètres, et apprendre à deux finesses tirées au hasard | selon la partie | les onze scènes en d4 pas plus basses qu'en d8 de 0,01 |
+| Alors seulement, `sneakers` en d2 | 15 Go à récupérer, une heure de chaîne | F à 0,5 mm plus haut de 0,03 que 0,651 |
+
+### Ce qu'il ne faut pas relancer
+
+Réseaux physiques réappris sur des chaussures ou des matières voisines (N146, N155, N190). Scènes simulées faites pour une faute (P10, P11). RealMat (nos têtes y font déjà 0,95). Comparateur de groupes (E206). Pesées par domaine, par netteté, par hésitation, par unanimité (E203, E204, E208, E215, E218, E220). Vote de plusieurs cartes (E222). Bords au pixel (E199). Troisième graine de P9 (E192).
+
+### Avant tout calcul : l'audit des formes
+
+Des modèles interdits sont passés deux fois entre nos filtres, parce que chaque liste était faite à la main : 125 scènes de chaussures de la marque de `sneakers` dans trois lots, et une cafetière italienne dans trois autres. Une scène composée range en plus plusieurs modèles dans un même champ, séparés par « + ». Chercher modèle par modèle, dans la source ET le titre, sur tous les lots, et refuser de lancer sinon.
+
+### Ce qui vaut plus que tout calcul
+
+De vrais objets neufs et annotés. Une carte se joue sur une ou deux réunions par objet. Avec dix-neuf objets, l'intervalle à 95 % d'un gain d'ARI va de 0,009 à 0,039 pour un gain de 0,023, et trois objets en portent les deux tiers. Nos objets de développement sont usés : ils ont servi à une trentaine de grilles.
+
+### Commandes
+
+```bash
+# la chaîne entière sur un objet, de ses photos à sa carte, sans vérité : environ dix minutes à 24 poses
+bash labo/reel/chaine.sh <objet> labo/reel/chaine_p9zq.env <jeu>:<tier>:<poses>:<objet>
+# recette de P9, une tâche par graine. Une tâche coupée reprend à son dernier multiple de 500 pas
+python -m labo.tete_fine apprendre $S/fine/V1.pt --simulees $S/fine/v.liste.json --photos $D/dms --dumas $D/dumas --socle $S/e114/L12.pt --trame $S/recul/mm1.pt \
+  --relief --greffe 12 --rang 16 --taux_corps 1e-4 --taux 5e-4 --taux_socle 0.1 --graine 21 --pas 12000 --lot 4 --images 5 --cote 768 --part 0.6 --part_dumas 0.2 \
+  --couleur 0.15,0.5,0.5 --decor 0.15 --paires 0.5 --parts "rcS:3,vR3:2,vB2:1.5,vM2:1,vS1:1.5,vN1:1.5,vD1:2,vA1:1,vB1:1,sB1:1,mB1:2.5" --sans_reserve scenes_ecartees_v3.json --ouvriers 7
+# contrôle en route, sur les couples de matières de nos objets
+python -m labo.reel.couples_tetes P9=<avis> V1=<avis> --objets d09_radio,d04_sac,d10_manette --rapport
+# juger une version : cartes, puis note attendue sous vingt secousses des poids
+python -m labo.reel.note_attendue P9=<mesures>:<poids.json>:-0.6:repare V1=<mesures>:<poids.json>:<niveau>:repare --trame <dossier> --pic <dossier>
 ```
 
 ## Risques

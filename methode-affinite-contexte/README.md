@@ -10,28 +10,28 @@ suivi et les expériences dans [`TRACKER.md`](TRACKER.md).
 
 ## État
 
-Au 2026-12-29 : piste en cours, non validée. Résumé de la dernière mission dans [`BILAN_NUIT4.md`](BILAN_NUIT4.md), détail dans le [suivi](TRACKER.md) (E111 à E143). Mission d'avant : [`BILAN_NUIT3.md`](BILAN_NUIT3.md).
+Au 2026-12-31 : piste en cours, non validée. Résumé de la dernière mission, avec la liste de toutes les fautes et leur cause, dans [`BILAN_NUIT5.md`](BILAN_NUIT5.md). Détail dans le [suivi](TRACKER.md) (E155 à E223). Mission d'avant : [`BILAN_NUIT4.md`](BILAN_NUIT4.md).
 
-**Version conseillée : la chaîne figée d'E140.** Trois réseaux physiques (t13, M1, N115) et la moyenne de cinq petites têtes sur DINOv3 gelé, dont trois lisent cinq photos de la même vue prises sous des lampes différentes. La partition se vote, les bords se reprennent sur toutes les vues et sur la photo, et deux groupes qui brillent pareil se réunissent. Une seule carte 3D par objet, niveau -0,25. Poids, réglages et scripts : dossier `nuit4-e111/` du dépôt de données.
+**Version conseillée : la chaîne figée du 31 décembre, `chaine_p9zq`.** Trois réseaux physiques (t13, M1, N115) et la moyenne de cinq têtes sur DINOv3, dont deux lisent au pixel et ont vu de vrais tissus en plusieurs coloris (P9, P9b). L'objet est découpé en une centaine de pièces, réunies d'après la somme des avis et la trame lue dans le relief. Deux règles sans apprentissage : un décor se recolle quand les reflets sont les mêmes, et deux métaux se séparent par la couleur de leur reflet au pic. Une seule carte 3D par objet, niveau -0,6. Poids, réglages et empreintes : `nuit5-e111/chaine_figee/` sur le dépôt de données.
 
-| ARI de la carte 3D | `sneakers`, zone de contrôle | `straw_hat` | `moka_pot` | `minotaur` | `buddha` | `plate`, part entière |
-|---|---|---|---|---|---|---|
-| **chaîne conseillée** | **0,566** | **0,953** | 0,95 | **0,97** | 0,98 | 1,00 |
-| t13, avec les mêmes finitions | 0,538 | 0,898 | 0,87 | 0,13 | 0,93 | 0,99 |
-| t13 seul, comme avant la mission | 0,353 | 0,858 | 0,91 | 0,12 | 0,97 | 1,00 |
-| chaîne d'E109, conseillée la veille | 0,323 | pas lue | 0,97 | 0,83 | 0,98 | 0,97 |
+| ARI de la carte 3D | t13 | chaîne du 29 décembre (E140) | chaîne du 30 décembre | **conseillée** |
+|---|---|---|---|---|
+| **dix scènes neuves (`dev3`), lues une fois** | 0,926 | 0,894 | 0,937 | **0,942** |
+| `sneakers`, zone de contrôle (non aveugle) | 0,539 | 0,567 | 0,650 | **0,817** |
+| `sneakers`, zone de réglage | 0,509 | 0,561 | 0,655 | **0,778** |
+| dix-neuf objets de développement | 0,818 | 0,907 | 0,929 | **0,951** |
 
-Les deux premières colonnes sont des preuves, lues une seule fois avec une chaîne figée (E141). Les autres objets ont servi au réglage, sauf `minotaur`.
+Poids des avis appris sans l'objet noté. Le gain sur t13 et E140 est établi sur les scènes neuves, celui sur la chaîne du 30 décembre ne l'est pas (+0,005, de -0,004 à +0,014).
 
-![sneakers](figures/nuit4_sneakers.jpg)
+![lego](figures/nuit5_lego.jpg)
 
-*Zone de réglage de `sneakers` : photo, annotation, t13 avant la mission, chaîne de la veille, chaîne conseillée. Photos : MARTINE, CC BY 4.0.*
+*`lego`, vraies photos jamais lues par la chaîne : une vingtaine de couleurs d'un même plastique dans un seul groupe, les briques transparentes dans un autre. Photos : MARTINE, CC BY 4.0.*
 
-**Ce qui marche** : `sneakers` a presque toutes ses matières, avec des bords justes à un millimètre près dans deux tiers des cas. Un décor brillant ne coupe plus l'objet. La même chaîne, sans réglage, lit correctement onze objets sur douze d'un autre dispositif, OpenIllumination (jugé à l'oeil).
+**Ce qui marche** : un même plastique en vingt couleurs, un décor multicolore sur une assiette, un cuir en rouge et noir, sept matières d'une lanterne dont trois métaux, douze matières sur quatorze de `sneakers` restées entières.
 
-**Ses limites** : la mousse, la coque et le film de `sneakers` restent réunis, comme la tige et le talon. La fourrure et le tissu ras d'une peluche aussi. Une bonne part du gain vient des finitions, utiles à n'importe quel réseau. Plus aucun objet réel annoté n'est vierge : le prochain progrès demandera de nouvelles annotations. L'avis visuel repose sur un modèle pré-entraîné (question Q13 du socle), et ses poids sont en usage non commercial.
+**Ses limites** : 2,3 % de la surface des objets de développement reste mal rangée à coup sûr. Deux plastiques du même ivoire, l'un brillant et l'autre satiné, se confondent quand aucune photo ne montre leur reflet. Une matière plissée ou à deux finitions se coupe parfois. Les contours sont justes à un demi-millimètre près dans quatre cas sur cinq. La fourrure n'est pas comprise. Elle est réglée pour des photos de 0,2 à 0,5 mm par pixel : deux fois plus ou deux fois moins fin, elle perd 0,05 à 0,13 (E223). La chaîne repose sur un modèle pré-entraîné (question Q13 du socle), et deux têtes ont appris sur des matières mesurées réservées à la recherche.
 
-**Lire un objet neuf** : `nuit4-e111/scripts/final.sh <objet> chaine_finale.env`, sur une machine à carte NVIDIA (13 Go de mémoire relevés au plus fort), environ huit minutes sur une L40S. Puis `python -m labo.reel.surface_pleine <cartes> <sortie> --lot jeu:tier:objet` pose la carte sur le maillage, une matière par face.
+**Lire un objet neuf** : `bash labo/reel/chaine.sh <objet> labo/reel/chaine_p9zq.env <jeu>:<tier>:<poses>:<objet>`, sur une carte NVIDIA, environ dix minutes à 24 poses sur une L40S.
 
 **Lancer les tests** : `PYTHONPATH=.:../donnees python -m pytest -q tests`.
 
