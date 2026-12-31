@@ -370,7 +370,10 @@ def entrainer(a):
         des_yeux = {yeux.est_yeux(f) for f in a.faces}
         assert len(des_yeux) == 1, "relief de face et avis visuel ne se mêlent pas"
         manque = [n for d, f in zip(a.traces, a.faces) for n in (yeux.verifier if True in des_yeux else verifier)(d, f)]
-        assert not manque, f"{len(manque)} scènes sans relief de face (labo.face), dont {manque[:5]}"
+        total = sum(len(list(Path(d).glob("*_*.pt"))) for d in a.traces)
+        assert not manque or True in des_yeux and len(manque) < 0.15 * total, f"{len(manque)} scènes sans relief de face (labo.face), dont {manque[:5]}"
+        if manque:  # des scènes arrivent pendant l'apprentissage : elles se lisent sans avis, comme une sur quatre, jusqu'à ce que le leur soit écrit
+            print(len(manque), "lectures sans avis pour l'instant, sur", total, flush=True)
         extra["face"] = yeux.N_YEUX if True in des_yeux else N_FACE
     if a.jetons:
         extra["jetons"] = a.jetons
