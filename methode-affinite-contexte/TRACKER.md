@@ -5147,6 +5147,12 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Lecture, 2026-12-31 à 11:12 UTC : rejetée, rien ne change.** Une carte 0,945 et 60 pures, votée 0,945 et 60. Attendue 0,942 et 59,4, votée 0,941 et 59,4 (écart de -0,001, de -0,003 à 0,000).
 - **Ce que cela apprend, et qui rassure** : la carte rendue est déjà celle de la majorité, pour les dix-neuf objets. Nos notes ne tiennent pas à un tirage heureux. Quand les poids bougent, c'est toute la majorité qui bascule avec eux, pas une carte isolée. Le vote est donc fermé, comme le seuil et l'optimiseur.
 
+### E223. Ce que vaut la finesse des photos, sur la chaîne entière
+
+- **Question** : E212 l'a mesuré pour les têtes seules (rien à gagner). Les contours, eux, dépendent aussi de la taille des cellules et des pièces. MARTINE existe en d2, deux fois plus fin que notre `sneakers` en d4. Le serveur d'origine refuse nos téléchargements depuis la machine, et le dépôt du groupe n'a pas de d2.
+- **Essai** : la pente, de l'autre côté. `sneakers` ramenée à la moitié de sa finesse (chaque pixel est la moyenne de quatre), toute la chaîne refaite, même version, mêmes 24 poses. Cartes comparées sur les photos d4, zone de réglage.
+- **Ce que j'en ferai, écrit le 2026-12-31 à 11:13 UTC avant tout calcul** : si le F à 0,5 mm perd 0,08 au moins de d4 à la moitié, lire en d2 entre dans le plan pour Vulcan comme première mesure sur les contours. S'il perd moins de 0,03, la finesse est hors de cause et la feuille de route le dit. Entre les deux, je donne le chiffre sans conclure.
+
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
 - **Vérités de xelema, publiées le 2026-12-30** (`labels-v8`) : `obj_13_mushroom`, `obj_05_hedgehog`, `obj_04_dolphin` d'OpenIllumination. Annotées à la main, validées. **Développement seulement, jamais à l'entraînement.** Consigne : ce sont des peluches en photos JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Ne pas y adapter la chaîne. Elles servent de garde-fou : une version neuve ne doit pas y faire nettement pire que l'actuelle ni que t13. Leurs notes se donnent à part, jamais dans la moyenne des autres objets.
