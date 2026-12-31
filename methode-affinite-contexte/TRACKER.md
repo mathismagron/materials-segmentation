@@ -4708,6 +4708,9 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Portée, comptée sans regarder une cote** : sac 97 couples de cuir et 22 autres, manette 593, perceuse 1 368, `sneakers` 275, `Shoe` 215, tambour 240, lanterne 122, radio 70, minotaur 15, jarre aucun.
 - **Limite connue d'avance** : un blanc et un noir n'ont pas de canal commun. La théière et l'assiette n'y gagnent rien.
 - **Critère, écrit le 2026-12-31 à 01:50 UTC avant toute cote sur les pièces** : liste à deux graines, même niveau (-0,6), même poids. ARI moyen des dix-neuf plus haut de 0,006 au moins, sac à 0,82 au moins, aucun objet en baisse de plus de 0,02, pas moins de matières pures. Puis, sur ce qui n'a pas servi à inventer l'idée (quatre scènes, trois peluches, dont la baleine et son velours en deux couleurs) : pas de baisse de plus de 0,01 en moyenne. L'épreuve du décor sans borne (E198) répare aussi le sac : les deux se lisent séparément, puis ensemble.
+- **Lecture, 2026-12-31 à 02:36 UTC.** Seul, à la place de la réparation d'E198, le canal sombre tient son critère sur les points : sac de 0,66 à 0,84, moyenne +0,008, une seule baisse (perceuse, -0,02). Avec E198 et E201, il n'apporte plus rien : ARI 0,949 contre 0,950, mêmes 60 matières pures, perceuse de 0,982 à 0,966. **Non gardé dans la candidate**, faute de gain en plus.
+  - Deux chemins indépendants, le reflet à géométrie égale et la photo dans une seule couche, réparent le sac de la même façon. C'est une preuve de plus que cette réparation est juste.
+  - Sur les couples que la teinture peut expliquer, lire dans le canal sombre remonte aussi des matières différentes (radio, lanterne, tambour) : l'aire de P9 y monte sur le sac (0,65 à 0,94), la manette et `sneakers`, et baisse sur six autres objets. Les têtes n'ont jamais appris sur une seule couche. C'est l'objet d'E202.
 
 ### E201. La couleur du miroir : un veto entre métaux
 
