@@ -4950,6 +4950,12 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Ce qui l'est** : la languette jaune, citée partout comme exemple de faute sûre, se voit surtout sur ces images. La règle disait de noter chaque lecture. Trois lignes sont ajoutées au registre, après coup et marquées comme telles. L'outil masque maintenant la zone.
 - **Conséquence** : la note finale sur la zone de contrôle ne sera pas présentée comme aveugle. Les preuves restent `dev3`, `obj_16` et `obj_18`.
 
+### E213. Le niveau au milieu du palier, et non au sommet
+
+- **Constat, 2026-12-31 à 05:15 UTC.** Avec trois graines, la note des objets de réglage est la même, entre 0,948 et 0,953, du niveau -0,2 au niveau -0,9. La règle d'E176 prend le sommet, -0,3, à une extrémité du palier. À -0,3, `sneakers`, le minotaure et la manette se réunissent ou se coupent. Ils ne règlent rien, donc la règle ne le voit pas. L'écart-type d'une note est de 0,004 (E210) : à l'intérieur du palier, le sommet est un tirage au sort.
+- **Règle proposée** : tous les niveaux dont la moyenne lissée est à moins de 0,005 du maximum, d'un seul tenant autour de lui, et le milieu de cet intervalle.
+- **Critère, écrit à 05:15 UTC avant de la calculer** : sur les listes déjà faites (chaîne à trame, P9, P9b, P9c, deux graines, trois graines, vote refait, voix propre), avec le niveau choisi sans l'objet noté, note moyenne des dix-neuf objets plus haute que celle de l'ancienne règle sur au moins six listes sur huit, et en moyenne. `sneakers`, `minotaur` et la jarre, qui ne choisissent jamais, sont donnés à part. Sinon l'ancienne règle reste, avec -0,3.
+
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
 - **Vérités de xelema, publiées le 2026-12-30** (`labels-v8`) : `obj_13_mushroom`, `obj_05_hedgehog`, `obj_04_dolphin` d'OpenIllumination. Annotées à la main, validées. **Développement seulement, jamais à l'entraînement.** Consigne : ce sont des peluches en photos JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Ne pas y adapter la chaîne. Elles servent de garde-fou : une version neuve ne doit pas y faire nettement pire que l'actuelle ni que t13. Leurs notes se donnent à part, jamais dans la moyenne des autres objets.
