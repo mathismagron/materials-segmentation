@@ -7,6 +7,7 @@ Une tête nouvelle se lit au même zéro qu'une ancienne par sa cote **relative*
 """
 
 import argparse
+import os
 from pathlib import Path
 
 import numpy as np
@@ -56,7 +57,10 @@ def noms_de(objet):
 
     from labo.reel.avis import DEV2, MESURES
     from labo.reel.frontieres import PELUCHES
+    from labo.visuel import BANC
 
+    if objet in BANC:
+        return {m.get("id", i): m["nom"] for i, m in enumerate(json.loads((Path(os.environ["MATERIALS_SEG_DATA"]) / "synthetic" / objet / "verite/materiaux.json").read_text(encoding="utf-8"))["materiaux"], 1)}
     if objet in DEV2 or objet in MESURES or objet in PELUCHES:
         B = Path.home() / "donnees" / ("dev2-affinite" if objet in DEV2 else "openillumination" if objet in PELUCHES else "bonn2012")
         return {m.get("id", i): m["nom"] for i, m in enumerate(json.loads((B / objet / "verite/materiaux.json").read_text(encoding="utf-8"))["materiaux"], 1)}
