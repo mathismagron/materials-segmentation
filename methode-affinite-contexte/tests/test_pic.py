@@ -1,6 +1,7 @@
 import numpy as np
 
 from labo.pic import carreaux, deux_matieres, pics, resume, teintes_des_pieces
+from labo import pbr_lampes as pbr
 from labo.reunir import par_la_cote
 
 NICKEL, CUIVRE, LAITON, ACIER = np.array([0.09, -0.14]), np.array([0.41, -0.17]), np.array([0.27, -0.74]), np.array([0.05, -0.05])
@@ -39,6 +40,19 @@ def test_le_veto_tient_pendant_toute_la_reunion():
     T = np.where(e[:, None] == e, 4.0, 1.5)                   # nickel et cuivre, que la somme réunit
     t = np.where(e[:, None] == 0, NICKEL, CUIVRE)
     assert len(np.unique(par_la_cote(T, n, -0.6))) == 1
-    g = par_la_cote(T, n, -0.6, teintes=t)
+    veto = lambda x: [(x, resume, deux_matieres)]
+    g = par_la_cote(T, n, -0.6, vetos=veto(t))
     assert len(np.unique(g)) == 2 and all(len(np.unique(g[e == k])) == 1 for k in (0, 1))
-    assert len(np.unique(par_la_cote(T, n, -0.6, teintes=np.full((8, 2), np.nan)))) == 1
+    assert len(np.unique(par_la_cote(T, n, -0.6, vetos=veto(np.full((8, 2), np.nan))))) == 1
+
+
+def test_le_veto_de_rugosite_ne_coupe_qu_un_ecart_franc():
+    h = np.random.default_rng(2)
+    g = lambda r, bruit=0.05, n=4: pbr.resume(np.log(r) + bruit * h.normal(size=(n, 1)))
+    assert pbr.deux_matieres(g(0.11), g(0.25))
+    assert not pbr.deux_matieres(g(0.32), g(0.42)) and not pbr.deux_matieres(g(0.2, 0.4, 9), g(0.4, 0.4, 9))
+    assert pbr.resume(np.array([[0.1], [np.nan]])) is None and not pbr.deux_matieres(None, g(0.1))
+    n, e = np.ones(8), np.repeat([0, 1], 4)
+    T = np.where(e[:, None] == e, 4.0, 1.5)
+    r = np.log(np.where(e[:, None] == 0, 0.1, 0.3))
+    assert len(np.unique(par_la_cote(T, n, -0.6, vetos=[(r, pbr.resume, pbr.deux_matieres)]))) == 2

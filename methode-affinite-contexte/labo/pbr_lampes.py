@@ -44,6 +44,7 @@ MIROIR = 4.0                     # degrés entre la normale et le demi-vecteur
 CELLULES, VUES_SURES = 30, 2     # cellules au miroir pour qu'une pièce parle, et vues en dessous desquelles son erreur double
 PLANCHER = (0.15, 0.05)          # erreur jamais plus petite, logarithme de la rugosité puis métal
 BORNES = (-4.0, 1.0)
+RAPPORT, SURS, MINCE, PIECES = 1.6, 3.0, 0.10, 2  # veto entre groupes : rapport de rugosité, dispersions à dépasser, dispersion jamais plus petite (logarithme), pièces lues de chaque côté
 
 
 # ------------------------------------------------------------------------------------------------ le modèle des auteurs, sans ce qui l'entoure
@@ -298,7 +299,7 @@ def lire(a):
                 suite = ex.submit(preparer, noms[0]) if noms else None
                 for i in range(len(noms)):
                     nom, k, c, A, aire, pris, part = suite.result()
-                    suite = ex.submit(preparer, noms[i + 1]) if i + 1 < len(noms) else None  # une seule : les photos d'une vue pèsent jusqu'à un gigaoctet
+                    suite = ex.submit(preparer, noms[i + 1]) if i + 1 < len(noms) else None  # une seule : les vues prêtes ne s'entassent pas en mémoire
                     t = time.time()
                     lot = depuis_cache(c, None, a.dev)
                     photos, masque = photos_de(lot, pris)
@@ -414,6 +415,20 @@ def pieces(a):
         np.savez(a.sortie / f"{o}.npz", cote=c, sure=sure, pieces=nom, bornes=np.array(BORNES), z=np.array([[k, *x] for k, x in g.items()], float).reshape(-1, 8), poids=b)
         a_ecart = lambda r, m: float(np.clip(traits([0, 0.2, 0, 0.06], [math.log(r), 0.2, m, 0.06]) @ b, *BORNES)[0])
         print(f"{o:16s} {len(g):3d} pièces lues sur {K}, {vues}, cote à écart nul {a_ecart(1, 0):+.2f}, à rugosité 1,5 fois {a_ecart(1.5, 0):+.2f}, 4 fois {a_ecart(4, 0):+.2f}, à 0,5 de métal {a_ecart(1, 0.5):+.2f}", flush=True)
+
+
+def resume(X):
+    """(logarithme de la rugosité, dispersion) d'un groupe de pièces, ou rien s'il en a trop peu de lues. `X` [pièces, 1], NaN pour une pièce muette."""
+    x = X[np.isfinite(X[:, 0]), 0]
+    if len(x) < PIECES:
+        return None
+    m = np.median(x)
+    return m, max(MINCE, 1.48 * np.median(np.abs(x - m)))
+
+
+def deux_matieres(a, b):
+    """Deux groupes dont l'un est franchement plus lisse que l'autre : leur rapport dépasse `RAPPORT` et `SURS` dispersions. Une pièce seule se trompe souvent (19 % des couples d'un même aluminium), un groupe entier bien moins."""
+    return a is not None and b is not None and abs(a[0] - b[0]) > max(math.log(RAPPORT), SURS * math.hypot(a[1], b[1]))
 
 
 def dispersion(L):
