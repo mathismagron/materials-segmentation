@@ -4855,6 +4855,22 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   2. Scènes de contrôle jamais apprises : perte plus basse de 10 % que P9 sur `cw6`, et pas plus haute de 3 % sur `crcS` et `cs`.
   3. Cartes, en remplaçant une graine de P9 : deux matières pures de plus au moins, sans que l'ARI ni le F à 0,5 mm baissent de plus de 0,003, quatre scènes pas plus basses de 0,005.
 
+### E210. La note attendue, pour ne plus juger sur un coup de dés
+
+- **Deux critiques l'ont mesuré séparément** : quand les poids des avis bougent de 10 %, la même version va de 0,905 à 0,942 (24 tirages). Nos critères à 0,003 ou 0,005 près se jouaient sous le bruit.
+- **`labo.reel.note_attendue`** : vingt secousses communes à toutes les versions, puis l'écart à la première, objet par objet, avec un intervalle à 95 % par tirage des objets. Sur les points, sans bords, poids appris sans l'objet noté.
+- **Lecture, 2026-12-31 à 03:50 UTC** :
+
+  | version | une carte | attendue | gain sur la chaîne à trame, ARI | gain, matières pures sur 77 |
+  |---|---|---|---|---|
+  | chaîne à trame (référence de la phase) | 0,925 et 54 | 0,919 et 53,3 | | |
+  | avec P9 et P9b | 0,931 et 58 | 0,928 et 57,4 | +0,009 [-0,012, +0,029] | +4,2 [+0,5, +8,7] |
+  | avec P9 et P9b, réparée (E198, E201) | 0,945 et 60 | **0,942 et 59,4** | **+0,023 [+0,009, +0,039]** | **+6,2 [+1,5, +12,0]** |
+  | chaîne à trame, réparée | 0,929 et 56 | 0,926 et 55,3 | +0,007 [0,000, +0,018] | +2,0 [0, +6] |
+
+- **C'est la première fois de la phase que le gain d'ARI est établi sur ces objets** : son intervalle ne touche plus zéro. Douze objets montent, un baisse. Les deux réparations valent aussi pour l'ancienne chaîne, mais bien moins : elles rendent à P9 ce qu'elle perdait.
+- **Ce que cela ne dit pas** : ces dix-neuf objets ont servi à trouver les réparations. Le juge reste `dev3`.
+
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
 - **Vérités de xelema, publiées le 2026-12-30** (`labels-v8`) : `obj_13_mushroom`, `obj_05_hedgehog`, `obj_04_dolphin` d'OpenIllumination. Annotées à la main, validées. **Développement seulement, jamais à l'entraînement.** Consigne : ce sont des peluches en photos JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Ne pas y adapter la chaîne. Elles servent de garde-fou : une version neuve ne doit pas y faire nettement pire que l'actuelle ni que t13. Leurs notes se donnent à part, jamais dans la moyenne des autres objets.
