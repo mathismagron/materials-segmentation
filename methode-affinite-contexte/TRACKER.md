@@ -4576,6 +4576,21 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
   - **L'avertissement d'hier est levé.** P9 seule perdait 0,034 sur ces quatre scènes, presque tout sur `s10_sneaker`, nylon et cuir réunis. Avec la seconde graine, la cote entre les deux repasse sous le seuil. C'est ce que la moyenne de deux graines doit faire quand une carte se joue à un centième.
   - La candidate est au-dessus de la chaîne à trame, en moyenne, sur les dix-neuf objets, les quatre scènes et les peluches. Ce n'est pas un gain établi hors des dix-neuf (E210), et celui des peluches tient à la seule baleine, dont la carte réunit presque tout.
+- **P9c, troisième graine, seule, 2026-12-31 à 05:15 UTC : la règle est tenue.** 61 matières pures contre 54, ARI 0,944 contre 0,929. Les trois graines confirment donc P9 chacune de leur côté (+4 avec P9, +5 avec P9b, +7 avec P9c, avec les réparations pour la dernière). P9c est la première à rendre le minotaure complet (0,978, trois matières pures sur trois), mais elle coupe `moka_pot` (0,842).
+- **La moyenne des trois graines est moins bonne que celle des deux premières.** Même liste, mêmes réparations :
+
+  | | niveau de la règle | ARI officiel | matières pures | F à 0,5 mm | note attendue (E210) |
+  |---|---|---|---|---|---|
+  | deux graines | -0,6 | **0,951** | **60** | **0,830** | **0,942** et 59,4 pures |
+  | trois graines | -0,3 | 0,939 | 57 | 0,824 | 0,926 et 56,9 |
+  | trois graines, au niveau -0,6 (pour comprendre) | | | | | 0,934 et 59,0 |
+
+  Une moitié de l'écart vient du niveau, l'autre surtout de la manette, dont le plastique lisse se recoupe (0,990 à 0,875). Une graine de plus n'est donc pas une garantie.
+- **Règle de choix de la candidate, complétée à 05:16 UTC, avant toute lecture de `dev3` et avant tout résultat de P10 ou P11.** La règle d'hier disait : la moyenne des trois graines, si P9c finit. Elle supposait qu'une graine de plus ne nuit pas, et c'est faux ici. Je la remplace ainsi, et elle ne changera plus :
+  1. les listes en lice : deux graines, trois graines, et celles où entre P10 ou P11, si leur propre fiche est tenue
+  2. chacune à son niveau choisi par la règle d'E176, avec les trois réparations
+  3. celle dont la note attendue (ARI, E210) est la plus haute est la candidate, si elle garde le champignon à 0,87 au moins et les quatre scènes à 0,908 au moins (chaîne à trame, moins 0,005)
+  4. elle seule est lue sur `dev3`, une fois, avec t13, la chaîne de la preuve et la chaîne à trame. La fin de la règle d'E192 ne change pas.
 
 ### E193. La même matière en clair et en sombre, avis par avis
 
@@ -4955,6 +4970,8 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Constat, 2026-12-31 à 05:15 UTC.** Avec trois graines, la note des objets de réglage est la même, entre 0,948 et 0,953, du niveau -0,2 au niveau -0,9. La règle d'E176 prend le sommet, -0,3, à une extrémité du palier. À -0,3, `sneakers`, le minotaure et la manette se réunissent ou se coupent. Ils ne règlent rien, donc la règle ne le voit pas. L'écart-type d'une note est de 0,004 (E210) : à l'intérieur du palier, le sommet est un tirage au sort.
 - **Règle proposée** : tous les niveaux dont la moyenne lissée est à moins de 0,005 du maximum, d'un seul tenant autour de lui, et le milieu de cet intervalle.
 - **Critère, écrit à 05:15 UTC avant de la calculer** : sur les listes déjà faites (chaîne à trame, P9, P9b, P9c, deux graines, trois graines, vote refait, voix propre), avec le niveau choisi sans l'objet noté, note moyenne des dix-neuf objets plus haute que celle de l'ancienne règle sur au moins six listes sur huit, et en moyenne. `sneakers`, `minotaur` et la jarre, qui ne choisissent jamais, sont donnés à part. Sinon l'ancienne règle reste, avec -0,3.
+
+- **Lecture, 2026-12-31 à 05:16 UTC : critère manqué, l'ancienne règle reste.** Quatre listes sur huit montent (six demandées), et la moyenne ne bouge pas (-0,0005). Le milieu du palier aide la moyenne des trois graines (0,927 à 0,932) et la chaîne à trame, et coûte 0,006 à 0,008 à P9 et P9b.
 
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
