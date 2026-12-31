@@ -5419,6 +5419,16 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Notes officielles** (`labo.reel.bilan_cartes`, mêmes règles que le 31 à 13:41), 15:41 UTC, lampes proches contre lampes tout autour : `obj_18` **0,950** contre -0,011, deux matières entières et pures sur deux. Hérisson **0,972** contre 0,018, trois matières entières et pures sur trois contre une pure. t13 faisait 0,608 et 0,009.
 - **Ce que cela ne prouve pas.** `obj_18` est ouvert et le hérisson sert au développement. L'idée d'essayer les lampes proches vient de l'échec d'`obj_18`. La preuve demandera un objet neuf d'un autre appareil. La chaîne figée ne change pas.
 
+- **Champignon, 15:46 UTC : il baisse, de 0,921 à 0,645.** Mon attente (au-dessus de 0,87) est fausse. Ses avis sont pourtant un peu meilleurs avec les lampes proches (M1 de 0,82 à 0,85, N115 de 0,84 à 0,88, somme de 0,89 à 0,91). Mais deux matières se réunissent au niveau figé, parce que la somme entre elles remonte de -1,1 à -0,7. ARI sur les pièces, selon le niveau de réunion :
+
+  | | lampes tout autour, -0,6 (figé) | lampes tout autour, -1,5 | lampes proches, -0,6 (figé) | **lampes proches, -1,5** |
+  |---|---|---|---|---|
+  | `obj_18` | -0,01 | 0,65 | 0,93 | **0,93** |
+  | hérisson | 0,02 | 0,97 | 0,98 | **0,97** |
+  | champignon | 0,90 | 0,90 | 0,65 | **0,88** |
+
+  **Les deux causes s'additionnent.** Les lampes éloignées affaiblissent les réseaux, et le zéro trop haut des têtes fait le reste. Corriger une seule des deux laisse un objet sur trois en échec. Corriger les deux les réussit tous les trois. Le niveau de -1,5 a été choisi ici en voyant les vérités : c'est un diagnostic, pas un réglage.
+
 ### E226. La chaîne figée, rejouée de bout en bout sur nos propres objets
 
 - **Pourquoi, 2026-12-31 à 15:17 UTC.** En cherchant un témoin pour E225, j'ai relu la lanterne par la chaîne figée, de ses photos à sa carte. **Elle y fait 0,541, et non 0,978.** Mes notes de développement viennent d'une suite d'étapes gardées (lectures, pièces, avis), jamais de `chaine.sh` rejouée en entier avec `chaine_p9zq`. Je ne l'avais vérifiée de bout en bout que pour des versions d'avant (`moka_pot`, bouilloire). Les lectures de `dev3`, de `lego` et des preuves, elles, viennent bien de `chaine.sh` : elles ne sont pas touchées.

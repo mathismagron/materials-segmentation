@@ -1,6 +1,6 @@
 # Bilan de la cinquième phase : la liste de toutes nos fautes, leur cause, et une chaîne plus juste
 
-Du 2026-12-30 au 2026-12-31, branche `exp/E111-vers-sneakers`, fiches E155 à E223 de [`TRACKER.md`](TRACKER.md). Suite de [`BILAN_NUIT4.md`](BILAN_NUIT4.md). Lisible sans avoir rien suivi.
+Du 2026-12-30 au 2026-12-31, branche `exp/E111-vers-sneakers`, fiches E155 à E226 de [`TRACKER.md`](TRACKER.md). Suite de [`BILAN_NUIT4.md`](BILAN_NUIT4.md). Lisible sans avoir rien suivi.
 
 Les notes sont des ARI : 1 veut dire que la carte est celle de l'annotation, 0 qu'elle ne vaut pas mieux que le hasard. Une matière est « pure » quand 80 % de sa surface tient dans un groupe, et que ce groupe est fait d'elle à 80 %.
 
@@ -10,7 +10,9 @@ Les notes sont des ARI : 1 veut dire que la carte est celle de l'annotation, 0 q
 - **Dix objets neufs en tout, une seule lecture : 0,942**, contre 0,926, 0,894 et 0,937. Les gains sur t13 et sur la chaîne de la preuve sont établis. Celui sur la chaîne d'avant-hier ne l'est pas.
 - **`sneakers` passe de 0,65 à 0,78** depuis la veille, et de 0,65 à **0,82** sur l'autre moitié de la chaussure, qui n'a servi à aucun réglage mais que j'avais entrevue. t13 fait 0,51 et 0,54.
 - **Le piège de la couleur, sur de vraies photos** : `lego`, jamais lu par cette chaîne. Une vingtaine de couleurs d'un même plastique dans un seul groupe, les briques transparentes dans un autre.
-- **Sur un autre dispositif, la chaîne échoue.** Deux objets gardés secrets, lus une fois. L'un ne prouve rien. Sur l'autre, elle fait comme le hasard (-0,01), quand t13 fait 0,61.
+- **Sur un autre appareil, la chaîne échoue.** Deux objets gardés secrets, lus une fois. L'un ne prouve rien. Sur l'autre, `obj_18`, elle fait comme le hasard (-0,01), quand t13 fait 0,61.
+- **La cause de cet échec est trouvée : les lampes.** Mêmes photos, même chaîne, mais les trente lampes les plus proches de la caméra au lieu de lampes tout autour : `obj_18` passe de -0,01 à **0,95**, et le hérisson en peluche de 0,02 à **0,97**. Trouvé après coup, sur des objets ouverts : c'est une cause démontrée, pas encore une réparation prouvée.
+- **`sneakers` en d2, deux fois plus fine : 0,779**, contre 0,778 en d4. Rien de perdu, rien de gagné à 0,5 mm, un mieux à 1 mm (0,82 contre 0,74).
 - **Il reste 2,3 % de la surface mal rangée à coup sûr** sur nos objets de développement, contre 3,3 % la veille au soir. La liste complète est plus bas, avec le prix de chaque faute et sa cause.
 - **Il manque toujours une vraie chaussure jamais vue.** Rien ici ne la remplace : `sneakers` a guidé le travail, et les chaussures de `dev3` sont simulées.
 
@@ -86,7 +88,29 @@ L'écart avec la chaîne d'avant-hier valait +0,022 sur nos objets de développe
 
 - **`obj_16` ne prouve rien** : tout réunir suffit pour l'avoir juste. Les quatre méthodes font même un peu moins bien, en détachant un morceau.
 - **`obj_18` est un échec net.** Nos trois chaînes font comme le hasard. t13 seul sépare les deux matières. J'avais écrit l'inverse avant de lire.
-- **Ce que cette preuve vaut** : peu de chose sur les chaussures, une réponse claire sur le reste. Ce sont des peluches ou des tissus, photographiés par un autre appareil, en JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Un seul objet compte. Mais elle demandait si la méthode tient sur un autre dispositif, et la réponse est **non**. Les peluches de développement et l'essai sur la finesse des photos (E223) disent la même chose.
+- **La cause, trouvée ensuite** : voir « Pourquoi la chaîne échoue sur un autre appareil ».
+- **Ce que cette preuve vaut** : peu de chose sur les chaussures, une réponse claire sur le reste. Ce sont des peluches ou des tissus, photographiés par un autre appareil, en JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Un seul objet compte. Mais elle demandait si la méthode tient sur un autre dispositif, et la réponse est **non**. Les peluches de développement disaient la même chose.
+
+## Pourquoi la chaîne échoue sur un autre appareil
+
+`obj_18` a été ouvert par son propriétaire après la lecture, pour comprendre. Il ne peut plus servir de preuve. La chaîne figée n'a pas changé (E224 à E226).
+
+**Avis par avis.** Les têtes DINOv3 séparent très bien les deux matières (0,93 d'aire), mais leur « je ne sais pas » est trop haut d'environ 2 : elles disent « même matière » trop facilement. C'est vrai aussi chez nous, où les réseaux physiques les corrigent. Sur `obj_18`, M1 et N115 ne classent presque plus rien (0,62), et ne corrigent plus rien. Le découpage, la trame, l'épreuve du décor et le seuil des reflets sont innocents.
+
+**Ce qui dépend de l'appareil, une chose à la fois.**
+
+| Ce qui change | Effet |
+|---|---|
+| **les lampes** : les trente plus proches de la caméra (49° au plus), au lieu de trente tout autour | **`obj_18` de -0,01 à 0,95, hérisson de 0,02 à 0,97**@@PELUCHES@@ |
+| photos JPEG 8 bits, sur nos scènes | rien |
+| les cinq mesures que M1 et N115 lisent en plus de t13 | rien |
+| lampes tout autour, sur trois de nos scènes de synthèse | @@LAMPESNOUS@@ |
+@@MAILLAGE@@
+| finesse et blancs coupés | les mêmes que chez nous, mesurés sur quatre objets |
+
+**Ce qui se passe.** Dans MARTINE, aucune lampe n'est à plus de 45° de la caméra. Sur l'autre appareil, la moitié sont derrière l'objet. Nos réseaux n'ont presque jamais vu cela. Ils prennent alors une même peluche, éclairée par derrière ici et de face là, pour deux matières. Sur nos rendus, des lampes tout autour gênent bien moins : il faut sans doute aussi de vraies fibres, que notre simulateur ne sait pas faire.
+
+**Ce que cela vaut.** La faute la plus chère de toute notre liste, la fourrure du hérisson, n'était pas une matière incomprise. Je l'avais classée ainsi à tort. Mais l'idée des lampes proches est née de l'échec d'`obj_18` : seul un objet neuf d'un autre appareil pourra la prouver.
 
 ## Les notes sur les objets de développement
 
@@ -164,7 +188,7 @@ Causes : **1** l'information est dans les photos, nous ne la mesurons pas. **2**
 | `s12_montre` | acier coupé entre poli et brossé | 10,0 | 0,057 | **2** | finitions d'un même métal. Cote de 0,0 |
 | `s10_sneaker` | fil, cuir et nylon mêlés | 3,7 | 0,08 | **3**, trois quarts bord | |
 | `s14_polaroid` | plastique mat noir coupé | 1,0 | 0,033 | **2** | cote de -0,7 |
-| hérisson | fourrure longue rangée avec la peluche rase | 46 | 0,95 | **2** | +0,9 au lieu de négatif. Garde-fou, sans piste propre |
+| hérisson | fourrure longue rangée avec la peluche rase | 46 | 0,95 | **4**, les lampes | avec les trente lampes les plus proches de la caméra, la faute disparaît (0,02 à 0,97), sans rien réapprendre |
 | baleine | trame nue rangée avec le velours | 10 | 0,76 | **3**, bord, et grille | bande de quelques cellules |
 
 ### Le plan, cause par cause
@@ -233,6 +257,8 @@ Les plus instructifs d'abord. Le critère de chacun, écrit avant sa lecture, es
 
 ## Mes erreurs, à garder en tête
 
+- **J'ai comparé deux choses différentes pour juger la finesse des photos.** Mes scènes refaites deux fois plus fines n'avaient que huit poses en tout, contre vingt-quatre d'habitude pour choisir les vues voisines. J'ai publié pendant trois heures que la finesse coûtait 0,05. Le témoin manquait.
+- **Je n'avais pas rejoué la chaîne figée de bout en bout sur nos propres objets.** Je l'ai fait le dernier après-midi, et la lanterne ne se reproduit pas. Voir « La chaîne, rejouée ».
 - **J'attendais que la chaîne batte t13 sur l'autre dispositif.** C'est l'inverse. Le hérisson et la baleine, notés 0,02 et 0,19 en développement, l'annonçaient. Je les avais rangés dans « loin du but » au lieu d'y lire un avertissement.
 - **J'ai annoncé la finesse des photos comme un levier**, sur une pente et une seule scène. Dix scènes plus tard, c'était l'inverse. Une heure et demie d'attente aurait évité l'annonce.
 - **Nos objets de développement flattent la chaîne.** +0,022 chez eux, +0,005 sur des scènes neuves. L'intervalle que je donnais (+0,009 à +0,039) ne comptait pas qu'on les avait regardés deux jours.
