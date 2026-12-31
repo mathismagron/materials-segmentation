@@ -5164,6 +5164,20 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
 - **L'autre côté de la pente, écrit le 2026-12-31 à 11:18 UTC avant tout calcul.** Le sac, la bouilloire et le tambour rendus en d4, deux fois plus fins qu'aujourd'hui (mêmes scènes, mêmes huit poses, bruit de MARTINE en d4), chaîne inchangée. Leurs fautes tiennent à des morceaux petits ou minces, où tous nos avis faiblissent (E211). Cartes reportées sur les cellules d'aujourd'hui, donc notées sur les mêmes pixels. **La finesse est une cause prouvée si** deux des trois fautes disparaissent (cuir entre les clous rangé avec le doré, plastique mat coupé, peau coupée), ou si l'ARI moyen des trois monte de 0,02 et le F à 0,5 mm de 0,02. Elle est hors de cause si aucun des trois objets ne monte de 0,01.
 
+- **Lecture de la pente, 2026-12-31 à 11:55 UTC : raide.** `sneakers`, zone de réglage, même chaîne, mêmes 24 poses :
+
+  | | d4, 0,24 mm par pixel | à demi-finesse, 0,48 mm |
+  |---|---|---|
+  | ARI, et variantes doublures et plastiques | **0,778**, 0,838, 0,838 | 0,651, 0,710, 0,626 |
+  | matières pures, sur 14 | **8** | 5 |
+  | F à 0,5 mm | **0,651** | 0,537 |
+  | F à 1 mm | 0,742 | 0,749 |
+
+  Le F à 0,5 mm perd 0,114, pour 0,08 demandés : **lire en d2 entre dans le plan**. E212 avait conclu l'inverse pour les têtes seules, et c'est toujours vrai pour elles. Ce sont les réseaux, la trame et les pièces qui vivent de la finesse.
+- **Tambour en d4, 11:53 UTC** : la peau n'est plus coupée (32,8 % d'un seul tenant au lieu de 30,6 et 2,3), ARI de 0,948 à **0,970**.
+- **Extension, écrite à 11:56 UTC avant de lire le sac et la bouilloire** : toutes les scènes de `dev2` rendues en d4 de la même façon, et toutes relues par la chaîne inchangée. Critère : sur les douze, ARI moyen plus haut de 0,010 au moins ou deux matières pures de plus, sans que l'autre baisse, et pas plus de deux objets en baisse de 0,02. C'est une question sur les photos, pas sur la chaîne : rien ne se règle de nouveau.
+- **d2 indisponible ce soir** : le serveur de MARTINE refuse les téléchargements automatiques, même avec le script officiel (erreur 403, le 2026-12-31 à 11:55 UTC). Environ 15 Go pour `sneakers`.
+
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
 - **Vérités de xelema, publiées le 2026-12-30** (`labels-v8`) : `obj_13_mushroom`, `obj_05_hedgehog`, `obj_04_dolphin` d'OpenIllumination. Annotées à la main, validées. **Développement seulement, jamais à l'entraînement.** Consigne : ce sont des peluches en photos JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Ne pas y adapter la chaîne. Elles servent de garde-fou : une version neuve ne doit pas y faire nettement pire que l'actuelle ni que t13. Leurs notes se donnent à part, jamais dans la moyenne des autres objets.
