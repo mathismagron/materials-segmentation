@@ -126,7 +126,8 @@ class Reseau(nn.Module):
         p, k = o.shape[:2]
         o = self.img_embedding(o.flatten(0, 1))
         x = self.glc_aggregation(o + self.glc_upsample(o + g.flatten(0, 1)))
-        x, r = self.regressor.comm(x.reshape(p, k, -1)), self.regressor
+        r = self.regressor
+        x = torch.cat([r.comm(y[None]) for y in x.reshape(p, k, -1)])  # un paquet à la fois : leur attention mêle les paquets d'un même lot, et rend alors du bruit
         sure = r.prediction_normal.confi_layer(r.prediction_normal.regression(x)).sigmoid()
         return torch.cat([F.normalize(r.prediction_normal(x).float(), dim=-1), *((t(x).float().clamp(-1, 1) + 1) / 2 for t in (r.prediction_base, r.prediction_rough, r.prediction_metal)), sure.float()], -1).flatten(0, 1)
 

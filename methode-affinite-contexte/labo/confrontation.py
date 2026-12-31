@@ -178,7 +178,7 @@ def d_une_scene(modele, tete, ecoute, ex, pieces, plus, n, cote, dev, couleur, d
     toile, base, e, pixel, _, (R, mm) = transformer(ex, cote, dev, couleur, decor)
     E = e[None, None].float()
     e = torch.where((F.max_pool2d(E, 3, 1, 1) == -F.max_pool2d(-E, 3, 1, 1))[0, 0], e, 0)  # loin des bords
-    pieces, H, W = pieces.to(dev), *ex[3].shape
+    pieces, W = pieces.to(dev), ex[3].shape[1]
     q = pieces[(pixel - 1).clamp_min(0)] * (pixel > 0)
     i = tirer(e, n, torch.Generator(dev).manual_seed(ex[7]), q)
     if len(i) < 40 or len(e.flatten()[i].unique()) < 2:
