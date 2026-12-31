@@ -17,3 +17,17 @@ def test_les_matieres_entieres_et_pures():
     M = {"e": np.r_[np.ones(10), 2 * np.ones(10)].astype(int), "l": np.arange(20), "noeud": np.arange(20)}
     assert separations(M, np.r_[np.zeros(10), np.ones(10)].astype(int)) == (2, 2)
     assert separations(M, np.zeros(20, int)) == (0, 2)
+
+
+def test_le_pic_se_lit_sur_les_bonnes_pieces(tmp_path):
+    import pytest
+
+    from labo.reel.note_attendue import lecture_du_pic
+
+    for nom, pieces in (("a", "x"), ("b", "y")):
+        (tmp_path / nom).mkdir()
+        np.savez(tmp_path / nom / "o.npz", pieces=pieces)
+    dossiers = [tmp_path / "vide", tmp_path / "a", tmp_path / "b"]
+    assert lecture_du_pic(dossiers, "o", "y") == tmp_path / "b"
+    with pytest.raises(ValueError):
+        lecture_du_pic(dossiers, "o", "z")
