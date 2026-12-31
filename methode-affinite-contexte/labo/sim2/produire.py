@@ -82,8 +82,8 @@ def mettre_en_forme(r, desc, ref):
 class Aval:
     """Les descripteurs et l'écriture dans un second fil, sur une file de la carte à part : ils occupent ses creux pendant le tracé."""
 
-    def __init__(self, ecrivains, part=PART_TORCH, lampes=0):
-        self.lampes = lampes
+    def __init__(self, ecrivains, part=PART_TORCH, lampes=0, miroir=False):
+        self.lampes, self.miroir = lampes, miroir
         self.fil, self.ecrivains = ThreadPoolExecutor(1), ecrivains
         self.file = torch.cuda.Stream()
         torch.cuda.set_per_process_memory_fraction(part)
@@ -104,7 +104,7 @@ class Aval:
                     if self.lampes:
                         from labo.lampes import simulee
 
-                        simulee(lot, e, dossier / "lampes" / f"{nom}.npz", self.lampes, int(nom.split("_")[0]))
+                        simulee(lot, e, dossier / "lampes" / f"{nom}.npz", self.lampes, int(nom.split("_")[0]), self.miroir)
                 break
             except torch.cuda.OutOfMemoryError:
                 if essai == 2:
@@ -175,7 +175,7 @@ def principal(a):
         part = a.carte * 2**30 / torch.cuda.get_device_properties(0).total_memory
         T.Scene.gpu = T.SurGPU(a.carte * 2**30 / 8)
         T.tracer = functools.partial(T.tracer, voies=a.voies)
-    aval, en_vol = Aval(ecrivains, part, a.lampes), []
+    aval, en_vol = Aval(ecrivains, part, a.lampes, a.miroir), []
 
     def noter(j, garde=1):
         """Une scène n'entre au journal qu'une fois ses fichiers écrits. La dernière reste en vol : la suivante se trace pendant sa mise en forme."""
@@ -274,6 +274,7 @@ if __name__ == "__main__":
     p.add_argument("--coeurs", type=int, default=14)
     p.add_argument("--spp", default="64,48")
     p.add_argument("--brut", type=int, default=0)
+    p.add_argument("--miroir", action="store_true", help="ces photos comptent deux lampes au miroir, dont une sombre (E209)")
     p.add_argument("--lampes", type=int, default=0, help="E112 : garde aussi la photo de base et autant de photos sous une seule lampe de chaque lecture (`labo.lampes`)")
     p.add_argument("--part_tour", type=float, default=0.0, help="part des scènes dont les caméras font le tour : les poses de référence s'y répartissent, chacune aidée de ses voisines")
     p.add_argument("--loi", default="v2", help="v1 : la loi d'E083, refaite à l'identique. v2 : vraies pièces, métaux corrigés, états et lueur. v2-etats-metaux-lueur : sans eux. sombre : matières très sombres (`sombre.py`). v3+mesurees, v3-proches+mesurees : de vraies matières (`mesurees.py`). v3+tissus, v3+tissus_simules : lots d'essai")

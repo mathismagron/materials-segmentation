@@ -91,3 +91,19 @@ def test_une_couleur_vive_n_est_plus_brulee():
     rouge = torch.tensor([[0.6, 0.1, 0.1]]) * grain
     brule = lambda clarte: float((_srgb(rouge * exposition(clarte))[:, 0] >= 0.996).float().mean())
     assert brule(rouge.mean(-1)) > 0.95 and brule(rouge.amax(-1)) < 0.05
+
+
+def test_une_lampe_au_miroir_se_trouve_par_le_maillage():
+    """Un plan face à la caméra : la seule lampe qui s'y reflète est près de l'axe de visée. Elle est choisie, puis relue sept fois moins exposée."""
+    lot = plan(L=9)
+    lot.Lp[0, 5] = torch.tensor([4.0, 3.0, 600.0])
+    lot.La[0, 5] = torch.tensor([0.0, 0.0, -1.0])
+    vu = lampes.au_miroir(lot.P, lot.Ng, lot.C[0], lot.Lp[0], lot.ok)
+    assert vu[:, 5].float().mean() > 0.9 and not vu[:, [0, 1, 2, 3, 4, 6, 7, 8]].any()
+    lot.Y[:, 5] = lot.Y[:, 5] * 0 + 0.02
+    toile, masque, pris = lampes.images(lot, 6, premiere=0, miroir=True)
+    assert len(toile) == 1 + len(pris) == 7 and (pris[2] == 5 or 5 in pris[:2])
+    if pris[2] == 5:
+        assert pris[4] == 5 and toile[5][masque].mean() < 0.6 * toile[3][masque].mean()
+    autre = lampes.images(lot, 6, premiere=0)[0]
+    assert (autre[0] == toile[0]).all() and (autre[1] == toile[1]).all()  # l'image de base et la première lampe ne changent pas

@@ -4841,6 +4841,18 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
 - **Lecture, 2026-12-31 à 03:20 UTC : rejetée.** Sur les points, 0,943 contre 0,945, mêmes 60 matières pures. Un seul objet change, le moulage, coupé à tort (0,973 à 0,939). La radio ne bouge pas : ses pièces se réunissent une par une, sous 1 % des points, avant que le veto ait le droit de parler. Confirme l'agent : la décision ne rattrape pas des avis faux.
 
+### E209. Montrer le miroir à la tête longue
+
+- **Cause visée** : la faute la plus chère, la radio, et tout couple de même couleur dont seul l'éclat diffère (mousse et coque, nylon et cuir de `s10_sneaker`). Les têtes répondent « même matière » à +2,3 parce qu'aucune de leurs cinq photos ne montre un reflet à cet endroit : 1 % du plastique brillant est vu à moins de 4 degrés du miroir avec leurs quatre lampes éloignées, 63 % avec les trente (mesure d'un agent, par la géométrie seule).
+- **Montrer d'autres lampes à une tête déjà apprise ne suffit pas** : L12 passe de +2,6 à +2,3, puis à +2,1 avec une photo sombre (même agent). À l'apprentissage aussi, les lampes étaient éloignées. Elle n'a jamais pu apprendre ce qu'un reflet large ou étroit veut dire.
+- **`labo.lampes --miroir`** : l'image de base, deux lampes éloignées, la lampe qui montre le plus de surface au miroir, et la suivante sept fois moins exposée pour garder le reflet entier. Choix par le maillage seul, sans nombre ni place de lampes fixés (P8). Même règle dans le simulateur.
+- **Données** : 1 500 scènes de la loi `v6` (E190), faites de matières voisines d'éclats différents, refaites avec ces lampes. P9 ne les a jamais vues.
+- **Essai P11**, après P10 : reprise courte (3 000 pas) avec ces scènes pour un tiers.
+- **Critère, écrit le 2026-12-31 à 03:39 UTC avant tout calcul.**
+  1. À 1 000 pas, sur la radio lue avec ces lampes : brillant et satiné sous +0,5 (P9 est à +1,9), et la cote moyenne à l'intérieur des matières pas plus basse de 0,3. Au-dessus de +1, arrêt.
+  2. Scènes de contrôle jamais apprises : perte plus basse de 10 % que P9 sur `cw6`, et pas plus haute de 3 % sur `crcS` et `cs`.
+  3. Cartes, en remplaçant une graine de P9 : deux matières pures de plus au moins, sans que l'ARI ni le F à 0,5 mm baissent de plus de 0,003, quatre scènes pas plus basses de 0,005.
+
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
 - **Vérités de xelema, publiées le 2026-12-30** (`labels-v8`) : `obj_13_mushroom`, `obj_05_hedgehog`, `obj_04_dolphin` d'OpenIllumination. Annotées à la main, validées. **Développement seulement, jamais à l'entraînement.** Consigne : ce sont des peluches en photos JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Ne pas y adapter la chaîne. Elles servent de garde-fou : une version neuve ne doit pas y faire nettement pire que l'actuelle ni que t13. Leurs notes se donnent à part, jamais dans la moyenne des autres objets.

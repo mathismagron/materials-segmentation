@@ -24,6 +24,7 @@ from affinite_contexte.descripteurs import eclairement
 from labo.visuel import COS_BIEN, GRIS, QUANTILE, cellules_du_raster, permettre
 
 BLOC = 60_000
+MIROIR, SOMBRE = 4.0, 1 / 7  # degrés entre la normale et le demi-vecteur où une lampe se voit dans la surface, et l'exposition d'une photo faite pour garder ce reflet entier (E209)
 VUE_MIN = 0.55  # une lampe qui éclaire moins que cette part de la surface la mieux éclairée ne sert pas. À 0,15, la moitié de l'objet restait souvent dans le noir, où tout se ressemble
 
 
@@ -39,6 +40,27 @@ def choisir(directions, part, k, premiere=None):
     return pris
 
 
+def au_miroir(P, N, C, S, eclaire):
+    """[pixels, lampes] : la lampe est à moins de `MIROIR` degrés de se refléter vers la caméra. `P`, `N` [n, 3], `C` [3], `S` [L, 3], `eclaire` [n, L]."""
+    dire = lambda v: v / v.norm(dim=-1, keepdim=True).clamp_min(1e-9)
+    H = dire(dire(C - P)[:, None] + dire(S[None] - P[:, None]))
+    return ((H * N[:, None]).sum(-1) > math.cos(math.radians(MIROIR))) & eclaire
+
+
+def decouvrir(vu, pris, k):
+    """Les `k` lampes qui montrent le plus de surface encore jamais vue au miroir, hors de `pris`, la plus riche d'abord. `vu` [pixels, lampes] booléen."""
+    reste, L = ~vu[:, pris].any(1) if len(pris) else torch.ones(len(vu), dtype=torch.bool, device=vu.device), []
+    for _ in range(k):
+        n = (vu & reste[:, None]).sum(0)
+        n[[*pris, *L]] = -1
+        j = int(n.argmax())
+        if n[j] < 0:
+            break
+        L.append(j)
+        reste &= ~vu[:, j]
+    return L
+
+
 def _srgb(x):
     x = x.clamp(0, 1)
     return torch.where(x <= 0.0031308, 12.92 * x, 1.055 * x.clamp_min(1e-9) ** (1 / 2.4) - 0.055)
@@ -50,10 +72,12 @@ def exposition(clartes):
 
 
 @torch.no_grad()
-def images(lot, k=6, premiere=None, brutes=False, vive=False):
+def images(lot, k=6, premiere=None, brutes=False, vive=False, miroir=False):
     """Images [k + 1, H q, W q, 3] uint8 (la base d'abord), masque des pixels et lampes gardées, d'un `Lot` à une vue ou plus.
 
     `brutes` : rend à la place ce qu'il faut pour développer plus tard, à une exposition commune à tout l'objet (`developper`).
+    `miroir` (E209) : deux lampes éloignées, puis la lampe qui montre le plus de surface au miroir, puis la suivante sept fois moins exposée, puis la première à cette exposition, puis une troisième lampe éloignée. Choisies par le maillage seul.
+    Les têtes n'avaient presque jamais vu un reflet : 1 % du plastique brillant d'une radio avec quatre lampes éloignées, 63 % avec les trente.
     `vive` (E195) : l'exposition se règle sur la plus forte des trois couleurs et non sur leur moyenne. Un cuir rouge avait 94 % de pixels brûlés dans le rouge : il perdait son grain et son reflet."""
     touche = lot.Ng.abs().sum(1) > 0
     n, L = len(lot.px), len(lot.mu)
@@ -73,7 +97,15 @@ def images(lot, k=6, premiere=None, brutes=False, vive=False):
     part = (lot.ok & touche[:, None]).float().mean(0).cpu().numpy()
     centre = lot.P[touche].mean(0)
     pris = choisir((lot.Lp[0] - centre).cpu().numpy().astype(np.float64), part, k, premiere)
-    x = torch.cat([base[:, None], rad[:, pris]], 1).clamp_min(0)  # [n, k + 1, 3]
+    gain = [1.0] * len(pris)
+    if miroir:
+        vu = torch.zeros(n, L, dtype=torch.bool, device=lot.P.device)
+        for a in range(0, n, BLOC):
+            s = slice(a, a + BLOC)
+            vu[s] = au_miroir(lot.P[s], lot.Ng[s], lot.C[0], lot.Lp[0], (rad[s].sum(-1) > 0) & touche[s][:, None])
+        loin, pres = pris[:2], decouvrir(vu, pris[:2], 2)
+        pris, gain = [*loin, *pres, *pres[:1], *pris[2:3]], [*[1.0] * len(loin), 1.0, *[SOMBRE] * len(pres), *[1.0] * len(pris[2:3])][: len(loin) + len(pres) + len(pres[:1]) + len(pris[2:3])]
+    x = torch.cat([base[:, None], rad[:, pris] * rad.new_tensor(gain)[:, None]], 1).clamp_min(0)  # [n, k + 1, 3]
     brut = {"x": x, "clarte": base[touche].amax(-1) if vive else base[touche].mean(-1), "px": lot.px, "forme": (lot.H * lot.q, lot.W * lot.q), "sur": touche & (base.sum(1) > 0)}
     if brutes:
         t = brut["clarte"]
@@ -144,9 +176,9 @@ def reel(a):
                 assert all(np.array_equal(c[x], d["place"][x]) for x in ("forme", "origine", "cellules")), f"{nom} : cadre différent"
                 d = {"ref": d["ref"], "place": d["place"]}
                 if a.commune:
-                    gardees.append((nom, d, *images(depuis_cache(c, None, a.dev), a.lampes, brutes=True, vive=a.vive)))
+                    gardees.append((nom, d, *images(depuis_cache(c, None, a.dev), a.lampes, brutes=True, vive=a.vive, miroir=a.miroir)))
                 else:
-                    ecrire(nom, d, *images(depuis_cache(c, None, a.dev), a.lampes, vive=a.vive))
+                    ecrire(nom, d, *images(depuis_cache(c, None, a.dev), a.lampes, vive=a.vive, miroir=a.miroir))
             if gardees:  # E161 : une seule exposition par objet. Un même point garde sa clarté d'une vue à l'autre
                 expo = exposition(torch.cat([b["clarte"][:20_000] for _, _, b, _ in gardees]))
                 for nom, d, b, pris in gardees:
@@ -154,11 +186,11 @@ def reel(a):
     assert GARDE_VERITE.verite_open_count == 0
 
 
-def simulee(lot, e, chemin, k, graine):
+def simulee(lot, e, chemin, k, graine, miroir=False):
     """Une lecture simulée, au format du jeu d'entraînement de `labo.tete_lampes` : images JPEG dans un seul fichier, matière par pixel."""
     import io
 
-    toile, masque, pris = images(lot, k, premiere=graine)
+    toile, masque, pris = images(lot, k, premiere=graine, miroir=miroir)
     m = matieres_des_pixels(lot, e)
     y, x = np.nonzero(masque)
     s = (slice(y.min(), y.max() + 1), slice(x.min(), x.max() + 1))
@@ -198,6 +230,7 @@ if __name__ == "__main__":
     r.add_argument("--dev", default="cuda")
     r.add_argument("--preuve_finale", action="store_true")
     r.add_argument("--vive", action="store_true", help="exposition réglée sur la plus forte des trois couleurs : une couleur vive n'est plus brûlée (E195)")
+    r.add_argument("--miroir", action="store_true", help="deux lampes éloignées et deux au miroir, dont une photo sombre (E209)")
     r.add_argument("--commune", action="store_true", help="une seule exposition pour toutes les poses de l'objet, au lieu d'une par vue (E161)")
     r.set_defaults(faire=reel)
     l = s.add_parser("lister")
