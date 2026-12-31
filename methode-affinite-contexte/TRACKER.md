@@ -5228,7 +5228,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Lecture, 2026-12-31 à 11:49 UTC : l'attente est tenue sur les deux.**
   - `rock` : un seul groupe, 100 % des cellules.
   - `lego` : une vingtaine de couleurs opaques dans **un seul groupe** (81 % de la surface vue), et toutes les briques transparentes dans un autre (11 %), bords nets. Trois morceaux restent à part à tort : la barre noire (3,8 %), quelques briques bleu sombre et le socle (2,9 %), la brique blanche aux yeux noirs (1,1 %). Le noir et le blanc extrêmes sont ce que la chaîne rattache le plus mal, comme pour le cuir du sac (E193).
-  - **Correction** : j'avais écrit que `lego` n'a pas d'annotation. Il a une préannotation automatique, jamais relue (plastique opaque, plastique transparent). Contre elle : ARI de 0,661, deux matières entières et pures sur deux, 0,1 % de la surface opaque rangée avec le transparent et aucun point transparent ailleurs. Note indicative seulement.
+  - **Correction** : j'avais écrit que `lego` n'a pas d'annotation. Il a une préannotation automatique, jamais relue (plastique opaque, plastique transparent). Contre elle : ARI de 0,661 (t13 0,138 avec douze groupes, qui suit les couleurs, et la chaîne d'E140 **0,765**, un peu mieux que la figée), deux matières entières et pures sur deux, 0,1 % de la surface opaque rangée avec le transparent et aucun point transparent ailleurs. Note indicative seulement.
 
 ![lego](figures/nuit5_lego.jpg)
 

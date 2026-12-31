@@ -39,7 +39,13 @@ Faites par un agent qui n'a jamais vu nos cartes, scellées, lues une fois à 11
 
 81 % de la surface, une vingtaine de couleurs, dans un seul groupe. Toutes les briques transparentes dans un autre, bords nets. J'avais écrit cette attente avant la lecture.
 
-@@LEGO@@
+| `lego`, contre la préannotation non relue | ARI | groupes de plus de 1 % | plus gros groupe de briques opaques |
+|---|---|---|---|
+| t13 | 0,138 | 12 | 45 % de la surface |
+| chaîne de la preuve (E140) | **0,765** | 4 | 84 % |
+| chaîne figée | 0,661 | 5 | 81 % |
+
+t13 suit les couleurs, nos chaînes non. **Sur ce point, la chaîne figée fait un peu moins bien que celle du 29 décembre** : elle détache en plus la brique aux yeux et le socle.
 
 **Réserves.** L'annotation de `lego` est automatique et n'a jamais été relue. Un seul groupe partout aurait déjà 89 % de la surface juste : la réussite est dans la séparation des briques transparentes, pas dans la réunion des couleurs seule. D'autres réseaux de la méthode avaient été notés dessus en décembre. Trois fautes restent : la barre noire, quelques briques sombres et le socle, la brique aux yeux.
 
