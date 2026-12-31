@@ -10,10 +10,10 @@
 #   ESSAI, REGLAGES   avis réunis et leurs poids (json de labo.reel.moyenner, dans $W)
 #   REGLES    règle du découpage en pièces, dans $W.   TRAME="trame:1" : têtes de trame et leur poids, dans $W
 #   NIVEAU, CONTACT   de labo.reunir.   BORDS="t13:0.23 M1:0.55 L1:0.11 ..." : avis de la reprise des bords
-#   COTE_DECOR=-9 épreuve du décor sans borne de cote (E198).   PIC=1 veto de la couleur du miroir entre métaux (E201).   SOMBRE="z" : avis de TETES relus au canal le plus sombre, pour les couples que la teinture peut expliquer (E200)
+#   COTE_DECOR=-9 épreuve du décor sans borne de cote (E198).   PIC=1 veto de la couleur du miroir entre métaux (E201).   LISSE=1 veto de la rugosité entre groupes non métalliques, lue par LINO-UniPS (E205, code et poids sous $LINO).   SOMBRE="z" : avis de TETES relus au canal le plus sombre, pour les couples que la teinture peut expliquer (E200)
 # Options : CARTE (part de la mémoire de la carte, 0.95), FILS (4), ENVERS=0 (maillage fermé : pas d'envers de paroi à retirer), GARDER=1 (garde les fichiers lourds)
 # Une étape complète ne se refait pas : on compte ses fichiers. Sortie : $S/cartes/<NOM>_<objet>_b/<essai>/<objet>/3d
-set -u; o=$1; unset COTE_DECOR PIC SOMBRE; . "$2"; export COTE_DECOR=${COTE_DECOR:--2}; T=$S/finale/$o; X=$T/$NOM; F=${FILS:-4}; C=$S/cartes; mkdir -p "$T" "$X" "$S/journaux"; t0=$(date +%s)
+set -u; o=$1; unset COTE_DECOR PIC LISSE SOMBRE; . "$2"; export COTE_DECOR=${COTE_DECOR:--2}; T=$S/finale/$o; X=$T/$NOM; F=${FILS:-4}; C=$S/cartes; mkdir -p "$T" "$X" "$S/journaux"; t0=$(date +%s)
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True,per_process_memory_fraction:${CARTE:-0.95} OMP_NUM_THREADS=$F
 etape() { # <nom> <motif des fichiers attendus> <nombre> <commande...>
   local n=$1 m=$2 k=$3 d=$(date +%s) j=$S/journaux/${NOM}_${1}_$o.log; shift 3
@@ -62,6 +62,10 @@ if [ -n "${SOMBRE:-}" ]; then  # les mêmes têtes sur les mêmes photos, rédui
   PLUS+=(--plus $X/teinture:1); e+=_plus1
 fi
 if [ -n "${PIC:-}" ]; then etape pic "$X/pic/$o.npz" 1 $P -W ignore -m labo.pic lire $X/sortie $X/pic --lot "$l" --fils $F; PLUS+=(--pic $X/pic); e+=_pic; fi
+if [ -n "${LISSE:-}" ]; then
+  etape rugosite "$T/rugosite/${o}_*__0.npz" $V $P -W ignore -m labo.pbr_lampes lire $T/refs $T/rugosite --lot "$l"
+  etape lisse "$X/lisse/$o.npz" 1 $P -W ignore -m labo.pbr_lampes groupes $X/sortie $T/rugosite $X/lisse --objets $o; PLUS+=(--lisse $X/lisse); e+=_lisse
+fi
 e+="@$NIVEAU"; rm -rf "$C/${NOM}_$o/$e/$o" "$C/${NOM}_${o}_b/$e/$o"
 etape reunir "$C/${NOM}_$o/$e/$o/3d/${o}_*_v8.npz" $V reunir $C/${NOM}_$o --tetes "${A[@]}" "${PLUS[@]}"
 etape bords "$C/${NOM}_${o}_b/$e/$o/3d/${o}_*_v8.npz" $V $P -W ignore -m labo.reel.frontieres reprendre "${NOM}_$o:$e" ${NOM}_${o}_b --avis "${B[@]}" --objets $o --photos $T/photos --sans_note --fils 1

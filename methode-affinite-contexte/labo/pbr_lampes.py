@@ -2,6 +2,7 @@
 
     python -m labo.pbr_lampes lire <rasters de labo.refs> <lectures> --lot jeu:tier:poses:objet[,objet] [--images] [--dev cuda]      # par cellule de chaque vue : rugosité, métal, albédo, normale
     python -m labo.pbr_lampes pieces <pièces de labo.pieces3d> <lectures> <verites.json> <sortie> --objets a,b [--ailleurs sneakers=<pièces>]  # cote entre pièces, réglée sur les autres objets : `labo.reunir --plus <sortie>:1`
+    python -m labo.pbr_lampes groupes <pièces> <lectures> <sortie> --objets a                                                   # rugosité par pièce seulement, pour le veto entre groupes : `labo.reunir --lisse <sortie>`
     python -m labo.pbr_lampes porte <sortie> <verites.json> [--couple d09_radio:4:5]                                             # le test qui décide de continuer
 
 Nos têtes lisent quatre lampes éloignées et ne voient presque jamais le reflet d'une surface lisse : satiné et brillant y sont la même matière. LINO-UniPS (Li et al., arXiv 2506.18882, https://github.com/houyuanchen111/LINO_UniPS,
@@ -417,6 +418,15 @@ def pieces(a):
         print(f"{o:16s} {len(g):3d} pièces lues sur {K}, {vues}, cote à écart nul {a_ecart(1, 0):+.2f}, à rugosité 1,5 fois {a_ecart(1.5, 0):+.2f}, 4 fois {a_ecart(4, 0):+.2f}, à 0,5 de métal {a_ecart(1, 0.5):+.2f}", flush=True)
 
 
+def groupes(a):
+    """La rugosité de chaque pièce d'un objet, sans aucune cote ni vérité : ce que lit le veto entre groupes (`labo.reunir --lisse`)."""
+    a.sortie.mkdir(parents=True, exist_ok=True)
+    for o in a.objets:
+        g, K, nom, vues = lire_pieces(o, a.pieces, a.lectures)
+        np.savez(a.sortie / f"{o}.npz", z=np.array([[k, *x] for k, x in g.items()], float).reshape(-1, 8), pieces=nom)
+        print(f"{o:16s} {len(g):3d} pièces lues sur {K}, {vues}", flush=True)
+
+
 def resume(X):
     """(logarithme de la rugosité, dispersion) d'un groupe de pièces, ou rien s'il en a trop peu de lues. `X` [pièces, 1], NaN pour une pièce muette."""
     x = X[np.isfinite(X[:, 0]), 0]
@@ -490,6 +500,12 @@ def principal(argv=None):
     q.add_argument("--objets", type=lambda x: x.split(","), required=True)
     q.add_argument("--ailleurs", nargs="*", default=[], help="objet=<dossier de pièces> pour ceux qui ne sont pas dans le premier")
     q.set_defaults(faire=pieces)
+    q = s.add_parser("groupes")
+    q.add_argument("pieces", type=Path)
+    q.add_argument("lectures", type=Path)
+    q.add_argument("sortie", type=Path)
+    q.add_argument("--objets", type=lambda x: x.split(","), required=True)
+    q.set_defaults(faire=groupes)
     q = s.add_parser("porte")
     q.add_argument("sortie", type=Path)
     q.add_argument("verites", type=Path)
