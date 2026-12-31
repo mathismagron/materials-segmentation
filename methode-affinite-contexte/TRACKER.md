@@ -5534,6 +5534,24 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 - **Construit le 2026-12-31 à 17:20 UTC** (`labo/juge230.py`, `labo/juge230_dev.json`). Ouvertes : deux running, deux baskets, deux souliers de ville, une toile, une bottine, deux talons, une sandale, une chaussure de trail. Scellées : deux running, deux baskets, deux de ville, deux talons, une toile, une bottine, une tong, une botte. Vingt-quatre recettes contrôlées contre 2 634 modèles et 342 matières déjà vus. Coutures et embouts hors note.
 - **Empreinte des recettes scellées** (SHA-256) : `fb257c6e695cec8230eb915fac2fa8d3072bb33e3f7694af78dc8cec4d46e5a8`.
 - **À trancher par le groupe** : cuir de tige et cuir de semelle y comptent pour deux matières.
+- **Chaîne figée sur les douze ouvertes, des photos à la carte, 2026-12-31 à 23:06 UTC** (ARI, matières pures, F à 0,5 mm) :
+
+  | | (a) façon MARTINE | (b) lampes tout autour, 8 bits, maillage reconstruit |
+  |---|---|---|
+  | `c01` running blanche | 0,926, 6/7, 0,834 | 0,914, 6/7, 0,723 |
+  | `c02` running usée | 0,968, 9/9, 0,942 | **0,750**, 7/9, 0,840 |
+  | `c03` basket en cuir | 0,836, 4/5, 0,799 | 0,908, 4/5, 0,606 |
+  | `c04` basket montante | 0,758, 4/6, 0,834 | 0,740, 4/6, 0,682 |
+  | `c05` ville noire | 0,972, 5/5, 0,947 | 0,930, 5/5, 0,657 |
+  | `c06` ville rouge | 0,826, 3/4, 0,788 | 0,842, 4/5, 0,650 |
+  | `c07` toile | 0,895, 3/5, 0,781 | 0,873, 3/5, 0,576 |
+  | `c08` bottine | 0,962, 3/5, 0,802 | 0,906, 4/5, 0,542 |
+  | `c09` talon rouge | **0,144**, 2/5, 0,375 | 0,905, 5/5, 0,653 |
+  | `c10` talon noir | 0,931, 3/6, 0,965 | 0,962, 5/6, 0,827 |
+  | `c11` sandale | 0,967, 4/5, 0,929 | 0,934, 4/6, 0,707 |
+  | `c12` trail | 0,868, 5/6, 0,853 | lecture non finie |
+
+- **Le contrôle du juge échoue : l'appareil (b) ne fait pas tomber la chaîne figée** (onze chaussures : 0,835 sous (a), 0,879 sous (b), et 0,904 contre 0,876 sans `c09`). Il fallait une chute de 0,10. Avec E233, cela dit deux fois la même chose : des lampes tout autour, des photos 8 bits et un maillage reconstruit ne suffisent pas à reproduire l'échec d'OpenIllumination. Il manque à nos rendus ce qu'ont les vraies peluches, sans doute des fibres. **Ce juge mesure la qualité sur des chaussures neuves, pas la tenue sur un autre vrai appareil.** Seuls les contours y souffrent : F de 0,82 à 0,68.
 
 ### E231. Loi v8 : la même scène sous deux appareils
 
@@ -5579,6 +5597,9 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
   | **D1 sans P9** | 0,845 | +1,9 | **-1,1** |
 
   Sans P9, le réseau réappris a le bon zéro sur une vraie peluche, sous des lampes tout autour, et une aire de 0,845 au lieu de 0,62. Avec P9, il la croit sur parole et hérite de son zéro faux, comme annoncé en E234. Les jetons, inutiles en simulation, aident un peu ici.
+- **D1b, 23:05 UTC** (suite de D1a, `--rapprocher 0.65`, vraies photos à 15 %) : meilleur en simulation (0,959 et 0,949 sur les chaussures), mais `obj_18` empire. **Critère d'E237 manqué.** La cote entre ses deux matières dérive avec l'apprentissage : +0,5 à 1 500 pas, +1,0 à 3 000, +2,1 à 3 950, +3,5 ensuite.
+- **La cause est E235, mon idée** : les huit vraies photos d'apprentissage n'ont presque toujours qu'une matière. Le réseau apprend donc « vraie photo, donc même matière ». **D1c**, repris de M1 sans elles, avec `--rapprocher 0.5` : à 1 500 pas, `obj_18` a **0,933 d'aire, +2,8 dedans, -0,3 entre**, contre 0,756, +2,1, +0,5 pour D1a au même âge. E235 est retirée.
+- **Cartes déjà lues avec D1 seul**, sous toutes les lampes, sans aucun des trois réseaux ni des cinq têtes d'avant : hérisson **0,978** (figée 0,018), champignon **0,933** et trois matières pures sur trois sans pièces, mais 0,655 avec pièces, `c02b` **0,913** et 9 pures sur 9 (figée 0,750), `sneakers` 0,680 (figée 0,766, t13 0,51).
 
 ### E233. Ne lire que les lampes proches de la caméra
 
