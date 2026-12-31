@@ -7,7 +7,9 @@ P9 est la tête visuelle la plus utile de la chaîne figée (`chaine_p9zq`). Ce 
 - **Les listes de modèles 3D se refont à l'identique.** `python -m labo.sim2.modeles <dossier> --n 3000`, relancé depuis zéro sur Objaverse, redonne les 3 000 mêmes modèles que la liste gardée.
 - **Aucun modèle ne manque.** Les 1 742 modèles cités par les recettes de P9 sont tous dans les trois listes.
 - **Le code de chaque lot est retrouvé.** Chaque recette porte l'empreinte du code qui l'a faite. Les huit empreintes correspondent à huit commits du dépôt, tous poussés (tableau plus bas). Le code d'apprentissage de P9 et de P9b est celui du commit `9f1cc71`, fichier pour fichier.
-@@TEST@@
+- **Trente scènes refaites, 29 identiques à leur recette** : trois par lot, avec le code du commit de ce lot. Même modèle, mêmes matières, mêmes tuiles, même taille de pixel, même nombre de lampes. La trentième (vD1, graine 20008) prend un autre modèle 3D qu'à l'époque. Sans doute un fichier absent de la machine ce jour-là, non vérifié. Sur dix lots, il faut donc s'attendre à quelques pour cent de scènes différentes.
+- **Ce que ce test ne compare pas** : les pixels. Les photos simulées d'origine ont été effacées faute de place, seules leurs recettes restent.
+- **Un piège trouvé en le faisant** : le tirage lit les modèles 3D en route. Il faut les 3 000 fichiers d'Objaverse sur le disque (environ 20 Go) avant de lancer un lot, et avant `labo.sim2.banque --imprimes 500`, sinon les tirages changent ou les motifs manquent.
 - **Pas vérifié** : un réapprentissage complet. Il prend 6 h 30 de L40S, et la carte ne rend pas deux fois exactement les mêmes nombres. Il faut s'attendre à une tête équivalente, pas identique : P9 et P9b, qui ne diffèrent que par la graine, donnent des cartes à 0,951 ensemble et la troisième graine fait baisser la note (E192).
 
 ## Les ingrédients
