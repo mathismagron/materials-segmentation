@@ -32,6 +32,8 @@ def zone_des_cellules(d, base, objet, up, centre):
     m, q = d["masque"].numpy() > 0, d["q"]
     nz = np.zeros(m.shape, np.float32)
     nz[m] = d["x"][I_NORMALE + 2].float().abs().numpy()
+    H, W = d["masque_px"].shape  # la grille du raster est complétée à un multiple de quatre cellules, pas la photo
+    base = np.pad(base, ((0, H - base.shape[0]), (0, W - base.shape[1]), (0, 0)), constant_values=128)
     grand = lambda x: np.repeat(np.repeat(x, q, 0), q, 1)
     z = zone_sure(objet, LINEAIRE.numpy()[base], grand(nz), np.full(base.shape[:2], 99), (d["masque_px"].numpy() > 0))
     h, w = m.shape
