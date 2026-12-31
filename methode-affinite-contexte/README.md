@@ -19,11 +19,11 @@ Au 2026-12-31 : piste en cours, non validée. Résumé de la dernière mission, 
 | **dix scènes neuves (`dev3`), lues une fois** | 0,926 | 0,894 | 0,937 | **0,942** |
 | dont ses quatre chaussures | 0,865 | 0,796 | 0,873 | **0,881** |
 | `obj_18`, autre dispositif, lu une fois | **0,608** | -0,018 | -0,013 | -0,011 |
-| `sneakers`, zone de contrôle (non aveugle) | 0,539 | 0,567 | 0,650 | **0,817** |
-| `sneakers`, zone de réglage | 0,509 | 0,561 | 0,655 | **0,778** |
-| dix-neuf objets de développement | 0,818 | 0,907 | 0,929 | **0,951** |
+| `sneakers`, zone de contrôle (non aveugle) | 0,539 | 0,567 | 0,650 | **0,806** |
+| `sneakers`, zone de réglage | 0,509 | 0,561 | 0,655 | **0,766** |
+| 17 objets de développement, chaîne rejouée de bout en bout | 0,843 | 0,909 | 0,936 | 0,923 |
 
-Poids des avis appris sans l'objet noté. Le gain sur t13 et E140 est établi sur les scènes neuves, celui sur la chaîne du 30 décembre ne l'est pas (+0,005, de -0,004 à +0,014).
+La dernière colonne vient de la chaîne livrée, rejouée des photos à la carte (E226). En développement, elle semblait faire 0,958 : la lanterne et `moka_pot` ne se reproduisent pas. Le gain sur t13 et E140 est établi sur les scènes neuves, celui sur la chaîne du 30 décembre ne l'est pas (+0,005, de -0,004 à +0,014).
 
 ![lego](figures/nuit5_lego.jpg)
 
@@ -31,13 +31,13 @@ Poids des avis appris sans l'objet noté. Le gain sur t13 et E140 est établi su
 
 **Ce qui marche** : un même plastique en vingt couleurs, un décor multicolore sur une assiette, un cuir en rouge et noir, douze matières sur quatorze de `sneakers` restées entières.
 
-**Ses limites** : **elle ne tient pas sur un autre appareil** (`obj_18` d'OpenIllumination, comme le hasard, quand t13 seul fait 0,61). La cause est connue, pas encore réparée (E225) : des lampes placées derrière l'objet, que nos réseaux n'ont presque jamais vues, et des têtes qui disent trop facilement « même matière ». Aucune vraie chaussure jamais vue ne l'a jugée. 2,3 % de la surface des objets de développement reste mal rangée à coup sûr. Deux plastiques du même ivoire, l'un brillant et l'autre satiné, se confondent quand aucune photo ne montre leur reflet. Une matière plissée ou à deux finitions se coupe parfois. Les contours sont justes à un demi-millimètre près dans quatre cas sur cinq. Deux métaux que seule la teinte sépare se recollent ou se coupent selon le découpage : la lanterne fait 0,98 en développement et 0,54 rejouée à neuf (E226). Des photos deux fois moins fines coûtent 0,13 à `sneakers`, deux fois plus fines ne lui apportent rien (0,779, E223). La chaîne repose sur un modèle pré-entraîné (question Q13 du socle), et deux têtes ont appris sur des matières mesurées réservées à la recherche.
+**Ses limites** : **elle ne tient pas sur un autre appareil** (`obj_18` d'OpenIllumination, comme le hasard, quand t13 seul fait 0,61). La cause est connue, pas encore réparée (E225) : des lampes placées derrière l'objet, que nos réseaux n'ont presque jamais vues, et des têtes qui disent trop facilement « même matière ». Aucune vraie chaussure jamais vue ne l'a jugée. 3,9 % de la surface des objets de développement reste mal rangée à coup sûr. Deux plastiques du même ivoire, l'un brillant et l'autre satiné, se confondent quand aucune photo ne montre leur reflet. Une matière plissée ou à deux finitions se coupe parfois. Les contours sont justes à un demi-millimètre près dans quatre cas sur cinq. Le veto qui sépare deux métaux coupe parfois un émail coloré : la lanterne faisait 0,98 en développement, elle fait 0,54 rejouée à neuf (E226). Des photos deux fois moins fines coûtent 0,13 à `sneakers`, deux fois plus fines ne lui apportent rien (0,779, E223). La chaîne repose sur un modèle pré-entraîné (question Q13 du socle), et deux têtes ont appris sur des matières mesurées réservées à la recherche.
 
 **Lire un objet neuf** : `bash labo/reel/chaine.sh <objet> labo/reel/chaine_p9zq.env <jeu>:<tier>:<poses>:<objet>`, sur une carte NVIDIA, environ dix minutes à 24 poses sur une L40S. **Laisser toutes les poses de l'objet sur le disque**, même si l'on n'en lit que huit : chaque vue choisit ses voisines parmi elles (E226).
 
 **Refaire la tête P9 ailleurs** : [`REFAIRE_P9.md`](REFAIRE_P9.md).
 
-**Lancer les tests** : `PYTHONPATH=.:../donnees python -m pytest -q tests`.
+**Lancer les tests** : `W=runs M=runs PYTHONPATH=.:../donnees python -m pytest -q tests` (W et M : dossiers de travail que `labo.commun` demande, même vides).
 
 Ce qui suit date des missions d'avant et ne donne plus la version conseillée.
 

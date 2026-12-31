@@ -5311,8 +5311,16 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   | plastiques réunis | 0,838 | 0,839 |
 
   Ni gain ni perte à 0,5 mm, un vrai mieux à 1 mm. **Pourquoi pas mieux à 0,5 mm** : la chaîne ajuste ses cellules à la taille de l'objet, 6 pixels de côté en d2 contre 3 en d4. Elles mesurent donc les mêmes 0,7 mm environ. Des photos plus fines ne donnent pas de cellules plus fines. Rien n'entre dans la chaîne. Calcul : 47 minutes sur une carte partagée.
-- **À retenir pour tout objet neuf** : lire à la finesse des objets de développement, 0,2 à 0,5 mm par pixel. Lire `sneakers` en d2 reste un essai à faire, sans promesse, et il demanderait d'abord des avis et des pièces qui ne dépendent pas de la taille du pixel.
-- **P8, l'indépendance au dispositif, n'est donc pas acquise pour la résolution.** À signaler au groupe.
+- **Correction, 16:30 UTC, qui remplace la conclusion de 13:20 (« changer la finesse abîme les cartes dans les deux sens »).** Les scènes refaites en d4 n'avaient que huit poses en tout, et leur référence en d8 vingt-quatre, où chaque vue prend ses voisines. À huit poses des deux côtés (`huit`, E226), chaîne figée rejouée :
+
+  | onze scènes de `dev2` | ARI moyen | matières pures, sur 40 |
+  |---|---|---|
+  | d8, vingt-quatre poses | 0,919 | 31 |
+  | d8, huit poses | 0,891 | 27 |
+  | **d4, huit poses** | **0,912** | **30** |
+
+  **Des photos deux fois plus fines ne coûtent rien.** Quatre scènes montent, cinq baissent, dont la perceuse (0,987 à 0,890). Ce qui coûte, c'est d'avoir des vues voisines trop loin : la bouilloire passe de 0,977 à 0,858, la jarre de 0,916 à 0,755. L'essai « quelle partie casse » de 13:35 lisait donc l'effet des voisines, pas celui de la finesse. Reste vrai : `sneakers` deux fois **moins** fin perd 0,13, avec toutes ses poses.
+- **P8, l'indépendance au dispositif, n'est pas acquise vers des photos moins fines.** À signaler au groupe.
 - **d2 indisponible ce soir** : le serveur de MARTINE refuse les téléchargements automatiques, même avec le script officiel (erreur 403, le 2026-12-31 à 11:55 UTC). Environ 15 Go pour `sneakers`.
 
 ### E224. Pourquoi la chaîne échoue sur un autre dispositif : le seuil, pas l'information
@@ -5436,13 +5444,48 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 ### E226. La chaîne figée, rejouée de bout en bout sur nos propres objets
 
 - **Pourquoi, 2026-12-31 à 15:17 UTC.** En cherchant un témoin pour E225, j'ai relu la lanterne par la chaîne figée, de ses photos à sa carte. **Elle y fait 0,541, et non 0,978.** Mes notes de développement viennent d'une suite d'étapes gardées (lectures, pièces, avis), jamais de `chaine.sh` rejouée en entier avec `chaine_p9zq`. Je ne l'avais vérifiée de bout en bout que pour des versions d'avant (`moka_pot`, bouilloire). Les lectures de `dev3`, de `lego` et des preuves, elles, viennent bien de `chaine.sh` : elles ne sont pas touchées.
-- **La cause sur la lanterne est trouvée** : le veto de la couleur du reflet (`PIC`, E201). Sans lui, la relecture fait 0,87, comme avant la réparation. Avec lui, 0,54 : il coupe le cuivre en deux, et une moitié part avec le nickel. Sur les pièces de développement, la même règle donnait 0,96. **La réparation d'E201 tenait donc aux morceaux exacts d'une lecture.**
+- **La cause sur la lanterne est trouvée** : le veto de la couleur du reflet (`PIC`, E201). Sans lui, la relecture fait 0,87, comme avant la réparation. Avec lui, 0,54 : il sépare bien le cuivre du nickel, mais il coupe aussi l'**émail peint** en deux, et la moitié (23 % de la surface) part avec le verre opalin. Sur les pièces de développement, la même règle donnait 0,96. Un agent l'avait annoncé en E201 : le pic d'un émail prend sa couleur diffuse, et 28 % des comparaisons y coupent à tort. **La réparation d'E201 tenait donc aux morceaux exacts d'une lecture.** (Corrigé à 16:12 UTC : j'avais d'abord écrit que le cuivre était coupé.)
 - **Seconde conséquence, E223.** Les scènes refaites en d4 n'avaient que huit poses en tout, quand les voisines de chaque vue se choisissent d'habitude parmi vingt-quatre. Et elles passaient par `chaine.sh`, pas leur référence. La perte de 0,05 attribuée à la finesse mélange donc trois causes.
 - **Témoins lancés à 15:21 UTC**, chaîne figée inchangée :
   1. `t24` : nos objets en d8 (et `sneakers` en d4), voisines choisies parmi toutes les poses, comme en développement
   2. `huit` : les scènes de `dev2` en d8 avec huit poses en tout, à comparer aux mêmes en d4
   3. `sneakers` en d2 se compare à `sneakers` en d4 rejouée, pas à la carte de développement
 - **Ce que j'attends, écrit avant lecture** : une moyenne plus basse de 0,01 à 0,04 que les 0,951 annoncés, portée surtout par la lanterne. `sneakers` entre 0,70 et 0,78. **La chaîne est dite reproduite** si la moyenne tient à 0,01 près et qu'aucun objet ne bouge de plus de 0,05. Sinon, ce sont les notes rejouées qui font foi, partout dans le bilan.
+
+- **Lecture, 17:01 UTC : la chaîne n'est pas reproduite.** ARI, puis matières pures. En gras, ce qui bouge de plus de 0,02 (`resultats/e226_rejeu.json`) :
+
+  | | développement | **rejouée, toutes les poses** | rejouée, huit poses en tout | huit poses, d4 |
+  |---|---|---|---|---|
+  | `moka_pot` | 0,987, 2 | **0,863, 2** |  |  |
+  | `minotaur` | 0,956, 2 | **0,977, 3** |  |  |
+  | `buddha` | 0,983, 2 | 0,985, 2 |  |  |
+  | `d01_masque` | 1,000, 1 | 1,000, 1 | 1,000, 1 | 1,000, 1 |
+  | `d02_theiere` | 1,000, 1 | **0,974, 1** | 0,987, 1 | 0,987, 1 |
+  | `d03_perceuse` | 0,984, 4 | 0,992, 4 | 0,987, 4 | 0,890, 4 |
+  | `d04_sac` | 0,877, 2 | 0,877, 2 | 0,876, 2 | 0,870, 2 |
+  | `d05_bouilloire` | 0,978, 4 | 0,977, 4 | 0,858, 3 | 0,845, 3 |
+  | `d06_lanterne` | 0,978, 7 | **0,542, 5** | 0,541, 5 | 0,756, 6 |
+  | `d07_montre` | 0,994, 4 | 0,994, 4 | 0,936, 3 | 0,987, 4 |
+  | `d08_tambour` | 0,948, 3 | 0,947, 3 | 0,947, 3 | 0,970, 3 |
+  | `d09_radio` | 0,917, 2 | **0,892, 2** | 0,917, 2 | 0,905, 2 |
+  | `d10_manette` | 0,990, 2 | 0,996, 2 | 0,996, 2 | 0,983, 2 |
+  | `d11_bougeoir` | 0,996, 2 | 0,996, 2 | 0,995, 2 |  |
+  | `d12_jarre` | 0,917, 3 | 0,916, 3 | 0,755, 1 | 0,844, 2 |
+  | `sneakers` | 0,778, 8 | 0,766, 8 |  |  |
+  | `plate` | 1,000, 1 | 1,000, 1 |  |  |
+  | **moyenne de 17, total des pures sur 66** | 0,958, 50 | **0,923, 49** | | |
+
+  Critère : moyenne à 0,01 près et aucun objet à plus de 0,05. La moyenne perd 0,035, et `moka_pot` et `d06_lanterne` bougent de plus de 0,05. **Les notes rejouées font foi**, au bilan, au README et sur la page. Mon attente (une baisse de 0,01 à 0,04, portée par la lanterne, `sneakers` entre 0,70 et 0,78) était juste, sauf pour `moka_pot`.
+- **Pas rejoués** : `Shoe` et `Moulage`, faute de temps. Leurs notes restent celles de développement.
+- **D'où vient l'écart.** Pas des mesures : relues sur quatre objets, elles sont les mêmes à un arrondi près. Le découpage en pièces, lui, ne s'accorde qu'entre 0,75 et 0,97 d'ARI avec l'ancien, selon la vue et l'objet. Trois causes, avec la même relecture :
+  1. la lanterne, le veto des métaux (0,54 avec, 0,87 sans)
+  2. `moka_pot` et la théière, un morceau au bord du niveau -0,6 (à -0,3, rien ne se détache)
+  3. la radio, un morceau de laiton parti avec le noyer, 1 % de la surface
+- **Budget des fautes sûres, cartes rejouées** : 3,86 % de la surface, dont 1,46 d'avis, 1,60 de décision, 0,68 de contours, 0,11 de pièces. Les cartes de développement faisaient 1,93 sur les mêmes objets.
+- **`sneakers`, moitié de contrôle, carte rejouée** : 0,806, contre 0,817 (inscrit au registre, zone déjà vue).
+- **`sneakers` en d2 se compare donc à 0,766**, et non à 0,778 : 0,779, soit +0,013. Matières pures égales, 8. C'est l'écart entre deux relectures, pas un gain.
+- **Leçons.** Les secousses des poids (E210) gardaient les mêmes pièces : elles ne voyaient pas ce risque. Avant d'annoncer un gain, rejouer la chaîne entière, témoin compris. Un veto trouvé sur un objet se juge sur plusieurs découpages de cet objet.
+- **La chaîne figée ne change pas.** Le conseil de la garder repose sur `dev3`, lue de bout en bout (0,942, 0,937 pour la chaîne à trame, écart non établi).
 
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
@@ -5654,13 +5697,24 @@ Machine supprimée le 2026-12-27 à 11:02, vérifié par l'API. Identifiants tem
 
 Machine créée le 2026-12-27 à 18:46 UTC après 5 h 40 d'attente, supprimée le 2026-12-28 à 08:18, vérifié par l'API : ni serveur, ni volume, ni adresse. Identifiants temporaires révoqués, secrets effacés, gardes arrêtées. Partage approximatif : entraînement des trois réseaux 50 %, production de scènes 20 %, têtes visuelles 15 %, lectures 15 %.
 
+### Mission du 2026-12-28 au 2026-12-31 : vers `sneakers`, puis zéro faute
+
+| Poste | Dépense |
+|---|---|
+| OVHcloud, une L40S, à l'heure | **100 € HT** pour 71 h 17 [calculé sur la durée, facture non lue] |
+
+Machine créée le 2026-12-28 à 17:49 UTC, supprimée le 2026-12-31 à 17:07, vérifié par l'API. Les identifiants temporaires expirent seuls à 20:00 UTC. La copie des vérités privées a disparu avec elle.
+
 ## Prochaines étapes
 
 Écrites le 2026-12-31, à la fin de la cinquième phase. Elles passent avant celles du 2026-12-28, gardées dessous. Détail, durées et points d'arrêt dans `VULCAN.md`.
 
-- [ ] 1. **Une vraie chaussure jamais vue, annotée**, et deux ou trois objets à plusieurs plastiques. Aucun juge réel et neuf n'existe plus.
-- [ ] 2. **Comprendre l'échec sur un autre dispositif** (`obj_18`, E192), une partie à la fois, sur les objets d'OpenIllumination de développement seulement.
-- [ ] 3. **Rendre la chaîne indifférente à la finesse des photos** (E223), puis `sneakers` en d2. Les réseaux et les pièces cassent, pas les têtes.
+- [ ] 1. **Tenir sur un autre appareil, d'autres lampes et une autre finesse.** Première priorité depuis le 31 décembre. D'abord lampes proches et têtes recentrées, ensemble, sans rien apprendre (E225). Puis un entraînement à appareils variés, étape 0 de `VULCAN.md`. Suite confiée à la branche `exp/E230-autres-appareils`, passation dans `RELAIS.md`.
+- [ ] 2. **Le juge qui va avec** : de vraies photos d'un autre appareil, d'objets à plusieurs matières, en lots scellés. La chaîne figée doit y échouer et t13 y faire mieux, sinon il ne vaut rien.
+- [ ] 3. **Une vraie chaussure jamais vue, annotée**, et deux ou trois objets à plusieurs plastiques. Aucun juge réel et neuf n'existe plus.
+- [x] Comprendre l'échec sur un autre dispositif : lampes et zéro des têtes (E225). Restent la baleine, un second tirage de lampes tout autour et le maillage reconstruit.
+- [x] `sneakers` en d2 : 0,779 contre 0,778 (E223). La finesse ne coûte rien, elle n'apporte rien à cellules de même taille.
+- [ ] Refaire ou retirer le veto des métaux (E201), qui coupe l'émail de la lanterne sur une relecture (E226).
 - [ ] 4. **De vraies photos d'une même matière** sous d'autres plis, d'autres faces et d'autres finitions. Les matières coupées sont une bonne part des avis faux, et les scènes simulées n'y changent rien (E155, E190, E211).
 - [ ] 5. **Une tête qui rend aussi sa sûreté**, apprise en entier avec des façades planes sans reflet (E216 à E219).
 - [ ] 6. **Mesurer ce que la tête fait d'un lot avant de l'apprendre.** Un lot résolu à plus de 0,90 n'apprend rien (E202, E209, E216).
@@ -5767,3 +5821,4 @@ Mission GPU du 2026-12-24, lus en résumé ou en extraits, sauf mention :
 - **2026-12-28**, relecture et fusion de `exp/E095-comprendre-le-reel` dans `methode/affinite-contexte` : conclusion du socle repeint ramenée à ce que l'essai prouve. Hors `minotaur`, la chaîne et t13 ont la même moyenne sur les trois autres objets (0,76). Reste : contrôle de l'avis visuel sur des motifs imprimés et des recolorations.
 - **2026-12-28** (branche `exp/E095-comprendre-le-reel`) : troisième nuit, fiches E095 à E110, résumé dans `BILAN_NUIT3.md`. Trois cycles. Échelle des photos de Bonn corrigée, cause des échecs démontrée pour `minotaur` (socle repeint) et pour les tissus (vrais tissus mesurés), avis visuel sur DINOv3 gelé ajouté au réseau, réseaux propres M1 et G1. `minotaur` à 0,90 en carte 3D, moyenne des quatre objets 0,80 contre 0,60 pour t13.
   Preuve finale manquée sur `sneakers` : 0,33 pour 0,45, t13 à 0,41. Arrêt décidé par l'agent après 19 h 30 sur 24 et 18,9 € sur 40, sans que le temps ni le budget soient épuisés : l'objectif 3 reste ouvert. Trois critiques par des Opus neufs, suivies. 18,9 € HT, machine supprimée. Poids et recettes dans `nuit3-e095/` du dépôt de données. Reste : les prochaines étapes ci-dessus, et la fusion, non faite.
+- **2026-12-30 et 2026-12-31** (branche `exp/E111-vers-sneakers`) : cinquième phase, fiches E155 à E226, résumé dans `BILAN_NUIT5.md`, passation dans `RELAIS.md`. Tête longue greffée sur DINOv3 (P9, P9b), trois réparations sans apprentissage (E198, E201, E207), liste de toutes les fautes avec leur cause (E197), note attendue (E210). Chaîne `chaine_p9zq` figée le 31 à 11:57 UTC, `dev3` lu une fois (0,942, t13 0,926), preuves d'un autre appareil lues une fois (échec sur `obj_18`), puis sa cause trouvée : lampes derrière l'objet et zéro des têtes (E225). `sneakers` en d2 lue (0,779). Chaîne rejouée de bout en bout sur dix-sept objets de développement : la lanterne et `moka_pot` ne se reproduisent pas, les notes rejouées font foi (E226). Une quinzaine d'essais rejetés le dernier jour, dont trois apprentissages. 100 € HT pour toute la mission. Reste : les prochaines étapes ci-dessus, d'abord un autre appareil, sur `exp/E230-autres-appareils`. Branche non fusionnée.

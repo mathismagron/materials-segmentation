@@ -147,7 +147,7 @@ def test_preuve_finale_refusee():
     for objet in ("moka_pot", "sneakers", "plate"):
         permettre(objet)
     permettre("straw_hat", True)
-    for objet in ("straw_hat", "lego"):
+    for objet in ("straw_hat", "obj_18_fabric_hat"):
         with pytest.raises(SystemExit):
             permettre(objet)
     with pytest.raises(SystemExit, match="preuve finale"):

@@ -206,17 +206,17 @@ python -m labo.reunir essayer <pièces> $S/lectures/m_W.json $S/cartes/w --essai
 
 ## Après la cinquième phase : ce qu'il faut lancer, et dans quel ordre
 
-Écrit le 31 décembre 2026, fiches E188 à E223 de [`TRACKER.md`](TRACKER.md). **Rien n'a tourné sur Vulcan** : les durées viennent d'une L40S d'OVHcloud. Cette section remplace le plan de la section précédente, dont le départ (P2) avait vu des chaussures de la marque de `sneakers`.
+Écrit le 31 décembre 2026, fiches E188 à E226 de [`TRACKER.md`](TRACKER.md). **Rien n'a tourné sur Vulcan** : les durées viennent d'une L40S d'OVHcloud. Cette section remplace le plan de la section précédente, dont le départ (P2) avait vu des chaussures de la marque de `sneakers`.
 
 **La première priorité a changé : une méthode qui tient sur un autre appareil, d'autres lampes et une autre finesse.** Tout ce qui a été gagné depuis le 28 décembre l'a été sur les photos de MARTINE et sur des rendus qui les imitent. Sur le seul objet lisible d'un autre appareil (`obj_18`), la chaîne fait comme le hasard, et t13, plus ancien et plus simple, fait 0,61. Les étapes 1 à 4, qui réparent des fautes de quelques dixièmes de pour cent, viennent après l'étape 0.
 
 **Ce que la phase a établi, et qui décide de l'ordre.**
 
-1. Les fautes qui restent viennent des avis (1,29 % de la surface) et des contours (0,81 %), presque jamais de la décision (0,05 %) ni des pièces (0,12 %). Voir la liste dans [`BILAN_NUIT5.md`](BILAN_NUIT5.md).
+1. Sur les cartes rejouées de bout en bout (E226), les fautes viennent des avis (1,46 % de la surface), de la décision (1,60 %, l'émail de la lanterne et la maille de `sneakers`), des contours (0,68 %), presque jamais des pièces (0,11 %). Voir la liste dans [`BILAN_NUIT5.md`](BILAN_NUIT5.md).
 2. **Fabriquer des exemples de la faute ne marche pas.** N190, P10 (clair et sombre) et P11 (reflets) l'ont montré : le réseau savait déjà résoudre nos exemples, et la faute est restée. Le seul lot où P9 échoue vraiment (deux pièces lisses de même couleur, loi v7) s'apprend, mais pas ce que les photos ne montrent pas.
-3. **Ce qui a marché** : de vrais coloris de tissus, une greffe légère sur DINOv3 et un long apprentissage (P9). Puis des mesures physiques lues au bon endroit (couleur du reflet au pic).
+3. **Ce qui a marché** : de vrais coloris de tissus, une greffe légère sur DINOv3 et un long apprentissage (P9). La couleur du reflet lue au pic est une bonne mesure, mais le veto qu'on en a tiré coupe un émail (E226) : à refaire.
 4. **Lire toutes les poses rend les avis meilleurs, pas les cartes.** Les réseaux séparent enfin les deux plastiques de la radio à 24 poses (de -0,9 à -2,7), mais les têtes, qui n'ont vu aucun reflet, annulent leur avis avec assurance (E214, E216). Les faire taire par une règle ne tient pas : trois matières pures de plus avec une version, une de moins avec une garde supplémentaire (E218, E220). Une petite branche posée après coup pour dire « je n'ai rien vu » reste trop timide (E219).
-5. Une perte plus basse, ou une meilleure aire entre pièces, ne dit pas que les cartes seront meilleures (E202, E215). Seules les cartes et la note attendue (E210) jugent.
+5. Une perte plus basse, ou une meilleure aire entre pièces, ne dit pas que les cartes seront meilleures (E202, E215). Seules les cartes jugent, **rejouées de bout en bout, témoin compris**. La note attendue (E210) garde les mêmes morceaux et n'a pas vu la lanterne tomber (E226). Les seuils de note attendue des étapes 1 à 3 sont à recalculer sur des cartes rejouées.
 
 ### 0. Tenir sur un autre appareil
 
@@ -227,15 +227,16 @@ python -m labo.reunir essayer <pièces> $S/lectures/m_W.json $S/cartes/w --essai
 | `obj_18` (ouvert le 31 décembre) | -0,01 | **0,95** | 0,93 |
 | hérisson | 0,02 | **0,97** | 0,97 |
 | champignon | **0,92** | 0,65 | 0,88 |
-@@PELUCHES@@
+| baleine | 0,19 | pas relue | pas relue |
 
 La dernière colonne est lue sur les pièces, avant les bords, à un niveau choisi en voyant les vérités. Elle dit où sont les causes, pas ce que la chaîne saurait faire. Le même niveau ferait tomber nos dix-neuf objets de 0,945 à 0,897 : durcir la réunion pour tous n'est pas la réponse.
 
 - **Nos réseaux n'ont presque jamais vu une lampe derrière l'objet.** Sur l'autre appareil, 73 % des lampes sont à plus de 60° de la caméra, la moitié à plus de 90°. Dans MARTINE, aucune (45° au plus).
 - **Ce que cela casse** : M1 et N115 disent « matières différentes » à l'intérieur d'une même matière (-0,5 et -0,7 au lieu de 0). Les têtes DINOv3, dont le zéro est trop haut d'environ 2 partout, ne sont plus corrigées par eux, et tout se réunit.
-- **Ce n'est pas la lampe seule.** Sur trois de nos scènes rendues avec des lampes tout autour, M1 et N115 ne perdent que 0,04 en moyenne. Il faut donc aussi une vraie matière à fibres, ou un maillage reconstruit, que nos rendus n'ont pas.
-@@APPAREIL@@
-- **Innocents** : le format JPEG, les mesures en plus de M1 et N115, la trame, l'épreuve du décor.
+- **Ce n'est pas la lampe seule.** De trois de nos scènes rendues avec des lampes tout autour, une seule s'effondre (le tambour, de 0,94 à 0,33 sur les pièces). Le sac et la lanterne ne bougent pas. Il faut sans doute aussi une vraie matière à fibres, ou un maillage reconstruit, que nos rendus n'ont pas. **Pas encore vérifié.**
+- **Un second tirage de lampes proches** réussit aussi `obj_18` (0,95) : ce n'est pas un hasard de lampes.
+- **Sans réponse, faute de temps** : la baleine, un second tirage de lampes tout autour, et le maillage reconstruit.
+- **Innocents** : le format JPEG (sur une scène), les mesures en plus de M1 et N115 (sur `obj_18`), la trame, l'épreuve du décor.
 
 **Dans l'ordre.**
 
@@ -321,17 +322,14 @@ LINO-UniPS (MIT, E205) lit une rugosité juste sur de vraies photos, sans rien s
 - Calcul : 4 s par vue. 21 000 lectures d'apprentissage font 24 h de L40S, à répartir en tâches d'une heure.
 - On continue si, à perte égale ailleurs, brillant et satiné de la radio passent sous 0 sans que l'aluminium brossé de `moka_pot` se coupe (17 % de coupes à tort quand il était lu seul).
 
-### 4. Une chaîne qui se compte en millimètres, pas en pixels
+### 4. Des cellules plus petites, pour des contours à 0,5 mm
 
-Tous les avis tombent de 0,96 à 0,86 d'aire sur les pièces minces (E211), et 40 % des fautes de contour viennent de la grille de cellules. Lire plus fin devrait aider. **Ce n'est pas le cas aujourd'hui** : onze scènes refaites deux fois plus fin perdent 0,05, et `sneakers` deux fois moins fin perd 0,13 (E223). Le découpage, la trame et les poids sont réglés pour 0,2 à 0,5 mm par pixel.
-
-À six scènes, en changeant une partie à la fois (E223) : les têtes tiennent (0,914 pour 0,915), les réseaux cassent (0,885), et la lanterne et la perceuse perdent par leurs pièces ou leur trame.
+Tous les avis tombent de 0,96 à 0,86 d'aire sur les pièces minces (E211), et 40 % des fautes de contour viennent de la grille de cellules. **Lire des photos plus fines ne suffit pas** (E223) : `sneakers` en d2 donne 0,779 contre 0,778 en d4, et le même F à 0,5 mm (0,647 et 0,651), parce que la chaîne garde des cellules de même taille sur l'objet, environ 0,7 mm. Des photos plus fines ne font pas de mal non plus : onze scènes de synthèse font 0,912 deux fois plus fin, contre 0,891, à nombre de poses égal (E226).
 
 | Étape | Calcul mesuré sur une L40S | On continue si |
 |---|---|---|
-| Réseaux : réapprendre avec la taille de cellule tirée au hasard entre 0,2 et 1 mm. Pièces et trame : exprimer chaque taille en millimètres | 90 minutes par réseau | bouilloire et jarre en d4 à 0,02 de leur note en d8 |
-| Chaîne entière sur les onze scènes en d4 | 8 min par scène | pas plus basses qu'en d8 de 0,01 (0,912 pour 0,962 aujourd'hui) |
-| Alors seulement, `sneakers` en d2 | 15 Go à récupérer, une heure de chaîne | F à 0,5 mm plus haut de 0,03 que 0,651 |
+| Réseaux et têtes au pixel réappris avec la taille de cellule tirée au hasard entre 0,2 et 1 mm. Pièces et trame : exprimer chaque taille en millimètres | 90 minutes par réseau | mêmes cartes à cellules de 0,7 mm, à 0,01 près |
+| `sneakers` en d2 à cellules de 0,35 mm | une heure de chaîne, mesures quatre fois plus lourdes | F à 0,5 mm au-dessus de 0,68, pour 0,65 aujourd'hui |
 
 ### Ce qu'il ne faut pas relancer
 
@@ -343,7 +341,7 @@ Des modèles interdits sont passés deux fois entre nos filtres, parce que chaqu
 
 ### Ce qui vaut plus que tout calcul
 
-De vrais objets neufs et annotés. Une carte se joue sur une ou deux réunions par objet. Avec dix-neuf objets, l'intervalle à 95 % d'un gain d'ARI va de 0,009 à 0,039 pour un gain de 0,023, et trois objets en portent les deux tiers. Nos objets de développement sont usés : ils ont servi à une trentaine de grilles.
+De vrais objets neufs et annotés. Une carte se joue sur une ou deux réunions par objet. Un gain de 0,023, avec un intervalle à 95 % de 0,009 à 0,039 sur dix-neuf objets, s'est effacé quand la chaîne a été rejouée en entier (E226). Nos objets de développement sont usés : ils ont servi à une trentaine de grilles.
 
 ### Commandes
 
