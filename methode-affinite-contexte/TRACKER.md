@@ -4809,6 +4809,8 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Suite d'E204.** La reprise des bords pèse encore g1, g2 et L12, qui lisent par carrés de 16 pixels (2,4 à 6 mm selon l'objet), pour placer une limite au demi-millimètre. Même carte, mêmes groupes : leur part (0,342) va à P9 et P9b, qui lisent tous les deux pixels. t13 et M1 gardent la leur.
 - **Critère, écrit le 2026-12-31 à 02:58 UTC avant la lecture** : F à 0,5 mm plus haut de 0,005 au moins en moyenne, ARI pas plus bas de 0,002, pas plus de deux objets en baisse de plus de 0,01 de F.
 
+- **Lecture, 2026-12-31 à 03:01 UTC : critère tenu, adopté.** F à 0,5 mm de 0,822 à **0,830** (neuf objets en hausse, un en baisse de 0,007), F à 1 mm de 0,861 à 0,867, ARI de 0,950 à **0,951**. `sneakers` de 0,634 à 0,651, `moka_pot` de 0,841 à 0,856, sac de 0,793 à 0,810. Le gain est petit et présent presque partout, ce qu'on attend d'un flou retiré.
+
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
 - **Vérités de xelema, publiées le 2026-12-30** (`labels-v8`) : `obj_13_mushroom`, `obj_05_hedgehog`, `obj_04_dolphin` d'OpenIllumination. Annotées à la main, validées. **Développement seulement, jamais à l'entraînement.** Consigne : ce sont des peluches en photos JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Ne pas y adapter la chaîne. Elles servent de garde-fou : une version neuve ne doit pas y faire nettement pire que l'actuelle ni que t13. Leurs notes se donnent à part, jamais dans la moyenne des autres objets.
