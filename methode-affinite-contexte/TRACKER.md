@@ -5015,6 +5015,12 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   2. Les onze objets : ARI moyen plus haut de 0,010 au moins ou deux matières pures de plus, sans que l'autre baisse ni que le F à 0,5 mm perde plus de 0,003.
 - **Si elle tient** : relire `sneakers`, `moka_pot` et `plate` avec les 84 poses de MARTINE. Si elle échoue : les poses sont hors de cause, et la feuille de route le dit.
 
+### E215. Un second avis pour les couples où la somme hésite
+
+- **Point de départ** : une mesure d'E206, restée sans suite. Sur les couples de groupes où la somme hésite (cote entre -2 et +2), elle fait 0,779 d'aire, P9 seule 0,844, et les deux ensemble 0,848. Les poids de la somme sont appris sur tous les couples, dont presque tous sont faciles. Rien ne dit que les mêmes poids valent là où tout se joue.
+- **Essai** : deux étages. La somme d'aujourd'hui décide partout où elle dépasse 2 en valeur absolue. Entre les deux, une régression à deux entrées (la somme et la cote de P9 et P9b entre pièces), apprise sur les seuls couples hésitants des autres objets. Rien d'autre ne change. Niveau par la règle d'E176. Aucun réglage essayé : la borne de 2 est celle d'E206.
+- **Critère, écrit le 2026-12-31 à 07:52 UTC avant tout calcul.** Note attendue (E210) contre la candidate : ARI plus haut de 0,005 au moins, borne basse de l'intervalle au-dessus de -0,003, pas moins de matières pures, et aucun objet en baisse de plus de 0,02 hors de la jarre. Ensuite seulement : bords, quatre scènes pas plus basses de 0,005 et champignon à 0,87 au moins.
+
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
 - **Vérités de xelema, publiées le 2026-12-30** (`labels-v8`) : `obj_13_mushroom`, `obj_05_hedgehog`, `obj_04_dolphin` d'OpenIllumination. Annotées à la main, validées. **Développement seulement, jamais à l'entraînement.** Consigne : ce sont des peluches en photos JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Ne pas y adapter la chaîne. Elles servent de garde-fou : une version neuve ne doit pas y faire nettement pire que l'actuelle ni que t13. Leurs notes se donnent à part, jamais dans la moyenne des autres objets.
