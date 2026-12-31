@@ -4746,6 +4746,21 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Lecture, 2026-12-31 à 02:17 UTC : rejetée.** La perte baisse beaucoup (0,215 à 0,192 en moyenne, `minotaur` de 0,354 à 0,235, `sneakers` de 0,247 à 0,210) et les cartes n'y gagnent rien. Photos au niveau 0 : ARI moyen 0,913 contre 0,926, `sneakers` à 0,676 contre 0,776. `minotaur` y trouve pourtant ses trois matières entières et pures. Rendus au niveau de la règle (-1,0) : 0,948 sur les points des onze objets de réglage, sans gain. Encore une perte plus basse qui ne donne pas de meilleure carte.
 - **Ce qu'elle apprend** : avec les poids des photos, la carte ne dépend presque plus du niveau (0,934 à 0,938 sur les points, de -0,3 à -0,6). Le niveau 0 tombe juste au-delà de ce palier.
 
+### E204. Une lecture trop grossière pour voir une pièce ne vote pas dessus
+
+- **Constat, en regardant les fautes qui restent.** Sur le sac, la fine grille de cuir rouge entre les clous dorés part avec les clous (0,100 d'ARI, la faute la plus chère après la radio). À l'œil, rien n'est plus facile. Avis par avis, pour ces trois pièces :
+
+  | | avec le reste du cuir | avec les clous | le reste du cuir avec les clous |
+  |---|---|---|---|
+  | g1, g2, L1, L12 (carrés de 16 pixels) | -1,3, +2,0, -1,2, -0,4 | **+3,6, +3,5, +3,6, +3,7** | -3,7 à -0,6 |
+  | P9, P9b (au pixel) | **+1,3, +1,3** | +0,6, +0,5 | -3,5, -3,7 |
+  | t13, M1, N115 | -3,5, -0,9, -0,4 | +2,2, -0,9, -1,1 | -6,0 à -3,9 |
+
+  Les têtes à carrés n'ont pas un avis sur cette matière, elles ont un flou : la bande est plus étroite que leur carré. La même cause attend tout objet fait de lacets, de coutures ou de grilles.
+- **`labo.finesse`** : la netteté d'une pièce est la part du carré de lecture qui tombe sur elle. Sous 0,5 les têtes à carrés se taisent, au-dessus de 0,8 elles votent comme avant, entre les deux en proportion. La moins nette des deux pièces décide, et leur part va aux têtes au pixel. Valeurs posées d'après la géométrie, aucun réglage. Rien n'est réappris.
+- **Pourquoi pas les têtes au pixel partout** : E194 l'a presque fait et a perdu la jarre et la manette. Ici les anciennes têtes gardent toute leur voix sur les pièces qu'elles voient.
+- **Critère, écrit le 2026-12-31 à 02:20 UTC avant toute carte**, sur la candidate (deux graines, E198 et E201, niveau -0,6) : ARI moyen plus haut de 0,005 au moins ou deux matières pures de plus, F à 0,5 mm pas plus bas de 0,003, aucun objet en baisse de plus de 0,02. Puis quatre scènes et trois peluches pas plus basses de 0,01 en moyenne.
+
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
 - **Vérités de xelema, publiées le 2026-12-30** (`labels-v8`) : `obj_13_mushroom`, `obj_05_hedgehog`, `obj_04_dolphin` d'OpenIllumination. Annotées à la main, validées. **Développement seulement, jamais à l'entraînement.** Consigne : ce sont des peluches en photos JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Ne pas y adapter la chaîne. Elles servent de garde-fou : une version neuve ne doit pas y faire nettement pire que l'actuelle ni que t13. Leurs notes se donnent à part, jamais dans la moyenne des autres objets.

@@ -164,12 +164,13 @@ def test_le_juge_choisit_le_poids_sans_l_objet(tmp_path):
         S = np.where(meme, 0.7, 0.5) + 0.6 * h.normal(size=(G, G))
         c = np.where(meme, 1.0, -1.0) + 0.5 * h.normal(size=(G, G))
         S, c = (S + S.T) / 2, (c + c.T) / 2
-        np.savez(tmp_path / f"o{k}.npz", cote_g=c, sure_g=1 - np.eye(G), somme_g=S, p9_g=S, groupe=np.arange(G), points=np.full(G, 5.0), seuil=0.6)
+        np.savez(tmp_path / f"o{k}.npz", cote_g=c, sure_g=1 - np.eye(G), somme_g=S, p9_g=S - 0.6, groupe=np.arange(G), points=np.full(G, 5.0), seuil=0.6)
         W[f"o{k}"] = {str(i): int(x) for i, x in enumerate(v)}
     (tmp_path / "v.json").write_text(json.dumps(W))
     cf.principal(["juger", str(tmp_path / "v.json"), "--avis", f"bon={tmp_path}", "--json", str(tmp_path / "r.json")])
     r = json.loads((tmp_path / "r.json").read_text())["bon"]
-    assert r["ensemble"] > 0.95 > 0.8 > r["somme"] and r["poids"] > 0 and r["reparees"] > r["abimees"]
+    assert r["somme_avis"] > 0.95 > 0.8 > r["somme"] and r["poids"] > 0 and r["reparees"] > r["abimees"]
+    assert abs(r["somme_p9"] - r["somme"]) < 0.02 and r["gains"]["somme et P9"][1] > 0.1
 
 
 def test_les_places_restent_loin_des_bords():

@@ -636,35 +636,38 @@ def par_objet(D, f):
     return {o: aire_pesee(f(d), d["meme"], d["poids"]) for o, d in D.items() if min(d["meme"].sum(), (~d["meme"]).sum()) >= 3}
 
 
-def avec_l_avis(D):
-    """Aire de la somme plus l'avis, au poids choisi sur les autres objets, et ces poids."""
-    A = {w: par_objet(D, lambda d: d["somme"] + w * d["cote"]) for w in POIDS}
+def avec_l_avis(D, cle="cote"):
+    """Aire de la somme plus un avis borné, au poids choisi sur les autres objets, et ces poids."""
+    A = {w: par_objet(D, lambda d: d["somme"] + w * d[cle].clip(*BORNES)) for w in POIDS}
     choix = {o: max(POIDS, key=lambda w: (round(np.mean([x for p, x in A[w].items() if p != o]), 4), -w)) for o in A[0]}
     return {o: A[w][o] for o, w in choix.items()}, choix
 
 
 def juger(a):
+    """La cote gagne-t-elle quelque chose sur la somme, et sur la somme où la tête fine pèserait simplement plus lourd ? Parmi les couples où la somme hésite, tout avis qu'elle contient déjà paraît utile : ce second témoin dit combien."""
     W, R, h = json.loads(a.verites.read_text(encoding="utf-8")), {}, np.random.default_rng(0)
     for nom, dossier in a.avis:
         D = {}
         for f in sorted(Path(dossier).glob("*.npz")):
-            with np.load(f) as z:
-                r = {k: z[k] for k in z.files}
             if ouvert(f.stem) in W:
-                D[f.stem] = couples_juges(r, W[f.stem])
+                with np.load(f) as z:
+                    D[f.stem] = couples_juges({k: z[k] for k in z.files}, W[f.stem])
         base, seul, p9 = (par_objet(D, lambda d, c=c: d[c]) for c in ("somme", "cote", "p9"))
         assert len(base) > 2, "il faut au moins trois objets où les deux réponses se rencontrent"
-        plus, choix = avec_l_avis(D)
-        gain = np.array([plus[o] - base[o] for o in base])
-        tir = np.array([gain[h.integers(len(gain), size=len(gain))].mean() for _ in range(5000)])
-        w = float(np.median(list(choix.values())))
-        repare, abime = (sum(float((d["poids"] * (((d["somme"] > 0) == d["meme"]) == avant) * (((d["somme"] + w * d["cote"] > 0) == d["meme"]) != avant)).sum()) for d in D.values()) for avant in (False, True))
-        print(f"\n{nom}\n{'':16s}{'même':>6s}{'autre':>6s}{'somme':>8s}{'P9':>8s}{'avis':>8s}{'somme + avis':>14s}{'poids':>7s}")
+        (plus, choix), (lourd, _) = avec_l_avis(D), avec_l_avis(D, "p9")
+        w, tir = float(np.median(list(choix.values()))), h.integers(len(base), size=(5000, len(base)))
+        ecarts = {n: np.array([plus[o] - x[o] for o in base]) for n, x in (("somme", base), ("somme et P9", lourd))}
+        juste = lambda d, w: (d["somme"] + w * d["cote"] > 0) == d["meme"]
+        repare, abime = (sum(float((d["poids"] * (juste(d, 0) == avant) * (juste(d, w) != avant)).sum()) for d in D.values()) for avant in (False, True))
+        print(f"\n{nom}\n{'':16s}{'même':>6s}{'autre':>6s}{'somme':>8s}{'P9':>8s}{'avis':>8s}{'somme + P9':>12s}{'somme + avis':>14s}{'poids':>7s}")
         for o in base:
-            print(f"{o:16s}{D[o]['meme'].sum():6d}{(~D[o]['meme']).sum():6d}{base[o]:8.3f}{p9[o]:8.3f}{seul[o]:8.3f}{plus[o]:14.3f}{choix[o]:7g}")
-        R[nom] = {"somme": float(np.mean(list(base.values()))), "p9": float(np.mean(list(p9.values()))), "avis": float(np.mean(list(seul.values()))), "ensemble": float(np.mean(list(plus.values()))), "gain": float(gain.mean()),
-                  "intervalle": [float(x) for x in np.quantile(tir, (0.025, 0.975))], "poids": w, "reparees": repare, "abimees": abime, "objets": len(base), "par_objet": plus}
-        print(f"{'moyenne':28s}{R[nom]['somme']:8.3f}{R[nom]['p9']:8.3f}{R[nom]['avis']:8.3f}{R[nom]['ensemble']:14.3f}\ngain {gain.mean():+.3f} [{tir.min() if len(tir) < 2 else np.quantile(tir, 0.025):+.3f}, {np.quantile(tir, 0.975):+.3f}], poids médian {w:g}, couples de matières réparés {repare:.2f}, abîmés {abime:.2f}", flush=True)
+            print(f"{o:16s}{D[o]['meme'].sum():6d}{(~D[o]['meme']).sum():6d}{base[o]:8.3f}{p9[o]:8.3f}{seul[o]:8.3f}{lourd[o]:12.3f}{plus[o]:14.3f}{choix[o]:7g}")
+        moyennes = {n: float(np.mean(list(x.values()))) for n, x in (("somme", base), ("p9", p9), ("avis", seul), ("somme_p9", lourd), ("somme_avis", plus))}
+        R[nom] = moyennes | {"gains": {n: [float(e.mean()), *map(float, np.quantile(e[tir].mean(1), (0.025, 0.975)))] for n, e in ecarts.items()}, "poids": w, "reparees": repare, "abimees": abime, "objets": len(base), "par_objet": plus}
+        print(f"{'moyenne':28s}{moyennes['somme']:8.3f}{moyennes['p9']:8.3f}{moyennes['avis']:8.3f}{moyennes['somme_p9']:12.3f}{moyennes['somme_avis']:14.3f}")
+        for n, (g, bas, haut) in R[nom]["gains"].items():
+            print(f"gain sur {n} : {g:+.3f} [{bas:+.3f}, {haut:+.3f}]")
+        print(f"poids médian {w:g}, couples de matières réparés {repare:.2f}, abîmés {abime:.2f}", flush=True)
     if a.json:
         a.json.write_text(json.dumps(R, indent=1, ensure_ascii=False), encoding="utf-8")
     return R
