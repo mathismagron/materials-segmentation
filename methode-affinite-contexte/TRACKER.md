@@ -5043,6 +5043,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   | note attendue | **0,942** et 59,4 pures | 0,934 et 60,7 pures |
 
   Écart de -0,008 (intervalle de -0,021 à +0,004). Trois objets montent, neuf baissent. Les avis sont meilleurs, pas les cartes. La radio reste réunie.
+- **Lecture de A, 2026-12-31 à 10:23 UTC : rejetée.** Toute la chaîne refaite sur toutes les poses : note attendue de 0,914 et 57,4 pures (-0,028, intervalle de -0,060 à -0,005). Des pièces taillées sur trois fois plus de vues sont moins bonnes. **E214 est close : plus de poses donne de meilleurs avis, pas de meilleures cartes avec la chaîne d'aujourd'hui.**
 - **Ce qui bloque encore la radio** : les trois réseaux y font maintenant -2,0 à eux trois une fois pesés, et les têtes +1,9. Leur assurance sur une façade où elles n'ont rien vu annule tout. Voir E218.
 
 ### E215. Un second avis pour les couples où la somme hésite
