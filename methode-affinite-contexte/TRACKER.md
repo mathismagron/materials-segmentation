@@ -5391,6 +5391,17 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
 - **Essai 5, écrit à 15:04 UTC avant calcul : les mesures en plus.** t13 tient (0,82), M1 et N115 non (0,62). Ils lisent les mêmes photos, mais M1 et N115 ont cinq mesures de plus (`labo.mesures2` : couleur du reflet, écart à la base, largeur, fréquence, éclairage rasant). Je les leur retire (`--sans_plus`) sur les quatre objets d'OpenIllumination, et sur le sac et la lanterne comme témoins. Elles sont la cause si M1 et N115 y gagnent au moins 0,10 d'aire en moyenne sur les quatre, sans perdre plus de 0,02 sur les deux témoins.
 
+- **Essai 5, 15:16 UTC : les mesures en plus sont innocentes.** Sans elles, M1 et N115 restent à 0,62 et 0,63 sur `obj_18`, et la carte ne change pas. Arrêté après cet objet pour laisser la carte à plus utile.
+- **Imitations sur nos scènes, 15:14 UTC.** Photos JPEG : rien (sac, M1 et N115 à 0,96 et 0,97 pour 0,98). Lampes tout autour, au nouveau rendu : rien sur la lanterne, 0,04 et 0,01 sur le sac, 0,08 et 0,10 sur le tambour. Le seuil de 0,10 en moyenne n'est pas atteint. Mais la carte du tambour s'effondre de 0,94 à 0,33 : **une petite perte d'aire peut coûter toute une carte**. Mon critère d'aire était mal choisi.
+- **Essai 4 sur `obj_18`, 15:21 UTC : la cause apparaît.** Mêmes photos JPEG, même maillage, même chaîne figée, mais les trente lampes les plus proches de la caméra (49° au plus) au lieu de trente réparties tout autour :
+
+  | `obj_18` | t13 | M1 | N115 | têtes | carte figée, niveau -0,6 |
+  |---|---|---|---|---|---|
+  | lampes tout autour | 0,82 | 0,62 (-0,5, -1,3) | 0,62 (-0,7, -1,6) | 0,93 | **-0,01** |
+  | lampes proches de la caméra | 0,80 | 0,70 (0,0, -1,1) | 0,64 (-0,1, -1,0) | 0,88 | **0,93**, le même de 0 à -1,5 |
+
+  Par l'aire, le critère n'est pas tenu (+0,05 en moyenne pour 0,10 demandés). Par la carte, l'échec disparaît. Ce que les lampes éloignées changent surtout, c'est la cote **dans une même matière** : M1 et N115 y disent « non » (-0,5 et -0,7), alors qu'ils y sont neutres avec des lampes proches. **Un objet ne suffit pas** : les trois peluches sont relues de la même façon, lancées à 15:22 UTC. Attente, écrite avant : le hérisson passe au-dessus de 0,5, le champignon reste au-dessus de 0,87, la baleine ne bouge pas.
+
 ### E226. La chaîne figée, rejouée de bout en bout sur nos propres objets
 
 - **Pourquoi, 2026-12-31 à 15:17 UTC.** En cherchant un témoin pour E225, j'ai relu la lanterne par la chaîne figée, de ses photos à sa carte. **Elle y fait 0,541, et non 0,978.** Mes notes de développement viennent d'une suite d'étapes gardées (lectures, pièces, avis), jamais de `chaine.sh` rejouée en entier avec `chaine_p9zq`. Je ne l'avais vérifiée de bout en bout que pour des versions d'avant (`moka_pot`, bouilloire). Les lectures de `dev3`, de `lego` et des preuves, elles, viennent bien de `chaine.sh` : elles ne sont pas touchées.
