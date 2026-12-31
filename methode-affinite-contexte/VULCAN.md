@@ -321,17 +321,14 @@ LINO-UniPS (MIT, E205) lit une rugosité juste sur de vraies photos, sans rien s
 - Calcul : 4 s par vue. 21 000 lectures d'apprentissage font 24 h de L40S, à répartir en tâches d'une heure.
 - On continue si, à perte égale ailleurs, brillant et satiné de la radio passent sous 0 sans que l'aluminium brossé de `moka_pot` se coupe (17 % de coupes à tort quand il était lu seul).
 
-### 4. Une chaîne qui se compte en millimètres, pas en pixels
+### 4. Des cellules plus petites, pour des contours à 0,5 mm
 
-Tous les avis tombent de 0,96 à 0,86 d'aire sur les pièces minces (E211), et 40 % des fautes de contour viennent de la grille de cellules. Lire plus fin devrait aider. **Ce n'est pas le cas aujourd'hui** : onze scènes refaites deux fois plus fin perdent 0,05, et `sneakers` deux fois moins fin perd 0,13 (E223). Le découpage, la trame et les poids sont réglés pour 0,2 à 0,5 mm par pixel.
-
-À six scènes, en changeant une partie à la fois (E223) : les têtes tiennent (0,914 pour 0,915), les réseaux cassent (0,885), et la lanterne et la perceuse perdent par leurs pièces ou leur trame.
+Tous les avis tombent de 0,96 à 0,86 d'aire sur les pièces minces (E211), et 40 % des fautes de contour viennent de la grille de cellules. **Lire des photos plus fines ne suffit pas** (E223) : `sneakers` en d2 donne 0,779 contre 0,778 en d4, et le même F à 0,5 mm (0,647 et 0,651), parce que la chaîne garde des cellules de même taille sur l'objet, environ 0,7 mm. Des photos plus fines ne font pas de mal non plus : onze scènes de synthèse font 0,912 deux fois plus fin, contre 0,891, à nombre de poses égal (E226).
 
 | Étape | Calcul mesuré sur une L40S | On continue si |
 |---|---|---|
-| Réseaux : réapprendre avec la taille de cellule tirée au hasard entre 0,2 et 1 mm. Pièces et trame : exprimer chaque taille en millimètres | 90 minutes par réseau | bouilloire et jarre en d4 à 0,02 de leur note en d8 |
-| Chaîne entière sur les onze scènes en d4 | 8 min par scène | pas plus basses qu'en d8 de 0,01 (0,912 pour 0,962 aujourd'hui) |
-| Alors seulement, `sneakers` en d2 | 15 Go à récupérer, une heure de chaîne | F à 0,5 mm plus haut de 0,03 que 0,651 |
+| Réseaux et têtes au pixel réappris avec la taille de cellule tirée au hasard entre 0,2 et 1 mm. Pièces et trame : exprimer chaque taille en millimètres | 90 minutes par réseau | mêmes cartes à cellules de 0,7 mm, à 0,01 près |
+| `sneakers` en d2 à cellules de 0,35 mm | une heure de chaîne, mesures quatre fois plus lourdes | F à 0,5 mm au-dessus de 0,68, pour 0,65 aujourd'hui |
 
 ### Ce qu'il ne faut pas relancer
 

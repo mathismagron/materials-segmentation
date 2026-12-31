@@ -5311,8 +5311,16 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   | plastiques réunis | 0,838 | 0,839 |
 
   Ni gain ni perte à 0,5 mm, un vrai mieux à 1 mm. **Pourquoi pas mieux à 0,5 mm** : la chaîne ajuste ses cellules à la taille de l'objet, 6 pixels de côté en d2 contre 3 en d4. Elles mesurent donc les mêmes 0,7 mm environ. Des photos plus fines ne donnent pas de cellules plus fines. Rien n'entre dans la chaîne. Calcul : 47 minutes sur une carte partagée.
-- **À retenir pour tout objet neuf** : lire à la finesse des objets de développement, 0,2 à 0,5 mm par pixel. Lire `sneakers` en d2 reste un essai à faire, sans promesse, et il demanderait d'abord des avis et des pièces qui ne dépendent pas de la taille du pixel.
-- **P8, l'indépendance au dispositif, n'est donc pas acquise pour la résolution.** À signaler au groupe.
+- **Correction, 16:30 UTC, qui remplace la conclusion de 13:20 (« changer la finesse abîme les cartes dans les deux sens »).** Les scènes refaites en d4 n'avaient que huit poses en tout, et leur référence en d8 vingt-quatre, où chaque vue prend ses voisines. À huit poses des deux côtés (`huit`, E226), chaîne figée rejouée :
+
+  | onze scènes de `dev2` | ARI moyen | matières pures, sur 40 |
+  |---|---|---|
+  | d8, vingt-quatre poses | 0,919 | 31 |
+  | d8, huit poses | 0,891 | 27 |
+  | **d4, huit poses** | **0,912** | **30** |
+
+  **Des photos deux fois plus fines ne coûtent rien.** Quatre scènes montent, cinq baissent, dont la perceuse (0,987 à 0,890). Ce qui coûte, c'est d'avoir des vues voisines trop loin : la bouilloire passe de 0,977 à 0,858, la jarre de 0,916 à 0,755. L'essai « quelle partie casse » de 13:35 lisait donc l'effet des voisines, pas celui de la finesse. Reste vrai : `sneakers` deux fois **moins** fin perd 0,13, avec toutes ses poses.
+- **P8, l'indépendance au dispositif, n'est pas acquise vers des photos moins fines.** À signaler au groupe.
 - **d2 indisponible ce soir** : le serveur de MARTINE refuse les téléchargements automatiques, même avec le script officiel (erreur 403, le 2026-12-31 à 11:55 UTC). Environ 15 Go pour `sneakers`.
 
 ### E224. Pourquoi la chaîne échoue sur un autre dispositif : le seuil, pas l'information
