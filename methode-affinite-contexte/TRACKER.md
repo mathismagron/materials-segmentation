@@ -5227,6 +5227,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   Le F à 0,5 mm perd 0,114, pour 0,08 demandés : **lire en d2 entre dans le plan**. E212 avait conclu l'inverse pour les têtes seules, et c'est toujours vrai pour elles. Ce sont les réseaux, la trame et les pièces qui vivent de la finesse.
 - **Tambour en d4, 11:53 UTC** : la peau n'est plus coupée (32,8 % d'un seul tenant au lieu de 30,6 et 2,3), ARI de 0,948 à **0,970**.
 - **Extension, écrite à 11:56 UTC avant de lire le sac et la bouilloire** : toutes les scènes de `dev2` rendues en d4 de la même façon, et toutes relues par la chaîne inchangée. Critère : sur les douze, ARI moyen plus haut de 0,010 au moins ou deux matières pures de plus, sans que l'autre baisse, et pas plus de deux objets en baisse de 0,02. C'est une question sur les photos, pas sur la chaîne : rien ne se règle de nouveau.
+- **Le sac et la bouilloire en d4, 12:04 UTC : rien.** Les bandes de cuir entre les clous restent rangées avec le doré (2,2 % au lieu de 2,3), et le plastique mat reste coupé (13,1 et 1,6). Sur la bouilloire, le plastique dépoli rejoint même la laque. **Une faute sur trois disparaît, pas deux : la finesse n'est pas la cause commune des pièces minces.** Elle l'est pour le tambour.
 - **d2 indisponible ce soir** : le serveur de MARTINE refuse les téléchargements automatiques, même avec le script officiel (erreur 403, le 2026-12-31 à 11:55 UTC). Environ 15 Go pour `sneakers`.
 
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
