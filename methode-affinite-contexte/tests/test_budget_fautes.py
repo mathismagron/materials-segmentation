@@ -29,3 +29,25 @@ def test_chaque_faute_a_une_seule_cause(monkeypatch):
     assert abs(total["bord"] * n - (60 + 120)) < 1  # la colonne décalée, et le millimètre de c qui touche b
     assert abs(total["pièce"] * n - 80) < 1 and total["décision"] == 0 and abs(total["avis"] * n - (1200 - 120 - 80)) < 1
     assert abs(sum(total.values()) - r["faux"]) < 1e-9
+
+
+def test_dev3_est_ouvert_et_les_preuves_non(tmp_path, monkeypatch):
+    import json
+
+    import pytest
+
+    from labo.reel.couples_tetes import noms_de
+
+    lus = []
+    monkeypatch.setattr(b, "ProcessPoolExecutor", lambda n: type("E", (), {"__enter__": lambda s: s, "__exit__": lambda *a: None, "map": lambda s, f, L: lus.append([o for o, _ in L]) or []})())
+    monkeypatch.setattr(b, "dire", lambda *a: None)
+    b.principal(["cartes", "--pieces", "p", "--niveau", "-0.6", "--objets", "e01_basket_basse,e04_montante_toile"])
+    assert lus == [["e01_basket_basse", "e04_montante_toile"]]
+    for o in ("obj_16_friends_cup", "straw_hat"):
+        with pytest.raises(AssertionError):
+            b.principal(["cartes", "--pieces", "p", "--niveau", "-0.6", "--objets", o])
+    monkeypatch.setenv("HOME", str(tmp_path))
+    d = tmp_path / "donnees/dev3-affinite/e01_basket_basse/verite"
+    d.mkdir(parents=True)
+    (d / "materiaux.json").write_text(json.dumps({"materiaux": [{"id": 1, "nom": "toile"}, {"id": 2, "nom": "gomme"}]}))
+    assert noms_de("e01_basket_basse") == {1: "toile", 2: "gomme"}

@@ -10,7 +10,9 @@ par les mêmes descripteurs (`descripteurs.py`).
 
 import argparse
 import json
+import os
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -35,6 +37,36 @@ def _cadre(masque, marge):
 
 def _leds_monde(scene, k):
     return scene.leds_monde(k)
+
+
+def _pile(scene, k, cadre):
+    """`scene.pile`, gardée en mémoire d'une vue de référence à la suivante. `CACHE_PILES` : Gio au plus, rien par défaut. Chaque pose sert à une dizaine de références : sans cela, ses photos se relisent autant de fois."""
+    place = float(os.environ.get("CACHE_PILES") or 0) * 2**30
+    if not place:
+        return scene.pile(k, cadre)
+    garde = scene.__dict__.setdefault("_piles", {})
+    y0, y1, x0, x1 = cadre
+    if k not in garde:
+        a, b, c, d = _cadre(scene.masque(k), MARGE + 8)
+        p, m = scene.pile(k, (a, b, c, d))
+        while garde and sum(x[1].nbytes + x[2].nbytes for x in garde.values()) + p.nbytes + m.nbytes > place:
+            garde.pop(next(iter(garde)))
+        garde[k] = (a, b, c, d), p, m
+    (a, b, c, d), p, m = garde[k] = garde.pop(k)  # la dernière lue sort la dernière
+    if y0 < a or y1 > b or x0 < c or x1 > d:
+        return scene.pile(k, cadre)
+    s = np.s_[:, y0 - a:y1 - a, x0 - c:x1 - c]
+    return p[s].copy(), m[s].copy()
+
+
+def _moyenne_locale(pile, q):
+    """`uniform_filter` de côté `q` sur chaque photo, bords répétés. Par OpenCV, vingt fois plus vite, à l'arrondi près."""
+    if not os.environ.get("CACHE_PILES"):
+        return ndimage.uniform_filter(pile, (1, q, q, 1), mode="nearest")
+    import cv2
+
+    with ThreadPoolExecutor(8) as ex:
+        return np.stack(list(ex.map(lambda x: cv2.blur(x, (q, q), anchor=(q // 2, q // 2), borderType=cv2.BORDER_REPLICATE), pile)))
 
 
 def _eclaires(scene, k, points, normales):
@@ -133,7 +165,7 @@ def extraire(scene, reference, n_vues=8, recoloration=None):
     normales[(normales * d).sum(1) > 0] *= -1
 
     hauteur, largeur = scene.taille(reference)
-    pile, brut = scene.pile(reference, (y0, min(y1, hauteur), x0, min(x1, largeur)))
+    pile, brut = _pile(scene, reference, (y0, min(y1, hauteur), x0, min(x1, largeur)))
     if recoloration:
         pile = recolorer_exr(pile, toile[:pile.shape[1], :pile.shape[2]], recoloration)
         brut = pile.max(axis=-1)
@@ -170,12 +202,12 @@ def extraire(scene, reference, n_vues=8, recoloration=None):
         if not len(i):
             continue
         cadre = _cadre(m, 2)
-        pile, brut = scene.pile(k, cadre)
+        pile, brut = _pile(scene, k, cadre)
         if recoloration:
             pile = recolorer_exr(pile, m[cadre[0]:cadre[1], cadre[2]:cadre[3]], recoloration)
             brut = pile.max(axis=-1)
         if q > 1:
-            pile = ndimage.uniform_filter(pile, (1, q, q, 1), mode="nearest")
+            pile = _moyenne_locale(pile, q)
         x, y = u[i] - cadre[2], r[i] - cadre[0]
         x, y = np.clip(x, 0, pile.shape[2] - 1.001), np.clip(y, 0, pile.shape[1] - 1.001)
         val = _bilineaire(pile, x, y).transpose(1, 0, 2)
@@ -189,6 +221,7 @@ def extraire(scene, reference, n_vues=8, recoloration=None):
     cases, ferme, recu, touchees = _indirect(scene, vues, np.where(tc[:, None], pc, scene.centre), nc, cellules, h, w,
                                              (y0, x0), q)
     return {
+        **({"gardees": ~scene.exclues[vues]} if os.environ.get("LAMPES_ANGLE") else {}),  # le canal de cavité ne moyenne que les lampes gardées par la règle d'angle
         "indirect_cases": cases.astype(np.int32), "indirect_ferme": ferme.astype(np.float32), "indirect": recu,
         "indirect_touchees": touchees,
         "forme": np.array([h, w, q]), "origine": np.array([y0, x0]), "vues": np.array(vues),

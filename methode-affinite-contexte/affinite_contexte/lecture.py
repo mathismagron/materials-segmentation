@@ -138,6 +138,32 @@ class Rayons:
         return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-20)
 
 
+class RayonsCarte(Rayons):
+    """Les mêmes questions, posées à la carte graphique (OptiX, par `labo.sim2.traceur`). Avec la variable `RAYONS=carte` : l'extraction d'une vraie photo passe alors sa vie à lire des fichiers et non à lancer des rayons."""
+
+    def __init__(self, sommets, faces):
+        import torch
+
+        from labo.sim2.traceur import Maillage
+
+        self.sommets, self.faces, self.torch = sommets, faces, torch
+        self.maille = Maillage(np.asarray(sommets, np.float32), np.asarray(faces, np.int64))
+
+    def _carte(self, x):
+        return self.torch.as_tensor(np.array(x, np.float32), device="cuda")
+
+    def premier(self, origines, directions):
+        i, t = self.maille.premier(self._carte(origines), self._carte(directions))
+        return i.cpu().numpy(), np.where((i := i.cpu().numpy()) >= 0, t.cpu().numpy(), np.inf)
+
+    def occulte(self, origines, directions, distances):
+        return self.maille.occulte(*(self._carte(x) for x in (origines, directions, distances))).cpu().numpy()
+
+
+def lancer_de_rayons(sommets, faces):
+    return (RayonsCarte if os.environ.get("RAYONS") == "carte" else Rayons)(sommets, faces)
+
+
 @dataclass
 class Scene:
     nom: str
@@ -228,6 +254,28 @@ def axe_vertical(R, C, centre):
     return v[2] * np.sign(v[2] @ moyen) if len(R) > 2 and s[2] < 0.4 * s[1] else moyen
 
 
+def garder_lampes_proches(scene):
+    """Règle d'angle des lampes, éteinte sans `LAMPES_ANGLE` (en degrés, 60 par exemple). À chaque pose, une lampe vue du centre de l'objet à plus de cet angle de la caméra rejoint `scene.exclues`.
+
+    S'il en reste moins de `LAMPES_MIN` (12 par défaut), on garde les `LAMPES_MIN` plus proches de la caméra, quel que soit leur angle. Une lampe déjà écartée ne revient jamais. Nos réseaux n'ont presque jamais vu
+    une lampe à plus de 60 degrés de la caméra (E225). Une version qui s'en sert range tout ailleurs (`labo/reel/chaine.sh`) : les mesures déjà faites sans la règle ne valent pas pour elle."""
+    seuil, mini = float(os.environ.get("LAMPES_ANGLE") or 0), int(os.environ.get("LAMPES_MIN") or 12)
+    if not seuil:
+        return scene
+    if not 0 < seuil <= 180 or mini < 1:
+        raise ValueError(f"LAMPES_ANGLE={seuil:g} doit être entre 0 et 180 degrés, et LAMPES_MIN={mini} au moins 1")
+    dire = lambda v: v / np.linalg.norm(v, axis=-1, keepdims=True)
+    for k in range(len(scene.C)):
+        angle = np.degrees(np.arccos(np.clip(dire(scene.leds_monde(k)[0] - scene.centre) @ dire(scene.C[k] - scene.centre), -1, 1)))
+        libres = np.flatnonzero(~scene.exclues[k])
+        garder = libres[angle[libres] <= seuil]
+        if len(garder) < mini:
+            garder = libres[np.argsort(angle[libres], kind="stable")[:mini]]
+        scene.exclues[k] = True
+        scene.exclues[k, garder] = False
+    return scene
+
+
 def charger_scene(jeu, nom, tier):
     if scene_fermee(nom):
         raise ValueError(f"objet fermé : {nom}")
@@ -235,7 +283,7 @@ def charger_scene(jeu, nom, tier):
     if (base / nom / "objet.json").exists():  # jeu au format libre (Bonn)
         from labo.reel.bonn import charger_libre
 
-        return charger_libre(base / nom)
+        return garder_lampes_proches(charger_libre(base / nom))
     dossier = base / nom / "mvps" / tier
     sfm = json.loads((dossier / "sfm.json").read_text(encoding="utf-8"))
     transfos = {p["poseId"]: p["pose"]["transform"] for p in sfm["poses"]}
@@ -261,10 +309,11 @@ def charger_scene(jeu, nom, tier):
     sommets, faces = lire_ply(base / nom / "gt/gt.ply")
     centre = sommets.mean(axis=0, dtype=np.float64)
     haut = axe_vertical(R, C, centre)
-    return Scene(nom=nom, R=R, C=C, f=float(intr["focalLength"]) * largeur / float(intr["sensorWidth"]),
-                 cx=largeur / 2 + float(intr["principalPoint"][0]), cy=hauteur / 2 + float(intr["principalPoint"][1]),
-                 largeur=largeur, hauteur=hauteur, leds=leds, exclues=exclues, rayons=Rayons(sommets, faces),
-                 poses=poses, centre=centre, dossier=dossier, haut=haut, sol=float((sommets @ haut.astype(np.float32)).min()))
+    return garder_lampes_proches(Scene(
+        nom=nom, R=R, C=C, f=float(intr["focalLength"]) * largeur / float(intr["sensorWidth"]),
+        cx=largeur / 2 + float(intr["principalPoint"][0]), cy=hauteur / 2 + float(intr["principalPoint"][1]),
+        largeur=largeur, hauteur=hauteur, leds=leds, exclues=exclues, rayons=lancer_de_rayons(sommets, faces),
+        poses=poses, centre=centre, dossier=dossier, haut=haut, sol=float((sommets @ haut.astype(np.float32)).min())))
 
 
 def charger_sphere(cas):

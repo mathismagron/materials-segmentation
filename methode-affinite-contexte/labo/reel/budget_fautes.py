@@ -180,7 +180,7 @@ def principal(argv=None):
     p.add_argument("--json", type=Path)
     p.add_argument("--fils", type=int, default=4)
     a = p.parse_args([f" {x}" if x[:1] == "-" and x[1:2].isdigit() else x for x in argv] if argv else argv)
-    assert not {"straw_hat", "obj_16_friends_cup", "obj_18_fabric_hat"} & set(a.objets) and not any(o[:1] == "e" and o[1:3].isdigit() for o in a.objets), "preuve ou juge gardé"
+    assert not {"straw_hat", "obj_16_friends_cup", "obj_18_fabric_hat"} & set(a.objets), "preuve gardée"  # `dev3` (e01 à e10) est ouvert au développement depuis le 2026-12-31
     with ProcessPoolExecutor(a.fils) as ex:
         T = dict(ex.map(un, [(o, a) for o in a.objets]))
     dire(T, a.combien)

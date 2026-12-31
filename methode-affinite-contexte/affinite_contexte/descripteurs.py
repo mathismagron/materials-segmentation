@@ -79,13 +79,16 @@ def depuis_cache(chemin, n_vues=None, appareil="cpu"):
     ok = np.unpackbits(c["ok"], axis=1, count=n_led).astype(bool)
     oka = np.unpackbits(c["ok_autres"], axis=1, count=(c["autres"].shape[1]) * n_led).astype(bool)
     oka = oka.reshape(len(c["cellules"]), -1, n_led)[:, : v - 1]
-    return Lot(H=h, W=w, q=q, pas=float(c["pas_mm"]), px=t(py * w * q + px, torch.long), cellule=t(cellule, torch.long),
+    lot = Lot(H=h, W=w, q=q, pas=float(c["pas_mm"]), px=t(py * w * q + px, torch.long), cellule=t(cellule, torch.long),
                grille=t(c["cellules"], torch.long), rep=t(c["rep"], torch.long), P=t(c["points"]), Ng=t(c["normales"]),
                Y=t(c["mesures"]) / echelle, ok=t(ok & c["touche"][:, None], torch.bool),
                Ya=t(c["autres"][:, : v - 1]) / echelle, oka=t(oka, torch.bool), C=t(c["cameras"][:v]),
                Lp=t(c["led_pos"][:v]), La=t(c["led_axe"][:v]), mu=t(c["led_mu"]), I0=t(c["led_I0"]), axes=t(c["Rref"]),
                cases=t(c["indirect_cases"], torch.long), recu=t(c["indirect"][:, :v]), ferme=t(c["indirect_ferme"]),
                touchees=t(c["indirect_touchees"], torch.long))
+    if "gardees" in c:
+        lot.gardees = t(c["gardees"][:v], torch.bool)
+    return lot
 
 
 def regrouper(lot, f):

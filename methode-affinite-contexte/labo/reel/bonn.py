@@ -20,7 +20,7 @@ import numpy as np
 from PIL import Image
 
 from affinite_contexte.calibration import echelle_rvb
-from affinite_contexte.lecture import Rayons, Scene, lire_exr, lire_ply
+from affinite_contexte.lecture import lancer_de_rayons, Scene, lire_exr, lire_ply
 
 I0_MARTINE = 31_500.0
 # Facteur à appliquer aux photos de Bonn 2011, par couleur. Mesuré (E095) sur les mires grises que la caméra 1 voit à côté de l'objet : la mire
@@ -94,7 +94,7 @@ def charger_libre(dossier):
         nom=dossier.name, R=np.array([p["R"] for p in poses], float), C=np.array([p["C"] for p in poses], float),
         f=nul, cx=nul, cy=nul, largeur=0, hauteur=0,
         leds={"mu": np.zeros(n), "I0": np.full(n, gain * reference**2)}, exclues=np.zeros((len(poses), n), bool),
-        rayons=Rayons(sommets, faces), poses=list(range(len(poses))), centre=centre, dossier=dossier,
+        rayons=lancer_de_rayons(sommets, faces), poses=list(range(len(poses))), centre=centre, dossier=dossier,
         haut=np.zeros(3), K=np.array([p["K"] for p in poses], float), tailles=np.array(tailles),
         lampes=np.array([p["lumieres"] for p in poses], float), images=[[dossier / x for x in p["images"]] for p in poses],
         masques=[dossier / p["masque"] for p in poses], facteur=facteur, plafond=plafond)
