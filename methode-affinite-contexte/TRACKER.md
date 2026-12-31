@@ -5302,6 +5302,32 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **P8, l'indépendance au dispositif, n'est donc pas acquise pour la résolution.** À signaler au groupe.
 - **d2 indisponible ce soir** : le serveur de MARTINE refuse les téléchargements automatiques, même avec le script officiel (erreur 403, le 2026-12-31 à 11:55 UTC). Environ 15 Go pour `sneakers`.
 
+### E224. Pourquoi la chaîne échoue sur un autre dispositif : le seuil, pas l'information
+
+- **Après la lecture des preuves, sur les trois peluches de développement seulement.** La chaîne figée ne change pas, et `obj_16` et `obj_18` ne se relisent pas.
+- **Diagnostic, 2026-12-31 à 13:52 UTC.** Aire entre pièces, puis cote moyenne entre deux matières :
+
+  | | t13 | M1 | N115 | têtes | somme |
+  |---|---|---|---|---|---|
+  | champignon | 0,79, -1,2 | 0,82, -1,3 | 0,84, -2,3 | 0,90, **+0,6** | 0,89, -1,1 |
+  | hérisson | 0,55, +0,4 | 0,60, -0,4 | 0,54, +0,4 | **0,77, +0,8** | 0,72, +0,1 |
+  | baleine | 0,93, -2,9 | 0,82, -1,3 | 0,83, -2,2 | 0,95, 0,0 | **0,96**, -1,9 |
+  | nos quinze objets | 0,87, -2,5 | 0,90, -2,6 | 0,89, -2,7 | 0,87, -0,3 | 0,92, -2,6 |
+
+  Les avis classent encore bien. Mais entre deux matières, ils disent « non » bien moins fort que chez nous. Le seuil de -0,6, réglé sur nos objets, y est donc trop bas.
+- **Le même objet à d'autres seuils**, ARI et nombre de groupes, sur les pièces :
+
+  | niveau | -0,6 (figé) | -1,0 | -1,5 | -2,0 | -3,0 |
+  |---|---|---|---|---|---|
+  | champignon | 0,90, 3 | 0,90, 3 | 0,90, 3 | 0,90, 3 | 0,79, 6 |
+  | hérisson | 0,02, 1 | 0,02, 1 | **0,97, 2** | **0,96, 2** | 0,89, 4 |
+  | baleine | 0,18, 1 | 0,05, 2 | 0,09, 2 | 0,08, 2 | 0,08, 2 |
+
+  La fourrure du hérisson, 46 % de sa surface et la faute la plus chère de la liste, n'est donc pas incomprise : elle est du mauvais côté du seuil. La baleine, non : aucun seuil ne la sépare.
+- **Idée** : un seuil propre au dispositif, trouvé sans vérité. Des objets du même appareil dont on sait à l'œil qu'ils n'ont qu'une matière doivent rester entiers. Le seuil est le plus sévère qui les garde entiers.
+- **Essai** : cinq objets d'OpenIllumination vus d'une seule matière (`obj_01_egg`, `obj_07_pumpkin2`, `obj_10_pumpkin3`, `obj_15_pumpkin4`, `obj_19_cylinder`), chaîne figée, à tous les niveaux. Seuil : le plus bas où, en moyenne, 95 % de leur surface reste dans un groupe. La même règle sur nos objets d'une seule matière (`plate`, `d01_masque`, `d02_theiere`, `rock`), pour voir si elle y retrouve à peu près -0,6.
+- **Critère, écrit le 2026-12-31 à 13:52 UTC avant de lire ces objets** : le seuil trouvé sur OpenIllumination garde le champignon à 0,87 au moins et met le hérisson à 0,50 au moins. Celui de nos objets tombe entre -0,3 et -1,2, là où leur moyenne ne bouge pas (E213). Une réussite n'entrera pas dans la chaîne figée : elle ira au plan.
+
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
 - **Vérités de xelema, publiées le 2026-12-30** (`labels-v8`) : `obj_13_mushroom`, `obj_05_hedgehog`, `obj_04_dolphin` d'OpenIllumination. Annotées à la main, validées. **Développement seulement, jamais à l'entraînement.** Consigne : ce sont des peluches en photos JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Ne pas y adapter la chaîne. Elles servent de garde-fou : une version neuve ne doit pas y faire nettement pire que l'actuelle ni que t13. Leurs notes se donnent à part, jamais dans la moyenne des autres objets.
