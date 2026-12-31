@@ -4938,6 +4938,13 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **D'autres lampes : oui, c'est la piste ouverte.** Les quatre lampes lues évitent le miroir. Voir E209.
 - **Conséquence pour E211** : les pièces minces ne se liront pas mieux avec d'autres photos. C'est la lecture elle-même, par carrés et avec son voisinage, qui les mélange à leurs voisines.
 
+### Lecture non déclarée de la zone de contrôle de `sneakers`
+
+- **Constat, 2026-12-31 à 04:35 UTC, de mon fait.** Mon outil d'images (`voir_bords.py`, sur la machine) dessinait les fautes sur la vue entière, zone de contrôle comprise. La vue 43 en contient 8 %, la vue 53 en contient 24 %. Je l'ai regardée au moins deux fois depuis le 30 décembre, et l'image de la vue 43 a été donnée aux huit agents neufs, à Astra et à Helium.
+- **Ce qui n'est pas touché** : toutes les notes, le budget des fautes, les listes de fautes et les cotes entre pièces ne lisent que la zone de réglage (vérifié dans le code).
+- **Ce qui l'est** : la languette jaune, citée partout comme exemple de faute sûre, se voit surtout sur ces images. La règle disait de noter chaque lecture. Trois lignes sont ajoutées au registre, après coup et marquées comme telles. L'outil masque maintenant la zone.
+- **Conséquence** : la note finale sur la zone de contrôle ne sera pas présentée comme aveugle. Les preuves restent `dev3`, `obj_16` et `obj_18`.
+
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
 - **Vérités de xelema, publiées le 2026-12-30** (`labels-v8`) : `obj_13_mushroom`, `obj_05_hedgehog`, `obj_04_dolphin` d'OpenIllumination. Annotées à la main, validées. **Développement seulement, jamais à l'entraînement.** Consigne : ce sont des peluches en photos JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Ne pas y adapter la chaîne. Elles servent de garde-fou : une version neuve ne doit pas y faire nettement pire que l'actuelle ni que t13. Leurs notes se donnent à part, jamais dans la moyenne des autres objets.
