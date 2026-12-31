@@ -5015,6 +5015,19 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   2. Les onze objets : ARI moyen plus haut de 0,010 au moins ou deux matières pures de plus, sans que l'autre baisse ni que le F à 0,5 mm perde plus de 0,003.
 - **Si elle tient** : relire `sneakers`, `moka_pot` et `plate` avec les 84 poses de MARTINE. Si elle échoue : les poses sont hors de cause, et la feuille de route le dit.
 
+- **Radio, 2026-12-31 à 07:59 UTC : première condition manquée sur la carte, mais un vrai signal dans les avis.** Avec les poids d'aujourd'hui, brillant et satiné restent réunis, un filet de laiton passe au noyer, ARI de 0,862 pour 0,917, F de 0,584 pour 0,745. LINO-UniPS n'y gagne rien (6 pièces satinées lues contre 7, de 0,15 à 0,40). Les réseaux physiques, eux, voient bien mieux. Cote moyenne entre pièces, à 8 puis à 24 poses :
+
+  | couple | somme | t13 | M1 | N115 | têtes |
+  |---|---|---|---|---|---|
+  | brillant et satiné (deux matières) | +0,6 puis -0,8 | -0,7 puis **-2,3** | -1,1 puis **-2,8** | -0,8 puis **-2,9** | +2,4 puis +2,3 |
+  | satiné et satiné (une seule) | +0,5 puis +1,9 | -0,6 puis **+0,6** | -0,4 puis +0,4 | -0,7 puis +0,5 | +1,9 puis +2,7 |
+  | laiton et satiné | -2,5 puis -3,6 | -2,0 puis -3,0 | -2,1 puis -4,0 | -3,0 puis -4,2 | -0,2 puis -0,4 |
+  | laiton et laiton | +1,8 puis +2,3 | +0,2 puis +0,7 | +0,4 puis +0,7 | +0,1 puis +0,5 | +2,6 puis +3,1 |
+  | noyer et laiton (deux matières) | -0,6 puis +0,5 | -0,5 puis +0,1 | -0,3 puis +0,5 | -0,5 puis +0,3 | +0,3 puis +1,0 |
+
+  La faute la plus chère est donc en partie une **cause 4** : l'information manquait dans les poses lues. Elle est dans les seize autres. E212 ne l'avait pas vu, car je n'y avais mesuré que les têtes.
+- **Suite, écrite à 08:06 UTC avant de lire les autres objets.** Les poids des avis ont été appris quand les réseaux lisaient huit poses. Ils ne valent plus. Tous les objets relus avec toutes leurs poses (onze de `dev2` à 24, `sneakers`, `moka_pot` et `plate` à 84, les autres inchangés), puis poids appris sans l'objet noté et niveau par la règle d'E176, une seule fois. Le jugement reste celui de la seconde condition, sur la note attendue (E210) et les cartes. Les anciens poids sont donnés à côté.
+
 ### E215. Un second avis pour les couples où la somme hésite
 
 - **Point de départ** : une mesure d'E206, restée sans suite. Sur les couples de groupes où la somme hésite (cote entre -2 et +2), elle fait 0,779 d'aire, P9 seule 0,844, et les deux ensemble 0,848. Les poids de la somme sont appris sur tous les couples, dont presque tous sont faciles. Rien ne dit que les mêmes poids valent là où tout se joue.
