@@ -312,7 +312,13 @@ Les plus instructifs d'abord. Le critère de chacun, écrit avant sa lecture, es
 
 Durées lues dans les journaux d'apprentissage. **Ce que je referais autrement** : une heure pour compter les couleurs d'un lot avant de l'apprendre aurait évité P11, et juger sur la note attendue dès le début aurait évité une dizaine de réglages au centième.
 
-@@FACTURE@@
+**Facture.** Une L40S d'OVHcloud à 1,40 € HT de l'heure, du 28 décembre 17:49 au 31 décembre 17:07 UTC, sans interruption : 71 h 17, soit **100 € HT**, dont 56 € pour cette phase. Calculé sur la durée, facture non lue. Machine supprimée et vérifiée par l'API.
+
+| Modèle, depuis le 30 décembre 01:15 UTC | Appels | Entrée neuve, millions de tokens | Cache relu | Sortie |
+|---|---|---|---|---|
+| claude-opus-5-6 | 3186 | 43,7 | 1287,3 | 5,6 |
+
+Les deux relecteurs d'une autre famille, Astra et Helium, ne sont pas comptés ici.
 
 ## Suite conseillée
 

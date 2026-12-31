@@ -5640,6 +5640,14 @@ Machine supprimée le 2026-12-27 à 11:02, vérifié par l'API. Identifiants tem
 
 Machine créée le 2026-12-27 à 18:46 UTC après 5 h 40 d'attente, supprimée le 2026-12-28 à 08:18, vérifié par l'API : ni serveur, ni volume, ni adresse. Identifiants temporaires révoqués, secrets effacés, gardes arrêtées. Partage approximatif : entraînement des trois réseaux 50 %, production de scènes 20 %, têtes visuelles 15 %, lectures 15 %.
 
+### Mission du 2026-12-28 au 2026-12-31 : vers `sneakers`, puis zéro faute
+
+| Poste | Dépense |
+|---|---|
+| OVHcloud, une L40S, à l'heure | **100 € HT** pour 71 h 17 [calculé sur la durée, facture non lue] |
+
+Machine créée le 2026-12-28 à 17:49 UTC, supprimée le 2026-12-31 à 17:07, vérifié par l'API. Les identifiants temporaires expirent seuls à 20:00 UTC. La copie des vérités privées a disparu avec elle.
+
 ## Prochaines étapes
 
 Écrites le 2026-12-31, à la fin de la cinquième phase. Elles passent avant celles du 2026-12-28, gardées dessous. Détail, durées et points d'arrêt dans `VULCAN.md`.
@@ -5756,3 +5764,4 @@ Mission GPU du 2026-12-24, lus en résumé ou en extraits, sauf mention :
 - **2026-12-28**, relecture et fusion de `exp/E095-comprendre-le-reel` dans `methode/affinite-contexte` : conclusion du socle repeint ramenée à ce que l'essai prouve. Hors `minotaur`, la chaîne et t13 ont la même moyenne sur les trois autres objets (0,76). Reste : contrôle de l'avis visuel sur des motifs imprimés et des recolorations.
 - **2026-12-28** (branche `exp/E095-comprendre-le-reel`) : troisième nuit, fiches E095 à E110, résumé dans `BILAN_NUIT3.md`. Trois cycles. Échelle des photos de Bonn corrigée, cause des échecs démontrée pour `minotaur` (socle repeint) et pour les tissus (vrais tissus mesurés), avis visuel sur DINOv3 gelé ajouté au réseau, réseaux propres M1 et G1. `minotaur` à 0,90 en carte 3D, moyenne des quatre objets 0,80 contre 0,60 pour t13.
   Preuve finale manquée sur `sneakers` : 0,33 pour 0,45, t13 à 0,41. Arrêt décidé par l'agent après 19 h 30 sur 24 et 18,9 € sur 40, sans que le temps ni le budget soient épuisés : l'objectif 3 reste ouvert. Trois critiques par des Opus neufs, suivies. 18,9 € HT, machine supprimée. Poids et recettes dans `nuit3-e095/` du dépôt de données. Reste : les prochaines étapes ci-dessus, et la fusion, non faite.
+- **2026-12-30 et 2026-12-31** (branche `exp/E111-vers-sneakers`) : cinquième phase, fiches E155 à E226, résumé dans `BILAN_NUIT5.md`, passation dans `RELAIS.md`. Tête longue greffée sur DINOv3 (P9, P9b), trois réparations sans apprentissage (E198, E201, E207), liste de toutes les fautes avec leur cause (E197), note attendue (E210). Chaîne `chaine_p9zq` figée le 31 à 11:57 UTC, `dev3` lu une fois (0,942, t13 0,926), preuves d'un autre appareil lues une fois (échec sur `obj_18`), puis sa cause trouvée : lampes derrière l'objet et zéro des têtes (E225). `sneakers` en d2 lue (0,779). Chaîne rejouée de bout en bout sur dix-sept objets de développement : la lanterne et `moka_pot` ne se reproduisent pas, les notes rejouées font foi (E226). Une quinzaine d'essais rejetés le dernier jour, dont trois apprentissages. 100 € HT pour toute la mission. Reste : les prochaines étapes ci-dessus, d'abord un autre appareil, sur `exp/E230-autres-appareils`. Branche non fusionnée.
