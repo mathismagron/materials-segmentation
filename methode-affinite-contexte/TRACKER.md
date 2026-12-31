@@ -5091,7 +5091,17 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Point de départ.** E208 avait essayé un veto entre groupes : les pièces se réunissaient une par une avant qu'il ait le droit de parler. Et les réseaux, à huit poses, voyaient mal la radio. Les deux raisons sont tombées : l'avis des réseaux à 24 poses est net (E214), et la règle peut se poser entre pièces.
 - **Règle, une seule version, valeurs d'E208** : entre deux pièces de clartés proches (moins de 1,5 fois), si le plus favorable des trois réseaux reste sous -0,5, les têtes ne peuvent plus dire « même matière ». Leur cote y est ramenée à zéro si elle est positive. Les réseaux décident alors seuls.
 - **Lue sur les deux lectures**, candidate et toutes poses (B), niveau par la règle.
-- **Critère, écrit le 2026-12-31 à 10:23 UTC avant tout calcul** : note attendue contre la candidate, ARI plus haut de 0,005 au moins ou deux matières pures de plus sans que l'autre baisse, borne basse de l'intervalle de l'ARI au-dessus de -0,005, aucun objet en baisse de plus de 0,02 hors de la jarre. Puis bords, quatre scènes et champignon.
+- **Critère, écrit le 2026-12-31 à 10:21 UTC avant tout calcul** : note attendue contre la candidate, ARI plus haut de 0,005 au moins ou deux matières pures de plus sans que l'autre baisse, borne basse de l'intervalle de l'ARI au-dessus de -0,005, aucun objet en baisse de plus de 0,02 hors de la jarre. Puis bords, quatre scènes et champignon.
+
+- **Lecture, 2026-12-31 à 10:23 UTC : critère manqué, de peu et pour de bonnes raisons.**
+
+  | | note attendue | contre la candidate | objets en baisse de plus de 0,02 |
+  |---|---|---|---|
+  | candidate, têtes muettes | 0,944 et 59,6 pures | +0,002 [-0,002, +0,008] et +0,1 | aucun |
+  | toutes les poses (B), têtes muettes | 0,943 et **62,4** pures | +0,001 [-0,011, +0,014] et **+2,9** [-0,4, +6,6] | `moka_pot` -0,057, `sneakers` -0,044, théière -0,023 |
+
+  À huit poses, la règle ne change presque rien : les réseaux n'y voient pas assez. Avec toutes les poses, elle rend les trois matières du sac et de la cafetière pures, et la radio passe de 2 à 2,9. Mais les réseaux voient alors aussi les finitions : l'aluminium de `moka_pot` se coupe, ce que la règle du 2026-12-26 compte comme une faute.
+- **Ce que cela apprend.** Les deux ensemble (toutes les poses, têtes muettes) réparent les fautes d'éclat et en ouvrent d'autres. C'est la voie la plus prometteuse trouvée aujourd'hui, et elle demande d'abord que les réseaux sachent qu'une finition ne fait pas une matière. Rien n'entre dans la chaîne.
 
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
