@@ -5416,6 +5416,9 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
 - **Hérisson, 15:33 UTC : 0,02 devient 0,98**, au niveau figé, avec ses trente lampes les plus proches de la caméra. M1 y passe de 0,60 à 0,79 d'aire, les têtes de 0,77 à 0,84. Rien d'autre n'a changé. C'était la faute la plus chère de toute la liste, 46 % de sa surface, que j'avais rangée en « nos réseaux ne comprennent pas la fourrure ». C'est faux : ils la comprennent, sous les lampes qu'ils ont apprises.
 
+- **Notes officielles** (`labo.reel.bilan_cartes`, mêmes règles que le 31 à 13:41), 15:41 UTC, lampes proches contre lampes tout autour : `obj_18` **0,950** contre -0,011, deux matières entières et pures sur deux. Hérisson **0,972** contre 0,018, trois matières entières et pures sur trois contre une pure. t13 faisait 0,608 et 0,009.
+- **Ce que cela ne prouve pas.** `obj_18` est ouvert et le hérisson sert au développement. L'idée d'essayer les lampes proches vient de l'échec d'`obj_18`. La preuve demandera un objet neuf d'un autre appareil. La chaîne figée ne change pas.
+
 ### E226. La chaîne figée, rejouée de bout en bout sur nos propres objets
 
 - **Pourquoi, 2026-12-31 à 15:17 UTC.** En cherchant un témoin pour E225, j'ai relu la lanterne par la chaîne figée, de ses photos à sa carte. **Elle y fait 0,541, et non 0,978.** Mes notes de développement viennent d'une suite d'étapes gardées (lectures, pièces, avis), jamais de `chaine.sh` rejouée en entier avec `chaine_p9zq`. Je ne l'avais vérifiée de bout en bout que pour des versions d'avant (`moka_pot`, bouilloire). Les lectures de `dev3`, de `lego` et des preuves, elles, viennent bien de `chaine.sh` : elles ne sont pas touchées.

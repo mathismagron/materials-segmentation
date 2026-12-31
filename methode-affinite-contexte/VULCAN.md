@@ -220,41 +220,52 @@ python -m labo.reunir essayer <pièces> $S/lectures/m_W.json $S/cartes/w --essai
 
 ### 0. Tenir sur un autre appareil
 
-**Ce qui est prouvé** (E223, E225).
+**La cause est trouvée, et elle est simple : les lampes** (E225). La chaîne figée, relue sur les mêmes photos et le même maillage, avec les trente lampes les plus proches de la caméra (49° au plus) au lieu de trente réparties tout autour :
 
-- **Le zéro des têtes DINOv3 est faux d'environ 2, dans le même sens partout.** Elles disent « même matière » trop facilement. Chez nous aussi (seules, sur seize objets : 0,57 au niveau 0, 0,75 à -2), mais les réseaux physiques le compensent. Sur l'autre appareil, à -2, les têtes seules feraient 0,98 sur `obj_18` et 0,98 sur le hérisson. Ce sont des niveaux choisis en voyant la vérité : ils disent où est l'information, pas ce que la chaîne saurait faire.
-- **M1 et N115 n'y classent presque plus rien** : aire de 0,62 sur `obj_18`, 0,60 et 0,54 sur le hérisson, contre 0,90 et 0,89 chez nous. Ils ne compensent donc plus rien.
-- **Une photo deux fois plus fine ou deux fois moins fine** coûte 0,05 à 0,13. Les réseaux et le découpage cassent, pas les têtes.
+| ARI, chaîne figée sans rien changer | lampes tout autour | lampes proches de la caméra |
+|---|---|---|
+| `obj_18` (ouvert le 31 décembre) | -0,01 | **0,93** |
+| hérisson | 0,02 | **0,98** |
+@@PELUCHES@@
+
+- **Nos réseaux n'ont presque jamais vu une lampe derrière l'objet.** Sur l'autre appareil, 73 % des lampes sont à plus de 60° de la caméra, la moitié à plus de 90°. Dans MARTINE, aucune (45° au plus).
+- **Ce que cela casse** : M1 et N115 disent « matières différentes » à l'intérieur d'une même matière (-0,5 et -0,7 au lieu de 0). Les têtes DINOv3, dont le zéro est trop haut d'environ 2 partout, ne sont plus corrigées par eux, et tout se réunit.
+- **Ce n'est pas la lampe seule.** Sur trois de nos scènes rendues avec des lampes tout autour, M1 et N115 ne perdent que 0,04 en moyenne. Il faut donc aussi une vraie matière à fibres, ou un maillage reconstruit, que nos rendus n'ont pas.
 @@APPAREIL@@
+- **Innocents** : le format JPEG, les mesures en plus de M1 et N115, la trame, l'épreuve du décor.
 
-**Ce que notre simulateur n'a jamais montré aux réseaux.** Relu dans `labo/sim2/usine.py` (`dispositif`, `prise_de_vue`, `cameras`) :
+**Dans l'ordre.**
 
-| | Ce que les réseaux ont vu | L'autre appareil, mesuré sur quatre objets | À tirer au hasard |
+1. **Avant tout calcul long : choisir les lampes.** Pour chaque vue, ne lire que les lampes à moins de 60° de la caméra quand il y en a assez. C'est une règle d'angle, valable pour tout appareil (P8), sans entraînement ni vérité. Elle est trouvée sur des objets de développement et sur `obj_18`, ouvert : **elle se prouve sur un objet neuf, pas sur eux**. Coût : dix minutes par objet. Si elle tient, la chaîne marche sur tout appareil qui a une trentaine de lampes près de la caméra.
+2. **Ensuite, apprendre les autres lampes**, pour les appareils qui n'en ont pas. C'est l'entraînement ci-dessous.
+
+**Ce que notre simulateur n'a jamais montré, ou presque.** Relu dans `labo/sim2/usine.py` (`dispositif`, `prise_de_vue`, `cameras`) et mesuré sur quatre objets de l'autre appareil :
+
+| | Ce que les réseaux ont vu | L'autre appareil | À tirer au hasard |
 |---|---|---|---|
-| Lampes | toujours fixées à la caméra, à 60° au plus de son axe, 85° pour une scène sur cinq | fixes autour de l'objet, réparties de 24° à 155° de la caméra, la moitié derrière l'objet (MARTINE : 45° au plus) | la moitié des scènes avec des lampes fixes dans la pièce, de 8 à 140, jusqu'à 170° de l'axe |
-| Format | flottant, jamais saturé | JPEG 8 bits, 0,04 % de blancs coupés | 16 bits, 8 bits, JPEG de qualité 60 à 98, courbe de contraste mal inversée, blancs coupés sur 0 à 5 % des pixels |
-| Exposition | la même pour toutes les scènes, à 40 % près | réglée par lampe | un facteur de 0,2 à 5 par scène, que la chaîne doit retrouver seule |
-| Maillage | bruit de 0,01 à 0,08 mm | reconstruit, facettes de 0,6 à 0,9 mm | facettes de 0,05 à 2 mm, lissage, trous et bosses de 0 à 1 mm |
-| Finesse | 0,14 à 0,6 mm par pixel | 0,10 à 0,19 mm : la même | 0,08 à 1,5 mm, pour E223 |
-| Matières | tissus plats | peluche, fourrure, feutre, mousse, sans un reflet | poils et fibres rendus comme des fibres, pas comme un relief |
+| Lampes | fixées à la caméra (15 % de scènes à lampes fixes dans l'ancien simulateur de t13), à 60° au plus de son axe, 85° pour une scène sur cinq | fixes autour de l'objet, de 24° à 155° de la caméra | la moitié des scènes avec des lampes fixes dans la pièce, de 8 à 140, jusqu'à 170° de l'axe |
+| Matières à fibres | tissus plats, au plus un duvet peint dans le relief (`reliefs.py`) | peluche, fourrure, feutre | des poils et des fibres rendus comme des fibres, éclairés par derrière |
+| Maillage | bruit de 0,01 à 0,08 mm | reconstruit, facettes de 0,6 à 0,9 mm, normales fausses de 6 à 9° | facettes de 0,05 à 2 mm, lissage, trous et bosses de 0 à 1 mm |
+| Exposition | la même pour toutes les scènes, à 40 % près | réglée par lampe | un facteur de 0,2 à 5 par scène |
+| Format | flottant, jamais saturé | JPEG 8 bits, 0,04 % de blancs coupés | 16 bits, 8 bits, JPEG de qualité 60 à 98, courbe de contraste mal inversée, blancs coupés |
+| Finesse | 0,14 à 0,6 mm par pixel | 0,10 à 0,19 mm : la même | 0,08 à 1,5 mm |
 
 **L'entraînement proposé.**
 
-1. **Loi `v8`, « appareils »** : la loi v6 (sans chaussures) avec le tableau ci-dessus, et **chaque scène photographiée par deux appareils tirés au hasard**. La même surface, les mêmes matières, deux prises de vue.
-2. **Un réseau physique neuf (D1), deux graines**, départ de t13 et non de M1 : c'est celui qui tient le mieux ailleurs. À la perte par couples s'ajoute un **accord entre les deux appareils** : un même couple de points doit recevoir la même cote, au même zéro.
-3. **Les têtes DINOv3 : apprendre leur zéro, pas seulement leur ordre.** Reprendre la recette de P9 avec (a) les mêmes deux appareils pour les photos simulées, JPEG compris, (b) un quart de vraies photos d'OpenIllumination, des objets d'une seule matière montés côte à côte, jamais les cinq gardés, (c) une perte qui punit une cote mal centrée : à cote 0, une fois sur deux « même matière », mesuré appareil par appareil.
-4. **Un zéro mesuré sur place**, sans vérité : une ou deux mires de matière connue par appareil, ou des objets d'une matière. La règle essayée le 31 décembre a échoué (E224), mais sa courbe montre que l'information y est.
-5. **Des tailles en millimètres** pour les pièces et la trame, au lieu de cellules : c'est l'étape 4, qui remonte ici pour sa part « réseaux ».
+1. **Loi `v8`, « appareils »** : la loi v6 (sans chaussures) avec le tableau ci-dessus, et **chaque scène photographiée par deux appareils tirés au hasard**.
+2. **Un réseau physique neuf (D1), deux graines.** À la perte par couples s'ajoute un accord entre les deux appareils, **pondéré par ce que chacun a vu** : si un seul montre le reflet, l'autre n'a pas à être d'accord.
+3. **Les têtes DINOv3 : corriger d'abord leur zéro par une constante.** Il est faux de -2 des deux côtés, donc une constante suffit peut-être. L'apprendre avec la tête ne vient qu'après, avec le risque qu'il se décale encore ailleurs.
+4. **De vraies photos de matières à fibres sous des lampes tout autour.** OpenIllumination en a, moins les cinq objets gardés. C'est la seule façon sûre de montrer une vraie fourrure éclairée par derrière.
 
 | Étape | Calcul mesuré sur une L40S | On continue si |
 |---|---|---|
-| Écrire la loi v8, puis 200 scènes doublées, planches regardées en grand | une demi-journée d'écriture, 10 minutes de carte | t13, M1 et N115 y perdent autant que sur la vraie photo : c'est la porte de réalisme. Sinon, il manque encore un défaut au simulateur |
+| Règle des lampes proches, sur des objets neufs d'un autre appareil | 10 minutes par objet | elle fait mieux que t13 et que la chaîne figée. Sinon, revenir au diagnostic |
+| Loi v8, 200 scènes doublées, planches regardées en grand | plusieurs jours d'écriture pour les fibres (supposition), 10 minutes de carte | **porte de réalisme : M1 et N115 y perdent autant que sur la vraie photo** (0,62 au lieu de 0,90). Nos rendus à lampes tout autour ne la passent pas encore |
 | 12 000 scènes, deux appareils chacune | 8 à 16 h, à répartir en tâches d'une heure | |
-| D1, deux graines | 90 minutes à 3 h chacune | au tiers : aire au-dessus de 0,80 sur les trois peluches de développement (0,54 à 0,84 aujourd'hui), sans perdre plus de 0,02 chez nous |
-| Têtes recentrées (P13), deux graines, 12 000 pas | 6 h chacune | au pas 4 000 : le meilleur niveau des têtes seules tombe entre -0,5 et +0,5 chez nous **et** sur OpenIllumination (-2 des deux côtés aujourd'hui) |
-| Chaîne entière sur le juge | 6 à 10 min par objet | voir le juge |
+| D1, deux graines | 90 minutes à 3 h chacune | au tiers : aire au-dessus de 0,80 sur les scènes v8 de contrôle à lampes lointaines, sans perdre plus de 0,02 sur nos objets. Les trois peluches restent un garde-fou, pas un point d'arrêt |
+| Chaîne entière sur le juge | 6 à 10 minutes par objet | voir le juge |
 
-En tout, 2 à 4 jours de L40S. C'est le premier calcul à lancer, avant toute réparation de la radio ou du sac.
+En tout, 2 à 4 jours de L40S après l'écriture. C'est le premier calcul long à lancer, avant toute réparation de la radio ou du sac.
 
 **Le juge, à construire et à prouver avant l'entraînement.** Nos objets sont usés, et une note moyenne sur nos dix-neuf objets n'a pas vu venir l'échec. Un premier plan du juge a été attaqué par un agent neuf, et sa plus grosse faille était réelle : des appareils simulés, avec les défauts mêmes que l'entraînement enseigne, ne mesurent que « tenir dans notre simulateur ». Voici le plan corrigé.
 
