@@ -5493,6 +5493,15 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 
 - **Quoi** : `labo/sim2/appareils.py`, `labo.sim2.produire --appareils 2`. Chaque lecture simulée est refaite sous un second appareil tiré au hasard : lampes fixes sur une sphère, en arcs, à plusieurs mètres, très peu nombreuses, ou liées à la caméra jusqu'à 150 degrés. Exposition, photos 8 bits, finesse, maillage reconstruit à facettes penchées de 2 à 9 degrés. Objet, matières et poses ne changent pas.
 - Les deux lectures portent le même numéro de scène : la perte par couples compare donc les cellules des deux appareils, avec la vérité. Aucune perte d'accord de plus : elle récompenserait « je ne sais pas ».
+- **Un défaut trouvé en regardant la première planche, 2026-12-31 à 16:58 UTC** : la vérité se lisait sur le maillage donné, abîmé. Une doublure y traversait l'empeigne et posait des taches fausses. Elle vient maintenant du maillage exact. Les sept scènes d'essai sont jetées.
+- **Témoins sur soixante scènes neuves de la loi v4** (graines 90000 à 90059, deux poses, `labo.controle_appareils`), 17:06 UTC. Aire entre couples de cellules, cotes moyennes, part du mauvais côté de zéro. M1 ne lit déjà que les lampes à moins de 60 degrés de la caméra, ou les dix plus proches :
+
+  | | chaussures, premier appareil | chaussures, second | autres, premier | autres, second |
+  |---|---|---|---|---|
+  | M1 | 0,921 (+2,2, -2,1), 17 % | **0,872** (+1,8, -1,4), 22 % | 0,910 | 0,863 |
+  | P9 seule | 0,947 (+2,0, -2,6), 12 % | 0,936 (+2,0, -2,1), 14 % | 0,893 | 0,871 |
+
+  Même avec la règle d'angle, un réseau physique perd 0,05 d'aire sous le second appareil, une tête DINOv3 0,01. Les arcs et les appareils à moins de douze lampes sont les pires (0,81).
 
 ### E232. D1 : un réseau qui lit un ensemble de lampes, avec DINOv3 dedans
 
@@ -5514,6 +5523,8 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 - **Idée, venue de deux agents neufs séparément** : avant de juger un objet, simuler le même objet, sur son maillage, avec ses caméras et ses lampes, habillé de matières connues. Les avis lus sur ce double disent où est leur zéro ici, sous cet appareil. Une régression à deux nombres par avis, retenue vers les poids habituels, corrige alors la vraie lecture.
 - **Ce qui peut la réfuter** : nos rendus à lampes tout autour ne reproduisent qu'une petite partie de l'échec (E225). Si le double réussit là où la photo échoue, il ne corrigera rien.
 - **Porte, écrite le 2026-12-31 à 16:34 UTC** : sur le hérisson et `obj_18`, sous toutes leurs lampes, le décalage lu sur le double doit être à 0,5 près celui mesuré sur la photo, pour les têtes et pour M1. Sinon, abandon sans carte.
+- **Abandonnée le 2026-12-31 à 17:10 UTC, sans rendre un seul double.** Sur nos scènes simulées, le zéro de P9 est à sa place sous les deux appareils : +2,0 dans une matière, -2,6 et -2,1 entre deux (E231). Sur les vraies photos il est décalé d'environ +2 (E225). Un double simulé dirait donc à la tête que tout va bien, et ne corrigerait rien. La porte (0,5 près) ne peut pas être passée.
+- **Ce que cela apprend** : le décalage ne vient pas des lampes ni du maillage, mais de l'écart entre le simulé et le réel. Deux matières voisines d'un vrai objet se ressemblent plus que deux matières de nos scènes. Un zéro appris sur nos scènes sera donc trop haut sur de vraies photos, quel que soit le réseau. D1 aura le même défaut s'il croit P9 sur parole : à vérifier dès sa première lecture.
 
 ## Pièges relevés
 

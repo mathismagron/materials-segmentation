@@ -49,10 +49,18 @@ def principal(a):
     scenes = sorted({f.stem.split("_")[0] for f in fichiers})[: a.n]
     fichiers = [f for f in fichiers if f.stem.split("_")[0] in scenes]
     R = {}
-    for p in a.poids:
-        res = depuis(p, dev).eval()
+    for p in [*a.poids, *(["avis"] if a.avis else [])]:
+        res = depuis(p, dev).eval() if p != "avis" else None
         L = []
         for f in fichiers:
+            if res is None:  # la description d'une tête, seule
+                d = lire_lecture(f)
+                with np.load(a.avis / f"{f.stem}.npz") as t:
+                    z, biais = torch.from_numpy(t["tete"].astype(np.float32)).to(dev), float(t["biais"])
+                v = juger(z, biais, d["e"].to(dev).long(), torch.Generator(dev).manual_seed(0))
+                if v:
+                    L.append(v | {"cas": f.stem, "second": int(f.stem.split("_")[1]) >= 100, "chaussure": str(d.get("famille", "")).startswith("chaussure"), "appareil": d.get("appareil", "")})
+                continue
             lit = a.faces if res.config.get("face") else None
             d = yeux.charger([f], lit)[0] if lit else lire_lecture(f)
             c = cadres_de([d], dev, 20)
@@ -81,7 +89,8 @@ def principal(a):
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("lot", type=Path)
-    p.add_argument("--poids", nargs="+", required=True)
+    p.add_argument("--poids", nargs="*", default=[])
+    p.add_argument("--avis", type=Path, help="juge aussi ces avis visuels seuls")
     p.add_argument("--faces", type=Path)
     p.add_argument("--n", type=int, default=60)
     p.add_argument("--essais", type=int, default=2)
