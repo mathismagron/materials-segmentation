@@ -580,8 +580,18 @@ def lampes_libres(positions, n):
     return [permises[i] for i in lire_lampes(str(n), positions[permises])]
 
 
-def libre(objet, maillage=None, lampes=30, mu=0.0, q=None, marge=24, sortie=None):
+def lampes_proches(positions, C, n):
+    """Les `n` lampes les plus proches de la caméra en direction, vues de l'objet, sans la lampe 0. C'est ainsi que nos réseaux ont appris (E225)."""
+    m = lampes_monde(positions)
+    a = m @ C / np.linalg.norm(m, axis=1) / np.linalg.norm(C)
+    a[0] = -np.inf
+    return sorted(np.argsort(-a)[:n].tolist())
+
+
+def libre(objet, maillage=None, lampes=30, mu=0.0, q=None, marge=24, sortie=None, proches=False):
     """Écrit `openillum_libre/<objet>/`, au format libre lu par `charger_scene("openillum_libre", objet, "d8")`.
+
+    `proches` : chaque vue prend ses propres lampes, les plus proches de la caméra, au lieu des mêmes tout autour de l'objet. Celles qui manquent sont téléchargées.
 
     `lampes` choisies par `lampes_libres`, toutes les vues. `q` : réduction, par défaut la plus petite qui met le grand côté de l'objet sous 1 200 pixels.
     Le format libre n'a que des lampes isotropes de même intensité : les gains mesurés sont divisés dans les images, et avec `mu` > 0 la chute autour
@@ -591,14 +601,17 @@ def libre(objet, maillage=None, lampes=30, mu=0.0, q=None, marge=24, sortie=None
     positions = np.load(d.parent / "light_pos.npy")
     cams = cameras(d)
     vues = [v for v in VUES if v in cams and (d / v).is_dir()]
-    choix = lampes_libres(positions, lampes)
+    choix = {v: lampes_proches(positions, cams[v][2], lampes) for v in vues} if proches else dict.fromkeys(vues, lampes_libres(positions, lampes))
+    for v in vues if proches else ():
+        for j in choix[v]:
+            _prendre(f"{BASE}OLAT/{objet}/Lights/{j:03d}/raw_undistorted/{v}.jpg", d / v / f"{j:03d}.jpg")
     masques = {v: lire_masque(d, v) for v in vues}
     cote = max(max(np.ptp(np.nonzero(m)[0]), np.ptp(np.nonzero(m)[1])) + 1 for m in masques.values())
     q = q or int(np.ceil(cote / 1200))
     (sortie / "masques").mkdir(parents=True, exist_ok=True)
     (sortie / "images").mkdir(exist_ok=True)
     shutil.copyfile(maillage, sortie / "maillage.ply")
-    monde, poses = lampes_monde(positions)[choix], []
+    tous, poses = lampes_monde(positions), []
     centre = centre_objet(cams, masques)[0] if mu else None
     for v in vues:
         K, R, C = cams[v]
@@ -607,15 +620,17 @@ def libre(objet, maillage=None, lampes=30, mu=0.0, q=None, marge=24, sortie=None
         k = reduire_K(K, x0, y0, q)
         m = reduire(masques[v][y0:y1, x0:x1].astype(np.float32), q) > 0.5
         Image.fromarray(m.astype(np.uint8) * 255).save(sortie / "masques" / f"{v}.png")
-        pile = lire_vue(d, v, choix, boite, q)
+        monde, pile = tous[choix[v]], lire_vue(d, v, choix[v], boite, q)
         if mu:
             pile /= chute_des_lampes(sortie / "maillage.ply", k, R, C, m, monde, centre, mu)[..., None]
-        noms = [f"images/{v}_{j:03d}.exr" for j in choix]
+        noms = [f"images/{v}_{j:03d}.exr" for j in choix[v]]
         with ThreadPoolExecutor(4) as ex:
             list(ex.map(lambda t: _exr(sortie / t[0], t[1]), zip(noms, pile)))
         poses.append({"nom": v, "K": k.tolist(), "R": R.tolist(), "C": C.tolist(), "images": noms, "masque": f"masques/{v}.png", "lumieres": monde.tolist()})
         print(objet, v, m.shape, flush=True)
-    gains = np.load(d.parent / "gains.npy")[choix] if (d.parent / "gains.npy").exists() else np.ones(len(choix))
+    gains = np.load(d.parent / "gains.npy") if (d.parent / "gains.npy").exists() else np.ones(len(positions))
+    # Une seule liste de gains par objet : avec des lampes propres à chaque vue, la médiane. Elle ne sert qu'à reconnaître un pixel saturé
+    gains, choix = (np.full(lampes, np.median(gains)), list(range(lampes))) if proches else (gains[choix[vues[0]]], choix[vues[0]])
     contenu = {"maillage": "maillage.ply", "gamma": 1.0, "distance_reference": MM, "poses": poses,
                "source": "OpenIllumination, CC BY 4.0, https://huggingface.co/datasets/OpenIllumination/OpenIllumination",
                "lampes": choix, "reduction": q, "gains": gains.tolist(), "mu_corrige": mu}  # gains et mu : déjà retirés des images, donnés pour mémoire
@@ -759,6 +774,8 @@ def principal(argv=None):
     c.add_argument("--lampes", type=int, default=30)
     c.add_argument("--mu", type=float, default=0.0)
     c.add_argument("--reduction", type=int)
+    c.add_argument("--proches", action="store_true", help="les lampes les plus proches de la caméra, vue par vue (E225)")
+    c.add_argument("--sortie", type=Path, help="dossier où ranger les objets, au lieu de `openillum_libre`")
     c = s.add_parser("controler_libre")
     c.add_argument("objet")
     c.add_argument("--jeu", default="openillum_libre")
@@ -777,7 +794,7 @@ def principal(argv=None):
         calibrer_gains(a.objet)
     elif a.commande == "libre":
         for objet in a.objets:
-            print(libre(objet, lampes=a.lampes, mu=a.mu, q=a.reduction), flush=True)
+            print(libre(objet, lampes=a.lampes, mu=a.mu, q=a.reduction, sortie=a.sortie and a.sortie / objet, proches=a.proches), flush=True)
     elif a.commande == "controler_libre":
         print(json.dumps(controler_libre(a.jeu, a.objet, a.tier, a.vues, variantes=a.variantes), ensure_ascii=False))
     elif a.commande == "rnbneus2":

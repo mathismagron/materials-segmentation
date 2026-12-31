@@ -200,5 +200,22 @@ def test_libre(tmp_path, monkeypatch):
     assert abs(r["echelle_mediane"] - 1) < 0.02
 
 
+def test_libre_lampes_proches(tmp_path, monkeypatch):
+    """Chaque vue garde ses propres lampes, les plus proches de sa caméra, et les images suivent."""
+    import trimesh
+
+    monkeypatch.setenv("MATERIALS_SEG_DATA", str(tmp_path))
+    d = _objet(tmp_path, monkeypatch)
+    trimesh.creation.icosphere(subdivisions=3, radius=RAYON).export(tmp_path / "m.ply")
+    contenu = json.loads((O.libre("boule", tmp_path / "m.ply", lampes=8, q=2, proches=True) / "objet.json").read_text())
+    monde = O.lampes_monde(_lampes())
+    for p in contenu["poses"]:
+        cote = monde @ np.array(p["C"])
+        gardees = [int(x[-7:-4]) for x in p["images"]]
+        assert 0 not in gardees and np.allclose(p["lumieres"], monde[gardees])
+        assert cote[gardees].min() >= np.delete(cote, [0, *gardees]).max()
+    assert len(contenu["gains"]) == len(contenu["lampes"]) == 8 and d.exists()
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-q"])
