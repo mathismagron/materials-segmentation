@@ -303,7 +303,7 @@ class Avance:
         ici = torch.cuda.current_stream()
         ici.wait_stream(self.file)
         for c in cadres:  # leur mémoire ne resservira à la préparation qu'une fois lue ici
-            for x in (c.r.x, c.r.relief, c.r.masque, c.r.masque_px, c.geo, c.e, c.p, c.plus, c.face):
+            for x in (c.r.x, c.r.relief, c.r.masque, c.r.masque_px, c.geo, c.e, c.p, c.plus, c.face, c.jet):
                 if x is not None:
                     x.record_stream(ici)
         return cadres, *reste

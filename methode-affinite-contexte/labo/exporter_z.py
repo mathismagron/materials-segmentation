@@ -28,6 +28,7 @@ if __name__ == "__main__":
     p.add_argument("--poids", required=True)
     p.add_argument("--essais", type=int, default=6)
     p.add_argument("--sauf", default="straw_hat")
+    p.add_argument("--faces", type=Path, help="avis visuels que lit ce réseau (`labo.yeux`)")
     a = p.parse_args()
     a.sortie.mkdir(parents=True, exist_ok=True)
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -35,7 +36,12 @@ if __name__ == "__main__":
     for f in sorted(a.rasters.glob("*__0.pt")):
         if f.stem.startswith(a.sauf) or (a.sortie / f"{f.stem}.npz").exists():
             continue
-        d = torch.load(f, weights_only=False)
+        if a.faces:
+            from labo import yeux
+
+            d = yeux.charger([f], a.faces)[0]
+        else:
+            d = torch.load(f, weights_only=False)
         d["e"] = torch.full((len(d["P"]),), -1)
         cs = cadres_de([d], dev)
         if not getattr(reseau, "plus", None):

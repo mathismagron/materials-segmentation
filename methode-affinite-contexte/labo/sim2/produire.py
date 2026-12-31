@@ -37,6 +37,7 @@ def _ouvrier(entree, sortie, racine, part_tour=0.0, loi="v1"):
     import traceback
 
     torch.set_num_threads(1)
+    from labo.sim2.texverse import INTERDIT
     from labo.sim2.usine import Ressources, fabriquer
 
     res = {}
@@ -46,7 +47,9 @@ def _ouvrier(entree, sortie, racine, part_tour=0.0, loi="v1"):
         c = n >= 90000
         try:
             res[c] = res.get(c) or Ressources(racine, controle=c)
-            sortie.put((n, *fabriquer(n, res[c], famille, jumeau, fait_le_tour(n, part_tour), loi), time.time() - t))
+            desc, geo = fabriquer(n, res[c], famille, jumeau, fait_le_tour(n, part_tour), loi)
+            assert not INTERDIT.search(f"{desc['source']} {desc['licence']}"), "modèle interdit"  # la marque de `sneakers`, passée deux fois entre les filtres (VULCAN.md)
+            sortie.put((n, desc, geo, time.time() - t))
         except Exception:
             sortie.put((n, None, traceback.format_exc()[-700:], time.time() - t))
 
