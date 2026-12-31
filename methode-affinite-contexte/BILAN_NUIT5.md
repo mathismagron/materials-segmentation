@@ -101,11 +101,11 @@ L'écart avec la chaîne d'avant-hier valait +0,022 sur nos objets de développe
 
 | Ce qui change | Effet |
 |---|---|
-| **les lampes** : les trente plus proches de la caméra (49° au plus), au lieu de trente tout autour | **`obj_18` de -0,01 à 0,95, hérisson de 0,02 à 0,97**, mais champignon de 0,92 à 0,65@@PELUCHES@@ |
-| photos JPEG 8 bits, sur nos scènes | rien |
-| les cinq mesures que M1 et N115 lisent en plus de t13 | rien |
+| **les lampes** : les trente plus proches de la caméra (49° au plus), au lieu de trente tout autour | **`obj_18` de -0,01 à 0,95, hérisson de 0,02 à 0,97**, mais champignon de 0,92 à 0,65. Baleine pas relue |
+| photos JPEG 8 bits, sur une de nos scènes | rien |
+| les cinq mesures que M1 et N115 lisent en plus de t13, sur `obj_18` | rien |
 | lampes tout autour, sur trois de nos scènes de synthèse | le tambour s'effondre (0,94 à 0,33), le sac et la lanterne ne bougent pas |
-@@MAILLAGE@@
+| un maillage reconstruit | pas mesuré : ma première imitation était fausse, la seconde n'a pas eu le temps de tourner |
 | finesse et blancs coupés | les mêmes que chez nous, mesurés sur quatre objets |
 
 **Ce qui se passe.** Dans MARTINE, aucune lampe n'est à plus de 45° de la caméra. Sur l'autre appareil, la moitié sont derrière l'objet. Nos réseaux n'ont presque jamais vu cela. Ils prennent alors une même peluche, éclairée par derrière ici et de face là, pour deux matières, et ne corrigent plus les têtes.

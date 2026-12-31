@@ -5609,9 +5609,12 @@ Machine créée le 2026-12-27 à 18:46 UTC après 5 h 40 d'attente, supprimée l
 
 Écrites le 2026-12-31, à la fin de la cinquième phase. Elles passent avant celles du 2026-12-28, gardées dessous. Détail, durées et points d'arrêt dans `VULCAN.md`.
 
-- [ ] 1. **Une vraie chaussure jamais vue, annotée**, et deux ou trois objets à plusieurs plastiques. Aucun juge réel et neuf n'existe plus.
-- [ ] 2. **Comprendre l'échec sur un autre dispositif** (`obj_18`, E192), une partie à la fois, sur les objets d'OpenIllumination de développement seulement.
-- [ ] 3. **Rendre la chaîne indifférente à la finesse des photos** (E223), puis `sneakers` en d2. Les réseaux et les pièces cassent, pas les têtes.
+- [ ] 1. **Tenir sur un autre appareil, d'autres lampes et une autre finesse.** Première priorité depuis le 31 décembre. D'abord lampes proches et têtes recentrées, ensemble, sans rien apprendre (E225). Puis un entraînement à appareils variés, étape 0 de `VULCAN.md`. Suite confiée à la branche `exp/E230-autres-appareils`, passation dans `RELAIS.md`.
+- [ ] 2. **Le juge qui va avec** : de vraies photos d'un autre appareil, d'objets à plusieurs matières, en lots scellés. La chaîne figée doit y échouer et t13 y faire mieux, sinon il ne vaut rien.
+- [ ] 3. **Une vraie chaussure jamais vue, annotée**, et deux ou trois objets à plusieurs plastiques. Aucun juge réel et neuf n'existe plus.
+- [x] Comprendre l'échec sur un autre dispositif : lampes et zéro des têtes (E225). Restent la baleine, un second tirage de lampes tout autour et le maillage reconstruit.
+- [x] `sneakers` en d2 : 0,779 contre 0,778 (E223). La finesse ne coûte rien, elle n'apporte rien à cellules de même taille.
+- [ ] Refaire ou retirer le veto des métaux (E201), qui coupe l'émail de la lanterne sur une relecture (E226).
 - [ ] 4. **De vraies photos d'une même matière** sous d'autres plis, d'autres faces et d'autres finitions. Les matières coupées sont une bonne part des avis faux, et les scènes simulées n'y changent rien (E155, E190, E211).
 - [ ] 5. **Une tête qui rend aussi sa sûreté**, apprise en entier avec des façades planes sans reflet (E216 à E219).
 - [ ] 6. **Mesurer ce que la tête fait d'un lot avant de l'apprendre.** Un lot résolu à plus de 0,90 n'apprend rien (E202, E209, E216).
