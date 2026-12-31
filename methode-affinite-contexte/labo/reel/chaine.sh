@@ -30,7 +30,7 @@ if [ "${ENVERS:-1}" = 1 ]; then  # un scan sans intérieur montre le dos de ses 
   mkdir -p $T/envers $T/refs
   etape envers "$T/envers/${o}_*__0.npy" $V $P -W ignore -m labo.envers mesurer $T/brut $T/envers --objets $o --fils 1
   etape nettoyer "$T/refs/${o}_*__0.pt" $V $P -W ignore -m labo.envers nettoyer $T/brut $T/envers $T/refs --objets $o --fils 1
-else ln -sfn $T/brut $T/refs; fi
+else [ -L $T/refs ] || rm -rf $T/refs; ln -sfn $T/brut $T/refs; fi  # un dossier laissé par un essai d'avant recevrait le lien au lieu d'être remplacé
 mkdir -p $S/e102/refs; for f in $T/refs/${o}_*__0.pt; do ln -sfn "$(realpath $f)" $S/e102/refs/$(basename $f); done  # le découpage et les bords cherchent les mesures là
 # 2. Ce qu'en disent les têtes et les réseaux
 [[ " $LUES" != *:miroir/* ]] || etape photosM "$T/photosM/${o}_*__0.npz" $V $P -m labo.lampes reel $T/brut $T/photosM --miroir --lot "$l"
