@@ -102,7 +102,7 @@ def decrire(a):
                 cel = np.flatnonzero(d["masque"].numpy().ravel() > 0)
                 if fine:
                     r, mm = (relief_plein(d), pas_mm(d["P"].float().numpy(), cel, (h, w, d["q"])) / d["q"]) if tete.relief else (None, 0.0)
-                    v = lire_cellules(modele, tete, vues, base, mp, (h, w, d["q"]), cel, "768-1280", a.dev, a.decalages, relief=r, mm=mm)
+                    v = lire_cellules(modele, tete, vues, base, mp, (h, w, d["q"]), cel, a.cote_fine, a.dev, a.decalages, relief=r, mm=mm)
                 else:
                     v = lire_vue(modele, vues, mp, (h, w, d["q"]), cel, a.cote, lambda c: lire_tete(tete, c, base.to(a.dev)), a.dev, decalages=a.decalages, paquet=0 if tete.contexte else a.paquet)
                 sortie.submit(ecrire, n, v.half().cpu().numpy())
@@ -119,6 +119,7 @@ if __name__ == "__main__":
     d.add_argument("--tete", type=Path, required=True)
     d.add_argument("--images", type=int, default=4, help="la base et les premières lampes, déjà éloignées les unes des autres")
     d.add_argument("--cote", type=int, default=896)
+    d.add_argument("--cote_fine", default="768-1280", help="taille de lecture d'une tête fine. `labo.tete_fine decrire` lit les vraies photos en 1024-1536")
     d.add_argument("--decalages", type=int, default=2)
     d.add_argument("--paquet", type=int, default=16_000, help="cellules lues à la fois : la mémoire de carte, pas le résultat")
     d.add_argument("--fils", type=int, default=8)

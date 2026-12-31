@@ -526,8 +526,9 @@ def descripteurs(lot, gris=None, bloc=40_000, garder=None):
     allure = (torch.log((y_tot / nl_tot.clamp_min(1e-4)).clamp_min(1e-4)) - moy[:, None]).clamp(-3, 5) * (t_tot > 0.05)
     profil_tot = profil(s_tot, t_tot)
 
-    direct = eclairement(pc, lot.Lp[0], lot.La[0], lot.mu, lot.I0)[1].mean(1)
-    cavite = torch.stack([ferme, torch.log1p(20 * math.pi * luminance(retour[:, 0].mean(1)) / direct)], 1)
+    ici = lot.gardees[0] if getattr(lot, "gardees", None) is not None else slice(None)  # lampes écartées par `labo.jetons.proches`
+    direct = eclairement(pc, lot.Lp[0], lot.La[0], lot.mu, lot.I0)[1][:, ici].mean(1)
+    cavite = torch.stack([ferme, torch.log1p(20 * math.pi * luminance(retour[:, 0, ici].mean(1)) / direct)], 1)
     fins = lot.P.new_zeros(n_c, 2 * n_b)  # remplis par `centrer`
     log_rgb = torch.log(rgb_c.clamp_min(1e-4))
     force = luminance(ex_tot[:, :3])

@@ -120,3 +120,58 @@ def test_rearmer():
         assert rearmer(desc, n)["led_pos"] == d["led_pos"]
     assert np.concatenate(loin).max() > 120
     assert desc["I0"] == [1.0] * 30
+
+
+def test_coller_deux_vrais_objets():
+    from labo.multi import Cadre
+    from labo.reels_lampes import coller
+
+    H = 40
+    torch.manual_seed(0)
+
+    def cadre(v):
+        m = torch.ones(H, H)
+        return Cadre(Rasters(torch.randn(N_ENTREE, H, H) + v, torch.full((6, 2 * H, 2 * H), v), m, torch.ones(2 * H, 2 * H), 2), torch.full((7, H, H), v), torch.zeros(H, H, dtype=torch.long), None,
+                     torch.full((44, H, H), v), torch.full((35, H, H), v), torch.full((C * K, H, H), int(v), dtype=torch.int8))
+
+    g = torch.Generator().manual_seed(1)
+    c = next(x for s in range(20) if (x := coller(cadre(1.0), cadre(2.0), random.Random(s), g)) is not None)
+    ou = c.e == 1
+    assert 300 <= int(ou.sum()) <= H * H - 300
+    for x in (c.geo[0], c.plus[0], c.face[0], c.jet[0].float()):
+        assert torch.equal(x, torch.where(ou, 2.0, 1.0))
+    assert torch.equal(c.r.relief[0], torch.where(ou.repeat_interleave(2, 0).repeat_interleave(2, 1), 2.0, 1.0))
+
+
+def test_objets_fermes_refuses():
+    import pytest
+
+    from labo.montages_reels import permis
+
+    for o in ("obj_06_chicken", "obj_20_greenhead", "obj_08_sculpture2"):
+        with pytest.raises(ValueError):
+            permis([o])
+
+
+def test_bloc_entier_et_controle_sans_soi_meme():
+    from labo.controle_appareils import juger
+
+    for f in (2, 3, 5, 7):  # toutes les cellules du bloc servent, ou autant que de jetons
+        t = torch.zeros(C * K, f, f, dtype=torch.int8)
+        b = t.view(C, K, f, f)
+        b[-1], b[0] = 1, torch.arange(f * f).view(f, f)
+        assert len(reduire_jetons(t, f, 1, 1).view(C, K)[0].unique()) == min(K, f * f)
+    e = torch.arange(200) % 2
+    assert juger(torch.zeros(200, 4), 1.0, e, torch.Generator().manual_seed(0))["aire"] == 0.5
+
+
+def test_cavite_sans_les_lampes_ecartees():
+    from dataclasses import replace as rep
+
+    from affinite_contexte.descripteurs import descripteurs
+
+    lot = un_lot()
+    p = proches(lot, 40, 6)
+    double = rep(lot, Y=torch.where(p.gardees[0][None, :, None], lot.Y, 3 * lot.Y), Ya=torch.where(p.gardees[1:][None, :, :, None], lot.Ya, 3 * lot.Ya))
+    a, b = (descripteurs(proches(x, 40, 6))[0] for x in (lot, double))
+    assert torch.allclose(a, b, atol=1e-5) and a.shape[1] == N_CANAUX

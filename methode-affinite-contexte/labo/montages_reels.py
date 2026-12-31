@@ -45,14 +45,12 @@ OBJETS = {
     "obj_01_egg": Objet("openillum", "cordelette", "oeuf enroulé d'une même cordelette teinte. Les bandes blanches à fil brillant sont retirées par leur couleur", sauf=(-0.36, 0.2)),
     "obj_02_sculpture": Objet("openillum", "resine bronze", "statuette moulée, une seule patine sombre"),
     "obj_03_pumpkin": Objet("openillum", "citrouille peinte", "courge moulée et peinte. La queue grise est retirée", sature=0.3, tige=(15, 90, 20)),
-    "obj_06_chicken": Objet("openillum", "plastique moule", "figurine en plastique, jaune et orange. Les yeux, blancs et noirs, sont retirés par leur couleur", sature=0.45, clair=0.3),
     "obj_07_pumpkin2": Objet("openillum", "feuilles tressees", "feuilles sèches tressées et enroulées. La queue en bois est retirée", tige=(20, 100, 20)),
     "obj_09_ball": Objet("openillum", "jute", "pelote de corde de jute"),
     "obj_10_pumpkin3": Objet("openillum", "toile", "courge cousue dans une toile à rayures tissées. La queue sombre est retirée", clair=0.35, tige=(15, 90, 25)),
     "obj_14_basketball": Objet("openillum", "caoutchouc", "ballon en caoutchouc grainé. Les joints et les marques noirs sont retirés", sature=0.5, clair=0.4),
     "obj_15_pumpkin4": Objet("openillum", "resine mate", "trois courges moulées et peintes en trois couleurs mates : même matière, autre couleur. La queue est retirée", clair=0.2, tige=(55, 120, 22)),
     "obj_19_cylinder": Objet("openillum", "papier", "cylindre couvert d'un papier vert uni. La tranche blanche est retirée par sa couleur", sature=0.3),
-    "obj_20_greenhead": Objet("openillum", "tete peinte", "tête peinte en vert mat, points de repère dessinés dessus"),
     "vase": Objet("martine", "terre cuite", "coupe en terre cuite nue"),
     "candle": Objet("martine", "cire", "bougie. La mèche, sombre, est retirée", clair=0.4),
     "pillow": Objet("martine", "tissu imprime", "coussin d'un seul tissu à motif imprimé"),
@@ -67,7 +65,7 @@ METAUX = {"acier", "inox"}  # la couleur du reflet fait partie de la matière : 
 
 # Vus sur les photos ou les vignettes publiques, et laissés de côté
 ECARTES = {
-    "obj_08_sculpture2": "nain verni de plusieurs matières ou finitions", "obj_11_pine": "gland : coque lisse et cupule bronzée, une ou deux matières",
+    "obj_11_pine": "gland : coque lisse et cupule bronzée, une ou deux matières",
     "obj_12_pine2": "pomme de pin : 2 à 10 niveaux sur 255, surtout du bruit et des creux noirs", "obj_17_pumpkin5": "émail moucheté et filets blancs, matière des filets inconnue",
     "rock": "objet de test déjà annoté", "lego": "objet de test déjà annoté, et briques transparentes", "glass": "transparent", "jam_pot": "transparent", "paw_pad": "translucide",
     "hammer_head": "bronze couvert de plaques de corrosion", "can": "fer nu, couvercle verni, reste de colle", "coin": "autre focale, échelle approchée", "knife": "trois matières",
@@ -75,7 +73,8 @@ ECARTES = {
     "spine": "impression 3D voisine de warrior_head, pièces minces",
 }
 # Futurs juges, preuves et objets annotés : jamais téléchargés, jamais ouverts
-INTERDITS = {"straw_hat", "obj_16_friends_cup", "obj_18_fabric_hat", "moka_pot", "sneakers", "plate", "minotaur", "buddha", "Shoe", "Moulage", "obj_13_mushroom", "obj_05_hedgehog", "obj_04_dolphin"}
+INTERDITS = {"straw_hat", "obj_16_friends_cup", "obj_18_fabric_hat", "moka_pot", "sneakers", "plate", "minotaur", "buddha", "Shoe", "Moulage", "obj_13_mushroom", "obj_05_hedgehog", "obj_04_dolphin",
+             "obj_06_chicken", "obj_08_sculpture2", "obj_20_greenhead"}  # les trois derniers : fermés depuis le 2026-12-31, futures preuves
 
 # Dans une même famille, personne ne peut dire si deux objets font une ou deux matières : ils ne vont jamais dans le même montage
 FAMILLES = [

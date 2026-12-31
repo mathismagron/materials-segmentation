@@ -48,7 +48,7 @@ def test_objets_interdits_et_listes_disjointes():
 
 
 def test_paires_sures():
-    assert mr.douteux("obj_02_sculpture", "obj_06_chicken") and mr.douteux("petanque_ball", "bowl")  # deux matières voisines
+    assert mr.douteux("obj_02_sculpture", "obj_03_pumpkin") and mr.douteux("petanque_ball", "bowl")  # deux matières voisines
     assert mr.douteux("obj_10_pumpkin3", "vase")  # deux jeux : ni la même caméra ni les mêmes lampes
     assert not mr.douteux("obj_10_pumpkin3", "obj_14_basketball") and not mr.douteux("vase", "bowl")
     noms, rng = [o for o in mr.OBJETS if mr.OBJETS[o].jeu == "openillum"], np.random.default_rng(0)

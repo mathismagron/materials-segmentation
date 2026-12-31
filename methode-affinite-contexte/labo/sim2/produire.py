@@ -226,7 +226,7 @@ def principal(a):
                 continue
             t = time.time()
             for essai in range(3):  # la carte est parfois partagée : on retente, après une attente si sa mémoire est pleine
-                taches, sc2 = [], None
+                taches, sc2, desc2 = [], None, {"appareil": None, "I0": []}
                 try:
                     if a.appareils:
                         desc["jetons"] = True

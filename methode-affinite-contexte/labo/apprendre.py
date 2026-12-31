@@ -153,7 +153,8 @@ def couleur_naturelle(alea):
 class Traces:
     """Scènes tracées, lues d'avance par quelques fils. Relit le dossier de temps en temps : de nouvelles scènes arrivent pendant le calcul."""
 
-    def __init__(self, dossiers, alea, plan, max_scenes=0, avance=24, poids=None, p_liee=0.0, sans_proches=False, faces=None, graine=0):
+    def __init__(self, dossiers, alea, plan, max_scenes=0, avance=24, poids=None, p_liee=0.0, sans_proches=False, faces=None, graine=0, p_paire=0.0):
+        self.p_paire, self.a_part = p_paire, False
         self.p_liee, self.metaux, self.proches, self.compte = p_liee, {}, {}, None
         for d in dossiers if p_liee or sans_proches else ():  # `recettes.jsonl`, dans le dossier des rasters ou au-dessus : quelles étiquettes sont des métaux
             f = next(x for x in (Path(d) / "recettes.jsonl", Path(d).parent / "recettes.jsonl") if x.exists())
@@ -189,6 +190,11 @@ class Traces:
         fs = self.alea.choice(self.alea.choices(self.par_dossier, self.poids)[0] if self.poids else self.scenes)
         k = 1 if genre in ("seul", "tuiles") else min(len(fs), self.alea.randint(2, 4) if genre == "vues" else 2)
         choix = self.alea.sample(fs, k)
+        if self.p_paire and self.alea.random() < self.p_paire:  # E231 : la même pose sous les deux appareils, lue à part et comparée par la perte
+            par_pose = {f.stem.split("_")[1]: f for f in fs}
+            if poses := [p for p in par_pose if str(int(p) + 100) in par_pose]:
+                p = self.alea.choice(sorted(poses))
+                genre, choix = "appareils", [par_pose[p], par_pose[str(int(p) + 100)]]
         if self.faces:
             f = self.faces[choix[0].parent]
             return genre, choix, self.ex.submit(yeux.charger if yeux.est_yeux(f) else charger_faces, choix, f, self.alea_face.getrandbits(32))
@@ -200,6 +206,7 @@ class Traces:
             self.attente.append(self.demander())
         genre, choix, futur = self.attente.pop(0)
         ds = futur.result()
+        self.a_part = genre == "appareils"
         cs = cadres_de(ds, dev)
         cle, self.compte = (choix[0].parent, int(choix[0].stem.split("_")[0])), None
         if self.p_liee and self.alea.random() < self.p_liee:
@@ -382,7 +389,7 @@ def entrainer(a):
     noter(options={k: str(v) for k, v in vars(a).items()})
     sources, parts = [], []
     if a.part_trace > 0:
-        sources.append(Traces(a.traces, alea, [float(x) for x in a.plan.split(",")], a.max_scenes, poids=a.poids_traces, p_liee=a.p_liee, sans_proches=a.sans_proches, faces=a.faces,
+        sources.append(Traces(a.traces, alea, [float(x) for x in a.plan.split(",")], a.max_scenes, poids=a.poids_traces, p_liee=a.p_liee, sans_proches=a.sans_proches, faces=a.faces, p_paire=a.p_paire,
                               graine=a.graine + int(1000 * deja))), parts.append(a.part_trace)
         noter(scenes_tracees=len(sources[0].scenes))
     if a.part_trace < 1:
@@ -390,6 +397,10 @@ def entrainer(a):
         parts.append(1 - a.part_trace - a.part_rejeu)
     if a.part_rejeu > 0:  # la loi que t13 avait apprise : formes simples, photo parfaite, recoloration fréquente
         sources.append(Simulees(alea, dev, None, 0.0, a.reserve, a.graine + 50, 0.0, 0.5)), parts.append(a.part_rejeu)
+    if a.part_reel > 0:  # de vraies photos d'objets d'une seule matière (E235)
+        from labo.reels_lampes import Reels
+
+        sources.append(Reels(a.reels, alea, bool(a.faces), a.graine)), parts.append(a.part_reel * sum(parts) / (1 - a.part_reel))
     if not a.depart and not avant:  # de zéro : statistiques d'entrée lues sur quelques scènes
         x = torch.cat([c.r.x[:, c.r.masque > 0][:, ::7] for _ in range(48) for c in alea.choices(sources, parts)[0].tirer(dev)], 1)
         reseau.moyenne[:], reseau.ecart[:] = x.mean(1), x.std(1).clamp_min(0.05)
@@ -436,7 +447,7 @@ def entrainer(a):
                 cadres += cs
                 scene += [s] * len(cs)
                 comptes.append(getattr(source, "compte", None))
-                a_part = len(cs) > 1 and alea.random() < a.p_separe
+                a_part = len(cs) > 1 and (alea.random() < a.p_separe or getattr(source, "a_part", False))
                 lus += lectures(lus, len(cs), a_part)
                 s += 1
         return cadres, scene, lus, comptes
@@ -535,6 +546,9 @@ def options():
     p.add_argument("--p_recolore", type=float, default=0.25)
     p.add_argument("--eval_toutes", type=float, default=5.0)
     p.add_argument("--plus", nargs="*", help="lit les mesures de `mesures2` dans les fichiers de scènes. Sans noms : celles retenues par le tri")
+    p.add_argument("--reels", type=Path, help="lot de `labo.reels_lampes` : de vraies photos d'objets d'une seule matière")
+    p.add_argument("--p_paire", type=float, default=0.0, help="part des scènes lues sous leurs deux appareils, la même pose, chacun à part (E231)")
+    p.add_argument("--part_reel", type=float, default=0.0)
     p.add_argument("--jetons", type=int, default=0, metavar="D", help="lit l'ensemble des lampes de chaque cellule (`labo.jetons`, E232), par un étage de largeur D. Zéro : non")
     p.add_argument("--p_sans_plus", type=float, default=0.25, help="part des scènes lues sans ces mesures, avec `--plus`")
     return p

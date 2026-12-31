@@ -26,23 +26,26 @@ def juger(z, biais, e, g, n=1500):
         return None
     i = torch.cat([(j := torch.nonzero(e == m)[:, 0])[torch.randint(len(j), (max(60, n // len(k)),), generator=g, device=e.device)] for m in k])
     s = biais - torch.cdist(z[i], z[i]).pow(2)
-    m, haut = e[i], torch.triu(torch.ones(len(i), len(i), dtype=torch.bool, device=e.device), 1)
+    m, haut = e[i], torch.triu(torch.ones(len(i), len(i), dtype=torch.bool, device=e.device), 1) & (i[:, None] != i[None])  # jamais une cellule avec elle-même
     meme = (m[:, None] == m[None])
     dedans, entre = s[haut & meme], s[haut & ~meme]
     if not len(entre):
         return dict(aire=None, dedans=float(dedans.clamp(-8, 8).mean()), entre=None, faux=float((dedans < 0).float().mean()))
     a, b = (x[torch.randint(len(x), (20_000,), generator=g, device=x.device)] for x in (dedans, entre))
-    return dict(aire=float((a > b).float().mean()), dedans=float(a.clamp(-8, 8).mean()), entre=float(b.clamp(-8, 8).mean()), faux=float(((a < 0).float().mean() + (b > 0).float().mean()) / 2))
+    return dict(aire=float(((a > b).float() + 0.5 * (a == b)).mean()), dedans=float(a.clamp(-8, 8).mean()), entre=float(b.clamp(-8, 8).mean()), faux=float(((a < 0).float().mean() + (b > 0).float().mean()) / 2))
 
 
 @torch.no_grad()
 def principal(a):
     from labo.apprendre import cadres_de
-    from labo.gpu import lire_cadres
+    from labo.exporter_z import vecteurs
     from labo.multi import depuis
 
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     fichiers = sorted((a.lot / "rasters").glob("9*_*.pt"))
+    cle = lambda f: (f.stem.split("_")[0], int(f.stem.split("_")[1]) % 100)
+    deux = [cle(f) for f in fichiers]
+    fichiers = [f for f in fichiers if deux.count(cle(f)) == 2]  # une lecture sans sa jumelle ne compare rien
     scenes = sorted({f.stem.split("_")[0] for f in fichiers})[: a.n]
     fichiers = [f for f in fichiers if f.stem.split("_")[0] in scenes]
     R = {}
@@ -55,9 +58,8 @@ def principal(a):
             c = cadres_de([d], dev, 20)
             if not getattr(res, "plus", None):
                 c[0].plus = None
-            s = lire_cadres(res, c, a.essais)[0]
-            z = torch.cat([x.float() / len(s[2]) ** 0.5 for x in s[2]], 1)
-            v = juger(z, float(np.mean(s[3])), c[0].e[c[0].r.masque > 0], torch.Generator(dev).manual_seed(0))
+            z, biais = vecteurs(res, c, a.essais)
+            v = juger(z, biais, c[0].e[c[0].r.masque > 0], torch.Generator(dev).manual_seed(0))
             if v:
                 L.append(v | {"cas": f.stem, "second": int(f.stem.split("_")[1]) >= 100, "chaussure": str(d.get("famille", "")).startswith("chaussure"), "appareil": d.get("appareil", "")})
         R[p] = L

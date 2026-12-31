@@ -4,7 +4,7 @@ Les 119 canaux rangent chaque mesure selon le seul angle au miroir. Ils mêlent 
 (Fresnel) et dont l'ombre dépend du maillage. Ici chaque couple (vue, lampe) reste un jeton, avec sa mesure et sa géométrie : le réseau apprend ce que vaut chacun.
 
 - `proches(lot, angle)` : le même lot sans les lampes à plus de `angle` degrés de la caméra. Les canaux d'avant se calculent dessus, dans ce que les réseaux ont appris.
-- `jetons(lot, nc, retour)` : [C K, Nc] int8, les `K` jetons de chaque cellule tirés parmi toutes ses mesures, un tiers au plus près du miroir, le reste au hasard.
+- `jetons(lot, nc, retour)` : [C K, Nc] int8, les `K` jetons de chaque cellule tirés parmi toutes ses mesures : au plus près du miroir, sur ses épaules, en lumière rasante, puis au hasard.
 - `Ensemble` : lit ces jetons. L'ordre ne compte pas, un jeton absent ne pèse rien.
 """
 
@@ -34,7 +34,11 @@ def garder(lot, angle, mini=10):
 
 def proches(lot, angle, mini=10):
     g = garder(lot, angle, mini)
-    return lot if bool(g.all()) else replace(lot, ok=lot.ok & g[0], oka=lot.oka & g[1:])
+    if bool(g.all()):
+        return lot
+    s = replace(lot, ok=lot.ok & g[0], oka=lot.oka & g[1:])
+    s.gardees = g  # le canal de cavité moyenne les lampes sans regarder `ok`
+    return s
 
 
 def _ref_par_cellule(lot):
@@ -86,12 +90,14 @@ def jetons(lot, nc, retour, k=K, graine=0, bloc=6_000):
         v = torch.stack([torch.log((luminance(q) + 0.05 * bl) / (1.05 * bl)).clamp(-3, 3.9), (torch.sign(ex) * torch.log1p(ex.abs())).clamp(-3.9, 3.9) / 1.0,
                          1.5 * (teinte[..., 0] - teinte[..., 1]), 1.5 * (teinte[..., 2] - teinte[..., 1]), 4 * (th / (math.pi / 2)).sqrt() - 1.5,
                          3 * torch.acos(lv) / math.pi - 1, 2 * nl - 1, 2 * nv - 1, ref])
-        # Un tiers au plus près du miroir, le reste au hasard
-        ordre = torch.where(ok, th, torch.inf).argsort(1)
-        pres = ordre[:, :k // 3]
-        u = torch.rand(ok.shape, generator=g, device=ok.device) + 1e3 * ~ok
-        u.scatter_(1, pres, 2e3)
-        i = torch.cat([pres, u.topk(min(k, V * L) - pres.shape[1], 1, largest=False).indices], 1)
+        # Un quart au plus près du miroir, un quart sur ses épaules, un quart en lumière ou en vue rasante, le reste au hasard. Une place vacante revient au hasard
+        u = torch.rand(ok.shape, generator=g, device=ok.device)
+        pris = torch.zeros_like(ok)
+        for groupe, rang in ((ok, th), (ok & (th > math.radians(8)) & (th < math.radians(30)), u), (ok & (torch.minimum(nl, nv) < 0.45), u)):
+            libre = groupe & ~pris
+            j = torch.where(libre, rang, torch.inf).topk(min(k // 4, V * L), 1, largest=False).indices
+            pris |= torch.zeros_like(ok).scatter_(1, j, True) & libre
+        i = (u + 10.0 * ~pris + 100.0 * ~ok).topk(min(k, V * L), 1, largest=False).indices
         la = ok.gather(1, i)
         s[:-1, :i.shape[1], t] = ((v.gather(2, i[None].expand(len(v), -1, -1)) * PAS).round().clamp(-127, 127) * la).to(torch.int8).transpose(1, 2)
         s[-1, :i.shape[1], t] = la.to(torch.int8).T
@@ -103,7 +109,8 @@ def reduire_jetons(t, f, h, w):
     k = t.shape[0] // C
     b = t.view(C, k, h, f, w, f).permute(0, 1, 2, 4, 3, 5).reshape(C, k, h, w, f * f)
     la = b[-1] > 0  # [k, h, w, f f]
-    pas = torch.arange(k, device=t.device)[:, None, None, None] * 7 % (f * f)
+    saut = next(x for x in range(max(1, int(0.38 * f * f)), f * f + 2) if math.gcd(x, f * f) == 1)  # premier avec le bloc : toutes ses cellules servent
+    pas = torch.arange(k, device=t.device)[:, None, None, None] * saut % (f * f)
     rang = (torch.arange(f * f, device=t.device) - pas) % (f * f)  # la cellule voulue d'abord, puis la suivante qui a un jeton
     i = (rang + 1000 * ~la).argmin(-1, keepdim=True)
     return b.gather(4, i[None].expand(C, -1, -1, -1, -1))[..., 0].flatten(0, 1)
