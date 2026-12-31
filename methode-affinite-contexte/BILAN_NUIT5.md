@@ -101,12 +101,12 @@ Causes : **1** l'information est dans les photos, nous ne la mesurons pas. **2**
 | `Shoe` | similicuir argenté coupé en trois | 4,1 | 0,089 | **2** | P9 dit « même matière » (+1,2), les réseaux non (-0,2 à -2,0). Les plis changent la force du reflet de 3,2 à 0,7 |
 | tambour | peau coupée entre le dessus et le dessous | 2,3 | 0,029 | **2** | P9 dit « même matière » (+2,6), t13 non (-1,0). Le dessus renvoie un reflet deux fois et demie plus fort. Trois fois plus de poses n'y change rien. Rendue deux fois plus fin, la peau se recolle, mais neuf autres scènes sur onze baissent (E223) : ce n'est pas la réponse |
 | sac | cuir entre les clous rangé avec le doré | 2,3 | 0,095 | **2**, trois cinquièmes bord | la sonde les sépare à 0,93 et plus dans toutes les mesures. Mais ce cuir est en pièces de quelques pixels entre des clous. Tous les avis faiblissent sur les pièces minces (aire de 0,86 au lieu de 0,96) |
+| `Shoe` | similicuir rangé avec ses voisins | 2,1 | 0,058 | **3**, quatre cinquièmes bord | grille de cellules |
 | `sneakers` | maille ajourée rangée avec les lacets | 1,7 | 0,022 | non prouvée, moitié bord | cote de +1,7 au lieu de négatif. La maille n'a qu'une seule pièce pure : la sonde ne peut pas dire si l'information est lue |
 | bouilloire | plastique mat coupé | 1,65 | 0,009 | **2** | P9 dit « même matière » (+1,9), t13 non (-1,9) |
-| Minotaure | bronze nu rangé avec la couche verte | 1,3 | 0,029 | **2**, deux tiers bord | la couche s'use en dégradé. Le reflet les sépare à 0,93, moitiés à 0,75 |
 | tambour | fer noirci coupé, laiton mêlé au fer | 1,5 | 0,002 | **2** | P9 dit « même matière » (+2,7), t13 non (-1,5) |
 | radio | satiné coupé ou rangé avec le brillant | 1,5 | 0,003 | **4 et 2** | la même que la première ligne |
-| `Shoe` | similicuir rangé avec ses voisins | 2,1 | 0,058 | **3**, quatre cinquièmes bord | grille de cellules |
+| Minotaure | bronze nu rangé avec la couche verte | 1,3 | 0,029 | **2**, deux tiers bord | la couche s'use en dégradé. Le reflet les sépare à 0,93, moitiés à 0,75 |
 | `Shoe` | doublure rose coupée | 0,9 | 0,004 | **3** | la cote est bonne (+0,8). Seule faute de décision qui se voit |
 | manette, lanterne, perceuse, moulage, cafetière, bougeoir, montre, Bouddha, masque, théière, assiette | reste | 0 à 1,3 par objet | 0 à 0,02 | surtout **3**, bord | |
 | `s12_montre` | acier coupé entre poli et brossé | 10,0 | 0,057 | **2** | finitions d'un même métal. Cote de 0,0 |
@@ -123,7 +123,7 @@ Causes : **1** l'information est dans les photos, nous ne la mesurons pas. **2**
 - Quand deux matières sont réunies (radio, vernis, plastiques), les réseaux ont raison et les têtes se trompent, parce qu'elles n'ont vu aucun reflet et répondent quand même. Il faut une tête qui rende aussi ce qu'elle a vu, pour se taire quand elle n'a rien vu. Trois raccourcis ont été essayés et rejetés le dernier jour : faire taire les têtes par une règle, avec ou sans garde sur les métaux (E218, E220), et leur ajouter après coup une branche qui dit ce qu'elles n'ont pas vu (E219, trop timide sur la radio). Il faut l'apprendre avec la tête, sur des façades planes.
 - Point d'arrêt : la radio, le sac et l'aluminium de `moka_pot`, ensemble. Réparer les deux premiers en coupant le troisième ne compte pas.
 
-**Cause 4, les photos que nous ne lisons pas.** Deux réponses opposées.
+**Cause 4, les photos que nous ne lisons pas.** Deux fois non, avec la chaîne d'aujourd'hui.
 
 - **Des photos plus fines : pas avec cette chaîne.** Le découpage, la trame et les poids sont réglés pour 0,2 à 0,5 mm par pixel. En sortir, dans un sens ou dans l'autre, coûte 0,05 à 0,13. Il faut d'abord des avis et des pièces qui se comptent en millimètres, pas en pixels. C'est aussi ce que demande l'exigence P8 du projet.
 - **Plus de poses : pas maintenant.** Les avis y gagnent (erreur de 0,211 à 0,202, radio de 0,391 à 0,261) mais pas les cartes, et refaire les pièces sur toutes les poses les abîme. `sneakers` à 48 poses donne la même carte qu'à 24.
