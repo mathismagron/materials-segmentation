@@ -374,6 +374,18 @@ def resumer(d, l, P, T, e, reseaux=()):
     return {"objet": d["objet"], "T": (T + T.T) / 2, "bord": bord + bord.T, "n": n, "noeuds": noeuds, "relais": relais, "piece": piece, "couleur": somme(d["S"]["couleur"]), "l": l, "P": d["P"].numpy(), "N": d["N"].numpy(), "noeud": noeud, "e": e, "reseaux": np.array([u.T @ X @ u for X in reseaux], float).reshape(-1, K, K)}
 
 
+def cas_de(objet, rasters):
+    """Toutes les vues d'un objet qui ont leurs mesures dans ce dossier."""
+    return sorted(f.name.removesuffix("__0.pt") for f in Path(rasters).glob(f"{objet}_*_v8__0.pt"))
+
+
+def pres_des_pieces(P, noeuds, combien=1.5):
+    """Les points de surface à moins de `combien` pas d'un nœud des pièces."""
+    a = cKDTree(noeuds)
+    tir = np.random.default_rng(0).choice(len(noeuds), min(4000, len(noeuds)), replace=False)
+    return a.query(P)[0] < combien * np.median(a.query(noeuds[tir], k=2)[0][:, 1])
+
+
 def mesures_de(sortie, essai, objet):
     return sortie / "mesures" / essai.replace("|", "_") / f"{objet}.pt"
 
@@ -386,7 +398,7 @@ def mesurer(objet, a):
     fichier, r = mesures_de(a.sortie, a.essai, objet), reglages_de(objet, a)
     age = lambda dossier, motif: max((f.stat().st_mtime for f in Path(dossier).glob(motif)), default=0)
     pieces = [age(a.dossier, f"{objet}.pt"), age(a.decoupe / objet / "3d", "*_surface.npz")] if a.decoupe else [age(a.dossier, f"{objet}.pt"), hashlib.sha256(a.regles.read_bytes()).hexdigest()]
-    cle = [a.essai, r["poids"], r["zero"], {t: [(x, age(x, f"{objet}_*.npz")) for x in d.split("+")] for t, d in a.tetes.items()}, str(a.dossier), str(a.decoupe), pieces, str(a.rasters), str(a.lectures), a.sans_verite, "bord, points du maillage seuls, réseaux"]  # le dernier mot change quand les mesures gardées changent de forme
+    cle = [a.essai, r["poids"], r["zero"], {t: [(x, age(x, f"{objet}_*.npz")) for x in d.split("+")] for t, d in a.tetes.items()}, str(a.dossier), str(a.decoupe), pieces, str(a.rasters), str(a.lectures), a.sans_verite, *([str(a.toutes)] if getattr(a, "toutes", None) else []), "bord, points du maillage seuls, réseaux"]  # le dernier mot change quand les mesures gardées changent de forme
     if fichier.exists() and (M := torch.load(fichier, weights_only=False))["cle"] == cle:
         return M
     d = p3.charger(a.dossier, objet, a.dev)
@@ -396,7 +408,11 @@ def mesurer(objet, a):
     else:
         l = p3.pieces(d, json.loads(a.regles.read_text(encoding="utf-8")), vues=False)[3]
     d["S"] = {k: x.cpu() for k, x in d["S"].items()}
-    P, T, e, noms, reseaux = cote_des_points(objet, d["cas"], a)
+    ou = argparse.Namespace(**{**vars(a), "rasters": a.toutes}) if getattr(a, "toutes", None) else a
+    P, T, e, noms, reseaux = cote_des_points(objet, cas_de(objet, a.toutes) if ou is not a else d["cas"], ou)
+    if ou is not a:  # un endroit que les vues des pièces ne montrent pas tomberait dans la pièce la plus proche, souvent d'une autre matière
+        ici = pres_des_pieces(P, d["P"].numpy())
+        P, T, e, reseaux = P[ici], T[np.ix_(ici, ici)], e[ici], [x[np.ix_(ici, ici)] for x in reseaux]
     M = resumer(d, l, P, T, e, reseaux) | {"cle": cle, "noms": noms, "atomes": lire_atomes(d, a.rasters), "vues": {}}
     M["sommes"] = np.stack([np.bincount(M["piece"], y, len(M["n"])) for y in M["atomes"].T], 1)
     for cas, i, sur in zip(d["cas"], d["noeud"], d["sur"]):
@@ -609,6 +625,7 @@ def principal(argv=None):
         q.add_argument("--regles", type=Path, help="règles de `labo.pieces3d apprendre`, `<dossier>/regles.json` par défaut")
         q.add_argument("--decoupe", type=Path, help="les pièces déjà écrites par `labo.pieces3d decouper`, au lieu de les refaire")
         q.add_argument("--rasters", type=Path, default=S / "e102/refs")
+        q.add_argument("--toutes", type=Path, help="les avis se lisent sur toutes les vues de ce dossier de mesures. Les pièces et les cartes gardent leurs vues (E214)")
         q.add_argument("--nappes", type=Path, default=S / "nappes_reseaux", help="où garder la cote des réseaux entre les points")
         q.add_argument("--lectures", type=Path, help="`<dossier>/<réseau>` au lieu des lectures de développement")
         q.add_argument("--strict", action="store_true", help="poids et zéro des avis appris sans l'objet lu")

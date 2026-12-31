@@ -5030,6 +5030,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Suite, écrite à 08:01 UTC avant de lire les autres objets.** Les poids des avis ont été appris quand les réseaux lisaient huit poses. Ils ne valent plus. Tous les objets relus avec toutes leurs poses (onze de `dev2` à 24, `sneakers` et `moka_pot` à 48, les autres inchangés), puis poids appris sans l'objet noté et niveau par la règle d'E176, une seule fois. Le jugement reste celui de la seconde condition, sur la note attendue (E210) et les cartes. Les anciens poids sont donnés à côté.
 
 - **Quatre objets à 24 poses, anciens poids, 2026-12-31 à 08:34 UTC** : ARI de 0,934 à 0,920 (radio -0,055, tambour -0,006, sac +0,004, montre égale), mêmes 11 matières pures, F de 0,854 à 0,815. La peau du tambour et le cuir du sac ne bougent pas : leur faute ne vient pas des poses. Restent les poids à réapprendre.
+- **Deux façons de se servir des poses en plus, écrites le 2026-12-31 à 08:54 UTC.** (A) toute la chaîne sur toutes les poses, pièces comprises. (B) les pièces, la trame et le reflet au pic d'aujourd'hui, et seulement les avis des réseaux et des têtes lus sur toutes les poses (`labo.reunir --toutes`). B sépare ce que gagnent les avis de ce que perdent peut-être des pièces refaites. Un endroit que les anciennes vues ne montrent pas ne compte pas : sans cette règle, il tombait dans la pièce la plus proche, et la montre passait de 0,988 à 0,557. Mêmes critères pour les deux, poids réappris une fois, en commun.
 
 ### E215. Un second avis pour les couples où la somme hésite
 

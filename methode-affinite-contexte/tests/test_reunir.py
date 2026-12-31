@@ -233,3 +233,19 @@ def test_sous_la_borne_le_reflet_doit_etre_le_meme(monkeypatch):
     for ecart, serre, groupes in ((0.05, 0, 2), (0.05, 0.10, 1), (0.20, 0.10, 2)):
         monkeypatch.setattr(reunir, "ecart_de_reflet", lambda *a, e=ecart: e)
         assert len(np.unique(reunir.reunir(reunir.avec_serre(M, serre), -0.6))) == groupes
+
+
+def test_les_vues_d_un_objet_se_lisent_dans_son_dossier(tmp_path):
+    from labo.reunir import cas_de
+
+    for x in ("a_d8_p02_v8__0.pt", "a_d8_p00_v8__0.pt", "ab_d8_p00_v8__0.pt", "a_d8_p00_v8__1.pt"):
+        (tmp_path / x).touch()
+    assert cas_de("a", tmp_path) == ["a_d8_p00_v8", "a_d8_p02_v8"]
+
+
+def test_un_endroit_jamais_vu_ne_tombe_pas_dans_la_piece_voisine():
+    from labo.reunir import pres_des_pieces
+
+    g = np.stack(np.meshgrid(np.arange(10.0), np.arange(10.0)), -1).reshape(-1, 2)
+    noeuds = np.c_[g, np.zeros(100)]
+    assert pres_des_pieces(np.array([[4.2, 4.2, 0], [9.5, 9.0, 0], [4, 4, 5.0], [15, 4, 0]]), noeuds).tolist() == [True, True, False, False]
