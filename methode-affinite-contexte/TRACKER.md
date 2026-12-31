@@ -5469,6 +5469,52 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Baleine : nos chaînes à avis visuels font pire que t13** (0,06 contre 0,18), toutes les trois de la même façon. Aucune ne trouve plus de deux groupes sur quatre matières. La chaîne actuelle n'y perd rien face à celle de la preuve, mais ce recul face à t13 est à dire dans le bilan.
 - **Le garde-fou a servi.** L'assemblage avec N146b et P5, le meilleur sur nos dix-neuf objets, réunit les touffes et le pied du champignon : 0,759 contre 0,924 pour la chaîne actuelle. Il ne passerait pas la règle. La version avec N155 devra être lue ici avant toute adoption.
 
+## Mission du 2026-12-31 : des chaussures parfaites, avec tout appareil
+
+Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But, dans cet ordre : les chaussures de toute sorte sans faute là où la vérité est sûre et à 0,5 mm près, le reste à 98 %, avec n'importe quel appareil calibré. Une L40S d'OVHcloud, 60 € HT et 36 h au plus.
+
+**Règles de jugement.** Toute note vient d'une lecture complète, des photos à la carte, par une seule commande. Critère écrit avant de lire, témoin, deux graines pour tout gain annoncé. Notes à part : chaussures, autres objets, autres appareils, et chaque fois vraies photos et synthèse. La pire chaussure se donne avec la moyenne. Une version entre si elle gagne sur plusieurs chaussures, ou sur les autres appareils sans rien perdre sur les chaussures, et sans perdre plus de 0,02 en moyenne ailleurs. Aucun réglage pour `sneakers`, aucun qui demande la vérité.
+
+**Fermés, lus par aucun réseau** : `obj_06_chicken`, `obj_08_sculpture2`, `obj_20_greenhead`, `verdict2`, S30, et les douze chaussures scellées de E230 jusqu'à la fin.
+
+**Ce que la lecture du code a montré avant tout calcul** (2026-12-31, 16:20 UTC).
+- Nos 119 canaux rangent chaque reflet selon le seul angle au miroir et le divisent par la réflectance d'un plastique vu de face. L'angle entre la lampe et la caméra n'y entre pas. Or la loi de Fresnel fait passer cette réflectance de 0,04 à 0,07 pour une lampe à 120 degrés de la caméra, et à 0,32 à 155 degrés [calculé]. Un même plastique y paraît jusqu'à huit fois plus brillant. **Cause physique plausible d'E225, à prouver.**
+- Les têtes DINOv3 ne reçoivent aucune direction de lampe.
+- Leurs photos sont choisies les plus éloignées les unes des autres : sur un appareil à lampes tout autour, la règle va donc chercher les lampes lointaines.
+
+### E230. Un vrai juge pour les chaussures
+
+- **Pourquoi** : une seule vraie chaussure annotée, et elle a guidé tout le travail. Les quatre de `dev3` sont ouvertes.
+- **Quoi** : vingt-quatre chaussures de synthèse, modèles 3D jamais appris, matières mesurées jamais apprises pour les cuirs et les tissus, vérité exacte. Chacune sous deux appareils : (a) façon MARTINE, (b) trente lampes fixes tout autour, photos 8 bits, maillage reconstruit à facettes de 0,6 à 0,9 mm. Douze de développement (`c01` à `c12`), douze scellées, faites par un agent qui ne m'en dit rien.
+- **Limite connue d'avance** : le rendu est celui du simulateur qui a appris à nos réseaux. Une réussite ici ne prouve rien sur de vraies photos. Un échec, si.
+- **Contrôle du juge, écrit le 2026-12-31 à 16:30 UTC avant toute lecture** : il vaut quelque chose si la chaîne figée tombe de 0,10 au moins en moyenne entre (a) et (b), comme sur les vraies photos d'un autre appareil. Sinon, l'appareil (b) ne montre pas ce qui nous arrive, et il faut le dire.
+
+### E231. Loi v8 : la même scène sous deux appareils
+
+- **Quoi** : `labo/sim2/appareils.py`, `labo.sim2.produire --appareils 2`. Chaque lecture simulée est refaite sous un second appareil tiré au hasard : lampes fixes sur une sphère, en arcs, à plusieurs mètres, très peu nombreuses, ou liées à la caméra jusqu'à 150 degrés. Exposition, photos 8 bits, finesse, maillage reconstruit à facettes penchées de 2 à 9 degrés. Objet, matières et poses ne changent pas.
+- Les deux lectures portent le même numéro de scène : la perte par couples compare donc les cellules des deux appareils, avec la vérité. Aucune perte d'accord de plus : elle récompenserait « je ne sais pas ».
+
+### E232. D1 : un réseau qui lit un ensemble de lampes, avec DINOv3 dedans
+
+- **Quoi** : le réseau M1, à qui l'on ajoute deux portes parties de zéro. (1) `labo/jetons.py` : 32 couples (vue, lampe) par cellule, chacun avec sa mesure, sa teinte et ses angles, lus par un petit réseau à ensemble, sans ordre ni nombre fixe. (2) la description de P9 (DINOv3 et relief au pixel), lue comme N115 lisait celle de L1.
+- Les anciens canaux et les photos des têtes ne lisent que les lampes à moins de 60 degrés de la caméra, ou les dix plus proches. Les jetons les lisent toutes.
+- **Ce qui le distingue de N146, N155 et N190**, qui avaient baissé la perte sans changer les cartes : une information neuve (les angles par lampe), une description forte à l'entrée (P9), et des appareils variés. Le doute reste entier, d'où les témoins.
+- **Témoins, mêmes scènes, même durée** : D0, sans aucune des deux portes. Il dit si le gain vient des données ou du réseau.
+- **Arrêt, écrit le 2026-12-31 à 16:32 UTC** : au tiers de l'apprentissage, sur 60 scènes de contrôle neuves lues sous les deux appareils, D1 doit faire au moins 0,02 d'aire de mieux que D0 sous le second appareil, ou 0,01 sous les deux. Sinon, comprendre avant de continuer.
+- **Critère, sur les cartes** : seul, puis à la place de M1 et N115, puis dans la somme. Voir les règles de jugement. Deux graines avant de l'annoncer.
+
+### E233. Ne lire que les lampes proches de la caméra
+
+- **Quoi** : `LAMPES_ANGLE=60`, avec repli sur les douze plus proches. Sur MARTINE et nos scènes, rien ne change : aucune lampe n'y dépasse 45 degrés.
+- **Deux variantes fixées d'avance** : R1, la règle pour tout le monde. R2, la règle pour les réseaux physiques seulement, les têtes gardant toutes les lampes.
+- **Critère, écrit le 2026-12-31 à 16:33 UTC** : sur les objets d'autres appareils (quatre d'OpenIllumination, `minotaur` et `buddha` sous des flashs tout autour, juge (b), trois scènes de `dev2` à lampes tout autour), moyenne plus haute de 0,05 au moins que la chaîne figée, sans objet en baisse de plus de 0,10. L'idée vient d'`obj_18` et du hérisson : leur note ne prouve rien, celle de Bonn et du juge compte.
+
+### E234. Recentrer les avis sans vérité, par une répétition simulée
+
+- **Idée, venue de deux agents neufs séparément** : avant de juger un objet, simuler le même objet, sur son maillage, avec ses caméras et ses lampes, habillé de matières connues. Les avis lus sur ce double disent où est leur zéro ici, sous cet appareil. Une régression à deux nombres par avis, retenue vers les poids habituels, corrige alors la vraie lecture.
+- **Ce qui peut la réfuter** : nos rendus à lampes tout autour ne reproduisent qu'une petite partie de l'échec (E225). Si le double réussit là où la photo échoue, il ne corrigera rien.
+- **Porte, écrite le 2026-12-31 à 16:34 UTC** : sur le hérisson et `obj_18`, sous toutes leurs lampes, le décalage lu sur le double doit être à 0,5 près celui mesuré sur la photo, pour les têtes et pour M1. Sinon, abandon sans carte.
+
 ## Pièges relevés
 
 - **Une matière notée tout ou rien** (`d02_theiere`, une seule matière) pèse 0,083 de `dev2` à elle seule et peut décider d'un classement. La regarder avant de conclure (E109).
