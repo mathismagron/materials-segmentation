@@ -4919,6 +4919,18 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   - Chaussures de la marque de `sneakers` et cafetière italienne : aucune encore lisible dans les lots de P9, P9b, P9c et P10. La cafetière est bien dans deux scènes de `sA1` (40572, 40708), vues par des têtes L seulement, comme déjà dit.
   - **À signaler** : quelques modèles de la même catégorie que nos peluches ou que la tasse gardée comme preuve (tasses à thé, champignons, dauphins), une quinzaine de scènes sur plus de 7 000 dans les lots de P9. Ce ne sont pas ces objets, et leurs matières y sont tirées au hasard. Ils sont écartés des scènes neuves (`reserve11.json`, 26 scènes).
 - **P9 lue sans rien réapprendre sur les photos au miroir, 05:44 UTC** : brillant et satiné de la radio +2,3 (+2,2 sur les photos d'avant). Confirme l'agent : montrer ne suffit pas, il faut apprendre.
+- **Porte lue, 2026-12-31 à 07:39 UTC : manquée, essai arrêté au pas 1 000** (28 minutes de carte).
+
+  | couple | P9 | P9, photos au miroir | P11, pas 1 000 | demandé |
+  |---|---|---|---|---|
+  | radio, brillant et satiné | +2,2 | +2,3 | **+2,3** | sous +0,5, arrêt au-dessus de +1 |
+  | radio, laiton et satiné | -0,7 | -0,2 | 0,0 | |
+  | radio, tissu et brillant | -1,0 | -0,8 | -0,3 | |
+  | dans une même matière | +1,8 à +3,4 | +2,1 à +3,4 | +2,1 à +3,3 | pas plus bas de 0,3 |
+  | scènes au miroir de contrôle, perte et aire | 0,289 et 0,945 | | 0,272 et 0,948 | |
+
+  - **Ce que cela apprend.** La tête apprend bien ces scènes (perte -6 % en 1 000 pas), et rien n'en passe à la radio. P9 y faisait déjà 0,945 d'aire. C'est la même leçon que P10 : nos scènes simulées ne posent pas la question sur laquelle nous échouons. Fabriquer des exemples de la faute, telle que nous l'imaginons, n'a marché ni pour la teinture ni pour l'éclat.
+  - Montrer des reflets rapproche même les matières différentes (six couples sur sept montent), sans doute parce que deux photos de reflet remplacent deux photos qui montrent la matière.
 
 ### E210. La note attendue, pour ne plus juger sur un coup de dés
 
@@ -4993,6 +5005,15 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Critère, écrit à 05:15 UTC avant de la calculer** : sur les listes déjà faites (chaîne à trame, P9, P9b, P9c, deux graines, trois graines, vote refait, voix propre), avec le niveau choisi sans l'objet noté, note moyenne des dix-neuf objets plus haute que celle de l'ancienne règle sur au moins six listes sur huit, et en moyenne. `sneakers`, `minotaur` et la jarre, qui ne choisissent jamais, sont donnés à part. Sinon l'ancienne règle reste, avec -0,3.
 
 - **Lecture, 2026-12-31 à 05:16 UTC : critère manqué, l'ancienne règle reste.** Quatre listes sur huit montent (six demandées), et la moyenne ne bouge pas (-0,0005). Le milieu du palier aide la moyenne des trois graines (0,927 à 0,932) et la chaîne à trame, et coûte 0,006 à 0,008 à P9 et P9b.
+
+### E214. Lire toutes les poses qui existent
+
+- **Point de départ, 2026-12-31 à 07:42 UTC.** Seize poses de plus existent pour onze objets de `dev2` (E058), avec leurs trente lampes et leur vérité. La chaîne n'en lit que huit. `sneakers` et les autres objets réels en lisent 24, sur les 84 de MARTINE. E212 a montré que les têtes ne gagnent plus rien après huit vues, mais elle ne disait rien des réseaux physiques, du découpage, du pic (E201), ni de la rugosité au miroir (E205), qui se taisait sur la radio parce qu'une seule pièce satinée y voit une lampe près du miroir.
+- **Essai** : la candidate telle quelle, poids sans l'objet noté remplacés par les poids livrés des deux côtés, 24 poses au lieu de 8. Rien n'est réglé de nouveau. Notes sur les huit poses communes.
+- **Critère, écrit le 2026-12-31 à 07:46 UTC avant toute lecture.**
+  1. Radio d'abord : brillant et satiné séparés, ou au moins deux pièces satinées lues au miroir par `labo.pbr_lampes` et une rugosité à trois dispersions de celle du brillant.
+  2. Les onze objets : ARI moyen plus haut de 0,010 au moins ou deux matières pures de plus, sans que l'autre baisse ni que le F à 0,5 mm perde plus de 0,003.
+- **Si elle tient** : relire `sneakers`, `moka_pot` et `plate` avec les 84 poses de MARTINE. Si elle échoue : les poses sont hors de cause, et la feuille de route le dit.
 
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
