@@ -5573,6 +5573,12 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 - **Abandonnée le 2026-12-31 à 17:10 UTC, sans rendre un seul double.** Sur nos scènes simulées, le zéro de P9 est à sa place sous les deux appareils : +2,0 dans une matière, -2,6 et -2,1 entre deux (E231). Sur les vraies photos il est décalé d'environ +2 (E225). Un double simulé dirait donc à la tête que tout va bien, et ne corrigerait rien. La porte (0,5 près) ne peut pas être passée.
 - **Ce que cela apprend** : le décalage ne vient pas des lampes ni du maillage, mais de l'écart entre le simulé et le réel. Deux matières voisines d'un vrai objet se ressemblent plus que deux matières de nos scènes. Un zéro appris sur nos scènes sera donc trop haut sur de vraies photos, quel que soit le réseau. D1 aura le même défaut s'il croit P9 sur parole : à vérifier dès sa première lecture.
 
+### E235. De vraies photos dans l'apprentissage du réseau, sans annotation
+
+- **Pourquoi** : nos scènes n'ont ni vraie fourrure, ni vraie corde, ni maillage reconstruit sous de vraies lampes tout autour. C'est là que nos réseaux disent « matières différentes » dans une même matière (E225).
+- **Quoi** : `labo/reels_lampes.py`. Huit objets d'OpenIllumination triés à l'oeil le 30 décembre, non annotés, 22 vues, 30 lampes tout autour : cordelette, courge peinte, feuilles tressées, jute, toile, caoutchouc, résine, papier. La zone sûre écarte tiges, inscriptions et bandes brillantes, vérifiée en grand sur une planche. Deux faits suffisent : un objet n'a qu'une matière, deux objets de familles éloignées en ont deux. Un exemple sur dix : le même objet sous plusieurs poses, ou un morceau d'un objet collé cellule par cellule dans la vue d'un autre, même caméra et mêmes lampes.
+- `obj_06`, `obj_08` et `obj_20`, désormais fermés, sont retirés de toutes les listes d'apprentissage.
+
 ### E236. Les fautes de toutes les chaussures, par couple de matières
 
 - **Outil** : `labo.reel.fautes_matieres`. Chaque pixel jugé mal rangé compte une fois : matière réunie avec une autre, ou matière coupée.
