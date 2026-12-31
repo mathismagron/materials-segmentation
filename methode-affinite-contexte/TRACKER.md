@@ -4680,6 +4680,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Correction** : la borne est retirée (`COTE_DECOR=-9`). Les autres gardes restent : les deux groupes brillent, reflets de même teinte, contact d'au moins 0,4 ou un réseau physique qui dit oui, écart de reflet de 0,25 au plus.
 - **Critère, écrit le 2026-12-31 à 01:36 UTC avant les cartes officielles** (l'agent a lu des notes avant la reprise des bords, sur les points) : sac à 0,85 au moins, aucun autre des dix-neuf objets ni des quatre scènes en baisse de plus de 0,002, `plate` et théière entières, champignon à 0,87 au moins. Le gain ne tient qu'à un objet : il compte comme la réparation d'une garde mal posée, pas comme une preuve de généralité.
 - **Lecture, 2026-12-31 à 01:53 UTC : critère tenu sur les dix-neuf objets.** Sac de 0,706 à **0,872**, aucun autre objet ne change. ARI moyen de 0,935 à **0,944**, F à 0,5 mm 0,817, mêmes 58 matières pures. Restent à lire les quatre scènes et les peluches, avec la candidate.
+- **Peluches, 2026-12-31 à 04:02 UTC, candidate à deux graines et réparations.** Champignon 0,921 (0,916 avec P9, 0,924 avec la chaîne à trame), hérisson 0,018 comme avant, **baleine de 0,058 à 0,189**. Son velours côtelé en deux couleurs n'est plus coupé : c'est la même faute que le sac, sur un vrai objet pris par un autre dispositif, et la réparation n'avait pas été écrite pour elle. La candidate passe au-dessus de t13 (0,176) sur cet objet, ce qu'aucune chaîne n'avait fait depuis E140. Moyenne des trois : 0,376, contre 0,334 et 0,319 pour t13.
 
 ### E199. Les bords au pixel, avec la tête P9
 
@@ -4870,6 +4871,24 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
 - **C'est la première fois de la phase que le gain d'ARI est établi sur ces objets** : son intervalle ne touche plus zéro. Douze objets montent, un baisse. Les deux réparations valent aussi pour l'ancienne chaîne, mais bien moins : elles rendent à P9 ce qu'elle perdait.
 - **Ce que cela ne dit pas** : ces dix-neuf objets ont servi à trouver les réparations. Le juge reste `dev3`.
+
+### E211. Pourquoi une même matière se coupe encore : trois suspects
+
+- **Point de départ, budget de la candidate à 03:58 UTC** : fautes sûres 2,27 % de la surface en moyenne (3,44 % la veille au soir, jarre comptée comme douteuse des deux côtés), dont 1,29 d'avis, 0,81 de bords, 0,12 de pièces, 0,05 de décision. Après la radio, les plus grosses sont des matières coupées.
+- **Dans les cinq matières coupées, P9 a raison et les réseaux ont tort.** Cote entre les deux morceaux :
+
+  | | P9 | t13, M1, N115 | force du reflet des deux morceaux | netteté |
+  |---|---|---|---|---|
+  | peau du tambour, dessus et dessous | +2,6 | -1,0, -0,1, 0,0 | 1,3 et 0,5 | 0,91 et 0,57 |
+  | plastique mat de la bouilloire | +1,9 | -1,9, -0,1, +0,1 | 1,1 et 0,3 | 0,91 et 0,63 |
+  | similicuir de `Shoe` | +1,2 | -0,2, -2,0, -1,1 | 3,2 et 0,7 | 0,85 et 0,62 |
+  | fer noirci du tambour | +2,7 | -1,5, +0,2, -0,2 | 2,4 et 1,6 | 0,81 et 0,54 |
+  | caoutchouc de la bouilloire | +1,4 | -1,9, -1,3, -1,2 | 2,2 et 0,4 | 0,43 et 0,73 |
+
+- **Suspect 1, le miroir : innocent.** Je pensais que les réseaux prenaient l'absence de lampe près du miroir pour une différence. Sur 128 000 couples de pièces, leur aire est la même quand les deux voient le miroir (0,87), une seule (0,89) ou aucune (0,88).
+- **Suspect 2, la place : presque innocent.** Inclinaison, nombre de vues, de lampes, courbure : les aires bougent de 0,02 à 0,05.
+- **Suspect 3, la finesse : coupable.** Selon la netteté de la moins nette des deux pièces (part du carré de lecture qui tombe sur elle, E204), par cinquièmes, l'aire des réseaux va de **0,83 à 0,95** et celle des têtes de **0,86 à 0,96**. Tous les avis faiblissent ensemble sur les pièces minces et petites.
+- **Une pesée qui connaît tout cela ne sert à rien** : quatorze propriétés ajoutées à la régression, objet laissé de côté, font passer la perte de 0,332 à 0,329. Il faut mieux voir ces pièces, pas les compter autrement.
 
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
