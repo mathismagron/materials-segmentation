@@ -5257,6 +5257,19 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   Une seule scène monte (le tambour), neuf baissent. La lanterne et la bouilloire perdent plus de 0,13.
 - **Ce que cela veut dire, et ce que je retire.** À 11:55 UTC j'avais écrit que lire plus fin était un levier. **C'est faux en général.** Changer la finesse des photos abîme les cartes dans les deux sens : `sneakers` perd 0,13 deux fois moins fine, les scènes de synthèse perdent 0,05 deux fois plus fines. La chaîne (règles du découpage, poids, trame) est réglée pour la finesse de ses objets de développement. La peau du tambour recollée est une carte retirée au sort, pas une cause prouvée : je remets cette faute en cause 2 (P9 a raison, t13 se trompe).
 - **Quelle partie casse, écrit le 2026-12-31 à 13:18 UTC avant calcul, en attendant les vérités des preuves.** Sur les pièces d'aujourd'hui (d8), les avis lus en d4, réseaux et têtes changés ensemble puis séparément, sur les trois scènes qui perdent le plus (lanterne, bouilloire, perceuse), la jarre, le tambour et le sac. Si les cartes tiennent avec les avis d4, ce sont les pièces ou la trame qui cassent. Aucun réglage, rien n'entre dans la chaîne.
+  **Lecture, 13:35 UTC.** ARI sur les points, pièces et trame d'aujourd'hui, avant les bords :
+
+  | pièces d8 | avis d8 | avis d4 | réseaux d4 seuls | têtes d4 seules | pour rappel, toute la chaîne en d4, avec bords (d8) |
+  |---|---|---|---|---|---|
+  | lanterne | 0,946 | 0,952 | 0,954 | 0,964 | 0,756 (0,978) |
+  | bouilloire | 0,973 | 0,864 | **0,866** | 0,970 | 0,845 (0,978) |
+  | perceuse | 0,965 | 0,948 | 0,973 | 0,945 | 0,890 (0,984) |
+  | jarre | 0,822 | 0,690 | **0,710** | 0,826 | 0,844 (0,917) |
+  | tambour | 0,943 | 0,989 | **0,989** | 0,944 | 0,970 (0,948) |
+  | sac | 0,840 | 0,836 | 0,819 | 0,836 | 0,870 (0,877) |
+  | moyenne | 0,915 | 0,880 | 0,885 | **0,914** | |
+
+  **Deux parties cassent, pas trois.** Les têtes ne sentent pas la finesse, comme E212 l'avait vu. Les réseaux, si : la bouilloire, la jarre et le tambour bougent avec eux seuls. Et la lanterne et la perceuse ne perdent rien avec les avis d4 sur les pièces d8 : là, ce sont les pièces ou la trame.
 - **À retenir pour tout objet neuf** : lire à la finesse des objets de développement, 0,2 à 0,5 mm par pixel. Lire `sneakers` en d2 reste un essai à faire, sans promesse, et il demanderait d'abord des avis et des pièces qui ne dépendent pas de la taille du pixel.
 - **P8, l'indépendance au dispositif, n'est donc pas acquise pour la résolution.** À signaler au groupe.
 - **d2 indisponible ce soir** : le serveur de MARTINE refuse les téléchargements automatiques, même avec le script officiel (erreur 403, le 2026-12-31 à 11:55 UTC). Environ 15 Go pour `sneakers`.
