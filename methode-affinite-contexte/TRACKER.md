@@ -4576,6 +4576,13 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
 - **Ce que cela dit** : tous les avis baissent de 1,4 à 2 quand la clarté diffère beaucoup, mais presque autant pour deux matières que pour une seule. Rendre ce glissement à la somme remonterait les deux à la fois et ne déciderait rien. Rejeté sans carte. P9 sépare mieux deux matières à toutes les clartés, et paie un peu plus que les autres sur le clair et le sombre (`d12_jarre`, `d04_sac`, `sneakers`). Le remède est dans les données : plus de vrais coloris clairs et sombres.
 
+### E194. Donner à la tête longue sa propre voix
+
+- **Constat, 2026-12-31 à 01:03 UTC** (`s10_cotes.py`). Sur `s10_sneaker`, là où P9 perd, **P9 a raison** : elle dit -1,9 entre le nylon de la languette et le cuir blanc. M1 dit +1,7, N115 +2,1, g1 et g2 +0,7 et +1,0, L12 -0,6. La chaîne d'avant les séparait grâce à L1 (-3,1), qui n'est plus dans la liste. P9 ne compte que pour un quart de la moyenne visuelle. Même histoire pour mousse et coque.
+- **Idée** : g1, g2 et L12 d'un côté, les graines de P9 de l'autre, chacune avec son poids appris. Aucun apprentissage, aucun réglage de plus : une colonne en plus dans la régression.
+- **Une seule liste** : `t13+M1+N115+o~+p~`, `o` = g1, g2, L12, `p` = P9, P9b. Poids sans l'objet noté, niveau par la règle.
+- **Critère, écrit à 01:20 UTC avant de lire un poids ou une note**, face à la même liste en une seule moyenne (P9 et P9b, E192) : (1) dix-neuf objets, au moins 58 matières entières et pures, ARI et F-score à 0,5 mm pas plus bas de 0,003. (2) Quatre scènes d'E156 : ARI à 0,905 au moins (0,880 avec P9, 0,913 avant) et `s10_sneaker` à 0,85 au moins. (3) Champignon à 0,87 au moins. Les trois doivent tenir.
+
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
 - **Vérités de xelema, publiées le 2026-12-30** (`labels-v8`) : `obj_13_mushroom`, `obj_05_hedgehog`, `obj_04_dolphin` d'OpenIllumination. Annotées à la main, validées. **Développement seulement, jamais à l'entraînement.** Consigne : ce sont des peluches en photos JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Ne pas y adapter la chaîne. Elles servent de garde-fou : une version neuve ne doit pas y faire nettement pire que l'actuelle ni que t13. Leurs notes se donnent à part, jamais dans la moyenne des autres objets.
