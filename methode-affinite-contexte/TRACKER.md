@@ -5531,6 +5531,9 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 - **Quoi** : vingt-quatre chaussures de synthèse, modèles 3D jamais appris, matières mesurées jamais apprises pour les cuirs et les tissus, vérité exacte. Chacune sous deux appareils : (a) façon MARTINE, (b) trente lampes fixes tout autour, photos 8 bits, maillage reconstruit à facettes de 0,6 à 0,9 mm. Douze de développement (`c01` à `c12`), douze scellées, faites par un agent qui ne m'en dit rien.
 - **Limite connue d'avance** : le rendu est celui du simulateur qui a appris à nos réseaux. Une réussite ici ne prouve rien sur de vraies photos. Un échec, si.
 - **Contrôle du juge, écrit le 2026-12-31 à 16:30 UTC avant toute lecture** : il vaut quelque chose si la chaîne figée tombe de 0,10 au moins en moyenne entre (a) et (b), comme sur les vraies photos d'un autre appareil. Sinon, l'appareil (b) ne montre pas ce qui nous arrive, et il faut le dire.
+- **Construit le 2026-12-31 à 17:20 UTC** (`labo/juge230.py`, `labo/juge230_dev.json`). Ouvertes : deux running, deux baskets, deux souliers de ville, une toile, une bottine, deux talons, une sandale, une chaussure de trail. Scellées : deux running, deux baskets, deux de ville, deux talons, une toile, une bottine, une tong, une botte. Vingt-quatre recettes contrôlées contre 2 634 modèles et 342 matières déjà vus. Coutures et embouts hors note.
+- **Empreinte des recettes scellées** (SHA-256) : `fb257c6e695cec8230eb915fac2fa8d3072bb33e3f7694af78dc8cec4d46e5a8`.
+- **À trancher par le groupe** : cuir de tige et cuir de semelle y comptent pour deux matières.
 
 ### E231. Loi v8 : la même scène sous deux appareils
 
@@ -5560,6 +5563,7 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 - **Quoi** : `LAMPES_ANGLE=60`, avec repli sur les douze plus proches. Sur MARTINE et nos scènes, rien ne change : aucune lampe n'y dépasse 45 degrés.
 - **Deux variantes fixées d'avance** : R1, la règle pour tout le monde. R2, la règle pour les réseaux physiques seulement, les têtes gardant toutes les lampes.
 - **Critère, écrit le 2026-12-31 à 16:33 UTC** : sur les objets d'autres appareils (quatre d'OpenIllumination, `minotaur` et `buddha` sous des flashs tout autour, juge (b), trois scènes de `dev2` à lampes tout autour), moyenne plus haute de 0,05 au moins que la chaîne figée, sans objet en baisse de plus de 0,10. L'idée vient d'`obj_18` et du hérisson : leur note ne prouve rien, celle de Bonn et du juge compte.
+- **Le témoin contredit une partie d'E225, 2026-12-31 à 17:40 UTC.** `minotaur` et `buddha` relus sous trente flashs répartis tout autour (`labo.reel.bonn_loin`, 79 à 81 degrés de la caméra en médiane, 169 au plus), chaîne figée inchangée, des photos à la note : **0,878 et 0,985**, contre 0,957 et 0,985 sous des flashs à moins de 80 degrés. L'attente écrite était un effondrement. Bronze, peinture et marbre supportent donc les lampes lointaines. Ce qui s'effondre sur OpenIllumination, ce sont des peluches et des tissus : **lampes derrière l'objet et matière à fibres, ensemble**, ou leur maillage reconstruit. Les lampes seules ne suffisent pas.
 
 ### E234. Recentrer les avis sans vérité, par une répétition simulée
 
@@ -5568,6 +5572,20 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 - **Porte, écrite le 2026-12-31 à 16:34 UTC** : sur le hérisson et `obj_18`, sous toutes leurs lampes, le décalage lu sur le double doit être à 0,5 près celui mesuré sur la photo, pour les têtes et pour M1. Sinon, abandon sans carte.
 - **Abandonnée le 2026-12-31 à 17:10 UTC, sans rendre un seul double.** Sur nos scènes simulées, le zéro de P9 est à sa place sous les deux appareils : +2,0 dans une matière, -2,6 et -2,1 entre deux (E231). Sur les vraies photos il est décalé d'environ +2 (E225). Un double simulé dirait donc à la tête que tout va bien, et ne corrigerait rien. La porte (0,5 près) ne peut pas être passée.
 - **Ce que cela apprend** : le décalage ne vient pas des lampes ni du maillage, mais de l'écart entre le simulé et le réel. Deux matières voisines d'un vrai objet se ressemblent plus que deux matières de nos scènes. Un zéro appris sur nos scènes sera donc trop haut sur de vraies photos, quel que soit le réseau. D1 aura le même défaut s'il croit P9 sur parole : à vérifier dès sa première lecture.
+
+### E236. Les fautes de toutes les chaussures, par couple de matières
+
+- **Outil** : `labo.reel.fautes_matieres`. Chaque pixel jugé mal rangé compte une fois : matière réunie avec une autre, ou matière coupée.
+- **Les quatre chaussures de `dev3`, chaîne figée, 2026-12-31 à 17:30 UTC** (cartes publiées de la lecture unique) :
+
+  | | mal rangé | les fautes de plus de 1 % |
+  |---|---|---|
+  | `e01` basket basse | 6,1 % | cuir avec le lacet 2,2, maille coupée 1,8, lacet avec le cuir 1,0 |
+  | `e02` bottine | 0,9 % | aucune |
+  | `e03` running | 8,0 % | film brillant avec le cuir 3,2, jersey avec le lacet 2,7, daim coupé 1,0 |
+  | `e04` montante en toile | 13,0 % | **lacet avec la toile 6,0**, caoutchouc coupé 3,3, toile coupée 1,8, aluminium avec la toile 1,5 |
+
+- **Ce qui revient d'une chaussure à l'autre : le lacet.** Il se confond avec le tissu voisin sur `e03`, `e04` et `sneakers` (maille ajourée), avec le cuir sur `e01`. C'est une pièce mince, et tous nos avis faiblissent sur les pièces minces (E211).
 
 ## Pièges relevés
 
