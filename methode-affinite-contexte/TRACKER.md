@@ -5137,6 +5137,13 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **But** : regarder la candidate sur des objets réels qui n'ont servi à rien depuis qu'elle existe. `rock`, une seule matière mate. `lego`, presque un seul plastique en de nombreuses couleurs, avec quelques briques transparentes. MARTINE, 24 poses en d8, sans annotation. t13 avait vu `rock` pour son calage, et les missions de décembre avaient noté `lego` avec d'autres réseaux.
 - **Ce que je m'attends à voir, écrit le 2026-12-31 à 11:09 UTC avant la lecture** : `rock` d'un seul tenant (95 % au moins dans un groupe). `lego` : les briques opaques de toutes les couleurs dans un même groupe, les transparentes à part. Aucun réglage n'en sortira.
 
+### E222. La carte sur laquelle quarante cartes sont d'accord
+
+- **Point de départ** : une carte se joue sur une ou deux réunions, souvent au centième près. Changer les poids de 10 % fait bouger une note de 0,004 en moyenne et de bien plus sur `sneakers`, le Minotaure ou la jarre (E210). La carte rendue aujourd'hui est un tirage parmi d'autres.
+- **Essai** : quarante cartes du même objet, poids des avis secoués de 10 % et niveau de 0,1, réparations comprises. Pour chaque couple de pièces, la part des cartes qui les réunissent. Puis la partition la plus d'accord avec elles : réunion gloutonne sur cette part moins un demi. Rien n'est appris ni réglé, et E123 avait montré qu'un vote de ce genre stabilisait la chaîne d'alors.
+- **Ce qui peut l'empêcher de servir** : quand la majorité se trompe, le vote grave la faute.
+- **Critère, écrit le 2026-12-31 à 11:10 UTC avant tout calcul.** Note attendue de la carte votée (vingt départs secoués, vingt cartes chacun) contre la candidate : ARI plus haut de 0,005 au moins ou deux matières pures de plus, sans que l'autre baisse, borne basse de l'intervalle au-dessus de -0,003, et aucun objet en baisse de plus de 0,02. Puis bords, quatre scènes et champignon.
+
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
 - **Vérités de xelema, publiées le 2026-12-30** (`labels-v8`) : `obj_13_mushroom`, `obj_05_hedgehog`, `obj_04_dolphin` d'OpenIllumination. Annotées à la main, validées. **Développement seulement, jamais à l'entraînement.** Consigne : ce sont des peluches en photos JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Ne pas y adapter la chaîne. Elles servent de garde-fou : une version neuve ne doit pas y faire nettement pire que l'actuelle ni que t13. Leurs notes se donnent à part, jamais dans la moyenne des autres objets.
