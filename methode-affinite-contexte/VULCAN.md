@@ -208,7 +208,7 @@ python -m labo.reunir essayer <pièces> $S/lectures/m_W.json $S/cartes/w --essai
 
 Écrit le 31 décembre 2026, fiches E188 à E223 de [`TRACKER.md`](TRACKER.md). **Rien n'a tourné sur Vulcan** : les durées viennent d'une L40S d'OVHcloud. Cette section remplace le plan de la section précédente, dont le départ (P2) avait vu des chaussures de la marque de `sneakers`.
 
-**Avant tout calcul : un juge.** La chaîne échoue sur le seul objet lisible d'un autre dispositif (`obj_18`, comme le hasard, t13 à 0,61), et aucune vraie chaussure jamais vue n'existe pour la juger. Sans objet réel, neuf et annoté, aucune des étapes qui suivent ne peut se prouver. Le diagnostic de cet échec, une partie à la fois sur les objets d'OpenIllumination de développement, ne demande que quelques heures de carte et passe avant les entraînements.
+**La première priorité a changé : une méthode qui tient sur un autre appareil, d'autres lampes et une autre finesse.** Tout ce qui a été gagné depuis le 28 décembre l'a été sur les photos de MARTINE et sur des rendus qui les imitent. Sur le seul objet lisible d'un autre appareil (`obj_18`), la chaîne fait comme le hasard, et t13, plus ancien et plus simple, fait 0,61. Les étapes 1 à 4, qui réparent des fautes de quelques dixièmes de pour cent, viennent après l'étape 0.
 
 **Ce que la phase a établi, et qui décide de l'ordre.**
 
@@ -217,6 +217,52 @@ python -m labo.reunir essayer <pièces> $S/lectures/m_W.json $S/cartes/w --essai
 3. **Ce qui a marché** : de vrais coloris de tissus, une greffe légère sur DINOv3 et un long apprentissage (P9). Puis des mesures physiques lues au bon endroit (couleur du reflet au pic).
 4. **Lire toutes les poses rend les avis meilleurs, pas les cartes.** Les réseaux séparent enfin les deux plastiques de la radio à 24 poses (de -0,9 à -2,7), mais les têtes, qui n'ont vu aucun reflet, annulent leur avis avec assurance (E214, E216). Les faire taire par une règle ne tient pas : trois matières pures de plus avec une version, une de moins avec une garde supplémentaire (E218, E220). Une petite branche posée après coup pour dire « je n'ai rien vu » reste trop timide (E219).
 5. Une perte plus basse, ou une meilleure aire entre pièces, ne dit pas que les cartes seront meilleures (E202, E215). Seules les cartes et la note attendue (E210) jugent.
+
+### 0. Tenir sur un autre appareil
+
+**Ce qui est prouvé** (E223, E225).
+
+- **Le zéro des têtes DINOv3 est faux d'environ 2, dans le même sens partout.** Elles disent « même matière » trop facilement. Chez nous aussi (seules, sur seize objets : 0,57 au niveau 0, 0,75 à -2), mais les réseaux physiques le compensent. Sur l'autre appareil, à -2, les têtes seules feraient 0,98 sur `obj_18` et 0,98 sur le hérisson. Ce sont des niveaux choisis en voyant la vérité : ils disent où est l'information, pas ce que la chaîne saurait faire.
+- **M1 et N115 n'y classent presque plus rien** : aire de 0,62 sur `obj_18`, 0,60 et 0,54 sur le hérisson, contre 0,90 et 0,89 chez nous. Ils ne compensent donc plus rien.
+- **Une photo deux fois plus fine ou deux fois moins fine** coûte 0,05 à 0,13. Les réseaux et le découpage cassent, pas les têtes.
+@@APPAREIL@@
+
+**Ce que notre simulateur n'a jamais montré aux réseaux.** Relu dans `labo/sim2/usine.py` (`dispositif`, `prise_de_vue`, `cameras`) :
+
+| | Ce que les réseaux ont vu | L'autre appareil, mesuré sur quatre objets | À tirer au hasard |
+|---|---|---|---|
+| Lampes | toujours fixées à la caméra, à 60° au plus de son axe, 85° pour une scène sur cinq | fixes autour de l'objet, réparties de 24° à 155° de la caméra, la moitié derrière l'objet (MARTINE : 45° au plus) | la moitié des scènes avec des lampes fixes dans la pièce, de 8 à 140, jusqu'à 170° de l'axe |
+| Format | flottant, jamais saturé | JPEG 8 bits, 0,04 % de blancs coupés | 16 bits, 8 bits, JPEG de qualité 60 à 98, courbe de contraste mal inversée, blancs coupés sur 0 à 5 % des pixels |
+| Exposition | la même pour toutes les scènes, à 40 % près | réglée par lampe | un facteur de 0,2 à 5 par scène, que la chaîne doit retrouver seule |
+| Maillage | bruit de 0,01 à 0,08 mm | reconstruit, facettes de 0,6 à 0,9 mm | facettes de 0,05 à 2 mm, lissage, trous et bosses de 0 à 1 mm |
+| Finesse | 0,14 à 0,6 mm par pixel | 0,10 à 0,19 mm : la même | 0,08 à 1,5 mm, pour E223 |
+| Matières | tissus plats | peluche, fourrure, feutre, mousse, sans un reflet | poils et fibres rendus comme des fibres, pas comme un relief |
+
+**L'entraînement proposé.**
+
+1. **Loi `v8`, « appareils »** : la loi v6 (sans chaussures) avec le tableau ci-dessus, et **chaque scène photographiée par deux appareils tirés au hasard**. La même surface, les mêmes matières, deux prises de vue.
+2. **Un réseau physique neuf (D1), deux graines**, départ de t13 et non de M1 : c'est celui qui tient le mieux ailleurs. À la perte par couples s'ajoute un **accord entre les deux appareils** : un même couple de points doit recevoir la même cote, au même zéro.
+3. **Les têtes DINOv3 : apprendre leur zéro, pas seulement leur ordre.** Reprendre la recette de P9 avec (a) les mêmes deux appareils pour les photos simulées, JPEG compris, (b) un quart de vraies photos d'OpenIllumination, des objets d'une seule matière montés côte à côte, jamais les cinq gardés, (c) une perte qui punit une cote mal centrée : à cote 0, une fois sur deux « même matière », mesuré appareil par appareil.
+4. **Un zéro mesuré sur place**, sans vérité : une ou deux mires de matière connue par appareil, ou des objets d'une matière. La règle essayée le 31 décembre a échoué (E224), mais sa courbe montre que l'information y est.
+5. **Des tailles en millimètres** pour les pièces et la trame, au lieu de cellules : c'est l'étape 4, qui remonte ici pour sa part « réseaux ».
+
+| Étape | Calcul mesuré sur une L40S | On continue si |
+|---|---|---|
+| Écrire la loi v8, puis 200 scènes doublées, planches regardées en grand | une demi-journée d'écriture, 10 minutes de carte | t13, M1 et N115 y perdent autant que sur la vraie photo : c'est la porte de réalisme. Sinon, il manque encore un défaut au simulateur |
+| 12 000 scènes, deux appareils chacune | 8 à 16 h, à répartir en tâches d'une heure | |
+| D1, deux graines | 90 minutes à 3 h chacune | au tiers : aire au-dessus de 0,80 sur les trois peluches de développement (0,54 à 0,84 aujourd'hui), sans perdre plus de 0,02 chez nous |
+| Têtes recentrées (P13), deux graines, 12 000 pas | 6 h chacune | au pas 4 000 : le meilleur niveau des têtes seules tombe entre -0,5 et +0,5 chez nous **et** sur OpenIllumination (-2 des deux côtés aujourd'hui) |
+| Chaîne entière sur le juge | 6 à 10 min par objet | voir le juge |
+
+En tout, 2 à 4 jours de L40S. C'est le premier calcul à lancer, avant toute réparation de la radio ou du sac.
+
+**Le juge, à construire avant l'entraînement.** Nos objets sont usés, et une note moyenne sur nos dix-neuf objets n'a pas vu venir l'échec. Il faut un juge qu'on ne relit pas.
+
+- **Des lots scellés qui s'usent un par un.** 40 scènes de Blender faites par un agent neuf, rangées en cinq lots de huit. Chaque version finie ouvre un lot, une fois, puis ce lot rejoint le développement. Cinq lectures honnêtes, au lieu d'une.
+- **Chaque scène sous quatre appareils** : un dôme à la MARTINE, des lampes tout autour, une photo JPEG avec un maillage grossier, une photo deux fois plus fine. **La note qui compte est la plus basse des quatre**, avec l'écart entre la plus haute et la plus basse. Une méthode réglée sur un appareil s'y voit tout de suite.
+- **De vraies photos, annotées par couples et non en entier.** Dix à vingt couples de points « même matière » ou « matières différentes » par objet se posent en quelques minutes, là où une carte prend des heures. OpenIllumination a 64 objets : moins les cinq gardés et ceux déjà lus, de quoi faire trois ou quatre lots de huit. Note : la part de couples justes, et le zéro (« à cote nulle, une fois sur deux »).
+- **La taille du lot.** Sur un autre appareil, une carte réussit ou échoue : l'écart d'un objet à l'autre vaut environ 0,45 d'ARI. Huit objets ne voient qu'une différence de 0,3, vingt-quatre une différence de 0,2. Les couples de points disent plus avec moins d'objets.
+- **Une réussite, écrite d'avance** : sur un lot neuf, la plus basse des quatre notes à 0,05 de la note sur le dôme, au-dessus de celle de t13, et 85 % des couples réels justes. En dessous, on n'annonce pas que la méthode tient ailleurs.
 
 ### 1. Une tête qui dit aussi ce qu'elle a vu
 

@@ -5329,6 +5329,20 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Essai** : cinq objets d'OpenIllumination vus d'une seule matière (`obj_01_egg`, `obj_07_pumpkin2`, `obj_10_pumpkin3`, `obj_15_pumpkin4`, `obj_19_cylinder`), chaîne figée, à tous les niveaux. Seuil : le plus bas où, en moyenne, 95 % de leur surface reste dans un groupe. La même règle sur nos objets d'une seule matière (`plate`, `d01_masque`, `d02_theiere`, `rock`), pour voir si elle y retrouve à peu près -0,6.
 - **Critère, écrit le 2026-12-31 à 13:52 UTC avant de lire ces objets** : le seuil trouvé sur OpenIllumination garde le champignon à 0,87 au moins et met le hérisson à 0,50 au moins. Celui de nos objets tombe entre -0,3 et -1,2, là où leur moyenne ne bouge pas (E213). Une réussite n'entrera pas dans la chaîne figée : elle ira au plan.
 
+- **Résultat, 14:38 UTC : la règle échoue, des deux côtés.** Part de la surface dans le plus gros groupe, selon le niveau :
+
+  | | 0 | -1 | -1,5 | -2 | -2,5 | -3 | -4 |
+  |---|---|---|---|---|---|---|---|
+  | `obj_01_egg` | 1,00 | 1,00 | 1,00 | 0,96 | 0,96 | 0,91 | 0,65 |
+  | `obj_10_pumpkin3` | 0,93 | 0,93 | 0,93 | 0,91 | 0,91 | 0,91 | 0,81 |
+  | `obj_19_cylinder` | 0,88 | 0,88 | 0,88 | 0,88 | 0,88 | 0,88 | 0,78 |
+  | `obj_07_pumpkin2` | 0,97 | 0,96 | 0,96 | 0,96 | 0,96 | 0,96 | 0,24 |
+  | `obj_15_pumpkin4` | 0,84 | 0,84 | 0,84 | 0,84 | 0,84 | 0,57 | 0,50 |
+  | nos quatre objets d'une matière, moyenne | 1,00 | 1,00 | 0,96 | 0,93 | 0,77 | 0,77 | 0,66 |
+
+  Sur OpenIllumination, aucun niveau n'atteint 95 % : un morceau du cylindre et de la citrouille `obj_15` se détache même au niveau 0. Chez nous, la règle donne -1,5, hors de la plage demandée. **Rejetée telle qu'écrite.**
+- **Ce que la courbe montre quand même, sans valoir une preuve** : sur l'autre appareil, sévérer le seuil de 0 à -2,5 ne coûte que 0,01 de surface. Nos objets, eux, perdent 0,23. Le zéro n'est donc pas au même endroit d'un appareil à l'autre, et quelques objets d'une matière suffisent à le voir. Une règle « le plus bas avant que la courbe tombe » aurait donné -2,5 là-bas et -1 ici. Écrite après coup, elle ne compte pas : à poser sur d'autres objets.
+
 ### E225. L'échec sur `obj_18`, avis par avis, puis appareil par appareil
 
 - **Cadre.** `obj_18` a été lu comme preuve le 2026-12-31 à 13:41 UTC et ne peut plus en être une. Son propriétaire l'a ouvert pour comprendre. Aucun détail de sa vérité n'est en ligne. **La chaîne figée ne change pas.**
@@ -5362,6 +5376,8 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   3. **lampes tout autour de l'objet**, au lieu d'un dôme serré contre la caméra (nouveau rendu)
   4. et sur `obj_18`, l'inverse : les trente lampes les plus proches de la caméra à chaque vue
 - **Ce que j'attends** : les lampes d'abord. Nos réseaux n'ont presque jamais vu une lampe derrière l'objet. Une cause est prouvée si elle fait perdre à M1 et N115 au moins 0,10 d'aire en moyenne sur les trois scènes. Les têtes devraient tenir partout.
+
+- **Ajout, 14:47 UTC, avant lecture** : l'essai 4 se fait aussi sur les trois peluches. L'appareil a été mesuré : ses lampes sont à 90° de la caméra pour la moitié d'entre elles, 73 % sont au-delà de 60°. Dans MARTINE, aucune (45° au plus). La finesse (0,10 à 0,19 mm par pixel), la taille des objets (10 à 19 cm) et les blancs coupés (0,04 % des pixels) sont en revanche les mêmes qu'ici. Les facettes du maillage font 0,6 à 0,9 mm, contre 0,1 à 0,5. Critère : les lampes sont une cause si, avec les trente plus proches de la caméra, M1 et N115 regagnent au moins 0,10 d'aire en moyenne sur les quatre objets.
 
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
