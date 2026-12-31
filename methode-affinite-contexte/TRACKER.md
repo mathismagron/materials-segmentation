@@ -5087,6 +5087,8 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Essai** : P12 menée à ses 3 000 pas, lue sur les photos ordinaires, à la place de P9 dont elle est la suite. Une seule liste : `z` = g1, g2, L12, P12, P9b. Poids sans l'objet noté, niveau par la règle.
 - **Critère, écrit le 2026-12-31 à 09:22 UTC avant toute carte** : note attendue (E210) contre la candidate, ARI plus haut de 0,005 au moins ou deux matières pures de plus, sans que l'autre baisse, et borne basse de l'intervalle de l'ARI au-dessus de -0,005. Cartes : F à 0,5 mm pas plus bas de 0,003. Quatre scènes pas plus basses de 0,005, champignon à 0,87 au moins. Alors elle entre en lice dans la règle d'E192, à la place prévue pour P11.
 
+- **Lecture, 2026-12-31 à 11:02 UTC : rejetée, sans gain ni perte.** P12 à la place de P9 : 0,942 et 60 pures sur une carte (0,945 et 60), note attendue de 0,940 et 59,2 (0,942 et 59,4), écart de -0,002 [-0,005, +0,001]. Trois objets montent, trois baissent. Les couples qu'elle sépare mieux (manette, noyer et laiton, cafetière) étaient déjà bien rangés par la somme.
+
 ### E218. Des têtes qui se taisent quand les trois réseaux voient une différence
 
 - **Point de départ.** E208 avait essayé un veto entre groupes : les pièces se réunissaient une par une avant qu'il ait le droit de parler. Et les réseaux, à huit poses, voyaient mal la radio. Les deux raisons sont tombées : l'avis des réseaux à 24 poses est net (E214), et la règle peut se poser entre pièces.
