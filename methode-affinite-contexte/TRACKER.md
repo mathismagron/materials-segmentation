@@ -5389,6 +5389,19 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
   Tous les avis sont donc plus faibles entre deux tissus, chez nous aussi, et les têtes y disent « même matière ». **Mais la chaîne figée sépare quand même 31 de nos 32 couples de tissus** (74 sur 74 et 82 sur 84 pour les autres). Le tissu affaiblit les avis, il ne suffit pas à expliquer l'échec.
 
+- **Essai 5, écrit à 15:04 UTC avant calcul : les mesures en plus.** t13 tient (0,82), M1 et N115 non (0,62). Ils lisent les mêmes photos, mais M1 et N115 ont cinq mesures de plus (`labo.mesures2` : couleur du reflet, écart à la base, largeur, fréquence, éclairage rasant). Je les leur retire (`--sans_plus`) sur les quatre objets d'OpenIllumination, et sur le sac et la lanterne comme témoins. Elles sont la cause si M1 et N115 y gagnent au moins 0,10 d'aire en moyenne sur les quatre, sans perdre plus de 0,02 sur les deux témoins.
+
+### E226. La chaîne figée, rejouée de bout en bout sur nos propres objets
+
+- **Pourquoi, 2026-12-31 à 15:17 UTC.** En cherchant un témoin pour E225, j'ai relu la lanterne par la chaîne figée, de ses photos à sa carte. **Elle y fait 0,541, et non 0,978.** Mes notes de développement viennent d'une suite d'étapes gardées (lectures, pièces, avis), jamais de `chaine.sh` rejouée en entier avec `chaine_p9zq`. Je ne l'avais vérifiée de bout en bout que pour des versions d'avant (`moka_pot`, bouilloire). Les lectures de `dev3`, de `lego` et des preuves, elles, viennent bien de `chaine.sh` : elles ne sont pas touchées.
+- **La cause sur la lanterne est trouvée** : le veto de la couleur du reflet (`PIC`, E201). Sans lui, la relecture fait 0,87, comme avant la réparation. Avec lui, 0,54 : il coupe le cuivre en deux, et une moitié part avec le nickel. Sur les pièces de développement, la même règle donnait 0,96. **La réparation d'E201 tenait donc aux morceaux exacts d'une lecture.**
+- **Seconde conséquence, E223.** Les scènes refaites en d4 n'avaient que huit poses en tout, quand les voisines de chaque vue se choisissent d'habitude parmi vingt-quatre. Et elles passaient par `chaine.sh`, pas leur référence. La perte de 0,05 attribuée à la finesse mélange donc trois causes.
+- **Témoins lancés à 15:21 UTC**, chaîne figée inchangée :
+  1. `t24` : nos objets en d8 (et `sneakers` en d4), voisines choisies parmi toutes les poses, comme en développement
+  2. `huit` : les scènes de `dev2` en d8 avec huit poses en tout, à comparer aux mêmes en d4
+  3. `sneakers` en d2 se compare à `sneakers` en d4 rejouée, pas à la carte de développement
+- **Ce que j'attends, écrit avant lecture** : une moyenne plus basse de 0,01 à 0,04 que les 0,951 annoncés, portée surtout par la lanterne. `sneakers` entre 0,70 et 0,78. **La chaîne est dite reproduite** si la moyenne tient à 0,01 près et qu'aucun objet ne bouge de plus de 0,05. Sinon, ce sont les notes rejouées qui font foi, partout dans le bilan.
+
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
 - **Vérités de xelema, publiées le 2026-12-30** (`labels-v8`) : `obj_13_mushroom`, `obj_05_hedgehog`, `obj_04_dolphin` d'OpenIllumination. Annotées à la main, validées. **Développement seulement, jamais à l'entraînement.** Consigne : ce sont des peluches en photos JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Ne pas y adapter la chaîne. Elles servent de garde-fou : une version neuve ne doit pas y faire nettement pire que l'actuelle ni que t13. Leurs notes se donnent à part, jamais dans la moyenne des autres objets.

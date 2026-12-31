@@ -260,9 +260,9 @@ Durées lues dans les journaux d'apprentissage. **Ce que je referais autrement**
 
 Dans cet ordre. Les commandes, durées et points d'arrêt sont dans [`VULCAN.md`](VULCAN.md).
 
-1. **Une vraie chaussure jamais vue, photographiée et annotée.** C'est le but, et rien aujourd'hui ne le juge. `sneakers` a guidé le travail, `dev3` est simulé, les peluches sont hors sujet. Deux ou trois objets à plusieurs plastiques en plus diraient plus que dix entraînements : nos dix-neuf objets surestiment nos gains (+0,022 chez eux, +0,005 sur des scènes neuves).
-2. **Comprendre pourquoi la chaîne échoue sur un autre dispositif**, là où t13 réussit (`obj_18`). Changer une partie à la fois, comme dans E223, sur les objets d'OpenIllumination qui servent au développement. Pas sur `obj_18`, qui a été lu.
-3. **Rendre la chaîne indifférente à la finesse des photos**, puis lire `sneakers` en d2. Aujourd'hui, changer la finesse coûte 0,05 à 0,13 dans les deux sens. Les réseaux et les pièces cassent, pas les têtes.
+1. **Une méthode qui tient sur un autre appareil, d'autres lampes et une autre finesse.** Nous nous sommes trop spécialisés sur les photos de MARTINE. Tout gain de plus sur nos dix-neuf objets vaut moins que de cesser d'échouer ailleurs. L'entraînement proposé : des scènes photographiées chacune par deux appareils tirés au hasard (lampes, format, exposition, maillage, finesse), de vraies photos d'objets d'une seule matière, un zéro appris et pas seulement un ordre. Deux à quatre jours de L40S. C'est l'étape 0 de `VULCAN.md`.
+2. **Le juge qui va avec, avant l'entraînement.** Des lots scellés qui s'usent un par un, chaque scène sous quatre appareils, et la note la plus basse des quatre. Sur de vraies photos, des couples de points annotés en quelques minutes au lieu de cartes entières.
+3. **Une vraie chaussure jamais vue, photographiée et annotée.** C'est le but, et rien aujourd'hui ne le juge. `sneakers` a guidé le travail, `dev3` est simulé, les peluches sont hors sujet.
 4. **De vraies photos d'une même matière** sous d'autres plis, d'autres faces et d'autres finitions, pour que les réseaux cessent de couper (similicuir de `Shoe`, plastique de la bouilloire, acier). Les scènes simulées faites exprès n'ont rien changé.
 5. **Une tête qui rend aussi sa sûreté**, apprise en entier avec des façades planes sans reflet, pour que la radio se sépare.
 

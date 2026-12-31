@@ -256,13 +256,15 @@ python -m labo.reunir essayer <pièces> $S/lectures/m_W.json $S/cartes/w --essai
 
 En tout, 2 à 4 jours de L40S. C'est le premier calcul à lancer, avant toute réparation de la radio ou du sac.
 
-**Le juge, à construire avant l'entraînement.** Nos objets sont usés, et une note moyenne sur nos dix-neuf objets n'a pas vu venir l'échec. Il faut un juge qu'on ne relit pas.
+**Le juge, à construire et à prouver avant l'entraînement.** Nos objets sont usés, et une note moyenne sur nos dix-neuf objets n'a pas vu venir l'échec. Un premier plan du juge a été attaqué par un agent neuf, et sa plus grosse faille était réelle : des appareils simulés, avec les défauts mêmes que l'entraînement enseigne, ne mesurent que « tenir dans notre simulateur ». Voici le plan corrigé.
 
-- **Des lots scellés qui s'usent un par un.** 40 scènes de Blender faites par un agent neuf, rangées en cinq lots de huit. Chaque version finie ouvre un lot, une fois, puis ce lot rejoint le développement. Cinq lectures honnêtes, au lieu d'une.
-- **Chaque scène sous quatre appareils** : un dôme à la MARTINE, des lampes tout autour, une photo JPEG avec un maillage grossier, une photo deux fois plus fine. **La note qui compte est la plus basse des quatre**, avec l'écart entre la plus haute et la plus basse. Une méthode réglée sur un appareil s'y voit tout de suite.
-- **De vraies photos, annotées par couples et non en entier.** Dix à vingt couples de points « même matière » ou « matières différentes » par objet se posent en quelques minutes, là où une carte prend des heures. OpenIllumination a 64 objets : moins les cinq gardés et ceux déjà lus, de quoi faire trois ou quatre lots de huit. Note : la part de couples justes, et le zéro (« à cote nulle, une fois sur deux »).
-- **La taille du lot.** Sur un autre appareil, une carte réussit ou échoue : l'écart d'un objet à l'autre vaut environ 0,45 d'ARI. Huit objets ne voient qu'une différence de 0,3, vingt-quatre une différence de 0,2. Les couples de points disent plus avec moins d'objets.
-- **Une réussite, écrite d'avance** : sur un lot neuf, la plus basse des quatre notes à 0,05 de la note sur le dôme, au-dessus de celle de t13, et 85 % des couples réels justes. En dessous, on n'annonce pas que la méthode tient ailleurs.
+- **Un contrôle d'abord, sans quoi le juge ne vaut rien : la chaîne figée doit y échouer, et t13 y faire mieux**, comme sur `obj_18`. Si elle réussit, le juge ne montre pas ce qui nous arrive, et on ne lance aucun entraînement.
+- **De vraies photos d'objets à plusieurs matières, prises par un autre appareil.** C'est la note qui décide. OpenIllumination n'a que 20 objets photographiés lampe par lampe, presque tous d'une seule matière : cela ne suffit pas. Il faut donc en photographier (une dizaine d'objets, avec le banc des encadrants ou un simple appareil fixe et des lampes déplacées), ou en trouver.
+- **Annoter des couples de points, pas des cartes entières.** Dix à vingt couples « même matière » et autant de couples « matières différentes » par objet, en quelques minutes. **Les deux sortes se notent à part** : répondre « même matière » partout ne doit rien rapporter.
+- **Des lots scellés qui s'usent un par un.** Chaque version finie ouvre un lot, une seule fois, puis ce lot rejoint le développement.
+- **Les scènes simulées ne font que le tri.** Quarante scènes faites par un agent neuf, chacune sous quatre appareils, disent vite si une version s'effondre. La note est la plus basse des quatre. Une réussite là ne prouve rien sur de vraies photos.
+- **La taille du lot.** Sur un autre appareil, une carte réussit ou échoue : l'écart d'un objet à l'autre vaut environ 0,45 d'ARI. Huit objets ne voient qu'une différence de 0,3, vingt-quatre une différence de 0,2. Les couples de points disent plus avec moins d'objets. Le bruit de cette note est à mesurer avant de fixer un seuil.
+- **Une réussite, écrite d'avance** : sur un lot réel neuf, 85 % de chaque sorte de couples justes, et mieux que t13. En dessous, on n'annonce pas que la méthode tient ailleurs.
 
 ### 1. Une tête qui dit aussi ce qu'elle a vu
 
