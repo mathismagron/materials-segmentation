@@ -4583,6 +4583,25 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Une seule liste** : `t13+M1+N115+o~+p~`, `o` = g1, g2, L12, `p` = P9, P9b. Poids sans l'objet noté, niveau par la règle.
 - **Critère, écrit à 01:20 UTC avant de lire un poids ou une note**, face à la même liste en une seule moyenne (P9 et P9b, E192) : (1) dix-neuf objets, au moins 58 matières entières et pures, ARI et F-score à 0,5 mm pas plus bas de 0,003. (2) Quatre scènes d'E156 : ARI à 0,905 au moins (0,880 avec P9, 0,913 avant) et `s10_sneaker` à 0,85 au moins. (3) Champignon à 0,87 au moins. Les trois doivent tenir.
 
+### E195. Les couleurs vives étaient brûlées avant d'être lues
+
+- **D'où elle vient** : Helium, en regardant les photos en grand, dit que le reflet « sature sur le corps clair » du sac et que les blancs de `s10_sneaker` et de la radio sont « brûlés ». J'ai compté les pixels à 254 ou plus dans une couleur au moins, dans les images que lisent les têtes (2026-12-31 à 01:20 UTC, `brule.py`), image sans reflet puis photos sous une lampe :
+
+  | | sans reflet | sous une lampe |
+  |---|---|---|
+  | **sac, cuir rouge** | **94 %** | **54 %** |
+  | tambour, peau tendue et bois brut | 78 %, 66 % | 4 %, 2 % |
+  | masque, bois | 65 % | 16 % |
+  | radio, plastique satiné et brillant | 59 %, 29 % | 4 %, 1 % |
+  | perceuse, plastique satiné | 36 % | 11 % |
+  | `Shoe`, doublure rose | 27 % | 6 % |
+  | `sneakers`, bande jaune | 21 % | 0 % |
+  | `sneakers`, blancs | 1 à 3 % | 0 % |
+
+- **La cause** (`labo.lampes`) : l'exposition met à 0,9 le 97e centile de la **moyenne** des trois couleurs. Un rouge ou un jaune vif dépasse donc 1 dans sa couleur la plus forte et s'écrase : la pièce devient plate, sans grain ni reflet. Personne ne l'avait vu, moi compris. L'entraînement développe ses photos de la même façon.
+- **Correctif** : `labo.lampes reel --vive` règle l'exposition sur la plus forte des trois couleurs. Rien d'autre ne change, aucune tête n'est réapprise. Les cinq avis de la liste à deux graines (g1, g2, L12, P9, P9b) sont relus, N115 et les pièces gardent l'ancienne lecture.
+- **Critère, écrit à 01:32 UTC avant toute lecture**, face à la même liste sur les anciennes photos (E192) : (1) dix-neuf objets, ARI plus haut de 0,005 au moins ou deux matières entières et pures de plus, sans que l'autre ni le F-score à 0,5 mm baissent de plus de 0,003. (2) Le gain ne vient pas de `sneakers` seule : ARI moyen sans elle pas plus bas. (3) Quatre scènes d'E156 pas plus basses qu'avec les anciennes photos, champignon à 0,87 au moins.
+
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
 - **Vérités de xelema, publiées le 2026-12-30** (`labels-v8`) : `obj_13_mushroom`, `obj_05_hedgehog`, `obj_04_dolphin` d'OpenIllumination. Annotées à la main, validées. **Développement seulement, jamais à l'entraînement.** Consigne : ce sont des peluches en photos JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Ne pas y adapter la chaîne. Elles servent de garde-fou : une version neuve ne doit pas y faire nettement pire que l'actuelle ni que t13. Leurs notes se donnent à part, jamais dans la moyenne des autres objets.

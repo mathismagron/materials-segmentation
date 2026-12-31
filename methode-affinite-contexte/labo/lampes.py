@@ -50,10 +50,11 @@ def exposition(clartes):
 
 
 @torch.no_grad()
-def images(lot, k=6, premiere=None, brutes=False):
+def images(lot, k=6, premiere=None, brutes=False, vive=False):
     """Images [k + 1, H q, W q, 3] uint8 (la base d'abord), masque des pixels et lampes gardées, d'un `Lot` à une vue ou plus.
 
-    `brutes` : rend à la place ce qu'il faut pour développer plus tard, à une exposition commune à tout l'objet (`developper`)."""
+    `brutes` : rend à la place ce qu'il faut pour développer plus tard, à une exposition commune à tout l'objet (`developper`).
+    `vive` (E195) : l'exposition se règle sur la plus forte des trois couleurs et non sur leur moyenne. Un cuir rouge avait 94 % de pixels brûlés dans le rouge : il perdait son grain et son reflet."""
     touche = lot.Ng.abs().sum(1) > 0
     n, L = len(lot.px), len(lot.mu)
     base, rad = torch.zeros(n, 3, device=lot.P.device), torch.zeros(n, L, 3, device=lot.P.device)
@@ -73,7 +74,7 @@ def images(lot, k=6, premiere=None, brutes=False):
     centre = lot.P[touche].mean(0)
     pris = choisir((lot.Lp[0] - centre).cpu().numpy().astype(np.float64), part, k, premiere)
     x = torch.cat([base[:, None], rad[:, pris]], 1).clamp_min(0)  # [n, k + 1, 3]
-    brut = {"x": x, "clarte": base[touche].mean(-1), "px": lot.px, "forme": (lot.H * lot.q, lot.W * lot.q), "sur": touche & (base.sum(1) > 0)}
+    brut = {"x": x, "clarte": base[touche].amax(-1) if vive else base[touche].mean(-1), "px": lot.px, "forme": (lot.H * lot.q, lot.W * lot.q), "sur": touche & (base.sum(1) > 0)}
     if brutes:
         t = brut["clarte"]
         return {**{c: v.cpu() if torch.is_tensor(v) else v for c, v in brut.items()}, "x": x.half().cpu(), "clarte": t[torch.randperm(len(t), device=t.device)[:200_000]].cpu()}, pris
@@ -143,9 +144,9 @@ def reel(a):
                 assert all(np.array_equal(c[x], d["place"][x]) for x in ("forme", "origine", "cellules")), f"{nom} : cadre différent"
                 d = {"ref": d["ref"], "place": d["place"]}
                 if a.commune:
-                    gardees.append((nom, d, *images(depuis_cache(c, None, a.dev), a.lampes, brutes=True)))
+                    gardees.append((nom, d, *images(depuis_cache(c, None, a.dev), a.lampes, brutes=True, vive=a.vive)))
                 else:
-                    ecrire(nom, d, *images(depuis_cache(c, None, a.dev), a.lampes))
+                    ecrire(nom, d, *images(depuis_cache(c, None, a.dev), a.lampes, vive=a.vive))
             if gardees:  # E161 : une seule exposition par objet. Un même point garde sa clarté d'une vue à l'autre
                 expo = exposition(torch.cat([b["clarte"][:20_000] for _, _, b, _ in gardees]))
                 for nom, d, b, pris in gardees:
@@ -196,6 +197,7 @@ if __name__ == "__main__":
     r.add_argument("--lampes", type=int, default=6)
     r.add_argument("--dev", default="cuda")
     r.add_argument("--preuve_finale", action="store_true")
+    r.add_argument("--vive", action="store_true", help="exposition réglée sur la plus forte des trois couleurs : une couleur vive n'est plus brûlée (E195)")
     r.add_argument("--commune", action="store_true", help="une seule exposition pour toutes les poses de l'objet, au lieu d'une par vue (E161)")
     r.set_defaults(faire=reel)
     l = s.add_parser("lister")

@@ -79,3 +79,15 @@ def test_une_seule_exposition_par_objet():
     ta, tb = (lampes.developper(v, expo)[0] for v in (a, b))
     assert ta[0, 0, 0, 0] == tb[0, 0, 0, 0] and ta[0, 19, 0, 0] > 200
     assert lampes.developper(b, lampes.exposition(b["clarte"]))[0][0, 0, 0, 0] > 200
+
+
+def test_une_couleur_vive_n_est_plus_brulee():
+    """E195 : un rouge vif réglé sur la moyenne des couleurs dépasse 1 dans le rouge, réglé sur la plus forte il garde son grain."""
+    import torch
+
+    from labo.lampes import _srgb, exposition
+
+    grain = 1 + 0.1 * torch.randn(5000, 1, generator=torch.Generator().manual_seed(0))
+    rouge = torch.tensor([[0.6, 0.1, 0.1]]) * grain
+    brule = lambda clarte: float((_srgb(rouge * exposition(clarte))[:, 0] >= 0.996).float().mean())
+    assert brule(rouge.mean(-1)) > 0.95 and brule(rouge.amax(-1)) < 0.05
