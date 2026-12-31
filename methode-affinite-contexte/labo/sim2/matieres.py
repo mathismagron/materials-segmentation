@@ -283,11 +283,12 @@ def assortiment(alea, K, theme, pas, sortes=None, essais=60, regle=None):
     return s
 
 
-def voisines(alea, K, theme, pas, essais=80):
-    """Loi v6 : `K` substances, dont deux ou trois du même genre que l'oeil peut confondre et que la règle sépare sûrement (`separables`). Rend (substances, genre, combien de voisines).
+def voisines(alea, K, theme, pas, essais=80, genre=None):
+    """`genre` « eclat seul » (loi v7) : les voisines sont lisses, sans aucune trame, et portent la marque `voisine`. Loi v6 : `K` substances, dont deux ou trois du même genre que l'oeil peut confondre et que la règle sépare sûrement (`separables`). Rend (substances, genre, combien de voisines).
 
     Dans nos lots, deux métaux de couleurs différentes ne cohabitent que dans 0 à 10 % des scènes, et deux plastiques d'éclats différents dans 2 à 4 %. Les réseaux y disaient « même matière » (cuivre et nickel, plastique satiné et brillant)."""
-    genre, s = alea.choices(("metaux", "eclats", "etoffes"), (0.4, 0.35, 0.25))[0], []
+    seul = genre == "eclat seul"
+    genre, s = "eclats" if seul else alea.choices(("metaux", "eclats", "etoffes"), (0.4, 0.35, 0.25))[0], []
     n = min(max(K, 2), alea.choice((2, 2, 3)))
     libres = alea.sample(list(TEINTES_METAL), len(TEINTES_METAL) - 1 if alea.random() < 0.7 else len(TEINTES_METAL))
     for _ in range(essais * n):
@@ -298,8 +299,10 @@ def voisines(alea, K, theme, pas, essais=80):
             m = substance(alea, "metal", pas, alea.choice(TEINTES_METAL[couleur]))
         else:
             m = substance(alea, alea.choice(ECLATS if genre == "eclats" else ETOFFES), pas)
-            if genre == "eclats" and alea.random() < 0.6:
+            if genre == "eclats" and (seul or alea.random() < 0.6):
                 m["A"] = None  # lisses toutes les deux : il ne reste que l'éclat
+            if seul:
+                m["voisine"] = True
         if all(separables(m, x, pas) for x in s):
             s.append(m)
     n, poids = len(s), PAR_THEME[theme]

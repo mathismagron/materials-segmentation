@@ -5038,6 +5038,16 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Lecture, 2026-12-31 à 07:48 UTC : rejetée nettement.** Sur les couples hésitants, hors objet, l'aire passe bien de 0,776 à **0,838**. Mais la note attendue tombe de 0,942 à **0,905** (écart de -0,037, intervalle de -0,073 à -0,008) et 53,1 matières pures au lieu de 59,4. La lanterne perd 0,18, la jarre 0,25, `sneakers` 0,10, la manette 0,11.
 - **Ce que cela apprend.** Mieux juger la moyenne des couples n'est pas ce qui fait une bonne carte. Une réunion à tort entre deux grandes matières efface tout ce que cent couples mieux jugés rapportent, et P9 seule se trompe rarement mais lourdement (cuivre et nickel, coque de la manette). La somme de sept avis vaut moins en moyenne et protège mieux du pire. **L'aire entre pièces ne doit plus servir de critère d'adoption.**
 
+### E216. Deux pièces lisses de la même couleur, où seul l'éclat diffère
+
+- **Point de départ, 2026-12-31 à 08:12 UTC.** P11 a échoué, et j'en avais conclu que nos scènes simulées contenaient déjà la question. En regardant leurs couleurs, non. Sur les 98 couples de matières du lot de contrôle au miroir (`cw7`), aucun n'a la même couleur des deux côtés. La loi v6 donne à chaque matière sa propre nuance (« ton sur ton »).
+- **Première explication, réfutée à 08:12 UTC.** Je pensais que la tête suivait la nuance. Or P9 fait aussi bien quand tout l'objet a une seule couleur : aire de 0,913 pour 80 scènes d'une couleur, 0,910 quand chaque matière a la sienne, 0,903 quand les couleurs n'ont aucun lien (`vD1`, déjà apprise). Dans ces scènes, les matières se distinguent aussi par leur trame ou leur relief.
+- **Ce qui manque vraiment** : deux pièces lisses, sans trame, de la même couleur. C'est la radio (deux plastiques du même ivoire), la coque de la manette, le vernis de `s10_sneaker`. Loi `v7` (`labo.sim2.usine`) : les matières voisines y sont toutes lisses et partagent une couleur, ou deux couleurs tirées par pièce sans regarder la matière. Pas de décor ni d'imprimé.
+- **Critère, écrit le 2026-12-31 à 08:16 UTC avant tout calcul.**
+  1. Lot de contrôle `cv7`, 100 graines (98700 à 98799), lampes au miroir. Si P9 y fait plus de 0,90 d'aire, l'idée s'arrête : ce n'est pas non plus ce qui manque. Sous 0,80, la lacune est prouvée.
+  2. Alors essai P12 : 1 000 scènes v7 pour 40 % des exemples simulés, départ P9, 3 000 pas au plus. Au pas 1 000, radio lue avec les lampes au miroir : brillant et satiné sous +1 (P9 à +2,3), arrêt sinon. Cote dans une même matière pas plus basse de 0,3.
+  3. Cartes, au même critère que P11 (E209).
+
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
 - **Vérités de xelema, publiées le 2026-12-30** (`labels-v8`) : `obj_13_mushroom`, `obj_05_hedgehog`, `obj_04_dolphin` d'OpenIllumination. Annotées à la main, validées. **Développement seulement, jamais à l'entraînement.** Consigne : ce sont des peluches en photos JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Ne pas y adapter la chaîne. Elles servent de garde-fou : une version neuve ne doit pas y faire nettement pire que l'actuelle ni que t13. Leurs notes se donnent à part, jamais dans la moyenne des autres objets.

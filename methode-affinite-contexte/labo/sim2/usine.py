@@ -93,6 +93,7 @@ PIECES = {
 RESERVE = (12_000, 20_000)  # scènes du réseau qui lit l'avis d'une tête (loi v4) : d'autres modèles de chaussures que ceux de la tête
 # Loi v5 (E155) : la loi v4, où une même matière moulée est nervurée ici et lisse là
 # Loi v6 (E190) : la loi v4 sans chaussures ni recettes d'habillage, où deux ou trois matières voisines cohabitent toujours (`matieres.voisines`)
+# Loi v7 (E216) : la loi v6 où les voisines sont lisses et de la même couleur, parfois de deux couleurs croisées avec les matières. Seul l'éclat donne la réponse
 FAMILLES_V6 = {"objet_usage": (10, "usage", "modele"), "metal_assemble": (8, "metal", "modele"), "cuisine": (6, "cuisine", "modele"), "textile": (5, "textile", "modele"), "petites_pieces": (5, "usage", "modele"),
                "nature_morte": (6, "tout", "groupe"), "echantillons": (7, "tout", "plaque"), "forme_abstraite": (6, "tout", "forme")}
 FIN = 1300  # pixels au plus dans le diamètre d'une chaussure (loi v4)
@@ -615,9 +616,9 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
         assert base in ("v3", "v4", "v5") and plus in ("mesurees", "vrais", *B.FORCEES), loi
     forcee = plus in ("tissus", "tissus_simules", "souples")
     nervures = base == "v5"  # la loi v4, où une même matière moulée peut être nervurée ici et lisse là
-    riche, voisins = base in ("v4", "v5", "v6"), base == "v6"  # comme la loi v3, avec des chaussures plus riches
-    assert base in ("v1", "v2", "v3", "v4", "v5", "v6", "sombre") and set(sans) <= {"etats", "metaux", "lueur", "proches", "chaussures"}, loi
-    familles = {"v2": FAMILLES_V2, "v3": FAMILLES_V3, "v4": FAMILLES_V4, "v5": FAMILLES_V4, "v6": FAMILLES_V6}.get(base, FAMILLES)
+    riche, voisins, eclat_seul = base in ("v4", "v5", "v6", "v7"), base in ("v6", "v7"), base == "v7"  # comme la loi v3, avec des chaussures plus riches
+    assert base in ("v1", "v2", "v3", "v4", "v5", "v6", "v7", "sombre") and set(sans) <= {"etats", "metaux", "lueur", "proches", "chaussures"}, loi
+    familles = {"v2": FAMILLES_V2, "v3": FAMILLES_V3, "v4": FAMILLES_V4, "v5": FAMILLES_V4, "v6": FAMILLES_V6, "v7": FAMILLES_V6}.get(base, FAMILLES)
     base = "v3" if riche else base
     if "chaussures" in sans:  # « v4-chaussures » : les autres objets seuls, avec leurs décors francs
         familles = {k: x for k, x in familles.items() if not k.startswith("chaussure")}
@@ -739,7 +740,7 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
             K = 2
         if voisins:
             K = alea.choices((2, 3, 4, 5, 6), (0.3, 0.3, 0.2, 0.12, 0.08))[0]
-            mats, genre, _ = M.voisines(alea, K, theme_mat, pas)
+            mats, genre, _ = M.voisines(alea, K, theme_mat, pas, genre="eclat seul" if eclat_seul else None)
         else:
             mats = M.assortiment(alea, K, theme_mat, pas, regle=functools.partial(M.distinctes, couleur_nette=True) if proches else None)
         K = len(mats)
@@ -807,6 +808,8 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
             mode = "liee"
         if voisins and genre != "metaux" and alea.random() < 0.7:  # tout du même blanc, du même noir ou de la même teinte : seul l'éclat ou la trame parle
             mode = "ton"
+        if eclat_seul:
+            mode = "commune"
         n_pieces, palette = int(m.piece.max()) + 1, [couleur(alea)]
         m.teinte = np.zeros(len(m.f), int)
     if origine == "pieces" or base == "sombre" or forcee:
@@ -820,6 +823,14 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
             palette.append(alea.choice([c for j, c in enumerate(palette) if j != k]) if alea.random() < 0.4 else couleur(alea))
             poser(m, "teinte", zone(alea, h, m, taille)[1], len(palette) - 1)
             m.teinte = np.where(m.mat == k, m.teinte, m.mat)
+    elif mode == "commune":  # les voisines partagent une couleur, ou deux tirées par pièce sans regarder la matière. Les autres ont la leur
+        if alea.random() < 0.5:
+            palette.append(couleur(alea))
+        m.teinte = h.integers(0, len(palette), n_pieces)[m.piece]
+        for k, x in enumerate(mats):
+            if not x.get("voisine"):
+                palette.append(couleur(alea))
+                m.teinte = np.where(m.mat == k, len(palette) - 1, m.teinte)
     elif mode == "ton":
         if alea.random() < 0.65:  # le plus souvent, une même matière sort du même bain : son blanc est à elle, un peu différent des autres
             palette, accents = ton_sur_ton(alea, h, len(mats), n_pieces)
@@ -834,8 +845,8 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
         else:
             for k in range(1, len(palette)):
                 poser(m, "teinte", zone(alea, h, m, taille)[1], k)
-    decore = riche and roles is None and alea.random() < 0.55  # loi v4 : plus de décors francs, surtout sous un vernis ou un émail, où l'avis visuel se trompe le plus (E149)
-    if base != "sombre" and not forcee and (decore or alea.random() < (0.55 if famille == "bibelot" else 0.25)):  # imprimés et décors : que de la couleur
+    decore = riche and roles is None and not eclat_seul and alea.random() < 0.55  # loi v4 : plus de décors francs, surtout sous un vernis ou un émail, où l'avis visuel se trompe le plus (E149)
+    if base != "sombre" and not forcee and not eclat_seul and (decore or alea.random() < (0.55 if famille == "bibelot" else 0.25)):  # imprimés et décors : que de la couleur
         for _ in range(alea.randint(2, 6) if decore else alea.randint(1, 4)):
             palette.append(couleur(alea))
             poser(m, "teinte", zone(alea, h, m, taille, alea.random() < 0.35, pas)[1], len(palette) - 1)
@@ -843,7 +854,7 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
     # État et réflectance aux coins
     if getattr(m, "uv", None) is None:
         m.uv = coordonnees(m, alea, taille)
-    propre = alea.random() < (0.6 if riche and roles is not None else 0.25)  # une chaussure photographiée est le plus souvent propre
+    propre = alea.random() < (0.6 if riche and roles is not None else 0.25) or eclat_seul  # une chaussure photographiée est le plus souvent propre
     vrais = [k if x else -1 for k, x in enumerate(mats)]
     if riche and roles is not None and not plus:
         changer_de_trame(m, mats, vrais, alea, h, taille)
@@ -863,7 +874,7 @@ def fabriquer(graine, res, famille=None, jumeau=None, tour=False, loi="v1"):
     geo, fiches = attributs(m, mats, etats, np.array(palette), h, alea, mode, taille, bas, g, lent, base != "v1" and "metaux" not in sans)
     if base == "sombre":  # pas d'imprimé : une vraie image est claire
         S.veiner(alea, h, m, geo, mats, [veines[k] for k in presents], taille)
-    elif not forcee:
+    elif not forcee and not eclat_seul:
         imprimer(m, geo, fiches, mats, alea, taille, {k for x in voisines for k in x})
         if base == "v3" and any(x and x["sur"] in ("pierre", "bois") for x in mats):  # marbre veiné, fil du bois : de la couleur dans une même matière
             from labo.sim2 import sombre as S

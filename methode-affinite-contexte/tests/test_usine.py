@@ -155,6 +155,18 @@ def test_des_voisines_surement_separables(monkeypatch):
     assert np.mean(deux) > 0.9
 
 
+def test_l_eclat_seul(monkeypatch):
+    """Loi v7 : les voisines n'ont aucune trame, la règle les sépare quand même, et elles sont marquées pour partager leur couleur."""
+    from labo.sim2.matieres import ECLATS, separables, voisines
+
+    monkeypatch.setattr(Fiches, "table", ToutesTuiles())
+    for g in range(100):
+        s, genre, n = voisines(random.Random(g), 2 + g % 3, "tout", PAS, genre="eclat seul")
+        assert genre == "eclats" and all(x["A"] is None and x["sorte"] in ECLATS and x["voisine"] for x in s[:n])
+        assert not any(x.get("voisine") for x in s[n:])
+        assert all(separables(a, b, PAS) for i, a in enumerate(s) for b in s[:i])
+
+
 def test_les_anciennes_lois_tirent_les_memes_metaux(monkeypatch):
     monkeypatch.setattr(Fiches, "table", ToutesTuiles())
     a, b = random.Random(3), random.Random(3)
