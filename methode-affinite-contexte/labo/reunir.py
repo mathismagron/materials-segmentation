@@ -154,9 +154,12 @@ def avec_plus(M, dossier, poids):
         return M
     from labo import trame
 
-    c, sure, p = trame.cote_des_pieces(Path(dossier) / f"{M['objet']}.npz")
+    f = Path(dossier) / f"{M['objet']}.npz"
+    c, sure, p = trame.cote_des_pieces(f)
     assert p == trame.empreinte(M["l"]), f"{M['objet']} : la mesure a été lue sur d'autres pièces"
-    return {**M, "T": M["T"] + poids * c.clip(*trame.BORNES) * sure * ~np.eye(len(c), dtype=bool) * M["n"][:, None] * M["n"]}
+    with np.load(f) as z:  # `labo.miroir` peut aussi réunir : ses bornes sont écrites avec lui
+        bornes = tuple(z["bornes"]) if "bornes" in z else trame.BORNES
+    return {**M, "T": M["T"] + poids * c.clip(*bornes) * sure * ~np.eye(len(c), dtype=bool) * M["n"][:, None] * M["n"]}
 
 
 def reunir(M, niveau=NIVEAU, seuil=SEUIL, graine=0, memo=None, contact=0):
