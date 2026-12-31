@@ -5106,6 +5106,17 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
 - **Une suite écartée sans calcul, 2026-12-31 à 10:24 UTC** : réunir deux morceaux très brillants dont le reflet a la même couleur au pic, pour qu'un métal brut et poli ne fasse qu'une matière (`moka_pot` ici, l'acier de `s12_montre` ailleurs). Lue sur 35 matières brillantes de nos objets, la couleur du pic est la même, au centième près, pour l'acier (-0,01, 0,01), un plastique satiné (0,01, 0,00), un émail (0,00, -0,01) et une terre polie (0,01, 0,00). Elle ne désigne un métal que s'il est coloré, et aucun métal coloré n'est coupé aujourd'hui.
 
+### E219. Apprendre à la tête à dire qu'elle n'a rien vu
+
+- **Cause visée** : l'assurance des têtes là où leurs photos ne montrent rien (E216, E218). C'est elle qui garde la radio réunie.
+- **`labo.surete`** : une petite branche posée sur les couches cachées de P9, qui reste figée comme DINOv3. Elle rend un doute positif par pixel. La cote devient biais, moins distance au carré, moins le doute de chaque côté. Apprise par la même perte, elle ne peut que rapprocher un « oui » de zéro. Ce que la tête sait séparer reste séparé.
+- **Apprentissage** : 1 500 pas (environ 25 minutes), scènes simulées seules, 40 % de scènes à éclat seul (v7), mêmes autres lots que P12.
+- **Emploi** : un doute moyen par pièce, puis une colonne de plus dans la somme, moins le doute des deux pièces, avec un poids positif appris sans l'objet noté.
+- **Critère, écrit le 2026-12-31 à 10:36 UTC avant tout calcul.**
+  1. Sur nos objets : doute moyen des deux plastiques de la radio plus haut de 0,5 au moins que celui du tissu, du noyer, et des lacets et de la tige de `sneakers`. Sinon elle n'a pas compris, arrêt.
+  2. Erreur entre pièces, objet laissé de côté, plus basse de 2 % au moins avec la colonne, et son poids au-dessus de zéro.
+  3. Note attendue contre la candidate, au critère d'E217. La lecture à toutes les poses est donnée à côté, elle ne décide pas.
+
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
 - **Vérités de xelema, publiées le 2026-12-30** (`labels-v8`) : `obj_13_mushroom`, `obj_05_hedgehog`, `obj_04_dolphin` d'OpenIllumination. Annotées à la main, validées. **Développement seulement, jamais à l'entraînement.** Consigne : ce sont des peluches en photos JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Ne pas y adapter la chaîne. Elles servent de garde-fou : une version neuve ne doit pas y faire nettement pire que l'actuelle ni que t13. Leurs notes se donnent à part, jamais dans la moyenne des autres objets.

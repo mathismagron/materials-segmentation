@@ -392,8 +392,8 @@ def tirer(e, n, g, q=None):
     return ou[cles.topk(min(n, len(ou))).indices]
 
 
-def pertes(vues, classes, biais, simulee, g, n=1200, ancres=1500, voisins=16, entre=0.4, par_piece=False):
-    """(perte entre points de toute la vue, perte entre points proches). `vues` : [(z [D, h, w], matière [h, w], pièce [h, w])], une ou deux poses d'une même scène."""
+def pertes(vues, classes, biais, simulee, g, n=1200, ancres=1500, voisins=16, entre=0.4, par_piece=False, doutes=None):
+    """(perte entre points de toute la vue, perte entre points proches). `vues` : [(z [D, h, w], matière [h, w], pièce [h, w])], une ou deux poses d'une même scène. `doutes` : [h, w] par vue, retiré de la cote des deux côtés (`labo.surete`), la perte locale n'est alors pas calculée."""
     I = [tirer(e, n // len(vues), g, q if par_piece and simulee else None) for _, e, q in vues]
     if sum(map(len, I)) < 50:
         return None
@@ -402,6 +402,9 @@ def pertes(vues, classes, biais, simulee, g, n=1200, ancres=1500, voisins=16, en
     p = torch.cat([q.flatten()[i] + 100_000 * k for k, ((_, _, q), i) in enumerate(zip(vues, I))])
     c, n2 = classes[a], Zi.square().sum(1)
     S = biais - (n2[:, None] + n2[None] - 2 * Zi @ Zi.T).clamp_min(0)  # `cdist` rend un gradient infini à distance nulle
+    if doutes is not None:
+        t = torch.cat([d.flatten()[i].float() for d, i in zip(doutes, I)])
+        S = S - t[:, None] - t[None]
     meme = a[:, None] == a[None]
     poids = (meme | (c[:, None] != c[None])).float().fill_diagonal_(0)
     if simulee:  # parts des paires « même matière » : dans une pièce, entre deux pièces séparées, entre deux poses
@@ -419,6 +422,8 @@ def pertes(vues, classes, biais, simulee, g, n=1200, ancres=1500, voisins=16, en
         loin = (lieu[:, None] - lieu[None]).abs().amax(-1) > 90
         poids = poids * ~((c[:, None] == TISSU) & (c[None] == TISSU) & loin)
     grande = entropie(S, meme, poids) * (1.0 if len(torch.unique(a)) > 1 else 0.3)  # une seule matière en vue : elle doit rester une, mais elle ne dit rien des autres
+    if doutes is not None:
+        return grande, None
     L = [x for (z, e, _), i in zip(vues, I) if len(i) for x in [proches(z, e, i, classes, biais, g, ancres // len(vues), voisins)] if x is not None]
     return grande, torch.stack(L).mean() if L else None
 
