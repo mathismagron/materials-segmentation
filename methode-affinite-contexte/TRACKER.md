@@ -4879,6 +4879,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
 - **Lecture, 2026-12-31 à 03:01 UTC : critère tenu, adopté.** F à 0,5 mm de 0,822 à **0,830** (neuf objets en hausse, un en baisse de 0,007), F à 1 mm de 0,861 à 0,867, ARI de 0,950 à **0,951**. `sneakers` de 0,634 à 0,651, `moka_pot` de 0,841 à 0,856, sac de 0,793 à 0,810. Le gain est petit et présent presque partout, ce qu'on attend d'un flou retiré.
 - **Trois graines pour les bords seulement, critère écrit le 2026-12-31 à 05:45 UTC** : la même carte à deux graines, où P9c partage la part des têtes au pixel dans la reprise des bords (0,19 chacune). F à 0,5 mm plus haut de 0,003 au moins, ARI pas plus bas de 0,001, pas plus de deux objets en baisse de plus de 0,01.
+  - **Lecture, 05:48 UTC : aucun effet** (F 0,830 et ARI 0,951 des deux côtés, aucun objet ne bouge de plus de 0,01). Rejeté, deux graines suffisent aux bords.
 
 ### E208. Quand les trois réseaux disent non, à clarté proche
 
