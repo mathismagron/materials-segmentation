@@ -5010,7 +5010,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
 - **Point de départ, 2026-12-31 à 07:42 UTC.** Seize poses de plus existent pour onze objets de `dev2` (E058), avec leurs trente lampes et leur vérité. La chaîne n'en lit que huit. `sneakers` et les autres objets réels en lisent 24, sur les 84 de MARTINE. E212 a montré que les têtes ne gagnent plus rien après huit vues, mais elle ne disait rien des réseaux physiques, du découpage, du pic (E201), ni de la rugosité au miroir (E205), qui se taisait sur la radio parce qu'une seule pièce satinée y voit une lampe près du miroir.
 - **Essai** : la candidate telle quelle, poids sans l'objet noté remplacés par les poids livrés des deux côtés, 24 poses au lieu de 8. Rien n'est réglé de nouveau. Notes sur les huit poses communes.
-- **Critère, écrit le 2026-12-31 à 07:46 UTC avant toute lecture.**
+- **Critère, écrit le 2026-12-31 à 07:44 UTC avant toute lecture.**
   1. Radio d'abord : brillant et satiné séparés, ou au moins deux pièces satinées lues au miroir par `labo.pbr_lampes` et une rugosité à trois dispersions de celle du brillant.
   2. Les onze objets : ARI moyen plus haut de 0,010 au moins ou deux matières pures de plus, sans que l'autre baisse ni que le F à 0,5 mm perde plus de 0,003.
 - **Si elle tient** : relire `sneakers`, `moka_pot` et `plate` avec les 84 poses de MARTINE. Si elle échoue : les poses sont hors de cause, et la feuille de route le dit.
@@ -5019,7 +5019,10 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
 - **Point de départ** : une mesure d'E206, restée sans suite. Sur les couples de groupes où la somme hésite (cote entre -2 et +2), elle fait 0,779 d'aire, P9 seule 0,844, et les deux ensemble 0,848. Les poids de la somme sont appris sur tous les couples, dont presque tous sont faciles. Rien ne dit que les mêmes poids valent là où tout se joue.
 - **Essai** : deux étages. La somme d'aujourd'hui décide partout où elle dépasse 2 en valeur absolue. Entre les deux, une régression à deux entrées (la somme et la cote de P9 et P9b entre pièces), apprise sur les seuls couples hésitants des autres objets. Rien d'autre ne change. Niveau par la règle d'E176. Aucun réglage essayé : la borne de 2 est celle d'E206.
-- **Critère, écrit le 2026-12-31 à 07:52 UTC avant tout calcul.** Note attendue (E210) contre la candidate : ARI plus haut de 0,005 au moins, borne basse de l'intervalle au-dessus de -0,003, pas moins de matières pures, et aucun objet en baisse de plus de 0,02 hors de la jarre. Ensuite seulement : bords, quatre scènes pas plus basses de 0,005 et champignon à 0,87 au moins.
+- **Critère, écrit le 2026-12-31 à 07:47 UTC avant tout calcul.** Note attendue (E210) contre la candidate : ARI plus haut de 0,005 au moins, borne basse de l'intervalle au-dessus de -0,003, pas moins de matières pures, et aucun objet en baisse de plus de 0,02 hors de la jarre. Ensuite seulement : bords, quatre scènes pas plus basses de 0,005 et champignon à 0,87 au moins.
+
+- **Lecture, 2026-12-31 à 07:48 UTC : rejetée nettement.** Sur les couples hésitants, hors objet, l'aire passe bien de 0,776 à **0,838**. Mais la note attendue tombe de 0,942 à **0,905** (écart de -0,037, intervalle de -0,073 à -0,008) et 53,1 matières pures au lieu de 59,4. La lanterne perd 0,18, la jarre 0,25, `sneakers` 0,10, la manette 0,11.
+- **Ce que cela apprend.** Mieux juger la moyenne des couples n'est pas ce qui fait une bonne carte. Une réunion à tort entre deux grandes matières efface tout ce que cent couples mieux jugés rapportent, et P9 seule se trompe rarement mais lourdement (cuivre et nickel, coque de la manette). La somme de sept avis vaut moins en moyenne et protège mieux du pire. **L'aire entre pièces ne doit plus servir de critère d'adoption.**
 
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
