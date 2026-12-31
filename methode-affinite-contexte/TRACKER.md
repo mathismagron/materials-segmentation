@@ -5066,6 +5066,8 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Pourquoi la radio ne peut pas bouger, vu à l'œil à 09:21 UTC.** Regardée en grand, la façade brillante est plane, au fond d'un cadre. Sur les trois poses regardées, aucune photo lue par les têtes, ni ordinaire ni au miroir, n'y montre un reflet. Les deux plastiques y sont le même ivoire. Une personne dirait « même matière » elle aussi. **Pour les têtes, c'est une cause 4** : rien à apprendre dans ces photos-là. Leur vraie faute est l'assurance (+2,2), pas le sens. Pour les réseaux, l'information existe, et elle vient avec les poses (E214).
 - **Conséquence** : la première condition d'E216 ne sera pas tenue au pas 1 000, et la cause visée n'est pas réparée par cette voie. Voir E217 pour ce qu'il reste à faire de P12.
 
+- **Porte lue, 2026-12-31 à 09:37 UTC, pas 1 000 : première condition manquée, l'idée s'arrête pour la radio** (+2,2, +2,3 au miroir). Pièces lisses de contrôle : aire de 0,824 (0,760 pour P9), 26 % de couples au-dessus de zéro (56 %). Scènes ordinaires de contrôle : égales en aire, 5 % de perte de plus. L'apprentissage continue pour la seule question d'E217.
+
 ### E217. P12, jugée sur ce qu'elle a appris
 
 - **Question, distincte d'E216.** P12 n'aide pas la radio, mais elle sépare mieux les autres pièces lisses de même couleur, sans perdre dans une même matière. Est-ce que cela rend les cartes meilleures ?
