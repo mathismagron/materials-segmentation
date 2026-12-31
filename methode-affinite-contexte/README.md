@@ -10,7 +10,7 @@ suivi et les expériences dans [`TRACKER.md`](TRACKER.md).
 
 ## État
 
-Au 2026-12-31 : piste en cours, non validée. Résumé de la dernière mission, avec la liste de toutes les fautes et leur cause, dans [`BILAN_NUIT5.md`](BILAN_NUIT5.md). Détail dans le [suivi](TRACKER.md) (E155 à E223). Mission d'avant : [`BILAN_NUIT4.md`](BILAN_NUIT4.md).
+Au 2026-12-31 : piste en cours, non validée. Résumé de la dernière mission, avec la liste de toutes les fautes et leur cause, dans [`BILAN_NUIT5.md`](BILAN_NUIT5.md). Détail dans le [suivi](TRACKER.md) (E155 à E226). Mission d'avant : [`BILAN_NUIT4.md`](BILAN_NUIT4.md).
 
 **Version conseillée : la chaîne figée du 31 décembre, `chaine_p9zq`.** Trois réseaux physiques (t13, M1, N115) et la moyenne de cinq têtes sur DINOv3, dont deux lisent au pixel et ont vu de vrais tissus en plusieurs coloris (P9, P9b). L'objet est découpé en une centaine de pièces, réunies d'après la somme des avis et la trame lue dans le relief. Deux règles sans apprentissage : un décor se recolle quand les reflets sont les mêmes, et deux métaux se séparent par la couleur de leur reflet au pic. Une seule carte 3D par objet, niveau -0,6. Poids, réglages et empreintes : `nuit5-e111/chaine_figee/` sur le dépôt de données.
 
@@ -29,11 +29,13 @@ Poids des avis appris sans l'objet noté. Le gain sur t13 et E140 est établi su
 
 *`lego`, vraies photos jamais lues par la chaîne : une vingtaine de couleurs d'un même plastique dans un seul groupe, les briques transparentes dans un autre. Photos : MARTINE, CC BY 4.0.*
 
-**Ce qui marche** : un même plastique en vingt couleurs, un décor multicolore sur une assiette, un cuir en rouge et noir, sept matières d'une lanterne dont trois métaux, douze matières sur quatorze de `sneakers` restées entières.
+**Ce qui marche** : un même plastique en vingt couleurs, un décor multicolore sur une assiette, un cuir en rouge et noir, douze matières sur quatorze de `sneakers` restées entières.
 
-**Ses limites** : **elle ne tient pas sur un autre dispositif** (`obj_18` d'OpenIllumination, comme le hasard, quand t13 seul fait 0,61). Aucune vraie chaussure jamais vue ne l'a jugée. 2,3 % de la surface des objets de développement reste mal rangée à coup sûr. Deux plastiques du même ivoire, l'un brillant et l'autre satiné, se confondent quand aucune photo ne montre leur reflet. Une matière plissée ou à deux finitions se coupe parfois. Les contours sont justes à un demi-millimètre près dans quatre cas sur cinq. La fourrure n'est pas comprise. Elle est réglée pour des photos de 0,2 à 0,5 mm par pixel : deux fois plus ou deux fois moins fin, elle perd 0,05 à 0,13 (E223). La chaîne repose sur un modèle pré-entraîné (question Q13 du socle), et deux têtes ont appris sur des matières mesurées réservées à la recherche.
+**Ses limites** : **elle ne tient pas sur un autre appareil** (`obj_18` d'OpenIllumination, comme le hasard, quand t13 seul fait 0,61). La cause est connue, pas encore réparée (E225) : des lampes placées derrière l'objet, que nos réseaux n'ont presque jamais vues, et des têtes qui disent trop facilement « même matière ». Aucune vraie chaussure jamais vue ne l'a jugée. 2,3 % de la surface des objets de développement reste mal rangée à coup sûr. Deux plastiques du même ivoire, l'un brillant et l'autre satiné, se confondent quand aucune photo ne montre leur reflet. Une matière plissée ou à deux finitions se coupe parfois. Les contours sont justes à un demi-millimètre près dans quatre cas sur cinq. Deux métaux que seule la teinte sépare se recollent ou se coupent selon le découpage : la lanterne fait 0,98 en développement et 0,54 rejouée à neuf (E226). Des photos deux fois moins fines coûtent 0,13 à `sneakers`, deux fois plus fines ne lui apportent rien (0,779, E223). La chaîne repose sur un modèle pré-entraîné (question Q13 du socle), et deux têtes ont appris sur des matières mesurées réservées à la recherche.
 
-**Lire un objet neuf** : `bash labo/reel/chaine.sh <objet> labo/reel/chaine_p9zq.env <jeu>:<tier>:<poses>:<objet>`, sur une carte NVIDIA, environ dix minutes à 24 poses sur une L40S.
+**Lire un objet neuf** : `bash labo/reel/chaine.sh <objet> labo/reel/chaine_p9zq.env <jeu>:<tier>:<poses>:<objet>`, sur une carte NVIDIA, environ dix minutes à 24 poses sur une L40S. **Laisser toutes les poses de l'objet sur le disque**, même si l'on n'en lit que huit : chaque vue choisit ses voisines parmi elles (E226).
+
+**Refaire la tête P9 ailleurs** : [`REFAIRE_P9.md`](REFAIRE_P9.md).
 
 **Lancer les tests** : `PYTHONPATH=.:../donnees python -m pytest -q tests`.
 
