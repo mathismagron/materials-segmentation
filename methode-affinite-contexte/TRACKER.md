@@ -5557,6 +5557,28 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 - **Témoins, mêmes scènes, même durée** : D0, sans aucune des deux portes. Il dit si le gain vient des données ou du réseau.
 - **Arrêt, écrit le 2026-12-31 à 16:32 UTC** : au tiers de l'apprentissage, sur 60 scènes de contrôle neuves lues sous les deux appareils, D1 doit faire au moins 0,02 d'aire de mieux que D0 sous le second appareil, ou 0,01 sous les deux. Sinon, comprendre avant de continuer.
 - **Critère, sur les cartes** : seul, puis à la place de M1 et N115, puis dans la somme. Voir les règles de jugement. Deux graines avant de l'annoncer.
+- **D1a, 19:09 UTC, départ de M1**, 1 680 scènes sous deux appareils (6 719 lectures) et les vraies photos d'E235. Contrôle à 1 500 pas, scènes `c8a` (aire, chaussures sous le premier puis le second appareil, autres de même) :
+
+  | | chaussures, 1 | chaussures, 2 | autres, 1 | autres, 2 |
+  |---|---|---|---|---|
+  | M1, le départ | 0,921 | 0,872 | 0,910 | 0,863 |
+  | P9 seule | 0,947 | 0,936 | 0,893 | 0,871 |
+  | D1 sans ses deux portes | 0,932 | 0,901 | 0,913 | |
+  | D1 sans les jetons | 0,952 | 0,933 | 0,929 | 0,912 |
+  | **D1 entier** | **0,952** | **0,934** | **0,929** | **0,914** |
+
+  Les scènes à deux appareils apportent 0,03 sous le second appareil, DINOv3 dedans encore 0,03. **Les jetons par lampe n'apportent rien en simulation** (0,001). Le témoin D0 n'est donc pas entraîné : la lecture sans les deux portes en tient lieu, avec cette réserve qu'il n'a pas appris sans elles.
+- **Première vraie peluche, `obj_18`, à 3 000 pas, 20:41 UTC : un seul groupe, ARI de 0,000.** Cotes moyennes par vue, dans une matière puis entre deux :
+
+  | lecture d'`obj_18` | aire | dedans | entre |
+  |---|---|---|---|
+  | M1 avant (E225) | 0,62 | -0,5 | -1,3 |
+  | P9 seule | **0,970** | +3,0 | **+1,6** |
+  | D1 | 0,866 | +2,9 | **+1,1** |
+  | D1 sans les jetons | 0,864 | +3,2 | +1,9 |
+  | **D1 sans P9** | 0,845 | +1,9 | **-1,1** |
+
+  Sans P9, le réseau réappris a le bon zéro sur une vraie peluche, sous des lampes tout autour, et une aire de 0,845 au lieu de 0,62. Avec P9, il la croit sur parole et hérite de son zéro faux, comme annoncé en E234. Les jetons, inutiles en simulation, aident un peu ici.
 
 ### E233. Ne lire que les lampes proches de la caméra
 
@@ -5592,6 +5614,20 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
   | `e04` montante en toile | 13,0 % | **lacet avec la toile 6,0**, caoutchouc coupé 3,3, toile coupée 1,8, aluminium avec la toile 1,5 |
 
 - **Ce qui revient d'une chaussure à l'autre : le lacet.** Il se confond avec le tissu voisin sur `e03`, `e04` et `sneakers` (maille ajourée), avec le cuir sur `e01`. C'est une pièce mince, et tous nos avis faiblissent sur les pièces minces (E211).
+
+### E237. Pourquoi le zéro de P9 est faux sur de vraies photos
+
+- **Mesure, 2026-12-31 à 20:46 UTC** (vérité lue pour ce diagnostic seulement). Distance carrée entre descriptions de P9, dont le biais vaut 3,5 :
+
+  | | entre cellules voisines | dans une matière | entre deux matières |
+  |---|---|---|---|
+  | huit chaussures de juge230, deux appareils | 0,06 à 0,28 | 0,5 à 1,1 | **5,9 à 8,3** |
+  | `obj_18` | 0,07 à 0,11 | 0,4 | **1,9** |
+  | `buddha` et `minotaur`, flashs lointains | 0,09 et 0,15 | 0,4 et 0,7 | **2,3 et 4,0** |
+
+  Le bruit dans une matière est le même. Ce sont les matières différentes qui se rapprochent, 2 à 4 fois. Une simple mise à l'échelle ne corrige rien : essayée sur D1 (1,4, 1,7 et 2 fois), elle pousse encore plus vers « même matière ».
+- **Réparation essayée** : `--rapprocher 0.65`. À l'apprentissage, une scène sur l'autre voit ses matières ramenées les unes vers les autres dans la description visuelle, jusqu'à 65 % du chemin, sans toucher au bruit de chacune. Le réseau doit alors juger une différence face au bruit de la scène et à ses propres mesures, et non dans l'absolu.
+- **Critère, écrit le 2026-12-31 à 20:55 UTC avant lecture** : D1b (départ de D1a à 3 950 pas, 4 500 pas de plus). Sur `obj_18`, cote entre matières sous zéro et dedans au-dessus, aire de 0,90 au moins. Sur le contrôle simulé, pas plus de 0,005 d'aire perdue face à D1a. `obj_18` est ouvert : c'est un diagnostic. La preuve sera sur d'autres objets.
 
 ## Pièges relevés
 
