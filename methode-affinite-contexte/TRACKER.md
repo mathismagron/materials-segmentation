@@ -4684,6 +4684,9 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Constat** (E197) : 40 % des fautes de bord viennent de la taille des cellules. E148 avait décidé les bords au pixel sans gain, avec P1 (la première tête fine, sans relief ni vrais coloris) et des groupes à 0,56 de F-score sur `sneakers`. P9 fait des contours nettement meilleurs, et les groupes sont plus justes.
 - **Même code** (`labo.reel.pixels`), partant de la carte aux bords déjà repris par cellule. Voix de P9 au pixel : ses parts et celles de P9b réunies, 0,228. Aucun réglage.
 - **Critère, écrit le 2026-12-31 à 01:46 UTC avant la lecture** : F-score à 0,5 mm, moyenne des objets à plusieurs matières, plus haut de 0,01 au moins, sans perdre plus de 0,002 d'ARI en moyenne ni 0,01 de F-score sur plus de deux objets. Sinon la piste se ferme, et la suite des bords passe par des cellules plus petites.
+- **Lecture, 2026-12-31 à 02:27 UTC : critère manqué, piste fermée.** F-score à 0,5 mm de 0,817 à 0,806, ARI inchangé. Cinq objets montent (`buddha` +0,037, `sneakers` +0,020, perceuse +0,017), quatre baissent, dont la radio de 0,735 à 0,529 et le tambour de 0,901 à 0,852.
+  - Sur la radio et le tambour, les bords fautifs séparent deux groupes déjà mal réunis : le pixel y suit fidèlement une mauvaise frontière.
+  - **Ce que cela apprend** : la part des fautes de bord due à la grille (0,37 % de la surface) ne se rattrape pas après coup avec la même tête. Il faut lire la surface à une grille plus fine dès le départ (une cellule par pixel en d8, d4 au lieu de d8 pour les objets rendus), donc relire les réseaux et refaire les pièces. C'est une ligne de `VULCAN.md`, pas de cette nuit.
 
 ### E200. Le canal le plus sombre : la même matière, teinte autrement
 
@@ -4764,6 +4767,9 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Première lecture, 2026-12-31 à 02:24 UTC : critère manqué, résultat partagé.** Matières pures de 60 à **62**, entières de 71 à 73 : le sac est complet (trois sur trois, F à 0,5 mm de 0,793 à 0,953) et le minotaure aussi (trois sur trois). Contours de `sneakers` de 0,634 à **0,700**. Mais l'ARI moyen perd 0,008, et quatre objets plus de 0,02 : théière (décor coupé), perceuse, lanterne, montre.
 - **Une cause est une erreur de ma part.** Les têtes au pixel seules lisaient les poids et le zéro appris pour la moyenne des cinq têtes. Or P9 donne à une même matière une cote plus basse que les anciennes têtes : à zéro égal, elle coupe plus.
 - **Second essai, écrit à 02:24 UTC avant sa lecture** : les cotes des têtes au pixel seules se font avec leurs propres poids, appris par la même régression, sans l'objet noté. Rien d'autre ne change, ni les seuils de netteté, ni le critère. Ce sera le dernier : un troisième réglage serait de l'acharnement sur ces dix-neuf objets.
+
+- **Seconde lecture, 2026-12-31 à 02:28 UTC : rejetée.** Avec leurs propres poids, les têtes au pixel seules donnent une matière pure et deux entières de plus, mais l'ARI perd 0,004 et le F à 0,5 mm 0,015. La lanterne, la montre et la perceuse coupent encore des pièces minces d'une même matière, et la grille du sac repart avec les clous.
+- **Ce que cela apprend.** Le flou des têtes à carrés est bien la cause sur le sac et le minotaure. Mais il protège aussi : sur une pièce mince, les têtes au pixel coupent selon l'ombre et la clarté. Tant que P9 confond clarté et matière, on ne peut pas lui donner la parole seule. C'est ce que vise P10 (E202). Si P10 réussit, cet essai est à refaire avec elle.
 
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
