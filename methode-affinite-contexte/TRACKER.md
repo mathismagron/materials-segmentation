@@ -4643,6 +4643,29 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   - Je n'ai regardé ni les cartes, ni les vérités. **Ce que j'attends** : des notes plus basses que sur `dev3`, un avantage de la chaîne figée sur t13, et rien de net entre elle et la chaîne à trame.
   - Une seule lecture, aucune correction ensuite. Avec les notes, le nombre de matières sûres de chaque objet et la note d'une carte d'un seul groupe : si elle suffit, l'objet ne prouve rien.
 
+- **LECTURE UNIQUE DES DEUX PREUVES, 2026-12-31 à 13:41 UTC. La chaîne échoue sur le seul objet qui prouve quelque chose.** Détail des vérités non publié, à la demande de leur propriétaire.
+
+  | ARI, ou part d'un seul tenant quand il n'y a qu'une matière | matières sûres | un seul groupe partout | t13 | E140 | à trame | **figée** |
+  |---|---|---|---|---|---|---|
+  | `obj_16_friends_cup` | 1 | **1,000** | 0,896 | 0,897 | 0,899 | 0,900 |
+  | `obj_18_fabric_hat` | 2 | 0,000 | **0,608** | -0,018 | -0,013 | **-0,011** |
+  | matières pures, sur 3 | | 1 | 2 | 1 | 1 | 1 |
+
+  - **`obj_16` ne prouve rien.** Il n'a qu'une matière sûre : tout réunir suffit pour l'avoir juste. Les quatre méthodes font moins bien que cela, car elles détachent toutes un morceau d'un dixième de la surface.
+  - **`obj_18` est un échec net des trois chaînes.** Une carte tirée au hasard ferait aussi bien. t13 seul sépare les deux matières (0,608). Ce que nos chaînes ont en commun et que t13 n'a pas, ce sont les têtes sur DINOv3, M1 et N115. Lequel se trompe n'a pas été cherché, et rien n'a été corrigé.
+  - **Mon attente était fausse** : j'avais écrit que la chaîne figée dépasserait t13.
+  - **Ce que cette preuve vaut.** Deux objets en peluche ou en tissu, d'un autre appareil, en photos JPEG 8 bits, sur des maillages reconstruits. Un seul compte. C'est loin des chaussures, et un objet ne fait pas une moyenne. Mais elle répond à la question posée, est-ce que la méthode tient sur un autre dispositif, et la réponse est **non**. Avec les trois peluches de développement (hérisson 0,018, baleine 0,189, champignon 0,921) et la finesse (E223), P8 n'est pas acquise.
+- **Ce qui est plus proche du but, dans `dev3`** : les quatre chaussures, lues à l'aveugle.
+
+  | quatre chaussures neuves, 24 matières | t13 | E140 | à trame | **figée** |
+  |---|---|---|---|---|
+  | ARI moyen | 0,865 | 0,796 | 0,873 | 0,881 |
+  | matières pures | 15 | 16 | 16 | 18 |
+  | matières entières | 22 | 22 | 23 | 23 |
+  | F à 0,5 mm | 0,745 | 0,693 | 0,774 | 0,766 |
+
+  Réserves : ce sont des rendus, avec des matières simulées et des frontières qui suivent les pièces du modèle. Quatre objets, dont l'un où la chaîne d'avant fait mieux (`e04_montante_toile`). **Il manque toujours une vraie chaussure jamais vue.**
+
 ### E193. La même matière en clair et en sombre, avis par avis
 
 - **Pourquoi** : c'est la faute à vérité sûre qui reste avec P9. Le cuir rouge et l'anse noire du sac se coupent, comme la languette jaune et la doublure noire de `sneakers`.
