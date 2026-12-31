@@ -4597,6 +4597,38 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   - Les cartes de `dev3` étaient déjà faites et scellées (320 cartes de vue, empreinte `9473bd6ca71e6177`), sans avoir été ni notées ni regardées.
   - À partir d'ici, plus rien ne change dans la chaîne. Les lectures en cours sur des photos plus fines (E223) ne portent que sur les photos.
 
+- **LECTURE UNIQUE DE `dev3`, 2026-12-31 à 11:57 UTC.** Dix scènes neuves, faites par un agent sans voir nos cartes, jamais ouvertes avant. ARI, puis matières pures :
+
+  | scène | t13 | chaîne de la preuve (E140) | chaîne à trame | **chaîne figée** |
+  |---|---|---|---|---|
+  | `e01_basket_basse` | 0,858, 3/5 | 0,841, 3/5 | 0,879, 4/5 | 0,896, 3/5 |
+  | `e02_bottine` | 0,953, 4/6 | 0,744, 6/6 | 0,968, 5/6 | 0,978, 6/6 |
+  | `e03_running` | 0,862, 5/8 | 0,823, 4/8 | 0,830, 4/8 | 0,863, 6/8 |
+  | `e04_montante_toile` | 0,786, 3/5 | 0,775, 3/5 | 0,814, 3/5 | 0,788, 3/5 |
+  | `e05_metre_ruban` | 0,940, 3/5 | 0,947, 3/5 | 0,960, 3/5 | 0,956, 3/5 |
+  | `e06_besace` | 0,961, 4/5 | 0,945, 3/5 | 0,976, 3/5 | 0,984, 4/5 |
+  | `e07_balance` | 0,959, 3/4 | 0,959, 4/4 | 0,983, 4/4 | 0,984, 4/4 |
+  | `e08_appareil_photo` | 0,943, 5/6 | 0,902, 5/6 | 0,963, 5/6 | 0,972, 6/6 |
+  | `e09_jeep` | 1,000, 1/1 | 1,000, 1/1 | 1,000, 1/1 | 1,000, 1/1 |
+  | `e10_lampe` | 0,997, 4/4 | 0,998, 4/4 | 0,999, 4/4 | 0,998, 4/4 |
+  | **moyenne ou total** | 0,926, 35/49 | 0,894, 36/49 | 0,937, 36/49 | **0,942, 40/49** |
+  | matières entières, couples séparés sur 110 | 43, 105 | 43, 101 | 45, 106 | **47, 107** |
+  | F à 0,5 mm | 0,832 | 0,807 | **0,872** | **0,872** |
+
+  | la chaîne figée contre | ARI, intervalle à 95 % par tirage des scènes | matières pures | scènes en hausse, en baisse |
+  |---|---|---|---|
+  | t13 | **+0,016 [+0,008, +0,024]** | +5 [+1, +9] | 6, 0 |
+  | E140 | **+0,048 [+0,017, +0,095]** | +4 [0, +9] | 8, 0 |
+  | chaîne à trame | +0,005 [-0,004, +0,014] | +4 [-1, +9] | 5, 2 |
+
+- **La règle de remplacement est tenue** : ARI moyen plus haut que la chaîne à trame, encore positif sans sa meilleure scène (+0,002), et pas moins de matières pures. `chaine_p9zq` remplace la chaîne à trame.
+- **Ce que cette lecture dit, sans l'arranger.**
+  - Face à t13 et à la chaîne de la preuve, le gain est établi sur des objets neufs. Aucune scène ne baisse.
+  - Face à la chaîne d'avant-hier, il ne l'est pas : +0,005, et l'intervalle passe par zéro. Sur nos objets de développement, le même écart valait +0,022. **Les trois quarts du gain de la phase sur nos dix-neuf objets ne se retrouvent donc pas ailleurs.**
+  - Les notes de la note attendue (E210) annonçaient +0,023 [+0,009, +0,039]. Ce sont des objets que nous avons regardés pendant deux jours, et l'intervalle ne compte pas cela.
+  - t13 est bien meilleur ici (0,926) que sur nos objets (0,818) : ce sont des scènes simulées, son terrain. L'avantage de la chaîne est sur les vraies photos.
+- **Ouvert le 11:57 UTC** : les cartes et la vérité de `dev3` peuvent maintenant être regardées. Ce lot ne juge plus rien.
+
 ### E193. La même matière en clair et en sombre, avis par avis
 
 - **Pourquoi** : c'est la faute à vérité sûre qui reste avec P9. Le cuir rouge et l'anse noire du sac se coupent, comme la languette jaune et la doublure noire de `sneakers`.
