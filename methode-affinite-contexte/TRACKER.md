@@ -5650,6 +5650,26 @@ Branche `exp/E230-chaussures`, partie de `exp/E111-vers-sneakers` (61993ba). But
 - **Réparation essayée** : `--rapprocher 0.65`. À l'apprentissage, une scène sur l'autre voit ses matières ramenées les unes vers les autres dans la description visuelle, jusqu'à 65 % du chemin, sans toucher au bruit de chacune. Le réseau doit alors juger une différence face au bruit de la scène et à ses propres mesures, et non dans l'absolu.
 - **Critère, écrit le 2026-12-31 à 20:55 UTC avant lecture** : D1b (départ de D1a à 3 950 pas, 4 500 pas de plus). Sur `obj_18`, cote entre matières sous zéro et dedans au-dessus, aire de 0,90 au moins. Sur le contrôle simulé, pas plus de 0,005 d'aire perdue face à D1a. `obj_18` est ouvert : c'est un diagnostic. La preuve sera sur d'autres objets.
 
+### E238. Deux avis au lieu de huit : D1 et P9, et un zéro par domaine
+
+- **Constat, 2026-12-31 à 23:42 UTC**, D1c à 3 000 pas (`~/matseg/ovh230/seuils.py`, vérité lue pour le diagnostic). Pour chaque objet, la cote la plus basse à l'intérieur d'une matière et la plus haute entre deux, médiane sur cinq vues, pour la somme D1 + P9 :
+
+  | vraies photos | dedans, au pire | entre, au pire | | chaussures du juge | dedans | entre |
+  |---|---|---|---|---|---|---|
+  | `sneakers` (hors couples douteux) | +3,2 | +3,3 | | `c01b` | +3,3 | +0,1 |
+  | `moka_pot` | +4,1 | -3,6 | | `c02b` | +2,6 | -0,5 |
+  | `minotaur` | +4,5 | +1,0 | | `c03a` | +0,7 | -2,9 |
+  | `buddha` | +4,4 | -3,0 | | `c04a` | +1,3 | -2,3 |
+  | `plate` | +2,6 | | | `c04b` | -0,3 | -3,4 |
+  | `obj_18` | +6,0 | +3,2 | | `c06a` | +5,0 | -0,5 |
+  | champignon | +5,7 | +4,0 | | `c09a` | +5,3 | -1,0 |
+  | hérisson | +5,2 | -0,2 | | `c09b` | +4,1 | +0,2 |
+
+  **Sur chaque objet, un seuil range tous les couples, à un dixième près.** D1 seul n'y arrive pas (0,956 des couples de synthèse au meilleur seuil commun, contre 0,990 pour la somme) : les deux se trompent sur des couples différents. `c09a`, où la semelle de cuir et la laque ont le même reflet, est sauvée par P9 (-3,2 contre +1,9).
+- **Mais le seuil n'est pas le même** : environ +0,5 pour les rendus, +3,3 pour les vraies photos. Tout s'y ressemble davantage (E237). `plate` demande moins de 2,6, le champignon plus de 4,0 : un seul seuil réel ne suffit pas à tous.
+- **Version G, écrite le 2026-12-31 à 23:55 UTC avant toute carte** : pièces découpées par D1 et P9, somme des deux à poids égaux, contact 0,25, trame. Ni t13, ni M1, ni N115, ni les cinq autres têtes, ni épreuve du décor, ni veto des métaux. Le zéro s'apprend sur les autres objets du même domaine (vraies photos, ou rendus), jamais sur l'objet noté.
+- **Critère** : sur les chaussures (juge a et b ouvertes, `Shoe`, quatre de `dev3`, `sneakers`), ARI moyen plus haut de 0,03 que la chaîne figée et pire note plus haute. Autres vrais objets : pas plus de 0,02 perdu en moyenne. Objets d'OpenIllumination : plus haut que la figée et que t13 en moyenne. Puis une seconde graine de D1.
+
 ## Pièges relevés
 
 - **Une matière notée tout ou rien** (`d02_theiere`, une seule matière) pèse 0,083 de `dev2` à elle seule et peut décider d'un classement. La regarder avant de conclure (E109).
