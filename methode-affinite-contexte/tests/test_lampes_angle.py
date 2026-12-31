@@ -95,7 +95,7 @@ def test_les_deux_formats_suivent_la_regle(tmp_path, monkeypatch, nom, faire, or
 
     monkeypatch.setenv("MATERIALS_SEG_DATA", str(tmp_path)), monkeypatch.delenv("LAMPES_ANGLE", raising=False), monkeypatch.setenv("LAMPES_MIN", "2")
     for m in (lecture, bonn):
-        monkeypatch.setattr(m, "Rayons", lambda s, f: None)
+        monkeypatch.setattr(m, "lancer_de_rayons", lambda s, f: None)
     faire(tmp_path)
     assert np.flatnonzero(lecture.charger_scene("jeu", nom, "d8").exclues[0]).tolist() == ordinaires
     monkeypatch.setenv("LAMPES_ANGLE", "60")
