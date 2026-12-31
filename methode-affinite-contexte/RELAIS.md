@@ -12,6 +12,11 @@ export S=$HOME/s M=$HOME/s SIM2=$HOME/s W=$HOME/s/W P=$PWD/.venv/bin/python HF_H
 uv sync -q --python 3.13   # puis les versions exactes : nuit5-e111/refaire_P9/versions.txt
 $P -c "from huggingface_hub import snapshot_download as d; d('Xelema/materials-segmentation', repo_type='dataset', allow_patterns='nuit5-e111/chaine_figee/*', local_dir='$HOME/figee')"
 mkdir -p $S/ok $S/journaux $S/e102/refs && ln -sfn $HOME/figee/nuit5-e111/chaine_figee/W $S/W
+# les données de ces deux exemples
+prendre() { mkdir -p $2; curl -sfL https://huggingface.co/datasets/Xelema/materials-segmentation/resolve/main/$1 | tar xf - -C $2; }; D=$MATERIALS_SEG_DATA
+for x in commun d06_lanterne/d8 d06_lanterne/verite; do prendre dev2-affinite/$x.tar $D/dev2-affinite; done
+prendre nuit5-e111/openillum_libre/obj_05_hedgehog.tar $D/openillum_libre; prendre openillumination/obj_05_hedgehog/verite.tar $D/openillumination
+# des photos à la carte
 GARDER=1 bash labo/reel/chaine.sh d06_lanterne labo/reel/chaine_p9zq.env dev2-affinite:d8:0,8,10,13,24,73,77,83:d06_lanterne
 GARDER=1 bash labo/reel/chaine.sh obj_05_hedgehog labo/reel/chaine_p9zq.env openillum_libre:d8:$(seq -s, 0 21):obj_05_hedgehog
 $P -m labo.reel.bilan_cartes essai=<dossier qui contient obj_05_hedgehog/3d> --objets obj_05_hedgehog --json note.json
