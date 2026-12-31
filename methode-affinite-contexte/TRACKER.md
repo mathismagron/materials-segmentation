@@ -5429,6 +5429,8 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 
   **Les deux causes s'additionnent.** Les lampes éloignées affaiblissent les réseaux, et le zéro trop haut des têtes fait le reste. Corriger une seule des deux laisse un objet sur trois en échec. Corriger les deux les réussit tous les trois. Le niveau de -1,5 a été choisi ici en voyant les vérités : c'est un diagnostic, pas un réglage.
 
+- **Un seuil plus sévère pour tout le monde n'est pas la réponse.** Chaîne figée sur nos dix-neuf objets, ARI sur les pièces : 0,945 au niveau -0,6, 0,935 à -1, **0,897 à -1,5**, 0,868 à -2. `moka_pot` y tombe de 0,98 à 0,66. Le bon niveau n'est pas le même d'un appareil à l'autre. Il faut recentrer l'avis des têtes, pas durcir la réunion.
+
 ### E226. La chaîne figée, rejouée de bout en bout sur nos propres objets
 
 - **Pourquoi, 2026-12-31 à 15:17 UTC.** En cherchant un témoin pour E225, j'ai relu la lanterne par la chaîne figée, de ses photos à sa carte. **Elle y fait 0,541, et non 0,978.** Mes notes de développement viennent d'une suite d'étapes gardées (lectures, pièces, avis), jamais de `chaine.sh` rejouée en entier avec `chaine_p9zq`. Je ne l'avais vérifiée de bout en bout que pour des versions d'avant (`moka_pot`, bouilloire). Les lectures de `dev3`, de `lego` et des preuves, elles, viennent bien de `chaine.sh` : elles ne sont pas touchées.

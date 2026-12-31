@@ -11,7 +11,7 @@ Les notes sont des ARI : 1 veut dire que la carte est celle de l'annotation, 0 q
 - **`sneakers` passe de 0,65 à 0,78** depuis la veille, et de 0,65 à **0,82** sur l'autre moitié de la chaussure, qui n'a servi à aucun réglage mais que j'avais entrevue. t13 fait 0,51 et 0,54.
 - **Le piège de la couleur, sur de vraies photos** : `lego`, jamais lu par cette chaîne. Une vingtaine de couleurs d'un même plastique dans un seul groupe, les briques transparentes dans un autre.
 - **Sur un autre appareil, la chaîne échoue.** Deux objets gardés secrets, lus une fois. L'un ne prouve rien. Sur l'autre, `obj_18`, elle fait comme le hasard (-0,01), quand t13 fait 0,61.
-- **La cause de cet échec est trouvée : les lampes.** Mêmes photos, même chaîne, mais les trente lampes les plus proches de la caméra au lieu de lampes tout autour : `obj_18` passe de -0,01 à **0,95**, et le hérisson en peluche de 0,02 à **0,97**. Trouvé après coup, sur des objets ouverts : c'est une cause démontrée, pas encore une réparation prouvée.
+- **La cause de cet échec est trouvée, et elle est double : les lampes, et des têtes qui disent trop facilement « même matière ».** Avec les seules lampes proches de la caméra, sans rien changer d'autre, `obj_18` passe de -0,01 à **0,95** et le hérisson en peluche de 0,02 à **0,97**. Mais le champignon baisse, de 0,92 à 0,65. Corriger les deux causes les réussit tous les trois, à un réglage choisi en voyant les réponses : une cause démontrée, pas encore une réparation prouvée.
 - **`sneakers` en d2, deux fois plus fine : 0,779**, contre 0,778 en d4. Rien de perdu, rien de gagné à 0,5 mm, un mieux à 1 mm (0,82 contre 0,74).
 - **Il reste 2,3 % de la surface mal rangée à coup sûr** sur nos objets de développement, contre 3,3 % la veille au soir. La liste complète est plus bas, avec le prix de chaque faute et sa cause.
 - **Il manque toujours une vraie chaussure jamais vue.** Rien ici ne la remplace : `sneakers` a guidé le travail, et les chaussures de `dev3` sont simulées.
@@ -101,14 +101,24 @@ L'écart avec la chaîne d'avant-hier valait +0,022 sur nos objets de développe
 
 | Ce qui change | Effet |
 |---|---|
-| **les lampes** : les trente plus proches de la caméra (49° au plus), au lieu de trente tout autour | **`obj_18` de -0,01 à 0,95, hérisson de 0,02 à 0,97**@@PELUCHES@@ |
+| **les lampes** : les trente plus proches de la caméra (49° au plus), au lieu de trente tout autour | **`obj_18` de -0,01 à 0,95, hérisson de 0,02 à 0,97**, mais champignon de 0,92 à 0,65@@PELUCHES@@ |
 | photos JPEG 8 bits, sur nos scènes | rien |
 | les cinq mesures que M1 et N115 lisent en plus de t13 | rien |
-| lampes tout autour, sur trois de nos scènes de synthèse | @@LAMPESNOUS@@ |
+| lampes tout autour, sur trois de nos scènes de synthèse | le tambour s'effondre (0,94 à 0,33), le sac et la lanterne ne bougent pas |
 @@MAILLAGE@@
 | finesse et blancs coupés | les mêmes que chez nous, mesurés sur quatre objets |
 
-**Ce qui se passe.** Dans MARTINE, aucune lampe n'est à plus de 45° de la caméra. Sur l'autre appareil, la moitié sont derrière l'objet. Nos réseaux n'ont presque jamais vu cela. Ils prennent alors une même peluche, éclairée par derrière ici et de face là, pour deux matières. Sur nos rendus, des lampes tout autour gênent bien moins : il faut sans doute aussi de vraies fibres, que notre simulateur ne sait pas faire.
+**Ce qui se passe.** Dans MARTINE, aucune lampe n'est à plus de 45° de la caméra. Sur l'autre appareil, la moitié sont derrière l'objet. Nos réseaux n'ont presque jamais vu cela. Ils prennent alors une même peluche, éclairée par derrière ici et de face là, pour deux matières, et ne corrigent plus les têtes.
+
+**Les deux causes s'additionnent.** ARI sur les morceaux, avant les bords, au niveau de réunion figé (-0,6) et à un niveau plus sévère (-1,5) :
+
+| | tout autour, -0,6 | tout autour, -1,5 | proches, -0,6 | **proches, -1,5** |
+|---|---|---|---|---|
+| `obj_18` | -0,01 | 0,65 | 0,93 | **0,93** |
+| hérisson | 0,02 | 0,97 | 0,98 | **0,97** |
+| champignon | 0,90 | 0,90 | 0,65 | **0,88** |
+
+Mais -1,5 ferait tomber nos dix-neuf objets de 0,945 à 0,897. On ne peut donc pas durcir la réunion pour tout le monde : il faut que les têtes disent zéro quand elles ne savent pas, sur tout appareil.
 
 **Ce que cela vaut.** La faute la plus chère de toute notre liste, la fourrure du hérisson, n'était pas une matière incomprise. Je l'avais classée ainsi à tort. Mais l'idée des lampes proches est née de l'échec d'`obj_18` : seul un objet neuf d'un autre appareil pourra la prouver.
 
@@ -188,7 +198,7 @@ Causes : **1** l'information est dans les photos, nous ne la mesurons pas. **2**
 | `s12_montre` | acier coupé entre poli et brossé | 10,0 | 0,057 | **2** | finitions d'un même métal. Cote de 0,0 |
 | `s10_sneaker` | fil, cuir et nylon mêlés | 3,7 | 0,08 | **3**, trois quarts bord | |
 | `s14_polaroid` | plastique mat noir coupé | 1,0 | 0,033 | **2** | cote de -0,7 |
-| hérisson | fourrure longue rangée avec la peluche rase | 46 | 0,95 | **4**, les lampes | avec les trente lampes les plus proches de la caméra, la faute disparaît (0,02 à 0,97), sans rien réapprendre |
+| hérisson | fourrure longue rangée avec la peluche rase | 46 | 0,95 | **4**, les lampes | avec les trente lampes les plus proches de la caméra, la faute disparaît (0,02 à 0,97), sans rien réapprendre. Le zéro des têtes y est aussi pour quelque chose |
 | baleine | trame nue rangée avec le velours | 10 | 0,76 | **3**, bord, et grille | bande de quelques cellules |
 
 ### Le plan, cause par cause

@@ -220,13 +220,16 @@ python -m labo.reunir essayer <pièces> $S/lectures/m_W.json $S/cartes/w --essai
 
 ### 0. Tenir sur un autre appareil
 
-**La cause est trouvée, et elle est simple : les lampes** (E225). La chaîne figée, relue sur les mêmes photos et le même maillage, avec les trente lampes les plus proches de la caméra (49° au plus) au lieu de trente réparties tout autour :
+**Deux causes trouvées, qui s'additionnent : les lampes, et le zéro des têtes** (E225). La chaîne figée, relue sur les mêmes photos et le même maillage, avec les trente lampes les plus proches de la caméra (49° au plus) au lieu de trente réparties tout autour :
 
-| ARI, chaîne figée sans rien changer | lampes tout autour | lampes proches de la caméra |
-|---|---|---|
-| `obj_18` (ouvert le 31 décembre) | -0,01 | **0,93** |
-| hérisson | 0,02 | **0,98** |
+| ARI, chaîne figée | lampes tout autour | lampes proches de la caméra | lampes proches **et** réunion plus sévère (-1,5) |
+|---|---|---|---|
+| `obj_18` (ouvert le 31 décembre) | -0,01 | **0,95** | 0,93 |
+| hérisson | 0,02 | **0,97** | 0,97 |
+| champignon | **0,92** | 0,65 | 0,88 |
 @@PELUCHES@@
+
+La dernière colonne est lue sur les pièces, avant les bords, à un niveau choisi en voyant les vérités. Elle dit où sont les causes, pas ce que la chaîne saurait faire. Le même niveau ferait tomber nos dix-neuf objets de 0,945 à 0,897 : durcir la réunion pour tous n'est pas la réponse.
 
 - **Nos réseaux n'ont presque jamais vu une lampe derrière l'objet.** Sur l'autre appareil, 73 % des lampes sont à plus de 60° de la caméra, la moitié à plus de 90°. Dans MARTINE, aucune (45° au plus).
 - **Ce que cela casse** : M1 et N115 disent « matières différentes » à l'intérieur d'une même matière (-0,5 et -0,7 au lieu de 0). Les têtes DINOv3, dont le zéro est trop haut d'environ 2 partout, ne sont plus corrigées par eux, et tout se réunit.
@@ -236,8 +239,8 @@ python -m labo.reunir essayer <pièces> $S/lectures/m_W.json $S/cartes/w --essai
 
 **Dans l'ordre.**
 
-1. **Avant tout calcul long : choisir les lampes.** Pour chaque vue, ne lire que les lampes à moins de 60° de la caméra quand il y en a assez. C'est une règle d'angle, valable pour tout appareil (P8), sans entraînement ni vérité. Elle est trouvée sur des objets de développement et sur `obj_18`, ouvert : **elle se prouve sur un objet neuf, pas sur eux**. Coût : dix minutes par objet. Si elle tient, la chaîne marche sur tout appareil qui a une trentaine de lampes près de la caméra.
-2. **Ensuite, apprendre les autres lampes**, pour les appareils qui n'en ont pas. C'est l'entraînement ci-dessous.
+1. **Avant tout calcul long, deux corrections sans réseau neuf, à essayer ensemble.** (a) Pour chaque vue, ne lire que les lampes à moins de 60° de la caméra quand il y en a assez : une règle d'angle, valable pour tout appareil (P8). (b) Recentrer l'avis des têtes par une constante mesurée sans vérité, par exemple sur deux objets d'une seule matière posés côte à côte devant le même appareil. Chacune seule laisse un objet sur trois en échec. **Elles se prouvent sur des objets neufs**, pas sur ceux-ci, qui les ont inspirées. Coût : dix minutes par objet.
+2. **Ensuite, apprendre les autres lampes et un zéro juste**, pour les appareils qui n'ont pas de lampes proches. C'est l'entraînement ci-dessous.
 
 **Ce que notre simulateur n'a jamais montré, ou presque.** Relu dans `labo/sim2/usine.py` (`dispositif`, `prise_de_vue`, `cameras`) et mesuré sur quatre objets de l'autre appareil :
 
@@ -259,7 +262,7 @@ python -m labo.reunir essayer <pièces> $S/lectures/m_W.json $S/cartes/w --essai
 
 | Étape | Calcul mesuré sur une L40S | On continue si |
 |---|---|---|
-| Règle des lampes proches, sur des objets neufs d'un autre appareil | 10 minutes par objet | elle fait mieux que t13 et que la chaîne figée. Sinon, revenir au diagnostic |
+| Lampes proches et têtes recentrées, sur des objets neufs d'un autre appareil | 10 minutes par objet | elle fait mieux que t13 et que la chaîne figée. Sinon, revenir au diagnostic |
 | Loi v8, 200 scènes doublées, planches regardées en grand | plusieurs jours d'écriture pour les fibres (supposition), 10 minutes de carte | **porte de réalisme : M1 et N115 y perdent autant que sur la vraie photo** (0,62 au lieu de 0,90). Nos rendus à lampes tout autour ne la passent pas encore |
 | 12 000 scènes, deux appareils chacune | 8 à 16 h, à répartir en tâches d'une heure | |
 | D1, deux graines | 90 minutes à 3 h chacune | au tiers : aire au-dessus de 0,80 sur les scènes v8 de contrôle à lampes lointaines, sans perdre plus de 0,02 sur nos objets. Les trois peluches restent un garde-fou, pas un point d'arrêt |
