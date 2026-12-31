@@ -332,6 +332,30 @@ def melanger_scene(cs, alea, dev, g, teinte=False, blanc=0.0):
     return s
 
 
+def rapprocher(cs, alea, fort):
+    """Les descriptions visuelles d'une scène, ses matières ramenées les unes vers les autres (E237). Sur de vraies photos, P9 voit deux matières 2 à 4 fois plus proches que sur nos scènes, avec le même bruit dans chacune.
+
+    Une seule force par scène, de 0 à `fort`, et une légère mise à l'échelle commune. Une cellule sans étiquette ne bouge pas avec sa matière."""
+    if any(c.face is None for c in cs) or not any(bool(c.face[-1].any()) for c in cs):
+        return cs
+    n = 1 + max(int(c.e.max()) for c in cs)
+    if n < 1:
+        return cs
+    b, k = alea.uniform(0, fort), math.exp(alea.uniform(math.log(0.75), math.log(1.1)))
+    z, e = torch.cat([c.face[:32][:, c.r.masque > 0] for c in cs], 1), torch.cat([c.e[c.r.masque > 0] for c in cs])
+    ok = e >= 0
+    compte = torch.bincount(e[ok], minlength=n).float()
+    m = z.new_zeros(32, n).index_add_(1, e[ok], z[:, ok].float()) / compte.clamp_min(1)
+    ecart = torch.cat([m - m[:, compte > 0].mean(1, keepdim=True), m.new_zeros(32, 1)], 1)  # la dernière colonne : sans étiquette
+    s = []
+    for c in cs:
+        f = c.face.clone()
+        ici = c.r.masque > 0
+        f[:32, ici] = k * (f[:32, ici] - b * ecart[:, torch.where(c.e[ici] >= 0, c.e[ici], n)])
+        s.append(replace(c, face=f))
+    return s
+
+
 def statistiques_plus(reseau, sources, parts, alea, n=48):
     """Moyenne et écart de chaque mesure en plus, sur les cellules qui la voient, lus sur quelques scènes."""
     v, k = [], []
@@ -439,6 +463,8 @@ def entrainer(a):
             try:
                 source = alea.choices(sources, parts)[0]
                 cs = melanger_scene(source.tirer(dev), alea, dev, g, a.teinte, a.blanc)
+                if a.rapprocher:
+                    cs = rapprocher(cs, alea, a.rapprocher)
                 if alea.random() < a.p_aveugle:
                     cs = [aveugler(c) for c in cs]
                 if plus and alea.random() < a.p_sans_plus:  # leur apport se mesure à la lecture, à réseau égal (`gpu --sans_plus`)
@@ -550,6 +576,7 @@ def options():
     p.add_argument("--eval_toutes", type=float, default=5.0)
     p.add_argument("--plus", nargs="*", help="lit les mesures de `mesures2` dans les fichiers de scènes. Sans noms : celles retenues par le tri")
     p.add_argument("--reels", type=Path, help="lot de `labo.reels_lampes` : de vraies photos d'objets d'une seule matière")
+    p.add_argument("--rapprocher", type=float, default=0.0, help="ramène au hasard les descriptions visuelles des matières les unes vers les autres, jusqu'à cette part (E237)")
     p.add_argument("--p_paire", type=float, default=0.0, help="part des scènes lues sous leurs deux appareils, la même pose, chacun à part (E231)")
     p.add_argument("--part_reel", type=float, default=0.0)
     p.add_argument("--jetons", type=int, default=0, metavar="D", help="lit l'ensemble des lampes de chaque cellule (`labo.jetons`, E232), par un étage de largeur D. Zéro : non")

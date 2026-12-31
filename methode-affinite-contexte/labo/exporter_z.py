@@ -30,6 +30,7 @@ if __name__ == "__main__":
     p.add_argument("--sauf", default="straw_hat")
     p.add_argument("--faces", type=Path, help="avis visuels que lit ce réseau (`labo.yeux`)")
     p.add_argument("--sans", type=lambda x: x.split(","), default=[], help="face, jet : lit sans cette porte (E232)")
+    p.add_argument("--echelle", type=float, default=1.0, help="multiplie les descriptions visuelles que lit le réseau (E237)")
     p.add_argument("--vues", type=int, default=0, help="les premières vues seulement")
     a = p.parse_args()
     a.sortie.mkdir(parents=True, exist_ok=True)
@@ -50,6 +51,8 @@ if __name__ == "__main__":
             cs[0].jet = None
         if "face" in a.sans:
             cs[0].face = torch.zeros_like(cs[0].face)
+        if a.echelle != 1:
+            cs[0].face[:32] *= a.echelle
         if not getattr(reseau, "plus", None):
             cs[0].plus = None
         z, biais = vecteurs(reseau, cs, a.essais)

@@ -175,3 +175,26 @@ def test_cavite_sans_les_lampes_ecartees():
     double = rep(lot, Y=torch.where(p.gardees[0][None, :, None], lot.Y, 3 * lot.Y), Ya=torch.where(p.gardees[1:][None, :, :, None], lot.Ya, 3 * lot.Ya))
     a, b = (descripteurs(proches(x, 40, 6))[0] for x in (lot, double))
     assert torch.allclose(a, b, atol=1e-5) and a.shape[1] == N_CANAUX
+
+
+def test_rapprocher_les_matieres():
+    from labo.apprendre import rapprocher
+    from labo.multi import Cadre
+
+    H = 24
+    e = torch.zeros(H, H, dtype=torch.long)
+    e[:, H // 2:], e[0] = 1, -1
+    f = torch.zeros(35, H, H)
+    f[:32] = torch.where(e == 1, 2.0, 0.0) + 0.1 * torch.randn(32, H, H)
+    f[-1] = 1
+    c = Cadre(Rasters(torch.zeros(N_ENTREE, H, H), torch.zeros(6, H, H), torch.ones(H, H), torch.ones(H, H), 1), torch.zeros(7, H, H), e, None, None, f)
+
+    class Fixe:
+        def uniform(self, a, b):
+            return b if a == 0 else 0.0  # la force la plus grande, échelle un
+
+    d = rapprocher([c], Fixe(), 0.5)[0]
+    ecart = lambda x: float((x.face[:32, 1:, H // 2:].mean((1, 2)) - x.face[:32, 1:, : H // 2].mean((1, 2))).mean())
+    assert abs(ecart(d) / ecart(c) - 0.5) < 0.01  # deux fois plus proches
+    assert torch.allclose(d.face[:32, 1:, : H // 2].std(), c.face[:32, 1:, : H // 2].std(), atol=1e-3)  # même bruit dedans
+    assert torch.equal(d.face[:, 0], c.face[:, 0]) and float(d.face[-1].min()) == 1
