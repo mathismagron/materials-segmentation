@@ -4789,6 +4789,21 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   1. Sur les tissus et scènes de contrôle, lus dans une couche au hasard par pièce : aire plus haute de 0,02 au moins que P9, et pas plus basse de 0,005 en photo ordinaire.
   2. Cotes entre pièces en photo ordinaire : cuir rouge et noir du sac au-dessus de 0 (P9 en dessous), maille jaune et noire de `sneakers` au-dessus de +1, cuivre et nickel, mousse et coque pas plus hautes que chez P9 de plus de 0,3.
   3. Cartes, P10 à la place de P9 dans la liste à deux graines : ARI plus haut de 0,005 au moins ou deux matières pures de plus, sans que l'autre baisse, et les quatre scènes pas plus basses de 0,005.
+- **Lecture, 2026-12-31 à 07:23 UTC : rejetée.** 4 000 pas, fin de l'apprentissage vers 07:00.
+
+  | | P9 | P10 | demandé |
+  |---|---|---|---|
+  | aire, une couche au hasard par pièce, tissus de contrôle | 0,973 | 0,977 | +0,02 |
+  | aire, une couche au hasard par pièce, scènes de contrôle | 0,940 | 0,942 | +0,02 |
+  | aire, photo ordinaire, tissus et scènes | 0,982 et 0,964 | 0,984 et 0,965 | pas plus bas |
+  | maille jaune et noire de `sneakers`, cote moyenne dans la matière | +0,1 | +0,2 | +1 |
+  | cuivre et nickel | +0,2 | +0,2 | pas plus haut |
+  | cartes, P10 à la place de P9 | 0,951 et 60 pures | 0,945 et 59 pures | +0,005 ou +2 |
+  | note attendue (E210) | 0,942 et 59,4 | 0,939 et 59,0 | |
+
+  - Seule, P10 est un peu meilleure que P9 entre pièces (perte de 0,297 contre 0,309, aire de 0,968 contre 0,964). Dans la somme, l'écart disparaît. Une perte plus basse ne donne toujours pas de meilleure carte.
+  - **Ce que cela apprend.** Trois agents et moi pensions que des couples clairs et sombres, vrais et gratuits, corrigeraient la faute. P9 fait déjà 0,973 sur ces couples dans les données d'apprentissage : il n'y avait presque rien à y apprendre. La faute n'existe que sur nos objets. Ce n'est donc pas la teinture elle-même que la tête ne sait pas ignorer, mais la teinture telle qu'elle se présente là : autre orientation, autre éclairement, autre morceau de l'objet à la fois.
+  - Le point d'arrêt prévu pour Vulcan (« si le cuir du sac se coupe encore au pas 5 000, le clair et le sombre ne s'apprennent pas ainsi ») est à garder, et cette façon de l'apprendre est à rayer.
 
 ### E203. Des poids pour les photos, d'autres pour les rendus
 
