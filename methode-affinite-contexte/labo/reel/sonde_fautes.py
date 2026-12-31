@@ -6,6 +6,7 @@ Pour chaque famille de mesures : l'aire entre les deux matières sur des couples
 matière : seul l'écart entre les deux nombres compte.
 - information lue : 0,90 au moins, et 0,10 au-dessus des moitiés. La faute vient alors de l'interprétation (cause 2)
 - sinon, elle n'est pas dans ces mesures-là. Reste à la chercher dans les photos (cause 1) ou à montrer qu'elle n'y est pas (cause 4)
+Pour une matière coupée, la lecture s'inverse : une famille où l'aire entre les deux morceaux ne dépasse pas celle des moitiés dit « même matière ».
 """
 
 import argparse
@@ -49,6 +50,17 @@ def moities(P, G, g):
     s = (c - c.mean(0)) @ np.linalg.svd(c - c.mean(0), full_matrices=False)[2][0]
     o = np.asarray(G)[np.argsort(s)]
     return o[: len(o) // 2], o[len(o) // 2:]
+
+
+def groupes(objet, pieces, cartes):
+    """Groupe où la carte range chaque pièce, à la majorité de ses cellules."""
+    D = np.zeros((600, 256))
+    for f in sorted((pieces / objet / "3d").glob(f"{objet}_*_v8.npz")):
+        with np.load(f) as z, np.load(cartes / objet / "3d" / f.name) as y:
+            a, b = (dict(zip(x["cellules"].tolist(), x["e"].tolist())) for x in (z, y))
+            c = [k for k in a if k in b]
+            np.add.at(D, ([a[k] for k in c], [b[k] for k in c]), 1)
+    return D.argmax(1)
 
 
 def charger(objet, pieces, tetes, rasters, par=60):
@@ -97,6 +109,7 @@ def principal(argv=None):
     p.add_argument("--tetes", nargs="*", default=[])
     p.add_argument("--miroir", type=Path)
     p.add_argument("--rasters", type=Path, nargs="+", default=[S / "e102/refs"])
+    p.add_argument("--cartes", type=Path, help="une matière coupée s'écrit objet:matière. Ses deux plus gros morceaux dans ces cartes sont alors comparés")
     p.add_argument("--json", type=Path)
     a = p.parse_args(argv)
     T, vus = {}, {}
@@ -107,8 +120,12 @@ def principal(argv=None):
             rasters = next(x for x in a.rasters if list(x.glob(f"{objet}_*__0.pt")))
             vus = {objet: (*charger(objet, pieces, dict(t.split("=", 1) for t in a.tetes), rasters), {v: k for k, v in noms_de(objet).items()})}
         X, g, de, P, rang = vus[objet]
-        ma, mb = (rang[x] for x in couple.split("/"))
-        ga, gb = (np.array([k for k in np.unique(g) if de[k] == m]) for m in (ma, mb))
+        if "/" in couple:
+            ga, gb = (np.array([k for k in np.unique(g) if de[k] == rang[m]]) for m in couple.split("/"))
+        else:
+            siennes, dans = np.array([k for k in np.unique(g) if de[k] == rang[couple]]), groupes(objet, pieces, a.cartes)
+            u, n = np.unique(dans[siennes], return_counts=True)
+            ga, gb = (siennes[dans[siennes] == k] for k in u[np.argsort(-n)][:2])
         print(f"\n{objet} : {couple}, {len(ga)} et {len(gb)} pièces pures")
         T[f] = {}
         for n, x in X.items():

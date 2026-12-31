@@ -4611,6 +4611,11 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   1. Avant toute carte : au moins la moitié de la surface lue, en moyenne. Entre pièces d'une même matière, au plus 5 % des couples sous -1. Radio, satiné et brillant, à -1 au plus en moyenne. Cuir rouge et noir du sac à 0 au moins. Perte de la somme entre pièces, objet laissé de côté, plus basse de 3 % au moins.
   2. Cartes, poids 1, une seule valeur, ajoutée à la liste à deux graines (E192) : ARI plus haut de 0,005 au moins ou deux matières pures de plus, sans que l'autre ni le F-score à 0,5 mm baissent de plus de 0,003, et pas plus bas hors de `sneakers`. Puis quatre scènes et champignon pas plus bas.
 
+- **Lecture, 2026-12-31 à 01:43 UTC : rejetée avant toute carte.** Surface lue 65 % (50 demandés), mais 9,2 % des couples d'une même matière sous -1 (5 permis), et la perte de la somme entre pièces ne bouge pas (-0,1 % pour -3 % demandés).
+  - Radio : le satiné et le brillant n'ont presque pas de couple lisible, une seule pièce satinée voit une lampe près du miroir. Similicuir argenté de `Shoe` : 32 % de couples refusés, la réponse d'un matériau à paillettes ou plissé varie d'un endroit à l'autre.
+  - Sac : l'anse n'a pas une pièce lue assez grande pour parler. L'épreuve du décor (E198), qui compare les mêmes reflets à géométrie égale, y suffit.
+  - **Ce que l'échec apprend** : la mesure est juste là où elle existe, et elle manque là où il la faudrait. Huit poses et trente lampes groupées autour de la caméra laissent 35 % de la surface sans lampe près du miroir. C'est une cause 4 en partie : d'autres poses la combleraient (MARTINE en a 84).
+
 ### E197. Toutes les fautes, leur prix et leur cause
 
 - **Demande de xelema, 2026-12-31 à 01:29 UTC** : viser zéro faute là où la vérité est sûre, avec la liste complète des fautes, de la plus chère à la moins chère, et une cause prouvée pour chacune.
@@ -4646,6 +4651,16 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   | terre brute et mate | **0,95** | **0,98** | **1,00** | 0,84, 0,65, 0,83 | lue, mal interprétée |
   | bronze et couche verte | 0,93 | 0,77 | 1,00 | 0,75, 0,99, 1,00 | dans le reflet, de peu. Les têtes y séparent aussi deux moitiés d'une même matière |
 
+- **Les matières coupées, même sonde**, entre leurs deux plus gros morceaux. Ici une aire basse est une bonne nouvelle : elle dit « même matière ».
+
+  | matière coupée | reflet | relief | couleur | lecture |
+  |---|---|---|---|---|
+  | cuir du sac, rouge et noir | 0,77 (moitiés 0,78) | 0,54 (0,66) | 1,00 (0,81) | reflet et relief disent « même matière », seule la couleur sépare. Lue, mal interprétée |
+  | peau du tambour | 1,00 (0,78) | 1,00 (0,62) | 0,99 (0,82) | toutes nos mesures changent d'un morceau à l'autre. 78 % de ses pixels sont brûlés dans les photos des têtes |
+  | plastique mat de la bouilloire | 0,87 (0,97) | 0,93 (0,78) | 0,76 (0,65) | le reflet dit « même matière », le relief hésite |
+  | similicuir de `Shoe` | 0,83 (0,76) | 0,95 (0,63) | 0,88 (0,68) | le relief change (plis). La cote reste pourtant positive : faute de décision |
+
+- **Les bords, 0,93 % de la surface.** À découper encore : la taille de nos cellules (1 à 3 pixels, 0,5 à 1 mm) impose à elle seule 0,37 %, même avec la vraie matière de chaque cellule. C'est la moitié des fautes de bord de `sneakers` (1,5 sur 3,1), de la radio (1,9 sur 3,2), de la bouilloire et tout le tambour. **40 % des fautes de bord viennent donc de la grille, pas d'un avis.** E148 avait essayé de décider au pixel sans succès, avec la toute première tête fine et des groupes bien moins justes. À refaire avec P9.
 - **Ce que cela veut dire.** Pour les fautes les plus chères, les photos et nos mesures contiennent la réponse. Ce qui manque est un avis qui sache quelle différence compte. Une droite apprise sur l'objet triche (elle connaît la réponse) : elle prouve que l'information existe, pas qu'un avis général saura la lire.
 
 ### E198. L'épreuve du décor ne lit plus la somme des avis
