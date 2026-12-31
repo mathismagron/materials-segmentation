@@ -66,6 +66,10 @@ def principal(a):
             c = cadres_de([d], dev, 20)
             if not getattr(res, "plus", None):
                 c[0].plus = None
+            if "jet" in a.sans:
+                c[0].jet = None
+            if "face" in a.sans and c[0].face is not None:
+                c[0].face = torch.zeros_like(c[0].face)  # comme une lecture sans avis, vue une fois sur quatre à l'apprentissage
             z, biais = vecteurs(res, c, a.essais)
             v = juger(z, biais, c[0].e[c[0].r.masque > 0], torch.Generator(dev).manual_seed(0))
             if v:
@@ -92,6 +96,7 @@ if __name__ == "__main__":
     p.add_argument("--poids", nargs="*", default=[])
     p.add_argument("--avis", type=Path, help="juge aussi ces avis visuels seuls")
     p.add_argument("--faces", type=Path)
+    p.add_argument("--sans", type=lambda x: x.split(","), default=[], help="jet, face : lit sans cette porte, pour savoir ce qu'elle apporte")
     p.add_argument("--n", type=int, default=60)
     p.add_argument("--essais", type=int, default=2)
     p.add_argument("--json", type=Path)
