@@ -4822,6 +4822,8 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Ici : un veto entre groupes**, recalculé à chaque réunion, comme pour les métaux. Il s'oppose si le plus favorable des trois réseaux reste sous -0,5 en moyenne entre les deux groupes, si leurs clartés sont à moins de 1,5 fois l'une de l'autre, et si chaque groupe pèse au moins 1 % des points. Valeurs posées avant lecture, une seule version.
 - **Critère, écrit le 2026-12-31 à 03:20 UTC avant la lecture**, d'abord sur les points (sans bords) : ARI plus haut de 0,005 au moins ou deux matières pures de plus, aucun objet en baisse de plus de 0,02. Puis cartes entières, quatre scènes et peluches.
 
+- **Lecture, 2026-12-31 à 03:20 UTC : rejetée.** Sur les points, 0,943 contre 0,945, mêmes 60 matières pures. Un seul objet change, le moulage, coupé à tort (0,973 à 0,939). La radio ne bouge pas : ses pièces se réunissent une par une, sous 1 % des points, avant que le veto ait le droit de parler. Confirme l'agent : la décision ne rattrape pas des avis faux.
+
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
 - **Vérités de xelema, publiées le 2026-12-30** (`labels-v8`) : `obj_13_mushroom`, `obj_05_hedgehog`, `obj_04_dolphin` d'OpenIllumination. Annotées à la main, validées. **Développement seulement, jamais à l'entraînement.** Consigne : ce sont des peluches en photos JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Ne pas y adapter la chaîne. Elles servent de garde-fou : une version neuve ne doit pas y faire nettement pire que l'actuelle ni que t13. Leurs notes se donnent à part, jamais dans la moyenne des autres objets.
