@@ -5033,6 +5033,18 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **`sneakers` à 48 poses, toute la chaîne refaite (A), anciens poids, 2026-12-31 à 09:11 UTC** : 0,767 au lieu de 0,778, 13 matières entières au lieu de 12, mêmes 8 pures, F de 0,645 au lieu de 0,651. Avec 24 points de vue neufs et des pièces redécoupées, la chaîne retombe sur la même carte. C'est un bon signe de stabilité, et les poses ne sont pas ce qui manque à la chaussure. Manette 0,985 (0,990), bouilloire 0,967 (0,978).
 - **Deux façons de se servir des poses en plus, écrites le 2026-12-31 à 08:54 UTC.** (A) toute la chaîne sur toutes les poses, pièces comprises. (B) les pièces, la trame et le reflet au pic d'aujourd'hui, et seulement les avis des réseaux et des têtes lus sur toutes les poses (`labo.reunir --toutes`). B sépare ce que gagnent les avis de ce que perdent peut-être des pièces refaites. Un endroit que les anciennes vues ne montrent pas ne compte pas : sans cette règle, il tombait dans la pièce la plus proche, et la montre passait de 0,988 à 0,557. Mêmes critères pour les deux, poids réappris une fois, en commun.
 
+- **Lecture de B, 2026-12-31 à 10:21 UTC : critère manqué.** Dix objets relus avec toutes leurs poses (la théière, le masque et la perceuse gardent les leurs, faute de temps). Poids sans l'objet noté : t13 0,29, M1 0,36, N115 0,11, têtes 0,83. Niveau de la règle : -1,0.
+
+  | | candidate | avis de toutes les poses |
+  |---|---|---|
+  | erreur entre points, objet laissé de côté | 0,211 | **0,202** |
+  | radio, la même | 0,391 | **0,261** |
+  | bouilloire, tambour, sac | 0,299, 0,162, 0,191 | 0,370, 0,199, 0,231 |
+  | note attendue | **0,942** et 59,4 pures | 0,934 et 60,7 pures |
+
+  Écart de -0,008 (intervalle de -0,021 à +0,004). Trois objets montent, neuf baissent. Les avis sont meilleurs, pas les cartes. La radio reste réunie.
+- **Ce qui bloque encore la radio** : les trois réseaux y font maintenant -2,0 à eux trois une fois pesés, et les têtes +1,9. Leur assurance sur une façade où elles n'ont rien vu annule tout. Voir E218.
+
 ### E215. Un second avis pour les couples où la somme hésite
 
 - **Point de départ** : une mesure d'E206, restée sans suite. Sur les couples de groupes où la somme hésite (cote entre -2 et +2), elle fait 0,779 d'aire, P9 seule 0,844, et les deux ensemble 0,848. Les poids de la somme sont appris sur tous les couples, dont presque tous sont faciles. Rien ne dit que les mêmes poids valent là où tout se joue.
@@ -5073,6 +5085,13 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Question, distincte d'E216.** P12 n'aide pas la radio, mais elle sépare mieux les autres pièces lisses de même couleur, sans perdre dans une même matière. Est-ce que cela rend les cartes meilleures ?
 - **Essai** : P12 menée à ses 3 000 pas, lue sur les photos ordinaires, à la place de P9 dont elle est la suite. Une seule liste : `z` = g1, g2, L12, P12, P9b. Poids sans l'objet noté, niveau par la règle.
 - **Critère, écrit le 2026-12-31 à 09:22 UTC avant toute carte** : note attendue (E210) contre la candidate, ARI plus haut de 0,005 au moins ou deux matières pures de plus, sans que l'autre baisse, et borne basse de l'intervalle de l'ARI au-dessus de -0,005. Cartes : F à 0,5 mm pas plus bas de 0,003. Quatre scènes pas plus basses de 0,005, champignon à 0,87 au moins. Alors elle entre en lice dans la règle d'E192, à la place prévue pour P11.
+
+### E218. Des têtes qui se taisent quand les trois réseaux voient une différence
+
+- **Point de départ.** E208 avait essayé un veto entre groupes : les pièces se réunissaient une par une avant qu'il ait le droit de parler. Et les réseaux, à huit poses, voyaient mal la radio. Les deux raisons sont tombées : l'avis des réseaux à 24 poses est net (E214), et la règle peut se poser entre pièces.
+- **Règle, une seule version, valeurs d'E208** : entre deux pièces de clartés proches (moins de 1,5 fois), si le plus favorable des trois réseaux reste sous -0,5, les têtes ne peuvent plus dire « même matière ». Leur cote y est ramenée à zéro si elle est positive. Les réseaux décident alors seuls.
+- **Lue sur les deux lectures**, candidate et toutes poses (B), niveau par la règle.
+- **Critère, écrit le 2026-12-31 à 10:23 UTC avant tout calcul** : note attendue contre la candidate, ARI plus haut de 0,005 au moins ou deux matières pures de plus sans que l'autre baisse, borne basse de l'intervalle de l'ARI au-dessus de -0,005, aucun objet en baisse de plus de 0,02 hors de la jarre. Puis bords, quatre scènes et champignon.
 
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
