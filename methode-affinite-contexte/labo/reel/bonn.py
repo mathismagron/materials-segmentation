@@ -37,6 +37,7 @@ class SceneLibre(Scene):
     masques: list = None
     facteur: np.ndarray = None    # image de capteur = fichier * facteur
     plafond: np.ndarray = None    # [L, 3] image de capteur d'un pixel saturé, quand le fichier vient d'une photo 8 bits. Rien pour des images à grande dynamique
+    coupe: bool = False           # vrai si l'objet annonce lui-même son plafond (juge230) : la lecture écarte alors les pixels saturés, comme sur MARTINE
 
     def taille(self, k):
         return int(self.tailles[k, 0]), int(self.tailles[k, 1])
@@ -66,6 +67,8 @@ class SceneLibre(Scene):
         with ThreadPoolExecutor(8) as ex:
             pile = np.stack(list(ex.map(lambda c: lire_exr(c)[y0:y1, x0:x1], self.images[k])))
         pile *= self.facteur
+        if self.coupe:  # 1 au plafond : l'extraction écarte ce qui dépasse 0,90, comme pour le brut de MARTINE
+            return pile, (pile / self.plafond[:, None, None]).max(-1)
         return pile, np.zeros(pile.shape[:3], np.float32)  # aucune saturation dans ces images à grande dynamique
 
 
@@ -89,12 +92,14 @@ def charger_libre(dossier):
         from labo.reel.openillum import BLANC
 
         plafond = (facteur / (BLANC * np.array(contenu["gains"])[:, None])).astype(np.float32)
+    if "coupe" in contenu:  # juge230 : valeur de fichier d'un pixel coupé, par lampe et par couleur
+        plafond = (facteur * np.array(contenu["coupe"], np.float32)).astype(np.float32)
     nul = float("nan")  # f, cx, cy communs n'existent pas : tout passe par les méthodes
     return SceneLibre(
         nom=dossier.name, R=np.array([p["R"] for p in poses], float), C=np.array([p["C"] for p in poses], float),
         f=nul, cx=nul, cy=nul, largeur=0, hauteur=0,
         leds={"mu": np.zeros(n), "I0": np.full(n, gain * reference**2)}, exclues=np.zeros((len(poses), n), bool),
         rayons=lancer_de_rayons(sommets, faces), poses=list(range(len(poses))), centre=centre, dossier=dossier,
-        haut=np.zeros(3), K=np.array([p["K"] for p in poses], float), tailles=np.array(tailles),
+        haut=np.array(contenu.get("haut", (0.0, 0.0, 0.0)), float), sol=float(contenu.get("sol", -np.inf)), K=np.array([p["K"] for p in poses], float), tailles=np.array(tailles),
         lampes=np.array([p["lumieres"] for p in poses], float), images=[[dossier / x for x in p["images"]] for p in poses],
-        masques=[dossier / p["masque"] for p in poses], facteur=facteur, plafond=plafond)
+        masques=[dossier / p["masque"] for p in poses], facteur=facteur, plafond=plafond, coupe="coupe" in contenu)

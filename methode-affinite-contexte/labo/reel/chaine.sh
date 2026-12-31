@@ -5,7 +5,7 @@
 # chaine.env (voir labo/reel/chaine_*.env) :
 #   NOM       nom de la chaîne, qui nomme aussi ses cartes
 #   RESEAUX   réseaux physiques, poids dans $W/reseaux/<nom>.pt.   LIT_AVIS="N115:L1" : ce réseau lit aussi l'avis de cette tête
-#   LUES      têtes visuelles et leurs poids, "L1:lampes/L1.pt P5:fines/P5.pt g1:base/g1.pt". Le dossier dit comment elles se lisent : plusieurs lampes, au pixel avec relief, au pixel sur des photos à lampes au miroir (`miroir/`, E209), base seule
+#   LUES      têtes visuelles et leurs poids, "L1:lampes/L1.pt P5:fines/P5.pt g1:base/g1.pt". Le dossier dit comment elles se lisent : plusieurs lampes, au pixel avec relief, au pixel sur des photos à lampes au miroir (`miroir/`, E209), base seule `vite/` : les poids de `fines/`, lus comme D1 a appris à les lire (768 à 1280 pixels, un seul cadrage, E232)
 #   TETES     avis moyennés, "q=L1+L1b P5=P5". Le premier sert aussi au découpage en pièces
 #   ESSAI, REGLAGES   avis réunis et leurs poids (json de labo.reel.moyenner, dans $W)
 #   REGLES    règle du découpage en pièces, dans $W.   TRAME="trame:1" : têtes de trame et leur poids, dans $W
@@ -64,7 +64,7 @@ mkdir -p $S/e102/refs; for f in $T/refs/${o}_*__0.pt; do ln -sfn "$(realpath $f)
 # 2. Ce qu'en disent les têtes et les réseaux
 [[ " $LUES" != *:miroir/* ]] || etape photosM "$T/photosM/${o}_*__0.npz" $V $P -m labo.lampes reel $T/brut $T/photosM --miroir --lot "$l"
 for x in $LUES; do n=${x%%:*}; t=${x#*:}; Q=$T/photos
-  case ${t%%/*} in base) c="labo.tete_lampes anciennes"; y="--lampes base";; fines) c="labo.tete_fine decrire"; y="--rasters $T/refs";; miroir) c="labo.tete_fine decrire"; y="--rasters $T/refs"; Q=$T/photosM;; *) c="labo.tete_lampes decrire"; y=;; esac
+  case ${t%%/*} in base) c="labo.tete_lampes anciennes"; y="--lampes base";; fines) c="labo.tete_fine decrire"; y="--rasters $T/refs";; vite) t=fines/${t#*/}; c="labo.tete_fine decrire"; y="--rasters $T/refs --cote 768-1280 --essais 1";; miroir) c="labo.tete_fine decrire"; y="--rasters $T/refs"; Q=$T/photosM;; *) c="labo.tete_lampes decrire"; y=;; esac
   set -- $c; etape $n "$T/avis/$n/${o}_*__0.npz" $V $P -W ignore -m $1 $2 $Q $T/avis/$n --tete $W/$t $y; done
 for r in $RESEAUX; do x=cadres; [ $r != t13 ] || x=e045; G=(); for y in ${LIT_AVIS:-}; do [ ${y%%:*} != $r ] || G=(--faces $T/avis/${y#*:}); done
   etape $r "$T/lectures/$r/lectures/${o}_*_v8.pt" $V $P -m labo.gpu $T/lectures/$r --vues_de $T/refs --lot tout --garder --poids $W/reseaux/$r.pt --lecture $x --fils $F --decalages 0.0,0.5,1.0,1.5 "${G[@]}"; done
