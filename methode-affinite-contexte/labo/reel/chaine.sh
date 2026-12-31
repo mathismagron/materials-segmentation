@@ -10,9 +10,10 @@
 #   ESSAI, REGLAGES   avis réunis et leurs poids (json de labo.reel.moyenner, dans $W)
 #   REGLES    règle du découpage en pièces, dans $W.   TRAME="trame:1" : têtes de trame et leur poids, dans $W
 #   NIVEAU, CONTACT   de labo.reunir.   BORDS="t13:0.23 M1:0.55 L1:0.11 ..." : avis de la reprise des bords
+#   COTE_DECOR=-9 épreuve du décor sans borne de cote (E198).   PIC=1 veto de la couleur du miroir entre métaux (E201).   SOMBRE="z" : avis de TETES relus au canal le plus sombre, pour les couples que la teinture peut expliquer (E200)
 # Options : CARTE (part de la mémoire de la carte, 0.95), FILS (4), ENVERS=0 (maillage fermé : pas d'envers de paroi à retirer), GARDER=1 (garde les fichiers lourds)
 # Une étape complète ne se refait pas : on compte ses fichiers. Sortie : $S/cartes/<NOM>_<objet>_b/<essai>/<objet>/3d
-set -u; o=$1; . "$2"; T=$S/finale/$o; X=$T/$NOM; F=${FILS:-4}; C=$S/cartes; mkdir -p "$T" "$X" "$S/journaux"; t0=$(date +%s)
+set -u; o=$1; unset COTE_DECOR PIC SOMBRE; . "$2"; export COTE_DECOR=${COTE_DECOR:--2}; T=$S/finale/$o; X=$T/$NOM; F=${FILS:-4}; C=$S/cartes; mkdir -p "$T" "$X" "$S/journaux"; t0=$(date +%s)
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True,per_process_memory_fraction:${CARTE:-0.95} OMP_NUM_THREADS=$F
 etape() { # <nom> <motif des fichiers attendus> <nombre> <commande...>
   local n=$1 m=$2 k=$3 d=$(date +%s) j=$S/journaux/${NOM}_${1}_$o.log; shift 3
@@ -46,8 +47,23 @@ etape preparer "$X/$o.pt" 1 $P -W ignore -m labo.pieces3d preparer $X --tetes "$
 etape decouper "$X/sortie/$o/3d/${o}_surface.npz" 1 $P -W ignore -m labo.pieces3d decouper $X $W/$REGLES $X/sortie --dev cpu --objets $o
 etape trame "$X/trame/$o.npz" 1 env CUDA_VISIBLE_DEVICES= $P -W ignore -m labo.trame decrire $X/sortie $X/trame --rasters $T/refs --tetes $W/${TRAME%:*}/*.pt --objets $o --dev cpu --fils 1
 # 4. Les matières, puis les bords
-e="${ESSAI}_contact${CONTACT}_trame${TRAME##*:}@$NIVEAU"; rm -rf "$C/${NOM}_$o/$e/$o" "$C/${NOM}_${o}_b/$e/$o"
-etape reunir "$C/${NOM}_$o/$e/$o/3d/${o}_*_v8.npz" $V $P -W ignore -m labo.reunir faire $X $W/$REGLAGES $C/${NOM}_$o --essai "$ESSAI" --tetes "${A[@]}" --decoupe $X/sortie --rasters $T/refs --nappes $T/nappes --lectures $T/lectures --niveaux=$NIVEAU --contact $CONTACT --trame $X/trame:${TRAME##*:} --sans_verite --objets $o --fils 1
+e="${ESSAI}_contact${CONTACT}_trame${TRAME##*:}"; PLUS=()
+reunir() { local s=$1; shift; $P -W ignore -m labo.reunir faire $X $W/$REGLAGES $s --essai "$ESSAI" --decoupe $X/sortie --rasters $T/refs --nappes $T/nappes --lectures $T/lectures --niveaux=$NIVEAU --contact $CONTACT --trame $X/trame:${TRAME##*:} --sans_verite --objets $o --fils 1 "$@"; }
+if [ -n "${SOMBRE:-}" ]; then  # les mêmes têtes sur les mêmes photos, réduites à leur couche la plus sombre
+  etape vives "$T/vives/${o}_*__0.npz" $V $P -m labo.lampes reel $T/brut $T/vives --vive --lot "$l"
+  etape sombres "$T/sombres/${o}_*__0.npz" $V $P -W ignore -m labo.sombre photos $T/photos $T/sombres --objets $o --fils $F
+  N=(); for x in "${A[@]}"; do [ ${x%%=*} != $SOMBRE ] && N+=("$x") || { N+=("${x//\/avis\//\/sombre\/}"); M=${x#*=}; }; done
+  for x in $LUES; do n=${x%%:*}; t=${x#*:}; [[ +$M+ == *"/avis/$n+"* ]] || continue
+    case ${t%%/*} in base) c="labo.tete_lampes anciennes"; y="--lampes base";; fines) c="labo.tete_fine decrire"; y="--rasters $T/refs";; *) c="labo.tete_lampes decrire"; y=;; esac
+    set -- $c; etape ${n}N "$T/sombre/$n/${o}_*__0.npz" $V $P -W ignore -m $1 $2 $T/sombres $T/sombre/$n --tete $W/$t $y; done
+  etape ordinaire "$C/${NOM}_$o/mesures/$ESSAI/$o.pt" 1 reunir $C/${NOM}_$o --tetes "${A[@]}"
+  etape sombre "$C/${NOM}N_$o/mesures/$ESSAI/$o.pt" 1 reunir $C/${NOM}N_$o --tetes "${N[@]}"
+  etape teinture "$X/teinture/$o.npz" 1 $P -W ignore -m labo.sombre substituer "$C/${NOM}_$o/mesures/$ESSAI" "$C/${NOM}N_$o/mesures/$ESSAI" $X/teinture --vives $T/vives --objets $o --fils 1
+  PLUS+=(--plus $X/teinture:1); e+=_plus1
+fi
+if [ -n "${PIC:-}" ]; then etape pic "$X/pic/$o.npz" 1 $P -W ignore -m labo.pic lire $X/sortie $X/pic --lot "$l" --fils $F; PLUS+=(--pic $X/pic); e+=_pic; fi
+e+="@$NIVEAU"; rm -rf "$C/${NOM}_$o/$e/$o" "$C/${NOM}_${o}_b/$e/$o"
+etape reunir "$C/${NOM}_$o/$e/$o/3d/${o}_*_v8.npz" $V reunir $C/${NOM}_$o --tetes "${A[@]}" "${PLUS[@]}"
 etape bords "$C/${NOM}_${o}_b/$e/$o/3d/${o}_*_v8.npz" $V $P -W ignore -m labo.reel.frontieres reprendre "${NOM}_$o:$e" ${NOM}_${o}_b --avis "${B[@]}" --objets $o --photos $T/photos --sans_note --fils 1
-[ -n "${GARDER:-}" ] || rm -rf $T/z $X/$o.pt "$C/${NOM}_$o/mesures"
+[ -n "${GARDER:-}" ] || rm -rf $T/z $X/$o.pt "$C/${NOM}_$o/mesures" "$C/${NOM}N_$o"
 echo "$(date +%T) $o fini en $(($(date +%s) - t0)) s : $C/${NOM}_${o}_b/$e/$o/3d"

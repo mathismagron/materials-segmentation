@@ -4717,6 +4717,19 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Pourquoi** : le veto a détaché du bronze un morceau vert de force de reflet 1,34. Ce n'est pas un métal. Sur une peinture, la couleur diffuse finit par entrer dans le pic.
 - **Correction, écrite à 02:01 UTC, donc après avoir vu le minotaure.** La règle du projet parle de deux métaux : seules parlent les pièces au reflet métallique, au seuil de 1,8 déjà écrit pour le canal sombre (E200) avant cette lecture. Comme la correction vient d'un objet lu, elle ne vaut que si les trois scènes jamais mesurées (`s12_montre`, `s13_moulin_cafe`, `s14_polaroid`) la confirment : pas plus basses de 0,003 en moyenne.
 
+- **Seconde lecture, 2026-12-31 à 02:03 UTC** : lanterne à 0,975, minotaure à 0,957 comme avant, aucun objet en baisse. ARI moyen de 0,944 à **0,950**, matières pures de 58 à **60**, F à 0,5 mm de 0,817 à **0,822**. Restent les trois scènes jamais mesurées. Leurs photos, effacées faute de place, se retéléchargent.
+
+### E202. Trois teintures dans chaque photo : l'apprentissage
+
+- **Trois agents neufs sur huit sont arrivés séparément à la même idée** (perception, identités sous des éclairages différents, physique du clair et du sombre). E193 concluait qu'il manque de vrais coloris clairs et sombres d'une même matière, et que nous n'en avons que 58 séries. Or toute photo en couleurs en contient : un tissu orange est clair dans le rouge et sombre dans le bleu, avec les mêmes fils, le même relief et le même reflet. 119 des 400 tissus de RoboCloth ont un rapport de clarté de plus de 2,5 entre deux couches.
+- **Ce que les recolorations d'avant faisaient de faux**, mesuré par un agent sur 36 vrais tissus : le relief lu dans la couche sombre est 1,97 fois plus fort que dans la claire. Multiplier l'albédo par un gain garde le relief, donc apprend une chose fausse.
+- **`labo.tete_fine --canal`** : une part des scènes simulées et des montages de vrais tissus est relue dans une seule couche, comme une seconde pose de la même scène. Trois façons à parts égales : une couche pour toute l'image, une couche au hasard pour chaque pièce (du clair contre du sombre dans la même photo), la couche la plus sombre en chaque pixel. Les métaux n'y ont plus d'étiquette, car leur couleur fait partie de leur matière. La couleur garde son sens dans tous les autres exemples : c'est ce qui avait manqué à E120, E127 et E133.
+- **Essai P10** : reprise de P9, 4 000 pas (environ 1 h 45), taux divisés par deux, 35 % des scènes simulées concernées, soit un quart de tous les exemples. Lancé dès la fin de P9c.
+- **Critère, écrit le 2026-12-31 à 02:06 UTC avant tout calcul.**
+  1. Sur les tissus et scènes de contrôle, lus dans une couche au hasard par pièce : aire plus haute de 0,02 au moins que P9, et pas plus basse de 0,005 en photo ordinaire.
+  2. Cotes entre pièces en photo ordinaire : cuir rouge et noir du sac au-dessus de 0 (P9 en dessous), maille jaune et noire de `sneakers` au-dessus de +1, cuivre et nickel, mousse et coque pas plus hautes que chez P9 de plus de 0,3.
+  3. Cartes, P10 à la place de P9 dans la liste à deux graines : ARI plus haut de 0,005 au moins ou deux matières pures de plus, sans que l'autre baisse, et les quatre scènes pas plus basses de 0,005.
+
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
 - **Vérités de xelema, publiées le 2026-12-30** (`labels-v8`) : `obj_13_mushroom`, `obj_05_hedgehog`, `obj_04_dolphin` d'OpenIllumination. Annotées à la main, validées. **Développement seulement, jamais à l'entraînement.** Consigne : ce sont des peluches en photos JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Ne pas y adapter la chaîne. Elles servent de garde-fou : une version neuve ne doit pas y faire nettement pire que l'actuelle ni que t13. Leurs notes se donnent à part, jamais dans la moyenne des autres objets.
