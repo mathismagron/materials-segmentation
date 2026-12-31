@@ -5029,6 +5029,8 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Vérifié à 08:07 UTC** : pose par pose, la lecture est la même qu'avant (écart moyen de 0,004 sur les cotes). Chaque pose choisissait déjà ses huit photos parmi les 24. Le changement vient donc seulement des seize points de vue de plus, et non d'autres photos.
 - **Suite, écrite à 08:01 UTC avant de lire les autres objets.** Les poids des avis ont été appris quand les réseaux lisaient huit poses. Ils ne valent plus. Tous les objets relus avec toutes leurs poses (onze de `dev2` à 24, `sneakers` et `moka_pot` à 48, les autres inchangés), puis poids appris sans l'objet noté et niveau par la règle d'E176, une seule fois. Le jugement reste celui de la seconde condition, sur la note attendue (E210) et les cartes. Les anciens poids sont donnés à côté.
 
+- **Quatre objets à 24 poses, anciens poids, 2026-12-31 à 08:34 UTC** : ARI de 0,934 à 0,920 (radio -0,055, tambour -0,006, sac +0,004, montre égale), mêmes 11 matières pures, F de 0,854 à 0,815. La peau du tambour et le cuir du sac ne bougent pas : leur faute ne vient pas des poses. Restent les poids à réapprendre.
+
 ### E215. Un second avis pour les couples où la somme hésite
 
 - **Point de départ** : une mesure d'E206, restée sans suite. Sur les couples de groupes où la somme hésite (cote entre -2 et +2), elle fait 0,779 d'aire, P9 seule 0,844, et les deux ensemble 0,848. Les poids de la somme sont appris sur tous les couples, dont presque tous sont faciles. Rien ne dit que les mêmes poids valent là où tout se joue.
