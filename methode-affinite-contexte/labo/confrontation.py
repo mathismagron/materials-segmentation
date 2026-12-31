@@ -11,8 +11,8 @@ Chaque emplacement donne trois jetons : les couches cachées de la tête fine (`
 Chaque paquet se regarde, regarde l'autre, puis le contexte, avec les mêmes poids des deux côtés : la cote ne dépend pas de l'ordre.
 L'albédo n'entre pas comme jeton. Les couches cachées viennent de photos en couleur : elles peuvent donc encore le porter. D'où le témoin, le même modèle qui ne reçoit que la couleur et la clarté.
 
-Exemples : dans une même scène, deux parties séparées d'une matière (deux clartés, deux morceaux, deux lieux, deux vues), contre une partie de deux matières de couleurs proches. Les deux sortes sont coupées de la même façon,
-pour que la coupe ne trahisse rien. Les couples où la tête fine hésite (cote sous 3) passent d'abord.
+Exemples, par jumeaux : deux parties séparées d'une matière (deux clartés, deux morceaux, deux lieux, deux vues), et la première face à une partie d'une autre matière de couleur proche, coupée de la même façon. Même contexte pour les deux,
+et autant des deux réponses à chaque écart de couleur : ni la coupe, ni le contexte, ni la couleur ne trahit la réponse. Les couples où la tête fine hésite (cote sous 3) passent d'abord.
 Lecture : les pièces que la somme réunit déjà franchement forment des groupes, et seuls les couples de groupes proches du seuil reçoivent une cote. Les autres gardent la leur.
 Gardes : fichiers de la réserve écartés avec toutes leurs poses, scènes de contrôle jamais apprises, objets fermés refusés, taille et durée de l'extraction bornées. Aucun objet annoté n'est appris, et la vérité n'est lue que par `juger`.
 """
@@ -21,6 +21,7 @@ import argparse
 import json
 import math
 import re
+import shutil
 import time
 from pathlib import Path
 
@@ -229,8 +230,8 @@ def extraire(a):
                     f.with_suffix(".tmp.npz").replace(f)
                 L, go, minutes = [], poids_du_dossier(a.jetons), (time.time() - t0) / 60
                 print(f"{sorte} {fait}/{len(rangs)} lectures, {vides} vides, {go:.2f} Go, {minutes:.1f} min, {fait / max(time.time() - t0, 1e-9):.1f} par seconde depuis le départ", flush=True)
-                if go > a.go * (1 - a.bloc / 4000) or minutes > a.minutes:
-                    print("arrêt : la taille ou la durée permise est atteinte", flush=True)
+                if go > a.go * (1 - a.bloc / 4000) or minutes > a.minutes or shutil.disk_usage(a.jetons).free < a.libre * 1e9:
+                    print("arrêt : la taille, la durée ou la place libre permise est atteinte", flush=True)
                     return
 
 
@@ -290,34 +291,41 @@ def reels(a):
         for k, c in enumerate(cas[: a.vues or None]):
             r = d_une_vue(modele, tete, ecoute, a.photos / f"{c}__0.npz", a.rasters / f"{c}__0.pt", *M["vues"][c], a.par, a.cote, a.dev, np.random.default_rng((0, k)))
             L.append(r | {"vue": np.full(len(r["X"]), k, np.int32)})
-        np.savez(a.jetons / f"{o}.npz", **{c: np.concatenate([x[c] for x in L]) for c in L[0]}, biais=np.float32(float(tete.biais)), pieces=empreinte(M["l"]))
+        f = a.jetons / f"{o}.tmp.npz"  # un fichier coupé ne passe jamais pour un objet fini
+        np.savez(f, **{c: np.concatenate([x[c] for x in L]) for c in L[0]}, biais=np.float32(float(tete.biais)), pieces=empreinte(M["l"]))
+        f.replace(a.jetons / f"{o}.npz")
         print(f"{o:16s} {len(L):2d} vues, {sum(len(x['X']) for x in L):6d} emplacements, {time.time() - t0:.0f} s", flush=True)
 
 
 # ------------------------------------------------------------------------------------------------ les couples à apprendre
 
 
-def couper(i, T, facon, h):
-    """Deux parties séparées des emplacements `i`, ou rien. `T` : les colonnes de la table."""
-    if facon in ("morceau", "vue"):
-        cle = T["vue"][i].astype(np.int64) * (100_000 if facon == "morceau" else 1) + (T["morceau"][i] if facon == "morceau" else 0)
-        u = h.permutation(np.unique(cle))
-        if len(u) < 2:
-            return None
-        a = np.isin(cle, u[: len(u) // 2])
-        a, b = i[a], i[~a]
-    else:
-        v = np.exp(T["couleur"][i].astype(np.float32)).mean(1) if facon == "clarte" else T["lieu"][i] @ h.normal(size=3)
-        o, k = i[np.argsort(v, kind="stable")], int(0.4 * len(i))
-        a, b = o[:k], o[len(o) - k:]
-    return (a, b) if min(len(a), len(b)) >= MINI else None
-
-
 FACONS, PARTS_FACONS = ("clarte", "morceau", "lieu", "vue"), (0.4, 0.3, 0.2, 0.1)
 
 
+def couper(i, T, facon, sens, h):
+    """Deux parties séparées des emplacements `i` et ce qui reste, ou rien. `T` : les colonnes de la table. `sens` : l'axe et l'ordre des vues du tirage, les mêmes pour les deux matières d'une paire."""
+    axe, vues = sens
+    if facon == "morceau":
+        cle = T["vue"][i].astype(np.int64) * 100_000 + T["morceau"][i]
+        u = h.permutation(np.unique(cle))
+        reste, u = (u[:1], u[1:]) if len(u) > 2 else (u[:0], u)
+        a, b, c = i[np.isin(cle, u[: len(u) // 2])], i[np.isin(cle, u[len(u) // 2:])], i[np.isin(cle, reste)]
+    elif facon == "vue":
+        dans = np.isin(T["vue"][i], vues[: len(vues) // 2])
+        a, b, c = i[dans], i[~dans], i[:0]
+    else:
+        v = np.exp(T["couleur"][i].astype(np.float32)).mean(1) if facon == "clarte" else T["lieu"][i] @ axe
+        o, k = i[np.argsort(v, kind="stable")], int(0.4 * len(i))
+        a, b, c = o[:k], o[len(o) - k:], o[k:len(o) - k]
+    return (a, b, c) if min(len(a), len(b)) >= MINI else None
+
+
 def couples_d_une_scene(i, T, biais, h, combien=12):
-    """[(emplacements d'un groupe, de l'autre, du contexte, même matière, cote de la tête fine, écart de couleur)] : autant de couples d'une même matière que de deux. `i` : les emplacements de la scène."""
+    """[(emplacements d'un groupe, de l'autre, du contexte, même matière, cote de la tête fine, écart de couleur)]. `i` : les emplacements de la scène.
+
+    Chaque tirage prend deux matières X et Y, les coupe de la même façon et rend deux couples jumeaux : (X1, X2), une même matière, et (X1, Y2), deux matières. Même premier groupe, même coupe, et exactement le même contexte :
+    toute la scène sauf X1, X2, Y1 et Y2. Sinon le contexte dirait la réponse : ce qui reste de X et de Y n'y était présent que pour deux matières (aire de 0,95 à lui seul)."""
     par = {m: i[T["matiere"][i] == m] for m in np.unique(T["matiere"][i])}
     par = {m: x for m, x in par.items() if len(x) >= 2 * MINI}
     if len(par) < 2:
@@ -326,27 +334,22 @@ def couples_d_une_scene(i, T, biais, h, combien=12):
     moyenne = {m: T["couleur"][x].astype(np.float32).mean(0) for m, x in par.items()}
     paires = [(a, b) for k, a in enumerate(noms) for b in noms[k + 1:]]
     p = np.array([math.exp(-np.linalg.norm(moyenne[a] - moyenne[b]) / 0.5) + 1e-3 for a, b in paires])
-    remplir = lambda x, n: h.choice(x, n, len(x) < n)
-    L = {True: [], False: []}
-    for essai in range(6 * combien):
-        meme = len(L[True]) <= len(L[False]) if essai < 5 * combien else len(L[True]) < combien
-        if len(L[meme]) >= combien:
+    remplir, moyen = lambda x, n: h.choice(x, n, len(x) < n), lambda c, x: T[c][x].astype(np.float32).mean(0)
+    L, vues = [], np.unique(T["vue"][i])
+    for _ in range(6 * combien):
+        if len(L) >= 2 * combien:
+            break
+        facon, paire = FACONS[h.choice(4, p=PARTS_FACONS)], h.permutation(paires[h.choice(len(paires), p=p / p.sum())])
+        sens = h.normal(size=3), h.permutation(vues)
+        X, Y = (couper(par[m], T, facon, sens, h) for m in paire)
+        if X is None or Y is None:
             continue
-        facon = FACONS[h.choice(4, p=PARTS_FACONS)]
-        if meme:
-            c = couper(par[noms[h.integers(len(noms))]], T, facon, h)
-        else:  # coupées de la même façon que les autres, sinon la coupe dirait la réponse
-            a, b = paires[h.choice(len(paires), p=p / p.sum())]
-            c = [couper(par[m], T, facon, h) for m in (a, b)]
-            c = None if None in c else (c[0][h.integers(2)], c[1][h.integers(2)])
-        if c is None:
-            continue
-        reste = np.setdiff1d(i, np.concatenate(c))
-        za, zb = (T["z"][x].astype(np.float32).mean(0) for x in c)
-        ca, cb = (T["couleur"][x].astype(np.float32).mean(0) for x in c)
-        L[meme].append((remplir(c[0], RESERVES), remplir(c[1], RESERVES), remplir(reste if len(reste) >= MINI else i, RESERVES), meme, biais - float(((za - zb) ** 2).sum()), float(np.linalg.norm(ca - cb))))
-    n = min(map(len, L.values()))  # autant des deux : reconnaître la scène ne dit rien de la réponse
-    return L[True][:n] + L[False][:n]
+        k = h.integers(2)  # le côté du premier groupe
+        reste = np.setdiff1d(i, np.concatenate([*X[:2], *Y[:2]]))
+        reste = remplir(reste if len(reste) >= MINI else i, RESERVES)
+        for meme, a, b in ((True, X[k], X[1 - k]), (False, X[k], Y[1 - k])):
+            L.append((remplir(a, RESERVES), remplir(b, RESERVES), reste, meme, biais - float(((moyen("z", a) - moyen("z", b)) ** 2).sum()), float(np.linalg.norm(moyen("couleur", a) - moyen("couleur", b)))))
+    return L
 
 
 def banque(T, biais, graine=0, combien=12):
@@ -358,10 +361,13 @@ def banque(T, biais, graine=0, combien=12):
 
 
 def priorite(B):
-    """Chance de tirer chaque couple, chaque réponse pesant autant. D'abord là où la tête fine hésite, une même matière de couleurs éloignées, deux matières de couleurs proches."""
-    w = np.where(np.abs(B["cote"]) < HESITE, 1.0, 0.1) * np.where(B["meme"], 0.3 + np.minimum(B["ecart"], 1.5), np.exp(-B["ecart"]) + 0.1)
-    for m in (True, False):
-        w[B["meme"] == m] /= max(w[B["meme"] == m].sum(), 1e-9)
+    """Chance de tirer chaque couple. D'abord là où la tête fine hésite. À écart de couleur égal, les deux réponses pèsent autant : la couleur ne dit alors rien, ni dans un sens ni dans l'autre.
+
+    Favoriser une même matière de couleurs éloignées et deux matières de couleurs proches apprenait l'inverse du vrai : « couleurs éloignées, donc même matière »."""
+    w, meme, tranches = np.where(np.abs(B["cote"]) < HESITE, 1.0, 0.1), B["meme"], min(12, 1 + len(B["meme"]) // 40)
+    t = np.searchsorted(np.quantile(B["ecart"], np.linspace(0, 1, tranches + 1)[1:-1]), B["ecart"])
+    M = np.stack([np.bincount(t, w * (meme == m), tranches) for m in (False, True)])
+    w = w * (M.min(0) / np.maximum(M, 1e-9))[meme.astype(int), t]
     return w / w.sum()
 
 
@@ -469,16 +475,20 @@ def coter(modele, X, ou, tirages=4, lot=256, graine=0):
 
 
 def charger(dossier, sorte, dev):
-    """La table des emplacements d'une sorte de lectures (`a` apprises, `c` contrôle). Les jetons vont droit sur la carte."""
+    """La table des emplacements d'une sorte de lectures (`a` apprises, `c` contrôle). Les jetons vont droit sur la carte, à leur place : jamais deux copies."""
     fs = sorted(f for f in dossier.glob(f"{sorte}_*.npz") if ".tmp" not in f.name)
     assert fs, f"aucun jeton « {sorte} » dans {dossier}"
-    X, T, biais = [], [], 0.0
+    T = []
     for f in fs:
         with np.load(f) as z:
-            X.append(torch.from_numpy(z["X"]).to(dev))
             T.append({c: z[c] for c in z.files if c not in ("X", "biais")})
             biais = float(z["biais"])
-    return torch.cat(X), {c: np.concatenate([t[c] for t in T]) for c in T[0]}, biais
+    X, d = torch.empty(sum(len(t["scene"]) for t in T), LARGEUR, dtype=torch.float16, device=dev), 0
+    for f, t in zip(fs, T):
+        with np.load(f) as z:
+            X[d:d + len(t["scene"])] = torch.from_numpy(z["X"])
+        d += len(t["scene"])
+    return X, {c: np.concatenate([t[c] for t in T]) for c in T[0]}, biais
 
 
 def aire_pesee(s, meme, w=None):
@@ -493,9 +503,11 @@ def aire_pesee(s, meme, w=None):
 
 
 def bilan(s, B):
+    """`aire_hesite` : là où la tête fine hésite. `aire_a_couleur_egale` : avec les poids de l'apprentissage. `aire_relief` : les seules scènes qui ont relief et reflet, là où la tête hésite."""
     q = np.abs(B["cote"]) < HESITE
-    l = np.where(B["meme"], -s, s)
-    return {"aire": round(aire_pesee(s, B["meme"]), 4), "aire_hesite": round(aire_pesee(s[q], B["meme"][q]), 4), "perte": round(float(np.logaddexp(0, l).mean()), 4)}
+    l, r = np.where(B["meme"], -s, s), q & B["relief"]
+    R = {"aire": aire_pesee(s, B["meme"]), "aire_hesite": aire_pesee(s[q], B["meme"][q]), "aire_a_couleur_egale": aire_pesee(s, B["meme"], priorite(B)), "aire_relief": aire_pesee(s[r], B["meme"][r]), "perte": np.logaddexp(0, l).mean()}
+    return {k: round(float(v), 4) for k, v in R.items()}
 
 
 def apprendre(a):
@@ -504,8 +516,10 @@ def apprendre(a):
     Xc, Tc, _ = charger(a.jetons, "c", a.dev)
     t0 = time.time()
     B, Bc = banque(T, biais, a.graine_couples), banque(Tc, biais, 1)
+    Bc["relief"] = (Xc[torch.from_numpy(Bc["ou"][:, 0, 0]).to(a.dev), OU["geo"].start + 3] > 0.5).cpu().numpy()
     print(f"{len(X)} emplacements, {len(B['meme'])} couples de {len(np.unique(T['scene']))} scènes, {np.mean(np.abs(B['cote']) < HESITE):.0%} où la tête fine hésite. Contrôle : {len(Bc['meme'])} couples. {time.time() - t0:.0f} s", flush=True)
-    R = {"tete fine": bilan(Bc["cote"], Bc), "ecart de couleur": bilan(-Bc["ecart"], Bc)}
+    fichier = a.modeles / "controle.json"
+    R = (json.loads(fichier.read_text(encoding="utf-8")) if fichier.exists() else {}) | {"tete fine": bilan(Bc["cote"], Bc), "ecart de couleur": bilan(-Bc["ecart"], Bc)}
     print("contrôle, tête fine", R["tete fine"], "écart de couleur seul", R["ecart de couleur"], flush=True)
     C, Cc = (torch.from_numpy(t["couleur"]).to(a.dev) for t in (T, Tc))
     ou, ouc, w = torch.from_numpy(B["ou"]).to(a.dev), torch.from_numpy(Bc["ou"]).to(a.dev), torch.from_numpy(priorite(B)).to(a.dev)
@@ -513,6 +527,9 @@ def apprendre(a):
     for bras in a.bras:
         temoin, graine, t0 = bras[0] == "t", int(bras[1:]), time.time()
         assert bras[0] in "ct", bras
+        if bras in R and (a.modeles / f"{bras}.pt").exists():
+            print(f"{bras} déjà fini", R[bras], flush=True)
+            continue
         torch.manual_seed(graine)
         g, V, Vc = torch.Generator(a.dev).manual_seed(graine), *((C, Cc) if temoin else (X, Xc))
         m = Confronter(temoin).to(a.dev)
@@ -544,7 +561,7 @@ def apprendre(a):
         m.echelle.fill_(float(min(np.arange(0.1, 1.55, 0.05), key=lambda e: bilan(e * s, Bc)["perte"])))
         R[bras] = bilan(s * float(m.echelle), Bc) | {"echelle": round(float(m.echelle), 2), "secondes": round(time.time() - t0)}
         torch.save({"modele": m.state_dict(), "temoin": temoin, "graine": graine}, a.modeles / f"{bras}.pt")
-        (a.modeles / "controle.json").write_text(json.dumps(R, indent=1), encoding="utf-8")
+        fichier.write_text(json.dumps(R, indent=1), encoding="utf-8")
         print(f"{bras} fini", R[bras], flush=True)
 
 
@@ -690,6 +707,7 @@ def principal(argv=None):
     q.add_argument("--couleur", type=float, default=0.3, help="part des scènes où des zones changent de couleur")
     q.add_argument("--decor", type=float, default=0.3, help="part des scènes qui reçoivent un décor franc, reflets gardés")
     q.add_argument("--go", type=float, default=5.5, help="taille permise")
+    q.add_argument("--libre", type=float, default=4, help="Go à laisser sur le disque")
     q.add_argument("--minutes", type=float, default=38)
     q.add_argument("--bloc", type=int, default=200)
     q.add_argument("--graine", type=int, default=0)

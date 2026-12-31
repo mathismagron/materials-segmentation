@@ -90,6 +90,33 @@ def test_les_couples_disent_vrai_et_le_contexte_vient_d_ailleurs():
     assert abs(w[B["meme"]].sum() - 0.5) < 1e-6
 
 
+def test_ni_le_contexte_ni_la_couleur_ne_trahissent_la_reponse():
+    """Deux couples jumeaux partagent leur premier groupe et leur contexte, et l'écart de couleur, qui sépare franchement les matières ici, ne dit rien une fois pesé."""
+    h, (_, T) = np.random.default_rng(1), table(80)
+    T["couleur"] = np.c_[T["matiere"], T["matiere"], T["matiere"]] * 0.35 + h.normal(0, 0.3, T["couleur"].shape)
+    B = cf.banque(T, 3.5)
+    y, ou = B["meme"], B["ou"]
+    assert y[::2].all() and not y[1::2].any() and (ou[::2, 2] == ou[1::2, 2]).all()
+    m = T["matiere"][ou]
+    assert (m[::2, 0, 0] == m[1::2, 0, 0]).all()
+    presence = lambda j: (m[:, 2] == m[:, j, :1]).any(1)
+    assert abs(presence(0)[y].mean() - presence(0)[~y].mean()) < 0.02 and abs(presence(1)[y].mean() - presence(1)[~y].mean()) < 0.1
+    assert cf.aire_pesee(-B["ecart"], y) > 0.6 and abs(cf.aire_pesee(-B["ecart"], y, cf.priorite(B)) - 0.5) < 0.04
+
+
+def test_les_deux_matieres_d_une_paire_sont_coupees_pareil():
+    _, T = table(1, par=60)
+    X, Y = (np.flatnonzero(T["matiere"] == m) for m in (1, 2))
+    sens = np.array([1.0, 0, 0]), np.array([1, 0])
+    for facon in cf.FACONS:
+        for a, b, c in (cf.couper(i, T, facon, sens, np.random.default_rng(0)) for i in (X, Y)):
+            assert not set(a) & set(b) and not set(c) & (set(a) | set(b)) and len(a) + len(b) + len(c) == 60
+            if facon == "vue":
+                assert (T["vue"][a] == 1).all() and (T["vue"][b] == 0).all()
+            if facon == "lieu":
+                assert T["lieu"][a, 0].max() <= T["lieu"][b, 0].min()
+
+
 def test_le_choix_des_vues_ecarte_la_reserve_avec_ses_poses():
     L = [{"fichier": f"/s/scenes/{l}/lampes/{n:05d}_{p}.npz", "matieres": 1 + (n % 5 > 0), "pixels": 20_000} for l in ("vR3", "vS1", "vA1") for n in range(1, 40) for p in (0, 3, 7)]
     r = cf.choisir_vues(L, ["/s/scenes/vR3/lampes/00007_3.npz"], "vR3:2,vS1:1", 60)

@@ -4783,6 +4783,19 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Porte, écrite le 2026-12-31 à 02:45 UTC avant toute lecture sur la carte** : brillant et satiné de la radio à trois dispersions au moins, avec deux pièces lues de chaque côté, et au plus 5 % des couples d'une même matière sous -1 sur la radio, la lanterne, `moka_pot` et `sneakers`. Arrêt après la radio et la lanterne (4 minutes) si la première condition manque.
 - **Cartes, si la porte tient** : ajoutée à la candidate par `--plus`, poids 1, réglée sans l'objet noté. ARI plus haut de 0,005 au moins ou deux matières pures de plus, sans que l'autre ni le F à 0,5 mm baissent de plus de 0,003, aucun objet en baisse de plus de 0,02, puis quatre scènes et peluches pas plus basses de 0,01.
 
+### E206. Comparer deux groupes de morceaux côte à côte
+
+- **Cinq agents l'ont proposé sans se connaître** (Helium, graphes, critique, identités, architecture en partie). Toutes nos têtes décrivent un morceau seul, en 32 nombres, puis mesurent une distance. Une différence que ces nombres n'ont pas gardée est perdue. En recherche d'images et en reconnaissance de visages, les cas serrés passent devant un second modèle qui voit les deux à la fois.
+- **`labo.confrontation`** : pour les seuls couples de groupes à moins de 2 du seuil. Chaque groupe apporte ses emplacements sur toutes ses vues : couches cachées de P9 avant leur réduction à 32 nombres, relief au pixel, reflet par tranche d'angle, inclinaison. Un petit réseau fait regarder chaque groupe par l'autre, avec le reste de l'objet pour contexte. Ni couleur ni clarté parmi les jetons. Apprentissage sur les scènes simulées et les montages de vrais tissus, moins la réserve.
+- **Relu avant de coûter la carte, et c'était nécessaire.** Le contexte donnait la réponse à lui seul (aire de 0,952), car les autres moitiés des deux matières y restaient. Et les poids de tirage apprenaient « couleurs éloignées, donc même matière » (0,272). Les deux sont corrigés et remesurés à 0,50.
+- **Un second témoin, trouvé en l'écrivant** : là où la somme hésite, donner simplement plus de poids à P9 fait déjà passer l'aire de 0,796 à 0,860. Le comparateur doit battre 0,860.
+- **Porte, écrite le 2026-12-31 à 02:47 UTC avant tout calcul sur la carte** (environ 30 minutes) :
+  1. scènes de contrôle : aire du complet au-dessus de la tête fine de 0,05 et du témoin de couleur de 0,05, aussi à couleur égale
+  2. vrais objets : somme et avis au-dessus de somme et P9 de 0,02
+  3. vrais objets : au-dessus du témoin de couleur de 0,02
+- **Ensuite, si elle tient** : deux graines, les mêmes seuils par chacune, borne basse de l'intervalle au-dessus de zéro, plus de couples réparés qu'abîmés. Puis les cartes, au critère d'E205. Aucun réglage ne se retouche après lecture.
+- **Risque connu** : E149 et E172, deux juges appris en simulation, gagnaient sur les scènes et perdaient sur les vrais objets.
+
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
 - **Vérités de xelema, publiées le 2026-12-30** (`labels-v8`) : `obj_13_mushroom`, `obj_05_hedgehog`, `obj_04_dolphin` d'OpenIllumination. Annotées à la main, validées. **Développement seulement, jamais à l'entraînement.** Consigne : ce sont des peluches en photos JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Ne pas y adapter la chaîne. Elles servent de garde-fou : une version neuve ne doit pas y faire nettement pire que l'actuelle ni que t13. Leurs notes se donnent à part, jamais dans la moyenne des autres objets.

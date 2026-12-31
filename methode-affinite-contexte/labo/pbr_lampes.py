@@ -1,4 +1,4 @@
-"""E202 : rugosité et métal lus par un estimateur public qui regarde seize photos d'une même vue à la fois, chacune sous une autre lampe.
+"""Rugosité et métal lus par un estimateur public qui regarde seize photos d'une même vue à la fois, chacune sous une autre lampe.
 
     python -m labo.pbr_lampes lire <rasters de labo.refs> <lectures> --lot jeu:tier:poses:objet[,objet] [--images] [--dev cuda]      # par cellule de chaque vue : rugosité, métal, albédo, normale
     python -m labo.pbr_lampes pieces <pièces de labo.pieces3d> <lectures> <verites.json> <sortie> --objets a,b [--ailleurs sneakers=<pièces>]  # cote entre pièces, réglée sur les autres objets : `labo.reunir --plus <sortie>:1`
@@ -12,9 +12,10 @@ code et poids sous licence MIT) compare les photos d'un même pixel sous toutes 
    l'apprentissage : l'exposition d'une lampe ne compte donc pas, et une valeur peut dépasser 1. On garde les reflets entiers. Leur maximum écraserait la photo : il est borné à dix fois la moyenne, et l'on prend le milieu. Rien n'est tiré au sort.
 3. Le modèle décide par paquets de 2 048 pixels pris au hasard dans l'objet (graine fixe). Un carré de 1 024 se lit en quatre images entrelacées, comme chez les auteurs.
 4. Une pièce est décrite là où une des lampes lues est à moins de 4 degrés du miroir, vue par vue, chaque vue pesant la surface qu'elle y montre. Une pièce jamais vue au miroir, ou sur trop peu de cellules, se tait.
-5. La cote ne lit que la rugosité et le métal. L'albédo est écrit mais ne compte pas : la couleur trompe déjà les autres avis (E193). Un écart plus grand ne peut que baisser la cote. Bornes : -4 et +1, deux rugosités égales ne prouvent pas grand-chose.
+   C'est nécessaire, mesuré sur la radio : là où aucune lampe n'est au miroir, le modèle étend la rugosité du voisin. La façade brillante (0,08 dans la scène) est lue 0,09 au miroir, mais 0,35 dans une vue où seul le cadre satiné brille.
+5. La cote ne lit que la rugosité, en logarithme (la largeur d'un reflet se compare par rapport, pas par différence), et le métal. L'albédo est écrit mais ne compte pas : la couleur trompe déjà les autres avis (E193). Un écart plus grand ne peut que baisser la cote. Bornes : -4 et +1, deux rugosités égales ne prouvent pas grand-chose.
 
-Gardes : aucune vérité pendant `lire`. `pieces` règle cinq nombres sur les pièces des autres objets, jamais sur l'objet lu, jamais sur `sneakers`. Le code des auteurs reste hors du dépôt (`LINO`, par défaut ~/essais31/lino) : seuls ses blocs de
+Gardes : aucune vérité pendant `lire`. `pieces` règle cinq nombres sur les pièces des autres objets, jamais sur l'objet lu, ni sur `sneakers`, `minotaur` et `d12_jarre` (les mêmes que dans la somme des avis). Le code des auteurs reste hors du dépôt (`LINO`, par défaut ~/essais31/lino) : seuls ses blocs de
 réseau sont chargés, sans leur boucle d'essai, et les poids se lisent sans exécuter de code (`weights_only`), empreinte vérifiée.
 """
 
@@ -41,7 +42,7 @@ TUILE, FIN, PAQUET, PREFIXE = 512, 256, 2048, 7  # côté lu d'un coup, côté d
 PIC = 10.0                       # un reflet compte au plus pour tant de fois la moyenne dans l'exposition
 MIROIR = 4.0                     # degrés entre la normale et le demi-vecteur
 CELLULES, VUES_SURES = 30, 2     # cellules au miroir pour qu'une pièce parle, et vues en dessous desquelles son erreur double
-PLANCHER = (0.03, 0.05)          # erreur jamais plus petite, rugosité puis métal
+PLANCHER = (0.15, 0.05)          # erreur jamais plus petite, logarithme de la rugosité puis métal
 BORNES = (-4.0, 1.0)
 
 
@@ -180,7 +181,8 @@ def cartes(net, photos, masque, cote_max=1024, exposer=exposer):
     for i in range(k):
         for j in range(k):
             toile[:, i::k, j::k] = net.tuile(x[:, :, i::k, j::k], M[:, i::k, j::k])
-    r = F.interpolate((toile * M)[None], size=(c, c), mode="bilinear", antialias=True) / F.interpolate(M[None], size=(c, c), mode="bilinear", antialias=True).clamp_min(1e-3)
+    r, poids = (F.interpolate(v[None], size=(c, c), mode="bilinear", antialias=True) for v in (toile * M, M))
+    r = torch.where(poids > 0.05, r / poids.clamp_min(0.05), float("nan"))  # un fil trop mince pour le carré n'a pas été lu : il ne vaut pas 0, donc « parfaitement lisse »
     sortie = torch.full((9, h, w), float("nan"), device=dev)
     sortie[:, gy[:, None].expand(c, c)[m], gx[None].expand(c, c)[m]] = r[0][:, m]
     return sortie
@@ -241,10 +243,11 @@ def photos_de(lot, pris):
 
 
 def par_cellule(C, lot):
-    """Moyenne des cartes [9, h, w] sur les pixels de chaque cellule [cellules, 9]."""
-    v = C.flatten(1)[:, lot.px].T.nan_to_num()
-    s = torch.zeros(len(lot.grille), 9, device=v.device).index_add_(0, lot.cellule, v)
-    return (s / torch.bincount(lot.cellule, minlength=len(s))[:, None]).cpu().numpy()
+    """Moyenne des cartes [9, h, w] sur les pixels lus de chaque cellule [cellules, 9]. NaN pour une cellule sans pixel lu."""
+    v = C.flatten(1)[:, lot.px].T
+    lu = torch.isfinite(v).all(1)
+    s = torch.zeros(len(lot.grille), 9, device=v.device).index_add_(0, lot.cellule[lu], v[lu])
+    return (s / torch.bincount(lot.cellule[lu], minlength=len(s))[:, None]).cpu().numpy()
 
 
 def planche(C, photo, masque, chemin):
@@ -283,7 +286,7 @@ def lire(a):
                 c = extraire(scene, k, 1)
                 assert all(np.array_equal(c[x], d["place"][x]) for x in ("forme", "origine", "cellules")), f"{nom} : cadre différent"
                 P, N = (c[x][c["rep"]].astype(np.float64) for x in ("points", "normales"))
-                sur = c["touche"][c["rep"]]
+                sur = c["touche"][c["rep"]] & (d["N"].float().abs().sum(1).numpy() > 0)  # `labo.envers` a mis à zéro l'envers des parois de `sneakers` : ces cellules portent la pièce d'une voisine
                 A = np.full((len(P), int(c["n_led"])), 180.0)
                 A[sur] = angles(P[sur], N[sur], c["cameras"][0], c["led_pos"][0], _eclaires(scene, k, P[sur], N[sur]))
                 v = c["cameras"][0] - P
@@ -292,20 +295,22 @@ def lire(a):
 
             noms = [n for n in (f"{objet}_{tier}_p{int(p):02d}_v8__0" for p in poses.split(",")) if a.refaire or not (a.sortie / f"{n}.npz").exists()]
             with ThreadPoolExecutor(1) as ex:  # une vue d'avance : la carte n'attend pas le lancer de rayons
-                suite = [ex.submit(preparer, n) for n in noms]
-                for i, s in enumerate(suite):
-                    nom, k, c, A, aire, pris, part = s.result()
-                    suite[i] = None
+                suite = ex.submit(preparer, noms[0]) if noms else None
+                for i in range(len(noms)):
+                    nom, k, c, A, aire, pris, part = suite.result()
+                    suite = ex.submit(preparer, noms[i + 1]) if i + 1 < len(noms) else None  # une seule : les photos d'une vue pèsent jusqu'à un gigaoctet
                     t = time.time()
                     lot = depuis_cache(c, None, a.dev)
                     photos, masque = photos_de(lot, pris)
                     C = cartes(net, photos, masque, a.cote_max)
                     x = par_cellule(C, lot)
+                    aire = aire * np.isfinite(x).all(1)
                     n = lot.Ng[lot.rep] @ lot.axes * torch.tensor([1.0, -1.0, -1.0], device=lot.P.device)  # repère du modèle : y vers le haut, z vers la caméra
                     n, sur = n.cpu().numpy(), aire > 0
                     ecart = np.degrees(np.arccos(np.clip((n * x[:, :3]).sum(1) / np.linalg.norm(x[:, :3], axis=1).clip(1e-6), -1, 1)))[sur]
-                    np.savez_compressed(a.sortie / f"{nom}.npz", rugosite=x[:, 6].astype(np.float32), metal=x[:, 7].astype(np.float32), albedo=x[:, 3:6].astype(np.float32), normale=x[:, :3].astype(np.float32), sure=x[:, 8].astype(np.float32),
+                    np.savez_compressed(a.sortie / f"{nom}.tmp.npz", rugosite=x[:, 6].astype(np.float32), metal=x[:, 7].astype(np.float32), albedo=x[:, 3:6].astype(np.float32), normale=x[:, :3].astype(np.float32), sure=x[:, 8].astype(np.float32),
                                         miroir=A[:, pris].min(1).astype(np.float32), aire=aire.astype(np.float32), lampes=np.array(pris), ref=k, forme=c["forme"], origine=c["origine"], cellules=c["cellules"])
+                    (a.sortie / f"{nom}.tmp.npz").replace(a.sortie / f"{nom}.npz")  # coupée en route, une vue se relit, elle ne reste pas à moitié écrite
                     if a.images:
                         j = int(photos.mean((1, 2, 3)).argmax())
                         planche(C, photos[j], masque, a.sortie / f"{nom}.png")
@@ -317,14 +322,13 @@ def lire(a):
 
 
 def decrire(X):
-    """{pièce: [rugosité, erreur, métal, erreur, cellules, vues, part au miroir]}. `X` : par vue (pièce de chaque cellule, valeurs [cellules, 2], angle au miroir, aire). L'erreur vient de la dispersion entre vues, jamais sous `PLANCHER`."""
+    """{pièce: [log rugosité, erreur, métal, erreur, cellules, vues, part au miroir]}. `X` : par vue (pièce de chaque cellule, valeurs [cellules, 2], angle au miroir, aire). L'erreur vient de la dispersion entre vues, jamais sous `PLANCHER`."""
     R, S, tout = {}, {}, {}
     for piece, v, miroir, aire in X:
-        au = (miroir < MIROIR) & (aire > 0)
         for k in np.unique(piece[piece >= 0]):
-            i = piece == k
+            i = (piece == k) & (aire > 0)
             tout[k] = tout.get(k, 0) + aire[i].sum()
-            i &= au
+            i &= miroir < MIROIR
             if i.any():
                 S.setdefault(int(k), []).append((np.average(v[i], axis=0, weights=aire[i]), aire[i].sum(), i.sum()))
     for k, L in S.items():
@@ -339,7 +343,7 @@ def decrire(X):
 
 
 def lire_pieces(objet, pieces, lectures):
-    """(description des pièces, combien de pièces, empreinte du découpage)."""
+    """(description des pièces, combien de pièces, empreinte du découpage, vues lues sur vues découpées)."""
     from labo.trame import empreinte
 
     d, X = pieces / objet / "3d", []
@@ -349,16 +353,16 @@ def lire_pieces(objet, pieces, lectures):
         with np.load(f) as z, np.load(d / f"{f.stem.removesuffix('__0')}.npz") as p:
             o = np.argsort(p["cellules"])
             assert np.array_equal(p["cellules"][o], z["cellules"]) and np.array_equal(p["forme"], z["forme"]), f"{f.stem} : pièces et lecture n'ont pas les mêmes cellules"
-            X.append((p["e"].astype(np.int64)[o], np.stack([z["rugosite"], z["metal"]], 1).astype(np.float64), z["miroir"], z["aire"].astype(np.float64)))
+            X.append((p["e"].astype(np.int64)[o], np.stack([np.log(z["rugosite"].clip(0.02)), z["metal"]], 1).astype(np.float64), z["miroir"], z["aire"].astype(np.float64)))
     assert X, f"{objet} : aucune lecture"
-    return decrire(X), int(l.max()) + 1, empreinte(l)
+    return decrire(X), int(l.max()) + 1, empreinte(l), f"{len(X)} vues sur {len(list(d.glob(f'{objet}_*_v8.npz')))}"
 
 
 def traits(a, b):
-    """Cinq nombres par couple de pièces, `a` et `b` [n, 4] (rugosité, erreur, métal, erreur). Plus l'écart est grand, plus ils baissent."""
+    """Cinq nombres par couple de pièces, `a` et `b` [n, 4] (log rugosité, erreur, métal, erreur). Plus l'écart est grand, plus ils baissent."""
     a, b = np.atleast_2d(a), np.atleast_2d(b)
     d, e = np.abs(a[:, [0, 2]] - b[:, [0, 2]]), np.hypot(a[:, [1, 3]], b[:, [1, 3]])
-    return np.concatenate([np.ones((len(d), 1)), -np.log1p(d / e), -5 * d], 1)
+    return np.concatenate([np.ones((len(d), 1)), -np.log1p(d / e), -d * (1, 5)], 1)
 
 
 def couples(P):
@@ -398,28 +402,31 @@ def matrice(G, K, b):
 
 
 def pieces(a):
+    from labo.reel.empiler import HORS_REGLE
+
     W, ou = json.loads(a.verites.read_text(encoding="utf-8")), dict(x.split("=", 1) for x in a.ailleurs)
     G = {o: lire_pieces(o, Path(ou.get(o, a.pieces)), a.lectures) for o in a.objets}
-    V = {o: [(W[o][str(k)], x) for k, x in g.items() if str(k) in W.get(o, {})] for o, (g, _, _) in G.items() if o != "sneakers"}
+    V = {o: [(W[o][str(k)], x) for k, x in g.items() if str(k) in W.get(o, {})] for o, (g, *_) in G.items() if o not in ("minotaur", "sneakers", *HORS_REGLE)}
     a.sortie.mkdir(parents=True, exist_ok=True)
-    for o, (g, K, nom) in G.items():
+    for o, (g, K, nom, vues) in G.items():
         b = regler(V, (o,))
         c, sure = matrice(g, K, b)
         np.savez(a.sortie / f"{o}.npz", cote=c, sure=sure, pieces=nom, bornes=np.array(BORNES), z=np.array([[k, *x] for k, x in g.items()], float).reshape(-1, 8), poids=b)
-        egal = lambda r, m: float(np.clip(traits([0.5, 0.04, 0.5, 0.06], [0.5 + r, 0.04, 0.5 + m, 0.06]) @ b, *BORNES)[0])
-        print(f"{o:16s} {len(g):3d} pièces lues sur {K}, cote à écart nul {egal(0, 0):+.2f}, à 0,1 de rugosité {egal(0.1, 0):+.2f}, à 0,3 {egal(0.3, 0):+.2f}, à 0,3 de métal {egal(0, 0.3):+.2f}", flush=True)
+        a_ecart = lambda r, m: float(np.clip(traits([0, 0.2, 0, 0.06], [math.log(r), 0.2, m, 0.06]) @ b, *BORNES)[0])
+        print(f"{o:16s} {len(g):3d} pièces lues sur {K}, {vues}, cote à écart nul {a_ecart(1, 0):+.2f}, à rugosité 1,5 fois {a_ecart(1.5, 0):+.2f}, 4 fois {a_ecart(4, 0):+.2f}, à 0,5 de métal {a_ecart(1, 0.5):+.2f}", flush=True)
 
 
-def dispersion(m, v):
-    """Écart-type des pièces autour de leur matière, réuni sur les matières qui en ont deux au moins, chacune pesant ses degrés de liberté."""
-    s = [(((v[m == k] - v[m == k].mean()) ** 2).sum(), (m == k).sum() - 1) for k in np.unique(m) if (m == k).sum() > 1]
-    return math.sqrt(sum(x for x, _ in s) / max(sum(n for _, n in s), 1)) if s else float("nan")
+def dispersion(L):
+    """Écart-type des pièces autour de leur matière, réuni sur toutes les matières qui en ont deux au moins, chacune pesant ses degrés de liberté. `L` : [valeurs des pièces d'une matière]."""
+    s = [(((v - v.mean()) ** 2).sum(), len(v) - 1) for v in L if len(v) > 1]
+    return math.sqrt(sum(x for x, _ in s) / sum(n for _, n in s)) if s else float("inf")
 
 
 def porte(a):
-    """Deux conditions, écrites d'avance : le couple demandé à trois dispersions au moins, et 5 % au plus des couples d'une même matière sous -1. Une mesure muette sur le couple ne passe pas."""
+    """Deux conditions, écrites d'avance : le couple demandé à trois dispersions au moins, et 5 % au plus des couples d'une même matière sous -1. La dispersion est la plus grande des deux : celle du couple, ou celle de toutes les
+    matières lues. Il faut deux pièces lues de chaque côté du couple : une mesure muette, ou lue sur une seule pièce, ne passe pas."""
     W, (objet, x, y) = json.loads(a.verites.read_text(encoding="utf-8")), a.couple.split(":")
-    x, y, total, sous, ecart = int(x), int(y), 0, 0, 0.0
+    x, y, total, sous, tout, deux = int(x), int(y), 0, 0, [], [np.zeros(0)] * 2
     for f in sorted(a.sortie.glob("*.npz")):
         o = f.stem
         if a.objets and o not in a.objets:
@@ -434,15 +441,15 @@ def porte(a):
         total, sous = total + meme.sum(), sous + (v[meme] < -1).sum()
         print(f"{o:14s} {len(m):3d} pièces pures lues sur {len(W.get(o, {}))}, même matière sous -1 : {(v[meme] < -1).mean() if meme.any() else 0:4.0%} de {meme.sum()}, deux matières sous -1 : {(v[~meme] < -1).mean() if (~meme).any() else 0:4.0%} de {(~meme).sum()}")
         for q in np.unique(m):
-            print(f"    matière {q:2d} : {(m == q).sum():3d} pièces, rugosité {Z[m == q, 1].mean():.2f} ± {Z[m == q, 1].std():.2f}, métal {Z[m == q, 3].mean():.2f} ± {Z[m == q, 3].std():.2f}")
-        if o == objet and {x, y} <= set(m.tolist()):
-            deux = np.isin(m, (x, y))
-            s = dispersion(m[deux], Z[deux, 1])
-            ecart = abs(Z[m == x, 1].mean() - Z[m == y, 1].mean()) / s
+            print(f"    matière {q:2d} : {(m == q).sum():3d} pièces, rugosité {math.exp(Z[m == q, 1].mean()):.2f} (à {math.exp(Z[m == q, 1].std()):.2f} fois près), métal {Z[m == q, 3].mean():.2f} ± {Z[m == q, 3].std():.2f}")
+        tout += [Z[m == q, 1] for q in np.unique(m)]
+        if o == objet:
+            deux = [Z[m == q, 1] for q in (x, y)]
             entre = ((m[i] == x) & (m[j] == y)) | ((m[i] == y) & (m[j] == x))
-            print(f"    couple {x} et {y} : écart de rugosité {ecart:.1f} dispersions ({s:.3f}), cote moyenne {v[entre].mean():+.2f}")
-    part = sous / max(total, 1)
-    print(f"PORTE {'TENUE' if ecart >= 3 and part <= 0.05 and total else 'MANQUÉE'} : couple à {ecart:.1f} dispersions (3 au moins), {part:.1%} des {total} couples d'une même matière sous -1 (5 % au plus)")
+            print(f"    entre {x} et {y} : cote moyenne {v[entre].mean() if entre.any() else 0:+.2f} sur {entre.sum()} couples")
+    part, s = sous / max(total, 1), max((d for d in (dispersion(deux), dispersion(tout)) if np.isfinite(d)), default=float("inf"))
+    ecart, assez = abs(deux[0].mean() - deux[1].mean()) / max(s, 1e-9) if min(map(len, deux)) else 0.0, min(map(len, deux)) >= 2
+    print(f"PORTE {'TENUE' if ecart >= 3 and assez and part <= 0.05 and total else 'MANQUÉE'} : couple à {ecart:.1f} dispersions de {s:.2f} (3 au moins), lu sur {len(deux[0])} et {len(deux[1])} pièces (2 au moins), {part:.1%} des {total} couples d'une même matière sous -1 (5 % au plus)")
 
 
 def principal(argv=None):
