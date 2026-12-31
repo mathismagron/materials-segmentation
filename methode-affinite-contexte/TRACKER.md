@@ -4783,6 +4783,14 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Porte, écrite le 2026-12-31 à 02:45 UTC avant toute lecture sur la carte** : brillant et satiné de la radio à trois dispersions au moins, avec deux pièces lues de chaque côté, et au plus 5 % des couples d'une même matière sous -1 sur la radio, la lanterne, `moka_pot` et `sneakers`. Arrêt après la radio et la lanterne (4 minutes) si la première condition manque.
 - **Cartes, si la porte tient** : ajoutée à la candidate par `--plus`, poids 1, réglée sans l'objet noté. ARI plus haut de 0,005 au moins ou deux matières pures de plus, sans que l'autre ni le F à 0,5 mm baissent de plus de 0,003, aucun objet en baisse de plus de 0,02, puis quatre scènes et peluches pas plus basses de 0,01.
 
+- **Porte lue, 2026-12-31 à 02:56 UTC : manquée.** Radio : brillant 0,11, satiné 0,21, à 3,3 dispersions. Aucun couple d'une même matière coupé sur la radio et la lanterne (209), 4 % sur `sneakers`. Mais 19 % sur `moka_pot` : l'aluminium brossé y est lu de 0,2 à 0,5, et le modèle hésite sur son caractère métallique (0,56). Total 17,9 % pour 5 permis. **Pas de carte sous cette forme.**
+- **Ce qui est lu juste sur de vraies photos** : coque 0,47, caoutchouc 0,45, film noir 0,52, daim 0,54, mousse 0,68, lacet 0,70, maille ajourée 0,72, tige 0,75. L'ordre est le bon, et ces nombres ne viennent d'aucun de nos réseaux.
+- **Seconde forme, écrite à 02:56 UTC, avant de lire les quinze autres objets** : un veto entre groupes, comme E201, au lieu d'un avis entre pièces.
+  - Hors métaux seulement (force du reflet sous 1,8 des deux côtés) : la finition d'un métal ne fait pas une autre matière, règle du 2026-12-26. Un plastique brillant et un plastique satiné, si.
+  - Deux pièces lues au moins de chaque côté. Il coupe si les médianes de rugosité diffèrent de plus de 1,6 fois et de plus de trois dispersions, la dispersion n'étant jamais sous 0,10 en logarithme. Un reflet deux fois plus large se voit, 1,6 est posé d'après cela et ne se règle pas.
+  - **Porte** : sur les dix-neuf objets, entre groupes de trois pièces tirés au hasard dans une même matière, 3 % de coupes au plus, et satiné et brillant coupés.
+  - **Cartes, si elle tient** : deux matières pures de plus au moins, aucun objet en baisse de plus de 0,005, puis quatre scènes et peluches pas plus basses de 0,003.
+
 ### E206. Comparer deux groupes de morceaux côte à côte
 
 - **Cinq agents l'ont proposé sans se connaître** (Helium, graphes, critique, identités, architecture en partie). Toutes nos têtes décrivent un morceau seul, en 32 nombres, puis mesurent une distance. Une différence que ces nombres n'ont pas gardée est perdue. En recherche d'images et en reconnaissance de visages, les cas serrés passent devant un second modèle qui voit les deux à la fois.
