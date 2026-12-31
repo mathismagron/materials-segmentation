@@ -4601,6 +4601,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **La cause** (`labo.lampes`) : l'exposition met à 0,9 le 97e centile de la **moyenne** des trois couleurs. Un rouge ou un jaune vif dépasse donc 1 dans sa couleur la plus forte et s'écrase : la pièce devient plate, sans grain ni reflet. Personne ne l'avait vu, moi compris. L'entraînement développe ses photos de la même façon.
 - **Correctif** : `labo.lampes reel --vive` règle l'exposition sur la plus forte des trois couleurs. Rien d'autre ne change, aucune tête n'est réapprise. Les cinq avis de la liste à deux graines (g1, g2, L12, P9, P9b) sont relus, N115 et les pièces gardent l'ancienne lecture.
 - **Critère, écrit à 01:13 UTC avant toute lecture**, face à la même liste sur les anciennes photos (E192) : (1) dix-neuf objets, ARI plus haut de 0,005 au moins ou deux matières entières et pures de plus, sans que l'autre ni le F-score à 0,5 mm baissent de plus de 0,003. (2) Le gain ne vient pas de `sneakers` seule : ARI moyen sans elle pas plus bas. (3) Quatre scènes d'E156 pas plus basses qu'avec les anciennes photos, champignon à 0,87 au moins.
+- **Arrêté le 2026-12-31 à 01:49 UTC, avant les cartes, pour libérer la carte graphique.** g1, g2 et L12 étaient relues. Leurs cotes entre pièces, par couple de matières, ne bougent presque jamais de plus de 0,1 (six objets regardés) : cuivre et nickel +3,0 avant et après, satiné et brillant +2,5 et +2,4, peau du tambour +3,3 et +3,3. Les pixels brûlés existent, mais ne plus les brûler ne change pas l'avis d'une tête qui a appris sur des photos brûlées. P9 n'a pas été relue. Le canal le plus sombre (E200) n'est presque jamais brûlé et la remplace.
 
 ### E196. La réponse au miroir, en unités absolues
 
@@ -4674,6 +4675,27 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Constat** (E197) : 40 % des fautes de bord viennent de la taille des cellules. E148 avait décidé les bords au pixel sans gain, avec P1 (la première tête fine, sans relief ni vrais coloris) et des groupes à 0,56 de F-score sur `sneakers`. P9 fait des contours nettement meilleurs, et les groupes sont plus justes.
 - **Même code** (`labo.reel.pixels`), partant de la carte aux bords déjà repris par cellule. Voix de P9 au pixel : ses parts et celles de P9b réunies, 0,228. Aucun réglage.
 - **Critère, écrit le 2026-12-31 à 01:46 UTC avant la lecture** : F-score à 0,5 mm, moyenne des objets à plusieurs matières, plus haut de 0,01 au moins, sans perdre plus de 0,002 d'ARI en moyenne ni 0,01 de F-score sur plus de deux objets. Sinon la piste se ferme, et la suite des bords passe par des cellules plus petites.
+
+### E200. Le canal le plus sombre : la même matière, teinte autrement
+
+- **Idée d'un agent neuf** (le physicien à qui j'avais demandé d'inventer sur le clair et le sombre). Une teinture change l'albédo, ni le reflet blanc ni le relief. Un cuir rouge n'est rouge que dans le rouge : dans le vert, son albédo est de 0,028, celui du cuir noir de 0,032. **La couche verte de la photo est donc une vraie photo de ce cuir teint en noir.** Rien n'est inventé, rien n'est réappris.
+- **Ses mesures**, sur une ou deux vues, lecture réduite au processeur :
+
+  | cote | photo ordinaire | canal le plus sombre |
+  |---|---|---|
+  | P9, cuir rouge et noir du sac, deux poses | -1,9 et -3,1 | **+1,9 et +2,8** |
+  | P9, cuir noir et nylon (deux matières) | +0,7 et -0,4 | **-1,7 et -4,3** |
+  | P9, languette jaune et doublure noire de `sneakers` | +0,1 | **+2,1** |
+  | M1, les mêmes | -4,3 | **+2,6** |
+  | P9, manette, plastique lisse rouge et noir | -4,0 | +1,4 |
+  | P9, bande jaune et doublure (deux matières) | -0,3 | +1,9, faux |
+  | P9, acier et doré (deux métaux) | -1,5 | +1,4, faux |
+
+  Témoin : la même photo en gris ne corrige rien (-2,0 sur le sac). C'est la clarté qui trompe la tête, pas la teinte.
+- **`labo.sombre`** : les photos réduites à leur plus petit canal, puis, entre deux pièces, la cote lue dessus remplace l'ordinaire si quatre conditions tiennent. Clartés moyennes à plus de 1,8 fois, canaux sombres à moins de 2 fois, écart sombre sous la moitié de l'écart ordinaire, aucune pièce métallique (reflet de 1,8 au plus). Conditions de l'agent, reprises sans les régler. L'albédo se lit dans les photos `--vive` d'E195, où le rouge n'est pas coupé.
+- **Portée, comptée sans regarder une cote** : sac 97 couples de cuir et 22 autres, manette 593, perceuse 1 368, `sneakers` 275, `Shoe` 215, tambour 240, lanterne 122, radio 70, minotaur 15, jarre aucun.
+- **Limite connue d'avance** : un blanc et un noir n'ont pas de canal commun. La théière et l'assiette n'y gagnent rien.
+- **Critère, écrit le 2026-12-31 à 01:50 UTC avant toute cote sur les pièces** : liste à deux graines, même niveau (-0,6), même poids. ARI moyen des dix-neuf plus haut de 0,006 au moins, sac à 0,82 au moins, aucun objet en baisse de plus de 0,02, pas moins de matières pures. Puis, sur ce qui n'a pas servi à inventer l'idée (quatre scènes, trois peluches, dont la baleine et son velours en deux couleurs) : pas de baisse de plus de 0,01 en moyenne. L'épreuve du décor sans borne (E198) répare aussi le sac : les deux se lisent séparément, puis ensemble.
 
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
