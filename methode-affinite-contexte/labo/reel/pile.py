@@ -139,9 +139,9 @@ def principal():
     p.add_argument("--points", type=int, default=3000, help="points de toute la surface où se décide la partition")
     a = p.parse_args()
     objets = [o for x in a.objets.split(",") for o in (DEV2 if x == "dev2" else (x,))]
-    from labo.visuel import BANC, DEV3, OPENILLUM
+    from labo.visuel import BANC, DEV3, OPENILLUM, juge230
 
-    assert set(objets) <= {*OBJETS, *DEV2, "sneakers", "plate"} or a.sans_note and set(objets) <= {*OPENILLUM, *BANC, *DEV3} or a.preuve_finale and objets == ["straw_hat"], "straw_hat : une seule fois, avec --preuve_finale"
+    assert set(objets) <= {*OBJETS, *DEV2, "sneakers", "plate"} or a.sans_note and set(o for o in objets if not juge230(o)) <= {*OPENILLUM, *BANC, *DEV3} or a.preuve_finale and objets == ["straw_hat"], "straw_hat : une seule fois, avec --preuve_finale"
     R, tetes = json.loads(a.reglages.read_text(encoding="utf-8")), dict(x.split("=", 1) for x in a.tetes)
     decalages = [float(x) for x in a.decalages.split(",")]
     taches = [(o, {e: R[e] for e in a.essais}, tetes, a.sortie, a.pure, a.lectures, a.refs, not a.sans_note and o not in SANS_NOTE, decalages, a.tau, a.bords, a.points, a.graine, a.tirages, a.miettes) for o in objets]

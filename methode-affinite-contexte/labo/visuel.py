@@ -14,6 +14,7 @@ Objets permis : ceux de développement (`PERMIS`). straw_hat est refusé sans `-
 import argparse
 import json
 import os
+import re
 from pathlib import Path
 
 import numpy as np
@@ -41,6 +42,18 @@ OPENILLUM = tuple(f"obj_{x}" for x in ("01_egg", "03_pumpkin", "04_dolphin", "05
                                        "11_pine", "12_pine2", "13_mushroom", "14_basketball", "15_pumpkin4", "17_pumpkin5", "19_cylinder"))
 if os.environ.get("PREUVES_OUVERTES") == "chaine figee":  # les deux preuves de la cinquième phase, lues une seule fois une fois la chaîne figée. Refusées partout ailleurs
     OPENILLUM += ("obj_16_friends_cup", "obj_18_fabric_hat")
+# juge230 (E230, `labo/juge230.py`) : c01 à c12 pour le développement, c13 à c24 scellées. La fin du nom dit l'appareil : a, b, ou une lettre par réglage changé
+JUGE230 = re.compile(r"c(\d\d)(a|b|_x[ab]{4})")
+
+
+def juge230(objet):
+    """Vrai si l'objet est une chaussure de juge230 que l'on peut lire. Une scellée est refusée sans PREUVES_OUVERTES="juge230"."""
+    m = JUGE230.fullmatch(objet)
+    if m and 13 <= int(m[1]) <= 24 and os.environ.get("PREUVES_OUVERTES") != "juge230":
+        raise SystemExit(f"{objet} est une chaussure scellée de juge230 : refusée sans PREUVES_OUVERTES=\"juge230\"")
+    return bool(m) and 1 <= int(m[1]) <= 24
+
+
 A_VOIR = ("rock", "lego")  # deux objets de MARTINE sans annotation, lus une fois par la chaîne finale, à l'œil (E221)
 GRIS = 0.5
 COS_BIEN = 0.3     # une lampe est bien orientée pour un pixel au-dessus de ce cosinus
@@ -61,7 +74,7 @@ MODELES = {
 def permettre(objet, preuve_finale=False):
     if objet == FINALE and not preuve_finale:
         raise SystemExit(f"{FINALE} est gardé pour la preuve finale : refusé sans --preuve_finale")
-    if objet not in (*PERMIS, *OPENILLUM, *BANC, *DEV3, *A_VOIR, FINALE):
+    if objet not in (*PERMIS, *OPENILLUM, *BANC, *DEV3, *A_VOIR, FINALE) and not juge230(objet):
         raise SystemExit(f"objet non permis : {objet} (permis : {', '.join(PERMIS)})")
 
 
