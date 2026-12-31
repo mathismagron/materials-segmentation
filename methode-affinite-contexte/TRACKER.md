@@ -4561,7 +4561,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   | niveau choisi sans l'objet noté, avant les bords | 0,920 | 0,926 | 0,929 | 0,928 |
 
   P9b sépare en plus le bronze de la couche verte du Minotaure (0,971, trois matières pures). Le sac perd la même chose avec les deux graines (0,705) : ce n'est pas du bruit, c'est le clair et le sombre (E193).
-- **Précision du 2026-12-31 à 03:50 UTC, avant toute lecture de `dev3`.** La candidate porte aussi les trois réparations adoptées cette nuit, qui ne changent aucun avis : épreuve du décor sans borne (E198), veto de la couleur du miroir entre métaux (E201), bords placés par les seules têtes au pixel (E207). La règle ne change pas : `dev3` se lit une fois, avec t13, la chaîne de la preuve et la chaîne à trame d'avant. Si une autre tête (P10, P11) entre dans la candidate, ce sera avant cette lecture, et sur les critères de sa propre fiche.
+- **Précision du 2026-12-31 à 03:50 UTC, avant toute lecture de `dev3`.** La candidate porte aussi les trois réparations adoptées cette nuit, qui ne changent aucun avis : épreuve du décor resserrée sous la borne de cote (E198), veto de la couleur du miroir entre pièces très brillantes (E201), bords placés par les seules têtes au pixel (E207). La règle ne change pas : `dev3` se lit une fois, avec t13, la chaîne de la preuve et la chaîne à trame d'avant. Si une autre tête (P10, P11) entre dans la candidate, ce sera avant cette lecture, et sur les critères de sa propre fiche.
 - **Un effet heureux des réparations** : la note dépend bien moins du niveau. De -0,3 à -1,0, la moyenne des objets de réglage reste entre 0,954 et 0,959 sur les points. Le niveau choisi sans l'objet noté donne 0,942, contre 0,928 avant.
 - **La candidate à deux graines, réparée (`chaine_p9zq.env`), hors des dix-neuf objets, 2026-12-31 à 04:13 UTC.** Une lecture, chaîne complète de bout en bout.
 
@@ -4575,7 +4575,7 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   | trois peluches | 0,319, 3, 0,325 | 0,334, 4, 0,370 | 0,330, 5, 0,345 | **0,376**, 5, 0,355 |
 
   - **L'avertissement d'hier est levé.** P9 seule perdait 0,034 sur ces quatre scènes, presque tout sur `s10_sneaker`, nylon et cuir réunis. Avec la seconde graine, la cote entre les deux repasse sous le seuil. C'est ce que la moyenne de deux graines doit faire quand une carte se joue à un centième.
-  - La candidate est au-dessus de la chaîne à trame sur les dix-neuf objets, les quatre scènes et les peluches. Aucune version ne l'avait été sur les trois à la fois.
+  - La candidate est au-dessus de la chaîne à trame, en moyenne, sur les dix-neuf objets, les quatre scènes et les peluches. Ce n'est pas un gain établi hors des dix-neuf (E210), et celui des peluches tient à la seule baleine, dont la carte réunit presque tout.
 
 ### E193. La même matière en clair et en sombre, avis par avis
 
@@ -4693,7 +4693,9 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Correction** : la borne est retirée (`COTE_DECOR=-9`). Les autres gardes restent : les deux groupes brillent, reflets de même teinte, contact d'au moins 0,4 ou un réseau physique qui dit oui, écart de reflet de 0,25 au plus.
 - **Critère, écrit le 2026-12-31 à 01:36 UTC avant les cartes officielles** (l'agent a lu des notes avant la reprise des bords, sur les points) : sac à 0,85 au moins, aucun autre des dix-neuf objets ni des quatre scènes en baisse de plus de 0,002, `plate` et théière entières, champignon à 0,87 au moins. Le gain ne tient qu'à un objet : il compte comme la réparation d'une garde mal posée, pas comme une preuve de généralité.
 - **Lecture, 2026-12-31 à 01:53 UTC : critère tenu sur les dix-neuf objets.** Sac de 0,706 à **0,872**, aucun autre objet ne change. ARI moyen de 0,935 à **0,944**, F à 0,5 mm 0,817, mêmes 58 matières pures. Restent à lire les quatre scènes et les peluches, avec la candidate.
-- **Peluches, 2026-12-31 à 04:02 UTC, candidate à deux graines et réparations.** Champignon 0,921 (0,916 avec P9, 0,924 avec la chaîne à trame), hérisson 0,018 comme avant, **baleine de 0,058 à 0,189**. Son velours côtelé en deux couleurs n'est plus coupé : c'est la même faute que le sac, sur un vrai objet pris par un autre dispositif, et la réparation n'avait pas été écrite pour elle. La candidate passe au-dessus de t13 (0,176) sur cet objet, ce qu'aucune chaîne n'avait fait depuis E140. Moyenne des trois : 0,376, contre 0,334 et 0,319 pour t13.
+- **Peluches et quatre scènes, 2026-12-31 : aucune confirmation.** J'avais écrit à 04:02 UTC que cette réparation recollait aussi le velours en deux couleurs de la baleine (0,058 à 0,189). **C'est faux, et je le retire.** Un agent chargé d'attaquer ce résultat a rejoué la carte : elle est la même avec et sans la réparation. Le gain vient de la seconde graine au niveau -0,6, il disparaît au niveau -0,7, et la carte y réunit presque tout. Sur les trois peluches et les quatre scènes, l'épreuve n'a jamais eu un seul couple à juger. L'absence de changement n'y prouve donc rien.
+- **Le risque, mesuré par le même agent.** Sans borne, deux matières brillantes non métalliques de couleurs différentes passent pour une seule une fois sur quatre (81 couples sur 327 tirés de deux objets, céramique et plastique noir, porcelaine et plastique lisse). Sur 152 objets fabriqués où un groupe reçoit le reflet d'une autre matière, 42 réunions à tort, contre aucune avec la borne.
+- **Règle durcie, 2026-12-31 à 04:31 UTC, avant toute lecture de `dev3`** (`--serre 0.10`) : sous la borne de cote, l'épreuve se tente encore, mais les reflets doivent être les mêmes à 0,10 près au lieu de 0,25. Plus les avis s'y opposent, plus la preuve doit être forte. Réunions à tort sur les 152 greffes : **6 au lieu de 42**. Le sac (0,03) passe toujours, et les dix-neuf cartes ne changent pas. La valeur de 0,10 vient de ces greffes, pas des notes.
 
 ### E199. Les bords au pixel, avec la tête P9
 
@@ -4750,6 +4752,12 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Seconde lecture, 2026-12-31 à 02:03 UTC** : lanterne à 0,975, minotaure à 0,957 comme avant, aucun objet en baisse. ARI moyen de 0,944 à **0,950**, matières pures de 58 à **60**, F à 0,5 mm de 0,817 à **0,822**. Restent les trois scènes jamais mesurées. Leurs photos, effacées faute de place, se retéléchargent.
 
 - **Confirmation, 2026-12-31 à 02:10 UTC** : sur les quatre scènes réalistes, dont trois que personne n'avait mesurées, la carte ne change pas d'un pixel (ARI 0,880, 12 matières pures avant et après). Aucune fausse coupure sur leurs métaux. **Critère tenu, le veto entre dans la candidate.**
+- **Attaqué par un agent neuf à 04:10 UTC. Ce qui tient, et ce que j'avais trop dit.**
+  - Il ne change qu'un objet sur dix-neuf, la lanterne. C'est une réparation démontrée sur un objet, pas un taux de réussite. Sur les quatre scènes, deux seulement lui donnaient l'occasion de parler (183 comparaisons, 71 opposées, aucune à tort), et leurs cartes n'en avaient pas besoin.
+  - Coupes à tort dans une même matière : 0,3 % entre groupes de trois pièces, aucune à cinq, mais 1,6 % entre groupes de deux, et 28 % pour l'émail peint, dont le pic prend la couleur diffuse.
+  - « Métalliques » est inexact : 12 des 31 matières qui dépassent 1,8 sont des émaux, des vernis ou des plastiques brillants. Il faut lire « très brillantes ».
+  - Avec les réflectances publiées de dix métaux, il sépare 23 couples sur 45. Un métal coloré et un métal blanc, or et cuivre, cuivre et laiton : toujours. Or et laiton, ou deux métaux blancs : presque jamais. Son silence ne veut pas dire « même métal ».
+  - Le cuivre de la lanterne n'a que deux pièces lues, le minimum exigé. Exiger trois pièces, ou monter le seuil de brillance à 2,4, annule le gain. Les réglages restent donc ceux des agents, et cette fragilité est à dire.
 
 ### E202. Trois teintures dans chaque photo : l'apprentissage
 
@@ -4884,8 +4892,14 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
   | avec P9 et P9b, réparée (E198, E201) | 0,945 et 60 | **0,942 et 59,4** | **+0,023 [+0,009, +0,039]** | **+6,2 [+1,5, +12,0]** |
   | chaîne à trame, réparée | 0,929 et 56 | 0,926 et 55,3 | +0,007 [0,000, +0,018] | +2,0 [0, +6] |
 
-- **C'est la première fois de la phase que le gain d'ARI est établi sur ces objets** : son intervalle ne touche plus zéro. Douze objets montent, un baisse. Les deux réparations valent aussi pour l'ancienne chaîne, mais bien moins : elles rendent à P9 ce qu'elle perdait.
-- **Ce que cela ne dit pas** : ces dix-neuf objets ont servi à trouver les réparations. Le juge reste `dev3`.
+- **C'est la première fois de la phase que le gain d'ARI est établi sur ces objets** : son intervalle ne touche plus zéro. Douze objets montent, un baisse.
+- **Rejoué et attaqué par un agent neuf à 04:28 UTC.** Les chiffres sont les bons. Il précise d'où ils viennent :
+  - sans le sac ni la lanterne, qui ont inspiré les deux réparations : **+0,019 [+0,005, +0,035]** et +4,2 matières pures. Le gain reste établi, et il vient alors tout entier de P9 et de sa seconde graine
+  - les réparations donnent +0,014 à elles deux, un objet chacune. Un intervalle n'a pas de sens pour elles
+  - trois objets portent 63 % du gain : la jarre (+0,109, vérité contestée), `sneakers` (+0,084) et la lanterne (+0,076)
+  - **sur les six photos autres que `sneakers`, aucun gain n'est établi** : +0,002 [-0,007, +0,012]. Sur les rendus, +0,028 [+0,011, +0,048]
+  - hors des dix-neuf objets (quatre scènes, trois peluches) : +0,021 [-0,002, +0,059]. Pas de perte, pas de gain établi
+- **Le juge reste `dev3`.**
 
 ### E211. Pourquoi une même matière se coupe encore : trois suspects
 

@@ -4,7 +4,7 @@
 
 Une carte se joue sur une ou deux réunions par objet. Deux critiques l'ont mesuré : les mêmes avis, aux poids secoués de 10 %, donnent des moyennes qui vont du simple au double du gain qu'on cherche. Ici, chaque version est refaite sous vingt secousses
 communes (poids de chaque avis à 10 % près, niveau à 0,1 près), puis comparée à la première version, objet par objet, avec un intervalle à 95 % par tirage des objets. Notes sur les points, avant la reprise des bords.
-`<mesures>` : le dossier qui contient `<objet>.pt`, son nom est l'essai (`t13+M1+N115+z~`), les réseaux d'abord. `repare` : épreuve du décor sans borne (E198) et veto des métaux (E201). Poids appris sans l'objet noté.
+`<mesures>` : le dossier qui contient `<objet>.pt`, son nom est l'essai (`t13+M1+N115+z~`), les réseaux d'abord. `repare` : épreuve du décor resserrée sous la borne (E198) et veto des métaux (E201). Poids appris sans l'objet noté.
 """
 
 import argparse
@@ -40,7 +40,6 @@ def un(tache):
     from labo import reunir, trame
 
     torch.set_num_threads(1)
-    reunir.COTE_MIN = -9.0 if repare else -2.0
     M = torch.load(mesures / f"{objet}.pt", weights_only=False)
     r = json.loads(Path(reglages).read_text(encoding="utf-8"))[mesures.name]
     r = r["sans"].get(objet, r)
@@ -48,7 +47,7 @@ def un(tache):
     h, L = np.random.default_rng(7), []
     for k in range(tirages):
         d, x = (h.normal(0, 0.1, len(M["reseaux"]) + 1), niveau + h.uniform(-0.1, 0.1)) if k else (np.zeros(len(M["reseaux"]) + 1), niveau)
-        N = reunir.avec_pic(reunir.avec_trame({**M, "T": secouer(M, list(r["poids"].values()), r["zero"], d)}, t, 1), pic if repare else None)
+        N = reunir.avec_serre(reunir.avec_pic(reunir.avec_trame({**M, "T": secouer(M, list(r["poids"].values()), r["zero"], d)}, t, 1), pic if repare else None), reunir.SERRE if repare else 0)
         g = reunir.reunir(N, x, memo={}, contact=0.25)
         pures, matieres = separations(N, g)
         L.append(((reunir.entiere if matieres < 2 else reunir.ari)(N, g[N["l"]]), pures))

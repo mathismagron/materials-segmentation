@@ -28,7 +28,6 @@ Une nouvelle tête P1, pièces refaites avec elle :
 import argparse
 import hashlib
 import json
-import os
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from functools import partial
@@ -46,7 +45,8 @@ from labo.reflets import COUVERTURE, INCLINAISON, PROFIL, TEINTE
 
 B = len(TRANCHES)
 NIVEAU, SEUIL = -0.3, 0.25                 # choisis par dix-huit tours sur dix-neuf (E151)
-BRILLANT, FRANCHE, COTE_MIN, MEME_TEINTE = 1.2, 0.4, float(os.environ.get("COTE_DECOR", -2)), 0.25  # force du reflet, écart de teinte, cote la plus basse, écart entre teintes de reflet. `COTE_DECOR=-9` : sans borne de cote (E198). Les chaînes d'avant gardent -2
+BRILLANT, FRANCHE, COTE_MIN, MEME_TEINTE = 1.2, 0.4, -2.0, 0.25  # force du reflet, écart de teinte, cote la plus basse, écart entre teintes de reflet
+SERRE = 0.10  # E198 : sous `COTE_MIN`, l'épreuve se tente encore, mais le reflet doit être le même à si peu près. À 0,25, une matière brillante sur quatre passe pour une autre, à 0,10 trois sur cent
 TOUCHE, OUI = 0.4, 0.0  # part du tour du plus petit groupe qu'un décor partage avec son support, et cote d'un réseau physique qui en dispense. Entre 0,21 et 0,60 de contact, et entre -0,4 et +0,7 de cote, les réunions sont les mêmes sur nos dix-neuf objets
 NIVEAUX, CONTACTS, SEUILS = np.round(np.arange(-1.2, 0.01, 0.1), 2), (0, 0.25, 0.5, 0.75, 1, 1.5), (0, 0.15, 0.2, 0.25, 0.3, 0.35)  # la grille d'`essayer`, contact et seuil 0 : la chaîne seule
 POIDS_TRAME, PRESQUE = (0, 0.25, 0.5, 1), 0.005  # à si peu près, le poids de la trame le plus fort : les autres objets n'opposent presque jamais deux tissus
@@ -96,7 +96,7 @@ def par_la_cote(T, n, niveau, bord=None, contact=0, vetos=()):
         R[a] = R[:, a] = cotes(a)
 
 
-def candidats(M, g):
+def candidats(M, g, plancher=COTE_MIN):
     """Couples de groupes à éprouver : tous deux brillants, de teintes franchement différentes, au reflet de même teinte, que la cote n'exclut pas, et dont l'un peut être le support de l'autre : ils se touchent, ou un réseau physique dit oui."""
     k = np.unique(g[M["n"] > 0])
     u = (g[:, None] == k).astype(float)
@@ -109,7 +109,7 @@ def candidats(M, g):
     tour = contact.sum(1) - np.diag(contact)  # sans la frontière entre pièces d'un même groupe
     oui = np.max([paires(X) / (n[:, None] * n) for X in M["reseaux"]], 0, initial=-np.inf)
     support = (contact / np.maximum(np.minimum(tour[:, None], tour), 1e-9) >= TOUCHE) | (oui > OUI)
-    ok = support & (np.minimum(pic[:, None], pic) >= BRILLANT) & (teinte >= FRANCHE) & (ecart(A[:, REFLET] / np.maximum(A[:, CELLULES], 1)[:, None]) <= MEME_TEINTE) & (paires(M["T"]) / (n[:, None] * n) > COTE_MIN)
+    ok = support & (np.minimum(pic[:, None], pic) >= BRILLANT) & (teinte >= FRANCHE) & (ecart(A[:, REFLET] / np.maximum(A[:, CELLULES], 1)[:, None]) <= MEME_TEINTE) & (paires(M["T"]) / (n[:, None] * n) > plancher)
     lus = [([resume(X[g == x]) for x in k], contraires) for X, resume, contraires in M.get("vetos", ())]
     return [(k[a], k[b]) for a, b in zip(*np.nonzero(np.triu(ok, 1))) if not any(contraires(L[a], L[b]) for L, contraires in lus)]
 
@@ -171,6 +171,11 @@ def avec_plus(M, dossier, poids):
     return {**M, "T": M["T"] + poids * c.clip(*bornes) * sure * ~np.eye(len(c), dtype=bool) * M["n"][:, None] * M["n"]}
 
 
+def avec_serre(M, serre):
+    """Le même objet, où l'épreuve du décor se tente aussi entre deux groupes que la cote sépare franchement, si leurs reflets sont les mêmes à `serre` près (E198). 0 : la règle d'avant."""
+    return {**M, "serre": serre} if serre else M
+
+
 def avec_pic(M, dossier):
     """Le même objet, où deux groupes aux reflets de couleurs incompatibles ne se réunissent plus (E201)."""
     if not dossier:
@@ -205,13 +210,13 @@ def reunir(M, niveau=NIVEAU, seuil=SEUIL, graine=0, memo=None, contact=0):
         memo[niveau, contact] = par_la_cote(M["T"], M["n"], niveau, M["bord"], contact, M.get("vetos", ()))
     g = memo[niveau, contact]
     while seuil:
-        E = []
-        for a, b in candidats(M, g):
+        E, francs = [], set(candidats(M, g))
+        for a, b in candidats(M, g, -np.inf) if M.get("serre") else francs:
             cle = graine, (g == a).tobytes(), (g == b).tobytes()
             if cle not in memo:
                 memo[cle] = ecart_de_reflet(M, g == a, g == b, graine)
             E.append((memo[cle], a, b))
-        E = [e for e in E if e[0] <= seuil]  # faux pour NaN
+        E = [e for e in E if e[0] <= (seuil if e[1:] in francs else M["serre"])]  # faux pour NaN
         if not E:
             break
         _, a, b = min(E)
@@ -442,14 +447,14 @@ def officielle(objet, dossier):
 
 
 def nom_de(a, niveau):
-    return f"{a.essai}{'_sans_decor' if a.sans_decor else ''}{f'_contact{a.contact:g}' if a.contact else ''}{f'_trame{a.trame[1]:g}' if a.trame else ''}{f'_plus{a.plus[1]:g}' if a.plus else ''}{'_pic' if a.pic else ''}{'_lisse' if a.lisse else ''}{'_miroir' if a.miroir else ''}{f'_mates{a.mates:g}' if a.mates else ''}{'_accord' if a.autre else ''}".replace("|", "_") + (f"@{niveau:g}" if niveau else "")
+    return f"{a.essai}{'_sans_decor' if a.sans_decor else ''}{f'_contact{a.contact:g}' if a.contact else ''}{f'_trame{a.trame[1]:g}' if a.trame else ''}{f'_plus{a.plus[1]:g}' if a.plus else ''}{'_pic' if a.pic else ''}{'_lisse' if a.lisse else ''}{'_serre' if a.serre else ''}{'_miroir' if a.miroir else ''}{f'_mates{a.mates:g}' if a.mates else ''}{'_accord' if a.autre else ''}".replace("|", "_") + (f"@{niveau:g}" if niveau else "")
 
 
 def faire_un(objet, a):
     M, memo, L = mesurer(objet, a), {}, []
     assert a.trame or not a.mates, "--mates va avec --trame"
     M = avec_trame(M, *a.trame, miroir=a.miroir, mates=a.mates) if a.trame else M
-    M = avec_lisse(avec_pic(avec_plus(M, *a.plus) if a.plus else M, a.pic), a.lisse)
+    M = avec_serre(avec_lisse(avec_pic(avec_plus(M, *a.plus) if a.plus else M, a.pic), a.lisse), a.serre)
     for x in a.niveaux:
         carte = a.sortie / nom_de(a, x)
         g = reunir(M, x, 0 if a.sans_decor else a.seuil, memo=memo, contact=a.contact)
@@ -458,7 +463,7 @@ def faire_un(objet, a):
             if faites:
                 print(f"{objet} : réunis d'après l'autre chaîne, cotes " + ", ".join(f"{c:+.2f}" for c, _, _ in faites), flush=True)
         L.append(ecrire(M, g, x, carte / objet / "3d"))
-        (carte / "reunion.json").write_text(json.dumps({"essai": a.essai, "niveau": x, "seuil": 0 if a.sans_decor else a.seuil, "contact": a.contact, "trame": [str(a.trame[0]), a.trame[1]] if a.trame else None, "plus": [str(a.plus[0]), a.plus[1]] if a.plus else None, "pic": str(a.pic) if a.pic else None, "lisse": str(a.lisse) if a.lisse else None}), encoding="utf-8")
+        (carte / "reunion.json").write_text(json.dumps({"essai": a.essai, "niveau": x, "seuil": 0 if a.sans_decor else a.seuil, "contact": a.contact, "trame": [str(a.trame[0]), a.trame[1]] if a.trame else None, "plus": [str(a.plus[0]), a.plus[1]] if a.plus else None, "pic": str(a.pic) if a.pic else None, "lisse": str(a.lisse) if a.lisse else None, "serre": a.serre}), encoding="utf-8")
     return objet, len(M["n"]), L
 
 
@@ -469,9 +474,9 @@ def noter_un(objet, a):
         f = carte / objet / "3d" / f"{objet}_surface.npz"
         if f.exists():
             r = json.loads((carte / "reunion.json").read_text(encoding="utf-8"))
-            if M.get("essai") != [r["essai"], r.get("trame"), r.get("plus"), r.get("pic"), r.get("lisse")]:
+            if M.get("essai") != [r["essai"], r.get("trame"), r.get("plus"), r.get("pic"), r.get("lisse"), r.get("serre", 0)]:
                 M, memo = avec_trame(torch.load(mesures_de(a.sortie, r["essai"], objet), weights_only=False), *(r.get("trame") or (None, 0))), {}
-                M = avec_lisse(avec_pic(avec_plus(M, *(r.get("plus") or (None, 0))), r.get("pic")), r.get("lisse")) | {"essai": [r["essai"], r.get("trame"), r.get("plus"), r.get("pic"), r.get("lisse")]}
+                M = avec_serre(avec_lisse(avec_pic(avec_plus(M, *(r.get("plus") or (None, 0))), r.get("pic")), r.get("lisse")), r.get("serre", 0)) | {"essai": [r["essai"], r.get("trame"), r.get("plus"), r.get("pic"), r.get("lisse"), r.get("serre", 0)]}
             with np.load(f) as z:
                 e = z["matiere"]
             autres = [ari(M, reunir(M, r["niveau"], r["seuil"], t, memo, r["contact"])[M["l"]]) for t in TIRAGES[1:]] if r["seuil"] else []
@@ -617,6 +622,7 @@ def principal(argv=None):
             q.add_argument("--plus", type=lambda x: (Path(x.rpartition(":")[0]), float(x.rpartition(":")[2])), help="<dossier de labo.translucide decrire>:<poids>, une mesure au pixel de plus, qui ne sait que séparer")
             q.add_argument("--pic", type=Path, help="couleur du reflet de chaque pièce (`labo.pic lire`) : un veto entre groupes (E201)")
             q.add_argument("--lisse", type=Path, help="rugosité de chaque pièce (`labo.pbr_lampes pieces`) : un veto entre groupes non métalliques (E205)")
+            q.add_argument("--serre", type=float, nargs="?", const=SERRE, default=0, help="l'épreuve du décor se tente aussi sous la borne de cote, si les reflets sont les mêmes à si peu près (E198)")
             q.add_argument("--sans_decor", action="store_true")
             q.add_argument("--autre", help="cartes d'une autre chaîne (`<dossier>/<objet>/3d`, `{objet}` permis) : les groupes qu'elle réunit se réunissent si leur cote est positive (E162)")
             q.add_argument("--mates", type=float, default=0, help="preuve de plus demandée entre deux pièces mates (E171)")

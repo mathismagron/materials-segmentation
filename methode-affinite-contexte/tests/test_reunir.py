@@ -222,3 +222,14 @@ def test_deux_chaines_en_conflit():
     assert g.tolist() == [0, 0, 2, 3] and [round(x[0], 3) for x in faites] == [0.2]
     autre[:25] = 1  # la pièce 0 est à cheval : on ne la réunit plus
     assert reconcilier(M, np.arange(4), autre)[0].tolist() == [0, 1, 2, 3]
+
+
+def test_sous_la_borne_le_reflet_doit_etre_le_meme(monkeypatch):
+    """E198 : deux groupes que la cote sépare franchement ne passent l'épreuve du décor que si leurs reflets sont presque identiques."""
+    from labo import reunir
+
+    M = {"T": np.array([[0, -5.0], [-5.0, 0]]), "n": np.ones(2), "bord": np.zeros((2, 2)), "relais": np.arange(2)}
+    monkeypatch.setattr(reunir, "candidats", lambda M, g, plancher=-2.0: [(0, 1)] if plancher == -np.inf and g[0] != g[1] else [])
+    for ecart, serre, groupes in ((0.05, 0, 2), (0.05, 0.10, 1), (0.20, 0.10, 2)):
+        monkeypatch.setattr(reunir, "ecart_de_reflet", lambda *a, e=ecart: e)
+        assert len(np.unique(reunir.reunir(reunir.avec_serre(M, serre), -0.6))) == groupes

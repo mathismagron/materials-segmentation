@@ -29,7 +29,7 @@ def choisir(A, sauf=SAUF):
 def noter(tache):
     from labo import reunir, trame
 
-    objet, essai, cartes, trames, contact, pics = tache
+    objet, essai, cartes, trames, contact, pics, serre = tache
     torch.set_num_threads(1)
     f = next((x for c in cartes if (x := reunir.mesures_de(c, essai, objet)).exists()), None)
     if f is None:
@@ -37,7 +37,7 @@ def noter(tache):
     M = torch.load(f, weights_only=False, map_location="cpu")
     t = next((t for t in trames if (t / f"{objet}.npz").exists() and trame.cote_des_pieces(t / f"{objet}.npz")[2] == trame.empreinte(M["l"])), None)
     assert t is not None, f"{objet} : aucune trame lue sur ces pièces"
-    M, memo, l, e = reunir.avec_pic(reunir.avec_trame(M, t, 1), pics), {}, np.asarray(M["l"]), np.asarray(M["e"])
+    M, memo, l, e = reunir.avec_serre(reunir.avec_pic(reunir.avec_trame(M, t, 1), pics), serre), {}, np.asarray(M["l"]), np.asarray(M["e"])
     note = reunir.entiere if len(np.unique(e[e > 0])) < 2 else reunir.ari
     return objet, np.array([float(note(M, reunir.reunir(M, x, memo=memo, contact=contact)[l])) for x in NIVEAUX])
 
@@ -51,11 +51,12 @@ def principal(argv=None):
     p.add_argument("--trame", type=Path, nargs="+", required=True)
     p.add_argument("--objets", type=lambda x: x.split(","), default=list(TOUS))
     p.add_argument("--contact", type=float, default=0.25)
-    p.add_argument("--pic", type=Path, help="couleur du reflet de chaque pièce (`labo.pic`), quand la chaîne lit son veto (E201). La borne de l'épreuve du décor suit `COTE_DECOR`")
+    p.add_argument("--pic", type=Path, help="couleur du reflet de chaque pièce (`labo.pic`), quand la chaîne lit son veto (E201)")
+    p.add_argument("--serre", type=float, default=0, help="comme dans `labo.reunir` (E198)")
     p.add_argument("--fils", type=int, default=4)
     a = p.parse_args(argv)
     with ProcessPoolExecutor(a.fils) as ex:
-        A = {o: n for o, n in ex.map(noter, [(o, a.essai, a.cartes, a.trame, a.contact, a.pic) for o in a.objets]) if n is not None}
+        A = {o: n for o, n in ex.map(noter, [(o, a.essai, a.cartes, a.trame, a.contact, a.pic, a.serre) for o in a.objets]) if n is not None}
     k, sans = choisir(A)
     ligne = lambda nom, v, forme="{:.3f}": print(f"{nom:16s}" + " ".join(forme.format(x) for x in v))
     ligne(a.essai[:15], NIVEAUX, "{:+.1f} ")
