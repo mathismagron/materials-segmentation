@@ -161,10 +161,11 @@ class Fine(nn.Module):
 class Octets(torch.utils.data.Dataset):
     """Les fichiers d'un exemple, sans décoder les photos : octets JPEG, matière par pixel, pièce d'un seul tenant, classe de chaque matière.
 
-    `paires` : part des scènes simulées lues sous deux poses à la fois. Leurs descriptions se comparent entre elles : à la lecture, celles de huit vues se moyennent (E129)."""
+    `paires` : part des scènes simulées lues sous deux poses à la fois. Leurs descriptions se comparent entre elles : à la lecture, celles de huit vues se moyennent (E129).
+    `canal` : part des scènes simulées relues dans une seule couche de couleur (`en_un_canal`, E202), à la place de la seconde pose. `seul` : la lecture en une couche remplace l'autre au lieu de s'y ajouter, pour juger."""
 
-    def __init__(self, ordre, images, paires=0.0, relief=False):
-        self.ordre, self.images, self.paires, self.relief = ordre, images, paires, relief
+    def __init__(self, ordre, images, paires=0.0, relief=False, canal=0.0, seul=False):
+        self.ordre, self.images, self.paires, self.relief, self.canal, self.seul = ordre, images, paires, relief, canal, seul
 
     def __len__(self):
         return len(self.ordre)
@@ -173,6 +174,9 @@ class Octets(torch.utils.data.Dataset):
         source, x, graine = self.ordre[i]
         rng = np.random.default_rng(graine)
         vues = [self.lire(source, x, rng)]
+        if source == "simulee" and self.canal and rng.random() < self.canal:
+            une = (*self.lire(source, x, rng), 2 if self.seul else int(rng.integers(1, 4)))
+            return [une] if self.seul else [*vues, une]
         if source == "simulee" and x.get("soeurs") and rng.random() < self.paires:
             vues.append(self.lire(source, {**x, "fichier": x["soeurs"][int(rng.integers(len(x["soeurs"])))]}, rng))
         return vues
@@ -265,12 +269,26 @@ def poser_decor(lin, base, rng, g, dev, garde=None):
     return torch.where(ici, torch.minimum(lum(lin), 1.03 * b) * gain + reflet, lin)
 
 
+def en_un_canal(lin, facon, piece, rng, g):
+    """E202 : la même photo réduite à une couche de couleur, répétée trois fois. Un tissu orange est clair dans le rouge et sombre dans le bleu : ce sont deux vraies teintures des mêmes fils, avec le relief et le reflet que chacune laisse voir.
+
+    `facon` 1 : une couche pour toute l'image. 2 : une couche au hasard pour chaque pièce, donc du clair contre du sombre dans une même photo. 3 : la plus sombre en chaque pixel, comme à la lecture (`labo.sombre`). `lin` [K, 3, h, w], `piece` [h, w]."""
+    if facon == 1:
+        x = lin[:, int(rng.integers(3))][:, None]
+    elif facon == 2:
+        c = torch.randint(3, (int(piece.max()) + 1,), device=lin.device, generator=g)[piece]
+        x = lin.gather(1, c.expand(len(lin), 1, *c.shape))
+    else:
+        x = lin.amin(1, keepdim=True)
+    return x.expand(-1, 3, -1, -1).contiguous()
+
+
 @torch.no_grad()
 def transformer(ex, cote, dev, couleur, decor=0.0):
     """Un exemple sur la carte : toiles [K, 3, C, C] uint8, matière et pièce [C / 2, C / 2]. Une fois sur deux l'objet entier, sinon une fenêtre à peu près à sa finesse d'origine."""
     from torchvision.io import ImageReadMode, decode_jpeg
 
-    source, octets, base, m, p, classes, metaux, graine, relief, mm = ex
+    source, octets, base, m, p, classes, metaux, graine, relief, mm, *canal = ex
     rng, g = np.random.default_rng(graine), torch.Generator(dev).manual_seed(graine)
     x = torch.stack(decode_jpeg(octets, mode=ImageReadMode.RGB, device=dev)) if dev.startswith("cuda") else torch.stack([decode_jpeg(o, mode=ImageReadMode.RGB) for o in octets])
     m, p = m.to(dev), p.to(dev)
@@ -315,6 +333,9 @@ def transformer(ex, cote, dev, couleur, decor=0.0):
         marque = F.interpolate(torch.randn(1, 1, f, f, device=dev, generator=g), (h2, w2), mode="bicubic", align_corners=True)[0, 0] > float(rng.uniform(0.9, 1.8))
         lieu = F.interpolate(torch.randn(1, 1, 4, 4, device=dev, generator=g), (h2, w2), mode="bicubic", align_corners=True)[0, 0] > 0.3
         lin = torch.where(marque & lieu & torch.isin(grand, torch.tensor(metaux, device=dev, dtype=grand.dtype)), lin * float(rng.uniform(0.05, 0.6)), lin)
+    if canal:  # la couleur d'un métal fait partie de sa matière : dans une seule couche, on ne sait plus lequel c'est
+        lin = en_un_canal(lin, canal[0], F.interpolate(p[None, None].float(), (h2, w2), mode="nearest-exact")[0, 0].long(), rng, g)
+        m = torch.where(torch.isin(m, torch.tensor([-1, *metaux], device=dev)), 0, m)
     if source == "realmat":  # la couleur de la photo, avant tout changement : elle dit quelles paires comptent (`perte_realmat`)
         p = lab(F.interpolate(lin, (h2 // PAS, w2 // PAS), mode="area"))[0]
     lin = lin * torch.exp(0.2 * torch.randn(len(lin), 1, 1, 1, device=dev, generator=g) + 0.04 * torch.randn(1, 3, 1, 1, device=dev, generator=g))
@@ -489,7 +510,7 @@ def apprendre(a):
     reprise = a.sortie.with_suffix(".reprise.pt")
     repris = torch.load(reprise, map_location="cpu", weights_only=False) if reprise.exists() else None
     debut_ = repris["etape"] if repris else 0
-    charger = torch.utils.data.DataLoader(Octets(ordre[debut_ * a.lot:], a.images, a.paires, a.relief), batch_size=a.lot, num_workers=a.ouvriers, collate_fn=list, prefetch_factor=4 if a.ouvriers else None)
+    charger = torch.utils.data.DataLoader(Octets(ordre[debut_ * a.lot:], a.images, a.paires, a.relief, a.canal), batch_size=a.lot, num_workers=a.ouvriers, collate_fn=list, prefetch_factor=4 if a.ouvriers else None)
     g = torch.Generator(a.dev).manual_seed(a.graine)
     tete = opt = moyenne = None
     chauffe, cumul, journal, t0 = max(1, min(300, a.pas // 10)), {}, [], time.time()
@@ -665,7 +686,7 @@ def juger(a):
         tete, modele = charger_etat(chemin, a.dev)
         for l, L in listes.items():
             R, S_, M_ = [], [], []
-            for i, vues in enumerate(torch.utils.data.DataLoader(Octets([("simulee", x, (7, i)) for i, x in enumerate(L)], 5, 0.0, tete.relief), batch_size=None, collate_fn=list, num_workers=a.ouvriers)):
+            for i, vues in enumerate(torch.utils.data.DataLoader(Octets([("simulee", x, (7, i)) for i, x in enumerate(L)], 5, 0.0, tete.relief, float(a.canal), True), batch_size=None, collate_fn=list, num_workers=a.ouvriers)):
                 toiles, base, e, q, classes, relief = transformer(vues[0], a.cote // 16 * 16, a.dev, 0.0)
                 if len(torch.unique(e[e > 0])) < 2:
                     continue
@@ -712,6 +733,7 @@ def principal(argv=None):
     b.add_argument("--sans_reserve", type=lambda f: set(json.loads(Path(f).read_text())), help="liste de fichiers à ne pas lire")
     b.add_argument("--decor", type=float, default=0.0, help="part des scènes simulées qui reçoivent un décor franc, reflets gardés")
     b.add_argument("--paires", type=float, default=0.5, help="part des scènes simulées lues sous deux poses à la fois")
+    b.add_argument("--canal", type=float, default=0.0, help="part des scènes simulées relues dans une seule couche de couleur, comme une seconde teinture de la même matière (E202)")
     b.add_argument("--modele", default="dinov3")
     b.add_argument("--depart", type=Path)
     b.add_argument("--par_piece", action="store_true", help="la moitié des points se tire par pièce et non par matière : les petites pièces comptent autant que les grandes")
@@ -744,6 +766,7 @@ def principal(argv=None):
     j.add_argument("listes", type=Path, nargs="+", help="`liste.json` de lots de contrôle")
     j.add_argument("--tetes", nargs="+", required=True, help="nom=<tete.pt>")
     j.add_argument("--n", type=int, default=150)
+    j.add_argument("--canal", action="store_true", help="chaque pièce est lue dans une couche de couleur tirée au hasard : du clair contre du sombre, sans aucune couleur")
     j.add_argument("--cote", type=int, default=768)
     j.add_argument("--ouvriers", type=int, default=4)
     j.add_argument("--json", type=Path)

@@ -174,3 +174,26 @@ def test_une_photo_realmat_passe_de_bout_en_bout(tmp_path):
         toile, base, e, q, classes, relief = transformer(ex, 256, "cpu", 0.0)
         assert e.shape == q.shape[1:] and q.shape[0] == 3 and set(e.unique().tolist()) <= {0, 1, 2} and classes.tolist() == [0, 5001, 5002] and relief[0] is None and len(toile) == 1
         assert abs(q[0][e > 0].mean() - 54) < 6  # la clarté de la photo, avant l'exposition tirée au hasard
+
+
+def test_une_couche_de_couleur_est_une_autre_teinture(tmp_path):
+    from labo.tete_fine import en_un_canal
+
+    lin = torch.tensor([0.8, 0.3, 0.05]).view(1, 3, 1, 1).expand(2, 3, 8, 8)
+    piece = torch.zeros(8, 8, dtype=torch.long)
+    piece[:, 4:] = 1
+    g = torch.Generator().manual_seed(0)
+    assert torch.allclose(en_un_canal(lin, 3, piece, np.random.default_rng(0), g), torch.tensor(0.05))
+    vus = set()
+    for i in range(20):
+        x = en_un_canal(lin, 2, piece, np.random.default_rng(i), g)
+        assert x.shape == lin.shape and (x == x[:, :1]).all() and all(len(x[:, :, :, s].unique()) == 1 for s in (slice(0, 4), slice(4, 8)))
+        vus.add((round(float(x[0, 0, 0, 0]), 2), round(float(x[0, 0, 0, 7]), 2)))
+    assert len(vus) > 4  # du clair contre du sombre dans la même photo
+    d = _exemple(tmp_path)
+    vues = Octets(d.ordre, 3, 0.5, False, 1.0)[0]
+    assert len(vues) == 2 and len(vues[0]) == 10 and vues[1][-1] in (1, 2, 3)
+    toile, _, e, q, _, _ = transformer(vues[1], 256, "cpu", 0.0)
+    ici = torch.nn.functional.interpolate((e == 1)[None, None].float(), scale_factor=2)[0, 0] > 0
+    assert (toile[:, 0][:, ici] == toile[:, 2][:, ici]).all() and set(e.unique().tolist()) == {0, 1}  # le métal n'a plus de matière connue
+    assert len(Octets(d.ordre, 3, 0.0, False, 1.0, True)[0]) == 1
