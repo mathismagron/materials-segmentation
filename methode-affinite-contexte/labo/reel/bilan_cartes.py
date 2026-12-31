@@ -29,7 +29,7 @@ VARIANTES = ("doublures_et_semelle", "plastiques_reunis")  # `sneakers` : donné
 TOUS = [*"moka_pot minotaur buddha Shoe Moulage".split(), *DEV2, "sneakers", "plate"]
 
 
-def table(objet, dossier):
+def table(objet, dossier, avec_lignes=False):
     """Points par (matière vraie, groupe). Pixels jugés de toutes les vues. `sneakers` : cellules de la zone de réglage seule."""
     from labo.reel.frontieres import raster_de
 
@@ -48,7 +48,8 @@ def table(objet, dossier):
         g = g[:m.shape[0], :m.shape[1]]
         ok = (m > 0) & (m < 255) & (g > 0)
         np.add.at(C, (m[ok], g[ok]), 1)
-    return C[C.sum(1) > 0][:, C.sum(0) > 0]
+    T = C[C.sum(1) > 0][:, C.sum(0) > 0]
+    return (T, np.flatnonzero(C.sum(1) > 0)) if avec_lignes else T  # les numéros des matières, sur demande
 
 
 def paires(C):
