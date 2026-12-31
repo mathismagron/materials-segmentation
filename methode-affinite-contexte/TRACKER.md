@@ -5144,6 +5144,9 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Ce qui peut l'empêcher de servir** : quand la majorité se trompe, le vote grave la faute.
 - **Critère, écrit le 2026-12-31 à 11:10 UTC avant tout calcul.** Note attendue de la carte votée (vingt départs secoués, vingt cartes chacun) contre la candidate : ARI plus haut de 0,005 au moins ou deux matières pures de plus, sans que l'autre baisse, borne basse de l'intervalle au-dessus de -0,003, et aucun objet en baisse de plus de 0,02. Puis bords, quatre scènes et champignon.
 
+- **Lecture, 2026-12-31 à 11:12 UTC : rejetée, rien ne change.** Une carte 0,945 et 60 pures, votée 0,945 et 60. Attendue 0,942 et 59,4, votée 0,941 et 59,4 (écart de -0,001, de -0,003 à 0,000).
+- **Ce que cela apprend, et qui rassure** : la carte rendue est déjà celle de la majorité, pour les dix-neuf objets. Nos notes ne tiennent pas à un tirage heureux. Quand les poids bougent, c'est toute la majorité qui bascule avec eux, pas une carte isolée. Le vote est donc fermé, comme le seuil et l'optimiseur.
+
 ### E184. Trois peluches annotées, un garde-fou sur un autre dispositif
 
 - **Vérités de xelema, publiées le 2026-12-30** (`labels-v8`) : `obj_13_mushroom`, `obj_05_hedgehog`, `obj_04_dolphin` d'OpenIllumination. Annotées à la main, validées. **Développement seulement, jamais à l'entraînement.** Consigne : ce sont des peluches en photos JPEG 8 bits, sur des maillages reconstruits, loin de notre but. Ne pas y adapter la chaîne. Elles servent de garde-fou : une version neuve ne doit pas y faire nettement pire que l'actuelle ni que t13. Leurs notes se donnent à part, jamais dans la moyenne des autres objets.
