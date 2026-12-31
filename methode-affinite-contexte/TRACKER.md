@@ -5035,6 +5035,20 @@ Branche `exp/E111-vers-sneakers`. Demande : une seule carte 3D par objet, et `sn
 - **Ce qui l'est** : la languette jaune, citée partout comme exemple de faute sûre, se voit surtout sur ces images. La règle disait de noter chaque lecture. Trois lignes sont ajoutées au registre, après coup et marquées comme telles. L'outil masque maintenant la zone.
 - **Conséquence** : la note finale sur la zone de contrôle ne sera pas présentée comme aveugle. Les preuves restent `dev3`, `obj_16` et `obj_18`.
 
+### Lecture finale de la zone de contrôle de `sneakers`
+
+- **2026-12-31 à 11:59 UTC, chaîne figée depuis 11:57.** Prévue au plan, inscrite au registre. **Pas une preuve aveugle** : cette zone a été entrevue sur des images de travail (section précédente). Aucune note n'y avait été lue depuis le 29 décembre, et aucun réglage n'en vient.
+
+  | zone de contrôle, ARI | t13 | E140 | chaîne à trame | **chaîne figée** |
+  |---|---|---|---|---|
+  | note principale | 0,539 [0,44, 0,68] | 0,567 [0,51, 0,69] | 0,650 [0,56, 0,78] | **0,817 [0,73, 0,91]** |
+  | la chaîne figée fait mieux de | +0,278 [+0,17, +0,36] | +0,250 [+0,17, +0,31] | +0,167 [+0,09, +0,23] | |
+  | matières entières, sur 14 | 7 | 12 | 11 | 12 |
+  | variante `doublures_et_semelle` | 0,576 | 0,597 | 0,679 | **0,848** |
+  | variante `plastiques_reunis` | 0,517 | 0,625 | 0,713 | **0,885** |
+
+- Les deux moitiés de la chaussure disent la même chose (0,778 et 0,817). Le gain sur `sneakers` n'est donc pas un réglage de la zone que je regardais.
+
 ### E213. Le niveau au milieu du palier, et non au sommet
 
 - **Constat, 2026-12-31 à 05:15 UTC.** Avec trois graines, la note des objets de réglage est la même, entre 0,948 et 0,953, du niveau -0,2 au niveau -0,9. La règle d'E176 prend le sommet, -0,3, à une extrémité du palier. À -0,3, `sneakers`, le minotaure et la manette se réunissent ou se coupent. Ils ne règlent rien, donc la règle ne le voit pas. L'écart-type d'une note est de 0,004 (E210) : à l'intérieur du palier, le sommet est un tirage au sort.
