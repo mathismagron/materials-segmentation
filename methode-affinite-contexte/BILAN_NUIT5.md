@@ -14,6 +14,19 @@ Les notes sont des ARI : 1 veut dire que la carte est celle de l'annotation, 0 q
 - **Il reste 2,3 % de la surface mal rangée à coup sûr** sur nos objets de développement, contre 3,3 % la veille au soir. La liste complète est plus bas, avec le prix de chaque faute et sa cause.
 - **Il manque toujours une vraie chaussure jamais vue.** Rien ici ne la remplace : `sneakers` a guidé le travail, et les chaussures de `dev3` sont simulées.
 
+## Ce qui est prouvé, et ce qui ne l'est pas
+
+| | Ce que l'on peut dire | Sur quoi cela repose |
+|---|---|---|
+| **Prouvé** | sur des scènes neuves rendues comme MARTINE, la chaîne figée bat t13 (+0,016) et la chaîne de la preuve (+0,048) | dix scènes scellées, une lecture |
+| **Prouvé** | elle ne suit pas la couleur : une vingtaine de couleurs d'un même plastique restent ensemble | `lego`, jamais lu par cette chaîne, annotation non relue |
+| **Prouvé, contre nous** | **elle ne tient pas sur un autre appareil et d'autres matières** : comme le hasard sur `obj_18`, où t13 fait 0,61 | un objet scellé, une lecture. Le hérisson et la baleine, en développement, disaient déjà la même chose |
+| Pas prouvé | un gain sur la chaîne d'avant-hier hors de nos objets (+0,005, intervalle à cheval sur zéro) | dix scènes |
+| Pas prouvé | un gain sur une vraie chaussure jamais vue | il n'en existe pas : `sneakers` a guidé le travail |
+| Pas prouvé | un gain sur les six autres photos annotées | elles étaient déjà presque justes |
+| Pas atteint | zéro faute là où la vérité est sûre : il reste 2,3 % de la surface | dix-neuf objets de développement |
+| Pas atteint | des contours à 0,5 mm partout : F de 0,83, et 0,65 sur `sneakers` | les mêmes |
+
 ## Ce qui est le plus proche du but
 
 ### Quatre chaussures de `dev3`
