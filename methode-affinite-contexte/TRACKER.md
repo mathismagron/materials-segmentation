@@ -101,6 +101,15 @@ Fixés par la demande du 2026-12-22, avant tout entraînement.
 | 2026-12-28 | Niveau de décision de la carte 3D : 0,25 avec un avis visuel | E109 |
 | 2026-12-28 | Mission arrêtée avec l'objectif `sneakers` manqué, sans seconde lecture. Suite : annoter d'abord un nouvel objet en tissus ou plastiques clairs | Choix du propriétaire du projet, après le bilan |
 | 2026-12-28 | La chaîne principale n'utilise que des réseaux qui n'ont vu aucun modèle proche d'un objet annoté | E109, consigne de la mission |
+| 2026-12-29 | Chaîne à trame : l'objet se coupe en pièces, réunies d'après la somme des avis et la trame du relief, contact 0,25. Remplace le vote d'E123 | E151, E152, E161 |
+| 2026-12-30 | Poids des avis appris sans l'objet noté, niveau choisi par une seule règle. Remplace le niveau lu sur les notes | E161, E176 |
+| 2026-12-30 | `sneakers` : doublure et semelle, coque et film restent des matières à part. Les variantes se donnent à côté pour toutes les méthodes, et plus aucun calcul ne vise ces couples | Décision du propriétaire du projet, E189 |
+| 2026-12-31 | Un résultat se juge sur la note attendue, vingt secousses des poids, avec un intervalle par tirage des objets. Remplace les seuils de 0,003 et 0,005 sur une seule carte | E210 |
+| 2026-12-31 | L'épreuve du décor se tente aussi sous la borne de cote, si les reflets sont les mêmes à 0,10 près | E198 |
+| 2026-12-31 | Deux groupes très brillants dont les reflets n'ont pas la même couleur au pic ne se réunissent pas | E201 |
+| 2026-12-31 | Les bords sont repris par t13, M1 et les seules têtes au pixel | E207 |
+| 2026-12-31 | **Version conseillée : `chaine_p9zq`**, deux graines de la tête longue et les trois réparations. Remplace la chaîne figée d'E140 | E192, lecture unique de `dev3` |
+| 2026-12-31 | Avant tout apprentissage, mesurer ce que la meilleure tête fait déjà du lot. Au-dessus de 0,90 d'aire, ne pas lancer | E202, E209, E216 |
 
 ## Expériences
 
